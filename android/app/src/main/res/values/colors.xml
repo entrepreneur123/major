@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Matches the web game's sky-blue background so there is never a white flash. -->
+    <color name="sky_blue">#FF4FB6F0</color>
+    <color name="sky_blue_deep">#FF2E8BE0</color>
+</resources>

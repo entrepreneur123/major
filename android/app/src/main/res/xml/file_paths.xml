@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- FileProvider exposes exactly one folder: cacheDir/camera/ (temporary camera captures). -->
+<paths>
+    <cache-path name="camera" path="camera/" />
+</paths>

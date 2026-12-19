@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- The ONLY permission. Normal (install-time) permission for haptic feedback.
+         No INTERNET: the game is served from the APK by WebViewAssetLoader, works 100% offline,
+         and photos used for custom puzzles never leave the device.
+         No CAMERA: we use ACTION_IMAGE_CAPTURE (TakePicture), which needs no permission as long
+         as CAMERA is not declared. No storage permission: Android photo picker. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+
+    <!-- androidx.core injects an app-private, signature-level permission that only backs
+         ContextCompat.registerReceiver(..., RECEIVER_NOT_EXPORTED) on API < 33. This app registers
+         no broadcast receivers, so drop it and keep the permission list to VIBRATE alone. -->
+    <permission
+        android:name="${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+        tools:node="remove" />
+    <uses-permission
+        android:name="${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+        tools:node="remove" />
+
+    <!-- Camera is optional: gallery photos still work on devices without one. -->
+    <uses-feature
+        android:name="android.hardware.camera.any"
+        android:required="false" />
+
+    <application
+        android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:usesCleartextTraffic="false"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:enableOnBackInvokedCallback="true"
+        android:appCategory="game"
+        android:isGame="true"
+        android:theme="@style/Theme.JigsawJoy.Splash"
+        tools:targetApi="36">
+
+        <!-- targetSdk 36: keep the portrait lock honoured on large screens (sw>=600dp).
+             This opt-out disappears when targeting API 37; see README "Target SDK". -->
+        <property
+            android:name="android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY"
+            android:value="true" />
+
+        <!-- Portrait lock is a product decision (fixed-layout puzzle UI); on sw>=600dp screens
+             the property above keeps it honoured while targetSdk is 36. -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|fontScale|density|layoutDirection|locale|colorMode|touchscreen|fontWeightAdjustment|grammaticalGender"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.JigsawJoy.Splash"
+            tools:ignore="LockedOrientationActivity,DiscouragedApi">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Hands a cacheDir/camera/ file Uri to the camera app (TakePicture). Not exported;
+             access only through per-Uri grants; paths limited to that one folder. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
+        <!-- Asks Google Play services to install the backported Android photo picker on
+             API 19-29 devices, so PickVisualMedia shows the modern picker there too
+             (otherwise it falls back to ACTION_OPEN_DOCUMENT). Disabled; metadata only. -->
+        <service
+            android:name="com.google.android.gms.metadata.ModuleDependencies"
+            android:enabled="false"
+            android:exported="false"
+            tools:ignore="MissingClass">
+            <intent-filter>
+                <action android:name="com.google.android.gms.metadata.MODULE_DEPENDENCIES" />
+            </intent-filter>
+            <meta-data
+                android:name="photopicker_activity:0:required"
+                android:value="" />
+        </service>
+    </application>
+</manifest>

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Post-splash theme: no action bar, sky-blue window (no white flash), transparent system
+         bars (MainActivity goes edge-to-edge + immersive and pads for display cutouts itself). -->
+    <style name="Base.Theme.JigsawJoy" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/sky_blue</item>
+        <item name="android:colorBackground">@color/sky_blue</item>
+        <item name="android:colorPrimary">@color/sky_blue_deep</item>
+        <item name="android:colorPrimaryDark">@color/sky_blue_deep</item>
+        <item name="android:colorAccent">@color/sky_blue_deep</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+    </style>
+
+    <style name="Theme.JigsawJoy" parent="Base.Theme.JigsawJoy" />
+
+    <!-- Launch theme (androidx core-splashscreen): sky-blue with the app icon's puzzle piece. -->
+    <style name="Theme.JigsawJoy.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/sky_blue</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="postSplashScreenTheme">@style/Theme.JigsawJoy</item>
+    </style>
+</resources>
