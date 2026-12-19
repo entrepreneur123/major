@@ -61,6 +61,7 @@ class MainActivity : ComponentActivity() {
     private val releaseSplash = Runnable { splashReleased = true }
 
     private var backQueryInFlight = false
+    private var paused = false
     private var lastExternalOpenAt = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -240,16 +241,21 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onPause() {
-        webView?.let {
-            it.evaluateJavascript(JS_PAUSE, null)
-            it.onPause()
+        paused = true
+        webView?.let { web ->
+            // Save first, then freeze every JS timer / layout pass so a backgrounded game
+            // costs no CPU. pauseTimers() is process-wide, so it waits for the save callback.
+            web.evaluateJavascript(JS_PAUSE) { if (paused && webView != null) web.pauseTimers() }
+            web.onPause()
         }
         super.onPause()
     }
 
     override fun onResume() {
         super.onResume()
+        paused = false
         webView?.let {
+            it.resumeTimers()
             it.onResume()
             it.evaluateJavascript(JS_RESUME, null)
         }

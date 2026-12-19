@@ -5,17 +5,16 @@ import { save, persist, updatePhoto, pruneRuns, PHOTO_GRIDS, passActive } from '
 import { sfx } from '../audio.js';
 import { haptic } from '../native.js';
 import { fx } from '../fx.js';
-import { mulberry32, shuffle, makeEdges, renderPiece, piecePath, isEdgePiece, PAD_RATIO } from '../puzzle/shapes.js';
+import { mulberry32, shuffle, makeEdges, renderPiece, isEdgePiece, PAD_RATIO } from '../puzzle/shapes.js';
 import { pieceDeco } from '../puzzle/piecefx.js';
 import {
   STAGE_COUNT, gridFor, artFor, stageReward, photoReward, starsFor, assistsFor,
-  HINT_COST, FREE_PEEKS, PEEK_COST, snapTolerance,
+  HINT_COST, snapTolerance,
 } from '../levels.js';
 import { openShop, openPassOffer, spreadTrialsLeft } from './shop.js';
 
 const COMBO_WINDOW = 4000;
 const COMBO_WORDS = { 3: 'Nice!', 5: 'Great!', 8: 'Awesome!', 12: 'Amazing!', 16: 'Unstoppable!' };
-const TAP_PEEK_MS = 1500;
 const SPREAD_EACH_MAX = 60; // above this, Spread animates the whole layer instead of each piece
 
 export function createGameScreen() {
@@ -29,7 +28,6 @@ export function createGameScreen() {
   let order = []; // ids in the tray, in tray order (pieces parked on the board have pc.loose)
   let placedCount = 0;
   let hintsUsed = 0;
-  let peeks = 0;
   let combo = 0;
   let lastSnap = 0;
   let page = 0;
@@ -57,7 +55,7 @@ export function createGameScreen() {
   const later = (fn, ms) => { const id = setTimeout(() => { timers.delete(id); fn(); }, ms); timers.add(id); return id; };
 
   // DOM refs
-  let elBoard, elView, elFrame, elPlaced, elOutline, elGhost, elFinal, elLoose, elSlots, elTray, elLayer, elStage, elBar, elLabel, elPage, elPrev, elNext, elHint, elEdges, elEye, elZoom, elSpread;
+  let elBoard, elView, elFrame, elPlaced, elFinal, elPeek, elLoose, elSlots, elTray, elLayer, elStage, elBar, elLabel, elPage, elPrev, elNext, elHint, elEdges, elEye, elZoom, elSpread;
 
   // ------------------------------------------------------------------ mount
   async function mount(container, params, navigator) {
@@ -74,16 +72,15 @@ export function createGameScreen() {
           <button class="btn btn-orange btn-round" data-act="pause" aria-label="Pause">${ICONS.pause}</button>
         </div>
         <div class="game-stage">
+          <div class="peek-card" hidden><img alt="The whole picture" decoding="async" draggable="false"><button class="peek-x" aria-label="Hide the picture">${ICONS.close}</button></div>
           <div class="board-frame"><div class="board-view"><div class="board">
-            <img class="ghost" alt="" decoding="async">
-            <canvas class="outline"></canvas>
             <canvas class="placed"></canvas>
             <div class="loose"></div>
             <img class="final fx-media" alt="" decoding="async">
             <div class="shine"></div>
           </div></div></div>
           <div class="tools">
-            <div class="tool"><button class="btn btn-purple btn-round" data-act="eye" aria-label="Peek at the picture">${ICONS.eye}<span class="badge"></span></button><span class="tool-label">Peek</span></div>
+            <div class="tool"><button class="btn btn-purple btn-round" data-act="eye" aria-label="Show the whole picture" aria-pressed="false">${ICONS.eye}</button><span class="tool-label">Peek</span></div>
             <div class="tool"><button class="btn btn-blue btn-round" data-act="edges" aria-label="Show edge pieces only" aria-pressed="false">${ICONS.edges}</button><span class="tool-label">Edges</span></div>
             <div class="tool" hidden><button class="btn btn-green btn-round" data-act="zoom" aria-label="Zoom board" aria-pressed="false">${ICONS.zoom}</button><span class="tool-label">Zoom</span></div>
             <div class="tool"><button class="btn btn-pink btn-round" data-act="spread" aria-label="Spread every piece on the board">${ICONS.spread}<span class="badge"></span></button><span class="tool-label">Spread</span></div>
@@ -101,7 +98,7 @@ export function createGameScreen() {
     container.appendChild(root);
     const q = (s) => root.querySelector(s);
     elStage = q('.game-stage'); elFrame = q('.board-frame'); elView = q('.board-view'); elBoard = q('.board');
-    elPlaced = q('canvas.placed'); elOutline = q('canvas.outline'); elGhost = q('img.ghost'); elFinal = q('img.final'); elLoose = q('.board .loose');
+    elPlaced = q('canvas.placed'); elFinal = q('img.final'); elPeek = q('.peek-card'); elLoose = q('.board .loose');
     elSlots = q('.tray-slots'); elTray = q('.tray'); elLayer = q('#drag-layer');
     elBar = q('.progress .bar'); elLabel = q('.progress .label'); elPage = q('.tray-page');
     elPrev = q('[data-act=prev]'); elNext = q('[data-act=next]'); elHint = q('[data-act=hint]'); elEdges = q('[data-act=edges]'); elEye = q('[data-act=eye]'); elZoom = q('[data-act=zoom]'); elSpread = q('[data-act=spread]');
@@ -119,13 +116,13 @@ export function createGameScreen() {
     bindBoardGestures();
 
     // The board starts empty, like a real puzzle mat (no ghost picture, no cut lines).
-    // The picture is only visible through the limited Peek button.
+    // Peek floats the whole picture in a small card you can move or enlarge (free).
 
     // image
     img = new Image();
     img.decoding = 'async';
     img.src = p.imageUrl;
-    elGhost.src = p.imageUrl;
+    elPeek.querySelector('img').src = p.imageUrl;
     elFinal.src = p.imageUrl;
     try { await img.decode(); } catch {
       if (!root.isConnected) return;
@@ -150,7 +147,6 @@ export function createGameScreen() {
 
     if (p.restore) {
       hintsUsed = p.restore.hintsUsed || 0;
-      peeks = p.restore.peeks || 0;
       for (const id of p.restore.placed || []) if (pieces[id]) pieces[id].placed = true;
       for (const [id, u, v] of p.restore.loose || []) {
         const pc = pieces[id];
@@ -174,8 +170,8 @@ export function createGameScreen() {
     cleanups.push(() => pieces.forEach(dropVisual));
 
     updateHintBadge();
-    updatePeekBadge();
     updateSpreadTool();
+    syncPeek();
     updateProgress(false);
     if (p.mode === 'stage' && p.stage === 1 && !save.tutorialDone && placedCount === 0) later(showTutorial, 450);
     if (placedCount === n * n) later(complete, 300);
@@ -252,19 +248,6 @@ export function createGameScreen() {
     sctx.imageSmoothingQuality = 'high';
     sctx.drawImage(img, 0, 0, srcCanvas.width, srcCanvas.height);
 
-    // outline guide
-    elOutline.width = elOutline.height = Math.round(board * L.Q);
-    const octx = elOutline.getContext('2d');
-    octx.setTransform(L.Q, 0, 0, L.Q, 0, 0);
-    octx.clearRect(0, 0, board, board);
-    // cut lines are drawn only while peeking (they fade in with the picture)
-    octx.lineJoin = 'round';
-    const all = new Path2D();
-    for (const pc of pieces) all.addPath(piecePath(E, pc.r, pc.c, s));
-    octx.lineWidth = 1.2;
-    octx.strokeStyle = 'rgba(255,255,255,.7)';
-    octx.stroke(all);
-
     // placed layer (resizing the canvas clears it: everything is baked again below)
     elPlaced.width = elPlaced.height = Math.round(board * L.Q);
     placedCtx = elPlaced.getContext('2d');
@@ -298,6 +281,7 @@ export function createGameScreen() {
     }
     applyZoom(false);
     renderTray(initial, 0);
+    syncPeek();
     // after the first frames are up (the canvases already look the same)
     const gen = ++imageGen;
     later(() => { if (gen === imageGen) for (const pc of pieces) if (pc.canvas?.tagName === 'CANVAS') toImage(pc, pc.canvas); }, 120);
@@ -690,58 +674,81 @@ export function createGameScreen() {
     elSlots.addEventListener('pointercancel', () => { id = null; });
   }
 
-  // ------------------------------------------------------------------ peek (limited)
-  function updatePeekBadge() {
-    const b = elEye.querySelector('.badge');
-    const left = FREE_PEEKS - peeks;
-    if (left > 0) { b.className = 'badge'; b.textContent = left; } else { b.className = 'badge coin-badge'; b.innerHTML = `${coinSVG()}${PEEK_COST}`; }
-  }
-
+  // ------------------------------------------------------------------ peek (free reference picture)
+  // Like the picture on a puzzle box: a small card that stays up while you play. Drag it
+  // anywhere; tap it to switch between small and big. Free and unlimited.
+  let syncPeek = () => {};
   function bindEye() {
-    let t0 = 0;
-    let peeking = false;
-    let endTimer = 0;
-    const stop = () => {
-      peeking = false;
-      clearTimeout(endTimer);
-      elBoard.classList.remove('peek');
+    const st = save.peek;
+    let d = null;
+    const xy = { x: 0, y: 0 };
+    const M = 12; // keep the card (and its close button) clear of the screen edges
+    const room = () => ({
+      w: Math.max(0, elStage.clientWidth - elPeek.offsetWidth - 2 * M),
+      h: Math.max(0, elStage.clientHeight - elPeek.offsetHeight - 2 * M),
+    });
+    // x, y: offset inside the free room (0..room)
+    const put = (x, y) => {
+      xy.x = Math.round(x); xy.y = Math.round(y);
+      elPeek.style.transform = `translate(${xy.x + M}px,${xy.y + M}px)`;
     };
-    const on = (e) => {
-      e.preventDefault();
-      if (!L || finished || busy) return;
-      if (peeking) { t0 = performance.now(); clearTimeout(endTimer); return; } // already paid for this look
-      if (peeks >= FREE_PEEKS) {
-        if (save.coins < PEEK_COST) {
-          sfx.wrong();
-          haptic('error');
-          toast(`A peek costs ${PEEK_COST} gold.`);
-          openShop({ tab: 'gold' });
-          return;
-        }
-        save.coins -= PEEK_COST;
-        refreshCoins(true);
-      }
-      peeks++;
-      updatePeekBadge();
-      saveProgress(true);
-      peeking = true;
-      t0 = performance.now();
-      elBoard.classList.add('peek');
+    const place = () => {
+      if (elPeek.hidden || !L) return;
+      const w = Math.round(Math.min(elStage.clientWidth - 2 * M, Math.max(92, L.board * (st.big ? 0.62 : 0.3))));
+      elPeek.style.width = w + 'px';
+      const r = room();
+      put(st.x * r.w, st.y * r.h);
+    };
+    syncPeek = () => {
+      const open = !!st.open && !!L && !finished;
+      elPeek.hidden = !open;
+      elEye.setAttribute('aria-pressed', String(open));
+      elEye.classList.toggle('active', open);
+      if (open) place();
+    };
+    onTap(elEye, () => {
+      if (!L || finished) return;
+      st.open = !st.open;
+      persist();
+      syncPeek();
       haptic('tick');
-      sfx.pop();
+    });
+    onTap(elPeek.querySelector('.peek-x'), () => { st.open = false; persist(); syncPeek(); });
+    elPeek.addEventListener('pointerdown', (e) => {
+      if (d || e.target.closest('.peek-x')) return;
+      e.preventDefault();
+      d = { id: e.pointerId, sx: e.clientX, sy: e.clientY, x0: xy.x, y0: xy.y, moved: false };
+      try { elPeek.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+    });
+    elPeek.addEventListener('pointermove', (e) => {
+      if (!d || e.pointerId !== d.id) return;
+      const dx = e.clientX - d.sx, dy = e.clientY - d.sy;
+      if (!d.moved && Math.hypot(dx, dy) < 8) return;
+      d.moved = true;
+      elPeek.classList.add('moving');
+      const r = room();
+      put(Math.max(0, Math.min(r.w, d.x0 + dx)), Math.max(0, Math.min(r.h, d.y0 + dy)));
+    });
+    const end = (e) => {
+      if (!d || e.pointerId !== d.id) return;
+      const moved = d.moved;
+      d = null;
+      elPeek.classList.remove('moving');
+      if (e.type === 'pointercancel') { place(); return; }
+      if (moved) {
+        const r = room();
+        st.x = r.w ? xy.x / r.w : 0;
+        st.y = r.h ? xy.y / r.h : 0;
+      } else {
+        st.big = !st.big; // tap: small <-> big
+        sfx.pop();
+        place();
+      }
+      persist();
     };
-    const off = () => {
-      if (!peeking) return;
-      const held = performance.now() - t0;
-      // a quick tap shows the picture for a moment; a long press shows it while held
-      if (held < 350) { clearTimeout(endTimer); endTimer = later(stop, TAP_PEEK_MS - held); } else stop();
-    };
-    elEye.addEventListener('pointerdown', on);
-    elEye.addEventListener('pointerup', off);
-    elEye.addEventListener('pointercancel', off);
-    elEye.addEventListener('pointerleave', off);
-    elEye.addEventListener('contextmenu', (e) => e.preventDefault());
-    cleanups.push(stop);
+    elPeek.addEventListener('pointerup', end);
+    elPeek.addEventListener('pointercancel', end);
+    elPeek.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
   // ------------------------------------------------------------------ drag
@@ -1138,8 +1145,8 @@ export function createGameScreen() {
     // nothing done yet: keep whatever older run is stored (don't clobber it with an empty one)
     const loose = pieces.filter((x) => x.loose && !x.placed).map((x) => [x.id, Math.round(x.loose.u * 100) / 100, Math.round(x.loose.v * 100) / 100]);
     // (but a stored copy of this same run must follow it, e.g. after its last parked piece went back)
-    if (!force && placedCount === 0 && !loose.length && hintsUsed === 0 && peeks === 0 && map[key]?.seed !== seed) return;
-    const run = { seed, placed: pieces.filter((x) => x.placed).map((x) => x.id), loose, hintsUsed, peeks, t: Date.now() };
+    if (!force && placedCount === 0 && !loose.length && hintsUsed === 0 && map[key]?.seed !== seed) return;
+    const run = { seed, placed: pieces.filter((x) => x.placed).map((x) => x.id), loose, hintsUsed, t: Date.now() };
     map[key] = p.mode === 'stage' ? run : { grid: n, ...run };
     pruneRuns(map);
     // the lobby continues whatever the player last actually worked on
@@ -1152,7 +1159,7 @@ export function createGameScreen() {
   function settle() {
     if (settled) return settled;
     const total = n * n;
-    const stars = starsFor(assistsFor(hintsUsed, peeks), total);
+    const stars = starsFor(assistsFor(hintsUsed), total);
     let reward = 0;
     let firstClear = false;
     if (p.mode === 'stage') {
@@ -1189,6 +1196,7 @@ export function createGameScreen() {
   async function complete() {
     if (finished) return;
     finished = true;
+    syncPeek(); // the finished picture shows on the board itself
     busy = true;
     removeTutorial();
     if (Z.z > 1.01) zoomAt(1, L.board / 2, L.board / 2, true);

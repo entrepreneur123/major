@@ -425,10 +425,6 @@ img { -webkit-user-drag: none; user-select: none; }
   box-shadow: inset 0 2px 6px rgba(107,58,18,.35);
 }
 .board > * { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
-/* empty mat: the picture and the cut lines only appear while peeking */
-.board .ghost { opacity: 0; transition: opacity .18s ease-out; object-fit: cover; }
-.board .outline { opacity: 0; transition: opacity .18s ease-out; }
-.board.peek .ghost, .board.peek .outline { opacity: 1; }
 .board .final { opacity: 0; transition: opacity .6s ease-out; object-fit: cover; }
 .board.done .final { opacity: 1; }
 .board.done .outline { opacity: 0; }
@@ -478,6 +474,23 @@ img { -webkit-user-drag: none; user-select: none; }
 @keyframes shake { 20% { translate: -7px 0; } 40% { translate: 7px 0; } 60% { translate: -5px 0; } 80% { translate: 4px 0; } }
 .piece.hint-glow .pimg { filter: drop-shadow(0 0 6px #fff) drop-shadow(0 0 10px #FFE14D); }
 #drag-layer { position: absolute; inset: 0; pointer-events: none; z-index: 30; }
+/* Peek: the whole picture in a floating card, like the lid of a puzzle box (free) */
+.peek-card {
+  position: absolute; left: 0; top: 0; z-index: 20; padding: 5px; border-radius: 14px;
+  background: linear-gradient(180deg, #FFF8E7, #F6E2BC); border: 3px solid #8C5424;
+  box-shadow: 0 4px 0 #6B3A12, 0 8px 16px rgba(60,30,5,.35);
+  touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none;
+}
+.peek-card[hidden] { display: none; }
+.peek-card.moving { cursor: grabbing; box-shadow: 0 6px 0 #6B3A12, 0 14px 24px rgba(60,30,5,.4); }
+.peek-card img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 9px; pointer-events: none; -webkit-user-drag: none; }
+.peek-x {
+  position: absolute; top: -12px; right: -12px; width: 30px; height: 30px; padding: 6px; border-radius: 50%;
+  background: linear-gradient(180deg, #FF7A8A, #E8344F); border: 2.5px solid #fff; box-shadow: 0 2px 0 #9E1B30, 0 3px 6px rgba(0,0,0,.3);
+  display: grid; place-items: center; cursor: pointer;
+}
+.peek-x svg { width: 100%; height: 100%; }
+.peek-x::after { content: ''; position: absolute; inset: -9px; } /* 48px touch target */
 #drag-layer .piece { pointer-events: none; }
 .piece .pimg { pointer-events: none; user-select: none; -webkit-user-select: none; -webkit-user-drag: none; -webkit-touch-callout: none; }
 .piece .hit { position: absolute; pointer-events: auto; border-radius: 22%; }
@@ -550,6 +563,8 @@ img { -webkit-user-drag: none; user-select: none; }
 .set-row:last-of-type { border-bottom: 0; }
 .set-row .lbl { display: flex; align-items: center; gap: 10px; }
 .set-row .lbl svg { width: 26px; height: 26px; }
+.set-note { margin: 0 6px; padding: 0 0 10px 36px; font-size: 13px; color: #9A6A3C; text-align: left; border-bottom: 2px dashed rgba(207,159,92,.45); }
+.set-row:has(+ .set-note) { border-bottom: 0; padding-bottom: 2px; }
 .toggle {
   position: relative; width: 66px; height: 36px; border-radius: 18px; flex: none;
   background: linear-gradient(180deg, #C9D1DC, #AAB4C3);
@@ -836,7 +851,7 @@ svg.inline-coin { width: 1.15em; height: 1.15em; vertical-align: -0.22em; }
 /* ---- v3: pieces parked on the board (free placement) + Spread / Puzzle Pass ---- */
 /* only parked pieces take touches; the picture layers above them (final image, shine) must not */
 .board > :not(.loose), .board .loose { pointer-events: none; }
-.board.peek .loose, .board.done .loose { opacity: 0; transition: opacity .18s ease-out; }
+.board.done .loose { opacity: 0; transition: opacity .18s ease-out; }
 .board .loose .piece { pointer-events: none; }
 .board .loose .piece .pimg { transition: none; }
 .board.gesturing { will-change: transform; }
@@ -882,13 +897,16 @@ svg.inline-coin { width: 1.15em; height: 1.15em; vertical-align: -0.22em; }
 .pfx { display: none; position: absolute; inset: 0; pointer-events: none; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
 /* only the few pieces in view in the tray, or in hand, move (never the hundreds on the board) */
 .piece.in-tray:not(.off) .pfx, .piece.dragging .pfx { display: block; }
+/* heat: in the tray the sheen plays once when the page shows, then rests on its last frame
+   (the rest state below = the keyframes' end, so there is no jump); it loops only in hand */
+.piece.in-tray .pfx { animation-iteration-count: 1 !important; }
 .pfx.m-hologram {
   background: linear-gradient(115deg, transparent 26%, rgba(255,110,220,.34) 36%, rgba(255,230,120,.34) 43%, rgba(110,255,190,.34) 50%, rgba(110,220,255,.34) 57%, rgba(170,130,255,.34) 64%, transparent 74%);
-  background-size: 300% 300%; mix-blend-mode: screen; animation: pfx-sweep 2.8s linear infinite;
+  background-size: 300% 300%; background-position: 0% 0%; mix-blend-mode: screen; animation: pfx-sweep 2.8s linear infinite;
 }
 .pfx.m-living {
   background: radial-gradient(circle at 50% 50%, rgba(255,226,170,.42), rgba(255,180,120,0) 40%);
-  background-size: 220% 220%; mix-blend-mode: screen; animation: pfx-drift 5s ease-in-out infinite alternate;
+  background-size: 220% 220%; background-position: 85% 70%; mix-blend-mode: screen; animation: pfx-drift 5s ease-in-out infinite alternate;
 }
 .pfx.m-sparkle {
   background:
@@ -907,3 +925,10 @@ svg.inline-coin { width: 1.15em; height: 1.15em; vertical-align: -0.22em; }
 @keyframes pfx-twinkle { from { opacity: .15; } to { opacity: 1; } }
 @keyframes pfx-slide { from { background-position: 0% 0; } to { background-position: 200% 0; } }
 @media (prefers-reduced-motion: reduce) { .pfx { animation: none !important; } }
+
+/* ---------- power governor (js/engine/power.js) ----------
+   is-idle: no touch for a few seconds → every looping decoration holds still (0 redraws).
+   power-saver: Battery Saver setting → they never loop. One-shot animations are untouched. */
+:is(html.is-idle, html.power-saver) :is(.logo, .level-tile.current, .badge.new, .badge.dot, .att-cell.today, .rays, .pfx,
+  .fxm-root, .fxm-root *, .fxm-root *::before, .fxm-root *::after, .fxm-living-media) { animation-play-state: paused !important; }
+html.power-saver :is(.logo, .level-tile.current, .badge.new, .badge.dot, .att-cell.today, .rays, .pfx) { animation: none !important; }

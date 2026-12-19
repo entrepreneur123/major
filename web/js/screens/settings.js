@@ -3,9 +3,10 @@ import { h, esc, onTap, openModal, confirmModal, toast, refreshCoins } from '../
 import { save, persist, resetProgress } from '../storage.js';
 import { sfx, syncAudio } from '../audio.js';
 import { haptic } from '../native.js';
+import { power } from '../engine/power.js';
 import { ARTWORKS } from '../data/artworks.js';
 
-export const APP_VERSION = '0.4.0-proto';
+export const APP_VERSION = '0.5.0-proto';
 
 export function openSettings(nav) {
   const row = (key, label, icon) => `<div class="set-row"><span class="lbl">${icon}${label}</span><button class="toggle" role="switch" aria-label="${label}" aria-checked="${save.settings[key]}" data-k="${key}"></button></div>`;
@@ -13,6 +14,8 @@ export function openSettings(nav) {
   const body = h(`<div>
       ${row('sound', 'Sound', tint(ICONS.soundOn))}
       ${row('haptics', 'Vibration', tint(ICONS.vibrate))}
+      ${row('saver', 'Battery Saver', tint(ICONS.leaf))}
+      <div class="set-note">Keeps the phone cool: effects hold still.</div>
       <div class="actions">
         <button class="btn btn-blue btn-block" data-a="credits">${ICONS.info} Art Credits</button>
         <button class="btn btn-green btn-block" data-a="privacy">${ICONS.check} Privacy</button>
@@ -28,6 +31,7 @@ export function openSettings(nav) {
     persist();
     if (k === 'sound') { syncAudio(); if (save.settings.sound) sfx.click(); }
     if (k === 'haptics' && save.settings.haptics) haptic('medium');
+    if (k === 'saver') power.setSaver(save.settings.saver);
   }, { sound: false, vib: false }));
   onTap(body.querySelector('[data-a=credits]'), () => openCredits());
   onTap(body.querySelector('[data-a=privacy]'), () => openPrivacy());

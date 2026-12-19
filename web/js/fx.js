@@ -1,5 +1,10 @@
 // Lightweight particle layer (one full-screen canvas, runs only while particles live).
 
+let rmQ = null;
+try { rmQ = matchMedia('(prefers-reduced-motion: reduce)'); } catch (e) { rmQ = null; }
+/** Reduced motion or Battery Saver: fewer particles. */
+const calm = () => !!(rmQ && rmQ.matches) || document.documentElement.classList.contains('power-saver');
+
 const COLORS = ['#FFD21F', '#FF5A7A', '#2BB6F5', '#62CF2C', '#9A5BF0', '#FF9A1F', '#ffffff'];
 
 class FX {
@@ -34,7 +39,7 @@ class FX {
 
   /** sparkle burst at (x,y) in fx-canvas CSS pixels */
   burst(x, y, { count = 14, speed = 220, size = 7, colors = COLORS, ring = true } = {}) {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) count = Math.ceil(count / 3);
+    if (calm()) count = Math.ceil(count / 3);
     for (let i = 0; i < count; i++) {
       const a = (Math.PI * 2 * i) / count + Math.random() * 0.5;
       const v = speed * (0.55 + Math.random() * 0.6);
@@ -51,7 +56,7 @@ class FX {
   }
 
   confetti(count = 110) {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) count = 30;
+    if (calm()) count = 30;
     for (let i = 0; i < count; i++) {
       const fromLeft = i % 2 === 0;
       this.parts.push({

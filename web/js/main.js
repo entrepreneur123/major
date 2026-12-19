@@ -1,7 +1,8 @@
 // App bootstrap + tiny stack router.
 import { fx } from './fx.js';
 import { unlockAudio, suspendAudio, resumeAudio } from './audio.js';
-import { persist } from './storage.js';
+import { save, persist } from './storage.js';
+import { power } from './engine/power.js';
 import { notifyReady } from './native.js';
 import { topModal, closeAllModals } from './ui.js';
 import { createHomeScreen } from './screens/home.js';
@@ -28,6 +29,7 @@ appEl.addEventListener('scroll', () => { if (appEl.scrollTop || appEl.scrollLeft
 const stack = []; // { name, params, screen }
 
 function mountTop() {
+  power.poke();
   const top = stack[stack.length - 1];
   top.screen = FACTORIES[top.name]();
   top.screen.mount(container, top.params, nav);
@@ -104,6 +106,7 @@ window.addEventListener('unhandledrejection', (e) => console.error('[jigsaw-joy]
 
 // ---- boot ----------------------------------------------------------------
 async function boot() {
+  power.setSaver(save.settings.saver);
   fx.attach(document.getElementById('fx'));
   try {
     await Promise.race([

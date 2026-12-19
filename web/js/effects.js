@@ -9,7 +9,11 @@
 //    deviceorientation / visibility listeners, which exist only while at least
 //    one hologram is attached.
 //
+// Looping work is governed by js/engine/power.js (idle sleep, 30 fps foil, Battery Saver).
+//
 // No dependencies, no eval, no network. Classes live in css/effects.css (fxm-*).
+
+import { power } from './engine/power.js';
 
 export const STYLES = [
   { id: 'original', name: 'Original', price: 0, tagline: 'Just as you shot it', badge: null, colors: ['#9fd8ff', '#4a9cf0'] },
@@ -507,9 +511,9 @@ export function stylePreview(src, styleId, size = 160) {
    ===================================================================== */
 
 const NOOP = { destroy() {} };
-const reducedMotion = () => {
-  try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; }
-};
+let rmQuery = null;
+try { rmQuery = window.matchMedia('(prefers-reduced-motion: reduce)'); } catch (e) { rmQuery = null; }
+const reducedMotion = () => !!(rmQuery && rmQuery.matches);
 function el(cls, parent) {
   const e = document.createElement('div');
   e.className = cls;
@@ -526,13 +530,22 @@ function findMedia(container) {
 const holo = {
   set: new Set(),
   raf: 0,
+  lastT: 0,
   tilt: null,           // {x,y} in -1..1, relative to a slowly drifting baseline
-  tiltT: 0,
+  tiltT: 0,             // last time the phone actually moved (not sensor jitter)
+  tiltRef: null,
   base: null,           // baseline {b,g}
   onOri: null,
   onVis: null,
+  offPower: null,
+  io: null,
   texture: '',
 };
+// Heat budget: the foil is smooth at 30 fps; the loop runs only while something moves
+// (finger, a real tilt, or the slow auto sweep while the player is active) and stops by itself.
+const HOLO_FRAME_MS = 1000 / 30 - 3;
+const TILT_STEP = 0.05;     // a tilt change this big (≈1°) counts as moving the phone
+const HOLO_EPS = 0.003;
 
 function holoTexture() {
   if (holo.texture) return holo.texture;
@@ -559,20 +572,29 @@ function holoTexture() {
 function holoTick(now) {
   holo.raf = 0;
   if (document.hidden || holo.set.size === 0) return;
+  const dt = now - holo.lastT;
+  if (dt < HOLO_FRAME_MS) { holo.raf = requestAnimationFrame(holoTick); return; }
+  holo.lastT = now;
+  const k = 1 - Math.pow(0.91, Math.min(dt, 100) / 16.7); // same easing feel at any frame rate
   const tiltLive = holo.tilt && now - holo.tiltT < 2500;
-  const rm = reducedMotion();
+  const still = reducedMotion() || power.saver;
+  const drift = !still && !power.asleep;
+  let busy = false;
   for (const inst of holo.set) {
+    if (!inst.visible) continue;
     let tx, ty;
-    if (inst.ptrT && now - inst.ptrT < 1600) { tx = inst.ptrX; ty = inst.ptrY; }
-    else if (tiltLive) { tx = holo.tilt.x; ty = holo.tilt.y; }
-    else if (rm) { tx = 0.25; ty = -0.15; }
-    else {
+    if (inst.ptrT && now - inst.ptrT < 1600) { tx = inst.ptrX; ty = inst.ptrY; busy = true; }
+    else if (tiltLive) { tx = holo.tilt.x; ty = holo.tilt.y; busy = true; }
+    else if (drift) {
       const t = now / 1000;
       tx = Math.sin(t * 0.55 + inst.phase) * 0.85;
       ty = Math.sin(t * 0.37 + inst.phase * 1.7) * 0.6;
-    }
-    inst.x += (tx - inst.x) * 0.09;
-    inst.y += (ty - inst.y) * 0.09;
+      busy = true;
+    } else if (still) { tx = 0.25; ty = -0.15; }
+    else { tx = inst.x; ty = inst.y; } // asleep: hold the current shine
+    inst.x += (tx - inst.x) * k;
+    inst.y += (ty - inst.y) * k;
+    if (Math.abs(tx - inst.x) > HOLO_EPS || Math.abs(ty - inst.y) > HOLO_EPS) busy = true;
     if (Math.abs(inst.x - inst.wx) > 0.002 || Math.abs(inst.y - inst.wy) > 0.002) {
       inst.wx = inst.x; inst.wy = inst.y;
       const x = inst.x, y = inst.y;
@@ -583,7 +605,7 @@ function holoTick(now) {
       inst.glare.style.transform = `translate3d(${(x * 22).toFixed(3)}%,${(y * 22).toFixed(3)}%,0)`;
     }
   }
-  holo.raf = requestAnimationFrame(holoTick);
+  if (busy) holo.raf = requestAnimationFrame(holoTick); // otherwise sleep until a wake-up
 }
 function holoStart() {
   if (!holo.raf && !document.hidden && holo.set.size) holo.raf = requestAnimationFrame(holoTick);
@@ -601,23 +623,39 @@ function holoAdd(inst) {
       const x = Math.max(-1, Math.min(1, (g - holo.base.g) / 22));
       const y = Math.max(-1, Math.min(1, (b - holo.base.b) / 22));
       holo.tilt = { x, y };
-      holo.tiltT = performance.now();
+      const ref = holo.tiltRef;
+      if (!ref || Math.abs(x - ref.x) > TILT_STEP || Math.abs(y - ref.y) > TILT_STEP) {
+        holo.tiltRef = { x, y };
+        holo.tiltT = performance.now();
+        holoStart();
+      }
     };
     holo.onVis = () => { if (!document.hidden) holoStart(); };
     window.addEventListener('deviceorientation', holo.onOri, { passive: true });
     document.addEventListener('visibilitychange', holo.onVis);
+    holo.offPower = power.on(holoStart);
+    if (typeof IntersectionObserver === 'function') {
+      holo.io = new IntersectionObserver((entries) => {
+        for (const en of entries) for (const inst of holo.set) if (inst.container === en.target) inst.visible = en.isIntersecting;
+        holoStart();
+      });
+    }
   }
+  if (holo.io) holo.io.observe(inst.container);
   holoStart();
 }
 function holoRemove(inst) {
   holo.set.delete(inst);
+  if (holo.io) holo.io.unobserve(inst.container);
   if (holo.set.size === 0) {
     if (holo.raf) cancelAnimationFrame(holo.raf);
     holo.raf = 0;
     window.removeEventListener('deviceorientation', holo.onOri);
     document.removeEventListener('visibilitychange', holo.onVis);
-    holo.onOri = holo.onVis = null;
-    holo.tilt = null; holo.base = null;
+    if (holo.offPower) holo.offPower();
+    if (holo.io) holo.io.disconnect();
+    holo.onOri = holo.onVis = holo.offPower = holo.io = null;
+    holo.tilt = null; holo.base = null; holo.tiltRef = null;
   }
 }
 
@@ -628,13 +666,14 @@ function magicHologram(container, root) {
   foil.style.backgroundImage = `${holoTexture()}, var(--fxm-holo-rainbow)`;
   const shine = el('fxm-holo-shine', root);
   const glare = el('fxm-holo-glare', root);
-  const inst = { bands, foil, shine, glare, x: 0, y: 0, wx: 9, wy: 9, phase: Math.random() * 6.28, ptrT: 0, ptrX: 0, ptrY: 0 };
+  const inst = { container, visible: true, bands, foil, shine, glare, x: 0, y: 0, wx: 9, wy: 9, phase: Math.random() * 6.28, ptrT: 0, ptrX: 0, ptrY: 0 };
   const onMove = (e) => {
     const r = container.getBoundingClientRect();
     if (!r.width) return;
     inst.ptrX = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width) * 2 - 1));
     inst.ptrY = Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height) * 2 - 1));
     inst.ptrT = performance.now();
+    holoStart();
   };
   const onLeave = () => { inst.ptrT = 0; };
   container.addEventListener('pointermove', onMove, { passive: true });

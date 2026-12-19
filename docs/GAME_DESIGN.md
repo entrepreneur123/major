@@ -1,4 +1,4 @@
-# Jigsaw Joy — Prototype Design (v0.4.0-proto)
+# Jigsaw Joy — Prototype Design (v0.5.0-proto)
 
 > Working title. Check the name for trademark conflicts before store submission.
 > All numbers below are the values in code (`web/js/levels.js`, `web/js/effects.js`,
@@ -42,8 +42,10 @@ Benchmarked against Magic Jigsaw Puzzles, Jigsaw Puzzles Epic, Jigsaw Puzzle⁺ 
 in those apps the board starts **empty**; a ghost picture or visible cut lines are opt-in
 helpers, not the default. We follow that:
 - **Empty mat.** No ghost picture and no cut lines on the board, in every stage and photo size.
-- **Peek** is the only way to see the picture: tap = 1.5 s, hold = while held. Peek also shows
-  the cut lines. 3 free per puzzle, then 30 gold each.
+- **Peek** (free, unlimited): the eye button floats the whole picture in a small card, like the
+  picture on a puzzle box. It stays up while you play; drag it anywhere, tap it to switch
+  between small (30% of the board) and big (62%), close it with × or the eye. Open/size/position
+  are remembered. The card hides on completion. Peek never costs gold or stars.
 - **Tray shows 6–8 pieces** (2 rows × 3–4 columns; 1 row × 4–6 on very short screens) with
   `<` `>` page buttons, a page counter, and swipe-to-page.
 - **Free placement (like a real puzzle mat):** a piece dropped anywhere on the board stays
@@ -63,12 +65,12 @@ helpers, not the default. We follow that:
   (the piece goes back where it came from).
 - Big boards (10×10, 15×15) get **Zoom** (pinch, double-tap or button, up to cells ≈ 64 px).
   Hints pan the view to their spot.
-- Stars from help used (hints + peeks beyond the 3 free): 3★ = none, 2★ ≤ max(2, 10% of
+- Stars from hints used: 3★ = none, 2★ ≤ max(2, 10% of
   pieces), else 1★. Wrong drops are not counted (pieces can be parked anywhere).
 - Stage 1 shows a one-time tutorial hand.
 
 ## Helpers
-- **Peek** (eye): see above.
+- **Peek** (eye): the picture card, see above.
 - **Edges** (frame): tray shows only border pieces.
 - **Hint** (bulb): flies one piece into place. 3 free (shared across puzzles), then 50 gold.
 
@@ -129,6 +131,25 @@ and a 1.8 s full-picture reveal on completion. Reduced-motion is respected.
   drop shadow is drawn into the piece instead of a CSS filter, only pieces in motion get
   `will-change`, pinch/pan updates once per frame, and the board canvases are capped at 2048 px.
   Headless Chromium, CPU ×4, DPR 2.75, 225 pieces spread: pinch frames over 34 ms 50 → 0.
+- **Heat / battery — power governor** (`js/engine/power.js`). The game draws only when something
+  changes; looping decorations are the only things that would redraw a still screen, so:
+  - *Idle sleep:* 8 s without a touch → `html.is-idle` pauses every looping animation (logo,
+    pulsing tiles, badges, win rays, Magic effects, piece sheen) and the hologram loop stops.
+    The next touch wakes them.
+  - *Hologram:* one shared loop capped at 30 fps that runs only while something moves (finger,
+    a real tilt of ≥ ~1°, or the slow sweep while awake) and only for holograms on screen
+    (IntersectionObserver); it stops by itself.
+  - *Tray sheen* on Magic pieces plays once per tray page and loops only on the piece in hand.
+  - *Battery Saver* (Settings): decorations never loop; fewer particles.
+  - *Android:* the WebView's JS timers are paused (`pauseTimers`) in the background, after the
+    save has run.
+  - The old hidden Peek layers (a full-board image and a 2048 px cut-line canvas, ≈16 MB) are gone.
+  - Measured (headless Chromium, DPR 2.75, untouched screen, after the 8 s idle):
+    home 60 → 0 frames/s, levels 60 → 0, hologram screens 60 frames/s + 115–420 paints/s → 0.
+    While awake: hologram 60 → 30 frames/s; Magic photo puzzle tray 60 frames/s + 420 paints/s → ≈1.
+- Why not an engine like Godot: the heat came from always-on decorations, not from the DOM.
+  Godot would mean rewriting every screen and shipping its runtime in the APK; the same
+  on-demand rule is applied here directly.
 
 ## Before a real launch
 - Real Google Play Billing (and server-side receipt checks) instead of the test shop; the

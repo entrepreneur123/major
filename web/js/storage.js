@@ -13,7 +13,7 @@ const DEFAULTS = Object.freeze({
   hints: 3,
   unlocked: 1,
   stars: {},
-  settings: { sound: true, haptics: true },
+  settings: { sound: true, haptics: true, saver: false },
   stageProgress: {},    // stage -> in-progress run (resume exactly where you left off)
   photoProgress: {},    // photoId -> in-progress run
   galleryProgress: {},  // free gallery picture id -> in-progress run (with its grid)
@@ -27,6 +27,7 @@ const DEFAULTS = Object.freeze({
   pass: { until: 0 },   // Puzzle Pass subscription (ms timestamp it runs until)
   spreadTrials: 0,      // free Spread tries used
   photoTickets: 1,      // free photo puzzles left (a new player's first one is free)
+  peek: { open: false, big: false, x: 1, y: 0 }, // floating reference picture (x/y: 0..1 of the free space)
 });
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -55,7 +56,6 @@ function sanitizeRun(p, maxPieces) {
     placed,
     loose,
     hintsUsed: int(p.hintsUsed, 0, 9999, 0),
-    peeks: int(p.peeks, 0, 9999, 0),
     t: int(p.t, 0, 8.64e15, 0),
   };
 }
@@ -87,6 +87,7 @@ function sanitize(d) {
   const st = d.settings || {};
   out.settings.sound = bool(st.sound, true);
   out.settings.haptics = bool(st.haptics, true);
+  out.settings.saver = bool(st.saver, false);
   const sp = d.stageProgress && typeof d.stageProgress === 'object' ? d.stageProgress : {};
   for (const [k, p] of Object.entries(sp).slice(0, 60)) {
     const st = int(Number(k), 1, MAX_STAGE, 0);
@@ -139,6 +140,8 @@ function sanitize(d) {
   out.pass.until = int(d.pass?.until, 0, 8.64e15, 0);
   out.spreadTrials = int(d.spreadTrials, 0, 99, 0);
   out.photoTickets = int(d.photoTickets, 0, 99, DEFAULTS.photoTickets);
+  const pk = d.peek || {};
+  out.peek = { open: bool(pk.open, false), big: bool(pk.big, false), x: num(pk.x, 0, 1) ? pk.x : 1, y: num(pk.y, 0, 1) ? pk.y : 0 };
   return out;
 }
 
@@ -166,7 +169,7 @@ export function persist(immediate = false) {
 
 export function resetProgress() {
   // progress goes; settings and anything the player paid for stay
-  const keep = { settings: clone(save.settings), gems: save.gems, owned: clone(save.owned), pass: clone(save.pass), spreadTrials: save.spreadTrials, photoTickets: save.photoTickets };
+  const keep = { settings: clone(save.settings), gems: save.gems, owned: clone(save.owned), pass: clone(save.pass), spreadTrials: save.spreadTrials, photoTickets: save.photoTickets, peek: clone(save.peek) };
   Object.assign(save, clone(DEFAULTS), keep);
   persist(true);
 }

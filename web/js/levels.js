@@ -31,10 +31,11 @@ export function photoReward(grid, firstClear) {
 
 /**
  * Star rating from the help used. Pieces can be parked anywhere on the board (like a real
- * puzzle mat), so wrong drops are not punished; hints and paid peeks are.
+ * puzzle mat), so wrong drops are not punished; hints are. Looking at the picture (Peek) is
+ * free and never costs a star, like the picture on a puzzle box.
  */
-export function assistsFor(hintsUsed, peeks) {
-  return hintsUsed + Math.max(0, peeks - FREE_PEEKS);
+export function assistsFor(hintsUsed) {
+  return hintsUsed;
 }
 export function starsFor(assists, total) {
   if (assists <= 0) return 3;
@@ -45,8 +46,6 @@ export function starsFor(assists, total) {
 // ---- costs -------------------------------------------------------------------
 export const PHOTO_COST = 1000;   // gold to turn one photo into a puzzle (all 4 sizes)
 export const HINT_COST = 50;      // gold, once the free hints are used up
-export const FREE_PEEKS = 3;      // per puzzle
-export const PEEK_COST = 30;      // gold per peek after that
 export const BONUS_GOLD = 100;
 // Puzzle Pass (monthly subscription): Spread pours every loose piece onto the board.
 export const PASS_PRICE = '$2.99';
