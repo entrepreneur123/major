@@ -1,0 +1,99 @@
+# Jigsaw Joy — Prototype Design (v0.2.0-proto)
+
+> Working title. Check the name for trademark conflicts before store submission.
+> All numbers below are the values in code (`web/js/levels.js`, `web/js/effects.js`,
+> `web/js/screens/shop.js`). Change them there, then here.
+
+## Concept
+A cute, relaxing jigsaw game for a broad US audience (rated Everyone). Two hooks:
+1. **Stages** — a curated path of public-domain masterpieces and cute art.
+2. **My Photo** — take or pick any photo and it becomes a puzzle on the device, in 4 sizes,
+   optionally restyled (Pop Art, Comic…) and given a moving "magic" effect (Hologram…).
+
+## Lobby
+- The feature card shows **what you were last playing**: the last photo puzzle you placed a
+  piece in, otherwise the last stage you placed a piece in, otherwise the furthest unlocked
+  stage. It shows the picture with the unplaced pieces covered, a progress bar, and
+  "Continue 15×15 · 40 / 225 placed".
+- Side buttons: **Daily** (30-day attendance) and **Shop**, each with a "!" dot when
+  something is ready. Wallet (gold + gems) at the top.
+- Levels and My Photos buttons below.
+
+## Stages
+| Stages | Grid | Pieces | In prototype |
+|---|---|---|---|
+| 1–20 | 5×5 | 25 | yes |
+| 21–50 | 7×7 | 49 | yes |
+| 51–200 | 10×10 | 100 | planned ("Coming Soon" tile) |
+
+Art for stages 1–50: public-domain works verified through the Art Institute of Chicago
+and The Met open-access APIs (see `ART_CREDITS.md`).
+
+## Board & tray (difficulty)
+Benchmarked against Magic Jigsaw Puzzles, Jigsaw Puzzles Epic, Jigsaw Puzzle⁺ and Jigsaw Bug:
+in those apps the board starts **empty**; a ghost picture or visible cut lines are opt-in
+helpers, not the default. We follow that:
+- **Empty mat.** No ghost picture and no cut lines on the board, in every stage and photo size.
+- **Peek** is the only way to see the picture: tap = 1.5 s, hold = while held. Peek also shows
+  the cut lines. 3 free per puzzle, then 30 gold each.
+- **Tray shows 6–8 pieces** (2 rows × 3–4 columns; 1 row × 4–6 on very short screens) with
+  `<` `>` page buttons, a page counter, and swipe-to-page.
+- Snap only when dropped near the right spot: tolerance `max(35% of a cell, min(14 px, 45%))`
+  on screen. A drop on a wrong spot glows red, shakes and returns, and counts as a mistake.
+- Big boards (10×10, 15×15) get **Zoom** (pinch, double-tap or button, up to cells ≈ 64 px).
+  Hints pan the view to their spot.
+- Stars from mistakes: 3★ ≤ max(1, 8% of pieces), 2★ ≤ max(3, 25%), else 1★.
+- Stage 1 shows a one-time tutorial hand.
+
+## Helpers
+- **Peek** (eye): see above.
+- **Edges** (frame): tray shows only border pieces.
+- **Hint** (bulb): flies one piece into place. 3 free (shared across puzzles), then 50 gold.
+
+## Saving / resume
+- Every placed piece is saved. Quit at 40 / 100 and the lobby and the level resume at 40,
+  with the same piece shapes and tray order (seeded RNG).
+- One run per stage and one per photo (with its size); up to 20 of each kind are kept
+  (the oldest is dropped).
+- Picking a different size for a photo that has a run asks before discarding it.
+
+## Economy (prototype values)
+- Start: 1,000 gold, 50 gems, 3 hints.
+- Stage clear: **100 gold** first time, 20 on replays.
+- Photo clear (first time per size): 5×5 = 30, 7×7 = 60, 10×10 = 120, 15×15 = 250; replays 10.
+- **Add a photo: 1,000 gold** (charged only after it is saved). One photo = all 4 sizes.
+  Up to 30 photos (no silent deletion, since they were paid for).
+- **Daily (30 days):** one claim per local calendar day; a missed day does not reset.
+  Week 1: 100, 150, 200 gold, 10 gems, 250, 300 gold, **50 gems**.
+  Week 2: 200, 250 gold, 20 gems, 300, 350, 400 gold, **80 gems**.
+  Week 3: 300, 350 gold, 30 gems, 400, 450, 500 gold, **120 gems**.
+  Week 4: 400, 450 gold, 40 gems, 500, 550, 600 gold, **150 gems**.
+  Day 29: **1,000 gold**. Day 30: **Hologram magic** (300 gems if already owned). Then it repeats.
+- **Shop:** Free Gift +100 gold every 4 h (where a rewarded ad would go later).
+  Gold for gems: 1,000 / 60, 5,500 / 300, 12,000 / 600.
+  Gem packs (TEST MODE — no real payment): 80 $0.99, 500 $4.99, 1,200 $9.99, 3,000 $19.99.
+
+## Photo decoration (spend)
+- **Styles** (baked into the picture, try-before-buy preview): Original, Vivid (free);
+  Pop Art 120, Comic 120, Vintage 90, Dreamy 90 gems.
+- **Magic** (live effect over the picture, shown in the gallery, lobby and on completion,
+  never while solving): Hologram 300 (tilt-reactive), Sparkle 200, Living 250, Rainbow 150 gems.
+- Unlocks are permanent and work on every photo.
+
+## Feel ("juice")
+Procedural WebAudio SFX and a soft music-box loop (both toggleable), native haptics through
+the Android bridge, squash/pop animations, particle bursts, confetti, combo words, shine sweep
+and a 1.8 s full-picture reveal on completion. Reduced-motion is respected.
+
+## Tech
+- Game: HTML5 + vanilla ES modules, no runtime dependencies, works offline.
+- Progress in `localStorage` (validated on load); photos in IndexedDB on the device only.
+- Android shell: Kotlin WebView host (see `android/README.md`), secure asset loader,
+  message-listener bridge restricted to the app origin, system photo picker / camera,
+  no Internet permission.
+
+## Before a real launch
+- Real Google Play Billing (and server-side receipt checks) instead of the test shop.
+- Privacy policy published at a URL; Data safety form.
+- If kids are a target audience: Families policy (gem purchases need extra care).
+- Trademark search for the name; Play App Signing + keystore backup.

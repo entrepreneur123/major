@@ -1,0 +1,276 @@
+/* =========================================================
+   Jigsaw Joy — live "Magic" photo effects (js/effects.js)
+   All classes are prefixed fxm- . Overlays never take input.
+   Animations use transform / opacity / background-position only.
+   ========================================================= */
+
+.fxm-host { isolation: isolate; }
+
+.fxm-root,
+.fxm-root > div,
+.fxm-rb-halo > div,
+.fxm-rb-glow > div,
+.fxm-rb-line > div {
+  position: absolute;
+  pointer-events: none;
+}
+.fxm-root {
+  /* NOTE: must not create a stacking context (no z-index / opacity / transform),
+     otherwise the children's mix-blend-modes would blend with nothing. */
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  --fxm-i: 1;
+}
+
+/* ---------------------------------------------------------
+   HOLOGRAM — iridescent trading-card foil
+   Every layer is an oversized, static gradient that JS only *translates*
+   (tilt / pointer / slow auto sweep), so motion is compositor-only: no
+   repaint, no inherited custom-property churn.
+   --------------------------------------------------------- */
+.fxm-holo {
+  --fxm-holo-rainbow: repeating-linear-gradient(
+    125deg,
+    hsl(350 100% 62%) 0%,
+    hsl(38 100% 57%) 1%,
+    hsl(90 90% 52%) 2%,
+    hsl(172 95% 50%) 3%,
+    hsl(218 100% 62%) 4%,
+    hsl(280 100% 66%) 5%,
+    hsl(350 100% 62%) 6%
+  );
+}
+.fxm-holo > div { will-change: transform; }
+/* 1. iridescent tint over the whole picture; soft-light keeps its contrast.
+      300% box → one rainbow cycle ≈ 18% of the picture width. */
+.fxm-holo-bands {
+  width: 300%;
+  height: 300%;
+  left: -100%;
+  top: -100%;
+  background-image: var(--fxm-holo-rainbow);
+  mix-blend-mode: soft-light;
+  opacity: calc(0.38 * var(--fxm-i));
+}
+/* 2. the bright foil "flash": a diagonal band that follows the tilt,
+      rainbow + glitter flecks (texture set inline by JS) */
+.fxm-holo-foil {
+  width: 300%;
+  height: 100%;
+  left: -100%;
+  top: 0;
+  background-size: 48px 48px, 100% 300%;
+  background-blend-mode: screen, normal;
+  mix-blend-mode: color-dodge;
+  opacity: calc(0.5 * var(--fxm-i));
+  -webkit-mask-image: linear-gradient(100deg, transparent 38%, rgba(0, 0, 0, 0.55) 44%, #000 48%, #000 50%, rgba(0, 0, 0, 0.55) 54%, transparent 60%);
+  mask-image: linear-gradient(100deg, transparent 38%, rgba(0, 0, 0, 0.55) 44%, #000 48%, #000 50%, rgba(0, 0, 0, 0.55) 54%, transparent 60%);
+}
+/* 3. specular white streak riding with the flash */
+.fxm-holo-shine {
+  width: 300%;
+  height: 100%;
+  left: -100%;
+  top: 0;
+  background-image: linear-gradient(
+    100deg,
+    transparent 45%,
+    rgba(255, 255, 255, 0.7) 48.4%,
+    rgba(255, 255, 255, 0.95) 49.2%,
+    rgba(255, 255, 255, 0.7) 50%,
+    transparent 53%
+  );
+  mix-blend-mode: soft-light;
+  opacity: var(--fxm-i);
+}
+/* 4. soft glare that follows the finger / tilt */
+.fxm-holo-glare {
+  width: 200%;
+  height: 200%;
+  left: -50%;
+  top: -50%;
+  background-image: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0) 26%);
+  mix-blend-mode: overlay;
+  opacity: var(--fxm-i);
+}
+
+/* ---------------------------------------------------------
+   SPARKLE — twinkling 4-point stars on the highlights
+   --------------------------------------------------------- */
+.fxm-glitter {
+  inset: 0;
+  /* background-image: random flecks texture, set inline by JS */
+  background-size: 120px 120px;
+  background-position: 0 0;
+  mix-blend-mode: screen;
+  opacity: 0;
+  animation: fxm-glitter 3.2s ease-in-out infinite;
+}
+.fxm-glitter::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: inherit;
+  background-size: 96px 96px;
+  background-position: 47px 31px;
+  opacity: 0;
+  animation: fxm-glitter 3.2s ease-in-out -1.6s infinite;
+}
+@keyframes fxm-glitter {
+  0%, 100% { opacity: 0; }
+  50% { opacity: calc(0.9 * var(--fxm-i)); }
+}
+
+.fxm-star {
+  --fxm-sz: 14%;
+  width: var(--fxm-sz);
+  aspect-ratio: 1;
+  margin: calc(var(--fxm-sz) / -2) 0 0 calc(var(--fxm-sz) / -2);
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-50 -50 100 100'%3E%3Cdefs%3E%3CradialGradient id='r'%3E%3Cstop offset='0' stop-color='%23fff'/%3E%3Cstop offset='.25' stop-color='%23fff'/%3E%3Cstop offset='.6' stop-color='%23fff6d8' stop-opacity='.85'/%3E%3Cstop offset='1' stop-color='%23ffe6a0' stop-opacity='0'/%3E%3C/radialGradient%3E%3CradialGradient id='h'%3E%3Cstop offset='0' stop-color='%23fff4c0' stop-opacity='.9'/%3E%3Cstop offset='.35' stop-color='%23ffd36b' stop-opacity='.35'/%3E%3Cstop offset='1' stop-color='%23ffb84d' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle r='24' fill='url%28%23h%29'/%3E%3Cpath d='M0-50C1.6-7 7-1.6 50 0 7 1.6 1.6 7 0 50-1.6 7-7 1.6-50 0-7-1.6-1.6-7 0-50Z' fill='url%28%23r%29'/%3E%3Cpath d='M0-50C1.6-7 7-1.6 50 0 7 1.6 1.6 7 0 50-1.6 7-7 1.6-50 0-7-1.6-1.6-7 0-50Z' fill='url%28%23r%29' transform='rotate%2845%29 scale%28.42%29'/%3E%3Ccircle r='4.5' fill='%23fff'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  opacity: 0;
+  transform: scale(0.2) rotate(0deg);
+  animation: fxm-twinkle 3s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+@keyframes fxm-twinkle {
+  0%   { opacity: 0; transform: scale(0.1) rotate(-20deg); }
+  16%  { opacity: var(--fxm-i); transform: scale(1.08) rotate(20deg); }
+  26%  { opacity: var(--fxm-i); transform: scale(0.82) rotate(35deg); }
+  38%  { opacity: var(--fxm-i); transform: scale(1) rotate(50deg); }
+  60%  { opacity: 0; transform: scale(0.1) rotate(90deg); }
+  100% { opacity: 0; transform: scale(0.1) rotate(90deg); }
+}
+
+/* ---------------------------------------------------------
+   LIVING — Ken-Burns breathing + drifting light leaks + motes
+   --------------------------------------------------------- */
+.fxm-living-media {
+  transform-origin: var(--fxm-ox, 50%) var(--fxm-oy, 50%);
+  animation: fxm-kenburns 18s ease-in-out var(--fxm-dl, 0s) infinite alternate;
+  will-change: transform;
+}
+@keyframes fxm-kenburns {
+  0%   { transform: scale(1.04) translate3d(-1.2%, 0.6%, 0); }
+  50%  { transform: scale(1.11) translate3d(0.8%, -1.0%, 0); }
+  100% { transform: scale(1.07) translate3d(1.6%, 1.2%, 0); }
+}
+.fxm-leak {
+  width: 120%;
+  height: 120%;
+  left: -10%;
+  top: -10%;
+  mix-blend-mode: screen;
+  opacity: calc(0.55 * var(--fxm-i));
+  will-change: transform;
+}
+.fxm-leak-a {
+  background: radial-gradient(closest-side, rgba(255, 170, 90, 0.9), rgba(255, 120, 80, 0.35) 55%, rgba(255, 120, 80, 0) 100%)
+    no-repeat 0 0 / 70% 70%;
+  animation: fxm-leak-a 14s ease-in-out infinite alternate;
+}
+.fxm-leak-b {
+  background: radial-gradient(closest-side, rgba(255, 125, 190, 0.8), rgba(190, 120, 255, 0.3) 60%, rgba(190, 120, 255, 0) 100%)
+    no-repeat 100% 100% / 65% 65%;
+  animation: fxm-leak-b 19s ease-in-out infinite alternate;
+}
+@keyframes fxm-leak-a {
+  0%   { transform: translate3d(-8%, -8%, 0) scale(0.95); opacity: calc(0.45 * var(--fxm-i)); }
+  50%  { opacity: calc(0.85 * var(--fxm-i)); }
+  100% { transform: translate3d(22%, 10%, 0) scale(1.15); opacity: calc(0.55 * var(--fxm-i)); }
+}
+@keyframes fxm-leak-b {
+  0%   { transform: translate3d(6%, 8%, 0) scale(1.05); opacity: calc(0.7 * var(--fxm-i)); }
+  100% { transform: translate3d(-20%, -8%, 0) scale(0.92); opacity: calc(0.35 * var(--fxm-i)); }
+}
+.fxm-mote {
+  --fxm-msz: 2%;
+  width: var(--fxm-msz);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 0 18%, rgba(255, 244, 210, 0.7) 32%, rgba(255, 240, 200, 0) 70%);
+  mix-blend-mode: screen;
+  opacity: 0;
+  animation: fxm-mote 9s linear infinite;
+  will-change: transform, opacity;
+}
+@keyframes fxm-mote {
+  0%   { transform: translate3d(0, 0, 0); opacity: 0; }
+  20%  { opacity: calc(0.9 * var(--fxm-i)); }
+  80%  { opacity: calc(0.7 * var(--fxm-i)); }
+  100% { transform: translate3d(140%, -900%, 0); opacity: 0; }
+}
+
+/* ---------------------------------------------------------
+   RAINBOW — glowing rainbow aura frame + colour-cycling halo
+   --------------------------------------------------------- */
+.fxm-rainbow { --fxm-rb-dl: 0s; }
+.fxm-rb-spin {
+  width: 160%;
+  aspect-ratio: 1;
+  left: -30%;
+  top: -30%;
+  background: conic-gradient(
+    from 0deg,
+    #ff5f8f, #ffb347, #ffe66d, #7ef29d, #5cd6ff, #8f8bff, #e07bff, #ff5f8f
+  );
+  animation: fxm-spin 8s linear var(--fxm-rb-dl) infinite;
+  will-change: transform;
+}
+@keyframes fxm-spin { to { transform: rotate(360deg); } }
+
+/* whole-picture gentle colour wash that cycles */
+.fxm-rb-halo {
+  inset: 0;
+  overflow: hidden;
+  mix-blend-mode: soft-light;
+  opacity: calc(0.32 * var(--fxm-i));
+}
+.fxm-rb-halo > .fxm-rb-spin { animation-duration: 14s; }
+
+/* soft inner glow along the edges */
+.fxm-rb-glow {
+  inset: 0;
+  overflow: hidden;
+  mix-blend-mode: screen;
+  opacity: calc(0.95 * var(--fxm-i));
+  -webkit-mask-image:
+    linear-gradient(to right, #000 0%, rgba(0, 0, 0, 0.35) 7%, transparent 18%, transparent 82%, rgba(0, 0, 0, 0.35) 93%, #000 100%),
+    linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.35) 7%, transparent 18%, transparent 82%, rgba(0, 0, 0, 0.35) 93%, #000 100%);
+  mask-image:
+    linear-gradient(to right, #000 0%, rgba(0, 0, 0, 0.35) 7%, transparent 18%, transparent 82%, rgba(0, 0, 0, 0.35) 93%, #000 100%),
+    linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.35) 7%, transparent 18%, transparent 82%, rgba(0, 0, 0, 0.35) 93%, #000 100%);
+  animation: fxm-pulse 3.6s ease-in-out infinite alternate;
+}
+@keyframes fxm-pulse {
+  from { opacity: calc(0.65 * var(--fxm-i)); }
+  to   { opacity: var(--fxm-i); }
+}
+/* crisp bright rainbow rim */
+.fxm-rb-line {
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  padding: 2.4%;
+  box-sizing: border-box;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  opacity: calc(0.95 * var(--fxm-i));
+}
+.fxm-rb-line > .fxm-rb-spin { animation-duration: 5s; }
+
+/* ---------------------------------------------------------
+   Reduced motion: hold a pretty static frame, or move very slowly
+   --------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .fxm-star { animation-duration: 12s !important; }
+  .fxm-glitter, .fxm-glitter::after { animation: none; opacity: calc(0.6 * var(--fxm-i)); }
+  .fxm-living-media { animation: none; transform: scale(1.04); }
+  .fxm-leak { animation: none; }
+  .fxm-mote { display: none; }
+  .fxm-rb-spin { animation-duration: 60s !important; }
+  .fxm-rb-glow { animation: none; }
+}
