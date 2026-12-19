@@ -9,7 +9,7 @@ let noiseBuf = null;
 let gestured = false; // browsers only allow audio after the first tap
 
 function ensure() {
-  if (!gestured || (!save.settings.sound && !save.settings.music)) return null;
+  if (!gestured || !save.settings.sound) return null;
   if (!ctx) {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
@@ -37,15 +37,14 @@ function ac() {
   return ensure();
 }
 
-export function unlockAudio() { gestured = true; ensure(); music.sync(); }
+export function unlockAudio() { gestured = true; ensure(); }
 export function suspendAudio() { if (ctx && ctx.state === 'running') ctx.suspend().catch(() => {}); }
 export function resumeAudio() {
-  if (ctx && (save.settings.sound || save.settings.music)) ctx.resume().catch(() => {});
-  music.sync();
+  if (ctx && save.settings.sound) ctx.resume().catch(() => {});
 }
 /** Call after toggling a sound setting. */
 export function syncAudio() {
-  if (!save.settings.sound && !save.settings.music) suspendAudio(); else resumeAudio();
+  if (!save.settings.sound) suspendAudio(); else resumeAudio();
 }
 
 function tone(c, { type = 'sine', f0, f1 = f0, dur = 0.12, vol = 0.2, at = 0, attack = 0.004, curve = 'exp', dest = out }) {
@@ -154,108 +153,3 @@ export const sfx = {
     noise(c, { dur: 0.25, vol: 0.08, type: 'bandpass', freq: 400, f1: 3000, q: 0.7 });
   },
 };
-
-// ---------------------------------------------------------------------------
-// Background music: a soft, endlessly varied music-box loop generated on the fly
-// (I–V–vi–IV in C, pentatonic melody, gentle bass + pad). No files, tiny CPU.
-// ---------------------------------------------------------------------------
-const BPM = 92;
-const STEP = 60 / BPM / 2; // eighth notes
-const CHORDS = [
-  [60, 64, 67], [55, 59, 62], [57, 60, 64], [53, 57, 60], // C G Am F
-];
-const SCALE = [0, 2, 4, 7, 9];
-const midi = (m) => 440 * Math.pow(2, (m - 69) / 12);
-
-export const music = (() => {
-  let gain = null;
-  let timer = 0;
-  let next = 0;
-  let step = 0;
-  let deg = 2;
-  let rnd = 1;
-  const rand = () => { rnd = (rnd * 16807) % 2147483647; return rnd / 2147483647; };
-
-  function note(c, f, t, dur, vol, type = 'sine') {
-    const o = c.createOscillator();
-    const g = c.createGain();
-    o.type = type;
-    o.frequency.setValueAtTime(f, t);
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(vol, t + 0.012);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g);
-    g.connect(gain);
-    o.start(t);
-    o.stop(t + dur + 0.05);
-  }
-  function pad(c, f, t, dur, vol) {
-    const o = c.createOscillator();
-    const g = c.createGain();
-    o.type = 'sine';
-    o.frequency.setValueAtTime(f, t);
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(vol, t + dur * 0.35);
-    g.gain.linearRampToValueAtTime(0.0001, t + dur);
-    o.connect(g);
-    g.connect(gain);
-    o.start(t);
-    o.stop(t + dur + 0.05);
-  }
-
-  function schedule(c, t) {
-    const bar = Math.floor(step / 8) % 8;
-    const chord = CHORDS[Math.floor(bar / 2) % 4];
-    const beat = step % 8;
-    if (beat === 0 && bar % 2 === 0) chord.forEach((m) => pad(c, midi(m), t, STEP * 16, 0.022));
-    if (beat === 0 || beat === 4) note(c, midi(chord[0] - 12), t, STEP * 3.5, 0.06, 'triangle');
-    // melody: wander over the pentatonic scale, rest now and then
-    if (rand() < (beat % 2 === 0 ? 0.78 : 0.32)) {
-      deg = Math.max(0, Math.min(9, deg + Math.round((rand() - 0.5) * 3)));
-      const m = 72 + SCALE[deg % 5] + 12 * Math.floor(deg / 5);
-      note(c, midi(m), t, STEP * 2.4, 0.045);
-      note(c, midi(m) * 2, t, STEP * 0.9, 0.012); // music-box shimmer
-    }
-    step++;
-    // a fresh melody every 64 bars (seed changes)
-    if (step % 512 === 0) rnd = 1 + Math.floor(Math.random() * 1e6);
-  }
-
-  function tick() {
-    if (!ctx || ctx.state !== 'running') return;
-    while (next < ctx.currentTime + 0.35) {
-      if (next < ctx.currentTime) next = ctx.currentTime + 0.05;
-      schedule(ctx, next);
-      next += STEP;
-    }
-  }
-
-  function start() {
-    const c = ensure();
-    if (!c || timer) return;
-    if (!gain) {
-      gain = c.createGain();
-      gain.connect(out);
-    }
-    gain.gain.cancelScheduledValues(c.currentTime);
-    gain.gain.setValueAtTime(0.0001, c.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.75, c.currentTime + 1.5);
-    rnd = 1 + Math.floor(Math.random() * 1e6);
-    next = c.currentTime + 0.1;
-    timer = setInterval(tick, 120);
-  }
-  function stop() {
-    if (!timer) return;
-    clearInterval(timer);
-    timer = 0;
-    if (ctx && gain) {
-      gain.gain.cancelScheduledValues(ctx.currentTime);
-      gain.gain.setValueAtTime(gain.gain.value, ctx.currentTime);
-      gain.gain.linearRampToValueAtTime(0.0001, ctx.currentTime + 0.3);
-    }
-  }
-  return {
-    /** Start or stop to match the setting (only after the first user gesture created the context). */
-    sync() { if (save.settings.music && ctx) start(); else stop(); },
-  };
-})();

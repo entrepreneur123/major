@@ -1,16 +1,16 @@
 // The puzzle screen: zoomable board + paged piece tray + drag & snap.
 import { ICONS, ribbon, starSVG, coinSVG, popWordSVG } from '../icons.js';
 import { h, esc, onTap, openModal, confirmModal, toast, refreshCoins, countUp, wait, topModal } from '../ui.js';
-import { save, persist, updatePhoto, pruneRuns, PHOTO_GRIDS } from '../storage.js';
+import { save, persist, updatePhoto, pruneRuns, PHOTO_GRIDS, passActive } from '../storage.js';
 import { sfx } from '../audio.js';
 import { haptic } from '../native.js';
 import { fx } from '../fx.js';
 import { mulberry32, shuffle, makeEdges, renderPiece, piecePath, isEdgePiece, PAD_RATIO } from '../puzzle/shapes.js';
 import {
-  STAGE_COUNT, gridFor, artFor, stageReward, photoReward, starsFor,
+  STAGE_COUNT, gridFor, artFor, stageReward, photoReward, starsFor, assistsFor,
   HINT_COST, FREE_PEEKS, PEEK_COST, snapTolerance,
 } from '../levels.js';
-import { openShop } from './shop.js';
+import { openShop, openPassOffer, spreadTrialsLeft } from './shop.js';
 
 const COMBO_WINDOW = 4000;
 const COMBO_WORDS = { 3: 'Nice!', 5: 'Great!', 8: 'Awesome!', 12: 'Amazing!', 16: 'Unstoppable!' };
@@ -24,9 +24,8 @@ export function createGameScreen() {
   let img; // decoded source image
   let E; // edges
   let pieces = [];
-  let order = []; // unplaced ids in tray order
+  let order = []; // ids in the tray, in tray order (pieces parked on the board have pc.loose)
   let placedCount = 0;
-  let mistakes = 0;
   let hintsUsed = 0;
   let peeks = 0;
   let combo = 0;
@@ -46,13 +45,14 @@ export function createGameScreen() {
   let renderGen = 0;
   let seed = 1;
   let magic = null;
+  let boardPts = null; // fingers currently panning / pinching the board
   const Z = { z: 1, tx: 0, ty: 0, max: 1 }; // board zoom
   const cleanups = [];
   const timers = new Set();
   const later = (fn, ms) => { const id = setTimeout(() => { timers.delete(id); fn(); }, ms); timers.add(id); return id; };
 
   // DOM refs
-  let elBoard, elView, elFrame, elPlaced, elOutline, elGhost, elFinal, elSlots, elTray, elLayer, elStage, elBar, elLabel, elPage, elPrev, elNext, elHint, elEdges, elEye, elZoom;
+  let elBoard, elView, elFrame, elPlaced, elOutline, elGhost, elFinal, elLoose, elSlots, elTray, elLayer, elStage, elBar, elLabel, elPage, elPrev, elNext, elHint, elEdges, elEye, elZoom, elSpread;
 
   // ------------------------------------------------------------------ mount
   async function mount(container, params, navigator) {
@@ -73,6 +73,7 @@ export function createGameScreen() {
             <img class="ghost" alt="" decoding="async">
             <canvas class="outline"></canvas>
             <canvas class="placed"></canvas>
+            <div class="loose"></div>
             <img class="final fx-media" alt="" decoding="async">
             <div class="shine"></div>
           </div></div></div>
@@ -80,6 +81,7 @@ export function createGameScreen() {
             <div class="tool"><button class="btn btn-purple btn-round" data-act="eye" aria-label="Peek at the picture">${ICONS.eye}<span class="badge"></span></button><span class="tool-label">Peek</span></div>
             <div class="tool"><button class="btn btn-blue btn-round" data-act="edges" aria-label="Show edge pieces only" aria-pressed="false">${ICONS.edges}</button><span class="tool-label">Edges</span></div>
             <div class="tool" hidden><button class="btn btn-green btn-round" data-act="zoom" aria-label="Zoom board" aria-pressed="false">${ICONS.zoom}</button><span class="tool-label">Zoom</span></div>
+            <div class="tool"><button class="btn btn-pink btn-round" data-act="spread" aria-label="Spread every piece on the board">${ICONS.spread}<span class="badge"></span></button><span class="tool-label">Spread</span></div>
             <div class="tool"><button class="btn btn-yellow btn-round" data-act="hint" aria-label="Hint">${ICONS.bulb}<span class="badge"></span></button><span class="tool-label">Hint</span></div>
           </div>
           <div class="tray panel">
@@ -94,10 +96,10 @@ export function createGameScreen() {
     container.appendChild(root);
     const q = (s) => root.querySelector(s);
     elStage = q('.game-stage'); elFrame = q('.board-frame'); elView = q('.board-view'); elBoard = q('.board');
-    elPlaced = q('canvas.placed'); elOutline = q('canvas.outline'); elGhost = q('img.ghost'); elFinal = q('img.final');
+    elPlaced = q('canvas.placed'); elOutline = q('canvas.outline'); elGhost = q('img.ghost'); elFinal = q('img.final'); elLoose = q('.board .loose');
     elSlots = q('.tray-slots'); elTray = q('.tray'); elLayer = q('#drag-layer');
     elBar = q('.progress .bar'); elLabel = q('.progress .label'); elPage = q('.tray-page');
-    elPrev = q('[data-act=prev]'); elNext = q('[data-act=next]'); elHint = q('[data-act=hint]'); elEdges = q('[data-act=edges]'); elEye = q('[data-act=eye]'); elZoom = q('[data-act=zoom]');
+    elPrev = q('[data-act=prev]'); elNext = q('[data-act=next]'); elHint = q('[data-act=hint]'); elEdges = q('[data-act=edges]'); elEye = q('[data-act=eye]'); elZoom = q('[data-act=zoom]'); elSpread = q('[data-act=spread]');
 
     onTap(q('[data-act=home]'), () => leave());
     onTap(q('[data-act=pause]'), () => openPause());
@@ -106,6 +108,7 @@ export function createGameScreen() {
     onTap(elEdges, () => toggleEdges());
     onTap(elHint, () => useHint(), { sound: false });
     onTap(elZoom, () => toggleZoom());
+    onTap(elSpread, () => useSpread());
     bindEye();
     bindTraySwipe();
     bindBoardGestures();
@@ -132,7 +135,7 @@ export function createGameScreen() {
     const rng = mulberry32(seed);
     E = makeEdges(n, rng);
     pieces = [];
-    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) pieces.push({ id: r * n + c, r, c, edge: isEdgePiece(n, r, c), placed: false, baked: false, el: null, canvas: null });
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) pieces.push({ id: r * n + c, r, c, edge: isEdgePiece(n, r, c), placed: false, loose: null, baked: false, el: null, canvas: null });
     order = shuffle(pieces.map((x) => x.id), rng);
     // gentle start: make sure the first tray page holds a few edge pieces
     const lead = order.filter((id) => pieces[id].edge).slice(0, 3);
@@ -140,11 +143,14 @@ export function createGameScreen() {
     for (const id of lead) order.splice(Math.floor(rng() * 6), 0, id);
 
     if (p.restore) {
-      mistakes = p.restore.mistakes || 0;
       hintsUsed = p.restore.hintsUsed || 0;
       peeks = p.restore.peeks || 0;
       for (const id of p.restore.placed || []) if (pieces[id]) pieces[id].placed = true;
-      order = order.filter((id) => !pieces[id].placed);
+      for (const [id, u, v] of p.restore.loose || []) {
+        const pc = pieces[id];
+        if (pc && !pc.placed) pc.loose = { u: clampCell(u), v: clampCell(v) };
+      }
+      order = order.filter((id) => !pieces[id].placed && !pieces[id].loose);
       placedCount = pieces.filter((x) => x.placed).length;
     }
 
@@ -162,6 +168,7 @@ export function createGameScreen() {
 
     updateHintBadge();
     updatePeekBadge();
+    updateSpreadBadge();
     updateProgress(false);
     if (p.mode === 'stage' && p.stage === 1 && !save.tutorialDone && placedCount === 0) later(showTutorial, 450);
     if (placedCount === n * n) later(complete, 300);
@@ -269,18 +276,15 @@ export function createGameScreen() {
         pc.el.dataset.id = String(pc.id);
         pc.el.style.visibility = 'hidden';
         pc.el.addEventListener('pointerdown', (e) => startDrag(e, pc));
-        elLayer.appendChild(pc.el);
+        (pc.loose ? elLoose : elLayer).appendChild(pc.el);
       }
-      // touch target = the visible piece body only, so transparent knob padding
-      // never steals taps from neighbouring pieces or the arrow buttons
       const hit = document.createElement('div');
       hit.className = 'hit';
-      const hs = Math.min(L.slot * 0.96, (s + L.pad) * L.trayScale);
-      hit.style.width = hit.style.height = hs + 'px';
-      hit.style.left = hit.style.top = (L.size - hs) / 2 + 'px';
       pc.el.replaceChildren(pc.canvas, hit);
       pc.el.style.width = pc.el.style.height = L.size + 'px';
       pc.canvas.style.width = pc.canvas.style.height = L.size + 'px';
+      fitHit(pc);
+      if (pc.loose) showLoose(pc);
     }
     applyZoom(false);
     renderTray(initial, 0);
@@ -341,24 +345,42 @@ export function createGameScreen() {
 
   function bindBoardGestures() {
     const pts = new Map();
+    boardPts = pts;
     let pinch = null;
     let pan = null;
     let lastTap = 0;
     const local = (e) => { const r = elView.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+    const startPinch = () => {
+      const [a, b] = [...pts.values()];
+      pinch = { d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, z0: Z.z, tx0: Z.tx, ty0: Z.ty, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 };
+      pan = null;
+    };
     elView.addEventListener('pointerdown', (e) => {
-      if (!L || drag || finished) return;
+      if (!L || finished) return;
+      if (drag) {
+        // the finger holding a piece (its pointerdown bubbles up here) is not a gesture
+        if (e.pointerId === drag.id || pts.size || Z.max <= 1.15) return;
+        // a second finger while a piece is held: put the piece back and pinch instead,
+        // so a board covered in pieces can still be zoomed and moved
+        const lr = layerRect();
+        const vr = elView.getBoundingClientRect();
+        const first = { x: drag.x + lr.left - vr.left, y: drag.y + lr.top - vr.top };
+        const firstId = drag.id;
+        cancelDrag();
+        pts.set(firstId, first);
+        pts.set(e.pointerId, local(e));
+        startPinch();
+        return;
+      }
       pts.set(e.pointerId, local(e));
       try { elView.setPointerCapture(e.pointerId); } catch { /* ignore */ }
-      if (pts.size === 2 && Z.max > 1.15) {
-        const [a, b] = [...pts.values()];
-        pinch = { d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, z0: Z.z, tx0: Z.tx, ty0: Z.ty, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 };
-        pan = null;
-      } else if (pts.size === 1) {
+      if (pts.size === 2 && Z.max > 1.15) startPinch();
+      else if (pts.size === 1) {
         const l = pts.get(e.pointerId);
         pan = { x: l.x, y: l.y, tx0: Z.tx, ty0: Z.ty, moved: false };
       }
     });
-    elView.addEventListener('pointermove', (e) => {
+    const move = (e) => {
       if (!pts.has(e.pointerId)) return;
       pts.set(e.pointerId, local(e));
       if (pinch && pts.size >= 2) {
@@ -379,7 +401,7 @@ export function createGameScreen() {
         Z.ty = pan.ty0 + (l.y - pan.y);
         applyZoom(false);
       }
-    });
+    };
     const up = (e) => {
       if (!pts.has(e.pointerId)) return;
       const l = pts.get(e.pointerId);
@@ -391,8 +413,15 @@ export function createGameScreen() {
       }
       pan = null;
     };
-    elView.addEventListener('pointerup', up);
-    elView.addEventListener('pointercancel', up);
+    // window-level: the finger that held a piece stays captured by that piece
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+    cleanups.push(() => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+    });
   }
 
   // ------------------------------------------------------------------ geometry helpers (drag-layer coords)
@@ -417,6 +446,66 @@ export function createGameScreen() {
     pc.el.style.transform = `translate3d(${(x - L.size / 2).toFixed(1)}px, ${(y - L.size / 2).toFixed(1)}px, 0)`;
     if (scale !== undefined) pc.canvas.style.transform = `scale(${scale})`;
     pc.cx = x; pc.cy = y;
+  }
+  /** Set the piece's scale without its bounce transition (used when it changes layer). */
+  function setScaleNow(pc, scale) {
+    pc.canvas.style.transition = 'none';
+    pc.canvas.style.transform = `scale(${scale})`;
+    void pc.canvas.offsetWidth;
+    pc.canvas.style.transition = '';
+  }
+
+  // ------------------------------------------------------------------ pieces parked on the board
+  // Like a real puzzle mat, a piece can be left anywhere on the board. Parked ("loose") pieces
+  // live inside the board element, so they zoom and pan with it; u, v = centre in cell units.
+  function clampCell(x) { return Math.min(n - 0.3, Math.max(0.3, Number(x) || 0.5)); }
+
+  /** Touch target = the visible piece body only, so transparent knob padding never steals taps. */
+  function fitHit(pc) {
+    const hit = pc.el?.querySelector('.hit');
+    if (!hit) return;
+    const hs = pc.loose ? L.s * 0.9 : Math.min(L.slot * 0.96, (L.s + L.pad) * L.trayScale);
+    hit.style.width = hit.style.height = hs + 'px';
+    hit.style.left = hit.style.top = (L.size - hs) / 2 + 'px';
+  }
+  function showLoose(pc) {
+    const { s, size } = L;
+    pc.el.style.transform = `translate3d(${(pc.loose.u * s - size / 2).toFixed(2)}px, ${(pc.loose.v * s - size / 2).toFixed(2)}px, 0)`;
+    pc.el.style.visibility = 'visible';
+    pc.el.style.opacity = '1';
+    pc.el.classList.remove('off', 'in-tray', 'flying', 'snapping', 'dragging');
+    pc.canvas.style.transform = 'scale(1)'; // no transition on the board (see CSS), so no reflow needed
+  }
+  function looseScreen(pc) {
+    const o = viewOrigin();
+    return { x: o.x + Z.tx + pc.loose.u * L.s * Z.z, y: o.y + Z.ty + pc.loose.v * L.s * Z.z };
+  }
+  /** Park pc on the board at (u, v); glide animates a piece that is already on the board. */
+  function setLoose(pc, u, v, glide = false) {
+    if (!pc.el || pc.placed) return;
+    const oi = order.indexOf(pc.id);
+    if (oi >= 0) order.splice(oi, 1);
+    pc.loose = { u: clampCell(u), v: clampCell(v) };
+    if (pc.el.parentNode !== elLoose) { elLoose.appendChild(pc.el); glide = false; } else if (!glide) elLoose.appendChild(pc.el); // on top
+    if (glide) { pc.el.classList.add('glide'); later(() => pc.el?.classList.remove('glide'), 320); }
+    fitHit(pc);
+    showLoose(pc);
+    if (oi >= 0) renderTray(false);
+  }
+  /** Move a parked piece into the drag layer at the same spot on screen. */
+  function liftToLayer(pc) {
+    if (!pc.loose) return;
+    const at = looseScreen(pc);
+    pc.loose = null;
+    elLayer.appendChild(pc.el);
+    pc.el.classList.remove('glide');
+    place(pc, at.x, at.y);
+    setScaleNow(pc, Z.z);
+    fitHit(pc);
+  }
+  /** Parked pieces sitting on the cell of pc (they make room when pc snaps in). */
+  function occupantsOf(pc) {
+    return pieces.filter((x) => x !== pc && x.loose && !x.placed && Math.abs(x.loose.u - (pc.c + 0.5)) < 0.5 && Math.abs(x.loose.v - (pc.r + 0.5)) < 0.5);
   }
 
   // ------------------------------------------------------------------ tray
@@ -476,7 +565,7 @@ export function createGameScreen() {
     let empty = elSlots.querySelector('.tray-empty');
     if (!list.length && !finished) {
       if (!empty) { empty = h('<div class="tray-empty"></div>'); elSlots.appendChild(empty); }
-      empty.textContent = edgesOnly ? 'All edges done! Tap Edges again.' : '';
+      empty.textContent = edgesOnly ? 'All edges done! Tap Edges again.' : (placedCount < n * n ? 'All pieces are on the board!' : '');
     } else if (empty) empty.remove();
   }
 
@@ -502,7 +591,7 @@ export function createGameScreen() {
   function toggleEdges() {
     if (!L || finished) return;
     const hasEdges = order.some((id) => pieces[id].edge);
-    if (!edgesOnly && !hasEdges) { toast('All edge pieces are placed!'); return; }
+    if (!edgesOnly && !hasEdges) { toast(pieces.some((x) => x.edge && x.loose) ? 'The edge pieces are on the board.' : 'All edge pieces are placed!'); return; }
     edgesOnly = !edgesOnly;
     elEdges.classList.toggle('active', edgesOnly);
     elEdges.setAttribute('aria-pressed', String(edgesOnly));
@@ -583,10 +672,14 @@ export function createGameScreen() {
   function startDrag(e, pc) {
     if (drag || finished || busy || pc.placed || pc.busy || topModal()) return;
     if (e.button !== undefined && e.button !== 0) return;
+    // a finger is already moving the board: this second finger pinches, it does not grab a piece
+    if (boardPts?.size) return;
     e.preventDefault();
     removeTutorial();
+    const origin = pc.loose ? { loose: { ...pc.loose } } : { tray: true };
+    if (pc.loose) liftToLayer(pc);
     const lr = layerRect();
-    drag = { pc, id: e.pointerId, x: e.clientX - lr.left, y: e.clientY - lr.top, t0: performance.now(), lift: 0, raf: 0, lr };
+    drag = { pc, origin, id: e.pointerId, x: e.clientX - lr.left, y: e.clientY - lr.top, t0: performance.now(), lift: 0, raf: 0, lr };
     try { pc.el.setPointerCapture(e.pointerId); } catch { /* ignore */ }
     pc.el.classList.remove('in-tray', 'flying', 'snapping');
     pc.el.classList.add('dragging');
@@ -631,65 +724,75 @@ export function createGameScreen() {
     drag = null;
     const pc = d.pc;
     pc.el.classList.remove('dragging');
-    if (cancelled) { returnToTray(pc); flushLayout(); return; }
+    if (cancelled) { putBack(pc, d.origin); flushLayout(); return; }
     const t = targetCenter(pc);
     const dist = Math.hypot(pc.cx - t.x, pc.cy - t.y);
     const o = viewOrigin();
     const overBoard = pc.cx > o.x && pc.cx < o.x + L.board && pc.cy > o.y && pc.cy < o.y + L.board;
-    if (overBoard && dist <= snapTolerance(L.s * Z.z)) { snap(pc, t); return; }
+    if (overBoard && dist <= snapTolerance(L.s * Z.z)) { snap(pc, t, false, d.origin); return; }
     if (overBoard) {
-      mistakes++;
-      combo = 0;
-      sfx.wrong();
-      haptic('error');
-      pc.el.classList.add('shake', 'wrong');
-      pc.busy = true;
-      later(() => {
-        pc.busy = false;
-        pc.el?.classList.remove('shake', 'wrong');
-        if (!pc.placed && drag?.pc !== pc) returnToTray(pc);
-        flushLayout();
-      }, 320);
+      // not its spot: leave it on the board where it was dropped (no penalty, no hint)
+      setLoose(pc, (pc.cx - o.x - Z.tx) / (L.s * Z.z), (pc.cy - o.y - Z.ty) / (L.s * Z.z));
+      sfx.drop();
+      haptic('light');
       saveProgress();
     } else {
       sfx.drop();
-      returnToTray(pc);
-      flushLayout();
+      toTray(pc);
+      if (d.origin.loose) saveProgress();
     }
+    flushLayout();
   }
 
   function cancelDrag() {
     if (!drag) return;
-    const pc = drag.pc;
+    const { pc, origin } = drag;
     drag.unbind();
     if (drag.raf) cancelAnimationFrame(drag.raf);
     drag = null;
     pc.el?.classList.remove('dragging');
-    returnToTray(pc);
+    putBack(pc, origin);
   }
 
-  function returnToTray(pc) {
+  function putBack(pc, origin) {
+    if (origin?.loose) setLoose(pc, origin.loose.u, origin.loose.v);
+    else toTray(pc);
+  }
+
+  /** Put pc into the tray, at the front of the current page so it lands where the player is looking. */
+  function toTray(pc) {
     if (!pc.el || pc.placed) return;
+    liftToLayer(pc);
+    pc.loose = null;
     const idx = order.indexOf(pc.id);
-    if (idx < 0) return;
-    // move it to the front of the current page so it lands where the player is looking
     const pageIds = visibleList().slice(page * L.per, page * L.per + L.per);
-    if (!pageIds.includes(pc.id)) {
-      const firstVisible = pageIds[0];
-      order.splice(idx, 1);
+    if (idx < 0 || !pageIds.includes(pc.id)) {
+      if (idx >= 0) order.splice(idx, 1);
+      const firstVisible = pageIds.find((id) => id !== pc.id);
       const at = firstVisible !== undefined ? order.indexOf(firstVisible) : 0;
       order.splice(Math.max(0, at), 0, pc.id);
     }
+    pc.el.style.visibility = 'visible';
+    pc.el.style.opacity = '1';
+    pc.el.classList.remove('off');
     pc.el.classList.add('in-tray');
+    fitHit(pc);
     renderTray(false);
   }
 
   // ------------------------------------------------------------------ snap / place
-  function snap(pc, t, viaHint = false) {
+  function snap(pc, t, viaHint = false, origin = null) {
     pc.placed = true;
+    pc.loose = null;
     placedCount++;
     const oi = order.indexOf(pc.id);
     if (oi >= 0) order.splice(oi, 1);
+    // parked pieces on this spot make room: they take the snapped piece's old spot on the
+    // board, or go back to the tray
+    occupantsOf(pc).forEach((x, i) => {
+      if (origin?.loose) setLoose(x, origin.loose.u + i * 0.18, origin.loose.v + i * 0.18, true);
+      else toTray(x);
+    });
     const now = performance.now();
     if (!viaHint) combo = now - lastSnap < COMBO_WINDOW ? combo + 1 : 1;
     else combo = Math.max(1, combo);
@@ -743,11 +846,12 @@ export function createGameScreen() {
   }
 
   function useHint() {
-    if (!L || finished || busy || drag || !order.length) return;
+    if (!L || finished || busy || drag || placedCount >= n * n) return;
     const list = visibleList();
     const free = (i) => !pieces[i].busy && pieces[i].el;
+    // a tray piece first (the page being looked at), otherwise one parked on the board
     const id = list.slice(page * L.per).find(free) ?? order.find(free);
-    const pc = id === undefined ? null : pieces[id];
+    const pc = id !== undefined ? pieces[id] : pieces.find((x) => x.loose && !x.placed && !x.busy && x.el) || null;
     if (!pc) return; // every remaining piece is mid-animation: try again in a moment
     let paidWith;
     if (save.hints > 0) {
@@ -768,7 +872,9 @@ export function createGameScreen() {
     hintsUsed++;
     persist();
     updateHintBadge();
-    if (pc.el.style.visibility === 'hidden') {
+    const origin = pc.loose ? { loose: { ...pc.loose } } : { tray: true };
+    if (pc.loose) liftToLayer(pc);
+    else if (pc.el.style.visibility === 'hidden') {
       const c = slotCenter(0);
       pc.el.classList.remove('in-tray');
       place(pc, c.x, c.y, L.trayScale);
@@ -784,7 +890,7 @@ export function createGameScreen() {
     pc.el.classList.remove('in-tray', 'off');
     pc.el.classList.add('flying', 'hint-glow');
     later(() => {
-      if (!pc.el) { busy = false; pc.busy = false; refund(paidWith); return; }
+      if (!pc.el || pc.placed) { busy = false; pc.busy = false; refund(paidWith); return; }
       const t = targetCenter(pc);
       flashTarget(pc);
       place(pc, t.x, t.y, Z.z);
@@ -792,7 +898,7 @@ export function createGameScreen() {
         pc.busy = false;
         pc.el?.classList.remove('hint-glow');
         busy = false;
-        snap(pc, targetCenter(pc), true);
+        snap(pc, targetCenter(pc), true, origin);
       }, 270);
     }, Z.z > 1.01 ? 260 : 60);
   }
@@ -813,6 +919,56 @@ export function createGameScreen() {
     f.style.width = f.style.height = sz + 'px';
     elLayer.appendChild(f);
     later(() => f.remove(), 1250);
+  }
+
+  // ------------------------------------------------------------------ spread (Puzzle Pass)
+  function updateSpreadBadge() {
+    const b = elSpread.querySelector('.badge');
+    if (passActive()) { b.className = 'badge'; b.hidden = true; return; }
+    b.hidden = false;
+    const trial = spreadTrialsLeft() > 0;
+    b.className = 'badge pass-badge';
+    b.textContent = trial ? 'FREE' : 'PASS';
+  }
+
+  async function useSpread() {
+    if (!L || finished || busy || drag) return;
+    if (n * n - placedCount < 2) { toast('Only one piece left!'); return; }
+    if (!passActive()) {
+      const r = await openPassOffer();
+      updateSpreadBadge();
+      if (!root.isConnected || finished || busy || drag) return;
+      if (r === 'trial') { save.spreadTrials++; persist(); updateSpreadBadge(); }
+      else if (r !== 'pass') return;
+    }
+    spreadAll();
+  }
+
+  /** Pour every unplaced piece onto the empty spots of the board, one piece per spot, none on its own spot. */
+  function spreadAll() {
+    removeTutorial();
+    const rest = pieces.filter((x) => !x.placed && x.el && !x.busy);
+    if (rest.length < 2) return;
+    const ids = rest.map((x) => x.id);
+    const cells = shuffle([...ids], Math.random); // a piece's own spot has the piece's id
+    // one pass makes it a derangement: swapping a fixed point with its neighbour can't create a new one
+    for (let i = 0; i < cells.length; i++) {
+      if (cells[i] === ids[i]) { const j = (i + 1) % cells.length; [cells[i], cells[j]] = [cells[j], cells[i]]; }
+    }
+    if (edgesOnly) { edgesOnly = false; elEdges.classList.remove('active'); elEdges.setAttribute('aria-pressed', 'false'); }
+    order = []; // emptied up front so each setLoose skips its tray re-render
+    rest.forEach((pc, i) => {
+      const cell = cells[i];
+      setLoose(pc, (cell % n) + 0.5, Math.floor(cell / n) + 0.5);
+      pc.el.style.animationDelay = `${Math.round(Math.random() * 320)}ms`;
+      pc.el.classList.add('spread-in');
+    });
+    later(() => rest.forEach((pc) => { pc.el?.classList.remove('spread-in'); if (pc.el) pc.el.style.animationDelay = ''; }), 900);
+    page = 0;
+    renderTray(false);
+    sfx.whoosh();
+    haptic('medium');
+    saveProgress();
   }
 
   // ------------------------------------------------------------------ tutorial hand
@@ -855,8 +1011,9 @@ export function createGameScreen() {
     if (!key) return;
     if (settled || finished) { if (map[key]) { delete map[key]; persist(); } return; }
     // nothing done yet: keep whatever older run is stored (don't clobber it with an empty one)
-    if (!force && placedCount === 0 && mistakes === 0 && hintsUsed === 0 && peeks === 0) return;
-    const run = { seed, placed: pieces.filter((x) => x.placed).map((x) => x.id), mistakes, hintsUsed, peeks, t: Date.now() };
+    const loose = pieces.filter((x) => x.loose && !x.placed).map((x) => [x.id, Math.round(x.loose.u * 100) / 100, Math.round(x.loose.v * 100) / 100]);
+    if (!force && placedCount === 0 && !loose.length && hintsUsed === 0 && peeks === 0) return;
+    const run = { seed, placed: pieces.filter((x) => x.placed).map((x) => x.id), loose, hintsUsed, peeks, t: Date.now() };
     map[key] = p.mode === 'stage' ? run : { grid: n, ...run };
     pruneRuns(map);
     // the lobby continues whatever the player last actually worked on
@@ -869,7 +1026,7 @@ export function createGameScreen() {
   function settle() {
     if (settled) return settled;
     const total = n * n;
-    const stars = starsFor(mistakes, total);
+    const stars = starsFor(assistsFor(hintsUsed, peeks), total);
     let reward = 0;
     let firstClear = false;
     if (p.mode === 'stage') {

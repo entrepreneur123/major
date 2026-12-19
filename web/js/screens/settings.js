@@ -5,14 +5,13 @@ import { sfx, syncAudio } from '../audio.js';
 import { haptic } from '../native.js';
 import { ARTWORKS } from '../data/artworks.js';
 
-export const APP_VERSION = '0.2.0-proto';
+export const APP_VERSION = '0.3.0-proto';
 
 export function openSettings(nav) {
   const row = (key, label, icon) => `<div class="set-row"><span class="lbl">${icon}${label}</span><button class="toggle" role="switch" aria-label="${label}" aria-checked="${save.settings[key]}" data-k="${key}"></button></div>`;
   const tint = (svg) => svg.replace(/fill="#fff"/g, 'fill="#8C5424"').replace(/stroke="#fff"/g, 'stroke="#8C5424"');
   const body = h(`<div>
       ${row('sound', 'Sound', tint(ICONS.soundOn))}
-      ${row('music', 'Music', tint(ICONS.music))}
       ${row('haptics', 'Vibration', tint(ICONS.vibrate))}
       <div class="actions">
         <button class="btn btn-blue btn-block" data-a="credits">${ICONS.info} Art Credits</button>
@@ -27,13 +26,13 @@ export function openSettings(nav) {
     save.settings[k] = !save.settings[k];
     t.setAttribute('aria-checked', String(save.settings[k]));
     persist();
-    if (k === 'sound' || k === 'music') { syncAudio(); if (k === 'sound' && save.settings.sound) sfx.click(); }
+    if (k === 'sound') { syncAudio(); if (save.settings.sound) sfx.click(); }
     if (k === 'haptics' && save.settings.haptics) haptic('medium');
   }, { sound: false, vib: false }));
   onTap(body.querySelector('[data-a=credits]'), () => openCredits());
   onTap(body.querySelector('[data-a=privacy]'), () => openPrivacy());
   onTap(body.querySelector('[data-a=reset]'), async () => {
-    const ok = await confirmModal({ title: 'Reset?', text: 'This erases your levels, stars and coins on this device. Your photo puzzles stay.', yes: 'Reset' });
+    const ok = await confirmModal({ title: 'Reset?', text: 'This erases your levels, stars and gold on this device. Your photo puzzles, gems, unlocks and Puzzle Pass stay.', yes: 'Reset' });
     if (!ok) return;
     resetProgress();
     refreshCoins();

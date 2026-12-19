@@ -1,4 +1,4 @@
-# Jigsaw Joy — Prototype Design (v0.2.0-proto)
+# Jigsaw Joy — Prototype Design (v0.3.0-proto)
 
 > Working title. Check the name for trademark conflicts before store submission.
 > All numbers below are the values in code (`web/js/levels.js`, `web/js/effects.js`,
@@ -38,11 +38,22 @@ helpers, not the default. We follow that:
   the cut lines. 3 free per puzzle, then 30 gold each.
 - **Tray shows 6–8 pieces** (2 rows × 3–4 columns; 1 row × 4–6 on very short screens) with
   `<` `>` page buttons, a page counter, and swipe-to-page.
+- **Free placement (like a real puzzle mat):** a piece dropped anywhere on the board stays
+  there, so pieces can be laid out and compared. Parked pieces zoom and pan with the board, can
+  be picked up again, and go back to the tray when dropped off the board. They are saved and
+  restored exactly. A wrong spot gives no feedback and no penalty.
 - Snap only when dropped near the right spot: tolerance `max(35% of a cell, min(14 px, 45%))`
-  on screen. A drop on a wrong spot glows red, shakes and returns, and counts as a mistake.
+  on screen. Parked pieces on that spot make room (they move to the snapped piece's old spot on
+  the board, or back to the tray).
+- **Spread** (Puzzle Pass): pours every remaining piece onto the empty spots of the board, one
+  piece per spot and never on its own spot, so a 100- or 225-piece puzzle can be solved by
+  moving pieces on the board instead of dragging each one from the tray.
+- Two fingers always pinch/pan the board, even when the first finger was holding a piece
+  (the piece goes back where it came from).
 - Big boards (10×10, 15×15) get **Zoom** (pinch, double-tap or button, up to cells ≈ 64 px).
   Hints pan the view to their spot.
-- Stars from mistakes: 3★ ≤ max(1, 8% of pieces), 2★ ≤ max(3, 25%), else 1★.
+- Stars from help used (hints + peeks beyond the 3 free): 3★ = none, 2★ ≤ max(2, 10% of
+  pieces), else 1★. Wrong drops are not counted (pieces can be parked anywhere).
 - Stage 1 shows a one-time tutorial hand.
 
 ## Helpers
@@ -72,6 +83,10 @@ helpers, not the default. We follow that:
 - **Shop:** Free Gift +100 gold every 4 h (where a rewarded ad would go later).
   Gold for gems: 1,000 / 60, 5,500 / 300, 12,000 / 600.
   Gem packs (TEST MODE — no real payment): 80 $0.99, 500 $4.99, 1,200 $9.99, 3,000 $19.99.
+- **Puzzle Pass** (monthly subscription, TEST MODE): $2.99 / month, unlocks Spread on every
+  puzzle. One free Spread to try it. Shown in the shop and when Spread is tapped without it,
+  with the renewal terms.
+- Reset progress keeps purchases (gems, unlocked styles/magic, Puzzle Pass) and settings.
 
 ## Photo decoration (spend)
 - **Styles** (baked into the picture, try-before-buy preview): Original, Vivid (free);
@@ -81,7 +96,7 @@ helpers, not the default. We follow that:
 - Unlocks are permanent and work on every photo.
 
 ## Feel ("juice")
-Procedural WebAudio SFX and a soft music-box loop (both toggleable), native haptics through
+Procedural WebAudio SFX (toggleable; no background music), native haptics through
 the Android bridge, squash/pop animations, particle bursts, confetti, combo words, shine sweep
 and a 1.8 s full-picture reveal on completion. Reduced-motion is respected.
 
@@ -93,7 +108,8 @@ and a 1.8 s full-picture reveal on completion. Reduced-motion is respected.
   no Internet permission.
 
 ## Before a real launch
-- Real Google Play Billing (and server-side receipt checks) instead of the test shop.
+- Real Google Play Billing (and server-side receipt checks) instead of the test shop; the
+  Puzzle Pass as a Play subscription (renewal, cancel, grace period, restore on reinstall).
 - Privacy policy published at a URL; Data safety form.
 - If kids are a target audience: Families policy (gem purchases need extra care).
 - Trademark search for the name; Play App Signing + keystore backup.

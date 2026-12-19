@@ -13,7 +13,7 @@ const DEFAULTS = Object.freeze({
   hints: 3,
   unlocked: 1,
   stars: {},
-  settings: { sound: true, music: true, haptics: true },
+  settings: { sound: true, haptics: true },
   stageProgress: {},    // stage -> in-progress run (resume exactly where you left off)
   photoProgress: {},    // photoId -> in-progress run
   last: null,           // { kind:'stage', stage } | { kind:'photo', id }
@@ -22,18 +22,35 @@ const DEFAULTS = Object.freeze({
   lastBonus: 0,
   tutorialDone: false,
   seenPhotos: false,
+  pass: { until: 0 },   // Puzzle Pass subscription (ms timestamp it runs until)
+  spreadTrials: 0,      // free Spread tries used
 });
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const int = (v, lo, hi, d) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.floor(v))) : d);
 const bool = (v, d) => (typeof v === 'boolean' ? v : d);
 
+const num = (v, lo, hi) => (typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi);
+
 function sanitizeRun(p, maxPieces) {
-  const placed = Array.isArray(p.placed) ? p.placed.filter((i) => Number.isInteger(i) && i >= 0 && i < maxPieces) : [];
+  const placed = [...new Set(Array.isArray(p.placed) ? p.placed.filter((i) => Number.isInteger(i) && i >= 0 && i < maxPieces) : [])];
+  // pieces parked on the board: [id, u, v] with u, v the piece centre in cell units
+  const grid = Math.round(Math.sqrt(maxPieces));
+  const seen = new Set(placed);
+  const loose = [];
+  if (Array.isArray(p.loose)) {
+    for (const e of p.loose.slice(0, maxPieces)) {
+      if (!Array.isArray(e) || e.length !== 3) continue;
+      const [id, u, v] = e;
+      if (!Number.isInteger(id) || id < 0 || id >= maxPieces || seen.has(id) || !num(u, 0, grid) || !num(v, 0, grid)) continue;
+      seen.add(id);
+      loose.push([id, Math.round(u * 100) / 100, Math.round(v * 100) / 100]);
+    }
+  }
   return {
     seed: int(p.seed, 1, 2 ** 31 - 1, 1),
-    placed: [...new Set(placed)],
-    mistakes: int(p.mistakes, 0, 9999, 0),
+    placed,
+    loose,
     hintsUsed: int(p.hintsUsed, 0, 9999, 0),
     peeks: int(p.peeks, 0, 9999, 0),
     t: int(p.t, 0, 8.64e15, 0),
@@ -67,7 +84,6 @@ function sanitize(d) {
   const st = d.settings || {};
   out.settings.sound = bool(st.sound, true);
   out.settings.haptics = bool(st.haptics, true);
-  out.settings.music = bool(st.music, true);
   const sp = d.stageProgress && typeof d.stageProgress === 'object' ? d.stageProgress : {};
   for (const [k, p] of Object.entries(sp).slice(0, 60)) {
     const st = int(Number(k), 1, MAX_STAGE, 0);
@@ -99,6 +115,8 @@ function sanitize(d) {
   out.lastBonus = int(d.lastBonus, 0, 8.64e15, 0);
   out.tutorialDone = bool(d.tutorialDone, false);
   out.seenPhotos = bool(d.seenPhotos, false);
+  out.pass.until = int(d.pass?.until, 0, 8.64e15, 0);
+  out.spreadTrials = int(d.spreadTrials, 0, 99, 0);
   return out;
 }
 
@@ -125,10 +143,14 @@ export function persist(immediate = false) {
 }
 
 export function resetProgress() {
-  const keepSettings = clone(save.settings);
-  Object.assign(save, clone(DEFAULTS));
-  save.settings = keepSettings;
+  // progress goes; settings and anything the player paid for stay
+  const keep = { settings: clone(save.settings), gems: save.gems, owned: clone(save.owned), pass: clone(save.pass), spreadTrials: save.spreadTrials };
+  Object.assign(save, clone(DEFAULTS), keep);
   persist(true);
+}
+
+export function passActive(now = Date.now()) {
+  return save.pass.until > now;
 }
 
 export function totalStars() {

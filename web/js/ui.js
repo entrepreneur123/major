@@ -85,6 +85,25 @@ export function confirmModal({ title, text, yes = 'Yes', no = 'Cancel', yesColor
   });
 }
 
+/**
+ * Scroll el into view inside its own scrolling panel only. (Element.scrollIntoView also scrolls
+ * every ancestor, including the fixed, overflow:hidden app frame, which then stays shifted.)
+ */
+export function scrollWithin(el, { block = 'start', smooth = false } = {}) {
+  let sc = el?.parentElement;
+  while (sc && sc !== document.body) {
+    const oy = getComputedStyle(sc).overflowY;
+    if ((oy === 'auto' || oy === 'scroll') && sc.scrollHeight > sc.clientHeight) break;
+    sc = sc.parentElement;
+  }
+  if (!sc || sc === document.body) return;
+  const er = el.getBoundingClientRect();
+  const sr = sc.getBoundingClientRect();
+  let top = sc.scrollTop + er.top - sr.top;
+  if (block === 'center') top -= (sr.height - er.height) / 2;
+  sc.scrollTo({ top: Math.max(0, top), behavior: smooth ? 'smooth' : 'auto' });
+}
+
 // ---------------------------------------------------------------------------
 // Toast
 // ---------------------------------------------------------------------------

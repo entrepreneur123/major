@@ -29,12 +29,16 @@ export function photoReward(grid, firstClear) {
   return firstClear ? PHOTO_CLEAR_GOLD[grid] ?? 30 : PHOTO_REPLAY_GOLD;
 }
 
-/** Star rating from wrong drops (a drop on the board that is not the piece's spot). */
-export function starsFor(mistakes, total) {
-  const t3 = Math.max(1, Math.round(total * 0.08));
-  const t2 = Math.max(3, Math.round(total * 0.25));
-  if (mistakes <= t3) return 3;
-  if (mistakes <= t2) return 2;
+/**
+ * Star rating from the help used. Pieces can be parked anywhere on the board (like a real
+ * puzzle mat), so wrong drops are not punished; hints and paid peeks are.
+ */
+export function assistsFor(hintsUsed, peeks) {
+  return hintsUsed + Math.max(0, peeks - FREE_PEEKS);
+}
+export function starsFor(assists, total) {
+  if (assists <= 0) return 3;
+  if (assists <= Math.max(2, Math.round(total * 0.1))) return 2;
   return 1;
 }
 
@@ -43,7 +47,11 @@ export const PHOTO_COST = 1000;   // gold to turn one photo into a puzzle (all 4
 export const HINT_COST = 50;      // gold, once the free hints are used up
 export const FREE_PEEKS = 3;      // per puzzle
 export const PEEK_COST = 30;      // gold per peek after that
-export const BONUS_GOLD = 100;    // free gift in the shop
+export const BONUS_GOLD = 100;
+// Puzzle Pass (monthly subscription): Spread pours every loose piece onto the board.
+export const PASS_PRICE = '$2.99';
+export const PASS_DAYS = 30;
+export const SPREAD_FREE_TRIALS = 1; // one free try so players see what they get    // free gift in the shop
 export const BONUS_COOLDOWN_MS = 4 * 60 * 60 * 1000;
 
 /** Snap tolerance in screen px for a cell drawn `cell` px wide. */

@@ -1,13 +1,14 @@
-// Shop popup: free gift (cooldown), gold for gems, gem packs.
-// Gem packs are a TEST MODE mock: a release build must route them through
-// Google Play Billing and grant gems only after a verified purchase.
+// Shop popup: Puzzle Pass, free gift (cooldown), gold for gems, gem packs.
+// Gem packs and the Puzzle Pass are a TEST MODE mock: a release build must route them
+// through Google Play Billing (one-time products / a subscription) and grant them only
+// after a verified purchase.
 import { ICONS, coinSVG, gemSVG } from '../icons.js';
-import { h, esc, onTap, openModal, confirmModal, refreshCoins, toast } from '../ui.js';
-import { save, persist } from '../storage.js';
+import { h, esc, onTap, openModal, confirmModal, refreshCoins, toast, scrollWithin } from '../ui.js';
+import { save, persist, passActive } from '../storage.js';
 import { sfx } from '../audio.js';
 import { haptic } from '../native.js';
 import { fx } from '../fx.js';
-import { BONUS_GOLD, BONUS_COOLDOWN_MS } from '../levels.js';
+import { BONUS_GOLD, BONUS_COOLDOWN_MS, PASS_PRICE, PASS_DAYS, SPREAD_FREE_TRIALS } from '../levels.js';
 
 export const GOLD_PACKS = [
   { id: 'g1', gold: 1000, gems: 60 },
@@ -36,9 +37,68 @@ function burstAt(el) {
   fx.burst(r.left - fr.left + r.width / 2, r.top - fr.top + r.height / 2, { count: 16, size: 8, speed: 240 });
 }
 
+// ---------------------------------------------------------------------------
+// Puzzle Pass (monthly subscription, test mode)
+// ---------------------------------------------------------------------------
+const PASS_PERKS = [
+  ['Spread', 'pours every piece onto the board at once'],
+  ['Any puzzle', 'levels and all your photo puzzles, every size'],
+];
+const PASS_TERMS = `${PASS_PRICE} per month. Renews automatically until you cancel in Google Play.`;
+
+function passUntilText() {
+  return new Date(save.pass.until).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
+function passCardHTML() {
+  const on = passActive();
+  return `<div class="pass-card${on ? ' on' : ''}">
+      <div class="pass-head"><span class="pass-ico">${ICONS.spread}</span><div><b>Puzzle Pass</b><span>${on ? `Active until ${passUntilText()}` : `${PASS_PRICE} / month`}</span></div></div>
+      <ul class="pass-perks">${PASS_PERKS.map(([t, d]) => `<li><b>${esc(t)}</b> · ${esc(d)}</li>`).join('')}</ul>
+      ${on ? '' : `<button class="btn btn-pink btn-block" data-pass>Subscribe · ${esc(PASS_PRICE)}/mo</button><p class="pass-terms">${esc(PASS_TERMS)}</p>`}
+    </div>`;
+}
+
+/** Test-mode subscription purchase. Resolves true when the pass is active afterwards. */
+export async function buyPass() {
+  const ok = await confirmModal({ title: 'Test purchase', text: `Puzzle Pass (${PASS_PRICE} / month). This prototype makes no real payment.`, yes: 'Subscribe', yesColor: 'green' });
+  if (!ok) return passActive();
+  const now = Date.now();
+  save.pass.until = Math.max(now, save.pass.until) + PASS_DAYS * 24 * 3600 * 1000;
+  persist(true);
+  sfx.coin();
+  haptic('success');
+  return true;
+}
+
+export function spreadTrialsLeft() {
+  return Math.max(0, SPREAD_FREE_TRIALS - save.spreadTrials);
+}
+
+/** Offer shown when a player without the pass taps Spread. Resolves 'pass' | 'trial' | null. */
+export function openPassOffer() {
+  return new Promise((resolve) => {
+    const trials = spreadTrialsLeft();
+    const body = h(`<div class="pass-offer">
+        <div class="pass-art">${ICONS.spread}</div>
+        <p class="pass-lead">Tired of dragging pieces one by one? <b>Spread</b> pours every piece onto the board, one per spot, all mixed up.</p>
+        ${passCardHTML()}
+        ${trials ? `<button class="link-btn" data-trial>Try it once for free</button>` : ''}
+      </div>`);
+    let result = null;
+    const m = openModal({ title: 'Spread', ribbonColor: 'pink', body, onClose: () => resolve(result) });
+    onTap(body.querySelector('[data-pass]'), async () => {
+      if (await buyPass()) { result = 'pass'; m.close(); }
+    });
+    const tb = body.querySelector('[data-trial]');
+    if (tb) onTap(tb, () => { result = 'trial'; m.close(); });
+  });
+}
+
 /** opts.tab: 'gold' | 'gems' scrolls to that section; opts.onChange runs after any purchase. */
 export function openShop({ tab = '', onChange = null } = {}) {
   const body = h(`<div class="shop">
+      <div class="shop-sec" data-sec="pass">${passCardHTML()}</div>
       <div class="shop-sec" data-sec="gift">
         <div class="shop-gift">
           <div class="gift-ico">${ICONS.gift}</div>
@@ -96,12 +156,24 @@ export function openShop({ tab = '', onChange = null } = {}) {
     changed();
   }, { sound: false });
 
+  const passSec = body.querySelector('[data-sec=pass]');
+  const bindPass = () => {
+    const b = passSec.querySelector('[data-pass]');
+    if (b) onTap(b, async () => {
+      if (!(await buyPass()) || !passSec.isConnected) return;
+      passSec.innerHTML = passCardHTML();
+      burstAt(passSec);
+      changed();
+    });
+  };
+  bindPass();
+
   body.querySelectorAll('[data-gold]').forEach((b) => onTap(b, async () => {
     const k = GOLD_PACKS.find((x) => x.id === b.dataset.gold);
     if (save.gems < k.gems) {
       sfx.wrong();
       toast('Not enough gems.');
-      body.querySelector('[data-sec=gems]').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      scrollWithin(body.querySelector('[data-sec=gems]'), { smooth: true });
       return;
     }
     const ok = await confirmModal({ title: 'Buy gold?', text: `${k.gold.toLocaleString('en-US')} gold for ${k.gems} gems`, yes: 'Buy', yesColor: 'green' });
@@ -127,7 +199,7 @@ export function openShop({ tab = '', onChange = null } = {}) {
     changed();
   }));
 
-  if (tab) requestAnimationFrame(() => body.querySelector(`[data-sec=${tab}]`)?.scrollIntoView({ block: 'start' }));
+  if (tab) requestAnimationFrame(() => scrollWithin(body.querySelector(`[data-sec=${tab}]`)));
   return m;
 }
 

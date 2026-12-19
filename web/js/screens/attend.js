@@ -1,7 +1,7 @@
 // 30-day check-in calendar. One claim per local calendar day; missing a day
 // never resets the streak (casual-friendly). After day 30 a new cycle starts.
 import { ICONS, coinSVG, gemSVG } from '../icons.js';
-import { h, onTap, openModal, refreshCoins } from '../ui.js';
+import { h, onTap, openModal, refreshCoins, scrollWithin } from '../ui.js';
 import { save, persist, todayKey } from '../storage.js';
 import { sfx } from '../audio.js';
 import { haptic } from '../native.js';
@@ -52,7 +52,7 @@ export function openAttendance({ onChange = null } = {}) {
   const ready = canCheckIn();
   paint(claimedUpTo, ready ? nextDay() : 0);
   if (!ready) { btn.disabled = true; btn.classList.add('disabled'); btn.textContent = 'Come back tomorrow!'; }
-  requestAnimationFrame(() => body.querySelector('.att-cell.today, .att-cell:not(.done)')?.scrollIntoView({ block: 'center' }));
+  requestAnimationFrame(() => scrollWithin(body.querySelector('.att-cell.today, .att-cell:not(.done)'), { block: 'center' }));
 
   onTap(btn, () => {
     if (!canCheckIn()) return;

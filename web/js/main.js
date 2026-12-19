@@ -20,6 +20,9 @@ const FACTORIES = {
 };
 
 const container = document.getElementById('screens');
+// The app frame is fixed and never scrolls; undo any programmatic scroll (e.g. a focus jump).
+const appEl = document.getElementById('app');
+appEl.addEventListener('scroll', () => { if (appEl.scrollTop || appEl.scrollLeft) appEl.scrollTo(0, 0); });
 const stack = []; // { name, params, screen }
 
 function mountTop() {

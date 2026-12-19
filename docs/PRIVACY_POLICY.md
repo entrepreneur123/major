@@ -21,7 +21,7 @@ Your levels, stars, coins and settings are stored on your device. If you have An
 The app is suitable for everyone. It collects no personal information from anyone, including children, and contains no ads or links that leave the app.
 
 ## Purchases
-This prototype has an in-game shop in **test mode**: no real payment is taken. Before real purchases are added (through Google Play Billing), this section must be updated to describe what Google Play shares with us.
+This prototype has an in-game shop (gem packs and a monthly Puzzle Pass subscription) in **test mode**: no real payment is taken. Before real purchases are added (through Google Play Billing), this section must be updated to describe what Google Play shares with us.
 
 ## Artwork
 All puzzle artworks are public-domain works provided by museum open-access programs (see Art Credits in the app).
