@@ -9,6 +9,7 @@ import { createLevelsScreen } from './screens/levels.js';
 import { createGameScreen } from './screens/game.js';
 import { createPhotoScreen, createCropScreen } from './screens/photo.js';
 import { createDecorateScreen } from './screens/decorate.js';
+import { createGalleryScreen } from './screens/gallery.js';
 
 const FACTORIES = {
   home: createHomeScreen,
@@ -17,6 +18,7 @@ const FACTORIES = {
   photo: createPhotoScreen,
   crop: createCropScreen,
   decorate: createDecorateScreen,
+  gallery: createGalleryScreen,
 };
 
 const container = document.getElementById('screens');

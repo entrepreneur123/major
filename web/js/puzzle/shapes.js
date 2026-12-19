@@ -118,9 +118,11 @@ export function isEdgePiece(n, r, c) {
  * @param src  canvas/image already scaled to the board size in device pixels
  * @param shadow  bake a small drop shadow into the canvas (loose pieces). Baking it is much
  *   cheaper than a CSS drop-shadow filter on hundreds of elements, which re-runs on every repaint.
+ * @param deco  optional (ctx, path, r, c, s, n) => void drawing extra detail on the picture
+ *   (photo magic effects), in board coordinates, clipped to the piece
  * @returns canvas of size (s + 2*pad) * dpr
  */
-export function renderPiece(src, E, r, c, s, dpr, shadow = false) {
+export function renderPiece(src, E, r, c, s, dpr, shadow = false, deco = null) {
   const pad = Math.ceil(s * PAD_RATIO);
   const size = s + pad * 2;
   const cv = document.createElement('canvas');
@@ -152,6 +154,7 @@ export function renderPiece(src, E, r, c, s, dpr, shadow = false) {
   const sw = Math.min(n * s * dpr - sx, size * dpr);
   const sh = Math.min(n * s * dpr - sy, size * dpr);
   ctx.drawImage(src, sx, sy, sw, sh, sx / dpr, sy / dpr, sw / dpr, sh / dpr);
+  if (deco) deco(ctx, p, r, c, s, n);
 
   // bevel: light top-left inner rim, dark bottom-right inner rim
   const lw = Math.max(1.6, s * 0.055);

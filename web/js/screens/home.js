@@ -9,6 +9,8 @@ import { openAttendance, canCheckIn } from './attend.js';
 import { openSettings } from './settings.js';
 import { stageParams } from './game.js';
 import { photoGameParams, urlFor } from './photo.js';
+import { galleryParams } from './gallery.js';
+import { galleryById } from '../data/gallery.js';
 
 let autoDailyShown = false; // once per app session
 
@@ -23,6 +25,10 @@ export function createHomeScreen() {
     if (l?.kind === 'photo') {
       const entry = await getPhoto(l.id);
       if (entry) return { kind: 'photo', entry };
+    }
+    if (l?.kind === 'gallery') {
+      const entry = galleryById(l.id);
+      if (entry) return { kind: 'gallery', entry };
     }
     const frontier = Math.min(save.unlocked, STAGE_COUNT);
     const stage = l?.kind === 'stage' ? Math.min(l.stage, frontier) : frontier;
@@ -51,8 +57,9 @@ export function createHomeScreen() {
               <span class="stack"><span class="play-txt">Play</span><span class="sub"></span></span>
             </button>
             <div class="home-row">
-              <button class="btn btn-blue" data-a="levels">${ICONS.grid} Levels</button>
-              <button class="btn btn-pink" data-a="photo">${ICONS.camera} My Photos${save.seenPhotos ? '' : '<span class="badge new">NEW</span>'}</button>
+              <button class="btn btn-blue" data-a="levels">${ICONS.grid}<span>Levels</span></button>
+              <button class="btn btn-purple" data-a="gallery">${ICONS.gallery}<span>Gallery</span></button>
+              <button class="btn btn-pink" data-a="photo">${ICONS.camera}<span>My Photos</span>${save.seenPhotos ? '' : '<span class="badge new">NEW</span>'}</button>
             </div>
           </div>
           <div class="home-foot">${starSVG(true)}<span>${totalStars()} / ${STAGE_COUNT * 3}</span></div>
@@ -62,6 +69,7 @@ export function createHomeScreen() {
     container.appendChild(root);
 
     onTap(root.querySelector('[data-a=levels]'), () => nav.go('levels'));
+    onTap(root.querySelector('[data-a=gallery]'), () => nav.go('gallery'));
     onTap(root.querySelector('[data-a=photo]'), () => {
       if (!save.seenPhotos) { save.seenPhotos = true; persist(); }
       nav.go('photo');
@@ -109,6 +117,13 @@ export function createHomeScreen() {
       if (t.entry.magic && t.entry.magic !== 'none') {
         import('../effects.js').then((m) => { if (root.isConnected) magic = m.attachMagic(root.querySelector('.feature-img'), t.entry.magic, { intensity: 0.9 }); }).catch(() => {});
       }
+    } else if (t.kind === 'gallery') {
+      run = save.galleryProgress[t.entry.id];
+      grid = run?.grid || 5;
+      img.src = t.entry.thumb;
+      root.querySelector('.feature').insertAdjacentHTML('beforeend', `<div class="feature-tag">${ribbon('Gallery', 'blue')}</div>`);
+      meta.textContent = t.entry.title;
+      go = () => nav.go('game', galleryParams(t.entry, grid));
     } else {
       const art = artFor(t.stage);
       run = save.stageProgress[t.stage];

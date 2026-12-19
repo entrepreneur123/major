@@ -56,3 +56,47 @@ Images were square-cropped, resized to 1024×1024 and lightly color-balanced for
 | 48 | The Vase of Tulips | Paul Cezanne | c. 1890 | Art Institute of Chicago | https://www.artic.edu/artworks/14561 | Public Domain (CC0) |
 | 49 | Near the Lake | Pierre-Auguste Renoir | 1879–80 | Art Institute of Chicago | https://www.artic.edu/artworks/95654 | Public Domain (CC0) |
 | 50 | Water Lilies | Claude Monet | 1906 | Art Institute of Chicago | https://www.artic.edu/artworks/16568 | Public Domain (CC0) |
+
+
+## Gallery (free puzzles)
+
+Square-cropped (no color changes) and resized to 1024×1024. Public-domain status checked through the Art Institute of Chicago API (`is_public_domain: true`) at curation time.
+
+| # | Title | Artist | Date | Museum | Source | License |
+|---|---|---|---|---|---|---|
+| G1 | Mandarin ducks | Utagawa Hiroshige | n.d. | Art Institute of Chicago | https://www.artic.edu/artworks/77324 | Public Domain (CC0) |
+| G2 | Rabbits in moonlight | Utagawa Hiroshige | c. 1849/52 | Art Institute of Chicago | https://www.artic.edu/artworks/19013 | Public Domain (CC0) |
+| G3 | White Rabbit and Amaranth | Isoda Koryusai | c. 1771 | Art Institute of Chicago | https://www.artic.edu/artworks/44245 | Public Domain (CC0) |
+| G4 | Portrait of a Rabbit | Yabu Chosui | 1867 | Art Institute of Chicago | https://www.artic.edu/artworks/42068 | Public Domain (CC0) |
+| G5 | Parrot on plum tree | Utagawa Hiroshige | 1830s | Art Institute of Chicago | https://www.artic.edu/artworks/56204 | Public Domain (CC0) |
+| G6 | Red Parrot on the Branch of a Tree | Ito Jakuchu | c. 1905 | Art Institute of Chicago | https://www.artic.edu/artworks/197424 | Public Domain (CC0) |
+| G7 | A pair of ducks by a lotus pond | Kobayashi Kiyochika | 1879 | Art Institute of Chicago | https://www.artic.edu/artworks/22534 | Public Domain (CC0) |
+| G8 | Harlequin Duck | Robert Havell | 1826/39 | Art Institute of Chicago | https://www.artic.edu/artworks/183041 | Public Domain (CC0) |
+| G9 | Landscape with Dog | Thomas Doughty | 1832 | Art Institute of Chicago | https://www.artic.edu/artworks/120081 | Public Domain (CC0) |
+| G10 | Mandarin Ducks Swimming under Plum Branch | Isoda Koryusai | c. 1764/75 | Art Institute of Chicago | https://www.artic.edu/artworks/21195 | Public Domain (CC0) |
+| G11 | Lilies, from an untitled series of Large Flowers | Katsushika Hokusai | c. 1833/34 | Art Institute of Chicago | https://www.artic.edu/artworks/25102 | Public Domain (CC0) |
+| G12 | Bouquet of Flowers in an Earthenware Vase | Jan Brueghel, the elder | c. 1610 | Art Institute of Chicago | https://www.artic.edu/artworks/64029 | Public Domain (CC0) |
+| G13 | Still Life with Flowers | Odilon Redon | 1905 | Art Institute of Chicago | https://www.artic.edu/artworks/110982 | Public Domain (CC0) |
+| G14 | Roses in a Bowl | Henri Fantin-Latour | 1881 | Art Institute of Chicago | https://www.artic.edu/artworks/20534 | Public Domain (CC0) |
+| G15 | Flowers | Julian Alden Weir | 1880 | Art Institute of Chicago | https://www.artic.edu/artworks/14817 | Public Domain (CC0) |
+| G16 | Flowers | Anne Allen | 1796/1808 | Art Institute of Chicago | https://www.artic.edu/artworks/25752 | Public Domain (CC0) |
+| G17 | The Superb Lily, from The Temple of Flora | Richard Earlom | 1799 | Art Institute of Chicago | https://www.artic.edu/artworks/22459 | Public Domain (CC0) |
+| G18 | Flowers: Poppies and Daisies | Odilon Redon | c. 1867 | Art Institute of Chicago | https://www.artic.edu/artworks/94240 | Public Domain (CC0) |
+| G19 | Apples and Grapes | Claude Monet | 1880 | Art Institute of Chicago | https://www.artic.edu/artworks/16549 | Public Domain (CC0) |
+| G20 | Apples | Henri Matisse | 1916 | Art Institute of Chicago | https://www.artic.edu/artworks/64001 | Public Domain (CC0) |
+| G21 | The Plate of Apples | Paul Cezanne | c. 1877 | Art Institute of Chicago | https://www.artic.edu/artworks/65811 | Public Domain (CC0) |
+| G22 | Still Life with Geranium | Henri Matisse | 1906 | Art Institute of Chicago | https://www.artic.edu/artworks/87045 | Public Domain (CC0) |
+| G23 | Étretat: The Beach and the Falaise d'Amont | Claude Monet | 1885 | Art Institute of Chicago | https://www.artic.edu/artworks/20535 | Public Domain (CC0) |
+| G24 | The Beach at Sainte-Adresse | Claude Monet | 1867 | Art Institute of Chicago | https://www.artic.edu/artworks/14598 | Public Domain (CC0) |
+| G25 | On the Bank of the Seine, Bennecourt | Claude Monet | 1868 | Art Institute of Chicago | https://www.artic.edu/artworks/81539 | Public Domain (CC0) |
+| G26 | Sandvika, Norway | Claude Monet | 1895 | Art Institute of Chicago | https://www.artic.edu/artworks/86998 | Public Domain (CC0) |
+| G27 | Stack of Wheat (Snow Effect, Overcast Day) | Claude Monet | 1890–91 | Art Institute of Chicago | https://www.artic.edu/artworks/16560 | Public Domain (CC0) |
+| G28 | Rabbit Warren at Pontoise, Snow | Camille Pissarro | 1879 | Art Institute of Chicago | https://www.artic.edu/artworks/20530 | Public Domain (CC0) |
+| G29 | Watering Place at Marly | Alfred Sisley | 1875 | Art Institute of Chicago | https://www.artic.edu/artworks/37741 | Public Domain (CC0) |
+| G30 | Boats at Rest | Arthur Wesley Dow | c. 1895 | Art Institute of Chicago | https://www.artic.edu/artworks/121377 | Public Domain (CC0) |
+| G31 | After a Summer Shower | George Inness | 1894 | Art Institute of Chicago | https://www.artic.edu/artworks/64715 | Public Domain (CC0) |
+| G32 | Seascape | Pierre-Auguste Renoir | 1879 | Art Institute of Chicago | https://www.artic.edu/artworks/81557 | Public Domain (CC0) |
+| G33 | Les Andelys, Côte d'Aval | Paul Signac | 1886 | Art Institute of Chicago | https://www.artic.edu/artworks/122130 | Public Domain (CC0) |
+| G34 | Icebound | John Henry Twachtman | c. 1889 | Art Institute of Chicago | https://www.artic.edu/artworks/72801 | Public Domain (CC0) |
+| G35 | Acrobats at the Cirque Fernando (Francisca and Angelina Wartenberg) | Pierre-Auguste Renoir | 1879 | Art Institute of Chicago | https://www.artic.edu/artworks/81558 | Public Domain (CC0) |
+| G36 | Woman before an Aquarium | Henri Matisse | 1921–23 | Art Institute of Chicago | https://www.artic.edu/artworks/27984 | Public Domain (CC0) |

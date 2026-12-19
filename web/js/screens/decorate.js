@@ -181,7 +181,9 @@ export function createDecorateScreen() {
       elCta.innerHTML = `<span class="stack">${ICONS.lock} Unlock<span class="sub">${gemSVG('inline-coin')} ${gems}</span></span>`;
     } else if (!entry) {
       elCta.classList.add('btn-green');
-      elCta.innerHTML = `<span class="stack">${ICONS.play} Create Puzzle<span class="sub">${coinSVG('inline-coin')} ${PHOTO_COST}</span></span>`;
+      elCta.innerHTML = save.photoTickets > 0
+        ? `<span class="stack">${ICONS.play} Create Puzzle<span class="sub">${ICONS.gift} FREE</span></span>`
+        : `<span class="stack">${ICONS.play} Create Puzzle<span class="sub">${coinSVG('inline-coin')} ${PHOTO_COST}</span></span>`;
     } else {
       elCta.classList.add('btn-green');
       elCta.innerHTML = `${ICONS.check} Save`;
@@ -192,7 +194,8 @@ export function createDecorateScreen() {
     if (busy || !src) return;
     const gems = lockedCost();
     if (gems) return unlock(gems);
-    if (isNew && save.coins < PHOTO_COST) {
+    const free = isNew && save.photoTickets > 0;
+    if (isNew && !free && save.coins < PHOTO_COST) {
       sfx.wrong();
       toast(`You need ${PHOTO_COST} gold to create a photo puzzle.`);
       openShop({ tab: 'gold', onChange: syncCta });
@@ -206,8 +209,9 @@ export function createDecorateScreen() {
       const view = style === 'original' ? null : await toJpeg(applyStyle(src, style, OUT_SIZE));
       if (isNew) {
         const e = await addPhoto(blob, { style, magic: magicId, view });
-        // charge only once the puzzle is safely stored
-        save.coins -= PHOTO_COST;
+        // charge only once the puzzle is safely stored (a free ticket first, else gold)
+        if (free) save.photoTickets--;
+        else save.coins -= PHOTO_COST;
         persist(true);
         refreshCoins(true);
         sfx.coin();

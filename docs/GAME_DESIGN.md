@@ -1,4 +1,4 @@
-# Jigsaw Joy — Prototype Design (v0.3.1-proto)
+# Jigsaw Joy — Prototype Design (v0.4.0-proto)
 
 > Working title. Check the name for trademark conflicts before store submission.
 > All numbers below are the values in code (`web/js/levels.js`, `web/js/effects.js`,
@@ -7,17 +7,25 @@
 ## Concept
 A cute, relaxing jigsaw game for a broad US audience (rated Everyone). Two hooks:
 1. **Stages** — a curated path of public-domain masterpieces and cute art.
+   Plus a free **Gallery** of 36 more pictures, open from the start in every size.
 2. **My Photo** — take or pick any photo and it becomes a puzzle on the device, in 4 sizes,
    optionally restyled (Pop Art, Comic…) and given a moving "magic" effect (Hologram…).
 
 ## Lobby
 - The feature card shows **what you were last playing**: the last photo puzzle you placed a
-  piece in, otherwise the last stage you placed a piece in, otherwise the furthest unlocked
-  stage. It shows the picture with the unplaced pieces covered, a progress bar, and
+  piece in (photo or Gallery), otherwise the last stage you placed a piece in, otherwise the
+  furthest unlocked stage. It shows the picture with the unplaced pieces covered, a progress bar, and
   "Continue 15×15 · 40 / 225 placed".
 - Side buttons: **Daily** (30-day attendance) and **Shop**, each with a "!" dot when
   something is ready. Wallet (gold + gems) at the top.
-- Levels and My Photos buttons below.
+- Levels, Gallery and My Photos buttons below.
+
+## Gallery (free)
+- 36 public-domain pictures (Art Institute of Chicago, CC0) in 5 categories: Animals, Flowers,
+  Fruit, Scenery, People. Square 1024 px crops in `assets/art/free_XX.jpg`, credits in
+  `web/js/data/gallery.js`.
+- Each one plays in 5×5 / 7×7 / 10×10 / 15×15, with stars per size and a resumable run (like a
+  photo puzzle). First clear per size pays the photo rewards (30 / 60 / 120 / 250 gold).
 
 ## Stages
 | Stages | Grid | Pieces | In prototype |
@@ -72,7 +80,8 @@ helpers, not the default. We follow that:
 - Picking a different size for a photo that has a run asks before discarding it.
 
 ## Economy (prototype values)
-- Start: 1,000 gold, 50 gems, 3 hints.
+- Start: 1,000 gold, 50 gems, 3 hints, and **one free photo puzzle** (ticket): the first photo
+  costs nothing, so the 1,000 gold stay. (Saves from before v0.4 also get the ticket.)
 - Stage clear: **100 gold** first time, 20 on replays.
 - Photo clear (first time per size): 5×5 = 30, 7×7 = 60, 10×10 = 120, 15×15 = 250; replays 10.
 - **Add a photo: 1,000 gold** (charged only after it is saved). One photo = all 4 sizes.
@@ -89,13 +98,19 @@ helpers, not the default. We follow that:
 - **Puzzle Pass** (monthly subscription, TEST MODE): $2.99 / month, unlocks Spread on every
   puzzle. One free Spread to try it. Shown in the shop and when Spread is tapped without it,
   with the renewal terms.
-- Reset progress keeps purchases (gems, unlocked styles/magic, Puzzle Pass) and settings.
+- Reset progress keeps purchases (gems, unlocked styles/magic, Puzzle Pass), an unused free
+  photo ticket, and settings.
 
 ## Photo decoration (spend)
 - **Styles** (baked into the picture, try-before-buy preview): Original, Vivid (free);
   Pop Art 120, Comic 120, Vintage 90, Dreamy 90 gems.
-- **Magic** (live effect over the picture, shown in the gallery, lobby and on completion,
-  never while solving): Hologram 300 (tilt-reactive), Sparkle 200, Living 250, Rainbow 150 gems.
+- **Magic** (live effect over the picture, shown in the gallery, lobby and on completion):
+  Hologram 300 (tilt-reactive), Sparkle 200, Living 250, Rainbow 150 gems.
+  While solving, **every piece carries it too**: the detail is drawn into each piece image
+  (hologram foil bands and rainbow rim, glitter and star glints, a rainbow edge, warm light
+  and motes; board-wide gradients line up across pieces), and the pieces in the tray or in
+  hand also get a moving sheen (CSS, masked to the piece). Pieces lying on the board stay
+  still, so a 225-piece board costs nothing extra.
 - Unlocks are permanent and work on every photo.
 
 ## Feel ("juice")

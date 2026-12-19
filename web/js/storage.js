@@ -16,6 +16,8 @@ const DEFAULTS = Object.freeze({
   settings: { sound: true, haptics: true },
   stageProgress: {},    // stage -> in-progress run (resume exactly where you left off)
   photoProgress: {},    // photoId -> in-progress run
+  galleryProgress: {},  // free gallery picture id -> in-progress run (with its grid)
+  galleryStars: {},     // gallery id -> { grid: best stars }
   last: null,           // { kind:'stage', stage } | { kind:'photo', id }
   owned: { styles: ['original', 'vivid'], magics: ['none'] },
   attend: { count: 0, last: '' },
@@ -24,6 +26,7 @@ const DEFAULTS = Object.freeze({
   seenPhotos: false,
   pass: { until: 0 },   // Puzzle Pass subscription (ms timestamp it runs until)
   spreadTrials: 0,      // free Spread tries used
+  photoTickets: 1,      // free photo puzzles left (a new player's first one is free)
 });
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -103,9 +106,27 @@ function sanitize(d) {
     }
     pruneRuns(out.photoProgress);
   }
+  const GID = /^g\d{2,3}$/;
+  if (d.galleryProgress && typeof d.galleryProgress === 'object') {
+    for (const [id, p] of Object.entries(d.galleryProgress).slice(0, 60)) {
+      if (!GID.test(id) || !p || typeof p !== 'object') continue;
+      const grid = PHOTO_GRIDS.includes(p.grid) ? p.grid : 0;
+      if (grid) out.galleryProgress[id] = { grid, ...sanitizeRun(p, grid * grid) };
+    }
+    pruneRuns(out.galleryProgress);
+  }
+  if (d.galleryStars && typeof d.galleryStars === 'object') {
+    for (const [id, m] of Object.entries(d.galleryStars).slice(0, 500)) {
+      if (!GID.test(id) || !m || typeof m !== 'object') continue;
+      const best = {};
+      for (const g of PHOTO_GRIDS) { const v = int(m[g], 0, 3, 0); if (v) best[g] = v; }
+      if (Object.keys(best).length) out.galleryStars[id] = best;
+    }
+  }
   const l = d.last;
   if (l && l.kind === 'stage' && int(l.stage, 1, MAX_STAGE, 0)) out.last = { kind: 'stage', stage: int(l.stage, 1, MAX_STAGE, 1) };
   else if (l && l.kind === 'photo' && typeof l.id === 'string' && ID_RE.test(l.id)) out.last = { kind: 'photo', id: l.id };
+  else if (l && l.kind === 'gallery' && typeof l.id === 'string' && GID.test(l.id)) out.last = { kind: 'gallery', id: l.id };
   const ow = d.owned || {};
   out.owned.styles = [...new Set([...DEFAULTS.owned.styles, ...strList(ow.styles, [])])];
   out.owned.magics = [...new Set([...DEFAULTS.owned.magics, ...strList(ow.magics, [])])];
@@ -117,6 +138,7 @@ function sanitize(d) {
   out.seenPhotos = bool(d.seenPhotos, false);
   out.pass.until = int(d.pass?.until, 0, 8.64e15, 0);
   out.spreadTrials = int(d.spreadTrials, 0, 99, 0);
+  out.photoTickets = int(d.photoTickets, 0, 99, DEFAULTS.photoTickets);
   return out;
 }
 
@@ -144,7 +166,7 @@ export function persist(immediate = false) {
 
 export function resetProgress() {
   // progress goes; settings and anything the player paid for stay
-  const keep = { settings: clone(save.settings), gems: save.gems, owned: clone(save.owned), pass: clone(save.pass), spreadTrials: save.spreadTrials };
+  const keep = { settings: clone(save.settings), gems: save.gems, owned: clone(save.owned), pass: clone(save.pass), spreadTrials: save.spreadTrials, photoTickets: save.photoTickets };
   Object.assign(save, clone(DEFAULTS), keep);
   persist(true);
 }

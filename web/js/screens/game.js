@@ -6,6 +6,7 @@ import { sfx } from '../audio.js';
 import { haptic } from '../native.js';
 import { fx } from '../fx.js';
 import { mulberry32, shuffle, makeEdges, renderPiece, piecePath, isEdgePiece, PAD_RATIO } from '../puzzle/shapes.js';
+import { pieceDeco } from '../puzzle/piecefx.js';
 import {
   STAGE_COUNT, gridFor, artFor, stageReward, photoReward, starsFor, assistsFor,
   HINT_COST, FREE_PEEKS, PEEK_COST, snapTolerance,
@@ -43,6 +44,7 @@ export function createGameScreen() {
   let tutorialHand = null;
   let gatherMode = false;
   let imageGen = 0;
+  let deco = null; // photo magic baked into every piece (piecefx.js)
   let resizeTimer = 0;
   let needLayout = false;
   let renderGen = 0;
@@ -62,11 +64,11 @@ export function createGameScreen() {
     nav = navigator;
     p = params;
     n = p.grid;
-    const titleText = p.mode === 'stage' ? `Level ${p.stage}` : `My Photo · ${n}×${n}`;
+    const titleText = p.mode === 'stage' ? `Level ${p.stage}` : p.mode === 'gallery' ? `Gallery · ${n}×${n}` : `My Photo · ${n}×${n}`;
     root = h(`<section class="screen game">
         <div class="game-top">
           <button class="btn btn-blue btn-round" data-act="home" aria-label="Back">${ICONS.home}</button>
-          <div class="game-title">${ribbon(esc(titleText), p.mode === 'stage' ? 'pink' : 'orange')}
+          <div class="game-title">${ribbon(esc(titleText), p.mode === 'stage' ? 'pink' : p.mode === 'gallery' ? 'blue' : 'orange')}
             <div class="progress"><div class="bar"></div><div class="label">0 / ${n * n}</div></div>
           </div>
           <button class="btn btn-orange btn-round" data-act="pause" aria-label="Pause">${ICONS.pause}</button>
@@ -133,6 +135,7 @@ export function createGameScreen() {
     }
     if (!root.isConnected) return;
 
+    deco = p.mode === 'photo' ? pieceDeco(p.magic) : null;
     // deterministic shapes + shuffle (lets us resume a puzzle exactly)
     seed = p.seed || ((Math.random() * 2 ** 31) | 0) || 1;
     const rng = mulberry32(seed);
@@ -275,7 +278,7 @@ export function createGameScreen() {
         continue;
       }
       dropVisual(pc);
-      pc.canvas = renderPiece(srcCanvas, E, pc.r, pc.c, s, L.R, true).canvas;
+      pc.canvas = renderPiece(srcCanvas, E, pc.r, pc.c, s, L.R, true, deco).canvas;
       pc.canvas.className = 'pimg';
       if (!pc.el) {
         pc.el = document.createElement('div');
@@ -323,10 +326,21 @@ export function createGameScreen() {
           if (tries < 8) later(() => { if (pc.canvas === cv) toImage(pc, cv, tries + 1); }, 500);
           return;
         }
-        img.className = cv.className;
-        img.style.cssText = cv.style.cssText;
-        cv.replaceWith(img);
-        pc.canvas = img;
+        // a wrapper takes the canvas' place (and its transform); it holds the picture and, for
+        // a photo with magic, a live sheen masked to the piece (shown in the tray / in hand only)
+        const wrap = document.createElement('div');
+        wrap.className = cv.className;
+        wrap.style.cssText = cv.style.cssText;
+        img.className = 'pimg-i';
+        wrap.appendChild(img);
+        if (deco) {
+          const o = document.createElement('i');
+          o.className = `pfx m-${p.magic}`;
+          o.style.webkitMaskImage = o.style.maskImage = `url("${url}")`;
+          wrap.appendChild(o);
+        }
+        cv.replaceWith(wrap);
+        pc.canvas = wrap;
         pc.url = url;
       }, () => URL.revokeObjectURL(url));
     });
@@ -339,7 +353,7 @@ export function createGameScreen() {
 
   function bake(pc) {
     const { s, pad, Q, size } = L;
-    const cv = renderPiece(srcCanvas, E, pc.r, pc.c, s, L.R).canvas; // no shadow on the board
+    const cv = renderPiece(srcCanvas, E, pc.r, pc.c, s, L.R, false, deco).canvas; // no shadow on the board
     placedCtx.drawImage(cv, (pc.c * s - pad) * Q, (pc.r * s - pad) * Q, size * Q, size * Q);
     pc.baked = true;
   }
@@ -1117,8 +1131,8 @@ export function createGameScreen() {
   function saveProgress(force = false) {
     if (!pieces.length || !p) return;
     updateSpreadTool();
-    const map = p.mode === 'stage' ? save.stageProgress : save.photoProgress;
-    const key = p.mode === 'stage' ? p.stage : p.photoId;
+    const map = p.mode === 'stage' ? save.stageProgress : p.mode === 'gallery' ? save.galleryProgress : save.photoProgress;
+    const key = p.mode === 'stage' ? p.stage : p.mode === 'gallery' ? p.galleryId : p.photoId;
     if (!key) return;
     if (settled || finished) { if (map[key]) { delete map[key]; persist(); } return; }
     // nothing done yet: keep whatever older run is stored (don't clobber it with an empty one)
@@ -1129,7 +1143,7 @@ export function createGameScreen() {
     map[key] = p.mode === 'stage' ? run : { grid: n, ...run };
     pruneRuns(map);
     // the lobby continues whatever the player last actually worked on
-    save.last = p.mode === 'stage' ? { kind: 'stage', stage: p.stage } : { kind: 'photo', id: p.photoId };
+    save.last = p.mode === 'stage' ? { kind: 'stage', stage: p.stage } : p.mode === 'gallery' ? { kind: 'gallery', id: p.galleryId } : { kind: 'photo', id: p.photoId };
     persist();
   }
 
@@ -1149,6 +1163,12 @@ export function createGameScreen() {
       delete save.stageProgress[p.stage];
       // the lobby then offers the next level to beat
       save.last = { kind: 'stage', stage: Math.min(save.unlocked, STAGE_COUNT) };
+    } else if (p.mode === 'gallery') {
+      const prev = save.galleryStars[p.galleryId] || {};
+      firstClear = !(prev[n] > 0);
+      reward = photoReward(n, firstClear);
+      save.galleryStars[p.galleryId] = { ...prev, [n]: Math.max(stars, prev[n] || 0) };
+      delete save.galleryProgress[p.galleryId];
     } else {
       const prev = p.photoStars || {};
       firstClear = !(prev[n] > 0);
@@ -1194,7 +1214,7 @@ export function createGameScreen() {
   function showWin(stars, reward, firstClear) {
     const art = p.art;
     const isLast = p.mode === 'stage' && p.stage >= STAGE_COUNT;
-    const nextGrid = p.mode === 'photo' ? PHOTO_GRIDS.find((g) => g > n) : 0;
+    const nextGrid = p.mode !== 'stage' ? PHOTO_GRIDS.find((g) => g > n) : 0;
     let primary;
     if (p.mode === 'stage') primary = isLast ? '<button class="btn btn-green btn-lg btn-block" data-w="home">More soon!</button>' : '<button class="btn btn-green btn-lg btn-block" data-w="next">Next Level</button>';
     else primary = nextGrid ? `<button class="btn btn-green btn-lg btn-block" data-w="bigger">Try ${nextGrid}×${nextGrid}</button>` : '<button class="btn btn-green btn-lg btn-block" data-w="again">Play Again</button>';
@@ -1210,6 +1230,7 @@ export function createGameScreen() {
             <button class="btn btn-orange btn-round" data-w="replay" aria-label="Replay">${ICONS.restart}</button>
             <button class="btn btn-purple btn-round" data-view aria-label="Hold to see the picture">${ICONS.eye}</button>
             ${p.mode === 'photo' ? `<button class="btn btn-pink btn-round" data-w="photo" aria-label="My photos">${ICONS.image}</button>` : ''}
+            ${p.mode === 'gallery' ? `<button class="btn btn-pink btn-round" data-w="photo" aria-label="Gallery">${ICONS.gallery}</button>` : ''}
           </div>
         </div>
       </div>`);
@@ -1246,6 +1267,7 @@ export function createGameScreen() {
   function restartParams() {
     if (p.mode === 'stage') return stageParams(p.stage, true);
     if (p.photoId) delete save.photoProgress[p.photoId];
+    if (p.galleryId) delete save.galleryProgress[p.galleryId];
     persist();
     return { ...p, seed: 0, restore: null };
   }
@@ -1271,7 +1293,7 @@ export function createGameScreen() {
         <div class="actions">
           <button class="btn btn-green btn-lg btn-block" data-a="resume">${ICONS.play} Resume</button>
           <button class="btn btn-orange btn-block" data-a="restart">${ICONS.restart} Restart</button>
-          <button class="btn btn-blue btn-block" data-a="home">${ICONS.home} ${p.mode === 'stage' ? 'Levels' : 'My Photos'}</button>
+          <button class="btn btn-blue btn-block" data-a="home">${ICONS.home} ${p.mode === 'stage' ? 'Levels' : p.mode === 'gallery' ? 'Gallery' : 'My Photos'}</button>
         </div>
         <p class="hint-text">Your progress is saved automatically.</p>
         <div class="actions-row">

@@ -58,7 +58,8 @@ export function photoGameParams(entry, grid) {
 
 /** Decide how a new photo starts: checks gold, then camera / gallery. */
 export function startAddPhoto(nav, root) {
-  if (save.coins < PHOTO_COST) {
+  const free = save.photoTickets > 0;
+  if (!free && save.coins < PHOTO_COST) {
     sfx.wrong();
     const body = h(`<div><p>A new photo puzzle costs <b>${coinSVG('inline-coin')} ${PHOTO_COST}</b> gold.<br>You have ${save.coins}.</p>
         <p class="hint-text">Clear levels for +100 gold each, or visit the shop.</p>
@@ -68,7 +69,8 @@ export function startAddPhoto(nav, root) {
     return;
   }
   const body = h(`<div>
-      <div class="add-cost">${coinSVG()} ${PHOTO_COST} <span>· charged when you create it</span></div>
+      ${free ? `<div class="add-cost free">${ICONS.gift} FREE <span>· your first photo puzzle is on us!</span></div>`
+    : `<div class="add-cost">${coinSVG()} ${PHOTO_COST} <span>· charged when you create it</span></div>`}
       <div class="actions">
         <button class="btn btn-orange btn-lg btn-block" data-a="camera">${ICONS.camera} Take Photo</button>
         <button class="btn btn-blue btn-block" data-a="gallery">${ICONS.image} Choose Photo</button>
@@ -108,7 +110,7 @@ export function createPhotoScreen() {
         </div>
         <div class="photo-cta">
           <button class="btn btn-pink btn-xl btn-block" data-a="add">
-            <span class="stack">${ICONS.camera} Add Photo<span class="sub">${coinSVG('inline-coin')} ${PHOTO_COST}</span></span>
+            <span class="stack">${ICONS.camera} Add Photo<span class="sub">${save.photoTickets > 0 ? `${ICONS.gift} FREE` : `${coinSVG('inline-coin')} ${PHOTO_COST}`}</span></span>
           </button>
         </div>
         <input type="file" accept="image/*" capture="environment" data-in="camera" hidden>
