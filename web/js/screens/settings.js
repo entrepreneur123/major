@@ -5,7 +5,7 @@ import { sfx, syncAudio } from '../audio.js';
 import { haptic } from '../native.js';
 import { ARTWORKS } from '../data/artworks.js';
 
-export const APP_VERSION = '0.3.0-proto';
+export const APP_VERSION = '0.3.1-proto';
 
 export function openSettings(nav) {
   const row = (key, label, icon) => `<div class="set-row"><span class="lbl">${icon}${label}</span><button class="toggle" role="switch" aria-label="${label}" aria-checked="${save.settings[key]}" data-k="${key}"></button></div>`;

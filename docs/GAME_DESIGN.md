@@ -1,4 +1,4 @@
-# Jigsaw Joy — Prototype Design (v0.3.0-proto)
+# Jigsaw Joy — Prototype Design (v0.3.1-proto)
 
 > Working title. Check the name for trademark conflicts before store submission.
 > All numbers below are the values in code (`web/js/levels.js`, `web/js/effects.js`,
@@ -48,6 +48,9 @@ helpers, not the default. We follow that:
 - **Spread** (Puzzle Pass): pours every remaining piece onto the empty spots of the board, one
   piece per spot and never on its own spot, so a 100- or 225-piece puzzle can be solved by
   moving pieces on the board instead of dragging each one from the tray.
+- **Gather** (free): while any unplaced piece is parked on the board, the Spread button becomes
+  Gather. It brings every parked piece back to the front of the tray (shuffled); placed pieces
+  stay. With nothing parked it is Spread again.
 - Two fingers always pinch/pan the board, even when the first finger was holding a piece
   (the piece goes back where it came from).
 - Big boards (10×10, 15×15) get **Zoom** (pinch, double-tap or button, up to cells ≈ 64 px).
@@ -106,6 +109,11 @@ and a 1.8 s full-picture reveal on completion. Reduced-motion is respected.
 - Android shell: Kotlin WebView host (see `android/README.md`), secure asset loader,
   message-listener bridge restricted to the app origin, system photo picker / camera,
   no Internet permission.
+- Big boards (225 pieces) stay smooth: each piece is rendered once to a canvas and then shown as
+  a plain image (every canvas is its own GPU layer: 914 layers → 13 at 225 pieces), the resting
+  drop shadow is drawn into the piece instead of a CSS filter, only pieces in motion get
+  `will-change`, pinch/pan updates once per frame, and the board canvases are capped at 2048 px.
+  Headless Chromium, CPU ×4, DPR 2.75, 225 pieces spread: pinch frames over 34 ms 50 → 0.
 
 ## Before a real launch
 - Real Google Play Billing (and server-side receipt checks) instead of the test shop; the

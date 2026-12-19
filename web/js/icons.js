@@ -39,6 +39,8 @@ export const ICONS = {
   back: svg(`<path fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" d="M10 5.5 3.6 12l6.4 6.5M4.5 12h15"/>`),
   plus: svg(`<path fill="none" stroke="#fff" stroke-width="4.2" stroke-linecap="round" d="M12 4.5v15M4.5 12h15"/>`),
   grid: svg(`<rect ${W} x="3" y="3" width="8.2" height="8.2" rx="2.2"/><rect ${W} x="12.8" y="3" width="8.2" height="8.2" rx="2.2"/><rect ${W} x="3" y="12.8" width="8.2" height="8.2" rx="2.2"/><rect ${W} x="12.8" y="12.8" width="8.2" height="8.2" rx="2.2"/>`),
+  // tray with pieces dropping into it (Gather)
+  gather: svg(`<g fill="#fff"><rect x="5.2" y="2.2" width="6" height="6" rx="1.4" transform="rotate(-14 8.2 5.2)"/><rect x="12.8" y="3.4" width="6" height="6" rx="1.4" transform="rotate(12 15.8 6.4)"/><path d="M2.5 12.2h19a1 1 0 0 1 1 1.2l-1.4 6.6a2.4 2.4 0 0 1-2.3 1.9H5.2a2.4 2.4 0 0 1-2.3-1.9l-1.4-6.6a1 1 0 0 1 1-1.2Zm5 3.3a1 1 0 0 0 0 2h9a1 1 0 0 0 0-2Z" fill-rule="evenodd"/></g>`),
   spread: svg(`<g fill="#fff"><rect x="2.6" y="3.2" width="7.4" height="7.4" rx="1.7" transform="rotate(-12 6.3 6.9)"/><rect x="13.8" y="2.6" width="7.4" height="7.4" rx="1.7" transform="rotate(10 17.5 6.3)"/><rect x="2.9" y="13.8" width="7.4" height="7.4" rx="1.7" transform="rotate(9 6.6 17.5)"/><rect x="13.9" y="13.6" width="7.4" height="7.4" rx="1.7" transform="rotate(-8 17.6 17.3)"/></g>`),
   edges: svg(`<path ${W} fill-rule="evenodd" d="M4.6 2.6h14.8a2 2 0 0 1 2 2v14.8a2 2 0 0 1-2 2H4.6a2 2 0 0 1-2-2V4.6a2 2 0 0 1 2-2Zm3.4 5.4v8h8V8Z"/>`),
   trash: svg(`<path ${W} d="M9 2.8h6l.7 1.7H20a1.2 1.2 0 0 1 0 2.4H4a1.2 1.2 0 0 1 0-2.4h4.3ZM5.4 8.4h13.2l-.9 11.4a2 2 0 0 1-2 1.8H8.3a2 2 0 0 1-2-1.8Z"/>`),

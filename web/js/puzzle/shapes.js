@@ -116,19 +116,33 @@ export function isEdgePiece(n, r, c) {
 /**
  * Render one piece to its own canvas (image + bevel).
  * @param src  canvas/image already scaled to the board size in device pixels
+ * @param shadow  bake a small drop shadow into the canvas (loose pieces). Baking it is much
+ *   cheaper than a CSS drop-shadow filter on hundreds of elements, which re-runs on every repaint.
  * @returns canvas of size (s + 2*pad) * dpr
  */
-export function renderPiece(src, E, r, c, s, dpr) {
+export function renderPiece(src, E, r, c, s, dpr, shadow = false) {
   const pad = Math.ceil(s * PAD_RATIO);
   const size = s + pad * 2;
   const cv = document.createElement('canvas');
   cv.width = Math.ceil(size * dpr);
   cv.height = Math.ceil(size * dpr);
-  const ctx = cv.getContext('2d');
+  const ctx = cv.getContext('2d', { willReadFrequently: true });
   ctx.scale(dpr, dpr);
   ctx.translate(pad - c * s, pad - r * s);
   const p = piecePath(E, r, c, s);
   const n = E.n;
+
+  if (shadow) {
+    // two stacked offset fills read as a soft drop shadow at piece size, without the cost of
+    // shadowBlur (a blur pass per piece; hundreds of pieces are rendered at once)
+    ctx.save();
+    ctx.fillStyle = 'rgba(60,30,5,0.24)';
+    ctx.translate(0.4, 1.9);
+    ctx.fill(p);
+    ctx.translate(-0.2, -0.8);
+    ctx.fill(p);
+    ctx.restore();
+  }
 
   ctx.save();
   ctx.clip(p);

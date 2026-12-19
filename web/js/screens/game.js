@@ -15,6 +15,7 @@ import { openShop, openPassOffer, spreadTrialsLeft } from './shop.js';
 const COMBO_WINDOW = 4000;
 const COMBO_WORDS = { 3: 'Nice!', 5: 'Great!', 8: 'Awesome!', 12: 'Amazing!', 16: 'Unstoppable!' };
 const TAP_PEEK_MS = 1500;
+const SPREAD_EACH_MAX = 60; // above this, Spread animates the whole layer instead of each piece
 
 export function createGameScreen() {
   let nav;
@@ -40,6 +41,8 @@ export function createGameScreen() {
   let srcCanvas = null;
   let placedCtx = null;
   let tutorialHand = null;
+  let gatherMode = false;
+  let imageGen = 0;
   let resizeTimer = 0;
   let needLayout = false;
   let renderGen = 0;
@@ -108,7 +111,7 @@ export function createGameScreen() {
     onTap(elEdges, () => toggleEdges());
     onTap(elHint, () => useHint(), { sound: false });
     onTap(elZoom, () => toggleZoom());
-    onTap(elSpread, () => useSpread());
+    onTap(elSpread, () => (gatherMode ? gatherAll() : useSpread()));
     bindEye();
     bindTraySwipe();
     bindBoardGestures();
@@ -165,10 +168,11 @@ export function createGameScreen() {
     };
     window.addEventListener('resize', onResize);
     cleanups.push(() => window.removeEventListener('resize', onResize));
+    cleanups.push(() => pieces.forEach(dropVisual));
 
     updateHintBadge();
     updatePeekBadge();
-    updateSpreadBadge();
+    updateSpreadTool();
     updateProgress(false);
     if (p.mode === 'stage' && p.stage === 1 && !save.tutorialDone && placedCount === 0) later(showTutorial, 450);
     if (placedCount === n * n) later(complete, 300);
@@ -235,12 +239,13 @@ export function createGameScreen() {
     L.trayScale = Math.min(2.4, (slot * 1.2) / L.size);
     // pieces are rasterised at the largest size they are ever shown at (tray / zoomed board)
     L.R = Math.min(3.5, dpr * Math.max(1, L.trayScale, Z.max));
-    // board layers are drawn for the zoomed view too
-    L.Q = Math.min(dpr * Z.max, 4000 / board);
+    // board layers are drawn for the zoomed view too, capped at 2048 px: bigger canvases cost a
+    // lot of memory and re-raster time on phones for a barely visible gain
+    L.Q = Math.min(dpr * Z.max, 2048 / board);
 
     srcCanvas = document.createElement('canvas');
     srcCanvas.width = srcCanvas.height = Math.round(board * L.R);
-    const sctx = srcCanvas.getContext('2d');
+    const sctx = srcCanvas.getContext('2d', { willReadFrequently: true });
     sctx.imageSmoothingQuality = 'high';
     sctx.drawImage(img, 0, 0, srcCanvas.width, srcCanvas.height);
 
@@ -261,15 +266,17 @@ export function createGameScreen() {
     elPlaced.width = elPlaced.height = Math.round(board * L.Q);
     placedCtx = elPlaced.getContext('2d');
 
-    // render pieces
+    // render pieces (placed ones are only painted onto the board layer, without a shadow)
     for (const pc of pieces) {
-      const r = renderPiece(srcCanvas, E, pc.r, pc.c, s, L.R);
-      pc.canvas = r.canvas;
       if (pc.placed) {
         bake(pc);
         if (pc.el && !pc.el.classList.contains('snapping')) { pc.el.remove(); pc.el = null; }
+        if (!pc.el) dropVisual(pc); // a snapping piece still shows its picture for a moment
         continue;
       }
+      dropVisual(pc);
+      pc.canvas = renderPiece(srcCanvas, E, pc.r, pc.c, s, L.R, true).canvas;
+      pc.canvas.className = 'pimg';
       if (!pc.el) {
         pc.el = document.createElement('div');
         pc.el.className = 'piece off';
@@ -288,11 +295,52 @@ export function createGameScreen() {
     }
     applyZoom(false);
     renderTray(initial, 0);
+    // after the first frames are up (the canvases already look the same)
+    const gen = ++imageGen;
+    later(() => { if (gen === imageGen) for (const pc of pieces) if (pc.canvas?.tagName === 'CANVAS') toImage(pc, pc.canvas); }, 120);
+  }
+
+  /**
+   * Every canvas on a page becomes its own GPU layer (and pieces stacked on them more), so a
+   * 225-piece board ran ~460 layers. Once rendered, a piece swaps its canvas for a plain image:
+   * images paint into shared layers. The PNG is encoded off the main thread; until it is ready
+   * (or if it fails) the canvas simply stays.
+   */
+  function toImage(pc, cv, tries = 0) {
+    if (!cv.toBlob) return;
+    cv.toBlob((blob) => {
+      if (!blob || pc.canvas !== cv || !root.isConnected) return;
+      const url = URL.createObjectURL(blob);
+      const img = new Image();
+      img.alt = '';
+      img.draggable = false;
+      img.src = url;
+      img.decode().then(() => {
+        if (pc.canvas !== cv || !pc.el || !root.isConnected) { URL.revokeObjectURL(url); return; }
+        // don't swap mid-animation (the copy would jump to the end of the transition)
+        if (pc.busy || pc === drag?.pc || pc.el.classList.contains('snapping') || pc.el.classList.contains('spread-in') || pc.el.classList.contains('flying')) {
+          URL.revokeObjectURL(url);
+          if (tries < 8) later(() => { if (pc.canvas === cv) toImage(pc, cv, tries + 1); }, 500);
+          return;
+        }
+        img.className = cv.className;
+        img.style.cssText = cv.style.cssText;
+        cv.replaceWith(img);
+        pc.canvas = img;
+        pc.url = url;
+      }, () => URL.revokeObjectURL(url));
+    });
+  }
+  /** Forget a piece's picture element (and free its image data). */
+  function dropVisual(pc) {
+    if (pc.url) { URL.revokeObjectURL(pc.url); pc.url = null; }
+    pc.canvas = null;
   }
 
   function bake(pc) {
     const { s, pad, Q, size } = L;
-    placedCtx.drawImage(pc.canvas, (pc.c * s - pad) * Q, (pc.r * s - pad) * Q, size * Q, size * Q);
+    const cv = renderPiece(srcCanvas, E, pc.r, pc.c, s, L.R).canvas; // no shadow on the board
+    placedCtx.drawImage(cv, (pc.c * s - pad) * Q, (pc.r * s - pad) * Q, size * Q, size * Q);
     pc.baked = true;
   }
 
@@ -303,12 +351,15 @@ export function createGameScreen() {
     Z.tx = Math.min(0, Math.max(b - b * Z.z, Z.tx));
     Z.ty = Math.min(0, Math.max(b - b * Z.z, Z.ty));
   }
+  let zoomedUI = null;
   function applyZoom(animate) {
     if (!L) return;
     clampZoom();
     elBoard.classList.toggle('zoom-anim', !!animate);
     elBoard.style.transform = Z.z === 1 ? '' : `translate(${Z.tx.toFixed(1)}px, ${Z.ty.toFixed(1)}px) scale(${Z.z.toFixed(3)})`;
     const zoomed = Z.z > 1.01;
+    if (zoomed === zoomedUI) return; // the button only changes when crossing 1×
+    zoomedUI = zoomed;
     elZoom.innerHTML = zoomed ? ICONS.zoomOut : ICONS.zoom;
     elZoom.classList.toggle('active', zoomed);
     elZoom.setAttribute('aria-pressed', String(zoomed));
@@ -350,6 +401,13 @@ export function createGameScreen() {
     let pan = null;
     let lastTap = 0;
     const local = (e) => { const r = elView.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+    // one board update per frame, however many touch events arrive
+    let raf = 0;
+    const schedule = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; applyZoom(false); }); };
+    // while fingers are down the board is its own GPU layer (moves without repainting 200+
+    // pieces); afterwards it is repainted once, sharp, at the new zoom
+    const gesturing = (on) => elBoard.classList.toggle('gesturing', on);
+    cleanups.push(() => cancelAnimationFrame(raf));
     const startPinch = () => {
       const [a, b] = [...pts.values()];
       pinch = { d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, z0: Z.z, tx0: Z.tx, ty0: Z.ty, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 };
@@ -369,10 +427,12 @@ export function createGameScreen() {
         cancelDrag();
         pts.set(firstId, first);
         pts.set(e.pointerId, local(e));
+        gesturing(true);
         startPinch();
         return;
       }
       pts.set(e.pointerId, local(e));
+      gesturing(true);
       try { elView.setPointerCapture(e.pointerId); } catch { /* ignore */ }
       if (pts.size === 2 && Z.max > 1.15) startPinch();
       else if (pts.size === 1) {
@@ -393,19 +453,20 @@ export function createGameScreen() {
         const mx = (a.x + b.x) / 2;
         const my = (a.y + b.y) / 2;
         Z.z = z; Z.tx = mx - bx * z; Z.ty = my - by * z;
-        applyZoom(false);
+        schedule();
       } else if (pan && Z.z > 1.01) {
         const l = pts.get(e.pointerId);
         if (Math.abs(l.x - pan.x) + Math.abs(l.y - pan.y) > 6) pan.moved = true;
         Z.tx = pan.tx0 + (l.x - pan.x);
         Z.ty = pan.ty0 + (l.y - pan.y);
-        applyZoom(false);
+        schedule();
       }
     };
     const up = (e) => {
       if (!pts.has(e.pointerId)) return;
       const l = pts.get(e.pointerId);
       pts.delete(e.pointerId);
+      if (!pts.size) gesturing(false);
       if (pinch) { if (pts.size < 2) pinch = null; pan = null; return; }
       if (pan && !pan.moved && e.type === 'pointerup' && Z.max > 1.15) {
         const now = performance.now();
@@ -443,7 +504,8 @@ export function createGameScreen() {
     return { x: o.x + Z.tx + (pc.c + 0.5) * L.s * Z.z, y: o.y + Z.ty + (pc.r + 0.5) * L.s * Z.z };
   }
   function place(pc, x, y, scale) {
-    pc.el.style.transform = `translate3d(${(x - L.size / 2).toFixed(1)}px, ${(y - L.size / 2).toFixed(1)}px, 0)`;
+    // 2D translate: a 3D one would give every piece its own GPU layer (hundreds on big boards)
+    pc.el.style.transform = `translate(${(x - L.size / 2).toFixed(1)}px, ${(y - L.size / 2).toFixed(1)}px)`;
     if (scale !== undefined) pc.canvas.style.transform = `scale(${scale})`;
     pc.cx = x; pc.cy = y;
   }
@@ -470,7 +532,7 @@ export function createGameScreen() {
   }
   function showLoose(pc) {
     const { s, size } = L;
-    pc.el.style.transform = `translate3d(${(pc.loose.u * s - size / 2).toFixed(2)}px, ${(pc.loose.v * s - size / 2).toFixed(2)}px, 0)`;
+    pc.el.style.transform = `translate(${(pc.loose.u * s - size / 2).toFixed(2)}px, ${(pc.loose.v * s - size / 2).toFixed(2)}px)`;
     pc.el.style.visibility = 'visible';
     pc.el.style.opacity = '1';
     pc.el.classList.remove('off', 'in-tray', 'flying', 'snapping', 'dragging');
@@ -551,7 +613,7 @@ export function createGameScreen() {
           place(pc, c.x, c.y, L.trayScale);
         }
         pc.el.classList.remove('off');
-      } else {
+      } else if (pc.el.style.visibility !== 'hidden' || !pc.el.classList.contains('off')) {
         pc.el.style.visibility = 'hidden';
         pc.el.classList.add('off');
       }
@@ -809,7 +871,7 @@ export function createGameScreen() {
         pc.el.classList.remove('snapping');
         pc.canvas.style.transform = `scale(${Z.z * 1.12})`;
         later(() => { if (pc.el) pc.canvas.style.transform = `scale(${Z.z})`; }, 70);
-        later(() => { pc.el?.remove(); pc.el = null; }, 230);
+        later(() => { pc.el?.remove(); pc.el = null; dropVisual(pc); }, 230);
       }
       const lr = layerRect();
       const fr = document.getElementById('fx').getBoundingClientRect();
@@ -921,10 +983,22 @@ export function createGameScreen() {
     later(() => f.remove(), 1250);
   }
 
-  // ------------------------------------------------------------------ spread (Puzzle Pass)
+  // ------------------------------------------------------------------ spread (Puzzle Pass) / gather (free)
+  /** The Spread button turns into Gather while any unplaced piece is parked on the board. */
+  function updateSpreadTool() {
+    if (!elSpread) return;
+    const g = pieces.some((x) => x.loose && !x.placed);
+    if (g !== gatherMode) {
+      gatherMode = g;
+      elSpread.querySelector('svg.ico').outerHTML = g ? ICONS.gather : ICONS.spread;
+      elSpread.nextElementSibling.textContent = g ? 'Gather' : 'Spread';
+      elSpread.setAttribute('aria-label', g ? 'Bring every loose piece back to the tray' : 'Spread every piece on the board');
+    }
+    updateSpreadBadge();
+  }
   function updateSpreadBadge() {
     const b = elSpread.querySelector('.badge');
-    if (passActive()) { b.className = 'badge'; b.hidden = true; return; }
+    if (passActive() || gatherMode) { b.className = 'badge'; b.hidden = true; return; }
     b.hidden = false;
     const trial = spreadTrialsLeft() > 0;
     b.className = 'badge pass-badge';
@@ -936,7 +1010,7 @@ export function createGameScreen() {
     if (n * n - placedCount < 2) { toast('Only one piece left!'); return; }
     if (!passActive()) {
       const r = await openPassOffer();
-      updateSpreadBadge();
+      updateSpreadTool();
       if (!root.isConnected || finished || busy || drag) return;
       if (r === 'trial') { save.spreadTrials++; persist(); updateSpreadBadge(); }
       else if (r !== 'pass') return;
@@ -957,18 +1031,54 @@ export function createGameScreen() {
     }
     if (edgesOnly) { edgesOnly = false; elEdges.classList.remove('active'); elEdges.setAttribute('aria-pressed', 'false'); }
     order = []; // emptied up front so each setLoose skips its tray re-render
+    // a few dozen pieces pop in one by one; a big board fades in as one layer (hundreds of
+    // separately animated pieces stutter on mid-range phones)
+    const each = rest.length <= SPREAD_EACH_MAX;
     rest.forEach((pc, i) => {
       const cell = cells[i];
       setLoose(pc, (cell % n) + 0.5, Math.floor(cell / n) + 0.5);
-      pc.el.style.animationDelay = `${Math.round(Math.random() * 320)}ms`;
-      pc.el.classList.add('spread-in');
+      if (each) {
+        pc.el.style.animationDelay = `${Math.round(Math.random() * 320)}ms`;
+        pc.el.classList.add('spread-in');
+      }
     });
-    later(() => rest.forEach((pc) => { pc.el?.classList.remove('spread-in'); if (pc.el) pc.el.style.animationDelay = ''; }), 900);
+    if (each) later(() => rest.forEach((pc) => { pc.el?.classList.remove('spread-in'); if (pc.el) pc.el.style.animationDelay = ''; }), 900);
+    else {
+      elLoose.classList.remove('spread-in-all');
+      void elLoose.offsetWidth;
+      elLoose.classList.add('spread-in-all');
+      later(() => elLoose.classList.remove('spread-in-all'), 600);
+    }
     page = 0;
     renderTray(false);
     sfx.whoosh();
     haptic('medium');
     saveProgress();
+  }
+
+  /** Bring every unplaced piece parked on the board back to the front of the tray (free; placed pieces stay). */
+  function gatherAll() {
+    if (!L || finished || busy || drag) return;
+    removeTutorial();
+    const back = shuffle(pieces.filter((x) => x.loose && !x.placed && x.el && !x.busy), Math.random);
+    if (!back.length) return;
+    for (const pc of back) {
+      pc.loose = null;
+      elLayer.appendChild(pc.el);
+      pc.el.classList.remove('glide', 'spread-in');
+      pc.el.classList.add('off');
+      pc.el.style.visibility = 'hidden'; // renderTray pops the first page in
+      fitHit(pc);
+    }
+    if (edgesOnly) { edgesOnly = false; elEdges.classList.remove('active'); elEdges.setAttribute('aria-pressed', 'false'); }
+    order = [...back.map((x) => x.id), ...order];
+    page = 0;
+    hideIdlePieces();
+    renderTray(true, -1);
+    sfx.whoosh();
+    haptic('medium');
+    saveProgress(true);
+    toast(back.length === 1 ? '1 piece is back in the tray.' : `${back.length} pieces are back in the tray.`);
   }
 
   // ------------------------------------------------------------------ tutorial hand
@@ -1006,13 +1116,15 @@ export function createGameScreen() {
   /** Every stage / photo keeps its own run, so opening another puzzle never wipes this one. */
   function saveProgress(force = false) {
     if (!pieces.length || !p) return;
+    updateSpreadTool();
     const map = p.mode === 'stage' ? save.stageProgress : save.photoProgress;
     const key = p.mode === 'stage' ? p.stage : p.photoId;
     if (!key) return;
     if (settled || finished) { if (map[key]) { delete map[key]; persist(); } return; }
     // nothing done yet: keep whatever older run is stored (don't clobber it with an empty one)
     const loose = pieces.filter((x) => x.loose && !x.placed).map((x) => [x.id, Math.round(x.loose.u * 100) / 100, Math.round(x.loose.v * 100) / 100]);
-    if (!force && placedCount === 0 && !loose.length && hintsUsed === 0 && peeks === 0) return;
+    // (but a stored copy of this same run must follow it, e.g. after its last parked piece went back)
+    if (!force && placedCount === 0 && !loose.length && hintsUsed === 0 && peeks === 0 && map[key]?.seed !== seed) return;
     const run = { seed, placed: pieces.filter((x) => x.placed).map((x) => x.id), loose, hintsUsed, peeks, t: Date.now() };
     map[key] = p.mode === 'stage' ? run : { grid: n, ...run };
     pruneRuns(map);

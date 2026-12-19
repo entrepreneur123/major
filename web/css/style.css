@@ -462,22 +462,24 @@ img { -webkit-user-drag: none; user-select: none; }
 .piece {
   position: absolute;
   left: 0; top: 0;
-  will-change: transform;
   touch-action: none;
   cursor: grab;
 }
-.piece canvas { display: block; transform-origin: 50% 50%; filter: drop-shadow(0 2px 1.5px rgba(60,30,5,.45)); transition: transform .14s cubic-bezier(.2,1.3,.4,1); }
+/* only pieces in motion get their own GPU layer (a 225-piece board would otherwise make hundreds);
+   the resting drop shadow is baked into each piece canvas instead of a costly CSS filter */
+.piece.dragging, .piece.flying, .piece.snapping { will-change: transform; }
+.piece .pimg { display: block; transform-origin: 50% 50%; transition: transform .14s cubic-bezier(.2,1.3,.4,1); }
 .piece.in-tray { transition: transform .22s cubic-bezier(.2,1.1,.4,1), opacity .2s; }
 .piece.dragging { z-index: 30; cursor: grabbing; }
-.piece.dragging canvas { filter: drop-shadow(0 12px 8px rgba(30,15,0,.4)); }
+.piece.dragging .pimg { filter: drop-shadow(0 12px 8px rgba(30,15,0,.4)); }
 .piece.flying { transition: transform .26s cubic-bezier(.25,1,.35,1); z-index: 30; }
 .piece.snapping { transition: transform .11s ease-out; z-index: 30; }
-.piece.shake canvas { animation: shake .3s ease-in-out; }
+.piece.shake .pimg { animation: shake .3s ease-in-out; }
 @keyframes shake { 20% { translate: -7px 0; } 40% { translate: 7px 0; } 60% { translate: -5px 0; } 80% { translate: 4px 0; } }
-.piece.hint-glow canvas { filter: drop-shadow(0 0 6px #fff) drop-shadow(0 0 10px #FFE14D); }
+.piece.hint-glow .pimg { filter: drop-shadow(0 0 6px #fff) drop-shadow(0 0 10px #FFE14D); }
 #drag-layer { position: absolute; inset: 0; pointer-events: none; z-index: 30; }
 #drag-layer .piece { pointer-events: none; }
-.piece canvas { pointer-events: none; }
+.piece .pimg { pointer-events: none; user-select: none; -webkit-user-select: none; -webkit-user-drag: none; -webkit-touch-callout: none; }
 .piece .hit { position: absolute; pointer-events: auto; border-radius: 22%; }
 .piece.off .hit, .piece.dragging .hit { pointer-events: none; }
 
@@ -835,11 +837,14 @@ svg.inline-coin { width: 1.15em; height: 1.15em; vertical-align: -0.22em; }
 /* only parked pieces take touches; the picture layers above them (final image, shine) must not */
 .board > :not(.loose), .board .loose { pointer-events: none; }
 .board.peek .loose, .board.done .loose { opacity: 0; transition: opacity .18s ease-out; }
-.board .loose .piece { pointer-events: none; will-change: auto; }
-.board .loose .piece canvas { transition: none; filter: drop-shadow(0 1.5px 1px rgba(60,30,5,.5)); }
+.board .loose .piece { pointer-events: none; }
+.board .loose .piece .pimg { transition: none; }
+.board.gesturing { will-change: transform; }
 .board .loose .piece.glide { transition: transform .28s cubic-bezier(.25,1,.35,1); }
-.piece.spread-in canvas { animation: spread-in .4s cubic-bezier(.2,1.4,.4,1) both; animation-delay: inherit; }
+.piece.spread-in .pimg { animation: spread-in .4s cubic-bezier(.2,1.4,.4,1) both; animation-delay: inherit; }
 @keyframes spread-in { from { transform: scale(.15); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.board .loose.spread-in-all { animation: spread-in-all .45s cubic-bezier(.2,1.3,.4,1) both; transform-origin: 50% 50%; }
+@keyframes spread-in-all { from { transform: scale(.9); opacity: 0; } to { transform: none; opacity: 1; } }
 .badge.pass-badge { min-width: 0; height: 20px; top: -7px; right: -12px; padding: 0 6px; font-size: 11px; letter-spacing: .3px; background: linear-gradient(180deg, var(--purple-1), var(--purple-2)); }
 
 .pass-card { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 16px; background: linear-gradient(180deg, #FFE8F3, #FFC9E2); border: 2.5px solid #F28DBB; text-align: left; color: var(--brown); }
@@ -856,4 +861,4 @@ svg.inline-coin { width: 1.15em; height: 1.15em; vertical-align: -0.22em; }
 .pass-art { align-self: center; width: 76px; height: 76px; display: grid; place-items: center; border-radius: 22px; background: linear-gradient(180deg, var(--pink-1), var(--pink-2)); box-shadow: 0 5px 0 var(--pink-s); }
 .pass-art svg { width: 50px; height: 50px; }
 .pass-lead { margin: 0; font-size: 15px; line-height: 1.35; }
-@media (prefers-reduced-motion: reduce) { .piece.spread-in canvas { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .piece.spread-in .pimg, .board .loose.spread-in-all { animation: none; } }
