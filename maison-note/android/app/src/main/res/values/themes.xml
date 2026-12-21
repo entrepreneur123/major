@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Post-splash theme: no action bar, white window (no colour flash before the page paints),
+         transparent system bars (MainActivity goes edge-to-edge with dark bar icons and pads the
+         WebView for the bars, the notch and the keyboard). -->
+    <style name="Base.Theme.MaisonNote" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/white</item>
+        <item name="android:colorBackground">@color/white</item>
+        <item name="android:colorPrimary">@color/ink</item>
+        <item name="android:colorPrimaryDark">@color/ink</item>
+        <item name="android:colorAccent">@color/ink</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+    <style name="Theme.MaisonNote" parent="Base.Theme.MaisonNote" />
+
+    <!-- Launch theme (androidx core-splashscreen): white with the monogram. -->
+    <style name="Theme.MaisonNote.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/white</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="postSplashScreenTheme">@style/Theme.MaisonNote</item>
+    </style>
+</resources>

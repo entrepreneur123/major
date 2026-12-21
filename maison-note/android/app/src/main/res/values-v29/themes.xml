@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- API 29+: the page has its own colours; never let "force dark" invert them. -->
+    <style name="Theme.MaisonNote" parent="Base.Theme.MaisonNote">
+        <item name="android:forceDarkAllowed">false</item>
+    </style>
+</resources>

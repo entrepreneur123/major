@@ -1,0 +1,177 @@
+// App shell: hash router, tab bar, scroll restoration, Android back button, global actions.
+import { icon } from './icons.js';
+import * as store from './store.js';
+import { toast, haptic, nativeReady, sheetOpen, closeSheet, closeAllSheets, setNav } from './ui.js';
+import { weekOf } from './engine.js';
+import home from './views/home.js';
+import shop from './views/shop.js';
+import product from './views/product.js';
+import brands from './views/brands.js';
+import brand from './views/brand.js';
+import theme from './views/theme.js';
+import indexView from './views/index.js';
+import wish from './views/wish.js';
+import my from './views/my.js';
+import search from './views/search.js';
+import info from './views/info.js';
+import notFound from './views/notfound.js';
+
+// [pattern, tab that owns it (null = keep the current tab), view]
+const ROUTES = [
+  [/^\/$/, 'home', home],
+  [/^\/shop$/, 'shop', shop],
+  [/^\/p\/([a-z0-9-]+)$/, null, product],
+  [/^\/brands$/, 'brands', brands],
+  [/^\/b\/([a-z0-9-]+)$/, 'brands', brand],
+  [/^\/t\/([a-z0-9-]+)$/, null, theme],
+  [/^\/index$/, null, indexView],
+  [/^\/wish$/, 'wish', wish],
+  [/^\/my$/, 'my', my],
+  [/^\/search$/, null, search],
+  [/^\/info\/([a-z-]+)$/, null, info],
+];
+const TABS = [['home', '홈', '#/', 'home'], ['shop', '쇼핑', '#/shop', 'shop'], ['brands', '브랜드', '#/brands', 'brands'], ['wish', '위시', '#/wish', 'heart'], ['my', '마이', '#/my', 'user']];
+
+const viewEl = document.getElementById('view');
+const tabEl = document.getElementById('tabbar');
+let tab = 'home';
+let cleanup = null;
+let curKey = '';
+// How the next hashchange came about: 'push' (link, new history entry), 'replace' (tab switch or
+// redirect, no new entry) or null (system back/forward). Drives `depth` and scroll restoration.
+let navKind = null;
+let freshNav = false;   // the screen being rendered was reached by a link, not by back/forward
+let depth = 0;          // how many in-app steps we can go back
+let renderedWeek = '';
+const scrolls = new Map();
+
+const parseHash = () => {
+  const h = location.hash.slice(1) || '/'; // left encoded: URLSearchParams decodes the query once
+  const i = h.indexOf('?');
+  return { path: (i < 0 ? h : h.slice(0, i)) || '/', qs: i < 0 ? '' : h.slice(i + 1) };
+};
+const weekKey = () => { const w = weekOf(new Date()); return `${w.y}-${w.w}`; };
+
+function renderTabs() {
+  const n = store.wishCount();
+  tabEl.innerHTML = TABS.map(([id, labelText, href, ic]) => `<a class="tab ${tab === id ? 'on' : ''}" href="${href}" data-tab="${id}" ${tab === id ? 'aria-current="page"' : ''}>
+    ${icon(ic)}<span>${labelText}</span>${id === 'wish' && n ? `<i class="dot" aria-label="위시 ${n}개">${n > 99 ? '99+' : n}</i>` : ''}</a>`).join('');
+}
+
+function go(hash, { replace = false } = {}) {
+  const before = location.href;
+  navKind = replace ? 'replace' : 'push';
+  if (replace) location.replace(hash); else location.hash = hash;
+  if (location.href === before) navKind = null; // same URL: no hashchange will come to consume it
+}
+
+function render() {
+  closeAllSheets();
+  const { path, qs } = parseHash();
+  let view = notFound; let params = []; let owner = null;
+  for (const [re, t, v] of ROUTES) {
+    const m = path.match(re);
+    if (m) { view = v; params = m.slice(1); owner = t; break; }
+  }
+  if (owner) tab = owner;
+  if (cleanup) { try { cleanup(); } catch { /* ignore */ } cleanup = null; }
+  const ctx = {
+    path, qs, params, query: new URLSearchParams(qs), fresh: freshNav,
+    /** Update the query without a new history entry or a re-render (filters, sort, search text). */
+    setQuery(q) { history.replaceState(history.state, '', `#${path}${q ? `?${q}` : ''}`); curKey = location.hash; },
+    rerender: render,
+  };
+  let out;
+  try { out = view(ctx); } catch (e) { console.error(e); out = notFound(ctx); }
+  viewEl.innerHTML = `<div class="view">${out.html}</div>`;
+  document.title = out.title ? `${out.title} · MAISON NOTE` : 'MAISON NOTE';
+  try { cleanup = out.mount ? out.mount(viewEl.firstElementChild, ctx) || null : null; } catch (e) { console.error(e); }
+  renderTabs();
+  renderedWeek = weekKey();
+  window.scrollTo(0, freshNav ? 0 : scrolls.get(location.hash) || 0);
+  viewEl.focus({ preventScroll: true });
+  freshNav = false;
+  curKey = location.hash;
+}
+
+window.addEventListener('hashchange', () => {
+  scrolls.set(curKey, window.scrollY);
+  if (scrolls.size > 60) scrolls.delete(scrolls.keys().next().value);
+  if (navKind === 'push') depth += 1;
+  else if (navKind === null) depth = Math.max(0, depth - 1);
+  freshNav = navKind !== null;
+  navKind = null;
+  render();
+});
+
+function goBack() {
+  if (depth > 0) history.back();
+  else go('#/', { replace: true });
+}
+
+// ---- global clicks: wish hearts, back buttons, internal links ----------------------------------------
+document.addEventListener('click', (e) => {
+  const w = e.target.closest('[data-wish]');
+  if (w) {
+    e.preventDefault();
+    const id = w.dataset.wish;
+    const on = store.toggleWish(id);
+    if (on === null) { haptic('error'); toast('저장하지 못했어요. 기기 저장 공간을 확인해 주세요.'); return; }
+    document.querySelectorAll(`[data-wish="${CSS.escape(id)}"]`).forEach((b) => {
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', String(on));
+      b.setAttribute('aria-label', b.getAttribute('aria-label').replace(/에 담기|에서 빼기/, on ? '에서 빼기' : '에 담기'));
+    });
+    haptic(on ? 'success' : 'tick');
+    toast(on ? '위시리스트에 담았어요' : '위시리스트에서 뺐어요');
+    return;
+  }
+  if (e.target.closest('[data-act="back"]')) { e.preventDefault(); goBack(); return; }
+  const a = e.target.closest('a[href^="#/"]');
+  if (a) {
+    const href = a.getAttribute('href');
+    if (href === location.hash || (href === '#/' && parseHash().path === '/')) {
+      e.preventDefault();
+      window.scrollTo({ top: 0, behavior: 'smooth' }); // re-tap on the current screen = back to top
+      return;
+    }
+    e.preventDefault();
+    if (a.dataset.tab) {
+      // Tab switches replace the current entry (Android bottom-navigation convention): they never
+      // pile up, so the back button walks real steps and then leaves the app.
+      haptic('tick');
+      go(href, { replace: true });
+    } else {
+      go(href);
+    }
+  }
+});
+
+store.subscribe(renderTabs);
+setNav(go);
+
+// ---- Android shell hooks ---------------------------------------------------------------------------------
+let lastBack = 0;
+window.__onAndroidBack = () => {
+  if (sheetOpen()) { closeSheet(); return true; }
+  if (depth > 0) { history.back(); return true; }
+  if (parseHash().path !== '/') { go('#/', { replace: true }); return true; }
+  const now = Date.now();
+  if (now - lastBack < 2000) return false; // the shell closes the app
+  lastBack = now;
+  toast("'뒤로' 버튼을 한 번 더 누르면 종료돼요");
+  return true;
+};
+window.__onAndroidPause = () => {};
+window.__onAndroidResume = () => {
+  // The weekly index and theme change on Monday: refresh if the app was left open across the change.
+  const p = parseHash().path;
+  if (weekKey() !== renderedWeek && (p === '/' || p === '/index')) { scrolls.delete(location.hash); render(); }
+};
+
+// ---- start ---------------------------------------------------------------------------------------------
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+if (!location.hash || location.hash === '#') history.replaceState(null, '', '#/');
+render();
+nativeReady();
+window.addEventListener('error', (e) => { console.error(e.error || e.message); });

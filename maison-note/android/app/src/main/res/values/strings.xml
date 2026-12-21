@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">메종 노트</string>
+    <string name="no_browser">링크를 열 수 있는 브라우저 앱이 없어요.</string>
+    <string name="webview_missing">Android System WebView가 없거나 업데이트 중이에요. 잠시 후 다시 열어 주세요.</string>
+</resources>

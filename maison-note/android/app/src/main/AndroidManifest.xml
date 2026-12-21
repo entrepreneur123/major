@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- The ONLY permission. Normal (install-time) permission for haptic feedback.
+         No INTERNET: the app is served from the APK by WebViewAssetLoader and works 100% offline.
+         Wish lists and reviews stay on the device (WebView localStorage). -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+
+    <!-- androidx.core injects an app-private, signature-level permission that only backs
+         ContextCompat.registerReceiver(..., RECEIVER_NOT_EXPORTED) on API < 33. This app registers
+         no broadcast receivers, so drop it and keep the permission list to VIBRATE alone. -->
+    <permission
+        android:name="${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+        tools:node="remove" />
+    <uses-permission
+        android:name="${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+        tools:node="remove" />
+
+    <application
+        android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:usesCleartextTraffic="false"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:enableOnBackInvokedCallback="true"
+        android:theme="@style/Theme.MaisonNote.Splash"
+        tools:targetApi="36">
+
+        <!-- targetSdk 36: keep the portrait lock honoured on large screens (sw>=600dp).
+             This opt-out disappears when targeting API 37; see README "Target SDK". -->
+        <property
+            android:name="android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY"
+            android:value="true" />
+
+        <!-- Portrait lock is a product decision for this prototype (phone shopping-app layout);
+             the page itself caps its width at 600px and centres on wide screens. -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|fontScale|density|layoutDirection|locale|colorMode|touchscreen|fontWeightAdjustment|grammaticalGender"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.MaisonNote.Splash"
+            tools:ignore="LockedOrientationActivity,DiscouragedApi">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

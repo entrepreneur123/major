@@ -1,0 +1,3075 @@
+{
+  "checkedAt": "2026-12-21",
+  "method": "Web search plus opening individual pages only. No crawling or scraping. Resale, grey-market and replica sites were not used as evidence. Official Korean sites that blocked automated access (403/503) were not circumvented.",
+  "statusLegend": {
+    "OK": "data.js value matches the source",
+    "CORRECTION": "source shows a different value (see value/finding)",
+    "UNVERIFIED": "no acceptable source found or not checked; do not present as fact"
+  },
+  "evidenceLegend": {
+    "official-page": "official brand page opened and read on seenAt",
+    "news": "dated Korean news article",
+    "official-snippet": "search-engine excerpt of an official page that could not be opened (403/503); snapshot date unknown, re-check before publishing"
+  },
+  "brands": {
+    "hermes": {
+      "y": {
+        "value": 1837,
+        "status": "OK",
+        "finding": "Founded 1837 in Paris by Thierry Hermès (harness workshop).",
+        "source": "https://www.hermes.com/us/en/content/235056-six-generations-of-artisans/",
+        "moreSources": [
+          "https://en.wikipedia.org/wiki/Herm%C3%A8s"
+        ]
+      },
+      "co": {
+        "value": "fr",
+        "status": "OK",
+        "finding": "French house, Paris.",
+        "source": "https://www.hermes.com/us/en/content/235056-six-generations-of-artisans/",
+        "moreSources": []
+      }
+    },
+    "chanel": {
+      "y": {
+        "value": 1910,
+        "status": "OK",
+        "finding": "Chanel dates the house to 1910 (Gabrielle Chanel's millinery boutique, 21 rue Cambon, Paris).",
+        "source": "https://www.chanel.com/au/about-chanel/the-house-of-chanel/1910/",
+        "moreSources": []
+      },
+      "co": {
+        "value": "fr",
+        "status": "OK",
+        "finding": "French house, Paris.",
+        "source": "https://www.chanel.com/au/about-chanel/the-house-of-chanel/1910/",
+        "moreSources": []
+      }
+    },
+    "louis-vuitton": {
+      "y": {
+        "value": 1854,
+        "status": "OK",
+        "finding": "Founded 1854 in Paris (trunk-maker workshop, rue Neuve-des-Capucines).",
+        "source": "https://us.louisvuitton.com/eng-us/magazine/articles/heritage",
+        "moreSources": [
+          "https://www.lvmh.com/houses/fashion-leather-goods/louis-vuitton/"
+        ]
+      },
+      "co": {
+        "value": "fr",
+        "status": "OK",
+        "finding": "French house, Paris.",
+        "source": "https://us.louisvuitton.com/eng-us/magazine/articles/heritage",
+        "moreSources": []
+      }
+    },
+    "dior": {
+      "y": {
+        "value": 1946,
+        "status": "OK",
+        "finding": "Founded 16 Dec 1946 in Paris; first show 12 Feb 1947 (some sources use 1947).",
+        "source": "https://www.lvmh.com/en/our-maisons/fashion-leather-good/christian-dior",
+        "moreSources": [
+          "https://www.dior.com/en_us/fashion/the-house-of-dreams"
+        ]
+      },
+      "co": {
+        "value": "fr",
+        "status": "OK",
+        "finding": "French house, Paris.",
+        "source": "https://www.lvmh.com/en/our-maisons/fashion-leather-good/christian-dior",
+        "moreSources": []
+      }
+    },
+    "celine": {
+      "y": {
+        "value": 1945,
+        "status": "OK",
+        "finding": "Founded 1945 in Paris by Céline Vipiana.",
+        "source": "https://en.wikipedia.org/wiki/Celine_(brand)",
+        "moreSources": []
+      },
+      "co": {
+        "value": "fr",
+        "status": "OK",
+        "finding": "French house, Paris.",
+        "source": "https://en.wikipedia.org/wiki/Celine_(brand)",
+        "moreSources": []
+      }
+    },
+    "saint-laurent": {
+      "y": {
+        "value": 1961,
+        "status": "OK",
+        "finding": "Couture house founded 4 Dec 1961; first collection Jan 1962 (some sources give 1962).",
+        "source": "https://museeyslparis.com/en/biography/la-creation-de-la-maison-de-couture-yves-saint-laurent",
+        "moreSources": []
+      },
+      "co": {
+        "value": "fr",
+        "status": "OK",
+        "finding": "French house, Paris.",
+        "source": "https://museeyslparis.com/en/biography/la-creation-de-la-maison-de-couture-yves-saint-laurent",
+        "moreSources": []
+      }
+    },
+    "goyard": {
+      "y": {
+        "value": 1853,
+        "status": "OK",
+        "finding": "Goyard name dates from 1853 (François Goyard took over Maison Martin, itself founded 1792). Some sources cite 1792 as the house origin.",
+        "source": "https://en.wikipedia.org/wiki/Goyard",
+        "moreSources": [
+          "https://www.purseblog.com/goyard/goyard-handbags-history/"
+        ]
+      },
+      "co": {
+        "value": "fr",
+        "status": "OK",
+        "finding": "French house, Paris.",
+        "source": "https://en.wikipedia.org/wiki/Goyard",
+        "moreSources": []
+      }
+    },
+    "cartier": {
+      "y": {
+        "value": 1847,
+        "status": "OK",
+        "finding": "Founded 1847 in Paris by Louis-François Cartier.",
+        "source": "https://timeline.cartier.com/en",
+        "moreSources": [
+          "https://en.wikipedia.org/wiki/Louis-Fran%C3%A7ois_Cartier"
+        ]
+      },
+      "co": {
+        "value": "fr",
+        "status": "OK",
+        "finding": "French house, Paris.",
+        "source": "https://timeline.cartier.com/en",
+        "moreSources": []
+      }
+    },
+    "van-cleef": {
+      "y": {
+        "value": 1906,
+        "status": "OK",
+        "finding": "Founded 1906 (first boutique, 22 Place Vendôme, Paris).",
+        "source": "https://vancleefarpels.com/en/the-maison/timeline/origins.html",
+        "moreSources": []
+      },
+      "co": {
+        "value": "fr",
+        "status": "OK",
+        "finding": "French house, Paris.",
+        "source": "https://vancleefarpels.com/en/the-maison/timeline/origins.html",
+        "moreSources": []
+      }
+    },
+    "boucheron": {
+      "y": {
+        "value": 1858,
+        "status": "OK",
+        "finding": "Founded 1858 by Frédéric Boucheron, Paris (Palais Royal).",
+        "source": "https://www.boucheron.com/us/our-maison/the-family-spirit/frederic-boucheron",
+        "moreSources": []
+      },
+      "co": {
+        "value": "fr",
+        "status": "OK",
+        "finding": "French house, Paris.",
+        "source": "https://www.boucheron.com/us/our-maison/the-family-spirit/frederic-boucheron",
+        "moreSources": []
+      }
+    },
+    "maison-margiela": {
+      "y": {
+        "value": 1988,
+        "status": "OK",
+        "finding": "Founded 1988 in Paris by Martin Margiela and Jenny Meirens.",
+        "source": "https://en.wikipedia.org/wiki/Maison_Margiela",
+        "moreSources": []
+      },
+      "co": {
+        "value": "fr",
+        "status": "OK",
+        "finding": "Founded in Paris by a Belgian designer; Paris-based house. 'fr' is consistent with sources.",
+        "source": "https://en.wikipedia.org/wiki/Maison_Margiela",
+        "moreSources": []
+      }
+    },
+    "gucci": {
+      "y": {
+        "value": 1921,
+        "status": "OK",
+        "finding": "Founded 1921 in Florence by Guccio Gucci.",
+        "source": "https://en.wikipedia.org/wiki/Gucci",
+        "moreSources": []
+      },
+      "co": {
+        "value": "it",
+        "status": "OK",
+        "finding": "Italian house, Florence.",
+        "source": "https://en.wikipedia.org/wiki/Gucci",
+        "moreSources": []
+      }
+    },
+    "prada": {
+      "y": {
+        "value": 1913,
+        "status": "OK",
+        "finding": "Founded 1913 in Milan (Galleria Vittorio Emanuele II store).",
+        "source": "https://www.prada.com/us/en/pradasphere/places/galleria-1913.html",
+        "moreSources": []
+      },
+      "co": {
+        "value": "it",
+        "status": "OK",
+        "finding": "Italian house, Milan.",
+        "source": "https://www.prada.com/us/en/pradasphere/places/galleria-1913.html",
+        "moreSources": []
+      }
+    },
+    "miu-miu": {
+      "y": {
+        "value": 1993,
+        "status": "OK",
+        "finding": "Sources conflict: most give 1993; Wikipedia and Harrods say established 1992 and launched 1993. Report both.",
+        "source": "https://en.wikipedia.org/wiki/Miu_Miu",
+        "moreSources": [
+          "https://www.harrods.com/en-lu/designers/miu-miu",
+          "https://umbrex.com/resources/fashion-brand-profiles/miu-miu/"
+        ]
+      },
+      "co": {
+        "value": "it",
+        "status": "OK",
+        "finding": "Italian (Prada Group), Milan.",
+        "source": "https://en.wikipedia.org/wiki/Miu_Miu",
+        "moreSources": []
+      }
+    },
+    "bottega-veneta": {
+      "y": {
+        "value": 1966,
+        "status": "OK",
+        "finding": "Founded 1966 in Vicenza.",
+        "source": "https://en.wikipedia.org/wiki/Bottega_Veneta",
+        "moreSources": []
+      },
+      "co": {
+        "value": "it",
+        "status": "OK",
+        "finding": "Italian house, Vicenza/Milan.",
+        "source": "https://en.wikipedia.org/wiki/Bottega_Veneta",
+        "moreSources": []
+      }
+    },
+    "fendi": {
+      "y": {
+        "value": 1925,
+        "status": "OK",
+        "finding": "Founded 1925 in Rome (first boutique opened 1926).",
+        "source": "https://www.lvmh.com/en/our-maisons/fashion-leather-good/fendi",
+        "moreSources": []
+      },
+      "co": {
+        "value": "it",
+        "status": "OK",
+        "finding": "Italian house, Rome.",
+        "source": "https://www.lvmh.com/en/our-maisons/fashion-leather-good/fendi",
+        "moreSources": []
+      }
+    },
+    "loro-piana": {
+      "y": {
+        "value": 1924,
+        "status": "OK",
+        "finding": "Founded 1924 (Pietro Loro Piana, Quarona).",
+        "source": "https://en.wikipedia.org/wiki/Loro_Piana",
+        "moreSources": [
+          "https://www.lvmh.com/houses/fashion-leather-goods/loro-piana/"
+        ]
+      },
+      "co": {
+        "value": "it",
+        "status": "OK",
+        "finding": "Italian house.",
+        "source": "https://en.wikipedia.org/wiki/Loro_Piana",
+        "moreSources": []
+      }
+    },
+    "brunello-cucinelli": {
+      "y": {
+        "value": 1978,
+        "status": "OK",
+        "finding": "Founded 1978 (Solomeo/Perugia area).",
+        "source": "https://wikipedia.com/wiki/Brunello_Cucinelli_SpA",
+        "moreSources": [
+          "https://fashionunited.com/companies/brunello-cucinelli"
+        ]
+      },
+      "co": {
+        "value": "it",
+        "status": "OK",
+        "finding": "Italian company.",
+        "source": "https://wikipedia.com/wiki/Brunello_Cucinelli_SpA",
+        "moreSources": []
+      }
+    },
+    "max-mara": {
+      "y": {
+        "value": 1951,
+        "status": "OK",
+        "finding": "Founded 1951 in Reggio Emilia by Achille Maramotti.",
+        "source": "https://en.wikipedia.org/wiki/Max_Mara",
+        "moreSources": []
+      },
+      "co": {
+        "value": "it",
+        "status": "OK",
+        "finding": "Italian house.",
+        "source": "https://en.wikipedia.org/wiki/Max_Mara",
+        "moreSources": []
+      }
+    },
+    "bulgari": {
+      "y": {
+        "value": 1884,
+        "status": "OK",
+        "finding": "Founded 1884 in Rome by Sotirios Voulgaris.",
+        "source": "https://www.bulgari.com/en-in/bvlgari-history/1884",
+        "moreSources": []
+      },
+      "co": {
+        "value": "it",
+        "status": "OK",
+        "finding": "Italian house, Rome.",
+        "source": "https://www.bulgari.com/en-in/bvlgari-history/1884",
+        "moreSources": []
+      }
+    },
+    "moncler": {
+      "y": {
+        "value": 1952,
+        "status": "OK",
+        "finding": "Founded 1952 in Monestier-de-Clermont, near Grenoble, France.",
+        "source": "https://www.monclergroup.com/en/moncler/history",
+        "moreSources": []
+      },
+      "co": {
+        "value": "it",
+        "status": "OK",
+        "finding": "DEFINITION NEEDED: founded in France (origin = fr); headquartered in Milan, Italy since the Ruffini era (current home = it). 'it' is correct only if `co` means current home/nationality. The app's own brand note already describes both.",
+        "source": "https://www.monclergroup.com/en/moncler/history",
+        "moreSources": [
+          "https://en.wikipedia.org/wiki/Moncler"
+        ]
+      }
+    },
+    "loewe": {
+      "y": {
+        "value": 1846,
+        "status": "OK",
+        "finding": "Loewe dates itself to 1846 (Madrid leather workshop); Enrique Loewe Roessberg joined/renamed it in 1872 (some sources 1876).",
+        "source": "https://www.loewe.com/eur/en/stories/welcome-to-loewe.html",
+        "moreSources": []
+      },
+      "co": {
+        "value": "es",
+        "status": "OK",
+        "finding": "Spanish house, Madrid.",
+        "source": "https://www.loewe.com/eur/en/stories/welcome-to-loewe.html",
+        "moreSources": []
+      }
+    },
+    "burberry": {
+      "y": {
+        "value": 1856,
+        "status": "OK",
+        "finding": "Founded 1856 by Thomas Burberry in Basingstoke, England.",
+        "source": "https://ie.burberry.com/c/our-history",
+        "moreSources": []
+      },
+      "co": {
+        "value": "uk",
+        "status": "OK",
+        "finding": "British house, London.",
+        "source": "https://ie.burberry.com/c/our-history",
+        "moreSources": []
+      }
+    },
+    "montblanc": {
+      "y": {
+        "value": 1906,
+        "status": "OK",
+        "finding": "Founded 1906 in Germany. Sources disagree on the city (Berlin vs Hamburg); Hamburg is the long-time HQ.",
+        "source": "https://en.worldtempus.com/article/montblanc-soulmakers-for-100-years-14252.html",
+        "moreSources": [
+          "https://encyclopedia.com/books/politics-and-business-magazines/montblanc-international-gmbh"
+        ]
+      },
+      "co": {
+        "value": "de",
+        "status": "OK",
+        "finding": "German company (Hamburg).",
+        "source": "https://en.worldtempus.com/article/montblanc-soulmakers-for-100-years-14252.html",
+        "moreSources": []
+      }
+    },
+    "rolex": {
+      "y": {
+        "value": 1905,
+        "status": "OK",
+        "finding": "Founded 1905 in London as Wilsdorf & Davis; 'Rolex' trademark registered 1908; moved to Geneva 1919.",
+        "source": "https://www.rolex.com/en-hk/about-rolex/history/1905-1919",
+        "moreSources": []
+      },
+      "co": {
+        "value": "ch",
+        "status": "OK",
+        "finding": "DEFINITION NEEDED: founded in London, UK (origin = uk); Swiss company in Geneva since 1919 (current home = ch). 'ch' is correct only if `co` means current home/nationality. The app's own brand note already says '1905년 런던에서 시작해 제네바에 자리 잡은'.",
+        "source": "https://www.rolex.com/en-hk/about-rolex/history/1905-1919",
+        "moreSources": []
+      }
+    },
+    "tiffany": {
+      "y": {
+        "value": 1837,
+        "status": "OK",
+        "finding": "Founded 1837 in New York by Charles Lewis Tiffany and John B. Young.",
+        "source": "https://press.tiffany.com/our-story/tiffanys-legacy-pioneer-of-american-luxury",
+        "moreSources": []
+      },
+      "co": {
+        "value": "us",
+        "status": "OK",
+        "finding": "American house, New York.",
+        "source": "https://press.tiffany.com/our-story/tiffanys-legacy-pioneer-of-american-luxury",
+        "moreSources": []
+      }
+    },
+    "the-row": {
+      "y": {
+        "value": 2006,
+        "status": "OK",
+        "finding": "Sources conflict: most give 2006 (Wikipedia); Net-a-Porter says 2005. Report both.",
+        "source": "https://en.wikipedia.org/wiki/The_Row_(fashion_label)",
+        "moreSources": [
+          "https://www.net-a-porter.com/shop/designer/The-Row"
+        ]
+      },
+      "co": {
+        "value": "us",
+        "status": "OK",
+        "finding": "American label, Los Angeles/New York.",
+        "source": "https://en.wikipedia.org/wiki/The_Row_(fashion_label)",
+        "moreSources": []
+      }
+    },
+    "khaite": {
+      "y": {
+        "value": 2016,
+        "status": "OK",
+        "finding": "Founded 2016 in New York by Catherine Holstein.",
+        "source": "https://scmp.com/magazines/style/people/icons-influencers/article/3304300/khaite-founder-cate-holstein-blends-practicality-passion-building-luxury-brand-focused-quality",
+        "moreSources": [
+          "https://umbrex.com/resources/fashion-brand-profiles/khaite/"
+        ]
+      },
+      "co": {
+        "value": "us",
+        "status": "OK",
+        "finding": "American label, New York.",
+        "source": "https://scmp.com/magazines/style/people/icons-influencers/article/3304300/khaite-founder-cate-holstein-blends-practicality-passion-building-luxury-brand-focused-quality",
+        "moreSources": []
+      }
+    },
+    "thom-browne": {
+      "y": {
+        "value": 2001,
+        "status": "OK",
+        "finding": "Founded 2001 in New York (began with five suits, made-to-measure).",
+        "source": "https://runway360.cfda.com/designers/thom-browne",
+        "moreSources": [
+          "https://hypebeast.com/brands/thom-browne"
+        ]
+      },
+      "co": {
+        "value": "us",
+        "status": "OK",
+        "finding": "American label, New York.",
+        "source": "https://runway360.cfda.com/designers/thom-browne",
+        "moreSources": []
+      }
+    },
+    "delvaux": {
+      "y": {
+        "value": 1829,
+        "status": "OK",
+        "finding": "Founded 1829 in Brussels by Charles Delvaux (Delvaux: 'since 1829').",
+        "source": "https://eu.delvaux.com/en/since-1829",
+        "moreSources": [
+          "https://cms.richemont.com/our-maisons/delvaux"
+        ]
+      },
+      "co": {
+        "value": "be",
+        "status": "OK",
+        "finding": "Belgian house, Brussels.",
+        "source": "https://eu.delvaux.com/en/since-1829",
+        "moreSources": []
+      }
+    }
+  },
+  "products": {
+    "chanel-classic-1112": {
+      "brand": "chanel",
+      "name": {
+        "value": "Classic 11.12 Handbag",
+        "status": "UNVERIFIED",
+        "finding": "chanel.com/kr returned 403. Korean news calls this bag the 클래식 플랩백 (미디엄) / 클래식 11.12; the official product name was not seen.",
+        "source": "https://www.fnnews.com/news/202607141028434151"
+      },
+      "nameKo": {
+        "value": "클래식 11.12 핸드백",
+        "status": "UNVERIFIED",
+        "finding": "Official Korean name not seen (site 403).",
+        "source": null
+      },
+      "price": {
+        "value": 18800000,
+        "currency": "KRW",
+        "variant": "Classic flap bag, medium (클래식 11.12 / 미디엄), as reported by news",
+        "status": "CORRECTION",
+        "evidence": "news",
+        "confidence": "medium",
+        "source": "https://www.fnnews.com/news/202607141028434151",
+        "publishedAt": "2026-07-14",
+        "seenAt": "2026-12-21",
+        "finding": "News reports the medium classic flap at 1,880만원 after a July 2026 increase. Chanel does not publish bag prices online, so this is a news-reported figure. Earlier in 2026: 1,666만 -> 1,790만원 (SBS Biz, 2026-01-13).",
+        "moreSources": [
+          "https://biz.sbs.co.kr/amp/article/20000284434"
+        ],
+        "dataJs": 15900000
+      },
+      "spec": [],
+      "notes": "Specs (lambskin, gold-tone metal, turn-lock) not checked: Chanel site blocked."
+    },
+    "hermes-picotin-18": {
+      "brand": "hermes",
+      "name": {
+        "value": "Picotin Lock 18",
+        "status": "OK",
+        "finding": "Official name 'Picotin Lock 18 bag'.",
+        "source": "https://www.hermes.com/us/en/product/picotin-lock-18-bag-H056289CKY1/"
+      },
+      "nameKo": {
+        "value": "피코탄 락 18",
+        "status": "CORRECTION",
+        "finding": "Official Korean URL reads '피코탄 록 18 백' (록, not 락). Page itself returned 403; name taken from the official URL.",
+        "source": "https://www.hermes.com/kr/ko/product/%ED%94%BC%EC%BD%94%ED%83%84-%EB%A1%9D-18-%EB%B0%B1-H056289CK37/"
+      },
+      "price": {
+        "value": 5450000,
+        "currency": "KRW",
+        "variant": "'피코탄' as named in the article; size and leather not stated",
+        "status": "CORRECTION",
+        "evidence": "news",
+        "confidence": "medium",
+        "source": "https://mobile.newsis.com/view/NISX20260105_0003465013",
+        "publishedAt": "2026-01-05",
+        "seenAt": "2026-12-21",
+        "finding": "Newsis: 피코탄 517만 -> 545만원 (Hermès KR price rise, Jan 2026). The article does not state the size, so it may not be the 18.",
+        "moreSources": [],
+        "dataJs": 5300000
+      },
+      "spec": [
+        {
+          "dataJs": "카프스킨",
+          "field": "소재",
+          "status": "OK",
+          "finding": "US listings include Taurillon Clemence (calfskin) versions; other leathers exist.",
+          "source": "https://www.hermes.com/us/en/product/picotin-lock-18-bag-H056289CKY1/"
+        },
+        {
+          "dataJs": "팔라듐 톤 메탈",
+          "field": "하드웨어",
+          "status": "UNVERIFIED",
+          "finding": "Varies by version (a gold-plated lock version is also listed). Palladium not confirmed for a specific SKU.",
+          "source": null
+        }
+      ],
+      "notes": ""
+    },
+    "hermes-evelyne-16": {
+      "brand": "hermes",
+      "name": {
+        "value": "Evelyne 16",
+        "status": "CORRECTION",
+        "finding": "The 16 cm Evelyne is sold as 'Evelyne 16 Amazone' (news caption: 에블린 16 아마존 백).",
+        "source": "https://mobile.newsis.com/view/NISX20260105_0003465013"
+      },
+      "nameKo": {
+        "value": "에블린 16",
+        "status": "CORRECTION",
+        "finding": "Use 에블린 16 아마존 (백), per the news caption.",
+        "source": "https://mobile.newsis.com/view/NISX20260105_0003465013"
+      },
+      "price": {
+        "value": 3410000,
+        "currency": "KRW",
+        "variant": "에블린 16 아마존 백",
+        "status": "CORRECTION",
+        "evidence": "news",
+        "confidence": "high",
+        "source": "https://mobile.newsis.com/view/NISX20260105_0003465013",
+        "publishedAt": "2026-01-05",
+        "seenAt": "2026-12-21",
+        "finding": "Newsis photo caption: 에블린 16 아마존 백 330만 -> 341만원 (Jan 2026).",
+        "moreSources": [],
+        "dataJs": 3200000
+      },
+      "spec": [],
+      "notes": ""
+    },
+    "lv-neverfull-mm": {
+      "brand": "louis-vuitton",
+      "name": {
+        "value": "Neverfull MM",
+        "status": "OK",
+        "finding": "Official KR site has Neverfull MM product URLs (e.g. neverfull-mm-monogram).",
+        "source": "https://kr.louisvuitton.com/kor-kr/products/neverfull-mm-monogram-000794"
+      },
+      "nameKo": {
+        "value": "네버풀 MM",
+        "status": "UNVERIFIED",
+        "finding": "kr.louisvuitton.com returned 403; Korean display name not seen.",
+        "source": null
+      },
+      "price": {
+        "value": null,
+        "currency": "KRW",
+        "variant": null,
+        "status": "UNVERIFIED",
+        "evidence": null,
+        "confidence": null,
+        "source": "https://kr.louisvuitton.com/kor-kr/products/neverfull-mm-epi-nvprod6380018v/M14856",
+        "publishedAt": null,
+        "seenAt": "2026-12-21",
+        "finding": "No 2025-26 KR price found for the Monogram Neverfull MM. Search snippet of the official KR site shows a different variant, Neverfull MM Epi (M14856), at ₩3,890,000 (snapshot date unknown). Not used as the price for this item.",
+        "moreSources": [],
+        "dataJs": 2900000
+      },
+      "spec": [],
+      "notes": ""
+    },
+    "lv-speedy-25": {
+      "brand": "louis-vuitton",
+      "name": {
+        "value": "Speedy Bandoulière 25",
+        "status": "OK",
+        "finding": "Official KR site has Speedy Bandoulière 25 product URLs.",
+        "source": "https://kr.louisvuitton.com/kor-kr/products/speedy-bandouliere-25-monogram-empreinte-nvprod7950001v/M2A383"
+      },
+      "nameKo": {
+        "value": "스피디 반둘리에 25",
+        "status": "UNVERIFIED",
+        "finding": "kr.louisvuitton.com returned 403; Korean display name not seen.",
+        "source": null
+      },
+      "price": {
+        "value": null,
+        "currency": "KRW",
+        "variant": null,
+        "status": "UNVERIFIED",
+        "evidence": null,
+        "confidence": null,
+        "source": null,
+        "publishedAt": null,
+        "seenAt": null,
+        "finding": "No 2025-26 KR price found for the Monogram canvas Speedy Bandoulière 25.",
+        "moreSources": [],
+        "dataJs": 2600000
+      },
+      "spec": [],
+      "notes": ""
+    },
+    "lv-keepall-50": {
+      "brand": "louis-vuitton",
+      "name": {
+        "value": "Keepall Bandoulière 50",
+        "status": "OK",
+        "finding": "Official KR site has Keepall Bandoulière 50 product URLs.",
+        "source": "https://kr.louisvuitton.com/kor-kr/products/keepall-bandouliere-50-monogram-eclipse-nvprod2350050v/M45392"
+      },
+      "nameKo": {
+        "value": "키폴 반둘리에 50",
+        "status": "UNVERIFIED",
+        "finding": "kr.louisvuitton.com returned 403; Korean display name not seen.",
+        "source": null
+      },
+      "price": {
+        "value": null,
+        "currency": "KRW",
+        "variant": null,
+        "status": "UNVERIFIED",
+        "evidence": null,
+        "confidence": null,
+        "source": "https://kr.louisvuitton.com/kor-kr/products/keepall-bandouliere-50-monogram-eclipse-nvprod2350050v/M45392",
+        "publishedAt": null,
+        "seenAt": "2026-12-21",
+        "finding": "No KR price found for the Monogram canvas version (M41416); the only figure for that code came from a resale site, which is not used. Search snippet of the official KR site shows Keepall Bandoulière 50 Monogram Eclipse (M45392) at ₩3,840,000 (different variant; snapshot date unknown).",
+        "moreSources": [],
+        "dataJs": 3600000
+      },
+      "spec": [],
+      "notes": ""
+    },
+    "dior-lady-medium": {
+      "brand": "dior",
+      "name": {
+        "value": "Lady Dior Medium",
+        "status": "OK",
+        "finding": "Official KR URL slug: 레이디 디올 미디엄 백 (M0565ONGE).",
+        "source": "https://www.dior.com/ko_kr/fashion/products/M0565ONGE_M900-%EB%A0%88%EC%9D%B4%EB%94%94-%EB%94%94%EC%98%AC-%EB%AF%B8%EB%94%94%EC%97%84-%EB%B0%B1"
+      },
+      "nameKo": {
+        "value": "레이디 디올 미디엄",
+        "status": "OK",
+        "finding": "Official KR naming: 레이디 디올 미디엄 백 (data.js omits 백; acceptable).",
+        "source": "https://www.dior.com/ko_kr/fashion/products/M0565ONGE_M900-%EB%A0%88%EC%9D%B4%EB%94%94-%EB%94%94%EC%98%AC-%EB%AF%B8%EB%94%94%EC%97%84-%EB%B0%B1"
+      },
+      "price": {
+        "value": null,
+        "currency": "KRW",
+        "variant": null,
+        "status": "UNVERIFIED",
+        "evidence": null,
+        "confidence": null,
+        "source": "https://view.asiae.co.kr/en/article/2023070520393955969",
+        "publishedAt": null,
+        "seenAt": "2026-12-21",
+        "finding": "Official KR page returned 403. Only dated figure found: 760만원 as of Jan 2022 (too old to use).",
+        "moreSources": [],
+        "dataJs": 8700000
+      },
+      "spec": [],
+      "notes": ""
+    },
+    "dior-book-tote-medium": {
+      "brand": "dior",
+      "name": {
+        "value": "Dior Book Tote Medium",
+        "status": "OK",
+        "finding": "Official KR title 'Dior Book Tote 미디엄 백'.",
+        "source": "https://www.dior.com/ko_kr/fashion/products/M1324CETK_M34I"
+      },
+      "nameKo": {
+        "value": "디올 북 토트 미디엄",
+        "status": "CORRECTION",
+        "finding": "Dior Korea keeps the Latin name: 'Dior Book Tote 미디엄 백' (not 디올 북 토트 미디엄).",
+        "source": "https://www.dior.com/ko_kr/fashion/products/M1324CETK_M34I"
+      },
+      "price": {
+        "value": null,
+        "currency": "KRW",
+        "variant": null,
+        "status": "UNVERIFIED",
+        "evidence": null,
+        "confidence": null,
+        "source": null,
+        "publishedAt": null,
+        "seenAt": null,
+        "finding": "No KR price found (official site 403).",
+        "moreSources": [],
+        "dataJs": 4700000
+      },
+      "spec": [
+        {
+          "dataJs": "자수 자카드",
+          "field": "소재",
+          "status": "CORRECTION",
+          "finding": "The signature version is Dior Oblique embroidery (자수), not jacquard. Retail listing title: 'Medium Dior Book Tote Dior Oblique embroidery'. Many other embroidered/printed versions exist.",
+          "source": "https://www.24s.com/en-kr/medium-dior-book-tote-dior-oblique-embroidery-dior_DIO8VM64"
+        }
+      ],
+      "notes": ""
+    },
+    "dior-saddle": {
+      "brand": "dior",
+      "name": {
+        "value": "Saddle Bag",
+        "status": "OK",
+        "finding": "Official 'Saddle Bag' in grained calfskin (M0455CBAA).",
+        "source": "https://www.dior.com/en_us/fashion/products/M0455CBAA_M900"
+      },
+      "nameKo": {
+        "value": "새들 백",
+        "status": "UNVERIFIED",
+        "finding": "Korean name not seen.",
+        "source": null
+      },
+      "price": {
+        "value": null,
+        "currency": "KRW",
+        "variant": null,
+        "status": "UNVERIFIED",
+        "evidence": null,
+        "confidence": null,
+        "source": null,
+        "publishedAt": null,
+        "seenAt": null,
+        "finding": "No KR price found (official site 403).",
+        "moreSources": [],
+        "dataJs": 5400000
+      },
+      "spec": [
+        {
+          "dataJs": "그레인드 카프스킨",
+          "field": "소재",
+          "status": "OK",
+          "finding": "Grained calfskin version exists (others too).",
+          "source": "https://www.dior.com/en_us/fashion/products/M0455CBAA_M900"
+        },
+        {
+          "dataJs": "CD 메탈 장식",
+          "field": "디테일",
+          "status": "OK",
+          "finding": "Antique gold-finish CD signature on the strap, D stirrup clasp.",
+          "source": "https://www.dior.com/en_us/fashion/products/M0455CBAA_M84P-saddle-bag-with-strap-sand-pink-grained-calfskin"
+        }
+      ],
+      "notes": ""
+    },
+    "celine-teen-triomphe": {
+      "brand": "celine",
+      "name": {
+        "value": "Teen Triomphe Bag",
+        "status": "OK",
+        "finding": "Official 'Teen Triomphe Bag in shiny calfskin'.",
+        "source": "https://www.celine.com/en-us/women/handbags/triomphe/teen-triomphe-bag-in-shiny-calfskin-188423BF4.38NO.html"
+      },
+      "nameKo": {
+        "value": "틴 트리옹프 백",
+        "status": "UNVERIFIED",
+        "finding": "Korean official name not checked; Korean media use 트리옹프.",
+        "source": null
+      },
+      "price": {
+        "value": null,
+        "currency": "KRW",
+        "variant": null,
+        "status": "UNVERIFIED",
+        "evidence": null,
+        "confidence": null,
+        "source": null,
+        "publishedAt": null,
+        "seenAt": null,
+        "finding": "No KR price found.",
+        "moreSources": [],
+        "dataJs": 5200000
+      },
+      "spec": [
+        {
+          "dataJs": "샤이니 카프스킨 / 트리옹프 클래스프",
+          "field": "소재/잠금",
+          "status": "OK",
+          "finding": "Shiny calfskin, Triomphe clasp, adjustable leather strap.",
+          "source": "https://www.celine.com/en-us/women/handbags/triomphe/teen-triomphe-bag-in-shiny-calfskin-188423BF4.38NO.html"
+        }
+      ],
+      "notes": ""
+    },
+    "celine-ava": {
+      "brand": "celine",
+      "name": {
+        "value": "Ava Bag in Triomphe Canvas",
+        "status": "OK",
+        "finding": "Official name is 'Ava Bag in Triomphe Canvas and Calfskin' (data.js drops 'and Calfskin'; minor).",
+        "source": "https://celine.com/en-us/celine-shop-women/bags/ava/ava-bag-in-triomphe-canvas-and-calfskin-193952BZJ.04LU.html"
+      },
+      "nameKo": {
+        "value": "아바 백 트리옹프 캔버스",
+        "status": "UNVERIFIED",
+        "finding": "Korean official name not checked.",
+        "source": null
+      },
+      "price": {
+        "value": null,
+        "currency": "KRW",
+        "variant": null,
+        "status": "UNVERIFIED",
+        "evidence": null,
+        "confidence": null,
+        "source": null,
+        "publishedAt": null,
+        "seenAt": null,
+        "finding": "No KR price found.",
+        "moreSources": [],
+        "dataJs": 1900000
+      },
+      "spec": [
+        {
+          "dataJs": "트리옹프 캔버스, 카프스킨",
+          "field": "소재",
+          "status": "OK",
+          "finding": "Triomphe canvas with calfskin trim.",
+          "source": "https://celine.com/en-us/celine-shop-women/bags/ava/ava-bag-in-triomphe-canvas-and-calfskin-193952BZJ.04LU.html"
+        }
+      ],
+      "notes": ""
+    },
+    "ysl-le-5a7-hobo": {
+      "brand": "saint-laurent",
+      "name": {
+        "value": "Le 5 à 7 Hobo Bag",
+        "status": "OK",
+        "finding": "Official 'LE 5 À 7 in smooth leather', a hobo bag.",
+        "source": "https://www.ysl.com/en-us/pr/le-5-a-7-in-smooth-leather-6572282R20W1000.html"
+      },
+      "nameKo": {
+        "value": "르 5 아 7 호보백",
+        "status": "UNVERIFIED",
+        "finding": "Korean official name not checked.",
+        "source": null
+      },
+      "price": {
+        "value": null,
+        "currency": "KRW",
+        "variant": null,
+        "status": "UNVERIFIED",
+        "evidence": null,
+        "confidence": null,
+        "source": null,
+        "publishedAt": null,
+        "seenAt": null,
+        "finding": "No KR price found.",
+        "moreSources": [],
+        "dataJs": 3600000
+      },
+      "spec": [
+        {
+          "dataJs": "카산드라 장식",
+          "field": "디테일",
+          "status": "OK",
+          "finding": "Leather tab with Cassandre logo.",
+          "source": "https://www.ysl.com/en-us/pr/le-5-a-7-in-smooth-leather-6572282R20W1000.html"
+        }
+      ],
+      "notes": ""
+    },
+    "goyard-saint-louis-pm": {
+      "brand": "goyard",
+      "name": {
+        "value": "Saint Louis PM",
+        "status": "OK",
+        "finding": "Official 'Saint Louis PM Bag'.",
+        "source": "https://www.goyard.com/us_en/stlouipml.html"
+      },
+      "nameKo": {
+        "value": "생루이 PM",
+        "status": "UNVERIFIED",
+        "finding": "Korean name not seen (Goyard has no Korean e-shop page checked).",
+        "source": null
+      },
+      "price": {
+        "value": null,
+        "currency": "KRW",
+        "variant": null,
+        "status": "UNVERIFIED",
+        "evidence": null,
+        "confidence": null,
+        "source": null,
+        "publishedAt": null,
+        "seenAt": null,
+        "finding": "No KR price found. Goyard does not sell online in Korea; US listing starts at $1,960 (not a KRW price).",
+        "moreSources": [],
+        "dataJs": 2300000
+      },
+      "spec": [
+        {
+          "dataJs": "양면 사용 가능, 파우치 포함",
+          "field": "구성",
+          "status": "OK",
+          "finding": "Official page: lightweight unlined Goyardine canvas, reversible design, removable pouch.",
+          "source": "https://www.goyard.com/us_en/stlouipml.html"
+        }
+      ],
+      "notes": "Earlier forum sources disputed reversibility; the official page states it is reversible, so OK."
+    },
+    "gucci-jackie-1961-small": {
+      "brand": "gucci",
+      "name": {
+        "value": "Jackie 1961 Small Shoulder Bag",
+        "status": "OK",
+        "finding": "Official 'Gucci Jackie 1961 small shoulder bag'.",
+        "source": "https://www.gucci.com/us/en/pr/women/handbags/crossbody-bags-for-women/gucci-jackie-1961-small-shoulder-bag-p-810232AAD5V2542"
+      },
+      "nameKo": {
+        "value": "재키 1961 스몰 숄더백",
+        "status": "UNVERIFIED",
+        "finding": "gucci.com/kr returned 403; Korean name not seen.",
+        "source": null
+      },
+      "price": {
+        "value": null,
+        "currency": "KRW",
+        "variant": null,
+        "status": "UNVERIFIED",
+        "evidence": null,
+        "confidence": null,
+        "source": null,
+        "publishedAt": null,
+        "seenAt": null,
+        "finding": "No KR price found (official site 403).",
+        "moreSources": [],
+        "dataJs": 3700000
+      },
+      "spec": [
+        {
+          "dataJs": "피스톤 클로저",
+          "field": "잠금",
+          "status": "OK",
+          "finding": "Piston closure.",
+          "source": "https://www.gucci.com/us/en/pr/women/handbags/crossbody-bags-for-women/gucci-jackie-1961-small-shoulder-bag-p-810232AAD5V2542"
+        },
+        {
+          "dataJs": "카프스킨",
+          "field": "소재",
+          "status": "UNVERIFIED",
+          "finding": "Official copy says 'cuir leather'; calfskin not stated explicitly.",
+          "source": null
+        }
+      ],
+      "notes": ""
+    },
+    "gucci-horsebit-1955": {
+      "brand": "gucci",
+      "name": {
+        "value": "Horsebit 1955 Shoulder Bag",
+        "status": "UNVERIFIED",
+        "finding": "Name used by retailers and Korean media; not confirmed on gucci.com.",
+        "source": "https://www.giglio.com/ko-kr/women-s-must-haves/gucci-horsebit.html"
+      },
+      "nameKo": {
+        "value": "홀스빗 1955 숄더백",
+        "status": "UNVERIFIED",
+        "finding": "Not checked.",
+        "source": null
+      },
+      "price": {
+        "value": null,
+        "currency": "KRW",
+        "variant": null,
+        "status": "UNVERIFIED",
+        "evidence": null,
+        "confidence": null,
+        "source": null,
+        "publishedAt": null,
+        "seenAt": null,
+        "finding": "No KR price found.",
+        "moreSources": [],
+        "dataJs": 3400000
+      },
+      "spec": [],
+      "notes": ""
+    },
+    "prada-re-edition-2005": {
+      "brand": "prada",
+      "name": {
+        "value": "Re-Edition 2005 Re-Nylon Bag",
+        "status": "UNVERIFIED",
+        "finding": "Name used by retailers (e.g. 'Re-Edition 2005 nylon'); official page not opened.",
+        "source": "https://hbx.com/kr/archives/brands/prada/prada-re-edition-2005-nylon-hobo-shoulder-bag-mint-green"
+      },
+      "nameKo": {
+        "value": "리에디션 2005 리나일론 백",
+        "status": "UNVERIFIED",
+        "finding": "Not checked.",
+        "source": null
+      },
+      "price": {
+        "value": null,
+        "currency": "KRW",
+        "variant": null,
+        "status": "UNVERIFIED",
+        "evidence": null,
+        "confidence": null,
+        "source": "https://biz.sbs.co.kr/amp/article/20000348861",
+        "publishedAt": null,
+        "seenAt": "2026-12-21",
+        "finding": "No KR price found. Note: Prada raised KR prices in June 2026 and again on 2026-11-25.",
+        "moreSources": [
+          "https://mobile.newsis.com/view/NISX20260611_0003665549"
+        ],
+        "dataJs": 2200000
+      },
+      "spec": [],
+      "notes": ""
+    },
+    "prada-galleria-medium": {
+      "brand": "prada",
+      "name": {
+        "value": "Galleria Saffiano Leather Medium Bag",
+        "status": "OK",
+        "finding": "Official 'Medium Prada Galleria Saffiano leather bag' (word order differs; fine).",
+        "source": "https://www.prada.com/us/en/p/medium-prada-galleria-saffiano-leather-bag/1BA863_MNZV_F0442_V_EOO"
+      },
+      "nameKo": {
+        "value": "갤러리아 사피아노 미디엄 백",
+        "status": "UNVERIFIED",
+        "finding": "Not checked.",
+        "source": null
+      },
+      "price": {
+        "value": null,
+        "currency": "KRW",
+        "variant": null,
+        "status": "UNVERIFIED",
+        "evidence": null,
+        "confidence": null,
+        "source": null,
+        "publishedAt": null,
+        "seenAt": null,
+        "finding": "No KR price found.",
+        "moreSources": [],
+        "dataJs": 5600000
+      },
+      "spec": [],
+      "notes": ""
+    },
+    "miumiu-wander-hobo": {
+      "brand": "miu-miu",
+      "name": {
+        "value": "Wander Matelassé Nappa Leather Hobo Bag",
+        "status": "OK",
+        "finding": "Official 'Wander Matelassé Nappa Leather Hobo Bag'.",
+        "source": "https://www.miumiu.com/us/en/p/wander-matelasse-nappa-leather-hobo-bag/5BC125_AN88_F0002_V_OOY"
+      },
+      "nameKo": {
+        "value": "원더 마틀라세 호보백",
+        "status": "UNVERIFIED",
+        "finding": "Not checked.",
+        "source": null
+      },
+      "price": {
+        "value": null,
+        "currency": "KRW",
+        "variant": null,
+        "status": "UNVERIFIED",
+        "evidence": null,
+        "confidence": null,
+        "source": null,
+        "publishedAt": null,
+        "seenAt": null,
+        "finding": "No KR price found.",
+        "moreSources": [],
+        "dataJs": 2900000
+      },
+      "spec": [
+        {
+          "dataJs": "마틀라세 나파 가죽",
+          "field": "소재",
+          "status": "OK",
+          "finding": "Matelassé nappa leather (spec line on the page says lambskin).",
+          "source": "https://www.miumiu.com/us/en/p/wander-matelasse-nappa-leather-hobo-bag/5BC125_AN88_F0002_V_OOY"
+        }
+      ],
+      "notes": "A separate 'Hobo Mini-bag' also exists; data.js spec says '미니 호보' while the name is the regular hobo. Pick one."
+    },
+    "bv-teen-jodie": {
+      "brand": "bottega-veneta",
+      "name": {
+        "value": "Teen Jodie",
+        "status": "UNVERIFIED",
+        "finding": "No 'Teen Jodie' found on bottegaveneta.com; the current official listing for this size appears as 'Small Jodie'. Likely renamed, not confirmed by the brand.",
+        "source": "https://www.bottegaveneta.com/en-us/small-jodie-black-690225VCPP01229.html",
+        "moreSources": [
+          "https://forum.purseblog.com/threads/bottega-veneta-jodie-bag.1024592/page-124"
+        ]
+      },
+      "nameKo": {
+        "value": "틴 조디",
+        "status": "UNVERIFIED",
+        "finding": "Not checked.",
+        "source": null
+      },
+      "price": {
+        "value": null,
+        "currency": "KRW",
+        "variant": null,
+        "status": "UNVERIFIED",
+        "evidence": null,
+        "confidence": null,
+        "source": null,
+        "publishedAt": null,
+        "seenAt": null,
+        "finding": "No KR price found.",
+        "moreSources": [],
+        "dataJs": 4600000
+      },
+      "spec": [],
+      "notes": ""
+    },
+    "bv-cassette": {
+      "brand": "bottega-veneta",
+      "name": {
+        "value": "Cassette",
+        "status": "OK",
+        "finding": "Official 'Cassette' (e.g. 'Cassette in calfskin'), Intreccio crossbody.",
+        "source": "https://www.bottegaveneta.com/en-us/cassette-black-737950VB1K08480.html"
+      },
+      "nameKo": {
+        "value": "카세트 백",
+        "status": "UNVERIFIED",
+        "finding": "Not checked.",
+        "source": null
+      },
+      "price": {
+        "value": null,
+        "currency": "KRW",
+        "variant": null,
+        "status": "UNVERIFIED",
+        "evidence": null,
+        "confidence": null,
+        "source": null,
+        "publishedAt": null,
+        "seenAt": null,
+        "finding": "No KR price found.",
+        "moreSources": [],
+        "dataJs": 3700000
+      },
+      "spec": [
+        {
+          "dataJs": "크로스바디",
+          "field": "형태",
+          "status": "OK",
+          "finding": "Crossbody.",
+          "source": "https://www.bottegaveneta.com/en-us/cassette-black-737950VB1K08480.html"
+        }
+      ],
+      "notes": ""
+    },
+    "loewe-puzzle-small": {
+      "brand": "loewe",
+      "name": {
+        "value": "Puzzle Bag Small",
+        "status": "CORRECTION",
+        "finding": "Current official name is 'Small Puzzle Edge bag in classic calfskin'.",
+        "source": "https://www.loewe.com/usa/en/women/bags/puzzle/small-puzzle-bag-in-classic-calfskin/A510P60X41-1100.html"
+      },
+      "nameKo": {
+        "value": "퍼즐 백 스몰",
+        "status": "UNVERIFIED",
+        "finding": "Not checked.",
+        "source": null
+      },
+      "price": {
+        "value": null,
+        "currency": "KRW",
+        "variant": null,
+        "status": "UNVERIFIED",
+        "evidence": null,
+        "confidence": null,
+        "source": null,
+        "publishedAt": null,
+        "seenAt": null,
+        "finding": "No KR price found.",
+        "moreSources": [],
+        "dataJs": 4500000
+      },
+      "spec": [
+        {
+          "dataJs": "클래식 카프스킨",
+          "field": "소재",
+          "status": "OK",
+          "finding": "Classic calfskin.",
+          "source": "https://www.loewe.com/usa/en/women/bags/puzzle/small-puzzle-bag-in-classic-calfskin/A510P60X41-1100.html"
+        },
+        {
+          "dataJs": "기하학 패널 구조, 접어서 보관 가능",
+          "field": "구조",
+          "status": "UNVERIFIED",
+          "finding": "'Fold flat' not seen on the page checked.",
+          "source": null
+        }
+      ],
+      "notes": ""
+    },
+    "fendi-baguette": {
+      "brand": "fendi",
+      "name": {
+        "value": "Baguette",
+        "status": "OK",
+        "finding": "Official 'Baguette' in nappa leather with FF clasp.",
+        "source": "https://www.fendi.com/us-en/woman/baguette-black-nappa-leather-bag-with-ff-motif-8br600a72vf15zw"
+      },
+      "nameKo": {
+        "value": "바게트 백",
+        "status": "UNVERIFIED",
+        "finding": "Not checked.",
+        "source": null
+      },
+      "price": {
+        "value": null,
+        "currency": "KRW",
+        "variant": null,
+        "status": "UNVERIFIED",
+        "evidence": null,
+        "confidence": null,
+        "source": "https://www.wikitree.co.kr/articles/798926",
+        "publishedAt": null,
+        "seenAt": "2026-12-21",
+        "finding": "No 2025-26 KR price found; the only KR figure (390만 -> 413만원) is from Oct 2022, too old to use.",
+        "moreSources": [],
+        "dataJs": 4300000
+      },
+      "spec": [
+        {
+          "dataJs": "나파 가죽 / FF 버클",
+          "field": "소재/디테일",
+          "status": "OK",
+          "finding": "Nappa leather, FF clasp.",
+          "source": "https://www.fendi.com/us-en/woman/baguette-black-nappa-leather-bag-with-ff-motif-8br600a72vf15zw"
+        }
+      ],
+      "notes": ""
+    },
+    "the-row-margaux-15": {
+      "brand": "the-row",
+      "name": {
+        "value": "Margaux 15",
+        "status": "CORRECTION",
+        "finding": "The soft calfskin version described in data.js is officially 'Soft Margaux 15'. ('Margaux 15 Ceinture' is a different canvas version.)",
+        "source": "https://www.therow.com/products/soft-margaux-15-black"
+      },
+      "nameKo": {
+        "value": "마고 15",
+        "status": "UNVERIFIED",
+        "finding": "Not checked.",
+        "source": null
+      },
+      "price": {
+        "value": null,
+        "currency": "KRW",
+        "variant": null,
+        "status": "UNVERIFIED",
+        "evidence": null,
+        "confidence": null,
+        "source": null,
+        "publishedAt": null,
+        "seenAt": null,
+        "finding": "No KR price found.",
+        "moreSources": [],
+        "dataJs": 7200000
+      },
+      "spec": [
+        {
+          "dataJs": "소프트 카프스킨",
+          "field": "소재",
+          "status": "OK",
+          "finding": "Grained calfskin, soft structure.",
+          "source": "https://www.therow.com/products/soft-margaux-15-black"
+        }
+      ],
+      "notes": ""
+    },
+    "delvaux-brillant-mm": {
+      "brand": "delvaux",
+      "name": {
+        "value": "Brillant MM",
+        "status": "OK",
+        "finding": "Korean news names the item 브리앙 MM.",
+        "source": "https://mobile.newsis.com/view/NISX20260105_0003465013"
+      },
+      "nameKo": {
+        "value": "브리앙 MM",
+        "status": "OK",
+        "finding": "브리앙 MM matches news usage.",
+        "source": "https://mobile.newsis.com/view/NISX20260105_0003465013"
+      },
+      "price": {
+        "value": 11200000,
+        "currency": "KRW",
+        "variant": "브리앙 MM (material not stated)",
+        "status": "CORRECTION",
+        "evidence": "news",
+        "confidence": "high",
+        "source": "https://mobile.newsis.com/view/NISX20260105_0003465013",
+        "publishedAt": "2026-01-05",
+        "seenAt": "2026-12-21",
+        "finding": "Newsis: Delvaux 브리앙 MM 1,086만 -> 1,120만원, effective 2026-01-19.",
+        "moreSources": [],
+        "dataJs": 7600000
+      },
+      "spec": [],
+      "notes": ""
+    },
+    "maxmara-101801": {
+      "brand": "max-mara",
+      "name": {
+        "value": "101801 Icon Coat",
+        "status": "OK",
+        "finding": "'Virgin Wool-Cashmere 101801 Icon Coat' (authorised retailer listing; Max Mara page not opened).",
+        "source": "https://harrods.com/en-au/p/max-mara-virgin-wool-cashmere-101801-icon-coat-000000000007729964"
+      },
+      "nameKo": {
+        "value": "101801 아이콘 코트",
+        "status": "UNVERIFIED",
+        "finding": "Not checked.",
+        "source": null
+      },
+      "price": {
+        "value": null,
+        "currency": "KRW",
+        "variant": null,
+        "status": "UNVERIFIED",
+        "evidence": null,
+        "confidence": null,
+        "source": null,
+        "publishedAt": null,
+        "seenAt": null,
+        "finding": "No KR price found.",
+        "moreSources": [],
+        "dataJs": 4300000
+      },
+      "spec": [
+        {
+          "dataJs": "울·캐시미어",
+          "field": "소재",
+          "status": "OK",
+          "finding": "Virgin wool and cashmere.",
+          "source": "https://harrods.com/en-au/p/max-mara-virgin-wool-cashmere-101801-icon-coat-000000000007729964"
+        }
+      ],
+      "notes": ""
+    },
+    "maxmara-teddy": {
+      "brand": "max-mara",
+      "name": {
+        "value": "Teddy Bear Icon Coat",
+        "status": "OK",
+        "finding": "'Teddy Bear Icon Coat'.",
+        "source": "https://www.harveynichols.com/brand/maxmara/488701-teddy-bear-icon-coat/p4289336/"
+      },
+      "nameKo": {
+        "value": "테디베어 아이콘 코트",
+        "status": "UNVERIFIED",
+        "finding": "Not checked.",
+        "source": null
+      },
+      "price": {
+        "value": null,
+        "currency": "KRW",
+        "variant": null,
+        "status": "UNVERIFIED",
+        "evidence": null,
+        "confidence": null,
+        "source": null,
+        "publishedAt": null,
+        "seenAt": null,
+        "finding": "No KR price found.",
+        "moreSources": [],
+        "dataJs": 5100000
+      },
+      "spec": [
+        {
+          "dataJs": "울 혼방 파일",
+          "field": "소재",
+          "status": "CORRECTION",
+          "finding": "Official composition: alpaca and wool on a silk base, 62% alpaca / 26% virgin wool / 12% silk. '울 혼방 파일' understates it; also the `mt` material tag 'wool' misses alpaca.",
+          "source": "https://nz.maxmara.com/p-1016044206016-tedgirl-kaki"
+        }
+      ],
+      "notes": ""
+    },
+    "burberry-kensington": {
+      "brand": "burberry",
+      "name": {
+        "value": "The Kensington Heritage Trench Coat",
+        "status": "CORRECTION",
+        "finding": "Official names include the length: 'Short / Mid-Length / Long Kensington Heritage Trench Coat'. Pick one length.",
+        "source": "https://kr.burberry.com/l/mens-trench-coats/heritage-trench-coats/"
+      },
+      "nameKo": {
+        "value": "켄싱턴 헤리티지 트렌치코트",
+        "status": "CORRECTION",
+        "finding": "Official spelling is 켄징턴 (e.g. 미드 렝스 켄징턴 헤리티지 트렌치코트), not 켄싱턴.",
+        "source": "https://kr.burberry.com/l/mens-trench-coats/heritage-trench-coats/"
+      },
+      "price": {
+        "value": 3720000,
+        "currency": "KRW",
+        "variant": "Men's Mid-Length (also Short and Long) Kensington Heritage Trench Coat",
+        "status": "CORRECTION",
+        "evidence": "official-page",
+        "confidence": "high",
+        "source": "https://kr.burberry.com/l/mens-trench-coats/heritage-trench-coats/",
+        "publishedAt": null,
+        "seenAt": "2026-12-21",
+        "finding": "Official KR men's listing shows ₩3,720,000 for Short, Mid-Length and Long Kensington Heritage trench coats. data.js marks the item unisex; the women's price was not checked.",
+        "moreSources": [
+          "https://kr.burberry.com/mid-length-gabardine-kensington-trench-coat-p81111491"
+        ],
+        "dataJs": 3300000
+      },
+      "spec": [
+        {
+          "dataJs": "코튼 개버딘 / 클래식 핏, 더블 브레스티드",
+          "field": "소재/핏",
+          "status": "OK",
+          "finding": "Cotton gabardine (gabardine named in the official product URLs), classic heritage cut. Double-breasted not explicitly confirmed on the listing page.",
+          "source": "https://kr.burberry.com/mid-length-gabardine-kensington-trench-coat-p81111491"
+        }
+      ],
+      "notes": ""
+    },
+    "moncler-maya": {
+      "brand": "moncler",
+      "name": {
+        "value": "Maya Short Down Jacket",
+        "status": "CORRECTION",
+        "finding": "Official name 'Maya Hooded Short Down Jacket' (minor).",
+        "source": "https://www.moncler.com/en-kr/K20911A5360068950999.html"
+      },
+      "nameKo": {
+        "value": "마야 쇼트 다운 재킷",
+        "status": "UNVERIFIED",
+        "finding": "Moncler KR site is English; Korean name not seen.",
+        "source": null
+      },
+      "price": {
+        "value": 2790000,
+        "currency": "KRW",
+        "variant": "Maya Hooded Short Down Jacket (K20911A5360068950999)",
+        "status": "CORRECTION",
+        "evidence": "official-snippet",
+        "confidence": "medium",
+        "source": "https://www.moncler.com/en-kr/K20911A5360068950999.html",
+        "publishedAt": null,
+        "seenAt": "2026-12-21",
+        "finding": "Search-engine excerpt of the official en-kr page shows ₩2,790,000. The page itself returned 403, so the snapshot date is unknown. Re-check before publishing.",
+        "moreSources": [],
+        "dataJs": 2900000
+      },
+      "spec": [],
+      "notes": ""
+    },
+    "moncler-short-down-w": {
+      "brand": "moncler",
+      "name": {
+        "value": "Short Down Jacket",
+        "status": "UNVERIFIED",
+        "finding": "Generic description, not a specific Moncler product name. Needs a real model (e.g. a named women's short down jacket).",
+        "source": null
+      },
+      "nameKo": {
+        "value": "우먼 숏 다운 재킷",
+        "status": "UNVERIFIED",
+        "finding": "Generic.",
+        "source": null
+      },
+      "price": {
+        "value": null,
+        "currency": "KRW",
+        "variant": null,
+        "status": "UNVERIFIED",
+        "evidence": null,
+        "confidence": null,
+        "source": null,
+        "publishedAt": null,
+        "seenAt": null,
+        "finding": "Cannot price a generic item.",
+        "moreSources": [],
+        "dataJs": 2700000
+      },
+      "spec": [],
+      "notes": ""
+    },
+    "loro-babycashmere-crew": {
+      "brand": "loro-piana",
+      "name": {
+        "value": "Baby Cashmere Crew Neck Sweater",
+        "status": "UNVERIFIED",
+        "finding": "Not checked against an official page in this pass.",
+        "source": null
+      },
+      "nameKo": {
+        "value": "베이비 캐시미어 크루넥 스웨터",
+        "status": "UNVERIFIED",
+        "finding": "Not checked against an official page in this pass.",
+        "source": null
+      },
+      "price": {
+        "value": null,
+        "currency": "KRW",
+        "variant": null,
+        "status": "UNVERIFIED",
+        "evidence": null,
+        "confidence": null,
+        "source": null,
+        "publishedAt": null,
+        "seenAt": null,
+        "finding": "No KR price found (kr.loropiana.com returned 503).",
+        "moreSources": [],
+        "dataJs": 2600000
+      },
+      "spec": [],
+      "notes": ""
+    },
+    "cucinelli-cashmere-cardigan": {
+      "brand": "brunello-cucinelli",
+      "name": {
+        "value": "Cashmere Cardigan",
+        "status": "UNVERIFIED",
+        "finding": "Generic description, not a specific product name.",
+        "source": null
+      },
+      "nameKo": {
+        "value": "캐시미어 카디건",
+        "status": "UNVERIFIED",
+        "finding": "Generic.",
+        "source": null
+      },
+      "price": {
+        "value": null,
+        "currency": "KRW",
+        "variant": null,
+        "status": "UNVERIFIED",
+        "evidence": null,
+        "confidence": null,
+        "source": null,
+        "publishedAt": null,
+        "seenAt": null,
+        "finding": "Cannot price a generic item.",
+        "moreSources": [],
+        "dataJs": 4200000
+      },
+      "spec": [],
+      "notes": ""
+    },
+    "thombrowne-4bar-cardigan": {
+      "brand": "thom-browne",
+      "name": {
+        "value": "4-Bar Cardigan",
+        "status": "UNVERIFIED",
+        "finding": "'4-Bar' is a real Thom Browne signature, but 'Cardigan' alone does not identify one product (gauge/fibre vary).",
+        "source": null
+      },
+      "nameKo": {
+        "value": "4-바 카디건",
+        "status": "UNVERIFIED",
+        "finding": "Not checked against an official page in this pass.",
+        "source": null
+      },
+      "price": {
+        "value": null,
+        "currency": "KRW",
+        "variant": null,
+        "status": "UNVERIFIED",
+        "evidence": null,
+        "confidence": null,
+        "source": null,
+        "publishedAt": null,
+        "seenAt": null,
+        "finding": "No KR price found.",
+        "moreSources": [],
+        "dataJs": 1900000
+      },
+      "spec": [],
+      "notes": ""
+    },
+    "khaite-cashmere-crew": {
+      "brand": "khaite",
+      "name": {
+        "value": "Cashmere Crewneck Sweater",
+        "status": "UNVERIFIED",
+        "finding": "Generic description; Khaite gives its knits model names.",
+        "source": null
+      },
+      "nameKo": {
+        "value": "캐시미어 크루넥 스웨터",
+        "status": "UNVERIFIED",
+        "finding": "Generic.",
+        "source": null
+      },
+      "price": {
+        "value": null,
+        "currency": "KRW",
+        "variant": null,
+        "status": "UNVERIFIED",
+        "evidence": null,
+        "confidence": null,
+        "source": null,
+        "publishedAt": null,
+        "seenAt": null,
+        "finding": "Cannot price a generic item.",
+        "moreSources": [],
+        "dataJs": 1800000
+      },
+      "spec": [],
+      "notes": ""
+    },
+    "chanel-tweed-jacket": {
+      "brand": "chanel",
+      "name": {
+        "value": "Tweed Jacket",
+        "status": "UNVERIFIED",
+        "finding": "Generic description; changes every season.",
+        "source": null
+      },
+      "nameKo": {
+        "value": "트위드 재킷",
+        "status": "UNVERIFIED",
+        "finding": "Generic.",
+        "source": null
+      },
+      "price": {
+        "value": null,
+        "currency": "KRW",
+        "variant": null,
+        "status": "UNVERIFIED",
+        "evidence": null,
+        "confidence": null,
+        "source": null,
+        "publishedAt": null,
+        "seenAt": null,
+        "finding": "Cannot price a generic item; Chanel site blocked.",
+        "moreSources": [],
+        "dataJs": 10800000
+      },
+      "spec": [],
+      "notes": ""
+    },
+    "dior-bar-jacket": {
+      "brand": "dior",
+      "name": {
+        "value": "Bar Jacket",
+        "status": "UNVERIFIED",
+        "finding": "No search result found on dior.com in this pass.",
+        "source": null
+      },
+      "nameKo": {
+        "value": "바 재킷",
+        "status": "UNVERIFIED",
+        "finding": "Not checked against an official page in this pass.",
+        "source": null
+      },
+      "price": {
+        "value": null,
+        "currency": "KRW",
+        "variant": null,
+        "status": "UNVERIFIED",
+        "evidence": null,
+        "confidence": null,
+        "source": null,
+        "publishedAt": null,
+        "seenAt": null,
+        "finding": "No KR price found.",
+        "moreSources": [],
+        "dataJs": 6900000
+      },
+      "spec": [],
+      "notes": ""
+    },
+    "ysl-tuxedo-jacket": {
+      "brand": "saint-laurent",
+      "name": {
+        "value": "Tuxedo Jacket",
+        "status": "UNVERIFIED",
+        "finding": "No search result found on ysl.com in this pass; 'Tuxedo Jacket' is generic.",
+        "source": null
+      },
+      "nameKo": {
+        "value": "턱시도 재킷",
+        "status": "UNVERIFIED",
+        "finding": "Not checked against an official page in this pass.",
+        "source": null
+      },
+      "price": {
+        "value": null,
+        "currency": "KRW",
+        "variant": null,
+        "status": "UNVERIFIED",
+        "evidence": null,
+        "confidence": null,
+        "source": null,
+        "publishedAt": null,
+        "seenAt": null,
+        "finding": "No KR price found.",
+        "moreSources": [],
+        "dataJs": 5600000
+      },
+      "spec": [],
+      "notes": ""
+    },
+    "prada-renylon-blouson": {
+      "brand": "prada",
+      "name": {
+        "value": "Re-Nylon Blouson Jacket",
+        "status": "UNVERIFIED",
+        "finding": "Not checked against an official page in this pass.",
+        "source": null
+      },
+      "nameKo": {
+        "value": "리나일론 블루종",
+        "status": "UNVERIFIED",
+        "finding": "Not checked against an official page in this pass.",
+        "source": null
+      },
+      "price": {
+        "value": null,
+        "currency": "KRW",
+        "variant": null,
+        "status": "UNVERIFIED",
+        "evidence": null,
+        "confidence": null,
+        "source": null,
+        "publishedAt": null,
+        "seenAt": null,
+        "finding": "No KR price found.",
+        "moreSources": [],
+        "dataJs": 2900000
+      },
+      "spec": [],
+      "notes": ""
+    },
+    "cucinelli-linen-shirt": {
+      "brand": "brunello-cucinelli",
+      "name": {
+        "value": "Linen Shirt",
+        "status": "UNVERIFIED",
+        "finding": "Generic description, not a specific product name.",
+        "source": null
+      },
+      "nameKo": {
+        "value": "린넨 셔츠",
+        "status": "UNVERIFIED",
+        "finding": "Generic.",
+        "source": null
+      },
+      "price": {
+        "value": null,
+        "currency": "KRW",
+        "variant": null,
+        "status": "UNVERIFIED",
+        "evidence": null,
+        "confidence": null,
+        "source": null,
+        "publishedAt": null,
+        "seenAt": null,
+        "finding": "Cannot price a generic item.",
+        "moreSources": [],
+        "dataJs": 1200000
+      },
+      "spec": [],
+      "notes": ""
+    },
+    "the-row-wide-trousers": {
+      "brand": "the-row",
+      "name": {
+        "value": "Wool Wide-Leg Trousers",
+        "status": "UNVERIFIED",
+        "finding": "Generic description; The Row names its trousers individually.",
+        "source": null
+      },
+      "nameKo": {
+        "value": "울 와이드 트라우저",
+        "status": "UNVERIFIED",
+        "finding": "Generic.",
+        "source": null
+      },
+      "price": {
+        "value": null,
+        "currency": "KRW",
+        "variant": null,
+        "status": "UNVERIFIED",
+        "evidence": null,
+        "confidence": null,
+        "source": null,
+        "publishedAt": null,
+        "seenAt": null,
+        "finding": "Cannot price a generic item.",
+        "moreSources": [],
+        "dataJs": 1900000
+      },
+      "spec": [],
+      "notes": ""
+    },
+    "miumiu-satin-ballerinas": {
+      "brand": "miu-miu",
+      "name": {
+        "value": "Satin Ballerinas",
+        "status": "UNVERIFIED",
+        "finding": "Not checked against an official page in this pass.",
+        "source": null
+      },
+      "nameKo": {
+        "value": "새틴 발레리나",
+        "status": "UNVERIFIED",
+        "finding": "Not checked against an official page in this pass.",
+        "source": null
+      },
+      "price": {
+        "value": null,
+        "currency": "KRW",
+        "variant": null,
+        "status": "UNVERIFIED",
+        "evidence": null,
+        "confidence": null,
+        "source": null,
+        "publishedAt": null,
+        "seenAt": null,
+        "finding": "No KR price found.",
+        "moreSources": [],
+        "dataJs": 1500000
+      },
+      "spec": [],
+      "notes": ""
+    },
+    "gucci-horsebit-1953-loafer": {
+      "brand": "gucci",
+      "name": {
+        "value": "Horsebit 1953 Loafer",
+        "status": "UNVERIFIED",
+        "finding": "Name used by retailers and media; not confirmed on gucci.com in this pass.",
+        "source": null
+      },
+      "nameKo": {
+        "value": "홀스빗 1953 로퍼",
+        "status": "UNVERIFIED",
+        "finding": "Not checked against an official page in this pass.",
+        "source": null
+      },
+      "price": {
+        "value": null,
+        "currency": "KRW",
+        "variant": null,
+        "status": "UNVERIFIED",
+        "evidence": null,
+        "confidence": null,
+        "source": null,
+        "publishedAt": null,
+        "seenAt": null,
+        "finding": "No KR price found.",
+        "moreSources": [],
+        "dataJs": 1300000
+      },
+      "spec": [],
+      "notes": ""
+    },
+    "loro-summer-walk": {
+      "brand": "loro-piana",
+      "name": {
+        "value": "Summer Walk Loafers",
+        "status": "OK",
+        "finding": "Official 'Summer Walk Loafer'.",
+        "source": "https://kr.loropiana.com/en/shoes/man/white-sole/summer-walk-loafer-FAQ7923_H026.html"
+      },
+      "nameKo": {
+        "value": "서머 워크 로퍼",
+        "status": "UNVERIFIED",
+        "finding": "Official KR page is English; Korean name not seen.",
+        "source": null
+      },
+      "price": {
+        "value": 2200000,
+        "currency": "KRW",
+        "variant": "Men's Summer Walk Loafer, suede, chocolate (FAQ7923_H026)",
+        "status": "CORRECTION",
+        "evidence": "official-snippet",
+        "confidence": "medium",
+        "source": "https://kr.loropiana.com/en/shoes/man/white-sole/summer-walk-loafer-FAQ7923_H026.html",
+        "publishedAt": null,
+        "seenAt": "2026-12-21",
+        "finding": "Search-engine excerpt of the official KR page shows ₩2,200,000; the page itself returned 503 (snapshot date unknown). A different model, Summer Charms Walk, rose 145만 -> 162만원 in Jan 2026 (Newsis).",
+        "moreSources": [
+          "https://mobile.newsis.com/view/NISX20260112_0003473564"
+        ],
+        "dataJs": 1600000
+      },
+      "spec": [
+        {
+          "dataJs": "스웨이드",
+          "field": "소재",
+          "status": "OK",
+          "finding": "Suede version exists (other leathers too).",
+          "source": "https://kr.loropiana.com/en/shoes/man/white-sole/summer-walk-loafer-FAQ7923_H026.html"
+        }
+      ],
+      "notes": ""
+    },
+    "prada-monolith-loafer": {
+      "brand": "prada",
+      "name": {
+        "value": "Monolith Brushed Leather Loafers",
+        "status": "OK",
+        "finding": "Official KR listing: 'Brushed leather Monolith loafers'.",
+        "source": "https://www.prada.com/kr/en/womens/shoes/c/10070KR/page/6"
+      },
+      "nameKo": {
+        "value": "모노리스 브러시드 레더 로퍼",
+        "status": "UNVERIFIED",
+        "finding": "KR page seen in English only.",
+        "source": null
+      },
+      "price": {
+        "value": 1760000,
+        "currency": "KRW",
+        "variant": "Women's Brushed leather Monolith loafers",
+        "status": "CORRECTION",
+        "evidence": "official-snippet",
+        "confidence": "medium",
+        "source": "https://www.prada.com/kr/en/womens/shoes/c/10070KR/page/6",
+        "publishedAt": null,
+        "seenAt": "2026-12-21",
+        "finding": "Search-engine excerpt of the official KR category page shows ₩1,760,000 (snapshot date unknown). Prada raised KR prices 3-4% on 2026-11-25, so the current price may be higher.",
+        "moreSources": [
+          "https://biz.sbs.co.kr/amp/article/20000348861"
+        ],
+        "dataJs": 1600000
+      },
+      "spec": [],
+      "notes": ""
+    },
+    "dior-b23-high": {
+      "brand": "dior",
+      "name": {
+        "value": "B23 High-Top Sneaker",
+        "status": "UNVERIFIED",
+        "finding": "No search result found on dior.com in this pass.",
+        "source": null
+      },
+      "nameKo": {
+        "value": "B23 하이탑 스니커즈",
+        "status": "UNVERIFIED",
+        "finding": "Not checked against an official page in this pass.",
+        "source": null
+      },
+      "price": {
+        "value": null,
+        "currency": "KRW",
+        "variant": null,
+        "status": "UNVERIFIED",
+        "evidence": null,
+        "confidence": null,
+        "source": null,
+        "publishedAt": null,
+        "seenAt": null,
+        "finding": "No KR price found.",
+        "moreSources": [],
+        "dataJs": 1650000
+      },
+      "spec": [],
+      "notes": ""
+    },
+    "margiela-tabi-boots": {
+      "brand": "maison-margiela",
+      "name": {
+        "value": "Tabi Ankle Boots",
+        "status": "OK",
+        "finding": "Tabi ankle boots are listed in the official women's Tabi category; retailer titles: 'Tabi calfskin ankle boots'.",
+        "source": "https://www.maisonmargiela.com/en-us/maison-margiela/women/shoes/tabi/",
+        "moreSources": [
+          "https://hbx.com/kr/women/brands/maison-margiela/black-tabi-calfskin-ankle-boots"
+        ]
+      },
+      "nameKo": {
+        "value": "타비 앵클부츠",
+        "status": "UNVERIFIED",
+        "finding": "Not checked.",
+        "source": null
+      },
+      "price": {
+        "value": null,
+        "currency": "KRW",
+        "variant": null,
+        "status": "UNVERIFIED",
+        "evidence": null,
+        "confidence": null,
+        "source": null,
+        "publishedAt": null,
+        "seenAt": null,
+        "finding": "No KR price found.",
+        "moreSources": [],
+        "dataJs": 1700000
+      },
+      "spec": [],
+      "notes": ""
+    },
+    "chanel-slingback": {
+      "brand": "chanel",
+      "name": {
+        "value": "Slingbacks",
+        "status": "OK",
+        "finding": "Official product name 'Slingbacks'.",
+        "source": "https://www.chanel.com/au/fashion/p/G31318Y50006C8378/slingbacks-goatskin-grosgrain/"
+      },
+      "nameKo": {
+        "value": "투톤 슬링백",
+        "status": "UNVERIFIED",
+        "finding": "Chanel KR site blocked; '투톤 슬링백' is a descriptive name.",
+        "source": null
+      },
+      "price": {
+        "value": null,
+        "currency": "KRW",
+        "variant": null,
+        "status": "UNVERIFIED",
+        "evidence": null,
+        "confidence": null,
+        "source": null,
+        "publishedAt": null,
+        "seenAt": null,
+        "finding": "No KR price found (Chanel KR site 403).",
+        "moreSources": [],
+        "dataJs": 1800000
+      },
+      "spec": [
+        {
+          "dataJs": "램스킨, 그로그랭",
+          "field": "소재",
+          "status": "CORRECTION",
+          "finding": "The core beige/black version is 'Goatskin & Grosgrain' (G31318Y50006C8378), not lambskin. A laminated-lambskin variant also exists, so state which one.",
+          "source": "https://www.chanel.com/au/fashion/p/G31318Y50006C8378/slingbacks-goatskin-grosgrain/"
+        }
+      ],
+      "notes": ""
+    },
+    "hermes-oran": {
+      "brand": "hermes",
+      "name": {
+        "value": "Oran Sandal",
+        "status": "OK",
+        "finding": "Official 'Oran sandal'.",
+        "source": "https://www.hermes.com/us/en/product/oran-sandal-H021056Zv01/"
+      },
+      "nameKo": {
+        "value": "오란 샌들",
+        "status": "UNVERIFIED",
+        "finding": "Not checked.",
+        "source": null
+      },
+      "price": {
+        "value": null,
+        "currency": "KRW",
+        "variant": null,
+        "status": "UNVERIFIED",
+        "evidence": null,
+        "confidence": null,
+        "source": null,
+        "publishedAt": null,
+        "seenAt": null,
+        "finding": "No KR price found.",
+        "moreSources": [],
+        "dataJs": 1050000
+      },
+      "spec": [
+        {
+          "dataJs": "카프스킨",
+          "field": "소재",
+          "status": "OK",
+          "finding": "Calfskin, cut-out H.",
+          "source": "https://www.hermes.com/us/en/product/oran-sandal-H021056Zv01/"
+        }
+      ],
+      "notes": ""
+    },
+    "vca-vintage-alhambra-pendant": {
+      "brand": "van-cleef",
+      "name": {
+        "value": "Vintage Alhambra Pendant",
+        "status": "OK",
+        "finding": "Official 'Vintage Alhambra pendant' (VCARA45900: 18K yellow gold, mother-of-pearl).",
+        "source": "https://vancleefarpels.com/kr/en/collections/jewelry/alhambra/vcara45900---vintage-alhambra-pendant.html"
+      },
+      "nameKo": {
+        "value": "빈티지 알함브라 펜던트",
+        "status": "UNVERIFIED",
+        "finding": "Korean product page not seen (site 403).",
+        "source": null
+      },
+      "price": {
+        "value": null,
+        "currency": "KRW",
+        "variant": null,
+        "status": "UNVERIFIED",
+        "evidence": null,
+        "confidence": null,
+        "source": null,
+        "publishedAt": null,
+        "seenAt": null,
+        "finding": "Price for the yellow gold / mother-of-pearl pendant not found. The official KR collection page lists other variants, e.g. Vintage Alhambra pendant, yellow gold with diamond ₩13,800,000 (not this item).",
+        "moreSources": [],
+        "dataJs": 5300000
+      },
+      "spec": [
+        {
+          "dataJs": "18K 옐로 골드, 자개",
+          "field": "소재",
+          "status": "OK",
+          "finding": "18K yellow gold, white mother-of-pearl, golden-bead border.",
+          "source": "https://vancleefarpels.com/kr/en/collections/jewelry/alhambra/vcara45900---vintage-alhambra-pendant.html"
+        }
+      ],
+      "notes": ""
+    },
+    "vca-sweet-alhambra-bracelet": {
+      "brand": "van-cleef",
+      "name": {
+        "value": "Sweet Alhambra Bracelet",
+        "status": "UNVERIFIED",
+        "finding": "Appears in an official KR gift listing in search results; the product page was not opened.",
+        "source": null
+      },
+      "nameKo": {
+        "value": "스위트 알함브라 브레이슬릿",
+        "status": "UNVERIFIED",
+        "finding": "Not checked against an official page in this pass.",
+        "source": null
+      },
+      "price": {
+        "value": null,
+        "currency": "KRW",
+        "variant": null,
+        "status": "UNVERIFIED",
+        "evidence": null,
+        "confidence": null,
+        "source": null,
+        "publishedAt": null,
+        "seenAt": null,
+        "finding": "No KR price found.",
+        "moreSources": [],
+        "dataJs": 2700000
+      },
+      "spec": [],
+      "notes": ""
+    },
+    "vca-perlee-ring": {
+      "brand": "van-cleef",
+      "name": {
+        "value": "Perlée Signature Ring",
+        "status": "OK",
+        "finding": "Perlée collection; KR listing includes '시그니처 링, 18K 로즈 골드'.",
+        "source": "https://vancleefarpels.com/kr/ko/collections/jewelry/perlee.html"
+      },
+      "nameKo": {
+        "value": "페를리 시그니처 링",
+        "status": "CORRECTION",
+        "finding": "Official Korean spelling is 뻬를리 (e.g. 뻬를리 시그니처 링), not 페를리.",
+        "source": "https://vancleefarpels.com/kr/ko/collections/jewelry/perlee.html"
+      },
+      "price": {
+        "value": null,
+        "currency": "KRW",
+        "variant": null,
+        "status": "UNVERIFIED",
+        "evidence": null,
+        "confidence": null,
+        "source": null,
+        "publishedAt": null,
+        "seenAt": null,
+        "finding": "No KR price found (site 403).",
+        "moreSources": [],
+        "dataJs": 2300000
+      },
+      "spec": [],
+      "notes": ""
+    },
+    "cartier-love-bracelet": {
+      "brand": "cartier",
+      "name": {
+        "value": "LOVE Bracelet",
+        "status": "OK",
+        "finding": "LOVE bracelet, classic model.",
+        "source": "https://www.cartier.com/ko-kr/%EC%A3%BC%EC%96%BC%EB%A6%AC/%EC%BB%AC%EB%A0%89%EC%85%98/love/"
+      },
+      "nameKo": {
+        "value": "러브 브레이슬릿",
+        "status": "CORRECTION",
+        "finding": "Official Korean name keeps Latin 'LOVE': 'LOVE 브레이슬릿, 클래식 모델' (minor).",
+        "source": "https://www.cartier.com/ko-kr/%EC%A3%BC%EC%96%BC%EB%A6%AC/%EC%BB%AC%EB%A0%89%EC%85%98/love/"
+      },
+      "price": {
+        "value": 12700000,
+        "currency": "KRW",
+        "variant": "LOVE 브레이슬릿, 클래식 모델, yellow gold, B6067517 (pink gold B6067417 same price)",
+        "status": "CORRECTION",
+        "evidence": "official-page",
+        "confidence": "high",
+        "source": "https://www.cartier.com/ko-kr/%EC%A3%BC%EC%96%BC%EB%A6%AC/%EC%BB%AC%EB%A0%89%EC%85%98/love/",
+        "publishedAt": null,
+        "seenAt": "2026-12-21",
+        "finding": "Official KR page: classic yellow or pink gold ₩12,700,000; medium white gold ₩11,200,000; small pink gold ₩8,300,000. SBS Biz (2026-01-27) reported medium 970만 -> 1,050만원, so prices rose again later in 2026.",
+        "moreSources": [
+          "https://biz.sbs.co.kr/amp/article/20000287554"
+        ],
+        "dataJs": 11300000
+      },
+      "spec": [
+        {
+          "dataJs": "18K 골드",
+          "field": "소재",
+          "status": "OK",
+          "finding": "18K gold (yellow, pink, white).",
+          "source": "https://www.cartier.com/ko-kr/%EC%A3%BC%EC%96%BC%EB%A6%AC/%EC%BB%AC%EB%A0%89%EC%85%98/love/"
+        }
+      ],
+      "notes": ""
+    },
+    "cartier-juste-un-clou-bracelet": {
+      "brand": "cartier",
+      "name": {
+        "value": "Juste un Clou Bracelet",
+        "status": "OK",
+        "finding": "저스트 앵 끌루 브레이슬릿, 클래식 모델.",
+        "source": "https://www.cartier.com/ko-kr/%EC%A3%BC%EC%96%BC%EB%A6%AC/%EB%B8%8C%EB%A0%88%EC%9D%B4%EC%8A%AC%EB%A6%BF/%EC%A0%80%EC%8A%A4%ED%8A%B8-%EC%95%B5-%EB%81%8C%EB%A3%A8/"
+      },
+      "nameKo": {
+        "value": "저스트 앵 끌루 브레이슬릿",
+        "status": "OK",
+        "finding": "Matches the official Korean name.",
+        "source": "https://www.cartier.com/ko-kr/%EC%A3%BC%EC%96%BC%EB%A6%AC/%EB%B8%8C%EB%A0%88%EC%9D%B4%EC%8A%AC%EB%A6%BF/%EC%A0%80%EC%8A%A4%ED%8A%B8-%EC%95%B5-%EB%81%8C%EB%A3%A8/"
+      },
+      "price": {
+        "value": 13700000,
+        "currency": "KRW",
+        "variant": "클래식 모델, yellow gold, B6048217 (pink gold same; white gold ₩14,700,000)",
+        "status": "CORRECTION",
+        "evidence": "official-page",
+        "confidence": "high",
+        "source": "https://www.cartier.com/ko-kr/%EC%A3%BC%EC%96%BC%EB%A6%AC/%EB%B8%8C%EB%A0%88%EC%9D%B4%EC%8A%AC%EB%A6%BF/%EC%A0%80%EC%8A%A4%ED%8A%B8-%EC%95%B5-%EB%81%8C%EB%A3%A8/",
+        "publishedAt": null,
+        "seenAt": "2026-12-21",
+        "finding": "Official KR page. Small model (no diamonds) is ₩6,450,000-6,900,000 by metal.",
+        "moreSources": [],
+        "dataJs": 10900000
+      },
+      "spec": [],
+      "notes": ""
+    },
+    "cartier-trinity-ring": {
+      "brand": "cartier",
+      "name": {
+        "value": "Trinity Ring",
+        "status": "OK",
+        "finding": "트리니티 링, 클래식 모델 (CRB4234200).",
+        "source": "https://www.cartier.com/ko-kr/jewellery/collections/trinity/"
+      },
+      "nameKo": {
+        "value": "트리니티 링",
+        "status": "OK",
+        "finding": "Matches the official Korean name.",
+        "source": "https://www.cartier.com/ko-kr/jewellery/collections/trinity/"
+      },
+      "price": {
+        "value": 3700000,
+        "currency": "KRW",
+        "variant": "트리니티 링, 클래식 모델, three golds, CRB4234200",
+        "status": "CORRECTION",
+        "evidence": "official-page",
+        "confidence": "high",
+        "source": "https://www.cartier.com/ko-kr/jewellery/collections/trinity/",
+        "publishedAt": null,
+        "seenAt": "2026-12-21",
+        "finding": "Official KR page; small model CRB4235100 is ₩2,690,000. SBS Biz (2026-01-27) also reports the classic at 370만원.",
+        "moreSources": [
+          "https://biz.sbs.co.kr/amp/article/20000287554"
+        ],
+        "dataJs": 2600000
+      },
+      "spec": [
+        {
+          "dataJs": "18K 옐로·화이트·핑크 골드",
+          "field": "소재",
+          "status": "OK",
+          "finding": "White, yellow and pink gold.",
+          "source": "https://www.cartier.com/ko-kr/jewellery/collections/trinity/"
+        }
+      ],
+      "notes": ""
+    },
+    "boucheron-quatre-classique": {
+      "brand": "boucheron",
+      "name": {
+        "value": "Quatre Classique Ring",
+        "status": "OK",
+        "finding": "Article names it 'Quatre Classic Small Ring'. Specify the size (small/large).",
+        "source": "https://biz.heraldcorp.com/article/10900627"
+      },
+      "nameKo": {
+        "value": "콰트로 클래식 링",
+        "status": "UNVERIFIED",
+        "finding": "Korean wording in the article not captured; Boucheron KR site returned 404.",
+        "source": null
+      },
+      "price": {
+        "value": 6990000,
+        "currency": "KRW",
+        "variant": "Quatre Classique ring, small",
+        "status": "CORRECTION",
+        "evidence": "news",
+        "confidence": "high",
+        "source": "https://biz.heraldcorp.com/article/10900627",
+        "publishedAt": "2026-10-13",
+        "seenAt": "2026-12-21",
+        "finding": "Herald Business: Boucheron cut Quatre prices in Oct 2026; the Classic small ring fell about 5.5% to 699만원.",
+        "moreSources": [],
+        "dataJs": 5600000
+      },
+      "spec": [],
+      "notes": ""
+    },
+    "boucheron-serpent-boheme-earrings": {
+      "brand": "boucheron",
+      "name": {
+        "value": "Serpent Bohème Earrings",
+        "status": "OK",
+        "finding": "Serpent Bohème earrings exist in several versions (e.g. 'pendant earrings, XS and L motifs, yellow gold', JCO01289). Specify which.",
+        "source": "https://www.boucheron.com/sg_en/serpent-boheme-pendant-earrings-xs-and-l-motifs-yellow-gold-jco01289.html"
+      },
+      "nameKo": {
+        "value": "세르펑 보헴 이어링",
+        "status": "UNVERIFIED",
+        "finding": "Not checked.",
+        "source": null
+      },
+      "price": {
+        "value": null,
+        "currency": "KRW",
+        "variant": null,
+        "status": "UNVERIFIED",
+        "evidence": null,
+        "confidence": null,
+        "source": null,
+        "publishedAt": null,
+        "seenAt": null,
+        "finding": "No KR price found.",
+        "moreSources": [],
+        "dataJs": 2900000
+      },
+      "spec": [],
+      "notes": ""
+    },
+    "tiffany-t1-ring": {
+      "brand": "tiffany",
+      "name": {
+        "value": "Tiffany T T1 Ring",
+        "status": "OK",
+        "finding": "Official 'Tiffany T T1 Ring'.",
+        "source": "https://www.tiffany.ca/jewelry/rings/tiffany-t-t1-ring-GRP11530/"
+      },
+      "nameKo": {
+        "value": "티파니 T T1 링",
+        "status": "UNVERIFIED",
+        "finding": "tiffany.co.kr could not be reached from this environment (blocked by network policy).",
+        "source": null
+      },
+      "price": {
+        "value": null,
+        "currency": "KRW",
+        "variant": null,
+        "status": "UNVERIFIED",
+        "evidence": null,
+        "confidence": null,
+        "source": "https://biz.sbs.co.kr/amp/article/20000292162",
+        "publishedAt": null,
+        "seenAt": "2026-12-21",
+        "finding": "tiffany.co.kr not reachable. Tiffany raised KR prices 5-10% in Feb 2026 (SBS Biz).",
+        "moreSources": [],
+        "dataJs": 3100000
+      },
+      "spec": [],
+      "notes": ""
+    },
+    "tiffany-hardwear-necklace": {
+      "brand": "tiffany",
+      "name": {
+        "value": "HardWear Small Link Necklace",
+        "status": "OK",
+        "finding": "Official 'Tiffany HardWear Small Link Necklace' (18k yellow gold, small links).",
+        "source": "https://www.tiffany.com/jewelry/items/tiffany-hardwear-link-necklace-38086758"
+      },
+      "nameKo": {
+        "value": "하드웨어 스몰 링크 네크리스",
+        "status": "UNVERIFIED",
+        "finding": "tiffany.co.kr not reachable.",
+        "source": null
+      },
+      "price": {
+        "value": null,
+        "currency": "KRW",
+        "variant": null,
+        "status": "UNVERIFIED",
+        "evidence": null,
+        "confidence": null,
+        "source": "https://biz.sbs.co.kr/amp/article/20000292162",
+        "publishedAt": null,
+        "seenAt": "2026-12-21",
+        "finding": "tiffany.co.kr not reachable.",
+        "moreSources": [],
+        "dataJs": 4900000
+      },
+      "spec": [
+        {
+          "dataJs": "그래듀에이티드 링크",
+          "field": "형태",
+          "status": "CORRECTION",
+          "finding": "'그래듀에이티드 링크' describes a different product, the HardWear Graduated Link Necklace. The Small Link necklace has uniform small links.",
+          "source": "https://www.international.tiffany.com/jewelry/necklaces-pendants/tiffany-hardwear-graduated-link-necklace-72615875"
+        }
+      ],
+      "notes": ""
+    },
+    "bulgari-serpenti-viper-bracelet": {
+      "brand": "bulgari",
+      "name": {
+        "value": "Serpenti Viper Bracelet",
+        "status": "OK",
+        "finding": "Official KR name 세르펜티 바이퍼 브레이슬릿 (from official KR URLs).",
+        "source": "https://www.bulgari.com/ko-kr/%EC%A3%BC%EC%96%BC%EB%A6%AC/%EB%B8%8C%EB%A0%88%EC%9D%B4%EC%8A%AC%EB%A6%BF/%EC%84%B8%EB%A5%B4%ED%8E%9C%ED%8B%B0-%EB%B0%94%EC%9D%B4%ED%8D%BC-%EB%B8%8C%EB%A0%88%EC%9D%B4%EC%8A%AC%EB%A6%BF-%EB%A1%9C%EC%A6%88-%EA%B3%A8%EB%93%9C-357272"
+      },
+      "nameKo": {
+        "value": "세르펜티 바이퍼 브레이슬릿",
+        "status": "OK",
+        "finding": "Matches official KR naming.",
+        "source": "https://www.bulgari.com/ko-kr/%EC%A3%BC%EC%96%BC%EB%A6%AC/%EB%B8%8C%EB%A0%88%EC%9D%B4%EC%8A%AC%EB%A6%BF/%EC%84%B8%EB%A5%B4%ED%8E%9C%ED%8B%B0-%EB%B0%94%EC%9D%B4%ED%8D%BC-%EB%B8%8C%EB%A0%88%EC%9D%B4%EC%8A%AC%EB%A6%BF-%EB%A1%9C%EC%A6%88-%EA%B3%A8%EB%93%9C-357272"
+      },
+      "price": {
+        "value": null,
+        "currency": "KRW",
+        "variant": null,
+        "status": "UNVERIFIED",
+        "evidence": null,
+        "confidence": null,
+        "source": "https://www.bulgari.com/ko-kr/product/BR860040",
+        "publishedAt": null,
+        "seenAt": "2026-12-21",
+        "finding": "A plain 18K gold (no diamond) version was not found. Search excerpt of the official KR site: yellow gold with pavé diamond head and tail, BR860040, ₩20,000,000 (not this item).",
+        "moreSources": [],
+        "dataJs": 6800000
+      },
+      "spec": [],
+      "notes": ""
+    },
+    "bulgari-bzero1-ring": {
+      "brand": "bulgari",
+      "name": {
+        "value": "B.zero1 Ring",
+        "status": "OK",
+        "finding": "Official KR naming 비제로원 (e.g. '비제로원 락 4밴드 링').",
+        "source": "https://www.bulgari.com/ko-kr/AN859026.html"
+      },
+      "nameKo": {
+        "value": "비제로원 링",
+        "status": "OK",
+        "finding": "비제로원 matches official KR naming.",
+        "source": "https://www.bulgari.com/ko-kr/AN859026.html"
+      },
+      "price": {
+        "value": null,
+        "currency": "KRW",
+        "variant": null,
+        "status": "UNVERIFIED",
+        "evidence": null,
+        "confidence": null,
+        "source": null,
+        "publishedAt": null,
+        "seenAt": null,
+        "finding": "Plain gold B.zero1 ring price not found. The KR site excerpt shows B.zero1 Rock 4-band ring with diamonds AN859026 at ₩20,600,000 (not this item).",
+        "moreSources": [],
+        "dataJs": 2400000
+      },
+      "spec": [],
+      "notes": "'B.zero1 Ring' covers 1-, 2-, 3- and 4-band versions; specify which."
+    },
+    "dior-tribales-earrings": {
+      "brand": "dior",
+      "name": {
+        "value": "Mise en Dior Tribales Earrings",
+        "status": "UNVERIFIED",
+        "finding": "Mentioned in search results (antique gold-finish metal and white resin pearls) but the product page was not opened.",
+        "source": null
+      },
+      "nameKo": {
+        "value": "미즈 앙 디올 트리발 이어링",
+        "status": "UNVERIFIED",
+        "finding": "Not checked against an official page in this pass.",
+        "source": null
+      },
+      "price": {
+        "value": null,
+        "currency": "KRW",
+        "variant": null,
+        "status": "UNVERIFIED",
+        "evidence": null,
+        "confidence": null,
+        "source": null,
+        "publishedAt": null,
+        "seenAt": null,
+        "finding": "No KR price found.",
+        "moreSources": [],
+        "dataJs": 720000
+      },
+      "spec": [],
+      "notes": ""
+    },
+    "cartier-tank-must": {
+      "brand": "cartier",
+      "name": {
+        "value": "Tank Must",
+        "status": "OK",
+        "finding": "Official KR name '탱크 머스트 드 까르띠에 워치'.",
+        "source": "https://www.cartier.com/ko-kr/watches/all-collections/tank/"
+      },
+      "nameKo": {
+        "value": "탱크 머스트",
+        "status": "OK",
+        "finding": "탱크 머스트 is a fair short form of the official name.",
+        "source": "https://www.cartier.com/ko-kr/watches/all-collections/tank/"
+      },
+      "price": {
+        "value": 6350000,
+        "currency": "KRW",
+        "variant": "탱크 머스트 드 까르띠에 워치, Large, steel, quartz, leather strap, CRWSTA0108",
+        "status": "CORRECTION",
+        "evidence": "official-page",
+        "confidence": "high",
+        "source": "https://www.cartier.com/ko-kr/watches/all-collections/tank/",
+        "publishedAt": null,
+        "seenAt": "2026-12-21",
+        "finding": "Official KR page. A small steel model without diamonds was not visible on the page; small with diamonds CRW4TA0035 ₩10,500,000; XL automatic CRWSTA0053 ₩9,350,000. data.js does not say which size.",
+        "moreSources": [],
+        "dataJs": 4300000
+      },
+      "spec": [
+        {
+          "dataJs": "스틸 / 가죽",
+          "field": "케이스/스트랩",
+          "status": "OK",
+          "finding": "Steel case, leather strap (Large CRWSTA0108).",
+          "source": "https://www.cartier.com/ko-kr/watches/all-collections/tank/"
+        }
+      ],
+      "notes": ""
+    },
+    "cartier-santos-medium": {
+      "brand": "cartier",
+      "name": {
+        "value": "Santos de Cartier Medium",
+        "status": "OK",
+        "finding": "산토스 드 까르띠에 워치, medium.",
+        "source": "https://www.cartier.com/ko-kr/%EC%8B%9C%EA%B3%84/%EC%BB%AC%EB%A0%89%EC%85%98/%EC%82%B0%ED%86%A0%EC%8A%A4-%EB%93%9C-%EA%B9%8C%EB%A5%B4%EB%9D%A0%EC%97%90/"
+      },
+      "nameKo": {
+        "value": "산토스 드 까르띠에 미디엄",
+        "status": "OK",
+        "finding": "Matches official naming.",
+        "source": "https://www.cartier.com/ko-kr/%EC%8B%9C%EA%B3%84/%EC%BB%AC%EB%A0%89%EC%85%98/%EC%82%B0%ED%86%A0%EC%8A%A4-%EB%93%9C-%EA%B9%8C%EB%A5%B4%EB%9D%A0%EC%97%90/"
+      },
+      "price": {
+        "value": 13100000,
+        "currency": "KRW",
+        "variant": "산토스 드 까르띠에 워치, medium, steel, automatic (CRWSSA0029 / CRWSSA0107)",
+        "status": "CORRECTION",
+        "evidence": "official-page",
+        "confidence": "high",
+        "source": "https://www.cartier.com/ko-kr/%EC%8B%9C%EA%B3%84/%EC%BB%AC%EB%A0%89%EC%85%98/%EC%82%B0%ED%86%A0%EC%8A%A4-%EB%93%9C-%EA%B9%8C%EB%A5%B4%EB%9D%A0%EC%97%90/",
+        "publishedAt": null,
+        "seenAt": "2026-12-21",
+        "finding": "Official KR page; both medium steel references ₩13,100,000.",
+        "moreSources": [],
+        "dataJs": 11000000
+      },
+      "spec": [
+        {
+          "dataJs": "스틸, 교체형",
+          "field": "브레이슬릿",
+          "status": "OK",
+          "finding": "Interchangeable steel bracelet plus leather strap.",
+          "source": "https://www.cartier.com/ko-kr/%EC%8B%9C%EA%B3%84/%EC%BB%AC%EB%A0%89%EC%85%98/%EC%82%B0%ED%86%A0%EC%8A%A4-%EB%93%9C-%EA%B9%8C%EB%A5%B4%EB%9D%A0%EC%97%90/"
+        }
+      ],
+      "notes": ""
+    },
+    "rolex-datejust-36": {
+      "brand": "rolex",
+      "name": {
+        "value": "Datejust 36",
+        "status": "OK",
+        "finding": "데이트저스트 36.",
+        "source": "https://www.rolex.com/ko-kr/watches/datejust/m126234-0061"
+      },
+      "nameKo": {
+        "value": "데이트저스트 36",
+        "status": "OK",
+        "finding": "Matches official Korean naming.",
+        "source": "https://www.rolex.com/ko-kr/watches/datejust/m126234-0061"
+      },
+      "price": {
+        "value": 15630000,
+        "currency": "KRW",
+        "variant": "126234-0061: White Rolesor (steel + white gold), fluted bezel, Jubilee, white dial",
+        "status": "CORRECTION",
+        "evidence": "official-snippet",
+        "confidence": "medium",
+        "source": "https://www.rolex.com/ko-kr/watches/datejust/m126234-0061",
+        "publishedAt": null,
+        "seenAt": "2026-12-21",
+        "finding": "Search-engine excerpt of the official KR page (page 403; snapshot date unknown). Rolex raised KR prices in Jan and June 2026 (GQ Korea), so the snippet may be pre-June. The fluted-bezel spec in data.js implies a Rolesor model like this one; an all-steel smooth-bezel 126200 was shown at ₩12,910,000.",
+        "moreSources": [
+          "https://gqkorea.co.kr/2026/12/11/%ed%95%98%eb%a3%bb%eb%b0%a4%ec%97%90-407%eb%a7%8c-%ec%9b%90-%ec%83%81%ec%8a%b9-%ec%98%ac%ed%95%b4-%ea%b0%92%ec%9d%b4-%ea%b0%80%ec%9e%a5-%eb%a7%8e%ec%9d%b4-%ec%98%a4%eb%a5%b8-%ec%8b%9c%ea%b3%84-5/",
+          "https://www.rolex.com/ko-kr/watches/datejust/m126200-0026"
+        ],
+        "dataJs": 12000000
+      },
+      "spec": [
+        {
+          "dataJs": "",
+          "field": "베젤",
+          "status": "OK",
+          "finding": "Official page: the fluted bezel on Datejust 36 is always gold (so not an all-steel watch).",
+          "source": "https://www.rolex.com/ko-kr/watches/datejust/m126234-0061"
+        }
+      ],
+      "notes": ""
+    },
+    "rolex-submariner-date": {
+      "brand": "rolex",
+      "name": {
+        "value": "Submariner Date",
+        "status": "OK",
+        "finding": "서브마리너 데이트.",
+        "source": "https://www.rolex.com/ko-kr/watches/submariner/all-models"
+      },
+      "nameKo": {
+        "value": "서브마리너 데이트",
+        "status": "OK",
+        "finding": "Matches official Korean naming.",
+        "source": "https://www.rolex.com/ko-kr/watches/submariner/all-models"
+      },
+      "price": {
+        "value": 18340000,
+        "currency": "KRW",
+        "variant": "126610LN, Oystersteel, black dial, 41 mm",
+        "status": "CORRECTION",
+        "evidence": "official-snippet",
+        "confidence": "medium",
+        "source": "https://www.rolex.com/ko-kr/watches/submariner/all-models",
+        "publishedAt": null,
+        "seenAt": "2026-12-21",
+        "finding": "Search-engine excerpt of the official KR all-models page (page 403; snapshot date unknown). GQ Korea (2026-12-11): Rolex raised KR prices in Jan and June 2026; the no-date steel Submariner went 1,470만 -> 1,554만원 in January.",
+        "moreSources": [
+          "https://gqkorea.co.kr/2026/12/11/%ed%95%98%eb%a3%bb%eb%b0%a4%ec%97%90-407%eb%a7%8c-%ec%9b%90-%ec%83%81%ec%8a%b9-%ec%98%ac%ed%95%b4-%ea%b0%92%ec%9d%b4-%ea%b0%80%ec%9e%a5-%eb%a7%8e%ec%9d%b4-%ec%98%a4%eb%a5%b8-%ec%8b%9c%ea%b3%84-5/"
+        ],
+        "dataJs": 14500000
+      },
+      "spec": [
+        {
+          "dataJs": "스틸",
+          "field": "케이스",
+          "status": "OK",
+          "finding": "Oystersteel.",
+          "source": "https://www.rolex.com/ko-kr/watches/submariner/all-models"
+        }
+      ],
+      "notes": ""
+    },
+    "hermes-carre-90": {
+      "brand": "hermes",
+      "name": {
+        "value": "Carré 90 Silk Scarf",
+        "status": "UNVERIFIED",
+        "finding": "Not checked against an official page in this pass.",
+        "source": null
+      },
+      "nameKo": {
+        "value": "까레 90 실크 스카프",
+        "status": "UNVERIFIED",
+        "finding": "Not checked against an official page in this pass.",
+        "source": null
+      },
+      "price": {
+        "value": null,
+        "currency": "KRW",
+        "variant": null,
+        "status": "UNVERIFIED",
+        "evidence": null,
+        "confidence": null,
+        "source": "https://mobile.newsis.com/view/NISX20260105_0003465013",
+        "publishedAt": null,
+        "seenAt": "2026-12-21",
+        "finding": "No KR price for a specific Carré 90 found. Newsis lists other 90 cm silk scarves: Bouquet Final 88만 -> 99만원; Petit Duc double face 109만 -> 121만원 (design-dependent).",
+        "moreSources": [],
+        "dataJs": 820000
+      },
+      "spec": [],
+      "notes": "Carré prices vary by design and print technique; pick a specific design to price."
+    },
+    "hermes-twilly": {
+      "brand": "hermes",
+      "name": {
+        "value": "Twilly",
+        "status": "UNVERIFIED",
+        "finding": "Not checked against an official page in this pass.",
+        "source": null
+      },
+      "nameKo": {
+        "value": "트윌리",
+        "status": "UNVERIFIED",
+        "finding": "Not checked against an official page in this pass.",
+        "source": null
+      },
+      "price": {
+        "value": null,
+        "currency": "KRW",
+        "variant": null,
+        "status": "UNVERIFIED",
+        "evidence": null,
+        "confidence": null,
+        "source": null,
+        "publishedAt": null,
+        "seenAt": null,
+        "finding": "No KR price found.",
+        "moreSources": [],
+        "dataJs": 330000
+      },
+      "spec": [],
+      "notes": ""
+    },
+    "burberry-check-cashmere-scarf": {
+      "brand": "burberry",
+      "name": {
+        "value": "Check Cashmere Scarf",
+        "status": "UNVERIFIED",
+        "finding": "Burberry's KR page features a '버버리 체크 캐시미어 스카프', but the classic fringed scarf was not visible in the listings checked.",
+        "source": "https://kr.burberry.com/c/burberry-world/heritage/made-in-uk-scarf"
+      },
+      "nameKo": {
+        "value": "체크 캐시미어 스카프",
+        "status": "OK",
+        "finding": "'체크 캐시미어 스카프' appears on the official KR page.",
+        "source": "https://kr.burberry.com/c/burberry-world/heritage/made-in-uk-scarf"
+      },
+      "price": {
+        "value": null,
+        "currency": "KRW",
+        "variant": null,
+        "status": "UNVERIFIED",
+        "evidence": null,
+        "confidence": null,
+        "source": "https://kr.burberry.com/l/mens-accessories/scarves/cashmere/",
+        "publishedAt": null,
+        "seenAt": "2026-12-21",
+        "finding": "Classic check cashmere scarf not visible. Official KR listings show related scarves: Slim (narrow) check cashmere ₩750,000; Reversible check cashmere ₩1,000,000; Gradient ₩940,000.",
+        "moreSources": [
+          "https://kr.burberry.com/l/womens-accessories/scarves/cashmere/"
+        ],
+        "dataJs": 820000
+      },
+      "spec": [],
+      "notes": ""
+    },
+    "goyard-saint-sulpice": {
+      "brand": "goyard",
+      "name": {
+        "value": "Saint-Sulpice Card Wallet",
+        "status": "OK",
+        "finding": "Official 'Saint-Sulpice Card Wallet'.",
+        "source": "https://www.goyard.com/us_en/porte-cartes-saint-sulpice.html"
+      },
+      "nameKo": {
+        "value": "생쉴피스 카드지갑",
+        "status": "UNVERIFIED",
+        "finding": "Not checked.",
+        "source": null
+      },
+      "price": {
+        "value": null,
+        "currency": "KRW",
+        "variant": null,
+        "status": "UNVERIFIED",
+        "evidence": null,
+        "confidence": null,
+        "source": null,
+        "publishedAt": null,
+        "seenAt": null,
+        "finding": "No KR price (Goyard does not sell online in Korea). US price $470 is not a KRW price.",
+        "moreSources": [],
+        "dataJs": 620000
+      },
+      "spec": [
+        {
+          "dataJs": "코팅 캔버스, 가죽 / 카드 슬롯",
+          "field": "소재/구성",
+          "status": "OK",
+          "finding": "Goyardine canvas with calfskin; four card slots plus a central slot.",
+          "source": "https://www.goyard.com/us_en/porte-cartes-saint-sulpice-bandes-initiales-eco.html"
+        }
+      ],
+      "notes": ""
+    },
+    "montblanc-meisterstuck-cardholder": {
+      "brand": "montblanc",
+      "name": {
+        "value": "Meisterstück Card Holder",
+        "status": "UNVERIFIED",
+        "finding": "Not checked against an official page in this pass.",
+        "source": null
+      },
+      "nameKo": {
+        "value": "마이스터스튁 카드 홀더",
+        "status": "UNVERIFIED",
+        "finding": "Not checked against an official page in this pass.",
+        "source": null
+      },
+      "price": {
+        "value": null,
+        "currency": "KRW",
+        "variant": null,
+        "status": "UNVERIFIED",
+        "evidence": null,
+        "confidence": null,
+        "source": null,
+        "publishedAt": null,
+        "seenAt": null,
+        "finding": "No KR price found (montblanc.com returned 503).",
+        "moreSources": [],
+        "dataJs": 360000
+      },
+      "spec": [],
+      "notes": ""
+    },
+    "montblanc-meisterstuck-149": {
+      "brand": "montblanc",
+      "name": {
+        "value": "Meisterstück 149 Fountain Pen",
+        "status": "OK",
+        "finding": "Official KR URLs list 'Meisterstück Gold-Coated / Platinum-Coated 149 Fountain Pen'. Specify trim and nib.",
+        "source": "https://www.montblanc.com/kr/ko/collection/writing-instruments/meisterstuck/mb132112-meisterstueck-gold-coated-149-fountain-pen-f.html"
+      },
+      "nameKo": {
+        "value": "마이스터스튁 149 만년필",
+        "status": "UNVERIFIED",
+        "finding": "KR pages returned 503; Korean display name not seen directly.",
+        "source": null
+      },
+      "price": {
+        "value": null,
+        "currency": "KRW",
+        "variant": null,
+        "status": "UNVERIFIED",
+        "evidence": null,
+        "confidence": null,
+        "source": "https://www.montblanc.com/kr/ko/collection/writing-instruments/meisterstuck/mb131336-meisterstueck-the-origin-collection-149-fountain-pen-m.html",
+        "publishedAt": null,
+        "seenAt": "2026-12-21",
+        "finding": "Regular 149 pages on the KR site show pre-order with no price (per search excerpts). Only the special 'The Origin Collection 149 M' showed ₩2,330,000 (special edition, not this item).",
+        "moreSources": [],
+        "dataJs": 1500000
+      },
+      "spec": [],
+      "notes": ""
+    },
+    "gucci-gg-marmont-card-case": {
+      "brand": "gucci",
+      "name": {
+        "value": "GG Marmont Card Case",
+        "status": "UNVERIFIED",
+        "finding": "Retailers call it 'GG Marmont (leather) card holder'; Gucci's own naming not checked.",
+        "source": "https://www.mytheresa.com/kr/en/women/gucci-gg-marmont-leather-card-holder-black-p00368599"
+      },
+      "nameKo": {
+        "value": "GG 마몽 카드 케이스",
+        "status": "UNVERIFIED",
+        "finding": "Not checked against an official page in this pass.",
+        "source": null
+      },
+      "price": {
+        "value": null,
+        "currency": "KRW",
+        "variant": null,
+        "status": "UNVERIFIED",
+        "evidence": null,
+        "confidence": null,
+        "source": null,
+        "publishedAt": null,
+        "seenAt": null,
+        "finding": "No KR price found.",
+        "moreSources": [],
+        "dataJs": 520000
+      },
+      "spec": [],
+      "notes": ""
+    },
+    "celine-triomphe-sunglasses": {
+      "brand": "celine",
+      "name": {
+        "value": "Triomphe Sunglasses",
+        "status": "UNVERIFIED",
+        "finding": "Not found in this pass; Celine has several Triomphe sunglasses models, so specify one.",
+        "source": null
+      },
+      "nameKo": {
+        "value": "트리옹프 선글라스",
+        "status": "UNVERIFIED",
+        "finding": "Not checked against an official page in this pass.",
+        "source": null
+      },
+      "price": {
+        "value": null,
+        "currency": "KRW",
+        "variant": null,
+        "status": "UNVERIFIED",
+        "evidence": null,
+        "confidence": null,
+        "source": null,
+        "publishedAt": null,
+        "seenAt": null,
+        "finding": "No KR price found.",
+        "moreSources": [],
+        "dataJs": 620000
+      },
+      "spec": [],
+      "notes": ""
+    }
+  },
+  "summary": {
+    "brand.y": {
+      "OK": 30
+    },
+    "brand.co": {
+      "OK": 30
+    },
+    "product.name": {
+      "UNVERIFIED": 26,
+      "OK": 41,
+      "CORRECTION": 5
+    },
+    "product.nameKo": {
+      "UNVERIFIED": 55,
+      "CORRECTION": 6,
+      "OK": 11
+    },
+    "product.price": {
+      "CORRECTION": 16,
+      "UNVERIFIED": 56
+    },
+    "product.spec (spot checks)": {
+      "OK": 25,
+      "UNVERIFIED": 3,
+      "CORRECTION": 4
+    },
+    "total": {
+      "OK": 137,
+      "UNVERIFIED": 140,
+      "CORRECTION": 31
+    },
+    "priceCorrectionsByEvidence": {
+      "news": 5,
+      "official-page": 6,
+      "official-snippet": 5
+    }
+  }
+}

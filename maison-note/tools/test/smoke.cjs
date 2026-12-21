@@ -1,0 +1,167 @@
+// Smoke test for the MAISON NOTE web app: every route, key interactions, console/page errors.
+const { chromium } = require('playwright');
+const fs = require('fs');
+const BASE = process.argv[2] || 'http://127.0.0.1:8765/web/index.html';
+const OUT = process.argv[3] || require('path').join(require('os').tmpdir(), 'maison-note-shots');
+fs.mkdirSync(OUT, { recursive: true });
+
+(async () => {
+  const browser = await chromium.launch();
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, locale: 'ko-KR', hasTouch: true, isMobile: true });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') errors.push(`[console.${m.type()}] ${m.text()}`); });
+  page.on('pageerror', (e) => errors.push(`[pageerror] ${e.message}`));
+  page.on('requestfailed', (r) => errors.push(`[requestfailed] ${r.url()} ${r.failure()?.errorText}`));
+  page.on('response', (r) => { if (r.status() >= 400) errors.push(`[http ${r.status()}] ${r.url()}`); });
+
+  const results = [];
+  const check = (name, cond, extra = '') => { results.push(`${cond ? 'PASS' : 'FAIL'} ${name}${extra ? ` — ${extra}` : ''}`); };
+  const shot = async (name, full = false) => page.screenshot({ path: `${OUT}/${name}.png`, fullPage: full });
+  const go = async (hash) => { await page.evaluate((h) => { location.hash = h; }, hash); await page.waitForTimeout(250); };
+  const text = (sel) => page.locator(sel).first().innerText();
+
+  await page.goto(BASE);
+  await page.waitForSelector('.view');
+  await page.evaluate(() => document.fonts.ready);
+  await page.waitForTimeout(400);
+  check('home renders', await page.locator('.hero').count() === 1);
+  check('home index rows = 5', await page.locator('.ilist .irow').count() === 5);
+  check('fonts loaded', await page.evaluate(() => [...document.fonts].filter((f) => f.status === 'loaded').map((f) => `${f.family} ${f.weight}`).join(', ')).then((s) => (results.push(`INFO fonts: ${s}`), s.includes('Pretendard'))));
+  await shot('01_home');
+  await shot('01_home_full', true);
+
+  // shop + filter
+  await go('#/shop?c=bag');
+  check('shop bag grid', await page.locator('.grid .card').count() > 0, `${await page.locator('.grid .card').count()} cards`);
+  await shot('02_shop');
+  await page.click('[data-open="filter"]');
+  await page.waitForTimeout(400);
+  check('filter sheet open', await page.locator('.sheet.on').count() === 1);
+  await page.click('.sheet [data-k="lv"][data-v="entry"]');
+  await page.waitForTimeout(100);
+  const applyText = await text('.sheet [data-apply]');
+  check('filter apply label shows count', /개 상품 보기/.test(applyText), applyText);
+  await shot('03_filter');
+  await page.click('.sheet [data-apply]');
+  await page.waitForTimeout(500);
+  check('url has lv=entry', (await page.evaluate(() => location.hash)).includes('lv=entry'), await page.evaluate(() => location.hash));
+  check('active chip shown', await page.locator('.chip.x').count() >= 1);
+  await page.click('[data-open="sort"]');
+  await page.waitForTimeout(350);
+  await page.click('.sheet [data-sort="priceAsc"]');
+  await page.waitForTimeout(450);
+  const prices = await page.$$eval('.grid .card .price', (els) => els.map((e) => +e.textContent.replace(/[^\d]/g, '')));
+  check('sorted by price asc', prices.every((v, i) => !i || prices[i - 1] <= v), prices.join(','));
+
+  // product page
+  await go('#/p/chanel-classic-1112');
+  await page.waitForTimeout(200);
+  check('pdp title', (await text('.pdp-head h1')).length > 0, await text('.pdp-head h1'));
+  check('pdp editor note', await page.locator('.editor h3').count() === 1);
+  check('pdp facts rows', await page.locator('.fact').count() >= 10, `${await page.locator('.fact').count()}`);
+  check('pdp sample reviews', await page.locator('.rv').count() === 2);
+  await shot('04_pdp');
+  await shot('04_pdp_full', true);
+  // wish from topbar
+  await page.click('.topbar [data-wish]');
+  await page.waitForTimeout(150);
+  check('wish toggled on', await page.locator('.topbar [data-wish].on').count() === 1);
+  check('tab badge = 1', (await text('.tab .dot').catch(() => '')) === '1');
+  // write review: validation then success
+  await page.click('[data-reviews] .sec-head [data-write]');
+  await page.waitForTimeout(400);
+  await page.click('.sheet [data-submit]');
+  check('review validation: ownership first', (await text('.sheet [data-err]')).includes('갖고 있는지'), await text('.sheet [data-err]'));
+  await page.click('.sheet [data-own="want"]');
+  await page.click('.sheet [data-submit]');
+  check('review validation: rating', (await text('.sheet [data-err]')).includes('총점'), await text('.sheet [data-err]'));
+  await page.click('.sheet [data-r="4"]');
+  for (const k of ['d', 'u', 'v']) await page.click(`.sheet [data-c="${k}"][data-n="4"]`);
+  await page.fill('#rv-text', '연락은 010-1234-5678 로 주세요 정말 좋아요');
+  await page.click('.sheet [data-submit]');
+  check('phone number blocked', (await text('.sheet [data-err]')).includes('전화번호'), await text('.sheet [data-err]'));
+  await page.fill('#rv-text', '매장에서 직접 들어 봤는데 생각보다 가볍고 체인 길이가 좋았어요.');
+  await page.fill('#rv-nick', '테스터');
+  await shot('05_write');
+  await page.click('.sheet [data-submit]');
+  await page.waitForTimeout(500);
+  check('review added (3 total)', await page.locator('.rv').count() === 3);
+  check('my review pinned first', (await text('.rv .nick')) === '테스터');
+  await page.click('.rv [data-like]');
+  await page.waitForTimeout(100);
+  check('like toggled', await page.locator('.rv [data-like].on').count() === 1);
+  await page.locator('.rv [data-report]').first().click();
+  await page.waitForTimeout(400);
+  await page.click('.sheet [data-yes]');
+  await page.waitForTimeout(500);
+  check('reported review hidden', await page.locator('.rv.hidden').count() === 1);
+  await shot('06_reviews', false);
+
+  // back: android hook
+  const before = await page.evaluate(() => location.hash);
+  await page.evaluate(() => window.__onAndroidBack());
+  await page.waitForTimeout(300);
+  check('android back navigates', (await page.evaluate(() => location.hash)) !== before, await page.evaluate(() => location.hash));
+
+  // brands
+  await go('#/brands');
+  check('brands list 30', await page.locator('.brow').count() === 30, `${await page.locator('.brow').count()}`);
+  await page.click('[data-co="it"]');
+  await page.waitForTimeout(150);
+  check('italy filter', (await page.evaluate(() => location.hash)).includes('co=it'));
+  await page.click('[data-bsort="ko"]');
+  await shot('07_brands');
+  await go('#/b/hermes');
+  check('brand page items', await page.locator('.grid .card').count() > 0);
+  await shot('08_brand');
+  await go('#/t/quiet');
+  check('theme items', await page.locator('.grid .card').count() > 0, await text('.thead .meta'));
+  await shot('09_theme');
+  await go('#/index');
+  check('index 20 rows', await page.locator('.irow').count() === 20);
+  await page.click('[data-ic="jewelry"]');
+  await page.waitForTimeout(150);
+  check('index jewelry rows', await page.locator('.irow').count() > 0, `${await page.locator('.irow').count()}`);
+  await shot('10_index');
+  await go('#/wish');
+  check('wish has 1', await page.locator('.grid .card').count() === 1);
+  await shot('11_wish');
+  await go('#/my');
+  check('my shows nick', (await text('.profile .nm')) === '테스터');
+  check('my review listed', await page.locator('.myrv').count() === 1);
+  await shot('12_my');
+  await go('#/search');
+  await page.fill('[data-in]', '샤넬');
+  await page.waitForTimeout(400);
+  check('search 샤넬 brand', await page.locator('.brow').count() >= 1);
+  await page.fill('[data-in]', 'ㄹㅇㅂㅌ');
+  await page.waitForTimeout(400);
+  check('search chosung', (await page.locator('.brow .en').allInnerTexts()).join(',').toLowerCase().includes('louis vuitton'));
+  await page.fill('[data-in]', '');
+  await page.waitForTimeout(300);
+  await shot('13_search');
+  await go('#/info/licenses');
+  await page.click('.lic summary');
+  await page.waitForTimeout(500);
+  check('license text loaded', (await text('.lic pre')).includes('SIL OPEN FONT LICENSE'), (await text('.lic pre')).slice(0, 40));
+  await go('#/nope');
+  check('notfound', (await text('.empty')).includes('찾는 화면이 없어요'));
+  await go('#/p/does-not-exist');
+  check('product notfound', (await text('.empty')).includes('찾는 화면이 없어요'));
+  // layout overflow check on every main route
+  for (const h of ['#/', '#/shop', '#/p/hermes-picotin-18', '#/brands', '#/b/chanel', '#/t/first', '#/index', '#/wish', '#/my', '#/search', '#/info/about']) {
+    await go(h);
+    const ov = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    check(`no horizontal overflow ${h}`, ov <= 0, `${ov}px`);
+  }
+  // reload persistence
+  await page.reload();
+  await page.waitForSelector('.view');
+  check('persisted wish after reload', (await text('.tab .dot').catch(() => '')) === '1');
+
+  console.log(results.join('\n'));
+  console.log(`\nERRORS (${errors.length}):\n${errors.join('\n')}`);
+  process.exitCode = results.some((r) => r.startsWith('FAIL')) || errors.length ? 1 : 0;
+  await browser.close();
+})().catch((e) => { console.error('SCRIPT ERROR', e); process.exit(1); });

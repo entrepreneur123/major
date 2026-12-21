@@ -1,0 +1,276 @@
+// Catalogue engine: filtering, facet counts, sorting, search and the weekly index.
+// Pure functions over data.js; anything device-specific (wish list etc.) is passed in.
+import { BRANDS, PRODUCTS, TAX, THEMES, SEED_COMMENTS, SORTS } from './data.js';
+
+export const BRAND = new Map(BRANDS.map((b) => [b.id, b]));
+export const PROD = new Map(PRODUCTS.map((p) => [p.id, p]));
+export const CAT = new Map(TAX.cat.map((c) => [c.id, c]));
+export const SUB = new Map(TAX.cat.flatMap((c) => c.subs.map((s) => [s.id, { ...s, cat: c.id }])));
+const BY_ID = {};
+for (const [k, list] of Object.entries(TAX)) BY_ID[k] = new Map(list.map((o) => [o.id, o]));
+export const label = (dim, id) => BY_ID[dim]?.get(id)?.label ?? '';
+
+// founding year -> era bucket (labels/hints in TAX.era)
+export const eraOf = (b) => (b.y >= 2000 ? 'new' : b.y >= 1980 ? 'modern' : 'heritage');
+export const brandOf = (p) => BRAND.get(p.b);
+
+// ------------------------------------------------------------------ filter dimensions
+const brandOpts = [...BRANDS].sort((a, b) => a.n.localeCompare(b.n, 'en')).map((b) => ({ id: b.id, label: b.n, sub: b.k }));
+export const DIMS = [
+  { k: 'g', label: '성별', opts: TAX.gender },
+  { k: 'c', label: '카테고리', opts: TAX.cat },
+  { k: 's', label: '세부 카테고리', opts: [...SUB.values()] },
+  { k: 'br', label: '브랜드', opts: brandOpts },
+  { k: 'pr', label: '가격대', opts: TAX.price },
+  { k: 'lv', label: '레벨', opts: TAX.level },
+  { k: 'a', label: '연령대', opts: TAX.age },
+  { k: 'o', label: '용도 · TPO', opts: TAX.occasion },
+  { k: 'm', label: '무드', opts: TAX.mood },
+  { k: 'lg', label: '로고 노출도', opts: TAX.logo },
+  { k: 'se', label: '시즌', opts: TAX.season },
+  { k: 'cl', label: '컬러', opts: TAX.color },
+  { k: 'mt', label: '소재', opts: TAX.material },
+  { k: 'co', label: '브랜드 국가', opts: TAX.country },
+  { k: 'er', label: '브랜드 시대', opts: TAX.era },
+];
+export const DIM = new Map(DIMS.map((d) => [d.k, d]));
+const VALID = new Map(DIMS.map((d) => [d.k, new Set(d.opts.map((o) => o.id))]));
+const SORT_IDS = new Set(SORTS.map((s) => s.id));
+export const KEYS = DIMS.map((d) => d.k);
+export const optLabel = (k, id) => DIM.get(k)?.opts.find((o) => o.id === id)?.label ?? '';
+
+const PRICE = BY_ID.price;
+function has(p, k, v) {
+  switch (k) {
+    case 'g': return v === 'U' ? p.g.includes('U') : p.g.includes(v) || p.g.includes('U');
+    case 'c': return p.c === v;
+    case 's': return p.s === v;
+    case 'br': return p.b === v;
+    case 'pr': { const r = PRICE.get(v); return !!r && p.p >= r.min && (r.max == null || p.p <= r.max); }
+    case 'lv': return p.lv === v;
+    case 'lg': return p.lg === v;
+    case 'se': return p.se === v;
+    case 'a': return p.a.includes(v);
+    case 'o': return p.o.includes(v);
+    case 'm': return p.m.includes(v);
+    case 'cl': return p.cl.includes(v);
+    case 'mt': return p.mt.includes(v);
+    case 'co': return BRAND.get(p.b)?.co === v;
+    case 'er': { const b = BRAND.get(p.b); return !!b && eraOf(b) === v; }
+    default: return false;
+  }
+}
+
+/** Empty filter state. Every dimension is a list (OR inside, AND across). */
+export const emptyFilter = () => ({ ...Object.fromEntries(KEYS.map((k) => [k, []])), sort: 'editor', q: '' });
+
+/** Parse a query string (from the hash) into a validated filter. Unknown keys and values are dropped. */
+export function parseFilter(qs) {
+  const f = emptyFilter();
+  const sp = new URLSearchParams(qs || '');
+  for (const k of KEYS) {
+    const raw = sp.get(k);
+    if (!raw) continue;
+    const ok = VALID.get(k);
+    f[k] = [...new Set(raw.split(',').filter((v) => ok.has(v)))];
+  }
+  const s = sp.get('sort');
+  if (s && SORT_IDS.has(s)) f.sort = s;
+  f.q = (sp.get('q') || '').slice(0, 40);
+  return f;
+}
+
+export function serializeFilter(f) {
+  const parts = [];
+  for (const k of KEYS) if (f[k]?.length) parts.push(`${k}=${f[k].map(encodeURIComponent).join(',')}`);
+  if (f.sort && f.sort !== 'editor') parts.push(`sort=${f.sort}`);
+  if (f.q) parts.push(`q=${encodeURIComponent(f.q)}`);
+  return parts.join('&');
+}
+
+/** Build a validated filter from a plain object (theme definitions use either 'x' or ['x']). */
+export function filterFrom(obj = {}) {
+  const f = emptyFilter();
+  for (const k of KEYS) {
+    const v = obj[k];
+    if (v == null) continue;
+    f[k] = (Array.isArray(v) ? v : [v]).filter((x) => VALID.get(k).has(x));
+  }
+  if (SORT_IDS.has(obj.sort)) f.sort = obj.sort;
+  if (typeof obj.q === 'string') f.q = obj.q.slice(0, 40);
+  return f;
+}
+
+export function matches(p, f, skip) {
+  for (const k of KEYS) {
+    if (k === skip) continue;
+    const vs = f[k];
+    if (vs && vs.length && !vs.some((v) => has(p, k, v))) return false;
+  }
+  return !f.q || textScore(p, tokens(f.q)) > 0;
+}
+
+export const filterProducts = (f, list = PRODUCTS) => list.filter((p) => matches(p, f));
+
+/** Counts per option of dimension k, applying every other active dimension (faceted search). */
+export function facet(f, k, list = PRODUCTS) {
+  const base = list.filter((p) => matches(p, f, k));
+  const out = new Map();
+  for (const o of DIM.get(k).opts) {
+    let n = 0;
+    for (const p of base) if (has(p, k, o.id)) n += 1;
+    out.set(o.id, n);
+  }
+  return out;
+}
+
+/** Dimensions shown as tabs on the shop screen are not counted as "filters". */
+export const TAB_KEYS = new Set(['g', 'c', 's']);
+export const activeChips = (f) => KEYS.filter((k) => !TAB_KEYS.has(k)).flatMap((k) => f[k].map((v) => ({ k, v, label: optLabel(k, v) })));
+
+// ------------------------------------------------------------------ sorting
+const collKo = new Intl.Collator('ko');
+const collEn = new Intl.Collator('en', { sensitivity: 'base' });
+export function sortProducts(list, sort, ctx = {}) {
+  const a = list.slice();
+  switch (sort) {
+    case 'priceAsc': return a.sort((x, y) => x.p - y.p || y.es - x.es);
+    case 'priceDesc': return a.sort((x, y) => y.p - x.p || y.es - x.es);
+    case 'name': return a.sort((x, y) => collEn.compare(BRAND.get(x.b).n, BRAND.get(y.b).n) || collKo.compare(x.k, y.k));
+    case 'index': { const sc = scores(weekOf(ctx.now || new Date()), ctx.engage); return a.sort((x, y) => sc.get(y.id) - sc.get(x.id)); }
+    default: return a.sort((x, y) => y.es - x.es || x.p - y.p);
+  }
+}
+
+// ------------------------------------------------------------------ weekly index (simulated)
+/** ISO-8601 week of a date, in local time. */
+export function weekOf(d) {
+  const t = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const day = (t.getDay() + 6) % 7; // Mon=0
+  t.setDate(t.getDate() - day + 3); // Thursday of this week decides the year
+  const y = t.getFullYear();
+  const jan4 = new Date(y, 0, 4);
+  const w = 1 + Math.round(((t - jan4) / 864e5 - 3 + ((jan4.getDay() + 6) % 7)) / 7);
+  return { y, w };
+}
+/** Korean week label ("12월 4주차"): the week belongs to the month that holds its Thursday. */
+export function weekLabel(d) {
+  const thu = new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7) + 3);
+  return `${thu.getMonth() + 1}월 ${Math.ceil(thu.getDate() / 7)}주차`;
+}
+export const prevWeek = (d) => weekOf(new Date(d.getFullYear(), d.getMonth(), d.getDate() - 7));
+
+function hash32(str) { // FNV-1a
+  let h = 0x811c9dc5;
+  for (let i = 0; i < str.length; i += 1) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return h >>> 0;
+}
+const NOISE = 3.5; // weekly swing in points; editor score (es) stays the backbone so the board moves gently
+const noise = (wk, id) => ((hash32(`${wk.y}-${wk.w}:${id}`) % 2001) / 1000 - 1) * NOISE;
+
+function scores(wk, engage) {
+  const m = new Map();
+  for (const p of PRODUCTS) m.set(p.id, p.es + noise(wk, p.id) + (engage ? engage(p.id) : 0));
+  return m;
+}
+
+/** Ranked board for the week: [{p, rank, prev, move:'up'|'down'|'same'|'new', delta}] */
+export function indexBoard({ now = new Date(), cat = '', limit = 20, engage } = {}) {
+  const pool = cat ? PRODUCTS.filter((p) => p.c === cat) : PRODUCTS;
+  const rank = (wk) => {
+    const sc = scores(wk, engage);
+    return pool.slice().sort((x, y) => sc.get(y.id) - sc.get(x.id) || y.es - x.es).map((p) => p.id);
+  };
+  const cur = rank(weekOf(now));
+  const prev = rank(prevWeek(now));
+  return cur.slice(0, limit).map((id, i) => {
+    const pr = prev.indexOf(id);
+    const was = pr >= 0 && pr < limit ? pr + 1 : null;
+    const move = was == null ? 'new' : was > i + 1 ? 'up' : was < i + 1 ? 'down' : 'same';
+    return { p: PROD.get(id), rank: i + 1, prev: was, move, delta: was == null ? 0 : Math.abs(was - (i + 1)) };
+  });
+}
+
+export const themeOfWeek = (now = new Date()) => THEMES[weekOf(now).w % THEMES.length];
+export const themeProducts = (t) => sortProducts(filterProducts(filterFrom(t.f)), 'editor');
+
+// ------------------------------------------------------------------ reviews (sample + device)
+export const sampleReviews = (pid) => (SEED_COMMENTS[pid] || []).map((c) => ({ ...c, sample: true }));
+export function reviewSummary(list) {
+  if (!list.length) return null;
+  const avg = (fn) => Math.round((list.reduce((s, c) => s + fn(c), 0) / list.length) * 10) / 10;
+  return { n: list.length, r: avg((c) => c.r), d: avg((c) => c.crit.d), u: avg((c) => c.crit.u), v: avg((c) => c.crit.v), samples: list.filter((c) => c.sample).length };
+}
+
+// ------------------------------------------------------------------ search
+const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+export function norm(s) {
+  return String(s).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').normalize('NFC').toLowerCase().replace(/[\s·\-_.,/'’"()&+]+/g, '');
+}
+function chosung(s) {
+  let out = '';
+  for (const ch of String(s)) {
+    const c = ch.charCodeAt(0);
+    if (c >= 0xac00 && c <= 0xd7a3) out += CHO[Math.floor((c - 0xac00) / 588)];
+    else if (/\S/.test(ch)) out += ch.toLowerCase();
+  }
+  return out.replace(/\s+/g, '');
+}
+const isCho = (t) => /^[ㄱ-ㅎ]+$/.test(t);
+// A Korean IME shows the letter being composed as a bare jamo ("샤ㄴ" on the way to "샤넬"):
+// drop trailing jamo after a syllable so results do not flash "no results" mid-word.
+const dropComposing = (t) => (isCho(t) ? t : t.replace(/(?<=[가-힣])[ㄱ-ㅎㅏ-ㅣ]+$/, ''));
+export const tokens = (q) => String(q).trim().split(/\s+/).map(dropComposing).map((t) => (isCho(t) ? t : norm(t))).filter(Boolean);
+// 1–2 letter Latin tokens ("lv", "ys") only match from the start of a word, so "lv" does not hit
+// "delvaux". Digits are exempt: "12" must find "11.12".
+const isShort = (t) => /^[a-z]{1,2}$/.test(t);
+
+const themesOf = (p) => THEMES.filter((t) => matches(p, filterFrom(t.f))).map((t) => t.ko);
+const HAY = new Map();
+function hay(p) {
+  let h = HAY.get(p.id);
+  if (h) return h;
+  const b = BRAND.get(p.b);
+  const name = norm([p.n, p.k, ...(p.al || [])].join(' '));
+  const brand = norm([b.n, b.k, ...(b.alias || [])].join(' '));
+  const tags = norm([
+    label('cat', p.c), SUB.get(p.s)?.label, label('level', p.lv), BY_ID.level.get(p.lv)?.hint, label('logo', p.lg), label('season', p.se),
+    ...p.o.map((x) => label('occasion', x)), ...p.m.map((x) => label('mood', x)), ...p.cl.map((x) => label('color', x)),
+    ...p.mt.map((x) => label('material', x)), ...p.a.map((x) => label('age', x)), ...Object.values(p.spec), ...p.ed.kw, ...themesOf(p),
+  ].filter(Boolean).join(' '));
+  const words = (arr) => arr.join(' ').split(/\s+/).map(norm).filter(Boolean);
+  h = { name, brand, tags, cho: chosung(p.k) + ' ' + chosung(b.k), nameW: words([p.n, p.k, ...(p.al || [])]), brandW: words([b.n, b.k, ...(b.alias || [])]) };
+  HAY.set(p.id, h);
+  return h;
+}
+function textScore(p, toks) {
+  if (!toks.length) return 1;
+  const h = hay(p);
+  let s = 0;
+  for (const t of toks) {
+    if (isCho(t)) { if (h.cho.includes(t)) s += 2; else return 0; continue; }
+    const hit = isShort(t)
+      ? (h.nameW.some((w) => w.startsWith(t)) ? 5 : 0) + (h.brandW.some((w) => w.startsWith(t)) ? 4 : 0)
+      : (h.name.includes(t) ? 5 : 0) + (h.brand.includes(t) ? 4 : 0) + (h.tags.includes(t) ? 1 : 0);
+    if (!hit) return 0;
+    s += hit;
+  }
+  return s;
+}
+
+export function search(q, limit = 60) {
+  const toks = tokens(q);
+  if (!toks.length) return { brands: [], products: [] };
+  const brands = BRANDS.map((b) => {
+    const names = [b.n, b.k, ...(b.alias || [])];
+    const nm = norm(names.join(' '));
+    const words = names.join(' ').split(/\s+/).map(norm);
+    const ch = chosung(b.k);
+    const ok = toks.every((t) => (isCho(t) ? ch.includes(t)
+      : isShort(t) ? words.some((w) => w.startsWith(t)) : nm.includes(t)));
+    return ok ? { b, s: toks.some((t) => norm(b.n) === t || norm(b.k) === t) ? 2 : 1 } : null;
+  }).filter(Boolean).sort((x, y) => y.s - x.s || collEn.compare(x.b.n, y.b.n)).map((x) => x.b);
+  const products = PRODUCTS.map((p) => ({ p, s: textScore(p, toks) })).filter((x) => x.s > 0)
+    .sort((x, y) => y.s - x.s || y.p.es - x.p.es).slice(0, limit).map((x) => x.p);
+  return { brands, products };
+}

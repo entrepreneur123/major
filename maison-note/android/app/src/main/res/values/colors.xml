@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Matches the web app (css/app.css: background and ink variables), so there is no colour flash. -->
+    <color name="white">#FFFFFFFF</color>
+    <color name="ink">#FF111111</color>
+</resources>
