@@ -2,7 +2,7 @@
 import * as store from './store.js';
 import { VOICES } from './data.js';
 import { reviewSummary, BRAND } from './engine.js';
-import { pImg, bMark } from './comp.js';
+import { pImg } from './comp.js';
 import { esc, ymd, stars, toast, haptic, openSheet, closeSheet, confirmSheet, keepFocus } from './ui.js';
 import { icon } from './icons.js';
 import { blocked, badNick } from './rules.js';
@@ -116,7 +116,7 @@ function openWrite(p, done, old) {
   const needNick = !store.nick();
   const b = BRAND.get(p.b);
   const body = `
-    <div class="rv-target">${pImg(p, '', { sizes: '52px' })}<div><div class="b">${bMark(b, 'row')}</div><div class="n">${esc(p.k)}</div></div></div>
+    <div class="rv-target">${pImg(p, '', { sizes: '52px' })}<div><div class="b">${esc(b.k)}</div><div class="n">${esc(p.k)}</div></div></div>
     <div class="form-row"><div class="k">이 상품을</div><div class="toggle" role="radiogroup" aria-label="보유 여부">
       <button role="radio" data-own="own">갖고 있어요</button><button role="radio" data-own="want">관심 있어요</button></div></div>
     <div class="form-row"><div class="k">총점<span class="counter" data-rlabel></span></div>

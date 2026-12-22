@@ -1,7 +1,7 @@
 // Compare two or three items line by line. The picks live in the URL (?ids=a,b,c), so nothing is stored.
 import { PRODUCTS } from '../data.js';
 import { PROD, BRAND, SUB, label, gradeOf, search, sortProducts } from '../engine.js';
-import { topbar, pImg, bMark, priceHTML, footer, empty } from '../comp.js';
+import { topbar, pImg, priceHTML, footer, empty } from '../comp.js';
 import { gradePill } from '../grade.js';
 import { similar } from '../similar.js';
 import { itemLinks } from '../links.js';
@@ -42,7 +42,7 @@ export default function compare(ctx) {
     const list = ids.map((id) => PROD.get(id));
     if (!list.length) return empty('비교할 상품을 골라 주세요.<br>두세 개를 나란히 볼 수 있어요.', { glyph: 'layers', action: '<button class="btn sm" data-add>상품 고르기</button>' });
     const n = Math.min(MAX, list.length + (list.length < MAX ? 1 : 0));
-    const slot = (p) => `<div class="cs"><a href="#/p/${p.id}">${pImg(p, '', { sizes: '33vw' })}<div class="b">${bMark(BRAND.get(p.b), 'row')}</div><div class="n">${esc(p.k)}</div></a><button class="rm" data-rm="${p.id}" aria-label="${esc(p.k)} 빼기">${icon('close')}</button></div>`;
+    const slot = (p) => `<div class="cs"><a href="#/p/${p.id}">${pImg(p, '', { sizes: '33vw' })}<div class="b">${esc(BRAND.get(p.b).k)}</div><div class="n">${esc(p.k)}</div></a><button class="rm" data-rm="${p.id}" aria-label="${esc(p.k)} 빼기">${icon('close')}</button></div>`;
     const all = rows(list);
     const same = (r) => r.v.every((x) => x === r.v[0]);
     const show = diff && list.length > 1 ? all.filter((r) => !same(r)) : all;

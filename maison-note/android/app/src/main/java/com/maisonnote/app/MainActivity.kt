@@ -17,6 +17,7 @@ import android.util.Log
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.webkit.CookieManager
 import android.webkit.GeolocationPermissions
 import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
@@ -189,6 +190,7 @@ class MainActivity : ComponentActivity() {
             setGeolocationEnabled(false)
             cacheMode = WebSettings.LOAD_DEFAULT
         }
+        CookieManager.getInstance().setAcceptCookie(false) // the picture servers of the brands get no way to recognise the phone
         if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) {
             WebSettingsCompat.setAlgorithmicDarkeningAllowed(web.settings, false)
         }
@@ -335,10 +337,16 @@ class MainActivity : ComponentActivity() {
             val url = request.url
             val scheme = url.scheme?.lowercase()
             if (scheme != "http" && scheme != "https") return null // data:, blob: etc. are local
-            // Our bundled files (404 if missing), anything else a hard 403: the app never touches
-            // the network, even if a future change were to add the INTERNET permission.
-            return assetLoader.shouldInterceptRequest(url) ?: errorResponse(if (isOwnOrigin(url)) 404 else 403)
+            // Our bundled files (404 if missing). The only thing that may come from the network is a picture: the
+            // preview picture of a brand's own page (web/js/official.js). Pages, scripts and data get a hard 403.
+            assetLoader.shouldInterceptRequest(url)?.let { return it }
+            if (isOwnOrigin(url)) return errorResponse(404)
+            return if (isRemotePicture(request)) null else errorResponse(403)
         }
+
+        private fun isRemotePicture(request: WebResourceRequest) =
+            !request.isForMainFrame && request.method == "GET" && request.url.scheme.equals("https", ignoreCase = true) &&
+                request.requestHeaders.entries.any { (k, v) -> k.equals("Accept", ignoreCase = true) && v.startsWith("image/") }
 
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             val url = request.url

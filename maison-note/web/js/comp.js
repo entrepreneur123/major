@@ -3,8 +3,11 @@ import { icon } from './icons.js';
 import { esc, won } from './ui.js';
 import { BRAND, CAT, SUB, STRONG, bandOf, endWord } from './engine.js';
 import { isWished, wishCount } from './store.js';
-import { TAX } from './data.js';
+import { TAX, OFFICIAL, OFF_MORE, ownPhoto, hasPhoto } from './data.js';
 import { PHOTOS, LOGOS, MORE, LOOKS } from './media.js';
+import { OFF, offOne, offSrc } from './official.js';
+
+const COLOR = new Map(TAX.color.map((c) => [c.id, c.hex]));
 
 export const altOf = (p) => `${BRAND.get(p.b).n} ${p.k} 사진`;
 /** Price text: the checked list price, or only the estimated band when we could not check it. */
@@ -13,74 +16,55 @@ const UNIT = { USD: '달러', EUR: '유로', GBP: '파운드', CAD: '캐나다�
 export const abroad = (p) => `${p.fp[0].toLocaleString('ko-KR')}${UNIT[p.fp[1]]}`;
 /** What that is in won, rounded: "약 327만원". */
 export const about = (p) => `약 ${p.p >= 1e6 ? `${Math.round(p.p / 1e4).toLocaleString('ko-KR')}만원` : `${(Math.round(p.p / 1e3) / 10).toLocaleString('ko-KR')}만원`}`;
-export const priceText = (p) => (p.end && !p.pAt ? endWord(p) : p.np ? '가격 미확인' : p.fp ? abroad(p) : p.pAt ? won(p.p) : `${bandOf(p).label}${/이하|이상/.test(bandOf(p).label) ? '' : '대'}`);
+export const priceText = (p) => (p.end && !p.pAt ? endWord(p) : p.np ? '가격 미확인' : p.fp ? about(p) : p.pAt ? won(p.p) : `${bandOf(p).label}${/이하|이상/.test(bandOf(p).label) ? '' : '대'}`);
 /** Was the price checked more than 90 days ago? pAt is "2026.12.22 확인" or "2026.01 보도" (then: end of that month). */
 export function oldPrice(p, now = Date.now()) {
   const m = /^(\d{4})\.(\d{2})(?:\.(\d{2}))?/.exec(p.pAt || '');
   return Boolean(m) && now - new Date(+m[1], m[3] ? m[2] - 1 : +m[2], m[3] ? +m[3] : 0).getTime() > 90 * 864e5;
 }
-export const priceHTML = (p) => `${p.end && !p.pAt ? `<span class="np">${endWord(p)}</span>` : p.np ? '<span class="np">가격 미확인</span>' : p.fp ? `<b>${abroad(p)}</b> <i>${about(p)}</i>` : p.pAt ? `<b>${won(p.p)}</b>` : `${esc(priceText(p))} <i>추정</i>`}${p.lim && !p.end ? ' <em class="lim">한정</em>' : ''}`;
-const COLOR = new Map(TAX.color.map((c) => [c.id, c.hex]));
+export const priceHTML = (p) => `${p.end && !p.pAt ? `<span class="np">${endWord(p)}</span>` : p.np ? '<span class="np">가격 미확인</span>' : p.fp ? `<b>${about(p)}</b> <i>${abroad(p)}</i>` : p.pAt ? `<b>${won(p.p)}</b>` : `${esc(priceText(p))} <i>추정</i>`}${p.lim && !p.end ? ' <em class="lim">한정</em>' : ''}`;
 
-// ------------------------------------------------------------------ letter plates
-// Our own picture language: the first letter of the model name, cut large and printed in the item's own colour: in a
-// high-contrast roman for classic houses, in geometric capitals for modern ones (by the brand's moods). Behind a cut-out photo it is a pale tint; for items without a free photo it is the picture.
-const GROUND = '#F4F3F1'; const STONE = '#E4DFD6';
-const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
-const MODERN = new Set(['minimal', 'officechic', 'street', 'sporty', 'gorp', 'genderless', 'avant', 'dark', 'y2k', 'art']);
-const PLAIN = new Map();
-const isPlain = (bid) => { if (!PLAIN.has(bid)) { const m = BRAND.get(bid)?.m || []; PLAIN.set(bid, m.length > 0 && m.filter((x) => MODERN.has(x)).length * 2 > m.length); } return PLAIN.get(bid); };
-const initial = (p) => (p.n.normalize('NFKD').match(/[A-Za-z0-9]/)?.[0] || BRAND.get(p.b).n.match(/[A-Za-z]/)?.[0] || 'M').toUpperCase();
-const mix = (a, b, t) => `#${[1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * t + parseInt(b.slice(i, i + 2), 16) * (1 - t)).toString(16).padStart(2, '0')).join('')}`;
-// Crops as [size, centre, baseline] in a 100 x 120 box, and which of them keep each letter readable.
-const CROPS = [[150, 50, 112], [200, 62, 150], [175, 30, 128], [215, 50, 152], [140, 66, 110], [235, 40, 170], [185, 78, 126], [170, 50, 118], [190, 42, 108], [180, 54, 108], [132, 50, 107]];
-const FIT = { A: [0, 2, 4], B: [0, 1, 2, 3, 5], C: [0, 1, 4, 6], D: [0, 7, 8], E: [0, 1, 2, 3], F: [0, 1, 2, 3], G: [0, 2, 4], H: [0, 2, 3, 5], I: [0, 4, 10], J: [0, 4, 6], K: [0, 1, 2, 3], L: [0, 7, 8, 9], M: [0, 9, 10], N: [0, 7, 9, 10], O: [0, 7, 8, 10], P: [0, 1, 2, 3, 5], Q: [0, 9, 10], R: [0, 1, 2, 3, 5], S: [0, 1, 2, 3, 5], T: [0, 4, 10], U: [7, 8, 9], V: [0, 1, 4], W: [0, 2, 10], X: [0, 1, 2, 4], Y: [0, 1, 2, 3], Z: [0, 4, 10] };
-const DIGIT = [0, 7, 9, 10];
-function plate(p, kind, behind) {
-  const c = (p.cl || [])[0]; const hex = c === 'multi' ? '#B08D57' : COLOR.get(c) || '#C9BBA2';
-  const pale = c === 'white' || c === 'clear'; const g = pale ? STONE : GROUND;
-  const ch = initial(p); const set = FIT[ch] || DIGIT;
-  const [fs, x, y] = kind === 'thumb' ? [118, 50, 101] : CROPS[set[hash(p.id) % set.length]];
-  return `<svg viewBox="0 0 100 120" preserveAspectRatio="xMidYMid slice" style="background:${g}" aria-hidden="true" focusable="false"><text x="${x}" y="${y}" font-size="${fs}" text-anchor="middle"${isPlain(p.b) ? ' class="pln"' : ''} fill="${pale ? '#FFFFFF' : behind ? mix(hex, g, 0.24) : hex}">${ch}</text></svg>`;
-}
+// ------------------------------------------------------------------ pictures
 const isCut = (id) => (PHOTOS[id]?.ch || '').includes('배경 제거'); // these files are transparent (tools/photos/alpha.py)
 /**
- * Picture of a product: its licence-checked photo (see media.js), standing on its letter plate when the photo is a
- * cut-out, or the letter plate alone. Two files per photo: 450x540 for lists and 900x1080 for the product page.
+ * The brand's own pictures of an item: [{ u: address, f: how it is shown (tools/photos/official.cjs), v: colour or angle }].
+ * They are never copied: the picture its page offers to link previews is shown from the brand's own site and leads there.
+ * Switched by OFFICIAL in data.js.
+ */
+export const officialShots = (p) => (OFFICIAL && OFF[p.id] ? [offOne(OFF[p.id]), ...(OFF_MORE[p.id] || []).map(offOne)] : []);
+/** The brand's logo on the picture ground: stands where there is no picture (yet). */
+const tileOf = (b, t) => `<span class="ptile">${bMark(b, t === 'thumb' ? 'thumb' : t === 'hero' ? 'hero' : 'tile')}</span>`;
+const offPic = (o, p, t, cls, { alt, lazy = true }) => `<span class="pl pl-${t} off ${o.f ? 'fit' : ''} ${o.f === 1 ? 'mel' : ''} ${cls}"${o.f && o.f !== 1 ? ` style="background:#${o.f}"` : ''}>${tileOf(BRAND.get(p.b), t)}<img src="${esc(offSrc(o.u, t === 'hero' ? 1100 : t === 'thumb' ? 240 : 540))}" alt="${esc(alt)}" width="300" height="360" referrerpolicy="no-referrer" ${lazy ? 'loading="lazy"' : 'fetchpriority="high"'} decoding="async" data-off></span>`;
+/**
+ * Picture of a product: a licence-checked photo (media.js; 450x540 for lists, 900x1080 for the product page), else the
+ * preview picture of the brand's page, else the brand's logo.
  * sizes: the CSS width the image takes, so the right file is chosen; tile: 'card', 'thumb' (small rows) or 'hero'.
  */
 export function pImg(p, cls = '', { sizes = '(min-width: 560px) 260px, 46vw', hero = false, tile = '' } = {}) {
   const t = tile || (hero ? 'hero' : /^\d\dpx$/.test(sizes) ? 'thumb' : 'card');
-  if (!PHOTOS[p.id]) return `<span class="pl pl-${t} ${cls}" role="img" aria-label="${esc(`${BRAND.get(p.b).n} ${p.k}, 사진 준비 중`)}">${plate(p, t, false)}</span>`;
-  const sm = `img/p/${p.id}@s.webp`; const lg = `img/p/${p.id}.webp`; const cut = isCut(p.id);
-  return `<span class="pl pl-${t} ${cut ? 'cut' : 'full'} ${cls}">${cut && t !== 'thumb' ? plate(p, t, true) : ''}<img src="${hero ? lg : sm}" srcset="${sm} 450w, ${lg} 900w" sizes="${hero ? '(min-width: 560px) 560px, 100vw' : sizes}" alt="${esc(altOf(p))}" width="300" height="360" ${hero ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async"></span>`;
+  if (!ownPhoto(p)) {
+    const o = officialShots(p)[0];
+    if (o) return offPic(o, p, t, cls, { alt: altOf(p), lazy: !hero });
+    return `<span class="pl pl-${t} ${cls}" role="img" aria-label="${esc(`${BRAND.get(p.b).n} ${p.k}, 사진 준비 중`)}">${tileOf(BRAND.get(p.b), t)}</span>`;
+  }
+  const sm = `img/p/${p.id}@s.webp`; const lg = `img/p/${p.id}.webp`;
+  return `<span class="pl pl-${t} ${isCut(p.id) ? 'cut' : 'full'} ${cls}"><img src="${hero ? lg : sm}" srcset="${sm} 450w, ${lg} 900w" sizes="${hero ? '(min-width: 560px) 560px, 100vw' : sizes}" alt="${esc(altOf(p))}" width="300" height="360" ${hero ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async"></span>`;
 }
-/** Text for a vertical line: numbers of one or two digits stand upright, longer ones and Latin words turn with the line. */
-export const vert = (s) => String(s).split(/(\d{1,2}(?![\dA-Za-z.,])|[A-Za-z\d][A-Za-z\d.,&-]*)/).map((x, i) => (i % 2 ? `<span class="${/^\d{1,2}$/.test(x) ? 'tcy' : 'rot'}">${esc(x)}</span>` : esc(x))).join('');
-// ------------------------------------------------------------------ voices
-// Which typeface sets the name of a mood or theme: plain and bold for the modern ones, the serif for the quiet and
-// classic ones, the petal-ended display face for the soft and the eccentric ones. Everything else keeps the sans.
-const FACE = new Map(Object.entries({
-  read: 'quiet oldmoney classic french preppy resort vintage western boho cashmere weave table wedding gift-parents fifties small-leather voyage',
-  bloom: 'feminine romantic ballet glam avant dark art playful guest party scent layer selfgift',
-  bold: 'street sporty gorp y2k logo newgen',
-}).flatMap(([f, ids]) => ids.split(' ').map((id) => [id, `f-${f}`])));
-export const faceOf = (id) => FACE.get(id) || 'f-sans';
-
-/**
- * Cover of a page: a tall picture running off the left edge with the title set vertically beside it.
- * The title shrinks with its length (--n), so it always ends with the picture. after: trusted markup below both.
- */
-export const cover = (p, title, { href = '', aria = '', after = '', face = 'f-sans' } = {}) => {
-  const inner = `<span class="cover-p">${p ? pImg(p, '', { hero: true }) : ''}</span><span class="cover-t ${face}" style="--n:${[...title].length}"${href ? ' aria-hidden="true"' : ''}>${href ? vert(title) : `<h2>${vert(title)}</h2>`}</span>${after}`;
-  return href ? `<a class="cover" href="${href}" aria-label="${esc(aria || title)}">${inner}</a>` : `<div class="cover">${inner}</div>`;
-};
-/** Up to n items for a photo collage: background-removed photos first (they sit cleanly on the
- *  image ground), then other photos, then letter plates; order within each group is kept. */
+/** Called once by app.js: an official picture appears when it has loaded; if it does not, the logo stays. */
+export function watchPictures(root = document) {
+  root.addEventListener('load', (e) => { if (e.target.dataset?.off !== undefined) e.target.parentElement.classList.add('ok'); }, true);
+  root.addEventListener('error', (e) => {
+    if (e.target.dataset?.off === undefined) return;
+    const box = e.target.parentElement; box.setAttribute('role', 'img'); box.setAttribute('aria-label', e.target.alt); e.target.remove();
+  }, true);
+}
+/** Head picture of a theme or guide page: three items side by side. */
+export const cover = (list) => (list.length > 2 ? `<div class="cover"><div class="covp">${list.slice(0, 3).map((p) => pImg(p, '', { sizes: '33vw' })).join('')}</div></div>` : '');
+/** Up to n items for a row of pictures: those that sit cleanly on the ground first, then other pictures, then the rest. */
 export function heroPicks(items, n = 3) {
-  const cut = (p) => isCut(p.id);
-  const has = items.filter((p) => PHOTOS[p.id]);
-  return [...has.filter(cut), ...has.filter((p) => !cut(p)), ...items.filter((p) => !PHOTOS[p.id])].slice(0, n);
+  const cut = (p) => isCut(p.id) || (!ownPhoto(p) && officialShots(p)[0]?.f);
+  const has = items.filter(hasPhoto);
+  return [...has.filter(cut), ...has.filter((p) => !cut(p)), ...items.filter((p) => !hasPhoto(p))].slice(0, n);
 }
 /** All photos of an item: [{ k: file id, v: what it shows, ...credit }], the main one first. */
 export const shots = (p) => (PHOTOS[p.id] ? [{ k: p.id, ...PHOTOS[p.id] }, ...(MORE[p.id] || [])] : []);
@@ -90,7 +74,7 @@ const creditSrc = (c) => (c.s ? `<a href="${esc(c.s)}" data-ext>${c.met ? '메�
 const creditLic = (c) => (c.u ? `<a href="${esc(c.u)}" data-ext>${esc(c.l)}</a>` : esc(c.l));
 /** One line under the photo, only when it shows another version than the item. Who took it stands in the last closed row. */
 export function photoNote(p, i = 0) {
-  const c = shots(p)[i];
+  const c = allShots(p)[i];
   return c?.n ? `<p class="credit">${esc(c.n)}</p>` : '';
 }
 /** Full credits (author, licence, source, changes) of every photo of the item. */
@@ -98,18 +82,21 @@ export const creditList = (p) => shots(p).map((c) => `<p class="credit-f">${c.v 
 /** A closed row at the bottom of a page: secondary information stays out of sight until it is asked for. */
 export const fold = (title, body, value = '') => (body ? `<details class="fold"><summary><span>${esc(title)}</span>${value ? `<em>${esc(value)}</em>` : ''}</summary><div class="fold-b">${body}</div></details>` : '');
 
-/** Letter plate for something that is not in the catalogue (a reported item we only link to the brand). */
-export const letterTile = (id, b, cls = '') => `<span class="pl pl-thumb ${cls}" aria-hidden="true">${plate({ id, n: b.n, b: b.id }, 'thumb', false)}</span>`;
+/** Logo tile for something that is not in the catalogue (a reported item we only link to the brand). */
+export const logoTile = (b, cls = '') => `<span class="pl pl-thumb ${cls}" aria-hidden="true">${tileOf(b, 'thumb')}</span>`;
 /**
- * Top of the product page: the picture and, beside it, one line of text set vertically (side: trusted markup).
- * Several photos become a swipeable row with thumbnails that name the angle or colour.
+ * Top of the product page: our own licensed photos and the brand's, as a swipeable row with small pictures that name
+ * the angle or colour. over: trusted markup laid over the picture (the way to the brand's page).
  */
-export function gallery(p, side = '', over = '') {
-  const list = shots(p);
-  if (list.length < 2) return `<div class="stage"><div class="pdp-stage">${pImg(p, '', { hero: true })}${over}</div>${side}</div>`;
+export const allShots = (p) => [...shots(p), ...officialShots(p)];
+export function gallery(p, over = '') {
+  const list = allShots(p);
+  if (list.length < 2) return `<div class="pdp-stage">${pImg(p, '', { hero: true })}${over}</div>`;
   const alt = (c, i) => `${altOf(p)} ${i + 1}/${list.length}${c.v ? `, ${c.v}` : ''}`;
-  return `<div class="stage"><div class="pdp-stage many"><div class="gtrack" data-gt tabindex="0" role="group" aria-label="상품 사진 ${list.length}장">${list.map((c, i) => `<span class="pl pl-hero ${(c.ch || '').includes('배경 제거') ? 'cut' : 'full'}">${i || !isCut(p.id) ? '' : plate(p, 'hero', true)}<img src="img/p/${c.k}.webp" alt="${esc(alt(c, i))}" width="300" height="360" ${i ? 'loading="lazy"' : 'fetchpriority="high"'} decoding="async"></span>`).join('')}</div><span class="gcount" data-gc>1/${list.length}</span>${over}</div>${side}</div>
-    <div class="gthumbs" data-gn>${list.map((c, i) => `<button class="${i ? '' : 'on'}" data-gi="${i}" aria-label="${esc(c.v || `사진 ${i + 1}`)} 보기"><img src="img/p/${c.k}@s.webp" alt="" width="56" height="67" loading="lazy" decoding="async"><span>${esc(c.v || `사진 ${i + 1}`)}</span></button>`).join('')}</div>`;
+  const pic = (c, i, t) => (c.u && !c.k ? offPic(c, p, t, '', { alt: t === 'hero' ? alt(c, i) : '', lazy: i > 0 || t !== 'hero' })
+    : `<span class="pl pl-${t} ${(c.ch || '').includes('배경 제거') ? 'cut' : 'full'}"><img src="img/p/${c.k}${t === 'hero' ? '' : '@s'}.webp" alt="${t === 'hero' ? esc(alt(c, i)) : ''}" width="300" height="360" ${i || t !== 'hero' ? 'loading="lazy"' : 'fetchpriority="high"'} decoding="async"></span>`);
+  return `<div class="pdp-stage many"><div class="gtrack" data-gt tabindex="0" role="group" aria-label="상품 사진 ${list.length}장">${list.map((c, i) => pic(c, i, 'hero')).join('')}</div><span class="gcount" data-gc>1/${list.length}</span>${over}</div>
+    <div class="gthumbs" data-gn>${list.map((c, i) => `<button class="${i ? '' : 'on'}" data-gi="${i}" aria-label="${esc(c.v || `사진 ${i + 1}`)} 보기">${pic(c, i, 'thumb')}<span>${esc(c.v || `사진 ${i + 1}`)}</span></button>`).join('')}</div>`;
 }
 export function mountGallery(root, p) {
   const track = root.querySelector('[data-gt]');
@@ -146,16 +133,14 @@ export function lookRow(list) {
 // Brand logotypes. Logos differ wildly in proportion (BVLGARI vs. the Rolex crown), so each is
 // sized for equal visual area (h = sqrt(area / aspect)), then clamped to the slot.
 const MARK = {
-  card: { area: 1150, minH: 9, maxH: 17, maxW: 118 },
-  row: { area: 800, minH: 8, maxH: 15, maxW: 104 },
-  bar: { area: 1500, minH: 11, maxH: 20, maxW: 150 },
+  tile: { area: 2300, minH: 12, maxH: 42, maxW: 104 },
   list: { area: 2300, minH: 12, maxH: 28, maxW: 176 },
   pdp: { area: 2000, minH: 12, maxH: 26, maxW: 170 },
-  hero: { area: 8200, minH: 26, maxH: 72, maxW: 250 },
+  hero: { area: 5200, minH: 20, maxH: 60, maxW: 220 },
   thumb: { area: 480, minH: 6, maxH: 22, maxW: 46 },
   wall: { area: 1750, minH: 11, maxH: 34, maxW: 92 },
 };
-export function bMark(b, size = 'card') {
+export function bMark(b, size = 'tile') {
   const L = LOGOS[b.id];
   if (!L) { // no free logo file: plain name (in small tiles sized so the longest word stays whole)
     const long = size === 'thumb' ? Math.max(...b.n.split(/[\s-]+/).map((w) => w.length)) : 0;
@@ -163,7 +148,7 @@ export function bMark(b, size = 'card') {
   }
   const full = size === 'hero' || !L.wm;
   const ar = full ? L.ar : L.arw;
-  const S = MARK[size] || MARK.card;
+  const S = MARK[size];
   let h = Math.min(S.maxH, Math.max(S.minH, Math.sqrt(S.area / ar)));
   let w = h * ar;
   if (w > S.maxW) { w = S.maxW; h = w / ar; }
@@ -174,8 +159,6 @@ export function bMark(b, size = 'card') {
 const famous = (b) => { const x = STRONG.get(b.id)?.[0]; return x ? { c: CAT.get(x.c).label, t: x.items.slice(0, 2).map((i) => i.t).join(', ') } : { c: '', t: '' }; };
 /** A brand in a list: logo and Korean name side by side, its famous pieces below, its field at the far right. */
 export const brandRow = (b) => { const f = famous(b); return `<a class="brow" href="#/b/${b.id}"><span class="nm">${bMark(b, 'list')}<span class="ko">${esc(b.k)}</span></span><span class="r">${esc(f.c)}</span>${f.t ? `<span class="fa">${esc(f.t)}</span>` : ''}</a>`; };
-/** The same in one line, under a logo: "샤넬 가방". */
-export const brandSide = (b) => `<span class="r">${esc(b.k)} <em>${esc(famous(b).c)}</em></span>`;
 
 export const WORDMARK = '<img class="wm-img" src="img/mark/wordmark.svg" alt="MAISON NOTE" decoding="async">';
 /** titleHtml: trusted markup (a brand logo) shown instead of the text title. */
@@ -188,9 +171,9 @@ export function topbar({ back = false, title = '', caps = false, home = false, r
 /** The screens that belong to the home tab, one tap apart. */
 export const HOME_TABS = [['home', '추천', '#/'], ['trend', '트렌드', '#/trend'], ['price', '가격', '#/price'], ['archive', '아카이브', '#/archive'], ['themes', '테마', '#/themes']];
 export const homeNav = (on) => `<nav class="hnav" aria-label="홈 메뉴">${HOME_TABS.map(([id, l, h]) => `<a href="${h}" data-tab="${id}" class="${id === on ? 'on' : ''}"${id === on ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>`;
-/** Right side of the top bar: two words, search and the wish list (with its count). */
-export const wishLink = () => { const n = wishCount(); return `<a class="tl" href="#/wish" data-wishlink aria-label="위시리스트${n ? `, ${n}개` : ''}">위시${n ? `<i class="dot">${n > 99 ? '99+' : n}</i>` : ''}</a>`; };
-export const searchBtn = ({ wish = true } = {}) => `<a class="tl" href="#/search">검색</a>${wish ? wishLink() : ''}`;
+/** Right side of the top bar: search and the wish list (with its count). */
+export const wishLink = () => { const n = wishCount(); return `<a class="icon-btn" href="#/wish" data-wishlink aria-label="위시리스트${n ? `, ${n}개` : ''}">${icon('heart')}${n ? `<i class="dot">${n > 99 ? '99+' : n}</i>` : ''}</a>`; };
+export const searchBtn = ({ wish = true } = {}) => `<a class="icon-btn" href="#/search" aria-label="검색">${icon('search')}</a>${wish ? wishLink() : ''}`;
 
 export const wishLabel = (p, on) => `${p.k} 위시리스트${on ? '에서 빼기' : '에 담기'}`;
 export function wishBtn(p, cls = 'wish') {
@@ -198,16 +181,18 @@ export function wishBtn(p, cls = 'wish') {
   return `<button class="${cls} ${on ? 'on' : ''}" data-wish="${esc(p.id)}" aria-pressed="${on}" aria-label="${esc(wishLabel(p, on))}">${icon('heart')}</button>`;
 }
 
-/** own: on the brand's own page the kind of item stands where the logo would repeat. */
+/** The colours an item comes in, as small dots; one colour alone says nothing. */
+const dots = (p) => ((p.cl || []).length > 1 ? `<div class="dots" role="img" aria-label="색상 ${p.cl.length}가지">${p.cl.slice(0, 5).map((x) => `<i class="cd c-${x}" style="--c:${COLOR.get(x) || '#fff'}"></i>`).join('')}${p.cl.length > 5 ? `+${p.cl.length - 5}` : ''}</div>` : '');
+/** own: on the brand's own page the kind of item stands where the brand would repeat. */
 export function card(p, { rank, note = '', wish = true, own = false } = {}) {
   return `<div class="card"><a href="#/p/${esc(p.id)}">
     <div class="ph">${pImg(p)}${rank ? `<span class="rankbadge">${rank}</span>` : ''}</div>
-    <div class="info">${own ? `<div class="ty">${esc(SUB.get(p.s)?.label ?? '')}</div>` : `<div class="brand">${bMark(BRAND.get(p.b), 'card')}</div>`}<div class="name">${esc(p.k)}</div><div class="price">${priceHTML(p)}</div>${note ? `<div class="lv">${esc(note)}</div>` : ''}</div>
-  </a>${wish ? wishBtn(p) : ''}</div>`;
+    <div class="info">${own ? `<div class="ty">${esc(SUB.get(p.s)?.label ?? '')}</div>` : `<div class="brand">${esc(BRAND.get(p.b).k)}</div>`}<div class="name">${esc(p.k)}</div><div class="price">${priceHTML(p)}</div>${note ? `<div class="lv">${esc(note)}</div>` : dots(p)}</div>
+  </a>${wish ? `<div class="wb">${wishBtn(p)}</div>` : ''}</div>`;
 }
 /** Dense row for the list view: small picture, brand, name and price. */
 export function listRow(p) {
-  return `<div class="lrow"><a href="#/p/${esc(p.id)}">${pImg(p, '', { sizes: '84px', tile: 'thumb' })}<div class="li"><div class="b">${bMark(BRAND.get(p.b), 'row')}</div><div class="n">${esc(p.k)}</div><div class="price">${priceHTML(p)}</div></div></a>${wishBtn(p)}</div>`;
+  return `<div class="lrow"><a href="#/p/${esc(p.id)}">${pImg(p, '', { sizes: '84px', tile: 'thumb' })}<div class="li"><div class="b">${esc(BRAND.get(p.b).k)}</div><div class="n">${esc(p.k)}</div><div class="price">${priceHTML(p)}</div></div></a>${wishBtn(p)}</div>`;
 }
 
 // ------------------------------------------------------------------ long lists
@@ -256,13 +241,13 @@ export function regrow(root, counts) {
 
 export const rail = (list, opts = {}) => `<div class="rail">${list.map((p) => card(p, { wish: false, note: opts.note ? opts.note(p) : '' })).join('')}</div>`;
 
-export function secHead(title, { sub = '', more = '', moreLabel = '전체' } = {}) {
-  return `<div class="sec-head"><div><h2 class="h2">${esc(title)}</h2>${sub ? `<div class="meta sub">${esc(sub)}</div>` : ''}</div>${more ? `<a class="more" href="${esc(more)}">${esc(moreLabel)}</a>` : ''}</div>`;
+export function secHead(title, { sub = '', more = '', moreLabel = '전체보기' } = {}) {
+  return `<div class="sec-head"><div><h2 class="h2">${esc(title)}</h2>${sub ? `<div class="meta sub">${esc(sub)}</div>` : ''}</div>${more ? `<a class="more" href="${esc(more)}">${esc(moreLabel)}${icon('right')}</a>` : ''}</div>`;
 }
 
 export function indexRow(x) {
   const p = x.p; const b = BRAND.get(p.b);
-  return `<a class="irow" href="#/p/${esc(p.id)}"><div class="rk">${x.rank}</div>${pImg(p, '', { sizes: '64px' })}<div><div class="b">${bMark(b, 'row')}</div><div class="n">${esc(p.k)}</div><div class="pr">${priceHTML(p)}</div></div></a>`;
+  return `<a class="irow" href="#/p/${esc(p.id)}"><div class="rk">${x.rank}</div>${pImg(p, '', { sizes: '64px' })}<div><div class="b">${esc(b.k)}</div><div class="n">${esc(p.k)}</div><div class="pr">${priceHTML(p)}</div></div></a>`;
 }
 
 

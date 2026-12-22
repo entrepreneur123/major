@@ -31,7 +31,7 @@ export default function archive(ctx) {
     return lead + [...by].sort((x, y) => y[0] - x[0]).map(([d, l]) => {
       l.sort((x, y) => hasPhoto(y) - hasPhoto(x) || (y.y || 0) - (x.y || 0) || y.es - x.es);
       const show = open.has(d) ? l : l.slice(0, FIRST);
-      return `<section class="era"><h2>${d ? `<b>${d}</b><small>년대</small>` : '<small>나온 해 미확인</small>'}<span>${l.length}</span></h2><div><div class="grid">${show.map((p) => card(p, { note: archiveNote(p) })).join('')}</div>${l.length > show.length ? `<p class="allp"><button class="btn ghost" data-open="${d}">${l.length}개 모두 보기</button></p>` : ''}</div></section>`;
+      return `<section class="era"><h2>${d ? `${d}년대` : '나온 해 미확인'}<span>${l.length}</span></h2><div><div class="grid">${show.map((p) => card(p, { note: archiveNote(p) })).join('')}</div>${l.length > show.length ? `<p class="allp"><button class="btn ghost" data-open="${d}">${l.length}개 모두 보기</button></p>` : ''}</div></section>`;
     }).join('');
   };
   const html = `${topbar({ home: true, right: searchBtn() })}${homeNav('archive')}

@@ -38,6 +38,10 @@ BUILD_TOOLS="${BUILD_TOOLS%/}"
 if grep -q "^export const DEMO = true;" "$WEB_DIR/js/data.js" && ! grep -q 'versionName = ".*-proto"' "$ANDROID_DIR/app/build.gradle.kts"; then
   die "web/js/data.js has DEMO = true, but versionName is not a -proto version: set DEMO = false for a store release."
 fi
+# Preview pictures from the brands' sites: whether a store release may show them is the owner's decision (docs/legal_notes.md).
+if grep -q "^export const OFFICIAL = true;" "$WEB_DIR/js/data.js" && ! grep -q 'versionName = ".*-proto"' "$ANDROID_DIR/app/build.gradle.kts" && [[ "${ALLOW_OFFICIAL:-0}" != "1" ]]; then
+  die "web/js/data.js has OFFICIAL = true: decide on the brands' preview pictures first (docs/legal_notes.md), then set it to false or build with ALLOW_OFFICIAL=1."
+fi
 
 # --- Gradle ------------------------------------------------------------------------------------
 TASKS=(clean :app:assembleDebug :app:assembleRelease :app:bundleRelease)
@@ -81,8 +85,8 @@ step "Verify: manifest (release APK)"
 BADGING="$("$BUILD_TOOLS/aapt2" dump badging "$DIST/MaisonNote-release.apk")"
 echo "$BADGING" | grep -E "^(package:|minSdkVersion|sdkVersion|targetSdkVersion|uses-permission|application-label:)"
 PERMS="$(echo "$BADGING" | grep -E "^uses-permission:" | sed -E "s/.*name='([^']+)'.*/\1/" | sort -u)"
-# The compat lib adds a signature-protected, app-private receiver permission; only VIBRATE is a real ask.
-UNEXPECTED="$(echo "$PERMS" | grep -vE '^(android\.permission\.VIBRATE|com\.maisonnote\.app\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION)$' || true)"
+# The compat lib adds a signature-protected, app-private receiver permission; VIBRATE and INTERNET (pictures only) are the real asks.
+UNEXPECTED="$(echo "$PERMS" | grep -vE '^(android\.permission\.VIBRATE|android\.permission\.INTERNET|com\.maisonnote\.app\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION)$' || true)"
 [[ -z "$UNEXPECTED" ]] || die "unexpected permissions in release APK: $UNEXPECTED"
 
 step "Verify: bundled web app"

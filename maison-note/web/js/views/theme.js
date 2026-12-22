@@ -1,7 +1,7 @@
 // One curated theme: the rule behind it, and its items.
 import { THEMES } from '../data.js';
-import { themeProducts, filterFrom, serializeFilter } from '../engine.js';
-import { topbar, searchBtn, heroPicks, grid, empty, footer, cover, faceOf } from '../comp.js';
+import { themeProducts, filterFrom, serializeFilter, showcase } from '../engine.js';
+import { topbar, searchBtn, heroPicks, grid, empty, footer, cover } from '../comp.js';
 import { esc } from '../ui.js';
 
 export default function theme(ctx) {
@@ -12,8 +12,8 @@ export default function theme(ctx) {
   const html = `
 ${topbar({ back: true, title: '테마', right: searchBtn() })}
 <header class="thead">
-  ${cover(heroPicks(items, 1)[0], t.ko, { face: faceOf(t.id) })}
-  <div class="ghead"><p class="lead">${esc(t.desc)}</p></div>
+  ${cover(heroPicks(showcase(items, 8, { perBrand: 1, photo: 40, seed: t.id }), 3))}
+  <div class="ghead"><h2 class="h1">${esc(t.ko)}</h2><p>${esc(t.desc)}</p></div>
 </header>
 ${items.length ? grid(items) : empty('이 테마에 해당하는 상품이 아직 없어요.')}
 <div class="pad gend">${items.length ? `<a class="btn ghost block" href="#/shop?${serializeFilter(f)}">필터로 찾기</a>` : ''}</div>

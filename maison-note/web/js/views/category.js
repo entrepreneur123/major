@@ -1,10 +1,10 @@
 // Category browser: every classification on one screen. The left rail picks what to browse by
 // (product categories, then age, mood, occasion, price ...), the right pane lists its options
 // with the number of items. State lives in ?v=.
-import { TAX, THEMES } from '../data.js';
-import { CAT, SUB_COUNT, FAME, facets, emptyFilter, filterFrom, shopLink, BRAND, themeProducts } from '../engine.js';
+import { TAX, THEMES, PRODUCTS } from '../data.js';
+import { CAT, SUB_COUNT, FAME, facets, emptyFilter, filterFrom, shopLink, BRAND, themeProducts, sortProducts } from '../engine.js';
 import { TREND } from '../editorial.js';
-import { topbar, searchBtn, bMark } from '../comp.js';
+import { topbar, searchBtn, bMark, pImg, heroPicks } from '../comp.js';
 import { ro } from '../grade.js';
 import { esc, haptic } from '../ui.js';
 
@@ -17,6 +17,10 @@ const VIEWS = new Set([...TAX.cat.map((c) => c.id), ...EXTRA.map(([id]) => id)])
 const n = (m, id) => m.get(id) || 0;
 const row = (href, text, count) => `<a class="crow" href="${href}"><span class="t">${esc(text)}</span><span class="n">${count}</span></a>`;
 const swatch = (o) => `<i class="swd" style="${o.hex === 'multi' ? 'background:conic-gradient(#A3262A,#C9A764,#41594A,#2F3D56,#E3C1B9,#A3262A)' : `background:${o.hex}`}"></i>`;
+/** One item stands for each kind: its best known one with a picture. */
+const FACE = new Map();
+const faceOf = (sid) => { if (!FACE.has(sid)) FACE.set(sid, heroPicks(sortProducts(PRODUCTS.filter((p) => p.s === sid && !p.end), 'editor').slice(0, 6), 1)[0]); return FACE.get(sid); };
+const tiles = (subs) => `<div class="ctiles">${subs.map((s) => { const p = faceOf(s.id); return `<a href="#/type/${s.id}">${p ? pImg(p, '', { sizes: '90px', tile: 'thumb' }) : '<span class="pl"></span>'}<span>${esc(s.label)}</span></a>`; }).join('')}</div>`;
 const block = (title, body) => `<section class="cblock">${title ? `<h3>${esc(title)}</h3>` : ''}${body}</section>`;
 
 function pane(v) {
@@ -28,9 +32,9 @@ function pane(v) {
     const fame = [...FAME.entries()].filter(([sid]) => cat.subs.some((s) => s.id === sid)).flatMap(([, list]) => list.map((x) => x.b.id));
     const top = [...new Set(fame)].map((id) => ({ b: BRAND.get(id), n: f.counts.br.get(id) || 0 })).sort((x, y) => y.n - x.n).slice(0, 8);
     const det = TAX.detail.filter((d) => d.cat === v && n(f.counts.z, d.id));
-    return `<a class="call" href="#/shop?c=${v}">${esc(cat.label)} 전체</a>
+    return `<a class="call" href="#/shop?c=${v}">${esc(cat.label)} 전체보기</a>
       <div class="cg3">${[['W', '여성'], ['M', '남성'], ['U', '공용']].map(([g, l]) => `<a href="#/shop?c=${v}&g=${g}">${l}</a>`).join('')}</div>
-      ${cat.groups.map((g) => ({ g, subs: g.subs.filter((s) => SUB_COUNT.get(s.id)) })).filter((x) => x.subs.length).map(({ g, subs }) => block(g.label, subs.map((s) => row(`#/type/${s.id}`, s.label, SUB_COUNT.get(s.id))).join(''))).join('')}
+      ${cat.groups.map((g) => ({ g, subs: g.subs.filter((s) => SUB_COUNT.get(s.id)) })).filter((x) => x.subs.length).map(({ g, subs }) => block(g.label, tiles(subs))).join('')}
       ${det.length ? block(TAX.detailName.find((d) => d.id === v)?.label || '세부', det.map((d) => row(`#/shop?c=${v}&z=${d.id}`, d.label, n(f.counts.z, d.id))).join('')) : ''}
       ${top.length ? block(`${cat.label}${ro(cat.label)} 알려진 브랜드`, `<div class="wall sm">${top.map((x) => `<a href="#/b/${x.b.id}" aria-label="${esc(x.b.n)}">${bMark(x.b, 'wall')}</a>`).join('')}</div>`) : ''}
       ${block('예산', TAX.price.filter((p) => n(f.counts.pr, p.id)).map((p) => row(`#/shop?c=${v}&pr=${p.id}`, p.label, n(f.counts.pr, p.id))).join(''))}`;

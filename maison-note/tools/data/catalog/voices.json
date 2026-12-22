@@ -1347,6 +1347,16 @@
 "u": "https://fifthwrist.com/cartier-tank-must-review/",
 "d": "2021"
 }
+],
+"c": [
+[
+"실버",
+"silver"
+],
+[
+"블랙",
+"black"
+]
 ]
 },
 "rolex-submariner": {
@@ -1373,6 +1383,12 @@
 "u": "https://fratellowatches.com/opinion-on-the-new-submariner-from-a-sub-owner",
 "d": "2020-09"
 }
+],
+"c": [
+[
+"블랙",
+"black"
+]
 ]
 },
 "cartier-panthere-de-cartier": {
@@ -1401,6 +1417,12 @@
 "p": "Sher She Goes",
 "u": "https://shershegoes.com/?p=38457"
 }
+],
+"c": [
+[
+"실버",
+"silver"
+]
 ]
 },
 "rolex-datejust-36": {
@@ -1433,6 +1455,28 @@
 "p": "Time+Tide",
 "u": "https://timeandtidewatches.com/in-depth-twenty-four-months-with-a-rolex-datejust/"
 }
+],
+"c": [
+[
+"실버",
+"silver"
+],
+[
+"민트 그린",
+"green"
+],
+[
+"브라이트 블루",
+"blue"
+],
+[
+"샴페인",
+"gold"
+],
+[
+"브라이트 블랙",
+"black"
+]
 ]
 },
 "rolex-cosmograph-daytona": {
@@ -1465,6 +1509,16 @@
 "p": "Teddy Baldassarre",
 "u": "https://teddybaldassarre.com/en-int/blogs/watches/owner-s-review-one-year-later-with-the-rolex-daytona-126500"
 }
+],
+"c": [
+[
+"화이트",
+"white"
+],
+[
+"블랙",
+"black"
+]
 ]
 },
 "rolex-gmt-master-ii": {
@@ -1493,6 +1547,12 @@
 "p": "Wristreview",
 "u": "https://wristreview.com/long-term-review-rolex-gmt-master-ii-126710blnr-watch/"
 }
+],
+"c": [
+[
+"블랙",
+"black"
+]
 ]
 },
 "omega-speedmaster-professional": {
@@ -1525,6 +1585,16 @@
 "p": "Two Broke Watch Snobs",
 "u": "https://twobrokewatchsnobs.com/omega-speedmaster-3861-review/"
 }
+],
+"c": [
+[
+"블랙",
+"black"
+],
+[
+"화이트",
+"white"
+]
 ]
 },
 "omega-seamaster-diver-chrono": {
@@ -1553,6 +1623,24 @@
 "p": "Gear Patrol",
 "u": "https://www.gearpatrol.com/watches/a44197436/omega-seamaster-diver-300m/"
 }
+],
+"c": [
+[
+"블랙",
+"black"
+],
+[
+"블루",
+"blue"
+],
+[
+"화이트",
+"white"
+],
+[
+"그린",
+"green"
+]
 ]
 },
 "omega-aqua-terra-41": {
@@ -1577,6 +1665,24 @@
 "p": "Gear Patrol",
 "u": "https://www.gearpatrol.com/watches/omega-aqua-terra-best-everyday-watch/"
 }
+],
+"c": [
+[
+"블랙",
+"black"
+],
+[
+"블루",
+"blue"
+],
+[
+"실버",
+"silver"
+],
+[
+"그린",
+"green"
+]
 ]
 },
 "rolex-land-dweller-40": {
@@ -1605,6 +1711,16 @@
 "p": "Fratello",
 "u": "https://www.fratellowatches.com/hands-on-with-a-trio-of-rolex-land-dweller-models/"
 }
+],
+"c": [
+[
+"인텐스 화이트",
+"white"
+],
+[
+"아이스 블루",
+"sky"
+]
 ]
 },
 "rolex-day-date-40": {
@@ -1642,6 +1758,32 @@
 "p": "aBlogtoWatch",
 "u": "https://ablogtowatch.com/rolex-day-date-40-president-watch-review/2"
 }
+],
+"c": [
+[
+"그린 어벤추린",
+"green"
+],
+[
+"화이트",
+"white"
+],
+[
+"슬레이트 옴브레",
+"grey"
+],
+[
+"아이스 블루",
+"sky"
+],
+[
+"올리브 그린",
+"khaki"
+],
+[
+"그린 옴브레",
+"green"
+]
 ]
 },
 "jlc-reverso-classic-small-seconds": {
@@ -1672,6 +1814,12 @@
 "u": "https://www.fratellowatches.com/steel-jaeger-lecoultre-classic-monoface-small-seconds/",
 "d": "2025"
 }
+],
+"c": [
+[
+"실버",
+"silver"
+]
 ]
 },
 "patek-calatrava": {
@@ -1705,6 +1853,16 @@
 "p": "Deployant",
 "u": "https://deployant.com/review-patek-philippe-ref-6119-a-new-reference-for-the-entry-level-luxury-dress-watch/"
 }
+],
+"c": [
+[
+"차콜 그레이",
+"grey"
+],
+[
+"실버",
+"silver"
+]
 ]
 },
 "iwc-portugieser-chronograph": {
@@ -1729,6 +1887,20 @@
 "p": "Time+Tide",
 "u": "https://timeandtidewatches.com/hands-on-the-new-iwc-portugeiser-chronograph-iw371620-is-a-near-perfect-warm-weather-watch/"
 }
+],
+"c": [
+[
+"실버",
+"silver"
+],
+[
+"블루",
+"blue"
+],
+[
+"화이트",
+"white"
+]
 ]
 },
 "tag-heuer-monaco": {
@@ -1750,6 +1922,16 @@
 "u": "https://www.fratellowatches.com/hands-on-tag-heuer-monaco-in-titanium/",
 "d": "2026"
 }
+],
+"c": [
+[
+"블루",
+"blue"
+],
+[
+"그린",
+"green"
+]
 ]
 },
 "tag-heuer-carrera-chronograph-sport-42": {
@@ -1775,6 +1957,20 @@
 "u": "https://www.ablogtowatch.com/hands-on-debut-the-tag-heuer-carrera-chronograph-sport-watch-is-now-sharper-smaller-and-more-refined/",
 "d": "2026"
 }
+],
+"c": [
+[
+"블랙",
+"black"
+],
+[
+"블루",
+"blue"
+],
+[
+"틸 그린",
+"green"
+]
 ]
 },
 "tudor-ranger-36": {
@@ -1805,6 +2001,16 @@
 "u": "https://monochrome-watches.com/tudor-ranger-36mm-dune-white-dial-review-price/",
 "d": "2025"
 }
+],
+"c": [
+[
+"듄 화이트(베이지)",
+"beige"
+],
+[
+"블랙",
+"black"
+]
 ]
 },
 "grand-seiko-sbga211": {
@@ -1837,6 +2043,12 @@
 "p": "Worn & Wound",
 "u": "https://wornandwound.com/review/review-the-grand-seiko-sbga211-snowflake/"
 }
+],
+"c": [
+[
+"스노우 화이트",
+"white"
+]
 ]
 },
 "grand-seiko-sbgw231": {
@@ -1870,6 +2082,12 @@
 "u": "https://monochrome-watches.com/grand-seiko-elegance-manual-sbgw301-ivory-cream-dial-hand-wound-calibre-9s64-specs-price",
 "d": "2023"
 }
+],
+"c": [
+[
+"오프화이트",
+"white"
+]
 ]
 },
 "breitling-navitimer": {
@@ -1898,6 +2116,32 @@
 "p": "HiConsumption",
 "u": "https://hiconsumption.com/watches/breitling-navitimer-b01-chronograph-43-watch-review/"
 }
+],
+"c": [
+[
+"블랙",
+"black"
+],
+[
+"블루",
+"blue"
+],
+[
+"실버",
+"silver"
+],
+[
+"아이스 블루",
+"sky"
+],
+[
+"민트 그린",
+"green"
+],
+[
+"코퍼",
+"brown"
+]
 ]
 },
 "bulgari-octo-finissimo-37": {
@@ -1932,6 +2176,12 @@
 "u": "https://oracleoftime.com/bulgari-octo-finissimo-automatic-37mm-watch-review/",
 "d": "2026"
 }
+],
+"c": [
+[
+"티타늄 그레이",
+"grey"
+]
 ]
 },
 "tudor-pelagos": {
@@ -1956,6 +2206,16 @@
 "p": "Time+Tide",
 "u": "https://timeandtidewatches.com/?p=11799"
 }
+],
+"c": [
+[
+"블랙",
+"black"
+],
+[
+"블루",
+"blue"
+]
 ]
 },
 "breitling-superocean-36": {
@@ -1985,6 +2245,20 @@
 "u": "https://ablogtowatch.com/hands-on-breitling-superocean-36mm-watch",
 "d": "2022"
 }
+],
+"c": [
+[
+"오렌지",
+"orange"
+],
+[
+"터키옥",
+"sky"
+],
+[
+"화이트",
+"white"
+]
 ]
 },
 "patek-cubitus-7128": {
@@ -2014,6 +2288,16 @@
 "u": "https://watchesbysjx.com/2025/07/patek-philippe-cubitus-7128-1g-review.html",
 "d": "2025-07"
 }
+],
+"c": [
+[
+"선버스트 브라운",
+"brown"
+],
+[
+"블루 그레이",
+"blue"
+]
 ]
 },
 "tag-heuer-monaco-evergraph": {
@@ -2048,6 +2332,16 @@
 "u": "https://www.watchadvice.com.au/?p=71072",
 "d": "2026"
 }
+],
+"c": [
+[
+"블루",
+"blue"
+],
+[
+"블랙",
+"black"
+]
 ]
 },
 "iwc-ingenieur-35": {
@@ -2061,12 +2355,45 @@
 0
 ]
 ],
+"b": [
+[
+"42시간으로 짧은 편인 파워리저브",
+1
+],
+[
+"나비형 클래스프는 취향을 탐",
+1
+]
+],
 "s": [
 {
 "p": "Monochrome",
 "u": "https://monochrome-watches.com/iwc-ingenieur-automatic-35-hands-on-review-specs-price/",
 "d": "2025"
+},
+{
+"p": "Fratello",
+"u": "https://www.fratellowatches.com/one-week-with-the-iwc-ingenieur-automatic-35/",
+"d": "2025"
 }
+],
+"c": [
+[
+"실버",
+"silver"
+],
+[
+"풀(청록)",
+"sky"
+],
+[
+"블랙",
+"black"
+],
+[
+"골드",
+"gold"
+]
 ]
 },
 "chanel-ballet-flats": {
@@ -2517,6 +2844,795 @@
 "데저트 베이지",
 "beige"
 ]
+]
+},
+"chanel-les-exclusifs-1957": {
+"g": [
+[
+"살에 밀착되는 은은한 머스크 향",
+0
+],
+[
+"부드러우면서 오래 남는다는 평",
+1
+]
+],
+"b": [
+[
+"존재감을 드러내기엔 약한 편",
+0
+]
+],
+"s": [
+{
+"p": "Now Smell This",
+"u": "https://nstperfume.com/2019/08/26/chanel-1957-fragrance-review/",
+"d": "2019-08"
+},
+{
+"p": "CaFleureBon",
+"u": "https://cafleurebon.com/les-exclusifs-de-chanel-1957-review-olivier-polge-tribute-to-musk/",
+"d": "2019-03"
+}
+]
+},
+"chanel-no5-edp": {
+"g": [
+[
+"비누처럼 깨끗한 알데하이드와 꽃향",
+0
+],
+[
+"잔향이 길게 남는다는 평",
+0
+],
+[
+"클래식한 여성적 플로럴이라는 평",
+1
+]
+],
+"b": [
+[
+"알데하이드가 코를 찌를 만큼 강함",
+0
+]
+],
+"s": [
+{
+"p": "Woman & Home",
+"u": "https://www.womanandhome.com/beauty/best-chanel-perfumes/"
+},
+{
+"p": "Marie Claire",
+"u": "https://www.marieclaire.com/beauty/best-french-fragrance-brands/"
+}
+]
+},
+"nina-ricci-lair-du-temps-edt": {
+"g": [
+[
+"요즘 드문 카네이션 중심의 꽃향",
+0
+],
+[
+"비누 향처럼 깨끗한 고전 플로럴",
+1
+]
+],
+"b": [
+[
+"EDT는 하루 두어 번 덧뿌려야 함",
+0
+],
+[
+"요즘 감각엔 옛스럽다는 평",
+1
+]
+],
+"s": [
+{
+"p": "Undina’s Looking Glass",
+"u": "https://undina.com/2026/04/21/lair-du-temps-nina-ricci-review/",
+"d": "2026-04"
+},
+{
+"p": "Now Smell This",
+"u": "https://nstperfume.com/2017/05/22/nina-ricci-lair-du-temps-fragrance-review/",
+"d": "2017-05"
+}
+]
+},
+"prada-paradoxe-edp": {
+"g": [
+[
+"따뜻하고 달콤한 꽃향이 여성스러움",
+0
+],
+[
+"오래가고 칭찬을 듣는다는 후기",
+0
+],
+[
+"리필해 쓸 수 있어 편함",
+0
+]
+],
+"b": [
+[
+"향이 금방 옅어진다는 후기도 있음",
+0
+]
+],
+"s": [
+{
+"p": "lookfantastic 구매 후기",
+"u": "https://www.lookfantastic.com/p/prada-paradoxe-eau-de-parfum-50ml/13765257/",
+"d": "2026-12"
+}
+],
+"r": [
+4.8,
+8316,
+"lookfantastic",
+"https://www.lookfantastic.com/p/prada-paradoxe-eau-de-parfum-50ml/13765257/"
+]
+},
+"diptyque-baies-candle": {
+"g": [
+[
+"베리와 장미의 달콤하고 세련된 향",
+0
+],
+[
+"어떤 공간이든 분위기가 살아남",
+0
+]
+],
+"b": [
+[
+"침실에는 향이 셀 수 있음",
+1
+]
+],
+"s": [
+{
+"p": "Marie Claire",
+"u": "https://www.marieclaire.com/beauty/best-diptyque-candles/"
+},
+{
+"p": "Woman & Home",
+"u": "https://www.womanandhome.com/homes/best-diptyque-candles/"
+}
+],
+"r": [
+4.7,
+317,
+"MECCA",
+"https://www.mecca.com/en-au/diptyque/baies-candle-V-082903/"
+]
+},
+"creed-aventus": {
+"g": [
+[
+"과일 향과 스모키함이 함께 남",
+0
+],
+[
+"뿌린 뒤 시간이 갈수록 변하는 향",
+0
+]
+],
+"b": [
+[
+"남성 향수 중에서도 매우 비싼 편",
+0
+]
+],
+"s": [
+{
+"p": "Gear Patrol",
+"u": "https://www.gearpatrol.com/grooming/creed-aventus-explained/",
+"d": "2024-04"
+}
+],
+"r": [
+4.4,
+553,
+"John Lewis",
+"https://www.johnlewis.com/creed-aventus-eau-de-parfum/p3241426"
+]
+},
+"mfk-baccarat-rouge-540-edp": {
+"g": [
+[
+"따뜻하고 달콤한 독특한 향",
+0
+],
+[
+"하루 종일 남는 지속력",
+1
+],
+[
+"칭찬을 자주 듣는다는 평",
+1
+]
+],
+"b": [
+[
+"시간이 갈수록 단 향이 진해짐",
+0
+],
+[
+"가격 부담이 큰 편",
+1
+]
+],
+"s": [
+{
+"p": "Who What Wear",
+"u": "https://www.whowhatwear.com/uk/maison-francis-kurkdjian-baccarat-rouge-540",
+"d": "2025-03"
+},
+{
+"p": "Marie Claire UK",
+"u": "https://www.marieclaire.co.uk/beauty/fragrance/baccarat-rouge-540"
+}
+],
+"r": [
+4.4,
+1852,
+"MECCA",
+"https://www.mecca.com/en-au/maison-francis-kurkdjian/baccarat-rouge-540-eau-de-parfum-70ml-I-023388/"
+]
+},
+"jo-malone-english-pear-freesia": {
+"g": [
+[
+"가벼운데도 오래 남는다는 평",
+0
+],
+[
+"깨끗하고 산뜻해 사계절 쓰기 좋음",
+1
+]
+],
+"b": [
+[
+"금방 날아간다는 후기도 많음",
+1
+],
+[
+"단독으론 달다는 후기",
+1
+]
+],
+"s": [
+{
+"p": "Who What Wear",
+"u": "https://www.whowhatwear.com/jo-malone-english-pear-freesia-perfume-review",
+"d": "2023-12"
+},
+{
+"p": "Cult Beauty 구매 후기",
+"u": "https://www.cultbeauty.co.uk/p/jo-malone-london-english-pear-freesia-cologne-30ml/12079023/",
+"d": "2026-10"
+}
+],
+"r": [
+4.3,
+20,
+"Cult Beauty",
+"https://www.cultbeauty.co.uk/p/jo-malone-london-english-pear-freesia-cologne-30ml/12079023/"
+]
+},
+"le-labo-another-13": {
+"g": [
+[
+"맨살 같은 향의 대표 격이라는 평",
+0
+],
+[
+"머스크·우디의 중독적인 분위기",
+0
+]
+],
+"b": [
+[
+"지속력은 5~6시간 정도라는 평",
+0
+]
+],
+"s": [
+{
+"p": "Who What Wear",
+"u": "https://www.whowhatwear.com/best-le-labo-perfumes"
+}
+],
+"r": [
+4.7,
+130,
+"MECCA",
+"https://www.mecca.com/en-au/le-labo/another-13-edp-100ml-I-031603/"
+]
+},
+"la-mer-creme-de-la-mer": {
+"g": [
+[
+"피부가 촉촉해 화장 전에 좋다는 평",
+0
+]
+],
+"b": [
+[
+"아주 꾸덕해 처음엔 무겁게 느껴짐",
+0
+],
+[
+"손에서 데워 발라야 잘 펴짐",
+0
+],
+[
+"지성·복합성엔 번들거릴 수 있음",
+0
+]
+],
+"s": [
+{
+"p": "Marie Claire UK",
+"u": "https://www.marieclaire.co.uk/beauty/skincare/la-mer-moisturising-cream"
+}
+],
+"r": [
+4.7,
+7743,
+"MECCA",
+"https://www.mecca.com/en-nz/la-mer/creme-de-la-mer-V-022579/"
+]
+},
+"prada-infusion-iris-cedre-edp": {
+"g": [
+[
+"깨끗한 삼나무와 머스크의 단정한 향",
+0
+],
+[
+"과하지 않아 매일 쓰기 좋음",
+0
+]
+],
+"b": [
+[
+"우디·삼나무 향이 세게 느껴지기도",
+0
+]
+],
+"s": [
+{
+"p": "lookfantastic 구매 후기",
+"u": "https://www.lookfantastic.com/p/prada-infusion-d-iris-cedre-eau-de-parfum-100ml/13522067/",
+"d": "2026-06"
+}
+],
+"r": [
+4.9,
+26,
+"lookfantastic",
+"https://www.lookfantastic.com/p/prada-infusion-d-iris-cedre-eau-de-parfum-100ml/13522067/"
+]
+},
+"byredo-gypsy-water-edp": {
+"g": [
+[
+"상쾌함과 따뜻한 우디의 균형",
+0
+],
+[
+"무슨 향인지 묻게 되는 독특함",
+0
+]
+],
+"b": [
+[
+"몇 시간 뒤엔 본인은 잘 못 느낌",
+0
+]
+],
+"s": [
+{
+"p": "Woman & Home",
+"u": "https://www.womanandhome.com/beauty/byredo-gypsy-water-editor-recommendation/",
+"d": "2024-10"
+}
+],
+"r": [
+4.4,
+8,
+"Cult Beauty",
+"https://www.cultbeauty.co.uk/p/byredo-gypsy-water-eau-de-parfum-various-sizes/14204046/"
+]
+},
+"diptyque-do-son-edp": {
+"g": [
+[
+"크리미한 튜베로즈·재스민 꽃향",
+0
+],
+[
+"산뜻한 편인데 지속력이 좋음",
+0
+],
+[
+"뿌리면 칭찬을 듣는다는 평",
+0
+]
+],
+"s": [
+{
+"p": "Who What Wear",
+"u": "https://www.whowhatwear.com/uk/best-diptyque-perfumes"
+}
+],
+"r": [
+4.7,
+74,
+"MECCA",
+"https://www.mecca.com/en-nz/diptyque/do-son-edp-I-058277/"
+]
+},
+"estee-lauder-advanced-night-repair": {
+"g": [
+[
+"가볍게 스며들고 번들거림이 없음",
+0
+],
+[
+"오래 두고 써 재구매한다는 후기",
+0
+]
+],
+"b": [
+[
+"가격대가 높은 편",
+0
+],
+[
+"향이 별로라는 후기(흡수되면 사라짐)",
+0
+]
+],
+"s": [
+{
+"p": "lookfantastic 구매 후기",
+"u": "https://www.lookfantastic.com/p/estee-lauder-advanced-night-repair-synchronized-multi-recovery-complex-serum-various-sizes/12663747/",
+"d": "2026-12"
+}
+],
+"r": [
+4.6,
+2671,
+"lookfantastic",
+"https://www.lookfantastic.com/p/estee-lauder-advanced-night-repair-synchronized-multi-recovery-complex-serum-various-sizes/12663747/"
+]
+},
+"sk-ii-pitera-essence": {
+"g": [
+[
+"물처럼 가볍고 끈적임 없이 흡수",
+0
+],
+[
+"다른 제품과 겹쳐 발라도 잘 맞음",
+0
+]
+],
+"b": [
+[
+"가격이 비싸다는 후기",
+0
+],
+[
+"겨울에는 살짝 건조하다는 후기",
+0
+]
+],
+"s": [
+{
+"p": "Dermstore 구매 후기",
+"u": "https://www.dermstore.com/p/sk-ii-facial-treatment-essence-pitera-essence-2.5-fl.-oz./12901075/",
+"d": "2026-12"
+}
+],
+"r": [
+4.4,
+6357,
+"Dermstore",
+"https://www.dermstore.com/p/sk-ii-facial-treatment-essence-pitera-essence-2.5-fl.-oz./12901075/"
+]
+},
+"estee-lauder-double-wear-foundation": {
+"g": [
+[
+"새 제형: 덧바르지 않아도 오래 유지",
+0
+],
+[
+"각질 부위에 끼지 않고 잘 펴짐",
+0
+]
+],
+"b": [
+[
+"새 제형이 묽어졌다는 불만",
+1
+],
+[
+"끈적해졌다는 구매 후기",
+1
+],
+[
+"제형 변경 뒤 색이 달라졌다는 후기",
+1
+]
+],
+"s": [
+{
+"p": "Marie Claire UK",
+"u": "https://marieclaire.co.uk/beauty/make-up/estee-lauder-double-wear-foundation-review-the-verdict",
+"d": "2026-02"
+},
+{
+"p": "lookfantastic 구매 후기",
+"u": "https://www.lookfantastic.com/p/estee-lauder-double-wear-longwear-matte-foundation-spf-10-30ml-various-shades/17622271/",
+"d": "2026-12"
+}
+],
+"r": [
+4.0,
+5137,
+"lookfantastic",
+"https://www.lookfantastic.com/p/estee-lauder-double-wear-longwear-matte-foundation-spf-10-30ml-various-shades/17622271/"
+]
+},
+"sulwhasoo-first-care-activating-serum": {
+"g": [
+[
+"가벼운 젤 워터 제형, 끈적임 없음",
+0
+],
+[
+"은은한 한방·인삼 향",
+0
+]
+],
+"b": [
+[
+"촉촉함이 오래가지 않는다는 후기",
+0
+]
+],
+"s": [
+{
+"p": "Cult Beauty 구매 후기",
+"u": "https://www.cultbeauty.co.uk/p/sulwhasoo-first-care-activating-serum-vi-60ml/17601239/",
+"d": "2026-12"
+}
+]
+},
+"le-labo-santal-26-candle": {
+"g": [
+[
+"향이 강해 큰 방도 채움",
+0
+],
+[
+"켜지 않아도 향이 난다는 후기",
+0
+]
+],
+"b": [
+[
+"발향이 약했다는 후기도 있음",
+0
+],
+[
+"값이 비싸다는 후기",
+0
+]
+],
+"s": [
+{
+"p": "Cult Beauty 구매 후기",
+"u": "https://www.cultbeauty.co.uk/p/le-labo-classic-candle-santal-26-245g/13319685/",
+"d": "2026-05"
+}
+],
+"r": [
+4.6,
+74,
+"MECCA",
+"https://www.mecca.com/en-au/le-labo/santal-26-candle-I-007183/"
+]
+},
+"guerlain-shalimar-edp": {
+"g": [
+[
+"병과 향이 아름답다는 후기",
+0
+],
+[
+"오래 써 온 사람이 다시 사는 향",
+0
+]
+],
+"b": [
+[
+"예전에 쓰던 향과 다르다는 후기",
+0
+],
+[
+"향이 아주 약하다는 후기도 있음",
+0
+]
+],
+"s": [
+{
+"p": "lookfantastic 구매 후기",
+"u": "https://www.lookfantastic.com/p/guerlain-shalimar-eau-de-parfum-50ml/13904202/",
+"d": "2026-11"
+}
+],
+"r": [
+4.6,
+103,
+"lookfantastic",
+"https://www.lookfantastic.com/p/guerlain-shalimar-eau-de-parfum-50ml/13904202/"
+]
+},
+"sulwhasoo-ginseng-rejuvenating-cream": {
+"g": [
+[
+"꾸덕한 크림인데 금방 흡수됨",
+0
+],
+[
+"조금만 써도 충분하다는 후기",
+1
+]
+],
+"b": [
+[
+"흙내 도는 인삼 향은 호불호",
+1
+],
+[
+"가격 부담이 크다는 후기",
+1
+]
+],
+"s": [
+{
+"p": "Marie Claire",
+"u": "https://www.marieclaire.com/beauty/sulwhasoo-concentrated-ginseng-cream-review/"
+},
+{
+"p": "Cult Beauty 구매 후기",
+"u": "https://www.cultbeauty.co.uk/p/sulwhasoo-concentrated-ginseng-rejuvenating-cream-50ml/17601247/",
+"d": "2026-10"
+}
+]
+},
+"lancome-la-vie-est-belle": {
+"g": [
+[
+"오래 지속된다는 후기",
+0
+],
+[
+"주변에서 칭찬을 듣는다는 후기",
+0
+]
+],
+"b": [
+[
+"예전보다 지속력이 줄었다는 후기",
+0
+]
+],
+"s": [
+{
+"p": "lookfantastic 구매 후기",
+"u": "https://www.lookfantastic.com/p/lancome-la-vie-est-belle-eau-de-parfum-100ml/11185339/",
+"d": "2026-12"
+}
+],
+"r": [
+4.8,
+15321,
+"lookfantastic",
+"https://www.lookfantastic.com/p/lancome-la-vie-est-belle-eau-de-parfum-100ml/11185339/"
+]
+},
+"lancome-genifique-ultimate-serum": {
+"g": [
+[
+"가볍고 빨리 흡수, 끈적임 없음",
+0
+],
+[
+"리필이 있어 포장을 줄일 수 있음",
+0
+],
+[
+"바른 뒤 부드럽고 매끈한 사용감",
+0
+]
+],
+"s": [
+{
+"p": "lookfantastic 구매 후기",
+"u": "https://www.lookfantastic.com/p/lancome-genifique-ultimate-dual-repair-augmented-serum-30ml/15452165/",
+"d": "2026-10"
+}
+],
+"r": [
+4.8,
+1092,
+"lookfantastic",
+"https://www.lookfantastic.com/p/lancome-genifique-ultimate-dual-repair-augmented-serum-30ml/15452165/"
+]
+},
+"le-labo-santal-33": {
+"g": [
+[
+"따뜻하고 관능적인 샌들우드 향",
+0
+],
+[
+"흔해도 다시 살 만하다는 평",
+0
+]
+],
+"b": [
+[
+"쓰는 사람이 많아 겹치기 쉬움",
+0
+]
+],
+"s": [
+{
+"p": "Marie Claire UK",
+"u": "https://www.marieclaire.co.uk/beauty/fragrance/sandalwood-perfumes"
+}
+],
+"r": [
+4.6,
+559,
+"MECCA",
+"https://www.mecca.com/en-au/le-labo/santal-33-100ml-I-011642/"
+]
+},
+"jo-malone-red-roses-candle": {
+"g": [
+[
+"갓 딴 장미처럼 방 전체에 퍼짐",
+0
+],
+[
+"향이 다음 날까지 남는다는 후기",
+0
+]
+],
+"s": [
+{
+"p": "Myer 구매 후기",
+"u": "https://www.myer.com.au/p/red-roses-home-candle-289159570"
+}
+],
+"r": [
+4.7,
+53,
+"Myer",
+"https://www.myer.com.au/p/red-roses-home-candle-289159570"
 ]
 },
 "tiffany-setting-ring": {

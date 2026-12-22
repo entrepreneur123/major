@@ -3,7 +3,7 @@
 import { LANG } from '../i18n.js';
 import { BRANDS, TAX, CHECKED } from '../data.js';
 import { eraOf, norm, STRONG, levelOf, brandsOf } from '../engine.js';
-import { topbar, searchBtn, empty, footer, bMark, brandRow, brandSide } from '../comp.js';
+import { topbar, searchBtn, empty, footer, bMark, brandRow } from '../comp.js';
 import { esc, haptic, openSheet, closeSheet, keepFocus } from '../ui.js';
 import { icon } from '../icons.js';
 
@@ -41,7 +41,7 @@ function list(s) {
   if (s.sort !== 'lv') out.sort((a, b) => (s.sort === 'ko' ? collKo.compare(a.k, b.k) : collEn.compare(a.n, b.n)));
   if (!out.length) return empty('조건에 맞는 브랜드가 없어요.', { glyph: 'globe', action: '<button class="btn sm" data-breset>조건 지우기</button>' });
   const meta = `<div class="result-meta"><span><b>${out.length}</b></span><div class="sortline in">${SORT.map(([id, l]) => `<button data-bsort="${id}" class="${s.sort === id ? 'on' : ''}" aria-pressed="${s.sort === id}">${l}</button>`).join('')}<button class="vmi" data-bw aria-label="${s.w ? '목록으로 보기' : '로고로 보기'}">${icon(s.w ? 'list' : 'grid')}</button></div></div>`;
-  const wall = (l) => `<div class="wall big">${l.map((b) => `<a href="#/b/${b.id}"><span>${bMark(b, 'wall')}</span>${brandSide(b)}</a>`).join('')}</div>`;
+  const wall = (l) => `<div class="wall big">${l.map((b) => `<a href="#/b/${b.id}"><span>${bMark(b, 'wall')}</span><small>${esc(b.k)}</small></a>`).join('')}</div>`;
   if (s.sort === 'lv') {
     const lv = TAX.tier.map((t) => ({ t, l: brandsOf(t.id, out) })).filter((x) => x.l.length);
     return `${meta}${lv.length > 1 ? `<nav class="alphas lvs" aria-label="등급으로 이동">${lv.map(({ t }) => `<button data-al="${t.id}">${esc(t.label)}</button>`).join('')}</nav>` : ''}
@@ -62,7 +62,7 @@ const controls = (s) => `<div class="quick bq">${DIM.map((d) => `<button class="
 export default function brands(ctx) {
   let s = read(ctx.qs);
   const html = `${topbar({ title: '브랜드', right: searchBtn() })}
-    <div class="bfind"><div class="sbox"><input type="search" value="${esc(s.q)}" placeholder="브랜드 이름" aria-label="브랜드 이름" maxlength="30" autocomplete="off" spellcheck="false" data-bq></div></div>
+    <div class="bfind"><div class="sbox"><input type="search" value="${esc(s.q)}" placeholder="브랜드 이름으로 찾기" aria-label="브랜드 이름" maxlength="30" autocomplete="off" spellcheck="false" data-bq></div></div>
     <div data-ctl>${controls(s)}</div><div class="bres" data-res>${list(s)}</div>
     <p class="meta" style="padding:20px var(--gutter) 0;margin:0">나라는 현재 본사, 시대는 설립 연도 기준이에요. 등급은 가격으로 나눈 메종 노트의 구분이고 공식 등급이 아니에요(<a class="link" href="#/info/grade">기준 보기</a>). 같은 등급 안에서는 상품이 많은 순서예요. 소속은 ${CHECKED}에 확인했어요.</p>${footer()}`;
   const mount = (root) => {

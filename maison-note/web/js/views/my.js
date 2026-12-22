@@ -1,13 +1,13 @@
 // My page: nickname, activity on this device, my reviews, information and data reset.
 import { PROD, BRAND } from '../engine.js';
-import { topbar, pImg, footer, bMark, searchBtn, secHead, rail, fold } from '../comp.js';
+import { topbar, pImg, footer, searchBtn, secHead, rail, fold } from '../comp.js';
 import * as store from '../store.js';
 import { esc, ymd, stars, toast, haptic, openSheet, closeSheet, confirmSheet } from '../ui.js';
 import { icon } from '../icons.js';
 import { badNick } from '../rules.js';
 import { LANG, NAMES } from '../i18n.js';
 
-export const VERSION = '0.6.0';
+export const VERSION = '0.7.0';
 
 function nickSheet(done) {
   const cur = store.nick();
@@ -45,7 +45,7 @@ function view() {
   return `
 <div class="profile"><button class="nm" data-nick${nk ? ' translate="no"' : ''} aria-label="닉네임 ${nk ? '바꾸기' : '정하기'}">${nk ? esc(nk) : '닉네임 정하기'}</button></div>
 <div class="lines pad">
-  <a href="#/wish">위시리스트<span>${u.wish}</span></a>
+  <a href="#/wish">위시리스트<span>${u.wish}개</span></a>
   <a href="#/compare">상품 비교</a>
   <a href="#/terms">용어 사전</a>
   <button data-lang><b>언어</b><span translate="no">${NAMES[LANG]}</span></button>
@@ -56,7 +56,7 @@ ${posts.length ? `<section class="section">${secHead('내 글', { more: '#/talk?
   ${mine.length ? `<div class="mylist">${mine.map((c) => {
     const p = PROD.get(c.pid);
     if (!p) return '';
-    return `<a class="myrv" href="#/p/${p.id}">${pImg(p, '', { sizes: '64px' })}<div><div class="b">${bMark(BRAND.get(p.b), 'row')}</div><div class="n">${esc(p.k)}</div>${stars(c.r)}<p translate="no">${esc(c.text)}</p><div class="meta">${ymd(c.ts)}</div></div></a>`;
+    return `<a class="myrv" href="#/p/${p.id}">${pImg(p, '', { sizes: '64px' })}<div><div class="b">${esc(BRAND.get(p.b).k)}</div><div class="n">${esc(p.k)}</div>${stars(c.r)}<p translate="no">${esc(c.text)}</p><div class="meta">${ymd(c.ts)}</div></div></a>`;
   }).join('')}</div>` : '<p class="rp">아직 쓴 후기가 없어요. 상품 페이지에서 남길 수 있어요.</p>'}
 </section>
 <div class="folds">

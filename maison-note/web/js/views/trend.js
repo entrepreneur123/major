@@ -2,7 +2,7 @@
 // Nothing here is our own popularity claim: hot items, reports and news all cite their source.
 import { TREND } from '../editorial.js';
 import { PROD, BRAND, SUB, filterProducts, filterFrom, sortProducts, showcase, label, serializeFilter } from '../engine.js';
-import { topbar, searchBtn, secHead, gridTop, footer, empty, bMark, pImg, heroPicks, letterTile, homeNav } from '../comp.js';
+import { topbar, searchBtn, secHead, gridTop, footer, empty, bMark, pImg, heroPicks, logoTile, homeNav, cover } from '../comp.js';
 import { hasPhoto, TAX } from '../data.js';
 import { esc, haptic, keepFocus } from '../ui.js';
 import notFound from './notfound.js';
@@ -19,10 +19,10 @@ export const trendItems = (t) => {
 /** One reported hot item: linked to the catalogue entry when we have it. */
 export function hotRow(h) {
   const b = BRAND.get(h.b); const p = h.pid && PROD.get(h.pid);
-  const inner = `${p ? pImg(p, 'th', { sizes: '84px', tile: 'thumb' }) : letterTile(h.k, b, 'th')}<div class="hx"><div class="b">${bMark(b, 'row')}</div><b>${esc(h.k)}</b><p>${esc(h.why)}</p>${srcLine(h.src)}</div>`;
+  const inner = `${p ? pImg(p, 'th', { sizes: '84px', tile: 'thumb' }) : logoTile(b, 'th')}<div class="hx"><div class="b">${esc(b.k)}</div><b>${esc(h.k)}</b><p>${esc(h.why)}</p>${srcLine(h.src)}</div>`;
   return p ? `<a class="hot" href="#/p/${p.id}">${inner}</a>` : `<a class="hot" href="#/b/${b.id}${h.c ? `?c=${h.c}` : ''}">${inner}</a>`;
 }
-export const newsRow = (n, logo = true) => { const b = logo && n.b && BRAND.get(n.b); return `<a href="${esc(n.src.url)}" data-ext>${b ? `<div class="b">${bMark(b, 'row')}</div>` : ''}<b>${esc(n.t)}</b><p>${esc(n.d)}</p><span class="src">${esc(dot(n.date))} · ${esc(n.src.pub)}</span></a>`; };
+export const newsRow = (n, logo = true) => { const b = logo && n.b && BRAND.get(n.b); return `<a href="${esc(n.src.url)}" data-ext>${b ? `<div class="b">${esc(b.k)}</div>` : ''}<b>${esc(n.t)}</b><p>${esc(n.d)}</p><span class="src">${esc(dot(n.date))} · ${esc(n.src.pub)}</span></a>`; };
 
 const TABS = [['trend', '트렌드'], ['hot', '화제의 제품'], ['news', '브랜드 소식'], ['korea', '국내 보도'], ['report', '리포트']];
 
@@ -75,7 +75,7 @@ export function trend(ctx) {
   const more = TREND.trends.filter((x) => x.id !== t.id && x.kind === t.kind).slice(0, 5);
   const html = `
 ${topbar({ back: true, title: '트렌드', right: searchBtn() })}
-${pics.length === 3 ? `<div class="hero-img slim">${pics.map((p) => pImg(p)).join('')}</div>` : ''}
+${cover(pics)}
 <header class="ghead"><h2 class="h1">${esc(t.k)}</h2><p>${esc(t.body || t.d)}</p></header>
 ${t.how?.length ? `<section class="section">${secHead('이렇게 입고 들어요')}<ul class="ticks">${t.how.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></section>` : ''}
 ${brands.length ? `<section class="section">${secHead('기사에 나온 브랜드')}<div class="wall">${brands.map((b) => `<a href="#/b/${b.id}" aria-label="${esc(b.n)}">${bMark(b, 'wall')}</a>`).join('')}</div></section>` : ''}

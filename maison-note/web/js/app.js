@@ -5,7 +5,7 @@ import { LANG, NAMES, start as startLang, translate, inLang, noteKorean } from '
 import { openSheet, toast, haptic, nativeReady, sheetOpen, closeSheet, closeAllSheets, setNav, openExternal, isNative } from './ui.js';
 import { loadDetails, detailsReady } from './data.js';
 import { weekOf, warmSearch, PROD } from './engine.js';
-import { growGrids, grown, regrow, wishLink, wishLabel, WORDMARK, HOME_TABS } from './comp.js';
+import { growGrids, grown, regrow, wishLink, wishLabel, searchBtn, watchPictures, WORDMARK, HOME_TABS } from './comp.js';
 import home from './views/home.js';
 import category from './views/category.js';
 import type from './views/type.js';
@@ -63,10 +63,11 @@ const ROUTES = [
   [/^\/search$/, null, search],
   [/^\/info\/([a-z-]+)$/, null, info],
 ];
-const TABS = [['home', '홈', '#/'], ['cat', '카테고리', '#/cat'], ['brands', '브랜드', '#/brands'], ['talk', '커뮤니티', '#/talk'], ['my', '마이', '#/my']];
+const TABS = [['home', '홈', '#/', 'home'], ['cat', '카테고리', '#/cat', 'list'], ['brands', '브랜드', '#/brands', 'tag'], ['talk', '커뮤니티', '#/talk', 'talk'], ['my', '마이', '#/my', 'user']];
 
 const viewEl = document.getElementById('view');
 const appEl = document.querySelector('.app');
+watchPictures(document);
 const tabEl = document.getElementById('tabbar');
 const siteEl = document.getElementById('sitebar'); // the menu of the website: wide screens only
 const topBtn = document.getElementById('totop');
@@ -90,12 +91,12 @@ const parseHash = () => {
 const weekKey = () => { const w = weekOf(new Date()); return `${w.y}-${w.w}`; };
 
 function renderTabs() {
-  tabEl.innerHTML = TABS.map(([id, labelText, href]) => `<a class="tab ${tab === id ? 'on' : ''}" href="${href}" data-tab="${id}" ${tab === id ? 'aria-current="page"' : ''}>${labelText}</a>`).join('');
+  tabEl.innerHTML = TABS.map(([id, labelText, href, ic]) => `<a class="tab ${tab === id ? 'on' : ''}" href="${href}" data-tab="${id}" ${tab === id ? 'aria-current="page"' : ''}>${icon(ic)}<span>${labelText}</span></a>`).join('');
   const path = parseHash().path;
   const cell = ([id, l, href], on) => `<a href="${href}" data-tab="${id}" class="${on ? 'on' : ''}"${on ? ' aria-current="page"' : ''}>${l}</a>`;
   siteEl.innerHTML = `<div class="sb"><a class="sb-m" href="#/" data-tab="home" aria-label="MAISON NOTE 홈">${WORDMARK}</a>
     <nav class="sb-n" aria-label="주 메뉴">${HOME_TABS.map((t) => cell(t, t[0] === 'home' ? path === '/' : path.startsWith(`/${t[0].replace('themes', 'theme')}`))).join('')}<i></i>${TABS.slice(1, 4).map((t) => cell(t, tab === t[0])).join('')}</nav>
-    <div class="sb-r"><a href="#/search">검색</a>${wishLink()}<a href="#/my" data-tab="my">마이</a><button data-lang aria-label="언어 선택">${LANG.toUpperCase()}</button></div></div>`;
+    <div class="sb-r">${searchBtn()}<a class="icon-btn" href="#/my" data-tab="my" aria-label="마이">${icon('user')}</a><button data-lang aria-label="언어 선택">${LANG.toUpperCase()}</button></div></div>`;
 }
 /** Wish count in the top bar of the current screen. */
 function renderWishCount() {

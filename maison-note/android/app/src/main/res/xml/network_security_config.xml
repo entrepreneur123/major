@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- No cleartext anywhere, system CAs only (no user-added CAs). The app itself makes no network
-     requests (no INTERNET permission); this is defence in depth. -->
+<!-- No cleartext anywhere, system CAs only (no user-added CAs). The only requests are
+     for the preview pictures of the brands' pages, over https. -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="false">
         <trust-anchors>

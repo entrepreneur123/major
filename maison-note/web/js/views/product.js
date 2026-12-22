@@ -1,10 +1,9 @@
 // Product page. On top what people come for: the picture (and the way to the brand's own ones), name, price, colours,
 // the note and the main facts. Then what reviewers and buyers say. Where things come from waits in the last closed row.
-import { PRODUCTS, TAX, CHECKED, VOICES } from '../data.js';
+import { PRODUCTS, TAX, CHECKED, VOICES, hasPhoto } from '../data.js';
 import { PROD, BRAND, BY_ID, CAT, SUB, label, eraOf, editorScore, valsOf, optLabel, gradeOf, availOf, endWord, yearsOf } from '../engine.js';
 import { TREND, GUIDES } from '../editorial.js';
-import { PHOTOS } from '../media.js';
-import { topbar, wishBtn, wishLink, photoNote, creditList, shots, about, gallery, mountGallery, bMark, rail, secHead, priceText, footer, oldPrice, looksOf, lookRow, WEAR, vert, fold } from '../comp.js';
+import { topbar, wishBtn, searchBtn, photoNote, creditList, allShots, abroad, gallery, mountGallery, rail, secHead, priceText, footer, oldPrice, looksOf, lookRow, WEAR, fold } from '../comp.js';
 import { gradePanel } from '../grade.js';
 import { similar, cheaper } from '../similar.js';
 import { itemLinks, isOfficial, unread, noLink, AFF_TEXT } from '../links.js';
@@ -14,6 +13,7 @@ import { markSeen } from '../store.js';
 import { compose } from './talk.js';
 import { deepOf, deepLines } from './deep.js';
 import { esc, share } from '../ui.js';
+import { icon } from '../icons.js';
 import notFound from './notfound.js';
 
 const guideLink = (kind, v, text) => `<a href="#/g/${kind}/${v}">${esc(text)}</a>`;
@@ -41,23 +41,34 @@ function facts(p, b) {
   return `<dl class="facts">${rows.filter(([, v]) => v).map(([k, v]) => `<div class="fact"><dt>${esc(k)}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
 }
 
-/** The facts worth reading first: what it is made of, how big it is, then what is special. Five at most, short ones only. */
-const FIRST = ['레퍼런스', '별명', '소재', '겉감', '갑피', '케이스', '크기', '사이즈', '용량', '굽', '무브먼트', '핏', '향', '방수', '잠금', '여밈'];
-function keyFacts(p) {
-  const rows = [...FIRST.filter((k) => p.spec[k]), ...Object.keys(p.spec).filter((k) => !FIRST.includes(k))].map((k) => [k, p.spec[k]]).filter(([, v]) => v.length <= 48);
-  if (p.y) rows.splice(4, 0, ['처음 나온 해', `${p.y}년`]);
-  return `<dl class="keys">${rows.slice(0, 5).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`;
+/**
+ * What everyone looks for first, in two columns: size, material and the like as the brand states them; where the record
+ * has none of these, the kind of item, its size class, colour, season and maker's country stand in. Short ones only.
+ */
+const FIRST = ['레퍼런스', '크기', '사이즈', '용량', '소재', '겉감', '갑피', '케이스', '굽', '무브먼트', '핏', '향', '방수', '잠금', '여밈', '별명'];
+function keyFacts(p, b) {
+  const rows = [...FIRST.filter((k) => p.spec[k]), ...Object.keys(p.spec).filter((k) => !FIRST.includes(k))].map((k) => [k, p.spec[k]]).filter(([, v]) => v.length <= 48).slice(0, 6);
+  const has = (k) => rows.some(([x]) => x === k);
+  const add = (k, v) => { if (v && !has(k) && rows.length < 8) rows.push([k, v]); };
+  add('종류', SUB.get(p.s)?.label);
+  if (!has('소재') && !has('겉감') && !has('갑피')) add('소재', (p.mt || []).map((x) => label('material', x)).join(', '));
+  if (!has('크기') && !has('사이즈') && !has('케이스') && !has('굽') && !has('핏')) add(TAX.detailName.find((d) => d.id === p.c)?.label || '크기', p.z ? label('detail', p.z) : '');
+  add('처음 나온 해', p.y ? `${p.y}년` : '');
+  add('성별', p.g.map((g) => label('gender', g)).join(', '));
+  add('브랜드 국가', b.co ? label('country', b.co) : '');
+  add('시즌', label('season', p.se));
+  return `<dl class="keys">${(rows.length % 2 ? rows.slice(0, -1) : rows).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>`;
 }
 
 /** Colours: the names the brand gives them where we know them, otherwise the colour family. One with a photo jumps to it. */
 function colours(p) {
-  const pics = shots(p).map((c) => c.v || '');
+  const pics = allShots(p).map((c) => c.v || '');
   const shows = (v, f) => label('color', f).split('·').some((w) => v.includes(w));
   const list = VOICES[p.id]?.c?.slice() || (p.cl || []).map((x) => [label('color', x), x]);
   for (const { id, label: l } of TAX.color) if (!list.some(([, f]) => f === id) && pics.some((v) => shows(v, id))) list.push([l.split('·')[0], id]); // colours our own photos show
   if (!list.length) return '';
   const at = (k, f) => pics.findIndex((v, i) => i && (v.includes(k) || shows(v, f)));
-  return `<ul class="cols" aria-label="색상">${list.map(([k, f]) => { const n = at(k, f); const in_ = `<i class="cd c-${f}" style="--c:${BY_ID.color.get(f)?.hex || '#fff'}"></i>${esc(k)}`; return `<li>${n > 0 ? `<button data-gi="${n}">${in_}</button>` : `<span>${in_}</span>`}</li>`; }).join('')}</ul>`;
+  return `<p class="cols-h">색상<b>${list.length}가지</b></p><ul class="cols" aria-label="색상">${list.map(([k, f]) => { const n = at(k, f); const in_ = `<i class="cd c-${f}" style="--c:${BY_ID.color.get(f)?.hex || '#fff'}"></i>${esc(k)}`; return `<li>${n > 0 ? `<button data-gi="${n}">${in_}</button>` : `<span>${in_}</span>`}</li>`; }).join('')}</ul>`;
 }
 
 const KIND = { official: '공식', home: '공식', find: '검색', shop: '판매처', read: '자료' };
@@ -92,7 +103,7 @@ export default function product(ctx) {
   const sim = similar(p);
   const same = PRODUCTS.filter((q) => q.b === p.b && q.id !== p.id && !q.end).sort((x, y) => editorScore(y) - editorScore(x));
   const av = avail(p);
-  const priceLbl = p.np ? '' : p.pAt ? [p.fp && about(p), p.fp ? '해외 정가' : '정가', p.pz && esc(p.pz), oldPrice(p) && `${p.pAt.replace(/ (확인|보도)$/, '')} 기준`].filter(Boolean).join(' · ') : '추정 가격대';
+  const priceLbl = p.np ? '' : p.pAt ? [p.fp ? `해외 정가 ${abroad(p)}` : '정가', p.pz && esc(p.pz), oldPrice(p) && `${p.pAt.replace(/ (확인|보도)$/, '')} 기준`].filter(Boolean).join(' · ') : '추정 가격대';
   const tr = valsOf(p).tr.slice(0, 3);
   const hot = TREND.hot.filter((h) => h.pid === p.id);
   const sig = (b.sig || []).find((x) => x.s === p.s);
@@ -104,29 +115,32 @@ export default function product(ctx) {
   const g = GUIDES.types?.[p.s]; const gr = gradeOf(p);
   const ed = p.ed; const looks = looksOf(p.s).slice(0, 2); const type = SUB.get(p.s)?.label || CAT.get(p.c).label;
   const priceNote = p.pAt ? `${esc(p.pSrc || '')}이에요. ${esc(p.pAt)}했어요. ${p.fp ? '한국 정가를 찾지 못해 브랜드의 해외 공식 사이트 가격을 적었어요. 원화는 그날 환율로 바꾼 값이고 세금과 배송비는 빠져 있어요. 한국 매장 가격은 달라요. ' : ''}${oldPrice(p) ? '확인한 지 90일이 넘어 지금은 다를 수 있어요. ' : ''}정가는 자주 바뀌니 사기 전에 매장에서 확인해 주세요.` : p.end ? '지금 파는 제품이 아니라 정가를 적지 않았어요. 나왔을 때의 가격을 아는 제품은 상품 정보에 적었어요.' : p.np ? '국내외 정가를 모두 찾지 못해 숫자를 적지 않았어요. 매장이나 공식 홈페이지에 문의해 주세요.' : '정가를 확인하지 못해 가격대만 추정해서 적었어요. 실제 정가는 매장이나 공식 홈페이지에서 확인해 주세요.';
-  // The brand's own pictures belong to the brand, so they are one tap away instead of copied here.
+  // The brand's own pictures belong to the brand: shown from its site (OFFICIAL in data.js) or one tap away there.
   const look = links.find((x) => x.kind === 'official') || links.find((x) => x.kind === 'find') || links.find((x) => x.kind === 'home');
-  const offPic = look && !p.end ? `<a class="offpic" href="${esc(look.url)}" data-ext>공식 사진</a>` : '';
+  const fromBrand = allShots(p).some((x) => !x.k);
+  const over = look && !p.end ? `<a class="offpic" href="${esc(look.url)}" data-ext>${fromBrand ? '공식 사이트에서 보기' : '공식 사진 보기'}${icon('ext')}</a>` : '';
 
   const html = `
-${topbar({ back: true, title: b.n, titleHtml: ' ', right: `<button class="tl" data-share>공유</button>${wishLink()}` })}
+${topbar({ back: true, title: b.n, titleHtml: ' ', right: `<button class="icon-btn" data-share aria-label="공유">${icon('share')}</button>${searchBtn({ wish: false })}` })}
 <div class="pdp"><div class="pdp-l">
-${gallery(p, `<p class="vn" style="--n:${[...ed.t].length}">${vert(ed.t)}</p>`, offPic)}
+${gallery(p, over)}
 <div data-credit>${photoNote(p)}</div>
 </div><div class="pdp-r">
 <div class="pdp-head">
-  <a class="brand" href="#/b/${b.id}" aria-label="${esc(b.n)} 브랜드 보기">${bMark(b, 'pdp')}</a>
+  <a class="brand" href="#/b/${b.id}">${esc(b.k)}${icon('right')}</a>
   <h1>${esc(p.k)}</h1>
+  <p class="en" lang="en" translate="no">${esc(p.n)}</p>
   ${p.end && !p.pAt ? '' : `<div class="pdp-price"><span class="v">${esc(priceText(p))}</span>${priceLbl ? `<span class="lbl">${priceLbl}</span>` : ''}</div>`}
   ${av.words.length ? `<p class="avl ${av.state}">${av.words.map((x) => `<span>${esc(x)}</span>`).join('')}</p>` : ''}
   ${colours(p)}
 </div>
 
+${keyFacts(p, b)}
 <section class="editor" aria-label="에디터 노트">
+  <b>${esc(ed.t)}</b>
   <p>${esc(ed.note)}</p>
   ${ed.tip ? `<p class="tip">${esc(ed.tip)}</p>` : ''}
 </section>
-${keyFacts(p)}
 <div class="pbar">${wishBtn(p, 'icon-btn')}<a class="btn ghost" href="${cmp}">비교</a><button class="btn ghost" data-ask>물어보기</button>${seeUrl ? `<a class="btn primary" href="${esc(/^https:\/\/[^/]+$/.test(seeUrl) ? `${seeUrl}/` : seeUrl)}" data-ext>${official ? '공식 사이트' : '공식 홈페이지'}</a>` : ''}</div>
 ${shops.length ? `<div class="lnk shops">${shops.map(linkRow).join('')}</div>` : ''}
 </div></div>
@@ -140,7 +154,7 @@ ${looks.length ? fold(`${type} ${WEAR[p.c]?.[1] || '착용 모습'}`, lookRow(lo
 ${deepOf(p.b, p.c).length ? fold('깊이 알기', deepLines(deepOf(p.b, p.c))) : ''}
 ${fold('트렌드', `${hot.map((h) => `<a class="hotnote" href="${esc(h.src.url)}" data-ext><p>${esc(h.why)}</p><span class="src">${esc(h.src.pub)}${h.src.date ? ` · ${esc(String(h.src.date).replace(/-/g, '.'))}` : ''}</span></a>`).join('')}${tr.length ? `<div class="lines sm">${tr.map((x) => `<a href="#/trend/${x}">${esc(optLabel('tr', x))}</a>`).join('')}</div>` : ''}`, hot.length ? '화제의 제품' : '')}
 ${fold('모델 급', gradePanel(p), gr ? `${label('grade', gr.id)}${p.pAt ? '' : ' 추정'}` : '')}
-${fold('출처와 안내', `<h3>가격</h3><p class="rp">${priceNote}</p><h3>판매 상태</h3>${av.lines.map((x) => `<p class="rp">${esc(x)}</p>`).join('')}<h3>링크와 출처</h3>${linkRows(p, b, links)}<h3>사진</h3>${PHOTOS[p.id] ? creditList(p) : '<p class="rp">자유롭게 쓸 수 있는 사진을 아직 찾지 못해, 모델 이름의 첫 글자를 상품의 색으로 그려 넣었어요. 실물 사진은 공식 사이트에서 볼 수 있어요.</p>'}<p class="cnote">${esc(b.k)}의 공식 앱이 아니고 제휴 관계도 없어요.</p>`)}
+${fold('출처와 안내', `<h3>가격</h3><p class="rp">${priceNote}</p><h3>판매 상태</h3>${av.lines.map((x) => `<p class="rp">${esc(x)}</p>`).join('')}<h3>링크와 출처</h3>${linkRows(p, b, links)}<h3>사진</h3>${creditList(p)}${fromBrand ? `<p class="rp">${esc(b.k)} 공식 사이트가 공유용으로 내놓은 이미지를 그 사이트에서 바로 불러와 보여 줘요. 사진의 권리는 ${esc(b.k)}에 있고, 메종 노트는 복사하거나 저장하지 않아요.</p>` : ''}${hasPhoto(p) ? '' : '<p class="rp">쓸 수 있는 사진을 아직 찾지 못했어요. 실물 사진은 공식 사이트에서 볼 수 있어요.</p>'}<p class="cnote">${esc(b.k)}의 공식 앱이 아니고 제휴 관계도 없어요.</p>`)}
 </div>
 
 ${adBanner('item')}

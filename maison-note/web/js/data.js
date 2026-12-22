@@ -2,11 +2,18 @@
 import { TAX } from './tax.js';
 import { RAW_BRANDS, RAW_PRODUCTS } from './catalog.js';
 import { PHOTOS } from './media.js';
+import { OFF } from './official.js';
 
 export { TAX };
 export const PRICE_NOTE = '확인한 정가에는 날짜와 출처를 적고, 확인하지 못한 가격은 숫자 대신 추정 가격대로만 보여줘요.';
 /** Shows the ad spaces and sample reviews that explain the prototype. Must be false in a store release (build_android.sh checks). */
 export const DEMO = true;
+/**
+ * Shows, for items without a licensed photo, the picture the brand's own page offers to link previews: loaded from the
+ * brand's site, never copied, and leading there. Whether a store release may use it is the owner's decision
+ * (docs/legal_notes.md); build_android.sh stops a release while it is on.
+ */
+export const OFFICIAL = true;
 /** When sources, groups and prices were last gone through for this version. */
 export const CHECKED = '2026년 12월';
 export const INDEX_NOTE = '판매량이 아니라 메종 노트가 고른 순서예요.';
@@ -34,11 +41,13 @@ export const PRODUCTS = RAW_PRODUCTS;
  */
 /** What published reviews and real buyers say, by item id (voices.js). Filled together with the details. */
 export let VOICES = {};
+/** Further preview pictures (angles, colours) by item id; filled together with the details. */
+export let OFF_MORE = {};
 let details = null;
 export let detailsReady = false;
 export const loadDetails = () => {
-  details ||= Promise.all([import('./details.js'), import('./voices.js')]).then(([{ RAW_DETAILS }, v]) => {
-    VOICES = v.VOICES;
+  details ||= Promise.all([import('./details.js'), import('./voices.js'), import('./official_more.js')]).then(([{ RAW_DETAILS }, v, o]) => {
+    VOICES = v.VOICES; OFF_MORE = o.MORE;
     RAW_DETAILS.forEach(([note, tip, spec, src, pSrc], i) => {
       const p = PRODUCTS[i];
       p.ed.note = note; p.ed.tip = tip; p.spec = spec;
@@ -50,7 +59,10 @@ export const loadDetails = () => {
   return details;
 };
 export const BRANDS = RAW_BRANDS;
-export const hasPhoto = (p) => p.id in PHOTOS;
+/** Has a licensed photo of ours (media.js). */
+export const ownPhoto = (p) => p.id in PHOTOS;
+/** Has any picture to show: a licensed photo or the preview of the brand's page. */
+export const hasPhoto = (p) => ownPhoto(p) || (OFFICIAL && p.id in OFF);
 // Categories with at least one item (all of them once the catalogue is complete).
 export const LISTED_CATS = TAX.cat.filter((c) => PRODUCTS.some((p) => p.c === c.id));
 

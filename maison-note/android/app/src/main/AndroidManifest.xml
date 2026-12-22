@@ -2,14 +2,17 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- The ONLY permission. Normal (install-time) permission for haptic feedback.
-         No INTERNET: the app is served from the APK by WebViewAssetLoader and works 100% offline.
-         Wish lists and reviews stay on the device (WebView localStorage). -->
+    <!-- Two normal (install-time) permissions.
+         VIBRATE: haptic feedback.
+         INTERNET: only for the preview pictures of the brands' own pages (MainActivity lets pictures through and nothing
+         else). The app itself is served from the APK by WebViewAssetLoader and works offline; without a connection the
+         brand's logo stands where such a picture would be. Wish lists and reviews stay on the device. -->
     <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <!-- androidx.core injects an app-private, signature-level permission that only backs
          ContextCompat.registerReceiver(..., RECEIVER_NOT_EXPORTED) on API < 33. This app registers
-         no broadcast receivers, so drop it and keep the permission list to VIBRATE alone. -->
+         no broadcast receivers, so drop it and keep the permission list to the two above. -->
     <permission
         android:name="${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
         tools:node="remove" />

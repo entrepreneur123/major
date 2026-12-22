@@ -226,7 +226,7 @@ export function sortProducts(list, sort, ctx = {}) {
   }
 }
 /** Default order: items with a photo first, each group by its editor score; a checked list price counts five points. */
-export const editorScore = (p) => p.es + (hasPhoto(p) ? 100 : 0) + (p.pAt ? 5 : 0) - (p.end ? 300 : 0); // what can no longer be bought comes last
+export const editorScore = (p) => p.es + (hasPhoto(p) ? 15 : 0) + (p.pAt ? 5 : 0) - (p.end ? 300 : 0); // what can no longer be bought comes last
 
 /**
  * A varied pick for rails: best first, but at most `perBrand` per brand and `perCat` per
