@@ -1,13 +1,15 @@
 // Archive: limited editions and what the houses no longer make, on one time line, newest decade first.
 // State lives in the URL: ?v= lim | end, ?c= category.
 import { PRODUCTS, TAX, hasPhoto } from '../data.js';
-import { inArchive, yearsOf } from '../engine.js';
-import { topbar, searchBtn, homeNav, card, footer, empty } from '../comp.js';
+import { inArchive, yearsOf, weekOf } from '../engine.js';
+import { topbar, searchBtn, homeNav, card, rail, footer, empty } from '../comp.js';
 import { esc, haptic, keepFocus } from '../ui.js';
 
 export const archiveItems = () => PRODUCTS.filter(inArchive);
 /** The line under a card: how many were made, or the years it was made. */
 export const archiveNote = (p) => [yearsOf(p), p.lim].filter(Boolean).join(' · ');
+/** Items with a photo, taken evenly from the whole archive and moving on every week. */
+export const archivePhotos = (n) => { const l = archiveItems().filter(hasPhoto); const from = weekOf(new Date()).w; const step = Math.max(1, Math.floor(l.length / n)); return l.slice(0, n).map((_, i) => l[(from + i * step) % l.length]); };
 const KINDS = [['', '전체'], ['lim', '한정판'], ['end', '단종·판매 종료']];
 const FIRST = 12; // cards of a decade before "모두 보기"
 
@@ -25,7 +27,8 @@ export default function archive(ctx) {
     if (!list.length) return empty('여기에 맞는 제품이 아직 없어요.');
     const by = new Map();
     for (const p of list) { const d = p.y ? Math.floor(p.y / 10) * 10 : 0; if (!by.has(d)) by.set(d, []); by.get(d).push(p); }
-    return [...by].sort((x, y) => y[0] - x[0]).map(([d, l]) => {
+    const lead = v || c ? '' : `<section class="section flush eralead">${rail(archivePhotos(10), { note: archiveNote })}</section>`;
+    return lead + [...by].sort((x, y) => y[0] - x[0]).map(([d, l]) => {
       l.sort((x, y) => hasPhoto(y) - hasPhoto(x) || (y.y || 0) - (x.y || 0) || y.es - x.es);
       const show = open.has(d) ? l : l.slice(0, FIRST);
       return `<section class="era"><h2>${d ? `<b>${d}</b><small>년대</small>` : '<small>나온 해 미확인</small>'}<span>${l.length}</span></h2><div><div class="grid">${show.map((p) => card(p, { note: archiveNote(p) })).join('')}</div>${l.length > show.length ? `<p class="allp"><button class="btn ghost" data-open="${d}">${l.length}개 모두 보기</button></p>` : ''}</div></section>`;

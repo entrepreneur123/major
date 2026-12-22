@@ -41,18 +41,20 @@ export default function type(ctx) {
   const quick = [['g=W', '여성', count((p) => p.g.includes('W'))], ['g=M', '남성', count((p) => p.g.includes('M'))], ['g=U', '공용', count((p) => p.g.includes('U'))], ['lv=entry', '입문', count((p) => p.lv === 'entry')], ['lv=high', '상위 라인', count((p) => p.lv === 'high')], ['lg=none', '로고리스', count((p) => p.lg === 'none')], ['ph=price', '정가 확인', count((p) => p.pAt)]].filter(([, , k]) => k && k < items.length);
   const photos = showcase(items, 8, { perBrand: 1 }); const looks = looksOf(s.id);
 
+  const few = items.length < 6; // few items: show them first instead of a rail
+  const full = `<section class="section flush">${items.length ? `<div class="pad">${secHead('전체', { more: base, moreLabel: '필터·정렬' })}</div>${grid(items)}` : empty('이 종류에는 아직 소개한 상품이 없어요.')}</section>`;
   const html = `
 ${topbar({ back: true, title: s.label, right: searchBtn() })}
 <header class="ghead"><h2 class="h1">${esc(s.label)}</h2>${g?.d ? `<p>${esc(g.d)}</p>` : ''}</header>
 ${quick.length ? `<div class="chips gchips">${quick.map(([q, l]) => `<a class="chip" href="${base}&${q}">${l}</a>`).join('')}</div>` : ''}
 ${fame.length ? `<section class="section">${secHead(`${s.label}${ro(s.label)} 유명한 브랜드`)}${fameRows(fame.slice(0, 12), s.id)}</section>` : ''}
-${items.length > 5 ? `<section class="section flush"><div class="pad">${secHead('먼저 볼 만한 상품', { more: base })}</div>${rail(photos)}</section>` : ''}
+${items.length > 5 ? `<section class="section flush"><div class="pad">${secHead('먼저 볼 만한 상품', { more: base })}</div>${rail(photos)}</section>` : full}
 ${looks.length ? `<section class="section">${secHead(WEAR[s.cat]?.[0] || '이렇게 써요')}${lookRow(looks.slice(0, 4))}</section>` : ''}
 ${g ? `<section class="section">${secHead('고를 때 볼 것')}<ul class="ticks">${(g.look || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
   <dl class="qa">${g.size ? `<div><dt>사이즈</dt><dd>${esc(g.size)}</dd></div>` : ''}${g.care ? `<div><dt>관리</dt><dd>${esc(g.care)}</dd></div>` : ''}${g.vs ? `<div><dt>비슷한 종류</dt><dd>${esc(g.vs)}</dd></div>` : ''}</dl></section>` : ''}
 ${adBanner('list')}
 ${tr.length ? `<section class="section">${secHead('지금 이 종류의 트렌드')}<div class="tlist">${tr.map((t) => `<a class="trow" href="#/trend/${t.id}"><div class="k">${esc(t.k)}</div></a>`).join('')}</div></section>` : ''}
-<section class="section flush">${items.length ? `<div class="pad">${secHead('전체', { more: base, moreLabel: '필터·정렬' })}</div>${grid(items)}` : empty('이 종류에는 아직 소개한 상품이 없어요.')}</section>
+${few ? '' : full}
 <div class="folds">
 ${fold('가격대', items.length ? `${bandChart(items, base)}<p class="cnote">추정 가격을 포함한 상품 수예요.</p>` : '')}
 ${fold('급별 대표 모델', items.length >= 12 ? `${ladder(items, 12)}<p class="cnote">${esc(cat.label)} 전체 가격과 견준 메종 노트의 구분이에요. <a class="link" href="#/info/grade">기준 보기</a></p>` : '')}

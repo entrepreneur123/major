@@ -4,7 +4,7 @@ import { TAX, LISTED_CATS, PRODUCTS, BRANDS, hasPhoto } from '../data.js';
 import { themeOfWeek, themeProducts, weekOf, PROD, BRAND, showcase, label, brandsOf } from '../engine.js';
 import { TREND, GUIDES } from '../editorial.js';
 import { topbar, searchBtn, secHead, rail, pImg, heroPicks, footer, bMark, vert, cover, faceOf, brandRow, homeNav } from '../comp.js';
-import { archiveItems, archiveNote } from './archive.js';
+import { archivePhotos, archiveNote } from './archive.js';
 import { adBanner } from '../ads.js';
 import { esc, haptic } from '../ui.js';
 
@@ -26,7 +26,7 @@ export default function home() {
   };
   const lvPane = () => brandsOf(pick.lv).slice(0, 8).map(brandRow).join('');
   const hot = TREND.hot.map((h) => ({ h, p: h.pid && PROD.get(h.pid) })).filter((x) => x.p).sort((x, y) => hasPhoto(y.p) - hasPhoto(x.p)).slice(0, 8); // items one can see come first
-  const past = archiveItems().filter(hasPhoto); const from = weekOf(now).w % Math.max(1, past.length); // another eight every week
+  const past = archivePhotos(8); // another eight every week
   const moods = TAX.mood.map((m) => ({ m, n: nMood.get(m.id) || 0 })).filter((x) => x.n).sort((x, y) => y.n - x.n).slice(0, 14);
   const more = [['분야별 브랜드', '#/known'], ['예산', '#/cat?v=price'], ['상황', '#/cat?v=occasion'], ['테마', '#/themes'], ['이번 주 인덱스', '#/index'], ['상품 비교', '#/compare'], ['깊이 알기', '#/deep'],
     ...(GUIDES.firsts?.[0] ? [['처음이라면', `#/howto/${GUIDES.firsts[0].id}`]] : []), ['용어 사전', '#/terms']];
@@ -46,7 +46,7 @@ ${hot.length ? `<section class="section flush"><div class="pad">${secHead('지�
   <div class="rail big">${hot.map(({ h, p }) => `<div class="card"><a href="#/p/${p.id}"><div class="ph">${pImg(p, '', { sizes: '66vw' })}</div><div class="info"><div class="brand">${bMark(BRAND.get(p.b), 'card')}</div><div class="name">${esc(p.k)}</div><div class="lv">${esc(h.src.pub)}${h.src.date ? `, ${esc(String(h.src.date).replace(/-/g, '.'))}` : ''}</div></div></a></div>`).join('')}</div></section>` : ''}
 
 ${past.length > 4 ? `<section class="section flush"><div class="pad">${secHead('아카이브', { more: '#/archive' })}</div>
-  ${rail([...past.slice(from), ...past.slice(0, from)].slice(0, 8), { note: archiveNote })}</section>` : ''}
+  ${rail(past, { note: archiveNote })}</section>` : ''}
 
 <section class="section flush" aria-label="나이대로 보기">
   <div class="ages" role="group" aria-label="나이대">${TAX.age.map((a) => `<button data-age="${a.id}" class="${pick.age === a.id ? 'on' : ''}" aria-pressed="${pick.age === a.id}" aria-label="${esc(a.label)}"><b>${AGE[a.id][0]}</b><small>${AGE[a.id][1]}</small></button>`).join('')}</div>

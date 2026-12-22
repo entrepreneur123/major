@@ -49,7 +49,7 @@ async function loadIds() {
   await page.waitForSelector('.view');
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(400);
-  check('home renders', await page.locator('.cover .pl').count() === 1);
+  check('home renders', await page.locator('.cover').count() === 1 && await page.locator('.cover .pl').first().isVisible());
   check('home: ages, moods, category words, houses', await page.evaluate(() => document.querySelectorAll('[data-age]').length === 7 && document.querySelectorAll('.vcols a').length >= 6 && document.querySelectorAll('.words a').length >= 7 && document.querySelectorAll('[data-hlp] .brow').length === 8));
   { const b4 = await page.locator('[data-hlp]').innerHTML(); await page.click('[data-hl="high"]'); check('home: brands by level', b4 !== await page.locator('[data-hlp]').innerHTML() && await page.locator('[data-hlp] .brow .r').count() === 8); }
   { const b4 = await page.locator('[data-agepane]').innerHTML(); await page.click('[data-age="50"]'); check('home age tab changes the rail', b4 !== await page.locator('[data-agepane]').innerHTML()); }
