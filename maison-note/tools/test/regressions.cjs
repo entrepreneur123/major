@@ -2,34 +2,32 @@
 // dead-end filter reset, unknown saved ids, modal sheets, back stack, emoji counter, 44px targets,
 // odd routes and Korean IME search. Usage: node tools/test/regressions.cjs [url]
 const { chromium } = require('playwright');
+const { still } = require('./net.cjs');
 const BASE = process.argv[2] || 'http://127.0.0.1:8765/web/index.html';
 let pass = 0; let fail = 0;
 const ok = (c, m, extra = '') => { if (c) { pass++; console.log('PASS', m, extra); } else { fail++; console.log('FAIL', m, extra); } };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// Product ids come from the live catalogue, so the tests keep working as items are added or removed. pick(pref, needReviews) returns pref when it
-// is listed, otherwise the first listed item (with sample reviews if asked).
+// Product ids come from the live catalogue, so the tests keep working as items are added or removed. pick(pref) returns pref when it
+// is listed, otherwise the first listed item.
 async function loadIds() {
   const url = require('url').pathToFileURL(require('path').resolve(__dirname, '../../web/js/data.js')).href;
   const d = await import(url); await d.loadDetails();
   const all = d.PRODUCTS.map((p) => p.id);
-  const withRv = all.filter((id) => (d.SEED_COMMENTS[id] || []).length >= 2);
-  const pick = (pref, needReviews = false, not = []) => {
-    const pool = (needReviews ? withRv : all).filter((id) => !not.includes(id));
-    return pool.includes(pref) ? pref : pool[0];
-  };
+  const pick = (pref, not = []) => { const pool = all.filter((id) => !not.includes(id)); return pool.includes(pref) ? pref : pool[0]; };
   return { all, pick };
 }
 
 (async () => {
   const { pick } = await loadIds();
-  const P1 = pick('chanel-classic-1112', true);
-  const P2 = pick('hermes-picotin-18', false, [P1]);
-  const P3 = pick('the-row-margaux-15', false, [P1, P2]);
+  const P1 = pick('chanel-classic-1112');
+  const P2 = pick('hermes-picotin-18', [P1]);
+  const P3 = pick('the-row-margaux-15', [P1, P2]);
   const browser = await chromium.launch();
   const errors = [];
   const newPage = async (init, arg) => {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, locale: 'ko-KR' });
+    await still(ctx);
     if (init) await ctx.addInitScript(init, arg);
     const page = await ctx.newPage();
     page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
@@ -61,8 +59,8 @@ async function loadIds() {
     const stored = await page.evaluate((id) => { const s = JSON.parse(localStorage.getItem('mn.v1')); return { n: (s.comments[id] || []).length, nick: s.nick }; }, P3);
     ok(stored.n === 1 && stored.nick === '테스터', 'after recovery exactly one review and the nickname stored', JSON.stringify(stored));
     // 2. the summary counts the review just written
-    const said = await page.textContent('#reviews .rv-score .cnt'); const shown = await page.locator('#reviews .rv').count();
-    ok(said === `후기 ${shown}개`, 'the rating summary matches the reviews shown', `${said} / ${shown}`);
+    const shown = await page.locator('#reviews .rv').count(); // one review: no average is made of it
+    ok(shown === 1 && await page.locator('#reviews .rv-score').count() === 0, 'one review shows itself, not an average', `${shown}`);
     // wish toggle with failing storage
     await page.evaluate(() => { Storage.prototype.setItem = function () { throw new Error('Quota'); }; });
     const before = await page.getAttribute('.pbar [data-wish]', 'aria-pressed');
@@ -96,7 +94,7 @@ async function loadIds() {
     await page.goto(BASE + '#/my'); await sleep(400);
     const dot = await page.textContent('[data-wishlink] .dot');
     ok(dot === '1', 'wish badge ignores unknown ids', dot);
-    const stats = await page.evaluate(() => [document.querySelector('.lines a[href="#/wish"] span').textContent, document.querySelectorAll('.myrv').length, document.querySelectorAll('.rail .card').length]);
+    const stats = await page.evaluate(() => [parseInt(document.querySelector('.lines a[href="#/wish"] span').textContent, 10), document.querySelectorAll('.myrv').length, document.querySelectorAll('.rail .card').length]);
     ok(stats.join(',') === '1,0,1', 'wish count, my reviews and recent items ignore unknown ids', stats.join(','));
     await page.context().close();
   });

@@ -239,7 +239,7 @@ html.locked .totop { visibility: hidden; }
 .cd.c-clear { background: linear-gradient(135deg, #fff 45%, #d9d9d9 46% 54%, #fff 55%); }
 
 .gsw { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
-.gsw button { min-height: 44px; min-width: 40px; padding: 0 10px 0 0; font-size: 13.5px; color: var(--ink-3); }
+.gsw button { min-height: 44px; min-width: 44px; padding: 0 10px 0 0; text-align: left; font-size: 13.5px; color: var(--ink-3); }
 .gsw button.on { color: var(--ink); font-weight: 600; }
 .gsw a { min-height: 44px; display: inline-flex; align-items: center; gap: 2px; font-size: 13px; color: var(--ink-3); }
 .gsw a .icon { width: 14px; height: 14px; }
@@ -302,9 +302,9 @@ html.locked .totop { visibility: hidden; }
 .quick button.on { border-color: var(--ink); color: var(--ink); font-weight: 600; }
 .quick button.plain { border-color: transparent; padding: 0 4px; color: var(--ink-3); text-decoration: underline; text-underline-offset: 3px; }
 .quick .icon { width: 13px; height: 13px; }
-.sortline { display: flex; gap: 14px; padding: 0 var(--gutter) 6px; }
+.sortline { display: flex; gap: 4px; padding: 0 var(--gutter) 6px; }
 .sortline.in { padding: 0; align-items: center; }
-.sortline button { font-size: 13px; color: var(--ink-3); min-height: 44px; min-width: 32px; white-space: nowrap; }
+.sortline button { font-size: 13px; color: var(--ink-3); min-height: 44px; min-width: 44px; white-space: nowrap; }
 .sortline button.on { color: var(--ink); font-weight: 600; }
 .vmi { display: grid; place-items: center; }
 .vmi .icon { width: 19px; height: 19px; color: var(--ink); }

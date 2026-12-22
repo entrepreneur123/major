@@ -2,12 +2,13 @@
 // checks the HTML: no undefined/NaN, every in-app link leads to a real screen, every external link
 // is https and says where it leads, every image file exists, grades and brand strengths are consistent. Usage: node tools/test/content.cjs [url]
 const { chromium } = require('playwright');
+const { still } = require('./net.cjs');
 const BASE = process.argv[2] || 'http://127.0.0.1:8765/web/index.html';
 (async () => {
   const browser = await chromium.launch();
   const errors = []; const PARTS = 2; // the screens are shared out over two pages that run side by side
   const parts = await Promise.all(Array.from({ length: PARTS }, async (_, part) => {
-  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ko-KR' })).newPage();
+  const page = await (await still(await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ko-KR' }))).newPage();
   page.on('pageerror', (e) => errors.push(`pageerror ${e.message}`));
   await page.goto(BASE); await page.waitForSelector('.view');
   return page.evaluate(async ([part, PARTS]) => {

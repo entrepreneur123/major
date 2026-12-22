@@ -1,5 +1,6 @@
 // Community, price map, item bar, home tabs, website layout. Usage: node tools/test/features.cjs [url]
 const { chromium } = require('playwright');
+const { still } = require('./net.cjs');
 const BASE = process.argv[2] || 'http://127.0.0.1:8765/web/index.html';
 let pass = 0; let fail = 0; const errors = [];
 const ok = (c, name, info = '') => { if (c) { pass += 1; console.log(`ok   ${name}`); } else { fail += 1; console.log(`FAIL ${name} ${info}`); } };
@@ -7,7 +8,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 (async () => {
   const browser = await chromium.launch();
   const open = async (hash, size = { width: 390, height: 844 }, opt = {}) => {
-    const page = await (await browser.newContext({ viewport: size, locale: 'ko-KR', hasTouch: size.width < 900, ...opt })).newPage();
+    const page = await (await still(await browser.newContext({ viewport: size, locale: 'ko-KR', hasTouch: size.width < 900, ...opt }))).newPage();
     page.on('pageerror', (e) => errors.push(`pageerror ${hash} ${e.message}`)); page.on('console', (m) => m.type() === 'error' && errors.push(`console ${hash} ${m.text()}`));
     page.setDefaultTimeout(6000); page.setDefaultNavigationTimeout(25000); await page.goto(BASE + hash); await page.waitForSelector('.view'); await sleep(350); return page;
   };
@@ -70,7 +71,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         return { bad: P.filter((x) => x.end && !x.np && !x.pAt).length, dead: DEEP.flatMap((t) => t.ids || []).filter((x) => !ids.has(x)), nosrc: DEEP.filter((t) => !t.src.length).length, thin: subs.filter((x) => by('s', x) < 5), rec: E.search('투르비용', 12).products.map((x) => x.s), dis: E.search('단종', 12).products.filter((x) => !x.end).length }; });
       ok(!d.bad && !d.dead.length && !d.nosrc, 'ended items have no guessed price, notes have sources and live links', JSON.stringify(d)); ok(!d.thin.length, 'every sub-category has five items or more', d.thin.join()); ok(d.rec.filter((x) => x === 'tourbillon').length > 4 && !d.dis, 'tourbillon and 단종 are found by search', JSON.stringify(d.rec));
       await p.goto(`${BASE}#/p/rolex-milgauss`); await p.waitForSelector('.avl'); ok(/단종/.test(await p.locator('.avl').innerText()) && !/추정/.test((await p.locator('.pdp-r').innerText()).slice(0, 400)), 'a discontinued watch says so and shows no estimate');
-      await p.goto(`${BASE}#/p/hermes-kelly`); await sleep(400); ok(/미확인|확인하지/.test(await p.locator('.avl').innerText()), 'an unchecked item says that sale is not confirmed', await p.locator('.avl').innerText());
+      await p.goto(`${BASE}#/p/hermes-kelly`); await sleep(400); ok(await p.locator('.avl').count() === 0 && /확인하지 못했어요/.test(await p.locator('.fold').last().textContent()), 'an unchecked item says so in the last closed row only');
       await p.goto(`${BASE}#/deep`); await sleep(400); const t = await p.locator('a[href^="#/deep/"]').count(); await p.locator('a[href^="#/deep/"]').first().click(); await sleep(400); ok(t > 15 && /출처/.test(await p.locator('.view').innerText()), 'notes for enthusiasts open and name their sources', t);
     },
     async () => { // website

@@ -1,6 +1,7 @@
 // English, Japanese, Chinese: Korean left in menus and buttons, short phrases without a translation, overflow, errors.
 // Usage: node tools/test/languages.cjs [url] [missing.json]; the list of untranslated phrases goes to the file.
-const { chromium } = require('playwright'); const fs = require('fs');
+const { chromium } = require('playwright');
+const { still } = require('./net.cjs'); const fs = require('fs');
 const BASE = process.argv[2] || 'http://127.0.0.1:8765/web/index.html';
 const LOCALE = Object.fromEntries(Object.entries({ en: 'en-US', ja: 'ja-JP', zh: 'zh-CN' }).filter(([l]) => !process.argv[4] || process.argv[4] === l)); // a fourth argument picks one language
 const LOOK = ['#/', '#/trend', '#/price', '#/themes', '#/cat', '#/brands', '#/b/chanel', '#/b/chanel/about', '#/shop?c=bag', '#/shop?c=watch&view=list', '#/p/hermes-kelly', '#/p/rolex-submariner', '#/talk', '#/talk/q-first-bag', '#/my', '#/wish', '#/search', '#/g/mood/minimal', '#/type/tote', '#/index', '#/compare?ids=hermes-kelly,chanel-classic-1112', '#/info/price', '#/known', '#/terms'];
@@ -9,7 +10,7 @@ let fail = 0; const say = (ok, name, info = '') => { if (!ok) fail += 1; console
   const browser = await chromium.launch(); const missing = {};
   await Promise.all(Object.keys(LOCALE).map(async (lang) => {
     const errors = []; const shapes = [];
-    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: LOCALE[lang] });
+    const ctx = await still(await browser.newContext({ viewport: { width: 390, height: 844 }, locale: LOCALE[lang] }));
     const open = async (h) => { const p = await ctx.newPage(); p.on('pageerror', (e) => errors.push(`${h} ${e.message}`)); p.on('console', (m) => m.type() === 'error' && errors.push(`${h} ${m.text()}`)); await p.goto(BASE + h); await p.waitForSelector('.view'); return p; };
     const page = await open('#/');
     const r = await page.evaluate(async () => {

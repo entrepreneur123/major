@@ -1,13 +1,14 @@
 // Things that must survive: other tabs, going back, reloads, unfinished texts, the focus, other languages.
 // Usage: node tools/test/state.cjs [url]
 const { chromium } = require('playwright');
+const { still } = require('./net.cjs');
 const BASE = process.argv[2] || 'http://127.0.0.1:8765/web/index.html';
 let pass = 0; let fail = 0; const errors = [];
 const ok = (c, name, info = '') => { if (c) { pass += 1; console.log(`ok   ${name}`); } else { fail += 1; console.log(`FAIL ${name} ${info}`); } };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 (async () => {
   const browser = await chromium.launch();
-  const context = (opt = {}) => browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ko-KR', ...opt });
+  const context = async (opt = {}) => still(await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ko-KR', ...opt }));
   const open = async (hash, ctx) => {
     const page = await ctx.newPage();
     page.on('pageerror', (e) => errors.push(`pageerror ${hash} ${e.message}`)); page.on('console', (m) => m.type() === 'error' && errors.push(`console ${hash} ${m.text()}`));

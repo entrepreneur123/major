@@ -1,7 +1,7 @@
 // Information pages: about, price policy, index policy, review guide, photo/logo credits, open-source licenses.
 import { topbar, empty, shots, sa } from '../comp.js';
 import { esc } from '../ui.js';
-import { PRICE_NOTE, INDEX_NOTE, INDEX_HOW, PRODUCTS, BRANDS, TAX } from '../data.js';
+import { OFFICIAL, PRICE_NOTE, INDEX_NOTE, INDEX_HOW, PRODUCTS, BRANDS, TAX } from '../data.js';
 import { TREND } from '../editorial.js';
 import { brandsOf } from '../engine.js';
 import { PHOTOS, LOGOS, LOOKS } from '../media.js';
@@ -14,7 +14,8 @@ function creditsBody() {
   const looks = LOOKS.map((c) => `<li><b>${esc(c.v)}</b>${c.a ? `${esc(c.a)} · ` : ''}${ext(c.u, c.l)} · ${ext(c.s, '원본')} · ${esc(c.ch)}</li>`).join('');
   const logos = BRANDS.filter((b) => LOGOS[b.id]).map((b) => `<li><b>${esc(b.n)}</b>${ext(LOGOS[b.id].s, '위키미디어 공용 원본')}${LOGOS[b.id].l ? ` · ${esc(LOGOS[b.id].l)}` : ''}</li>`).join('');
   return `
-    <p>상품 사진은 ${Object.values(PHOTOS).some((c) => c.met) ? '위키미디어 공용과 메트로폴리탄 미술관 오픈 액세스' : '위키미디어 공용'}에서 자유 이용이 허락된 사진(CC0, 퍼블릭 도메인, CC BY, CC BY-SA)만 골라 썼어요. 비영리 전용(NC)이나 변경 금지(ND) 조건의 사진은 쓰지 않아요.</p>
+    ${OFFICIAL ? '<p>브랜드 공식 사이트에서 바로 불러오는 사진은 이 목록에 없어요. 상품 화면의 사진 위 버튼이 그 공식 페이지로 연결돼요. 아래는 앱 안에 담은 사진이에요.</p>' : ''}
+    <p>앱에 담은 상품 사진은 ${Object.values(PHOTOS).some((c) => c.met) ? '위키미디어 공용과 메트로폴리탄 미술관 오픈 액세스' : '위키미디어 공용'}에서 자유 이용이 허락된 사진(CC0, 퍼블릭 도메인, CC BY, CC BY-SA)만 골라 썼어요. 비영리 전용(NC)이나 변경 금지(ND) 조건의 사진은 쓰지 않아요.</p>
     <ul><li>사진은 같은 모델의 다른 색상·사이즈·연식일 수 있어요. 정확한 사양은 브랜드 공식 채널에서 확인해 주세요.</li>
     <li>배경을 지우거나 잘라서 쓴 사진은 그 사실을 함께 적었어요. CC BY-SA 사진을 고친 이미지는 같은 CC BY-SA 조건으로 제공돼요.</li>
     <li>사진 속 브랜드의 상표권은 각 브랜드에 있어요. 메종 노트는 브랜드와 제휴 관계가 없어요.</li></ul>
@@ -30,11 +31,11 @@ const PAGES = {
   about: ['메종 노트 소개', `
     <p>메종 노트는 명품을 처음 알아보는 사람을 위한 큐레이션 앱이에요. 브랜드 ${BRANDS.length}개와 상품 ${PRODUCTS.length.toLocaleString('ko-KR')}개를 종류, 나이대, 무드, 상황, 가격대, 트렌드 같은 기준으로 나눠서 비교하기 쉽게 정리했어요.</p>
     <h3>정보를 모으는 방법</h3>
-    <ul><li>상품과 브랜드 정보는 브랜드 공식 홈페이지와 공개 자료에서 확인하고, 상품 화면 아래에 출처를 적어요.</li><li>나이대, 무드, 상황, 급 구분은 메종 노트의 의견이에요. 브랜드가 정한 분류가 아니에요.</li><li>'에디터 추천순'은 사진이 있는 상품을 먼저, 그다음 메종 노트가 매긴 추천 점수 순서로 놓고 정가를 확인한 상품에는 5점을 더해요. 광고나 판매량은 넣지 않아요.</li><li>모든 명품 브랜드와 상품을 담은 목록은 아니에요. 계속 늘려 가고 있어요.</li></ul>
+    <ul><li>상품과 브랜드 정보는 브랜드 공식 홈페이지와 공개 자료에서 확인하고, 상품 화면 아래에 출처를 적어요.</li><li>나이대, 무드, 상황, 급 구분은 메종 노트의 의견이에요. 브랜드가 정한 분류가 아니에요.</li><li>'에디터 추천순'은 메종 노트가 매긴 추천 점수 순서예요. 사진이 있는 상품에는 15점, 정가를 확인한 상품에는 5점을 더해요. 광고나 판매량은 넣지 않아요.</li><li>모든 명품 브랜드와 상품을 담은 목록은 아니에요. 계속 늘려 가고 있어요.</li></ul>
     <h3>하지 않는 것</h3>
     <ul><li>상품을 직접 판매하지 않아요.</li><li>판매량 순위를 만들지 않아요. 인덱스와 테마는 메종 노트 자체 기준이에요.</li><li>브랜드와 제휴하거나 브랜드를 대리하지 않아요. 각 상표권은 해당 브랜드에 있어요.</li></ul>
     <h3>사진과 로고</h3>
-    <p>상품 사진은 자유 이용이 허락된 공개 사진만 출처와 함께 써요. 그런 사진을 찾지 못한 상품은 모델 이름의 첫 글자로 대신하고 공식 홈페이지 링크를 달아요. 사진은 같은 모델의 다른 색상·연식일 수 있으니 정확한 모양과 색은 브랜드 공식 채널에서 확인해 주세요. 브랜드 로고는 브랜드를 알아보게 하는 용도로만 쓰고, 상표권은 각 브랜드에 있어요. <a href="#/info/credits">사진·로고 출처 보기</a></p>
+    <p>자유 이용이 허락된 공개 사진이 있으면 출처와 함께 먼저 써요.${OFFICIAL ? ' 없으면 브랜드 공식 상품 페이지가 공유용으로 내놓은 이미지를 그 사이트에서 바로 불러와 보여 주고, 그 페이지로 연결해요. 이 이미지는 복사하거나 저장하지 않고, 권리는 각 브랜드에 있어요.' : ''} 둘 다 없는 상품에는 브랜드 로고를 보여 줘요. 사진은 같은 모델의 다른 색상·연식일 수 있으니 정확한 모양과 색은 브랜드 공식 채널에서 확인해 주세요. 브랜드 로고는 브랜드를 알아보게 하는 용도로만 쓰고, 상표권은 각 브랜드에 있어요. <a href="#/info/credits">사진·로고 출처 보기</a></p>
     <h3>분류와 순서</h3>
     <ul><li>나이대 구분은 메종 노트의 제안이에요. 규칙이 아니라 출발점으로 봐 주세요.</li><li>테마는 분류 조건으로 묶었고, 트렌드는 기사와 리포트로 정리했어요. 판매량 순위가 아니에요.</li><li>가격대 그림과 상품 수에는 추정 가격도 들어 있어요.</li><li>연대별 목록은 출처에서 등장 연도를 확인한 상품만 세었어요.</li></ul>
     <h3>지금 살 수 있는지</h3>
@@ -69,7 +70,7 @@ const PAGES = {
     <li><b>판매처</b> 상품 정보를 확인한 백화점이나 편집숍의 상품 페이지예요. 해외 판매처는 가격, 배송비, 관세, 반품 조건이 국내와 달라요.</li>
     <li><b>자료</b> 기사, 백과사전, 시계 전문 매체처럼 사실을 확인하려고 읽은 페이지예요. 판매처가 아니에요.</li></ul>
     <h3>공식 사진</h3>
-    <p>브랜드가 찍은 공식 사진은 저작권이 브랜드에 있어서, 허락 없이 앱에 옮기지 않아요. 대신 공식 상품 페이지로 바로 가는 링크를 달아서 여러 각도와 색상을 거기서 볼 수 있게 했어요.</p>
+    <p>브랜드가 찍은 공식 사진은 저작권이 브랜드에 있어서, 허락 없이 앱에 옮기지 않아요. ${OFFICIAL ? '메신저의 링크 미리보기처럼, 공식 상품 페이지가 공유용으로 내놓은 이미지를 그 사이트에서 바로 불러와 보여 주고 공식 페이지로 연결해요. 이때 휴대폰은 그 브랜드의 사진 서버에 접속해요. 쿠키는 쓰지 않고, 어느 화면에서 왔는지도 알리지 않아요. 브랜드가 원하지 않으면 바로 내려요.' : '대신 공식 상품 페이지로 바로 가는 링크를 달아서 여러 각도와 색상을 거기서 볼 수 있게 했어요.'}</p>
     <h3>제휴 링크</h3>
     <p>지금은 제휴 링크가 하나도 없어요. 나중에 구매가 이루어지면 메종 노트가 수수료를 받는 링크를 넣게 되면, 그 링크 바로 위에 '광고 · 이 링크로 사면 메종 노트가 수수료를 받습니다'라고 적을게요.</p>
     <h3>바깥 페이지에 대해</h3>
@@ -80,14 +81,14 @@ const PAGES = {
     <li>추천 목록, 인덱스, 테마, 급에는 광고를 섞지 않아요. 돈을 받고 순서를 바꾸지 않아요.</li>
     <li>배너는 화면 사이에 한 칸, 넓은 화면에서는 옆에 놓아요. 글과 버튼을 가리지 않아요.</li>
     <li>팝업은 하루에 한 번, 상품을 몇 개 둘러본 뒤 홈에서만 보여요. 닫기 버튼은 팝업과 함께 나오고 한 번 누르면 바로 닫혀요. 7일 동안 보지 않을 수도 있어요.</li>
-    <li>지금 버전은 광고를 위해 어떤 정보도 모으거나 보내지 않아요. 앱에 인터넷 권한이 없어요.</li></ul>
+    <li>지금 버전은 광고를 위해 어떤 정보도 모으거나 보내지 않아요. 인터넷은 브랜드 공식 이미지를 불러올 때만 써요.</li></ul>
     <h3>지금 보이는 광고</h3>
     <p>아직 실제 광고주는 없어요. '광고 예시'라고 적힌 칸은 자리를 보여 주기 위한 견본이에요.</p>
     ${adBanner('item')}
     <p><button class="btn ghost block" data-pop>팝업 예시 보기</button></p>`],
   price: ['가격 표기 기준', `
     <p>${esc(PRICE_NOTE)}</p>
-    <ul><li>국내 정가(원화)를 먼저 적어요. 찾지 못하면 브랜드 해외 공식 사이트의 정가를 그 나라 돈으로 적고, 확인한 날 환율로 바꾼 원화를 옆에 적어요. 세금과 배송비는 빠져 있어요.</li>
+    <ul><li>국내 정가(원화)를 먼저 적어요. 찾지 못하면 브랜드 해외 공식 사이트의 정가를 확인한 날 환율로 바꿔 '약 327만원'처럼 적고, 그 나라 돈으로 된 원래 가격을 옆에 적어요. 세금과 배송비는 빠져 있어요.</li>
     <li>할인가나 리셀가는 다루지 않아요.</li>
     <li>확인한 가격에는 확인 날짜와 출처를 함께 적어요. 확인한 지 90일이 지나면 오래된 가격이라고 알려 드려요. 확인하지 못한 가격은 정확한 숫자 대신 '300–500만원대 추정'처럼 가격대로만 보여줘요.</li>
     <li>명품 정가는 1년에도 여러 번 바뀔 수 있어요. 구매 전에는 매장이나 공식 홈페이지에서 꼭 확인해 주세요.</li></ul>`],
@@ -125,10 +126,6 @@ const PAGES = {
 
 const LICENSES = [
   ['SUIT', 'Copyright (c) 2022, SUNN (http://sun.fo/suit), with Reserved Font Name SUIT.', 'assets/fonts/OFL-SUIT.txt'],
-  ['마루 부리', '© NAVER Corp. © NAVER Cultural Foundation Corp.', 'assets/fonts/OFL-MaruBuri.txt'],
-  ['Diphylleia', 'Copyright 2022 The Diphylleia Project Authors (https://github.com/JAMO-TYPEFACE/Diphylleia)', 'assets/fonts/OFL-Diphylleia.txt'],
-  ['Jost', 'Copyright 2020 The Jost Project Authors (https://github.com/indestructible-type)', 'assets/fonts/OFL-Jost.txt'],
-  ['Bodoni Moda', 'Copyright 2020 The Bodoni Moda Project Authors (https://github.com/indestructible-type/Bodoni)', 'assets/fonts/OFL-BodoniModa.txt'],
   ['Pretendard', 'Copyright (c) 2021 Kil Hyung-jin, with Reserved Font Name Pretendard.', 'assets/fonts/OFL-Pretendard.txt'],
 ];
 

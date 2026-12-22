@@ -1,21 +1,18 @@
 // Smoke test for the MAISON NOTE web app: every route, key interactions, console/page errors.
 const { chromium } = require('playwright');
+const { still } = require('./net.cjs');
 const fs = require('fs');
 const BASE = process.argv[2] || 'http://127.0.0.1:8765/web/index.html';
 const OUT = process.argv[3] || require('path').join(require('os').tmpdir(), 'maison-note-shots');
 fs.mkdirSync(OUT, { recursive: true });
 
-// Product ids come from the live catalogue, so the tests keep working as items are added or removed. pick(pref, needReviews) returns pref when it
-// is listed, otherwise the first listed item (with sample reviews if asked).
+// Product ids come from the live catalogue, so the tests keep working as items are added or removed. pick(pref) returns pref when it
+// is listed, otherwise the first listed item.
 async function loadIds() {
   const url = require('url').pathToFileURL(require('path').resolve(__dirname, '../../web/js/data.js')).href;
   const d = await import(url); await d.loadDetails();
   const all = d.PRODUCTS.map((p) => p.id);
-  const withRv = all.filter((id) => (d.SEED_COMMENTS[id] || []).length >= 2);
-  const pick = (pref, needReviews = false, not = []) => {
-    const pool = (needReviews ? withRv : all).filter((id) => !not.includes(id));
-    return pool.includes(pref) ? pref : pool[0];
-  };
+  const pick = (pref, not = []) => { const pool = all.filter((id) => !not.includes(id)); return pool.includes(pref) ? pref : pool[0]; };
   const e = await import(url.replace(/data\.js$/, 'engine.js'));
   const deadSuggest = d.SEARCH_SUGGEST.filter((q) => { const r = e.search(q); return !r.products.length && !r.brands.length; });
   return { all, pick, nBrands: d.BRANDS.length, nJewelry: d.PRODUCTS.filter((p) => p.c === 'jewelry').length, deadSuggest };
@@ -23,11 +20,12 @@ async function loadIds() {
 
 (async () => {
   const { pick, nBrands, nJewelry, deadSuggest } = await loadIds();
-  const P1 = pick('chanel-classic-1112', true);
-  const P2 = pick('hermes-picotin-18', false, [P1]);
-  const P3 = pick('the-row-margaux-15', false, [P1, P2]);
+  const P1 = pick('chanel-classic-1112');
+  const P2 = pick('hermes-picotin-18', [P1]);
+  const P3 = pick('the-row-margaux-15', [P1, P2]);
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, locale: 'ko-KR', hasTouch: true, isMobile: true });
+  await still(ctx);
   const page = await ctx.newPage();
   page.setDefaultTimeout(5000); // a missing element should fail fast
   const errors = [];
@@ -49,9 +47,9 @@ async function loadIds() {
   await page.waitForSelector('.view');
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(400);
-  check('home renders', await page.locator('.cover').count() === 1 && await page.locator('.cover .pl').first().isVisible());
-  check('home: ages, moods, category words, houses', await page.evaluate(() => document.querySelectorAll('[data-age]').length === 7 && document.querySelectorAll('.vcols a').length >= 6 && document.querySelectorAll('.words a').length >= 7 && document.querySelectorAll('[data-hlp] .brow').length === 8));
-  { const b4 = await page.locator('[data-hlp]').innerHTML(); await page.click('[data-hl="high"]'); check('home: brands by level', b4 !== await page.locator('[data-hlp]').innerHTML() && await page.locator('[data-hlp] .brow .r').count() === 8); }
+  check('home renders', await page.locator('.hero').count() === 1 && await page.locator('.hero .pl').first().isVisible());
+  check('home: ages, moods, category words, houses', await page.evaluate(() => document.querySelectorAll('[data-age]').length === 7 && document.querySelectorAll('.chips.wrap a[href^="#/g/mood/"]').length >= 6 && document.querySelectorAll('.cats a').length >= 7 && document.querySelectorAll('[data-hlp] .brow').length === 8));
+  { const b4 = await page.locator('[data-hlp]').innerHTML(); await page.click('[data-hl="high"]'); check('home: brands by level', b4 !== await page.locator('[data-hlp]').innerHTML() && await page.locator('[data-hlp] .wall a').count() === 12); }
   { const b4 = await page.locator('[data-agepane]').innerHTML(); await page.click('[data-age="50"]'); check('home age tab changes the rail', b4 !== await page.locator('[data-agepane]').innerHTML()); }
   check('fonts loaded', await page.evaluate(() => [...document.fonts].filter((f) => f.status === 'loaded').map((f) => `${f.family} ${f.weight}`).join(', ')).then((s) => (results.push(`INFO fonts: ${s}`), ['MN Sans 400', 'MN Sans 500', 'MN Read', 'MN Bloom', 'MN Letter', 'MN Plain'].every((n) => s.includes(n)))));
   await shot('01_home');
@@ -92,7 +90,7 @@ async function loadIds() {
   await go('#/cat?v=mood');
   check('category browser: moods', await page.locator('.crow').count() >= 6, `${await page.locator('.crow').count()}`);
   await page.click('.cside [data-v="shoes"]'); await page.waitForTimeout(100);
-  check('category browser switches', (await page.evaluate(() => location.hash)) === '#/cat?v=shoes' && await page.locator('.crow').count() > 5);
+  check('category browser switches', (await page.evaluate(() => location.hash)) === '#/cat?v=shoes' && await page.locator('.ctiles a').count() > 5);
   await go('#/trend');
   check('trend cards with sources', await page.locator('.tcard').count() >= 10, `${await page.locator('.tcard').count()}`);
   if (await page.locator('.tcard').count()) await page.click('.tcard');
@@ -106,11 +104,11 @@ async function loadIds() {
   await go(`#/p/${P1}`);
   await page.waitForTimeout(200);
   check('pdp title', (await text('.pdp-head h1')).length > 0, await text('.pdp-head h1'));
-  check('pdp editor note', (await text('.editor p')).length > 20 && (await text('.vn')).length > 5);
+  check('pdp editor note', (await text('.editor p')).length > 20 && (await text('.editor b')).length > 5);
   check('pdp: details start closed', await page.locator('.fold[open]').count() === 0 && await page.locator('.fold').count() >= 4 && !(await page.locator('.fact').first().isVisible()), `${await page.locator('.fold').count()} rows`);
   await page.click('.fold summary'); check('pdp: a closed row opens', await page.locator('.fact').first().isVisible()); await page.click('.fold summary');
   check('pdp facts rows', await page.locator('.fact').count() >= 10, `${await page.locator('.fact').count()}`);
-  check('pdp sample reviews', await page.locator('.rv').count() === 2);
+  check('pdp: basic facts in view, no sample reviews', await page.locator('.keys > div').count() >= 4 && await page.locator('.rv').count() === 0);
   await shot('04_pdp');
   await shot('04_pdp_full', true);
   // wish from topbar
@@ -136,16 +134,11 @@ async function loadIds() {
   await shot('05_write');
   await page.click('.sheet [data-submit]');
   await page.waitForTimeout(500);
-  check('review added (3 total)', await page.locator('.rv').count() === 3);
+  check('review added', await page.locator('.rv').count() === 1);
   check('my review pinned first', (await text('.rv .nick')) === '테스터');
   await page.click('.rv [data-like]');
   await page.waitForTimeout(100);
   check('like toggled', await page.locator('.rv [data-like].on').count() === 1);
-  await page.locator('.rv [data-report]').first().click();
-  await page.waitForTimeout(400);
-  await page.click('.sheet [data-yes]');
-  await page.waitForTimeout(500);
-  check('reported review hidden', await page.locator('.rv.hidden').count() === 1);
   await shot('06_reviews', false);
 
   // back: android hook
@@ -179,7 +172,7 @@ async function loadIds() {
   check('brand story on its own screen', (await page.evaluate(() => location.hash)) === '#/b/hermes/about' && await page.locator('.fame > a').count() > 0 && await page.locator('details.fold').count() > 0);
   await shot('08_brand_story');
   await go('#/t/quiet');
-  check('theme items', await page.locator('.grid .card').count() > 0, await text('.gend .meta'));
+  check('theme items', await page.locator('.grid .card').count() > 0, await text('.ghead .h1'));
   await shot('09_theme');
   await go('#/index');
   check('index 20 rows', await page.locator('.irow').count() === 20);

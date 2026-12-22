@@ -19,14 +19,10 @@ android() {
   "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-37.0" "build-tools;37.0.0" | tail -2
 }
 fonts() {
-  local d="$W/fonts" g=https://raw.githubusercontent.com/google/fonts/main/ofl; mkdir -p "$d/npm"
-  ( cd "$d/npm" && { [[ -f package.json ]] || npm init -y >/dev/null; } && npm i --no-audit --no-fund --ignore-scripts @kfonts/maruburi @sun-typeface/suit pretendard | tail -1 )
+  local d="$W/fonts"; mkdir -p "$d/npm"
+  ( cd "$d/npm" && { [[ -f package.json ]] || npm init -y >/dev/null; } && npm i --no-audit --no-fund --ignore-scripts @sun-typeface/suit pretendard | tail -1 )
   cp "$d"/npm/node_modules/@sun-typeface/suit/fonts/static/woff2/SUIT-{Regular,Medium,SemiBold}.woff2 "$d/"
-  cp "$d/npm/node_modules/@kfonts/maruburi/src/MaruBuri-Regular.ttf" "$d/"
   cp "$d/npm/node_modules/pretendard/dist/public/static/alternative/Pretendard-Regular.ttf" "$d/"
-  get "$d/Diphylleia-Regular.ttf" "$g/diphylleia/Diphylleia-Regular.ttf"
-  get "$d/Jost[wght].ttf" "$g/jost/Jost%5Bwght%5D.ttf"
-  get "$d/BodoniModa[opsz,wght].ttf" "$g/bodonimoda/BodoniModa%5Bopsz,wght%5D.ttf"
   rm -rf "$d/npm"; ls "$d"; echo "next: pip install fonttools brotli && python3 -I tools/fonts/build_fonts.py $d"
 }
 cutout() {
