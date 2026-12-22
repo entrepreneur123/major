@@ -1,20 +1,22 @@
 // Weekly index: the app's own ranking (editor score + community signals), never sales data.
-import { TAX, INDEX_NOTE } from '../data.js';
+import { LISTED_CATS, INDEX_NOTE } from '../data.js';
 import { indexBoard, weekLabel } from '../engine.js';
-import { topbar, searchBtn, indexRow, footer } from '../comp.js';
+import { topbar, searchBtn, indexRow, footer, empty } from '../comp.js';
 import { engage } from '../signals.js';
 import { esc, haptic } from '../ui.js';
 import { icon } from '../icons.js';
 
-const CATS = new Set(TAX.cat.map((c) => c.id));
+const TABS = LISTED_CATS; // only categories with listed items
+const CATS = new Set(TABS.map((c) => c.id));
 
 export default function indexView(ctx) {
   const now = new Date();
   let cat = CATS.has(ctx.query.get('c')) ? ctx.query.get('c') : '';
-  const tabs = () => `<div class="seg" role="tablist" aria-label="카테고리">${[['', '전체'], ...TAX.cat.map((c) => [c.id, c.label])]
+  const tabs = () => `<div class="seg" role="tablist" aria-label="카테고리">${[['', '전체'], ...TABS.map((c) => [c.id, c.label])]
     .map(([id, l]) => `<button role="tab" data-ic="${id}" class="${cat === id ? 'on' : ''}" aria-selected="${cat === id}">${esc(l)}</button>`).join('')}</div>`;
   const board = () => {
     const rows = indexBoard({ now, cat, limit: 20, engage });
+    if (!rows.length) return empty('이 카테고리에는 아직 소개한 아이템이 없어요.');
     return `<div class="ilist" style="margin:0 var(--gutter)">${rows.map(indexRow).join('')}</div>`;
   };
   const html = `

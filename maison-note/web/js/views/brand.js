@@ -1,7 +1,7 @@
 // One brand: who they are, stats, and their items by category.
 import { PRODUCTS, TAX } from '../data.js';
 import { BRAND, eraOf, label } from '../engine.js';
-import { topbar, searchBtn, grid, footer } from '../comp.js';
+import { topbar, searchBtn, grid, footer, bMark } from '../comp.js';
 import { esc, won, haptic } from '../ui.js';
 import notFound from './notfound.js';
 
@@ -22,10 +22,10 @@ export default function brand(ctx) {
     .map(([id, l, n]) => `<button role="tab" data-bc="${id}" class="${cat === id ? 'on' : ''}" aria-selected="${cat === id}">${esc(l)}<span class="n">${n}</span></button>`).join('')}</div>`;
 
   const html = `
-${topbar({ back: true, title: b.n, caps: true, right: searchBtn() })}
+${topbar({ back: true, title: b.n, titleHtml: `<span class="sr-only">${esc(b.n)}</span>`, right: searchBtn() })}
 <header class="bhead">
   <div class="kicker">${esc(label('country', b.co))}${b.y ? ` · ${b.y}년 설립` : ''} · ${esc(label('era', eraOf(b)))}</div>
-  <h2 class="h1 en">${esc(b.n)}</h2><div class="ko">${esc(b.k)}</div>
+  <h2 class="logo">${bMark(b, 'hero')}</h2><div class="ko">${esc(b.k)}</div>
   <p class="ln">${esc(b.line)}</p>
   <p class="nt">${esc(b.note)}</p>
   <dl class="stats">

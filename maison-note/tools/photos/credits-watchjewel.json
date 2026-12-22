@@ -1,0 +1,864 @@
+[
+ {
+  "id": "rolex-datejust-36",
+  "existing": true,
+  "file": "File:Rolex Datejust 16013.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Rolex_Datejust_16013.jpg",
+  "original": "https://upload.wikimedia.org/wikipedia/commons/9/9d/Rolex_Datejust_16013.jpg",
+  "author": "anna2005",
+  "license": "CC0",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "source": "https://pixabay.com/photos/rolex-datejust-watch-2654530/",
+  "date": "1 October 2012, 15:17:56",
+  "attribution_required_text": "",
+  "mode": "cutout",
+  "changes": "background removed, rotated 45 degrees upright, cropped",
+  "shows": "Rolex Oyster Perpetual Datejust ref. 16013 (36 mm, steel and yellow gold): fluted yellow-gold bezel, champagne dial with baton indexes, date window with cyclops lens, two-tone steel/gold Jubilee bracelet",
+  "confidence": "high",
+  "mismatch": "vintage reference 16013 (1970s-80s) rather than the current 126233; same Datejust 36 look",
+  "notes": "source photo from Pixabay (CC0) via Commons; alternative current-reference photo if preferred: File:Rolex Datejust 126234.jpg (ajay_suresh, CC BY 2.0, sharp flat-lay, Oystersteel/white gold, black dial, fluted bezel, Jubilee) — would change colors to silver/black",
+  "data_changes": {}
+ },
+ {
+  "id": "rolex-submariner-date",
+  "existing": true,
+  "file": "File:The Rolex Submariner Professional.JPG",
+  "page": "https://commons.wikimedia.org/wiki/File:The_Rolex_Submariner_Professional.JPG",
+  "original": "https://upload.wikimedia.org/wikipedia/commons/f/f3/The_Rolex_Submariner_Professional.JPG",
+  "author": "Dr.K.",
+  "license": "CC BY-SA 3.0",
+  "license_url": "http://creativecommons.org/licenses/by-sa/3.0/",
+  "source": "Own work",
+  "date": "28 January 2007",
+  "attribution_required_text": "",
+  "mode": "cutout",
+  "changes": "background removed, cropped",
+  "shows": "Stainless-steel Rolex Submariner Date (1980s-era reference, matte black dial with white SUBMARINER text, black rotating bezel, date window with cyclops lens, Oyster bracelet; the bracelet ends are cropped where it wraps around a display pillow)",
+  "confidence": "high",
+  "mismatch": "older reference than the current 41 mm Submariner Date; otherwise same model, colours and steel",
+  "notes": "photo taken on a display pillow; pillow removed by cutout",
+  "data_changes": {}
+ },
+ {
+  "id": "cartier-santos-medium",
+  "existing": true,
+  "file": "File:Cartier Santos wristwatch.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Cartier_Santos_wristwatch.jpg",
+  "original": "https://upload.wikimedia.org/wikipedia/commons/7/79/Cartier_Santos_wristwatch.jpg",
+  "author": "Pittigrilli",
+  "license": "CC BY-SA 4.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "Own work",
+  "date": "2 May 2022",
+  "attribution_required_text": "",
+  "mode": "cutout",
+  "changes": "cropped to exclude the display rod and stand, background removed",
+  "shows": "Current-generation Santos de Cartier in steel: square case with exposed screws on the bezel, silvered dial with black Roman numerals, blued sword hands, AUTOMATIC text, date window at 6, steel bracelet with screw links (photographed on a shop display stand in Prague)",
+  "confidence": "medium",
+  "mismatch": "case size (medium vs large) cannot be confirmed from the photo",
+  "notes": "phone photo in a boutique; slight reflections on the case sides; bracelet ends cropped where it wraps around the stand",
+  "data_changes": {}
+ },
+ {
+  "id": "cartier-tank-must",
+  "existing": true,
+  "file": "File:Cartier Tank Must XL automatico.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Cartier_Tank_Must_XL_automatico.jpg",
+  "original": "https://upload.wikimedia.org/wikipedia/commons/8/89/Cartier_Tank_Must_XL_automatico.jpg",
+  "author": "EMore98",
+  "license": "CC BY-SA 4.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "Own work",
+  "date": "2 February 2025",
+  "attribution_required_text": "",
+  "mode": "cutout",
+  "changes": "background (wrist) removed, cropped",
+  "shows": "Cartier Tank Must in steel, XL automatic version: rectangular steel case with brancards, silvered dial with guilloche centre and black Roman numerals, blued steel hands, AUTOMATIC text and date window at 6, beaded crown with blue cabochon, black grained leather strap (short strap sections visible, photographed on the wrist)",
+  "confidence": "high",
+  "mismatch": "photo shows the Tank Must XL automatic (with date window); our item is the Tank Must Large (quartz, no date). Same model line, colours and materials",
+  "notes": "wrist shot; the arm was removed by the cutout, only the strap sections next to the case remain",
+  "data_changes": {}
+ },
+ {
+  "id": "tiffany-elsa-peretti-open-heart-pendant",
+  "existing": false,
+  "file": "File:Tiffany & Co. Sterling Silver Necklace 5 2019-01-27.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Tiffany_&_Co._Sterling_Silver_Necklace_5_2019-01-27.jpg",
+  "original": "https://upload.wikimedia.org/wikipedia/commons/5/58/Tiffany_%26_Co._Sterling_Silver_Necklace_5_2019-01-27.jpg",
+  "author": "FASTILY",
+  "license": "CC BY-SA 4.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "Own work",
+  "date": "24 November 2018, 16:42:03",
+  "attribution_required_text": "",
+  "mode": "photo",
+  "changes": "cropped",
+  "brand": "tiffany",
+  "name_en": "Elsa Peretti Open Heart Pendant",
+  "cat": "jewelry",
+  "sub": "necklace",
+  "gender": [
+   "W"
+  ],
+  "colors": [
+   "silver"
+  ],
+  "materials": [
+   "silver"
+  ],
+  "why": "Elsa Peretti designed the Open Heart for Tiffany in the 1970s; a classic, comparatively affordable first piece from the brand",
+  "shows": "Tiffany & Co. Elsa Peretti Open Heart pendant in sterling silver on its fine silver chain with spring-ring clasp and Tiffany tag, laid flat on a white table (silver slightly tarnished)",
+  "confidence": "high",
+  "notes": "pendant size not stated (looks like a small/medium Open Heart); same uploader also photographed it with a Tiffany pouch (File:Tiffany & Co. Sterling Silver Necklace 1 2019-01-27.jpg)",
+  "mismatch": "",
+  "data_changes": {}
+ },
+ {
+  "id": "tiffany-setting-ring",
+  "existing": false,
+  "file": "File:Tiffany setting.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Tiffany_setting.jpg",
+  "original": "https://upload.wikimedia.org/wikipedia/commons/f/f8/Tiffany_setting.jpg",
+  "author": "AdrianaGórak",
+  "license": "CC BY-SA 3.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+  "source": "Own work",
+  "date": "30 May 2014, 12:00:55",
+  "attribution_required_text": "",
+  "mode": "photo",
+  "changes": "cropped",
+  "brand": "tiffany",
+  "name_en": "Tiffany Setting Engagement Ring",
+  "cat": "jewelry",
+  "sub": "ring",
+  "gender": [
+   "W"
+  ],
+  "colors": [
+   "silver",
+   "white"
+  ],
+  "materials": [
+   "platinum"
+  ],
+  "why": "The six-prong Tiffany Setting (1886) is the archetypal solitaire engagement ring and the reference point for the category",
+  "shows": "Round solitaire diamond held by six prongs on a plain white-metal (platinum-look) band, sitting in a dark Tiffany & Co. ring box with the TIFFANY & CO. lettering visible above",
+  "confidence": "high",
+  "notes": "metal looks like platinum (the Tiffany Setting is normally platinum; not stated on the file page); carat size unknown; photo is a little soft at full size",
+  "mismatch": "",
+  "data_changes": {}
+ },
+ {
+  "id": "bulgari-divas-dream-necklace",
+  "existing": false,
+  "file": "File:BVLGARI DIVA'S DREAM NECKLACE.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:BVLGARI_DIVA'S_DREAM_NECKLACE.jpg",
+  "original": "https://upload.wikimedia.org/wikipedia/commons/c/cf/BVLGARI_DIVA%27S_DREAM_NECKLACE.jpg",
+  "author": "Antonio Barella",
+  "license": "CC BY-SA 4.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "upload of AndreaPrado10",
+  "date": "3 May 2016, 14:12:08",
+  "attribution_required_text": "",
+  "mode": "cutout",
+  "changes": "background removed, cropped",
+  "brand": "bulgari",
+  "name_en": "Divas’ Dream Necklace",
+  "cat": "jewelry",
+  "sub": "necklace",
+  "gender": [
+   "W"
+  ],
+  "colors": [
+   "gold",
+   "pink",
+   "multi"
+  ],
+  "materials": [
+   "gold"
+  ],
+  "why": "Divas’ Dream, with its fan motif inspired by the mosaics of the Baths of Caracalla, is one of Bulgari’s signature jewellery collections",
+  "shows": "Bulgari Divas’ Dream high-jewellery necklace in rose gold: chain of pavé-diamond fan-shaped links with amethysts and rubellites, large fan pendant set with a trillion-cut pink rubellite framed by amethysts and diamonds (studio photo on white)",
+  "confidence": "high",
+  "mismatch": "",
+  "notes": "this is a high-jewellery version of the collection (coloured gems, many diamonds), not the entry-level Divas’ Dream pendant; file has VRTS permission confirmed (photographer Antonio Barella)",
+  "data_changes": {}
+ },
+ {
+  "id": "bulgari-serpenti-tubogas-watch",
+  "existing": false,
+  "file": "File:BVLGARI watch.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:BVLGARI_watch.jpg",
+  "original": "https://upload.wikimedia.org/wikipedia/commons/b/b6/BVLGARI_watch.jpg",
+  "author": "Antonio Barella",
+  "license": "CC BY-SA 4.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "upload of AndreaPrado10",
+  "date": "31 July 2018",
+  "attribution_required_text": "",
+  "mode": "cutout",
+  "changes": "background removed, cropped",
+  "brand": "bulgari",
+  "name_en": "Serpenti Tubogas Watch",
+  "cat": "watch",
+  "sub": "dress",
+  "gender": [
+   "W"
+  ],
+  "colors": [
+   "gold",
+   "silver",
+   "black"
+  ],
+  "materials": [
+   "gold"
+  ],
+  "why": "The Serpenti Tubogas, a snake-head case on a flexible coiled tubogas bracelet, is Bulgari’s best-known women’s watch and a jewellery-watch icon",
+  "shows": "Bulgari Serpenti Tubogas watch with a multi-coil tubogas bracelet in three tones (yellow, white/steel-tone and rose), rose-gold drop-shaped case with diamond-set bezel, black sunray dial with Roman numerals at 12 and 6, pink cabochon crown (studio photo on white)",
+  "confidence": "high",
+  "mismatch": "",
+  "notes": "official-style studio photo uploaded with VRTS permission (photographer Antonio Barella); whether the white coil is steel or white gold is not stated, so only gold is listed in materials",
+  "data_changes": {}
+ },
+ {
+  "id": "rolex-gmt-master-ii",
+  "existing": false,
+  "file": "File:Rolex GMT Master II - 16710 (without background).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Rolex_GMT_Master_II_-_16710_(without_background).jpg",
+  "original": "https://upload.wikimedia.org/wikipedia/commons/4/42/Rolex_GMT_Master_II_-_16710_%28without_background%29.jpg",
+  "author": "Peter WILSON (원본), Pittigrilli (편집본)",
+  "license": "CC BY-SA 4.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "This file was derived from: Rolex GMT Master II - 16710 in it sitting on top of the box.jpg:",
+  "date": "22 July 2021",
+  "attribution_required_text": "",
+  "mode": "cutout",
+  "changes": "background removed, cropped",
+  "brand": "rolex",
+  "name_en": "GMT-Master II",
+  "cat": "watch",
+  "sub": "sport",
+  "gender": [
+   "M",
+   "U"
+  ],
+  "colors": [
+   "black",
+   "silver"
+  ],
+  "materials": [
+   "steel"
+  ],
+  "why": "The pilot’s watch that shows a second time zone with a 24-hour bezel; one of Rolex’s most recognised sports models",
+  "shows": "Rolex GMT-Master II ref. 16710 in steel: black 24-hour bezel insert, black dial with luminous dot indexes, red-tipped GMT hand, date window with cyclops lens, Oyster bracelet (bracelet ends cropped)",
+  "confidence": "high",
+  "mismatch": "",
+  "notes": "older reference 16710 (aluminium bezel insert, produced 1989-2007); current models have ceramic bezels in two colours. File is a background-removed derivative of a photo by Peter Wilson",
+  "data_changes": {}
+ },
+ {
+  "id": "rolex-cosmograph-daytona",
+  "existing": false,
+  "file": "File:Rolex Cosmograph Daytona Panda.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Rolex_Cosmograph_Daytona_Panda.jpg",
+  "original": "https://upload.wikimedia.org/wikipedia/commons/e/ef/Rolex_Cosmograph_Daytona_Panda.jpg",
+  "author": "Shuntfield",
+  "license": "CC BY-SA 4.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "Own work",
+  "date": "6 October 2026",
+  "attribution_required_text": "",
+  "mode": "cutout",
+  "changes": "background removed, cropped",
+  "brand": "rolex",
+  "name_en": "Cosmograph Daytona",
+  "cat": "watch",
+  "sub": "sport",
+  "gender": [
+   "M",
+   "U"
+  ],
+  "colors": [
+   "white",
+   "black",
+   "silver"
+  ],
+  "materials": [
+   "steel"
+  ],
+  "why": "Rolex’s racing chronograph and the most sought-after modern Rolex; the white-dial ‘Panda’ steel version is the reference look",
+  "shows": "Rolex Cosmograph Daytona ref. 126500LN in steel: white dial with three black-ringed sub-dials (the ‘Panda’ look), red DAYTONA text, black ceramic tachymeter bezel, screw-down pushers, Oyster bracelet",
+  "confidence": "high",
+  "mismatch": "",
+  "notes": "photographed on green cloth; polished steel picks up a faint green reflection",
+  "data_changes": {}
+ },
+ {
+  "id": "rolex-explorer",
+  "existing": false,
+  "file": "File:152-rolex-explorer-ref-14270-circa-2001-mostra-store-aix-montres-vintage.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:152-rolex-explorer-ref-14270-circa-2001-mostra-store-aix-montres-vintage.jpg",
+  "original": "https://upload.wikimedia.org/wikipedia/commons/a/a1/152-rolex-explorer-ref-14270-circa-2001-mostra-store-aix-montres-vintage.jpg",
+  "author": "Thierry Mostra-store",
+  "license": "CC BY-SA 4.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "Own work",
+  "date": "6 December 2019",
+  "attribution_required_text": "",
+  "mode": "cutout",
+  "changes": "background removed, cropped",
+  "brand": "rolex",
+  "name_en": "Explorer",
+  "cat": "watch",
+  "sub": "sport",
+  "gender": [
+   "M",
+   "U"
+  ],
+  "colors": [
+   "black",
+   "silver"
+  ],
+  "materials": [
+   "steel"
+  ],
+  "why": "The plain, legible 3-6-9 Explorer is the classic understated Rolex, often recommended as a first serious watch",
+  "shows": "Rolex Explorer ref. 14270 (about 2001) in steel: black dial with luminous 3, 6 and 9 Arabic numerals, Mercedes hour hand, smooth bezel, no date, Oyster bracelet, shown at three-quarter angle on a clear display stand",
+  "confidence": "high",
+  "mismatch": "",
+  "notes": "older 36 mm reference; photo by a vintage-watch dealer (uploaded by the dealer as own work); 900 px original so the image is a little soft; a faint edge of the clear acrylic stand remains under the bracelet",
+  "data_changes": {}
+ },
+ {
+  "id": "rolex-deepsea",
+  "existing": false,
+  "file": "File:Rolex Deepsea Sea-Dweller 116660 Blue Dial 'James Cameron' (without background, upright).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Rolex_Deepsea_Sea-Dweller_116660_Blue_Dial_'James_Cameron'_(without_background,_upright).jpg",
+  "original": "https://upload.wikimedia.org/wikipedia/commons/2/23/Rolex_Deepsea_Sea-Dweller_116660_Blue_Dial_%27James_Cameron%27_%28without_background%2C_upright%29.jpg",
+  "author": "amh1988 (원본), Pittigrilli (편집본)",
+  "license": "CC0",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "source": "This file was derived from: Rolex Deepsea Sea-Dweller 116660 Blue Dial 'James Cameron'.jpg:",
+  "date": "8 February 2017, 21:24:06",
+  "attribution_required_text": "",
+  "mode": "cutout",
+  "changes": "background removed, cropped",
+  "brand": "rolex",
+  "name_en": "Rolex Deepsea",
+  "cat": "watch",
+  "sub": "sport",
+  "gender": [
+   "M"
+  ],
+  "colors": [
+   "navy",
+   "black",
+   "silver"
+  ],
+  "materials": [
+   "steel"
+  ],
+  "why": "Rolex’s extreme-depth diver (3,900 m); the blue-to-black ‘D-Blue’ dial commemorates James Cameron’s 2012 Challenger Deep dive",
+  "shows": "Rolex Oyster Perpetual Deepsea Sea-Dweller ref. 116660 in steel with the D-Blue dial (blue fading to black, green DEEPSEA text), black ceramic diving bezel, ‘Ring Lock System’ / ‘Original Gas Escape Valve’ rehaut, date window, Oyster bracelet (bracelet ends cropped)",
+  "confidence": "high",
+  "mismatch": "",
+  "notes": "reference 116660 was replaced by the 136660 in 2018; file is a CC0 background-removed derivative of a photo by amh1988",
+  "data_changes": {}
+ },
+ {
+  "id": "cartier-panthere-de-cartier",
+  "existing": false,
+  "file": "File:Cartier Panthere lady's 2 tone watch.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Cartier_Panthere_lady's_2_tone_watch.jpg",
+  "original": "https://upload.wikimedia.org/wikipedia/commons/1/19/Cartier_Panthere_lady%27s_2_tone_watch.jpg",
+  "author": "Gisling",
+  "license": "CC BY-SA 3.0",
+  "license_url": "http://creativecommons.org/licenses/by-sa/3.0/",
+  "source": "Own work",
+  "date": "1 May 2007",
+  "attribution_required_text": "",
+  "mode": "cutout",
+  "changes": "background removed, rotated 55 degrees upright, cropped",
+  "brand": "cartier",
+  "name_en": "Panthère de Cartier",
+  "cat": "watch",
+  "sub": "dress",
+  "gender": [
+   "W"
+  ],
+  "colors": [
+   "silver",
+   "gold",
+   "white"
+  ],
+  "materials": [
+   "steel",
+   "gold"
+  ],
+  "why": "Cartier’s supple-bracelet square watch from 1983, relaunched in 2017; a classic jewellery-like everyday watch",
+  "shows": "Panthère de Cartier small model in steel and yellow gold: square case with gold screwed bezel, white dial with black Roman numerals and railway minute track, blued hands, blue cabochon crown, two-tone five-row brick-link bracelet (complete)",
+  "confidence": "high",
+  "mismatch": "",
+  "notes": "older (pre-2017) two-tone version; photographed on red Cartier packaging, so faint red reflections remain along the bracelet edges",
+  "data_changes": {}
+ },
+ {
+  "id": "cartier-santos-dumont",
+  "existing": false,
+  "file": "File:Cartier Santos Dumont al quarzo ref. 4240.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Cartier_Santos_Dumont_al_quarzo_ref._4240.jpg",
+  "original": "https://upload.wikimedia.org/wikipedia/commons/d/d7/Cartier_Santos_Dumont_al_quarzo_ref._4240.jpg",
+  "author": "EMore98",
+  "license": "CC BY-SA 4.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "Own work",
+  "date": "20 May 2024",
+  "attribution_required_text": "",
+  "mode": "cutout",
+  "changes": "background (wrist) removed, cropped",
+  "brand": "cartier",
+  "name_en": "Santos-Dumont",
+  "cat": "watch",
+  "sub": "dress",
+  "gender": [
+   "M",
+   "U"
+  ],
+  "colors": [
+   "silver",
+   "black"
+  ],
+  "materials": [
+   "steel",
+   "leather"
+  ],
+  "why": "A thin, square dress watch descended from the 1904 wristwatch Louis Cartier made for aviator Alberto Santos-Dumont",
+  "shows": "Current Santos-Dumont in steel (quartz): square case with eight exposed screws on the bezel, silvered dial with black Roman numerals and square centre, blued hands, faceted crown with dark blue cabochon, black alligator-grain leather strap (short sections, photographed on the wrist)",
+  "confidence": "high",
+  "mismatch": "",
+  "notes": "file description says quartz, case ref. 4240; size not stated (looks like the large model); wrist removed by cutout",
+  "data_changes": {}
+ },
+ {
+  "id": "chopard-mille-miglia",
+  "existing": false,
+  "file": "File:Chopard Mille Miglia 2018.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Chopard_Mille_Miglia_2018.jpg",
+  "original": "https://upload.wikimedia.org/wikipedia/commons/3/34/Chopard_Mille_Miglia_2018.jpg",
+  "author": "Alexander Migl",
+  "license": "CC BY-SA 4.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "Own work",
+  "date": "5 March 2018, 17:20:44",
+  "attribution_required_text": "",
+  "mode": "cutout",
+  "changes": "background removed, cropped",
+  "brand": "new:Chopard",
+  "name_en": "Mille Miglia 2018 Race Edition",
+  "cat": "watch",
+  "sub": "sport",
+  "gender": [
+   "M"
+  ],
+  "colors": [
+   "grey",
+   "black",
+   "white"
+  ],
+  "materials": [
+   "steel",
+   "leather"
+  ],
+  "why": "Chopard has made a chronograph for the Mille Miglia classic-car race every year since 1988; the line is the brand’s best-known men’s watch family",
+  "shows": "Chopard Mille Miglia chronograph (2018 Race Edition) in steel: grey textured dial with three silvered sub-dials, Arabic numerals, red Mille Miglia arrow logo, tachymeter scale, date window, black perforated rally-style leather strap with red stitching (shown on a display stand at the 2018 Geneva Motor Show)",
+  "confidence": "high",
+  "mismatch": "",
+  "notes": "a yearly limited race edition, so this exact reference is no longer current; the regular line is the Mille Miglia Classic Chronograph. Photo taken against a dark background, so the polished case looks dark",
+  "data_changes": {}
+ },
+ {
+  "id": "tag-heuer-monaco",
+  "existing": false,
+  "file": "File:TAG Heuer Monaco 40th Anniversary re-edition (cropped).JPG",
+  "page": "https://commons.wikimedia.org/wiki/File:TAG_Heuer_Monaco_40th_Anniversary_re-edition_(cropped).JPG",
+  "original": "https://upload.wikimedia.org/wikipedia/commons/7/73/TAG_Heuer_Monaco_40th_Anniversary_re-edition_%28cropped%29.JPG",
+  "author": "Ferengi",
+  "license": "CC BY-SA 3.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+  "source": "Own work",
+  "date": "1 November 2009",
+  "attribution_required_text": "",
+  "mode": "cutout",
+  "changes": "background removed, cropped",
+  "brand": "new:TAG Heuer",
+  "name_en": "Monaco",
+  "cat": "watch",
+  "sub": "sport",
+  "gender": [
+   "M",
+   "U"
+  ],
+  "colors": [
+   "navy",
+   "silver",
+   "black"
+  ],
+  "materials": [
+   "steel",
+   "leather"
+  ],
+  "why": "The square chronograph Steve McQueen wore in the 1971 film Le Mans; one of the most recognisable watch designs ever",
+  "shows": "TAG Heuer Monaco chronograph, 40th-anniversary re-edition (Calibre 11) in steel: square case with crown on the left, metallic blue dial with two square silvered sub-dials, red-tipped hands, vintage HEUER logo, date at 6, black perforated leather strap (shown on a fair display)",
+  "confidence": "high",
+  "mismatch": "",
+  "notes": "photographed at the Athina Fair 2009; image is slightly soft and warm-toned; this re-edition has the crown on the left like the 1969 original, the regular Monaco has it on the right",
+  "data_changes": {}
+ },
+ {
+  "id": "cartier-tank-americaine",
+  "existing": false,
+  "file": "File:Cartier Tank Americaine automatico in acciaio.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Cartier_Tank_Americaine_automatico_in_acciaio.jpg",
+  "original": "https://upload.wikimedia.org/wikipedia/commons/5/57/Cartier_Tank_Americaine_automatico_in_acciaio.jpg",
+  "author": "EMore98",
+  "license": "CC BY-SA 4.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "Own work",
+  "date": "1 July 2024",
+  "attribution_required_text": "",
+  "mode": "cutout",
+  "changes": "background (wrist) removed, cropped",
+  "brand": "cartier",
+  "name_en": "Tank Américaine",
+  "cat": "watch",
+  "sub": "dress",
+  "gender": [
+   "U"
+  ],
+  "colors": [
+   "silver",
+   "navy"
+  ],
+  "materials": [
+   "steel",
+   "leather"
+  ],
+  "why": "The elongated, curved member of the Tank family (1989), a classic alternative to the Tank Louis Cartier and Tank Must",
+  "shows": "Cartier Tank Américaine in steel (automatic per the file description): long curved rectangular case, silvered dial with black Roman numerals and railway track, blued hands, faceted crown with blue cabochon, dark blue alligator-grain strap (short sections, photographed on the wrist)",
+  "confidence": "high",
+  "mismatch": "",
+  "notes": "wrist removed by cutout; the polished case shows visible wear scratches and warm indoor light",
+  "data_changes": {}
+ },
+ {
+  "id": "vca-vintage-alhambra-pendant",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "Category:Van Cleef & Arpels",
+   "Category:Van Cleef & Arpels jewellery",
+   "Category:Van Cleef & Arpels bracelets",
+   "Category:Van Cleef & Arpels necklaces",
+   "Category:Van Cleef & Arpels earrings",
+   "Category:Alhambra (Van Cleef & Arpels) (does not exist)",
+   "en.wikipedia: Van Cleef & Arpels"
+  ],
+  "reason": "no photo of this model on Wikimedia Commons in the brand/jewellery categories checked (modern branded jewellery is rarely uploaded); nothing usable in The Met Open Access either",
+  "shows": "",
+  "confidence": "",
+  "mismatch": "",
+  "data_changes": {},
+  "notes": ""
+ },
+ {
+  "id": "vca-sweet-alhambra-bracelet",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "Category:Van Cleef & Arpels",
+   "Category:Van Cleef & Arpels jewellery",
+   "Category:Van Cleef & Arpels bracelets",
+   "Category:Van Cleef & Arpels necklaces",
+   "Category:Van Cleef & Arpels earrings",
+   "Category:Alhambra (Van Cleef & Arpels) (does not exist)",
+   "en.wikipedia: Van Cleef & Arpels"
+  ],
+  "reason": "no photo of this model on Wikimedia Commons in the brand/jewellery categories checked (modern branded jewellery is rarely uploaded); nothing usable in The Met Open Access either",
+  "shows": "",
+  "confidence": "",
+  "mismatch": "",
+  "data_changes": {},
+  "notes": ""
+ },
+ {
+  "id": "vca-perlee-ring",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "Category:Van Cleef & Arpels",
+   "Category:Van Cleef & Arpels jewellery",
+   "Category:Van Cleef & Arpels bracelets",
+   "Category:Van Cleef & Arpels necklaces",
+   "Category:Van Cleef & Arpels earrings",
+   "Category:Alhambra (Van Cleef & Arpels) (does not exist)",
+   "en.wikipedia: Van Cleef & Arpels"
+  ],
+  "reason": "no photo of this model on Wikimedia Commons in the brand/jewellery categories checked (modern branded jewellery is rarely uploaded); nothing usable in The Met Open Access either",
+  "shows": "",
+  "confidence": "",
+  "mismatch": "",
+  "data_changes": {},
+  "notes": ""
+ },
+ {
+  "id": "cartier-love-bracelet",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "Category:Cartier",
+   "Category:Cartier jewellery",
+   "Category:Diamond jewellery designed by Cartier",
+   "Category:Gold bracelets",
+   "Category:Love bracelet / Cartier Love / Love (Cartier) / Juste un Clou / Cartier Trinity (none exist)",
+   "en.wikipedia: Cartier (jeweler)",
+   "File:Cartier love collection re launched.jpg (155x251 px, too small)"
+  ],
+  "reason": "no photo of this model on Wikimedia Commons in the brand/jewellery categories checked (modern branded jewellery is rarely uploaded); nothing usable in The Met Open Access either",
+  "shows": "",
+  "confidence": "",
+  "mismatch": "",
+  "data_changes": {},
+  "notes": ""
+ },
+ {
+  "id": "cartier-juste-un-clou-bracelet",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "Category:Cartier",
+   "Category:Cartier jewellery",
+   "Category:Diamond jewellery designed by Cartier",
+   "Category:Gold bracelets",
+   "Category:Love bracelet / Cartier Love / Love (Cartier) / Juste un Clou / Cartier Trinity (none exist)",
+   "en.wikipedia: Cartier (jeweler)",
+   "File:Cartier love collection re launched.jpg (155x251 px, too small)"
+  ],
+  "reason": "no photo of this model on Wikimedia Commons in the brand/jewellery categories checked (modern branded jewellery is rarely uploaded); nothing usable in The Met Open Access either",
+  "shows": "",
+  "confidence": "",
+  "mismatch": "",
+  "data_changes": {},
+  "notes": ""
+ },
+ {
+  "id": "boucheron-quatre-classique",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "Category:Boucheron",
+   "Category:Boucheron jewellery (does not exist)"
+  ],
+  "reason": "no photo of this model on Wikimedia Commons in the brand/jewellery categories checked (modern branded jewellery is rarely uploaded); nothing usable in The Met Open Access either",
+  "shows": "",
+  "confidence": "",
+  "mismatch": "",
+  "data_changes": {},
+  "notes": ""
+ },
+ {
+  "id": "boucheron-serpent-boheme-earrings",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "Category:Boucheron",
+   "Category:Boucheron jewellery (does not exist)"
+  ],
+  "reason": "no photo of this model on Wikimedia Commons in the brand/jewellery categories checked (modern branded jewellery is rarely uploaded); nothing usable in The Met Open Access either",
+  "shows": "",
+  "confidence": "",
+  "mismatch": "",
+  "data_changes": {},
+  "notes": ""
+ },
+ {
+  "id": "tiffany-t1-ring",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "Category:Tiffany & Co.",
+   "Category:Jewellery designed by Tiffany & Co.",
+   "Category:Diamond jewellery designed by Tiffany & Co.",
+   "Category:Elsa Peretti"
+  ],
+  "reason": "no photo of this model on Wikimedia Commons in the brand/jewellery categories checked (modern branded jewellery is rarely uploaded); nothing usable in The Met Open Access either",
+  "shows": "",
+  "confidence": "",
+  "mismatch": "",
+  "data_changes": {},
+  "notes": ""
+ },
+ {
+  "id": "tiffany-hardwear-necklace",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "Category:Tiffany & Co.",
+   "Category:Jewellery designed by Tiffany & Co.",
+   "Category:Diamond jewellery designed by Tiffany & Co.",
+   "Category:Elsa Peretti"
+  ],
+  "reason": "no photo of this model on Wikimedia Commons in the brand/jewellery categories checked (modern branded jewellery is rarely uploaded); nothing usable in The Met Open Access either",
+  "shows": "",
+  "confidence": "",
+  "mismatch": "",
+  "data_changes": {},
+  "notes": ""
+ },
+ {
+  "id": "bulgari-serpenti-viper-bracelet",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "Category:Bulgari",
+   "Category:Bulgari products",
+   "Category:Bulgari jewellery",
+   "Category:Bulgari necklaces",
+   "Category:Diamond jewellery by Bulgari",
+   "Category:Bulgari displays",
+   "Category:Bulgari B.zero1 / Bulgari Serpenti / Serpenti (none exist)",
+   "File:BulgariNecklace.jpg (silver logo key ring, not B.zero1)"
+  ],
+  "reason": "no photo of this model on Wikimedia Commons in the brand/jewellery categories checked (modern branded jewellery is rarely uploaded); nothing usable in The Met Open Access either",
+  "shows": "",
+  "confidence": "",
+  "mismatch": "",
+  "data_changes": {},
+  "notes": ""
+ },
+ {
+  "id": "bulgari-bzero1-ring",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "Category:Bulgari",
+   "Category:Bulgari products",
+   "Category:Bulgari jewellery",
+   "Category:Bulgari necklaces",
+   "Category:Diamond jewellery by Bulgari",
+   "Category:Bulgari displays",
+   "Category:Bulgari B.zero1 / Bulgari Serpenti / Serpenti (none exist)",
+   "File:BulgariNecklace.jpg (silver logo key ring, not B.zero1)"
+  ],
+  "reason": "no photo of this model on Wikimedia Commons in the brand/jewellery categories checked (modern branded jewellery is rarely uploaded); nothing usable in The Met Open Access either",
+  "shows": "",
+  "confidence": "",
+  "mismatch": "",
+  "data_changes": {},
+  "notes": ""
+ },
+ {
+  "id": "dior-tribales-earrings",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "Category:Dior jewellery / Christian Dior jewellery (do not exist)",
+   "Category:Jewellery by brand (no Dior subcategory)"
+  ],
+  "reason": "no photo of this model on Wikimedia Commons in the brand/jewellery categories checked (modern branded jewellery is rarely uploaded); nothing usable in The Met Open Access either",
+  "shows": "",
+  "confidence": "",
+  "mismatch": "",
+  "data_changes": {},
+  "notes": ""
+ },
+ {
+  "id": "cartier-trinity-ring",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "Category:Cartier",
+   "Category:Cartier jewellery",
+   "Category:Diamond jewellery designed by Cartier",
+   "Category:Gold bracelets",
+   "Category:Love bracelet / Cartier Love / Love (Cartier) / Juste un Clou / Cartier Trinity (none exist)",
+   "en.wikipedia: Cartier (jeweler)",
+   "File:Cartier love collection re launched.jpg (155x251 px, too small)",
+   "File:Cartier tricolor rings.JPG"
+  ],
+  "reason": "only candidate is File:Cartier tricolor rings.JPG (CC BY-SA 3.0, Gisling): a real Trinity ring in its red Cartier box, but the original is 800x1200 and the ring itself is only about 300 px wide, so the card image is blurry; rejected on resolution. Could be used as a last resort (crop of the open box)",
+  "shows": "",
+  "confidence": "",
+  "mismatch": "",
+  "data_changes": {},
+  "notes": ""
+ },
+ {
+  "id": "cartier-pasha-de-cartier",
+  "existing": false,
+  "file": "File:Cartier Pasha automatico.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Cartier_Pasha_automatico.jpg",
+  "original": "https://upload.wikimedia.org/wikipedia/commons/9/9f/Cartier_Pasha_automatico.jpg",
+  "author": "EMore98",
+  "license": "CC BY-SA 4.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "Own work",
+  "date": "17 July 2024",
+  "attribution_required_text": "",
+  "mode": "cutout",
+  "changes": "background removed, cropped",
+  "brand": "cartier",
+  "name_en": "Pasha de Cartier",
+  "cat": "watch",
+  "sub": "dress",
+  "gender": [
+   "U"
+  ],
+  "colors": [
+   "silver"
+  ],
+  "materials": [
+   "steel"
+  ],
+  "why": "Cartier’s round icon with the capped crown and square minute track, relaunched in 2020",
+  "shows": "Pasha de Cartier automatic in steel (current 2020-generation design): round case with wide polished bezel, silvered guilloché dial with large Arabic 12-3-6-9 numerals and square railway track, sword hands, fluted crown with blue spinel cabochon, steel bracelet",
+  "confidence": "medium",
+  "mismatch": "",
+  "notes": "original is only 500 px wide; photographed in a shop display, so there are reflections on the bezel and slight softness; case size not visible",
+  "data_changes": {}
+ },
+ {
+  "id": "richard-mille-rm-07-01",
+  "existing": false,
+  "file": "File:RM 07-01 Ladies.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:RM_07-01_Ladies.jpg",
+  "original": "https://upload.wikimedia.org/wikipedia/commons/0/0f/RM_07-01_Ladies.jpg",
+  "author": "Y.Leclercq",
+  "license": "CC BY-SA 4.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "Own work",
+  "date": "13 December 2018, 20:04:58",
+  "attribution_required_text": "",
+  "mode": "cutout",
+  "changes": "background removed, cropped",
+  "brand": "new:Richard Mille",
+  "name_en": "RM 07-01 Automatic",
+  "cat": "watch",
+  "sub": "dress",
+  "gender": [
+   "W"
+  ],
+  "colors": [
+   "silver",
+   "black"
+  ],
+  "materials": [
+   "gold"
+  ],
+  "why": "Richard Mille’s signature women’s watch: the tonneau case with a skeletonised automatic movement, usually fully set with diamonds",
+  "shows": "Richard Mille RM 07-01 ladies’ automatic: tonneau case that looks like white gold, bezel and case set with diamonds, skeleton dial with a diamond-paved central oval and black centre, gold inner flange, dark rubber strap; shown on a boutique display stand",
+  "confidence": "high",
+  "mismatch": "",
+  "notes": "photographed at a Richard Mille display in Paris, Dec 2018 (Y.Leclercq); case metal not stated on the file page; small dark remnants of the stand under the strap",
+  "data_changes": {}
+ }
+]

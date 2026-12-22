@@ -5,7 +5,28 @@ const BASE = process.argv[2] || 'http://127.0.0.1:8765/web/index.html';
 const OUT = process.argv[3] || require('path').join(require('os').tmpdir(), 'maison-note-shots');
 fs.mkdirSync(OUT, { recursive: true });
 
+// Product ids come from the live catalogue (only items with a licensed photo are listed), so the
+// tests keep working as photos are added or removed. pick(pref, needReviews) returns pref when it
+// is listed, otherwise the first listed item (with sample reviews if asked).
+async function loadIds() {
+  const url = require('url').pathToFileURL(require('path').resolve(__dirname, '../../web/js/data.js')).href;
+  const d = await import(url);
+  const all = d.PRODUCTS.map((p) => p.id);
+  const withRv = all.filter((id) => (d.SEED_COMMENTS[id] || []).length >= 2);
+  const pick = (pref, needReviews = false, not = []) => {
+    const pool = (needReviews ? withRv : all).filter((id) => !not.includes(id));
+    return pool.includes(pref) ? pref : pool[0];
+  };
+  const e = await import(url.replace(/data\.js$/, 'engine.js'));
+  const deadSuggest = d.SEARCH_SUGGEST.filter((q) => { const r = e.search(q); return !r.products.length && !r.brands.length; });
+  return { all, pick, nBrands: d.BRANDS.length, nJewelry: d.PRODUCTS.filter((p) => p.c === 'jewelry').length, deadSuggest };
+}
+
 (async () => {
+  const { pick, nBrands, nJewelry, deadSuggest } = await loadIds();
+  const P1 = pick('chanel-classic-1112', true);
+  const P2 = pick('hermes-picotin-18', false, [P1]);
+  const P3 = pick('the-row-margaux-15', false, [P1, P2]);
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, locale: 'ko-KR', hasTouch: true, isMobile: true });
   const page = await ctx.newPage();
@@ -17,6 +38,7 @@ fs.mkdirSync(OUT, { recursive: true });
 
   const results = [];
   const check = (name, cond, extra = '') => { results.push(`${cond ? 'PASS' : 'FAIL'} ${name}${extra ? ` — ${extra}` : ''}`); };
+  check('every search suggestion finds something', !deadSuggest.length, deadSuggest.join(', '));
   const shot = async (name, full = false) => page.screenshot({ path: `${OUT}/${name}.png`, fullPage: full });
   const go = async (hash) => { await page.evaluate((h) => { location.hash = h; }, hash); await page.waitForTimeout(250); };
   const text = (sel) => page.locator(sel).first().innerText();
@@ -38,14 +60,15 @@ fs.mkdirSync(OUT, { recursive: true });
   await page.click('[data-open="filter"]');
   await page.waitForTimeout(400);
   check('filter sheet open', await page.locator('.sheet.on').count() === 1);
-  await page.click('.sheet [data-k="lv"][data-v="entry"]');
+  const lvPick = await page.getAttribute('.sheet [data-k="lv"]:not([disabled])', 'data-v');
+  await page.click(`.sheet [data-k="lv"][data-v="${lvPick}"]`);
   await page.waitForTimeout(100);
   const applyText = await text('.sheet [data-apply]');
   check('filter apply label shows count', /개 상품 보기/.test(applyText), applyText);
   await shot('03_filter');
   await page.click('.sheet [data-apply]');
   await page.waitForTimeout(500);
-  check('url has lv=entry', (await page.evaluate(() => location.hash)).includes('lv=entry'), await page.evaluate(() => location.hash));
+  check(`url has lv=${lvPick}`, (await page.evaluate(() => location.hash)).includes(`lv=${lvPick}`), await page.evaluate(() => location.hash));
   check('active chip shown', await page.locator('.chip.x').count() >= 1);
   await page.click('[data-open="sort"]');
   await page.waitForTimeout(350);
@@ -55,7 +78,7 @@ fs.mkdirSync(OUT, { recursive: true });
   check('sorted by price asc', prices.every((v, i) => !i || prices[i - 1] <= v), prices.join(','));
 
   // product page
-  await go('#/p/chanel-classic-1112');
+  await go(`#/p/${P1}`);
   await page.waitForTimeout(200);
   check('pdp title', (await text('.pdp-head h1')).length > 0, await text('.pdp-head h1'));
   check('pdp editor note', await page.locator('.editor h3').count() === 1);
@@ -106,7 +129,7 @@ fs.mkdirSync(OUT, { recursive: true });
 
   // brands
   await go('#/brands');
-  check('brands list 30', await page.locator('.brow').count() === 30, `${await page.locator('.brow').count()}`);
+  check(`brands list ${nBrands}`, await page.locator('.brow').count() === nBrands, `${await page.locator('.brow').count()}`);
   await page.click('[data-co="it"]');
   await page.waitForTimeout(150);
   check('italy filter', (await page.evaluate(() => location.hash)).includes('co=it'));
@@ -120,9 +143,11 @@ fs.mkdirSync(OUT, { recursive: true });
   await shot('09_theme');
   await go('#/index');
   check('index 20 rows', await page.locator('.irow').count() === 20);
-  await page.click('[data-ic="jewelry"]');
-  await page.waitForTimeout(150);
-  check('index jewelry rows', await page.locator('.irow').count() > 0, `${await page.locator('.irow').count()}`);
+  if (nJewelry) {
+    await page.click('[data-ic="jewelry"]');
+    await page.waitForTimeout(150);
+    check('index jewelry rows', await page.locator('.irow').count() > 0, `${await page.locator('.irow').count()} of ${nJewelry}`);
+  } else check('index hides the empty jewelry tab', await page.locator('[data-ic="jewelry"]').count() === 0);
   await shot('10_index');
   await go('#/wish');
   check('wish has 1', await page.locator('.grid .card').count() === 1);
@@ -137,7 +162,9 @@ fs.mkdirSync(OUT, { recursive: true });
   check('search 샤넬 brand', await page.locator('.brow').count() >= 1);
   await page.fill('[data-in]', 'ㄹㅇㅂㅌ');
   await page.waitForTimeout(400);
-  check('search chosung', (await page.locator('.brow .en').allInnerTexts()).join(',').toLowerCase().includes('louis vuitton'));
+  // brand names are logos now: read the logo's alt text (or the text fallback)
+  const brandNames = await page.$$eval('.brow .nm', (els) => els.map((e) => (e.querySelector('img.bm')?.alt || e.querySelector('.bm-t')?.textContent || '')));
+  check('search chosung', brandNames.join(',').toLowerCase().includes('louis vuitton'));
   await page.fill('[data-in]', '');
   await page.waitForTimeout(300);
   await shot('13_search');
@@ -150,7 +177,7 @@ fs.mkdirSync(OUT, { recursive: true });
   await go('#/p/does-not-exist');
   check('product notfound', (await text('.empty')).includes('찾는 화면이 없어요'));
   // layout overflow check on every main route
-  for (const h of ['#/', '#/shop', '#/p/hermes-picotin-18', '#/brands', '#/b/chanel', '#/t/first', '#/index', '#/wish', '#/my', '#/search', '#/info/about']) {
+  for (const h of ['#/', '#/shop', `#/p/${P2}`, '#/brands', '#/b/chanel', '#/t/first', '#/index', '#/wish', '#/my', '#/search', '#/info/about']) {
     await go(h);
     const ov = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     check(`no horizontal overflow ${h}`, ov <= 0, `${ov}px`);

@@ -2,7 +2,7 @@
 // the brand, user reviews (품평) and related items.
 import { PRODUCTS, TAX } from '../data.js';
 import { PROD, BRAND, CAT, SUB, label, eraOf } from '../engine.js';
-import { topbar, wishBtn, pImg, rail, secHead, priceNote, footer } from '../comp.js';
+import { topbar, wishBtn, pImg, photoCredit, bMark, rail, secHead, priceNote, footer } from '../comp.js';
 import { reviewsHTML, reviewHeadHTML, mountReviews } from '../reviews.js';
 import { markSeen } from '../store.js';
 import { esc, won } from '../ui.js';
@@ -48,17 +48,18 @@ export default function product(ctx) {
   const ed = p.ed;
 
   const html = `
-${topbar({ back: true, title: b.n, caps: true, right: wishBtn(p, 'icon-btn') })}
-<div class="pdp-stage">${pImg(p)}<span class="cap">일러스트 · 실제 제품 사진이 아니에요</span></div>
+${topbar({ back: true, title: b.n, titleHtml: bMark(b, 'bar'), right: wishBtn(p, 'icon-btn') })}
+<div class="pdp-stage">${pImg(p, '', { hero: true })}</div>
+${photoCredit(p)}
 <div class="pdp-head">
-  <a class="brand" href="#/b/${b.id}">${esc(b.n)} ${icon('right')}</a>
+  <a class="brand" href="#/b/${b.id}" aria-label="${esc(b.n)} 브랜드 보기">${bMark(b, 'pdp')} ${icon('right')}</a>
   <h1>${esc(p.k)}</h1>
   <div class="en">${esc(p.n)}</div>
   ${reviewHeadHTML(p.id)}
 </div>
 <div class="pdp-price"><span class="v">${won(p.p)}</span><span class="lbl">${priceLbl}</span></div>
 ${p.pAt ? `<div class="price-note">${icon('info')}<span>${esc(p.pSrc || '')}이에요. 명품 정가는 자주 바뀌니 구매 전 매장에서 확인해 주세요.</span></div>` : priceNote('프로토타입용 예시 가격이에요. 실제 매장 정가와 다를 수 있어요.')}
-${p.gen ? `<div class="price-note">${icon('info')}<span>특정 모델이 아니라 이 브랜드의 대표 스타일을 보여 주는 항목이에요. 시즌마다 이름과 가격이 달라요.</span></div>` : ''}
+${p.gen ? `<div class="price-note">${icon('info')}<span>특정 레퍼런스가 아니라 이 라인의 대표 모습으로 소개하는 항목이에요. 레퍼런스·사이즈·소재에 따라 세부와 가격이 달라요.</span></div>` : ''}
 ${facts(p, b)}
 
 <section class="editor" aria-labelledby="ed-t">
@@ -69,7 +70,7 @@ ${facts(p, b)}
   <div class="tip"><b>이렇게 매치해 보세요</b>${esc(ed.tip)}</div>
   <div class="by">메종 노트 에디터의 자체 의견이에요. 브랜드의 공식 설명이 아니에요.</div>
 </section>
-<a class="maison" href="#/b/${b.id}"><div><div class="t">${esc(b.n)} <span class="meta" style="text-transform:none;letter-spacing:0;font-weight:400">${esc(b.k)}</span></div><div class="d">${esc(b.line)}</div></div>${icon('right')}</a>
+<a class="maison" href="#/b/${b.id}"><div><div class="t">${bMark(b, 'pdp')}<span class="meta">${esc(b.k)}</span></div><div class="d">${esc(b.line)}</div></div>${icon('right')}</a>
 
 <section class="section" id="reviews" data-reviews>${reviewsHTML(p)}</section>
 

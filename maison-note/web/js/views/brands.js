@@ -1,7 +1,7 @@
 // Brand directory: filter by country and era, sort A–Z or ㄱ–ㅎ. State lives in the URL (?co=&er=&sort=).
 import { BRANDS, PRODUCTS, TAX } from '../data.js';
 import { eraOf } from '../engine.js';
-import { topbar, searchBtn, empty, footer } from '../comp.js';
+import { topbar, searchBtn, empty, footer, bMark } from '../comp.js';
 import { esc, haptic } from '../ui.js';
 import { icon } from '../icons.js';
 
@@ -28,7 +28,7 @@ function list(s) {
   if (!out.length) return empty('조건에 맞는 브랜드가 없어요.', { glyph: 'globe', action: '<button class="btn sm" data-breset>조건 지우기</button>' });
   const coLabel = (id) => TAX.country.find((c) => c.id === id)?.label ?? '';
   return `<div class="result-meta"><span><b>${out.length}</b>개 브랜드</span></div><div class="blist">${out.map((b) => `<a class="brow" href="#/b/${b.id}">
-    <div><div><span class="en">${esc(b.n)}</span><span class="ko">${esc(b.k)}</span></div><div class="ln">${esc(b.line)}</div></div>
+    <div><div class="nm">${bMark(b, 'list')}<span class="ko">${esc(b.k)}</span></div><div class="ln">${esc(b.line)}</div></div>
     <div class="r"><span>${esc(coLabel(b.co))}${b.y ? ` · ${b.y}` : ''}</span><span>아이템 ${COUNT.get(b.id) || 0}</span></div></a>`).join('')}</div>`;
 }
 

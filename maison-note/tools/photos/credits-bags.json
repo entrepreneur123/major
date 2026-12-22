@@ -1,0 +1,408 @@
+[
+ {
+  "file": "File:HK 香港會展 HKCEC 灣仔北 Wan Chai North 蘇富比 Sotheby's Preview 拍賣 預展 手袋 Handbags October 2023 R12S 07.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:HK_%E9%A6%99%E6%B8%AF%E6%9C%83%E5%B1%95_HKCEC_%E7%81%A3%E4%BB%94%E5%8C%97_Wan_Chai_North_%E8%98%87%E5%AF%8C%E6%AF%94_Sotheby's_Preview_%E6%8B%8D%E8%B3%A3_%E9%A0%90%E5%B1%95_%E6%89%8B%E8%A2%8B_Handbags_October_2023_R12S_07.jpg",
+  "original": "https://upload.wikimedia.org/wikipedia/commons/7/7a/HK_%E9%A6%99%E6%B8%AF%E6%9C%83%E5%B1%95_HKCEC_%E7%81%A3%E4%BB%94%E5%8C%97_Wan_Chai_North_%E8%98%87%E5%AF%8C%E6%AF%94_Sotheby%27s_Preview_%E6%8B%8D%E8%B3%A3_%E9%A0%90%E5%B1%95_%E6%89%8B%E8%A2%8B_Handbags_October_2023_R12S_07.jpg",
+  "author": "MicKennei KAGMOIRZ",
+  "license": "CC BY-SA 4.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "Own work",
+  "date": "6 October 2023, 15:56:09",
+  "id": "hermes-kelly",
+  "existing": false,
+  "mode": "cutout",
+  "changes": "cropped from a wider auction-preview photo, background removed",
+  "shows": "Hermès Kelly (Retourne construction, about 28 cm by eye) in fuchsia-pink smooth leather with palladium hardware, clochette and padlock, three-quarter view on a display pedestal at a Sotheby's Hong Kong auction preview (October 2023)",
+  "confidence": "high",
+  "mismatch": "",
+  "data_changes": {},
+  "notes": "Source photo shows a whole display (several bags, a 'Buy Now' sign, timestamp overlay); only the Kelly was cropped and cut out, so none of that remains. No face in the cropped area.",
+  "brand": "hermes",
+  "name_en": "Kelly",
+  "cat": "bag",
+  "sub": "tophandle",
+  "gender": [
+   "W"
+  ],
+  "colors": [
+   "pink"
+  ],
+  "materials": [
+   "leather"
+  ],
+  "why": "With the Birkin, the best-known Hermès bag (named after Grace Kelly); the reference point for structured top-handle bags."
+ },
+ {
+  "file": "File:Dior-saddle-bag-blue-logo-1.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Dior-saddle-bag-blue-logo-1.jpg",
+  "original": "https://upload.wikimedia.org/wikipedia/commons/5/5e/Dior-saddle-bag-blue-logo-1.jpg",
+  "author": "Queen Bee",
+  "license": "CC BY 2.0",
+  "license_url": "https://creativecommons.org/licenses/by/2.0",
+  "source": "https://www.flickr.com/photos/queenbeebh/5791058679/",
+  "date": "25 January 2011, 14:56:05",
+  "id": "dior-saddle",
+  "existing": true,
+  "mode": "cutout",
+  "changes": "background removed",
+  "shows": "Dior Saddle bag (John Galliano era, early 2000s) in navy Dior Oblique jacquard canvas with navy leather trim, gold-tone 'D' charm and gold-tone shoulder-strap hardware (still in protective film), side view on a white studio table",
+  "confidence": "high",
+  "mismatch": "Our entry describes beige grained calfskin; the photo shows the navy Oblique jacquard (canvas) version.",
+  "data_changes": {
+   "colors": [
+    "navy"
+   ],
+   "materials": [
+    "canvas",
+    "leather"
+   ]
+  },
+  "notes": "Flickr upload described as 'Blue Dior Saddle Bag with monogrammed print and signature D charm, designed by John Galliano'. If the spec text keeps 'grained calfskin', it should become Oblique jacquard."
+ },
+ {
+  "id": "hermes-evelyne-16",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "File:HK 香港會展 HKCEC 灣仔北 Wan Chai North 蘇富比 Sotheby's Preview 拍賣 預展 手袋 Handbags October 2023 R12S 07.jpg",
+   "Category:Hermès products",
+   "HK auction-preview photo series on Commons (Christie's Hong Kong May 2023 Px3 01-30, Nov 2021 SS2 150-180/698, Nov 2022 Px3 01-09; Sotheby's Oct 2023 R12S 01-07; Poly Auction Apr 2021 SS2 01-13)"
+  ],
+  "reason": "Only Evelyne sighting is three Evelynes at the back of a Sotheby's preview photo, about 250 px each even at the 1920 px download: too small."
+ },
+ {
+  "id": "lv-neverfull-mm",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "Category:Louis Vuitton",
+   "Category:Bags designed by Louis Vuitton",
+   "Category:Louis Vuitton brand products",
+   "File:Delightful Monogram MM - Flickr - love.jsc.jpg",
+   "en.wikipedia Louis Vuitton (article images)"
+  ],
+  "reason": "No Neverfull photo found; LV categories are almost all store fronts, windows and street shots. The Delightful MM file is a tight close-up of the opening of a different model."
+ },
+ {
+  "id": "lv-speedy-25",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "File:Louis Vuitton (15211606970).jpg",
+   "File:Louis Vuitton purse Van Gogh edition (39513463232).jpg",
+   "File:Vuitton Bag (1187331740).jpg",
+   "Category:Bags designed by Louis Vuitton"
+  ],
+  "reason": "Only a red Epi bag in a Waikiki shop window (model not certain, shop-window lighting), a Speedy-shaped Jeff Koons 'Masters' bag shown tiny on a store plinth, and a street shot of a woman from behind."
+ },
+ {
+  "id": "lv-keepall-50",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "File:HK WCN 灣仔北 Wan Chai North 香港會展 HKCEC 佳士得 Christie's 拍賣前 Auction 預展 preview exhibition November 2021 SS2 167.jpg",
+   "File:HK 中環 Central 歷山大廈 Alexandra House 22th floor 佳士得 拍賣 Christie's Auction 預展 preview exhibition 手袋 handbags November 2022 Px3 04.jpg",
+   "File:HK 中環 Central 歷山大廈 Alexandra House 22th floor 佳士得 拍賣 Christie's Auction 預展 preview exhibition 手袋 handbags November 2022 Px3 05.jpg"
+  ],
+  "reason": "Christie's photo shows a catalogued Keepall Bandoulière 50 (Virgil Abloh 'Monogram Clouds', CC BY-SA 4.0) large in frame, but the background-removal model treated the white cloud print as background and punched holes in the bag; the busy auction-room background rules out a plain crop. Other Keepalls are about 330 px on shelves."
+ },
+ {
+  "id": "dior-lady-medium",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "en.wikipedia Lady Dior (only a celebrity photo)",
+   "Category:Christian Dior S.A.",
+   "Category:Christian Dior S.A. products",
+   "HK auction-preview photo series on Commons (Christie's Hong Kong May 2023 Px3 01-30, Nov 2021 SS2 150-180/698, Nov 2022 Px3 01-09; Sotheby's Oct 2023 R12S 01-07; Poly Auction Apr 2021 SS2 01-13)"
+  ],
+  "reason": "No usable Lady Dior photo: the article image is a person; in the auction previews Lady Dior bags appear only small or behind glass."
+ },
+ {
+  "id": "dior-book-tote-medium",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "Category:Christian Dior S.A.",
+   "Category:Christian Dior S.A. products",
+   "en.wikipedia Dior (article images)"
+  ],
+  "reason": "No Book Tote photo found on Commons."
+ },
+ {
+  "id": "celine-teen-triomphe",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "Category:Celine (brand)",
+   "en.wikipedia Celine (brand) (article images)"
+  ],
+  "reason": "Category holds only store photos, a hoodie and a Classic Box bag; no Triomphe bag."
+ },
+ {
+  "id": "celine-ava",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "Category:Celine (brand)",
+   "en.wikipedia Celine (brand) (article images)"
+  ],
+  "reason": "No Ava bag photo found."
+ },
+ {
+  "id": "goyard-saint-louis-pm",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "Category:Goyard (brand)",
+   "Category:Goyard in Paris",
+   "en.wikipedia Goyard (article images)"
+  ],
+  "reason": "Only a Duke of Windsor trunk, a logo and store fronts; no Saint Louis tote."
+ },
+ {
+  "id": "gucci-jackie-1961-small",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "Category:Gucci",
+   "Category:Gucci products",
+   "File:Gucci Purse and Belt in Montreal (1132464411).jpg",
+   "en.wikipedia Gucci (article images)"
+  ],
+  "reason": "No Jackie photo; the only Gucci bag photo besides the Bamboo is a street shot of an Indy bag on a passer-by."
+ },
+ {
+  "id": "gucci-horsebit-1955",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "Category:Gucci",
+   "Category:Gucci products"
+  ],
+  "reason": "No Horsebit 1955 photo found."
+ },
+ {
+  "id": "prada-re-edition-2005",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "Category:Prada",
+   "Category:Prada products",
+   "File:Prada bag and jevellery.jpeg",
+   "File:Prada-Bag with fox.jpg"
+  ],
+  "reason": "Only Prada nylon bags under a glass shelf in an outlet (reflections, small) and a fox-fur bag in a second-hand shop."
+ },
+ {
+  "id": "prada-galleria-medium",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "Category:Prada products",
+   "File:Luxury goods, Prada and Chanel Handbags.jpg",
+   "File:1935-45 Prada handbag, tooled and gilded leather 01.jpg"
+  ],
+  "reason": "Only a Saffiano wallet-on-chain held in hands on a red carpet and a 1930s museum piece; no Galleria."
+ },
+ {
+  "id": "miumiu-wander-hobo",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "Category:Miu Miu"
+  ],
+  "reason": "Category holds only stores and events."
+ },
+ {
+  "id": "bv-teen-jodie",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "Category:Bottega Veneta",
+   "Category:Clothing designed by Bottega Veneta"
+  ],
+  "reason": "Only store fronts and window displays."
+ },
+ {
+  "id": "bv-cassette",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "Category:Bottega Veneta"
+  ],
+  "reason": "Only store fronts and window displays."
+ },
+ {
+  "id": "fendi-baguette",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "Category:Fendi",
+   "en.wikipedia Fendi and Baguette (bag) articles"
+  ],
+  "reason": "Category holds stores, ties and labels; the Baguette article has no image."
+ },
+ {
+  "id": "the-row-margaux-15",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "Category:The Row (brand)"
+  ],
+  "reason": "No category and no photo found."
+ },
+ {
+  "file": "File:HK WCN 灣仔北 Wan Chai North 香港會議展覽中心 HKCEC exhibition Poly Auction 手袋包包 female handbags July 2022 Px3 H07.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:HK_WCN_%E7%81%A3%E4%BB%94%E5%8C%97_Wan_Chai_North_%E9%A6%99%E6%B8%AF%E6%9C%83%E8%AD%B0%E5%B1%95%E8%A6%BD%E4%B8%AD%E5%BF%83_HKCEC_exhibition_Poly_Auction_%E6%89%8B%E8%A2%8B%E5%8C%85%E5%8C%85_female_handbags_July_2022_Px3_H07.jpg",
+  "original": "https://upload.wikimedia.org/wikipedia/commons/8/88/HK_WCN_%E7%81%A3%E4%BB%94%E5%8C%97_Wan_Chai_North_%E9%A6%99%E6%B8%AF%E6%9C%83%E8%AD%B0%E5%B1%95%E8%A6%BD%E4%B8%AD%E5%BF%83_HKCEC_exhibition_Poly_Auction_%E6%89%8B%E8%A2%8B%E5%8C%85%E5%8C%85_female_handbags_July_2022_Px3_H07.jpg",
+  "author": "Darifengm 092 Shtiah",
+  "license": "CC BY-SA 4.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "Own work",
+  "date": "9 July 2022, 17:02:38",
+  "id": "hermes-picotin-18",
+  "existing": true,
+  "mode": "cutout",
+  "changes": "cropped from a wider auction-preview photo, background removed",
+  "shows": "Hermès Picotin Lock 22 in Etoupe (taupe grey-brown) Clemence leather with palladium hardware, three-quarter view; the auction card beside it reads 'Hermès 2015 An Etoupe Clemence leather Picotin 22 with palladium hardware' (Poly Auction preview, Hong Kong, July 2022)",
+  "confidence": "high",
+  "mismatch": "Our entry is the Picotin Lock 18 in beige; the photo is the larger 22 size in Etoupe.",
+  "data_changes": {
+   "name": "Picotin Lock 22",
+   "ko": "피코탄 록 22",
+   "colors": [
+    "grey"
+   ]
+  },
+  "notes": "Bag sits in an open display cabinet; no reflections on the bag itself. If the app keeps the 18 size, the photo is still the same model one size up; Etoupe could also be mapped to brown/beige."
+ },
+ {
+  "file": "File:HK crossbody minibag female LV M82480 FÉLICIE POCHETTE 三合一鍊包 雙色奶茶色.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:HK_crossbody_minibag_female_LV_M82480_F%C3%89LICIE_POCHETTE_%E4%B8%89%E5%90%88%E4%B8%80%E9%8D%8A%E5%8C%85_%E9%9B%99%E8%89%B2%E5%A5%B6%E8%8C%B6%E8%89%B2.jpg",
+  "original": "https://upload.wikimedia.org/wikipedia/commons/1/1a/HK_crossbody_minibag_female_LV_M82480_F%C3%89LICIE_POCHETTE_%E4%B8%89%E5%90%88%E4%B8%80%E9%8D%8A%E5%8C%85_%E9%9B%99%E8%89%B2%E5%A5%B6%E8%8C%B6%E8%89%B2.jpg",
+  "author": "Bauhozea Soung Yeiawan",
+  "license": "CC0",
+  "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+  "source": "Own work",
+  "date": "27 December 2023, 21:01:45",
+  "id": "lv-felicie-pochette",
+  "existing": false,
+  "mode": "cutout",
+  "changes": "cropped to the bag (the wearer's sweater and the chain strap removed), background removed",
+  "shows": "Louis Vuitton Félicie Pochette (ref. M82480, given in the file title) in Bicolore Monogram Empreinte embossed leather, Tourterelle (greige) with cream monogram, gold press stud; chain strap not shown",
+  "confidence": "high",
+  "mismatch": "",
+  "data_changes": {},
+  "notes": "Worn photo: no face in frame (only sweater and a hand). The holding hand is removed by the cutout except a tiny fingertip edge at the lower right corner. The chain strap was dropped by the cutout.",
+  "brand": "louis-vuitton",
+  "name_en": "Félicie Pochette",
+  "cat": "bag",
+  "sub": "crossbody",
+  "gender": [
+   "W"
+  ],
+  "colors": [
+   "grey"
+  ],
+  "materials": [
+   "leather"
+  ],
+  "why": "One of the most common entry points into Louis Vuitton: a small chain pochette that works as a wallet-on-chain or crossbody."
+ },
+ {
+  "file": "File:Burberry handbag.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Burberry_handbag.jpg",
+  "original": "https://upload.wikimedia.org/wikipedia/commons/2/29/Burberry_handbag.jpg",
+  "author": "Rdsmith4",
+  "license": "CC BY-SA 2.5",
+  "license_url": "https://creativecommons.org/licenses/by-sa/2.5",
+  "source": "Own work",
+  "date": "21 February 2005, 15:17:20",
+  "id": "burberry-haymarket-tote",
+  "existing": false,
+  "mode": "cutout",
+  "changes": "background (wooden table) removed",
+  "shows": "Small Burberry tote in coated canvas Haymarket Check (beige check with the printed Equestrian Knight motif) with brown leather handles and trim, front view; photographed in 2005, so an older-season piece",
+  "confidence": "medium",
+  "mismatch": "",
+  "data_changes": {},
+  "notes": "Brand is certain (check pattern plus knight motif; Commons description 'A ladies' Burberry handbag', own work by Rdsmith4, categories Burberry check / Tote bags / With trademark, no counterfeit tags). The exact product name is not given on the file page: 'Haymarket Check Tote' is the pattern name plus the bag type, not a confirmed catalogue name; adjust if the app needs a strict model name.",
+  "brand": "burberry",
+  "name_en": "Haymarket Check Tote",
+  "cat": "bag",
+  "sub": "tote",
+  "gender": [
+   "W"
+  ],
+  "colors": [
+   "beige"
+  ],
+  "materials": [
+   "canvas",
+   "leather"
+  ],
+  "why": "The Burberry check is one of the most recognisable luxury patterns; a small check tote is a classic first Burberry bag."
+ },
+ {
+  "file": "File:HK TST 尖沙咀 Tsim Sha Tsui K11 MUSEA mall shop September 2022 Px3 364.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:HK_TST_%E5%B0%96%E6%B2%99%E5%92%80_Tsim_Sha_Tsui_K11_MUSEA_mall_shop_September_2022_Px3_364.jpg",
+  "original": "https://upload.wikimedia.org/wikipedia/commons/6/62/HK_TST_%E5%B0%96%E6%B2%99%E5%92%80_Tsim_Sha_Tsui_K11_MUSEA_mall_shop_September_2022_Px3_364.jpg",
+  "author": "Chua Pak King",
+  "license": "CC BY-SA 4.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "Own work",
+  "date": "18 September 2022, 14:40:32",
+  "id": "delvaux-brillant-mm",
+  "existing": true,
+  "mode": "cutout",
+  "changes": "background (Delvaux boutique display) and timestamp removed",
+  "shows": "Delvaux Brillant in pale blush-pink lizard-embossed leather with a grey-taupe contrast tab and gold D-buckle hardware, front view, on display inside the Delvaux shop at K11 MUSEA, Hong Kong (September 2022)",
+  "confidence": "high",
+  "mismatch": "Our entry is red; the photo is blush pink with an embossed lizard finish. Size (PM or MM) cannot be confirmed from the photo.",
+  "data_changes": {
+   "colors": [
+    "pink"
+   ]
+  },
+  "notes": "Candidate passed on by the bags2 worker; checked here: CC BY-SA 4.0, own work, Delvaux store category, no counterfeit tags, no person in frame, photographed inside the shop (not through a window)."
+ },
+ {
+  "id": "ysl-le-5a7-hobo",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "Category:Yves Saint Laurent (brand)",
+   "Category:Saint Laurent brand products",
+   "File:HK TST 尖沙咀 Tsim Sha Tsui K11 MUSEA mall shop Saint Laurent brand leather September 2022 Px3 03.jpg"
+  ],
+  "reason": "Only candidate (tan Le 5 à 7 in the K11 MUSEA Saint Laurent shop, CC BY-SA 4.0, passed on by bags2) failed the cutout: the jackets and shelves seen through the shoulder-strap loop and the reflection on the glass table were kept as part of the bag. Hiding them would mean retouching the background inside the strap, which also clipped the strap, so it was not used. The photo itself is fine; it could work with a manual mask."
+ },
+ {
+  "id": "loewe-puzzle-small",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "Category:Loewe",
+   "en.wikipedia Loewe (company)",
+   "File:HK goods Loewe Puzzle 名牌手袋 值幾多？.jpg",
+   "File:HK CH 中環 Central 國際金融中心商場 IFC mall 連卡佛 Lane Crawford Store October 2022 Px3 10.jpg (not checked, out of time)"
+  ],
+  "reason": "The tan Puzzle photo (CC BY-SA 4.0, worn, no face) is a soft, low-light phone shot; the cutout kept bits of the white dress and the red scarf, and the strap runs off the frame. Rejected on quality. The Lane Crawford shelf photo suggested by bags2 was not checked in time."
+ },
+ {
+  "id": "chanel-classic-1112",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "File:Chanel 2.55.jpg",
+   "File:HK Chanel microchip Mini Flap Mini Square Light Grey 晶片淺灰色方淡金色鈎鏈手袋 px3.jpg",
+   "File:Chanel CLASSIC Double Flap 2.55 .jpg",
+   "File:HK 香港會展 HKCEC 灣仔北 Wan Chai North 蘇富比 Sotheby's Preview 拍賣 預展 手袋 Handbags October 2023 R12S 06.jpg",
+   "File:Sac Chanel.jpg",
+   "Category:Chanel - Products",
+   "Category:Clothing designed by Coco Chanel"
+  ],
+  "reason": "Best candidate File:Chanel 2.55.jpg (beige Classic Flap, CC BY-SA 2.0) has a 500 px original, so the bag is only about 380 px. The HK Mini Flap photo is worn on the body, with the chain cut off at the frame edge, and the cutout fused the T-shirt print. The 'CLASSIC Double Flap' file is a 550 px upload by a resale shop. The beige flap in the Sotheby's Oct 2023 R12S 06 preview is about 470 px; its lower front is seen through the glass lid of a jewellery tray, and the cutout kept a strip of that tray. File:Sac Chanel.jpg is a blurry snapshot of a Boy bag of unverifiable origin."
+ }
+]

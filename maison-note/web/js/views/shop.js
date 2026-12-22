@@ -1,4 +1,4 @@
-import { TAX, SORTS, PRICE_NOTE } from '../data.js';
+import { LISTED_CATS, SORTS, PRICE_NOTE } from '../data.js';
 import { parseFilter, serializeFilter, filterProducts, sortProducts, facet, activeChips, DIMS, KEYS, TAB_KEYS, CAT, optLabel } from '../engine.js';
 import { topbar, searchBtn, grid, empty } from '../comp.js';
 import { engage } from '../signals.js';
@@ -19,7 +19,7 @@ function controls(f) {
   const nActive = chips.length + (f.q ? 1 : 0);
   return `
 <div class="seg" role="tablist" aria-label="성별">${GENDERS.map(([id, l]) => `<button role="tab" data-g="${id}" class="${g1 === id ? 'on' : ''}" aria-selected="${g1 === id}">${l}</button>`).join('')}</div>
-<div class="subtabs" style="padding-top:4px" aria-label="카테고리">${[['', '전체'], ...TAX.cat.map((c) => [c.id, c.label])].map(([id, l]) => `<button data-c="${id}" class="${c1 === id ? 'on' : ''}" aria-pressed="${c1 === id}">${l}</button>`).join('')}</div>
+<div class="subtabs" style="padding-top:4px" aria-label="카테고리">${[['', '전체'], ...LISTED_CATS.map((c) => [c.id, c.label])].map(([id, l]) => `<button data-c="${id}" class="${c1 === id ? 'on' : ''}" aria-pressed="${c1 === id}">${l}</button>`).join('')}</div>
 ${subs.length ? `<div class="chips" style="padding:4px var(--gutter) 14px" aria-label="세부 카테고리">${[{ id: '', label: '전체' }, ...subs].map((s) => {
     const on = s.id ? f.s.includes(s.id) : !f.s.length;
     const n = s.id ? subN.get(s.id) ?? 0 : null;

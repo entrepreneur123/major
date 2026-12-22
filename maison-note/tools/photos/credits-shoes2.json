@@ -1,0 +1,177 @@
+[
+ {
+  "id": "rimowa-original",
+  "existing": false,
+  "brand": "new:Rimowa",
+  "name_en": "Original",
+  "cat": "bag",
+  "sub": "travel",
+  "gender": [
+   "U"
+  ],
+  "colors": [
+   "silver"
+  ],
+  "materials": [
+   "metal"
+  ],
+  "why": "Rimowa's grooved aluminium suitcase is the brand's signature design and one of the most recognised luxury luggage pieces.",
+  "file": "File:Rimowa Koffer Topas-Serie.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Rimowa_Koffer_Topas-Serie.jpg",
+  "original": "https://upload.wikimedia.org/wikipedia/commons/b/bf/Rimowa_Koffer_Topas-Serie.jpg",
+  "author": "© 1971markus",
+  "license": "CC BY-SA 4.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "Own work",
+  "date": "20 November 2014",
+  "attribution_required_text": "© 1971markus@wikipedia.de",
+  "mode": "cutout",
+  "changes": "background removed, cropped",
+  "shows": "A Rimowa grooved aluminium four-wheel suitcase in natural silver, three-quarter view on a plain white ground: telescopic handle extended, grey corner caps, side carry handle, two TSA combination locks, four double wheels. The uploader titles it as the Topas series. Exact size (Cabin or Check-In) is not stated and cannot be read from the photo.",
+  "confidence": "high",
+  "mismatch": "The photo shows the Topas line as sold before 2018; Rimowa renamed Topas to 'Original' in 2018 and the current model looks almost identical (badge and small details differ).",
+  "data_changes": {},
+  "notes": "Material taxonomy has no 'aluminium'; 'metal' is the closest id. Same uploader has more views (side, top, open) in Category:Rimowa - Suitcases if a different angle is wanted."
+ },
+ {
+  "id": "balenciaga-triple-s",
+  "existing": false,
+  "brand": "new:Balenciaga",
+  "name_en": "Triple S",
+  "cat": "shoes",
+  "sub": "sneakers",
+  "gender": [
+   "M",
+   "W"
+  ],
+  "colors": [
+   "silver",
+   "white",
+   "red"
+  ],
+  "materials": [
+   "leather"
+  ],
+  "why": "The Triple S, with its stacked three-layer sole, is Balenciaga's best-known sneaker and the shoe most associated with the chunky 'dad sneaker' look.",
+  "file": "File:2023-07-15-Balenciaga-Triple-S-2.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:2023-07-15-Balenciaga-Triple-S-2.jpg",
+  "original": "https://upload.wikimedia.org/wikipedia/commons/3/3e/2023-07-15-Balenciaga-Triple-S-2.jpg",
+  "author": "Mossmoon",
+  "license": "CC BY-SA 4.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "Own work",
+  "date": "15 July 2023",
+  "attribution_required_text": "",
+  "mode": "cutout",
+  "changes": "background removed, cropped",
+  "shows": "A pair of Balenciaga Triple S low-top sneakers in the silver / grey / red colourway: metallic silver and grey leather overlays with grey mesh, black collar lining, grey-white laces, 'BALENCIAGA' embroidered in red on the side, size '44' printed on the toe, stacked three-part sole in white, black, red and beige. Three-quarter front view. Light wear (sole edges slightly yellowed).",
+  "confidence": "high",
+  "mismatch": "",
+  "data_changes": {},
+  "notes": "Same uploader also has a white/beige pair (File:2023-07-15-Balenciaga-Triple-S-1.jpg), not used because the heel lining is visibly torn. Upper is leather/nubuck with mesh; the taxonomy has no mesh id, so only 'leather' is listed. Gender: sold in both men's and women's sizing."
+ },
+ {
+  "id": "jimmy-choo-clue",
+  "existing": false,
+  "brand": "new:Jimmy Choo",
+  "name_en": "Clue",
+  "cat": "shoes",
+  "sub": "heels",
+  "gender": [
+   "W"
+  ],
+  "colors": [
+   "black"
+  ],
+  "materials": [
+   "leather"
+  ],
+  "why": "Jimmy Choo is best known for high stiletto pumps and sandals; this platform slingback shows the brand's typical silhouette and the 'JIMMY CHOO LONDON' sole stamp.",
+  "file": "File:Jimmy choo 115.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Jimmy_choo_115.jpg",
+  "original": "https://upload.wikimedia.org/wikipedia/commons/f/f0/Jimmy_choo_115.jpg",
+  "author": "Arroser",
+  "license": "CC BY-SA 3.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+  "source": "Own work",
+  "date": "30 September 2011",
+  "attribution_required_text": "",
+  "mode": "cutout",
+  "changes": "background removed, cropped",
+  "shows": "A pair of Jimmy Choo peep-toe platform slingback pumps in black elaphe (snakeskin), seen from behind: slim covered stiletto heels (uploader: 115 mm, 20 mm platform), thin ankle straps with gold-tone buckles, nude leather soles stamped 'JIMMY CHOO LONDON', 'MADE IN ITALY' and size 37 1/2. Model name 'Clue' comes from the uploader's description.",
+  "confidence": "medium",
+  "mismatch": "",
+  "data_changes": {},
+  "notes": "Own photo by the uploader (Arroser, same person as the Pigalle Plato photo already used). 'Clue' looks like an older (around 2010) style and may no longer be sold; if the app wants only current models, use this entry as a representative 'Jimmy Choo platform slingback' style instead (gen). Elaphe is snakeskin; taxonomy only has 'leather'. The photo is a rear view, so the toe is not visible."
+ },
+ {
+  "id": "louboutin-altadama",
+  "existing": false,
+  "brand": "new:Christian Louboutin",
+  "name_en": "Altadama 140",
+  "cat": "shoes",
+  "sub": "heels",
+  "gender": [
+   "W"
+  ],
+  "colors": [
+   "black",
+   "red"
+  ],
+  "materials": [
+   "leather"
+  ],
+  "why": "Shows the Christian Louboutin signature that beginners look for: the red lacquered sole under a black patent stiletto pump.",
+  "file": "File:Louboutin altadama140.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Louboutin_altadama140.jpg",
+  "original": "https://upload.wikimedia.org/wikipedia/commons/6/62/Louboutin_altadama140.jpg",
+  "author": "Arroser",
+  "license": "CC BY-SA 3.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+  "source": "Own work",
+  "date": "27 September 2011",
+  "attribution_required_text": "",
+  "mode": "cutout",
+  "changes": "background removed, cropped",
+  "shows": "A pair of Christian Louboutin black patent leather stiletto pumps: one shoe lying on its side showing the full red sole, the other standing, seen from behind, with the red sole under the arch and a 140 mm stiletto heel (uploader: model 'Altadama', peep toe, 140 mm heel; the toe is not visible in this view).",
+  "confidence": "medium",
+  "mismatch": "",
+  "data_changes": {},
+  "notes": "Optional second Louboutin entry: the wearacc worker already added louboutin-pigalle-plato (all-red shoe, sole not visible). This photo is the clearest red-sole image on Commons. Altadama is an older (around 2010) style and may no longer be sold; use as a representative 'Louboutin black patent pump' (gen) if only current models are wanted."
+ },
+ {
+  "id": "tods-suede-tassel-loafer",
+  "existing": false,
+  "brand": "new:Tod's",
+  "name_en": "Suede Tassel Loafers",
+  "cat": "shoes",
+  "sub": "loafer",
+  "gender": [
+   "M"
+  ],
+  "colors": [
+   "beige"
+  ],
+  "materials": [
+   "suede"
+  ],
+  "why": "Loafers and driving shoes are what Tod's is best known for; a beige suede tassel loafer is an easy first luxury shoe for smart-casual wear.",
+  "file": "File:A brown Loafer Shoes from TODS.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:A_brown_Loafer_Shoes_from_TODS.jpg",
+  "original": "https://upload.wikimedia.org/wikipedia/commons/9/90/A_brown_Loafer_Shoes_from_TODS.jpg",
+  "author": "Peachyeung316",
+  "license": "CC BY-SA 4.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "Own work",
+  "date": "19 March 2021, 15:56:11",
+  "attribution_required_text": "",
+  "mode": "cutout",
+  "changes": "background removed, cropped",
+  "shows": "A new pair of Tod's slip-on loafers in light camel/sand suede, seen from above: moccasin-style apron toe with raised stitching, leather tassels on the vamp, a small embossed Tod's emblem on the vamp, 'TOD'S' oval logo printed on the insole (protective film still on), thin dark sole edge.",
+  "confidence": "medium",
+  "mismatch": "",
+  "data_changes": {},
+  "notes": "Brand is certain (logo on insole and vamp). The exact Tod's model name is not given by the uploader and the sole is not visible, so it cannot be confirmed whether this is a Gommino (pebble sole) or a leather-soled loafer; treat as a representative style entry (gen). No acceptable Gommino driving-shoe photo was found (File:Clarisse Nantes - mocassins Tod's.jpg is a shop colour fan, not a product shot). Gender: the uploader does not say; the shape looks like a men's loafer, Tod's sells similar loafers for women too.",
+  "gen": 1
+ }
+]

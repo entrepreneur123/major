@@ -1,0 +1,483 @@
+[
+ {
+  "file": "File:Montblanc-Füller - Meisterstück 4810 Pix-9708.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Montblanc-F%C3%BCller_-_Meisterst%C3%BCck_4810_Pix-9708.jpg",
+  "original": "https://upload.wikimedia.org/wikipedia/commons/8/83/Montblanc-F%C3%BCller_-_Meisterst%C3%BCck_4810_Pix-9708.jpg",
+  "author": "Raimond Spekking",
+  "license": "CC BY-SA 4.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "Own work",
+  "date": "23 August 2015",
+  "attribution_required_text": "© Raimond Spekking / CC BY-SA 4.0 (via Wikimedia Commons)",
+  "id": "montblanc-meisterstuck-149",
+  "existing": true,
+  "mode": "cutout",
+  "changes": "background removed, rotated 45 degrees, cropped",
+  "shows": "Montblanc Meisterstück fountain pen, capped: black precious resin, gold-plated clip and three cap rings (the source calls it 'Meisterstück 4810' with a 'Pix' engraving on the cap ring). Studio photo on white. The source does not state the size; its slim proportions look like a 146/145 rather than the thicker 149.",
+  "confidence": "medium",
+  "mismatch": "Size not confirmed as 149: the photo is a Meisterstück fountain pen, probably the smaller 146 (LeGrand) or 145 (Classique). No acceptable photo of a 149 was found (the only one, File:MB Meister149.jpg, is a 1952 pen at 930x117 px).",
+  "data_changes": {},
+  "notes": "If an exact 149 is required, drop this image or rename the product to a generic 'Meisterstück fountain pen'. Commons does not hold a clean 149 product photo."
+ },
+ {
+  "file": "File:Chanel Haute Couture suit, 1965.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Chanel_Haute_Couture_suit,_1965.jpg",
+  "original": "https://upload.wikimedia.org/wikipedia/commons/c/c9/Chanel_Haute_Couture_suit%2C_1965.jpg",
+  "author": "Titit",
+  "license": "CC BY-SA 4.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "Own work",
+  "date": "8 March 2016",
+  "attribution_required_text": "",
+  "id": "chanel-tweed-jacket",
+  "existing": true,
+  "mode": "cutout",
+  "changes": "background removed, cropped",
+  "shows": "Vintage Chanel haute couture suit, 1965 (Adnan Ege Kutay Collection), on a headless dress form with wooden display hands: collarless ivory wool bouclé tweed jacket edged with navy-and-white crochet braid, navy bow ties at the neck and cuffs, worn over a matching ivory skirt. Heritage piece, not a current-season jacket.",
+  "confidence": "high",
+  "mismatch": "Photo shows the full suit (jacket and skirt), dated 1965.",
+  "data_changes": {
+   "colors": [
+    "white",
+    "navy"
+   ]
+  },
+  "notes": "Caption suggestion: 'Chanel haute couture suit, 1965'. Alternatives seen: File:Cream Chanel suit, late 1960s.jpg (behind display glass), File:Suit by Coco Chanel, c. 1955 ... DSC07028.jpg (CC0, navy, museum, label card visible)."
+ },
+ {
+  "file": "File:Scarf soft.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Scarf_soft.jpg",
+  "original": "https://upload.wikimedia.org/wikipedia/commons/a/a4/Scarf_soft.jpg",
+  "author": "Simon Ebner",
+  "license": "CC BY-SA 3.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+  "source": "Canon 5D Mark II",
+  "date": "20 July 2010",
+  "attribution_required_text": "",
+  "id": "burberry-check-cashmere-scarf",
+  "existing": true,
+  "mode": "photo",
+  "changes": "cropped (background kept; automatic cutout left holes in the dark check squares)",
+  "shows": "Burberry fringed scarf in the oversized ('giant') check: camel/beige, black, grey, white and red, folded on a white table with its Burberry swing tag attached. The source calls it a Burberry check scarf and files it under wool scarves; the fibre (cashmere or wool) is not stated.",
+  "confidence": "high",
+  "mismatch": "Material not confirmed as cashmere; the pattern is the large-scale check rather than the classic small check.",
+  "data_changes": {},
+  "notes": "Close crop: both ends of the scarf run past the frame."
+ },
+ {
+  "file": "File:2013-0314-ThomBrowne-Sunglasses.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:2013-0314-ThomBrowne-Sunglasses.jpg",
+  "original": "https://upload.wikimedia.org/wikipedia/commons/6/64/2013-0314-ThomBrowne-Sunglasses.jpg",
+  "author": "Bobak Ha'Eri",
+  "license": "CC BY 3.0",
+  "license_url": "https://creativecommons.org/licenses/by/3.0",
+  "source": "Own work",
+  "date": "14 March 2013",
+  "attribution_required_text": "",
+  "id": "thombrowne-tb001",
+  "existing": false,
+  "brand": "thom-browne",
+  "name_en": "TB-001",
+  "cat": "acc",
+  "sub": "eyewear",
+  "gender": [
+   "U"
+  ],
+  "colors": [
+   "navy",
+   "silver"
+  ],
+  "materials": [
+   "metal"
+  ],
+  "why": "An easy way into Thom Browne below clothing prices: a round metal frame with side shields whose temple tips carry the brand's red-white-blue signature stripe.",
+  "mode": "cutout",
+  "changes": "cropped to the glasses, background and cleaning cloth removed, one stray reflection painted out, cropped to card",
+  "shows": "Thom Browne TB-001 round sunglasses (the uploader lists model TB-001C-T-48, fitted with prescription dark lenses): grey metal frame, navy rims, perforated metal side shields, thin cable temples with red-white-blue tips. Seen from above at an angle.",
+  "confidence": "medium",
+  "mismatch": "",
+  "data_changes": {},
+  "notes": "Owner photo (Bobak Ha'Eri, 2013) that also showed the box, case and cloth; only the glasses were kept. Frame metal not stated by the source (mapped to 'metal'). Viewing angle is unusual (temples open, seen from above)."
+ },
+ {
+  "file": "File:2023-07-15-Prada-Americas-Cup-High.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:2023-07-15-Prada-Americas-Cup-High.jpg",
+  "original": "https://upload.wikimedia.org/wikipedia/commons/c/cc/2023-07-15-Prada-Americas-Cup-High.jpg",
+  "author": "Mossmoon",
+  "license": "CC BY-SA 4.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+  "source": "Own work",
+  "date": "15 July 2023",
+  "attribution_required_text": "",
+  "id": "prada-americas-cup-high",
+  "existing": false,
+  "brand": "prada",
+  "name_en": "America's Cup High-Top Sneakers",
+  "cat": "shoes",
+  "sub": "sneakers",
+  "gender": [
+   "M",
+   "U"
+  ],
+  "colors": [
+   "black",
+   "silver"
+  ],
+  "materials": [
+   "leather"
+  ],
+  "why": "Prada's America's Cup sneaker, named after the sailing race Prada's Luna Rossa team competes in, is one of the house's best-known sneaker designs and an easy first Prada shoe.",
+  "mode": "cutout",
+  "changes": "background removed, cropped",
+  "shows": "A worn pair of Prada America's Cup high-top sneakers: black smooth leather with silver-grey technical mesh panels, grey laces, black hook-and-loop ankle strap, white midsole stripe, red Linea Rossa tab at the back. Shot from above on a wooden floor.",
+  "confidence": "high",
+  "mismatch": "",
+  "data_changes": {},
+  "notes": "Used pair (light creasing visible). Upper panels are mesh ('bike fabric' in Prada's wording) which the taxonomy has no id for; only leather listed."
+ },
+ {
+  "id": "maxmara-101801",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "Category:Max Mara",
+   "Category:Max Mara stores",
+   "wp:Max Mara"
+  ],
+  "reason": "Commons holds only runway shots with models' faces, shop windows and store fronts for Max Mara; no garment-only photo of the 101801 coat.",
+  "notes": ""
+ },
+ {
+  "id": "maxmara-teddy",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "Category:Max Mara",
+   "wp:Max Mara"
+  ],
+  "reason": "Same as 101801: only runway (faces) and shop-window photos; no Teddy Bear coat on its own.",
+  "notes": ""
+ },
+ {
+  "id": "burberry-kensington",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "Category:Burberry",
+   "Category:Burberry products",
+   "Category:Clothing designed by Burberry",
+   "Category:Trenchcoats",
+   "Category:Double button trenchcoats",
+   "Category:Trenchcoats with shoulder straps",
+   "File:Burberrys Trenchcoat.jpg",
+   "met:102882",
+   "met:129586"
+  ],
+  "reason": "No double-breasted Burberry trench without a wearer. File:Burberrys Trenchcoat.jpg is a single-breasted vintage Burberrys car coat on a hanger hung on a ladder (500 px, wrong model). The Met's Burberry trench coats are not CC0.",
+  "notes": ""
+ },
+ {
+  "id": "moncler-maya",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "Category:Moncler",
+   "Category:Moncler Clothing",
+   "Category:Down jackets",
+   "File:Moncler doudoune logo.jpg"
+  ],
+  "reason": "Only store fronts, shop windows, a sleeve-logo close-up and museum ski wear; no Maya jacket.",
+  "notes": ""
+ },
+ {
+  "id": "moncler-short-down-w",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "Category:Moncler",
+   "Category:Moncler Clothing",
+   "Category:Down jackets"
+  ],
+  "reason": "No Moncler women's short down jacket shown on its own (only store and logo photos; File:Pull moncler rose.jpg is a knit sweater).",
+  "notes": ""
+ },
+ {
+  "id": "loro-babycashmere-crew",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "Category:Loro Piana",
+   "Category:Loro Piana Store"
+  ],
+  "reason": "Commons has only Loro Piana shop fronts/windows and people; no product photos.",
+  "notes": ""
+ },
+ {
+  "id": "cucinelli-cashmere-cardigan",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "Category:Brunello Cucinelli",
+   "Category:Brunello Cucinelli brand clothing"
+  ],
+  "reason": "Only shop-window displays with date stamps burned into the image and store fronts; no usable knit photo.",
+  "notes": ""
+ },
+ {
+  "id": "thombrowne-4bar-cardigan",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "Category:Thom Browne",
+   "Category:Clothing designed by Thom Browne"
+  ],
+  "reason": "Only celebrities (faces), museum jackets/coats and department-store shots; no 4-bar cardigan.",
+  "notes": ""
+ },
+ {
+  "id": "khaite-cashmere-crew",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "Category:Khaite (does not exist)",
+   "wp:Khaite (no article)"
+  ],
+  "reason": "Commons has no Khaite category or product photos.",
+  "notes": ""
+ },
+ {
+  "id": "dior-bar-jacket",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "Category:Clothing designed by Christian Dior",
+   "Category:Christian Dior, couturier du rêve",
+   "Category:Christian Dior exhibition (Moscow 2011)",
+   "wp:Christian Dior",
+   "File:Dior 160.jpg",
+   "File:Christian Dior Exhibit (36140266065).jpg",
+   "met:81460"
+  ],
+  "reason": "No photo of the Bar jacket itself: exhibition shots show dozens of small mannequins in a big room. The Met's 1947 'Bar' (81460) is not CC0. A CC0 Dior suit of 1955 exists (File:Suit by Christian Dior, 1955 ... DSC07036.jpg) but it is not the Bar model.",
+  "notes": ""
+ },
+ {
+  "id": "ysl-tuxedo-jacket",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "Category:Le Smoking",
+   "Category:Clothing designed by Yves Saint Laurent",
+   "File:Saint Laurent Rive Gauche smoking evening suit.jpg",
+   "File:Yves St Laurent le smoking at deYoung Museum San Francisco.jpg"
+  ],
+  "reason": "Le Smoking photos are either a Museum at FIT image with a burned-in watermark (683 px original, top-hat mannequin) or a blurry, blue-lit exhibition shot. Neither meets the quality rules.",
+  "notes": ""
+ },
+ {
+  "id": "prada-renylon-blouson",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "Category:Prada products",
+   "Category:Clothing designed by Prada",
+   "Category:Prada Milano Clothing"
+  ],
+  "reason": "No Re-Nylon outerwear photo; Prada clothing files are runway/celebrity photos or store interiors.",
+  "notes": ""
+ },
+ {
+  "id": "cucinelli-linen-shirt",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "Category:Brunello Cucinelli brand clothing"
+  ],
+  "reason": "Same as the Cucinelli cardigan: only store-window shots with date stamps.",
+  "notes": ""
+ },
+ {
+  "id": "the-row-wide-trousers",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "Category:The Row (fashion label)",
+   "wp:The Row (fashion label)",
+   "File:The Row sweater and scarf at the Met (52716).jpg"
+  ],
+  "reason": "The Row files are logos, people (faces), a department store and one Met exhibition sweater; no trousers.",
+  "notes": ""
+ },
+ {
+  "id": "miumiu-satin-ballerinas",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "Category:Miu Miu",
+   "Category:Ballet flats"
+  ],
+  "reason": "Only store fronts and a shop window; no Miu Miu ballerinas.",
+  "notes": ""
+ },
+ {
+  "id": "gucci-horsebit-1953-loafer",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "Category:Gucci",
+   "Category:Gucci products",
+   "Category:Clothing designed by Gucci",
+   "Category:Loafers",
+   "Category:Moccasins (modern footwear)",
+   "wp:Loafer",
+   "wp:Gucci"
+  ],
+  "reason": "No Gucci horsebit loafer photo found (loafer categories hold other brands).",
+  "notes": ""
+ },
+ {
+  "id": "loro-summer-walk",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "Category:Loro Piana",
+   "Category:Moccasins (modern footwear)",
+   "Category:Loafers"
+  ],
+  "reason": "No Loro Piana footwear photos on Commons.",
+  "notes": ""
+ },
+ {
+  "id": "prada-monolith-loafer",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "Category:Clothing designed by Prada",
+   "Category:Loafers"
+  ],
+  "reason": "No Monolith photo. File:Prada schuhe.jpg is described as fake (rejected).",
+  "notes": ""
+ },
+ {
+  "id": "dior-b23-high",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "Category:Christian Dior S.A. products",
+   "Category:High-top sneakers",
+   "Category:Low-top sneakers"
+  ],
+  "reason": "No Dior B23 photo; Dior product files are shop displays or counterfeit bags.",
+  "notes": ""
+ },
+ {
+  "id": "margiela-tabi-boots",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "Category:Maison Margiela",
+   "Category:Clothing designed by Maison Margiela",
+   "Category:Split-toe shoes",
+   "Category:Two-toe shoes",
+   "wp:Maison Margiela"
+  ],
+  "reason": "No Tabi boot photo on Commons (Margiela files are runway/museum garments and stores).",
+  "notes": ""
+ },
+ {
+  "id": "chanel-slingback",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "Category:Chanel",
+   "Category:Chanel - Products",
+   "Category:Slingbacks",
+   "wp:Slingback"
+  ],
+  "reason": "No Chanel two-tone slingback photo; slingback categories hold other makers and people.",
+  "notes": ""
+ },
+ {
+  "id": "hermes-oran",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "Category:Hermès products",
+   "Category:Hermès"
+  ],
+  "reason": "No Oran sandal photo on Commons.",
+  "notes": ""
+ },
+ {
+  "id": "hermes-carre-90",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "Category:Hermès carrés",
+   "Category:Silk square scarves",
+   "Category:Hermès products",
+   "File:Hermes silk scarf .jpg",
+   "met:104636",
+   "met:116105"
+  ],
+  "reason": "Hermès carré files are people wearing scarves, shop windows, or a blurry shop-counter shot of boxed scarves behind glass (File:Hermes silk scarf .jpg, tried as a crop and rejected). The Met's Hermès scarves are not CC0.",
+  "notes": ""
+ },
+ {
+  "id": "hermes-twilly",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "Category:Hermès carrés",
+   "Category:Hermès products"
+  ],
+  "reason": "No Twilly photo on Commons.",
+  "notes": ""
+ },
+ {
+  "id": "goyard-saint-sulpice",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "Category:Goyard (brand)",
+   "Category:Goyard",
+   "wp:Goyard"
+  ],
+  "reason": "Goyard files are store fronts, logos and a historic trunk; 'Category:Goyard' is a place in Haiti.",
+  "notes": ""
+ },
+ {
+  "id": "montblanc-meisterstuck-cardholder",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "Category:Montblanc products",
+   "Category:Montblanc bags"
+  ],
+  "reason": "Only shop-display photos of Montblanc leather goods (behind glass).",
+  "notes": ""
+ },
+ {
+  "id": "gucci-gg-marmont-card-case",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "Category:Gucci products",
+   "Category:Gucci"
+  ],
+  "reason": "No Gucci small-leather-goods photo on Commons.",
+  "notes": ""
+ },
+ {
+  "id": "celine-triomphe-sunglasses",
+  "existing": true,
+  "file": null,
+  "tried": [
+   "Category:Celine (brand)",
+   "Category:Sunglasses by brand",
+   "Category:Eyewear by brand"
+  ],
+  "reason": "No Celine eyewear photo; Commons sunglasses-by-brand has only sports/mass brands.",
+  "notes": ""
+ }
+]

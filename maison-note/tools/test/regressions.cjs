@@ -7,12 +7,31 @@ let pass = 0; let fail = 0;
 const ok = (c, m, extra = '') => { if (c) { pass++; console.log('PASS', m, extra); } else { fail++; console.log('FAIL', m, extra); } };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// Product ids come from the live catalogue (only items with a licensed photo are listed), so the
+// tests keep working as photos are added or removed. pick(pref, needReviews) returns pref when it
+// is listed, otherwise the first listed item (with sample reviews if asked).
+async function loadIds() {
+  const url = require('url').pathToFileURL(require('path').resolve(__dirname, '../../web/js/data.js')).href;
+  const d = await import(url);
+  const all = d.PRODUCTS.map((p) => p.id);
+  const withRv = all.filter((id) => (d.SEED_COMMENTS[id] || []).length >= 2);
+  const pick = (pref, needReviews = false, not = []) => {
+    const pool = (needReviews ? withRv : all).filter((id) => !not.includes(id));
+    return pool.includes(pref) ? pref : pool[0];
+  };
+  return { all, pick };
+}
+
 (async () => {
+  const { pick } = await loadIds();
+  const P1 = pick('chanel-classic-1112', true);
+  const P2 = pick('hermes-picotin-18', false, [P1]);
+  const P3 = pick('the-row-margaux-15', false, [P1, P2]);
   const browser = await chromium.launch();
   const errors = [];
-  const newPage = async (init) => {
+  const newPage = async (init, arg) => {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true });
-    if (init) await ctx.addInitScript(init);
+    if (init) await ctx.addInitScript(init, arg);
     const page = await ctx.newPage();
     page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
     page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
@@ -23,7 +42,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   // 1. failed saves keep nothing
   {
     const page = await newPage();
-    await page.goto(BASE + '#/p/the-row-margaux-15'); await sleep(400);
+    await page.goto(`${BASE}#/p/${P3}`); await sleep(400);
     await page.evaluate(() => { window.__realSet = Storage.prototype.setItem; Storage.prototype.setItem = function () { throw new Error('QuotaExceededError'); }; });
     await page.click('[data-write]'); await sleep(450);
     await page.click('[data-own="own"]'); await page.click('[data-r="5"]');
@@ -39,7 +58,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     // recover storage, submit once
     await page.evaluate(() => { Storage.prototype.setItem = window.__realSet; });
     await page.click('[data-submit]'); await sleep(500);
-    const stored = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('mn.v1')); return { n: (s.comments['the-row-margaux-15'] || []).length, nick: s.nick }; });
+    const stored = await page.evaluate((id) => { const s = JSON.parse(localStorage.getItem('mn.v1')); return { n: (s.comments[id] || []).length, nick: s.nick }; }, P3);
     ok(stored.n === 1 && stored.nick === '테스터', 'after recovery exactly one review and the nickname stored', JSON.stringify(stored));
     // 2. header summary refreshed
     const head = await page.textContent('[data-rvhead]');
@@ -72,7 +91,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   // 4. unknown saved ids are not counted
   {
-    const page = await newPage(() => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('mn.v1', JSON.stringify({ v: 1, wish: ['removed-item', 'hermes-picotin-18'], seen: ['gone', 'hermes-picotin-18'], comments: { gone: [{ id: 'u1', text: '없어진 상품 품평 테스트', r: 4, crit: { d: 4, u: 4, v: 4 }, own: 'own', ts: 1e20 }] } })); } });
+    const page = await newPage((id) => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('mn.v1', JSON.stringify({ v: 1, wish: ['removed-item', id], seen: ['gone', id], comments: { gone: [{ id: 'u1', text: '없어진 상품 품평 테스트', r: 4, crit: { d: 4, u: 4, v: 4 }, own: 'own', ts: 1e20 }] } })); } }, P2);
     await page.goto(BASE + '#/my'); await sleep(400);
     const dot = await page.textContent('.tab .dot');
     ok(dot === '1', 'wish badge ignores unknown ids', dot);
@@ -105,7 +124,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   // 6/7. back stack: deep link + in-app back, and tab switches
   {
     const page = await newPage();
-    await page.goto(BASE + '#/p/hermes-picotin-18'); await sleep(400);
+    await page.goto(`${BASE}#/p/${P2}`); await sleep(400);
     await page.click('.topbar [data-act="back"]'); await sleep(300);
     const hash = await page.evaluate(() => location.hash);
     const r1 = await page.evaluate(() => window.__onAndroidBack());
@@ -134,7 +153,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   // 9. counter vs maxlength with emoji
   {
     const page = await newPage();
-    await page.goto(BASE + '#/p/hermes-picotin-18'); await sleep(400);
+    await page.goto(`${BASE}#/p/${P2}`); await sleep(400);
     await page.click('[data-write]'); await sleep(450);
     await page.fill('#rv-text', '😀'.repeat(260));
     const c = await page.textContent('[data-count]');
@@ -154,7 +173,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     };
     await page.goto(BASE + '#/shop?c=bag'); await sleep(400);
     await measure('.seg button', 'seg'); await measure('.subtabs button', 'subtab');
-    await page.goto(BASE + '#/p/chanel-classic-1112'); await sleep(400);
+    await page.goto(`${BASE}#/p/${P1}`); await sleep(400);
     await measure('.rv-sort button', 'rv-sort'); await measure('.rv .acts button', 'rv-act');
     await page.goto(BASE + '#/brands'); await sleep(400);
     await measure('.sortline button', 'sortline');

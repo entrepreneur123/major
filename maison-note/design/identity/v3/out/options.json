@@ -1,0 +1,65 @@
+{
+ "B": {
+  "wordmark": {
+   "w": 10907,
+   "h": 1011,
+   "thinnest": 29.3,
+   "thickest": 981.9
+  },
+  "lockup": {
+   "w": 10907,
+   "h": 2205,
+   "thinnest": 28.3,
+   "thickest": 981.9
+  },
+  "monogram": {
+   "w": 2224,
+   "h": 982,
+   "thinnest": 71.6,
+   "thickest": 981.9
+  },
+  "icon_scale": 0.02248
+ },
+ "C": {
+  "wordmark": {
+   "w": 8807,
+   "h": 1046,
+   "thinnest": 30.0,
+   "thickest": 1016.0
+  },
+  "lockup": {
+   "w": 8807,
+   "h": 2161,
+   "thinnest": 30.0,
+   "thickest": 1016.0
+  },
+  "monogram": {
+   "w": 1470,
+   "h": 1016,
+   "thinnest": 30.0,
+   "thickest": 1016.0
+  },
+  "icon_scale": 0.02756
+ },
+ "A": {
+  "wordmark": {
+   "w": 10598,
+   "h": 1055,
+   "thinnest": 31.4,
+   "thickest": 1646.8
+  },
+  "lockup": {
+   "w": 10598,
+   "h": 2191,
+   "thinnest": 31.4,
+   "thickest": 1646.8
+  },
+  "monogram": {
+   "w": 1643,
+   "h": 1029,
+   "thinnest": 31.4,
+   "thickest": 1028.3
+  },
+  "icon_scale": 0.02723
+ }
+}

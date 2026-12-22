@@ -27,6 +27,12 @@ export const isNative = () => !!(window.NativeBridge && typeof window.NativeBrid
 export const haptic = (style = 'tick') => post({ type: 'haptic', style });
 export const nativeReady = () => post({ type: 'ready' });
 export const nativeExit = () => post({ type: 'exit' });
+/** Opens an https page outside the app (system browser in the Android shell, a new tab on the web). */
+export function openExternal(url) {
+  if (!/^https:\/\/[^/\s]+\//.test(url || '')) return;
+  if (isNative()) post({ type: 'openUrl', url });
+  else window.open(url, '_blank', 'noopener,noreferrer');
+}
 
 // ------------------------------------------------------------------ navigation (the router installs itself)
 let navImpl = (hash) => { location.hash = hash; };

@@ -1,7 +1,7 @@
 // Search: brands and items by name (Korean, English, 초성), tags, themes. Query lives in ?q=.
 import { SEARCH_SUGGEST } from '../data.js';
 import { search } from '../engine.js';
-import { grid, empty } from '../comp.js';
+import { grid, empty, bMark } from '../comp.js';
 import * as store from '../store.js';
 import { esc, haptic } from '../ui.js';
 import { icon } from '../icons.js';
@@ -20,7 +20,7 @@ function results(q) {
     return empty(`‘${esc(q)}’에 맞는 결과가 없어요.<br>철자를 확인하거나 다른 말로 찾아보세요.`);
   }
   return `${r.brands.length ? `<section class="sblock"><div class="sec-head"><h2 class="h2 sm">브랜드 <span class="meta">${r.brands.length}</span></h2></div>
-    <div class="blist" style="margin:0">${r.brands.map((b) => `<a class="brow" href="#/b/${b.id}"><div><span class="en">${esc(b.n)}</span><span class="ko">${esc(b.k)}</span></div><div class="r">${icon('right')}</div></a>`).join('')}</div></section>` : ''}
+    <div class="blist" style="margin:0">${r.brands.map((b) => `<a class="brow" href="#/b/${b.id}"><div class="nm">${bMark(b, 'list')}<span class="ko">${esc(b.k)}</span></div><div class="r">${icon('right')}</div></a>`).join('')}</div></section>` : ''}
   ${r.products.length ? `<section class="sblock flush"><div class="sec-head" style="padding:0 var(--gutter)"><h2 class="h2 sm">아이템 <span class="meta">${r.products.length}</span></h2><a class="more" href="#/shop?q=${encodeURIComponent(q)}">필터로 보기 ${icon('right')}</a></div>
     ${grid(r.products)}</section>` : ''}`;
 }

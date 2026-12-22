@@ -1,6 +1,6 @@
 // My page: nickname, activity on this device, my reviews, information and data reset.
 import { PROD, BRAND } from '../engine.js';
-import { topbar, pImg, footer, empty } from '../comp.js';
+import { topbar, pImg, footer, empty, bMark } from '../comp.js';
 import * as store from '../store.js';
 import { esc, ymd, stars, toast, haptic, openSheet, closeSheet, confirmSheet } from '../ui.js';
 import { icon } from '../icons.js';
@@ -48,7 +48,7 @@ function view() {
   ${mine.length ? `<div class="mylist">${mine.map((c) => {
     const p = PROD.get(c.pid);
     if (!p) return '';
-    return `<a class="myrv" href="#/p/${p.id}">${pImg(p)}<div><div class="b">${esc(BRAND.get(p.b).n)}</div><div class="n">${esc(p.k)}</div>${stars(c.r)}<p>${esc(c.text)}</p><div class="meta">${ymd(c.ts)}</div></div></a>`;
+    return `<a class="myrv" href="#/p/${p.id}">${pImg(p, '', { sizes: '64px' })}<div><div class="b">${bMark(BRAND.get(p.b), 'row')}</div><div class="n">${esc(p.k)}</div>${stars(c.r)}<p>${esc(c.text)}</p><div class="meta">${ymd(c.ts)}</div></div></a>`;
   }).join('')}</div>` : empty('아직 쓴 품평이 없어요.<br>상품 페이지 아래에서 품평을 남길 수 있어요.', { glyph: 'edit' })}
 </section>
 <section class="section"><div class="sec-head"><h2 class="h2">안내</h2></div>
@@ -57,6 +57,7 @@ function view() {
     <a href="#/info/price">가격 표기 기준${icon('right')}</a>
     <a href="#/info/index">인덱스·테마 선정 기준${icon('right')}</a>
     <a href="#/info/guide">품평 운영 원칙${icon('right')}</a>
+    <a href="#/info/credits">사진·로고 출처${icon('right')}</a>
     <a href="#/info/licenses">오픈소스 라이선스${icon('right')}</a>
     <button data-reset>이 기기의 데이터 모두 지우기${icon('right')}</button>
   </nav>

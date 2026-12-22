@@ -1,7 +1,7 @@
 // App shell: hash router, tab bar, scroll restoration, Android back button, global actions.
 import { icon } from './icons.js';
 import * as store from './store.js';
-import { toast, haptic, nativeReady, sheetOpen, closeSheet, closeAllSheets, setNav } from './ui.js';
+import { toast, haptic, nativeReady, sheetOpen, closeSheet, closeAllSheets, setNav, openExternal } from './ui.js';
 import { weekOf } from './engine.js';
 import home from './views/home.js';
 import shop from './views/shop.js';
@@ -127,6 +127,8 @@ document.addEventListener('click', (e) => {
     return;
   }
   if (e.target.closest('[data-act="back"]')) { e.preventDefault(); goBack(); return; }
+  const ext = e.target.closest('a[data-ext]');
+  if (ext) { e.preventDefault(); openExternal(ext.getAttribute('href')); return; } // credits, licences
   const a = e.target.closest('a[href^="#/"]');
   if (a) {
     const href = a.getAttribute('href');

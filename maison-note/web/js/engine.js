@@ -185,14 +185,21 @@ export function indexBoard({ now = new Date(), cat = '', limit = 20, engage } = 
   const prev = rank(prevWeek(now));
   return cur.slice(0, limit).map((id, i) => {
     const pr = prev.indexOf(id);
-    const was = pr >= 0 && pr < limit ? pr + 1 : null;
+    const was = pr >= 0 ? pr + 1 : null; // last week's rank in the full list, so 홈 TOP 5 and 인덱스 agree
     const move = was == null ? 'new' : was > i + 1 ? 'up' : was < i + 1 ? 'down' : 'same';
     return { p: PROD.get(id), rank: i + 1, prev: was, move, delta: was == null ? 0 : Math.abs(was - (i + 1)) };
   });
 }
 
-export const themeOfWeek = (now = new Date()) => THEMES[weekOf(now).w % THEMES.length];
 export const themeProducts = (t) => sortProducts(filterProducts(filterFrom(t.f)), 'editor');
+// Themes with at least 3 listed items (the hero shows 3 photos). Computed once: data is static.
+let heroThemes = null;
+/** This week's theme: rotates weekly through the themes that can fill the hero. */
+export function themeOfWeek(now = new Date()) {
+  heroThemes ||= THEMES.filter((t) => themeProducts(t).length >= 3);
+  const pool = heroThemes.length ? heroThemes : THEMES;
+  return pool[weekOf(now).w % pool.length];
+}
 
 // ------------------------------------------------------------------ reviews (sample + device)
 export const sampleReviews = (pid) => (SEED_COMMENTS[pid] || []).map((c) => ({ ...c, sample: true }));

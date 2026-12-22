@@ -1,0 +1,37 @@
+[
+ {
+  "id": "hermes-silk-tie",
+  "existing": false,
+  "file": "File:Hermes ties.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Hermes_ties.jpg",
+  "original": "https://upload.wikimedia.org/wikipedia/commons/5/55/Hermes_ties.jpg",
+  "author": "Kent Wang",
+  "license": "CC BY-SA 2.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/2.0/",
+  "source": "Flickr (Kent Wang from Austin, TX), reviewed by FlickreviewR",
+  "date": "2005-08-14",
+  "attribution_required_text": "Kent Wang",
+  "brand": "hermes",
+  "name_en": "Silk Tie",
+  "cat": "acc",
+  "sub": "tie",
+  "gender": [
+   "M"
+  ],
+  "colors": [
+   "multi",
+   "red",
+   "navy"
+  ],
+  "materials": [
+   "silk"
+  ],
+  "mode": "photo",
+  "changes": "cropped to 5:6, re-encoded",
+  "shows": "Six Hermès silk ties with HERMÈS PARIS labels in red, burgundy, blue and pink small-motif prints, photographed in 2005.",
+  "confidence": "high",
+  "mismatch": "2005 prints; current prints differ",
+  "data_changes": {},
+  "notes": "Downloaded and checked by the main session."
+ }
+]

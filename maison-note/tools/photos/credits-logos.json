@@ -1,0 +1,1346 @@
+[
+ {
+  "id": "hermes",
+  "name": "Hermès",
+  "file": "img/brand/hermes.svg",
+  "format": "svg",
+  "page": "https://commons.wikimedia.org/wiki/File:Hermes_wordmark.svg",
+  "source_title": "File:Hermes wordmark.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 5.5036,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "Wordmark only (HERMÈS, used since the 1930s). The carriage (Duc attelé) emblem is not available under PD/CC0: en.wikipedia \"Hermès.svg\" is a local non-free file; Commons \"Hermes Logo.png\" (2026 upload, claimed CC0 by a third party, raster) was not used because the licence claim for the drawn emblem is doubtful.",
+  "downloaded_from": "https://upload.wikimedia.org/wikipedia/commons/c/c9/Hermes_wordmark.svg"
+ },
+ {
+  "id": "chanel",
+  "name": "Chanel",
+  "file": "img/brand/chanel.svg",
+  "format": "svg",
+  "page": "https://commons.wikimedia.org/wiki/File:Chanel_logo.svg",
+  "source_title": "File:Chanel logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 6.2247,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "CHANEL wordmark. The interlocking-CC logo is only a local non-free file on en.wikipedia.",
+  "downloaded_from": "https://upload.wikimedia.org/wikipedia/commons/3/35/Chanel_logo.svg"
+ },
+ {
+  "id": "louis-vuitton",
+  "name": "Louis Vuitton",
+  "file": "img/brand/louis-vuitton.svg",
+  "format": "svg",
+  "page": "https://commons.wikimedia.org/wiki/File:Louis_Vuitton_logo.svg",
+  "source_title": "File:Louis Vuitton logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 9.4338,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "LOUIS VUITTON wordmark (Futura-style). Monogram version exists on Commons separately (not used).",
+  "downloaded_from": "https://upload.wikimedia.org/wikipedia/commons/6/6a/Louis_Vuitton_logo.svg"
+ },
+ {
+  "id": "dior",
+  "name": "Dior",
+  "file": "img/brand/dior.svg",
+  "format": "svg",
+  "page": "https://commons.wikimedia.org/wiki/File:Dior_Logo_2022.svg",
+  "source_title": "File:Dior Logo 2022.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 3.4765,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "DIOR uppercase wordmark, Commons \"Dior Logo 2022.svg\" (the older mixed-case \"Dior Logo.svg\" was not used).",
+  "downloaded_from": "https://upload.wikimedia.org/wikipedia/commons/5/56/Dior_Logo_2022.svg"
+ },
+ {
+  "id": "celine",
+  "name": "Celine",
+  "file": "img/brand/celine.svg",
+  "format": "svg",
+  "page": "https://commons.wikimedia.org/wiki/File:Celine_logo.svg",
+  "source_title": "File:Celine logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 4.8033,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "CELINE without accent (2018 form).",
+  "downloaded_from": "https://upload.wikimedia.org/wikipedia/commons/8/81/Celine_logo.svg"
+ },
+ {
+  "id": "saint-laurent",
+  "name": "Saint Laurent",
+  "file": "img/brand/saint-laurent.svg",
+  "format": "svg",
+  "page": "https://commons.wikimedia.org/wiki/File:Saint_Laurent_logo.svg",
+  "source_title": "File:Saint Laurent logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 9.8574,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "SAINT LAURENT wordmark (Commons 2022 file), not the YSL monogram.",
+  "downloaded_from": "https://upload.wikimedia.org/wikipedia/commons/f/f6/Saint_Laurent_logo.svg"
+ },
+ {
+  "id": "goyard",
+  "name": "Goyard",
+  "file": "img/brand/goyard.svg",
+  "format": "svg",
+  "page": "https://commons.wikimedia.org/wiki/File:Logo_Goyard.svg",
+  "source_title": "File:Logo Goyard.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 1.2156,
+  "has_wordmark_variant": true,
+  "wordmark_file": "img/brand/goyard-wm.svg",
+  "wordmark_format": "svg",
+  "wordmark_colors": [
+   "#000000"
+  ],
+  "wordmark_aspect": 9.3676,
+  "outdated": false,
+  "notes": "Full logo stacks the G emblem, GOYARD and the tagline MALLETIER DEPUIS 1853 / PARIS; the -wm variant keeps only GOYARD (the tagline is unreadable at small sizes).",
+  "downloaded_from": "https://upload.wikimedia.org/wikipedia/commons/6/69/Logo_Goyard.svg"
+ },
+ {
+  "id": "cartier",
+  "name": "Cartier",
+  "file": "img/brand/cartier.svg",
+  "format": "svg",
+  "page": "https://commons.wikimedia.org/wiki/File:Cartier_logo.svg",
+  "source_title": "File:Cartier logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 3.4918,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "Cartier script wordmark.",
+  "downloaded_from": "https://upload.wikimedia.org/wikipedia/commons/8/86/Cartier_logo.svg"
+ },
+ {
+  "id": "van-cleef",
+  "name": "Van Cleef & Arpels",
+  "file": "img/brand/van-cleef.svg",
+  "format": "svg",
+  "page": "https://commons.wikimedia.org/wiki/File:Van_Cleef_Arpels_logo.svg",
+  "source_title": "File:Van Cleef Arpels logo.svg",
+  "license": "Public domain",
+  "trademark_notice": true,
+  "trademark_template": false,
+  "colors": [
+   "#191919"
+  ],
+  "aspect": 8.2689,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "Van Cleef & Arpels wordmark; file colour is #191919 (near-black).",
+  "downloaded_from": "https://upload.wikimedia.org/wikipedia/commons/0/06/Van_Cleef_Arpels_logo.svg"
+ },
+ {
+  "id": "boucheron",
+  "name": "Boucheron",
+  "file": "img/brand/boucheron.svg",
+  "format": "svg",
+  "page": "https://commons.wikimedia.org/wiki/File:Logo_of_Boucheron.svg",
+  "source_title": "File:Logo of Boucheron.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 5.1781,
+  "has_wordmark_variant": true,
+  "wordmark_file": "img/brand/boucheron-wm.svg",
+  "wordmark_format": "svg",
+  "wordmark_colors": [
+   "#000000"
+  ],
+  "wordmark_aspect": 8.3959,
+  "outdated": false,
+  "notes": "Full logo has the tagline PARIS DEPUIS 1858 under BOUCHERON; the -wm variant drops the tagline (tagline, not an emblem).",
+  "downloaded_from": "https://upload.wikimedia.org/wikipedia/commons/0/06/Logo_of_Boucheron.svg"
+ },
+ {
+  "id": "maison-margiela",
+  "name": "Maison Margiela",
+  "file": "img/brand/maison-margiela.svg",
+  "format": "svg",
+  "page": "https://commons.wikimedia.org/wiki/File:Maison_Margiela_logo.svg",
+  "source_title": "File:Maison Margiela logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#231f20"
+  ],
+  "aspect": 4.6325,
+  "has_wordmark_variant": true,
+  "wordmark_file": "img/brand/maison-margiela-wm.svg",
+  "wordmark_format": "svg",
+  "wordmark_colors": [
+   "#231f20"
+  ],
+  "wordmark_aspect": 7.3609,
+  "outdated": false,
+  "notes": "Full logo has PARIS under the name; the -wm variant drops PARIS. Commons file has no date; the WP infobox also uses it.",
+  "downloaded_from": "https://upload.wikimedia.org/wikipedia/commons/3/31/Maison_Margiela_logo.svg"
+ },
+ {
+  "id": "gucci",
+  "name": "Gucci",
+  "file": "img/brand/gucci.svg",
+  "format": "svg",
+  "page": "https://commons.wikimedia.org/wiki/File:Gucci_Logo.svg",
+  "source_title": "File:Gucci Logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#231f20"
+  ],
+  "aspect": 6.0394,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "GUCCI wordmark; file colour #231f20 (near-black).",
+  "downloaded_from": "https://upload.wikimedia.org/wikipedia/commons/2/2e/Gucci_Logo.svg"
+ },
+ {
+  "id": "prada",
+  "name": "Prada",
+  "file": "img/brand/prada.svg",
+  "format": "svg",
+  "page": "https://commons.wikimedia.org/wiki/File:Prada-Logo.svg",
+  "source_title": "File:Prada-Logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 6.2351,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "PRADA wordmark only (no MILANO line, no crest).",
+  "downloaded_from": "https://upload.wikimedia.org/wikipedia/commons/b/b8/Prada-Logo.svg"
+ },
+ {
+  "id": "miu-miu",
+  "name": "Miu Miu",
+  "file": "img/brand/miu-miu.svg",
+  "format": "svg",
+  "page": "https://commons.wikimedia.org/wiki/File:Miu_Miu_-_logo_(Italy,_1993).svg",
+  "source_title": "File:Miu Miu - logo (Italy, 1993).svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 6.1594,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "miu miu wordmark (in use since 1993).",
+  "downloaded_from": "https://upload.wikimedia.org/wikipedia/commons/b/b4/Miu_Miu_-_logo_%28Italy%2C_1993%29.svg"
+ },
+ {
+  "id": "bottega-veneta",
+  "name": "Bottega Veneta",
+  "file": "img/brand/bottega-veneta.svg",
+  "format": "svg",
+  "page": "https://commons.wikimedia.org/wiki/File:Logo_of_Bottega_Veneta.svg",
+  "source_title": "File:Logo of Bottega Veneta.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#2d2a08"
+  ],
+  "aspect": 10.9874,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "Serif BOTTEGA VENETA wordmark. The Commons file is coloured #2d2a08 (very dark olive), kept as is; the brand usually shows it in black. Commons file has no date.",
+  "downloaded_from": "https://upload.wikimedia.org/wikipedia/commons/1/1f/Logo_of_Bottega_Veneta.svg"
+ },
+ {
+  "id": "fendi",
+  "name": "Fendi",
+  "file": "img/brand/fendi.svg",
+  "format": "svg",
+  "page": "https://commons.wikimedia.org/wiki/File:Fendi_logo.svg",
+  "source_title": "File:Fendi logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#231f20"
+  ],
+  "aspect": 1.6213,
+  "has_wordmark_variant": true,
+  "wordmark_file": "img/brand/fendi-wm.svg",
+  "wordmark_format": "svg",
+  "wordmark_colors": [
+   "#231f20"
+  ],
+  "wordmark_aspect": 3.5909,
+  "outdated": false,
+  "notes": "Full logo stacks the FF emblem above FENDI; -wm keeps FENDI only. File colour #231f20.",
+  "downloaded_from": "https://upload.wikimedia.org/wikipedia/commons/a/a1/Fendi_logo.svg"
+ },
+ {
+  "id": "brunello-cucinelli",
+  "name": "Brunello Cucinelli",
+  "file": "img/brand/brunello-cucinelli.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Brunello_Cucinelli_Logo.png",
+  "source_title": "File:Brunello Cucinelli Logo.png",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 18.6667,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "Commons has only a PNG (PD-textlogo, 2026 upload); delivered as PNG cropped to ink. Source PNG is 960x58 px, so it is sharp up to about 29 px tall at 2x.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/66/Brunello_Cucinelli_Logo.png/960px-Brunello_Cucinelli_Logo.png"
+ },
+ {
+  "id": "max-mara",
+  "name": "Max Mara",
+  "file": "img/brand/max-mara.svg",
+  "format": "svg",
+  "page": "https://commons.wikimedia.org/wiki/File:Max_Mara_logo.svg",
+  "source_title": "File:Max Mara logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 5.2907,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "MaxMara wordmark.",
+  "downloaded_from": "https://upload.wikimedia.org/wikipedia/commons/3/3a/Max_Mara_logo.svg"
+ },
+ {
+  "id": "bulgari",
+  "name": "Bulgari",
+  "file": "img/brand/bulgari.svg",
+  "format": "svg",
+  "page": "https://commons.wikimedia.org/wiki/File:Bulgari_logo.svg",
+  "source_title": "File:Bulgari logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 9.8547,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "BVLGARI wordmark.",
+  "downloaded_from": "https://upload.wikimedia.org/wikipedia/commons/3/32/Bulgari_logo.svg"
+ },
+ {
+  "id": "moncler",
+  "name": "Moncler",
+  "file": "img/brand/moncler.svg",
+  "format": "svg",
+  "page": "https://commons.wikimedia.org/wiki/File:Logo_Moncler_Group.svg",
+  "source_title": "File:Logo Moncler Group.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 6.6663,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "Derived from Commons \"Logo Moncler Group.svg\" by removing the small word GROUP under MONCLER (the fashion brand uses MONCLER alone). The Moncler bell/rooster badge is not included.",
+  "downloaded_from": "https://upload.wikimedia.org/wikipedia/commons/f/f7/Logo_Moncler_Group.svg"
+ },
+ {
+  "id": "loewe",
+  "name": "Loewe",
+  "file": "img/brand/loewe.svg",
+  "format": "svg",
+  "page": "https://commons.wikimedia.org/wiki/File:Loewe_logo.svg",
+  "source_title": "File:Loewe logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 4.28,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "LOEWE wordmark introduced 2014 (M/M Paris).",
+  "downloaded_from": "https://upload.wikimedia.org/wikipedia/commons/8/8e/Loewe_logo.svg"
+ },
+ {
+  "id": "burberry",
+  "name": "Burberry",
+  "file": "img/brand/burberry.svg",
+  "format": "svg",
+  "page": "https://commons.wikimedia.org/wiki/File:Logo_Burberry_01.svg",
+  "source_title": "File:Logo Burberry 01.svg",
+  "license": "CC0",
+  "trademark_notice": false,
+  "trademark_template": false,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 5.984,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "2023 serif BURBERRY wordmark (Commons \"Logo Burberry 01.svg\", CC0). The Equestrian Knight is on Commons only as separate PNG renders of older lockups (1901 Prorsum / Established 1856), so it is not combined here.",
+  "downloaded_from": "https://upload.wikimedia.org/wikipedia/commons/b/b4/Logo_Burberry_01.svg"
+ },
+ {
+  "id": "montblanc",
+  "name": "Montblanc",
+  "file": "img/brand/montblanc.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Montblanc_logo.svg",
+  "source_title": "File:Montblanc logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 1.8164,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": "possibly",
+  "notes": "Commons only gave a PNG rendering of \"Montblanc logo.svg\" (SVG source refused twice). It shows the stacked MONT / BLANC wordmark with the snowcap emblem (2011 upload). The brand also uses a single-line MONTBLANC wordmark today; not verified which is current, so treat as possibly outdated. No -wm variant (emblem sits beside the text).",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dd/Montblanc_logo.svg/1280px-Montblanc_logo.svg.png"
+ },
+ {
+  "id": "rolex",
+  "name": "Rolex",
+  "file": "img/brand/rolex.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Logo_da_Rolex.png",
+  "source_title": "File:Logo da Rolex.png",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": false,
+  "trademark_template": false,
+  "colors": [
+   "#005e37",
+   "#a37518"
+  ],
+  "aspect": 1.7773,
+  "has_wordmark_variant": true,
+  "wordmark_file": "img/brand/rolex-wm.svg",
+  "wordmark_format": "svg",
+  "wordmark_colors": [
+   "#006039"
+  ],
+  "wordmark_aspect": 5.3426,
+  "outdated": false,
+  "notes": "Full logo (crown over ROLEX) exists on Commons only as PNG (\"Logo da Rolex.png\", PD-textlogo); the -wm variant is the SVG \"Rolex wordmark logo.svg\" (green ROLEX).",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f4/Logo_da_Rolex.png/960px-Logo_da_Rolex.png",
+  "wordmark_source": {
+   "page": "https://commons.wikimedia.org/wiki/File:Rolex_wordmark_logo.svg",
+   "source_title": "File:Rolex wordmark logo.svg",
+   "license": "Public domain",
+   "trademark_notice": true
+  }
+ },
+ {
+  "id": "tiffany",
+  "name": "Tiffany & Co.",
+  "file": "img/brand/tiffany.svg",
+  "format": "svg",
+  "page": "https://commons.wikimedia.org/wiki/File:Tiffany_&_Co._2024_logo.svg",
+  "source_title": "File:Tiffany & Co. 2024 logo.svg",
+  "license": "Public domain (PD shape)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 8.7473,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "Tiffany & Co. wordmark, modified 2024 version (Commons licence: PD shape).",
+  "downloaded_from": "https://upload.wikimedia.org/wikipedia/commons/2/2e/Tiffany_%26_Co._2024_logo.svg"
+ },
+ {
+  "id": "the-row",
+  "name": "The Row",
+  "file": "img/brand/the-row.svg",
+  "format": "svg",
+  "page": "https://commons.wikimedia.org/wiki/File:The_Row_logo.svg",
+  "source_title": "File:The Row logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 8.5855,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "THE ROW wordmark. Commons file has no date.",
+  "downloaded_from": "https://upload.wikimedia.org/wikipedia/commons/4/4f/The_Row_logo.svg"
+ },
+ {
+  "id": "omega",
+  "name": "Omega",
+  "file": "img/brand/omega.svg",
+  "format": "svg",
+  "page": "https://commons.wikimedia.org/wiki/File:Omega_Logo.svg",
+  "source_title": "File:Omega Logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#c50124"
+  ],
+  "aspect": 2.0055,
+  "has_wordmark_variant": true,
+  "wordmark_file": "img/brand/omega-wm.svg",
+  "wordmark_format": "svg",
+  "wordmark_colors": [
+   "#c50124"
+  ],
+  "wordmark_aspect": 4.7123,
+  "outdated": false,
+  "notes": "Red Ω over OMEGA; -wm keeps OMEGA only.",
+  "downloaded_from": "https://upload.wikimedia.org/wikipedia/commons/f/fb/Omega_Logo.svg"
+ },
+ {
+  "id": "patek-philippe",
+  "name": "Patek Philippe",
+  "file": "img/brand/patek-philippe.svg",
+  "format": "svg",
+  "page": "https://commons.wikimedia.org/wiki/File:Patek_Philippe_wordmark.svg",
+  "source_title": "File:Patek Philippe wordmark.svg",
+  "license": "Public domain (PD shape)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 3.8831,
+  "has_wordmark_variant": true,
+  "wordmark_file": "img/brand/patek-philippe-wm.svg",
+  "wordmark_format": "svg",
+  "wordmark_colors": [
+   "#000000"
+  ],
+  "wordmark_aspect": 8.5193,
+  "outdated": false,
+  "notes": "Commons \"Patek Philippe wordmark.svg\" (PATEK PHILIPPE / GENEVE); the Calatrava cross is not included, and the letterforms of this community drawing may differ slightly from the official logotype. -wm drops GENEVE.",
+  "downloaded_from": "https://upload.wikimedia.org/wikipedia/commons/6/60/Patek_Philippe_wordmark.svg"
+ },
+ {
+  "id": "audemars-piguet",
+  "name": "Audemars Piguet",
+  "file": "img/brand/audemars-piguet.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Logo_Audemars_Piguet.svg",
+  "source_title": "File:Logo Audemars Piguet.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 2.4414,
+  "has_wordmark_variant": true,
+  "wordmark_file": "img/brand/audemars-piguet-wm.png",
+  "wordmark_format": "png",
+  "wordmark_colors": [
+   "#000000"
+  ],
+  "wordmark_aspect": 6.9467,
+  "outdated": false,
+  "notes": "PNG rendering of Commons \"Logo Audemars Piguet.svg\" (AP monogram, AUDEMARS PIGUET, tagline). Source PNG is greyscale on white; converted to black with alpha. -wm keeps the AUDEMARS PIGUET line only. greyscale-on-white source converted to black with alpha.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4f/Logo_Audemars_Piguet.svg/1280px-Logo_Audemars_Piguet.svg.png"
+ },
+ {
+  "id": "jaeger-lecoultre",
+  "name": "Jaeger-LeCoultre",
+  "file": "img/brand/jaeger-lecoultre.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Jaeger-LeCoultre_Logo.png",
+  "source_title": "File:Jaeger-LeCoultre Logo.png",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 3.8247,
+  "has_wordmark_variant": true,
+  "wordmark_file": "img/brand/jaeger-lecoultre-wm.png",
+  "wordmark_format": "png",
+  "wordmark_colors": [
+   "#000000"
+  ],
+  "wordmark_aspect": 7.1642,
+  "outdated": false,
+  "notes": "Commons has only a PNG (PD-textlogo, 2024 upload). -wm drops the emblem above the wordmark.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/df/Jaeger-LeCoultre_Logo.png/960px-Jaeger-LeCoultre_Logo.png"
+ },
+ {
+  "id": "iwc",
+  "name": "IWC Schaffhausen",
+  "file": "img/brand/iwc.svg",
+  "format": "svg",
+  "page": "https://commons.wikimedia.org/wiki/File:International_Watch_Company_logo.svg",
+  "source_title": "File:International Watch Company logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#191817"
+  ],
+  "aspect": 2.5625,
+  "has_wordmark_variant": true,
+  "wordmark_file": "img/brand/iwc-wm.svg",
+  "wordmark_format": "svg",
+  "wordmark_colors": [
+   "#191817"
+  ],
+  "wordmark_aspect": 2.5514,
+  "outdated": false,
+  "notes": "IWC / SCHAFFHAUSEN; -wm keeps IWC only. Commons date 2008.",
+  "downloaded_from": "https://upload.wikimedia.org/wikipedia/commons/f/fa/International_Watch_Company_logo.svg"
+ },
+ {
+  "id": "panerai",
+  "name": "Panerai",
+  "file": "img/brand/panerai.svg",
+  "format": "svg",
+  "page": "https://commons.wikimedia.org/wiki/File:Panerai_logo.svg",
+  "source_title": "File:Panerai logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 8.9485,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "PANERAI wordmark (Commons dates it 1980s).",
+  "downloaded_from": "https://upload.wikimedia.org/wikipedia/commons/8/8a/Panerai_logo.svg"
+ },
+ {
+  "id": "tudor",
+  "name": "Tudor",
+  "file": "img/brand/tudor.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Tudor_(Uhrenmarke)_logo.svg",
+  "source_title": "File:Tudor (Uhrenmarke) logo.svg",
+  "license": "Public domain (PD shape)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000",
+   "#be0100"
+  ],
+  "aspect": 1.7539,
+  "has_wordmark_variant": true,
+  "wordmark_file": "img/brand/tudor-wm.png",
+  "wordmark_format": "png",
+  "wordmark_colors": [
+   "#000000"
+  ],
+  "wordmark_aspect": 5.2521,
+  "outdated": false,
+  "notes": "PNG rendering of Commons \"Tudor (Uhrenmarke) logo.svg\": red shield over TUDOR; -wm keeps TUDOR.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cb/Tudor_%28Uhrenmarke%29_logo.svg/1280px-Tudor_%28Uhrenmarke%29_logo.svg.png"
+ },
+ {
+  "id": "vacheron-constantin",
+  "name": "Vacheron Constantin",
+  "file": "img/brand/vacheron-constantin.svg",
+  "format": "svg",
+  "page": "https://commons.wikimedia.org/wiki/File:Vacheron_Constantin.svg",
+  "source_title": "File:Vacheron Constantin.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#978555"
+  ],
+  "aspect": 4.2449,
+  "has_wordmark_variant": true,
+  "wordmark_file": "img/brand/vacheron-constantin-wm.svg",
+  "wordmark_format": "svg",
+  "wordmark_colors": [
+   "#978555"
+  ],
+  "wordmark_aspect": 11.5349,
+  "outdated": false,
+  "notes": "Maltese cross over VACHERON CONSTANTIN, gold #978555 as in the Commons file (2009). A black 2008 version also exists on Commons. -wm drops the cross.",
+  "downloaded_from": "https://upload.wikimedia.org/wikipedia/commons/1/16/Vacheron_Constantin.svg"
+ },
+ {
+  "id": "grand-seiko",
+  "name": "Grand Seiko",
+  "file": "img/brand/grand-seiko.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Grand_Seiko_Logo.svg",
+  "source_title": "File:Grand Seiko Logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#15243e"
+  ],
+  "aspect": 2.332,
+  "has_wordmark_variant": true,
+  "wordmark_file": "img/brand/grand-seiko-wm.png",
+  "wordmark_format": "png",
+  "wordmark_colors": [
+   "#15243e"
+  ],
+  "wordmark_aspect": 6.0377,
+  "outdated": false,
+  "notes": "PNG rendering of Commons \"Grand Seiko Logo.svg\" (GS over Grand Seiko, post-2017 form); -wm keeps \"Grand Seiko\".",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/21/Grand_Seiko_Logo.svg/1280px-Grand_Seiko_Logo.svg.png"
+ },
+ {
+  "id": "chopard",
+  "name": "Chopard",
+  "file": "img/brand/chopard.svg",
+  "format": "svg",
+  "page": "https://commons.wikimedia.org/wiki/File:Logo_Chopard.svg",
+  "source_title": "File:Logo Chopard.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#161413"
+  ],
+  "aspect": 2.3889,
+  "has_wordmark_variant": true,
+  "wordmark_file": "img/brand/chopard-wm.svg",
+  "wordmark_format": "svg",
+  "wordmark_colors": [
+   "#161413"
+  ],
+  "wordmark_aspect": 3.0938,
+  "outdated": false,
+  "notes": "Chopard script with GENÈVE; -wm keeps the script only.",
+  "downloaded_from": "https://upload.wikimedia.org/wikipedia/commons/3/37/Logo_Chopard.svg"
+ },
+ {
+  "id": "piaget",
+  "name": "Piaget",
+  "file": "img/brand/piaget.svg",
+  "format": "svg",
+  "page": "https://commons.wikimedia.org/wiki/File:Piaget_logo.svg",
+  "source_title": "File:Piaget logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 2.4999,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "PIAGET wordmark.",
+  "downloaded_from": "https://upload.wikimedia.org/wikipedia/commons/d/dc/Piaget_logo.svg"
+ },
+ {
+  "id": "chaumet",
+  "name": "Chaumet",
+  "file": "img/brand/chaumet.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Chaumet_-_logo_(France).svg",
+  "source_title": "File:Chaumet - logo (France).svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": false,
+  "trademark_template": false,
+  "colors": [
+   "#1c2053"
+  ],
+  "aspect": 1.7422,
+  "has_wordmark_variant": true,
+  "wordmark_file": "img/brand/chaumet-wm.png",
+  "wordmark_format": "png",
+  "wordmark_colors": [
+   "#1c2052"
+  ],
+  "wordmark_aspect": 5.7399,
+  "outdated": false,
+  "notes": "Both files are PNG renderings (SVG source refused): full logo = tiara emblem over CHAUMET PARIS (\"Chaumet - logo (France).svg\"); -wm = \"Chaumet - wordmark (France).svg\" (CHAUMET / PARIS). Navy colour as in the files.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c4/Chaumet_-_logo_%28France%29.svg/1280px-Chaumet_-_logo_%28France%29.svg.png",
+  "wordmark_source": {
+   "page": "https://commons.wikimedia.org/wiki/File:Chaumet_-_wordmark_(France).svg",
+   "source_title": "File:Chaumet - wordmark (France).svg",
+   "license": "Public domain",
+   "trademark_notice": false
+  }
+ },
+ {
+  "id": "mikimoto",
+  "name": "Mikimoto",
+  "file": "img/brand/mikimoto.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Mikimoto_logo.svg",
+  "source_title": "File:Mikimoto logo.svg",
+  "license": "Public domain (PD shape)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#231f20"
+  ],
+  "aspect": 8.2581,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "PNG rendering of Commons \"Mikimoto logo.svg\" (MIKIMOTO wordmark, dated 1966 on Commons).",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4f/Mikimoto_logo.svg/1280px-Mikimoto_logo.svg.png"
+ },
+ {
+  "id": "pomellato",
+  "name": "Pomellato",
+  "file": "img/brand/pomellato.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Pomellato_logo.svg",
+  "source_title": "File:Pomellato logo.svg",
+  "license": "Public domain (PD shape)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 3.5938,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "PNG rendering of Commons \"Pomellato logo.svg\" (script, dated 1967).",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b6/Pomellato_logo.svg/1280px-Pomellato_logo.svg.png"
+ },
+ {
+  "id": "ferragamo",
+  "name": "Ferragamo",
+  "file": "img/brand/ferragamo.svg",
+  "format": "svg",
+  "page": "https://commons.wikimedia.org/wiki/File:Fergamo_-_logo_(Italy,_2022).svg",
+  "source_title": "File:Fergamo - logo (Italy, 2022).svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 8.2405,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "FERRAGAMO wordmark of the 2022 rebrand (Commons title misspelt \"Fergamo\").",
+  "downloaded_from": "https://upload.wikimedia.org/wikipedia/commons/7/78/Fergamo_-_logo_%28Italy%2C_2022%29.svg"
+ },
+ {
+  "id": "tods",
+  "name": "Tod's",
+  "file": "img/brand/tods.svg",
+  "format": "svg",
+  "page": "https://commons.wikimedia.org/wiki/File:Tods.svg",
+  "source_title": "File:Tods.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#231f20"
+  ],
+  "aspect": 3.381,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "TOD'S wordmark (Commons 'Tods.svg', described as Tod's Group logo).",
+  "downloaded_from": "https://upload.wikimedia.org/wikipedia/commons/d/d3/Tods.svg"
+ },
+ {
+  "id": "jimmy-choo",
+  "name": "Jimmy Choo",
+  "file": "img/brand/jimmy-choo.svg",
+  "format": "svg",
+  "page": "https://commons.wikimedia.org/wiki/File:Jimmy_Choo_wordmark.svg",
+  "source_title": "File:Jimmy Choo wordmark.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 6.9629,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "JIMMY CHOO wordmark.",
+  "downloaded_from": "https://upload.wikimedia.org/wikipedia/commons/3/38/Jimmy_Choo_wordmark.svg"
+ },
+ {
+  "id": "balenciaga",
+  "name": "Balenciaga",
+  "file": "img/brand/balenciaga.svg",
+  "format": "svg",
+  "page": "https://commons.wikimedia.org/wiki/File:Balenciaga2017Logo.svg",
+  "source_title": "File:Balenciaga2017Logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 8.2436,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "BALENCIAGA 2017 wordmark.",
+  "downloaded_from": "https://upload.wikimedia.org/wikipedia/commons/d/d7/Balenciaga2017Logo.svg"
+ },
+ {
+  "id": "valentino",
+  "name": "Valentino",
+  "file": "img/brand/valentino.svg",
+  "format": "svg",
+  "page": "https://commons.wikimedia.org/wiki/File:Valentino_logo.svg",
+  "source_title": "File:Valentino logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 1.9933,
+  "has_wordmark_variant": true,
+  "wordmark_file": "img/brand/valentino-wm.svg",
+  "wordmark_format": "svg",
+  "wordmark_colors": [
+   "#000000"
+  ],
+  "wordmark_aspect": 6.3757,
+  "outdated": false,
+  "notes": "V-in-oval emblem over VALENTINO (Commons 2018 file); -wm keeps VALENTINO only.",
+  "downloaded_from": "https://upload.wikimedia.org/wikipedia/commons/b/b3/Valentino_logo.svg"
+ },
+ {
+  "id": "givenchy",
+  "name": "Givenchy",
+  "file": "img/brand/givenchy.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Givenchy_-_wordmark_(France,_2003).svg",
+  "source_title": "File:Givenchy - wordmark (France, 2003).svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#231f20"
+  ],
+  "aspect": 10.24,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "PNG rendering of Commons \"Givenchy - wordmark (France, 2003).svg\". Wide-tracked GIVENCHY; not verified against any later revision.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/df/Givenchy_-_wordmark_%28France%2C_2003%29.svg/1280px-Givenchy_-_wordmark_%28France%2C_2003%29.svg.png"
+ },
+ {
+  "id": "alexander-mcqueen",
+  "name": "Alexander McQueen",
+  "file": "img/brand/alexander-mcqueen.svg",
+  "format": "svg",
+  "page": "https://commons.wikimedia.org/wiki/File:McQueen_2024_logo.svg",
+  "source_title": "File:McQueen 2024 logo.svg",
+  "license": "Public domain (PD shape)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 6.2699,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "McQUEEN wordmark of the 2024 rebrand.",
+  "downloaded_from": "https://upload.wikimedia.org/wikipedia/commons/3/37/McQueen_2024_logo.svg"
+ },
+ {
+  "id": "mulberry",
+  "name": "Mulberry",
+  "file": "img/brand/mulberry.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Mulberry_logo.svg",
+  "source_title": "File:Mulberry logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#1d1d1b"
+  ],
+  "aspect": 3.1445,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "PNG rendering of Commons \"Mulberry logo.svg\" (Mulberry wordmark, tree emblem not included).",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bf/Mulberry_logo.svg/1280px-Mulberry_logo.svg.png"
+ },
+ {
+  "id": "rimowa",
+  "name": "Rimowa",
+  "file": "img/brand/rimowa.svg",
+  "format": "svg",
+  "page": "https://commons.wikimedia.org/wiki/File:RIMOWA_Logo.svg",
+  "source_title": "File:RIMOWA Logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 5.4352,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "RIMOWA wordmark (2018).",
+  "downloaded_from": "https://upload.wikimedia.org/wikipedia/commons/6/6e/RIMOWA_Logo.svg"
+ },
+ {
+  "id": "st-dupont",
+  "name": "S.T. Dupont",
+  "file": "img/brand/st-dupont.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:St_dupont_paris_logo.png",
+  "source_title": "File:St dupont paris logo.png",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#010101",
+   "#181817"
+  ],
+  "aspect": 4.3242,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "Commons has only a PNG (PD-textlogo): S.T. Dupont script with PARIS.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ad/St_dupont_paris_logo.png/960px-St_dupont_paris_logo.png"
+ },
+ {
+  "id": "berluti",
+  "name": "Berluti",
+  "file": "img/brand/berluti.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Berluti_logo_(2018).svg",
+  "source_title": "File:Berluti logo (2018).svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 4.4922,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "PNG rendering of Commons \"Berluti logo (2018).svg\".",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/40/Berluti_logo_%282018%29.svg/1280px-Berluti_logo_%282018%29.svg.png"
+ },
+ {
+  "id": "zegna",
+  "name": "Zegna",
+  "file": "img/brand/zegna.svg",
+  "format": "svg",
+  "page": "https://commons.wikimedia.org/wiki/File:Zegna_wordmark.svg",
+  "source_title": "File:Zegna wordmark.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 3.9748,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "ZEGNA wordmark (2021 rebrand from Ermenegildo Zegna).",
+  "downloaded_from": "https://upload.wikimedia.org/wikipedia/commons/e/e3/Zegna_wordmark.svg"
+ },
+ {
+  "id": "loro-piana",
+  "name": "Loro Piana",
+  "file": null,
+  "tried": [
+   "en.wikipedia \"Loro Piana logo.svg\" (local non-free, not on Commons)",
+   "Commons \"Loro Piana logo.png\" (CC BY-SA 4.0: not PD/CC0)"
+  ],
+  "reason": "only a non-free file and a CC BY-SA raster"
+ },
+ {
+  "id": "khaite",
+  "name": "Khaite",
+  "file": null,
+  "tried": [
+   "en.wikipedia \"Khaite\" (no logo file)",
+   "Commons \"Category:Khaite\" (does not exist)"
+  ],
+  "reason": "no logo file on Commons or en.wikipedia"
+ },
+ {
+  "id": "thom-browne",
+  "name": "Thom Browne",
+  "file": null,
+  "tried": [
+   "en.wikipedia \"Thom Browne\" (designer article, no logo)",
+   "Commons \"Category:Thom Browne\" (no logo files)",
+   "Commons \"SVG logos of fashion companies in the United States\" (not listed)"
+  ],
+  "reason": "no logo file on Commons"
+ },
+ {
+  "id": "delvaux",
+  "name": "Delvaux",
+  "file": null,
+  "tried": [
+   "en.wikipedia \"Delvaux logo.svg\" (local non-free, not on Commons)",
+   "Commons \"Logo-delvaux.jpg\" (CC BY-SA 3.0, 200x100 jpg)"
+  ],
+  "reason": "only a non-free file and a small CC BY-SA raster"
+ },
+ {
+  "id": "breitling",
+  "name": "Breitling",
+  "file": null,
+  "tried": [
+   "Commons \"Logo Breitling 2018 1884 P.png\" (CC BY-SA 4.0)",
+   "Commons \"Breitling Full Logo.png\" (CC BY-SA 4.0)"
+  ],
+  "reason": "Commons files are CC BY-SA, not PD/CC0"
+ },
+ {
+  "id": "christian-louboutin",
+  "name": "Christian Louboutin",
+  "file": null,
+  "tried": [
+   "en.wikipedia \"Christian Louboutin logo.svg\" (local non-free, not on Commons)",
+   "Commons \"Category:Christian Louboutin\" (no logo files)"
+  ],
+  "reason": "only a non-free file"
+ },
+ {
+  "id": "manolo-blahnik",
+  "name": "Manolo Blahnik",
+  "file": null,
+  "tried": [
+   "en.wikipedia \"Manolo Blahnik\" (no logo file)",
+   "Commons \"Category:Manolo Blahnik\" (no logo files)"
+  ],
+  "reason": "no logo file found"
+ },
+ {
+  "id": "roger-vivier",
+  "name": "Roger Vivier",
+  "file": null,
+  "tried": [
+   "en.wikipedia \"Roger Vivier\" (no logo file)",
+   "Commons \"Category:Roger Vivier\" (no logo files)"
+  ],
+  "reason": "no logo file found"
+ },
+ {
+  "id": "messika",
+  "name": "Messika",
+  "file": null,
+  "tried": [
+   "en.wikipedia \"Messika\" (no article)",
+   "Commons \"Category:Messika\" (does not exist)"
+  ],
+  "reason": "no logo file found"
+ },
+ {
+  "id": "moynat",
+  "name": "Moynat",
+  "file": null,
+  "tried": [
+   "en.wikipedia \"Moynat logo.png\" (local non-free, not on Commons)",
+   "Commons \"Category:Moynat\" (only \"LogoTrainOriginalWeb.jpg\", not checked as a brand wordmark)"
+  ],
+  "reason": "only a non-free file"
+ }
+]

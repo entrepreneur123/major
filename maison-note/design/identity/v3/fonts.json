@@ -1,0 +1,26 @@
+{
+ "_note": "OFL fonts outlined by build.py. fetch_fonts.py downloads them from github.com/google/fonts at this commit into a folder outside the repo and checks the SHA-256. Only the OFL.txt files are committed (licenses/).",
+ "commit": "ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9",
+ "families": {
+  "bodonimoda": {
+   "name": "Bodoni Moda", "used_in": "A (recommended): Latin", "license": "OFL-1.1", "licence_file": "licenses/OFL-BodoniModa.txt",
+   "files": {"BodoniModa[opsz,wght].ttf": "550f5e34ee0a828d7941b1fe9bc58b34e5260d3f33a61532e6d0a0114e79a5cf"}
+  },
+  "hahmlet": {
+   "name": "Hahmlet", "used_in": "A (recommended) and C: Korean", "license": "OFL-1.1", "licence_file": "licenses/OFL-Hahmlet.txt",
+   "files": {"Hahmlet[wght].ttf": "892bffe530255770a7435226154a02f519055ff6bedf64254f37f21d15a59279"}
+  },
+  "marcellus": {
+   "name": "Marcellus", "used_in": "B: Latin", "license": "OFL-1.1 (Reserved Font Name: Marcellus)", "licence_file": "licenses/OFL-Marcellus.txt",
+   "files": {"Marcellus-Regular.ttf": "1cf0cd10b17d35e852729962cc1ffaffed94514895972458345e2df34abb2f81"}
+  },
+  "notoserifkr": {
+   "name": "Noto Serif KR", "used_in": "B: Korean", "license": "OFL-1.1", "licence_file": "licenses/OFL-NotoSerifKR.txt",
+   "files": {"NotoSerifKR[wght].ttf": "11f8d5de6f1b79195efba3828aaa2ec95c1178f5ae976fb23c8d53250a9938f3"}
+  },
+  "notoserifdisplay": {
+   "name": "Noto Serif Display", "used_in": "C: Latin", "license": "OFL-1.1", "licence_file": "licenses/OFL-NotoSerifDisplay.txt",
+   "files": {"NotoSerifDisplay[wdth,wght].ttf": "4b661adcf6a5d38bf5befdc4d976e8a7238a4aeb57e62c1c1a67775380a09df9"}
+  }
+ }
+}
