@@ -200,6 +200,26 @@ async function loadIds() {
     await page.context().close();
   });
 
+  // 12. search: everyday words, guide shortcuts, and no silent cut-off of long result lists
+  blocks.push(async () => {
+    const page = await newPage();
+    const r = await page.goto(BASE + '#/search').then(() => page.evaluate(async () => {
+      const e = await import(new URL('js/engine.js', location.href).href);
+      const s = (q) => e.search(q);
+      return {
+        dead: ['파란 가방', '검정', '청바지', '운동화', '빨간 구두', '결혼식', '목도리', '자켓', '접시', '만년필'].filter((q) => !s(q).products.length),
+        hub: s('트렌치').hubs.map((h) => h.href),
+        black: s('블랙').products.length,
+        cho: s('ㅅㄴ').hubs.length,
+      };
+    }));
+    ok(r.dead.length === 0, 'everyday words find items', r.dead.join(', '));
+    ok(r.hub.includes('#/type/trench'), 'search links to the matching guide', r.hub.join(' '));
+    ok(r.black > 60, 'long result lists are not cut at 60', String(r.black));
+    ok(r.cho === 0, 'initial-consonant search shows no unrelated shortcuts');
+    await page.context().close();
+  });
+
   await Promise.all(blocks.map((b) => b()));
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exitCode = fail || errors.length ? 1 : 0;

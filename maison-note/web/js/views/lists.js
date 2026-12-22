@@ -10,7 +10,7 @@ import notFound from './notfound.js';
 export const themeRow = (th, week) => {
   const items = themeProducts(th);
   if (!items.length) return '';
-  return `<a class="trow" href="#/t/${th.id}"><div><div class="k">${esc(th.ko)}${week ? ' <span class="kicker">이번 주</span>' : ''}</div><div class="d">${esc(th.desc)}</div></div><div class="thumbs">${heroPicks(items, 2).filter(hasPhoto).map((p) => pImg(p, '', { sizes: '56px' })).join('')}</div></a>`;
+  return `<a class="trow" href="#/t/${th.id}"><div><div class="k">${esc(th.ko)}${week ? ' <span class="kicker">이번 주</span>' : ''}</div><div class="d">${esc(th.desc)}</div></div><div class="thumbs">${heroPicks(showcase(items, 6, { seed: th.id, photo: 40 }), 2).filter(hasPhoto).map((p) => pImg(p, '', { sizes: '56px' })).join('')}</div></a>`;
 };
 
 export function themes() {

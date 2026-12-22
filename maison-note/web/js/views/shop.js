@@ -57,7 +57,7 @@ function dimOptions(d, k, fc, find = '') {
   } else if (dim.byCat || opts.length > 12) opts = opts.filter((o) => sel.includes(o.id) || (counts.get(o.id) || 0) > 0);
   const row = (o) => {
     const on = sel.includes(o.id); const n = counts.get(o.id) ?? 0; const dis = !on && n === 0;
-    const sw = k === 'cl' ? `<i class="sw" style="${o.hex === 'multi' ? 'background:conic-gradient(#A3262A,#C9A764,#41594A,#2F3D56,#E3C1B9,#A3262A)' : `background:${o.hex}`}"></i>` : '';
+    const sw = k === 'cl' ? `<i class="swd" style="${o.hex === 'multi' ? 'background:conic-gradient(#A3262A,#C9A764,#41594A,#2F3D56,#E3C1B9,#A3262A)' : `background:${o.hex}`}"></i>` : '';
     return `<button class="fopt ${on ? 'on' : ''}" data-k="${k}" data-v="${esc(o.id)}" aria-pressed="${on}" ${dis ? 'disabled' : ''}><span class="t">${sw}${esc(o.label)}${o.sub ? `<small>${esc(o.sub)}</small>` : o.hint ? `<small>${esc(o.hint)}</small>` : ''}</span><span class="n">${n}</span>${on ? icon('check') : ''}</button>`;
   };
   return `${HINT[k] ? `<p class="hint">${HINT[k]}</p>` : ''}${opts.map(row).join('') || '<p class="hint">지금 조건에서는 고를 수 있는 항목이 없어요.</p>'}`;

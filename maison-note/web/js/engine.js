@@ -191,8 +191,8 @@ export const editorScore = (p) => p.es + (hasPhoto(p) ? 5 : 0);
  * A varied pick for rails: best first, but at most `perBrand` per brand and `perCat` per
  * category, so one house never fills a row. Items with a photo are preferred.
  */
-export function showcase(list, n = 10, { perBrand = 1, perCat = 99, photo = 10, seed = '' } = {}) {
-  const rank = list.map((p) => ({ p, s: p.es + (hasPhoto(p) ? photo : 0) + (seed ? (hash32(`${seed}:${p.id}`) % 700) / 100 : 0) })).sort((x, y) => y.s - x.s);
+export function showcase(list, n = 10, { perBrand = 1, perCat = 99, photo = 10, seed = '', fit = null } = {}) {
+  const rank = list.map((p) => ({ p, s: p.es + (hasPhoto(p) ? photo : 0) + (seed ? (hash32(`${seed}:${p.id}`) % 1000) / 100 : 0) + (fit ? fit(p) : 0) })).sort((x, y) => y.s - x.s);
   const out = []; const nb = new Map(); const nc = new Map(); const rest = [];
   for (const { p } of rank) {
     if (out.length >= n) break;
@@ -331,18 +331,44 @@ function textScore(p, toks) {
   let s = 0;
   for (const t of toks) {
     if (isCho(t)) { if (h.cho.includes(t)) s += 2; else return 0; continue; }
-    const hit = isShort(t)
-      ? (h.nameW.some((w) => w.startsWith(t)) ? 5 : 0) + (h.brandW.some((w) => w.startsWith(t)) ? 4 : 0)
-      : (h.name.includes(t) ? 5 : 0) + (h.brand.includes(t) ? 4 : 0) + (h.tags.includes(t) ? 1 : 0);
+    const one = (x) => (isShort(x)
+      ? (h.nameW.some((w) => w.startsWith(x)) ? 5 : 0) + (h.brandW.some((w) => w.startsWith(x)) ? 4 : 0)
+      : (h.name.includes(x) ? 5 : 0) + (h.brand.includes(x) ? 4 : 0) + (h.tags.includes(x) ? 1 : 0));
+    const hit = Math.max(...alts(t).map(one));
     if (!hit) return 0;
     s += hit;
   }
   return s;
 }
 
-export function search(q, limit = 60) {
+/** Everyday words -> the words the catalogue uses. Keys and values are compared after norm(). */
+const SYN = new Map(Object.entries({
+  검정: ['블랙'], 검은: ['블랙'], 까만: ['블랙'], 흰: ['화이트'], 흰색: ['화이트'], 하얀: ['화이트'], 하양: ['화이트'], 빨간: ['레드'], 빨강: ['레드'], 파란: ['블루'], 파랑: ['블루'], 남색: ['네이비'], 하늘색: ['스카이블루'],
+  노란: ['옐로'], 노랑: ['옐로'], 초록: ['그린'], 녹색: ['그린'], 분홍: ['핑크'], 보라: ['퍼플'], 갈색: ['브라운'], 밤색: ['브라운'], 회색: ['그레이'], 주황: ['오렌지'], 금색: ['골드'], 은색: ['실버'], 와인색: ['버건디'],
+  자켓: ['재킷'], 가죽자켓: ['가죽재킷'], 청바지: ['데님팬츠'], 청자켓: ['데님재킷'], 바지: ['팬츠'], 치마: ['스커트'], 양복: ['수트'], 정장: ['수트'], 드레스: ['원피스', '드레스'], 운동화: ['스니커즈'], 구두: ['로퍼', '펌프스', '더비', '옥스퍼드'], 하이힐: ['펌프스'], 단화: ['플랫'],
+  목도리: ['머플러'], 명함지갑: ['카드지갑'], 카드홀더: ['카드지갑'], 귀고리: ['귀걸이'], 결혼반지: ['웨딩'], 결혼: ['웨딩'], 결혼식: ['하객', '웨딩'], 백팩: ['백팩'], 에코백: ['토트'], 미니백: ['미니백'], 크로스백: ['크로스'], 향수: ['향수'], 만년필: ['필기구'], 펜: ['필기구'],
+  그릇: ['테이블웨어'], 접시: ['테이블웨어'], 캐리어: ['캐리어'], 여자: ['여성'], 남자: ['남성'], 대학생: ['캠퍼스'], 직장인: ['출근'], 회사: ['출근'], 엄마: ['부모님'], 아빠: ['부모님'],
+}).map(([k, v]) => [norm(k), v.map(norm)]));
+const alts = (t) => [...new Set([t, ...(SYN.get(t) || [])])];
+
+/** Guide screens whose name matches the words: types, moods, ages, occasions, materials, patterns, trends, themes. */
+const HUBS = [
+  ...TAX.cat.flatMap((c) => c.subs.map((x) => ({ href: `#/type/${x.id}`, label: x.label, kind: c.label }))),
+  ...[['age', '나이대'], ['mood', '무드'], ['occasion', '상황'], ['material', '소재'], ['pattern', '패턴']].flatMap(([k, kind]) => TAX[k].map((x) => ({ href: `#/g/${k}/${x.id}`, label: x.label, kind }))),
+  ...TREND.trends.map((x) => ({ href: `#/trend/${x.id}`, label: x.k, kind: '트렌드' })),
+  ...THEMES.map((x) => ({ href: `#/t/${x.id}`, label: x.ko, kind: '테마' })),
+].map((h) => ({ ...h, key: norm(h.label) }));
+function hubsFor(toks) {
+  const raw = toks.join('');
+  if (raw.length < 2 || toks.some(isCho)) return [];
+  const list = alts(raw);
+  return HUBS.filter((h) => list.some((t) => h.key.includes(t) || (h.key.length > 1 && t.includes(h.key))))
+    .sort((x, y) => Number(list.includes(y.key)) - Number(list.includes(x.key)) || x.label.length - y.label.length).slice(0, 8);
+}
+
+export function search(q, limit = Infinity) {
   const toks = tokens(q);
-  if (!toks.length) return { brands: [], products: [] };
+  if (!toks.length) return { brands: [], products: [], hubs: [] };
   const brands = BRANDS.map((b) => {
     const names = [b.n, b.k, ...(b.alias || [])];
     const nm = norm(names.join(' '));
@@ -354,5 +380,5 @@ export function search(q, limit = 60) {
   }).filter(Boolean).sort((x, y) => y.s - x.s || collEn.compare(x.b.n, y.b.n)).map((x) => x.b);
   const products = PRODUCTS.map((p) => ({ p, s: textScore(p, toks) })).filter((x) => x.s > 0)
     .sort((x, y) => y.s - x.s || y.p.es - x.p.es).slice(0, limit).map((x) => x.p);
-  return { brands, products };
+  return { brands, products, hubs: hubsFor(toks) };
 }

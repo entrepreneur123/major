@@ -16,7 +16,7 @@ const VIEWS = new Set([...TAX.cat.map((c) => c.id), ...EXTRA.map(([id]) => id)])
 
 const n = (m, id) => m.get(id) || 0;
 const row = (href, text, count, sub = '') => `<a class="crow" href="${href}"><span class="t">${esc(text)}${sub ? `<small>${esc(sub)}</small>` : ''}</span><span class="n">${count}</span></a>`;
-const swatch = (o) => `<i class="sw" style="${o.hex === 'multi' ? 'background:conic-gradient(#A3262A,#C9A764,#41594A,#2F3D56,#E3C1B9,#A3262A)' : `background:${o.hex}`}"></i>`;
+const swatch = (o) => `<i class="swd" style="${o.hex === 'multi' ? 'background:conic-gradient(#A3262A,#C9A764,#41594A,#2F3D56,#E3C1B9,#A3262A)' : `background:${o.hex}`}"></i>`;
 const block = (title, body) => `<section class="cblock"><h3>${esc(title)}</h3>${body}</section>`;
 
 function pane(v) {

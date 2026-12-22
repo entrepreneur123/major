@@ -9,7 +9,7 @@ The shell was adapted from this repository's `android/` (Jigsaw Joy) shell. The 
 | | |
 |---|---|
 | applicationId | `com.maisonnote.app` (placeholder: confirm the name and trademark before Play) |
-| version | `versionCode 1`, `versionName 0.1.0-proto` |
+| version | `versionCode 2`, `versionName 0.2.0-proto` |
 | minSdk / targetSdk / compileSdk | 24 / 36 / 37 |
 | Toolchain | AGP 9.5.3 (built-in Kotlin), Gradle 9.6.1 (wrapper), JDK 17+, build-tools 37.0.0 |
 | Dependencies | `androidx.core:core-ktx` 1.20.0, `androidx.activity:activity-ktx` 1.13.1, `androidx.webkit:webkit` 1.18.0, `androidx.core:core-splashscreen` 1.2.0 |

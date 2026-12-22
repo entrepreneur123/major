@@ -16,10 +16,11 @@ function results(q) {
       <p class="meta" style="margin:12px 0 0">브랜드·제품 이름(한글·영문·초성), 상황, 무드, 나이대, 소재로 찾을 수 있어요.</p></section>`;
   }
   const r = search(q);
-  if (!r.brands.length && !r.products.length) {
+  if (!r.brands.length && !r.products.length && !r.hubs.length) {
     return empty(`‘${esc(q)}’에 맞는 결과가 없어요.<br>철자를 확인하거나 다른 말로 찾아보세요.`);
   }
-  return `${r.brands.length ? `<section class="sblock"><div class="sec-head"><h2 class="h2 sm">브랜드 <span class="meta">${r.brands.length}</span></h2></div>
+  return `${r.hubs.length ? `<section class="sblock"><div class="sec-head"><h2 class="h2 sm">바로가기</h2></div><div class="chips wrap">${r.hubs.map((h) => `<a class="chip" href="${h.href}">${esc(h.label)} <span class="n">${esc(h.kind)}</span></a>`).join('')}</div></section>` : ''}
+  ${r.brands.length ? `<section class="sblock"><div class="sec-head"><h2 class="h2 sm">브랜드 <span class="meta">${r.brands.length}</span></h2></div>
     <div class="blist" style="margin:0">${r.brands.map((b) => `<a class="brow" href="#/b/${b.id}"><div class="nm">${bMark(b, 'list')}<span class="ko">${esc(b.k)}</span></div><div class="r">${icon('right')}</div></a>`).join('')}</div></section>` : ''}
   ${r.products.length ? `<section class="sblock flush"><div class="sec-head" style="padding:0 var(--gutter)"><h2 class="h2 sm">상품 <span class="meta">${r.products.length}</span></h2><a class="more" href="#/shop?q=${encodeURIComponent(q)}">필터로 보기 ${icon('right')}</a></div>
     ${grid(r.products)}</section>` : ''}`;

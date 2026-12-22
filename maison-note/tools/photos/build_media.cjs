@@ -21,6 +21,7 @@ function photos() {
   const out = {};
   const problems = [];
   // photo-notes.json: { "<id>": "<Korean note>" } where the photo shows another version of the item
+  // (newer records carry the note themselves as note_ko)
   const NOTES = fs.existsSync(path.join(__dirname, 'photo-notes.json')) ? JSON.parse(fs.readFileSync(path.join(__dirname, 'photo-notes.json'), 'utf8')) : {};
   const groups = fs.readdirSync(__dirname).filter((f) => /^credits-[a-z0-9]+\.json$/.test(f) && f !== 'credits-logos.json').sort();
   for (const g of groups) {
@@ -40,7 +41,7 @@ function photos() {
         s: https(r.page),
         ch: CHANGES[r.mode] || '크롭',
         ...(met ? { met: 1 } : {}),
-        ...(NOTES[r.id] ? { n: clean(NOTES[r.id], 90) } : {}),
+        ...(NOTES[r.id] || r.note_ko ? { n: clean(NOTES[r.id] || r.note_ko, 90) } : {}),
       };
     }
   }

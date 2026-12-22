@@ -1,5 +1,5 @@
 // One brand: who they are, stats, and their items by category.
-import { PRODUCTS, TAX } from '../data.js';
+import { PRODUCTS, TAX, hasPhoto } from '../data.js';
 import { BRAND, SUB, eraOf, label, editorScore, bandOf, itemsOf } from '../engine.js';
 import { TREND } from '../editorial.js';
 import { topbar, searchBtn, autoGrid, footer, bMark, secHead, pImg } from '../comp.js';
@@ -41,7 +41,7 @@ ${topbar({ back: true, title: b.n, titleHtml: `<span class="sr-only">${esc(b.n)}
     <div><dt>입문 추천</dt><dd>${entry ? `<a href="#/p/${entry.id}">${esc(entry.k)}</a>` : '–'}</dd></div>
   </dl>
 </header>
-${b.sig?.length ? `<section class="section">${secHead('이 브랜드에서 유명한 것')}<div class="fame">${b.sig.map((x) => { const it = itemsOf(b.id, x.s)[0]; return `<a href="#/type/${x.s}"><div class="fx"><span class="kicker">${esc(SUB.get(x.s)?.label ?? '')}</span><b>${esc(x.t)}</b><p>${esc(x.d)}</p></div>${it ? pImg(it, 'th', { sizes: '56px' }) : icon('right')}</a>`; }).join('')}</div></section>` : ''}
+${b.sig?.length ? `<section class="section">${secHead('이 브랜드에서 유명한 것')}<div class="fame">${b.sig.map((x) => { const it = itemsOf(b.id, x.s).find(hasPhoto); return `<a href="#/type/${x.s}"><div class="fx"><span class="kicker">${esc(SUB.get(x.s)?.label ?? '')}</span><b>${esc(x.t)}</b><p>${esc(x.d)}</p></div>${it ? pImg(it, 'th', { sizes: '56px' }) : icon('right')}</a>`; }).join('')}</div></section>` : ''}
 ${b.first ? `<section class="section" style="padding-top:22px"><div class="aside"><b>첫 구매라면</b><p>${esc(b.first)}</p></div></section>` : ''}
 ${b.tier || b.web || b.cd ? `<section class="section" style="padding-top:26px">${secHead('브랜드 정보')}<dl class="facts" style="margin:0">
   ${row('무드', (b.m || []).map((x) => `<a href="#/g/mood/${x}">${esc(label('mood', x))}</a>`).join(''))}

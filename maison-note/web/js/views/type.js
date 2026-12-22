@@ -1,5 +1,5 @@
 // One garment/product type: what it is, which brands are known for it, what it costs, how to choose.
-import { PRODUCTS, TAX } from '../data.js';
+import { PRODUCTS, TAX, hasPhoto } from '../data.js';
 import { SUB, CAT, FAME, BRAND, itemsOf, sortProducts, bandOf, showcase } from '../engine.js';
 import { GUIDES, TREND } from '../editorial.js';
 import { topbar, searchBtn, secHead, grid, rail, footer, empty, bMark, pImg } from '../comp.js';
@@ -19,7 +19,7 @@ export function bandChart(items, linkBase) {
 
 export function fameRows(list, sid) {
   return `<div class="fame">${list.map(({ b, t, d }) => {
-    const it = itemsOf(b.id, sid)[0];
+    const it = itemsOf(b.id, sid).find(hasPhoto); // no logo tile here: the logo is already on the row
     return `<a href="#/b/${b.id}"><div class="fm">${bMark(b, 'list')}</div><div class="fx"><b>${esc(t)}</b><p>${esc(d)}</p></div>${it ? pImg(it, 'th', { sizes: '56px' }) : icon('right')}</a>`;
   }).join('')}</div>`;
 }

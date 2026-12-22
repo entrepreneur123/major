@@ -10,7 +10,7 @@
 //   <group>.patches.jsonl   { "id": "<existing product id>", "patch": { field: value } }
 //   base.*.jsonl            the first catalogue (migrated)
 //   guides.json, trends.json  copy for the guide and trend screens (sources inside)
-//   drop.json               { "products": {id: reason}, "brands": {id: reason} } removed after review
+//   drop[-<name>].json      { "products": {id: reason}, "brands": {id: reason} } removed after review
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -34,7 +34,11 @@ const DOMAIN_NO = /(pinterest|aliexpress|dhgate|taobao|replica|reddit\.com|faceb
 async function main() {
   const { TAX } = await import(`file://${path.join(ROOT, 'web/js/tax.js')}`);
   const roster = JSON.parse(fs.readFileSync(path.join(DIR, 'roster.json'), 'utf8'));
-  const drop = fs.existsSync(path.join(DIR, 'drop.json')) ? JSON.parse(fs.readFileSync(path.join(DIR, 'drop.json'), 'utf8')) : { products: {}, brands: {} };
+  const drop = { products: {}, brands: {} };
+  for (const f of fs.readdirSync(DIR).filter((x) => /^drop(-[a-z0-9]+)?\.json$/.test(x)).sort()) {
+    const d = JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8'));
+    Object.assign(drop.products, d.products || {}); Object.assign(drop.brands, d.brands || {});
+  }
   const rosterIds = new Set(Object.values(roster).flatMap((g) => g.brands.map((b) => b.replace(/^\*/, '').split('|')[0])));
   const set = (k) => new Set(TAX[k].map((x) => x.id));
   const V = Object.fromEntries(Object.keys(TAX).map((k) => [k, set(k)]));

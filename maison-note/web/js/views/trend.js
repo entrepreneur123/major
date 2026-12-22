@@ -47,7 +47,7 @@ export function trends(ctx) {
     if (k && !kinds.includes(k)) k = '';
     const list = TREND.trends.filter((t) => !k || t.kind === k);
     return `<div class="chips tchips">${[['', '전체'], ...kinds.map((x) => [x, KINDS[x]])].map(([id, l]) => `<button class="chip ${k === id ? 'on' : ''}" data-k="${id}" aria-pressed="${k === id}">${esc(l)}</button>`).join('')}</div>
-      <div class="tgrid pad">${list.map((t) => { const items = trendItems(t); const pics = heroPicks(showcase(items, 6, { perBrand: 1, photo: 40 }), 3).filter(hasPhoto);
+      <div class="tgrid pad">${list.map((t) => { const items = trendItems(t); const pics = heroPicks(showcase(items, 6, { perBrand: 1, photo: 40, seed: t.id }), 3).filter(hasPhoto);
     return `<a class="tcard" href="#/trend/${t.id}">${pics.length ? `<div class="tp n${pics.length}">${pics.map((p) => pImg(p, '', { sizes: '30vw' })).join('')}</div>` : ''}<div class="tx"><span class="kicker">${esc(KINDS[t.kind] || '')}${t.status ? ` · ${esc(t.status)}` : ''}</span><b>${esc(t.k)}</b><p>${esc(t.d)}</p><span class="src">상품 ${items.length} · 출처 ${t.src.length}</span></div></a>`; }).join('')}</div>`;
   };
   const tabs = () => `<div class="seg" role="tablist" aria-label="트렌드">${TABS.filter(([id]) => ({ trend: TREND.trends, hot: TREND.hot, news: TREND.news, korea: TREND.korea, report: TREND.reports })[id].length).map(([id, l]) => `<button role="tab" data-tv="${id}" class="${v === id ? 'on' : ''}" aria-selected="${v === id}">${l}</button>`).join('')}</div>`;
@@ -71,7 +71,7 @@ export function trend(ctx) {
   const t = TREND.trends.find((x) => x.id === ctx.params[0]);
   if (!t) return notFound(ctx);
   const items = trendItems(t);
-  const pics = heroPicks(showcase(items, 8, { perBrand: 1, photo: 40 }), 3).filter(hasPhoto);
+  const pics = heroPicks(showcase(items, 8, { perBrand: 1, photo: 40, seed: t.id }), 3).filter(hasPhoto);
   const brands = (t.brands || []).map((id) => BRAND.get(id)).filter(Boolean);
   const link = `#/shop?${serializeFilter(filterFrom({ tr: [t.id] }))}`;
   const more = TREND.trends.filter((x) => x.id !== t.id && x.kind === t.kind).slice(0, 5);
