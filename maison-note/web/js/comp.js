@@ -55,9 +55,9 @@ export function watchPictures(root = document) {
   root.addEventListener('load', (e) => {
     const m = e.target; if (m.dataset?.off === undefined) return;
     const box = m.parentElement;
-    // A picture of nearly the same shape as its frame fills it; others are shown whole on the product page.
-    const r = (m.naturalWidth / m.naturalHeight) / (box.clientWidth / box.clientHeight || 1);
-    if (r > 0.86 && r < 1.16) box.classList.add('fill');
+    // On the product page a brand's picture is never cut: its frame takes the picture's own shape when that is close to it.
+    const r = m.naturalWidth / m.naturalHeight;
+    if (box.classList.contains('pl-hero') && !box.closest('.many') && r > 0.69 && r < 0.93) box.style.aspectRatio = String(r);
     box.classList.add('ok');
   }, true);
   root.addEventListener('error', (e) => {

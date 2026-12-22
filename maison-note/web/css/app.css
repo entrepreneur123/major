@@ -421,8 +421,7 @@ html.locked .totop { visibility: hidden; }
 .pdp-stage .pl { border-radius: 0; }
 .pdp-stage .pl-hero { aspect-ratio: 4 / 5; }
 .pdp-stage.none .pl-hero { aspect-ratio: 16 / 9; } /* no picture: the logo needs less room */
-.pdp-stage .pl-hero.off > img { object-fit: contain; } /* a brand's picture is shown whole */
-.pdp-stage .pl-hero.off.fill:not(.fit) > img { object-fit: cover; } /* nearly the frame's shape: no strips above and below */
+.pdp-stage .pl-hero.off > img { object-fit: contain; } /* a brand's picture is shown whole, never cut */
 .pdp-stage .pl-hero.cut > img { object-fit: contain; }
 .gtrack { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
 .gtrack::-webkit-scrollbar, .gthumbs::-webkit-scrollbar { display: none; }
