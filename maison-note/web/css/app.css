@@ -201,6 +201,16 @@ html.locked .totop { visibility: hidden; }
 .lrow .n { font-size: 14px; line-height: 1.45; color: var(--ink-2); margin-top: 2px; }
 .lrow .price { font-size: 14px; margin-top: 3px; }
 .lrow .wish { top: 50%; bottom: auto; margin-top: -22px; right: -10px; }
+.tlist { margin: 0 var(--gutter); border-top: 1px solid var(--line); }
+.grid + .tlist, .grow + .tlist { margin-top: 28px; }
+.xrow { position: relative; border-bottom: 1px solid var(--line); }
+.xrow > a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: center; min-height: 64px; padding: 12px 36px 12px 0; }
+.xrow .n { font-size: 14.5px; line-height: 1.4; font-weight: 500; color: var(--ink); }
+.xrow .ty { margin-top: 2px; font-size: 12.5px; line-height: 1.45; color: var(--ink-3); }
+.xrow .price { font-size: 13.5px; text-align: right; max-width: 46vw; }
+.xrow .price i { display: block; margin: 1px 0 0; }
+.xrow .wish { top: 50%; bottom: auto; margin-top: -22px; right: -12px; }
+.xrow .wish .icon { width: 18px; height: 18px; }
 .grow { height: 60px; }
 .allp { margin: 28px var(--gutter) 0; }
 .allp .btn { width: 100%; }
@@ -410,6 +420,7 @@ html.locked .totop { visibility: hidden; }
 .pdp-stage { position: relative; min-width: 0; }
 .pdp-stage .pl { border-radius: 0; }
 .pdp-stage .pl-hero { aspect-ratio: 4 / 5; }
+.pdp-stage.none .pl-hero { aspect-ratio: 16 / 9; } /* no picture: the logo needs less room */
 .pdp-stage .pl-hero.off > img { object-fit: contain; } /* a brand's picture is shown whole, never cut */
 .pdp-stage .pl-hero.cut > img { object-fit: contain; }
 .gtrack { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }

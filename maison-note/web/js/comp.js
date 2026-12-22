@@ -1,7 +1,7 @@
 // Shared view components (HTML strings). All data strings pass through esc().
 import { icon } from './icons.js';
 import { esc, won } from './ui.js';
-import { BRAND, CAT, SUB, STRONG, bandOf, endWord } from './engine.js';
+import { BRAND, CAT, SUB, STRONG, bandOf, endWord, label } from './engine.js';
 import { isWished, wishCount } from './store.js';
 import { TAX, OFFICIAL, OFF_MORE, ownPhoto, hasPhoto } from './data.js';
 import { PHOTOS, LOGOS, MORE, LOOKS } from './media.js';
@@ -91,7 +91,7 @@ export const logoTile = (b, cls = '') => `<span class="pl pl-thumb ${cls}" aria-
 export const allShots = (p) => [...shots(p), ...officialShots(p)];
 export function gallery(p, over = '') {
   const list = allShots(p);
-  if (list.length < 2) return `<div class="pdp-stage">${pImg(p, '', { hero: true })}${over}</div>`;
+  if (list.length < 2) return `<div class="pdp-stage${list.length ? '' : ' none'}">${pImg(p, '', { hero: true })}${over}</div>`;
   const alt = (c, i) => `${altOf(p)} ${i + 1}/${list.length}${c.v ? `, ${c.v}` : ''}`;
   const pic = (c, i, t) => (c.u && !c.k ? offPic(c, p, t, '', { alt: t === 'hero' ? alt(c, i) : '', lazy: i > 0 || t !== 'hero' })
     : `<span class="pl pl-${t} ${(c.ch || '').includes('배경 제거') ? 'cut' : 'full'}"><img src="img/p/${c.k}${t === 'hero' ? '' : '@s'}.webp" alt="${t === 'hero' ? esc(alt(c, i)) : ''}" width="300" height="360" ${i || t !== 'hero' ? 'loading="lazy"' : 'fetchpriority="high"'} decoding="async"></span>`);
@@ -194,6 +194,13 @@ export function card(p, { rank, note = '', wish = true, own = false } = {}) {
 export function listRow(p) {
   return `<div class="lrow"><a href="#/p/${esc(p.id)}">${pImg(p, '', { sizes: '84px', tile: 'thumb' })}<div class="li"><div class="b">${esc(BRAND.get(p.b).k)}</div><div class="n">${esc(p.k)}</div><div class="price">${priceHTML(p)}</div></div></a>${wishBtn(p)}</div>`;
 }
+/** The filter's "가죽(기타)" is simply leather on an item. */
+export const materialName = (x) => label('material', x).replace(/\((기타|도금)\)$/, '');
+/** One line of text for an item without a picture: a column of equal logos would say nothing. */
+export function textRow(p) {
+  const mt = (p.mt || []).slice(0, 2).map(materialName).join(', ');
+  return `<div class="xrow"><a href="#/p/${esc(p.id)}"><div class="li"><div class="n">${esc(p.k)}</div><div class="ty">${esc([SUB.get(p.s)?.label, mt].filter(Boolean).join(' · '))}</div>${dots(p)}</div><div class="price">${priceHTML(p)}</div></a>${wishBtn(p)}</div>`;
+}
 
 // ------------------------------------------------------------------ long lists
 // A grid shows PAGE items and adds more as the reader nears its end. Lists are kept here by key;
@@ -202,8 +209,8 @@ const PAGE = 24;
 const LISTS = new Map();
 let listSeq = 0;
 function paged(list, mode) {
-  const draw = mode === 'list' ? listRow : mode === 'own' ? (p) => card(p, { own: true }) : card;
-  const wrap = mode === 'list' ? 'llist' : 'grid';
+  const draw = mode === 'list' ? listRow : mode === 'text' ? textRow : mode === 'own' ? (p) => card(p, { own: true }) : card;
+  const wrap = { list: 'llist', text: 'tlist' }[mode] || 'grid';
   const first = `<div class="${wrap}">${list.slice(0, PAGE).map((p) => draw(p)).join('')}</div>`;
   if (list.length <= PAGE) return first;
   const key = String(++listSeq);
@@ -212,6 +219,11 @@ function paged(list, mode) {
   return `${first}<div class="grow" data-grow="${key}" aria-hidden="true"></div>`;
 }
 export const grid = (list, mode = 'grid') => paged(list, mode);
+/** A brand's own items: those with a picture as cards, the others as lines of text below them. */
+export function ownGrid(list) {
+  const pics = list.filter(hasPhoto); const plain = list.filter((p) => !hasPhoto(p));
+  return `${pics.length ? grid(pics, 'own') : ''}${plain.length ? grid(plain, 'text') : ''}`;
+}
 /** The first items of a long list and a way to all of them, so that what follows the list stays within reach. */
 export const gridTop = (list, href, n = 24) => grid(list.slice(0, n)) + (list.length > n ? `<p class="allp"><a class="btn ghost" href="${href}">${list.length.toLocaleString('ko-KR')}개 모두 보기</a></p>` : '');
 /** Adds one page to the list that the marker belongs to. */

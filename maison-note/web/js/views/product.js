@@ -3,7 +3,7 @@
 import { PRODUCTS, TAX, CHECKED, VOICES, hasPhoto } from '../data.js';
 import { PROD, BRAND, BY_ID, CAT, SUB, label, eraOf, editorScore, valsOf, optLabel, gradeOf, availOf, endWord, yearsOf } from '../engine.js';
 import { TREND, GUIDES } from '../editorial.js';
-import { topbar, wishBtn, searchBtn, photoNote, creditList, allShots, abroad, gallery, mountGallery, rail, secHead, priceText, footer, oldPrice, looksOf, lookRow, WEAR, fold } from '../comp.js';
+import { topbar, wishBtn, searchBtn, photoNote, creditList, allShots, abroad, gallery, mountGallery, rail, secHead, priceText, footer, oldPrice, looksOf, lookRow, WEAR, fold, materialName } from '../comp.js';
 import { gradePanel } from '../grade.js';
 import { similar, cheaper } from '../similar.js';
 import { itemLinks, isOfficial, unread, noLink, AFF_TEXT } from '../links.js';
@@ -33,7 +33,7 @@ function facts(p, b) {
     ['시즌', link('se', p.se, label('season', p.se))],
     ['컬러', (p.cl || []).map((x) => link('cl', x, label('color', x))).join('')],
     ['패턴', p.pt && p.pt !== 'solid' ? guideLink('pattern', p.pt, label('pattern', p.pt)) : ''],
-    ['소재', `${(p.mt || []).map((x) => guideLink('material', x, label('material', x))).join('')}${p.spec['소재'] && !(p.mt || []).some((x) => label('material', x) === p.spec['소재']) ? `<span>${esc(p.spec['소재'])}</span>` : ''}`],
+    ['소재', `${(p.mt || []).map((x) => guideLink('material', x, materialName(x))).join('')}${p.spec['소재'] && !(p.mt || []).some((x) => label('material', x) === p.spec['소재']) ? `<span>${esc(p.spec['소재'])}</span>` : ''}`],
     ...Object.entries(p.spec).filter(([k]) => k !== '소재').map(([k, v]) => [k, esc(v)]),
     ['처음 나온 해', p.y ? `<a href="#/shop?de=${valsOf(p).de[0]}&sort=year">${p.y}년</a>` : ''],
     ['브랜드', `${link('co', b.co, label('country', b.co))}${b.y ? `<span>${b.y}년 설립</span>` : ''}${eraOf(b) ? link('er', eraOf(b), label('era', eraOf(b))) : ''}`],
@@ -51,9 +51,9 @@ function keyFacts(p, b) {
   const has = (k) => rows.some(([x]) => x === k);
   const add = (k, v) => { if (v && !has(k) && rows.length < 8) rows.push([k, v]); };
   add('종류', SUB.get(p.s)?.label);
-  if (!has('소재') && !has('겉감') && !has('갑피')) add('소재', (p.mt || []).map((x) => label('material', x)).join(', '));
+  if (!has('소재') && !has('겉감') && !has('갑피')) add('소재', (p.mt || []).map((x) => materialName(x)).join(', '));
   if (!has('크기') && !has('사이즈') && !has('케이스') && !has('굽') && !has('핏')) add(TAX.detailName.find((d) => d.id === p.c)?.label || '크기', p.z ? label('detail', p.z) : '');
-  add('처음 나온 해', p.y ? `${p.y}년` : '');
+  if (![...rows].some(([k]) => /출시|연도|나온 해/.test(k))) add('처음 나온 해', p.y ? `${p.y}년` : '');
   add('성별', p.g.map((g) => label('gender', g)).join(', '));
   add('브랜드 국가', b.co ? label('country', b.co) : '');
   add('시즌', label('season', p.se));
@@ -68,7 +68,7 @@ function colours(p) {
   for (const { id, label: l } of TAX.color) if (!list.some(([, f]) => f === id) && pics.some((v) => shows(v, id))) list.push([l.split('·')[0], id]); // colours our own photos show
   if (!list.length) return '';
   const at = (k, f) => pics.findIndex((v, i) => i && (v.includes(k) || shows(v, f)));
-  return `<p class="cols-h">색상<b>${list.length}가지</b></p><ul class="cols" aria-label="색상">${list.map(([k, f]) => { const n = at(k, f); const in_ = `<i class="cd c-${f}" style="--c:${BY_ID.color.get(f)?.hex || '#fff'}"></i>${esc(k)}`; return `<li>${n > 0 ? `<button data-gi="${n}">${in_}</button>` : `<span>${in_}</span>`}</li>`; }).join('')}</ul>`;
+  return `<p class="cols-h">색상${list.length > 1 ? `<b>${list.length}가지</b>` : ''}</p><ul class="cols" aria-label="색상">${list.map(([k, f]) => { const n = at(k, f); const in_ = `<i class="cd c-${f}" style="--c:${BY_ID.color.get(f)?.hex || '#fff'}"></i>${esc(k)}`; return `<li>${n > 0 ? `<button data-gi="${n}">${in_}</button>` : `<span>${in_}</span>`}</li>`; }).join('')}</ul>`;
 }
 
 const KIND = { official: '공식', home: '공식', find: '검색', shop: '판매처', read: '자료' };

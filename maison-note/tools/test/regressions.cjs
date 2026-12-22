@@ -336,13 +336,13 @@ async function loadIds() {
   // 19. brand page: a tab chosen far down the page starts its list at the top, under the fixed bars; the address reopens it
   blocks.push(async () => {
     const page = await newPage();
-    await page.goto(BASE + '#/b/prada'); await page.waitForSelector('.bgrp .card');
+    await page.goto(BASE + '#/b/prada'); await page.waitForSelector('.bgrp .card, .bgrp .xrow');
     await page.evaluate(() => window.scrollTo(0, 2600)); await page.waitForTimeout(250);
     await page.click('[data-bc="clothing"]'); await page.waitForTimeout(300);
     const at = await page.evaluate(() => ({ top: Math.round(document.querySelector('[data-res]').getBoundingClientRect().top), bar: Math.round(document.querySelector('[data-tabs]').getBoundingClientRect().bottom), on: document.querySelector('[data-bc].on').textContent }));
     ok(Math.abs(at.top - at.bar) <= 2 && at.on.startsWith('의류'), 'a brand tab chosen far down starts at its first item', JSON.stringify(at));
-    await page.goto('about:blank'); await page.goto(BASE + '#/b/prada?c=clothing&s=nope'); await page.waitForSelector('.bgrp .card');
-    const n = await page.evaluate(() => [document.querySelectorAll('.bgrp .card').length, Number(document.querySelector('[data-bc="clothing"] .n').textContent)]);
+    await page.goto('about:blank'); await page.goto(BASE + '#/b/prada?c=clothing&s=nope'); await page.waitForSelector('.bgrp .card, .bgrp .xrow');
+    const n = await page.evaluate(() => [document.querySelectorAll('.bgrp .card, .bgrp .xrow').length, Number(document.querySelector('[data-bc="clothing"] .n').textContent)]);
     ok(n[0] === Math.min(24, n[1]), 'an unknown garment type in the address shows the whole category', n.join('/'));
     await page.context().close();
   });

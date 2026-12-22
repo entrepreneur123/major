@@ -161,7 +161,7 @@ async function loadIds() {
   await shot('07_brands');
   await go('#/b/hermes');
   check('brand page: level and short description', (await page.locator('.lvl .on').textContent()) === '하이엔드' && (await page.locator('.bhead .ln').textContent()).length > 5);
-  check('brand page opens on the items, by category', await page.locator('.bgrp').count() > 3 && await page.locator('.bgrp .card').count() > 20, (await page.locator('.bgrp h2').allTextContents()).join(' '));
+  check('brand page opens on the items, by category', await page.locator('.bgrp').count() > 3 && await page.locator('.bgrp .card, .bgrp .xrow').count() > 20, (await page.locator('.bgrp h2').allTextContents()).join(' '));
   await page.click('[data-bc="clothing"]'); await page.waitForTimeout(250);
   check('brand category tab', (await page.evaluate(() => location.hash)) === '#/b/hermes?c=clothing' && await page.locator('.card').count() > 0);
   await page.click('.bsub [data-bs]:nth-child(2)'); await page.waitForTimeout(250);

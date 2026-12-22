@@ -84,7 +84,7 @@ const PAGES = {
     <li>지금 버전은 광고를 위해 어떤 정보도 모으거나 보내지 않아요. 인터넷은 브랜드 공식 이미지를 불러올 때만 써요.</li></ul>
     <h3>지금 보이는 광고</h3>
     <p>아직 실제 광고주는 없어요. '광고 예시'라고 적힌 칸은 자리를 보여 주기 위한 견본이에요.</p>
-    ${adBanner('item')}
+    ${adBanner('home', true)}
     <p><button class="btn ghost block" data-pop>팝업 예시 보기</button></p>`],
   price: ['가격 표기 기준', `
     <p>${esc(PRICE_NOTE)}</p>

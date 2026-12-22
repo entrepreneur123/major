@@ -29,6 +29,8 @@ a:hover .name, .pw:hover b, .tcard:hover b, .minis a:hover b, .lines a:hover { t
 .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 16px; row-gap: 40px; }
 .rail { grid-auto-columns: calc((100% - 64px) / 5); gap: 16px; }
 .wall, .wall.sm { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+/* items without a picture */
+.tlist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 48px; }
 .blist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 48px; }
 .blist .alpha { grid-column: 1 / -1; }
 .hots, .news, .lines, .minis { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 48px; }

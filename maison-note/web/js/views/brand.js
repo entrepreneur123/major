@@ -3,7 +3,7 @@
 // State lives in the URL: ?c= category, ?s= garment type inside it.
 import { TAX } from '../data.js';
 import { BRAND, CAT, STRONG, itemsOf, label } from '../engine.js';
-import { topbar, searchBtn, grid, footer, bMark } from '../comp.js';
+import { topbar, searchBtn, ownGrid, footer, bMark } from '../comp.js';
 import { levelLine, rangeText } from '../grade.js';
 import { esc, haptic, keepFocus } from '../ui.js';
 import notFound from './notfound.js';
@@ -34,8 +34,8 @@ export default function brand(ctx) {
   };
   const body = () => {
     const find = `<div class="pad gend"><a class="btn ghost block" href="#/shop?br=${b.id}${cat ? `&c=${cat}` : ''}${sub ? `&s=${sub}` : ''}">필터로 찾기</a></div>`;
-    if (cat) return `${chips()}<div class="bgrp one">${grid(sub ? items.filter((p) => p.s === sub) : inCat(cat), 'own')}</div>${find}`;
-    return `${cats.map((c) => { const l = inCat(c.id).filter((p) => !p.end); return !l.length ? '' : `<section class="bgrp">${cats.length > 1 ? `<h2>${esc(c.label)}<span>${l.length}</span></h2>` : ''}${grid(l, 'own')}</section>`; }).join('')}${past.length ? `<section class="bgrp"><h2>지나간 제품<span>${past.length}</span></h2>${grid(past, 'own')}</section>` : ''}${find}`;
+    if (cat) return `${chips()}<div class="bgrp one">${ownGrid(sub ? items.filter((p) => p.s === sub) : inCat(cat))}</div>${find}`;
+    return `${cats.map((c) => { const l = inCat(c.id).filter((p) => !p.end); return !l.length ? '' : `<section class="bgrp">${cats.length > 1 ? `<h2>${esc(c.label)}<span>${l.length}</span></h2>` : ''}${ownGrid(l)}</section>`; }).join('')}${past.length ? `<section class="bgrp"><h2>지나간 제품<span>${past.length}</span></h2>${ownGrid(past)}</section>` : ''}${find}`;
   };
   const facts = [b.k, b.co && label('country', b.co), rangeText(b)].filter(Boolean);
   const html = `

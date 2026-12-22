@@ -13,7 +13,7 @@ import { DEMO } from './data.js';
 import { icon } from './icons.js';
 
 export const ADS = [
-  { id: 'sample-banner', sample: 1, slots: ['home', 'list', 'item', 'talk'], t: '브랜드 배너가 들어가는 자리예요', d: '화면 사이에 한 칸만 놓고, 추천 목록과는 섞지 않아요.', cta: '광고 원칙 보기', href: '#/info/ads' },
+  { id: 'sample-banner', sample: 1, slots: ['home'], t: '브랜드 배너가 들어가는 자리예요', d: '화면 사이에 한 칸만 놓고, 추천 목록과는 섞지 않아요.', cta: '광고 원칙 보기', href: '#/info/ads' },
   { id: 'sample-side', sample: 1, slots: ['side'], t: '옆 배너 자리', d: '태블릿과 웹처럼 넓은 화면에서만 보여요.', cta: '광고 원칙', href: '#/info/ads' },
   { id: 'sample-popup', sample: 1, slots: ['popup'], t: '팝업 광고가 들어가는 자리예요', d: '하루에 한 번만, 상품을 몇 개 둘러본 뒤 홈에서만 보여요. 앱을 켜자마자 뜨지 않아요.', cta: '광고 원칙 보기', href: '#/info/ads' },
 ];
@@ -21,11 +21,11 @@ export const RULES = { itemsBeforePopup: 3 };
 
 const day = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const live = (a, now) => (!a.from || a.from <= now) && (!a.to || now <= a.to);
-/** The ad for a slot today: campaigns take turns by day; samples only show when there is no campaign. */
-export function adFor(slot, now = day()) {
+/** The ad for a slot today: campaigns take turns by day. An empty slot stays empty; a sample shows only where it is asked for. */
+export function adFor(slot, now = day(), sample = false) {
   const all = ADS.filter((a) => a.slots.includes(slot) && live(a, now));
   const paid = all.filter((a) => !a.sample);
-  const pool = paid.length || !DEMO ? paid : all;
+  const pool = paid.length || !DEMO || !sample ? paid : all;
   return pool.length ? pool[Math.floor(Date.parse(now) / 864e5) % pool.length] : null;
 }
 
@@ -34,8 +34,8 @@ const inner = (a) => `${a.img ? `<img src="${esc(a.img)}" alt="${esc(a.t)}" widt
 const linkAttr = (a) => (a.href.startsWith('#/') ? `href="${esc(a.href)}"` : `href="${esc(a.href)}" data-ext rel="sponsored"`);
 
 /** Banner between sections. */
-export function adBanner(slot) {
-  const a = adFor(slot);
+export function adBanner(slot, sample) {
+  const a = adFor(slot, day(), sample);
   return a ? `<aside class="ad" aria-label="광고"><a ${linkAttr(a)}>${mark(a)}${inner(a)}</a></aside>` : '';
 }
 /** Fills the columns beside the app (shown by CSS only where there is room). */
@@ -54,7 +54,7 @@ let closedUntil = ''; // also kept here, so that the choice holds when the devic
 let itemsSeen = 0; // product pages opened since the app started
 export const countItem = () => { itemsSeen += 1; };
 /** Opens the pop-up. Closing is always one tap (X, 닫기, the dimmed area or the back button). */
-export function openPopup(a = adFor('popup')) {
+export function openPopup(a = adFor('popup', day(), true)) {
   if (!a) return null;
   closedUntil = day();
   store.setPopupDay(closedUntil);

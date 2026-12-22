@@ -13,6 +13,9 @@ import { icon } from '../icons.js';
 // Remembered while the app is open, so going back to the home screen keeps the chosen tab.
 const pick = { age: '30e', gender: '', lv: 'top' };
 
+// One of our own pictures stands for each category: they come with the app, so the first screen never waits for another site.
+const FACE = { bag: 'hermes-birkin-25', clothing: 'chanel-tweed-jacket', shoes: 'tods-suede-tassel-loafer', jewelry: 'cartier-trinity-ring', watch: 'rolex-submariner-date', acc: 'thombrowne-tb001', beauty: 'chanel-no5-edp', home: 'vitra-eames-lounge-chair' };
+
 export default function home() {
   const now = new Date();
   const seed = `${weekOf(now).y}-${weekOf(now).w}`;
@@ -31,8 +34,7 @@ export default function home() {
   const said = showcase(PRODUCTS.filter((p) => p.vo), 12, { perBrand: 1, photo: 40, seed }); // items with reviews, others every week
   const past = archivePhotos(10); // another ten every week
   const moods = TAX.mood.map((m) => ({ m, n: nMood.get(m.id) || 0 })).filter((x) => x.n).sort((x, y) => y.n - x.n).slice(0, 14);
-  const face = new Set(); // one picture stands for each category
-  const catPic = (c) => { const p = heroPicks(showcase(PRODUCTS.filter((x) => x.c === c), 10, { perBrand: 1, photo: 60, seed: c }), 10).find((x) => !face.has(x)); face.add(p); return p; };
+  const catPic = (c) => PROD.get(FACE[c]) || heroPicks(PRODUCTS.filter((x) => x.c === c), 1)[0];
   const more = [['분야별 브랜드', '#/known'], ['예산별 보기', '#/cat?v=price'], ['상황별 보기', '#/cat?v=occasion'], ['이번 주 인덱스', '#/index'], ['상품 비교', '#/compare'], ['깊이 알기', '#/deep'],
     ...(GUIDES.firsts?.[0] ? [['처음이라면', `#/howto/${GUIDES.firsts[0].id}`]] : []), ['용어 사전', '#/terms'], ['가격 비교', '#/price']];
 
@@ -72,7 +74,7 @@ ${TREND.trends.length ? `<section class="section">${secHead('트렌드', { more:
 ${past.length > 4 ? `<section class="section flush"><div class="pad">${secHead('한정판과 단종 모델', { more: '#/archive' })}</div>
   ${rail(past, { note: archiveNote })}</section>` : ''}
 
-${adBanner('home')}
+${adBanner('home', true)}
 
 <nav class="morelist" aria-label="더 찾아보기">${more.map(([l, h]) => `<a href="${h}">${esc(l)}</a>`).join('')}</nav>
 ${footer()}`;
