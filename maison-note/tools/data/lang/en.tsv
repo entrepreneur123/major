@@ -398,6 +398,7 @@ sr1 스컬프트	sr1 Sculpt
 가까운 무드	Related moods
 가까이 앉아 이야기하는 자리라 손과 얼굴 주변 소품이 잘 보여요.	You sit close and talk, so accessories around the hands and face are easy to notice.
 가끔 순한 비눗물로 닦고, 줄이 다 마를 때까지 하지 마세요.	Clean them now and then with mild soapy water, and do not wear them until the string is fully dry.
+가는 굽은 끝 고무가 빨리 닳아요. 못이 보이기 전에 갈아 주세요.	Slim heel tips wear out fast. Replace them before the nail shows.
 가늘고 긴 실루엣	Long, slim silhouettes
 가늘어진 남성 실루엣	A slimmer menswear silhouette
 가능	Yes
@@ -626,6 +627,7 @@ sr1 스컬프트	sr1 Sculpt
 걸을 때 뒤꿈치에서 소리가 크게 나지 않는지	Whether they slap loudly at the heel when you walk
 걸을 때 소리가 나는 장식과 센 향은 사무실에서 피하세요.	Avoid hardware that makes noise as you walk and strong scents at the office.
 걸을 때 트임이 벌어지는 정도	How far the slit opens when you walk
+걸을 때 흘러내리지 않게 잡아 주는 끈이나 밴드가 있는지	A tie or band that stops it slipping as you walk
 걸프 에디션	Gulf edition
 걸프 줄무늬를 두른 흰 모나코	A white Monaco in Gulf stripes
 검게 변하면 은 전용 크림으로 닦고 물로 헹궈 바로 말리세요.	If it turns black, clean it with silver cream, rinse with water and dry right away.
@@ -862,8 +864,10 @@ sr1 스컬프트	sr1 Sculpt
 굽 모양으로 알아보는 새 구두 브랜드	Newer shoe brand recognized by its heel shapes
 굽 소재가 코르크인지 끈 엮음인지	Whether the heel is cork or woven rope
 굽 있는 신발	Heeled shoes
+굽이 3~6cm 안팎으로 낮고 가는 구두예요. 하이힐보다 편하면서 플랫보다 차려입은 느낌이 나요.	Shoes with a low, slim heel of about 3–6cm. Easier than high heels, dressier than flats.
 굽이 거의 없는 발레 슈즈와 로퍼예요	Ballet shoes and loafers with almost no heel
 굽이 낮고 발끝이 네모난 흰 부츠예요. 짧은 치마에 하이힐 대신 신어 편하게 걷고 춤추게 해서 1960년대 젊은이들의 신발이 됐어요.	White boots with a low heel and a square toe. Worn with short skirts in place of high heels, they let one walk and dance, and became the shoe of the young in the 1960s.
+굽이 뒤꿈치 한가운데에 똑바로 서 있는지	Whether the heel stands straight under the middle of your heel
 굿이어	Goodyear welt
 굿이어 웰트	Goodyear welt
 궁금한 점이나 써 본 느낌을 적어 주세요	Ask a question or share your experience
@@ -1301,6 +1305,7 @@ sr1 스컬프트	sr1 Sculpt
 뉴욕 토트	New York tote
 뉴욕에서 시작한 주얼리 브랜드	Jewelry brand founded in New York
 느슨한 실루엣의 앤트워프 출신 브랜드	loose silhouettes from an Antwerp-born brand
+늘어나는 소재인지	Whether the material stretches
 늘어나지 않는 천이 많으니 팔을 앞으로 모아 등이 당기는지 확인하세요.	Many fabrics have no stretch, so bring your arms forward and check whether the back pulls.
 늘어뜨린 채 걸어 보관하면 줄이 꼬이지 않아요.	Store them hanging and the chains do not twist.
 능직으로 두껍게 짠 면이에요. 겉은 남색 실, 안은 흰 실이 보여요.	Cotton woven thickly in a twill weave. You can see navy yarn on the outside and white yarn on the inside.
@@ -1385,7 +1390,9 @@ sr1 스컬프트	sr1 Sculpt
 다이어리와 함께 선물하는 경우가 많고, 볼펜이 만년필보다 관리가 쉬워요.	It is often given together with a diary, and a ballpoint is easier to look after than a fountain pen.
 다이얼	Dial
 다이얼 숫자가 한눈에 읽히는지	Whether the numbers on the dial can be read at a glance
+다이얼 일부만 뚫은 오픈 하트보다 훨씬 많이 비워서 화려하고, 그만큼 시간 읽기는 어려워요.	Far more is cut away than on an open-heart dial, so it is showier and harder to read.
 다이얼. 01은 단순한 검은 다이얼, 99는 특별한 소재예요.	The dial. 01 is plain black, 99 a special material.
+다이얼과 무브먼트 판을 파내서 속이 보이게 만든 시계예요. 오픈워크라고도 불러요.	A watch whose dial and movement plates are cut away so you can see inside. Also called openworked.
 다이얼까지 초록인 서브마리너	Green down to the dial
 다이얼이 읽기 쉬운 시계나 진주, 금 주얼리를 비교하세요.	Compare watches with easy-to-read dials, pearls and gold jewelry.
 다크 그레이	Dark gray
@@ -1575,6 +1582,7 @@ sr1 스컬프트	sr1 Sculpt
 두껍고 각진 한정 수량 안경	Thick, angular glasses in limited numbers
 두께	Thickness
 두께 13.1mm(현행 3716)	13.1 mm thick (current 3716)
+두께. 5mm가 안 되는 것부터 16mm가 넘는 것까지 있어요	Thickness, from under 5mm to over 16mm
 두께. 기능이 있어 두꺼운 편이에요	Thickness. The function makes it thicker
 두께. 재킷 안에 입을지 단독으로 입을지	Thickness. Whether you will wear it under a jacket or on its own
 두께가 13mm를 넘으면 셔츠 소매가 잘 안 덮여요. 자주 입는 옷으로 확인하세요.	Over 13 mm thick, a shirt cuff hardly covers it. Check with the clothes you wear often.
@@ -1601,13 +1609,14 @@ sr1 스컬프트	sr1 Sculpt
 뒤 후크	Back hook
 뒤꿈치 고무줄이 파고들지 않는지	Whether the elastic at the heel digs in
 뒤꿈치가 걸을 때 들리지 않는지	Whether the heel lifts when you walk
-뒤꿈치가 들리지 않는지	Whether the heel lifts
+뒤꿈치가 들리지 않는지	Whether your heel lifts out
 뒤꿈치가 벗겨지지 않는지	Whether the heel slips off
 뒤꿈치가 신발 끝선과 딱 맞는 길이가 좋아요. 남으면 띠가 계속 벗겨져요.	The heel should line up exactly with the edge of the shoe. If there is a gap, the strap keeps slipping.
 뒤꿈치를 띠로 감싸는 구두로, 뒤가 트여 여름에도 가벼워 보여요.	Shoes with a strap around the heel. The open back looks light even in summer.
 뒤란 란팅크	Duran Lantink
 뒤로	Back
 뒤로 가며 자릿수가 늘었어요. 31이나 32로 시작하면 스티커의 마지막 시기예요.	The numbers grew longer. Those that start with 31 or 32 belong to the last stickers.
+뒤로 손목 피부가 비치는 느낌이 괜찮은지	Whether you mind seeing your skin through it
 뒤집어 빨고 자연 건조하세요. 기모는 건조기에서 뭉칠 수 있어요.	Wash inside out and air dry. A brushed inside can clump in the dryer.
 뒤집어 찬물에 단독으로 빨고 그늘에 거꾸로 걸어 말리세요.	Wash it alone, inside out in cold water, and hang it upside down in the shade.
 뒤집어서 찬물에 빨고 자주 빨지 않으면 색이 오래가요.	Wash inside out in cold water and not too often to keep the color longer.
@@ -1943,6 +1952,7 @@ sr1 스컬프트	sr1 Sculpt
 롱 네크리스보다 셔츠와 니트 목선 안에서 깔끔하게 보여요.	It looks neater inside shirt and knit necklines than a long necklace.
 롱 다운	Long down coat
 롱부츠	Tall boots
+롱부츠보다 다리를 더 덮어서 짧은 치마나 원피스와 입기 좋지만, 바지 위에 신으면 부해 보이기 쉬워요.	It covers more leg than a tall boot, so it suits short skirts and dresses, but looks bulky over trousers.
 롱부츠보다 신고 벗기 쉽고 바지 안에 넣어 신기 좋아요.	They are easier to put on and take off than tall boots, and fit well under pants.
 롱윙 브로그	Longwing brogues
 루나리아	Lunaria
@@ -2415,6 +2425,8 @@ sr1 스컬프트	sr1 Sculpt
 무릎 아래 스커트 밑으로 부츠를 숨기듯 신으면 따뜻하고 단정해요	Hide the boots under a below-the-knee skirt for a warm, neat look
 무릎 위나 무릎 길이의 반바지로, 여름과 휴양지에서 많이 입어요.	Pants that end above or at the knee, often worn in summer and at resorts.
 무릎에 절개가 있어 덜 늘어나는지	Whether there are seams at the knee to reduce stretching
+무릎을 굽혔을 때 뒤가 눌리지 않는지	No pressure behind the knee when you bend it
+무릎을 덮고 허벅지까지 올라오는 긴 부츠예요. 뀌사르, 싸이하이라고도 불러요.	Long boots that cover the knee and reach the thigh. Also called cuissardes or thigh-high boots.
 무릎이 나오지 않는 탄력	Enough stretch to keep the knees from bagging
 무브 노아	Move Noa
 무브 로만	Move Romane
@@ -2558,6 +2570,7 @@ sr1 스컬프트	sr1 Sculpt
 바늘 대신 고리로 이은 점프수트	Joined with rings, not thread
 바늘 없이 위성처럼 도는 시간	Time that orbits like satellites, without hands
 바늘과 액정을 나란히 둔 첫 시계	The first with hands and digits side by side
+바늘이 배경과 구별돼 시간을 읽기 쉬운지	Whether the hands stand out enough to read the time
 바닐라	Vanilla
 바다나 수영장 가까이에서 쓰는, 물과 햇빛에 강한 물건들이에요.	Things that stand up to water and sun, for use near the sea or a pool.
 바닥	Base
@@ -2711,6 +2724,7 @@ sr1 스컬프트	sr1 Sculpt
 방수	Water resistance
 방수 100m 이상인지, 용두가 돌려 잠기는지	Whether it is water resistant to 100 m or more and has a screw-down crown
 방수 등급	Water resistance rating
+방수 등급. 모델마다 차이가 커요	Water resistance, which varies a lot by model
 방수 등급이 낮은 편인지	Whether the water resistance is on the low side
 방수 파카	Waterproof parka
 방수 표기	Water resistance
@@ -3390,6 +3404,7 @@ sr1 스컬프트	sr1 Sculpt
 샹들리에	Chandelier
 섀넌	Shannon
 섀도 버킨. 버킨의 모양을 눌러 새긴 토트	Shadow Birkin, a tote with the Birkin pressed in
+서 있을 때 무릎 위 10cm 지점의 허벅지 둘레를 재 두세요.	Measure your thigh 10cm above the knee while standing.
 서드 아이 백	Third Eye bag
 서로 다른 옷감을 한 벌에 섞는 도쿄 브랜드	Tokyo brand that mixes different fabrics in one garment
 서류 가방처럼 입구가 단단하고 몸통은 둥근 큰 손가방이에요	A large handheld bag with a firm opening like a briefcase and a rounded body
@@ -3449,6 +3464,7 @@ sr1 스컬프트	sr1 Sculpt
 세상을 떠난 스프라우스를 기리며 그가 남긴 스케치의 장미를 모노그램 위에 크게 옮겼어요. 형광 분홍, 초록, 주황 낙서 가방도 함께 나왔어요.	A tribute to the late Sprouse: the roses of his sketch, large across the Monogram. Neon pink, green and orange graffiti bags came with it.
 세안 후 첫 단계	First step after cleansing
 세안제와 토너, 세럼, 크림처럼 맨 피부에 쓰는 기초 화장품이에요.	Basic skincare for bare skin, such as cleansers, toners, serums and creams.
+세워 두면 무릎에서 꺾여요. 속을 채워 세우거나 넓은 곳에 눕혀 보관하세요.	Stood up, it folds at the knee. Stuff it to keep it upright or lay it flat.
 세워 둘 수 있는지	Whether it can stand up
 세이지	Sage
 세이코 부티크	Seiko Boutique
@@ -3572,6 +3588,7 @@ sr1 스컬프트	sr1 Sculpt
 손목끈이나 체인이 숨어 있는지	Whether a wrist strap or chain is tucked inside
 손목둘레보다 1~2cm 길게 고르면 흘러내리지 않고 움직여요.	Choose 1-2 cm longer than your wrist so it moves without sliding down.
 손목뼈 아래로 흘러내리지 않는지	Whether it slides down past the wrist bone
+손목시계에서는 정확도보다 만드는 기술을 보여 주는 의미가 커요. 하이 컴플리케이션처럼 기능이 늘어나는 것은 아니에요.	On the wrist it shows watchmaking skill more than accuracy. It does not add functions the way a high complication does.
 손목에	On the wrist
 손목에 뿌리고 두 시간 뒤 다시 맡아 보세요.	Spray it on your wrist and smell it again two hours later.
 손목을 따라 휜 탱크의 100주년	A hundred years of the curved Tank
@@ -3743,6 +3760,7 @@ sr1 스컬프트	sr1 Sculpt
 스컬프티드 케이블 체인	Sculpted Cable chain
 스컬프티드 케이블 후프	Sculpted Cable hoops
 스컬프팅 니트 원피스	Sculpting knit dress
+스켈레톤	Skeleton
 스코틀랜드	Scotland
 스코틀랜드 북부의 캐시미어 방직 회사	Cashmere weaving company in northern Scotland
 스코틀랜드 섬에서 손으로 짜는 해리스 트위드를 빨간 타탄 수트로 만들었어요. H. G. 웰스의 소설에서 영감을 받은 머신 컬렉션의 옷이에요.	Harris Tweed, handwoven on the Scottish islands, made into a red tartan suit. It comes from the Machine collection, inspired by the novel by H. G. Wells.
@@ -3858,6 +3876,7 @@ sr1 스컬프트	sr1 Sculpt
 시간	Time
 시간은 바늘로, 스톱워치는 액정으로 보여 주는 첫 크로노그래프예요. 오메가가 공식 시간 기록을 맡은 1976년 몬트리올 올림픽에 맞춰 나왔어요.	The first chronograph to tell the time with hands and the stopwatch in digits. It came out for the Montreal Olympics of 1976, where Omega kept the official time.
 시간을 맞추고 태엽을 감는 옆 단추예요. 돌려 잠그는 방식이면 물에 닿기 전에 꼭 잠그세요.	The button at the side for setting the time and winding. If it screws down, be sure to close it before it touches water.
+시간을 재는 부품을 작은 틀에 넣어 통째로 돌리는 시계예요. 주머니 속에 세워 두던 회중시계의 오차를 줄이려고 나온 장치예요.	A watch that mounts its regulating parts in a small cage and turns the whole cage. It was invented to even out the errors of pocket watches carried upright.
 시간이 읽히는 크기인지	Whether it is large enough to read the time
 시계	Watches
 시계 매체 두 곳이 워치스 앤 원더스 2026의 흐름으로 돌 다이얼을 꼽았어요. 피아제 폴로 79의 소달라이트, 제니스 G.F.J.의 재스퍼와 오닉스, 롤렉스 데이데이트의 초록 어벤추린이 예로 나왔어요. 피아제는 1960년대에 손목시계에 돌 다이얼을 처음 선보인 브랜드로 소개됐어요. 돌은 얇아서 충격에 약하고, 깨지면 문자판을 통째로 바꿔야 해요.	Two watch publications named stone dials as a trend of Watches and Wonders 2026. The examples were sodalite on the Piaget Polo 79, jasper and onyx on the Zenith G.F.J., and green aventurine on the Rolex Day-Date. Piaget was introduced as the brand that first presented stone dials on wristwatches, in the 1960s. The stone is thin and sensitive to shocks, and if it breaks the whole dial has to be replaced.
@@ -4206,7 +4225,9 @@ sr1 스컬프트	sr1 Sculpt
 앞코 색이 다른 디자인인지	Whether the toe is in a different color
 앞코 장식이 있는지	Whether the toe has decoration
 앞코가 각진 부츠	Square-toe boots
+앞코가 길고 뾰족하면 반 치수 크게도 신어 보세요.	If the toe is long and pointed, try half a size up as well.
 앞코가 둥근지 뾰족한지	Whether the toe is round or pointed
+앞코가 뾰족하면 발가락 옆이 눌리지 않는지	Whether a pointed toe pinches the sides of your toes
 앞코를 가로지르는 이음선 장식이에요. 장식 없는 토캡 옥스퍼드는 면접과 예식에 무난해요.	A seam that runs across the toe. Plain cap-toe oxfords are a safe choice for interviews and weddings.
 앞코에서 발가락이 겹치지 않는지	Whether your toes overlap at the front
 앞판 높이. 깊을수록 얼굴을 많이 가려요	Height of the front panel. The deeper it is, the more of your face it covers
@@ -4570,6 +4591,7 @@ sr1 스컬프트	sr1 Sculpt
 오메가는 방수 점검을 해마다, 전체 정비를 5~8년마다 권해요.	Omega recommends a water resistance check every year and a full service every 5-8 years.
 오메가스틸	O-MEGASTEEL
 오버	Oversized
+오버니 부츠	Over-the-knee boots
 오버사이즈	Oversized
 오버사이즈 코트	Oversized coat
 오버사이즈 후디	Oversized hoodie
@@ -4803,6 +4825,7 @@ sr1 스컬프트	sr1 Sculpt
 유럽에서 만드는 런던 가죽 가방 브랜드	London leather bag brand made in Europe
 유럽에서 처음 자기를 만든 독일 공방	German workshop that made Europe's first porcelain
 유리	Glass
+유리 안쪽 먼지가 바로 보이니 정비받을 때 방수 패킹까지 확인하세요.	Dust under the glass shows at once, so have the gaskets checked at each service.
 유리 진주	Glass pearls
 유리를 둘러싼 테두리예요. 돌아가는 것은 시간을 재고, 보석을 박은 것은 장식이에요.	The ring around the glass. One that turns measures time, and one set with stones is decoration.
 유머를 넣은 가방과 소품의 런던 브랜드	London brand of bags and accessories with a sense of humor
@@ -4997,6 +5020,7 @@ sr1 스컬프트	sr1 Sculpt
 자기장을 막는 과학자용 시계로, 번개 초침도 회전 베젤도 없이 담백한 두 번째 밀가우스예요. 28년 동안 만들었지만 당시에는 인기가 많지 않았어요.	A watch for scientists that resists magnetic fields: the plainer second Milgauss, without lightning hand or turning bezel. It was made for 28 years, though it was no great success at the time.
 자동	Automatic
 자동 크로노그래프	Automatic chronograph
+자동인지 수동인지	Self-winding or hand-wound
 자동차 경주와 이어진 스위스 시계 브랜드	Swiss watch brand linked to motor racing
 자두	Plum
 자디올 슬링백	J'Adior slingbacks
@@ -5194,6 +5218,7 @@ sr1 스컬프트	sr1 Sculpt
 정보를 모으는 방법	How we collect information
 정보를 확인한 페이지가 중고 상품을 팔거나 누가 운영하는지 알 수 없는 곳이라 링크를 걸지 않았어요. 메종 노트는 상품을 팔지 않아요. 정품 여부와 판매, 배송, 환불은 그 사이트가 맡아요. 지금 걸린 링크에는 수수료가 없어요.	We did not link the page where we checked this information because it sells pre-owned items or its operator is unknown. MAISON NOTE does not sell items. Authenticity, sales, delivery and refunds are handled by that site. The current links carry no commission.
 정비 기간과 비용	How long servicing takes and what it costs
+정비 기간과 비용, 제조사가 직접 맡는지	Service time and cost, and whether the maker does it itself
 정사이즈	True to size
 정식판에서 더해질 것	Coming in the full version
 정욱준	Jung Wook-jun
@@ -5642,6 +5667,7 @@ sr1 스컬프트	sr1 Sculpt
 출처에서 등장 연도를 확인한 상품만 세었어요.	Only items whose year of introduction is confirmed by a source are counted.
 출처와 라이선스	Sources and licenses
 출퇴근 때는 납작한 신발을 신고 회사에서 갈아 신으세요	Wear flat shoes on the way to work and change at the office
+충격에 민감하니 운동하거나 박수를 오래 치는 자리에서는 풀어 두세요.	It is sensitive to knocks, so take it off for sport or long applause.
 충격에 민감하니 운동할 때는 다른 시계를 차세요.	It is sensitive to shocks, so wear another watch for exercise.
 충전	Charging
 충전재	Filling
@@ -6022,7 +6048,7 @@ sr1 스컬프트	sr1 Sculpt
 키보드를 많이 치는 손과 반대쪽에 하면 덜 긁혀요.	If you type a lot, wear it on the other hand to reduce scratches.
 키스 해링 그림을 넣은 카퓌신이 나와요	Capucines bags with Keith Haring art are coming
 키즈·베이비 선물	Kids & baby gifts
-키튼힐	Kitten heel
+키튼힐	Kitten heels
 키폴	Keepall
 키홀 슈즈	Keyhole shoes
 킴	Kim
@@ -6136,6 +6162,7 @@ sr1 스컬프트	sr1 Sculpt
 투르비용	Tourbillon
 투르비용과 미닛 리피터처럼 만들기 어려운 기능을 넣은 시계예요.	A watch with functions that are hard to make, such as a tourbillon or a minute repeater.
 투르비용을 만든 사람의 이름을 단 시계	Watches named after the inventor of the tourbillon
+투르비용이 도는 모습이 앞에서 보이는지	Whether the turning cage can be seen from the front
 투명	Clear
 투보가스	Tubogas
 투웨이 지퍼	Two-way zip
@@ -6207,6 +6234,7 @@ sr1 스컬프트	sr1 Sculpt
 티파니 세팅	Tiffany Setting
 티파니가 롯데백화점 인천점에 새 매장을 열었어요	Tiffany & Co. opened a new store at Lotte Department Store Incheon
 파나마 카드홀더	Panama card holder
+파낸 가장자리가 손으로 다듬어졌는지	Whether the cut edges are finished by hand
 파노라마 데이트	Panorama Date
 파노마틱루나	PanoMaticLunar
 파란 베젤의 화이트 골드 서브마리너	The white gold Submariner with a blue bezel
@@ -6359,6 +6387,7 @@ sr1 스컬프트	sr1 Sculpt
 펄 초커	Pearl choker
 펌프가 있는지, 리필을 파는지	Whether it has a pump and refills are sold
 펌프스	Pumps
+펌프스보다 낮아 오래 서 있기 좋고, 가는 굽이라 블록 굽보다는 흔들려요.	Lower than pumps, so easier to stand in for long, but the slim heel wobbles more than a block heel.
 펌프스보다 높이에 비해 발이 편하지만 무겁고 발목을 접질릴 때 위험해요.	They are more comfortable than pumps for their height, but heavy, and risky if you turn your ankle.
 펌프스보다 신고 벗기 쉽고 답답해 보이지 않지만 띠가 늘어날 수 있어요.	They are easier to put on and take off than pumps and look lighter, but the strap can stretch.
 펌프인지 튜브인지	Pump or tube
@@ -6815,6 +6844,7 @@ sr1 스컬프트	sr1 Sculpt
 허리에서 떨어지는 하의로, 길이와 폭에 따라 쓰임이 갈려요.	A garment that falls from the waist. Its use depends on length and width.
 허리와 소매 끝을 조인 짧은 재킷으로, 봄가을에 입기 좋아요.	A short jacket gathered at the waist and cuffs, good for spring and fall.
 허벅지 둘레에 손이 편하게 들어가는 정도가 걷기 편해요.	Shorts are easy to walk in if your hand fits comfortably around the thigh opening.
+허벅지 둘레와 부츠 윗단 둘레	Your thigh against the width of the boot top
 허브	Herbs
 허브를 간결하게 조합하는 영국 향수	and herbs in simple British fragrances
 허프포스트코리아	HuffPost Korea

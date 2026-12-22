@@ -25,9 +25,9 @@ export const TAX = {
     ] },
     { id: 'shoes', label: '신발', icon: 'shoe', groups: [
       { label: '낮은 굽', subs: [sub('loafer', '로퍼'), sub('flats', '발레 플랫'), sub('maryjane', '메리제인'), sub('derby', '더비·옥스퍼드'), sub('monk', '몽크스트랩'), sub('driving', '드라이빙·모카신'), sub('boat', '보트·데크 슈즈')] },
-      { label: '굽 있는 신발', subs: [sub('pumps', '펌프스'), sub('slingback', '슬링백'), sub('mule', '뮬'), sub('wedge', '웨지·플랫폼')] },
+      { label: '굽 있는 신발', subs: [sub('pumps', '펌프스'), sub('slingback', '슬링백'), sub('mule', '뮬'), sub('kitten', '키튼힐'), sub('wedge', '웨지·플랫폼')] },
       { label: '캐주얼', subs: [sub('sneakers', '스니커즈'), sub('runner', '러너·테크 스니커즈'), sub('slimsneaker', '슬림·발레 스니커즈'), sub('slide', '슬라이드·풀 샌들'), sub('sandals', '샌들'), sub('espadrille', '에스파드리유'), sub('clog', '클로그')] },
-      { label: '부츠', subs: [sub('ankle', '앵클·첼시 부츠'), sub('boots', '롱부츠'), sub('combat', '컴뱃 부츠·워커'), sub('western', '웨스턴 부츠'), sub('rainboots', '레인·스노 부츠')] },
+      { label: '부츠', subs: [sub('ankle', '앵클·첼시 부츠'), sub('boots', '롱부츠'), sub('otk', '오버니 부츠'), sub('combat', '컴뱃 부츠·워커'), sub('western', '웨스턴 부츠'), sub('rainboots', '레인·스노 부츠')] },
     ] },
     { id: 'jewelry', label: '주얼리', icon: 'ring', groups: [
       { label: '반지', subs: [sub('ring', '패션 링'), sub('signet', '시그닛 링'), sub('band', '밴드·커플링'), sub('engagement', '약혼·다이아몬드 링')] },
@@ -38,7 +38,7 @@ export const TAX = {
     { id: 'watch', label: '시계', icon: 'watch', groups: [
       { label: '격식', subs: [sub('dress', '드레스 워치'), sub('shaped', '사각·토노 워치'), sub('jewelwatch', '주얼리 워치')] },
       { label: '스포츠·툴', subs: [sub('diver', '다이버 워치'), sub('chrono', '크로노그래프'), sub('pilot', '파일럿 워치'), sub('gmt', 'GMT·월드타임'), sub('field', '필드·탐험 워치'), sub('luxsport', '일체형 브레이슬릿')] },
-      { label: '기계식 기능', subs: [sub('calendar', '문페이즈·캘린더'), sub('complication', '하이 컴플리케이션')] },
+      { label: '기계식 기능', subs: [sub('calendar', '문페이즈·캘린더'), sub('tourbillon', '투르비용'), sub('skeleton', '스켈레톤'), sub('complication', '하이 컴플리케이션')] },
     ] },
     { id: 'acc', label: '액세서리', icon: 'scarf', groups: [
       { label: '패션 소품', subs: [sub('scarf', '실크 스카프'), sub('twilly', '트윌리·반다나'), sub('muffler', '머플러·숄'), sub('belt', '벨트'), sub('hat', '버킷햇·페도라'), sub('cap', '볼캡'), sub('beanie', '비니·니트 모자'), sub('gloves', '장갑'), sub('socks', '양말·타이츠'), sub('hair', '헤어 액세서리'), sub('sunglasses', '선글라스'), sub('glasses', '안경테'), sub('tie', '넥타이'), sub('cuff', '커프스·타이핀')] },
