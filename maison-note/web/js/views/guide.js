@@ -51,9 +51,8 @@ ${fold('고르기 전에 확인할 것', `${g.do?.length ? `<ul class="ticks">${
 ${fold('먼저 볼 종류', types.length ? chips(types, (x) => `${base}&c=${SUB.get(x).cat}&s=${x}`, (x) => SUB.get(x).label) : '')}
 ${fold('어울리는 컬러와 소재', g.cl?.length || g.mt?.length ? `<div class="chips wrap">${(g.cl || []).map((x) => { const c = opt('color', x); return c && inItems((p) => p.cl?.includes(x)) ? `<a class="chip sw" href="${base}&cl=${x}"><i class="${c.hex === 'multi' ? 'multi' : ''}" style="${c.hex === 'multi' ? '' : `background:${c.hex}`}"></i>${esc(c.label)}</a>` : ''; }).join('')}${(g.mt || []).filter((x) => inItems((p) => p.mt?.includes(x))).map((x) => `<a class="chip" href="${base}&mt=${x}">${esc(optLabel('mt', x))}</a>`).join('')}</div>` : '')}
 ${fold('이어지는 트렌드', `${tr.length ? `<div class="lines sm">${tr.slice(0, 6).map((t) => `<a href="#/trend/${t.id}">${esc(t.k)}</a>`).join('')}</div>` : ''}${kr.length ? `<div class="news">${kr.map((k) => `<a href="${esc(k.src.url)}" data-ext><b>${esc(k.k)}</b><p>${esc(k.d)}</p><span class="src">${esc(k.src.pub)}${k.src.date ? ` · ${esc(k.src.date)}` : ''}</span></a>`).join('')}</div>` : ''}`)}
-${fold('가격대', items.length ? `${bandChart(items, base)}<p class="cnote">추정 가격을 포함한 상품 수예요.</p>` : '')}
+${fold('가격대', items.length ? `${bandChart(items, base)}` : '')}
 </div>
-${kind === 'age' ? '<p class="cnote pad">나이대 구분은 메종 노트의 제안이에요. 규칙이 아니라 출발점으로 봐 주세요.</p>' : ''}
 <section class="section">${secHead(near.length ? '가까운 무드' : `다른 ${K.word}`)}${chips(near.length ? near : siblings, (x) => `#/g/${kind}/${x.id}`, (x) => x.label)}</section>
 ${footer()}`;
   return { html, title: o.label };

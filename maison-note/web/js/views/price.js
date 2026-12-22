@@ -24,7 +24,7 @@ export default function price(ctx) {
       ${shown.map((r) => `<a class="pm" href="#/b/${r.b.id}?c=${cat}${sub ? `&s=${sub}` : ''}"><span class="k">${esc(r.b.k)}</span><span class="v">${r.lo === r.hi ? priceShort(r.lo) : `${priceShort(r.lo)}–${priceShort(r.hi)}`}</span>
         <span class="ln" aria-hidden="true">${grid}<b style="left:${x(r.lo).toFixed(2)}%;right:${(100 - x(r.hi)).toFixed(2)}%"></b><em style="left:${x(r.mid).toFixed(2)}%"></em></span></a>`).join('')}</div>
       ${shown.length < rows.length ? `<p class="allp"><button class="btn ghost" data-all>${rows.length}개 브랜드 모두 보기</button></p>` : ''}
-      <p class="cnote pad">선은 가장 낮은 값부터 가장 높은 값까지, 점은 가운데 값이에요. 메종 노트에 실린 상품 ${rows.reduce((n, r) => n + r.n, 0).toLocaleString('ko-KR')}개 기준이고 ${rows.reduce((n, r) => n + r.checked, 0).toLocaleString('ko-KR')}개는 정가를 확인했어요. 나머지는 추정 가격이에요.</p>`;
+      <p class="cnote pad">선은 가장 낮은 값부터 가장 높은 값까지, 점은 가운데 값이에요.</p>`;
   };
   const chips = () => {
     const subs = CAT.get(cat).subs.filter((s) => priceMap('s', s.id, 2).length >= 3);

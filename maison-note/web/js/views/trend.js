@@ -51,7 +51,7 @@ export function trends(ctx) {
   const tabs = () => `<div class="seg" role="tablist" aria-label="트렌드">${TABS.filter(([id]) => ({ trend: TREND.trends, hot: TREND.hot, news: TREND.news, korea: TREND.korea, report: TREND.reports })[id].length).map(([id, l]) => `<button role="tab" data-tv="${id}" class="${v === id ? 'on' : ''}" aria-selected="${v === id}">${l}</button>`).join('')}</div>`;
   const html = `${topbar({ home: true, right: searchBtn() })}${homeNav('trend')}<h2 class="sr-only">트렌드</h2><div data-tabs>${tabs()}</div>
 <div data-res>${TREND.trends.length ? body() : empty('트렌드를 준비하고 있어요.')}</div>
-<p class="cnote pad" style="padding-top:28px">${esc(dot(TREND.checked))}에 확인한 기사와 리포트로 정리했어요. 판매량 순위가 아니고, 모든 항목에 출처가 있어요.</p>${footer()}`;
+${footer()}`;
   const mount = (root) => {
     const res = root.querySelector('[data-res]');
     const upd = () => { ctx.setQuery([v !== 'trend' && `v=${v}`, k && `k=${k}`].filter(Boolean).join('&')); keepFocus(root, () => { root.querySelector('[data-tabs]').innerHTML = tabs(); res.innerHTML = body(); }); haptic('tick'); };

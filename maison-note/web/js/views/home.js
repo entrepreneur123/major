@@ -3,7 +3,7 @@
 import { TAX, LISTED_CATS, PRODUCTS, BRANDS, hasPhoto } from '../data.js';
 import { themeOfWeek, themeProducts, weekOf, PROD, BRAND, showcase, label, brandsOf } from '../engine.js';
 import { TREND, GUIDES } from '../editorial.js';
-import { topbar, searchBtn, secHead, rail, pImg, heroPicks, footer, bMark, vert, cover, faceOf, brandRow, homeNav } from '../comp.js';
+import { topbar, searchBtn, secHead, rail, pImg, heroPicks, footer, bMark, vert, cover, faceOf, brandRow, homeNav, priceHTML } from '../comp.js';
 import { archivePhotos, archiveNote } from './archive.js';
 import { adBanner } from '../ads.js';
 import { esc, haptic } from '../ui.js';
@@ -26,6 +26,8 @@ export default function home() {
   };
   const lvPane = () => brandsOf(pick.lv).slice(0, 8).map(brandRow).join('');
   const hot = TREND.hot.map((h) => ({ h, p: h.pid && PROD.get(h.pid) })).filter((x) => x.p).sort((x, y) => hasPhoto(y.p) - hasPhoto(x.p)).slice(0, 8); // items one can see come first
+  const nCol = new Set(PRODUCTS.flatMap((p) => p.cl || []));
+  const said = showcase(PRODUCTS.filter((p) => p.vo), 10, { perBrand: 1, seed }); // items with reviews, others every week
   const past = archivePhotos(8); // another eight every week
   const moods = TAX.mood.map((m) => ({ m, n: nMood.get(m.id) || 0 })).filter((x) => x.n).sort((x, y) => y.n - x.n).slice(0, 14);
   const more = [['분야별 브랜드', '#/known'], ['예산', '#/cat?v=price'], ['상황', '#/cat?v=occasion'], ['테마', '#/themes'], ['이번 주 인덱스', '#/index'], ['상품 비교', '#/compare'], ['깊이 알기', '#/deep'],
@@ -37,13 +39,18 @@ ${cover(front, t.ko, { face: faceOf(t.id), href: `#/t/${t.id}`, aria: `이번 �
 
 <nav class="words" aria-label="카테고리">${LISTED_CATS.map((c) => `<a href="#/cat?v=${c.id}">${esc(c.label)}</a>`).join('')}</nav>
 
+${hot.length ? `<section class="section flush"><div class="pad">${secHead('지금 화제', { more: '#/trend?v=hot' })}</div>
+  <div class="rail big">${hot.map(({ p }) => `<div class="card"><a href="#/p/${p.id}"><div class="ph">${pImg(p, '', { sizes: '66vw' })}</div><div class="info"><div class="brand">${bMark(BRAND.get(p.b), 'card')}</div><div class="name">${esc(p.k)}</div><div class="price">${priceHTML(p)}</div></div></a></div>`).join('')}</div></section>` : ''}
+
+<section class="section"><div class="hues" aria-label="색으로 보기">${TAX.color.filter((c) => nCol.has(c.id)).map((c) => `<a href="#/shop?cl=${c.id}" aria-label="${esc(c.label)}"><i class="cd c-${c.id}" style="--c:${c.hex || '#fff'}"></i><span>${esc(c.label.split('·')[0])}</span></a>`).join('')}</div></section>
+
+${said.length > 4 ? `<section class="section flush"><div class="pad">${secHead('써 본 사람들의 말', { more: '#/shop?ph=voice' })}</div>
+  ${rail(said, { note: (p) => p.vo })}</section>` : ''}
+
 <section class="section flush"><div class="pad">${secHead('브랜드', { more: '#/brands', moreLabel: `${BRANDS.length}개 전체` })}</div>
   <div class="seg hlv" role="group" aria-label="브랜드 등급">${TAX.tier.map((x) => `<button data-hl="${x.id}" class="${pick.lv === x.id ? 'on' : ''}" aria-pressed="${pick.lv === x.id}">${esc(x.label)}</button>`).join('')}</div>
   <div class="blist" data-hlp>${lvPane()}</div>
 </section>
-
-${hot.length ? `<section class="section flush"><div class="pad">${secHead('지금 화제', { more: '#/trend?v=hot' })}</div>
-  <div class="rail big">${hot.map(({ h, p }) => `<div class="card"><a href="#/p/${p.id}"><div class="ph">${pImg(p, '', { sizes: '66vw' })}</div><div class="info"><div class="brand">${bMark(BRAND.get(p.b), 'card')}</div><div class="name">${esc(p.k)}</div><div class="lv">${esc(h.src.pub)}${h.src.date ? `, ${esc(String(h.src.date).replace(/-/g, '.'))}` : ''}</div></div></a></div>`).join('')}</div></section>` : ''}
 
 ${past.length > 4 ? `<section class="section flush"><div class="pad">${secHead('아카이브', { more: '#/archive' })}</div>
   ${rail(past, { note: archiveNote })}</section>` : ''}

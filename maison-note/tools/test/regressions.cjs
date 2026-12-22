@@ -47,7 +47,7 @@ async function loadIds() {
     await page.click('[data-write]'); await sleep(450);
     await page.click('[data-own="own"]'); await page.click('[data-r="5"]');
     for (const k of ['d', 'u', 'v']) await page.click(`[data-c="${k}"][data-n="4"]`);
-    await page.fill('#rv-text', '테스트 품평입니다. 저장 실패 상황을 확인해요.');
+    await page.fill('#rv-text', '테스트 후기입니다. 저장 실패 상황을 확인해요.');
     await page.fill('#rv-nick', '테스터');
     for (let i = 0; i < 3; i++) { await page.click('[data-submit]'); await sleep(120); }
     const err = await page.textContent('.sheet [data-err]');
@@ -62,7 +62,7 @@ async function loadIds() {
     ok(stored.n === 1 && stored.nick === '테스터', 'after recovery exactly one review and the nickname stored', JSON.stringify(stored));
     // 2. the summary counts the review just written
     const said = await page.textContent('#reviews .rv-score .cnt'); const shown = await page.locator('#reviews .rv').count();
-    ok(said === `품평 ${shown}개`, 'the rating summary matches the reviews shown', `${said} / ${shown}`);
+    ok(said === `후기 ${shown}개`, 'the rating summary matches the reviews shown', `${said} / ${shown}`);
     // wish toggle with failing storage
     await page.evaluate(() => { Storage.prototype.setItem = function () { throw new Error('Quota'); }; });
     const before = await page.getAttribute('.pbar [data-wish]', 'aria-pressed');
@@ -92,7 +92,7 @@ async function loadIds() {
 
   // 4. unknown saved ids are not counted
   blocks.push(async () => {
-    const page = await newPage((id) => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('mn.v1', JSON.stringify({ v: 1, wish: ['removed-item', id], seen: ['gone', id], comments: { gone: [{ id: 'u1', text: '없어진 상품 품평 테스트', r: 4, crit: { d: 4, u: 4, v: 4 }, own: 'own', ts: 1e20 }] } })); } }, P2);
+    const page = await newPage((id) => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('mn.v1', JSON.stringify({ v: 1, wish: ['removed-item', id], seen: ['gone', id], comments: { gone: [{ id: 'u1', text: '없어진 상품 후기 테스트', r: 4, crit: { d: 4, u: 4, v: 4 }, own: 'own', ts: 1e20 }] } })); } }, P2);
     await page.goto(BASE + '#/my'); await sleep(400);
     const dot = await page.textContent('[data-wishlink] .dot');
     ok(dot === '1', 'wish badge ignores unknown ids', dot);

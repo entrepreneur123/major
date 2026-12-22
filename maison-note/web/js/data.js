@@ -14,7 +14,7 @@ export const INDEX_NOTE = '판매량이 아니라 메종 노트가 고른 순서
 export const INDEX_HOW = [
   ['에디터 점수', '상품마다 메종 노트가 점수를 하나 매겨요. 측정한 값이 아니라 의견이에요.'],
   ['주간 순환', '점수가 비슷한 상품이 번갈아 보이도록 매주 월요일에 작은 값을 더해 순서를 바꿔요. 인기가 오르내린 결과가 아니에요.'],
-  ['내 반응', '이 기기에서 위시에 담거나 품평을 쓴 상품은 조금 올라가요.'],
+  ['내 반응', '이 기기에서 위시에 담거나 후기를 쓴 상품은 조금 올라가요.'],
   ['쓰지 않는 것', '브랜드나 매장의 판매 데이터는 쓰지 않아요. 광고나 제휴로 순서가 바뀌지 않아요.'],
 ];
 
@@ -32,10 +32,13 @@ export const PRODUCTS = RAW_PRODUCTS;
  * The long texts of the items (spec, note, tip, sources) are in a second file, so the first screen does not
  * wait for them. Every screen but the home screen needs them; the router calls this first (app.js).
  */
+/** What published reviews and real buyers say, by item id (voices.js). Filled together with the details. */
+export let VOICES = {};
 let details = null;
 export let detailsReady = false;
 export const loadDetails = () => {
-  details ||= import('./details.js').then(({ RAW_DETAILS }) => {
+  details ||= Promise.all([import('./details.js'), import('./voices.js')]).then(([{ RAW_DETAILS }, v]) => {
+    VOICES = v.VOICES;
     RAW_DETAILS.forEach(([note, tip, spec, src, pSrc], i) => {
       const p = PRODUCTS[i];
       p.ed.note = note; p.ed.tip = tip; p.spec = spec;
@@ -98,53 +101,3 @@ export const THEMES = [
 
 // Every entry must return results (the smoke test checks this).
 export const SEARCH_SUGGEST = ['첫 명품', '로고리스', '하객룩', '트렌치코트', '캐시미어', '다이버 워치', '발레 플랫', '20대 후반', '부모님 선물', '콰이어트 럭셔리', '니치 향수', '스니커즈'];
-
-// ------------------------------------------------------------------------------------------
-// Example comments so reviewers can see the comment UI populated. They are shown with an
-// "예시" badge and must be removed before launch (fabricated reviews are not allowed).
-// ------------------------------------------------------------------------------------------
-export const SEED_COMMENTS = {
-  'chanel-classic-1112': [
-    { id: 's1', nick: '예시 · 라운지', own: 'own', r: 5, crit: { d: 5, u: 4, v: 5 }, text: '체인이 무거울까 봐 걱정했는데 막상 메 보니 괜찮았어요. 다만 램스킨이라 처음 몇 달은 긁힐까 봐 조심조심 들고 다녔네요.', ts: 1765000000000 },
-    { id: 's2', nick: '예시 · 아틀리에', own: 'want', r: 4, crit: { d: 5, u: 3, v: 4 }, text: '캐주얼에 들기엔 너무 차려입은 느낌일까 봐 고민 중이에요. 데님이랑 매치한 사진 있으면 보고 싶어요.', ts: 1765500000000 },
-  ],
-  'cartier-love-bracelet': [
-    { id: 's3', nick: '예시 · 메종', own: 'own', r: 5, crit: { d: 5, u: 5, v: 5 }, text: '매일 차고 있어서 이제는 빼는 걸 잊어요. 스크래치는 꽤 생기는데 그냥 그러려니 하게 되더라고요.', ts: 1765100000000 },
-  ],
-  'vca-vintage-alhambra-pendant': [
-    { id: 's4', nick: '예시 · 살롱', own: 'own', r: 5, crit: { d: 5, u: 5, v: 4 }, text: '짧은 체인 하나 더해서 겹쳐 했더니 훨씬 자주 하게 됐어요. 단독으로만 할 땐 좀 심심했거든요.', ts: 1765200000000 },
-    { id: 's5', nick: '예시 · 갤러리', own: 'want', r: 4, crit: { d: 5, u: 4, v: 4 }, text: '자개랑 오닉스 중에 고민 중이에요. 피부가 밝은 편이면 어떤 게 더 나을까요?', ts: 1765600000000 },
-  ],
-  'maxmara-101801': [
-    { id: 's6', nick: '예시 · 클래식', own: 'own', r: 5, crit: { d: 5, u: 5, v: 5 }, text: '몇 해째 겨울마다 입고 있어요. 어깨가 넉넉해서 안에 두꺼운 니트 입어도 괜찮고요. 밝은 색이라 목 부분에 파운데이션 묻는 건 신경 쓰여요.', ts: 1765300000000 },
-  ],
-  'the-row-margaux-15': [
-    { id: 's7', nick: '예시 · 미니멀', own: 'want', r: 4, crit: { d: 5, u: 4, v: 4 }, text: '로고 없는 게 마음에 들어서 오래 들 것 같아요. 실제로 들어 보신 분, 무게는 어떤가요?', ts: 1765400000000 },
-  ],
-  'miumiu-satin-ballerinas': [
-    { id: 's8', nick: '예시 · 발레', own: 'own', r: 4, crit: { d: 5, u: 3, v: 3 }, text: '예쁜데 새틴이라 비 오는 날은 못 신어요. 흰 양말이랑 신을 때가 제일 귀여워요.', ts: 1765700000000 },
-  ],
-  'rolex-submariner-date': [
-    { id: 's9', nick: '예시 · 다이버', own: 'own', r: 5, crit: { d: 5, u: 5, v: 4 }, text: '평일엔 수트, 주말엔 티셔츠에 그대로 차요. 생각보다 두께감이 있어서 소매가 딱 맞는 셔츠에는 걸리는 편이에요.', ts: 1766000000000 },
-    { id: 's10', nick: '예시 · 워치', own: 'want', r: 4, crit: { d: 5, u: 4, v: 3 }, text: '날짜 창 있는 모델과 없는 모델 사이에서 고민 중이에요. 차고 계신 분들, 날짜를 실제로 자주 보시나요?', ts: 1766100000000 },
-  ],
-  'dior-saddle': [
-    { id: 's11', nick: '예시 · 데일리', own: 'own', r: 4, crit: { d: 5, u: 3, v: 4 }, text: '모양이 예뻐서 들 때마다 기분은 좋은데 입구가 좁아요. 카드지갑이랑 립 정도만 넣고 다녀요.', ts: 1766200000000 },
-    { id: 's12', nick: '예시 · 스트릿', own: 'want', r: 4, crit: { d: 4, u: 3, v: 3 }, text: '오블리크 패턴이 너무 눈에 띌까 봐 고민돼요. 무늬 없는 옷에만 맞추면 괜찮을까요?', ts: 1766300000000 },
-  ],
-  'cartier-tank-must': [
-    { id: 's13', nick: '예시 · 오피스', own: 'own', r: 5, crit: { d: 5, u: 4, v: 4 }, text: '시계를 잘 안 차던 사람인데 얇고 가벼워서 매일 차게 됐어요. 가죽 스트랩이라 여름엔 땀이 조금 신경 쓰여요.', ts: 1766400000000 },
-  ],
-  'hermes-kelly': [
-    { id: 's14', nick: '예시 · 살롱', own: 'want', r: 5, crit: { d: 5, u: 3, v: 3 }, text: '매장에서 처음 들어 봤는데 생각보다 단단하고 묵직했어요. 오래 들고 걸으면 손목이 좀 피곤할 것 같아요.', ts: 1766500000000 },
-  ],
-  'montblanc-meisterstuck-149': [
-    { id: 's15', nick: '예시 · 서재', own: 'own', r: 4, crit: { d: 5, u: 4, v: 3 }, text: '선물 받아서 중요한 서명할 때만 꺼내요. 크고 묵직해서 손이 작은 편이면 한 사이즈 작은 모델이 더 맞을 수도 있어요.', ts: 1766600000000 },
-  ],
-  'omega-speedmaster-professional': [
-    { id: 's16', nick: '예시 · 크로노', own: 'own', r: 5, crit: { d: 5, u: 4, v: 4 }, text: '태엽을 손으로 감는 게 처음엔 번거로웠는데 지금은 아침마다 감는 게 습관이 됐어요.', ts: 1766700000000 },
-  ],
-  'hermes-silk-tie': [
-    { id: 's17', nick: '예시 · 수트', own: 'own', r: 4, crit: { d: 4, u: 5, v: 4 }, text: '출근할 때 제일 자주 매는 타이예요. 실크가 도톰해서 매듭이 예쁘게 잡혀요.', ts: 1766800000000 },
-  ],
-};

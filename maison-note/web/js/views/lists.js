@@ -15,7 +15,7 @@ export function themes() {
   const groups = [...new Set(THEMES.map((t) => t.grp))];
   const html = `${topbar({ home: true, right: searchBtn() })}${homeNav('themes')}<h2 class="sr-only">테마</h2>
 ${groups.map((g) => `<section class="section">${secHead(g)}<div class="lines">${THEMES.filter((t) => t.grp === g).map((t) => themeRow(t)).join('')}</div></section>`).join('')}
-<p class="cnote pad" style="padding-top:20px">테마는 분류 조건으로 묶은 메종 노트 자체 기준이에요. 조건은 각 테마 화면에 적혀 있어요.</p>${footer()}`;
+${footer()}`;
   return { html, title: '테마' };
 }
 

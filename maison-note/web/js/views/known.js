@@ -34,7 +34,7 @@ export default function known(ctx) {
       <section class="section"><a class="btn ghost block" href="#/cat?v=${cat}">${esc(l)} 종류별로 보기</a></section>`;
   };
   const html = `${topbar({ back: true, title: '분야별 브랜드', right: searchBtn() })}
-    <div data-tabs>${cats.length ? tabs() : ''}</div><div data-res>${cats.length ? body() : ''}</div><p class="cnote pad" style="padding-top:28px">판매 순위가 아니라 메종 노트가 정리한 내용이에요.</p>${footer()}`;
+    <div data-tabs>${cats.length ? tabs() : ''}</div><div data-res>${cats.length ? body() : ''}</div>${footer()}`;
   const mount = (root) => {
     const onClick = (e) => {
       const t = e.target.closest('[data-kc]'); if (!t) return;

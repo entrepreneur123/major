@@ -19,7 +19,7 @@ AI로 만든 이미지가 있어요. 실제 인물이 아니고, 모양과 색�
 트렌드를 준비하고 있어요.	Trends are being prepared.	トレンドを準備しています。	趋势内容正在准备中。
 아직 이 트렌드에 맞는 상품이 없어요.	No items for this trend yet.	このトレンドに合う商品はまだありません。	暂时没有符合该趋势的商品。
 이 종류에는 아직 소개한 상품이 없어요.	No items of this type yet.	この種類の商品はまだありません。	该类型暂时没有商品。
-직접 쓴 품평은 이 기기에만 저장돼요	Reviews you write stay on this device	自分で書いたレビューはこの端末にだけ保存されます	您写的点评只保存在本设备上
+직접 쓴 후기는 이 기기에만 저장돼요	Reviews you write stay on this device	自分で書いたレビューはこの端末にだけ保存されます	您写的点评只保存在本设备上
 으로 등록돼요 · 마이에서 바꿀 수 있어요	will be shown as your name · change it in My page	で登録されます · マイページで変更できます	将作为您的昵称显示 · 可在“我的”中修改
 정보를 확인한 페이지가 중고 상품을 팔거나 누가 운영하는지 알 수 없는 곳이라 링크를 걸지 않았어요.	We do not link to the page we checked, because it sells used items or does not say who runs it.	確認したページは中古品を扱うか運営者が不明なため、リンクしていません。	所核实的页面出售二手商品或无法确认经营者，因此未附链接。
 출처로 단 페이지는 자동 접속을 막아서 직접 열어 보지 못했어요. 상품 이름과 다른 공개 자료로 정리했으니, 세부는 링크에서 확인해 주세요.	The source page blocks automated visits, so we could not open it ourselves. We worked from the item's name and other public material; please check the details at the link.	出典のページは自動アクセスを制限しているため、直接開いて確認できていません。商品名とほかの公開資料をもとにまとめたので、詳細はリンク先でご確認ください。	来源页面限制自动访问，我们未能直接打开。内容依据商品名称和其他公开资料整理，细节请在链接中确认。
@@ -50,11 +50,11 @@ AI로 만든 이미지가 있어요. 실제 인물이 아니고, 모양과 색�
 되돌리기	Undo	元に戻す	撤销
 이름과 링크를 복사했어요	Name and link copied	名前とリンクをコピーしました	已复制名称和链接
 저장하지 못했어요. 기기 저장 공간을 확인해 주세요.	Could not save. Please check the free space on your device.	保存できませんでした。端末の空き容量を確認してください。	保存失败，请检查设备存储空间。
-품평을 숨겼어요	Review hidden	レビューを非表示にしました	已隐藏该点评
+후기를 숨겼어요	Review hidden	レビューを非表示にしました	已隐藏该点评
 글을 고쳤어요	Post updated	投稿を編集しました	帖子已修改
 글을 올렸어요	Posted	投稿しました	已发布
-품평을 고쳤어요	Review updated	レビューを編集しました	点评已修改
-품평을 등록했어요	Review posted	レビューを投稿しました	点评已发布
+후기를 고쳤어요	Review updated	レビューを編集しました	点评已修改
+후기를 등록했어요	Review posted	レビューを投稿しました	点评已发布
 이 기기의 데이터를 지웠어요	Data on this device cleared	この端末のデータを消去しました	已清除本设备数据
 지우지 못했어요. 다시 시도해 주세요.	Could not clear it. Please try again.	消去できませんでした。もう一度お試しください。	清除失败，请重试。
 · 크롭·크기 조절	· cropped, resized	· トリミング・サイズ調整	· 裁剪、调整大小

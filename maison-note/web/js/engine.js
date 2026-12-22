@@ -1,13 +1,13 @@
 // Catalogue engine: filtering, facet counts, sorting, search and the weekly index.
 // Pure functions over data.js; anything device-specific (wish list etc.) is passed in.
-import { BRANDS, PRODUCTS, TAX, THEMES, SEED_COMMENTS, SORTS, DEMO, hasPhoto } from './data.js';
+import { BRANDS, PRODUCTS, TAX, THEMES, SORTS, hasPhoto } from './data.js';
 import { TREND } from './editorial.js';
 
 export const BRAND = new Map(BRANDS.map((b) => [b.id, b]));
 export const PROD = new Map(PRODUCTS.map((p) => [p.id, p]));
 export const CAT = new Map(TAX.cat.map((c) => [c.id, c]));
 export const SUB = new Map(TAX.cat.flatMap((c) => c.subs.map((s) => [s.id, { ...s, cat: c.id }])));
-const BY_ID = {};
+export const BY_ID = {};
 for (const [k, list] of Object.entries(TAX)) BY_ID[k] = new Map(list.map((o) => [o.id, o]));
 export const opt = (dim, id) => BY_ID[dim]?.get(id);
 export const label = (dim, id) => BY_ID[dim]?.get(id)?.label ?? '';
@@ -56,7 +56,7 @@ export const DIMS = [
   { k: 'co', label: '브랜드 나라', opts: TAX.country },
   { k: 'er', label: '브랜드 시대', opts: TAX.era },
   { k: 'gr', label: '브랜드 소속', opts: TAX.group },
-  { k: 'ph', label: '사진·정가', opts: [{ id: 'photo', label: '사진 있는 상품' }, { id: 'price', label: '정가 확인된 상품' }] },
+  { k: 'ph', label: '사진·정가·후기', opts: [{ id: 'photo', label: '사진 있는 상품' }, { id: 'price', label: '정가 확인된 상품' }, { id: 'voice', label: '후기 있는 상품' }] },
 ].filter((d) => d.opts.length);
 export const DIM = new Map(DIMS.map((d) => [d.k, d]));
 const VALID = new Map(DIMS.map((d) => [d.k, new Set(d.opts.map((o) => o.id))]));
@@ -73,7 +73,7 @@ function valsBase(p) {
     c: [p.c], s: [p.s], z: one(p.z), g: p.g.includes('U') ? ['W', 'M', 'U'] : p.g, a: p.a, m: p.m, o: p.o,
     pr: one(bandOf(p)?.id), br: [p.b], lv: [p.lv], lg: [p.lg], cl: p.cl || [], mt: p.mt || [], pt: one(p.pt), se: [p.se],
     de: one(decadeOf(p)), ti: one(b && levelOf(b)), co: one(b?.co), er: one(b && eraOf(b)), gr: one(b?.gr),
-    ph: [...(hasPhoto(p) ? ['photo'] : []), ...(p.pAt ? ['price'] : [])],
+    ph: [...(hasPhoto(p) ? ['photo'] : []), ...(p.pAt ? ['price'] : []), ...(p.vo ? ['voice'] : [])],
     av: [availOf(p), ...(p.lim ? ['lim'] : [])],
     gd: GRADE.has(p.id) ? [GRADE.get(p.id).id] : [],
     get tr() { const list = trendsOf(p, this); Object.defineProperty(this, 'tr', { value: list }); return list; },
@@ -385,11 +385,10 @@ export function themeOfWeek(now = new Date()) {
 }
 
 // ------------------------------------------------------------------ reviews (sample + device)
-export const sampleReviews = (pid) => ((DEMO && SEED_COMMENTS[pid]) || []).map((c) => ({ ...c, sample: true }));
 export function reviewSummary(list) {
   if (!list.length) return null;
   const avg = (fn) => Math.round((list.reduce((s, c) => s + fn(c), 0) / list.length) * 10) / 10;
-  return { n: list.length, r: avg((c) => c.r), d: avg((c) => c.crit.d), u: avg((c) => c.crit.u), v: avg((c) => c.crit.v), samples: list.filter((c) => c.sample).length };
+  return { n: list.length, r: avg((c) => c.r), d: avg((c) => c.crit.d), u: avg((c) => c.crit.u), v: avg((c) => c.crit.v) };
 }
 
 // ------------------------------------------------------------------ search

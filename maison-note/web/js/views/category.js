@@ -36,13 +36,12 @@ function pane(v) {
       ${block('예산', TAX.price.filter((p) => n(f.counts.pr, p.id)).map((p) => row(`#/shop?c=${v}&pr=${p.id}`, p.label, n(f.counts.pr, p.id))).join(''))}`;
   }
   switch (v) {
-    case 'age': return block('', TAX.age.map((a) => row(`#/g/age/${a.id}`, a.label, n(C.a, a.id))).join(''))
-      + '<p class="cnote">나이대는 메종 노트가 제안하는 구분이에요. 정해진 규칙이 아니니 마음에 드는 것부터 보세요.</p>';
+    case 'age': return block('', TAX.age.map((a) => row(`#/g/age/${a.id}`, a.label, n(C.a, a.id))).join(''));
     case 'mood': return block('', TAX.mood.filter((m) => n(C.m, m.id)).map((m) => row(`#/g/mood/${m.id}`, m.label, n(C.m, m.id))).join(''));
     case 'occasion': return block('', TAX.occasion.filter((o) => n(C.o, o.id)).map((o) => row(`#/g/occasion/${o.id}`, o.label, n(C.o, o.id))).join(''));
     case 'price': return block('', TAX.price.filter((p) => n(C.pr, p.id)).map((p) => row(`#/shop?pr=${p.id}`, p.label, n(C.pr, p.id))).join(''));
     case 'avail': return block('지금 살 수 있는지', TAX.avail.filter((o) => n(C.av, o.id)).map((o) => row(`#/shop?av=${o.id}`, o.label, n(C.av, o.id))).join(''))
-      + '<p class="cnote">확인한 날의 공식 사이트와 기사를 기준으로 나눴어요. 확인하지 못한 상품은 모른다고 적어요.</p><p class="cnote"><a class="link" href="#/archive">한정판과 단종 제품 모아 보기</a></p>';
+      + '<p class="cnote"><a class="link" href="#/archive">한정판과 단종 제품 모아 보기</a></p>';
     case 'trend': return block('', TREND.trends.map((t) => row(`#/trend/${t.id}`, t.k, n(C.tr, t.id))).join('') || '<p class="cnote">준비 중이에요.</p>');
     case 'theme': return [...new Set(THEMES.map((t) => t.grp))].map((g) => block(g, THEMES.filter((t) => t.grp === g).map((t) => ({ t, c: themeProducts(t).length })).filter((x) => x.c).map(({ t, c }) => row(`#/t/${t.id}`, t.ko, c)).join(''))).join('');
     case 'color': return block('', TAX.color.filter((o) => n(C.cl, o.id)).map((o) => `<a class="crow" href="#/shop?cl=${o.id}"><span class="t">${swatch(o)}${esc(o.label)}</span><span class="n">${n(C.cl, o.id)}</span></a>`).join(''));
@@ -50,8 +49,7 @@ function pane(v) {
     case 'pattern': return block('', TAX.pattern.filter((o) => n(C.pt, o.id)).map((o) => row(`#/g/pattern/${o.id}`, o.label, n(C.pt, o.id))).join(''));
     case 'logo': return block('로고가 드러나는 정도', TAX.logo.map((o) => row(`#/shop?lg=${o.id}`, o.label, n(C.lg, o.id))).join(''))
       + block('레벨', TAX.level.map((o) => row(`#/shop?lv=${o.id}`, o.label, n(C.lv, o.id))).join('')) + block('시즌', TAX.season.map((o) => row(`#/shop?se=${o.id}`, o.label, n(C.se, o.id))).join(''));
-    case 'decade': return block('처음 나온 시기', TAX.decade.filter((o) => n(C.de, o.id)).map((o) => row(`${shopLink({ de: [o.id], sort: 'year' })}`, o.label, n(C.de, o.id))).join(''))
-      + '<p class="cnote">출처에서 등장 연도를 확인한 상품만 세었어요.</p>';
+    case 'decade': return block('처음 나온 시기', TAX.decade.filter((o) => n(C.de, o.id)).map((o) => row(`${shopLink({ de: [o.id], sort: 'year' })}`, o.label, n(C.de, o.id))).join(''));
     default: return block('브랜드 등급', TAX.tier.map((o) => row(`#/brands?ti=${o.id}`, o.label, n(C.ti, o.id))).join(''))
       + block('나라', TAX.country.filter((o) => n(C.co, o.id)).map((o) => row(`#/brands?co=${o.id}`, o.label, n(C.co, o.id))).join(''))
       + block('소속 그룹', TAX.group.filter((o) => n(C.gr, o.id)).map((o) => row(`#/brands?gr=${o.id}`, o.label, n(C.gr, o.id))).join(''))

@@ -35,7 +35,7 @@ ${topbar({ back: true, title: '브랜드 소개', right: searchBtn() })}
   <h2 class="h1">${esc(b.k)}</h2>
   <p class="ln">${esc(b.note)}</p>
 </header>
-<section class="section">${secHead('등급')}${levelLine(b)}${levelWhy ? `<p class="rp">${levelWhy}</p>` : ''}<p class="cnote">브랜드가 정한 등급이 아니라 가격으로 나눈 메종 노트의 구분이에요. <a class="link" href="#/info/grade">기준 보기</a></p></section>
+<section class="section">${secHead('등급')}${levelLine(b)}${levelWhy ? `<p class="rp">${levelWhy}</p>` : ''}<p class="cnote"><a class="link" href="#/info/grade">기준 보기</a></p></section>
 ${b.sig?.length ? `<section class="section">${secHead('대표 제품')}<div class="fame">${b.sig.map((x) => { const it = sigItem(b.id, x); return `<a href="${it ? `#/p/${it.id}` : itemsOf(b.id, x.s).length ? shopLink({ br: [b.id], s: [x.s] }) : `#/type/${x.s}`}"><div class="fx"><small>${esc(SUB.get(x.s)?.label ?? '')}</small><b>${esc(x.t)}</b><p>${esc(x.d)}</p></div>${it ? pImg(it, 'th', { sizes: '84px', tile: 'thumb' }) : ''}</a>`; }).join('')}</div></section>` : ''}
 ${b.first || entry ? `<section class="section">${secHead('첫 구매라면')}${b.first ? `<p class="rp">${esc(b.first)}</p>` : ''}${entry ? `<p class="rp"><a class="link" href="#/p/${entry.id}">${esc(entry.k)}</a></p>` : ''}</section>` : ''}
 ${hot.length ? `<section class="section">${secHead('지금 화제')}<div class="hots">${hot.map(hotRow).join('')}</div></section>` : ''}

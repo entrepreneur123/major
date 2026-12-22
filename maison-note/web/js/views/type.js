@@ -56,8 +56,8 @@ ${adBanner('list')}
 ${tr.length ? `<section class="section">${secHead('지금 이 종류의 트렌드')}<div class="tlist">${tr.map((t) => `<a class="trow" href="#/trend/${t.id}"><div class="k">${esc(t.k)}</div></a>`).join('')}</div></section>` : ''}
 ${few ? '' : full}
 <div class="folds">
-${fold('가격대', items.length ? `${bandChart(items, base)}<p class="cnote">추정 가격을 포함한 상품 수예요.</p>` : '')}
-${fold('급별 대표 모델', items.length >= 12 ? `${ladder(items, 12)}<p class="cnote">${esc(cat.label)} 전체 가격과 견준 메종 노트의 구분이에요. <a class="link" href="#/info/grade">기준 보기</a></p>` : '')}
+${fold('가격대', items.length ? `${bandChart(items, base)}` : '')}
+${fold('급별 대표 모델', items.length >= 12 ? `${ladder(items, 12)}<p class="cnote"><a class="link" href="#/info/grade">기준 보기</a></p>` : '')}
 </div>
 ${g?.near?.length ? `<section class="section">${secHead('함께 볼 종류')}<div class="chips wrap">${g.near.filter((x) => SUB.has(x)).map((x) => `<a class="chip" href="#/type/${x}">${esc(SUB.get(x).label)}</a>`).join('')}</div></section>` : ''}
 ${footer()}`;

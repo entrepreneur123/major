@@ -8,13 +8,18 @@ import { PHOTOS, LOGOS, MORE, LOOKS } from './media.js';
 
 export const altOf = (p) => `${BRAND.get(p.b).n} ${p.k} 사진`;
 /** Price text: the checked list price, or only the estimated band when we could not check it. */
-export const priceText = (p) => (p.end && !p.pAt ? endWord(p) : p.np ? '가격 미확인' : p.pAt ? won(p.p) : `${bandOf(p).label}${/이하|이상/.test(bandOf(p).label) ? '' : '대'}`);
+/** Money of the brand's site abroad, the way Korean papers write it: 2,455달러. */
+const UNIT = { USD: '달러', EUR: '유로', GBP: '파운드', CAD: '캐나다달러', AUD: '호주달러', AED: '디르함', CNY: '위안', JPY: '엔', CHF: '프랑', HKD: '홍콩달러' };
+export const abroad = (p) => `${p.fp[0].toLocaleString('ko-KR')}${UNIT[p.fp[1]]}`;
+/** What that is in won, rounded: "약 327만원". */
+export const about = (p) => `약 ${p.p >= 1e6 ? `${Math.round(p.p / 1e4).toLocaleString('ko-KR')}만원` : `${(Math.round(p.p / 1e3) / 10).toLocaleString('ko-KR')}만원`}`;
+export const priceText = (p) => (p.end && !p.pAt ? endWord(p) : p.np ? '가격 미확인' : p.fp ? abroad(p) : p.pAt ? won(p.p) : `${bandOf(p).label}${/이하|이상/.test(bandOf(p).label) ? '' : '대'}`);
 /** Was the price checked more than 90 days ago? pAt is "2026.12.22 확인" or "2026.01 보도" (then: end of that month). */
 export function oldPrice(p, now = Date.now()) {
   const m = /^(\d{4})\.(\d{2})(?:\.(\d{2}))?/.exec(p.pAt || '');
   return Boolean(m) && now - new Date(+m[1], m[3] ? m[2] - 1 : +m[2], m[3] ? +m[3] : 0).getTime() > 90 * 864e5;
 }
-export const priceHTML = (p) => `${p.end && !p.pAt ? `<span class="np">${endWord(p)}</span>` : p.np ? '<span class="np">가격 미확인</span>' : p.pAt ? `<b>${won(p.p)}</b>` : `${esc(priceText(p))} <i>추정</i>`}${p.lim && !p.end ? ' <em class="lim">한정</em>' : ''}`;
+export const priceHTML = (p) => `${p.end && !p.pAt ? `<span class="np">${endWord(p)}</span>` : p.np ? '<span class="np">가격 미확인</span>' : p.fp ? `<b>${abroad(p)}</b> <i>${about(p)}</i>` : p.pAt ? `<b>${won(p.p)}</b>` : `${esc(priceText(p))} <i>추정</i>`}${p.lim && !p.end ? ' <em class="lim">한정</em>' : ''}`;
 const COLOR = new Map(TAX.color.map((c) => [c.id, c.hex]));
 
 // ------------------------------------------------------------------ letter plates
@@ -83,10 +88,10 @@ export const shots = (p) => (PHOTOS[p.id] ? [{ k: p.id, ...PHOTOS[p.id] }, ...(M
 export const sa = (c) => (/BY-SA/i.test(c.l) ? ' (고친 사진도 같은 라이선스)' : '');
 const creditSrc = (c) => (c.s ? `<a href="${esc(c.s)}" data-ext>${c.met ? '메트로폴리탄 미술관' : '위키미디어 공용'}</a>` : '');
 const creditLic = (c) => (c.u ? `<a href="${esc(c.u)}" data-ext>${esc(c.l)}</a>` : esc(c.l));
-/** One quiet line under the photo: who took it and under which licence. */
-export function photoCredit(p, i = 0) {
+/** One line under the photo, only when it shows another version than the item. Who took it stands in the last closed row. */
+export function photoNote(p, i = 0) {
   const c = shots(p)[i];
-  return c ? `<p class="credit">사진 ${esc(c.a)} · ${creditLic(c)}</p>` : '';
+  return c?.n ? `<p class="credit">${esc(c.n)}</p>` : '';
 }
 /** Full credits (author, licence, source, changes) of every photo of the item. */
 export const creditList = (p) => shots(p).map((c) => `<p class="credit-f">${c.v ? `<b>${esc(c.v)}</b> ` : ''}${esc(c.a)} · ${creditLic(c)}${c.s ? ` · ${creditSrc(c)}` : ''} · ${esc(c.ch)}${sa(c)}${c.n ? `<br>${esc(c.n)}` : ''}</p>`).join('');
@@ -99,11 +104,11 @@ export const letterTile = (id, b, cls = '') => `<span class="pl pl-thumb ${cls}"
  * Top of the product page: the picture and, beside it, one line of text set vertically (side: trusted markup).
  * Several photos become a swipeable row with thumbnails that name the angle or colour.
  */
-export function gallery(p, side = '') {
+export function gallery(p, side = '', over = '') {
   const list = shots(p);
-  if (list.length < 2) return `<div class="stage"><div class="pdp-stage">${pImg(p, '', { hero: true })}</div>${side}</div>`;
+  if (list.length < 2) return `<div class="stage"><div class="pdp-stage">${pImg(p, '', { hero: true })}${over}</div>${side}</div>`;
   const alt = (c, i) => `${altOf(p)} ${i + 1}/${list.length}${c.v ? `, ${c.v}` : ''}`;
-  return `<div class="stage"><div class="pdp-stage many"><div class="gtrack" data-gt tabindex="0" role="group" aria-label="상품 사진 ${list.length}장">${list.map((c, i) => `<span class="pl pl-hero ${(c.ch || '').includes('배경 제거') ? 'cut' : 'full'}">${i || !isCut(p.id) ? '' : plate(p, 'hero', true)}<img src="img/p/${c.k}.webp" alt="${esc(alt(c, i))}" width="300" height="360" ${i ? 'loading="lazy"' : 'fetchpriority="high"'} decoding="async"></span>`).join('')}</div><span class="gcount" data-gc>1/${list.length}</span></div>${side}</div>
+  return `<div class="stage"><div class="pdp-stage many"><div class="gtrack" data-gt tabindex="0" role="group" aria-label="상품 사진 ${list.length}장">${list.map((c, i) => `<span class="pl pl-hero ${(c.ch || '').includes('배경 제거') ? 'cut' : 'full'}">${i || !isCut(p.id) ? '' : plate(p, 'hero', true)}<img src="img/p/${c.k}.webp" alt="${esc(alt(c, i))}" width="300" height="360" ${i ? 'loading="lazy"' : 'fetchpriority="high"'} decoding="async"></span>`).join('')}</div><span class="gcount" data-gc>1/${list.length}</span>${over}</div>${side}</div>
     <div class="gthumbs" data-gn>${list.map((c, i) => `<button class="${i ? '' : 'on'}" data-gi="${i}" aria-label="${esc(c.v || `사진 ${i + 1}`)} 보기"><img src="img/p/${c.k}@s.webp" alt="" width="56" height="67" loading="lazy" decoding="async"><span>${esc(c.v || `사진 ${i + 1}`)}</span></button>`).join('')}</div>`;
 }
 export function mountGallery(root, p) {
@@ -115,7 +120,7 @@ export function mountGallery(root, p) {
     at = i;
     root.querySelector('[data-gc]').textContent = `${i + 1}/${n}`;
     root.querySelectorAll('[data-gi]').forEach((b, j) => b.classList.toggle('on', j === i));
-    root.querySelector('[data-credit]').innerHTML = photoCredit(p, i); // each photo has its own author and licence
+    root.querySelector('[data-credit]').innerHTML = photoNote(p, i);
   };
   const onScroll = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => show(Math.round(track.scrollLeft / track.clientWidth))); };
   const onClick = (e) => { const b = e.target.closest('[data-gi]'); if (b) track.scrollTo({ left: Number(b.dataset.gi) * track.clientWidth, behavior: 'smooth' }); };
@@ -266,6 +271,5 @@ export function empty(text, { glyph = 'search', action = '' } = {}) {
 }
 
 export function footer() {
-  return `<footer class="foot"><p>메종 노트는 브랜드와 제휴 관계가 없는 정보 앱이에요. 로고와 상표는 각 브랜드의 것이고, 매장 가격은 여기 적힌 정가와 다를 수 있어요.</p>
-    <p><a href="#/info/about">서비스 안내</a><a href="#/info/credits">사진·로고 출처</a><a href="#/info/licenses">라이선스</a></p></footer>`;
+  return `<footer class="foot"><p><a href="#/info/about">서비스 안내</a><a href="#/info/credits">사진·로고 출처</a><a href="#/info/licenses">라이선스</a></p></footer>`;
 }

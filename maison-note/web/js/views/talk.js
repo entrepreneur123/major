@@ -150,7 +150,7 @@ function needNick() {
   if (store.nick()) return Promise.resolve(store.nick());
   return new Promise((done) => {
     let val = null;
-    const s = openSheet({ title: '닉네임', body: `<div class="form-row" style="border:0"><div class="k"><label for="tk-nick">글과 품평에 표시될 이름</label><span class="opt">2–12자</span></div><input id="tk-nick" class="input" maxlength="${store.LIMIT.nickMax}" autocomplete="off" placeholder="닉네임"><div class="err" data-err role="alert"></div></div>`,
+    const s = openSheet({ title: '닉네임', body: `<div class="form-row" style="border:0"><div class="k"><label for="tk-nick">글과 후기에 표시될 이름</label><span class="opt">2–12자</span></div><input id="tk-nick" class="input" maxlength="${store.LIMIT.nickMax}" autocomplete="off" placeholder="닉네임"><div class="err" data-err role="alert"></div></div>`,
       foot: '<button class="btn ghost" data-no>취소</button><button class="btn primary" data-ok>확인</button>', onClose: () => done(val) });
     const inp = s.sheet.querySelector('#tk-nick');
     const ok = () => { const v = inp.value.trim(); const err = badNick(v); if (err) { s.sheet.querySelector('[data-err]').textContent = err; haptic('error'); return; } val = v; closeSheet(s); };

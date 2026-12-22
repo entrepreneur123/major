@@ -49,8 +49,7 @@ export default function compare(ctx) {
     return `<div class="cmp" style="--n:${n}"><div class="chead">${list.map(slot).join('')}${list.length < MAX ? `<button class="cadd" data-add>${icon('plus')}<span>추가</span></button>` : ''}</div>
       ${list.length > 1 ? `<div class="ctool"><span class="meta">${all.filter((r) => !same(r)).length}개 항목이 달라요</span><button class="chip ${diff ? 'on' : ''}" data-diff aria-pressed="${diff}">다른 것만 보기</button></div>` : ''}
       <dl class="ctab">${show.map((r) => `<div class="cr ${list.length > 1 && !same(r) ? 'df' : ''}"><dt>${esc(r.k)}</dt><dd>${r.v.map((x) => `<span>${x ? (r.raw ? x : esc(x)) : '–'}</span>`).join('')}</dd></div>`).join('')}
-      <div class="cr"><dt>공식 링크</dt><dd>${list.map((p) => { const l = itemLinks(p, BRAND.get(p.b)).find((x) => x.kind === 'official' || x.kind === 'home'); return `<span>${l ? `<a class="link" href="${esc(l.url)}" data-ext>${l.kind === 'official' ? '상품 페이지' : '홈페이지'}</a>` : '–'}</span>`; }).join('')}</dd></div></dl></div>
-      <p class="cnote pad" style="padding-top:14px">추정 가격과 급은 메종 노트가 정리한 값이에요. 정확한 사양은 공식 홈페이지에서 확인해 주세요.</p>`;
+      <div class="cr"><dt>공식 링크</dt><dd>${list.map((p) => { const l = itemLinks(p, BRAND.get(p.b)).find((x) => x.kind === 'official' || x.kind === 'home'); return `<span>${l ? `<a class="link" href="${esc(l.url)}" data-ext>${l.kind === 'official' ? '상품 페이지' : '홈페이지'}</a>` : '–'}</span>`; }).join('')}</dd></div></dl></div>`;
   };
   const html = `${topbar({ back: true, title: '비교하기' })}<div data-res>${body()}</div>${footer()}`;
   const mount = (root) => {

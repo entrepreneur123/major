@@ -47,7 +47,6 @@ ${topbar({ back: true, title: b.n, titleHtml: `<h1 class="sr-only">${esc(b.k)} $
   <div class="bm-l"><span>${esc(facts.join(' · '))}</span><a href="#/b/${b.id}/about">브랜드 소개</a></div>
 </header>
 ${items.length ? `<div class="btabs" data-tabs>${cats.length > 1 ? tabs() : ''}</div><div data-res>${body()}</div>` : ''}
-${disclaimer(b)}
 ${footer()}`;
 
   const mount = (root) => {

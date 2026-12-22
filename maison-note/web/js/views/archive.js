@@ -35,9 +35,9 @@ export default function archive(ctx) {
     }).join('');
   };
   const html = `${topbar({ home: true, right: searchBtn() })}${homeNav('archive')}
-<header class="ghead"><h2 class="h1">아카이브</h2><p>수량을 정해 판 한정판과 이제는 만들지 않는 제품이에요. 연도와 수량은 출처에서 확인한 것만 적었어요.</p><p class="glink"><a class="link" href="#/deep">레퍼런스 번호, 가죽, 디자이너 시대 알아보기</a></p></header>
+<header class="ghead"><h2 class="h1">아카이브</h2><p>수량을 정해 판 한정판과 이제는 만들지 않는 제품이에요.</p><p class="glink"><a class="link" href="#/deep">레퍼런스 번호, 가죽, 디자이너 시대 알아보기</a></p></header>
 <div data-ctl>${ctl()}</div><div data-res>${body()}</div>
-<p class="cnote pad gend">단종과 판매 종료는 새 제품 기준이에요. 메종 노트는 중고 판매처를 연결하지 않아요.</p>${footer()}`;
+${footer()}`;
   const mount = (root) => {
     const C = root.querySelector('[data-ctl]'); const R = root.querySelector('[data-res]');
     const onClick = (e) => {

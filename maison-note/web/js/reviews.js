@@ -1,6 +1,7 @@
-// Review (품평) section of the product page: summary, list, like/report/delete, and the write sheet.
+// Review (후기) section of the product page: summary, list, like/report/delete, and the write sheet.
 import * as store from './store.js';
-import { sampleReviews, reviewSummary, BRAND } from './engine.js';
+import { VOICES } from './data.js';
+import { reviewSummary, BRAND } from './engine.js';
 import { pImg, bMark } from './comp.js';
 import { esc, ymd, stars, toast, haptic, openSheet, closeSheet, confirmSheet, keepFocus } from './ui.js';
 import { icon } from './icons.js';
@@ -10,7 +11,7 @@ const CRIT = [['d', '디자인'], ['u', '활용도'], ['v', '소장가치']];
 const RATE_CAP = ['', '별로예요', '아쉬워요', '보통이에요', '만족해요', '아주 만족해요'];
 const drafts = new Map(); // unfinished reviews per product, kept for this app session
 
-const allReviews = (pid) => [...store.myComments(pid), ...sampleReviews(pid)];
+const allReviews = (pid) => store.myComments(pid);
 const isHidden = (c) => !c.mine && store.isReported(c.id);
 /** Summary of the reviews this user sees (reported ones excluded), or null if there are none. */
 export const visibleSummary = (pid) => reviewSummary(allReviews(pid).filter((c) => !isHidden(c)));
@@ -27,10 +28,10 @@ function sorted(list, mode) {
 function item(c) {
   const liked = store.isLiked(c.id);
   if (isHidden(c)) {
-    return `<article class="rv hidden"><p class="text">숨긴 품평이에요.</p><div class="acts"><button data-unreport="${esc(c.id)}">다시 보기</button></div></article>`;
+    return `<article class="rv hidden"><p class="text">숨긴 후기예요.</p><div class="acts"><button data-unreport="${esc(c.id)}">다시 보기</button></div></article>`;
   }
   return `<article class="rv">
-    <div class="top">${c.sample ? '<span class="badge-s sample">예시</span>' : `<span class="nick"${c.mine ? ' translate="no"' : ''}>${esc(c.nick || '익명')}</span>`}<span class="badge-s ${c.own === 'own' ? 'own' : ''}">${c.own === 'own' ? '보유' : '관심'}</span>${c.mine ? '<span class="badge-s">내 품평</span>' : ''}<span class="date">${ymd(c.ts)}</span></div>
+    <div class="top">${`<span class="nick"${c.mine ? ' translate="no"' : ''}>${esc(c.nick || '익명')}</span>`}<span class="badge-s ${c.own === 'own' ? 'own' : ''}">${c.own === 'own' ? '보유' : '관심'}</span>${c.mine ? '<span class="badge-s">내 후기</span>' : ''}<span class="date">${ymd(c.ts)}</span></div>
     ${stars(c.r)}
     <div class="crit-inline">${CRIT.map(([k, l]) => `<span>${l} <b>${c.crit[k]}</b></span>`).join('')}</div>
     <p class="text"${c.mine ? ' translate="no"' : ''}>${esc(c.text)}</p>
@@ -40,21 +41,30 @@ function item(c) {
     </div></article>`;
 }
 
+const points = (list, cls, title) => (list?.length ? `<div class="${cls}"><h3>${title}</h3><ul>${list.map(([t]) => `<li>${esc(t)}</li>`).join('')}</ul></div>` : '');
+/** What published reviews and real buyers of a shop say, in short words; which ones is one tap away. */
+function voiceHTML(v) {
+  if (!v || !(v.s?.length || v.r)) return '';
+  const src = [...new Map((v.s || []).map((x) => [x.u, x])).values()];
+  const pubs = [...new Set(src.map((x) => x.p))];
+  return `<div class="voice">${v.r ? `<p class="vr"><b>${v.r[0].toFixed(1)}</b>${stars(v.r[0])}<a href="${esc(v.r[3])}" data-ext>${esc(v.r[2])} 구매자 ${v.r[1].toLocaleString('ko-KR')}명</a></p>` : ''}
+    ${v.g?.length || v.b?.length ? `<div class="pc">${points(v.g, 'pro', '좋다는 점')}${points(v.b, 'con', '아쉽다는 점')}</div>` : ''}
+    ${src.length ? `<details class="vsrc"><summary>${esc(pubs.join(', '))} 후기 요약</summary>${src.map((x) => `<a href="${esc(x.u)}" data-ext>${esc(x.p)}${x.d ? ` · ${esc(x.d.replace(/-/g, '.'))}` : ''}</a>`).join('')}</details>` : ''}</div>`;
+}
+
 export function reviewsHTML(p, mode = 'best') {
   const list = allReviews(p.id);
   const sum = visibleSummary(p.id);
-  const head = `<div class="sec-head"><h2 class="h2">품평</h2><button class="more" data-write>쓰기</button></div>`;
-  if (!list.length) {
-    return `${head}<p class="rp">아직 품평이 없어요. 이 상품의 첫 품평을 남겨 주세요.</p>`;
-  }
+  const voice = voiceHTML(VOICES[p.id]);
+  const head = `<div class="sec-head"><h2 class="h2">후기</h2><button class="more" data-write>쓰기</button></div>${voice}`;
+  if (!list.length) return voice ? head : `${head}<p class="rp">써 보셨다면 첫 후기를 남겨 주세요.</p>`;
   const shown = sorted(list, mode);
-  const summary = sum ? `<div class="rv-summary"><div class="rv-score"><div class="big">${sum.r.toFixed(1)}</div>${stars(sum.r)}<div class="cnt">품평 ${sum.n}개</div></div>
-    <div class="crit">${CRIT.map(([k, l]) => `<div class="row"><span>${l}</span><div class="bar"><i style="width:${sum[k] * 20}%"></i></div><b>${sum[k].toFixed(1)}</b></div>`).join('')}</div></div>
-  <div class="rv-note">${sum.samples ? `예시 품평 ${sum.samples}개 포함 · ` : ''}직접 쓴 품평은 이 기기에만 저장돼요</div>` : '';
+  const summary = sum && sum.n > 1 ? `<div class="rv-summary"><div class="rv-score"><div class="big">${sum.r.toFixed(1)}</div>${stars(sum.r)}<div class="cnt">후기 ${sum.n}개</div></div>
+    <div class="crit">${CRIT.map(([k, l]) => `<div class="row"><span>${l}</span><div class="bar"><i style="width:${sum[k] * 20}%"></i></div><b>${sum[k].toFixed(1)}</b></div>`).join('')}</div></div>` : '';
   return `${head}
   ${summary}
-  <div class="rv-tools"><div class="rv-sort" role="tablist">${[['best', '공감순'], ['new', '최신순'], ['own', '보유자만']].map(([id, l]) => `<button role="tab" data-rvsort="${id}" class="${mode === id ? 'on' : ''}" aria-selected="${mode === id}">${l}</button>`).join('')}</div></div>
-  ${shown.length ? shown.map(item).join('') : '<div class="empty">보유자가 쓴 품평이 아직 없어요.</div>'}`;
+  ${list.length > 1 ? `<div class="rv-tools"><div class="rv-sort" role="tablist">${[['best', '공감순'], ['new', '최신순'], ['own', '보유자만']].map(([id, l]) => `<button role="tab" data-rvsort="${id}" class="${mode === id ? 'on' : ''}" aria-selected="${mode === id}">${l}</button>`).join('')}</div></div>` : ''}
+  ${shown.length ? shown.map(item).join('') : '<div class="empty">보유자가 쓴 후기가 아직 없어요.</div>'}`;
 }
 
 /** Wire the section. */
@@ -74,16 +84,16 @@ export function mountReviews(sec, p) {
     }
     const rp = t.closest('[data-report]');
     if (rp) {
-      const ok = await confirmSheet({ title: '품평 숨기기', text: '이 기기에서 이 품평을 숨길까요? 숨긴 품평은 다시 볼 수 있어요.', ok: '숨기기' });
+      const ok = await confirmSheet({ title: '후기 숨기기', text: '이 기기에서 이 후기를 숨길까요? 숨긴 후기는 다시 볼 수 있어요.', ok: '숨기기' });
       if (!ok) return;
-      if (store.report(rp.dataset.report)) { toast('품평을 숨겼어요'); redraw(); } else fail();
+      if (store.report(rp.dataset.report)) { toast('후기를 숨겼어요'); redraw(); } else fail();
       return;
     }
     const ur = t.closest('[data-unreport]');
     if (ur) { if (store.unreport(ur.dataset.unreport)) redraw(); else fail(); return; }
     const del = t.closest('[data-del]');
     if (del) {
-      const ok = await confirmSheet({ title: '품평 삭제', text: '내 품평을 삭제할까요? 삭제하면 되돌릴 수 없어요.', ok: '삭제', danger: true });
+      const ok = await confirmSheet({ title: '후기 삭제', text: '내 후기를 삭제할까요? 삭제하면 되돌릴 수 없어요.', ok: '삭제', danger: true });
       if (!ok) return;
       if (store.deleteComment(p.id, del.dataset.del)) { toast('삭제했어요'); redraw(); } else fail();
       return;
@@ -114,12 +124,12 @@ function openWrite(p, done, old) {
     <div class="form-row"><div class="k">항목별 평가</div><div class="crit-rate">
       ${CRIT.map(([k, l]) => `<div class="row"><span>${l}</span><div class="dots" role="radiogroup" aria-label="${l}">${[1, 2, 3, 4, 5].map((i) => `<button role="radio" data-c="${k}" data-n="${i}" aria-label="${l} ${i}점"><i></i></button>`).join('')}</div><b data-cv="${k}"></b></div>`).join('')}
     </div></div>
-    <div class="form-row"><div class="k"><label for="rv-text">품평</label><span class="counter" data-count></span></div>
+    <div class="form-row"><div class="k"><label for="rv-text">후기</label><span class="counter" data-count></span></div>
       <textarea id="rv-text" class="textarea" maxlength="${store.LIMIT.textMax}" placeholder="실제로 써 보거나 매장에서 본 느낌을 적어 주세요. (10자 이상)">${esc(st.text)}</textarea>
-      <div class="guide">${icon('info')}<span>링크, 연락처, 사고파는 글과 욕설은 걸러요. 품평은 이 기기에만 저장돼요.</span></div></div>
-    ${needNick ? `<div class="form-row"><div class="k"><label for="rv-nick">닉네임</label><span class="opt">2–12자</span></div><input id="rv-nick" class="input" maxlength="${store.LIMIT.nickMax}" autocomplete="off" placeholder="품평에 표시될 이름"></div>` : `<div class="form-row meta">닉네임 <b style="color:var(--ink)" translate="no">${esc(store.nick())}</b> 으로 등록돼요 · 마이에서 바꿀 수 있어요</div>`}
+      <div class="guide">${icon('info')}<span>링크, 연락처, 사고파는 글과 욕설은 걸러요. 후기는 이 기기에만 저장돼요.</span></div></div>
+    ${needNick ? `<div class="form-row"><div class="k"><label for="rv-nick">닉네임</label><span class="opt">2–12자</span></div><input id="rv-nick" class="input" maxlength="${store.LIMIT.nickMax}" autocomplete="off" placeholder="후기에 표시될 이름"></div>` : `<div class="form-row meta">닉네임 <b style="color:var(--ink)" translate="no">${esc(store.nick())}</b> 으로 등록돼요 · 마이에서 바꿀 수 있어요</div>`}
     <div class="form-row" style="border:0;padding-top:0"><div class="err" data-err role="alert"></div></div>`;
-  const s = openSheet({ title: old ? '품평 고치기' : '품평 쓰기', full: true, body, foot: '<button class="btn ghost" data-cancel>취소</button><button class="btn primary" data-submit>저장</button>', onClose: () => { drafts.set(key, st); } });
+  const s = openSheet({ title: old ? '후기 고치기' : '후기 쓰기', full: true, body, foot: '<button class="btn ghost" data-cancel>취소</button><button class="btn primary" data-submit>저장</button>', onClose: () => { drafts.set(key, st); } });
   const el = s.sheet;
   const ta = el.querySelector('#rv-text');
   const errEl = el.querySelector('[data-err]');
@@ -150,7 +160,7 @@ function openWrite(p, done, old) {
     if (!st.own) err = '갖고 있는지, 관심만 있는지 선택해 주세요.';
     else if (!st.r) err = '총점을 선택해 주세요.';
     else if (!st.d || !st.u || !st.v) err = '항목별 평가를 모두 선택해 주세요.';
-    else if ([...text].length < MIN) err = `품평은 ${MIN}자 이상 적어 주세요.`;
+    else if ([...text].length < MIN) err = `후기는 ${MIN}자 이상 적어 주세요.`;
     else err = blocked(text);
     let nk = store.nick();
     if (!err && needNick) {
@@ -167,7 +177,7 @@ function openWrite(p, done, old) {
     s.onClose = null;
     closeSheet(s);
     haptic('success');
-    toast(old ? '품평을 고쳤어요' : '품평을 등록했어요');
+    toast(old ? '후기를 고쳤어요' : '후기를 등록했어요');
     done();
   }
 }
