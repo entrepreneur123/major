@@ -5,7 +5,7 @@ const {finder}=await import(R+'lang/rules.js').then(m=>m); const d=(await import
 const {PRODUCTS,BRANDS}=await import(R+'data.js');
 const dict=new Map(Object.entries(d)); for(const p of PRODUCTS) if(!dict.has(p.k)) dict.set(p.k,p.n); for(const b of BRANDS) dict.set(b.k,b.n);
 const f=finder(dict,L,{krw:s=>s,man:s=>s,range:(a,b)=>a+b});
-const files=[...fs.readdirSync(R).filter(x=>x.endsWith('.js')&&!/^(catalog|details|editorial|deep|media|data|tax|rules|i18n|engine)\.js$/.test(x)),...fs.readdirSync(R+'views').map(x=>'views/'+x)];
+const files=[...fs.readdirSync(R).filter(x=>x.endsWith('.js')&&!/^(catalog|details|editorial|deep|voices|media|data|tax|rules|i18n|engine)\.js$/.test(x)),...fs.readdirSync(R+'views').map(x=>'views/'+x)];
 const out=[];
 for(const x of files){ let s=fs.readFileSync(R+x,'utf8').replace(/\/\*[\s\S]*?\*\//g,'').replace(/(^|\s)\/\/.*$/gm,'');
   s=s.replace(/\$\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\}/g,m=>/[가-힣]/.test(m)?'>'+m.slice(2,-1)+'<':'\u0001');

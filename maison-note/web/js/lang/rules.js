@@ -4,6 +4,9 @@ const N = '[\\d,]+'; const W = '[\\d,.]+';
 const GRADE = '입문급|중급|상급|최상급';
 const r = (s) => new RegExp(`^${s}$`);
 const all3 = (f) => ({ en: f, ja: f, zh: f });
+const CUR = { 달러: '$', 유로: '€', 파운드: '£', 캐나다달러: 'C$', 호주달러: 'A$', 디르함: 'AED ', 위안: 'CN¥', 엔: 'JP¥', 프랑: 'CHF ', 홍콩달러: 'HK$' };
+/** Translates a run of sentences one by one, longest known piece first. */
+const sentences = (t, f) => { const p = t.split(/(?<=\.) /); const out = []; for (let i = 0; i < p.length;) { let n = p.length; while (n > i && !f(p.slice(i, n).join(' '))) n -= 1; if (n === i) { i += 1; continue; } out.push(f(p.slice(i, n).join(' '))); i = n; } return out.join(' '); };
 const cm = (g) => `${g.filter(Boolean).join(' x ')} cm`;
 
 export const RULES = [
@@ -18,6 +21,16 @@ export const RULES = [
   [r(`정가, (\\d{4}\\.\\d{2}(?:\\.\\d{2})?) 보도`), { en: 'List price, press report {1}', ja: '定価、{1}報道', zh: '官方定价，{1}报道' }],
   [r(`(\\d{4}\\.\\d{2}(?:\\.\\d{2})?) 확인`), { en: 'checked {1}', ja: '{1}確認', zh: '{1}确认' }],
   [r(`(\\d{4}\\.\\d{2}(?:\\.\\d{2})?) 보도`), { en: 'reported {1}', ja: '{1}報道', zh: '{1}报道' }],
+  [r(`(${W})(달러|유로|파운드|캐나다달러|호주달러|디르함|위안|엔|프랑|홍콩달러)`), all3((g) => CUR[g[1]] + g[0])],
+  [r(`약 (${W}만원)`), { en: (g, h, f) => `about ${f(g[0])}`, ja: (g, h, f) => `約${f(g[0])}`, zh: (g, h, f) => `约${f(g[0])}` }],
+  [r(`(약 ${W}만원)(?: · (해외 정가))(?: · (.+))?`), all3((g, h, f) => g.filter(Boolean).map((x) => f(x) || x).join(' · '))],
+  [r('(정가|해외 정가) · (.+)'), all3((g, h, f) => `${f(g[0])} · ${f(g[1]) || g[1]}`)],
+  [r('(\\d{4}\\.\\d{2}(?:\\.\\d{2})?) 기준'), { en: 'as of {1}', ja: '{1}時点', zh: '截至{1}' }],
+  [r('(.+)이에요\\. (\\d{4}\\.\\d{2}(?:\\.\\d{2})? (?:확인|보도))했어요\\.(?: (.+))?'), { en: (g, h, f) => f(g[0]) && `${f(g[0])}, ${f(g[1])}. ${g[2] ? sentences(g[2], f) : ''}`.trim(), ja: (g, h, f) => f(g[0]) && `${f(g[0])}です（${f(g[1])}）。${g[2] ? sentences(g[2], f) : ''}`, zh: (g, h, f) => f(g[0]) && `${f(g[0])}（${f(g[1])}）。${g[2] ? sentences(g[2], f) : ''}` }],
+  [r('(.+)의 공식 앱이 아니고 제휴 관계도 없어요\\.'), { en: 'Not an official app of {1}, and no partnership.', ja: '{1}の公式アプリではなく、提携もありません。', zh: '并非{1}官方应用，亦无合作关系。' }],
+  // reviews
+  [r(`(.+) 구매자 (${N})명`), { en: '{2} buyers at {1}', ja: '{1}の購入者{2}人', zh: '{1}买家{2}人' }],
+  [r('(.+) 후기 요약'), { en: 'Summary of reviews: {1}', ja: '{1}のレビューの要約', zh: '评价摘要：{1}' }],
   // availability
   [r('공식 사이트에 있음 · (\\d{4}\\.\\d{2}(?:\\.\\d{2})?) 확인'), { en: 'On the official site, checked {1}', ja: '公式サイトに掲載、{1}確認', zh: '官网在列，{1}确认' }],
   [r('공식 사이트 품절 · (\\d{4}\\.\\d{2}(?:\\.\\d{2})?) 확인'), { en: 'Sold out on the official site, checked {1}', ja: '公式サイトで品切れ、{1}確認', zh: '官网售罄，{1}确认' }],
