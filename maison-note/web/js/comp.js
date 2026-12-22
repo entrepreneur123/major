@@ -4,11 +4,16 @@ import { esc, won } from './ui.js';
 import { BRAND, label, SUB, bandOf, valsOf, optLabel, gradeOf } from './engine.js';
 import { isWished, wishCount } from './store.js';
 import { PRICE_NOTE, TAX } from './data.js';
-import { PHOTOS, LOGOS, MORE } from './media.js';
+import { PHOTOS, LOGOS, MORE, LOOKS } from './media.js';
 
 export const altOf = (p) => `${BRAND.get(p.b).n} ${p.k} 사진`;
 /** Price text: the checked list price, or only the estimated band when we could not check it. */
 export const priceText = (p) => (p.np ? '가격 미확인' : p.pAt ? won(p.p) : `${bandOf(p).label}${/이하|이상/.test(bandOf(p).label) ? '' : '대'}`);
+/** Was the price checked more than 90 days ago? pAt is "2026.12.22 확인" or "2026.01 보도" (then: end of that month). */
+export function oldPrice(p, now = Date.now()) {
+  const m = /^(\d{4})\.(\d{2})(?:\.(\d{2}))?/.exec(p.pAt || '');
+  return Boolean(m) && now - new Date(+m[1], m[3] ? m[2] - 1 : +m[2], m[3] ? +m[3] : 0).getTime() > 90 * 864e5;
+}
 export const priceHTML = (p) => (p.np ? '<span class="np">가격 미확인</span>' : p.pAt ? `<b>${won(p.p)}</b>` : `${esc(priceText(p))} <i>추정</i>`);
 /** Colours the item comes in, as small dots (logo tiles only: photos show the colour themselves). */
 const COLOR = new Map(TAX.color.map((c) => [c.id, c.hex]));
@@ -37,6 +42,8 @@ export function heroPicks(items, n = 3) {
 }
 /** All photos of an item: [{ k: file id, v: what it shows, ...credit }], the main one first. */
 export const shots = (p) => (PHOTOS[p.id] ? [{ k: p.id, ...PHOTOS[p.id] }, ...(MORE[p.id] || [])] : []);
+/** Share-alike: our edited version of a BY-SA photo is offered under the same licence. */
+export const sa = (c) => (/BY-SA/i.test(c.l) ? ' (고친 사진도 같은 라이선스)' : '');
 /** Photo credit line for the product page (TASL: author, licence, source, changes). */
 export function photoCredit(p, i = 0) {
   const c = shots(p)[i];
@@ -44,7 +51,7 @@ export function photoCredit(p, i = 0) {
   const lic = c.u ? `<a href="${esc(c.u)}" data-ext>${esc(c.l)}</a>` : esc(c.l);
   const src = c.s ? `<a href="${esc(c.s)}" data-ext>${c.met ? '메트로폴리탄 미술관' : '위키미디어 공용'}</a>` : '';
   const note = c.n ? `<p class="credit-note">${esc(c.n)}</p>` : '';
-  return `${note}<p class="credit">사진 ${esc(c.a)} · ${lic}${src ? ` · ${src}` : ''} · ${esc(c.ch)}</p>`;
+  return `${note}<p class="credit">사진 ${esc(c.a)} · ${lic}${src ? ` · ${src}` : ''} · ${esc(c.ch)}${sa(c)}</p>`;
 }
 /** Product page photos: one, or a swipeable row with thumbnails naming the angle or colour. */
 export function gallery(p) {
@@ -70,6 +77,18 @@ export function mountGallery(root, p) {
   track.addEventListener('scroll', onScroll, { passive: true });
   root.addEventListener('click', onClick);
   return () => { cancelAnimationFrame(raf); root.removeEventListener('click', onClick); };
+}
+
+/**
+ * "이렇게 입어요": licence-checked photos of a garment type being worn. They show no brand and no face,
+ * and say so. A picture made with AI (ai: 1) carries its label on the picture itself.
+ */
+export const looksOf = (sid) => LOOKS.filter((x) => x.t.includes(sid)).sort((x, y) => x.t.indexOf(sid) - y.t.indexOf(sid));
+export function lookRow(list) {
+  if (!list.length) return '';
+  const ai = list.some((x) => x.ai);
+  return `<div class="looks">${list.map((x) => `<figure><div class="lkp"><img src="img/look/${x.k}.webp" alt="${esc(x.v)}" width="300" height="360" loading="lazy" decoding="async">${x.ai ? '<span class="ai-m">AI 이미지 · 가상인물</span>' : ''}</div><figcaption>${esc(x.v)}</figcaption></figure>`).join('')}</div>
+    <p class="cnote lknote">${ai ? 'AI로 만든 이미지가 있어요. 실제 인물이 아니고, 모양과 색이 실제 제품과 다를 수 있어요. ' : ''}입는 모습을 보여 주는 무료 공개 사진이에요. 특정 브랜드의 상품이 아니에요. <a class="link" href="#/info/credits">사진 출처</a></p>`;
 }
 
 // Brand logotypes. Logos differ wildly in proportion (BVLGARI vs. the Rolex crown), so each is

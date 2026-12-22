@@ -1,15 +1,16 @@
 // Information pages: about, price policy, index policy, review guide, photo/logo credits, open-source licenses.
-import { topbar, empty, shots } from '../comp.js';
+import { topbar, empty, shots, sa } from '../comp.js';
 import { esc } from '../ui.js';
 import { PRICE_NOTE, INDEX_NOTE, PRODUCTS, BRANDS, TAX } from '../data.js';
 import { TREND } from '../editorial.js';
-import { PHOTOS, LOGOS } from '../media.js';
+import { PHOTOS, LOGOS, LOOKS } from '../media.js';
 import { openPopup, adBanner } from '../ads.js';
 
 const ext = (href, text) => (href ? `<a href="${esc(href)}" data-ext>${esc(text)}</a>` : esc(text));
 function creditsBody() {
   const BR = new Map(BRANDS.map((b) => [b.id, b]));
-  const photos = PRODUCTS.filter((p) => PHOTOS[p.id]).flatMap((p) => shots(p).map((c) => `<li><b>${esc(BR.get(p.b).n)} ${esc(p.k)}${c.v ? ` (${esc(c.v)})` : ''}</b>${esc(c.a)} · ${ext(c.u, c.l)} · ${ext(c.s, c.met ? '메트로폴리탄 미술관 원본' : '위키미디어 공용 원본')} · ${esc(c.ch)}</li>`)).join('');
+  const photos = PRODUCTS.filter((p) => PHOTOS[p.id]).flatMap((p) => shots(p).map((c) => `<li><b>${esc(BR.get(p.b).n)} ${esc(p.k)}${c.v ? ` (${esc(c.v)})` : ''}</b>${c.t ? `“${esc(c.t)}” · ` : ''}${esc(c.a)} · ${ext(c.u, c.l)} · ${ext(c.s, c.met ? '메트로폴리탄 미술관 원본' : '위키미디어 공용 원본')} · ${esc(c.ch)}${sa(c)}</li>`)).join('');
+  const looks = LOOKS.map((c) => `<li><b>${esc(c.v)}</b>${c.a ? `${esc(c.a)} · ` : ''}${ext(c.u, c.l)} · ${ext(c.s, '원본')} · ${esc(c.ch)}</li>`).join('');
   const logos = BRANDS.filter((b) => LOGOS[b.id]).map((b) => `<li><b>${esc(b.n)}</b>${ext(LOGOS[b.id].s, '위키미디어 공용 원본')}${LOGOS[b.id].l ? ` · ${esc(LOGOS[b.id].l)}` : ''}</li>`).join('');
   return `
     <p>상품 사진은 ${Object.values(PHOTOS).some((c) => c.met) ? '위키미디어 공용과 메트로폴리탄 미술관 오픈 액세스' : '위키미디어 공용'}에서 자유 이용이 허락된 사진(CC0, 퍼블릭 도메인, CC BY, CC BY-SA)만 골라 썼어요. 비영리 전용(NC)이나 변경 금지(ND) 조건의 사진은 쓰지 않아요.</p>
@@ -17,6 +18,7 @@ function creditsBody() {
     <li>배경을 지우거나 잘라서 쓴 사진은 그 사실을 함께 적었어요. CC BY-SA 사진을 고친 이미지는 같은 CC BY-SA 조건으로 제공돼요.</li>
     <li>사진 속 브랜드의 상표권은 각 브랜드에 있어요. 메종 노트는 브랜드와 제휴 관계가 없어요.</li></ul>
     <h3>상품 사진 (${PRODUCTS.filter((p) => PHOTOS[p.id]).length})</h3><ul class="credits">${photos}</ul>
+    ${LOOKS.length ? `<h3>착용 사진 (${LOOKS.length})</h3><p>종류별 입는 모습을 보여 주는 사진이에요. 상업적으로 써도 되는 무료 사진이고, 특정 브랜드의 상품이 아니에요. 얼굴이 나오지 않게 잘라서 써요.</p><ul class="credits">${looks}</ul>` : ''}
     <h3>브랜드 로고 (${BRANDS.filter((b) => LOGOS[b.id]).length})</h3>
     <p>위키미디어 공용에 퍼블릭 도메인(단순한 글자·도형 로고라 저작권 보호 대상이 아님)이나 CC0로 올라온 파일이에요. 상표권은 각 브랜드에 있고, 브랜드를 알아보게 하는 용도로만 써요.</p><ul class="credits">${logos}</ul>
     <h3>메종 노트 워드마크</h3>
@@ -50,8 +52,10 @@ const PAGES = {
     <li><b>검색</b> 브랜드 공식 사이트 안에서만 상품 이름을 찾는 검색 결과예요.</li>
     <li><b>판매처</b> 상품 정보를 확인한 백화점이나 편집숍의 상품 페이지예요. 해외 판매처는 가격, 배송비, 관세, 반품 조건이 국내와 달라요.</li>
     <li><b>자료</b> 기사, 백과사전, 시계 전문 매체처럼 사실을 확인하려고 읽은 페이지예요. 판매처가 아니에요.</li></ul>
+    <h3>공식 사진</h3>
+    <p>브랜드가 찍은 공식 사진은 저작권이 브랜드에 있어서, 허락 없이 앱에 옮기지 않아요. 대신 공식 상품 페이지로 바로 가는 링크를 달아서 여러 각도와 색상을 거기서 볼 수 있게 했어요.</p>
     <h3>제휴 링크</h3>
-    <p>지금은 제휴 링크가 하나도 없어요. 나중에 구매가 이루어지면 메종 노트가 수수료를 받는 링크를 넣게 되면, 그 링크 바로 옆에 '제휴 링크'와 수수료를 받는다는 사실을 적을게요.</p>
+    <p>지금은 제휴 링크가 하나도 없어요. 나중에 구매가 이루어지면 메종 노트가 수수료를 받는 링크를 넣게 되면, 그 링크 바로 위에 '광고 · 이 링크로 사면 메종 노트가 수수료를 받습니다'라고 적을게요.</p>
     <h3>바깥 페이지에 대해</h3>
     <p>링크로 열리는 페이지의 내용, 거래, 배송, 환불은 그 사이트의 책임과 약관을 따라요. 개인 간 거래나 정품 확인이 안 되는 판매처는 링크하지 않아요.</p>`],
   ads: ['광고 원칙', `
@@ -59,7 +63,7 @@ const PAGES = {
     <ul><li>모든 광고에 '광고'라고 적어요.</li>
     <li>추천 목록, 인덱스, 테마, 급에는 광고를 섞지 않아요. 돈을 받고 순서를 바꾸지 않아요.</li>
     <li>배너는 화면 사이에 한 칸, 넓은 화면에서는 옆에 놓아요. 글과 버튼을 가리지 않아요.</li>
-    <li>팝업은 하루에 한 번, 상품을 몇 개 둘러본 뒤 홈에서만 보여요. 한 번 누르면 바로 닫히고, 일주일 동안 안 볼 수도 있어요.</li>
+    <li>팝업은 하루에 한 번, 상품을 몇 개 둘러본 뒤 홈에서만 보여요. 닫기 버튼은 팝업과 함께 나오고 한 번 누르면 바로 닫혀요. 7일 동안 보지 않을 수도 있어요.</li>
     <li>지금 버전은 광고를 위해 어떤 정보도 모으거나 보내지 않아요. 앱에 인터넷 권한이 없어요.</li></ul>
     <h3>지금 보이는 광고</h3>
     <p>아직 실제 광고주는 없어요. '광고 예시'라고 적힌 칸은 자리를 보여 주기 위한 견본이에요.</p>
@@ -68,7 +72,7 @@ const PAGES = {
   price: ['가격 표기 기준', `
     <p>${esc(PRICE_NOTE)}</p>
     <ul><li>가격은 국내 정가(원화) 기준으로 적어요. 할인가나 리셀가는 다루지 않아요.</li>
-    <li>확인한 가격에는 확인 날짜와 출처를 함께 적어요. 확인하지 못한 가격은 정확한 숫자 대신 '300–500만원대 추정'처럼 가격대로만 보여줘요.</li>
+    <li>확인한 가격에는 확인 날짜와 출처를 함께 적어요. 확인한 지 90일이 지나면 오래된 가격이라고 알려 드려요. 확인하지 못한 가격은 정확한 숫자 대신 '300–500만원대 추정'처럼 가격대로만 보여줘요.</li>
     <li>명품 정가는 1년에도 여러 번 바뀔 수 있어요. 구매 전에는 매장이나 공식 홈페이지에서 꼭 확인해 주세요.</li></ul>`],
   index: ['인덱스·테마 선정 기준', `
     <p>${esc(INDEX_NOTE)}</p>

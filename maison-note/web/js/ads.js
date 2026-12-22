@@ -58,10 +58,10 @@ export function openPopup(a = adFor('popup')) {
   const s = openSheet({
     title: a.sample ? '광고 예시' : '광고', cls: 'ad-pop',
     body: `<a class="ad-pb" ${linkAttr(a)}>${inner(a)}</a>`,
-    foot: '<button class="btn ghost" data-week>일주일 동안 안 보기</button><button class="btn primary" data-ok>닫기</button>',
+    foot: '<button class="btn ghost" data-week>7일 동안 보지 않기</button><button class="btn primary" data-ok>닫기</button>',
   });
   s.sheet.querySelector('[data-ok]').addEventListener('click', () => closeSheet(s));
-  s.sheet.querySelector('[data-week]').addEventListener('click', () => { store.setPopupDay(day(new Date(Date.now() + 6 * 864e5))); closeSheet(s); });
+  s.sheet.querySelector('[data-week]').addEventListener('click', () => { store.setPopupDay(day(new Date(Date.now() + 7 * 864e5))); closeSheet(s); });
   // The app's own link handler sits on document; close first, then follow the link.
   s.sheet.querySelector('.ad-pb').addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); closeSheet(s); if (a.href.startsWith('#/')) nav(a.href); else openExternal(a.href); });
   return s;

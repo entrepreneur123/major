@@ -73,6 +73,7 @@ ${topbar({ back: true, title: b.n, titleHtml: `<span class="sr-only">${esc(b.n)}
 </header>
 <div data-panes>${panes()}</div>
 <div data-view>${pane === 'items' ? itemsPane() : info()}</div>
+<p class="cnote pad bnote">메종 노트는 ${esc(b.k)}의 공식 앱이 아니고, 제휴나 후원 관계가 없어요. 이름과 로고의 권리는 권리자에게 있고, 브랜드를 구분해 알리려고만 써요.</p>
 ${footer()}`;
 
   const mount = (root) => {

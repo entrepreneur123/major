@@ -65,7 +65,6 @@ let freshNav = false;   // the screen being rendered was reached by a link, not 
 let depth = 0;          // how many in-app steps we can go back
 let renderedWeek = '';
 const scrolls = new Map();
-let popTimer = 0;
 
 const parseHash = () => {
   const h = location.hash.slice(1) || '/'; // left encoded: URLSearchParams decodes the query once
@@ -123,9 +122,9 @@ function render() {
   viewEl.focus({ preventScroll: true });
   freshNav = false;
   curKey = location.hash;
-  // Pop-up ad: only on the home screen, after the reader has looked around, and not mid-tap.
-  clearTimeout(popTimer);
-  if (path === '/' && popupDue()) popTimer = setTimeout(() => { if (parseHash().path === '/' && !sheetOpen()) openPopup(); }, 900);
+  // Pop-up ad: only when returning to the home screen after some browsing. It opens together with the
+  // screen, never later, so it cannot slide under a finger that is already aiming at something else.
+  if (path === '/' && popupDue() && !sheetOpen()) openPopup();
 }
 
 window.addEventListener('hashchange', () => {

@@ -745,6 +745,8 @@ html.locked .totop { visibility: hidden; }
 .gh a { font-size: 12.5px; color: var(--ink-3); text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; padding: 6px 0; }
 .gline { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin-top: 2px; }
 .gline b { font-size: 21px; font-weight: 600; letter-spacing: -.015em; }
+.gline b i { font-size: 12.5px; font-style: normal; font-weight: 400; color: var(--ink-3); }
+.gnote { margin-top: 12px; font-size: 12.5px; line-height: 1.55; color: var(--ink-3); }
 .gline span { font-size: 13px; color: var(--ink-2); }
 .gscale { position: relative; display: grid; grid-template-columns: 30fr 35fr 25fr 10fr; gap: 2px; margin: 18px 0 4px; }
 .gscale > span { padding-top: 9px; border-top: 3px solid var(--line); font-size: 12px; color: var(--ink-3); white-space: nowrap; }
@@ -764,6 +766,7 @@ html.locked .totop { visibility: hidden; }
 .lk.official, .lk.home { color: var(--gold-text); font-weight: 600; }
 .lt b { display: block; font-size: 14px; font-weight: 500; }
 .lt small { display: block; font-size: 12.5px; line-height: 1.5; color: var(--ink-3); }
+.lt em { display: block; margin-bottom: 2px; font-size: 12.5px; font-style: normal; color: var(--ink-2); }
 .lnk .icon { width: 16px; height: 16px; color: var(--ink-3); }
 .lnk + .cnote { margin-top: 12px; }
 
@@ -830,7 +833,16 @@ html.locked .totop { visibility: hidden; }
 .ad-pb { display: grid; justify-items: start; padding: 26px var(--gutter) 28px; }
 .ad-pb .ad-t { margin-top: 0; font-size: 20px; }
 .ad-pb .ad-d { font-size: 14px; }
+.sheet-head [data-close] { width: 48px; height: 48px; } /* closing is always easy to hit */
 .ad-pop .sheet-foot { grid-template-columns: 1fr 1fr; }
+.looks { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 10px; }
+.looks figure { margin: 0; }
+.lkp { position: relative; background: var(--img); }
+.lkp img { display: block; width: 100%; height: auto; aspect-ratio: 5 / 6; object-fit: cover; }
+.ai-m { position: absolute; left: 0; top: 0; padding: 4px 8px; font-size: 12px; color: #fff; background: rgba(20, 20, 20, .82); }
+.looks figcaption { margin-top: 7px; font-size: 13px; line-height: 1.5; color: var(--ink-2); }
+.lknote { margin-top: 14px; }
+.bnote { margin-top: 28px; }
 .ad-side { display: none; }
 @media (min-width: 1000px) {
   .ad-side { display: block; position: fixed; top: 96px; width: 176px; background: #fff; border: 1px solid var(--line-2); }
