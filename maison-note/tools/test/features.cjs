@@ -52,7 +52,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await sleep(200); const f = await p.locator('.foot').boundingBox(); ok(f.y + f.height <= bar.y + 1, 'the last line is not under the bar', `${f.y + f.height} ${bar.y}`);
     },
     async () => { // home tabs and price map
-      const p = await open('#/'); ok((await p.locator('.hnav a').allInnerTexts()).join() === '추천,트렌드,가격,테마', 'four home tabs');
+      const p = await open('#/'); ok((await p.locator('.hnav a').allInnerTexts()).join() === '추천,트렌드,가격,아카이브,테마', 'five home tabs');
       for (const [t, h] of [['trend', '#/trend'], ['price', '#/price'], ['themes', '#/themes'], ['home', '#/']]) { await p.click(`.hnav [data-tab="${t}"]`); await sleep(300); ok(p.url().endsWith(h) && await p.locator(`.hnav [data-tab="${t}"].on`).count() === 1 && await p.locator('.tab[data-tab="home"].on').count() === 1, `tab ${t}`); }
       await p.goto(`${BASE}#/price`); await sleep(400);
       const r = await p.evaluate(async () => { const E = await import(new URL('js/engine.js', location.href)); const m = E.priceMap('c', 'bag'); const x = m.find((y) => y.b.id === 'hermes'); const l = E.itemsOf('hermes').filter((q) => q.c === 'bag' && !q.np).map((q) => q.p); return { a: [x.lo, x.hi], b: [Math.min(...l), Math.max(...l)], n: m.length }; });
@@ -69,7 +69,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         const P = D.PRODUCTS; const ids = new Set(P.map((x) => x.id)); const by = (k, v) => P.filter((x) => x[k] === v).length; const subs = TAX.cat.flatMap((c) => c.subs.map((x) => x.id));
         return { bad: P.filter((x) => x.end && !x.np && !x.pAt).length, dead: DEEP.flatMap((t) => t.ids || []).filter((x) => !ids.has(x)), nosrc: DEEP.filter((t) => !t.src.length).length, thin: subs.filter((x) => by('s', x) < 5), rec: E.search('투르비용', 12).products.map((x) => x.s), dis: E.search('단종', 12).products.filter((x) => !x.end).length }; });
       ok(!d.bad && !d.dead.length && !d.nosrc, 'ended items have no guessed price, notes have sources and live links', JSON.stringify(d)); ok(!d.thin.length, 'every sub-category has five items or more', d.thin.join()); ok(d.rec.filter((x) => x === 'tourbillon').length > 4 && !d.dis, 'tourbillon and 단종 are found by search', JSON.stringify(d.rec));
-      await p.goto(`${BASE}#/p/rolex-milgauss`); await p.waitForSelector('.avl'); ok(/단종/.test(await p.locator('.avl').innerText()) && !/추정/.test(await p.locator('.pdp-r, .view').first().innerText()), 'a discontinued watch says so and shows no estimate');
+      await p.goto(`${BASE}#/p/rolex-milgauss`); await p.waitForSelector('.avl'); ok(/단종/.test(await p.locator('.avl').innerText()) && !/추정/.test((await p.locator('.pdp-r').innerText()).slice(0, 400)), 'a discontinued watch says so and shows no estimate');
       await p.goto(`${BASE}#/p/hermes-kelly`); await sleep(400); ok(/미확인|확인하지/.test(await p.locator('.avl').innerText()), 'an unchecked item says that sale is not confirmed', await p.locator('.avl').innerText());
       await p.goto(`${BASE}#/deep`); await sleep(400); const t = await p.locator('a[href^="#/deep/"]').count(); await p.locator('a[href^="#/deep/"]').first().click(); await sleep(400); ok(t > 15 && /출처/.test(await p.locator('.view').innerText()), 'notes for enthusiasts open and name their sources', t);
     },

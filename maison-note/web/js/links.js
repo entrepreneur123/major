@@ -23,6 +23,7 @@ const SHOPS = {
 };
 // Pages read to check facts (press, reference works, watch media, auction archives). Not places to buy.
 const READS = {
+  'christies.com': '크리스티', 'highsnobiety.com': '하이스노바이어티', 'collections.vam.ac.uk': 'V&A 박물관', 'commons.wikimedia.org': '위키미디어 공용', 'fountainpen.de': 'fountainpen.de', 'thesnifftest.co.uk': 'The Sniff Test', 'wallpaper.com': '월페이퍼',
   'wkorea.com': '더블유 코리아', 'cosmopolitan.co.kr': '코스모폴리탄 코리아', 'khan.co.kr': '경향신문', 'insight.co.kr': '인사이트',
   'wikipedia.org': '위키백과', 'architonic.com': '아키토닉', 'no-ga.com': 'NO GA', 'fratellowatches.com': '프라텔로', 'watchesbysjx.com': 'SJX 워치스', 'santaeulalia.com': '산타 에우랄리아', 'christies.com.cn': '크리스티', 'ginzaxiaoma.com': '긴자 샤오마', 'monochrome-watches.com': '모노크롬 워치스', 'thejewelleryeditor.com': '더 주얼리 에디터', 'pursebop.com': 'PurseBop', 'purseblog.com': 'PurseBlog', 'watchonista.com': '워치오니스타',
   'gphg.org': '제네바 시계 그랑프리(GPHG)', 'newsis.com': '뉴시스', 'gqkorea.co.kr': 'GQ 코리아', 'lvmh.com': 'LVMH 그룹', 'sothebys.com': '소더비', 'biz.sbs.co.kr': 'SBS Biz', 'whowhatwear.com': 'Who What Wear',

@@ -4,8 +4,8 @@ export default async function build(at) {
     const [D, E, ED, S] = await Promise.all(['data', 'engine', 'editorial', 'store'].map(load));
     await D.loadDetails();
     const V = {};
-    for (const n of ['home', 'category', 'type', 'guide', 'shop', 'product', 'brands', 'brand', 'brandstory', 'theme', 'index', 'search', 'wish', 'my', 'info', 'known', 'compare', 'price']) V[n] = (await load(`views/${n}`)).default;
-    const [K, SIM] = await Promise.all(['links', 'similar'].map(load)); const T = await load('views/trend'); const L = await load('views/lists'); const C = await load('views/talk'); const Q = await load('talkdata');
+    for (const n of ['home', 'category', 'type', 'guide', 'shop', 'product', 'brands', 'brand', 'brandstory', 'theme', 'index', 'search', 'wish', 'my', 'info', 'known', 'compare', 'price', 'archive']) V[n] = (await load(`views/${n}`)).default;
+    const [K, SIM] = await Promise.all(['links', 'similar'].map(load)); const T = await load('views/trend'); const L = await load('views/lists'); const C = await load('views/talk'); const Q = await load('talkdata'); const DP = await load('views/deep'); const { DEEP } = await load('deep');
     const ids = (a) => a.map((x) => x.id);
     const KIND = { age: 'age', mood: 'mood', occasion: 'occasion', pattern: 'pattern', material: 'material' };
     const jobs = [];
@@ -17,6 +17,7 @@ export default async function build(at) {
     for (const k of Object.keys(KIND)) for (const x of D.TAX[k]) add(`/g/${k}/${x.id}`, V.guide, [k, x.id]);
     for (const p of D.PRODUCTS) add(`/p/${p.id}`, V.product, [p.id]);
     for (const b of D.BRANDS) { add(`/b/${b.id}`, V.brand, [b.id]); add(`/b/${b.id}/about`, V.brandstory, [b.id]); for (const c of new Set(E.itemsOf(b.id).map((p) => p.c))) add(`/b/${b.id}`, V.brand, [b.id], `c=${c}`); }
+    add('/archive', V.archive); for (const k of ['lim', 'end']) add('/archive', V.archive, [], `v=${k}`); add('/deep', DP.default); for (const t of DEEP) add(`/deep/${t.id}`, DP.topic || DP.default, [t.id]);
     add('/price', V.price); for (const c of D.TAX.cat) { add('/price', V.price, [], `c=${c.id}`); for (const s of c.subs) add('/price', V.price, [], `c=${c.id}&s=${s.id}`); }
     for (const v of ['', 'v=vote', 'v=post', 'v=press', 'v=post&b=care']) add('/talk', C.default, [], v); for (const x of [...Q.TOPICS, ...Q.SAMPLES]) add(`/talk/${x.id}`, C.thread, [x.id]);
     add('/known', V.known); for (const c of D.TAX.cat) add('/known', V.known, [], `c=${c.id}`);

@@ -12,6 +12,7 @@
 .sb-n a.on { color: var(--ink); font-weight: 600; }
 .sb-n a.on::after { content: ''; position: absolute; left: 0; right: 0; bottom: 5px; height: 1px; background: var(--gold); }
 .sb-r { display: flex; gap: 20px; }
+@media (max-width: 1099px) { .sb-n { gap: 16px; } .sb-r { gap: 13px; } }
 .sb button { color: var(--ink-3); min-width: 32px; justify-content: center; }
 .sb a:hover, .sb button:hover { color: var(--ink); }
 
