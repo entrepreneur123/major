@@ -1,0 +1,18 @@
+// fills readme.tpl.md with counted numbers and writes README.md; usage: node tools/readme/readme.mjs "<what was verified>" "<results>" [write]
+import fs from 'node:fs';
+const R=new URL('../../',import.meta.url).pathname;const S=R+'tools/readme/';
+const D=await import(R+'web/js/data.js');await D.loadDetails();const T=(await import(R+'web/js/tax.js'));const M=await import(R+'web/js/media.js');const E=await import(R+'web/js/editorial.js');const C=await import(R+'web/js/engine.js');
+const n=(x)=>x.toLocaleString('ko-KR');const TAX=T.TAX;
+const ids=new Set(D.PRODUCTS.map(p=>p.id));
+const per=TAX.cat.map(c=>`${c.label} ${n(D.PRODUCTS.filter(p=>p.c===c.id).length)}`).join(', ');
+const used=(dim,get)=>TAX[dim].filter(t=>D.PRODUCTS.some(p=>[].concat(get(p)??[]).includes(t.id))).length;
+const pics=Object.keys(M.PHOTOS).filter(i=>ids.has(i));const more=Object.entries(M.MORE).filter(([i])=>ids.has(i)).flatMap(([,l])=>l).length;
+const roster=JSON.parse(fs.readFileSync(R+'tools/data/catalog/roster.json','utf8'));
+const rl=new Set(Object.values(roster).flatMap(g=>g.brands||[]).map(x=>x.replace(/^\*/,'').split('|')[0])).size;
+const v={date:new Date().toLocaleDateString('ko-KR',{timeZone:'Asia/Seoul',year:'numeric',month:'long',day:'numeric'}),brands:n(D.BRANDS.length),countries:new Set(D.BRANDS.map(b=>b.co)).size,products:n(D.PRODUCTS.length),bycat:per,
+subs:TAX.cat.flatMap(c=>c.subs??[]).length||TAX.sub?.length,ages:TAX.age.length,moods:TAX.mood.length,occasions:TAX.occasion.length,materials:used('material',p=>p.mt),patterns:TAX.pattern.length,colors:TAX.color.length,prices:TAX.price.length,themes:D.THEMES.length,trends:E.TREND.trends.length,
+checked:n(D.PRODUCTS.filter(p=>p.pAt).length),photos:`${n(pics.length)}개에 ${n(pics.length+more)}장`,logos:D.BRANDS.filter(b=>M.LOGOS[b.id]).length,roster:n(rl),types:Object.keys(E.GUIDES?.types??{}).length,terms:(E.GUIDES?.terms??E.TERMS??[]).length,firsts:(E.GUIDES?.firsts??[]).length,care:(E.GUIDES?.care??[]).length,filters:C.DIMS?.length??Object.keys(C.FILTERS??{}).length,looks:M.LOOKS.length,verify:process.argv[2]||'{{verify}}',results:process.argv[3]||''};
+console.log(v, Object.keys(E), Object.keys(E.GUIDES??{}), Object.keys(TAX), Object.keys(C).join(' '));
+let t=fs.readFileSync(S+'readme.tpl.md','utf8').replace(/\{\{(\w+)\}\}/g,(m,k)=>v[k]??m);
+if(process.argv[4]==='write')fs.writeFileSync(R+'README.md',t);
+console.log('left',t.match(/\{\{\w+\}\}/g));

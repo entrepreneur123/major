@@ -9,13 +9,14 @@ photo : no background change; the photo is only cropped to the card ratio around
 Writes OUT_BASE.webp (900x1080), OUT_BASE@s.webp (450x540) and OUT_BASE.review.png (side by side:
 source | mask | result) for a person to check. Prints JSON stats (mask coverage, uncertain-edge
 share) to help decide between the two modes.
-The model file is not in the repo (224 MB): set MN_MODEL or keep it at the default path below.
+The model file is not in the repo (224 MB): run tools/setup.sh cutout, or set MN_MODEL.
 """
 import json, os, sys
 import numpy as np
 from PIL import Image, ImageOps
 
-MODEL = os.environ.get('MN_MODEL', '/tmp/claude-0/s/391933777185/scratchpad/models/birefnet_lite.onnx')
+WORK = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../.work')
+MODEL = os.environ.get('MN_MODEL', os.path.join(WORK, 'models/birefnet_lite.onnx'))
 BG = (0xF4, 0xF3, 0xF1)
 W, H = 900, 1080  # 5:6, the app's card ratio (300x360)
 _sess = None
@@ -28,7 +29,7 @@ def _take_slot(n=2):
     """Machine-wide limit: at most n model runs at once (several workers OOM-killed each other)."""
     global _slot
     import fcntl, time
-    d = os.environ.get('MN_LOCKDIR', '/tmp/claude-0/s/391933777185/scratchpad')
+    d = os.environ.get('MN_LOCKDIR', WORK)
     while True:
         for i in range(n):
             f = open(os.path.join(d, 'cutout.slot.%d' % i), 'w')

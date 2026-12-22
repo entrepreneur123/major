@@ -22,7 +22,9 @@ Licence policy (decide with `ok` in the info output):
 import fcntl, html, json, os, re, sys, time, urllib.parse, urllib.request
 
 UA = 'MaisonNotePrototype/0.1 (research script; low volume)'
-LOCK = '/tmp/claude-0/s/391933777185/scratchpad/commons.lock'
+WORK = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../.work')
+os.makedirs(WORK, exist_ok=True)
+LOCK = os.path.join(WORK, 'commons.lock')
 GAP = {'commons.wikimedia.org': 2.0, 'en.wikipedia.org': 2.0, 'upload.wikimedia.org': 5.0, 'thumb.wikimedia.org': 2.0,
        'collectionapi.metmuseum.org': 1.0, 'images.metmuseum.org': 2.0}
 # Wikimedia only serves these thumbnail widths to direct requests (mediawiki.org: Common thumbnail sizes).

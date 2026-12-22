@@ -1,0 +1,4 @@
+const { chromium } = require('playwright');
+(async()=>{const b=await chromium.launch();const Q={'en-US':['bag','black bag','watch','coat','chanel bag','ring','dress','perfume','red shoes','wallet','sunglasses','birkin','necklace','sneakers','quiet luxury'],'ja-JP':['バッグ','時計','黒 バッグ','シャネル','指輪','コート','香水'],'zh-CN':['包','手表','黑色 包','大衣','香水','戒指','香奈儿']};
+await Promise.all(Object.entries(Q).map(async([l,qs])=>{const p=await (await b.newContext({locale:l,viewport:{width:390,height:844}})).newPage();await p.goto('http://127.0.0.1:8765/web/index.html#/search');await p.waitForSelector('.view');await p.waitForTimeout(400);
+const r=await p.evaluate(async(qs)=>{const E=await import(new URL('js/engine.js',location.href));return qs.map(q=>{const x=E.search(q,8);return q+': '+x.products.length+'p '+(x.brands?.length||0)+'b '+(x.products[0]?.n||'')+' / '+(x.products[1]?.n||'')})},qs);console.log(l+'\n  '+r.join('\n  '))}));await b.close()})()
