@@ -5,8 +5,6 @@ const GRADE = '입문급|중급|상급|최상급';
 const r = (s) => new RegExp(`^${s}$`);
 const all3 = (f) => ({ en: f, ja: f, zh: f });
 const CUR = { 달러: '$', 유로: '€', 파운드: '£', 캐나다달러: 'C$', 호주달러: 'A$', 디르함: 'AED ', 위안: 'CN¥', 엔: 'JP¥', 프랑: 'CHF ', 홍콩달러: 'HK$' };
-/** Translates a run of sentences one by one, longest known piece first. */
-const sentences = (t, f) => { const p = t.split(/(?<=\.) /); const out = []; for (let i = 0; i < p.length;) { let n = p.length; while (n > i && !f(p.slice(i, n).join(' '))) n -= 1; if (n === i) { i += 1; continue; } out.push(f(p.slice(i, n).join(' '))); i = n; } return out.join(' '); };
 const cm = (g) => `${g.filter(Boolean).join(' x ')} cm`;
 
 export const RULES = [
@@ -26,7 +24,6 @@ export const RULES = [
   [r(`(약 ${W}만원)(?: · (해외 정가))(?: · (.+))?`), all3((g, h, f) => g.filter(Boolean).map((x) => f(x) || x).join(' · '))],
   [r('(정가|해외 정가) · (.+)'), all3((g, h, f) => `${f(g[0])} · ${f(g[1]) || g[1]}`)],
   [r('(\\d{4}\\.\\d{2}(?:\\.\\d{2})?) 기준'), { en: 'as of {1}', ja: '{1}時点', zh: '截至{1}' }],
-  [r('(.+)이에요\\. (\\d{4}\\.\\d{2}(?:\\.\\d{2})? (?:확인|보도))했어요\\.(?: (.+))?'), { en: (g, h, f) => f(g[0]) && `${f(g[0])}, ${f(g[1])}. ${g[2] ? sentences(g[2], f) : ''}`.trim(), ja: (g, h, f) => f(g[0]) && `${f(g[0])}です（${f(g[1])}）。${g[2] ? sentences(g[2], f) : ''}`, zh: (g, h, f) => f(g[0]) && `${f(g[0])}（${f(g[1])}）。${g[2] ? sentences(g[2], f) : ''}` }],
   [r('(.+)의 공식 앱이 아니고 제휴 관계도 없어요\\.'), { en: 'Not an official app of {1}, and no partnership.', ja: '{1}の公式アプリではなく、提携もありません。', zh: '并非{1}官方应用，亦无合作关系。' }],
   // reviews
   [r(`(.+) 구매자 (${N})명`), { en: '{2} buyers at {1}', ja: '{1}の購入者{2}人', zh: '{1}买家{2}人' }],
@@ -41,6 +38,12 @@ export const RULES = [
   [r(`(${N})자루`), { en: '{1} pens', ja: '{1}本', zh: '{1}支' }],
   [r('(\\d{4}(?:–\\d{4})?) · (.+)'), { en: '{1} · {2}', ja: '{1} · {2}', zh: '{1} · {2}' }],
   // counts and ranks
+  [r(`색상 (${N})가지`), { en: '{1} colours', ja: '{1}色', zh: '{1}种颜色' }],
+  [r(`(${N})가지`), { en: '{1}', ja: '{1}色', zh: '{1}种' }],
+  [r(`(${N})개 전체보기`), { en: 'See all {1}', ja: 'すべて見る（{1}）', zh: '查看全部{1}个' }],
+  [r(`해외 정가 (${W}(?:달러|유로|파운드|캐나다달러|호주달러|디르함|위안|엔|프랑|홍콩달러))`), { en: (g, h, f) => `list price abroad ${f(g[0])}`, ja: (g, h, f) => `海外定価 ${f(g[0])}`, zh: (g, h, f) => `海外定价 ${f(g[0])}` }],
+  [r('사진 (\\d+)'), { en: 'Photo {1}', ja: '写真{1}', zh: '照片{1}' }],
+  [r('(.+) 전체보기'), { en: 'See all: {1}', ja: '{1}をすべて見る', zh: '查看全部{1}' }],
   [r(`모든 브랜드의 (.+?) (${N})개 중 (${N})번째로 높은 가격`), { en: '#{3} by price of {2} {1} items across all brands', ja: '全ブランドの{1}{2}点中、価格が{3}番目', zh: '所有品牌{1}{2}件中价格第{3}高' }],
   [r(`(.+?) (${N})개 중 (${N})번째`), { en: '{1}: #{3} of {2}', ja: '{1}{2}点中{3}番目', zh: '{1}{2}件中第{3}' }],
   [r(`(${N})개 중 (${N})번째`), { en: '#{2} of {1}', ja: '{1}点中{2}番目', zh: '{1}件中第{2}' }],
@@ -107,10 +110,18 @@ export const RULES = [
   [r('(\\d+)월 (\\d+)주차\\. 판매량이 아니라 메종 노트가 고른 순서예요\\.'), { en: 'Week {2} of month {1}. Our own order, not sales figures.', ja: '{1}月第{2}週。販売数ではなく、MAISON NOTEが選んだ順番です。', zh: '{1}月第{2}周。并非销量排名，而是本站编选的顺序。' }],
   [r(`메종 노트는 명품을 처음 알아보는 사람을 위한 큐레이션 앱이에요\\. 브랜드 (${N})개와 상품 (${N})개를 .+`), { en: 'MAISON NOTE is a guide for people who are getting to know luxury goods. It sorts {1} brands and {2} items by type, age, mood, occasion, price range and trend so that they are easy to compare.', ja: 'MAISON NOTEは、ラグジュアリーを初めて知る人のためのガイドです。{1}ブランド、{2}点の商品を、種類、年代、ムード、シーン、価格帯、トレンドで分け、比べやすくまとめています。', zh: 'MAISON NOTE是面向奢侈品初学者的指南。将{1}个品牌、{2}件商品按种类、年龄、风格、场合、价格区间和趋势分类，便于比较。' }],
   [r('(.+)\\. 메종 노트에 실린 모든 브랜드의 (.+)[을를] 가격순으로 세웠을 때 (.+) 브랜드 (\\d+)개가 놓이는 자리예요\\.'), { en: '{1}. Where it stands when the {2} of all brands here are lined up by price.', ja: '{1}。掲載する全ブランドの{2}を価格順に並べたときの位置です。', zh: '{1}。将本站所有品牌的{2}按价格排列后所处的位置。' }],
-  [r('(?:언론|잡지) 보도\\(([^,]+), (\\d{4})년 (\\d+)월.*\\) 기준.*이에요\\. 명품 정가는 .+'), { en: 'From a press report ({1}, {2}.{3}). List prices change often, so please confirm in the shop before you buy.', ja: '報道（{1}、{2}年{3}月）による価格です。定価はよく変わるため、購入前に店舗でご確認ください。', zh: '价格来自媒体报道（{1}，{2}年{3}月）。官方定价经常调整，购买前请向门店确认。' }],
-  [r('(.+?)(?: 한국)? 공식 ?(?:홈페이지|사이트|온라인|몰|부티크)[^(]*\\(.*?(\\d{4})년 (\\d+)월(?: \\d+일)? (?:확인|검색 결과).*\\).* 기준.*이에요\\. 명품 정가는 .+'), { en: 'From the official {1} site, checked {2}.{3}. List prices change often, so please confirm in the shop before you buy.', ja: '{1}公式サイトの価格です（{2}年{3}月確認）。定価はよく変わるため、購入前に店舗でご確認ください。', zh: '价格来自{1}官网（{2}年{3}月确认）。官方定价经常调整，购买前请向门店确认。' }],
-  [r('([^(]+)(?:\\([^)]*\\) 정상가)?\\(.*?(\\d{4})년 (\\d+)월(?: \\d+일)? (?:확인|검색 결과).*\\).* 기준.*이에요\\. 명품 정가는 .+'), { en: 'From the shop {1}, checked {2}.{3}. List prices change often, so please confirm in the shop before you buy.', ja: '販売店{1}の価格です（{2}年{3}月確認）。定価はよく変わるため、購入前に店舗でご確認ください。', zh: '价格来自销售商{1}（{2}年{3}月确认）。官方定价经常调整，购买前请向门店确认。' }],
-  [r('(.+?)(?: 한국)? 공식 ?(?:홈페이지|사이트|온라인|몰|부티크).* 기준.*이에요\\. 명품 정가는 .+'), { en: 'From the official {1} site. List prices change often, so please confirm in the shop before you buy.', ja: '{1}公式サイトの価格です。定価はよく変わるため、購入前に店舗でご確認ください。', zh: '价格来自{1}官网。官方定价经常调整，购买前请向门店确认。' }],
+  [r('버전 ([\\w.-]+) \\(프로토타입\\)'), { en: 'Version {1} (prototype)', ja: 'バージョン{1}（プロトタイプ）', zh: '版本{1}（原型）' }],
+  [r('(.+) 공식 사이트가 공유용으로 내놓은 이미지를 그 사이트에서 바로 불러와 보여 줘요\\. .+'), { en: 'The image that the official {1} site offers for sharing, loaded straight from that site. The rights belong to {1}; MAISON NOTE does not copy or store it.', ja: '{1}公式サイトが共有用に公開している画像を、そのサイトから直接読み込んで表示しています。写真の権利は{1}にあり、MAISON NOTEは複製も保存もしません。', zh: '图片为{1}官网用于分享的图片，直接从该网站加载显示。图片权利归{1}所有，MAISON NOTE不复制也不保存。' }],
+  // the price note, one sentence at a time
+  [r('(\\d{4}\\.\\d{2}(?:\\.\\d{2})?) 확인했어요\\.'), { en: 'Checked {1}.', ja: '{1}に確認しました。', zh: '{1}确认。' }],
+  [r('(\\d{4}\\.\\d{2}(?:\\.\\d{2})?) 보도했어요\\.'), { en: 'Reported {1}.', ja: '{1}の報道です。', zh: '{1}报道。' }],
+  [r('브랜드 공식 온라인 스토어의 (.+) 가격이에요\\.'), { en: 'Price in the brand’s own online shop ({1}).', ja: 'ブランド公式オンラインストア（{1}）の価格です。', zh: '品牌官方网店（{1}）的价格。' }],
+  [r('브랜드 공식 한국 사이트의 검색 결과에 나온 가격.*이에요\\.'), { en: 'Price of the brand’s own Korean site, as shown in search results.', ja: 'ブランド韓国公式サイトの価格（検索結果の表示）です。', zh: '品牌韩国官网价格（搜索结果显示）。' }],
+  [r('브랜드 공식 한국 사이트 가격.*이에요\\.'), { en: 'Price on the brand’s own Korean site.', ja: 'ブランド韓国公式サイトの価格です。', zh: '品牌韩国官网价格。' }],
+  [r('(?:언론|잡지) 보도\\(([^,]+), (\\d{4})년 (\\d+)월.*(?:이에요|예요)\\.'), { en: 'From a press report ({1}, {2}.{3}).', ja: '報道（{1}、{2}年{3}月）による価格です。', zh: '价格来自媒体报道（{1}，{2}年{3}月）。' }],
+  [r('(.+?)(?: 한국)? 공식 ?(?:홈페이지|사이트|온라인|몰|부티크)[^(]*\\(.*?(\\d{4})년 (\\d+)월.*(?:이에요|예요)\\.'), { en: 'From the official {1} site, checked {2}.{3}.', ja: '{1}公式サイトの価格です（{2}年{3}月確認）。', zh: '价格来自{1}官网（{2}年{3}月确认）。' }],
+  [r('([^(]+)\\(.*?(\\d{4})년 (\\d+)월.*(?:이에요|예요)\\.'), { en: 'From the shop {1}, checked {2}.{3}.', ja: '販売店{1}の価格です（{2}年{3}月確認）。', zh: '价格来自销售商{1}（{2}年{3}月确认）。' }],
+  [r('(.+?)(?: 한국)? 공식 ?(?:홈페이지|사이트|온라인|몰|부티크).*(?:이에요|예요)\\.'), { en: 'From the official {1} site.', ja: '{1}公式サイトの価格です。', zh: '价格来自{1}官网。' }],
   [r('(.+[^ ]) \\(([^()]+)\\)'), { en: '{1} ({2})', ja: '{1}（{2}）', zh: '{1}（{2}）' }],
   // sentences with a value in them
   [r('구글에서 (.+) 안만 검색해요'), { en: 'Searches only {1} on Google', ja: 'Googleで{1}の中だけを検索します', zh: '在Google中仅搜索{1}' }],
@@ -137,7 +148,6 @@ export const RULES = [
   [r('상품 정보는 (.+)에 위 페이지에서 확인했어요\\. (.+)'), { en: 'Item details were checked on the page above in {1}. {2}', ja: '商品情報は{1}に上のページで確認しました。{2}', zh: '商品信息于{1}在上述页面核实。{2}' }],
   [r('(.+) 전체 가격과 견준 메종 노트의 구분이에요\\.'), { en: 'Our own grouping, compared with all prices in {1}.', ja: '{1}全体の価格と比べたMAISON NOTE独自の区分です。', zh: 'MAISON NOTE根据{1}整体价格所作的划分。' }],
   [r('(.+), 추정 가격 포함'), { en: '{1}, estimates included', ja: '{1}、推定価格を含む', zh: '{1}，含推定价格' }],
-  [r('버전 ([\\w.-]+) \\(프로토타입\\)'), { en: 'Version {1} (prototype)', ja: 'バージョン{1}（プロトタイプ）', zh: '版本{1}（原型）' }],
   [r('닉네임 (바꾸기|정하기)'), { en: 'Choose a nickname', ja: 'ニックネームを決める', zh: '设置昵称' }],
   [r(`브랜드 로고 \\((${N})개?\\)`), { en: 'Brand logos ({1})', ja: 'ブランドロゴ（{1}）', zh: '品牌标志（{1}）' }],
   [r('(.+) 소개'), { en: 'About {1}', ja: '{1}の紹介', zh: '{1}介绍' }],

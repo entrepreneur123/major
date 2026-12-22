@@ -114,7 +114,12 @@ export default function product(ctx) {
   const cmp = `#/compare?ids=${[p, ...sim.filter((q) => q.s === p.s), ...sim].filter((q, i, a) => a.indexOf(q) === i).slice(0, 3).map((q) => q.id).join(',')}`;
   const g = GUIDES.types?.[p.s]; const gr = gradeOf(p);
   const ed = p.ed; const looks = looksOf(p.s).slice(0, 2); const type = SUB.get(p.s)?.label || CAT.get(p.c).label;
-  const priceNote = p.pAt ? `${esc(p.pSrc || '')}이에요. ${esc(p.pAt)}했어요. ${p.fp ? '한국 정가를 찾지 못해 브랜드의 해외 공식 사이트 가격을 적었어요. 원화는 그날 환율로 바꾼 값이고 세금과 배송비는 빠져 있어요. 한국 매장 가격은 달라요. ' : ''}${oldPrice(p) ? '확인한 지 90일이 넘어 지금은 다를 수 있어요. ' : ''}정가는 자주 바뀌니 사기 전에 매장에서 확인해 주세요.` : p.end ? '지금 파는 제품이 아니라 정가를 적지 않았어요. 나왔을 때의 가격을 아는 제품은 상품 정보에 적었어요.' : p.np ? '국내외 정가를 모두 찾지 못해 숫자를 적지 않았어요. 매장이나 공식 홈페이지에 문의해 주세요.' : '정가를 확인하지 못해 가격대만 추정해서 적었어요. 실제 정가는 매장이나 공식 홈페이지에서 확인해 주세요.';
+  const priceNote = p.pAt ? [ // one element a sentence, so that each can be translated by itself
+    `${esc(p.pSrc || '')}${/[가-힣]$/.test(p.pSrc || '') && (p.pSrc.charCodeAt(p.pSrc.length - 1) - 44032) % 28 === 0 ? '예요' : '이에요'}.`, `${esc(p.pAt)}했어요.`,
+    ...(p.fp ? ['한국 정가를 찾지 못해 브랜드의 해외 공식 사이트 가격을 적었어요.', '원화는 그날 환율로 바꾼 값이고 세금과 배송비는 빠져 있어요.', '한국 매장 가격은 달라요.'] : []),
+    ...(oldPrice(p) ? ['확인한 지 90일이 넘어 지금은 다를 수 있어요.'] : []), '정가는 자주 바뀌니 사기 전에 매장에서 확인해 주세요.'].map((x) => `<span>${x}</span>`).join(' ')
+    : p.end ? '지금 파는 제품이 아니라 정가를 적지 않았어요. 나왔을 때의 가격을 아는 제품은 상품 정보에 적었어요.'
+      : p.np ? '국내외 정가를 모두 찾지 못해 숫자를 적지 않았어요. 매장이나 공식 홈페이지에 문의해 주세요.' : '정가를 확인하지 못해 가격대만 추정해서 적었어요. 실제 정가는 매장이나 공식 홈페이지에서 확인해 주세요.';
   // The brand's own pictures belong to the brand: shown from its site (OFFICIAL in data.js) or one tap away there.
   const look = links.find((x) => x.kind === 'official') || links.find((x) => x.kind === 'find') || links.find((x) => x.kind === 'home');
   const fromBrand = allShots(p).some((x) => !x.k);

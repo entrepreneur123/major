@@ -45,7 +45,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       await go(p, '#/p/hermes-kelly'); const h = p.locator('.pbar [data-wish]'); const before = await h.getAttribute('aria-label'); await h.click(); await sleep(200); const after = await h.getAttribute('aria-label');
       ok(before !== after && !/[가-힣]/.test(before + after), 'the heart says what it does now', `${before} | ${after}`);
       const old = await p.evaluate(async () => { const D = await import(new URL('js/data.js', location.href)); const c = await import(new URL('js/comp.js', location.href)); return D.PRODUCTS.filter((x) => x.pAt && c.oldPrice?.(x)).slice(0, 5).map((x) => x.id); });
-      for (const id of old.length ? old : ['rolex-submariner']) { await go(p, `#/p/${id}`); const s = await p.evaluate(() => [...document.querySelectorAll('.fold')].map((f) => ({ k: f.classList.contains('ko-only'), t: f.textContent })).find((f) => /90 days/.test(f.t))); ok(s && !s.k && !/[가-힣]/.test(s.t), `old price of ${id} is explained in English`, JSON.stringify(s)); }
+      for (const id of old.length ? old : ['rolex-submariner']) { await go(p, `#/p/${id}`); const s = await p.evaluate(() => [...document.querySelectorAll('.fold .rp')].map((f) => ({ k: Boolean(f.closest('.ko-only') || f.querySelector('.ko-only')), t: f.textContent })).find((f) => /90 days/.test(f.t))); ok(s && !s.k && !/[가-힣]/.test(s.t), `old price of ${id} is explained in English`, JSON.stringify(s)); }
     },
     async () => { // going back
       const p = await open('#/price', await context()); await p.click('[data-all]'); await sleep(200); const n = await p.locator('.pm').count();
