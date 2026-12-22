@@ -106,6 +106,14 @@ export const TAX = {
     { id: 'g3', label: '중급', hint: '위에서 35–70%' },
     { id: 'g4', label: '입문급', hint: '아래에서 30% 안' },
   ],
+  // Can it be bought now? Worked out in engine.js (availOf) from what a source said and when; never a guess.
+  avail: [
+    { id: 'on', label: '공식 사이트에 있음', hint: '확인한 날 정가와 함께 올라 있던 상품' },
+    { id: 'lim', label: '한정판', hint: '수량, 기간, 장소를 정해 판 상품' },
+    { id: 'out', label: '공식 사이트 품절', hint: '확인한 날 품절로 표시된 상품' },
+    { id: 'end', label: '단종·판매 종료', hint: '더 만들거나 팔지 않는 상품' },
+    { id: 'unk', label: '판매 여부 미확인', hint: '지금 파는지 확인하지 못한 상품' },
+  ],
   season: [
     { id: 'all', label: '사계절' }, { id: 'ss', label: '봄·여름' }, { id: 'tr', label: '간절기' }, { id: 'fw', label: '가을·겨울' },
   ],

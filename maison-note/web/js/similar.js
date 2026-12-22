@@ -8,7 +8,7 @@ export function similar(p, n = 10) {
   const score = (q) => (q.s === p.s ? 3 : 0) + q.o.filter((x) => p.o.includes(x)).length * 2
     + q.m.filter((x) => p.m.includes(x)).length * 2 + q.a.filter((x) => p.a.includes(x)).length * 0.5 + (q.lv === p.lv ? 1 : 0)
     + (band && bandOf(q)?.id === band ? 2 : 0) + (hasPhoto(q) ? 1.5 : 0);
-  return PRODUCTS.filter((q) => q.id !== p.id && q.c === p.c && q.b !== p.b)
+  return PRODUCTS.filter((q) => q.id !== p.id && !q.end && q.c === p.c && q.b !== p.b)
     .map((q) => ({ q, s: score(q) })).sort((x, y) => y.s - x.s || y.q.es - x.q.es).slice(0, n).map((x) => x.q);
 }
 /**
@@ -18,6 +18,6 @@ export function similar(p, n = 10) {
 export function cheaper(p, n = 8) {
   if (p.np) return [];
   const score = (q) => q.m.filter((x) => p.m.includes(x)).length * 2 + q.o.filter((x) => p.o.includes(x)).length + (q.z && q.z === p.z ? 1 : 0) + (hasPhoto(q) ? 1.5 : 0) + q.es / 50;
-  return PRODUCTS.filter((q) => q.s === p.s && q.id !== p.id && !q.np && q.p <= p.p * 0.6)
+  return PRODUCTS.filter((q) => q.s === p.s && q.id !== p.id && !q.np && !q.end && q.p <= p.p * 0.6)
     .map((q) => ({ q, s: score(q) })).filter((x) => x.s > 2).sort((x, y) => y.s - x.s).slice(0, n).map((x) => x.q);
 }

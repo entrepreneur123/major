@@ -9,7 +9,7 @@ import { ro } from '../grade.js';
 import { esc, haptic } from '../ui.js';
 
 const EXTRA = [
-  ['age', '나이대'], ['mood', '무드'], ['occasion', '상황'], ['price', '예산'], ['trend', '트렌드'], ['theme', '테마'],
+  ['age', '나이대'], ['mood', '무드'], ['occasion', '상황'], ['price', '예산'], ['avail', '판매 상태'], ['trend', '트렌드'], ['theme', '테마'],
   ['color', '컬러'], ['material', '소재'], ['pattern', '패턴'], ['logo', '로고·레벨'], ['decade', '등장 시기'], ['house', '브랜드 분류'],
 ];
 const VIEWS = new Set([...TAX.cat.map((c) => c.id), ...EXTRA.map(([id]) => id)]);
@@ -41,6 +41,8 @@ function pane(v) {
     case 'mood': return block('', TAX.mood.filter((m) => n(C.m, m.id)).map((m) => row(`#/g/mood/${m.id}`, m.label, n(C.m, m.id))).join(''));
     case 'occasion': return block('', TAX.occasion.filter((o) => n(C.o, o.id)).map((o) => row(`#/g/occasion/${o.id}`, o.label, n(C.o, o.id))).join(''));
     case 'price': return block('', TAX.price.filter((p) => n(C.pr, p.id)).map((p) => row(`#/shop?pr=${p.id}`, p.label, n(C.pr, p.id))).join(''));
+    case 'avail': return block('지금 살 수 있는지', TAX.avail.filter((o) => n(C.av, o.id)).map((o) => row(`#/shop?av=${o.id}`, o.label, n(C.av, o.id))).join(''))
+      + '<p class="cnote">확인한 날의 공식 사이트와 기사를 기준으로 나눴어요. 확인하지 못한 상품은 모른다고 적어요.</p><p class="cnote"><a class="link" href="#/archive">한정판과 단종 제품 모아 보기</a></p>';
     case 'trend': return block('', TREND.trends.map((t) => row(`#/trend/${t.id}`, t.k, n(C.tr, t.id))).join('') || '<p class="cnote">준비 중이에요.</p>');
     case 'theme': return [...new Set(THEMES.map((t) => t.grp))].map((g) => block(g, THEMES.filter((t) => t.grp === g).map((t) => ({ t, c: themeProducts(t).length })).filter((x) => x.c).map(({ t, c }) => row(`#/t/${t.id}`, t.ko, c)).join(''))).join('');
     case 'color': return block('', TAX.color.filter((o) => n(C.cl, o.id)).map((o) => `<a class="crow" href="#/shop?cl=${o.id}"><span class="t">${swatch(o)}${esc(o.label)}</span><span class="n">${n(C.cl, o.id)}</span></a>`).join(''));

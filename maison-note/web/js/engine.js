@@ -19,6 +19,16 @@ const inRange = (list, n) => list.find((r) => n >= r.min && (r.max == null || n 
 export const bandOf = (p) => (p.np ? null : BY_ID.price.get(inRange(TAX.price, p.p)));
 export const decadeOf = (p) => (p.y ? inRange(TAX.decade, p.y) : null);
 
+// ------------------------------------------------------------------ availability
+/** Can it be bought now? 'end' (no longer made or sold), 'out' (sold out on the official site), 'on' (listed there with a price) or 'unk'. */
+export const availOf = (p) => (p.end ? 'end' : p.av ? 'out' : p.on ? 'on' : 'unk');
+/** Watches, pens and scents are "discontinued"; a bag or a dress of a past collection is simply no longer sold. */
+export const endWord = (p) => (['watch', 'beauty', 'acc'].includes(p.c) && !p.lim ? '단종' : '판매 종료');
+/** "2003–2010", "2021" or '' : the years an item was made, as far as a source gives them. */
+export const yearsOf = (p) => (p.y && p.end > 1 && p.end !== p.y ? `${p.y}–${p.end}` : p.y ? String(p.y) : p.end > 1 ? `~${p.end}` : '');
+/** Past and limited items: the archive. */
+export const inArchive = (p) => Boolean(p.end || p.lim);
+
 // ------------------------------------------------------------------ filter dimensions
 // `grp` groups the dimensions in the filter sheet; `cat` ones only show for the chosen category.
 const brandOpts = [...BRANDS].sort((a, b) => a.n.localeCompare(b.n, 'en')).map((b) => ({ id: b.id, label: b.n, sub: b.k }));
@@ -31,6 +41,7 @@ export const DIMS = [
   { k: 'm', label: '무드', opts: TAX.mood },
   { k: 'o', label: '상황', opts: TAX.occasion },
   { k: 'pr', label: '가격대', opts: TAX.price },
+  { k: 'av', label: '판매 상태', opts: TAX.avail },
   { k: 'br', label: '브랜드', opts: brandOpts },
   { k: 'tr', label: '트렌드', opts: TREND.trends.map((t) => ({ id: t.id, label: t.k })) },
   { k: 'gd', label: '모델 급', opts: TAX.grade },
@@ -63,6 +74,7 @@ function valsBase(p) {
     pr: one(bandOf(p)?.id), br: [p.b], lv: [p.lv], lg: [p.lg], cl: p.cl || [], mt: p.mt || [], pt: one(p.pt), se: [p.se],
     de: one(decadeOf(p)), ti: one(b && levelOf(b)), co: one(b?.co), er: one(b && eraOf(b)), gr: one(b?.gr),
     ph: [...(hasPhoto(p) ? ['photo'] : []), ...(p.pAt ? ['price'] : [])],
+    av: [availOf(p), ...(p.lim ? ['lim'] : [])],
     gd: GRADE.has(p.id) ? [GRADE.get(p.id).id] : [],
     get tr() { const list = trendsOf(p, this); Object.defineProperty(this, 'tr', { value: list }); return list; },
   };
@@ -214,14 +226,14 @@ export function sortProducts(list, sort, ctx = {}) {
   }
 }
 /** Default order: items with a photo first, each group by its editor score; a checked list price counts five points. */
-export const editorScore = (p) => p.es + (hasPhoto(p) ? 100 : 0) + (p.pAt ? 5 : 0);
+export const editorScore = (p) => p.es + (hasPhoto(p) ? 100 : 0) + (p.pAt ? 5 : 0) - (p.end ? 300 : 0); // what can no longer be bought comes last
 
 /**
  * A varied pick for rails: best first, but at most `perBrand` per brand and `perCat` per
  * category, so one house never fills a row. Items with a photo are preferred.
  */
 export function showcase(list, n = 10, { perBrand = 1, perCat = 99, photo = 10, seed = '', fit = null } = {}) {
-  const rank = list.map((p) => ({ p, s: p.es + (hasPhoto(p) ? photo : 0) + (p.pAt ? 5 : 0) + (seed ? (hash32(`${seed}:${p.id}`) % 1000) / 100 : 0) + (fit ? fit(p) : 0) })).sort((x, y) => y.s - x.s);
+  const rank = list.filter((p) => !p.end).map((p) => ({ p, s: p.es + (hasPhoto(p) ? photo : 0) + (p.pAt ? 5 : 0) + (seed ? (hash32(`${seed}:${p.id}`) % 1000) / 100 : 0) + (fit ? fit(p) : 0) })).sort((x, y) => y.s - x.s);
   const out = []; const nb = new Map(); const nc = new Map(); const rest = [];
   for (const { p } of rank) {
     if (out.length >= n) break;
@@ -355,7 +367,7 @@ function scores(wk, engage) {
 export function indexBoard({ now = new Date(), cat = '', limit = 20, engage } = {}) {
   const sc = scores(weekOf(now), engage);
   const n = new Map();
-  return PRODUCTS.filter((p) => !cat || p.c === cat).sort((x, y) => sc.get(y.id) - sc.get(x.id) || y.es - x.es)
+  return PRODUCTS.filter((p) => !p.end && (!cat || p.c === cat)).sort((x, y) => sc.get(y.id) - sc.get(x.id) || y.es - x.es)
     .filter((p) => { const k = (n.get(p.b) || 0) + 1; n.set(p.b, k); return k <= 2; })
     .slice(0, limit).map((p, i) => ({ p, rank: i + 1 }));
 }
@@ -416,7 +428,7 @@ function hay(p) {
     label('cat', p.c), SUB.get(p.s)?.label, label('level', p.lv), BY_ID.level.get(p.lv)?.hint, label('logo', p.lg), label('season', p.se),
     ...p.o.map((x) => label('occasion', x)), ...p.m.map((x) => label('mood', x)), ...(p.cl || []).map((x) => label('color', x)),
     ...(p.mt || []).map((x) => label('material', x)), ...p.a.map((x) => label('age', x)), ...Object.values(p.spec || {}), ...(p.ed?.kw || []), ...themesOf(p),
-    label('pattern', p.pt), label('detail', p.z), ...p.g.map((x) => label('gender', x)), label('country', b.co), label('group', b.gr), ...valsOf(p).tr.map((x) => optLabel('tr', x)),
+    p.lim ? '한정판 리미티드' : '', p.end ? '단종 판매종료' : '', label('pattern', p.pt), label('detail', p.z), ...p.g.map((x) => label('gender', x)), label('country', b.co), label('group', b.gr), ...valsOf(p).tr.map((x) => optLabel('tr', x)),
   ].filter(Boolean).join(' '));
   const words = (arr) => arr.join(' ').split(/\s+/).map(norm).filter(Boolean);
   h = { name, brand, tags, cho: chosung(p.k) + ' ' + chosung(b.k), nameW: words([p.n, p.k, ...(p.al || [])]), brandW: words([b.n, b.k, ...(b.alias || [])]) };

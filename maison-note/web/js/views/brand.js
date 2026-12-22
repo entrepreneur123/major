@@ -21,6 +21,7 @@ export default function brand(ctx) {
   const items = itemsOf(b.id);
   const cats = brandCats(b, items);
   const inCat = (c) => items.filter((p) => p.c === c);
+  const past = items.filter((p) => p.end); // shown apart, after what can still be bought
   const subsOf = (c) => CAT.get(c).subs.map((s) => ({ s, n: items.filter((p) => p.s === s.id).length })).filter((x) => x.n);
   let cat = cats.some((c) => c.id === ctx.query.get('c')) ? ctx.query.get('c') : '';
   let sub = cat && subsOf(cat).some((x) => x.s.id === ctx.query.get('s')) ? ctx.query.get('s') : '';
@@ -34,7 +35,7 @@ export default function brand(ctx) {
   const body = () => {
     const find = `<div class="pad gend"><a class="btn ghost block" href="#/shop?br=${b.id}${cat ? `&c=${cat}` : ''}${sub ? `&s=${sub}` : ''}">필터로 찾기</a></div>`;
     if (cat) return `${chips()}<div class="bgrp one">${grid(sub ? items.filter((p) => p.s === sub) : inCat(cat), 'own')}</div>${find}`;
-    return `${cats.map((c) => { const l = inCat(c.id); return `<section class="bgrp">${cats.length > 1 ? `<h2>${esc(c.label)}<span>${l.length}</span></h2>` : ''}${grid(l, 'own')}</section>`; }).join('')}${find}`;
+    return `${cats.map((c) => { const l = inCat(c.id).filter((p) => !p.end); return !l.length ? '' : `<section class="bgrp">${cats.length > 1 ? `<h2>${esc(c.label)}<span>${l.length}</span></h2>` : ''}${grid(l, 'own')}</section>`; }).join('')}${past.length ? `<section class="bgrp"><h2>지나간 제품<span>${past.length}</span></h2>${grid(past, 'own')}</section>` : ''}${find}`;
   };
   const facts = [b.k, b.co && label('country', b.co), rangeText(b)].filter(Boolean);
   const html = `

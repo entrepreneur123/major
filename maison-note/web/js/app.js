@@ -24,6 +24,8 @@ import my from './views/my.js';
 import search from './views/search.js';
 import info from './views/info.js';
 import known from './views/known.js';
+import archive from './views/archive.js';
+import deep, { topic } from './views/deep.js';
 import price from './views/price.js';
 import talk, { thread } from './views/talk.js';
 import compare from './views/compare.js';
@@ -40,6 +42,9 @@ const ROUTES = [
   [/^\/trend$/, 'home', trends],
   [/^\/trend\/([a-z0-9-]+)$/, 'home', trend],
   [/^\/price$/, 'home', price],
+  [/^\/archive$/, 'home', archive],
+  [/^\/deep$/, null, deep],
+  [/^\/deep\/([a-z0-9-]+)$/, null, topic],
   [/^\/talk$/, 'talk', talk],
   [/^\/talk\/([a-z0-9-]+)$/, 'talk', thread],
   [/^\/known$/, 'brands', known],

@@ -1,20 +1,20 @@
 // Shared view components (HTML strings). All data strings pass through esc().
 import { icon } from './icons.js';
 import { esc, won } from './ui.js';
-import { BRAND, CAT, SUB, STRONG, bandOf } from './engine.js';
+import { BRAND, CAT, SUB, STRONG, bandOf, endWord } from './engine.js';
 import { isWished, wishCount } from './store.js';
 import { TAX } from './data.js';
 import { PHOTOS, LOGOS, MORE, LOOKS } from './media.js';
 
 export const altOf = (p) => `${BRAND.get(p.b).n} ${p.k} 사진`;
 /** Price text: the checked list price, or only the estimated band when we could not check it. */
-export const priceText = (p) => (p.np ? '가격 미확인' : p.pAt ? won(p.p) : `${bandOf(p).label}${/이하|이상/.test(bandOf(p).label) ? '' : '대'}`);
+export const priceText = (p) => (p.end && !p.pAt ? endWord(p) : p.np ? '가격 미확인' : p.pAt ? won(p.p) : `${bandOf(p).label}${/이하|이상/.test(bandOf(p).label) ? '' : '대'}`);
 /** Was the price checked more than 90 days ago? pAt is "2026.12.22 확인" or "2026.01 보도" (then: end of that month). */
 export function oldPrice(p, now = Date.now()) {
   const m = /^(\d{4})\.(\d{2})(?:\.(\d{2}))?/.exec(p.pAt || '');
   return Boolean(m) && now - new Date(+m[1], m[3] ? m[2] - 1 : +m[2], m[3] ? +m[3] : 0).getTime() > 90 * 864e5;
 }
-export const priceHTML = (p) => (p.np ? '<span class="np">가격 미확인</span>' : p.pAt ? `<b>${won(p.p)}</b>` : `${esc(priceText(p))} <i>추정</i>`);
+export const priceHTML = (p) => `${p.end && !p.pAt ? `<span class="np">${endWord(p)}</span>` : p.np ? '<span class="np">가격 미확인</span>' : p.pAt ? `<b>${won(p.p)}</b>` : `${esc(priceText(p))} <i>추정</i>`}${p.lim && !p.end ? ' <em class="lim">한정</em>' : ''}`;
 const COLOR = new Map(TAX.color.map((c) => [c.id, c.hex]));
 
 // ------------------------------------------------------------------ letter plates
@@ -181,7 +181,7 @@ export function topbar({ back = false, title = '', caps = false, home = false, r
   return `<header class="topbar ${home ? 'home' : ''} ${back ? '' : 'noback'}"><div class="l">${l}</div>${mid}<div class="r">${right}</div></header>`;
 }
 /** The screens that belong to the home tab, one tap apart. */
-export const HOME_TABS = [['home', '추천', '#/'], ['trend', '트렌드', '#/trend'], ['price', '가격', '#/price'], ['themes', '테마', '#/themes']];
+export const HOME_TABS = [['home', '추천', '#/'], ['trend', '트렌드', '#/trend'], ['price', '가격', '#/price'], ['archive', '아카이브', '#/archive'], ['themes', '테마', '#/themes']];
 export const homeNav = (on) => `<nav class="hnav" aria-label="홈 메뉴">${HOME_TABS.map(([id, l, h]) => `<a href="${h}" data-tab="${id}" class="${id === on ? 'on' : ''}"${id === on ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>`;
 /** Right side of the top bar: two words, search and the wish list (with its count). */
 export const wishLink = () => { const n = wishCount(); return `<a class="tl" href="#/wish" data-wishlink aria-label="위시리스트${n ? `, ${n}개` : ''}">위시${n ? `<i class="dot">${n > 99 ? '99+' : n}</i>` : ''}</a>`; };

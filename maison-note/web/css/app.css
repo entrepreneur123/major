@@ -924,3 +924,25 @@ html:lang(ja) .toolbar button { min-width: 40px; padding: 0 5px; font-size: 12.5
 .editor p, .cover-d, .bhead .ln, .rp, .ghead p, .ghead .lead, .fame .fx p, .hot p, .hotnote p, .news p, .ticks li, .steps li, .aside p, .terms dd, .tcard p, .doc p, .explain li, .doc li, .keys dd, .qa dd, .rv .text, .empty { font-family: var(--read); letter-spacing: -.005em; }
 .cover-d small, .doc ul.credits li, .doc li b, .ghead .cnote, .doc .meta { font-family: var(--sans); }
 .ghead .lead { font-weight: 400; }
+
+/* ---------------------------------------------------------------- availability, archive, what enthusiasts know */
+.avl { margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 0 10px; font-size: 13px; line-height: 1.7; color: var(--ink-2); }
+.avl span + span { color: var(--ink-3); }
+.avl span:first-child::before { content: ''; display: inline-block; width: 6px; height: 6px; margin: 0 8px 2px 0; border: 1px solid var(--ink-3); border-radius: 50%; }
+.avl.on span:first-child::before { background: var(--gold); border-color: var(--gold); }
+.pdp-head h1 + .avl { margin-top: 14px; font-size: 15px; color: var(--ink); }
+.era .lim { display: none; }
+.avl.end span:first-child::before { border-radius: 0; height: 0; width: 9px; margin-bottom: 4px; border-width: 1px 0 0; }
+.card .lim, .lrow .lim, .irow .lim { font-style: normal; font-size: 12px; color: var(--gold-text); }
+.ghead p.glink { margin-top: 10px; }
+.era { margin-top: 64px; }
+.era h2 { display: flex; align-items: baseline; gap: 4px; margin: 0; padding: 0 var(--gutter) 18px; font-weight: 400; }
+.era h2 b { font-family: var(--letter); font-size: 54px; line-height: 1; font-weight: 400; letter-spacing: -.02em; }
+.era h2 small { font-size: 14px; color: var(--ink-2); }
+.era h2 span { margin-left: auto; font-size: 13px; color: var(--ink-3); }
+.section.dsec { padding-top: 34px; }
+.deep { margin: 0; border-top: 1px solid var(--ink); }
+.deep > div { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 16px; padding: 17px 0; border-bottom: 1px solid var(--line); }
+.deep dt { font-size: 14px; font-weight: 500; line-height: 1.6; overflow-wrap: break-word; }
+.deep dd { margin: 0; font-family: var(--read); font-size: 14.5px; line-height: 1.8; color: var(--ink-2); }
+.cover-m { display: none; }

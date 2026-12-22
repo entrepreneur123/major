@@ -6,6 +6,7 @@ import { topbar, searchBtn, footer, bMark, secHead, pImg, fold } from '../comp.j
 import { newsRow, hotRow } from './trend.js';
 import { ladder, levelLine, spotText, eul } from '../grade.js';
 import { brandCats, disclaimer } from './brand.js';
+import { deepOf, deepLines } from './deep.js';
 import { esc, haptic, keepFocus } from '../ui.js';
 import notFound from './notfound.js';
 
@@ -19,6 +20,7 @@ export default function brandStory(ctx) {
   // First buy: the best known entry-level item in the fields the brand is known for, not simply its cheapest item.
   const first = items.filter((p) => p.lv === 'entry' && !p.np); const top2 = (STRONG.get(b.id) || []).slice(0, 2).map((x) => x.c);
   const entry = first.find((p) => top2.includes(p.c)) || first[0];
+  const deep = deepOf(b.id);
   const lcats = brandCats(b, items).map((c) => c.id).filter((c) => items.filter((p) => p.c === c && gradeOf(p)).length >= 3);
   let lc = lcats[0] || '';
   const ladderPane = () => `${lcats.length > 1 ? `<div class="chips tchips" style="margin:0 calc(-1 * var(--gutter))">${lcats.map((c) => `<button class="chip ${lc === c ? 'on' : ''}" data-lc="${c}" aria-pressed="${lc === c}">${esc(CAT.get(c).label)}</button>`).join('')}</div>` : ''}${ladder(items.filter((p) => p.c === lc))}`;
@@ -37,6 +39,7 @@ ${topbar({ back: true, title: '브랜드 소개', right: searchBtn() })}
 ${b.sig?.length ? `<section class="section">${secHead('대표 제품')}<div class="fame">${b.sig.map((x) => { const it = sigItem(b.id, x); return `<a href="${it ? `#/p/${it.id}` : itemsOf(b.id, x.s).length ? shopLink({ br: [b.id], s: [x.s] }) : `#/type/${x.s}`}"><div class="fx"><small>${esc(SUB.get(x.s)?.label ?? '')}</small><b>${esc(x.t)}</b><p>${esc(x.d)}</p></div>${it ? pImg(it, 'th', { sizes: '84px', tile: 'thumb' }) : ''}</a>`; }).join('')}</div></section>` : ''}
 ${b.first || entry ? `<section class="section">${secHead('첫 구매라면')}${b.first ? `<p class="rp">${esc(b.first)}</p>` : ''}${entry ? `<p class="rp"><a class="link" href="#/p/${entry.id}">${esc(entry.k)}</a></p>` : ''}</section>` : ''}
 ${hot.length ? `<section class="section">${secHead('지금 화제')}<div class="hots">${hot.map(hotRow).join('')}</div></section>` : ''}
+${deep.length ? `<section class="section">${secHead('깊이 알기', { more: '#/deep' })}${deepLines(deep)}</section>` : ''}
 <section class="section"><a class="btn primary block" href="#/b/${b.id}">상품 ${items.length}개 보기</a></section>
 <div class="folds" style="margin-top:56px">
 ${lcats.length ? fold('모델 급', `<div data-lad>${ladderPane()}</div><p class="gnote">모든 브랜드의 상품과 가격을 견준 메종 노트의 구분이에요. <a class="link" href="#/info/grade">기준 보기</a></p>`) : ''}
