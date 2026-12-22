@@ -48,10 +48,10 @@ async function loadIds() {
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(400);
   check('home renders', await page.locator('.hero').count() === 1 && await page.locator('.hero .pl').first().isVisible());
-  check('home: ages, moods, category words, houses', await page.evaluate(() => document.querySelectorAll('[data-age]').length === 7 && document.querySelectorAll('.chips.wrap a[href^="#/g/mood/"]').length >= 6 && document.querySelectorAll('.cats a').length >= 7 && document.querySelectorAll('[data-hlp] .brow').length === 8));
+  check('home: ages, moods, categories, brands', await page.evaluate(() => document.querySelectorAll('[data-age]').length === 7 && document.querySelectorAll('.chips.wrap a[href^="#/g/mood/"]').length >= 6 && document.querySelectorAll('.cats a').length >= 7 && document.querySelectorAll('[data-hlp] .wall a, [data-hlp] a').length === 12));
   { const b4 = await page.locator('[data-hlp]').innerHTML(); await page.click('[data-hl="high"]'); check('home: brands by level', b4 !== await page.locator('[data-hlp]').innerHTML() && await page.locator('[data-hlp] .wall a').count() === 12); }
   { const b4 = await page.locator('[data-agepane]').innerHTML(); await page.click('[data-age="50"]'); check('home age tab changes the rail', b4 !== await page.locator('[data-agepane]').innerHTML()); }
-  check('fonts loaded', await page.evaluate(() => [...document.fonts].filter((f) => f.status === 'loaded').map((f) => `${f.family} ${f.weight}`).join(', ')).then((s) => (results.push(`INFO fonts: ${s}`), ['MN Sans 400', 'MN Sans 500', 'MN Read', 'MN Bloom', 'MN Letter', 'MN Plain'].every((n) => s.includes(n)))));
+  check('fonts loaded', await page.evaluate(() => [...document.fonts].filter((f) => f.status === 'loaded').map((f) => `${f.family} ${f.weight}`).join(', ')).then((s) => (results.push(`INFO fonts: ${s}`), ['MN Sans 400', 'MN Sans 500', 'MN Sans 600'].every((n) => s.includes(n)))));
   await shot('01_home');
   await shot('01_home_full', true);
 

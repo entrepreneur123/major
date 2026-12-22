@@ -334,9 +334,9 @@ html.locked .totop { visibility: hidden; }
 .ty { font-size: 12.5px; color: var(--ink-3); }
 
 /* ---------------------------------------------------------------- shop */
-.subtabs { display: flex; gap: 18px; overflow-x: auto; scrollbar-width: none; padding: 0 var(--gutter); border-bottom: 1px solid var(--line); }
+.subtabs { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; padding: 0 var(--gutter); border-bottom: 1px solid var(--line); }
 .subtabs::-webkit-scrollbar { display: none; }
-.subtabs button { position: relative; flex: none; height: 46px; min-width: 32px; font-weight: 500; font-size: 15px; color: var(--ink-3); }
+.subtabs button { position: relative; flex: none; height: 46px; min-width: 44px; font-weight: 500; font-size: 15px; color: var(--ink-3); }
 .subtabs button.on { color: var(--ink); font-weight: 600; }
 .subtabs button.on::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--ink); }
 .toolbar { position: sticky; top: var(--top-h); z-index: 20; display: grid; grid-template-columns: minmax(0, 1fr) auto auto 44px; align-items: center; height: 48px; padding: 0 6px 0 var(--gutter); background: #fff; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }

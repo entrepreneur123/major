@@ -32,7 +32,7 @@ cutout() {
 lint() { mkdir -p "$W/lint"; ( cd "$W/lint" && { [[ -f package.json ]] || npm init -y >/dev/null; } && npm i --no-audit --no-fund --ignore-scripts eslint@9 globals | tail -1 ); }
 serve() {
   if curl -s -o /dev/null -m 3 http://127.0.0.1:8765/web/index.html; then echo "already serving"; return; fi
-  ( cd "$ROOT" && nohup python3 -m http.server 8765 --bind 127.0.0.1 >/dev/null 2>&1 & ); sleep 1; curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8765/web/index.html
+  ( cd "$ROOT" && nohup python3 tools/serve.py >/dev/null 2>&1 & ); sleep 1; curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8765/web/index.html
 }
 [[ $# -gt 0 ]] || { sed -n 2,8p "$0"; exit 1; }
 for x in "$@"; do case "$x" in android|fonts|cutout|lint|serve) echo "== $x"; "$x";; *) echo "unknown: $x"; exit 1;; esac; done

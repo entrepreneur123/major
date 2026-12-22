@@ -126,7 +126,7 @@ node tools/photos/build_media.cjs     # 사진·로고 출처(web/js/media.js) �
 
 ```bash
 # maison-note/ 에서, 브라우저로 http://127.0.0.1:8765/web/index.html
-python3 -m http.server 8765 --bind 127.0.0.1
+python3 tools/serve.py
 ```
 
 ```bash

@@ -167,7 +167,8 @@ async function loadIds() {
     const page = await newPage();
     const small = [];
     const measure = async (sel, label) => {
-      const rs = await page.$$eval(sel, (els) => els.filter((e) => e.offsetParent).map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; }));
+      const rs = await page.$$eval(sel, (els) => els.filter((e) => e.offsetParent).map((e) => { const r = e.getBoundingClientRect(); const c = getComputedStyle(e, '::after'); const more = (a, b) => (c.position === 'absolute' && c.content !== 'none' ? Math.max(0, -parseFloat(c[a]) || 0) + Math.max(0, -parseFloat(c[b]) || 0) : 0); // a small control may have a larger area to touch
+        return [Math.round(r.width + more('left', 'right')), Math.round(r.height + more('top', 'bottom'))]; }));
       for (const [w, h] of rs) if (w < 44 || h < 44) small.push(`${label} ${w}x${h}`);
       return rs.length;
     };
@@ -180,7 +181,7 @@ async function loadIds() {
     await page.goto(BASE + '#/cat'); await sleep(300);
     await measure('.cside button', 'cat side'); await measure('.crow', 'cat row');
     await page.goto(BASE + '#/'); await sleep(300);
-    await measure('.gsw button', 'gender switch'); await measure('.ages button', 'age'); await measure('.words a', 'category word'); await measure('.ks a', 'house row'); await measure('.vcols a', 'mood'); await measure('.lines a', 'trend'); await measure('.morelist a', 'more list');
+    await measure('.gsw button', 'gender switch'); await measure('.ages button', 'age'); await measure('.chips .chip', 'mood and level'); await measure('.minis a', 'trend'); await measure('.sfield', 'search field'); await measure('.cats a', 'category'); await measure('.hues a', 'colour'); await measure('.morelist a', 'more list');
     ok(small.length === 0, 'controls are at least 44x44', [...new Set(small)].slice(0, 12).join(' | '));
     await page.context().close();
   });
@@ -226,7 +227,7 @@ async function loadIds() {
   blocks.push(async () => {
     const page = await newPage();
     await page.route('**/js/details.js', async (r) => { await new Promise((x) => setTimeout(x, 900)); await r.continue(); });
-    await page.goto(BASE); await page.waitForSelector('.cover');
+    await page.goto(BASE); await page.waitForSelector('.hero');
     await page.evaluate((id) => { location.hash = `#/p/${id}`; }, P3);
     await page.waitForSelector('.pd', { timeout: 6000 }).catch(() => {});
     const first = await page.evaluate(() => ({ note: document.querySelector('.tip')?.textContent || '', bad: /undefined/.test(document.body.innerText) }));
@@ -234,7 +235,7 @@ async function loadIds() {
     await page.context().close();
     const p2 = await newPage();
     await p2.route('**/js/details.js', async (r) => { await new Promise((x) => setTimeout(x, 900)); await r.continue(); });
-    await p2.goto(BASE); await p2.waitForSelector('.cover');
+    await p2.goto(BASE); await p2.waitForSelector('.hero');
     await p2.evaluate((id) => { location.hash = `#/p/${id}`; setTimeout(() => { location.hash = '#/brands'; }, 80); }, P3);
     await p2.waitForTimeout(2600);
     ok(await p2.evaluate(() => location.hash === '#/brands' && Boolean(document.querySelector('.blist'))), 'the last screen asked for is the one shown');
@@ -346,19 +347,19 @@ async function loadIds() {
     await page.context().close();
   });
 
-  // 20. every kind of text is set in its own bundled typeface, and mood names have every letter in theirs
+  // 20. every kind of text is set in the bundled typeface
   blocks.push(async () => {
     const page = await newPage();
-    await page.goto(BASE); await page.waitForSelector('.vcols a');
+    await page.goto(BASE); await page.waitForSelector('.hero');
     const r = await page.evaluate(async () => {
       await document.fonts.ready;
       const fam = (sel) => getComputedStyle(document.querySelector(sel)).fontFamily.split(',')[0].replace(/["']/g, '');
-      const want = { body: 'MN Sans', '.h2': 'MN Sans', '.cover-d': 'MN Read', '.lines a': 'MN Read', '.vcols .f-bloom': 'MN Bloom', '.ages b': 'MN Plain' };
-      const bad = Object.entries(want).filter(([s, f]) => fam(s) !== f).map(([s]) => `${s}: ${fam(s)}`);
+      const want = ['body', '.h2', '.hero b', '.sfield', '.minis b', '.chip', '.card'];
+      const bad = want.filter((s) => fam(s) !== 'MN Sans').map((s) => `${s}: ${fam(s)}`);
       const failed = [...document.fonts].filter((f) => f.status === 'error').map((f) => f.family);
       return [...bad, ...failed];
     });
-    ok(r.length === 0, 'each voice uses its own typeface', r.join(', '));
+    ok(r.length === 0, 'every text uses the bundled typeface', r.join(', '));
     await page.context().close();
   });
 

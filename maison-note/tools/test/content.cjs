@@ -51,7 +51,8 @@ const BASE = process.argv[2] || 'http://127.0.0.1:8765/web/index.html';
       }
       doc.querySelectorAll('img').forEach((i) => { imgs.add(i.getAttribute('src')); (i.getAttribute('srcset') || '').split(',').forEach((s) => s.trim() && imgs.add(s.trim().split(' ')[0])); if (!i.hasAttribute('alt')) say(j.h, `image without alt ${i.getAttribute('src')}`); });
     }
-    const list = [...imgs]; let missing = 0;
+    const list = [...imgs].filter((s) => !/^https:/.test(s)); let missing = 0; // the brands' own pictures live on their sites: only the address is checked
+    for (const s of imgs) if (/^https?:/.test(s) && !/^https:\/\/[^\s"<>]+$/.test(s)) say('img', `bad picture address ${s}`);
     await Promise.all(Array.from({ length: 12 }, async () => { while (list.length) { const s = list.pop(); const x = await fetch(at(s), { method: 'HEAD' }); if (!x.ok) { missing++; say('img', `missing file ${s}`); } } }));
     return { screens: jobs.length, products: D.PRODUCTS.length, brands: D.BRANDS.length, images: imgs.size, missing, total, slow, bad };
   }, [part, PARTS]);
