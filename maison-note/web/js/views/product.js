@@ -60,15 +60,20 @@ function linkRows(p, b, list) {
 }
 
 /** Can it be bought now: one line under the price, and the whole answer in a closed row. Only what a source said, with its date. */
+const SAY = {
+  made: '더는 만들지 않는 모델이라 매장에서 새 제품을 살 수 없어요. 같은 이름의 새 모델이 있다면 사양과 가격이 달라요.',
+  sold: '지난 시기에 팔았고 지금은 팔지 않는 제품이라 매장에서 새 제품을 살 수 없어요. 같은 이름의 새 모델이 있다면 사양과 가격이 달라요.',
+  out: '확인한 날 브랜드 공식 사이트에서 품절로 나왔어요. 다시 들어올 수도 있으니 매장에 재고를 물어보세요.',
+  on: '확인한 날 브랜드 공식 사이트에 정가와 함께 올라 있었어요. 온라인 재고와 매장 재고는 따로 확인하지 않았어요.',
+  unk: '지금도 파는지 공식 사이트에서 확인하지 못했어요. 매장이나 공식 홈페이지에 물어보세요.',
+  lim: '한정판은 준비한 수량이 끝나면 다시 나오지 않는 경우가 많아요.',
+};
 function avail(p) {
   const at = String(p.av?.at || p.pAt || '').replace(/ (확인|보도)$/, '');
-  const a = availOf(p); const y = yearsOf(p);
-  const [word, text] = a === 'end' ? [`${endWord(p)}${y ? ` · ${y}` : ''}`, `${endWord(p) === '단종' ? '더는 만들지 않는 모델' : '지난 시기에 팔았고 지금은 팔지 않는 제품'}이라 매장에서 새 제품을 살 수 없어요. 같은 이름의 새 모델이 있다면 사양과 가격이 달라요.`]
-    : a === 'out' ? [`공식 사이트 품절 · ${at} 확인`, '확인한 날 브랜드 공식 사이트에서 품절로 나왔어요. 다시 들어올 수도 있으니 매장에 재고를 물어보세요.']
-      : a === 'on' ? [`공식 사이트에 있음 · ${at} 확인`, '확인한 날 브랜드 공식 사이트에 정가와 함께 올라 있었어요. 온라인 재고와 매장 재고는 따로 확인하지 않았어요.']
-        : ['판매 여부 미확인', '지금도 파는지 공식 사이트에서 확인하지 못했어요. 매장이나 공식 홈페이지에 물어보세요.'];
-  const lim = p.lim ? ` ${p.lim === '한정판' ? '한정판이에요.' : `한정판이에요(${p.lim}).`}${a === 'end' ? '' : ' 한정판은 준비한 수량이 끝나면 다시 나오지 않는 경우가 많아요.'}` : '';
-  return { word: p.lim ? `한정판${p.lim === '한정판' ? '' : ` ${p.lim}`}` : word, sub: p.lim ? word : '', state: a, text: text + lim };
+  const state = availOf(p); const y = yearsOf(p); const end = endWord(p);
+  const word = state === 'end' ? `${end}${y ? ` · ${y}` : ''}` : state === 'out' ? `공식 사이트 품절 · ${at} 확인` : state === 'on' ? `공식 사이트에 있음 · ${at} 확인` : '판매 여부 미확인';
+  const lines = [state === 'end' ? SAY[end === '단종' ? 'made' : 'sold'] : SAY[state], p.lim && state !== 'end' ? SAY.lim : ''].filter(Boolean);
+  return { state, lines, words: p.lim ? [`한정판${p.lim === '한정판' ? '' : ` ${p.lim}`}`, word] : [word] };
 }
 
 export default function product(ctx) {
@@ -101,7 +106,7 @@ ${gallery(p, `<p class="vn" style="--n:${[...ed.t].length}">${vert(ed.t)}</p>`)}
   <a class="brand" href="#/b/${b.id}" aria-label="${esc(b.n)} 브랜드 보기">${bMark(b, 'pdp')}</a>
   <h1>${esc(p.k)}</h1>
   ${p.end && !p.pAt ? '' : `<div class="pdp-price"><span class="v">${esc(priceText(p))}</span>${priceLbl ? `<span class="lbl">${priceLbl}</span>` : ''}</div>`}
-  <p class="avl ${av.state}">${[av.word, av.sub].filter(Boolean).map((x) => `<span>${esc(x)}</span>`).join('')}</p>
+  <p class="avl ${av.state}">${av.words.map((x) => `<span>${esc(x)}</span>`).join('')}</p>
 </div>
 
 <section class="editor" aria-label="에디터 노트">
@@ -117,7 +122,7 @@ ${shops.length ? `<div class="lnk shops">${shops.map(linkRow).join('')}</div>` :
 
 <div class="folds">
 ${fold('상품 정보', `${p.gen ? '<p class="cnote" style="margin:0 0 6px">특정 레퍼런스가 아니라 이 라인의 대표 모습으로 소개하는 상품이에요. 레퍼런스, 사이즈, 소재에 따라 세부와 가격이 달라요.</p>' : ''}${facts(p, b)}`)}
-${fold('지금 살 수 있나요', `<p class="rp">${esc(av.text)}</p>`, { end: '아니요', out: '품절', on: '공식 사이트', unk: '미확인' }[av.state])}
+${fold('지금 살 수 있나요', av.lines.map((x) => `<p class="rp">${esc(x)}</p>`).join(''), { end: '아니요', out: '품절', on: '공식 사이트', unk: '미확인' }[av.state])}
 ${fold('가격 안내', `<p class="rp">${priceNote}</p>`, p.end ? '' : p.np ? '미확인' : p.pAt ? p.pAt.replace(/ (확인|보도)$/, '') : '추정')}
 ${fold('모델 급', gradePanel(p), gr ? `${label('grade', gr.id)}${p.pAt ? '' : ' 추정'}` : '')}
 ${fold('트렌드', `${hot.map((h) => `<a class="hotnote" href="${esc(h.src.url)}" data-ext><p>${esc(h.why)}</p><span class="src">${esc(h.src.pub)}${h.src.date ? ` · ${esc(String(h.src.date).replace(/-/g, '.'))}` : ''}</span></a>`).join('')}${tr.length ? `<div class="lines sm">${tr.map((x) => `<a href="#/trend/${x}">${esc(optLabel('tr', x))}</a>`).join('')}</div>` : ''}`, hot.length ? '화제의 제품' : '')}
