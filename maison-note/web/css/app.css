@@ -207,8 +207,9 @@ input, textarea, select { font: inherit; color: inherit; letter-spacing: inherit
 
 /* ---------------------------------------------------------------- shop toolbar */
 .toolbar { position: sticky; top: var(--top-h); z-index: 20; display: grid; grid-template-columns: minmax(0, 1fr) auto auto 44px; align-items: center; height: 50px; padding: 0 8px 0 calc(var(--gutter) - 8px); background: #fff; border-bottom: 1px solid var(--line); }
-.toolbar button { height: 100%; min-width: 44px; padding: 0 9px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 14px; color: var(--ink); }
-.tg3 { display: flex; height: 100%; }
+.toolbar button { height: 100%; min-width: 44px; padding: 0 9px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 14px; color: var(--ink); white-space: nowrap; }
+.tg3 { display: flex; height: 100%; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.tg3::-webkit-scrollbar { display: none; }
 .tg3 button { color: var(--ink-3); }
 .tg3 button.on { color: var(--ink); font-weight: 600; }
 .toolbar .icon { width: 18px; height: 18px; }
@@ -786,7 +787,7 @@ html.locked .totop { visibility: hidden; }
 .rpf .textarea { min-height: 76px; }
 .tlocal { padding-top: 40px; }
 .fab { position: fixed; z-index: 34; right: max(16px, calc(50vw - var(--maxw) / 2 + 16px)); bottom: calc(var(--nav-h) + 16px + env(safe-area-inset-bottom)); height: 48px; padding: 0 22px; background: var(--ink); color: #fff; font-size: 14.5px; font-weight: 500; letter-spacing: .04em; }
-.view:has(.fab) ~ .totop, #view:has(.fab) + .totop { bottom: calc(var(--nav-h) + 76px + env(safe-area-inset-bottom)); }
+.app.has-fab .totop { bottom: calc(var(--nav-h) + 76px + env(safe-area-inset-bottom)); }
 
 .pmap { padding: 14px var(--gutter) 0; }
 .pm-h > div { position: relative; height: 18px; font-family: var(--plain), var(--sans); font-size: 11.5px; color: var(--ink-3); }
@@ -800,16 +801,13 @@ html.locked .totop { visibility: hidden; }
 .pm .ln b { position: absolute; top: 10px; height: 1px; min-width: 2px; background: var(--ink); }
 .pm .ln em { position: absolute; top: 6.5px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: #fff; border: 1.5px solid var(--gold); }
 
-.pbar { position: fixed; z-index: 38; left: 50%; transform: translateX(-50%); bottom: calc(var(--nav-h) + env(safe-area-inset-bottom)); width: 100%; max-width: var(--maxw); display: flex; align-items: center; gap: 6px; padding: 6px 12px 6px 6px; background: #fff; border-top: 1px solid var(--line); }
+.pbar { position: fixed; z-index: 38; left: 50%; transform: translateX(-50%); bottom: 0; width: 100%; max-width: var(--maxw); display: flex; align-items: center; gap: 6px; padding: 6px 12px calc(6px + env(safe-area-inset-bottom)) 6px; background: #fff; border-top: 1px solid var(--line); }
 .pbar .btn { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0 8px; font-size: 13.5px; white-space: nowrap; }
 .pbar .btn.primary { flex: 1.5 1 0; }
-.view:has(.pbar) { padding-bottom: calc(var(--nav-h) + 78px); }
-#view:has(.pbar) + .totop { bottom: calc(var(--nav-h) + 72px + env(safe-area-inset-bottom)); }
-@supports selector(:has(*)) { /* the item bar takes the place of the tab bar */
-  .app:has(.pbar) .tabbar { display: none; }
-  .pbar { bottom: 0; padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
-  #view:has(.pbar) + .totop { bottom: calc(66px + env(safe-area-inset-bottom)); }
-}
+/* The item bar takes the place of the tab bar. */
+.app.has-pbar .view { padding-bottom: 78px; }
+.app.has-pbar .tabbar { display: none; }
+.app.has-pbar .totop { bottom: calc(66px + env(safe-area-inset-bottom)); }
 
 /* ---------------------------------------------------------------- other languages (i18n.js) */
 .langs { display: grid; padding: 6px var(--gutter) 24px; }
@@ -822,10 +820,15 @@ html:not(.show-ko) .ko-only { display: none !important; }
 .fm { flex-wrap: wrap; gap: 2px 12px; }
 html:not(:lang(ko)) .brow .ko, html:not(:lang(ko)) .fm .ko { display: none; } /* the logo says it already */
 html:not(:lang(ko)) { --bloom: var(--read); }
-html:lang(ja) { --sans: "MN Sans", "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", sans-serif; --read: "MN Read", "Hiragino Mincho ProN", "Noto Serif JP", "Noto Serif CJK JP", serif; word-break: normal; line-break: strict; }
-html:lang(zh) { --sans: "MN Sans", "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", sans-serif; --read: "MN Read", "Songti SC", "Noto Serif SC", "Noto Serif CJK SC", serif; word-break: normal; }
+html:lang(ja) { --sans: "MN Sans", "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", sans-serif; --read: "MN Read", "Hiragino Mincho ProN", "Noto Serif JP", "Noto Serif CJK JP", serif; }
+html:lang(zh) { --sans: "MN Sans", "PingFang SC", "Noto Sans SC", "Noto Sans CJK SC", sans-serif; --read: "MN Read", "Songti SC", "Noto Serif SC", "Noto Serif CJK SC", serif; }
+html:lang(ja) body, html:lang(zh) body { word-break: normal; line-break: strict; overflow-wrap: anywhere; }
+@media (max-width: 959px) { html:not(:lang(ko)) .topbar:not(.home) { grid-template-columns: minmax(44px, 1fr) minmax(0, auto) minmax(max-content, 1fr); } }
+html:lang(ja) .lvl { gap: 11px; font-size: 12px; letter-spacing: -.03em; }
+html:lang(ja) .cover-t { --gap: .04em; }
 html:lang(ja) .tl, html:lang(ja) .tab, html:lang(ja) .hnav a { font-size: 12.5px; letter-spacing: -.02em; }
 html:lang(ja) .tl { padding: 0 6px; }
+html:lang(ja) .toolbar button { min-width: 40px; padding: 0 5px; font-size: 12.5px; letter-spacing: -.02em; }
 @supports selector(:has(*)) { html:not(.show-ko) .stage:has(.vn.ko-only) { grid-template-columns: minmax(0, 1fr); } }
 
 /* ================================================================ letters: plates, cover, large words ====== */
@@ -838,7 +841,7 @@ html:lang(ja) .tl { padding: 0 6px; }
 .th { display: block; }
 .tcy { text-combine-upright: all; }
 .rot { letter-spacing: 0; margin-inline: .2em .06em; } /* longer numbers and Latin words lie on their side: keep them unsqueezed */
-.tl { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0 8px; font-size: 13.5px; }
+.tl { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0 8px; font-size: 13.5px; white-space: nowrap; }
 .tl:last-child { padding-right: 16px; }
 .tl .dot { margin-left: 3px; font-style: normal; font-size: 11.5px; line-height: 1; color: var(--gold-text); transform: translateY(-5px); }
 

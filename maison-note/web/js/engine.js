@@ -142,6 +142,12 @@ export function filterFrom(obj = {}) {
 /** Link to the shop screen with the given conditions. */
 export const shopLink = (obj) => { const q = serializeFilter(filterFrom(obj)); return `#/shop${q ? `?${q}` : ''}`; };
 
+let toOurs = (q) => q;
+export const setQueryMap = (f) => { toOurs = f; lastQ = null; };
+/** Search words of a list, in Korean whatever the language of the app; the last text is kept (asked once per item). */
+let lastQ = null; let lastWords = [];
+const listWords = (q) => { if (q !== lastQ) { lastWords = tokens(toOurs(q)); lastQ = q; } return lastWords; };
+
 const activeKeys = (f) => KEYS.filter((k) => f[k]?.length);
 export function matches(p, f, skip) {
   const v = valsOf(p);
@@ -150,12 +156,12 @@ export function matches(p, f, skip) {
     const want = f[k];
     if (want && want.length && !want.some((x) => v[k].includes(x))) return false;
   }
-  return !f.q || textScore(p, tokens(f.q)) > 0;
+  return !f.q || textScore(p, listWords(f.q)) > 0;
 }
 
 export function filterProducts(f, list = PRODUCTS) {
   const act = activeKeys(f);
-  const toks = f.q ? tokens(f.q) : null;
+  const toks = f.q ? listWords(f.q) : null;
   return list.filter((p) => {
     const v = valsOf(p);
     for (const k of act) if (!f[k].some((x) => v[k].includes(x))) return false;
@@ -170,7 +176,7 @@ export function filterProducts(f, list = PRODUCTS) {
  */
 export function facets(f, list = PRODUCTS) {
   const act = activeKeys(f);
-  const toks = f.q ? tokens(f.q) : null;
+  const toks = f.q ? listWords(f.q) : null;
   const counts = Object.fromEntries(KEYS.map((k) => [k, new Map()]));
   const add = (k, vals) => { const m = counts[k]; for (const x of vals) m.set(x, (m.get(x) || 0) + 1); };
   let total = 0;
@@ -207,15 +213,15 @@ export function sortProducts(list, sort, ctx = {}) {
     default: return a.map((p) => ({ p, s: editorScore(p) })).sort((x, y) => y.s - x.s || x.p.p - y.p.p).map((x) => x.p);
   }
 }
-/** Default order: items with a photo first, each group by its editor score. */
-export const editorScore = (p) => p.es + (hasPhoto(p) ? 100 : 0);
+/** Default order: items with a photo first, each group by its editor score; a checked list price counts five points. */
+export const editorScore = (p) => p.es + (hasPhoto(p) ? 100 : 0) + (p.pAt ? 5 : 0);
 
 /**
  * A varied pick for rails: best first, but at most `perBrand` per brand and `perCat` per
  * category, so one house never fills a row. Items with a photo are preferred.
  */
 export function showcase(list, n = 10, { perBrand = 1, perCat = 99, photo = 10, seed = '', fit = null } = {}) {
-  const rank = list.map((p) => ({ p, s: p.es + (hasPhoto(p) ? photo : 0) + (seed ? (hash32(`${seed}:${p.id}`) % 1000) / 100 : 0) + (fit ? fit(p) : 0) })).sort((x, y) => y.s - x.s);
+  const rank = list.map((p) => ({ p, s: p.es + (hasPhoto(p) ? photo : 0) + (p.pAt ? 5 : 0) + (seed ? (hash32(`${seed}:${p.id}`) % 1000) / 100 : 0) + (fit ? fit(p) : 0) })).sort((x, y) => y.s - x.s);
   const out = []; const nb = new Map(); const nc = new Map(); const rest = [];
   for (const { p } of rank) {
     if (out.length >= n) break;
@@ -409,12 +415,12 @@ function hay(p) {
   const tags = norm([
     label('cat', p.c), SUB.get(p.s)?.label, label('level', p.lv), BY_ID.level.get(p.lv)?.hint, label('logo', p.lg), label('season', p.se),
     ...p.o.map((x) => label('occasion', x)), ...p.m.map((x) => label('mood', x)), ...(p.cl || []).map((x) => label('color', x)),
-    ...(p.mt || []).map((x) => label('material', x)), ...p.a.map((x) => label('age', x)), ...Object.values(p.spec), ...p.ed.kw, ...themesOf(p),
+    ...(p.mt || []).map((x) => label('material', x)), ...p.a.map((x) => label('age', x)), ...Object.values(p.spec || {}), ...(p.ed?.kw || []), ...themesOf(p),
     label('pattern', p.pt), label('detail', p.z), ...p.g.map((x) => label('gender', x)), label('country', b.co), label('group', b.gr), ...valsOf(p).tr.map((x) => optLabel('tr', x)),
   ].filter(Boolean).join(' '));
   const words = (arr) => arr.join(' ').split(/\s+/).map(norm).filter(Boolean);
   h = { name, brand, tags, cho: chosung(p.k) + ' ' + chosung(b.k), nameW: words([p.n, p.k, ...(p.al || [])]), brandW: words([b.n, b.k, ...(b.alias || [])]) };
-  HAY.set(p.id, h);
+  if (p.spec) HAY.set(p.id, h); // the long texts arrive after the first screen: keep only the complete entry
   return h;
 }
 /** Prepares the search words of all items in short pieces while nothing else happens, so the first search is quick. */
@@ -434,9 +440,10 @@ function textScore(p, toks) {
   let s = 0;
   for (const t of toks) {
     if (isCho(t)) { if (h.cho.includes(t)) s += 2; else return 0; continue; }
+    const no = (s2, x) => (x === '반지' ? s2.replace(/반지갑/g, '') : s2); // a ring is not a half wallet
     const one = (x) => (isShort(x)
       ? (h.nameW.some((w) => w.startsWith(x)) ? 5 : 0) + (h.brandW.some((w) => w.startsWith(x)) ? 4 : 0)
-      : (h.name.includes(x) ? 5 : 0) + (h.brand.includes(x) ? 4 : 0) + (h.tags.includes(x) ? 1 : 0));
+      : (no(h.name, x).includes(x) ? 5 : 0) + (h.brand.includes(x) ? 4 : 0) + (no(h.tags, x).includes(x) ? 1 : 0));
     const hit = Math.max(...alts(t).map(one));
     if (!hit) return 0;
     s += hit;
@@ -517,8 +524,6 @@ function repaired(toks) {
 
 /** Brands, items and guide screens for a query. `fix` is the query that was used instead, when the typed one found nothing. */
 /** What a word of another language means in ours (set by i18n.js). */
-let toOurs = (q) => q;
-export const setQueryMap = (f) => { toOurs = f; };
 export function search(text, limit = Infinity) {
   const q = toOurs(text);
   const r = find(tokens(q), limit);

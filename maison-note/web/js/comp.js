@@ -178,7 +178,7 @@ export function topbar({ back = false, title = '', caps = false, home = false, r
   const l = back ? `<button class="icon-btn" data-act="back" aria-label="뒤로">${icon('back')}</button>` : '';
   const mid = home ? `<h1 class="wordmark">${WORDMARK}</h1>`
     : titleHtml ? `<div class="title logo">${titleHtml}</div>` : `<h1 class="title ${caps ? 'caps' : ''}">${esc(title)}</h1>`;
-  return `<header class="topbar ${home ? 'home' : ''}"><div class="l">${l}</div>${mid}<div class="r">${right}</div></header>`;
+  return `<header class="topbar ${home ? 'home' : ''} ${back ? '' : 'noback'}"><div class="l">${l}</div>${mid}<div class="r">${right}</div></header>`;
 }
 /** The screens that belong to the home tab, one tap apart. */
 export const HOME_TABS = [['home', '추천', '#/'], ['trend', '트렌드', '#/trend'], ['price', '가격', '#/price'], ['themes', '테마', '#/themes']];
@@ -187,9 +187,10 @@ export const homeNav = (on) => `<nav class="hnav" aria-label="홈 메뉴">${HOME
 export const wishLink = () => { const n = wishCount(); return `<a class="tl" href="#/wish" data-wishlink aria-label="위시리스트${n ? `, ${n}개` : ''}">위시${n ? `<i class="dot">${n > 99 ? '99+' : n}</i>` : ''}</a>`; };
 export const searchBtn = ({ wish = true } = {}) => `<a class="tl" href="#/search">검색</a>${wish ? wishLink() : ''}`;
 
+export const wishLabel = (p, on) => `${p.k} 위시리스트${on ? '에서 빼기' : '에 담기'}`;
 export function wishBtn(p, cls = 'wish') {
   const on = isWished(p.id);
-  return `<button class="${cls} ${on ? 'on' : ''}" data-wish="${esc(p.id)}" aria-pressed="${on}" aria-label="${esc(p.k)} 위시리스트${on ? '에서 빼기' : '에 담기'}">${icon('heart')}</button>`;
+  return `<button class="${cls} ${on ? 'on' : ''}" data-wish="${esc(p.id)}" aria-pressed="${on}" aria-label="${esc(wishLabel(p, on))}">${icon('heart')}</button>`;
 }
 
 /** own: on the brand's own page the kind of item stands where the logo would repeat. */
@@ -223,20 +224,29 @@ function paged(list, mode) {
 export const grid = (list, mode = 'grid') => paged(list, mode);
 /** The first items of a long list and a way to all of them, so that what follows the list stays within reach. */
 export const gridTop = (list, href, n = 24) => grid(list.slice(0, n)) + (list.length > n ? `<p class="allp"><a class="btn ghost" href="${href}">${list.length.toLocaleString('ko-KR')}개 모두 보기</a></p>` : '');
+/** Adds one page to the list that the marker belongs to. */
+function growOne(el) {
+  const st = LISTS.get(el.dataset.grow);
+  const host = el.previousElementSibling;
+  if (!st || !host) { el.remove(); return false; }
+  host.insertAdjacentHTML('beforeend', st.list.slice(st.at, st.at + PAGE).map((p) => st.draw(p)).join(''));
+  st.at += PAGE;
+  if (st.at >= st.list.length) { LISTS.delete(el.dataset.grow); el.remove(); }
+  return true;
+}
 /** Adds the next page of any list whose end is within `reach` px of the viewport. Returns true if one grew. */
 export function growGrids(root = document, reach = 1400) {
   let grew = false;
   root.querySelectorAll('[data-grow]').forEach((el) => {
-    const r = el.getBoundingClientRect();
-    if (r.top - window.innerHeight > reach) return;
-    const st = LISTS.get(el.dataset.grow);
-    const host = el.previousElementSibling;
-    if (!st || !host) { el.remove(); return; }
-    host.insertAdjacentHTML('beforeend', st.list.slice(st.at, st.at + PAGE).map((p) => st.draw(p)).join(''));
-    st.at += PAGE; grew = true;
-    if (st.at >= st.list.length) { LISTS.delete(el.dataset.grow); el.remove(); }
+    if (el.getBoundingClientRect().top - window.innerHeight <= reach && growOne(el)) grew = true;
   });
   return grew;
+}
+/** How many items each list of the screen shows, to find the same place again on the way back (regrow). */
+const lists = (root) => [...root.querySelectorAll('.grid, .llist')];
+export const grown = (root) => lists(root).map((el) => el.childElementCount);
+export function regrow(root, counts) {
+  lists(root).forEach((el, i) => { while (el.childElementCount < (counts[i] || 0) && el.nextElementSibling?.matches('[data-grow]') && growOne(el.nextElementSibling)); });
 }
 
 export const rail = (list, opts = {}) => `<div class="rail">${list.map((p) => card(p, { wish: false, note: opts.note ? opts.note(p) : '' })).join('')}</div>`;

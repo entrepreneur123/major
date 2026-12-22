@@ -18,7 +18,7 @@
 .tabbar, .hnav, .topbar.home, .topbar .r > a { display: none; }
 .topbar { position: static; height: 60px; padding: 0 14px 0 calc(var(--gutter) - 12px); grid-template-columns: 44px minmax(0, 1fr) auto; }
 .topbar .title { text-align: left; font-size: 15px; }
-.topbar:not(:has([data-act])) { grid-template-columns: 0 minmax(0, 1fr) auto; padding-left: var(--gutter); }
+.topbar.noback { grid-template-columns: 0 minmax(0, 1fr) auto; padding-left: var(--gutter); }
 .topbar .l:empty { width: 0; }
 .view { padding-bottom: 40px; }
 .app { min-height: calc(100vh - 65px); }
@@ -54,7 +54,7 @@ a:hover .name, .pw:hover b, .tcard:hover b, .lines a:hover { text-decoration: un
 .pdp-r { position: sticky; top: 84px; }
 .vn { font-size: clamp(13px, calc(522px * 1.24 / var(--n) / 1.14), 18px); }
 .pbar { position: static; transform: none; width: auto; margin-top: 30px; padding: 0 var(--gutter); border-top: 0; }
-.view:has(.pbar) { padding-bottom: 40px; }
+.app.has-pbar .view { padding-bottom: 40px; }
 
 /* community */
 .tqs { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; }

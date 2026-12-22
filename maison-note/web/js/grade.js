@@ -6,6 +6,8 @@ import { esc } from './ui.js';
 
 /** Korean "with/as" particle: 코트로, 샌들로, 크로스백으로. */
 export const ro = (s) => { const c = s.charCodeAt(s.length - 1); const f = c >= 0xac00 && c <= 0xd7a3 ? (c - 0xac00) % 28 : 0; return f && f !== 8 ? '으로' : '로'; };
+/** 을 after a final consonant, 를 after a vowel. */
+export const eul = (s) => { const c = s.charCodeAt(s.length - 1); return c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 ? '을' : '를'; };
 
 /** The four brand levels in one line with the brand's own marked; opens the brands of that level. */
 export function levelLine(b) {

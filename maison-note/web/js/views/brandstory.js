@@ -4,9 +4,9 @@ import { BRAND, SUB, CAT, STRONG, eraOf, label, itemsOf, gradeOf, sigItem, shopL
 import { TREND } from '../editorial.js';
 import { topbar, searchBtn, footer, bMark, secHead, pImg, fold } from '../comp.js';
 import { newsRow, hotRow } from './trend.js';
-import { ladder, levelLine, spotText } from '../grade.js';
+import { ladder, levelLine, spotText, eul } from '../grade.js';
 import { brandCats, disclaimer } from './brand.js';
-import { esc, haptic } from '../ui.js';
+import { esc, haptic, keepFocus } from '../ui.js';
 import notFound from './notfound.js';
 
 export default function brandStory(ctx) {
@@ -24,7 +24,7 @@ export default function brandStory(ctx) {
   const ladderPane = () => `${lcats.length > 1 ? `<div class="chips tchips" style="margin:0 calc(-1 * var(--gutter))">${lcats.map((c) => `<button class="chip ${lc === c ? 'on' : ''}" data-lc="${c}" aria-pressed="${lc === c}">${esc(CAT.get(c).label)}</button>`).join('')}</div>` : ''}${ladder(items.filter((p) => p.c === lc))}`;
   const spot = priceSpot(b);
   const what = spot?.c ? CAT.get(spot.c).label : '상품';
-  const levelWhy = spot ? `${esc(spotText(b))}. 메종 노트에 실린 모든 브랜드의 ${esc(what)}을 가격순으로 세웠을 때 ${esc(b.k)} ${esc(what)} ${spot.n}개가 놓이는 자리예요.` : '';
+  const levelWhy = spot ? `${esc(spotText(b))}. 메종 노트에 실린 모든 브랜드의 ${esc(what)}${eul(what)} 가격순으로 세웠을 때 ${esc(b.k)} ${esc(what)} ${spot.n}개가 놓이는 자리예요.` : '';
 
   const html = `
 ${topbar({ back: true, title: '브랜드 소개', right: searchBtn() })}
@@ -60,7 +60,7 @@ ${footer()}`;
     const onClick = (e) => {
       const l = e.target.closest('[data-lc]');
       if (!l) return;
-      lc = l.dataset.lc; root.querySelector('[data-lad]').innerHTML = ladderPane(); haptic('tick');
+      lc = l.dataset.lc; const box = root.querySelector('[data-lad]'); keepFocus(box, () => { box.innerHTML = ladderPane(); }); haptic('tick');
     };
     root.addEventListener('click', onClick);
     return () => root.removeEventListener('click', onClick);

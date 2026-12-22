@@ -6,7 +6,7 @@ import { gradePill } from '../grade.js';
 import { similar } from '../similar.js';
 import { itemLinks } from '../links.js';
 import { wishIds, seenIds } from '../store.js';
-import { esc, openSheet, closeSheet, haptic } from '../ui.js';
+import { esc, openSheet, closeSheet, haptic, keepFocus } from '../ui.js';
 import { icon } from '../icons.js';
 
 const MAX = 3;
@@ -55,7 +55,7 @@ export default function compare(ctx) {
   const html = `${topbar({ back: true, title: '비교하기' })}<div data-res>${body()}</div>${footer()}`;
   const mount = (root) => {
     const res = root.querySelector('[data-res]');
-    const upd = () => { ctx.setQuery(ids.length ? `ids=${ids.join(',')}` : ''); res.innerHTML = body(); };
+    const upd = () => { ctx.setQuery(ids.length ? `ids=${ids.join(',')}` : ''); keepFocus(res, () => { res.innerHTML = body(); }); };
     const openPick = () => {
       const pool = (l) => l.map((x) => (typeof x === 'string' ? PROD.get(x) : x)).filter((p) => p && !ids.includes(p.id));
       const item = (p) => `<button class="pickrow" data-pick="${p.id}">${pImg(p, '', { sizes: '48px', tile: 'thumb' })}<span><small>${esc(BRAND.get(p.b).k)}</small>${esc(p.k)}</span><span class="pv">${priceHTML(p)}</span></button>`;

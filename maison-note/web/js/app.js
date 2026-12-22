@@ -2,10 +2,10 @@
 import { icon } from './icons.js';
 import * as store from './store.js';
 import { LANG, NAMES, start as startLang, translate, inLang, noteKorean } from './i18n.js';
-import { openSheet, toast, haptic, nativeReady, sheetOpen, closeSheet, closeAllSheets, setNav, openExternal } from './ui.js';
+import { openSheet, toast, haptic, nativeReady, sheetOpen, closeSheet, closeAllSheets, setNav, openExternal, isNative } from './ui.js';
 import { loadDetails, detailsReady } from './data.js';
-import { weekOf, warmSearch } from './engine.js';
-import { growGrids, wishLink, WORDMARK, HOME_TABS } from './comp.js';
+import { weekOf, warmSearch, PROD } from './engine.js';
+import { growGrids, grown, regrow, wishLink, wishLabel, WORDMARK, HOME_TABS } from './comp.js';
 import home from './views/home.js';
 import category from './views/category.js';
 import type from './views/type.js';
@@ -61,6 +61,7 @@ const ROUTES = [
 const TABS = [['home', '홈', '#/'], ['cat', '카테고리', '#/cat'], ['brands', '브랜드', '#/brands'], ['talk', '커뮤니티', '#/talk'], ['my', '마이', '#/my']];
 
 const viewEl = document.getElementById('view');
+const appEl = document.querySelector('.app');
 const tabEl = document.getElementById('tabbar');
 const siteEl = document.getElementById('sitebar'); // the menu of the website: wide screens only
 const topBtn = document.getElementById('totop');
@@ -72,9 +73,9 @@ let curKey = '';
 // redirect, no new entry) or null (system back/forward). Drives `depth` and scroll restoration.
 let navKind = null;
 let freshNav = false;   // the screen being rendered was reached by a link, not by back/forward
-let depth = 0;          // how many in-app steps we can go back
+let depth = history.state?.d || 0; // how many in-app steps we can go back; kept with the history entry, so that a reload knows it too
 let renderedWeek = '';
-const scrolls = new Map();
+const scrolls = new Map(); // address -> { y, n }: how far the screen was scrolled and how many items its lists had
 
 const parseHash = () => {
   const h = location.hash.slice(1) || '/'; // left encoded: URLSearchParams decodes the query once
@@ -127,6 +128,8 @@ function render() {
   let out;
   try { out = view(ctx); } catch (e) { console.error(e); out = notFound(ctx); }
   viewEl.innerHTML = `<div class="view">${out.html}</div>`;
+  appEl.classList.toggle('has-pbar', !!viewEl.querySelector('.pbar')); // not :has(), which older phones do not know
+  appEl.classList.toggle('has-fab', !!viewEl.querySelector('.fab'));
   translate(viewEl); noteKorean(viewEl.firstElementChild);
   document.title = out.title ? `${inLang(out.title)} · MAISON NOTE` : 'MAISON NOTE';
   try { cleanup = out.mount ? out.mount(viewEl.firstElementChild, ctx) || null : null; } catch (e) { console.error(e); }
@@ -137,8 +140,9 @@ function render() {
   });
   renderTabs();
   renderedWeek = weekKey();
-  const y = freshNav ? 0 : scrolls.get(location.hash) || 0;
-  // Long lists load in pages: load as far as the saved position before going back to it.
+  const { y, n } = (!freshNav && scrolls.get(location.hash)) || { y: 0, n: [] };
+  // Long lists load in pages: every list first gets back to the length it had, then the page to its place.
+  if (y) regrow(viewEl, n);
   while (y && document.documentElement.scrollHeight < y + window.innerHeight + 200 && growGrids(viewEl, Infinity));
   window.scrollTo(0, y);
   growGrids(viewEl);
@@ -152,10 +156,13 @@ function render() {
 }
 
 window.addEventListener('hashchange', () => {
-  scrolls.set(curKey, window.scrollY);
+  scrolls.set(curKey, { y: window.scrollY, n: grown(viewEl) });
   if (scrolls.size > 60) scrolls.delete(scrolls.keys().next().value);
+  const known = history.state?.d; // back and forward come with the depth of their entry; a new entry has none yet
+  if (navKind === null && known === undefined) navKind = 'push'; // an address typed by hand
   if (navKind === 'push') depth += 1;
-  else if (navKind === null) depth = Math.max(0, depth - 1);
+  else if (navKind === null) depth = known;
+  if (known !== depth) history.replaceState({ d: depth }, '');
   freshNav = navKind !== null;
   navKind = null;
   render();
@@ -172,10 +179,11 @@ function markWish(id, on) {
   document.querySelectorAll(`[data-wish="${CSS.escape(id)}"]`).forEach((b) => {
     b.classList.toggle('on', on);
     b.setAttribute('aria-pressed', String(on));
-    b.setAttribute('aria-label', b.getAttribute('aria-label').replace(/에 담기|에서 빼기/, on ? '에서 빼기' : '에 담기'));
+    b.setAttribute('aria-label', wishLabel(PROD.get(id), on));
   });
 }
 document.addEventListener('click', (e) => {
+  if (e.ctrlKey || e.metaKey || e.shiftKey) return; // a new tab or window, as the browser does it
   const w = e.target.closest('[data-wish]');
   if (w) {
     e.preventDefault();
@@ -203,10 +211,10 @@ document.addEventListener('click', (e) => {
     }
     e.preventDefault();
     if (a.dataset.tab) {
-      // Tab switches replace the current entry (Android bottom-navigation convention): they never
-      // pile up, so the back button walks real steps and then leaves the app.
+      // In the app tab switches replace the current entry (Android bottom-navigation convention): they never
+      // pile up, so the back button walks real steps and then leaves the app. In a browser every page counts.
       haptic('tick');
-      go(href, { replace: true });
+      go(href, { replace: isNative() });
     } else {
       go(href);
     }
@@ -261,7 +269,7 @@ window.__onAndroidResume = () => {
 
 // ---- start ---------------------------------------------------------------------------------------------
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
-if (!location.hash || location.hash === '#') history.replaceState(null, '', '#/');
+history.replaceState({ d: depth }, '', location.hash.length > 1 ? location.href : '#/');
 function boot() {
   render();
   // The long texts are read once the first screen is on the display (see data.js).

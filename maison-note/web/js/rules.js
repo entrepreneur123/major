@@ -11,5 +11,5 @@ const BLOCK = [
 /** The reason a text is refused, or ''. */
 export const blocked = (text) => BLOCK.find(([re]) => re.test(text))?.[1] || '';
 /** The reason a nickname is refused, or ''. */
-export const badNick = (v) => ([...v].length < 2 ? '닉네임을 2자 이상 적어 주세요.' : /^예시/.test(v) ? "'예시'로 시작하는 닉네임은 쓸 수 없어요."
+export const badNick = (v) => ([...v].length < 2 ? '닉네임을 2자 이상 적어 주세요.' : /^(예시|sample|\u30b5\u30f3\u30d7\u30eb|\u793a\u4f8b)/i.test(v) ? "'예시'로 시작하는 닉네임은 쓸 수 없어요."
   : /(운영자|운영진|관리자|편집부|메종\s*노트|maison\s*note|admin)/i.test(v) ? '운영자로 보이는 닉네임은 쓸 수 없어요.' : blocked(v));

@@ -4,7 +4,7 @@ import { LANG } from '../i18n.js';
 import { BRANDS, TAX, CHECKED } from '../data.js';
 import { eraOf, norm, STRONG, levelOf, brandsOf } from '../engine.js';
 import { topbar, searchBtn, empty, footer, bMark, brandRow, brandSide } from '../comp.js';
-import { esc, haptic, openSheet, closeSheet } from '../ui.js';
+import { esc, haptic, openSheet, closeSheet, keepFocus } from '../ui.js';
 import { icon } from '../icons.js';
 
 const collEn = new Intl.Collator('en', { sensitivity: 'base' });
@@ -69,7 +69,7 @@ export default function brands(ctx) {
     const ctl = root.querySelector('[data-ctl]');
     const res = root.querySelector('[data-res]');
     const inp = root.querySelector('[data-bq]');
-    const update = (n) => { const x = ctl.firstElementChild?.scrollLeft || 0; s = n; ctx.setQuery(write(s)); ctl.innerHTML = controls(s); ctl.firstElementChild.scrollLeft = x; res.innerHTML = list(s); };
+    const update = (n) => { const x = ctl.firstElementChild?.scrollLeft || 0; s = n; ctx.setQuery(write(s)); keepFocus(root, () => { ctl.innerHTML = controls(s); res.innerHTML = list(s); }); ctl.firstElementChild.scrollLeft = x; };
     let timer;
     inp.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => update({ ...s, q: inp.value.trim() }), 120); });
     const openDim = (k) => {

@@ -78,6 +78,12 @@ function load() {
 
 let state = load();
 const subs = new Set();
+const tell = () => subs.forEach((fn) => { try { fn(); } catch { /* a broken listener must not block others */ } });
+// The website can be open in several tabs. What another tab saved is taken over at once, so that the next change made
+// here is added to it instead of writing over it.
+const takeOver = () => { state = load(); tell(); };
+window.addEventListener('storage', (e) => { if (e.key === KEY || e.key === null) takeOver(); });
+window.addEventListener('pageshow', (e) => { if (e.persisted) takeOver(); });
 
 // Writes `next` and, only if that worked, makes it the current state and notifies subscribers.
 function commit(next) {
@@ -87,7 +93,7 @@ function commit(next) {
     return false;
   }
   state = next;
-  subs.forEach((fn) => { try { fn(); } catch { /* a broken listener must not block others */ } });
+  tell();
   return true;
 }
 const edit = (patch) => commit({ ...state, ...patch });

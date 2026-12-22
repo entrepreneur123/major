@@ -134,7 +134,7 @@ async function loadIds() {
     await page.context().close();
   });
   blocks.push(async () => {
-    const page = await newPage();
+    const page = await newPage(); await page.addInitScript(() => { window.NativeBridge = { postMessage() {} }; }); // as in the Android shell
     await page.goto(BASE + '#/'); await sleep(400);
     for (const t of ['cat', 'brands', 'talk', 'my', 'cat', 'brands', 'my']) { await page.click(`.tab[data-tab="${t}"]`); await sleep(200); }
     let presses = 0; let r = true;

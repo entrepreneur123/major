@@ -67,6 +67,18 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       await p.goto(`${BASE}#/p/hermes-kelly`); await sleep(400); const [l, q] = [await p.locator('.pdp-l').boundingBox(), await p.locator('.pdp-r').boundingBox()]; ok(q.x > l.x + l.width - 1 && Math.abs(q.y - l.y) < 4, 'wide: picture and facts side by side');
       for (const w of [960, 1024, 1280, 1366, 1600, 1920]) { await p.setViewportSize({ width: w, height: 900 }); await sleep(120); const o = await p.evaluate(() => { const a = document.querySelector('.app').getBoundingClientRect(); const s = [...document.querySelectorAll('.ad-side')].filter((e) => getComputedStyle(e).display !== 'none').map((e) => e.getBoundingClientRect()); return { over: document.documentElement.scrollWidth - innerWidth, hit: s.some((r) => r.left < a.right - 1 && r.right > a.left + 1), out: s.some((r) => r.right > innerWidth || r.left < 0), n: s.length }; }); ok(o.over <= 0 && !o.hit && !o.out, `wide ${w}: nothing overlaps (${o.n} banner)`, JSON.stringify(o)); }
     },
+    async () => { // languages and search words
+      const p = await open('#/my', { width: 390, height: 844 }, { locale: 'en-US' });
+      await sleep(500); const bar = await p.locator('.tabbar').innerText(); ok(await p.evaluate(() => document.documentElement.lang) === 'en' && !/[가-힣]/.test(bar) && /brand/i.test(bar), 'the language of the device is used', bar);
+      await p.locator('[data-lang]:visible').first().click(); await sleep(350); await Promise.all([p.waitForNavigation(), p.locator('.langs button', { hasText: '日本語' }).click()]); await p.waitForSelector('.view'); await sleep(300);
+      ok(await p.evaluate(() => document.documentElement.lang) === 'ja' && (await saved(p)).lang === 'ja' && /#\/my$/.test(p.url()), 'another language can be chosen and is kept', p.url());
+      const find = (page, qs) => page.evaluate(async (l) => { const E = await import(new URL('js/engine.js', location.href)); const D = await import(new URL('js/data.js', location.href)); await D.loadDetails(); return l.map((q) => E.search(q, 12).products.map((x) => `${x.b} ${x.c} ${x.s}`)); }, qs);
+      const [ja, sh] = await find(p, ['黒 バッグ', 'シャネル']); ok(ja.length > 5 && ja.every((x) => x.split(' ')[1] === 'bag') && sh.every((x) => x.startsWith('chanel ')), 'Japanese words find items', JSON.stringify([ja, sh]));
+      const k = await open('#/search'); const [ring, half, cr] = await find(k, ['반지', '반지갑', '샤넬 가방']);
+      ok(ring.length > 5 && ring.every((x) => x.split(' ')[1] === 'jewelry'), 'a search for rings brings no half wallets', ring.join()); ok(half.every((x) => x.endsWith('wallet')), 'half wallets are found', half.join()); ok(cr.length && cr.every((x) => x.startsWith('chanel bag')), '샤넬 가방 brings Chanel bags', cr.join());
+      const c = await open('#/talk', { width: 390, height: 844 }, { locale: 'zh-CN' }); await c.click('[data-write]'); await sleep(350); await c.fill('#pw-t', '测试标题'); await c.fill('#pw-x', '这是一个测试内容，请忽略。'); await c.click('.sheet [data-save]'); await sleep(400); await c.fill('#tk-nick', '示例用户'); await c.click('[data-ok]'); ok((await c.locator('.sheet [data-err]').last().innerText()).length > 4, 'a sample-like nickname is refused in Chinese too');
+      await c.fill('#tk-nick', '小白'); await c.click('[data-ok]'); await sleep(700); ok((await c.locator('.th1 h2').innerText()) === '测试标题', 'a post in Chinese is kept as written');
+    },
   ];
   await Promise.all(blocks.map((b, i) => b().catch((e) => ok(false, `block ${i + 1} stopped`, String(e.message).split('\n').slice(0, 4).join(' ')))));
   console.log(`\n${pass} passed, ${fail} failed`); console.log(`ERRORS (${errors.length}):`, errors.slice(0, 8).join('\n'));

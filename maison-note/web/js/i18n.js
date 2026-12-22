@@ -34,9 +34,9 @@ export function inLang(s) {
 }
 
 const ATTRS = ['aria-label', 'placeholder', 'alt', 'title'];
-const BLOCK = 'p, li, dt, dd, h2, h3, small, .fact, .keys > div, .fa, .ty, .sub, .meta, .src, summary, .aside, .hx, figcaption, .vn, em, a, button';
+const BLOCK = 'p, li, dt, dd, h2, h3, small, .fact, .keys > div, .fa, .ty, .sub, .meta, .src, summary, .aside, .hx, figcaption, .vn, em, a';
 const own = (el) => el.closest?.('[translate="no"], textarea, script, style');
-const CONTROL = '.tabbar, .sitebar, .hnav, .seg, .subtabs, .toolbar, .topbar, .pbar, .sheet'; // rather in Korean than gone
+const CONTROL = 'button, label, .tabbar, .sitebar, .hnav, .seg, .subtabs, .toolbar, .topbar, .pbar, .sheet, .toast, [role="alert"]'; // rather in Korean than gone
 function text(n) {
   const s = n.data;
   if (!KO.test(s) || !n.parentElement || own(n.parentElement)) return;
@@ -44,10 +44,11 @@ function text(n) {
   if (out !== s) {
     n.data = out;
     const box = n.parentElement.closest('[style*="--n"]'); // a title set to a length: letters of the new language are narrower or fewer
+    const hid = n.parentElement.closest('.ko-only'); if (hid && !KO.test(hid.textContent)) hid.classList.remove('ko-only'); // an element that is used again
     if (box) box.style.setProperty('--n', Math.max(3, [...box.textContent.trim()].reduce((w, c) => w + (c.charCodeAt(0) < 0x3000 ? 0.62 : 1), 0)).toFixed(1));
     return;
   }
-  if (n.parentElement.closest(CONTROL)) return;
+  if (n.parentElement.closest(CONTROL)) return; // never hide what one presses
   const el = n.parentElement.closest(BLOCK) || n.parentElement;
   const pair = el.matches('dt, dd') ? el.parentElement : el;
   (pair.matches('dl') ? el : pair).classList.add('ko-only');
@@ -86,10 +87,13 @@ export function noteKorean(view) {
 
 /** Words of the chosen language that mean one of our Korean labels, so that a search in that language finds items. */
 const back = new Map();
+/** A label and the ways one types it: "watches" -> watches, watch; "Tops & T-shirts" -> tops, top, t-shirts, t-shirt. */
+const forms = (t) => [t, ...(LANG === 'en' ? t.split(/ & |, | \/ /) : t.split(/[・、／/·]/))].flatMap((w) => (LANG === 'en' ? [w, w.replace(/(ch|sh|ss|x)es$/, '$1'), w.replace(/([^s])s$/, '$1')] : [w])).filter((w) => w.length > 1 || LANG !== 'en');
 const toKorean = (q) => {
   const s = q.trim().toLowerCase();
   if (back.has(s)) return back.get(s);
-  return s.split(/\s+/).map((x) => back.get(x) || back.get(x.replace(/s$/, '')) || x).join(' ');
+  const known = LANG === 'en' ? [] : [...back.keys()].filter((k) => s.includes(k)).sort((a, b) => b.length - a.length); // no spaces between words: "香奈儿包"
+  return s.split(/[\s\u3000]+/).map((x) => back.get(x) || back.get(x.replace(/s$/, '')) || known.reduce((t, k) => t.split(k).join(` ${back.get(k)} `), x)).join(' ').trim();
 };
 
 /** Loads the dictionary and starts watching the page. Resolves at once for Korean. */
@@ -102,7 +106,7 @@ export async function start() {
   for (const b of BRANDS) { dict.set(b.k, b.n); dict.set(`${b.k} ${b.n}`, b.n); }
   for (const p of PRODUCTS) dict.set(`${names.get(p.b)} ${p.k}`, `${names.get(p.b)} ${dict.get(p.k)}`);
   find = finder(dict, LANG, helpers);
-  for (const k of Object.keys(TAX)) if (Array.isArray(TAX[k])) for (const x of [...TAX[k], ...TAX[k].flatMap((c) => c.subs || [])]) { const t = x.label && dict.get(x.label); if (t && !back.has(t.toLowerCase())) back.set(t.toLowerCase(), x.label); }
+  for (const k of Object.keys(TAX)) if (Array.isArray(TAX[k])) for (const x of [...TAX[k], ...TAX[k].flatMap((c) => c.subs || [])]) { const t = x.label && dict.get(x.label); if (t) for (const w of forms(t.toLowerCase())) if (!back.has(w)) back.set(w, x.label); }
   for (const [k, v] of Object.entries(m.words || {})) back.set(k, v);
   setQueryMap(toKorean);
   const seen = new MutationObserver((l) => {

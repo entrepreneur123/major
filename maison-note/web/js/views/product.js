@@ -75,7 +75,7 @@ export default function product(ctx) {
   const cmp = `#/compare?ids=${[p, ...sim.filter((q) => q.s === p.s), ...sim].filter((q, i, a) => a.indexOf(q) === i).slice(0, 3).map((q) => q.id).join(',')}`;
   const g = GUIDES.types?.[p.s]; const gr = gradeOf(p);
   const ed = p.ed; const looks = looksOf(p.s).slice(0, 2); const type = SUB.get(p.s)?.label || CAT.get(p.c).label;
-  const priceNote = p.pAt ? `${esc(p.pSrc || '')}이에요. ${oldPrice(p) ? '확인한 지 90일이 넘은 가격이라 지금은 다를 수 있어요. ' : ''}명품 정가는 자주 바뀌니 구매 전 매장에서 확인해 주세요.` : p.np ? '국내외 정가를 모두 찾지 못해 숫자를 적지 않았어요. 매장이나 공식 홈페이지에 문의해 주세요.' : '국내 정가를 확인하지 못해 가격대만 추정해서 적었어요. 실제 정가는 매장이나 공식 홈페이지에서 확인해 주세요.';
+  const priceNote = p.pAt ? `${oldPrice(p) ? '<span>확인한 지 90일이 넘은 가격이라 지금은 다를 수 있어요.</span> ' : ''}${esc(p.pSrc || '')}이에요. 명품 정가는 자주 바뀌니 구매 전 매장에서 확인해 주세요.` : p.np ? '국내외 정가를 모두 찾지 못해 숫자를 적지 않았어요. 매장이나 공식 홈페이지에 문의해 주세요.' : '국내 정가를 확인하지 못해 가격대만 추정해서 적었어요. 실제 정가는 매장이나 공식 홈페이지에서 확인해 주세요.';
 
   const html = `
 ${topbar({ back: true, title: b.n, titleHtml: ' ', right: `<button class="tl" data-share>공유</button>${wishLink()}` })}

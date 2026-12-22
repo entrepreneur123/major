@@ -67,7 +67,7 @@ export const RULES = [
   [r(`칼리버 ([\\w. /-]+)`), { en: 'calibre {1}', ja: 'キャリバー{1}', zh: '机芯{1}' }],
   [r(`(${W})m 방수`), { en: 'water-resistant to {1} m', ja: '{1}m防水', zh: '{1}米防水' }],
   [r('약 (.+)'), { en: 'about {1}', ja: '約{1}', zh: '约{1}' }],
-  [r(`(.+) (${W})%`), { en: '{2}% {1}', ja: '{1}{2}%', zh: '{1}{2}%' }],
+  [r(`([^,·/%]+)(?<!상위) (${W})%`), { en: '{2}% {1}', ja: '{1}{2}%', zh: '{1}{2}%' }],
   [r(`(.+) (${W}) ?(mm|cm)`), { en: '{1} {2} {3}', ja: '{1} {2}{3}', zh: '{1} {2}{3}' }],
   [r(`(\\d+)K (.+)`), { en: '{1}K {2}', ja: '{1}K {2}', zh: '{1}K {2}' }],
   [r(`([\\w./–-]+(?: ?(?:mm|cm|ml|L|g|kg))?)\\((.+)\\)`), { en: '{1} ({2})', ja: '{1}（{2}）', zh: '{1}（{2}）' }],
@@ -82,13 +82,44 @@ export const RULES = [
   [r('(.+)에 확인한 소속이에요\\.'), { en: 'Ownership as checked in {1}.', ja: '{1}に確認した所属です。', zh: '归属于{1}确认。' }],
   [r('마지막으로 확인한 날은 (.+)이에요\\.'), { en: 'Last checked: {1}.', ja: '最終確認日は{1}です。', zh: '最后确认日期：{1}。' }],
   [r('(\\d{4})년 (\\d+)월'), { en: '{1}.{2}', ja: '{1}年{2}月', zh: '{1}年{2}月' }],
-  [r('(\\d+)월 (\\d+)주차\\. 판매량이 아니라 메종 노트가 고른 순서예요\\.'), { en: 'Week {2} of month {1}. Our own order, not sales figures.', ja: '{1}月第{2}週。販売数ではなく、メゾンノートが選んだ順番です。', zh: '{1}月第{2}周。并非销量排名，而是本站编选的顺序。' }],
+  [r('(\\d+)월 (\\d+)주차\\. 판매량이 아니라 메종 노트가 고른 순서예요\\.'), { en: 'Week {2} of month {1}. Our own order, not sales figures.', ja: '{1}月第{2}週。販売数ではなく、MAISON NOTEが選んだ順番です。', zh: '{1}月第{2}周。并非销量排名，而是本站编选的顺序。' }],
   [r(`메종 노트는 명품을 처음 알아보는 사람을 위한 큐레이션 앱이에요\\. 브랜드 (${N})개와 상품 (${N})개를 .+`), { en: 'MAISON NOTE is a guide for people who are getting to know luxury goods. It sorts {1} brands and {2} items by type, age, mood, occasion, price range and trend so that they are easy to compare.', ja: 'MAISON NOTEは、ラグジュアリーを初めて知る人のためのガイドです。{1}ブランド、{2}点の商品を、種類、年代、ムード、シーン、価格帯、トレンドで分け、比べやすくまとめています。', zh: 'MAISON NOTE是面向奢侈品初学者的指南。将{1}个品牌、{2}件商品按种类、年龄、风格、场合、价格区间和趋势分类，便于比较。' }],
   [r('(.+)\\. 메종 노트에 실린 모든 브랜드의 (.+)[을를] 가격순으로 세웠을 때 (.+) 브랜드 (\\d+)개가 놓이는 자리예요\\.'), { en: '{1}. Where it stands when the {2} of all brands here are lined up by price.', ja: '{1}。掲載する全ブランドの{2}を価格順に並べたときの位置です。', zh: '{1}。将本站所有品牌的{2}按价格排列后所处的位置。' }],
   [r('(?:언론|잡지) 보도\\(([^,]+), (\\d{4})년 (\\d+)월.*\\) 기준.*이에요\\. 명품 정가는 .+'), { en: 'From a press report ({1}, {2}.{3}). List prices change often, so please confirm in the shop before you buy.', ja: '報道（{1}、{2}年{3}月）による価格です。定価はよく変わるため、購入前に店舗でご確認ください。', zh: '价格来自媒体报道（{1}，{2}年{3}月）。官方定价经常调整，购买前请向门店确认。' }],
   [r('(.+?)(?: 한국)? 공식 ?(?:홈페이지|사이트|온라인|몰|부티크)[^(]*\\(.*?(\\d{4})년 (\\d+)월(?: \\d+일)? (?:확인|검색 결과).*\\).* 기준.*이에요\\. 명품 정가는 .+'), { en: 'From the official {1} site, checked {2}.{3}. List prices change often, so please confirm in the shop before you buy.', ja: '{1}公式サイトの価格です（{2}年{3}月確認）。定価はよく変わるため、購入前に店舗でご確認ください。', zh: '价格来自{1}官网（{2}年{3}月确认）。官方定价经常调整，购买前请向门店确认。' }],
   [r('([^(]+)(?:\\([^)]*\\) 정상가)?\\(.*?(\\d{4})년 (\\d+)월(?: \\d+일)? (?:확인|검색 결과).*\\).* 기준.*이에요\\. 명품 정가는 .+'), { en: 'From the shop {1}, checked {2}.{3}. List prices change often, so please confirm in the shop before you buy.', ja: '販売店{1}の価格です（{2}年{3}月確認）。定価はよく変わるため、購入前に店舗でご確認ください。', zh: '价格来自销售商{1}（{2}年{3}月确认）。官方定价经常调整，购买前请向门店确认。' }],
   [r('(.+?)(?: 한국)? 공식 ?(?:홈페이지|사이트|온라인|몰|부티크).* 기준.*이에요\\. 명품 정가는 .+'), { en: 'From the official {1} site. List prices change often, so please confirm in the shop before you buy.', ja: '{1}公式サイトの価格です。定価はよく変わるため、購入前に店舗でご確認ください。', zh: '价格来自{1}官网。官方定价经常调整，购买前请向门店确认。' }],
+  [r('(.+[^ ]) \\(([^()]+)\\)'), { en: '{1} ({2})', ja: '{1}（{2}）', zh: '{1}（{2}）' }],
+  // sentences with a value in them
+  [r('구글에서 (.+) 안만 검색해요'), { en: 'Searches only {1} on Google', ja: 'Googleで{1}の中だけを検索します', zh: '在Google中仅搜索{1}' }],
+  [r('판매처 페이지 · (.+)'), { en: 'Shop page · {1}', ja: '販売店のページ · {1}', zh: '销售页面 · {1}' }],
+  [r('(.+) 공식 사이트에서 사진, 색상, 재고 보기'), { en: 'Photos, colours and stock on the {1} site', ja: '{1}公式サイトで写真、色、在庫を見る', zh: '在{1}官网查看照片、颜色和库存' }],
+  [r(`예시 품평 (${N})개 포함 · 직접 쓴 품평은 이 기기에만 저장돼요`), { en: 'Includes {1} samples · reviews you write stay on this device', ja: 'サンプルレビュー{1}件を含む · 自分で書いたレビューはこの端末にだけ保存されます', zh: '含{1}条示例点评 · 您写的点评只保存在本设备上' }],
+  [r('\\). 같은 등급 안에서는 상품이 많은 순서예요\\. 소속은 (.+)에 확인했어요\\.'), { en: '). Within a level, brands with more items come first. Ownership was checked in {1}.', ja: ')。同じ等級の中では商品数の多い順です。所属は{1}に確認しました。', zh: ')。同级别内按商品数量排序。归属于{1}确认。' }],
+  [r('브랜드 등급 (.+), 같은 등급 브랜드 보기'), { en: 'Brand level: {1}. See brands of this level', ja: 'ブランド等級{1}、同じ等級のブランドを見る', zh: '品牌级别{1}，查看同级别品牌' }],
+  [r('(?:(.+) )?가격대 상위 (\\d+)%'), { en: '{1} prices: top {2}%', ja: '{1}価格帯 上位{2}%', zh: '{1}价格位于前{2}%' }],
+  [r('(?:(.+) )?가격대 (중간|낮은 편)'), { en: '{1} prices: {2}', ja: '{1}価格帯 {2}', zh: '{1}价格{2}' }],
+  [r(`(.+), 같은 카테고리에서 가격이 아래에서 (\\d+)% 지점`), { en: '{1}, at {2}% from the lowest price in its category', ja: '{1}、同じカテゴリーの価格で下から{2}%の位置', zh: '{1}，在同类商品价格中位于从低到高{2}%处' }],
+  [r(`(${N})개 중 (${N})번째`), { en: 'no. {2} of {1}', ja: '{1}点中{2}番目', zh: '{1}件中第{2}' }],
+  [r(`(.+) (${N})개 중 (${N})번째`), { en: '{1}: no. {3} of {2}', ja: '{1}{2}点中{3}番目', zh: '{1}{2}件中第{3}' }],
+  [r(`(.+) (${N})개 중 (${N})번째로 높은 가격`), { en: '{1}: {3} of {2} by price, highest first', ja: '{1}{2}点中{3}番目に高い価格', zh: '{1}{2}件中价格第{3}高' }],
+  [r('(.+?)(?:으로|로) 알려진 브랜드'), { en: 'Brands known for {1}', ja: '{1}で知られるブランド', zh: '以{1}闻名的品牌' }],
+  [r('(.+)도 잘하는 브랜드'), { en: 'Also known for {1}', ja: '{1}も得意なブランド', zh: '同样擅长{1}的品牌' }],
+  [r(`(.+)\\. 메종 노트에 실린 모든 브랜드의 (.+)을 가격순으로 세웠을 때 (.+) (${N})개가 놓이는 자리예요\\.`), { en: '{1}. This is where the {4} items ({3}) stand when all {2} in MAISON NOTE are lined up by price.', ja: '{1}。MAISON NOTEに載るすべての{2}を価格順に並べたときの、{3}{4}点の位置です。', zh: '{1}。将MAISON NOTE收录的所有{2}按价格排列时，{3}{4}件所处的位置。' }],
+  [r('다른 (.+)'), { en: 'Other {1}', ja: 'ほかの{1}', zh: '其他{1}' }],
+  [r('아직 (.+) 상품이 없어요\\.'), { en: 'No {1} items yet.', ja: '{1}の商品はまだありません。', zh: '暂无{1}商品。' }],
+  [r(`(${N})개 브랜드 모두 보기`), { en: 'See all {1} brands', ja: '{1}ブランドをすべて見る', zh: '查看全部{1}个品牌' }],
+  [r(`담은 (${N})개 중 정가를 확인한 (${N})개의 합계예요\\.`), { en: 'Total of the {2} items with a confirmed price, out of {1} saved.', ja: 'お気に入り{1}点のうち、定価を確認できた{2}点の合計です。', zh: '已收藏{1}件中，已确认定价的{2}件合计。' }],
+  [r('(.+)에 확인한 기사와 리포트로 정리했어요\\. 판매량 순위가 아니고, 모든 항목에 출처가 있어요\\.'), { en: 'Based on articles and reports read on {1}. This is no sales ranking, and every entry names its source.', ja: '{1}に確認した記事とレポートをもとにまとめました。販売ランキングではなく、すべての項目に出典があります。', zh: '根据{1}核实的报道和报告整理。并非销量排名，每条均注明来源。' }],
+  [r('링크, 연락처, 사고파는 글과 욕설은 걸러요\\. (.+)'), { en: 'Links, contact details, buying or selling and insults are not allowed. {1}', ja: 'リンク、連絡先、売買の投稿、暴言は投稿できません。{1}', zh: '禁止发布链接、联系方式、买卖信息和辱骂内容。{1}' }],
+  [r('상품 정보는 (.+)에 위 페이지에서 확인했어요\\. (.+)'), { en: 'Item details were checked on the page above in {1}. {2}', ja: '商品情報は{1}に上のページで確認しました。{2}', zh: '商品信息于{1}在上述页面核实。{2}' }],
+  [r('(.+) 전체 가격과 견준 메종 노트의 구분이에요\\.'), { en: 'Our own grouping, compared with all prices in {1}.', ja: '{1}全体の価格と比べたMAISON NOTE独自の区分です。', zh: 'MAISON NOTE根据{1}整体价格所作的划分。' }],
+  [r('(.+), 추정 가격 포함'), { en: '{1}, estimates included', ja: '{1}、推定価格を含む', zh: '{1}，含推定价格' }],
+  [r('버전 ([\\w.-]+) \\(프로토타입\\)'), { en: 'Version {1} (prototype)', ja: 'バージョン{1}（プロトタイプ）', zh: '版本{1}（原型）' }],
+  [r('닉네임 (바꾸기|정하기)'), { en: 'Choose a nickname', ja: 'ニックネームを決める', zh: '设置昵称' }],
+  [r(`브랜드 로고 \\((${N})개?\\)`), { en: 'Brand logos ({1})', ja: 'ブランドロゴ（{1}）', zh: '品牌标志（{1}）' }],
+  [r('(.+) 소개'), { en: 'About {1}', ja: '{1}の紹介', zh: '{1}介绍' }],
+  [r('(.+) 삭제'), { en: 'Delete {1}', ja: '{1}を削除', zh: '删除{1}' }],
   // photos, saving, links
   [r('(.+) 위시리스트에 담기'), { en: 'Save {1}', ja: '{1}をお気に入りに追加', zh: '收藏{1}' }],
   [r('(.+) 위시리스트에서 빼기'), { en: 'Remove {1} from saved', ja: '{1}をお気に入りから外す', zh: '取消收藏{1}' }],
@@ -118,7 +149,7 @@ export const RULES = [
   [r('(.+) 전체'), { en: 'All {1}', ja: '{1}すべて', zh: '全部{1}' }],
   [r('이번 주 테마, (.+)'), { en: 'Theme of the week, {1}', ja: '今週のテーマ、{1}', zh: '本周主题，{1}' }],
   [r('예시 · (.+)'), { en: 'Sample', ja: '例', zh: '示例' }],
-  [r('선정 기준: (.+)\\. 메종 노트 자체 기준이에요\\.'), { en: 'Selected by: {1}. Our own criteria.', ja: '選定基準：{1}。メゾンノート独自の基準です。', zh: '选择标准：{1}。为本站自有标准。' }],
+  [r('선정 기준: (.+)\\. 메종 노트 자체 기준이에요\\.'), { en: 'Selected by: {1}. Our own criteria.', ja: '選定基準：{1}。MAISON NOTE独自の基準です。', zh: '选择标准：{1}。为本站自有标准。' }],
   [r('메종 노트는 (.+?)의 공식 앱이 아니고, 제휴나 후원 관계가 없어요\\. .+'), { en: 'MAISON NOTE is not an official app of {1} and has no partnership or sponsorship with it. The name and logo belong to their owner and are used only to tell brands apart.', ja: 'MAISON NOTEは{1}の公式アプリではなく、提携や後援の関係もありません。名称とロゴの権利は権利者に帰属し、ブランドを区別するためだけに使用しています。', zh: 'MAISON NOTE并非{1}的官方应用，也没有合作或赞助关系。名称和标志归权利人所有，仅用于区分品牌。' }],
   [r(`선은 가장 낮은 값부터 가장 높은 값까지, 점은 가운데 값이에요\\. 메종 노트에 실린 상품 (${N})개 기준이고 (${N})개는 정가를 확인했어요\\. 나머지는 추정 가격이에요\\.`), { en: 'The line runs from the lowest to the highest price, the dot is the middle one. Based on {1} items listed here; {2} have a confirmed list price, the rest are estimates.', ja: '線は最安値から最高値まで、点は中央値です。掲載商品{1}点のうち{2}点は定価を確認済みで、残りは推定価格です。', zh: '线条表示最低价到最高价，圆点为中间值。依据本站收录的{1}件商品，其中{2}件已确认官方定价，其余为估计价。' }],
 ];
@@ -147,7 +178,7 @@ export function finder(dict, lang, helpers, miss) {
       ruled = true; const to = RULES[i][1][lang]; const g = m.slice(1).map((x) => x ?? '');
       if (typeof to === 'function') { out = to(g, helpers, find) || null; continue; }
       const parts = g.map(find);
-      if (parts.every((x) => x !== null)) out = to.replace(/\{(\d)\}/g, (_, k) => parts[k - 1]);
+      if (parts.every((x) => x !== null)) out = to.replace(/\{(\d)\}/g, (_, k) => parts[k - 1]).trim();
     }
     if (out === null && !ruled) { if (sentence(s)) miss?.(s); out = pieces(s); }
     memo.set(s, out);

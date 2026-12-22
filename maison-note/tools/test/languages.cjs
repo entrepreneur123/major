@@ -2,7 +2,7 @@
 // Usage: node tools/test/languages.cjs [url] [missing.json]; the list of untranslated phrases goes to the file.
 const { chromium } = require('playwright'); const fs = require('fs');
 const BASE = process.argv[2] || 'http://127.0.0.1:8765/web/index.html';
-const LOCALE = { en: 'en-US', ja: 'ja-JP', zh: 'zh-CN' };
+const LOCALE = Object.fromEntries(Object.entries({ en: 'en-US', ja: 'ja-JP', zh: 'zh-CN' }).filter(([l]) => !process.argv[4] || process.argv[4] === l)); // a fourth argument picks one language
 const LOOK = ['#/', '#/trend', '#/price', '#/themes', '#/cat', '#/brands', '#/b/chanel', '#/b/chanel/about', '#/shop?c=bag', '#/shop?c=watch&view=list', '#/p/hermes-kelly', '#/p/rolex-submariner', '#/talk', '#/talk/q-first-bag', '#/my', '#/wish', '#/search', '#/g/mood/minimal', '#/type/tote', '#/index', '#/compare?ids=hermes-kelly,chanel-classic-1112', '#/info/price', '#/known', '#/terms'];
 let fail = 0; const say = (ok, name, info = '') => { if (!ok) fail += 1; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${info ? ` ${info}` : ''}`); };
 (async () => {
@@ -23,7 +23,7 @@ let fail = 0; const say = (ok, name, info = '') => { if (!ok) fail += 1; console
         while (w.nextNode()) {
           const t = w.currentNode.data.trim(); const el = w.currentNode.parentElement; if (!t || el.closest('[translate="no"], script, style')) continue;
           if (!KO.test(t)) { if (!el.closest('.ko-only')) shown += t.length; continue; }
-          hidden += t.length; if (el.closest('.ko-only')) { if (t.length <= 40) count(left, t, j.h); } else count(ctl, t, j.h);
+          hidden += t.length; if (el.closest('.ko-only')) { if (t.length <= 60) count(left, t, j.h); } else count(ctl, t, j.h);
         }
         d.querySelectorAll('[aria-label],[placeholder],[alt]').forEach((e) => { if (!e.closest('.ko-only')) for (const a of ['aria-label', 'placeholder', 'alt']) { const v = e.getAttribute(a); if (v && KO.test(v) && !e.closest('[translate="no"]')) count(ctl, v, j.h); } });
         if (n % 40 === 0) await new Promise((x) => { setTimeout(x); });

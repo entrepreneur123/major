@@ -4,7 +4,7 @@ import { sampleReviews, reviewSummary, BRAND } from './engine.js';
 import { pImg, bMark } from './comp.js';
 import { esc, ymd, stars, toast, haptic, openSheet, closeSheet, confirmSheet, keepFocus } from './ui.js';
 import { icon } from './icons.js';
-import { blocked } from './rules.js';
+import { blocked, badNick } from './rules.js';
 
 const CRIT = [['d', '디자인'], ['u', '활용도'], ['v', '소장가치']];
 const RATE_CAP = ['', '별로예요', '아쉬워요', '보통이에요', '만족해요', '아주 만족해요'];
@@ -30,7 +30,7 @@ function item(c) {
     return `<article class="rv hidden"><p class="text">숨긴 품평이에요.</p><div class="acts"><button data-unreport="${esc(c.id)}">다시 보기</button></div></article>`;
   }
   return `<article class="rv">
-    <div class="top"><span class="nick"${c.mine ? ' translate="no"' : ''}>${esc(c.nick || '익명')}</span><span class="badge-s ${c.own === 'own' ? 'own' : ''}">${c.own === 'own' ? '보유' : '관심'}</span>${c.sample ? '<span class="badge-s sample">예시</span>' : ''}${c.mine ? '<span class="badge-s">내 품평</span>' : ''}<span class="date">${ymd(c.ts)}</span></div>
+    <div class="top">${c.sample ? '<span class="badge-s sample">예시</span>' : `<span class="nick"${c.mine ? ' translate="no"' : ''}>${esc(c.nick || '익명')}</span>`}<span class="badge-s ${c.own === 'own' ? 'own' : ''}">${c.own === 'own' ? '보유' : '관심'}</span>${c.mine ? '<span class="badge-s">내 품평</span>' : ''}<span class="date">${ymd(c.ts)}</span></div>
     ${stars(c.r)}
     <div class="crit-inline">${CRIT.map(([k, l]) => `<span>${l} <b>${c.crit[k]}</b></span>`).join('')}</div>
     <p class="text"${c.mine ? ' translate="no"' : ''}>${esc(c.text)}</p>
@@ -101,7 +101,8 @@ const MIN = 10;
 
 /** The write sheet; with `old` it changes that review instead of adding one. */
 function openWrite(p, done, old) {
-  const st = old ? { own: old.own, r: old.r, ...old.crit, text: old.text } : drafts.get(p.id) || { own: '', r: 0, d: 0, u: 0, v: 0, text: '' };
+  const key = old ? old.id : p.id; // an unfinished text is kept while the app is open; 취소 on a saved review gives it up
+  const st = drafts.get(key) || (old ? { own: old.own, r: old.r, ...old.crit, text: old.text } : null) || { own: '', r: 0, d: 0, u: 0, v: 0, text: '' };
   const needNick = !store.nick();
   const b = BRAND.get(p.b);
   const body = `
@@ -116,9 +117,9 @@ function openWrite(p, done, old) {
     <div class="form-row"><div class="k"><label for="rv-text">품평</label><span class="counter" data-count></span></div>
       <textarea id="rv-text" class="textarea" maxlength="${store.LIMIT.textMax}" placeholder="실제로 써 보거나 매장에서 본 느낌을 적어 주세요. (10자 이상)">${esc(st.text)}</textarea>
       <div class="guide">${icon('info')}<span>링크, 연락처, 사고파는 글과 욕설은 걸러요. 품평은 이 기기에만 저장돼요.</span></div></div>
-    ${needNick ? `<div class="form-row"><div class="k"><label for="rv-nick">닉네임</label><span class="opt">2–12자</span></div><input id="rv-nick" class="input" maxlength="${store.LIMIT.nickMax}" autocomplete="off" placeholder="품평에 표시될 이름"></div>` : `<div class="form-row meta">닉네임 <b style="color:var(--ink)">${esc(store.nick())}</b> 으로 등록돼요 · 마이에서 바꿀 수 있어요</div>`}
+    ${needNick ? `<div class="form-row"><div class="k"><label for="rv-nick">닉네임</label><span class="opt">2–12자</span></div><input id="rv-nick" class="input" maxlength="${store.LIMIT.nickMax}" autocomplete="off" placeholder="품평에 표시될 이름"></div>` : `<div class="form-row meta">닉네임 <b style="color:var(--ink)" translate="no">${esc(store.nick())}</b> 으로 등록돼요 · 마이에서 바꿀 수 있어요</div>`}
     <div class="form-row" style="border:0;padding-top:0"><div class="err" data-err role="alert"></div></div>`;
-  const s = openSheet({ title: old ? '품평 고치기' : '품평 쓰기', full: true, body, foot: '<button class="btn ghost" data-cancel>취소</button><button class="btn primary" data-submit>저장</button>', onClose: () => { if (!old) drafts.set(p.id, st); } });
+  const s = openSheet({ title: old ? '품평 고치기' : '품평 쓰기', full: true, body, foot: '<button class="btn ghost" data-cancel>취소</button><button class="btn primary" data-submit>저장</button>', onClose: () => { drafts.set(key, st); } });
   const el = s.sheet;
   const ta = el.querySelector('#rv-text');
   const errEl = el.querySelector('[data-err]');
@@ -138,7 +139,7 @@ function openWrite(p, done, old) {
     const o = t.closest('[data-own]'); if (o) { st.own = o.dataset.own; haptic('tick'); sync(); return; }
     const r = t.closest('[data-r]'); if (r) { st.r = +r.dataset.r; haptic('tick'); sync(); return; }
     const c = t.closest('[data-c]'); if (c) { st[c.dataset.c] = +c.dataset.n; haptic('tick'); sync(); return; }
-    if (t.closest('[data-cancel]')) { closeSheet(s); return; }
+    if (t.closest('[data-cancel]')) { if (old) { s.onClose = null; drafts.delete(key); } closeSheet(s); return; }
     if (t.closest('[data-submit]')) submit();
   });
   ta.addEventListener('input', () => { st.text = ta.value; sync(); errEl.textContent = ''; });
@@ -154,15 +155,14 @@ function openWrite(p, done, old) {
     let nk = store.nick();
     if (!err && needNick) {
       nk = el.querySelector('#rv-nick').value.trim();
-      if ([...nk].length < 2) err = '닉네임을 2자 이상 적어 주세요.';
-      else if (/^예시/.test(nk)) err = "'예시'로 시작하는 닉네임은 쓸 수 없어요.";
+      err = badNick(nk);
     }
     if (err) { errEl.textContent = err; haptic('error'); return; }
     // Review and (first-time) nickname are saved in one write: both or neither.
     const data = { own: st.own, r: st.r, crit: { d: st.d, u: st.u, v: st.v }, text };
     const saved = old ? store.editComment(p.id, old.id, data) : store.addComment(p.id, { ...data, nick: nk }, needNick ? nk : undefined);
     if (!saved) { errEl.textContent = '저장하지 못했어요. 기기 저장 공간을 확인한 뒤 다시 등록해 주세요.'; haptic('error'); return; }
-    if (!old) drafts.delete(p.id);
+    drafts.delete(key);
     Object.assign(st, { own: '', r: 0, d: 0, u: 0, v: 0, text: '' });
     s.onClose = null;
     closeSheet(s);

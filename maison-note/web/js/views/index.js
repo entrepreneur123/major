@@ -3,7 +3,7 @@ import { LISTED_CATS, INDEX_NOTE, INDEX_HOW } from '../data.js';
 import { indexBoard, weekLabel } from '../engine.js';
 import { topbar, searchBtn, indexRow, footer, empty, fold } from '../comp.js';
 import { engage } from '../signals.js';
-import { esc, haptic } from '../ui.js';
+import { esc, haptic, keepFocus } from '../ui.js';
 
 const TABS = LISTED_CATS; // only categories with listed items
 const CATS = new Set(TABS.map((c) => c.id));
@@ -31,8 +31,7 @@ ${footer()}`;
       if (!t) return;
       cat = t.dataset.ic;
       ctx.setQuery(cat ? `c=${cat}` : '');
-      root.querySelector('[data-tabs]').innerHTML = tabs();
-      root.querySelector('[data-res]').innerHTML = board();
+      keepFocus(root, () => { root.querySelector('[data-tabs]').innerHTML = tabs(); root.querySelector('[data-res]').innerHTML = board(); });
       haptic('tick');
     };
     root.addEventListener('click', onClick);

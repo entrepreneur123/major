@@ -4,7 +4,7 @@ import { TREND } from '../editorial.js';
 import { PROD, BRAND, SUB, filterProducts, filterFrom, sortProducts, showcase, label, serializeFilter } from '../engine.js';
 import { topbar, searchBtn, secHead, gridTop, footer, empty, bMark, pImg, heroPicks, letterTile, homeNav } from '../comp.js';
 import { hasPhoto, TAX } from '../data.js';
-import { esc, haptic } from '../ui.js';
+import { esc, haptic, keepFocus } from '../ui.js';
 import notFound from './notfound.js';
 
 const dot = (d) => String(d || '').replace(/-/g, '.');
@@ -54,7 +54,7 @@ export function trends(ctx) {
 <p class="cnote pad" style="padding-top:28px">${esc(dot(TREND.checked))}에 확인한 기사와 리포트로 정리했어요. 판매량 순위가 아니고, 모든 항목에 출처가 있어요.</p>${footer()}`;
   const mount = (root) => {
     const res = root.querySelector('[data-res]');
-    const upd = () => { ctx.setQuery([v !== 'trend' && `v=${v}`, k && `k=${k}`].filter(Boolean).join('&')); root.querySelector('[data-tabs]').innerHTML = tabs(); res.innerHTML = body(); haptic('tick'); };
+    const upd = () => { ctx.setQuery([v !== 'trend' && `v=${v}`, k && `k=${k}`].filter(Boolean).join('&')); keepFocus(root, () => { root.querySelector('[data-tabs]').innerHTML = tabs(); res.innerHTML = body(); }); haptic('tick'); };
     const onClick = (e) => {
       const t = e.target.closest('[data-tv]'); if (t) { v = t.dataset.tv; k = ''; upd(); return; }
       const c = e.target.closest('[data-k]'); if (c) { k = c.dataset.k; upd(); }

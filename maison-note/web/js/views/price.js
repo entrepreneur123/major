@@ -3,14 +3,14 @@ import { LISTED_CATS, TAX, PRODUCTS } from '../data.js';
 import { priceMap, bandOf, CAT, SUB, shopLink } from '../engine.js';
 import { topbar, searchBtn, homeNav, footer, empty } from '../comp.js';
 import { priceShort } from '../grade.js';
-import { esc, haptic } from '../ui.js';
+import { esc, haptic, keepFocus } from '../ui.js';
 
 const FIRST = 30; // rows before "모두 보기"
 
 export default function price(ctx) {
   let cat = LISTED_CATS.some((c) => c.id === ctx.query.get('c')) ? ctx.query.get('c') : LISTED_CATS[0].id;
   let sub = CAT.get(cat).subs.some((s) => s.id === ctx.query.get('s')) ? ctx.query.get('s') : '';
-  let all = false;
+  let all = ctx.query.get('all') === '1';
 
   const body = () => {
     const rows = sub ? priceMap('s', sub, 2) : priceMap('c', cat);
@@ -40,7 +40,7 @@ export default function price(ctx) {
 <div data-res>${pane()}</div>${footer()}`;
   const mount = (root) => {
     const res = root.querySelector('[data-res]');
-    const upd = () => { ctx.setQuery(`c=${cat}${sub ? `&s=${sub}` : ''}`); res.innerHTML = pane(); haptic('tick'); };
+    const upd = () => { ctx.setQuery(`c=${cat}${sub ? `&s=${sub}` : ''}${all ? '&all=1' : ''}`); keepFocus(res, () => { res.innerHTML = pane(); }); haptic('tick'); };
     const onClick = (e) => {
       const c = e.target.closest('[data-c]');
       if (c) {
@@ -50,7 +50,7 @@ export default function price(ctx) {
       }
       const s = e.target.closest('[data-s]');
       if (s) { sub = s.dataset.s; all = false; const x = s.parentElement.scrollLeft; upd(); const row = res.querySelector('.tchips'); if (row) row.scrollLeft = x; return; }
-      if (e.target.closest('[data-all]')) { all = true; res.innerHTML = pane(); }
+      if (e.target.closest('[data-all]')) { all = true; upd(); }
     };
     root.addEventListener('click', onClick);
     return () => root.removeEventListener('click', onClick);

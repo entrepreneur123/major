@@ -2,7 +2,7 @@
 // There is no server yet: posts, replies and votes stay on this device and every screen that shows them says so.
 import { PROD, BRAND, search } from '../engine.js';
 import { TREND } from '../editorial.js';
-import { topbar, searchBtn, secHead, footer, empty, pImg, bMark, priceText } from '../comp.js';
+import { topbar, searchBtn, secHead, footer, pImg, bMark, priceText } from '../comp.js';
 import { BOARDS, TOPICS, SAMPLES } from '../talkdata.js';
 import { blocked, badNick } from '../rules.js';
 import { adBanner } from '../ads.js';
@@ -17,12 +17,13 @@ const FAIL = '저장하지 못했어요. 기기 저장 공간을 확인해 주�
 const boardName = (id) => BOARDS.find((b) => b[0] === id)?.[1] || '자유';
 const TABS = [['', '전체'], ['vote', '투표'], ['post', '글'], ['press', '여론']];
 /** Today's question: they take turns by day. */
-const today = () => TOPICS[Math.floor(Date.now() / 864e5) % TOPICS.length];
+const today = () => { const d = new Date(); return TOPICS[Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5) % TOPICS.length]; };
 const posts = () => [...store.myPosts(), ...SAMPLES].filter((x) => !store.isReported(x.id));
 const replies = (x) => [...(x.replies || []), ...store.myReplies(x.id)].filter((r) => !store.isReported(r.id));
 /** What readers write is never translated. */
 const raw = (x) => (x.sample ? '' : ' translate="no"');
-const sampleMark = (x) => (x.sample ? '<span class="badge-s sample">예시</span>' : '');
+/** Who wrote it. Our own samples have no name, only the mark. */
+const by = (x) => (x.sample ? '<span class="badge-s sample">예시</span>' : `<span${raw(x)}>${esc(x.nick || '익명')}</span>`);
 
 /** The vote of one question. Two items stand side by side as pictures, written options as lines. */
 function voteBox(t) {
@@ -36,7 +37,7 @@ const topicCard = (t, h = 'h3') => `<article class="tq" data-topic="${t.id}"><${
 
 function postRow(x) {
   const p = PROD.get(x.p);
-  return `<a class="pw" href="#/talk/${x.id}"><span class="pwx"><span class="meta">${esc(boardName(x.board))}</span><b${raw(x)}>${esc(x.t)}</b><span class="pwt"${raw(x)}>${esc(x.x)}</span><span class="meta"><span${raw(x)}>${esc(x.nick || '익명')}</span> ${sampleMark(x)} ${ymd(x.ts)} · 댓글 ${replies(x).length}</span></span>${p ? pImg(p, 'th', { sizes: '72px', tile: 'thumb' }) : ''}</a>`;
+  return `<a class="pw" href="#/talk/${x.id}"><span class="pwx"><span class="meta">${esc(boardName(x.board))}</span><b${raw(x)}>${esc(x.t)}</b><span class="pwt"${raw(x)}>${esc(x.x)}</span><span class="meta">${by(x)} ${ymd(x.ts)} · 댓글 ${replies(x).length}</span></span>${p ? pImg(p, 'th', { sizes: '72px', tile: 'thumb' }) : ''}</a>`;
 }
 const list = (l) => (l.length ? `<div class="pws">${l.map(postRow).join('')}</div>` : '<p class="rp pad">아직 글이 없어요. 첫 글을 남겨 주세요.</p>');
 
@@ -76,7 +77,7 @@ export default function talk(ctx) {
 ${footer()}<button class="fab" data-write>글쓰기</button>`;
   const mount = (root) => {
     const res = root.querySelector('[data-res]');
-    const upd = () => { ctx.setQuery([v && `v=${v}`, board && `b=${board}`].filter(Boolean).join('&')); root.querySelector('[data-seg]').innerHTML = tabs(); res.innerHTML = body(); haptic('tick'); };
+    const upd = () => { ctx.setQuery([v && `v=${v}`, board && `b=${board}`].filter(Boolean).join('&')); keepFocus(root, () => { root.querySelector('[data-seg]').innerHTML = tabs(); res.innerHTML = body(); }); haptic('tick'); };
     const onClick = (e) => {
       if (onVote(e)) return;
       const t = e.target.closest('[data-v]'); if (t) { v = t.dataset.v; board = ''; upd(); return; }
@@ -95,16 +96,16 @@ export function thread(ctx) {
   const find = () => TOPICS.find((x) => x.id === id) || [...store.myPosts(), ...SAMPLES].find((x) => x.id === id);
   if (!find()) return notFound(ctx);
   const isTopic = TOPICS.some((x) => x.id === id);
-  let draft = '';
+  let draft = unsent.get(`r:${id}`) || '';
   const view = () => {
     const x = find(); const rs = replies(x); const p = !isTopic && PROD.get(x.p);
     if (!isTopic && store.isReported(id)) return `<div class="empty"><div>숨긴 글이에요.</div><button class="btn ghost" data-unhide>다시 보기</button></div>`;
     return `<article class="th1"><p class="meta">${isTopic ? '투표' : esc(boardName(x.board))}</p><h2 class="h1"${isTopic ? '' : raw(x)}>${esc(x.t)}</h2>
-    ${isTopic ? '' : `<p class="meta by"><span${raw(x)}>${esc(x.nick || '익명')}</span> ${sampleMark(x)} ${ymd(x.ts)}</p><p class="thx"${raw(x)}>${esc(x.x)}</p>`}</article>
+    ${isTopic ? '' : `<p class="meta by">${by(x)} ${ymd(x.ts)}</p><p class="thx"${raw(x)}>${esc(x.x)}</p>`}</article>
     ${isTopic ? `<div class="tq one">${voteBox(x)}</div>${x.p ? `<nav class="lines pad sm">${x.p.map((q) => `<a href="#/p/${q}">${esc(PROD.get(q).k)} 보기</a>`).join('')}<a href="#/compare?ids=${x.p.join(',')}">나란히 비교하기</a></nav>` : ''}` : ''}
     ${p ? `<a class="tprod" href="#/p/${p.id}">${pImg(p, 'th', { sizes: '72px', tile: 'thumb' })}<span><span class="b">${bMark(BRAND.get(p.b), 'row')}</span><span class="n">${esc(p.k)}</span><span class="meta">${esc(priceText(p))}</span></span></a>` : ''}
     ${isTopic ? '' : `<div class="acts pad">${x.mine ? '<button data-edit>고치기</button><button data-del>삭제</button>' : '<button data-hide>숨기기</button>'}</div>`}
-    <section class="section">${secHead(`댓글 ${rs.length}`)}${rs.map((r) => `<div class="rp1"><p class="meta"><span${raw(r)}>${esc(r.nick || '익명')}</span> ${sampleMark(r)} ${ymd(r.ts)}</p><p${raw(r)}>${esc(r.x)}</p>${r.mine ? `<button class="link" data-rdel="${esc(r.id)}">삭제</button>` : `<button class="link" data-rhide="${esc(r.id)}">숨기기</button>`}</div>`).join('') || '<p class="rp">아직 댓글이 없어요.</p>'}
+    <section class="section">${secHead(`댓글 ${rs.length}`)}${rs.map((r) => `<div class="rp1"><p class="meta">${by(r)} ${ymd(r.ts)}</p><p${raw(r)}>${esc(r.x)}</p>${r.mine ? `<button class="link" data-rdel="${esc(r.id)}">삭제</button>` : `<button class="link" data-rhide="${esc(r.id)}">숨기기</button>`}</div>`).join('') || '<p class="rp">아직 댓글이 없어요.</p>'}
       <form class="rpf" data-form><label class="sr-only" for="rp-x">댓글</label><textarea id="rp-x" class="textarea" rows="2" maxlength="${store.LIMIT.replyMax}" placeholder="생각을 남겨 주세요">${esc(draft)}</textarea><button class="btn primary">남기기</button><div class="err" data-err role="alert"></div></form></section>`;
   };
   const html = `${topbar({ back: true, title: '커뮤니티', right: searchBtn() })}<div data-th>${view()}</div><p class="cnote pad tlocal">${LOCAL} <a class="link" href="#/info/talk">이용 규칙</a></p>${footer()}`;
@@ -127,7 +128,7 @@ export function thread(ctx) {
       const rd = t.closest('[data-rdel]');
       if (rd && (await confirmSheet({ title: '댓글 삭제', text: '이 댓글을 삭제할까요?', ok: '삭제', danger: true }))) act(store.deleteReply(id, rd.dataset.rdel), '삭제했어요');
     };
-    const onInput = (e) => { if (e.target.id === 'rp-x') draft = e.target.value; };
+    const onInput = (e) => { if (e.target.id === 'rp-x') { draft = e.target.value; unsent.set(`r:${id}`, draft); } };
     const onSubmit = async (e) => {
       e.preventDefault();
       const x = draft.trim(); const err = !x ? '댓글을 적어 주세요.' : blocked(x);
@@ -136,7 +137,7 @@ export function thread(ctx) {
       const nick = await needNick();
       if (nick === null) return;
       if (!store.addReply(id, { x, nick }, nick)) { show(FAIL); haptic('error'); return; }
-      draft = ''; haptic('success'); redraw();
+      draft = ''; unsent.delete(`r:${id}`); haptic('success'); redraw();
     };
     root.addEventListener('click', onClick); root.addEventListener('input', onInput); root.addEventListener('submit', onSubmit);
     return () => { root.removeEventListener('click', onClick); root.removeEventListener('input', onInput); root.removeEventListener('submit', onSubmit); };
@@ -160,11 +161,14 @@ function needNick() {
   });
 }
 
-const unsent = { board: 'pick', t: '', x: '', p: '' }; // an unfinished post, kept while the app is open
+/** Unfinished posts, kept while the app is open: one per item asked about, one for the board, one per saved post. */
+const unsent = new Map();
 /** The write sheet. old: change that post; p: id of the item the post is about. */
 export function compose({ board = '', old = null, p = '', done = null } = {}) {
-  const st = old ? { board: old.board, t: old.t, x: old.x, p: old.p } : unsent;
-  if (!old) { if (board && !st.t && !st.x) st.board = board; if (p) st.p = p; }
+  const key = old ? old.id : p;
+  const st = unsent.get(key) || (old ? { board: old.board, t: old.t, x: old.x, p: old.p } : { board: 'pick', t: '', x: '', p });
+  if (!old && board && !st.t && !st.x) st.board = board;
+  unsent.set(key, st);
   const s = openSheet({
     title: old ? '글 고치기' : '글쓰기', full: true,
     body: `<div class="form-row"><div class="chips wrap" role="radiogroup" aria-label="게시판">${BOARDS.map(([id, l]) => `<button class="chip" role="radio" data-board="${id}">${esc(l)}</button>`).join('')}</div></div>
@@ -192,12 +196,12 @@ export function compose({ board = '', old = null, p = '', done = null } = {}) {
     }
     el.querySelector('[data-err]').textContent = '';
   });
-  el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.dataset?.p) { st.p = e.target.dataset.p; drawPick(); } });
+  el.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset?.p) { e.preventDefault(); st.p = e.target.dataset.p; drawPick(); } });
   el.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-board]'); if (b) { st.board = b.dataset.board; mark(); haptic('tick'); return; }
     const x = e.target.closest('[data-p]'); if (x) { st.p = x.dataset.p; drawPick(); haptic('tick'); return; }
     if (e.target.closest('[data-unpick]')) { st.p = ''; drawPick(); return; }
-    if (e.target.closest('[data-cancel]')) { closeSheet(s); return; }
+    if (e.target.closest('[data-cancel]')) { if (old) unsent.delete(key); closeSheet(s); return; }
     if (!e.target.closest('[data-save]')) return;
     const fail = (m) => { el.querySelector('[data-err]').textContent = m; haptic('error'); };
     const t = st.t.trim(); const text = st.x.trim();
@@ -209,7 +213,7 @@ export function compose({ board = '', old = null, p = '', done = null } = {}) {
     const saved = old ? store.editPost(old.id, { ...st, t, x: text }) : store.addPost({ ...st, t, x: text, nick }, nick);
     if (saved === 'full') { fail(`글은 ${store.LIMIT.posts}개까지 저장할 수 있어요.`); return; }
     if (!saved) { fail(FAIL); return; }
-    if (!old) Object.assign(unsent, { t: '', x: '', p: '' });
+    unsent.delete(key);
     closeSheet(s); haptic('success'); toast(old ? '글을 고쳤어요' : '글을 올렸어요');
     if (old) done?.(); else nav(`#/talk/${saved.id}`);
   });

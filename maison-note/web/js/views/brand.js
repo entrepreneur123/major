@@ -5,7 +5,7 @@ import { TAX } from '../data.js';
 import { BRAND, CAT, STRONG, itemsOf, label } from '../engine.js';
 import { topbar, searchBtn, grid, footer, bMark } from '../comp.js';
 import { levelLine, rangeText } from '../grade.js';
-import { esc, haptic } from '../ui.js';
+import { esc, haptic, keepFocus } from '../ui.js';
 import notFound from './notfound.js';
 
 /** Categories a brand has items in, the ones it is known for first. */
@@ -53,7 +53,7 @@ ${footer()}`;
     const res = root.querySelector('[data-res]'); const bar = root.querySelector('[data-tabs]');
     const show = () => {
       ctx.setQuery([cat && `c=${cat}`, sub && `s=${sub}`].filter(Boolean).join('&'));
-      res.innerHTML = body();
+      keepFocus(res, () => { res.innerHTML = body(); });
       const top = res.getBoundingClientRect().top + window.scrollY - bar.offsetHeight - 52; // the list starts under the fixed bars
       if (window.scrollY > top) window.scrollTo(0, top);
       haptic('tick');
@@ -63,7 +63,7 @@ ${footer()}`;
       if (t) {
         if (t.dataset.bc === cat && !sub) return;
         cat = t.dataset.bc; sub = '';
-        const x = bar.firstElementChild.scrollLeft; bar.innerHTML = tabs(); bar.firstElementChild.scrollLeft = x;
+        const x = bar.firstElementChild.scrollLeft; keepFocus(bar, () => { bar.innerHTML = tabs(); }); bar.firstElementChild.scrollLeft = x;
         bar.querySelector('.on').scrollIntoView({ inline: 'center', block: 'nearest' });
         show(); return;
       }
