@@ -1,0 +1,224 @@
+#!/usr/bin/env node
+// Catalogue source -> app data.
+//   node tools/data/catalog.cjs check [group]   validate one group's files (or all of them)
+//   node tools/data/catalog.cjs build           validate everything, then write web/js/catalog.js and
+//                                               web/js/editorial.js (add --lenient to skip broken records)
+//
+// Sources in tools/data/catalog/ (one JSON object per line):
+//   <group>.brands.jsonl    brand records, or full/partial records for brands that already exist
+//   <group>.products.jsonl  product records
+//   <group>.patches.jsonl   { "id": "<existing product id>", "patch": { field: value } }
+//   base.*.jsonl            the first catalogue (migrated)
+//   guides.json, trends.json  copy for the guide and trend screens (sources inside)
+//   drop.json               { "products": {id: reason}, "brands": {id: reason} } removed after review
+'use strict';
+const fs = require('fs');
+const path = require('path');
+
+const ROOT = path.resolve(__dirname, '../..');
+const DIR = path.join(__dirname, 'catalog');
+const argv = process.argv.slice(2).filter((a) => !a.startsWith('--'));
+const [cmd = 'check', only] = argv;
+const lenient = process.argv.includes('--lenient'); // build while workers are still writing: skip broken records
+
+const readLines = (f) => {
+  if (!fs.existsSync(f)) return [];
+  return fs.readFileSync(f, 'utf8').split('\n').map((l, i) => ({ l: l.trim(), i: i + 1 })).filter((x) => x.l)
+    .map(({ l, i }) => { try { return { v: JSON.parse(l), at: `${path.basename(f)}:${i}` }; } catch (e) { return { v: null, at: `${path.basename(f)}:${i}`, err: e.message }; } });
+};
+
+// Copy the owner rejected ("sounds AI-written") or that the app must not claim.
+const BANNED = /태도입니다|태도예요|세대를 (건너|이어)|정답(이에요|입니다)|판매 ?1위|가장 많이 팔|베스트셀러 1위|재테크|투자 가치|리셀|되팔|시세 차익|품격을 더|우아함의 극치|시간을 초월|타임리스한 아름다움|완벽한 선택|강력 추천|명불허전|두말할 필요/;
+const DOMAIN_NO = /(pinterest|aliexpress|dhgate|taobao|replica|reddit\.com|facebook\.com|instagram\.com|blog\.naver|tiktok)/i;
+
+async function main() {
+  const { TAX } = await import(`file://${path.join(ROOT, 'web/js/tax.js')}`);
+  const roster = JSON.parse(fs.readFileSync(path.join(DIR, 'roster.json'), 'utf8'));
+  const drop = fs.existsSync(path.join(DIR, 'drop.json')) ? JSON.parse(fs.readFileSync(path.join(DIR, 'drop.json'), 'utf8')) : { products: {}, brands: {} };
+  const rosterIds = new Set(Object.values(roster).flatMap((g) => g.brands.map((b) => b.replace(/^\*/, '').split('|')[0])));
+  const set = (k) => new Set(TAX[k].map((x) => x.id));
+  const V = Object.fromEntries(Object.keys(TAX).map((k) => [k, set(k)]));
+  const SUBCAT = new Map(TAX.cat.flatMap((c) => c.subs.map((s) => [s.id, c.id])));
+  const DETCAT = new Map(TAX.detail.map((d) => [d.id, d.cat]));
+  const errs = []; const warns = [];
+
+  const bad = new Set();
+  const strOk = (s, min, max) => typeof s === 'string' && s.trim().length >= min && s.length <= max;
+  const listOk = (v, S, min, max) => Array.isArray(v) && v.length >= min && v.length <= max && new Set(v).size === v.length && v.every((x) => S.has(x));
+  const badText = (o) => { const m = JSON.stringify(o).match(BANNED); return m && m[0]; };
+
+  function checkProduct(p, at, isBase) {
+    const e = (m) => { errs.push(`${at} ${p.id || '?'}: ${m}`); bad.add(`p:${p.id}`); };
+    const w = (m) => warns.push(`${at} ${p.id || '?'}: ${m}`);
+    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(p.id || '')) e('id must be lower-case words joined by "-"');
+    if (!rosterIds.has(p.b)) e(`brand "${p.b}" is not in roster.json`);
+    if (!strOk(p.n, 2, 90)) e('n (official name) missing or longer than 90');
+    if (!strOk(p.k, 2, 48) || !/[가-힣]/.test(p.k)) e('k (Korean name) missing, longer than 48, or has no Korean');
+    if (!V.cat.has(p.c)) e(`c "${p.c}"`); else if (SUBCAT.get(p.s) !== p.c) e(`s "${p.s}" is not a sub-category of ${p.c}`);
+    if (p.z != null && DETCAT.get(p.z) !== p.c) e(`z "${p.z}" is not a detail option of ${p.c}`);
+    if (!listOk(p.g, V.gender, 1, 2)) e('g: 1-2 of W, M, U');
+    if (!listOk(p.a, V.age, 1, 6)) e(`a: 1-6 of ${[...V.age].join(',')}`);
+    if (!listOk(p.o, V.occasion, 1, 6)) e(`o: 1-6 valid occasion ids (${JSON.stringify(p.o)})`);
+    if (!listOk(p.m, V.mood, 1, 4)) e(`m: 1-4 valid mood ids (${JSON.stringify(p.m)})`);
+    if (!V.logo.has(p.lg)) e('lg'); if (!V.level.has(p.lv)) e('lv'); if (!V.season.has(p.se)) e('se');
+    if (!V.pattern.has(p.pt)) e(`pt "${p.pt}"`);
+    const soft = p.c === 'beauty';
+    if (!listOk(p.mt || [], V.material, soft ? 0 : 1, 5)) e(`mt: valid material ids (${JSON.stringify(p.mt)})`);
+    if (!listOk(p.cl || [], V.color, soft ? 0 : 1, 6)) e(`cl: valid colour ids (${JSON.stringify(p.cl)})`);
+    if (!(Number.isInteger(p.p) && p.p >= 10000 && p.p <= 5000000000)) e(`p must be an integer KRW price (${p.p})`);
+    if (Boolean(p.pAt) !== Boolean(p.pSrc)) e('pAt and pSrc only together');
+    if (p.pAt && !/^20\d\d\.\d\d(\.\d\d)? (확인|보도)$/.test(p.pAt)) e(`pAt format "${p.pAt}" (use "2026.12 확인" or "2026.08 보도")`);
+    if (!(Number.isInteger(p.es) && p.es >= 50 && p.es <= 99)) e('es 50-99');
+    if (p.y != null && !(Number.isInteger(p.y) && p.y >= 1700 && p.y <= 2026)) e(`y ${p.y}`);
+    const sp = p.spec && typeof p.spec === 'object' ? Object.entries(p.spec) : [];
+    if (sp.length < 1 || sp.length > 5 || sp.some(([k, v]) => !strOk(k, 1, 12) || !strOk(v, 1, 80))) e('spec: 1-5 facts, value 80 characters at most');
+    const d = p.ed || {};
+    if (!strOk(d.t, 4, 34)) e('ed.t 4-34 characters');
+    if (!(Array.isArray(d.kw) && d.kw.length >= 2 && d.kw.length <= 4 && d.kw.every((x) => strOk(x, 1, 16)))) e('ed.kw 2-4 short words');
+    if (!strOk(d.note, 40, 420)) e(`ed.note 40-420 characters (${(d.note || '').length})`);
+    if (!strOk(d.tip, 10, 160)) e('ed.tip 10-160 characters');
+    if (p.al && !(Array.isArray(p.al) && p.al.every((x) => strOk(x, 1, 40)))) e('al');
+    if (!isBase && !(/^https:\/\/[^\s"<>]+$/.test(p.src || ''))) e('src: https URL that names this product');
+    if (p.src && DOMAIN_NO.test(p.src)) e(`src domain not acceptable: ${p.src}`);
+    const b = badText({ ed: p.ed, spec: p.spec }); if (b) e(`wording not allowed: "${b}"`);
+    const known = new Set(['id', 'b', 'n', 'k', 'g', 'c', 's', 'z', 'p', 'pAt', 'pSrc', 'lv', 'a', 'o', 'm', 'lg', 'se', 'pt', 'mt', 'cl', 'es', 'y', 'spec', 'ed', 'al', 'gen', 'src']);
+    for (const k of Object.keys(p)) if (!known.has(k)) e(`unknown field "${k}"`);
+    if (p.y && p.ed && /\d{4}년/.test(p.ed.note)) { const ys = [...p.ed.note.matchAll(/(\d{4})년/g)].map((x) => +x[1]); if (!ys.includes(p.y)) w(`note mentions ${ys.join(',')} but y is ${p.y}`); }
+  }
+
+  function checkBrand(b, at) {
+    const e = (m) => { errs.push(`${at} ${b.id || '?'}: ${m}`); bad.add(`b:${b.id}`); };
+    if (!rosterIds.has(b.id)) e('brand id is not in roster.json');
+    if (!strOk(b.n, 1, 50)) e('n'); if (!strOk(b.k, 1, 40)) e('k');
+    if (!V.country.has(b.co)) e(`co "${b.co}"`);
+    if (!(Number.isInteger(b.y) && b.y > 1300 && b.y <= 2026)) e(`y ${b.y}`);
+    if (!V.group.has(b.gr)) e(`gr "${b.gr}"`); if (!V.tier.has(b.tier)) e(`tier "${b.tier}"`);
+    if (!strOk(b.line, 6, 50)) e('line 6-50'); if (!strOk(b.note, 40, 320)) e('note 40-320');
+    if (!listOk(b.m, V.mood, 1, 4)) e('m: 1-4 mood ids'); if (!listOk(b.a, V.age, 1, 5)) e('a: 1-5 age ids');
+    if (!(Array.isArray(b.alias) && b.alias.every((x) => strOk(x, 1, 40)))) e('alias');
+    if (!(Array.isArray(b.sig) && b.sig.length >= 1 && b.sig.length <= 7)) e('sig: 1-7 entries');
+    else b.sig.forEach((x, i) => { if (!SUBCAT.has(x.s)) e(`sig[${i}].s "${x.s}"`); if (!strOk(x.t, 1, 40)) e(`sig[${i}].t`); if (!strOk(x.d, 8, 120)) e(`sig[${i}].d 8-120`); });
+    if (!(Array.isArray(b.facts) && b.facts.length >= 1 && b.facts.length <= 5 && b.facts.every((x) => strOk(x, 8, 120)))) e('facts: 1-5 strings of 8-120 characters');
+    if (b.cd != null && !(strOk(b.cd.n, 2, 60) && strOk(b.cd.at, 4, 40) && /^https:\/\//.test(b.cd.src || ''))) e('cd: {n, at, src} or null');
+    if (!strOk(b.first, 15, 160)) e('first 15-160');
+    if (b.web != null && !/^https:\/\/[^\s"<>]+$/.test(b.web)) e('web');
+    if (!(Array.isArray(b.src) && b.src.length >= 1 && b.src.every((u) => /^https:\/\//.test(u)))) e('src: at least one https URL');
+    const t = badText({ line: b.line, note: b.note, sig: b.sig, facts: b.facts, first: b.first }); if (t) e(`wording not allowed: "${t}"`);
+  }
+
+  // ---- load
+  const groups = fs.readdirSync(DIR).filter((f) => f.endsWith('.jsonl')).map((f) => f.split('.')[0]);
+  const order = ['base', ...new Set(groups.filter((g) => g !== 'base'))];
+  const brands = new Map(); const products = new Map(); const patches = [];
+  for (const g of order) {
+    for (const kind of ['brands', 'products', 'patches']) {
+      for (const { v, at, err } of readLines(path.join(DIR, `${g}.${kind}.jsonl`))) {
+        const mine = !only || g === only;
+        if (!v) { if (mine) errs.push(`${at}: not valid JSON: ${err}`); continue; }
+        if (kind === 'brands') brands.set(v.id, { ...(brands.get(v.id) || {}), ...v, _at: at, _g: g });
+        else if (kind === 'products') {
+          if (products.has(v.id)) { if (mine) errs.push(`${at} ${v.id}: id already used in ${products.get(v.id)._at}`); continue; }
+          products.set(v.id, { ...v, _at: at, _g: g });
+        } else patches.push({ ...v, at, g });
+      }
+    }
+  }
+  for (const x of patches) {
+    const p = products.get(x.id);
+    if (!p) { if (!only || x.g === only) errs.push(`${x.at} ${x.id}: patch for an unknown product`); continue; }
+    for (const [k, val] of Object.entries(x.patch || {})) { if (val === null) delete p[k]; else p[k] = val; }
+    p._patched = x.g; p._at = `${p._at} + ${x.at}`;
+  }
+  const strip = (o) => Object.fromEntries(Object.entries(o).filter(([k]) => !k.startsWith('_')));
+  for (const p of products.values()) if (!only || p._g === only || p._patched === only) checkProduct(strip(p), p._at, p._g === 'base');
+  for (const b of brands.values()) if ((!only && cmd !== 'build') || b._g === only || (cmd === 'build' && b._g !== 'base')) if (b._g !== 'base' || !only) checkBrand(strip(b), b._at);
+
+  // near-duplicate names inside a brand
+  const seen = new Map();
+  for (const p of products.values()) {
+    const key = `${p.b}|${String(p.n).toLowerCase().replace(/[^a-z0-9가-힣]+/g, '')}`;
+    if (seen.has(key) && (!only || p._g === only)) warns.push(`${p._at} ${p.id}: same brand and name as ${seen.get(key)}`);
+    seen.set(key, p.id);
+  }
+  const mineP = [...products.values()].filter((p) => !only || p._g === only);
+  const mineB = [...brands.values()].filter((b) => !only || b._g === only);
+  const cnt = (f) => { const m = {}; for (const p of mineP) { const k = f(p); m[k] = (m[k] || 0) + 1; } return Object.entries(m).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', '); };
+  console.log(`${only || 'all'}: ${mineP.length} products, ${mineB.length} brands, ${patches.filter((x) => !only || x.g === only).length} patches, ${mineP.filter((p) => p.pAt).length} checked prices`);
+  console.log(`  by category: ${cnt((p) => p.c)}`);
+  if (only && roster[only]) {
+    const have = new Set(mineB.map((b) => b.id));
+    const miss = roster[only].brands.map((b) => b.replace(/^\*/, '').split('|')[0]).filter((id) => !have.has(id));
+    if (miss.length) console.log(`  brand records still missing: ${miss.join(', ')}`);
+  }
+  warns.slice(0, 40).forEach((x) => console.log(`warn  ${x}`)); if (warns.length > 40) console.log(`… ${warns.length - 40} more warnings`);
+  errs.slice(0, 80).forEach((x) => console.log(`ERROR ${x}`)); if (errs.length > 80) console.log(`… ${errs.length - 80} more errors`);
+  console.log(`${errs.length} errors, ${warns.length} warnings`);
+  if (cmd !== 'build') process.exit(errs.length ? 1 : 0);
+  if (errs.length && !lenient) process.exit(1);
+
+  // ---- write
+  const okB = new Set([...brands.values()].filter((b) => !drop.brands[b.id] && !(lenient && b._g !== 'base' && bad.has(`b:${b.id}`))).map((b) => b.id));
+  const P = [...products.values()].filter((p) => !drop.products[p.id] && okB.has(p.b) && !(lenient && bad.has(`p:${p.id}`))).map(strip);
+  const orphan = [...products.values()].filter((p) => !brands.has(p.b));
+  if (orphan.length) { console.log(`products whose brand has no record: ${orphan.map((p) => p.id).join(', ')}`); if (!lenient) process.exit(1); }
+  const used = new Set(P.map((p) => p.b));
+  const B = [...brands.values()].filter((b) => okB.has(b.id) && used.has(b.id)).map(strip);
+  const noItems = [...brands.values()].filter((b) => !used.has(b.id)).map((b) => b.id);
+  if (noItems.length) console.log(`brands without items (left out): ${noItems.join(', ')}`);
+  // JSON.parse of a string is faster for the JS engine than a large object literal.
+  const lit = (v) => `JSON.parse(${JSON.stringify(JSON.stringify(v)).replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')})`;
+  const out = `// Generated by tools/data/catalog.cjs build. Do not edit: change tools/data/catalog/*.jsonl instead.\nexport const RAW_BRANDS = ${lit(B)};\nexport const RAW_PRODUCTS = ${lit(P)};\n`;
+  fs.writeFileSync(path.join(ROOT, 'web/js/catalog.js'), out);
+  console.log(`wrote web/js/catalog.js: ${P.length} products, ${B.length} brands, ${(out.length / 1024).toFixed(0)} KB`);
+  writeEditorial({ TAX, V, SUBCAT, P, B, lit });
+}
+
+// Filter objects in guides/trends: { dimension key: [option ids] } with the app's short keys.
+const FKEYS = { g: 'gender', c: 'cat', z: 'detail', lv: 'level', a: 'age', o: 'occasion', m: 'mood', lg: 'logo', pt: 'pattern', se: 'season', cl: 'color', mt: 'material', pr: 'price', co: 'country', er: 'era', gr: 'group', ti: 'tier' };
+const nrm = (x) => String(x).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+function writeEditorial({ V, SUBCAT, P, B, lit }) {
+  const load = (f) => { const x = path.join(DIR, f); if (!fs.existsSync(x)) return null; try { return JSON.parse(fs.readFileSync(x, 'utf8')); } catch (e) { console.log(`ERROR ${f}: ${e.message}`); if (!lenient) process.exit(1); return null; } };
+  const probs = []; const bIds = new Set(B.map((b) => b.id)); const allB = B;
+  const cleanF = (f, at) => {
+    const out = {};
+    for (const [k, v0] of Object.entries(f || {})) {
+      const v = Array.isArray(v0) ? v0 : [v0];
+      const ok = v.filter((x) => (k === 's' ? SUBCAT.has(x) : k === 'br' ? bIds.has(x) : V[FKEYS[k]]?.has(x)));
+      if (ok.length !== v.length) probs.push(`${at}: filter ${k} has unknown ids ${v.filter((x) => !ok.includes(x)).join(',')}`);
+      if (ok.length) out[k] = ok;
+    }
+    return out;
+  };
+  // Match "brand|model" names from articles to catalogue items: every word of the model name must be there.
+  const find = (b, name) => {
+    const want = nrm(name).split(' ').filter((w) => w.length > 1 && !['the', 'bag', 'small', 'medium', 'large', 'in'].includes(w));
+    if (!want.length) return null;
+    const c = P.filter((p) => p.b === b).map((p) => ({ p, w: new Set(nrm(`${p.n} ${(p.al || []).join(' ')}`).split(' ')) })).filter((x) => want.every((w) => x.w.has(w)));
+    return c.sort((x, y) => x.w.size - y.w.size)[0]?.p.id || null;
+  };
+  const guides = load('guides.json') || { types: {}, moods: {}, ages: {}, occasions: {}, patterns: {}, materials: {}, terms: [], firsts: [], care: [] };
+  const T = load('trends.json') || { checked: '', trends: [], hot: [], reports: [], news: [], korea: [] };
+  for (const x of guides.firsts || []) x.f = cleanF(x.f, `firsts ${x.id}`);
+  for (const [kind, dim] of [['moods', 'mood'], ['ages', 'age'], ['occasions', 'occasion'], ['patterns', 'pattern'], ['materials', 'material']]) {
+    for (const id of Object.keys(guides[kind] || {})) if (!V[dim].has(id)) { probs.push(`guides.${kind}.${id}: unknown id`); delete guides[kind][id]; }
+    for (const id of V[dim]) if (!guides[kind]?.[id]) probs.push(`guides.${kind}: ${id} has no text`);
+  }
+  for (const id of SUBCAT.keys()) if (!guides.types?.[id]) probs.push(`guides.types: ${id} has no text`);
+  const srcOk = (x) => x && /^https:\/\//.test(x.url || '') && x.pub && x.t;
+  T.trends = (T.trends || []).filter((t) => { const ok = (t.src || []).filter(srcOk); if (!ok.length) probs.push(`trend ${t.id}: no usable source, left out`); t.src = ok; return ok.length; });
+  for (const t of T.trends) {
+    t.f = cleanF(t.f, `trend ${t.id}`);
+    t.brands = (t.brands || []).filter((b) => bIds.has(b));
+    t.ids = [...new Set((t.items || []).map((x) => { const [b, n] = String(x).split('|'); return find(b, n || ''); }).filter(Boolean))];
+  }
+  T.hot = (T.hot || []).filter((h) => { const ok = srcOk(h.src) && allB.some((b) => b.id === h.b); if (!ok) probs.push(`hot ${h.b} ${h.n}: no source or brand, left out`); return ok; });
+  for (const h of T.hot) h.pid = find(h.b, h.n);
+  T.news = (T.news || []).filter((n) => { const ok = srcOk(n.src); if (!ok) probs.push(`news ${n.t}: no source, left out`); if (n.b && !bIds.has(n.b)) n.b = null; return ok; }).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  T.korea = (T.korea || []).filter((k) => srcOk(k.src)); T.reports = (T.reports || []).filter((r) => srcOk(r.src));
+  const out = `// Generated by tools/data/catalog.cjs build from guides.json and trends.json. Do not edit.\nexport const GUIDES = ${lit(guides)};\nexport const TREND = ${lit(T)};\n`;
+  fs.writeFileSync(path.join(ROOT, 'web/js/editorial.js'), out);
+  probs.slice(0, 30).forEach((x) => console.log(`note  ${x}`)); if (probs.length > 30) console.log(`… ${probs.length - 30} more notes`);
+  console.log(`wrote web/js/editorial.js: ${Object.keys(guides.types || {}).length} type guides, ${T.trends.length} trends, ${T.hot.length} hot items (${T.hot.filter((h) => h.pid).length} in the catalogue), ${T.news.length} news, ${(out.length / 1024).toFixed(0)} KB`);
+}
+main().catch((e) => { console.error(e); process.exit(1); });

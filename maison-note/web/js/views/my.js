@@ -1,11 +1,11 @@
 // My page: nickname, activity on this device, my reviews, information and data reset.
 import { PROD, BRAND } from '../engine.js';
-import { topbar, pImg, footer, empty, bMark } from '../comp.js';
+import { topbar, pImg, footer, empty, bMark, wishLink } from '../comp.js';
 import * as store from '../store.js';
 import { esc, ymd, stars, toast, haptic, openSheet, closeSheet, confirmSheet } from '../ui.js';
 import { icon } from '../icons.js';
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 
 function nickSheet(done) {
   const cur = store.nick();
@@ -53,6 +53,8 @@ function view() {
 </section>
 <section class="section"><div class="sec-head"><h2 class="h2">안내</h2></div>
   <nav class="menu">
+    <a href="#/terms">명품 용어 사전${icon('right')}</a>
+    <a href="#/info/trend">트렌드 정리 기준${icon('right')}</a>
     <a href="#/info/about">메종 노트는 어떤 서비스인가요${icon('right')}</a>
     <a href="#/info/price">가격 표기 기준${icon('right')}</a>
     <a href="#/info/index">인덱스·테마 선정 기준${icon('right')}</a>
@@ -67,14 +69,14 @@ ${footer()}`;
 }
 
 export default function my() {
-  const html = `${topbar({ title: '마이' })}<div data-my>${view()}</div>`;
+  const html = `${topbar({ title: '마이', right: wishLink() })}<div data-my>${view()}</div>`;
   const mount = (root) => {
     const box = root.querySelector('[data-my]');
     const redraw = () => { box.innerHTML = view(); };
     const onClick = async (e) => {
       if (e.target.closest('[data-nick]')) { nickSheet(redraw); return; }
       if (e.target.closest('[data-reset]')) {
-        const ok = await confirmSheet({ title: '데이터 지우기', text: '위시리스트, 내 품평, 최근 본 아이템, 최근 검색어, 닉네임이 모두 지워져요. 되돌릴 수 없어요.', ok: '모두 지우기', danger: true });
+        const ok = await confirmSheet({ title: '데이터 지우기', text: '위시리스트, 내 품평, 최근 본 상품, 최근 검색어, 닉네임이 모두 지워져요. 되돌릴 수 없어요.', ok: '모두 지우기', danger: true });
         if (!ok) return;
         toast(store.resetAll() ? '이 기기의 데이터를 지웠어요' : '지우지 못했어요. 다시 시도해 주세요.');
         redraw();

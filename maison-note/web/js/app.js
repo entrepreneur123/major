@@ -3,7 +3,13 @@ import { icon } from './icons.js';
 import * as store from './store.js';
 import { toast, haptic, nativeReady, sheetOpen, closeSheet, closeAllSheets, setNav, openExternal } from './ui.js';
 import { weekOf } from './engine.js';
+import { growGrids, wishLink } from './comp.js';
 import home from './views/home.js';
+import category from './views/category.js';
+import type from './views/type.js';
+import guide from './views/guide.js';
+import { trends, trend } from './views/trend.js';
+import { themes, terms, howto } from './views/lists.js';
 import shop from './views/shop.js';
 import product from './views/product.js';
 import brands from './views/brands.js';
@@ -19,21 +25,31 @@ import notFound from './views/notfound.js';
 // [pattern, tab that owns it (null = keep the current tab), view]
 const ROUTES = [
   [/^\/$/, 'home', home],
-  [/^\/shop$/, 'shop', shop],
+  [/^\/cat$/, 'cat', category],
+  [/^\/shop$/, 'cat', shop],
+  [/^\/type\/([a-z0-9]+)$/, 'cat', type],
+  [/^\/g\/(age|mood|occasion|pattern|material)\/([a-z0-9]+)$/, 'cat', guide],
+  [/^\/trend$/, 'trend', trends],
+  [/^\/trend\/([a-z0-9-]+)$/, 'trend', trend],
+  [/^\/themes$/, null, themes],
+  [/^\/terms$/, null, terms],
+  [/^\/howto\/([a-z0-9-]+)$/, null, howto],
   [/^\/p\/([a-z0-9-]+)$/, null, product],
   [/^\/brands$/, 'brands', brands],
   [/^\/b\/([a-z0-9-]+)$/, 'brands', brand],
   [/^\/t\/([a-z0-9-]+)$/, null, theme],
   [/^\/index$/, null, indexView],
-  [/^\/wish$/, 'wish', wish],
+  [/^\/wish$/, null, wish],
   [/^\/my$/, 'my', my],
   [/^\/search$/, null, search],
   [/^\/info\/([a-z-]+)$/, null, info],
 ];
-const TABS = [['home', '홈', '#/', 'home'], ['shop', '쇼핑', '#/shop', 'shop'], ['brands', '브랜드', '#/brands', 'brands'], ['wish', '위시', '#/wish', 'heart'], ['my', '마이', '#/my', 'user']];
+const TABS = [['home', '홈', '#/', 'home'], ['cat', '카테고리', '#/cat', 'shop'], ['trend', '트렌드', '#/trend', 'trend'], ['brands', '브랜드', '#/brands', 'brands'], ['my', '마이', '#/my', 'user']];
 
 const viewEl = document.getElementById('view');
 const tabEl = document.getElementById('tabbar');
+const topBtn = document.getElementById('totop');
+topBtn.innerHTML = icon('up');
 let tab = 'home';
 let cleanup = null;
 let curKey = '';
@@ -53,9 +69,13 @@ const parseHash = () => {
 const weekKey = () => { const w = weekOf(new Date()); return `${w.y}-${w.w}`; };
 
 function renderTabs() {
-  const n = store.wishCount();
   tabEl.innerHTML = TABS.map(([id, labelText, href, ic]) => `<a class="tab ${tab === id ? 'on' : ''}" href="${href}" data-tab="${id}" ${tab === id ? 'aria-current="page"' : ''}>
-    ${icon(ic)}<span>${labelText}</span>${id === 'wish' && n ? `<i class="dot" aria-label="위시 ${n}개">${n > 99 ? '99+' : n}</i>` : ''}</a>`).join('');
+    ${icon(ic)}<span>${labelText}</span></a>`).join('');
+}
+/** Wish count in the top bar of the current screen. */
+function renderWishCount() {
+  const el = viewEl.querySelector('[data-wishlink]');
+  if (el) el.outerHTML = wishLink();
 }
 
 function go(hash, { replace = false } = {}) {
@@ -88,7 +108,12 @@ function render() {
   try { cleanup = out.mount ? out.mount(viewEl.firstElementChild, ctx) || null : null; } catch (e) { console.error(e); }
   renderTabs();
   renderedWeek = weekKey();
-  window.scrollTo(0, freshNav ? 0 : scrolls.get(location.hash) || 0);
+  const y = freshNav ? 0 : scrolls.get(location.hash) || 0;
+  // Long lists load in pages: load as far as the saved position before going back to it.
+  while (y && document.documentElement.scrollHeight < y + window.innerHeight + 200 && growGrids(viewEl, Infinity));
+  window.scrollTo(0, y);
+  growGrids(viewEl);
+  topBtn.classList.remove('on');
   viewEl.focus({ preventScroll: true });
   freshNav = false;
   curKey = location.hash;
@@ -149,7 +174,20 @@ document.addEventListener('click', (e) => {
   }
 });
 
-store.subscribe(renderTabs);
+store.subscribe(renderWishCount);
+
+// ---- long lists and the back-to-top button --------------------------------------------------------------
+let ticking = false;
+window.addEventListener('scroll', () => {
+  if (ticking) return;
+  ticking = true;
+  requestAnimationFrame(() => {
+    ticking = false;
+    growGrids(viewEl);
+    topBtn.classList.toggle('on', window.scrollY > 2400);
+  });
+}, { passive: true });
+topBtn.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
 setNav(go);
 
 // ---- Android shell hooks ---------------------------------------------------------------------------------

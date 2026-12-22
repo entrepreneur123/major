@@ -16,7 +16,7 @@ export default function indexView(ctx) {
     .map(([id, l]) => `<button role="tab" data-ic="${id}" class="${cat === id ? 'on' : ''}" aria-selected="${cat === id}">${esc(l)}</button>`).join('')}</div>`;
   const board = () => {
     const rows = indexBoard({ now, cat, limit: 20, engage });
-    if (!rows.length) return empty('이 카테고리에는 아직 소개한 아이템이 없어요.');
+    if (!rows.length) return empty('이 카테고리에는 아직 소개한 상품이 없어요.');
     return `<div class="ilist" style="margin:0 var(--gutter)">${rows.map(indexRow).join('')}</div>`;
   };
   const html = `

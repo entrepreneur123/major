@@ -7,8 +7,7 @@ let pass = 0; let fail = 0;
 const ok = (c, m, extra = '') => { if (c) { pass++; console.log('PASS', m, extra); } else { fail++; console.log('FAIL', m, extra); } };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// Product ids come from the live catalogue (only items with a licensed photo are listed), so the
-// tests keep working as photos are added or removed. pick(pref, needReviews) returns pref when it
+// Product ids come from the live catalogue, so the tests keep working as items are added or removed. pick(pref, needReviews) returns pref when it
 // is listed, otherwise the first listed item (with sample reviews if asked).
 async function loadIds() {
   const url = require('url').pathToFileURL(require('path').resolve(__dirname, '../../web/js/data.js')).href;
@@ -39,8 +38,9 @@ async function loadIds() {
   };
   const go = async (page, hash) => { await page.evaluate((h) => { location.hash = h; }, hash); await sleep(250); };
 
+  const blocks = []; // independent checks, each in its own browser context, run in parallel
   // 1. failed saves keep nothing
-  {
+  blocks.push(async () => {
     const page = await newPage();
     await page.goto(`${BASE}#/p/${P3}`); await sleep(400);
     await page.evaluate(() => { window.__realSet = Storage.prototype.setItem; Storage.prototype.setItem = function () { throw new Error('QuotaExceededError'); }; });
@@ -73,38 +73,40 @@ async function loadIds() {
     ok(before === after && /저장하지 못했어요/.test(toast), 'wish tap with failing storage changes nothing and says so', `${before}->${after} ${toast}`);
     await page.evaluate(() => { Storage.prototype.setItem = window.__realSet; });
     await page.context().close();
-  }
+  });
 
   // 3. empty-state reset always leads somewhere; sub-category chips show counts
-  {
+  blocks.push(async () => {
     const page = await newPage();
-    await page.goto(BASE + '#/shop?g=M&c=bag&s=tophandle'); await sleep(400);
+    await page.goto(BASE + '#/shop?c=beauty&mt=diamond'); await sleep(400);
     const zero = await page.textContent('.result-meta b');
-    ok(zero === '0', 'men + bag + top-handle gives 0', zero);
-    const dis = await page.evaluate(() => [...document.querySelectorAll('[data-s][disabled]')].map((b) => b.dataset.s));
-    ok(dis.length > 0, 'zero-count sub-category chips are disabled', dis.join(','));
+    ok(zero === '0', 'an impossible combination gives 0', zero);
+    await page.goto(BASE + '#/shop?g=M&c=bag'); await sleep(300);
+    const dead = await page.evaluate(() => [...document.querySelectorAll('.chips [data-s]')].filter((b) => b.dataset.s && b.querySelector('.n').textContent === '0').length);
+    ok(dead === 0, 'no sub-category chip leads to an empty list');
+    await page.goto(BASE + '#/shop?c=beauty&mt=diamond'); await sleep(300);
     await page.click('.empty [data-reset]'); await sleep(300);
     const n = await page.textContent('.result-meta b');
     ok(+n > 0, 'empty-state reset finds items', `${n} items, ${await page.evaluate(() => location.hash)}`);
     await page.context().close();
-  }
+  });
 
   // 4. unknown saved ids are not counted
-  {
+  blocks.push(async () => {
     const page = await newPage((id) => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('mn.v1', JSON.stringify({ v: 1, wish: ['removed-item', id], seen: ['gone', id], comments: { gone: [{ id: 'u1', text: '없어진 상품 품평 테스트', r: 4, crit: { d: 4, u: 4, v: 4 }, own: 'own', ts: 1e20 }] } })); } }, P2);
     await page.goto(BASE + '#/my'); await sleep(400);
-    const dot = await page.textContent('.tab .dot');
+    const dot = await page.textContent('[data-wishlink] .dot');
     ok(dot === '1', 'wish badge ignores unknown ids', dot);
     const stats = await page.evaluate(() => [...document.querySelectorAll('.stats dd')].map((d) => d.textContent.trim()));
     ok(stats.join(',') === '1,0,1', 'my stats ignore unknown ids', stats.join(','));
     await page.context().close();
-  }
+  });
 
   // 5. sheets are modal for keyboard; Escape closes
-  {
+  blocks.push(async () => {
     const page = await newPage();
     await page.goto(BASE + '#/shop'); await sleep(400);
-    await page.click('[data-open="filter"]'); await sleep(450);
+    await page.click('.toolbar [data-open="filter"]'); await sleep(450);
     const inert = await page.evaluate(() => document.querySelector('.app').inert);
     ok(inert === true, 'app is inert while a sheet is open');
     let outside = 0;
@@ -119,10 +121,10 @@ async function loadIds() {
     await page.click('.sheet [data-cancel]'); await sleep(500);
     ok(await page.evaluate(() => !document.querySelector('.app').inert), 'app interactive after cancel');
     await page.context().close();
-  }
+  });
 
   // 6/7. back stack: deep link + in-app back, and tab switches
-  {
+  blocks.push(async () => {
     const page = await newPage();
     await page.goto(`${BASE}#/p/${P2}`); await sleep(400);
     await page.click('.topbar [data-act="back"]'); await sleep(300);
@@ -131,27 +133,28 @@ async function loadIds() {
     const r2 = await page.evaluate(() => window.__onAndroidBack());
     ok(hash === '#/' && r1 === true && r2 === false, 'deep link → back → home → back twice exits', `${hash} ${r1} ${r2}`);
     await page.context().close();
-  }
-  {
+  });
+  blocks.push(async () => {
     const page = await newPage();
     await page.goto(BASE + '#/'); await sleep(400);
-    for (const t of ['shop', 'brands', 'wish', 'my', 'shop', 'brands', 'my']) { await page.click(`.tab[data-tab="${t}"]`); await sleep(200); }
+    for (const t of ['cat', 'brands', 'trend', 'my', 'cat', 'brands', 'my']) { await page.click(`.tab[data-tab="${t}"]`); await sleep(200); }
     let presses = 0; let r = true;
     while (r && presses < 20) { r = await page.evaluate(() => window.__onAndroidBack()); presses++; await sleep(200); }
     ok(presses <= 3, '7 tab switches: back exits within 3 presses', `presses=${presses}`);
     // push navigation still walks back
     await page.goto(BASE + '#/'); await sleep(300);
-    await page.click('.tab[data-tab="shop"]'); await sleep(250);
+    await page.click('.tab[data-tab="cat"]'); await sleep(250);
+    await page.click('.call'); await sleep(300);
     await page.click('.card a, a.card'); await sleep(300);
     const onP = await page.evaluate(() => location.hash.startsWith('#/p/'));
     const rb = await page.evaluate(() => window.__onAndroidBack()); await sleep(300);
     const back = await page.evaluate(() => location.hash);
-    ok(onP && rb && back.startsWith('#/shop'), 'product → back returns to shop', back);
+    ok(onP && rb && back.startsWith('#/shop'), 'product → back returns to the list', back);
     await page.context().close();
-  }
+  });
 
   // 9. counter vs maxlength with emoji
-  {
+  blocks.push(async () => {
     const page = await newPage();
     await page.goto(`${BASE}#/p/${P2}`); await sleep(400);
     await page.click('[data-write]'); await sleep(450);
@@ -160,10 +163,10 @@ async function loadIds() {
     const len = await page.evaluate(() => document.querySelector('#rv-text').value.length);
     ok(c === `${len} / 500`, 'counter equals the textarea length unit', `${c} len=${len}`);
     await page.context().close();
-  }
+  });
 
   // 10. tap targets
-  {
+  blocks.push(async () => {
     const page = await newPage();
     const small = [];
     const measure = async (sel, label) => {
@@ -177,12 +180,16 @@ async function loadIds() {
     await measure('.rv-sort button', 'rv-sort'); await measure('.rv .acts button', 'rv-act');
     await page.goto(BASE + '#/brands'); await sleep(400);
     await measure('.sortline button', 'sortline');
+    await page.goto(BASE + '#/cat'); await sleep(300);
+    await measure('.cside button', 'cat side'); await measure('.crow', 'cat row');
+    await page.goto(BASE + '#/'); await sleep(300);
+    await measure('.gsw button', 'gender switch'); await measure('.caticons a', 'cat icon');
     ok(small.length === 0, 'controls are at least 44x44', small.slice(0, 8).join(' | '));
     await page.context().close();
-  }
+  });
 
   // 11. odd info routes and search composing
-  {
+  blocks.push(async () => {
     const page = await newPage();
     for (const h of ['#/info/constructor', '#/info/__proto__', '#/info/toString']) { await page.goto(BASE + h); await sleep(250); }
     ok(await page.evaluate(() => !!document.querySelector('.empty')), 'odd info routes show the empty state');
@@ -191,8 +198,9 @@ async function loadIds() {
     const txt = await page.textContent('#view');
     ok(!/결과가 없어요/.test(txt) && /샤넬|CHANEL/i.test(txt), 'composing "샤ㄴ" shows Chanel, not "no results"');
     await page.context().close();
-  }
+  });
 
+  await Promise.all(blocks.map((b) => b()));
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exitCode = fail || errors.length ? 1 : 0;
   console.log(`ERRORS (${errors.length}):`, errors.slice(0, 10).join('\n'));

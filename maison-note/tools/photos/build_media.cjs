@@ -62,12 +62,14 @@ function aspectOf(file) {
 }
 const firstOf = (base) => ['.svg', '.png'].map((e) => base + e).find((f) => fs.existsSync(f));
 
-// Brand ids in the app's data. Logos of other brands stay in tools/logos/unused/ (not packaged).
+// Brand ids in the catalogue. Logos of other brands are left out of the app.
 const BRAND_IDS = (() => {
-  const src = fs.readFileSync(path.join(WEB, 'js/data.js'), 'utf8');
-  const start = src.indexOf('export const ALL_BRANDS = [');
-  const block = src.slice(start, src.indexOf('\n];', start));
-  return new Set([...block.matchAll(/^  \{ id: '([^']+)'/gm)].map((m) => m[1]));
+  const dir = path.join(ROOT, 'tools/data/catalog');
+  const ids = new Set();
+  for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.brands.jsonl'))) {
+    for (const line of fs.readFileSync(path.join(dir, f), 'utf8').split('\n')) if (line.trim()) { try { ids.add(JSON.parse(line).id); } catch { /* catalog.cjs reports bad lines */ } }
+  }
+  return ids;
 })();
 
 function logos() {

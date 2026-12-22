@@ -11,20 +11,21 @@ export default function wish(ctx) {
   const body = () => {
     let list = wishIds().map((id) => PROD.get(id)).filter(Boolean);
     if (!list.length) {
-      return empty('마음에 드는 아이템의 하트를 눌러<br>위시리스트에 담아 보세요.', { glyph: 'heart', action: '<a class="btn sm" href="#/shop">아이템 보러 가기</a>' });
+      return empty('마음에 드는 상품의 하트를 눌러<br>위시리스트에 담아 보세요.', { glyph: 'heart', action: '<a class="btn sm" href="#/shop">상품 보러 가기</a>' });
     }
-    const total = list.reduce((s, p) => s + p.p, 0);
+    const sure = list.filter((p) => p.pAt);
+    const total = sure.reduce((s, p) => s + p.p, 0);
     if (sort === 'priceAsc') list = list.slice().sort((a, b) => a.p - b.p);
     if (sort === 'priceDesc') list = list.slice().sort((a, b) => b.p - a.p);
-    return `<div class="wsum"><div><span class="meta">담은 아이템</span><b>${list.length}개</b></div><div><span class="meta">${list.every((p) => p.pAt) ? '정가 합계' : '정가 합계 · 예시 포함'}</span><b>${won(total)}</b></div></div>
+    return `<div class="wsum"><div><span class="meta">담은 상품</span><b>${list.length}개</b></div><div><span class="meta">확인된 정가 합계 (${sure.length}개)</span><b>${sure.length ? won(total) : '–'}</b></div></div>${sure.length < list.length ? `<p class="cnote pad">추정 가격대만 있는 ${list.length - sure.length}개는 합계에서 뺐어요.</p>` : ''}
       <div class="sortline">${SORTS.map(([id, l]) => `<button data-ws="${id}" class="${sort === id ? 'on' : ''}" aria-pressed="${sort === id}">${esc(l)}</button>`).join('')}</div>
       ${grid(list)}`;
   };
   const seenBlock = () => {
     const seen = seenIds().map((id) => PROD.get(id)).filter(Boolean).slice(0, 12);
-    return seen.length ? `<section class="section" style="padding-left:0;padding-right:0"><div style="padding:0 var(--gutter)">${secHead('최근 본 아이템')}</div>${rail(seen)}</section>` : '';
+    return seen.length ? `<section class="section" style="padding-left:0;padding-right:0"><div style="padding:0 var(--gutter)">${secHead('최근 본 상품')}</div>${rail(seen)}</section>` : '';
   };
-  const html = `${topbar({ title: '위시리스트', right: searchBtn() })}<div data-res>${body()}</div><div data-seen>${seenBlock()}</div>${footer()}`;
+  const html = `${topbar({ back: true, title: '위시리스트', right: searchBtn({ wish: false }) })}<div data-res>${body()}</div><div data-seen>${seenBlock()}</div>${footer()}`;
   const mount = (root) => {
     const res = root.querySelector('[data-res]');
     // Re-draw when a heart is toggled here, so removed items leave the list.

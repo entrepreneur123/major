@@ -5,8 +5,7 @@ const BASE = process.argv[2] || 'http://127.0.0.1:8765/web/index.html';
 const OUT = process.argv[3] || require('path').join(require('os').tmpdir(), 'maison-note-shots');
 fs.mkdirSync(OUT, { recursive: true });
 
-// Product ids come from the live catalogue (only items with a licensed photo are listed), so the
-// tests keep working as photos are added or removed. pick(pref, needReviews) returns pref when it
+// Product ids come from the live catalogue, so the tests keep working as items are added or removed. pick(pref, needReviews) returns pref when it
 // is listed, otherwise the first listed item (with sample reviews if asked).
 async function loadIds() {
   const url = require('url').pathToFileURL(require('path').resolve(__dirname, '../../web/js/data.js')).href;
@@ -30,6 +29,7 @@ async function loadIds() {
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, locale: 'ko-KR', hasTouch: true, isMobile: true });
   const page = await ctx.newPage();
+  page.setDefaultTimeout(5000); // a missing element should fail fast
   const errors = [];
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') errors.push(`[console.${m.type()}] ${m.text()}`); });
   page.on('pageerror', (e) => errors.push(`[pageerror] ${e.message}`));
@@ -43,11 +43,15 @@ async function loadIds() {
   const go = async (hash) => { await page.evaluate((h) => { location.hash = h; }, hash); await page.waitForTimeout(250); };
   const text = (sel) => page.locator(sel).first().innerText();
 
+  const wishDot = async () => { const h = await page.evaluate(() => location.hash); await go('#/my'); const t = await text('[data-wishlink] .dot').catch(() => ''); await go(h); return t; };
+
   await page.goto(BASE);
   await page.waitForSelector('.view');
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(400);
   check('home renders', await page.locator('.hero').count() === 1);
+  check('home: age, mood, category icons, brands', await page.evaluate(() => document.querySelectorAll('[data-age]').length === 7 && document.querySelectorAll('.moods a').length >= 6 && document.querySelectorAll('.caticons a').length >= 7 && document.querySelectorAll('.wall a').length >= 9));
+  { const b4 = await page.locator('[data-agepane]').innerHTML(); await page.click('[data-age="50"]'); check('home age tab changes the rail', b4 !== await page.locator('[data-agepane]').innerHTML()); }
   check('home index rows = 5', await page.locator('.ilist .irow').count() === 5);
   check('fonts loaded', await page.evaluate(() => [...document.fonts].filter((f) => f.status === 'loaded').map((f) => `${f.family} ${f.weight}`).join(', ')).then((s) => (results.push(`INFO fonts: ${s}`), s.includes('Pretendard'))));
   await shot('01_home');
@@ -57,11 +61,12 @@ async function loadIds() {
   await go('#/shop?c=bag');
   check('shop bag grid', await page.locator('.grid .card').count() > 0, `${await page.locator('.grid .card').count()} cards`);
   await shot('02_shop');
-  await page.click('[data-open="filter"]');
+  await page.click('.toolbar [data-open="filter"]');
   await page.waitForTimeout(400);
+  await page.click('.sheet [data-dimtab="lv"]');
   check('filter sheet open', await page.locator('.sheet.on').count() === 1);
-  const lvPick = await page.getAttribute('.sheet [data-k="lv"]:not([disabled])', 'data-v');
-  await page.click(`.sheet [data-k="lv"][data-v="${lvPick}"]`);
+  const lvPick = await page.getAttribute('.sheet .fopt[data-k="lv"]:not([disabled])', 'data-v');
+  await page.click(`.sheet .fopt[data-k="lv"][data-v="${lvPick}"]`);
   await page.waitForTimeout(100);
   const applyText = await text('.sheet [data-apply]');
   check('filter apply label shows count', /개 상품 보기/.test(applyText), applyText);
@@ -74,8 +79,28 @@ async function loadIds() {
   await page.waitForTimeout(350);
   await page.click('.sheet [data-sort="priceAsc"]');
   await page.waitForTimeout(450);
-  const prices = await page.$$eval('.grid .card .price', (els) => els.map((e) => +e.textContent.replace(/[^\d]/g, '')));
-  check('sorted by price asc', prices.every((v, i) => !i || prices[i - 1] <= v), prices.join(','));
+  // cards show the checked price or only a band, so compare the catalogue prices behind them
+  const prices = await page.evaluate(async () => { const { PROD } = await import(new URL('js/engine.js', location.href).href); return [...document.querySelectorAll('.grid .card > a')].map((a) => PROD.get(a.getAttribute('href').slice(4)).p); });
+  check('sorted by price asc', prices.length > 5 && prices.every((v, i) => !i || prices[i - 1] <= v), prices.slice(0, 6).join(','));
+  await go('#/shop');
+  const n0 = await page.locator('.card').count();
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight)); await page.waitForTimeout(250);
+  check('long list loads more on scroll', n0 === 24 && await page.locator('.card').count() > n0, `${n0} -> ${await page.locator('.card').count()}`);
+  await page.click('[data-vm]'); await page.waitForTimeout(150);
+  check('list view', await page.locator('.lrow').count() === 24);
+  await page.click('[data-vm]');
+  await go('#/cat?v=mood');
+  check('category browser: moods', await page.locator('.crow').count() >= 6, `${await page.locator('.crow').count()}`);
+  await page.click('.cside [data-v="shoes"]'); await page.waitForTimeout(100);
+  check('category browser switches', (await page.evaluate(() => location.hash)) === '#/cat?v=shoes' && await page.locator('.crow').count() > 5);
+  await go('#/trend');
+  check('trend cards with sources', await page.locator('.tcard').count() >= 10, `${await page.locator('.tcard').count()}`);
+  if (await page.locator('.tcard').count()) await page.click('.tcard');
+  await page.waitForTimeout(250);
+  check('trend page cites sources', await page.locator('.news a[data-ext]').count() >= 1, await text('.ghead .h1').catch(() => 'no trend page'));
+  const estPid = await page.evaluate(async () => { const { PRODUCTS } = await import(new URL('js/data.js', location.href).href); return PRODUCTS.find((p) => !p.pAt).id; });
+  await go(`#/p/${estPid}`);
+  check('unchecked price is shown only as a band', /추정 가격대/.test(await text('.pdp-price')) && !/₩/.test(await text('.pdp-price')), await text('.pdp-price'));
 
   // product page
   await go(`#/p/${P1}`);
@@ -90,7 +115,7 @@ async function loadIds() {
   await page.click('.topbar [data-wish]');
   await page.waitForTimeout(150);
   check('wish toggled on', await page.locator('.topbar [data-wish].on').count() === 1);
-  check('tab badge = 1', (await text('.tab .dot').catch(() => '')) === '1');
+  check('wish count in the top bar = 1', await wishDot() === '1');
   // write review: validation then success
   await page.click('[data-reviews] .sec-head [data-write]');
   await page.waitForTimeout(400);
@@ -130,9 +155,11 @@ async function loadIds() {
   // brands
   await go('#/brands');
   check(`brands list ${nBrands}`, await page.locator('.brow').count() === nBrands, `${await page.locator('.brow').count()}`);
-  await page.click('[data-co="it"]');
-  await page.waitForTimeout(150);
-  check('italy filter', (await page.evaluate(() => location.hash)).includes('co=it'));
+  await page.click('[data-bdim="co"]'); await page.waitForTimeout(350);
+  await page.click('.sheet [data-pick="it"]'); await page.waitForTimeout(400);
+  check('italy filter', (await page.evaluate(() => location.hash)).includes('co=it') && await page.locator('.brow').count() < nBrands);
+  await page.fill('[data-bq]', '구찌'); await page.waitForTimeout(250);
+  check('brand search', await page.locator('.brow').count() === 1);
   await page.click('[data-bsort="ko"]');
   await shot('07_brands');
   await go('#/b/hermes');
@@ -177,7 +204,7 @@ async function loadIds() {
   await go('#/p/does-not-exist');
   check('product notfound', (await text('.empty')).includes('찾는 화면이 없어요'));
   // layout overflow check on every main route
-  for (const h of ['#/', '#/shop', `#/p/${P2}`, '#/brands', '#/b/chanel', '#/t/first', '#/index', '#/wish', '#/my', '#/search', '#/info/about']) {
+  for (const h of ['#/', '#/shop', '#/cat', '#/cat?v=age', '#/trend', '#/trend?v=hot', '#/type/coat', '#/g/age/30e', '#/g/mood/quiet', '#/themes', '#/terms', '#/brands?w=1', `#/p/${P2}`, `#/p/${estPid}`, '#/brands', '#/b/chanel', '#/t/first', '#/index', '#/wish', '#/my', '#/search', '#/info/about']) {
     await go(h);
     const ov = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     check(`no horizontal overflow ${h}`, ov <= 0, `${ov}px`);
@@ -185,7 +212,7 @@ async function loadIds() {
   // reload persistence
   await page.reload();
   await page.waitForSelector('.view');
-  check('persisted wish after reload', (await text('.tab .dot').catch(() => '')) === '1');
+  check('persisted wish after reload', await wishDot() === '1');
 
   console.log(results.join('\n'));
   console.log(`\nERRORS (${errors.length}):\n${errors.join('\n')}`);

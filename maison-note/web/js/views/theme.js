@@ -21,8 +21,8 @@ ${topbar({ back: true, title: '테마', right: searchBtn() })}
     <p class="meta" style="margin-top:8px">선정 기준: ${esc(ruleText || '에디터 선정')} · 메종 노트 자체 기준</p>
   </div>
 </header>
-${items.length ? `<div class="result-meta" style="margin-top:14px"><span><b>${items.length}</b>개 아이템</span><a class="link" href="#/shop?${serializeFilter(f)}">필터로 더 좁혀보기</a></div>` : ''}
-${items.length ? grid(items) : empty('이 테마에 해당하는 아이템이 아직 없어요.')}
+${items.length ? `<div class="result-meta" style="margin-top:14px"><span><b>${items.length}</b>개 상품</span><a class="link" href="#/shop?${serializeFilter(f)}">필터로 더 좁혀보기</a></div>` : ''}
+${items.length ? grid(items) : empty('이 테마에 해당하는 상품이 아직 없어요.')}
 ${footer()}`;
   return { html, title: t.ko };
 }

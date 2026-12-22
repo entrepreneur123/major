@@ -1,66 +1,91 @@
-// Brand directory: filter by country and era, sort A–Z or ㄱ–ㅎ. State lives in the URL (?co=&er=&sort=).
+// Brand directory: search by name, filter by country, price position, owner, era and specialty,
+// shown as a list or a wall of logos. State lives in the URL (?q=&co=&ti=&gr=&er=&sp=&sort=&w=).
 import { BRANDS, PRODUCTS, TAX } from '../data.js';
-import { eraOf } from '../engine.js';
+import { eraOf, norm, label, SUB } from '../engine.js';
 import { topbar, searchBtn, empty, footer, bMark } from '../comp.js';
-import { esc, haptic } from '../ui.js';
+import { esc, haptic, openSheet, closeSheet } from '../ui.js';
 import { icon } from '../icons.js';
 
 const COUNT = new Map();
 for (const p of PRODUCTS) COUNT.set(p.b, (COUNT.get(p.b) || 0) + 1);
 const collEn = new Intl.Collator('en', { sensitivity: 'base' });
 const collKo = new Intl.Collator('ko');
-const ERA = new Set(TAX.era.map((e) => e.id));
-const CO = new Set(TAX.country.map((c) => c.id));
+// What a brand is known for, by category: from the signature types in its record.
+const SPEC = new Map(BRANDS.map((b) => [b.id, new Set((b.sig || []).map((x) => SUB.get(x.s)?.cat).filter(Boolean))]));
+const DIM = [
+  { k: 'co', label: '나라', opts: TAX.country, has: (b, v) => b.co === v },
+  { k: 'sp', label: '잘 아는 분야', opts: TAX.cat, has: (b, v) => SPEC.get(b.id).has(v) },
+  { k: 'ti', label: '가격 위치', opts: TAX.tier, has: (b, v) => b.tier === v },
+  { k: 'gr', label: '소속', opts: TAX.group, has: (b, v) => b.gr === v },
+  { k: 'er', label: '시대', opts: TAX.era, has: (b, v) => eraOf(b) === v },
+];
+const HAY = new Map(BRANDS.map((b) => [b.id, norm([b.n, b.k, ...(b.alias || [])].join(' '))]));
 
 function read(qs) {
   const sp = new URLSearchParams(qs);
-  return {
-    co: CO.has(sp.get('co')) ? sp.get('co') : '',
-    er: ERA.has(sp.get('er')) ? sp.get('er') : '',
-    sort: sp.get('sort') === 'ko' ? 'ko' : 'en',
-  };
+  const s = { q: (sp.get('q') || '').slice(0, 30), sort: sp.get('sort') === 'ko' ? 'ko' : 'en', w: sp.get('w') === '1' };
+  for (const d of DIM) s[d.k] = d.opts.some((o) => o.id === sp.get(d.k)) ? sp.get(d.k) : '';
+  return s;
 }
-const write = (s) => [s.co && `co=${s.co}`, s.er && `er=${s.er}`, s.sort === 'ko' && 'sort=ko'].filter(Boolean).join('&');
+const write = (s) => [s.q && `q=${encodeURIComponent(s.q)}`, ...DIM.map((d) => s[d.k] && `${d.k}=${s[d.k]}`), s.sort === 'ko' && 'sort=ko', s.w && 'w=1'].filter(Boolean).join('&');
+const pass = (b, s, skip) => (!s.q || HAY.get(b.id).includes(norm(s.q))) && DIM.every((d) => d.k === skip || !s[d.k] || d.has(b, s[d.k]));
+
+const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+const PLAIN = { ㄲ: 'ㄱ', ㄸ: 'ㄷ', ㅃ: 'ㅂ', ㅆ: 'ㅅ', ㅉ: 'ㅈ' };
+function initial(b, sort) {
+  if (sort === 'ko') { const c = b.k.charCodeAt(0); if (c >= 0xac00 && c <= 0xd7a3) { const x = CHO[Math.floor((c - 0xac00) / 588)]; return PLAIN[x] || x; } return 'A–Z'; }
+  const x = b.n.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').charAt(0).toUpperCase();
+  return /[A-Z]/.test(x) ? x : '#';
+}
 
 function list(s) {
-  const out = BRANDS.filter((b) => (!s.co || b.co === s.co) && (!s.er || eraOf(b) === s.er))
-    .sort((a, b) => (s.sort === 'ko' ? collKo.compare(a.k, b.k) : collEn.compare(a.n, b.n)));
+  const out = BRANDS.filter((b) => pass(b, s)).sort((a, b) => (s.sort === 'ko' ? collKo.compare(a.k, b.k) : collEn.compare(a.n, b.n)));
   if (!out.length) return empty('조건에 맞는 브랜드가 없어요.', { glyph: 'globe', action: '<button class="btn sm" data-breset>조건 지우기</button>' });
-  const coLabel = (id) => TAX.country.find((c) => c.id === id)?.label ?? '';
-  return `<div class="result-meta"><span><b>${out.length}</b>개 브랜드</span></div><div class="blist">${out.map((b) => `<a class="brow" href="#/b/${b.id}">
-    <div><div class="nm">${bMark(b, 'list')}<span class="ko">${esc(b.k)}</span></div><div class="ln">${esc(b.line)}</div></div>
-    <div class="r"><span>${esc(coLabel(b.co))}${b.y ? ` · ${b.y}` : ''}</span><span>아이템 ${COUNT.get(b.id) || 0}</span></div></a>`).join('')}</div>`;
+  const meta = `<div class="result-meta"><span><b>${out.length}</b>개 브랜드</span><div class="sortline in"><button data-bsort="en" class="${s.sort === 'en' ? 'on' : ''}" aria-pressed="${s.sort === 'en'}">A–Z</button><button data-bsort="ko" class="${s.sort === 'ko' ? 'on' : ''}" aria-pressed="${s.sort === 'ko'}">ㄱ–ㅎ</button><button class="vmi" data-bw aria-label="${s.w ? '목록으로 보기' : '로고로 보기'}">${icon(s.w ? 'list' : 'grid')}</button></div></div>`;
+  if (s.w) return `${meta}<div class="wall big pad">${out.map((b) => `<a href="#/b/${b.id}" aria-label="${esc(b.n)}"><span>${bMark(b, 'wall')}</span><small>${esc(b.k)}</small></a>`).join('')}</div>`;
+  let prev = '';
+  const rows = out.map((b) => {
+    const i = initial(b, s.sort); const head = i !== prev ? `<div class="alpha" id="al-${esc(i)}">${esc(i)}</div>` : ''; prev = i;
+    const sig = (b.sig || []).slice(0, 3).map((x) => x.t).join(', ');
+    return `${head}<a class="brow" href="#/b/${b.id}">
+    <div><div class="nm">${bMark(b, 'list')}<span class="ko">${esc(b.k)}</span></div><div class="ln">${esc(sig || b.line)}</div></div>
+    <div class="r"><span>${esc(label('country', b.co))}${b.y ? ` · ${b.y}` : ''}</span><span>상품 ${COUNT.get(b.id) || 0}</span></div></a>`;
+  }).join('');
+  const letters = [...new Set(out.map((b) => initial(b, s.sort)))];
+  return `${meta}${letters.length > 6 ? `<nav class="alphas" aria-label="첫 글자로 이동">${letters.map((l) => `<button data-al="${esc(l)}">${esc(l)}</button>`).join('')}</nav>` : ''}<div class="blist">${rows}</div>`;
 }
 
-function controls(s) {
-  const nCo = (id) => BRANDS.filter((b) => b.co === id && (!s.er || eraOf(b) === s.er)).length;
-  const nEr = (id) => BRANDS.filter((b) => eraOf(b) === id && (!s.co || b.co === s.co)).length;
-  return `
-<div class="seg" role="tablist" aria-label="나라">${[['', '전체'], ...TAX.country.map((c) => [c.id, c.label])].filter(([id]) => !id || nCo(id) || s.co === id)
-    .map(([id, l]) => `<button role="tab" data-co="${id}" class="${s.co === id ? 'on' : ''}" aria-selected="${s.co === id}">${l}${id ? `<span class="n">${nCo(id)}</span>` : ''}</button>`).join('')}</div>
-<div class="chips" style="padding:14px var(--gutter) 2px" aria-label="브랜드 시대">${TAX.era.map((e) => {
-    const on = s.er === e.id; const n = nEr(e.id); const dis = !on && !n;
-    return `<button class="chip ${on ? 'on' : ''} ${dis ? 'dis' : ''}" data-er="${e.id}" aria-pressed="${on}" aria-label="${esc(`${e.label}, ${e.hint}`)}" ${dis ? 'disabled' : ''}>${esc(e.label)} <span class="n">${n}</span></button>`;
-  }).join('')}</div>
-<div class="sortline"><button data-bsort="en" class="${s.sort === 'en' ? 'on' : ''}" aria-pressed="${s.sort === 'en'}">A–Z</button><button data-bsort="ko" class="${s.sort === 'ko' ? 'on' : ''}" aria-pressed="${s.sort === 'ko'}">ㄱ–ㅎ</button></div>`;
-}
+const controls = (s) => `<div class="quick bq">${DIM.map((d) => `<button class="${s[d.k] ? 'on' : ''}" data-bdim="${d.k}">${esc(s[d.k] ? d.opts.find((o) => o.id === s[d.k]).label : d.label)}${icon('down')}</button>`).join('')}${DIM.some((d) => s[d.k]) || s.q ? '<button class="plain" data-breset>초기화</button>' : ''}</div>`;
 
 export default function brands(ctx) {
   let s = read(ctx.qs);
-  const html = `${topbar({ title: '브랜드', right: searchBtn() })}<div data-ctl>${controls(s)}</div><div data-res>${list(s)}</div>
-    <p class="meta" style="padding:20px var(--gutter) 0;margin:0">나라는 현재 본사 기준이에요. 시대는 설립 연도 기준으로 ${TAX.era.map((e) => `${esc(e.label)}(${esc(e.hint)})`).join(', ')}로 나눠요.</p>${footer()}`;
+  const html = `${topbar({ title: '브랜드', right: searchBtn() })}
+    <div class="bfind"><div class="sbox">${icon('search')}<input type="search" value="${esc(s.q)}" placeholder="${BRANDS.length}개 브랜드에서 찾기" aria-label="브랜드 이름" maxlength="30" autocomplete="off" spellcheck="false" data-bq></div></div>
+    <div data-ctl>${controls(s)}</div><div class="bres" data-res>${list(s)}</div>
+    <p class="meta" style="padding:20px var(--gutter) 0;margin:0">나라는 현재 본사, 시대는 설립 연도 기준이에요. 가격 위치는 메종 노트가 나눈 구분이고 공식 등급이 아니에요. 소속은 2026년 12월에 확인했어요.</p>${footer()}`;
   const mount = (root) => {
     const ctl = root.querySelector('[data-ctl]');
     const res = root.querySelector('[data-res]');
-    const update = (n) => { s = n; ctx.setQuery(write(s)); ctl.innerHTML = controls(s); res.innerHTML = list(s); haptic('tick'); };
+    const inp = root.querySelector('[data-bq]');
+    const update = (n) => { const x = ctl.firstElementChild?.scrollLeft || 0; s = n; ctx.setQuery(write(s)); ctl.innerHTML = controls(s); ctl.firstElementChild.scrollLeft = x; res.innerHTML = list(s); };
+    let timer;
+    inp.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => update({ ...s, q: inp.value.trim() }), 120); });
+    const openDim = (k) => {
+      const d = DIM.find((x) => x.k === k);
+      const opts = d.opts.map((o) => ({ o, n: BRANDS.filter((b) => pass(b, s, k) && d.has(b, o.id)).length })).filter((x) => x.n || s[k] === x.o.id);
+      const sh = openSheet({ title: d.label, body: `<button class="list-opt ${s[k] ? '' : 'on'}" data-pick="">전체</button>${opts.map(({ o, n }) => `<button class="list-opt ${s[k] === o.id ? 'on' : ''}" data-pick="${o.id}" aria-pressed="${s[k] === o.id}"><span>${esc(o.label)}${o.hint ? ` <small class="meta">${esc(o.hint)}</small>` : ''}</span><span class="n">${n}</span></button>`).join('')}` });
+      sh.sheet.addEventListener('click', (e) => { const b = e.target.closest('[data-pick]'); if (!b) return; update({ ...s, [k]: b.dataset.pick }); haptic('tick'); closeSheet(sh); });
+    };
     const onClick = (e) => {
-      const co = e.target.closest('[data-co]'); if (co) { update({ ...s, co: co.dataset.co }); return; }
-      const er = e.target.closest('[data-er]'); if (er && !er.disabled) { update({ ...s, er: s.er === er.dataset.er ? '' : er.dataset.er }); return; }
-      const so = e.target.closest('[data-bsort]'); if (so) { update({ ...s, sort: so.dataset.bsort }); return; }
-      if (e.target.closest('[data-breset]')) update({ co: '', er: '', sort: s.sort });
+      const d = e.target.closest('[data-bdim]'); if (d) { openDim(d.dataset.bdim); return; }
+      const so = e.target.closest('[data-bsort]'); if (so) { update({ ...s, sort: so.dataset.bsort }); haptic('tick'); return; }
+      if (e.target.closest('[data-bw]')) { update({ ...s, w: !s.w }); haptic('tick'); return; }
+      const al = e.target.closest('[data-al]');
+      if (al) { const el = root.querySelector(`#al-${CSS.escape(al.dataset.al)}`); if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 60, behavior: 'smooth' }); return; }
+      if (e.target.closest('[data-breset]')) { inp.value = ''; update({ ...s, q: '', co: '', sp: '', ti: '', gr: '', er: '' }); }
     };
     root.addEventListener('click', onClick);
-    return () => root.removeEventListener('click', onClick);
+    return () => { clearTimeout(timer); root.removeEventListener('click', onClick); };
   };
   return { html, mount, title: '브랜드' };
 }

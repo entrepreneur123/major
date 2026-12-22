@@ -51,7 +51,7 @@ export function reviewsHTML(p, mode = 'best') {
   const sum = visibleSummary(p.id);
   const head = `<div class="sec-head"><h2 class="h2">품평 <span class="meta" style="font-size:15px">${sum ? sum.n : 0}</span></h2><button class="more" data-write>품평 쓰기 ${icon('edit')}</button></div>`;
   if (!list.length) {
-    return `${head}<div class="empty" style="border-top:1px solid var(--ink)">${icon('edit', 'glyph')}<div>아직 품평이 없어요.<br>이 아이템의 첫 품평을 남겨 주세요.</div><button class="btn sm" data-write>품평 쓰기</button></div>`;
+    return `${head}<div class="empty" style="border-top:1px solid var(--ink)">${icon('edit', 'glyph')}<div>아직 품평이 없어요.<br>이 상품의 첫 품평을 남겨 주세요.</div><button class="btn sm" data-write>품평 쓰기</button></div>`;
   }
   const shown = sorted(list, mode);
   const summary = sum ? `<div class="rv-summary"><div class="rv-score"><div class="big">${sum.r.toFixed(1)}</div>${stars(sum.r)}<div class="cnt">품평 ${sum.n}개</div></div>
@@ -116,7 +116,7 @@ function openWrite(p, done) {
   const b = BRAND.get(p.b);
   const body = `
     <div class="rv-target">${pImg(p, '', { sizes: '52px' })}<div><div class="b">${bMark(b, 'row')}</div><div class="n">${esc(p.k)}</div></div></div>
-    <div class="form-row"><div class="k">이 아이템을</div><div class="toggle" role="radiogroup" aria-label="보유 여부">
+    <div class="form-row"><div class="k">이 상품을</div><div class="toggle" role="radiogroup" aria-label="보유 여부">
       <button role="radio" data-own="own">갖고 있어요</button><button role="radio" data-own="want">관심 있어요</button></div></div>
     <div class="form-row"><div class="k">총점<span class="counter" data-rlabel></span></div>
       <div class="rate" role="radiogroup" aria-label="총점">${[1, 2, 3, 4, 5].map((i) => `<button role="radio" data-r="${i}" aria-label="${i}점">${icon('star')}</button>`).join('')}</div><div class="rate-cap" data-rcap></div></div>
