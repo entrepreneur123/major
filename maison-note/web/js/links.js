@@ -18,15 +18,18 @@ const SHOPS = {
   'end.com': 'END.', 'endclothing.com': 'END.', 'ssg.com': 'SSG닷컴', 'lotteon.com': '롯데온', 'thehyundai.com': '더현대닷컴', 'hmall.com': '현대H몰', 'wconcept.co.kr': 'W컨셉', '29cm.co.kr': '29CM',
   'luisaviaroma.com': '루이자비아로마', 'matchesfashion.com': '매치스', 'brownsfashion.com': '브라운스', 'huckberry.com': 'Huckberry', 'galerieslafayette.com': '갤러리 라파예트',
   'harveynichols.com': '하비 니콜스', 'italist.com': 'italist', 'overthemoon.com': 'Over The Moon', 'bonadea.com': 'Bonadea', 'kenroindustries.com': 'Kenro Industries', 'pens.it': 'Pens.it', 'bertramsinkwell.com': "Bertram's Inkwell",
-  'bloomingdales.ae': '블루밍데일스', '2modern.com': '2Modern', 'inspyerlighting.co.uk': 'Inspyer Lighting', 'sideshow.com': 'Sideshow', 'johnlewis.com': '존 루이스', 'zalando.co.uk': '잘란도', 'wardow.com': 'Wardow', 'seikoboutique.co.kr': '세이코 부티크', 'careofcarl.com': 'Care of Carl', 'doublemonk.com': 'Double Monk', 'eurooptica.com': 'EuroOptica', 'fashioneyewear.com': 'Fashion Eyewear',
+  'bloomingdales.ae': '블루밍데일스', '2modern.com': '2Modern', 'inspyerlighting.co.uk': 'Inspyer Lighting', 'sideshow.com': 'Sideshow', 'johnlewis.com': '존 루이스', 'zalando.co.uk': '잘란도', 'wardow.com': 'Wardow', 'seikoboutique.co.kr': '세이코 부티크', 'careofcarl.com': 'Care of Carl', 'doublemonk.com': 'Double Monk', 'eurooptica.com': 'EuroOptica', 'fashioneyewear.com': 'Fashion Eyewear', 'josephstores.com': 'josephstores.com',
 };
 // Pages read to check facts (press, reference works, watch media, auction archives). Not places to buy.
 const READS = {
   'wikipedia.org': '위키백과', 'monochrome-watches.com': '모노크롬 워치스', 'thejewelleryeditor.com': '더 주얼리 에디터', 'pursebop.com': 'PurseBop', 'purseblog.com': 'PurseBlog', 'watchonista.com': '워치오니스타',
   'gphg.org': '제네바 시계 그랑프리(GPHG)', 'newsis.com': '뉴시스', 'gqkorea.co.kr': 'GQ 코리아', 'lvmh.com': 'LVMH 그룹', 'sothebys.com': '소더비', 'biz.sbs.co.kr': 'SBS Biz', 'whowhatwear.com': 'Who What Wear',
   'marieclaire.co.uk': '마리끌레르 영국', 'marieclaire.com': '마리끌레르', 'manofmany.com': 'Man of Many', 'openers.jp': 'OPENERS', 'vogue.com': '보그', 'vogue.co.kr': '보그 코리아', 'wwd.com': 'WWD', 'fashionunited.com': '패션유나이티드',
-  'hodinkee.com': '호딩키', 'chrono24.com': '크로노24', 'metmuseum.org': '메트로폴리탄 미술관', 'hypebeast.com': '하입비스트', 'yna.co.kr': '연합뉴스', 'fnnews.com': '파이낸셜뉴스', 'mk.co.kr': '매일경제', 'chosun.com': '조선일보', 'joongang.co.kr': '중앙일보', 'elle.co.kr': '엘르 코리아', 'harpersbazaar.co.kr': '하퍼스 바자 코리아', 'fortunekorea.co.kr': '포춘코리아', 'biz.heraldcorp.com': '헤럴드경제', 'heraldk.com': '헤럴드경제 미주판', 'dazeddigital.com': '데이즈드', 'marieclairekorea.com': '마리끌레르 코리아', 'mattressclarity.com': 'Mattress Clarity', 'ablogtowatch.com': 'aBlogtoWatch', 'hankyung.com': '한국경제',
+  'hodinkee.com': '호딩키', 'chrono24.com': '크로노24', 'metmuseum.org': '메트로폴리탄 미술관', 'hypebeast.com': '하입비스트', 'yna.co.kr': '연합뉴스', 'fnnews.com': '파이낸셜뉴스', 'mk.co.kr': '매일경제', 'chosun.com': '조선일보', 'joongang.co.kr': '중앙일보', 'elle.co.kr': '엘르 코리아', 'harpersbazaar.co.kr': '하퍼스 바자 코리아', 'fortunekorea.co.kr': '포춘코리아', 'biz.heraldcorp.com': '헤럴드경제', 'heraldk.com': '헤럴드경제 미주판', 'dazeddigital.com': '데이즈드', 'marieclairekorea.com': '마리끌레르 코리아', 'mattressclarity.com': 'Mattress Clarity', 'ablogtowatch.com': 'aBlogtoWatch', 'hankyung.com': '한국경제', 'nicekicks.com': 'Nice Kicks', 'inspostyle.com': 'inspostyle.com', 'theglamandglitter.com': 'The Glam and Glitter',
 };
+// Pages used to check facts that we do not link to: resale and rental shops, and sellers we could not identify.
+const NOLINK = ['fashionphile.com', 'bagborroworsteal.com', 'hautesecretshoppers.com', 'naiseshopper.com', 'mayfeyr.com'];
+export const noLink = (p) => NOLINK.some((d) => under(host(p.src || ''), d));
 // Official sites whose address does not contain the brand's id.
 const OWN = { 'saint-laurent': ['ysl.com', 'yslbeauty.com', 'yslbeautyus.com'], mfk: ['franciskurkdjian.com'], 'emporio-armani': ['armani.com'], 'giorgio-armani': ['armani.com', 'armanibeauty.com', 'giorgioarmanibeauty-usa.com'], 'a-lange-sohne': ['alange-soehne.com'], 'van-cleef': ['vancleefarpels.com'], 'comme-des-garcons': ['comme-des-garcons-parfum.com'] };
 
@@ -59,7 +62,7 @@ export function itemLinks(p, b) {
   if (own) out.push({ kind: 'official', t: '공식 상품 페이지', d: `${b.k} 공식 사이트에서 사진, 색상, 재고 보기`, url: p.src });
   if (b.web) out.push({ kind: 'home', t: `${b.k} 공식 홈페이지`, d: own ? '매장 찾기와 다른 상품' : '정가와 재고는 여기서 확인해 주세요', url: /^https:\/\/[^/]+$/.test(b.web) ? `${b.web}/` : b.web });
   if (!own && b.web) out.push({ kind: 'find', t: '공식 사이트에서 이 상품 찾기', d: `구글에서 ${host(b.web)} 안만 검색해요`, url: `https://www.google.com/search?q=${encodeURIComponent(`site:${host(b.web)} ${p.n}`)}` });
-  if (p.src && !own) {
+  if (p.src && !own && !noLink(p)) {
     const shop = pick(SHOPS, h);
     if (isOfficial(p.src, b)) return out.length ? out : [{ kind: 'home', t: `${b.k} 공식 홈페이지`, d: '정가와 재고는 여기서 확인해 주세요', url: p.src }];
     if (shop) out.push({ kind: 'shop', t: `${shop}에서 보기`, d: `판매처 페이지 · ${h}`, url: p.src, aff: AFFILIATE.has(h) });
@@ -72,4 +75,4 @@ const UNREAD = ['louisvuitton.com', 'dior.com', 'chanel.com', 'celine.com', 'ysl
 /** Could the source page not be opened when the item was written? (A checked price means it was.) */
 export const unread = (p) => !p.pAt && UNREAD.some((d) => under(host(p.src || ''), d));
 /** Hosts of item sources that are in none of the lists (used by the tests to keep the lists complete). */
-export const unknownHost = (p, b) => { const h = host(p.src || ''); return h && !isOfficial(p.src, b) && !pick(SHOPS, h) && !pick(READS, h) ? h : ''; };
+export const unknownHost = (p, b) => { const h = host(p.src || ''); return h && !noLink(p) && !isOfficial(p.src, b) && !pick(SHOPS, h) && !pick(READS, h) ? h : ''; };

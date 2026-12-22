@@ -32,6 +32,10 @@ PNG_MAX_H = 256
 #   wm_src: other dl folder holding the wordmark-only file
 #   wm_bands: (start, stop) slice of horizontal ink bands for a PNG wordmark variant
 #   main_bands: the same for the main file (drops a tagline that is not part of the brand name)
+#   main_box / wm_box: [x0, y0, x1, y1] as fractions of the source canvas; only that part is shown
+#                      (same numbers work for an SVG and for its PNG rendering)
+#   main_erase / wm_erase: list of such boxes; whatever has its centre (SVG shapes) or lies (PNG
+#                      pixels) inside one of them is removed, e.g. a small line set under an arched name
 #   ink: '#rrggbb' for a one-colour raster on an opaque white ground: becomes that colour with alpha
 L = [
     ('hermes', 'Hermès', 'hermes', {'notes': 'Wordmark only (HERMÈS, used since the 1930s). The carriage (Duc attelé) emblem is not available under PD/CC0: en.wikipedia "Hermès.svg" is a local non-free file; Commons "Hermes Logo.png" (2026 upload, claimed CC0 by a third party, raster) was not used because the licence claim for the drawn emblem is doubtful.'}),
@@ -210,7 +214,7 @@ def effective_viewbox(root):
         root.attrib.pop(a, None)
 
 
-def build_svg(entry_id, src_svg, keep, dst_name):
+def build_svg(entry_id, src_svg, keep, dst_name, box=None, erase=None):
     """Returns (pre-file path, removed count)."""
     root = etree.parse(src_svg, etree.XMLParser(resolve_entities=False, no_network=True)).getroot()
     removed = 0
@@ -224,6 +228,31 @@ def build_svg(entry_id, src_svg, keep, dst_name):
             if not (keep[0] <= cy <= keep[1]):
                 el.getparent().remove(el)
                 removed += 1
+    if erase:
+        x, y, w, h = [float(v) for v in re.split(r'[\s,]+', root.get('viewBox').strip())]
+        els = shape_elems(root)
+        shp = SRC_MEASURE[src_svg]['shapes']
+        assert len(els) == len(shp), (entry_id, len(els), len(shp))
+        for el, s in zip(els, shp):
+            cx, cy = (s['x'] + s['w'] / 2 - x) / w, (s['y'] + s['h'] / 2 - y) / h
+            if any(e[0] <= cx <= e[2] and e[1] <= cy <= e[3] for e in erase):
+                el.getparent().remove(el)
+                removed += 1
+        if not removed:
+            raise SystemExit('%s: nothing erased (letters are one path?)' % entry_id)
+    if box:  # drop shapes fully outside the box, then narrow the viewBox to it
+        x, y, w, h = [float(v) for v in re.split(r'[\s,]+', root.get('viewBox').strip())]
+        bx, by, bX, bY = x + box[0] * w, y + box[1] * h, x + box[2] * w, y + box[3] * h
+        els = shape_elems(root)
+        shp = SRC_MEASURE[src_svg]['shapes']
+        assert len(els) == len(shp), (entry_id, len(els), len(shp))
+        for el, s in zip(els, shp):
+            if s['x'] >= bX or s['y'] >= bY or s['x'] + s['w'] <= bx or s['y'] + s['h'] <= by:
+                el.getparent().remove(el)
+                removed += 1
+        root.set('viewBox', '%g %g %g %g' % (bx, by, bX - bx, bY - by))
+        for a in ('width', 'height', 'preserveAspectRatio'):
+            root.attrib.pop(a, None)
     pre = os.path.join(WORK, dst_name + '.pre.svg')
     open(pre, 'w').write(etree.tostring(root, encoding='unicode'))
     return pre, removed
@@ -310,8 +339,14 @@ def raster(dl, folder):
     raise SystemExit('no image in %s' % folder)
 
 
-def finalize_png(src, dst, band_slice=None, ink=None):
+def finalize_png(src, dst, band_slice=None, ink=None, box=None, erase=None):
     im, note = png_rgba(src, ink)
+    for e in erase or []:
+        W, H = im.size
+        im.paste((255, 255, 255, 0), (round(e[0] * W), round(e[1] * H), round(e[2] * W), round(e[3] * H)))
+    if box:
+        W, H = im.size
+        im = im.crop((round(box[0] * W), round(box[1] * H), round(box[2] * W), round(box[3] * H)))
     mask = ink_mask(im)
     if band_slice:
         bs = bands(mask)
@@ -390,23 +425,25 @@ def main():
             f = folder
             keep = o.get('main_keep') if var == 'main' else o.get('wm_keep')
             bsl = o.get('wm_bands') if var == 'wm' else o.get('main_bands')
+            box = o.get('main_box') if var == 'main' else o.get('wm_box')
+            erase = o.get('main_erase') if var == 'main' else o.get('wm_erase')
             if var == 'wm':
                 if 'wm_src' in o:
                     f = o['wm_src']
-                elif not keep and not bsl:
+                elif not keep and not bsl and not box and not erase:
                     continue
             stem = eid + ('-wm' if var == 'wm' else '')
             if f in san:
-                jobs.append((eid, var, 'svg', san[f][0], keep, stem, f))
+                jobs.append((eid, var, 'svg', san[f][0], keep, stem, f, box, erase))
             else:
-                jobs.append((eid, var, 'png', raster(dl, f), bsl, stem, f))
+                jobs.append((eid, var, 'png', raster(dl, f), bsl, stem, f, box, erase))
     pres = {}
     for j in jobs:
         if j[2] == 'svg':
-            pres[j[5]] = build_svg(j[0], j[3], j[4], j[5])
+            pres[j[5]] = build_svg(j[0], j[3], j[4], j[5], j[7], j[8])
     mm = measure([p[0] for p in pres.values()], 'pre')
     results = {}
-    for eid, var, kind, src, sel, stem, folder in jobs:
+    for eid, var, kind, src, sel, stem, folder, box, erase in jobs:
         for ext in ('svg', 'png'):  # remove stale output of the other format
             p = os.path.join(OUT, stem + '.' + ext)
             if os.path.exists(p) and ext != kind:
@@ -418,7 +455,7 @@ def main():
             r['removed_shapes'] = removed
             r['sanitize'] = san[folder][1]
         else:
-            r = finalize_png(src, dst, sel, dict((e[0], e[3]) for e in L)[eid].get('ink'))
+            r = finalize_png(src, dst, sel, dict((e[0], e[3]) for e in L)[eid].get('ink'), box, erase)
         r.update(kind=kind, file=os.path.relpath(dst, os.path.join(ROOT, 'web')), folder=folder)
         results[(eid, var)] = r
         print('%-24s %-4s %-3s aspect=%-7s colors=%s %s' % (stem, var, kind, r['aspect'], r['colors'], r.get('note', '') or ''))

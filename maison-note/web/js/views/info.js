@@ -100,6 +100,8 @@ const PAGES = {
 
 const LICENSES = [
   ['Pretendard', 'Copyright (c) 2021 Kil Hyung-jin, with Reserved Font Name Pretendard.', 'assets/fonts/OFL-Pretendard.txt'],
+  ['Hahmlet', 'Copyright 2020 The Hahmlet Project Authors (https://github.com/hyper-type/hahmlet)', 'assets/fonts/OFL-Hahmlet.txt'],
+  ['Bodoni Moda', 'Copyright 2020 The Bodoni Moda Project Authors (https://github.com/indestructible-type/Bodoni)', 'assets/fonts/OFL-BodoniModa.txt'],
 ];
 
 export default function info(ctx) {

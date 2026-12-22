@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks that every character the app's own text uses exists in the bundled Pretendard subset.
+"""Checks that every character the app's own text uses exists in the bundled subsets: Pretendard (body) and Hahmlet (titles).
 
   python3 -I maison-note/tools/test/glyphs.py
 
@@ -35,6 +35,12 @@ hard = {ch: fs for ch, fs in missing.items() if fs != {'js/media.js'}}
 for ch, fs in sorted(missing.items()):
     kind = 'warn' if ch not in hard else 'MISSING'
     print(f'{kind} U+{ord(ch):04X} {ch!r} in {", ".join(sorted(fs))}')
+# titles: Hahmlet has fewer symbols, but a Hangul syllable or an accented letter must never fall back to another face
+title = set.intersection(*(set(TTFont(str(f)).getBestCmap()) for f in (ROOT / 'assets/fonts').glob('Hahmlet-*.woff2')))
+fall = {ch: fs for ch, fs in used.items() if ord(ch) not in title and (0xAC00 <= ord(ch) <= 0xD7A3 or 0xC0 <= ord(ch) <= 0x17F) and fs != {'js/media.js'}}
+for ch, fs in sorted(fall.items()):
+    print(f'MISSING in titles U+{ord(ch):04X} {ch!r} in {", ".join(sorted(fs))}')
+hard.update({'title ' + ch: fs for ch, fs in fall.items()})
 print(f'{len(used)} non-ASCII characters used, {len(hard)} missing from the font subset'
       f' ({len(missing) - len(hard)} only in photo credits)')
 sys.exit(1 if hard else 0)

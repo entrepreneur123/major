@@ -17,7 +17,7 @@ export default function wish(ctx) {
     const total = sure.reduce((s, p) => s + p.p, 0);
     if (sort === 'priceAsc') list = list.slice().sort((a, b) => (a.np || 0) - (b.np || 0) || a.p - b.p);
     if (sort === 'priceDesc') list = list.slice().sort((a, b) => (a.np || 0) - (b.np || 0) || b.p - a.p);
-    return `<div class="wsum"><div><span class="meta">담은 상품</span><b>${list.length}개</b></div><div><span class="meta">확인된 정가 합계 (${sure.length}개)</span><b>${sure.length ? won(total) : '–'}</b></div></div>${sure.length < list.length ? `<p class="cnote pad">정가를 확인하지 못한 ${list.length - sure.length}개는 합계에서 뺐어요.</p>` : ''}
+    return `<header class="ghead wsum"><h2 class="h1">${sure.length ? won(total) : `${list.length}개`}</h2><p>${sure.length ? `담은 ${list.length}개 중 정가를 확인한 ${sure.length}개의 합계예요.` : '정가를 확인한 상품이 아직 없어요.'}</p></header>
       <div class="sortline">${SORTS.map(([id, l]) => `<button data-ws="${id}" class="${sort === id ? 'on' : ''}" aria-pressed="${sort === id}">${esc(l)}</button>`).join('')}</div>
       ${grid(list)}`;
   };

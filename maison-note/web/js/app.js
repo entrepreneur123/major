@@ -49,7 +49,7 @@ const ROUTES = [
   [/^\/search$/, null, search],
   [/^\/info\/([a-z-]+)$/, null, info],
 ];
-const TABS = [['home', '홈', '#/', 'home'], ['cat', '카테고리', '#/cat', 'shop'], ['trend', '트렌드', '#/trend', 'trend'], ['brands', '브랜드', '#/brands', 'brands'], ['my', '마이', '#/my', 'user']];
+const TABS = [['home', '홈', '#/'], ['cat', '카테고리', '#/cat'], ['trend', '트렌드', '#/trend'], ['brands', '브랜드', '#/brands'], ['my', '마이', '#/my']];
 
 const viewEl = document.getElementById('view');
 const tabEl = document.getElementById('tabbar');
@@ -74,8 +74,7 @@ const parseHash = () => {
 const weekKey = () => { const w = weekOf(new Date()); return `${w.y}-${w.w}`; };
 
 function renderTabs() {
-  tabEl.innerHTML = TABS.map(([id, labelText, href, ic]) => `<a class="tab ${tab === id ? 'on' : ''}" href="${href}" data-tab="${id}" ${tab === id ? 'aria-current="page"' : ''}>
-    ${icon(ic)}<span>${labelText}</span></a>`).join('');
+  tabEl.innerHTML = TABS.map(([id, labelText, href]) => `<a class="tab ${tab === id ? 'on' : ''}" href="${href}" data-tab="${id}" ${tab === id ? 'aria-current="page"' : ''}>${labelText}</a>`).join('');
 }
 /** Wish count in the top bar of the current screen. */
 function renderWishCount() {
@@ -111,6 +110,11 @@ function render() {
   viewEl.innerHTML = `<div class="view">${out.html}</div>`;
   document.title = out.title ? `${out.title} · MAISON NOTE` : 'MAISON NOTE';
   try { cleanup = out.mount ? out.mount(viewEl.firstElementChild, ctx) || null : null; } catch (e) { console.error(e); }
+  // The chosen word of a sideways row must be on screen, wherever it stands in the row.
+  viewEl.querySelectorAll('.subtabs, .chips, .seg').forEach((row) => {
+    const on = row.scrollWidth > row.clientWidth && row.querySelector('.on');
+    if (on) { const r = row.getBoundingClientRect(); const o = on.getBoundingClientRect(); if (o.right > r.right || o.left < r.left) row.scrollLeft += o.left - r.left - (r.width - o.width) / 2; }
+  });
   renderTabs();
   renderedWeek = weekKey();
   const y = freshNav ? 0 : scrolls.get(location.hash) || 0;

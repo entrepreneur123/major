@@ -5,11 +5,12 @@ const { chromium } = require('playwright');
 const BASE = process.argv[2] || 'http://127.0.0.1:8765/web/index.html';
 (async () => {
   const browser = await chromium.launch();
+  const errors = []; const PARTS = 2; // the screens are shared out over two pages that run side by side
+  const parts = await Promise.all(Array.from({ length: PARTS }, async (_, part) => {
   const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
-  const errors = [];
   page.on('pageerror', (e) => errors.push(`pageerror ${e.message}`));
   await page.goto(BASE); await page.waitForSelector('.view');
-  const r = await page.evaluate(async () => {
+  return page.evaluate(async ([part, PARTS]) => {
     const at = (p) => new URL(p, location.href).href;
     const load = async (p) => import(at(`js/${p}.js`));
     const [D, E, ED, S] = await Promise.all(['data', 'engine', 'editorial', 'store'].map(load));
@@ -33,10 +34,11 @@ const BASE = process.argv[2] || 'http://127.0.0.1:8765/web/index.html';
     for (const t of ED.TREND.trends) add(`/trend/${t.id}`, T.trend, [t.id]);
     for (const x of [...(ED.GUIDES.firsts || []), ...(ED.GUIDES.care || [])]) add(`/howto/${x.id}`, L.howto, [x.id]);
     for (const x of ['about', 'price', 'index', 'trend', 'guide', 'credits', 'licenses', 'grade', 'links', 'ads']) add(`/info/${x}`, V.info, [x]);
-    const known = new Set(jobs.map((j) => j.h)); known.add('/shop'); known.add('/cat');
+    const seenQ = new Map(); const known = new Set(jobs.map((j) => j.h)); known.add('/shop'); known.add('/cat');
     const bad = []; const imgs = new Set(); let slow = ['', 0]; let total = 0;
     const say = (h, m) => { if (bad.length < 400) bad.push(`#${h}: ${m}`); };
-    // Links: every source host is a known shop, a known reading page or the brand's own site; each row has its own address.
+    // Links (checked once, in the first part): every source host is a known shop, a known reading page or the brand's own site; each row has its own address.
+    if (part === 0) {
     for (const p of D.PRODUCTS) {
       const b = E.BRAND.get(p.b); const h = K.unknownHost(p, b); if (h) say(`/p/${p.id}`, `source host not named in links.js: ${h}`);
       const l = K.itemLinks(p, b); if (!l.length) say(`/p/${p.id}`, 'no outside link at all'); if (new Set(l.map((x) => x.url)).size !== l.length) say(`/p/${p.id}`, 'two link rows with one address');
@@ -48,7 +50,9 @@ const BASE = process.argv[2] || 'http://127.0.0.1:8765/web/index.html';
     }
     for (const p of D.PRODUCTS) if (p.np && E.gradeOf(p)) say(`/p/${p.id}`, 'grade without a price');
     for (const b of D.BRANDS) if (b.sig?.length && !E.STRONG.get(b.id)?.[0]) say(`/b/${b.id}`, 'known for something but no strongest field');
-    for (const j of jobs) {
+    }
+    const mine = jobs.filter((_, i) => i % PARTS === part);
+    for (const j of mine) {
       const t0 = performance.now(); let html = '';
       try { html = j.fn({ params: j.params, qs: j.qs, query: new URLSearchParams(j.qs), setQuery() {} }).html; } catch (e) { say(j.h, `throws ${e.message}`); continue; }
       const dt = performance.now() - t0; total += dt; if (dt > slow[1]) slow = [j.h, Math.round(dt)];
@@ -60,7 +64,7 @@ const BASE = process.argv[2] || 'http://127.0.0.1:8765/web/index.html';
         if (href.startsWith('#/')) {
           const [path, q] = href.slice(1).split('?');
           if (!known.has(path)) say(j.h, `dead link ${href}`);
-          else if (path === '/shop' && q !== undefined) { const f = E.parseFilter(q); if (!E.serializeFilter(f)) say(j.h, `filter link does nothing ${href}`); else if (!j.h.startsWith('/shop') && !E.facets(f).total) say(j.h, `link to an empty list ${href}`); }
+          else if (path === '/shop' && q !== undefined) { if (!seenQ.has(q)) { const f = E.parseFilter(q); seenQ.set(q, !E.serializeFilter(f) ? 'none' : E.facets(f).total); } const n = seenQ.get(q); if (n === 'none') say(j.h, `filter link does nothing ${href}`); else if (!j.h.startsWith('/shop') && !n) say(j.h, `link to an empty list ${href}`); }
         } else if (!/^https:\/\/[^\s"<>]+$/.test(href)) say(j.h, `bad link "${href}"`);
         else if (!a.hasAttribute('data-ext')) say(j.h, `external link without data-ext ${href}`);
       }
@@ -68,9 +72,11 @@ const BASE = process.argv[2] || 'http://127.0.0.1:8765/web/index.html';
     }
     const list = [...imgs]; let missing = 0;
     await Promise.all(Array.from({ length: 12 }, async () => { while (list.length) { const s = list.pop(); const x = await fetch(at(s), { method: 'HEAD' }); if (!x.ok) { missing++; say('img', `missing file ${s}`); } } }));
-    return { screens: jobs.length, products: D.PRODUCTS.length, brands: D.BRANDS.length, images: imgs.size, missing, avg: +(total / jobs.length).toFixed(2), slow, bad, usage: S.usage() };
-  });
-  console.log(`${r.screens} screens rendered (${r.products} products, ${r.brands} brands), ${r.images} image files, average ${r.avg} ms, slowest ${r.slow.join(' ')} ms`);
+    return { screens: jobs.length, products: D.PRODUCTS.length, brands: D.BRANDS.length, images: imgs.size, missing, total, slow, bad };
+  }, [part, PARTS]);
+  }));
+  const r = { ...parts[0], bad: parts.flatMap((x) => x.bad), images: Math.max(...parts.map((x) => x.images)), avg: (parts.reduce((n, x) => n + x.total, 0) / parts[0].screens).toFixed(2), slow: parts.map((x) => x.slow).sort((a, b) => b[1] - a[1])[0] };
+  console.log(`${r.screens} screens rendered (${r.products} products, ${r.brands} brands), up to ${r.images} image files a part, average ${r.avg} ms, slowest ${r.slow.join(' ')} ms`);
   const seen = {}; for (const b of r.bad) { const k = b.replace(/^#\S+: /, '').slice(0, 40); (seen[k] ||= []).push(b); }
   for (const [, v] of Object.entries(seen)) console.log(`FAIL ×${v.length} ${v.slice(0, 2).join('  |  ')}`);
   errors.forEach((e) => console.log('FAIL', e));

@@ -49,11 +49,11 @@ async function loadIds() {
   await page.waitForSelector('.view');
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(400);
-  check('home renders', await page.locator('.hero').count() === 1);
-  check('home: age, mood, category icons, brands', await page.evaluate(() => document.querySelectorAll('[data-age]').length === 7 && document.querySelectorAll('.moods a').length >= 6 && document.querySelectorAll('.caticons a').length >= 7 && document.querySelectorAll('.wall a').length >= 9));
+  check('home renders', await page.locator('.cover .pl').count() === 1);
+  check('home: ages, moods, category words, houses', await page.evaluate(() => document.querySelectorAll('[data-age]').length === 7 && document.querySelectorAll('.vcols a').length >= 6 && document.querySelectorAll('.words a').length >= 7 && document.querySelectorAll('.wall a').length >= 9));
+  check('home: what each house does best', await page.locator('.ks a').count() >= 7, `${await page.locator('.ks a').count()}`);
   { const b4 = await page.locator('[data-agepane]').innerHTML(); await page.click('[data-age="50"]'); check('home age tab changes the rail', b4 !== await page.locator('[data-agepane]').innerHTML()); }
-  check('home index rows = 5', await page.locator('.ilist .irow').count() === 5);
-  check('fonts loaded', await page.evaluate(() => [...document.fonts].filter((f) => f.status === 'loaded').map((f) => `${f.family} ${f.weight}`).join(', ')).then((s) => (results.push(`INFO fonts: ${s}`), s.includes('Pretendard'))));
+  check('fonts loaded', await page.evaluate(() => [...document.fonts].filter((f) => f.status === 'loaded').map((f) => `${f.family} ${f.weight}`).join(', ')).then((s) => (results.push(`INFO fonts: ${s}`), ['Pretendard', 'MN Title 200', 'MN Title 300', 'MN Letter'].every((n) => s.includes(n)))));
   await shot('01_home');
   await shot('01_home_full', true);
 
@@ -106,7 +106,9 @@ async function loadIds() {
   await go(`#/p/${P1}`);
   await page.waitForTimeout(200);
   check('pdp title', (await text('.pdp-head h1')).length > 0, await text('.pdp-head h1'));
-  check('pdp editor note', await page.locator('.editor h3').count() === 1);
+  check('pdp editor note', (await text('.editor p')).length > 20 && (await text('.vn')).length > 5);
+  check('pdp: details start closed', await page.locator('.fold[open]').count() === 0 && await page.locator('.fold').count() >= 4 && !(await page.locator('.fact').first().isVisible()), `${await page.locator('.fold').count()} rows`);
+  await page.click('.fold summary'); check('pdp: a closed row opens', await page.locator('.fact').first().isVisible()); await page.click('.fold summary');
   check('pdp facts rows', await page.locator('.fact').count() >= 10, `${await page.locator('.fact').count()}`);
   check('pdp sample reviews', await page.locator('.rv').count() === 2);
   await shot('04_pdp');
@@ -168,7 +170,7 @@ async function loadIds() {
   check('brand page items', await page.locator('.card, .lrow').count() > 0 && (await page.evaluate(() => location.hash)).includes('t=items'));
   await shot('08_brand');
   await go('#/t/quiet');
-  check('theme items', await page.locator('.grid .card').count() > 0, await text('.thead .meta'));
+  check('theme items', await page.locator('.grid .card').count() > 0, await text('.gend .meta'));
   await shot('09_theme');
   await go('#/index');
   check('index 20 rows', await page.locator('.irow').count() === 20);
@@ -208,7 +210,8 @@ async function loadIds() {
   // layout overflow check on every main route
   for (const h of ['#/', '#/shop', '#/cat', '#/cat?v=age', '#/trend', '#/trend?v=hot', '#/type/coat', '#/g/age/30e', '#/g/mood/quiet', '#/themes', '#/terms', '#/brands?w=1', `#/p/${P2}`, `#/p/${estPid}`, '#/brands', '#/b/chanel', '#/t/first', '#/index', '#/wish', '#/my', '#/search', '#/info/about']) {
     await go(h);
-    const ov = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    // a phone widens its layout viewport to fit what sticks out, so compare with the real screen width
+    const ov = await page.evaluate(() => Math.max(document.documentElement.scrollWidth, window.innerWidth) - 390);
     check(`no horizontal overflow ${h}`, ov <= 0, `${ov}px`);
   }
   // reload persistence

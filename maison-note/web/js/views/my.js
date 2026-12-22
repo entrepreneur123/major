@@ -1,11 +1,11 @@
 // My page: nickname, activity on this device, my reviews, information and data reset.
 import { PROD, BRAND } from '../engine.js';
-import { topbar, pImg, footer, empty, bMark, wishLink } from '../comp.js';
+import { topbar, pImg, footer, bMark, searchBtn, secHead, rail, fold } from '../comp.js';
 import * as store from '../store.js';
 import { esc, ymd, stars, toast, haptic, openSheet, closeSheet, confirmSheet } from '../ui.js';
 import { icon } from '../icons.js';
 
-export const VERSION = '0.2.0';
+export const VERSION = '0.3.0';
 
 function nickSheet(done) {
   const cur = store.nick();
@@ -37,44 +37,33 @@ function view() {
   const nk = store.nick();
   const u = store.usage();
   const mine = store.allMyComments().sort((a, b) => b.ts - a.ts);
+  const seen = store.seenIds().map((id) => PROD.get(id)).filter(Boolean).slice(0, 10);
+  const link = (h, l) => `<a href="${h}">${l}</a>`;
   return `
-<div class="profile"><div><div class="meta">닉네임</div><div class="nm">${nk ? esc(nk) : '아직 정하지 않았어요'}</div></div><button class="btn sm" data-nick>${nk ? '변경' : '정하기'}</button></div>
-<dl class="stats my">
-  <div><dt>위시</dt><dd><a href="#/wish">${u.wish}</a></dd></div>
-  <div><dt>내 품평</dt><dd>${u.comments}</dd></div>
-  <div><dt>최근 본</dt><dd>${u.seen}</dd></div>
-</dl>
-<section class="section"><div class="sec-head"><h2 class="h2">내 품평</h2></div>
+<div class="profile"><button class="nm" data-nick aria-label="닉네임 ${nk ? '바꾸기' : '정하기'}">${nk ? esc(nk) : '닉네임 정하기'}</button></div>
+<div class="lines pad">
+  <a href="#/wish">위시리스트<span>${u.wish}</span></a>
+  <a href="#/compare">상품 비교</a>
+  <a href="#/terms">용어 사전</a>
+</div>
+${seen.length ? `<section class="section flush"><div class="pad">${secHead('최근 본 상품')}</div>${rail(seen)}</section>` : ''}
+<section class="section">${secHead('내 품평')}
   ${mine.length ? `<div class="mylist">${mine.map((c) => {
     const p = PROD.get(c.pid);
     if (!p) return '';
     return `<a class="myrv" href="#/p/${p.id}">${pImg(p, '', { sizes: '64px' })}<div><div class="b">${bMark(BRAND.get(p.b), 'row')}</div><div class="n">${esc(p.k)}</div>${stars(c.r)}<p>${esc(c.text)}</p><div class="meta">${ymd(c.ts)}</div></div></a>`;
-  }).join('')}</div>` : empty('아직 쓴 품평이 없어요.<br>상품 페이지 아래에서 품평을 남길 수 있어요.', { glyph: 'edit' })}
+  }).join('')}</div>` : '<p class="rp">아직 쓴 품평이 없어요. 상품 페이지에서 남길 수 있어요.</p>'}
 </section>
-<section class="section"><div class="sec-head"><h2 class="h2">안내</h2></div>
-  <nav class="menu">
-    <a href="#/terms">명품 용어 사전${icon('right')}</a>
-    <a href="#/known">브랜드 주특기${icon('right')}</a>
-    <a href="#/compare">상품 비교하기${icon('right')}</a>
-    <a href="#/info/trend">트렌드 정리 기준${icon('right')}</a>
-    <a href="#/info/about">메종 노트는 어떤 서비스인가요${icon('right')}</a>
-    <a href="#/info/price">가격 표기 기준${icon('right')}</a>
-    <a href="#/info/grade">모델 급 기준${icon('right')}</a>
-    <a href="#/info/links">링크 안내${icon('right')}</a>
-    <a href="#/info/ads">광고 원칙${icon('right')}</a>
-    <a href="#/info/index">인덱스·테마 선정 기준${icon('right')}</a>
-    <a href="#/info/guide">품평 운영 원칙${icon('right')}</a>
-    <a href="#/info/credits">사진·로고 출처${icon('right')}</a>
-    <a href="#/info/licenses">오픈소스 라이선스${icon('right')}</a>
-    <button data-reset>이 기기의 데이터 모두 지우기${icon('right')}</button>
-  </nav>
-  <p class="meta" style="margin:14px 0 0">버전 ${VERSION} (프로토타입) · 위시와 품평은 이 기기에만 저장돼요.</p>
-</section>
+<div class="folds">
+${fold('기준과 원칙', `<nav class="menu">${[['about', '메종 노트는 어떤 서비스인가요'], ['price', '가격 표기'], ['grade', '모델 급'], ['trend', '트렌드 정리'], ['index', '인덱스와 테마'], ['guide', '품평 운영'], ['links', '링크'], ['ads', '광고']].map(([id, l]) => link(`#/info/${id}`, l)).join('')}</nav>`)}
+${fold('출처와 라이선스', `<nav class="menu">${link('#/info/credits', '사진·로고 출처')}${link('#/info/licenses', '오픈소스 라이선스')}</nav>`)}
+${fold('이 기기의 데이터', `<p class="rp">위시와 품평은 이 기기에만 저장돼요.</p><button class="link" data-reset>모두 지우기</button><p class="cnote">버전 ${VERSION} (프로토타입)</p>`)}
+</div>
 ${footer()}`;
 }
 
 export default function my() {
-  const html = `${topbar({ title: '마이', right: wishLink() })}<div data-my>${view()}</div>`;
+  const html = `${topbar({ title: '마이', right: searchBtn() })}<div data-my>${view()}</div>`;
   const mount = (root) => {
     const box = root.querySelector('[data-my]');
     const redraw = () => { box.innerHTML = view(); };

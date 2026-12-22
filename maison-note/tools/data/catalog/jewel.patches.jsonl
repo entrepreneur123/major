@@ -7,8 +7,8 @@
 {"id": "tiffany-setting-ring", "patch": {"y": 1886, "src": "https://en.wikipedia.org/wiki/Tiffany_%26_Co."}}
 {"id": "vca-vintage-alhambra-pendant", "patch": {"src": "https://www.pursebop.com/upcoming-van-cleef-arpels-price-news/"}}
 {"id": "vca-sweet-alhambra-bracelet", "patch": {"src": "https://www.pursebop.com/upcoming-van-cleef-arpels-price-news/"}}
-{"id": "vca-perlee-ring", "patch": {"p": 4600000, "lv": "steady", "src": "https://www.pursebop.com/upcoming-van-cleef-arpels-price-news/"}}
+{"id": "vca-perlee-ring", "patch": {"p": 4100000, "lv": "steady", "src": "https://www.pursebop.com/upcoming-van-cleef-arpels-price-news/"}}
 {"id": "boucheron-quatre-classique", "patch": {"y": 2004, "src": "https://www.boucheron.com/ko/winter-in-paris-quatre-han-so-hee"}}
 {"id": "boucheron-serpent-boheme-earrings", "patch": {"n": "Serpent Bohème Stud Earrings", "k": "쎄뻥 보헴 스터드 이어링", "p": 5620000, "pAt": "2026.12 확인", "pSrc": "부쉐론 한국 공식 홈페이지(2026년 12월 확인) 기준", "al": ["세르펑 보헴", "세르팡 보헴"], "src": "https://www.boucheron.com/ko/winter-in-paris-serpent-boheme-han-so-hee"}}
-{"id": "bulgari-serpenti-viper-bracelet", "patch": {"p": 12700000, "lv": "high", "spec": {"소재": "18K 옐로 골드", "디테일": "비늘 패턴, 한 번 감는 싱글 코일"}, "src": "https://www.thejewelleryeditor.com/shop/product/serpenti-viper-bracelet-yellow-gold-by-bvlgari"}}
-{"id": "bulgari-bzero1-ring", "patch": {"p": 5100000, "lv": "steady", "y": 1999, "src": "https://www.thejewelleryeditor.com/shop/product/bzero1-three-band-ring-yellow-gold-by-bvlgari"}}
+{"id": "bulgari-serpenti-viper-bracelet", "patch": {"p": 11700000, "lv": "high", "spec": {"소재": "18K 옐로 골드", "디테일": "비늘 패턴, 한 번 감는 싱글 코일"}, "src": "https://www.thejewelleryeditor.com/shop/product/serpenti-viper-bracelet-yellow-gold-by-bvlgari"}}
+{"id": "bulgari-bzero1-ring", "patch": {"p": 4700000, "lv": "steady", "y": 1999, "src": "https://www.thejewelleryeditor.com/shop/product/bzero1-three-band-ring-yellow-gold-by-bvlgari"}}

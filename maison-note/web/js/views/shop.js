@@ -6,11 +6,8 @@ import { listMode, setListMode } from '../store.js';
 import { esc, openSheet, closeSheet, haptic } from '../ui.js';
 import { icon } from '../icons.js';
 
-const GENDERS = [['', '전체'], ['W', '여성'], ['M', '남성'], ['U', '공용']];
-const QUICK = ['pr', 'gd', 'a', 'm', 'o', 'br', 'cl', 'mt', 'z']; // one-tap entries into the filter sheet
+const GENDERS = [['W', '여성'], ['M', '남성'], ['U', '공용']];
 let lastDim = 'a'; // the filter sheet reopens where it was left
-
-const sortLabel = (id) => SORTS.find((s) => s.id === id)?.label ?? SORTS[0].label;
 
 function controls(f, fc) {
   const g1 = f.g.length === 1 ? f.g[0] : f.g.length ? null : '';
@@ -21,15 +18,13 @@ function controls(f, fc) {
   const nActive = chips.length + (f.q ? 1 : 0);
   const shown = subs.filter((s) => (subN.get(s.id) || 0) > 0 || f.s.includes(s.id));
   return `
-<div class="seg" role="tablist" aria-label="성별">${GENDERS.map(([id, l]) => `<button role="tab" data-g="${id}" class="${g1 === id ? 'on' : ''}" aria-selected="${g1 === id}">${l}</button>`).join('')}</div>
-<div class="subtabs" style="padding-top:4px" aria-label="카테고리">${[['', '전체'], ...LISTED_CATS.map((c) => [c.id, c.label])].map(([id, l]) => `<button data-c="${id}" class="${c1 === id ? 'on' : ''}" aria-pressed="${c1 === id}">${l}</button>`).join('')}</div>
-${shown.length ? `<div class="chips" style="padding:4px var(--gutter) 12px" aria-label="세부 종류">${[{ id: '', label: '전체' }, ...shown].map((s) => {
+<div class="subtabs" aria-label="카테고리">${[['', '전체'], ...LISTED_CATS.map((c) => [c.id, c.label])].map(([id, l]) => `<button data-c="${id}" class="${c1 === id ? 'on' : ''}" aria-pressed="${c1 === id}">${l}</button>`).join('')}</div>
+${shown.length ? `<div class="chips" aria-label="세부 종류">${[{ id: '', label: '전체' }, ...shown].map((s) => {
     const on = s.id ? f.s.includes(s.id) : !f.s.length;
-    return `<button class="chip ${on ? 'on' : ''}" data-s="${s.id}" aria-pressed="${on}">${esc(s.label)}${s.id ? ` <span class="n">${subN.get(s.id) || 0}</span>` : ''}</button>`;
-  }).join('')}</div>` : '<div style="height:10px"></div>'}
-<div class="toolbar"><button data-open="filter">${icon('filter')} 필터${nActive ? ` <span class="badge">${nActive}</span>` : ''}</button><button data-open="sort">${esc(sortLabel(f.sort))} ${icon('down')}</button><button class="vm" data-vm aria-label="${listMode() === 'list' ? '사진으로 보기' : '목록으로 보기'}">${icon(listMode() === 'list' ? 'grid' : 'list')}</button></div>
-<div class="quick" aria-label="빠른 필터">${QUICK.filter((k) => k !== 'z' || c1).map((k) => { const nSel = f[k].length; return `<button class="${nSel ? 'on' : ''}" data-open="filter" data-dim="${k}">${esc(k === 'z' ? DIM.get('z').label : DIM.get(k).label)}${nSel ? ` ${nSel}` : ''}${icon('down')}</button>`; }).join('')}</div>
-${nActive ? `<div class="chips" style="padding:0 var(--gutter) 4px">${f.q ? `<button class="chip x" data-rmq aria-label="검색어 ${esc(f.q)} 지우기">‘${esc(f.q)}’ ${icon('close')}</button>` : ''}${chips.map((c) => `<button class="chip x" data-rm="${c.k}:${esc(c.v)}" aria-label="${esc(c.label)} 조건 지우기">${esc(c.label)} ${icon('close')}</button>`).join('')}<button class="chip plain" data-reset>초기화</button></div>` : ''}`;
+    return `<button class="chip ${on ? 'on' : ''}" data-s="${s.id}" data-n="${s.id ? subN.get(s.id) || 0 : fc.total}" aria-pressed="${on}">${esc(s.label)}</button>`;
+  }).join('')}</div>` : ''}
+<div class="toolbar"><div class="tg3" role="group" aria-label="성별">${GENDERS.map(([id, l]) => `<button data-g="${id}" class="${g1 === id ? 'on' : ''}" aria-pressed="${g1 === id}">${l}</button>`).join('')}</div><button data-open="filter">필터${nActive ? ` <span class="badge">${nActive}</span>` : ''}</button><button data-open="sort">정렬</button><button class="vm" data-vm aria-label="${listMode() === 'list' ? '사진으로 보기' : '목록으로 보기'}">${icon(listMode() === 'list' ? 'grid' : 'list')}</button></div>
+${nActive ? `<div class="chips picked">${f.q ? `<button class="chip x" data-rmq aria-label="검색어 ${esc(f.q)} 지우기">‘${esc(f.q)}’ ${icon('close')}</button>` : ''}${chips.map((c) => `<button class="chip x" data-rm="${c.k}:${esc(c.v)}" aria-label="${esc(c.label)} 조건 지우기">${esc(c.label)} ${icon('close')}</button>`).join('')}<button class="chip plain" data-reset>초기화</button></div>` : ''}`;
 }
 
 function results(f, fc) {
@@ -37,7 +32,7 @@ function results(f, fc) {
     return `<div class="result-meta"><span><b>0</b>개 상품</span></div>${empty('조건에 맞는 상품이 없어요.<br>조건을 줄여 보세요.', { glyph: 'filter', action: '<button class="btn sm" data-reset>필터 초기화</button>' })}`;
   }
   const list = sortProducts(filterProducts(f), f.sort, { engage });
-  return `<div class="result-meta"><span><b>${list.length.toLocaleString('ko-KR')}</b>개 상품</span><span class="meta">${f.sort === 'index' ? '자체 기준 순위' : f.sort.startsWith('price') ? '추정 가격 포함' : ''}</span></div>${grid(list, listMode())}`;
+  return `<div class="result-meta"><span><b>${list.length.toLocaleString('ko-KR')}</b></span><span class="meta">${esc(SORTS.find((s) => s.id === f.sort)?.label ?? SORTS[0].label)}${f.sort.startsWith('price') ? ', 추정 가격 포함' : ''}</span></div>${grid(list, listMode())}`;
 }
 
 const HINT = {
@@ -130,9 +125,9 @@ export default function shop(ctx) {
       ctx.setQuery(serializeFilter(f));
       const fc = facets(f);
       // Keep the chip rows where the reader left them.
-      const pos = [...ctl.querySelectorAll('.subtabs, .chips, .quick')].map((x) => x.scrollLeft);
+      const pos = [...ctl.querySelectorAll('.subtabs, .chips')].map((x) => x.scrollLeft);
       ctl.innerHTML = controls(f, fc);
-      ctl.querySelectorAll('.subtabs, .chips, .quick').forEach((x, i) => { x.scrollLeft = pos[i] || 0; });
+      ctl.querySelectorAll('.subtabs, .chips').forEach((x, i) => { x.scrollLeft = pos[i] || 0; });
       res.innerHTML = results(f, fc);
       if (!keepScroll) {
         // If the user had scrolled into the results, bring the top of the results back under the sticky bars.
@@ -144,7 +139,7 @@ export default function shop(ctx) {
     const onClick = (e) => {
       const t = e.target;
       const g = t.closest('[data-g]');
-      if (g) { update({ ...f, g: g.dataset.g ? [g.dataset.g] : [] }); haptic('tick'); return; }
+      if (g) { update({ ...f, g: f.g.length === 1 && f.g[0] === g.dataset.g ? [] : [g.dataset.g] }); haptic('tick'); return; } // a second tap shows everyone again
       const c = t.closest('[data-c]');
       if (c) { update({ ...f, c: c.dataset.c ? [c.dataset.c] : [], s: [], z: [] }); haptic('tick'); return; }
       const s = t.closest('[data-s]');

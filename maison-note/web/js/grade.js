@@ -23,12 +23,11 @@ export function gradePanel(p) {
   const place = own.filter((q) => q.p > p.p).length + 1;
   const b = BRAND.get(p.b);
   const segs = TAX.grade.slice().reverse();
-  return `<section class="gpanel" aria-labelledby="gp-t"><div class="gh"><h2 id="gp-t">모델 급</h2><a href="#/info/grade">기준 보기</a></div>
-    <div class="gline"><b>${esc(label('grade', g.id))}${p.pAt ? '' : ' <i>추정</i>'}</b><span>모든 브랜드의 ${esc(CAT.get(p.c).label)} ${g.n.toLocaleString('ko-KR')}개 중 ${g.rank}번째로 높은 가격</span></div>
+  return `<div class="gpanel"><div class="gline"><b>${esc(label('grade', g.id))}${p.pAt ? '' : ' <i>추정</i>'}</b><span>모든 브랜드의 ${esc(CAT.get(p.c).label)} ${g.n.toLocaleString('ko-KR')}개 중 ${g.rank}번째로 높은 가격</span></div>
     <div class="gscale" role="img" aria-label="${esc(label('grade', g.id))}, 같은 카테고리에서 가격이 아래에서 ${Math.round(g.at * 100)}% 지점"><i style="left:${(g.at * 100).toFixed(1)}%"></i>${segs.map((s) => `<span class="${s.id} ${s.id === g.id ? 'on' : ''}">${esc(s.label)}</span>`).join('')}</div>
     <dl class="gx">${g.tn >= 5 ? `<div><dt>${esc(SUB.get(p.s).label)} 안에서</dt><dd><a href="#/shop?c=${p.c}&s=${p.s}&sort=priceDesc">${g.tn}개 중 ${g.trank}번째</a></dd></div>` : ''}${own.length > 1 ? `<div><dt>${esc(b.k)} 안에서</dt><dd><a href="#/b/${b.id}?c=${p.c}">${esc(CAT.get(p.c).label)} ${own.length}개 중 ${place}번째</a></dd></div>` : ''}
     <div><dt>브랜드 안 위치</dt><dd><a href="#/shop?br=${p.b}&lv=${p.lv}">${esc(label('level', p.lv))}</a><span>${esc(TAX.level.find((x) => x.id === p.lv)?.hint || '')}</span></dd></div></dl>
-    <p class="gnote">가격 순서로 나눈 메종 노트의 구분이에요. 브랜드가 정한 등급이나 품질 점수가 아니에요.</p></section>`;
+    <p class="gnote">가격 순서로 나눈 메종 노트의 구분이에요. 브랜드가 정한 등급이나 품질 점수가 아니에요. <a class="link" href="#/info/grade">기준 보기</a></p></div>`;
 }
 
 /** Brand page: its models of one category from the top grade down. */

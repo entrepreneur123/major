@@ -14,13 +14,6 @@ const isHidden = (c) => !c.mine && store.isReported(c.id);
 /** Summary of the reviews this user sees (reported ones excluded), or null if there are none. */
 export const visibleSummary = (pid) => reviewSummary(allReviews(pid).filter((c) => !isHidden(c)));
 
-/** The rating line under the product name; `data-rvhead` lets the section refresh it. */
-export function reviewHeadHTML(pid) {
-  const sum = visibleSummary(pid);
-  return sum
-    ? `<button class="pdp-rv" data-goto="reviews" data-rvhead>${stars(sum.r)}<span><b>${sum.r.toFixed(1)}</b> · 품평 ${sum.n}개</span></button>`
-    : '<button class="pdp-rv none" data-goto="reviews" data-rvhead>아직 품평이 없어요 · 첫 품평 쓰기</button>';
-}
 const SAVE_FAIL = '저장하지 못했어요. 기기 저장 공간을 확인해 주세요.';
 const likeCount = (c) => (store.isLiked(c.id) ? 1 : 0);
 
@@ -49,9 +42,9 @@ function item(c) {
 export function reviewsHTML(p, mode = 'best') {
   const list = allReviews(p.id);
   const sum = visibleSummary(p.id);
-  const head = `<div class="sec-head"><h2 class="h2">품평 <span class="meta" style="font-size:15px">${sum ? sum.n : 0}</span></h2><button class="more" data-write>품평 쓰기 ${icon('edit')}</button></div>`;
+  const head = `<div class="sec-head"><h2 class="h2">품평</h2><button class="more" data-write>쓰기</button></div>`;
   if (!list.length) {
-    return `${head}<div class="empty" style="border-top:1px solid var(--ink)">${icon('edit', 'glyph')}<div>아직 품평이 없어요.<br>이 상품의 첫 품평을 남겨 주세요.</div><button class="btn sm" data-write>품평 쓰기</button></div>`;
+    return `${head}<p class="rp">아직 품평이 없어요. 이 상품의 첫 품평을 남겨 주세요.</p>`;
   }
   const shown = sorted(list, mode);
   const summary = sum ? `<div class="rv-summary"><div class="rv-score"><div class="big">${sum.r.toFixed(1)}</div>${stars(sum.r)}<div class="cnt">품평 ${sum.n}개</div></div>
@@ -60,19 +53,18 @@ export function reviewsHTML(p, mode = 'best') {
   return `${head}
   ${summary}
   <div class="rv-tools"><div class="rv-sort" role="tablist">${[['best', '공감순'], ['new', '최신순'], ['own', '보유자만']].map(([id, l]) => `<button role="tab" data-rvsort="${id}" class="${mode === id ? 'on' : ''}" aria-selected="${mode === id}">${l}</button>`).join('')}</div></div>
-  ${shown.length ? shown.map(item).join('') : '<div class="empty">보유자가 쓴 품평이 아직 없어요.</div>'}
-  <button class="btn block write-cta" data-write>품평 쓰기</button>`;
+  ${shown.length ? shown.map(item).join('') : '<div class="empty">보유자가 쓴 품평이 아직 없어요.</div>'}`;
 }
 
-/** Wire the section. `onChange` runs after the reviews changed (to refresh the summary elsewhere). */
-export function mountReviews(sec, p, onChange = () => {}) {
+/** Wire the section. */
+export function mountReviews(sec, p) {
   let mode = 'best';
-  const redraw = (changed = true) => { sec.innerHTML = reviewsHTML(p, mode); if (changed) onChange(); };
+  const redraw = () => { sec.innerHTML = reviewsHTML(p, mode); };
   const fail = () => { toast(SAVE_FAIL); haptic('error'); };
   const onClick = async (e) => {
     const t = e.target;
     const so = t.closest('[data-rvsort]');
-    if (so) { mode = so.dataset.rvsort; redraw(false); return; }
+    if (so) { mode = so.dataset.rvsort; redraw(); return; }
     const lk = t.closest('[data-like]');
     if (lk) {
       const on = store.toggleLike(lk.dataset.like);

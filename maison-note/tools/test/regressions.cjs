@@ -60,10 +60,9 @@ async function loadIds() {
     await page.click('[data-submit]'); await sleep(500);
     const stored = await page.evaluate((id) => { const s = JSON.parse(localStorage.getItem('mn.v1')); return { n: (s.comments[id] || []).length, nick: s.nick }; }, P3);
     ok(stored.n === 1 && stored.nick === '테스터', 'after recovery exactly one review and the nickname stored', JSON.stringify(stored));
-    // 2. header summary refreshed
-    const head = await page.textContent('[data-rvhead]');
-    const secN = await page.textContent('#reviews .sec-head .meta');
-    ok(head.includes(`품평 ${secN}개`), 'rating line under the name matches the section count', `${head.trim()} / ${secN}`);
+    // 2. the summary counts the review just written
+    const said = await page.textContent('#reviews .rv-score .cnt'); const shown = await page.locator('#reviews .rv').count();
+    ok(said === `품평 ${shown}개`, 'the rating summary matches the reviews shown', `${said} / ${shown}`);
     // wish toggle with failing storage
     await page.evaluate(() => { Storage.prototype.setItem = function () { throw new Error('Quota'); }; });
     const before = await page.getAttribute('.topbar [data-wish]', 'aria-pressed');
@@ -82,7 +81,7 @@ async function loadIds() {
     const zero = await page.textContent('.result-meta b');
     ok(zero === '0', 'an impossible combination gives 0', zero);
     await page.goto(BASE + '#/shop?g=M&c=bag'); await sleep(300);
-    const dead = await page.evaluate(() => [...document.querySelectorAll('.chips [data-s]')].filter((b) => b.dataset.s && b.querySelector('.n').textContent === '0').length);
+    const dead = await page.evaluate(() => [...document.querySelectorAll('.chips [data-s]')].filter((b) => b.dataset.s && b.dataset.n === '0').length);
     ok(dead === 0, 'no sub-category chip leads to an empty list');
     await page.goto(BASE + '#/shop?c=beauty&mt=diamond'); await sleep(300);
     await page.click('.empty [data-reset]'); await sleep(300);
@@ -97,8 +96,8 @@ async function loadIds() {
     await page.goto(BASE + '#/my'); await sleep(400);
     const dot = await page.textContent('[data-wishlink] .dot');
     ok(dot === '1', 'wish badge ignores unknown ids', dot);
-    const stats = await page.evaluate(() => [...document.querySelectorAll('.stats dd')].map((d) => d.textContent.trim()));
-    ok(stats.join(',') === '1,0,1', 'my stats ignore unknown ids', stats.join(','));
+    const stats = await page.evaluate(() => [document.querySelector('.lines a[href="#/wish"] span').textContent, document.querySelectorAll('.myrv').length, document.querySelectorAll('.rail .card').length]);
+    ok(stats.join(',') === '1,0,1', 'wish count, my reviews and recent items ignore unknown ids', stats.join(','));
     await page.context().close();
   });
 
@@ -175,16 +174,16 @@ async function loadIds() {
       return rs.length;
     };
     await page.goto(BASE + '#/shop?c=bag'); await sleep(400);
-    await measure('.seg button', 'seg'); await measure('.subtabs button', 'subtab');
+    await measure('.subtabs button', 'category word'); await measure('.chips .chip', 'type word'); await measure('.toolbar button', 'toolbar'); await measure('.card .wish', 'heart'); await measure('.tl', 'top word'); await measure('.tab', 'tab');
     await page.goto(`${BASE}#/p/${P1}`); await sleep(400);
-    await measure('.rv-sort button', 'rv-sort'); await measure('.rv .acts button', 'rv-act');
+    await measure('.fold summary', 'closed row'); await measure('.pacts a', 'button'); await measure('.more', 'more'); await measure('.rv-sort button', 'rv-sort'); await measure('.rv .acts button', 'rv-act');
     await page.goto(BASE + '#/brands'); await sleep(400);
     await measure('.sortline button', 'sortline');
     await page.goto(BASE + '#/cat'); await sleep(300);
     await measure('.cside button', 'cat side'); await measure('.crow', 'cat row');
     await page.goto(BASE + '#/'); await sleep(300);
-    await measure('.gsw button', 'gender switch'); await measure('.caticons a', 'cat icon');
-    ok(small.length === 0, 'controls are at least 44x44', small.slice(0, 8).join(' | '));
+    await measure('.gsw button', 'gender switch'); await measure('.ages button', 'age'); await measure('.words a', 'category word'); await measure('.ks a', 'house row'); await measure('.vcols a', 'mood'); await measure('.lines a', 'trend'); await measure('.morelist a', 'more list');
+    ok(small.length === 0, 'controls are at least 44x44', [...new Set(small)].slice(0, 12).join(' | '));
     await page.context().close();
   });
 
