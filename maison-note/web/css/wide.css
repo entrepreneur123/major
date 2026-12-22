@@ -84,12 +84,12 @@ a:hover .name, .pw:hover b, .tcard:hover b, .minis a:hover b, .lines a:hover { t
   .ad-side > a { display: grid; justify-items: start; padding: 14px; }
 }
 @media (min-width: 1280px) and (max-width: 1599px) {
-  :root { --maxw: min(1160px, calc(100vw - 280px)); }
-  .app { margin-left: max(24px, calc(50vw - var(--maxw) / 2 - 100px)); }
-  .sb { max-width: calc(var(--maxw) + 200px); }
+  .has-side { --maxw: min(1160px, calc(100vw - 280px)); }
+  .has-side .app { margin-left: max(24px, calc(50vw - var(--maxw) / 2 - 100px)); }
+  .has-side .sb { max-width: calc(var(--maxw) + 200px); }
   .ad-side.l { display: none; }
   .ad-side.r { left: calc(max(24px, 50vw - var(--maxw) / 2 - 100px) + var(--maxw) + 24px); }
-  .fab { right: calc(100vw - max(24px, 50vw - var(--maxw) / 2 - 100px) - var(--maxw) + 24px); }
+  .has-side .fab { right: calc(100vw - max(24px, 50vw - var(--maxw) / 2 - 100px) - var(--maxw) + 24px); }
 }
 @media (min-width: 1600px) {
   .ad-side.l { right: calc(50% + var(--maxw) / 2 + 16px); }

@@ -42,6 +42,7 @@ export function adBanner(slot, sample) {
 export function mountSideAds() {
   const a = adFor('side');
   if (!a) return;
+  document.body.classList.add('has-side'); // the page moves over a little to make room (wide.css)
   for (const side of ['l', 'r']) {
     const el = document.createElement('aside');
     el.className = `ad-side ${side}`; el.setAttribute('aria-label', '광고');

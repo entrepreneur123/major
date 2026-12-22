@@ -52,7 +52,14 @@ export function pImg(p, cls = '', { sizes = '(min-width: 560px) 260px, 46vw', he
 }
 /** Called once by app.js: an official picture appears when it has loaded; if it does not, the logo stays. */
 export function watchPictures(root = document) {
-  root.addEventListener('load', (e) => { if (e.target.dataset?.off !== undefined) e.target.parentElement.classList.add('ok'); }, true);
+  root.addEventListener('load', (e) => {
+    const m = e.target; if (m.dataset?.off === undefined) return;
+    const box = m.parentElement;
+    // A picture of nearly the same shape as its frame fills it; others are shown whole on the product page.
+    const r = (m.naturalWidth / m.naturalHeight) / (box.clientWidth / box.clientHeight || 1);
+    if (r > 0.86 && r < 1.16) box.classList.add('fill');
+    box.classList.add('ok');
+  }, true);
   root.addEventListener('error', (e) => {
     if (e.target.dataset?.off === undefined) return;
     const box = e.target.parentElement; box.setAttribute('role', 'img'); box.setAttribute('aria-label', e.target.alt); e.target.remove();
