@@ -9,6 +9,7 @@
 // from/to are dates ('2026-12-01'); href is '#/…' (in the app) or 'https://…' (opens the browser).
 import { esc, openSheet, closeSheet, openExternal, nav } from './ui.js';
 import * as store from './store.js';
+import { DEMO } from './data.js';
 import { icon } from './icons.js';
 
 export const ADS = [
@@ -24,7 +25,7 @@ const live = (a, now) => (!a.from || a.from <= now) && (!a.to || now <= a.to);
 export function adFor(slot, now = day()) {
   const all = ADS.filter((a) => a.slots.includes(slot) && live(a, now));
   const paid = all.filter((a) => !a.sample);
-  const pool = paid.length ? paid : all;
+  const pool = paid.length || !DEMO ? paid : all;
   return pool.length ? pool[Math.floor(Date.parse(now) / 864e5) % pool.length] : null;
 }
 
@@ -49,22 +50,24 @@ export function mountSideAds() {
   }
 }
 
+let closedUntil = ''; // also kept here, so that the choice holds when the device cannot store anything
 let itemsSeen = 0; // product pages opened since the app started
 export const countItem = () => { itemsSeen += 1; };
 /** Opens the pop-up. Closing is always one tap (X, 닫기, the dimmed area or the back button). */
 export function openPopup(a = adFor('popup')) {
   if (!a) return null;
-  store.setPopupDay(day());
+  closedUntil = day();
+  store.setPopupDay(closedUntil);
   const s = openSheet({
     title: a.sample ? '광고 예시' : '광고', cls: 'ad-pop',
     body: `<a class="ad-pb" ${linkAttr(a)}>${inner(a)}</a>`,
     foot: '<button class="btn ghost" data-week>7일 동안 보지 않기</button><button class="btn primary" data-ok>닫기</button>',
   });
   s.sheet.querySelector('[data-ok]').addEventListener('click', () => closeSheet(s));
-  s.sheet.querySelector('[data-week]').addEventListener('click', () => { store.setPopupDay(day(new Date(Date.now() + 7 * 864e5))); closeSheet(s); });
+  s.sheet.querySelector('[data-week]').addEventListener('click', () => { closedUntil = day(new Date(Date.now() + 7 * 864e5)); store.setPopupDay(closedUntil); closeSheet(s); });
   // The app's own link handler sits on document; close first, then follow the link.
   s.sheet.querySelector('.ad-pb').addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); closeSheet(s); if (a.href.startsWith('#/')) nav(a.href); else openExternal(a.href); });
   return s;
 }
 /** Is the pop-up due? Never at launch, only after some browsing, and at most once a day. */
-export const popupDue = () => itemsSeen >= RULES.itemsBeforePopup && store.popupDay() < day() && Boolean(adFor('popup'));
+export const popupDue = () => itemsSeen >= RULES.itemsBeforePopup && store.popupDay() < day() && closedUntil < day() && Boolean(adFor('popup'));

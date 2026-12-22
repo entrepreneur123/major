@@ -9,7 +9,7 @@ fs.mkdirSync(OUT, { recursive: true });
 // is listed, otherwise the first listed item (with sample reviews if asked).
 async function loadIds() {
   const url = require('url').pathToFileURL(require('path').resolve(__dirname, '../../web/js/data.js')).href;
-  const d = await import(url);
+  const d = await import(url); await d.loadDetails();
   const all = d.PRODUCTS.map((p) => p.id);
   const withRv = all.filter((id) => (d.SEED_COMMENTS[id] || []).length >= 2);
   const pick = (pref, needReviews = false, not = []) => {

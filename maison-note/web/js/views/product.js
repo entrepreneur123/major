@@ -1,6 +1,6 @@
 // Product page. On top only what decides: the picture with one vertical line, brand, name, price, the editor note,
 // three facts and where to see it. Then the reviews. Everything secondary waits in closed rows at the bottom.
-import { PRODUCTS, TAX } from '../data.js';
+import { PRODUCTS, TAX, CHECKED } from '../data.js';
 import { PROD, BRAND, CAT, SUB, label, eraOf, editorScore, valsOf, optLabel, gradeOf } from '../engine.js';
 import { TREND, GUIDES } from '../editorial.js';
 import { PHOTOS } from '../media.js';
@@ -11,7 +11,7 @@ import { itemLinks, isOfficial, unread, noLink, AFF_TEXT } from '../links.js';
 import { adBanner, countItem } from '../ads.js';
 import { reviewsHTML, mountReviews } from '../reviews.js';
 import { markSeen } from '../store.js';
-import { esc } from '../ui.js';
+import { esc, share } from '../ui.js';
 import { icon } from '../icons.js';
 import notFound from './notfound.js';
 
@@ -55,7 +55,7 @@ const linkRow = (x) => `<a href="${esc(x.url)}" data-ext${x.aff ? ' rel="sponsor
 function linkRows(p, b, list) {
   if (!list.length) return '';
   return `<div class="lnk">${list.map(linkRow).join('')}</div>
-    <p class="cnote">${noLink(p) ? '정보를 확인한 페이지가 중고 상품을 팔거나 누가 운영하는지 알 수 없는 곳이라 링크를 걸지 않았어요. ' : unread(p) ? '출처로 단 페이지는 자동 접속을 막아서 직접 열어 보지 못했어요. 상품 이름과 다른 공개 자료로 정리했으니, 세부는 링크에서 확인해 주세요. ' : p.src ? '상품 정보는 2026년 12월에 위 페이지에서 확인했어요. ' : ''}메종 노트는 상품을 팔지 않아요. 정품 여부와 판매, 배송, 환불은 그 사이트가 맡아요. ${list.some((x) => x.aff) ? '' : '지금 걸린 링크에는 수수료가 없어요. '}<a class="link" href="#/info/links">링크 안내</a></p>`;
+    <p class="cnote">${noLink(p) ? '정보를 확인한 페이지가 중고 상품을 팔거나 누가 운영하는지 알 수 없는 곳이라 링크를 걸지 않았어요. ' : unread(p) ? '출처로 단 페이지는 자동 접속을 막아서 직접 열어 보지 못했어요. 상품 이름과 다른 공개 자료로 정리했으니, 세부는 링크에서 확인해 주세요. ' : p.src ? `상품 정보는 ${CHECKED}에 위 페이지에서 확인했어요. ` : ''}메종 노트는 상품을 팔지 않아요. 정품 여부와 판매, 배송, 환불은 그 사이트가 맡아요. ${list.some((x) => x.aff) ? '' : '지금 걸린 링크에는 수수료가 없어요. '}<a class="link" href="#/info/links">링크 안내</a></p>`;
 }
 
 export default function product(ctx) {
@@ -78,7 +78,7 @@ export default function product(ctx) {
   const priceNote = p.pAt ? `${esc(p.pSrc || '')}이에요. ${oldPrice(p) ? '확인한 지 90일이 넘은 가격이라 지금은 다를 수 있어요. ' : ''}명품 정가는 자주 바뀌니 구매 전 매장에서 확인해 주세요.` : p.np ? '국내외 정가를 모두 찾지 못해 숫자를 적지 않았어요. 매장이나 공식 홈페이지에 문의해 주세요.' : '국내 정가를 확인하지 못해 가격대만 추정해서 적었어요. 실제 정가는 매장이나 공식 홈페이지에서 확인해 주세요.';
 
   const html = `
-${topbar({ back: true, title: b.n, titleHtml: `<span class="sr-only">${esc(b.n)}</span>`, right: wishBtn(p, 'icon-btn') })}
+${topbar({ back: true, title: b.n, titleHtml: ' ', right: `<button class="tl" data-share>공유</button>${wishBtn(p, 'icon-btn')}` })}
 ${gallery(p, `<p class="vn" style="--n:${[...ed.t].length}">${vert(ed.t)}</p>`)}
 <div data-credit>${photoCredit(p)}</div>
 <div class="pdp-head">
@@ -120,7 +120,10 @@ ${footer()}`;
     const offG = mountGallery(root, p);
     const sec = root.querySelector('[data-reviews]');
     const off = mountReviews(sec, p);
-    return () => { off(); offG(); };
+    const send = root.querySelector('[data-share]');
+    const onShare = () => share(`${b.k} ${p.k}`, (links[0] && links[0].url) || b.web || 'https://www.google.com/search?q=' + encodeURIComponent(`${b.n} ${p.n}`));
+    send.addEventListener('click', onShare);
+    return () => { off(); offG(); send.removeEventListener('click', onShare); };
   };
   return { html, mount, title: `${b.n} ${p.k}` };
 }

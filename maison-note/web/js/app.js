@@ -2,7 +2,8 @@
 import { icon } from './icons.js';
 import * as store from './store.js';
 import { toast, haptic, nativeReady, sheetOpen, closeSheet, closeAllSheets, setNav, openExternal } from './ui.js';
-import { weekOf } from './engine.js';
+import { loadDetails, detailsReady } from './data.js';
+import { weekOf, warmSearch } from './engine.js';
 import { growGrids, wishLink } from './comp.js';
 import home from './views/home.js';
 import category from './views/category.js';
@@ -92,6 +93,11 @@ function go(hash, { replace = false } = {}) {
 function render() {
   closeAllSheets();
   const { path, qs } = parseHash();
+  if (path !== '/' && !detailsReady) { // only right after the start, or when the app opens on an inner screen
+    const at = location.hash;
+    loadDetails().then(() => { if (location.hash === at) render(); }, (e) => { console.error(e); toast('상품 정보를 불러오지 못했어요. 앱을 다시 열어 주세요.'); });
+    return;
+  }
   let view = notFound; let params = []; let owner = null;
   for (const [re, t, v] of ROUTES) {
     const m = path.match(re);
@@ -147,6 +153,14 @@ function goBack() {
 }
 
 // ---- global clicks: wish hearts, back buttons, internal links ----------------------------------------
+/** Shows the new state on every heart of this item. */
+function markWish(id, on) {
+  document.querySelectorAll(`[data-wish="${CSS.escape(id)}"]`).forEach((b) => {
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', String(on));
+    b.setAttribute('aria-label', b.getAttribute('aria-label').replace(/에 담기|에서 빼기/, on ? '에서 빼기' : '에 담기'));
+  });
+}
 document.addEventListener('click', (e) => {
   const w = e.target.closest('[data-wish]');
   if (w) {
@@ -154,13 +168,11 @@ document.addEventListener('click', (e) => {
     const id = w.dataset.wish;
     const on = store.toggleWish(id);
     if (on === null) { haptic('error'); toast('저장하지 못했어요. 기기 저장 공간을 확인해 주세요.'); return; }
-    document.querySelectorAll(`[data-wish="${CSS.escape(id)}"]`).forEach((b) => {
-      b.classList.toggle('on', on);
-      b.setAttribute('aria-pressed', String(on));
-      b.setAttribute('aria-label', b.getAttribute('aria-label').replace(/에 담기|에서 빼기/, on ? '에서 빼기' : '에 담기'));
-    });
+    if (on === 'full') { haptic('error'); toast(`위시리스트에는 ${store.LIMIT.wish}개까지 담을 수 있어요. 몇 개를 뺀 뒤 담아 주세요.`); return; }
+    markWish(id, on);
     haptic(on ? 'success' : 'tick');
-    toast(on ? '위시리스트에 담았어요' : '위시리스트에서 뺐어요');
+    if (on) toast('위시리스트에 담았어요');
+    else toast('위시리스트에서 뺐어요', { t: '되돌리기', fn: () => { if (store.toggleWish(id) === true) { markWish(id, true); haptic('success'); } } });
     return;
   }
   if (e.target.closest('[data-act="back"]')) { e.preventDefault(); goBack(); return; }
@@ -225,6 +237,8 @@ window.__onAndroidResume = () => {
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 if (!location.hash || location.hash === '#') history.replaceState(null, '', '#/');
 render();
+// The long texts are read once the first screen is on the display (see data.js).
+requestAnimationFrame(() => setTimeout(() => loadDetails().then(() => setTimeout(warmSearch, 1500)).catch(console.error), 60));
 mountSideAds();
 nativeReady();
 window.addEventListener('error', (e) => { console.error(e.error || e.message); });

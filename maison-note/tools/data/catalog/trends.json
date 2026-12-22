@@ -334,9 +334,9 @@
     "loewe"
    ],
    "items": [
-    "chloe|Paddington",
+    "chloe|Paddington|chloe-paddington",
     "mulberry|Bayswater",
-    "balenciaga|Le City",
+    "balenciaga|Le City|balenciaga-le-city-medium",
     "celine|Phantom",
     "louis-vuitton|Speedy",
     "loewe|Amazona"
@@ -525,8 +525,7 @@
     "loewe|Paula's Ibiza Artichoke Leather Bag Charm",
     "coach|Cherry Ornament",
     "moncler|Duck-Shaped Key Ring",
-    "balenciaga|Snack Pouch Keychain",
-    "longchamp|Le Pliage"
+    "balenciaga|Snack Pouch Keychain"
    ],
    "src": [
     {
@@ -699,7 +698,9 @@
     "fendi",
     "ralph-lauren"
    ],
-   "items": [],
+   "items": [
+    "burberry|Reversible Check Wool Cape"
+   ],
    "src": [
     {
      "t": "런웨이 등장 횟수 234% 증가! 올겨울 가장 트렌디한 코트의 정체",
@@ -1620,7 +1621,9 @@
     "loewe|Ballet Runner 2.0",
     "balenciaga|Hamptons",
     "golden-goose|Super-Star",
-    "autry|Reelwind"
+    "autry|Reelwind",
+    "prada|Collapse",
+    "the-row|Canvas"
    ],
    "src": [
     {
@@ -1982,7 +1985,7 @@
    ],
    "items": [
     "piaget|Polo 79",
-    "zenith|G.F.J.",
+    "zenith|Calibre 135",
     "rolex|Day-Date"
    ],
    "src": [
@@ -2229,7 +2232,9 @@
     "bottega-veneta"
    ],
    "items": [
-    "jo-malone|Hinoki & Cedarwood Cologne"
+    "jo-malone|Hinoki & Cedarwood Cologne",
+    "tamburins|Perfume Blue Hinoki",
+    "buly-1803|Alabastre Sumi Hinoki"
    ],
    "src": [
     {
@@ -2339,7 +2344,9 @@
     "marni",
     "alaia"
    ],
-   "items": [],
+   "items": [
+    "loewe|Double L"
+   ],
    "src": [
     {
      "t": "미리 보는 트렌드! 2026 가을/겨울, 당신의 어깨와 색에 주목해야 할 이유",
@@ -2559,7 +2566,8 @@
     "pub": "Oui Speak Fashion",
     "date": "2026-10-28",
     "url": "https://ouispeakfashion.com/the-lyst-index-q3-2026/"
-   }
+   },
+   "pid": "prada-wish-duchesse-pouch"
   },
   {
    "b": "celine",
@@ -2573,7 +2581,8 @@
     "pub": "Oui Speak Fashion",
     "date": "2026-10-28",
     "url": "https://ouispeakfashion.com/the-lyst-index-q3-2026/"
-   }
+   },
+   "pid": "celine-reebok-freestyle-lo"
   },
   {
    "b": "dries-van-noten",
@@ -2587,7 +2596,8 @@
     "pub": "Lyst",
     "date": "2026-10-28",
     "url": "https://www.lyst.com/the-lyst-index/Q3-26/"
-   }
+   },
+   "pid": "driesvannoten-long-wrap-scarf-skirt"
   },
   {
    "b": "balenciaga",
@@ -2644,7 +2654,8 @@
     "pub": "Oui Speak Fashion",
     "date": "2026-08-05",
     "url": "https://ouispeakfashion.com/the-lyst-index-q2-2026/"
-   }
+   },
+   "pid": "issey-miyake-madame-t-stole"
   },
   {
    "b": "gucci",
@@ -2658,7 +2669,8 @@
     "pub": "Oui Speak Fashion",
     "date": "2026-08-05",
     "url": "https://ouispeakfashion.com/the-lyst-index-q2-2026/"
-   }
+   },
+   "nopid": true
   },
   {
    "b": "chloe",
@@ -2687,7 +2699,8 @@
     "pub": "Oui Speak Fashion",
     "date": "2026-08-05",
     "url": "https://ouispeakfashion.com/the-lyst-index-q2-2026/"
-   }
+   },
+   "nopid": true
   },
   {
    "b": "zimmermann",
@@ -2701,7 +2714,8 @@
     "pub": "Oui Speak Fashion",
     "date": "2026-08-05",
     "url": "https://ouispeakfashion.com/the-lyst-index-q2-2026/"
-   }
+   },
+   "pid": "zimmermann-daylight-dress"
   },
   {
    "b": "saint-laurent",
@@ -2715,7 +2729,8 @@
     "pub": "Lyst",
     "date": "2026-04",
     "url": "https://www.lyst.com/the-lyst-index/q1-26/"
-   }
+   },
+   "pid": "saintlaurent-stand-collar-jacket"
   },
   {
    "b": "chanel",
@@ -2729,7 +2744,8 @@
     "pub": "Lyst",
     "date": "2026-04",
     "url": "https://www.lyst.com/the-lyst-index/q1-26/"
-   }
+   },
+   "nopid": true
   },
   {
    "b": "celine",
@@ -2743,7 +2759,8 @@
     "pub": "Lyst",
     "date": "2026-04",
     "url": "https://www.lyst.com/the-lyst-index/q1-26/"
-   }
+   },
+   "pid": "celine-ballet-lace-up"
   },
   {
    "b": "vivienne-westwood",
@@ -2757,7 +2774,8 @@
     "pub": "Lyst",
     "date": "2026-04",
     "url": "https://www.lyst.com/the-lyst-index/q1-26/"
-   }
+   },
+   "pid": "westwood-long-fond-gown"
   },
   {
    "b": "chanel",
@@ -2771,7 +2789,8 @@
     "pub": "Lyst",
     "date": "2026-04",
     "url": "https://www.lyst.com/the-lyst-index/q1-26/"
-   }
+   },
+   "pid": "chanel-maxi-flap"
   },
   {
    "b": "saint-laurent",
@@ -2785,7 +2804,8 @@
     "pub": "Lyst",
     "date": "2026-04",
     "url": "https://www.lyst.com/the-lyst-index/q1-26/"
-   }
+   },
+   "pid": "saintlaurent-sl-854-butterfly-sunglasses"
   },
   {
    "b": "chloe",
@@ -2799,7 +2819,8 @@
     "pub": "DIARY directory",
     "date": "2026-12-14",
     "url": "https://www.diarydirectory.com/newsarticle/lyst-reveals-its-year-in-fashion-2026-report/76917"
-   }
+   },
+   "pid": "chloe-paddington"
   },
   {
    "b": "mulberry",
@@ -2813,7 +2834,8 @@
     "pub": "DIARY directory",
     "date": "2026-12-14",
     "url": "https://www.diarydirectory.com/newsarticle/lyst-reveals-its-year-in-fashion-2026-report/76917"
-   }
+   },
+   "pid": "mulberry-bayswater"
   },
   {
    "b": "balenciaga",
@@ -2827,7 +2849,8 @@
     "pub": "DIARY directory",
     "date": "2026-12-14",
     "url": "https://www.diarydirectory.com/newsarticle/lyst-reveals-its-year-in-fashion-2026-report/76917"
-   }
+   },
+   "pid": "balenciaga-le-city-medium"
   },
   {
    "b": "gucci",
@@ -2841,7 +2864,8 @@
     "pub": "보그 코리아",
     "date": "2026-09-25",
     "url": "https://www.vogue.co.kr/2026/09/25/%EC%98%AC%EA%B0%80%EC%9D%84-%EC%85%80%EB%9F%BD%EB%93%A4%EC%9D%B4-%EC%84%A0%ED%83%9D%ED%95%9C-%ED%8F%89%EB%B2%94%ED%95%9C-%EA%B0%80%EB%B0%A9%EC%9D%98-%EB%B0%98%EB%9E%80/"
-   }
+   },
+   "pid": "gucci-paparazzo-medium"
   },
   {
    "b": "bottega-veneta",
@@ -2899,7 +2923,8 @@
     "pub": "한국경제",
     "date": "2026-10-31",
     "url": "https://www.hankyung.com/article/202610317547i"
-   }
+   },
+   "pid": "celine-soft-triomphe-half-moon"
   },
   {
    "b": "celine",
@@ -2913,7 +2938,8 @@
     "pub": "한국경제",
     "date": "2026-10-31",
     "url": "https://www.hankyung.com/article/202610317547i"
-   }
+   },
+   "pid": "celine-aura-loafer"
   },
   {
    "b": "longchamp",
@@ -2942,7 +2968,8 @@
     "pub": "Lyst",
     "date": "2026-11-13",
     "url": "https://www.lyst.com/stories/gift-index-26/"
-   }
+   },
+   "nopid": true
   },
   {
    "b": "burberry",
@@ -2956,7 +2983,8 @@
     "pub": "Lyst",
     "date": "2026-11-13",
     "url": "https://www.lyst.com/stories/gift-index-26/"
-   }
+   },
+   "pid": "burberry-check-cashmere-scarf"
   },
   {
    "b": "barbour",
@@ -2970,7 +2998,8 @@
     "pub": "Lyst",
     "date": "2026-11-13",
     "url": "https://www.lyst.com/stories/gift-index-26/"
-   }
+   },
+   "pid": "barbour-icons-tartan-collar-spey"
   },
   {
    "b": "coach",
@@ -2998,7 +3027,8 @@
     "pub": "Lyst",
     "date": "2026-11-13",
     "url": "https://www.lyst.com/stories/gift-index-26/"
-   }
+   },
+   "pid": "rick-owens-tower-low"
   },
   {
    "b": "miu-miu",
@@ -3012,7 +3042,8 @@
     "pub": "Lyst",
     "date": "2026-11-13",
     "url": "https://www.lyst.com/stories/gift-index-26/"
-   }
+   },
+   "pid": "miumiu-nb-530-sl"
   },
   {
    "b": "max-mara",
@@ -3026,7 +3057,8 @@
     "pub": "Lyst",
     "date": "2026-11-13",
     "url": "https://www.lyst.com/stories/gift-index-26/"
-   }
+   },
+   "pid": "maxmara-afidee-gloves"
   },
   {
    "b": "saint-laurent",
@@ -3040,7 +3072,8 @@
     "pub": "Lyst",
     "date": "2026-11-13",
     "url": "https://www.lyst.com/stories/gift-index-26/"
-   }
+   },
+   "pid": "saintlaurent-cassandre-brooch"
   },
   {
    "b": "tom-ford",
@@ -3054,7 +3087,8 @@
     "pub": "Lyst",
     "date": "2026-11-13",
     "url": "https://www.lyst.com/stories/gift-index-26/"
-   }
+   },
+   "pid": "tomford-icon-pilot-sunglasses"
   },
   {
    "b": "gentle-monster",
@@ -3068,7 +3102,8 @@
     "pub": "Lyst",
     "date": "2026-11-13",
     "url": "https://www.lyst.com/stories/gift-index-26/"
-   }
+   },
+   "pid": "gentle-monster-sage-t8"
   },
   {
    "b": "gentle-monster",
@@ -3090,13 +3125,14 @@
    "k": "레 젝스클루시프 1957",
    "c": "beauty",
    "s": "perfume",
-   "why": "이 향이 들어 있는 고가 향수 라인이 한국과 28개국 공식 온라인몰에서 다 팔렸다고 보도됐어요. 단품 값은 68만4,000원으로 나왔어요.",
+   "why": "샤넬의 고가 향수 라인이 한국과 28개국 공식 온라인몰에서 나오자마자 다 팔렸다고 보도됐어요. 1957은 그 행사에서 함께 소개된 향이에요.",
    "src": {
     "t": "한병 68만원인데…품절 대란 [갓신상]",
     "pub": "한국경제",
     "date": "2026-08-31",
     "url": "https://www.hankyung.com/article/202608313315g"
-   }
+   },
+   "pid": "chanel-les-exclusifs-1957"
   },
   {
    "b": "diptyque",
@@ -3110,7 +3146,8 @@
     "pub": "한국경제",
     "date": "2026-07-01",
     "url": "https://www.hankyung.com/article/202607018169g"
-   }
+   },
+   "pid": "diptyque-summer-limited-edt-set"
   },
   {
    "b": "van-cleef",
@@ -3124,7 +3161,8 @@
     "pub": "한국경제",
     "date": "2026-09-19",
     "url": "https://www.hankyung.com/article/202609195051i"
-   }
+   },
+   "nopid": true
   },
   {
    "b": "tag-heuer",
@@ -3138,7 +3176,8 @@
     "pub": "Monochrome Watches",
     "date": "2026-04-23",
     "url": "https://monochrome-watches.com/editorial-watches-and-wonders-2026-the-trends-that-defined-the-year/"
-   }
+   },
+   "pid": "tag-heuer-monaco-evergraph"
   },
   {
    "b": "bulgari",
@@ -3152,7 +3191,8 @@
     "pub": "Monochrome Watches",
     "date": "2026-04-23",
     "url": "https://monochrome-watches.com/editorial-watches-and-wonders-2026-the-trends-that-defined-the-year/"
-   }
+   },
+   "pid": "bulgari-octo-finissimo-37"
   },
   {
    "b": "piaget",
@@ -3166,7 +3206,8 @@
     "pub": "한국경제",
     "date": "2026-11-25",
     "url": "https://www.hankyung.com/article/202611234561i"
-   }
+   },
+   "pid": "piaget-swinging-pebbles"
   },
   {
    "b": "tiffany",
@@ -3180,7 +3221,8 @@
     "pub": "한국경제",
     "date": "2026-09-06",
     "url": "https://www.hankyung.com/article/202609044327g"
-   }
+   },
+   "pid": "tiffany-1837-narrow-ring"
   }
  ],
  "reports": [
@@ -4023,7 +4065,7 @@
    "date": "2026-02-05",
    "b": "versace",
    "t": "피터 뮐리에가 베르사체를 맡았어요",
-   "d": "알라이아를 떠나 7월 1일부터 일을 시작했어요. 베르사체는 2025년 12월 프라다 그룹에 인수됐어요.",
+   "d": "알라이아를 떠나 7월 1일부터 일을 시작했어요. 베르사체는 2025년 12월 프라다 그룹(지금의 1913 그룹)에 인수됐어요.",
    "src": {
     "t": "피터 뮐리에, 베르사체 새 크리에이티브 디렉터 임명",
     "pub": "보그 코리아",
@@ -4377,6 +4419,18 @@
     "pub": "한국경제",
     "date": "2026-12-22",
     "url": "https://www.hankyung.com/article/2026122261921"
+   }
+  },
+  {
+   "date": "2026-12-01",
+   "b": "prada",
+   "t": "프라다 그룹이 이름을 1913 그룹으로 바꿨어요",
+   "d": "프라다 첫 매장이 문을 연 해에서 따온 이름이에요. 프라다, 미우미우, 베르사체 같은 브랜드 이름은 그대로예요.",
+   "src": {
+    "t": "Prada parent adopts 1913 Group name after Versace deal",
+    "pub": "TimesLIVE(로이터)",
+    "date": "2026-12-01",
+    "url": "https://www.timeslive.co.za/news/business/2026-12-01-prada-parent-adopts-1913-group-name-after-versace-deal/"
    }
   }
  ],

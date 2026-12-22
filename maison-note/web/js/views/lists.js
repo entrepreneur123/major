@@ -1,13 +1,13 @@
 // Plain list screens: all themes, the glossary, and step-by-step guides (first purchase, care).
 import { THEMES, TAX } from '../data.js';
 import { GUIDES } from '../editorial.js';
-import { themeProducts, filterFrom, filterProducts, serializeFilter, showcase } from '../engine.js';
+import { themeHasItems, filterFrom, filterProducts, serializeFilter, showcase } from '../engine.js';
 import { topbar, searchBtn, secHead, footer, empty, rail } from '../comp.js';
 import { esc } from '../ui.js';
 import notFound from './notfound.js';
 
 const themeRow = (th) => {
-  if (!themeProducts(th).length) return '';
+  if (!themeHasItems(th)) return '';
   return `<a href="#/t/${th.id}">${esc(th.ko)}</a>`;
 };
 

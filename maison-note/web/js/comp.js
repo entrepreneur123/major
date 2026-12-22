@@ -1,9 +1,9 @@
 // Shared view components (HTML strings). All data strings pass through esc().
 import { icon } from './icons.js';
 import { esc, won } from './ui.js';
-import { BRAND, SUB, bandOf } from './engine.js';
+import { BRAND, bandOf } from './engine.js';
 import { isWished, wishCount } from './store.js';
-import { PRICE_NOTE, TAX } from './data.js';
+import { TAX } from './data.js';
 import { PHOTOS, LOGOS, MORE, LOOKS } from './media.js';
 
 export const altOf = (p) => `${BRAND.get(p.b).n} ${p.k} 사진`;
@@ -156,7 +156,7 @@ export const WORDMARK = '<img class="wm-img" src="img/mark/wordmark.svg" alt="MA
 export function topbar({ back = false, title = '', caps = false, home = false, right = '', titleHtml = '' } = {}) {
   const l = back ? `<button class="icon-btn" data-act="back" aria-label="뒤로">${icon('back')}</button>` : '';
   const mid = home ? `<h1 class="wordmark">${WORDMARK}</h1>`
-    : titleHtml ? `<h1 class="title logo">${titleHtml}</h1>` : `<h1 class="title ${caps ? 'caps' : ''}">${esc(title)}</h1>`;
+    : titleHtml ? `<div class="title logo">${titleHtml}</div>` : `<h1 class="title ${caps ? 'caps' : ''}">${esc(title)}</h1>`;
   return `<header class="topbar ${home ? 'home' : ''}"><div class="l">${l}</div>${mid}<div class="r">${right}</div></header>`;
 }
 /** Right side of the top bar: two words, search and the wish list (with its count). */
@@ -196,6 +196,8 @@ function paged(list, mode) {
   return `${first}<div class="grow" data-grow="${key}" aria-hidden="true"></div>`;
 }
 export const grid = (list, mode = 'grid') => paged(list, mode);
+/** The first items of a long list and a way to all of them, so that what follows the list stays within reach. */
+export const gridTop = (list, href, n = 24) => grid(list.slice(0, n)) + (list.length > n ? `<p class="allp"><a class="btn ghost" href="${href}">${list.length.toLocaleString('ko-KR')}개 모두 보기</a></p>` : '');
 /** Adds the next page of any list whose end is within `reach` px of the viewport. Returns true if one grew. */
 export function growGrids(root = document, reach = 1400) {
   let grew = false;
@@ -220,17 +222,9 @@ export function secHead(title, { sub = '', more = '', moreLabel = '전체' } = {
 
 export function indexRow(x) {
   const p = x.p; const b = BRAND.get(p.b);
-  // Triangles are drawn as SVG: the bundled Pretendard subset has no ▲▼ glyphs.
-  const tri = (up) => `<svg class="tri" viewBox="0 0 8 8" aria-hidden="true"><path d="${up ? 'M4 1.5 7.5 6.5H.5z' : 'M4 6.5 .5 1.5h7z'}"/></svg>`;
-  const mv = x.move === 'new' ? '<span class="move new">NEW</span>'
-    : x.move === 'up' ? `<span class="move up" aria-label="${x.delta}계단 상승">${tri(true)}${x.delta}</span>`
-      : x.move === 'down' ? `<span class="move" aria-label="${x.delta}계단 하락">${tri(false)}${x.delta}</span>`
-        : '<span class="move" aria-label="변동 없음">–</span>';
-  return `<a class="irow" href="#/p/${esc(p.id)}"><div class="rk">${x.rank}</div>${pImg(p, '', { sizes: '64px' })}<div><div class="b">${bMark(b, 'row')}</div><div class="n">${esc(p.k)}</div><div class="pr">${priceHTML(p)}</div></div>${mv}</a>`;
+  return `<a class="irow" href="#/p/${esc(p.id)}"><div class="rk">${x.rank}</div>${pImg(p, '', { sizes: '64px' })}<div><div class="b">${bMark(b, 'row')}</div><div class="n">${esc(p.k)}</div><div class="pr">${priceHTML(p)}</div></div></a>`;
 }
 
-export const subLabel = (p) => SUB.get(p.s)?.label ?? '';
-export const priceNote = (text = PRICE_NOTE) => `<div class="price-note">${icon('info')}<span>${esc(text)}</span></div>`;
 
 export function empty(text, { glyph = 'search', action = '' } = {}) {
   return `<div class="empty">${icon(glyph, 'glyph')}<div>${text}</div>${action}</div>`;

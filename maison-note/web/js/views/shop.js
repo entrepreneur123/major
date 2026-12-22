@@ -1,9 +1,9 @@
-import { LISTED_CATS, SORTS, PRICE_NOTE } from '../data.js';
+import { LISTED_CATS, SORTS, PRICE_NOTE, CHECKED } from '../data.js';
 import { parseFilter, serializeFilter, filterProducts, sortProducts, facets, activeChips, DIMS, DIM, KEYS, TAB_KEYS, CAT, optLabel, norm } from '../engine.js';
 import { topbar, searchBtn, grid, empty } from '../comp.js';
 import { engage } from '../signals.js';
 import { listMode, setListMode } from '../store.js';
-import { esc, openSheet, closeSheet, haptic } from '../ui.js';
+import { esc, openSheet, closeSheet, haptic, keepFocus } from '../ui.js';
 import { icon } from '../icons.js';
 
 const GENDERS = [['W', '여성'], ['M', '남성'], ['U', '공용']];
@@ -38,7 +38,7 @@ function results(f, fc) {
 const HINT = {
   gd: '같은 카테고리의 모든 브랜드 상품과 가격을 견줘 나눈 구분이에요. 브랜드의 공식 등급이 아니에요.', lv: '그 브랜드 안에서 입문용인지, 대표 모델인지, 최고가 라인인지를 메종 노트가 나눴어요.', lg: '로고가 얼마나 드러나는지에 따른 구분이에요.', co: '브랜드 본사가 있는 나라예요.',
   er: '브랜드 설립 연도 기준이에요.', pr: '확인하지 못한 가격은 추정 가격대로 분류했어요.', a: '나이대는 메종 노트의 제안이에요.', ti: '브랜드 전체의 가격 위치를 메종 노트가 나눈 구분이에요.',
-  gr: '2026년 12월에 확인한 소속이에요.', de: '출처에서 등장 연도를 확인한 상품만 나와요.', tr: '기사와 리포트에 나온 트렌드예요.', z: '카테고리를 고르면 크기, 핏, 굽 높이, 케이스 지름을 고를 수 있어요.', s: '카테고리를 먼저 고르면 그 종류만 보여요.',
+  gr: `${CHECKED}에 확인한 소속이에요.`, de: '출처에서 등장 연도를 확인한 상품만 나와요.', tr: '기사와 리포트에 나온 트렌드예요.', z: '카테고리를 고르면 크기, 핏, 굽 높이, 케이스 지름을 고를 수 있어요.', s: '카테고리를 먼저 고르면 그 종류만 보여요.',
 };
 /** Options of one dimension for the filter sheet, with live counts. */
 function dimOptions(d, k, fc, find = '') {
@@ -59,7 +59,7 @@ function dimOptions(d, k, fc, find = '') {
 }
 
 function openFilter(f, apply, dim) {
-  const d = structuredClone(f);
+  const d = { ...f }; for (const k of Object.keys(d)) if (Array.isArray(d[k])) d[k] = d[k].slice();
   let k = dim || lastDim; let find = '';
   let fc = facets(d);
   const side = () => DIMS.map((x) => `<button data-dimtab="${x.k}" class="${k === x.k ? 'on' : ''}" aria-pressed="${k === x.k}">${esc(x.label)}${d[x.k].length ? `<i>${d[x.k].length}</i>` : ''}</button>`).join('');
@@ -126,7 +126,7 @@ export default function shop(ctx) {
       const fc = facets(f);
       // Keep the chip rows where the reader left them.
       const pos = [...ctl.querySelectorAll('.subtabs, .chips')].map((x) => x.scrollLeft);
-      ctl.innerHTML = controls(f, fc);
+      keepFocus(ctl, () => { ctl.innerHTML = controls(f, fc); });
       ctl.querySelectorAll('.subtabs, .chips').forEach((x, i) => { x.scrollLeft = pos[i] || 0; });
       res.innerHTML = results(f, fc);
       if (!keepScroll) {

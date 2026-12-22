@@ -11,7 +11,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // is listed, otherwise the first listed item (with sample reviews if asked).
 async function loadIds() {
   const url = require('url').pathToFileURL(require('path').resolve(__dirname, '../../web/js/data.js')).href;
-  const d = await import(url);
+  const d = await import(url); await d.loadDetails();
   const all = d.PRODUCTS.map((p) => p.id);
   const withRv = all.filter((id) => (d.SEED_COMMENTS[id] || []).length >= 2);
   const pick = (pref, needReviews = false, not = []) => {
@@ -190,7 +190,7 @@ async function loadIds() {
   // 11. odd info routes and search composing
   blocks.push(async () => {
     const page = await newPage();
-    for (const h of ['#/info/constructor', '#/info/__proto__', '#/info/toString']) { await page.goto(BASE + h); await sleep(250); }
+    for (const h of ['#/info/constructor', '#/info/__proto__', '#/info/toString']) { await page.goto(BASE + h); await page.waitForSelector('.empty', { timeout: 8000 }).catch(() => {}); }
     ok(await page.evaluate(() => !!document.querySelector('.empty')), 'odd info routes show the empty state');
     await page.goto(BASE + '#/search'); await sleep(400);
     await page.fill('[data-in]', '샤ㄴ'); await sleep(350);
@@ -203,6 +203,7 @@ async function loadIds() {
   blocks.push(async () => {
     const page = await newPage();
     const r = await page.goto(BASE + '#/search').then(() => page.evaluate(async () => {
+      await (await import(new URL('js/data.js', location.href).href)).loadDetails();
       const e = await import(new URL('js/engine.js', location.href).href);
       const s = (q) => e.search(q);
       return {
@@ -210,12 +211,97 @@ async function loadIds() {
         hub: s('트렌치').hubs.map((h) => h.href),
         black: s('블랙').products.length,
         cho: s('ㅅㄴ').hubs.length,
+        typo: [['샤넬가방', '샤넬 가방'], ['까르티에', '까르띠에'], ['로렉스', '롤렉스'], ['루이뷔통', '루이 비통'], ['gucchi', '구찌'], ['몽클레르패딩', '몽클레르 패딩']].filter(([q, want]) => s(q).fix !== want || !s(q).products.length).map(([q]) => `${q} -> ${s(q).fix}`),
+        junk: ['qwerty', '아무말', 'ㅁㄴㅇㄹㅁㄴ'].filter((q) => s(q).fix),
       };
     }));
     ok(r.dead.length === 0, 'everyday words find items', r.dead.join(', '));
     ok(r.hub.includes('#/type/trench'), 'search links to the matching guide', r.hub.join(' '));
     ok(r.black > 60, 'long result lists are not cut at 60', String(r.black));
+    ok(r.typo.length === 0, 'a brand spelled another way, or joined to the next word, is still found', r.typo.join(', '));
+    ok(r.junk.length === 0, 'nonsense is not turned into a brand', r.junk.join(', '));
     ok(r.cho === 0, 'initial-consonant search shows no unrelated shortcuts');
+    await page.context().close();
+  });
+
+  // 13. the long texts come in a second file: an early tap waits for them, a later one wins, a failure is said
+  blocks.push(async () => {
+    const page = await newPage();
+    await page.route('**/js/details.js', async (r) => { await new Promise((x) => setTimeout(x, 900)); await r.continue(); });
+    await page.goto(BASE); await page.waitForSelector('.cover');
+    await page.evaluate((id) => { location.hash = `#/p/${id}`; }, P3);
+    await page.waitForSelector('.pd', { timeout: 6000 }).catch(() => {});
+    const first = await page.evaluate(() => ({ note: document.querySelector('.tip')?.textContent || '', bad: /undefined/.test(document.body.innerText) }));
+    ok(first.note.length > 5 && !first.bad, 'an item opened before its texts have arrived shows them when they do', JSON.stringify(first));
+    await page.context().close();
+    const p2 = await newPage();
+    await p2.route('**/js/details.js', async (r) => { await new Promise((x) => setTimeout(x, 900)); await r.continue(); });
+    await p2.goto(BASE); await p2.waitForSelector('.cover');
+    await p2.evaluate((id) => { location.hash = `#/p/${id}`; setTimeout(() => { location.hash = '#/brands'; }, 80); }, P3);
+    await p2.waitForTimeout(2600);
+    ok(await p2.evaluate(() => location.hash === '#/brands' && Boolean(document.querySelector('.blist'))), 'the last screen asked for is the one shown');
+    await p2.context().close();
+  });
+
+  // 14. wish list: full means full, removing can be undone, and the focus stays in the list
+  blocks.push(async () => {
+    const ids = await (async () => { const d = await import(require('url').pathToFileURL(require('path').resolve(__dirname, '../../web/js/data.js')).href); return d.PRODUCTS.map((p) => p.id); })();
+    const page = await newPage();
+    await page.goto(BASE);
+    await page.evaluate((list) => localStorage.setItem('mn.v1', JSON.stringify({ v: 1, wish: list })), ids.slice(0, 300));
+    await page.goto('about:blank'); await page.goto(BASE + `#/p/${ids[310]}`);
+    await page.waitForSelector('[data-wish]'); await page.click('.topbar [data-wish]');
+    const full = await page.evaluate(() => ({ n: JSON.parse(localStorage.getItem('mn.v1')).wish.length, t: document.querySelector('.toast').textContent, on: document.querySelector('.topbar [data-wish]').classList.contains('on') }));
+    ok(full.n === 300 && /300/.test(full.t) && !full.on, 'a full wish list says so and drops nothing', JSON.stringify(full));
+    await page.evaluate(() => { location.hash = '#/wish'; });
+    await page.waitForSelector('.grid [data-wish]');
+    await page.focus('.grid [data-wish]'); await page.keyboard.press('Enter');
+    await page.waitForSelector('.toast.on button');
+    const gone = await page.evaluate(() => ({ n: JSON.parse(localStorage.getItem('mn.v1')).wish.length, f: document.activeElement !== document.body }));
+    await page.click('.toast button');
+    const back = await page.evaluate(() => JSON.parse(localStorage.getItem('mn.v1')).wish.length);
+    ok(gone.n === 299 && back === 300, 'a removed item can be brought back', `${gone.n} ${back}`);
+    ok(gone.f, 'the focus stays on the page after an item leaves the list');
+    await page.context().close();
+  });
+
+  // 15. reviews: what is refused, what is not, and changing one that is saved
+  blocks.push(async () => {
+    const page = await newPage();
+    await page.goto(BASE + `#/p/${P3}`); await page.waitForSelector('[data-write]');
+    const write = async (text) => {
+      await page.click('[data-write]'); await page.waitForSelector('.sheet [data-submit]');
+      await page.click('[data-own="own"]'); await page.click('[data-r="4"]');
+      for (const k of ['d', 'u', 'v']) await page.click(`[data-c="${k}"][data-n="4"]`);
+      await page.fill('#rv-text', text); if (await page.$('#rv-nick')) await page.fill('#rv-nick', '테스트');
+      await page.click('[data-submit]'); await page.waitForTimeout(350);
+      const err = await page.evaluate(() => document.querySelector('[data-err]')?.textContent || '');
+      if (err) { await page.click('[data-cancel]'); await page.waitForTimeout(400); }
+      return err;
+    };
+    const bad = []; for (const t of ['정품 새상품 팝니다 200만원', '연락은 example.shop 으로 주세요', '이런 씨발 같은 가방이네요', '010-1234-5678 로 연락 주세요']) if (!await write(t)) bad.push(t);
+    ok(bad.length === 0, 'links, phone numbers, sales posts and swear words are refused', bad.join(' / '));
+    const good = await write('도시발전 전시 보러 갈 때 들었어요. 매장에서만 판매 중이에요.');
+    ok(!good, 'an ordinary sentence is not refused', good);
+    await page.click('[data-edit]'); await page.waitForSelector('#rv-text');
+    await page.fill('#rv-text', '한 달 들어 보니 어깨끈이 편해요.'); await page.click('[data-submit]'); await page.waitForTimeout(400);
+    const list = await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('mn.v1')).comments)[0].map((c) => c.text));
+    ok(list.length === 1 && list[0].startsWith('한 달'), 'a saved review can be changed in place', JSON.stringify(list));
+    await page.context().close();
+  });
+
+  // 16. nothing sticks out sideways, also with every row at the bottom of a guide opened
+  blocks.push(async () => {
+    const page = await newPage(); const wide = [];
+    for (const h of ['#/g/material/lambskin', '#/g/age/30e', '#/type/trench', '#/b/jean-paul-gaultier', `#/p/${P3}`]) {
+      await page.goto('about:blank'); await page.goto(BASE + h); await page.waitForSelector('details.fold');
+      const w = await page.evaluate(() => { document.querySelectorAll('details.fold').forEach((d) => { d.open = true; }); return document.documentElement.scrollWidth - window.innerWidth; });
+      if (w > 0) wide.push(`${h} +${w}`);
+    }
+    ok(wide.length === 0, 'opened rows stay inside the screen', wide.join(', '));
+    await page.goto('about:blank'); await page.goto(BASE + '#/b/jean-paul-gaultier'); await page.waitForSelector('details.fold');
+    const opened = await page.evaluate(() => new Promise((done) => { window.open = (u) => { done(u); return null; }; document.querySelectorAll('details.fold').forEach((d) => { d.open = true; }); const a = [...document.querySelectorAll('.facts a[data-ext]')].pop(); if (a) a.click(); setTimeout(() => done(''), 500); }));
+    ok(/^https:\/\/.+\/$/.test(opened), 'an official address without a path opens', opened);
     await page.context().close();
   });
 

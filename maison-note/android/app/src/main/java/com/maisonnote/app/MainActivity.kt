@@ -1,6 +1,7 @@
 package com.maisonnote.app
 
 import android.annotation.SuppressLint
+import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.res.Configuration
@@ -32,6 +33,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.annotation.RequiresApi
+import androidx.core.net.toUri
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -60,6 +62,8 @@ class MainActivity : ComponentActivity() {
     private var backQueryInFlight = false
     private var paused = false
     private var lastExternalOpenAt = 0L
+    private val backQueryTimeout = Runnable { backQueryInFlight = false }
+    private var screen = "" // the page's "#/..." address, kept so that a restart returns to it
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val splash = installSplashScreen()
@@ -84,6 +88,7 @@ class MainActivity : ComponentActivity() {
         }
 
         haptics = Haptics(this)
+        screen = savedInstanceState?.getString(STATE_SCREEN).orEmpty()
 
         val root = FrameLayout(this).apply { setBackgroundColor(Color.WHITE) }
         val web = try {
@@ -116,7 +121,41 @@ class MainActivity : ComponentActivity() {
             override fun handleOnBackPressed() = onBackFromSystem()
         })
 
-        web.loadUrl(START_URL)
+        if (webViewTooOld()) askForWebViewUpdate() else web.loadUrl(START_URL + screen)
+    }
+
+    /** The page uses features that WebView got in version $MIN_WEBVIEW; an older one would show a blank screen. */
+    private fun webViewTooOld(): Boolean {
+        val version = WebViewCompat.getCurrentWebViewPackage(this)?.versionName?.substringBefore('.')?.toIntOrNull()
+        return version != null && version < MIN_WEBVIEW // unknown: try
+    }
+
+    private fun askForWebViewUpdate() {
+        splashReleased = true
+        val pkg = WebViewCompat.getCurrentWebViewPackage(this)?.packageName ?: "com.google.android.webview"
+        AlertDialog.Builder(this)
+            .setTitle(R.string.webview_old_title)
+            .setMessage(R.string.webview_old)
+            .setPositiveButton(R.string.update) { _, _ ->
+                openExternal("https://play.google.com/store/apps/details?id=$pkg".toUri())
+                finish()
+            }
+            .setNegativeButton(R.string.close) { _, _ -> finish() }
+            .setOnCancelListener { finish() }
+            .show()
+    }
+
+    /** Android may close the app while the browser is in front: remember the screen for the way back. */
+    override fun onSaveInstanceState(outState: Bundle) {
+        rememberScreen(webView)
+        outState.putString(STATE_SCREEN, screen)
+        super.onSaveInstanceState(outState)
+    }
+
+    private fun rememberScreen(web: WebView?) {
+        val url = web?.url ?: return
+        val hash = url.substringAfter('#', "")
+        screen = if (url.startsWith(START_URL) && hash.startsWith("/") && hash.length <= MAX_SCREEN_CHARS) "#$hash" else ""
     }
 
     @SuppressLint("SetJavaScriptEnabled") // JS is the app; content is our own bundled assets only.
@@ -203,7 +242,7 @@ class MainActivity : ComponentActivity() {
                 splashReleased = true
             }
             is BridgeMessage.OpenUrl -> openExternal(parsed.uri)
-            BridgeMessage.Exit -> finish()
+            is BridgeMessage.Share -> share(parsed.text)
         }
     }
 
@@ -220,6 +259,14 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun share(text: String) {
+        val now = SystemClock.uptimeMillis()
+        if (now - lastExternalOpenAt < EXTERNAL_OPEN_DEBOUNCE_MS) return
+        lastExternalOpenAt = now
+        val intent = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+        startActivity(Intent.createChooser(intent, null))
+    }
+
     // ------------------------------------------------------------------ native -> JS
 
     private fun onBackFromSystem() {
@@ -230,7 +277,9 @@ class MainActivity : ComponentActivity() {
         }
         if (backQueryInFlight) return
         backQueryInFlight = true
+        mainHandler.postDelayed(backQueryTimeout, BACK_TIMEOUT_MS) // a page that never answers must not block the button
         web.evaluateJavascript(JS_BACK) { result ->
+            mainHandler.removeCallbacks(backQueryTimeout)
             backQueryInFlight = false
             if (result != "true") finish()
         }
@@ -305,10 +354,12 @@ class MainActivity : ComponentActivity() {
             // The renderer crashed or was killed for memory. The WebView is now unusable; rebuild
             // the activity instead of letting the app crash. Guard against a crash loop.
             Log.e(TAG, "render process gone (crash=${detail.didCrash()})")
+            rememberScreen(view)
             if (view == webView) destroyWebView()
             val now = SystemClock.elapsedRealtime()
             if (now - lastRendererLossAt < RENDERER_LOOP_WINDOW_MS) rendererLossCount++ else rendererLossCount = 1
             lastRendererLossAt = now
+            if (rendererLossCount > 1) screen = "" // that screen may be what kills it: start from home
             if (rendererLossCount > MAX_RENDERER_RECREATES) finish() else recreate()
             return true
         }
@@ -339,6 +390,10 @@ class MainActivity : ComponentActivity() {
 
         private const val SPLASH_TIMEOUT_MS = 2500L
         private const val EXTERNAL_OPEN_DEBOUNCE_MS = 1000L
+        private const val BACK_TIMEOUT_MS = 2000L
+        private const val STATE_SCREEN = "screen"
+        private const val MAX_SCREEN_CHARS = 500
+        private const val MIN_WEBVIEW = 88
 
         private const val JS_BACK = "(window.__onAndroidBack ? window.__onAndroidBack() : false)"
         private const val JS_PAUSE = "window.__onAndroidPause && window.__onAndroidPause()"

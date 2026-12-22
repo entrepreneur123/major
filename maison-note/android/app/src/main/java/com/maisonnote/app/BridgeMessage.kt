@@ -15,11 +15,12 @@ sealed interface BridgeMessage {
     data class Haptic(val style: Haptics.Style) : BridgeMessage
     data object Ready : BridgeMessage
     data class OpenUrl(val uri: Uri) : BridgeMessage
-    data object Exit : BridgeMessage
+    data class Share(val text: String) : BridgeMessage
 
     companion object {
         const val MAX_MESSAGE_CHARS = 4096
         const val MAX_URL_CHARS = 2048
+        const val MAX_SHARE_CHARS = 1000
 
         fun parse(raw: String?): BridgeMessage? {
             if (raw == null || raw.isEmpty() || raw.length > MAX_MESSAGE_CHARS) return null
@@ -32,7 +33,7 @@ sealed interface BridgeMessage {
                 "haptic" -> Haptics.Style.fromWire(json.optString("style"))?.let { Haptic(it) }
                 "ready" -> Ready
                 "openUrl" -> parseExternalUrl(json.optString("url"))?.let { OpenUrl(it) }
-                "exit" -> Exit
+                "share" -> json.optString("text").trim().takeIf { it.isNotEmpty() && it.length <= MAX_SHARE_CHARS }?.let { Share(it) }
                 else -> null
             }
         }

@@ -52,7 +52,7 @@ JS → native (`NativeBridge.postMessage(JSON.stringify(msg))`), every message s
 | `{type:"haptic", style:"tick"\|"light"\|"medium"\|"heavy"\|"success"\|"error"}` | Vibration; `tick` throttled to one per 30 ms |
 | `{type:"ready"}` | Dismisses the splash (else it dismisses itself after 2500 ms) |
 | `{type:"openUrl", url:"https://..."}` | Opens another host in the external browser (https only, 1 s debounce) |
-| `{type:"exit"}` | `finish()` |
+| `{type:"share", text:"..."}` | Opens the system share sheet with the text (1-1,000 characters) |
 
 Native → JS hooks the page defines (see `web/js/app.js`):
 
@@ -70,6 +70,8 @@ Native → JS hooks the page defines (see `web/js/app.js`):
 - **Removed**: photo picker, camera, FileProvider, the photo-picker metadata service, `appCategory="game"` / `isGame`.
 - **Media**: `mediaPlaybackRequiresUserGesture = true` (the app plays no media).
 - **Colours**: window, root and WebView backgrounds are white (`#FFFFFF`), matching the page, so there is no colour flash. Splash: white with the monogram.
+- **Return after a kill**: the current screen (`#/...`) is saved in `onSaveInstanceState` and opened again, so coming back from the browser does not start at home.
+- **Old WebView**: below version 88 the page would stay blank (CSS `aspect-ratio`, `||=`), so the app asks for a WebView update instead.
 - **Backup**: only WebView localStorage (cloud backup only when end-to-end encrypted; also device-to-device transfer).
 - **Strings**: Korean (`localeFilters = ko`).
 

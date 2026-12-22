@@ -1,0 +1,2640 @@
+{
+ "logos": [
+  [
+   "givenchy",
+   "Givenchy",
+   "givenchy__1",
+   {
+    "wm_box": [
+     0,
+     0.78,
+     1,
+     1
+    ],
+    "notes": "4G emblem over GIVENCHY (2003 design, Commons SVG); -wm keeps the name only."
+   }
+  ],
+  [
+   "chloe",
+   "Chloé",
+   "chloe__1",
+   {
+    "notes": "Chloé wordmark, version introduced in 2024 (Commons dates it 22 June 2024)."
+   }
+  ],
+  [
+   "lanvin",
+   "Lanvin",
+   "lanvin__1",
+   {
+    "notes": "LANVIN wordmark, 2023 version."
+   }
+  ],
+  [
+   "versace",
+   "Versace",
+   "versace__1",
+   {
+    "outdated": "possibly",
+    "notes": "VERSACE wordmark without the Medusa. The Commons title says \"old logo\"; no redesign of the lettering was found, but its current use was not confirmed."
+   }
+  ],
+  [
+   "dolce-gabbana",
+   "Dolce&Gabbana",
+   "dolce-gabbana__1",
+   {
+    "notes": "DOLCE & GABBANA wordmark (Commons: 1985-)."
+   }
+  ],
+  [
+   "giorgio-armani",
+   "Giorgio Armani",
+   "giorgio-armani__1",
+   {
+    "notes": "GIORGIO ARMANI wordmark."
+   }
+  ],
+  [
+   "emporio-armani",
+   "Emporio Armani",
+   "emporio-armani__1",
+   {
+    "notes": "EMPORIO ARMANI wordmark with the eagle between the words (Commons licence tag: PD textlogo)."
+   }
+  ],
+  [
+   "brioni",
+   "Brioni",
+   "brioni__1",
+   {
+    "notes": "Brioni script wordmark (Commons upload 2024 from the brand site)."
+   }
+  ],
+  [
+   "kiton",
+   "Kiton",
+   "kiton__1",
+   {
+    "notes": "Kiton wordmark with the red dot."
+   }
+  ],
+  [
+   "canali",
+   "Canali",
+   "canali__1",
+   {
+    "wm_box": [
+     0,
+     0.5,
+     1,
+     0.88
+    ],
+    "notes": "Monogram, CANALI and 1934; -wm keeps the name only."
+   }
+  ],
+  [
+   "marni",
+   "Marni",
+   "marni__1",
+   {
+    "notes": "MARNI wordmark."
+   }
+  ],
+  [
+   "missoni",
+   "Missoni",
+   "missoni__1",
+   {
+    "notes": "MISSONI wordmark."
+   }
+  ],
+  [
+   "etro",
+   "Etro",
+   "etro__1",
+   {
+    "notes": "ETRO wide wordmark (2022 rebrand; Commons upload 2024 from the brand site)."
+   }
+  ],
+  [
+   "jil-sander",
+   "Jil Sander",
+   "jil-sander__1",
+   {
+    "outdated": "possibly",
+    "notes": "JIL SANDER wordmark. In 2026 the brand also began using a short \"JIL\" mark on products (Highsnobiety); whether it replaces the full name was not confirmed."
+   }
+  ],
+  [
+   "moschino",
+   "Moschino",
+   "moschino__1",
+   {
+    "notes": "MOSCHINO wordmark."
+   }
+  ],
+  [
+   "roberto-cavalli",
+   "Roberto Cavalli",
+   "roberto-cavalli__1",
+   {
+    "outdated": "possibly",
+    "notes": "roberto cavalli lowercase wordmark; not verified against the newest brand material."
+   }
+  ],
+  [
+   "pucci",
+   "Pucci",
+   "pucci__1",
+   {
+    "notes": "PUCCI wordmark (the shortened name in use since 2021)."
+   }
+  ],
+  [
+   "golden-goose",
+   "Golden Goose",
+   "golden-goose__1",
+   {
+    "notes": "GOLDEN GOOSE with the star, 2020 version."
+   }
+  ],
+  [
+   "stone-island",
+   "Stone Island",
+   "stone-island__1",
+   {
+    "notes": "STONE ISLAND with the compass star (the star sits between the words, so there is no -wm)."
+   }
+  ],
+  [
+   "cp-company",
+   "C.P. Company",
+   "cp-company__1",
+   {
+    "notes": "C.P. COMPANY stacked wordmark."
+   }
+  ],
+  [
+   "furla",
+   "Furla",
+   "furla__1",
+   {
+    "notes": "FURLA wordmark, 2019 version."
+   }
+  ],
+  [
+   "diesel",
+   "Diesel",
+   "diesel__2",
+   {
+    "notes": "White DIESEL on the red label."
+   }
+  ],
+  [
+   "agnona",
+   "Agnona",
+   "agnona__1",
+   {
+    "ink": "#000000",
+    "outdated": "possibly",
+    "wm_box": [
+     0,
+     0.08,
+     1,
+     0.59
+    ],
+    "notes": "AGNONA with the line est. 1953 ITALY; -wm keeps the name only. Commons has only a small JPEG; not verified as the newest version."
+   }
+  ],
+  [
+   "jacquemus",
+   "Jacquemus",
+   "jacquemus__1",
+   {
+    "notes": "JACQUEMUS wordmark (Commons upload 2024 from the brand site)."
+   }
+  ],
+  [
+   "isabel-marant",
+   "Isabel Marant",
+   "isabel-marant__1",
+   {
+    "notes": "ISABEL MARANT stacked wordmark, 2023 version."
+   }
+  ],
+  [
+   "balmain",
+   "Balmain",
+   "balmain-b__1",
+   {
+    "wm_box": [
+     0,
+     0,
+     1,
+     0.62
+    ],
+    "notes": "BALMAIN PARIS sans-serif logo of the 2018 rebrand; -wm drops PARIS. The older inline-serif files on Commons were not used."
+   }
+  ],
+  [
+   "schiaparelli",
+   "Schiaparelli",
+   "schiaparelli__1",
+   {
+    "notes": "Schiaparelli signature wordmark."
+   }
+  ],
+  [
+   "jean-paul-gaultier",
+   "Jean Paul Gaultier",
+   "jean-paul-gaultier__1",
+   {
+    "notes": "Jean Paul GAULTIER wordmark."
+   }
+  ],
+  [
+   "apc",
+   "A.P.C.",
+   "apc-b__1s",
+   {
+    "ink": "#050505",
+    "notes": "A.P.C. wordmark; Commons JPEG described as the official logo. The SVG on Commons is a user redraw and was not used."
+   }
+  ],
+  [
+   "acne-studios",
+   "Acne Studios",
+   "acne-studios__1",
+   {
+    "notes": "Acne Studios wordmark, 2021 version."
+   }
+  ],
+  [
+   "rabanne",
+   "Rabanne",
+   "rabanne__1",
+   {
+    "notes": "rabanne wordmark of the 2023 rename (Paco Rabanne to Rabanne)."
+   }
+  ],
+  [
+   "nina-ricci",
+   "Nina Ricci",
+   "nina-ricci__1",
+   {
+    "notes": "NINA RICCI wordmark."
+   }
+  ],
+  [
+   "kenzo",
+   "Kenzo",
+   "kenzo__1",
+   {
+    "notes": "Red KENZO PARIS label, in use since 2022. PARIS is green on red in the Commons file and hard to read at small size."
+   }
+  ],
+  [
+   "akris",
+   "Akris",
+   "akris__1",
+   {
+    "notes": "A-K-R-I-S- wordmark."
+   }
+  ],
+  [
+   "hugo-boss",
+   "BOSS",
+   "hugo-boss__1",
+   {
+    "notes": "BOSS wordmark, 2021 version."
+   }
+  ],
+  [
+   "longchamp",
+   "Longchamp",
+   "longchamp__1",
+   {
+    "wm_box": [
+     0,
+     0,
+     1,
+     0.617
+    ],
+    "notes": "LONGCHAMP with PARIS; -wm drops PARIS."
+   }
+  ],
+  [
+   "zadig-voltaire",
+   "Zadig&Voltaire",
+   "zadig-voltaire__1",
+   {
+    "notes": "ZADIG&VOLTAIRE wordmark (Commons upload 2025)."
+   }
+  ],
+  [
+   "vetements",
+   "Vetements",
+   "vetements__2",
+   {
+    "notes": "VETEMENTS wordmark; Commons has a PNG under PD-textlogo (the SVG there is CC BY-SA and was not used)."
+   }
+  ],
+  [
+   "harry-winston",
+   "Harry Winston",
+   "harry-winston__1",
+   {
+    "notes": "HARRY WINSTON wordmark (from the company annual report 2007/08)."
+   }
+  ],
+  [
+   "damiani",
+   "Damiani",
+   "damiani__1",
+   {
+    "wm_box": [
+     0,
+     0,
+     1,
+     0.8
+    ],
+    "notes": "DAMIANI with the line HANDMADE IN ITALY SINCE 1924; -wm keeps the name only."
+   }
+  ],
+  [
+   "fred",
+   "FRED",
+   "fred__1",
+   {
+    "notes": "FRED wordmark, navy."
+   }
+  ],
+  [
+   "garrard",
+   "Garrard",
+   "garrard-b__1",
+   {
+    "wm_box": [
+     0,
+     0,
+     1,
+     0.68
+    ],
+    "notes": "GARRARD with LONDON 1735; -wm keeps the name only."
+   }
+  ],
+  [
+   "jacob-co",
+   "Jacob & Co.",
+   "jacob-co-b__1",
+   {
+    "wm_box": [
+     0,
+     0.76,
+     1,
+     1
+    ],
+    "notes": "J&Co monogram over JACOB & Co.; -wm keeps the name only. Commons has only a small PNG (300 px)."
+   }
+  ],
+  [
+   "david-yurman",
+   "David Yurman",
+   "david-yurman__1",
+   {
+    "notes": "DAVID YURMAN wordmark (Commons upload 2022 from the brand site)."
+   }
+  ],
+  [
+   "qeelin",
+   "Qeelin",
+   "qeelin__1",
+   {
+    "notes": "qeelin wordmark with the red accent."
+   }
+  ],
+  [
+   "swarovski",
+   "Swarovski",
+   "swarovski__1",
+   {
+    "notes": "SWAROVSKI wordmark of the 2021 rebrand, without the swan. The Commons page carries PD-textlogo next to the uploader's own CC BY-SA tag."
+   }
+  ],
+  [
+   "bernardaud",
+   "Bernardaud",
+   "bernardaud__1",
+   {
+    "notes": "BERNARDAUD wordmark."
+   }
+  ],
+  [
+   "ginori-1735",
+   "Ginori 1735",
+   "ginori-1735__1",
+   {
+    "wm_box": [
+     0,
+     0,
+     1,
+     0.9
+    ],
+    "notes": "GINORI 1735 (2020 name) with ITALIA; -wm drops ITALIA."
+   }
+  ],
+  [
+   "herend",
+   "Herend",
+   "herend__1",
+   {
+    "ink": "#b79949",
+    "notes": "Herend script in gold; Commons has only a small PNG on white."
+   }
+  ],
+  [
+   "pelikan",
+   "Pelikan",
+   "pelikan__1",
+   {
+    "notes": "Pelikan script wordmark in blue, without the bird emblem."
+   }
+  ],
+  [
+   "graf-von-faber-castell",
+   "Graf von Faber-Castell",
+   "graf-von-faber-castell__1",
+   {
+    "main_box": [
+     0,
+     0.7,
+     1,
+     1
+    ],
+    "notes": "Only the lettering GRAF VON FABER-CASTELL is used; the drawn coat of arms above it was left out (its public-domain claim is doubtful). Grey as in the file."
+   }
+  ],
+  [
+   "caran-dache",
+   "Caran d'Ache",
+   "caran-dache__1",
+   {
+    "wm_box": [
+     0,
+     0,
+     1,
+     0.58
+    ],
+    "notes": "CARAN D'ACHE in red with Genève; -wm drops Genève."
+   }
+  ],
+  [
+   "montegrappa",
+   "Montegrappa",
+   "montegrappa__1",
+   {
+    "notes": "Montegrappa script wordmark."
+   }
+  ],
+  [
+   "swaine",
+   "Swaine",
+   "swaine__1",
+   {
+    "main_box": [
+     0.05,
+     0.42,
+     0.95,
+     0.95
+    ],
+    "ink": "#1c1d1a",
+    "wm_box": [
+     0.05,
+     0.42,
+     0.95,
+     0.77
+    ],
+    "notes": "SWAINE LONDON lettering; the drawn horse emblem above it was left out. The Commons file is tagged CC0 with the brand named as author; that claim was not verified further. -wm drops LONDON."
+   }
+  ],
+  [
+   "bang-olufsen",
+   "Bang & Olufsen",
+   "bang-olufsen__1",
+   {
+    "wm_box": [
+     0,
+     0.75,
+     0.66,
+     1
+    ],
+    "notes": "BANG & OLUFSEN with the grey B&O monogram; -wm keeps the name."
+   }
+  ],
+  [
+   "fritz-hansen",
+   "Fritz Hansen",
+   "fritz-hansen__1",
+   {
+    "notes": "Fritz Hansen wordmark in gold."
+   }
+  ],
+  [
+   "vitra",
+   "Vitra",
+   "vitra__1",
+   {
+    "notes": "vitra. wordmark."
+   }
+  ],
+  [
+   "stella-mccartney",
+   "Stella McCartney",
+   "stella-mccartney__1",
+   {
+    "notes": "STELLA McCARTNEY dotted wordmark (2001 design)."
+   }
+  ],
+  [
+   "jw-anderson",
+   "JW Anderson",
+   "jw-anderson__1",
+   {
+    "notes": "JW ANDERSON wordmark (Commons date 2008)."
+   }
+  ],
+  [
+   "barbour",
+   "Barbour",
+   "barbour__1",
+   {
+    "notes": "Barbour wordmark in green, 2018 version."
+   }
+  ],
+  [
+   "dunhill",
+   "Dunhill",
+   "dunhill__1",
+   {
+    "wm_box": [
+     0,
+     0,
+     1,
+     0.86
+    ],
+    "notes": "dunhill with LONDON; -wm drops LONDON. From a 2008 Richemont report; no later redesign was found. (Commons \"Dunhill logo.png\" belongs to the cigarette brand and was not used.)"
+   }
+  ],
+  [
+   "johnstons-of-elgin",
+   "Johnstons of Elgin",
+   "johnstons-of-elgin__1",
+   {
+    "main_box": [
+     0.39,
+     0,
+     1,
+     1
+    ],
+    "wm_box": [
+     0.39,
+     0,
+     1,
+     1
+    ],
+    "wm_erase": [
+     [
+      0.79,
+      0.08,
+      1,
+      0.225
+     ]
+    ],
+    "notes": "Only the lettering is used; the drawn emblem (bee, thistle) was left out because its public-domain claim is doubtful. -wm also drops SINCE 1797."
+   }
+  ],
+  [
+   "smythson",
+   "Smythson",
+   "smythson__1",
+   {
+    "wm_box": [
+     0,
+     0.3,
+     1,
+     0.7
+    ],
+    "notes": "SMYTHSON with EST 1887 / OF BOND STREET; -wm keeps SMYTHSON. The small Commons PNG is cut about one pixel tight at the right edge of the N."
+   }
+  ],
+  [
+   "tom-ford",
+   "Tom Ford",
+   "tom-ford__1",
+   {
+    "notes": "TOM FORD wordmark."
+   }
+  ],
+  [
+   "ralph-lauren",
+   "Ralph Lauren",
+   "ralph-lauren__1",
+   {
+    "notes": "RALPH LAUREN wordmark."
+   }
+  ],
+  [
+   "coach",
+   "Coach",
+   "coach__1",
+   {
+    "outdated": "possibly",
+    "wm_box": [
+     0.08,
+     0.25,
+     0.92,
+     0.75
+    ],
+    "notes": "COACH in the hang-tag frame (Commons 2013); -wm keeps COACH only. Not confirmed as the newest lockup."
+   }
+  ],
+  [
+   "marc-jacobs",
+   "Marc Jacobs",
+   "marc-jacobs__1",
+   {
+    "notes": "MARC JACOBS wordmark."
+   }
+  ],
+  [
+   "tory-burch",
+   "Tory Burch",
+   "tory-burch__1",
+   {
+    "notes": "TORY BURCH with the round double-T emblem between the words."
+   }
+  ],
+  [
+   "michael-kors",
+   "Michael Kors Collection",
+   "michael-kors__1",
+   {
+    "notes": "MICHAEL KORS wordmark."
+   }
+  ],
+  [
+   "carolina-herrera",
+   "Carolina Herrera",
+   "carolina-herrera__2",
+   {
+    "notes": "CAROLINA HERRERA wordmark (without NEW YORK)."
+   }
+  ],
+  [
+   "off-white",
+   "Off-White",
+   "off-white__1",
+   {
+    "notes": "Off-White(TM) wordmark."
+   }
+  ],
+  [
+   "canada-goose",
+   "Canada Goose",
+   "canada-goose__1",
+   {
+    "notes": "CANADA GOOSE wordmark, 2023 version."
+   }
+  ],
+  [
+   "comme-des-garcons",
+   "Comme des Garçons",
+   "comme-des-garcons__1",
+   {
+    "notes": "COMME des GARÇONS wordmark with the star under the Ç."
+   }
+  ],
+  [
+   "visvim",
+   "visvim",
+   "visvim__1",
+   {
+    "notes": "visvim wordmark."
+   }
+  ],
+  [
+   "undercover",
+   "Undercover",
+   "undercover__1",
+   {
+    "ink": "#000000",
+    "wm_box": [
+     0,
+     0.36,
+     1,
+     0.548
+    ],
+    "notes": "UNDERCOVER / JUN TAKAHASHI; -wm keeps UNDERCOVER. Commons has only a small JPEG."
+   }
+  ],
+  [
+   "sergio-rossi",
+   "Sergio Rossi",
+   "sergio-rossi__1",
+   {
+    "notes": "sergio rossi wordmark."
+   }
+  ],
+  [
+   "john-lobb",
+   "John Lobb",
+   "john-lobb-b__2",
+   {
+    "notes": "JOHN LOBB sans-serif wordmark of John Lobb SAS (the Hermès-owned ready-to-wear shoemaker). The brown JL / BOOTMAKER version on Commons is the older one."
+   }
+  ],
+  [
+   "oliver-peoples",
+   "Oliver Peoples",
+   "oliver-peoples__1",
+   {
+    "wm_box": [
+     0,
+     0,
+     1,
+     0.6
+    ],
+    "notes": "OLIVER PEOPLES with LOS ANGELES; -wm keeps the name only."
+   }
+  ],
+  [
+   "mykita",
+   "Mykita",
+   "mykita__1",
+   {
+    "ink": "#010101",
+    "notes": "MYKITA wordmark; Commons has only a JPEG."
+   }
+  ],
+  [
+   "tag-heuer",
+   "TAG Heuer",
+   "tag-heuer__1",
+   {
+    "wm_src": "tag-heuer__2",
+    "wm_box": [
+     0.2,
+     0,
+     1,
+     0.72
+    ],
+    "notes": "TAG HEUER shield; -wm is the lettering TAGHeuer cut from Commons \"TAG HEUER logo.svg\" (its older tagline line is left out)."
+   }
+  ],
+  [
+   "richard-mille",
+   "Richard Mille",
+   "richard-mille__1",
+   {
+    "notes": "RICHARD MILLE wordmark."
+   }
+  ],
+  [
+   "a-lange-soehne",
+   "A. Lange & Söhne",
+   "a-lange-soehne__1",
+   {
+    "wm_erase": [
+     [
+      0.18,
+      0.7,
+      0.8,
+      1
+     ]
+    ],
+    "notes": "Arched A. LANGE & SÖHNE with GLASHÜTTE I/SA; -wm keeps the name only."
+   }
+  ],
+  [
+   "zenith",
+   "Zenith",
+   "zenith__1",
+   {
+    "wm_box": [
+     0,
+     0.39,
+     1,
+     1
+    ],
+    "notes": "ZENITH with the star, 2019 version; -wm keeps the name only."
+   }
+  ],
+  [
+   "hublot",
+   "Hublot",
+   "hublot__1",
+   {
+    "wm_box": [
+     0,
+     0.6,
+     1,
+     1
+    ],
+    "notes": "H emblem over HUBLOT; -wm keeps the name only."
+   }
+  ],
+  [
+   "longines",
+   "Longines",
+   "longines__1",
+   {
+    "notes": "LONGINES wordmark in navy, without the winged hourglass."
+   }
+  ],
+  [
+   "breguet",
+   "Breguet",
+   "breguet__1",
+   {
+    "notes": "BREGUET wordmark, 2025 version."
+   }
+  ],
+  [
+   "blancpain",
+   "Blancpain",
+   "blancpain__1",
+   {
+    "wm_box": [
+     0,
+     0.345,
+     1,
+     0.8
+    ],
+    "notes": "JB 1735, BLANCPAIN and MANUFACTURE DE HAUTE HORLOGERIE; -wm keeps the name only."
+   }
+  ],
+  [
+   "glashuette-original",
+   "Glashütte Original",
+   "glashuette-original__1",
+   {
+    "notes": "Glashütte ORIGINAL."
+   }
+  ],
+  [
+   "nomos",
+   "NOMOS Glashütte",
+   "nomos__1",
+   {
+    "ink": "#7e7f81",
+    "wm_box": [
+     0,
+     0,
+     1,
+     0.55
+    ],
+    "notes": "NOMOS GLASHÜTTE in grey; -wm keeps NOMOS. Commons has only a PNG."
+   }
+  ],
+  [
+   "fp-journe",
+   "F.P. Journe",
+   "fp-journe__1",
+   {
+    "wm_box": [
+     0,
+     0,
+     1,
+     0.53
+    ],
+    "notes": "F.P.JOURNE with Invenit et Fecit; -wm keeps the name only."
+   }
+  ],
+  [
+   "roger-dubuis",
+   "Roger Dubuis",
+   "roger-dubuis__1",
+   {
+    "notes": "ROGER DUBUIS wordmark."
+   }
+  ],
+  [
+   "franck-muller",
+   "Franck Muller",
+   "franck-muller__1",
+   {
+    "wm_erase": [
+     [
+      0.3,
+      0.72,
+      0.7,
+      1
+     ]
+    ],
+    "notes": "Arched FRANCK MULLER with GENEVE; -wm keeps the name only."
+   }
+  ],
+  [
+   "bell-ross",
+   "Bell & Ross",
+   "bell-ross__1",
+   {
+    "notes": "Bell & Ross with the ampersand in a circle."
+   }
+  ],
+  [
+   "oris",
+   "Oris",
+   "oris__1",
+   {
+    "wm_box": [
+     0,
+     0,
+     1,
+     0.755
+    ],
+    "notes": "ORIS with HÖLSTEIN 1904; -wm keeps the name only."
+   }
+  ],
+  [
+   "rado",
+   "Rado",
+   "rado__1",
+   {
+    "wm_box": [
+     0,
+     0,
+     1,
+     0.715
+    ],
+    "notes": "RADO with SWITZERLAND; -wm keeps the name only."
+   }
+  ],
+  [
+   "baume-mercier",
+   "Baume & Mercier",
+   "baume-mercier__1",
+   {
+    "wm_box": [
+     0,
+     0.5,
+     1,
+     0.86
+    ],
+    "notes": "Phi emblem, BAUME & MERCIER and MAISON D'HORLOGERIE GENEVE 1830; -wm keeps the name only."
+   }
+  ],
+  [
+   "parmigiani",
+   "Parmigiani Fleurier",
+   "parmigiani__1",
+   {
+    "wm_box": [
+     0,
+     0,
+     1,
+     0.715
+    ],
+    "notes": "PARMIGIANI FLEURIER in gold; -wm keeps PARMIGIANI."
+   }
+  ],
+  [
+   "bovet",
+   "Bovet",
+   "bovet__1",
+   {
+    "wm_erase": [
+     [
+      0.33,
+      0.685,
+      0.68,
+      1
+     ]
+    ],
+    "notes": "BOVET 1822; -wm drops 1822."
+   }
+  ],
+  [
+   "greubel-forsey",
+   "Greubel Forsey",
+   "greubel-forsey__1",
+   {
+    "ink": "#272727",
+    "wm_box": [
+     0,
+     0,
+     1,
+     0.59
+    ],
+    "notes": "GREUBEL FORSEY with ART of INVENTION; -wm keeps the name only. Commons has only a JPEG."
+   }
+  ],
+  [
+   "guerlain",
+   "Guerlain",
+   "guerlain__1",
+   {
+    "notes": "GUERLAIN wordmark, 2022 version."
+   }
+  ],
+  [
+   "cle-de-peau",
+   "Clé de Peau Beauté",
+   "cle-de-peau__1",
+   {
+    "wm_box": [
+     0.27,
+     0,
+     1,
+     1
+    ],
+    "notes": "Emblem beside clé de peau BEAUTÉ; -wm drops the emblem."
+   }
+  ],
+  [
+   "estee-lauder",
+   "Estée Lauder",
+   "estee-lauder-b__1",
+   {
+    "main_box": [
+     0,
+     0,
+     1,
+     0.83
+    ],
+    "notes": "Derived from Commons \"Estée Lauder Companies Logo.svg\" (group logo) by leaving out the line COMPANIES. The brand usually sets its name on one line, so this stacked form is not exactly the product logo."
+   }
+  ],
+  [
+   "lancome",
+   "Lancôme",
+   "lancome__1",
+   {
+    "wm_box": [
+     0,
+     0,
+     1,
+     0.79
+    ],
+    "notes": "LANCÔME PARIS; -wm drops PARIS."
+   }
+  ],
+  [
+   "sisley",
+   "Sisley",
+   "sisley__1",
+   {
+    "wm_erase": [
+     [
+      0.3,
+      0.75,
+      0.7,
+      1
+     ]
+    ],
+    "notes": "sisley PARIS; -wm drops PARIS."
+   }
+  ],
+  [
+   "sk-ii",
+   "SK-II",
+   "sk-ii__1s",
+   {
+    "notes": "SK-II in dark red; Commons has only a very small PNG (155 px), fine at list size, soft when large."
+   }
+  ],
+  [
+   "jo-malone",
+   "Jo Malone London",
+   "jo-malone__1",
+   {
+    "ink": "#000000",
+    "wm_box": [
+     0.12,
+     0.3,
+     0.86,
+     0.7
+    ],
+    "notes": "JO MALONE LONDON in the label frame; -wm drops the frame. Commons has only a JPEG."
+   }
+  ],
+  [
+   "creed",
+   "Creed",
+   "creed__1",
+   {
+    "wm_erase": [
+     [
+      0.3,
+      0.835,
+      0.7,
+      1
+     ]
+    ],
+    "notes": "CREED with the crossed strokes and 1760; -wm drops 1760."
+   }
+  ],
+  [
+   "penhaligons",
+   "Penhaligon's",
+   "penhaligons__1",
+   {
+    "wm_box": [
+     0,
+     0,
+     1,
+     0.68
+    ],
+    "notes": "PENHALIGON'S with EST. LONDON 1870; -wm keeps the name only."
+   }
+  ],
+  [
+   "aesop",
+   "Aesop",
+   "aesop__1",
+   {
+    "notes": "Aēsop wordmark (2013 file)."
+   }
+  ],
+  [
+   "nars",
+   "NARS",
+   "nars__1",
+   {
+    "notes": "NARS wordmark with the interlocking letters (Commons date 2017)."
+   }
+  ]
+ ],
+ "none": [
+  [
+   "dsquared2",
+   "Dsquared2",
+   [
+    "Commons \"DSQUARED2.png\" (CC BY-SA 3.0)"
+   ],
+   "Commons has the logo only under CC BY / CC BY-SA, not PD or CC0"
+  ],
+  [
+   "valextra",
+   "Valextra",
+   [
+    "Commons \"Category:Valextra\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "serapian",
+   "Serapian",
+   [
+    "Commons \"Category:Serapian\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "herno",
+   "Herno",
+   [
+    "Commons \"Category:Herno\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "moorer",
+   "Moorer",
+   [
+    "Commons \"Category:Moorer\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "hogan",
+   "Hogan",
+   [
+    "Commons \"Category:Hogan\" (does not exist)",
+    "Commons \"Category:Hogan (brand)\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "santoni",
+   "Santoni",
+   [
+    "Commons \"Category:Santoni\" (no usable logo file)",
+    "Commons \"Category:Santoni (shoes)\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "n21",
+   "N°21",
+   [
+    "Commons \"Category:N°21\" (does not exist)",
+    "Commons \"Category:No. 21\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "the-attico",
+   "The Attico",
+   [
+    "Commons \"Attico Logo.png\" (CC BY 4.0)"
+   ],
+   "Commons has the logo only under CC BY / CC BY-SA, not PD or CC0"
+  ],
+  [
+   "sportmax",
+   "Sportmax",
+   [
+    "Commons \"Category:Sportmax\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "courreges",
+   "Courrèges",
+   [
+    "Commons \"Logo courrèges.svg\" (CC BY-SA 4.0)"
+   ],
+   "Commons has the logo only under CC BY / CC BY-SA, not PD or CC0"
+  ],
+  [
+   "alaia",
+   "Alaïa",
+   [
+    "Commons \"Azzedine Alaïa ( Alaia ) corporate logo.png\" (Public domain)"
+   ],
+   "the only free file is a 233 px white-on-black square, which would vanish or look wrong on white"
+  ],
+  [
+   "mugler",
+   "Mugler",
+   [
+    "Commons \"Category:Mugler\" (does not exist)",
+    "Commons \"Category:Thierry Mugler\" (no usable logo file)",
+    "Commons \"Category:Mugler (brand)\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "lemaire",
+   "Lemaire",
+   [
+    "Commons \"Category:Lemaire\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "ami-paris",
+   "AMI Paris",
+   [
+    "Commons \"Ami Paris.jpg\" (Public domain)",
+    "Commons \"Ami Logo Square.tif\" (Public domain)"
+   ],
+   "the free files show the older \"ami alexandre mattiussi\" logo"
+  ],
+  [
+   "rick-owens",
+   "Rick Owens",
+   [
+    "Commons \"Category:Rick Owens\" (no usable logo file)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "ann-demeulemeester",
+   "Ann Demeulemeester",
+   [
+    "Commons \"Category:Ann Demeulemeester\" (no usable logo file)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "dries-van-noten",
+   "Dries Van Noten",
+   [
+    "Commons \"Category:Dries Van Noten\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "toteme",
+   "Toteme",
+   [
+    "Commons \"Category:Toteme\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "ganni",
+   "Ganni",
+   [
+    "Commons \"GANNI Logo.jpg\" (CC BY-SA 4.0)"
+   ],
+   "Commons has the logo only under CC BY / CC BY-SA, not PD or CC0"
+  ],
+  [
+   "coperni",
+   "Coperni",
+   [
+    "Commons \"Category:Coperni\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "patou",
+   "Patou",
+   [
+    "Commons \"Category:Patou\" (does not exist)",
+    "Commons \"Category:Jean Patou\" (no usable logo file)",
+    "Commons \"Category:Jean Patou (brand)\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "casablanca",
+   "Casablanca",
+   [
+    "Commons \"Category:Casablanca\" (no usable logo file)",
+    "Commons \"Category:Casablanca (brand)\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "maison-kitsune",
+   "Maison Kitsuné",
+   [
+    "Commons \"Maison Kitsune logo.svg\" (CC BY-SA 4.0)"
+   ],
+   "Commons has the logo only under CC BY / CC BY-SA, not PD or CC0"
+  ],
+  [
+   "bally",
+   "Bally",
+   [
+    "Commons \"Bally logo.svg\" (Public domain)",
+    "Commons \"Bally Logo.svg\" (Public domain)"
+   ],
+   "the free file is the slab-serif logo used before the 2023 redesign; the brand now uses a sans-serif wordmark"
+  ],
+  [
+   "mcm",
+   "MCM",
+   [
+    "Commons \"MCM-logo-new-2020.png\" (CC BY-SA 4.0)"
+   ],
+   "Commons has the logo only under CC BY / CC BY-SA, not PD or CC0"
+  ],
+  [
+   "polene",
+   "Polène",
+   [
+    "Commons \"Category:Polène\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "y-project",
+   "Y/Project",
+   [
+    "Commons \"Category:Y/Project\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "marine-serre",
+   "Marine Serre",
+   [
+    "Commons \"Category:Marine Serre\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "graff",
+   "Graff",
+   [
+    "Commons \"Graff Diamonds Organisation Logo (Copyright).png\" (CC BY-SA 3.0)",
+    "Commons \"Category:Graff\" (does not exist)",
+    "Commons \"Category:Graff Diamonds\" (no usable logo file)",
+    "Commons \"Category:Graff (jeweller)\" (does not exist)"
+   ],
+   "Commons has the logo only under CC BY / CC BY-SA, not PD or CC0"
+  ],
+  [
+   "tasaki",
+   "Tasaki",
+   [
+    "Commons \"Category:Tasaki\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "buccellati",
+   "Buccellati",
+   [
+    "Commons \"Category:Buccellati\" (no usable logo file)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "de-beers",
+   "De Beers",
+   [
+    "Commons \"De Beers Group - Logo.svg\" (Public domain)"
+   ],
+   "only the logo of the parent company De Beers Group is available, not the jewellery house"
+  ],
+  [
+   "repossi",
+   "Repossi",
+   [
+    "Commons \"Repossi-logo.png\" (Public domain)"
+   ],
+   "the Commons page says \"Public domain\" without any licence tag, so the claim is doubtful"
+  ],
+  [
+   "dinh-van",
+   "dinh van",
+   [
+    "Commons \"Category:dinh van\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "georg-jensen",
+   "Georg Jensen",
+   [
+    "Commons \"Category:Georg Jensen\" (no usable logo file)",
+    "Commons \"Category:Georg Jensen A/S\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "chrome-hearts",
+   "Chrome Hearts",
+   [
+    "Commons \"Category:Chrome Hearts\" (no usable logo file)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "vhernier",
+   "Vhernier",
+   [
+    "Commons \"Category:Vhernier\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "marli",
+   "Marli New York",
+   [
+    "Commons \"Category:Marli New York\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "mellerio",
+   "Mellerio",
+   [
+    "Commons \"Category:Mellerio\" (no usable logo file)",
+    "Commons \"Category:Mellerio dits Meller\" (no usable logo file)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "asprey",
+   "Asprey",
+   [
+    "Commons \"Category:Asprey\" (no usable logo file)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "roberto-coin",
+   "Roberto Coin",
+   [
+    "Commons \"Category:Roberto Coin\" (no usable logo file)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "marco-bicego",
+   "Marco Bicego",
+   [
+    "Commons \"Category:Marco Bicego\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "shihara",
+   "Shihara",
+   [
+    "Commons \"Category:Shihara\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "sophie-bille-brahe",
+   "Sophie Bille Brahe",
+   [
+    "Commons \"Category:Sophie Bille Brahe\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "anita-ko",
+   "Anita Ko",
+   [
+    "Commons \"Category:Anita Ko\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "baccarat",
+   "Baccarat",
+   [
+    "Commons \"Category:Baccarat\" (no usable logo file)",
+    "Commons \"Category:Baccarat (company)\" (no usable logo file)",
+    "Commons \"Category:Baccarat (glass)\" (does not exist)",
+    "Commons \"Category:Baccarat crystal\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "christofle",
+   "Christofle",
+   [
+    "Commons \"Logo-v16-Noir-Blanc.png\" (CC BY-SA 3.0)"
+   ],
+   "Commons has the logo only under CC BY / CC BY-SA, not PD or CC0"
+  ],
+  [
+   "royal-copenhagen",
+   "Royal Copenhagen",
+   [
+    "Commons \"Category:Royal Copenhagen\" (no usable logo file)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "meissen",
+   "Meissen",
+   [
+    "Commons \"Category:Meissen\" (no usable logo file)",
+    "Commons \"Category:Meissen porcelain\" (no usable logo file)",
+    "Commons \"Category:Meissen porcelain marks\" (no usable logo file)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "lalique",
+   "Lalique",
+   [
+    "Commons \"Lalique-Group Logo 300dpi.png\" (CC BY-SA 4.0)"
+   ],
+   "Commons has the logo only under CC BY / CC BY-SA, not PD or CC0"
+  ],
+  [
+   "saint-louis",
+   "Saint-Louis",
+   [
+    "Commons \"Category:Saint-Louis\" (does not exist)",
+    "Commons \"Category:Cristallerie de Saint-Louis\" (does not exist)",
+    "Commons \"Category:Saint-Louis (glass manufacturer)\" (does not exist)",
+    "Commons \"Category:Compagnie des Cristalleries de Saint-Louis\" (no usable logo file)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "puiforcat",
+   "Puiforcat",
+   [
+    "Commons \"Category:Puiforcat\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "wedgwood",
+   "Wedgwood",
+   [
+    "Commons \"Category:Wedgwood\" (no usable logo file)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "frette",
+   "Frette",
+   [
+    "Commons \"FRETTE MASTER LOGO.png\" (CC BY-SA 4.0)",
+    "Commons \"Frette Diamond Logo.jpg\" (Public domain)"
+   ],
+   "Commons has the logo only under CC BY / CC BY-SA, not PD or CC0 (plus a 175 px JPEG tagged PD-user, too small)"
+  ],
+  [
+   "fornasetti",
+   "Fornasetti",
+   [
+    "Commons \"Category:Fornasetti\" (does not exist)",
+    "Commons \"Category:Piero Fornasetti\" (no usable logo file)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "astier-de-villatte",
+   "Astier de Villatte",
+   [
+    "Commons \"Category:Astier de Villatte\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "riedel",
+   "Riedel",
+   [
+    "Commons \"Riedel Glas logo.svg\" (Public domain)"
+   ],
+   "Commons describes the free file as the historical logo"
+  ],
+  [
+   "lladro",
+   "Lladró",
+   [
+    "Commons \"Category:Lladró\" (no usable logo file)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "assouline",
+   "Assouline",
+   [
+    "Commons \"Category:Assouline\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "visconti",
+   "Visconti",
+   [
+    "Commons \"Category:Visconti\" (no usable logo file)",
+    "Commons \"Category:Visconti (pens)\" (does not exist)",
+    "Commons \"Category:Visconti (company)\" (no usable logo file)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "globe-trotter",
+   "Globe-Trotter",
+   [
+    "Commons \"Category:Globe-Trotter\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "ghurka",
+   "Ghurka",
+   [
+    "Commons \"Category:Ghurka\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "tumi",
+   "Tumi",
+   [
+    "Commons \"Category:Tumi\" (no usable logo file)",
+    "Commons \"Category:Tumi Inc.\" (does not exist)",
+    "Commons \"Category:Tumi (company)\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "vivienne-westwood",
+   "Vivienne Westwood",
+   [
+    "Commons \"VivienneWestwood.svg\" (CC BY-SA 4.0)"
+   ],
+   "Commons has the logo only under CC BY / CC BY-SA, not PD or CC0"
+  ],
+  [
+   "victoria-beckham",
+   "Victoria Beckham",
+   [
+    "Commons \"Category:Victoria Beckham\" (no usable logo file)",
+    "Commons \"Category:Victoria Beckham (brand)\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "simone-rocha",
+   "Simone Rocha",
+   [
+    "Commons \"Category:Simone Rocha\" (no usable logo file)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "erdem",
+   "Erdem",
+   [
+    "Commons \"Category:Erdem\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "paul-smith",
+   "Paul Smith",
+   [
+    "Commons \"Category:Paul Smith\" (no usable logo file)",
+    "Commons \"Category:Paul Smith (fashion designer)\" (does not exist)",
+    "Commons \"Category:Paul Smith (brand)\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "belstaff",
+   "Belstaff",
+   [
+    "Commons \"Category:Belstaff\" (no usable logo file)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "anya-hindmarch",
+   "Anya Hindmarch",
+   [
+    "Commons \"Category:Anya Hindmarch\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "strathberry",
+   "Strathberry",
+   [
+    "Commons \"Category:Strathberry\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "demellier",
+   "DeMellier",
+   [
+    "Commons \"Category:DeMellier\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "self-portrait",
+   "Self-Portrait",
+   [
+    "Commons \"Category:Self-Portrait\" (no usable logo file)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "wales-bonner",
+   "Wales Bonner",
+   [
+    "Commons \"Category:Wales Bonner\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "zimmermann",
+   "Zimmermann",
+   [
+    "Commons \"Zimmermann.png\" (Public domain)"
+   ],
+   "the free file is too low-resolution"
+  ],
+  [
+   "proenza-schouler",
+   "Proenza Schouler",
+   [
+    "Commons \"Proenza schouler.jpg\" (CC0)"
+   ],
+   "only a third-party CC0 upload in white on black"
+  ],
+  [
+   "gabriela-hearst",
+   "Gabriela Hearst",
+   [
+    "Commons \"Category:Gabriela Hearst\" (no usable logo file)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "oscar-de-la-renta",
+   "Oscar de la Renta",
+   [
+    "Commons \"OSCAR DE LA RENTA LOGO BLACK RGB.png\" (CC BY-SA 4.0)",
+    "Commons \"Oscar de la Renta Logo.png\" (CC BY-SA 4.0)"
+   ],
+   "Commons has the logo only under CC BY / CC BY-SA, not PD or CC0"
+  ],
+  [
+   "altuzarra",
+   "Altuzarra",
+   [
+    "Commons \"Category:Altuzarra\" (no usable logo file)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "fear-of-god",
+   "Fear of God",
+   [
+    "Commons \"Category:Fear of God\" (no usable logo file)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "amiri",
+   "Amiri",
+   [
+    "Commons \"Category:Amiri\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "rhude",
+   "Rhude",
+   [
+    "Commons \"Category:Rhude\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "mackage",
+   "Mackage",
+   [
+    "Commons \"Category:Mackage\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "moose-knuckles",
+   "Moose Knuckles",
+   [
+    "Commons \"Category:Moose Knuckles\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "issey-miyake",
+   "Issey Miyake",
+   [
+    "Commons \"Category:Issey Miyake\" (no usable logo file)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "yohji-yamamoto",
+   "Yohji Yamamoto",
+   [
+    "Commons \"Yohji Yamamoto corporate logos.jpg\" (Public domain)"
+   ],
+   "the free file is too low-resolution"
+  ],
+  [
+   "junya-watanabe",
+   "Junya Watanabe",
+   [
+    "Commons \"Category:Junya Watanabe\" (no usable logo file)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "sacai",
+   "sacai",
+   [
+    "Commons \"Category:sacai\" (does not exist)",
+    "Commons \"Category:Sacai\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "auralee",
+   "Auralee",
+   [
+    "Commons \"Category:Auralee\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "mihara-yasuhiro",
+   "Maison Mihara Yasuhiro",
+   [
+    "Commons \"Category:Maison Mihara Yasuhiro\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "kapital",
+   "Kapital",
+   [
+    "Commons \"Category:Kapital\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "wooyoungmi",
+   "Wooyoungmi",
+   [
+    "Commons \"Category:Wooyoungmi\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "juun-j",
+   "Juun.J",
+   [
+    "Commons \"Category:Juun.J\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "songzio",
+   "Songzio",
+   [
+    "Commons \"Category:Songzio\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "andersson-bell",
+   "Andersson Bell",
+   [
+    "Commons \"Category:Andersson Bell\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "post-archive-faction",
+   "Post Archive Faction",
+   [
+    "Commons \"Category:Post Archive Faction\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "gentle-monster",
+   "Gentle Monster",
+   [
+    "Commons \"Category:Gentle Monster\" (no usable logo file)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "gianvito-rossi",
+   "Gianvito Rossi",
+   [
+    "Commons \"Gianvito Rossi.svg\" (CC BY-SA 4.0)"
+   ],
+   "Commons has the logo only under CC BY / CC BY-SA, not PD or CC0"
+  ],
+  [
+   "giuseppe-zanotti",
+   "Giuseppe Zanotti",
+   [
+    "Commons \"Category:Giuseppe Zanotti\" (no usable logo file)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "aquazzura",
+   "Aquazzura",
+   [
+    "Commons \"Category:Aquazzura\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "amina-muaddi",
+   "Amina Muaddi",
+   [
+    "Commons \"Category:Amina Muaddi\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "rene-caovilla",
+   "René Caovilla",
+   [
+    "Commons \"Category:René Caovilla\" (no usable logo file)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "repetto",
+   "Repetto",
+   [
+    "Commons \"Category:Repetto\" (no usable logo file)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "churchs",
+   "Church's",
+   [
+    "Commons \"Category:Church's\" (no usable logo file)",
+    "Commons \"Category:Church's (shoes)\" (does not exist)",
+    "Commons \"Category:Church's Footwear\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "crockett-jones",
+   "Crockett & Jones",
+   [
+    "Commons \"Category:Crockett & Jones\" (no usable logo file)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "edward-green",
+   "Edward Green",
+   [
+    "Commons \"Category:Edward Green\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "jm-weston",
+   "J.M. Weston",
+   [
+    "Commons \"Jmweston.png\" (Public domain)"
+   ],
+   "the free file is a poor 216 px screenshot"
+  ],
+  [
+   "common-projects",
+   "Common Projects",
+   [
+    "Commons \"Category:Common Projects\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "autry",
+   "Autry",
+   [
+    "Commons \"Category:Autry\" (no usable logo file)",
+    "Commons \"Category:Autry (brand)\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "jacques-marie-mage",
+   "Jacques Marie Mage",
+   [
+    "Commons \"Category:Jacques Marie Mage\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "cutler-and-gross",
+   "Cutler and Gross",
+   [
+    "Commons \"Category:Cutler and Gross\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "lindberg",
+   "Lindberg",
+   [
+    "Commons \"Category:Lindberg\" (no usable logo file)",
+    "Commons \"Category:Lindberg (eyewear)\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "persol",
+   "Persol",
+   [
+    "Commons \"Category:Persol\" (no usable logo file)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "linda-farrow",
+   "Linda Farrow",
+   [
+    "Commons \"Category:Linda Farrow\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "matsuda",
+   "Matsuda",
+   [
+    "Commons \"Category:Matsuda\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "girard-perregaux",
+   "Girard-Perregaux",
+   [
+    "Commons \"GP logo Ponts Noir.png\" (CC BY-SA 4.0)",
+    "Commons \"Girard-Perregaux logo.jpg\" (CC BY-SA 3.0)"
+   ],
+   "Commons has the logo only under CC BY / CC BY-SA, not PD or CC0"
+  ],
+  [
+   "ulysse-nardin",
+   "Ulysse Nardin",
+   [
+    "Commons \"UN new-logo-mini gris.png\" (CC BY 4.0)"
+   ],
+   "Commons has the logo only under CC BY / CC BY-SA, not PD or CC0"
+  ],
+  [
+   "h-moser",
+   "H. Moser & Cie.",
+   [
+    "Commons \"Category:H. Moser & Cie.\" (does not exist)",
+    "Commons \"Category:H. Moser & Cie\" (no usable logo file)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "jaquet-droz",
+   "Jaquet Droz",
+   [
+    "Commons \"Category:Jaquet Droz\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "frederique-constant",
+   "Frederique Constant",
+   [
+    "Commons \"Category:Frederique Constant\" (does not exist)",
+    "Commons \"Category:Frédérique Constant\" (no usable logo file)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "corum",
+   "Corum",
+   [
+    "Commons \"CORUM LOGO AVANTGARDE LOCKUP BLACK -transparent bg.png\" (CC BY-SA 4.0)"
+   ],
+   "Commons has the logo only under CC BY / CC BY-SA, not PD or CC0"
+  ],
+  [
+   "mbandf",
+   "MB&F",
+   [
+    "Commons \"MBandF.logo.jpg\" (CC BY 3.0)"
+   ],
+   "Commons has the logo only under CC BY / CC BY-SA, not PD or CC0"
+  ],
+  [
+   "urwerk",
+   "Urwerk",
+   [
+    "Commons \"Category:Urwerk\" (no usable logo file)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "czapek",
+   "Czapek",
+   [
+    "Commons \"Category:Czapek\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "laurent-ferrier",
+   "Laurent Ferrier",
+   [
+    "Commons \"Category:Laurent Ferrier\" (no usable logo file)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "credor",
+   "Credor",
+   [
+    "Commons \"Category:Credor\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "arnold-son",
+   "Arnold & Son",
+   [
+    "Commons \"Category:Arnold & Son\" (no usable logo file)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "la-mer",
+   "La Mer",
+   [
+    "Commons \"Category:La Mer\" (does not exist)",
+    "Commons \"Category:La Mer (cosmetics)\" (no usable logo file)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "la-prairie",
+   "La Prairie",
+   [
+    "Commons \"Category:La Prairie\" (no usable logo file)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "sulwhasoo",
+   "Sulwhasoo",
+   [
+    "Commons \"Category:Sulwhasoo\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "the-whoo",
+   "The History of Whoo",
+   [
+    "Commons \"Category:The History of Whoo\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "valmont",
+   "Valmont",
+   [
+    "Commons \"Category:Valmont\" (does not exist)",
+    "Commons \"Category:Valmont (cosmetics)\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "helena-rubinstein",
+   "Helena Rubinstein",
+   [
+    "Commons \"Category:Helena Rubinstein\" (no usable logo file)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "augustinus-bader",
+   "Augustinus Bader",
+   [
+    "Commons \"Category:Augustinus Bader\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "dr-barbara-sturm",
+   "Dr. Barbara Sturm",
+   [
+    "Commons \"Category:Dr. Barbara Sturm\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "hourglass",
+   "Hourglass",
+   [
+    "Commons \"Category:Hourglass\" (no usable logo file)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "diptyque",
+   "Diptyque",
+   [
+    "Commons \"Category:Diptyque\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "byredo",
+   "Byredo",
+   [
+    "Commons \"Category:Byredo\" (no usable logo file)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "le-labo",
+   "Le Labo",
+   [
+    "Commons \"Category:Le Labo\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "mfk",
+   "Maison Francis Kurkdjian",
+   [
+    "Commons \"Category:Maison Francis Kurkdjian\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "kilian",
+   "KILIAN PARIS",
+   [
+    "Commons \"Category:KILIAN PARIS\" (does not exist)",
+    "Commons \"Category:By Kilian\" (does not exist)",
+    "Commons \"Category:Kilian (brand)\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "acqua-di-parma",
+   "Acqua di Parma",
+   [
+    "Commons \"Category:Acqua di Parma\" (no usable logo file)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "santa-maria-novella",
+   "Santa Maria Novella",
+   [
+    "Commons \"Category:Santa Maria Novella\" (no usable logo file)",
+    "Commons \"Category:Officina Profumo-Farmaceutica di Santa Maria Novella\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "frederic-malle",
+   "Editions de Parfums Frédéric Malle",
+   [
+    "Commons \"Category:Frédéric Malle\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "amouage",
+   "Amouage",
+   [
+    "Commons \"Category:Amouage\" (no usable logo file)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "roja",
+   "Roja Parfums",
+   [
+    "Commons \"Category:Roja Parfums\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "xerjoff",
+   "Xerjoff",
+   [
+    "Commons \"Category:Xerjoff\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "memo-paris",
+   "Memo Paris",
+   [
+    "Commons \"Category:Memo Paris\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "trudon",
+   "Trudon",
+   [
+    "Commons \"Blason Cire Trudon.jpg\" (CC BY-SA 4.0)"
+   ],
+   "Commons has the logo only under CC BY / CC BY-SA, not PD or CC0"
+  ],
+  [
+   "buly-1803",
+   "Officine Universelle Buly 1803",
+   [
+    "Commons \"Category:Officine Universelle Buly 1803\" (does not exist)",
+    "Commons \"Category:Officine Universelle Buly\" (no usable logo file)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "maison-crivelli",
+   "Maison Crivelli",
+   [
+    "Commons \"Category:Maison Crivelli\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "parfums-de-marly",
+   "Parfums de Marly",
+   [
+    "Commons \"Category:Parfums de Marly\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "initio",
+   "Initio",
+   [
+    "Commons \"Category:Initio\" (no usable logo file)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "nishane",
+   "Nishane",
+   [
+    "Commons \"Category:Nishane\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "tamburins",
+   "Tamburins",
+   [
+    "Commons \"Category:Tamburins\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "nonfiction",
+   "Nonfiction",
+   [
+    "Commons \"Category:Nonfiction\" (no usable logo file)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "serge-lutens",
+   "Serge Lutens",
+   [
+    "Commons \"Category:Serge Lutens\" (no usable logo file)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "goutal",
+   "Goutal",
+   [
+    "Commons \"Category:Goutal\" (does not exist)",
+    "Commons \"Category:Annick Goutal\" (no usable logo file)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "juliette-has-a-gun",
+   "Juliette Has a Gun",
+   [
+    "Commons \"Category:Juliette Has a Gun\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ],
+  [
+   "vilhelm",
+   "Vilhelm Parfumerie",
+   [
+    "Commons \"Category:Vilhelm Parfumerie\" (does not exist)",
+    "Wikidata \"logo image\" property (none found)"
+   ],
+   "no logo file found on Commons"
+  ]
+ ]
+}

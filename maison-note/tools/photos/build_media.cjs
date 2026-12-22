@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Builds web/js/media.js from the credit records in tools/photos/credits-*.json.
-//   node tools/photos/build_media.cjs
+//   node tools/photos/build_media.cjs [--skip=group,…] [--prune]     --prune deletes picture files nothing uses
+// reject.json lists pictures that were looked at and turned down: { "<picture id>": "<reason>" }.
 // PHOTOS[id]  one licence-checked product photo: author, licence, source page, what was changed.
 // LOGOS[id]   one brand logo file (public-domain text logo): file names, aspect ratio, source.
 // Records are only taken over when the files they point to exist, so a half-finished batch
@@ -11,7 +12,10 @@ const path = require('path');
 
 const ROOT = path.resolve(__dirname, '../..');
 const WEB = path.join(ROOT, 'web');
+// --skip=r2watch,r2wear leaves out picture groups that nobody has looked at yet.
+const SKIP = (process.argv.find((a) => a.startsWith('--skip=')) || '').slice(7).split(',').filter(Boolean);
 const read = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { if (e.code !== 'ENOENT') throw new Error(`${f}: ${e.message}`); return []; } };
+const REJECT = fs.existsSync(path.join(__dirname, 'reject.json')) ? JSON.parse(fs.readFileSync(path.join(__dirname, 'reject.json'), 'utf8')) : {};
 const https = (u) => (u || '').replace(/^http:\/\//, 'https://').replace(/^\/\//, 'https://');
 const clean = (s, n = 120) => String(s || '').replace(/\s+/g, ' ').replace(/\s*\((talk|토론)\)\s*/gi, ' ').trim().slice(0, n);
 
@@ -24,10 +28,10 @@ function photos() {
   // photo-notes.json: { "<id>": "<Korean note>" } where the photo shows another version of the item
   // (newer records carry the note themselves as note_ko)
   const NOTES = fs.existsSync(path.join(__dirname, 'photo-notes.json')) ? JSON.parse(fs.readFileSync(path.join(__dirname, 'photo-notes.json'), 'utf8')) : {};
-  const groups = fs.readdirSync(__dirname).filter((f) => /^credits-[a-z0-9]+\.json$/.test(f) && f !== 'credits-logos.json').sort();
+  const groups = fs.readdirSync(__dirname).filter((f) => /^credits-[a-z0-9]+\.json$/.test(f) && f !== 'credits-logos.json' && !SKIP.includes(f.slice(8, -5))).sort();
   for (const g of groups) {
     for (const r of read(path.join(__dirname, g))) {
-      if (!r || !r.id || !r.file) continue;
+      if (!r || !r.id || !r.file || REJECT[r.id]) continue;
       const big = path.join(WEB, 'img/p', `${r.id}.webp`);
       const small = path.join(WEB, 'img/p', `${r.id}@s.webp`);
       if (!fs.existsSync(big) || !fs.existsSync(small)) { problems.push(`${r.id}: image file missing`); continue; }
@@ -64,13 +68,20 @@ function aspectOf(file) {
     const w = b.readUInt32BE(16); const h = b.readUInt32BE(20);
     return h ? Math.round((w / h) * 1000) / 1000 : 0;
   }
+  if (file.endsWith('.webp')) { // lossless WebP: 14-bit width-1 and height-1 after the VP8L signature byte
+    const b = fs.readFileSync(file);
+    const at = b.indexOf('VP8L', 12, 'latin1');
+    if (at < 0 || b[at + 8] !== 0x2f) return 0;
+    const bits = b.readUInt32LE(at + 9);
+    return Math.round((((bits & 0x3fff) + 1) / (((bits >>> 14) & 0x3fff) + 1)) * 1000) / 1000;
+  }
   const svg = fs.readFileSync(file, 'utf8');
   const m = svg.match(/viewBox\s*=\s*"([^"]+)"/);
   if (!m) return 0;
   const v = m[1].trim().split(/[\s,]+/).map(Number);
   return v.length === 4 && v[3] > 0 ? Math.round((v[2] / v[3]) * 1000) / 1000 : 0;
 }
-const firstOf = (base) => ['.svg', '.png'].map((e) => base + e).find((f) => fs.existsSync(f));
+const firstOf = (base) => ['.svg', '.webp', '.png'].map((e) => base + e).find((f) => fs.existsSync(f));
 
 // Brand ids in the catalogue. Logos of other brands are left out of the app.
 const BRAND_IDS = (() => {
@@ -127,3 +138,8 @@ export const LOGOS = ${JSON.stringify(L.out, null, 0).replace(/},"/g, '},\n  "')
 fs.writeFileSync(path.join(WEB, 'js/media.js'), body.replace(/\{\n {2},\n\}/g, '{}'));
 console.log(`photos ${Object.keys(P.out).length}, extra ${Object.values(P.more).flat().length} on ${Object.keys(P.more).length} items, looks ${K.out.length}, logos ${Object.keys(L.out).length}`);
 for (const p of [...P.problems, ...K.problems, ...L.problems]) console.log('  !', p);
+// Every picture file in the app must have a credit: files without one are listed, or deleted with --prune.
+const used = new Set([...Object.keys(P.out), ...Object.values(P.more).flat().map((x) => x.k)].flatMap((k) => [`${k}.webp`, `${k}@s.webp`]));
+const loose = fs.readdirSync(path.join(WEB, 'img/p')).filter((f) => !used.has(f));
+if (process.argv.includes('--prune')) loose.forEach((f) => fs.unlinkSync(path.join(WEB, 'img/p', f)));
+if (loose.length) console.log(`  ${loose.length} picture files without a credit${process.argv.includes('--prune') ? ' deleted' : ' (use --prune)'}`);

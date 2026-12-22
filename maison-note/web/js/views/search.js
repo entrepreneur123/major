@@ -19,10 +19,11 @@ function results(q) {
   if (!r.brands.length && !r.products.length && !r.hubs.length) {
     return empty(`‘${esc(q)}’에 맞는 결과가 없어요.<br>철자를 확인하거나 다른 말로 찾아보세요.`);
   }
-  return `${r.hubs.length ? `<section class="sblock"><div class="sec-head"><h2 class="h2 sm">바로가기</h2></div><div class="chips wrap">${r.hubs.map((h) => `<a class="chip" href="${h.href}">${esc(h.label)} <span class="n">${esc(h.kind)}</span></a>`).join('')}</div></section>` : ''}
+  const used = r.fix || q;
+  return `${r.fix ? `<p class="sfix"><b>${esc(r.fix)}</b> 결과예요</p>` : ''}${r.hubs.length ? `<section class="sblock"><div class="sec-head"><h2 class="h2 sm">바로가기</h2></div><div class="chips wrap">${r.hubs.map((h) => `<a class="chip" href="${h.href}">${esc(h.label)} <span class="n">${esc(h.kind)}</span></a>`).join('')}</div></section>` : ''}
   ${r.brands.length ? `<section class="sblock"><div class="sec-head"><h2 class="h2 sm">브랜드 <span class="meta">${r.brands.length}</span></h2></div>
     <div class="blist" style="margin:0">${r.brands.map((b) => `<a class="brow" href="#/b/${b.id}"><div class="nm">${bMark(b, 'list')}<span class="ko">${esc(b.k)}</span></div><div class="r">${icon('right')}</div></a>`).join('')}</div></section>` : ''}
-  ${r.products.length ? `<section class="sblock flush"><div class="sec-head" style="padding:0 var(--gutter)"><h2 class="h2 sm">상품 <span class="meta">${r.products.length}</span></h2><a class="more" href="#/shop?q=${encodeURIComponent(q)}">필터로 보기 ${icon('right')}</a></div>
+  ${r.products.length ? `<section class="sblock flush"><div class="sec-head" style="padding:0 var(--gutter)"><h2 class="h2 sm">상품 <span class="meta">${r.products.length}</span></h2><a class="more" href="#/shop?q=${encodeURIComponent(used)}">필터로 보기 ${icon('right')}</a></div>
     ${grid(r.products)}</section>` : ''}`;
 }
 
@@ -30,7 +31,7 @@ export default function searchView(ctx) {
   let q = (ctx.query.get('q') || '').slice(0, 40);
   const html = `<header class="topbar search-top"><div class="l"><button class="icon-btn" data-act="back" aria-label="뒤로">${icon('back')}</button></div>
     <form class="sbox" role="search" data-form><input type="search" enterkeyhint="search" maxlength="40" value="${esc(q)}" placeholder="브랜드, 상품, 무드 검색" aria-label="검색어" autocomplete="off" spellcheck="false" data-in>
-    <button type="button" class="clr" data-clr aria-label="검색어 지우기" ${q ? '' : 'hidden'}>${icon('close')}</button></form><div class="r"></div></header>
+    <button type="button" class="clr" data-clr aria-label="검색어 지우기" ${q ? '' : 'hidden'}>${icon('close')}</button></form><div class="r"></div></header><h1 class="sr-only">검색</h1>
     <div data-res>${results(q)}</div>`;
   const mount = (root) => {
     const inp = root.querySelector('[data-in]');

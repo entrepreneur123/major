@@ -54,4 +54,3 @@ export function icon(name, cls = '', label = '') {
   return `<svg class="icon ${cls}" viewBox="0 0 24 24" ${aria} focusable="false">${body}</svg>`;
 }
 
-export const ICON_NAMES = Object.keys(P);

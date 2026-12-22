@@ -63,7 +63,7 @@ ${b.src?.length ? `<p class="psrc">출처: ${b.src.slice(0, 3).map((u) => `<a hr
   // "샤넬은 / 가방": the brand's strongest field, set as large as the screen allows.
   const top = strong[0] ? CAT.get(strong[0].c) : null;
   const html = `
-${topbar({ back: true, title: b.n, titleHtml: `<span class="sr-only">${esc(b.n)}</span>`, right: searchBtn() })}
+${topbar({ back: true, title: b.n, titleHtml: `<h1 class="sr-only">${esc(b.n)}</h1>`, right: searchBtn() })}
 <header class="bhead">
   <div class="logo">${bMark(b, 'hero')}</div>
   ${top ? `<h2 class="best"><small>${esc(b.k)}${topic(b.k)}</small> ${esc(top.label)}</h2>` : `<h2 class="best"><small>${esc(b.k)}</small></h2>`}

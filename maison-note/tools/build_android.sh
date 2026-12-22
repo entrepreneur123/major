@@ -34,6 +34,10 @@ BUILD_TOOLS="${BUILD_TOOLS%/}"
 
 # --- Web app -----------------------------------------------------------------------------------
 [[ -f "$WEB_DIR/index.html" ]] || die "$WEB_DIR/index.html not found: the web app must exist before packaging."
+# Sample ads and sample reviews may only go out in a prototype.
+if grep -q "^export const DEMO = true;" "$WEB_DIR/js/data.js" && ! grep -q 'versionName = ".*-proto"' "$ANDROID_DIR/app/build.gradle.kts"; then
+  die "web/js/data.js has DEMO = true, but versionName is not a -proto version: set DEMO = false for a store release."
+fi
 
 # --- Gradle ------------------------------------------------------------------------------------
 TASKS=(clean :app:assembleDebug :app:assembleRelease :app:bundleRelease)

@@ -1,6 +1,6 @@
 // Catalogue engine: filtering, facet counts, sorting, search and the weekly index.
 // Pure functions over data.js; anything device-specific (wish list etc.) is passed in.
-import { BRANDS, PRODUCTS, TAX, THEMES, SEED_COMMENTS, SORTS, hasPhoto } from './data.js';
+import { BRANDS, PRODUCTS, TAX, THEMES, SEED_COMMENTS, SORTS, DEMO, hasPhoto } from './data.js';
 import { TREND } from './editorial.js';
 
 export const BRAND = new Map(BRANDS.map((b) => [b.id, b]));
@@ -14,7 +14,6 @@ export const label = (dim, id) => BY_ID[dim]?.get(id)?.label ?? '';
 
 // founding year -> era bucket (labels/hints in TAX.era)
 export const eraOf = (b) => (!b.y ? null : b.y >= 2000 ? 'new' : b.y >= 1980 ? 'modern' : 'heritage'); // null: founding year not confirmed
-export const brandOf = (p) => BRAND.get(p.b);
 const inRange = (list, n) => list.find((r) => n >= r.min && (r.max == null || n <= r.max))?.id ?? null;
 /** Price band of an item. Prices we could not check are shown only as this band; null when no list price was found at all (np). */
 export const bandOf = (p) => (p.np ? null : BY_ID.price.get(inRange(TAX.price, p.p)));
@@ -63,12 +62,17 @@ function valsBase(p) {
     c: [p.c], s: [p.s], z: one(p.z), g: p.g.includes('U') ? ['W', 'M', 'U'] : p.g, a: p.a, m: p.m, o: p.o,
     pr: one(bandOf(p)?.id), br: [p.b], lv: [p.lv], lg: [p.lg], cl: p.cl || [], mt: p.mt || [], pt: one(p.pt), se: [p.se],
     de: one(decadeOf(p)), ti: one(b?.tier), co: one(b?.co), er: one(b && eraOf(b)), gr: one(b?.gr),
-    ph: [...(hasPhoto(p) ? ['photo'] : []), ...(p.pAt ? ['price'] : [])], tr: [],
+    ph: [...(hasPhoto(p) ? ['photo'] : []), ...(p.pAt ? ['price'] : [])],
+    gd: GRADE.has(p.id) ? [GRADE.get(p.id).id] : [],
+    get tr() { const list = trendsOf(p, this); Object.defineProperty(this, 'tr', { value: list }); return list; },
   };
 }
-for (const p of PRODUCTS) VALS.set(p.id, valsBase(p));
-
-export const valsOf = (p) => VALS.get(p.id);
+/** Built when first asked for: the home screen needs only a few of them. */
+export function valsOf(p) {
+  let v = VALS.get(p.id);
+  if (!v) { v = valsBase(p); VALS.set(p.id, v); }
+  return v;
+}
 
 // ------------------------------------------------------------------ model grade
 // A plain, checkable rule, not an official rank: where an item's price sits among all listed items
@@ -92,16 +96,9 @@ const GRADE = new Map();
 }
 /** { id: 'g1'..'g4', at: 0..1, n, rank: size of and place in the category, tn, trank: the same within the type } or null. */
 export const gradeOf = (p) => GRADE.get(p.id) || null;
-for (const p of PRODUCTS) VALS.get(p.id).gd = GRADE.has(p.id) ? [GRADE.get(p.id).id] : [];
 // Trend tags: an item belongs to a trend when it fits the trend's filter or is named by its sources.
-for (const t of TREND.trends) {
-  const keys = Object.keys(t.f || {});
-  const named = new Set(t.ids || []);
-  for (const p of PRODUCTS) {
-    const v = VALS.get(p.id);
-    if (named.has(p.id) || (keys.length && keys.every((k) => t.f[k].some((x) => v[k]?.includes(x))))) v.tr.push(t.id);
-  }
-}
+const TRENDS = TREND.trends.map((t) => ({ id: t.id, named: new Set(t.ids || []), want: Object.entries(t.f || {}) }));
+const trendsOf = (p, v) => TRENDS.filter((t) => t.named.has(p.id) || (t.want.length && t.want.every(([k, ids]) => ids.some((x) => v[k]?.includes(x))))).map((t) => t.id);
 
 /** Empty filter state. Every dimension is a list (OR inside, AND across). */
 export const emptyFilter = () => ({ ...Object.fromEntries(KEYS.map((k) => [k, []])), sort: 'editor', q: '' });
@@ -147,7 +144,7 @@ export const shopLink = (obj) => { const q = serializeFilter(filterFrom(obj)); r
 
 const activeKeys = (f) => KEYS.filter((k) => f[k]?.length);
 export function matches(p, f, skip) {
-  const v = VALS.get(p.id);
+  const v = valsOf(p);
   for (const k of KEYS) {
     if (k === skip) continue;
     const want = f[k];
@@ -160,7 +157,7 @@ export function filterProducts(f, list = PRODUCTS) {
   const act = activeKeys(f);
   const toks = f.q ? tokens(f.q) : null;
   return list.filter((p) => {
-    const v = VALS.get(p.id);
+    const v = valsOf(p);
     for (const k of act) if (!f[k].some((x) => v[k].includes(x))) return false;
     return !toks || textScore(p, toks) > 0;
   });
@@ -179,7 +176,7 @@ export function facets(f, list = PRODUCTS) {
   let total = 0;
   for (const p of list) {
     if (toks && !textScore(p, toks)) continue;
-    const v = VALS.get(p.id);
+    const v = valsOf(p);
     let miss = null; let n = 0;
     for (const k of act) if (!f[k].some((x) => v[k].includes(x))) { miss = k; n += 1; if (n > 1) break; }
     if (n > 1) continue;
@@ -207,7 +204,7 @@ export function sortProducts(list, sort, ctx = {}) {
     case 'name': return a.sort((x, y) => collEn.compare(BRAND.get(x.b).n, BRAND.get(y.b).n) || collKo.compare(x.k, y.k));
     case 'index': { const sc = scores(weekOf(ctx.now || new Date()), ctx.engage); return a.sort((x, y) => sc.get(y.id) - sc.get(x.id)); }
     case 'year': return a.sort((x, y) => (x.y || 9999) - (y.y || 9999) || y.es - x.es);
-    default: return a.sort((x, y) => editorScore(y) - editorScore(x) || x.p - y.p);
+    default: return a.map((p) => ({ p, s: editorScore(p) })).sort((x, y) => y.s - x.s || x.p.p - y.p.p).map((x) => x.p);
   }
 }
 /** Default order: the editor score, with a small lift for items that have a photo. */
@@ -268,7 +265,6 @@ export function weekLabel(d) {
   const thu = new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7) + 3);
   return `${thu.getMonth() + 1}월 ${Math.ceil(thu.getDate() / 7)}주차`;
 }
-export const prevWeek = (d) => weekOf(new Date(d.getFullYear(), d.getMonth(), d.getDate() - 7));
 
 function hash32(str) { // FNV-1a
   let h = 0x811c9dc5;
@@ -284,37 +280,29 @@ function scores(wk, engage) {
   return m;
 }
 
-/** Ranked board for the week: [{p, rank, prev, move:'up'|'down'|'same'|'new', delta}] */
+/** The board for the week: [{ p, rank }], at most two items per brand, so one house cannot fill it. */
 export function indexBoard({ now = new Date(), cat = '', limit = 20, engage } = {}) {
-  const pool = cat ? PRODUCTS.filter((p) => p.c === cat) : PRODUCTS;
-  const rank = (wk) => {
-    const sc = scores(wk, engage);
-    const n = new Map(); // at most two items per brand, so one house cannot fill the board
-    return pool.slice().sort((x, y) => sc.get(y.id) - sc.get(x.id) || y.es - x.es)
-      .filter((p) => { const k = (n.get(p.b) || 0) + 1; n.set(p.b, k); return k <= 2; }).map((p) => p.id);
-  };
-  const cur = rank(weekOf(now));
-  const prev = rank(prevWeek(now));
-  return cur.slice(0, limit).map((id, i) => {
-    const pr = prev.indexOf(id);
-    const was = pr >= 0 ? pr + 1 : null; // last week's rank in the full list, so 홈 TOP 5 and 인덱스 agree
-    const move = was == null ? 'new' : was > i + 1 ? 'up' : was < i + 1 ? 'down' : 'same';
-    return { p: PROD.get(id), rank: i + 1, prev: was, move, delta: was == null ? 0 : Math.abs(was - (i + 1)) };
-  });
+  const sc = scores(weekOf(now), engage);
+  const n = new Map();
+  return PRODUCTS.filter((p) => !cat || p.c === cat).sort((x, y) => sc.get(y.id) - sc.get(x.id) || y.es - x.es)
+    .filter((p) => { const k = (n.get(p.b) || 0) + 1; n.set(p.b, k); return k <= 2; })
+    .slice(0, limit).map((p, i) => ({ p, rank: i + 1 }));
 }
 
+/** Does any item fit the theme? Stops at the first one. */
+export const themeHasItems = (t) => { const f = filterFrom(t.f); return PRODUCTS.some((p) => matches(p, f)); };
 export const themeProducts = (t) => sortProducts(filterProducts(filterFrom(t.f)), 'editor');
 // Themes with at least 3 items that have a photo (the hero shows 3 photos). Computed once: data is static.
 let heroThemes = null;
 /** This week's theme: rotates weekly through the themes that can fill the hero. */
 export function themeOfWeek(now = new Date()) {
-  heroThemes ||= THEMES.filter((t) => themeProducts(t).filter(hasPhoto).length >= 3);
+  if (!heroThemes) { const shown = PRODUCTS.filter(hasPhoto); heroThemes = THEMES.filter((t) => filterProducts(filterFrom(t.f), shown).length >= 3); }
   const pool = heroThemes.length ? heroThemes : THEMES;
   return pool[weekOf(now).w % pool.length];
 }
 
 // ------------------------------------------------------------------ reviews (sample + device)
-export const sampleReviews = (pid) => (SEED_COMMENTS[pid] || []).map((c) => ({ ...c, sample: true }));
+export const sampleReviews = (pid) => ((DEMO && SEED_COMMENTS[pid]) || []).map((c) => ({ ...c, sample: true }));
 export function reviewSummary(list) {
   if (!list.length) return null;
   const avg = (fn) => Math.round((list.reduce((s, c) => s + fn(c), 0) / list.length) * 10) / 10;
@@ -364,6 +352,17 @@ function hay(p) {
   HAY.set(p.id, h);
   return h;
 }
+/** Prepares the search words of all items in short pieces while nothing else happens, so the first search is quick. */
+export function warmSearch() {
+  let i = 0;
+  const later = globalThis.requestIdleCallback || ((f) => setTimeout(f, 50));
+  const step = () => {
+    const end = performance.now() + 6;
+    while (i < PRODUCTS.length && performance.now() < end) { hay(PRODUCTS[i]); i += 1; }
+    if (i < PRODUCTS.length) later(step);
+  };
+  later(step);
+}
 function textScore(p, toks) {
   if (!toks.length) return 1;
   const h = hay(p);
@@ -385,10 +384,10 @@ const SYN = new Map(Object.entries({
   검정: ['블랙'], 검은: ['블랙'], 까만: ['블랙'], 흰: ['화이트'], 흰색: ['화이트'], 하얀: ['화이트'], 하양: ['화이트'], 빨간: ['레드'], 빨강: ['레드'], 파란: ['블루'], 파랑: ['블루'], 남색: ['네이비'], 하늘색: ['스카이블루'],
   노란: ['옐로'], 노랑: ['옐로'], 초록: ['그린'], 녹색: ['그린'], 분홍: ['핑크'], 보라: ['퍼플'], 갈색: ['브라운'], 밤색: ['브라운'], 회색: ['그레이'], 주황: ['오렌지'], 금색: ['골드'], 은색: ['실버'], 와인색: ['버건디'],
   자켓: ['재킷'], 가죽자켓: ['가죽재킷'], 청바지: ['데님팬츠'], 청자켓: ['데님재킷'], 바지: ['팬츠'], 치마: ['스커트'], 양복: ['수트'], 정장: ['수트'], 드레스: ['원피스', '드레스'], 운동화: ['스니커즈'], 구두: ['로퍼', '펌프스', '더비', '옥스퍼드'], 하이힐: ['펌프스'], 단화: ['플랫'],
-  목도리: ['머플러'], 명함지갑: ['카드지갑'], 카드홀더: ['카드지갑'], 귀고리: ['귀걸이'], 결혼반지: ['웨딩'], 결혼: ['웨딩'], 결혼식: ['하객', '웨딩'], 백팩: ['백팩'], 에코백: ['토트'], 미니백: ['미니백'], 크로스백: ['크로스'], 향수: ['향수'], 만년필: ['필기구'], 펜: ['필기구'],
+  바바리: ['버버리', '트렌치'], 구치: ['구찌'], 목도리: ['머플러'], 명함지갑: ['카드지갑'], 카드홀더: ['카드지갑'], 귀고리: ['귀걸이'], 결혼반지: ['웨딩'], 결혼: ['웨딩'], 결혼식: ['하객', '웨딩'], 백팩: ['백팩'], 에코백: ['토트'], 미니백: ['미니백'], 크로스백: ['크로스'], 향수: ['향수'], 만년필: ['필기구'], 펜: ['필기구'],
   그릇: ['테이블웨어'], 접시: ['테이블웨어'], 의자: ['체어', '가구'], 조명: ['램프', '가구'], 스피커: ['오디오'], 헤드폰: ['오디오'], 이어폰: ['오디오'], 캐리어: ['캐리어'], 여자: ['여성'], 남자: ['남성'], 대학생: ['캠퍼스'], 직장인: ['출근'], 회사: ['출근'], 엄마: ['부모님'], 아빠: ['부모님'],
 }).map(([k, v]) => [norm(k), v.map(norm)]));
-const alts = (t) => [...new Set([t, ...(SYN.get(t) || [])])];
+const alts = (t) => [...new Set([t, ...(SYN.get(t) || []), ...(t.length > 2 && t.endsWith('백') ? [t.slice(0, -1)] : [])])]; // 버킨백 = 버킨
 
 /** Guide screens whose name matches the words: types, moods, ages, occasions, materials, patterns, trends, themes. */
 const HUBS = [
@@ -405,8 +404,61 @@ function hubsFor(toks) {
     .sort((x, y) => Number(list.includes(y.key)) - Number(list.includes(x.key)) || x.label.length - y.label.length).slice(0, 8);
 }
 
+// ---- words that match nothing: a brand spelled another way ("로렉스"), or stuck to the next word ("샤넬가방")
+const jamo = (s) => s.normalize('NFD');
+function distance(a, b, max) { // edit distance, given up as soon as it must exceed max
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i += 1) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j += 1) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    if (Math.min(...next) > max) return max + 1;
+    row = next;
+  }
+  return row[b.length];
+}
+let brandKeys = null; // [{ b, key, j }] for every name a brand goes by
+function nearBrand(t) {
+  brandKeys ||= BRANDS.flatMap((b) => [b.k, b.n, ...(b.alias || [])].map((x) => ({ b, key: norm(x), j: jamo(norm(x)) })));
+  const same = brandKeys.find((x) => x.key === t);
+  if (same) return { b: same.b, d: 0 };
+  const j = jamo(t);
+  const max = j.length >= 9 ? 2 : j.length >= 5 ? 1 : 0;
+  let best = null; let tie = false;
+  for (const x of max ? brandKeys : []) {
+    const d = distance(j, x.j, max);
+    if (d > max || (best && d > best.d)) continue;
+    tie = Boolean(best && d === best.d && x.b !== best.b);
+    best = { b: x.b, d };
+  }
+  return tie ? null : best;
+}
+/** The words a query without results was probably meant to be, or null. */
+function repaired(toks) {
+  const known = (t) => isCho(t) || PRODUCTS.some((p) => textScore(p, [t]) > 0);
+  let changed = false;
+  const out = toks.flatMap((t) => {
+    if (known(t)) return [t];
+    const whole = nearBrand(t);
+    if (whole?.d) { changed = true; return [norm(whole.b.k)]; }
+    const cuts = []; // the longest brand name first, and an exact name before a similar one
+    for (let cut = t.length - 1; cut >= 2; cut -= 1) { const b = nearBrand(t.slice(0, cut)); if (b) cuts.push({ b, rest: t.slice(cut) }); }
+    const c = cuts.sort((x, y) => x.b.d - y.b.d).find((x) => !isShort(x.rest) && known(x.rest));
+    if (c) { changed = true; return [norm(c.b.b.k), c.rest]; }
+    return [t];
+  });
+  return changed ? out : null;
+}
+
+/** Brands, items and guide screens for a query. `fix` is the query that was used instead, when the typed one found nothing. */
 export function search(q, limit = Infinity) {
-  const toks = tokens(q);
+  const r = find(tokens(q), limit);
+  if (r.products.length || r.brands.length || !String(q).trim()) return r;
+  const toks = repaired(tokens(q));
+  const again = toks && find(toks, limit);
+  return again && (again.products.length || again.brands.length) ? { ...again, fix: toks.map((t) => BRANDS.find((b) => norm(b.k) === t)?.k || t).join(' ') } : r;
+}
+function find(toks, limit) {
   if (!toks.length) return { brands: [], products: [], hubs: [] };
   const brands = BRANDS.map((b) => {
     const names = [b.n, b.k, ...(b.alias || [])];
@@ -414,7 +466,7 @@ export function search(q, limit = Infinity) {
     const words = names.join(' ').split(/\s+/).map(norm);
     const ch = chosung(b.k);
     const ok = toks.every((t) => (isCho(t) ? ch.includes(t)
-      : isShort(t) ? words.some((w) => w.startsWith(t)) : nm.includes(t)));
+      : isShort(t) ? words.some((w) => w.startsWith(t)) : alts(t).some((x) => nm.includes(x))));
     return ok ? { b, s: toks.some((t) => norm(b.n) === t || norm(b.k) === t) ? 2 : 1 } : null;
   }).filter(Boolean).sort((x, y) => y.s - x.s || collEn.compare(x.b.n, y.b.n)).map((x) => x.b);
   const products = PRODUCTS.map((p) => ({ p, s: textScore(p, toks) })).filter((x) => x.s > 0)

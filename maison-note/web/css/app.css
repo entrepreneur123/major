@@ -60,7 +60,6 @@ input, textarea, select { font: inherit; color: inherit; letter-spacing: inherit
 /* ---------------------------------------------------------------- type */
 .h1 { font-family: var(--title); font-size: 40px; font-weight: 200; line-height: 1.22; letter-spacing: -.05em; margin: 0; }
 .h2 { font-family: var(--title); font-size: 27px; font-weight: 300; line-height: 1.3; letter-spacing: -.045em; margin: 0; }
-.kicker { font-size: 12.5px; font-weight: 500; color: var(--gold-text); }
 .meta { font-size: 12.5px; color: var(--ink-3); }
 .body { font-size: 14.5px; line-height: 1.75; color: var(--ink-2); }
 .caps { text-transform: uppercase; letter-spacing: .04em; }
@@ -86,9 +85,9 @@ input, textarea, select { font: inherit; color: inherit; letter-spacing: inherit
 .wordmark .wm-img { height: 18px; width: auto; display: block; }
 /* brand logotypes (img/brand/*.svg); sizes are set inline per logo, see bMark() in comp.js */
 .bm { display: block; flex: none; object-fit: contain; }
-.bm-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; line-height: 1.2; }
+.bm-t { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; line-height: 1.2; }
 .bm-t-row { font-size: 11px; }
-.bm-t-bar, .bm-t-list, .bm-t-pdp { font-size: 15px; }
+.bm-t-list, .bm-t-pdp { font-size: 15px; }
 .bm-t-hero { font-size: 30px; font-weight: 500; letter-spacing: .08em; line-height: 1.15; white-space: normal; }
 .topbar .title.logo { display: flex; justify-content: center; align-items: center; min-width: 0; }
 
@@ -173,26 +172,18 @@ input, textarea, select { font: inherit; color: inherit; letter-spacing: inherit
 .rail > .card .info { padding: 12px 8px 0 0; }
 
 /* ---------------------------------------------------------------- weekly index list */
-.irow { display: grid; grid-template-columns: 52px 60px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 12px 0; }
+.irow { display: grid; grid-template-columns: 52px 60px minmax(0, 1fr); gap: 14px; align-items: center; padding: 12px 0; }
 .rk, .ages b, .result-meta b, .rv-score .big { -webkit-text-stroke: .55px currentColor; } /* the hairlines of this letter fade at small sizes: a 4 must not read as a 1 */
 .irow .rk { font-family: var(--letter); font-size: 40px; line-height: 1; letter-spacing: -.04em; }
 .irow .pl { width: 60px; }
 .irow .b { height: 17px; display: flex; align-items: center; }
 .irow .n { font-size: 13.5px; color: var(--ink-2); line-height: 1.4; margin-top: 1px; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
 .irow .pr { font-size: 12.5px; color: var(--ink-3); margin-top: 2px; }
-.move { display: inline-flex; align-items: center; justify-content: flex-end; gap: 2px; font-size: 12px; font-weight: 600; min-width: 32px; color: var(--ink-3); }
-.move .tri { width: 8px; height: 8px; fill: currentColor; }
-.move.up { color: var(--up); }
-.move.new { font-size: 11px; color: var(--gold-text); }
-.note-line { margin-top: 10px; font-size: 12px; color: var(--ink-3); display: flex; gap: 5px; align-items: flex-start; line-height: 1.5; }
-.note-line .icon { width: 14px; height: 14px; margin-top: 2px; }
 
 /* theme list */
 .tlist { display: grid; }
 .trow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: center; min-height: 64px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .trow .k { font-family: var(--title); font-weight: 300; font-size: 19px; line-height: 1.4; letter-spacing: -.04em; }
-.trow .thumbs { display: flex; gap: 2px; }
-.trow .thumbs .pl { width: 46px; }
 
 /* brand directory */
 .blist { margin: 0 var(--gutter); border-top: 1px solid var(--ink); }
@@ -222,8 +213,6 @@ input, textarea, select { font: inherit; color: inherit; letter-spacing: inherit
 .pdp-price { margin-top: 14px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
 .pdp-price .v { font-size: 17px; font-weight: 500; letter-spacing: -.01em; }
 .pdp-price .lbl { font-size: 12.5px; color: var(--ink-3); }
-.price-note { margin: 6px var(--gutter) 0; font-size: 12px; color: var(--ink-3); display: flex; gap: 5px; line-height: 1.5; }
-.price-note .icon { width: 14px; height: 14px; margin-top: 2px; }
 .facts { margin: 0; }
 .fact { display: grid; grid-template-columns: 82px minmax(0, 1fr); gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--line); font-size: 13.5px; }
 .fact dt { color: var(--ink-3); }
@@ -274,6 +263,8 @@ input, textarea, select { font: inherit; color: inherit; letter-spacing: inherit
 .empty { text-align: center; padding: 44px 20px; color: var(--ink-3); font-size: 14px; line-height: 1.7; }
 .empty .glyph { width: 40px; height: 40px; margin: 0 auto 12px; color: var(--line-2); stroke-width: 1.2; }
 .empty .btn { margin-top: 18px; }
+.allp { margin: 34px var(--gutter) 0; }
+.allp .btn { width: 100%; }
 
 /* review form */
 .rv-target { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 12px; align-items: center; padding: 12px var(--gutter); border-bottom: 1px solid var(--line); }
@@ -303,7 +294,7 @@ input, textarea, select { font: inherit; color: inherit; letter-spacing: inherit
 .textarea { min-height: 120px; padding: 12px 14px; line-height: 1.65; resize: none; display: block; }
 .input { height: 48px; padding: 0 14px; }
 .textarea:focus, .input:focus { outline: none; border-color: var(--ink); }
-.textarea::placeholder, .input::placeholder { color: #8A8A8A; }
+.textarea::placeholder, .input::placeholder, .sbox input::placeholder { color: #6B6B6B; }
 .counter { font-size: 12.5px; color: var(--ink-3); font-weight: 400; }
 .err { font-size: 12.5px; color: var(--danger); margin-top: 8px; }
 .guide { display: flex; gap: 5px; font-size: 12.5px; line-height: 1.55; color: var(--ink-3); margin-top: 10px; }
@@ -326,6 +317,8 @@ input, textarea, select { font: inherit; color: inherit; letter-spacing: inherit
 
 /* toast */
 .toast { position: fixed; left: 50%; bottom: calc(var(--nav-h) + 14px + env(safe-area-inset-bottom)); z-index: 80; transform: translate(-50%, 8px); opacity: 0; width: max-content; max-width: calc(100% - 32px); padding: 12px 16px; background: rgba(17, 17, 17, .92); color: #fff; font-size: 14px; transition: opacity .2s, transform .2s; pointer-events: none; }
+.toast button { min-height: 44px; margin: -12px -8px -12px 10px; padding: 0 8px; color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.toast.on button { pointer-events: auto; }
 .toast.on { opacity: 1; transform: translate(-50%, 0); }
 html.locked .toast { bottom: calc(88px + env(safe-area-inset-bottom)); } /* above a sheet's button row */
 
@@ -418,7 +411,6 @@ html.locked .totop { visibility: hidden; }
 .price i, .pr i { font-style: normal; font-weight: 400; font-size: .85em; color: var(--ink-3); margin-left: 1px; }
 .price b, .pr b { font-weight: 600; }
 .card .price, .hot .price { font-weight: 500; }
-.bk { font-size: 13px; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* dense list view */
 .llist { margin: 0 var(--gutter); }
@@ -602,7 +594,7 @@ html.locked .totop { visibility: hidden; }
   .wall { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .wall.sm { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
-.pi .np, .np { color: var(--ink-3); font-weight: 400; }
+.np { color: var(--ink-3); font-weight: 400; }
 
 /* ---------------------------------------------------------------- product: photos, actions, links, grade */
 .pdp-stage.many { overflow: hidden; }
@@ -647,6 +639,9 @@ html.locked .totop { visibility: hidden; }
 .lnk + .cnote { margin-top: 12px; }
 
 /* grade ladder (brand and type pages) */
+.sfix { margin: 0; padding: 18px var(--gutter) 0; font-size: 14px; color: var(--ink-3); }
+.sfix b { font-weight: 600; color: var(--ink); }
+[tabindex="-1"]:focus { outline: none; }
 .gp { display: inline-block; font-size: 12.5px; font-weight: 600; color: var(--ink-2); white-space: nowrap; }
 .gp.g1 { color: var(--gold-text); }
 .ladder { margin-top: 6px; }
@@ -674,7 +669,8 @@ html.locked .totop { visibility: hidden; }
 .cr dt { font-size: 12.5px; color: var(--ink-3); }
 .cr dd { margin: 3px 0 0; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 10px; font-size: 13.5px; line-height: 1.5; color: var(--ink-3); }
 .cr.df dd { color: var(--ink); }
-.cr dd b { font-weight: 600; }
+.cr dd b { font-weight: 600; white-space: nowrap; }
+@media (max-width: 379px) { .cr dd { gap: 8px; font-size: 12px; } }
 .cr dd i { font-style: normal; font-size: 12px; color: var(--ink-3); }
 .pickrow { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%; padding: 9px var(--gutter); border-bottom: 1px solid var(--line); text-align: left; font-size: 14px; }
 .pickrow > .pl { width: 48px; }
@@ -730,7 +726,7 @@ html.locked .totop { visibility: hidden; }
 .th { display: block; }
 .tcy { text-combine-upright: all; }
 .rot { letter-spacing: 0; margin-inline: .2em .06em; } /* longer numbers and Latin words lie on their side: keep them unsqueezed */
-.grid > .card:nth-child(even) { top: 40px; } /* the second column starts lower: an uneven, magazine-like rhythm */
+@media (max-width: 559px) { .grid > .card:nth-child(even) { top: 40px; } } /* the second column starts lower: an uneven, magazine-like rhythm */
 .tl { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 0 8px; font-size: 13.5px; }
 .tl:last-child { padding-right: 16px; }
 .tl .dot { margin-left: 3px; font-style: normal; font-size: 11.5px; line-height: 1; color: var(--gold-text); transform: translateY(-5px); }
@@ -761,6 +757,7 @@ html.locked .totop { visibility: hidden; }
 .ages { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); padding: 0 calc(var(--gutter) - 6px); }
 .ages button { display: grid; justify-items: center; align-content: center; gap: 5px; min-height: 76px; color: #767676; }
 .ages b { font-family: var(--letter); font-weight: 400; font-size: 35px; line-height: 1; letter-spacing: -.02em; }
+@media (max-width: 379px) { .ages b { font-size: 32px; letter-spacing: -.045em; } } /* seven in a row, also with large phone text */
 .ages small { font-size: 12px; }
 .ages .on { color: var(--ink); }
 .ages .on small { font-weight: 600; }

@@ -85,10 +85,11 @@ export const subscribe = (fn) => { subs.add(fn); return () => subs.delete(fn); }
 export const isWished = (id) => state.wish.includes(id);
 export const wishIds = () => state.wish.filter(known);
 export const wishCount = () => state.wish.filter(known).length;
-/** Returns the new state (true = in the list), or null if it could not be saved. */
+/** Returns the new state (true = in the list), 'full' if there is no room, or null if it could not be saved. */
 export function toggleWish(id) {
   const on = !isWished(id);
-  const wish = on ? [id, ...state.wish].slice(0, LIMITS.wish) : state.wish.filter((x) => x !== id);
+  if (on && state.wish.length >= LIMITS.wish) return 'full';
+  const wish = on ? [id, ...state.wish] : state.wish.filter((x) => x !== id);
   return edit({ wish }) ? on : null;
 }
 
@@ -134,6 +135,13 @@ export function addComment(pid, data, newNick) {
   const patch = { comments: { ...state.comments, [pid]: [c, ...(state.comments[pid] || [])].slice(0, LIMITS.commentsPerItem) } };
   if (newNick !== undefined) patch.nick = String(newNick).trim().slice(0, LIMITS.nickMax);
   return edit(patch) ? c : null;
+}
+/** Changes a review that is already saved: same place, same id. Returns the review, or null. */
+export function editComment(pid, cid, data) {
+  const list = state.comments[pid] || [];
+  const old = list.find((c) => c.id === cid);
+  const c = old && cleanComment({ ...old, ...data, id: cid, nick: old.nick, ts: old.ts });
+  return c && edit({ comments: { ...state.comments, [pid]: list.map((x) => (x.id === cid ? c : x)) } }) ? c : null;
 }
 export function deleteComment(pid, cid) {
   const comments = { ...state.comments };

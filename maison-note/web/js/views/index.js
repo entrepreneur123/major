@@ -1,5 +1,5 @@
 // Weekly index: the app's own ranking (editor score + community signals), never sales data.
-import { LISTED_CATS, INDEX_NOTE } from '../data.js';
+import { LISTED_CATS, INDEX_NOTE, INDEX_HOW } from '../data.js';
 import { indexBoard, weekLabel } from '../engine.js';
 import { topbar, searchBtn, indexRow, footer, empty, fold } from '../comp.js';
 import { engage } from '../signals.js';
@@ -23,12 +23,7 @@ ${topbar({ back: true, title: '위클리 인덱스', right: searchBtn() })}
 <header class="ghead"><h2 class="h1">이번 주 인덱스</h2><p>${esc(weekLabel(now))}. ${esc(INDEX_NOTE)}</p></header>
 <div data-tabs>${tabs()}</div>
 <div data-res style="padding-top:8px">${board()}</div>
-<div class="folds">${fold('이렇게 정해요', `<div class="explain"><ul>
-    <li><b>에디터 평가</b> 디자인 완성도, 활용도, 소장 가치를 메종 노트 에디터가 점수로 매겨요.</li>
-    <li><b>이번 주 반응</b> 품평과 위시 같은 반응을 주 단위로 반영해요.</li>
-    <li><b>판매량이 아니에요</b> 브랜드나 매장의 판매 데이터는 쓰지 않아요. 광고나 제휴로 순위가 바뀌지 않아요.</li>
-  </ul>
-  <p class="meta">매주 월요일에 바뀌어요. 프로토타입에서는 커뮤니티 반응을 시뮬레이션한 값과 이 기기의 위시·품평만 반영돼요.</p></div>`)}</div>
+<div class="folds">${fold('이렇게 정해요', `<div class="explain"><ul>${INDEX_HOW.map(([k, t]) => `<li><b>${k}</b> ${t}</li>`).join('')}</ul></div>`)}</div>
 ${footer()}`;
   const mount = (root) => {
     const onClick = (e) => {

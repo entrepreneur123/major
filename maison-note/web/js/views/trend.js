@@ -2,7 +2,7 @@
 // Nothing here is our own popularity claim: hot items, reports and news all cite their source.
 import { TREND } from '../editorial.js';
 import { PROD, BRAND, SUB, filterProducts, filterFrom, sortProducts, showcase, label, serializeFilter } from '../engine.js';
-import { topbar, searchBtn, secHead, grid, footer, empty, bMark, pImg, heroPicks, letterTile } from '../comp.js';
+import { topbar, searchBtn, secHead, gridTop, footer, empty, bMark, pImg, heroPicks, letterTile } from '../comp.js';
 import { hasPhoto, TAX } from '../data.js';
 import { esc, haptic } from '../ui.js';
 import notFound from './notfound.js';
@@ -80,7 +80,7 @@ ${pics.length === 3 ? `<div class="hero-img slim">${pics.map((p) => pImg(p)).joi
 ${t.how?.length ? `<section class="section">${secHead('이렇게 입고 들어요')}<ul class="ticks">${t.how.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></section>` : ''}
 ${brands.length ? `<section class="section">${secHead('기사에 나온 브랜드')}<div class="wall">${brands.map((b) => `<a href="#/b/${b.id}" aria-label="${esc(b.n)}">${bMark(b, 'wall')}</a>`).join('')}</div></section>` : ''}
 ${t.m?.length || t.a?.length || t.f?.s?.length ? `<section class="section">${secHead('이어서 보기')}<div class="chips wrap">${(t.f?.s || []).filter((x) => SUB.has(x)).map((x) => `<a class="chip" href="#/type/${x}">${esc(SUB.get(x).label)}</a>`).join('')}${(t.m || []).map((x) => `<a class="chip" href="#/g/mood/${x}">${esc(label('mood', x))}</a>`).join('')}${(t.a || []).map((x) => `<a class="chip" href="#/g/age/${x}">${esc(label('age', x))}</a>`).join('')}</div></section>` : ''}
-<section class="section flush">${items.length ? `<div class="pad">${secHead('상품', { more: link, moreLabel: '필터·정렬' })}</div>${grid(items)}` : empty('아직 이 트렌드에 맞는 상품이 없어요.')}</section>
+<section class="section flush">${items.length ? `<div class="pad">${secHead('상품', { more: link, moreLabel: '필터·정렬' })}</div>${gridTop(items, link)}` : empty('아직 이 트렌드에 맞는 상품이 없어요.')}</section>
 <section class="section">${secHead('출처')}<div class="news">${t.src.map((s) => `<a href="${esc(s.url)}" data-ext><b>${esc(s.t)}</b>${srcLine(s)}</a>`).join('')}</div></section>
 ${more.length ? `<section class="section">${secHead('비슷한 트렌드')}<div class="tlist">${more.map((x) => `<a class="trow" href="#/trend/${x.id}"><div class="k">${esc(x.k)}</div></a>`).join('')}</div></section>` : ''}
 ${footer()}`;

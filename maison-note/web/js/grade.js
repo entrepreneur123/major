@@ -1,17 +1,11 @@
 // Model grade UI (rule: engine.js gradeOf) and "what the brand is best at" wording.
 import { TAX } from './data.js';
-import { gradeOf, label, SUB, CAT, STRONG, itemsOf, BRAND } from './engine.js';
+import { gradeOf, label, SUB, CAT, itemsOf, BRAND } from './engine.js';
 import { priceHTML } from './comp.js';
 import { esc } from './ui.js';
 
 /** Korean topic particle for a name: 샤넬은, 구찌는. Names that do not end in Hangul get "은(는)". */
 export const topic = (s) => { const c = s.charCodeAt(s.length - 1); return c >= 0xac00 && c <= 0xd7a3 ? ((c - 0xac00) % 28 ? '은' : '는') : '은(는)'; };
-
-/** "샤넬은 가방": the brand's strongest category, or null when its record names nothing. */
-export function strongLine(b) {
-  const s = STRONG.get(b.id);
-  return s?.length ? `${b.k}${topic(b.k)} ${CAT.get(s[0].c).label}` : '';
-}
 
 export const gradePill = (g) => (g ? `<span class="gp ${g.id}">${esc(label('grade', g.id))}</span>` : '');
 

@@ -5,7 +5,7 @@ import * as store from '../store.js';
 import { esc, ymd, stars, toast, haptic, openSheet, closeSheet, confirmSheet } from '../ui.js';
 import { icon } from '../icons.js';
 
-export const VERSION = '0.3.0';
+export const VERSION = '0.4.0';
 
 function nickSheet(done) {
   const cur = store.nick();

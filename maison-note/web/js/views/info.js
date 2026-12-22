@@ -1,7 +1,7 @@
 // Information pages: about, price policy, index policy, review guide, photo/logo credits, open-source licenses.
 import { topbar, empty, shots, sa } from '../comp.js';
 import { esc } from '../ui.js';
-import { PRICE_NOTE, INDEX_NOTE, PRODUCTS, BRANDS, TAX } from '../data.js';
+import { PRICE_NOTE, INDEX_NOTE, INDEX_HOW, PRODUCTS, BRANDS, TAX } from '../data.js';
 import { TREND } from '../editorial.js';
 import { PHOTOS, LOGOS, LOOKS } from '../media.js';
 import { openPopup, adBanner } from '../ads.js';
@@ -33,7 +33,7 @@ const PAGES = {
     <h3>하지 않는 것</h3>
     <ul><li>상품을 직접 판매하지 않아요.</li><li>판매량 순위를 만들지 않아요. 인덱스와 테마는 메종 노트 자체 기준이에요.</li><li>브랜드와 제휴하거나 브랜드를 대리하지 않아요. 각 상표권은 해당 브랜드에 있어요.</li></ul>
     <h3>사진과 로고</h3>
-    <p>상품 사진은 자유 이용이 허락된 공개 사진만 출처와 함께 써요. 그런 사진을 찾지 못한 상품은 브랜드 로고로 대신하고 공식 홈페이지 링크를 달아요. 사진은 같은 모델의 다른 색상·연식일 수 있으니 정확한 모양과 색은 브랜드 공식 채널에서 확인해 주세요. 브랜드 로고는 브랜드를 알아보게 하는 용도로만 쓰고, 상표권은 각 브랜드에 있어요. <a href="#/info/credits">사진·로고 출처 보기</a></p>
+    <p>상품 사진은 자유 이용이 허락된 공개 사진만 출처와 함께 써요. 그런 사진을 찾지 못한 상품은 모델 이름의 첫 글자로 대신하고 공식 홈페이지 링크를 달아요. 사진은 같은 모델의 다른 색상·연식일 수 있으니 정확한 모양과 색은 브랜드 공식 채널에서 확인해 주세요. 브랜드 로고는 브랜드를 알아보게 하는 용도로만 쓰고, 상표권은 각 브랜드에 있어요. <a href="#/info/credits">사진·로고 출처 보기</a></p>
     <h3>링크와 광고</h3>
     <p>공식 홈페이지와 판매처 링크는 정보를 확인하는 길이에요. 자세한 내용은 <a href="#/info/links">링크 안내</a>와 <a href="#/info/ads">광고 원칙</a>에 적었어요.</p>`],
   grade: ['모델 급 기준', `
@@ -76,11 +76,9 @@ const PAGES = {
     <li>명품 정가는 1년에도 여러 번 바뀔 수 있어요. 구매 전에는 매장이나 공식 홈페이지에서 꼭 확인해 주세요.</li></ul>`],
   index: ['인덱스·테마 선정 기준', `
     <p>${esc(INDEX_NOTE)}</p>
-    <ul><li><b>에디터 평가</b> 디자인 완성도, 활용도, 소장 가치를 기준으로 점수를 매겨요.</li>
-    <li><b>이번 주 반응</b> 품평, 위시 같은 반응을 주 단위로 반영해요. 매주 월요일에 새 주가 시작돼요.</li>
+    <ul>${INDEX_HOW.map(([k, t]) => `<li><b>${k}</b> ${t}</li>`).join('')}
     <li><b>테마</b> 브랜드 안 위치, 상황, 무드, 로고 노출도, 가격대 같은 분류 조건으로 상품을 묶어요. 테마 화면에서 조건을 확인할 수 있어요.</li>
-    <li><b>브랜드 안 위치</b> 입문·스테디·하이엔드는 가격과 하우스 안에서의 위치를 보고 메종 노트가 정한 구분이에요.</li></ul>
-    <p class="meta">프로토타입에서는 커뮤니티 반응을 시뮬레이션한 값과 이 기기의 위시·품평만 반영돼요.</p>`],
+    <li><b>브랜드 안 위치</b> 입문·스테디·하이엔드는 가격과 하우스 안에서의 위치를 보고 메종 노트가 정한 구분이에요.</li></ul>`],
   trend: ['트렌드 정리 기준', `
     <p>트렌드와 화제의 제품은 언론 기사, 패션위크 리포트, 검색 플랫폼의 공개 리포트에 나온 내용만 정리해요. 모든 항목에 매체 이름, 날짜, 원문 링크를 달아요.</p>
     <ul><li>마지막으로 확인한 날은 ${esc(String(TREND.checked || '').replace(/-/g, '.'))}이에요.</li>
@@ -88,10 +86,10 @@ const PAGES = {
     <li>트렌드에 붙은 상품 목록은 기사에 나온 상품과, 같은 조건에 맞는 상품을 메종 노트가 함께 묶은 거예요.</li></ul>`],
   guide: ['품평 운영 원칙', `
     <ul><li>직접 보거나 써 본 경험을 바탕으로 적어 주세요. '보유'와 '관심'을 구분해서 표시해요.</li>
-    <li>비방, 욕설, 개인정보, 외부 링크, 판매·거래 글은 등록되지 않거나 숨겨져요.</li>
-    <li>신고한 품평은 바로 숨겨져요. 숨긴 품평은 다시 볼 수 있어요.</li>
+    <li>링크, 이메일, 전화번호, 사고파는 글과 흔한 욕설은 등록할 때 걸러요. 모든 표현을 걸러 내지는 못해요.</li>
+    <li>보고 싶지 않은 품평은 숨길 수 있어요. 이 기기에서만 숨겨지고, 언제든 다시 볼 수 있어요.</li>
     <li>'예시' 표시가 붙은 품평은 화면 구성을 보여 주기 위한 견본이에요. 실제 사용자의 글이 아니에요.</li>
-    <li>프로토타입에서는 품평이 이 기기에만 저장되고 다른 사람에게 보이지 않아요.</li></ul>`],
+    <li>지금 버전에서는 품평이 이 기기에만 저장되고 다른 사람에게 보이지 않아요.</li></ul>`],
   credits: ['사진·로고 출처', creditsBody()],
   licenses: ['오픈소스 라이선스', `
     <p>이 앱은 아래 글꼴을 SIL Open Font License 1.1에 따라 포함하고 있어요.</p>
@@ -105,7 +103,7 @@ const LICENSES = [
 ];
 
 export default function info(ctx) {
-  const page = Object.hasOwn(PAGES, ctx.params[0]) ? PAGES[ctx.params[0]] : null; // not 'constructor' etc.
+  const page = Object.prototype.hasOwnProperty.call(PAGES, ctx.params[0]) ? PAGES[ctx.params[0]] : null; // not 'constructor' etc.
   if (!page) return { html: `${topbar({ back: true, title: '안내' })}${empty('찾는 안내 페이지가 없어요.', { action: '<a class="btn sm" href="#/my">마이로 가기</a>' })}`, title: '안내' };
   const [title, body] = page;
   const html = `${topbar({ back: true, title })}<article class="doc">${body}</article>`;

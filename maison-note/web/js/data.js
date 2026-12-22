@@ -5,7 +5,18 @@ import { PHOTOS } from './media.js';
 
 export { TAX };
 export const PRICE_NOTE = '확인한 정가에는 날짜와 출처를 적고, 확인하지 못한 가격은 숫자 대신 추정 가격대로만 보여줘요.';
-export const INDEX_NOTE = '판매량이 아닌 메종 노트 자체 기준이에요. 아직 프로토타입이라 커뮤니티 반응은 예시 값으로 계산했어요.';
+/** Shows the ad spaces and sample reviews that explain the prototype. Must be false in a store release (build_android.sh checks). */
+export const DEMO = true;
+/** When sources, groups and prices were last gone through for this version. */
+export const CHECKED = '2026년 12월';
+export const INDEX_NOTE = '판매량이 아니라 메종 노트가 고른 순서예요.';
+/** How the weekly order is made (index screen and info page). */
+export const INDEX_HOW = [
+  ['에디터 점수', '상품마다 메종 노트가 점수를 하나 매겨요. 측정한 값이 아니라 의견이에요.'],
+  ['주간 순환', '점수가 비슷한 상품이 번갈아 보이도록 매주 월요일에 작은 값을 더해 순서를 바꿔요. 인기가 오르내린 결과가 아니에요.'],
+  ['내 반응', '이 기기에서 위시에 담거나 품평을 쓴 상품은 조금 올라가요.'],
+  ['쓰지 않는 것', '브랜드나 매장의 판매 데이터는 쓰지 않아요. 광고나 제휴로 순서가 바뀌지 않아요.'],
+];
 
 export const SORTS = [
   { id: 'editor', label: '에디터 추천순' },
@@ -17,8 +28,26 @@ export const SORTS = [
 ];
 
 export const PRODUCTS = RAW_PRODUCTS;
+/**
+ * The long texts of the items (spec, note, tip, sources) are in a second file, so the first screen does not
+ * wait for them. Every screen but the home screen needs them; the router calls this first (app.js).
+ */
+let details = null;
+export let detailsReady = false;
+export const loadDetails = () => {
+  details ||= import('./details.js').then(({ RAW_DETAILS }) => {
+    RAW_DETAILS.forEach(([note, tip, spec, src, pSrc], i) => {
+      const p = PRODUCTS[i];
+      p.ed.note = note; p.ed.tip = tip; p.spec = spec;
+      if (src) p.src = src;
+      if (pSrc) p.pSrc = pSrc;
+    });
+    detailsReady = true;
+  }).catch((e) => { details = null; throw e; });
+  return details;
+};
 export const BRANDS = RAW_BRANDS;
-export const hasPhoto = (p) => Object.hasOwn(PHOTOS, p.id);
+export const hasPhoto = (p) => p.id in PHOTOS;
 // Categories with at least one item (all of them once the catalogue is complete).
 export const LISTED_CATS = TAX.cat.filter((c) => PRODUCTS.some((p) => p.c === c.id));
 

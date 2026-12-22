@@ -1,7 +1,7 @@
 // Home: a cover for this week's theme, the categories as large words, what each house does best, the items
 // the press is talking about, age bands, moods, trends and houses. Everything else is one quiet list at the end.
 import { TAX, LISTED_CATS, PRODUCTS, BRANDS } from '../data.js';
-import { themeOfWeek, themeProducts, weekOf, PROD, BRAND, facets, emptyFilter, showcase, label } from '../engine.js';
+import { themeOfWeek, themeProducts, weekOf, PROD, BRAND, showcase, label } from '../engine.js';
 import { TREND, GUIDES } from '../editorial.js';
 import { topbar, searchBtn, secHead, rail, pImg, heroPicks, footer, bMark, vert, cover } from '../comp.js';
 import { topic } from '../grade.js';
@@ -19,7 +19,8 @@ export default function home() {
   const seed = `${weekOf(now).y}-${weekOf(now).w}`;
   const t = themeOfWeek(now);
   const front = heroPicks(themeProducts(t), 1)[0];
-  const C = facets(emptyFilter()).counts;
+  const nMood = new Map(); const nBrand = new Map();
+  for (const p of PRODUCTS) { nBrand.set(p.b, (nBrand.get(p.b) || 0) + 1); for (const m of p.m) nMood.set(m, (nMood.get(m) || 0) + 1); }
 
   const agePane = () => {
     const list = PRODUCTS.filter((p) => p.a.includes(pick.age) && (!pick.gender || p.g.includes(pick.gender) || p.g.includes('U')));
@@ -27,8 +28,8 @@ export default function home() {
   };
   const strong = LISTED_CATS.map((c) => ({ c, b: bestAt(c.id)[0]?.b })).filter((x) => x.b);
   const hot = TREND.hot.map((h) => ({ h, p: h.pid && PROD.get(h.pid) })).filter((x) => x.p).slice(0, 8);
-  const moods = TAX.mood.map((m) => ({ m, n: C.m.get(m.id) || 0 })).filter((x) => x.n).sort((x, y) => y.n - x.n).slice(0, 14);
-  const wall = BRANDS.filter((b) => LOGOS[b.id]).map((b) => ({ b, n: C.br.get(b.id) || 0 })).sort((x, y) => y.n - x.n).slice(0, 12);
+  const moods = TAX.mood.map((m) => ({ m, n: nMood.get(m.id) || 0 })).filter((x) => x.n).sort((x, y) => y.n - x.n).slice(0, 14);
+  const wall = BRANDS.filter((b) => LOGOS[b.id]).map((b) => ({ b, n: nBrand.get(b.id) || 0 })).sort((x, y) => y.n - x.n).slice(0, 12);
   const more = [['종류별 대표 브랜드', '#/cat?v=clothing'], ['예산', '#/cat?v=price'], ['상황', '#/cat?v=occasion'], ['테마', '#/themes'], ['이번 주 인덱스', '#/index'], ['상품 비교', '#/compare'],
     ...(GUIDES.firsts?.[0] ? [['처음이라면', `#/howto/${GUIDES.firsts[0].id}`]] : []), ['용어 사전', '#/terms']];
 

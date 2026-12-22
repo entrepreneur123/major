@@ -1,6 +1,6 @@
 // Brand directory: search by name, filter by country, price position, owner, era and specialty,
 // shown as a list or a wall of logos. State lives in the URL (?q=&co=&ti=&gr=&er=&sp=&sort=&w=).
-import { BRANDS, TAX } from '../data.js';
+import { BRANDS, TAX, CHECKED } from '../data.js';
 import { eraOf, norm, STRONG, CAT } from '../engine.js';
 import { topbar, searchBtn, empty, footer, bMark } from '../comp.js';
 import { esc, haptic, openSheet, closeSheet } from '../ui.js';
@@ -58,7 +58,7 @@ export default function brands(ctx) {
   const html = `${topbar({ title: '브랜드', right: searchBtn() })}
     <div class="bfind"><div class="sbox"><input type="search" value="${esc(s.q)}" placeholder="브랜드 이름" aria-label="브랜드 이름" maxlength="30" autocomplete="off" spellcheck="false" data-bq></div></div>
     <div data-ctl>${controls(s)}</div><div class="bres" data-res>${list(s)}</div>
-    <p class="meta" style="padding:20px var(--gutter) 0;margin:0">나라는 현재 본사, 시대는 설립 연도 기준이에요. 가격 위치는 메종 노트가 나눈 구분이고 공식 등급이 아니에요. 소속은 2026년 12월에 확인했어요.</p>${footer()}`;
+    <p class="meta" style="padding:20px var(--gutter) 0;margin:0">나라는 현재 본사, 시대는 설립 연도 기준이에요. 가격 위치는 메종 노트가 나눈 구분이고 공식 등급이 아니에요. 소속은 ${CHECKED}에 확인했어요.</p>${footer()}`;
   const mount = (root) => {
     const ctl = root.querySelector('[data-ctl]');
     const res = root.querySelector('[data-res]');

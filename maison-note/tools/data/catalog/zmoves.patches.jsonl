@@ -123,3 +123,5 @@
 {"id": "mbandf-hm11-architect", "patch": {"cl": ["grey", "blue", "green"]}}
 {"id": "hermes-arceau-lheure-de-la-lune", "patch": {"cl": ["grey", "blue", "silver"]}}
 {"id": "harry-winston-emerald-33", "patch": {"cl": ["silver", "blue"]}}
+{"id": "ginori-1735-aurum-vide-poche", "patch": {"s": "tray"}}
+{"id": "coach-horse-carriage-hoodie", "patch": {"s": "hoodie"}}

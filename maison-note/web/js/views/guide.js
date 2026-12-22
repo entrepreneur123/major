@@ -2,7 +2,7 @@
 import { BRANDS, TAX } from '../data.js';
 import { filterProducts, filterFrom, showcase, SUB, sortProducts, optLabel, serializeFilter, opt, bandOf } from '../engine.js';
 import { GUIDES, TREND } from '../editorial.js';
-import { topbar, searchBtn, secHead, grid, rail, footer, empty, bMark, heroPicks, cover, fold } from '../comp.js';
+import { topbar, searchBtn, secHead, gridTop, rail, footer, empty, bMark, heroPicks, cover, fold } from '../comp.js';
 import { bandChart } from './type.js';
 import { esc } from '../ui.js';
 import notFound from './notfound.js';
@@ -44,10 +44,10 @@ ${front && items.length > 5 ? cover(front, o.label) : ''}
 ${g.look?.length ? `<section class="section">${secHead('이런 것들이 이 무드를 만들어요')}<ul class="ticks">${g.look.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></section>` : ''}
 ${topBrands.length ? `<section class="section">${secHead('브랜드')}<div class="wall">${topBrands.map(({ b }) => `<a href="#/b/${b.id}" aria-label="${esc(b.n)}">${bMark(b, 'wall')}</a>`).join('')}</div></section>` : ''}
 ${byCat.slice(0, 4).map(({ c, list }) => `<section class="section flush"><div class="pad">${secHead(c.label, { more: `${base}&c=${c.id}` })}</div>${rail(showcase(list, 10, { perBrand: 1, seed: kind + id, fit }))}</section>`).join('')}
-<section class="section flush">${items.length ? `<div class="pad">${secHead('전체', { more: base, moreLabel: '필터·정렬' })}</div>${grid(items)}` : empty(`아직 ${esc(o.label)} 상품이 없어요.`)}</section>
+<section class="section flush">${items.length ? `<div class="pad">${secHead('전체', { more: base, moreLabel: '필터·정렬' })}</div>${gridTop(items, base)}` : empty(`아직 ${esc(o.label)} 상품이 없어요.`)}</section>
 <div class="folds">
 ${fold('예산별로 먼저 볼 것', plan.length ? `<div class="plan">${plan.map((x) => `<a href="${base}&pr=${x.p}"><b>${esc(opt('price', x.p).label)}</b><span>${esc(x.t)}</span></a>`).join('')}</div>` : '')}
-${fold('고르기 전에 확인할 것', `${g.do?.length ? `<ul class="ticks">${g.do.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${[g.wear, g.care, g.avoid || g.dont || g.tip].filter(Boolean).map((x) => `<p class="rp gp">${esc(x)}</p>`).join('')}`)}
+${fold('고르기 전에 확인할 것', `${g.do?.length ? `<ul class="ticks">${g.do.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${[g.wear, g.care, g.avoid || g.dont || g.tip].filter(Boolean).map((x) => `<p class="rp">${esc(x)}</p>`).join('')}`)}
 ${fold('먼저 볼 종류', types.length ? chips(types, (x) => `${base}&c=${SUB.get(x).cat}&s=${x}`, (x) => SUB.get(x).label) : '')}
 ${fold('어울리는 컬러와 소재', g.cl?.length || g.mt?.length ? `<div class="chips wrap">${(g.cl || []).map((x) => { const c = opt('color', x); return c && inItems((p) => p.cl?.includes(x)) ? `<a class="chip sw" href="${base}&cl=${x}"><i class="${c.hex === 'multi' ? 'multi' : ''}" style="${c.hex === 'multi' ? '' : `background:${c.hex}`}"></i>${esc(c.label)}</a>` : ''; }).join('')}${(g.mt || []).filter((x) => inItems((p) => p.mt?.includes(x))).map((x) => `<a class="chip" href="${base}&mt=${x}">${esc(optLabel('mt', x))}</a>`).join('')}</div>` : '')}
 ${fold('이어지는 트렌드', `${tr.length ? `<div class="lines sm">${tr.slice(0, 6).map((t) => `<a href="#/trend/${t.id}">${esc(t.k)}</a>`).join('')}</div>` : ''}${kr.length ? `<div class="news">${kr.map((k) => `<a href="${esc(k.src.url)}" data-ext><b>${esc(k.k)}</b><p>${esc(k.d)}</p><span class="src">${esc(k.src.pub)}${k.src.date ? ` · ${esc(k.src.date)}` : ''}</span></a>`).join('')}</div>` : ''}`)}

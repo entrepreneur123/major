@@ -2,7 +2,7 @@
 import { PROD } from '../engine.js';
 import { topbar, searchBtn, grid, rail, secHead, empty, footer } from '../comp.js';
 import { wishIds, seenIds, subscribe } from '../store.js';
-import { esc, won, haptic } from '../ui.js';
+import { esc, won, haptic, keepFocus } from '../ui.js';
 
 const SORTS = [['recent', '담은 순'], ['priceAsc', '낮은 가격순'], ['priceDesc', '높은 가격순']];
 
@@ -29,13 +29,14 @@ export default function wish(ctx) {
   const mount = (root) => {
     const res = root.querySelector('[data-res]');
     // Re-draw when a heart is toggled here, so removed items leave the list.
-    const off = subscribe(() => { res.innerHTML = body(); });
+    const draw = () => keepFocus(res, () => { res.innerHTML = body(); });
+    const off = subscribe(draw);
     const onClick = (e) => {
       const t = e.target.closest('[data-ws]');
       if (!t) return;
       sort = t.dataset.ws;
       ctx.setQuery(sort === 'recent' ? '' : `sort=${sort}`);
-      res.innerHTML = body();
+      draw();
       haptic('tick');
     };
     root.addEventListener('click', onClick);

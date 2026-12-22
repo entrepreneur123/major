@@ -26,10 +26,11 @@ export const isNative = () => !!(window.NativeBridge && typeof window.NativeBrid
 /** Haptic styles understood by the Android shell: tick, light, medium, heavy, success, error. */
 export const haptic = (style = 'tick') => post({ type: 'haptic', style });
 export const nativeReady = () => post({ type: 'ready' });
-export const nativeExit = () => post({ type: 'exit' });
 /** Opens an https page outside the app (system browser in the Android shell, a new tab on the web). */
-export function openExternal(url) {
-  if (!/^https:\/\/[^/\s]+\//.test(url || '')) return;
+export function openExternal(address) {
+  let url;
+  try { url = new URL(address).href; } catch { return; }
+  if (!url.startsWith('https://')) return;
   if (isNative()) post({ type: 'openUrl', url });
   else window.open(url, '_blank', 'noopener,noreferrer');
 }
@@ -40,9 +41,32 @@ export const setNav = (fn) => { navImpl = fn; };
 /** Navigate inside the app (counts as a forward step: new screens open at the top). */
 export const nav = (hash, opts) => navImpl(hash, opts);
 
+/** Shares a short text and an address: the phone's share sheet, or the clipboard where there is none. */
+export async function share(text, url) {
+  if (isNative()) { post({ type: 'share', text: `${text}\n${url}` }); return; }
+  try {
+    if (navigator.share) { await navigator.share({ text, url }); return; }
+    await navigator.clipboard.writeText(`${text}\n${url}`);
+    toast('이름과 링크를 복사했어요');
+  } catch (e) { if (e?.name !== 'AbortError') toast('공유하지 못했어요'); }
+}
+
+/** Redraws part of the page, then gives the focus back to the same control (keyboard and screen readers). */
+export function keepFocus(root, draw) {
+  const a = document.activeElement;
+  const had = a && a !== root && root.contains(a);
+  const key = had ? a.tagName.toLowerCase() + [...a.attributes].filter((x) => x.name === 'href' || x.name.startsWith('data-')).map((x) => `[${x.name}="${CSS.escape(x.value)}"]`).join('') : '';
+  draw();
+  if (!had) return;
+  let el = root.querySelector(key);
+  if (!el) { el = root; root.tabIndex = -1; } // the control is gone (an item left the list): stay in this part of the page
+  el.focus({ preventScroll: true });
+}
+
 // ------------------------------------------------------------------ toast
 let toastEl; let toastTimer;
-export function toast(text) {
+/** act: { t, fn } adds one button to the message, for example "되돌리기". */
+export function toast(text, act) {
   if (!toastEl) {
     toastEl = document.createElement('div');
     toastEl.className = 'toast';
@@ -51,9 +75,15 @@ export function toast(text) {
     document.body.appendChild(toastEl);
   }
   toastEl.textContent = text;
+  if (act) {
+    const b = document.createElement('button');
+    b.textContent = act.t;
+    b.addEventListener('click', (e) => { e.stopPropagation(); toastEl.classList.remove('on'); act.fn(); });
+    toastEl.append(b);
+  }
   toastEl.classList.add('on');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toastEl.classList.remove('on'), 2200);
+  toastTimer = setTimeout(() => toastEl.classList.remove('on'), act ? 5000 : 2200);
 }
 
 // ------------------------------------------------------------------ bottom sheets (stack)

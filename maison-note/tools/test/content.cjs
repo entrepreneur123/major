@@ -14,6 +14,7 @@ const BASE = process.argv[2] || 'http://127.0.0.1:8765/web/index.html';
     const at = (p) => new URL(p, location.href).href;
     const load = async (p) => import(at(`js/${p}.js`));
     const [D, E, ED, S] = await Promise.all(['data', 'engine', 'editorial', 'store'].map(load));
+    await D.loadDetails();
     const V = {};
     for (const n of ['home', 'category', 'type', 'guide', 'shop', 'product', 'brands', 'brand', 'theme', 'index', 'search', 'wish', 'my', 'info', 'known', 'compare']) V[n] = (await load(`views/${n}`)).default;
     const [K, SIM] = await Promise.all(['links', 'similar'].map(load)); const T = await load('views/trend'); const L = await load('views/lists');

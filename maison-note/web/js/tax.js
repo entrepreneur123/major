@@ -180,7 +180,7 @@ export const TAX = {
   ],
   // Who owns the brand today (sourced, checked in December 2026).
   group: [
-    { id: 'lvmh', label: 'LVMH' }, { id: 'kering', label: '케링' }, { id: 'richemont', label: '리치몬트' }, { id: 'pradagroup', label: '프라다 그룹' },
+    { id: 'lvmh', label: 'LVMH' }, { id: 'kering', label: '케링' }, { id: 'richemont', label: '리치몬트' }, { id: 'pradagroup', label: '1913 그룹(옛 프라다 그룹)' },
     { id: 'swatch', label: '스와치 그룹' }, { id: 'puig', label: '푸이그' }, { id: 'otb', label: 'OTB' }, { id: 'tapestry', label: '태피스트리' },
     { id: 'zegnagroup', label: '에르메네질도 제냐 그룹' }, { id: 'armanigroup', label: '아르마니 그룹' }, { id: 'esteelauder', label: '에스티 로더' }, { id: 'loreal', label: '로레알' },
     { id: 'monclergroup', label: '몽클레르 그룹' }, { id: 'family', label: '창업가·가족 소유' }, { id: 'listed', label: '단독 상장사' }, { id: 'other', label: '그 외 그룹·투자사' },

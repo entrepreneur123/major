@@ -3,4 +3,8 @@
     <string name="app_name">메종 노트</string>
     <string name="no_browser">링크를 열 수 있는 브라우저 앱이 없어요.</string>
     <string name="webview_missing">Android System WebView가 없거나 업데이트 중이에요. 잠시 후 다시 열어 주세요.</string>
+    <string name="webview_old_title">업데이트가 필요해요</string>
+    <string name="webview_old">이 앱은 최신 Android System WebView에서 열려요. 스토어에서 업데이트한 뒤 다시 열어 주세요.</string>
+    <string name="update">업데이트</string>
+    <string name="close">닫기</string>
 </resources>

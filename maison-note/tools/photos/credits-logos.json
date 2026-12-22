@@ -1083,25 +1083,27 @@
  {
   "id": "givenchy",
   "name": "Givenchy",
-  "file": "img/brand/givenchy.png",
-  "format": "png",
-  "page": "https://commons.wikimedia.org/wiki/File:Givenchy_-_wordmark_(France,_2003).svg",
-  "source_title": "File:Givenchy - wordmark (France, 2003).svg",
+  "file": "img/brand/givenchy.svg",
+  "format": "svg",
+  "page": "https://commons.wikimedia.org/wiki/File:Givenchy_-_logo_(France,_2003).svg",
+  "source_title": "File:Givenchy - logo (France, 2003).svg",
   "license": "Public domain (PD textlogo)",
-  "trademark_notice": true,
-  "trademark_template": true,
+  "trademark_notice": false,
+  "trademark_template": false,
   "colors": [
-   "#231f20"
+   "#000000"
   ],
-  "aspect": 10.24,
-  "has_wordmark_variant": false,
-  "wordmark_file": null,
-  "wordmark_format": null,
-  "wordmark_colors": null,
-  "wordmark_aspect": null,
+  "aspect": 1.3167,
+  "has_wordmark_variant": true,
+  "wordmark_file": "img/brand/givenchy-wm.svg",
+  "wordmark_format": "svg",
+  "wordmark_colors": [
+   "#000000"
+  ],
+  "wordmark_aspect": 7.1717,
   "outdated": false,
-  "notes": "PNG rendering of Commons \"Givenchy - wordmark (France, 2003).svg\". Wide-tracked GIVENCHY; not verified against any later revision.",
-  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/df/Givenchy_-_wordmark_%28France%2C_2003%29.svg/1280px-Givenchy_-_wordmark_%28France%2C_2003%29.svg.png"
+  "notes": "4G emblem over GIVENCHY (2003 design, Commons SVG); -wm keeps the name only.",
+  "downloaded_from": "https://upload.wikimedia.org/wikipedia/commons/d/d6/Givenchy_-_logo_%28France%2C_2003%29.svg"
  },
  {
   "id": "alexander-mcqueen",
@@ -1342,5 +1344,4232 @@
    "Commons \"Category:Moynat\" (only \"LogoTrainOriginalWeb.jpg\", not checked as a brand wordmark)"
   ],
   "reason": "only a non-free file"
+ },
+ {
+  "id": "chloe",
+  "name": "Chloé",
+  "file": "img/brand/chloe.svg",
+  "format": "svg",
+  "page": "https://commons.wikimedia.org/wiki/File:Chloe_2024_Logo.svg",
+  "source_title": "File:Chloe 2024 Logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#272727"
+  ],
+  "aspect": 3.1645,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "Chloé wordmark, version introduced in 2024 (Commons dates it 22 June 2024).",
+  "downloaded_from": "https://upload.wikimedia.org/wikipedia/commons/8/8e/Chloe_2024_Logo.svg"
+ },
+ {
+  "id": "lanvin",
+  "name": "Lanvin",
+  "file": "img/brand/lanvin.svg",
+  "format": "svg",
+  "page": "https://commons.wikimedia.org/wiki/File:Lanvin_logo_2023.svg",
+  "source_title": "File:Lanvin logo 2023.svg",
+  "license": "Public domain (PD shape)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 7.6862,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "LANVIN wordmark, 2023 version.",
+  "downloaded_from": "https://upload.wikimedia.org/wikipedia/commons/d/d1/Lanvin_logo_2023.svg"
+ },
+ {
+  "id": "versace",
+  "name": "Versace",
+  "file": "img/brand/versace.svg",
+  "format": "svg",
+  "page": "https://commons.wikimedia.org/wiki/File:Versace_old_logo.svg",
+  "source_title": "File:Versace old logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 4.3802,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": "possibly",
+  "notes": "VERSACE wordmark without the Medusa. The Commons title says \"old logo\"; no redesign of the lettering was found, but its current use was not confirmed.",
+  "downloaded_from": "https://upload.wikimedia.org/wikipedia/commons/4/4c/Versace_old_logo.svg"
+ },
+ {
+  "id": "dolce-gabbana",
+  "name": "Dolce&Gabbana",
+  "file": "img/brand/dolce-gabbana.svg",
+  "format": "svg",
+  "page": "https://commons.wikimedia.org/wiki/File:Dolce_&_Gabbana_-_logo_(Italy,_1985-).svg",
+  "source_title": "File:Dolce & Gabbana - logo (Italy, 1985-).svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 9.8919,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "DOLCE & GABBANA wordmark (Commons: 1985-).",
+  "downloaded_from": "https://upload.wikimedia.org/wikipedia/commons/3/31/Dolce_%26_Gabbana_-_logo_%28Italy%2C_1985-%29.svg"
+ },
+ {
+  "id": "giorgio-armani",
+  "name": "Giorgio Armani",
+  "file": "img/brand/giorgio-armani.svg",
+  "format": "svg",
+  "page": "https://commons.wikimedia.org/wiki/File:Giorgio_Armani.svg",
+  "source_title": "File:Giorgio Armani.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 8.7377,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "GIORGIO ARMANI wordmark.",
+  "downloaded_from": "https://upload.wikimedia.org/wikipedia/commons/7/7a/Giorgio_Armani.svg"
+ },
+ {
+  "id": "emporio-armani",
+  "name": "Emporio Armani",
+  "file": "img/brand/emporio-armani.svg",
+  "format": "svg",
+  "page": "https://commons.wikimedia.org/wiki/File:Emporio_Armani_logo.svg",
+  "source_title": "File:Emporio Armani logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#181818"
+  ],
+  "aspect": 10.1828,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "EMPORIO ARMANI wordmark with the eagle between the words (Commons licence tag: PD textlogo).",
+  "downloaded_from": "https://upload.wikimedia.org/wikipedia/commons/7/73/Emporio_Armani_logo.svg"
+ },
+ {
+  "id": "brioni",
+  "name": "Brioni",
+  "file": "img/brand/brioni.svg",
+  "format": "svg",
+  "page": "https://commons.wikimedia.org/wiki/File:Brioni_logo.svg",
+  "source_title": "File:Brioni logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 2.5857,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "Brioni script wordmark (Commons upload 2024 from the brand site).",
+  "downloaded_from": "https://upload.wikimedia.org/wikipedia/commons/4/47/Brioni_logo.svg"
+ },
+ {
+  "id": "kiton",
+  "name": "Kiton",
+  "file": "img/brand/kiton.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Kiton_logo.svg",
+  "source_title": "File:Kiton logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#1a1a1a",
+   "#da291c"
+  ],
+  "aspect": 6.1691,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "Kiton wordmark with the red dot.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fc/Kiton_logo.svg/1280px-Kiton_logo.svg.png"
+ },
+ {
+  "id": "canali",
+  "name": "Canali",
+  "file": "img/brand/canali.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Canali_logo.svg",
+  "source_title": "File:Canali logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#060402"
+  ],
+  "aspect": 1.8008,
+  "has_wordmark_variant": true,
+  "wordmark_file": "img/brand/canali-wm.png",
+  "wordmark_format": "png",
+  "wordmark_colors": [
+   "#060402"
+  ],
+  "wordmark_aspect": 6.8817,
+  "outdated": false,
+  "notes": "Monogram, CANALI and 1934; -wm keeps the name only.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/aa/Canali_logo.svg/1280px-Canali_logo.svg.png"
+ },
+ {
+  "id": "marni",
+  "name": "Marni",
+  "file": "img/brand/marni.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Marni_logo.svg",
+  "source_title": "File:Marni logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 11.2816,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "MARNI wordmark.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9a/Marni_logo.svg/1280px-Marni_logo.svg.png"
+ },
+ {
+  "id": "missoni",
+  "name": "Missoni",
+  "file": "img/brand/missoni.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Missoni_logo.svg",
+  "source_title": "File:Missoni logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#272425"
+  ],
+  "aspect": 5.3556,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "MISSONI wordmark.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d8/Missoni_logo.svg/1280px-Missoni_logo.svg.png"
+ },
+ {
+  "id": "etro",
+  "name": "Etro",
+  "file": "img/brand/etro.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Logo_Etro.svg",
+  "source_title": "File:Logo Etro.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 9.0145,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "ETRO wide wordmark (2022 rebrand; Commons upload 2024 from the brand site).",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/80/Logo_Etro.svg/1280px-Logo_Etro.svg.png"
+ },
+ {
+  "id": "jil-sander",
+  "name": "Jil Sander",
+  "file": "img/brand/jil-sander.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Jil_Sander_logo.svg",
+  "source_title": "File:Jil Sander logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 6.7263,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": "possibly",
+  "notes": "JIL SANDER wordmark. In 2026 the brand also began using a short \"JIL\" mark on products (Highsnobiety); whether it replaces the full name was not confirmed.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/68/Jil_Sander_logo.svg/1280px-Jil_Sander_logo.svg.png"
+ },
+ {
+  "id": "moschino",
+  "name": "Moschino",
+  "file": "img/brand/moschino.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Moschino_logo.svg",
+  "source_title": "File:Moschino logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 3.6719,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "MOSCHINO wordmark.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4d/Moschino_logo.svg/1280px-Moschino_logo.svg.png"
+ },
+ {
+  "id": "roberto-cavalli",
+  "name": "Roberto Cavalli",
+  "file": "img/brand/roberto-cavalli.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Roberto-Cavalli-Logo.svg",
+  "source_title": "File:Roberto-Cavalli-Logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#1a171c"
+  ],
+  "aspect": 5.2199,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": "possibly",
+  "notes": "roberto cavalli lowercase wordmark; not verified against the newest brand material.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f5/Roberto-Cavalli-Logo.svg/1280px-Roberto-Cavalli-Logo.svg.png"
+ },
+ {
+  "id": "pucci",
+  "name": "Pucci",
+  "file": "img/brand/pucci.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Pucci_logo.svg",
+  "source_title": "File:Pucci logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#1a1919"
+  ],
+  "aspect": 3.832,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "PUCCI wordmark (the shortened name in use since 2021).",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/44/Pucci_logo.svg/1280px-Pucci_logo.svg.png"
+ },
+ {
+  "id": "golden-goose",
+  "name": "Golden Goose",
+  "file": "img/brand/golden-goose.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Golden_Goose_logo.svg",
+  "source_title": "File:Golden Goose logo.svg",
+  "license": "Public domain (PD shape)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 8.8276,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "GOLDEN GOOSE with the star, 2020 version.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/88/Golden_Goose_logo.svg/1280px-Golden_Goose_logo.svg.png"
+ },
+ {
+  "id": "stone-island",
+  "name": "Stone Island",
+  "file": "img/brand/stone-island.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Stone-Island-Logo.svg",
+  "source_title": "File:Stone-Island-Logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 2.8477,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "STONE ISLAND with the compass star (the star sits between the words, so there is no -wm).",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/96/Stone-Island-Logo.svg/1280px-Stone-Island-Logo.svg.png"
+ },
+ {
+  "id": "cp-company",
+  "name": "C.P. Company",
+  "file": "img/brand/cp-company.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:C.P._Company_logo.svg",
+  "source_title": "File:C.P. Company logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 1.6055,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "C.P. COMPANY stacked wordmark.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/74/C.P._Company_logo.svg/1280px-C.P._Company_logo.svg.png"
+ },
+ {
+  "id": "furla",
+  "name": "Furla",
+  "file": "img/brand/furla.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Furla_logo_2019.svg",
+  "source_title": "File:Furla logo 2019.svg",
+  "license": "Public domain (PD shape)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#252525"
+  ],
+  "aspect": 4.832,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "FURLA wordmark, 2019 version.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4b/Furla_logo_2019.svg/1280px-Furla_logo_2019.svg.png"
+ },
+ {
+  "id": "diesel",
+  "name": "Diesel",
+  "file": "img/brand/diesel.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Diesel_logo.svg",
+  "source_title": "File:Diesel logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#ea2d31",
+   "#ffffff"
+  ],
+  "aspect": 1.7812,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "White DIESEL on the red label.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a1/Diesel_logo.svg/1280px-Diesel_logo.svg.png"
+ },
+ {
+  "id": "agnona",
+  "name": "Agnona",
+  "file": "img/brand/agnona.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Agnona_logo.jpg",
+  "source_title": "File:Agnona logo.jpg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 3.2553,
+  "has_wordmark_variant": true,
+  "wordmark_file": "img/brand/agnona-wm.png",
+  "wordmark_format": "png",
+  "wordmark_colors": [
+   "#000000"
+  ],
+  "wordmark_aspect": 5.7358,
+  "outdated": "possibly",
+  "notes": "AGNONA with the line est. 1953 ITALY; -wm keeps the name only. Commons has only a small JPEG; not verified as the newest version. one-colour raster on white converted to #000000 with alpha.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/59/Agnona_logo.jpg/330px-Agnona_logo.jpg"
+ },
+ {
+  "id": "jacquemus",
+  "name": "Jacquemus",
+  "file": "img/brand/jacquemus.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Logo-Jacquemus.svg",
+  "source_title": "File:Logo-Jacquemus.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#2e2e2e"
+  ],
+  "aspect": 5.0996,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "JACQUEMUS wordmark (Commons upload 2024 from the brand site).",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b2/Logo-Jacquemus.svg/1280px-Logo-Jacquemus.svg.png"
+ },
+ {
+  "id": "isabel-marant",
+  "name": "Isabel Marant",
+  "file": "img/brand/isabel-marant.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Isabel_Marant_2023_logo.svg",
+  "source_title": "File:Isabel Marant 2023 logo.svg",
+  "license": "Public domain (PD shape)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 4.4375,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "ISABEL MARANT stacked wordmark, 2023 version.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/94/Isabel_Marant_2023_logo.svg/1280px-Isabel_Marant_2023_logo.svg.png"
+ },
+ {
+  "id": "balmain",
+  "name": "Balmain",
+  "file": "img/brand/balmain.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Balmain_logo.svg",
+  "source_title": "File:Balmain logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#020203"
+  ],
+  "aspect": 3.4023,
+  "has_wordmark_variant": true,
+  "wordmark_file": "img/brand/balmain-wm.png",
+  "wordmark_format": "png",
+  "wordmark_colors": [
+   "#020203"
+  ],
+  "wordmark_aspect": 6.6321,
+  "outdated": false,
+  "notes": "BALMAIN PARIS sans-serif logo of the 2018 rebrand; -wm drops PARIS. The older inline-serif files on Commons were not used.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c5/Balmain_logo.svg/1280px-Balmain_logo.svg.png"
+ },
+ {
+  "id": "schiaparelli",
+  "name": "Schiaparelli",
+  "file": "img/brand/schiaparelli.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Schiaparelli_logo.svg",
+  "source_title": "File:Schiaparelli logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": false,
+  "trademark_template": false,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 4.7773,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "Schiaparelli signature wordmark.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e8/Schiaparelli_logo.svg/1280px-Schiaparelli_logo.svg.png"
+ },
+ {
+  "id": "jean-paul-gaultier",
+  "name": "Jean Paul Gaultier",
+  "file": "img/brand/jean-paul-gaultier.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Jean_Paul_Gaultier_logo.svg",
+  "source_title": "File:Jean Paul Gaultier logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 2.5039,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "Jean Paul GAULTIER wordmark.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/07/Jean_Paul_Gaultier_logo.svg/1280px-Jean_Paul_Gaultier_logo.svg.png"
+ },
+ {
+  "id": "apc",
+  "name": "A.P.C.",
+  "file": "img/brand/apc.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:LOGO_A.P.C..jpg",
+  "source_title": "File:LOGO A.P.C..jpg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#050505"
+  ],
+  "aspect": 3.8621,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "A.P.C. wordmark; Commons JPEG described as the official logo. The SVG on Commons is a user redraw and was not used. one-colour raster on white converted to #050505 with alpha.",
+  "downloaded_from": "https://upload.wikimedia.org/wikipedia/commons/1/1b/LOGO_A.P.C..jpg"
+ },
+ {
+  "id": "acne-studios",
+  "name": "Acne Studios",
+  "file": "img/brand/acne-studios.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Acne_studios_logo,_2021.svg",
+  "source_title": "File:Acne studios logo, 2021.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 7.2727,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "Acne Studios wordmark, 2021 version.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/78/Acne_studios_logo%2C_2021.svg/1280px-Acne_studios_logo%2C_2021.svg.png"
+ },
+ {
+  "id": "rabanne",
+  "name": "Rabanne",
+  "file": "img/brand/rabanne.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Rabanne_logo.svg",
+  "source_title": "File:Rabanne logo.svg",
+  "license": "Public domain (PD shape)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 5.7143,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "rabanne wordmark of the 2023 rename (Paco Rabanne to Rabanne).",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/37/Rabanne_logo.svg/1280px-Rabanne_logo.svg.png"
+ },
+ {
+  "id": "nina-ricci",
+  "name": "Nina Ricci",
+  "file": "img/brand/nina-ricci.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Nina_Ricci_logo.svg",
+  "source_title": "File:Nina Ricci logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 7.9866,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "NINA RICCI wordmark.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0f/Nina_Ricci_logo.svg/1280px-Nina_Ricci_logo.svg.png"
+ },
+ {
+  "id": "kenzo",
+  "name": "Kenzo",
+  "file": "img/brand/kenzo.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Kenzo_logo_(2022%E2%80%93present).svg",
+  "source_title": "File:Kenzo logo (2022–present).svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": false,
+  "trademark_template": false,
+  "colors": [
+   "#e52629",
+   "#ffffff"
+  ],
+  "aspect": 2.2422,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "Red KENZO PARIS label, in use since 2022. PARIS is green on red in the Commons file and hard to read at small size.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5a/Kenzo_logo_%282022%E2%80%93present%29.svg/1280px-Kenzo_logo_%282022%E2%80%93present%29.svg.png"
+ },
+ {
+  "id": "akris",
+  "name": "Akris",
+  "file": "img/brand/akris.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Akris_logo.svg",
+  "source_title": "File:Akris logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#231f20"
+  ],
+  "aspect": 6.4365,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "A-K-R-I-S- wordmark.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/28/Akris_logo.svg/1280px-Akris_logo.svg.png"
+ },
+ {
+  "id": "hugo-boss",
+  "name": "BOSS",
+  "file": "img/brand/hugo-boss.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Boss_logo_2021.svg",
+  "source_title": "File:Boss logo 2021.svg",
+  "license": "Public domain (PD shape)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 3.5664,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "BOSS wordmark, 2021 version.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/05/Boss_logo_2021.svg/1280px-Boss_logo_2021.svg.png"
+ },
+ {
+  "id": "longchamp",
+  "name": "Longchamp",
+  "file": "img/brand/longchamp.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Longchamp_logo.svg",
+  "source_title": "File:Longchamp logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 5.695,
+  "has_wordmark_variant": true,
+  "wordmark_file": "img/brand/longchamp-wm.png",
+  "wordmark_format": "png",
+  "wordmark_colors": [
+   "#000000"
+  ],
+  "wordmark_aspect": 9.8696,
+  "outdated": false,
+  "notes": "LONGCHAMP with PARIS; -wm drops PARIS.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fe/Longchamp_logo.svg/1280px-Longchamp_logo.svg.png"
+ },
+ {
+  "id": "zadig-voltaire",
+  "name": "Zadig&Voltaire",
+  "file": "img/brand/zadig-voltaire.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Logo_Zadig_et_Voltaire.svg",
+  "source_title": "File:Logo Zadig et Voltaire.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#1d1d1b"
+  ],
+  "aspect": 7.2727,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "ZADIG&VOLTAIRE wordmark (Commons upload 2025).",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/be/Logo_Zadig_et_Voltaire.svg/1280px-Logo_Zadig_et_Voltaire.svg.png"
+ },
+ {
+  "id": "vetements",
+  "name": "Vetements",
+  "file": "img/brand/vetements.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:VETEMENTS_logo.png",
+  "source_title": "File:VETEMENTS logo.png",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 6.0241,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "VETEMENTS wordmark; Commons has a PNG under PD-textlogo (the SVG there is CC BY-SA and was not used).",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2b/VETEMENTS_logo.png/500px-VETEMENTS_logo.png"
+ },
+ {
+  "id": "harry-winston",
+  "name": "Harry Winston",
+  "file": "img/brand/harry-winston.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Harry_Winston_Diamond_Corporation_logo.svg",
+  "source_title": "File:Harry Winston Diamond Corporation logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 11.4505,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "HARRY WINSTON wordmark (from the company annual report 2007/08).",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b5/Harry_Winston_Diamond_Corporation_logo.svg/1280px-Harry_Winston_Diamond_Corporation_logo.svg.png"
+ },
+ {
+  "id": "damiani",
+  "name": "Damiani",
+  "file": "img/brand/damiani.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Damiani_(jewelry_company)_Logo.svg",
+  "source_title": "File:Damiani (jewelry company) Logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#392f2c"
+  ],
+  "aspect": 3.5664,
+  "has_wordmark_variant": true,
+  "wordmark_file": "img/brand/damiani-wm.png",
+  "wordmark_format": "png",
+  "wordmark_colors": [
+   "#392f2c"
+  ],
+  "wordmark_aspect": 5.0794,
+  "outdated": false,
+  "notes": "DAMIANI with the line HANDMADE IN ITALY SINCE 1924; -wm keeps the name only.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f3/Damiani_%28jewelry_company%29_Logo.svg/1280px-Damiani_%28jewelry_company%29_Logo.svg.png"
+ },
+ {
+  "id": "fred",
+  "name": "FRED",
+  "file": "img/brand/fred.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Fred_Joaillier_logo.png",
+  "source_title": "File:Fred Joaillier logo.png",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000a32"
+  ],
+  "aspect": 2.8529,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "FRED wordmark, navy.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e4/Fred_Joaillier_logo.png/500px-Fred_Joaillier_logo.png"
+ },
+ {
+  "id": "garrard",
+  "name": "Garrard",
+  "file": "img/brand/garrard.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:The_Garrard_London_1735_logo.svg",
+  "source_title": "File:The Garrard London 1735 logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#1d1d1b"
+  ],
+  "aspect": 4.2109,
+  "has_wordmark_variant": true,
+  "wordmark_file": "img/brand/garrard-wm.png",
+  "wordmark_format": "png",
+  "wordmark_colors": [
+   "#1d1d1b"
+  ],
+  "wordmark_aspect": 7.8049,
+  "outdated": false,
+  "notes": "GARRARD with LONDON 1735; -wm keeps the name only.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7e/The_Garrard_London_1735_logo.svg/1280px-The_Garrard_London_1735_logo.svg.png"
+ },
+ {
+  "id": "jacob-co",
+  "name": "Jacob & Co.",
+  "file": "img/brand/jacob-co.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Jacob_and_Co-logo.png",
+  "source_title": "File:Jacob and Co-logo.png",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 1.1013,
+  "has_wordmark_variant": true,
+  "wordmark_file": "img/brand/jacob-co-wm.png",
+  "wordmark_format": "png",
+  "wordmark_colors": [
+   "#000000"
+  ],
+  "wordmark_aspect": 5.814,
+  "outdated": false,
+  "notes": "J&Co monogram over JACOB & Co.; -wm keeps the name only. Commons has only a small PNG (300 px).",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/89/Jacob_and_Co-logo.png/250px-Jacob_and_Co-logo.png"
+ },
+ {
+  "id": "david-yurman",
+  "name": "David Yurman",
+  "file": "img/brand/david-yurman.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:David_Yurman_wordmark.svg",
+  "source_title": "File:David Yurman wordmark.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#0f0f0f"
+  ],
+  "aspect": 17.7778,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "DAVID YURMAN wordmark (Commons upload 2022 from the brand site).",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5a/David_Yurman_wordmark.svg/1280px-David_Yurman_wordmark.svg.png"
+ },
+ {
+  "id": "qeelin",
+  "name": "Qeelin",
+  "file": "img/brand/qeelin.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Qeelin_logo.svg",
+  "source_title": "File:Qeelin logo.svg",
+  "license": "Public domain (PD shape)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#1a1a1a",
+   "#bf2f38"
+  ],
+  "aspect": 2.9961,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "qeelin wordmark with the red accent.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e6/Qeelin_logo.svg/1280px-Qeelin_logo.svg.png"
+ },
+ {
+  "id": "swarovski",
+  "name": "Swarovski",
+  "file": "img/brand/swarovski.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Swarovski_new_logo.svg",
+  "source_title": "File:Swarovski new logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 7.3988,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "SWAROVSKI wordmark of the 2021 rebrand, without the swan. The Commons page carries PD-textlogo next to the uploader's own CC BY-SA tag.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/06/Swarovski_new_logo.svg/1280px-Swarovski_new_logo.svg.png"
+ },
+ {
+  "id": "bernardaud",
+  "name": "Bernardaud",
+  "file": "img/brand/bernardaud.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Logo_Bernardaud.svg",
+  "source_title": "File:Logo Bernardaud.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": false,
+  "trademark_template": false,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 7.5294,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "BERNARDAUD wordmark.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/82/Logo_Bernardaud.svg/1280px-Logo_Bernardaud.svg.png"
+ },
+ {
+  "id": "ginori-1735",
+  "name": "Ginori 1735",
+  "file": "img/brand/ginori-1735.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Ginori_1735_-_logo_(Italy).svg",
+  "source_title": "File:Ginori 1735 - logo (Italy).svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": false,
+  "trademark_template": false,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 1.7031,
+  "has_wordmark_variant": true,
+  "wordmark_file": "img/brand/ginori-1735-wm.png",
+  "wordmark_format": "png",
+  "wordmark_colors": [
+   "#000000"
+  ],
+  "wordmark_aspect": 2.0156,
+  "outdated": false,
+  "notes": "GINORI 1735 (2020 name) with ITALIA; -wm drops ITALIA.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/41/Ginori_1735_-_logo_%28Italy%29.svg/1280px-Ginori_1735_-_logo_%28Italy%29.svg.png"
+ },
+ {
+  "id": "herend",
+  "name": "Herend",
+  "file": "img/brand/herend.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Herend_logo_1.png",
+  "source_title": "File:Herend logo 1.png",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#b79949"
+  ],
+  "aspect": 2.3571,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "Herend script in gold; Commons has only a small PNG on white. one-colour raster on white converted to #b79949 with alpha.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a8/Herend_logo_1.png/330px-Herend_logo_1.png"
+ },
+ {
+  "id": "pelikan",
+  "name": "Pelikan",
+  "file": "img/brand/pelikan.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Pelikan_textlogo.png",
+  "source_title": "File:Pelikan textlogo.png",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#013297"
+  ],
+  "aspect": 3.5376,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "Pelikan script wordmark in blue, without the bird emblem.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/90/Pelikan_textlogo.png/330px-Pelikan_textlogo.png"
+ },
+ {
+  "id": "graf-von-faber-castell",
+  "name": "Graf von Faber-Castell",
+  "file": "img/brand/graf-von-faber-castell.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Graf_von_fabercastell_logo.png",
+  "source_title": "File:Graf von fabercastell logo.png",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#949598",
+   "#b5b6b8"
+  ],
+  "aspect": 13.6857,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "Only the lettering GRAF VON FABER-CASTELL is used; the drawn coat of arms above it was left out (its public-domain claim is doubtful). Grey as in the file.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/66/Graf_von_fabercastell_logo.png/960px-Graf_von_fabercastell_logo.png"
+ },
+ {
+  "id": "caran-dache",
+  "name": "Caran d'Ache",
+  "file": "img/brand/caran-dache.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Logo_corpo.svg",
+  "source_title": "File:Logo corpo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#e42119"
+  ],
+  "aspect": 3.3867,
+  "has_wordmark_variant": true,
+  "wordmark_file": "img/brand/caran-dache-wm.png",
+  "wordmark_format": "png",
+  "wordmark_colors": [
+   "#e32119"
+  ],
+  "wordmark_aspect": 6.2136,
+  "outdated": false,
+  "notes": "CARAN D'ACHE in red with Genève; -wm drops Genève.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ad/Logo_corpo.svg/1280px-Logo_corpo.svg.png"
+ },
+ {
+  "id": "montegrappa",
+  "name": "Montegrappa",
+  "file": "img/brand/montegrappa.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Montegrappa_textlogo.png",
+  "source_title": "File:Montegrappa textlogo.png",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#474441",
+   "#5a5755"
+  ],
+  "aspect": 3.9055,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "Montegrappa script wordmark.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/41/Montegrappa_textlogo.png/500px-Montegrappa_textlogo.png"
+ },
+ {
+  "id": "swaine",
+  "name": "Swaine",
+  "file": "img/brand/swaine.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:SwaineLondonLogo.webp",
+  "source_title": "File:SwaineLondonLogo.webp",
+  "license": "CC0",
+  "trademark_notice": false,
+  "trademark_template": false,
+  "colors": [
+   "#1c1d1a"
+  ],
+  "aspect": 3.5434,
+  "has_wordmark_variant": true,
+  "wordmark_file": "img/brand/swaine-wm.png",
+  "wordmark_format": "png",
+  "wordmark_colors": [
+   "#1c1d1a"
+  ],
+  "wordmark_aspect": 6.0787,
+  "outdated": false,
+  "notes": "SWAINE LONDON lettering; the drawn horse emblem above it was left out. The Commons file is tagged CC0 with the brand named as author; that claim was not verified further. -wm drops LONDON. one-colour raster on white converted to #1c1d1a with alpha.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/09/SwaineLondonLogo.webp/960px-SwaineLondonLogo.webp"
+ },
+ {
+  "id": "bang-olufsen",
+  "name": "Bang & Olufsen",
+  "file": "img/brand/bang-olufsen.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Bang_and_Olufsen_logo.svg",
+  "source_title": "File:Bang and Olufsen logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#9f9f9f",
+   "#000000"
+  ],
+  "aspect": 3.1133,
+  "has_wordmark_variant": true,
+  "wordmark_file": "img/brand/bang-olufsen-wm.png",
+  "wordmark_format": "png",
+  "wordmark_colors": [
+   "#000000"
+  ],
+  "wordmark_aspect": 11.5,
+  "outdated": false,
+  "notes": "BANG & OLUFSEN with the grey B&O monogram; -wm keeps the name.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a7/Bang_and_Olufsen_logo.svg/1280px-Bang_and_Olufsen_logo.svg.png"
+ },
+ {
+  "id": "fritz-hansen",
+  "name": "Fritz Hansen",
+  "file": "img/brand/fritz-hansen.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Fritz-Hansen-Logo.svg",
+  "source_title": "File:Fritz-Hansen-Logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#b49154"
+  ],
+  "aspect": 7.8037,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "Fritz Hansen wordmark in gold.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/de/Fritz-Hansen-Logo.svg/1280px-Fritz-Hansen-Logo.svg.png"
+ },
+ {
+  "id": "vitra",
+  "name": "Vitra",
+  "file": "img/brand/vitra.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Logo_vitra_black.svg",
+  "source_title": "File:Logo vitra black.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 3.0625,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "vitra. wordmark.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/03/Logo_vitra_black.svg/1280px-Logo_vitra_black.svg.png"
+ },
+ {
+  "id": "stella-mccartney",
+  "name": "Stella McCartney",
+  "file": "img/brand/stella-mccartney.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Stellamcc_logo.svg",
+  "source_title": "File:Stellamcc logo.svg",
+  "license": "Public domain (PD shape)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 18.0282,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "STELLA McCARTNEY dotted wordmark (2001 design).",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d8/Stellamcc_logo.svg/1280px-Stellamcc_logo.svg.png"
+ },
+ {
+  "id": "jw-anderson",
+  "name": "JW Anderson",
+  "file": "img/brand/jw-anderson.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:JW_Anderson_logo.svg",
+  "source_title": "File:JW Anderson logo.svg",
+  "license": "Public domain (PD shape)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 8.1013,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "JW ANDERSON wordmark (Commons date 2008).",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4a/JW_Anderson_logo.svg/1280px-JW_Anderson_logo.svg.png"
+ },
+ {
+  "id": "barbour",
+  "name": "Barbour",
+  "file": "img/brand/barbour.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Barbour_Brand_Logo.svg",
+  "source_title": "File:Barbour Brand Logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#113e1d"
+  ],
+  "aspect": 5.0,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "Barbour wordmark in green, 2018 version.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a5/Barbour_Brand_Logo.svg/1280px-Barbour_Brand_Logo.svg.png"
+ },
+ {
+  "id": "dunhill",
+  "name": "Dunhill",
+  "file": "img/brand/dunhill.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Dunhill_logo.svg",
+  "source_title": "File:Dunhill logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": false,
+  "trademark_template": false,
+  "colors": [
+   "#231f20"
+  ],
+  "aspect": 0.9688,
+  "has_wordmark_variant": true,
+  "wordmark_file": "img/brand/dunhill-wm.png",
+  "wordmark_format": "png",
+  "wordmark_colors": [
+   "#231f20"
+  ],
+  "wordmark_aspect": 1.1719,
+  "outdated": false,
+  "notes": "dunhill with LONDON; -wm drops LONDON. From a 2008 Richemont report; no later redesign was found. (Commons \"Dunhill logo.png\" belongs to the cigarette brand and was not used.)",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/eb/Dunhill_logo.svg/1280px-Dunhill_logo.svg.png"
+ },
+ {
+  "id": "johnstons-of-elgin",
+  "name": "Johnstons of Elgin",
+  "file": "img/brand/johnstons-of-elgin.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Johnstons_of_Elgin_logo.svg",
+  "source_title": "File:Johnstons of Elgin logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#001a2c"
+  ],
+  "aspect": 2.2031,
+  "has_wordmark_variant": true,
+  "wordmark_file": "img/brand/johnstons-of-elgin-wm.png",
+  "wordmark_format": "png",
+  "wordmark_colors": [
+   "#001a2c"
+  ],
+  "wordmark_aspect": 2.4062,
+  "outdated": false,
+  "notes": "Only the lettering is used; the drawn emblem (bee, thistle) was left out because its public-domain claim is doubtful. -wm also drops SINCE 1797.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3b/Johnstons_of_Elgin_logo.svg/1280px-Johnstons_of_Elgin_logo.svg.png"
+ },
+ {
+  "id": "smythson",
+  "name": "Smythson",
+  "file": "img/brand/smythson.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Smythson_logo.png",
+  "source_title": "File:Smythson logo.png",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 3.0841,
+  "has_wordmark_variant": true,
+  "wordmark_file": "img/brand/smythson-wm.png",
+  "wordmark_format": "png",
+  "wordmark_colors": [
+   "#000000"
+  ],
+  "wordmark_aspect": 11.7857,
+  "outdated": false,
+  "notes": "SMYTHSON with EST 1887 / OF BOND STREET; -wm keeps SMYTHSON. The small Commons PNG is cut about one pixel tight at the right edge of the N.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/72/Smythson_logo.png/330px-Smythson_logo.png"
+ },
+ {
+  "id": "tom-ford",
+  "name": "Tom Ford",
+  "file": "img/brand/tom-ford.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Tom_Ford_Logo.svg",
+  "source_title": "File:Tom Ford Logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 6.7016,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "TOM FORD wordmark.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3f/Tom_Ford_Logo.svg/1280px-Tom_Ford_Logo.svg.png"
+ },
+ {
+  "id": "ralph-lauren",
+  "name": "Ralph Lauren",
+  "file": "img/brand/ralph-lauren.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Ralph_Lauren_logo.svg",
+  "source_title": "File:Ralph Lauren logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 13.7634,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "RALPH LAUREN wordmark.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/72/Ralph_Lauren_logo.svg/1280px-Ralph_Lauren_logo.svg.png"
+ },
+ {
+  "id": "coach",
+  "name": "Coach",
+  "file": "img/brand/coach.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Coach_New_Logo.svg",
+  "source_title": "File:Coach New Logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#28170b"
+  ],
+  "aspect": 3.5664,
+  "has_wordmark_variant": true,
+  "wordmark_file": "img/brand/coach-wm.png",
+  "wordmark_format": "png",
+  "wordmark_colors": [
+   "#28170b"
+  ],
+  "wordmark_aspect": 8.4672,
+  "outdated": "possibly",
+  "notes": "COACH in the hang-tag frame (Commons 2013); -wm keeps COACH only. Not confirmed as the newest lockup.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bb/Coach_New_Logo.svg/1280px-Coach_New_Logo.svg.png"
+ },
+ {
+  "id": "marc-jacobs",
+  "name": "Marc Jacobs",
+  "file": "img/brand/marc-jacobs.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Marc_Jacobs_logo.svg",
+  "source_title": "File:Marc Jacobs logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#231f20"
+  ],
+  "aspect": 14.6835,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "MARC JACOBS wordmark.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/49/Marc_Jacobs_logo.svg/1280px-Marc_Jacobs_logo.svg.png"
+ },
+ {
+  "id": "tory-burch",
+  "name": "Tory Burch",
+  "file": "img/brand/tory-burch.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Tory_Burch_logo.svg",
+  "source_title": "File:Tory Burch logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 4.9801,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "TORY BURCH with the round double-T emblem between the words.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/51/Tory_Burch_logo.svg/1280px-Tory_Burch_logo.svg.png"
+ },
+ {
+  "id": "michael-kors",
+  "name": "Michael Kors Collection",
+  "file": "img/brand/michael-kors.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Michael_Kors_Logo.svg",
+  "source_title": "File:Michael Kors Logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 10.2602,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "MICHAEL KORS wordmark.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/17/Michael_Kors_Logo.svg/1280px-Michael_Kors_Logo.svg.png"
+ },
+ {
+  "id": "carolina-herrera",
+  "name": "Carolina Herrera",
+  "file": "img/brand/carolina-herrera.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Carolina_Herrera_logo.svg",
+  "source_title": "File:Carolina Herrera logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#1d1d1b"
+  ],
+  "aspect": 15.2927,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "CAROLINA HERRERA wordmark (without NEW YORK).",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a4/Carolina_Herrera_logo.svg/1280px-Carolina_Herrera_logo.svg.png"
+ },
+ {
+  "id": "off-white",
+  "name": "Off-White",
+  "file": "img/brand/off-white.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Off-White_Logo.svg",
+  "source_title": "File:Off-White Logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 5.5652,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "Off-White(TM) wordmark.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5f/Off-White_Logo.svg/1280px-Off-White_Logo.svg.png"
+ },
+ {
+  "id": "canada-goose",
+  "name": "Canada Goose",
+  "file": "img/brand/canada-goose.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Canada_Goose_2023_logo.svg",
+  "source_title": "File:Canada Goose 2023 logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": false,
+  "trademark_template": false,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 12.3077,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "CANADA GOOSE wordmark, 2023 version.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/84/Canada_Goose_2023_logo.svg/1280px-Canada_Goose_2023_logo.svg.png"
+ },
+ {
+  "id": "comme-des-garcons",
+  "name": "Comme des Garçons",
+  "file": "img/brand/comme-des-garcons.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Comme_des_Garcons_logo.svg",
+  "source_title": "File:Comme des Garcons logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#231f20"
+  ],
+  "aspect": 8.9362,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "COMME des GARÇONS wordmark with the star under the Ç.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e9/Comme_des_Garcons_logo.svg/1280px-Comme_des_Garcons_logo.svg.png"
+ },
+ {
+  "id": "visvim",
+  "name": "visvim",
+  "file": "img/brand/visvim.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Visvim_logo.svg",
+  "source_title": "File:Visvim logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 4.4453,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "visvim wordmark.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/59/Visvim_logo.svg/1280px-Visvim_logo.svg.png"
+ },
+ {
+  "id": "undercover",
+  "name": "Undercover",
+  "file": "img/brand/undercover.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Undercover-logo.jpg",
+  "source_title": "File:Undercover-logo.jpg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 3.8228,
+  "has_wordmark_variant": true,
+  "wordmark_file": "img/brand/undercover-wm.png",
+  "wordmark_format": "png",
+  "wordmark_colors": [
+   "#000000"
+  ],
+  "wordmark_aspect": 5.6604,
+  "outdated": false,
+  "notes": "UNDERCOVER / JUN TAKAHASHI; -wm keeps UNDERCOVER. Commons has only a small JPEG. one-colour raster on white converted to #000000 with alpha.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bd/Undercover-logo.jpg/330px-Undercover-logo.jpg"
+ },
+ {
+  "id": "sergio-rossi",
+  "name": "Sergio Rossi",
+  "file": "img/brand/sergio-rossi.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Sergio_Rossi_logo.svg",
+  "source_title": "File:Sergio Rossi logo.svg",
+  "license": "Public domain (PD shape)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 7.5294,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "sergio rossi wordmark.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fe/Sergio_Rossi_logo.svg/1280px-Sergio_Rossi_logo.svg.png"
+ },
+ {
+  "id": "john-lobb",
+  "name": "John Lobb",
+  "file": "img/brand/john-lobb.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:John_Lobb_SAS_Logo.svg",
+  "source_title": "File:John Lobb SAS Logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 7.7705,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "JOHN LOBB sans-serif wordmark of John Lobb SAS (the Hermès-owned ready-to-wear shoemaker). The brown JL / BOOTMAKER version on Commons is the older one.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2d/John_Lobb_SAS_Logo.svg/1280px-John_Lobb_SAS_Logo.svg.png"
+ },
+ {
+  "id": "oliver-peoples",
+  "name": "Oliver Peoples",
+  "file": "img/brand/oliver-peoples.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Oliver_Peoples_logo.svg",
+  "source_title": "File:Oliver Peoples logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#1a1919"
+  ],
+  "aspect": 5.1406,
+  "has_wordmark_variant": true,
+  "wordmark_file": "img/brand/oliver-peoples-wm.png",
+  "wordmark_format": "png",
+  "wordmark_colors": [
+   "#1a1919"
+  ],
+  "wordmark_aspect": 11.7431,
+  "outdated": false,
+  "notes": "OLIVER PEOPLES with LOS ANGELES; -wm keeps the name only.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1c/Oliver_Peoples_logo.svg/1280px-Oliver_Peoples_logo.svg.png"
+ },
+ {
+  "id": "mykita",
+  "name": "Mykita",
+  "file": "img/brand/mykita.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Mykita_Logo.jpg",
+  "source_title": "File:Mykita Logo.jpg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#010101"
+  ],
+  "aspect": 4.7097,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "MYKITA wordmark; Commons has only a JPEG. one-colour raster on white converted to #010101 with alpha.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7f/Mykita_Logo.jpg/500px-Mykita_Logo.jpg"
+ },
+ {
+  "id": "tag-heuer",
+  "name": "TAG Heuer",
+  "file": "img/brand/tag-heuer.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:TAG_Heuer_logo.svg",
+  "source_title": "File:TAG Heuer logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#fefefe",
+   "#008c5c",
+   "#eb192e",
+   "#010101"
+  ],
+  "aspect": 1.1562,
+  "has_wordmark_variant": true,
+  "wordmark_file": "img/brand/tag-heuer-wm.png",
+  "wordmark_format": "png",
+  "wordmark_colors": [
+   "#181716"
+  ],
+  "wordmark_aspect": 7.1606,
+  "outdated": false,
+  "notes": "TAG HEUER shield; -wm is the lettering TAGHeuer cut from Commons \"TAG HEUER logo.svg\" (its older tagline line is left out).",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3a/TAG_Heuer_logo.svg/1280px-TAG_Heuer_logo.svg.png",
+  "wordmark_source": {
+   "page": "https://commons.wikimedia.org/wiki/File:TAG_HEUER_logo.svg",
+   "source_title": "File:TAG HEUER logo.svg",
+   "license": "Public domain",
+   "trademark_notice": true
+  }
+ },
+ {
+  "id": "richard-mille",
+  "name": "Richard Mille",
+  "file": "img/brand/richard-mille.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Richard_Mille_Logo.svg",
+  "source_title": "File:Richard Mille Logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 12.8,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "RICHARD MILLE wordmark.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/55/Richard_Mille_Logo.svg/1280px-Richard_Mille_Logo.svg.png"
+ },
+ {
+  "id": "a-lange-soehne",
+  "name": "A. Lange & Söhne",
+  "file": "img/brand/a-lange-soehne.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Alange_soehne_logo.svg",
+  "source_title": "File:Alange soehne logo.svg",
+  "license": "Public domain",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#231f20"
+  ],
+  "aspect": 5.048,
+  "has_wordmark_variant": true,
+  "wordmark_file": "img/brand/a-lange-soehne-wm.png",
+  "wordmark_format": "png",
+  "wordmark_colors": [
+   "#231f20"
+  ],
+  "wordmark_aspect": 5.0887,
+  "outdated": false,
+  "notes": "Arched A. LANGE & SÖHNE with GLASHÜTTE I/SA; -wm keeps the name only.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ee/Alange_soehne_logo.svg/1280px-Alange_soehne_logo.svg.png"
+ },
+ {
+  "id": "zenith",
+  "name": "Zenith",
+  "file": "img/brand/zenith.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Zenith_logo.svg",
+  "source_title": "File:Zenith logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 2.6445,
+  "has_wordmark_variant": true,
+  "wordmark_file": "img/brand/zenith-wm.png",
+  "wordmark_format": "png",
+  "wordmark_colors": [
+   "#000000"
+  ],
+  "wordmark_aspect": 4.6055,
+  "outdated": false,
+  "notes": "ZENITH with the star, 2019 version; -wm keeps the name only.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a5/Zenith_logo.svg/1280px-Zenith_logo.svg.png"
+ },
+ {
+  "id": "hublot",
+  "name": "Hublot",
+  "file": "img/brand/hublot.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Hublot_logo.svg",
+  "source_title": "File:Hublot logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#211e1e"
+  ],
+  "aspect": 1.8711,
+  "has_wordmark_variant": true,
+  "wordmark_file": "img/brand/hublot-wm.png",
+  "wordmark_format": "png",
+  "wordmark_colors": [
+   "#211e1e"
+  ],
+  "wordmark_aspect": 5.7399,
+  "outdated": false,
+  "notes": "H emblem over HUBLOT; -wm keeps the name only.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8f/Hublot_logo.svg/1280px-Hublot_logo.svg.png"
+ },
+ {
+  "id": "longines",
+  "name": "Longines",
+  "file": "img/brand/longines.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Longines_wordmark_logo.svg",
+  "source_title": "File:Longines wordmark logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#003150"
+  ],
+  "aspect": 7.3563,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "LONGINES wordmark in navy, without the winged hourglass. opaque white background kept (source had no transparency).",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0a/Longines_wordmark_logo.svg/1280px-Longines_wordmark_logo.svg.png"
+ },
+ {
+  "id": "breguet",
+  "name": "Breguet",
+  "file": "img/brand/breguet.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Breguet_2025_logo.svg",
+  "source_title": "File:Breguet 2025 logo.svg",
+  "license": "Public domain (PD shape)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 6.0094,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "BREGUET wordmark, 2025 version.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/84/Breguet_2025_logo.svg/1280px-Breguet_2025_logo.svg.png"
+ },
+ {
+  "id": "blancpain",
+  "name": "Blancpain",
+  "file": "img/brand/blancpain.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Blancpain_logo.svg",
+  "source_title": "File:Blancpain logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 3.7148,
+  "has_wordmark_variant": true,
+  "wordmark_file": "img/brand/blancpain-wm.png",
+  "wordmark_format": "png",
+  "wordmark_colors": [
+   "#000000"
+  ],
+  "wordmark_aspect": 8.9787,
+  "outdated": false,
+  "notes": "JB 1735, BLANCPAIN and MANUFACTURE DE HAUTE HORLOGERIE; -wm keeps the name only.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f7/Blancpain_logo.svg/1280px-Blancpain_logo.svg.png"
+ },
+ {
+  "id": "glashuette-original",
+  "name": "Glashütte Original",
+  "file": "img/brand/glashuette-original.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Glash%C3%BCtter_Uhrenbetrieb_logo.svg",
+  "source_title": "File:Glashütter Uhrenbetrieb logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 2.1523,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "Glashütte ORIGINAL.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/95/Glash%C3%BCtter_Uhrenbetrieb_logo.svg/1280px-Glash%C3%BCtter_Uhrenbetrieb_logo.svg.png"
+ },
+ {
+  "id": "nomos",
+  "name": "NOMOS Glashütte",
+  "file": "img/brand/nomos.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:NOMOS_Glashuette_logo.png",
+  "source_title": "File:NOMOS Glashuette logo.png",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#7d7e81"
+  ],
+  "aspect": 3.6562,
+  "has_wordmark_variant": true,
+  "wordmark_file": "img/brand/nomos-wm.png",
+  "wordmark_format": "png",
+  "wordmark_colors": [
+   "#7e7f81"
+  ],
+  "wordmark_aspect": 7.719,
+  "outdated": false,
+  "notes": "NOMOS GLASHÜTTE in grey; -wm keeps NOMOS. Commons has only a PNG. one-colour raster on white converted to #7e7f81 with alpha.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/24/NOMOS_Glashuette_logo.png/960px-NOMOS_Glashuette_logo.png"
+ },
+ {
+  "id": "fp-journe",
+  "name": "F.P. Journe",
+  "file": "img/brand/fp-journe.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:F._P._Journe_Logo.svg",
+  "source_title": "File:F. P. Journe Logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 2.8672,
+  "has_wordmark_variant": true,
+  "wordmark_file": "img/brand/fp-journe-wm.png",
+  "wordmark_format": "png",
+  "wordmark_colors": [
+   "#000000"
+  ],
+  "wordmark_aspect": 5.8317,
+  "outdated": false,
+  "notes": "F.P.JOURNE with Invenit et Fecit; -wm keeps the name only.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/52/F._P._Journe_Logo.svg/1280px-F._P._Journe_Logo.svg.png"
+ },
+ {
+  "id": "roger-dubuis",
+  "name": "Roger Dubuis",
+  "file": "img/brand/roger-dubuis.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Roger_Dubuis_Logo.svg",
+  "source_title": "File:Roger Dubuis Logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 10.8291,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "ROGER DUBUIS wordmark.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d3/Roger_Dubuis_Logo.svg/1280px-Roger_Dubuis_Logo.svg.png"
+ },
+ {
+  "id": "franck-muller",
+  "name": "Franck Muller",
+  "file": "img/brand/franck-muller.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Fmlogo.svg",
+  "source_title": "File:Fmlogo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#231815"
+  ],
+  "aspect": 3.3984,
+  "has_wordmark_variant": true,
+  "wordmark_file": "img/brand/franck-muller-wm.png",
+  "wordmark_format": "png",
+  "wordmark_colors": [
+   "#231815"
+  ],
+  "wordmark_aspect": 4.0859,
+  "outdated": false,
+  "notes": "Arched FRANCK MULLER with GENEVE; -wm keeps the name only.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b1/Fmlogo.svg/1280px-Fmlogo.svg.png"
+ },
+ {
+  "id": "bell-ross",
+  "name": "Bell & Ross",
+  "file": "img/brand/bell-ross.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Bellross_logo.svg",
+  "source_title": "File:Bellross logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 3.5547,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "Bell & Ross with the ampersand in a circle.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c2/Bellross_logo.svg/1280px-Bellross_logo.svg.png"
+ },
+ {
+  "id": "oris",
+  "name": "Oris",
+  "file": "img/brand/oris.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Oris_logo.svg",
+  "source_title": "File:Oris logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#231f20"
+  ],
+  "aspect": 2.5156,
+  "has_wordmark_variant": true,
+  "wordmark_file": "img/brand/oris-wm.png",
+  "wordmark_format": "png",
+  "wordmark_colors": [
+   "#231f20"
+  ],
+  "wordmark_aspect": 3.5664,
+  "outdated": false,
+  "notes": "ORIS with HÖLSTEIN 1904; -wm keeps the name only.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e7/Oris_logo.svg/1280px-Oris_logo.svg.png"
+ },
+ {
+  "id": "rado",
+  "name": "Rado",
+  "file": "img/brand/rado.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Rado_(Uhrenmarke)_logo.svg",
+  "source_title": "File:Rado (Uhrenmarke) logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#231f20"
+  ],
+  "aspect": 3.1602,
+  "has_wordmark_variant": true,
+  "wordmark_file": "img/brand/rado-wm.png",
+  "wordmark_format": "png",
+  "wordmark_colors": [
+   "#231f20"
+  ],
+  "wordmark_aspect": 4.8125,
+  "outdated": false,
+  "notes": "RADO with SWITZERLAND; -wm keeps the name only.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/92/Rado_%28Uhrenmarke%29_logo.svg/1280px-Rado_%28Uhrenmarke%29_logo.svg.png"
+ },
+ {
+  "id": "baume-mercier",
+  "name": "Baume & Mercier",
+  "file": "img/brand/baume-mercier.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Baume_&_Mercier_logo.svg",
+  "source_title": "File:Baume & Mercier logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 3.1523,
+  "has_wordmark_variant": true,
+  "wordmark_file": "img/brand/baume-mercier-wm.png",
+  "wordmark_format": "png",
+  "wordmark_colors": [
+   "#000000"
+  ],
+  "wordmark_aspect": 13.4737,
+  "outdated": false,
+  "notes": "Phi emblem, BAUME & MERCIER and MAISON D'HORLOGERIE GENEVE 1830; -wm keeps the name only.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/26/Baume_%26_Mercier_logo.svg/1280px-Baume_%26_Mercier_logo.svg.png"
+ },
+ {
+  "id": "parmigiani",
+  "name": "Parmigiani Fleurier",
+  "file": "img/brand/parmigiani.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Parmigiani_Fleurier_logo.svg",
+  "source_title": "File:Parmigiani Fleurier logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#a58d57"
+  ],
+  "aspect": 5.2459,
+  "has_wordmark_variant": true,
+  "wordmark_file": "img/brand/parmigiani-wm.png",
+  "wordmark_format": "png",
+  "wordmark_colors": [
+   "#a58d57"
+  ],
+  "wordmark_aspect": 8.1013,
+  "outdated": false,
+  "notes": "PARMIGIANI FLEURIER in gold; -wm keeps PARMIGIANI.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3e/Parmigiani_Fleurier_logo.svg/1280px-Parmigiani_Fleurier_logo.svg.png"
+ },
+ {
+  "id": "bovet",
+  "name": "Bovet",
+  "file": "img/brand/bovet.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Bovet_Fleurier_logo.svg",
+  "source_title": "File:Bovet Fleurier logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": false,
+  "trademark_template": false,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 2.8555,
+  "has_wordmark_variant": true,
+  "wordmark_file": "img/brand/bovet-wm.png",
+  "wordmark_format": "png",
+  "wordmark_colors": [
+   "#000000"
+  ],
+  "wordmark_aspect": 3.9258,
+  "outdated": false,
+  "notes": "BOVET 1822; -wm drops 1822.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/23/Bovet_Fleurier_logo.svg/1280px-Bovet_Fleurier_logo.svg.png"
+ },
+ {
+  "id": "greubel-forsey",
+  "name": "Greubel Forsey",
+  "file": "img/brand/greubel-forsey.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Greubel_Forsey_Logo.jpg",
+  "source_title": "File:Greubel Forsey Logo.jpg",
+  "license": "Public domain",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#272727"
+  ],
+  "aspect": 4.7772,
+  "has_wordmark_variant": true,
+  "wordmark_file": "img/brand/greubel-forsey-wm.png",
+  "wordmark_format": "png",
+  "wordmark_colors": [
+   "#272727"
+  ],
+  "wordmark_aspect": 11.1951,
+  "outdated": false,
+  "notes": "GREUBEL FORSEY with ART of INVENTION; -wm keeps the name only. Commons has only a JPEG. one-colour raster on white converted to #272727 with alpha.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6c/Greubel_Forsey_Logo.jpg/960px-Greubel_Forsey_Logo.jpg"
+ },
+ {
+  "id": "guerlain",
+  "name": "Guerlain",
+  "file": "img/brand/guerlain.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Guerlain_-_logo_(France,_2022-).svg",
+  "source_title": "File:Guerlain - logo (France, 2022-).svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": false,
+  "trademark_template": false,
+  "colors": [
+   "#010101"
+  ],
+  "aspect": 7.2727,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "GUERLAIN wordmark, 2022 version.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6d/Guerlain_-_logo_%28France%2C_2022-%29.svg/1280px-Guerlain_-_logo_%28France%2C_2022-%29.svg.png"
+ },
+ {
+  "id": "cle-de-peau",
+  "name": "Clé de Peau Beauté",
+  "file": "img/brand/cle-de-peau.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Cdp-logo.svg",
+  "source_title": "File:Cdp-logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": false,
+  "trademark_template": false,
+  "colors": [
+   "#231916"
+  ],
+  "aspect": 4.2539,
+  "has_wordmark_variant": true,
+  "wordmark_file": "img/brand/cle-de-peau-wm.png",
+  "wordmark_format": "png",
+  "wordmark_colors": [
+   "#231916"
+  ],
+  "wordmark_aspect": 2.8672,
+  "outdated": false,
+  "notes": "Emblem beside clé de peau BEAUTÉ; -wm drops the emblem.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bb/Cdp-logo.svg/1280px-Cdp-logo.svg.png"
+ },
+ {
+  "id": "estee-lauder",
+  "name": "Estée Lauder",
+  "file": "img/brand/estee-lauder.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Est%C3%A9e_Lauder_Companies_Logo.svg",
+  "source_title": "File:Estée Lauder Companies Logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#003472"
+  ],
+  "aspect": 2.0625,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "Derived from Commons \"Estée Lauder Companies Logo.svg\" (group logo) by leaving out the line COMPANIES. The brand usually sets its name on one line, so this stacked form is not exactly the product logo.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/79/Est%C3%A9e_Lauder_Companies_Logo.svg/1280px-Est%C3%A9e_Lauder_Companies_Logo.svg.png"
+ },
+ {
+  "id": "lancome",
+  "name": "Lancôme",
+  "file": "img/brand/lancome.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Lanc%C3%B4me_logo.svg",
+  "source_title": "File:Lancôme logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 4.1406,
+  "has_wordmark_variant": true,
+  "wordmark_file": "img/brand/lancome-wm.png",
+  "wordmark_format": "png",
+  "wordmark_colors": [
+   "#000000"
+  ],
+  "wordmark_aspect": 5.5411,
+  "outdated": false,
+  "notes": "LANCÔME PARIS; -wm drops PARIS.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/42/Lanc%C3%B4me_logo.svg/1280px-Lanc%C3%B4me_logo.svg.png"
+ },
+ {
+  "id": "sisley",
+  "name": "Sisley",
+  "file": "img/brand/sisley.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Sisley_Paris_logo.svg",
+  "source_title": "File:Sisley Paris logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 3.3164,
+  "has_wordmark_variant": true,
+  "wordmark_file": "img/brand/sisley-wm.png",
+  "wordmark_format": "png",
+  "wordmark_colors": [
+   "#000000"
+  ],
+  "wordmark_aspect": 3.8828,
+  "outdated": false,
+  "notes": "sisley PARIS; -wm drops PARIS.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fb/Sisley_Paris_logo.svg/1280px-Sisley_Paris_logo.svg.png"
+ },
+ {
+  "id": "sk-ii",
+  "name": "SK-II",
+  "file": "img/brand/sk-ii.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:SK-II_Logo_Red.png",
+  "source_title": "File:SK-II Logo Red.png",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": false,
+  "trademark_template": false,
+  "colors": [
+   "#8b2332"
+  ],
+  "aspect": 2.3134,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "SK-II in dark red; Commons has only a very small PNG (155 px), fine at list size, soft when large.",
+  "downloaded_from": "https://upload.wikimedia.org/wikipedia/commons/1/17/SK-II_Logo_Red.png"
+ },
+ {
+  "id": "jo-malone",
+  "name": "Jo Malone London",
+  "file": "img/brand/jo-malone.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:JoMalone_Logo.jpg",
+  "source_title": "File:JoMalone Logo.jpg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": false,
+  "trademark_template": false,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 1.7188,
+  "has_wordmark_variant": true,
+  "wordmark_file": "img/brand/jo-malone-wm.png",
+  "wordmark_format": "png",
+  "wordmark_colors": [
+   "#000000"
+  ],
+  "wordmark_aspect": 4.3182,
+  "outdated": false,
+  "notes": "JO MALONE LONDON in the label frame; -wm drops the frame. Commons has only a JPEG. one-colour raster on white converted to #000000 with alpha.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d1/JoMalone_Logo.jpg/960px-JoMalone_Logo.jpg"
+ },
+ {
+  "id": "creed",
+  "name": "Creed",
+  "file": "img/brand/creed.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Creed_Fragrances_logo.svg",
+  "source_title": "File:Creed Fragrances logo.svg",
+  "license": "Public domain (PD shape)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#222222"
+  ],
+  "aspect": 2.5234,
+  "has_wordmark_variant": true,
+  "wordmark_file": "img/brand/creed-wm.png",
+  "wordmark_format": "png",
+  "wordmark_colors": [
+   "#222222"
+  ],
+  "wordmark_aspect": 2.9648,
+  "outdated": false,
+  "notes": "CREED with the crossed strokes and 1760; -wm drops 1760.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6a/Creed_Fragrances_logo.svg/1280px-Creed_Fragrances_logo.svg.png"
+ },
+ {
+  "id": "penhaligons",
+  "name": "Penhaligon's",
+  "file": "img/brand/penhaligons.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Penhaligon's_logo.svg",
+  "source_title": "File:Penhaligon's logo.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#1d1d1b"
+  ],
+  "aspect": 6.1538,
+  "has_wordmark_variant": true,
+  "wordmark_file": "img/brand/penhaligons-wm.png",
+  "wordmark_format": "png",
+  "wordmark_colors": [
+   "#1d1d1b"
+  ],
+  "wordmark_aspect": 11.4286,
+  "outdated": false,
+  "notes": "PENHALIGON'S with EST. LONDON 1870; -wm keeps the name only.",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0f/Penhaligon%27s_logo.svg/1280px-Penhaligon%27s_logo.svg.png"
+ },
+ {
+  "id": "aesop",
+  "name": "Aesop",
+  "file": "img/brand/aesop.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:Aesop_logo_2013.svg",
+  "source_title": "File:Aesop logo 2013.svg",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 3.1523,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "Aēsop wordmark (2013 file).",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4d/Aesop_logo_2013.svg/1280px-Aesop_logo_2013.svg.png"
+ },
+ {
+  "id": "nars",
+  "name": "NARS",
+  "file": "img/brand/nars.png",
+  "format": "png",
+  "page": "https://commons.wikimedia.org/wiki/File:NARS_Cosmetics_logo.png",
+  "source_title": "File:NARS Cosmetics logo.png",
+  "license": "Public domain (PD textlogo)",
+  "trademark_notice": true,
+  "trademark_template": true,
+  "colors": [
+   "#000000"
+  ],
+  "aspect": 2.3086,
+  "has_wordmark_variant": false,
+  "wordmark_file": null,
+  "wordmark_format": null,
+  "wordmark_colors": null,
+  "wordmark_aspect": null,
+  "outdated": false,
+  "notes": "NARS wordmark with the interlocking letters (Commons date 2017).",
+  "downloaded_from": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dd/NARS_Cosmetics_logo.png/960px-NARS_Cosmetics_logo.png"
+ },
+ {
+  "id": "dsquared2",
+  "name": "Dsquared2",
+  "file": null,
+  "tried": [
+   "Commons \"DSQUARED2.png\" (CC BY-SA 3.0)"
+  ],
+  "reason": "Commons has the logo only under CC BY / CC BY-SA, not PD or CC0"
+ },
+ {
+  "id": "valextra",
+  "name": "Valextra",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Valextra\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "serapian",
+  "name": "Serapian",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Serapian\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "herno",
+  "name": "Herno",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Herno\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "moorer",
+  "name": "Moorer",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Moorer\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "hogan",
+  "name": "Hogan",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Hogan\" (does not exist)",
+   "Commons \"Category:Hogan (brand)\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "santoni",
+  "name": "Santoni",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Santoni\" (no usable logo file)",
+   "Commons \"Category:Santoni (shoes)\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "n21",
+  "name": "N°21",
+  "file": null,
+  "tried": [
+   "Commons \"Category:N°21\" (does not exist)",
+   "Commons \"Category:No. 21\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "the-attico",
+  "name": "The Attico",
+  "file": null,
+  "tried": [
+   "Commons \"Attico Logo.png\" (CC BY 4.0)"
+  ],
+  "reason": "Commons has the logo only under CC BY / CC BY-SA, not PD or CC0"
+ },
+ {
+  "id": "sportmax",
+  "name": "Sportmax",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Sportmax\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "courreges",
+  "name": "Courrèges",
+  "file": null,
+  "tried": [
+   "Commons \"Logo courrèges.svg\" (CC BY-SA 4.0)"
+  ],
+  "reason": "Commons has the logo only under CC BY / CC BY-SA, not PD or CC0"
+ },
+ {
+  "id": "alaia",
+  "name": "Alaïa",
+  "file": null,
+  "tried": [
+   "Commons \"Azzedine Alaïa ( Alaia ) corporate logo.png\" (Public domain)"
+  ],
+  "reason": "the only free file is a 233 px white-on-black square, which would vanish or look wrong on white"
+ },
+ {
+  "id": "mugler",
+  "name": "Mugler",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Mugler\" (does not exist)",
+   "Commons \"Category:Thierry Mugler\" (no usable logo file)",
+   "Commons \"Category:Mugler (brand)\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "lemaire",
+  "name": "Lemaire",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Lemaire\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "ami-paris",
+  "name": "AMI Paris",
+  "file": null,
+  "tried": [
+   "Commons \"Ami Paris.jpg\" (Public domain)",
+   "Commons \"Ami Logo Square.tif\" (Public domain)"
+  ],
+  "reason": "the free files show the older \"ami alexandre mattiussi\" logo"
+ },
+ {
+  "id": "rick-owens",
+  "name": "Rick Owens",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Rick Owens\" (no usable logo file)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "ann-demeulemeester",
+  "name": "Ann Demeulemeester",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Ann Demeulemeester\" (no usable logo file)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "dries-van-noten",
+  "name": "Dries Van Noten",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Dries Van Noten\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "toteme",
+  "name": "Toteme",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Toteme\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "ganni",
+  "name": "Ganni",
+  "file": null,
+  "tried": [
+   "Commons \"GANNI Logo.jpg\" (CC BY-SA 4.0)"
+  ],
+  "reason": "Commons has the logo only under CC BY / CC BY-SA, not PD or CC0"
+ },
+ {
+  "id": "coperni",
+  "name": "Coperni",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Coperni\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "patou",
+  "name": "Patou",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Patou\" (does not exist)",
+   "Commons \"Category:Jean Patou\" (no usable logo file)",
+   "Commons \"Category:Jean Patou (brand)\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "casablanca",
+  "name": "Casablanca",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Casablanca\" (no usable logo file)",
+   "Commons \"Category:Casablanca (brand)\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "maison-kitsune",
+  "name": "Maison Kitsuné",
+  "file": null,
+  "tried": [
+   "Commons \"Maison Kitsune logo.svg\" (CC BY-SA 4.0)"
+  ],
+  "reason": "Commons has the logo only under CC BY / CC BY-SA, not PD or CC0"
+ },
+ {
+  "id": "bally",
+  "name": "Bally",
+  "file": null,
+  "tried": [
+   "Commons \"Bally logo.svg\" (Public domain)",
+   "Commons \"Bally Logo.svg\" (Public domain)"
+  ],
+  "reason": "the free file is the slab-serif logo used before the 2023 redesign; the brand now uses a sans-serif wordmark"
+ },
+ {
+  "id": "mcm",
+  "name": "MCM",
+  "file": null,
+  "tried": [
+   "Commons \"MCM-logo-new-2020.png\" (CC BY-SA 4.0)"
+  ],
+  "reason": "Commons has the logo only under CC BY / CC BY-SA, not PD or CC0"
+ },
+ {
+  "id": "polene",
+  "name": "Polène",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Polène\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "y-project",
+  "name": "Y/Project",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Y/Project\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "marine-serre",
+  "name": "Marine Serre",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Marine Serre\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "graff",
+  "name": "Graff",
+  "file": null,
+  "tried": [
+   "Commons \"Graff Diamonds Organisation Logo (Copyright).png\" (CC BY-SA 3.0)",
+   "Commons \"Category:Graff\" (does not exist)",
+   "Commons \"Category:Graff Diamonds\" (no usable logo file)",
+   "Commons \"Category:Graff (jeweller)\" (does not exist)"
+  ],
+  "reason": "Commons has the logo only under CC BY / CC BY-SA, not PD or CC0"
+ },
+ {
+  "id": "tasaki",
+  "name": "Tasaki",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Tasaki\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "buccellati",
+  "name": "Buccellati",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Buccellati\" (no usable logo file)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "de-beers",
+  "name": "De Beers",
+  "file": null,
+  "tried": [
+   "Commons \"De Beers Group - Logo.svg\" (Public domain)"
+  ],
+  "reason": "only the logo of the parent company De Beers Group is available, not the jewellery house"
+ },
+ {
+  "id": "repossi",
+  "name": "Repossi",
+  "file": null,
+  "tried": [
+   "Commons \"Repossi-logo.png\" (Public domain)"
+  ],
+  "reason": "the Commons page says \"Public domain\" without any licence tag, so the claim is doubtful"
+ },
+ {
+  "id": "dinh-van",
+  "name": "dinh van",
+  "file": null,
+  "tried": [
+   "Commons \"Category:dinh van\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "georg-jensen",
+  "name": "Georg Jensen",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Georg Jensen\" (no usable logo file)",
+   "Commons \"Category:Georg Jensen A/S\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "chrome-hearts",
+  "name": "Chrome Hearts",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Chrome Hearts\" (no usable logo file)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "vhernier",
+  "name": "Vhernier",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Vhernier\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "marli",
+  "name": "Marli New York",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Marli New York\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "mellerio",
+  "name": "Mellerio",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Mellerio\" (no usable logo file)",
+   "Commons \"Category:Mellerio dits Meller\" (no usable logo file)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "asprey",
+  "name": "Asprey",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Asprey\" (no usable logo file)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "roberto-coin",
+  "name": "Roberto Coin",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Roberto Coin\" (no usable logo file)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "marco-bicego",
+  "name": "Marco Bicego",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Marco Bicego\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "shihara",
+  "name": "Shihara",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Shihara\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "sophie-bille-brahe",
+  "name": "Sophie Bille Brahe",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Sophie Bille Brahe\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "anita-ko",
+  "name": "Anita Ko",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Anita Ko\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "baccarat",
+  "name": "Baccarat",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Baccarat\" (no usable logo file)",
+   "Commons \"Category:Baccarat (company)\" (no usable logo file)",
+   "Commons \"Category:Baccarat (glass)\" (does not exist)",
+   "Commons \"Category:Baccarat crystal\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "christofle",
+  "name": "Christofle",
+  "file": null,
+  "tried": [
+   "Commons \"Logo-v16-Noir-Blanc.png\" (CC BY-SA 3.0)"
+  ],
+  "reason": "Commons has the logo only under CC BY / CC BY-SA, not PD or CC0"
+ },
+ {
+  "id": "royal-copenhagen",
+  "name": "Royal Copenhagen",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Royal Copenhagen\" (no usable logo file)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "meissen",
+  "name": "Meissen",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Meissen\" (no usable logo file)",
+   "Commons \"Category:Meissen porcelain\" (no usable logo file)",
+   "Commons \"Category:Meissen porcelain marks\" (no usable logo file)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "lalique",
+  "name": "Lalique",
+  "file": null,
+  "tried": [
+   "Commons \"Lalique-Group Logo 300dpi.png\" (CC BY-SA 4.0)"
+  ],
+  "reason": "Commons has the logo only under CC BY / CC BY-SA, not PD or CC0"
+ },
+ {
+  "id": "saint-louis",
+  "name": "Saint-Louis",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Saint-Louis\" (does not exist)",
+   "Commons \"Category:Cristallerie de Saint-Louis\" (does not exist)",
+   "Commons \"Category:Saint-Louis (glass manufacturer)\" (does not exist)",
+   "Commons \"Category:Compagnie des Cristalleries de Saint-Louis\" (no usable logo file)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "puiforcat",
+  "name": "Puiforcat",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Puiforcat\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "wedgwood",
+  "name": "Wedgwood",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Wedgwood\" (no usable logo file)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "frette",
+  "name": "Frette",
+  "file": null,
+  "tried": [
+   "Commons \"FRETTE MASTER LOGO.png\" (CC BY-SA 4.0)",
+   "Commons \"Frette Diamond Logo.jpg\" (Public domain)"
+  ],
+  "reason": "Commons has the logo only under CC BY / CC BY-SA, not PD or CC0 (plus a 175 px JPEG tagged PD-user, too small)"
+ },
+ {
+  "id": "fornasetti",
+  "name": "Fornasetti",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Fornasetti\" (does not exist)",
+   "Commons \"Category:Piero Fornasetti\" (no usable logo file)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "astier-de-villatte",
+  "name": "Astier de Villatte",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Astier de Villatte\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "riedel",
+  "name": "Riedel",
+  "file": null,
+  "tried": [
+   "Commons \"Riedel Glas logo.svg\" (Public domain)"
+  ],
+  "reason": "Commons describes the free file as the historical logo"
+ },
+ {
+  "id": "lladro",
+  "name": "Lladró",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Lladró\" (no usable logo file)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "assouline",
+  "name": "Assouline",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Assouline\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "visconti",
+  "name": "Visconti",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Visconti\" (no usable logo file)",
+   "Commons \"Category:Visconti (pens)\" (does not exist)",
+   "Commons \"Category:Visconti (company)\" (no usable logo file)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "globe-trotter",
+  "name": "Globe-Trotter",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Globe-Trotter\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "ghurka",
+  "name": "Ghurka",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Ghurka\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "tumi",
+  "name": "Tumi",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Tumi\" (no usable logo file)",
+   "Commons \"Category:Tumi Inc.\" (does not exist)",
+   "Commons \"Category:Tumi (company)\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "vivienne-westwood",
+  "name": "Vivienne Westwood",
+  "file": null,
+  "tried": [
+   "Commons \"VivienneWestwood.svg\" (CC BY-SA 4.0)"
+  ],
+  "reason": "Commons has the logo only under CC BY / CC BY-SA, not PD or CC0"
+ },
+ {
+  "id": "victoria-beckham",
+  "name": "Victoria Beckham",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Victoria Beckham\" (no usable logo file)",
+   "Commons \"Category:Victoria Beckham (brand)\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "simone-rocha",
+  "name": "Simone Rocha",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Simone Rocha\" (no usable logo file)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "erdem",
+  "name": "Erdem",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Erdem\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "paul-smith",
+  "name": "Paul Smith",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Paul Smith\" (no usable logo file)",
+   "Commons \"Category:Paul Smith (fashion designer)\" (does not exist)",
+   "Commons \"Category:Paul Smith (brand)\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "belstaff",
+  "name": "Belstaff",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Belstaff\" (no usable logo file)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "anya-hindmarch",
+  "name": "Anya Hindmarch",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Anya Hindmarch\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "strathberry",
+  "name": "Strathberry",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Strathberry\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "demellier",
+  "name": "DeMellier",
+  "file": null,
+  "tried": [
+   "Commons \"Category:DeMellier\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "self-portrait",
+  "name": "Self-Portrait",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Self-Portrait\" (no usable logo file)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "wales-bonner",
+  "name": "Wales Bonner",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Wales Bonner\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "zimmermann",
+  "name": "Zimmermann",
+  "file": null,
+  "tried": [
+   "Commons \"Zimmermann.png\" (Public domain)"
+  ],
+  "reason": "the free file is too low-resolution"
+ },
+ {
+  "id": "proenza-schouler",
+  "name": "Proenza Schouler",
+  "file": null,
+  "tried": [
+   "Commons \"Proenza schouler.jpg\" (CC0)"
+  ],
+  "reason": "only a third-party CC0 upload in white on black"
+ },
+ {
+  "id": "gabriela-hearst",
+  "name": "Gabriela Hearst",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Gabriela Hearst\" (no usable logo file)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "oscar-de-la-renta",
+  "name": "Oscar de la Renta",
+  "file": null,
+  "tried": [
+   "Commons \"OSCAR DE LA RENTA LOGO BLACK RGB.png\" (CC BY-SA 4.0)",
+   "Commons \"Oscar de la Renta Logo.png\" (CC BY-SA 4.0)"
+  ],
+  "reason": "Commons has the logo only under CC BY / CC BY-SA, not PD or CC0"
+ },
+ {
+  "id": "altuzarra",
+  "name": "Altuzarra",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Altuzarra\" (no usable logo file)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "fear-of-god",
+  "name": "Fear of God",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Fear of God\" (no usable logo file)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "amiri",
+  "name": "Amiri",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Amiri\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "rhude",
+  "name": "Rhude",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Rhude\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "mackage",
+  "name": "Mackage",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Mackage\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "moose-knuckles",
+  "name": "Moose Knuckles",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Moose Knuckles\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "issey-miyake",
+  "name": "Issey Miyake",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Issey Miyake\" (no usable logo file)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "yohji-yamamoto",
+  "name": "Yohji Yamamoto",
+  "file": null,
+  "tried": [
+   "Commons \"Yohji Yamamoto corporate logos.jpg\" (Public domain)"
+  ],
+  "reason": "the free file is too low-resolution"
+ },
+ {
+  "id": "junya-watanabe",
+  "name": "Junya Watanabe",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Junya Watanabe\" (no usable logo file)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "sacai",
+  "name": "sacai",
+  "file": null,
+  "tried": [
+   "Commons \"Category:sacai\" (does not exist)",
+   "Commons \"Category:Sacai\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "auralee",
+  "name": "Auralee",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Auralee\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "mihara-yasuhiro",
+  "name": "Maison Mihara Yasuhiro",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Maison Mihara Yasuhiro\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "kapital",
+  "name": "Kapital",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Kapital\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "wooyoungmi",
+  "name": "Wooyoungmi",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Wooyoungmi\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "juun-j",
+  "name": "Juun.J",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Juun.J\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "songzio",
+  "name": "Songzio",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Songzio\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "andersson-bell",
+  "name": "Andersson Bell",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Andersson Bell\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "post-archive-faction",
+  "name": "Post Archive Faction",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Post Archive Faction\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "gentle-monster",
+  "name": "Gentle Monster",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Gentle Monster\" (no usable logo file)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "gianvito-rossi",
+  "name": "Gianvito Rossi",
+  "file": null,
+  "tried": [
+   "Commons \"Gianvito Rossi.svg\" (CC BY-SA 4.0)"
+  ],
+  "reason": "Commons has the logo only under CC BY / CC BY-SA, not PD or CC0"
+ },
+ {
+  "id": "giuseppe-zanotti",
+  "name": "Giuseppe Zanotti",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Giuseppe Zanotti\" (no usable logo file)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "aquazzura",
+  "name": "Aquazzura",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Aquazzura\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "amina-muaddi",
+  "name": "Amina Muaddi",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Amina Muaddi\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "rene-caovilla",
+  "name": "René Caovilla",
+  "file": null,
+  "tried": [
+   "Commons \"Category:René Caovilla\" (no usable logo file)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "repetto",
+  "name": "Repetto",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Repetto\" (no usable logo file)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "churchs",
+  "name": "Church's",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Church's\" (no usable logo file)",
+   "Commons \"Category:Church's (shoes)\" (does not exist)",
+   "Commons \"Category:Church's Footwear\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "crockett-jones",
+  "name": "Crockett & Jones",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Crockett & Jones\" (no usable logo file)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "edward-green",
+  "name": "Edward Green",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Edward Green\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "jm-weston",
+  "name": "J.M. Weston",
+  "file": null,
+  "tried": [
+   "Commons \"Jmweston.png\" (Public domain)"
+  ],
+  "reason": "the free file is a poor 216 px screenshot"
+ },
+ {
+  "id": "common-projects",
+  "name": "Common Projects",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Common Projects\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "autry",
+  "name": "Autry",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Autry\" (no usable logo file)",
+   "Commons \"Category:Autry (brand)\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "jacques-marie-mage",
+  "name": "Jacques Marie Mage",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Jacques Marie Mage\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "cutler-and-gross",
+  "name": "Cutler and Gross",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Cutler and Gross\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "lindberg",
+  "name": "Lindberg",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Lindberg\" (no usable logo file)",
+   "Commons \"Category:Lindberg (eyewear)\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "persol",
+  "name": "Persol",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Persol\" (no usable logo file)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "linda-farrow",
+  "name": "Linda Farrow",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Linda Farrow\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "matsuda",
+  "name": "Matsuda",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Matsuda\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "girard-perregaux",
+  "name": "Girard-Perregaux",
+  "file": null,
+  "tried": [
+   "Commons \"GP logo Ponts Noir.png\" (CC BY-SA 4.0)",
+   "Commons \"Girard-Perregaux logo.jpg\" (CC BY-SA 3.0)"
+  ],
+  "reason": "Commons has the logo only under CC BY / CC BY-SA, not PD or CC0"
+ },
+ {
+  "id": "ulysse-nardin",
+  "name": "Ulysse Nardin",
+  "file": null,
+  "tried": [
+   "Commons \"UN new-logo-mini gris.png\" (CC BY 4.0)"
+  ],
+  "reason": "Commons has the logo only under CC BY / CC BY-SA, not PD or CC0"
+ },
+ {
+  "id": "h-moser",
+  "name": "H. Moser & Cie.",
+  "file": null,
+  "tried": [
+   "Commons \"Category:H. Moser & Cie.\" (does not exist)",
+   "Commons \"Category:H. Moser & Cie\" (no usable logo file)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "jaquet-droz",
+  "name": "Jaquet Droz",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Jaquet Droz\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "frederique-constant",
+  "name": "Frederique Constant",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Frederique Constant\" (does not exist)",
+   "Commons \"Category:Frédérique Constant\" (no usable logo file)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "corum",
+  "name": "Corum",
+  "file": null,
+  "tried": [
+   "Commons \"CORUM LOGO AVANTGARDE LOCKUP BLACK -transparent bg.png\" (CC BY-SA 4.0)"
+  ],
+  "reason": "Commons has the logo only under CC BY / CC BY-SA, not PD or CC0"
+ },
+ {
+  "id": "mbandf",
+  "name": "MB&F",
+  "file": null,
+  "tried": [
+   "Commons \"MBandF.logo.jpg\" (CC BY 3.0)"
+  ],
+  "reason": "Commons has the logo only under CC BY / CC BY-SA, not PD or CC0"
+ },
+ {
+  "id": "urwerk",
+  "name": "Urwerk",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Urwerk\" (no usable logo file)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "czapek",
+  "name": "Czapek",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Czapek\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "laurent-ferrier",
+  "name": "Laurent Ferrier",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Laurent Ferrier\" (no usable logo file)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "credor",
+  "name": "Credor",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Credor\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "arnold-son",
+  "name": "Arnold & Son",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Arnold & Son\" (no usable logo file)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "la-mer",
+  "name": "La Mer",
+  "file": null,
+  "tried": [
+   "Commons \"Category:La Mer\" (does not exist)",
+   "Commons \"Category:La Mer (cosmetics)\" (no usable logo file)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "la-prairie",
+  "name": "La Prairie",
+  "file": null,
+  "tried": [
+   "Commons \"Category:La Prairie\" (no usable logo file)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "sulwhasoo",
+  "name": "Sulwhasoo",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Sulwhasoo\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "the-whoo",
+  "name": "The History of Whoo",
+  "file": null,
+  "tried": [
+   "Commons \"Category:The History of Whoo\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "valmont",
+  "name": "Valmont",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Valmont\" (does not exist)",
+   "Commons \"Category:Valmont (cosmetics)\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "helena-rubinstein",
+  "name": "Helena Rubinstein",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Helena Rubinstein\" (no usable logo file)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "augustinus-bader",
+  "name": "Augustinus Bader",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Augustinus Bader\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "dr-barbara-sturm",
+  "name": "Dr. Barbara Sturm",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Dr. Barbara Sturm\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "hourglass",
+  "name": "Hourglass",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Hourglass\" (no usable logo file)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "diptyque",
+  "name": "Diptyque",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Diptyque\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "byredo",
+  "name": "Byredo",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Byredo\" (no usable logo file)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "le-labo",
+  "name": "Le Labo",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Le Labo\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "mfk",
+  "name": "Maison Francis Kurkdjian",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Maison Francis Kurkdjian\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "kilian",
+  "name": "KILIAN PARIS",
+  "file": null,
+  "tried": [
+   "Commons \"Category:KILIAN PARIS\" (does not exist)",
+   "Commons \"Category:By Kilian\" (does not exist)",
+   "Commons \"Category:Kilian (brand)\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "acqua-di-parma",
+  "name": "Acqua di Parma",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Acqua di Parma\" (no usable logo file)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "santa-maria-novella",
+  "name": "Santa Maria Novella",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Santa Maria Novella\" (no usable logo file)",
+   "Commons \"Category:Officina Profumo-Farmaceutica di Santa Maria Novella\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "frederic-malle",
+  "name": "Editions de Parfums Frédéric Malle",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Frédéric Malle\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "amouage",
+  "name": "Amouage",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Amouage\" (no usable logo file)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "roja",
+  "name": "Roja Parfums",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Roja Parfums\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "xerjoff",
+  "name": "Xerjoff",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Xerjoff\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "memo-paris",
+  "name": "Memo Paris",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Memo Paris\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "trudon",
+  "name": "Trudon",
+  "file": null,
+  "tried": [
+   "Commons \"Blason Cire Trudon.jpg\" (CC BY-SA 4.0)"
+  ],
+  "reason": "Commons has the logo only under CC BY / CC BY-SA, not PD or CC0"
+ },
+ {
+  "id": "buly-1803",
+  "name": "Officine Universelle Buly 1803",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Officine Universelle Buly 1803\" (does not exist)",
+   "Commons \"Category:Officine Universelle Buly\" (no usable logo file)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "maison-crivelli",
+  "name": "Maison Crivelli",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Maison Crivelli\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "parfums-de-marly",
+  "name": "Parfums de Marly",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Parfums de Marly\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "initio",
+  "name": "Initio",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Initio\" (no usable logo file)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "nishane",
+  "name": "Nishane",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Nishane\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "tamburins",
+  "name": "Tamburins",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Tamburins\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "nonfiction",
+  "name": "Nonfiction",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Nonfiction\" (no usable logo file)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "serge-lutens",
+  "name": "Serge Lutens",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Serge Lutens\" (no usable logo file)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "goutal",
+  "name": "Goutal",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Goutal\" (does not exist)",
+   "Commons \"Category:Annick Goutal\" (no usable logo file)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "juliette-has-a-gun",
+  "name": "Juliette Has a Gun",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Juliette Has a Gun\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
+ },
+ {
+  "id": "vilhelm",
+  "name": "Vilhelm Parfumerie",
+  "file": null,
+  "tried": [
+   "Commons \"Category:Vilhelm Parfumerie\" (does not exist)",
+   "Wikidata \"logo image\" property (none found)"
+  ],
+  "reason": "no logo file found on Commons"
  }
 ]
