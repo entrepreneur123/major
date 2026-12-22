@@ -20,6 +20,9 @@ import wish from './views/wish.js';
 import my from './views/my.js';
 import search from './views/search.js';
 import info from './views/info.js';
+import known from './views/known.js';
+import compare from './views/compare.js';
+import { mountSideAds, openPopup, popupDue } from './ads.js';
 import notFound from './views/notfound.js';
 
 // [pattern, tab that owns it (null = keep the current tab), view]
@@ -31,6 +34,8 @@ const ROUTES = [
   [/^\/g\/(age|mood|occasion|pattern|material)\/([a-z0-9]+)$/, 'cat', guide],
   [/^\/trend$/, 'trend', trends],
   [/^\/trend\/([a-z0-9-]+)$/, 'trend', trend],
+  [/^\/known$/, 'brands', known],
+  [/^\/compare$/, null, compare],
   [/^\/themes$/, null, themes],
   [/^\/terms$/, null, terms],
   [/^\/howto\/([a-z0-9-]+)$/, null, howto],
@@ -60,6 +65,7 @@ let freshNav = false;   // the screen being rendered was reached by a link, not 
 let depth = 0;          // how many in-app steps we can go back
 let renderedWeek = '';
 const scrolls = new Map();
+let popTimer = 0;
 
 const parseHash = () => {
   const h = location.hash.slice(1) || '/'; // left encoded: URLSearchParams decodes the query once
@@ -117,6 +123,9 @@ function render() {
   viewEl.focus({ preventScroll: true });
   freshNav = false;
   curKey = location.hash;
+  // Pop-up ad: only on the home screen, after the reader has looked around, and not mid-tap.
+  clearTimeout(popTimer);
+  if (path === '/' && popupDue()) popTimer = setTimeout(() => { if (parseHash().path === '/' && !sheetOpen()) openPopup(); }, 900);
 }
 
 window.addEventListener('hashchange', () => {
@@ -213,5 +222,6 @@ window.__onAndroidResume = () => {
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 if (!location.hash || location.hash === '#') history.replaceState(null, '', '#/');
 render();
+mountSideAds();
 nativeReady();
 window.addEventListener('error', (e) => { console.error(e.error || e.message); });

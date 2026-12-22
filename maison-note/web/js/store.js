@@ -13,7 +13,7 @@ const TS_MIN = Date.UTC(2024, 0, 1);
 const KEY = 'mn.v1';
 const LIMITS = { wish: 300, recent: 10, seen: 30, textMax: 500, nickMax: 12, commentsPerItem: 100 };
 
-const fresh = () => ({ v: 1, wish: [], comments: {}, likes: {}, reports: {}, nick: '', recent: [], seen: [], list: 'grid' });
+const fresh = () => ({ v: 1, wish: [], comments: {}, likes: {}, reports: {}, nick: '', recent: [], seen: [], list: 'grid', pop: '' });
 
 const isStr = (x) => typeof x === 'string';
 const strArr = (a, max) => (Array.isArray(a) ? a.filter(isStr).slice(0, max) : []);
@@ -38,6 +38,7 @@ function sanitize(raw) {
   s.recent = strArr(raw.recent, LIMITS.recent).map((q) => q.slice(0, 40));
   s.seen = [...new Set(strArr(raw.seen, LIMITS.seen))];
   s.list = raw.list === 'list' ? 'list' : 'grid';
+  s.pop = /^\d{4}-\d\d-\d\d$/.test(raw.pop) ? raw.pop : '';
   s.nick = isStr(raw.nick) ? raw.nick.slice(0, LIMITS.nickMax) : '';
   if (raw.comments && typeof raw.comments === 'object') {
     for (const [pid, list] of Object.entries(raw.comments)) {
@@ -111,6 +112,10 @@ export const clearRecent = () => edit({ recent: [] });
 // ---- how product lists are shown: 'grid' (photos) or 'list' (dense rows)
 export const listMode = () => state.list;
 export const setListMode = (m) => edit({ list: m === 'list' ? 'list' : 'grid' });
+
+// ---- pop-up ad: last day it was shown, or a later day while the reader has asked for a break
+export const popupDay = () => state.pop;
+export const setPopupDay = (d) => edit({ pop: d });
 
 // ---- nickname
 export const nick = () => state.nick;

@@ -42,7 +42,7 @@ ${pics.length === 3 && pics.every(hasPhoto) && items.length > 5 ? `<div class="h
 <header class="ghead"><div class="kicker"><a href="#/cat?v=${K.view}">${K.word}</a></div><h2 class="h1">${esc(o.label)}</h2>${g.t ? `<p class="lead">${esc(g.t)}</p>` : ''}${g.d ? `<p>${esc(g.d)}</p>` : ''}
   <div class="gmeta"><span>상품 <b>${items.length}</b></span>${brands.length ? `<span>브랜드 <b>${brands.length}</b></span>` : ''}</div></header>
 ${kind === 'age' ? '<p class="cnote pad">나이대 구분은 메종 노트의 제안이에요. 규칙이 아니라 출발점으로 봐 주세요.</p>' : ''}
-${g.plan?.length ? `<section class="section">${secHead('예산별로 먼저 볼 것')}<div class="plan">${g.plan.filter((x) => opt('price', x.p) && inItems((p) => bandOf(p).id === x.p)).map((x) => `<a href="${base}&pr=${x.p}"><b>${esc(opt('price', x.p).label)}</b><span>${esc(x.t)}</span>${icon('right')}</a>`).join('')}</div></section>` : ''}
+${g.plan?.length ? `<section class="section">${secHead('예산별로 먼저 볼 것')}<div class="plan">${g.plan.filter((x) => opt('price', x.p) && inItems((p) => bandOf(p)?.id === x.p)).map((x) => `<a href="${base}&pr=${x.p}"><b>${esc(opt('price', x.p).label)}</b><span>${esc(x.t)}</span>${icon('right')}</a>`).join('')}</div></section>` : ''}
 ${g.look?.length ? `<section class="section">${secHead('이런 것들이 이 무드를 만들어요')}<ul class="ticks">${g.look.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></section>` : ''}
 ${g.do?.length ? `<section class="section">${secHead('고르기 전에 확인할 것')}<ul class="ticks">${g.do.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></section>` : ''}
 ${g.wear || g.care ? `<section class="section"><dl class="qa">${g.wear ? `<div><dt>쓰다 보면</dt><dd>${esc(g.wear)}</dd></div>` : ''}${g.care ? `<div><dt>관리</dt><dd>${esc(g.care)}</dd></div>` : ''}</dl></section>` : ''}

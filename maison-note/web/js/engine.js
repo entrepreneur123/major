@@ -13,11 +13,11 @@ export const opt = (dim, id) => BY_ID[dim]?.get(id);
 export const label = (dim, id) => BY_ID[dim]?.get(id)?.label ?? '';
 
 // founding year -> era bucket (labels/hints in TAX.era)
-export const eraOf = (b) => (b.y >= 2000 ? 'new' : b.y >= 1980 ? 'modern' : 'heritage');
+export const eraOf = (b) => (!b.y ? null : b.y >= 2000 ? 'new' : b.y >= 1980 ? 'modern' : 'heritage'); // null: founding year not confirmed
 export const brandOf = (p) => BRAND.get(p.b);
 const inRange = (list, n) => list.find((r) => n >= r.min && (r.max == null || n <= r.max))?.id ?? null;
-/** Price band of an item. Prices we could not check are shown only as this band. */
-export const bandOf = (p) => BY_ID.price.get(inRange(TAX.price, p.p));
+/** Price band of an item. Prices we could not check are shown only as this band; null when no list price was found at all (np). */
+export const bandOf = (p) => (p.np ? null : BY_ID.price.get(inRange(TAX.price, p.p)));
 export const decadeOf = (p) => (p.y ? inRange(TAX.decade, p.y) : null);
 
 // ------------------------------------------------------------------ filter dimensions
@@ -34,7 +34,8 @@ export const DIMS = [
   { k: 'pr', label: '가격대', opts: TAX.price },
   { k: 'br', label: '브랜드', opts: brandOpts },
   { k: 'tr', label: '트렌드', opts: TREND.trends.map((t) => ({ id: t.id, label: t.k })) },
-  { k: 'lv', label: '레벨', opts: TAX.level },
+  { k: 'gd', label: '모델 급', opts: TAX.grade },
+  { k: 'lv', label: '브랜드 안 위치', opts: TAX.level },
   { k: 'lg', label: '로고', opts: TAX.logo },
   { k: 'cl', label: '컬러', opts: TAX.color },
   { k: 'mt', label: '소재', opts: TAX.material },
@@ -61,12 +62,37 @@ function valsBase(p) {
   return {
     c: [p.c], s: [p.s], z: one(p.z), g: p.g.includes('U') ? ['W', 'M', 'U'] : p.g, a: p.a, m: p.m, o: p.o,
     pr: one(bandOf(p)?.id), br: [p.b], lv: [p.lv], lg: [p.lg], cl: p.cl || [], mt: p.mt || [], pt: one(p.pt), se: [p.se],
-    de: one(decadeOf(p)), ti: one(b?.tier), co: one(b?.co), er: b ? [eraOf(b)] : [], gr: one(b?.gr),
+    de: one(decadeOf(p)), ti: one(b?.tier), co: one(b?.co), er: one(b && eraOf(b)), gr: one(b?.gr),
     ph: [...(hasPhoto(p) ? ['photo'] : []), ...(p.pAt ? ['price'] : [])], tr: [],
   };
 }
 for (const p of PRODUCTS) VALS.set(p.id, valsBase(p));
+
 export const valsOf = (p) => VALS.get(p.id);
+
+// ------------------------------------------------------------------ model grade
+// A plain, checkable rule, not an official rank: where an item's price sits among all listed items
+// of its category, every brand together. One pool per category keeps a brand's own models in price
+// order (a dearer bag never gets a lower grade). The place within its type is given next to it.
+// Items without any list price get no grade.
+const GRADES = [['g1', 0.9], ['g2', 0.65], ['g3', 0.3], ['g4', 0]];
+const GRADE = new Map();
+{
+  const by = (k) => { const m = new Map(); for (const p of PRODUCTS) if (!p.np) { if (!m.has(p[k])) m.set(p[k], []); m.get(p[k]).push(p.p); } for (const a of m.values()) a.sort((x, y) => x - y); return m; };
+  const types = by('s'); const cats = by('c');
+  /** Index of the first price above v (upper) or not below v. */
+  const at = (a, v, upper) => { let lo = 0; let hi = a.length; while (lo < hi) { const m = (lo + hi) >> 1; if (upper ? a[m] <= v : a[m] < v) lo = m + 1; else hi = m; } return lo; };
+  for (const p of PRODUCTS) {
+    if (p.np) continue;
+    const pool = cats.get(p.c); const type = types.get(p.s);
+    const lo = at(pool, p.p, false); const hi = at(pool, p.p, true);
+    const pos = (lo + (hi - lo) / 2) / pool.length; // share of the category priced lower; ties count half
+    GRADE.set(p.id, { id: GRADES.find(([, min]) => pos >= min)[0], at: pos, n: pool.length, rank: pool.length - hi + 1, tn: type.length, trank: type.length - at(type, p.p, true) + 1 });
+  }
+}
+/** { id: 'g1'..'g4', at: 0..1, n, rank: size of and place in the category, tn, trank: the same within the type } or null. */
+export const gradeOf = (p) => GRADE.get(p.id) || null;
+for (const p of PRODUCTS) VALS.get(p.id).gd = GRADE.has(p.id) ? [GRADE.get(p.id).id] : [];
 // Trend tags: an item belongs to a trend when it fits the trend's filter or is named by its sources.
 for (const t of TREND.trends) {
   const keys = Object.keys(t.f || {});
@@ -176,8 +202,8 @@ const collEn = new Intl.Collator('en', { sensitivity: 'base' });
 export function sortProducts(list, sort, ctx = {}) {
   const a = list.slice();
   switch (sort) {
-    case 'priceAsc': return a.sort((x, y) => x.p - y.p || y.es - x.es);
-    case 'priceDesc': return a.sort((x, y) => y.p - x.p || y.es - x.es);
+    case 'priceAsc': return a.sort((x, y) => (x.np || 0) - (y.np || 0) || x.p - y.p || y.es - x.es);
+    case 'priceDesc': return a.sort((x, y) => (x.np || 0) - (y.np || 0) || y.p - x.p || y.es - x.es);
     case 'name': return a.sort((x, y) => collEn.compare(BRAND.get(x.b).n, BRAND.get(y.b).n) || collKo.compare(x.k, y.k));
     case 'index': { const sc = scores(weekOf(ctx.now || new Date()), ctx.engage); return a.sort((x, y) => sc.get(y.id) - sc.get(x.id)); }
     case 'year': return a.sort((x, y) => (x.y || 9999) - (y.y || 9999) || y.es - x.es);
@@ -207,6 +233,16 @@ export function showcase(list, n = 10, { perBrand = 1, perCat = 99, photo = 10, 
 /** sub-category id -> [{ b, t, d }] brands whose record names that garment/product type. */
 export const FAME = new Map();
 for (const b of BRANDS) for (const x of b.sig || []) { if (!FAME.has(x.s)) FAME.set(x.s, []); FAME.get(x.s).push({ b, t: x.t, d: x.d }); }
+/**
+ * What each brand is best at, strongest first: brand id -> [{ c, items: [{ s, t, d }] }].
+ * The order of a brand's record (`sig`) is its order of fame, so the first entry is the headline
+ * ("샤넬은 가방").
+ */
+export const STRONG = new Map(BRANDS.map((b) => {
+  const m = new Map();
+  for (const x of b.sig || []) { const c = SUB.get(x.s)?.cat; if (!c) continue; if (!m.has(c)) m.set(c, []); m.get(c).push(x); }
+  return [b.id, [...m].map(([c, items]) => ({ c, items }))];
+}));
 /** Items of one brand in one sub-category, best first. */
 export const itemsOf = (bid, sid) => PRODUCTS.filter((p) => p.b === bid && (!sid || p.s === sid)).sort((x, y) => editorScore(y) - editorScore(x));
 /** Number of listed items per sub-category. */
@@ -236,7 +272,7 @@ function hash32(str) { // FNV-1a
   for (let i = 0; i < str.length; i += 1) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); }
   return h >>> 0;
 }
-const NOISE = 3.5; // weekly swing in points; editor score (es) stays the backbone so the board moves gently
+const NOISE = 1.2; // weekly swing in points, small next to the editor score (es): with thousands of items a wider swing would reshuffle the whole board
 const noise = (wk, id) => ((hash32(`${wk.y}-${wk.w}:${id}`) % 2001) / 1000 - 1) * NOISE;
 
 function scores(wk, engage) {
@@ -347,7 +383,7 @@ const SYN = new Map(Object.entries({
   노란: ['옐로'], 노랑: ['옐로'], 초록: ['그린'], 녹색: ['그린'], 분홍: ['핑크'], 보라: ['퍼플'], 갈색: ['브라운'], 밤색: ['브라운'], 회색: ['그레이'], 주황: ['오렌지'], 금색: ['골드'], 은색: ['실버'], 와인색: ['버건디'],
   자켓: ['재킷'], 가죽자켓: ['가죽재킷'], 청바지: ['데님팬츠'], 청자켓: ['데님재킷'], 바지: ['팬츠'], 치마: ['스커트'], 양복: ['수트'], 정장: ['수트'], 드레스: ['원피스', '드레스'], 운동화: ['스니커즈'], 구두: ['로퍼', '펌프스', '더비', '옥스퍼드'], 하이힐: ['펌프스'], 단화: ['플랫'],
   목도리: ['머플러'], 명함지갑: ['카드지갑'], 카드홀더: ['카드지갑'], 귀고리: ['귀걸이'], 결혼반지: ['웨딩'], 결혼: ['웨딩'], 결혼식: ['하객', '웨딩'], 백팩: ['백팩'], 에코백: ['토트'], 미니백: ['미니백'], 크로스백: ['크로스'], 향수: ['향수'], 만년필: ['필기구'], 펜: ['필기구'],
-  그릇: ['테이블웨어'], 접시: ['테이블웨어'], 캐리어: ['캐리어'], 여자: ['여성'], 남자: ['남성'], 대학생: ['캠퍼스'], 직장인: ['출근'], 회사: ['출근'], 엄마: ['부모님'], 아빠: ['부모님'],
+  그릇: ['테이블웨어'], 접시: ['테이블웨어'], 의자: ['체어', '가구'], 조명: ['램프', '가구'], 스피커: ['오디오'], 헤드폰: ['오디오'], 이어폰: ['오디오'], 캐리어: ['캐리어'], 여자: ['여성'], 남자: ['남성'], 대학생: ['캠퍼스'], 직장인: ['출근'], 회사: ['출근'], 엄마: ['부모님'], 아빠: ['부모님'],
 }).map(([k, v]) => [norm(k), v.map(norm)]));
 const alts = (t) => [...new Set([t, ...(SYN.get(t) || [])])];
 

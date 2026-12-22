@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Builds web/img/brand/<id>.svg|png (+ <id>-wm.*) and tools/photos/credits-logos.json.
 
-Run:  python3 -I build.py DL_DIR WORK_DIR
+Run:  python3 -I build.py DL_DIR WORK_DIR                    (the first set, list L below)
+      python3 -I build.py DL_DIR WORK_DIR ENTRIES.json       (a later set, see entries-v4.json:
+        {"logos": [[id, name, folder, options], ...], "none": [[id, name, tried, reason], ...]};
+        only those brands are built and their records are merged into the existing credits file)
   DL_DIR   folder with one sub-folder per download made by tools/photos/commons.py get
            (image.svg or image.png + meta.json); treated as untrusted input.
   WORK_DIR scratch folder for sanitised / intermediate files.
@@ -28,6 +31,8 @@ PNG_MAX_H = 256
 #   main_keep / wm_keep: (lo, hi) keep only shapes whose bbox centre y is in [lo, hi] (source units)
 #   wm_src: other dl folder holding the wordmark-only file
 #   wm_bands: (start, stop) slice of horizontal ink bands for a PNG wordmark variant
+#   main_bands: the same for the main file (drops a tagline that is not part of the brand name)
+#   ink: '#rrggbb' for a one-colour raster on an opaque white ground: becomes that colour with alpha
 L = [
     ('hermes', 'Hermès', 'hermes', {'notes': 'Wordmark only (HERMÈS, used since the 1930s). The carriage (Duc attelé) emblem is not available under PD/CC0: en.wikipedia "Hermès.svg" is a local non-free file; Commons "Hermes Logo.png" (2026 upload, claimed CC0 by a third party, raster) was not used because the licence claim for the drawn emblem is doubtful.'}),
     ('chanel', 'Chanel', 'chanel', {'notes': 'CHANEL wordmark. The interlocking-CC logo is only a local non-free file on en.wikipedia.'}),
@@ -238,9 +243,20 @@ def finalize_svg(pre, m, dst):
     return {'aspect': round(vb[2] / vb[3], 4), 'colors': svg_colors(root), 'bytes': len(txt)}
 
 
-def png_rgba(path):
+def png_rgba(path, ink=None):
     im = Image.open(path)
     note = ''
+    if ink:  # one-colour logo on opaque white: darkness relative to the ink colour becomes alpha
+        g = im.convert('RGBA')
+        flat = Image.new('RGBA', g.size, (255, 255, 255, 255))
+        flat.alpha_composite(g)
+        g = flat.convert('L')
+        rgb = tuple(int(ink[i:i + 2], 16) for i in (1, 3, 5))
+        lum = Image.new('RGB', (1, 1), rgb).convert('L').getpixel((0, 0))
+        k = 255 / max(1, 250 - lum)  # 250: JPEG noise in the white ground stays fully transparent
+        a = g.point(lambda v: max(0, min(255, round((250 - v) * k))))
+        out = Image.merge('RGBA', tuple(Image.new('L', g.size, c) for c in rgb) + (a,))
+        return out, 'one-colour raster on white converted to %s with alpha' % ink
     if im.mode == 'L':
         g = im
         if min(g.get_flattened_data()) < 128 and _bg_white(g):
@@ -285,8 +301,17 @@ def bands(mask):
     return merged
 
 
-def finalize_png(src, dst, band_slice=None):
-    im, note = png_rgba(src)
+def raster(dl, folder):
+    """Downloaded raster of a folder (PNG, or JPEG/WebP when Commons has nothing better)."""
+    for ext in ('png', 'jpg', 'jpeg', 'webp'):
+        p = os.path.join(dl, folder, 'image.' + ext)
+        if os.path.exists(p):
+            return p
+    raise SystemExit('no image in %s' % folder)
+
+
+def finalize_png(src, dst, band_slice=None, ink=None):
+    im, note = png_rgba(src, ink)
     mask = ink_mask(im)
     if band_slice:
         bs = bands(mask)
@@ -338,8 +363,12 @@ def _opaque_bg(im):
 
 
 def main():
-    global WORK, SRC_MEASURE
+    global WORK, SRC_MEASURE, L, NONE
     dl, WORK = sys.argv[1], sys.argv[2]
+    merge = len(sys.argv) > 3
+    if merge:
+        ent = json.load(open(sys.argv[3]))
+        L, NONE = [tuple(e) for e in ent['logos']], [tuple(e) for e in ent['none']]
     os.makedirs(OUT, exist_ok=True)
     os.makedirs(WORK, exist_ok=True)
     # 1. sanitise every SVG used
@@ -360,7 +389,7 @@ def main():
         for var in ('main', 'wm'):
             f = folder
             keep = o.get('main_keep') if var == 'main' else o.get('wm_keep')
-            bsl = o.get('wm_bands') if var == 'wm' else None
+            bsl = o.get('wm_bands') if var == 'wm' else o.get('main_bands')
             if var == 'wm':
                 if 'wm_src' in o:
                     f = o['wm_src']
@@ -370,7 +399,7 @@ def main():
             if f in san:
                 jobs.append((eid, var, 'svg', san[f][0], keep, stem, f))
             else:
-                jobs.append((eid, var, 'png', os.path.join(dl, f, 'image.png'), bsl, stem, f))
+                jobs.append((eid, var, 'png', raster(dl, f), bsl, stem, f))
     pres = {}
     for j in jobs:
         if j[2] == 'svg':
@@ -389,7 +418,7 @@ def main():
             r['removed_shapes'] = removed
             r['sanitize'] = san[folder][1]
         else:
-            r = finalize_png(src, dst, sel)
+            r = finalize_png(src, dst, sel, dict((e[0], e[3]) for e in L)[eid].get('ink'))
         r.update(kind=kind, file=os.path.relpath(dst, os.path.join(ROOT, 'web')), folder=folder)
         results[(eid, var)] = r
         print('%-24s %-4s %-3s aspect=%-7s colors=%s %s' % (stem, var, kind, r['aspect'], r['colors'], r.get('note', '') or ''))
@@ -425,6 +454,10 @@ def main():
         credits.append(rec)
     for eid, name, tried, reason in NONE:
         credits.append({'id': eid, 'name': name, 'file': None, 'tried': tried, 'reason': reason})
+    if merge:  # keep records of other brands in place, replace or append the ones built now
+        old = json.load(open(CREDITS))
+        new = {c['id']: c for c in credits}
+        credits = [new.pop(c['id'], c) for c in old] + [c for c in credits if c['id'] in new]
     json.dump(credits, open(CREDITS, 'w'), ensure_ascii=False, indent=1)
     print('credits', len(credits), CREDITS)
 

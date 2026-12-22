@@ -4,7 +4,6 @@ import { indexBoard, weekLabel } from '../engine.js';
 import { topbar, searchBtn, indexRow, footer, empty } from '../comp.js';
 import { engage } from '../signals.js';
 import { esc, haptic } from '../ui.js';
-import { icon } from '../icons.js';
 
 const TABS = LISTED_CATS; // only categories with listed items
 const CATS = new Set(TABS.map((c) => c.id));

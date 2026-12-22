@@ -7,7 +7,7 @@ import { esc, openSheet, closeSheet, haptic } from '../ui.js';
 import { icon } from '../icons.js';
 
 const GENDERS = [['', '전체'], ['W', '여성'], ['M', '남성'], ['U', '공용']];
-const QUICK = ['pr', 'a', 'm', 'o', 'br', 'cl', 'mt', 'z']; // one-tap entries into the filter sheet
+const QUICK = ['pr', 'gd', 'a', 'm', 'o', 'br', 'cl', 'mt', 'z']; // one-tap entries into the filter sheet
 let lastDim = 'a'; // the filter sheet reopens where it was left
 
 const sortLabel = (id) => SORTS.find((s) => s.id === id)?.label ?? SORTS[0].label;
@@ -41,7 +41,7 @@ function results(f, fc) {
 }
 
 const HINT = {
-  lv: '입문·스테디·하이엔드는 메종 노트가 정한 구분이에요.', lg: '로고가 얼마나 드러나는지에 따른 구분이에요.', co: '브랜드 본사가 있는 나라예요.',
+  gd: '같은 카테고리의 모든 브랜드 상품과 가격을 견줘 나눈 구분이에요. 브랜드의 공식 등급이 아니에요.', lv: '그 브랜드 안에서 입문용인지, 대표 모델인지, 최고가 라인인지를 메종 노트가 나눴어요.', lg: '로고가 얼마나 드러나는지에 따른 구분이에요.', co: '브랜드 본사가 있는 나라예요.',
   er: '브랜드 설립 연도 기준이에요.', pr: '확인하지 못한 가격은 추정 가격대로 분류했어요.', a: '나이대는 메종 노트의 제안이에요.', ti: '브랜드 전체의 가격 위치를 메종 노트가 나눈 구분이에요.',
   gr: '2026년 12월에 확인한 소속이에요.', de: '출처에서 등장 연도를 확인한 상품만 나와요.', tr: '기사와 리포트에 나온 트렌드예요.', z: '카테고리를 고르면 크기, 핏, 굽 높이, 케이스 지름을 고를 수 있어요.', s: '카테고리를 먼저 고르면 그 종류만 보여요.',
 };

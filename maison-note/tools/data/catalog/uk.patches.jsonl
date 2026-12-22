@@ -1,4 +1,4 @@
 {"id": "mulberry-alexa", "patch": {"z": "zmini", "src": "https://www.mulberry.com/us/shop/mini-bags/mini-alexa-black-heavy-grain"}}
-{"id": "burberry-kensington", "patch": {"src": "https://kr.burberry.com/l/womens-coats-jackets/trench-coats/"}}
+{"id": "burberry-kensington", "patch": {"src": "https://kr.burberry.com/l/mens-coats-jackets/trench-coats/"}}
 {"id": "burberry-check-cashmere-scarf", "patch": {"p": 850000, "pAt": "2026.12 확인", "pSrc": "버버리 한국 공식 홈페이지(2026년 12월 확인) 기준", "src": "https://kr.burberry.com/check-cashmere-scarf-p80765761", "spec": {"소재": "캐시미어 100%", "크기": "168 x 30cm", "디테일": "체크 패턴, 프린지", "생산": "스코틀랜드"}}}
-{"id": "burberry-haymarket-tote", "patch": {"src": "https://kr.burberry.com/l/womens-bags/"}}
+{"id": "burberry-haymarket-tote", "patch": {"p": 2770000, "lv": "steady", "src": "https://kr.burberry.com/l/womens-bags/"}}

@@ -1,7 +1,7 @@
 // Brand directory: search by name, filter by country, price position, owner, era and specialty,
 // shown as a list or a wall of logos. State lives in the URL (?q=&co=&ti=&gr=&er=&sp=&sort=&w=).
 import { BRANDS, PRODUCTS, TAX } from '../data.js';
-import { eraOf, norm, label, SUB } from '../engine.js';
+import { eraOf, norm, label, STRONG, CAT } from '../engine.js';
 import { topbar, searchBtn, empty, footer, bMark } from '../comp.js';
 import { esc, haptic, openSheet, closeSheet } from '../ui.js';
 import { icon } from '../icons.js';
@@ -10,11 +10,9 @@ const COUNT = new Map();
 for (const p of PRODUCTS) COUNT.set(p.b, (COUNT.get(p.b) || 0) + 1);
 const collEn = new Intl.Collator('en', { sensitivity: 'base' });
 const collKo = new Intl.Collator('ko');
-// What a brand is known for, by category: from the signature types in its record.
-const SPEC = new Map(BRANDS.map((b) => [b.id, new Set((b.sig || []).map((x) => SUB.get(x.s)?.cat).filter(Boolean))]));
 const DIM = [
   { k: 'co', label: '나라', opts: TAX.country, has: (b, v) => b.co === v },
-  { k: 'sp', label: '잘 아는 분야', opts: TAX.cat, has: (b, v) => SPEC.get(b.id).has(v) },
+  { k: 'sp', label: '주특기', opts: TAX.cat, has: (b, v) => STRONG.get(b.id).some((x) => x.c === v) },
   { k: 'ti', label: '가격 위치', opts: TAX.tier, has: (b, v) => b.tier === v },
   { k: 'gr', label: '소속', opts: TAX.group, has: (b, v) => b.gr === v },
   { k: 'er', label: '시대', opts: TAX.era, has: (b, v) => eraOf(b) === v },
@@ -46,9 +44,10 @@ function list(s) {
   let prev = '';
   const rows = out.map((b) => {
     const i = initial(b, s.sort); const head = i !== prev ? `<div class="alpha" id="al-${esc(i)}">${esc(i)}</div>` : ''; prev = i;
-    const sig = (b.sig || []).slice(0, 3).map((x) => x.t).join(', ');
+    const top = STRONG.get(b.id)[0]; // what the brand is best at, then its best known pieces
+    const sig = (top ? top.items : []).slice(0, 3).map((x) => x.t).join(', ');
     return `${head}<a class="brow" href="#/b/${b.id}">
-    <div><div class="nm">${bMark(b, 'list')}<span class="ko">${esc(b.k)}</span></div><div class="ln">${esc(sig || b.line)}</div></div>
+    <div><div class="nm">${bMark(b, 'list')}<span class="ko">${esc(b.k)}</span></div><div class="ln">${top ? `<b>${esc(CAT.get(top.c).label)}</b> ` : ''}${esc(sig || b.line)}</div></div>
     <div class="r"><span>${esc(label('country', b.co))}${b.y ? ` · ${b.y}` : ''}</span><span>상품 ${COUNT.get(b.id) || 0}</span></div></a>`;
   }).join('');
   const letters = [...new Set(out.map((b) => initial(b, s.sort)))];
@@ -61,6 +60,7 @@ export default function brands(ctx) {
   let s = read(ctx.qs);
   const html = `${topbar({ title: '브랜드', right: searchBtn() })}
     <div class="bfind"><div class="sbox">${icon('search')}<input type="search" value="${esc(s.q)}" placeholder="${BRANDS.length}개 브랜드에서 찾기" aria-label="브랜드 이름" maxlength="30" autocomplete="off" spellcheck="false" data-bq></div></div>
+    <a class="bknown" href="#/known"><span>브랜드마다 뭘 제일 잘할까요?</span><b>브랜드 주특기 보기</b>${icon('right')}</a>
     <div data-ctl>${controls(s)}</div><div class="bres" data-res>${list(s)}</div>
     <p class="meta" style="padding:20px var(--gutter) 0;margin:0">나라는 현재 본사, 시대는 설립 연도 기준이에요. 가격 위치는 메종 노트가 나눈 구분이고 공식 등급이 아니에요. 소속은 2026년 12월에 확인했어요.</p>${footer()}`;
   const mount = (root) => {
@@ -81,7 +81,12 @@ export default function brands(ctx) {
       const so = e.target.closest('[data-bsort]'); if (so) { update({ ...s, sort: so.dataset.bsort }); haptic('tick'); return; }
       if (e.target.closest('[data-bw]')) { update({ ...s, w: !s.w }); haptic('tick'); return; }
       const al = e.target.closest('[data-al]');
-      if (al) { const el = root.querySelector(`#al-${CSS.escape(al.dataset.al)}`); if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 60, behavior: 'smooth' }); return; }
+      if (al) {
+        // Rows off screen only have an estimated height, so jump and then correct once they are laid out.
+        const el = root.querySelector(`#al-${CSS.escape(al.dataset.al)}`);
+        const jump = (n) => { if (!el || !el.isConnected) return; const d = el.getBoundingClientRect().top - 60; if (Math.abs(d) > 1) window.scrollTo(0, window.scrollY + d); if (n) requestAnimationFrame(() => jump(n - 1)); };
+        jump(4); haptic('tick'); return;
+      }
       if (e.target.closest('[data-breset]')) { inp.value = ''; update({ ...s, q: '', co: '', sp: '', ti: '', gr: '', er: '' }); }
     };
     root.addEventListener('click', onClick);

@@ -54,9 +54,14 @@ function view() {
 <section class="section"><div class="sec-head"><h2 class="h2">안내</h2></div>
   <nav class="menu">
     <a href="#/terms">명품 용어 사전${icon('right')}</a>
+    <a href="#/known">브랜드 주특기${icon('right')}</a>
+    <a href="#/compare">상품 비교하기${icon('right')}</a>
     <a href="#/info/trend">트렌드 정리 기준${icon('right')}</a>
     <a href="#/info/about">메종 노트는 어떤 서비스인가요${icon('right')}</a>
     <a href="#/info/price">가격 표기 기준${icon('right')}</a>
+    <a href="#/info/grade">모델 급 기준${icon('right')}</a>
+    <a href="#/info/links">링크 안내${icon('right')}</a>
+    <a href="#/info/ads">광고 원칙${icon('right')}</a>
     <a href="#/info/index">인덱스·테마 선정 기준${icon('right')}</a>
     <a href="#/info/guide">품평 운영 원칙${icon('right')}</a>
     <a href="#/info/credits">사진·로고 출처${icon('right')}</a>

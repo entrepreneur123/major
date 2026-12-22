@@ -10,6 +10,8 @@ import { themeRow } from './lists.js';
 import { engage } from '../signals.js';
 import { seenIds } from '../store.js';
 import { LOGOS } from '../media.js';
+import { bestAt } from './known.js';
+import { adBanner } from '../ads.js';
 import { esc, haptic } from '../ui.js';
 import { icon } from '../icons.js';
 
@@ -43,6 +45,8 @@ export default function home() {
   const hot = TREND.hot.slice().sort((x, y) => Number(Boolean(y.pid)) - Number(Boolean(x.pid))).slice(0, 5);
   const chipTabs = (attr, list, on) => `<div class="chips tchips">${list.map(([id, l]) => `<button class="chip ${on === id ? 'on' : ''}" ${attr}="${id}" aria-pressed="${on === id}">${esc(l)}</button>`).join('')}</div>`;
 
+  const strong = LISTED_CATS.map((c) => ({ c, list: bestAt(c.id).slice(0, 6) })).filter((x) => x.list.length);
+
   const html = `
 ${topbar({ home: true, right: searchBtn() })}
 <a class="hsearch" href="#/search">${icon('search')}<span>브랜드, 상품, 무드로 찾기</span></a>
@@ -64,6 +68,12 @@ ${hot.length ? `<section class="section">${secHead('지금 화제인 제품', { 
 <section class="section">${secHead('무드로 보기', { more: '#/cat?v=mood', moreLabel: `${TAX.mood.length}가지 무드` })}
   <div class="moods">${moodPick.map(({ m, n }) => `<a href="#/g/mood/${m.id}"><b>${esc(m.label)}</b><span>${n}</span></a>`).join('')}</div>
 </section>
+
+<section class="section">${secHead('브랜드 주특기', { sub: '브랜드마다 가장 잘 알려진 분야예요', more: '#/known' })}
+  <div class="kn">${strong.map(({ c, list }) => `<a href="#/known?c=${c.id}"><span class="kc">${icon(c.icon)}${esc(c.label)}</span><span class="kb">${esc(list.map((x) => x.b.k).join(', '))}</span></a>`).join('')}</div>
+</section>
+
+${adBanner('home')}
 
 ${fameTypes.length ? `<section class="section flush"><div class="pad">${secHead('종류별 대표 브랜드', { sub: '어떤 종류를 어느 브랜드가 잘하는지 모았어요', more: '#/cat?v=clothing' })}</div>
   ${chipTabs('data-fame', fameTypes.map((s) => [s, SUB.get(s).label]), pick.fame)}

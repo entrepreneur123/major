@@ -1,6 +1,6 @@
 // Renders EVERY product, brand, type, guide, trend, theme and list screen in one browser page and
 // checks the HTML: no undefined/NaN, every in-app link leads to a real screen, every external link
-// is https, every image file exists. Usage: node tools/test/content.cjs [url]
+// is https and says where it leads, every image file exists, grades and brand strengths are consistent. Usage: node tools/test/content.cjs [url]
 const { chromium } = require('playwright');
 const BASE = process.argv[2] || 'http://127.0.0.1:8765/web/index.html';
 (async () => {
@@ -14,8 +14,8 @@ const BASE = process.argv[2] || 'http://127.0.0.1:8765/web/index.html';
     const load = async (p) => import(at(`js/${p}.js`));
     const [D, E, ED, S] = await Promise.all(['data', 'engine', 'editorial', 'store'].map(load));
     const V = {};
-    for (const n of ['home', 'category', 'type', 'guide', 'shop', 'product', 'brands', 'brand', 'theme', 'index', 'search', 'wish', 'my', 'info']) V[n] = (await load(`views/${n}`)).default;
-    const T = await load('views/trend'); const L = await load('views/lists');
+    for (const n of ['home', 'category', 'type', 'guide', 'shop', 'product', 'brands', 'brand', 'theme', 'index', 'search', 'wish', 'my', 'info', 'known', 'compare']) V[n] = (await load(`views/${n}`)).default;
+    const [K, SIM] = await Promise.all(['links', 'similar'].map(load)); const T = await load('views/trend'); const L = await load('views/lists');
     const ids = (a) => a.map((x) => x.id);
     const KIND = { age: 'age', mood: 'mood', occasion: 'occasion', pattern: 'pattern', material: 'material' };
     const jobs = [];
@@ -26,14 +26,28 @@ const BASE = process.argv[2] || 'http://127.0.0.1:8765/web/index.html';
     for (const c of D.TAX.cat) { add('/shop', V.shop, [], `c=${c.id}`); for (const s of c.subs) add(`/type/${s.id}`, V.type, [s.id]); }
     for (const k of Object.keys(KIND)) for (const x of D.TAX[k]) add(`/g/${k}/${x.id}`, V.guide, [k, x.id]);
     for (const p of D.PRODUCTS) add(`/p/${p.id}`, V.product, [p.id]);
-    for (const b of D.BRANDS) add(`/b/${b.id}`, V.brand, [b.id]);
+    for (const b of D.BRANDS) { add(`/b/${b.id}`, V.brand, [b.id]); add(`/b/${b.id}`, V.brand, [b.id], 't=items'); }
+    add('/known', V.known); for (const c of D.TAX.cat) add('/known', V.known, [], `c=${c.id}`);
+    add('/compare', V.compare); for (const p of D.PRODUCTS.filter((_, i) => i % 7 === 0)) add('/compare', V.compare, [], `ids=${[p, ...SIM.similar(p, 2)].map((x) => x.id).join(',')}`);
     for (const t of D.THEMES) add(`/t/${t.id}`, V.theme, [t.id]);
     for (const t of ED.TREND.trends) add(`/trend/${t.id}`, T.trend, [t.id]);
     for (const x of [...(ED.GUIDES.firsts || []), ...(ED.GUIDES.care || [])]) add(`/howto/${x.id}`, L.howto, [x.id]);
-    for (const x of ['about', 'price', 'index', 'trend', 'guide', 'credits', 'licenses']) add(`/info/${x}`, V.info, [x]);
+    for (const x of ['about', 'price', 'index', 'trend', 'guide', 'credits', 'licenses', 'grade', 'links', 'ads']) add(`/info/${x}`, V.info, [x]);
     const known = new Set(jobs.map((j) => j.h)); known.add('/shop'); known.add('/cat');
     const bad = []; const imgs = new Set(); let slow = ['', 0]; let total = 0;
     const say = (h, m) => { if (bad.length < 400) bad.push(`#${h}: ${m}`); };
+    // Links: every source host is a known shop, a known reading page or the brand's own site; each row has its own address.
+    for (const p of D.PRODUCTS) {
+      const b = E.BRAND.get(p.b); const h = K.unknownHost(p, b); if (h) say(`/p/${p.id}`, `source host not named in links.js: ${h}`);
+      const l = K.itemLinks(p, b); if (!l.length) say(`/p/${p.id}`, 'no outside link at all'); if (new Set(l.map((x) => x.url)).size !== l.length) say(`/p/${p.id}`, 'two link rows with one address');
+    }
+    // Grades: only priced items, and a dearer item of the same category never has a lower grade.
+    for (const c of D.TAX.cat) {
+      const a = D.PRODUCTS.filter((p) => p.c === c.id && !p.np).sort((x, y) => x.p - y.p); let last = 'g4';
+      for (const p of a) { const g = E.gradeOf(p)?.id; if (!g || g > last) say(`/p/${p.id}`, `grade ${g} after ${last}`); else last = g; }
+    }
+    for (const p of D.PRODUCTS) if (p.np && E.gradeOf(p)) say(`/p/${p.id}`, 'grade without a price');
+    for (const b of D.BRANDS) if (b.sig?.length && !E.STRONG.get(b.id)?.[0]) say(`/b/${b.id}`, 'known for something but no strongest field');
     for (const j of jobs) {
       const t0 = performance.now(); let html = '';
       try { html = j.fn({ params: j.params, qs: j.qs, query: new URLSearchParams(j.qs), setQuery() {} }).html; } catch (e) { say(j.h, `throws ${e.message}`); continue; }

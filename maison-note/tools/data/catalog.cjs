@@ -31,6 +31,8 @@ const readLines = (f) => {
 const BANNED = /태도입니다|태도예요|세대를 (건너|이어)|정답(이에요|입니다)|판매 ?1위|가장 많이 팔|베스트셀러 1위|재테크|투자 가치|리셀|되팔|시세 차익|품격을 더|우아함의 극치|시간을 초월|타임리스한 아름다움|완벽한 선택|강력 추천|명불허전|두말할 필요/;
 const DOMAIN_NO = /(pinterest|aliexpress|dhgate|taobao|replica|reddit\.com|facebook\.com|instagram\.com|blog\.naver|tiktok)/i;
 
+const host = (u) => { try { return new URL(u).hostname + '/'; } catch { return ''; } }; // host only: "Replica" is also a Maison Margiela perfume line
+
 async function main() {
   const { TAX } = await import(`file://${path.join(ROOT, 'web/js/tax.js')}`);
   const roster = JSON.parse(fs.readFileSync(path.join(DIR, 'roster.json'), 'utf8'));
@@ -70,6 +72,7 @@ async function main() {
     if (!listOk(p.mt || [], V.material, soft ? 0 : 1, 5)) e(`mt: valid material ids (${JSON.stringify(p.mt)})`);
     if (!listOk(p.cl || [], V.color, soft ? 0 : 1, 6)) e(`cl: valid colour ids (${JSON.stringify(p.cl)})`);
     if (!(Number.isInteger(p.p) && p.p >= 10000 && p.p <= 5000000000)) e(`p must be an integer KRW price (${p.p})`);
+    if (p.np != null && (p.np !== 1 || p.pAt)) e('np: 1 (no list price found), and never together with pAt');
     if (Boolean(p.pAt) !== Boolean(p.pSrc)) e('pAt and pSrc only together');
     if (p.pAt && !/^20\d\d\.\d\d(\.\d\d)? (확인|보도)$/.test(p.pAt)) e(`pAt format "${p.pAt}" (use "2026.12 확인" or "2026.08 보도")`);
     if (!(Number.isInteger(p.es) && p.es >= 50 && p.es <= 99)) e('es 50-99');
@@ -83,9 +86,9 @@ async function main() {
     if (!strOk(d.tip, 10, 160)) e('ed.tip 10-160 characters');
     if (p.al && !(Array.isArray(p.al) && p.al.every((x) => strOk(x, 1, 40)))) e('al');
     if (!isBase && !(/^https:\/\/[^\s"<>]+$/.test(p.src || ''))) e('src: https URL that names this product');
-    if (p.src && DOMAIN_NO.test(p.src)) e(`src domain not acceptable: ${p.src}`);
+    if (p.src && DOMAIN_NO.test(host(p.src))) e(`src domain not acceptable: ${p.src}`);
     const b = badText({ ed: p.ed, spec: p.spec }); if (b) e(`wording not allowed: "${b}"`);
-    const known = new Set(['id', 'b', 'n', 'k', 'g', 'c', 's', 'z', 'p', 'pAt', 'pSrc', 'lv', 'a', 'o', 'm', 'lg', 'se', 'pt', 'mt', 'cl', 'es', 'y', 'spec', 'ed', 'al', 'gen', 'src']);
+    const known = new Set(['id', 'b', 'n', 'k', 'g', 'c', 's', 'z', 'p', 'pAt', 'pSrc', 'lv', 'a', 'o', 'm', 'lg', 'se', 'pt', 'mt', 'cl', 'es', 'y', 'spec', 'ed', 'al', 'gen', 'src', 'np']);
     for (const k of Object.keys(p)) if (!known.has(k)) e(`unknown field "${k}"`);
     if (p.y && p.ed && /\d{4}년/.test(p.ed.note)) { const ys = [...p.ed.note.matchAll(/(\d{4})년/g)].map((x) => +x[1]); if (!ys.includes(p.y)) w(`note mentions ${ys.join(',')} but y is ${p.y}`); }
   }
@@ -95,8 +98,8 @@ async function main() {
     if (!rosterIds.has(b.id)) e('brand id is not in roster.json');
     if (!strOk(b.n, 1, 50)) e('n'); if (!strOk(b.k, 1, 40)) e('k');
     if (!V.country.has(b.co)) e(`co "${b.co}"`);
-    if (!(Number.isInteger(b.y) && b.y > 1300 && b.y <= 2026)) e(`y ${b.y}`);
-    if (!V.group.has(b.gr)) e(`gr "${b.gr}"`); if (!V.tier.has(b.tier)) e(`tier "${b.tier}"`);
+    if (b.y !== null && !(Number.isInteger(b.y) && b.y > 1300 && b.y <= 2026)) e(`y ${b.y}`); // null: no source gives the founding year
+    if (b.gr != null && !V.group.has(b.gr)) e(`gr "${b.gr}"`); if (!V.tier.has(b.tier)) e(`tier "${b.tier}"`);
     if (!strOk(b.line, 6, 50)) e('line 6-50'); if (!strOk(b.note, 40, 320)) e('note 40-320');
     if (!listOk(b.m, V.mood, 1, 4)) e('m: 1-4 mood ids'); if (!listOk(b.a, V.age, 1, 5)) e('a: 1-5 age ids');
     if (!(Array.isArray(b.alias) && b.alias.every((x) => strOk(x, 1, 40)))) e('alias');

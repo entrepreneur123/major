@@ -1,15 +1,15 @@
 // Shared view components (HTML strings). All data strings pass through esc().
 import { icon } from './icons.js';
 import { esc, won } from './ui.js';
-import { BRAND, label, SUB, bandOf, valsOf, optLabel } from './engine.js';
+import { BRAND, label, SUB, bandOf, valsOf, optLabel, gradeOf } from './engine.js';
 import { isWished, wishCount } from './store.js';
 import { PRICE_NOTE, TAX } from './data.js';
-import { PHOTOS, LOGOS } from './media.js';
+import { PHOTOS, LOGOS, MORE } from './media.js';
 
 export const altOf = (p) => `${BRAND.get(p.b).n} ${p.k} 사진`;
 /** Price text: the checked list price, or only the estimated band when we could not check it. */
-export const priceText = (p) => (p.pAt ? won(p.p) : `${bandOf(p).label}${/이하|이상/.test(bandOf(p).label) ? '' : '대'}`);
-export const priceHTML = (p) => (p.pAt ? `<b>${won(p.p)}</b>` : `${esc(priceText(p))} <i>추정</i>`);
+export const priceText = (p) => (p.np ? '가격 미확인' : p.pAt ? won(p.p) : `${bandOf(p).label}${/이하|이상/.test(bandOf(p).label) ? '' : '대'}`);
+export const priceHTML = (p) => (p.np ? '<span class="np">가격 미확인</span>' : p.pAt ? `<b>${won(p.p)}</b>` : `${esc(priceText(p))} <i>추정</i>`);
 /** Colours the item comes in, as small dots (logo tiles only: photos show the colour themselves). */
 const COLOR = new Map(TAX.color.map((c) => [c.id, c.hex]));
 const dots = (p) => { const l = (p.cl || []).filter((x) => COLOR.has(x)).slice(0, 4); return l.length ? `<span class="dots">${l.map((x) => `<i style="background:${COLOR.get(x) === 'multi' ? 'conic-gradient(#A3262A,#C9A764,#41594A,#2F3D56,#E3C1B9,#A3262A)' : COLOR.get(x)}"></i>`).join('')}</span>` : ''; };
@@ -35,14 +35,41 @@ export function heroPicks(items, n = 3) {
   const has = items.filter((p) => PHOTOS[p.id]);
   return [...has.filter(cut), ...has.filter((p) => !cut(p)), ...items.filter((p) => !PHOTOS[p.id])].slice(0, n);
 }
+/** All photos of an item: [{ k: file id, v: what it shows, ...credit }], the main one first. */
+export const shots = (p) => (PHOTOS[p.id] ? [{ k: p.id, ...PHOTOS[p.id] }, ...(MORE[p.id] || [])] : []);
 /** Photo credit line for the product page (TASL: author, licence, source, changes). */
-export function photoCredit(p) {
-  const c = PHOTOS[p.id];
+export function photoCredit(p, i = 0) {
+  const c = shots(p)[i];
   if (!c) return '';
   const lic = c.u ? `<a href="${esc(c.u)}" data-ext>${esc(c.l)}</a>` : esc(c.l);
   const src = c.s ? `<a href="${esc(c.s)}" data-ext>${c.met ? '메트로폴리탄 미술관' : '위키미디어 공용'}</a>` : '';
   const note = c.n ? `<p class="credit-note">${esc(c.n)}</p>` : '';
   return `${note}<p class="credit">사진 ${esc(c.a)} · ${lic}${src ? ` · ${src}` : ''} · ${esc(c.ch)}</p>`;
+}
+/** Product page photos: one, or a swipeable row with thumbnails naming the angle or colour. */
+export function gallery(p) {
+  const list = shots(p);
+  if (list.length < 2) return `<div class="pdp-stage">${pImg(p, '', { hero: true })}</div>`;
+  const alt = (c, i) => `${altOf(p)} ${i + 1}/${list.length}${c.v ? `, ${c.v}` : ''}`;
+  return `<div class="pdp-stage many"><div class="gtrack" data-gt tabindex="0" role="group" aria-label="상품 사진 ${list.length}장">${list.map((c, i) => `<img src="img/p/${c.k}.webp" alt="${esc(alt(c, i))}" width="300" height="360" ${i ? 'loading="lazy"' : 'fetchpriority="high"'} decoding="async">`).join('')}</div><span class="gcount" data-gc>1/${list.length}</span></div>
+    <div class="gthumbs" data-gn>${list.map((c, i) => `<button class="${i ? '' : 'on'}" data-gi="${i}" aria-label="${esc(c.v || `사진 ${i + 1}`)} 보기"><img src="img/p/${c.k}@s.webp" alt="" width="56" height="67" loading="lazy" decoding="async"><span>${esc(c.v || `사진 ${i + 1}`)}</span></button>`).join('')}</div>`;
+}
+export function mountGallery(root, p) {
+  const track = root.querySelector('[data-gt]');
+  if (!track) return () => {};
+  const n = track.children.length; let at = 0; let raf = 0;
+  const show = (i) => {
+    if (i === at || i < 0 || i >= n) return;
+    at = i;
+    root.querySelector('[data-gc]').textContent = `${i + 1}/${n}`;
+    root.querySelectorAll('[data-gi]').forEach((b, j) => b.classList.toggle('on', j === i));
+    root.querySelector('[data-credit]').innerHTML = photoCredit(p, i); // each photo has its own author and licence
+  };
+  const onScroll = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => show(Math.round(track.scrollLeft / track.clientWidth))); };
+  const onClick = (e) => { const b = e.target.closest('[data-gi]'); if (b) track.scrollTo({ left: Number(b.dataset.gi) * track.clientWidth, behavior: 'smooth' }); };
+  track.addEventListener('scroll', onScroll, { passive: true });
+  root.addEventListener('click', onClick);
+  return () => { cancelAnimationFrame(raf); root.removeEventListener('click', onClick); };
 }
 
 // Brand logotypes. Logos differ wildly in proportion (BVLGARI vs. the Rolex crown), so each is
@@ -61,7 +88,10 @@ const MARK = {
 };
 export function bMark(b, size = 'card') {
   const L = LOGOS[b.id];
-  if (!L) return `<span class="bm-t bm-t-${size}">${esc(b.n)}</span>`; // no free logo file: plain name
+  if (!L) { // no free logo file: plain name (in small tiles sized so the longest word stays whole)
+    const long = size === 'thumb' ? Math.max(...b.n.split(/[\s-]+/).map((w) => w.length)) : 0;
+    return `<span class="bm-t bm-t-${size}"${long > 6 ? ` style="font-size:${Math.max(4.5, 46 / long).toFixed(1)}px"` : ''}>${esc(b.n)}</span>`;
+  }
   const full = size === 'hero' || !L.wm;
   const ar = full ? L.ar : L.arw;
   const S = MARK[size] || MARK.card;
@@ -93,14 +123,14 @@ export function card(p, { rank, note = '' } = {}) {
   const has = Boolean(PHOTOS[p.id]); // the logo tile already names the brand: show the Korean name instead
   return `<div class="card"><a href="#/p/${esc(p.id)}">
     <div class="ph">${pImg(p)}${rank ? `<span class="rankbadge">${rank}</span>` : ''}</div>
-    <div class="info"><div class="brand">${has ? bMark(b, 'card') : `<span class="bk">${esc(b.k)}</span>`}</div><div class="name">${esc(p.k)}</div><div class="price">${priceHTML(p)}</div><div class="lv">${note ? esc(note) : `${esc(label('level', p.lv))} · ${esc(SUB.get(p.s)?.label ?? '')}`}</div></div>
+    <div class="info"><div class="brand">${has ? bMark(b, 'card') : `<span class="bk">${esc(b.k)}</span>`}</div><div class="name">${esc(p.k)}</div><div class="price">${priceHTML(p)}</div><div class="lv">${note ? esc(note) : `${esc(SUB.get(p.s)?.label ?? '')}${gradeOf(p) ? ` · ${esc(label('grade', gradeOf(p).id))}` : ''}`}</div></div>
   </a>${wishBtn(p)}</div>`;
 }
 /** Dense row for the list view: small image, name, price and the main tags. */
 export function listRow(p) {
   const b = BRAND.get(p.b); const has = Boolean(PHOTOS[p.id]);
   const tags = [...p.m.slice(0, 2).map((x) => label('mood', x)), ...p.o.slice(0, 1).map((x) => label('occasion', x))];
-  return `<div class="lrow"><a href="#/p/${esc(p.id)}">${pImg(p, '', { sizes: '84px', tile: 'thumb' })}<div class="li"><div class="b">${has ? bMark(b, 'row') : `<span class="bk">${esc(b.k)}</span>`}</div><div class="n">${esc(p.k)}</div><div class="price">${priceHTML(p)}</div><div class="tg">${esc([SUB.get(p.s)?.label, ...tags].filter(Boolean).join(' · '))}</div></div></a>${wishBtn(p)}</div>`;
+  return `<div class="lrow"><a href="#/p/${esc(p.id)}">${pImg(p, '', { sizes: '84px', tile: 'thumb' })}<div class="li"><div class="b">${has ? bMark(b, 'row') : `<span class="bk">${esc(b.k)}</span>`}</div><div class="n">${esc(p.k)}</div><div class="price">${priceHTML(p)}</div><div class="tg">${esc([SUB.get(p.s)?.label, label('grade', gradeOf(p)?.id), ...tags].filter(Boolean).join(' · '))}</div></div></a>${wishBtn(p)}</div>`;
 }
 
 // ------------------------------------------------------------------ long lists

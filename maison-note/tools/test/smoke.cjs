@@ -163,7 +163,9 @@ async function loadIds() {
   await page.click('[data-bsort="ko"]');
   await shot('07_brands');
   await go('#/b/hermes');
-  check('brand page items', await page.locator('.grid .card').count() > 0);
+  check('brand page intro', (await page.locator('#view h2').allTextContents()).some((t) => t.includes('에르메스는 가방')));
+  await page.click('.ptabs [data-pane="items"]'); await page.waitForTimeout(400);
+  check('brand page items', await page.locator('.card, .lrow').count() > 0 && (await page.evaluate(() => location.hash)).includes('t=items'));
   await shot('08_brand');
   await go('#/t/quiet');
   check('theme items', await page.locator('.grid .card').count() > 0, await text('.thead .meta'));
