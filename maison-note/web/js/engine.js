@@ -244,7 +244,10 @@ export const STRONG = new Map(BRANDS.map((b) => {
   return [b.id, [...m].map(([c, items]) => ({ c, items }))];
 }));
 /** Items of one brand in one sub-category, best first. */
-export const itemsOf = (bid, sid) => PRODUCTS.filter((p) => p.b === bid && (!sid || p.s === sid)).sort((x, y) => editorScore(y) - editorScore(x));
+const OF_BRAND = new Map(); // brand id -> its items, best first (built once)
+for (const p of PRODUCTS) { const l = OF_BRAND.get(p.b); if (l) l.push(p); else OF_BRAND.set(p.b, [p]); }
+for (const l of OF_BRAND.values()) l.sort((x, y) => editorScore(y) - editorScore(x));
+export const itemsOf = (bid, sid) => { const l = OF_BRAND.get(bid) || []; return sid ? l.filter((p) => p.s === sid) : l.slice(); };
 /** Number of listed items per sub-category. */
 export const SUB_COUNT = new Map();
 for (const p of PRODUCTS) SUB_COUNT.set(p.s, (SUB_COUNT.get(p.s) || 0) + 1);

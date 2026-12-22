@@ -67,5 +67,9 @@ export function itemLinks(p, b) {
   }
   return out;
 }
+// Sites that refuse automated reading: we link to the page but could not open it ourselves, and the item page says so.
+const UNREAD = ['louisvuitton.com', 'dior.com', 'chanel.com', 'celine.com', 'ysl.com', 'hermes.com', 'christianlouboutin.com', 'jimmychoo.com', 'rogervivier.com', 'johnlobb.com', 'purseblog.com', '24s.com', 'net-a-porter.com', 'harrods.com', 'selfridges.com', 'bloomingdales.com'];
+/** Could the source page not be opened when the item was written? (A checked price means it was.) */
+export const unread = (p) => !p.pAt && UNREAD.some((d) => under(host(p.src || ''), d));
 /** Hosts of item sources that are in none of the lists (used by the tests to keep the lists complete). */
 export const unknownHost = (p, b) => { const h = host(p.src || ''); return h && !isOfficial(p.src, b) && !pick(SHOPS, h) && !pick(READS, h) ? h : ''; };

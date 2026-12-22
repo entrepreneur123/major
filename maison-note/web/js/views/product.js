@@ -7,7 +7,7 @@ import { PHOTOS } from '../media.js';
 import { topbar, wishBtn, pImg, photoCredit, gallery, mountGallery, bMark, rail, secHead, priceText, footer, oldPrice, looksOf, lookRow } from '../comp.js';
 import { gradePanel } from '../grade.js';
 import { similar, cheaper } from '../similar.js';
-import { itemLinks, isOfficial, AFF_TEXT } from '../links.js';
+import { itemLinks, isOfficial, unread, AFF_TEXT } from '../links.js';
 import { adBanner, countItem } from '../ads.js';
 import { reviewsHTML, reviewHeadHTML, mountReviews } from '../reviews.js';
 import { markSeen } from '../store.js';
@@ -46,7 +46,7 @@ function linkRows(p, b) {
   if (!list.length) return '';
   return `<section class="section" id="links">${secHead('링크와 출처', { sub: '누르면 브라우저에서 그 사이트가 열려요' })}
     <div class="lnk">${list.map((x) => `<a href="${esc(x.url)}" data-ext${x.aff ? ' rel="sponsored"' : ''}><span class="lk ${x.kind}">${KIND[x.kind]}</span><span class="lt">${x.aff ? `<em>${esc(AFF_TEXT)}</em>` : ''}<b>${esc(x.t)}</b><small>${esc(x.d)}</small></span>${icon('ext')}</a>`).join('')}</div>
-    <p class="cnote">${p.src ? '상품 정보는 2026년 12월에 위 페이지에서 확인했어요. ' : ''}메종 노트는 상품을 팔지 않아요. 정품 여부와 판매, 배송, 환불은 그 사이트가 맡아요. ${list.some((x) => x.aff) ? '' : '지금 걸린 링크에는 수수료가 없어요. '}<a class="link" href="#/info/links">링크 안내</a></p></section>`;
+    <p class="cnote">${unread(p) ? '출처로 단 페이지는 자동 접속을 막아서 직접 열어 보지 못했어요. 상품 이름과 다른 공개 자료로 정리했으니, 세부는 링크에서 확인해 주세요. ' : p.src ? '상품 정보는 2026년 12월에 위 페이지에서 확인했어요. ' : ''}메종 노트는 상품을 팔지 않아요. 정품 여부와 판매, 배송, 환불은 그 사이트가 맡아요. ${list.some((x) => x.aff) ? '' : '지금 걸린 링크에는 수수료가 없어요. '}<a class="link" href="#/info/links">링크 안내</a></p></section>`;
 }
 
 export default function product(ctx) {
