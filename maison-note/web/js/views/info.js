@@ -18,7 +18,7 @@ function creditsBody() {
     <li>배경을 지우거나 잘라서 쓴 사진은 그 사실을 함께 적었어요. CC BY-SA 사진을 고친 이미지는 같은 CC BY-SA 조건으로 제공돼요.</li>
     <li>사진 속 브랜드의 상표권은 각 브랜드에 있어요. 메종 노트는 브랜드와 제휴 관계가 없어요.</li></ul>
     <h3>상품 사진 (${PRODUCTS.filter((p) => PHOTOS[p.id]).length})</h3><ul class="credits">${photos}</ul>
-    ${LOOKS.length ? `<h3>착용 사진 (${LOOKS.length})</h3><p>종류별 입는 모습을 보여 주는 사진이에요. 상업적으로 써도 되는 무료 사진이고, 특정 브랜드의 상품이 아니에요. 얼굴이 나오지 않게 잘라서 써요.</p><ul class="credits">${looks}</ul>` : ''}
+    ${LOOKS.length ? `<h3>착용 사진 (${LOOKS.length})</h3><p>종류별로 입고 드는 모습을 보여 주는 사진이에요. 상업적으로 써도 되는 무료 사진이고, 특정 브랜드의 상품이 아니에요. 얼굴이 나오지 않게 잘라서 써요.</p><ul class="credits">${looks}</ul>` : ''}
     <h3>브랜드 로고 (${BRANDS.filter((b) => LOGOS[b.id]).length})</h3>
     <p>위키미디어 공용에 퍼블릭 도메인(단순한 글자·도형 로고라 저작권 보호 대상이 아님)이나 CC0로 올라온 파일이에요. 상표권은 각 브랜드에 있고, 브랜드를 알아보게 하는 용도로만 써요.</p><ul class="credits">${logos}</ul>
     <h3>메종 노트 워드마크</h3>

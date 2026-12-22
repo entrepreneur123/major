@@ -5,6 +5,7 @@ import { TAX, THEMES } from '../data.js';
 import { CAT, SUB_COUNT, FAME, facets, emptyFilter, filterFrom, shopLink, BRAND, themeProducts } from '../engine.js';
 import { TREND } from '../editorial.js';
 import { topbar, searchBtn, bMark } from '../comp.js';
+import { ro } from '../grade.js';
 import { esc, haptic } from '../ui.js';
 
 const EXTRA = [
@@ -31,7 +32,7 @@ function pane(v) {
       <div class="cg3">${[['W', '여성'], ['M', '남성'], ['U', '공용']].map(([g, l]) => `<a href="#/shop?c=${v}&g=${g}">${l}</a>`).join('')}</div>
       ${cat.groups.map((g) => ({ g, subs: g.subs.filter((s) => SUB_COUNT.get(s.id)) })).filter((x) => x.subs.length).map(({ g, subs }) => block(g.label, subs.map((s) => row(`#/type/${s.id}`, s.label, SUB_COUNT.get(s.id))).join(''))).join('')}
       ${det.length ? block(TAX.detailName.find((d) => d.id === v)?.label || '세부', det.map((d) => row(`#/shop?c=${v}&z=${d.id}`, d.label, n(f.counts.z, d.id))).join('')) : ''}
-      ${top.length ? block(`${cat.label}로 알려진 브랜드`, `<div class="wall sm">${top.map((x) => `<a href="#/b/${x.b.id}" aria-label="${esc(x.b.n)}">${bMark(x.b, 'wall')}</a>`).join('')}</div>`) : ''}
+      ${top.length ? block(`${cat.label}${ro(cat.label)} 알려진 브랜드`, `<div class="wall sm">${top.map((x) => `<a href="#/b/${x.b.id}" aria-label="${esc(x.b.n)}">${bMark(x.b, 'wall')}</a>`).join('')}</div>`) : ''}
       ${block('예산', TAX.price.filter((p) => n(f.counts.pr, p.id)).map((p) => row(`#/shop?c=${v}&pr=${p.id}`, p.label, n(f.counts.pr, p.id))).join(''))}`;
   }
   switch (v) {

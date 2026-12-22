@@ -4,6 +4,8 @@ import { gradeOf, label, SUB, CAT, itemsOf, BRAND } from './engine.js';
 import { priceHTML } from './comp.js';
 import { esc } from './ui.js';
 
+/** Korean "with/as" particle: 코트로, 샌들로, 크로스백으로. */
+export const ro = (s) => { const c = s.charCodeAt(s.length - 1); const f = c >= 0xac00 && c <= 0xd7a3 ? (c - 0xac00) % 28 : 0; return f && f !== 8 ? '으로' : '로'; };
 /** Korean topic particle for a name: 샤넬은, 구찌는. Names that do not end in Hangul get "은(는)". */
 export const topic = (s) => { const c = s.charCodeAt(s.length - 1); return c >= 0xac00 && c <= 0xd7a3 ? ((c - 0xac00) % 28 ? '은' : '는') : '은(는)'; };
 

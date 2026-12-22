@@ -116,11 +116,13 @@ export function mountGallery(root, p) {
  * and say so. A picture made with AI (ai: 1) carries its label on the picture itself.
  */
 export const looksOf = (sid) => LOOKS.filter((x) => x.t.includes(sid)).sort((x, y) => x.t.indexOf(sid) - y.t.indexOf(sid));
+/** How a kind of thing is worn: [heading of the type page, row title on an item page]. */
+export const WEAR = { clothing: ['이렇게 입어요', '입은 모습'], bag: ['이렇게 들어요', '든 모습'], shoes: ['이렇게 신어요', '신은 모습'], watch: ['이렇게 차요', '찬 모습'], jewelry: ['이렇게 해요', '착용 모습'] };
 export function lookRow(list) {
   if (!list.length) return '';
   const ai = list.some((x) => x.ai);
   return `<div class="looks">${list.map((x) => `<figure><div class="lkp"><img src="img/look/${x.k}.webp" alt="${esc(x.v)}" width="300" height="360" loading="lazy" decoding="async">${x.ai ? '<span class="ai-m">AI 이미지 · 가상인물</span>' : ''}</div><figcaption>${esc(x.v)}</figcaption></figure>`).join('')}</div>
-    <p class="cnote lknote">${ai ? 'AI로 만든 이미지가 있어요. 실제 인물이 아니고, 모양과 색이 실제 제품과 다를 수 있어요. ' : ''}입는 모습을 보여 주는 무료 공개 사진이에요. 특정 브랜드의 상품이 아니에요. <a class="link" href="#/info/credits">사진 출처</a></p>`;
+    <p class="cnote lknote">${ai ? 'AI로 만든 이미지가 있어요. 실제 인물이 아니고, 모양과 색이 실제 제품과 다를 수 있어요. ' : ''}분위기를 보여 주는 무료 공개 사진이에요. 특정 브랜드의 상품이 아니에요. <a class="link" href="#/info/credits">사진 출처</a></p>`;
 }
 
 // Brand logotypes. Logos differ wildly in proportion (BVLGARI vs. the Rolex crown), so each is

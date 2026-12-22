@@ -322,6 +322,18 @@ async function loadIds() {
     await page.context().close();
   });
 
+  // 18. "크로스백으로", "샌들로", "코트로": the particle follows the last syllable
+  blocks.push(async () => {
+    const page = await newPage();
+    const wrong = [];
+    for (const [hash, want] of [['#/type/crossbody', '크로스백으로 유명한'], ['#/type/sandals', '샌들로 유명한'], ['#/type/coat', '코트로 유명한'], ['#/cat?v=bag', '가방으로 알려진']]) {
+      await page.goto(`${BASE}${hash}`); await page.waitForSelector('.view h3, .view h2');
+      await page.waitForFunction((w) => document.body.innerText.includes(w), want, { timeout: 4000 }).catch(() => wrong.push(want));
+    }
+    ok(!wrong.length, 'particle after a type or category name is right', wrong.join(', '));
+    await page.context().close();
+  });
+
   await Promise.all(blocks.map((b) => b()));
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exitCode = fail || errors.length ? 1 : 0;

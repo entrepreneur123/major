@@ -4,7 +4,7 @@ import { PRODUCTS, TAX, CHECKED } from '../data.js';
 import { PROD, BRAND, CAT, SUB, label, eraOf, editorScore, valsOf, optLabel, gradeOf } from '../engine.js';
 import { TREND, GUIDES } from '../editorial.js';
 import { PHOTOS } from '../media.js';
-import { topbar, wishBtn, photoCredit, creditList, gallery, mountGallery, bMark, rail, secHead, priceText, footer, oldPrice, looksOf, lookRow, vert, fold } from '../comp.js';
+import { topbar, wishBtn, photoCredit, creditList, gallery, mountGallery, bMark, rail, secHead, priceText, footer, oldPrice, looksOf, lookRow, WEAR, vert, fold } from '../comp.js';
 import { gradePanel } from '../grade.js';
 import { similar, cheaper } from '../similar.js';
 import { itemLinks, isOfficial, unread, noLink, AFF_TEXT } from '../links.js';
@@ -93,7 +93,6 @@ ${gallery(p, `<p class="vn" style="--n:${[...ed.t].length}">${vert(ed.t)}</p>`)}
 ${keyFacts(p)}
 <div class="pacts">${seeUrl ? `<a class="btn primary" href="${esc(/^https:\/\/[^/]+$/.test(seeUrl) ? `${seeUrl}/` : seeUrl)}" data-ext>${official ? '공식 사이트에서 보기' : '공식 홈페이지'}</a>` : ''}<a class="btn ghost" href="${cmp}">비교하기</a></div>
 ${shops.length ? `<div class="lnk shops">${shops.map(linkRow).join('')}</div>` : ''}
-${looks.length ? `<section class="section">${secHead('이런 종류를 입은 모습', { more: `#/type/${p.s}`, moreLabel: type })}${lookRow(looks)}</section>` : ''}
 
 <section class="section" id="reviews" data-reviews>${reviewsHTML(p)}</section>
 
@@ -103,6 +102,7 @@ ${fold('가격 안내', `<p class="rp">${priceNote}</p>`, p.np ? '미확인' : p
 ${fold('모델 급', gradePanel(p), gr ? `${label('grade', gr.id)}${p.pAt ? '' : ' 추정'}` : '')}
 ${fold('트렌드', `${hot.map((h) => `<a class="hotnote" href="${esc(h.src.url)}" data-ext><p>${esc(h.why)}</p><span class="src">${esc(h.src.pub)}${h.src.date ? ` · ${esc(String(h.src.date).replace(/-/g, '.'))}` : ''}</span></a>`).join('')}${tr.length ? `<div class="lines sm">${tr.map((x) => `<a href="#/trend/${x}">${esc(optLabel('tr', x))}</a>`).join('')}</div>` : ''}`, hot.length ? '화제의 제품' : '')}
 ${fold(`${type} 고를 때 볼 것`, `${sig ? `<p class="rp">${esc(sig.d)}</p>` : ''}${g?.look?.length ? `<ul class="ticks">${g.look.slice(0, 3).map((x) => `<li>${esc(x)}</li>`).join('')}</ul><p class="rp"><a class="link" href="#/type/${p.s}">${esc(type)} 더 알아보기</a></p>` : ''}`)}
+${looks.length ? fold(`${type} ${WEAR[p.c]?.[1] || '착용 모습'}`, lookRow(looks)) : ''}
 ${fold('링크와 출처', linkRows(p, b, links))}
 ${fold('사진 출처', PHOTOS[p.id] ? creditList(p) : `<p class="rp">자유롭게 쓸 수 있는 사진을 아직 찾지 못해, 모델 이름의 첫 글자를 상품의 색으로 그려 넣었어요. 실물 사진은 공식 사이트에서 볼 수 있어요.</p>`)}
 </div>

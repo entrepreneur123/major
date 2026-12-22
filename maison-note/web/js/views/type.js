@@ -2,8 +2,8 @@
 import { PRODUCTS, TAX, hasPhoto } from '../data.js';
 import { SUB, CAT, FAME, itemsOf, sigItem, sortProducts, bandOf, showcase } from '../engine.js';
 import { GUIDES, TREND } from '../editorial.js';
-import { topbar, searchBtn, secHead, grid, rail, footer, empty, bMark, pImg, looksOf, lookRow, fold } from '../comp.js';
-import { ladder } from '../grade.js';
+import { topbar, searchBtn, secHead, grid, rail, footer, empty, bMark, pImg, looksOf, lookRow, WEAR, fold } from '../comp.js';
+import { ladder, ro } from '../grade.js';
 import { adBanner } from '../ads.js';
 import { esc } from '../ui.js';
 import notFound from './notfound.js';
@@ -45,9 +45,9 @@ export default function type(ctx) {
 ${topbar({ back: true, title: s.label, right: searchBtn() })}
 <header class="ghead"><h2 class="h1">${esc(s.label)}</h2>${g?.d ? `<p>${esc(g.d)}</p>` : ''}</header>
 ${quick.length ? `<div class="chips gchips">${quick.map(([q, l]) => `<a class="chip" href="${base}&${q}">${l}</a>`).join('')}</div>` : ''}
-${fame.length ? `<section class="section">${secHead(`${s.label}로 유명한 브랜드`)}${fameRows(fame.slice(0, 12), s.id)}</section>` : ''}
+${fame.length ? `<section class="section">${secHead(`${s.label}${ro(s.label)} 유명한 브랜드`)}${fameRows(fame.slice(0, 12), s.id)}</section>` : ''}
 ${items.length > 5 ? `<section class="section flush"><div class="pad">${secHead('먼저 볼 만한 상품', { more: base })}</div>${rail(photos)}</section>` : ''}
-${looks.length ? `<section class="section">${secHead('이렇게 입어요')}${lookRow(looks.slice(0, 4))}</section>` : ''}
+${looks.length ? `<section class="section">${secHead(WEAR[s.cat]?.[0] || '이렇게 써요')}${lookRow(looks.slice(0, 4))}</section>` : ''}
 ${g ? `<section class="section">${secHead('고를 때 볼 것')}<ul class="ticks">${(g.look || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
   <dl class="qa">${g.size ? `<div><dt>사이즈</dt><dd>${esc(g.size)}</dd></div>` : ''}${g.care ? `<div><dt>관리</dt><dd>${esc(g.care)}</dd></div>` : ''}${g.vs ? `<div><dt>비슷한 종류</dt><dd>${esc(g.vs)}</dd></div>` : ''}</dl></section>` : ''}
 ${adBanner('list')}

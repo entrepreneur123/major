@@ -248,6 +248,15 @@
 
 적는 예: `사진: 홍길동(예시) · CC BY-SA 4.0 · 원본 보기 · 배경을 지우고 잘라냄. 고친 사진도 CC BY-SA 4.0`
 
+### 착용 사진 (Shopify Burst)
+
+[원문] ([Burst 사진 라이선스 · 12-22][S80], [Burst 이용약관 · 12-22][S81])
+
+- 상업적으로 내려받아 고치고 쓸 수 있고, 작가를 적을 의무는 없어요. 우리는 작가와 원본 링크를 적어요.
+- 사진 자체를 팔거나, 사진을 모아 비슷한 무료 사진 서비스를 만들면 안 돼요. 작가나 Shopify가 우리를 추천하는 것처럼 보이게 해도 안 돼요.
+- 초상권이나 상표권이 해결됐다고 보장하지 않아요. 그래서 얼굴을 알아볼 수 없고 로고가 안 보이는 사진만, 얼굴을 잘라서 써요. [판단]
+- 특정 브랜드의 상품이 아니라는 문장을 사진 옆에 적어요. [판단]
+
 ### 사람 얼굴
 
 - 초상권은 헌법으로 보호돼요. 공개된 장소에서 찍었다는 이유만으로 마음대로 쓸 수 없어요. [원문] ([대법원 2004다16280 · 12-22][S58])
@@ -504,3 +513,5 @@
 [S77]: https://support.google.com/googleplay/android-developer/answer/9876937?hl=en
 [S78]: https://biz.sbs.co.kr/amp/article/20000275836
 [S79]: https://support.google.com/googleplay/android-developer/answer/9867159?hl=en
+[S80]: https://www.shopify.com/stock-photos/licenses/shopify-some-rights-reserved
+[S81]: https://www.shopify.com/stock-photos/legal/terms
