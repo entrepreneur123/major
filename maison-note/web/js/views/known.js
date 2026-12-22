@@ -1,6 +1,6 @@
 // "What is each brand best at?": brands grouped by their strongest category, then by garment type.
 import { BRANDS, TAX, hasPhoto } from '../data.js';
-import { STRONG, CAT, itemsOf, editorScore } from '../engine.js';
+import { STRONG, CAT, itemsOf, sigItem } from '../engine.js';
 import { topbar, searchBtn, footer, bMark, pImg } from '../comp.js';
 import { topic } from '../grade.js';
 import { esc, haptic } from '../ui.js';
@@ -23,7 +23,7 @@ export default function known(ctx) {
   let cat = cats.some((c) => c.id === ctx.query.get('c')) ? ctx.query.get('c') : cats[0]?.id;
   const tabs = () => `<div class="seg" role="tablist" aria-label="분야">${cats.map((c) => `<button role="tab" data-kc="${c.id}" class="${cat === c.id ? 'on' : ''}" aria-selected="${cat === c.id}">${esc(c.label)}</button>`).join('')}</div>`;
   const row = ({ b, s }) => {
-    const it = s.items.map((x) => itemsOf(b.id, x.s).sort((x1, y1) => editorScore(y1) - editorScore(x1)).find(hasPhoto)).find(Boolean);
+    const it = s.items.slice(0, 3).map((x) => sigItem(b.id, x)).find((p) => p && hasPhoto(p));
     return `<a href="#/b/${b.id}"><div class="fm">${bMark(b, 'list')}</div><div class="fx"><p>${esc(s.items.slice(0, 3).map((x) => x.t).join(', '))}</p></div>${it ? pImg(it, 'th', { sizes: '64px' }) : ''}</a>`;
   };
   const body = () => {

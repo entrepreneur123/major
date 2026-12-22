@@ -18,5 +18,15 @@ for (const f of files) {
     for (const n of [...(m[1] ? [m[1]] : []), ...(m[2] || '').split(',').map((x) => x.trim().split(/\s+as\s+/).pop()).filter(Boolean)]) if (!new RegExp(`(?<![\\w$])(?<!(?<!\\.\\.)\\.)${n.replace(/\$/g, '\\$')}(?![\\w$])`).test(rest)) { bad += 1; console.log(`FAIL ${path.relative(root, f)}: unused import ${n}`); }
   }
 }
+// A name another module exports, called here without being imported (or declared here), only fails when that line runs.
+const names = new Set([...X.values()].flatMap((x) => [...x]).filter((n) => n !== 'default'));
+const DATA = new Set(['catalog.js', 'details.js', 'editorial.js', 'media.js']);
+for (const f of files.filter((x) => !DATA.has(path.basename(x)))) {
+  const src = fs.readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\/|(?<=^|[\s;{}])\/\/.*$/gm, '');
+  for (const n of new Set([...src.matchAll(/(?<![\w$.'"`-])([A-Za-z_$][\w$]*)\s*\(/g)].map((m) => m[1]))) {
+    if (!names.has(n) || new RegExp(`(?:import[^;]*[{,\\s]|const |let |function\\*? |class |[({,]\\s*)${n.replace(/\$/g, '\\$')}(?=\\s*[,}=(:)]|\\s+from)[^(]`).test(src) || new RegExp(`function\\*? ${n}\\(`).test(src)) continue;
+    bad += 1; console.log(`FAIL ${path.relative(root, f)}: ${n}() is used but not imported`);
+  }
+}
 console.log(bad ? `${bad} problem(s)` : `PASS ${files.length} modules, every import exists and is used`);
 process.exit(bad ? 1 : 0);

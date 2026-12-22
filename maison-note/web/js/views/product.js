@@ -12,7 +12,6 @@ import { adBanner, countItem } from '../ads.js';
 import { reviewsHTML, mountReviews } from '../reviews.js';
 import { markSeen } from '../store.js';
 import { esc, share } from '../ui.js';
-import { icon } from '../icons.js';
 import notFound from './notfound.js';
 
 const guideLink = (kind, v, text) => `<a href="#/g/${kind}/${v}">${esc(text)}</a>`;

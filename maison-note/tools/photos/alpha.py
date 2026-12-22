@@ -4,6 +4,9 @@ a letter plate. Works on the files in web/img/p that the credit records mark as 
 
   python3 -I tools/photos/alpha.py [id ...]        files that already have transparency are skipped
 
+holes.json lists openings the rule cannot tell from a pale surface (inside a handle, between lug and strap):
+{ id: [[x, y], ...] }, one point inside each, checked by eye. They are opened in finished files too.
+
 Every cut-out was saved on one flat colour (#F4F3F1). Ground = pixels of exactly that colour (+-4) in areas that
 touch the border, or enclosed areas (inside a handle) of at least 0.05 % of the picture. The soft edge is
 un-mixed from the ground colour so no light rim is left.
@@ -22,15 +25,25 @@ if not ids:
     for f in sorted((ROOT / 'tools/photos').glob('credits-*.json')):
         if 'logos' not in f.name:
             ids += [r['id'] for r in json.loads(f.read_text('utf-8')) if r.get('file') and r.get('mode') == 'cutout']
+HOLES = json.loads((ROOT / 'tools/photos/holes.json').read_text('utf-8'))
+GROUND = np.array([0xF4, 0xF3, 0xF1], np.float32)
 done = skip = 0
 for i in dict.fromkeys(ids):
     big = P / f'{i}.webp'
     if not big.exists():
         continue
     im = Image.open(big)
+    seeds = HOLES.get(i, [])
+    old = None
     if im.mode == 'RGBA':
-        skip += 1; continue
-    a = np.asarray(im.convert('RGB')).astype(np.float32)
+        px = np.asarray(im)
+        seeds = [(x, y) for x, y in seeds if px[y, x, 3] > 250]
+        if not seeds:
+            skip += 1; continue
+        old = px[..., 3].astype(np.float32) / 255
+        a = px[..., :3].astype(np.float32) * old[..., None] + GROUND * (1 - old[..., None])
+    else:
+        a = np.asarray(im.convert('RGB')).astype(np.float32)
     h, w, _ = a.shape
     edge = np.concatenate([a[:3].reshape(-1, 3), a[-3:].reshape(-1, 3), a[:, :3].reshape(-1, 3), a[:, -3:].reshape(-1, 3)])
     bg = np.median(edge, axis=0)
@@ -47,6 +60,13 @@ for i in dict.fromkeys(ids):
         if i in LOOPS or (d[lab == k].std() < .9 and d[lab == k].mean() < 1.2):
             keep[k] = True
     ground = keep[lab]
+    if old is not None:
+        ground = np.zeros((h, w), bool)
+    if seeds:
+        soft, _ = nd.label(d <= 9)
+        for x, y in seeds:
+            if soft[y, x]:
+                ground |= (soft == soft[y, x]) & (old is None or old > .98)
     near = nd.binary_dilation(ground, iterations=3) & ~ground
     alpha = np.where(ground, 0., 1.)
     # edge pixels: how far the colour has moved from the ground towards the inside colour next to it
@@ -55,6 +75,8 @@ for i in dict.fromkeys(ids):
     fg = a[idx[0], idx[1]]
     v = fg - bg; t = ((a - bg) * v).sum(2) / np.maximum((v * v).sum(2), 60)
     alpha = np.where(near, np.clip(t, 0, 1), alpha)
+    if old is not None:
+        alpha = np.minimum(alpha, old)
     al = alpha[..., None]
     rgb = np.where(al > .02, (a - bg * (1 - al)) / np.maximum(al, .02), fg)
     out = Image.fromarray(np.dstack([np.clip(rgb, 0, 255), alpha * 255]).round().astype(np.uint8), 'RGBA')

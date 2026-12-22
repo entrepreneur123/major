@@ -1,7 +1,7 @@
 // One brand: its logo, what it does best in one large word, its best known pieces, and its items by category.
 // Grades, news and company facts wait in closed rows at the bottom.
-import { PRODUCTS, TAX, hasPhoto } from '../data.js';
-import { BRAND, SUB, CAT, STRONG, eraOf, label, editorScore, itemsOf, gradeOf } from '../engine.js';
+import { PRODUCTS, TAX } from '../data.js';
+import { BRAND, SUB, CAT, STRONG, eraOf, label, editorScore, itemsOf, gradeOf, sigItem, shopLink } from '../engine.js';
 import { TREND } from '../editorial.js';
 import { topbar, searchBtn, grid, footer, bMark, secHead, pImg, fold } from '../comp.js';
 import { newsRow, hotRow } from './trend.js';
@@ -40,7 +40,7 @@ export default function brand(ctx) {
   const tabs = () => `<div class="seg" role="tablist" aria-label="카테고리">${[['', '전체'], ...cats.map((c) => [c.id, c.label])]
     .map(([id, l]) => `<button role="tab" data-bc="${id}" class="${cat === id ? 'on' : ''}" aria-selected="${cat === id}">${esc(l)}</button>`).join('')}</div>`;
 
-  const info = () => `${b.sig?.length ? `<section class="section" style="padding-top:36px"><div class="fame">${b.sig.map((x) => { const it = itemsOf(b.id, x.s).find(hasPhoto) || itemsOf(b.id, x.s)[0]; return `<a href="#/type/${x.s}"><div class="fx"><small>${esc(SUB.get(x.s)?.label ?? '')}</small><b>${esc(x.t)}</b><p>${esc(x.d)}</p></div>${it ? pImg(it, 'th', { sizes: '84px', tile: 'thumb' }) : ''}</a>`; }).join('')}</div></section>` : ''}
+  const info = () => `${b.sig?.length ? `<section class="section" style="padding-top:36px"><div class="fame">${b.sig.map((x) => { const it = sigItem(b.id, x); return `<a href="${it ? `#/p/${it.id}` : itemsOf(b.id, x.s).length ? shopLink({ br: [b.id], s: [x.s] }) : `#/type/${x.s}`}"><div class="fx"><small>${esc(SUB.get(x.s)?.label ?? '')}</small><b>${esc(x.t)}</b><p>${esc(x.d)}</p></div>${it ? pImg(it, 'th', { sizes: '84px', tile: 'thumb' }) : ''}</a>`; }).join('')}</div></section>` : ''}
 ${b.first || entry ? `<section class="section">${secHead('첫 구매라면')}${b.first ? `<p class="rp">${esc(b.first)}</p>` : ''}${entry ? `<p class="rp"><a class="link" href="#/p/${entry.id}">${esc(entry.k)}</a></p>` : ''}</section>` : ''}
 ${hot.length ? `<section class="section">${secHead('지금 화제')}<div class="hots">${hot.map(hotRow).join('')}</div></section>` : ''}
 <section class="section"><button class="btn primary block" data-pane="items">상품 ${items.length}개 보기</button></section>

@@ -1,6 +1,6 @@
 // One garment/product type: what it is, which brands are known for it, what it costs, how to choose.
 import { PRODUCTS, TAX, hasPhoto } from '../data.js';
-import { SUB, CAT, FAME, itemsOf, sortProducts, bandOf, showcase } from '../engine.js';
+import { SUB, CAT, FAME, itemsOf, sigItem, sortProducts, bandOf, showcase } from '../engine.js';
 import { GUIDES, TREND } from '../editorial.js';
 import { topbar, searchBtn, secHead, grid, rail, footer, empty, bMark, pImg, looksOf, lookRow, fold } from '../comp.js';
 import { ladder } from '../grade.js';
@@ -22,7 +22,7 @@ export function fameRows(list, sid) {
   const by = new Map(); // a brand known for several models of this type gets one row
   for (const { b, t } of list) by.set(b, [...(by.get(b) || []), t]);
   return `<div class="fame">${[...by].map(([b, ts]) => {
-    const it = itemsOf(b.id, sid).find(hasPhoto); // no logo tile here: the logo is already on the row
+    const it = ts.map((t) => sigItem(b.id, { s: sid, t })).find((p) => p && hasPhoto(p)); // no logo tile here: the logo is already on the row
     return `<a href="#/b/${b.id}"><div class="fm">${bMark(b, 'list')}</div><div class="fx"><p>${esc(ts.join(', '))}</p></div>${it ? pImg(it, 'th', { sizes: '64px' }) : ''}</a>`;
   }).join('')}</div>`;
 }

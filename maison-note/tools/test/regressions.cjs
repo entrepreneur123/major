@@ -305,6 +305,23 @@ async function loadIds() {
     await page.context().close();
   });
 
+  // 17. a line about a model ("에그 체어") never carries another model's picture ("스완 체어")
+  blocks.push(async () => {
+    const page = await newPage();
+    await page.goto(BASE);
+    const r = await page.evaluate(async () => {
+      const e = await import(new URL('js/engine.js', location.href).href);
+      const id = (b, s, t) => e.sigItem(b, { s, t })?.id || null;
+      return [
+        [id('fritz-hansen', 'furniture', '에그 체어'), 'fritz-hansen-egg-chair'],
+        [id('fritz-hansen', 'furniture', '없는 모델 체어'), null],
+        [id('tods', 'loafer', '스웨이드 로퍼')?.startsWith('tods-'), true],
+      ].filter(([got, want]) => got !== want).map((x) => x.join(' != '));
+    });
+    ok(r.length === 0, 'brand lines show the model they name, or no picture', r.join(', '));
+    await page.context().close();
+  });
+
   await Promise.all(blocks.map((b) => b()));
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exitCode = fail || errors.length ? 1 : 0;

@@ -1324,9 +1324,9 @@
   "attribution_required_text": "",
   "mode": "cutout",
   "changes": "background removed, cropped",
-  "shows": "Drop chair by Arne Jacobsen, brown leather, Designmuseum Danmark",
+  "shows": "Drop chair by Arne Jacobsen, brown leather, exhibition piece",
   "confidence": "high",
-  "note_ko": "사진은 덴마크 디자인 박물관에 전시된 옛 가죽 제품이에요."
+  "note_ko": "사진은 전시장에 놓인 옛 가죽 제품이에요."
  },
  {
   "id": "fritz-hansen-pk91",
@@ -1341,9 +1341,9 @@
   "attribution_required_text": "",
   "mode": "cutout",
   "changes": "background removed, cropped",
-  "shows": "PK91 folding stool by Poul Kjærholm, 1961, canvas and steel, Designmuseum Danmark",
+  "shows": "PK91 folding stool by Poul Kjærholm, 1961, canvas and steel, collection of Nasjonalmuseet (Norway)",
   "confidence": "high",
-  "note_ko": "사진은 덴마크 디자인 박물관 소장품이에요."
+  "note_ko": "사진은 노르웨이 국립박물관 소장품이에요."
  },
  {
   "id": "fritz-hansen-pk24",
@@ -1416,5 +1416,62 @@
   "note_ko": "",
   "of": "pelikan-souveran-m815-metal-striped",
   "view_ko": "클립 옆모습"
+ },
+ {
+  "id": "pelikan-toledo-m710--2",
+  "file": "File:Pelikan toledo M710 relief.JPG",
+  "page": "https://commons.wikimedia.org/wiki/File:Pelikan_toledo_M710_relief.JPG",
+  "original": "https://upload.wikimedia.org/wikipedia/commons/1/1c/Pelikan_toledo_M710_relief.JPG",
+  "author": "Hige-hige-Japan",
+  "license": "CC BY-SA 4.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+  "source": "Own work",
+  "date": "25 August 2015",
+  "attribution_required_text": "",
+  "mode": "photo",
+  "changes": "cropped",
+  "shows": "Pelikan Toledo M710, close-up of the engraved silver barrel",
+  "confidence": "high",
+  "note_ko": "",
+  "of": "pelikan-toledo-m710",
+  "view_ko": "은 조각 클로즈업"
+ },
+ {
+  "id": "royal-copenhagen-flora-danica--3",
+  "file": "File:Christiansborg - Flora Danica plates.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Christiansborg_-_Flora_Danica_plates.jpg",
+  "original": "https://upload.wikimedia.org/wikipedia/commons/1/11/Christiansborg_-_Flora_Danica_plates.jpg",
+  "author": "Thomas Quine",
+  "license": "CC BY 2.0",
+  "license_url": "https://creativecommons.org/licenses/by/2.0/",
+  "source": "Dinner plates illustrated with various fungi",
+  "date": "14 February 2017, 14:32",
+  "attribution_required_text": "",
+  "mode": "photo",
+  "changes": "cropped",
+  "shows": "Flora Danica plates on display in Christiansborg Palace, Copenhagen",
+  "confidence": "high",
+  "note_ko": "사진은 코펜하겐 크리스티안보르 궁전에 진열된 접시예요.",
+  "of": "royal-copenhagen-flora-danica",
+  "view_ko": "버섯 그림 접시"
+ },
+ {
+  "id": "pelikan-souveran-m815-metal-striped--3",
+  "file": "File:Pelikan M815 fountain pen, photo taken on September 2021 (3).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Pelikan_M815_fountain_pen,_photo_taken_on_September_2021_(3).jpg",
+  "original": "https://upload.wikimedia.org/wikipedia/commons/a/ab/Pelikan_M815_fountain_pen%2C_photo_taken_on_September_2021_%283%29.jpg",
+  "author": "MichalPL",
+  "license": "CC BY-SA 4.0",
+  "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+  "source": "Own work",
+  "date": "16 September 2021, 12:46:59",
+  "attribution_required_text": "",
+  "mode": "cutout",
+  "changes": "background removed, cropped",
+  "shows": "Pelikan Souverän M815 fountain pen, uncapped",
+  "confidence": "high",
+  "note_ko": "",
+  "of": "pelikan-souveran-m815-metal-striped",
+  "view_ko": "뚜껑 연 모습"
  }
 ]

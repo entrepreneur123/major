@@ -245,6 +245,32 @@ const OF_BRAND = new Map(); // brand id -> its items, best first (built once)
 for (const p of PRODUCTS) { const l = OF_BRAND.get(p.b); if (l) l.push(p); else OF_BRAND.set(p.b, [p]); }
 for (const l of OF_BRAND.values()) l.sort((x, y) => editorScore(y) - editorScore(x));
 export const itemsOf = (bid, sid) => { const l = OF_BRAND.get(bid) || []; return sid ? l.filter((p) => p.s === sid) : l.slice(); };
+const wordsOf = (t) => String(t).split(/[\s·,()/-]+/).map(norm).filter(Boolean);
+const nameWords = (p) => wordsOf([p.k, p.n, ...(p.al || [])].join(' '));
+let wordBrands = null; // word of an item name -> the brands that use it
+const isOwn = (w) => {
+  if (!wordBrands) {
+    wordBrands = new Map();
+    for (const p of PRODUCTS) for (const x of nameWords(p)) { if (!wordBrands.has(x)) wordBrands.set(x, new Set()); wordBrands.get(x).add(p.b); }
+  }
+  return !(wordBrands.get(w)?.size > 1);
+};
+/**
+ * The item a line of a brand's record is about ({ s: 'furniture', t: '에그 체어' }), or null when we do not list it:
+ * the words only this brand uses ("에그") must be in the item's name, so a line never gets another model's picture.
+ */
+export function sigItem(bid, x) {
+  const b = BRAND.get(bid); const brand = wordsOf(`${b.k} ${b.n}`); // "티파니" says nothing about which item
+  const words = wordsOf(x.t); const own = words.filter((w) => isOwn(w) && !brand.includes(w));
+  const hits = (p) => {
+    const n = nameWords(p); const has = (w) => n.some((y) => (w.length > 1 ? y.startsWith(w) : y === w));
+    if (own.length && !own.some(has)) return 0;
+    const h = words.filter(has).length;
+    return own.length || h * 2 > words.length ? h : 0;
+  };
+  return itemsOf(bid, x.s).map((p) => ({ p, h: hits(p) })).filter((r) => r.h)
+    .sort((a, b) => b.h - a.h || editorScore(b.p) - editorScore(a.p))[0]?.p || null;
+}
 /** Number of listed items per sub-category. */
 export const SUB_COUNT = new Map();
 for (const p of PRODUCTS) SUB_COUNT.set(p.s, (SUB_COUNT.get(p.s) || 0) + 1);
