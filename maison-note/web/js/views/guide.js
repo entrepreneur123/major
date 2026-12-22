@@ -2,7 +2,7 @@
 import { BRANDS, TAX } from '../data.js';
 import { filterProducts, filterFrom, showcase, SUB, sortProducts, optLabel, serializeFilter, opt, bandOf } from '../engine.js';
 import { GUIDES, TREND } from '../editorial.js';
-import { topbar, searchBtn, secHead, gridTop, rail, footer, empty, bMark, heroPicks, cover, fold } from '../comp.js';
+import { topbar, searchBtn, secHead, gridTop, rail, footer, empty, bMark, heroPicks, cover, faceOf, fold } from '../comp.js';
 import { bandChart } from './type.js';
 import { esc } from '../ui.js';
 import notFound from './notfound.js';
@@ -39,7 +39,7 @@ export default function guide(ctx) {
 
   const html = `
 ${topbar({ back: true, title: o.label, right: searchBtn() })}
-${front && items.length > 5 ? cover(front, o.label) : ''}
+${front && items.length > 5 ? cover(front, o.label, { face: kind === 'mood' ? faceOf(id) : 'f-sans' }) : ''}
 <header class="ghead">${front && items.length > 5 ? '' : `<h2 class="h1">${esc(o.label)}</h2>`}${g.t ? `<p class="lead">${esc(g.t)}</p>` : ''}${g.d ? `<p>${esc(g.d)}</p>` : ''}</header>
 ${g.look?.length ? `<section class="section">${secHead('이런 것들이 이 무드를 만들어요')}<ul class="ticks">${g.look.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></section>` : ''}
 ${topBrands.length ? `<section class="section">${secHead('브랜드')}<div class="wall">${topBrands.map(({ b }) => `<a href="#/b/${b.id}" aria-label="${esc(b.n)}">${bMark(b, 'wall')}</a>`).join('')}</div></section>` : ''}

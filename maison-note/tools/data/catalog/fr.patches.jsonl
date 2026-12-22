@@ -12,7 +12,7 @@
 {"id": "lv-speedy-25", "patch": {"y": 1930, "src": "https://en.wikipedia.org/wiki/Louis_Vuitton"}}
 {"id": "lv-keepall-50", "patch": {"y": 1930, "src": "https://en.wikipedia.org/wiki/Louis_Vuitton"}}
 {"id": "lv-felicie-pochette", "patch": {"src": "https://us.louisvuitton.com/eng-us/products/felicie-pochette-monogram-empreinte-nvprod4560031v/M82363"}}
-{"id": "dior-lady-medium", "patch": {"spec": {"소재": "까나주 스티치 램스킨", "크기": "24 x 20 x 11cm(공식 표기, 버전마다 약간 달라요)", "디테일": "D.I.O.R. 참 장식"}, "src": "https://www.dior.com/en_us/fashion/products/M0565ONGE_M900"}}
+{"id": "dior-lady-medium", "patch": {"spec": {"소재": "까나쥬 스티치 램스킨", "크기": "24 x 20 x 11cm(공식 표기, 버전마다 약간 달라요)", "디테일": "D.I.O.R. 참 장식"}, "src": "https://www.dior.com/en_us/fashion/products/M0565ONGE_M900"}}
 {"id": "dior-book-tote-medium", "patch": {"src": "https://www.pursebop.com/6-must-have-bags-from-jonathan-andersons-dior/"}}
 {"id": "dior-saddle", "patch": {"y": 1999, "pt": "monogram", "src": "https://www.dior.com/en_us/products/couture-M0446CTZQ_M928_TU-dior-oblique-saddle-bag"}}
 {"id": "dior-bar-jacket", "patch": {"y": 1947, "mt": ["wool", "silk"], "spec": {"소재": "울 77%, 실크 23%", "안감": "실크 100%", "핏": "잘록한 허리, 페플럼"}, "src": "https://www.dior.com/en_us/fashion/products/841V01A1166_X9000"}}

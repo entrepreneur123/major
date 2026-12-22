@@ -1,0 +1,86 @@
+/* MAISON NOTE on wide screens (from 960px): the website, and tablets lying on their side.
+   The menu moves to the top, lists show four in a row, an item page has two halves, banners stand beside the page. */
+:root { --maxw: 1160px; --nav-h: 0px; --top-h: 64px; --gutter: 24px; }
+
+.sitebar { display: block; position: sticky; top: 0; z-index: 45; background: #fff; border-bottom: 1px solid var(--line); }
+.sb { display: flex; align-items: center; gap: 40px; max-width: var(--maxw); height: 64px; margin: 0 auto; padding: 0 var(--gutter); }
+.sb-m { flex: none; line-height: 0; }
+.sb-m .wm-img { height: 18px; width: auto; display: block; }
+.sb a:not(.sb-m), .sb button { position: relative; display: inline-flex; align-items: center; min-height: 44px; font-size: 14.5px; white-space: nowrap; color: var(--ink-2); }
+.sb-n { display: flex; align-items: center; gap: 24px; flex: 1; }
+.sb-n i { width: 1px; height: 14px; background: var(--line-2); }
+.sb-n a.on { color: var(--ink); font-weight: 600; }
+.sb-n a.on::after { content: ''; position: absolute; left: 0; right: 0; bottom: 5px; height: 1px; background: var(--gold); }
+.sb-r { display: flex; gap: 20px; }
+.sb button { color: var(--ink-3); min-width: 32px; justify-content: center; }
+.sb a:hover, .sb button:hover { color: var(--ink); }
+
+.tabbar, .hnav, .topbar.home, .topbar .r > a { display: none; }
+.topbar { position: static; height: 60px; padding: 0 14px 0 calc(var(--gutter) - 12px); grid-template-columns: 44px minmax(0, 1fr) auto; }
+.topbar .title { text-align: left; font-size: 15px; }
+.topbar:not(:has([data-act])) { grid-template-columns: 0 minmax(0, 1fr) auto; padding-left: var(--gutter); }
+.topbar .l:empty { width: 0; }
+.view { padding-bottom: 40px; }
+.app { min-height: calc(100vh - 65px); }
+a:hover .name, .pw:hover b, .tcard:hover b, .lines a:hover { text-decoration: underline; text-decoration-color: var(--line-2); text-decoration-thickness: 1px; text-underline-offset: 5px; }
+
+/* lists */
+.grid { grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 48px; }
+.grid > .card .info, .grid > .card:nth-child(odd) .info { padding-left: 14px; }
+.rail { grid-auto-columns: 21%; }
+.rail.big { grid-auto-columns: 30%; }
+.wall, .wall.sm { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.blist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 72px; }
+.hots, .tgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 48px; }
+.tgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
+.news { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 56px; }
+.lines { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 56px; }
+.morelist { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.pmap { max-width: 860px; }
+.section { padding-top: 96px; }
+.rp, .ghead p, .bhead .ln, .doc, .folds, .cnote, .editor, .terms, .steps, .ticks { max-width: 720px; }
+.cbrowse { grid-template-columns: 190px minmax(0, 1fr); }
+.cpane { padding-left: 48px; }
+.vcols { flex-wrap: wrap; overflow: visible; row-gap: 40px; }
+
+/* home cover: picture, vertical title, the theme in words at the foot */
+.cover { grid-template-columns: 460px 130px minmax(0, 1fr); align-items: end; padding: 28px var(--gutter) 0; }
+.cover-t { align-self: start; font-size: min(calc(var(--cs) * 1.5), calc(460px * 1.4 / var(--n) / 1.2)); }
+.cover-d { grid-column: 3; padding: 0 0 6px 12px; font-size: 18px; }
+.words { padding-top: 64px; }
+
+/* item page: picture left, everything that decides at its right */
+.pdp { display: grid; grid-template-columns: minmax(0, 580px) minmax(0, 1fr); gap: 24px; align-items: start; }
+.pdp-r { position: sticky; top: 84px; }
+.vn { font-size: clamp(13px, calc(522px * 1.24 / var(--n) / 1.14), 18px); }
+.pbar { position: static; transform: none; width: auto; margin-top: 30px; padding: 0 var(--gutter); border-top: 0; }
+.view:has(.pbar) { padding-bottom: 40px; }
+
+/* community */
+.tqs { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; }
+.tday .duel, .tq.one .duel, .tq.one .opts, .tday .opts { max-width: 720px; }
+.pws, .th1, .tprod, .rp1, .rpf { max-width: 760px; }
+.fab { right: max(24px, calc(50vw - var(--maxw) / 2 + 24px)); bottom: 28px; }
+
+/* sheets become a window in the middle */
+.sheet { bottom: auto; top: 50%; max-width: 560px; max-height: min(760px, 88vh); transform: translate(-50%, calc(-50% + 24px)); opacity: 0; transition: transform .28s var(--ease), opacity .2s; }
+.sheet.on { transform: translate(-50%, -50%); opacity: 1; }
+.sheet.full { height: min(760px, 88vh); max-height: min(760px, 88vh); }
+
+/* banners beside the page: one from 1280px, one on each side from 1600px */
+@media (min-width: 1280px) {
+  .ad-side { display: block; position: fixed; z-index: 5; top: 96px; width: 176px; background: #fff; border: 1px solid var(--line-2); }
+  .ad-side > a { display: grid; justify-items: start; padding: 14px; }
+}
+@media (min-width: 1280px) and (max-width: 1599px) {
+  :root { --maxw: min(1160px, calc(100vw - 280px)); }
+  .app { margin-left: max(24px, calc(50vw - var(--maxw) / 2 - 100px)); }
+  .sb { max-width: calc(var(--maxw) + 200px); }
+  .ad-side.l { display: none; }
+  .ad-side.r { left: calc(max(24px, 50vw - var(--maxw) / 2 - 100px) + var(--maxw) + 24px); }
+  .fab { right: calc(100vw - max(24px, 50vw - var(--maxw) / 2 - 100px) - var(--maxw) + 24px); }
+}
+@media (min-width: 1600px) {
+  .ad-side.l { right: calc(50% + var(--maxw) / 2 + 16px); }
+  .ad-side.r { left: calc(50% + var(--maxw) / 2 + 16px); }
+}

@@ -1,10 +1,11 @@
 // App shell: hash router, tab bar, scroll restoration, Android back button, global actions.
 import { icon } from './icons.js';
 import * as store from './store.js';
-import { toast, haptic, nativeReady, sheetOpen, closeSheet, closeAllSheets, setNav, openExternal } from './ui.js';
+import { LANG, NAMES, start as startLang, translate, inLang, noteKorean } from './i18n.js';
+import { openSheet, toast, haptic, nativeReady, sheetOpen, closeSheet, closeAllSheets, setNav, openExternal } from './ui.js';
 import { loadDetails, detailsReady } from './data.js';
 import { weekOf, warmSearch } from './engine.js';
-import { growGrids, wishLink } from './comp.js';
+import { growGrids, wishLink, WORDMARK, HOME_TABS } from './comp.js';
 import home from './views/home.js';
 import category from './views/category.js';
 import type from './views/type.js';
@@ -15,6 +16,7 @@ import shop from './views/shop.js';
 import product from './views/product.js';
 import brands from './views/brands.js';
 import brand from './views/brand.js';
+import brandStory from './views/brandstory.js';
 import theme from './views/theme.js';
 import indexView from './views/index.js';
 import wish from './views/wish.js';
@@ -22,6 +24,8 @@ import my from './views/my.js';
 import search from './views/search.js';
 import info from './views/info.js';
 import known from './views/known.js';
+import price from './views/price.js';
+import talk, { thread } from './views/talk.js';
 import compare from './views/compare.js';
 import { mountSideAds, openPopup, popupDue } from './ads.js';
 import notFound from './views/notfound.js';
@@ -33,16 +37,20 @@ const ROUTES = [
   [/^\/shop$/, 'cat', shop],
   [/^\/type\/([a-z0-9]+)$/, 'cat', type],
   [/^\/g\/(age|mood|occasion|pattern|material)\/([a-z0-9]+)$/, 'cat', guide],
-  [/^\/trend$/, 'trend', trends],
-  [/^\/trend\/([a-z0-9-]+)$/, 'trend', trend],
+  [/^\/trend$/, 'home', trends],
+  [/^\/trend\/([a-z0-9-]+)$/, 'home', trend],
+  [/^\/price$/, 'home', price],
+  [/^\/talk$/, 'talk', talk],
+  [/^\/talk\/([a-z0-9-]+)$/, 'talk', thread],
   [/^\/known$/, 'brands', known],
   [/^\/compare$/, null, compare],
-  [/^\/themes$/, null, themes],
+  [/^\/themes$/, 'home', themes],
   [/^\/terms$/, null, terms],
   [/^\/howto\/([a-z0-9-]+)$/, null, howto],
   [/^\/p\/([a-z0-9-]+)$/, null, product],
   [/^\/brands$/, 'brands', brands],
   [/^\/b\/([a-z0-9-]+)$/, 'brands', brand],
+  [/^\/b\/([a-z0-9-]+)\/about$/, 'brands', brandStory],
   [/^\/t\/([a-z0-9-]+)$/, null, theme],
   [/^\/index$/, null, indexView],
   [/^\/wish$/, null, wish],
@@ -50,10 +58,11 @@ const ROUTES = [
   [/^\/search$/, null, search],
   [/^\/info\/([a-z-]+)$/, null, info],
 ];
-const TABS = [['home', '홈', '#/'], ['cat', '카테고리', '#/cat'], ['trend', '트렌드', '#/trend'], ['brands', '브랜드', '#/brands'], ['my', '마이', '#/my']];
+const TABS = [['home', '홈', '#/'], ['cat', '카테고리', '#/cat'], ['brands', '브랜드', '#/brands'], ['talk', '커뮤니티', '#/talk'], ['my', '마이', '#/my']];
 
 const viewEl = document.getElementById('view');
 const tabEl = document.getElementById('tabbar');
+const siteEl = document.getElementById('sitebar'); // the menu of the website: wide screens only
 const topBtn = document.getElementById('totop');
 topBtn.innerHTML = icon('up');
 let tab = 'home';
@@ -76,11 +85,15 @@ const weekKey = () => { const w = weekOf(new Date()); return `${w.y}-${w.w}`; };
 
 function renderTabs() {
   tabEl.innerHTML = TABS.map(([id, labelText, href]) => `<a class="tab ${tab === id ? 'on' : ''}" href="${href}" data-tab="${id}" ${tab === id ? 'aria-current="page"' : ''}>${labelText}</a>`).join('');
+  const path = parseHash().path;
+  const cell = ([id, l, href], on) => `<a href="${href}" data-tab="${id}" class="${on ? 'on' : ''}"${on ? ' aria-current="page"' : ''}>${l}</a>`;
+  siteEl.innerHTML = `<div class="sb"><a class="sb-m" href="#/" data-tab="home" aria-label="MAISON NOTE 홈">${WORDMARK}</a>
+    <nav class="sb-n" aria-label="주 메뉴">${HOME_TABS.map((t) => cell(t, t[0] === 'home' ? path === '/' : path.startsWith(`/${t[0].replace('themes', 'theme')}`))).join('')}<i></i>${TABS.slice(1, 4).map((t) => cell(t, tab === t[0])).join('')}</nav>
+    <div class="sb-r"><a href="#/search">검색</a>${wishLink()}<a href="#/my" data-tab="my">마이</a><button data-lang aria-label="언어 선택">${LANG.toUpperCase()}</button></div></div>`;
 }
 /** Wish count in the top bar of the current screen. */
 function renderWishCount() {
-  const el = viewEl.querySelector('[data-wishlink]');
-  if (el) el.outerHTML = wishLink();
+  document.querySelectorAll('[data-wishlink]').forEach((el) => { el.outerHTML = wishLink(); });
 }
 
 function go(hash, { replace = false } = {}) {
@@ -114,7 +127,8 @@ function render() {
   let out;
   try { out = view(ctx); } catch (e) { console.error(e); out = notFound(ctx); }
   viewEl.innerHTML = `<div class="view">${out.html}</div>`;
-  document.title = out.title ? `${out.title} · MAISON NOTE` : 'MAISON NOTE';
+  translate(viewEl); noteKorean(viewEl.firstElementChild);
+  document.title = out.title ? `${inLang(out.title)} · MAISON NOTE` : 'MAISON NOTE';
   try { cleanup = out.mount ? out.mount(viewEl.firstElementChild, ctx) || null : null; } catch (e) { console.error(e); }
   // The chosen word of a sideways row must be on screen, wherever it stands in the row.
   viewEl.querySelectorAll('.subtabs, .chips, .seg').forEach((row) => {
@@ -175,6 +189,7 @@ document.addEventListener('click', (e) => {
     else toast('위시리스트에서 뺐어요', { t: '되돌리기', fn: () => { if (store.toggleWish(id) === true) { markWish(id, true); haptic('success'); } } });
     return;
   }
+  if (e.target.closest('[data-lang]')) { langSheet(); return; }
   if (e.target.closest('[data-act="back"]')) { e.preventDefault(); goBack(); return; }
   const ext = e.target.closest('a[data-ext]');
   if (ext) { e.preventDefault(); openExternal(ext.getAttribute('href')); return; } // credits, licences
@@ -197,6 +212,17 @@ document.addEventListener('click', (e) => {
     }
   }
 });
+
+/** Another language needs its dictionary from the first line on, so the app starts again. */
+function langSheet() {
+  const s = openSheet({ title: '언어', body: `<div class="langs">${Object.entries(NAMES).map(([k, l]) => `<button data-code="${k}" lang="${k}" translate="no" class="${k === LANG ? 'on' : ''}"${k === LANG ? ' aria-current="true"' : ''}>${l}</button>`).join('')}</div>` });
+  s.sheet.querySelector('.langs').addEventListener('click', (e) => { // removed with the sheet
+    const b = e.target.closest('[data-code]'); if (!b) return;
+    if (b.dataset.code === LANG) { closeSheet(s); return; }
+    if (!store.setLang(b.dataset.code)) { toast('저장하지 못했어요. 기기 저장 공간을 확인해 주세요.'); return; }
+    location.reload();
+  });
+}
 
 store.subscribe(renderWishCount);
 
@@ -236,9 +262,12 @@ window.__onAndroidResume = () => {
 // ---- start ---------------------------------------------------------------------------------------------
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 if (!location.hash || location.hash === '#') history.replaceState(null, '', '#/');
-render();
-// The long texts are read once the first screen is on the display (see data.js).
-requestAnimationFrame(() => setTimeout(() => loadDetails().then(() => setTimeout(warmSearch, 1500)).catch(console.error), 60));
-mountSideAds();
-nativeReady();
+function boot() {
+  render();
+  // The long texts are read once the first screen is on the display (see data.js).
+  requestAnimationFrame(() => setTimeout(() => loadDetails().then(() => setTimeout(warmSearch, 1500)).catch(console.error), 60));
+  mountSideAds();
+  nativeReady();
+}
+startLang().catch((e) => console.error(e)).then(boot); // without the dictionary the app stays in Korean
 window.addEventListener('error', (e) => { console.error(e.error || e.message); });

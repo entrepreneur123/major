@@ -3,7 +3,7 @@
 {"id":"hermes-evelyne-16","patch":{"pSrc":"언론 보도(뉴시스, 2026년 1월 5일, 에블린 인상 후) 기준","src":"https://www.hermes.cn/cn/en/product/evelyne-16-amazone-bag-H085945CKBT","spec":{"소재":"토리옹 클레망스 가죽","스트랩":"캔버스 숄더 스트랩","디테일":"펀칭 모티프"}}}
 {"id":"lv-speedy-25","patch":{"src":"https://eu.louisvuitton.com/eng-e1/products/speedy-bandouliere-25-monogram-008774/M41113","spec":{"소재":"모노그램 캔버스","스트랩":"탈착식 숄더 스트랩","크기":"25 x 19 x 15cm"}}}
 {"id":"lv-keepall-50","patch":{"src":"https://us.louisvuitton.com/eng-us/products/keepall-bandouliere-50-monogram-canvas-000695/M41416","spec":{"소재":"모노그램 캔버스","형태":"손잡이와 숄더 스트랩이 있는 더플백"}}}
-{"id":"dior-lady-medium","patch":{"src":"https://www.dior.com/en_au/fashion/products/M0565ONGE_M900","mt":["lambskin"],"spec":{"소재":"까나주 스티치 램스킨","크기":"약 24 x 20 x 11cm(버전마다 조금 달라요)","디테일":"D.I.O.R. 참 장식","스트랩":"탈착식 가죽 스트랩"}}}
+{"id":"dior-lady-medium","patch":{"src":"https://www.dior.com/en_au/fashion/products/M0565ONGE_M900","mt":["lambskin"],"spec":{"소재":"까나쥬 스티치 램스킨","크기":"약 24 x 20 x 11cm(버전마다 조금 달라요)","디테일":"D.I.O.R. 참 장식","스트랩":"탈착식 가죽 스트랩"}}}
 {"id":"dior-book-tote-medium","patch":{"src":"https://www.purseblog.com/collab/dior-classics/"}}
 {"id":"dior-saddle","patch":{"src":"https://en.wikipedia.org/wiki/Dior_Saddle_bag","pt":"monogram"}}
 {"id":"dior-bar-jacket","patch":{"src":"https://www.dior.com/en_us/fashion/products/841V03A1166_X9000","n":"30 Montaigne Bar Jacket","k":"30 몽테뉴 바 재킷","al":["바 재킷","디올 바 재킷"],"mt":["wool","silk"],"spec":{"소재":"울 77%, 실크 23%","안감":"실크 100%","핏":"잘록한 허리, 페플럼","여밈":"더블 브레스티드"}}}

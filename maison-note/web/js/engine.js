@@ -41,7 +41,7 @@ export const DIMS = [
   { k: 'pt', label: '패턴', opts: TAX.pattern },
   { k: 'se', label: '시즌', opts: TAX.season },
   { k: 'de', label: '등장 시기', opts: TAX.decade },
-  { k: 'ti', label: '브랜드 가격대', opts: TAX.tier },
+  { k: 'ti', label: '브랜드 등급', opts: TAX.tier },
   { k: 'co', label: '브랜드 나라', opts: TAX.country },
   { k: 'er', label: '브랜드 시대', opts: TAX.era },
   { k: 'gr', label: '브랜드 소속', opts: TAX.group },
@@ -61,7 +61,7 @@ function valsBase(p) {
   return {
     c: [p.c], s: [p.s], z: one(p.z), g: p.g.includes('U') ? ['W', 'M', 'U'] : p.g, a: p.a, m: p.m, o: p.o,
     pr: one(bandOf(p)?.id), br: [p.b], lv: [p.lv], lg: [p.lg], cl: p.cl || [], mt: p.mt || [], pt: one(p.pt), se: [p.se],
-    de: one(decadeOf(p)), ti: one(b?.tier), co: one(b?.co), er: one(b && eraOf(b)), gr: one(b?.gr),
+    de: one(decadeOf(p)), ti: one(b && levelOf(b)), co: one(b?.co), er: one(b && eraOf(b)), gr: one(b?.gr),
     ph: [...(hasPhoto(p) ? ['photo'] : []), ...(p.pAt ? ['price'] : [])],
     gd: GRADE.has(p.id) ? [GRADE.get(p.id).id] : [],
     get tr() { const list = trendsOf(p, this); Object.defineProperty(this, 'tr', { value: list }); return list; },
@@ -207,8 +207,8 @@ export function sortProducts(list, sort, ctx = {}) {
     default: return a.map((p) => ({ p, s: editorScore(p) })).sort((x, y) => y.s - x.s || x.p.p - y.p.p).map((x) => x.p);
   }
 }
-/** Default order: the editor score, with a small lift for items that have a photo. */
-export const editorScore = (p) => p.es + (hasPhoto(p) ? 5 : 0);
+/** Default order: items with a photo first, each group by its editor score. */
+export const editorScore = (p) => p.es + (hasPhoto(p) ? 100 : 0);
 
 /**
  * A varied pick for rails: best first, but at most `perBrand` per brand and `perCat` per
@@ -232,8 +232,8 @@ export const FAME = new Map();
 for (const b of BRANDS) for (const x of b.sig || []) { if (!FAME.has(x.s)) FAME.set(x.s, []); FAME.get(x.s).push({ b, t: x.t, d: x.d }); }
 /**
  * What each brand is best at, strongest first: brand id -> [{ c, items: [{ s, t, d }] }].
- * The order of a brand's record (`sig`) is its order of fame, so the first entry is the headline
- * ("샤넬은 가방").
+ * The order of a brand's record (`sig`) is its order of fame, so the first entry is the word
+ * written beside the brand in lists ("샤넬 가방").
  */
 export const STRONG = new Map(BRANDS.map((b) => {
   const m = new Map();
@@ -245,6 +245,45 @@ const OF_BRAND = new Map(); // brand id -> its items, best first (built once)
 for (const p of PRODUCTS) { const l = OF_BRAND.get(p.b); if (l) l.push(p); else OF_BRAND.set(p.b, [p]); }
 for (const l of OF_BRAND.values()) l.sort((x, y) => editorScore(y) - editorScore(x));
 export const itemsOf = (bid, sid) => { const l = OF_BRAND.get(bid) || []; return sid ? l.filter((p) => p.s === sid) : l.slice(); };
+
+// ------------------------------------------------------------------ brand level
+/**
+ * Where a brand's prices sit in its own field: the median position (0..1, see gradeOf) of its items in its strongest
+ * category, or of all its items when it has fewer than three priced ones there. { at, c: category or '', n } or null.
+ */
+const POS = new Map();
+export function priceSpot(b) {
+  if (!POS.has(b.id)) {
+    const all = itemsOf(b.id).filter((p) => GRADE.has(p.id)); const c = STRONG.get(b.id)?.[0]?.c || '';
+    const own = all.filter((p) => p.c === c); const l = own.length >= 3 ? own : all.length >= 3 ? all : [];
+    const v = l.map((p) => GRADE.get(p.id).at).sort((x, y) => x - y); const h = v.length >> 1;
+    POS.set(b.id, v.length ? { at: v.length % 2 ? v[h] : (v[h - 1] + v[h]) / 2, c: l === own ? c : '', n: v.length } : null);
+  }
+  return POS.get(b.id);
+}
+/**
+ * What the brands ask for one kind of thing: per brand the lowest, the middle and the highest price of its items here.
+ * by: 'c' (category) or 's' (type). Dearest first; only brands with at least `min` priced items.
+ */
+export function priceMap(by, id, min = 3) {
+  const m = new Map();
+  for (const p of PRODUCTS) if (!p.np && p[by] === id) { if (!m.has(p.b)) m.set(p.b, []); m.get(p.b).push(p); }
+  return [...m].filter(([, l]) => l.length >= min).map(([b, l]) => {
+    const v = l.map((p) => p.p).sort((x, y) => x - y); const h = v.length >> 1;
+    return { b: BRAND.get(b), lo: v[0], hi: v[v.length - 1], mid: v.length % 2 ? v[h] : Math.round((v[h - 1] + v[h]) / 2), n: v.length, checked: l.filter((p) => p.pAt).length };
+  }).sort((x, y) => y.mid - x.mid || y.hi - x.hi);
+}
+
+/** Level of a brand (TAX.tier id): its record's level, moved one step when its own prices clearly say so. */
+export function levelOf(b) {
+  const x = priceSpot(b);
+  if (!x || b.tier === 'top') return b.tier;
+  if (x.at >= 0.55) return b.tier === 'core' ? 'high' : 'core';
+  return b.tier === 'core' && x.at < 0.15 ? 'access' : b.tier;
+}
+/** Brands of one level, those with the most items here first. */
+export const brandsOf = (lv, list = BRANDS) => list.filter((b) => levelOf(b) === lv).sort((x, y) => itemsOf(y.id).length - itemsOf(x.id).length || x.n.localeCompare(y.n, 'en'));
+
 const wordsOf = (t) => String(t).split(/[\s·,()/-]+/).map(norm).filter(Boolean);
 const nameWords = (p) => wordsOf([p.k, p.n, ...(p.al || [])].join(' '));
 let wordBrands = null; // word of an item name -> the brands that use it
@@ -477,7 +516,11 @@ function repaired(toks) {
 }
 
 /** Brands, items and guide screens for a query. `fix` is the query that was used instead, when the typed one found nothing. */
-export function search(q, limit = Infinity) {
+/** What a word of another language means in ours (set by i18n.js). */
+let toOurs = (q) => q;
+export const setQueryMap = (f) => { toOurs = f; };
+export function search(text, limit = Infinity) {
+  const q = toOurs(text);
   const r = find(tokens(q), limit);
   if (r.products.length || r.brands.length || !String(q).trim()) return r;
   const toks = repaired(tokens(q));
@@ -496,6 +539,6 @@ function find(toks, limit) {
     return ok ? { b, s: toks.some((t) => norm(b.n) === t || norm(b.k) === t) ? 2 : 1 } : null;
   }).filter(Boolean).sort((x, y) => y.s - x.s || collEn.compare(x.b.n, y.b.n)).map((x) => x.b);
   const products = PRODUCTS.map((p) => ({ p, s: textScore(p, toks) })).filter((x) => x.s > 0)
-    .sort((x, y) => y.s - x.s || y.p.es - x.p.es).slice(0, limit).map((x) => x.p);
+    .sort((x, y) => y.s - x.s || editorScore(y.p) - editorScore(x.p)).slice(0, limit).map((x) => x.p);
   return { brands, products, hubs: hubsFor(toks) };
 }

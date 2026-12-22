@@ -50,7 +50,7 @@ function pane(v) {
       + block('레벨', TAX.level.map((o) => row(`#/shop?lv=${o.id}`, o.label, n(C.lv, o.id))).join('')) + block('시즌', TAX.season.map((o) => row(`#/shop?se=${o.id}`, o.label, n(C.se, o.id))).join(''));
     case 'decade': return block('처음 나온 시기', TAX.decade.filter((o) => n(C.de, o.id)).map((o) => row(`${shopLink({ de: [o.id], sort: 'year' })}`, o.label, n(C.de, o.id))).join(''))
       + '<p class="cnote">출처에서 등장 연도를 확인한 상품만 세었어요.</p>';
-    default: return block('브랜드 가격대', TAX.tier.map((o) => row(`#/brands?ti=${o.id}`, o.label, n(C.ti, o.id))).join(''))
+    default: return block('브랜드 등급', TAX.tier.map((o) => row(`#/brands?ti=${o.id}`, o.label, n(C.ti, o.id))).join(''))
       + block('나라', TAX.country.filter((o) => n(C.co, o.id)).map((o) => row(`#/brands?co=${o.id}`, o.label, n(C.co, o.id))).join(''))
       + block('소속 그룹', TAX.group.filter((o) => n(C.gr, o.id)).map((o) => row(`#/brands?gr=${o.id}`, o.label, n(C.gr, o.id))).join(''))
       + block('시대', TAX.era.map((o) => row(`#/brands?er=${o.id}`, o.label, n(C.er, o.id))).join(''));

@@ -1,8 +1,7 @@
-// "What is each brand best at?": brands grouped by their strongest category, then by garment type.
+// Brands by field: which houses are known for bags, for watches and so on, the most prominent first.
 import { BRANDS, TAX, hasPhoto } from '../data.js';
 import { STRONG, CAT, itemsOf, sigItem } from '../engine.js';
 import { topbar, searchBtn, footer, bMark, pImg } from '../comp.js';
-import { topic } from '../grade.js';
 import { esc, haptic } from '../ui.js';
 
 /** How prominent a brand is in a category: the mean editor score of its three best items there. */
@@ -24,7 +23,7 @@ export default function known(ctx) {
   const tabs = () => `<div class="seg" role="tablist" aria-label="분야">${cats.map((c) => `<button role="tab" data-kc="${c.id}" class="${cat === c.id ? 'on' : ''}" aria-selected="${cat === c.id}">${esc(c.label)}</button>`).join('')}</div>`;
   const row = ({ b, s }) => {
     const it = s.items.slice(0, 3).map((x) => sigItem(b.id, x)).find((p) => p && hasPhoto(p));
-    return `<a href="#/b/${b.id}"><div class="fm">${bMark(b, 'list')}</div><div class="fx"><p>${esc(s.items.slice(0, 3).map((x) => x.t).join(', '))}</p></div>${it ? pImg(it, 'th', { sizes: '64px' }) : ''}</a>`;
+    return `<a href="#/b/${b.id}"><div class="fm">${bMark(b, 'list')}<span class="r">${esc(b.k)} <em>${esc(CAT.get(cat).label)}</em></span></div><div class="fx"><p>${esc(s.items.slice(0, 3).map((x) => x.t).join(', '))}</p></div>${it ? pImg(it, 'th', { sizes: '64px' }) : ''}</a>`;
   };
   const body = () => {
     const l = CAT.get(cat).label;
@@ -34,9 +33,7 @@ export default function known(ctx) {
       ${more.length ? `<section class="section"><div class="sec-head"><h2 class="h2">${esc(l)}도 잘하는 브랜드</h2></div><div class="chips wrap">${more.map(({ b }) => `<a class="chip" href="#/b/${b.id}?c=${cat}">${esc(b.k)}</a>`).join('')}</div></section>` : ''}
       <section class="section"><a class="btn ghost block" href="#/cat?v=${cat}">${esc(l)} 종류별로 보기</a></section>`;
   };
-  const ex = BRANDS.find((b) => b.id === 'chanel') || BRANDS[0];
-  const html = `${topbar({ back: true, title: '브랜드 주특기', right: searchBtn() })}
-    <header class="ghead"><h2 class="h1">${esc(ex.k)}${topic(ex.k)} ${esc(CAT.get(STRONG.get(ex.id)?.[0]?.c)?.label || '')},<br>다른 브랜드는?</h2></header>
+  const html = `${topbar({ back: true, title: '분야별 브랜드', right: searchBtn() })}
     <div data-tabs>${cats.length ? tabs() : ''}</div><div data-res>${cats.length ? body() : ''}</div><p class="cnote pad" style="padding-top:28px">판매 순위가 아니라 메종 노트가 정리한 내용이에요.</p>${footer()}`;
   const mount = (root) => {
     const onClick = (e) => {
@@ -49,5 +46,5 @@ export default function known(ctx) {
     root.addEventListener('click', onClick);
     return () => root.removeEventListener('click', onClick);
   };
-  return { html, mount, title: '브랜드 주특기' };
+  return { html, mount, title: '분야별 브랜드' };
 }

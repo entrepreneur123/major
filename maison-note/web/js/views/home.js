@@ -1,17 +1,14 @@
-// Home: a cover for this week's theme, the categories as large words, what each house does best, the items
-// the press is talking about, age bands, moods, trends and houses. Everything else is one quiet list at the end.
+// Home: a cover for this week's theme, the categories, the houses by level, the items the press is talking about,
+// age bands, moods and trends. Everything else is one quiet list at the end.
 import { TAX, LISTED_CATS, PRODUCTS, BRANDS } from '../data.js';
-import { themeOfWeek, themeProducts, weekOf, PROD, BRAND, showcase, label } from '../engine.js';
+import { themeOfWeek, themeProducts, weekOf, PROD, BRAND, showcase, label, brandsOf } from '../engine.js';
 import { TREND, GUIDES } from '../editorial.js';
-import { topbar, searchBtn, secHead, rail, pImg, heroPicks, footer, bMark, vert, cover } from '../comp.js';
-import { topic } from '../grade.js';
-import { LOGOS } from '../media.js';
-import { bestAt } from './known.js';
+import { topbar, searchBtn, secHead, rail, pImg, heroPicks, footer, bMark, vert, cover, faceOf, brandRow, homeNav } from '../comp.js';
 import { adBanner } from '../ads.js';
 import { esc, haptic } from '../ui.js';
 
 // Remembered while the app is open, so going back to the home screen keeps the chosen tab.
-const pick = { age: '30e', gender: '' };
+const pick = { age: '30e', gender: '', lv: 'top' };
 const AGE = { '20e': ['20', '초반'], '20l': ['20', '후반'], '30e': ['30', '초반'], '30l': ['30', '후반'], 40: ['40', '대'], 50: ['50', '대'], 60: ['60', '이상'] };
 
 export default function home() {
@@ -19,28 +16,28 @@ export default function home() {
   const seed = `${weekOf(now).y}-${weekOf(now).w}`;
   const t = themeOfWeek(now);
   const front = heroPicks(themeProducts(t), 1)[0];
-  const nMood = new Map(); const nBrand = new Map();
-  for (const p of PRODUCTS) { nBrand.set(p.b, (nBrand.get(p.b) || 0) + 1); for (const m of p.m) nMood.set(m, (nMood.get(m) || 0) + 1); }
+  const nMood = new Map();
+  for (const p of PRODUCTS) for (const m of p.m) nMood.set(m, (nMood.get(m) || 0) + 1);
 
   const agePane = () => {
     const list = PRODUCTS.filter((p) => p.a.includes(pick.age) && (!pick.gender || p.g.includes(pick.gender) || p.g.includes('U')));
     return rail(showcase(list, 10, { perBrand: 1, perCat: 3, seed: `${seed}${pick.age}` }));
   };
-  const strong = LISTED_CATS.map((c) => ({ c, b: bestAt(c.id)[0]?.b })).filter((x) => x.b);
+  const lvPane = () => brandsOf(pick.lv).slice(0, 8).map(brandRow).join('');
   const hot = TREND.hot.map((h) => ({ h, p: h.pid && PROD.get(h.pid) })).filter((x) => x.p).slice(0, 8);
   const moods = TAX.mood.map((m) => ({ m, n: nMood.get(m.id) || 0 })).filter((x) => x.n).sort((x, y) => y.n - x.n).slice(0, 14);
-  const wall = BRANDS.filter((b) => LOGOS[b.id]).map((b) => ({ b, n: nBrand.get(b.id) || 0 })).sort((x, y) => y.n - x.n).slice(0, 12);
-  const more = [['종류별 대표 브랜드', '#/cat?v=clothing'], ['예산', '#/cat?v=price'], ['상황', '#/cat?v=occasion'], ['테마', '#/themes'], ['이번 주 인덱스', '#/index'], ['상품 비교', '#/compare'],
+  const more = [['분야별 브랜드', '#/known'], ['예산', '#/cat?v=price'], ['상황', '#/cat?v=occasion'], ['테마', '#/themes'], ['이번 주 인덱스', '#/index'], ['상품 비교', '#/compare'],
     ...(GUIDES.firsts?.[0] ? [['처음이라면', `#/howto/${GUIDES.firsts[0].id}`]] : []), ['용어 사전', '#/terms']];
 
   const html = `
-${topbar({ home: true, right: searchBtn() })}
-${cover(front, t.ko, { href: `#/t/${t.id}`, aria: `이번 주 테마, ${t.ko}`, after: `<span class="cover-d"><small>이번 주 테마</small>${esc(t.desc)}</span>` })}
+${topbar({ home: true, right: searchBtn() })}${homeNav('home')}
+${cover(front, t.ko, { face: faceOf(t.id), href: `#/t/${t.id}`, aria: `이번 주 테마, ${t.ko}`, after: `<span class="cover-d"><small>이번 주 테마</small>${esc(t.desc)}</span>` })}
 
 <nav class="words" aria-label="카테고리">${LISTED_CATS.map((c) => `<a href="#/cat?v=${c.id}">${esc(c.label)}</a>`).join('')}</nav>
 
-<section class="section">${secHead('브랜드 주특기', { more: '#/known' })}
-  <div class="ks">${strong.map(({ c, b }) => `<a href="#/b/${b.id}" aria-label="${esc(b.k)}${topic(b.k)} ${esc(c.label)}"><span>${bMark(b, 'word')}</span><b>${esc(c.label)}</b></a>`).join('')}</div>
+<section class="section flush"><div class="pad">${secHead('브랜드', { more: '#/brands', moreLabel: `${BRANDS.length}개 전체` })}</div>
+  <div class="seg hlv" role="group" aria-label="브랜드 등급">${TAX.tier.map((x) => `<button data-hl="${x.id}" class="${pick.lv === x.id ? 'on' : ''}" aria-pressed="${pick.lv === x.id}">${esc(x.label)}</button>`).join('')}</div>
+  <div class="blist" data-hlp>${lvPane()}</div>
 </section>
 
 ${hot.length ? `<section class="section flush"><div class="pad">${secHead('지금 화제', { more: '#/trend?v=hot' })}</div>
@@ -53,7 +50,7 @@ ${hot.length ? `<section class="section flush"><div class="pad">${secHead('지�
 </section>
 
 <section class="section flush"><div class="pad">${secHead('무드', { more: '#/cat?v=mood' })}</div>
-  <div class="vcols">${moods.map(({ m }) => `<a href="#/g/mood/${m.id}">${vert(m.label)}</a>`).join('')}</div>
+  <div class="vcols">${moods.map(({ m }) => `<a class="${faceOf(m.id)}" href="#/g/mood/${m.id}">${vert(m.label)}</a>`).join('')}</div>
 </section>
 
 ${TREND.trends.length ? `<section class="section">${secHead('트렌드', { more: '#/trend' })}
@@ -61,16 +58,14 @@ ${TREND.trends.length ? `<section class="section">${secHead('트렌드', { more:
 
 ${adBanner('home')}
 
-<section class="section">${secHead('브랜드', { more: '#/brands', moreLabel: `${BRANDS.length}개 전체` })}
-  <div class="wall">${wall.map(({ b }) => `<a href="#/b/${b.id}" aria-label="${esc(b.n)}">${bMark(b, 'wall')}</a>`).join('')}</div>
-</section>
-
 <nav class="morelist" aria-label="더 찾아보기">${more.map(([l, h]) => `<a href="${h}">${esc(l)}</a>`).join('')}</nav>
 ${footer()}`;
 
   const mount = (root) => {
     const mark = (attr, val) => root.querySelectorAll(`[${attr}]`).forEach((x) => { const on = x.getAttribute(attr) === val; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); });
     const onClick = (e) => {
+      const lv = e.target.closest('[data-hl]');
+      if (lv) { pick.lv = lv.dataset.hl; mark('data-hl', pick.lv); root.querySelector('[data-hlp]').innerHTML = lvPane(); haptic('tick'); return; }
       const a = e.target.closest('[data-age]'); const g = e.target.closest('[data-ag]');
       if (a) {
         pick.age = a.dataset.age; mark('data-age', pick.age);

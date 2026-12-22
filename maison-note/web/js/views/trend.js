@@ -2,7 +2,7 @@
 // Nothing here is our own popularity claim: hot items, reports and news all cite their source.
 import { TREND } from '../editorial.js';
 import { PROD, BRAND, SUB, filterProducts, filterFrom, sortProducts, showcase, label, serializeFilter } from '../engine.js';
-import { topbar, searchBtn, secHead, gridTop, footer, empty, bMark, pImg, heroPicks, letterTile } from '../comp.js';
+import { topbar, searchBtn, secHead, gridTop, footer, empty, bMark, pImg, heroPicks, letterTile, homeNav } from '../comp.js';
 import { hasPhoto, TAX } from '../data.js';
 import { esc, haptic } from '../ui.js';
 import notFound from './notfound.js';
@@ -49,7 +49,7 @@ export function trends(ctx) {
     return `<a class="tcard" href="#/trend/${t.id}">${pics.length ? `<div class="tp n${pics.length}">${pics.map((p) => pImg(p, '', { sizes: '30vw' })).join('')}</div>` : ''}<div class="tx"><b>${esc(t.k)}</b><p>${esc(t.d)}</p></div></a>`; }).join('')}</div>`;
   };
   const tabs = () => `<div class="seg" role="tablist" aria-label="트렌드">${TABS.filter(([id]) => ({ trend: TREND.trends, hot: TREND.hot, news: TREND.news, korea: TREND.korea, report: TREND.reports })[id].length).map(([id, l]) => `<button role="tab" data-tv="${id}" class="${v === id ? 'on' : ''}" aria-selected="${v === id}">${l}</button>`).join('')}</div>`;
-  const html = `${topbar({ title: '트렌드', right: searchBtn() })}<div data-tabs>${tabs()}</div>
+  const html = `${topbar({ home: true, right: searchBtn() })}${homeNav('trend')}<h2 class="sr-only">트렌드</h2><div data-tabs>${tabs()}</div>
 <div data-res>${TREND.trends.length ? body() : empty('트렌드를 준비하고 있어요.')}</div>
 <p class="cnote pad" style="padding-top:28px">${esc(dot(TREND.checked))}에 확인한 기사와 리포트로 정리했어요. 판매량 순위가 아니고, 모든 항목에 출처가 있어요.</p>${footer()}`;
   const mount = (root) => {

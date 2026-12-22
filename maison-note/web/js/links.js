@@ -10,7 +10,7 @@ const SHOPS = {
   'ssense.com': 'SSENSE', 'lookfantastic.com': '룩판타스틱', 'mytheresa.com': '마이테레사', 'harryrosen.com': '해리로젠', 'bluemercury.com': '블루머큐리',
   'parfumdreams.de': 'parfumdreams', 'nordstrom.com': '노드스트롬', 'mecca.com': 'MECCA', 'braun-hamburg.com': '브라운 함부르크', 'cultbeauty.co.uk': '컬트뷰티',
   'zappos.com': '자포스', 'ulta.com': '울타 뷰티', 'modaoperandi.com': '모다 오페란디', 'doverstreetmarket.com': '도버 스트리트 마켓', 'breuninger.com': '브로이닝어', 'net-a-porter.com': '네타포르테',
-  'markenkoffer.de': 'Markenkoffer', 'blueingreensoho.com': '블루 인 그린', 'harrods.com': '해러즈', 'farfetch.com': '파페치', 'gearys.com': '기어리스', 'kurly.com': '컬리',
+  'markenkoffer.de': 'Markenkoffer', 'blueingreensoho.com': '블루 인 그린', 'harrods.com': '해러즈', 'farfetch.com': '파페치', 'gearys.com': '기어리스', 'kurly.com': '컬리', 'ssfshop.com': 'SSF샵',
   'levelshoes.com': '레벨 슈즈', 'lanecrawford.com': '레인 크로퍼드', 'lanecrawford.com.hk': '레인 크로퍼드', 'feuilleshop.com': 'Feuille', 'bloomingdales.com': '블루밍데일스',
   'finnishdesignshop.com': '피니시 디자인 숍', 'watchesofswitzerland.com': '워치스 오브 스위스', 'exquisitetimepieces.com': 'Exquisite Timepieces', 'flannels.com': '플란넬스',
   'fashionclinic.com': '패션 클리닉', '24s.com': '24S', 'shop.simon.com': '사이먼', 'selfridges.com': '셀프리지스', 'thehourglass.com': '더 아워 글라스', 'saksfifthavenue.com': '삭스 피프스 애비뉴',
@@ -23,6 +23,7 @@ const SHOPS = {
 };
 // Pages read to check facts (press, reference works, watch media, auction archives). Not places to buy.
 const READS = {
+  'wkorea.com': '더블유 코리아', 'cosmopolitan.co.kr': '코스모폴리탄 코리아', 'khan.co.kr': '경향신문', 'insight.co.kr': '인사이트',
   'wikipedia.org': '위키백과', 'architonic.com': '아키토닉', 'no-ga.com': 'NO GA', 'fratellowatches.com': '프라텔로', 'watchesbysjx.com': 'SJX 워치스', 'santaeulalia.com': '산타 에우랄리아', 'christies.com.cn': '크리스티', 'ginzaxiaoma.com': '긴자 샤오마', 'monochrome-watches.com': '모노크롬 워치스', 'thejewelleryeditor.com': '더 주얼리 에디터', 'pursebop.com': 'PurseBop', 'purseblog.com': 'PurseBlog', 'watchonista.com': '워치오니스타',
   'gphg.org': '제네바 시계 그랑프리(GPHG)', 'newsis.com': '뉴시스', 'gqkorea.co.kr': 'GQ 코리아', 'lvmh.com': 'LVMH 그룹', 'sothebys.com': '소더비', 'biz.sbs.co.kr': 'SBS Biz', 'whowhatwear.com': 'Who What Wear',
   'marieclaire.co.uk': '마리끌레르 영국', 'marieclaire.com': '마리끌레르', 'manofmany.com': 'Man of Many', 'openers.jp': 'OPENERS', 'vogue.com': '보그', 'vogue.co.kr': '보그 코리아', 'wwd.com': 'WWD', 'fashionunited.com': '패션유나이티드',

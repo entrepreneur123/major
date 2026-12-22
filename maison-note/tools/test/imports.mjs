@@ -2,7 +2,7 @@
 // second instead of in a browser run. Usage: node tools/test/imports.mjs
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../web/js');
-const files = [root, path.join(root, 'views')].flatMap((d) => fs.readdirSync(d).filter((f) => f.endsWith('.js')).map((f) => path.join(d, f)));
+const files = [root, path.join(root, 'views'), path.join(root, 'lang')].flatMap((d) => fs.readdirSync(d).filter((f) => f.endsWith('.js')).map((f) => path.join(d, f)));
 const exportsOf = (src) => new Set([...src.matchAll(/^export\s+(?:async\s+)?(?:const|let|function\*?|class)\s+([\w$]+)/gm)].map((m) => m[1]).concat([...src.matchAll(/^export\s*\{([^}]*)\}/gm)].flatMap((m) => m[1].split(',').map((x) => x.trim().split(/\s+as\s+/).pop()).filter(Boolean)), /^export default/m.test(src) ? ['default'] : []));
 const X = new Map(files.map((f) => [f, exportsOf(fs.readFileSync(f, 'utf8'))]));
 let bad = 0;
@@ -20,8 +20,8 @@ for (const f of files) {
 }
 // A name another module exports, called here without being imported (or declared here), only fails when that line runs.
 const names = new Set([...X.values()].flatMap((x) => [...x]).filter((n) => n !== 'default'));
-const DATA = new Set(['catalog.js', 'details.js', 'editorial.js', 'media.js']);
-for (const f of files.filter((x) => !DATA.has(path.basename(x)))) {
+const DATA = new Set(['en.js', 'ja.js', 'zh.js', 'catalog.js', 'details.js', 'editorial.js', 'media.js']);
+for (const f of files.filter((x) => !DATA.has(path.basename(x)) && path.basename(path.dirname(x)) !== 'lang')) {
   const src = fs.readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\/|(?<=^|[\s;{}])\/\/.*$/gm, '');
   for (const n of new Set([...src.matchAll(/(?<![\w$.'"`-])([A-Za-z_$][\w$]*)\s*\(/g)].map((m) => m[1]))) {
     if (!names.has(n) || new RegExp(`(?:import[^;]*[{,\\s]|const |let |function\\*? |class |[({,]\\s*)${n.replace(/\$/g, '\\$')}(?=\\s*[,}=(:)]|\\s+from)[^(]`).test(src) || new RegExp(`function\\*? ${n}\\(`).test(src)) continue;

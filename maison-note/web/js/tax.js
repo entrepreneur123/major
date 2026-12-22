@@ -97,7 +97,7 @@ export const TAX = {
   level: [
     { id: 'entry', label: '입문', hint: '첫 명품으로 고려하기 좋은' },
     { id: 'steady', label: '스테디', hint: '오래 사랑받는 기본' },
-    { id: 'high', label: '하이엔드', hint: '하우스의 정점' },
+    { id: 'high', label: '상위 라인', hint: '하우스의 정점' },
   ],
   // Model grade: price position among all items of the same category, every brand together (engine.js, gradeOf).
   grade: [
@@ -172,11 +172,13 @@ export const TAX = {
     { id: 'd4', label: '2000년대', min: 2000, max: 2009 }, { id: 'd5', label: '2010년대', min: 2010, max: 2019 },
     { id: 'd6', label: '2020년 이후', min: 2020, max: 9999 },
   ],
-  // Price position of the brand as a whole: MAISON NOTE's own reading, not an official ranking.
+  // Level of the brand by price: MAISON NOTE's own grouping, not an official ranking. A brand's record holds
+  // top, core or access; engine.js levelOf moves it by where its own prices sit in its field.
   tier: [
-    { id: 'top', label: '최상위 가격대', hint: '대표 제품이 1,000만 원 안팎부터' },
-    { id: 'core', label: '럭셔리', hint: '백화점 명품관의 중심 가격대' },
-    { id: 'access', label: '컨템포러리', hint: '100만 원 안팎에서 고를 수 있는' },
+    { id: 'top', label: '하이엔드' },
+    { id: 'high', label: '하이 럭셔리' },
+    { id: 'core', label: '럭셔리' },
+    { id: 'access', label: '프리미엄' },
   ],
   // Who owns the brand today (sourced, checked in December 2026).
   group: [

@@ -7,34 +7,12 @@ const BASE = process.argv[2] || 'http://127.0.0.1:8765/web/index.html';
   const browser = await chromium.launch();
   const errors = []; const PARTS = 2; // the screens are shared out over two pages that run side by side
   const parts = await Promise.all(Array.from({ length: PARTS }, async (_, part) => {
-  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ko-KR' })).newPage();
   page.on('pageerror', (e) => errors.push(`pageerror ${e.message}`));
   await page.goto(BASE); await page.waitForSelector('.view');
   return page.evaluate(async ([part, PARTS]) => {
     const at = (p) => new URL(p, location.href).href;
-    const load = async (p) => import(at(`js/${p}.js`));
-    const [D, E, ED, S] = await Promise.all(['data', 'engine', 'editorial', 'store'].map(load));
-    await D.loadDetails();
-    const V = {};
-    for (const n of ['home', 'category', 'type', 'guide', 'shop', 'product', 'brands', 'brand', 'theme', 'index', 'search', 'wish', 'my', 'info', 'known', 'compare']) V[n] = (await load(`views/${n}`)).default;
-    const [K, SIM] = await Promise.all(['links', 'similar'].map(load)); const T = await load('views/trend'); const L = await load('views/lists');
-    const ids = (a) => a.map((x) => x.id);
-    const KIND = { age: 'age', mood: 'mood', occasion: 'occasion', pattern: 'pattern', material: 'material' };
-    const jobs = [];
-    const add = (h, fn, params = [], qs = '') => jobs.push({ h, fn, params, qs });
-    add('/', V.home); add('/trend', T.trends); add('/themes', L.themes); add('/terms', L.terms); add('/brands', V.brands); add('/brands', V.brands, [], 'w=1'); add('/index', V.index); add('/wish', V.wish); add('/my', V.my); add('/search', V.search);
-    for (const v of ['hot', 'news', 'korea', 'report']) add('/trend', T.trends, [], `v=${v}`);
-    for (const v of [...ids(D.TAX.cat), 'age', 'mood', 'occasion', 'price', 'trend', 'theme', 'color', 'material', 'pattern', 'logo', 'decade', 'house']) add('/cat', V.category, [], `v=${v}`);
-    for (const c of D.TAX.cat) { add('/shop', V.shop, [], `c=${c.id}`); for (const s of c.subs) add(`/type/${s.id}`, V.type, [s.id]); }
-    for (const k of Object.keys(KIND)) for (const x of D.TAX[k]) add(`/g/${k}/${x.id}`, V.guide, [k, x.id]);
-    for (const p of D.PRODUCTS) add(`/p/${p.id}`, V.product, [p.id]);
-    for (const b of D.BRANDS) { add(`/b/${b.id}`, V.brand, [b.id]); add(`/b/${b.id}`, V.brand, [b.id], 't=items'); }
-    add('/known', V.known); for (const c of D.TAX.cat) add('/known', V.known, [], `c=${c.id}`);
-    add('/compare', V.compare); for (const p of D.PRODUCTS.filter((_, i) => i % 7 === 0)) add('/compare', V.compare, [], `ids=${[p, ...SIM.similar(p, 2)].map((x) => x.id).join(',')}`);
-    for (const t of D.THEMES) add(`/t/${t.id}`, V.theme, [t.id]);
-    for (const t of ED.TREND.trends) add(`/trend/${t.id}`, T.trend, [t.id]);
-    for (const x of [...(ED.GUIDES.firsts || []), ...(ED.GUIDES.care || [])]) add(`/howto/${x.id}`, L.howto, [x.id]);
-    for (const x of ['about', 'price', 'index', 'trend', 'guide', 'credits', 'licenses', 'grade', 'links', 'ads']) add(`/info/${x}`, V.info, [x]);
+    const { D, E, K, jobs } = await (await import(at('../tools/test/jobs.mjs'))).default(at);
     const seenQ = new Map(); const known = new Set(jobs.map((j) => j.h)); known.add('/shop'); known.add('/cat');
     const bad = []; const imgs = new Set(); let slow = ['', 0]; let total = 0;
     const say = (h, m) => { if (bad.length < 400) bad.push(`#${h}: ${m}`); };
@@ -50,6 +28,7 @@ const BASE = process.argv[2] || 'http://127.0.0.1:8765/web/index.html';
       for (const p of a) { const g = E.gradeOf(p)?.id; if (!g || g > last) say(`/p/${p.id}`, `grade ${g} after ${last}`); else last = g; }
     }
     for (const p of D.PRODUCTS) if (p.np && E.gradeOf(p)) say(`/p/${p.id}`, 'grade without a price');
+    for (const b of D.BRANDS) if (!D.TAX.tier.some((t) => t.id === E.levelOf(b))) say(`/b/${b.id}`, 'has no level');
     for (const b of D.BRANDS) if (b.sig?.length && !E.STRONG.get(b.id)?.[0]) say(`/b/${b.id}`, 'known for something but no strongest field');
     }
     const mine = jobs.filter((_, i) => i % PARTS === part);

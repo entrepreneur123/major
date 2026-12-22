@@ -11,9 +11,9 @@ const known = (id) => KNOWN.has(id);
 const TS_MIN = Date.UTC(2024, 0, 1);
 
 const KEY = 'mn.v1';
-const LIMITS = { wish: 300, recent: 10, seen: 30, textMax: 500, nickMax: 12, commentsPerItem: 100 };
+const LIMITS = { wish: 300, recent: 10, seen: 30, textMax: 500, nickMax: 12, commentsPerItem: 100, titleMax: 60, postMax: 1500, posts: 100, replies: 100, replyMax: 300 };
 
-const fresh = () => ({ v: 1, wish: [], comments: {}, likes: {}, reports: {}, nick: '', recent: [], seen: [], list: 'grid', pop: '' });
+const fresh = () => ({ v: 1, wish: [], comments: {}, likes: {}, reports: {}, nick: '', recent: [], seen: [], list: 'grid', pop: '', posts: [], replies: {}, votes: {}, lang: '' });
 
 const isStr = (x) => typeof x === 'string';
 const strArr = (a, max) => (Array.isArray(a) ? a.filter(isStr).slice(0, max) : []);
@@ -31,6 +31,11 @@ function cleanComment(c) {
   };
 }
 
+const stamp = (ts) => (Number.isFinite(ts) && ts >= TS_MIN && ts <= Date.now() + 864e5 ? ts : Date.now());
+const cleanPost = (x) => (x && isStr(x.id) && isStr(x.t) && isStr(x.x) && x.t.trim() ? { id: x.id.slice(0, 40), board: isStr(x.board) ? x.board.slice(0, 12) : 'free', t: x.t.slice(0, LIMITS.titleMax), x: x.x.slice(0, LIMITS.postMax), p: isStr(x.p) ? x.p.slice(0, 80) : '', nick: isStr(x.nick) ? x.nick.slice(0, LIMITS.nickMax) : '', ts: stamp(x.ts), mine: true } : null);
+const cleanReply = (x) => (x && isStr(x.id) && isStr(x.x) && x.x.trim() ? { id: x.id.slice(0, 40), x: x.x.slice(0, LIMITS.replyMax), nick: isStr(x.nick) ? x.nick.slice(0, LIMITS.nickMax) : '', ts: stamp(x.ts), mine: true } : null);
+export const LANGS = ['ko', 'en', 'ja', 'zh'];
+
 function sanitize(raw) {
   const s = fresh();
   if (!raw || typeof raw !== 'object') return s;
@@ -47,6 +52,15 @@ function sanitize(raw) {
       if (ok.length) s.comments[pid] = ok;
     }
   }
+  s.posts = Array.isArray(raw.posts) ? raw.posts.map(cleanPost).filter(Boolean).slice(0, LIMITS.posts) : [];
+  if (raw.replies && typeof raw.replies === 'object') {
+    for (const [id, list] of Object.entries(raw.replies)) {
+      const ok = Array.isArray(list) && id.length <= 80 ? list.map(cleanReply).filter(Boolean).slice(0, LIMITS.replies) : [];
+      if (ok.length) s.replies[id] = ok;
+    }
+  }
+  if (raw.votes && typeof raw.votes === 'object') for (const [id, v] of Object.entries(raw.votes)) if (id.length <= 80 && clampInt(v, 0, 9) !== null) s.votes[id] = v;
+  s.lang = LANGS.includes(raw.lang) ? raw.lang : '';
   for (const k of ['likes', 'reports']) {
     if (raw[k] && typeof raw[k] === 'object') for (const [id, on] of Object.entries(raw[k])) if (on === true) s[k][id] = true;
   }
@@ -169,6 +183,56 @@ export function unreport(cid) {
   return edit({ reports });
 }
 
+// ---- community on this device: posts, replies (to any thread) and votes
+const uid = () => `u${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+export const myPosts = () => state.posts.slice();
+/** Saves a post (and the nickname, if given) in one write. Returns the post, 'full', or null. */
+export function addPost(data, newNick) {
+  if (state.posts.length >= LIMITS.posts) return 'full';
+  const x = cleanPost({ ...data, id: uid(), ts: Date.now() });
+  if (!x) return null;
+  const patch = { posts: [x, ...state.posts] };
+  if (newNick !== undefined) patch.nick = String(newNick).trim().slice(0, LIMITS.nickMax);
+  return edit(patch) ? x : null;
+}
+export function editPost(id, data) {
+  const old = state.posts.find((x) => x.id === id);
+  const x = old && cleanPost({ ...old, ...data, id, ts: old.ts, nick: old.nick });
+  return x && edit({ posts: state.posts.map((y) => (y.id === id ? x : y)) }) ? x : null;
+}
+/** Removes a post together with the replies under it. */
+export function deletePost(id) {
+  const replies = { ...state.replies }; delete replies[id];
+  return edit({ posts: state.posts.filter((x) => x.id !== id), replies });
+}
+export const myReplies = (thread) => (state.replies[thread] || []).slice();
+export function addReply(thread, data, newNick) {
+  const x = cleanReply({ ...data, id: uid(), ts: Date.now() });
+  const list = state.replies[thread] || [];
+  if (!x || list.length >= LIMITS.replies) return null;
+  const patch = { replies: { ...state.replies, [thread]: [...list, x] } };
+  if (newNick !== undefined) patch.nick = String(newNick).trim().slice(0, LIMITS.nickMax);
+  return edit(patch) ? x : null;
+}
+export function deleteReply(thread, id) {
+  const replies = { ...state.replies };
+  const list = (replies[thread] || []).filter((x) => x.id !== id);
+  if (list.length) replies[thread] = list; else delete replies[thread];
+  return edit({ replies });
+}
+export const voteOf = (id) => (state.votes[id] ?? null);
+/** Chooses an option; choosing it again takes the vote back. Returns the option, -1 (taken back) or null (not saved). */
+export function vote(id, i) {
+  const votes = { ...state.votes };
+  const off = votes[id] === i;
+  if (off) delete votes[id]; else votes[id] = i;
+  return edit({ votes }) ? (off ? -1 : i) : null;
+}
+
+// ---- language of the app ('' = follow the device)
+export const lang = () => state.lang;
+export const setLang = (l) => edit({ lang: LANGS.includes(l) ? l : '' });
+
 // ---- everything
-export const resetAll = () => commit(fresh());
+export const resetAll = () => commit({ ...fresh(), lang: state.lang });
 export const usage = () => ({ wish: wishCount(), comments: allMyComments().length, seen: seenIds().length });

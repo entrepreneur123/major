@@ -4,6 +4,7 @@ import { sampleReviews, reviewSummary, BRAND } from './engine.js';
 import { pImg, bMark } from './comp.js';
 import { esc, ymd, stars, toast, haptic, openSheet, closeSheet, confirmSheet, keepFocus } from './ui.js';
 import { icon } from './icons.js';
+import { blocked } from './rules.js';
 
 const CRIT = [['d', '디자인'], ['u', '활용도'], ['v', '소장가치']];
 const RATE_CAP = ['', '별로예요', '아쉬워요', '보통이에요', '만족해요', '아주 만족해요'];
@@ -29,10 +30,10 @@ function item(c) {
     return `<article class="rv hidden"><p class="text">숨긴 품평이에요.</p><div class="acts"><button data-unreport="${esc(c.id)}">다시 보기</button></div></article>`;
   }
   return `<article class="rv">
-    <div class="top"><span class="nick">${esc(c.nick || '익명')}</span><span class="badge-s ${c.own === 'own' ? 'own' : ''}">${c.own === 'own' ? '보유' : '관심'}</span>${c.sample ? '<span class="badge-s sample">예시</span>' : ''}${c.mine ? '<span class="badge-s">내 품평</span>' : ''}<span class="date">${ymd(c.ts)}</span></div>
+    <div class="top"><span class="nick"${c.mine ? ' translate="no"' : ''}>${esc(c.nick || '익명')}</span><span class="badge-s ${c.own === 'own' ? 'own' : ''}">${c.own === 'own' ? '보유' : '관심'}</span>${c.sample ? '<span class="badge-s sample">예시</span>' : ''}${c.mine ? '<span class="badge-s">내 품평</span>' : ''}<span class="date">${ymd(c.ts)}</span></div>
     ${stars(c.r)}
     <div class="crit-inline">${CRIT.map(([k, l]) => `<span>${l} <b>${c.crit[k]}</b></span>`).join('')}</div>
-    <p class="text">${esc(c.text)}</p>
+    <p class="text"${c.mine ? ' translate="no"' : ''}>${esc(c.text)}</p>
     <div class="acts">
       <button data-like="${esc(c.id)}" class="${liked ? 'on' : ''}" aria-pressed="${liked}">${icon('like')} 공감 ${likeCount(c)}</button>
       ${c.mine ? `<button data-edit="${esc(c.id)}">고치기</button><button data-del="${esc(c.id)}">삭제</button>` : `<button data-report="${esc(c.id)}">숨기기</button>`}
@@ -96,14 +97,6 @@ export function mountReviews(sec, p) {
 }
 
 // ---- write sheet ----------------------------------------------------------------------------------------
-const BLOCK = [
-  [/(https?:\/\/|www\.)\S+/i, '외부 링크는 등록할 수 없어요.'],
-  [/\b[\w.+-]+@[\w-]+\.[\w.]+\b/, '이메일 주소는 등록할 수 없어요.'],
-  [/(01[016789]|0\d{1,2})[-.\s]?\d{3,4}[-.\s]?\d{4}/, '전화번호는 등록할 수 없어요.'],
-  [/[a-z0-9-]{3,}\.(com|net|org|kr|io|me|shop|store|site|xyz|link)(?![a-z])/i, '외부 링크는 등록할 수 없어요.'],
-  [/(팝니다|직거래|택포|쿨거래|네고\s?(가능|불가)|카톡\s*(주세요|주셈|문의)|오픈\s?채팅)/, '사고파는 글은 등록할 수 없어요.'],
-  [/(씨발|(^|\s)시발(?!점|역)|ㅅㅂ|병신|ㅂㅅ|개새끼|좆|지랄)/, '욕설은 등록할 수 없어요.'],
-];
 const MIN = 10;
 
 /** The write sheet; with `old` it changes that review instead of adding one. */
@@ -157,7 +150,7 @@ function openWrite(p, done, old) {
     else if (!st.r) err = '총점을 선택해 주세요.';
     else if (!st.d || !st.u || !st.v) err = '항목별 평가를 모두 선택해 주세요.';
     else if ([...text].length < MIN) err = `품평은 ${MIN}자 이상 적어 주세요.`;
-    else { const hit = BLOCK.find(([re]) => re.test(text)); if (hit) err = hit[1]; }
+    else err = blocked(text);
     let nk = store.nick();
     if (!err && needNick) {
       nk = el.querySelector('#rv-nick').value.trim();

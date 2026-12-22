@@ -1,0 +1,29 @@
+// Every screen of the app as a list of jobs { h: address, fn: view, params, qs }. Runs in the page (content.cjs, strings.cjs).
+export default async function build(at) {
+    const load = async (p) => import(at(`js/${p}.js`));
+    const [D, E, ED, S] = await Promise.all(['data', 'engine', 'editorial', 'store'].map(load));
+    await D.loadDetails();
+    const V = {};
+    for (const n of ['home', 'category', 'type', 'guide', 'shop', 'product', 'brands', 'brand', 'brandstory', 'theme', 'index', 'search', 'wish', 'my', 'info', 'known', 'compare', 'price']) V[n] = (await load(`views/${n}`)).default;
+    const [K, SIM] = await Promise.all(['links', 'similar'].map(load)); const T = await load('views/trend'); const L = await load('views/lists'); const C = await load('views/talk'); const Q = await load('talkdata');
+    const ids = (a) => a.map((x) => x.id);
+    const KIND = { age: 'age', mood: 'mood', occasion: 'occasion', pattern: 'pattern', material: 'material' };
+    const jobs = [];
+    const add = (h, fn, params = [], qs = '') => jobs.push({ h, fn, params, qs });
+    add('/', V.home); add('/trend', T.trends); add('/themes', L.themes); add('/terms', L.terms); add('/brands', V.brands); add('/brands', V.brands, [], 'w=1'); add('/index', V.index); add('/wish', V.wish); add('/my', V.my); add('/search', V.search);
+    for (const v of ['hot', 'news', 'korea', 'report']) add('/trend', T.trends, [], `v=${v}`);
+    for (const v of [...ids(D.TAX.cat), 'age', 'mood', 'occasion', 'price', 'trend', 'theme', 'color', 'material', 'pattern', 'logo', 'decade', 'house']) add('/cat', V.category, [], `v=${v}`);
+    for (const c of D.TAX.cat) { add('/shop', V.shop, [], `c=${c.id}`); for (const s of c.subs) add(`/type/${s.id}`, V.type, [s.id]); }
+    for (const k of Object.keys(KIND)) for (const x of D.TAX[k]) add(`/g/${k}/${x.id}`, V.guide, [k, x.id]);
+    for (const p of D.PRODUCTS) add(`/p/${p.id}`, V.product, [p.id]);
+    for (const b of D.BRANDS) { add(`/b/${b.id}`, V.brand, [b.id]); add(`/b/${b.id}/about`, V.brandstory, [b.id]); for (const c of new Set(E.itemsOf(b.id).map((p) => p.c))) add(`/b/${b.id}`, V.brand, [b.id], `c=${c}`); }
+    add('/price', V.price); for (const c of D.TAX.cat) { add('/price', V.price, [], `c=${c.id}`); for (const s of c.subs) add('/price', V.price, [], `c=${c.id}&s=${s.id}`); }
+    for (const v of ['', 'v=vote', 'v=post', 'v=press', 'v=post&b=care']) add('/talk', C.default, [], v); for (const x of [...Q.TOPICS, ...Q.SAMPLES]) add(`/talk/${x.id}`, C.thread, [x.id]);
+    add('/known', V.known); for (const c of D.TAX.cat) add('/known', V.known, [], `c=${c.id}`);
+    add('/compare', V.compare); for (const p of D.PRODUCTS.filter((_, i) => i % 7 === 0)) add('/compare', V.compare, [], `ids=${[p, ...SIM.similar(p, 2)].map((x) => x.id).join(',')}`);
+    for (const t of D.THEMES) add(`/t/${t.id}`, V.theme, [t.id]);
+    for (const t of ED.TREND.trends) add(`/trend/${t.id}`, T.trend, [t.id]);
+    for (const x of [...(ED.GUIDES.firsts || []), ...(ED.GUIDES.care || [])]) add(`/howto/${x.id}`, L.howto, [x.id]);
+    for (const x of ['about', 'price', 'index', 'trend', 'guide', 'credits', 'licenses', 'grade', 'links', 'ads', 'talk']) add(`/info/${x}`, V.info, [x]);
+    return { D, E, ED, S, K, SIM, V, jobs };
+}

@@ -4,8 +4,10 @@ import { topbar, pImg, footer, bMark, searchBtn, secHead, rail, fold } from '../
 import * as store from '../store.js';
 import { esc, ymd, stars, toast, haptic, openSheet, closeSheet, confirmSheet } from '../ui.js';
 import { icon } from '../icons.js';
+import { badNick } from '../rules.js';
+import { LANG, NAMES } from '../i18n.js';
 
-export const VERSION = '0.4.0';
+export const VERSION = '0.5.0';
 
 function nickSheet(done) {
   const cur = store.nick();
@@ -20,7 +22,7 @@ function nickSheet(done) {
   const inp = s.sheet.querySelector('#nk');
   const save = () => {
     const v = inp.value.trim();
-    const err = [...v].length < 2 ? '2자 이상 적어 주세요.' : /^예시/.test(v) ? "'예시'로 시작하는 닉네임은 쓸 수 없어요." : '';
+    const err = badNick(v);
     if (err) { s.sheet.querySelector('[data-err]').textContent = err; haptic('error'); return; }
     if (!store.setNick(v)) { s.sheet.querySelector('[data-err]').textContent = '저장하지 못했어요. 기기 저장 공간을 확인해 주세요.'; haptic('error'); return; }
     closeSheet(s);
@@ -37,27 +39,30 @@ function view() {
   const nk = store.nick();
   const u = store.usage();
   const mine = store.allMyComments().sort((a, b) => b.ts - a.ts);
+  const posts = store.myPosts();
   const seen = store.seenIds().map((id) => PROD.get(id)).filter(Boolean).slice(0, 10);
   const link = (h, l) => `<a href="${h}">${l}</a>`;
   return `
-<div class="profile"><button class="nm" data-nick aria-label="닉네임 ${nk ? '바꾸기' : '정하기'}">${nk ? esc(nk) : '닉네임 정하기'}</button></div>
+<div class="profile"><button class="nm" data-nick${nk ? ' translate="no"' : ''} aria-label="닉네임 ${nk ? '바꾸기' : '정하기'}">${nk ? esc(nk) : '닉네임 정하기'}</button></div>
 <div class="lines pad">
   <a href="#/wish">위시리스트<span>${u.wish}</span></a>
   <a href="#/compare">상품 비교</a>
   <a href="#/terms">용어 사전</a>
+  <button data-lang><b>언어</b><span translate="no">${NAMES[LANG]}</span></button>
 </div>
 ${seen.length ? `<section class="section flush"><div class="pad">${secHead('최근 본 상품')}</div>${rail(seen)}</section>` : ''}
+${posts.length ? `<section class="section">${secHead('내 글', { more: '#/talk?v=post' })}<div class="lines sm">${posts.slice(0, 5).map((x) => `<a href="#/talk/${x.id}" translate="no">${esc(x.t)}</a>`).join('')}</div></section>` : ''}
 <section class="section">${secHead('내 품평')}
   ${mine.length ? `<div class="mylist">${mine.map((c) => {
     const p = PROD.get(c.pid);
     if (!p) return '';
-    return `<a class="myrv" href="#/p/${p.id}">${pImg(p, '', { sizes: '64px' })}<div><div class="b">${bMark(BRAND.get(p.b), 'row')}</div><div class="n">${esc(p.k)}</div>${stars(c.r)}<p>${esc(c.text)}</p><div class="meta">${ymd(c.ts)}</div></div></a>`;
+    return `<a class="myrv" href="#/p/${p.id}">${pImg(p, '', { sizes: '64px' })}<div><div class="b">${bMark(BRAND.get(p.b), 'row')}</div><div class="n">${esc(p.k)}</div>${stars(c.r)}<p translate="no">${esc(c.text)}</p><div class="meta">${ymd(c.ts)}</div></div></a>`;
   }).join('')}</div>` : '<p class="rp">아직 쓴 품평이 없어요. 상품 페이지에서 남길 수 있어요.</p>'}
 </section>
 <div class="folds">
 ${fold('기준과 원칙', `<nav class="menu">${[['about', '메종 노트는 어떤 서비스인가요'], ['price', '가격 표기'], ['grade', '모델 급'], ['trend', '트렌드 정리'], ['index', '인덱스와 테마'], ['guide', '품평 운영'], ['links', '링크'], ['ads', '광고']].map(([id, l]) => link(`#/info/${id}`, l)).join('')}</nav>`)}
 ${fold('출처와 라이선스', `<nav class="menu">${link('#/info/credits', '사진·로고 출처')}${link('#/info/licenses', '오픈소스 라이선스')}</nav>`)}
-${fold('이 기기의 데이터', `<p class="rp">위시와 품평은 이 기기에만 저장돼요.</p><button class="link" data-reset>모두 지우기</button><p class="cnote">버전 ${VERSION} (프로토타입)</p>`)}
+${fold('이 기기의 데이터', `<p class="rp">위시, 품평, 글과 투표는 이 기기에만 저장돼요.</p><button class="link" data-reset>모두 지우기</button><p class="cnote">버전 ${VERSION} (프로토타입)</p>`)}
 </div>
 ${footer()}`;
 }
@@ -70,7 +75,7 @@ export default function my() {
     const onClick = async (e) => {
       if (e.target.closest('[data-nick]')) { nickSheet(redraw); return; }
       if (e.target.closest('[data-reset]')) {
-        const ok = await confirmSheet({ title: '데이터 지우기', text: '위시리스트, 내 품평, 최근 본 상품, 최근 검색어, 닉네임이 모두 지워져요. 되돌릴 수 없어요.', ok: '모두 지우기', danger: true });
+        const ok = await confirmSheet({ title: '데이터 지우기', text: '위시리스트, 내 품평, 내 글과 투표, 최근 본 상품, 최근 검색어, 닉네임이 모두 지워져요. 되돌릴 수 없어요.', ok: '모두 지우기', danger: true });
         if (!ok) return;
         toast(store.resetAll() ? '이 기기의 데이터를 지웠어요' : '지우지 못했어요. 다시 시도해 주세요.');
         redraw();

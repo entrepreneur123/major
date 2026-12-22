@@ -1,7 +1,7 @@
 // One curated theme: the rule behind it, and its items.
 import { THEMES } from '../data.js';
 import { themeProducts, filterFrom, serializeFilter, KEYS, optLabel } from '../engine.js';
-import { topbar, searchBtn, heroPicks, grid, empty, footer, cover } from '../comp.js';
+import { topbar, searchBtn, heroPicks, grid, empty, footer, cover, faceOf } from '../comp.js';
 import { esc } from '../ui.js';
 
 export default function theme(ctx) {
@@ -13,7 +13,7 @@ export default function theme(ctx) {
   const html = `
 ${topbar({ back: true, title: '테마', right: searchBtn() })}
 <header class="thead">
-  ${cover(heroPicks(items, 1)[0], t.ko)}
+  ${cover(heroPicks(items, 1)[0], t.ko, { face: faceOf(t.id) })}
   <div class="ghead"><p class="lead">${esc(t.desc)}</p></div>
 </header>
 ${items.length ? grid(items) : empty('이 테마에 해당하는 상품이 아직 없어요.')}

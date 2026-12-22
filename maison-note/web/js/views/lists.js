@@ -2,7 +2,7 @@
 import { THEMES, TAX } from '../data.js';
 import { GUIDES } from '../editorial.js';
 import { themeHasItems, filterFrom, filterProducts, serializeFilter, showcase } from '../engine.js';
-import { topbar, searchBtn, secHead, footer, empty, rail } from '../comp.js';
+import { topbar, searchBtn, secHead, footer, empty, rail, homeNav } from '../comp.js';
 import { esc } from '../ui.js';
 import notFound from './notfound.js';
 
@@ -13,7 +13,7 @@ const themeRow = (th) => {
 
 export function themes() {
   const groups = [...new Set(THEMES.map((t) => t.grp))];
-  const html = `${topbar({ back: true, title: '테마', right: searchBtn() })}
+  const html = `${topbar({ home: true, right: searchBtn() })}${homeNav('themes')}<h2 class="sr-only">테마</h2>
 ${groups.map((g) => `<section class="section">${secHead(g)}<div class="lines">${THEMES.filter((t) => t.grp === g).map((t) => themeRow(t)).join('')}</div></section>`).join('')}
 <p class="cnote pad" style="padding-top:20px">테마는 분류 조건으로 묶은 메종 노트 자체 기준이에요. 조건은 각 테마 화면에 적혀 있어요.</p>${footer()}`;
   return { html, title: '테마' };

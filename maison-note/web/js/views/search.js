@@ -1,7 +1,7 @@
 // Search: brands and items by name (Korean, English, 초성), tags, themes. Query lives in ?q=.
 import { SEARCH_SUGGEST } from '../data.js';
 import { search } from '../engine.js';
-import { grid, empty, bMark } from '../comp.js';
+import { grid, empty, brandRow } from '../comp.js';
 import * as store from '../store.js';
 import { esc, haptic } from '../ui.js';
 import { icon } from '../icons.js';
@@ -10,7 +10,7 @@ function results(q) {
   if (!q.trim()) {
     const rec = store.recentSearches();
     return `${rec.length ? `<section class="sblock"><div class="sec-head"><h2 class="h2 sm">최근 검색어</h2><button class="more" data-clearrec>전체 삭제</button></div>
-      <div class="chips wrap">${rec.map((r) => `<span class="chip rec"><button data-q="${esc(r)}">${esc(r)}</button><button class="x" data-rmrec="${esc(r)}" aria-label="${esc(r)} 삭제">${icon('close')}</button></span>`).join('')}</div></section>` : ''}
+      <div class="chips wrap">${rec.map((r) => `<span class="chip rec" translate="no"><button data-q="${esc(r)}">${esc(r)}</button><button class="x" data-rmrec="${esc(r)}" aria-label="${esc(r)} 삭제">${icon('close')}</button></span>`).join('')}</div></section>` : ''}
       <section class="sblock"><div class="sec-head"><h2 class="h2 sm">이렇게 찾아보세요</h2></div>
       <div class="chips wrap">${SEARCH_SUGGEST.map((s) => `<button class="chip" data-q="${esc(s)}">${esc(s)}</button>`).join('')}</div>
       <p class="meta" style="margin:12px 0 0">브랜드·제품 이름(한글·영문·초성), 상황, 무드, 나이대, 소재로 찾을 수 있어요.</p></section>`;
@@ -22,7 +22,7 @@ function results(q) {
   const used = r.fix || q;
   return `${r.fix ? `<p class="sfix"><b>${esc(r.fix)}</b> 결과예요</p>` : ''}${r.hubs.length ? `<section class="sblock"><div class="sec-head"><h2 class="h2 sm">바로가기</h2></div><div class="chips wrap">${r.hubs.map((h) => `<a class="chip" href="${h.href}">${esc(h.label)} <span class="n">${esc(h.kind)}</span></a>`).join('')}</div></section>` : ''}
   ${r.brands.length ? `<section class="sblock"><div class="sec-head"><h2 class="h2 sm">브랜드 <span class="meta">${r.brands.length}</span></h2></div>
-    <div class="blist" style="margin:0">${r.brands.map((b) => `<a class="brow" href="#/b/${b.id}"><div class="nm">${bMark(b, 'list')}<span class="ko">${esc(b.k)}</span></div><div class="r">${icon('right')}</div></a>`).join('')}</div></section>` : ''}
+    <div class="blist" style="margin:0">${r.brands.map(brandRow).join('')}</div></section>` : ''}
   ${r.products.length ? `<section class="sblock flush"><div class="sec-head" style="padding:0 var(--gutter)"><h2 class="h2 sm">상품 <span class="meta">${r.products.length}</span></h2><a class="more" href="#/shop?q=${encodeURIComponent(used)}">필터로 보기 ${icon('right')}</a></div>
     ${grid(r.products)}</section>` : ''}`;
 }

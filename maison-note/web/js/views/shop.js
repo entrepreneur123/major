@@ -24,7 +24,7 @@ ${shown.length ? `<div class="chips" aria-label="세부 종류">${[{ id: '', lab
     return `<button class="chip ${on ? 'on' : ''}" data-s="${s.id}" data-n="${s.id ? subN.get(s.id) || 0 : fc.total}" aria-pressed="${on}">${esc(s.label)}</button>`;
   }).join('')}</div>` : ''}
 <div class="toolbar"><div class="tg3" role="group" aria-label="성별">${GENDERS.map(([id, l]) => `<button data-g="${id}" class="${g1 === id ? 'on' : ''}" aria-pressed="${g1 === id}">${l}</button>`).join('')}</div><button data-open="filter">필터${nActive ? ` <span class="badge">${nActive}</span>` : ''}</button><button data-open="sort">정렬</button><button class="vm" data-vm aria-label="${listMode() === 'list' ? '사진으로 보기' : '목록으로 보기'}">${icon(listMode() === 'list' ? 'grid' : 'list')}</button></div>
-${nActive ? `<div class="chips picked">${f.q ? `<button class="chip x" data-rmq aria-label="검색어 ${esc(f.q)} 지우기">‘${esc(f.q)}’ ${icon('close')}</button>` : ''}${chips.map((c) => `<button class="chip x" data-rm="${c.k}:${esc(c.v)}" aria-label="${esc(c.label)} 조건 지우기">${esc(c.label)} ${icon('close')}</button>`).join('')}<button class="chip plain" data-reset>초기화</button></div>` : ''}`;
+${nActive ? `<div class="chips picked">${f.q ? `<button class="chip x" data-rmq translate="no" aria-label="검색어 ${esc(f.q)} 지우기">‘${esc(f.q)}’ ${icon('close')}</button>` : ''}${chips.map((c) => `<button class="chip x" data-rm="${c.k}:${esc(c.v)}" aria-label="${esc(c.label)} 조건 지우기">${esc(c.label)} ${icon('close')}</button>`).join('')}<button class="chip plain" data-reset>초기화</button></div>` : ''}`;
 }
 
 function results(f, fc) {

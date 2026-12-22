@@ -4,13 +4,14 @@ import { PRODUCTS, TAX, CHECKED } from '../data.js';
 import { PROD, BRAND, CAT, SUB, label, eraOf, editorScore, valsOf, optLabel, gradeOf } from '../engine.js';
 import { TREND, GUIDES } from '../editorial.js';
 import { PHOTOS } from '../media.js';
-import { topbar, wishBtn, photoCredit, creditList, gallery, mountGallery, bMark, rail, secHead, priceText, footer, oldPrice, looksOf, lookRow, WEAR, vert, fold } from '../comp.js';
+import { topbar, wishBtn, wishLink, photoCredit, creditList, gallery, mountGallery, bMark, rail, secHead, priceText, footer, oldPrice, looksOf, lookRow, WEAR, vert, fold } from '../comp.js';
 import { gradePanel } from '../grade.js';
 import { similar, cheaper } from '../similar.js';
 import { itemLinks, isOfficial, unread, noLink, AFF_TEXT } from '../links.js';
 import { adBanner, countItem } from '../ads.js';
 import { reviewsHTML, mountReviews } from '../reviews.js';
 import { markSeen } from '../store.js';
+import { compose } from './talk.js';
 import { esc, share } from '../ui.js';
 import notFound from './notfound.js';
 
@@ -77,9 +78,11 @@ export default function product(ctx) {
   const priceNote = p.pAt ? `${esc(p.pSrc || '')}이에요. ${oldPrice(p) ? '확인한 지 90일이 넘은 가격이라 지금은 다를 수 있어요. ' : ''}명품 정가는 자주 바뀌니 구매 전 매장에서 확인해 주세요.` : p.np ? '국내외 정가를 모두 찾지 못해 숫자를 적지 않았어요. 매장이나 공식 홈페이지에 문의해 주세요.' : '국내 정가를 확인하지 못해 가격대만 추정해서 적었어요. 실제 정가는 매장이나 공식 홈페이지에서 확인해 주세요.';
 
   const html = `
-${topbar({ back: true, title: b.n, titleHtml: ' ', right: `<button class="tl" data-share>공유</button>${wishBtn(p, 'icon-btn')}` })}
+${topbar({ back: true, title: b.n, titleHtml: ' ', right: `<button class="tl" data-share>공유</button>${wishLink()}` })}
+<div class="pdp"><div class="pdp-l">
 ${gallery(p, `<p class="vn" style="--n:${[...ed.t].length}">${vert(ed.t)}</p>`)}
 <div data-credit>${photoCredit(p)}</div>
+</div><div class="pdp-r">
 <div class="pdp-head">
   <a class="brand" href="#/b/${b.id}" aria-label="${esc(b.n)} 브랜드 보기">${bMark(b, 'pdp')}</a>
   <h1>${esc(p.k)}</h1>
@@ -91,8 +94,9 @@ ${gallery(p, `<p class="vn" style="--n:${[...ed.t].length}">${vert(ed.t)}</p>`)}
   <p class="tip">${esc(ed.tip)}</p>
 </section>
 ${keyFacts(p)}
-<div class="pacts">${seeUrl ? `<a class="btn primary" href="${esc(/^https:\/\/[^/]+$/.test(seeUrl) ? `${seeUrl}/` : seeUrl)}" data-ext>${official ? '공식 사이트에서 보기' : '공식 홈페이지'}</a>` : ''}<a class="btn ghost" href="${cmp}">비교하기</a></div>
+<div class="pbar">${wishBtn(p, 'icon-btn')}<a class="btn ghost" href="${cmp}">비교</a><button class="btn ghost" data-ask>물어보기</button>${seeUrl ? `<a class="btn primary" href="${esc(/^https:\/\/[^/]+$/.test(seeUrl) ? `${seeUrl}/` : seeUrl)}" data-ext>${official ? '공식 사이트' : '공식 홈페이지'}</a>` : ''}</div>
 ${shops.length ? `<div class="lnk shops">${shops.map(linkRow).join('')}</div>` : ''}
+</div></div>
 
 <section class="section" id="reviews" data-reviews>${reviewsHTML(p)}</section>
 
@@ -122,6 +126,7 @@ ${footer()}`;
     const send = root.querySelector('[data-share]');
     const onShare = () => share(`${b.k} ${p.k}`, (links[0] && links[0].url) || b.web || 'https://www.google.com/search?q=' + encodeURIComponent(`${b.n} ${p.n}`));
     send.addEventListener('click', onShare);
+    root.querySelector('[data-ask]').addEventListener('click', () => compose({ board: 'pick', p: p.id })); // removed with the page
     return () => { off(); offG(); send.removeEventListener('click', onShare); };
   };
   return { html, mount, title: `${b.n} ${p.k}` };

@@ -50,10 +50,10 @@ async function loadIds() {
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(400);
   check('home renders', await page.locator('.cover .pl').count() === 1);
-  check('home: ages, moods, category words, houses', await page.evaluate(() => document.querySelectorAll('[data-age]').length === 7 && document.querySelectorAll('.vcols a').length >= 6 && document.querySelectorAll('.words a').length >= 7 && document.querySelectorAll('.wall a').length >= 9));
-  check('home: what each house does best', await page.locator('.ks a').count() >= 7, `${await page.locator('.ks a').count()}`);
+  check('home: ages, moods, category words, houses', await page.evaluate(() => document.querySelectorAll('[data-age]').length === 7 && document.querySelectorAll('.vcols a').length >= 6 && document.querySelectorAll('.words a').length >= 7 && document.querySelectorAll('[data-hlp] .brow').length === 8));
+  { const b4 = await page.locator('[data-hlp]').innerHTML(); await page.click('[data-hl="high"]'); check('home: brands by level', b4 !== await page.locator('[data-hlp]').innerHTML() && await page.locator('[data-hlp] .brow .r').count() === 8); }
   { const b4 = await page.locator('[data-agepane]').innerHTML(); await page.click('[data-age="50"]'); check('home age tab changes the rail', b4 !== await page.locator('[data-agepane]').innerHTML()); }
-  check('fonts loaded', await page.evaluate(() => [...document.fonts].filter((f) => f.status === 'loaded').map((f) => `${f.family} ${f.weight}`).join(', ')).then((s) => (results.push(`INFO fonts: ${s}`), ['Pretendard', 'MN Title 200', 'MN Title 300', 'MN Letter'].every((n) => s.includes(n)))));
+  check('fonts loaded', await page.evaluate(() => [...document.fonts].filter((f) => f.status === 'loaded').map((f) => `${f.family} ${f.weight}`).join(', ')).then((s) => (results.push(`INFO fonts: ${s}`), ['MN Sans 400', 'MN Sans 500', 'MN Read', 'MN Bloom', 'MN Letter', 'MN Plain'].every((n) => s.includes(n)))));
   await shot('01_home');
   await shot('01_home_full', true);
 
@@ -114,9 +114,9 @@ async function loadIds() {
   await shot('04_pdp');
   await shot('04_pdp_full', true);
   // wish from topbar
-  await page.click('.topbar [data-wish]');
+  await page.click('.pbar [data-wish]');
   await page.waitForTimeout(150);
-  check('wish toggled on', await page.locator('.topbar [data-wish].on').count() === 1);
+  check('wish toggled on', await page.locator('.pbar [data-wish].on').count() === 1);
   check('wish count in the top bar = 1', await wishDot() === '1');
   // write review: validation then success
   await page.click('[data-reviews] .sec-head [data-write]');
@@ -157,6 +157,8 @@ async function loadIds() {
   // brands
   await go('#/brands');
   check(`brands list ${nBrands}`, await page.locator('.brow').count() === nBrands, `${await page.locator('.brow').count()}`);
+  check('brands by level', (await page.locator('.lvh b').allTextContents()).join() === '하이엔드,하이 럭셔리,럭셔리,프리미엄');
+  check('what a brand is known for stands beside it', (await page.locator('.brow[href="#/b/chanel"]').evaluate((e) => [e.querySelector('.ko').textContent, e.querySelector('.r').textContent].join())) === '샤넬,가방');
   await page.click('[data-bdim="co"]'); await page.waitForTimeout(350);
   await page.click('.sheet [data-pick="it"]'); await page.waitForTimeout(400);
   check('italy filter', (await page.evaluate(() => location.hash)).includes('co=it') && await page.locator('.brow').count() < nBrands);
@@ -165,10 +167,17 @@ async function loadIds() {
   await page.click('[data-bsort="ko"]');
   await shot('07_brands');
   await go('#/b/hermes');
-  check('brand page intro', (await page.locator('#view h2').allTextContents()).some((t) => t.includes('에르메스는 가방')));
-  await page.click('.ptabs [data-pane="items"]'); await page.waitForTimeout(400);
-  check('brand page items', await page.locator('.card, .lrow').count() > 0 && (await page.evaluate(() => location.hash)).includes('t=items'));
+  check('brand page: level and short description', (await page.locator('.lvl .on').textContent()) === '하이엔드' && (await page.locator('.bhead .ln').textContent()).length > 5);
+  check('brand page opens on the items, by category', await page.locator('.bgrp').count() > 3 && await page.locator('.bgrp .card').count() > 20, (await page.locator('.bgrp h2').allTextContents()).join(' '));
+  await page.click('[data-bc="clothing"]'); await page.waitForTimeout(250);
+  check('brand category tab', (await page.evaluate(() => location.hash)) === '#/b/hermes?c=clothing' && await page.locator('.card').count() > 0);
+  await page.click('.bsub [data-bs]:nth-child(2)'); await page.waitForTimeout(250);
+  check('brand garment type', /&s=/.test(await page.evaluate(() => location.hash)) && await page.locator('.card').count() > 0);
+  await page.click('[data-bc=""]'); await page.waitForTimeout(250);
   await shot('08_brand');
+  await page.click('.bm-l a'); await page.waitForTimeout(350);
+  check('brand story on its own screen', (await page.evaluate(() => location.hash)) === '#/b/hermes/about' && await page.locator('.fame > a').count() > 0 && await page.locator('details.fold').count() > 0);
+  await shot('08_brand_story');
   await go('#/t/quiet');
   check('theme items', await page.locator('.grid .card').count() > 0, await text('.gend .meta'));
   await shot('09_theme');

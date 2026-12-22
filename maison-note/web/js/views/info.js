@@ -3,6 +3,7 @@ import { topbar, empty, shots, sa } from '../comp.js';
 import { esc } from '../ui.js';
 import { PRICE_NOTE, INDEX_NOTE, INDEX_HOW, PRODUCTS, BRANDS, TAX } from '../data.js';
 import { TREND } from '../editorial.js';
+import { brandsOf } from '../engine.js';
 import { PHOTOS, LOGOS, LOOKS } from '../media.js';
 import { openPopup, adBanner } from '../ads.js';
 
@@ -36,7 +37,14 @@ const PAGES = {
     <p>상품 사진은 자유 이용이 허락된 공개 사진만 출처와 함께 써요. 그런 사진을 찾지 못한 상품은 모델 이름의 첫 글자로 대신하고 공식 홈페이지 링크를 달아요. 사진은 같은 모델의 다른 색상·연식일 수 있으니 정확한 모양과 색은 브랜드 공식 채널에서 확인해 주세요. 브랜드 로고는 브랜드를 알아보게 하는 용도로만 쓰고, 상표권은 각 브랜드에 있어요. <a href="#/info/credits">사진·로고 출처 보기</a></p>
     <h3>링크와 광고</h3>
     <p>공식 홈페이지와 판매처 링크는 정보를 확인하는 길이에요. 자세한 내용은 <a href="#/info/links">링크 안내</a>와 <a href="#/info/ads">광고 원칙</a>에 적었어요.</p>`],
-  grade: ['모델 급 기준', `
+  grade: ['등급 기준', `
+    <h3>브랜드 등급</h3>
+    <p>브랜드를 가격으로 네 단계로 나눴어요. 브랜드나 협회가 정한 공식 등급이 아니고, 품질이나 가치를 매긴 점수도 아니에요.</p>
+    <ul>${TAX.tier.map((t) => `<li><b>${esc(t.label)}</b> ${esc(brandsOf(t.id).slice(0, 6).map((b) => b.k).join(', '))}</li>`).join('')}</ul>
+    <ul><li>먼저 메종 노트가 브랜드를 하이엔드, 럭셔리, 프리미엄으로 나눴어요.</li>
+    <li>그다음 가장 잘 알려진 분야(샤넬이면 가방)의 상품을 모든 브랜드의 같은 분야 상품과 가격순으로 견줘서, 가운데 값이 위에서 45% 안이면 한 단계 올리고 럭셔리 가운데 아래 15%에 들면 한 단계 내렸어요.</li>
+    <li>'가방 가격대 상위 3%' 같은 표시가 그 가운데 값의 위치예요. 추정 가격도 함께 계산하고, 가격이 있는 상품이 3개보다 적으면 계산하지 않아요.</li></ul>
+    <h3>모델 급</h3>
     <p>모델 급은 '이 모델이 가방이면 가방, 시계면 시계 전체에서 어느 정도 가격대인가'를 보여 주는 구분이에요. 브랜드가 정한 공식 등급이 아니고, 품질 점수도 아니에요.</p>
     <ul>${TAX.grade.map((g) => `<li><b>${esc(g.label)}</b> ${esc(g.hint)}</li>`).join('')}</ul>
     <h3>계산하는 방법</h3>
@@ -45,7 +53,7 @@ const PAGES = {
     <li>확인한 정가와 추정 가격을 함께 써요. 추정 가격으로 계산한 상품에는 '추정'이라고 적어요.</li>
     <li>가격을 찾지 못한 상품에는 급을 매기지 않아요.</li></ul>
     <h3>브랜드 안 위치</h3>
-    <p>입문, 스테디, 하이엔드는 그 브랜드 안에서 어떤 자리인지를 나타내요. 같은 하이엔드라도 브랜드에 따라 가격은 크게 달라요.</p>`],
+    <p>입문, 스테디, 상위 라인은 그 브랜드 안에서 어떤 자리인지를 나타내요. 같은 상위 라인이라도 브랜드에 따라 가격은 크게 달라요.</p>`],
   links: ['링크 안내', `
     <p>메종 노트는 상품을 팔지 않아요. 사고 싶은 상품은 링크로 이어지는 공식 사이트나 판매처에서 직접 확인하고 구매해 주세요.</p>
     <ul><li><b>공식</b> 브랜드가 운영하는 사이트예요. 정가, 색상, 재고는 여기가 가장 정확해요.</li>
@@ -78,7 +86,7 @@ const PAGES = {
     <p>${esc(INDEX_NOTE)}</p>
     <ul>${INDEX_HOW.map(([k, t]) => `<li><b>${k}</b> ${t}</li>`).join('')}
     <li><b>테마</b> 브랜드 안 위치, 상황, 무드, 로고 노출도, 가격대 같은 분류 조건으로 상품을 묶어요. 테마 화면에서 조건을 확인할 수 있어요.</li>
-    <li><b>브랜드 안 위치</b> 입문·스테디·하이엔드는 가격과 하우스 안에서의 위치를 보고 메종 노트가 정한 구분이에요.</li></ul>`],
+    <li><b>브랜드 안 위치</b> 입문·스테디·상위 라인은 가격과 하우스 안에서의 위치를 보고 메종 노트가 정한 구분이에요.</li></ul>`],
   trend: ['트렌드 정리 기준', `
     <p>트렌드와 화제의 제품은 언론 기사, 패션위크 리포트, 검색 플랫폼의 공개 리포트에 나온 내용만 정리해요. 모든 항목에 매체 이름, 날짜, 원문 링크를 달아요.</p>
     <ul><li>마지막으로 확인한 날은 ${esc(String(TREND.checked || '').replace(/-/g, '.'))}이에요.</li>
@@ -90,16 +98,30 @@ const PAGES = {
     <li>보고 싶지 않은 품평은 숨길 수 있어요. 이 기기에서만 숨겨지고, 언제든 다시 볼 수 있어요.</li>
     <li>'예시' 표시가 붙은 품평은 화면 구성을 보여 주기 위한 견본이에요. 실제 사용자의 글이 아니에요.</li>
     <li>지금 버전에서는 품평이 이 기기에만 저장되고 다른 사람에게 보이지 않아요.</li></ul>`],
+  talk: ['커뮤니티 이용 규칙', `
+    <p>명품을 고르고 쓰는 이야기를 편하게 나누는 곳이에요.</p>
+    <ul><li>사고파는 글, 연락처, 외부 링크는 올릴 수 없어요.</li>
+    <li>가품이나 가품 판매처 이야기는 올릴 수 없어요.</li>
+    <li>욕설, 차별, 다른 사람을 깎아내리는 글은 올릴 수 없어요.</li>
+    <li>매장 직원이나 다른 손님의 얼굴과 이름을 적지 말아 주세요.</li>
+    <li>브랜드에서 돈이나 상품을 받고 쓴 글은 첫 줄에 적어 주세요.</li></ul>
+    <h2>지금 버전</h2>
+    <p>시험판에는 서버가 없어서 글, 댓글, 투표가 이 기기에만 저장돼요. 투표 결과도 내 선택만 보여요. ‘예시’라고 적힌 글은 화면을 보여 주려고 편집부가 쓴 글이에요.</p>
+    <h2>정식판에서 더해질 것</h2>
+    <p>로그인, 신고 접수와 처리, 이용자 차단, 운영자 검토가 갖춰진 뒤에 글을 서로 볼 수 있게 열어요.</p>`],
   credits: ['사진·로고 출처', creditsBody()],
   licenses: ['오픈소스 라이선스', `
-    <p>이 앱은 아래 글꼴을 SIL Open Font License 1.1에 따라 포함하고 있어요.</p>
+    <p>이 앱은 아래 글꼴을 SIL Open Font License 1.1에 따라 포함하고 있어요. 앱에서 쓰는 글자만 남긴 파일이라 이름을 MN으로 바꿔 담았어요.</p>
     <div data-lic></div>`],
 };
 
 const LICENSES = [
-  ['Pretendard', 'Copyright (c) 2021 Kil Hyung-jin, with Reserved Font Name Pretendard.', 'assets/fonts/OFL-Pretendard.txt'],
-  ['Hahmlet', 'Copyright 2020 The Hahmlet Project Authors (https://github.com/hyper-type/hahmlet)', 'assets/fonts/OFL-Hahmlet.txt'],
+  ['SUIT', 'Copyright (c) 2022, SUNN (http://sun.fo/suit), with Reserved Font Name SUIT.', 'assets/fonts/OFL-SUIT.txt'],
+  ['마루 부리', '© NAVER Corp. © NAVER Cultural Foundation Corp.', 'assets/fonts/OFL-MaruBuri.txt'],
+  ['Diphylleia', 'Copyright 2022 The Diphylleia Project Authors (https://github.com/JAMO-TYPEFACE/Diphylleia)', 'assets/fonts/OFL-Diphylleia.txt'],
+  ['Jost', 'Copyright 2020 The Jost Project Authors (https://github.com/indestructible-type)', 'assets/fonts/OFL-Jost.txt'],
   ['Bodoni Moda', 'Copyright 2020 The Bodoni Moda Project Authors (https://github.com/indestructible-type/Bodoni)', 'assets/fonts/OFL-BodoniModa.txt'],
+  ['Pretendard', 'Copyright (c) 2021 Kil Hyung-jin, with Reserved Font Name Pretendard.', 'assets/fonts/OFL-Pretendard.txt'],
 ];
 
 export default function info(ctx) {

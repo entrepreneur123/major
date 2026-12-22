@@ -1,0 +1,74 @@
+// Community, price map, item bar, home tabs, website layout. Usage: node tools/test/features.cjs [url]
+const { chromium } = require('playwright');
+const BASE = process.argv[2] || 'http://127.0.0.1:8765/web/index.html';
+let pass = 0; let fail = 0; const errors = [];
+const ok = (c, name, info = '') => { if (c) { pass += 1; console.log(`ok   ${name}`); } else { fail += 1; console.log(`FAIL ${name} ${info}`); } };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+(async () => {
+  const browser = await chromium.launch();
+  const open = async (hash, size = { width: 390, height: 844 }, opt = {}) => {
+    const page = await (await browser.newContext({ viewport: size, locale: 'ko-KR', hasTouch: size.width < 900, ...opt })).newPage();
+    page.on('pageerror', (e) => errors.push(`pageerror ${hash} ${e.message}`)); page.on('console', (m) => m.type() === 'error' && errors.push(`console ${hash} ${m.text()}`));
+    page.setDefaultTimeout(6000); page.setDefaultNavigationTimeout(25000); await page.goto(BASE + hash); await page.waitForSelector('.view'); await sleep(350); return page;
+  };
+  const saved = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('mn.v1') || '{}'));
+  const blocks = [
+    async () => { // votes
+      const p = await open('#/talk/q-first-bag');
+      await p.click('[data-vote][data-i="1"]'); ok((await saved(p)).votes['q-first-bag'] === 1, 'a vote is stored');
+      ok(await p.locator('[data-vote].on').count() === 1 && await p.locator('.on > .mine').isVisible(), 'the chosen answer is marked');
+      await p.click('[data-vote][data-i="2"]'); ok((await saved(p)).votes['q-first-bag'] === 2, 'the vote can be changed');
+      await p.click('[data-vote][data-i="2"]'); ok((await saved(p)).votes['q-first-bag'] === undefined, 'a second tap takes the vote back');
+      ok(!/\d+\s*(명|표|%)/.test(await p.locator('[data-th]').innerText()), 'no made-up vote counts');
+    },
+    async () => { // write, edit, delete a post; filters
+      const p = await open('#/talk'); await p.click('[data-write]'); await sleep(400);
+      await p.click('[data-save]'); ok(/제목/.test(await p.locator('.sheet [data-err]').last().innerText()), 'a post needs a title');
+      await p.fill('#pw-t', '첫 가방 <b>질문</b>'); await p.fill('#pw-x', '연락은 010-1234-5678 로 주세요');
+      await p.click('[data-save]'); ok(/전화번호/.test(await p.locator('.sheet [data-err]').last().innerText()), 'a phone number is refused');
+      await p.fill('#pw-x', '정품 싸게 팝니다 연락 주세요'); await p.click('[data-save]'); ok((await p.locator('.sheet [data-err]').last().innerText()).length > 3, 'an offer to sell is refused');
+      await p.fill('#pw-x', '켈리와 버킨 중에 무엇이 편한지 궁금해요.');
+      await p.fill('#pw-p', '켈리'); await sleep(200); await p.locator('[data-found] [data-p]').first().click(); ok(await p.locator('[data-unpick]').count() === 1, 'an item can be attached');
+      await p.click('[data-save]'); await sleep(400); await p.fill('#tk-nick', '운영자'); await p.click('[data-ok]'); await sleep(100);
+      ok(/운영자/.test(await p.locator('.sheet [data-err]').last().innerText()), 'a nickname that looks like the staff is refused');
+      await p.fill('#tk-nick', '예시맨'); await p.click('[data-ok]'); ok(/예시/.test(await p.locator('.sheet [data-err]').last().innerText()), 'a nickname that looks like a sample is refused'); await p.fill('#tk-nick', '하늘'); await p.click('[data-ok]');
+      await sleep(700); const url = p.url(); ok(/#\/talk\/[a-z0-9-]+$/.test(url), 'the new post opens', url);
+      ok((await p.locator('.th1 h2').innerText()) === '첫 가방 <b>질문</b>' && await p.locator('.th1 h2 b').count() === 0, 'markup in a post stays text');
+      await p.fill('#rp-x', '저도 궁금해요'); await p.click('.rpf .btn'); await sleep(200); ok(await p.locator('.rp1').count() === 1, 'a reply appears');
+      await p.click('[data-edit]'); await sleep(400); await p.fill('#pw-t', '첫 가방 질문'); await p.click('.sheet [data-save]'); await sleep(500); ok((await p.locator('.th1 h2').innerText()) === '첫 가방 질문', 'the post can be changed');
+      await p.goto(`${BASE}#/my`); await sleep(400); ok((await p.locator('.view').innerText()).includes('첫 가방 질문'), 'my page lists my post');
+      await p.goto(url); await sleep(400); await p.click('[data-del]'); await sleep(350); await p.locator('.sheet .btn').last().click(); await sleep(500);
+      ok((await saved(p)).posts.length === 0 && !Object.keys((await saved(p)).replies || {}).length, 'deleting takes the post and its replies'); ok(/talk\?v=post/.test(p.url()), 'and leads back to the list');
+    },
+    async () => { // failing storage
+      const p = await open('#/talk/q-first-bag'); await p.evaluate(() => { Storage.prototype.setItem = () => { throw new Error('Quota'); }; });
+      await p.click('[data-vote][data-i="1"]'); await sleep(150); ok(/저장하지 못했어요/.test(await p.locator('.toast').innerText()) && await p.locator('[data-vote].on').count() === 0, 'a vote that cannot be stored says so');
+    },
+    async () => { // item bar
+      const p = await open('#/p/hermes-kelly'); const bar = await p.locator('.pbar').boundingBox(); ok(Math.abs(bar.y + bar.height - 844) < 2, 'the item bar sits at the bottom', JSON.stringify(bar));
+      ok(!(await p.locator('.tabbar').isVisible()), 'it takes the place of the tab bar');
+      await p.click('.pbar [data-wish]'); ok((await saved(p)).wish.length === 1, 'the heart of the bar saves the item');
+      await p.click('[data-ask]'); await sleep(400); ok(await p.locator('[data-unpick]').count() === 1, '물어보기 attaches this item'); await p.click('[data-cancel]'); await sleep(350);
+      await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await sleep(200); const f = await p.locator('.foot').boundingBox(); ok(f.y + f.height <= bar.y + 1, 'the last line is not under the bar', `${f.y + f.height} ${bar.y}`);
+    },
+    async () => { // home tabs and price map
+      const p = await open('#/'); ok((await p.locator('.hnav a').allInnerTexts()).join() === '추천,트렌드,가격,테마', 'four home tabs');
+      for (const [t, h] of [['trend', '#/trend'], ['price', '#/price'], ['themes', '#/themes'], ['home', '#/']]) { await p.click(`.hnav [data-tab="${t}"]`); await sleep(300); ok(p.url().endsWith(h) && await p.locator(`.hnav [data-tab="${t}"].on`).count() === 1 && await p.locator('.tab[data-tab="home"].on').count() === 1, `tab ${t}`); }
+      await p.goto(`${BASE}#/price`); await sleep(400);
+      const r = await p.evaluate(async () => { const E = await import(new URL('js/engine.js', location.href)); const m = E.priceMap('c', 'bag'); const x = m.find((y) => y.b.id === 'hermes'); const l = E.itemsOf('hermes').filter((q) => q.c === 'bag' && !q.np).map((q) => q.p); return { a: [x.lo, x.hi], b: [Math.min(...l), Math.max(...l)], n: m.length }; });
+      ok(String(r.a) === String(r.b), 'the lowest and highest price are those of the catalogue', JSON.stringify(r));
+      await p.click('[data-all]'); ok(await p.locator('.pm').count() === r.n, 'all brands can be shown'); await p.click('[data-c="watch"]'); await sleep(200); ok(/c=watch/.test(p.url()), 'the category is kept in the address');
+    },
+    async () => { // website
+      const p = await open('#/', { width: 1440, height: 900 });
+      ok(await p.locator('.sitebar').isVisible() && !(await p.locator('.tabbar').isVisible()) && !(await p.locator('.hnav').isVisible()), 'wide: top menu instead of tab bars');
+      for (const [t, h] of [['트렌드', '#/trend'], ['가격', '#/price'], ['카테고리', '#/cat'], ['브랜드', '#/brands'], ['커뮤니티', '#/talk']]) { await p.click(`.sb-n >> text="${t}"`); await sleep(250); ok(p.url().includes(h) && (await p.locator('.sb-n .on').allInnerTexts()).join() === t, `wide menu ${t}`, `${p.url()} ${(await p.locator('.sb-n .on').allInnerTexts()).join()}`); }
+      await p.goto(`${BASE}#/shop?c=bag`); await sleep(400); const x = await p.locator('.grid > .card').evaluateAll((l) => new Set(l.slice(0, 8).map((e) => Math.round(e.getBoundingClientRect().x))).size); ok(x === 4, 'wide: four items in a row', x);
+      await p.goto(`${BASE}#/p/hermes-kelly`); await sleep(400); const [l, q] = [await p.locator('.pdp-l').boundingBox(), await p.locator('.pdp-r').boundingBox()]; ok(q.x > l.x + l.width - 1 && Math.abs(q.y - l.y) < 4, 'wide: picture and facts side by side');
+      for (const w of [960, 1024, 1280, 1366, 1600, 1920]) { await p.setViewportSize({ width: w, height: 900 }); await sleep(120); const o = await p.evaluate(() => { const a = document.querySelector('.app').getBoundingClientRect(); const s = [...document.querySelectorAll('.ad-side')].filter((e) => getComputedStyle(e).display !== 'none').map((e) => e.getBoundingClientRect()); return { over: document.documentElement.scrollWidth - innerWidth, hit: s.some((r) => r.left < a.right - 1 && r.right > a.left + 1), out: s.some((r) => r.right > innerWidth || r.left < 0), n: s.length }; }); ok(o.over <= 0 && !o.hit && !o.out, `wide ${w}: nothing overlaps (${o.n} banner)`, JSON.stringify(o)); }
+    },
+  ];
+  await Promise.all(blocks.map((b, i) => b().catch((e) => ok(false, `block ${i + 1} stopped`, String(e.message).split('\n').slice(0, 4).join(' ')))));
+  console.log(`\n${pass} passed, ${fail} failed`); console.log(`ERRORS (${errors.length}):`, errors.slice(0, 8).join('\n'));
+  process.exitCode = fail || errors.length ? 1 : 0; await browser.close();
+})();

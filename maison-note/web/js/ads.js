@@ -2,7 +2,7 @@
 // labelled "광고", never sit inside a ranked list or a product grid, and never look like one of our items.
 //
 // To run a real campaign, add a record to ADS (and its image to web/ads/). Slots:
-//   'home' 'list' 'item'  banner between sections (phones and up)
+//   'home' 'list' 'item' 'talk'  banner between sections (phones and up)
 //   'side'                columns beside the app on wide screens (tablets, foldables, web)
 //   'popup'               bottom sheet on the home screen, at most once a day
 // { id, slots, t, d, cta, href, img?, w?, h?, from?, to?, sample? }
@@ -13,7 +13,7 @@ import { DEMO } from './data.js';
 import { icon } from './icons.js';
 
 export const ADS = [
-  { id: 'sample-banner', sample: 1, slots: ['home', 'list', 'item'], t: '브랜드 배너가 들어가는 자리예요', d: '화면 사이에 한 칸만 놓고, 추천 목록과는 섞지 않아요.', cta: '광고 원칙 보기', href: '#/info/ads' },
+  { id: 'sample-banner', sample: 1, slots: ['home', 'list', 'item', 'talk'], t: '브랜드 배너가 들어가는 자리예요', d: '화면 사이에 한 칸만 놓고, 추천 목록과는 섞지 않아요.', cta: '광고 원칙 보기', href: '#/info/ads' },
   { id: 'sample-side', sample: 1, slots: ['side'], t: '옆 배너 자리', d: '태블릿과 웹처럼 넓은 화면에서만 보여요.', cta: '광고 원칙', href: '#/info/ads' },
   { id: 'sample-popup', sample: 1, slots: ['popup'], t: '팝업 광고가 들어가는 자리예요', d: '하루에 한 번만, 상품을 몇 개 둘러본 뒤 홈에서만 보여요. 앱을 켜자마자 뜨지 않아요.', cta: '광고 원칙 보기', href: '#/info/ads' },
 ];

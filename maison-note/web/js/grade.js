@@ -1,13 +1,32 @@
-// Model grade UI (rule: engine.js gradeOf) and "what the brand is best at" wording.
+// Model grade and brand level UI (rules: engine.js gradeOf and levelOf).
 import { TAX } from './data.js';
-import { gradeOf, label, SUB, CAT, itemsOf, BRAND } from './engine.js';
+import { gradeOf, label, SUB, CAT, itemsOf, BRAND, levelOf, priceSpot } from './engine.js';
 import { priceHTML } from './comp.js';
 import { esc } from './ui.js';
 
 /** Korean "with/as" particle: 코트로, 샌들로, 크로스백으로. */
 export const ro = (s) => { const c = s.charCodeAt(s.length - 1); const f = c >= 0xac00 && c <= 0xd7a3 ? (c - 0xac00) % 28 : 0; return f && f !== 8 ? '으로' : '로'; };
-/** Korean topic particle for a name: 샤넬은, 구찌는. Names that do not end in Hangul get "은(는)". */
-export const topic = (s) => { const c = s.charCodeAt(s.length - 1); return c >= 0xac00 && c <= 0xd7a3 ? ((c - 0xac00) % 28 ? '은' : '는') : '은(는)'; };
+
+/** The four brand levels in one line with the brand's own marked; opens the brands of that level. */
+export function levelLine(b) {
+  const id = levelOf(b);
+  return `<a class="lvl" href="#/brands?ti=${id}" aria-label="브랜드 등급 ${esc(label('tier', id))}, 같은 등급 브랜드 보기">${TAX.tier.map((t) => `<span class="${t.id === id ? 'on' : ''}">${esc(t.label)}</span>`).join('')}</a>`;
+}
+/** 3400000 -> '340만', 210000000 -> '2.1억' */
+export const priceShort = (n) => (n >= 1e8 ? `${(n / 1e8).toFixed(n % 1e8 ? 1 : 0)}억` : `${Math.max(1, Math.round(n / (n >= 1e6 ? 1e5 : 1e4)) * (n >= 1e6 ? 10 : 1)).toLocaleString('ko-KR')}만`);
+/** What the brand costs in the field it is known for: "가방 약 640만–1,880만 원" (lowest to highest price we list). */
+export function rangeText(b) {
+  const x = priceSpot(b);
+  if (!x) return '';
+  const v = itemsOf(b.id).filter((p) => !p.np && (!x.c || p.c === x.c)).map((p) => p.p); const [a, z] = [Math.min(...v), Math.max(...v)].map(priceShort);
+  return `${x.c ? `${CAT.get(x.c).label} ` : ''}약 ${a === z ? a : `${a}–${z}`} 원`;
+}
+/** Where the brand's prices sit, in a few words: "가방 가격대 상위 3%". Empty when we list too few prices. */
+export function spotText(b) {
+  const x = priceSpot(b);
+  if (!x) return '';
+  return `${x.c ? `${CAT.get(x.c).label} ` : ''}가격대 ${x.at >= 0.5 ? `상위 ${Math.max(1, Math.round((1 - x.at) * 100))}%` : x.at >= 0.3 ? '중간' : '낮은 편'}`;
+}
 
 export const gradePill = (g) => (g ? `<span class="gp ${g.id}">${esc(label('grade', g.id))}</span>` : '');
 
@@ -26,7 +45,7 @@ export function gradePanel(p) {
     <p class="gnote">가격 순서로 나눈 메종 노트의 구분이에요. 브랜드가 정한 등급이나 품질 점수가 아니에요. <a class="link" href="#/info/grade">기준 보기</a></p></div>`;
 }
 
-/** Brand page: its models of one category from the top grade down. */
+/** Brand story: its models of one category from the top grade down. */
 export function ladder(list, max = 12) {
   const mixed = new Set(list.map((p) => p.b)).size > 1;
   const rows = list.map((p) => ({ p, g: gradeOf(p) })).filter((x) => x.g).sort((x, y) => y.p.p - x.p.p || y.p.es - x.p.es);

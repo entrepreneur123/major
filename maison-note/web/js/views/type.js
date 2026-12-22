@@ -23,7 +23,7 @@ export function fameRows(list, sid) {
   for (const { b, t } of list) by.set(b, [...(by.get(b) || []), t]);
   return `<div class="fame">${[...by].map(([b, ts]) => {
     const it = ts.map((t) => sigItem(b.id, { s: sid, t })).find((p) => p && hasPhoto(p)); // no logo tile here: the logo is already on the row
-    return `<a href="#/b/${b.id}"><div class="fm">${bMark(b, 'list')}</div><div class="fx"><p>${esc(ts.join(', '))}</p></div>${it ? pImg(it, 'th', { sizes: '64px' }) : ''}</a>`;
+    return `<a href="#/b/${b.id}"><div class="fm">${bMark(b, 'list')}<span class="ko">${esc(b.k)}</span></div><div class="fx"><p>${esc(ts.join(', '))}</p></div>${it ? pImg(it, 'th', { sizes: '64px' }) : ''}</a>`;
   }).join('')}</div>`;
 }
 
@@ -38,7 +38,7 @@ export default function type(ctx) {
   const tr = TREND.trends.filter((t) => t.f?.s?.includes(s.id));
   // Shortcuts into the filtered list; only those that lead somewhere and narrow it down.
   const count = (fn) => items.filter(fn).length;
-  const quick = [['g=W', '여성', count((p) => p.g.includes('W'))], ['g=M', '남성', count((p) => p.g.includes('M'))], ['g=U', '공용', count((p) => p.g.includes('U'))], ['lv=entry', '입문', count((p) => p.lv === 'entry')], ['lv=high', '하이엔드', count((p) => p.lv === 'high')], ['lg=none', '로고리스', count((p) => p.lg === 'none')], ['ph=price', '정가 확인', count((p) => p.pAt)]].filter(([, , k]) => k && k < items.length);
+  const quick = [['g=W', '여성', count((p) => p.g.includes('W'))], ['g=M', '남성', count((p) => p.g.includes('M'))], ['g=U', '공용', count((p) => p.g.includes('U'))], ['lv=entry', '입문', count((p) => p.lv === 'entry')], ['lv=high', '상위 라인', count((p) => p.lv === 'high')], ['lg=none', '로고리스', count((p) => p.lg === 'none')], ['ph=price', '정가 확인', count((p) => p.pAt)]].filter(([, , k]) => k && k < items.length);
   const photos = showcase(items, 8, { perBrand: 1 }); const looks = looksOf(s.id);
 
   const html = `

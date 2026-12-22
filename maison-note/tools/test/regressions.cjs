@@ -29,7 +29,7 @@ async function loadIds() {
   const browser = await chromium.launch();
   const errors = [];
   const newPage = async (init, arg) => {
-    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true });
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, locale: 'ko-KR' });
     if (init) await ctx.addInitScript(init, arg);
     const page = await ctx.newPage();
     page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
@@ -65,9 +65,9 @@ async function loadIds() {
     ok(said === `품평 ${shown}개`, 'the rating summary matches the reviews shown', `${said} / ${shown}`);
     // wish toggle with failing storage
     await page.evaluate(() => { Storage.prototype.setItem = function () { throw new Error('Quota'); }; });
-    const before = await page.getAttribute('.topbar [data-wish]', 'aria-pressed');
-    await page.click('.topbar [data-wish]'); await sleep(200);
-    const after = await page.getAttribute('.topbar [data-wish]', 'aria-pressed');
+    const before = await page.getAttribute('.pbar [data-wish]', 'aria-pressed');
+    await page.click('.pbar [data-wish]'); await sleep(200);
+    const after = await page.getAttribute('.pbar [data-wish]', 'aria-pressed');
     const toast = await page.textContent('.toast');
     ok(before === after && /저장하지 못했어요/.test(toast), 'wish tap with failing storage changes nothing and says so', `${before}->${after} ${toast}`);
     await page.evaluate(() => { Storage.prototype.setItem = window.__realSet; });
@@ -136,7 +136,7 @@ async function loadIds() {
   blocks.push(async () => {
     const page = await newPage();
     await page.goto(BASE + '#/'); await sleep(400);
-    for (const t of ['cat', 'brands', 'trend', 'my', 'cat', 'brands', 'my']) { await page.click(`.tab[data-tab="${t}"]`); await sleep(200); }
+    for (const t of ['cat', 'brands', 'talk', 'my', 'cat', 'brands', 'my']) { await page.click(`.tab[data-tab="${t}"]`); await sleep(200); }
     let presses = 0; let r = true;
     while (r && presses < 20) { r = await page.evaluate(() => window.__onAndroidBack()); presses++; await sleep(200); }
     ok(presses <= 3, '7 tab switches: back exits within 3 presses', `presses=${presses}`);
@@ -250,8 +250,8 @@ async function loadIds() {
     await page.goto(BASE);
     await page.evaluate((list) => localStorage.setItem('mn.v1', JSON.stringify({ v: 1, wish: list })), ids.slice(0, 300));
     await page.goto('about:blank'); await page.goto(BASE + `#/p/${ids[310]}`);
-    await page.waitForSelector('[data-wish]'); await page.click('.topbar [data-wish]');
-    const full = await page.evaluate(() => ({ n: JSON.parse(localStorage.getItem('mn.v1')).wish.length, t: document.querySelector('.toast').textContent, on: document.querySelector('.topbar [data-wish]').classList.contains('on') }));
+    await page.waitForSelector('[data-wish]'); await page.click('.pbar [data-wish]');
+    const full = await page.evaluate(() => ({ n: JSON.parse(localStorage.getItem('mn.v1')).wish.length, t: document.querySelector('.toast').textContent, on: document.querySelector('.pbar [data-wish]').classList.contains('on') }));
     ok(full.n === 300 && /300/.test(full.t) && !full.on, 'a full wish list says so and drops nothing', JSON.stringify(full));
     await page.evaluate(() => { location.hash = '#/wish'; });
     await page.waitForSelector('.grid [data-wish]');
@@ -293,13 +293,13 @@ async function loadIds() {
   // 16. nothing sticks out sideways, also with every row at the bottom of a guide opened
   blocks.push(async () => {
     const page = await newPage(); const wide = [];
-    for (const h of ['#/g/material/lambskin', '#/g/age/30e', '#/type/trench', '#/b/jean-paul-gaultier', `#/p/${P3}`]) {
+    for (const h of ['#/g/material/lambskin', '#/g/age/30e', '#/type/trench', '#/b/jean-paul-gaultier/about', `#/p/${P3}`]) {
       await page.goto('about:blank'); await page.goto(BASE + h); await page.waitForSelector('details.fold');
       const w = await page.evaluate(() => { document.querySelectorAll('details.fold').forEach((d) => { d.open = true; }); return document.documentElement.scrollWidth - window.innerWidth; });
       if (w > 0) wide.push(`${h} +${w}`);
     }
     ok(wide.length === 0, 'opened rows stay inside the screen', wide.join(', '));
-    await page.goto('about:blank'); await page.goto(BASE + '#/b/jean-paul-gaultier'); await page.waitForSelector('details.fold');
+    await page.goto('about:blank'); await page.goto(BASE + '#/b/jean-paul-gaultier/about'); await page.waitForSelector('details.fold');
     const opened = await page.evaluate(() => new Promise((done) => { window.open = (u) => { done(u); return null; }; document.querySelectorAll('details.fold').forEach((d) => { d.open = true; }); const a = [...document.querySelectorAll('.facts a[data-ext]')].pop(); if (a) a.click(); setTimeout(() => done(''), 500); }));
     ok(/^https:\/\/.+\/$/.test(opened), 'an official address without a path opens', opened);
     await page.context().close();
@@ -334,7 +334,39 @@ async function loadIds() {
     await page.context().close();
   });
 
-  await Promise.all(blocks.map((b) => b()));
+  // 19. brand page: a tab chosen far down the page starts its list at the top, under the fixed bars; the address reopens it
+  blocks.push(async () => {
+    const page = await newPage();
+    await page.goto(BASE + '#/b/prada'); await page.waitForSelector('.bgrp .card');
+    await page.evaluate(() => window.scrollTo(0, 2600)); await page.waitForTimeout(250);
+    await page.click('[data-bc="clothing"]'); await page.waitForTimeout(300);
+    const at = await page.evaluate(() => ({ top: Math.round(document.querySelector('[data-res]').getBoundingClientRect().top), bar: Math.round(document.querySelector('[data-tabs]').getBoundingClientRect().bottom), on: document.querySelector('[data-bc].on').textContent }));
+    ok(Math.abs(at.top - at.bar) <= 2 && at.on.startsWith('의류'), 'a brand tab chosen far down starts at its first item', JSON.stringify(at));
+    await page.goto('about:blank'); await page.goto(BASE + '#/b/prada?c=clothing&s=nope'); await page.waitForSelector('.bgrp .card');
+    const n = await page.evaluate(() => [document.querySelectorAll('.bgrp .card').length, Number(document.querySelector('[data-bc="clothing"] .n').textContent)]);
+    ok(n[0] === Math.min(24, n[1]), 'an unknown garment type in the address shows the whole category', n.join('/'));
+    await page.context().close();
+  });
+
+  // 20. every kind of text is set in its own bundled typeface, and mood names have every letter in theirs
+  blocks.push(async () => {
+    const page = await newPage();
+    await page.goto(BASE); await page.waitForSelector('.vcols a');
+    const r = await page.evaluate(async () => {
+      await document.fonts.ready;
+      const fam = (sel) => getComputedStyle(document.querySelector(sel)).fontFamily.split(',')[0].replace(/["']/g, '');
+      const want = { body: 'MN Sans', '.h2': 'MN Sans', '.cover-d': 'MN Read', '.lines a': 'MN Read', '.vcols .f-bloom': 'MN Bloom', '.ages b': 'MN Plain' };
+      const bad = Object.entries(want).filter(([s, f]) => fam(s) !== f).map(([s]) => `${s}: ${fam(s)}`);
+      const failed = [...document.fonts].filter((f) => f.status === 'error').map((f) => f.family);
+      return [...bad, ...failed];
+    });
+    ok(r.length === 0, 'each voice uses its own typeface', r.join(', '));
+    await page.context().close();
+  });
+
+  // `regressions.cjs <url> 1/2` runs every second block, so that two runs side by side cover all of them.
+  const [part, parts] = (process.argv[3] || '1/1').split('/').map(Number);
+  await Promise.all(blocks.filter((_, i) => i % parts === part - 1).map((b) => b().catch((e) => ok(false, 'a block stopped', String(e.message).split('\n').slice(0, 4).join(' ')))));
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exitCode = fail || errors.length ? 1 : 0;
   console.log(`ERRORS (${errors.length}):`, errors.slice(0, 10).join('\n'));

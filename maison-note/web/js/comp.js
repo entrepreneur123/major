@@ -1,7 +1,7 @@
 // Shared view components (HTML strings). All data strings pass through esc().
 import { icon } from './icons.js';
 import { esc, won } from './ui.js';
-import { BRAND, bandOf } from './engine.js';
+import { BRAND, CAT, SUB, STRONG, bandOf } from './engine.js';
 import { isWished, wishCount } from './store.js';
 import { TAX } from './data.js';
 import { PHOTOS, LOGOS, MORE, LOOKS } from './media.js';
@@ -18,10 +18,13 @@ export const priceHTML = (p) => (p.np ? '<span class="np">가격 미확인</span
 const COLOR = new Map(TAX.color.map((c) => [c.id, c.hex]));
 
 // ------------------------------------------------------------------ letter plates
-// Our own picture language: the first letter of the model name, cut large in a high-contrast roman and printed in
-// the item's own colour. Behind a cut-out photo it is a pale tint; for items without a free photo it is the picture.
+// Our own picture language: the first letter of the model name, cut large and printed in the item's own colour: in a
+// high-contrast roman for classic houses, in geometric capitals for modern ones (by the brand's moods). Behind a cut-out photo it is a pale tint; for items without a free photo it is the picture.
 const GROUND = '#F4F3F1'; const STONE = '#E4DFD6';
 const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+const MODERN = new Set(['minimal', 'officechic', 'street', 'sporty', 'gorp', 'genderless', 'avant', 'dark', 'y2k', 'art']);
+const PLAIN = new Map();
+const isPlain = (bid) => { if (!PLAIN.has(bid)) { const m = BRAND.get(bid)?.m || []; PLAIN.set(bid, m.length > 0 && m.filter((x) => MODERN.has(x)).length * 2 > m.length); } return PLAIN.get(bid); };
 const initial = (p) => (p.n.normalize('NFKD').match(/[A-Za-z0-9]/)?.[0] || BRAND.get(p.b).n.match(/[A-Za-z]/)?.[0] || 'M').toUpperCase();
 const mix = (a, b, t) => `#${[1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * t + parseInt(b.slice(i, i + 2), 16) * (1 - t)).toString(16).padStart(2, '0')).join('')}`;
 // Crops as [size, centre, baseline] in a 100 x 120 box, and which of them keep each letter readable.
@@ -33,7 +36,7 @@ function plate(p, kind, behind) {
   const pale = c === 'white' || c === 'clear'; const g = pale ? STONE : GROUND;
   const ch = initial(p); const set = FIT[ch] || DIGIT;
   const [fs, x, y] = kind === 'thumb' ? [118, 50, 101] : CROPS[set[hash(p.id) % set.length]];
-  return `<svg viewBox="0 0 100 120" preserveAspectRatio="xMidYMid slice" style="background:${g}" aria-hidden="true" focusable="false"><text x="${x}" y="${y}" font-size="${fs}" text-anchor="middle" fill="${pale ? '#FFFFFF' : behind ? mix(hex, g, 0.24) : hex}">${ch}</text></svg>`;
+  return `<svg viewBox="0 0 100 120" preserveAspectRatio="xMidYMid slice" style="background:${g}" aria-hidden="true" focusable="false"><text x="${x}" y="${y}" font-size="${fs}" text-anchor="middle"${isPlain(p.b) ? ' class="pln"' : ''} fill="${pale ? '#FFFFFF' : behind ? mix(hex, g, 0.24) : hex}">${ch}</text></svg>`;
 }
 const isCut = (id) => (PHOTOS[id]?.ch || '').includes('배경 제거'); // these files are transparent (tools/photos/alpha.py)
 /**
@@ -49,12 +52,22 @@ export function pImg(p, cls = '', { sizes = '(min-width: 560px) 260px, 46vw', he
 }
 /** Text for a vertical line: numbers of one or two digits stand upright, longer ones and Latin words turn with the line. */
 export const vert = (s) => String(s).split(/(\d{1,2}(?![\dA-Za-z.,])|[A-Za-z\d][A-Za-z\d.,&-]*)/).map((x, i) => (i % 2 ? `<span class="${/^\d{1,2}$/.test(x) ? 'tcy' : 'rot'}">${esc(x)}</span>` : esc(x))).join('');
+// ------------------------------------------------------------------ voices
+// Which typeface sets the name of a mood or theme: plain and bold for the modern ones, the serif for the quiet and
+// classic ones, the petal-ended display face for the soft and the eccentric ones. Everything else keeps the sans.
+const FACE = new Map(Object.entries({
+  read: 'quiet oldmoney classic french preppy resort vintage western boho cashmere weave table wedding gift-parents fifties small-leather voyage',
+  bloom: 'feminine romantic ballet glam avant dark art playful guest party scent layer selfgift',
+  bold: 'street sporty gorp y2k logo newgen',
+}).flatMap(([f, ids]) => ids.split(' ').map((id) => [id, `f-${f}`])));
+export const faceOf = (id) => FACE.get(id) || 'f-sans';
+
 /**
  * Cover of a page: a tall picture running off the left edge with the title set vertically beside it.
  * The title shrinks with its length (--n), so it always ends with the picture. after: trusted markup below both.
  */
-export const cover = (p, title, { href = '', aria = '', after = '' } = {}) => {
-  const inner = `<span class="cover-p">${p ? pImg(p, '', { hero: true }) : ''}</span><span class="cover-t" style="--n:${[...title].length}"${href ? ' aria-hidden="true"' : ''}>${href ? vert(title) : `<h2>${vert(title)}</h2>`}</span>${after}`;
+export const cover = (p, title, { href = '', aria = '', after = '', face = 'f-sans' } = {}) => {
+  const inner = `<span class="cover-p">${p ? pImg(p, '', { hero: true }) : ''}</span><span class="cover-t ${face}" style="--n:${[...title].length}"${href ? ' aria-hidden="true"' : ''}>${href ? vert(title) : `<h2>${vert(title)}</h2>`}</span>${after}`;
   return href ? `<a class="cover" href="${href}" aria-label="${esc(aria || title)}">${inner}</a>` : `<div class="cover">${inner}</div>`;
 };
 /** Up to n items for a photo collage: background-removed photos first (they sit cleanly on the
@@ -136,7 +149,6 @@ const MARK = {
   hero: { area: 8200, minH: 26, maxH: 72, maxW: 250 },
   thumb: { area: 480, minH: 6, maxH: 22, maxW: 46 },
   wall: { area: 1750, minH: 11, maxH: 34, maxW: 92 },
-  word: { area: 3000, minH: 13, maxH: 34, maxW: 168 },
 };
 export function bMark(b, size = 'card') {
   const L = LOGOS[b.id];
@@ -153,6 +165,13 @@ export function bMark(b, size = 'card') {
   return `<img class="bm bm-${size}" src="img/brand/${full ? L.f : L.wm}" alt="${esc(b.n)}" style="width:${w.toFixed(1)}px;height:${h.toFixed(1)}px" decoding="async">`;
 }
 
+/** What a brand is known for: its strongest field, and up to two of its famous pieces there. */
+const famous = (b) => { const x = STRONG.get(b.id)?.[0]; return x ? { c: CAT.get(x.c).label, t: x.items.slice(0, 2).map((i) => i.t).join(', ') } : { c: '', t: '' }; };
+/** A brand in a list: logo and Korean name side by side, its famous pieces below, its field at the far right. */
+export const brandRow = (b) => { const f = famous(b); return `<a class="brow" href="#/b/${b.id}"><span class="nm">${bMark(b, 'list')}<span class="ko">${esc(b.k)}</span></span><span class="r">${esc(f.c)}</span>${f.t ? `<span class="fa">${esc(f.t)}</span>` : ''}</a>`; };
+/** The same in one line, under a logo: "샤넬 가방". */
+export const brandSide = (b) => `<span class="r">${esc(b.k)} <em>${esc(famous(b).c)}</em></span>`;
+
 export const WORDMARK = '<img class="wm-img" src="img/mark/wordmark.svg" alt="MAISON NOTE" decoding="async">';
 /** titleHtml: trusted markup (a brand logo) shown instead of the text title. */
 export function topbar({ back = false, title = '', caps = false, home = false, right = '', titleHtml = '' } = {}) {
@@ -161,6 +180,9 @@ export function topbar({ back = false, title = '', caps = false, home = false, r
     : titleHtml ? `<div class="title logo">${titleHtml}</div>` : `<h1 class="title ${caps ? 'caps' : ''}">${esc(title)}</h1>`;
   return `<header class="topbar ${home ? 'home' : ''}"><div class="l">${l}</div>${mid}<div class="r">${right}</div></header>`;
 }
+/** The screens that belong to the home tab, one tap apart. */
+export const HOME_TABS = [['home', '추천', '#/'], ['trend', '트렌드', '#/trend'], ['price', '가격', '#/price'], ['themes', '테마', '#/themes']];
+export const homeNav = (on) => `<nav class="hnav" aria-label="홈 메뉴">${HOME_TABS.map(([id, l, h]) => `<a href="${h}" data-tab="${id}" class="${id === on ? 'on' : ''}"${id === on ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>`;
 /** Right side of the top bar: two words, search and the wish list (with its count). */
 export const wishLink = () => { const n = wishCount(); return `<a class="tl" href="#/wish" data-wishlink aria-label="위시리스트${n ? `, ${n}개` : ''}">위시${n ? `<i class="dot">${n > 99 ? '99+' : n}</i>` : ''}</a>`; };
 export const searchBtn = ({ wish = true } = {}) => `<a class="tl" href="#/search">검색</a>${wish ? wishLink() : ''}`;
@@ -170,10 +192,11 @@ export function wishBtn(p, cls = 'wish') {
   return `<button class="${cls} ${on ? 'on' : ''}" data-wish="${esc(p.id)}" aria-pressed="${on}" aria-label="${esc(p.k)} 위시리스트${on ? '에서 빼기' : '에 담기'}">${icon('heart')}</button>`;
 }
 
-export function card(p, { rank, note = '', wish = true } = {}) {
+/** own: on the brand's own page the kind of item stands where the logo would repeat. */
+export function card(p, { rank, note = '', wish = true, own = false } = {}) {
   return `<div class="card"><a href="#/p/${esc(p.id)}">
     <div class="ph">${pImg(p)}${rank ? `<span class="rankbadge">${rank}</span>` : ''}</div>
-    <div class="info"><div class="brand">${bMark(BRAND.get(p.b), 'card')}</div><div class="name">${esc(p.k)}</div><div class="price">${priceHTML(p)}</div>${note ? `<div class="lv">${esc(note)}</div>` : ''}</div>
+    <div class="info">${own ? `<div class="ty">${esc(SUB.get(p.s)?.label ?? '')}</div>` : `<div class="brand">${bMark(BRAND.get(p.b), 'card')}</div>`}<div class="name">${esc(p.k)}</div><div class="price">${priceHTML(p)}</div>${note ? `<div class="lv">${esc(note)}</div>` : ''}</div>
   </a>${wish ? wishBtn(p) : ''}</div>`;
 }
 /** Dense row for the list view: small picture, brand, name and price. */
@@ -188,7 +211,7 @@ const PAGE = 24;
 const LISTS = new Map();
 let listSeq = 0;
 function paged(list, mode) {
-  const draw = mode === 'list' ? listRow : card;
+  const draw = mode === 'list' ? listRow : mode === 'own' ? (p) => card(p, { own: true }) : card;
   const wrap = mode === 'list' ? 'llist' : 'grid';
   const first = `<div class="${wrap}">${list.slice(0, PAGE).map((p) => draw(p)).join('')}</div>`;
   if (list.length <= PAGE) return first;
