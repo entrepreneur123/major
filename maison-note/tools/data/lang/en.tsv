@@ -1,4 +1,3 @@
-'가방 가격대 상위 3%' 같은 표시가 그 가운데 값의 위치예요. 추정 가격도 함께 계산하고, 가격이 있는 상품이 3개보다 적으면 계산하지 않아요.	A label such as 'Bag prices, top 3%' shows where that median sits. Estimated prices are included in the calculation, and we do not calculate it when fewer than 3 items have a price.
 '기저귀 가방'은 잊어라…연예인들이 다시 '보부상백'을 드는 이유	Forget the 'diaper bag': why celebrities are carrying the 'peddler's bag' again
 '뒤로' 버튼을 한 번 더 누르면 종료돼요	Press back again to exit
 '예시' 표시가 붙은 후기는 화면 구성을 보여 주기 위한 견본이에요. 실제 사용자의 글이 아니에요.	Reviews marked 'Sample' are examples that show how the page looks. They were not written by real users.
@@ -5651,9 +5650,6 @@ sr1 스컬프트	sr1 Sculpt
 최신순	Newest
 추운 곳에서는 접히는 부분이 갈라질 수 있으니 실온에 두세요.	Folds can crack in the cold, so keep it at room temperature.
 추울수록 끌리는 향, 캐시미어 향수의 계절이 왔다	The colder it gets, the more it appeals: the season of cashmere perfume is here
-추정	Estimated
-추정 가격과 급은 메종 노트가 정리한 값이에요. 정확한 사양은 공식 홈페이지에서 확인해 주세요.	Estimated prices and levels are compiled by MAISON NOTE. Please check exact specifications on the official website.
-추정 가격을 포함한 상품 수예요.	Item count includes estimated prices.
 추천	Picks
 추천 나이대	Suggested age
 추천 목록, 인덱스, 테마, 급에는 광고를 섞지 않아요. 돈을 받고 순서를 바꾸지 않아요.	We do not mix ads into picks, the index, themes or levels. We do not take money to change the order.
@@ -6936,10 +6932,6 @@ sr1 스컬프트	sr1 Sculpt
 화장품이 샐 수 있으니 안감은 닦이는 것이 편해요. 가루는 바로 털어 내세요.	Makeup can leak, so a wipeable lining is easier. Brush off powder right away.
 화제의 제품	Trending items
 확인	OK
-확인하지 못한 가격은 추정 가격대로 분류했어요.	Prices we could not confirm are sorted by estimated price range.
-확인한 가격에는 확인 날짜와 출처를 함께 적어요. 확인한 지 90일이 지나면 오래된 가격이라고 알려 드려요. 확인하지 못한 가격은 정확한 숫자 대신 '300–500만원대 추정'처럼 가격대로만 보여줘요.	Confirmed prices are shown with the date checked and the source. When 90 days have passed since the check, we tell you the price is old. Prices we could not confirm are shown only as a range, such as '3-5 million won, estimated', instead of an exact number.
-확인한 정가에는 날짜와 출처를 적고, 확인하지 못한 가격은 숫자 대신 추정 가격대로만 보여줘요.	Confirmed list prices are shown with a date and source. Prices we could not confirm are shown only as an estimated range, not as a figure.
-확인한 정가와 추정 가격을 함께 써요. 추정 가격으로 계산한 상품에는 '추정'이라고 적어요.	We use both confirmed list prices and estimated prices. Items calculated with an estimated price are marked 'Estimated'.
 확장	Expansion
 환기되는 곳에서 30cm쯤 떨어져 보호 스프레이를 고르게 뿌리세요.	In an airy place, spray a protector evenly from about 30 cm away.
 활용도	Usefulness

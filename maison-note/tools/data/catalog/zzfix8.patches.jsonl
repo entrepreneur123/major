@@ -1,0 +1,20 @@
+{"id": "dg-brogue-oxford", "patch": {"z": "h0"}}
+{"id": "prada-chocolate-loafer-w", "patch": {"z": "h2"}}
+{"id": "montblanc-meisterstuck-cardholder", "patch": {"spec": {"소재": "매끈한 가죽, 패브릭 안감", "구성": "카드 포켓 6개, 추가 포켓", "크기": "10 x 8cm"}, "mt": ["leather"]}}
+{"id": "toteme-tuxedo-loafers", "patch": {"spec": {"소재": "글로시 페이턴트 가죽, 양가죽 안감", "디테일": "그로그랭 리본과 파이핑", "굽": "고무 굽", "생산": "이탈리아"}, "mt": ["patent"]}}
+{"id": "altuzarra-origami-bag-mini", "patch": {"spec": {"소재": "가죽", "크기": "가로 29.5 x 세로 13 x 폭 16cm", "스트랩": "핸들 드롭 58.5cm", "제조": "스페인"}, "mt": ["leather"]}}
+{"id": "isabel-marant-bryce-sneakers", "patch": {"p": 660000, "pAt": "2026.12 확인", "pSrc": "브랜드 공식 온라인 스토어의 미국 가격", "fp": [495, "USD"], "src": "https://us.isabelmarant.com/products/bk0014fac4e12ssrby-bryce-sneakers-scarlet-red-burgundy"}}
+{"id": "isabel-marant-tomas-cap", "patch": {"p": 300000, "pAt": "2026.12 확인", "pSrc": "브랜드 공식 온라인 스토어의 미국 가격", "fp": [225, "USD"], "src": "https://us.isabelmarant.com/products/cq053xfad2c05a30fb-tomas-cap-blue"}}
+{"id": "creed-aventus-soap", "patch": {"p": 80000, "pAt": "2026.12 확인", "pSrc": "브랜드 공식 온라인 스토어의 미국 가격", "fp": [60, "USD"], "src": "https://creedboutique.com/products/aventus-perfumed-soap"}}
+{"id": "tom-ford-emotionproof-mascara", "patch": {"p": 81000, "pAt": "2026.12 확인", "pSrc": "브랜드 공식 온라인 스토어의 미국 가격", "fp": [61, "USD"], "src": "https://www.tomfordbeauty.com/products/emotionproof-mascara", "spec": {"색상": "블랙", "용량": "0.27oz(약 8mL)", "타입": "워터프루프"}}}
+{"id": "tom-ford-neroli-portofino-edp", "patch": {"p": 400000, "pAt": "2026.12 확인", "pSrc": "브랜드 공식 온라인 스토어의 미국 가격", "fp": [300, "USD"], "src": "https://www.tomfordbeauty.com/products/neroli-portofino-eau-de-parfum"}}
+{"id": "shihara-angle-ring-01", "patch": {"p": 5075000, "pAt": "2026.12 확인", "pSrc": "브랜드 공식 온라인 스토어의 미국 가격", "fp": [3806, "USD"], "src": "https://www.shihara.com/products/angle-ring-01-0"}}
+{"id": "assouline-travel-notebook", "patch": {"p": 73000, "pAt": "2026.12 확인", "pSrc": "브랜드 공식 온라인 스토어의 미국 가격", "fp": [55, "USD"], "src": "https://www.assouline.com/products/travel-from-home-notebook-st-tropez-soleil"}}
+{"id": "bell-ross-br-05-36", "patch": {"p": 6429000, "pAt": "2026.12 확인", "pSrc": "브랜드 공식 온라인 스토어의 유럽 가격", "fp": [4500, "EUR"], "src": "https://bellross.com/products/br-05-36-mm-black-steel"}}
+{"id": "bell-ross-br-03-diver", "patch": {"p": 6429000, "pAt": "2026.12 확인", "pSrc": "브랜드 공식 온라인 스토어의 유럽 가격", "fp": [4500, "EUR"], "src": "https://bellross.com/products/br-03-diver-black-steel"}}
+{"id": "maxmara-teddy", "patch": {"p": 6227000, "pAt": "2026.12 확인", "pSrc": "브랜드 공식 온라인 스토어의 미국 가격", "fp": [4670, "USD"], "src": "https://us.maxmara.com/p-1016086206001-teddy-camel"}}
+{"id": "sisley-kabuki-brush", "patch": {"p": 127000, "pAt": "2026.12 확인", "pSrc": "브랜드 공식 온라인 스토어의 미국 가격", "fp": [95, "USD"], "src": "https://www.sisley-paris.com/en-US/kabuki-brush-180014.html"}}
+{"id": "sisley-smoothing-shampoo-macadamia", "patch": {"p": 133000, "pAt": "2026.12 확인", "pSrc": "브랜드 공식 온라인 스토어의 미국 가격", "fp": [100, "USD"], "src": "https://www.sisley-paris.com/en-US/revitalizing-smoothing-shampoo-with-macadamia-oil-100191.html"}}
+{"id": "jimmy-choo-azia-95", "patch": {"p": 1327000, "pAt": "2026.12 확인", "pSrc": "브랜드 공식 온라인 스토어의 미국 가격", "fp": [995, "USD"], "src": "https://us.jimmychoo.com/en/women/shoes/azia-95/deep-merlot-patent-leather-sandals-AZIA95PAT061998.html"}}
+{"id": "lladro-belle-de-nuit-table-lamp", "patch": {"p": 1676000, "pAt": "2026.12 확인", "pSrc": "브랜드 공식 온라인 스토어의 캐나다 가격", "fp": [1810, "CAD"], "src": "https://www.lladro.com/en_ca/belle-de-nuit-table-lamp-multicolor-us-en-ca-01023302.html"}}
+{"id": "marineserre-moon-catsuit", "patch": {"p": 701000, "pAt": "2026.12 확인", "pSrc": "브랜드 공식 한국 스토어 가격", "src": "https://www.marineserre.com/products/recycled-jersey-moon-catsuit-white"}}

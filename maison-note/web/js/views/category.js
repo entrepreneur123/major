@@ -2,11 +2,12 @@
 // (product categories, then age, mood, occasion, price ...), the right pane lists its options
 // with the number of items. State lives in ?v=.
 import { TAX, THEMES, PRODUCTS } from '../data.js';
-import { CAT, SUB_COUNT, FAME, facets, emptyFilter, filterFrom, shopLink, BRAND, themeProducts, sortProducts } from '../engine.js';
+import { CAT, SUB_COUNT, FAME, facets, emptyFilter, filterFrom, shopLink, BRAND, filterProducts, sortProducts } from '../engine.js';
 import { TREND } from '../editorial.js';
 import { topbar, searchBtn, bMark, pImg, heroPicks } from '../comp.js';
 import { ro } from '../grade.js';
 import { esc, haptic } from '../ui.js';
+import { AGED } from '../age.js';
 
 const EXTRA = [
   ['age', '나이대'], ['mood', '무드'], ['occasion', '상황'], ['price', '예산'], ['avail', '판매 상태'], ['trend', '트렌드'], ['theme', '테마'],
@@ -33,7 +34,7 @@ function pane(v) {
     const top = [...new Set(fame)].map((id) => ({ b: BRAND.get(id), n: f.counts.br.get(id) || 0 })).sort((x, y) => y.n - x.n).slice(0, 8);
     const det = TAX.detail.filter((d) => d.cat === v && n(f.counts.z, d.id));
     return `<a class="call" href="#/shop?c=${v}">${esc(cat.label)} 전체보기</a>
-      <div class="cg3">${[['W', '여성'], ['M', '남성'], ['U', '공용']].map(([g, l]) => `<a href="#/shop?c=${v}&g=${g}">${l}</a>`).join('')}</div>
+      ${AGED.has(v) ? `<div class="cg3">${[['W', '여성'], ['M', '남성'], ['U', '공용']].map(([g, l]) => `<a href="#/shop?c=${v}&g=${g}">${l}</a>`).join('')}</div>` : ''}
       ${cat.groups.map((g) => ({ g, subs: g.subs.filter((s) => SUB_COUNT.get(s.id)) })).filter((x) => x.subs.length).map(({ g, subs }) => block(g.label, tiles(subs))).join('')}
       ${det.length ? block(TAX.detailName.find((d) => d.id === v)?.label || '세부', det.map((d) => row(`#/shop?c=${v}&z=${d.id}`, d.label, n(f.counts.z, d.id))).join('')) : ''}
       ${top.length ? block(`${cat.label}${ro(cat.label)} 알려진 브랜드`, `<div class="wall sm">${top.map((x) => `<a href="#/b/${x.b.id}" aria-label="${esc(x.b.n)}">${bMark(x.b, 'wall')}</a>`).join('')}</div>`) : ''}
@@ -47,7 +48,7 @@ function pane(v) {
     case 'avail': return block('지금 살 수 있는지', TAX.avail.filter((o) => n(C.av, o.id)).map((o) => row(`#/shop?av=${o.id}`, o.label, n(C.av, o.id))).join(''))
       + '<p class="cnote"><a class="link" href="#/archive">한정판과 단종 제품 모아 보기</a></p>';
     case 'trend': return block('', TREND.trends.map((t) => row(`#/trend/${t.id}`, t.k, n(C.tr, t.id))).join('') || '<p class="cnote">준비 중이에요.</p>');
-    case 'theme': return [...new Set(THEMES.map((t) => t.grp))].map((g) => block(g, THEMES.filter((t) => t.grp === g).map((t) => ({ t, c: themeProducts(t).length })).filter((x) => x.c).map(({ t, c }) => row(`#/t/${t.id}`, t.ko, c)).join(''))).join('');
+    case 'theme': return [...new Set(THEMES.map((t) => t.grp))].map((g) => block(g, THEMES.filter((t) => t.grp === g).map((t) => ({ t, c: filterProducts(filterFrom(t.f)).length })).filter((x) => x.c).map(({ t, c }) => row(`#/t/${t.id}`, t.ko, c)).join(''))).join('');
     case 'color': return block('', TAX.color.filter((o) => n(C.cl, o.id)).map((o) => `<a class="crow" href="#/shop?cl=${o.id}"><span class="t">${swatch(o)}${esc(o.label)}</span><span class="n">${n(C.cl, o.id)}</span></a>`).join(''));
     case 'material': return block('', TAX.material.filter((o) => n(C.mt, o.id)).map((o) => row(`#/g/material/${o.id}`, o.label, n(C.mt, o.id))).join(''));
     case 'pattern': return block('', TAX.pattern.filter((o) => n(C.pt, o.id)).map((o) => row(`#/g/pattern/${o.id}`, o.label, n(C.pt, o.id))).join(''));

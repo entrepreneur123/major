@@ -1,0 +1,25 @@
+# 공식 사이트에서 사실만 모으는 도구 (0.8.0)
+
+브랜드가 직접 운영하는 사이트의 상품 정보를 천천히 읽어 이름, 정가, 소재, 크기, 색 이름만 뽑습니다. 설명 문장은 옮기지 않습니다. 정가를 다시 확인하거나 상품을 늘릴 때 씁니다.
+
+작업 폴더는 `.work/`(커밋 안 됨)입니다. 스크립트는 그 폴더에서 돌리도록 되어 있어서, 새 컴퓨터에서는 먼저 복사합니다.
+
+```bash
+mkdir -p .work/dic && cp tools/data/collect/*.py .work/
+for i in 1 2 3; do cp tools/data/collect/words$i.tsv .work/dic/out$i.tsv; done
+```
+
+| 순서 | 파일 | 하는 일 |
+|---|---|---|
+| 0 | `fetch.py`, `rob.py` | 페이지를 읽습니다. `robots.txt`를 지키고, 한 사이트에 한 번에 하나씩, 403·429가 나오면 그 사이트를 그만둡니다 |
+| 1 | `smap.py` | 사이트가 스스로 알려 준 사이트맵에서 상품 주소를 찾습니다 |
+| 2 | `parse2.py` | 저장한 상품 페이지에서 구조화 데이터와 본문을 뽑습니다 |
+| 3 | `mk.py`, `pick2.py`, `pick3.py`, `cls.py`, `listp.py` | 브랜드마다 일부(60개 이하, 55% 이하)만 고르고, 종류를 나누고, 할인가 대신 원래 정가를 찾습니다 |
+| 4 | `slug.py` | 자동 접속을 막는 하우스는 사이트맵에 적힌 이름과 소재만 씁니다(가격과 사진 없음) |
+| 5 | `fin.py`, `final.py`, `names.py` | 소재를 정확한 말로 바꾸고(인조 가죽, 도금, 혼방), 한국어 이름을 만들어 `fx*.products.jsonl`을 씁니다 |
+| 6 | `imgs2.py`, `pick4.py` | 미리보기 사진의 크기와 배경을 재고 `tools/photos/official.json`에 넣습니다 |
+| 검사 | `aud2.py`, `verb.py`, `prver.py` | 상품의 숫자·소재, 브랜드 소개의 숫자, 정가가 원문 페이지에 정말 있는지 다시 열어 대조합니다 |
+
+그다음 `node tools/data/lang.cjs build`, `node tools/data/catalog.cjs build`, `node tools/photos/official.cjs` 순서로 만듭니다. `price_brief.md`는 정가를 찾는 도우미에게 준 작업 지침입니다.
+
+자동차, 주류, 미식, 카메라, 악기, 주방, 오디오(`car`, `drink`, `taste`)는 공식 페이지와 기사에서 사람이 하듯 하나씩 찾아 적었고, 형식만 `conv4.py`로 바꿨습니다. 지금은 그 `jsonl` 파일이 원본이니 직접 고칩니다.

@@ -1,7 +1,7 @@
 // Trends: what published sources report as in fashion, each with outlet, date and link.
 // Nothing here is our own popularity claim: hot items, reports and news all cite their source.
 import { TREND } from '../editorial.js';
-import { PROD, BRAND, SUB, filterProducts, filterFrom, sortProducts, showcase, label, serializeFilter } from '../engine.js';
+import { PROD, BRAND, SUB, filterFrom, sortProducts, showcase, label, serializeFilter, inTrend, OWN } from '../engine.js';
 import { topbar, searchBtn, secHead, gridTop, footer, empty, bMark, pImg, heroPicks, logoTile, homeNav, cover } from '../comp.js';
 import { hasPhoto, TAX } from '../data.js';
 import { esc, haptic, keepFocus } from '../ui.js';
@@ -10,10 +10,9 @@ import notFound from './notfound.js';
 const dot = (d) => String(d || '').replace(/-/g, '.');
 export const srcLine = (s) => `<span class="src">${esc(s.pub)}${s.date ? ` · ${esc(dot(s.date))}` : ''}</span>`;
 const KINDS = { bag: '가방', clothing: '의류', shoes: '신발', jewelry: '주얼리', watch: '시계', acc: '액세서리', beauty: '향수·뷰티', color: '컬러', material: '소재', pattern: '패턴', mood: '무드', styling: '스타일링' };
-export const trendItems = (t) => {
-  const f = filterFrom({ tr: [t.id] });
+export const trendItems = (t, list) => {
   const named = new Set(t.ids || []);
-  return sortProducts(filterProducts(f), 'editor').sort((x, y) => Number(named.has(y.id)) - Number(named.has(x.id)));
+  return sortProducts(inTrend(t.id, list), 'editor').sort((x, y) => Number(named.has(y.id)) - Number(named.has(x.id)));
 };
 
 /** One reported hot item: linked to the catalogue entry when we have it. */
@@ -45,7 +44,7 @@ export function trends(ctx) {
     if (k && !kinds.includes(k)) k = '';
     const list = TREND.trends.filter((t) => !k || t.kind === k);
     return `<div class="chips tchips">${[['', '전체'], ...kinds.map((x) => [x, KINDS[x]])].map(([id, l]) => `<button class="chip ${k === id ? 'on' : ''}" data-k="${id}" aria-pressed="${k === id}">${esc(l)}</button>`).join('')}</div>
-      <div class="tgrid pad">${list.map((t) => { const items = trendItems(t); const pics = heroPicks(showcase(items, 6, { perBrand: 1, photo: 40, seed: t.id }), 3).filter(hasPhoto);
+      <div class="tgrid pad">${list.map((t) => { const few = inTrend(t.id, OWN); const items = few.filter(hasPhoto).length > 2 ? few : inTrend(t.id); const pics = heroPicks(showcase(items, 6, { perBrand: 1, photo: 40, seed: t.id }), 3).filter(hasPhoto);
     return `<a class="tcard" href="#/trend/${t.id}">${pics.length ? `<div class="tp n${pics.length}">${pics.map((p) => pImg(p, '', { sizes: '30vw' })).join('')}</div>` : ''}<div class="tx"><b>${esc(t.k)}</b><p>${esc(t.d)}</p></div></a>`; }).join('')}</div>`;
   };
   const tabs = () => `<div class="seg" role="tablist" aria-label="트렌드">${TABS.filter(([id]) => ({ trend: TREND.trends, hot: TREND.hot, news: TREND.news, korea: TREND.korea, report: TREND.reports })[id].length).map(([id, l]) => `<button role="tab" data-tv="${id}" class="${v === id ? 'on' : ''}" aria-selected="${v === id}">${l}</button>`).join('')}</div>`;

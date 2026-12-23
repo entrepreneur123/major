@@ -84,7 +84,7 @@ async function loadIds() {
     await page.goto(BASE + '#/shop?c=beauty&mt=diamond'); await sleep(300);
     await page.click('.empty [data-reset]'); await sleep(300);
     const n = await page.textContent('.result-meta b');
-    ok(+n > 0, 'empty-state reset finds items', `${n} items, ${await page.evaluate(() => location.hash)}`);
+    ok(+n.replace(/,/g, '') > 0, 'empty-state reset finds items', `${n} items, ${await page.evaluate(() => location.hash)}`);
     await page.context().close();
   });
 
@@ -206,9 +206,10 @@ async function loadIds() {
       const e = await import(new URL('js/engine.js', location.href).href);
       const s = (q) => e.search(q);
       return {
-        dead: ['파란 가방', '검정', '청바지', '운동화', '빨간 구두', '결혼식', '목도리', '자켓', '접시', '만년필'].filter((q) => !s(q).products.length),
+        dead: ['파란 가방', '검정', '청바지', '운동화', '빨간 구두', '결혼식', '목도리', '자켓', '접시', '만년필', '검은색 구두', '베이지색 코트', '샤넬 5번', '오토바이'].filter((q) => !s(q).products.length),
         hub: s('트렌치').hubs.map((h) => h.href),
         black: s('블랙').products.length,
+        first: [['와인', 'wine'], ['위스키', 'whisky'], ['카메라', 'cam'], ['술', '', 'drink'], ['자동차', '', 'car'], ['ring', '', 'jewelry'], ['코트', 'coat'], ['지갑', 'wallet']].filter(([q, sub, c]) => { const p = s(q).products[0]; return sub ? p?.s !== sub : p?.c !== c; }).map(([q]) => `${q}: ${s(q).products[0]?.id}`),
         cho: s('ㅅㄴ').hubs.length,
         typo: [['샤넬가방', '샤넬 가방'], ['까르티에', '까르띠에'], ['로렉스', '롤렉스'], ['루이뷔통', '루이 비통'], ['gucchi', '구찌'], ['몽클레르패딩', '몽클레르 패딩']].filter(([q, want]) => s(q).fix !== want || !s(q).products.length).map(([q]) => `${q} -> ${s(q).fix}`),
         junk: ['qwerty', '아무말', 'ㅁㄴㅇㄹㅁㄴ'].filter((q) => s(q).fix),
@@ -216,6 +217,7 @@ async function loadIds() {
     }));
     ok(r.dead.length === 0, 'everyday words find items', r.dead.join(', '));
     ok(r.hub.includes('#/type/trench'), 'search links to the matching guide', r.hub.join(' '));
+    ok(r.first.length === 0, 'a word that names a type brings that type first', r.first.join(', '));
     ok(r.black > 60, 'long result lists are not cut at 60', String(r.black));
     ok(r.typo.length === 0, 'a brand spelled another way, or joined to the next word, is still found', r.typo.join(', '));
     ok(r.junk.length === 0, 'nonsense is not turned into a brand', r.junk.join(', '));

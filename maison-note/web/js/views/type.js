@@ -42,7 +42,8 @@ export default function type(ctx) {
   const photos = showcase(items, 8, { perBrand: 1 }); const looks = looksOf(s.id);
 
   const few = items.length < 6; // few items: show them first instead of a rail
-  const full = `<section class="section flush">${items.length ? `<div class="pad">${secHead('전체', { more: base, moreLabel: '필터·정렬' })}</div>${grid(items)}` : empty('이 종류에는 아직 소개한 상품이 없어요.')}</section>`;
+  const rest = items.length > 36 ? items.slice(0, 36) : items; // a long list goes on in the shop screen, which loads as one scrolls
+  const full = `<section class="section flush">${items.length ? `<div class="pad">${secHead('전체', { more: base, moreLabel: '필터·정렬' })}</div>${grid(rest)}${items.length > 36 ? `<div class="pad"><a class="btn ghost block" href="${base}">${items.length.toLocaleString('ko-KR')}개 모두 보기</a></div>` : ''}` : empty('이 종류에는 아직 소개한 상품이 없어요.')}</section>`;
   const html = `
 ${topbar({ back: true, title: s.label, right: searchBtn() })}
 <header class="ghead"><h2 class="h1">${esc(s.label)}</h2>${g?.d ? `<p>${esc(g.d)}</p>` : ''}</header>

@@ -9,50 +9,66 @@ export const TAX = {
     { id: 'W', label: '여성' }, { id: 'M', label: '남성' }, { id: 'U', label: '공용' },
   ],
 
-  // Each category: groups of sub-categories, in the order a shop would show them.
+  // Each category: groups of sub-categories, in the order a shop would show them. face: the item whose picture stands for it.
   cat: [
-    { id: 'bag', label: '가방', icon: 'bag', groups: [
+    { id: 'bag', label: '가방', icon: 'bag', face: 'hermes-birkin-25', groups: [
       { label: '손에 드는 가방', subs: [sub('tophandle', '탑핸들백'), sub('tote', '토트·쇼퍼백'), sub('boston', '보스턴·볼링백'), sub('basket', '바스켓·라피아백'), sub('clutch', '클러치'), sub('evening', '이브닝백')] },
       { label: '어깨·크로스', subs: [sub('shoulder', '숄더백'), sub('chain', '체인백'), sub('woc', '월릿 온 체인·폰백'), sub('hobo', '호보백'), sub('baguette', '바게트백'), sub('crossbody', '크로스백'), sub('camera', '카메라백'), sub('saddle', '새들백'), sub('bucket', '버킷백'), sub('mini', '미니백'), sub('messenger', '메신저백')] },
       { label: '등·허리', subs: [sub('backpack', '백팩'), sub('beltbag', '벨트백')] },
       { label: '업무·여행', subs: [sub('briefcase', '브리프케이스'), sub('duffle', '더플·위켄더'), sub('travel', '캐리어·트렁크')] },
     ] },
-    { id: 'clothing', label: '의류', icon: 'hanger', groups: [
+    { id: 'clothing', label: '의류', icon: 'hanger', face: 'chanel-tweed-jacket', groups: [
       { label: '아우터', subs: [sub('coat', '코트'), sub('trench', '트렌치코트'), sub('cape', '케이프·판초'), sub('blazer', '블레이저·재킷'), sub('tweed', '트위드 재킷'), sub('leatherjk', '가죽·스웨이드 재킷'), sub('blouson', '블루종·봄버'), sub('denimjk', '데님 재킷'), sub('overshirt', '오버셔츠'), sub('down', '패딩·다운'), sub('shearling', '시어링·무스탕'), sub('parka', '파카·윈드브레이커'), sub('vest', '베스트'), sub('ski', '스키·아웃도어 웨어')] },
       { label: '상의', subs: [sub('knit', '니트·스웨터'), sub('turtleneck', '터틀넥'), sub('cardigan', '카디건'), sub('shirt', '셔츠'), sub('blouse', '블라우스'), sub('tee', '티셔츠'), sub('polo', '폴로·피케'), sub('sweat', '스웨트셔츠'), sub('hoodie', '후디·집업'), sub('top', '톱·슬리브리스')] },
       { label: '하의', subs: [sub('pants', '슬랙스·팬츠'), sub('denim', '데님 팬츠'), sub('skirt', '스커트'), sub('shorts', '쇼츠'), sub('leatherpt', '가죽 팬츠'), sub('track', '트랙·조거 팬츠')] },
       { label: '원피스·셋업', subs: [sub('onepiece', '원피스'), sub('knitdress', '니트 원피스'), sub('gown', '이브닝드레스'), sub('suit', '수트·턱시도'), sub('jumpsuit', '점프수트'), sub('swim', '수영복'), sub('lounge', '라운지·이너웨어')] },
     ] },
-    { id: 'shoes', label: '신발', icon: 'shoe', groups: [
+    { id: 'shoes', label: '신발', icon: 'shoe', face: 'tods-suede-tassel-loafer', groups: [
       { label: '낮은 굽', subs: [sub('loafer', '로퍼'), sub('flats', '발레 플랫'), sub('maryjane', '메리제인'), sub('derby', '더비·옥스퍼드'), sub('monk', '몽크스트랩'), sub('driving', '드라이빙·모카신'), sub('boat', '보트·데크 슈즈')] },
       { label: '굽 있는 신발', subs: [sub('pumps', '펌프스'), sub('slingback', '슬링백'), sub('mule', '뮬'), sub('kitten', '키튼힐'), sub('wedge', '웨지·플랫폼')] },
       { label: '캐주얼', subs: [sub('sneakers', '스니커즈'), sub('runner', '러너·테크 스니커즈'), sub('slimsneaker', '슬림·발레 스니커즈'), sub('slide', '슬라이드·풀 샌들'), sub('sandals', '샌들'), sub('espadrille', '에스파드리유'), sub('clog', '클로그')] },
       { label: '부츠', subs: [sub('ankle', '앵클·첼시 부츠'), sub('boots', '롱부츠'), sub('otk', '오버니 부츠'), sub('combat', '컴뱃 부츠·워커'), sub('western', '웨스턴 부츠'), sub('rainboots', '레인·스노 부츠')] },
     ] },
-    { id: 'jewelry', label: '주얼리', icon: 'ring', groups: [
+    { id: 'jewelry', label: '주얼리', icon: 'ring', face: 'cartier-trinity-ring', groups: [
       { label: '반지', subs: [sub('ring', '패션 링'), sub('signet', '시그닛 링'), sub('band', '밴드·커플링'), sub('engagement', '약혼·다이아몬드 링')] },
       { label: '목·귀', subs: [sub('necklace', '목걸이·펜던트'), sub('longneck', '롱 네크리스'), sub('pearl', '진주 주얼리'), sub('stud', '스터드 귀걸이'), sub('earring', '드롭 귀걸이'), sub('hoop', '후프·이어커프')] },
       { label: '손목', subs: [sub('bracelet', '체인 팔찌'), sub('bangle', '뱅글·커프'), sub('tennis', '테니스 팔찌·목걸이')] },
       { label: '그 외', subs: [sub('brooch', '브로치'), sub('charm', '참·키 펜던트'), sub('highjewel', '하이 주얼리')] },
     ] },
-    { id: 'watch', label: '시계', icon: 'watch', groups: [
+    { id: 'watch', label: '시계', icon: 'watch', face: 'rolex-submariner-date', groups: [
       { label: '격식', subs: [sub('dress', '드레스 워치'), sub('shaped', '사각·토노 워치'), sub('jewelwatch', '주얼리 워치')] },
       { label: '스포츠·툴', subs: [sub('diver', '다이버 워치'), sub('chrono', '크로노그래프'), sub('pilot', '파일럿 워치'), sub('gmt', 'GMT·월드타임'), sub('field', '필드·탐험 워치'), sub('luxsport', '일체형 브레이슬릿')] },
       { label: '기계식 기능', subs: [sub('calendar', '문페이즈·캘린더'), sub('tourbillon', '투르비용'), sub('skeleton', '스켈레톤'), sub('complication', '하이 컴플리케이션')] },
+      { label: '그 외', subs: [sub('otherwatch', '그 밖의 시계')] },
     ] },
-    { id: 'acc', label: '액세서리', icon: 'scarf', groups: [
+    { id: 'acc', label: '액세서리', icon: 'scarf', face: 'thombrowne-tb001', groups: [
       { label: '패션 소품', subs: [sub('scarf', '실크 스카프'), sub('twilly', '트윌리·반다나'), sub('muffler', '머플러·숄'), sub('belt', '벨트'), sub('hat', '버킷햇·페도라'), sub('cap', '볼캡'), sub('beanie', '비니·니트 모자'), sub('gloves', '장갑'), sub('socks', '양말·타이츠'), sub('hair', '헤어 액세서리'), sub('sunglasses', '선글라스'), sub('glasses', '안경테'), sub('tie', '넥타이'), sub('cuff', '커프스·타이핀')] },
       { label: '가죽 소품', subs: [sub('wallet', '지갑'), sub('cardholder', '카드지갑'), sub('pouch', '파우치'), sub('keyring', '키링·백참'), sub('tech', '폰·테크 케이스'), sub('travelacc', '여권 케이스·여행 소품')] },
       { label: '문구·생활', subs: [sub('writing', '필기구'), sub('agenda', '다이어리·노트'), sub('lighter', '라이터'), sub('umbrella', '우산'), sub('pet', '펫 용품')] },
     ] },
-    { id: 'beauty', label: '향수·뷰티', icon: 'perfume', groups: [
+    { id: 'beauty', label: '향수·뷰티', icon: 'perfume', face: 'chanel-no5-edp', groups: [
       { label: '향', subs: [sub('perfume', '하우스 향수'), sub('niche', '니치 향수'), sub('candle', '캔들'), sub('homescent', '디퓨저·룸 스프레이'), sub('discovery', '디스커버리·기프트 세트')] },
       { label: '메이크업', subs: [sub('lip', '립'), sub('base', '베이스'), sub('eyecheek', '아이·치크'), sub('nail', '네일'), sub('tool', '브러시·뷰티 툴')] },
       { label: '케어', subs: [sub('skincare', '스킨케어'), sub('sun', '선케어'), sub('bodycare', '핸드·보디 케어'), sub('bath', '비누·배스'), sub('haircare', '헤어 케어'), sub('grooming', '맨즈 그루밍')] },
     ] },
-    { id: 'home', label: '리빙', icon: 'cup', groups: [
+    { id: 'home', label: '리빙', icon: 'cup', face: 'vitra-eames-lounge-chair', groups: [
       { label: '식탁', subs: [sub('tableware', '접시·테이블웨어'), sub('teaware', '찻잔·머그'), sub('glassware', '크리스털·글라스'), sub('cutlery', '커트러리')] },
       { label: '공간', subs: [sub('blanket', '블랭킷·스로'), sub('cushion', '쿠션·러그'), sub('vase', '화병·오브제'), sub('tray', '트레이·재떨이'), sub('bedding', '침구·타월'), sub('furniture', '가구'), sub('lighting', '조명'), sub('audio', '오디오'), sub('game', '게임·레저'), sub('book', '아트북·데스크 소품'), sub('kids', '키즈·베이비 선물')] },
+      { label: '주방과 취미', subs: [sub('kitchen', '주방 가전·조리도구'), sub('cam', '카메라'), sub('instrument', '악기')] },
+    ] },
+    { id: 'food', label: '미식', icon: 'choco', face: 'patrick-roger-c6', groups: [
+      { label: '미식', subs: [sub('chocolate', '초콜릿·과자'), sub('tea', '차'), sub('caviar', '캐비아·트러플·식재료')] },
+    ] },
+    { id: 'drink', label: '주류', icon: 'glass', face: 'glenmorangie-original-12', groups: [
+      { label: '와인', subs: [sub('champagne', '샴페인'), sub('wine', '와인')] },
+      { label: '증류주', subs: [sub('whisky', '위스키'), sub('cognac', '코냑'), sub('tequila', '테킬라'), sub('spirits', '진·보드카·럼'), sub('liqueur', '리큐어')] },
+      { label: '한국과 일본 술', subs: [sub('sake', '사케·전통주')] },
+    ] },
+    { id: 'car', label: '자동차', icon: 'car', face: 'lamborghini-temerario', groups: [
+      { label: '승용차', subs: [sub('sedan', '세단'), sub('coupe', '쿠페'), sub('convertible', '컨버터블'), sub('suv', 'SUV'), sub('ev', '전기차')] },
+      { label: '특별한 차', subs: [sub('hypercar', '하이퍼카'), sub('classic', '클래식카')] },
+      { label: '두 바퀴', subs: [sub('moto', '모터사이클'), sub('bicycle', '자전거')] },
+      { label: '바다와 하늘', subs: [sub('yacht', '요트'), sub('jet', '비즈니스 제트')] },
     ] },
   ],
 
@@ -165,7 +181,8 @@ export const TAX = {
     { id: 'de', label: '독일' }, { id: 'be', label: '벨기에' }, { id: 'se', label: '스웨덴' }, { id: 'dk', label: '덴마크' },
     { id: 'ca', label: '캐나다' }, { id: 'au', label: '호주' }, { id: 'at', label: '오스트리아' }, { id: 'hu', label: '헝가리' },
     { id: 'om', label: '오만' }, { id: 'hk', label: '홍콩' }, { id: 'nl', label: '네덜란드' }, { id: 'pt', label: '포르투갈' },
-    { id: 'tr', label: '튀르키예' },
+    { id: 'tr', label: '튀르키예' }, { id: 'hr', label: '크로아티아' }, { id: 'mx', label: '멕시코' }, { id: 'pl', label: '폴란드' },
+    { id: 'cl', label: '칠레' }, { id: 'gt', label: '과테말라' }, { id: 've', label: '베네수엘라' }, { id: 'bb', label: '바베이도스' }, { id: 'jm', label: '자메이카' },
   ],
   // Derived from each brand's founding year, so it is factual rather than a judgement.
   era: [

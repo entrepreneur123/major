@@ -8,6 +8,7 @@ import { ladder, levelLine, spotText, eul } from '../grade.js';
 import { brandCats, disclaimer } from './brand.js';
 import { deepOf, deepLines } from './deep.js';
 import { esc, haptic, keepFocus } from '../ui.js';
+import { ageRange } from '../age.js';
 import notFound from './notfound.js';
 
 export default function brandStory(ctx) {
@@ -48,7 +49,7 @@ ${fold('브랜드 정보', `<dl class="facts" style="margin:0">
   ${row('나라', `<a href="#/brands?co=${b.co}">${esc(label('country', b.co))}</a>`)}
   ${row('설립', b.y ? `<span>${b.y}년</span>${eraOf(b) ? `<a href="#/brands?er=${eraOf(b)}">${esc(label('era', eraOf(b)))}</a>` : ''}` : '')}
   ${row('무드', (b.m || []).map((x) => `<a href="#/g/mood/${x}">${esc(label('mood', x))}</a>`).join(''))}
-  ${row('나이대', (b.a || []).map((x) => `<a href="#/g/age/${x}">${esc(label('age', x))}</a>`).join(''))}
+  ${row('나이대', b.a.length ? `<span>${esc(ageRange(b.a, (a) => label('age', a)))}</span><a href="#/info/age">기준</a>` : '')}
   ${row('소속', b.gr ? `<a href="#/brands?gr=${b.gr}">${esc(label('group', b.gr))}</a>` : '')}
   ${b.cd ? row('디자이너', `<span>${esc(b.cd.n)}</span><span class="meta">${esc(b.cd.at)} · <a href="${esc(b.cd.src)}" data-ext>출처</a></span>`) : ''}
   ${row('홈페이지', b.web ? `<a href="${esc(b.web)}" data-ext>${esc(b.web.replace(/^https:\/\/(www\.)?/, '').replace(/\/$/, ''))}</a>` : '')}

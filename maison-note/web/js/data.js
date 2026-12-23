@@ -1,11 +1,13 @@
 // App data: the catalogue (generated from tools/data/catalog/), the taxonomy, themes and sample reviews.
 import { TAX } from './tax.js';
-import { RAW_BRANDS, RAW_PRODUCTS } from './catalog.js';
+import { RAW_BRANDS, RAW_ROWS } from './catalog.js';
+import { unpack } from './rows.js';
+import { ageOf } from './age.js';
 import { PHOTOS } from './media.js';
 import { OFF } from './official.js';
 
 export { TAX };
-export const PRICE_NOTE = '확인한 정가에는 날짜와 출처를 적고, 확인하지 못한 가격은 숫자 대신 추정 가격대로만 보여줘요.';
+export const PRICE_NOTE = '확인한 정가에는 날짜와 출처를 적고, 확인하지 못한 가격은 미확인이라고 적어요.';
 /** Shows the ad spaces and sample reviews that explain the prototype. Must be false in a store release (build_android.sh checks). */
 export const DEMO = true;
 /**
@@ -19,7 +21,7 @@ export const CHECKED = '2026년 12월';
 export const INDEX_NOTE = '판매량이 아니라 메종 노트가 고른 순서예요.';
 /** How the weekly order is made (index screen and info page). */
 export const INDEX_HOW = [
-  ['에디터 점수', '상품마다 메종 노트가 점수를 하나 매겨요. 측정한 값이 아니라 의견이에요.'],
+  ['에디터 점수', '설명을 쓴 상품마다 메종 노트가 점수를 하나 매겨요. 측정한 값이 아니라 의견이에요. 사실만 적은 상품은 점수가 없어서 그 뒤에 놓여요.'],
   ['주간 순환', '점수가 비슷한 상품이 번갈아 보이도록 매주 월요일에 작은 값을 더해 순서를 바꿔요. 인기가 오르내린 결과가 아니에요.'],
   ['내 반응', '이 기기에서 위시에 담거나 후기를 쓴 상품은 조금 올라가요.'],
   ['쓰지 않는 것', '브랜드나 매장의 판매 데이터는 쓰지 않아요. 광고나 제휴로 순서가 바뀌지 않아요.'],
@@ -34,7 +36,18 @@ export const SORTS = [
   { id: 'name', label: '브랜드 이름순' },
 ];
 
-export const PRODUCTS = RAW_PRODUCTS;
+const SUBCAT = new Map(TAX.cat.flatMap((c) => c.subs.map((x) => [x.id, c.id])));
+/**
+ * Every item. Two kinds: those with our own notes, and those with facts only (fx: 1), which have no mood, occasion,
+ * level, logo, season, note or tip. The age range follows one rule for all of them (age.js).
+ */
+export const PRODUCTS = unpack(RAW_ROWS, RAW_BRANDS.map((b) => b.id), (s) => SUBCAT.get(s));
+for (const p of PRODUCTS) p.a = ageOf(p);
+{ // a brand's ages: the same rule for the middle price of what it makes
+  const by = new Map();
+  for (const p of PRODUCTS) if (p.a.length) { if (!by.has(p.b)) by.set(p.b, []); by.get(p.b).push(p.p || p.gp); }
+  for (const b of RAW_BRANDS) { b.m ||= []; const l = (by.get(b.id) || []).sort((x, y) => x - y); b.a = l.length ? ageOf({ c: 'bag', p: l[l.length >> 1], m: b.m }) : []; }
+}
 /**
  * The long texts of the items (spec, note, tip, sources) are in a second file, so the first screen does not
  * wait for them. Every screen but the home screen needs them; the router calls this first (app.js).
@@ -46,13 +59,15 @@ export let OFF_MORE = {};
 let details = null;
 export let detailsReady = false;
 export const loadDetails = () => {
-  details ||= Promise.all([import('./details.js'), import('./voices.js'), import('./official_more.js')]).then(([{ RAW_DETAILS }, v, o]) => {
-    VOICES = v.VOICES; OFF_MORE = o.MORE;
-    RAW_DETAILS.forEach(([note, tip, spec, src, pSrc], i) => {
+  details ||= Promise.all([import('./details.js'), import('./voices.js'), import('./official_more.js')]).then(([{ RAW_DETAILS, WORDS }, v, o]) => {
+    VOICES = v.VOICES; OFF_MORE = o.MORE; Object.assign(OFF, o.LATE);
+    RAW_DETAILS.forEach(([note, tip, spec, h, rest, ps, kw, al, cn], i) => {
       const p = PRODUCTS[i];
-      p.ed.note = note; p.ed.tip = tip; p.spec = spec;
-      if (src) p.src = src;
-      if (pSrc) p.pSrc = pSrc;
+      p.ed.note = note; p.ed.tip = tip; p.ed.kw = kw || []; p.spec = spec;
+      if (rest) p.src = WORDS.h[h] + rest;
+      if (ps) p.pSrc = WORDS.ps[ps];
+      if (al) p.al = al;
+      if (cn) p.cn = cn;
     });
     detailsReady = true;
   }).catch((e) => { details = null; throw e; });
@@ -62,7 +77,7 @@ export const BRANDS = RAW_BRANDS;
 /** Has a licensed photo of ours (media.js). */
 export const ownPhoto = (p) => p.id in PHOTOS;
 /** Has any picture to show: a licensed photo or the preview of the brand's page. */
-export const hasPhoto = (p) => ownPhoto(p) || (OFFICIAL && p.id in OFF);
+export const hasPhoto = (p) => (p.fx && OFFICIAL && p.ph === 1) || ownPhoto(p) || (OFFICIAL && p.id in OFF);
 // Categories with at least one item (all of them once the catalogue is complete).
 export const LISTED_CATS = TAX.cat.filter((c) => PRODUCTS.some((p) => p.c === c.id));
 

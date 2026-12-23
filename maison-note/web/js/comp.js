@@ -1,7 +1,7 @@
 // Shared view components (HTML strings). All data strings pass through esc().
 import { icon } from './icons.js';
 import { esc, won } from './ui.js';
-import { BRAND, CAT, SUB, STRONG, bandOf, endWord, label } from './engine.js';
+import { BRAND, CAT, SUB, STRONG, endWord, label } from './engine.js';
 import { isWished, wishCount } from './store.js';
 import { TAX, OFFICIAL, OFF_MORE, ownPhoto, hasPhoto } from './data.js';
 import { PHOTOS, LOGOS, MORE, LOOKS } from './media.js';
@@ -10,19 +10,19 @@ import { OFF, offOne, offSrc } from './official.js';
 const COLOR = new Map(TAX.color.map((c) => [c.id, c.hex]));
 
 export const altOf = (p) => `${BRAND.get(p.b).n} ${p.k} 사진`;
-/** Price text: the checked list price, or only the estimated band when we could not check it. */
 /** Money of the brand's site abroad, the way Korean papers write it: 2,455달러. */
 const UNIT = { USD: '달러', EUR: '유로', GBP: '파운드', CAD: '캐나다달러', AUD: '호주달러', AED: '디르함', CNY: '위안', JPY: '엔', CHF: '프랑', HKD: '홍콩달러' };
 export const abroad = (p) => `${p.fp[0].toLocaleString('ko-KR')}${UNIT[p.fp[1]]}`;
 /** What that is in won, rounded: "약 327만원". */
 export const about = (p) => `약 ${p.p >= 1e6 ? `${Math.round(p.p / 1e4).toLocaleString('ko-KR')}만원` : `${(Math.round(p.p / 1e3) / 10).toLocaleString('ko-KR')}만원`}`;
-export const priceText = (p) => (p.end && !p.pAt ? endWord(p) : p.np ? '가격 미확인' : p.fp ? about(p) : p.pAt ? won(p.p) : `${bandOf(p).label}${/이하|이상/.test(bandOf(p).label) ? '' : '대'}`);
+/** Price text: the checked list price, or that we have none. */
+export const priceText = (p) => (p.end && !p.pAt ? endWord(p) : p.np ? '가격 미확인' : p.fp ? about(p) : won(p.p));
 /** Was the price checked more than 90 days ago? pAt is "2026.12.22 확인" or "2026.01 보도" (then: end of that month). */
 export function oldPrice(p, now = Date.now()) {
   const m = /^(\d{4})\.(\d{2})(?:\.(\d{2}))?/.exec(p.pAt || '');
   return Boolean(m) && now - new Date(+m[1], m[3] ? m[2] - 1 : +m[2], m[3] ? +m[3] : 0).getTime() > 90 * 864e5;
 }
-export const priceHTML = (p) => `${p.end && !p.pAt ? `<span class="np">${endWord(p)}</span>` : p.np ? '<span class="np">가격 미확인</span>' : p.fp ? `<b>${about(p)}</b> <i>${abroad(p)}</i>` : p.pAt ? `<b>${won(p.p)}</b>` : `${esc(priceText(p))} <i>추정</i>`}${p.lim && !p.end ? ' <em class="lim">한정</em>' : ''}`;
+export const priceHTML = (p) => `${p.end && !p.pAt ? `<span class="np">${endWord(p)}</span>` : p.np ? '<span class="np">가격 미확인</span>' : p.fp ? `<b>${about(p)}</b> <i>${abroad(p)}</i>` : `<b>${won(p.p)}</b>`}${p.lim && !p.end ? ' <em class="lim">한정</em>' : ''}`;
 
 // ------------------------------------------------------------------ pictures
 const isCut = (id) => (PHOTOS[id]?.ch || '').includes('배경 제거'); // these files are transparent (tools/photos/alpha.py)

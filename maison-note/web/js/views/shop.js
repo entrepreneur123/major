@@ -5,6 +5,7 @@ import { engage } from '../signals.js';
 import { listMode, setListMode } from '../store.js';
 import { esc, openSheet, closeSheet, haptic, keepFocus } from '../ui.js';
 import { icon } from '../icons.js';
+import { AGED } from '../age.js';
 
 const GENDERS = [['W', '여성'], ['M', '남성'], ['U', '공용']];
 let lastDim = 'a'; // the filter sheet reopens where it was left
@@ -23,7 +24,7 @@ ${shown.length ? `<div class="chips" aria-label="세부 종류">${[{ id: '', lab
     const on = s.id ? f.s.includes(s.id) : !f.s.length;
     return `<button class="chip ${on ? 'on' : ''}" data-s="${s.id}" data-n="${s.id ? subN.get(s.id) || 0 : fc.total}" aria-pressed="${on}">${esc(s.label)}</button>`;
   }).join('')}</div>` : ''}
-<div class="toolbar"><div class="tg3" role="group" aria-label="성별">${GENDERS.map(([id, l]) => `<button data-g="${id}" class="${g1 === id ? 'on' : ''}" aria-pressed="${g1 === id}">${l}</button>`).join('')}</div><button data-open="filter">필터${nActive ? ` <span class="badge">${nActive}</span>` : ''}</button><button data-open="sort">정렬</button><button class="vm" data-vm aria-label="${listMode() === 'list' ? '사진으로 보기' : '목록으로 보기'}">${icon(listMode() === 'list' ? 'grid' : 'list')}</button></div>
+<div class="toolbar">${c1 && !AGED.has(c1) && g1 === '' ? '<div class="tg3"></div>' : `<div class="tg3" role="group" aria-label="성별">${GENDERS.map(([id, l]) => `<button data-g="${id}" class="${g1 === id ? 'on' : ''}" aria-pressed="${g1 === id}">${l}</button>`).join('')}</div>`}<button data-open="filter">필터${nActive ? ` <span class="badge">${nActive}</span>` : ''}</button><button data-open="sort">정렬</button><button class="vm" data-vm aria-label="${listMode() === 'list' ? '사진으로 보기' : '목록으로 보기'}">${icon(listMode() === 'list' ? 'grid' : 'list')}</button></div>
 ${nActive ? `<div class="chips picked">${f.q ? `<button class="chip x" data-rmq translate="no" aria-label="검색어 ${esc(f.q)} 지우기">‘${esc(f.q)}’ ${icon('close')}</button>` : ''}${chips.map((c) => `<button class="chip x" data-rm="${c.k}:${esc(c.v)}" aria-label="${esc(c.label)} 조건 지우기">${esc(c.label)} ${icon('close')}</button>`).join('')}<button class="chip plain" data-reset>초기화</button></div>` : ''}`;
 }
 
@@ -32,13 +33,13 @@ function results(f, fc) {
     return `<div class="result-meta"><span><b>0</b>개 상품</span></div>${empty('조건에 맞는 상품이 없어요.<br>조건을 줄여 보세요.', { glyph: 'filter', action: '<button class="btn sm" data-reset>필터 초기화</button>' })}`;
   }
   const list = sortProducts(filterProducts(f), f.sort, { engage });
-  return `<div class="result-meta"><span><b>${list.length.toLocaleString('ko-KR')}</b></span><span class="meta">${esc(SORTS.find((s) => s.id === f.sort)?.label ?? SORTS[0].label)}${f.sort.startsWith('price') ? ', 추정 가격 포함' : ''}</span></div>${grid(list, listMode())}`;
+  return `<div class="result-meta"><span><b>${list.length.toLocaleString('ko-KR')}</b></span><span class="meta">${esc(SORTS.find((s) => s.id === f.sort)?.label ?? SORTS[0].label)}</span></div>${grid(list, listMode())}`;
 }
 
 const HINT = {
   av: '확인한 날의 공식 사이트와 기사 기준이에요. 매장 재고와는 다를 수 있어요.',
   gd: '같은 카테고리의 모든 브랜드 상품과 가격을 견줘 나눈 구분이에요. 브랜드의 공식 등급이 아니에요.', lv: '그 브랜드 안에서 입문용인지, 대표 모델인지, 최고가 라인인지를 메종 노트가 나눴어요.', lg: '로고가 얼마나 드러나는지에 따른 구분이에요.', co: '브랜드 본사가 있는 나라예요.',
-  er: '브랜드 설립 연도 기준이에요.', pr: '확인하지 못한 가격은 추정 가격대로 분류했어요.', a: '나이대는 메종 노트의 제안이에요.', ti: '브랜드 전체의 가격 위치를 메종 노트가 나눈 구분이에요.',
+  er: '브랜드 설립 연도 기준이에요.', pr: '정가를 확인한 상품만 나와요.', a: '나이대는 메종 노트의 제안이에요.', ti: '브랜드 전체의 가격 위치를 메종 노트가 나눈 구분이에요.',
   gr: `${CHECKED}에 확인한 소속이에요.`, de: '출처에서 등장 연도를 확인한 상품만 나와요.', tr: '기사와 리포트에 나온 트렌드예요.', z: '카테고리를 고르면 크기, 핏, 굽 높이, 케이스 지름을 고를 수 있어요.', s: '카테고리를 먼저 고르면 그 종류만 보여요.',
 };
 /** Options of one dimension for the filter sheet, with live counts. */

@@ -9,23 +9,23 @@ import { trendItems } from './trend.js';
 import { adBanner } from '../ads.js';
 import { esc, haptic } from '../ui.js';
 import { icon } from '../icons.js';
+import { OFF } from '../official.js';
 
 // Remembered while the app is open, so going back to the home screen keeps the chosen tab.
 const pick = { age: '30e', gender: '', lv: 'top' };
 
-// One of our own pictures stands for each category: they come with the app, so the first screen never waits for another site.
-const FACE = { bag: 'hermes-birkin-25', clothing: 'chanel-tweed-jacket', shoes: 'tods-suede-tassel-loafer', jewelry: 'cartier-trinity-ring', watch: 'rolex-submariner-date', acc: 'thombrowne-tb001', beauty: 'chanel-no5-edp', home: 'vitra-eames-lounge-chair' };
 
 export default function home() {
   const now = new Date();
   const seed = `${weekOf(now).y}-${weekOf(now).w}`;
   const t = themeOfWeek(now);
-  const [front, ...side] = heroPicks(showcase(themeProducts(t), 12, { perBrand: 1, photo: 40, seed }), 4); // the three beside it show on wide screens only
+  const own = PRODUCTS.filter((p) => !p.fx || p.id in OFF); // the pictures of the other items come after the first screen
+  const [front, ...side] = heroPicks(showcase(themeProducts(t, own), 12, { perBrand: 1, photo: 40, seed }), 4); // the three beside it show on wide screens only
   const nMood = new Map();
   for (const p of PRODUCTS) for (const m of p.m) nMood.set(m, (nMood.get(m) || 0) + 1);
 
   const agePane = () => {
-    const list = PRODUCTS.filter((p) => p.a.includes(pick.age) && (!pick.gender || p.g.includes(pick.gender) || p.g.includes('U')));
+    const list = own.filter((p) => p.a.includes(pick.age) && (!pick.gender || p.g.includes(pick.gender) || p.g.includes('U')));
     return rail(showcase(list, 12, { perBrand: 1, perCat: 3, photo: 40, seed: `${seed}${pick.age}` }));
   };
   const lvPane = () => `<div class="wall named">${brandsOf(pick.lv).slice(0, 12).map((b) => `<a href="#/b/${b.id}"><span>${bMark(b, 'wall')}</span><small>${esc(b.k)}</small></a>`).join('')}</div>`;
@@ -34,7 +34,7 @@ export default function home() {
   const said = showcase(PRODUCTS.filter((p) => p.vo), 12, { perBrand: 1, photo: 40, seed }); // items with reviews, others every week
   const past = archivePhotos(10); // another ten every week
   const moods = TAX.mood.map((m) => ({ m, n: nMood.get(m.id) || 0 })).filter((x) => x.n).sort((x, y) => y.n - x.n).slice(0, 14);
-  const catPic = (c) => PROD.get(FACE[c]) || heroPicks(PRODUCTS.filter((x) => x.c === c), 1)[0];
+  const catPic = (c) => PROD.get(TAX.cat.find((x) => x.id === c).face) || heroPicks(PRODUCTS.filter((x) => x.c === c), 1)[0];
   const more = [['분야별 브랜드', '#/known'], ['예산별 보기', '#/cat?v=price'], ['상황별 보기', '#/cat?v=occasion'], ['이번 주 인덱스', '#/index'], ['상품 비교', '#/compare'], ['깊이 알기', '#/deep'],
     ...(GUIDES.firsts?.[0] ? [['처음이라면', `#/howto/${GUIDES.firsts[0].id}`]] : []), ['용어 사전', '#/terms'], ['가격 비교', '#/price']];
 
@@ -44,7 +44,7 @@ ${topbar({ home: true, right: searchBtn() })}
 ${homeNav('home')}
 <a class="hero" href="#/t/${t.id}"><span class="hero-t"><small>이번 주 테마</small><b>${esc(t.ko)}</b><span>${esc(t.desc)}</span><em>보러 가기${icon('right')}</em></span>${front ? pImg(front, '', { sizes: '46vw' }) : ''}<span class="hero-m" aria-hidden="true">${side.map((p) => pImg(p, '', { sizes: '200px' })).join('')}</span></a>
 
-<nav class="cats" aria-label="카테고리">${LISTED_CATS.map((c) => { const p = catPic(c.id); return `<a href="#/cat?v=${c.id}">${p ? pImg(p, '', { sizes: '80px', tile: 'thumb' }) : ''}<span>${esc(c.label)}</span></a>`; }).join('')}</nav>
+<nav class="cats" aria-label="카테고리">${LISTED_CATS.map((c) => { const p = catPic(c.id); return `<a href="#/cat?v=${c.id}">${p ? pImg(p, '', { sizes: '80px', tile: 'thumb' }) : ''}<span>${esc(c.label)}</span></a>`; }).join('')}<a href="#/shop"><span class="pl pl-thumb allc">${icon('grid')}</span><span>전체</span></a></nav>
 
 ${hot.length ? `<section class="section flush"><div class="pad">${secHead('지금 화제', { more: '#/trend?v=hot' })}</div>${rail(hot)}</section>` : ''}
 
@@ -65,7 +65,7 @@ ${said.length > 4 ? `<section class="section flush"><div class="pad">${secHead('
 </section>
 
 ${TREND.trends.length ? `<section class="section">${secHead('트렌드', { more: '#/trend' })}
-  <div class="minis">${TREND.trends.slice(0, 5).map((x) => { const p = heroPicks(showcase(trendItems(x), 6, { perBrand: 1, photo: 40, seed: x.id }), 1)[0]; return `<a href="#/trend/${x.id}">${p ? pImg(p, '', { sizes: '64px' }) : '<span></span>'}<span><b>${esc(x.k)}</b><p>${esc(x.d)}</p></span>${icon('right')}</a>`; }).join('')}</div></section>` : ''}
+  <div class="minis">${TREND.trends.slice(0, 5).map((x) => { const p = heroPicks(showcase(trendItems(x, own), 6, { perBrand: 1, photo: 40, seed: x.id }), 1)[0]; return `<a href="#/trend/${x.id}">${p ? pImg(p, '', { sizes: '64px' }) : '<span></span>'}<span><b>${esc(x.k)}</b><p>${esc(x.d)}</p></span>${icon('right')}</a>`; }).join('')}</div></section>` : ''}
 
 <section class="section">${secHead('무드로 찾기', { more: '#/cat?v=mood' })}
   <div class="chips wrap">${moods.map(({ m }) => `<a class="chip" href="#/g/mood/${m.id}">${esc(m.label)}</a>`).join('')}</div>

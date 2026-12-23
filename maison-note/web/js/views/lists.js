@@ -1,7 +1,7 @@
 // Plain list screens: all themes, the glossary, and step-by-step guides (first purchase, care).
 import { THEMES, TAX } from '../data.js';
 import { GUIDES } from '../editorial.js';
-import { themeHasItems, themeProducts, filterFrom, filterProducts, serializeFilter, showcase } from '../engine.js';
+import { themeHasItems, themeProducts, filterFrom, filterProducts, serializeFilter, showcase, OWN } from '../engine.js';
 import { topbar, searchBtn, secHead, footer, empty, rail, homeNav, pImg, heroPicks } from '../comp.js';
 import { esc } from '../ui.js';
 import { icon } from '../icons.js';
@@ -10,7 +10,8 @@ import notFound from './notfound.js';
 const used = new Set(); // no picture stands for two themes on one screen
 const themeRow = (th) => {
   if (!themeHasItems(th)) return '';
-  const p = heroPicks(showcase(themeProducts(th), 12, { perBrand: 1, photo: 40, seed: th.id }), 12).find((x) => !used.has(x.id));
+  const own = filterProducts(filterFrom(th.f), OWN);
+  const p = heroPicks(showcase(own.length ? own : themeProducts(th), 12, { perBrand: 1, photo: 40, seed: th.id }), 12).find((x) => !used.has(x.id));
   if (p) used.add(p.id);
   return `<a href="#/t/${th.id}">${p ? pImg(p, '', { sizes: '64px' }) : '<span></span>'}<span><b>${esc(th.ko)}</b><p>${esc(th.desc)}</p></span>${icon('right')}</a>`;
 };

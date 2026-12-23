@@ -4,6 +4,7 @@ import { STRONG, CAT, itemsOf, sigItem } from '../engine.js';
 import { topbar, searchBtn, footer, bMark, pImg } from '../comp.js';
 import { esc, haptic } from '../ui.js';
 
+const byName = new Intl.Collator('en');
 /** How prominent a brand is in a category: the mean editor score of its three best items there. */
 const lead = (bid, c) => { const l = itemsOf(bid).filter((p) => p.c === c).slice(0, 3); return l.length ? l.reduce((s, p) => s + p.es, 0) / 3 : 0; };
 /** Brands whose first strength (or, with first = false, any strength) is in category c, most prominent first. */
@@ -15,7 +16,7 @@ export function bestAt(c, first = true) {
 }
 const rank = (c, first) => BRANDS.filter((b) => { const s = STRONG.get(b.id); return first ? s?.[0]?.c === c : s?.some((x) => x.c === c); })
   .map((b) => ({ b, s: STRONG.get(b.id).find((x) => x.c === c), v: lead(b.id, c) }))
-  .sort((x, y) => y.v - x.v || x.b.n.localeCompare(y.b.n, 'en'));
+  .sort((x, y) => y.v - x.v || byName.compare(x.b.n, y.b.n));
 
 export default function known(ctx) {
   const cats = TAX.cat.filter((c) => bestAt(c.id).length);

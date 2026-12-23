@@ -8,6 +8,10 @@ const CUR = { 달러: '$', 유로: '€', 파운드: '£', 캐나다달러: 'C$'
 const cm = (g) => `${g.filter(Boolean).join(' x ')} cm`;
 
 export const RULES = [
+  // first of all: a name may itself begin like one of the rules below (18K …)
+  [r('(.+) 위시리스트에 담기'), { en: 'Save {1}', ja: '{1}をお気に入りに追加', zh: '收藏{1}' }],
+  [r('(.+) 위시리스트에서 빼기'), { en: 'Remove {1} from saved', ja: '{1}をお気に入りから外す', zh: '取消收藏{1}' }],
+  [r('(.+) 빼기'), { en: 'Remove {1}', ja: '{1}を外す', zh: '移除{1}' }],
   // money
   [r(`(${W}[만억])–(${W}[만억])(?: ?원)?`), all3((g, h) => h.range(g[0], g[1]))],
   [r(`(${W})–(${W})(만|억) ?원(대?)`), all3((g, h) => h.range(g[0], g[1], g[2]))],
@@ -37,6 +41,31 @@ export const RULES = [
   [r(`(${N})켤레`), { en: '{1} pairs', ja: '{1}足', zh: '{1}双' }],
   [r(`(${N})자루`), { en: '{1} pens', ja: '{1}本', zh: '{1}支' }],
   [r('(\\d{4}(?:–\\d{4})?) · (.+)'), { en: '{1} · {2}', ja: '{1} · {2}', zh: '{1} · {2}' }],
+  // facts of the items that carry facts only
+  [r('(\\d{4})년 (봄·여름|가을·겨울|프리폴|리조트|프리스프링)'), {
+    en: (g) => `${{ '봄·여름': 'Spring–Summer', '가을·겨울': 'Autumn–Winter', 프리폴: 'Pre-Fall', 리조트: 'Resort', 프리스프링: 'Pre-Spring' }[g[1]]} ${g[0]}`,
+    ja: (g) => `${g[0]}年${{ '봄·여름': '春夏', '가을·겨울': '秋冬', 프리폴: 'プレフォール', 리조트: 'リゾート', 프리스프링: 'プレスプリング' }[g[1]]}`,
+    zh: (g) => `${g[0]}年${{ '봄·여름': '春夏', '가을·겨울': '秋冬', 프리폴: '早秋', 리조트: '度假系列', 프리스프링: '早春' }[g[1]]}` }],
+  [r(`총 (${W})캐럿`), { en: '{1} ct in total', ja: '計{1}カラット', zh: '共{1}克拉' }],
+  [r(`(${W})캐럿`), { en: '{1} ct', ja: '{1}カラット', zh: '{1}克拉' }],
+  [r(`(${W})초 미만`), { en: 'under {1} s', ja: '{1}秒未満', zh: '不到{1}秒' }],
+  [r(`(${W})초`), { en: '{1} s', ja: '{1}秒', zh: '{1}秒' }],
+  [r(`(?:시스템 |합산 )(${W}) ?(?:마력|cv|hp|PS)`), { en: '{1} hp combined', ja: '合計{1}馬力', zh: '综合{1}马力' }],
+  [r(`(${W})마력`), { en: '{1} hp', ja: '{1}馬力', zh: '{1}马力' }],
+  [r(`(${W})km \\(EU WLTP 복합\\)`), { en: '{1} km (EU WLTP)', ja: '{1}km（EU WLTP）', zh: '{1}公里（EU WLTP）' }],
+  [r(`(?:전기 )?(${W})km \\(국내 인증\\)`), { en: '{1} km (certified in Korea)', ja: '{1}km（韓国認証）', zh: '{1}公里（韩国认证）' }],
+  [r(`(${W})마일 \\(미국 추정치\\)`), { en: '{1} miles (US estimate)', ja: '{1}マイル（米国推定値）', zh: '{1}英里（美国估计值）' }],
+  [r(`(?:최대 )?(${W})해리(?: \\(.+\\))?`), { en: 'up to {1} nautical miles', ja: '最大{1}海里', zh: '最多{1}海里' }],
+  [r(`(${W})km/h 초과`), { en: 'over {1} km/h', ja: '{1}km/h超', zh: '超过{1}km/h' }],
+  [r(`(${N})대`), { en: '{1}', ja: '{1}台', zh: '{1}台' }],
+  [r(`최대 (${N})명`), { en: 'up to {1}', ja: '最大{1}人', zh: '最多{1}人' }],
+  [r(`(${N})인승`), { en: '{1} seats', ja: '{1}人乗り', zh: '{1}座' }],
+  [r(`리터당 (${W})g`), { en: '{1} g per litre', ja: '1リットルあたり{1}g', zh: '每升{1}克' }],
+  [r(`(${W})g 기준 가격`), { en: 'price for {1} g', ja: '{1}gの価格', zh: '{1}克的价格' }],
+  [r(`(${W})g (틴|상자|봉지)`), { en: (g) => `${g[0]} g ${{ 틴: 'tin', 상자: 'box', 봉지: 'bag' }[g[1]]}`, ja: (g) => `${g[0]}g ${{ 틴: '缶', 상자: '箱', 봉지: '袋' }[g[1]]}`, zh: (g) => `${g[0]}克${{ 틴: '罐装', 상자: '盒装', 봉지: '袋装' }[g[1]]}` }],
+  [r(`렌즈 (${W})mm, 브리지 (${W})mm(?:, 다리 (${W})mm)?`), { en: (g) => `lens ${g[0]} mm, bridge ${g[1]} mm${g[2] ? `, temples ${g[2]} mm` : ''}`, ja: (g) => `レンズ${g[0]}mm、ブリッジ${g[1]}mm${g[2] ? `、テンプル${g[2]}mm` : ''}`, zh: (g) => `镜片${g[0]}mm，鼻梁${g[1]}mm${g[2] ? `，镜腿${g[2]}mm` : ''}` }],
+  [r('(.+대(?: 초반| 후반| 이상)?)–(.+대(?: 초반| 후반| 이상)?)'), { en: '{1} – {2}', ja: '{1}〜{2}', zh: '{1}至{2}' }],
+  [r(`(${N})개에는 메종 노트의 설명과 무드, 상황을 함께 적었고, 나머지 (${N})개는 브랜드가 밝힌 이름, 소재, 크기, 가격 같은 사실만 적었어요\\.`), { en: '{1} have our own notes, moods and occasions; the other {2} carry only what the maker states: name, material, size, price.', ja: '{1}点にはMAISON NOTEの説明とムード、シーンを添え、残りの{2}点はブランドが公表した名前、素材、サイズ、価格などの事実だけを書いています。', zh: '{1}件附有MAISON NOTE的介绍、风格和场合，其余{2}件只列品牌公布的名称、材质、尺寸、价格等事实。' }],
   // counts and ranks
   [r(`색상 (${N})가지`), { en: '{1} colours', ja: '{1}色', zh: '{1}种颜色' }],
   [r(`(${N})가지`), { en: '{1}', ja: '{1}色', zh: '{1}种' }],
@@ -48,7 +77,6 @@ export const RULES = [
   [r(`(.+?) (${N})개 중 (${N})번째`), { en: '{1}: #{3} of {2}', ja: '{1}{2}点中{3}番目', zh: '{1}{2}件中第{3}' }],
   [r(`(${N})개 중 (${N})번째`), { en: '#{2} of {1}', ja: '{1}点中{2}番目', zh: '{1}件中第{2}' }],
   [r(`(${GRADE}), 같은 카테고리에서 가격이 아래에서 (\\d+)% 지점`), { en: '{1}, {2}% up from the lowest price in its category', ja: '{1}、同じカテゴリーの価格で下から{2}%', zh: '{1}，在同类价格中自下而上{2}%处' }],
-  [r(`(${GRADE}) 추정`), { en: '{1}, estimated', ja: '{1}（推定）', zh: '{1}（估计）' }],
   [r(`위에서 (${W})–(${W})%`), { en: 'Top {1}–{2}%', ja: '上位{1}–{2}%', zh: '前{1}–{2}%' }],
   [r(`위에서 (${W})%`), { en: 'Top {1}%', ja: '上位{1}%', zh: '前{1}%' }],
   [r(`(${N})개 브랜드 모두 보기`), { en: 'See all {1} brands', ja: '{1}ブランドをすべて見る', zh: '查看全部{1}个品牌' }],
@@ -147,14 +175,11 @@ export const RULES = [
   [r('링크, 연락처, 사고파는 글과 욕설은 걸러요\\. (.+)'), { en: 'Links, contact details, buying or selling and insults are not allowed. {1}', ja: 'リンク、連絡先、売買の投稿、暴言は投稿できません。{1}', zh: '禁止发布链接、联系方式、买卖信息和辱骂内容。{1}' }],
   [r('상품 정보는 (.+)에 위 페이지에서 확인했어요\\. (.+)'), { en: 'Item details were checked on the page above in {1}. {2}', ja: '商品情報は{1}に上のページで確認しました。{2}', zh: '商品信息于{1}在上述页面核实。{2}' }],
   [r('(.+) 전체 가격과 견준 메종 노트의 구분이에요\\.'), { en: 'Our own grouping, compared with all prices in {1}.', ja: '{1}全体の価格と比べたMAISON NOTE独自の区分です。', zh: 'MAISON NOTE根据{1}整体价格所作的划分。' }],
-  [r('(.+), 추정 가격 포함'), { en: '{1}, estimates included', ja: '{1}、推定価格を含む', zh: '{1}，含推定价格' }],
   [r('닉네임 (바꾸기|정하기)'), { en: 'Choose a nickname', ja: 'ニックネームを決める', zh: '设置昵称' }],
   [r(`브랜드 로고 \\((${N})개?\\)`), { en: 'Brand logos ({1})', ja: 'ブランドロゴ（{1}）', zh: '品牌标志（{1}）' }],
   [r('(.+) 소개'), { en: 'About {1}', ja: '{1}の紹介', zh: '{1}介绍' }],
   [r('(.+) 삭제'), { en: 'Delete {1}', ja: '{1}を削除', zh: '删除{1}' }],
   // photos, saving, links
-  [r('(.+) 위시리스트에 담기'), { en: 'Save {1}', ja: '{1}をお気に入りに追加', zh: '收藏{1}' }],
-  [r('(.+) 위시리스트에서 빼기'), { en: 'Remove {1} from saved', ja: '{1}をお気に入りから外す', zh: '取消收藏{1}' }],
   [r('(.+), 사진 준비 중'), { en: '{1}, photo to come', ja: '{1}、写真準備中', zh: '{1}，照片准备中' }],
   [r('(.+) 사진 (\\d+)/(\\d+)'), { en: '{1}, photo {2} of {3}', ja: '{1}の写真{2}/{3}', zh: '{1}照片{2}/{3}' }],
   [r('(.+) 사진 (\\d+)/(\\d+), (.+)'), { en: '{1}, photo {2} of {3}, {4}', ja: '{1}の写真{2}/{3}、{4}', zh: '{1}照片{2}/{3}，{4}' }],
@@ -165,7 +190,6 @@ export const RULES = [
   [r('(.+)에서 보기'), { en: 'View at {1}', ja: '{1}で見る', zh: '在{1}查看' }],
   [r('(.+) 브랜드 보기'), { en: '{1}, brand page', ja: '{1}のブランドページ', zh: '{1}品牌页' }],
   [r('(.+) 상품 보기'), { en: '{1} items', ja: '{1}の商品を見る', zh: '查看{1}商品' }],
-  [r('(.+) 빼기'), { en: 'Remove {1}', ja: '{1}を外す', zh: '移除{1}' }],
   [r('(.+?)(?:으로|로) 유명한 브랜드'), { en: 'Brands known for {1}', ja: '{1}で有名なブランド', zh: '以{1}闻名的品牌' }],
   [r('(.+) 고를 때 볼 것'), { en: 'What to look for: {1}', ja: '{1}を選ぶときのポイント', zh: '{1}选购要点' }],
   [r('(.+) (입은|든|신은|찬|착용) 모습'), { en: '{1}, worn', ja: '{1}の着用写真', zh: '{1}上身效果' }],
@@ -183,7 +207,6 @@ export const RULES = [
   [r('예시 · (.+)'), { en: 'Sample', ja: '例', zh: '示例' }],
   [r('선정 기준: (.+)\\. 메종 노트 자체 기준이에요\\.'), { en: 'Selected by: {1}. Our own criteria.', ja: '選定基準：{1}。MAISON NOTE独自の基準です。', zh: '选择标准：{1}。为本站自有标准。' }],
   [r('메종 노트는 (.+?)의 공식 앱이 아니고, 제휴나 후원 관계가 없어요\\. .+'), { en: 'MAISON NOTE is not an official app of {1} and has no partnership or sponsorship with it. The name and logo belong to their owner and are used only to tell brands apart.', ja: 'MAISON NOTEは{1}の公式アプリではなく、提携や後援の関係もありません。名称とロゴの権利は権利者に帰属し、ブランドを区別するためだけに使用しています。', zh: 'MAISON NOTE并非{1}的官方应用，也没有合作或赞助关系。名称和标志归权利人所有，仅用于区分品牌。' }],
-  [r(`선은 가장 낮은 값부터 가장 높은 값까지, 점은 가운데 값이에요\\. 메종 노트에 실린 상품 (${N})개 기준이고 (${N})개는 정가를 확인했어요\\. 나머지는 추정 가격이에요\\.`), { en: 'The line runs from the lowest to the highest price, the dot is the middle one. Based on {1} items listed here; {2} have a confirmed list price, the rest are estimates.', ja: '線は最安値から最高値まで、点は中央値です。掲載商品{1}点のうち{2}点は定価を確認済みで、残りは推定価格です。', zh: '线条表示最低价到最高价，圆点为中间值。依据本站收录的{1}件商品，其中{2}件已确认官方定价，其余为估计价。' }],
 ];
 
 /** Looks phrases up: dictionary, then the rules, then piece by piece. Returns null when any part is unknown; miss(part) hears of it. */

@@ -106,7 +106,8 @@ export async function start() {
   for (const b of BRANDS) { dict.set(b.k, b.n); dict.set(`${b.k} ${b.n}`, b.n); }
   for (const p of PRODUCTS) dict.set(`${names.get(p.b)} ${p.k}`, `${names.get(p.b)} ${dict.get(p.k)}`);
   find = finder(dict, LANG, helpers);
-  for (const k of Object.keys(TAX)) if (Array.isArray(TAX[k])) for (const x of [...TAX[k], ...TAX[k].flatMap((c) => c.subs || [])]) { const t = x.label && dict.get(x.label); if (t) for (const w of forms(t.toLowerCase())) if (!back.has(w)) back.set(w, x.label); }
+  const labels = Object.values(TAX).filter(Array.isArray).flatMap((l) => [...l, ...l.flatMap((c) => c.subs || [])]).map((x) => [x.label, (x.label && dict.get(x.label) || '').toLowerCase()]).filter((x) => x[1]);
+  for (const whole of [true, false]) for (const [ko, t] of labels) for (const w of whole ? [t, ...(LANG === 'en' && !/[ ,/]/.test(t) ? forms(t) : [])] : forms(t)) if (!back.has(w)) back.set(w, ko); // "wine" is wine before it is a part of "Wine & spirits"
   for (const [k, v] of Object.entries(m.words || {})) back.set(k, v);
   setQueryMap(toKorean);
   const seen = new MutationObserver((l) => {

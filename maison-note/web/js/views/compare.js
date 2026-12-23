@@ -8,6 +8,7 @@ import { itemLinks } from '../links.js';
 import { wishIds, seenIds } from '../store.js';
 import { esc, openSheet, closeSheet, haptic, keepFocus } from '../ui.js';
 import { icon } from '../icons.js';
+import { ageRange } from '../age.js';
 
 const MAX = 3;
 const names = (dim, ids) => (ids || []).map((x) => label(dim, x)).filter(Boolean).join(', ');
@@ -22,7 +23,7 @@ function rows(list) {
     ['컬러', (p) => names('color', p.cl)],
     ['로고', (p) => label('logo', p.lg)],
     ['계절', (p) => label('season', p.se)],
-    ['추천 나이대', (p) => names('age', p.a)],
+    ['추천 연령', (p) => ageRange(p.a, (a) => label('age', a))],
     ['상황', (p) => names('occasion', p.o)],
     ['무드', (p) => names('mood', p.m)],
   ];

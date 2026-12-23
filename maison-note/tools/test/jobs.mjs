@@ -25,6 +25,6 @@ export default async function build(at) {
     for (const t of D.THEMES) add(`/t/${t.id}`, V.theme, [t.id]);
     for (const t of ED.TREND.trends) add(`/trend/${t.id}`, T.trend, [t.id]);
     for (const x of [...(ED.GUIDES.firsts || []), ...(ED.GUIDES.care || [])]) add(`/howto/${x.id}`, L.howto, [x.id]);
-    for (const x of ['about', 'price', 'index', 'trend', 'guide', 'credits', 'licenses', 'grade', 'links', 'ads', 'talk']) add(`/info/${x}`, V.info, [x]);
+    for (const x of ['about', 'price', 'index', 'trend', 'guide', 'credits', 'licenses', 'grade', 'age', 'links', 'ads', 'talk']) add(`/info/${x}`, V.info, [x]);
     return { D, E, ED, S, K, SIM, V, jobs };
 }

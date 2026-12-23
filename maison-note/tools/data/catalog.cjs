@@ -10,6 +10,8 @@
 //   <group>.patches.jsonl   { "id": "<existing product id>", "patch": { field: value } }
 //   base.*.jsonl            the first catalogue (migrated)
 //   guides.json, trends.json  copy for the guide and trend screens (sources inside)
+// An item with fx: 1 carries facts only (name, type, colour, material, size, price, address as its maker states them) and
+// no opinion of ours: no mood, occasion, note or score. `note` is then at most one plain sentence.
 //   drop[-<name>].json      { "products": {id: reason}, "brands": {id: reason} } removed after review
 'use strict';
 const fs = require('fs');
@@ -61,30 +63,38 @@ async function main() {
     const w = (m) => warns.push(`${at} ${p.id || '?'}: ${m}`);
     if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(p.id || '')) e('id must be lower-case words joined by "-"');
     if (!rosterIds.has(p.b)) e(`brand "${p.b}" is not in roster.json`);
-    if (!strOk(p.n, 2, 90)) e('n (official name) missing or longer than 90');
-    if (!strOk(p.k, 2, 48) || !/[가-힣]/.test(p.k)) e('k (Korean name) missing, longer than 48, or has no Korean');
+    if (!strOk(p.n, 1, 90)) e('n (official name) missing or longer than 90');
+    if (p.fx != null && p.fx !== 1) e('fx: 1');
+    const fx = p.fx === 1;
+    if (!strOk(p.k, 2, fx ? 60 : 48) || !/[가-힣]/.test(p.k)) e('k (Korean name) missing, longer than 48, or has no Korean');
     if (!V.cat.has(p.c)) e(`c "${p.c}"`); else if (SUBCAT.get(p.s) !== p.c) e(`s "${p.s}" is not a sub-category of ${p.c}`);
     if (p.z != null && DETCAT.get(p.z) !== p.c) e(`z "${p.z}" is not a detail option of ${p.c}`);
     if (!listOk(p.g, V.gender, 1, 2)) e('g: 1-2 of W, M, U');
-    if (!listOk(p.a, V.age, 1, 6)) e(`a: 1-6 of ${[...V.age].join(',')}`);
-    if (!listOk(p.o, V.occasion, 1, 6)) e(`o: 1-6 valid occasion ids (${JSON.stringify(p.o)})`);
-    if (!listOk(p.m, V.mood, 1, 4)) e(`m: 1-4 valid mood ids (${JSON.stringify(p.m)})`);
-    if (!V.logo.has(p.lg)) e('lg'); if (!V.level.has(p.lv)) e('lv'); if (!V.season.has(p.se)) e('se');
-    if (!V.pattern.has(p.pt)) e(`pt "${p.pt}"`);
-    const soft = p.c === 'beauty';
+    // The age range is worked out by one rule for every item (web/js/age.js); `a` in older records is not read.
+    if (fx) { for (const k of ['o', 'm', 'lg', 'se', 'lv', 'ed', 'es']) if (p[k] != null) e(`${k}: a facts-only item has none`); }
+    if (!fx && !listOk(p.o, V.occasion, 1, 6)) e(`o: 1-6 valid occasion ids (${JSON.stringify(p.o)})`);
+    if (!fx && !listOk(p.m, V.mood, 1, 4)) e(`m: 1-4 valid mood ids (${JSON.stringify(p.m)})`);
+    if (!fx) { if (!V.logo.has(p.lg)) e('lg'); if (!V.level.has(p.lv)) e('lv'); if (!V.season.has(p.se)) e('se'); }
+    if (!(fx && p.pt == null) && !V.pattern.has(p.pt)) e(`pt "${p.pt}"`);
+    const soft = fx || p.c === 'beauty';
     if (!listOk(p.mt || [], V.material, soft ? 0 : 1, 5)) e(`mt: valid material ids (${JSON.stringify(p.mt)})`);
-    if (!listOk(p.cl || [], V.color, soft ? 0 : 1, 6)) e(`cl: valid colour ids (${JSON.stringify(p.cl)})`);
-    if (!(Number.isInteger(p.p) && p.p >= 10000 && p.p <= 5000000000)) e(`p must be an integer KRW price (${p.p})`);
+    if (!listOk(p.cl || [], V.color, soft ? 0 : 1, fx ? 12 : 6)) e(`cl: valid colour ids (${JSON.stringify(p.cl)})`);
+    if (!(fx && p.np && p.p === 0) && !(Number.isInteger(p.p) && p.p >= (fx ? 1000 : 10000) && p.p <= 5000000000)) e(`p must be an integer KRW price (${p.p})`);
     if (p.np != null && (p.np !== 1 || p.pAt)) e('np: 1 (no list price found), and never together with pAt');
     if (Boolean(p.pAt) !== Boolean(p.pSrc)) e('pAt and pSrc only together');
     // fp: the list price in the currency of the brand's own site abroad, [2455, 'USD']; p is then its value in won on that day.
     if (p.fp != null && !(Array.isArray(p.fp) && p.fp.length === 2 && p.fp[0] > 0 && FX.has(p.fp[1]) && p.pAt)) e('fp: [amount, currency] with pAt');
     if (p.pz != null && !(strOk(p.pz, 1, 14) && p.pAt)) e('pz: the size the price is for, 14 characters at most');
     if (p.pAt && !/^20\d\d\.\d\d(\.\d\d)? (확인|보도)$/.test(p.pAt)) e(`pAt format "${p.pAt}" (use "2026.12 확인" or "2026.08 보도")`);
-    if (!(Number.isInteger(p.es) && p.es >= 50 && p.es <= 99)) e('es 50-99');
+    if (fx && !p.np && !p.pAt) e('a facts-only item has a checked price or none (np: 1)');
+    if (!fx && !(Number.isInteger(p.es) && p.es >= 50 && p.es <= 99)) e('es 50-99');
     if (p.y != null && !(Number.isInteger(p.y) && p.y >= 1700 && p.y <= 2026)) e(`y ${p.y}`);
     const sp = p.spec && typeof p.spec === 'object' ? Object.entries(p.spec) : [];
-    if (sp.length < 1 || sp.length > 5 || sp.some(([k, v]) => !strOk(k, 1, 12) || !strOk(v, 1, 80))) e('spec: 1-5 facts, value 80 characters at most');
+    if (sp.length < (fx ? 0 : 1) || sp.length > (fx ? 9 : 5) || sp.some(([k, v]) => !strOk(k, 1, 12) || !strOk(v, 1, 80))) e('spec: 1-5 facts (facts-only: up to 9), value 80 characters at most');
+    if (fx && !sp.length && !(p.mt || []).length && !(p.cl || []).length && p.np) e('nothing but a name');
+    if (p.note != null && !(fx && strOk(p.note, 10, 160))) e('note: one sentence of a facts-only item');
+    // cn: the maker's own colour names, [[name, colour id]]
+    if (p.cn != null && !(Array.isArray(p.cn) && p.cn.length <= 12 && p.cn.every((c) => strOk(c[0], 1, 40) && V.color.has(c[1])))) e('cn: [[name, colour id]]');
     const d = p.ed || {};
     // Availability: `end` year the sale or production ended (1: ended, year not confirmed), `lim` how it is limited
     // ("150개"), `av` { s: 'out', at: '2026.12' } sold out on the brand's own site on that date.
@@ -93,15 +103,15 @@ async function main() {
     if (p.end != null && !(p.np || p.pAt)) e('end: an ended item has no estimated price (np: 1)');
     if (p.lim != null && !strOk(p.lim, 2, 24)) e('lim 2-24 characters');
     if (p.av != null && !(p.av.s === 'out' && /^20\d\d\.\d\d$/.test(p.av.at || '') && p.end == null)) e('av: { s: "out", at: "2026.12" }, and not together with end');
-    if (!strOk(d.t, 4, 34)) e('ed.t 4-34 characters');
-    if (!(Array.isArray(d.kw) && d.kw.length >= 2 && d.kw.length <= 4 && d.kw.every((x) => strOk(x, 1, 16)))) e('ed.kw 2-4 short words');
-    if (!strOk(d.note, 40, 420)) e(`ed.note 40-420 characters (${(d.note || '').length})`);
-    if (!strOk(d.tip, 10, 160) && !(past && d.tip == null)) e('ed.tip 10-160 characters'); // things one can no longer buy need no styling tip
+    if (!fx && !strOk(d.t, 4, 34)) e('ed.t 4-34 characters');
+    if (!fx && !(Array.isArray(d.kw) && d.kw.length >= 2 && d.kw.length <= 4 && d.kw.every((x) => strOk(x, 1, 16)))) e('ed.kw 2-4 short words');
+    if (!fx && !strOk(d.note, 40, 420)) e(`ed.note 40-420 characters (${(d.note || '').length})`);
+    if (!fx && !strOk(d.tip, 10, 160) && !(past && d.tip == null)) e('ed.tip 10-160 characters'); // things one can no longer buy need no styling tip
     if (p.al && !(Array.isArray(p.al) && p.al.every((x) => strOk(x, 1, 40)))) e('al');
     if (!isBase && !(/^https:\/\/[^\s"<>]+$/.test(p.src || ''))) e('src: https URL that names this product');
     if (p.src && DOMAIN_NO.test(host(p.src))) e(`src domain not acceptable: ${p.src}`);
-    const b = badText({ ed: p.ed, spec: p.spec }); if (b) e(`wording not allowed: "${b}"`);
-    const known = new Set(['id', 'b', 'n', 'k', 'g', 'c', 's', 'z', 'p', 'pAt', 'pSrc', 'lv', 'a', 'o', 'm', 'lg', 'se', 'pt', 'mt', 'cl', 'es', 'y', 'spec', 'ed', 'al', 'gen', 'src', 'np', 'end', 'lim', 'av', 'fp', 'pz']);
+    const b = badText({ ed: p.ed, spec: p.spec, note: p.note }); if (b) e(`wording not allowed: "${b}"`);
+    const known = new Set(['id', 'b', 'n', 'k', 'g', 'c', 's', 'z', 'p', 'pAt', 'pSrc', 'lv', 'a', 'o', 'm', 'lg', 'se', 'pt', 'mt', 'cl', 'es', 'y', 'spec', 'ed', 'al', 'gen', 'src', 'np', 'end', 'lim', 'av', 'fp', 'pz', 'fx', 'note', 'cn']);
     for (const k of Object.keys(p)) if (!known.has(k)) e(`unknown field "${k}"`);
     if (p.y && p.ed && /\d{4}년/.test(p.ed.note)) { const ys = [...p.ed.note.matchAll(/(\d{4})년/g)].map((x) => +x[1]); if (!ys.includes(p.y)) w(`note mentions ${ys.join(',')} but y is ${p.y}`); }
   }
@@ -113,14 +123,15 @@ async function main() {
     if (!V.country.has(b.co)) e(`co "${b.co}"`);
     if (b.y !== null && !(Number.isInteger(b.y) && b.y > 1300 && b.y <= 2026)) e(`y ${b.y}`); // null: no source gives the founding year
     if (b.gr != null && !V.group.has(b.gr)) e(`gr "${b.gr}"`); if (!V.tier.has(b.tier)) e(`tier "${b.tier}"`);
-    if (!strOk(b.line, 6, 50)) e('line 6-50'); if (!strOk(b.note, 40, 320)) e('note 40-320');
-    if (!listOk(b.m, V.mood, 1, 4)) e('m: 1-4 mood ids'); if (!listOk(b.a, V.age, 1, 5)) e('a: 1-5 age ids');
+    const fx = b.fx === 1; // a maker known here by facts only: no mood, first-buy tip or fact list
+    if (!strOk(b.line, 6, 50)) e('line 6-50'); if (!strOk(b.note, fx ? 20 : 40, 320)) e('note 40-320');
+    if (!fx && !listOk(b.m, V.mood, 1, 4)) e('m: 1-4 mood ids'); // `a` in older records is not read: data.js works the ages out
     if (!(Array.isArray(b.alias) && b.alias.every((x) => strOk(x, 1, 40)))) e('alias');
     if (!(Array.isArray(b.sig) && b.sig.length >= 1 && b.sig.length <= 7)) e('sig: 1-7 entries');
     else b.sig.forEach((x, i) => { if (!SUBCAT.has(x.s)) e(`sig[${i}].s "${x.s}"`); if (!strOk(x.t, 1, 40)) e(`sig[${i}].t`); if (!strOk(x.d, 8, 120)) e(`sig[${i}].d 8-120`); });
-    if (!(Array.isArray(b.facts) && b.facts.length >= 1 && b.facts.length <= 5 && b.facts.every((x) => strOk(x, 8, 120)))) e('facts: 1-5 strings of 8-120 characters');
+    if (!fx && !(Array.isArray(b.facts) && b.facts.length >= 1 && b.facts.length <= 5 && b.facts.every((x) => strOk(x, 8, 120)))) e('facts: 1-5 strings of 8-120 characters');
     if (b.cd != null && !(strOk(b.cd.n, 2, 60) && strOk(b.cd.at, 4, 40) && /^https:\/\//.test(b.cd.src || ''))) e('cd: {n, at, src} or null');
-    if (!strOk(b.first, 15, 160)) e('first 15-160');
+    if (!fx && !strOk(b.first, 15, 160)) e('first 15-160');
     if (b.web != null && !/^https:\/\/[^\s"<>]+$/.test(b.web)) e('web');
     if (!(Array.isArray(b.src) && b.src.length >= 1 && b.src.every((u) => /^https:\/\//.test(u)))) e('src: at least one https URL');
     const t = badText({ line: b.line, note: b.note, sig: b.sig, facts: b.facts, first: b.first }); if (t) e(`wording not allowed: "${t}"`);
@@ -189,17 +200,44 @@ async function main() {
   const lit = (v) => `JSON.parse(${JSON.stringify(JSON.stringify(v)).replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')})`;
   // The long texts are more than half of the data and no list shows them: they go to a second file, in the
   // same order, which the app loads right after the first screen (data.js, loadDetails).
-  const D = P.map(({ ed, spec, src, pSrc }) => [ed.note, ed.tip || '', spec, src || 0, ...(pSrc ? [pSrc] : [])]);
+  // Texts many items share (where a price was read, the beginning of an address) stand there once.
+  const words = { ps: [''], h: [''] };
+  const once = (k, v) => { let i = words[k].indexOf(v); if (i < 0) i = words[k].push(v) - 1; return i; };
+  const D = P.map(({ ed = {}, spec, src, pSrc, note, cn, al }) => {
+    const [, h, rest] = /^(https:\/\/[^/]+\/)(.*)$/.exec(src || '') || [0, '', src || ''];
+    const row = [ed.note || note || '', ed.tip || '', spec || {}, once('h', h), rest, once('ps', pSrc || ''), ed.kw || 0, al || 0, cn || 0];
+    while (row.length > 5 && !row[row.length - 1]) row.pop();
+    return row;
+  });
   // on: the brand's own site listed the item with its price when we checked (pAt says when).
   const listed = (p, pSrc) => p.pAt?.endsWith('확인') && /공식/.test(pSrc || '') && !p.end && !p.av;
-  // vo: the first good point of the reviews (voices.json), shown under a card.
+  // vo: the first good point of the reviews (voices.json), shown under a card. ph: has a picture that comes with the details.
   const voices = readVoices();
-  const short = P.map(({ spec, src, pSrc, ed: { note, tip, ...ed }, ...p }) => ({ ...p, ...(listed(p, pSrc) ? { on: 1 } : {}), ...(voices[p.id]?.g?.length ? { vo: voices[p.id].g[0][0] } : {}), ed }));
+  const pics = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/photos/official.json'), 'utf8'));
+  // Facts-only items have no score of ours: they come after the others, one of each brand in turn (order inside a brand: ours).
+  const turn = new Map(); const shownPic = new Set();
+  // picture servers that turned our automatic browser away: these may show a logo, so their items do not open a list
+  const shy = new Set(JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/photos/unseen_hosts.json'), 'utf8')));
+  const place = (p) => {
+    const k = `${p.b} ${p.c}`; const n = turn.get(k) || 0; turn.set(k, n + 1);
+    const url = pics[p.id]?.[0]?.[0]; const again = shownPic.has(url); if (url) shownPic.add(url); // two versions under one picture: not side by side
+    const back = (again ? 12 : 0) + (url && shy.has(new URL(url).host) ? 20 : 0) + (/^(moto|bicycle|yacht|jet)$/.test(p.s) ? 25 : 0); // among cars, the cars first
+    return Math.max(20, 62 - n - back);
+  };
+  const { PHOTOS } = await import(`file://${path.join(ROOT, 'web/js/media.js')}`);
+  const unsure = (p) => (!PHOTOS[p.id] && pics[p.id] && shy.has(new URL(pics[p.id][0][0]).host) ? { es: p.es - 10 } : {});
+  const { pack, unpack } = await import(`file://${path.join(ROOT, 'web/js/rows.js')}`);
+  // a price nobody could check is no price: gp keeps our rough figure for the wide reference range and the age rule only
+  const known = (p) => (p.p > 0 && !p.pAt ? { p: 0, np: 1, ...(p.end ? {} : { gp: p.p }) } : {});
+  const short = P.map(({ spec, src, pSrc, note, cn, al, a, ed, ...p }) => ({ ...p, ...known(p), ...(p.fx ? { es: place(p) } : unsure(p)), ...(p.fx && pics[p.id] ? { ph: 1 } : {}), ...(listed(p, pSrc) ? { on: 1 } : {}), ...(voices[p.id]?.g?.length ? { vo: voices[p.id].g[0][0] } : {}), ed: { t: ed?.t || '' } }));
+  const ids = B.map((b) => b.id); const packed = pack(short, ids);
+  const same = (x, y) => JSON.stringify(Object.entries(x).filter(([, v]) => v != null && !(Array.isArray(v) && !v.length)).sort()) === JSON.stringify(Object.entries(y).filter(([, v]) => v != null && !(Array.isArray(v) && !v.length)).sort());
+  unpack(JSON.parse(JSON.stringify(packed)), ids, (x) => SUBCAT.get(x)).forEach((p, i) => { if (!same(p, short[i])) throw new Error(`row does not read back: ${short[i].id}`); });
   const head = '// Generated by tools/data/catalog.cjs build. Do not edit: change tools/data/catalog/*.jsonl instead.\n';
-  const out = `${head}export const RAW_BRANDS = ${lit(B)};\nexport const RAW_PRODUCTS = ${lit(short)};\n`;
-  fs.writeFileSync(path.join(ROOT, 'web/js/details.js'), `${head}export const RAW_DETAILS = ${lit(D)};\n`);
+  const out = `${head}export const RAW_BRANDS = ${lit(B)};\nexport const RAW_ROWS = ${lit(packed)};\n`;
+  fs.writeFileSync(path.join(ROOT, 'web/js/details.js'), `${head}export const WORDS = ${lit(words)};\nexport const RAW_DETAILS = ${lit(D)};\n`);
   fs.writeFileSync(path.join(ROOT, 'web/js/catalog.js'), out);
-  console.log(`wrote web/js/catalog.js: ${P.length} products, ${B.length} brands, ${(out.length / 1024).toFixed(0)} KB`);
+  console.log(`wrote web/js/catalog.js: ${P.length} products (${P.filter((p) => p.fx).length} facts only), ${B.length} brands, ${(Buffer.byteLength(out) / 1024).toFixed(0)} KB`);
   writeEditorial({ TAX, V, SUBCAT, P, B, lit });
   writeDeep({ V, P, B, lit, head });
   writeVoices({ V, P, lit, head, voices });

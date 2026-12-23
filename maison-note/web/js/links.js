@@ -9,7 +9,7 @@ export const AFF_TEXT = '광고 · 이 링크로 사면 메종 노트가 수수�
 const SHOPS = {
   'ssense.com': 'SSENSE', 'lookfantastic.com': '룩판타스틱', 'mytheresa.com': '마이테레사', 'harryrosen.com': '해리로젠', 'bluemercury.com': '블루머큐리',
   'parfumdreams.de': 'parfumdreams', 'nordstrom.com': '노드스트롬', 'mecca.com': 'MECCA', 'braun-hamburg.com': '브라운 함부르크', 'cultbeauty.co.uk': '컬트뷰티',
-  'zappos.com': '자포스', 'ulta.com': '울타 뷰티', 'modaoperandi.com': '모다 오페란디', 'doverstreetmarket.com': '도버 스트리트 마켓', 'breuninger.com': '브로이닝어', 'net-a-porter.com': '네타포르테',
+  'zappos.com': '자포스', 'bucherer.com': '부커러', 'lepage.fr': '르파주', 'scp.co.uk': 'SCP', 'goldsmiths.co.uk': '골드스미스', 'ulta.com': '울타 뷰티', 'modaoperandi.com': '모다 오페란디', 'doverstreetmarket.com': '도버 스트리트 마켓', 'breuninger.com': '브로이닝어', 'net-a-porter.com': '네타포르테',
   'markenkoffer.de': 'Markenkoffer', 'blueingreensoho.com': '블루 인 그린', 'harrods.com': '해러즈', 'farfetch.com': '파페치', 'gearys.com': '기어리스', 'kurly.com': '컬리', 'ssfshop.com': 'SSF샵',
   'levelshoes.com': '레벨 슈즈', 'lanecrawford.com': '레인 크로퍼드', 'lanecrawford.com.hk': '레인 크로퍼드', 'feuilleshop.com': 'Feuille', 'bloomingdales.com': '블루밍데일스',
   'finnishdesignshop.com': '피니시 디자인 숍', 'watchesofswitzerland.com': '워치스 오브 스위스', 'exquisitetimepieces.com': 'Exquisite Timepieces', 'flannels.com': '플란넬스',
@@ -23,6 +23,8 @@ const SHOPS = {
 };
 // Pages read to check facts (press, reference works, watch media, auction archives). Not places to buy.
 const READS = {
+  'allurekorea.com': '얼루어 코리아',
+  'zdnet.co.kr': '지디넷코리아', 'news-wa.com': '뉴스와', 'viva100.com': '브릿지경제', 'autoview.co.kr': '오토뷰', 'v.daum.net': '다음 뉴스', 'asiae.co.kr': '아시아경제', 'electrek.co': 'Electrek', 'motor1.com': 'Motor1', 'carandclassic.com': 'Car & Classic', 'autoexpress.co.uk': 'Auto Express', 'jancisrobinson.com': 'JancisRobinson.com', 'decanter.com': '디캔터', 'hifinews.com': 'Hi-Fi News', 'spearswms.com': "Spear's", 'fstoppers.com': 'Fstoppers', 'imaging-resource.com': 'Imaging Resource', 'petapixel.com': 'PetaPixel', 'habitusliving.com': 'Habitus Living', 'whathifi.com': 'What Hi-Fi?',
   'christies.com': '크리스티', 'highsnobiety.com': '하이스노바이어티', 'collections.vam.ac.uk': 'V&A 박물관', 'commons.wikimedia.org': '위키미디어 공용', 'fountainpen.de': 'fountainpen.de', 'thesnifftest.co.uk': 'The Sniff Test', 'wallpaper.com': '월페이퍼',
   'wkorea.com': '더블유 코리아', 'cosmopolitan.co.kr': '코스모폴리탄 코리아', 'khan.co.kr': '경향신문', 'insight.co.kr': '인사이트',
   'wikipedia.org': '위키백과', 'architonic.com': '아키토닉', 'no-ga.com': 'NO GA', 'fratellowatches.com': '프라텔로', 'watchesbysjx.com': 'SJX 워치스', 'santaeulalia.com': '산타 에우랄리아', 'christies.com.cn': '크리스티', 'ginzaxiaoma.com': '긴자 샤오마', 'monochrome-watches.com': '모노크롬 워치스', 'thejewelleryeditor.com': '더 주얼리 에디터', 'pursebop.com': 'PurseBop', 'purseblog.com': 'PurseBlog', 'watchonista.com': '워치오니스타',

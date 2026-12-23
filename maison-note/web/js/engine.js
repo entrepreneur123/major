@@ -15,7 +15,7 @@ export const label = (dim, id) => BY_ID[dim]?.get(id)?.label ?? '';
 // founding year -> era bucket (labels/hints in TAX.era)
 export const eraOf = (b) => (!b.y ? null : b.y >= 2000 ? 'new' : b.y >= 1980 ? 'modern' : 'heritage'); // null: founding year not confirmed
 const inRange = (list, n) => list.find((r) => n >= r.min && (r.max == null || n <= r.max))?.id ?? null;
-/** Price band of an item. Prices we could not check are shown only as this band; null when no list price was found at all (np). */
+/** Price band of an item. null when no list price was found (np). */
 export const bandOf = (p) => (p.np ? null : BY_ID.price.get(inRange(TAX.price, p.p)));
 export const decadeOf = (p) => (p.y ? inRange(TAX.decade, p.y) : null);
 
@@ -71,7 +71,7 @@ function valsBase(p) {
   const one = (x) => (x ? [x] : []);
   return {
     c: [p.c], s: [p.s], z: one(p.z), g: p.g.includes('U') ? ['W', 'M', 'U'] : p.g, a: p.a, m: p.m, o: p.o,
-    pr: one(bandOf(p)?.id), br: [p.b], lv: [p.lv], lg: [p.lg], cl: p.cl || [], mt: p.mt || [], pt: one(p.pt), se: [p.se],
+    pr: one(bandOf(p)?.id), br: [p.b], lv: one(p.lv), lg: one(p.lg), cl: p.cl || [], mt: p.mt || [], pt: one(p.pt), se: one(p.se),
     de: one(decadeOf(p)), ti: one(b && levelOf(b)), co: one(b?.co), er: one(b && eraOf(b)), gr: one(b?.gr),
     ph: [...(hasPhoto(p) ? ['photo'] : []), ...(p.pAt ? ['price'] : []), ...(p.vo ? ['voice'] : [])],
     av: [availOf(p), ...(p.lim ? ['lim'] : [])],
@@ -110,7 +110,10 @@ const GRADE = new Map();
 export const gradeOf = (p) => GRADE.get(p.id) || null;
 // Trend tags: an item belongs to a trend when it fits the trend's filter or is named by its sources.
 const TRENDS = TREND.trends.map((t) => ({ id: t.id, named: new Set(t.ids || []), want: Object.entries(t.f || {}) }));
-const trendsOf = (p, v) => TRENDS.filter((t) => t.named.has(p.id) || (t.want.length && t.want.every(([k, ids]) => ids.some((x) => v[k]?.includes(x))))).map((t) => t.id);
+const fits = (p, v, t) => t.named.has(p.id) || (t.want.length && t.want.every(([k, ids]) => ids.some((x) => v[k]?.includes(x))));
+const trendsOf = (p, v) => TRENDS.filter((t) => fits(p, v, t)).map((t) => t.id);
+/** The items of one trend; quicker than asking every item for all its trends. */
+export const inTrend = (id, list = PRODUCTS) => { const t = TRENDS.find((x) => x.id === id); return t ? list.filter((p) => fits(p, valsOf(p), t)) : []; };
 
 /** Empty filter state. Every dimension is a list (OR inside, AND across). */
 export const emptyFilter = () => ({ ...Object.fromEntries(KEYS.map((k) => [k, []])), sort: 'editor', q: '' });
@@ -226,14 +229,14 @@ export function sortProducts(list, sort, ctx = {}) {
   }
 }
 /** Default order: items with a photo first, each group by its editor score; a checked list price counts five points. */
-export const editorScore = (p) => p.es + (hasPhoto(p) ? 15 : 0) + (p.pAt ? 5 : 0) - (p.end ? 300 : 0); // what can no longer be bought comes last
+export const editorScore = (p) => p.es + (hasPhoto(p) ? 15 : 0) + (p.pAt ? 12 : 0) - (p.end ? 300 : 0); // what can no longer be bought comes last
 
 /**
  * A varied pick for rails: best first, but at most `perBrand` per brand and `perCat` per
  * category, so one house never fills a row. Items with a photo are preferred.
  */
 export function showcase(list, n = 10, { perBrand = 1, perCat = 99, photo = 10, seed = '', fit = null } = {}) {
-  const rank = list.filter((p) => !p.end).map((p) => ({ p, s: p.es + (hasPhoto(p) ? photo : 0) + (p.pAt ? 5 : 0) + (seed ? (hash32(`${seed}:${p.id}`) % 1000) / 100 : 0) + (fit ? fit(p) : 0) })).sort((x, y) => y.s - x.s);
+  const rank = list.filter((p) => !p.end).map((p) => ({ p, s: p.es + (hasPhoto(p) ? photo : 0) + (p.pAt ? 12 : 0) + (seed ? (hash32(`${seed}:${p.id}`) % 1000) / 100 : 0) + (fit ? fit(p) : 0) })).sort((x, y) => y.s - x.s);
   const out = []; const nb = new Map(); const nc = new Map(); const rest = [];
   for (const { p } of rank) {
     if (out.length >= n) break;
@@ -363,25 +366,31 @@ function scores(wk, engage) {
   return m;
 }
 
-/** The board for the week: [{ p, rank }], at most two items per brand, so one house cannot fill it. */
+/** The board for the week, of the items that have an editor score: [{ p, rank }], at most two items per brand, so one house cannot fill it. */
 export function indexBoard({ now = new Date(), cat = '', limit = 20, engage } = {}) {
   const sc = scores(weekOf(now), engage);
   const n = new Map();
-  return PRODUCTS.filter((p) => !p.end && (!cat || p.c === cat)).sort((x, y) => sc.get(y.id) - sc.get(x.id) || y.es - x.es)
+  return PRODUCTS.filter((p) => !p.end && !p.fx && (!cat || p.c === cat)).sort((x, y) => sc.get(y.id) - sc.get(x.id) || y.es - x.es)
     .filter((p) => { const k = (n.get(p.b) || 0) + 1; n.set(p.b, k); return k <= 2; })
     .slice(0, limit).map((p, i) => ({ p, rank: i + 1 }));
 }
 
 /** Does any item fit the theme? Stops at the first one. */
 export const themeHasItems = (t) => { const f = filterFrom(t.f); return PRODUCTS.some((p) => matches(p, f)); };
-export const themeProducts = (t) => sortProducts(filterProducts(filterFrom(t.f)), 'editor');
-// Themes with at least 3 items that have a photo (the hero shows 3 photos). Computed once: data is static.
-let heroThemes = null;
+/** Items with notes of ours: enough to choose the picture of a card from, and three times fewer than all. */
+export const OWN = PRODUCTS.filter((p) => !p.fx);
+export const themeProducts = (t, list = PRODUCTS) => sortProducts(filterProducts(filterFrom(t.f), list), 'editor');
 /** This week's theme: rotates weekly through the themes that can fill the hero. */
 export function themeOfWeek(now = new Date()) {
-  if (!heroThemes) { const shown = PRODUCTS.filter(hasPhoto); heroThemes = THEMES.filter((t) => filterProducts(filterFrom(t.f), shown).length >= 3); }
-  const pool = heroThemes.length ? heroThemes : THEMES;
-  return pool[weekOf(now).w % pool.length];
+  const n = THEMES.length; const at = weekOf(now).w % n;
+  for (let i = 0; i < n; i += 1) { const t = THEMES[(at + i) % n]; if (enough(t, 3)) return t; }
+  return THEMES[at];
+}
+/** At least `min` items of the first screen (those with our own notes) with a picture fit the theme? Stops as soon as it knows. */
+function enough(t, min) {
+  const f = filterFrom(t.f); let k = 0;
+  for (const p of PRODUCTS) if (!p.fx && hasPhoto(p) && matches(p, f)) { k += 1; if (k >= min) return true; }
+  return false;
 }
 
 // ------------------------------------------------------------------ reviews (sample + device)
@@ -413,10 +422,18 @@ export const tokens = (q) => String(q).trim().split(/\s+/).map(dropComposing).ma
 // 1–2 letter Latin tokens ("lv", "ys") only match from the start of a word, so "lv" does not hit
 // "delvaux". Digits are exempt: "12" must find "11.12".
 const isShort = (t) => /^[a-z]{1,2}$/.test(t);
+// A longer Latin word counts fully from the start of a word and only a little inside one: "ring" is a ring before it is a Springbank.
+const isLatin = (t) => /^([a-z]{3,}|[가-힣])$/.test(t); // so does a single syllable: "술" is not "애술린"
+const wordList = (arr) => arr.join(' ').split(/\s+/).flatMap((w) => (/.[-'’/]./.test(w) ? [w, ...w.split(/[-'’/]/)] : [w])).map(norm).filter(Boolean);
+const inWords = (ws, all, x, full, part) => (ws.some((w) => w.startsWith(x)) ? full : all.includes(x) ? part : 0);
 
 let themeF = null;
 const themesOf = (p) => { themeF ||= THEMES.map((t) => ({ ko: t.ko, f: filterFrom(t.f) })); return themeF.filter((t) => matches(p, t.f)).map((t) => t.ko); };
+// the words an item's category and type go by: "와인" is first of all a bottle of wine, then a glass or a colour
+const TYPEW = new Map(TAX.cat.flatMap((c) => c.subs.map((x) => [`${c.id} ${x.id}`, new Set([...(/^(moto|bicycle|yacht|jet)$/.test(x.id) ? [] : [c.label, ...c.label.split('·')]), x.label, ...x.label.split('·')].map(norm))])));
 const HAY = new Map();
+const BW = new Map();
+const brandWords = (b) => { let w = BW.get(b.id); if (!w) BW.set(b.id, w = wordList([b.n, b.k, ...(b.alias || [])])); return w; };
 function hay(p) {
   let h = HAY.get(p.id);
   if (h) return h;
@@ -426,11 +443,10 @@ function hay(p) {
   const tags = norm([
     label('cat', p.c), SUB.get(p.s)?.label, label('level', p.lv), BY_ID.level.get(p.lv)?.hint, label('logo', p.lg), label('season', p.se),
     ...p.o.map((x) => label('occasion', x)), ...p.m.map((x) => label('mood', x)), ...(p.cl || []).map((x) => label('color', x)),
-    ...(p.mt || []).map((x) => label('material', x)), ...p.a.map((x) => label('age', x)), ...Object.values(p.spec || {}), ...(p.ed?.kw || []), ...themesOf(p),
+    ...(p.mt || []).map((x) => label('material', x).replace('(기타)', '')), ...p.a.map((x) => label('age', x)), ...Object.values(p.spec || {}), ...(p.ed?.kw || []), ...themesOf(p),
     p.lim ? '한정판 리미티드' : '', p.end ? '단종 판매종료' : '', label('pattern', p.pt), label('detail', p.z), ...p.g.map((x) => label('gender', x)), label('country', b.co), label('group', b.gr), ...valsOf(p).tr.map((x) => optLabel('tr', x)),
   ].filter(Boolean).join(' '));
-  const words = (arr) => arr.join(' ').split(/\s+/).map(norm).filter(Boolean);
-  h = { name, brand, tags, cho: chosung(p.k) + ' ' + chosung(b.k), nameW: words([p.n, p.k, ...(p.al || [])]), brandW: words([b.n, b.k, ...(b.alias || [])]) };
+  h = { name, brand, tags, cho: chosung(p.k) + ' ' + chosung(b.k), nameW: wordList([p.n, p.k, ...(p.al || [])]), brandW: brandWords(b), type: TYPEW.get(`${p.c} ${p.s}`) };
   if (p.spec) HAY.set(p.id, h); // the long texts arrive after the first screen: keep only the complete entry
   return h;
 }
@@ -454,8 +470,9 @@ function textScore(p, toks) {
     const no = (s2, x) => (x === '반지' ? s2.replace(/반지갑/g, '') : s2); // a ring is not a half wallet
     const one = (x) => (isShort(x)
       ? (h.nameW.some((w) => w.startsWith(x)) ? 5 : 0) + (h.brandW.some((w) => w.startsWith(x)) ? 4 : 0)
+      : isLatin(x) ? inWords(h.nameW, h.name, x, 5, 2) + inWords(h.brandW, h.brand, x, 4, 1) + (h.tags.includes(x) ? 1 : 0)
       : (no(h.name, x).includes(x) ? 5 : 0) + (h.brand.includes(x) ? 4 : 0) + (no(h.tags, x).includes(x) ? 1 : 0));
-    const hit = Math.max(...alts(t).map(one));
+    const hit = Math.max(...alts(t).map((x) => one(x) + (h.type?.has(x) ? 6 : 0)));
     if (!hit) return 0;
     s += hit;
   }
@@ -469,8 +486,9 @@ const SYN = new Map(Object.entries({
   자켓: ['재킷'], 가죽자켓: ['가죽재킷'], 청바지: ['데님팬츠'], 청자켓: ['데님재킷'], 바지: ['팬츠'], 치마: ['스커트'], 양복: ['수트'], 정장: ['수트'], 드레스: ['원피스', '드레스'], 운동화: ['스니커즈'], 구두: ['로퍼', '펌프스', '더비', '옥스퍼드'], 하이힐: ['펌프스'], 단화: ['플랫'],
   바바리: ['버버리', '트렌치'], 구치: ['구찌'], 목도리: ['머플러'], 명함지갑: ['카드지갑'], 카드홀더: ['카드지갑'], 귀고리: ['귀걸이'], 결혼반지: ['웨딩'], 결혼: ['웨딩'], 결혼식: ['하객', '웨딩'], 백팩: ['백팩'], 에코백: ['토트'], 미니백: ['미니백'], 크로스백: ['크로스'], 향수: ['향수'], 만년필: ['필기구'], 펜: ['필기구'],
   그릇: ['테이블웨어'], 접시: ['테이블웨어'], 의자: ['체어', '가구'], 조명: ['램프', '가구'], 스피커: ['오디오'], 헤드폰: ['오디오'], 이어폰: ['오디오'], 캐리어: ['캐리어'], 여자: ['여성'], 남자: ['남성'], 대학생: ['캠퍼스'], 직장인: ['출근'], 회사: ['출근'], 엄마: ['부모님'], 아빠: ['부모님'],
+  '5번': ['N°5', 'No5'], 술: ['주류'], 양주: ['위스키', '코냑'], 소주: ['소주', '전통주'], 니혼슈: ['사케'], 초콜렛: ['초콜릿'], 홍차: ['홍차', '차'], 자동차: ['자동차'], 외제차: ['자동차'], 오토바이: ['모터사이클'], 바이크: ['모터사이클'], 스포츠카: ['쿠페', '하이퍼카'], 오픈카: ['컨버터블'], 보트: ['요트'], 냄비: ['조리도구'],
 }).map(([k, v]) => [norm(k), v.map(norm)]));
-const alts = (t) => [...new Set([t, ...(SYN.get(t) || []), ...(t.length > 2 && t.endsWith('백') ? [t.slice(0, -1)] : [])])]; // 버킨백 = 버킨
+const alts = (t) => [...new Set([t, ...(SYN.get(t) || []), ...(t.length > 2 && t.endsWith('백') ? [t.slice(0, -1)] : []), ...(t.length > 2 && t.endsWith('색') ? SYN.get(t.slice(0, -1)) || [t.slice(0, -1)] : [])])]; // 버킨백 = 버킨, 검은색 = 검은, 베이지색 = 베이지
 
 /** Guide screens whose name matches the words: types, moods, ages, occasions, materials, patterns, trends, themes. */
 const HUBS = [
@@ -548,10 +566,10 @@ function find(toks, limit) {
   const brands = BRANDS.map((b) => {
     const names = [b.n, b.k, ...(b.alias || [])];
     const nm = norm(names.join(' '));
-    const words = names.join(' ').split(/\s+/).map(norm);
+    const words = brandWords(b);
     const ch = chosung(b.k);
     const ok = toks.every((t) => (isCho(t) ? ch.includes(t)
-      : isShort(t) ? words.some((w) => w.startsWith(t)) : alts(t).some((x) => nm.includes(x))));
+      : isShort(t) || (isLatin(t) && t.length < 4) ? words.some((w) => w.startsWith(t)) || nm.startsWith(t) : alts(t).some((x) => nm.includes(x))));
     return ok ? { b, s: toks.some((t) => norm(b.n) === t || norm(b.k) === t) ? 2 : 1 } : null;
   }).filter(Boolean).sort((x, y) => y.s - x.s || collEn.compare(x.b.n, y.b.n)).map((x) => x.b);
   const products = PRODUCTS.map((p) => ({ p, s: textScore(p, toks) })).filter((x) => x.s > 0)

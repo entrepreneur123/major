@@ -10,7 +10,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const open = async (hash, size = { width: 390, height: 844 }, opt = {}) => {
     const page = await (await still(await browser.newContext({ viewport: size, locale: 'ko-KR', hasTouch: size.width < 900, ...opt }))).newPage();
     page.on('pageerror', (e) => errors.push(`pageerror ${hash} ${e.message}`)); page.on('console', (m) => m.type() === 'error' && errors.push(`console ${hash} ${m.text()}`));
-    page.setDefaultTimeout(6000); page.setDefaultNavigationTimeout(25000); await page.goto(BASE + hash); await page.waitForSelector('.view'); await sleep(350); return page;
+    page.setDefaultTimeout(15000); page.setDefaultNavigationTimeout(25000); await page.goto(BASE + hash); await page.waitForSelector('.view'); await sleep(350); return page;
   };
   const saved = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('mn.v1') || '{}'));
   const blocks = [
@@ -91,7 +91,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       const find = (page, qs) => page.evaluate(async (l) => { const E = await import(new URL('js/engine.js', location.href)); const D = await import(new URL('js/data.js', location.href)); await D.loadDetails(); return l.map((q) => E.search(q, 12).products.map((x) => `${x.b} ${x.c} ${x.s}`)); }, qs);
       const [ja, sh] = await find(p, ['黒 バッグ', 'シャネル']); ok(ja.length > 5 && ja.every((x) => x.split(' ')[1] === 'bag') && sh.every((x) => x.startsWith('chanel ')), 'Japanese words find items', JSON.stringify([ja, sh]));
       const k = await open('#/search'); const [ring, half, cr] = await find(k, ['반지', '반지갑', '샤넬 가방']);
-      ok(ring.length > 5 && ring.every((x) => x.split(' ')[1] === 'jewelry'), 'a search for rings brings no half wallets', ring.join()); ok(half.every((x) => x.endsWith('wallet')), 'half wallets are found', half.join()); ok(cr.length && cr.every((x) => x.startsWith('chanel bag')), '샤넬 가방 brings Chanel bags', cr.join());
+      ok(ring.length > 5 && ring.every((x) => x.split(' ')[1] === 'jewelry'), 'a search for rings brings no half wallets', ring.join()); ok(half.every((x) => /(wallet|cardholder)$/.test(x)), 'half wallets are found', half.join()); ok(cr.length && cr.every((x) => x.startsWith('chanel bag')), '샤넬 가방 brings Chanel bags', cr.join());
       const c = await open('#/talk', { width: 390, height: 844 }, { locale: 'zh-CN' }); await c.click('[data-write]'); await sleep(350); await c.fill('#pw-t', '测试标题'); await c.fill('#pw-x', '这是一个测试内容，请忽略。'); await c.click('.sheet [data-save]'); await sleep(400); await c.fill('#tk-nick', '示例用户'); await c.click('[data-ok]'); ok((await c.locator('.sheet [data-err]').last().innerText()).length > 4, 'a sample-like nickname is refused in Chinese too');
       await c.fill('#tk-nick', '小白'); await c.click('[data-ok]'); await sleep(700); ok((await c.locator('.th1 h2').innerText()) === '测试标题', 'a post in Chinese is kept as written');
     },

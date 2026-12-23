@@ -1,11 +1,11 @@
 // Weekly index: the app's own ranking (editor score + community signals), never sales data.
-import { LISTED_CATS, INDEX_NOTE, INDEX_HOW } from '../data.js';
+import { LISTED_CATS, PRODUCTS, INDEX_NOTE, INDEX_HOW } from '../data.js';
 import { indexBoard, weekLabel } from '../engine.js';
 import { topbar, searchBtn, indexRow, footer, empty, fold } from '../comp.js';
 import { engage } from '../signals.js';
 import { esc, haptic, keepFocus } from '../ui.js';
 
-const TABS = LISTED_CATS; // only categories with listed items
+const TABS = LISTED_CATS.filter((c) => PRODUCTS.some((p) => p.c === c.id && !p.fx)); // categories with items that have an editor score
 const CATS = new Set(TABS.map((c) => c.id));
 
 export default function indexView(ctx) {

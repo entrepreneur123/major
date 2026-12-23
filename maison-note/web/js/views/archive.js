@@ -9,7 +9,7 @@ export const archiveItems = () => PRODUCTS.filter(inArchive);
 /** The line under a card: how many were made, or the years it was made. */
 export const archiveNote = (p) => [yearsOf(p), p.lim].filter(Boolean).join(' · ');
 /** Items with a photo, taken evenly from the whole archive and moving on every week. */
-export const archivePhotos = (n) => { const l = archiveItems().filter(hasPhoto); const from = weekOf(new Date()).w; const step = Math.max(1, Math.floor(l.length / n)); return l.slice(0, n).map((_, i) => l[(from + i * step) % l.length]); };
+export const archivePhotos = (n) => { const l = archiveItems().filter((p) => hasPhoto(p) && !p.fx); const from = weekOf(new Date()).w; const step = Math.max(1, Math.floor(l.length / n)); return l.slice(0, n).map((_, i) => l[(from + i * step) % l.length]); };
 const KINDS = [['', '전체'], ['lim', '한정판'], ['end', '단종·판매 종료']];
 const FIRST = 12; // cards of a decade before "모두 보기"
 

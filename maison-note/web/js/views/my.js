@@ -7,7 +7,7 @@ import { icon } from '../icons.js';
 import { badNick } from '../rules.js';
 import { LANG, NAMES } from '../i18n.js';
 
-export const VERSION = '0.7.0';
+export const VERSION = '0.8.0';
 
 function nickSheet(done) {
   const cur = store.nick();
@@ -60,7 +60,7 @@ ${posts.length ? `<section class="section">${secHead('내 글', { more: '#/talk?
   }).join('')}</div>` : '<p class="rp">아직 쓴 후기가 없어요. 상품 페이지에서 남길 수 있어요.</p>'}
 </section>
 <div class="folds">
-${fold('기준과 원칙', `<nav class="menu">${[['about', '메종 노트는 어떤 서비스인가요'], ['price', '가격 표기'], ['grade', '모델 급'], ['trend', '트렌드 정리'], ['index', '인덱스와 테마'], ['guide', '후기 운영'], ['links', '링크'], ['ads', '광고']].map(([id, l]) => link(`#/info/${id}`, l)).join('')}</nav>`)}
+${fold('기준과 원칙', `<nav class="menu">${[['about', '메종 노트는 어떤 서비스인가요'], ['price', '가격 표기'], ['grade', '모델 급'], ['age', '추천 연령'], ['trend', '트렌드 정리'], ['index', '인덱스와 테마'], ['guide', '후기 운영'], ['links', '링크'], ['ads', '광고']].map(([id, l]) => link(`#/info/${id}`, l)).join('')}</nav>`)}
 ${fold('출처와 라이선스', `<nav class="menu">${link('#/info/credits', '사진·로고 출처')}${link('#/info/licenses', '오픈소스 라이선스')}</nav>`)}
 ${fold('이 기기의 데이터', `<p class="rp">위시, 후기, 글과 투표는 이 기기에만 저장돼요.</p><button class="link" data-reset>모두 지우기</button><p class="cnote">버전 ${VERSION} (프로토타입)</p>`)}
 </div>
