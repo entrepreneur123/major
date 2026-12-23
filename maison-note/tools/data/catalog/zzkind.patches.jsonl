@@ -534,7 +534,6 @@
 {"id": "theo-fennell-the-glory-years-paperback", "patch": {"k": "글로리 이어 페이퍼백 북"}}
 {"id": "purdey-tweed-two-pleat-breek-with-storm-cuff-in-morlich", "patch": {"c": "clothing", "s": "pants", "z": null}}
 {"id": "purdey-two-pleat-breek-with-storm-cuff", "patch": {"c": "clothing", "s": "pants", "z": null}}
-{"id": "louis-vuitton-hot-stamping-000716", "patch": {"c": "bag", "s": "travel", "z": null, "k": "알제르 70 수트케이스"}}
 {"id": "roll-hill-moor", "patch": {"s": "lighting", "z": null, "k": "무어 램프"}}
 {"id": "foundrae-reverie-2", "patch": {"z": null, "k": "레버리 캔들 홀더"}}
 {"id": "golden-goose-running-sole-in-bright-blue-suede-with-white", "patch": {"c": "shoes", "s": "runner", "z": null}}

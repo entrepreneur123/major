@@ -47,3 +47,18 @@ for i in 1 2 3; do cp tools/data/collect/words$i.tsv .work/dic/out$i.tsv; done
 | `thumbs.py`, `tsheet.py` | 고른 사진을 한 장에 모아 눈으로 확인합니다. 틀린 것은 `pic_drop.json`에 적습니다 |
 | `newaudit.py`, `nhaudit.py` | 새 제품이 기존 제품과 겹치는지, 이름과 소재·색·성별이 서로 맞는지 |
 | `houses/` | 새 하우스의 공식 스토어(`probe`, `pull`)와 제품 페이지(`smap`, `crawl`)를 읽어 `nh*.products.jsonl`을 만듭니다. 런웨이 착장은 `looks*.py`. 손으로 고친 것은 `nhfix.py`에 모았습니다 |
+
+### 큰 하우스의 공식 페이지 (`big/`)
+
+`urls`는 사이트가 스스로 알려 준 사이트맵에서만 얻습니다. 한 하우스에서 일부만 고르고, 페이지마다 이름·정가·소재·크기·무브먼트 같은 사실만 읽습니다.
+
+| 파일 | 하는 일 |
+|---|---|
+| `big/smap*.py`, `pick.py`, `crawl.py` | 사이트맵 → 고를 주소 → 페이지 읽기(`robots.txt` 지킴, 한 사이트에 한 번에 하나, 403·429에서 멈춤) |
+| `big/prep.py` | 하우스마다 다른 표를 같은 칸으로. 할인 중이면 할인 전 정가만 |
+| `big/py/` | 종류·착용자·한국어 이름·중복 정리. 손으로 고친 것은 `ohfix.py`에 모았습니다. 순서는 `big/run.sh` |
+| `iccand.py`, `tmpl.py` | 사진 후보. **파일 이름에 그 제품 번호가 있으면 그 사진을 먼저** 씁니다(같은 페이지의 다른 색·다른 금속 사진을 막음) |
+
+### 예전 이름과 종류 다시 보기 (`recheck/`)
+
+기계로 만든 한국어 이름 약 18,500개를 영어 이름, 주소, 사진 종류와 다시 견줬습니다. 고친 것은 `zzname2.patches.jsonl`(이름과 종류), 뺀 것(부품·시향지·목록 페이지)은 원본에서 지웠습니다. 지침은 `recheck/brief.md`.

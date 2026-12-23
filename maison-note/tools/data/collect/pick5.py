@@ -4,9 +4,9 @@ F='tools/photos/official.json';O=json.load(open(F));C=json.load(open('.work/cand
 for i,x in json.load(open('.work/cand_off.json')).items():
     if i in C:C[i]['im']+=x['im']
     else:C[i]={'im':x['im'],'old':1}
-for f in('.work/cand_ic.json','.work/nh/cand.json','.work/nh/cand_looks.json','.work/nh/cand_tw.json'):
+for f in('.work/cand_ic.json','.work/nh/cand.json','.work/nh/cand_looks.json','.work/nh/cand_tw.json','.work/oh/cand.json'):
     if os.path.exists(f):C.update(json.load(open(f)))
-NHC=set(json.load(open('.work/nh/cand.json')))|set(json.load(open('.work/cand_ic.json')))
+OHC=set(json.load(open('.work/oh/cand.json')));NHC=set(json.load(open('.work/nh/cand.json')))|set(json.load(open('.work/cand_ic.json')))|set(json.load(open('.work/oh/cand.json')))
 R={}
 for f in sorted(glob.glob('.work/i3/*.json'),key=os.path.getmtime):
     for u,v in json.load(open(f)).items():
@@ -50,8 +50,11 @@ for i,x in C.items():
         if not x.get('new') and seen[(b,L[0][2]['sg'],L[0][2]['lum'])]>3:why['shared']+=1;L=L[1:]
         if not L:O.pop(i,None);continue
         if c!='clothing' and not(c=='beauty' and i in NHC):
-            plain=[z for z in L[:4] if z[2]['uni']>=.8 and .03<=z[2]['ink']<=.75 and not worn(z[2],c)]
+            plain=[] if c=='watch' and i in OHC else [z for z in L[:5] if z[2]['uni']>=.7 and not worn(z[2],c)][:0] or [z for z in L[:4] if z[2]['uni']>=.8 and .03<=z[2]['ink']<=.75 and not worn(z[2],c)]
             if plain and (L[0][2]['uni']<.8 or worn(L[0][2],c)):L.remove(plain[0]);L.insert(0,plain[0])
+        if b=='montblanc' and i in OHC and c=='acc': # a whole pen before the nib from close by
+            q=[z for z in L if z[2]['uni']>=.8 and z[2]['ink']>=.015 and not worn(z[2],c)]
+            if q and L[0][2]['ink']>.3 or q and worn(L[0][2],c):q.sort(key=lambda z:z[2]['ink']);L.remove(q[0]);L.insert(0,q[0])
         res=[];us=set()
     for u,l,v in L:
         k=(v['sg'],v['lum'])
