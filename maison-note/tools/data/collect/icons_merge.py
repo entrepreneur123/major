@@ -37,7 +37,7 @@ base=[l.split('\t') for l in open(D+'brands.tsv').read().split('\n') if l]
 newb={json.loads(l)['id'] for f in glob.glob(D+'b*.jsonl') for l in open(f) if l.strip()}-set(BR)
 for i,n,k,c in base:
     if i not in newb:BR.setdefault(i,{'id':i,'n':n,'k':k})
-have=collections.defaultdict(list);ids={p['id'] for p in P};srcs={key(p['src']):p['id'] for p in P if p.get('src')};NOW=json.load(open(D+'now.json'));PA=[]
+have=collections.defaultdict(list);ids={p['id'] for p in P};srcs={key(p['src']):p['id'] for p in P if p.get('src')};NOW=json.load(open(D+'now.json'));PA=[];SP={}
 for p in P:have[p['b']].append((nrm(p['n']),re.sub(r'\s','',p['k']),p['s'],p['id']))
 KEEPB=set(open('.work/keep.txt').read().split());NB={};why=collections.Counter();O=[];log=open(D+'merge.log','w');lost=collections.Counter()
 FIX=json.load(open(D+'fix.json')) if os.path.exists(D+'fix.json') else {}
@@ -139,8 +139,24 @@ for a,run in RUN.items():
             if len(ok)<len(pt):lost['소재']+=1;say('SO-',b,n,[z for z in pt if z not in ok])
             if ok:it['spec']['소재']=', '.join(ok)
             else:it['spec'].pop('소재')
+        if e.get('id'):same=e['id']
         if same is not None:
             why['have']+=1;say('HAVE',b,n,k,same)
+            mineO=next((x for x in O if x['id']==same),None)
+            # a price goes only to the very same thing: same page, or the same name but for the item number
+            tk=lambda x:{z for z in nrm(x).split() if z not in('the','in','with','and','of','by') and not (re.search(r'\d',z) and len(z)>=5)}
+            on=(mineO or {}).get('n') or (NOW[same][3] if same in NOW else '');a1,a2=tk(n),tk(on)
+            sure=bool(e.get('id')) or srcs.get(key(src))==same or a1==a2 or (len(a1&a2)>=.8*len(a1|a2) and not (a1^a2)&{'mini','small','medium','large','nano','micro','xs','xl','extra','diamond','diamonds','pave','paved','white','yellow','rose','pink','gold','steel'})
+            if it.get('pAt') and not sure:why['price of a like name']+=1;say('UNSURE',same,on,'<-',n,it.get('fp') or it['p']);it['np']=1;[it.pop(q,None) for q in('pAt','pSrc','fp')];it['p']=0
+            if mineO: # an item of this collection seen again: what it lacked is filled in
+                if it.get('pAt') and mineO.get('np'):mineO.update({q:it[q] for q in('p','pAt','pSrc','fp') if q in it});mineO.pop('np',0);why['price filled']+=1;say('FILL',same,n,it.get('fp') or it['p'])
+                for q,v in (it['spec'] if sure else {}).items():
+                    if q not in mineO.setdefault('spec',{}):mineO['spec'][q]=v;why['fact filled']+=1
+                if not mineO.get('mt') and it.get('mt'):mineO['mt']=it['mt']
+                continue
+            if e.get('id') and same in NOW and not NOW[same][1]:
+                add={q:v for q,v in it['spec'].items() if q not in NOW[same][5]}
+                if add and same not in SP:SP[same]=add
             if it.get('pAt') and same not in FIX.get('nopatch',[]) and same in NOW and NOW[same][0] and not NOW[same][1] and same not in {x['id'] for x in PA}:PA.append({'id':same,'patch':{**{q:it[q] for q in('p','pAt','pSrc','fp') if q in it},'np':None}});say('PATCH',same,NOW[same][3:],'<-',n,it.get('fp') or it['p'])
             continue
         y=e.get('y')
@@ -180,6 +196,11 @@ use=collections.Counter(x['b'] for x in O);NBO=[]
 for i,b in NB.items():
     if not use[i]:continue
     NBO.append({k:v for k,v in dict(id=i,n=b['n'],k=b['k'],co=b['co'],y=b.get('y') if False else None,tier=b.get('tier') if b.get('tier') in('high','core') else 'core',web=b.get('web'),alias=list(dict.fromkeys([b['k'],b['n'].lower()])),line=b['line'],sig=[],src=[b['web']],fx=1).items() if v is not None or k=='y'})
+PM={x['id']:x for x in PA}
+for i,a in SP.items(): # facts an old item lacked
+    q=PM.get(i)
+    if q is None:q={'id':i,'patch':{}};PA.append(q)
+    q['patch']['spec']={**NOW[i][6],**a}
 if '-w' in sys.argv:
     sys.path.insert(0,'.work');import inch
     for x in O:

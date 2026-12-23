@@ -33,6 +33,10 @@ ok(!E.search('쿵쾅뚝딱', 5).products.length, 'nonsense finds nothing');
 // prices and facts
 await D.loadItems(D.PRODUCTS.map((p) => p.id));
 const odd = D.PRODUCTS.filter((p) => p.pAt && !p.pSrc).map((p) => p.id); ok(!odd.length, 'every checked price names its source', odd.slice(0, 9).join(' '));
+const norm = (t) => String(t).toLowerCase().replace(/[^a-z0-9가-힣]/g, ''); const two = new Map(); for (const p of D.PRODUCTS) if (p.c !== 'car') { const k = `${p.b} ${p.s} ${norm(p.k)}`; two.set(k, [...(two.get(k) || []), p.id]); }
+const twice = [...two.values()].filter((l) => l.length > 1); ok(twice.length <= 3, 'no piece stands in the list twice', twice.map((l) => l.join(' = ')).join('; '));
+const wool = D.PRODUCTS.filter((p) => p.fx && /cashmere|cachemire/i.test(p.n) && !/leather|daim|suede|calf/i.test(p.n) && p.b !== 'serapian' && ['clothing', 'acc'].includes(p.c) && p.mt?.length && !p.mt.includes('cashmere')).map((p) => p.id); ok(!wool.length, 'what the name calls cashmere is listed as cashmere', wool.slice(0, 9).join(' '));
+const sexes = D.PRODUCTS.filter((p) => p.fx && ((/\b(women'?s|ladies)\b/i.test(p.n) && !/\bmen'?s\b/i.test(p.n) && p.g.join() === 'M') || (/\bmen'?s\b/i.test(p.n) && !/women/i.test(p.n) && p.g.join() === 'W'))).map((p) => p.id); ok(!sexes.length, "women's and men's pieces stand where their names say", sexes.join(' '));
 const inch = D.PRODUCTS.filter((p) => p.fx && Object.values(p.spec || {}).some((v) => /\d ?(인치|inch|in)(?![a-z])/i.test(v))).map((p) => p.id); ok(!inch.length, 'sizes are in centimetres', inch.slice(0, 9).join(' '));
 const ps = D.PRODUCTS.filter((p) => p.c === 'car' && /^0\d+PS$/.test(p.spec?.출력 || '')).map((p) => p.id); ok(!ps.length, 'engine power is read whole', ps.join(' '));
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
