@@ -126,6 +126,12 @@ export function toggleWish(id, at = null) {
 }
 /** What the list price was when the item got its heart, or null. */
 export const wishedAt = (id) => state.at[id] || null;
+/** For hearts without a price (given in an earlier version, or before we knew one): [[id, { n, c, d }]]. */
+export function notePrices(list) {
+  const map = { ...state.at }; let n = 0;
+  for (const [id, at] of list) { const x = isWished(id) && !map[id] && cleanAt(at); if (x) { map[id] = x; n += 1; } }
+  return n ? edit({ at: map }) : true;
+}
 /** The reader has seen these prices: [[id, amount]]. */
 export function sawPrices(list) {
   const map = { ...state.at }; let n = 0;

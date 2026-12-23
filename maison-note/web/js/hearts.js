@@ -1,6 +1,6 @@
 // What a heart remembers: the list price on the day it was given, so that the app can say when that price has changed.
 import { PROD } from './engine.js';
-import { wishIds, wishedAt } from './store.js';
+import { wishIds, wishedAt, notePrices } from './store.js';
 import { pad2 } from './ui.js';
 
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; };
@@ -13,3 +13,5 @@ export function moved(p) {
 }
 /** Items with a heart whose changed price the reader has not seen yet. */
 export const priceNews = () => wishIds().map((id) => PROD.get(id)).filter((p) => p && moved(p) && !moved(p).seen);
+/** Hearts that have no price yet get the one of today, so that a later change can be told. */
+export const startPrices = () => notePrices(wishIds().filter((id) => !wishedAt(id)).map((id) => [id, priceNow(PROD.get(id))]));

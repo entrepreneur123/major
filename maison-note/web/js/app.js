@@ -6,7 +6,7 @@ import { openSheet, toast, haptic, nativeReady, sheetOpen, closeSheet, closeAllS
 import { loadDetails, detailsReady, loadItems, itemsReady } from './data.js';
 import { loadMarket, marketReady } from './prices.js';
 import { weekOf, warmSearch, PROD, BRAND } from './engine.js';
-import { priceNow, priceNews } from './hearts.js';
+import { priceNow, priceNews, startPrices } from './hearts.js';
 import { growGrids, grown, regrow, wishLink, wishLabel, searchBtn, watchPictures, WORDMARK, HOME_TABS } from './comp.js';
 import home from './views/home.js';
 import category from './views/category.js';
@@ -314,7 +314,7 @@ history.replaceState({ d: depth }, '', location.hash.length > 1 ? location.href 
 function boot() {
   render();
   // The long texts are read once the first screen is on the display (see data.js).
-  requestAnimationFrame(() => setTimeout(() => loadAll().then(() => { renderWishCount(); setTimeout(warmSearch, 1500); }).catch(console.error), 60));
+  requestAnimationFrame(() => setTimeout(() => loadAll().then(() => { startPrices(); renderWishCount(); setTimeout(warmSearch, 1500); }).catch(console.error), 60));
   mountSideAds();
   nativeReady();
 }

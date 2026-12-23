@@ -63,6 +63,19 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       await p.click('[data-talk] [data-ask]'); await sleep(400); ok(await p.locator('[data-unpick]').count() === 1, 'a post started on an item page carries the item'); await p.click('[data-cancel]'); await sleep(350);
       await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await sleep(200); const f = await p.locator('.foot').boundingBox(); ok(f.y + f.height <= bar.y + 1, 'the last line is not under the bar', `${f.y + f.height} ${bar.y}`);
     },
+    async () => { // a list price that changed after the heart was given; item with a late record; tax sum; sales sheet
+      const seed = { v: 1, wish: ['bv-andiamo', 'hermes-kelly', 'cartier-trinity-ring'], at: { 'bv-andiamo': { n: 5000000, c: 'KRW', d: '2026-01-02' } } };
+      const c = await still(await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ko-KR', hasTouch: true })); await c.addInitScript((x) => { if (!localStorage.getItem('mn.v1')) localStorage.setItem('mn.v1', x); }, JSON.stringify(seed));
+      const p = await c.newPage(); p.setDefaultTimeout(15000); p.on('pageerror', (e) => errors.push(`pageerror hearts ${e.message}`)); await p.goto(`${BASE}#/`);
+      await p.waitForSelector('.tab.news[data-tab="wish"]').catch(() => {}); ok(await p.locator('.tab.news[data-tab="wish"]').count() === 1, 'a dot tells that a list price has changed');
+      const at = (await saved(p)).at; ok(at['cartier-trinity-ring']?.n > 0 && at['bv-andiamo'].n === 5000000, 'hearts from before get the price of today, others keep theirs', JSON.stringify(at));
+      await p.click('.tab[data-tab="wish"]'); await sleep(400); const t = await p.locator('[data-res]').innerText(); ok(/바뀐 상품이 1개/.test(t) && /₩5,000,000에서 올랐어요/.test(t) && await p.locator('.tab.news').count() === 0, 'the list says from what price; the dot goes', t.slice(0, 200));
+      await p.click('.tab[data-tab="home"]'); await sleep(400); ok(await p.locator('.tab.news').count() === 0, 'and does not come back for the same price');
+      await p.goto(`${BASE}#/p/louis-vuitton-capucines-mm`); await p.waitForSelector('.pbox'); await p.locator('.pbox summary').first().click(); ok(await p.locator('.pbox .hs').first().locator('a').count() === 3 && await p.locator('.pbox .hs').first().locator('div').count() === 1, 'an item that arrives late has its price history, with the price of now on top');
+      await p.goto(`${BASE}#/price?v=tax&k=bag&cur=EUR`); await p.fill('#tx-n', '5200'); await sleep(200); const o = await p.locator('[data-out]').innerText(); ok(/관세 8%/.test(o) && /개별소비세/.test(o) && /n=5200/.test(p.url()), 'taxes are worked out while typing', o.slice(0, 200));
+      await p.goto(`${BASE}#/price?v=tax&k=%3Cimg%3E&cur=XXX&n=1e999%22%3E%3Cimg%20src=x%3E`); await sleep(400); ok(await p.locator('[data-res] img').count() === 0 && !/NaN|Infinity/.test(await p.locator('[data-res]').innerText()), 'a broken address does no harm');
+      await p.goto(`${BASE}#/sale`); await p.locator('[data-cal] .cal').first().click(); await sleep(450); ok(await p.locator('.sheet .hs a[data-ext]').count() >= 1, 'a house of the calendar opens its reports'); await c.close();
+    },
     async () => { // home tabs and price map
       const p = await open('#/'); ok((await p.locator('.hnav a').allInnerTexts()).join() === '추천,착장,트렌드,가격,아카이브,세일', 'six home tabs');
       for (const [t, h] of [['trend', '#/trend'], ['price', '#/price'], ['sale', '#/sale'], ['home', '#/']]) { await p.click(`.hnav [data-tab="${t}"]`); await sleep(300); ok(p.url().endsWith(h) && await p.locator(`.hnav [data-tab="${t}"].on`).count() === 1 && await p.locator('.tab[data-tab="home"].on').count() === 1, `tab ${t}`); }
