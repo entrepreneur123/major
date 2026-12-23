@@ -18,7 +18,7 @@ function change(p) {
   if (!m) return '';
   return `${money(m.from, m.c)}에서 ${m.to > m.from ? '올랐어요' : '내렸어요'}`;
 }
-const brandLine = (b) => { const n = itemsOf(b.id).length; return `<div class="lvb"><a class="brow" href="#/b/${b.id}"><span class="nm">${bMark(b, 'list')}<span class="ko">${esc(b.k)}</span></span><span class="fa">${[n ? `상품 ${n}개` : '', saleWord(b.id)].filter(Boolean).map((x) => `<span>${esc(x)}</span>`).join('')}</span></a>${loveBtn(b)}</div>`; };
+const brandLine = (b) => { const n = itemsOf(b.id).length; return `<div class="lvb"><a class="brow" href="#/b/${b.id}"><span class="nm">${bMark(b, 'list')}<span class="ko">${esc(b.k)}</span></span><span class="fa">${[n ? `상품 ${n.toLocaleString('ko-KR')}개` : '', saleWord(b.id)].filter(Boolean).map((x) => `<span>${esc(x)}</span>`).join('')}</span></a>${loveBtn(b)}</div>`; };
 
 export default function saved(ctx) {
   let v = VIEWS.some(([id]) => id === ctx.query.get('v')) ? ctx.query.get('v') : '';

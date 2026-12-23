@@ -27,7 +27,7 @@ export default function brandStory(ctx) {
   const ladderPane = () => `${lcats.length > 1 ? `<div class="chips tchips" style="margin:0 calc(-1 * var(--gutter))">${lcats.map((c) => `<button class="chip ${lc === c ? 'on' : ''}" data-lc="${c}" aria-pressed="${lc === c}">${esc(CAT.get(c).label)}</button>`).join('')}</div>` : ''}${ladder(items.filter((p) => p.c === lc))}`;
   const spot = priceSpot(b);
   const what = spot?.c ? CAT.get(spot.c).label : '상품';
-  const levelWhy = spot ? `${esc(spotText(b))}. 메종 노트에 실린 모든 브랜드의 ${esc(what)}${eul(what)} 가격순으로 세웠을 때 ${esc(b.k)} ${esc(what)} ${spot.n}개가 놓이는 자리예요.` : '';
+  const levelWhy = spot ? `${esc(spotText(b))}. 메종 노트에 실린 모든 브랜드의 ${esc(what)}${eul(what)} 가격순으로 세웠을 때 ${esc(b.k)} ${esc(what)} ${spot.n.toLocaleString('ko-KR')}개가 놓이는 자리예요.` : '';
 
   const html = `
 ${topbar({ back: true, title: '브랜드 소개', right: searchBtn() })}
@@ -41,7 +41,7 @@ ${b.sig?.length ? `<section class="section">${secHead('대표 제품')}<div clas
 ${b.first || entry ? `<section class="section">${secHead('첫 구매라면')}${b.first ? `<p class="rp">${esc(b.first)}</p>` : ''}${entry ? `<p class="rp"><a class="link" href="#/p/${entry.id}">${esc(entry.k)}</a></p>` : ''}</section>` : ''}
 ${hot.length ? `<section class="section">${secHead('지금 화제')}<div class="hots">${hot.map(hotRow).join('')}</div></section>` : ''}
 ${deep.length ? `<section class="section">${secHead('깊이 알기', { more: '#/deep' })}${deepLines(deep)}</section>` : ''}
-<section class="section"><a class="btn primary block" href="#/b/${b.id}">상품 ${items.length}개 보기</a></section>
+<section class="section"><a class="btn primary block" href="#/b/${b.id}">상품 ${items.length.toLocaleString('ko-KR')}개 보기</a></section>
 <div class="folds" style="margin-top:56px">
 ${lcats.length ? fold('모델 급', `<div data-lad>${ladderPane()}</div><p class="gnote">모든 브랜드의 상품과 가격을 견준 메종 노트의 구분이에요. <a class="link" href="#/info/grade">기준 보기</a></p>`) : ''}
 ${fold('최근 소식', news.length ? `<div class="news">${news.map((n) => newsRow(n, false)).join('')}</div>` : '')}
