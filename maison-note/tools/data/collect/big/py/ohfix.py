@@ -28,12 +28,24 @@ for x in A:GB[(x['b'],x['s'])][x['g'][0]]+=1;GB[(x['b'],x['c'])][x['g'][0]]+=1
 st=collections.Counter();R=[];CH={}
 PT={l.split('=')[0]:l.rstrip('\n').split('=')[1] for l in open('.work/oh/names/patek.txt') if '=' in l};PE=json.load(open('.work/oh/names/patek_en.json'));DROP={l.strip() for l in open('.work/oh/names/drop.txt')}
 def kind(x,s):x['s']=s;x['c']=CATS[s]
+PGS={}
+def csize(x,wf):
+    """the case size where the house's own table did not give it: both sides of a shaped case, else a width that stands on its own in the page (7.36 mm thick is not 36 mm wide)"""
+    q=wf.setdefault('sp',{}) if wf else {}
+    if q.get('케이스') or not wf:return
+    b=x['b']
+    if b not in PGS:PGS[b]={u.replace('http://','https://'):v['tx'] for u,v in json.load(open(f'.work/oh/pg/{b}.json')).items()}
+    T=re.sub(r'\s+',' ',PGS[b].get(x['src'],''));old=x['spec'].pop('케이스','');x.pop('z',None)
+    m=re.search(r'(?:Dimensions?:? (?:\. )?|edges \(|dimension (?:\. )?|case[^.]{0,60} |(?:^|[.|] ))(?<![\d.])([1-6]\d(?:\.\d+)?) x ([1-6]\d(?:\.\d+)?) ?mm',T if b!='patek-philippe' else re.sub(r'(?i)movement \. .{0,400}','',T))
+    if m and float(m[1])<=60 and float(m[2])<=60:q['케이스']=f'{m[1]} x {m[2]}mm'
+    elif old and b!='fp-journe' and re.search(r'(?<![\d.,])'+re.escape(old[:-2])+r' ?mm',T.replace(',','.')):q['케이스']=old
 for x in L:
     r=REF.get(x['src'],{});n=x['n'];lo=n.lower()
     if n in DROP:st['have already']+=1;continue
     if x['b']=='patek-philippe' and r.get('ref') in PT:
         a=PT[r['ref']].split('|');x['n']=n=f"Rare Handcrafts {r['ref']} {PE.get(r['ref'],'')}".strip();x['k']='레어 핸드크래프트 '+('돔 테이블 클록 ' if len(a)>1 else '')+a[0]+' '+r['ref']
     wf=r.get('wf') or {}
+    if x['c']=='watch':csize(x,wf)
     if x['c']=='watch' and wf.get('sp'):
         q=wf['sp'];x['spec']={**{k:q.get(k) or (x['spec'].get(k) if k not in('소재','방수') else None) for k in('소재','케이스','무브먼트','방수','파워 리저브')},**{k:v for k,v in x['spec'].items() if k not in('소재','케이스','무브먼트','방수','파워 리저브')}};x['spec']={k:v for k,v in x['spec'].items() if v}
         if wf.get('mt'):x['mt']=list(dict.fromkeys(wf['mt']+(['diamond'] if '다이아몬드' in x['spec'].get('소재','') else [])))[:5];x['cl']=list(dict.fromkeys({'yg':'gold','gold':'gold','wg':'silver','platinum':'silver','steel':'silver','titanium':'grey','rg':'rosegold','ceramic':'black','carbon':'black','bronze':'brown'}[m] for m in wf['mt'] if m in('yg','gold','wg','platinum','steel','titanium','rg','bronze')))
@@ -123,5 +135,5 @@ for (b,k),l in U.items():
 G=collections.defaultdict(list)
 for x in O2:G[x['c']].append(x)
 for f in glob.glob(O+'oh*.products.jsonl'):os.remove(f)
-for c,l in G.items():open(O+f'oh{c}.products.jsonl','w').write('\n'.join(json.dumps(x,ensure_ascii=False) for x in l)+'\n')
+for c,l in G.items():open(O+f'oh{c}.products.jsonl','w').write('\n'.join(__import__('unicodedata').normalize('NFC',json.dumps(x,ensure_ascii=False)) for x in l)+'\n')
 print(len(O2),dict(st),{c:len(l) for c,l in G.items()});print(collections.Counter(x['s'] for x in O2 if x['c']=='watch'))

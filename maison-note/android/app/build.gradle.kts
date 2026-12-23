@@ -90,8 +90,8 @@ android {
         targetSdk {
             version = release(36)
         }
-        versionCode = 9
-        versionName = "0.9.0-proto"
+        versionCode = 10
+        versionName = "0.9.1-proto"
     }
 
     signingConfigs {

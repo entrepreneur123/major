@@ -1,13 +1,14 @@
 // One brand: its logo, level and one short description, then at once its items, category by category.
 // The longer story (signature pieces, first buy, model grades, news, facts) is one screen further: brandstory.js.
 // State lives in the URL: ?c= category, ?s= garment type inside it.
-import { TAX } from '../data.js';
+import { TAX, hasPhoto } from '../data.js';
 import { BRAND, CAT, STRONG, itemsOf, label } from '../engine.js';
 import { topbar, searchBtn, ownGrid, footer, bMark } from '../comp.js';
 import { levelLine, rangeText } from '../grade.js';
 import { esc, haptic, keepFocus } from '../ui.js';
 import notFound from './notfound.js';
 
+const TOP = 12; // items of each kind on the first view of a brand
 /** Categories a brand has items in, the ones it is known for first. */
 export function brandCats(b, items = itemsOf(b.id)) {
   const has = new Set(items.map((p) => p.c));
@@ -35,8 +36,14 @@ export default function brand(ctx) {
   const body = () => {
     const find = `<div class="pad gend"><a class="btn ghost block" href="#/shop?br=${b.id}${cat ? `&c=${cat}` : ''}${sub ? `&s=${sub}` : ''}">필터로 찾기</a></div>`;
     if (cat) return `${chips()}<div class="bgrp one">${ownGrid(sub ? items.filter((p) => p.s === sub) : inCat(cat))}</div>${find}`;
-    return `${cats.map((c) => { const l = inCat(c.id).filter((p) => !p.end); return !l.length ? '' : `<section class="bgrp">${cats.length > 1 ? `<h2>${esc(c.label)}<span>${l.length}</span></h2>` : ''}${ownGrid(l)}</section>`; }).join('')}${past.length ? `<section class="bgrp"><h2>지나간 제품<span>${past.length}</span></h2>${ownGrid(past)}</section>` : ''}${find}`;
+    return `${cats.map((c) => { const l = inCat(c.id).filter((p) => !p.end); return !l.length ? '' : `<section class="bgrp">${cats.length > 1 ? `<h2>${esc(c.label)}<span>${l.length}</span></h2>` : ''}${cats.length > 1 ? ownTop(l, c.id) : ownGrid(l)}</section>`; }).join('')}${past.length ? `<section class="bgrp"><h2>지나간 제품<span>${past.length}</span></h2>${ownGrid(past)}</section>` : ''}${find}`;
   };
+  /** Everything at once: the first of each kind, so that the next kind stays within reach; the rest behind its tab. */
+  function ownTop(l, c) {
+    if (l.length <= TOP + 4) return ownGrid(l);
+    const pics = l.filter(hasPhoto).slice(0, TOP); const rows = pics.length < TOP / 2 ? l.filter((p) => !hasPhoto(p)).slice(0, 6) : [];
+    return `${ownGrid([...pics, ...rows])}<p class="allp"><button class="btn ghost" data-bc="${c}">${l.length.toLocaleString('ko-KR')}개 모두 보기</button></p>`;
+  }
   const facts = [b.k, b.co && label('country', b.co), rangeText(b)].filter(Boolean);
   const html = `
 ${topbar({ back: true, title: b.n, titleHtml: `<h1 class="sr-only">${esc(b.k)} ${esc(b.n)}</h1>`, right: searchBtn() })}

@@ -185,9 +185,10 @@ export function matches(p, f, skip) {
 }
 
 export function filterProducts(f, list = PRODUCTS) {
-  const act = activeKeys(f);
+  const act = activeKeys(f); const c = act.includes('c') && f.c; // the category is asked of the item itself: most items end here
   const toks = f.q ? listWords(f.q) : null;
   return list.filter((p) => {
+    if (c && !c.includes(p.c)) return false;
     const v = valsOf(p);
     for (const k of act) if (!f[k].some((x) => v[k].includes(x))) return false;
     return !toks || textScore(p, toks) > 0;
@@ -195,27 +196,31 @@ export function filterProducts(f, list = PRODUCTS) {
 }
 
 /**
- * Faceted counts for every dimension in one pass: option counts of dimension k apply all other
+ * Faceted counts for every dimension after one pass: option counts of dimension k apply all other
  * active conditions but not k itself. An item that fails exactly one dimension still counts there.
+ * A dimension is counted when it is first asked for: a list shows two of the twenty-five.
  * Returns { total, counts: { k: Map(option id -> n) } }.
  */
 export function facets(f, list = PRODUCTS) {
-  const act = activeKeys(f);
+  const act = activeKeys(f); const catOnly = act.length === 1 && act[0] === 'c';
   const toks = f.q ? listWords(f.q) : null;
-  const counts = Object.fromEntries(KEYS.map((k) => [k, new Map()]));
-  const add = (k, vals) => { const m = counts[k]; for (const x of vals) m.set(x, (m.get(x) || 0) + 1); };
-  let total = 0;
+  const hit = []; const near = Object.fromEntries(act.map((k) => [k, []])); const others = new Map();
   for (const p of list) {
     if (toks && !textScore(p, toks)) continue;
+    if (catOnly && !f.c.includes(p.c)) { others.set(p.c, (others.get(p.c) || 0) + 1); continue; }
     const v = valsOf(p);
     let miss = null; let n = 0;
     for (const k of act) if (!f[k].some((x) => v[k].includes(x))) { miss = k; n += 1; if (n > 1) break; }
-    if (n > 1) continue;
-    if (n === 1) { add(miss, v[miss]); continue; }
-    total += 1;
-    for (const k of KEYS) add(k, v[k]);
+    if (n === 1) near[miss].push(v); else if (!n) hit.push(v);
   }
-  return { total, counts };
+  const counts = {}; const done = {};
+  const count = (k) => {
+    const m = new Map(k === 'c' ? others : []);
+    for (const l of [hit, near[k] || []]) for (const v of l) for (const x of v[k]) m.set(x, (m.get(x) || 0) + 1);
+    return m;
+  };
+  for (const k of KEYS) Object.defineProperty(counts, k, { enumerable: true, get: () => (done[k] ||= count(k)) });
+  return { total: hit.length, counts };
 }
 /** Counts of one dimension. */
 export const facet = (f, k, list = PRODUCTS) => facets(f, list).counts[k];
@@ -496,13 +501,14 @@ function hay(p) {
   if (detailsReady) HAY.set(p.id, h); // the long texts of our own notes arrive after the first screen: keep only the complete entry
   return h;
 }
-/** Prepares the search words of all items in short pieces while nothing else happens, so the first search is quick. */
+/** Prepares the filter values, then the search words, of all items in short pieces while nothing else happens, so the first list and the first search are quick. */
 export function warmSearch() {
-  let i = 0;
+  let i = 0; let work = valsOf;
   const later = globalThis.requestIdleCallback || ((f) => setTimeout(f, 50));
   const step = () => {
     const end = performance.now() + 6;
-    while (i < PRODUCTS.length && performance.now() < end) { hay(PRODUCTS[i]); i += 1; }
+    while (i < PRODUCTS.length && performance.now() < end) { work(PRODUCTS[i]); i += 1; }
+    if (i >= PRODUCTS.length && work === valsOf) { i = 0; work = hay; }
     if (i < PRODUCTS.length) later(step);
   };
   later(step);

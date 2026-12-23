@@ -59,6 +59,8 @@ for i in 1 2 3; do cp tools/data/collect/words$i.tsv .work/dic/out$i.tsv; done
 | `big/py/` | 종류·착용자·한국어 이름·중복 정리. 손으로 고친 것은 `ohfix.py`에 모았습니다. 순서는 `big/run.sh` |
 | `iccand.py`, `tmpl.py` | 사진 후보. **파일 이름에 그 제품 번호가 있으면 그 사진을 먼저** 씁니다(같은 페이지의 다른 색·다른 금속 사진을 막음) |
 
+`big2/`는 같은 순서를 하우스 37곳에 한 번 더 돌린 것입니다(`ow*.products.jsonl`). 하우스마다 표가 달라 `prep.py`만 새로 썼고, 사진과 소재를 눈으로 훑고 고친 것은 `fix.txt`에 적었습니다.
+
 ### 예전 이름과 종류 다시 보기 (`recheck/`)
 
 기계로 만든 한국어 이름 약 18,500개를 영어 이름, 주소, 사진 종류와 다시 견줬습니다. 고친 것은 `zzname2.patches.jsonl`(이름과 종류), 뺀 것(부품·시향지·목록 페이지)은 원본에서 지웠습니다. 지침은 `recheck/brief.md`.
