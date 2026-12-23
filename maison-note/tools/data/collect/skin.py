@@ -1,7 +1,7 @@
 # second look at the pictures with a person on them: is it a living person (skin) or a tailor's dummy, and is the figure whole (.work/i4/<k>.json: {address: [skin share of the person's box, face found]})
 import json,re,os,threading,time,io,urllib.request,sys,queue,glob,multiprocessing as M_
 from urllib.parse import quote
-UA={'User-Agent':'MaisonNoteBuild/0.9 (product facts check)','Accept':'image/webp,image/*;q=0.8','Referer':'https://preview.example/'};NP=4
+UA={'User-Agent':'catalog-facts-check/1.0','Accept':'image/webp,image/*;q=0.8','Referer':'https://preview.example/'};NP=4
 def R3():
     R={}
     for f in glob.glob('.work/i3/*.json'):R.update({u:v for u,v in json.load(open(f)).items() if v.get('per',0)>=.8 or v.get('per',0)>=.3 and v.get('po',0)>=18})

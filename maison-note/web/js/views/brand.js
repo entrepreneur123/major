@@ -1,7 +1,7 @@
 // One brand: its logo, level and one short description, then at once its items, category by category.
 // The longer story (signature pieces, first buy, model grades, news, facts) is one screen further: brandstory.js.
 // State lives in the URL: ?c= category, ?s= garment type inside it.
-import { TAX, hasPhoto } from '../data.js';
+import { TAX, hasPhoto, showsPhoto } from '../data.js';
 import { BRAND, CAT, STRONG, itemsOf, label } from '../engine.js';
 import { topbar, searchBtn, ownGrid, footer, bMark, loveBtn } from '../comp.js';
 import { levelLine, rangeText } from '../grade.js';
@@ -42,7 +42,7 @@ export default function brand(ctx) {
   /** Everything at once: the first of each kind, so that the next kind stays within reach; the rest behind its tab. */
   function ownTop(l, c) {
     if (l.length <= TOP + 4) return ownGrid(l);
-    const pics = l.filter(hasPhoto).slice(0, TOP); const rows = pics.length < TOP / 2 ? l.filter((p) => !hasPhoto(p)).slice(0, 6) : [];
+    const pics = [...l.filter(hasPhoto), ...l.filter((p) => !hasPhoto(p) && showsPhoto(p))].slice(0, TOP); const rows = pics.length < TOP / 2 ? l.filter((p) => !showsPhoto(p)).slice(0, 6) : [];
     return `${ownGrid([...pics, ...rows])}<p class="allp"><button class="btn ghost" data-bc="${c}">${l.length.toLocaleString('ko-KR')}개 모두 보기</button></p>`;
   }
   const sale = saleWord(b.id);

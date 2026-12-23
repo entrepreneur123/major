@@ -2,7 +2,7 @@
 import { TAX, hasPhoto } from '../data.js';
 import { SUB, CAT, FAME, itemsOf, itemsOfType, sigItem, sortProducts, bandOf, showcase } from '../engine.js';
 import { GUIDES, TREND } from '../editorial.js';
-import { topbar, searchBtn, secHead, grid, rail, footer, empty, bMark, pImg, looksOf, lookRow, WEAR, fold } from '../comp.js';
+import { topbar, searchBtn, secHead, grid, rail, footer, empty, bMark, pImg, fold } from '../comp.js';
 import { ladder, ro } from '../grade.js';
 import { adBanner } from '../ads.js';
 import { esc } from '../ui.js';
@@ -39,7 +39,7 @@ export default function type(ctx) {
   // Shortcuts into the filtered list; only those that lead somewhere and narrow it down.
   const count = (fn) => items.filter(fn).length;
   const quick = [['g=W', '여성', count((p) => p.g.includes('W'))], ['g=M', '남성', count((p) => p.g.includes('M'))], ['g=U', '공용', count((p) => p.g.includes('U'))], ['lv=entry', '입문', count((p) => p.lv === 'entry')], ['lv=high', '상위 라인', count((p) => p.lv === 'high')], ['lg=none', '로고리스', count((p) => p.lg === 'none')], ['ph=price', '정가 확인', count((p) => p.pAt)]].filter(([, , k]) => k && k < items.length);
-  const photos = showcase(items, 8, { perBrand: 1 }); const looks = looksOf(s.id);
+  const photos = showcase(items, 8, { perBrand: 1 });
 
   const few = items.length < 6; // few items: show them first instead of a rail
   const rest = items.length > 36 ? items.slice(0, 36) : items; // a long list goes on in the shop screen, which loads as one scrolls
@@ -50,7 +50,6 @@ ${topbar({ back: true, title: s.label, right: searchBtn() })}
 ${quick.length ? `<div class="chips gchips">${quick.map(([q, l]) => `<a class="chip" href="${base}&${q}">${l}</a>`).join('')}</div>` : ''}
 ${fame.length ? `<section class="section">${secHead(`${s.label}${ro(s.label)} 유명한 브랜드`)}${fameRows(fame.slice(0, 12), s.id)}</section>` : ''}
 ${items.length > 5 ? `<section class="section flush"><div class="pad">${secHead('먼저 볼 만한 상품', { more: base })}</div>${rail(photos)}</section>` : full}
-${looks.length ? `<section class="section">${secHead(WEAR[s.cat]?.[0] || '이렇게 써요')}${lookRow(looks.slice(0, 4))}</section>` : ''}
 ${g ? `<section class="section">${secHead('고를 때 볼 것')}<ul class="ticks">${(g.look || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
   <dl class="qa">${g.size ? `<div><dt>사이즈</dt><dd>${esc(g.size)}</dd></div>` : ''}${g.care ? `<div><dt>관리</dt><dd>${esc(g.care)}</dd></div>` : ''}${g.vs ? `<div><dt>비슷한 종류</dt><dd>${esc(g.vs)}</dd></div>` : ''}</dl></section>` : ''}
 ${adBanner('list')}

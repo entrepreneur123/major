@@ -19,7 +19,7 @@
 | 필터 | {{filters}}개 기준 |
 | 가이드 글 | 종류별 {{types}} · 용어 {{terms}} · 처음이라면 {{firsts}} · 관리법 {{care}} |
 | 상품 사진 | {{pictured}}개 상품. 앱에 담은 자유 이용 사진 {{photos}}, 나머지는 브랜드 공식 페이지의 미리보기 이미지를 그 사이트에서 불러옴 |
-| 착장 | 사람이 입은 공식 사진 {{worn}}장(상품 {{wornitems}}개), 착장 탭에는 가장 나은 {{wornpage}}장. 종류별 분위기 사진(무료 공개) {{looks}}장은 따로 |
+| 착장 | 사람이 입은 공식 사진 {{worn}}장(상품 {{wornitems}}개), 착장 탭에는 가장 나은 {{wornpage}}장. |
 | 살 수 있는 곳 | 공식 온라인몰, 브랜드 {{shopbrands}}개는 실제로 파는 백화점·편집숍까지. 사이즈별 재고를 아는 상품 {{sized}}개 |
 | 가격 정보 | 언론이 보도한 한국 정가 변동 {{moves}}건, 나라별 정가 {{world}}개 상품(하우스 {{worldb}}곳), 시즌오프 달력(보도가 있는 하우스만), 지금 세일하는 쇼핑몰 {{shopsnow}}곳(확인한 지 7일이 지나면 숨김) |
 | 브랜드 로고 | {{logos}}개 (나머지는 브랜드 이름을 분위기에 맞는 공개 글꼴 10종으로 표시) |
@@ -37,7 +37,7 @@
 
 | 화면 | 내용 |
 |---|---|
-| 홈 | 위쪽 탭 여섯 개: 추천(브랜드 수준별, 화제, 나이대, 무드) · 착장 · 트렌드 · 가격 · 아카이브 · 세일. 테마는 추천 아래쪽 목록에 |
+| 홈 | 위쪽 탭 여덟 개: 추천(브랜드 수준별, 화제, 나이대, 무드) · 신상 · BEST · 착장 · 트렌드 · 가격 · 세일 · 아카이브. 테마는 추천 아래쪽 목록에 |
 | 착장 (`#/looks`) | 사람이 입은 공식 사진 모음. 여성·남성, 아우터·상의·하의·원피스·가방·신발·주얼리로 좁히기. 누르면 그 상품으로 |
 | 아카이브 (`#/archive`) | 한정판과 단종·판매 종료 제품을 나온 시기 순으로. 만든 해, 수량, 카테고리로 좁히기 |
 | 깊이 알기 (`#/deep`) | 레퍼런스 번호 읽기, 연도 스탬프, 가죽 이름, 디자이너 시대, 세대 구분. 글마다 출처 |
@@ -120,7 +120,7 @@ tools/data/catalog/    원본 데이터 (JSONL), guides.json, trends.json, drop*
 tools/data/info/       정가 변동, 나라별 정가, 세일, 쇼핑몰, 환율의 원본. info.mjs가 web/js/market.js를 만듦
 tools/data/collect/    공식 사이트에서 사실만 모으고 다시 대조하는 도구
 tools/data/lang/       번역 원본 (한국어 TAB 번역), lang.cjs가 web/js/lang/*.js를 만듦
-tools/photos/          사진 출처 기록, 공식 미리보기 주소(official.json → official.cjs), 종류별 분위기 사진 기록(looks.json), 착장 탭에 쓸 사진(worn.json), 위키미디어 사진의 저작자(commons_remote.json), 고르지 않은 사진과 이유(reject.json), media.js 생성기
+tools/photos/          사진 출처 기록, 공식 미리보기 주소(official.json → official.cjs), 착장 탭에 쓸 사진(worn.json), 위키미디어 사진의 저작자(commons_remote.json), 고르지 않은 사진과 이유(reject.json), media.js 생성기
 tools/logos/           로고 수집·정리·압축 스크립트
 tools/test/            content.cjs, smoke.cjs, features.cjs, state.cjs, languages.cjs, regressions.cjs, imports.mjs, data.mjs, prices.mjs, glyphs.py
 docs/                  원칙, 리서치, 시안 이미지

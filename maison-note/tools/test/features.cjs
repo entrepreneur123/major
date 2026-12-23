@@ -92,7 +92,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       await p.goto(`${BASE}#/sale`); await sleep(400); ok(/롯데·현대 1\.2–1\.18\s+신세계 1\.2–1\.11/.test(await p.locator('.cal.st').first().innerText()), 'department stores with other dates are named', await p.locator('.cal.st').first().innerText()); await p.context().close();
     },
     async () => { // home tabs and price map
-      const p = await open('#/'); ok((await p.locator('.hnav a').allInnerTexts()).join() === '추천,착장,트렌드,가격,아카이브,세일', 'six home tabs');
+      const p = await open('#/'); ok((await p.locator('.hnav a').allInnerTexts()).join() === '추천,신상,BEST,착장,트렌드,가격,세일,아카이브', 'eight home tabs');
       for (const [t, h] of [['trend', '#/trend'], ['price', '#/price'], ['sale', '#/sale'], ['home', '#/']]) { await p.click(`.hnav [data-tab="${t}"]`); await sleep(300); ok(p.url().endsWith(h) && await p.locator(`.hnav [data-tab="${t}"].on`).count() === 1 && await p.locator('.tab[data-tab="home"].on').count() === 1, `tab ${t}`); }
       await p.goto(`${BASE}#/price`); await sleep(400);
       const r = await p.evaluate(async () => { const E = await import(new URL('js/engine.js', location.href)); const m = E.priceMap('c', 'bag'); const x = m.find((y) => y.b.id === 'hermes'); const l = E.itemsOf('hermes').filter((q) => q.c === 'bag' && !q.np).map((q) => q.p); return { a: [x.lo, x.hi], b: [Math.min(...l), Math.max(...l)], n: m.length }; });

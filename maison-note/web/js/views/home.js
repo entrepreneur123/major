@@ -1,14 +1,17 @@
-// Home: search, this week's theme, the categories, what the press is talking about, colours, what reviewers say, brands,
+// Home: search, this week's theme, the categories, new items, well-known models, what the press is talking about, colours, what reviewers say, brands,
 // picks by age, moods, trends and the archive. Everything else is one small grid at the end.
-import { TAX, LISTED_CATS, PRODUCTS, BRANDS, hasPhoto } from '../data.js';
+import { TAX, LISTED_CATS, PRODUCTS, BRANDS, hasPhoto, detailsReady, loadDetails } from '../data.js';
 import { themeOfWeek, themeProducts, weekOf, PROD, showcase, brandsOf } from '../engine.js';
 import { TREND, GUIDES } from '../editorial.js';
 import { topbar, searchBtn, secHead, rail, pImg, heroPicks, footer, bMark, homeNav } from '../comp.js';
 import { archivePhotos, archiveNote } from './archive.js';
 import { trendItems } from './trend.js';
+import { weekName } from './fresh.js';
+import { FRONT } from '../front.js';
 import { adBanner } from '../ads.js';
 import { esc, haptic } from '../ui.js';
 import { icon } from '../icons.js';
+import { translate } from '../i18n.js';
 import { OFF } from '../official.js';
 
 // Remembered while the app is open, so going back to the home screen keeps the chosen tab.
@@ -20,7 +23,7 @@ export default function home() {
   const seed = `${weekOf(now).y}-${weekOf(now).w}`;
   const t = themeOfWeek(now);
   const own = PRODUCTS.filter((p) => !p.fx || p.id in OFF); // the pictures of the other items come after the first screen
-  const [front, ...side] = heroPicks(showcase(themeProducts(t, own), 12, { perBrand: 1, photo: 40, seed }), 4); // the three beside it show on wide screens only
+  const [face, ...side] = heroPicks(showcase(themeProducts(t, own), 12, { perBrand: 1, photo: 40, seed }), 4); // the three beside it show on wide screens only
   const nMood = new Map();
   for (const p of PRODUCTS) for (const m of p.m) nMood.set(m, (nMood.get(m) || 0) + 1);
 
@@ -38,13 +41,21 @@ export default function home() {
   const more = [['분야별 브랜드', '#/known'], ['예산별 보기', '#/cat?v=price'], ['상황별 보기', '#/cat?v=occasion'], ['이번 주 인덱스', '#/index'], ['상품 비교', '#/compare'], ['깊이 알기', '#/deep'],
     ...(GUIDES.firsts?.[0] ? [['처음이라면', `#/howto/${GUIDES.firsts[0].id}`]] : []), ['용어 사전', '#/terms'], ['테마', '#/themes'], ['정가 변동', '#/price?v=move'], ['나라별 정가', '#/price?v=world'], ['세금 계산', '#/price?v=tax']];
 
+  // The new items and the well-known models are among those read after the first screen: blank cards keep their place until then.
+  const front = (k) => { const l = (k === 'n' ? FRONT.n.map(([id]) => id) : FRONT.i).map((id) => PROD.get(id)).filter(Boolean); return detailsReady ? rail(l) : `<div class="rail wait" aria-hidden="true">${'<div class="card"><span class="ph"></span><span class="info"></span></div>'.repeat(6)}</div>`; };
+  const newest = FRONT.n[0]?.[1];
+
   const html = `
 ${topbar({ home: true, right: searchBtn() })}
 <a class="sfield" href="#/search">${icon('search')}<span>브랜드, 상품을 검색해 보세요</span></a>
 ${homeNav('home')}
-<a class="hero" href="#/t/${t.id}"><span class="hero-t"><small>이번 주 테마</small><b>${esc(t.ko)}</b><span>${esc(t.desc)}</span><em>보러 가기${icon('right')}</em></span>${front ? pImg(front, '', { sizes: '46vw' }) : ''}<span class="hero-m" aria-hidden="true">${side.map((p) => pImg(p, '', { sizes: '200px' })).join('')}</span></a>
+<a class="hero" href="#/t/${t.id}"><span class="hero-t"><small>이번 주 테마</small><b>${esc(t.ko)}</b><span>${esc(t.desc)}</span><em>보러 가기${icon('right')}</em></span>${face ? pImg(face, '', { sizes: '46vw' }) : ''}<span class="hero-m" aria-hidden="true">${side.map((p) => pImg(p, '', { sizes: '200px' })).join('')}</span></a>
 
 <nav class="cats" aria-label="카테고리">${LISTED_CATS.map((c) => { const p = catPic(c.id); return `<a href="#/cat?v=${c.id}">${p ? pImg(p, '', { sizes: '80px', tile: 'thumb' }) : ''}<span>${esc(c.label)}</span></a>`; }).join('')}<a href="#/shop"><span class="pl pl-thumb allc">${icon('grid')}</span><span>전체</span></a></nav>
+
+${newest ? `<section class="section flush"><div class="pad">${secHead(weekName(newest) === '이번 주' ? '이번 주 신상' : '신상품', { more: '#/new' })}</div><div data-front="n">${front('n')}</div></section>` : ''}
+
+${FRONT.i.length ? `<section class="section flush"><div class="pad">${secHead('베스트 상품', { more: '#/best' })}</div><div data-front="i">${front('i')}</div></section>` : ''}
 
 ${hot.length ? `<section class="section flush"><div class="pad">${secHead('지금 화제', { more: '#/trend?v=hot' })}</div>${rail(hot)}</section>` : ''}
 
@@ -80,6 +91,7 @@ ${adBanner('home', true)}
 ${footer()}`;
 
   const mount = (root) => {
+    if (!detailsReady) loadDetails().then(() => root.querySelectorAll('[data-front]').forEach((x) => { if (x.isConnected) { x.innerHTML = front(x.dataset.front); translate(x); } }), () => { /* app.js says so */ });
     const mark = (attr, val) => root.querySelectorAll(`[${attr}]`).forEach((x) => { const on = x.getAttribute(attr) === val; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); });
     const onClick = (e) => {
       const lv = e.target.closest('[data-hl]');

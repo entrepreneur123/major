@@ -1,10 +1,10 @@
 // Shared view components (HTML strings). All data strings pass through esc().
 import { icon } from './icons.js';
 import { esc, won } from './ui.js';
-import { BRAND, CAT, SUB, STRONG, endWord, label } from './engine.js';
+import { BRAND, CAT, PROD, SUB, STRONG, endWord, label } from './engine.js';
 import { isWished, isLoved, wishCount } from './store.js';
-import { TAX, OFFICIAL, OFF_MORE, FREE, ownPhoto, hasPhoto } from './data.js';
-import { PHOTOS, LOGOS, MORE, LOOKS } from './media.js';
+import { TAX, OFFICIAL, OFF_MORE, FREE, SIB, ownPhoto, hasPhoto, showsPhoto } from './data.js';
+import { PHOTOS, LOGOS, MORE } from './media.js';
 import { FACES } from './faces.js';
 import { OFF, offOne, offSrc } from './official.js';
 
@@ -18,14 +18,16 @@ export const abroad = (p) => money(p.fp[0], p.fp[1]);
 /** An amount in won, rounded: "약 327만원". */
 export const nearly = (n) => `약 ${n >= 1e6 ? `${Math.round(n / 1e4).toLocaleString('ko-KR')}만원` : `${(Math.round(n / 1e3) / 10).toLocaleString('ko-KR')}만원`}`;
 export const about = (p) => nearly(p.p);
+/** No list price: the house does not publish one (np 2), or we did not find it (np 1). */
+const noPrice = (p) => (p.np === 2 ? '가격 문의' : '가격 미확인');
 /** Price text: the checked list price, or that we have none. */
-export const priceText = (p) => (p.end && !p.pAt ? endWord(p) : p.np ? '가격 미확인' : p.fp ? about(p) : won(p.p));
+export const priceText = (p) => (p.end && !p.pAt ? endWord(p) : p.np ? noPrice(p) : p.fp ? about(p) : won(p.p));
 /** Was the price checked more than 90 days ago? pAt is "2026.12.22 확인" or "2026.01 보도" (then: end of that month). */
 export function oldPrice(p, now = Date.now()) {
   const m = /^(\d{4})\.(\d{2})(?:\.(\d{2}))?/.exec(p.pAt || '');
   return Boolean(m) && now - new Date(+m[1], m[3] ? m[2] - 1 : +m[2], m[3] ? +m[3] : 0).getTime() > 90 * 864e5;
 }
-export const priceHTML = (p) => `${p.end && !p.pAt ? `<span class="np">${endWord(p)}</span>` : p.np ? '<span class="np">가격 미확인</span>' : p.fp ? `<b>${about(p)}</b> <i>${abroad(p)}</i>` : `<b>${won(p.p)}</b>`}${p.lim && !p.end ? ' <em class="lim">한정</em>' : ''}`;
+export const priceHTML = (p) => `${p.end && !p.pAt ? `<span class="np">${endWord(p)}</span>` : p.np ? `<span class="np">${noPrice(p)}</span>` : p.fp ? `<b>${about(p)}</b> <i>${abroad(p)}</i>` : `<b>${won(p.p)}</b>`}${p.lim && !p.end ? ' <em class="lim">한정</em>' : ''}`;
 
 // ------------------------------------------------------------------ pictures
 const isCut = (id) => (PHOTOS[id]?.ch || '').includes('배경 제거'); // these files are transparent (tools/photos/alpha.py)
@@ -38,6 +40,8 @@ export const officialShots = (p) => { const l = OFF[p.id] ? [offOne(OFF[p.id]), 
 /** The brand's logo on the picture ground: stands where there is no picture (yet). */
 const tileOf = (b, t) => `<span class="ptile">${bMark(b, t === 'thumb' ? 'thumb' : t === 'hero' ? 'hero' : 'tile')}</span>`;
 const offPic = (o, p, t, cls, { alt, lazy = true }) => `<span class="pl pl-${t} off ${o.f ? 'fit' : ''} ${o.f === 1 ? 'mel' : ''} ${cls}"${o.f && o.f !== 1 ? ` style="background:#${o.f}"` : ''}>${tileOf(BRAND.get(p.b), t)}<img src="${esc(offSrc(o.u, t === 'hero' ? 1100 : t === 'thumb' ? 240 : 540))}" alt="${esc(alt)}" width="300" height="360" referrerpolicy="no-referrer" ${lazy ? 'loading="lazy"' : 'fetchpriority="high"'} decoding="async" data-off></span>`;
+/** What the picture of the same model shows otherwise than the item: "다른 소재", "다른 크기". */
+const sibWord = (p) => ({ m: '다른 소재', c: '다른 색', s: '다른 크기', v: '다른 버전' }[SIB[p.id][1]] || '다른 소재·크기');
 /**
  * Picture of a product: a licence-checked photo (media.js; 450x540 for lists, 900x1080 for the product page), else the
  * preview picture of the brand's page, else the brand's logo.
@@ -48,6 +52,8 @@ export function pImg(p, cls = '', { sizes = '(min-width: 560px) 260px, 46vw', he
   if (!ownPhoto(p)) {
     const o = officialShots(p)[0];
     if (o) return offPic(o, p, t, cls, { alt: altOf(p), lazy: !hero });
+    const q = SIB[p.id] && PROD.get(SIB[p.id][0]);
+    if (q) return pImg(q, cls, { sizes, hero, tile }).replace(/<\/span>$/, `${t !== 'card' ? '' : `<em class="sibn">${sibWord(p)} 사진</em>`}</span>`);
     return `<span class="pl pl-${t} ${cls}" role="img" aria-label="${esc(`${BRAND.get(p.b).n} ${p.k}, 사진 준비 중`)}">${tileOf(BRAND.get(p.b), t)}</span>`;
   }
   const sm = `img/p/${p.id}@s.webp`; const lg = `img/p/${p.id}.webp`;
@@ -85,6 +91,7 @@ const creditLic = (c) => (c.u ? `<a href="${esc(c.u)}" data-ext>${esc(c.l)}</a>`
 /** One line under the photo, only when it shows another version than the item. Who took it stands in the last closed row. */
 export function photoNote(p, i = 0) {
   const c = allShots(p)[i];
+  if (!c && SIB[p.id]) return `<p class="credit">${`같은 모델의 ${sibWord(p)} 사진이에요.`}</p>`;
   return c?.n ? `<p class="credit">${esc(c.n)}</p>` : '';
 }
 /** Full credits (author, licence, source, changes) of every photo of the item. */
@@ -108,7 +115,7 @@ export const logoTile = (b, cls = '') => `<span class="pl pl-thumb ${cls}" aria-
 export const allShots = (p) => [...shots(p), ...officialShots(p)];
 export function gallery(p, over = '') {
   const list = allShots(p);
-  if (list.length < 2) return `<div class="pdp-stage${list.length ? '' : ' none'}${list.length && p.c === 'car' ? ' wide' : ''}">${pImg(p, '', { hero: true })}${over}</div>`;
+  if (list.length < 2) return `<div class="pdp-stage${list.length || SIB[p.id] ? '' : ' none'}${list.length && p.c === 'car' ? ' wide' : ''}">${pImg(p, '', { hero: true })}${over}</div>`;
   const alt = (c, i) => `${altOf(p)} ${i + 1}/${list.length}${c.v ? `, ${c.v}` : ''}`;
   const pic = (c, i, t) => (c.u && !c.k ? offPic(c, p, t, '', { alt: t === 'hero' ? alt(c, i) : '', lazy: i > 0 || t !== 'hero' })
     : `<span class="pl pl-${t} ${(c.ch || '').includes('배경 제거') ? 'cut' : 'full'}"><img src="img/p/${c.k}${t === 'hero' ? '' : '@s'}.webp" alt="${t === 'hero' ? esc(alt(c, i)) : ''}" width="300" height="360" ${i || t !== 'hero' ? 'loading="lazy"' : 'fetchpriority="high"'} decoding="async"></span>`);
@@ -131,20 +138,6 @@ export function mountGallery(root, p) {
   track.addEventListener('scroll', onScroll, { passive: true });
   root.addEventListener('click', onClick);
   return () => { cancelAnimationFrame(raf); root.removeEventListener('click', onClick); };
-}
-
-/**
- * "이렇게 입어요": licence-checked photos of a garment type being worn. They show no brand and no face,
- * and say so. A picture made with AI (ai: 1) carries its label on the picture itself.
- */
-export const looksOf = (sid) => LOOKS.filter((x) => x.t.includes(sid)).sort((x, y) => x.t.indexOf(sid) - y.t.indexOf(sid));
-/** How a kind of thing is worn: [heading of the type page, row title on an item page]. */
-export const WEAR = { clothing: ['이렇게 입어요', '입은 모습'], bag: ['이렇게 들어요', '든 모습'], shoes: ['이렇게 신어요', '신은 모습'], watch: ['이렇게 차요', '찬 모습'], jewelry: ['이렇게 해요', '착용 모습'] };
-export function lookRow(list) {
-  if (!list.length) return '';
-  const ai = list.some((x) => x.ai);
-  return `<div class="looks">${list.map((x) => `<figure><div class="lkp"><img src="img/look/${x.k}.webp" alt="${esc(x.v)}" width="300" height="360" loading="lazy" decoding="async">${x.ai ? '<span class="ai-m">AI 이미지 · 가상인물</span>' : ''}</div><figcaption>${esc(x.v)}</figcaption></figure>`).join('')}</div>
-    <p class="cnote lknote">${ai ? 'AI로 만든 이미지가 있어요. 실제 인물이 아니고, 모양과 색이 실제 제품과 다를 수 있어요. ' : ''}분위기를 보여 주는 무료 공개 사진이에요. 특정 브랜드의 상품이 아니에요. <a class="link" href="#/info/credits">사진 출처</a></p>`;
 }
 
 // Brand logotypes. Logos differ wildly in proportion (BVLGARI vs. the Rolex crown), so each is
@@ -188,7 +181,7 @@ export function topbar({ back = false, title = '', caps = false, home = false, r
   return `<header class="topbar ${home ? 'home' : ''} ${back ? '' : 'noback'}"><div class="l">${l}</div>${mid}<div class="r">${right}</div></header>`;
 }
 /** The screens that belong to the home tab, one tap apart. */
-export const HOME_TABS = [['home', '추천', '#/'], ['looks', '착장', '#/looks'], ['trend', '트렌드', '#/trend'], ['price', '가격', '#/price'], ['archive', '아카이브', '#/archive'], ['sale', '세일', '#/sale']];
+export const HOME_TABS = [['home', '추천', '#/'], ['new', '신상', '#/new'], ['best', 'BEST', '#/best'], ['looks', '착장', '#/looks'], ['trend', '트렌드', '#/trend'], ['price', '가격', '#/price'], ['sale', '세일', '#/sale'], ['archive', '아카이브', '#/archive']];
 export const homeNav = (on) => `<nav class="hnav" aria-label="홈 메뉴">${HOME_TABS.map(([id, l, h]) => `<a href="${h}" data-tab="${id}" class="${id === on ? 'on' : ''}"${id === on ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>`;
 /** The hearts in the menu of the website, with their number. On the phone they have a tab of their own. */
 export const wishLink = () => { const n = wishCount(); return `<a class="icon-btn" href="#/wish" data-tab="wish" data-wishlink aria-label="찜${n ? `, ${n}개` : ''}">${icon('heart')}${n ? `<i class="dot">${n > 99 ? '99+' : n}</i>` : ''}</a>`; };
@@ -251,7 +244,7 @@ function paged(list, mode) {
 export const grid = (list, mode = 'grid') => paged(list, mode);
 /** A brand's own items: those with a picture as cards, the others as lines of text below them. */
 export function ownGrid(list) {
-  const pics = list.filter(hasPhoto); const plain = list.filter((p) => !hasPhoto(p));
+  const pics = [...list.filter(hasPhoto), ...list.filter((p) => !hasPhoto(p) && showsPhoto(p))]; const plain = list.filter((p) => !showsPhoto(p));
   return `${pics.length ? grid(pics, 'own') : ''}${plain.length ? grid(plain, 'text') : ''}`;
 }
 /** The first items of a long list and a way to all of them, so that what follows the list stays within reach. */

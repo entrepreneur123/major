@@ -203,6 +203,7 @@ html.locked .totop { visibility: hidden; }
 .card { position: relative; display: block; min-width: 0; }
 .card > a { display: block; }
 .card .ph { position: relative; }
+.sibn { position: absolute; left: 8px; bottom: 8px; padding: 3px 7px; border-radius: 4px; background: rgba(255, 255, 255, .88); font-size: 11px; line-height: 1.4; font-style: normal; font-weight: 500; color: var(--ink-2); } /* the picture of another version of the same model */
 .card .info { padding: 10px 0 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
 .card .brand, .lrow .b, .irow .b, .hot .b, .news .b, .cs .b, .myrv .b, .rv-target .b, .tprod .b { font-size: 12.5px; line-height: 1.4; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .card .name { font-size: 13.5px; line-height: 1.4; color: var(--ink-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -224,6 +225,7 @@ html.locked .totop { visibility: hidden; }
 .rail { display: grid; grid-auto-flow: column; grid-auto-columns: 38%; gap: 10px; overflow-x: auto; scroll-snap-type: x proximity; padding: 0 var(--gutter); scroll-padding: 0 var(--gutter); scrollbar-width: none; }
 .rail::-webkit-scrollbar { display: none; }
 .rail > .card { scroll-snap-align: start; }
+.rail.wait .ph { display: block; aspect-ratio: 5 / 6; border-radius: var(--r); background: var(--img); } .rail.wait .info { height: 88px; } /* blank cards until the items are read */
 
 .llist { margin: 0 var(--gutter); }
 .lrow { position: relative; border-bottom: 1px solid var(--line); }
@@ -625,16 +627,6 @@ html.locked .totop { visibility: hidden; }
 .ladder .v { flex: none; font-size: 13px; color: var(--ink-2); }
 .ladder .v b { font-weight: 500; }
 .ladder .v i { font-style: normal; font-size: 12px; color: var(--ink-3); }
-
-/* how it is worn */
-.looks { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px 10px; }
-.looks figure { margin: 0; }
-.lkp { position: relative; background: var(--img); border-radius: var(--r); overflow: hidden; }
-.lkp img { display: block; width: 100%; height: auto; aspect-ratio: 5 / 6; object-fit: cover; }
-.ai-m { position: absolute; left: 0; top: 0; padding: 4px 8px; font-size: 12px; color: #fff; background: rgba(20, 20, 20, .82); }
-.looks figure:only-child { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 14px; align-items: end; }
-.looks figcaption { margin-top: 7px; font-size: 13px; line-height: 1.5; color: var(--ink-2); }
-.lknote { margin-top: 14px; }
 
 /* ---------------------------------------------------------------- guide, type, trend, archive, deep */
 .cover { position: relative; margin: 0 0 4px; background: var(--soft); }

@@ -79,8 +79,8 @@ async function main() {
     const soft = fx || p.c === 'beauty';
     if (!listOk(p.mt || [], V.material, soft ? 0 : 1, 5)) e(`mt: valid material ids (${JSON.stringify(p.mt)})`);
     if (!listOk(p.cl || [], V.color, soft ? 0 : 1, fx ? 12 : 6)) e(`cl: valid colour ids (${JSON.stringify(p.cl)})`);
-    if (!(fx && p.np && p.p === 0) && !(Number.isInteger(p.p) && p.p >= (fx ? 1000 : 10000) && p.p <= 5000000000)) e(`p must be an integer KRW price (${p.p})`);
-    if (p.np != null && (p.np !== 1 || p.pAt)) e('np: 1 (no list price found), and never together with pAt');
+    if (!(fx && p.np && p.p === 0) && !(Number.isInteger(p.p) && p.p >= (fx ? 1000 : 10000) && p.p <= 20000000000)) e(`p must be an integer KRW price (${p.p})`);
+    if (p.np != null && (![1, 2].includes(p.np) || p.pAt)) e('np: 1 (no list price found) or 2 (the house gives it on request only), and never together with pAt');
     if (Boolean(p.pAt) !== Boolean(p.pSrc)) e('pAt and pSrc only together');
     // fp: the list price in the currency of the brand's own site abroad, [2455, 'USD']; p is then its value in won on that day.
     if (p.fp != null && !(Array.isArray(p.fp) && p.fp.length === 2 && p.fp[0] > 0 && FX.has(p.fp[1]) && p.pAt)) e('fp: [amount, currency] with pAt');
@@ -277,6 +277,16 @@ async function main() {
   const shops = JSON.parse(fs.readFileSync(path.join(DIR, 'shops.json'), 'utf8'));
   for (const [b, l] of Object.entries(shops)) for (const [k, u] of l) if (!/^[a-z0-9]+$/.test(k) || !/^https:\/\/[^\s"<>]+$/.test(u) || DOMAIN_NO.test(host(u))) { console.log(`ERROR shops ${b}: ${k} ${u}`); if (!lenient) process.exit(1); }
   fs.writeFileSync(path.join(ROOT, 'web/js/shops.js'), `${head}export const SHOPS = ${lit(Object.fromEntries(Object.entries(shops).filter(([b]) => used.has(b))))};\n`);
+  // picks.json: new items by the day the house put them in its own shop, and what is called best by whom (tools/data/collect/shops/picks.py)
+  const pk = JSON.parse(fs.readFileSync(path.join(DIR, 'picks.json'), 'utf8')); const here = new Set(P.map((p) => p.id));
+  for (const [i, d] of pk.new) if (!/^20\d\d-\d\d-\d\d$/.test(d) || d > pk.at) { console.log(`ERROR picks ${i}: day ${d}`); if (!lenient) process.exit(1); }
+  const N = pk.new.filter(([i]) => here.has(i)); const I = pk.icon.filter((i) => here.has(i));
+  fs.writeFileSync(path.join(ROOT, 'web/js/picks.js'), `${head}export const AT = ${lit(pk.at)};\nexport const NEW = ${lit(N)};\nexport const SEASON = ${lit(pk.season.filter(([i]) => here.has(i)))};\nexport const ICON = ${lit(I)};\nexport const BEST = ${lit(pk.best.filter((i) => here.has(i)))};\n`);
+  fs.writeFileSync(path.join(ROOT, 'web/js/front.js'), `${head}// The first of the new items and of the well-known models: what the home screen shows before picks.js is asked for.\nexport const FRONT = ${lit({ n: N.slice(0, 16), i: I.slice(0, 16) })};\n`);
+  console.log(`wrote web/js/picks.js: ${N.length} new, ${I.length} well-known, ${pk.best.length} best sellers of the houses`);
+  // sib.json: { item without a picture: [the same model that has one, what differs: m material, c colour, s size, v version] }; the picture is shown with that said on it
+  const sib = Object.entries(JSON.parse(fs.readFileSync(path.join(DIR, 'sib.json'), 'utf8'))).filter(([a, [b, t]]) => here.has(a) && here.has(b) && /^([mcs]{1,2}|v)$/.test(t) && !pics[a] && !PHOTOS[a] && (pics[b] || PHOTOS[b]));
+  fs.writeFileSync(path.join(ROOT, 'web/js/sib.js'), `${head}export const SIB = ${lit(Object.fromEntries(sib))};\n`); console.log(`wrote web/js/sib.js: ${sib.length} items by the picture of another version`);
   // Levels and item counts of the brands, from all items: the first screen shows them before all items are there.
   fs.writeFileSync(path.join(ROOT, 'web/js/summary.js'), `${head}export const SUMMARY = ${JSON.stringify({ cats: TAX.cat.filter((c) => P.some((p) => p.c === c.id)).map((c) => c.id), parts: late.length, lv: {}, n: {} })};\n`);
   require('child_process').execFileSync(process.execPath, [path.join(__dirname, 'summary.mjs')], { stdio: 'inherit' });
