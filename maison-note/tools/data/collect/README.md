@@ -61,6 +61,17 @@ for i in 1 2 3; do cp tools/data/collect/words$i.tsv .work/dic/out$i.tsv; done
 
 `big2/`는 같은 순서를 하우스 37곳에 한 번 더 돌린 것입니다(`ow*.products.jsonl`). 하우스마다 표가 달라 `prep.py`만 새로 썼고, 사진과 소재를 눈으로 훑고 고친 것은 `fix.txt`에 적었습니다.
 
+`big3/`는 하우스 45곳을 더 돌린 것입니다(`ox*.products.jsonl`, 1,272개). `prep.py`의 `chrome()`이 그 하우스의 여러 페이지에 똑같이 나오는 사진(메뉴, 광고, 추천 상품)을 후보에서 뺍니다. `py/post.py`는 이 묶음에서만 틀리게 읽힌 소재와 색을 고칩니다.
+
+### 넣은 뒤에 하는 대조 (`checks/`)
+
+| 파일 | 하는 일 |
+|---|---|
+| `curask.py` → `taxfix.py` → `taxcmp.py` → `pricefix.py` | 상점마다 **기본 통화**를 묻고, 공개 상품 목록의 정가를 받아 우리 값과 견줍니다. 해외 방문자에게 부가세를 빼고 보여 주는 상점(락앤코, 애스프리, 제프리 파커, 개릭, 로렌치 밀라노)과 통화 이름이 틀린 것을 고쳐 `zzzprice.patches.jsonl`에 적습니다 |
+| `gcheck.py`, `gpatch.py` | 하우스 페이지에 적힌 "for woman", "men's", 사이즈표, 제품 번호로 착용자를 다시 봅니다(`zzzgender.patches.jsonl`). 회사 소개 글("men and women who shaped history")은 증거로 치지 않습니다 |
+| `merge.py`, `shared.py` | 같은 사진·같은 주소를 쓰는 상품 쌍을 찾아 하나로 합칩니다(`zzzmerge.patches.jsonl`). 우리 설명이 있는 쪽, 한국 정가가 있는 쪽을 남깁니다 |
+| `pic_item.json`, `pic_move.json` | 다른 물건이 찍힌 사진을 상품별로 빼고, 합친 상품의 사진을 옮깁니다(`pick5.py`가 읽음) |
+
 ### 예전 이름과 종류 다시 보기 (`recheck/`)
 
 기계로 만든 한국어 이름 약 18,500개를 영어 이름, 주소, 사진 종류와 다시 견줬습니다. 고친 것은 `zzname2.patches.jsonl`(이름과 종류), 뺀 것(부품·시향지·목록 페이지)은 원본에서 지웠습니다. 지침은 `recheck/brief.md`.

@@ -5,7 +5,7 @@
 ],
 "maxmara-teddy": [
 0,
-2.21
+2.17
 ],
 "moncler-maya": [
 0,
@@ -7831,10 +7831,6 @@
 1,
 2.11
 ],
-"acne-studios-washed-logo-jacket": [
-0,
-2.17
-],
 "acne-studios-trompe-l-il-teddy-jeans-1981": [
 1,
 2.07
@@ -7842,10 +7838,6 @@
 "acne-studios-jewellery-logo-t-shirt": [
 0,
 2.02
-],
-"acne-studios-wool-sweater-with-logo": [
-1,
-2.11
 ],
 "acne-studios-relaxed-jewellery-logo-t-shirt": [
 0,
@@ -7962,10 +7954,6 @@
 "max-mara-wool-viscose-and-linen-twill-trousers-blue-jeans": [
 0,
 2.19
-],
-"max-mara-teddy-bear-icon-coat-camel": [
-0,
-2.17
 ],
 "max-mara-wool-linen-and-viscose-twill-blazer-blue-jeans": [
 0,
@@ -9099,17 +9087,9 @@
 0,
 1.86
 ],
-"acne-studios-checked-cashmere-scarf-white-brown": [
-1,
-2.0
-],
 "acne-studios-checked-cashmere-scarf": [
 1,
 2.0
-],
-"acne-studios-bicolour-alpaca-scarf-blue-dark-blue": [
-1,
-1.8
 ],
 "acne-studios-bicolour-alpaca-scarf": [
 1,
@@ -11954,10 +11934,6 @@
 "van-cleef-magic-alhambra-necklace-6-motifs": [
 2,
 1.56
-],
-"van-cleef-vcarb14500-socrate-between-the-finger-ring": [
-2,
-1.43
 ],
 "chloe-the-chloe-iconic-necklace": [
 2,
@@ -54343,6 +54319,14 @@
 2,
 1.43
 ],
+"spinelli-kilcollin-nysa-ring": [
+3,
+1.4
+],
+"spinelli-kilcollin-nayeli-ring": [
+3,
+1.45
+],
 "spinelli-kilcollin-vesta-marquise-yg-wd-pave": [
 2,
 1.61
@@ -54379,23 +54363,11 @@
 1,
 1.48
 ],
-"spinelli-kilcollin-helio-chain-wg": [
-1,
-1.44
-],
 "spinelli-kilcollin-nysa-round-cut-ring": [
 2,
 1.44
 ],
-"spinelli-kilcollin-nysa-emerald-cut-ring": [
-2,
-1.42
-],
 "spinelli-kilcollin-nayeli-round-cut-ring": [
-2,
-1.47
-],
-"spinelli-kilcollin-nayeli-emerald-cut-ring": [
 2,
 1.47
 ],
@@ -73207,34 +73179,6 @@
 3,
 1.62
 ],
-"van-cleef-vintage-alhambra-pendant-yellow-gold-mother-of-pea": [
-2,
-1.45
-],
-"van-cleef-vintage-alhambra-long-necklace-20-motifs-yellow-3": [
-2,
-1.52
-],
-"van-cleef-sweet-alhambra-earstuds-onyx": [
-3,
-1.49
-],
-"miu-miu-white-cotton-pique-polo-shirt": [
-1,
-2.15
-],
-"etro-etro-essential-arnica-crossbody-bag": [
-1,
-1.58
-],
-"max-mara-manuela-icon-coat-camel": [
-0,
-2.18
-],
-"van-cleef-sweet-alhambra-watch-carnelian": [
-2,
-1.45
-],
 "lock-co-lynton-cream-check-flat-cap": [
 1,
 1.79
@@ -73394,9 +73338,5 @@
 "lock-co-ahoy-green-boucle-cap": [
 1,
 1.86
-],
-"alaia-high-neck-second-skin-knit-bodysuit": [
-2,
-1.64
 ]
 }

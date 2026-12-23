@@ -294,7 +294,6 @@
 {"id": "vertu-wood-gold", "patch": {"k": "우드 & 골드 폰"}}
 {"id": "vertu-cor-chain-small-leaf-red-sandalwood", "patch": {"k": "베르투 코르 체인 스몰 리프 레드 샌달우드 폰"}}
 {"id": "vertu-alphafold-grained-calfskin", "patch": {"k": "알파폴드 그레인드 카프스킨 폰"}}
-{"id": "vertu-reserve-energy-card", "patch": {"k": "리저브 에너지 카드"}}
 {"id": "vertu-v-reserve-energy-card", "patch": {"k": "베르투 V 리저브 에너지 카드"}}
 {"id": "vertu-alphafold-bespoke-alligator-skin-gold-iv-green-diamo", "patch": {"k": "알파폴드 비스포크 앨리게이터 스킨 골드 IV & 그린 다이아몬드 폰"}}
 {"id": "vertu-alphafold-himalaya-alligator-gold-iv", "patch": {"k": "알파폴드 히말라야 앨리게이터 골드 IV 폰"}}
@@ -486,11 +485,9 @@
 {"id": "pratesi-tubo-collection", "patch": {"k": "투보 컬렉션 침구"}}
 {"id": "pratesi-tubo-sham", "patch": {"k": "투보 샴 침구"}}
 {"id": "pratesi-tubo-pillowcases", "patch": {"k": "투보 필로우케이스 침구"}}
-{"id": "pratesi-tubo-duvet-cover", "patch": {"k": "투보 이불 커버 침구"}}
 {"id": "pratesi-anemone-collection", "patch": {"k": "아네모네 컬렉션 침구"}}
 {"id": "pratesi-lucente-collection", "patch": {"k": "루첸테 컬렉션 침구"}}
 {"id": "pratesi-lucente-pillowcases", "patch": {"k": "루첸테 필로우케이스 침구"}}
-{"id": "pratesi-anemone-duvet-cover", "patch": {"k": "아네모네 이불 커버 침구"}}
 {"id": "pratesi-anemone-sham", "patch": {"k": "아네모네 샴 침구"}}
 {"id": "pratesi-custom-pratesi-treccia-moderno-duvet-cover", "patch": {"k": "커스텀 프라테시 케이블 모데르노 이불 커버 침구"}}
 {"id": "pratesi-custom-pratesi-treccia-moderno-pillowcase", "patch": {"k": "커스텀 프라테시 케이블 모데르노 필로우케이스 침구"}}

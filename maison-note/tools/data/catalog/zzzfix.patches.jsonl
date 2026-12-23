@@ -48,3 +48,31 @@
 {"id": "sulwhasoo-skincare-21", "patch": {"n": "Jinsul Emulsion"}}
 {"id": "sulwhasoo-skincare-23", "patch": {"n": "Jaeum Emulsion Perfecting EX"}}
 {"id": "sulwhasoo-skincare-24", "patch": {"n": "Jaeumsaeng Cream Rich"}}
+{"id": "erdem-flower-leather-charm", "patch": {"c": "acc", "s": "keyring"}}
+{"id": "jil-sander-tulip-charm", "patch": {"c": "acc", "s": "keyring"}}
+{"id": "golden-goose-purple-and-green-grape-bunch-charm-with-gold", "patch": {"c": "acc", "s": "keyring"}}
+{"id": "delvaux-horsebell-charms", "patch": {"c": "acc", "s": "keyring"}}
+{"id": "delvaux-fruitissimo-strawberry-charms", "patch": {"c": "acc", "s": "keyring"}}
+{"id": "delvaux-mussel-charms", "patch": {"c": "acc", "s": "keyring"}}
+{"id": "santoni-woven-leather-sphere-charm", "patch": {"c": "acc", "s": "keyring"}}
+{"id": "chloe-the-chloe-shells-charm", "patch": {"c": "acc", "s": "keyring"}}
+{"id": "etro-leather-and-arnica-charm-with-flowers-and-leaves", "patch": {"c": "acc", "s": "keyring"}}
+{"id": "etro-charm-with-ostrich-feathers-and-jewel-studs", "patch": {"c": "acc", "s": "keyring"}}
+{"id": "fendi-letters-charm", "patch": {"c": "acc", "s": "keyring"}}
+{"id": "fendi-heartbeat-charm", "patch": {"c": "acc", "s": "keyring"}}
+{"id": "au-depart-mirror-charm", "patch": {"c": "acc", "s": "keyring"}}
+{"id": "au-depart-mini-bag-charm", "patch": {"c": "acc", "s": "keyring"}}
+{"id": "metier-roma-charm-ultralight-calfskin", "patch": {"c": "acc", "s": "keyring"}}
+{"id": "metier-roma-charm-smooth-calfskin", "patch": {"c": "acc", "s": "keyring"}}
+{"id": "metier-aquilone-flower-charm-smooth-calfskin", "patch": {"c": "acc", "s": "keyring"}}
+{"id": "moreau-cat-charm", "patch": {"c": "acc", "s": "keyring"}}
+{"id": "globe-trotter-mandarin-oriental-fan-charm-black", "patch": {"c": "acc", "s": "keyring"}}
+{"id": "celine-celine-charm-necklace-in-rhodium-finish-brass", "patch": {"s": "necklace"}}
+{"id": "ferrari-275", "patch": {"spec": {"엔진": "3.3L V12", "구동": "프런트 엔진 · 후륜 구동", "차체": "쿠페, 로드스터", "디자이너": "Francesco Salamone at Pininfarina, Scaglietti", "생산지": "이탈리아"}}}
+{"id": "aston-martin-rapide", "patch": {"spec": {"엔진": "5.9L V12", "구동": "프런트 엔진 · 후륜 구동", "차체": "해치백", "크기": "길이 5,019 x 너비 1,928 x 높이 1,359mm", "디자이너": "Marek Reichman", "생산지": "영국, 오스트리아"}}}
+{"id": "aston-martin-db7-zagato", "patch": {"spec": {"엔진": "3.2L 직렬 6기통 슈퍼차저, 5.9L V12", "구동": "프런트 엔진 · 후륜 구동", "차체": "쿠페, 컨버터블", "생산 대수": "7,000대", "크기": "길이 4,646 x 너비 1,830 x 높이 1,268mm", "디자이너": "Ian Callum, Keith Helfet", "생산지": "영국"}}}
+{"id": "ferrari-612-scaglietti", "patch": {"spec": {"엔진": "5.7L V12", "구동": "프런트 엔진 · 후륜 구동", "차체": "쿠페", "생산 대수": "3,025대", "최고 속도": "315km/h", "출력": "540PS", "크기": "길이 4,902 x 너비 1,957 x 높이 1,344mm", "디자이너": "Ken Okuyama at Pininfarina", "생산지": "이탈리아"}}}
+{"id": "ferrari-599", "patch": {"spec": {"엔진": "6.0L V12", "구동": "프런트 엔진 · 후륜 구동", "차체": "쿠페, 로드스터", "최고 속도": "330km/h", "크기": "길이 4,665 x 너비 1,962 x 높이 1,336mm", "디자이너": "Jason Castriota at Pininfarina", "생산지": "이탈리아"}}}
+{"id": "ferrari-812-superfast", "patch": {"spec": {"엔진": "6.5L V12", "구동": "프런트 엔진 · 후륜 구동", "차체": "쿠페, 컨버터블, 타르가", "최고 속도": "350km/h", "크기": "길이 4,657 x 너비 1,971 x 높이 1,276mm", "생산지": "이탈리아"}}}
+{"id": "ferrari-daytona", "patch": {"spec": {"엔진": "4.4L V12", "구동": "프런트 엔진 · 후륜 구동", "차체": "쿠페, 로드스터", "생산 대수": "1,284대", "크기": "길이 4,425 x 너비 1,760 x 높이 1,245mm", "디자이너": "Leonardo Fioravanti at Pininfarina", "생산지": "이탈리아"}}}
+{"id": "jaguar-xk-x150", "patch": {"spec": {"엔진": "3.5L V8, 4.2L V8, 4.2L V8 슈퍼차저", "구동": "프런트 엔진 · 후륜 구동", "차체": "해치백, 쿠페, 컨버터블", "생산 대수": "27,612대", "크기": "길이 4,790 x 너비 1,892 x 높이 1,320mm", "디자이너": "Ian Callum", "생산지": "영국"}}}

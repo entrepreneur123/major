@@ -38,5 +38,13 @@ const twice = [...two.values()].filter((l) => l.length > 1); ok(twice.length <= 
 const wool = D.PRODUCTS.filter((p) => p.fx && /cashmere|cachemire/i.test(p.n) && !/leather|daim|suede|calf/i.test(p.n) && p.b !== 'serapian' && ['clothing', 'acc'].includes(p.c) && p.mt?.length && !p.mt.includes('cashmere') && !/고트스킨 100%/.test(p.spec?.소재 || '')).map((p) => p.id); ok(!wool.length, 'what the name calls cashmere is listed as cashmere', wool.slice(0, 9).join(' '));
 const sexes = D.PRODUCTS.filter((p) => p.fx && ((/\b(women'?s|ladies)\b/i.test(p.n) && !/\bmen'?s\b/i.test(p.n) && p.g.join() === 'M') || (/\bmen'?s\b/i.test(p.n) && !/women/i.test(p.n) && p.g.join() === 'W'))).map((p) => p.id); ok(!sexes.length, "women's and men's pieces stand where their names say", sexes.join(' '));
 const inch = D.PRODUCTS.filter((p) => p.fx && Object.values(p.spec || {}).some((v) => /\d ?(인치|inch|in)(?![a-z])/i.test(v))).map((p) => p.id); ok(!inch.length, 'sizes are in centimetres', inch.slice(0, 9).join(' '));
+const plainName = (t) => t.toLowerCase().replace(/&/g, ' and ').normalize('NFD').replace(/[^a-z0-9]/g, ''); const houses = new Map(); for (const b of D.BRANDS) houses.set(plainName(b.n), [...(houses.get(plainName(b.n)) || []), b.id]);
+const dbl = [...houses.values()].filter((l) => l.length > 1); ok(!dbl.length, 'no house stands in the list twice', dbl.map((l) => l.join(' = ')).join('; '));
+// a price that is a round figure only once the tax is put back on is what the shop shows to visitors from abroad, not its list price
+const gbp = new Map(); for (const p of D.PRODUCTS) if (p.fp?.[1] === 'GBP') gbp.set(p.b, [...(gbp.get(p.b) || []), p.fp[0]]);
+const bare = [...gbp].filter(([, v]) => v.length >= 5 && v.filter((n) => Math.abs(n % 1) > 0.01 && Math.abs(n * 1.2 - Math.round(n * 1.2)) < 0.02).length > v.length * 0.2).map(([b]) => b); ok(!bare.length, 'British list prices include the tax', bare.join(' '));
+// one picture in front of many items is an advert or a placeholder of the shop
+const pics = JSON.parse(fs.readFileSync(path.join(root, 'tools/photos/official.json'), 'utf8')); const lead = new Map(); for (const p of D.PRODUCTS) { const u = pics[p.id]?.[0]?.[0]; if (u) lead.set(u, [...(lead.get(u) || []), p.id]); }
+const same = [...lead.values()].filter((l) => l.length > 8 || (l.length > 1 && new Set(l.map((id) => D.PRODUCTS.find((p) => p.id === id).c)).size > 1)); ok(!same.length, 'no picture stands in front of different things', same.map((l) => l.slice(0, 3).join(' = ')).join('; '));
 const ps = D.PRODUCTS.filter((p) => p.c === 'car' && /^0\d+PS$/.test(p.spec?.출력 || '')).map((p) => p.id); ok(!ps.length, 'engine power is read whole', ps.join(' '));
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

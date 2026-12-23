@@ -4,9 +4,9 @@ F='tools/photos/official.json';O=json.load(open(F));C=json.load(open('.work/cand
 for i,x in json.load(open('.work/cand_off.json')).items():
     if i in C:C[i]['im']+=x['im']
     else:C[i]={'im':x['im'],'old':1}
-for f in('.work/cand_ic.json','.work/nh/cand.json','.work/nh/cand_looks.json','.work/nh/cand_tw.json','.work/oh/cand.json','.work/ow/cand.json'):
+for f in('.work/cand_ic.json','.work/nh/cand.json','.work/nh/cand_looks.json','.work/nh/cand_tw.json','.work/oh/cand.json','.work/ow/cand.json','.work/ox/cand.json'):
     if os.path.exists(f):C.update(json.load(open(f)))
-OHC=set(json.load(open('.work/oh/cand.json')))|set(json.load(open('.work/ow/cand.json')));NHC=set(json.load(open('.work/nh/cand.json')))|set(json.load(open('.work/cand_ic.json')))|OHC
+OHC=set(json.load(open('.work/oh/cand.json')))|set(json.load(open('.work/ow/cand.json')))|set(json.load(open('.work/ox/cand.json')));NHC=set(json.load(open('.work/nh/cand.json')))|set(json.load(open('.work/cand_ic.json')))|OHC
 R={}
 for f in sorted(glob.glob('.work/i3/*.json'),key=os.path.getmtime):
     for u,v in json.load(open(f)).items():
@@ -63,6 +63,14 @@ for i,x in C.items():
     # the item itself, up to four people wearing it, and the other colours
     O[i]=res[:8]
 for i in [i for i in O if i not in CAT]:O.pop(i)
+# pictures of an item that stood in the catalogue twice, and pictures that show something else
+for i,v in json.load(open('.work/pic_move.json')).items():
+    if i in CAT:
+        a=O.get(i) or [];h={re.sub(r'\?.*$','',r[0]) for r in a};a=a+[r for r in v if re.sub(r'\?.*$','',r[0]) not in h];O[i]=a[:8]
+for i,s in json.load(open('.work/pic_item.json')).items():
+    if i in O:
+        O[i]=[r for r in O[i] if s!='*' and not re.search(s,r[0])]
+        if not O[i]:O.pop(i)
 # the best picture of someone wearing each item: a whole figure for clothes, a clear one for the rest, on a calm ground
 LK={}
 for i,v in O.items():
