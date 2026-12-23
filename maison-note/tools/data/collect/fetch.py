@@ -1,7 +1,7 @@
 # polite reader of item pages: robots.txt respected, one request per host at a time, stops for a host at 403/429
 import json,re,sys,time,threading,urllib.request,urllib.robotparser,urllib.parse,html,os,gzip
 from collections import defaultdict
-UA='MaisonNoteBuild/0.7 (product facts check)'
+UA='catalog-facts-check/1.0'
 OUT='.work/pg/';os.makedirs(OUT,exist_ok=True)
 def get(u,t=15):
     r=urllib.request.Request(u,headers={'User-Agent':UA,'Accept':'text/html,application/xhtml+xml','Accept-Language':'ko-KR,ko;q=0.9,en;q=0.8','Accept-Encoding':'gzip'})

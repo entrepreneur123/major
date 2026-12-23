@@ -4,9 +4,9 @@ F='tools/photos/official.json';O=json.load(open(F));C=json.load(open('.work/cand
 for i,x in json.load(open('.work/cand_off.json')).items():
     if i in C:C[i]['im']+=x['im']
     else:C[i]={'im':x['im'],'old':1}
-for f in('.work/cand_ic.json','.work/nh/cand.json','.work/nh/cand_looks.json','.work/nh/cand_tw.json','.work/oh/cand.json','.work/ow/cand.json','.work/ox/cand.json'):
+for f in('.work/cand_ic.json','.work/nh/cand.json','.work/nh/cand_looks.json','.work/nh/cand_tw.json','.work/oh/cand.json','.work/ow/cand.json','.work/ox/cand.json','.work/oy/cand.json','.work/lux/cand_chanel.json','.work/lux/cand_chrome.json','.work/lux/cand_kr.json','.work/patek/cand.json','.work/probe/cand_pics.json','.work/lux/cand_big.json'):
     if os.path.exists(f):C.update(json.load(open(f)))
-OHC=set(json.load(open('.work/oh/cand.json')))|set(json.load(open('.work/ow/cand.json')))|set(json.load(open('.work/ox/cand.json')));NHC=set(json.load(open('.work/nh/cand.json')))|set(json.load(open('.work/cand_ic.json')))|OHC
+OHC=set(json.load(open('.work/oh/cand.json')))|set(json.load(open('.work/ow/cand.json')))|set(json.load(open('.work/ox/cand.json')))|set(json.load(open('.work/oy/cand.json')));NHC=set(json.load(open('.work/nh/cand.json')))|set(json.load(open('.work/cand_ic.json')))|OHC|set(json.load(open('.work/lux/cand_chanel.json')))|set(json.load(open('.work/lux/cand_chrome.json')))|set(json.load(open('.work/lux/cand_kr.json')))
 R={}
 for f in sorted(glob.glob('.work/i3/*.json'),key=os.path.getmtime):
     for u,v in json.load(open(f)).items():
@@ -25,8 +25,9 @@ def fit(v):
     if v['uni']>=.55:return 1 if mn>=250 else e
     return 0
 WC={'clothing','bag','shoes','jewelry','acc','watch'}
+NW=set(json.load(open('.work/notworn.json')))
 def worn(v,c):return bool(v) and c in WC and (v.get('per',0)>=.8 or v.get('per',0)>=.3 and v.get('po',0)>=18) and v.get('np',0)<=2
-def live(u):z=SK.get(u);return z is None or z[0]<0 or z[1]==1 or z[0]>=.006 # a tailor's dummy shows no skin
+def live(u):z=SK.get(u);return u not in NW and ( z is None or z[0]<0 or z[1]==1 or z[0]>=.006) # a tailor's dummy shows no skin
 PDROP=set(json.load(open('.work/pic_drop.json'))['all'])
 for i in PDROP:C.pop(i,None);O.pop(i,None)
 seen=collections.Counter((CAT[i][1],R[x['im'][0][0]]['sg'],R[x['im'][0][0]]['lum']) for i,x in C.items() if i in CAT and x['im'][0][0] in R and 'sg' in R[x['im'][0][0]])

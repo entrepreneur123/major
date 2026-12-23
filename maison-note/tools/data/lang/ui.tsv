@@ -1048,7 +1048,7 @@ AI 답변이 아직 들쭉날쭉함	AI answers are still inconsistent	AIの回�
 가격대 그림에는 정가를 확인한 상품만 들어 있어요.	Price charts include only items with a confirmed list price.	価格帯のグラフには定価を確認した商品だけが含まれます。	价格区间图仅包含已确认定价的商品。
 '가방 가격대 상위 3%' 같은 표시가 그 가운데 값의 위치예요. 정가를 확인한 상품만 계산하고, 그런 상품이 3개보다 적으면 계산하지 않아요.	A label such as 'Bag prices, top 3%' shows where that middle price stands. Only items with a confirmed list price are counted, and nothing is calculated when there are fewer than three of them.	「バッグの価格帯 上位3%」のような表示は、その中央の価格の位置です。定価を確認した商品だけで計算し、そうした商品が3点より少ない場合は計算しません。	“包袋价格前3%”这类标示就是该中间价格所处的位置。仅计算已确认定价的商品，此类商品少于3件时不计算。
 정가를 확인한 상품만 계산해요. 확인하지 못한 상품에는 급을 매기지 않아요.	Only items with a confirmed list price are ranked. Items without one get no class.	定価を確認した商品だけで計算します。確認できなかった商品にはクラスを付けません。	仅计算已确认定价的商品。未能确认的商品不标注级别。
-확인한 가격에는 확인 날짜와 출처를 함께 적어요. 확인한 지 90일이 지나면 오래된 가격이라고 알려 드려요. 확인하지 못하면 '가격 미확인'이라고 적어요. 일부 상품에는 메종 노트가 어림한 넓은 참고 범위를 작게 덧붙이고, 순위나 가격 검색에는 쓰지 않아요.	A confirmed price carries the date and the source. After 90 days we tell you that it is old. Where we could not confirm a price, we write 'Price not confirmed'. Some items add a wide reference range in small print, a rough figure by Maison Note, which is not used for rankings or price filters.	確認した価格には確認日と出典を記します。確認から90日を過ぎると古い価格だとお知らせします。確認できない場合は「価格未確認」と記します。一部の商品にはMAISON NOTEが見積もった広めの参考範囲を小さく添えますが、順位や価格の絞り込みには使いません。	已确认的价格会注明确认日期和来源。确认超过90天会提示价格较旧。未能确认时标明“价格未确认”。部分商品会以小字附上MAISON NOTE粗略估计的较宽参考范围，但不用于排名或价格筛选。
+확인한 가격에는 확인 날짜와 출처를 함께 적어요. 확인한 지 90일이 지나면 오래된 가격이라고 알려 드려요. 확인하지 못하면 '가격 미확인', 브랜드가 가격을 공개하지 않으면 '가격 문의'라고 적어요. 일부 상품에는 메종 노트가 어림한 넓은 참고 범위를 작게 덧붙이고, 순위나 가격 검색에는 쓰지 않아요.	A confirmed price carries the date and the source. After 90 days we tell you that it is old. Where we could not confirm a price, we write 'Price not confirmed'; where the brand does not publish one, 'Price on request'. Some items add a wide reference range in small print, a rough figure by Maison Note, which is not used for rankings or price filters.	確認した価格には確認日と出典を記します。確認から90日を過ぎると古い価格だとお知らせします。確認できない場合は「価格未確認」、ブランドが価格を公開していない場合は「価格はお問い合わせ」と記します。一部の商品にはMAISON NOTEが見積もった広めの参考範囲を小さく添えますが、順位や価格の絞り込みには使いません。	已确认的价格会注明确认日期和来源。确认超过90天会提示价格较旧。未能确认时标明“价格未确认”；品牌不公开价格时标明“价格请咨询”。部分商品会以小字附上MAISON NOTE粗略估计的较宽参考范围，但不用于排名或价格筛选。
 값으로 정해요. 50만원 이하는 20대 초반, 200만원 이하는 20대 후반, 500만원 이하는 30대 초반, 1,500만원 이하는 30대 후반, 그보다 비싸면 40대부터예요. 정가를 확인하지 못한 상품은 참고 범위의 가운데 값을 써요.	The price decides: early 20s up to ₩500,000, late 20s up to ₩2,000,000, early 30s up to ₩5,000,000, late 30s up to ₩15,000,000, and from the 40s above that. Where the list price is not confirmed, the middle of the reference range is used.	価格で決めます。50万ウォン以下は20代前半、200万ウォン以下は20代後半、500万ウォン以下は30代前半、1,500万ウォン以下は30代後半、それより高いものは40代からです。定価を確認できない商品は参考範囲の中央の値を使います。	由价格决定：50万韩元以下从20岁出头起，200万以下从25岁以上起，500万以下从30岁出头起，1500万以下从35岁以上起，更贵的从40多岁起。未能确认定价的商品使用参考范围的中间值。
 가격을 전혀 모르는 상품, 그리고 식기, 가구, 자동차, 술처럼 나이와 상관없는 물건에는 적지 않아요.	Items without a price, and things that have nothing to do with age, such as tableware, furniture, cars and drinks.	価格がわからない商品と、食器、家具、自動車、お酒のように年齢と関係のないものには書きません。	价格未知的商品，以及餐具、家具、汽车、酒类等与年龄无关的物品不标注。
 CVO 투어링 라인업	CVO touring line-up	CVO ツーリングラインアップ	CVO 旅行系列
@@ -1757,3 +1757,50 @@ V넥	V-neck	Vネック	V领
 브랜드 공식 온라인 스토어의 스위스 가격 (부가세 제외)	Swiss price on the brand’s official online store (excl. VAT)	ブランド公式オンラインストアのスイス価格（付加価値税抜き）	品牌官方网店的瑞士价格（不含增值税）
 장어 가죽	Eel leather	ウナギ革	鳗鱼皮
 오스트리치 깃털	Ostrich feather	オーストリッチの羽根	鸵鸟羽毛
+명품도 시즌이 있나요?	Does luxury have seasons?	ラグジュアリーにもシーズンがある？	奢侈品也分季节吗？
+해마다 계속 만드는 대표 제품이 있어요. 버킨, 클래식 플랩, 러브 팔찌, 서브마리너가 그래요.	Some signature pieces are made year after year: the Birkin, the Classic Flap, the Love bracelet, the Submariner.	毎年作り続けられる定番があります。バーキン、クラシックフラップ、ラブブレスレット、サブマリーナーなどです。	有些代表款年年都在生产，例如Birkin、Classic Flap、Love手镯和Submariner。
+옷과 신발, 가방의 새 색은 봄·여름과 가을·겨울에 크게 바뀌고, 그 사이에 크루즈와 프리폴이 나와요.	Clothes, shoes and new bag colours change most in spring/summer and fall/winter, with cruise and pre-fall in between.	服と靴、バッグの新色は春夏と秋冬に大きく変わり、その間にクルーズとプレフォールが出ます。	服装、鞋履和包袋新色主要在春夏和秋冬更换，中间还有早春（Cruise）和早秋（Pre-Fall）系列。
+한 시즌만 나온 제품은 다 팔리면 대부분 다시 만들지 않아요.	Pieces made for one season are mostly not made again once sold out.	1シーズンだけの商品は、売り切れるとほとんど再生産されません。	只出一季的商品，售完后大多不再生产。
+시계와 향수는 시즌보다 모델 이름과 번호로 나뉘어요.	Watches and perfumes go by model name and number rather than by season.	時計と香水はシーズンよりモデル名と番号で分かれます。	腕表和香水更多按型号名称和编号区分，而不是按季节。
+오래 쓸 것은 대표 제품에서, 지금 유행은 시즌 제품에서 고르세요.	Choose what you want to keep for years from the signature pieces, and today's look from the season's.	長く使うものは定番から、今の流行はシーズン商品から選んでください。	想长久使用就从代表款里选，想跟上潮流就从当季商品里选。
+신상	New in	新作	新品
+베스트 상품	Best known	定番と人気	经典与热门
+이번 주	This week	今週	本周
+지난주	Last week	先週	上周
+이번 주 신상	New this week	今週の新作	本周新品
+신상품	New in	新作	新品
+하우스 대표 모델	Models the houses are known for	メゾンの代表モデル	品牌代表款
+공식몰 베스트셀러	Best sellers of the houses’ own shops	公式ストアのベストセラー	官网畅销款
+고른 기준	How these were chosen	選んだ基準	选择标准
+이 조건에 맞는 신상품이 아직 없어요.	Nothing new for this choice yet.	この条件に合う新作はまだありません。	暂无符合条件的新品。
+이 조건에 맞는 상품이 아직 없어요.	Nothing for this choice yet.	この条件に合う商品はまだありません。	暂无符合条件的商品。
+지금 화제: 언론 보도와 패션 검색 사이트의 발표	Trending now: press reports and figures published by fashion search sites	いま話題：報道とファッション検索サイトの発表	当下热议：媒体报道与时尚搜索网站公布的信息
+하우스 대표 모델: 브랜드가 오래 이어 온 라인	Models the houses are known for: lines a house has carried for years	メゾンの代表モデル：長く続くライン	品牌代表款：品牌长期延续的系列
+순위나 판매량은 매기지 않아요.	No ranking and no sales figures.	順位や販売数は付けていません。	不做排名，也不标注销量。
+2027 봄·여름 프리	Pre-Spring–Summer 2027	2027年プレ春夏	2027早春夏
+2026/27 크루즈	Cruise 2026/27	2026/27年クルーズ	2026/27早春度假
+2026 코코 네쥬	Coco Neige 2026	2026年ココ ネージュ	2026 Coco Neige
+2026 가을·겨울	Autumn–Winter 2026	2026年秋冬	2026秋冬
+2026 가을·겨울 프리	Pre-Autumn–Winter 2026	2026年プレ秋冬	2026早秋冬
+기사에 실린 가격	Price printed in the article	記事に載った価格	报道中的价格
+구성	Set	内容	组成
+바카라, 프랑스	Baccarat, France	バカラ、フランス	巴卡拉，法国
+2개 한 세트	Set of two	2個セット	两件一套
+공식 취급 안경점(Fashion Eyewear)의 미국 가격	US price of an authorised optician (Fashion Eyewear)	正規取扱眼鏡店（Fashion Eyewear）の米国価格	授权眼镜店（Fashion Eyewear）的美国价格
+피라미드 플러스	Pyramid Plus	ピラミッド プラス	Pyramid Plus
+크로스테일	Crosstail	クロステイル	Crosstail
+CH 크로스	CH Cross	CHクロス	CH Cross
+홀더는 따로 사야 해요	The holder is sold separately	ホルダーは別売りです	烛台需另购
+공식몰 베스트셀러: 브랜드 공식몰의 베스트셀러 코너에 있던 상품	Best sellers of the houses’ own shops: what a house keeps in its own best seller corner	公式ストアのベストセラー：ブランド公式ストアのベストセラーコーナーの商品	官网畅销款：品牌官网畅销专区中的商品
+다른 소재 사진	Other material	別の素材	其他材质
+다른 색 사진	Other colour	別の色	其他颜色
+다른 크기 사진	Other size	別のサイズ	其他尺寸
+다른 소재·크기 사진	Other version	別の素材・サイズ	其他材质或尺寸
+같은 모델의 다른 소재 사진이에요.	The picture shows the same model in another material.	同じモデルの別素材の写真です。	图片为同款的其他材质。
+같은 모델의 다른 색 사진이에요.	The picture shows the same model in another colour.	同じモデルの別の色の写真です。	图片为同款的其他颜色。
+같은 모델의 다른 크기 사진이에요.	The picture shows the same model in another size.	同じモデルの別サイズの写真です。	图片为同款的其他尺寸。
+같은 모델의 다른 소재·크기 사진이에요.	The picture shows the same model in another material and size.	同じモデルの別素材・別サイズの写真です。	图片为同款的其他材质和尺寸。
+다른 버전 사진	Other version	別バージョン	其他版本
+같은 모델의 다른 버전 사진이에요.	The picture shows another version of the same model.	同じモデルの別バージョンの写真です。	图片为同款的其他版本。
+가격 문의	Price on request	価格はお問い合わせ	价格请咨询
+브랜드가 가격을 공개하지 않는 제품이에요	The brand does not publish the price of this item	ブランドが価格を公開していない商品です	品牌未公开该商品价格

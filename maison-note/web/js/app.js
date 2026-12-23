@@ -19,6 +19,7 @@ import brand from './views/brand.js';
 import brandStory from './views/brandstory.js';
 import theme from './views/theme.js';
 import looks from './views/looks.js';
+import { fresh, best } from './views/fresh.js';
 import indexView from './views/index.js';
 import wish from './views/wish.js';
 import my from './views/my.js';
@@ -42,6 +43,8 @@ const ROUTES = [
   [/^\/g\/(age|mood|occasion|pattern|material)\/([a-z0-9]+)$/, 'cat', guide],
   [/^\/trend$/, 'home', trends],
   [/^\/trend\/([a-z0-9-]+)$/, 'home', trend],
+  [/^\/new$/, 'home', fresh],
+  [/^\/best$/, 'home', best],
   [/^\/looks$/, 'home', looks],
   [/^\/price$/, 'home', price],
   [/^\/archive$/, 'home', archive],

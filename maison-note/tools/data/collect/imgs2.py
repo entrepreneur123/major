@@ -22,7 +22,7 @@ def w(h,l):
     for n,i,u in l:
         if time.time()-T0>LIM:return
         try:
-            v=quote(u.replace('{w}','240'),safe=":/?&=%,;+@!$'()*~#");q=urllib.request.Request(v,headers={'User-Agent':'MaisonNoteBuild/0.8 (product facts check)','Accept':'image/webp,image/*;q=0.8','Referer':'https://preview.example/'})
+            v=quote(u.replace('{w}','240'),safe=":/?&=%,;+@!$'()*~#");q=urllib.request.Request(v,headers={'User-Agent':'catalog-facts-check/1.0','Accept':'image/webp,image/*;q=0.8','Referer':'https://preview.example/'})
             with urllib.request.urlopen(q,timeout=20) as f:b=f.read(9_000_000);ty=f.headers.get('Content-Type','')
             r,im=look(b);r['kb']=len(b)//1024;r['ty']=ty[:20]
             if n==0:im.thumbnail((150,150));im.save(f'.work/tf/{i}.jpg',quality=75)

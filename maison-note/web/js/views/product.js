@@ -3,7 +3,7 @@
 import { TAX, CHECKED, VOICES, hasPhoto } from '../data.js';
 import { PROD, BRAND, BY_ID, CAT, SUB, label, eraOf, itemsOf, valsOf, optLabel, gradeOf, availOf, endWord, yearsOf } from '../engine.js';
 import { TREND, GUIDES } from '../editorial.js';
-import { topbar, wishBtn, searchBtn, photoNote, creditList, allShots, abroad, gallery, mountGallery, rail, secHead, priceText, footer, oldPrice, looksOf, lookRow, WEAR, fold, materialName } from '../comp.js';
+import { topbar, wishBtn, searchBtn, photoNote, creditList, allShots, abroad, gallery, mountGallery, rail, secHead, priceText, footer, oldPrice, fold, materialName } from '../comp.js';
 import { gradePanel, priceShort } from '../grade.js';
 import { similar, cheaper } from '../similar.js';
 import { itemLinks, isOfficial, unread, noLink, AFF_TEXT } from '../links.js';
@@ -109,7 +109,7 @@ export default function product(ctx) {
   const same = itemsOf(p.b).filter((q) => q.id !== p.id && !q.end); // best first
   const av = avail(p);
   const found = /검색$/.test(p.pAt || ''); // the maker's price as a web search shows it: the date of that copy is not known
-  const priceLbl = p.np ? (spanText(p) || p.end ? esc(spanText(p)) : p.gp ? `참고 범위 약 ${priceShort(p.gp * 0.65)}–${priceShort(p.gp * 1.35)} 원` : '') : [p.fp ? `해외 정가 ${abroad(p)}` : '정가', p.pz && esc(p.pz), found && '검색 결과 기준', oldPrice(p) && `${p.pAt.replace(/ (확인|보도|검색)$/, '')} 기준`].filter(Boolean).join(' · ');
+  const priceLbl = p.np === 2 && !p.end ? ['브랜드가 가격을 공개하지 않는 제품이에요', esc(spanText(p))].filter(Boolean).join(' · ') : p.np ? (spanText(p) || p.end ? esc(spanText(p)) : p.gp ? `참고 범위 약 ${priceShort(p.gp * 0.65)}–${priceShort(p.gp * 1.35)} 원` : '') : [p.fp ? `해외 정가 ${abroad(p)}` : '정가', p.pz && esc(p.pz), found && '검색 결과 기준', oldPrice(p) && `${p.pAt.replace(/ (확인|보도|검색)$/, '')} 기준`].filter(Boolean).join(' · ');
   const tr = valsOf(p).tr.slice(0, 3);
   const hot = TREND.hot.filter((h) => h.pid === p.id);
   const sig = (b.sig || []).find((x) => x.s === p.s);
@@ -119,7 +119,7 @@ export default function product(ctx) {
   const less = cheaper(p);
   const cmp = `#/compare?ids=${[p, ...sim.filter((q) => q.s === p.s), ...sim].filter((q, i, a) => a.indexOf(q) === i).slice(0, 3).map((q) => q.id).join(',')}`;
   const g = GUIDES.types?.[p.s]; const gr = gradeOf(p);
-  const ed = p.ed; const looks = looksOf(p.s).slice(0, 2); const type = SUB.get(p.s)?.label || CAT.get(p.c).label;
+  const ed = p.ed; const type = SUB.get(p.s)?.label || CAT.get(p.c).label;
   const priceNote = p.pAt ? [ // one element a sentence, so that each can be translated by itself
     `${esc(p.pSrc || '')}${/[가-힣]$/.test(p.pSrc || '') && (p.pSrc.charCodeAt(p.pSrc.length - 1) - 44032) % 28 === 0 ? '예요' : '이에요'}.`, found ? '검색 결과에 실린 값이라 지금 가격과 다를 수 있어요.' : `${esc(p.pAt)}했어요.`,
     ...(p.fp ? [/공식/.test(p.pSrc || '') ? '한국 정가를 찾지 못해 브랜드의 해외 공식 사이트 가격을 적었어요.' : '한국 정가를 찾지 못해 해외에서 확인한 정가를 적었어요.', '원화는 그날 환율로 바꾼 값이고 세금과 배송비는 빠져 있어요.', '한국 매장 가격은 달라요.'] : []),
@@ -162,7 +162,6 @@ ${whereToBuy(p, b)}
 <div class="folds">
 ${fold('상품 정보', `${facts(p, b)}${p.gen ? '<p class="cnote">이 라인의 대표 모습이에요. 레퍼런스, 사이즈, 소재에 따라 세부와 가격이 달라요.</p>' : ''}`)}
 ${fold(`${type} 고를 때 볼 것`, `${sig ? `<p class="rp">${esc(sig.d)}</p>` : ''}${g?.look?.length ? `<ul class="ticks">${g.look.slice(0, 3).map((x) => `<li>${esc(x)}</li>`).join('')}</ul><p class="rp"><a class="link" href="#/type/${p.s}">${esc(type)} 더 알아보기</a></p>` : ''}`)}
-${looks.length ? fold(`${type} ${WEAR[p.c]?.[1] || '착용 모습'}`, lookRow(looks)) : ''}
 ${deepOf(p.b, p.c).length ? fold('깊이 알기', deepLines(deepOf(p.b, p.c))) : ''}
 ${fold('트렌드', `${hot.map((h) => `<a class="hotnote" href="${esc(h.src.url)}" data-ext><p>${esc(h.why)}</p><span class="src">${esc(h.src.pub)}${h.src.date ? ` · ${esc(String(h.src.date).replace(/-/g, '.'))}` : ''}</span></a>`).join('')}${tr.length ? `<div class="lines sm">${tr.map((x) => `<a href="#/trend/${x}">${esc(optLabel('tr', x))}</a>`).join('')}</div>` : ''}`, hot.length ? '화제의 제품' : '')}
 ${fold('모델 급', gradePanel(p), gr ? label('grade', gr.id) : '')}
@@ -171,7 +170,7 @@ ${fold('출처와 안내', `${p.c === 'drink' ? '<h3>술 안내</h3><p class="rp
 
 ${adBanner('item')}
 ${less.length > 2 ? `<section class="section flush"><div class="pad">${secHead('더 낮은 가격으로')}</div>${rail(less)}</section>` : ''}
-${sim.length ? `<section class="section flush"><div class="pad">${secHead('비슷한 상품', /^(clothing|bag|shoes|jewelry|acc)$/.test(p.c) ? { more: `#/looks?s=${p.s}`, moreLabel: '착장 보기' } : {})}</div>${rail(sim)}</section>` : ''}
+${sim.length ? `<section class="section flush"><div class="pad">${secHead('비슷한 상품')}</div>${rail(sim)}</section>` : ''}
 ${same.length ? `<section class="section flush"><div class="pad">${secHead(b.k, { more: `#/b/${b.id}` })}</div>${rail(same.slice(0, 10))}</section>` : ''}
 ${footer()}`;
 

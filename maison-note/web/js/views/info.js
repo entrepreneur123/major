@@ -4,7 +4,7 @@ import { esc } from '../ui.js';
 import { OFFICIAL, PRICE_NOTE, INDEX_NOTE, INDEX_HOW, PRODUCTS, BRANDS, TAX } from '../data.js';
 import { TREND } from '../editorial.js';
 import { brandsOf } from '../engine.js';
-import { PHOTOS, LOGOS, LOOKS } from '../media.js';
+import { PHOTOS, LOGOS } from '../media.js';
 import { openPopup, adBanner } from '../ads.js';
 import { AGE_HOW } from '../age.js';
 
@@ -12,7 +12,6 @@ const ext = (href, text) => (href ? `<a href="${esc(href)}" data-ext>${esc(text)
 function creditsBody() {
   const BR = new Map(BRANDS.map((b) => [b.id, b]));
   const photos = PRODUCTS.filter((p) => PHOTOS[p.id]).flatMap((p) => shots(p).map((c) => `<li><b>${esc(BR.get(p.b).n)} ${esc(p.k)}${c.v ? ` (${esc(c.v)})` : ''}</b>${c.t ? `“${esc(c.t)}” · ` : ''}${esc(c.a)} · ${ext(c.u, c.l)} · ${ext(c.s, c.met ? '메트로폴리탄 미술관 원본' : '위키미디어 공용 원본')} · ${esc(c.ch)}${sa(c)}</li>`)).join('');
-  const looks = LOOKS.map((c) => `<li><b>${esc(c.v)}</b>${c.a ? `${esc(c.a)} · ` : ''}${ext(c.u, c.l)} · ${ext(c.s, '원본')} · ${esc(c.ch)}</li>`).join('');
   const logos = BRANDS.filter((b) => LOGOS[b.id]).map((b) => `<li><b>${esc(b.n)}</b>${ext(LOGOS[b.id].s, '위키미디어 공용 원본')}${LOGOS[b.id].l ? ` · ${esc(LOGOS[b.id].l)}` : ''}</li>`).join('');
   return `
     ${OFFICIAL ? '<p>브랜드 공식 사이트에서 바로 불러오는 사진은 이 목록에 없어요. 상품 화면의 사진 위 버튼이 그 공식 페이지로 연결돼요. 아래는 앱 안에 담은 사진이에요.</p>' : ''}
@@ -21,7 +20,6 @@ function creditsBody() {
     <li>배경을 지우거나 잘라서 쓴 사진은 그 사실을 함께 적었어요. CC BY-SA 사진을 고친 이미지는 같은 CC BY-SA 조건으로 제공돼요.</li>
     <li>사진 속 브랜드의 상표권은 각 브랜드에 있어요. 메종 노트는 브랜드와 제휴 관계가 없어요.</li></ul>
     <h3>상품 사진 (${PRODUCTS.filter((p) => PHOTOS[p.id]).length})</h3><ul class="credits">${photos}</ul>
-    ${LOOKS.length ? `<h3>착용 사진 (${LOOKS.length})</h3><p>종류별로 입고 드는 모습을 보여 주는 사진이에요. 상업적으로 써도 되는 무료 사진이고, 특정 브랜드의 상품이 아니에요. 얼굴이 나오지 않게 잘라서 써요.</p><ul class="credits">${looks}</ul>` : ''}
     <h3>브랜드 로고 (${BRANDS.filter((b) => LOGOS[b.id]).length})</h3>
     <p>위키미디어 공용에 퍼블릭 도메인(단순한 글자·도형 로고라 저작권 보호 대상이 아님)이나 CC0로 올라온 파일이에요. 상표권은 각 브랜드에 있고, 브랜드를 알아보게 하는 용도로만 써요.</p><ul class="credits">${logos}</ul>
     <h3>메종 노트 워드마크</h3>
@@ -100,7 +98,7 @@ const pages = () => made ||= ({
     <ul><li>국내 정가(원화)를 먼저 적어요. 찾지 못하면 브랜드 해외 공식 사이트의 정가를 확인한 날 환율로 바꿔 '약 327만원'처럼 적고, 그 나라 돈으로 된 원래 가격을 옆에 적어요. 세금과 배송비는 빠져 있어요.</li>
     <li>'검색 결과 기준'이라고 적힌 가격은 공식 사이트 페이지를 소개한 검색 결과에서 읽은 값이에요. 지금 가격과 다를 수 있어요.</li>
     <li>할인가나 리셀가는 다루지 않아요.</li>
-    <li>확인한 가격에는 확인 날짜와 출처를 함께 적어요. 확인한 지 90일이 지나면 오래된 가격이라고 알려 드려요. 확인하지 못하면 '가격 미확인'이라고 적어요. 일부 상품에는 메종 노트가 어림한 넓은 참고 범위를 작게 덧붙이고, 순위나 가격 검색에는 쓰지 않아요.</li>
+    <li>확인한 가격에는 확인 날짜와 출처를 함께 적어요. 확인한 지 90일이 지나면 오래된 가격이라고 알려 드려요. 확인하지 못하면 '가격 미확인', 브랜드가 가격을 공개하지 않으면 '가격 문의'라고 적어요. 일부 상품에는 메종 노트가 어림한 넓은 참고 범위를 작게 덧붙이고, 순위나 가격 검색에는 쓰지 않아요.</li>
     <li>명품 정가는 1년에도 여러 번 바뀔 수 있어요. 구매 전에는 매장이나 공식 홈페이지에서 꼭 확인해 주세요.</li></ul>`],
   index: ['인덱스·테마 선정 기준', `
     <p>${esc(INDEX_NOTE)}</p>

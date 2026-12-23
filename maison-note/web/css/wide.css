@@ -12,7 +12,7 @@
 .sb-n a.on { color: var(--ink); font-weight: 600; }
 .sb-n a.on::after { content: ''; position: absolute; left: 0; right: 0; bottom: -10px; height: 2px; background: var(--ink); }
 .sb-r { display: flex; align-items: center; gap: 2px; margin-right: -10px; }
-@media (max-width: 1099px) { .sb { gap: 24px; } .sb-n { gap: 16px; } }
+@media (max-width: 1099px) { .sb { gap: 18px; } .sb-n { gap: 11px; } .sb-n a { font-size: 13.5px; } }
 .sb-r button { min-width: 40px; min-height: 44px; font-size: 13px; color: var(--ink-3); }
 .sb-n a:hover, .sb-r button:hover { color: var(--ink); }
 

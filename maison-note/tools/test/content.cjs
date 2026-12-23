@@ -15,7 +15,7 @@ const BASE = process.argv[2] || 'http://127.0.0.1:8765/web/index.html';
   return page.evaluate(async ([part, PARTS]) => {
     const at = (p) => new URL(p, location.href).href;
     const { D, E, K, jobs } = await (await import(at('../tools/test/jobs.mjs'))).default(at);
-    const seenQ = new Map(); const known = new Set(jobs.map((j) => j.h)); known.add('/shop'); known.add('/cat'); known.add('/looks');
+    const seenQ = new Map(); const known = new Set(jobs.map((j) => j.h)); known.add('/shop'); known.add('/cat'); known.add('/looks'); known.add('/new'); known.add('/best');
     const bad = []; const imgs = new Set(); let slow = ['', 0]; let total = 0;
     const say = (h, m) => { if (bad.length < 400) bad.push(`#${h}: ${m}`); };
     // Links (checked once, in the first part): every source host is a known shop, a known reading page or the brand's own site; each row has its own address.

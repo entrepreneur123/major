@@ -19,7 +19,7 @@
 | 필터 | {{filters}}개 기준 |
 | 가이드 글 | 종류별 {{types}} · 용어 {{terms}} · 처음이라면 {{firsts}} · 관리법 {{care}} |
 | 상품 사진 | {{pictured}}개 상품. 앱에 담은 자유 이용 사진 {{photos}}, 나머지는 브랜드 공식 페이지의 미리보기 이미지를 그 사이트에서 불러옴 |
-| 착장 | 사람이 입은 공식 사진 {{worn}}장(상품 {{wornitems}}개), 착장 탭에는 가장 나은 {{wornpage}}장. 종류별 분위기 사진(무료 공개) {{looks}}장은 따로 |
+| 착장 | 사람이 입은 공식 사진 {{worn}}장(상품 {{wornitems}}개), 착장 탭에는 가장 나은 {{wornpage}}장. |
 | 살 수 있는 곳 | 공식 온라인몰, 브랜드 {{shopbrands}}개는 실제로 파는 백화점·편집숍까지. 사이즈별 재고를 아는 상품 {{sized}}개 |
 | 브랜드 로고 | {{logos}}개 (나머지는 브랜드 이름을 분위기에 맞는 공개 글꼴 10종으로 표시) |
 | 확인한 가격 | {{checked}}개 (나머지는 "가격 미확인"으로 표시) |
@@ -112,7 +112,7 @@ tools/data/catalog.cjs 데이터 검사·생성: check [그룹] / build
 tools/data/catalog/    원본 데이터 (JSONL), guides.json, trends.json, drop*.json(검증에서 뺀 항목)
 tools/data/collect/    공식 사이트에서 사실만 모으고 다시 대조하는 도구
 tools/data/lang/       번역 원본 (한국어 TAB 번역), lang.cjs가 web/js/lang/*.js를 만듦
-tools/photos/          사진 출처 기록, 공식 미리보기 주소(official.json → official.cjs), 종류별 분위기 사진 기록(looks.json), 착장 탭에 쓸 사진(worn.json), 위키미디어 사진의 저작자(commons_remote.json), 고르지 않은 사진과 이유(reject.json), media.js 생성기
+tools/photos/          사진 출처 기록, 공식 미리보기 주소(official.json → official.cjs), 착장 탭에 쓸 사진(worn.json), 위키미디어 사진의 저작자(commons_remote.json), 고르지 않은 사진과 이유(reject.json), media.js 생성기
 tools/logos/           로고 수집·정리·압축 스크립트
 tools/test/            content.cjs, smoke.cjs, features.cjs, state.cjs, languages.cjs, regressions.cjs, imports.mjs, data.mjs, glyphs.py
 docs/                  원칙, 리서치, 시안 이미지
