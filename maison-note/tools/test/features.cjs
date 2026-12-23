@@ -14,6 +14,17 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   };
   const saved = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('mn.v1') || '{}'));
   const blocks = [
+    async () => { // people wearing the items; sizes, where to buy, price range, sources at the bottom
+      const p = await open('#/looks'); await p.waitForSelector('.lookg .card'); const n = await p.locator('.lookg .card').count(); ok(n >= 20, 'the page of looks shows pictures', String(n));
+      await p.click('.tchips [data-k="bag"]'); await sleep(300); await p.click('.tchips [data-g="W"]'); await sleep(300); ok(/k=bag/.test(p.url()) && /g=W/.test(p.url()), 'looks: kind and gender stand in the address', p.url());
+      ok(await p.evaluate(async () => { const { PROD } = await import(new URL('js/engine.js', location.href)); return [...document.querySelectorAll('.lookg .card > a')].every((a) => PROD.get(a.getAttribute('href').slice(4)).c === 'bag'); }), 'looks: only bags after choosing bags');
+      await p.locator('.lookg .card > a').first().click(); await p.waitForSelector('.pdp'); ok(await p.locator('.buy .shl a[data-ext]').count() >= 2, 'the item says where to buy it');
+      const pick = await p.evaluate(async () => { const D = await import(new URL('js/data.js', location.href)); const B = await import(new URL('js/buy.js', location.href)); await D.loadItems(D.PRODUCTS.slice(4000, 9000).map((x) => x.id));
+        return { st: D.PRODUCTS.find((x) => x.st?.some((y) => y[0] === '!') && x.st.some((y) => y[0] !== '!')).id, np: D.PRODUCTS.find((x) => x.np && !x.end && B.priceSpan(x)).id }; });
+      await p.goto(`${BASE}#/p/${pick.st}`); await p.waitForSelector('.szs'); ok(await p.locator('.szs .no s').count() >= 1 && /재고 있음/.test(await p.locator('.pdp-head').innerText()), 'sizes: those sold out are struck through', pick.st);
+      await p.goto(`${BASE}#/p/${pick.np}`); await p.waitForFunction(() => /이 브랜드/.test(document.querySelector('.pdp-price')?.innerText || ''), null, { timeout: 6000 }).catch(() => {}); ok(/이 브랜드 .+ 정가 .+–.+원/.test(await p.locator('.pdp-price').innerText()), 'without a checked price: the range of the same kind from this brand', pick.np);
+      await p.goto(`${BASE}#/trend?v=hot`); await sleep(400); ok(await p.locator('.srcs').count() === 1 && !(await p.locator('.srcs').isVisible()), 'sources stand in a closed row'); await p.click('.fold summary'); ok(await p.locator('.srcs a').first().isVisible(), 'and open with a tap');
+    },
     async () => { // votes
       const p = await open('#/talk/q-first-bag');
       await p.click('[data-vote][data-i="1"]'); ok((await saved(p)).votes['q-first-bag'] === 1, 'a vote is stored');
@@ -53,7 +64,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await sleep(200); const f = await p.locator('.foot').boundingBox(); ok(f.y + f.height <= bar.y + 1, 'the last line is not under the bar', `${f.y + f.height} ${bar.y}`);
     },
     async () => { // home tabs and price map
-      const p = await open('#/'); ok((await p.locator('.hnav a').allInnerTexts()).join() === '추천,트렌드,가격,아카이브,테마', 'five home tabs');
+      const p = await open('#/'); ok((await p.locator('.hnav a').allInnerTexts()).join() === '추천,착장,트렌드,가격,아카이브,테마', 'six home tabs');
       for (const [t, h] of [['trend', '#/trend'], ['price', '#/price'], ['themes', '#/themes'], ['home', '#/']]) { await p.click(`.hnav [data-tab="${t}"]`); await sleep(300); ok(p.url().endsWith(h) && await p.locator(`.hnav [data-tab="${t}"].on`).count() === 1 && await p.locator('.tab[data-tab="home"].on').count() === 1, `tab ${t}`); }
       await p.goto(`${BASE}#/price`); await sleep(400);
       const r = await p.evaluate(async () => { const E = await import(new URL('js/engine.js', location.href)); const m = E.priceMap('c', 'bag'); const x = m.find((y) => y.b.id === 'hermes'); const l = E.itemsOf('hermes').filter((q) => q.c === 'bag' && !q.np).map((q) => q.p); return { a: [x.lo, x.hi], b: [Math.min(...l), Math.max(...l)], n: m.length }; });

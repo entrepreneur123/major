@@ -2,7 +2,7 @@
 // There is no server yet: posts, replies and votes stay on this device and every screen that shows them says so.
 import { PROD, BRAND, search } from '../engine.js';
 import { TREND } from '../editorial.js';
-import { topbar, searchBtn, secHead, footer, pImg, priceText } from '../comp.js';
+import { topbar, searchBtn, secHead, footer, pImg, priceText, srcFold } from '../comp.js';
 import { BOARDS, TOPICS, SAMPLES } from '../talkdata.js';
 import { blocked, badNick } from '../rules.js';
 import { adBanner } from '../ads.js';
@@ -60,7 +60,7 @@ export default function talk(ctx) {
 
   const body = () => {
     if (v === 'vote') return `<div class="tqs">${TOPICS.map((t) => topicCard(t)).join('')}</div>`;
-    if (v === 'press') return `<p class="rp pad">언론과 리포트가 이 상품을 두고 한 말이에요. 출처와 날짜를 함께 적었어요.</p><div class="hots pad">${TREND.hot.map(hotRow).join('')}</div>`;
+    if (v === 'press') return `<p class="rp pad">언론과 리포트가 이 상품을 두고 한 말이에요.</p><div class="hots pad">${TREND.hot.map(hotRow).join('')}</div>${srcFold(TREND.hot.map((h) => h.src))}`;
     if (v === 'post') return `<div class="chips tchips" role="group" aria-label="게시판">${[['', '전체'], ...BOARDS].map(([id, l]) => `<button class="chip ${board === id ? 'on' : ''}" data-b="${id}" aria-pressed="${board === id}">${esc(l)}</button>`).join('')}</div>${list(posts().filter((x) => !board || x.board === board))}`;
     const t = today();
     return `<section class="tday"><p class="meta pad">오늘의 투표</p>${topicCard(t, 'h2')}</section>

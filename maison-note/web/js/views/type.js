@@ -1,6 +1,6 @@
 // One garment/product type: what it is, which brands are known for it, what it costs, how to choose.
-import { PRODUCTS, TAX, hasPhoto } from '../data.js';
-import { SUB, CAT, FAME, itemsOf, sigItem, sortProducts, bandOf, showcase } from '../engine.js';
+import { TAX, hasPhoto } from '../data.js';
+import { SUB, CAT, FAME, itemsOf, itemsOfType, sigItem, sortProducts, bandOf, showcase } from '../engine.js';
 import { GUIDES, TREND } from '../editorial.js';
 import { topbar, searchBtn, secHead, grid, rail, footer, empty, bMark, pImg, looksOf, lookRow, WEAR, fold } from '../comp.js';
 import { ladder, ro } from '../grade.js';
@@ -31,7 +31,7 @@ export default function type(ctx) {
   const s = SUB.get(ctx.params[0]);
   if (!s) return notFound(ctx);
   const cat = CAT.get(s.cat);
-  const items = sortProducts(PRODUCTS.filter((p) => p.s === s.id), 'editor');
+  const items = sortProducts(itemsOfType(s.id), 'editor');
   const g = GUIDES.types?.[s.id];
   const fame = (FAME.get(s.id) || []).slice().sort((x, y) => itemsOf(y.b.id, s.id).length - itemsOf(x.b.id, s.id).length || (y.b.y || 0) - (x.b.y || 0));
   const base = `#/shop?c=${cat.id}&s=${s.id}`;

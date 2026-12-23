@@ -2,13 +2,12 @@
 // Nothing here is our own popularity claim: hot items, reports and news all cite their source.
 import { TREND } from '../editorial.js';
 import { PROD, BRAND, SUB, filterFrom, sortProducts, showcase, label, serializeFilter, inTrend, OWN } from '../engine.js';
-import { topbar, searchBtn, secHead, gridTop, footer, empty, bMark, pImg, heroPicks, logoTile, homeNav, cover } from '../comp.js';
+import { topbar, searchBtn, secHead, gridTop, footer, empty, bMark, pImg, heroPicks, logoTile, homeNav, cover, srcFold } from '../comp.js';
 import { hasPhoto, TAX } from '../data.js';
 import { esc, haptic, keepFocus } from '../ui.js';
 import notFound from './notfound.js';
 
 const dot = (d) => String(d || '').replace(/-/g, '.');
-export const srcLine = (s) => `<span class="src">${esc(s.pub)}${s.date ? ` · ${esc(dot(s.date))}` : ''}</span>`;
 const KINDS = { bag: '가방', clothing: '의류', shoes: '신발', jewelry: '주얼리', watch: '시계', acc: '액세서리', beauty: '향수·뷰티', color: '컬러', material: '소재', pattern: '패턴', mood: '무드', styling: '스타일링' };
 export const trendItems = (t, list) => {
   const named = new Set(t.ids || []);
@@ -18,10 +17,10 @@ export const trendItems = (t, list) => {
 /** One reported hot item: linked to the catalogue entry when we have it. */
 export function hotRow(h) {
   const b = BRAND.get(h.b); const p = h.pid && PROD.get(h.pid);
-  const inner = `${p ? pImg(p, 'th', { sizes: '84px', tile: 'thumb' }) : logoTile(b, 'th')}<div class="hx"><div class="b">${esc(b.k)}</div><b>${esc(h.k)}</b><p>${esc(h.why)}</p>${srcLine(h.src)}</div>`;
+  const inner = `${p ? pImg(p, 'th', { sizes: '84px', tile: 'thumb' }) : logoTile(b, 'th')}<div class="hx"><div class="b">${esc(b.k)}</div><b>${esc(h.k)}</b><p>${esc(h.why)}</p></div>`;
   return p ? `<a class="hot" href="#/p/${p.id}">${inner}</a>` : `<a class="hot" href="#/b/${b.id}${h.c ? `?c=${h.c}` : ''}">${inner}</a>`;
 }
-export const newsRow = (n, logo = true) => { const b = logo && n.b && BRAND.get(n.b); return `<a href="${esc(n.src.url)}" data-ext>${b ? `<div class="b">${esc(b.k)}</div>` : ''}<b>${esc(n.t)}</b><p>${esc(n.d)}</p><span class="src">${esc(dot(n.date))} · ${esc(n.src.pub)}</span></a>`; };
+export const newsRow = (n, logo = true) => { const b = logo && n.b && BRAND.get(n.b); return `<a href="${esc(n.src.url)}" data-ext>${b ? `<div class="b">${esc(b.k)}</div>` : ''}<b>${esc(n.t)}</b><p>${esc(n.d)}</p><span class="src">${esc(dot(n.date))}</span></a>`; };
 
 const TABS = [['trend', '트렌드'], ['hot', '화제의 제품'], ['news', '브랜드 소식'], ['korea', '국내 보도'], ['report', '리포트']];
 
@@ -33,12 +32,12 @@ export function trends(ctx) {
       const cats = TAX.cat.filter((c) => TREND.hot.some((h) => h.c === c.id));
       if (k && !cats.some((c) => c.id === k)) k = '';
       const list = TREND.hot.filter((h) => !k || h.c === k);
-      return `<div class="chips tchips">${[['', '전체'], ...cats.map((c) => [c.id, c.label])].map(([id, l]) => `<button class="chip ${k === id ? 'on' : ''}" data-k="${id}" aria-pressed="${k === id}">${esc(l)}</button>`).join('')}</div><div class="hots pad">${list.map(hotRow).join('')}</div>`;
+      return `<div class="chips tchips">${[['', '전체'], ...cats.map((c) => [c.id, c.label])].map(([id, l]) => `<button class="chip ${k === id ? 'on' : ''}" data-k="${id}" aria-pressed="${k === id}">${esc(l)}</button>`).join('')}</div><div class="hots pad">${list.map(hotRow).join('')}</div>${srcFold(list.map((h) => h.src))}`;
     }
-    if (v === 'news') return `<div class="news pad">${TREND.news.map((n) => newsRow(n)).join('')}</div>`;
-    if (v === 'korea') return `<div class="news pad">${TREND.korea.map((x) => `<a href="${esc(x.src.url)}" data-ext><b>${esc(x.k)}</b><p>${esc(x.d)}</p>${srcLine(x.src)}</a>`).join('')}</div>`;
+    if (v === 'news') return `<div class="news pad">${TREND.news.map((n) => newsRow(n)).join('')}</div>${srcFold(TREND.news.map((n) => ({ ...n.src, date: n.date })))}`;
+    if (v === 'korea') return `<div class="news pad">${TREND.korea.map((x) => `<a href="${esc(x.src.url)}" data-ext><b>${esc(x.k)}</b><p>${esc(x.d)}</p></a>`).join('')}</div>${srcFold(TREND.korea.map((x) => x.src))}`;
     if (v === 'report') {
-      return TREND.reports.map((r) => `<section class="section">${secHead(r.k, { sub: `${r.src.pub} · ${dot(r.date)}` })}${r.d ? `<p class="rp">${esc(r.d)}</p>` : ''}${r.list?.length ? `<ol class="rank">${r.list.map((x) => `<li><span>${esc(x.rank)}</span>${esc(x.t)}</li>`).join('')}</ol>` : ''}<p class="rp"><a class="link" href="${esc(r.src.url)}" data-ext>원문 보기</a></p></section>`).join('');
+      return TREND.reports.map((r) => `<section class="section">${secHead(r.k, { sub: dot(r.date) })}${r.d ? `<p class="rp">${esc(r.d)}</p>` : ''}${r.list?.length ? `<ol class="rank">${r.list.map((x) => `<li><span>${esc(x.rank)}</span>${esc(x.t)}</li>`).join('')}</ol>` : ''}</section>`).join('') + srcFold(TREND.reports.map((r) => ({ ...r.src, date: r.date })));
     }
     const kinds = [...new Set(TREND.trends.map((t) => t.kind))].filter((x) => KINDS[x]);
     if (k && !kinds.includes(k)) k = '';
@@ -80,8 +79,8 @@ ${t.how?.length ? `<section class="section">${secHead('이렇게 입고 들어�
 ${brands.length ? `<section class="section">${secHead('기사에 나온 브랜드')}<div class="wall">${brands.map((b) => `<a href="#/b/${b.id}" aria-label="${esc(b.n)}">${bMark(b, 'wall')}</a>`).join('')}</div></section>` : ''}
 ${t.m?.length || t.a?.length || t.f?.s?.length ? `<section class="section">${secHead('이어서 보기')}<div class="chips wrap">${(t.f?.s || []).filter((x) => SUB.has(x)).map((x) => `<a class="chip" href="#/type/${x}">${esc(SUB.get(x).label)}</a>`).join('')}${(t.m || []).map((x) => `<a class="chip" href="#/g/mood/${x}">${esc(label('mood', x))}</a>`).join('')}${(t.a || []).map((x) => `<a class="chip" href="#/g/age/${x}">${esc(label('age', x))}</a>`).join('')}</div></section>` : ''}
 <section class="section flush">${items.length ? `<div class="pad">${secHead('상품', { more: link, moreLabel: '필터·정렬' })}</div>${gridTop(items, link)}` : empty('아직 이 트렌드에 맞는 상품이 없어요.')}</section>
-<section class="section">${secHead('출처')}<div class="news">${t.src.map((s) => `<a href="${esc(s.url)}" data-ext><b>${esc(s.t)}</b>${srcLine(s)}</a>`).join('')}</div></section>
 ${more.length ? `<section class="section">${secHead('비슷한 트렌드')}<div class="tlist">${more.map((x) => `<a class="trow" href="#/trend/${x.id}"><div class="k">${esc(x.k)}</div></a>`).join('')}</div></section>` : ''}
+${srcFold(t.src.map((x) => ({ url: x.url, pub: [x.pub, x.t].filter(Boolean).join(' · '), date: x.date })))}
 ${footer()}`;
   return { html, title: t.k };
 }

@@ -1,7 +1,7 @@
 // Product page. On top what people come for: the picture (and the way to the brand's own ones), name, price, colours,
 // the note and the main facts. Then what reviewers and buyers say. Where things come from waits in the last closed row.
-import { PRODUCTS, TAX, CHECKED, VOICES, hasPhoto } from '../data.js';
-import { PROD, BRAND, BY_ID, CAT, SUB, label, eraOf, editorScore, valsOf, optLabel, gradeOf, availOf, endWord, yearsOf } from '../engine.js';
+import { TAX, CHECKED, VOICES, hasPhoto } from '../data.js';
+import { PROD, BRAND, BY_ID, CAT, SUB, label, eraOf, itemsOf, valsOf, optLabel, gradeOf, availOf, endWord, yearsOf } from '../engine.js';
 import { TREND, GUIDES } from '../editorial.js';
 import { topbar, wishBtn, searchBtn, photoNote, creditList, allShots, abroad, gallery, mountGallery, rail, secHead, priceText, footer, oldPrice, looksOf, lookRow, WEAR, fold, materialName } from '../comp.js';
 import { gradePanel, priceShort } from '../grade.js';
@@ -15,6 +15,7 @@ import { deepOf, deepLines } from './deep.js';
 import { esc, share } from '../ui.js';
 import { icon } from '../icons.js';
 import { AGED, ageRange } from '../age.js';
+import { whereToBuy, sizeRow, spanText } from '../buy.js';
 import notFound from './notfound.js';
 
 const guideLink = (kind, v, text) => `<a href="#/g/${kind}/${v}">${esc(text)}</a>`;
@@ -87,44 +88,47 @@ const SAY = {
   made: '더는 만들지 않는 모델이라 매장에서 새 제품을 살 수 없어요. 같은 이름의 새 모델이 있다면 사양과 가격이 달라요.',
   sold: '지난 시기에 팔았고 지금은 팔지 않는 제품이라 매장에서 새 제품을 살 수 없어요. 같은 이름의 새 모델이 있다면 사양과 가격이 달라요.',
   out: '확인한 날 브랜드 공식 사이트에서 품절로 나왔어요. 다시 들어올 수도 있으니 매장에 재고를 물어보세요.',
-  on: '확인한 날 브랜드 공식 사이트에 정가와 함께 올라 있었어요. 온라인 재고와 매장 재고는 따로 확인하지 않았어요.',
+  on: '확인한 날 브랜드 공식 사이트에 정가와 함께 올라 있었어요. 매장 재고는 따로 확인하지 않았어요.',
+  size: '사이즈별 재고는 확인한 날 브랜드 공식 온라인몰에 나온 그대로예요. 지금은 다를 수 있어요.',
   unk: '지금도 파는지 공식 사이트에서 확인하지 못했어요. 매장이나 공식 홈페이지에 물어보세요.',
   lim: '한정판은 준비한 수량이 끝나면 다시 나오지 않는 경우가 많아요.',
 };
 function avail(p) {
   const state = availOf(p); const y = yearsOf(p); const end = endWord(p);
   const word = state === 'end' ? `${end}${y ? ` · ${y}` : ''}` : state === 'out' ? '공식 사이트 품절' : state === 'on' ? '공식 사이트에 있음' : '';
-  const lines = [state === 'end' ? SAY[end === '단종' ? 'made' : 'sold'] : SAY[state], p.lim && state !== 'end' ? SAY.lim : ''].filter(Boolean);
+  const lines = [state === 'end' ? SAY[end === '단종' ? 'made' : 'sold'] : SAY[state], p.st ? SAY.size : '', p.lim && state !== 'end' ? SAY.lim : ''].filter(Boolean);
   return { state, lines, words: [p.lim ? `한정판${p.lim === '한정판' ? '' : ` ${p.lim}`}` : '', word].filter(Boolean) };
 }
 
+product.needs = ({ params }) => [params[0]]; // the facts and all pictures of the item (data.js, loadItems)
 export default function product(ctx) {
   const p = PROD.get(ctx.params[0]);
   if (!p) return notFound(ctx);
   const b = BRAND.get(p.b);
   const sim = similar(p);
-  const same = PRODUCTS.filter((q) => q.b === p.b && q.id !== p.id && !q.end).sort((x, y) => editorScore(y) - editorScore(x));
+  const same = itemsOf(p.b).filter((q) => q.id !== p.id && !q.end); // best first
   const av = avail(p);
-  const priceLbl = p.np ? (p.gp ? `참고 범위 약 ${priceShort(p.gp * 0.65)}–${priceShort(p.gp * 1.35)} 원` : '') : [p.fp ? `해외 정가 ${abroad(p)}` : '정가', p.pz && esc(p.pz), oldPrice(p) && `${p.pAt.replace(/ (확인|보도)$/, '')} 기준`].filter(Boolean).join(' · ');
+  const found = /검색$/.test(p.pAt || ''); // the maker's price as a web search shows it: the date of that copy is not known
+  const priceLbl = p.np ? (spanText(p) || p.end ? esc(spanText(p)) : p.gp ? `참고 범위 약 ${priceShort(p.gp * 0.65)}–${priceShort(p.gp * 1.35)} 원` : '') : [p.fp ? `해외 정가 ${abroad(p)}` : '정가', p.pz && esc(p.pz), found && '검색 결과 기준', oldPrice(p) && `${p.pAt.replace(/ (확인|보도|검색)$/, '')} 기준`].filter(Boolean).join(' · ');
   const tr = valsOf(p).tr.slice(0, 3);
   const hot = TREND.hot.filter((h) => h.pid === p.id);
   const sig = (b.sig || []).find((x) => x.s === p.s);
   const official = p.src && isOfficial(p.src, b);
   const seeUrl = official ? p.src : b.web;
-  const links = itemLinks(p, b); const shops = links.filter((x) => x.kind === 'shop');
+  const links = itemLinks(p, b);
   const less = cheaper(p);
   const cmp = `#/compare?ids=${[p, ...sim.filter((q) => q.s === p.s), ...sim].filter((q, i, a) => a.indexOf(q) === i).slice(0, 3).map((q) => q.id).join(',')}`;
   const g = GUIDES.types?.[p.s]; const gr = gradeOf(p);
   const ed = p.ed; const looks = looksOf(p.s).slice(0, 2); const type = SUB.get(p.s)?.label || CAT.get(p.c).label;
   const priceNote = p.pAt ? [ // one element a sentence, so that each can be translated by itself
-    `${esc(p.pSrc || '')}${/[가-힣]$/.test(p.pSrc || '') && (p.pSrc.charCodeAt(p.pSrc.length - 1) - 44032) % 28 === 0 ? '예요' : '이에요'}.`, `${esc(p.pAt)}했어요.`,
+    `${esc(p.pSrc || '')}${/[가-힣]$/.test(p.pSrc || '') && (p.pSrc.charCodeAt(p.pSrc.length - 1) - 44032) % 28 === 0 ? '예요' : '이에요'}.`, found ? '검색 결과에 실린 값이라 지금 가격과 다를 수 있어요.' : `${esc(p.pAt)}했어요.`,
     ...(p.fp ? [/공식/.test(p.pSrc || '') ? '한국 정가를 찾지 못해 브랜드의 해외 공식 사이트 가격을 적었어요.' : '한국 정가를 찾지 못해 해외에서 확인한 정가를 적었어요.', '원화는 그날 환율로 바꾼 값이고 세금과 배송비는 빠져 있어요.', '한국 매장 가격은 달라요.'] : []),
     ...(oldPrice(p) ? ['확인한 지 90일이 넘어 지금은 다를 수 있어요.'] : []), '정가는 자주 바뀌니 사기 전에 매장에서 확인해 주세요.'].map((x) => `<span>${x}</span>`).join(' ')
     : p.end ? '지금 파는 제품이 아니라 정가를 적지 않았어요. 나왔을 때의 가격을 아는 제품은 상품 정보에 적었어요.'
-      : p.gp ? '<span>정가를 확인하지 못했어요.</span> <span>참고 범위는 메종 노트가 어림한 값이라 실제와 다를 수 있어요.</span>' : '국내외 정가를 모두 찾지 못해 숫자를 적지 않았어요. 매장이나 공식 홈페이지에 문의해 주세요.';
+      : p.gp ? `<span>정가를 확인하지 못했어요.</span> <span>${spanText(p) ? '가격 아래 범위는 이 브랜드가 파는 같은 종류 상품의 확인한 정가예요.' : '참고 범위는 메종 노트가 어림한 값이라 실제와 다를 수 있어요.'}</span>` : '국내외 정가를 모두 찾지 못해 숫자를 적지 않았어요. 매장이나 공식 홈페이지에 문의해 주세요.';
   // The brand's own pictures belong to the brand: shown from its site (OFFICIAL in data.js) or one tap away there.
   const look = links.find((x) => x.kind === 'official') || links.find((x) => x.kind === 'find') || links.find((x) => x.kind === 'home');
-  const fromBrand = allShots(p).some((x) => !x.k);
+  const fromBrand = allShots(p).some((x) => !x.k && !x.free);
   const over = look && !p.end ? `<a class="offpic" href="${esc(look.url)}" data-ext>${fromBrand ? '공식 사이트에서 보기' : '공식 사진 보기'}${icon('ext')}</a>` : '';
 
   const html = `
@@ -140,6 +144,7 @@ ${gallery(p, over)}
   ${p.end && !p.pAt ? '' : `<div class="pdp-price"><span class="v">${esc(priceText(p))}</span>${priceLbl ? `<span class="lbl">${priceLbl}</span>` : ''}</div>`}
   ${av.words.length ? `<p class="avl ${av.state}">${av.words.map((x) => `<span>${esc(x)}</span>`).join('')}</p>` : ''}
   ${colours(p)}
+  ${sizeRow(p)}
 </div>
 
 ${keyFacts(p, b)}
@@ -149,7 +154,7 @@ ${ed.note ? `<section class="editor" aria-label="${p.fx ? '한 줄 정보' : '�
   ${ed.tip ? `<p class="tip">${esc(ed.tip)}</p>` : ''}
 </section>` : ''}
 <div class="pbar">${wishBtn(p, 'icon-btn')}<a class="btn ghost" href="${cmp}">비교</a><button class="btn ghost" data-ask>물어보기</button>${seeUrl ? `<a class="btn primary" href="${esc(/^https:\/\/[^/]+$/.test(seeUrl) ? `${seeUrl}/` : seeUrl)}" data-ext>${official ? '공식 사이트' : '공식 홈페이지'}</a>` : ''}</div>
-${shops.length ? `<div class="lnk shops">${shops.map(linkRow).join('')}</div>` : ''}
+${whereToBuy(p, b)}
 </div></div>
 
 <section class="section" id="reviews" data-reviews>${reviewsHTML(p)}</section>
@@ -166,7 +171,7 @@ ${fold('출처와 안내', `${p.c === 'drink' ? '<h3>술 안내</h3><p class="rp
 
 ${adBanner('item')}
 ${less.length > 2 ? `<section class="section flush"><div class="pad">${secHead('더 낮은 가격으로')}</div>${rail(less)}</section>` : ''}
-${sim.length ? `<section class="section flush"><div class="pad">${secHead('비슷한 상품')}</div>${rail(sim)}</section>` : ''}
+${sim.length ? `<section class="section flush"><div class="pad">${secHead('비슷한 상품', /^(clothing|bag|shoes|jewelry|acc)$/.test(p.c) ? { more: `#/looks?s=${p.s}`, moreLabel: '착장 보기' } : {})}</div>${rail(sim)}</section>` : ''}
 ${same.length ? `<section class="section flush"><div class="pad">${secHead(b.k, { more: `#/b/${b.id}` })}</div>${rail(same.slice(0, 10))}</section>` : ''}
 ${footer()}`;
 

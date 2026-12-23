@@ -1,8 +1,8 @@
 // Category browser: every classification on one screen. The left rail picks what to browse by
 // (product categories, then age, mood, occasion, price ...), the right pane lists its options
 // with the number of items. State lives in ?v=.
-import { TAX, THEMES, PRODUCTS } from '../data.js';
-import { CAT, SUB_COUNT, FAME, facets, emptyFilter, filterFrom, shopLink, BRAND, filterProducts, sortProducts } from '../engine.js';
+import { TAX, THEMES } from '../data.js';
+import { CAT, SUB_COUNT, FAME, facets, emptyFilter, filterFrom, shopLink, BRAND, filterProducts, showcase, itemsOfType } from '../engine.js';
 import { TREND } from '../editorial.js';
 import { topbar, searchBtn, bMark, pImg, heroPicks } from '../comp.js';
 import { ro } from '../grade.js';
@@ -20,13 +20,11 @@ const row = (href, text, count) => `<a class="crow" href="${href}"><span class="
 const swatch = (o) => `<i class="swd" style="${o.hex === 'multi' ? 'background:conic-gradient(#A3262A,#C9A764,#41594A,#2F3D56,#E3C1B9,#A3262A)' : `background:${o.hex}`}"></i>`;
 /** One item stands for each kind: its best known one with a picture. */
 const FACE = new Map();
-const faceOf = (sid) => { if (!FACE.has(sid)) FACE.set(sid, heroPicks(sortProducts(PRODUCTS.filter((p) => p.s === sid && !p.end), 'editor').slice(0, 6), 1)[0]); return FACE.get(sid); };
+const faceOf = (sid) => { if (!FACE.has(sid)) FACE.set(sid, heroPicks(showcase(itemsOfType(sid), 6, { perBrand: 6, photo: 15 }), 1)[0]); return FACE.get(sid); };
 const tiles = (subs) => `<div class="ctiles">${subs.map((s) => { const p = faceOf(s.id); return `<a href="#/type/${s.id}">${p ? pImg(p, '', { sizes: '90px', tile: 'thumb' }) : '<span class="pl"></span>'}<span>${esc(s.label)}</span></a>`; }).join('')}</div>`;
 const block = (title, body) => `<section class="cblock">${title ? `<h3>${esc(title)}</h3>` : ''}${body}</section>`;
 
 function pane(v) {
-  const all = facets(emptyFilter());
-  const C = all.counts;
   const cat = CAT.get(v);
   if (cat) {
     const f = facets(filterFrom({ c: [v] }));
@@ -40,6 +38,7 @@ function pane(v) {
       ${top.length ? block(`${cat.label}${ro(cat.label)} 알려진 브랜드`, `<div class="wall sm">${top.map((x) => `<a href="#/b/${x.b.id}" aria-label="${esc(x.b.n)}">${bMark(x.b, 'wall')}</a>`).join('')}</div>`) : ''}
       ${block('예산', TAX.price.filter((p) => n(f.counts.pr, p.id)).map((p) => row(`#/shop?c=${v}&pr=${p.id}`, p.label, n(f.counts.pr, p.id))).join(''))}`;
   }
+  const C = facets(emptyFilter()).counts; // over everything: only the other panes need it
   switch (v) {
     case 'age': return block('', TAX.age.map((a) => row(`#/g/age/${a.id}`, a.label, n(C.a, a.id))).join(''));
     case 'mood': return block('', TAX.mood.filter((m) => n(C.m, m.id)).map((m) => row(`#/g/mood/${m.id}`, m.label, n(C.m, m.id))).join(''));

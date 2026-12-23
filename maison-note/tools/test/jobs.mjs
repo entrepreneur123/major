@@ -2,15 +2,16 @@
 export default async function build(at) {
     const load = async (p) => import(at(`js/${p}.js`));
     const [D, E, ED, S] = await Promise.all(['data', 'engine', 'editorial', 'store'].map(load));
-    await D.loadDetails();
+    await D.loadDetails(); await D.loadItems(D.PRODUCTS.map((p) => p.id)); // every item page is looked at
     const V = {};
-    for (const n of ['home', 'category', 'type', 'guide', 'shop', 'product', 'brands', 'brand', 'brandstory', 'theme', 'index', 'search', 'wish', 'my', 'info', 'known', 'compare', 'price', 'archive']) V[n] = (await load(`views/${n}`)).default;
+    for (const n of ['home', 'category', 'type', 'guide', 'shop', 'product', 'brands', 'brand', 'brandstory', 'theme', 'index', 'search', 'wish', 'my', 'info', 'known', 'compare', 'price', 'archive', 'looks']) V[n] = (await load(`views/${n}`)).default;
     const [K, SIM] = await Promise.all(['links', 'similar'].map(load)); const T = await load('views/trend'); const L = await load('views/lists'); const C = await load('views/talk'); const Q = await load('talkdata'); const DP = await load('views/deep'); const { DEEP } = await load('deep');
+    await V.looks.load();
     const ids = (a) => a.map((x) => x.id);
     const KIND = { age: 'age', mood: 'mood', occasion: 'occasion', pattern: 'pattern', material: 'material' };
     const jobs = [];
     const add = (h, fn, params = [], qs = '') => jobs.push({ h, fn, params, qs });
-    add('/', V.home); add('/trend', T.trends); add('/themes', L.themes); add('/terms', L.terms); add('/brands', V.brands); add('/brands', V.brands, [], 'w=1'); add('/index', V.index); add('/wish', V.wish); add('/my', V.my); add('/search', V.search);
+    add('/', V.home); add('/trend', T.trends); add('/themes', L.themes); add('/terms', L.terms); add('/brands', V.brands); add('/brands', V.brands, [], 'w=1'); add('/index', V.index); add('/wish', V.wish); add('/looks', V.looks); for (const k of ['outer', 'top', 'bottom', 'dress', 'bag', 'shoes', 'jewelry', 'acc']) add('/looks', V.looks, [], `g=W&k=${k}`); add('/my', V.my); add('/search', V.search);
     for (const v of ['hot', 'news', 'korea', 'report']) add('/trend', T.trends, [], `v=${v}`);
     for (const v of [...ids(D.TAX.cat), 'age', 'mood', 'occasion', 'price', 'trend', 'theme', 'color', 'material', 'pattern', 'logo', 'decade', 'house']) add('/cat', V.category, [], `v=${v}`);
     for (const c of D.TAX.cat) { add('/shop', V.shop, [], `c=${c.id}`); for (const s of c.subs) add(`/type/${s.id}`, V.type, [s.id]); }

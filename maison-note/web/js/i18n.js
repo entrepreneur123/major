@@ -2,7 +2,7 @@
 // as it enters the page, before it is painted: first in the dictionary (lang/<code>.js), then by the rules below for
 // text with numbers or names in it. Longer editorial text without a translation is hidden (class ko-only) and can be
 // shown in Korean on request. What people write (translate="no") is never touched.
-import { BRANDS, PRODUCTS, TAX } from './data.js';
+import { BRANDS, PRODUCTS, TAX, onGrow } from './data.js';
 import * as store from './store.js';
 import { setQueryMap } from './engine.js';
 import { finder } from './lang/rules.js';
@@ -101,11 +101,14 @@ export async function start() {
   if (LANG === 'ko') return;
   const m = await import(`./lang/${LANG}.js`);
   dict = new Map(Object.entries(m.default));
-  for (const p of PRODUCTS) if (!dict.has(p.k)) dict.set(p.k, dict.get(p.n) || p.n); // items and brands go by their own names
   const names = new Map(BRANDS.map((b) => [b.id, b.n]));
   for (const b of BRANDS) { dict.set(b.k, b.n); dict.set(`${b.k} ${b.n}`, b.n); }
-  for (const p of PRODUCTS) dict.set(`${names.get(p.b)} ${p.k}`, `${names.get(p.b)} ${dict.get(p.k)}`);
-  find = finder(dict, LANG, helpers);
+  const addItems = (list) => { // items and brands go by their own names
+    for (const p of list) if (!dict.has(p.k)) dict.set(p.k, dict.get(p.n) || p.n);
+    for (const p of list) dict.set(`${names.get(p.b)} ${p.k}`, `${names.get(p.b)} ${dict.get(p.k)}`);
+  };
+  addItems(PRODUCTS); find = finder(dict, LANG, helpers);
+  onGrow((list) => { addItems(list); find = finder(dict, LANG, helpers); }); // a name looked for before its item arrived was kept as unknown
   const labels = Object.values(TAX).filter(Array.isArray).flatMap((l) => [...l, ...l.flatMap((c) => c.subs || [])]).map((x) => [x.label, (x.label && dict.get(x.label) || '').toLowerCase()]).filter((x) => x[1]);
   for (const whole of [true, false]) for (const [ko, t] of labels) for (const w of whole ? [t, ...(LANG === 'en' && !/[ ,/]/.test(t) ? forms(t) : [])] : forms(t)) if (!back.has(w)) back.set(w, ko); // "wine" is wine before it is a part of "Wine & spirits"
   for (const [k, v] of Object.entries(m.words || {})) back.set(k, v);

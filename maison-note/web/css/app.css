@@ -8,6 +8,18 @@
 @font-face { font-family: 'MN Sans'; src: url('../assets/fonts/MNSans-500.woff2') format('woff2'); font-weight: 500; font-display: swap; }
 @font-face { font-family: 'MN Sans'; src: url('../assets/fonts/MNSans-600.woff2') format('woff2'); font-weight: 600 700; font-display: swap; }
 @font-face { font-family: 'MN Rest'; src: url('../assets/fonts/MNRest-400.woff2') format('woff2'); font-weight: 400; font-display: swap; }
+/* names of brands without a free logo file (faces.js); each file holds only the letters used */
+@font-face { font-family: 'MNW bodoni'; src: url('../assets/fonts/MNW-bodoni.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'MNW bodonix'; src: url('../assets/fonts/MNW-bodonix.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'MNW garamond'; src: url('../assets/fonts/MNW-garamond.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'MNW caslon'; src: url('../assets/fonts/MNW-caslon.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'MNW baskerville'; src: url('../assets/fonts/MNW-baskerville.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'MNW cinzel'; src: url('../assets/fonts/MNW-cinzel.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'MNW tenor'; src: url('../assets/fonts/MNW-tenor.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'MNW jost'; src: url('../assets/fonts/MNW-jost.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'MNW inter'; src: url('../assets/fonts/MNW-inter.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'MNW script'; src: url('../assets/fonts/MNW-script.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'MNW gothic'; src: url('../assets/fonts/MNW-gothic.woff2') format('woff2'); font-display: swap; }
 
 :root {
   --bg: #FFFFFF;
@@ -166,9 +178,22 @@ html.locked .totop { visibility: hidden; }
 
 /* brand logotypes (img/brand/*.svg); sizes are set inline per logo, see bMark() in comp.js */
 .bm { display: block; flex: none; object-fit: contain; }
-.bm-t { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 12px; font-weight: 500; text-transform: uppercase; letter-spacing: .06em; line-height: 1.3; }
+.bm-t { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; font-size: 12px; font-weight: 500; text-transform: uppercase; letter-spacing: .06em; line-height: 1.3; }
 .bm-t-list, .bm-t-pdp { font-size: 15px; }
 .bm-t-hero { font-size: 22px; letter-spacing: .06em; line-height: 1.2; white-space: normal; }
+/* brand names in a typeface (faces.js); size and spacing are set inline, see bMark() in comp.js */
+.bm-t[class*="bf-"] { font-weight: 400; line-height: 1.22; }
+.bf-bodoni { font-family: 'MNW bodoni', 'MNW bodonix', serif; }
+.bf-garamond { font-family: 'MNW garamond', serif; }
+.bf-caslon { font-family: 'MNW caslon', serif; }
+.bf-baskerville { font-family: 'MNW baskerville', serif; }
+.bf-cinzel { font-family: 'MNW cinzel', serif; }
+.bf-tenor { font-family: 'MNW tenor', sans-serif; }
+.bf-jost { font-family: 'MNW jost', sans-serif; }
+.bf-inter { font-family: 'MNW inter', sans-serif; }
+.bf-script { font-family: 'MNW script', serif; padding: .08em .12em .04em 0; }
+.bf-gothic { font-family: 'MNW gothic', serif; }
+.bm-t.bf-n { text-transform: none; } .bm-t.bf-l { text-transform: lowercase; }
 
 /* ---------------------------------------------------------------- product grid, rail, rows */
 .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 10px; row-gap: 28px; padding: 0 var(--gutter); }
@@ -895,3 +920,25 @@ html:lang(ja) .toolbar button { min-width: 40px; padding: 0 5px; font-size: 12.5
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+/* ---- can it be had, and where (buy.js) */
+.szs { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; font-size: 13px; }
+.szs li { min-width: 42px; min-height: 34px; padding: 0 10px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line-2); border-radius: 3px; color: var(--ink); }
+.szs .no { border-color: var(--line); color: var(--ink-3); }
+.buy { padding: 26px var(--gutter) 0; }
+.buy h2 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
+.shl > a, .shl details > a { display: flex; align-items: center; gap: 8px; min-height: 50px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.shl b { font-weight: 500; }
+.shl a > span { margin-left: auto; font-size: 12.5px; color: var(--ink-3); }
+.shl a::after { content: ''; flex: none; width: 7px; height: 7px; border: solid var(--ink-3); border-width: 1.4px 1.4px 0 0; transform: rotate(45deg); }
+.shl summary { min-height: 48px; display: flex; align-items: center; list-style: none; cursor: pointer; font-size: 13px; color: var(--ink-2); border-bottom: 1px solid var(--line); }
+.shl summary::-webkit-details-marker { display: none; }
+.shl details[open] summary { display: none; }
+.srcs { display: grid; font-size: 13px; color: var(--ink-2); }
+.srcs > * { display: flex; gap: 10px; min-height: 40px; align-items: center; }
+.srcs i { margin-left: auto; font-style: normal; color: var(--ink-3); white-space: nowrap; }
+
+/* ---- 착장: people wearing the items (views/looks.js) */
+.lookg .card .pl { aspect-ratio: 3 / 4; }
+.lookg .card .pl img { object-position: 50% 20%; }
+.chips .sep { flex: none; width: 1px; height: 18px; align-self: center; background: var(--line-2); }

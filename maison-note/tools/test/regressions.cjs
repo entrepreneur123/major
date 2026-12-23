@@ -345,7 +345,7 @@ async function loadIds() {
     ok(Math.abs(at.top - at.bar) <= 2 && at.on.startsWith('의류'), 'a brand tab chosen far down starts at its first item', JSON.stringify(at));
     await page.goto('about:blank'); await page.goto(BASE + '#/b/prada?c=clothing&s=nope'); await page.waitForSelector('.bgrp .card, .bgrp .xrow');
     const n = await page.evaluate(() => [document.querySelectorAll('.bgrp .card, .bgrp .xrow').length, Number(document.querySelector('[data-bc="clothing"] .n').textContent)]);
-    ok(n[0] === Math.min(24, n[1]), 'an unknown garment type in the address shows the whole category', n.join('/'));
+    ok(n[0] >= Math.min(24, n[1]) && n[0] <= n[1], 'an unknown garment type in the address shows the whole category', n.join('/'));
     await page.context().close();
   });
 

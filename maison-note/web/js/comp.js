@@ -3,15 +3,16 @@ import { icon } from './icons.js';
 import { esc, won } from './ui.js';
 import { BRAND, CAT, SUB, STRONG, endWord, label } from './engine.js';
 import { isWished, wishCount } from './store.js';
-import { TAX, OFFICIAL, OFF_MORE, ownPhoto, hasPhoto } from './data.js';
+import { TAX, OFFICIAL, OFF_MORE, FREE, ownPhoto, hasPhoto } from './data.js';
 import { PHOTOS, LOGOS, MORE, LOOKS } from './media.js';
+import { FACES } from './faces.js';
 import { OFF, offOne, offSrc } from './official.js';
 
 const COLOR = new Map(TAX.color.map((c) => [c.id, c.hex]));
 
 export const altOf = (p) => `${BRAND.get(p.b).n} ${p.k} 사진`;
 /** Money of the brand's site abroad, the way Korean papers write it: 2,455달러. */
-const UNIT = { USD: '달러', EUR: '유로', GBP: '파운드', CAD: '캐나다달러', AUD: '호주달러', AED: '디르함', CNY: '위안', JPY: '엔', CHF: '프랑', HKD: '홍콩달러' };
+const UNIT = { USD: '달러', EUR: '유로', GBP: '파운드', CAD: '캐나다달러', AUD: '호주달러', AED: '디르함', CNY: '위안', JPY: '엔', CHF: '프랑', HKD: '홍콩달러', DKK: '덴마크크로네', SEK: '스웨덴크로나', INR: '루피', ZAR: '랜드', NZD: '뉴질랜드달러' };
 export const abroad = (p) => `${p.fp[0].toLocaleString('ko-KR')}${UNIT[p.fp[1]]}`;
 /** What that is in won, rounded: "약 327만원". */
 export const about = (p) => `약 ${p.p >= 1e6 ? `${Math.round(p.p / 1e4).toLocaleString('ko-KR')}만원` : `${(Math.round(p.p / 1e3) / 10).toLocaleString('ko-KR')}만원`}`;
@@ -31,7 +32,7 @@ const isCut = (id) => (PHOTOS[id]?.ch || '').includes('배경 제거'); // these
  * They are never copied: the picture its page offers to link previews is shown from the brand's own site and leads there.
  * Switched by OFFICIAL in data.js.
  */
-export const officialShots = (p) => (OFFICIAL && OFF[p.id] ? [offOne(OFF[p.id]), ...(OFF_MORE[p.id] || []).map(offOne)] : []);
+export const officialShots = (p) => { const l = OFF[p.id] ? [offOne(OFF[p.id]), ...(OFF_MORE[p.id] || []).map(offOne)] : []; return OFFICIAL ? l : l.filter((x) => x.free); }; // freely licensed ones are no brand's
 /** The brand's logo on the picture ground: stands where there is no picture (yet). */
 const tileOf = (b, t) => `<span class="ptile">${bMark(b, t === 'thumb' ? 'thumb' : t === 'hero' ? 'hero' : 'tile')}</span>`;
 const offPic = (o, p, t, cls, { alt, lazy = true }) => `<span class="pl pl-${t} off ${o.f ? 'fit' : ''} ${o.f === 1 ? 'mel' : ''} ${cls}"${o.f && o.f !== 1 ? ` style="background:#${o.f}"` : ''}>${tileOf(BRAND.get(p.b), t)}<img src="${esc(offSrc(o.u, t === 'hero' ? 1100 : t === 'thumb' ? 240 : 540))}" alt="${esc(alt)}" width="300" height="360" referrerpolicy="no-referrer" ${lazy ? 'loading="lazy"' : 'fetchpriority="high"'} decoding="async" data-off></span>`;
@@ -85,9 +86,16 @@ export function photoNote(p, i = 0) {
   return c?.n ? `<p class="credit">${esc(c.n)}</p>` : '';
 }
 /** Full credits (author, licence, source, changes) of every photo of the item. */
-export const creditList = (p) => shots(p).map((c) => `<p class="credit-f">${c.v ? `<b>${esc(c.v)}</b> ` : ''}${esc(c.a)} · ${creditLic(c)}${c.s ? ` · ${creditSrc(c)}` : ''} · ${esc(c.ch)}${sa(c)}${c.n ? `<br>${esc(c.n)}` : ''}</p>`).join('');
+const freeCredit = (p) => { const c = FREE[p.id]; return c ? `<p class="credit-f">${esc(c[0])} · ${c[2] ? `<a href="${esc(c[2])}" data-ext>${esc(c[1])}</a>` : esc(c[1])} · <a href="${esc(c[3])}" data-ext>위키미디어 공용</a></p>` : ''; };
+export const creditList = (p) => freeCredit(p) + shots(p).map((c) => `<p class="credit-f">${c.v ? `<b>${esc(c.v)}</b> ` : ''}${esc(c.a)} · ${creditLic(c)}${c.s ? ` · ${creditSrc(c)}` : ''} · ${esc(c.ch)}${sa(c)}${c.n ? `<br>${esc(c.n)}` : ''}</p>`).join('');
 /** A closed row at the bottom of a page: secondary information stays out of sight until it is asked for. */
 export const fold = (title, body, value = '') => (body ? `<details class="fold"><summary><span>${esc(title)}</span>${value ? `<em>${esc(value)}</em>` : ''}</summary><div class="fold-b">${body}</div></details>` : '');
+
+/** Where the facts of a screen come from: a closed row at its very bottom. list: [{ t or pub, url, date }]; one row a page. */
+export const srcFold = (list) => {
+  const seen = new Set(); const rows = list.filter((s) => s && !seen.has(s.url || s.t) && seen.add(s.url || s.t));
+  return rows.length ? `<div class="folds">${fold('출처', `<div class="srcs">${rows.map((s) => { const x = `${esc(s.pub || s.t)}${s.date ? `<i>${esc(String(s.date).replace(/-/g, '.'))}</i>` : ''}`; return s.url ? `<a href="${esc(s.url)}" data-ext>${x}</a>` : `<span>${x}</span>`; }).join('')}</div>`, `${rows.length}곳`)}</div>` : '';
+};
 
 /** Logo tile for something that is not in the catalogue (a reported item we only link to the brand). */
 export const logoTile = (b, cls = '') => `<span class="pl pl-thumb ${cls}" aria-hidden="true">${tileOf(b, 'thumb')}</span>`;
@@ -147,11 +155,13 @@ const MARK = {
   thumb: { area: 480, minH: 6, maxH: 22, maxW: 46 },
   wall: { area: 1750, minH: 11, maxH: 34, maxW: 92 },
 };
+const TEXT = { tile: 12.5, list: 16, pdp: 16, hero: 27, thumb: 8, wall: 13 }; // px, for the names set in a typeface
 export function bMark(b, size = 'tile') {
   const L = LOGOS[b.id];
-  if (!L) { // no free logo file: plain name (in small tiles sized so the longest word stays whole)
-    const long = size === 'thumb' ? Math.max(...b.n.split(/[\s-]+/).map((w) => w.length)) : 0;
-    return `<span class="bm-t bm-t-${size}"${long > 6 ? ` style="font-size:${Math.max(4.5, 46 / long).toFixed(1)}px"` : ''}>${esc(b.n)}</span>`;
+  if (!L) { // no free logo file: the name in a typeface that suits the house, never larger than its widest word and three lines allow
+    const [face, k, ls, word, all] = FACES[b.id] || ['', 1, .06, 0.72 * Math.max(...b.n.split(/[\s-]+/).map((w) => w.length)), 0.72 * b.n.length];
+    const { maxW } = MARK[size]; const fs = Math.min(TEXT[size] * k, maxW / word, (2.3 * maxW) / all);
+    return `<span class="bm-t bm-t-${size}${face.split(' ').map((x) => (x ? ` bf-${x}` : '')).join('')}" style="font-size:${fs.toFixed(1)}px;letter-spacing:${ls}em">${esc(b.n)}</span>`;
   }
   const full = size === 'hero' || !L.wm;
   const ar = full ? L.ar : L.arw;
@@ -176,7 +186,7 @@ export function topbar({ back = false, title = '', caps = false, home = false, r
   return `<header class="topbar ${home ? 'home' : ''} ${back ? '' : 'noback'}"><div class="l">${l}</div>${mid}<div class="r">${right}</div></header>`;
 }
 /** The screens that belong to the home tab, one tap apart. */
-export const HOME_TABS = [['home', '추천', '#/'], ['trend', '트렌드', '#/trend'], ['price', '가격', '#/price'], ['archive', '아카이브', '#/archive'], ['themes', '테마', '#/themes']];
+export const HOME_TABS = [['home', '추천', '#/'], ['looks', '착장', '#/looks'], ['trend', '트렌드', '#/trend'], ['price', '가격', '#/price'], ['archive', '아카이브', '#/archive'], ['themes', '테마', '#/themes']];
 export const homeNav = (on) => `<nav class="hnav" aria-label="홈 메뉴">${HOME_TABS.map(([id, l, h]) => `<a href="${h}" data-tab="${id}" class="${id === on ? 'on' : ''}"${id === on ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>`;
 /** Right side of the top bar: search and the wish list (with its count). */
 export const wishLink = () => { const n = wishCount(); return `<a class="icon-btn" href="#/wish" data-wishlink aria-label="위시리스트${n ? `, ${n}개` : ''}">${icon('heart')}${n ? `<i class="dot">${n > 99 ? '99+' : n}</i>` : ''}</a>`; };
@@ -197,6 +207,11 @@ export function card(p, { rank, note = '', wish = true, own = false } = {}) {
     <div class="info">${own ? `<div class="ty">${esc(SUB.get(p.s)?.label ?? '')}</div>` : `<div class="brand">${esc(BRAND.get(p.b).k)}</div>`}<div class="name">${esc(p.k)}</div><div class="price">${priceHTML(p)}</div>${note ? `<div class="lv">${esc(note)}</div>` : dots(p)}</div>
   </a>${wish ? `<div class="wb">${wishBtn(p)}</div>` : ''}</div>`;
 }
+/** An item by a picture of someone wearing it: { p, pic: a row of official.js }. */
+export const wornCard = ({ p, pic }) => `<div class="card"><a href="#/p/${esc(p.id)}">
+    <div class="ph">${offPic(offOne(pic), p, 'card', '', { alt: `${altOf(p)}, 착용 사진` })}</div>
+    <div class="info"><div class="brand">${esc(BRAND.get(p.b).k)}</div><div class="name">${esc(p.k)}</div><div class="price">${priceHTML(p)}</div></div>
+  </a><div class="wb">${wishBtn(p)}</div></div>`;
 /** Dense row for the list view: small picture, brand, name and price. */
 export function listRow(p) {
   return `<div class="lrow"><a href="#/p/${esc(p.id)}">${pImg(p, '', { sizes: '84px', tile: 'thumb' })}<div class="li"><div class="b">${esc(BRAND.get(p.b).k)}</div><div class="n">${esc(p.k)}</div><div class="price">${priceHTML(p)}</div></div></a>${wishBtn(p)}</div>`;
@@ -216,7 +231,7 @@ const PAGE = 24;
 const LISTS = new Map();
 let listSeq = 0;
 function paged(list, mode) {
-  const draw = mode === 'list' ? listRow : mode === 'text' ? textRow : mode === 'own' ? (p) => card(p, { own: true }) : card;
+  const draw = typeof mode === 'function' ? mode : mode === 'list' ? listRow : mode === 'text' ? textRow : mode === 'own' ? (p) => card(p, { own: true }) : card;
   const wrap = { list: 'llist', text: 'tlist' }[mode] || 'grid';
   const first = `<div class="${wrap}">${list.slice(0, PAGE).map((p) => draw(p)).join('')}</div>`;
   if (list.length <= PAGE) return first;

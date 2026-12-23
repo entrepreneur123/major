@@ -28,12 +28,13 @@ function creditsBody() {
     <p>MAISON NOTE 워드마크와 MN 모노그램은 Bodoni Moda와 함렛(Hahmlet) 글꼴(둘 다 SIL Open Font License 1.1)의 글자 윤곽에서 출발해 O 모양, T와 E를 잇는 합자, 획 굵기와 자간을 직접 다시 그린 그림이에요.</p>`;
 }
 
-const N_FX = PRODUCTS.filter((p) => p.fx).length; const N_OWN = PRODUCTS.length - N_FX;
-const PAGES = {
+const nFx = () => PRODUCTS.filter((p) => p.fx).length; const nOwn = () => PRODUCTS.length - nFx();
+let made = null; // the numbers in the texts are those of the whole catalogue: written when a page is first asked for
+const pages = () => made ||= ({
   about: ['메종 노트 소개', `
     <p>메종 노트는 명품을 처음 알아보는 사람을 위한 큐레이션 앱이에요. 브랜드 ${BRANDS.length}개와 상품 ${PRODUCTS.length.toLocaleString('ko-KR')}개를 종류, 나이대, 무드, 상황, 가격대, 트렌드 같은 기준으로 나눠서 비교하기 쉽게 정리했어요.</p>
     <h3>정보를 모으는 방법</h3>
-    <ul><li>상품과 브랜드 정보는 브랜드 공식 홈페이지와 공개 자료에서 확인하고, 상품 화면 아래에 출처를 적어요.</li><li>상품은 두 가지예요. ${N_OWN.toLocaleString('ko-KR')}개에는 메종 노트의 설명과 무드, 상황을 함께 적었고, 나머지 ${N_FX.toLocaleString('ko-KR')}개는 브랜드가 밝힌 이름, 소재, 크기, 가격 같은 사실만 적었어요.</li><li>나이대, 무드, 상황, 급 구분은 메종 노트의 의견이에요. 브랜드가 정한 분류가 아니에요. <a href="#/info/age">추천 연령 기준</a></li><li>'에디터 추천순'은 메종 노트가 매긴 추천 점수 순서예요. 사진이 있는 상품에는 15점, 정가를 확인한 상품에는 5점을 더해요. 사실만 적은 상품에는 점수가 없어서, 그 뒤에 브랜드가 번갈아 나오게 놓아요. 광고나 판매량은 넣지 않아요.</li><li>모든 명품 브랜드와 상품을 담은 목록은 아니에요. 브랜드마다 여러 종류가 보이도록 일부만 골랐어요. 전체 상품은 공식 사이트에서 볼 수 있어요.</li></ul>
+    <ul><li>상품과 브랜드 정보는 브랜드 공식 홈페이지와 공개 자료에서 확인하고, 상품 화면 아래에 출처를 적어요.</li><li>상품은 두 가지예요. ${nOwn().toLocaleString('ko-KR')}개에는 메종 노트의 설명과 무드, 상황을 함께 적었고, 나머지 ${nFx().toLocaleString('ko-KR')}개는 브랜드가 밝힌 이름, 소재, 크기, 가격 같은 사실만 적었어요.</li><li>나이대, 무드, 상황, 급 구분은 메종 노트의 의견이에요. 브랜드가 정한 분류가 아니에요. <a href="#/info/age">추천 연령 기준</a></li><li>'에디터 추천순'은 메종 노트가 매긴 추천 점수 순서예요. 사진이 있는 상품에는 15점, 정가를 확인한 상품에는 5점을 더해요. 사실만 적은 상품에는 점수가 없어서, 그 뒤에 브랜드가 번갈아 나오게 놓아요. 광고나 판매량은 넣지 않아요.</li><li>모든 명품 브랜드와 상품을 담은 목록은 아니에요. 브랜드마다 여러 종류가 보이도록 일부만 골랐어요. 전체 상품은 공식 사이트에서 볼 수 있어요.</li></ul>
     <h3>하지 않는 것</h3>
     <ul><li>상품을 직접 판매하지 않아요.</li><li>판매량 순위를 만들지 않아요. 인덱스와 테마는 메종 노트 자체 기준이에요.</li><li>브랜드와 제휴하거나 브랜드를 대리하지 않아요. 각 상표권은 해당 브랜드에 있어요.</li></ul>
     <h3>술과 자동차</h3>
@@ -130,15 +131,16 @@ const PAGES = {
   licenses: ['오픈소스 라이선스', `
     <p>이 앱은 아래 글꼴을 SIL Open Font License 1.1에 따라 포함하고 있어요. 앱에서 쓰는 글자만 남긴 파일이라 이름을 MN으로 바꿔 담았어요.</p>
     <div data-lic></div>`],
-};
+});
 
 const LICENSES = [
   ['SUIT', 'Copyright (c) 2022, SUNN (http://sun.fo/suit), with Reserved Font Name SUIT.', 'assets/fonts/OFL-SUIT.txt'],
   ['Pretendard', 'Copyright (c) 2021 Kil Hyung-jin, with Reserved Font Name Pretendard.', 'assets/fonts/OFL-Pretendard.txt'],
+  ['브랜드 이름 글꼴 10종', 'Bodoni Moda, Cinzel, Cormorant Garamond, Inter Tight, Jost, Libre Baskerville, Libre Caslon Text, Pinyon Script, Tenor Sans, UnifrakturCook. Copyright The Project Authors.', 'assets/fonts/OFL-names.txt'],
 ];
 
 export default function info(ctx) {
-  const page = Object.prototype.hasOwnProperty.call(PAGES, ctx.params[0]) ? PAGES[ctx.params[0]] : null; // not 'constructor' etc.
+  const page = Object.prototype.hasOwnProperty.call(pages(), ctx.params[0]) ? pages()[ctx.params[0]] : null; // not 'constructor' etc.
   if (!page) return { html: `${topbar({ back: true, title: '안내' })}${empty('찾는 안내 페이지가 없어요.', { action: '<a class="btn sm" href="#/my">마이로 가기</a>' })}`, title: '안내' };
   const [title, body] = page;
   const html = `${topbar({ back: true, title })}<article class="doc">${body}</article>`;

@@ -24,11 +24,11 @@ for f in [x for x in (ROOT / 'js').rglob('*.js') if 'lang' not in x.parts and x.
             used.setdefault(ch, set()).add(f.relative_to(ROOT).as_posix())
 
 bad = []
-credits_only = 0  # js/media.js holds photographers' names in any script: a warning only
+credits_only = 0  # js/media.js and js/d/p*.js hold photographers' names in any script: a warning only
 for ch, fs in sorted(used.items()):
     if ord(ch) in sans:
         continue
-    if fs == {'js/media.js'}:
+    if all(f == 'js/media.js' or f.startswith('js/d/p') for f in fs):
         credits_only += 1; print(f'warn U+{ord(ch):04X} {ch!r} (photo credits)')
     else:
         bad.append(ch); print(f'MISSING U+{ord(ch):04X} {ch!r}: {", ".join(sorted(fs))}')

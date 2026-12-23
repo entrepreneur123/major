@@ -1,12 +1,12 @@
 // Compare two or three items line by line. The picks live in the URL (?ids=a,b,c), so nothing is stored.
-import { PRODUCTS } from '../data.js';
+import { PRODUCTS, loadItems } from '../data.js';
 import { PROD, BRAND, SUB, label, gradeOf, search, sortProducts } from '../engine.js';
 import { topbar, pImg, priceHTML, footer, empty } from '../comp.js';
 import { gradePill } from '../grade.js';
 import { similar } from '../similar.js';
 import { itemLinks } from '../links.js';
 import { wishIds, seenIds } from '../store.js';
-import { esc, openSheet, closeSheet, haptic, keepFocus } from '../ui.js';
+import { esc, openSheet, closeSheet, haptic, keepFocus, toast } from '../ui.js';
 import { icon } from '../icons.js';
 import { ageRange } from '../age.js';
 
@@ -36,8 +36,10 @@ function rows(list) {
     .map(([k, fn, raw]) => ({ k, raw, v: list.map((p) => fn(p) || '') })).filter((r) => r.v.some(Boolean));
 }
 
+const idsOf = (query) => [...new Set((query.get('ids') || '').split(','))].filter((id) => PROD.has(id)).slice(0, MAX);
+compare.needs = ({ query }) => idsOf(query);
 export default function compare(ctx) {
-  let ids = [...new Set((ctx.query.get('ids') || '').split(','))].filter((id) => PROD.has(id)).slice(0, MAX);
+  let ids = idsOf(ctx.query);
   let diff = false;
   const body = () => {
     const list = ids.map((id) => PROD.get(id));
@@ -65,7 +67,7 @@ export default function compare(ctx) {
       const s = openSheet({ title: '비교할 상품', full: true, body: `<div class="ffind">${icon('search')}<input type="search" placeholder="브랜드나 상품 이름" aria-label="비교할 상품 찾기" autocomplete="off" maxlength="40"></div><div data-list>${start()}</div>` });
       const box = s.sheet.querySelector('[data-list]');
       s.sheet.querySelector('input').addEventListener('input', (e) => { const q = e.target.value.trim(); box.innerHTML = q ? block('검색 결과', pool(search(q, 40).products)) || '<p class="hint">찾는 상품이 없어요.</p>' : start(); });
-      s.sheet.addEventListener('click', (e) => { const b = e.target.closest('[data-pick]'); if (!b) return; ids = [...ids, b.dataset.pick].slice(0, MAX); haptic('tick'); closeSheet(s); upd(); });
+      s.sheet.addEventListener('click', (e) => { const b = e.target.closest('[data-pick]'); if (!b) return; const id = b.dataset.pick; haptic('tick'); closeSheet(s); loadItems([id]).then(() => { ids = [...ids, id].slice(0, MAX); if (root.isConnected) upd(); }, () => toast('상품 정보를 불러오지 못했어요. 잠시 뒤에 다시 골라 주세요.')); });
     };
     const onClick = (e) => {
       if (e.target.closest('[data-add]')) { openPick(); return; }

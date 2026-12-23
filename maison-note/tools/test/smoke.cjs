@@ -95,10 +95,10 @@ async function loadIds() {
   check('trend cards with sources', await page.locator('.tcard').count() >= 10, `${await page.locator('.tcard').count()}`);
   if (await page.locator('.tcard').count()) await page.click('.tcard');
   await page.waitForTimeout(250);
-  check('trend page cites sources', await page.locator('.news a[data-ext]').count() >= 1, await text('.ghead .h1').catch(() => 'no trend page'));
-  const estPid = await page.evaluate(async () => { const { PRODUCTS } = await import(new URL('js/data.js', location.href).href); return PRODUCTS.find((p) => !p.pAt).id; });
+  check('trend page cites sources', await page.locator('.srcs a[data-ext]').count() >= 1 && !(await page.locator('.srcs').isVisible()), await text('.ghead .h1').catch(() => 'no trend page'));
+  const estPid = await page.evaluate(async () => { const { PRODUCTS } = await import(new URL('js/data.js', location.href).href); return PRODUCTS.find((p) => !p.pAt && p.gp).id; });
   await go(`#/p/${estPid}`);
-  check('an unchecked price is called unchecked, with a wide range in small print', /^가격 미확인\s*참고 범위 약 \S+–\S+ 원$/.test((await text('.pdp-price')).trim()) && !/₩/.test(await text('.pdp-price')), await text('.pdp-price'));
+  check('an unchecked price is called unchecked, with a wide range in small print', /^가격 미확인\s*(참고 범위 약 \S+–\S+ 원|이 브랜드 .+ 정가 \S+–\S+ 원)$/.test((await text('.pdp-price')).trim()) && !/₩/.test(await text('.pdp-price')), await text('.pdp-price'));
 
   // product page
   await go(`#/p/${P1}`);

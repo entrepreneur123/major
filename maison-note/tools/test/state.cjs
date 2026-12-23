@@ -67,7 +67,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     },
     async () => { // unfinished texts
       const p = await open('#/p/hermes-kelly', await context()); await p.click('[data-ask]'); await sleep(400); await p.fill('#pw-t', '켈리 질문'); await p.keyboard.press('Escape'); await sleep(400);
-      await go(p, '#/p/rolex-submariner'); await p.click('[data-ask]'); await sleep(400); ok((await p.inputValue('#pw-t')) === '' && /서브마리너/.test(await p.locator('[data-pick]').innerText()), 'another item starts with an empty post'); await p.keyboard.press('Escape'); await sleep(400);
+      await go(p, '#/p/rolex-submariner'); await p.waitForFunction(() => /서브마리너/.test(document.title)); await p.click('[data-ask]'); await sleep(400); ok((await p.inputValue('#pw-t')) === '' && /서브마리너/.test(await p.locator('[data-pick]').innerText()), 'another item starts with an empty post'); await p.keyboard.press('Escape'); await sleep(400);
       await go(p, '#/p/hermes-kelly'); await p.click('[data-ask]'); await sleep(400); ok((await p.inputValue('#pw-t')) === '켈리 질문', 'the unfinished post about the first item is still there');
       await p.click('.sheet [data-board="free"], .sheet [data-board]'); await p.fill('#pw-x', '출근용으로 어떤 크기가 좋을까요'); await p.click('.sheet [data-save]'); await sleep(400); await p.fill('#tk-nick', '시험이'); await p.click('[data-ok]'); await sleep(700);
       await p.click('[data-edit]'); await sleep(400); await p.fill('#pw-x', '출근용으로 25와 28 중 무엇이 좋을까요'); await p.keyboard.press('Escape'); await sleep(400); await p.click('[data-edit]'); await sleep(400);

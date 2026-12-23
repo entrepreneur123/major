@@ -2,12 +2,14 @@
 // Shape is validated on load so a corrupted or hand-edited value can never break rendering.
 // Every change is applied to a copy and kept only if it was written to storage, so a failed save
 // (storage full, private mode) never leaves the screen showing something that is not stored.
-import { PRODUCTS } from './data.js';
+import { PRODUCTS, onGrow } from './data.js';
 
 // Ids of products in this build. Saved ids of products a later update removes stay in storage
 // (in case they come back) but are never listed or counted.
-const KNOWN = new Set(PRODUCTS.map((p) => p.id));
-const known = (id) => KNOWN.has(id);
+// Until all items have arrived (data.js, onGrow) every saved id counts as known.
+const KNOWN = new Set(PRODUCTS.map((p) => p.id)); let all = false;
+onGrow((late) => { for (const p of late) KNOWN.add(p.id); all = true; });
+const known = (id) => !all || KNOWN.has(id);
 const TS_MIN = Date.UTC(2024, 0, 1);
 
 const KEY = 'mn.v1';

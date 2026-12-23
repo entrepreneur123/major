@@ -1,7 +1,8 @@
 // App data: the catalogue (generated from tools/data/catalog/), the taxonomy, themes and sample reviews.
 import { TAX } from './tax.js';
 import { RAW_BRANDS, RAW_ROWS } from './catalog.js';
-import { unpack } from './rows.js';
+import { unpack, PER } from './rows.js';
+import { SUMMARY } from './summary.js';
 import { ageOf } from './age.js';
 import { PHOTOS } from './media.js';
 import { OFF } from './official.js';
@@ -41,45 +42,91 @@ const SUBCAT = new Map(TAX.cat.flatMap((c) => c.subs.map((x) => [x.id, c.id])));
  * Every item. Two kinds: those with our own notes, and those with facts only (fx: 1), which have no mood, occasion,
  * level, logo, season, note or tip. The age range follows one rule for all of them (age.js).
  */
-export const PRODUCTS = unpack(RAW_ROWS, RAW_BRANDS.map((b) => b.id), (s) => SUBCAT.get(s));
-for (const p of PRODUCTS) p.a = ageOf(p);
-{ // a brand's ages: the same rule for the middle price of what it makes
+const BRAND_IDS = RAW_BRANDS.map((b) => b.id); const catOf = (x) => SUBCAT.get(x);
+/**
+ * All items. At the start only those the first screen needs (our own notes, the faces of the categories); the many
+ * thousands known by facts only join right after it (loadDetails). What is worked out from all items is worked out
+ * again then: such code registers itself with onGrow.
+ */
+export const PRODUCTS = unpack(RAW_ROWS, BRAND_IDS, catOf); RAW_ROWS.rows.length = 0;
+const growers = [];
+/** f(new items) runs when the rest of the items has arrived. */
+export const onGrow = (f) => { growers.push(f); };
+const agesOfBrands = () => { // a brand's ages: the same rule for the middle price of what it makes
   const by = new Map();
   for (const p of PRODUCTS) if (p.a.length) { if (!by.has(p.b)) by.set(p.b, []); by.get(p.b).push(p.p || p.gp); }
   for (const b of RAW_BRANDS) { b.m ||= []; const l = (by.get(b.id) || []).sort((x, y) => x - y); b.a = l.length ? ageOf({ c: 'bag', p: l[l.length >> 1], m: b.m }) : []; }
-}
+};
+for (const p of PRODUCTS) p.a = ageOf(p);
+agesOfBrands();
 /**
- * The long texts of the items (spec, note, tip, sources) are in a second file, so the first screen does not
- * wait for them. Every screen but the home screen needs them; the router calls this first (app.js).
+ * Read right after the first screen: all other items, the long texts of those with our own notes, the reviews, and the
+ * first picture of every item. Every screen but the home screen needs them; the router calls this first (app.js).
+ * What only an item's own page shows (facts and further pictures) is read when the item is opened: loadItems.
  */
 /** What published reviews and real buyers say, by item id (voices.js). Filled together with the details. */
 export let VOICES = {};
-/** Further preview pictures (angles, colours) by item id; filled together with the details. */
-export let OFF_MORE = {};
-let details = null;
-export let detailsReady = false;
-export const loadDetails = () => {
-  details ||= Promise.all([import('./details.js'), import('./voices.js'), import('./official_more.js')]).then(([{ RAW_DETAILS, WORDS }, v, o]) => {
-    VOICES = v.VOICES; OFF_MORE = o.MORE; Object.assign(OFF, o.LATE);
-    RAW_DETAILS.forEach(([note, tip, spec, h, rest, ps, kw, al, cn], i) => {
-      const p = PRODUCTS[i];
-      p.ed.note = note; p.ed.tip = tip; p.ed.kw = kw || []; p.spec = spec;
-      if (rest) p.src = WORDS.h[h] + rest;
-      if (ps) p.pSrc = WORDS.ps[ps];
-      if (al) p.al = al;
-      if (cn) p.cn = cn;
-    });
-    detailsReady = true;
-  }).catch((e) => { details = null; throw e; });
-  return details;
+/** Shops and department stores that list a brand: { brand id: [[shop, address]] } (shops.js). Filled together with the details. */
+export let SHOPS_OF = {};
+/** Further preview pictures (angles, colours) by item id; filled by loadItems. */
+export const OFF_MORE = {};
+/** Author, licence, its address and the page of a freely licensed picture that is shown from Wikimedia Commons; filled by loadItems. */
+export const FREE = {};
+const fill = (p, [note, tip, spec, h, rest, ps, kw, al, cn, st], W) => {
+  p.ed.note = note; p.ed.tip = tip; p.ed.kw = kw || []; p.spec = spec;
+  if (rest) p.src = W.h[h] + rest;
+  if (ps) p.pSrc = W.ps[ps];
+  if (al) p.al = al;
+  if (cn) p.cn = cn;
+  if (st) p.st = st;
 };
+let details = null; const nOwn = PRODUCTS.length;
+export let detailsReady = false;
+/** Lets a tap or a drawing in between two pieces of work. */
+const breathe = () => new Promise((r) => { setTimeout(r, 0); });
+const readAll = async () => {
+  const files = Array.from({ length: SUMMARY.parts }, (_, k) => Promise.all([import(`./d/m${k}.js`), import(`./d/o${k}.js`)]));
+  const [{ RAW_DETAILS, WORDS }, v, sh] = await Promise.all([import('./details.js'), import('./voices.js'), import('./shops.js')]);
+  const late = [];
+  for (const f of files) {
+    const [{ M }, { O }] = await f;
+    for (let i = 0; i < M.rows.length; i += 2000) {
+      unpack({ dict: M.dict, rows: M.rows.slice(i, i + 2000) }, BRAND_IDS, catOf).forEach((p, j) => { p.a = ageOf(p); if (O[i + j]) OFF[p.id] = O[i + j]; late.push(p); });
+      await breathe();
+    }
+    M.rows.length = 0; O.length = 0; // read: no second copy in memory
+  }
+  for (const p of late) PRODUCTS.push(p);
+  VOICES = v.VOICES; SHOPS_OF = sh.SHOPS;
+  RAW_DETAILS.forEach((r, i) => fill(PRODUCTS[i], r, WORDS));
+  agesOfBrands();
+  for (const f of growers) { f(late); await breathe(); }
+  detailsReady = true;
+};
+export const loadDetails = () => { details ||= readAll().catch((e) => { details = null; throw e; }); return details; };
+// ---- one file of facts and one of pictures for every PER items, in the order of PRODUCTS
+const parts = new Map(); // number -> promise, then true
+let place = new Map(); // id -> number of its file
+const partOf = (id) => { if (place.size !== PRODUCTS.length) place = new Map(PRODUCTS.map((p, i) => [p.id, Math.floor(i / PER)])); return place.get(id) ?? -1; };
+/** Are the facts of these items here? (An unknown id needs none.) */
+export const itemsReady = (ids) => ids.every((id) => { const n = partOf(id); return n < 0 || parts.get(n) === true; });
+/** Reads the facts and all pictures of these items. */
+export const loadItems = (ids) => Promise.all([...new Set(ids.map(partOf))].filter((n) => n >= 0 && parts.get(n) !== true).map((n) => {
+  if (!parts.has(n)) {
+    parts.set(n, Promise.all([import(`./d/f${n}.js`), import(`./d/p${n}.js`)]).then(([{ F, W }, { MORE, CR }]) => {
+      F.forEach((r, i) => { const at = n * PER + i; if (at >= nOwn) fill(PRODUCTS[at], r, W); });
+      Object.assign(OFF_MORE, MORE); Object.assign(FREE, CR); parts.set(n, true);
+    }).catch((e) => { parts.delete(n); throw e; }));
+  }
+  return parts.get(n);
+}));
 export const BRANDS = RAW_BRANDS;
 /** Has a licensed photo of ours (media.js). */
 export const ownPhoto = (p) => p.id in PHOTOS;
 /** Has any picture to show: a licensed photo or the preview of the brand's page. */
-export const hasPhoto = (p) => (p.fx && OFFICIAL && p.ph === 1) || ownPhoto(p) || (OFFICIAL && p.id in OFF);
+export const hasPhoto = (p) => (p.fx && (p.ph === 2 || (OFFICIAL && p.ph === 1))) || ownPhoto(p) || (OFFICIAL && p.id in OFF);
 // Categories with at least one item (all of them once the catalogue is complete).
-export const LISTED_CATS = TAX.cat.filter((c) => PRODUCTS.some((p) => p.c === c.id));
+export const LISTED_CATS = TAX.cat.filter((c) => SUMMARY.cats.includes(c.id));
 
 // ------------------------------------------------------------------------------------------
 // Themes: named filters. `grp` groups them on the theme list; the rule is shown on each theme page.

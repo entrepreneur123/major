@@ -1,10 +1,12 @@
 // Catalogue engine: filtering, facet counts, sorting, search and the weekly index.
 // Pure functions over data.js; anything device-specific (wish list etc.) is passed in.
-import { BRANDS, PRODUCTS, TAX, THEMES, SORTS, hasPhoto } from './data.js';
+import { BRANDS, PRODUCTS, TAX, THEMES, SORTS, hasPhoto, onGrow, detailsReady } from './data.js';
+import { SUMMARY } from './summary.js';
 import { TREND } from './editorial.js';
 
 export const BRAND = new Map(BRANDS.map((b) => [b.id, b]));
 export const PROD = new Map(PRODUCTS.map((p) => [p.id, p]));
+onGrow((late) => { for (const p of late) PROD.set(p.id, p); });
 export const CAT = new Map(TAX.cat.map((c) => [c.id, c]));
 export const SUB = new Map(TAX.cat.flatMap((c) => c.subs.map((s) => [s.id, { ...s, cat: c.id }])));
 export const BY_ID = {};
@@ -66,19 +68,25 @@ export const optLabel = (k, id) => DIM.get(k)?.opts.find((o) => o.id === id)?.la
 
 /** Values of a product in every dimension, computed once: { k: [ids] }. */
 const VALS = new Map();
-function valsBase(p) {
-  const b = BRAND.get(p.b);
-  const one = (x) => (x ? [x] : []);
-  return {
-    c: [p.c], s: [p.s], z: one(p.z), g: p.g.includes('U') ? ['W', 'M', 'U'] : p.g, a: p.a, m: p.m, o: p.o,
-    pr: one(bandOf(p)?.id), br: [p.b], lv: one(p.lv), lg: one(p.lg), cl: p.cl || [], mt: p.mt || [], pt: one(p.pt), se: one(p.se),
-    de: one(decadeOf(p)), ti: one(b && levelOf(b)), co: one(b?.co), er: one(b && eraOf(b)), gr: one(b?.gr),
-    ph: [...(hasPhoto(p) ? ['photo'] : []), ...(p.pAt ? ['price'] : []), ...(p.vo ? ['voice'] : [])],
-    av: [availOf(p), ...(p.lim ? ['lim'] : [])],
-    gd: GRADE.has(p.id) ? [GRADE.get(p.id).id] : [],
-    get tr() { const list = trendsOf(p, this); Object.defineProperty(this, 'tr', { value: list }); return list; },
-  };
+// Tens of thousands of items share a few thousand different lists: each is kept once.
+const LISTS = new Map(); const NONE = Object.freeze([]);
+const listOf = (a) => { if (!a.length) return NONE; const k = a.join(' '); let l = LISTS.get(k); if (!l) { l = Object.freeze([...a]); LISTS.set(k, l); } return l; };
+const one = (x) => (x ? listOf([x]) : NONE);
+class Vals {
+  #p;
+  #tr;
+  constructor(p) {
+    const b = BRAND.get(p.b); this.#p = p;
+    this.c = one(p.c); this.s = one(p.s); this.z = one(p.z); this.g = p.g.includes('U') ? listOf(['W', 'M', 'U']) : p.g; this.a = p.a; this.m = p.m; this.o = p.o;
+    this.pr = one(bandOf(p)?.id); this.br = one(p.b); this.lv = one(p.lv); this.lg = one(p.lg); this.cl = p.cl || NONE; this.mt = p.mt || NONE; this.pt = one(p.pt); this.se = one(p.se);
+    this.de = one(decadeOf(p)); this.ti = one(b && levelOf(b)); this.co = one(b?.co); this.er = one(b && eraOf(b)); this.gr = one(b?.gr);
+    this.ph = listOf([...(hasPhoto(p) ? ['photo'] : []), ...(p.pAt ? ['price'] : []), ...(p.vo ? ['voice'] : [])]);
+    this.av = listOf([availOf(p), ...(p.lim ? ['lim'] : [])]);
+    this.gd = one(GRADE.get(p.id)?.id);
+  }
+  get tr() { this.#tr ||= listOf(trendsOf(this.#p, this)); return this.#tr; }
 }
+const valsBase = (p) => new Vals(p);
 /** Built when first asked for: the home screen needs only a few of them. */
 export function valsOf(p) {
   let v = VALS.get(p.id);
@@ -93,7 +101,8 @@ export function valsOf(p) {
 // Items without any list price get no grade.
 const GRADES = [['g1', 0.9], ['g2', 0.65], ['g3', 0.3], ['g4', 0]];
 const GRADE = new Map();
-{
+const gradeAll = () => {
+  GRADE.clear();
   const by = (k) => { const m = new Map(); for (const p of PRODUCTS) if (!p.np) { if (!m.has(p[k])) m.set(p[k], []); m.get(p[k]).push(p.p); } for (const a of m.values()) a.sort((x, y) => x - y); return m; };
   const types = by('s'); const cats = by('c');
   /** Index of the first price above v (upper) or not below v. */
@@ -105,7 +114,8 @@ const GRADE = new Map();
     const pos = (lo + (hi - lo) / 2) / pool.length; // share of the category priced lower; ties count half
     GRADE.set(p.id, { id: GRADES.find(([, min]) => pos >= min)[0], at: pos, n: pool.length, rank: pool.length - hi + 1, tn: type.length, trank: type.length - at(type, p.p, true) + 1 });
   }
-}
+};
+gradeAll(); onGrow(() => { VALS.clear(); gradeAll(); });
 /** { id: 'g1'..'g4', at: 0..1, n, rank: size of and place in the category, tn, trank: the same within the type } or null. */
 export const gradeOf = (p) => GRADE.get(p.id) || null;
 // Trend tags: an item belongs to a trend when it fits the trend's filter or is named by its sources.
@@ -262,9 +272,13 @@ export const STRONG = new Map(BRANDS.map((b) => {
   return [b.id, [...m].map(([c, items]) => ({ c, items }))];
 }));
 /** Items of one brand in one sub-category, best first. */
-const OF_BRAND = new Map(); // brand id -> its items, best first (built once)
-for (const p of PRODUCTS) { const l = OF_BRAND.get(p.b); if (l) l.push(p); else OF_BRAND.set(p.b, [p]); }
-for (const l of OF_BRAND.values()) l.sort((x, y) => editorScore(y) - editorScore(x));
+const OF_BRAND = new Map(); // brand id -> its items, best first
+const sortBrands = () => {
+  OF_BRAND.clear();
+  for (const p of PRODUCTS) { const l = OF_BRAND.get(p.b); if (l) l.push(p); else OF_BRAND.set(p.b, [p]); }
+  for (const l of OF_BRAND.values()) l.sort((x, y) => editorScore(y) - editorScore(x));
+};
+sortBrands(); onGrow(sortBrands);
 export const itemsOf = (bid, sid) => { const l = OF_BRAND.get(bid) || []; return sid ? l.filter((p) => p.s === sid) : l.slice(); };
 
 // ------------------------------------------------------------------ brand level
@@ -272,7 +286,7 @@ export const itemsOf = (bid, sid) => { const l = OF_BRAND.get(bid) || []; return
  * Where a brand's prices sit in its own field: the median position (0..1, see gradeOf) of its items in its strongest
  * category, or of all its items when it has fewer than three priced ones there. { at, c: category or '', n } or null.
  */
-const POS = new Map();
+const POS = new Map(); onGrow(() => POS.clear());
 export function priceSpot(b) {
   if (!POS.has(b.id)) {
     const all = itemsOf(b.id).filter((p) => GRADE.has(p.id)); const c = STRONG.get(b.id)?.[0]?.c || '';
@@ -296,22 +310,24 @@ export function priceMap(by, id, min = 3) {
 }
 
 /** Level of a brand (TAX.tier id): its record's level, moved one step when its own prices clearly say so. */
-export function levelOf(b) {
+/** Worked out from all items when the catalogue is built (summary.js), so that the first screen, which has only some of them, says the same. */
+export const levelOf = (b) => SUMMARY.lv[b.id] || levelNow(b);
+export function levelNow(b) {
   const x = priceSpot(b);
   if (!x || b.tier === 'top') return b.tier;
   if (x.at >= 0.55) return b.tier === 'core' ? 'high' : 'core';
   return b.tier === 'core' && x.at < 0.15 ? 'access' : b.tier;
 }
 /** Brands of one level, those with the most items here first. */
-export const brandsOf = (lv, list = BRANDS) => list.filter((b) => levelOf(b) === lv).sort((x, y) => itemsOf(y.id).length - itemsOf(x.id).length || x.n.localeCompare(y.n, 'en'));
+export const brandsOf = (lv, list = BRANDS) => list.filter((b) => levelOf(b) === lv).sort((x, y) => (SUMMARY.n[y.id] || 0) - (SUMMARY.n[x.id] || 0) || x.n.localeCompare(y.n, 'en'));
 
 const wordsOf = (t) => String(t).split(/[\s·,()/-]+/).map(norm).filter(Boolean);
 const nameWords = (p) => wordsOf([p.k, p.n, ...(p.al || [])].join(' '));
-let wordBrands = null; // word of an item name -> the brands that use it
+let wordBrands = null; // word of an item name -> the brands that use it (items with our own notes: the brands with such lines are those)
 const isOwn = (w) => {
   if (!wordBrands) {
     wordBrands = new Map();
-    for (const p of PRODUCTS) for (const x of nameWords(p)) { if (!wordBrands.has(x)) wordBrands.set(x, new Set()); wordBrands.get(x).add(p.b); }
+    for (const p of OWN) for (const x of nameWords(p)) { if (!wordBrands.has(x)) wordBrands.set(x, new Set()); wordBrands.get(x).add(p.b); }
   }
   return !(wordBrands.get(w)?.size > 1);
 };
@@ -331,9 +347,16 @@ export function sigItem(bid, x) {
   return itemsOf(bid, x.s).map((p) => ({ p, h: hits(p) })).filter((r) => r.h)
     .sort((a, b) => b.h - a.h || editorScore(b.p) - editorScore(a.p))[0]?.p || null;
 }
+let byType = null; onGrow(() => { byType = null; });
+/** All items of one type (sub-category). */
+export const itemsOfType = (sid) => {
+  if (!byType) { byType = new Map(); for (const p of PRODUCTS) { const l = byType.get(p.s); if (l) l.push(p); else byType.set(p.s, [p]); } }
+  return byType.get(sid) || [];
+};
 /** Number of listed items per sub-category. */
 export const SUB_COUNT = new Map();
-for (const p of PRODUCTS) SUB_COUNT.set(p.s, (SUB_COUNT.get(p.s) || 0) + 1);
+const countSubs = (list) => { for (const p of list) SUB_COUNT.set(p.s, (SUB_COUNT.get(p.s) || 0) + 1); };
+countSubs(PRODUCTS); onGrow(countSubs);
 
 // ------------------------------------------------------------------ weekly index (simulated)
 /** ISO-8601 week of a date, in local time. */
@@ -402,9 +425,9 @@ export function reviewSummary(list) {
 
 // ------------------------------------------------------------------ search
 const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
-export function norm(s) {
-  return String(s).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').normalize('NFC').toLowerCase().replace(/[\s·\-_.,/'’"()&+]+/g, '');
-}
+const PLAIN = /^[\x20-\x7e\u00b7\u3131-\u318e\uac00-\ud7a3]*$/; // nothing that has another spelling: no need to take the letters apart
+const spell = (s) => { const t = String(s); return (PLAIN.test(t) ? t : t.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').normalize('NFC')).toLowerCase(); };
+export function norm(s) { return spell(s).replace(/[\s·\-_.,/'’"()&+]+/g, ''); }
 function chosung(s) {
   let out = '';
   for (const ch of String(s)) {
@@ -418,36 +441,59 @@ const isCho = (t) => /^[ㄱ-ㅎ]+$/.test(t);
 // A Korean IME shows the letter being composed as a bare jamo ("샤ㄴ" on the way to "샤넬"):
 // drop trailing jamo after a syllable so results do not flash "no results" mid-word.
 const dropComposing = (t) => (isCho(t) ? t : t.replace(/(?<=[가-힣])[ㄱ-ㅎㅏ-ㅣ]+$/, ''));
-export const tokens = (q) => String(q).trim().split(/\s+/).map(dropComposing).map((t) => (isCho(t) ? t : norm(t))).filter(Boolean);
+// "여성코트", "남자지갑": who it is for, stuck to the thing
+const unstick = (t) => t.replace(/^(여성용?|여자|남성용?|남자)(?=[가-힣]{2})/, '$1 ').split(' ');
+export const tokens = (q) => String(q).trim().split(/\s+/).flatMap(unstick).map(dropComposing).map((t) => (isCho(t) ? t : norm(t))).filter(Boolean);
 // 1–2 letter Latin tokens ("lv", "ys") only match from the start of a word, so "lv" does not hit
 // "delvaux". Digits are exempt: "12" must find "11.12".
-const isShort = (t) => /^[a-z]{1,2}$/.test(t);
+const isShort = (t) => /^([a-z]{1,2}|\d{1,2})$/.test(t);
 // A longer Latin word counts fully from the start of a word and only a little inside one: "ring" is a ring before it is a Springbank.
 const isLatin = (t) => /^([a-z]{3,}|[가-힣])$/.test(t); // so does a single syllable: "술" is not "애술린"
-const wordList = (arr) => arr.join(' ').split(/\s+/).flatMap((w) => (/.[-'’/]./.test(w) ? [w, ...w.split(/[-'’/]/)] : [w])).map(norm).filter(Boolean);
-const inWords = (ws, all, x, full, part) => (ws.some((w) => w.startsWith(x)) ? full : all.includes(x) ? part : 0);
+// The words of a text as one string, a space before each ("begins a word" is then: includes(' ' + x)). One string an item
+// takes a tenth of the memory of a list of words, and there are tens of thousands of items.
+const wordText = (arr) => {
+  const t = spell(arr.join(' ')); const all = ` ${t.replace(/[·\-_.,/'’"()&+]+/g, '').replace(/\s+/g, ' ').trim()}`;
+  return /\S[-'’/]\S/.test(t) ? `${all} ${t.replace(/[-'’/]/g, ' ').replace(/[·_.,"()&+]+/g, '').replace(/\s+/g, ' ').trim()}` : all; // "anti-aging": antiaging, anti, aging
+};
+const inWords = (ws, all, x, full, part) => (ws.includes(` ${x}`) ? full : all.includes(x) ? part : 0);
 
 let themeF = null;
 const themesOf = (p) => { themeF ||= THEMES.map((t) => ({ ko: t.ko, f: filterFrom(t.f) })); return themeF.filter((t) => matches(p, t.f)).map((t) => t.ko); };
 // the words an item's category and type go by: "와인" is first of all a bottle of wine, then a glass or a colour
 const TYPEW = new Map(TAX.cat.flatMap((c) => c.subs.map((x) => [`${c.id} ${x.id}`, new Set([...(/^(moto|bicycle|yacht|jet)$/.test(x.id) ? [] : [c.label, ...c.label.split('·')]), x.label, ...x.label.split('·')].map(norm))])));
+const SUBW = new Map(TAX.cat.flatMap((c) => c.subs.map((x) => [`${c.id} ${x.id}`, new Set([x.label, ...x.label.split('·'), ...x.label.split(/[·\s]/).slice(-1)].map(norm))]))); // "니치 향수" is a 향수
+const TYPE_WORDS = new Set([...TYPEW.values()].flatMap((x) => [...x]));
 const HAY = new Map();
 const BW = new Map();
-const brandWords = (b) => { let w = BW.get(b.id); if (!w) BW.set(b.id, w = wordList([b.n, b.k, ...(b.alias || [])])); return w; };
+/** The names a brand goes by: joined, word by word, first consonants. */
+const brandHay = (b) => {
+  let w = BW.get(b.id);
+  if (!w) { const l = [b.n, b.k, ...(b.alias || [])]; BW.set(b.id, w = { all: norm(l.join(' ')), words: wordText(l), cho: chosung(b.k) }); }
+  return w;
+};
+const TAGS = new Map(); // tens of thousands of items share a few thousand sets of tags: each is worked out and kept once
+function tagText(p, b) {
+  // Items known by facts only have no notes of ours, so what they are fully decides their tags.
+  const key = p.fx ? [p.s, p.z, p.g, p.a[0], p.a.length, p.cl, p.mt, p.pt, b.id, p.lim ? 1 : 0, p.end ? 1 : 0].join('|') : '';
+  let t = key && TAGS.get(key);
+  if (!t) {
+    t = norm([
+      label('cat', p.c), SUB.get(p.s)?.label, label('level', p.lv), BY_ID.level.get(p.lv)?.hint, label('logo', p.lg), label('season', p.se),
+      ...p.o.map((x) => label('occasion', x)), ...p.m.map((x) => label('mood', x)), ...(p.cl || []).map((x) => label('color', x)),
+      ...(p.mt || []).map((x) => label('material', x).replace('(기타)', '')), ...p.a.map((x) => label('age', x)),
+      ...(p.fx ? [] : [...Object.values(p.spec || {}), ...(p.ed?.kw || []), ...themesOf(p), ...valsOf(p).tr.map((x) => optLabel('tr', x))]),
+      p.lim ? '한정판 리미티드' : '', p.end ? '단종 판매종료' : '', label('pattern', p.pt), label('detail', p.z), ...p.g.map((x) => label('gender', x)), label('country', b.co), label('group', b.gr),
+    ].filter(Boolean).join(' '));
+    if (key) TAGS.set(key, t);
+  }
+  return t;
+}
 function hay(p) {
   let h = HAY.get(p.id);
   if (h) return h;
-  const b = BRAND.get(p.b);
-  const name = norm([p.n, p.k, ...(p.al || [])].join(' '));
-  const brand = norm([b.n, b.k, ...(b.alias || [])].join(' '));
-  const tags = norm([
-    label('cat', p.c), SUB.get(p.s)?.label, label('level', p.lv), BY_ID.level.get(p.lv)?.hint, label('logo', p.lg), label('season', p.se),
-    ...p.o.map((x) => label('occasion', x)), ...p.m.map((x) => label('mood', x)), ...(p.cl || []).map((x) => label('color', x)),
-    ...(p.mt || []).map((x) => label('material', x).replace('(기타)', '')), ...p.a.map((x) => label('age', x)), ...Object.values(p.spec || {}), ...(p.ed?.kw || []), ...themesOf(p),
-    p.lim ? '한정판 리미티드' : '', p.end ? '단종 판매종료' : '', label('pattern', p.pt), label('detail', p.z), ...p.g.map((x) => label('gender', x)), label('country', b.co), label('group', b.gr), ...valsOf(p).tr.map((x) => optLabel('tr', x)),
-  ].filter(Boolean).join(' '));
-  h = { name, brand, tags, cho: chosung(p.k) + ' ' + chosung(b.k), nameW: wordList([p.n, p.k, ...(p.al || [])]), brandW: brandWords(b), type: TYPEW.get(`${p.c} ${p.s}`) };
-  if (p.spec) HAY.set(p.id, h); // the long texts arrive after the first screen: keep only the complete entry
+  const b = BRAND.get(p.b); const names = [p.n, p.k, ...(p.al || [])]; const tags = tagText(p, b);
+  h = { name: norm(names.join(' ')), words: wordText(names), tags, b: brandHay(b), type: TYPEW.get(`${p.c} ${p.s}`), sub: SUBW.get(`${p.c} ${p.s}`) };
+  if (detailsReady) HAY.set(p.id, h); // the long texts of our own notes arrive after the first screen: keep only the complete entry
   return h;
 }
 /** Prepares the search words of all items in short pieces while nothing else happens, so the first search is quick. */
@@ -461,34 +507,60 @@ export function warmSearch() {
   };
   later(step);
 }
+const PHRASE = {}; // the words of the search being answered, joined
 function textScore(p, toks) {
   if (!toks.length) return 1;
   const h = hay(p);
   let s = 0;
+  if (toks.length > 1 && PHRASE.of !== toks) { PHRASE.of = toks; PHRASE.text = norm(toks.join('')); PHRASE.tail = toks.length > 2 ? norm(toks.slice(1).join('')) : PHRASE.text; }
+  const byTag = toks.length > 1 && h.tags.includes(PHRASE.text); if (byTag) s += 4; // "첫 명품": the name of an occasion or a theme
   for (const t of toks) {
-    if (isCho(t)) { if (h.cho.includes(t)) s += 2; else return 0; continue; }
-    const no = (s2, x) => (x === '반지' ? s2.replace(/반지갑/g, '') : s2); // a ring is not a half wallet
-    const one = (x) => (isShort(x)
-      ? (h.nameW.some((w) => w.startsWith(x)) ? 5 : 0) + (h.brandW.some((w) => w.startsWith(x)) ? 4 : 0)
-      : isLatin(x) ? inWords(h.nameW, h.name, x, 5, 2) + inWords(h.brandW, h.brand, x, 4, 1) + (h.tags.includes(x) ? 1 : 0)
-      : (no(h.name, x).includes(x) ? 5 : 0) + (h.brand.includes(x) ? 4 : 0) + (no(h.tags, x).includes(x) ? 1 : 0));
-    const hit = Math.max(...alts(t).map((x) => one(x) + (h.type?.has(x) ? 6 : 0)));
-    if (!hit) return 0;
-    s += hit;
+    if (isCho(t)) { if ((h.cho ||= chosung(p.k)).includes(t) || h.b.cho.includes(t)) s += 2; else return 0; continue; }
+    const no = (s2, x) => (x === '반지' ? s2.replace(/반지갑/g, '') : x === '피아노' ? s2.replace(/사피아노/g, '') : s2); // a ring is not a half wallet
+    const one = (x) => { // the house's own name counts the same whether the item repeats it or not
+      const inName = isShort(x) ? (h.words.includes(` ${x} `) || h.words.endsWith(` ${x}`) ? 8 : h.words.includes(` ${x}`) ? 5 : 0)
+        : /^[가-힣]$/.test(x) ? (`${h.words} `.includes(` ${x} `) ? 5 : `${h.words} `.includes(`${x} `) ? 3 : toks.length > 1 && h.words.includes(` ${x}`) ? 1 : 0) // "링" is a ring and a "시그넷링", no "링크"; "생 루이" is a "생루이"
+        : isLatin(x) ? inWords(h.words, h.name, x, 5, 2) : no(h.name, x).includes(x) ? 5 : 0;
+      const ofHouse = isShort(x) ? (h.b.words.includes(` ${x}`) ? 4 : 0) : isLatin(x) ? inWords(h.b.words, h.b.all, x, 4, 1) : h.b.all.includes(x) ? 4 : 0;
+      return (ofHouse > 1 ? Math.max(ofHouse + 1, inName) : inName + ofHouse) + (!isShort(x) && x.length > 1 && no(h.tags, x).includes(x) ? 1 : 0);
+    };
+    // An everyday word is looked for as the words the catalogue uses, but an item that carries the word itself comes first ("스피커").
+    const other = alts(t); const own = other.length > 1 && t.length > 1 && !TYPE_WORDS.has(t) && h.name.includes(t) ? 8 : 0;
+    const kd = KIND.get(t); const kind = kd && (kd.has(p.s) || kd.has(`@${p.c}`)) ? (h.name.includes(t) ? 12 : 11) + (kd.values().next().value === p.s ? 1 : 0) : 0; // "반지": every ring, whatever it is called
+    const text = kind ? 0 : Math.max(...other.map((x) => one(x) + (h.sub?.has(x) ? 9 : h.type?.has(x) ? 6 : 0))) + own;
+    const hit = kind || (kd ? Math.min(text, 8) : text);
+    if (!hit) { if (byTag) continue; return 0; }
+    s += hit + (p.c === 'bag' && t.length > 2 && t.endsWith('백') ? 6 : 0); // "켈리백" is the bag, not the bracelet
   }
+  // words that stand together in the name in this order ("E 클래스", "5 시리즈")
+  if (toks.length > 1 && (h.name.includes(PHRASE.text) || h.name.includes(PHRASE.tail))) s += 8;
   return s;
 }
 
+/** Everyday words for a kind of thing -> the types they mean (@: a whole category), whatever the item itself is called. */
+const KIND = new Map(Object.entries({
+  '가방 핸드백': '@bag', '크로스백 크로스바디 크로스바디백': 'crossbody messenger camera saddle', '숄더백': 'shoulder chain hobo baguette', '토트백 토트 쇼퍼백': 'tote', '클러치 클러치백': 'clutch evening', '여행가방 캐리어 수트케이스 트렁크': 'travel', '체인백': 'chain woc', '서류가방': 'briefcase', '탑핸들백 탑핸들': 'tophandle', '보스턴백': 'boston duffle', '배낭': 'backpack', '힙색': 'beltbag',
+  '반지 링': 'ring signet band engagement', '커플링 결혼반지 웨딩밴드': 'band', '약혼반지 다이아반지 다이아몬드반지': 'engagement', '목걸이 네크리스 펜던트': 'necklace longneck pearl', '팔찌 브레이슬릿': 'bracelet bangle tennis', '뱅글': 'bangle', '귀걸이 귀고리 이어링': 'stud earring hoop', '브로치': 'brooch', '보석 쥬얼리 주얼리': '@jewelry',
+  '시계 손목시계 워치': '@watch', '다이버워치 다이버시계': 'diver',
+  '신발 슈즈': '@shoes', '구두': 'loafer derby monk pumps slingback', '운동화 스니커즈 스니커': 'sneakers runner slimsneaker', '힐 하이힐 펌프스': 'pumps slingback kitten', '부츠': 'ankle boots otk combat western rainboots', '워커': 'combat', '장화 레인부츠': 'rainboots', '샌들': 'sandals wedge espadrille slide', '슬리퍼 쪼리': 'slide mule clog', '단화 플랫슈즈 플랫': 'flats maryjane', '모카신': 'driving loafer', '첼시부츠': 'ankle',
+  '옷 의류': '@clothing', '코트': 'coat trench', '외투 아우터 겉옷': 'coat trench cape blouson down shearling parka', '자켓 재킷': 'blazer tweed leatherjk blouson denimjk', '패딩 다운 푸퍼 파카': 'down parka', '무스탕': 'shearling', '니트 스웨터': 'knit cardigan turtleneck', '가디건 카디건': 'cardigan', '목폴라 터틀넥': 'turtleneck', '셔츠 남방': 'shirt', '블라우스': 'blouse', '티셔츠 반팔': 'tee polo', '맨투맨 스웨트셔츠': 'sweat', '후드티 후디 집업': 'hoodie', '나시 민소매 슬리브리스': 'top', '바지 팬츠': 'pants denim leatherpt track', '슬랙스': 'pants', '청바지 데님팬츠': 'denim', '반바지': 'shorts', '치마 스커트': 'skirt', '원피스 드레스': 'onepiece knitdress gown', '양복 정장 수트 슈트 턱시도': 'suit', '수영복 비키니': 'swim', '잠옷 파자마 속옷 언더웨어': 'lounge', '조끼 베스트': 'vest', '바람막이': 'parka', '스키복': 'ski',
+  '악세사리 액세서리 악세서리': '@acc', '지갑 월렛 월릿': 'wallet cardholder', '반지갑 장지갑': 'wallet', '카드지갑 명함지갑 카드홀더': 'cardholder', '모자': 'hat cap beanie', '볼캡 야구모자': 'cap', '벨트 허리띠': 'belt', '선글라스': 'sunglasses', '안경 안경테': 'glasses', '스카프': 'scarf twilly', '머플러 목도리 숄': 'muffler', '넥타이': 'tie', '장갑': 'gloves', '양말': 'socks', '키링 열쇠고리': 'keyring', '만년필 볼펜 펜': 'writing', '다이어리 노트': 'agenda', '우산': 'umbrella', '폰케이스 핸드폰케이스': 'tech', '머리띠 머리핀 헤어핀': 'hair', '강아지': 'pet',
+  '화장품 뷰티': '@beauty', '향수': 'perfume niche', '립스틱 립 립밤': 'lip', '파운데이션 팩트 쿠션팩트': 'base', '캔들 향초': 'candle', '디퓨저 방향제': 'homescent', '크림 세럼 에센스 로션 스킨': 'skincare', '선크림': 'sun', '핸드크림 바디로션': 'bodycare', '샴푸': 'haircare', '비누': 'bath', '아이섀도 블러셔': 'eyecheek', '매니큐어': 'nail',
+  '그릇 접시 식기': 'tableware', '찻잔 커피잔 머그 머그컵': 'teaware', '컵': 'teaware glassware', '와인잔 유리잔 샴페인잔': 'glassware', '화병 꽃병': 'vase', '담요 블랭킷': 'blanket', '이불 침구': 'bedding', '의자 가구 소파 테이블': 'furniture', '조명 램프 스탠드': 'lighting', '스피커 헤드폰 이어폰 오디오': 'audio', '카메라': 'cam', '피아노 악기': 'instrument', '수저 포크 나이프 커트러리': 'cutlery', '가전 커피머신': 'kitchen', '책 아트북': 'book', '인테리어 리빙': '@home', '아기선물 출산선물': 'kids',
+  '초콜릿 초콜렛 과자 마카롱': 'chocolate', '차 홍차 녹차': 'tea', '간식 디저트': 'chocolate', '술 주류': '@drink', '양주': 'whisky cognac', '데킬라 테킬라': 'tequila', '꼬냑 코냑 브랜디': 'cognac', '와인': 'wine', '위스키': 'whisky', '샴페인': 'champagne', '사케 니혼슈': 'sake', '보드카 진 럼': 'spirits',
+  '자동차 외제차 수입차': '@car', '오토바이 바이크': 'moto', '스포츠카 슈퍼카': 'coupe hypercar convertible', '오픈카': 'convertible', '전기차': 'ev', '요트 보트': 'yacht', '자전거': 'bicycle', '전용기 비행기': 'jet', '올드카 클래식카': 'classic',
+}).flatMap(([k, v]) => k.split(' ').map((x) => [norm(x), new Set(v.split(' '))])));
 /** Everyday words -> the words the catalogue uses. Keys and values are compared after norm(). */
 const SYN = new Map(Object.entries({
   검정: ['블랙'], 검은: ['블랙'], 까만: ['블랙'], 흰: ['화이트'], 흰색: ['화이트'], 하얀: ['화이트'], 하양: ['화이트'], 빨간: ['레드'], 빨강: ['레드'], 파란: ['블루'], 파랑: ['블루'], 남색: ['네이비'], 하늘색: ['스카이블루'],
   노란: ['옐로'], 노랑: ['옐로'], 초록: ['그린'], 녹색: ['그린'], 분홍: ['핑크'], 보라: ['퍼플'], 갈색: ['브라운'], 밤색: ['브라운'], 회색: ['그레이'], 주황: ['오렌지'], 금색: ['골드'], 은색: ['실버'], 와인색: ['버건디'],
   자켓: ['재킷'], 가죽자켓: ['가죽재킷'], 청바지: ['데님팬츠'], 청자켓: ['데님재킷'], 바지: ['팬츠'], 치마: ['스커트'], 양복: ['수트'], 정장: ['수트'], 드레스: ['원피스', '드레스'], 운동화: ['스니커즈'], 구두: ['로퍼', '펌프스', '더비', '옥스퍼드'], 하이힐: ['펌프스'], 단화: ['플랫'],
-  바바리: ['버버리', '트렌치'], 구치: ['구찌'], 목도리: ['머플러'], 명함지갑: ['카드지갑'], 카드홀더: ['카드지갑'], 귀고리: ['귀걸이'], 결혼반지: ['웨딩'], 결혼: ['웨딩'], 결혼식: ['하객', '웨딩'], 백팩: ['백팩'], 에코백: ['토트'], 미니백: ['미니백'], 크로스백: ['크로스'], 향수: ['향수'], 만년필: ['필기구'], 펜: ['필기구'],
-  그릇: ['테이블웨어'], 접시: ['테이블웨어'], 의자: ['체어', '가구'], 조명: ['램프', '가구'], 스피커: ['오디오'], 헤드폰: ['오디오'], 이어폰: ['오디오'], 캐리어: ['캐리어'], 여자: ['여성'], 남자: ['남성'], 대학생: ['캠퍼스'], 직장인: ['출근'], 회사: ['출근'], 엄마: ['부모님'], 아빠: ['부모님'],
+  바바리: ['버버리', '트렌치'], 구치: ['구찌'], 목도리: ['머플러'], 명함지갑: ['카드지갑'], 월렛: ['지갑'], 월릿: ['지갑'], 카드홀더: ['카드지갑'], 귀고리: ['귀걸이'], 결혼반지: ['웨딩'], 결혼: ['웨딩'], 결혼식: ['하객', '웨딩'], 백팩: ['백팩'], 에코백: ['토트'], 미니백: ['미니백'], 크로스백: ['크로스'], 향수: ['향수'], 만년필: ['필기구'], 펜: ['필기구'],
+  그릇: ['테이블웨어'], 접시: ['테이블웨어'], 의자: ['체어'], 조명: ['램프'], 캐리어: ['캐리어'], 여자: ['여성'], 남자: ['남성'], 대학생: ['캠퍼스'], 직장인: ['출근'], 회사: ['출근'], 엄마: ['부모님'], 아빠: ['부모님'],
+  마틀라쎄: ['마테라쎄', '마틀라세', '마테라세'], 마테라쎄: ['마테라쎄', '마틀라세', '마테라세'],
   '5번': ['N°5', 'No5'], 술: ['주류'], 양주: ['위스키', '코냑'], 소주: ['소주', '전통주'], 니혼슈: ['사케'], 초콜렛: ['초콜릿'], 홍차: ['홍차', '차'], 자동차: ['자동차'], 외제차: ['자동차'], 오토바이: ['모터사이클'], 바이크: ['모터사이클'], 스포츠카: ['쿠페', '하이퍼카'], 오픈카: ['컨버터블'], 보트: ['요트'], 냄비: ['조리도구'],
 }).map(([k, v]) => [norm(k), v.map(norm)]));
-const alts = (t) => [...new Set([t, ...(SYN.get(t) || []), ...(t.length > 2 && t.endsWith('백') ? [t.slice(0, -1)] : []), ...(t.length > 2 && t.endsWith('색') ? SYN.get(t.slice(0, -1)) || [t.slice(0, -1)] : [])])]; // 버킨백 = 버킨, 검은색 = 검은, 베이지색 = 베이지
+const alts = (t) => [...new Set([t, ...(SYN.get(t) || []), ...(t.length > 2 && t.endsWith('백') ? [t.slice(0, -1), ...(SYN.get(t.slice(0, -1)) || [])] : []), ...(t.length > 2 && t.endsWith('색') ? SYN.get(t.slice(0, -1)) || [t.slice(0, -1)] : [])])]; // 버킨백 = 버킨, 검은색 = 검은, 베이지색 = 베이지
 
 /** Guide screens whose name matches the words: types, moods, ages, occasions, materials, patterns, trends, themes. */
 const HUBS = [
@@ -521,7 +593,7 @@ function distance(a, b, max) { // edit distance, given up as soon as it must exc
 let brandKeys = null; // [{ b, key, j }] for every name a brand goes by
 function nearBrand(t) {
   brandKeys ||= BRANDS.flatMap((b) => [b.k, b.n, ...(b.alias || [])].map((x) => ({ b, key: norm(x), j: jamo(norm(x)) })));
-  const same = brandKeys.find((x) => x.key === t);
+  const same = brandKeys.find((x) => x.key === t) || (t.length > 3 && brandKeys.find((x) => x.key.startsWith(t))); // "메르세데스" of "메르세데스-벤츠"
   if (same) return { b: same.b, d: 0 };
   const j = jamo(t);
   const max = j.length >= 9 ? 2 : j.length >= 5 ? 1 : 0;
@@ -535,13 +607,19 @@ function nearBrand(t) {
   return tie ? null : best;
 }
 /** The words a query without results was probably meant to be, or null. */
+const known = (t) => isCho(t) || PRODUCTS.some((p) => textScore(p, [t]) > 0);
+/** "알함브라목걸이", "탱크시계": the name and the kind of thing written as one word. */
+function apart(t) {
+  for (let cut = 2; cut < t.length && !isCho(t); cut += 1) { const rest = t.slice(cut); if ((TYPE_WORDS.has(rest) || SYN.has(rest) || KIND.has(rest)) && known(t.slice(0, cut))) return [t.slice(0, cut), rest]; }
+  return null;
+}
 function repaired(toks) {
-  const known = (t) => isCho(t) || PRODUCTS.some((p) => textScore(p, [t]) > 0);
   let changed = false;
   const out = toks.flatMap((t) => {
     if (known(t)) return [t];
     const whole = nearBrand(t);
     if (whole?.d) { changed = true; return [norm(whole.b.k)]; }
+    const two = apart(t); if (two) { changed = true; return two; }
     const cuts = []; // the longest brand name first, and an exact name before a similar one
     for (let cut = t.length - 1; cut >= 2; cut -= 1) { const b = nearBrand(t.slice(0, cut)); if (b) cuts.push({ b, rest: t.slice(cut) }); }
     const c = cuts.sort((x, y) => x.b.d - y.b.d).find((x) => !isShort(x.rest) && known(x.rest));
@@ -551,25 +629,63 @@ function repaired(toks) {
   return changed ? out : null;
 }
 
+// One French or Italian name is written in several ways in Korean ("플레르" and "플뢰르", "까레" and "카레"): sounds that are mixed up count as the same.
+const MIX = { '\u1101': '\u110f', '\u1104': '\u1110', '\u1108': '\u1111', '\u110a': '\u1109', '\u110d': '\u110c', '\u1166': '\u1162', '\u1168': '\u1162', '\u1170': '\u116b', '\u116c': '\u116b' };
+const soft = (t) => jamo(norm(t)).replace(/[\u1101\u1104\u1108\u110a\u110d\u1166\u1168\u1170\u116c]/g, (c) => MIX[c])
+  .replace(/\u11ab(?=\u1102)|\u11af(?=\u1105)|\u11b7(?=\u1106)/g, ''); // "섬머" and "서머", "모놀리스" and "모노리스"
+const consonants = (j) => j.replace(/[\u1161-\u1175]/g, '');
+/** How far the word is from the nearest piece of the name: only vowels may differ. 9 = not in it. */
+function within(word, name, max) {
+  for (let i = name.indexOf(word); i >= 0; i = name.indexOf(word, i + 1)) if (!/[\u11a8-\u11ff]/.test(name[i + word.length] || '')) return 0; // "카바" is not in "카반"
+  if (max < 1 || !consonants(name).includes(consonants(word))) return 9;
+  let row = new Array(name.length + 1).fill(0);
+  for (let i = 1; i <= word.length; i += 1) {
+    const next = [i];
+    for (let j = 1; j <= name.length; j += 1) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (word[i - 1] === name[j - 1] ? 0 : 1));
+    row = next;
+  }
+  const d = Math.min(...row);
+  return d <= max ? d : 9;
+}
+/** The brand is known but no item has all the words: items with a similar name (`near`), or else what the brand has (`miss`). */
+function ofBrand(toks, limit) {
+  let b = null; let rest = []; let exact = false;
+  for (let n = Math.min(4, toks.length - 1); n > 0 && !b; n -= 1) {
+    const head = nearBrand(toks.slice(0, n).join('')); const tail = head ? null : nearBrand(toks.slice(-n).join(''));
+    if (head || tail) { b = (head || tail).b; exact = !(head || tail).d; rest = head ? toks.slice(n) : toks.slice(0, -n); }
+  }
+  if (!b) return null;
+  const words = rest.map((t) => alts(t).map((x) => { const w = soft(x); return { w, max: /^\d+$/.test(w) ? -1 : Math.floor(w.length / 5) }; }));
+  const list = itemsOf(b.id).map((p) => {
+    const h = hay(p); h.soft ||= soft([p.n, p.k, ...(p.al || [])].join(' '));
+    const d = words.map((w, i) => (textScore(p, [rest[i]]) > 0 ? 0 : Math.min(...w.map((x) => (x.max < 0 ? 9 : within(x.w, h.soft, x.max))))));
+    return { p, all: d.every((v) => v < 9), n: d.filter((v) => v < 9).length, d: d.reduce((x, y) => x + y, 0) };
+  }).sort((x, y) => y.n - x.n || x.d - y.d || editorScore(y.p) - editorScore(x.p));
+  const near = list.filter((x) => x.all);
+  if (near.length) return { brands: [], products: near.slice(0, limit).map((x) => x.p), hubs: [], near: 1 };
+  return exact && list.length ? { brands: [b], products: list.slice(0, Math.min(limit, 60)).map((x) => x.p), hubs: [], miss: b } : null;
+}
+
 /** Brands, items and guide screens for a query. `fix` is the query that was used instead, when the typed one found nothing. */
-/** What a word of another language means in ours (set by i18n.js). */
 export function search(text, limit = Infinity) {
   const q = toOurs(text);
-  const r = find(tokens(q), limit);
+  const words = tokens(q); const r = find(words, limit);
+  if (words.length === 1 && r.products.length && r.products.length < 8) { // "발레리나슈즈" stands in two names, "발레리나" is written on many more shoes
+    const two = apart(words[0]); const more = two ? find(two, limit).products.filter((p) => !r.products.includes(p)) : [];
+    return { ...r, products: [...r.products, ...more].slice(0, limit) };
+  }
   if (r.products.length || r.brands.length || !String(q).trim()) return r;
-  const toks = repaired(tokens(q));
+  const toks = repaired(words);
   const again = toks && find(toks, limit);
-  return again && (again.products.length || again.brands.length) ? { ...again, fix: toks.map((t) => BRANDS.find((b) => norm(b.k) === t)?.k || t).join(' ') } : r;
+  if (again && (again.products.length || again.brands.length)) return { ...again, fix: toks.map((t) => BRANDS.find((b) => norm(b.k) === t)?.k || t).join(' ') };
+  return (words.length > 1 && !words.some(isCho) && ofBrand(toks || words, limit)) || r;
 }
 function find(toks, limit) {
   if (!toks.length) return { brands: [], products: [], hubs: [] };
   const brands = BRANDS.map((b) => {
-    const names = [b.n, b.k, ...(b.alias || [])];
-    const nm = norm(names.join(' '));
-    const words = brandWords(b);
-    const ch = chosung(b.k);
+    const { all: nm, words, cho: ch } = brandHay(b);
     const ok = toks.every((t) => (isCho(t) ? ch.includes(t)
-      : isShort(t) || (isLatin(t) && t.length < 4) ? words.some((w) => w.startsWith(t)) || nm.startsWith(t) : alts(t).some((x) => nm.includes(x))));
+      : isShort(t) || (isLatin(t) && t.length < 4) ? words.includes(` ${t}`) || nm.startsWith(t) : alts(t).some((x) => nm.includes(x))));
     return ok ? { b, s: toks.some((t) => norm(b.n) === t || norm(b.k) === t) ? 2 : 1 } : null;
   }).filter(Boolean).sort((x, y) => y.s - x.s || collEn.compare(x.b.n, y.b.n)).map((x) => x.b);
   const products = PRODUCTS.map((p) => ({ p, s: textScore(p, toks) })).filter((x) => x.s > 0)

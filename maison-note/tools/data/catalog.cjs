@@ -33,7 +33,7 @@ const readLines = (f) => {
 
 // Copy the owner rejected ("sounds AI-written") or that the app must not claim.
 const BANNED = /태도입니다|태도예요|세대를 (건너|이어)|정답(이에요|입니다)|판매 ?1위|가장 많이 팔|베스트셀러 1위|재테크|투자 가치|리셀|되팔|시세 차익|품격을 더|우아함의 극치|시간을 초월|타임리스한 아름다움|완벽한 선택|강력 추천|명불허전|두말할 필요/;
-const FX = new Set(['USD', 'EUR', 'GBP', 'CAD', 'AUD', 'AED', 'CNY', 'JPY', 'CHF', 'HKD']);
+const FX = new Set(['USD', 'EUR', 'GBP', 'CAD', 'AUD', 'AED', 'CNY', 'JPY', 'CHF', 'HKD', 'DKK', 'INR', 'ZAR', 'SEK', 'UAH', 'NZD']);
 const DOMAIN_NO = /(pinterest|aliexpress|dhgate|taobao|replica|reddit\.com|facebook\.com|instagram\.com|blog\.naver|tiktok)/i;
 
 const host = (u) => { try { return new URL(u).hostname + '/'; } catch { return ''; } }; // host only: "Replica" is also a Maison Margiela perfume line
@@ -66,7 +66,7 @@ async function main() {
     if (!strOk(p.n, 1, 90)) e('n (official name) missing or longer than 90');
     if (p.fx != null && p.fx !== 1) e('fx: 1');
     const fx = p.fx === 1;
-    if (!strOk(p.k, 2, fx ? 60 : 48) || !/[가-힣]/.test(p.k)) e('k (Korean name) missing, longer than 48, or has no Korean');
+    if (!strOk(p.k, 2, fx ? 60 : 48) || !/[가-힣]| SUV$/.test(p.k)) e('k (Korean name) missing, longer than 48, or has no Korean');
     if (!V.cat.has(p.c)) e(`c "${p.c}"`); else if (SUBCAT.get(p.s) !== p.c) e(`s "${p.s}" is not a sub-category of ${p.c}`);
     if (p.z != null && DETCAT.get(p.z) !== p.c) e(`z "${p.z}" is not a detail option of ${p.c}`);
     if (!listOk(p.g, V.gender, 1, 2)) e('g: 1-2 of W, M, U');
@@ -85,13 +85,14 @@ async function main() {
     // fp: the list price in the currency of the brand's own site abroad, [2455, 'USD']; p is then its value in won on that day.
     if (p.fp != null && !(Array.isArray(p.fp) && p.fp.length === 2 && p.fp[0] > 0 && FX.has(p.fp[1]) && p.pAt)) e('fp: [amount, currency] with pAt');
     if (p.pz != null && !(strOk(p.pz, 1, 14) && p.pAt)) e('pz: the size the price is for, 14 characters at most');
-    if (p.pAt && !/^20\d\d\.\d\d(\.\d\d)? (확인|보도)$/.test(p.pAt)) e(`pAt format "${p.pAt}" (use "2026.12 확인" or "2026.08 보도")`);
+    if (p.pAt && !/^20\d\d\.\d\d(\.\d\d)? (확인|보도|검색)$/.test(p.pAt)) e(`pAt format "${p.pAt}" (use "2026.12 확인", "2026.08 보도", or "2026.12 검색": as a web search shows the maker's page)`);
     if (fx && !p.np && !p.pAt) e('a facts-only item has a checked price or none (np: 1)');
     if (!fx && !(Number.isInteger(p.es) && p.es >= 50 && p.es <= 99)) e('es 50-99');
     if (p.y != null && !(Number.isInteger(p.y) && p.y >= 1700 && p.y <= 2026)) e(`y ${p.y}`);
     const sp = p.spec && typeof p.spec === 'object' ? Object.entries(p.spec) : [];
     if (sp.length < (fx ? 0 : 1) || sp.length > (fx ? 9 : 5) || sp.some(([k, v]) => !strOk(k, 1, 12) || !strOk(v, 1, 80))) e('spec: 1-5 facts (facts-only: up to 9), value 80 characters at most');
     if (fx && !sp.length && !(p.mt || []).length && !(p.cl || []).length && p.np) e('nothing but a name');
+    if (p.st != null && !(Array.isArray(p.st) && p.st.length >= 2 && p.st.length <= 24 && new Set(p.st.map((x) => x.replace(/^!/, ''))).size === p.st.length && p.st.every((x) => /^!?[^!]{1,14}$/.test(x)))) e('st: sizes in the order of the shop, "!" before one that is sold out');
     if (p.note != null && !(fx && strOk(p.note, 10, 160))) e('note: one sentence of a facts-only item');
     // cn: the maker's own colour names, [[name, colour id]]
     if (p.cn != null && !(Array.isArray(p.cn) && p.cn.length <= 12 && p.cn.every((c) => strOk(c[0], 1, 40) && V.color.has(c[1])))) e('cn: [[name, colour id]]');
@@ -99,7 +100,7 @@ async function main() {
     // Availability: `end` year the sale or production ended (1: ended, year not confirmed), `lim` how it is limited
     // ("150개"), `av` { s: 'out', at: '2026.12' } sold out on the brand's own site on that date.
     const past = p.end != null || p.lim != null;
-    if (p.end != null && !(p.end === 1 || (Number.isInteger(p.end) && p.end >= 1900 && p.end <= 2026 && p.end >= (p.y || 0)))) e(`end ${p.end}`);
+    if (p.end != null && !(p.end === 1 || (Number.isInteger(p.end) && p.end >= 1885 && p.end <= 2026 && p.end >= (p.y || 0)))) e(`end ${p.end}`);
     if (p.end != null && !(p.np || p.pAt)) e('end: an ended item has no estimated price (np: 1)');
     if (p.lim != null && !strOk(p.lim, 2, 24)) e('lim 2-24 characters');
     if (p.av != null && !(p.av.s === 'out' && /^20\d\d\.\d\d$/.test(p.av.at || '') && p.end == null)) e('av: { s: "out", at: "2026.12" }, and not together with end');
@@ -111,7 +112,7 @@ async function main() {
     if (!isBase && !(/^https:\/\/[^\s"<>]+$/.test(p.src || ''))) e('src: https URL that names this product');
     if (p.src && DOMAIN_NO.test(host(p.src))) e(`src domain not acceptable: ${p.src}`);
     const b = badText({ ed: p.ed, spec: p.spec, note: p.note }); if (b) e(`wording not allowed: "${b}"`);
-    const known = new Set(['id', 'b', 'n', 'k', 'g', 'c', 's', 'z', 'p', 'pAt', 'pSrc', 'lv', 'a', 'o', 'm', 'lg', 'se', 'pt', 'mt', 'cl', 'es', 'y', 'spec', 'ed', 'al', 'gen', 'src', 'np', 'end', 'lim', 'av', 'fp', 'pz', 'fx', 'note', 'cn']);
+    const known = new Set(['id', 'b', 'n', 'k', 'g', 'c', 's', 'z', 'p', 'pAt', 'pSrc', 'lv', 'a', 'o', 'm', 'lg', 'se', 'pt', 'mt', 'cl', 'es', 'y', 'spec', 'ed', 'al', 'gen', 'src', 'np', 'end', 'lim', 'av', 'fp', 'pz', 'fx', 'note', 'cn', 'st']);
     for (const k of Object.keys(p)) if (!known.has(k)) e(`unknown field "${k}"`);
     if (p.y && p.ed && /\d{4}년/.test(p.ed.note)) { const ys = [...p.ed.note.matchAll(/(\d{4})년/g)].map((x) => +x[1]); if (!ys.includes(p.y)) w(`note mentions ${ys.join(',')} but y is ${p.y}`); }
   }
@@ -124,14 +125,16 @@ async function main() {
     if (b.y !== null && !(Number.isInteger(b.y) && b.y > 1300 && b.y <= 2026)) e(`y ${b.y}`); // null: no source gives the founding year
     if (b.gr != null && !V.group.has(b.gr)) e(`gr "${b.gr}"`); if (!V.tier.has(b.tier)) e(`tier "${b.tier}"`);
     const fx = b.fx === 1; // a maker known here by facts only: no mood, first-buy tip or fact list
-    if (!strOk(b.line, 6, 50)) e('line 6-50'); if (!strOk(b.note, fx ? 20 : 40, 320)) e('note 40-320');
+    if (!strOk(b.line, 6, 50)) e('line 6-50'); if (!(fx && !b.note) && !strOk(b.note, fx ? 20 : 40, 320)) e('note 40-320 (facts-only: may be missing)');
     if (!fx && !listOk(b.m, V.mood, 1, 4)) e('m: 1-4 mood ids'); // `a` in older records is not read: data.js works the ages out
     if (!(Array.isArray(b.alias) && b.alias.every((x) => strOk(x, 1, 40)))) e('alias');
-    if (!(Array.isArray(b.sig) && b.sig.length >= 1 && b.sig.length <= 7)) e('sig: 1-7 entries');
+    if (!(Array.isArray(b.sig) && b.sig.length >= (fx ? 0 : 1) && b.sig.length <= 7)) e('sig: 1-7 entries (facts-only: may be empty)');
     else b.sig.forEach((x, i) => { if (!SUBCAT.has(x.s)) e(`sig[${i}].s "${x.s}"`); if (!strOk(x.t, 1, 40)) e(`sig[${i}].t`); if (!strOk(x.d, 8, 120)) e(`sig[${i}].d 8-120`); });
     if (!fx && !(Array.isArray(b.facts) && b.facts.length >= 1 && b.facts.length <= 5 && b.facts.every((x) => strOk(x, 8, 120)))) e('facts: 1-5 strings of 8-120 characters');
     if (b.cd != null && !(strOk(b.cd.n, 2, 60) && strOk(b.cd.at, 4, 40) && /^https:\/\//.test(b.cd.src || ''))) e('cd: {n, at, src} or null');
     if (!fx && !strOk(b.first, 15, 160)) e('first 15-160');
+    if (b.fo != null && !(Array.isArray(b.fo) && b.fo.length && b.fo.length <= 4 && b.fo.every((x) => strOk(x, 2, 40)))) e('fo: founders, 1-4 names');
+    if (b.hq != null && !strOk(b.hq, 1, 30)) e('hq: town of the head office');
     if (b.web != null && !/^https:\/\/[^\s"<>]+$/.test(b.web)) e('web');
     if (!(Array.isArray(b.src) && b.src.length >= 1 && b.src.every((u) => /^https:\/\//.test(u)))) e('src: at least one https URL');
     const t = badText({ line: b.line, note: b.note, sig: b.sig, facts: b.facts, first: b.first }); if (t) e(`wording not allowed: "${t}"`);
@@ -160,9 +163,22 @@ async function main() {
     for (const [k, val] of Object.entries(x.patch || {})) { if (val === null) delete p[k]; else p[k] = val; }
     p._patched = x.g; p._at = `${p._at} + ${x.at}`;
   }
+  // Brands below the level of the app stay in the files and out of the build (level.json).
+  const level = cmd === 'build' ? JSON.parse(fs.readFileSync(path.join(DIR, 'level.json'), 'utf8')) : { out: {}, items: {} }; const below = level.out;
+  for (const id of Object.keys(below)) brands.delete(id);
+  const away = new Set(); for (const p of [...products.values()]) if (below[p.b] !== undefined || level.items[p.id]) { away.add(p.id); products.delete(p.id); }
   const strip = (o) => Object.fromEntries(Object.entries(o).filter(([k]) => !k.startsWith('_') && k !== 'webSrc')); // webSrc: where an address was confirmed, for our records only
   for (const p of products.values()) if (!only || p._g === only || p._patched === only) checkProduct(strip(p), p._at, p._g === 'base');
   for (const b of brands.values()) if ((!only && cmd !== 'build') || b._g === only || (cmd === 'build' && b._g !== 'base')) if (b._g !== 'base' || !only) checkBrand(strip(b), b._at);
+
+  // the kind of an item agrees with the noun of its name and of its address (kinds.mjs); the exceptions were looked at one by one
+  const { kindProblem, addressProblem } = await import(`file://${path.join(__dirname, 'kinds.mjs')}`);
+  const okKinds = new Set(JSON.parse(fs.readFileSync(path.join(__dirname, 'kinds_ok.json'), 'utf8')).ok);
+  for (const p of products.values()) {
+    if ((only && p._g !== only) || okKinds.has(p.id)) continue;
+    const x = kindProblem(p) || addressProblem(p);
+    if (x) errs.push(`${p._at} ${p.id}: stands under ${p.c}/${p.s}, but "${p.n}" (${p.k}) reads like ${x.want}`);
+  }
 
   // near-duplicate names inside a brand
   const seen = new Map();
@@ -196,19 +212,31 @@ async function main() {
   const B = [...brands.values()].filter((b) => okB.has(b.id) && used.has(b.id)).map(strip);
   const noItems = [...brands.values()].filter((b) => !used.has(b.id)).map((b) => b.id);
   if (noItems.length) console.log(`brands without items (left out): ${noItems.join(', ')}`);
+  // The first screen needs the items with our own notes and the faces of the categories; the rest is read right after it.
+  const face = new Set(TAX.cat.map((c) => c.face)); const early = (p) => !p.fx || face.has(p.id);
+  P.sort((x, y) => early(y) - early(x)); const nEarly = P.filter(early).length;
   // JSON.parse of a string is faster for the JS engine than a large object literal.
   const lit = (v) => `JSON.parse(${JSON.stringify(JSON.stringify(v)).replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')})`;
-  // The long texts are more than half of the data and no list shows them: they go to a second file, in the
-  // same order, which the app loads right after the first screen (data.js, loadDetails).
-  // Texts many items share (where a price was read, the beginning of an address) stand there once.
-  const words = { ps: [''], h: [''] };
-  const once = (k, v) => { let i = words[k].indexOf(v); if (i < 0) i = words[k].push(v) - 1; return i; };
-  const D = P.map(({ ed = {}, spec, src, pSrc, note, cn, al }) => {
+  // The long texts are more than half of the data and no list shows them. Those of the items with our own notes go to a
+  // second file, which the app reads right after the first screen (data.js, loadDetails); those of the many others go
+  // to small files of PER items, read when one of them is opened (loadItems).
+  // Texts many items share (where a price was read, the beginning of an address) stand once in each file.
+  const { pack, unpack, PER, MANY } = await import(`file://${path.join(ROOT, 'web/js/rows.js')}`);
+  const table = () => { const words = { ps: [''], h: [''] }; return { words, once: (k, v) => { let i = words[k].indexOf(v); if (i < 0) i = words[k].push(v) - 1; return i; } }; };
+  const texts = ({ ed = {}, spec, src, pSrc, note, cn, al, st }, once) => {
     const [, h, rest] = /^(https:\/\/[^/]+\/)(.*)$/.exec(src || '') || [0, '', src || ''];
-    const row = [ed.note || note || '', ed.tip || '', spec || {}, once('h', h), rest, once('ps', pSrc || ''), ed.kw || 0, al || 0, cn || 0];
+    const row = [ed.note || note || '', ed.tip || '', spec || {}, once('h', h), rest, once('ps', pSrc || ''), ed.kw || 0, al || 0, cn || 0, st || 0];
     while (row.length > 5 && !row[row.length - 1]) row.pop();
     return row;
-  });
+  };
+  const T0 = table(); const D = P.slice(0, nEarly).map((p) => texts(p, T0.once));
+  const DD = path.join(ROOT, 'web/js/d'); fs.mkdirSync(DD, { recursive: true });
+  const parts = Math.ceil(P.length / PER);
+  for (const f of fs.readdirSync(DD)) { const m = /^[fp](\d+)\.js$/.exec(f); if (m && +m[1] >= parts) fs.unlinkSync(path.join(DD, f)); } // of an earlier, longer list
+  for (let n = 0; n < parts; n += 1) {
+    const T = table(); const F = P.slice(n * PER, (n + 1) * PER).map((p, i) => (n * PER + i < nEarly ? 0 : texts(p, T.once)));
+    fs.writeFileSync(path.join(DD, `f${n}.js`), `// Generated by tools/data/catalog.cjs build.\nexport const W = ${lit(T.words)};\nexport const F = ${lit(F)};\n`);
+  }
   // on: the brand's own site listed the item with its price when we checked (pAt says when).
   const listed = (p, pSrc) => p.pAt?.endsWith('확인') && /공식/.test(pSrc || '') && !p.end && !p.av;
   // vo: the first good point of the reviews (voices.json), shown under a card. ph: has a picture that comes with the details.
@@ -221,33 +249,44 @@ async function main() {
   const place = (p) => {
     const k = `${p.b} ${p.c}`; const n = turn.get(k) || 0; turn.set(k, n + 1);
     const url = pics[p.id]?.[0]?.[0]; const again = shownPic.has(url); if (url) shownPic.add(url); // two versions under one picture: not side by side
-    const back = (again ? 12 : 0) + (url && shy.has(new URL(url).host) ? 20 : 0) + (/^(moto|bicycle|yacht|jet)$/.test(p.s) ? 25 : 0); // among cars, the cars first
+    const back = (again ? 12 : 0) + (url ? 0 : 16) + (url && shy.has(new URL(url).host) ? 20 : 0) + (/^(moto|bicycle|yacht|jet)$/.test(p.s) ? 25 : 0); // among cars, the cars first
     return Math.max(20, 62 - n - back);
   };
   const { PHOTOS } = await import(`file://${path.join(ROOT, 'web/js/media.js')}`);
   const unsure = (p) => (!PHOTOS[p.id] && pics[p.id] && shy.has(new URL(pics[p.id][0][0]).host) ? { es: p.es - 10 } : {});
-  const { pack, unpack } = await import(`file://${path.join(ROOT, 'web/js/rows.js')}`);
   // a price nobody could check is no price: gp keeps our rough figure for the wide reference range and the age rule only
   const known = (p) => (p.p > 0 && !p.pAt ? { p: 0, np: 1, ...(p.end ? {} : { gp: p.p }) } : {});
-  const short = P.map(({ spec, src, pSrc, note, cn, al, a, ed, ...p }) => ({ ...p, ...known(p), ...(p.fx ? { es: place(p) } : unsure(p)), ...(p.fx && pics[p.id] ? { ph: 1 } : {}), ...(listed(p, pSrc) ? { on: 1 } : {}), ...(voices[p.id]?.g?.length ? { vo: voices[p.id].g[0][0] } : {}), ed: { t: ed?.t || '' } }));
-  const ids = B.map((b) => b.id); const packed = pack(short, ids);
+  const short = P.map(({ spec, src, pSrc, note, cn, al, a, ed, st, ...p }) => ({ ...p, ...known(p), ...(p.fx ? { es: place(p) } : unsure(p)), ...(p.fx && pics[p.id] ? { ph: /^https:\/\/upload\.wikimedia\.org\//.test(pics[p.id][0][0]) ? 2 : 1 } : {}), ...(listed(p, pSrc) ? { on: 1 } : {}), ...(voices[p.id]?.g?.length ? { vo: voices[p.id].g[0][0] } : {}), ed: { t: ed?.t || '' } }));
+  const ids = B.map((b) => b.id); const packed = pack(short.slice(0, nEarly), ids); const late = []; for (let i = nEarly; i < short.length; i += MANY) late.push(pack(short.slice(i, i + MANY), ids)); // a file each, so that a slow phone takes them in small bites
   const same = (x, y) => JSON.stringify(Object.entries(x).filter(([, v]) => v != null && !(Array.isArray(v) && !v.length)).sort()) === JSON.stringify(Object.entries(y).filter(([, v]) => v != null && !(Array.isArray(v) && !v.length)).sort());
-  unpack(JSON.parse(JSON.stringify(packed)), ids, (x) => SUBCAT.get(x)).forEach((p, i) => { if (!same(p, short[i])) throw new Error(`row does not read back: ${short[i].id}`); });
+  [...unpack(JSON.parse(JSON.stringify(packed)), ids, (x) => SUBCAT.get(x)), ...late.flatMap((x2) => unpack(JSON.parse(JSON.stringify(x2)), ids, (x) => SUBCAT.get(x)))]
+    .forEach((p, i) => { if (!same(p, short[i])) throw new Error(`row does not read back: ${short[i].id}`); });
   const head = '// Generated by tools/data/catalog.cjs build. Do not edit: change tools/data/catalog/*.jsonl instead.\n';
   const out = `${head}export const RAW_BRANDS = ${lit(B)};\nexport const RAW_ROWS = ${lit(packed)};\n`;
-  fs.writeFileSync(path.join(ROOT, 'web/js/details.js'), `${head}export const WORDS = ${lit(words)};\nexport const RAW_DETAILS = ${lit(D)};\n`);
+  fs.writeFileSync(path.join(ROOT, 'web/js/details.js'), `${head}export const WORDS = ${lit(T0.words)};\nexport const RAW_DETAILS = ${lit(D)};\n`);
   fs.writeFileSync(path.join(ROOT, 'web/js/catalog.js'), out);
-  console.log(`wrote web/js/catalog.js: ${P.length} products (${P.filter((p) => p.fx).length} facts only), ${B.length} brands, ${(Buffer.byteLength(out) / 1024).toFixed(0)} KB`);
+  for (const f of fs.readdirSync(DD)) { const m = /^[mo](\d+)\.js$/.exec(f); if (m && +m[1] >= late.length) fs.unlinkSync(path.join(DD, f)); }
+  late.forEach((_, k) => { const f = path.join(DD, `o${k}.js`); if (!fs.existsSync(f)) fs.writeFileSync(f, 'export const O = [];\n'); }); // the pictures come from tools/photos/official.cjs, run next
+  const lateKB = late.reduce((n, x, k) => { const t = `${head}export const M = ${lit(x)};\n`; fs.writeFileSync(path.join(DD, `m${k}.js`), t); return n + Buffer.byteLength(t) / 1024; }, 0);
+  console.log(`wrote web/js/catalog.js: ${P.length} products (${P.filter((p) => p.fx).length} facts only), ${B.length} brands, ${(Buffer.byteLength(out) / 1024).toFixed(0)} KB + ${lateKB.toFixed(0)} KB read later in ${late.length} files`);
   writeEditorial({ TAX, V, SUBCAT, P, B, lit });
   writeDeep({ V, P, B, lit, head });
-  writeVoices({ V, P, lit, head, voices });
+  writeVoices({ V, P, lit, head, voices, away });
+  // shops.json: { brand id: [[shop, address]] }, from the shops' own public lists of brands
+  const shops = JSON.parse(fs.readFileSync(path.join(DIR, 'shops.json'), 'utf8'));
+  for (const [b, l] of Object.entries(shops)) for (const [k, u] of l) if (!/^[a-z0-9]+$/.test(k) || !/^https:\/\/[^\s"<>]+$/.test(u) || DOMAIN_NO.test(host(u))) { console.log(`ERROR shops ${b}: ${k} ${u}`); if (!lenient) process.exit(1); }
+  fs.writeFileSync(path.join(ROOT, 'web/js/shops.js'), `${head}export const SHOPS = ${lit(Object.fromEntries(Object.entries(shops).filter(([b]) => used.has(b))))};\n`);
+  // Levels and item counts of the brands, from all items: the first screen shows them before all items are there.
+  fs.writeFileSync(path.join(ROOT, 'web/js/summary.js'), `${head}export const SUMMARY = ${JSON.stringify({ cats: TAX.cat.filter((c) => P.some((p) => p.c === c.id)).map((c) => c.id), parts: late.length, lv: {}, n: {} })};\n`);
+  require('child_process').execFileSync(process.execPath, [path.join(__dirname, 'summary.mjs')], { stdio: 'inherit' });
 }
 
 /** voices.json: what published reviews and shop pages with real buyers say, in our own short words.
  *  { id: { g: [[good point, source index]], b: [[weak point, source index]], s: [{ p, u, d }], r: [average, ratings, shop, url], c: [[official colour name, colour id]] } } */
 const readVoices = () => { const f = path.join(DIR, 'voices.json'); return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : {}; };
-function writeVoices({ V, P, lit, head, voices }) {
+function writeVoices({ V, P, lit, head, voices, away }) {
   const pid = new Set(P.map((p) => p.id)); const bad = [];
+  for (const id of Object.keys(voices)) if (away.has(id)) delete voices[id]; // an item of a brand below the level of the app
   for (const [id, v] of Object.entries(voices)) {
     const e = (m) => bad.push(`voices ${id}: ${m}`);
     if (!pid.has(id)) e('unknown item');

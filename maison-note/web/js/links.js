@@ -36,7 +36,7 @@ const READS = {
 const NOLINK = ['fashionphile.com', 'bagborroworsteal.com', 'hautesecretshoppers.com', 'naiseshopper.com', 'mayfeyr.com', 'chrono24.com', 'ginzaxiaoma.com'];
 export const noLink = (p) => NOLINK.some((d) => under(host(p.src || ''), d));
 // Official sites whose address does not contain the brand's id.
-const OWN = { 'saint-laurent': ['ysl.com', 'yslbeauty.com', 'yslbeautyus.com'], mfk: ['franciskurkdjian.com'], 'emporio-armani': ['armani.com'], 'giorgio-armani': ['armani.com', 'armanibeauty.com', 'giorgioarmanibeauty-usa.com'], 'a-lange-sohne': ['alange-soehne.com'], 'van-cleef': ['vancleefarpels.com'], 'comme-des-garcons': ['comme-des-garcons-parfum.com'] };
+const OWN = { 'saint-laurent': ['ysl.com', 'yslbeauty.com', 'yslbeautyus.com', 'yslbeautykr.com'], 'pappy-van-winkle': ['buffalotracedistillery.com'], mfk: ['franciskurkdjian.com'], 'emporio-armani': ['armani.com'], 'giorgio-armani': ['armani.com', 'armanibeauty.com', 'giorgioarmanibeauty-usa.com'], 'a-lange-sohne': ['alange-soehne.com'], 'van-cleef': ['vancleefarpels.com'], 'comme-des-garcons': ['comme-des-garcons-parfum.com'] };
 
 export const host = (u) => { try { return new URL(u).hostname.replace(/^www\d?\./, ''); } catch { return ''; } };
 const under = (h, d) => h === d || h.endsWith(`.${d}`);

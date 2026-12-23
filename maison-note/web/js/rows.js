@@ -6,6 +6,10 @@ const LISTS = ['g', 'cl', 'mt', 'o', 'm']; // several ids of one dimension
 const ONES = ['s', 'z', 'lv', 'lg', 'se', 'pt', 'pAt']; // one text that many items share
 const COLS = ['id', 'b', 'n', 'k', ...LISTS, ...ONES, 'p', 'es', 'y', 't', 'x']; // x: what few items have (end, lim, av, fp, pz, np, fx, …)
 const NONE = Object.freeze([]);
+/** The facts of the many items stand in files of this many items each (js/d/): one is read when an item of it is opened. */
+export const PER = 300;
+/** The many items' rows and first pictures stand in files of this many items (js/d/m<n>.js, o<n>.js), read one after the other. */
+export const MANY = 8000;
 
 export function pack(list, brandIds) {
   const dict = {}; const at = {};

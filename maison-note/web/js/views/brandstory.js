@@ -34,7 +34,7 @@ ${topbar({ back: true, title: '브랜드 소개', right: searchBtn() })}
 <header class="bhead story">
   <a class="logo" href="#/b/${b.id}" aria-label="${esc(b.k)} 상품 보기">${bMark(b, 'pdp')}</a>
   <h2 class="h1">${esc(b.k)}</h2>
-  <p class="ln">${esc(b.note)}</p>
+  <p class="ln">${esc(b.note || b.line)}</p>
 </header>
 <section class="section">${secHead('등급')}${levelLine(b)}${levelWhy ? `<p class="rp">${levelWhy}</p>` : ''}<p class="cnote"><a class="link" href="#/info/grade">기준 보기</a></p></section>
 ${b.sig?.length ? `<section class="section">${secHead('대표 제품')}<div class="fame">${b.sig.map((x) => { const it = sigItem(b.id, x); return `<a href="${it ? `#/p/${it.id}` : itemsOf(b.id, x.s).length ? shopLink({ br: [b.id], s: [x.s] }) : `#/type/${x.s}`}"><div class="fx"><small>${esc(SUB.get(x.s)?.label ?? '')}</small><b>${esc(x.t)}</b><p>${esc(x.d)}</p></div>${it ? pImg(it, 'th', { sizes: '84px', tile: 'thumb' }) : ''}</a>`; }).join('')}</div></section>` : ''}
@@ -48,14 +48,16 @@ ${fold('최근 소식', news.length ? `<div class="news">${news.map((n) => newsR
 ${fold('브랜드 정보', `<dl class="facts" style="margin:0">
   ${row('나라', `<a href="#/brands?co=${b.co}">${esc(label('country', b.co))}</a>`)}
   ${row('설립', b.y ? `<span>${b.y}년</span>${eraOf(b) ? `<a href="#/brands?er=${eraOf(b)}">${esc(label('era', eraOf(b)))}</a>` : ''}` : '')}
+  ${row('창업자', b.fo ? `<span>${esc(b.fo.join(', '))}</span>` : '')}
+  ${row('본사', b.hq ? `<span>${esc(b.hq)}</span>` : '')}
   ${row('무드', (b.m || []).map((x) => `<a href="#/g/mood/${x}">${esc(label('mood', x))}</a>`).join(''))}
   ${row('나이대', b.a.length ? `<span>${esc(ageRange(b.a, (a) => label('age', a)))}</span><a href="#/info/age">기준</a>` : '')}
   ${row('소속', b.gr ? `<a href="#/brands?gr=${b.gr}">${esc(label('group', b.gr))}</a>` : '')}
-  ${b.cd ? row('디자이너', `<span>${esc(b.cd.n)}</span><span class="meta">${esc(b.cd.at)} · <a href="${esc(b.cd.src)}" data-ext>출처</a></span>`) : ''}
+  ${b.cd ? row('디자이너', `<span>${esc(b.cd.n)}</span><span class="meta">${esc(b.cd.at)}</span>`) : ''}
   ${row('홈페이지', b.web ? `<a href="${esc(b.web)}" data-ext>${esc(b.web.replace(/^https:\/\/(www\.)?/, '').replace(/\/$/, ''))}</a>` : '')}
 </dl>
 ${b.facts?.length ? `<ul class="ticks" style="margin-top:14px">${b.facts.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
-${b.src?.length ? `<p class="psrc">출처: ${b.src.slice(0, 3).map((u) => `<a href="${esc(u)}" data-ext>${esc(u.replace(/^https:\/\/(www\.)?/, '').split('/')[0])}</a>`).join(', ')}</p>` : ''}`)}
+${[...(b.src || []), ...(b.cd ? [b.cd.src] : [])].length ? `<p class="psrc">출처: ${[...new Set([...(b.cd ? [b.cd.src] : []), ...(b.src || [])])].slice(0, 4).map((u) => `<a href="${esc(u)}" data-ext>${esc(u.replace(/^https:\/\/(www\.)?/, '').split('/')[0])}</a>`).join(', ')}</p>` : ''}`)}
 </div>
 ${disclaimer(b)}
 ${footer()}`;

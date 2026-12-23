@@ -20,10 +20,12 @@ function results(q) {
     return empty(`‘${esc(q)}’에 맞는 결과가 없어요.<br>철자를 확인하거나 다른 말로 찾아보세요.`);
   }
   const used = r.fix || q;
-  return `${r.fix ? `<p class="sfix"><b>${esc(r.fix)}</b> 결과예요</p>` : ''}${r.hubs.length ? `<section class="sblock"><div class="sec-head"><h2 class="h2 sm">바로가기</h2></div><div class="chips wrap">${r.hubs.map((h) => `<a class="chip" href="${h.href}">${esc(h.label)} <span class="n">${esc(h.kind)}</span></a>`).join('')}</div></section>` : ''}
+  const said = r.fix ? `<p class="sfix"><b>${esc(r.fix)}</b> 결과예요</p>` : r.near ? '<p class="sfix">비슷한 이름으로 찾았어요</p>' : r.miss ? '<p class="sfix">똑같은 이름은 아직 없어요. 같은 브랜드에서 가까운 상품이에요.</p>' : '';
+  const more = r.near ? '' : `<a class="more" href="${r.miss ? `#/b/${r.miss.id}` : `#/shop?q=${encodeURIComponent(used)}`}">${r.miss ? '브랜드 보기' : '필터로 보기'} ${icon('right')}</a>`;
+  return `${said}${r.hubs.length ? `<section class="sblock"><div class="sec-head"><h2 class="h2 sm">바로가기</h2></div><div class="chips wrap">${r.hubs.map((h) => `<a class="chip" href="${h.href}">${esc(h.label)} <span class="n">${esc(h.kind)}</span></a>`).join('')}</div></section>` : ''}
   ${r.brands.length ? `<section class="sblock"><div class="sec-head"><h2 class="h2 sm">브랜드 <span class="meta">${r.brands.length}</span></h2></div>
     <div class="blist" style="margin:0">${r.brands.map(brandRow).join('')}</div></section>` : ''}
-  ${r.products.length ? `<section class="sblock flush"><div class="sec-head" style="padding:0 var(--gutter)"><h2 class="h2 sm">상품 <span class="meta">${r.products.length}</span></h2><a class="more" href="#/shop?q=${encodeURIComponent(used)}">필터로 보기 ${icon('right')}</a></div>
+  ${r.products.length ? `<section class="sblock flush"><div class="sec-head" style="padding:0 var(--gutter)"><h2 class="h2 sm">상품 <span class="meta">${r.products.length}</span></h2>${more}</div>
     ${grid(r.products)}</section>` : ''}`;
 }
 

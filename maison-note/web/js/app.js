@@ -3,7 +3,7 @@ import { icon } from './icons.js';
 import * as store from './store.js';
 import { LANG, NAMES, start as startLang, translate, inLang, noteKorean } from './i18n.js';
 import { openSheet, toast, haptic, nativeReady, sheetOpen, closeSheet, closeAllSheets, setNav, openExternal, isNative } from './ui.js';
-import { loadDetails, detailsReady } from './data.js';
+import { loadDetails, detailsReady, loadItems, itemsReady } from './data.js';
 import { weekOf, warmSearch, PROD } from './engine.js';
 import { growGrids, grown, regrow, wishLink, wishLabel, searchBtn, watchPictures, WORDMARK, HOME_TABS } from './comp.js';
 import home from './views/home.js';
@@ -18,6 +18,7 @@ import brands from './views/brands.js';
 import brand from './views/brand.js';
 import brandStory from './views/brandstory.js';
 import theme from './views/theme.js';
+import looks from './views/looks.js';
 import indexView from './views/index.js';
 import wish from './views/wish.js';
 import my from './views/my.js';
@@ -41,6 +42,7 @@ const ROUTES = [
   [/^\/g\/(age|mood|occasion|pattern|material)\/([a-z0-9]+)$/, 'cat', guide],
   [/^\/trend$/, 'home', trends],
   [/^\/trend\/([a-z0-9-]+)$/, 'home', trend],
+  [/^\/looks$/, 'home', looks],
   [/^\/price$/, 'home', price],
   [/^\/archive$/, 'home', archive],
   [/^\/deep$/, null, deep],
@@ -123,6 +125,13 @@ function render() {
     const m = path.match(re);
     if (m) { view = v; params = m.slice(1); owner = t; break; }
   }
+  const need = view.needs ? view.needs({ params, query: new URLSearchParams(qs) }) : []; // items whose facts the screen shows
+  const more = itemsReady(need) ? view.load?.() : loadItems(need); // or the data only this screen uses
+  if (more) {
+    const at = location.hash;
+    more.then(() => { if (location.hash === at) render(); }, (e) => { console.error(e); toast('상품 정보를 불러오지 못했어요. 잠시 뒤에 다시 열어 주세요.'); });
+    return;
+  }
   if (owner) tab = owner;
   if (cleanup) { try { cleanup(); } catch { /* ignore */ } cleanup = null; }
   const ctx = {
@@ -188,6 +197,11 @@ function markWish(id, on) {
     b.setAttribute('aria-label', wishLabel(PROD.get(id), on));
   });
 }
+// The facts of an item are on their way as soon as a finger touches its card.
+document.addEventListener('pointerdown', (e) => {
+  const id = /^#\/p\/([a-z0-9-]+)/.exec(e.target.closest?.('a[href^="#/p/"]')?.getAttribute('href') || '')?.[1];
+  if (id && detailsReady) loadItems([id]).catch(() => {}); // the page itself says so when it does not work
+}, { passive: true });
 document.addEventListener('click', (e) => {
   if (e.ctrlKey || e.metaKey || e.shiftKey) return; // a new tab or window, as the browser does it
   const w = e.target.closest('[data-wish]');
@@ -279,7 +293,7 @@ history.replaceState({ d: depth }, '', location.hash.length > 1 ? location.href 
 function boot() {
   render();
   // The long texts are read once the first screen is on the display (see data.js).
-  requestAnimationFrame(() => setTimeout(() => loadDetails().then(() => setTimeout(warmSearch, 1500)).catch(console.error), 60));
+  requestAnimationFrame(() => setTimeout(() => loadDetails().then(() => { renderWishCount(); setTimeout(warmSearch, 1500); }).catch(console.error), 60));
   mountSideAds();
   nativeReady();
 }

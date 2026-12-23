@@ -1,20 +1,21 @@
 // Renders EVERY product, brand, type, guide, trend, theme and list screen in one browser page and
 // checks the HTML: no undefined/NaN, every in-app link leads to a real screen, every external link
-// is https and says where it leads, every image file exists, grades and brand strengths are consistent. Usage: node tools/test/content.cjs [url]
+// is https and says where it leads, every image file exists, grades and brand strengths are consistent.
+// Usage: node tools/test/content.cjs [url] [k/n]   k/n: only the k-th of n shares of the screens (all.sh runs four side by side)
 const { chromium } = require('playwright');
 const { still } = require('./net.cjs');
 const BASE = process.argv[2] || 'http://127.0.0.1:8765/web/index.html';
 (async () => {
   const browser = await chromium.launch();
-  const errors = []; const PARTS = 2; // the screens are shared out over two pages that run side by side
-  const parts = await Promise.all(Array.from({ length: PARTS }, async (_, part) => {
+  const errors = []; const [K, PARTS] = (process.argv[3] || '1/1').split('/').map(Number);
+  const parts = await Promise.all([K - 1].map(async (part) => {
   const page = await (await still(await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ko-KR' }))).newPage();
   page.on('pageerror', (e) => errors.push(`pageerror ${e.message}`));
   await page.goto(BASE); await page.waitForSelector('.view');
   return page.evaluate(async ([part, PARTS]) => {
     const at = (p) => new URL(p, location.href).href;
     const { D, E, K, jobs } = await (await import(at('../tools/test/jobs.mjs'))).default(at);
-    const seenQ = new Map(); const known = new Set(jobs.map((j) => j.h)); known.add('/shop'); known.add('/cat');
+    const seenQ = new Map(); const known = new Set(jobs.map((j) => j.h)); known.add('/shop'); known.add('/cat'); known.add('/looks');
     const bad = []; const imgs = new Set(); let slow = ['', 0]; let total = 0;
     const say = (h, m) => { if (bad.length < 400) bad.push(`#${h}: ${m}`); };
     // Links (checked once, in the first part): every source host is a known shop, a known reading page or the brand's own site; each row has its own address.
@@ -33,7 +34,9 @@ const BASE = process.argv[2] || 'http://127.0.0.1:8765/web/index.html';
     for (const b of D.BRANDS) if (b.sig?.length && !E.STRONG.get(b.id)?.[0]) say(`/b/${b.id}`, 'known for something but no strongest field');
     }
     const mine = jobs.filter((_, i) => i % PARTS === part);
+    let nth = 0;
     for (const j of mine) {
+      if ((nth += 1) % 100 === 0) await new Promise((r) => { setTimeout(r, 0); }); // lets the browser throw away the pages already looked at
       const t0 = performance.now(); let html = '';
       try { html = j.fn({ params: j.params, qs: j.qs, query: new URLSearchParams(j.qs), setQuery() {} }).html; } catch (e) { say(j.h, `throws ${e.message}`); continue; }
       const dt = performance.now() - t0; total += dt; if (dt > slow[1]) slow = [j.h, Math.round(dt)];
@@ -45,7 +48,7 @@ const BASE = process.argv[2] || 'http://127.0.0.1:8765/web/index.html';
         if (href.startsWith('#/')) {
           const [path, q] = href.slice(1).split('?');
           if (!known.has(path)) say(j.h, `dead link ${href}`);
-          else if (path === '/shop' && q !== undefined) { if (!seenQ.has(q)) { const f = E.parseFilter(q); seenQ.set(q, !E.serializeFilter(f) ? 'none' : E.facets(f).total); } const n = seenQ.get(q); if (n === 'none') say(j.h, `filter link does nothing ${href}`); else if (!j.h.startsWith('/shop') && !n) say(j.h, `link to an empty list ${href}`); }
+          else if (path === '/shop' && q !== undefined) { if (!seenQ.has(q)) { const f = E.parseFilter(q); seenQ.set(q, !E.serializeFilter(f) ? 'none' : f.q ? E.facets(f).total : Number(D.PRODUCTS.some((p) => E.matches(p, f)))); } const n = seenQ.get(q); if (n === 'none') say(j.h, `filter link does nothing ${href}`); else if (!j.h.startsWith('/shop') && !n) say(j.h, `link to an empty list ${href}`); }
         } else if (!/^https:\/\/[^\s"<>]+$/.test(href)) say(j.h, `bad link "${href}"`);
         else if (!a.hasAttribute('data-ext')) say(j.h, `external link without data-ext ${href}`);
       }

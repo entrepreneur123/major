@@ -20,8 +20,8 @@ for (const f of files) {
 }
 // A name another module exports, called here without being imported (or declared here), only fails when that line runs.
 const names = new Set([...X.values()].flatMap((x) => [...x]).filter((n) => n !== 'default'));
-const DATA = new Set(['en.js', 'ja.js', 'zh.js', 'catalog.js', 'details.js', 'editorial.js', 'media.js']);
-for (const f of files.filter((x) => !DATA.has(path.basename(x)) && path.basename(path.dirname(x)) !== 'lang')) {
+const DATA = new Set(['en.js', 'ja.js', 'zh.js', 'catalog.js', 'summary.js', 'details.js', 'editorial.js', 'media.js', 'official.js', 'worn.js', 'shops.js', 'voices.js']);
+for (const f of files.filter((x) => !DATA.has(path.basename(x)) && !['lang', 'd'].includes(path.basename(path.dirname(x))))) {
   const src = fs.readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\/|(?<=^|[\s;{}])\/\/.*$/gm, '');
   for (const n of new Set([...src.matchAll(/(?<![\w$.'"`-])([A-Za-z_$][\w$]*)\s*\(/g)].map((m) => m[1]))) {
     if (!names.has(n) || new RegExp(`(?:import[^;]*[{,\\s]|const |let |function\\*? |class |[({,]\\s*)${n.replace(/\$/g, '\\$')}(?=\\s*[,}=(:)]|\\s+from)[^(]`).test(src) || new RegExp(`function\\*? ${n}\\(`).test(src)) continue;
