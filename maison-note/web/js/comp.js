@@ -2,7 +2,7 @@
 import { icon } from './icons.js';
 import { esc, won } from './ui.js';
 import { BRAND, CAT, SUB, STRONG, endWord, label } from './engine.js';
-import { isWished, wishCount } from './store.js';
+import { isWished, isLoved, wishCount } from './store.js';
 import { TAX, OFFICIAL, OFF_MORE, FREE, ownPhoto, hasPhoto } from './data.js';
 import { PHOTOS, LOGOS, MORE, LOOKS } from './media.js';
 import { FACES } from './faces.js';
@@ -13,9 +13,11 @@ const COLOR = new Map(TAX.color.map((c) => [c.id, c.hex]));
 export const altOf = (p) => `${BRAND.get(p.b).n} ${p.k} 사진`;
 /** Money of the brand's site abroad, the way Korean papers write it: 2,455달러. */
 const UNIT = { USD: '달러', EUR: '유로', GBP: '파운드', CAD: '캐나다달러', AUD: '호주달러', AED: '디르함', CNY: '위안', JPY: '엔', CHF: '프랑', HKD: '홍콩달러', DKK: '덴마크크로네', SEK: '스웨덴크로나', INR: '루피', ZAR: '랜드', NZD: '뉴질랜드달러', SGD: '싱가포르달러' };
-export const abroad = (p) => `${p.fp[0].toLocaleString('ko-KR')}${UNIT[p.fp[1]]}`;
-/** What that is in won, rounded: "약 327만원". */
-export const about = (p) => `약 ${p.p >= 1e6 ? `${Math.round(p.p / 1e4).toLocaleString('ko-KR')}만원` : `${(Math.round(p.p / 1e3) / 10).toLocaleString('ko-KR')}만원`}`;
+export const money = (n, cur) => (cur === 'KRW' ? won(n) : `${n.toLocaleString('ko-KR')}${UNIT[cur]}`);
+export const abroad = (p) => money(p.fp[0], p.fp[1]);
+/** An amount in won, rounded: "약 327만원". */
+export const nearly = (n) => `약 ${n >= 1e6 ? `${Math.round(n / 1e4).toLocaleString('ko-KR')}만원` : `${(Math.round(n / 1e3) / 10).toLocaleString('ko-KR')}만원`}`;
+export const about = (p) => nearly(p.p);
 /** Price text: the checked list price, or that we have none. */
 export const priceText = (p) => (p.end && !p.pAt ? endWord(p) : p.np ? '가격 미확인' : p.fp ? about(p) : won(p.p));
 /** Was the price checked more than 90 days ago? pAt is "2026.12.22 확인" or "2026.01 보도" (then: end of that month). */
@@ -186,16 +188,22 @@ export function topbar({ back = false, title = '', caps = false, home = false, r
   return `<header class="topbar ${home ? 'home' : ''} ${back ? '' : 'noback'}"><div class="l">${l}</div>${mid}<div class="r">${right}</div></header>`;
 }
 /** The screens that belong to the home tab, one tap apart. */
-export const HOME_TABS = [['home', '추천', '#/'], ['looks', '착장', '#/looks'], ['trend', '트렌드', '#/trend'], ['price', '가격', '#/price'], ['archive', '아카이브', '#/archive'], ['themes', '테마', '#/themes']];
+export const HOME_TABS = [['home', '추천', '#/'], ['looks', '착장', '#/looks'], ['trend', '트렌드', '#/trend'], ['price', '가격', '#/price'], ['archive', '아카이브', '#/archive'], ['sale', '세일', '#/sale']];
 export const homeNav = (on) => `<nav class="hnav" aria-label="홈 메뉴">${HOME_TABS.map(([id, l, h]) => `<a href="${h}" data-tab="${id}" class="${id === on ? 'on' : ''}"${id === on ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>`;
-/** Right side of the top bar: search and the wish list (with its count). */
-export const wishLink = () => { const n = wishCount(); return `<a class="icon-btn" href="#/wish" data-wishlink aria-label="위시리스트${n ? `, ${n}개` : ''}">${icon('heart')}${n ? `<i class="dot">${n > 99 ? '99+' : n}</i>` : ''}</a>`; };
-export const searchBtn = ({ wish = true } = {}) => `<a class="icon-btn" href="#/search" aria-label="검색">${icon('search')}</a>${wish ? wishLink() : ''}`;
+/** The hearts in the menu of the website, with their number. On the phone they have a tab of their own. */
+export const wishLink = () => { const n = wishCount(); return `<a class="icon-btn" href="#/wish" data-tab="wish" data-wishlink aria-label="찜${n ? `, ${n}개` : ''}">${icon('heart')}${n ? `<i class="dot">${n > 99 ? '99+' : n}</i>` : ''}</a>`; };
+/** Right side of the top bar. */
+export const searchBtn = () => `<a class="icon-btn" href="#/search" aria-label="검색">${icon('search')}</a>`;
 
-export const wishLabel = (p, on) => `${p.k} 위시리스트${on ? '에서 빼기' : '에 담기'}`;
+export const wishLabel = (x, on) => `${x.k} ${on ? '찜 빼기' : '찜하기'}`; // an item or a brand
 export function wishBtn(p, cls = 'wish') {
   const on = isWished(p.id);
   return `<button class="${cls} ${on ? 'on' : ''}" data-wish="${esc(p.id)}" aria-pressed="${on}" aria-label="${esc(wishLabel(p, on))}">${icon('heart')}</button>`;
+}
+
+export function loveBtn(b, cls = 'icon-btn') {
+  const on = isLoved(b.id);
+  return `<button class="${cls} ${on ? 'on' : ''}" data-love="${esc(b.id)}" aria-pressed="${on}" aria-label="${esc(wishLabel(b, on))}">${icon('heart')}</button>`;
 }
 
 /** The colours an item comes in, as small dots; one colour alone says nothing. */
@@ -290,5 +298,5 @@ export function empty(text, { glyph = 'search', action = '' } = {}) {
 }
 
 export function footer() {
-  return `<footer class="foot"><p><a href="#/info/about">서비스 안내</a><a href="#/info/credits">사진·로고 출처</a><a href="#/info/licenses">라이선스</a></p></footer>`;
+  return `<footer class="foot"><p><a href="#/info/about">서비스 안내</a><a href="#/settings">설정</a><a href="#/info/credits">사진·로고 출처</a><a href="#/info/licenses">라이선스</a></p></footer>`;
 }

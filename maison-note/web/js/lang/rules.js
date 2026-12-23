@@ -7,6 +7,8 @@ const all3 = (f) => ({ en: f, ja: f, zh: f });
 const SEASON = { '봄·여름': ['Spring–Summer', '春夏', '春夏'], '가을·겨울': ['Autumn–Winter', '秋冬', '秋冬'], 봄: ['Spring', '春', '春季'], 여름: ['Summer', '夏', '夏季'], 가을: ['Autumn', '秋', '秋季'], 겨울: ['Winter', '冬', '冬季'], 프리폴: ['Pre-Fall', 'プレフォール', '早秋'], 리조트: ['Resort', 'リゾート', '度假系列'], 프리스프링: ['Pre-Spring', 'プレスプリング', '早春'] };
 const LINE = { 레디투웨어: ['Ready-to-Wear', 'プレタポルテ', '成衣'], 쿠튀르: ['Couture', 'クチュール', '高级定制'], '오트 쿠튀르': ['Haute Couture', 'オートクチュール', '高级定制'], 브라이덜: ['Bridal', 'ブライダル', '婚纱'] };
 const CUR = { 달러: '$', 유로: '€', 파운드: '£', 캐나다달러: 'C$', 호주달러: 'A$', 디르함: 'AED ', 위안: 'CN¥', 엔: 'JP¥', 프랑: 'CHF ', 홍콩달러: 'HK$', 덴마크크로네: 'DKK ', 스웨덴크로나: 'SEK ', 루피: '₹', 랜드: 'R ', 뉴질랜드달러: 'NZ$', 싱가포르달러: 'S$' };
+const MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const months = (s) => s.match(/\d+/g).map((m) => MONTH[m - 1]);
 const cm = (g) => `${g.filter(Boolean).join(' x ')} cm`;
 
 const CARS = { 자동차: 'Car', 모터사이클: 'Motorcycle', 세단: 'Saloon', 쿠페: 'Coupé', 컨버터블: 'Convertible', 로드스터: 'Roadster', 왜건: 'Estate car', 타르가: 'Targa', 리무진: 'Limousine', 해치백: 'Hatchback', 픽업: 'Pickup', SUV: 'SUV' };
@@ -14,10 +16,38 @@ const BLOW = { '트윈 터보': [' twin-turbo', 'ツインターボ', '双涡轮
 
 export const RULES = [
   // first of all: a name may itself begin like one of the rules below (18K …)
-  [r('(.+) 위시리스트에 담기'), { en: 'Save {1}', ja: '{1}をお気に入りに追加', zh: '收藏{1}' }],
-  [r('(.+) 위시리스트에서 빼기'), { en: 'Remove {1} from saved', ja: '{1}をお気に入りから外す', zh: '取消收藏{1}' }],
+  [r('찜, 정가가 바뀐 상품 (.+)개'), { en: 'Saved, {1} with a new list price', ja: 'お気に入り、定価が変わった商品{1}点', zh: '收藏，{1}件定价有变' }],
+  [r(`찜, (${N})개`), { en: 'Saved, {1}', ja: 'お気に入り、{1}点', zh: '收藏，{1}件' }],
+  [r('(.+) 찜하기'), { en: 'Save {1}', ja: '{1}をお気に入りに追加', zh: '收藏{1}' }],
+  [r('(.+) 찜 빼기'), { en: 'Remove {1} from saved', ja: '{1}をお気に入りから外す', zh: '取消收藏{1}' }],
   [r('(.+) 빼기'), { en: 'Remove {1}', ja: '{1}を外す', zh: '移除{1}' }],
   [r('(.+) 조건 빼기'), { en: 'Remove {1}', ja: '{1}を外す', zh: '去掉{1}' }],
+  // list prices that changed, prices abroad, taxes, sales (pricebox.js, sales.js, views/price.js, views/sale.js)
+  [r(`(₩${N}|${W}(?:달러|유로|엔|파운드|프랑|위안))에서 (${W}%) 오름`), { en: 'up {2} from {1}', ja: '{1}から{2}値上げ', zh: '由{1}上涨{2}' }],
+  [r(`(₩${N}|${W}(?:달러|유로|엔|파운드|프랑|위안))에서 (${W}%) 내림`), { en: 'down {2} from {1}', ja: '{1}から{2}値下げ', zh: '由{1}下降{2}' }],
+  [r(`(₩${N}|${W}[가-힣]+)에서 올랐어요`), { en: 'Raised from {1}', ja: '{1}から値上げ', zh: '由{1}上涨' }],
+  [r(`(₩${N}|${W}[가-힣]+)에서 내렸어요`), { en: 'Lowered from {1}', ja: '{1}から値下げ', zh: '由{1}下降' }],
+  [r(`담은 뒤 정가가 바뀐 상품이 (${N})개 있어요\\.`), { en: 'List prices changed since you saved them: {1}.', ja: '追加した後に定価が変わった商品が{1}点あります。', zh: '收藏后定价有变的商品有{1}件。' }],
+  [r(`(상품|브랜드)는? ?은? ?(${N})개까지 찜할 수 있어요\\. 몇 개를 뺀 뒤 담아 주세요\\.`), { en: 'You can save up to {2}. Remove a few first.', ja: 'お気に入りは{2}点までです。いくつか外してから追加してください。', zh: '最多可收藏{2}个。请先移除几个再添加。' }],
+  [r('(한국|미국|프랑스|일본) ([−+]\\d+%|같음)'), { en: '{1} {2}', ja: '{1} {2}', zh: '{1} {2}' }],
+  [r('세금까지 (약 .+원)'), { en: '{1} with taxes', ja: '税込み{1}', zh: '含税{1}' }],
+  [r('한국 정가보다 (약 .+원) 비싸요\\.'), { en: '{1} more than the list price in Korea.', ja: '韓国の定価より{1}高くなります。', zh: '比韩国定价贵{1}。' }],
+  [r('한국 정가보다 (약 .+원) 낮아요\\.'), { en: '{1} less than the list price in Korea.', ja: '韓国の定価より{1}安くなります。', zh: '比韩国定价低{1}。' }],
+  [r('관세 (\\d+%)'), { en: 'Customs duty {1}', ja: '関税 {1}', zh: '关税 {1}' }], [r('부가세 (\\d+%)'), { en: 'VAT {1}', ja: '付加価値税 {1}', zh: '增值税 {1}' }],
+  [r(`개별소비세는 (${W}[만억]원)을 넘는 부분에만 붙어요\\.`), { en: 'The luxury consumption tax applies only to what lies above {1}.', ja: '個別消費税は{1}を超える部分にだけかかります。', zh: '个别消费税仅对超过{1}的部分征收。' }],
+  [r(`직접 쓸 물건은 (${N})달러까지, 미국에서 보낸 것은 (${N})달러까지 세금이 없어요\\.`), { en: 'Goods for your own use are free up to \${1}, or \${2} when sent from the US.', ja: '自分で使う品は{1}ドルまで、アメリカから送ったものは{2}ドルまで税金がかかりません。', zh: '自用物品{1}美元以内、从美国寄出的{2}美元以内免税。' }],
+  [r('([\\d.]+)에 각 나라 공식 홈페이지에서 확인했어요\\.'), { en: 'Checked on the official site of each country on {1}.', ja: '{1}に各国の公式サイトで確認しました。', zh: '{1}在各国官网确认。' }],
+  [r('([\\d.]+)에 각 쇼핑몰의 세일 화면에서 확인했어요\\.'), { en: 'Checked on each shop’s own sale page on {1}.', ja: '{1}に各ショップのセール画面で確認しました。', zh: '{1}在各商城折扣页面确认。' }],
+  [r('환율은 ([\\d.]+) 유럽중앙은행 기준이에요\\.'), { en: 'Exchange rates: European Central Bank, {1}.', ja: '為替レートは{1}の欧州中央銀行の参照レートです。', zh: '汇率采用欧洲央行{1}参考汇率。' }],
+  [r('환율은 ([\\d.]+) 유럽중앙은행 기준이고, 세관이 쓰는 주간 환율과 조금 달라요\\.'), { en: 'Exchange rates: European Central Bank, {1}. They differ a little from the weekly rates customs uses.', ja: '為替レートは{1}の欧州中央銀行の参照レートで、税関が使う週ごとのレートとは少し異なります。', zh: '汇率采用欧洲央行{1}参考汇率，与海关每周汇率略有不同。' }],
+  [r('([\\d.–]+)에 확인했고 환율은 ([\\d.]+) 유럽중앙은행 기준이에요\\.'), { en: 'Checked on {1}; exchange rates of the European Central Bank, {2}.', ja: '{1}に確認し、為替レートは{2}の欧州中央銀行の参照レートです。', zh: '确认于{1}，汇率采用欧洲央行{2}参考汇率。' }],
+  [r('시즌오프 ((?:\\d+월·?)+)'), { en: (g) => `Season sale in ${months(g[0]).join(', ')}`, ja: 'シーズンオフ {1}', zh: '季末折扣 {1}' }],
+  [r('((?:\\d+월·?)+)'), { en: (g) => months(g[0]).join(', '), ja: (g) => g[0].replace(/월/g, '月'), zh: (g) => g[0].replace(/월/g, '月') }],
+  [r('(\\d{4})년 (\\d+)월(?: (초|중순|말))?(부터)?'), { en: (g) => `${{ 초: 'early ', 중순: 'mid-', 말: 'late ' }[g[2]] || ''}${months(g[1])[0]} ${g[0]}`, ja: (g) => `${g[0]}年${g[1]}月${{ 초: '初め', 중순: '中旬', 말: '末' }[g[2]] || ''}${g[3] ? 'から' : ''}`, zh: (g) => `${g[0]}年${g[1]}月${{ 초: '初', 중순: '中旬', 말: '末' }[g[2]] || ''}${g[3] ? '起' : ''}` }],
+  [r('(\\d{4}\\.\\d{2}\\.\\d{2})부터'), { en: 'from {1}', ja: '{1}から', zh: '{1}起' }],
+  [r('최대 (\\d+%)'), { en: 'up to {1}', ja: '最大{1}', zh: '最高{1}' }],
+  [r('롯데, 신세계, 현대백화점의 (\\d{4})년 일정이에요\\.'), { en: 'The {1} dates of Lotte, Shinsegae and Hyundai department stores.', ja: 'ロッテ、新世界、現代百貨店の{1}年の日程です。', zh: '乐天、新世界、现代百货{1}年的日程。' }],
+  [r('(.+) 세일'), { en: '{1} sales', ja: '{1}のセール', zh: '{1}折扣' }],
   // stock, shops, price span, sources (buy.js, looks.js)
   [r(`(${N})개 중 (${N})개 재고 있음`), { en: '{2} of {1} in stock', ja: '{1}サイズ中{2}サイズ在庫あり', zh: '{1}个尺码中有{2}个有货' }],
   [r(`(${N})곳 더 보기`), { en: '{1} more', ja: 'あと{1}件を見る', zh: '再看{1}处' }], [r(`(${N})곳`), { en: '{1}', ja: '{1}件', zh: '{1}处' }],
@@ -132,7 +162,6 @@ export const RULES = [
   [r(`별점 (${W})점 \\(5점 만점\\)`), { en: '{1} out of 5', ja: '5点満点中{1}点', zh: '{1}分（满分5分）' }],
   [r(`별점 (${W})점`), { en: '{1} stars', ja: '星{1}', zh: '{1}星' }],
   [r(`상품 사진 (\\d+)장`), { en: '{1} product photos', ja: '商品写真{1}枚', zh: '{1}张商品照片' }],
-  [r(`위시 (${N})`), { en: 'Saved {1}', ja: 'お気に入り{1}', zh: '收藏{1}' }],
   // years
   [r('(\\d{4})년 설립'), { en: 'Founded {1}', ja: '{1}年創業', zh: '创立于{1}年' }],
   [r('(\\d{4})년'), { en: '{1}', ja: '{1}年', zh: '{1}年' }],
@@ -141,7 +170,7 @@ export const RULES = [
   [r('(\\d{4})[–-](\\d{2,4})년대'), { en: '{1}–{2}s', ja: '{1}–{2}年代', zh: '{1}–{2}年代' }],
   [r('(\\d{4})년 (\\d+)월 (?:선임|임명|취임|합류|부임)(?: 발표)? ?·?'), { en: 'since {1}.{2} ·', ja: '{1}年{2}月就任 ·', zh: '{1}年{2}月上任 ·' }],
   [r('(\\d{4})년 (?:선임|임명|취임)(?: 발표)? ?·?'), { en: 'since {1} ·', ja: '{1}年就任 ·', zh: '{1}年上任 ·' }],
-  [r('(\\d+)월 (\\d+)주차'), { en: (g) => `${['', 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][g[0]]}, week ${g[1]}`, ja: '{1}月第{2}週', zh: '{1}月第{2}周' }],
+  [r('(\\d+)월 (\\d+)주차'), { en: (g) => `${MONTH[g[0] - 1]}, week ${g[1]}`, ja: '{1}月第{2}週', zh: '{1}月第{2}周' }],
   // sizes
   [r(`(?:약 )?(?:가로|너비|폭) ?(${W})(?: ?cm)? ?[x×,] ?(?:세로|높이|깊이) ?(${W})(?: ?cm)?(?: ?[x×,] ?(?:폭|깊이|두께|높이) ?(${W}))? ?cm`), all3(cm)],
   [r(`(?:약 )?높이 ?(${W})(?: ?cm)? ?[x×,] ?(?:지름|폭|너비) ?(${W}) ?cm`), all3(cm)],

@@ -4,7 +4,9 @@ import * as store from './store.js';
 import { LANG, NAMES, start as startLang, translate, inLang, noteKorean } from './i18n.js';
 import { openSheet, toast, haptic, nativeReady, sheetOpen, closeSheet, closeAllSheets, setNav, openExternal, isNative } from './ui.js';
 import { loadDetails, detailsReady, loadItems, itemsReady } from './data.js';
-import { weekOf, warmSearch, PROD } from './engine.js';
+import { loadMarket, marketReady } from './prices.js';
+import { weekOf, warmSearch, PROD, BRAND } from './engine.js';
+import { priceNow, priceNews } from './hearts.js';
 import { growGrids, grown, regrow, wishLink, wishLabel, searchBtn, watchPictures, WORDMARK, HOME_TABS } from './comp.js';
 import home from './views/home.js';
 import category from './views/category.js';
@@ -20,14 +22,15 @@ import brandStory from './views/brandstory.js';
 import theme from './views/theme.js';
 import looks from './views/looks.js';
 import indexView from './views/index.js';
-import wish from './views/wish.js';
-import my from './views/my.js';
+import saved from './views/saved.js';
+import settings from './views/settings.js';
 import search from './views/search.js';
 import info from './views/info.js';
 import known from './views/known.js';
 import archive from './views/archive.js';
 import deep, { topic } from './views/deep.js';
 import price from './views/price.js';
+import sale from './views/sale.js';
 import talk, { thread } from './views/talk.js';
 import compare from './views/compare.js';
 import { mountSideAds, openPopup, popupDue } from './ads.js';
@@ -44,6 +47,7 @@ const ROUTES = [
   [/^\/trend\/([a-z0-9-]+)$/, 'home', trend],
   [/^\/looks$/, 'home', looks],
   [/^\/price$/, 'home', price],
+  [/^\/sale$/, 'home', sale],
   [/^\/archive$/, 'home', archive],
   [/^\/deep$/, null, deep],
   [/^\/deep\/([a-z0-9-]+)$/, null, topic],
@@ -60,12 +64,13 @@ const ROUTES = [
   [/^\/b\/([a-z0-9-]+)\/about$/, 'brands', brandStory],
   [/^\/t\/([a-z0-9-]+)$/, null, theme],
   [/^\/index$/, null, indexView],
-  [/^\/wish$/, null, wish],
-  [/^\/my$/, 'my', my],
+  [/^\/wish$/, 'wish', saved],
+  [/^\/settings$/, 'wish', settings],
   [/^\/search$/, null, search],
   [/^\/info\/([a-z-]+)$/, null, info],
 ];
-const TABS = [['home', '홈', '#/', 'home'], ['cat', '카테고리', '#/cat', 'list'], ['brands', '브랜드', '#/brands', 'tag'], ['talk', '커뮤니티', '#/talk', 'talk'], ['my', '마이', '#/my', 'user']];
+const TABS = [['home', '홈', '#/', 'home'], ['cat', '카테고리', '#/cat', 'list'], ['brands', '브랜드', '#/brands', 'tag'], ['talk', '커뮤니티', '#/talk', 'talk'], ['wish', '찜', '#/wish', 'heart']];
+const MOVED = { '/my': '/wish' }; // screens of earlier versions
 
 const viewEl = document.getElementById('view');
 const appEl = document.querySelector('.app');
@@ -90,19 +95,28 @@ const parseHash = () => {
   const i = h.indexOf('?');
   return { path: (i < 0 ? h : h.slice(0, i)) || '/', qs: i < 0 ? '' : h.slice(i + 1) };
 };
+/** All items with their notes, and what we know about prices and sales: every screen but the first needs both. */
+const loadAll = () => Promise.all([loadDetails(), loadMarket()]); const allReady = () => detailsReady && marketReady();
 const weekKey = () => { const w = weekOf(new Date()); return `${w.y}-${w.w}`; };
 
 function renderTabs() {
   tabEl.innerHTML = TABS.map(([id, labelText, href, ic]) => `<a class="tab ${tab === id ? 'on' : ''}" href="${href}" data-tab="${id}" ${tab === id ? 'aria-current="page"' : ''}>${icon(ic)}<span>${labelText}</span></a>`).join('');
+  renderNews();
   const path = parseHash().path;
   const cell = ([id, l, href], on) => `<a href="${href}" data-tab="${id}" class="${on ? 'on' : ''}"${on ? ' aria-current="page"' : ''}>${l}</a>`;
   siteEl.innerHTML = `<div class="sb"><a class="sb-m" href="#/" data-tab="home" aria-label="MAISON NOTE 홈">${WORDMARK}</a>
-    <nav class="sb-n" aria-label="주 메뉴">${HOME_TABS.map((t) => cell(t, t[0] === 'home' ? path === '/' : path.startsWith(`/${t[0].replace('themes', 'theme')}`))).join('')}<i></i>${TABS.slice(1, 4).map((t) => cell(t, tab === t[0])).join('')}</nav>
-    <div class="sb-r">${searchBtn()}<a class="icon-btn" href="#/my" data-tab="my" aria-label="마이">${icon('user')}</a><button data-lang aria-label="언어 선택">${LANG.toUpperCase()}</button></div></div>`;
+    <nav class="sb-n" aria-label="주 메뉴">${HOME_TABS.map((t) => cell(t, t[0] === 'home' ? path === '/' : path.startsWith(`/${t[0]}`))).join('')}<i></i>${TABS.slice(1, 4).map((t) => cell(t, tab === t[0])).join('')}</nav>
+    <div class="sb-r">${searchBtn()}${wishLink()}<button data-lang aria-label="언어 선택">${LANG.toUpperCase()}</button></div></div>`;
 }
-/** Wish count in the top bar of the current screen. */
+/** A dot on the hearts: the list price of an item with a heart has changed since the reader last looked. */
+function renderNews() {
+  const el = tabEl.querySelector('[data-tab="wish"]'); const n = tab === 'wish' ? 0 : priceNews().length;
+  el.classList.toggle('news', n > 0); el.setAttribute('aria-label', n ? `찜, 정가가 바뀐 상품 ${n}개` : '찜');
+}
+/** Number of hearts in the menu of the website. */
 function renderWishCount() {
-  document.querySelectorAll('[data-wishlink]').forEach((el) => { el.outerHTML = wishLink(); });
+  siteEl.querySelectorAll('[data-wishlink]').forEach((el) => { el.outerHTML = wishLink(); });
+  if (tabEl.firstElementChild) renderNews();
 }
 
 function go(hash, { replace = false } = {}) {
@@ -115,9 +129,10 @@ function go(hash, { replace = false } = {}) {
 function render() {
   closeAllSheets();
   const { path, qs } = parseHash();
-  if (path !== '/' && !detailsReady) { // only right after the start, or when the app opens on an inner screen
+  if (MOVED[path]) { history.replaceState(history.state, '', `#${MOVED[path]}`); render(); return; }
+  if (path !== '/' && !allReady()) { // only right after the start, or when the app opens on an inner screen
     const at = location.hash;
-    loadDetails().then(() => { if (location.hash === at) render(); }, (e) => { console.error(e); toast('상품 정보를 불러오지 못했어요. 앱을 다시 열어 주세요.'); });
+    loadAll().then(() => { if (location.hash === at) render(); }, (e) => { console.error(e); toast('상품 정보를 불러오지 못했어요. 앱을 다시 열어 주세요.'); });
     return;
   }
   let view = notFound; let params = []; let owner = null;
@@ -149,7 +164,7 @@ function render() {
   document.title = out.title ? `${inLang(out.title)} · MAISON NOTE` : 'MAISON NOTE';
   try { cleanup = out.mount ? out.mount(viewEl.firstElementChild, ctx) || null : null; } catch (e) { console.error(e); }
   // The chosen word of a sideways row must be on screen, wherever it stands in the row.
-  viewEl.querySelectorAll('.subtabs, .chips, .seg').forEach((row) => {
+  viewEl.querySelectorAll('.hnav, .subtabs, .chips, .seg').forEach((row) => {
     const on = row.scrollWidth > row.clientWidth && row.querySelector('.on');
     if (on) { const r = row.getBoundingClientRect(); const o = on.getBoundingClientRect(); if (o.right > r.right || o.left < r.left) row.scrollLeft += o.left - r.left - (r.width - o.width) / 2; }
   });
@@ -189,13 +204,28 @@ function goBack() {
 }
 
 // ---- global clicks: wish hearts, back buttons, internal links ----------------------------------------
-/** Shows the new state on every heart of this item. */
-function markWish(id, on) {
-  document.querySelectorAll(`[data-wish="${CSS.escape(id)}"]`).forEach((b) => {
+/** Shows the new state on every heart of this item or brand. */
+function markHeart(attr, x, on) {
+  document.querySelectorAll(`[${attr}="${CSS.escape(x.id)}"]`).forEach((b) => {
     b.classList.toggle('on', on);
     b.setAttribute('aria-pressed', String(on));
-    b.setAttribute('aria-label', wishLabel(PROD.get(id), on));
+    b.setAttribute('aria-label', wishLabel(x, on));
   });
+}
+/** kind: what the storage does with it and what is said about it. */
+const HEARTS = {
+  'data-wish': { of: (id) => PROD.get(id), flip: (id, at) => store.toggleWish(id, at), keep: (id) => store.wishedAt(id), now: priceNow, max: store.LIMIT.wish, what: '상품은' },
+  'data-love': { of: (id) => BRAND.get(id), flip: (id) => store.toggleLove(id), keep: () => null, now: () => null, max: store.LIMIT.brands, what: '브랜드는' },
+};
+function onHeart(el, attr) {
+  const h = HEARTS[attr]; const x = h.of(el.getAttribute(attr)); const before = h.keep(x.id);
+  const on = h.flip(x.id, h.now(x));
+  if (on === null) { haptic('error'); toast('저장하지 못했어요. 기기 저장 공간을 확인해 주세요.'); return; }
+  if (on === 'full') { haptic('error'); toast(`${h.what} ${h.max}개까지 찜할 수 있어요. 몇 개를 뺀 뒤 담아 주세요.`); return; }
+  markHeart(attr, x, on);
+  haptic(on ? 'success' : 'tick');
+  if (on) toast('찜했어요', { t: '보기', fn: () => go(attr === 'data-love' ? '#/wish?v=brand' : '#/wish') });
+  else toast('찜에서 뺐어요', { t: '되돌리기', fn: () => { if (h.flip(x.id, before || h.now(x)) === true) { markHeart(attr, x, true); haptic('success'); } } });
 }
 // The facts of an item are on their way as soon as a finger touches its card.
 document.addEventListener('pointerdown', (e) => {
@@ -204,18 +234,9 @@ document.addEventListener('pointerdown', (e) => {
 }, { passive: true });
 document.addEventListener('click', (e) => {
   if (e.ctrlKey || e.metaKey || e.shiftKey) return; // a new tab or window, as the browser does it
-  const w = e.target.closest('[data-wish]');
-  if (w) {
-    e.preventDefault();
-    const id = w.dataset.wish;
-    const on = store.toggleWish(id);
-    if (on === null) { haptic('error'); toast('저장하지 못했어요. 기기 저장 공간을 확인해 주세요.'); return; }
-    if (on === 'full') { haptic('error'); toast(`위시리스트에는 ${store.LIMIT.wish}개까지 담을 수 있어요. 몇 개를 뺀 뒤 담아 주세요.`); return; }
-    markWish(id, on);
-    haptic(on ? 'success' : 'tick');
-    if (on) toast('위시리스트에 담았어요');
-    else toast('위시리스트에서 뺐어요', { t: '되돌리기', fn: () => { if (store.toggleWish(id) === true) { markWish(id, true); haptic('success'); } } });
-    return;
+  for (const attr of Object.keys(HEARTS)) {
+    const h = e.target.closest(`[${attr}]`);
+    if (h) { e.preventDefault(); onHeart(h, attr); return; }
   }
   if (e.target.closest('[data-lang]')) { langSheet(); return; }
   if (e.target.closest('[data-act="back"]')) { e.preventDefault(); goBack(); return; }
@@ -293,7 +314,7 @@ history.replaceState({ d: depth }, '', location.hash.length > 1 ? location.href 
 function boot() {
   render();
   // The long texts are read once the first screen is on the display (see data.js).
-  requestAnimationFrame(() => setTimeout(() => loadDetails().then(() => { renderWishCount(); setTimeout(warmSearch, 1500); }).catch(console.error), 60));
+  requestAnimationFrame(() => setTimeout(() => loadAll().then(() => { renderWishCount(); setTimeout(warmSearch, 1500); }).catch(console.error), 60));
   mountSideAds();
   nativeReady();
 }

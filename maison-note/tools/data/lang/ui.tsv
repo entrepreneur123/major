@@ -20,7 +20,7 @@ AI로 만든 이미지가 있어요. 실제 인물이 아니고, 모양과 색�
 아직 이 트렌드에 맞는 상품이 없어요.	No items for this trend yet.	このトレンドに合う商品はまだありません。	暂时没有符合该趋势的商品。
 이 종류에는 아직 소개한 상품이 없어요.	No items of this type yet.	この種類の商品はまだありません。	该类型暂时没有商品。
 직접 쓴 후기는 이 기기에만 저장돼요	Reviews you write stay on this device	自分で書いたレビューはこの端末にだけ保存されます	您写的点评只保存在本设备上
-으로 등록돼요 · 마이에서 바꿀 수 있어요	will be shown as your name · change it in My page	で登録されます · マイページで変更できます	将作为您的昵称显示 · 可在“我的”中修改
+으로 등록돼요 · 설정에서 바꿀 수 있어요	will be shown as your name · change it in Settings	で登録されます · 設定で変更できます	将作为您的昵称显示 · 可在“设置”中修改
 정보를 확인한 페이지가 중고 상품을 팔거나 누가 운영하는지 알 수 없는 곳이라 링크를 걸지 않았어요.	We do not link to the page we checked, because it sells used items or does not say who runs it.	確認したページは中古品を扱うか運営者が不明なため、リンクしていません。	所核实的页面出售二手商品或无法确认经营者，因此未附链接。
 출처로 단 페이지는 자동 접속을 막아서 직접 열어 보지 못했어요. 상품 이름과 다른 공개 자료로 정리했으니, 세부는 링크에서 확인해 주세요.	The source page blocks automated visits, so we could not open it ourselves. We worked from the item's name and other public material; please check the details at the link.	出典のページは自動アクセスを制限しているため、直接開いて確認できていません。商品名とほかの公開資料をもとにまとめたので、詳細はリンク先でご確認ください。	来源页面限制自动访问，我们未能直接打开。内容依据商品名称和其他公开资料整理，细节请在链接中确认。
 메종 노트는 상품을 팔지 않아요. 정품 여부와 판매, 배송, 환불은 그 사이트가 맡아요.	MAISON NOTE does not sell anything. Authenticity, sale, delivery and refunds are up to that site.	MAISON NOTEは商品を販売していません。真贋、販売、配送、返金はリンク先のサイトが担当します。	MAISON NOTE不销售商品。正品、销售、配送和退款由对应网站负责。
@@ -44,8 +44,6 @@ AI로 만든 이미지가 있어요. 실제 인물이 아니고, 모양과 색�
 닉네임을 저장했어요	Nickname saved	ニックネームを保存しました	昵称已保存
 삭제했어요	Deleted	削除しました	已删除
 상품 정보를 불러오지 못했어요. 앱을 다시 열어 주세요.	Could not load the item details. Please open the app again.	商品情報を読み込めませんでした。アプリを開き直してください。	无法加载商品信息，请重新打开应用。
-위시리스트에 담았어요	Saved	お気に入りに追加しました	已收藏
-위시리스트에서 뺐어요	Removed from saved	お気に入りから外しました	已取消收藏
 되돌리기	Undo	元に戻す	撤销
 이름과 링크를 복사했어요	Name and link copied	名前とリンクをコピーしました	已复制名称和链接
 저장하지 못했어요. 기기 저장 공간을 확인해 주세요.	Could not save. Please check the free space on your device.	保存できませんでした。端末の空き容量を確認してください。	保存失败，请检查设备存储空间。
@@ -281,7 +279,6 @@ V&A 박물관	V&A Museum	V&A博物館	V&A博物馆
 브랜드와의 관계	Our tie to the brands	ブランドとの関係	与品牌的关系
 메종 노트는 어느 브랜드의 공식 앱도 아니고, 제휴나 후원 관계가 없어요. 이름과 로고의 권리는 각 권리자에게 있고, 브랜드를 구분해 알리려고만 써요. 매장 가격은 여기 적힌 정가와 다를 수 있어요.	Maison Note is not the official app of any brand and has no partnership or sponsorship. Names and logos belong to their owners and are used only to tell brands apart. Shop prices may differ from those shown here.	メゾンノートはどのブランドの公式アプリでもなく、提携や後援もありません。名称とロゴの権利は各権利者にあり、ブランドを見分けるためだけに使います。店頭価格はここに書いた定価と違うことがあります。	Maison Note并非任何品牌的官方应用，亦无合作或赞助关系。名称与标志归各权利人所有，仅用于区分品牌。门店价格可能与此处定价不同。
 국내 정가(원화)를 먼저 적어요. 찾지 못하면 브랜드 해외 공식 사이트의 정가를 그 나라 돈으로 적고, 확인한 날 환율로 바꾼 원화를 옆에 적어요. 세금과 배송비는 빠져 있어요.	The Korean list price comes first. Where we cannot find it, we give the price on the brand’s official site abroad in that currency, with the value in won at that day’s rate. Tax and shipping are not included.	韓国の定価を優先します。見つからない場合は、ブランドの海外公式サイトの定価を現地通貨で書き、確認日の為替で換算したウォンを添えます。税金と送料は含みません。	优先写韩国定价。找不到时写品牌海外官网的当地货币定价，并附查询当天汇率换算的韩元。不含税费与运费。
-할인가나 리셀가는 다루지 않아요.	Sale and resale prices are left out.	セール価格やリセール価格は扱いません。	不收录折扣价与转售价。
 한국 정가를 찾지 못해 브랜드의 해외 공식 사이트 가격을 적었어요. 원화는 그날 환율로 바꾼 값이고 세금과 배송비는 빠져 있어요. 한국 매장 가격은 달라요.	We could not find the Korean price, so this is the price on the brand’s official site abroad. The won value uses that day’s rate; tax and shipping are not included. Shop prices in Korea differ.	韓国の定価が見つからず、ブランドの海外公式サイトの価格を書きました。ウォンはその日の為替による換算で、税金と送料は含みません。韓国の店頭価格とは異なります。	未找到韩国定价，因此写的是品牌海外官网价格。韩元按当天汇率换算，不含税费与运费，与韩国门店价格不同。
 확인한 지 90일이 넘어 지금은 다를 수 있어요.	Checked more than 90 days ago, so it may have changed.	確認から90日以上たっており、今は違うかもしれません。	查询已超过90天，现在可能有变。
 정가는 자주 바뀌니 사기 전에 매장에서 확인해 주세요.	List prices change often; please check with a shop before buying.	定価はよく変わるので、買う前に店舗で確認してください。	定价经常变动，购买前请向门店确认。
@@ -1757,3 +1754,200 @@ V넥	V-neck	Vネック	V领
 브랜드 공식 온라인 스토어의 스위스 가격 (부가세 제외)	Swiss price on the brand’s official online store (excl. VAT)	ブランド公式オンラインストアのスイス価格（付加価値税抜き）	品牌官方网店的瑞士价格（不含增值税）
 장어 가죽	Eel leather	ウナギ革	鳗鱼皮
 오스트리치 깃털	Ostrich feather	オーストリッチの羽根	鸵鸟羽毛
+가격 정보	About the price	価格について	价格信息
+상품 가격	Item price	商品価格	商品价格
+모두 더하면	In total	合計	合计
+배송비를 뺀 어림값이에요.	An estimate without shipping.	送料を除いた概算です。	不含运费的估算。
+직접 계산하기	Calculate it yourself	自分で計算する	自行计算
+계산 방법	How it is worked out	計算方法	计算方法
+해외에서 사 오면	Bought abroad	海外で買うと	从海外购入
+프랑스에서 사 오면	Bought in France	フランスで買うと	从法国购入
+일본에서 사 오면	Bought in Japan	日本で買うと	从日本购入
+미국에서 사 오면	Bought in the US	アメリカで買うと	从美国购入
+개별소비세	Luxury consumption tax	個別消費税	个别消费税
+교육세	Education tax	教育税	教育税
+세일	Sales	セール	折扣
+나라별 정가	List price by country	国別の定価	各国官方定价
+프랑스와 일본 값에는 현지 부가세가 들어 있고, 미국 값에는 판매세가 빠져 있어요.	Prices in France and Japan include local VAT; US prices leave out sales tax.	フランスと日本の価格は現地の付加価値税込み、アメリカの価格は売上税抜きです。	法国和日本的价格含当地增值税，美国的价格不含销售税。
+아시아경제	The Asia Business Daily	アジア経済	亚洲经济
+아시아경제 영문판	The Asia Business Daily	アジア経済（英語版）	亚洲经济（英文版）
+뉴데일리	NewDaily	NewDaily	NewDaily
+더팩트	THE FACT	THE FACT	THE FACT
+헤럴드경제(영문)	Herald Business (English)	ヘラルド経済（英語）	先驱经济（英文）
+이코노미스트	Economist (Korea)	エコノミスト（韓国）	经济学人（韩国）
+머니투데이	Money Today	マネートゥデイ	今日货币
+위키트리	WikiTree	WikiTree	WikiTree
+현대백화점그룹 뉴스룸	Hyundai Department Store Group newsroom	現代百貨店グループ ニュースルーム	现代百货集团新闻室
+현대백화점	Hyundai Department Store	現代百貨店	现代百货
+갤러리아백화점	Galleria Department Store	ギャラリア百貨店	Galleria百货
+롯데백화점 광주점	Lotte Department Store, Gwangju	ロッテ百貨店 光州店	乐天百货光州店
+국내 주요 백화점 매장	Major department stores in Korea	韓国の主要百貨店の店舗	韩国主要百货店门店
+한섬 매장·더한섬닷컴	Handsome stores and thehandsome.com	HANDSOME店舗・thehandsome.com	Handsome门店及thehandsome.com
+보도에 나온 날짜예요. 해마다, 매장마다 다르고 빠지는 상품도 있어요.	These are the days the press reported. They differ by year and store, and some items are left out.	報道にあった日付です。年や店舗によって異なり、対象外の商品もあります。	这是媒体报道的日期。每年、每家门店各不相同，也有不参加的商品。
+할인율 보도 없음	Reduction not reported	割引率の報道なし	未报道折扣幅度
+의류와 신발 같은 시즌 상품으로 시즌오프를 한다고 보도됐어요. 시기는 나오지 않았어요.	Reported to hold a season sale on seasonal items such as clothing and shoes. No dates were given.	衣料や靴などのシーズン商品でシーズンオフセールをすると報道されました。時期は出ていません。	据报道，服装和鞋履等当季商品会有季末折扣，未提及时间。
+공식적인 시즌오프를 사실상 하지 않는 브랜드로 보도됐어요.	Reported as brands that hold practically no official season sale.	公式のシーズンオフセールを事実上行わないブランドと報道されました。	据报道，这些品牌实际上不做官方季末折扣。
+시즌오프 있음	Has a season sale	シーズンオフあり	有季末折扣
+공식 시즌오프 없음	No official season sale	公式シーズンオフなし	无官方季末折扣
+같음	same	同じ	相同
+세금	Tax	税金	税费
+면세	Free	免税	免税
+넘으면 전체 금액에 매겨요.	Above that, the whole amount is taxed.	超えると全額に課税されます。	超出后按全额征税。
+정가 기록	List price history	定価の記録	定价记录
+언론이 보도한 한국 정가예요. 보도되지 않은 변동은 빠져 있을 수 있어요.	List prices in Korea as the press reported them. Changes that were not reported may be missing.	報道された韓国の定価です。報道されなかった変更は抜けている場合があります。	媒体报道的韩国官方定价。未被报道的变动可能缺失。
+한국 정가와 거의 같아요.	About the same as the list price in Korea.	韓国の定価とほぼ同じです。	与韩国官方定价几乎相同。
+의류, 신발, 스카프, 시즌 액세서리 위주예요. 클래식 플랩백, 2.55백 같은 대표 가방과 지갑은 사실상 빠져요.	Mostly clothing, shoes, scarves and seasonal accessories. Signature bags such as the Classic Flap and the 2.55, and wallets, are practically left out.	衣料、靴、スカーフ、シーズンアクセサリーが中心です。クラシックフラップや2.55などの代表的なバッグと財布は事実上対象外です。	以服装、鞋履、围巾和当季配饰为主。经典翻盖包、2.55等代表手袋和钱包实际上不参加。
+설정	Settings	設定	设置
+세금 계산	Import tax	税金計算	税费计算
+정가 변동	Price changes	定価の変動	定价变动
+나라별	By country	国別	各国
+찜	Saved	お気に入り	收藏
+세일 코너	Sale section	セール会場	折扣专区
+배송비	Shipping	送料	运费
+스카프·선글라스	Scarves & sunglasses	スカーフ・サングラス	围巾·太阳镜
+벨트·가죽장갑	Belts & leather gloves	ベルト・革手袋	腰带·皮手套
+향수·화장품	Fragrance & beauty	香水・コスメ	香水·彩妆
+통화	Currency	通貨	货币
+미국 달러	US dollar	米ドル	美元
+유로	Euro	ユーロ	欧元
+일본 엔	Japanese yen	日本円	日元
+영국 파운드	British pound	英ポンド	英镑
+스위스 프랑	Swiss franc	スイスフラン	瑞士法郎
+홍콩 달러	Hong Kong dollar	香港ドル	港元
+중국 위안	Chinese yuan	人民元	人民币
+호주 달러	Australian dollar	豪ドル	澳元
+캐나다 달러	Canadian dollar	カナダドル	加元
+일반 세율로 어림한 값이에요.	An estimate with the general rates.	一般税率による概算です。	按一般税率估算。
+계산 방법과 근거	Method and sources	計算方法と根拠	计算方法与依据
+최근 본	Recent	最近見た	最近浏览
+지금 세일하는 쇼핑몰	Shops with a sale now	いまセール中のショップ	正在打折的商城
+들여올 때 세금 계산하기	Work out the import tax	持ち込む時の税金を計算	计算入境税费
+브랜드별 시즌오프	Season sales by brand	ブランド別シーズンオフ	各品牌季末折扣
+오른 제품	Raised	値上げ	涨价
+내린 제품	Lowered	値下げ	降价
+2025년 10월부터 언론이 보도한 한국 정가 변동이에요.	Changes of list prices in Korea the press has reported since October 2025.	2025年10月以降に報道された韓国の定価の変動です。	2025年10月以来媒体报道的韩国定价变动。
+보도되지 않은 변동은 여기에 없어요.	Changes that were not reported are not here.	報道されなかった変更は載っていません。	未被报道的变动不在此列。
+캐나다 편집숍	Boutique, Canada	カナダのセレクトショップ	加拿大买手店
+두바이 신발 편집숍	Shoe boutique, Dubai	ドバイの靴専門セレクトショップ	迪拜鞋履买手店
+7일이 지나면 여기에서 자동으로 사라져요.	After 7 days an entry disappears from here by itself.	7日過ぎると自動的に消えます。	7天后会自动从这里消失。
+한국으로 보내는지는 쇼핑몰마다 달라요.	Whether they ship to Korea differs by shop.	韓国への配送はショップにより異なります。	是否寄往韩国因商城而异。
+수수료를 받는 링크는 없어요.	None of these links pays us a commission.	手数料を受け取るリンクはありません。	没有任何收取佣金的链接。
+최근 7일 안에 확인한 세일이 없어요. 오래된 정보는 자동으로 숨겨요.	We have not checked a sale within the last 7 days. Older entries are hidden by themselves.	直近7日以内に確認したセールはありません。古い情報は自動的に非表示になります。	最近7天内没有确认过的折扣。过期信息会自动隐藏。
+다가오는 시즌오프	Season sales starting soon	まもなく始まるシーズンオフ	即将开始的季末折扣
+봄·여름 상품은 5–6월, 가을·겨울 상품은 11–1월에 시작한 경우가 많았어요.	Most sales of spring–summer items began in May or June, of autumn–winter items between November and January.	春夏物は5〜6月、秋冬物は11〜1月に始まることが多くありました。	春夏款多在5–6月开始，秋冬款多在11–1月开始。
+가장 최근 해	Latest year	最も新しい年	最近一年
+그 전	Before	それ以前	更早
+달력에 없는 브랜드	Brands not in the calendar	カレンダーにないブランド	日历中没有的品牌
+백화점 정기 세일	Department stores’ regular sales	百貨店の定期セール	百货店定期折扣
+신년	New Year	新年	新年
+점포와 브랜드마다 날짜와 참여 여부가 달라요.	Dates and participation differ by store and brand.	店舗やブランドによって日程と参加の有無が異なります。	各门店、各品牌的日期和参与情况不同。
+한국 정가와 비교	Against Korea	韓国の定価と比較	与韩国定价相比
+공식 홈페이지에 있는 같은 제품 번호의 정가를 나라끼리 견준 중간값이에요.	The median difference between list prices of the same product numbers on official sites.	公式サイトで同じ品番の定価を国ごとに比べた中央値です。	官网上相同货号的定价在各国之间差异的中位数。
+가격을 적으면 세금을 더한 금액이 나와요.	Enter a price to see it with the taxes added.	価格を入力すると税金を加えた金額が出ます。	输入价格即可看到含税金额。
+최근에 본 상품이 없어요.	No items viewed recently.	最近見た商品はありません。	没有最近浏览的商品。
+정하기	Set	設定する	设置
+세일 정보	Sale information	セール情報	折扣信息
+로그인이 없는 서비스예요. 찜, 후기, 글과 투표는 이 기기에만 저장돼요.	There is no login. What you save, your reviews, posts and votes stay on this device only.	ログインのないサービスです。お気に入り、レビュー、投稿、投票はこの端末にだけ保存されます。	本服务无需登录。收藏、点评、帖子和投票仅保存在此设备上。
+내 글과 후기	My posts and reviews	自分の投稿とレビュー	我的帖子和点评
+내 글	Mine	自分の投稿	我的
+내 후기	My reviews	自分のレビュー	我的点评
+찜했어요	Saved	お気に入りに追加しました	已收藏
+찜에서 뺐어요	Removed from saved	お気に入りから外しました	已取消收藏
+찜한 상품	Saved items	お気に入りの商品	收藏的商品
+설정으로 가기	Go to settings	設定へ	前往设置
+상품 보러 가기	Browse items	商品を見る	去看商品
+브랜드 보러 가기	Browse brands	ブランドを見る	去看品牌
+마음에 드는 상품의 하트를 누르면	Tap the heart on an item you like	気に入った商品のハートを押すと	点按喜欢的商品上的爱心
+브랜드 화면의 하트를 누르면	Tap the heart on a brand’s page	ブランド画面のハートを押すと	点按品牌页面上的爱心
+여기에 모여요.	and it is kept here.	ここに集まります。	就会收集在这里。
+찜한 상품과 브랜드, 내 후기, 내 글과 투표, 최근 본 상품, 최근 검색어, 닉네임이 모두 지워져요. 되돌릴 수 없어요.	Saved items and brands, your reviews, posts and votes, recent items and searches and your nickname are all deleted. This cannot be undone.	お気に入りの商品とブランド、レビュー、投稿と投票、最近見た商品、検索履歴、ニックネームがすべて削除されます。元に戻せません。	收藏的商品和品牌、点评、帖子和投票、最近浏览、搜索记录和昵称都会被删除，且无法恢复。
+세일 정보 기준	How sales are listed	セール情報の基準	折扣信息标准
+세일은 날짜와 출처가 있는 것만 적어요. 다음 세일을 예상해서 적지 않아요.	We list only sales with a date and a source. We do not predict the next one.	日付と出典のあるセールだけを載せます。次のセールを予想して書くことはありません。	只收录有日期和来源的折扣，不预测下一次折扣。
+쇼핑몰의 세일 화면을 직접 열어 확인한 곳이에요. 확인한 지 7일이 지나면 자동으로 사라져요.	We opened each shop’s own sale page. An entry disappears by itself 7 days after we checked it.	ショップのセール画面を直接開いて確認したところです。確認から7日過ぎると自動的に消えます。	均为直接打开商城折扣页面确认过的。确认7天后自动消失。
+백화점과 언론이 알린 시작일이에요. 2022년부터의 보도를 모았고, 보도가 없었던 해는 비어 있어요. 세일을 하지 않았다는 뜻은 아니에요.	Start dates announced by department stores and the press, from 2022 on. A year without a report is left empty; it does not mean there was no sale.	百貨店と報道が伝えた開始日です。2022年以降の報道を集め、報道のなかった年は空いています。セールがなかったという意味ではありません。	由百货店和媒体公布的开始日期，收录2022年以来的报道。没有报道的年份留空，并不表示没有折扣。
+할인율	Reduction	割引率	折扣幅度
+보도나 세일 화면에 적힌 그대로예요. 상품마다 다르고, 대표 가방처럼 빠지는 상품이 있어요.	As written in the report or on the sale page. It differs by item, and some, such as signature bags, are left out.	報道やセール画面に書かれているとおりです。商品によって異なり、代表的なバッグのように対象外の商品もあります。	按报道或折扣页面原文。各商品不同，代表手袋等可能不参加。
+수수료를 받는 링크는 없어요. 생기면 그 링크에 '광고'라고 적을게요.	None of the links pays us a commission. If one ever does, it will be marked as an ad.	手数料を受け取るリンクはありません。できた場合はそのリンクに「広告」と表示します。	没有收取佣金的链接。今后如有，会在该链接上标注“广告”。
+세금 계산 방법	How import tax is worked out	税金の計算方法	税费计算方法
+해외에서 산 물건을 한국으로 들여올 때 내는 세금을 일반 세율로 어림해요. 실제 세액은 세관이 정해요.	An estimate, with the general rates, of the tax on goods bought abroad and brought into Korea. Customs decides the actual amount.	海外で買った品を韓国に持ち込む時の税金を一般税率で概算します。実際の税額は税関が決めます。	按一般税率估算从海外购物带入韩国时的税费。实际税额由海关决定。
+순서	In order	順序	步骤
+관세	Customs duty	関税	关税
+상품 가격과 배송비를 더한 금액에 매겨요. 가방, 지갑, 시계, 주얼리, 향수는 8%, 의류와 신발은 13%로 계산해요.	Charged on the price plus shipping: 8% for bags, wallets, watches, jewellery and perfume, 13% for clothing and shoes.	商品価格と送料の合計にかかります。バッグ、財布、時計、ジュエリー、香水は8%、衣料と靴は13%で計算します。	按商品价格加运费计征。手袋、钱包、腕表、珠宝、香水按8%，服装和鞋履按13%计算。
+가방과 시계는 200만원, 주얼리는 500만원을 넘는 부분의 20%예요.	20% of what lies above ₩2,000,000 for bags and watches, ₩5,000,000 for jewellery.	バッグと時計は200万ウォン、ジュエリーは500万ウォンを超える部分の20%です。	手袋和腕表超过200万韩元、珠宝超过500万韩元的部分征收20%。
+개별소비세의 30%예요.	30% of the luxury consumption tax.	個別消費税の30%です。	个别消费税的30%。
+부가세	VAT	付加価値税	增值税
+위 금액을 모두 더한 값의 10%예요.	10% of all of the above added up.	上の金額をすべて足した額の10%です。	以上金额合计的10%。
+세금이 없는 경우	When there is no tax	税金がかからない場合	免税的情况
+직접 쓸 물건은 150달러까지, 미국에서 보낸 것은 200달러까지 세금이 없어요. 넘으면 넘은 만큼이 아니라 전체 금액에 매겨요.	Goods for your own use are free up to $150, or $200 when sent from the US. Above that the whole amount is taxed, not just the excess.	自分で使う品は150ドルまで、アメリカから送ったものは200ドルまで税金がかかりません。超えると超過分ではなく全額に課税されます。	自用物品150美元以内、从美国寄出的200美元以内免税。超出后按全额而非超出部分征税。
+여행에서 직접 들고 오면 1인당 800달러까지 면세예요. 이 계산에는 넣지 않았어요.	Goods you carry back from a trip are free up to $800 per person. That is not part of this calculation.	旅行で自分で持ち帰る場合は1人800ドルまで免税です。この計算には入れていません。	旅行随身携带入境每人800美元以内免税。本计算未包含此项。
+달라질 수 있는 것	What may differ	変わりうること	可能不同之处
+유럽연합, 영국, 미국에서 만든 물건은 원산지를 증명하면 관세가 없어질 수 있어요.	Goods made in the EU, the UK or the US may be free of duty if their origin is proven.	EU、イギリス、アメリカで作られた品は、原産地を証明すれば関税がなくなることがあります。	在欧盟、英国、美国制造的商品，如能证明原产地，可能免关税。
+우편이나 특송으로 들어오면 여러 세금을 하나로 합친 간이세율을 쓰기도 해요.	Post and courier parcels may be taxed at a simplified rate that combines the taxes.	郵便や宅配便で届く場合、複数の税金をまとめた簡易税率が使われることもあります。	邮寄或快递入境时，也可能采用将多项税费合一的简易税率。
+세관은 주마다 정하는 환율을 써요. 여기서는 유럽중앙은행의 기준 환율을 써요.	Customs uses a rate set every week. Here we use the reference rate of the European Central Bank.	税関は毎週決める為替レートを使います。ここでは欧州中央銀行の参照レートを使います。	海关使用每周公布的汇率。这里使用欧洲央行的参考汇率。
+모피, 자동차, 술, 식품은 세율이 따로 있어 계산하지 않아요.	Fur, cars, alcohol and food have rates of their own and are not calculated.	毛皮、自動車、酒、食品は税率が別にあるため計算しません。	皮草、汽车、酒类和食品另有税率，不予计算。
+근거	Sources	根拠	依据
+관세청 해외직구 세액 조회	Korea Customs: tax on online purchases abroad	韓国関税庁 海外直購の税額照会	韩国关税厅 海外直购税额查询
+관세청 여행자 휴대품 세액 조회	Korea Customs: tax on travellers’ goods	韓国関税庁 旅行者携帯品の税額照会	韩国关税厅 旅客携带物品税额查询
+정책브리핑, 해외직구 면세 한도	Korea Policy Briefing: duty-free limit	韓国政策ブリーフィング、海外直購の免税限度	韩国政策简报：海外直购免税额度
+한미 FTA 관세율표(기본세율)	KORUS FTA tariff schedule (base rates)	韓米FTA関税率表（基本税率）	韩美自贸协定关税表（基准税率）
+유럽중앙은행 기준 환율	ECB reference rates	欧州中央銀行の参照レート	欧洲央行参考汇率
+'검색 결과 기준'이라고 적힌 가격은 공식 사이트 페이지를 소개한 검색 결과에서 읽은 값이에요. 지금 가격과 다를 수 있어요.	A price marked “as shown in search results” was read from a search result about the official page. It may differ from today’s price.	「検索結果」と書かれた価格は、公式サイトのページを紹介した検索結果から読んだ値です。現在の価格と異なる場合があります。	标注“搜索结果”的价格读取自介绍官网页面的搜索结果，可能与现价不同。
+상품 옆에는 정가만 적어요.	Beside an item we write the list price only.	商品の横には定価だけを書きます。	商品旁只标官方定价。
+할인은 세일 화면에 따로 모으고, 리셀가는 다루지 않아요.	Sales have a screen of their own; resale prices are left out.	割引はセール画面にまとめ、リセール価格は扱いません。	折扣另设页面汇总，不收录转售价。
+상품 화면의 정가 기록은 언론이 보도한 한국 정가예요. 줄마다 날짜와 기사 링크가 있고, 보도되지 않은 변동은 빠져 있을 수 있어요.	The list price history on an item’s page is what the press reported for Korea. Each line has its date and article; changes that were not reported may be missing.	商品画面の定価の記録は、報道された韓国の定価です。各行に日付と記事へのリンクがあり、報道されなかった変更は抜けている場合があります。	商品页的定价记录为媒体报道的韩国定价。每行附日期和报道链接，未被报道的变动可能缺失。
+나라별 정가는 브랜드의 나라별 공식 홈페이지에서 같은 제품 번호를 찾아 읽은 값이에요. 세일 중인 페이지는 뺐어요.	List prices by country were read on the brand’s official site of each country, for the same product number. Pages with a sale were left out.	国別の定価は、ブランドの国別公式サイトで同じ品番を探して読んだ値です。セール中のページは除きました。	各国定价读取自品牌各国官网上相同货号的页面，已排除打折中的页面。
+로그인 없이 쓰는 방식으로 준비하고 있어요. 신고 접수와 처리, 이용자 차단, 운영자 검토가 갖춰진 뒤에 글을 서로 볼 수 있게 열어요.	We are preparing it to work without a login. Posts will be visible to others once reporting, blocking and staff review are in place.	ログインなしで使える形で準備しています。通報の受付と対応、利用者のブロック、運営による確認が整ってから、投稿を互いに見られるようにします。	我们正准备以无需登录的方式运行。待举报受理与处理、屏蔽用户和运营审核就绪后，帖子才会互相可见。
+쓴 글과 후기가 여기에 모여요.	Your posts and reviews are kept here.	書いた投稿とレビューがここに集まります。	你写的帖子和点评会收集在这里。
+세일 기록	Past sales	セールの記録	折扣记录
+이야기	Talk	みんなの話	讨论
+이 상품을 두고 궁금한 점이나 써 본 이야기를 남겨 보세요.	Ask about this item, or tell how it has been to use.	この商品について気になることや使った感想を書いてみてください。	写下你对这件商品的疑问或使用感受。
+이 기기에서 찜하거나 후기를 쓴 상품은 조금 올라가요.	Items you saved or reviewed on this device move up a little.	この端末でお気に入りに入れたりレビューを書いた商品は少し上がります。	在此设备上收藏或点评过的商品会略微靠前。
+차오차오 백	Ciao Ciao Bag	Ciao Ciao Bag	Ciao Ciao Bag
+콰트로 클래식 펜던트 스몰	Quatre Classique Pendant, Small	Quatre Classique Pendant, Small	Quatre Classique Pendant, Small
+다무르 펜던트 다이아몬드 라지 옐로우 골드	d’Amour Pendant, Large, Yellow Gold	d’Amour Pendant, Large, Yellow Gold	d’Amour Pendant, Large, Yellow Gold
+러브 브레이슬릿 미디엄, 옐로우 골드·핑크 골드	Love Bracelet, Medium, Yellow or Rose Gold	Love Bracelet, Medium, Yellow or Rose Gold	Love Bracelet, Medium, Yellow or Rose Gold
+러브 언리미티드 링 옐로우 골드	Love Unlimited Ring, Yellow Gold	Love Unlimited Ring, Yellow Gold	Love Unlimited Ring, Yellow Gold
+러브링 클래식, 옐로우 골드·핑크 골드	Love Ring, Classic, Yellow or Rose Gold	Love Ring, Classic, Yellow or Rose Gold	Love Ring, Classic, Yellow or Rose Gold
+발롱블루 드 까르띠에 33mm 핑크골드 가죽	Ballon Bleu de Cartier 33 mm, Rose Gold, Leather	Ballon Bleu de Cartier 33 mm, Rose Gold, Leather	Ballon Bleu de Cartier 33 mm, Rose Gold, Leather
+베누아 워치 미니, 옐로우 골드·핑크 골드	Baignoire Watch, Mini, Yellow or Rose Gold	Baignoire Watch, Mini, Yellow or Rose Gold	Baignoire Watch, Mini, Yellow or Rose Gold
+클래쉬 드 까르띠에 브레이슬릿 스몰 핑크 골드	Clash de Cartier Bracelet, Small, Rose Gold	Clash de Cartier Bracelet, Small, Rose Gold	Clash de Cartier Bracelet, Small, Rose Gold
+탱크 루이 까르띠에 워치 스몰	Tank Louis Cartier Watch, Small	Tank Louis Cartier Watch, Small	Tank Louis Cartier Watch, Small
+탱크 루이 매뉴얼 와인딩	Tank Louis Cartier, Manual Winding	Tank Louis Cartier, Manual Winding	Tank Louis Cartier, Manual Winding
+탱크 루이 미니 옐로우골드	Tank Louis Cartier, Mini, Yellow Gold	Tank Louis Cartier, Mini, Yellow Gold	Tank Louis Cartier, Mini, Yellow Gold
+탱크 머스트 드 까르띠에 워치 스몰, 다이아몬드 베젤	Tank Must de Cartier Watch, Small, Diamond Bezel	Tank Must de Cartier Watch, Small, Diamond Bezel	Tank Must de Cartier Watch, Small, Diamond Bezel
+탱크 아메리칸 워치 미니 핑크골드 가죽	Tank Américaine Watch, Mini, Rose Gold, Leather	Tank Américaine Watch, Mini, Rose Gold, Leather	Tank Américaine Watch, Mini, Rose Gold, Leather
+팬더 드 까르띠에 스몰, 다이아몬드 세팅	Panthère de Cartier, Small, Diamond-set	Panthère de Cartier, Small, Diamond-set	Panthère de Cartier, Small, Diamond-set
+라지 룰루 백	Large Lulu Bag	Large Lulu Bag	Large Lulu Bag
+틴 룰루 백	Teen Lulu Bag	Teen Lulu Bag	Teen Lulu Bag
+보이 샤넬 플랩백	Boy Chanel Flap Bag	Boy Chanel Flap Bag	Boy Chanel Flap Bag
+코코 크러쉬 18K 베이지 골드 브레이슬릿	Coco Crush Bracelet, 18K Beige Gold	Coco Crush Bracelet, 18K Beige Gold	Coco Crush Bracelet, 18K Beige Gold
+코코 크러쉬 18K 옐로우 골드 스몰 링	Coco Crush Ring, Small, 18K Yellow Gold	Coco Crush Ring, Small, 18K Yellow Gold	Coco Crush Ring, Small, 18K Yellow Gold
+코코 크러쉬 18K 화이트 골드 미니링, 다이아몬드	Coco Crush Ring, Mini, 18K White Gold, Diamonds	Coco Crush Ring, Mini, 18K White Gold, Diamonds	Coco Crush Ring, Mini, 18K White Gold, Diamonds
+클래식 플랩백 스몰	Classic Flap Bag, Small	Classic Flap Bag, Small	Classic Flap Bag, Small
+로즈드방 반지, 핑크골드·다이아몬드·핑크 오팔	Rose des Vents Ring, Rose Gold, Diamond, Pink Opal	Rose des Vents Ring, Rose Gold, Diamond, Pink Opal	Rose des Vents Ring, Rose Gold, Diamond, Pink Opal
+마몽 미니 숄더백	Marmont Mini Shoulder Bag	Marmont Mini Shoulder Bag	Marmont Mini Shoulder Bag
+메르카토 스몰 토트백	Mercato Small Tote Bag	Mercato Small Tote Bag	Mercato Small Tote Bag
+쁘띠 듀크 더블 페이스 스카프 90	Petit Duc Double Face Scarf 90	Petit Duc Double Face Scarf 90	Petit Duc Double Face Scarf 90
+산토리니 샌들	Santorini Sandal	Santorini Sandal	Santorini Sandal
+아워 로퍼	Hour Loafer	Hour Loafer	Hour Loafer
+파일럿 워치 마크 XX 스틸 브레이슬릿 40mm	Pilot’s Watch Mark XX, Steel Bracelet, 40 mm	Pilot’s Watch Mark XX, Steel Bracelet, 40 mm	Pilot’s Watch Mark XX, Steel Bracelet, 40 mm
+썸머 참스 워크 로퍼 사슴가죽	Summer Charms Walk Loafer, Deerskin	Summer Charms Walk Loafer, Deerskin	Summer Charms Walk Loafer, Deerskin
+스피디 반둘리에 30	Speedy Bandoulière 30	Speedy Bandoulière 30	Speedy Bandoulière 30
+씨마스터 아쿠아 테라 쉐이드	Seamaster Aqua Terra Shades	Seamaster Aqua Terra Shades	Seamaster Aqua Terra Shades
+루트 라지 가죽 토트백	Route Large Leather Tote Bag	Route Large Leather Tote Bag	Route Large Leather Tote Bag
+루트 라지 캔버스 및 가죽 토트백	Route Large Canvas and Leather Tote Bag	Route Large Canvas and Leather Tote Bag	Route Large Canvas and Leather Tote Bag
+미디엄 가죽 백팩	Medium Leather Backpack	Medium Leather Backpack	Medium Leather Backpack
+보니 라지 가죽 핸드백	Bonnie Large Leather Handbag	Bonnie Large Leather Handbag	Bonnie Large Leather Handbag
+서브마리너 데이트 18K 옐로골드 41mm	Submariner Date, 18K Yellow Gold, 41 mm	Submariner Date, 18K Yellow Gold, 41 mm	Submariner Date, 18K Yellow Gold, 41 mm
+스카이-드웰러 18K 에버로즈 골드 42mm	Sky-Dweller, 18K Everose Gold, 42 mm	Sky-Dweller, 18K Everose Gold, 42 mm	Sky-Dweller, 18K Everose Gold, 42 mm
+아쿠아레이서 프로페셔널 300 스틸&세라믹	Aquaracer Professional 300, Steel & Ceramic	Aquaracer Professional 300, Steel & Ceramic	Aquaracer Professional 300, Steel & Ceramic
+노트 링, 로즈 골드 및 플래티넘·다이아몬드	Knot Ring, Rose Gold and Platinum, Diamonds	Knot Ring, Rose Gold and Platinum, Diamonds	Knot Ring, Rose Gold and Platinum, Diamonds
+빈티지 알함브라 펜던트, 18K 화이트골드·마더오브펄	Vintage Alhambra Pendant, 18K White Gold, Mother-of-Pearl	Vintage Alhambra Pendant, 18K White Gold, Mother-of-Pearl	Vintage Alhambra Pendant, 18K White Gold, Mother-of-Pearl
+플라워레이스 네크리스	Flowerlace Necklace	Flowerlace Necklace	Flowerlace Necklace
+플라워레이스 링	Flowerlace Ring	Flowerlace Ring	Flowerlace Ring
+플라워레이스 링, 화이트골드·다이아몬드	Flowerlace Ring, White Gold, Diamonds	Flowerlace Ring, White Gold, Diamonds	Flowerlace Ring, White Gold, Diamonds
+봄	Spring	春	春季
+여름	Summer	夏	夏季
+가을	Autumn	秋	秋季
+겨울	Winter	冬	冬季
+지금 정가	Price now	現在の定価	现行定价

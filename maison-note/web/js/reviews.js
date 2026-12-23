@@ -127,7 +127,7 @@ function openWrite(p, done, old) {
     <div class="form-row"><div class="k"><label for="rv-text">후기</label><span class="counter" data-count></span></div>
       <textarea id="rv-text" class="textarea" maxlength="${store.LIMIT.textMax}" placeholder="실제로 써 보거나 매장에서 본 느낌을 적어 주세요. (10자 이상)">${esc(st.text)}</textarea>
       <div class="guide">${icon('info')}<span>링크, 연락처, 사고파는 글과 욕설은 걸러요. 후기는 이 기기에만 저장돼요.</span></div></div>
-    ${needNick ? `<div class="form-row"><div class="k"><label for="rv-nick">닉네임</label><span class="opt">2–12자</span></div><input id="rv-nick" class="input" maxlength="${store.LIMIT.nickMax}" autocomplete="off" placeholder="후기에 표시될 이름"></div>` : `<div class="form-row meta">닉네임 <b style="color:var(--ink)" translate="no">${esc(store.nick())}</b> 으로 등록돼요 · 마이에서 바꿀 수 있어요</div>`}
+    ${needNick ? `<div class="form-row"><div class="k"><label for="rv-nick">닉네임</label><span class="opt">2–12자</span></div><input id="rv-nick" class="input" maxlength="${store.LIMIT.nickMax}" autocomplete="off" placeholder="후기에 표시될 이름"></div>` : `<div class="form-row meta">닉네임 <b style="color:var(--ink)" translate="no">${esc(store.nick())}</b> 으로 등록돼요 · 설정에서 바꿀 수 있어요</div>`}
     <div class="form-row" style="border:0;padding-top:0"><div class="err" data-err role="alert"></div></div>`;
   const s = openSheet({ title: old ? '후기 고치기' : '후기 쓰기', full: true, body, foot: '<button class="btn ghost" data-cancel>취소</button><button class="btn primary" data-submit>저장</button>', onClose: () => { drafts.set(key, st); } });
   const el = s.sheet;

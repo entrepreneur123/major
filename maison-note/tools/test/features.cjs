@@ -48,7 +48,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       ok((await p.locator('.th1 h2').innerText()) === '첫 가방 <b>질문</b>' && await p.locator('.th1 h2 b').count() === 0, 'markup in a post stays text');
       await p.fill('#rp-x', '저도 궁금해요'); await p.click('.rpf .btn'); await sleep(200); ok(await p.locator('.rp1').count() === 1, 'a reply appears');
       await p.click('[data-edit]'); await sleep(400); await p.fill('#pw-t', '첫 가방 질문'); await p.click('.sheet [data-save]'); await sleep(500); ok((await p.locator('.th1 h2').innerText()) === '첫 가방 질문', 'the post can be changed');
-      await p.goto(`${BASE}#/my`); await sleep(400); ok((await p.locator('.view').innerText()).includes('첫 가방 질문'), 'my page lists my post');
+      await p.goto(`${BASE}#/talk?v=mine`); await sleep(400); ok((await p.locator('.view').innerText()).includes('첫 가방 질문'), 'my own posts have a list');
       await p.goto(url); await sleep(400); await p.click('[data-del]'); await sleep(350); await p.locator('.sheet .btn').last().click(); await sleep(500);
       ok((await saved(p)).posts.length === 0 && !Object.keys((await saved(p)).replies || {}).length, 'deleting takes the post and its replies'); ok(/talk\?v=post/.test(p.url()), 'and leads back to the list');
     },
@@ -60,12 +60,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       const p = await open('#/p/hermes-kelly'); const bar = await p.locator('.pbar').boundingBox(); ok(Math.abs(bar.y + bar.height - 844) < 2, 'the item bar sits at the bottom', JSON.stringify(bar));
       ok(!(await p.locator('.tabbar').isVisible()), 'it takes the place of the tab bar');
       await p.click('.pbar [data-wish]'); ok((await saved(p)).wish.length === 1, 'the heart of the bar saves the item');
-      await p.click('[data-ask]'); await sleep(400); ok(await p.locator('[data-unpick]').count() === 1, '물어보기 attaches this item'); await p.click('[data-cancel]'); await sleep(350);
+      await p.click('[data-talk] [data-ask]'); await sleep(400); ok(await p.locator('[data-unpick]').count() === 1, 'a post started on an item page carries the item'); await p.click('[data-cancel]'); await sleep(350);
       await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await sleep(200); const f = await p.locator('.foot').boundingBox(); ok(f.y + f.height <= bar.y + 1, 'the last line is not under the bar', `${f.y + f.height} ${bar.y}`);
     },
     async () => { // home tabs and price map
-      const p = await open('#/'); ok((await p.locator('.hnav a').allInnerTexts()).join() === '추천,착장,트렌드,가격,아카이브,테마', 'six home tabs');
-      for (const [t, h] of [['trend', '#/trend'], ['price', '#/price'], ['themes', '#/themes'], ['home', '#/']]) { await p.click(`.hnav [data-tab="${t}"]`); await sleep(300); ok(p.url().endsWith(h) && await p.locator(`.hnav [data-tab="${t}"].on`).count() === 1 && await p.locator('.tab[data-tab="home"].on').count() === 1, `tab ${t}`); }
+      const p = await open('#/'); ok((await p.locator('.hnav a').allInnerTexts()).join() === '추천,착장,트렌드,가격,아카이브,세일', 'six home tabs');
+      for (const [t, h] of [['trend', '#/trend'], ['price', '#/price'], ['sale', '#/sale'], ['home', '#/']]) { await p.click(`.hnav [data-tab="${t}"]`); await sleep(300); ok(p.url().endsWith(h) && await p.locator(`.hnav [data-tab="${t}"].on`).count() === 1 && await p.locator('.tab[data-tab="home"].on').count() === 1, `tab ${t}`); }
       await p.goto(`${BASE}#/price`); await sleep(400);
       const r = await p.evaluate(async () => { const E = await import(new URL('js/engine.js', location.href)); const m = E.priceMap('c', 'bag'); const x = m.find((y) => y.b.id === 'hermes'); const l = E.itemsOf('hermes').filter((q) => q.c === 'bag' && !q.np).map((q) => q.p); return { a: [x.lo, x.hi], b: [Math.min(...l), Math.max(...l)], n: m.length }; });
       ok(String(r.a) === String(r.b), 'the lowest and highest price are those of the catalogue', JSON.stringify(r));
@@ -95,10 +95,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       for (const w of [960, 1024, 1280, 1366, 1600, 1920]) { await p.setViewportSize({ width: w, height: 900 }); await sleep(120); const o = await p.evaluate(() => { const a = document.querySelector('.app').getBoundingClientRect(); const s = [...document.querySelectorAll('.ad-side')].filter((e) => getComputedStyle(e).display !== 'none').map((e) => e.getBoundingClientRect()); return { over: document.documentElement.scrollWidth - innerWidth, hit: s.some((r) => r.left < a.right - 1 && r.right > a.left + 1), out: s.some((r) => r.right > innerWidth || r.left < 0), n: s.length }; }); ok(o.over <= 0 && !o.hit && !o.out, `wide ${w}: nothing overlaps (${o.n} banner)`, JSON.stringify(o)); }
     },
     async () => { // languages and search words
-      const p = await open('#/my', { width: 390, height: 844 }, { locale: 'en-US' });
+      const p = await open('#/settings', { width: 390, height: 844 }, { locale: 'en-US' });
       await sleep(500); const bar = await p.locator('.tabbar').innerText(); ok(await p.evaluate(() => document.documentElement.lang) === 'en' && !/[가-힣]/.test(bar) && /brand/i.test(bar), 'the language of the device is used', bar);
       await p.locator('[data-lang]:visible').first().click(); await sleep(350); await Promise.all([p.waitForNavigation(), p.locator('.langs button', { hasText: '日本語' }).click()]); await p.waitForSelector('.view'); await sleep(300);
-      ok(await p.evaluate(() => document.documentElement.lang) === 'ja' && (await saved(p)).lang === 'ja' && /#\/my$/.test(p.url()), 'another language can be chosen and is kept', p.url());
+      ok(await p.evaluate(() => document.documentElement.lang) === 'ja' && (await saved(p)).lang === 'ja' && /#\/settings$/.test(p.url()), 'another language can be chosen and is kept', p.url());
       const find = (page, qs) => page.evaluate(async (l) => { const E = await import(new URL('js/engine.js', location.href)); const D = await import(new URL('js/data.js', location.href)); await D.loadDetails(); return l.map((q) => E.search(q, 12).products.map((x) => `${x.b} ${x.c} ${x.s}`)); }, qs);
       const [ja, sh] = await find(p, ['黒 バッグ', 'シャネル']); ok(ja.length > 5 && ja.every((x) => x.split(' ')[1] === 'bag') && sh.every((x) => x.startsWith('chanel ')), 'Japanese words find items', JSON.stringify([ja, sh]));
       const k = await open('#/search'); const [ring, half, cr] = await find(k, ['반지', '반지갑', '샤넬 가방']);

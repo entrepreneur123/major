@@ -17,7 +17,7 @@ let dict = null; // Korean -> translation, for the chosen language
 
 /** 3400000 -> "₩3.4M" in English, "₩340万" in Japanese and Chinese. */
 export function krw(n) {
-  if (LANG === 'en') return n >= 1e9 ? `₩${+(n / 1e9).toFixed(1)}B` : n >= 1e6 ? `₩${+(n / 1e6).toFixed(n < 1e7 ? 1 : 0)}M` : `₩${Math.round(n / 1e3)}K`;
+  if (LANG === 'en') return n >= 1e9 ? `₩${+(n / 1e9).toFixed(1)}B` : n >= 1e6 ? `₩${+(n / 1e6).toFixed(n < 1e8 ? 1 : 0)}M` : `₩${Math.round(n / 1e3)}K`;
   return n >= 1e8 ? `₩${+(n / 1e8).toFixed(1)}${LANG === 'ja' ? '億' : '亿'}` : `₩${Math.round(n / 1e4).toLocaleString('en-US')}万`;
 }
 /** "2,800만", "2.1억", "50" (with unit "만") -> a number of won. */

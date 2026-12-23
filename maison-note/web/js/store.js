@@ -13,11 +13,14 @@ const known = (id) => !all || KNOWN.has(id);
 const TS_MIN = Date.UTC(2024, 0, 1);
 
 const KEY = 'mn.v1';
-const LIMITS = { wish: 300, recent: 10, seen: 30, textMax: 500, nickMax: 12, commentsPerItem: 100, titleMax: 60, postMax: 1500, posts: 100, replies: 100, replyMax: 300 };
+const LIMITS = { wish: 300, brands: 200, recent: 10, seen: 30, textMax: 500, nickMax: 12, commentsPerItem: 100, titleMax: 60, postMax: 1500, posts: 100, replies: 100, replyMax: 300 };
 
-const fresh = () => ({ v: 1, wish: [], comments: {}, likes: {}, reports: {}, nick: '', recent: [], seen: [], list: 'grid', pop: '', posts: [], replies: {}, votes: {}, lang: '' });
+const fresh = () => ({ v: 1, wish: [], at: {}, brands: [], comments: {}, likes: {}, reports: {}, nick: '', recent: [], seen: [], list: 'grid', pop: '', posts: [], replies: {}, votes: {}, lang: '' });
 
 const isStr = (x) => typeof x === 'string';
+const amount = (n) => (Number.isFinite(n) && n > 0 && n < 1e12 ? n : 0);
+/** List price of an item when it got its heart: { n: amount, c: currency, d: day, k: the changed amount the reader has already seen }. */
+const cleanAt = (x) => (x && amount(x.n) && /^[A-Z]{3}$/.test(x.c) && /^\d{4}-\d\d-\d\d$/.test(x.d) ? { n: x.n, c: x.c, d: x.d, ...(amount(x.k) ? { k: x.k } : {}) } : null);
 const strArr = (a, max) => (Array.isArray(a) ? a.filter(isStr).slice(0, max) : []);
 const clampInt = (n, lo, hi) => (Number.isInteger(n) && n >= lo && n <= hi ? n : null);
 
@@ -42,6 +45,8 @@ function sanitize(raw) {
   const s = fresh();
   if (!raw || typeof raw !== 'object') return s;
   s.wish = [...new Set(strArr(raw.wish, LIMITS.wish))];
+  if (raw.at && typeof raw.at === 'object') for (const [id, v] of Object.entries(raw.at)) { const x = s.wish.includes(id) && cleanAt(v); if (x) s.at[id] = x; }
+  s.brands = [...new Set(strArr(raw.brands, LIMITS.brands))].map((id) => id.slice(0, 60));
   s.recent = strArr(raw.recent, LIMITS.recent).map((q) => q.slice(0, 40));
   s.seen = [...new Set(strArr(raw.seen, LIMITS.seen))];
   s.list = raw.list === 'list' ? 'list' : 'grid';
@@ -103,16 +108,37 @@ const edit = (patch) => commit({ ...state, ...patch });
 export const LIMIT = LIMITS;
 export const subscribe = (fn) => { subs.add(fn); return () => subs.delete(fn); };
 
-// ---- wish list (most recent first)
+// ---- hearts: items and brands (most recent first)
 export const isWished = (id) => state.wish.includes(id);
 export const wishIds = () => state.wish.filter(known);
 export const wishCount = () => state.wish.filter(known).length;
-/** Returns the new state (true = in the list), 'full' if there is no room, or null if it could not be saved. */
-export function toggleWish(id) {
+/**
+ * at: the list price now ({ n, c, d }), kept with the heart so that a later change can be told. Returns the new state
+ * (true = has a heart), 'full' if there is no room, or null if it could not be saved.
+ */
+export function toggleWish(id, at = null) {
   const on = !isWished(id);
   if (on && state.wish.length >= LIMITS.wish) return 'full';
   const wish = on ? [id, ...state.wish] : state.wish.filter((x) => x !== id);
-  return edit({ wish }) ? on : null;
+  const map = { ...state.at }; delete map[id];
+  const x = on && cleanAt(at); if (x) map[id] = x;
+  return edit({ wish, at: map }) ? on : null;
+}
+/** What the list price was when the item got its heart, or null. */
+export const wishedAt = (id) => state.at[id] || null;
+/** The reader has seen these prices: [[id, amount]]. */
+export function sawPrices(list) {
+  const map = { ...state.at }; let n = 0;
+  for (const [id, now] of list) if (map[id] && map[id].k !== now) { map[id] = { ...map[id], k: now }; n += 1; }
+  return n ? edit({ at: map }) : true;
+}
+export const isLoved = (id) => state.brands.includes(id);
+export const lovedIds = () => state.brands.slice();
+/** Heart of a brand: returns like toggleWish. */
+export function toggleLove(id) {
+  const on = !isLoved(id);
+  if (on && state.brands.length >= LIMITS.brands) return 'full';
+  return edit({ brands: on ? [id, ...state.brands] : state.brands.filter((x) => x !== id) }) ? on : null;
 }
 
 // ---- recently viewed
@@ -243,4 +269,4 @@ export const setLang = (l) => edit({ lang: LANGS.includes(l) ? l : '' });
 
 // ---- everything
 export const resetAll = () => commit({ ...fresh(), lang: state.lang });
-export const usage = () => ({ wish: wishCount(), comments: allMyComments().length, seen: seenIds().length });
+export const usage = () => ({ wish: wishCount(), brands: state.brands.length, posts: state.posts.length, comments: allMyComments().length, seen: seenIds().length });

@@ -3,8 +3,9 @@
 // State lives in the URL: ?c= category, ?s= garment type inside it.
 import { TAX, hasPhoto } from '../data.js';
 import { BRAND, CAT, STRONG, itemsOf, label } from '../engine.js';
-import { topbar, searchBtn, ownGrid, footer, bMark } from '../comp.js';
+import { topbar, searchBtn, ownGrid, footer, bMark, loveBtn } from '../comp.js';
 import { levelLine, rangeText } from '../grade.js';
+import { saleWord, openSales } from '../sales.js';
 import { esc, haptic, keepFocus } from '../ui.js';
 import notFound from './notfound.js';
 
@@ -44,14 +45,16 @@ export default function brand(ctx) {
     const pics = l.filter(hasPhoto).slice(0, TOP); const rows = pics.length < TOP / 2 ? l.filter((p) => !hasPhoto(p)).slice(0, 6) : [];
     return `${ownGrid([...pics, ...rows])}<p class="allp"><button class="btn ghost" data-bc="${c}">${l.length.toLocaleString('ko-KR')}개 모두 보기</button></p>`;
   }
+  const sale = saleWord(b.id);
   const facts = [b.k, b.co && label('country', b.co), rangeText(b)].filter(Boolean);
   const html = `
-${topbar({ back: true, title: b.n, titleHtml: `<h1 class="sr-only">${esc(b.k)} ${esc(b.n)}</h1>`, right: searchBtn() })}
+${topbar({ back: true, title: b.n, titleHtml: `<h1 class="sr-only">${esc(b.k)} ${esc(b.n)}</h1>`, right: `${loveBtn(b)}${searchBtn()}` })}
 <header class="bhead">
   <div class="logo">${bMark(b, 'hero')}</div>
   ${levelLine(b)}
   <p class="ln">${esc(b.line)}</p>
   <div class="bm-l"><span>${esc(facts.join(' · '))}</span><a href="#/b/${b.id}/about">브랜드 소개</a></div>
+  ${sale ? `<div class="bm-l"><span>${esc(sale)}</span><button data-sales>세일 기록</button></div>` : ''}
 </header>
 ${items.length ? `<div class="btabs" data-tabs>${cats.length > 1 ? tabs() : ''}</div><div data-res>${body()}</div>` : ''}
 ${footer()}`;
@@ -66,6 +69,7 @@ ${footer()}`;
       haptic('tick');
     };
     const onClick = (e) => {
+      if (e.target.closest('[data-sales]')) { openSales(b.id); return; }
       const t = e.target.closest('[data-bc]');
       if (t) {
         if (t.dataset.bc === cat && !sub) return;

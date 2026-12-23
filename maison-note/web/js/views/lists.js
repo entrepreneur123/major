@@ -2,7 +2,7 @@
 import { THEMES, TAX } from '../data.js';
 import { GUIDES } from '../editorial.js';
 import { themeHasItems, themeProducts, filterFrom, filterProducts, serializeFilter, showcase, OWN } from '../engine.js';
-import { topbar, searchBtn, secHead, footer, empty, rail, homeNav, pImg, heroPicks } from '../comp.js';
+import { topbar, searchBtn, secHead, footer, empty, rail, pImg, heroPicks } from '../comp.js';
 import { esc } from '../ui.js';
 import { icon } from '../icons.js';
 import notFound from './notfound.js';
@@ -18,7 +18,7 @@ const themeRow = (th) => {
 
 export function themes() {
   const groups = [...new Set(THEMES.map((t) => t.grp))]; used.clear();
-  const html = `${topbar({ home: true, right: searchBtn() })}${homeNav('themes')}<h2 class="sr-only">테마</h2>
+  const html = `${topbar({ back: true, title: '테마', right: searchBtn() })}
 ${groups.map((g) => `<section class="section">${secHead(g)}<div class="minis">${THEMES.filter((t) => t.grp === g).map((t) => themeRow(t)).join('')}</div></section>`).join('')}
 ${footer()}`;
   return { html, title: '테마' };

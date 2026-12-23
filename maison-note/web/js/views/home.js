@@ -36,7 +36,7 @@ export default function home() {
   const moods = TAX.mood.map((m) => ({ m, n: nMood.get(m.id) || 0 })).filter((x) => x.n).sort((x, y) => y.n - x.n).slice(0, 14);
   const catPic = (c) => PROD.get(TAX.cat.find((x) => x.id === c).face) || heroPicks(PRODUCTS.filter((x) => x.c === c), 1)[0];
   const more = [['분야별 브랜드', '#/known'], ['예산별 보기', '#/cat?v=price'], ['상황별 보기', '#/cat?v=occasion'], ['이번 주 인덱스', '#/index'], ['상품 비교', '#/compare'], ['깊이 알기', '#/deep'],
-    ...(GUIDES.firsts?.[0] ? [['처음이라면', `#/howto/${GUIDES.firsts[0].id}`]] : []), ['용어 사전', '#/terms'], ['가격 비교', '#/price']];
+    ...(GUIDES.firsts?.[0] ? [['처음이라면', `#/howto/${GUIDES.firsts[0].id}`]] : []), ['용어 사전', '#/terms'], ['테마', '#/themes'], ['정가 변동', '#/price?v=move'], ['나라별 정가', '#/price?v=world'], ['세금 계산', '#/price?v=tax']];
 
   const html = `
 ${topbar({ home: true, right: searchBtn() })}

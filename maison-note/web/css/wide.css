@@ -37,7 +37,9 @@ a:hover .name, .pw:hover b, .tcard:hover b, .minis a:hover b, .lines a:hover { t
 .tgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 24px; align-items: start; }
 .lines > :last-child { border-bottom: 1px solid var(--line); }
 .morelist { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.pmap { max-width: 860px; }
+.pmap, .calb, .evts, .wt, .hs, .taxf, .txo, .s0 .shl { max-width: 760px; }
+.wt.pad, .hs.pad, .taxf.pad, .txo.pad, .pmap { max-width: calc(760px + 2 * var(--gutter)); }
+.cal-h, .cal:not(.st) { grid-template-columns: 180px minmax(0, 1fr); }
 .section { padding-top: 64px; }
 .rp, .ghead p, .bhead .ln, .doc, .cnote, .terms, .steps, .ticks { max-width: 720px; }
 .folds { max-width: calc(760px + 2 * var(--gutter)); }

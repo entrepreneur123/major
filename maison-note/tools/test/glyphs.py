@@ -19,6 +19,7 @@ for f in [x for x in (ROOT / 'js').rglob('*.js') if 'lang' not in x.parts and x.
     text = f.read_text(encoding='utf-8')
     text = re.sub(r'/\*.*?\*/', '', text, flags=re.S)          # block comments
     text = re.sub(r'(?m)^\s*//.*$', '', text)                   # whole-line comments
+    if f.name == 'market.js': text = re.sub(r'[\w.-]+\.\w+/[^"\s]*', '', text)  # addresses are followed, never shown
     for ch in set(text):
         if ord(ch) >= 0x80 and ch != '\ufeff':
             used.setdefault(ch, set()).add(f.relative_to(ROOT).as_posix())

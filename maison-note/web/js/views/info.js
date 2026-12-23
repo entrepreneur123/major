@@ -99,9 +99,34 @@ const pages = () => made ||= ({
     <p>${esc(PRICE_NOTE)}</p>
     <ul><li>국내 정가(원화)를 먼저 적어요. 찾지 못하면 브랜드 해외 공식 사이트의 정가를 확인한 날 환율로 바꿔 '약 327만원'처럼 적고, 그 나라 돈으로 된 원래 가격을 옆에 적어요. 세금과 배송비는 빠져 있어요.</li>
     <li>'검색 결과 기준'이라고 적힌 가격은 공식 사이트 페이지를 소개한 검색 결과에서 읽은 값이에요. 지금 가격과 다를 수 있어요.</li>
-    <li>할인가나 리셀가는 다루지 않아요.</li>
+    <li><span>상품 옆에는 정가만 적어요.</span> <span>할인은 세일 화면에 따로 모으고, 리셀가는 다루지 않아요.</span></li>
+    <li>상품 화면의 정가 기록은 언론이 보도한 한국 정가예요. 줄마다 날짜와 기사 링크가 있고, 보도되지 않은 변동은 빠져 있을 수 있어요.</li>
+    <li>나라별 정가는 브랜드의 나라별 공식 홈페이지에서 같은 제품 번호를 찾아 읽은 값이에요. 세일 중인 페이지는 뺐어요.</li>
     <li>확인한 가격에는 확인 날짜와 출처를 함께 적어요. 확인한 지 90일이 지나면 오래된 가격이라고 알려 드려요. 확인하지 못하면 '가격 미확인'이라고 적어요. 일부 상품에는 메종 노트가 어림한 넓은 참고 범위를 작게 덧붙이고, 순위나 가격 검색에는 쓰지 않아요.</li>
     <li>명품 정가는 1년에도 여러 번 바뀔 수 있어요. 구매 전에는 매장이나 공식 홈페이지에서 꼭 확인해 주세요.</li></ul>`],
+  sale: ['세일 정보 기준', `
+    <p>세일은 날짜와 출처가 있는 것만 적어요. 다음 세일을 예상해서 적지 않아요.</p>
+    <ul><li><b>지금 세일하는 쇼핑몰</b> 쇼핑몰의 세일 화면을 직접 열어 확인한 곳이에요. 확인한 지 7일이 지나면 자동으로 사라져요.</li>
+    <li><b>브랜드별 시즌오프</b> 백화점과 언론이 알린 시작일이에요. 2022년부터의 보도를 모았고, 보도가 없었던 해는 비어 있어요. 세일을 하지 않았다는 뜻은 아니에요.</li>
+    <li><b>할인율</b> 보도나 세일 화면에 적힌 그대로예요. 상품마다 다르고, 대표 가방처럼 빠지는 상품이 있어요.</li>
+    <li>수수료를 받는 링크는 없어요. 생기면 그 링크에 '광고'라고 적을게요.</li></ul>`],
+  tax: ['세금 계산 방법', `
+    <p>해외에서 산 물건을 한국으로 들여올 때 내는 세금을 일반 세율로 어림해요. 실제 세액은 세관이 정해요.</p>
+    <h3>순서</h3>
+    <ul><li><b>관세</b> 상품 가격과 배송비를 더한 금액에 매겨요. 가방, 지갑, 시계, 주얼리, 향수는 8%, 의류와 신발은 13%로 계산해요.</li>
+    <li><b>개별소비세</b> 가방과 시계는 200만원, 주얼리는 500만원을 넘는 부분의 20%예요.</li>
+    <li><b>교육세</b> 개별소비세의 30%예요.</li>
+    <li><b>부가세</b> 위 금액을 모두 더한 값의 10%예요.</li></ul>
+    <h3>세금이 없는 경우</h3>
+    <ul><li>직접 쓸 물건은 150달러까지, 미국에서 보낸 것은 200달러까지 세금이 없어요. 넘으면 넘은 만큼이 아니라 전체 금액에 매겨요.</li>
+    <li>여행에서 직접 들고 오면 1인당 800달러까지 면세예요. 이 계산에는 넣지 않았어요.</li></ul>
+    <h3>달라질 수 있는 것</h3>
+    <ul><li>유럽연합, 영국, 미국에서 만든 물건은 원산지를 증명하면 관세가 없어질 수 있어요.</li>
+    <li>우편이나 특송으로 들어오면 여러 세금을 하나로 합친 간이세율을 쓰기도 해요.</li>
+    <li>세관은 주마다 정하는 환율을 써요. 여기서는 유럽중앙은행의 기준 환율을 써요.</li>
+    <li>모피, 자동차, 술, 식품은 세율이 따로 있어 계산하지 않아요.</li></ul>
+    <h3>근거</h3>
+    <nav class="menu">${[['관세청 해외직구 세액 조회', 'https://www.customs.go.kr/kcs/ad/tax/BuyTaxCalculation.do?mi=2853'], ['관세청 여행자 휴대품 세액 조회', 'https://www.customs.go.kr/kcs/ad/tax/ItemTaxCalculation.do?mi=2854'], ['정책브리핑, 해외직구 면세 한도', 'https://m.korea.kr/news/policyNewsView.do?newsId=148957712'], ['한미 FTA 관세율표(기본세율)', 'https://ustr.gov/sites/default/files/uploads/agreements/fta/korus/asset_upload_file786_12756.pdf'], ['유럽중앙은행 기준 환율', 'https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html']].map(([t, u]) => `<a href="${u}" data-ext>${t}</a>`).join('')}</nav>`],
   index: ['인덱스·테마 선정 기준', `
     <p>${esc(INDEX_NOTE)}</p>
     <ul>${INDEX_HOW.map(([k, t]) => `<li><b>${k}</b> ${t}</li>`).join('')}
@@ -127,7 +152,7 @@ const pages = () => made ||= ({
     <h2>지금 버전</h2>
     <p>시험판에는 서버가 없어서 글, 댓글, 투표가 이 기기에만 저장돼요. 투표 결과도 내 선택만 보여요. ‘예시’라고 적힌 글은 화면을 보여 주려고 편집부가 쓴 글이에요.</p>
     <h2>정식판에서 더해질 것</h2>
-    <p>로그인, 신고 접수와 처리, 이용자 차단, 운영자 검토가 갖춰진 뒤에 글을 서로 볼 수 있게 열어요.</p>`],
+    <p>로그인 없이 쓰는 방식으로 준비하고 있어요. 신고 접수와 처리, 이용자 차단, 운영자 검토가 갖춰진 뒤에 글을 서로 볼 수 있게 열어요.</p>`],
   credits: ['사진·로고 출처', creditsBody()],
   licenses: ['오픈소스 라이선스', `
     <p>이 앱은 아래 글꼴을 SIL Open Font License 1.1에 따라 포함하고 있어요. 앱에서 쓰는 글자만 남긴 파일이라 이름을 MN으로 바꿔 담았어요.</p>
@@ -142,7 +167,7 @@ const LICENSES = [
 
 export default function info(ctx) {
   const page = Object.prototype.hasOwnProperty.call(pages(), ctx.params[0]) ? pages()[ctx.params[0]] : null; // not 'constructor' etc.
-  if (!page) return { html: `${topbar({ back: true, title: '안내' })}${empty('찾는 안내 페이지가 없어요.', { action: '<a class="btn sm" href="#/my">마이로 가기</a>' })}`, title: '안내' };
+  if (!page) return { html: `${topbar({ back: true, title: '안내' })}${empty('찾는 안내 페이지가 없어요.', { action: '<a class="btn sm" href="#/settings">설정으로 가기</a>' })}`, title: '안내' };
   const [title, body] = page;
   const html = `${topbar({ back: true, title })}<article class="doc">${body}</article>`;
   const mount = ctx.params[0] === 'ads' ? (root) => { root.querySelector('[data-pop]')?.addEventListener('click', () => openPopup()); }

@@ -75,3 +75,17 @@ for i in 1 2 3; do cp tools/data/collect/words$i.tsv .work/dic/out$i.tsv; done
 ### 예전 이름과 종류 다시 보기 (`recheck/`)
 
 기계로 만든 한국어 이름 약 18,500개를 영어 이름, 주소, 사진 종류와 다시 견줬습니다. 고친 것은 `zzname2.patches.jsonl`(이름과 종류), 뺀 것(부품·시향지·목록 페이지)은 원본에서 지웠습니다. 지침은 `recheck/brief.md`.
+
+## 0.10.0에서 더한 것: 정가 기록, 나라별 정가, 세일
+
+자료는 `tools/data/info/`에 있습니다. 고친 뒤 `node tools/data/info.mjs build`를 돌리면 `web/js/market.js`가 됩니다.
+
+| 파일 | 내용 | 채우는 법 |
+|---|---|---|
+| `history.jsonl` | 언론이 보도한 한국 정가 변동. 줄마다 기사, 날짜, **기사 원문 문장(`q`)** | 기사를 열어 이름, 크기, 소재, 금액을 원문과 맞춘 것만 손으로 적습니다 |
+| `countries.jsonl` | 같은 제품 번호의 한국·미국·프랑스·일본 정가 | `info.mjs items` → `countries.py` → `countries.py pick`. 세일 중인 페이지와 값이 너무 벌어진 것은 빠집니다 |
+| `sales.json` | 시즌오프 시작일과 할인율, 시즌오프를 하지 않는 하우스, 백화점 정기 세일 | 기사와 백화점 공지. 시작일이나 달이 적힌 것만 |
+| `shops.json` | 지금 세일하는 쇼핑몰과 확인한 날 | `shops_check.py`. **적어도 7일에 한 번** 돌립니다. 안 돌리면 앱에서 저절로 사라집니다 |
+| `rates.json` | 유럽중앙은행 기준 환율 | 손으로 바꾸고 날짜를 적습니다 |
+
+셀린느, 생 로랑, 디올, 구찌, 불가리, 돌체앤가바나 일본은 403으로 막아 나라별 정가를 모으지 않았습니다.

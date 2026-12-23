@@ -41,7 +41,7 @@ async function loadIds() {
   const go = async (hash) => { await page.evaluate((h) => { location.hash = h; }, hash); await page.waitForTimeout(250); };
   const text = (sel) => page.locator(sel).first().innerText();
 
-  const wishDot = async () => { const h = await page.evaluate(() => location.hash); await go('#/my'); const t = await text('[data-wishlink] .dot').catch(() => ''); await go(h); return t; };
+  const wishDot = async () => { const h = await page.evaluate(() => location.hash); await go('#/wish'); const t = await text('[data-sv=""] .n').catch(() => ''); await go(h); return t; };
 
   await page.goto(BASE);
   await page.waitForSelector('.view');
@@ -106,7 +106,7 @@ async function loadIds() {
   check('pdp title', (await text('.pdp-head h1')).length > 0, await text('.pdp-head h1'));
   check('pdp editor note', (await text('.editor p')).length > 20 && (await text('.editor b')).length > 5);
   check('pdp: details start closed', await page.locator('.fold[open]').count() === 0 && await page.locator('.fold').count() >= 4 && !(await page.locator('.fact').first().isVisible()), `${await page.locator('.fold').count()} rows`);
-  await page.click('.fold summary'); check('pdp: a closed row opens', await page.locator('.fact').first().isVisible()); await page.click('.fold summary');
+  const facts = page.locator('.fold', { has: page.locator('.fact') }).first().locator('summary'); await facts.click(); check('pdp: a closed row opens', await page.locator('.fact').first().isVisible()); await facts.click();
   check('pdp facts rows', await page.locator('.fact').count() >= 10, `${await page.locator('.fact').count()}`);
   check('pdp: basic facts in view, no sample reviews', await page.locator('.keys > div').count() >= 4 && await page.locator('.rv').count() === 0);
   await shot('04_pdp');
@@ -115,7 +115,7 @@ async function loadIds() {
   await page.click('.pbar [data-wish]');
   await page.waitForTimeout(150);
   check('wish toggled on', await page.locator('.pbar [data-wish].on').count() === 1);
-  check('wish count in the top bar = 1', await wishDot() === '1');
+  check('number of hearts = 1', await wishDot() === '1');
   // write review: validation then success
   await page.click('[data-reviews] .sec-head [data-write]');
   await page.waitForTimeout(400);
@@ -185,10 +185,11 @@ async function loadIds() {
   await go('#/wish');
   check('wish has 1', await page.locator('.grid .card').count() === 1);
   await shot('11_wish');
-  await go('#/my');
-  check('my shows nick', (await text('.profile .nm')) === '테스터');
+  await go('#/settings');
+  check('settings show the nickname', (await text('[data-nick] span')) === '테스터');
+  await shot('12_settings');
+  await go('#/talk?v=mine');
   check('my review listed', await page.locator('.myrv').count() === 1);
-  await shot('12_my');
   await go('#/search');
   await page.fill('[data-in]', '샤넬');
   await page.waitForTimeout(400);
@@ -210,7 +211,7 @@ async function loadIds() {
   await go('#/p/does-not-exist');
   check('product notfound', (await text('.empty')).includes('찾는 화면이 없어요'));
   // layout overflow check on every main route
-  for (const h of ['#/', '#/shop', '#/cat', '#/cat?v=age', '#/trend', '#/trend?v=hot', '#/type/coat', '#/g/age/30e', '#/g/mood/quiet', '#/themes', '#/terms', '#/brands?w=1', `#/p/${P2}`, `#/p/${estPid}`, '#/brands', '#/b/chanel', '#/t/first', '#/index', '#/wish', '#/my', '#/search', '#/info/about']) {
+  for (const h of ['#/', '#/shop', '#/cat', '#/cat?v=age', '#/trend', '#/trend?v=hot', '#/type/coat', '#/g/age/30e', '#/g/mood/quiet', '#/themes', '#/terms', '#/brands?w=1', `#/p/${P2}`, `#/p/${estPid}`, '#/brands', '#/b/chanel', '#/t/first', '#/index', '#/wish', '#/settings', '#/sale', '#/price?v=move', '#/price?v=world', '#/price?v=tax&n=3500', '#/search', '#/info/about']) {
     await go(h);
     // a phone widens its layout viewport to fit what sticks out, so compare with the real screen width
     const ov = await page.evaluate(() => Math.max(document.documentElement.scrollWidth, window.innerWidth) - 390);

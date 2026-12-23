@@ -10,7 +10,8 @@ import { itemLinks, isOfficial, unread, noLink, AFF_TEXT } from '../links.js';
 import { adBanner, countItem } from '../ads.js';
 import { reviewsHTML, mountReviews } from '../reviews.js';
 import { markSeen } from '../store.js';
-import { compose } from './talk.js';
+import { compose, talkOf } from './talk.js';
+import { priceFolds } from '../pricebox.js';
 import { deepOf, deepLines } from './deep.js';
 import { esc, share } from '../ui.js';
 import { icon } from '../icons.js';
@@ -132,7 +133,7 @@ export default function product(ctx) {
   const over = look && !p.end ? `<a class="offpic" href="${esc(look.url)}" data-ext>${fromBrand ? '공식 사이트에서 보기' : '공식 사진 보기'}${icon('ext')}</a>` : '';
 
   const html = `
-${topbar({ back: true, title: b.n, titleHtml: ' ', right: `<button class="icon-btn" data-share aria-label="공유">${icon('share')}</button>${searchBtn({ wish: false })}` })}
+${topbar({ back: true, title: b.n, titleHtml: ' ', right: `<button class="icon-btn" data-share aria-label="공유">${icon('share')}</button>${searchBtn()}` })}
 <div class="pdp"><div class="pdp-l">
 ${gallery(p, over)}
 <div data-credit>${photoNote(p)}</div>
@@ -153,11 +154,13 @@ ${ed.note ? `<section class="editor" aria-label="${p.fx ? '한 줄 정보' : '�
   <p>${esc(ed.note)}</p>
   ${ed.tip ? `<p class="tip">${esc(ed.tip)}</p>` : ''}
 </section>` : ''}
-<div class="pbar">${wishBtn(p, 'icon-btn')}<a class="btn ghost" href="${cmp}">비교</a><button class="btn ghost" data-ask>물어보기</button>${seeUrl ? `<a class="btn primary" href="${esc(/^https:\/\/[^/]+$/.test(seeUrl) ? `${seeUrl}/` : seeUrl)}" data-ext>${official ? '공식 사이트' : '공식 홈페이지'}</a>` : ''}</div>
+<div class="pbar">${wishBtn(p, 'icon-btn')}<a class="btn ghost" href="${cmp}">비교</a>${seeUrl ? `<a class="btn primary" href="${esc(/^https:\/\/[^/]+$/.test(seeUrl) ? `${seeUrl}/` : seeUrl)}" data-ext>${official ? '공식 사이트' : '공식 홈페이지'}</a>` : ''}</div>
 ${whereToBuy(p, b)}
+${priceFolds(p)}
 </div></div>
 
 <section class="section" id="reviews" data-reviews>${reviewsHTML(p)}</section>
+<section class="section flush" data-talk>${talkOf(p)}</section>
 
 <div class="folds">
 ${fold('상품 정보', `${facts(p, b)}${p.gen ? '<p class="cnote">이 라인의 대표 모습이에요. 레퍼런스, 사이즈, 소재에 따라 세부와 가격이 달라요.</p>' : ''}`)}
@@ -184,7 +187,7 @@ ${footer()}`;
     const send = root.querySelector('[data-share]');
     const onShare = () => share(`${b.k} ${p.k}`, (links[0] && links[0].url) || b.web || 'https://www.google.com/search?q=' + encodeURIComponent(`${b.n} ${p.n}`));
     send.addEventListener('click', onShare);
-    root.querySelector('[data-ask]').addEventListener('click', () => compose({ board: 'pick', p: p.id })); // removed with the page
+    root.querySelector('[data-talk]').addEventListener('click', (e) => { if (e.target.closest('[data-ask]')) compose({ board: 'pick', p: p.id }); }); // removed with the page
     return () => { off(); offG(); send.removeEventListener('click', onShare); };
   };
   return { html, mount, title: `${b.n} ${p.k}` };

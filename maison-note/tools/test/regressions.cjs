@@ -90,12 +90,13 @@ async function loadIds() {
 
   // 4. unknown saved ids are not counted
   blocks.push(async () => {
-    const page = await newPage((id) => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('mn.v1', JSON.stringify({ v: 1, wish: ['removed-item', id], seen: ['gone', id], comments: { gone: [{ id: 'u1', text: '없어진 상품 후기 테스트', r: 4, crit: { d: 4, u: 4, v: 4 }, own: 'own', ts: 1e20 }] } })); } }, P2);
-    await page.goto(BASE + '#/my'); await sleep(400);
-    const dot = await page.textContent('[data-wishlink] .dot');
-    ok(dot === '1', 'wish badge ignores unknown ids', dot);
-    const stats = await page.evaluate(() => [parseInt(document.querySelector('.lines a[href="#/wish"] span').textContent, 10), document.querySelectorAll('.myrv').length, document.querySelectorAll('.rail .card').length]);
-    ok(stats.join(',') === '1,0,1', 'wish count, my reviews and recent items ignore unknown ids', stats.join(','));
+    const page = await newPage((id) => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('mn.v1', JSON.stringify({ v: 1, wish: ['removed-item', id], brands: ['gone-brand', 'chanel'], at: { 'removed-item': { n: 1, c: 'KRW', d: '2026-01-01' }, [id]: 'x' }, seen: ['gone', id], comments: { gone: [{ id: 'u1', text: '없어진 상품 후기 테스트', r: 4, crit: { d: 4, u: 4, v: 4 }, own: 'own', ts: 1e20 }] } })); } }, P2);
+    await page.goto(BASE + '#/wish'); await sleep(400);
+    const n = (s) => page.evaluate((x) => document.querySelectorAll(x).length, s);
+    const dot = await page.textContent('[data-wishlink] .dot'); const items = await n('.grid .card'); const tabs = await page.evaluate(() => [...document.querySelectorAll('[data-sv]')].map((e) => e.textContent).join(','));
+    ok(dot === '1' && items === 1 && tabs === '상품1,브랜드1,최근 본', 'hearts of unknown items and brands are not counted', `${dot} ${items} ${tabs}`);
+    await page.click('[data-sv="brand"]'); await sleep(150); const brands = await n('.lvb'); await page.click('[data-sv="seen"]'); await sleep(150); const seen = await n('.grid .card');
+    await page.goto(BASE + '#/talk?v=mine'); await sleep(400); ok(brands === 1 && seen === 1 && await n('.myrv') === 0, 'nor are unknown brands, recent items and reviews shown', `${brands} ${seen}`);
     await page.context().close();
   });
 
@@ -112,8 +113,8 @@ async function loadIds() {
     await page.keyboard.press('Escape'); await sleep(500);
     const after = await page.evaluate(() => ({ open: !!document.querySelector('.sheet'), inert: document.querySelector('.app').inert, locked: document.documentElement.classList.contains('locked') }));
     ok(!after.open && !after.inert && !after.locked, 'Escape closes, app interactive again', JSON.stringify(after));
-    // stacked: confirm over nothing → fine; nickname sheet on my
-    await go(page, '#/my');
+    // stacked: confirm over nothing → fine; nickname sheet in the settings
+    await go(page, '#/settings');
     await page.click('[data-nick]'); await sleep(450);
     await page.click('.sheet [data-cancel]'); await sleep(500);
     ok(await page.evaluate(() => !document.querySelector('.app').inert), 'app interactive after cancel');
@@ -134,7 +135,7 @@ async function loadIds() {
   blocks.push(async () => {
     const page = await newPage(); await page.addInitScript(() => { window.NativeBridge = { postMessage() {} }; }); // as in the Android shell
     await page.goto(BASE + '#/'); await sleep(400);
-    for (const t of ['cat', 'brands', 'talk', 'my', 'cat', 'brands', 'my']) { await page.click(`.tab[data-tab="${t}"]`); await sleep(200); }
+    for (const t of ['cat', 'brands', 'talk', 'wish', 'cat', 'brands', 'wish']) { await page.click(`.tab[data-tab="${t}"]`); await sleep(200); }
     let presses = 0; let r = true;
     while (r && presses < 20) { r = await page.evaluate(() => window.__onAndroidBack()); presses++; await sleep(200); }
     ok(presses <= 3, '7 tab switches: back exits within 3 presses', `presses=${presses}`);

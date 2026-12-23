@@ -2,20 +2,20 @@
 // There is no server yet: posts, replies and votes stay on this device and every screen that shows them says so.
 import { PROD, BRAND, search } from '../engine.js';
 import { TREND } from '../editorial.js';
-import { topbar, searchBtn, secHead, footer, pImg, priceText, srcFold } from '../comp.js';
+import { topbar, searchBtn, secHead, footer, pImg, priceText, srcFold, empty } from '../comp.js';
 import { BOARDS, TOPICS, SAMPLES } from '../talkdata.js';
 import { blocked, badNick } from '../rules.js';
 import { adBanner } from '../ads.js';
 import * as store from '../store.js';
 import { hotRow } from './trend.js';
-import { esc, ymd, toast, haptic, openSheet, closeSheet, confirmSheet, nav, keepFocus } from '../ui.js';
+import { esc, ymd, stars, toast, haptic, openSheet, closeSheet, confirmSheet, nav, keepFocus } from '../ui.js';
 import { icon } from '../icons.js';
 import notFound from './notfound.js';
 
 const LOCAL = '시험판이라 글과 투표가 이 기기에만 저장돼요. 다른 사람과 나누는 기능은 정식판에서 열려요.';
 const FAIL = '저장하지 못했어요. 기기 저장 공간을 확인해 주세요.';
 const boardName = (id) => BOARDS.find((b) => b[0] === id)?.[1] || '자유';
-const TABS = [['', '전체'], ['vote', '투표'], ['post', '글'], ['press', '여론']];
+const TABS = [['', '전체'], ['vote', '투표'], ['post', '글'], ['press', '여론'], ['mine', '내 글']];
 /** Today's question: they take turns by day. */
 const today = () => { const d = new Date(); return TOPICS[Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5) % TOPICS.length]; };
 const posts = () => [...store.myPosts(), ...SAMPLES].filter((x) => !store.isReported(x.id));
@@ -35,11 +35,19 @@ function voteBox(t) {
 }
 const topicCard = (t, h = 'h3') => `<article class="tq" data-topic="${t.id}"><${h} class="tqt"><a href="#/talk/${t.id}">${esc(t.t)}</a></${h}><div data-vb="${t.id}">${voteBox(t)}</div><a class="tqr" href="#/talk/${t.id}">댓글 ${replies(t).length}</a></article>`;
 
-function postRow(x) {
-  const p = PROD.get(x.p);
+function postRow(x, pic = true) {
+  const p = pic && PROD.get(x.p);
   return `<a class="pw" href="#/talk/${x.id}"><span class="pwx"><span class="meta">${esc(boardName(x.board))}</span><b${raw(x)}>${esc(x.t)}</b><span class="pwt"${raw(x)}>${esc(x.x)}</span><span class="meta">${by(x)} ${ymd(x.ts)} · 댓글 ${replies(x).length}</span></span>${p ? pImg(p, 'th', { sizes: '72px', tile: 'thumb' }) : ''}</a>`;
 }
-const list = (l) => (l.length ? `<div class="pws">${l.map(postRow).join('')}</div>` : '<p class="rp pad">아직 글이 없어요. 첫 글을 남겨 주세요.</p>');
+const list = (l) => (l.length ? `<div class="pws">${l.map((x) => postRow(x)).join('')}</div>` : '<p class="rp pad">아직 글이 없어요. 첫 글을 남겨 주세요.</p>');
+
+/** What is said about one item: votes it takes part in and posts it is attached to. */
+export function talkOf(p) {
+  const votes = TOPICS.filter((t) => t.p?.includes(p.id)); const l = posts().filter((x) => x.p === p.id);
+  const ask = '<button class="more" data-ask>글쓰기</button>';
+  return `<div class="pad"><div class="sec-head"><div><h2 class="h2">이야기${votes.length + l.length ? ` <span class="meta">${votes.length + l.length}</span>` : ''}</h2></div>${ask}</div></div>
+    ${votes.length || l.length ? `${votes.length ? `<div class="lines pad">${votes.map((t) => `<a href="#/talk/${t.id}">${esc(t.t)}<span>투표</span></a>`).join('')}</div>` : ''}${l.length ? `<div class="pws">${l.slice(0, 5).map((x) => postRow(x, false)).join('')}</div>` : ''}` : '<p class="rp pad">이 상품을 두고 궁금한 점이나 써 본 이야기를 남겨 보세요.</p>'}`;
+}
 
 /** Redraws the vote that was tapped; the rest of the page stays as it is. */
 function onVote(e) {
@@ -52,6 +60,14 @@ function onVote(e) {
   return true;
 }
 
+/** What this reader wrote: posts and reviews. */
+const review = (c) => { const p = PROD.get(c.pid); return p ? `<a class="myrv" href="#/p/${p.id}">${pImg(p, '', { sizes: '64px' })}<div><div class="b">${esc(BRAND.get(p.b).k)}</div><div class="n">${esc(p.k)}</div>${stars(c.r)}<p translate="no">${esc(c.text)}</p><div class="meta">${ymd(c.ts)}</div></div></a>` : ''; };
+function mine() {
+  const l = store.myPosts(); const r = store.allMyComments().sort((a, b) => b.ts - a.ts).map(review).filter(Boolean);
+  if (!l.length && !r.length) return empty('쓴 글과 후기가 여기에 모여요.', { glyph: 'edit' });
+  return `${l.length ? list(l) : ''}${r.length ? `<section class="section flush"><div class="pad">${secHead('내 후기')}</div><div class="pad">${r.join('')}</div></section>` : ''}`;
+}
+
 export default function talk(ctx) {
   let v = TABS.some(([id]) => id === ctx.query.get('v')) ? ctx.query.get('v') : '';
   let board = BOARDS.some(([id]) => id === ctx.query.get('b')) ? ctx.query.get('b') : '';
@@ -59,6 +75,7 @@ export default function talk(ctx) {
   const hot = TREND.hot.filter((h) => h.pid && PROD.has(h.pid) && !seen.has(h.pid) && seen.add(h.pid));
 
   const body = () => {
+    if (v === 'mine') return mine();
     if (v === 'vote') return `<div class="tqs">${TOPICS.map((t) => topicCard(t)).join('')}</div>`;
     if (v === 'press') return `<p class="rp pad">언론과 리포트가 이 상품을 두고 한 말이에요.</p><div class="hots pad">${TREND.hot.map(hotRow).join('')}</div>${srcFold(TREND.hot.map((h) => h.src))}`;
     if (v === 'post') return `<div class="chips tchips" role="group" aria-label="게시판">${[['', '전체'], ...BOARDS].map(([id, l]) => `<button class="chip ${board === id ? 'on' : ''}" data-b="${id}" aria-pressed="${board === id}">${esc(l)}</button>`).join('')}</div>${list(posts().filter((x) => !board || x.board === board))}`;
@@ -69,7 +86,7 @@ export default function talk(ctx) {
       <section class="section flush"><div class="pad">${secHead('여론', { more: '#/talk?v=press' })}</div><div class="hots pad">${hot.slice(0, 4).map(hotRow).join('')}</div></section>
       <section class="section">${secHead('다른 투표', { more: '#/talk?v=vote' })}<div class="lines">${TOPICS.filter((x) => x !== t).slice(0, 5).map((x) => `<a href="#/talk/${x.id}">${esc(x.t)}</a>`).join('')}</div></section>`;
   };
-  const tabs = () => TABS.map(([id, l]) => `<button role="tab" data-v="${id}" class="${v === id ? 'on' : ''}" aria-selected="${v === id}">${l}</button>`).join('');
+  const wrote = store.usage(); const tabs = () => TABS.filter(([id]) => id !== 'mine' || v === 'mine' || wrote.posts + wrote.comments).map(([id, l]) => `<button role="tab" data-v="${id}" class="${v === id ? 'on' : ''}" aria-selected="${v === id}">${l}</button>`).join('');
   const html = `${topbar({ title: '커뮤니티', right: searchBtn() })}
 <div class="seg" role="tablist" aria-label="커뮤니티" data-seg>${tabs()}</div>
 <div data-res>${body()}</div>
