@@ -33,7 +33,7 @@ const readLines = (f) => {
 
 // Copy the owner rejected ("sounds AI-written") or that the app must not claim.
 const BANNED = /태도입니다|태도예요|세대를 (건너|이어)|정답(이에요|입니다)|판매 ?1위|가장 많이 팔|베스트셀러 1위|재테크|투자 가치|리셀|되팔|시세 차익|품격을 더|우아함의 극치|시간을 초월|타임리스한 아름다움|완벽한 선택|강력 추천|명불허전|두말할 필요/;
-const FX = new Set(['USD', 'EUR', 'GBP', 'CAD', 'AUD', 'AED', 'CNY', 'JPY', 'CHF', 'HKD', 'DKK', 'INR', 'ZAR', 'SEK', 'UAH', 'NZD']);
+const FX = new Set(['USD', 'EUR', 'GBP', 'CAD', 'AUD', 'AED', 'CNY', 'JPY', 'CHF', 'HKD', 'DKK', 'INR', 'ZAR', 'SEK', 'UAH', 'NZD', 'SGD']);
 const DOMAIN_NO = /(pinterest|aliexpress|dhgate|taobao|replica|reddit\.com|facebook\.com|instagram\.com|blog\.naver|tiktok)/i;
 
 const host = (u) => { try { return new URL(u).hostname + '/'; } catch { return ''; } }; // host only: "Replica" is also a Maison Margiela perfume line

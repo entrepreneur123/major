@@ -1269,5 +1269,61 @@
    "pierre-herme|Pierre Hermé Paris",
    "camus|Camus"
   ]
+ },
+ "nh": {
+  "target": 0,
+  "brands": [
+   "marie-helene-de-taillac|Marie-Hélène de Taillac",
+   "lock-co|Lock & Co. Hatters",
+   "cutler-gross|Cutler and Gross",
+   "maison-michel|Maison Michel",
+   "olympia-le-tan|Olympia Le-Tan",
+   "lorena-antoniazzi|Lorena Antoniazzi",
+   "melissa-kaye|Melissa Kaye",
+   "elizabeth-locke|Elizabeth Locke",
+   "seaman-schepps|Seaman Schepps",
+   "jacquie-aiche|Jacquie Aiche",
+   "almasika|ALMASIKA",
+   "marla-aaron|Marla Aaron",
+   "peserico|Peserico",
+   "lucifer-vir-honestus|Lucifer Vir Honestus",
+   "dedon|DEDON",
+   "boghossian|Boghossian",
+   "mbr|MBR Medical Beauty Research",
+   "perris-monte-carlo|Perris Monte Carlo",
+   "kwanpen|KWANPEN",
+   "thameen|Thameen",
+   "marc-antoine-barrois|Marc-Antoine Barrois",
+   "orto-parisi|Orto Parisi",
+   "blumarine|Blumarine",
+   "clive-christian|Clive Christian",
+   "crivelli|Crivelli",
+   "ercuis|Ercuis",
+   "hastens|Hästens",
+   "moooi|Moooi",
+   "moser|Moser",
+   "marchesa|Marchesa",
+   "nikos-koulis|Nikos Koulis",
+   "taschen|TASCHEN",
+   "tom-dixon|Tom Dixon",
+   "rubinacci|Rubinacci",
+   "picchiotti|Picchiotti",
+   "barovier-toso|Barovier&Toso",
+   "leo-pizzo|Leo Pizzo"
+  ]
+ },
+ "nlook": {
+  "target": 0,
+  "brands": [
+   "georges-hobeika|Georges Hobeika",
+   "reem-acra|Reem Acra",
+   "vera-wang|Vera Wang"
+  ]
+ },
+ "nltw": {
+  "target": 0,
+  "brands": [
+   "tony-ward|Tony Ward"
+  ]
  }
 }

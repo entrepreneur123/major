@@ -1,7 +1,7 @@
 # opens every candidate picture once in a small size; keeps its shape, its ground and whether a person is on it (.work/i3/<k>.json)
 import json,re,os,threading,time,io,urllib.request,collections,sys,queue,multiprocessing as mp_
 from urllib.parse import urlparse,quote
-UA={'User-Agent':'MaisonNoteBuild/0.9 (product facts check)','Accept':'image/webp,image/*;q=0.8','Referer':'https://preview.example/'}
+UA={'User-Agent':'catalog-facts-check/1.0','Accept':'image/webp,image/*;q=0.8','Referer':'https://preview.example/'}
 LIM=float(sys.argv[1]);NP=4
 def proc(k,by):
     import numpy as np,mediapipe as mp

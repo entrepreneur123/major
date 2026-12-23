@@ -577,6 +577,15 @@
 {"id": "czapek-time-jumper-3n-gold", "patch": {"z": null, "k": "타임 점퍼 3N 골드"}}
 {"id": "czapek-time-jumper-stainless-steel", "patch": {"z": null, "k": "타임 점퍼 스테인리스 스틸"}}
 {"id": "augarten-wiener-rose-tee-2er-set-2-100-g", "patch": {"c": "food", "s": "tea", "z": null}}
+{"id": "christofle-jardin-d-eden-five-light-candelabra", "patch": {"s": "tableware", "z": null}}
+{"id": "christofle-babylone-silver-plated-candle-holder", "patch": {"s": "tableware", "z": null}}
+{"id": "christofle-candle-jewel-perles-silver-plated", "patch": {"z": null, "s": "tableware", "k": "펄 캔들 링 홀더"}}
+{"id": "baccarat-zenith-candelabra", "patch": {"s": "tableware", "z": null}}
+{"id": "christofle-1-ring-votive-vertigo-silver-plated", "patch": {"z": null, "s": "tableware", "k": "버티고 1링 보티브 캔들 홀더"}}
+{"id": "bernardaud-sol-large-candle-tumbler", "patch": {"s": "tableware", "z": null}}
+{"id": "christofle-silver-plated-centerpiece-vertigo", "patch": {"s": "tableware", "z": null}}
+{"id": "roger-vivier-tres-vivier-strass-buckle-mini-key-holder-pouch", "patch": {"s": "pouch", "z": null}}
+{"id": "aquazzura-saint-honore-bootie-wedge-85", "patch": {"s": "ankle", "z": null}}
 {"id": "prada-saffiano-leather-bolo-tie", "patch": {"c": "acc", "s": "tie", "z": null}}
 {"id": "gucci-women-s-gucci-wave-wedge-sneaker", "patch": {"s": "sneakers", "z": null}}
 {"id": "prada-satin-mini-bucket-bag", "patch": {"s": "bucket", "z": null}}

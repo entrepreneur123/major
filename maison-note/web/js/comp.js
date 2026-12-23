@@ -12,7 +12,7 @@ const COLOR = new Map(TAX.color.map((c) => [c.id, c.hex]));
 
 export const altOf = (p) => `${BRAND.get(p.b).n} ${p.k} 사진`;
 /** Money of the brand's site abroad, the way Korean papers write it: 2,455달러. */
-const UNIT = { USD: '달러', EUR: '유로', GBP: '파운드', CAD: '캐나다달러', AUD: '호주달러', AED: '디르함', CNY: '위안', JPY: '엔', CHF: '프랑', HKD: '홍콩달러', DKK: '덴마크크로네', SEK: '스웨덴크로나', INR: '루피', ZAR: '랜드', NZD: '뉴질랜드달러' };
+const UNIT = { USD: '달러', EUR: '유로', GBP: '파운드', CAD: '캐나다달러', AUD: '호주달러', AED: '디르함', CNY: '위안', JPY: '엔', CHF: '프랑', HKD: '홍콩달러', DKK: '덴마크크로네', SEK: '스웨덴크로나', INR: '루피', ZAR: '랜드', NZD: '뉴질랜드달러', SGD: '싱가포르달러' };
 export const abroad = (p) => `${p.fp[0].toLocaleString('ko-KR')}${UNIT[p.fp[1]]}`;
 /** What that is in won, rounded: "약 327만원". */
 export const about = (p) => `약 ${p.p >= 1e6 ? `${Math.round(p.p / 1e4).toLocaleString('ko-KR')}만원` : `${(Math.round(p.p / 1e3) / 10).toLocaleString('ko-KR')}만원`}`;

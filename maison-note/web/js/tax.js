@@ -183,7 +183,7 @@ export const TAX = {
     { id: 'om', label: '오만' }, { id: 'hk', label: '홍콩' }, { id: 'nl', label: '네덜란드' }, { id: 'pt', label: '포르투갈' },
     { id: 'tr', label: '튀르키예' }, { id: 'hr', label: '크로아티아' }, { id: 'mx', label: '멕시코' }, { id: 'pl', label: '폴란드' },
     { id: 'cl', label: '칠레' }, { id: 'gt', label: '과테말라' }, { id: 've', label: '베네수엘라' }, { id: 'bb', label: '바베이도스' }, { id: 'jm', label: '자메이카' },
-    { id: 'in', label: '인도' }, { id: 'ua', label: '우크라이나' }, { id: 'lb', label: '레바논' }, { id: 'za', label: '남아프리카공화국' }, { id: 'bg', label: '불가리아' },
+    { id: 'in', label: '인도' }, { id: 'ua', label: '우크라이나' }, { id: 'lb', label: '레바논' }, { id: 'mc', label: '모나코' }, { id: 'cz', label: '체코' }, { id: 'za', label: '남아프리카공화국' }, { id: 'bg', label: '불가리아' },
     { id: 'br', label: '브라질' }, { id: 'ge', label: '조지아' }, { id: 'ie', label: '아일랜드' }, { id: 'ro', label: '루마니아' }, { id: 'ec', label: '에콰도르' },
     { id: 'no', label: '노르웨이' }, { id: 'gr', label: '그리스' }, { id: 'sg', label: '싱가포르' }, { id: 'fi', label: '핀란드' }, { id: 'co', label: '콜롬비아' }, { id: 'nz', label: '뉴질랜드' }, { id: 'il', label: '이스라엘' }, { id: 'cn', label: '중국' },
   ],

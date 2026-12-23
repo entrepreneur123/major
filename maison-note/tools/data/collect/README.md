@@ -34,3 +34,16 @@ for i in 1 2 3; do cp tools/data/collect/words$i.tsv .work/dic/out$i.tsv; done
 | `kindfix.py` | 이름과 다른 종류로 들어간 상품을 고친 기록(`zzkind.patches.jsonl`을 만듦). 이제는 `tools/data/kinds.mjs`가 만들 때마다 검사합니다 |
 | `daily.mjs` | 일상어로 검색했을 때 그 종류의 상품이 다 나오는지 |
 | `pick5.py` | 상품마다 대표 사진과 착용 사진 고르기 |
+
+## 0.9.1에서 더한 것
+
+검색으로 모은 제품은 사진이 없었습니다. 그래서 그 제품의 **공식 페이지를 직접 한 번씩** 읽었습니다(허용하는 사이트만, `robots.txt` 지킴, 403·429에서 멈춤).
+
+| 파일 | 하는 일 |
+|---|---|
+| `official_pages.py` | 사진이 없는 제품의 공식 페이지에서 대표 사진 주소와 정가를 읽습니다. 막는 사이트는 `ogic_block.json`에 적고 다시 가지 않습니다 |
+| `official_pictures.py` | 로고·공통 배너·다른 제품으로 넘어간 페이지를 빼고 사진 후보를 만듭니다. 페이지 제목이 제품 이름과 겹치지 않으면 쓰지 않습니다 |
+| `price_official.py`, `price_pages.py`, `price_visible.py` | 우리 가격과 공식 페이지의 가격을 견줍니다. 할인 중이면 화면에 적힌 **할인 전 정가**를 씁니다. 확실하지 않으면 비워 둡니다. 결과는 `zzpage.patches.jsonl` |
+| `thumbs.py`, `tsheet.py` | 고른 사진을 한 장에 모아 눈으로 확인합니다. 틀린 것은 `pic_drop.json`에 적습니다 |
+| `newaudit.py`, `nhaudit.py` | 새 제품이 기존 제품과 겹치는지, 이름과 소재·색·성별이 서로 맞는지 |
+| `houses/` | 새 하우스의 공식 스토어(`probe`, `pull`)와 제품 페이지(`smap`, `crawl`)를 읽어 `nh*.products.jsonl`을 만듭니다. 런웨이 착장은 `looks*.py`. 손으로 고친 것은 `nhfix.py`에 모았습니다 |

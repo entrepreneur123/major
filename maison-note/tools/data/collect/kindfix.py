@@ -78,6 +78,12 @@ by('lladro','Scarab cuff','jewelry/bangle',None,('오브제',));by('lladro','Mag
 by('herend','^Greyhound','home/vase','그레이하운드 오브제');by('tiffany','Assouline Crafting','home/book',None,('가구',));by('pratesi','Ori Treccia','home/bedding',None,('가구',));by('nymphenburg','Hängeleuchte','home/lighting',None,('오브제',))
 by('czapek','Time Jumper - 3N','watch/otherwatch','타임 점퍼 3N 골드');by('czapek','Time Jumper - Stainless','watch/otherwatch','타임 점퍼 스테인리스 스틸')
 by('augarten','Wiener Rose Tee','food/tea');by('daum','Tulipe Coupelle','home/tableware')
+# the winter round of 2026.12: candle holders are tableware here, paperweights and figures stand under vase (화병·오브제)
+for i in('christofle-jardin-d-eden-five-light-candelabra','christofle-babylone-silver-plated-candle-holder','christofle-candle-jewel-perles-silver-plated','baccarat-zenith-candelabra','christofle-1-ring-votive-vertigo-silver-plated','bernardaud-sol-large-candle-tumbler','christofle-silver-plated-centerpiece-vertigo'):fix(i,'home/tableware')
+fix('christofle-1-ring-votive-vertigo-silver-plated','home/tableware','버티고 1링 보티브 캔들 홀더')
+fix('christofle-candle-jewel-perles-silver-plated','home/tableware','펄 캔들 링 홀더')
+fix('roger-vivier-tres-vivier-strass-buckle-mini-key-holder-pouch','acc/pouch')
+fix('aquazzura-saint-honore-bootie-wedge-85','shoes/ankle')
 lib=[i for i,p in A.items() if p['b']=='libertine' and 'Sticker Sheet' in p['n']];drop+=lib
 fix('prada-saffiano-leather-bolo-tie','acc/tie');fix('gucci-women-s-gucci-wave-wedge-sneaker','shoes/sneakers');fix('prada-satin-mini-bucket-bag','bag/bucket')
 fix('canali-canali-nuvola-sneakers-derby-in-deerskin-and-sheepski','shoes/sneakers')
@@ -184,5 +190,5 @@ for i,q in P.items():
 IC={json.loads(l)['id'] for l in open('tools/data/catalog/ic.products.jsonl')}
 for i in('foundrae-true-love-2',):P[i]['spec']=None;P[i]['mt']=[]
 open('tools/data/catalog/zzkind.patches.jsonl','w').write('\n'.join(json.dumps({'id':i,'patch':q},ensure_ascii=False) for i,q in P.items())+'\n')
-lv=json.load(open('tools/data/catalog/level.json'));lv['items']={i:'not an item of the app, or its kind cannot be told' for i in sorted(set(drop))};json.dump(lv,open('tools/data/catalog/level.json','w'),ensure_ascii=False,indent=0)
+lv=json.load(open('tools/data/catalog/level.json'));[lv['items'].setdefault(i,'not an item of the app, or its kind cannot be told') for i in sorted(set(drop))];json.dump(lv,open('tools/data/catalog/level.json','w'),ensure_ascii=False,indent=0)
 print(len(P),'patches',len(set(drop)),'left out','; for the new file',sum(1 for i in P if i in IC))

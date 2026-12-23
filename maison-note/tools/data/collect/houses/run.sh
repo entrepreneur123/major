@@ -1,0 +1,1 @@
+python3 .work/nh/prep.py >.work/nh/log_prep.txt; for s in "mk.py" "pick2.py 50" "spec2.py" "fin.py" "final2.py" "nhfix.py"; do python3 -W ignore .work/nh/py/$s 2>&1 | grep -v Warning > .work/nh/log_${s%%.*}.txt || true; done; tail -4 .work/nh/log_final2.txt | cut -c1-900; head -2 .work/nh/log_final2.txt | cut -c1-600
