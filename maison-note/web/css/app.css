@@ -210,9 +210,12 @@ html.locked .totop { visibility: hidden; }
 .dots { display: flex; align-items: center; gap: 4px; margin-top: 6px; min-height: 10px; font-size: 11.5px; line-height: 1; color: var(--ink-3); }
 .dots .cd { width: 10px; height: 10px; }
 .wb { position: absolute; inset: 0 0 auto; aspect-ratio: 5 / 6; z-index: 2; pointer-events: none; }
+.card.wide .pl, .card.wide .wb { aspect-ratio: 4 / 3; } .card.wide .pl.fit > img { object-fit: cover; } /* cars are wide */
 .wish { position: absolute; right: 0; bottom: 0; width: 44px; height: 44px; display: grid; place-items: center; color: var(--ink); pointer-events: auto; }
 .wish .icon { width: 21px; height: 21px; stroke-width: 1.4; }
 .wish.on .icon { fill: var(--ink); }
+.card.wide .wish::before { content: ''; position: absolute; inset: 7px; border-radius: 50%; background: rgba(255, 255, 255, .88); } /* on dark pictures */
+.card.wide .wish .icon { position: relative; width: 18px; height: 18px; }
 .rankbadge { position: absolute; left: 0; top: 0; min-width: 26px; height: 26px; padding: 0 6px; display: grid; place-items: center; font-size: 13px; font-weight: 600; color: #fff; background: var(--ink); border-radius: var(--r) 0 var(--r) 0; z-index: 2; }
 
 .rail { display: grid; grid-auto-flow: column; grid-auto-columns: 38%; gap: 10px; overflow-x: auto; scroll-snap-type: x proximity; padding: 0 var(--gutter); scroll-padding: 0 var(--gutter); scrollbar-width: none; }
@@ -446,6 +449,7 @@ html.locked .totop { visibility: hidden; }
 .pdp-stage { position: relative; min-width: 0; }
 .pdp-stage .pl { border-radius: 0; }
 .pdp-stage .pl-hero { aspect-ratio: 4 / 5; }
+.pdp-stage.wide .pl-hero { aspect-ratio: 3 / 2; }
 .pdp-stage.none .pl-hero { aspect-ratio: 16 / 9; } /* no picture: the logo needs less room */
 .pdp-stage .pl-hero.off > img { object-fit: contain; } /* a brand's picture is shown whole, never cut */
 .pdp-stage .pl-hero.cut > img { object-fit: contain; }

@@ -172,13 +172,14 @@ async function main() {
   for (const b of brands.values()) if ((!only && cmd !== 'build') || b._g === only || (cmd === 'build' && b._g !== 'base')) if (b._g !== 'base' || !only) checkBrand(strip(b), b._at);
 
   // the kind of an item agrees with the noun of its name and of its address (kinds.mjs); the exceptions were looked at one by one
-  const { kindProblem, addressProblem } = await import(`file://${path.join(__dirname, 'kinds.mjs')}`);
+  const { kindProblem, addressProblem, strangers } = await import(`file://${path.join(__dirname, 'kinds.mjs')}`);
   const okKinds = new Set(JSON.parse(fs.readFileSync(path.join(__dirname, 'kinds_ok.json'), 'utf8')).ok);
   for (const p of products.values()) {
     if ((only && p._g !== only) || okKinds.has(p.id)) continue;
     const x = kindProblem(p) || addressProblem(p);
     if (x) errs.push(`${p._at} ${p.id}: stands under ${p.c}/${p.s}, but "${p.n}" (${p.k}) reads like ${x.want}`);
   }
+  if (!only) for (const [p, main] of strangers(products.values())) if (!okKinds.has(p.id)) errs.push(`${p._at} ${p.id}: stands under ${p.c}/${p.s}, but the house makes ${main} (${p.n}, ${p.k})`);
 
   // near-duplicate names inside a brand
   const seen = new Map();

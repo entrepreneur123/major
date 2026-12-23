@@ -151,3 +151,17 @@ export function addressProblem(p) {
 }
 /** Is there any word in the names that tells the kind? */
 export const hasNoun = (p) => Boolean(read(EN, core(p.n)) || read(KO, String(p.k)));
+/**
+ * A maker of lamps has no necklaces: the "pendant" is a lamp. Of a house whose items are nearly all things for the home, scents,
+ * food or cars, those that stand under clothing, shoes, jewelry or watches: [[item, what the house makes]].
+ */
+export function strangers(products) {
+  const by = new Map(); for (const p of products) { if (!by.has(p.b)) by.set(p.b, []); by.get(p.b).push(p); }
+  const out = [];
+  for (const l of by.values()) {
+    const n = (cs) => l.filter((p) => cs.includes(p.c)).length;
+    const main = [['home'], ['beauty'], ['food', 'drink'], ['car']].find((cs) => l.length >= 8 && n(cs) / l.length >= 0.7);
+    if (main) for (const p of l) if (['clothing', 'shoes', 'jewelry', 'watch'].includes(p.c)) out.push([p, main[0]]);
+  }
+  return out;
+}

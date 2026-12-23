@@ -56,9 +56,9 @@ export function watchPictures(root = document) {
   root.addEventListener('load', (e) => {
     const m = e.target; if (m.dataset?.off === undefined) return;
     const box = m.parentElement;
-    // On the product page a brand's picture is never cut: its frame takes the picture's own shape when that is close to it.
-    const r = m.naturalWidth / m.naturalHeight;
-    if (box.classList.contains('pl-hero') && !box.closest('.many') && r > 0.69 && r < 0.93) box.style.aspectRatio = String(r);
+    // On the product page a brand's picture is never cut: its frame takes the picture's own shape when that is close to it. A car's frame is wide.
+    const r = m.naturalWidth / m.naturalHeight; const wide = box.closest('.pdp-stage.wide');
+    if (box.classList.contains('pl-hero') && !box.closest('.many') && (wide ? r > 1.1 && r < 2.3 : r > 0.69 && r < 0.93)) box.style.aspectRatio = String(r);
     box.classList.add('ok');
   }, true);
   root.addEventListener('error', (e) => {
@@ -106,7 +106,7 @@ export const logoTile = (b, cls = '') => `<span class="pl pl-thumb ${cls}" aria-
 export const allShots = (p) => [...shots(p), ...officialShots(p)];
 export function gallery(p, over = '') {
   const list = allShots(p);
-  if (list.length < 2) return `<div class="pdp-stage${list.length ? '' : ' none'}">${pImg(p, '', { hero: true })}${over}</div>`;
+  if (list.length < 2) return `<div class="pdp-stage${list.length ? '' : ' none'}${list.length && p.c === 'car' ? ' wide' : ''}">${pImg(p, '', { hero: true })}${over}</div>`;
   const alt = (c, i) => `${altOf(p)} ${i + 1}/${list.length}${c.v ? `, ${c.v}` : ''}`;
   const pic = (c, i, t) => (c.u && !c.k ? offPic(c, p, t, '', { alt: t === 'hero' ? alt(c, i) : '', lazy: i > 0 || t !== 'hero' })
     : `<span class="pl pl-${t} ${(c.ch || '').includes('배경 제거') ? 'cut' : 'full'}"><img src="img/p/${c.k}${t === 'hero' ? '' : '@s'}.webp" alt="${t === 'hero' ? esc(alt(c, i)) : ''}" width="300" height="360" ${i || t !== 'hero' ? 'loading="lazy"' : 'fetchpriority="high"'} decoding="async"></span>`);
@@ -202,7 +202,7 @@ export function wishBtn(p, cls = 'wish') {
 const dots = (p) => ((p.cl || []).length > 1 ? `<div class="dots" role="img" aria-label="색상 ${p.cl.length}가지">${p.cl.slice(0, 5).map((x) => `<i class="cd c-${x}" style="--c:${COLOR.get(x) || '#fff'}"></i>`).join('')}${p.cl.length > 5 ? `+${p.cl.length - 5}` : ''}</div>` : '');
 /** own: on the brand's own page the kind of item stands where the brand would repeat. */
 export function card(p, { rank, note = '', wish = true, own = false } = {}) {
-  return `<div class="card"><a href="#/p/${esc(p.id)}">
+  return `<div class="card${p.c === 'car' ? ' wide' : ''}"><a href="#/p/${esc(p.id)}">
     <div class="ph">${pImg(p)}${rank ? `<span class="rankbadge">${rank}</span>` : ''}</div>
     <div class="info">${own ? `<div class="ty">${esc(SUB.get(p.s)?.label ?? '')}</div>` : `<div class="brand">${esc(BRAND.get(p.b).k)}</div>`}<div class="name">${esc(p.k)}</div><div class="price">${priceHTML(p)}</div>${note ? `<div class="lv">${esc(note)}</div>` : dots(p)}</div>
   </a>${wish ? `<div class="wb">${wishBtn(p)}</div>` : ''}</div>`;
@@ -267,7 +267,7 @@ export function growGrids(root = document, reach = 1400) {
   return grew;
 }
 /** How many items each list of the screen shows, to find the same place again on the way back (regrow). */
-const lists = (root) => [...root.querySelectorAll('.grid, .llist')];
+const lists = (root) => [...root.querySelectorAll('.grid, .llist, .tlist')];
 export const grown = (root) => lists(root).map((el) => el.childElementCount);
 export function regrow(root, counts) {
   lists(root).forEach((el, i) => { while (el.childElementCount < (counts[i] || 0) && el.nextElementSibling?.matches('[data-grow]') && growOne(el.nextElementSibling)); });

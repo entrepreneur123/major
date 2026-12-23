@@ -21,13 +21,13 @@
 | 상품 사진 | {{pictured}}개 상품. 앱에 담은 자유 이용 사진 {{photos}}, 나머지는 브랜드 공식 페이지의 미리보기 이미지를 그 사이트에서 불러옴 |
 | 착장 | 사람이 입은 공식 사진 {{worn}}장(상품 {{wornitems}}개), 착장 탭에는 가장 나은 {{wornpage}}장. 종류별 분위기 사진(무료 공개) {{looks}}장은 따로 |
 | 살 수 있는 곳 | 공식 온라인몰, 브랜드 {{shopbrands}}개는 실제로 파는 백화점·편집숍까지. 사이즈별 재고를 아는 상품 {{sized}}개 |
-| 브랜드 로고 | {{logos}}개 (나머지는 브랜드명을 글자로 표시) |
+| 브랜드 로고 | {{logos}}개 (나머지는 브랜드 이름을 분위기에 맞는 공개 글꼴 10종으로 표시) |
 | 확인한 가격 | {{checked}}개 (나머지는 "가격 미확인"으로 표시) |
 
 ## 디자인
 
 - **눈에 익은 배치**: 검색창, 사진 격자와 가로 줄, 위쪽 탭, 아이콘이 있는 아래쪽 탭. 흰 바탕에 검정과 회색, 얇은 선만 씁니다.
-- **글꼴 하나**: 모든 글자는 SUIT이고, 거기 없는 글자만 Pretendard로 채웁니다(둘 다 SIL Open Font License, 쓰는 글자만 담음).
+- **글꼴 하나**: 화면의 글은 모두 SUIT이고, 거기 없는 글자만 Pretendard로 채웁니다. 로고 파일이 없는 브랜드의 이름에만 다른 공개 글꼴을 씁니다(`tools/fonts/faces.tsv`). 모두 SIL Open Font License이고 쓰는 글자만 담았습니다.
 - **궁금한 것 먼저**: 상품 화면은 사진(착용 컷 포함) → 이름 → 정가나 가격대 → 색상 → 사이즈별 재고 → 기본 정보 8칸 → 살 수 있는 곳 → 후기 순서입니다. 상품 정보, 고르는 법, 모델 급, 출처와 안내는 그 아래 접힌 줄에 둡니다.
 - **사진이 없는 상품**: 브랜드 화면에서는 로고 칸을 늘어놓지 않고 이름·종류·소재·색상·가격을 한 줄로 보여 줍니다.
 - **두 가지 화면**: 960px보다 넓으면 위쪽 메뉴, 4열 목록, 사진과 정보가 나란한 상품 화면, 옆 배너 자리가 있는 웹사이트가 됩니다(`web/css/wide.css`). 좁으면 아래쪽 탭이 있는 앱입니다.
@@ -114,7 +114,7 @@ tools/data/collect/    공식 사이트에서 사실만 모으고 다시 대조�
 tools/data/lang/       번역 원본 (한국어 TAB 번역), lang.cjs가 web/js/lang/*.js를 만듦
 tools/photos/          사진 출처 기록, 공식 미리보기 주소(official.json → official.cjs), 종류별 분위기 사진 기록(looks.json), 착장 탭에 쓸 사진(worn.json), 위키미디어 사진의 저작자(commons_remote.json), 고르지 않은 사진과 이유(reject.json), media.js 생성기
 tools/logos/           로고 수집·정리·압축 스크립트
-tools/test/            content.cjs, smoke.cjs, features.cjs, state.cjs, languages.cjs, regressions.cjs, imports.mjs, glyphs.py
+tools/test/            content.cjs, smoke.cjs, features.cjs, state.cjs, languages.cjs, regressions.cjs, imports.mjs, data.mjs, glyphs.py
 docs/                  원칙, 리서치, 시안 이미지
 ```
 
@@ -182,6 +182,7 @@ node tools/test/imports.mjs       # 없는 import, 쓰지 않는 import
 
 ```bash
 python3 tools/test/glyphs.py      # 글꼴에 빠진 글자
+node tools/test/data.mjs          # 브랜드 수준·글꼴, 상품 종류, 일상어 검색, 가격 출처
 ```
 
 {{results}}

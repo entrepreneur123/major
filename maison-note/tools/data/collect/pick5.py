@@ -1,0 +1,69 @@
+# measured pictures of all items -> tools/photos/official.json: what loads elsewhere, the plain view first (clothes: the shop's own order), pictures of people wearing the item marked 착용
+import json,re,collections,glob,os
+F='tools/photos/official.json';O=json.load(open(F));C=json.load(open('.work/cand_fx2.json'))
+for i,x in json.load(open('.work/cand_off.json')).items():
+    if i in C:C[i]['im']+=x['im']
+    else:C[i]={'im':x['im'],'old':1}
+R={}
+for f in sorted(glob.glob('.work/i3/*.json'),key=os.path.getmtime):
+    for u,v in json.load(open(f)).items():
+        if 'err' not in v or u not in R:R[u]=v
+SK={}
+for f in glob.glob('.work/i4/*.json'):SK.update(json.load(open(f)))
+CAT={}
+for f in glob.glob('tools/data/catalog/*.products.jsonl'):
+    for l in open(f):
+        if l.strip():p=json.loads(l);CAT[p['id']]=(p['c'],p['b'])
+good=lambda v:v and 'err' not in v and .4<=v['w']/v['h']<=2.5 and v['ink']>.004 and v['kb']<=1200 and not v.get('ty','').startswith('image/svg')
+def fit(v):
+    ar=v['w']/v['h'];e=v['e'];mn=min(int(e[k:k+2],16) for k in(0,2,4))
+    if v['uni']>=.72 and v['lum']>=252 and v['sat']<=6:return 1
+    if .65<=ar<=.93:return 0
+    if v['uni']>=.55:return 1 if mn>=250 else e
+    return 0
+WC={'clothing','bag','shoes','jewelry','acc','watch'}
+def worn(v,c):return bool(v) and c in WC and (v.get('per',0)>=.8 or v.get('per',0)>=.3 and v.get('po',0)>=18) and v.get('np',0)<=2
+def live(u):z=SK.get(u);return z is None or z[0]<0 or z[1]==1 or z[0]>=.006 # a tailor's dummy shows no skin
+seen=collections.Counter((CAT[i][1],R[x['im'][0][0]]['sg'],R[x['im'][0][0]]['lum']) for i,x in C.items() if i in CAT and x['im'][0][0] in R and 'sg' in R[x['im'][0][0]])
+why=collections.Counter()
+def lab(l,w):return (l+' 착용' if l else '착용') if w else l
+strip=lambda l:re.sub(r'\s*착용$','',l or '')
+for i,x in C.items():
+    if i not in CAT:continue
+    c,b=CAT[i];old=O.get(i) if x.get('old') else None
+    L=[(u,l,R.get(u)) for u,l in x['im']];L=[z for z in L if good(z[2])]
+    if old:
+        res=[];us=set()
+        for r in old:
+            v=R.get(r[0]);t=lab(strip(r[2] if len(r)>2 else ''),worn(v,c) and live(r[0]));res.append([r[0],r[1],t] if t else [r[0],r[1]]);us.add(r[0])
+            if v and 'sg' in v:us.add((v['sg'],v['lum']))
+    else:
+        if not L:why['none']+=1;O.pop(i,None);continue
+        if seen[(b,L[0][2]['sg'],L[0][2]['lum'])]>3:why['shared']+=1;L=L[1:]
+        if not L:O.pop(i,None);continue
+        if c!='clothing':
+            plain=[z for z in L[:4] if z[2]['uni']>=.8 and .03<=z[2]['ink']<=.75 and not worn(z[2],c)]
+            if plain and (L[0][2]['uni']<.8 or worn(L[0][2],c)):L.remove(plain[0]);L.insert(0,plain[0])
+        res=[];us=set()
+    for u,l,v in L:
+        k=(v['sg'],v['lum'])
+        if k in us or u in us:continue
+        us.add(k);t=lab(l,worn(v,c) and live(u));res.append([u,fit(v),t] if t else [u,fit(v)])
+    # the item itself, up to four people wearing it, and the other colours
+    O[i]=res[:8]
+for i in [i for i in O if i not in CAT]:O.pop(i)
+# the best picture of someone wearing each item: a whole figure for clothes, a clear one for the rest, on a calm ground
+LK={}
+for i,v in O.items():
+    if i not in CAT:continue
+    c=CAT[i][0];b=None
+    for n,r in enumerate(v):
+        if len(r)<3 or not r[2].endswith('착용'):continue
+        z=R.get(r[0]) or {};sk=SK.get(r[0])
+        if z.get('per',0)<.86 or not sk or sk[0]<0:continue
+        x,y,w,h=z['box'];q=z['per']+.35*sk[1]+.25*z['uni']+(.5*(h>=.8)+.15*(y>.015) if c=='clothing' else .3*(h>=.6)+.2*(sk[0]>.05))-(.4 if h<.45 else 0)-.02*n
+        if b is None or q>b[0]:b=(q,n)
+    if b and b[0]>=(1.35 if c=='clothing' else 1.3):LK[i]=[b[1],round(b[0],2)]
+json.dump(LK,open('tools/photos/worn.json','w'),ensure_ascii=False,indent=0);print('for the page of looks',len(LK))
+json.dump(O,open(F,'w'),ensure_ascii=False,indent=0)
+print(len(O),why,'worn pictures',sum(1 for v in O.values() for r in v if len(r)>2 and r[2].endswith('착용')),'items with one',sum(1 for v in O.values() if any(len(r)>2 and r[2].endswith('착용') for r in v)),collections.Counter(len(v) for v in O.values()))

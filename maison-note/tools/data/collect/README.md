@@ -23,3 +23,14 @@ for i in 1 2 3; do cp tools/data/collect/words$i.tsv .work/dic/out$i.tsv; done
 그다음 `node tools/data/lang.cjs build`, `node tools/data/catalog.cjs build`, `node tools/photos/official.cjs` 순서로 만듭니다. `price_brief.md`는 정가를 찾는 도우미에게 준 작업 지침입니다.
 
 자동차, 주류, 미식, 카메라, 악기, 주방, 오디오(`car`, `drink`, `taste`)는 공식 페이지와 기사에서 사람이 하듯 하나씩 찾아 적었고, 형식만 `conv4.py`로 바꿨습니다. 지금은 그 `jsonl` 파일이 원본이니 직접 고칩니다.
+
+## 0.9.0에서 더한 것
+
+| 파일 | 하는 일 |
+|---|---|
+| `icons_conv.py`, `icons_merge.py` | 큰 하우스(공식 사이트가 자동 접속을 막는 곳). 도우미가 웹 검색으로 찾은 줄을, **그 도우미가 받은 검색 결과 글과 다시 견줍니다**. 주소가 결과에 없거나, 가격·크기·색·소재가 그 상품 옆에 적혀 있지 않으면 버립니다. 지침은 `docs/briefs/icons.md`, `icons_missing.md` |
+| `inch.py` | 인치와 온스를 센티미터와 밀리리터로 |
+| `cars.py`, `cars_pages.py`, `cars_pictures.py`, `licences.py` | 자동차: 위키데이터와 위키백과 표의 숫자, 위키미디어 공용 사진과 라이선스 |
+| `kindfix.py` | 이름과 다른 종류로 들어간 상품을 고친 기록(`zzkind.patches.jsonl`을 만듦). 이제는 `tools/data/kinds.mjs`가 만들 때마다 검사합니다 |
+| `daily.mjs` | 일상어로 검색했을 때 그 종류의 상품이 다 나오는지 |
+| `pick5.py` | 상품마다 대표 사진과 착용 사진 고르기 |
