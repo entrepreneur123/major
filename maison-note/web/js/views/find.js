@@ -25,6 +25,13 @@ const ASK = [
 const asked = (f) => ASK.filter(([, , , , when]) => when(f.c[0]));
 const hits = (counts, o) => o.v.reduce((n, v) => n + (counts.get(v) || 0), 0);
 const same = (a, b) => a.length === b.length && b.every((x) => a.includes(x));
+/** A question that would not narrow anything, after the answers before it: every answer it offers leaves the same items. */
+const idle = (f, list, i) => {
+  const [k, , , opts] = list[i]; if (!i || f[k].length) return false;
+  const g = emptyFilter(); for (const [x] of list.slice(0, i)) g[x] = f[x];
+  const { counts } = facets(g); const all = filterProducts(g).length;
+  return opts().every((o) => { const h = hits(counts[k], o); return !h || h >= all; });
+};
 const answer = (f, [k, , , opts]) => opts().find((o) => same(f[k], o.v))?.t || '상관없음';
 
 /** What is worth knowing at a glance: the kind, and the size of a bag. */
@@ -35,9 +42,10 @@ export default function find(ctx) {
   for (const [k, , , opts] of ASK) { const o = opts().find((x) => same(got[k], x.v)); if (o) f[k] = o.v; }
   let n = Math.min(Math.max(0, Math.floor(Number(ctx.query.get('n')) || 0)), ASK.length); if (!f.c.length) n = 0;
 
+  const pass = () => { const list = asked(f); n = Math.min(n, list.length); while (n < list.length && idle(f, list, n)) n += 1; return list; };
   const body = () => {
-    const list = asked(f); n = Math.min(n, list.length);
-    const done = list.slice(0, n).map((q, i) => `<button data-back="${i}" aria-label="${esc(`${q[1]}: ${answer(f, q)}. 바꾸기`)}"><span>${q[1]}</span><b>${esc(answer(f, q))}</b><i>바꾸기</i></button>`).join('');
+    const list = pass();
+    const done = list.slice(0, n).map((q, i) => (idle(f, list, i) ? '' : `<button data-back="${i}" aria-label="${esc(`${q[1]}: ${answer(f, q)}. 바꾸기`)}"><span>${q[1]}</span><b>${esc(answer(f, q))}</b><i>바꾸기</i></button>`)).join('');
     const q = list[n];
     if (q) {
       const counts = facets({ ...f, [q[0]]: [] }).counts[q[0]]; const left = q[0] === 'c' ? 0 : filterProducts(f).length;
@@ -49,7 +57,7 @@ export default function find(ctx) {
     const guide = (GUIDES.firsts || []).filter((x) => x.f?.c?.length === 1 && x.f.c[0] === f.c[0]).slice(0, 3);
     const cat = CAT.get(f.c[0]).label;
     return `<div class="fdone two">${done}</div>
-    ${top.length ? `<section class="section flush"><div class="pad">${secHead('먼저 볼 만한 상품', { more: `#/shop?${serializeFilter(f)}`, moreLabel: `${all.length.toLocaleString('ko-KR')}개 모두 보기` })}</div>${grid(top, (p) => card(p, { note: line(p) }))}
+    ${top.length ? `<section class="section flush"><div class="pad">${secHead('먼저 볼 만한 상품', all.length > top.length ? { more: `#/shop?${serializeFilter(f)}`, moreLabel: `${all.length.toLocaleString('ko-KR')}개 모두 보기` } : {})}</div>${grid(top, (p) => card(p, { note: line(p) }))}
     <p class="cnote pad"><span>조건에 맞는 상품에서 브랜드마다 하나씩 골랐어요.</span> <span>판매 순위가 아니에요.</span></p>
     ${top.length > 1 ? `<p class="allp"><a class="btn ghost" href="#/compare?ids=${top.slice(0, 3).map((p) => p.id).join(',')}">앞의 ${Math.min(3, top.length)}개 비교하기</a></p>` : ''}</section>` : empty('조건에 맞는 상품이 없어요.<br>위에서 조건을 바꿔 보세요.', { glyph: 'filter' })}
     ${guide.length ? `<section class="section">${secHead(`${cat} 사기 전에`)}<div class="lines sm">${guide.map((x) => `<a href="#/howto/${x.id}">${esc(x.k)}</a>`).join('')}</div></section>` : ''}
@@ -59,7 +67,7 @@ export default function find(ctx) {
   const html = `${topbar({ back: true, title: '고르기 도우미', right: searchBtn() })}<div class="finder" data-find>${body()}</div>${footer()}`;
   const mount = (root) => {
     const el = root.querySelector('[data-find]');
-    const upd = () => { ctx.setQuery(query()); keepFocus(el, () => { el.innerHTML = body(); }); el.querySelector('.fask h2')?.focus({ preventScroll: true }); window.scrollTo(0, 0); haptic('tick'); };
+    const upd = () => { pass(); ctx.setQuery(query()); keepFocus(el, () => { el.innerHTML = body(); }); el.querySelector('.fask h2')?.focus({ preventScroll: true }); window.scrollTo(0, 0); haptic('tick'); };
     const onClick = (e) => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.pick !== undefined) {
