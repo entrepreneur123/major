@@ -75,3 +75,31 @@ for i in 1 2 3; do cp tools/data/collect/words$i.tsv .work/dic/out$i.tsv; done
 ### 예전 이름과 종류 다시 보기 (`recheck/`)
 
 기계로 만든 한국어 이름 약 18,500개를 영어 이름, 주소, 사진 종류와 다시 견줬습니다. 고친 것은 `zzname2.patches.jsonl`(이름과 종류), 뺀 것(부품·시향지·목록 페이지)은 원본에서 지웠습니다. 지침은 `recheck/brief.md`.
+
+## 0.9.3에서 더한 것 (`famous/`, `shops/`, `big4/`)
+
+유명한 하우스를 하우스의 한국 공식 사이트에서 직접 읽습니다. 순서는 읽기 → 바꾸기 → 사진 재기(`imgs3.py`) → 고르기(`pick5.py`) → 만들기입니다.
+
+| 파일 | 하는 일 |
+|---|---|
+| `famous/kr_map.py` | 하우스가 공개한 사이트맵에서 한국어 상품 주소를 모읍니다 |
+| `famous/kr_get.py` → `kr_conv.py`(+`kr_en.py`, `ksub.py`, `tb_names.tsv`) | 티파니, 버버리, 발렌티노, IWC 등 21곳 → `ko.products.jsonl`, `zzsko.patches.jsonl` |
+| `famous/kr_big.py` → `big_conv.py` | 까르띠에, 반클리프, 롤렉스, 튜더, 프라다, 미우미우, 보테가, 발렌시아가, 맥퀸, 브리오니 등. 사이트맵이 없으면 분류 화면을 따라가며 주소를 모읍니다 → `kb.products.jsonl`, `zzskb.patches.jsonl` |
+| `famous/kr_second.py`, `kr_again.py` | 우리가 이미 갖고 있던 상품의 공식 페이지, 그리고 처음에 메뉴 사진에 밀려 빠졌던 다른 각도 사진 |
+| `famous/giv_ko.py` | 지방시(영어 페이지)의 이름을 "이름 + 소재 + 종류 + 디테일"로 나눠 한국어로 옮깁니다. 모르는 말이 하나라도 있으면 넣지 않습니다 |
+| `famous/verify_kb.py` | 바꾸기와 따로, 새 상품의 가격과 숫자가 읽어 둔 페이지에 정말 적혀 있는지 전부 대조합니다. 0건이 나와야 넣습니다 |
+| `famous/chanel_*.py`, `chl.py` | 샤넬 한국 공식 사이트 → `lx.products.jsonl`, `zzslx.patches.jsonl` |
+| `famous/chrome_*.py` | 크롬하츠 공식몰과 잡지 기사 → `lxch.products.jsonl` |
+| `famous/patek_*.py` | 파텍 필립 전체 제원과 한국 가격 → `pk.products.jsonl`, `zzpk.patches.jsonl` |
+| `famous/rich.py`, `richmap.py`, `rich_conv.py`, `chaumet_js.py` | 페이지가 따로 불러오는 한국 가격 → `zzrp.patches.jsonl` |
+| `famous/p2http.py`, `p2.cjs`, `price_conv.py` | 가격이 비어 있는 상품의 공식 페이지를 다시 읽어 정가를 채움 → `zzpv.patches.jsonl` |
+| `shops/picks.py`, `famous/shops.py`, `best.py`, `icons.mjs` | '신상'과 'BEST'에 쓸 자료 → `picks.json` |
+| `shops/sib_pick.py`, `famous/sib.py` | 사진이 없는 상품에 같은 모델의 다른 소재 사진 짝짓기 → `sib.json` |
+| `big4/` | 12월 신상(`oy*`). `big3/`와 같은 순서 |
+| `checks/wornfix.py`, `tagsex.py`, `kindfix27.py` | 착용 사진, 성별, 종류를 고친 기록 |
+
+- `big_conv.py`는 `.work/cur0.jsonl`(kb와 zzskb를 뺀 목록)과 비교합니다. 자기가 넣은 것과 비교하면 수정이 사라집니다.
+- 수정 파일은 이름 순서로 덮어씁니다. 한국 공식 가격(`zzs*`)이 해외 가격(`zzpv`, `zzpage`)보다 나중에 와야 합니다.
+- 사진 주소는 `tools/photos/slim.cjs`가 화면 크기에 맞는 주소로 바꿉니다(샤넬 671KB → 10KB, 보테가 1MB → 24KB).
+
+읽는 규칙은 같습니다: `robots.txt`를 지키고, 한 사이트에 한 번에 한 쪽, 403·429에서 멈추고, 설명 문장은 옮기지 않습니다.

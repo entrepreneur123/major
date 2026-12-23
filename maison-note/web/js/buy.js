@@ -25,13 +25,16 @@ function marts(p) {
 /** A search on the map people use: the brand's stores nearby. */
 const mapUrl = (b) => (LANG === 'ko' ? `https://map.naver.com/p/search/${encodeURIComponent(`${b.k} 매장`)}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${b.n} store`)}`);
 
+/** Houses that show their prices online but sell in stores only. */
+const STORES_ONLY = new Set(['patek-philippe', 'rolex', 'audemars-piguet', 'a-lange-soehne', 'richard-mille', 'fp-journe', 'tudor']);
+
 const row = (x) => `<a href="${esc(x.url)}" data-ext><b>${esc(x.t)}</b><span>${esc(x.d)}</span></a>`;
 /** "살 수 있는 곳": the item's page at the brand, shops that carry the brand, stores nearby. */
 export function whereToBuy(p, b) {
   if (p.end || p.c === 'drink') return '';
   const links = itemLinks(p, b); const own = p.src && isOfficial(p.src, b); const won = /한국/.test(p.pSrc || '');
   const list = [
-    ...links.filter((x) => (own ? x.kind === 'official' : x.kind === 'home')).slice(0, 1).map((x) => ({ t: own ? '공식 온라인몰' : '공식 홈페이지', d: own ? (won ? '이 상품 · 원화 가격' : '이 상품') : '첫 화면', url: x.url })),
+    ...links.filter((x) => (own ? x.kind === 'official' : x.kind === 'home')).slice(0, 1).map((x) => ({ t: own ? (STORES_ONLY.has(p.b) ? '공식 사이트' : '공식 온라인몰') : '공식 홈페이지', d: own ? (won ? '이 상품 · 원화 가격' : '이 상품') : '첫 화면', url: x.url })),
     ...links.filter((x) => x.kind === 'shop').map((x) => ({ t: x.t.replace(/에서 보기$/, ''), d: '이 상품', url: x.url })),
     ...marts(p),
   ];

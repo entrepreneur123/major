@@ -47,11 +47,12 @@ function facts(p, b) {
  * What everyone looks for first, in two columns: size, material and the like as the brand states them; where the record
  * has none of these, the kind of item, its size class, colour, season and maker's country stand in. Short ones only.
  */
-const FIRST = ['레퍼런스', '크기', '사이즈', '용량', '소재', '겉감', '갑피', '케이스', '굽', '무브먼트', '핏', '향', '방수', '잠금', '여밈', '별명'];
+const FIRST = ['레퍼런스', '크기', '사이즈', '용량', '소재', '갑피', '케이스', '굽', '보석', '기준 스톤', '길이', '무게', '무브먼트', '기능', '핏', '향', '방수', '파워 리저브', '다이얼', '잠금', '여밈', '별명'];
 function keyFacts(p, b) {
-  const rows = [...FIRST.filter((k) => p.spec[k]), ...Object.keys(p.spec).filter((k) => !FIRST.includes(k))].map((k) => [k, p.spec[k]]).filter(([, v]) => v.length <= 48).slice(0, 6);
+  const rows = [...FIRST.filter((k) => p.spec[k]), ...Object.keys(p.spec).filter((k) => !FIRST.includes(k))].map((k) => [k, p.spec[k]]).filter(([, v]) => v.length <= 60).slice(0, 9);
+  const most = rows.length > 6 ? 10 : 8; // a watch with a full table shows it whole
   const has = (k) => rows.some(([x]) => x === k);
-  const add = (k, v) => { if (v && !has(k) && rows.length < 8) rows.push([k, v]); };
+  const add = (k, v) => { if (v && !has(k) && rows.length < most) rows.push([k, v]); };
   add('종류', SUB.get(p.s)?.label);
   if (!has('소재') && !has('겉감') && !has('갑피')) add('소재', (p.mt || []).map((x) => materialName(x)).join(', '));
   if (!has('크기') && !has('사이즈') && !has('케이스') && !has('굽') && !has('핏')) add(TAX.detailName.find((d) => d.id === p.c)?.label || '크기', p.z ? label('detail', p.z) : '');

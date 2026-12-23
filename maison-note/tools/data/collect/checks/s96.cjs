@@ -1,0 +1,6 @@
+// phone screens; pictures of three servers that turn this headless browser away are asked for the ordinary way (they answer 200) and handed to the page
+const {chromium}=require('playwright');const {execFile}=require('child_process');
+const get=(u)=>new Promise((ok)=>execFile('curl',['-s','-m','15','-A','catalog-facts-check/1.0','-H','Accept: image/webp,image/*;q=0.8',u],{encoding:'buffer',maxBuffer:3e7},(e,o)=>ok(e?null:o)));
+(async()=>{const b=await chromium.launch();const c=await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:1.5,locale:'ko-KR'});const p=await c.newPage();
+await p.route(/www\.cartier\.com|assets\.givenchy\.com|www\.chanel\.com/,async(r)=>{const x=await get(r.request().url());x?r.fulfill({status:200,body:x,contentType:x.slice(8,12).toString()==='WEBP'?'image/webp':x[0]===137?'image/png':'image/jpeg'}):r.abort()});
+const [,,o,...U]=process.argv;let i=0;for(const u of U){await p.goto('http://127.0.0.1:8765/web/index.html'+u,{waitUntil:'load'});await p.reload();await p.waitForTimeout(5000);await p.screenshot({path:`${o}${i}.png`});await p.evaluate(()=>window.scrollTo(0,620));await p.waitForTimeout(2500);await p.screenshot({path:`${o}${i}b.png`});i++}await b.close()})()

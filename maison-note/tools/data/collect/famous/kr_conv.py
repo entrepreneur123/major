@@ -1,4 +1,4 @@
-# pages of the houses' Korean sites (.work/lux/kr/*.jsonl) -> tools/data/catalog/ko.products.jsonl, zzko.patches.jsonl, .work/lux/cand_kr.json
+# pages of the houses' Korean sites (.work/lux/kr/*.jsonl) -> tools/data/catalog/ko.products.jsonl, zzsko.patches.jsonl, .work/lux/cand_kr.json
 import json,re,glob,collections,sys,html
 sys.path.insert(0,'.work/probe');import richmap;RICH=richmap.rich()
 from urllib.parse import unquote as Q,quote
@@ -26,7 +26,7 @@ def price(t,h,ldp):
         return max(a for a in A if a<=ldp*4)
     return ldp or (max(A) if A and len(set(A))<=2 else 0)
 nk=lambda t:re.sub(r'[^a-z0-9가-힣]','',t.lower())
-CUR=[json.loads(l) for l in open('.work/cur.jsonl')];ME={json.loads(l)['id'] for f in glob.glob(OUT+'ko.products.jsonl') for l in open(f) if l.strip()}
+CUR=[json.loads(l) for l in open('.work/cur.jsonl')];ME={json.loads(l)['id'] for f in glob.glob(OUT+'ko.products.jsonl')+glob.glob('.work/hold/ko_prev.jsonl') for l in open(f) if l.strip()}
 CUR=[p for p in CUR if p['id'] not in ME]
 tok=lambda k:tuple(sorted(set(re.findall(r'[가-힣A-Za-z0-9.]+',k.lower().replace('플래티늄','플래티넘').replace('옐로우','옐로').replace('핑크 골드','로즈 골드').replace('켄싱턴','켄징턴').replace('시얼링','시어링').replace('투르비옹','투르비용')))-{'링','시계','워치','백','의','에','앤'}))
 _W={'and','with','in','the','a','of','for','s'};ent=lambda n:tuple(sorted(set(re.findall(r'[a-z0-9]+',n.lower()))-_W))
@@ -252,7 +252,7 @@ for x in R:
     if not y.get('ph') and x['_im'] and y['id'] not in CAND:CAND[y['id']]={'im':x['_im'][:8],'new':0}
 R=[x for x in R if not any(x is r for r in RM)]
 PT={i:z for i,z in PT.items() if z}
-try:OLD={json.loads(l)['id']:json.loads(l)['patch'] for l in open(OUT+'zzko.patches.jsonl')} # what an earlier run found stays: the items now carry it already
+try:OLD={json.loads(l)['id']:json.loads(l)['patch'] for l in open(OUT+'zzsko.patches.jsonl')} # what an earlier run found stays: the items now carry it already
 except FileNotFoundError:OLD={}
 PT={i:{**OLD.get(i,{}),**PT.get(i,{})} for i in {**OLD,**PT}};print(len(RM),'merged into',len(PT),'items we had')
 # one name for several items of a house: metal, colour, size, then the model number tell them apart
@@ -282,7 +282,7 @@ for x in R:
 print(len(F),'items',sum(1 for x in F if not x.get('np')),'with price',len(CAND),'with pictures',collections.Counter(x['b'] for x in F));print(dict(why))
 json.dump(NS if 'NS' in globals() else [],open('.work/lux/kr_nokind.json','w'),ensure_ascii=False)
 if '-n' not in sys.argv:
-    open(OUT+'zzko.patches.jsonl','w').write(''.join(json.dumps({'id':i,'patch':{k:v for k,v in z.items()}},ensure_ascii=False)+'\n' for i,z in PT.items()));open(OUT+'ko.products.jsonl','w').write('\n'.join(json.dumps(x,ensure_ascii=False) for x in F)+'\n');json.dump(CAND,open('.work/lux/cand_kr.json','w'),ensure_ascii=False)
+    open(OUT+'zzsko.patches.jsonl','w').write(''.join(json.dumps({'id':i,'patch':{k:v for k,v in z.items()}},ensure_ascii=False)+'\n' for i,z in PT.items()));open(OUT+'ko.products.jsonl','w').write(('\n'.join(json.dumps(x,ensure_ascii=False) for x in F)+'\n').replace('‑','-').replace('♡','Love'));json.dump(CAND,open('.work/lux/cand_kr.json','w'),ensure_ascii=False)
 else:
     import random;random.seed(int(sys.argv[-1]))
     for x in random.sample(F,min(60,len(F))):print(x['b'][:10],'|',x['k'],'|',x['n'][:60],'|',x['s'],x['g'][0],x['p'],x.get('cl'),x.get('mt'),x.get('spec'),len(CAND.get(x['id'],{'im':[]})['im']))

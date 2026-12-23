@@ -287,6 +287,11 @@
 {"id": "chrome-hearts-scroll-1-rectangle-with-rivet-belt", "patch": {"k": "스크롤 직사각 리벳 벨트", "spec": {"소재": "레더", "크기": "폭 2.5cm", "기사에 실린 가격": "152,250엔 (일본, 옛 기사)"}}, "k": 28}
 {"id": "colombo-light-blue-cashmere-and-silk-stole", "patch": {"k": "라이트 블루 캐시미어 실크 스톨 (캐시미어 85%)"}, "k": 28}
 {"id": "balenciaga-le-city-wallet-mini", "patch": {"cl": ["pink", "green"]}, "k": 28}
+{"id": "rolex-gmt-master-ii", "patch": {"spec": {"케이스": "오이스터스틸, 40mm", "기능": "24시간 바늘과 베젤로 두 번째 시간대 표시"}}, "k": 28}
+{"id": "rolex-deepsea", "patch": {"spec": {"케이스": "스틸, 44mm", "방수": "3,900m", "다이얼": "파란색에서 검은색으로 바뀌는 D-블루"}}, "k": 28}
+{"id": "iwc-portugieser-chronograph", "patch": {"spec": {"케이스": "스틸, 41mm, 두께 13.1mm(현행 3716)", "무브먼트": "자동 크로노그래프, 칼리버 69355, 46시간(현행)", "방수": "30m"}}, "k": 28}
+{"id": "omega-seamaster-diver-chrono", "patch": {"spec": {"케이스": "스틸, 42mm, 두께 13.56mm(현행 3핸즈)", "무브먼트": "자동, 칼리버 8800, 55시간(현행)", "베젤": "블루 세라믹, 한 방향 회전(현행)", "방수": "300m"}}, "k": 28}
+{"id": "cartier-santos-de-cartier-three-watch-and-cufflink-box", "patch": {"k": "산토스 드 까르띠에 시계 3개·커프링크스 보관함"}, "k": 28}
 {"id": "saint-louis-3-light-left-unit-clear-wood-pendant-light", "patch": {"c": "home", "s": "lighting", "g": ["U"], "k": "3 라이트 레프트 유닛 클리어 우드 펜던트 조명", "spec": {"소재": "크리스털"}}, "k": 27}
 {"id": "saint-louis-paper-lampshade-chrome-plated-finish-small-pen", "patch": {"c": "home", "s": "lighting", "g": ["U"], "k": "페이퍼 램프셰이드 크롬 플레이티드 피니시 스몰 펜던트 조명", "spec": {"소재": "크리스털"}}, "k": 27}
 {"id": "apparatus-talisman-1-pendant", "patch": {"c": "home", "s": "lighting", "g": ["U"], "k": "탈리스만 1 펜던트 조명", "spec": null, "mt": []}, "k": 27}
