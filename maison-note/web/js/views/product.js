@@ -2,7 +2,7 @@
 // the note and the main facts. Then what reviewers and buyers say. Where things come from waits in the last closed row.
 import { TAX, CHECKED, VOICES, hasPhoto } from '../data.js';
 import { PROD, BRAND, BY_ID, CAT, SUB, label, eraOf, itemsOf, valsOf, optLabel, gradeOf, availOf, endWord, yearsOf } from '../engine.js';
-import { TREND, GUIDES } from '../editorial.js';
+import { TREND } from '../editorial.js';
 import { topbar, wishBtn, searchBtn, photoNote, creditList, allShots, abroad, gallery, mountGallery, rail, secHead, priceText, footer, oldPrice, fold, materialName } from '../comp.js';
 import { gradePanel, priceShort } from '../grade.js';
 import { similar, cheaper } from '../similar.js';
@@ -12,6 +12,8 @@ import { reviewsHTML, mountReviews } from '../reviews.js';
 import { markSeen } from '../store.js';
 import { compose, talkOf } from './talk.js';
 import { priceFolds } from '../pricebox.js';
+import { beforeFolds } from '../before.js';
+import { openMoves } from '../moves.js';
 import { stepsOf } from '../prices.js';
 import { deepOf, deepLines } from './deep.js';
 import { esc, share, won } from '../ui.js';
@@ -114,13 +116,12 @@ export default function product(ctx) {
   const priceLbl = p.np === 2 && !p.end ? ['브랜드가 가격을 공개하지 않는 제품이에요', esc(spanText(p))].filter(Boolean).join(' · ') : p.np ? (spanText(p) || p.end ? esc(spanText(p)) : p.gp ? `참고 범위 약 ${priceShort(p.gp * 0.65)}–${priceShort(p.gp * 1.35)} 원` : '') : [p.fp ? `해외 정가 ${abroad(p)}` : '정가', p.pz && esc(p.pz), found && '검색 결과 기준', oldPrice(p) && `${p.pAt.replace(/ (확인|보도|검색)$/, '')} 기준`].filter(Boolean).join(' · ');
   const tr = valsOf(p).tr.slice(0, 3);
   const hot = TREND.hot.filter((h) => h.pid === p.id);
-  const sig = (b.sig || []).find((x) => x.s === p.s);
   const official = p.src && isOfficial(p.src, b);
   const seeUrl = official ? p.src : b.web;
   const links = itemLinks(p, b);
   const less = cheaper(p);
   const cmp = `#/compare?ids=${[p, ...sim.filter((q) => q.s === p.s), ...sim].filter((q, i, a) => a.indexOf(q) === i).slice(0, 3).map((q) => q.id).join(',')}`;
-  const g = GUIDES.types?.[p.s]; const gr = gradeOf(p);
+  const gr = gradeOf(p);
   const ed = p.ed; const type = SUB.get(p.s)?.label || CAT.get(p.c).label;
   const told = p.fp || p.np ? stepsOf(p.id)[0] : null; // the press named a Korean list price; the house's own site did not show us one
   const toldNote = told ? [`언론이 보도한 한국 정가는 ${won(told.to)}이에요(${told.at}).`] : [];
@@ -160,6 +161,7 @@ ${ed.note ? `<section class="editor" aria-label="${p.fx ? '한 줄 정보' : '�
 <div class="pbar">${wishBtn(p, 'icon-btn')}<a class="btn ghost" href="${cmp}">비교</a>${seeUrl ? `<a class="btn primary" href="${esc(/^https:\/\/[^/]+$/.test(seeUrl) ? `${seeUrl}/` : seeUrl)}" data-ext>${official ? '공식 사이트' : '공식 홈페이지'}</a>` : ''}</div>
 ${whereToBuy(p, b)}
 ${priceFolds(p)}
+${beforeFolds(p, type)}
 </div></div>
 
 <section class="section" id="reviews" data-reviews>${reviewsHTML(p)}</section>
@@ -167,11 +169,10 @@ ${priceFolds(p)}
 
 <div class="folds">
 ${fold('상품 정보', `${facts(p, b)}${p.gen ? '<p class="cnote">이 라인의 대표 모습이에요. 레퍼런스, 사이즈, 소재에 따라 세부와 가격이 달라요.</p>' : ''}`)}
-${fold(`${type} 고를 때 볼 것`, `${sig ? `<p class="rp">${esc(sig.d)}</p>` : ''}${g?.look?.length ? `<ul class="ticks">${g.look.slice(0, 3).map((x) => `<li>${esc(x)}</li>`).join('')}</ul><p class="rp"><a class="link" href="#/type/${p.s}">${esc(type)} 더 알아보기</a></p>` : ''}`)}
 ${deepOf(p.b, p.c).length ? fold('깊이 알기', deepLines(deepOf(p.b, p.c))) : ''}
 ${fold('트렌드', `${hot.map((h) => `<a class="hotnote" href="${esc(h.src.url)}" data-ext><p>${esc(h.why)}</p><span class="src">${esc(h.src.pub)}${h.src.date ? ` · ${esc(String(h.src.date).replace(/-/g, '.'))}` : ''}</span></a>`).join('')}${tr.length ? `<div class="lines sm">${tr.map((x) => `<a href="#/trend/${x}">${esc(optLabel('tr', x))}</a>`).join('')}</div>` : ''}`, hot.length ? '화제의 제품' : '')}
 ${fold('모델 급', gradePanel(p), gr ? label('grade', gr.id) : '')}
-${fold('출처와 안내', `${p.c === 'drink' ? '<h3>술 안내</h3><p class="rp">술은 19세 이상만 살 수 있어요. 지나친 음주는 건강을 해쳐요. 메종 노트는 술을 팔거나 돈을 받고 광고하지 않고, 술을 파는 곳으로 연결하지 않아요.</p>' : ''}<h3>가격</h3><p class="rp">${priceNote}</p><h3>판매 상태</h3>${av.lines.map((x) => `<p class="rp">${esc(x)}</p>`).join('')}${p.a.length ? '<h3>추천 연령</h3><p class="rp">모든 상품에 같은 규칙으로 정한 메종 노트의 제안이에요. <a class="link" href="#/info/age">기준 보기</a></p>' : ''}<h3>링크와 출처</h3>${linkRows(p, b, links)}<h3>사진</h3>${creditList(p)}${fromBrand ? `<p class="rp">${esc(b.k)} 공식 사이트가 공유용으로 내놓은 이미지를 그 사이트에서 바로 불러와 보여 줘요. 사진의 권리는 ${esc(b.k)}에 있고, 메종 노트는 복사하거나 저장하지 않아요.</p>` : ''}${hasPhoto(p) ? '' : '<p class="rp">쓸 수 있는 사진을 아직 찾지 못했어요. 실물 사진은 공식 사이트에서 볼 수 있어요.</p>'}<p class="cnote">${esc(b.k)}의 공식 앱이 아니고 제휴 관계도 없어요.</p>`)}
+${fold('출처와 안내', `${p.c === 'drink' ? '<h3>술 안내</h3><p class="rp">술은 19세 이상만 살 수 있어요. 지나친 음주는 건강을 해쳐요. 메종 노트는 술을 팔거나 돈을 받고 광고하지 않고, 술을 파는 곳으로 연결하지 않아요.</p>' : ''}<h3>가격</h3><p class="rp">${priceNote}</p><p class="rp"><a class="link" href="#/info/dates">정보마다 확인한 날과 바뀌는 주기</a></p><h3>판매 상태</h3>${av.lines.map((x) => `<p class="rp">${esc(x)}</p>`).join('')}${p.a.length ? '<h3>추천 연령</h3><p class="rp">모든 상품에 같은 규칙으로 정한 메종 노트의 제안이에요. <a class="link" href="#/info/age">기준 보기</a></p>' : ''}<h3>링크와 출처</h3>${linkRows(p, b, links)}<h3>사진</h3>${creditList(p)}${fromBrand ? `<p class="rp">${esc(b.k)} 공식 사이트가 공유용으로 내놓은 이미지를 그 사이트에서 바로 불러와 보여 줘요. 사진의 권리는 ${esc(b.k)}에 있고, 메종 노트는 복사하거나 저장하지 않아요.</p>` : ''}${hasPhoto(p) ? '' : '<p class="rp">쓸 수 있는 사진을 아직 찾지 못했어요. 실물 사진은 공식 사이트에서 볼 수 있어요.</p>'}<p class="cnote">${esc(b.k)}의 공식 앱이 아니고 제휴 관계도 없어요.</p>`)}
 </div>
 
 ${adBanner('item')}
@@ -189,6 +190,7 @@ ${footer()}`;
     const send = root.querySelector('[data-share]');
     const onShare = () => share(`${b.k} ${p.k}`, (links[0] && links[0].url) || b.web || 'https://www.google.com/search?q=' + encodeURIComponent(`${b.n} ${p.n}`));
     send.addEventListener('click', onShare);
+    root.querySelector('.pbox')?.addEventListener('click', (e) => { if (e.target.closest('[data-moves]')) openMoves(p.b); });
     root.querySelector('[data-talk]').addEventListener('click', (e) => { if (e.target.closest('[data-ask]')) compose({ board: 'pick', p: p.id }); }); // removed with the page
     return () => { off(); offG(); send.removeEventListener('click', onShare); };
   };

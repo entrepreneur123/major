@@ -27,7 +27,13 @@ if (cmd === 'items') {
   // Houses below the level of this app (tools/data/catalog/level.json) stay in the files here and out of the app.
   const known = (o) => Object.fromEntries(Object.entries(o).filter(([b]) => brands.has(b))); const events = sales.events.map((e) => ({ ...e, b: known(e.b) })).filter((e) => Object.keys(e.b).length);
   const hidden = new Set(sales.events.flatMap((e) => Object.keys(e.b)).filter((b) => !brands.has(b)));
+  // House by house: when list prices changed. Reports about a house first; a change known only from one of its items is added for months they miss.
+  const month = (x) => `${x.b} ${x.at.slice(0, 7)}`; const said = lines('moves.jsonl').filter((x) => brands.has(x.b)); const has = new Set(said.map(month));
+  const more = new Map(); for (const h of hist) if (brands.has(h.b) && h.from && h.at.length > 4 && (h.cur || 'KRW') === 'KRW' && !has.has(month(h))) { const o = more.get(month(h)) || { b: h.b, at: h.at, dir: 0, src: h.src }; o.dir += Math.sign(h.to - h.from); more.set(month(h), o); }
+  const moves = [...said, ...[...more.values()].map((x) => ({ ...x, dir: x.dir > 0 ? 'up' : x.dir < 0 ? 'down' : '' }))];
   const M = {
+    care: lines('care.jsonl').filter((x) => x.b === 'law' || brands.has(x.b)).reduce((o, x) => { (o[x.b] ||= []).push([x.k, x.t, x.n || '', at(x.src), x.at, ...(x.c ? [x.c] : [])]); return o; }, {}),
+    moves: moves.map((x) => [x.b, x.at, x.what || '', x.dir === 'up' ? 1 : x.dir === 'down' ? -1 : 0, x.pct?.[0] || 0, x.pct?.[1] || 0, x.planned ? 1 : 0, at(x.src), ...(x.c?.length ? [x.c.join(' ')] : [])]),
     rates: JSON.parse(read('rates.json')),
     hist: hist.filter((h) => brands.has(h.b) && (h.cur || 'KRW') === 'KRW').map((h) => [h.id || '', h.b, h.k || '', h.at, h.from || 0, h.to, at(h.src)]), // the app says "list prices in Korea"
     world: Object.fromEntries(world.map((x) => [x.id, [x.at, ...['KR', 'US', 'FR', 'JP'].map((k) => (x.p[k] ? [x.p[k][0], plain(x.p[k][1]).replace('https://', '')] : 0))]])),

@@ -34,6 +34,7 @@ import price from './views/price.js';
 import sale from './views/sale.js';
 import talk, { thread } from './views/talk.js';
 import compare from './views/compare.js';
+import find from './views/find.js';
 import { mountSideAds, openPopup, popupDue } from './ads.js';
 import notFound from './views/notfound.js';
 
@@ -58,6 +59,7 @@ const ROUTES = [
   [/^\/talk\/([a-z0-9-]+)$/, 'talk', thread],
   [/^\/known$/, 'brands', known],
   [/^\/compare$/, null, compare],
+  [/^\/find$/, null, find],
   [/^\/themes$/, 'home', themes],
   [/^\/terms$/, null, terms],
   [/^\/howto\/([a-z0-9-]+)$/, null, howto],

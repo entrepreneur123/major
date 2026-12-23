@@ -15,7 +15,7 @@ export function bandChart(items, linkBase) {
   const rows = TAX.price.filter((b) => m.has(b.id));
   if (!rows.length) return '';
   const max = Math.max(...m.values());
-  return `<div class="bands">${rows.map((b) => `<a href="${linkBase}&pr=${b.id}"><span class="l">${esc(b.label)}</span><span class="b"><i style="width:${Math.max(3, Math.round((m.get(b.id) / max) * 100))}%"></i></span><span class="n">${m.get(b.id)}</span></a>`).join('')}</div>`;
+  return `<div class="bands">${rows.map((b) => `<a href="${linkBase}&pr=${b.id}"><span class="l">${esc(b.label)}</span><span class="b"><i style="width:${Math.max(3, Math.round((m.get(b.id) / max) * 100))}%"></i></span><span class="n">${m.get(b.id).toLocaleString('ko-KR')}</span></a>`).join('')}</div>`;
 }
 
 export function fameRows(list, sid) {

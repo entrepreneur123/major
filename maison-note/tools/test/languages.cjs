@@ -4,7 +4,7 @@ const { chromium } = require('playwright');
 const { still } = require('./net.cjs'); const fs = require('fs');
 const BASE = process.argv[2] || 'http://127.0.0.1:8765/web/index.html';
 const LOCALE = Object.fromEntries(Object.entries({ en: 'en-US', ja: 'ja-JP', zh: 'zh-CN' }).filter(([l]) => !process.argv[4] || process.argv[4] === l)); // a fourth argument picks one language
-const LOOK = ['#/', '#/trend', '#/price', '#/themes', '#/cat', '#/brands', '#/b/chanel', '#/b/chanel/about', '#/shop?c=bag', '#/shop?c=watch&view=list', '#/p/hermes-kelly', '#/p/rolex-submariner', '#/talk', '#/talk/q-first-bag', '#/settings', '#/wish', '#/sale', '#/price?v=move', '#/price?v=world', '#/price?v=tax&k=bag&cur=EUR&n=3500', '#/p/chanel-classic-1112', '#/p/prada-cleo', '#/info/tax', '#/search', '#/g/mood/minimal', '#/type/tote', '#/index', '#/compare?ids=hermes-kelly,chanel-classic-1112', '#/info/price', '#/known', '#/terms'];
+const LOOK = ['#/', '#/find', '#/find?c=bag&n=1', '#/info/dates', '#/info/care', '#/trend', '#/price', '#/themes', '#/cat', '#/brands', '#/b/chanel', '#/b/chanel/about', '#/shop?c=bag', '#/shop?c=watch&view=list', '#/p/hermes-kelly', '#/p/rolex-submariner', '#/talk', '#/talk/q-first-bag', '#/settings', '#/wish', '#/sale', '#/price?v=move', '#/price?v=world', '#/price?v=tax&k=bag&cur=EUR&n=3500', '#/p/chanel-classic-1112', '#/p/prada-cleo', '#/info/tax', '#/search', '#/g/mood/minimal', '#/type/tote', '#/index', '#/compare?ids=hermes-kelly,chanel-classic-1112', '#/info/price', '#/known', '#/terms'];
 let fail = 0; const say = (ok, name, info = '') => { if (!ok) fail += 1; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${info ? ` ${info}` : ''}`); };
 (async () => {
   const browser = await chromium.launch(); const missing = {};

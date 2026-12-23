@@ -9,6 +9,7 @@ import { brandCats, disclaimer } from './brand.js';
 import { deepOf, deepLines } from './deep.js';
 import { esc, haptic, keepFocus } from '../ui.js';
 import { ageRange } from '../age.js';
+import { careFolds } from '../before.js';
 import notFound from './notfound.js';
 
 export default function brandStory(ctx) {
@@ -44,6 +45,7 @@ ${deep.length ? `<section class="section">${secHead('깊이 알기', { more: '#/
 <section class="section"><a class="btn primary block" href="#/b/${b.id}">상품 ${items.length.toLocaleString('ko-KR')}개 보기</a></section>
 <div class="folds" style="margin-top:56px">
 ${lcats.length ? fold('모델 급', `<div data-lad>${ladderPane()}</div><p class="gnote">모든 브랜드의 상품과 가격을 견준 메종 노트의 구분이에요. <a class="link" href="#/info/grade">기준 보기</a></p>`) : ''}
+${careFolds(b.id)}
 ${fold('최근 소식', news.length ? `<div class="news">${news.map((n) => newsRow(n, false)).join('')}</div>` : '')}
 ${fold('브랜드 정보', `<dl class="facts" style="margin:0">
   ${row('나라', `<a href="#/brands?co=${b.co}">${esc(label('country', b.co))}</a>`)}

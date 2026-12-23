@@ -13,7 +13,8 @@ function results(q) {
       <div class="chips wrap">${rec.map((r) => `<span class="chip rec" translate="no"><button data-q="${esc(r)}">${esc(r)}</button><button class="x" data-rmrec="${esc(r)}" aria-label="${esc(r)} 삭제">${icon('close')}</button></span>`).join('')}</div></section>` : ''}
       <section class="sblock"><div class="sec-head"><h2 class="h2 sm">이렇게 찾아보세요</h2></div>
       <div class="chips wrap">${SEARCH_SUGGEST.map((s) => `<button class="chip" data-q="${esc(s)}">${esc(s)}</button>`).join('')}</div>
-      <p class="meta" style="margin:12px 0 0">브랜드·제품 이름(한글·영문·초성), 상황, 무드, 나이대, 소재로 찾을 수 있어요.</p></section>`;
+      <p class="meta" style="margin:12px 0 0">브랜드·제품 이름(한글·영문·초성), 상황, 무드, 나이대, 소재로 찾을 수 있어요.</p>
+      <p class="meta" style="margin:16px 0 0"><a class="link" href="#/find">무엇을 살지 모르겠다면 고르기 도우미</a></p></section>`;
   }
   const r = search(q);
   if (!r.brands.length && !r.products.length && !r.hubs.length) {

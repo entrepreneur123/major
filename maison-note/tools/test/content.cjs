@@ -44,6 +44,7 @@ const BASE = process.argv[2] || 'http://127.0.0.1:8765/web/index.html';
       for (const w of ['undefined', 'NaN', '[object', 'null']) if (text.includes(w)) say(j.h, `text has "${w}": …${text.slice(Math.max(0, text.indexOf(w) - 25), text.indexOf(w) + 25)}…`);
       if (/찾는 화면이 없어요/.test(text)) say(j.h, 'shows not-found');
       const plain = text.match(/(?<![\d.,₩A-Za-z/-])\d{4,}\s?(?:개|번째)/); if (plain) say(j.h, `count without its comma: ${plain[0]}`);
+      for (const c of doc.querySelectorAll('.n, h2 > span')) if (/^\d{4,}$/.test(c.textContent)) say(j.h, `count without its comma: ${c.textContent}`);
       for (const a of doc.querySelectorAll('a')) {
         const href = a.getAttribute('href') || '';
         if (href.startsWith('#/')) {

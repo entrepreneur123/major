@@ -76,6 +76,7 @@ export const TAX = {
   // option to its category; the filter shows them only when that category is selected.
   detail: [
     { id: 'zmicro', cat: 'bag', label: '마이크로' }, { id: 'zmini', cat: 'bag', label: '미니' }, { id: 'zsmall', cat: 'bag', label: '스몰' }, { id: 'zmedium', cat: 'bag', label: '미디엄' }, { id: 'zlarge', cat: 'bag', label: '라지' },
+    { id: 'q11', cat: 'bag', label: '11인치 태블릿이 들어갈 크기' }, { id: 'qa4', cat: 'bag', label: 'A4가 들어갈 크기' }, { id: 'q13', cat: 'bag', label: '13인치 노트북이 들어갈 크기' }, { id: 'q15', cat: 'bag', label: '15인치 노트북이 들어갈 크기' }, // from the stated measures (bagsize.js), never set by hand
     { id: 'fslim', cat: 'clothing', label: '슬림핏' }, { id: 'freg', cat: 'clothing', label: '레귤러핏' }, { id: 'fover', cat: 'clothing', label: '오버핏' }, { id: 'fcrop', cat: 'clothing', label: '크롭' }, { id: 'flong', cat: 'clothing', label: '롱' },
     { id: 'h0', cat: 'shoes', label: '플랫' }, { id: 'h1', cat: 'shoes', label: '로우힐 (4cm 이하)' }, { id: 'h2', cat: 'shoes', label: '미드힐 (5–7cm)' }, { id: 'h3', cat: 'shoes', label: '하이힐 (8cm 이상)' }, { id: 'hp', cat: 'shoes', label: '플랫폼' },
     { id: 'jplain', cat: 'jewelry', label: '플레인' }, { id: 'jmotif', cat: 'jewelry', label: '모티프' }, { id: 'jpave', cat: 'jewelry', label: '파베 세팅' }, { id: 'jsolitaire', cat: 'jewelry', label: '솔리테어' }, { id: 'jbold', cat: 'jewelry', label: '볼드' },

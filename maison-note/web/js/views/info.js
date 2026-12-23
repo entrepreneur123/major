@@ -7,6 +7,8 @@ import { brandsOf } from '../engine.js';
 import { PHOTOS, LOGOS } from '../media.js';
 import { openPopup, adBanner } from '../ads.js';
 import { AGE_HOW } from '../age.js';
+import { asOfBody } from '../asof.js';
+import { careBody } from '../before.js';
 
 const ext = (href, text) => (href ? `<a href="${esc(href)}" data-ext>${esc(text)}</a>` : esc(text));
 function creditsBody() {
@@ -126,6 +128,8 @@ const pages = () => made ||= ({
     <li>모피, 자동차, 술, 식품은 세율이 따로 있고 향수와 화장품은 자료마다 세율이 달라 계산하지 않아요.</li></ul>
     <h3>근거</h3>
     <nav class="menu">${[['관세청 해외직구 세액 조회', 'https://www.customs.go.kr/kcs/ad/tax/BuyTaxCalculation.do?mi=2853'], ['관세청 여행자 휴대품 세액 조회', 'https://www.customs.go.kr/kcs/ad/tax/ItemTaxCalculation.do?mi=2854'], ['정책브리핑, 해외직구 면세 한도', 'https://m.korea.kr/news/policyNewsView.do?newsId=148957712'], ['한미 FTA 관세율표(기본세율)', 'https://ustr.gov/sites/default/files/uploads/agreements/fta/korus/asset_upload_file786_12756.pdf'], ['유럽중앙은행 기준 환율', 'https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html']].map(([t, u]) => `<a href="${u}" data-ext>${t}</a>`).join('')}</nav>`],
+  dates: ['정보 기준일', asOfBody()],
+  care: ['브랜드별 보증과 반품', careBody()],
   index: ['인덱스·테마 선정 기준', `
     <p>${esc(INDEX_NOTE)}</p>
     <ul>${INDEX_HOW.map(([k, t]) => `<li><b>${k}</b> ${t}</li>`).join('')}

@@ -3,6 +3,7 @@
 import { BRANDS, PRODUCTS, TAX, THEMES, SORTS, hasPhoto, onGrow, detailsReady } from './data.js';
 import { SUMMARY } from './summary.js';
 import { TREND } from './editorial.js';
+import { fitsOf } from './bagsize.js';
 
 export const BRAND = new Map(BRANDS.map((b) => [b.id, b]));
 export const PROD = new Map(PRODUCTS.map((p) => [p.id, p]));
@@ -77,7 +78,7 @@ class Vals {
   #tr;
   constructor(p) {
     const b = BRAND.get(p.b); this.#p = p;
-    this.c = one(p.c); this.s = one(p.s); this.z = one(p.z); this.g = p.g.includes('U') ? listOf(['W', 'M', 'U']) : p.g; this.a = p.a; this.m = p.m; this.o = p.o;
+    this.c = one(p.c); this.s = one(p.s); this.z = p.c === 'bag' ? listOf([...(p.z ? [p.z] : []), ...fitsOf(p.id)]) : one(p.z); this.g = p.g.includes('U') ? listOf(['W', 'M', 'U']) : p.g; this.a = p.a; this.m = p.m; this.o = p.o;
     this.pr = one(bandOf(p)?.id); this.br = one(p.b); this.lv = one(p.lv); this.lg = one(p.lg); this.cl = p.cl || NONE; this.mt = p.mt || NONE; this.pt = one(p.pt); this.se = one(p.se);
     this.de = one(decadeOf(p)); this.ti = one(b && levelOf(b)); this.co = one(b?.co); this.er = one(b && eraOf(b)); this.gr = one(b?.gr);
     this.ph = listOf([...(hasPhoto(p) ? ['photo'] : []), ...(p.pAt ? ['price'] : []), ...(p.vo ? ['voice'] : [])]);
@@ -445,7 +446,7 @@ function chosung(s) {
 const isCho = (t) => /^[ㄱ-ㅎ]+$/.test(t);
 // A Korean IME shows the letter being composed as a bare jamo ("샤ㄴ" on the way to "샤넬"):
 // drop trailing jamo after a syllable so results do not flash "no results" mid-word.
-const dropComposing = (t) => (isCho(t) ? t : t.replace(/(?<=[가-힣])[ㄱ-ㅎㅏ-ㅣ]+$/, ''));
+const dropComposing = (t) => (isCho(t) ? t : t.replace(/([가-힣])[ㄱ-ㅎㅏ-ㅣ]+$/, '$1'));
 // "여성코트", "남자지갑": who it is for, stuck to the thing
 const unstick = (t) => t.replace(/^(여성용?|여자|남성용?|남자)(?=[가-힣]{2})/, '$1 ').split(' ');
 export const tokens = (q) => String(q).trim().split(/\s+/).flatMap(unstick).map(dropComposing).map((t) => (isCho(t) ? t : norm(t))).filter(Boolean);

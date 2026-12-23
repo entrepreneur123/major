@@ -40,7 +40,7 @@ const HINT = {
   av: '확인한 날의 공식 사이트와 기사 기준이에요. 매장 재고와는 다를 수 있어요.',
   gd: '같은 카테고리의 모든 브랜드 상품과 가격을 견줘 나눈 구분이에요. 브랜드의 공식 등급이 아니에요.', lv: '그 브랜드 안에서 입문용인지, 대표 모델인지, 최고가 라인인지를 메종 노트가 나눴어요.', lg: '로고가 얼마나 드러나는지에 따른 구분이에요.', co: '브랜드 본사가 있는 나라예요.',
   er: '브랜드 설립 연도 기준이에요.', pr: '정가를 확인한 상품만 나와요.', a: '나이대는 메종 노트의 제안이에요.', ti: '브랜드 전체의 가격 위치를 메종 노트가 나눈 구분이에요.',
-  gr: `${CHECKED}에 확인한 소속이에요.`, de: '출처에서 등장 연도를 확인한 상품만 나와요.', tr: '기사와 리포트에 나온 트렌드예요.', z: '카테고리를 고르면 크기, 핏, 굽 높이, 케이스 지름을 고를 수 있어요.', s: '카테고리를 먼저 고르면 그 종류만 보여요.',
+  gr: `${CHECKED}에 확인한 소속이에요.`, de: '출처에서 등장 연도를 확인한 상품만 나와요.', tr: '기사와 리포트에 나온 트렌드예요.', z: '<span>카테고리를 고르면 크기, 핏, 굽 높이, 케이스 지름을 고를 수 있어요.</span> <span>들어갈 크기는 기록된 겉 크기로 어림한 구분이에요.</span>', s: '카테고리를 먼저 고르면 그 종류만 보여요.',
 };
 /** Options of one dimension for the filter sheet, with live counts. */
 function dimOptions(d, k, fc, find = '') {
@@ -55,7 +55,7 @@ function dimOptions(d, k, fc, find = '') {
   const row = (o) => {
     const on = sel.includes(o.id); const n = counts.get(o.id) ?? 0; const dis = !on && n === 0;
     const sw = k === 'cl' ? `<i class="swd" style="${o.hex === 'multi' ? 'background:conic-gradient(#A3262A,#C9A764,#41594A,#2F3D56,#E3C1B9,#A3262A)' : `background:${o.hex}`}"></i>` : '';
-    return `<button class="fopt ${on ? 'on' : ''}" data-k="${k}" data-v="${esc(o.id)}" aria-pressed="${on}" ${dis ? 'disabled' : ''}><span class="t">${sw}${esc(o.label)}${o.sub ? `<small>${esc(o.sub)}</small>` : o.hint ? `<small>${esc(o.hint)}</small>` : ''}</span><span class="n">${n}</span>${on ? icon('check') : ''}</button>`;
+    return `<button class="fopt ${on ? 'on' : ''}" data-k="${k}" data-v="${esc(o.id)}" aria-pressed="${on}" ${dis ? 'disabled' : ''}><span class="t">${sw}${esc(o.label)}${o.sub ? `<small>${esc(o.sub)}</small>` : o.hint ? `<small>${esc(o.hint)}</small>` : ''}</span><span class="n">${n.toLocaleString('ko-KR')}</span>${on ? icon('check') : ''}</button>`;
   };
   return `${HINT[k] ? `<p class="hint">${HINT[k]}</p>` : ''}${opts.map(row).join('') || '<p class="hint">지금 조건에서는 고를 수 있는 항목이 없어요.</p>'}`;
 }

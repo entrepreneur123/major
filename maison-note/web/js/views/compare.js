@@ -9,14 +9,17 @@ import { wishIds, seenIds } from '../store.js';
 import { esc, openSheet, closeSheet, haptic, keepFocus, toast } from '../ui.js';
 import { icon } from '../icons.js';
 import { ageRange } from '../age.js';
+import { sameScale } from '../bagsize.js';
 
 const MAX = 3;
 const names = (dim, ids) => (ids || []).map((x) => label(dim, x)).filter(Boolean).join(', ');
 function rows(list) {
+  const drawn = sameScale(list.map((p) => p.id));
   const base = [
     ['정가', (p) => priceHTML(p), true],
     ['모델 급', (p) => gradePill(gradeOf(p)), true],
     ['브랜드 안 위치', (p) => label('level', p.lv)],
+    ['크기 비교', (p) => drawn?.[p.id], true],
     ['종류', (p) => SUB.get(p.s)?.label],
     ['크기·핏', (p) => label('detail', p.z)],
     ['소재', (p) => p.spec['소재'] || names('material', p.mt)],

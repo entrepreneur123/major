@@ -18,6 +18,8 @@ for (const f of files) {
     for (const n of [...(m[1] ? [m[1]] : []), ...(m[2] || '').split(',').map((x) => x.trim().split(/\s+as\s+/).pop()).filter(Boolean)]) if (!new RegExp(`(?<![\\w$])(?<!(?<!\\.\\.)\\.)${n.replace(/\$/g, '\\$')}(?![\\w$])`).test(rest)) { bad += 1; console.log(`FAIL ${path.relative(root, f)}: unused import ${n}`); }
   }
 }
+// Safari before 16.4 cannot read a lookbehind: the module fails, and the website stays blank.
+for (const f of files) if (/\(\?<[=!]/.test(fs.readFileSync(f, 'utf8'))) { bad += 1; console.log(`FAIL ${path.relative(root, f)}: a lookbehind, (?<= or (?<!`); }
 // A name another module exports, called here without being imported (or declared here), only fails when that line runs.
 const names = new Set([...X.values()].flatMap((x) => [...x]).filter((n) => n !== 'default'));
 const DATA = new Set(['market.js', 'en.js', 'ja.js', 'zh.js', 'catalog.js', 'summary.js', 'details.js', 'editorial.js', 'media.js', 'official.js', 'worn.js', 'shops.js', 'voices.js']);

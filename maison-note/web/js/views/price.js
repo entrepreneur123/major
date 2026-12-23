@@ -3,8 +3,9 @@
 // State in the URL: ?v= move | world | tax, for the first also c, s and all.
 import { LISTED_CATS, TAX, PRODUCTS } from '../data.js';
 import { priceMap, bandOf, CAT, SUB, BRAND, shopLink } from '../engine.js';
-import { topbar, searchBtn, homeNav, footer, empty, money, srcFold } from '../comp.js';
+import { topbar, searchBtn, homeNav, footer, empty, money, srcFold, secHead } from '../comp.js';
 import { market, changesSince, changeText, worldByBrand, worldOf, LANDS, toWon } from '../prices.js';
+import { moveCalendar, timesText, openMoves, moveSources } from '../moves.js';
 import { KINDS, kindById, landed } from '../duty.js';
 import { taxTable, taxNote } from '../pricebox.js';
 import { priceShort } from '../grade.js';
@@ -18,12 +19,23 @@ const dots = (s) => s.replace(/-/g, '.');
 const less = (rel) => { const n = Math.round((rel - 1) * 100); return n === 0 ? '같음' : `${n < 0 ? '−' : '+'}${Math.abs(n)}%`; };
 
 // ---- list prices that changed
-function moves(dir, all) {
+const HOUSES = 12; // rows of the calendar before "모두 보기"
+const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
+/** In which months each house changed its prices: the same drawing as the calendar of the sales. */
+function months(whole) {
+  const l = moveCalendar(); const now = new Date().getMonth() + 1;
+  const row = ({ b, marks }) => `<button class="cal mv" data-moves="${b.id}" aria-label="${esc(`${b.k}, ${timesText(b.id) ? `${timesText(b.id)}, ` : ''}${marks.map((x) => x.m).sort((x, y) => x - y).map((m) => `${m}월`).join(', ')}`)}"><span class="k">${esc(b.k)}</span><span class="ln">${marks.map((x) => `<i class="${x.last ? 'last' : ''}" style="left:${(((x.m - 0.5) / 12) * 100).toFixed(1)}%"></i>`).join('')}</span><span class="w">${esc(timesText(b.id))}</span></button>`;
+  return `<section class="section">${secHead('브랜드별로 바뀐 달', { sub: '2024년부터 언론이 보도한 한국 정가 변동이에요. 브랜드를 누르면 날짜와 폭이 나와요.' })}
+  <div class="calb"><div class="cal-h mv" aria-hidden="true"><span></span><div>${MONTHS.map((m) => `<i class="${m === now ? 'on' : ''}">${m}</i>`).join('')}</div><span></span></div>${(whole ? l : l.slice(0, HOUSES)).map(row).join('')}</div>
+  ${!whole && l.length > HOUSES ? `<p class="allp"><button class="btn ghost" data-whole>${l.length}개 모두 보기</button></p>` : ''}
+  <p class="cnote"><span class="calk"><i class="last"></i>브랜드마다 가장 최근 해</span><span class="calk"><i></i>그 전</span></p></section>`;
+}
+function moves(dir, all, whole) {
   const l = changesSince(SINCE).filter((x) => !dir || (dir === 'up' ? x.to > x.from : x.to < x.from));
   const row = (x) => `<a href="${x.id ? `#/p/${x.id}` : `#/b/${x.b}`}"><span class="d"><b>${esc(x.k)}</b><i>${esc(BRAND.get(x.b).k)} · ${esc(x.at)}</i></span><span class="a"><b>${esc(money(x.to, x.cur))}</b><i>${esc(changeText(x, money))}</i></span></a>`;
-  return `<div class="sortline">${[['', '전체'], ['up', '오른 제품'], ['down', '내린 제품']].map(([id, t]) => `<button data-dir="${id}" class="${dir === id ? 'on' : ''}" aria-pressed="${dir === id}">${t}</button>`).join('')}</div>
+  return `${months(whole)}<section class="section flush">${`<div class="pad">${secHead('정가가 바뀐 제품')}</div>`}<div class="sortline">${[['', '전체'], ['up', '오른 제품'], ['down', '내린 제품']].map(([id, t]) => `<button data-dir="${id}" class="${dir === id ? 'on' : ''}" aria-pressed="${dir === id}">${t}</button>`).join('')}</div>
   <div class="hs pad">${(all ? l : l.slice(0, FIRST)).map(row).join('')}</div>${!all && l.length > FIRST ? `<p class="allp"><button class="btn ghost" data-all>${l.length}개 모두 보기</button></p>` : ''}
-  <p class="cnote pad"><span>2025년 10월부터 언론이 보도한 한국 정가 변동이에요.</span> <span>보도되지 않은 변동은 여기에 없어요.</span></p>${srcFold(l.map((x) => x.src))}`;
+  <p class="cnote pad"><span>2025년 10월부터 언론이 보도한 한국 정가 변동이에요.</span> <span>보도되지 않은 변동은 여기에 없어요.</span></p></section>${srcFold([...l.map((x) => x.src), ...moveSources()])}`;
 }
 
 // ---- the same item abroad
@@ -63,7 +75,7 @@ export default function price(ctx) {
   let v = VIEWS.some(([id]) => id === q('v')) ? q('v') : '';
   let cat = LISTED_CATS.some((c) => c.id === q('c')) ? q('c') : LISTED_CATS[0].id;
   let sub = CAT.get(cat).subs.some((s) => s.id === q('s')) ? q('s') : '';
-  let all = q('all') === '1'; let dir = ['up', 'down'].includes(q('d')) ? q('d') : '';
+  let all = q('all') === '1'; let whole = q('w') === '1'; let dir = ['up', 'down'].includes(q('d')) ? q('d') : '';
   const tax = { k: kindById(q('k')) ? q('k') : 'bag', cur: CURS.some(([c]) => c === q('cur')) ? q('cur') : 'EUR', n: digits(q('n')), s: digits(q('ship')) };
 
   const map = () => {
@@ -88,18 +100,18 @@ export default function price(ctx) {
   const bands = () => TAX.price.filter((b) => PRODUCTS.some((p) => p.c === cat && (!sub || p.s === sub) && !p.np && bandOf(p).id === b.id)).map((b) => `<a href="${shopLink({ c: [cat], pr: [b.id], ...(sub ? { s: [sub] } : {}) })}">${esc(b.label)}</a>`).join('');
   const PANES = {
     '': () => `${cats()}${kinds()}${map()}<section class="section"><div class="sec-head"><h2 class="h2">예산으로 찾기</h2></div><div class="lines">${bands()}</div></section>`,
-    move: () => moves(dir, all), world, tax: () => taxForm(tax),
+    move: () => moves(dir, all, whole), world, tax: () => taxForm(tax),
   };
   const tabs = () => VIEWS.map(([id, l]) => `<button role="tab" data-v="${id}" class="${v === id ? 'on' : ''}" aria-selected="${v === id}">${l}</button>`).join('');
   const query = () => ({
-    '': [cat !== LISTED_CATS[0].id || sub ? `c=${cat}` : '', sub && `s=${sub}`, all && 'all=1'], move: ['v=move', dir && `d=${dir}`, all && 'all=1'], world: ['v=world'],
+    '': [cat !== LISTED_CATS[0].id || sub ? `c=${cat}` : '', sub && `s=${sub}`, all && 'all=1'], move: ['v=move', dir && `d=${dir}`, all && 'all=1', whole && 'w=1'], world: ['v=world'],
     tax: ['v=tax', `k=${tax.k}`, `cur=${tax.cur}`, tax.n && `n=${tax.n}`, tax.s && `ship=${tax.s}`],
   })[v].filter(Boolean).join('&');
 
   const html = `${topbar({ home: true, right: searchBtn() })}${homeNav('price')}
 <h2 class="sr-only">가격</h2>
 <div class="seg" role="tablist" aria-label="가격" data-seg>${tabs()}</div>
-<div data-res>${PANES[v]()}</div>${footer()}`;
+<div data-res>${PANES[v]()}</div><p class="cnote pad"><a class="link" href="#/info/dates">정보마다 확인한 날과 바뀌는 주기</a></p>${footer()}`;
   const mount = (root) => {
     const res = root.querySelector('[data-res]');
     const upd = () => {
@@ -117,6 +129,8 @@ export default function price(ctx) {
       else if (d.s !== undefined) { sub = d.s; all = false; upd(); }
       else if (d.dir !== undefined) { dir = d.dir; all = false; upd(); }
       else if (d.all !== undefined) { all = true; upd(); }
+      else if (d.whole !== undefined) { whole = true; upd(); }
+      else if (d.moves) openMoves(d.moves);
     };
     // Only the result is drawn again while one types.
     const onInput = (e) => {

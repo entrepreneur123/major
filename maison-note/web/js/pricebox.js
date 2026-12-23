@@ -4,6 +4,7 @@ import { fold, money, nearly } from './comp.js';
 import { market, stepsOf, percent, changeText, worldOf, toWon } from './prices.js';
 import { kindOf, landed, FREE } from './duty.js';
 import { saleWord, runsHTML } from './sales.js';
+import { movesOf, movesHTML, lastText } from './moves.js';
 import { priceShort } from './grade.js';
 import { esc, won } from './ui.js';
 
@@ -60,8 +61,10 @@ function brought(p, w) {
 const SEASONAL = new Set(['clothing', 'shoes', 'bag', 'acc']);
 const sales = (p) => { const w = SEASONAL.has(p.c) && !p.end ? saleWord(p.b) : ''; return w ? fold('세일', runsHTML(p.b), w) : ''; };
 
+const changed = (p) => (p.end || !movesOf(p.b, p.c).length ? '' : fold('이 브랜드의 정가가 바뀐 날', movesHTML(p.b, p.c), lastText(p.b, p.c)));
+
 export function priceFolds(p) {
   const w = p.end ? null : worldOf(p.id);
-  const rows = `${history(p)}${w ? abroadRows(p, w) : ''}${brought(p, w)}${sales(p)}`;
+  const rows = `${history(p)}${changed(p)}${w ? abroadRows(p, w) : ''}${brought(p, w)}${sales(p)}`;
   return rows ? `<section class="pbox"><h2>가격 정보</h2><div class="folds">${rows}</div></section>` : '';
 }

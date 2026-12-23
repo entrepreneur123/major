@@ -6,7 +6,7 @@ import { icon } from '../icons.js';
 import { badNick } from '../rules.js';
 import { LANG, NAMES } from '../i18n.js';
 
-export const VERSION = '0.10.0';
+export const VERSION = '0.11.0';
 
 function nickSheet(done) {
   const cur = store.nick();
@@ -44,7 +44,7 @@ function rows() {
 function rest() {
   const link = (h, l) => `<a href="${h}">${l}</a>`;
   return `<div class="folds">
-${fold('기준과 원칙', `<nav class="menu">${[['about', '메종 노트는 어떤 서비스인가요'], ['price', '가격 표기'], ['sale', '세일 정보'], ['tax', '세금 계산'], ['grade', '모델 급'], ['age', '추천 연령'], ['trend', '트렌드 정리'], ['index', '인덱스와 테마'], ['talk', '커뮤니티'], ['guide', '후기 운영'], ['links', '링크'], ['ads', '광고']].map(([id, l]) => link(`#/info/${id}`, l)).join('')}</nav>`)}
+${fold('기준과 원칙', `<nav class="menu">${[['about', '메종 노트는 어떤 서비스인가요'], ['dates', '정보 기준일'], ['price', '가격 표기'], ['sale', '세일 정보'], ['tax', '세금 계산'], ['grade', '모델 급'], ['age', '추천 연령'], ['trend', '트렌드 정리'], ['index', '인덱스와 테마'], ['talk', '커뮤니티'], ['guide', '후기 운영'], ['links', '링크'], ['ads', '광고']].map(([id, l]) => link(`#/info/${id}`, l)).join('')}</nav>`)}
 ${fold('출처와 라이선스', `<nav class="menu">${link('#/info/credits', '사진·로고 출처')}${link('#/info/licenses', '오픈소스 라이선스')}</nav>`)}
 ${fold('이 기기의 데이터', `<p class="rp">로그인이 없는 서비스예요. 찜, 후기, 글과 투표는 이 기기에만 저장돼요.</p><button class="link rst" data-reset>모두 지우기</button>`)}
 </div>

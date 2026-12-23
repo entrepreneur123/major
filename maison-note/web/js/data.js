@@ -68,6 +68,8 @@ agesOfBrands();
 export let VOICES = {};
 /** Shops and department stores that list a brand: { brand id: [[shop, address]] } (shops.js). Filled together with the details. */
 export let SHOPS_OF = {};
+/** Outer size of a bag, by item id: "width height depth" in cm (sizes.js). Filled together with the details. */
+export let SIZES = {};
 /** An item without a picture -> [the same model that has one, what differs] (sib.js). Filled together with the details. */
 export let SIB = {};
 /** Further preview pictures (angles, colours) by item id; filled by loadItems. */
@@ -88,7 +90,7 @@ export let detailsReady = false;
 const breathe = () => new Promise((r) => { setTimeout(r, 0); });
 const readAll = async () => {
   const files = Array.from({ length: SUMMARY.parts }, (_, k) => Promise.all([import(`./d/m${k}.js`), import(`./d/o${k}.js`)]));
-  const [{ RAW_DETAILS, WORDS }, v, sh, sb] = await Promise.all([import('./details.js'), import('./voices.js'), import('./shops.js'), import('./sib.js')]);
+  const [{ RAW_DETAILS, WORDS }, v, sh, sb, sz] = await Promise.all([import('./details.js'), import('./voices.js'), import('./shops.js'), import('./sib.js'), import('./sizes.js')]);
   const late = [];
   for (const f of files) {
     const [{ M }, { O }] = await f;
@@ -99,7 +101,7 @@ const readAll = async () => {
     M.rows.length = 0; O.length = 0; // read: no second copy in memory
   }
   for (const p of late) PRODUCTS.push(p);
-  VOICES = v.VOICES; SHOPS_OF = sh.SHOPS; SIB = sb.SIB;
+  VOICES = v.VOICES; SHOPS_OF = sh.SHOPS; SIB = sb.SIB; SIZES = sz.SIZES;
   RAW_DETAILS.forEach((r, i) => fill(PRODUCTS[i], r, WORDS));
   agesOfBrands();
   for (const f of growers) { f(late); await breathe(); }

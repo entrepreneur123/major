@@ -6,6 +6,7 @@ import { BRAND, CAT, STRONG, itemsOf, label } from '../engine.js';
 import { topbar, searchBtn, ownGrid, footer, bMark, loveBtn } from '../comp.js';
 import { levelLine, rangeText } from '../grade.js';
 import { saleWord, openSales } from '../sales.js';
+import { movesOf, timesText, lastText, openMoves } from '../moves.js';
 import { esc, haptic, keepFocus } from '../ui.js';
 import notFound from './notfound.js';
 
@@ -29,7 +30,7 @@ export default function brand(ctx) {
   let sub = cat && subsOf(cat).some((x) => x.s.id === ctx.query.get('s')) ? ctx.query.get('s') : '';
 
   const tabs = () => `<div class="seg" role="tablist" aria-label="카테고리">${[['', '전체', items.length], ...cats.map((c) => [c.id, c.label, inCat(c.id).length])]
-    .map(([id, l, n]) => `<button role="tab" data-bc="${id}" class="${cat === id ? 'on' : ''}" aria-selected="${cat === id}">${esc(l)}<span class="n">${n}</span></button>`).join('')}</div>`;
+    .map(([id, l, n]) => `<button role="tab" data-bc="${id}" class="${cat === id ? 'on' : ''}" aria-selected="${cat === id}">${esc(l)}<span class="n">${n.toLocaleString('ko-KR')}</span></button>`).join('')}</div>`;
   const chips = () => {
     const subs = subsOf(cat);
     return subs.length > 1 ? `<div class="chips tchips bsub" role="group" aria-label="종류">${[['', '전체'], ...subs.map((x) => [x.s.id, x.s.label])].map(([id, l]) => `<button class="chip ${sub === id ? 'on' : ''}" data-bs="${id}" aria-pressed="${sub === id}">${esc(l)}</button>`).join('')}</div>` : '';
@@ -37,7 +38,7 @@ export default function brand(ctx) {
   const body = () => {
     const find = `<div class="pad gend"><a class="btn ghost block" href="#/shop?br=${b.id}${cat ? `&c=${cat}` : ''}${sub ? `&s=${sub}` : ''}">필터로 찾기</a></div>`;
     if (cat) return `${chips()}<div class="bgrp one">${ownGrid(sub ? items.filter((p) => p.s === sub) : inCat(cat))}</div>${find}`;
-    return `${cats.map((c) => { const l = inCat(c.id).filter((p) => !p.end); return !l.length ? '' : `<section class="bgrp">${cats.length > 1 ? `<h2>${esc(c.label)}<span>${l.length}</span></h2>` : ''}${cats.length > 1 ? ownTop(l, c.id) : ownGrid(l)}</section>`; }).join('')}${past.length ? `<section class="bgrp"><h2>지나간 제품<span>${past.length}</span></h2>${ownGrid(past)}</section>` : ''}${find}`;
+    return `${cats.map((c) => { const l = inCat(c.id).filter((p) => !p.end); return !l.length ? '' : `<section class="bgrp">${cats.length > 1 ? `<h2>${esc(c.label)}<span>${l.length.toLocaleString('ko-KR')}</span></h2>` : ''}${cats.length > 1 ? ownTop(l, c.id) : ownGrid(l)}</section>`; }).join('')}${past.length ? `<section class="bgrp"><h2>지나간 제품<span>${past.length.toLocaleString('ko-KR')}</span></h2>${ownGrid(past)}</section>` : ''}${find}`;
   };
   /** Everything at once: the first of each kind, so that the next kind stays within reach; the rest behind its tab. */
   function ownTop(l, c) {
@@ -55,6 +56,7 @@ ${topbar({ back: true, title: b.n, titleHtml: `<h1 class="sr-only">${esc(b.k)} $
   <p class="ln">${esc(b.line)}</p>
   <div class="bm-l"><span>${esc(facts.join(' · '))}</span><a href="#/b/${b.id}/about">브랜드 소개</a></div>
   ${sale ? `<div class="bm-l"><span>${esc(sale)}</span><button data-sales>세일 기록</button></div>` : ''}
+  ${movesOf(b.id).length ? `<div class="bm-l"><span>${esc(['정가 변동', timesText(b.id), lastText(b.id)].filter(Boolean).join(' · '))}</span><button data-moves>변동 기록</button></div>` : ''}
 </header>
 ${items.length ? `<div class="btabs" data-tabs>${cats.length > 1 ? tabs() : ''}</div><div data-res>${body()}</div>` : ''}
 ${footer()}`;
@@ -70,6 +72,7 @@ ${footer()}`;
     };
     const onClick = (e) => {
       if (e.target.closest('[data-sales]')) { openSales(b.id); return; }
+      if (e.target.closest('[data-moves]')) { openMoves(b.id); return; }
       const t = e.target.closest('[data-bc]');
       if (t) {
         if (t.dataset.bc === cat && !sub) return;

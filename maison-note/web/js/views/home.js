@@ -38,8 +38,8 @@ export default function home() {
   const past = archivePhotos(10); // another ten every week
   const moods = TAX.mood.map((m) => ({ m, n: nMood.get(m.id) || 0 })).filter((x) => x.n).sort((x, y) => y.n - x.n).slice(0, 14);
   const catPic = (c) => PROD.get(TAX.cat.find((x) => x.id === c).face) || heroPicks(PRODUCTS.filter((x) => x.c === c), 1)[0];
-  const more = [['분야별 브랜드', '#/known'], ['예산별 보기', '#/cat?v=price'], ['상황별 보기', '#/cat?v=occasion'], ['이번 주 인덱스', '#/index'], ['상품 비교', '#/compare'], ['깊이 알기', '#/deep'],
-    ...(GUIDES.firsts?.[0] ? [['처음이라면', `#/howto/${GUIDES.firsts[0].id}`]] : []), ['용어 사전', '#/terms'], ['테마', '#/themes'], ['정가 변동', '#/price?v=move'], ['나라별 정가', '#/price?v=world'], ['세금 계산', '#/price?v=tax']];
+  const more = [['고르기 도우미', '#/find'], ['분야별 브랜드', '#/known'], ['예산별 보기', '#/cat?v=price'], ['상황별 보기', '#/cat?v=occasion'], ['이번 주 인덱스', '#/index'], ['상품 비교', '#/compare'], ['깊이 알기', '#/deep'],
+    ...(GUIDES.firsts?.[0] ? [['처음이라면', `#/howto/${GUIDES.firsts[0].id}`]] : []), ['용어 사전', '#/terms'], ['테마', '#/themes'], ['정가 변동', '#/price?v=move'], ['나라별 정가', '#/price?v=world'], ['세금 계산', '#/price?v=tax'], ['보증과 반품', '#/info/care'], ['정보 기준일', '#/info/dates']];
 
   // The new items and the well-known models are among those read after the first screen: blank cards keep their place until then.
   const front = (k) => { const l = (k === 'n' ? FRONT.n.map(([id]) => id) : FRONT.i).map((id) => PROD.get(id)).filter(Boolean); return detailsReady ? rail(l) : `<div class="rail wait" aria-hidden="true">${'<div class="card"><span class="ph"></span><span class="info"></span></div>'.repeat(6)}</div>`; };

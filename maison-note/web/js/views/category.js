@@ -16,7 +16,7 @@ const EXTRA = [
 const VIEWS = new Set([...TAX.cat.map((c) => c.id), ...EXTRA.map(([id]) => id)]);
 
 const n = (m, id) => m.get(id) || 0;
-const row = (href, text, count) => `<a class="crow" href="${href}"><span class="t">${esc(text)}</span><span class="n">${count}</span></a>`;
+const row = (href, text, count) => `<a class="crow" href="${href}"><span class="t">${esc(text)}</span><span class="n">${count.toLocaleString('ko-KR')}</span></a>`;
 const swatch = (o) => `<i class="swd" style="${o.hex === 'multi' ? 'background:conic-gradient(#A3262A,#C9A764,#41594A,#2F3D56,#E3C1B9,#A3262A)' : `background:${o.hex}`}"></i>`;
 /** One item stands for each kind: its best known one with a picture. */
 const FACE = new Map();
@@ -32,6 +32,7 @@ function pane(v) {
     const top = [...new Set(fame)].map((id) => ({ b: BRAND.get(id), n: f.counts.br.get(id) || 0 })).sort((x, y) => y.n - x.n).slice(0, 8);
     const det = TAX.detail.filter((d) => d.cat === v && n(f.counts.z, d.id));
     return `<a class="call" href="#/shop?c=${v}">${esc(cat.label)} 전체보기</a>
+      <a class="call sub" href="#/find?c=${v}&n=1">고르기 도우미</a>
       ${AGED.has(v) ? `<div class="cg3">${[['W', '여성'], ['M', '남성'], ['U', '공용']].map(([g, l]) => `<a href="#/shop?c=${v}&g=${g}">${l}</a>`).join('')}</div>` : ''}
       ${cat.groups.map((g) => ({ g, subs: g.subs.filter((s) => SUB_COUNT.get(s.id)) })).filter((x) => x.subs.length).map(({ g, subs }) => block(g.label, tiles(subs))).join('')}
       ${det.length ? block(TAX.detailName.find((d) => d.id === v)?.label || '세부', det.map((d) => row(`#/shop?c=${v}&z=${d.id}`, d.label, n(f.counts.z, d.id))).join('')) : ''}
@@ -48,7 +49,7 @@ function pane(v) {
       + '<p class="cnote"><a class="link" href="#/archive">한정판과 단종 제품 모아 보기</a></p>';
     case 'trend': return block('', TREND.trends.map((t) => row(`#/trend/${t.id}`, t.k, n(C.tr, t.id))).join('') || '<p class="cnote">준비 중이에요.</p>');
     case 'theme': return [...new Set(THEMES.map((t) => t.grp))].map((g) => block(g, THEMES.filter((t) => t.grp === g).map((t) => ({ t, c: filterProducts(filterFrom(t.f)).length })).filter((x) => x.c).map(({ t, c }) => row(`#/t/${t.id}`, t.ko, c)).join(''))).join('');
-    case 'color': return block('', TAX.color.filter((o) => n(C.cl, o.id)).map((o) => `<a class="crow" href="#/shop?cl=${o.id}"><span class="t">${swatch(o)}${esc(o.label)}</span><span class="n">${n(C.cl, o.id)}</span></a>`).join(''));
+    case 'color': return block('', TAX.color.filter((o) => n(C.cl, o.id)).map((o) => `<a class="crow" href="#/shop?cl=${o.id}"><span class="t">${swatch(o)}${esc(o.label)}</span><span class="n">${n(C.cl, o.id).toLocaleString('ko-KR')}</span></a>`).join(''));
     case 'material': return block('', TAX.material.filter((o) => n(C.mt, o.id)).map((o) => row(`#/g/material/${o.id}`, o.label, n(C.mt, o.id))).join(''));
     case 'pattern': return block('', TAX.pattern.filter((o) => n(C.pt, o.id)).map((o) => row(`#/g/pattern/${o.id}`, o.label, n(C.pt, o.id))).join(''));
     case 'logo': return block('로고가 드러나는 정도', TAX.logo.map((o) => row(`#/shop?lg=${o.id}`, o.label, n(C.lg, o.id))).join(''))
