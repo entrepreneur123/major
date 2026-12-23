@@ -1,7 +1,7 @@
 // Settings: language, the name under one's own posts, how this service works, and what is kept on this device.
 import { topbar, footer, fold } from '../comp.js';
 import * as store from '../store.js';
-import { esc, toast, haptic, openSheet, closeSheet, confirmSheet } from '../ui.js';
+import { esc, toast, haptic, openSheet, closeSheet, confirmSheet, keepFocus } from '../ui.js';
 import { icon } from '../icons.js';
 import { badNick } from '../rules.js';
 import { LANG, NAMES } from '../i18n.js';
@@ -34,27 +34,28 @@ function nickSheet(done) {
   setTimeout(() => inp.focus(), 320);
 }
 
-function view() {
+/** What changes on this screen: the rows at the top. */
+function rows() {
   const nk = store.nick(); const u = store.usage(); const mine = u.posts + u.comments;
-  const link = (h, l) => `<a href="${h}">${l}</a>`;
-  return `<div class="lines pad">
-  <button data-lang><b>언어</b><span translate="no">${NAMES[LANG]}</span></button>
+  return `<button data-lang><b>언어</b><span translate="no">${NAMES[LANG]}</span></button>
   <button data-nick aria-label="닉네임 ${nk ? '바꾸기' : '정하기'}"><b>닉네임</b><span${nk ? ' translate="no"' : ''}>${nk ? esc(nk) : '정하기'}</span></button>
-  ${mine ? `<a href="#/talk?v=mine">내 글과 후기<span>${mine}개</span></a>` : ''}
-</div>
-<div class="folds">
+  ${mine ? `<a href="#/talk?v=mine">내 글과 후기<span>${mine}개</span></a>` : ''}`;
+}
+function rest() {
+  const link = (h, l) => `<a href="${h}">${l}</a>`;
+  return `<div class="folds">
 ${fold('기준과 원칙', `<nav class="menu">${[['about', '메종 노트는 어떤 서비스인가요'], ['price', '가격 표기'], ['sale', '세일 정보'], ['tax', '세금 계산'], ['grade', '모델 급'], ['age', '추천 연령'], ['trend', '트렌드 정리'], ['index', '인덱스와 테마'], ['talk', '커뮤니티'], ['guide', '후기 운영'], ['links', '링크'], ['ads', '광고']].map(([id, l]) => link(`#/info/${id}`, l)).join('')}</nav>`)}
 ${fold('출처와 라이선스', `<nav class="menu">${link('#/info/credits', '사진·로고 출처')}${link('#/info/licenses', '오픈소스 라이선스')}</nav>`)}
-${fold('이 기기의 데이터', `<p class="rp">로그인이 없는 서비스예요. 찜, 후기, 글과 투표는 이 기기에만 저장돼요.</p><button class="link" data-reset>모두 지우기</button>`)}
+${fold('이 기기의 데이터', `<p class="rp">로그인이 없는 서비스예요. 찜, 후기, 글과 투표는 이 기기에만 저장돼요.</p><button class="link rst" data-reset>모두 지우기</button>`)}
 </div>
 <p class="cnote pad">버전 ${VERSION} (프로토타입)</p>`;
 }
 
 export default function settings() {
-  const html = `${topbar({ back: true, title: '설정' })}<div data-set>${view()}</div>${footer()}`;
+  const html = `${topbar({ back: true, title: '설정' })}<div class="lines pad" data-set>${rows()}</div>${rest()}${footer()}`;
   const mount = (root) => {
     const box = root.querySelector('[data-set]');
-    const redraw = () => { box.innerHTML = view(); };
+    const redraw = () => keepFocus(box, () => { box.innerHTML = rows(); });
     const onClick = async (e) => {
       if (e.target.closest('[data-nick]')) { nickSheet(redraw); return; }
       if (e.target.closest('[data-reset]')) {

@@ -1757,13 +1757,8 @@ V넥	V-neck	Vネック	V领
 가격 정보	About the price	価格について	价格信息
 상품 가격	Item price	商品価格	商品价格
 모두 더하면	In total	合計	合计
-배송비를 뺀 어림값이에요.	An estimate without shipping.	送料を除いた概算です。	不含运费的估算。
 직접 계산하기	Calculate it yourself	自分で計算する	自行计算
 계산 방법	How it is worked out	計算方法	计算方法
-해외에서 사 오면	Bought abroad	海外で買うと	从海外购入
-프랑스에서 사 오면	Bought in France	フランスで買うと	从法国购入
-일본에서 사 오면	Bought in Japan	日本で買うと	从日本购入
-미국에서 사 오면	Bought in the US	アメリカで買うと	从美国购入
 개별소비세	Luxury consumption tax	個別消費税	个别消费税
 교육세	Education tax	教育税	教育税
 세일	Sales	セール	折扣
@@ -1806,7 +1801,6 @@ V넥	V-neck	Vネック	V领
 배송비	Shipping	送料	运费
 스카프·선글라스	Scarves & sunglasses	スカーフ・サングラス	围巾·太阳镜
 벨트·가죽장갑	Belts & leather gloves	ベルト・革手袋	腰带·皮手套
-향수·화장품	Fragrance & beauty	香水・コスメ	香水·彩妆
 통화	Currency	通貨	货币
 미국 달러	US dollar	米ドル	美元
 유로	Euro	ユーロ	欧元
@@ -1833,9 +1827,7 @@ V넥	V-neck	Vネック	V领
 한국으로 보내는지는 쇼핑몰마다 달라요.	Whether they ship to Korea differs by shop.	韓国への配送はショップにより異なります。	是否寄往韩国因商城而异。
 수수료를 받는 링크는 없어요.	None of these links pays us a commission.	手数料を受け取るリンクはありません。	没有任何收取佣金的链接。
 최근 7일 안에 확인한 세일이 없어요. 오래된 정보는 자동으로 숨겨요.	We have not checked a sale within the last 7 days. Older entries are hidden by themselves.	直近7日以内に確認したセールはありません。古い情報は自動的に非表示になります。	最近7天内没有确认过的折扣。过期信息会自动隐藏。
-다가오는 시즌오프	Season sales starting soon	まもなく始まるシーズンオフ	即将开始的季末折扣
 봄·여름 상품은 5–6월, 가을·겨울 상품은 11–1월에 시작한 경우가 많았어요.	Most sales of spring–summer items began in May or June, of autumn–winter items between November and January.	春夏物は5〜6月、秋冬物は11〜1月に始まることが多くありました。	春夏款多在5–6月开始，秋冬款多在11–1月开始。
-가장 최근 해	Latest year	最も新しい年	最近一年
 그 전	Before	それ以前	更早
 달력에 없는 브랜드	Brands not in the calendar	カレンダーにないブランド	日历中没有的品牌
 백화점 정기 세일	Department stores’ regular sales	百貨店の定期セール	百货店定期折扣
@@ -1872,7 +1864,6 @@ V넥	V-neck	Vネック	V领
 해외에서 산 물건을 한국으로 들여올 때 내는 세금을 일반 세율로 어림해요. 실제 세액은 세관이 정해요.	An estimate, with the general rates, of the tax on goods bought abroad and brought into Korea. Customs decides the actual amount.	海外で買った品を韓国に持ち込む時の税金を一般税率で概算します。実際の税額は税関が決めます。	按一般税率估算从海外购物带入韩国时的税费。实际税额由海关决定。
 순서	In order	順序	步骤
 관세	Customs duty	関税	关税
-상품 가격과 배송비를 더한 금액에 매겨요. 가방, 지갑, 시계, 주얼리, 향수는 8%, 의류와 신발은 13%로 계산해요.	Charged on the price plus shipping: 8% for bags, wallets, watches, jewellery and perfume, 13% for clothing and shoes.	商品価格と送料の合計にかかります。バッグ、財布、時計、ジュエリー、香水は8%、衣料と靴は13%で計算します。	按商品价格加运费计征。手袋、钱包、腕表、珠宝、香水按8%，服装和鞋履按13%计算。
 가방과 시계는 200만원, 주얼리는 500만원을 넘는 부분의 20%예요.	20% of what lies above ₩2,000,000 for bags and watches, ₩5,000,000 for jewellery.	バッグと時計は200万ウォン、ジュエリーは500万ウォンを超える部分の20%です。	手袋和腕表超过200万韩元、珠宝超过500万韩元的部分征收20%。
 개별소비세의 30%예요.	30% of the luxury consumption tax.	個別消費税の30%です。	个别消费税的30%。
 부가세	VAT	付加価値税	增值税
@@ -1884,7 +1875,6 @@ V넥	V-neck	Vネック	V领
 유럽연합, 영국, 미국에서 만든 물건은 원산지를 증명하면 관세가 없어질 수 있어요.	Goods made in the EU, the UK or the US may be free of duty if their origin is proven.	EU、イギリス、アメリカで作られた品は、原産地を証明すれば関税がなくなることがあります。	在欧盟、英国、美国制造的商品，如能证明原产地，可能免关税。
 우편이나 특송으로 들어오면 여러 세금을 하나로 합친 간이세율을 쓰기도 해요.	Post and courier parcels may be taxed at a simplified rate that combines the taxes.	郵便や宅配便で届く場合、複数の税金をまとめた簡易税率が使われることもあります。	邮寄或快递入境时，也可能采用将多项税费合一的简易税率。
 세관은 주마다 정하는 환율을 써요. 여기서는 유럽중앙은행의 기준 환율을 써요.	Customs uses a rate set every week. Here we use the reference rate of the European Central Bank.	税関は毎週決める為替レートを使います。ここでは欧州中央銀行の参照レートを使います。	海关使用每周公布的汇率。这里使用欧洲央行的参考汇率。
-모피, 자동차, 술, 식품은 세율이 따로 있어 계산하지 않아요.	Fur, cars, alcohol and food have rates of their own and are not calculated.	毛皮、自動車、酒、食品は税率が別にあるため計算しません。	皮草、汽车、酒类和食品另有税率，不予计算。
 근거	Sources	根拠	依据
 관세청 해외직구 세액 조회	Korea Customs: tax on online purchases abroad	韓国関税庁 海外直購の税額照会	韩国关税厅 海外直购税额查询
 관세청 여행자 휴대품 세액 조회	Korea Customs: tax on travellers’ goods	韓国関税庁 旅行者携帯品の税額照会	韩国关税厅 旅客携带物品税额查询
@@ -1951,3 +1941,21 @@ V넥	V-neck	Vネック	V领
 가을	Autumn	秋	秋季
 겨울	Winter	冬	冬季
 지금 정가	Price now	現在の定価	现行定价
+해외 정가에 세금을 더하면	Price abroad plus taxes	海外定価＋税金	海外定价加税后
+프랑스 정가에 세금을 더하면	French price plus taxes	フランス定価＋税金	法国定价加税后
+일본 정가에 세금을 더하면	Japanese price plus taxes	日本定価＋税金	日本定价加税后
+미국 정가에 세금을 더하면	US price plus taxes	アメリカ定価＋税金	美国定价加税后
+배송비, 여행자 면세 800달러, 현지 부가세 환급은 넣지 않은 어림값이에요.	An estimate without shipping, the $800 traveller allowance or a refund of local VAT.	送料、旅行者の800ドル免税、現地の付加価値税の払い戻しを含まない概算です。	估算值，不含运费、旅客800美元免税额及当地增值税退税。
+이번 시즌오프	This season’s sales	今シーズンのセール	本季折扣
+2주 안에 시작했거나 45일 안에 시작하는 세일이에요.	Sales that began in the last two weeks or begin within 45 days.	2週間以内に始まった、または45日以内に始まるセールです。	两周内已开始或45天内即将开始的折扣。
+브랜드마다 가장 최근 해	Latest year for each brand	ブランドごとの最新の年	各品牌最近一年
+모피, 자동차, 술, 식품은 세율이 따로 있고 향수와 화장품은 자료마다 세율이 달라 계산하지 않아요.	Fur, cars, alcohol and food have rates of their own, and sources disagree on perfume and cosmetics, so these are not calculated.	毛皮、自動車、酒、食品は税率が別にあり、香水と化粧品は資料によって税率が異なるため計算しません。	皮草、汽车、酒类和食品另有税率，香水和化妆品的税率各资料说法不一，因此不予计算。
+미국 달러로 적은 가격은 미국에서 보낸 것으로 봐요.	A price in US dollars is taken as sent from the United States.	米ドルの価格はアメリカから発送されたものとして計算します。	以美元标注的价格视为从美国寄出。
+닉네임 바꾸기	Change nickname	ニックネームを変更	修改昵称
+닉네임 정하기	Choose a nickname	ニックネームを決める	设置昵称
+한국 공식 사이트에서는 정가를 확인하지 못해 해외에서 확인한 정가를 적었어요.	We could not confirm the price on the Korean official site, so a list price confirmed abroad is shown.	韓国の公式サイトで定価を確認できず、海外で確認した定価を記載しています。	未能在韩国官网确认定价，因此标注在海外确认的定价。
+공식 사이트에서는 정가를 확인하지 못했어요.	We could not confirm the list price on the official site.	公式サイトでは定価を確認できませんでした。	未能在官网确认定价。
+상품 가격과 배송비를 더한 금액에 매겨요. 가방, 지갑, 시계, 주얼리는 8%, 의류와 신발은 13%로 계산해요.	Charged on the price plus shipping: 8% for bags, wallets, watches and jewellery, 13% for clothing and shoes.	商品価格と送料の合計にかかります。バッグ、財布、時計、ジュエリーは8%、衣料と靴は13%で計算します。	按商品价格加运费计征。手袋、钱包、腕表、珠宝按8%，服装和鞋履按13%计算。
+롯데	Lotte	ロッテ	乐天
+신세계	Shinsegae	新世界	新世界
+현대	Hyundai	現代	现代

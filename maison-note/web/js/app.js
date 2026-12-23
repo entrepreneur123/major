@@ -214,18 +214,18 @@ function markHeart(attr, x, on) {
 }
 /** kind: what the storage does with it and what is said about it. */
 const HEARTS = {
-  'data-wish': { of: (id) => PROD.get(id), flip: (id, at) => store.toggleWish(id, at), keep: (id) => store.wishedAt(id), now: priceNow, max: store.LIMIT.wish, what: '상품은' },
-  'data-love': { of: (id) => BRAND.get(id), flip: (id) => store.toggleLove(id), keep: () => null, now: () => null, max: store.LIMIT.brands, what: '브랜드는' },
+  'data-wish': { of: (id) => PROD.get(id), ids: () => store.wishIds(), flip: (id, at, pos) => store.toggleWish(id, at, pos), keep: (id) => store.wishedAt(id), now: priceNow, max: store.LIMIT.wish, what: '상품은' },
+  'data-love': { of: (id) => BRAND.get(id), ids: () => store.lovedIds(), flip: (id, at, pos) => store.toggleLove(id, pos), keep: () => null, now: () => null, max: store.LIMIT.brands, what: '브랜드는' },
 };
 function onHeart(el, attr) {
-  const h = HEARTS[attr]; const x = h.of(el.getAttribute(attr)); const before = h.keep(x.id);
+  const h = HEARTS[attr]; const x = h.of(el.getAttribute(attr)); const before = h.keep(x.id); const pos = Math.max(0, h.ids().indexOf(x.id));
   const on = h.flip(x.id, h.now(x));
   if (on === null) { haptic('error'); toast('저장하지 못했어요. 기기 저장 공간을 확인해 주세요.'); return; }
   if (on === 'full') { haptic('error'); toast(`${h.what} ${h.max}개까지 찜할 수 있어요. 몇 개를 뺀 뒤 담아 주세요.`); return; }
   markHeart(attr, x, on);
   haptic(on ? 'success' : 'tick');
   if (on) toast('찜했어요', { t: '보기', fn: () => go(attr === 'data-love' ? '#/wish?v=brand' : '#/wish') });
-  else toast('찜에서 뺐어요', { t: '되돌리기', fn: () => { if (h.flip(x.id, before || h.now(x)) === true) { markHeart(attr, x, true); haptic('success'); } } });
+  else toast('찜에서 뺐어요', { t: '되돌리기', fn: () => { if (h.flip(x.id, before || h.now(x), pos) === true) { markHeart(attr, x, true); haptic('success'); } } });
 }
 // The facts of an item are on their way as soon as a finger touches its card.
 document.addEventListener('pointerdown', (e) => {
@@ -246,7 +246,7 @@ document.addEventListener('click', (e) => {
   if (a) {
     const href = a.getAttribute('href');
     if (href === location.hash || (href === '#/' && parseHash().path === '/')) {
-      e.preventDefault();
+      e.preventDefault(); closeAllSheets();
       window.scrollTo({ top: 0, behavior: 'smooth' }); // re-tap on the current screen = back to top
       return;
     }

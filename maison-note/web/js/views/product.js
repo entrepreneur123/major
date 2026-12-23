@@ -12,8 +12,9 @@ import { reviewsHTML, mountReviews } from '../reviews.js';
 import { markSeen } from '../store.js';
 import { compose, talkOf } from './talk.js';
 import { priceFolds } from '../pricebox.js';
+import { stepsOf } from '../prices.js';
 import { deepOf, deepLines } from './deep.js';
-import { esc, share } from '../ui.js';
+import { esc, share, won } from '../ui.js';
 import { icon } from '../icons.js';
 import { AGED, ageRange } from '../age.js';
 import { whereToBuy, sizeRow, spanText } from '../buy.js';
@@ -121,11 +122,13 @@ export default function product(ctx) {
   const cmp = `#/compare?ids=${[p, ...sim.filter((q) => q.s === p.s), ...sim].filter((q, i, a) => a.indexOf(q) === i).slice(0, 3).map((q) => q.id).join(',')}`;
   const g = GUIDES.types?.[p.s]; const gr = gradeOf(p);
   const ed = p.ed; const looks = looksOf(p.s).slice(0, 2); const type = SUB.get(p.s)?.label || CAT.get(p.c).label;
+  const told = p.fp || p.np ? stepsOf(p.id)[0] : null; // the press named a Korean list price; the house's own site did not show us one
+  const toldNote = told ? [`언론이 보도한 한국 정가는 ${won(told.to)}이에요(${told.at}).`] : [];
   const priceNote = p.pAt ? [ // one element a sentence, so that each can be translated by itself
     `${esc(p.pSrc || '')}${/[가-힣]$/.test(p.pSrc || '') && (p.pSrc.charCodeAt(p.pSrc.length - 1) - 44032) % 28 === 0 ? '예요' : '이에요'}.`, found ? '검색 결과에 실린 값이라 지금 가격과 다를 수 있어요.' : `${esc(p.pAt)}했어요.`,
-    ...(p.fp ? [/공식/.test(p.pSrc || '') ? '한국 정가를 찾지 못해 브랜드의 해외 공식 사이트 가격을 적었어요.' : '한국 정가를 찾지 못해 해외에서 확인한 정가를 적었어요.', '원화는 그날 환율로 바꾼 값이고 세금과 배송비는 빠져 있어요.', '한국 매장 가격은 달라요.'] : []),
+    ...(p.fp ? [told ? '한국 공식 사이트에서는 정가를 확인하지 못해 해외에서 확인한 정가를 적었어요.' : /공식/.test(p.pSrc || '') ? '한국 정가를 찾지 못해 브랜드의 해외 공식 사이트 가격을 적었어요.' : '한국 정가를 찾지 못해 해외에서 확인한 정가를 적었어요.', '원화는 그날 환율로 바꾼 값이고 세금과 배송비는 빠져 있어요.', '한국 매장 가격은 달라요.', ...toldNote] : []),
     ...(oldPrice(p) ? ['확인한 지 90일이 넘어 지금은 다를 수 있어요.'] : []), '정가는 자주 바뀌니 사기 전에 매장에서 확인해 주세요.'].map((x) => `<span>${x}</span>`).join(' ')
-    : p.end ? '지금 파는 제품이 아니라 정가를 적지 않았어요. 나왔을 때의 가격을 아는 제품은 상품 정보에 적었어요.'
+    : told && !p.end ? ['공식 사이트에서는 정가를 확인하지 못했어요.', ...toldNote, '정가는 자주 바뀌니 사기 전에 매장에서 확인해 주세요.'].map((x) => `<span>${x}</span>`).join(' ') : p.end ? '지금 파는 제품이 아니라 정가를 적지 않았어요. 나왔을 때의 가격을 아는 제품은 상품 정보에 적었어요.'
       : p.gp ? `<span>정가를 확인하지 못했어요.</span> <span>${spanText(p) ? '가격 아래 범위는 이 브랜드가 파는 같은 종류 상품의 확인한 정가예요.' : '참고 범위는 메종 노트가 어림한 값이라 실제와 다를 수 있어요.'}</span>` : '국내외 정가를 모두 찾지 못해 숫자를 적지 않았어요. 매장이나 공식 홈페이지에 문의해 주세요.';
   // The brand's own pictures belong to the brand: shown from its site (OFFICIAL in data.js) or one tap away there.
   const look = links.find((x) => x.kind === 'official') || links.find((x) => x.kind === 'find') || links.find((x) => x.kind === 'home');
@@ -142,7 +145,7 @@ ${gallery(p, over)}
   <a class="brand" href="#/b/${b.id}">${esc(b.k)}${icon('right')}</a>
   <h1>${esc(p.k)}</h1>
   <p class="en" lang="en" translate="no">${esc(p.n)}</p>
-  ${p.end && !p.pAt ? '' : `<div class="pdp-price"><span class="v">${esc(priceText(p))}</span>${priceLbl ? `<span class="lbl">${priceLbl}</span>` : ''}</div>`}
+  ${p.end && !p.pAt ? '' : `<div class="pdp-price"><span class="v">${esc(priceText(p))}</span>${told && p.np ? '' : priceLbl ? `<span class="lbl">${priceLbl}</span>` : ''}${told ? `<span class="lbl told">언론이 보도한 한국 정가 ${won(told.to)} · ${told.at.slice(0, 7)}</span>` : ''}</div>`}
   ${av.words.length ? `<p class="avl ${av.state}">${av.words.map((x) => `<span>${esc(x)}</span>`).join('')}</p>` : ''}
   ${colours(p)}
   ${sizeRow(p)}

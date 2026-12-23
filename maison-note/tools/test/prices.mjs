@@ -30,6 +30,7 @@ const left = on(new real().toISOString().slice(0, 10), () => S.openShops().lengt
 // ---- taxes, each line worked out by hand
 const sum = (k, price, o = {}) => { const r = T.landed(T.kindById(k), { price, dollars: 9999, ...o }); return [r.duty, r.special, r.edu, r.vat, r.total].join(); };
 ok(sum('bag', 3e6) === '240000,248000,74400,356240,3918640', 'bag of 3,000,000: 8%, 20% of what lies above 2,000,000, 30% of that, 10%', sum('bag', 3e6));
+ok(T.landed(T.kindById('bag'), { price: 3e5, dollars: 200.0000001, fromUS: true }).free && !T.landed(T.kindById('bag'), { price: 3e5, dollars: 200.01, fromUS: true }).free, 'exactly 200 dollars from the United States is free, whatever the rounding');
 ok(sum('bag', 1851850) === '148140,0,0,199990,2199980' && sum('bag', 1.9e6) === '152000,10400,3120,206550,2272070', 'the consumption tax starts above 2,000,000 with duty', `${sum('bag', 1851850)} ${sum('bag', 1.9e6)}`);
 ok(sum('clothing', 1e6, { ship: 5e4 }) === '136500,0,0,118650,1305150', 'coat of 1,000,000 with shipping of 50,000: 13% and 10%', sum('clothing', 1e6, { ship: 5e4 }));
 ok(sum('jewelry', 6e6) === '480000,296000,88800,686480,7551280', 'ring of 6,000,000: above 5,000,000', sum('jewelry', 6e6));

@@ -52,8 +52,8 @@ function brought(p, w) {
   if (!kind || !low || p.np || p.end) return '';
   const price = Math.round(low.won / 10) * 10; const r = landed(kind, { price, dollars: low.won / toWon(1, 'USD'), fromUS: low.cur === 'USD' });
   const gap = w ? r.total - w.rows[0].n : 0; const round = Math.abs(gap) < 1e5 ? 1e3 : 1e4; const far = Math.abs(gap) >= w?.rows[0].n * 0.01;
-  return fold(w ? `${low.name}에서 사 오면` : '해외에서 사 오면', `${w ? `<p class="rp">${far ? `한국 정가보다 ${nearly(Math.round(Math.abs(gap) / round) * round)} ${gap > 0 ? '비싸요' : '낮아요'}.` : '한국 정가와 거의 같아요.'}</p>` : ''}${taxTable(kind, r, { price })}
-    <p class="cnote"><span>배송비를 뺀 어림값이에요.</span> ${taxNote(kind, r)} <a class="link" href="#/price?v=tax&k=${kind.id}&cur=${market().rates.eur[low.cur] ? `${low.cur}&n=${low.n}` : 'USD'}">직접 계산하기</a> <a class="link" href="#/info/tax">계산 방법</a></p>`, `세금까지 ${nearly(r.total)}`);
+  return fold(`${w ? low.name : '해외'} 정가에 세금을 더하면`, `${w ? `<p class="rp">${far ? `한국 정가보다 ${nearly(Math.round(Math.abs(gap) / round) * round)} ${gap > 0 ? '비싸요' : '낮아요'}.` : '한국 정가와 거의 같아요.'}</p>` : ''}${taxTable(kind, r, { price })}
+    <p class="cnote"><span>배송비, 여행자 면세 800달러, 현지 부가세 환급은 넣지 않은 어림값이에요.</span> ${taxNote(kind, r)} <a class="link" href="#/price?v=tax&k=${kind.id}&cur=${market().rates.eur[low.cur] ? `${low.cur}&n=${low.n}` : 'USD'}">직접 계산하기</a> <a class="link" href="#/info/tax">계산 방법</a></p>`, nearly(r.total));
 }
 
 /** Things with a season; watches, jewellery and perfume are not what season sales are about. */

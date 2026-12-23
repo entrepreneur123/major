@@ -483,6 +483,7 @@ html.locked .totop { visibility: hidden; }
 .pdp-price { margin-top: 10px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
 .pdp-price .v { font-size: 22px; font-weight: 600; letter-spacing: -.02em; }
 .pdp-price .lbl { font-size: 13px; color: var(--ink-3); }
+.pdp-price .told { flex-basis: 100%; }
 .avl { margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .avl span { display: inline-flex; align-items: center; min-height: 24px; padding: 0 8px; border: 1px solid var(--line-2); border-radius: 3px; font-size: 12px; color: var(--ink-2); }
 .cols-h { margin: 18px 0 0; font-size: 13px; color: var(--ink-3); }
@@ -492,11 +493,9 @@ html.locked .totop { visibility: hidden; }
 .cols button::after { content: ''; position: absolute; inset: -5px -2px; }
 .cols .cd { width: 15px; height: 15px; }
 
-.keys { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 22px var(--gutter) 0; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--line); }
-.keys > div { padding: 12px 10px 12px 0; border-bottom: 1px solid var(--line); min-width: 0; }
-.keys > div:nth-child(even) { padding-left: 14px; border-left: 1px solid var(--line); }
-.keys > div:last-child, .keys > div:nth-last-child(2):nth-child(odd) { border-bottom: 0; }
-.keys > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
+/* every cell has the same lines, whichever cells another language hides; what sticks out on the left is cut off */
+.keys { display: grid; grid-template-columns: calc(50% + 7.5px) minmax(0, 1fr); margin: 22px var(--gutter) 0 calc(var(--gutter) - 15px); border-top: 1px solid var(--ink); clip-path: inset(0 0 0 15px); }
+.keys > div { padding: 12px 10px 12px 14px; border-bottom: 1px solid var(--line); border-left: 1px solid var(--line); min-width: 0; }
 .keys dt { font-size: 12.5px; color: var(--ink-3); }
 .keys dd { margin: 2px 0 0; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
 .editor { padding: 22px var(--gutter) 0; }
@@ -520,6 +519,7 @@ html.locked .totop { visibility: hidden; }
 .fold summary::-webkit-details-marker { display: none; }
 .fold summary::after { content: ''; order: 3; flex: none; width: 8px; height: 8px; margin: -4px 3px 0 0; border: solid var(--ink-2); border-width: 0 1.4px 1.4px 0; transform: rotate(45deg); }
 .fold[open] summary::after { margin-top: 5px; transform: rotate(-135deg); }
+.fold .rst { min-height: 44px; min-width: 44px; text-align: left; }
 .fold em { margin-left: auto; font-style: normal; font-weight: 400; font-size: 13px; color: var(--ink-3); }
 .fold-b { padding: 2px 0 22px; }
 .fold-b > * + .ticks, .fold-b > .ticks + .rp { margin-top: 14px; }
@@ -1016,10 +1016,15 @@ html:lang(ja) .toolbar button { min-width: 40px; padding: 0 5px; font-size: 12.5
 .cal .ln { position: relative; height: 12px; }
 .cal .ln i { position: absolute; top: 2px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; border: 1.4px solid var(--ink-3); background: #fff; }
 .cal .ln i.last { border-color: var(--ink); background: var(--ink); }
-.cal.st { grid-template-columns: 40px minmax(0, 1fr) 96px; min-height: 40px; }
+.cal.st { grid-template-columns: 40px minmax(0, 1fr) 138px; min-height: 48px; padding: 6px 0; }
+html:not([lang="ko"]) .cal.st { grid-template-columns: 58px minmax(0, 1fr) 182px; }
 .cal.st .ln::before { content: ''; position: absolute; left: 0; right: 0; top: 6px; height: 1px; background: var(--line); }
 .cal.st .ln b { position: absolute; top: 5px; height: 3px; min-width: 4px; border-radius: 2px; background: var(--ink); }
-.cal .w { font-size: 12.5px; color: var(--ink-3); text-align: right; }
+.cal .w { font-size: 12.5px; color: var(--ink-3); text-align: right; line-height: 1.5; }
+.cal .w > span { display: block; white-space: nowrap; }
+.cal .w i { font-style: normal; }
+.cal .w b { font-weight: 400; color: var(--ink-2); }
+@media (max-width: 350px) { .cal-h, .cal { grid-template-columns: 84px minmax(0, 1fr); } .cal-h i { font-size: 10px; letter-spacing: -.04em; } }
 .calk { display: inline-flex; align-items: center; margin-right: 12px; }
 .calk i { width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; border: 1.4px solid var(--ink-3); }
 .calk i.last { border-color: var(--ink); background: var(--ink); }

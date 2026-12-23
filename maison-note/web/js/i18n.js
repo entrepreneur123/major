@@ -64,6 +64,9 @@ function tidy(root) {
     const seen = [...(body?.querySelectorAll('*') || [])].some((e) => !e.closest('.ko-only') && !e.closest('.sec-head') && !e.matches('summary, summary *') && (e.matches('img, svg.big, input, textarea, button, .pl') || [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim())));
     if (body && !seen) box.classList.add('ko-only');
   });
+  root.querySelectorAll?.('.keys').forEach((box) => { // two cells a line: no half line at the end
+    const on = [...box.children].filter((c) => !c.classList.contains('ko-only')); if (on.length > 1 && on.length % 2) on.pop().classList.add('ko-only');
+  });
 }
 export function translate(root) {
   if (!dict) return;

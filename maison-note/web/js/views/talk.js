@@ -37,7 +37,7 @@ const topicCard = (t, h = 'h3') => `<article class="tq" data-topic="${t.id}"><${
 
 function postRow(x, pic = true) {
   const p = pic && PROD.get(x.p);
-  return `<a class="pw" href="#/talk/${x.id}"><span class="pwx"><span class="meta">${esc(boardName(x.board))}</span><b${raw(x)}>${esc(x.t)}</b><span class="pwt"${raw(x)}>${esc(x.x)}</span><span class="meta">${by(x)} ${ymd(x.ts)} · 댓글 ${replies(x).length}</span></span>${p ? pImg(p, 'th', { sizes: '72px', tile: 'thumb' }) : ''}</a>`;
+  return `<a class="pw" href="#/talk/${esc(x.id)}"><span class="pwx"><span class="meta">${esc(boardName(x.board))}</span><b${raw(x)}>${esc(x.t)}</b><span class="pwt"${raw(x)}>${esc(x.x)}</span><span class="meta">${by(x)} ${ymd(x.ts)} · 댓글 ${replies(x).length}</span></span>${p ? pImg(p, 'th', { sizes: '72px', tile: 'thumb' }) : ''}</a>`;
 }
 const list = (l) => (l.length ? `<div class="pws">${l.map((x) => postRow(x)).join('')}</div>` : '<p class="rp pad">아직 글이 없어요. 첫 글을 남겨 주세요.</p>');
 
@@ -46,7 +46,7 @@ export function talkOf(p) {
   const votes = TOPICS.filter((t) => t.p?.includes(p.id)); const l = posts().filter((x) => x.p === p.id);
   const ask = '<button class="more" data-ask>글쓰기</button>';
   return `<div class="pad"><div class="sec-head"><div><h2 class="h2">이야기${votes.length + l.length ? ` <span class="meta">${votes.length + l.length}</span>` : ''}</h2></div>${ask}</div></div>
-    ${votes.length || l.length ? `${votes.length ? `<div class="lines pad">${votes.map((t) => `<a href="#/talk/${t.id}">${esc(t.t)}<span>투표</span></a>`).join('')}</div>` : ''}${l.length ? `<div class="pws">${l.slice(0, 5).map((x) => postRow(x, false)).join('')}</div>` : ''}` : '<p class="rp pad">이 상품을 두고 궁금한 점이나 써 본 이야기를 남겨 보세요.</p>'}`;
+    ${votes.length || l.length ? `${votes.length ? `<div class="lines pad">${votes.map((t) => `<a href="#/talk/${t.id}">${esc(t.t)}<span>투표</span></a>`).join('')}</div>` : ''}${l.length ? `<div class="pws">${l.map((x) => postRow(x, false)).join('')}</div>` : ''}` : '<p class="rp pad">이 상품을 두고 궁금한 점이나 써 본 이야기를 남겨 보세요.</p>'}`;
 }
 
 /** Redraws the vote that was tapped; the rest of the page stays as it is. */
@@ -84,7 +84,7 @@ export default function talk(ctx) {
       <section class="section flush"><div class="pad">${secHead('새 글', { more: '#/talk?v=post' })}</div>${list(posts().slice(0, 5))}</section>
       ${adBanner('talk')}
       <section class="section flush"><div class="pad">${secHead('여론', { more: '#/talk?v=press' })}</div><div class="hots pad">${hot.slice(0, 4).map(hotRow).join('')}</div></section>
-      <section class="section">${secHead('다른 투표', { more: '#/talk?v=vote' })}<div class="lines">${TOPICS.filter((x) => x !== t).slice(0, 5).map((x) => `<a href="#/talk/${x.id}">${esc(x.t)}</a>`).join('')}</div></section>`;
+      <section class="section">${secHead('다른 투표', { more: '#/talk?v=vote' })}<div class="lines">${TOPICS.filter((x) => x !== t).slice(0, 5).map((x) => `<a href="#/talk/${esc(x.id)}">${esc(x.t)}</a>`).join('')}</div></section>`;
   };
   const wrote = store.usage(); const tabs = () => TABS.filter(([id]) => id !== 'mine' || v === 'mine' || wrote.posts + wrote.comments).map(([id, l]) => `<button role="tab" data-v="${id}" class="${v === id ? 'on' : ''}" aria-selected="${v === id}">${l}</button>`).join('');
   const html = `${topbar({ title: '커뮤니티', right: searchBtn() })}

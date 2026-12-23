@@ -9,16 +9,13 @@ export const KINDS = [
   { id: 'watch', label: '시계', duty: 0.08, over: 2e6 },
   { id: 'scarf', label: '스카프·선글라스', duty: 0.08, over: 0 },
   { id: 'belt', label: '벨트·가죽장갑', duty: 0.13, over: 0 },
-  { id: 'beauty', label: '향수·화장품', duty: 0.08, over: 0 },
 ];
 const KIND = new Map(KINDS.map((k) => [k.id, k]));
-// Our own sub-categories. Left out where the rate hangs on what we do not know (knitted or woven, fur, a tariff line we did not read).
+// Our own sub-categories. Left out where the rate hangs on what we do not know (knitted or woven, fur, a tariff line we did not read; perfume and cosmetics: 8% in one table, 6.5% in others).
 const ACC = { scarf: 'scarf', twilly: 'scarf', hat: 'scarf', cap: 'scarf', beanie: 'scarf', sunglasses: 'scarf', glasses: 'scarf', tie: 'scarf', belt: 'belt', wallet: 'bag', cardholder: 'bag', pouch: 'bag' };
-const BEAUTY = new Set(['perfume', 'niche', 'lip', 'base', 'eyecheek', 'nail', 'skincare', 'sun', 'bodycare']);
 /** The kind of an item, or null when we cannot tell its rate. */
 export function kindOf(p) {
   if (p.c === 'acc') return KIND.get(ACC[p.s]) || null;
-  if (p.c === 'beauty') return BEAUTY.has(p.s) ? KIND.get('beauty') : null;
   if (p.s === 'shearling') return null; // fur has rates of its own
   return ['bag', 'clothing', 'shoes', 'jewelry', 'watch'].includes(p.c) ? KIND.get(p.c) : null;
 }
@@ -32,7 +29,7 @@ export const FREE = { USD: 200, other: 150 };
  * Returns { free, duty, special, edu, vat, tax, total }.
  */
 export function landed(kind, { price, ship = 0, dollars, fromUS = false }) {
-  if (dollars <= (fromUS ? FREE.USD : FREE.other)) return { free: true, duty: 0, special: 0, edu: 0, vat: 0, tax: 0, total: price + ship };
+  if (Math.round(dollars * 100) / 100 <= (fromUS ? FREE.USD : FREE.other)) return { free: true, duty: 0, special: 0, edu: 0, vat: 0, tax: 0, total: price + ship };
   const base = price + ship; const duty = cut(base * kind.duty);
   const special = kind.over ? cut(Math.max(0, base + duty - kind.over) * 0.2) : 0; const edu = cut(special * 0.3);
   const vat = cut((base + duty + special + edu) * 0.1); const tax = duty + special + edu + vat;

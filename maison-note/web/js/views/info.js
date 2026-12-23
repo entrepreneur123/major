@@ -113,18 +113,19 @@ const pages = () => made ||= ({
   tax: ['세금 계산 방법', `
     <p>해외에서 산 물건을 한국으로 들여올 때 내는 세금을 일반 세율로 어림해요. 실제 세액은 세관이 정해요.</p>
     <h3>순서</h3>
-    <ul><li><b>관세</b> 상품 가격과 배송비를 더한 금액에 매겨요. 가방, 지갑, 시계, 주얼리, 향수는 8%, 의류와 신발은 13%로 계산해요.</li>
+    <ul><li><b>관세</b> 상품 가격과 배송비를 더한 금액에 매겨요. 가방, 지갑, 시계, 주얼리는 8%, 의류와 신발은 13%로 계산해요.</li>
     <li><b>개별소비세</b> 가방과 시계는 200만원, 주얼리는 500만원을 넘는 부분의 20%예요.</li>
     <li><b>교육세</b> 개별소비세의 30%예요.</li>
     <li><b>부가세</b> 위 금액을 모두 더한 값의 10%예요.</li></ul>
     <h3>세금이 없는 경우</h3>
     <ul><li>직접 쓸 물건은 150달러까지, 미국에서 보낸 것은 200달러까지 세금이 없어요. 넘으면 넘은 만큼이 아니라 전체 금액에 매겨요.</li>
+    <li>미국 달러로 적은 가격은 미국에서 보낸 것으로 봐요.</li>
     <li>여행에서 직접 들고 오면 1인당 800달러까지 면세예요. 이 계산에는 넣지 않았어요.</li></ul>
     <h3>달라질 수 있는 것</h3>
     <ul><li>유럽연합, 영국, 미국에서 만든 물건은 원산지를 증명하면 관세가 없어질 수 있어요.</li>
     <li>우편이나 특송으로 들어오면 여러 세금을 하나로 합친 간이세율을 쓰기도 해요.</li>
     <li>세관은 주마다 정하는 환율을 써요. 여기서는 유럽중앙은행의 기준 환율을 써요.</li>
-    <li>모피, 자동차, 술, 식품은 세율이 따로 있어 계산하지 않아요.</li></ul>
+    <li>모피, 자동차, 술, 식품은 세율이 따로 있고 향수와 화장품은 자료마다 세율이 달라 계산하지 않아요.</li></ul>
     <h3>근거</h3>
     <nav class="menu">${[['관세청 해외직구 세액 조회', 'https://www.customs.go.kr/kcs/ad/tax/BuyTaxCalculation.do?mi=2853'], ['관세청 여행자 휴대품 세액 조회', 'https://www.customs.go.kr/kcs/ad/tax/ItemTaxCalculation.do?mi=2854'], ['정책브리핑, 해외직구 면세 한도', 'https://m.korea.kr/news/policyNewsView.do?newsId=148957712'], ['한미 FTA 관세율표(기본세율)', 'https://ustr.gov/sites/default/files/uploads/agreements/fta/korus/asset_upload_file786_12756.pdf'], ['유럽중앙은행 기준 환율', 'https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html']].map(([t, u]) => `<a href="${u}" data-ext>${t}</a>`).join('')}</nav>`],
   index: ['인덱스·테마 선정 기준', `

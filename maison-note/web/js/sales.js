@@ -3,7 +3,7 @@
 import { BRAND, levelOf } from './engine.js';
 import { TAX } from './data.js';
 import { market, source } from './prices.js';
-import { esc, openSheet, pad2 } from './ui.js';
+import { esc, openSheet } from './ui.js';
 
 const FRESH = 7; // days a shop's sale stays on the screen after we saw it
 const day = (s) => Date.UTC(...s.split('-').map((x, i) => (i === 1 ? x - 1 : Number(x))));
@@ -40,14 +40,15 @@ export function calendar() {
 export const soon = () => market().sales.filter((e) => exact(e) && day(e.at) <= now() + 45 * 864e5 && (e.to ? day(e.to) >= now() : day(e.at) >= now() - 14 * 864e5)).sort((x, y) => x.at.localeCompare(y.at));
 /** Shops whose own sale page we saw within the last week. Older sightings are not shown at all. */
 export const openShops = () => market().shops.filter((x) => { const d = (now() - day(x.at)) / 864e5; return d >= -1 && d <= FRESH; });
-/** The three department stores' regular sales on one year's axis: [{ t, rows: [[store, from, to]], from, to }]. */
+/** The three department stores' regular sales on one year's axis: [{ t, runs: [{ names, from, to }], from, to }]; stores with the same days share a run. */
 export function storeSales() {
-  const by = new Map(); const name = { lt: '롯데', ss: '신세계', hd: '현대' };
+  const by = new Map(); const name = { lt: '롯데', ss: '신세계', hd: '현대' }; const order = Object.values(name);
   for (const [t, s, from, to] of market().mall) { if (!by.has(t)) by.set(t, []); by.get(t).push([name[s], from, to]); }
-  return [...by].map(([t, rows]) => ({ t, rows, from: rows.map((r) => r[1]).sort()[0], to: rows.map((r) => r[2]).sort().pop() }));
+  const runs = (rows) => { const m = new Map(); for (const [n, from, to] of rows.sort((x, y) => order.indexOf(x[0]) - order.indexOf(y[0]))) { const k = from + to; if (!m.has(k)) m.set(k, { names: [], from, to }); m.get(k).names.push(n); } return [...m.values()]; };
+  return [...by].map(([t, rows]) => ({ t, runs: runs(rows), from: rows.map((r) => r[1]).sort()[0], to: rows.map((r) => r[2]).sort().pop() }));
 }
 export const yearAt = (s) => { const y = Number(s.slice(0, 4)); return ((day(s) - Date.UTC(y, 0, 1)) / (Date.UTC(y + 1, 0, 1) - Date.UTC(y, 0, 1))) * 100; };
-export const monthDay = (s) => `${Number(s.slice(5, 7))}.${pad2(Number(s.slice(8, 10)))}`;
+export const monthDay = (s) => `${Number(s.slice(5, 7))}.${Number(s.slice(8, 10))}`;
 export const saleSources = () => [...new Set([...market().sales.map((e) => e.src), ...Object.values(market().rest).map((r) => r.src), ...market().mall.map((m) => m[4])])].map(source);
 
 /** All reports about one house, each with its place, reduction and source. */
@@ -58,5 +59,5 @@ export function runsHTML(id) {
   ${list.length ? '<p class="cnote">보도에 나온 날짜예요. 해마다, 매장마다 다르고 빠지는 상품도 있어요.</p>' : ''}`;
 }
 export function openSales(id) {
-  openSheet({ title: `${BRAND.get(id).k} 세일`, body: `<div class="sales-s">${runsHTML(id)}<p class="rp"><a class="link" href="#/b/${id}">브랜드 보기</a></p></div>` });
+  openSheet({ title: `${BRAND.get(id).k} 세일`, body: `<div class="sales-s">${runsHTML(id)}${window.location.hash.split('?')[0] === `#/b/${id}` ? '' : `<p class="rp"><a class="link" href="#/b/${id}">브랜드 보기</a></p>`}</div>` });
 }

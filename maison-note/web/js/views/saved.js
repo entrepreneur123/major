@@ -1,7 +1,7 @@
 // 찜: what this reader gave a heart to, kept on this device only. Items, brands and what was seen last.
 // State lives in the URL: ?v= brand | seen, ?sort= for the items.
 import { PROD, BRAND, itemsOf } from '../engine.js';
-import { topbar, searchBtn, grid, card, empty, footer, bMark, loveBtn, money } from '../comp.js';
+import { topbar, searchBtn, grid, card, empty, footer, bMark, loveBtn, money, grown, regrow } from '../comp.js';
 import { wishIds, lovedIds, seenIds, subscribe, sawPrices } from '../store.js';
 import { moved } from '../hearts.js';
 import { saleWord } from '../sales.js';
@@ -50,11 +50,12 @@ export default function saved(ctx) {
 
   const mount = (root) => {
     const res = root.querySelector('[data-res]'); const seg = root.querySelector('[data-seg]');
-    // Drawn again when a heart is taken back here, so that it leaves the list.
     const draw = () => keepFocus(root, () => { seg.innerHTML = tabs(); res.innerHTML = pane[v](); });
+    // Drawn again when a heart is taken back here, so that it leaves the list; the reader stays at the same place.
+    const redraw = () => { const n = grown(res); const y = window.scrollY; draw(); regrow(res, n); window.scrollTo(0, y); };
     const saw = () => { if (!v) sawPrices(items(wishIds()).map((p) => [p, moved(p)]).filter(([, m]) => m && !m.seen).map(([p, m]) => [p.id, m.to])); };
     saw();
-    const off = subscribe(draw);
+    const off = subscribe(redraw);
     const onClick = (e) => {
       const t = e.target.closest('[data-sv]'); const s = e.target.closest('[data-ws]');
       if (t) v = t.dataset.sv; else if (s) sort = s.dataset.ws; else return;

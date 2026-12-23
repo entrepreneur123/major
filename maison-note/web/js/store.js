@@ -112,14 +112,16 @@ export const subscribe = (fn) => { subs.add(fn); return () => subs.delete(fn); }
 export const isWished = (id) => state.wish.includes(id);
 export const wishIds = () => state.wish.filter(known);
 export const wishCount = () => state.wish.filter(known).length;
+/** pos: where it stood before, when a heart is given back. */
+const put = (l, id, pos) => [...l.slice(0, pos), id, ...l.slice(pos)];
 /**
  * at: the list price now ({ n, c, d }), kept with the heart so that a later change can be told. Returns the new state
  * (true = has a heart), 'full' if there is no room, or null if it could not be saved.
  */
-export function toggleWish(id, at = null) {
+export function toggleWish(id, at = null, pos = 0) {
   const on = !isWished(id);
   if (on && state.wish.length >= LIMITS.wish) return 'full';
-  const wish = on ? [id, ...state.wish] : state.wish.filter((x) => x !== id);
+  const wish = on ? put(state.wish, id, pos) : state.wish.filter((x) => x !== id);
   const map = { ...state.at }; delete map[id];
   const x = on && cleanAt(at); if (x) map[id] = x;
   return edit({ wish, at: map }) ? on : null;
@@ -141,10 +143,10 @@ export function sawPrices(list) {
 export const isLoved = (id) => state.brands.includes(id);
 export const lovedIds = () => state.brands.slice();
 /** Heart of a brand: returns like toggleWish. */
-export function toggleLove(id) {
+export function toggleLove(id, pos = 0) {
   const on = !isLoved(id);
   if (on && state.brands.length >= LIMITS.brands) return 'full';
-  return edit({ brands: on ? [id, ...state.brands] : state.brands.filter((x) => x !== id) }) ? on : null;
+  return edit({ brands: on ? put(state.brands, id, pos) : state.brands.filter((x) => x !== id) }) ? on : null;
 }
 
 // ---- recently viewed
