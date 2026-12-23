@@ -26,9 +26,10 @@ H={'tiffany':(r'/(jewelry|watches|accessories|fragrance|home-accessories|engagem
 'versace':(r'/kr/ko/(?!.*(sale|세일)).+/[A-Z0-9_-]{10,}\.html$',r'/([A-Z0-9]{5,})[-_][A-Z0-9_-]+\.html$',160),
 'jil-sander':(r'/ko-kr/[^/]+/J[A-Z0-9]{10,}\.html$',r'/(J[A-Z0-9]{8})',140),
 'marni':(r'/ko-kr/[^/]+-[A-Z0-9]{12,}\.html$',r'-([A-Z0-9]{8})[A-Z0-9]*\.html$',140)}
+NN=json.load(open('.work/lux/kr_n.json')) if os.path.exists('.work/lux/kr_n.json') else {}
 KID=re.compile(r'(?i)children|/baby|kids|키즈|아동|유아|베이비|sale/|last-chance|outlet|gift-?card|/services/|strap')
 def pick(b):
-    rx,sr,n=H[b];L=[l.strip() for l in open(f'.work/lux/map/{b}.txt') if l.strip()];L=['https://'+u if u.startswith('www') else u for u in L]
+    rx,sr,n=H[b];n=NN.get(b,n);L=[l.strip() for l in open(f'.work/lux/map/{b}.txt') if l.strip()];L=['https://'+u if u.startswith('www') else u for u in L]
     L=[u for u in L if re.search(rx,Q(u)) and not KID.search(Q(u))]
     have=' '.join((p.get('src') or '')+' '+p['n']+' '+p['id'] for p in CUR.get(b,[])).lower();have=re.sub(r'[^a-z0-9]','',have)
     G={}
@@ -61,6 +62,7 @@ def w(b):
         if not rob.allowed(rb,v,'catalog-facts-check')[0]:continue
         try:s,go,t=fetch.get(v,20)
         except Exception as e:
+            if '404' in str(e):time.sleep(dl);continue
             bad+=1
             if re.search('403|429',str(e)) or bad>6:print(b,'stop',str(e)[:50],n,flush=True);break
             time.sleep(1);continue

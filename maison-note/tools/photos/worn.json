@@ -12760,8 +12760,8 @@
 2.07
 ],
 "amiri-patch-cady-track-pant": [
-1,
-2.04
+0,
+2.06
 ],
 "amiri-drawstring-baggy-pant": [
 1,
@@ -57940,8 +57940,8 @@
 1.59
 ],
 "the-row-awar-ballerina-flat": [
-3,
-1.47
+2,
+1.49
 ],
 "thom-browne-tartan-twill-heritage-sneaker": [
 3,
@@ -73270,5 +73270,21 @@
 "prada-top-handle-bag-1bc297-2cyr": [
 1,
 2.01
+],
+"amiri-bandana-knits-shorts": [
+1,
+2.06
+],
+"barrie-t-shirt-with-cashmere-b-logo-patch-black-logo": [
+4,
+1.45
+],
+"amiri-script-rib-tank-top-alabaster": [
+1,
+2.09
+],
+"johnstons-of-elgin-boyce-navy-brushed-cashmere-silk-jumper": [
+4,
+2.08
 ]
 }

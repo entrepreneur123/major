@@ -452,7 +452,7 @@ for (b,st),l in sorted(GR.items(),key=prio):
     it.update(cl=cl if a['c']!='beauty' else [],mt=a['mt'],spec=a['spec'],src=quote((pr or a)['src'],safe=":/?&=%,;+@!$()*~#-._"));it['_c']=a['code'];it['_im']=im;it['_col']=a['col'] or '';N.append(it)
 ENK={'ring':'Ring','band':'Wedding band','engagement':'Solitaire ring','earring':'Earrings','hoop':'Hoop earrings','stud':'Stud earrings','necklace':'Necklace','longneck':'Long necklace','bracelet':'Bracelet','bangle':'Bangle','brooch':'Brooch','charm':'Charm'}
 nk=lambda t:re.sub(r'[^a-z0-9가-힣]','',t.lower());H=collections.Counter((q['b'],nk(q['k'])) for q in CUR)
-for step in(lambda x:(x['spec'].get('소재') or '').split(',')[0],lambda x:x['_col'] if re.search('[가-힣]',x['_col']) and len(x['_col'])<14 else '',lambda x:re.sub(r' \d+개.*$','',(x['spec'].get('스톤') or '').split(',')[0])[:20] if x['c']=='jewelry' else '',lambda x:(x['spec'].get('스톤') or '').split(',')[0][:20] if x['c']=='jewelry' else x['spec'].get('크기','')[:18] or x['spec'].get('케이스','')[:12],lambda x:x['_c']):
+for step in(lambda x:(x['spec'].get('소재') or '').split(',')[0],lambda x:x['_col'] if re.search('[가-힣]',x['_col']) and len(x['_col'])<14 else '',lambda x:re.sub(r' \d+개.*$','',(x['spec'].get('스톤') or '').split(',')[0])[:20] if x['c']=='jewelry' else '',lambda x:(x['spec'].get('스톤') or '').split(',')[0][:20] if x['c']=='jewelry' else x['spec'].get('크기','')[:18] or x['spec'].get('케이스','').split(', 두께')[0][:12],lambda x:x['_c']):
     D=collections.Counter((x['b'],nk(x['k'])) for x in N);V=collections.defaultdict(set)
     for x in N:V[x['b'],nk(x['k'])].add(step(x) or '')
     for x in N:

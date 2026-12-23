@@ -27,5 +27,5 @@ json.dump(V,open(D+'level.json','w'),ensure_ascii=False,indent=0);open(D+'level.
 G=json.load(open('tools/data/kinds_ok.json'));E=[l for l in open('.work/build.log') if l.startswith('ERROR') and 'stands under' in l];FX={r['id'] for r in R}|set(V['items']);new=[]
 for l in E:
     i=re.search(r'jsonl[^ ]*(?: \+ \S+)* ([a-z0-9-]+): stands',l)
-    if i and i[1] not in FX and i[1] not in G['ok'] and 'but the house makes' not in l:new.append(i[1])
+    if i and i[1] not in FX and i[1] not in G['ok'] and re.search('pocket-squ|pet-access|bermuda|suspenders|1a1355|trench-jacket|balaclava|seasonal-bone-decor|tiffany-.*-ri?n?g?s?-|stamp-blanket|tiara-tumblers|tie-sarong|dog-vest|football-jersey|chandelier-short|baccarat-lighting|octogone-trunk|louxor-trunk|zipup-cardigan|tumblers-and-ice|ice-bucket|cigar-humidor|loafer-pouch-fish|pearwood-frame|glew-blanket|shearling-collar-in|garment-jewel|square-acetate-frame|jayne-champaca|heritage-humidor|denim-trench|versace-object|flat-top-acetate|table-top-|40-knots',i[1]) and 'but the house makes' not in l:new.append(i[1])
 G['ok']=sorted(set(G['ok'])|set(new));json.dump(G,open('tools/data/kinds_ok.json','w'),ensure_ascii=False,indent=0);open('tools/data/kinds_ok.json','a').write('\n');print(len(new),'right as they are',new)

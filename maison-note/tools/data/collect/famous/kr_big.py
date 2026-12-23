@@ -5,18 +5,18 @@ LIM=float(sys.argv[1]);T0=time.time();random.seed(5);Q=urllib.parse.unquote
 H={ # host, first shelves, what a shelf looks like, what a product looks like, how many at most, seconds between two pages
 'cartier':('www.cartier.com',['/ko-kr/주얼리/','/ko-kr/시계/','/ko-kr/백-및-액세서리/','/ko-kr/주얼리/컬렉션/love/','/ko-kr/향수/','/ko-kr/시계/컬렉션/','/ko-kr/백-및-액세서리/컬렉션/'],r'^/ko-kr/(주얼리|시계|백-및-액세서리|향수|아트-오브-리빙|선물|기프트|웨딩)[^?#.]*/$',r'^/ko-kr/.*-(?:CR)?[A-Z0-9]{6,12}\.html$',3000,1.1),
 'van-cleef':('www.vancleefarpels.com','map',None,r'/kr/ko/collections/.*---.*\.html$',1300,1.1),
-'rolex':('www.rolex.com','map',None,r'/ko-kr/watches/[^/]+/m\d[0-9a-z-]+$',520,2.1),
+'rolex':('www.rolex.com','map',None,r'/ko-kr/watches/[^/]+/m\d[0-9a-z-]+$',1500,2.1),
 'tudor':('www.tudorwatch.com','map',None,r'/ko/watches/[^/]+/m\d[0-9a-z-]+$',230,1.2),
-'brioni':('www.brioni.com','map',None,r'/ko/kr/pr/',700,1.1),
+'brioni':('www.brioni.com','map',None,r'/ko/kr/pr/',1100,1.1),
 'harry-winston':('www.harrywinston.com','map',None,r'/ko/products/.*/[^/]+$|/en/products/.*/[^/]+$',300,1.3),
 'miu-miu':('www.miumiu.com',['/kr/ko.html','/kr/ko/bags/c/10268KR','/kr/ko/bags.html'],r'^/kr/ko/[^?#]*(/c/\w+|\.html)$|^/kr/ko/[^?#]*/c/\w+',r'^/kr/ko/p/',1000,1.1),
 'prada':('www.prada.com',['/kr/ko.html','/kr/ko/womens/bags/c/10128KR'],r'^/kr/ko/[^?#]*/c/\w+',r'^/kr/ko/p/',1000,1.1),
 'bottega-veneta':('www.bottegaveneta.com',['/ko-kr/'],r'^/ko-kr/(?!search|account|login|store)[^?#.]+$',r'^/ko-kr/.*-[A-Z0-9]{9,}\.html$',1000,1.1),
 'balenciaga':('www.balenciaga.com',['/ko-kr/'],r'^/ko-kr/(?!search|account|login|store)[^?#.]+$',r'^/ko-kr/.*-[A-Z0-9]{9,}\.html$',1000,1.1),
 'alexander-mcqueen':('www.alexandermcqueen.com',['/ko-kr/'],r'^/ko-kr/ca/[^?#.]+$|^/ko-kr/(?!pr/|account|login|store)[^?#.]+$',r'^/ko-kr/pr/',600,1.1),
-'breitling':('www.breitling.com','map',None,r'/kr-ko/watches/[^/]+/[^/]+/[A-Z0-9]{8,}/$',420,1.2),
+'breitling':('www.breitling.com','map',None,r'/kr-ko/watches/[^/]+/[^/]+/[A-Z0-9]{8,}/$',600,1.2),
 'hublot':('www.hublot.com','map',None,r'/ko-int/watches/[^/]+/[^/]+$',330,1.2),
-'breguet':('www.breguet.com','map',None,r'/ko/워치/[^/]+/[^/]*\d[^/]*(/[^/]+)?$',330,1.2),
+'breguet':('www.breguet.com','map',None,r'/ko/워치/[^/]+/[^/]*\d[^/]*(/[^/]+)?$',400,1.2),
 'givenchy':('www.givenchy.com',['/us/en-US/homepage','/us/en-US/women/bags/','/us/en-US/men/','/us/en-US/women/'],r'^/us/en-US/(?!.*(store|account|cart|corporate))[^?#.]+$',r'^/us/en-US/.*/[A-Z0-9]{8,}-[A-Z0-9]+\.html$',600,1.2)}
 KID=re.compile(r'(?i)children|/baby|kids|키즈|아동|유아|sale/|gift-?card|/services/|스트랩-|strap')
 def txt(t):

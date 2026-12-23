@@ -90,6 +90,23 @@ for i in 1 2 3; do cp tools/data/collect/words$i.tsv .work/dic/out$i.tsv; done
 
 셀린느, 생 로랑, 디올, 구찌, 불가리, 돌체앤가바나 일본은 403으로 막아 나라별 정가를 모으지 않았습니다.
 
+## 0.12.0에서 더한 것 (`famous/`)
+
+순서는 0.9.3과 같습니다: 읽기 → 바꾸기 → 원본과 대조 → 사진 재기 → 고르기 → 만들기. 만든 뒤에는 `info.mjs build`와 `sizes.mjs build`도 돌립니다.
+
+| 파일 | 하는 일 |
+|---|---|
+| `famous/shopkr.py`, `shopkr_get.py` | 우리가 다루는 브랜드의 공식 온라인 스토어 가운데 한국 원화 가격을 보여 주는 곳을 찾고, 그 상품 목록을 받습니다(30곳) |
+| `famous/shopkr_conv.py`(+`final_part.py`, `lat.py`, `sk_words.tsv`) | 그 목록 → `sk.products.jsonl`, `zzssk.patches.jsonl`. 할인 중이면 할인 전 가격, 할인가만 보이면 가격을 넣지 않습니다. 한 스토어 상품의 62%, 브랜드마다 정한 수를 넘기지 않습니다 |
+| `famous/kr_new.py` → `kr_more.py` | 끌로에, 알라이아, 막스마라, 아크네 스튜디오, 스텔라 매카트니, 골든구스, 바카라, 랑에 운트 죄네, 로저드뷔의 한국 사이트와 로에베 → `kr_conv.py`가 함께 `ko`로 만듭니다 |
+| `famous/skfix.py`, `sk_kinds.json` | 만들기 검사가 "이름과 종류가 다르다"고 한 것을 고친 기록 |
+| `famous/verify_ko.py`, `verify_sk.py` | 바꾸기와 따로, 가격·소재 비율·치수·재고·시즌이 읽어 둔 원본에 정말 있는지 전부 대조합니다. 0건이어야 넣습니다 |
+| `famous/again.sh` | 바꾸기 셋과 검사를 한 번에 |
+
+- 바꾸는 도구는 `.work/cur_base.jsonl`(이번에 더하는 것을 뺀 목록)과 비교합니다. 자기가 넣은 것과 비교하면 가격 수정이 사라집니다.
+- 이름 속 외국어는 `sk_words.tsv`(사람이 적은 것)를 먼저 보고, 없으면 `words*.tsv`를 봅니다.
+- 로에베는 이름과 소재만 있습니다. 가격은 페이지에 없고 사진 서버는 403으로 거부합니다. 우회하지 않습니다.
+
 ## 0.9.3에서 더한 것 (`famous/`, `shops/`, `big4/`)
 
 유명한 하우스를 하우스의 한국 공식 사이트에서 직접 읽습니다. 순서는 읽기 → 바꾸기 → 사진 재기(`imgs3.py`) → 고르기(`pick5.py`) → 만들기입니다.

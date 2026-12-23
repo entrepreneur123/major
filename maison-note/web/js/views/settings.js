@@ -6,7 +6,7 @@ import { icon } from '../icons.js';
 import { badNick } from '../rules.js';
 import { LANG, NAMES } from '../i18n.js';
 
-export const VERSION = '0.11.0';
+export const VERSION = '0.12.0';
 
 function nickSheet(done) {
   const cur = store.nick();

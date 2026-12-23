@@ -4,9 +4,9 @@ F='tools/photos/official.json';O=json.load(open(F));C=json.load(open('.work/cand
 for i,x in json.load(open('.work/cand_off.json')).items():
     if i in C:C[i]['im']+=x['im']
     else:C[i]={'im':x['im'],'old':1}
-for f in('.work/cand_ic.json','.work/nh/cand.json','.work/nh/cand_looks.json','.work/nh/cand_tw.json','.work/oh/cand.json','.work/ow/cand.json','.work/ox/cand.json','.work/oy/cand.json','.work/lux/cand_chanel.json','.work/lux/cand_chrome.json','.work/lux/cand_kr.json','.work/patek/cand.json','.work/probe/cand_pics.json','.work/lux/cand_big.json'):
+for f in('.work/cand_ic.json','.work/nh/cand.json','.work/nh/cand_looks.json','.work/nh/cand_tw.json','.work/oh/cand.json','.work/ow/cand.json','.work/ox/cand.json','.work/oy/cand.json','.work/lux/cand_chanel.json','.work/lux/cand_chrome.json','.work/lux/cand_kr.json','.work/lux/cand_sk.json','.work/patek/cand.json','.work/probe/cand_pics.json','.work/lux/cand_big.json'):
     if os.path.exists(f):C.update(json.load(open(f)))
-OHC=set(json.load(open('.work/oh/cand.json')))|set(json.load(open('.work/ow/cand.json')))|set(json.load(open('.work/ox/cand.json')))|set(json.load(open('.work/oy/cand.json')));NHC=set(json.load(open('.work/nh/cand.json')))|set(json.load(open('.work/cand_ic.json')))|OHC|set(json.load(open('.work/lux/cand_chanel.json')))|set(json.load(open('.work/lux/cand_chrome.json')))|set(json.load(open('.work/lux/cand_kr.json')))
+OHC=set(json.load(open('.work/oh/cand.json')))|set(json.load(open('.work/ow/cand.json')))|set(json.load(open('.work/ox/cand.json')))|set(json.load(open('.work/oy/cand.json')));NHC=set(json.load(open('.work/nh/cand.json')))|set(json.load(open('.work/cand_ic.json')))|OHC|set(json.load(open('.work/lux/cand_chanel.json')))|set(json.load(open('.work/lux/cand_chrome.json')))|set(json.load(open('.work/lux/cand_kr.json')))|set(json.load(open('.work/lux/cand_sk.json')))
 R={}
 for f in sorted(glob.glob('.work/i3/*.json'),key=os.path.getmtime):
     for u,v in json.load(open(f)).items():
