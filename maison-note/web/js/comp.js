@@ -7,6 +7,7 @@ import { TAX, OFFICIAL, OFF_MORE, FREE, SIB, ownPhoto, hasPhoto, showsPhoto } fr
 import { PHOTOS, LOGOS, MORE } from './media.js';
 import { FACES } from './faces.js';
 import { OFF, offOne, offSrc } from './official.js';
+import { LANG, inLang } from './i18n.js';
 
 const COLOR = new Map(TAX.color.map((c) => [c.id, c.hex]));
 
@@ -39,7 +40,9 @@ const isCut = (id) => (PHOTOS[id]?.ch || '').includes('배경 제거'); // these
 export const officialShots = (p) => { const l = OFF[p.id] ? [offOne(OFF[p.id]), ...(OFF_MORE[p.id] || []).map(offOne)] : []; return OFFICIAL ? l : l.filter((x) => x.free); }; // freely licensed ones are no brand's
 /** The brand's logo on the picture ground: stands where there is no picture (yet). */
 const tileOf = (b, t) => `<span class="ptile">${bMark(b, t === 'thumb' ? 'thumb' : t === 'hero' ? 'hero' : 'tile')}</span>`;
-const offPic = (o, p, t, cls, { alt, lazy = true }) => `<span class="pl pl-${t} off ${o.f ? 'fit' : ''} ${o.f === 1 ? 'mel' : ''} ${cls}"${o.f && o.f !== 1 ? ` style="background:#${o.f}"` : ''}>${tileOf(BRAND.get(p.b), t)}<img src="${esc(offSrc(o.u, t === 'hero' ? 1100 : t === 'thumb' ? 240 : 540))}" alt="${esc(alt)}" width="300" height="360" referrerpolicy="no-referrer" ${lazy ? 'loading="lazy"' : 'fetchpriority="high"'} decoding="async" data-off></span>`;
+/** Our own licensed photo stands first only where the house shows none; it steps in when the house's picture does not load. */
+const ownFirst = (p) => { if (!ownPhoto(p)) return false; const o = officialShots(p)[0]; return !o || o.free || (!o.f && isCut(p.id)); }; // (or shows it on a busy ground, and ours is a clean cut-out)
+const offPic = (o, p, t, cls, { alt, lazy = true }) => `<span class="pl pl-${t} off ${o.f ? 'fit' : ''} ${o.f === 1 ? 'mel' : ''} ${cls}"${o.f && o.f !== 1 ? ` style="background:#${o.f}"` : ''}>${tileOf(BRAND.get(p.b), t)}<img src="${esc(offSrc(o.u, t === 'hero' ? 1100 : t === 'thumb' ? 240 : 540))}" alt="${esc(alt)}" width="300" height="360" referrerpolicy="no-referrer" ${lazy ? 'loading="lazy"' : 'fetchpriority="high"'} decoding="async" data-off${ownPhoto(p) ? ` data-own="${p.id}"` : ''}></span>`;
 /** What the picture of the same model shows otherwise than the item: "다른 소재", "다른 크기". */
 const sibWord = (p) => ({ m: '다른 소재', c: '다른 색', s: '다른 크기', v: '다른 버전' }[SIB[p.id][1]] || '다른 소재·크기');
 /**
@@ -49,7 +52,7 @@ const sibWord = (p) => ({ m: '다른 소재', c: '다른 색', s: '다른 크기
  */
 export function pImg(p, cls = '', { sizes = '(min-width: 560px) 260px, 46vw', hero = false, tile = '' } = {}) {
   const t = tile || (hero ? 'hero' : /^\d\dpx$/.test(sizes) ? 'thumb' : 'card');
-  if (!ownPhoto(p)) {
+  if (!ownFirst(p)) {
     const o = officialShots(p)[0];
     if (o) return offPic(o, p, t, cls, { alt: altOf(p), lazy: !hero });
     const q = SIB[p.id] && PROD.get(SIB[p.id][0]);
@@ -71,14 +74,19 @@ export function watchPictures(root = document) {
   }, true);
   root.addEventListener('error', (e) => {
     if (e.target.dataset?.off === undefined) return;
-    const box = e.target.parentElement; box.setAttribute('role', 'img'); box.setAttribute('aria-label', e.target.alt); e.target.remove();
+    const m = e.target; const box = m.parentElement;
+    if (m.dataset.own && !(box.closest('.many') && box.previousElementSibling) && !box.closest('.gthumbs [data-gi]:not([data-gi="0"])')) { // our own photo instead (once in a gallery)
+      const id = m.dataset.own; m.removeAttribute('data-off'); m.removeAttribute('data-own'); box.classList.remove('off', 'fit', 'mel'); box.classList.add(isCut(id) ? 'cut' : 'full'); box.removeAttribute('style'); box.querySelector('.ptile')?.remove();
+      m.src = `img/p/${id}${box.classList.contains('pl-hero') ? '' : '@s'}.webp`; return;
+    }
+    box.setAttribute('role', 'img'); box.setAttribute('aria-label', e.target.alt); e.target.remove();
   }, true);
 }
 /** Head picture of a theme or guide page: three items side by side. */
 export const cover = (list) => (list.length > 2 ? `<div class="cover"><div class="covp">${list.slice(0, 3).map((p) => pImg(p, '', { sizes: '33vw' })).join('')}</div></div>` : '');
 /** Up to n items for a row of pictures: those that sit cleanly on the ground first, then other pictures, then the rest. */
 export function heroPicks(items, n = 3) {
-  const cut = (p) => isCut(p.id) || (!ownPhoto(p) && officialShots(p)[0]?.f);
+  const cut = (p) => (ownFirst(p) ? isCut(p.id) : officialShots(p)[0]?.f);
   const has = items.filter(hasPhoto);
   return [...has.filter(cut), ...has.filter((p) => !cut(p)), ...items.filter((p) => !hasPhoto(p))].slice(0, n);
 }
@@ -112,9 +120,9 @@ export const logoTile = (b, cls = '') => `<span class="pl pl-thumb ${cls}" aria-
  * Top of the product page: our own licensed photos and the brand's, as a swipeable row with small pictures that name
  * the angle or colour. over: trusted markup laid over the picture (the way to the brand's page).
  */
-export const allShots = (p) => [...shots(p), ...officialShots(p)];
+export const allShots = (p) => (ownFirst(p) ? [...shots(p), ...officialShots(p)] : [...officialShots(p), ...shots(p)]);
 export function gallery(p, over = '') {
-  const list = allShots(p);
+  const list = allShots(p).map((c) => (LANG !== 'ko' && c.v && /[가-힣]/.test(inLang(c.v)) ? { ...c, v: '' } : c)); // a colour name of the Korean site without a translation: "photo 3"
   if (list.length < 2) return `<div class="pdp-stage${list.length || SIB[p.id] ? '' : ' none'}${list.length && p.c === 'car' ? ' wide' : ''}">${pImg(p, '', { hero: true })}${over}</div>`;
   const alt = (c, i) => `${altOf(p)} ${i + 1}/${list.length}${c.v ? `, ${c.v}` : ''}`;
   const pic = (c, i, t) => (c.u && !c.k ? offPic(c, p, t, '', { alt: t === 'hero' ? alt(c, i) : '', lazy: i > 0 || t !== 'hero' })

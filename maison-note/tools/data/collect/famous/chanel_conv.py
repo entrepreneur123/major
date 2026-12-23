@@ -1,4 +1,4 @@
-# Chanel's Korean site (chanel.jsonl: product pages, chl.jsonl: list pages) -> tools/data/catalog/lx.products.jsonl, zzlx.patches.jsonl, .work/lux/cand_chanel.json
+# Chanel's Korean site (chanel.jsonl: product pages, chl.jsonl: list pages) -> tools/data/catalog/lx.products.jsonl, zzslx.patches.jsonl, .work/lux/cand_chanel.json
 import json,re,collections,sys,glob,unicodedata
 D='.work/lux/';OUT='tools/data/catalog/';AT='2026.12.23 확인'
 CM=[('핑크 골드','rosegold'),('로즈 골드','rosegold'),('골드','gold'),('golden','gold'),('실버','silver'),('silver','silver'),('크리스탈','clear'),('투명','clear'),('펄리 화이트','white'),('pearly white','white'),('마더 오브 펄','white'),('에크루','white'),('ecru','white'),('화이트','white'),('white','white'),('아이보리','white'),('크림','white'),('네이비','navy'),('다크 블루','navy'),('dark blue','navy'),('라이트 블루','sky'),('스카이','sky'),('터콰이즈','sky'),('터키쉬','sky'),('블루','blue'),('blue','blue'),('버건디','burgundy'),('burgundy','burgundy'),('다크 레드','burgundy'),('레드','red'),('red','red'),('코랄','orange'),('오렌지','orange'),('orange','orange'),('푸시아','pink'),('핑크','pink'),('pink','pink'),('퍼플','purple'),('라일락','purple'),('모브','purple'),('purple','purple'),('카키','khaki'),('올리브','khaki'),('olive','khaki'),('그린','green'),('green','green'),('토터스','brown'),('tortoise','brown'),('브라운','brown'),('brown','brown'),('캐러멜','brown'),('카멜','beige'),('camel','beige'),('베이지','beige'),('beige','beige'),('누드','beige'),('옐로','yellow'),('yellow','yellow'),('그레이','grey'),('gray','grey'),('grey','grey'),('차콜','grey'),('블랙','black'),('black','black'),('멀티','multi'),('multi','multi')]
@@ -219,7 +219,7 @@ print(len(R2),'new items',sum(1 for x in R2 if not x.get('np')),'with price',len
 if not DRY:
     # cur.jsonl already carries what an earlier run changed: that stays, or it would be lost
     OP={}
-    for l in (open(OUT+'zzlx.patches.jsonl') if glob.glob(OUT+'zzlx.patches.jsonl') else []):
+    for l in (open(OUT+'zzslx.patches.jsonl') if glob.glob(OUT+'zzslx.patches.jsonl') else []):
         if l.strip():z=json.loads(l);OP[z['id']]=z['patch']
     NP={x['id']:x['patch'] for x in PA};PA=[{'id':i,'patch':{**OP.get(i,{}),**NP.get(i,{})}} for i in sorted(set(OP)|set(NP)) if i not in ids]
     print(len(PA),'patches in all')
@@ -232,7 +232,7 @@ if not DRY:
         for x,m in zip(l,M):
             own=[z for z in m if sum(z in o for o in M)==1 and z not in x['k']];w=own[0] if own else x['n'].split(' ')[-1]
             if w not in x['k']:x['k']=(x['k'][:-1]+f', {w})' if x['k'].endswith(')') else x['k']+f' ({w})')[:60]
-    open(OUT+'lx.products.jsonl','w').write('\n'.join(json.dumps(x,ensure_ascii=False) for x in R2)+'\n');open(OUT+'zzlx.patches.jsonl','w').write('\n'.join(json.dumps(x,ensure_ascii=False) for x in PA)+'\n')
+    open(OUT+'lx.products.jsonl','w').write('\n'.join(json.dumps(x,ensure_ascii=False) for x in R2)+'\n');open(OUT+'zzslx.patches.jsonl','w').write('\n'.join(json.dumps(x,ensure_ascii=False) for x in PA)+'\n')
     json.dump(CAND,open(D+'cand_chanel.json','w'),ensure_ascii=False)
 else:
     for x in R2[::int(sys.argv[-1])]:print(json.dumps(x,ensure_ascii=False)[:600])

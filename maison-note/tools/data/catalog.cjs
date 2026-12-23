@@ -168,6 +168,14 @@ async function main() {
   for (const id of Object.keys(below)) brands.delete(id);
   const away = new Set(); for (const p of [...products.values()]) if (below[p.b] !== undefined || level.items[p.id]) { away.add(p.id); products.delete(p.id); }
   const strip = (o) => Object.fromEntries(Object.entries(o).filter(([k]) => !k.startsWith('_') && k !== 'webSrc')); // webSrc: where an address was confirmed, for our records only
+  // "다이아몬드 1565개" → "1,565개", as every other count in the app
+  for (const p of products.values()) for (const [k, v] of Object.entries(p.spec || {})) if (/\d{4,}개/.test(v)) p.spec[k] = v.replace(/(^|[^\d.,A-Za-z/-])(\d{4,})개/g, (_, a, n) => `${a}${Number(n).toLocaleString('en-US')}개`);
+  // One name for one fact, whoever gathered it.
+  const SAME = { 스톤: '보석', 중량: '무게', 파워리저브: '파워 리저브', 제조국: '제조', 원산지: '제조', '만든 곳': '제조', 겉감: '소재', 재질: '소재', 품번: '레퍼런스' };
+  for (const p of products.values()) {
+    if (!p.spec || !Object.keys(p.spec).some((k) => SAME[k] && !p.spec[SAME[k]])) continue;
+    p.spec = Object.fromEntries(Object.entries(p.spec).map(([k, v]) => [SAME[k] && !p.spec[SAME[k]] ? SAME[k] : k, v]));
+  }
   for (const p of products.values()) if (!only || p._g === only || p._patched === only) checkProduct(strip(p), p._at, p._g === 'base');
   for (const b of brands.values()) if ((!only && cmd !== 'build') || b._g === only || (cmd === 'build' && b._g !== 'base')) if (b._g !== 'base' || !only) checkBrand(strip(b), b._at);
 

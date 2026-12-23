@@ -3,6 +3,9 @@ import json,re,os,threading,time,io,urllib.request,collections,sys,queue,multipr
 from urllib.parse import urlparse,quote
 UA={'User-Agent':'catalog-facts-check/1.0','Accept':'image/webp,image/*;q=0.8','Referer':'https://preview.example/'}
 LIM=float(sys.argv[1]);NP=4
+def slim(u): # as tools/photos/slim.cjs, for the heavy ones
+    u=re.sub(r'^(https://www\.vancleefarpels\.com/content/dam/rcq/[^?]+\.(png|jpe?g))$',r'\1.transform.vca-w{w}-1x.\2',u);u=re.sub(r'^(https://[a-z-]+\.dam\.kering\.com/asset/[^/]+/)(eCom|Original-Ecom|Large)/',r'\1Medium/',u);u=re.sub(r'\?sw=\d+&sh=\d+&sm=fit',r'?sw=350&sh=350&sm=fit',u);u=re.sub(r'imwidth=\d+','imwidth=300',u)
+    return re.sub(r'/c_limit,w_\d+/','/c_limit,w_300/',u) if 'media.rolex' in u or 'media.tudor' in u else u
 def proc(k,by):
     import numpy as np,mediapipe as mp
     from PIL import Image
@@ -30,7 +33,7 @@ def proc(k,by):
         for u in l:
             if time.time()-T0>LIM:break
             try:
-                v=quote(u.replace('{w}','240'),safe=":/?&=%,;+@!$'()*~#")
+                v=quote(slim(u).replace('vca-w{w}','vca-w350').replace('{w}','240'),safe=":/?&=%,;+@!$'()*~#")
                 with urllib.request.urlopen(urllib.request.Request(v,headers=UA),timeout=20) as f:b=f.read(6_000_000);ty=f.headers.get('Content-Type','')
                 q.put((u,b,ty));bad=0
             except Exception as e:
@@ -41,7 +44,7 @@ def proc(k,by):
         with L:live[0]-=1
     th=[]
     for h,l in by.items():
-        n=10 if h=='cdn.shopify.com' else 1
+        n=10 if h=='cdn.shopify.com' else 3 if re.search('vancleef|cartier|prada|miumiu|givenchy|kering',h) else 1 # small sizes, as a browser would ask for a page of them
         th+=[threading.Thread(target=get,args=(h,l[a::n]),daemon=True) for a in range(n)]
     live[0]=len(th);[t.start() for t in th];last=time.time()
     while live[0]>0 or not q.empty():

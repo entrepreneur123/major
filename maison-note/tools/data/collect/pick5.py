@@ -11,6 +11,8 @@ R={}
 for f in sorted(glob.glob('.work/i3/*.json'),key=os.path.getmtime):
     for u,v in json.load(open(f)).items():
         if 'err' not in v or u not in R:R[u]=v
+for u,v in R.items(): # these are shown in a smaller size (tools/photos/slim.cjs)
+    if 'kb' in v and re.search(r'ctfassets\.net|\.dam\.kering|panerai\.com/content/dam/rcq|vancleefarpels|chanel\.com/images',u):v['kb']=min(v['kb'],100)
 SK={}
 for f in glob.glob('.work/i4/*.json'):SK.update(json.load(open(f)))
 CAT={}
@@ -72,6 +74,37 @@ for i,s in json.load(open('.work/pic_item.json')).items():
     if i in O:
         O[i]=[r for r in O[i] if s!='*' and not re.search(s,r[0])]
         if not O[i]:O.pop(i)
+# a picture that stands on four items or more (a box, a sample of the metal, a table laid with the whole set) is not a picture of the item; nor are packing and the house's own banner
+SRC={json.loads(l)['id']:json.loads(l) for l in open('.work/cur.jsonl')};KER=re.compile(r'\.dam\.kering\.com/asset/[^/]+/[^/]+/([A-Z0-9]{6})[A-Z0-9]*_')
+for i,v in list(O.items()): # addresses cut at the first quotation mark; the file of a Kering house carries the number of the item: it must be ours
+    for r in v:r[0]=re.split(r'["<>]',r[0])[0]
+    p=SRC.get(i)
+    if p and p['b'] in('balenciaga','bottega-veneta','alexander-mcqueen'):
+        t=(p.get('src') or '').upper()+' '+p['n'].upper()+' '+json.dumps(p.get('spec') or {}).upper();q=[r for r in v if not KER.search(r[0]) or KER.search(r[0])[1] in t]
+        if len(q)<len(v) and re.search(r'[A-Z0-9]{9,}\.HTML',t):why['another number on the picture']+=len(v)-len(q);O[i]=q
+        if not O[i]:O.pop(i)
+for i,v in O.items(): # Chanel: on these sheets the item stands very small; they come last
+    if i in CAT and CAT[i][1]=='chanel' and len(v)>1:v.sort(key=lambda r:(R.get(r[0]) or {}).get('w')==3000 and (R.get(r[0]) or {}).get('h')==4000)
+for i,v in O.items(): # glasses: the whole pair before a hinge from close by
+    if 'glasses' in i and len(v)>1 and (R.get(v[0][0]) or {}).get('ink',0)>.22:
+        q=[r for r in v if len(r)<3 and .04<=(R.get(r[0]) or {}).get('ink',0)<=.2]
+        if q:v.remove(q[0]);v.insert(0,q[0])
+LIVE={json.loads(l)['id'] for l in open('.work/cur.jsonl')}|{json.loads(l)['id'] for q in('kb','ko','lx','pk') for l in open(f'tools/data/catalog/{q}.products.jsonl')}
+bare=lambda u:u if '/_next/' in u else re.sub(r'\?.*$','',u);ON=collections.defaultdict(set)
+for i,v in O.items():
+    if i in LIVE:
+        for r in v:ON[bare(r[0])].add(i)
+BOX=re.compile(r'(?i)packaging|/open-graph/van|material_component|ring_?box|/moon_blank|/pan-assets/')
+for i,v in list(O.items()):
+    q=[];us=set()
+    for r in v:
+        k=bare(r[0])
+        if k in us:why['twice on one item']+=1;continue
+        us.add(k)
+        if len(ON[k])>3 or BOX.search(k):why['not the item itself']+=1;continue
+        q.append(r)
+    if q:O[i]=q
+    else:O.pop(i);why['no picture left']+=1
 # the best picture of someone wearing each item: a whole figure for clothes, a clear one for the rest, on a calm ground
 LK={}
 for i,v in O.items():
