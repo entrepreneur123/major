@@ -3,6 +3,7 @@
 #
 #   tools/build_android.sh            # full build + verification
 #   SKIP_LINT=1 tools/build_android.sh
+#   EDITION=licensed tools/build_android.sh   # only pictures anybody may use, no sample ads (tools/public.mjs); own app id, dist/licensed/
 #   GRADLE_ARGS=--max-workers=1 tools/build_android.sh   # first build where Maven Central answers 429: one download at a time
 #
 # maison-note/web/ is the single source of truth: Gradle's :app:syncWebAssets task mirrors it into the APK's
@@ -18,6 +19,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ANDROID_DIR="$ROOT/android"
 WEB_DIR="$ROOT/web"
 DIST="$ROOT/dist"
+[[ "${EDITION:-}" == licensed ]] && DIST="$ROOT/dist/licensed"
 
 die() { echo "build_android: ERROR: $*" >&2; exit 1; }
 step() { echo; echo "==> $*"; }
@@ -32,6 +34,14 @@ fi
 BUILD_TOOLS="$(ls -d "$ANDROID_HOME"/build-tools/*/ 2>/dev/null | sort -V | tail -1)"
 [[ -n "$BUILD_TOOLS" ]] || die "No build-tools in $ANDROID_HOME (sdkmanager \"build-tools;37.0.0\")."
 BUILD_TOOLS="${BUILD_TOOLS%/}"
+
+# --- Edition -----------------------------------------------------------------------------------
+EDITION_ARGS=()
+if [[ "${EDITION:-}" == licensed ]]; then
+  COPY="$(mktemp -d)"; trap 'rm -rf "$COPY"' EXIT
+  node "$ROOT/tools/public.mjs" "$COPY" || die "the licensed copy of web/ could not be made"
+  WEB_DIR="$COPY/web"; EDITION_ARGS=(-Pmaison.edition=licensed "-Pmaison.webDir=$WEB_DIR")
+fi
 
 # --- Web app -----------------------------------------------------------------------------------
 [[ -f "$WEB_DIR/index.html" ]] || die "$WEB_DIR/index.html not found: the web app must exist before packaging."
@@ -49,7 +59,7 @@ TASKS=(clean :app:assembleDebug :app:assembleRelease :app:bundleRelease)
 [[ "${SKIP_LINT:-0}" == "1" ]] || TASKS+=(:app:lintRelease)
 
 step "Gradle: ${TASKS[*]}"
-( cd "$ANDROID_DIR" && ./gradlew --no-daemon --stacktrace ${GRADLE_ARGS:-} "${TASKS[@]}" )
+( cd "$ANDROID_DIR" && ./gradlew --no-daemon --stacktrace ${GRADLE_ARGS:-} ${EDITION_ARGS[@]+"${EDITION_ARGS[@]}"} "${TASKS[@]}" )
 
 # --- Collect outputs ---------------------------------------------------------------------------
 OUT="$ANDROID_DIR/app/build/outputs"
@@ -87,7 +97,7 @@ BADGING="$("$BUILD_TOOLS/aapt2" dump badging "$DIST/MaisonNote-release.apk")"
 echo "$BADGING" | grep -E "^(package:|minSdkVersion|sdkVersion|targetSdkVersion|uses-permission|application-label:)"
 PERMS="$(echo "$BADGING" | grep -E "^uses-permission:" | sed -E "s/.*name='([^']+)'.*/\1/" | sort -u)"
 # The compat lib adds a signature-protected, app-private receiver permission; VIBRATE and INTERNET (pictures only) are the real asks.
-UNEXPECTED="$(echo "$PERMS" | grep -vE '^(android\.permission\.VIBRATE|android\.permission\.INTERNET|com\.maisonnote\.app\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION)$' || true)"
+UNEXPECTED="$(echo "$PERMS" | grep -vE '^(android\.permission\.VIBRATE|android\.permission\.INTERNET|com\.maisonnote\.app(\.licensed)?\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION)$' || true)"
 [[ -z "$UNEXPECTED" ]] || die "unexpected permissions in release APK: $UNEXPECTED"
 
 step "Verify: bundled web app"

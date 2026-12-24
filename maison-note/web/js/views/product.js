@@ -3,7 +3,7 @@
 import { TAX, CHECKED, VOICES, hasPhoto } from '../data.js';
 import { PROD, BRAND, BY_ID, CAT, SUB, label, eraOf, itemsOf, valsOf, optLabel, gradeOf, availOf, endWord, yearsOf, offerOf } from '../engine.js';
 import { TREND } from '../editorial.js';
-import { topbar, wishBtn, searchBtn, photoNote, creditList, allShots, abroad, money, nearly, gallery, mountGallery, rail, secHead, priceText, footer, oldPrice, fold, materialName } from '../comp.js';
+import { topbar, wishBtn, searchBtn, photoNote, creditList, allShots, abroad, money, nearly, gallery, mountGallery, rail, secHead, priceText, tillWord, footer, oldPrice, fold, materialName } from '../comp.js';
 import { gradePanel, priceShort } from '../grade.js';
 import { similar, cheaper } from '../similar.js';
 import { itemLinks, isOfficial, unread, noLink, AFF_TEXT } from '../links.js';
@@ -101,7 +101,7 @@ const SAY = {
 /** The sale price, its list price struck above it, and the day and money it was read in. */
 function salePrice(o) {
   const f = (n, w) => (o.cur === 'KRW' ? won(n) : nearly(w));
-  return `<div class="pdp-price sale"><s><span class="sr-only">정가</span> ${f(o.was, o.wasWon)}</s><span class="v"><em class="offp">${o.off}%</em> ${f(o.now, o.won)}</span><span class="lbl">${o.cur === 'KRW' ? '' : `해외 세일가 ${money(o.now, o.cur)} · `}${o.at.replace(/-/g, '.')} 확인</span>${o.part ? '<span class="lbl">일부 색상이나 사이즈만 이 가격이에요.</span>' : ''}</div>`;
+  return `<div class="pdp-price sale"><s><span class="sr-only">정가</span> ${f(o.was, o.wasWon)}</s><span class="v"><em class="offp">${o.off}%</em> ${f(o.now, o.won)}</span><span class="lbl">${o.cur === 'KRW' ? '' : `해외 세일가 ${money(o.now, o.cur)} · `}${o.at.replace(/-/g, '.')} 확인</span>${o.end ? `<span class="lbl till">${tillWord(o)}</span>` : ''}${o.part ? '<span class="lbl">일부 색상이나 사이즈만 이 가격이에요.</span>' : ''}</div>`;
 }
 /** The sizes that were left at the sale price. */
 const saleSizes = (z) => `<p class="cols-h">사이즈<b>세일가로 ${z.length}개 남음</b></p><ul class="szs">${z.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
@@ -133,7 +133,7 @@ export default function product(ctx) {
   const ed = p.ed; const type = SUB.get(p.s)?.label || CAT.get(p.c).label;
   const told = p.fp || p.np ? stepsOf(p.id)[0] : null; // the press named a Korean list price; the house's own site did not show us one
   const toldNote = told ? [`언론이 보도한 한국 정가는 ${won(told.to)}이에요(${told.at}).`] : [];
-  const saleNote = offer ? `${[`세일가는 ${offer.at.replace(/-/g, '.')}에 브랜드 공식 온라인몰에서 확인했어요.`, '세일은 예고 없이 끝나거나 품절될 수 있어요.', ...(offer.cur === 'KRW' && /ko-kr|\/kr\/|\.kr\b|kr\./.test(offer.u || p.src || '') ? [] : ['한국으로 보내는지, 세금과 배송비가 얼마인지는 판매처에서 확인해 주세요.'])].map((x) => `<span>${x}</span>`).join(' ')} ` : '';
+  const saleNote = offer ? `${[`세일가는 ${offer.at.replace(/-/g, '.')}에 브랜드 공식 온라인몰에서 확인했어요.`, offer.end ? '종료일은 판매처가 밝힌 날짜예요. 그 전에 품절될 수 있어요.' : '세일은 예고 없이 끝나거나 품절될 수 있어요.', ...(offer.cur === 'KRW' && /ko-kr|\/kr\/|\.kr\b|kr\./.test(offer.u || p.src || '') ? [] : ['한국으로 보내는지, 세금과 배송비가 얼마인지는 판매처에서 확인해 주세요.'])].map((x) => `<span>${x}</span>`).join(' ')} ` : '';
   const priceNote = p.pAt ? [ // one element a sentence, so that each can be translated by itself
     `${esc(p.pSrc || '')}${/[가-힣]$/.test(p.pSrc || '') && (p.pSrc.charCodeAt(p.pSrc.length - 1) - 44032) % 28 === 0 ? '예요' : '이에요'}.`, found ? '검색 결과에 실린 값이라 지금 가격과 다를 수 있어요.' : `${esc(p.pAt)}했어요.`,
     ...(p.fp ? [told ? '한국 공식 사이트에서는 정가를 확인하지 못해 해외에서 확인한 정가를 적었어요.' : /공식/.test(p.pSrc || '') ? '한국 정가를 찾지 못해 브랜드의 해외 공식 사이트 가격을 적었어요.' : '한국 정가를 찾지 못해 해외에서 확인한 정가를 적었어요.', '원화는 그날 환율로 바꾼 값이고 세금과 배송비는 빠져 있어요.', '한국 매장 가격은 달라요.', ...toldNote] : []),

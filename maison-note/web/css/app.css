@@ -215,6 +215,8 @@ html.locked .totop { visibility: hidden; }
 .price s, .pr s, .pv s, .pdp-price s { display: block; font-size: 12px; font-weight: 400; color: var(--ink-3); text-decoration-thickness: 1px; }
 .nowp { white-space: nowrap; }
 .offp { font-style: normal; font-weight: 600; color: var(--sale); }
+.price .till { display: block; font-size: 12px; color: var(--ink-2); }
+.pdp-price .till { color: var(--ink); }
 .dots { display: flex; align-items: center; gap: 4px; margin-top: 6px; min-height: 10px; font-size: 11.5px; line-height: 1; color: var(--ink-3); }
 .dots .cd { width: 10px; height: 10px; }
 .wb { position: absolute; inset: 0 0 auto; aspect-ratio: 5 / 6; z-index: 2; pointer-events: none; }
@@ -242,6 +244,7 @@ html.locked .totop { visibility: hidden; }
 .grid + .tlist, .grow + .tlist { margin-top: 28px; }
 .xrow { position: relative; border-bottom: 1px solid var(--line); }
 .xrow > a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: center; min-height: 64px; padding: 12px 36px 12px 0; }
+.xrow .b { font-size: 12.5px; line-height: 1.4; color: var(--ink-3); }
 .xrow .n { font-size: 14.5px; line-height: 1.4; font-weight: 500; color: var(--ink); }
 .xrow .ty { margin-top: 2px; font-size: 12.5px; line-height: 1.45; color: var(--ink-3); }
 .xrow .price { font-size: 13.5px; text-align: right; max-width: 46vw; }

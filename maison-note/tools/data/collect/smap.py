@@ -1,4 +1,5 @@
 # product addresses from the sitemaps that the sites themselves name in robots.txt (few requests, one at a time per site)
+import sys;sys.path.append('tools/data/collect');import closed # houses that do not want robots are not asked
 import json,re,sys,time,gzip,html,urllib.request;sys.path.insert(0,'.work');import fetch,rob
 from urllib.parse import urlparse,unquote
 from concurrent.futures import ThreadPoolExecutor

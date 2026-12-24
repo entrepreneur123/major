@@ -23,14 +23,14 @@ export const FRESH = 7; // days a sale price stays in the app after we read it: 
 const midnight = (s) => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d); };
 export const daysAgo = (s, now = new Date()) => Math.round((Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - midnight(s)) / 864e5);
 export const isFresh = (s) => { const d = daysAgo(s); return d >= -1 && d <= FRESH; }; // -1: the day of the reader may still be the one before ours
-/** reduced.js -> the offers of the engine. A row: [price before, price now, sizes left, currency, day, page, only some options], trailing blanks cut. */
+/** reduced.js -> the offers of the engine. A row: [price before, price now, sizes left, currency, day, page, only some options, last day the shop names], trailing blanks cut. */
 function readOffers(RED) {
   const near = (n, cur) => (cur === 'KRW' ? n : Math.round(toWon(n, cur) / 1000) * 1000); // worked out by the day's rate, so no finer than the list prices are
   const m = new Map(); const ok = RED.at.map(isFresh);
-  for (const [id, [was, now, z, c, a, u, part]] of Object.entries(RED.rows)) {
-    const p = PROD.get(id); if (!p || p.end || !ok[a || 0]) continue;
+  for (const [id, [was, now, z, c, a, u, part, end]] of Object.entries(RED.rows)) {
+    const p = PROD.get(id); if (!p || p.end || !ok[a || 0] || (end && daysAgo(end) > 0)) continue;
     const cur = RED.cur[c || 0];
-    m.set(id, { was, now, cur, off: Math.floor((1 - now / was) * 100 + 0.2), won: near(now, cur), wasWon: near(was, cur), z: z ? z.split('|') : null, at: RED.at[a || 0], u: u || '', part: !!part });
+    m.set(id, { was, now, cur, off: Math.floor((1 - now / was) * 100 + 0.2), won: near(now, cur), wasWon: near(was, cur), z: z ? z.split('|') : null, at: RED.at[a || 0], u: u || '', part: !!part, end: end || '' });
   }
   return m;
 }

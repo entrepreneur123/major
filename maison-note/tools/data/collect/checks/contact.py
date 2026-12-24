@@ -1,3 +1,4 @@
+import sys;sys.path.append('tools/data/collect');import closed # houses that do not want robots are not asked
 import json,random,sys,io,urllib.request,urllib.parse,subprocess,re
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image,ImageDraw,ImageFont

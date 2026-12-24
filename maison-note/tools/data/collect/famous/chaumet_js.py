@@ -1,4 +1,5 @@
 # Chaumet's Korean product data (public product json of the shop): Korean name, won price, pictures; one at a time
+import sys;sys.path.append('tools/data/collect');import closed # houses that do not want robots are not asked
 import json,time,urllib.request,os
 L=sorted({l.strip().split('?')[0] for l in open('.work/lux/map/chaumet.txt') if '/ko-kr/products/' in l});F='.work/probe/chaumet_kr.jsonl'
 D={json.loads(l)['u'] for l in open(F)} if os.path.exists(F) else set();o=open(F,'a');bad=0

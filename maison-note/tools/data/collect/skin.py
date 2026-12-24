@@ -1,4 +1,5 @@
 # second look at the pictures with a person on them: is it a living person (skin) or a tailor's dummy, and is the figure whole (.work/i4/<k>.json: {address: [skin share of the person's box, face found]})
+import sys;sys.path.append('tools/data/collect');import closed # houses that do not want robots are not asked
 import json,re,os,threading,time,io,urllib.request,sys,queue,glob,multiprocessing as M_
 from urllib.parse import quote
 UA={'User-Agent':'catalog-facts-check/1.0','Accept':'image/webp,image/*;q=0.8','Referer':'https://preview.example/'};NP=4

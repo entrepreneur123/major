@@ -1,7 +1,7 @@
 // Information pages: about, price policy, index policy, review guide, photo/logo credits, open-source licenses.
 import { topbar, empty, shots, sa } from '../comp.js';
 import { esc } from '../ui.js';
-import { OFFICIAL, PRICE_NOTE, INDEX_NOTE, INDEX_HOW, PRODUCTS, BRANDS, TAX } from '../data.js';
+import { DEMO, OFFICIAL, PRICE_NOTE, INDEX_NOTE, INDEX_HOW, PRODUCTS, BRANDS, TAX } from '../data.js';
 import { TREND } from '../editorial.js';
 import { saleNotes } from '../sales.js';
 import { brandsOf } from '../engine.js';
@@ -91,11 +91,11 @@ const pages = () => made ||= ({
     <li>추천 목록, 인덱스, 테마, 급에는 광고를 섞지 않아요. 돈을 받고 순서를 바꾸지 않아요.</li>
     <li>배너는 화면 사이에 한 칸, 넓은 화면에서는 옆에 놓아요. 글과 버튼을 가리지 않아요.</li>
     <li>팝업은 하루에 한 번, 상품을 몇 개 둘러본 뒤 홈에서만 보여요. 닫기 버튼은 팝업과 함께 나오고 한 번 누르면 바로 닫혀요. 7일 동안 보지 않을 수도 있어요.</li>
-    <li>지금 버전은 광고를 위해 어떤 정보도 모으거나 보내지 않아요. 인터넷은 브랜드 공식 이미지를 불러올 때만 써요.</li></ul>
+    <li>${OFFICIAL ? '지금 버전은 광고를 위해 어떤 정보도 모으거나 보내지 않아요. 인터넷은 브랜드 공식 이미지를 불러올 때만 써요.' : '지금 버전은 광고를 위해 어떤 정보도 모으거나 보내지 않아요. 인터넷은 위키미디어 공용의 자유 이용 사진을 불러올 때만 써요.'}</li></ul>${DEMO ? `
     <h3>지금 보이는 광고</h3>
     <p>아직 실제 광고주는 없어요. '광고 예시'라고 적힌 칸은 자리를 보여 주기 위한 견본이에요.</p>
     ${adBanner('home', true)}
-    <p><button class="btn ghost block" data-pop>팝업 예시 보기</button></p>`],
+    <p><button class="btn ghost block" data-pop>팝업 예시 보기</button></p>` : ''}`],
   price: ['가격 표기 기준', `
     <p>${esc(PRICE_NOTE)}</p>
     <ul><li>국내 정가(원화)를 먼저 적어요. 찾지 못하면 브랜드 해외 공식 사이트의 정가를 확인한 날 환율로 바꿔 '약 327만원'처럼 적고, 그 나라 돈으로 된 원래 가격을 옆에 적어요. 세금과 배송비는 빠져 있어요.</li>

@@ -1,4 +1,5 @@
 # Chanel, official Korean site: product facts of the pages listed in its own sitemap (robots.txt allows them); one page at a time
+import sys;sys.path.append('tools/data/collect');import closed # houses that do not want robots are not asked
 import urllib.request,re,json,time,gzip,sys,html,os
 UA='catalog-facts-check/1.0';D='.work/lux/'
 U=[l.strip() for l in open(D+'ckr.urls') if re.search(r'/kr/[a-z-]+/p/',l) and not re.search('PODIUM|COMMERCIAL|/look-',l)]

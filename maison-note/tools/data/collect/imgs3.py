@@ -1,4 +1,5 @@
 # opens every candidate picture once in a small size; keeps its shape, its ground and whether a person is on it (.work/i3/<k>.json)
+import sys;sys.path.append('tools/data/collect');import closed # houses that do not want robots are not asked
 import json,re,os,threading,time,io,urllib.request,collections,sys,queue,multiprocessing as mp_
 from urllib.parse import urlparse,quote
 UA={'User-Agent':'catalog-facts-check/1.0','Accept':'image/webp,image/*;q=0.8','Referer':'https://preview.example/'}

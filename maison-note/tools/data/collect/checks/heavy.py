@@ -1,4 +1,5 @@
 # how heavy is a picture of each server, as the app asks for it (w=400)? 4 of each, the largest servers first
+import sys;sys.path.append('tools/data/collect');import closed # houses that do not want robots are not asked
 import json,re,collections,random,urllib.request,threading,time,sys
 random.seed(3);O=json.load(open('tools/photos/official.json'));H=collections.defaultdict(list)
 for l in O.values():

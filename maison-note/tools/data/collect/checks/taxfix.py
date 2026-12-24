@@ -1,4 +1,5 @@
 '''the shop's own list prices, tax included, as a visitor in Europe sees them'''
+import sys;sys.path.append('tools/data/collect');import closed # houses that do not want robots are not asked
 import json,urllib.request,concurrent.futures as cf,time,sys,os
 H=sys.argv[1:];os.makedirs('.work/tax',exist_ok=True)
 def one(h):

@@ -1,13 +1,13 @@
 // 착장: pictures of people wearing the items, from the brands' own pages. Each opens the item. Which pictures show a
 // person is measured once when the pictures are collected (tools/photos/official.cjs writes worn.js).
-import { TAX } from '../data.js';
+import { TAX, OFFICIAL } from '../data.js';
 import { PROD, BRAND, SUB } from '../engine.js';
 import { topbar, searchBtn, homeNav, footer, empty, grid, wornCard } from '../comp.js';
 import { esc, haptic, keepFocus } from '../ui.js';
 import { icon } from '../icons.js';
 
 let WORN = null; // [[item id, picture], …], one brand after the other
-looks.load = () => (WORN ? null : import('../worn.js').then((m) => { WORN = m.WORN; }));
+looks.load = () => (WORN ? null : import('../worn.js').then((m) => { WORN = OFFICIAL ? m.WORN : []; })); // all of them are the brands' own
 
 const group = (cat, i) => TAX.cat.find((c) => c.id === cat).groups[i].subs.map((s) => s.id);
 const KINDS = [

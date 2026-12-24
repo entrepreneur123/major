@@ -1,4 +1,5 @@
 '''one product file per shop: which currency are its prices in'''
+import sys;sys.path.append('tools/data/collect');import closed # houses that do not want robots are not asked
 import json,glob,collections,urllib.request,concurrent.futures as cf,os,re
 D=[json.loads(l) for l in open('.work/cur.jsonl')]
 SP={}

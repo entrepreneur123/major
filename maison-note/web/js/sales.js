@@ -30,4 +30,4 @@ export function runsHTML(id) {
 export const openSales = (id) => openSheet({ title: `${BRAND.get(id).k} 세일`, body: `<div class="sales-s">${runsHTML(id)}</div>` });
 
 /** How the sale prices were read: the sheet behind "세일 안내". */
-export const saleNotes = () => ['브랜드 공식 온라인몰에서 정가와 할인가가 함께 적힌 상품만 실어요.', '여러 브랜드를 파는 쇼핑몰의 세일은 넣지 않아요.', '확인하고 7일이 지나면 자동으로 사라져요.', '세일은 예고 없이 끝날 수 있고, 재고와 사이즈도 바뀌어요.', '해외 공식몰은 한국으로 보내는지, 세금이 더 붙는지 살 때 확인해 주세요.'];
+export const saleNotes = () => ['브랜드 공식 온라인몰에서 정가와 할인가가 함께 적힌 상품만 실어요.', '여러 브랜드를 파는 쇼핑몰의 세일은 넣지 않아요.', '확인하고 7일이 지나면 자동으로 사라져요.', '종료일은 판매처가 날짜를 분명히 밝힌 상품에만 적어요.', '세일은 예고 없이 끝날 수 있고, 재고와 사이즈도 바뀌어요.', '해외 공식몰은 한국으로 보내는지, 세금이 더 붙는지 살 때 확인해 주세요.'];

@@ -126,13 +126,14 @@ web/                   앱 본체 (바닐라 JS ES 모듈, 빌드 도구 없음)
 android/               WebView 셸 (README 참고)
 tools/data/catalog.cjs 데이터 검사·생성: check [그룹] / build
 tools/data/catalog/    원본 데이터 (JSONL), guides.json, trends.json, drop*.json(검증에서 뺀 항목)
-tools/data/info/       정가 변동, 나라별 정가, 세일, 쇼핑몰, 환율, 브랜드별 규정(원문 문장 포함)의 원본. info.mjs가 web/js/market.js를 만듦
+tools/data/info/       정가 변동, 나라별 정가, 세일(reduced.jsonl, 종료일 ends.jsonl), 환율, 브랜드별 규정, 사이트 약관이 허락하는 것(rights.jsonl)의 원본. info.mjs가 web/js/market.js, reduced.js를 만듦
 tools/data/sizes.mjs   상품 자료의 크기에서 web/js/sizes.js를 만듦 (상품을 채운 뒤 build)
 tools/data/collect/    공식 사이트에서 사실만 모으고 다시 대조하는 도구
 tools/data/lang/       번역 원본 (한국어 TAB 번역), lang.cjs가 web/js/lang/*.js를 만듦
 tools/photos/          사진 출처 기록, 공식 미리보기 주소(official.json → official.cjs), 착장 탭에 쓸 사진(worn.json), 위키미디어 사진의 저작자(commons_remote.json), 고르지 않은 사진과 이유(reject.json), media.js 생성기
+tools/public.mjs       공개해도 되는 판을 따로 만듦: 브랜드와 판매처의 사진 주소, 견본 광고, 견본 글을 뺀 web/ 사본
 tools/logos/           로고 수집·정리·압축 스크립트
-tools/test/            content.cjs, smoke.cjs, features.cjs, state.cjs, languages.cjs, regressions.cjs, imports.mjs, data.mjs, prices.mjs, glyphs.py
+tools/test/            content.cjs, smoke.cjs, features.cjs, state.cjs, languages.cjs, regressions.cjs, public.cjs(공개판이 브랜드 서버를 부르지 않는지), imports.mjs, data.mjs, prices.mjs, glyphs.py
 docs/                  원칙, 리서치, 시안 이미지
 ```
 
@@ -164,6 +165,11 @@ python3 tools/serve.py
 ```bash
 # APK 빌드 (Android SDK, JDK 17+ 필요)
 tools/build_android.sh
+```
+
+```bash
+# 공개판 APK: 자유 라이선스 사진만, 광고 견본 없음. 시험판과 나란히 깔림 (dist/licensed/)
+EDITION=licensed tools/build_android.sh
 ```
 
 ## 점검
@@ -201,6 +207,7 @@ node tools/test/imports.mjs       # 없는 import, 쓰지 않는 import
 ```bash
 python3 tools/test/glyphs.py      # 글꼴에 빠진 글자
 node tools/test/data.mjs          # 브랜드 수준·글꼴, 상품 종류, 일상어 검색, 가격 출처
+node tools/test/public.cjs        # 공개판을 만들어 31개 화면이 브랜드·판매처 서버를 부르지 않는지 확인
 ```
 
 {{results}}

@@ -1,4 +1,5 @@
 # opens each candidate picture once in a small size, the way another site would show it; keeps only what loads and measures its ground
+import sys;sys.path.append('tools/data/collect');import closed # houses that do not want robots are not asked
 import json,re,os,threading,time,io,urllib.request,collections,sys
 from urllib.parse import urlparse,quote
 from PIL import Image

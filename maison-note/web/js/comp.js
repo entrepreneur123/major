@@ -29,7 +29,9 @@ export function oldPrice(p, now = Date.now()) {
   return Boolean(m) && now - new Date(+m[1], m[3] ? m[2] - 1 : +m[2], m[3] ? +m[3] : 0).getTime() > 90 * 864e5;
 }
 /** The sale price behind the rate, under the struck list price. */
-const offerHTML = (o) => { const f = (n, w) => (o.cur === 'KRW' ? won(n) : nearly(w)); return `<s><span class="sr-only">정가</span> ${f(o.was, o.wasWon)}</s><span class="nowp"><em class="offp">${o.off}%</em> <b>${f(o.now, o.won)}</b></span>${o.cur === 'KRW' ? '' : ` <i>${money(o.now, o.cur)}</i>`}`; };
+/** "1월 9일까지": the last day of a sale, where the shop itself names it. */
+export const tillWord = (o) => (o.end ? `${Number(o.end.slice(5, 7))}월 ${Number(o.end.slice(8))}일까지` : '');
+const offerHTML = (o) => { const f = (n, w) => (o.cur === 'KRW' ? won(n) : nearly(w)); return `<s><span class="sr-only">정가</span> ${f(o.was, o.wasWon)}</s><span class="nowp"><em class="offp">${o.off}%</em> <b>${f(o.now, o.won)}</b></span>${o.cur === 'KRW' ? '' : ` <i>${money(o.now, o.cur)}</i>`}${o.end ? ` <span class="till">${tillWord(o)}</span>` : ''}`; };
 export const priceHTML = (p) => (offerOf(p) ? offerHTML(offerOf(p)) : listHTML(p));
 const listHTML = (p) => `${p.end && !p.pAt ? `<span class="np">${endWord(p)}</span>` : p.np ? `<span class="np">${noPrice(p)}</span>` : p.fp ? `<b>${about(p)}</b> <i>${abroad(p)}</i>` : `<b>${won(p.p)}</b>`}${p.lim && !p.end ? ' <em class="lim">한정</em>' : ''}`;
 
@@ -192,7 +194,8 @@ export function topbar({ back = false, title = '', caps = false, home = false, r
   return `<header class="topbar ${home ? 'home' : ''} ${back ? '' : 'noback'}"><div class="l">${l}</div>${mid}<div class="r">${right}</div></header>`;
 }
 /** The screens that belong to the home tab, one tap apart. */
-export const HOME_TABS = [['home', '추천', '#/'], ['new', '신상', '#/new'], ['best', 'BEST', '#/best'], ['looks', '착장', '#/looks'], ['trend', '트렌드', '#/trend'], ['price', '가격', '#/price'], ['sale', '세일', '#/sale'], ['archive', '아카이브', '#/archive']];
+/** Without the brands' own pictures (OFFICIAL in data.js) there is nobody to show wearing an item: no 착장 tab. */
+export const HOME_TABS = [['home', '추천', '#/'], ['new', '신상', '#/new'], ['best', 'BEST', '#/best'], ['looks', '착장', '#/looks'], ['trend', '트렌드', '#/trend'], ['price', '가격', '#/price'], ['sale', '세일', '#/sale'], ['archive', '아카이브', '#/archive']].filter(([id]) => OFFICIAL || id !== 'looks');
 export const homeNav = (on) => `<nav class="hnav" aria-label="홈 메뉴">${HOME_TABS.map(([id, l, h]) => `<a href="${h}" data-tab="${id}" class="${id === on ? 'on' : ''}"${id === on ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>`;
 /** The hearts in the menu of the website, with their number. On the phone they have a tab of their own. */
 export const wishLink = () => { const n = wishCount(); return `<a class="icon-btn" href="#/wish" data-tab="wish" data-wishlink aria-label="찜${n ? `, ${n}개` : ''}">${icon('heart')}${n ? `<i class="dot">${n > 99 ? '99+' : n}</i>` : ''}</a>`; };
@@ -231,9 +234,9 @@ export function listRow(p) {
 /** The filter's "가죽(기타)" is simply leather on an item. */
 export const materialName = (x) => label('material', x).replace(/\((기타|도금)\)$/, '');
 /** One line of text for an item without a picture: a column of equal logos would say nothing. */
-export function textRow(p) {
+export function textRow(p, named = false) {
   const mt = (p.mt || []).slice(0, 2).map(materialName).join(', ');
-  return `<div class="xrow"><a href="#/p/${esc(p.id)}"><div class="li"><div class="n">${esc(p.k)}</div><div class="ty">${esc([SUB.get(p.s)?.label, mt].filter(Boolean).join(' · '))}</div>${dots(p)}</div><div class="price">${priceHTML(p)}</div></a>${wishBtn(p)}</div>`;
+  return `<div class="xrow"><a href="#/p/${esc(p.id)}"><div class="li">${named ? `<div class="b">${esc(BRAND.get(p.b).k)}</div>` : ''}<div class="n">${esc(p.k)}</div><div class="ty">${esc([SUB.get(p.s)?.label, mt].filter(Boolean).join(' · '))}</div>${dots(p)}</div><div class="price">${priceHTML(p)}</div></a>${wishBtn(p)}</div>`;
 }
 
 // ------------------------------------------------------------------ long lists
@@ -243,8 +246,8 @@ const PAGE = 24;
 const LISTS = new Map();
 let listSeq = 0;
 function paged(list, mode) {
-  const draw = typeof mode === 'function' ? mode : mode === 'list' ? listRow : mode === 'text' ? textRow : mode === 'own' ? (p) => card(p, { own: true }) : card;
-  const wrap = { list: 'llist', text: 'tlist' }[mode] || 'grid';
+  const draw = typeof mode === 'function' ? mode : mode === 'list' ? listRow : mode === 'text' ? (p) => textRow(p) : mode === 'names' ? (p) => textRow(p, true) : mode === 'own' ? (p) => card(p, { own: true }) : card;
+  const wrap = { list: 'llist', text: 'tlist', names: 'tlist' }[mode] || 'grid';
   const first = `<div class="${wrap}">${list.slice(0, PAGE).map((p) => draw(p)).join('')}</div>`;
   if (list.length <= PAGE) return first;
   const key = String(++listSeq);
@@ -252,7 +255,9 @@ function paged(list, mode) {
   if (LISTS.size > 40) LISTS.delete(LISTS.keys().next().value);
   return `${first}<div class="grow" data-grow="${key}" aria-hidden="true"></div>`;
 }
-export const grid = (list, mode = 'grid') => paged(list, mode);
+/** Cards, or lines of text with the brand's name when hardly any of the first items has a picture. */
+const fitting = (list) => { const top = list.slice(0, PAGE); return top.filter(showsPhoto).length * 3 < top.length ? 'names' : 'grid'; };
+export const grid = (list, mode = fitting(list)) => paged(list, mode);
 /** A brand's own items: those with a picture as cards, the others as lines of text below them. */
 export function ownGrid(list) {
   const pics = [...list.filter(hasPhoto), ...list.filter((p) => !hasPhoto(p) && showsPhoto(p))]; const plain = list.filter((p) => !showsPhoto(p));

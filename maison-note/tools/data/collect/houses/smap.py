@@ -1,4 +1,5 @@
 # product addresses the sites list themselves in their sitemaps -> .work/nh/urls.json {brand:[...]}
+import sys;sys.path.append('tools/data/collect');import closed # houses that do not want robots are not asked
 import json,re,sys,time,threading,gzip,urllib.request,collections;sys.path.insert(0,'.work');import fetch,rob
 fetch.UA='catalog-facts-check/1.0'
 from urllib.parse import urlparse

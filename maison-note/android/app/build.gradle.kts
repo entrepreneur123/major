@@ -80,7 +80,10 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.maisonnote.app" // placeholder: confirm the name (trademark) before Play
+        // The licensed edition (tools/public.mjs, EDITION=licensed tools/build_android.sh) can stand beside the test version on one phone.
+        val licensed = providers.gradleProperty("maison.edition").orNull == "licensed"
+        applicationId = if (licensed) "com.maisonnote.app.licensed" else "com.maisonnote.app" // placeholder: confirm the name (trademark) before Play
+        manifestPlaceholders["appLabel"] = if (licensed) "메종 노트 공개판" else "@string/app_name"
         minSdk {
             version = release(24)
         }
@@ -90,8 +93,8 @@ android {
         targetSdk {
             version = release(36)
         }
-        versionCode = 16
-        versionName = "0.14.0-proto"
+        versionCode = 17
+        versionName = "0.15.0-proto"
     }
 
     signingConfigs {

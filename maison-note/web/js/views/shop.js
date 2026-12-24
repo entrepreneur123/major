@@ -35,7 +35,7 @@ function results(f, fc, o) {
     return `<div class="result-meta"><span><b>0</b>개 상품</span></div>${empty('조건에 맞는 상품이 없어요.<br>조건을 줄여 보세요.', { glyph: 'filter', action: '<button class="btn sm" data-reset>필터 초기화</button>' })}`;
   }
   const list = sortProducts(filterProducts(withBase(f, o)), o.order && f.sort === 'editor' ? o.order : f.sort, { engage });
-  return `<div class="result-meta"><span><b>${list.length.toLocaleString('ko-KR')}</b></span>${o.meta ? o.meta() : ''}<span class="meta">${esc((o.sorts || SORTS).find((s) => s.id === f.sort)?.label ?? (o.sorts || SORTS)[0].label)}</span></div>${grid(list, listMode())}`;
+  return `<div class="result-meta"><span><b>${list.length.toLocaleString('ko-KR')}</b></span>${o.meta ? o.meta() : ''}<span class="meta">${esc((o.sorts || SORTS).find((s) => s.id === f.sort)?.label ?? (o.sorts || SORTS)[0].label)}</span></div>${listMode() === 'list' ? grid(list, 'list') : grid(list)}`;
 }
 
 /** The conditions of a screen that are always on; one of the same kind chosen by the reader takes their place. */

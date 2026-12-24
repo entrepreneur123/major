@@ -1,3 +1,4 @@
+import sys;sys.path.append('tools/data/collect');import closed # houses that do not want robots are not asked
 import json,glob,re,collections,html,urllib.request,threading,os,io
 raw=lambda b:json.load(open(glob.glob(f'.work/nh/raw/{b}@*')[0]))
 def every(l,n):

@@ -1,3 +1,4 @@
+import sys;sys.path.append('tools/data/collect');import closed # houses that do not want robots are not asked
 import sys,json,urllib.request,gzip,time,re,os;sys.path.insert(0,'.work/lux')
 from chl import grid
 B='https://www.chanel.com';D='.work/lux/';out=open(D+'chl.jsonl','a')

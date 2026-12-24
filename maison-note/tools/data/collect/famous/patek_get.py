@@ -1,4 +1,5 @@
 # Patek Philippe: every current page of the site map + the Korean list price the page itself asks for (/api/price?market=KR); robots.txt allows both; one request at a time
+import sys;sys.path.append('tools/data/collect');import closed # houses that do not want robots are not asked
 import re,json,time,os,urllib.request,urllib.parse,html
 UA={'User-Agent':'catalog-facts-check/1.0','Accept':'text/html,application/json,*/*;q=0.8','Accept-Language':'en,ko;q=0.8'}
 def g(u):

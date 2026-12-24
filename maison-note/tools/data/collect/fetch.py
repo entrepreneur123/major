@@ -3,7 +3,9 @@ import json,re,sys,time,threading,urllib.request,urllib.robotparser,urllib.parse
 from collections import defaultdict
 UA='catalog-facts-check/1.0'
 OUT='.work/pg/';os.makedirs(OUT,exist_ok=True)
+import sys as _s; _s.path.append('tools/data/collect'); from closed import Closed,check # houses that do not want robots are not asked
 def get(u,t=15):
+    check(u)
     r=urllib.request.Request(u,headers={'User-Agent':UA,'Accept':'text/html,application/xhtml+xml','Accept-Language':'ko-KR,ko;q=0.9,en;q=0.8','Accept-Encoding':'gzip'})
     with urllib.request.urlopen(r,timeout=t) as f:
         b=f.read(6_000_000)

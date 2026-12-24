@@ -1,3 +1,4 @@
+import sys;sys.path.append('tools/data/collect');import closed # houses that do not want robots are not asked
 import re,json,time,urllib.request,gzip,html
 B='https://www.chromehearts.com';U=[];o=[]
 def g(u):

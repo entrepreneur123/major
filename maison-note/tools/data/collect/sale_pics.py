@@ -2,6 +2,7 @@
 # measured as in imgs3.py/pick5.py -> tools/photos/official.json ({id: [[address with {w}, how it is shown], …]}).
 #   python3 -I tools/data/collect/sale_pics.py [seconds]    goes on where it stopped; --write when all are measured
 # One request at a time per host; only addresses are kept.
+import sys;sys.path.append('tools/data/collect');import closed # houses that do not want robots are not asked
 import json, re, sys, io, time, threading, collections, urllib.request, urllib.parse, pathlib
 from PIL import Image
 import numpy as np
