@@ -44,7 +44,7 @@ def proc(k,by):
         with L:live[0]-=1
     th=[]
     for h,l in by.items():
-        n=10 if h=='cdn.shopify.com' else 3 if re.search('vancleef|cartier|prada|miumiu|givenchy|kering',h) else 1 # small sizes, as a browser would ask for a page of them
+        n=10 if h=='cdn.shopify.com' else 3 if re.search('vancleef|cartier|prada|miumiu|givenchy|kering|chloe|alaia|tiffany|versace|acnestudios|maxmara|moncler|dolcegabbana|valentino|burberry|chopard|goldengoose|audemars',h) else 1 # small sizes, as a browser would ask for a page of them
         th+=[threading.Thread(target=get,args=(h,l[a::n]),daemon=True) for a in range(n)]
     live[0]=len(th);[t.start() for t in th];last=time.time()
     while live[0]>0 or not q.empty():

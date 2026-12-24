@@ -35,7 +35,7 @@ def rows(comp,mats,cols,size,compact,uq):
             def no(w):why[b+' '+w]+=1
             if not m:no('code');continue
             code=m[1].upper();t=compact(x['x']);ld=(x['ld'] or [{}])[0];h=re.sub(r'\s+',' ',html.unescape(x['h1'] or '')).strip();og={k:html.unescape(v) for k,v in x['og'].items()}
-            if re.search(r'키즈|아동|베이비 의류|4-10세|\bkids\b|선물 포장|기프트 카드|스트랩$|교체|각인 서비스',h+' '+u) or '키즈 ·' in t[:3000] and b=='golden-goose' and '여성 ·' not in t[:3000] or re.search(r'\((?:4-10|0-3|\d+-\d+)세\)',str(ld.get('category'))):no('not an item');continue
+            if re.search(r'키즈|아동|베이비 의류|4-10세|\bkids\b|퍼킹|fucking|선물 포장|기프트 카드|스트랩$|교체|각인 서비스',h+' '+u) or '키즈 ·' in t[:3000] and b=='golden-goose' and '여성 ·' not in t[:3000] or re.search(r'\((?:4-10|0-3|\d+-\d+)세\)',str(ld.get('category'))):no('not an item');continue
             sp={};col='';mat='';g=['W'];s=None;bc=[];en='';np=1;end=0;extra=''
             V=ld.get('hasVariant') or [];v0=(V if isinstance(V,list) else [V])[0] if V else {};desc=re.sub(r'<[^>]+>',' ',html.unescape(str(ld.get('description') or v0.get('description') or og.get('og:description') or '')))
             i=t.find(h[:18]) if h else -1
@@ -51,6 +51,10 @@ def rows(comp,mats,cols,size,compact,uq):
             if near and (not lp or lp in near):
                 cand=[z for z in near[:2] if lp and lp<=z<=lp*3.4 or not lp];pr=max(cand) if cand else 0
             elif lp and not near:pr=lp
+            if b=='baccarat': # each address is one version: its own offer
+                q=[v for v in (V if isinstance(V,list) else [V]) if str(v.get('sku') or '').upper()==code or code in str((v.get('offers') or {}).get('url') if isinstance(v.get('offers'),dict) else '')];o_=(q[0].get('offers') if q else ld.get('offers')) or {};o_=o_[0] if isinstance(o_,list) and o_ else o_
+                try:pr=int(float(o_.get('price') or 0)) if isinstance(o_,dict) and o_.get('priceCurrency')=='KRW' else pr
+                except ValueError:pass
             if b in('chloe','max-mara','acne-studios') and pr%10000 and pr%5000:pr=0;no('price of a reduction')
             if b=='alaia':
                 k=re.sub('^ALAÏA ','',ld.get('name') or h);k=re.sub(r'\bLE (CŒUR|COEUR)\b','르 쾨르',k);mat=(re.search(r'메인 소재: ([^.]+)',str(ld.get('material') or v0.get('material') or '')) or ['',''])[1];col=ld.get('color') or '';bc=[z for z in x['bc'] if 'ALA' not in z and z not in('Home',k)][:2];bc=[z for z in bc if not re.search('레디 투',z)] or (['의류'] if bc else []);bc=[{'AA1':'가방','AA3':'슈즈','AA9':'의류','AAJ':'주얼리'}[code[:3]]] if code[:3] in('AA1','AA3','AA9','AAJ') else bc
@@ -183,7 +187,7 @@ def pics(b,x,ld,v0,code,og):
     r=[];s=set()
     for i in im:
         i=re.sub(r'["<>].*$','',i).strip();i=re.sub(' ','%20',i);q=re.sub(r'\?.*$','',i)
-        if q.split('/')[-1].rsplit('.',1)[0] in s or re.search(r'(?i)logo|\.svg|icon|placeholder|noimage|_sw\.|swatch|sw=64',i):continue
+        if q.split('/')[-1].rsplit('.',1)[0] in s or re.search(r'(?i)\.svg|/logos?[/._-]|favicon|/icons?/|[-_]icon[-_.]|placeholder|noimage|_sw\.|swatch|sw=64',i):continue
         s.add(q.split('/')[-1].rsplit('.',1)[0]);r.append(sized(b,i,q))
     return r[:7]
 def sized(b,i,q):

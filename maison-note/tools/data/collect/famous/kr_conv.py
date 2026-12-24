@@ -82,7 +82,7 @@ def imgs(b,x,p,code):
     o=[];s=set()
     for i in im:
         i=quote(re.split(r'["<>]|\s{2}',html.unescape(i))[0],safe="%:/?&=,;+@!$'()*~#._-");k=re.sub(r'\?.*$','',i)
-        if k in s or re.search(r'(?i)logo|\.svg|icon|placeholder|noimage|Product-Variation|/Product-',i):continue
+        if k in s or re.search(r'(?i)\.svg|/logos?[/._-]|favicon|/icons?/|[-_]icon[-_.]|placeholder|noimage|Product-Variation|/Product-',i):continue
         s.add(k);o.append(i)
     return o[:7]
 CODE={'tiffany':r'-(\d{8,})\.html','burberry':r'-p(\d{7,})$','valentino':r'-([A-Z0-9]{8,})_[A-Z0-9]+$','moncler':r'-([A-Z0-9]{12,})\.html','maison-margiela':r'-(S[A-Z0-9]{8,})\.html','jaeger-lecoultre':r'-(q[0-9a-z]{6,})$','iwc':r'(iw[a-z]*\d{5,})','piaget':r'-([gG]\d[0-9A-Za-z]{5,})$','chopard':r'/([0-9A-Za-z-]{6,})\.html$','montblanc':r'/(mb\d+)','audemars-piguet':r'/(\d{5}[A-Z]{2}[^/]*)$','vacheron-constantin':r'/([0-9a-z]+-[0-9a-z-]+)\.html$','panerai':r'(pam\d+)','etro':r'-([MWR][A-Z0-9]{9,})\.html$','dolce-gabbana':r'-([A-Z0-9]{10,})\.html$','zegna':r'\.([A-Z0-9-]{8,})/?$','versace':r'/([A-Z0-9_-]{10,})\.html$','jil-sander':r'/(J[A-Z0-9]{8,})\.html$','marni':r'-([A-Z0-9]{12,})\.html$'}
@@ -148,6 +148,12 @@ for f in sorted(glob.glob('.work/lux/kr/*.jsonl')):
         if s and re.search('광택용|교체용|체인 스트랩$|향수 케이스|백 핸들$',k):no('a part');continue
         if not s:no('kind');NS.append((b,k,bc)) if (NS:=globals().setdefault('NS',[])) is not None else 0;continue
         c=CATOF[s];pr=price(t,h,lp) or RICH.get(b,{}).get(richmap.nr(code),0)
+        if not pr and b in('jil-sander','versace','maison-margiela','dolce-gabbana','moncler','marni','etro') and h: # the former price stands beside the reduced one, or in the page's own data
+            al_={int(float(z)) for z in re.findall(r'"price": "?(\d+(?:\.\d+)?)"?',json.dumps(x['ld']))};nr_=[]
+            for m_ in re.finditer(re.escape(h[:18]),t):
+                nr_=[int((z or y).replace(',','')) for z,y in AM.findall(t[m_.end():m_.end()+260])][:2]
+                if nr_:break
+            if nr_ and lp and lp<=max(nr_)<=lp*4 and (max(nr_) in al_ or lp in nr_) and max(nr_)>lp:pr=max(nr_);why['price before a reduction']+=1
         if b in('maison-margiela','dolce-gabbana','jil-sander','moncler','versace') and pr%5000:pr=0;why['odd price']+=1
         if b=='valentino' and pr%10000:pr=0;why['valentino price of a reduction']+=1 # its list prices are round; the page shows only the reduced one
         # what it is made of
@@ -271,10 +277,12 @@ for x in R:
     if c_!=(y.get('cl') or []) and (y.get('fx') or len(c_)<=6):z['cl']=c_
     sp_=dict(y.get('spec') or {});new_={k:v for k,v in x['spec'].items() if k not in sp_ and k in('소재','크기','제조','굽') and not(k=='제조' and '생산' in sp_)}
     if new_ and len(sp_)+len(new_)<=(6 if y.get('fx') else 5) and 'spec' not in z:z['spec']={**sp_,**new_}
+    if y['b']=='breguet':pass
     if y['b']=='a-lange-soehne' and x.get('end') and not y.get('end') and not y.get('p'):z.update(end=1)
     if x.get('np')==2 and not y.get('p') and y.get('np')!=2 and not x.get('end'):z['np']=2
     if not y.get('ph') and x['_im'] and y['id'] not in CAND:CAND[y['id']]={'im':x['_im'][:8],'new':0}
 R=[x for x in R if not any(x is r for r in RM)]
+R=[x for x in R if not(x['b']=='loewe' and x.get('np'))] # neither price nor picture can be had from its site: a name alone helps nobody
 PT={i:z for i,z in PT.items() if z}
 try:OLD={json.loads(l)['id']:json.loads(l)['patch'] for l in open(OUT+'zzsko.patches.jsonl')} # what an earlier run found stays: the items now carry it already
 except FileNotFoundError:OLD={}

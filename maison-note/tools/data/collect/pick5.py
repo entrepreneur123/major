@@ -6,13 +6,16 @@ for i,x in json.load(open('.work/cand_off.json')).items():
     else:C[i]={'im':x['im'],'old':1}
 for f in('.work/cand_ic.json','.work/nh/cand.json','.work/nh/cand_looks.json','.work/nh/cand_tw.json','.work/oh/cand.json','.work/ow/cand.json','.work/ox/cand.json','.work/oy/cand.json','.work/lux/cand_chanel.json','.work/lux/cand_chrome.json','.work/lux/cand_kr.json','.work/lux/cand_sk.json','.work/patek/cand.json','.work/probe/cand_pics.json','.work/lux/cand_big.json'):
     if os.path.exists(f):C.update(json.load(open(f)))
+if os.path.exists('.work/lux/cand_src.json'):
+    for i,x in json.load(open('.work/lux/cand_src.json')).items():
+        if i not in C or not any(u in C for u in ()):C.setdefault(i,x)
 OHC=set(json.load(open('.work/oh/cand.json')))|set(json.load(open('.work/ow/cand.json')))|set(json.load(open('.work/ox/cand.json')))|set(json.load(open('.work/oy/cand.json')));NHC=set(json.load(open('.work/nh/cand.json')))|set(json.load(open('.work/cand_ic.json')))|OHC|set(json.load(open('.work/lux/cand_chanel.json')))|set(json.load(open('.work/lux/cand_chrome.json')))|set(json.load(open('.work/lux/cand_kr.json')))|set(json.load(open('.work/lux/cand_sk.json')))
 R={}
 for f in sorted(glob.glob('.work/i3/*.json'),key=os.path.getmtime):
     for u,v in json.load(open(f)).items():
         if 'err' not in v or u not in R:R[u]=v
 for u,v in R.items(): # these are shown in a smaller size (tools/photos/slim.cjs)
-    if 'kb' in v and re.search(r'ctfassets\.net|\.dam\.kering|panerai\.com/content/dam/rcq|vancleefarpels|chanel\.com/images',u):v['kb']=min(v['kb'],100)
+    if 'kb' in v and re.search(r'ctfassets\.net|\.dam\.kering|panerai\.com/content/dam/rcq|vancleefarpels|chanel\.com/images|www\.(?:dolcegabbana|marni|maisonmargiela|jilsander|versace)\.com',u):v['kb']=min(v['kb'],100)
 SK={}
 for f in glob.glob('.work/i4/*.json'):SK.update(json.load(open(f)))
 CAT={}
