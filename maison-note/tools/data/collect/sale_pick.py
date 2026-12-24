@@ -115,9 +115,16 @@ for f in sorted(glob.glob(W + 'house/*.json')):
             put(p, d['at'][:10], r['was'], r['now'], 'KRW', u=r['u'] if r['u'] != p['src'] else None, house=True)
 # ---- items known by a price from abroad: their page on the Korean site (kr_price.py)
 f = '.work/kr/found.json'; of = {p['id']: p for p in L}
+def number(u):  # the product numbers in an address
+    u = unquote(u or '').split('?')[0].rstrip('/').rsplit('/', 1)[-1]
+    return re.findall(r'(?<![A-Za-z0-9])(?=[A-Z0-9]*\d)[A-Z0-9]{7,}(?![a-z])', u.upper() if u.isupper() or '.html' in u else u)
+moved = []
 for i, r in (json.load(open(f)) if os.path.exists(f) else {}).items():
     p = of.get(i)
     if not p or p.get('end') or i in out: continue
+    if r and r['u'] != p['src']:  # the item's link has gone to another model since: that page's price is not this item's
+        x, y = number(r['u']), number(p['src'])
+        if x and y and not any(a[:9] == b[:9] for a in x for b in y): moved.append(i); continue
     if r is None:  # gone in Korea and where we had read it: not a list price we can stand by
         if p.get('fp') and (p.get('spec') or p.get('mt') or p.get('cl')): fix[i] = dict(p=0, np=1, pAt=None, pSrc=None, fp=None)  # an item needs one fact besides its name
         continue
@@ -137,3 +144,4 @@ with open('tools/data/info/reduced.jsonl', 'w') as f:
 b_of = {p['id']: p['b'] for p in L}
 print(len(out), 'items', len({b_of[i] for i in out}), 'brands;', collections.Counter(r['cur'] for r in out.values()), 'sizes', sum('z' in r for r in out.values()), '; sale rows not in our list:', len(new))
 for k, c in why.items(): print(f'  {k}: {sum(c.values())}', c.most_common(14 if WHY else 4))
+if moved: print('  read on another page than the item has now:', len(moved), moved[:8])

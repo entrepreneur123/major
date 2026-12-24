@@ -11143,10 +11143,6 @@
 2,
 1.74
 ],
-"mellerio-riviera-lilas-medium-ring": [
-1,
-1.77
-],
 "mellerio-abbadia-charm": [
 2,
 1.5
@@ -11163,10 +11159,6 @@
 3,
 1.33
 ],
-"mellerio-cherry-blossom-ring": [
-2,
-1.36
-],
 "mellerio-talisman-ring-comete": [
 2,
 1.41
@@ -11176,8 +11168,8 @@
 1.39
 ],
 "mellerio-riviera-charm": [
-2,
-1.75
+3,
+1.42
 ],
 "mellerio-stresa-bangle": [
 2,
@@ -11194,10 +11186,6 @@
 "mellerio-pierreries-earring-citrine-up": [
 2,
 1.35
-],
-"mellerio-riviera-bangle": [
-2,
-1.75
 ],
 "mellerio-pierreries-earring-amethyst-up": [
 2,
@@ -12192,8 +12180,8 @@
 2.05
 ],
 "agnona-light-cashmere-melange-rainweaver-padded-overshirt": [
-2,
-2.15
+1,
+2.17
 ],
 "agnona-nylon-tech-twill-quilted-jacket": [
 1,
@@ -12216,12 +12204,12 @@
 2.17
 ],
 "agnona-light-denim-one-piece-collar-shirt-night": [
-1,
-2.16
+0,
+2.18
 ],
 "agnona-cashmere-plain-knit-high-neck-half-zip-sweater": [
-2,
-2.15
+1,
+2.17
 ],
 "agnona-cashmere-plain-knit-lipstick-crewneck": [
 1,
@@ -12284,8 +12272,8 @@
 1.53
 ],
 "akris-v-neck-cashmere-sweater-with-central-seam": [
-3,
-2.06
+2,
+2.08
 ],
 "akris-seamless-crew-neck-sweater-in-cashmere-silk": [
 3,
@@ -12368,8 +12356,8 @@
 2.08
 ],
 "akris-faux-double-breasted-jacket-in-textured-cotton-blend": [
-1,
-1.59
+0,
+1.61
 ],
 "akris-asymmetrical-midi-dress-in-grid-weave": [
 1,
@@ -12900,12 +12888,12 @@
 2.09
 ],
 "bally-harrington-jacket": [
-1,
-2.04
+0,
+2.06
 ],
 "bally-full-zip-cardigan": [
-1,
-2.0
+0,
+2.02
 ],
 "bally-medium-length-puffer": [
 1,
@@ -13692,8 +13680,8 @@
 1.99
 ],
 "khaite-grenare-pant": [
-1,
-1.61
+0,
+1.64
 ],
 "khaite-rohe-short-in-absinthe": [
 2,
@@ -15016,8 +15004,8 @@
 2.08
 ],
 "rabanne-tailored-wide-leg-trousers": [
-1,
-2.12
+0,
+2.14
 ],
 "rabanne-blue-wool-and-cashmere-sleeveless-dress-with-faux": [
 3,
@@ -45056,8 +45044,8 @@
 1.62
 ],
 "lardini-cintura-in-pelle-marrone": [
-2,
-1.91
+1,
+1.93
 ],
 "lardini-giacca-trucker-in-lana-merino-cammello": [
 3,
@@ -49852,8 +49840,8 @@
 1.37
 ],
 "gurhan-hoopla-one-of-a-kind-22k-gold-multi-stone-huggie-ho": [
-2,
-1.38
+1,
+1.4
 ],
 "gurhan-vertigo-one-of-a-kind-24k-gold-opal-beaded-long-nec": [
 3,
@@ -55029,7 +55017,7 @@
 ],
 "verdura-zodiac-pendant-necklace-aquarius": [
 2,
-1.8
+1.51
 ],
 "veronica-beard-black-enamel-and-crystal-barrel-necklace": [
 1,
@@ -61480,8 +61468,8 @@
 2.14
 ],
 "david-koma-crystal-embroidered-denim-trousers": [
-1,
-2.17
+0,
+2.19
 ],
 "david-koma-rhinestone-embroidered-knitted-midi-dress": [
 1,
@@ -61572,8 +61560,8 @@
 2.15
 ],
 "david-koma-wide-tailored-trousers": [
-1,
-2.17
+0,
+2.19
 ],
 "david-koma-feather-print-wide-leg-denim-trousers": [
 1,
@@ -73286,5 +73274,213 @@
 "johnstons-of-elgin-boyce-navy-brushed-cashmere-silk-jumper": [
 4,
 2.08
+],
+"emilia-wickstead-alix-trouser": [
+3,
+2.11
+],
+"emilia-wickstead-brioni-skirt": [
+1,
+2.15
+],
+"mugler-off-white-shirt-jacket": [
+1,
+2.01
+],
+"mugler-hourglass-shirt-jacket": [
+1,
+1.87
+],
+"rabanne-mini-1969-clutch-skyline-bi-color-metal-bag": [
+4,
+1.9
+],
+"rabanne-1969-skyline-nano-silver-and-ruthenium-bag": [
+4,
+1.9
+],
+"kiton-white-2": [
+3,
+1.71
+],
+"lardini-black-pleated-trousers": [
+1,
+2.06
+],
+"schiaparelli-keyhole-top-2": [
+0,
+2.16
+],
+"schiaparelli-wide-leg-pants-2": [
+0,
+2.18
+],
+"marco-bicego-18k-yellow-gold-charoite-pendant-1-65": [
+1,
+1.52
+],
+"marco-bicego-18k-yellow-gold-amethyst-earrings-with-diamonds-1": [
+4,
+1.38
+],
+"marco-bicego-18k-yellow-gold-citrine-earrings-with-diamonds-1": [
+1,
+1.42
+],
+"marco-bicego-18k-yellow-gold-aquamarine-ring": [
+4,
+1.43
+],
+"marco-bicego-18k-yellow-gold-london-blue-topaz-ring": [
+1,
+1.43
+],
+"marco-bicego-18k-yellow-gold-amethyst-hoops-0-8": [
+1,
+1.81
+],
+"marco-bicego-18k-yellow-gold-blue-topaz-hoops-0-8": [
+1,
+1.48
+],
+"agnona-matt-silk-blend-scarf-blouse-greige": [
+1,
+2.16
+],
+"anita-ko-bezeled-trillion-cut-emerald-choker": [
+1,
+1.41
+],
+"anita-ko-small-diamond-eclipse-earring": [
+1,
+1.42
+],
+"anita-ko-large-diamond-spear-earrings": [
+1,
+1.79
+],
+"anita-ko-bezeled-heart-diamond-tennis-bracelet": [
+2,
+1.45
+],
+"anita-ko-large-georgie-huggies": [
+3,
+1.4
+],
+"anita-ko-diamond-cosmo-hoops": [
+3,
+1.42
+],
+"anita-ko-cosmo-hoops": [
+3,
+1.42
+],
+"david-koma-hourglass-waist-tailored-jacket": [
+1,
+2.17
+],
+"edward-sexton-prince-of-wales-drape-double-breasted-jacket": [
+4,
+1.89
+],
+"edward-sexton-navy-flannel-jacket": [
+0,
+2.1
+],
+"edward-sexton-blue-cord-unstructured-jacket": [
+0,
+2.1
+],
+"edward-sexton-blue-cord-drape-jacket": [
+1,
+2.09
+],
+"edward-sexton-blue-cord-studio-trousers": [
+3,
+2.06
+],
+"edward-sexton-brown-cord-drape-suit": [
+2,
+1.55
+],
+"edward-sexton-blue-cord-drape-suit": [
+1,
+2.09
+],
+"jessica-mccormack-orbit-yellow-gold-diamond-sphere-single-gyps": [
+2,
+1.81
+],
+"mellerio-pierreries-earring-blue-down": [
+4,
+1.4
+],
+"moorer-dacre": [
+0,
+2.14
+],
+"moorer-wright": [
+0,
+2.17
+],
+"moorer-flavienne": [
+0,
+2.04
+],
+"moorer-koller": [
+0,
+2.05
+],
+"moorer-divya": [
+3,
+2.04
+],
+"moorer-grimani": [
+1,
+2.12
+],
+"moorer-saphira": [
+1,
+2.12
+],
+"moorer-alarick": [
+1,
+2.05
+],
+"moorer-shilly-2": [
+0,
+1.62
+],
+"pasquale-bruni-bon-ton-bracelet": [
+2,
+1.91
+],
+"pasquale-bruni-giardini-segreti-collier-3": [
+1,
+1.87
+],
+"pasquale-bruni-mandala-ring-2": [
+1,
+1.77
+],
+"proenza-schouler-maelle-skirt-in-drop-needle-tweed": [
+1,
+2.08
+],
+"yves-salomon-short-flannel-down-jacket-with-removable-fox-fur": [
+0,
+2.19
+],
+"yves-salomon-short-double-breasted-mink-fur-jacket": [
+0,
+2.17
+],
+"yves-salomon-culottes-in-fine-lamb-leather": [
+0,
+1.77
+],
+"yoko-london-glitz-double-18k-gold-akoya-and-pistachio-tahitian": [
+1,
+1.48
 ]
 }

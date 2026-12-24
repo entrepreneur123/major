@@ -864,12 +864,10 @@
 {"id": "chopard-l-heure-du-diamant-round-109419-5601", "patch": {"np": 2}}
 {"id": "chopard-watch-10a097-5404", "patch": {"p": 132800000, "pAt": "2026.12.23 확인", "pSrc": "브랜드 공식 온라인 스토어의 미국 가격", "np": null, "fp": [99600, "USD"]}}
 {"id": "chopard-l-u-c-xp-esprit-de-fleurier-131944-5006", "patch": {"np": 2}}
-{"id": "chopard-watch-131944-5007", "patch": {"np": 2}}
 {"id": "chopard-watch-13a097-1112", "patch": {"p": 94266000, "pAt": "2026.12.23 확인", "pSrc": "브랜드 공식 온라인 스토어의 미국 가격", "np": null, "fp": [70700, "USD"]}}
 {"id": "chopard-watch-161242-0001", "patch": {"p": 62933000, "pAt": "2026.12.23 확인", "pSrc": "브랜드 공식 온라인 스토어의 미국 가격", "np": null, "fp": [47200, "USD"]}}
 {"id": "chopard-watch-161951-1001", "patch": {"p": 140000000, "pAt": "2026.12.23 확인", "pSrc": "브랜드 공식 온라인 스토어의 미국 가격", "np": null, "fp": [105000, "USD"]}}
 {"id": "chopard-watch-161954-5001", "patch": {"p": 76400000, "pAt": "2026.12.23 확인", "pSrc": "브랜드 공식 온라인 스토어의 미국 가격", "np": null, "fp": [57300, "USD"]}}
-{"id": "chopard-watch-161978-1001", "patch": {"np": 2}}
 {"id": "chopard-watch-161986-1001", "patch": {"p": 54933000, "pAt": "2026.12.23 확인", "pSrc": "브랜드 공식 온라인 스토어의 미국 가격", "np": null, "fp": [41200, "USD"]}}
 {"id": "chopard-chronograph-168556-3002", "patch": {"p": 53333000, "pAt": "2026.12.23 확인", "pSrc": "브랜드 공식 온라인 스토어의 미국 가격", "np": null, "fp": [40000, "USD"]}}
 {"id": "chopard-watch-168565-3002", "patch": {"p": 9827000, "pAt": "2026.12.23 확인", "pSrc": "브랜드 공식 온라인 스토어의 미국 가격", "np": null, "fp": [7370, "USD"]}}
@@ -892,15 +890,12 @@
 {"id": "chopard-watch-278610-3001", "patch": {"p": 17200000, "pAt": "2026.12.23 확인", "pSrc": "브랜드 공식 온라인 스토어의 미국 가격", "np": null, "fp": [12900, "USD"]}}
 {"id": "chopard-watch-278633-4001", "patch": {"p": 888032000, "pAt": "2026.12.23 확인", "pSrc": "브랜드 공식 온라인 스토어의 미국 가격", "np": null, "fp": [666026, "USD"]}}
 {"id": "chopard-watch-278640-4002", "patch": {"p": 1760040000, "pAt": "2026.12.23 확인", "pSrc": "브랜드 공식 온라인 스토어의 미국 가격", "np": null, "fp": [1320033, "USD"]}}
-{"id": "chopard-watch-295384-1004", "patch": {"np": 2}}
 {"id": "chopard-alpine-eagle-xl-chrono-295393-5002", "patch": {"p": 144000000, "pAt": "2026.12.23 확인", "pSrc": "브랜드 공식 온라인 스토어의 미국 가격", "np": null, "fp": [108000, "USD"]}}
-{"id": "chopard-watch-295396-9001", "patch": {"np": 2}}
 {"id": "chopard-alpine-eagle-kuwait-edition-298600-3027", "patch": {"p": 2266716000, "pAt": "2026.12.23 확인", "pSrc": "브랜드 공식 온라인 스토어의 미국 가격", "np": null, "fp": [1700041, "USD"]}}
 {"id": "chopard-alpine-eagle-41-beach-edition-298600-3034", "patch": {"p": 2266716000, "pAt": "2026.12.23 확인", "pSrc": "브랜드 공식 온라인 스토어의 미국 가격", "np": null, "fp": [1700041, "USD"]}}
 {"id": "chopard-watch-298600-6001", "patch": {"p": 2266716000, "pAt": "2026.12.23 확인", "pSrc": "브랜드 공식 온라인 스토어의 미국 가격", "np": null, "fp": [1700041, "USD"]}}
 {"id": "chopard-watch-298601-3001", "patch": {"p": 2533375000, "pAt": "2026.12.23 확인", "pSrc": "브랜드 공식 온라인 스토어의 미국 가격", "np": null, "fp": [1900036, "USD"]}}
 {"id": "chopard-watch-298609-3001", "patch": {"p": 3320050000, "pAt": "2026.12.23 확인", "pSrc": "브랜드 공식 온라인 스토어의 미국 가격", "np": null, "fp": [2490044, "USD"]}}
-{"id": "chopard-tourbillon-298616-3001", "patch": {"np": 2}}
 {"id": "chopard-watch-298617-4001", "patch": {"p": 2173372000, "pAt": "2026.12.23 확인", "pSrc": "브랜드 공식 온라인 스토어의 미국 가격", "np": null, "fp": [1630033, "USD"]}}
 {"id": "chopard-watch-298623-3003", "patch": {"p": 38800000, "pAt": "2026.12.23 확인", "pSrc": "브랜드 공식 온라인 스토어의 미국 가격", "np": null, "fp": [29100, "USD"]}}
 {"id": "chopard-watch-384242-1005", "patch": {"p": 82400000, "pAt": "2026.12.23 확인", "pSrc": "브랜드 공식 온라인 스토어의 미국 가격", "np": null, "fp": [61800, "USD"]}}

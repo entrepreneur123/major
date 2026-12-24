@@ -31,7 +31,7 @@ def turns(L,cap):
     return o
 # new
 D={}
-for i,(a,c) in {**json.load(open('.work/lux/pub.json')),**(json.load(open('.work/lux/pub_sk.json')) if glob.glob('.work/lux/pub_sk.json') else {})}.items():
+for i,(a,c) in {**json.load(open('.work/lux/pub.json')),**(json.load(open('.work/lux/pub_sk.json')) if glob.glob('.work/lux/pub_sk.json') else {}),**(json.load(open('.work/lux/pub_so.json')) if glob.glob('.work/lux/pub_so.json') else {})}.items():
     if i in ID and a>=FROM and c>='2026-10-01':D[i]=a
 for f in glob.glob('.work/lux/shop/*.json'):
     h=f.split('/')[-1][:-5];x=json.load(open(f))

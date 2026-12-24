@@ -35,7 +35,7 @@ def w(b):
         if b=='rolex': # up to three dials of each model, every model first
             G={}
             for u in P:G.setdefault(re.search(r'/m(\d+[a-z]*)',u)[1],[]).append(u)
-            P=[l[k] for k in range(3) for l in G.values() if len(l)>k]
+            P=[l[k] for k in range(40) for l in G.values() if len(l)>k]
         elif b!='van-cleef':random.shuffle(P)
     elif os.path.exists(pf):P=[l.strip() for l in open(pf)]
     else:

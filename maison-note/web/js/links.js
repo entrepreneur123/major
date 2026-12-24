@@ -11,7 +11,7 @@ const SHOPS = {
   'parfumdreams.de': 'parfumdreams', 'nordstrom.com': '노드스트롬', 'mecca.com': 'MECCA', 'braun-hamburg.com': '브라운 함부르크', 'cultbeauty.co.uk': '컬트뷰티',
   'zappos.com': '자포스', 'bucherer.com': '부커러', 'lepage.fr': '르파주', 'scp.co.uk': 'SCP', 'goldsmiths.co.uk': '골드스미스', 'ulta.com': '울타 뷰티', 'modaoperandi.com': '모다 오페란디', 'doverstreetmarket.com': '도버 스트리트 마켓', 'breuninger.com': '브로이닝어', 'net-a-porter.com': '네타포르테',
   'markenkoffer.de': 'Markenkoffer', 'blueingreensoho.com': '블루 인 그린', 'harrods.com': '해러즈', 'farfetch.com': '파페치', 'gearys.com': '기어리스', 'kurly.com': '컬리', 'ssfshop.com': 'SSF샵',
-  'levelshoes.com': '레벨 슈즈', 'lanecrawford.com': '레인 크로퍼드', 'lanecrawford.com.hk': '레인 크로퍼드', 'feuilleshop.com': 'Feuille', 'bloomingdales.com': '블루밍데일스',
+  'levelshoes.com': '레벨 슈즈', 'fredericmalle.co.kr': '프레데릭 말 한국몰', 'lanecrawford.com': '레인 크로퍼드', 'lanecrawford.com.hk': '레인 크로퍼드', 'feuilleshop.com': 'Feuille', 'bloomingdales.com': '블루밍데일스',
   'finnishdesignshop.com': '피니시 디자인 숍', 'watchesofswitzerland.com': '워치스 오브 스위스', 'exquisitetimepieces.com': 'Exquisite Timepieces', 'flannels.com': '플란넬스',
   'fashionclinic.com': '패션 클리닉', '24s.com': '24S', 'shop.simon.com': '사이먼', 'selfridges.com': '셀프리지스', 'thehourglass.com': '더 아워 글라스', 'saksfifthavenue.com': '삭스 피프스 애비뉴',
   'bergdorfgoodman.com': '버그도프 굿맨', 'neimanmarcus.com': '니만 마커스', 'libertylondon.com': '리버티', 'spacenk.com': '스페이스 NK', 'sephora.com': '세포라', 'mrporter.com': '미스터 포터',

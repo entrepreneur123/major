@@ -105,7 +105,7 @@ const readAll = async () => {
   VOICES = v.VOICES; SHOPS_OF = sh.SHOPS; SIB = sb.SIB; SIZES = sz.SIZES;
   RAW_DETAILS.forEach((r, i) => fill(PRODUCTS[i], r, WORDS));
   agesOfBrands();
-  for (const f of growers) { f(late); await breathe(); }
+  for (const f of growers) { await f(late); await breathe(); }
   detailsReady = true;
 };
 export const loadDetails = () => { details ||= readAll().catch((e) => { details = null; throw e; }); return details; };

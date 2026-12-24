@@ -72,7 +72,30 @@ def clean(b,k):
     for p in {'valentino':['발렌티노 가라바니 ','발렌티노 '],'burberry':['버버리 '],'tiffany':[],'versace':['Versace '],'dolce-gabbana':['돌체앤가바나 ']}.get(b,[]):
         if k.startswith(p) and len(k)>len(p)+4 and not re.match(r'(히어로|Her|브릿|가디스)',k[len(p):]):k=k[len(p):]
     return k
+VIEW3={};MBP={}
+for f_ in glob.glob('.work/lux/views3/*.jsonl'): # the whole gallery of a page, and Montblanc's price, read later than the page itself (views3.py)
+    for l in open(f_):
+        r_=json.loads(l)
+        if r_['gal']:VIEW3[r_['u']]=r_['gal']
+        for k_,v_ in (r_.get('info') or {}).items():
+            if v_.get('price'):MBP[k_.upper()]=(int(float(v_['price'])),v_.get('col'),bool(v_.get('stock')))
+ZUS={} # Zegna: the Korean pages leave the price out, the US pages of the same number have it; the article number in the picture's name must agree
+try:
+    zr_=lambda t:(re.search(r'/zegna/([A-Z0-9-]+?)-+[A-Z]\?',t) or ['',''])[1].strip('-');zn_=lambda u:(re.search(r'\.(\d{6,})/?$',u) or ['',''])[1]
+    KR_={zn_(r_['u']):zr_(str((r_['ld'] or [{}])[0].get('image') or '')) for r_ in map(json.loads,open('.work/lux/kr/zegna.jsonl'))}
+    for r_ in map(json.loads,open('.work/lux/zegna_us.jsonl')):
+        n_=zn_(r_['u'])
+        if r_['p'] and r_['cur']=='USD' and n_ in KR_ and r_['ref'] and KR_[n_]==r_['ref']:ZUS[n_]=r_['p']
+except FileNotFoundError:pass
+CHU={}
+try:
+    for l in open('.work/lux/chop_us.jsonl'):
+        r_=json.loads(l)
+        if r_.get('p') and r_['cur']=='USD':CHU[r_['ref'].upper()]=(r_['p'],r_['cur'])
+except FileNotFoundError:pass
 def imgs(b,x,p,code):
+    G_=x.get('gal') or VIEW3.get(x['u'])
+    if G_:return G_[:7]
     im=p.get('image') or [];im=im if isinstance(im,list) else [im];im=[(i.get('contentUrl') or i.get('url')) if isinstance(i,dict) else i for i in im];im=[i for i in im if isinstance(i,str) and i.startswith('http')]
     c=re.sub(r'[^a-z0-9]','',code.lower())[:9]
     more=[i for i in x['im'] if len(c)>5 and c in re.sub(r'[^a-z0-9]','',Q(i).lower().split('/')[-1])]
@@ -234,9 +257,30 @@ for f in sorted(glob.glob('.work/lux/kr/*.jsonl')):
         n=(title(en)[:90-len(code)-1]+' '+code) if en and re.search('[a-z]{3}',en) else (TYE.get(s,'Item')+' '+code)
         n=re.sub(r'\s+',' ',n)[:90]
         O.append(dict(b=b,n=n,k=k,c=c,s=s,g=g,p=pr,cl=cl[:12],mt=mt,spec={q:z for q,z in sp.items() if z and len(z)<=80},src=u,code=code,st=code[:STYLE[b]] if b in STYLE else code,im=imgs(b,x,p,code if b not in('moncler','etro') else code[:9]),col=col,sale=1 if '할인' in t[:0] else 0))
+for o in O: # Montblanc's price comes with its product data, Chopard's stands on the US page only
+    if o['b']=='montblanc' and o['code'].upper() in MBP:
+        o['p']=MBP[o['code'].upper()][0]
+        if not o['cl'] and MBP[o['code'].upper()][1]:o['cl']=[z for z in cols(MBP[o['code'].upper()][1]) if z][:1]
+    if o['b']=='zegna' and not o['p'] and o['code'] in ZUS:
+        q_=ZUS[o['code']];o['p']=int(round(q_*1333.33/1000)*1000);o['fp']=[int(q_) if q_==int(q_) else q_,'USD'];o['ps']='브랜드 공식 온라인 스토어의 미국 가격'
+    if o['b']=='chopard' and not o['p'] and o['code'].upper() in CHU:
+        q_,c_=CHU[o['code'].upper()];o['p']=int(round(q_*{'USD':1333.33,'GBP':1703.58}[c_]/1000)*1000);o['fp']=[int(q_) if q_==int(q_) else q_,c_];o['ps']='브랜드 공식 온라인 스토어의 미국 가격'
 import kr_en
 import kr_more
+import kr_open
+for o in O:o['k']=re.sub(r' 드$',' 드레스',o['k'])
 O+=kr_more.rows(comp,mats,cols,size,compact,uq);print(dict(kr_more.why),len(kr_more.NOK))
+O+=kr_open.rows(comp,mats,cols,size,compact,uq);print(dict(kr_open.why),len(kr_open.NOK),kr_open.NOK[:20])
+AST={'망트 라 졸리':'Mantes-la-Jolie','사오토메 인센스':'Saotome Incense','앙페라투아르':'Impératoire','오랑쥬 아메르':'Orange Amère','핸드 크림':'Hand Cream','바디 앤 핸드 솝':'Body & Hand Soap','바디 앤 핸드 크림':'Body & Hand Cream'}
+for o in O: # what Frédéric Malle's Korean shop lists under its category 42 are the pieces of Astier de Villatte
+    if o['b']=='golden-goose':o['n']=re.sub(r'^(Ski|Ankle) (?=GWF)','Sneakers ',o['n']);o['k']=re.sub('^앵클 시그니처(?=레오파드)','시그니처 ',o['k']);o['s']='sneakers' if o['n'].startswith('Sneakers GWF') else o['s']
+    if o['b']=='frederic-malle' and '/category/42/' in o['src']:
+        o['b'],o['ps']='astier-de-villatte','프레데릭 말 한국 온라인몰의 가격'
+        if re.search('[가-힣]',o['n']):
+            for a_,b_ in sorted(AST.items(),key=lambda x:-len(x[0])):o['n']=o['n'].replace(a_,b_)
+        if 'Blanket in Love' in o['n']:o['k']='그레이스 코딩턴 머그 "블랭킷 인 러브"'
+        if 'Year of the Snake' in o['n']:o['k']='뱀의 해 컵'
+        o['k']=o['k'].replace("블랭킷 and Jimi's 브레이크",'블랭킷 & 지미의 브레이크').replace('라이트 프로파일','오른쪽 옆얼굴').replace('레프트 프로파일','왼쪽 옆얼굴').replace('세레나 Vu 컵 - 라이트','세레나 뷔 컵 오른쪽').replace('세레나 Vu 컵 - 레프트','세레나 뷔 컵 왼쪽').replace(' 화병 -',' 화병, ').replace('Instabreak','인스타브레이크')
 O+=[o for o in list(kr_en.tb())+list(kr_en.chaumet()) if not isinstance(o,tuple)] # the two houses with English pages
 # colours of one style are one item
 GR=collections.OrderedDict()
@@ -248,31 +292,44 @@ for k_,l in GR.items():
     if P and l[0]['p']!=min(P):l.sort(key=lambda o:o['p']!=min(P)) # price, page, facts and pictures all come from one version
     a=l[0]
     it=dict(id='',b=a['b'],n=a['n'],k=a['k'][:60],c=a['c'],s=a['s'],g=a['g'],fx=1)
-    if P:it.update(p=min(P),pAt=AT,pSrc='브랜드 공식 한국 사이트 가격')
+    if P:
+        it.update(p=min(P),pAt=AT,pSrc=a.get('ps') or '브랜드 공식 한국 사이트 가격')
+        if a.get('fp'):it['fp']=a['fp']
+    if a.get('av'):it['av']={'s':'out','at':'2026.12'}
+    if P:pass
     else:it.update(p=0,np=max(o.get('np',1) or 1 for o in l))
     if a.get('end'):it.update(end=1,np=1,p=0)
     it.update(cl=uq([c for o in l for c in o['cl']])[:12],mt=a['mt'],spec=a['spec'],src=quote(a['src'],safe=":/?&=%,;+@!$()*~#-._"));it['_c']=a['code'];it['_st']=a['st'];it['_col']=a['col'] if a['b']!='marni' else '';it['_im']=[[u,''] for u in a['im']]+[[o['im'][0],o['col'][:16] if re.search('[가-힣]',o['col']) else ''] for o in l[1:] if o['im']]
     R.append(it)
 # a piece we already have (same house, same name, same kind of thing) gets the Korean price, colours and pictures instead of a second entry
+OFFN=json.load(open('.work/hold/official_prev.json'))
 FASH={'burberry','valentino','moncler','jil-sander','versace','thom-browne','etro','maison-margiela','marni','dolce-gabbana','zegna','chloe','alaia','max-mara','acne-studios','stella-mccartney','golden-goose','baccarat','a-lange-soehne','roger-dubuis','loewe'};PT={};RM=[]
 # the same number in the address of an entry we had: that is the same piece, whatever it is called
-BYC=collections.defaultdict(dict)
+BYC=collections.defaultdict(dict);CODES={**kr_more.CODE,**kr_open.CODE};STYS={**kr_more.STY,**kr_open.STY};FASH|=set(kr_open.CODE)
 for y in CUR:
-    if y['b'] in kr_more.CODE:
-        m=re.search(kr_more.CODE[y['b']].replace('$',r'(?:\?.*)?$'),Q(y.get('src') or ''))
-        if m:c_=m[1].upper();BYC[y['b']].setdefault(kr_more.STY[y['b']](c_) if y['b'] in kr_more.STY else c_,y)
+    if y['b'] in CODES:
+        m=re.search(CODES[y['b']].replace('$',r'(?:\?.*)?$'),Q(y.get('src') or ''))
+        if m:c_=m[1].upper();BYC[y['b']].setdefault(STYS[y['b']](c_) if y['b'] in STYS else c_,y)
         m=re.search(r'(\d{3})[.-](\d{3})\b',y['n']+' '+y['k']) if y['b']=='a-lange-soehne' else re.search(r'(RDDB[A-Z0-9]+)',y['n'].upper()) if y['b']=='roger-dubuis' else None
         if m:BYC[y['b']].setdefault('-'.join(m.groups()),y)
+def art(b,u): # the house's article number in an address
+    r=CODES.get(b) or CODE.get(b);m=r and re.search(r.replace('$',r'(?:\?.*)?$'),Q(u or ''),re.I);return m[1].upper() if m else ''
+def sty(b,c):return STYS[b](c) if b in STYS else c[:STYLE[b]] if b in STYLE else c
+def other(y,x): # both carry a number and it is not the same model: another piece, whatever it is called
+    c=art(y['b'],y.get('src'));return bool(c and x['_c'] and sty(y['b'],c)!=sty(x['b'],x['_c'].upper()))
+NOTSAME=collections.Counter()
 for x in R:
+    if x['b']=='golden-goose' and re.match(r'G[WMU]F\d',str(x.get('_c') or '').upper()) and x['c']!='shoes':x['c'],x['s']='shoes','sneakers' # a sneaker with studs is no earring
     if x['b'] not in FASH or x['c'] in('beauty',):continue
     same=BYC[x['b']].get(x['_st']) if x['b'] in BYC else None
     q=([same] if same and (same['c']==x['c'] or {same['c'],x['c']}<={'bag','acc'}) else [])+TK.get((x['b'],x['c'],tok(x['k'])),[])+(TE.get((x['b'],x['c'],ent(x['n'].rsplit(' ',1)[0])),[]) if x['b'] in('burberry','valentino','moncler') else [])
     q=[y for y in q if y is same or y['s']==x['s'] or tok(y['k'])==tok(x['k'])]
+    n_=len(q);q=[y for y in q if y is same or not other(y,x)];NOTSAME[x['b']]+=n_-len(q)
     if not q:continue
     y=q[0];won='한국' in (y.get('pSrc') or '') or '공식 홈페이지(' in (y.get('pSrc') or '');a,b_=y.get('p') or 0,x.get('p') or 0
     if y is not same and a and b_ and (abs(a-b_)>.12*a if won else not .5*b_<=a<=1.7*b_):continue # another piece under the same name
     z=PT.setdefault(y['id'],{});RM.append(x)
-    if b_ and not won and 'p' not in z:z.update(p=b_,pAt=AT,pSrc=x['pSrc'],np=None,fp=None);z['src']=x['src']
+    if b_ and not won and 'p' not in z:z.update(p=b_,pAt=AT,pSrc=x['pSrc'],np=None,fp=x.get('fp'));z['src']=x['src']
     c_=uq((z.get('cl') or y.get('cl') or [])+x['cl'])[:12]
     if c_!=(y.get('cl') or []) and (y.get('fx') or len(c_)<=6):z['cl']=c_
     sp_=dict(y.get('spec') or {});new_={k:v for k,v in x['spec'].items() if k not in sp_ and k in('소재','크기','제조','굽') and not(k=='제조' and '생산' in sp_)}
@@ -280,7 +337,7 @@ for x in R:
     if y['b']=='breguet':pass
     if y['b']=='a-lange-soehne' and x.get('end') and not y.get('end') and not y.get('p'):z.update(end=1)
     if x.get('np')==2 and not y.get('p') and y.get('np')!=2 and not x.get('end'):z['np']=2
-    if not y.get('ph') and x['_im'] and y['id'] not in CAND:CAND[y['id']]={'im':x['_im'][:8],'new':0}
+    if x['_im'] and y['id'] not in CAND and (not y.get('ph') or len(OFFN.get(y['id'],[]))<min(3,len(x['_im']))):CAND[y['id']]={'im':x['_im'][:8],**({'new':0} if not y.get('ph') else {'old':1})}
 R=[x for x in R if not any(x is r for r in RM)]
 R=[x for x in R if not(x['b']=='loewe' and x.get('np'))] # neither price nor picture can be had from its site: a name alone helps nobody
 PT={i:z for i,z in PT.items() if z}
@@ -292,6 +349,7 @@ for i,z in PT.items():
     if i in OWN_ and len(z.get('cl') or [])>6:z.pop('cl')
 0;print(len(RM),'merged into',len(PT),'items we had')
 # one name for several items of a house: metal, colour, size, then the model number tell them apart
+print('same name, another number',dict(NOTSAME))
 def dup():return collections.Counter((x['b'],nk(x['k'])) for x in R)
 for step in(lambda x:x['spec'].get('소재','').split(',')[0] if x['c'] in('jewelry','watch') else '',lambda x:x['_col'] if x['c'] not in('jewelry','watch') and re.search('[가-힣]',x['_col']) and len(x['_col'])<14 else '',lambda x:x['spec'].get('케이스','') if x['c']=='watch' else x['spec'].get('크기','') if len(x['spec'].get('크기',''))<16 else '',lambda x:x['_c']):
     D=dup()
@@ -305,6 +363,8 @@ D=dup()
 for x in R:
     if D[x['b'],nk(x['k'])]>1 or nk(x['k']) in HV[x['b']]:kk_=re.sub(r' \([^()]*\)$','',x['k']);x['k']=(kk_ if len(kk_)<=56-len(x['_c']) else re.sub(r'[ ,][^ ,]*$','',kk_[:56-len(x['_c'])])).rstrip(' ,')+f" ({x['_c']})"
 slug=lambda s:re.sub(r'-+','-',re.sub(r'[^a-z0-9]+','-',s.lower())).strip('-')
+import os;from cls import CAT as CATK
+KKD=json.load(open('.work/lux/ko_kinds.json')) if os.path.exists('.work/lux/ko_kinds.json') else {}
 F=[]
 for x in R:
     im=x.pop('_im');x.pop('_st',None);x.pop('_c');x.pop('_col');i=slug(x['b']+'-'+x['n'])[:64].strip('-');z=2;j=i
@@ -313,12 +373,29 @@ for x in R:
         if not x.get(q):x.pop(q,None)
     if x.get('np') and not x.get('spec') and not x.get('mt'):why[x['b']+' nothing but a name']+=1;continue
     while j in IDS:j=f'{i[:61].rstrip(chr(45))}-{z}';z+=1
+    if x['s']=='shearling' and re.search('퍼퍼|푸퍼|패딩|다운 ',x['k']):x['s']='down'
     x['id']=j;IDS.add(j);F.append(x)
+    if j in KKD and CATOF.get(KKD[j]) or j in KKD and KKD[j] in CATK:x['s']=KKD[j];x['c']=CATOF.get(KKD[j]) or CATK[KKD[j]]
     if im:CAND[j]={'im':im[:8],'new':1}
+KEEP012={json.loads(l)['id'] for l in open('.work/hold/ko_012.jsonl')};NPC=collections.Counter();NPMAX={'qeelin':40,'glashuette-original':45,'zegna':60,'a-lange-soehne':90,'girard-perregaux':10} # a new item whose price nobody can see helps little: a few models of each house at most
+for x in F: # the sex the name gives, and cashmere where the name says it
+    if re.search(r"\bMen[’']?s\b",x['n']) and not re.search('(?i)women',x['n']):x['g']=['M']
+    elif re.search(r"(?i)\bwomen[’']?s\b",x['n']) and not re.search(r"\bMen[’']?s\b",x['n']):x['g']=['W']
+    if re.search('(?i)cashmere|cachemire',x['n']) and x['c'] in('clothing','acc') and x.get('mt') and 'cashmere' not in x['mt'] and not re.search('(?i)leather|suede|calf',x['n']):
+        x['mt']=x['mt']+['cashmere'];q=x.get('spec',{}).get('소재','')
+        if q and '%' not in q and '캐시미어' not in q:x['spec']['소재']=q+', 캐시미어'
+G_=[];import kword;PET=kword.PET
+for x in F:
+    if PET.search(x['k']):why['for a dog']+=1;CAND.pop(x['id'],None);continue
+    if x.get('np') and x['id'] not in KEEP012:
+        NPC[x['b']]+=1
+        if NPC[x['b']]>NPMAX.get(x['b'],0):why[x['b']+' new, no price']+=1;CAND.pop(x['id'],None);continue
+    G_.append(x)
+F=G_
 print(len(F),'items',sum(1 for x in F if not x.get('np')),'with price',len(CAND),'with pictures',collections.Counter(x['b'] for x in F));print(dict(why))
 json.dump(NS if 'NS' in globals() else [],open('.work/lux/kr_nokind.json','w'),ensure_ascii=False)
 if '-n' not in sys.argv:
-    open(OUT+'zzsko.patches.jsonl','w').write(''.join(json.dumps({'id':i,'patch':{k:v for k,v in z.items()}},ensure_ascii=False)+'\n' for i,z in PT.items()));open(OUT+'ko.products.jsonl','w').write(('\n'.join(json.dumps(x,ensure_ascii=False) for x in F)+'\n').replace('‑','-').replace('♡','Love'));json.dump(CAND,open('.work/lux/cand_kr.json','w'),ensure_ascii=False)
+    import kword;print(kword.run(F,[(y['b'],y['k']) for y in CUR]),'names spelled in Korean');open(OUT+'zzsko.patches.jsonl','w').write(''.join(json.dumps({'id':i,'patch':{k:v for k,v in z.items()}},ensure_ascii=False)+'\n' for i,z in PT.items()));open(OUT+'ko.products.jsonl','w').write(('\n'.join(json.dumps(x,ensure_ascii=False) for x in F)+'\n').replace('‑','-').replace('♡','Love'));json.dump(CAND,open('.work/lux/cand_kr.json','w'),ensure_ascii=False)
 else:
     import random;random.seed(int(sys.argv[-1]))
     for x in random.sample(F,min(60,len(F))):print(x['b'][:10],'|',x['k'],'|',x['n'][:60],'|',x['s'],x['g'][0],x['p'],x.get('cl'),x.get('mt'),x.get('spec'),len(CAND.get(x['id'],{'im':[]})['im']))

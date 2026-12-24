@@ -43,8 +43,25 @@ const dbl = [...houses.values()].filter((l) => l.length > 1); ok(!dbl.length, 'n
 // a price that is a round figure only once the tax is put back on is what the shop shows to visitors from abroad, not its list price
 const gbp = new Map(); for (const p of D.PRODUCTS) if (p.fp?.[1] === 'GBP') gbp.set(p.b, [...(gbp.get(p.b) || []), p.fp[0]]);
 const bare = [...gbp].filter(([, v]) => v.length >= 5 && v.filter((n) => Math.abs(n % 1) > 0.01 && Math.abs(n * 1.2 - Math.round(n * 1.2)) < 0.02).length > v.length * 0.2).map(([b]) => b); ok(!bare.length, 'British list prices include the tax', bare.join(' '));
+// the same for the euro shops: nearly every figure of a house is round only with one country's tax on it
+const eur = new Map(); for (const p of D.PRODUCTS) if (p.fp?.[1] === 'EUR' && p.fx) eur.set(p.b, [...(eur.get(p.b) || []), p.fp[0]]); const whole = (v, t) => v.filter((n) => Math.abs(n * t * 2 - Math.round(n * t * 2)) < 0.03).length / v.length;
+const bareE = [...eur].filter(([, v]) => v.length >= 20 && whole(v, 1) < 0.8 && [1.19, 1.2, 1.21, 1.22].some((t) => whole(v, t) > 0.95)).map(([b]) => b); ok(!bareE.length, 'euro list prices include the tax', bareE.join(' '));
 // one picture in front of many items is an advert or a placeholder of the shop
 const pics = JSON.parse(fs.readFileSync(path.join(root, 'tools/photos/official.json'), 'utf8')); const lead = new Map(); for (const p of D.PRODUCTS) { const u = pics[p.id]?.[0]?.[0]; if (u) lead.set(u, [...(lead.get(u) || []), p.id]); }
 const same = [...lead.values()].filter((l) => l.length > 8 || (l.length > 1 && new Set(l.map((id) => D.PRODUCTS.find((p) => p.id === id).c)).size > 1)); ok(!same.length, 'no picture stands in front of different things', same.map((l) => l.slice(0, 3).join(' = ')).join('; '));
+// names: what the app shows abroad is not Korean, no hidden blanks (a search would miss them), nothing cut inside a bracket
+const hangul = D.PRODUCTS.filter((p) => /[가-힣]/.test(p.n)).map((p) => p.id); ok(!hangul.length, 'the original name is not written in Korean', hangul.slice(0, 9).join(' '));
+const blank = D.PRODUCTS.filter((p) => /[\u00a0\u00ad\u2000-\u200f\u2028\u2029\u202f\u3000\ufeff]| {2}|^ | $/.test(p.k + '|' + p.n)).map((p) => p.id); ok(!blank.length, 'no hidden or double blanks in names', blank.slice(0, 9).join(' '));
+const open = D.PRODUCTS.filter((p) => ['()', '[]', '“”'].some(([a, b]) => p.k.split(a).length !== p.k.split(b).length) || p.k.split('"').length % 2 === 0 || / \($|[,&]$/.test(p.k)).map((p) => p.id); ok(!open.length, 'no name is cut in the middle', open.slice(0, 9).join(' '));
+// one article number of a house is one item, and the number an item is called by is the one of its page
+const ART = { chaumet: /(\d{6}(?:-\d+)?)$/, cartier: /-(?:cr)?([a-z]{1,3}\d{5,8})$/, rolex: /(m\d{4,6}[a-z]*-\d{4})$/, 'van-cleef': /(vcar[a-z0-9]{6,})/, tudor: /(m\d{4,6}[a-z]*-\d{4})$/, omega: /(\d{14})/, piaget: /-(g\d[0-9a-z]{6})$/, chopard: /(\d{5,6}[a-z]?-\d{4})$/, messika: /-(\d{4,}-[a-z]{2})$/ };
+const art = (p, t) => ART[p.b] && decodeURIComponent(String(t || '').split('?')[0]).toLowerCase().replace(/\.html?$|\/$/, '').match(ART[p.b])?.[1];
+const nums = new Map(); for (const p of D.PRODUCTS) { const a = art(p, p.src); if (a) nums.set(`${p.b} ${a}`, [...(nums.get(`${p.b} ${a}`) || []), p.id]); }
+const again = [...nums].filter(([, l]) => l.length > 1); ok(!again.length, 'an article number stands in the list once', again.map(([k, l]) => `${k}: ${l.join(' = ')}`).join('; '));
+const swapped = D.PRODUCTS.filter((p) => ['rolex', 'tudor', 'messika'].includes(p.b) && art(p, p.src) && art(p, p.id) && art(p, p.src) !== art(p, p.id)).map((p) => p.id); ok(!swapped.length, 'the price and the page are those of the very number', swapped.join(' '));
+// a house of one trade: its other goods say what they are (a lock of a jeweller is no bag, a ring jacket no jacket)
+const SAY = { bag: /백|토트|클러치|파우치|미노디에르|포셰트|트렁크|캐리어|케이스|가방|호보|버킷|홀더|홀드올/, clothing: /셔츠|티|스웨트|카디건|재킷|코트|드레스|팬츠|니트|스카프|로브|베스트|스웨터|탑|톱|쇼츠|스커트|파자마|블라우스|후디|수영|케이프|바디수트|브리프/ };
+const trade = new Map(); for (const p of D.PRODUCTS) { const t = trade.get(p.b) || { n: 0, j: 0 }; t.n += 1; t.j += p.c === 'jewelry' ? 1 : 0; trade.set(p.b, t); }
+const lost2 = D.PRODUCTS.filter((p) => trade.get(p.b).n > 7 && trade.get(p.b).j / trade.get(p.b).n > 0.8 && SAY[p.c] && (!SAY[p.c].test(p.k) || /이터니티|링 재킷|이어 재킷|아이스 버킷/.test(p.k))).map((p) => p.id); ok(!lost2.length, "a jeweller's pieces do not stand among bags and clothes", lost2.slice(0, 9).join(' '));
 const ps = D.PRODUCTS.filter((p) => p.c === 'car' && /^0\d+PS$/.test(p.spec?.출력 || '')).map((p) => p.id); ok(!ps.length, 'engine power is read whole', ps.join(' '));
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

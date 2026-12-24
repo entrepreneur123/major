@@ -37,7 +37,7 @@ def chaumet():
         k=(co[1]+' '+t2 if co[0] not in t2 else t2);w=re.search(r'(\d+(?:[.,]\d+)?) ?mm',t);st=[a for a in KS if a[0] in t+' '+h]
         sp={'소재':', '.join([me[0].replace('옐로우','옐로')]+list(dict.fromkeys(a[0] for a in st)))[:80]}
         if w:sp['폭' if ki[1] in('ring','band','bracelet','bangle') else '크기']=w[1].replace(',','.')+'mm'
-        ct=re.search(r'약 (\d(?:\.\d+)?)캐럿',d)
+        ct=re.search(r'약 (\d{1,2}(?:\.\d+)?) ?캐럿',d)
         if ct:sp['캐럿']='약 '+ct[1]+'캐럿'
         en=' '.join(z if z in('and','of','with') else z.upper() if z in('ii',) else z[:1].upper()+z[1:] for z in re.sub(r'(\d) (\d\d) carat',r'\1.\2 carat',re.sub(r'(\d)-(\d)mm',r'\1.\2mm',sl[:m.start()]).replace('-',' ')).split());en=en.replace('Diamond Diamonds','Diamonds')
         yield dict(b='chaumet',n=(co[2]+' '+en)[:82].rstrip(' ,')+' '+m[1].upper(),k=k+(' (한 짝)' if one else ''),c='watch' if ki[1]=='jewelwatch' else 'jewelry',s=ki[1],g=['W'] if co[1]!='리앙 에비당스' and ki[1]!='band' else ['U'],p=(x.get('pm') or 0)//100,cl=[me[2]],mt=[me[1]]+list(dict.fromkeys(a[1] for a in st)),spec=sp,src=x['u'],code=m[1].upper(),st=m[1],im=['https:'+i if i.startswith('//') else i for i in (x['im'] or [])][:7],col='',sale=0)

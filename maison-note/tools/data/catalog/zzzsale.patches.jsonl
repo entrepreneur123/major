@@ -12,39 +12,93 @@
 {"id": "alexandre-birman-thay-slouch-ttk-90", "patch": {"p": 1633000, "pAt": "2026.12.24 확인"}}
 {"id": "alexandre-birman-tita-wave-85", "patch": {"p": 1186000, "pAt": "2026.12.24 확인"}}
 {"id": "alexandre-birman-tita-wrap-85", "patch": {"p": 1186000, "pAt": "2026.12.24 확인"}}
-{"id": "altuzarra-coleman-sweater", "patch": {"p": 1225100, "pAt": "2026.12.24 확인"}}
-{"id": "altuzarra-harburg-jacket", "patch": {"p": 4783900, "pAt": "2026.12.24 확인"}}
-{"id": "altuzarra-haven-sweater", "patch": {"p": 1088200, "pAt": "2026.12.24 확인"}}
-{"id": "altuzarra-jackie-dress", "patch": {"p": 3688900, "pAt": "2026.12.24 확인"}}
-{"id": "altuzarra-kasos-dress", "patch": {"p": 1909500, "pAt": "2026.12.24 확인"}}
-{"id": "altuzarra-kenny-coat", "patch": {"p": 7247700, "pAt": "2026.12.24 확인"}}
-{"id": "altuzarra-lester-sweater", "patch": {"p": 1362000, "pAt": "2026.12.24 확인"}}
-{"id": "altuzarra-marvell-sweater", "patch": {"p": 1088200, "pAt": "2026.12.24 확인"}}
-{"id": "altuzarra-parish-sweater", "patch": {"p": 1088200, "pAt": "2026.12.24 확인"}}
-{"id": "altuzarra-ramblers-sweater", "patch": {"p": 1362000, "pAt": "2026.12.24 확인"}}
-{"id": "altuzarra-wilson-pant", "patch": {"p": 1225100, "pAt": "2026.12.24 확인"}}
+{"id": "altuzarra-blake-coat", "patch": {"p": 7520900, "pAt": "2026.12.24 확인"}}
+{"id": "altuzarra-brooks-top", "patch": {"p": 1772500, "pAt": "2026.12.24 확인"}}
+{"id": "altuzarra-callahan-skirt", "patch": {"p": 1361900, "pAt": "2026.12.24 확인"}}
+{"id": "altuzarra-carmel-dress", "patch": {"p": 2046200, "pAt": "2026.12.24 확인"}}
+{"id": "altuzarra-carter-top", "patch": {"p": 1088100, "pAt": "2026.12.24 확인"}}
+{"id": "altuzarra-clay-sweater", "patch": {"p": 814400, "pAt": "2026.12.24 확인"}}
+{"id": "altuzarra-cole-top", "patch": {"p": 677500, "pAt": "2026.12.24 확인"}}
+{"id": "altuzarra-coleman-sweater", "patch": {"p": 1225000, "pAt": "2026.12.24 확인"}}
+{"id": "altuzarra-dash-pant", "patch": {"p": 951300, "pAt": "2026.12.24 확인"}}
+{"id": "altuzarra-dixon-jacket", "patch": {"p": 3825500, "pAt": "2026.12.24 확인"}}
+{"id": "altuzarra-floyd-dress", "patch": {"p": 2319900, "pAt": "2026.12.24 확인"}}
+{"id": "altuzarra-frida-dress", "patch": {"p": 2046200, "pAt": "2026.12.24 확인"}}
+{"id": "altuzarra-glenn-top", "patch": {"p": 1225000, "pAt": "2026.12.24 확인"}}
+{"id": "altuzarra-harburg-jacket", "patch": {"p": 4783500, "pAt": "2026.12.24 확인"}}
+{"id": "altuzarra-haven-sweater", "patch": {"p": 1088100, "pAt": "2026.12.24 확인"}}
+{"id": "altuzarra-howard-sweater", "patch": {"p": 1225000, "pAt": "2026.12.24 확인"}}
+{"id": "altuzarra-irving-jacket", "patch": {"p": 1909300, "pAt": "2026.12.24 확인"}}
+{"id": "altuzarra-jackie-dress", "patch": {"p": 3688600, "pAt": "2026.12.24 확인"}}
+{"id": "altuzarra-kasos-dress", "patch": {"p": 1909300, "pAt": "2026.12.24 확인"}}
+{"id": "altuzarra-kenny-coat", "patch": {"p": 7247100, "pAt": "2026.12.24 확인"}}
+{"id": "altuzarra-lester-sweater", "patch": {"p": 1361900, "pAt": "2026.12.24 확인"}}
+{"id": "altuzarra-link-sweater", "patch": {"p": 1088100, "pAt": "2026.12.24 확인"}}
+{"id": "altuzarra-mack-jacket", "patch": {"p": 1361900, "pAt": "2026.12.24 확인"}}
+{"id": "altuzarra-mack-skirt", "patch": {"p": 1772500, "pAt": "2026.12.24 확인"}}
+{"id": "altuzarra-malik-skirt", "patch": {"p": 1361900, "pAt": "2026.12.24 확인"}}
+{"id": "altuzarra-manny-sweater", "patch": {"p": 677500, "pAt": "2026.12.24 확인"}}
+{"id": "altuzarra-margot-top", "patch": {"p": 1225000, "pAt": "2026.12.24 확인"}}
+{"id": "altuzarra-marvell-sweater", "patch": {"p": 1088100, "pAt": "2026.12.24 확인"}}
+{"id": "altuzarra-monti-skirt", "patch": {"p": 2114600, "pAt": "2026.12.24 확인"}}
+{"id": "altuzarra-moonlight-dress", "patch": {"p": 3825500, "pAt": "2026.12.24 확인"}}
+{"id": "altuzarra-nelly-dress", "patch": {"p": 2046200, "pAt": "2026.12.24 확인"}}
+{"id": "altuzarra-palmer-sweater", "patch": {"p": 1498700, "pAt": "2026.12.24 확인"}}
+{"id": "altuzarra-parish-sweater", "patch": {"p": 1088100, "pAt": "2026.12.24 확인"}}
+{"id": "altuzarra-paulina-dress", "patch": {"p": 2046200, "pAt": "2026.12.24 확인"}}
+{"id": "altuzarra-paulina-dress-2", "patch": {"p": 1909300, "pAt": "2026.12.24 확인"}}
+{"id": "altuzarra-ramblers-sweater", "patch": {"p": 1361900, "pAt": "2026.12.24 확인"}}
+{"id": "altuzarra-simons-jacket-2", "patch": {"p": 4509800, "pAt": "2026.12.24 확인"}}
+{"id": "altuzarra-sissi-dress", "patch": {"p": 1361900, "pAt": "2026.12.24 확인"}}
+{"id": "altuzarra-tommy-top", "patch": {"p": 951300, "pAt": "2026.12.24 확인"}}
+{"id": "altuzarra-wilson-pant", "patch": {"p": 1225000, "pAt": "2026.12.24 확인"}}
 {"id": "anderson-sheppard-george-cortina-cotton-safari-shirt", "patch": {"p": 720100, "pAt": "2026.12.24 확인"}}
 {"id": "anderson-sheppard-george-cortina-fisherman-s-shirt", "patch": {"p": 720100, "pAt": "2026.12.24 확인"}}
 {"id": "anderson-sheppard-george-cortina-woven-belt", "patch": {"p": 254600, "pAt": "2026.12.24 확인"}}
+{"id": "andrea-wazen-amira-mini-sandal", "patch": {"p": 361000, "pAt": "2026.12.24 확인"}}
 {"id": "andrea-wazen-aw-heart-pouch", "patch": {"p": 477000, "pAt": "2026.12.24 확인"}}
 {"id": "andrea-wazen-barbara-05", "patch": {"p": 920000, "pAt": "2026.12.24 확인"}}
+{"id": "andrea-wazen-barbara-ballerina-05", "patch": {"p": 920000, "pAt": "2026.12.24 확인"}}
+{"id": "andrea-wazen-barbara-mini-2", "patch": {"p": 361000, "pAt": "2026.12.24 확인"}}
+{"id": "andrea-wazen-barbara-mini-3", "patch": {"p": 470000, "pAt": "2026.12.24 확인"}}
 {"id": "andrea-wazen-barby-05", "patch": {"p": 804000, "pAt": "2026.12.24 확인"}}
 {"id": "andrea-wazen-carol-75", "patch": {"p": 1465000, "pAt": "2026.12.24 확인"}}
 {"id": "andrea-wazen-carol-mule-75", "patch": {"p": 1465000, "pAt": "2026.12.24 확인"}}
+{"id": "andrea-wazen-caroline-10", "patch": {"p": 1219000, "pAt": "2026.12.24 확인"}}
 {"id": "andrea-wazen-dassy-sandal-105", "patch": {"p": 1320000, "pAt": "2026.12.24 확인"}}
-{"id": "andrea-wazen-emma-105", "patch": {"p": 1295000, "pAt": "2026.12.24 확인"}}
+{"id": "andrea-wazen-denver-105-pump-nude", "patch": {"p": 1076000, "pAt": "2026.12.24 확인"}}
+{"id": "andrea-wazen-denver-85-pump-nude", "patch": {"p": 1076000, "pAt": "2026.12.24 확인"}}
+{"id": "andrea-wazen-emma-105", "patch": {"p": 1294000, "pAt": "2026.12.24 확인"}}
+{"id": "andrea-wazen-emma-105-pump-nude", "patch": {"p": 1294000, "pAt": "2026.12.24 확인"}}
+{"id": "andrea-wazen-franca-105-glitz-nude", "patch": {"p": 1533000, "pAt": "2026.12.24 확인"}}
+{"id": "andrea-wazen-franca-mini", "patch": {"p": 361000, "pAt": "2026.12.24 확인"}}
 {"id": "andrea-wazen-hally-85", "patch": {"p": 1213000, "pAt": "2026.12.24 확인"}}
-{"id": "andrea-wazen-janis-mule-85", "patch": {"p": 1295000, "pAt": "2026.12.24 확인"}}
+{"id": "andrea-wazen-ines-10", "patch": {"p": 1158000, "pAt": "2026.12.24 확인"}}
+{"id": "andrea-wazen-janis-mule-85", "patch": {"p": 1294000, "pAt": "2026.12.24 확인"}}
+{"id": "andrea-wazen-jen-sling-105", "patch": {"p": 1492000, "pAt": "2026.12.24 확인"}}
 {"id": "andrea-wazen-julie-ballerina-15", "patch": {"p": 1308000, "pAt": "2026.12.24 확인"}}
+{"id": "andrea-wazen-julie-ballerina-15-lace", "patch": {"p": 1172000, "pAt": "2026.12.24 확인"}}
+{"id": "andrea-wazen-katy-105-denim-mixed", "patch": {"p": 1292000, "pAt": "2026.12.24 확인"}}
 {"id": "andrea-wazen-katy-mini", "patch": {"p": 361000, "pAt": "2026.12.24 확인"}}
 {"id": "andrea-wazen-katy-sling-105", "patch": {"p": 1533000, "pAt": "2026.12.24 확인"}}
 {"id": "andrea-wazen-katy-sling-75", "patch": {"p": 1594000, "pAt": "2026.12.24 확인"}}
-{"id": "andrea-wazen-katy-slipper-20", "patch": {"p": 1186000, "pAt": "2026.12.24 확인"}}
-{"id": "andrea-wazen-katy-wrap-75", "patch": {"p": 1513000, "pAt": "2026.12.24 확인"}}
+{"id": "andrea-wazen-katy-slipper-20", "patch": {"p": 1185000, "pAt": "2026.12.24 확인"}}
+{"id": "andrea-wazen-katy-wrap-75", "patch": {"p": 1512000, "pAt": "2026.12.24 확인"}}
+{"id": "andrea-wazen-kay-mini-2", "patch": {"p": 470000, "pAt": "2026.12.24 확인"}}
+{"id": "andrea-wazen-kris-mule-105", "patch": {"p": 1335000, "pAt": "2026.12.24 확인"}}
 {"id": "andrea-wazen-kris-mule-75", "patch": {"p": 1267000, "pAt": "2026.12.24 확인"}}
 {"id": "andrea-wazen-laila-55", "patch": {"p": 1192000, "pAt": "2026.12.24 확인"}}
-{"id": "andrea-wazen-nora-20", "patch": {"p": 1295000, "pAt": "2026.12.24 확인"}}
-{"id": "andrea-wazen-tabaris-mule-85", "patch": {"p": 1295000, "pAt": "2026.12.24 확인"}}
+{"id": "andrea-wazen-marilyn-75-marylin-elaphe", "patch": {"p": 1260000, "pAt": "2026.12.24 확인"}}
+{"id": "andrea-wazen-marilyn-75-metallic-silver", "patch": {"p": 1192000, "pAt": "2026.12.24 확인"}}
+{"id": "andrea-wazen-nora-105-3", "patch": {"p": 1424000, "pAt": "2026.12.24 확인"}}
+{"id": "andrea-wazen-nora-20", "patch": {"p": 1294000, "pAt": "2026.12.24 확인"}}
+{"id": "andrea-wazen-nora-85-pump", "patch": {"p": 1424000, "pAt": "2026.12.24 확인"}}
+{"id": "andrea-wazen-rouches-85-sandal", "patch": {"p": 1158000, "pAt": "2026.12.24 확인"}}
+{"id": "andrea-wazen-rouches-mule-105-denim", "patch": {"p": 1083000, "pAt": "2026.12.24 확인"}}
+{"id": "andrea-wazen-rouches-sandal-85", "patch": {"p": 1158000, "pAt": "2026.12.24 확인"}}
+{"id": "andrea-wazen-sienna-105", "patch": {"p": 1294000, "pAt": "2026.12.24 확인"}}
+{"id": "andrea-wazen-sienna-mule-85", "patch": {"p": 1219000, "pAt": "2026.12.24 확인"}}
+{"id": "andrea-wazen-tabaris-mule-85", "patch": {"p": 1294000, "pAt": "2026.12.24 확인"}}
 {"id": "aubercy-la-chukka-boot-iconique-indy-bleu-jeans-archives", "patch": {"p": 2264000, "pAt": "2026.12.24 확인"}}
 {"id": "aubercy-la-lawrence-la-bottine-a-boutons-le-soulier-de-dan", "patch": {"p": 3067000, "pAt": "2026.12.24 확인"}}
 {"id": "aubercy-le-mocassin-a-masque-lupin-en-cuir-graine-marron", "patch": {"p": 2410000, "pAt": "2026.12.24 확인"}}
@@ -71,7 +125,6 @@
 {"id": "chloe-alphabet-key-case-in-grained-leather", "patch": {"p": 470000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.chloe.com/ko-kr/p/spring-2027/key-ring/CH25UP950P4727J.html"}}
 {"id": "chloe-aly-sunglasses-2", "patch": {"p": 625000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.chloe.com/ko-kr/p/eyewear/sunglasses/CHC25SEK0286757.html"}}
 {"id": "chloe-camera-bag-in-shiny-leather", "patch": {"p": 0, "np": 1, "pAt": null, "pSrc": null, "fp": null}}
-{"id": "chloe-chloe-jelly-sandal", "patch": {"p": 860000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.chloe.com/ko-kr/p/shoes/flat-sandals/CHC25U09VRQ6V7.html"}}
 {"id": "chloe-cropped-fitted-logo-sweater-in-a-wool-knit", "patch": {"p": 1580000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.chloe.com/ko-kr/p/ready-to-wear/pullover/CH26SMP39710012.html"}}
 {"id": "chloe-envelope-badge-holder-in-grained-leather", "patch": {"p": 680000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.chloe.com/ko-kr/p/small-leather-goods/pass-holder/CH26WP583O93001.html"}}
 {"id": "chloe-envelope-card-holder-in-grained-leather", "patch": {"p": 506000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.chloe.com/ko-kr/p/small-leather-goods/card-holder/CH25SP537O93001.html"}}
@@ -79,27 +132,19 @@
 {"id": "chloe-gathered-cropped-top-in-cotton-poplin", "patch": {"p": 3030000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.chloe.com/ko-kr/p/ready-to-wear/top/CH26UHT853119CA.html"}}
 {"id": "chloe-high-neck-gathered-trench-coat-in-cotton-poplin", "patch": {"p": 6250000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.chloe.com/ko-kr/p/ready-to-wear/coat/CH26UMA04144278.html"}}
 {"id": "chloe-high-neck-oversized-cape-coat-in-cotton-poplin", "patch": {"p": 5350000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.chloe.com/ko-kr/p/ready-to-wear/coat/CH26UMA121443B6.html"}}
-{"id": "chloe-holly-sunglasses", "patch": {"p": 625000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.chloe.com/ko-kr/p/eyewear/sunglasses/CH26SEK0350215.html"}}
-{"id": "chloe-janis-over-the-knee-boot", "patch": {"p": 2470000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.chloe.com/ko-kr/p/shoes/over-the-knee-boots/CHC25A11HSV001.html"}}
+{"id": "chloe-holly-sunglasses", "patch": {"p": 625000, "pAt": "2026.12.24 확인"}}
 {"id": "chloe-jelly-sandal", "patch": {"p": 860000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.chloe.com/ko-kr/p/shoes/flat-sandals/CHC25U09VRQ6L9.html"}}
 {"id": "chloe-judy-eyeglasses", "patch": {"p": 490000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.chloe.com/ko-kr/p/eyewear/eyeglasses/CH26SEK0367218.html"}}
 {"id": "chloe-kick-sneaker-2", "patch": {"p": 1080000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.chloe.com/ko-kr/p/shoes/sneakers/CH26S15RVQ25X.html"}}
-{"id": "chloe-knotted-strap-cropped-top-in-soft-cotton", "patch": {"p": 2050000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.chloe.com/ko-kr/p/ready-to-wear/top/CH26AHT763105ZA.html"}}
 {"id": "chloe-large-woody-tote-bag-in-linen", "patch": {"p": 0, "np": 1, "pAt": null, "pSrc": null, "fp": null}}
-{"id": "chloe-lauren-ballerina", "patch": {"p": 860000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.chloe.com/ko-kr/p/shoes/ballerinas/CHC16A16075001.html"}}
-{"id": "chloe-lola-over-the-knee-boot", "patch": {"p": 4390000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.chloe.com/ko-kr/p/shoes/over-the-knee-boots/CH26S15XVV001.html"}}
 {"id": "chloe-marcie-bag-in-grained-leather", "patch": {"p": 3700000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.chloe.com/ko-kr/p/bags/handbag/CHC22AS660I3125M.html"}}
-{"id": "chloe-marcie-eyeglasses", "patch": {"p": 565000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.chloe.com/ko-kr/p/eyewear/eyeglasses/CHC24SEK0238001.html"}}
 {"id": "chloe-marcie-long-wallet-with-flap-in-grained-leather", "patch": {"p": 0, "np": 1, "pAt": null, "pSrc": null, "fp": null}}
-{"id": "chloe-maxime-sandal", "patch": {"p": 1260000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.chloe.com/ko-kr/p/shoes/flat-sandals/CH26A21HYR001.html"}}
 {"id": "chloe-medals-earrings", "patch": {"p": 1080000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.chloe.com/ko-kr/p/accessories/earrings/CH26SJE08CB79HA.html"}}
 {"id": "chloe-medium-woody-tote-bag-in-linen", "patch": {"p": 1850000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.chloe.com/ko-kr/p/bags/tote-bag/CHC22AS383I266J5.html"}}
-{"id": "chloe-nama-wedge-sandal", "patch": {"p": 1260000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.chloe.com/ko-kr/p/shoes/sandals/CHC24A05DNC122.html"}}
-{"id": "chloe-nama-wedge-slide", "patch": {"p": 1090000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.chloe.com/ko-kr/p/shoes/sandals/CHC25A10XSN265.html"}}
 {"id": "chloe-off-the-shoulder-mini-jumpsuit-in-washed-silk-satin", "patch": {"p": 9130000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.chloe.com/ko-kr/p/ready-to-wear/jumpsuit/CH26USL04008112.html"}}
 {"id": "chloe-paddington-bandeau-scarf-in-silk-twill", "patch": {"p": 340000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.chloe.com/ko-kr/p/accessories/bandeau/CH26ATB02TWI6ZB.html"}}
 {"id": "chloe-perfume-case-in-shiny-leather", "patch": {"p": 570000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.chloe.com/ko-kr/p/fragrances/makeup-pouch/CH25SP700N8323N.html"}}
-{"id": "chloe-salome-eyeglasses", "patch": {"p": 430000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.chloe.com/ko-kr/p/eyewear/eyeglasses/CH26WEK0391218.html"}}
+{"id": "chloe-salome-eyeglasses", "patch": {"p": 430000, "pAt": "2026.12.24 확인"}}
 {"id": "chloe-sand-slide", "patch": {"p": 1330000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.chloe.com/ko-kr/p/shoes/slides/CH27S22Y4J001.html"}}
 {"id": "chloe-small-bracelet-hobo-bag-in-grained-leather", "patch": {"p": 0, "np": 1, "pAt": null, "pSrc": null, "fp": null}}
 {"id": "chloe-small-marcie-bag-in-grained-leather", "patch": {"p": 3300000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.chloe.com/ko-kr/p/bags/handbag/CHC22AS628I3125M.html"}}
@@ -107,21 +152,15 @@
 {"id": "chloe-small-paddington-bag-in-grained-leather", "patch": {"p": 3360000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.chloe.com/ko-kr/p/bags/shoulder-bag/CH26SS805P7527M.html"}}
 {"id": "chloe-sneakers-chc25s07ipl20s", "patch": {"p": 1080000, "pAt": "2026.12.24 확인", "np": null, "pSrc": "브랜드 공식 한국 사이트 가격"}}
 {"id": "chloe-straight-jeans-in-denim", "patch": {"p": 1700000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.chloe.com/ko-kr/p/ready-to-wear-denim/trousers/CH26UDP1115340C32.html"}}
-{"id": "chloe-stripy-beach-towel-in-cotton-toweling", "patch": {"p": 790000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.chloe.com/ko-kr/p/accessories/beach-towel/CH26ATE02SPN757.html"}}
 {"id": "chloe-susanna-flat", "patch": {"p": 1660000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.chloe.com/ko-kr/p/shoes/flats/CH26U16YRA6C1.html"}}
-{"id": "chloe-susanna-pump", "patch": {"p": 1730000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.chloe.com/ko-kr/p/shoes/pumps/CH26S16WWF001.html"}}
 {"id": "chloe-symbols-flamingo-key-ring-bag-charm-in-raffia-leathe", "patch": {"p": 680000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.chloe.com/ko-kr/p/small-leather-goods/key-ring/CH26UK211R646C6.html"}}
 {"id": "chloe-symbols-mini-paddington-bag-charm-in-grained-leather", "patch": {"p": 680000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.chloe.com/ko-kr/p/small-leather-goods/key-ring/CH26SK184O376I4.html"}}
 {"id": "chloe-tailored-vest-in-wool-gabardine", "patch": {"p": 2400000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.chloe.com/ko-kr/p/ready-to-wear/waistcoat/CH27SGI01269068.html"}}
 {"id": "chloe-the-chloe-iconic-bracelet-set", "patch": {"p": 825000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.chloe.com/ko-kr/p/accessories/bangle/CHC24WFB36CB79DC.html"}}
-{"id": "chloe-the-chloe-iconic-necklace", "patch": {"p": 720000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.chloe.com/ko-kr/p/accessories/necklace/CHC24AFO64CB79DC.html"}}
 {"id": "chloe-the-chloe-iconic-rings-set", "patch": {"p": 660000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.chloe.com/ko-kr/p/accessories/ring/CHC24AFR67CB79DC.html"}}
 {"id": "chloe-the-chloe-petal-earrings", "patch": {"p": 910000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.chloe.com/ko-kr/p/accessories/earrings/CHC24AFE81CB79DC.html"}}
 {"id": "chloe-the-chloe-shells-charm", "patch": {"p": 210000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.chloe.com/ko-kr/p/small-leather-goods/charms/CHC25UK056CB79DC.html"}}
 {"id": "chloe-the-treasure-tails-scarf-in-shearling", "patch": {"p": 5800000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.chloe.com/ko-kr/p/accessories/scarf/CH25WTS05LSB95F.html"}}
-{"id": "chloe-tulip-earrings", "patch": {"p": 1220000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.chloe.com/ko-kr/p/accessories/earrings/CH26WJE04BRE7ZN.html"}}
-{"id": "chloe-tulip-mono-earring", "patch": {"p": 1220000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.chloe.com/ko-kr/p/accessories/em/CH26WJM01BRE9DW.html"}}
-{"id": "chloe-tulip-ring", "patch": {"p": 790000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.chloe.com/ko-kr/p/accessories/ring/CH26WJR08RSB7ZN.html"}}
 {"id": "chloe-wild-flowers-beach-pillow-in-cotton-toweling", "patch": {"p": 510000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.chloe.com/ko-kr/p/accessories/other-accessorie/CH26UTO01SPN4ZA.html"}}
 {"id": "chloe-wild-flowers-pareo-in-cotton-voile", "patch": {"p": 785000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.chloe.com/ko-kr/p/accessories/pareo/CH26UTP01CNV91J.html"}}
 {"id": "chloe-woody-tote-bag-in-linen", "patch": {"p": 1850000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.chloe.com/ko-kr/p/bags/tote-bag/CHC22AS383I2690U.html"}}
@@ -153,9 +192,156 @@
 {"id": "christopher-john-rogers-wide-leg-culotte", "patch": {"p": 1748611, "pAt": "2026.12.24 확인"}}
 {"id": "christopher-john-rogers-wide-leg-flat-front-trouser", "patch": {"p": 2026491, "pAt": "2026.12.24 확인"}}
 {"id": "christopher-john-rogers-wiggle-dot-string-bikini-bottom", "patch": {"p": 440541, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-allover-crystal-embroidered-trench-coat", "patch": {"p": 4557100, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-allover-crystal-embroidery-tulle-choker", "patch": {"p": 705300, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-ankle-boots-with-transparent-heel", "patch": {"p": 3119500, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-ankle-length-cowboy-boots-with-dk-metal-toe-cap", "patch": {"p": 2893400, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-asymmetric-cut-out-gown", "patch": {"p": 3255100, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-asymmetric-fish-print-mesh-mini-dress", "patch": {"p": 2305700, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-asymmetric-fringe-knit-mini-skirt", "patch": {"p": 1763200, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-asymmetric-open-shoulder-knit-top", "patch": {"p": 1166400, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-asymmetric-oversized-bow-detail-gown", "patch": {"p": 5832000, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-asymmetrical-chest-cutout-jersey-bodysuit", "patch": {"p": 1057900, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-baguette-semicylinder-earring", "patch": {"p": 976600, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-bandeau-mesh-bodysuit", "patch": {"p": 1898800, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-black-crystal-rose-jumpsuit", "patch": {"p": 3743400, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-black-satin-shirt-jumpsuit", "patch": {"p": 4068900, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-black-tailored-shorts", "patch": {"p": 1627600, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-bow-detail-long-jersey-gloves", "patch": {"p": 1464800, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-boxy-cropped-leather-jacket", "patch": {"p": 7649400, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-brown-curly-shearling-jacket", "patch": {"p": 5859100, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-cactus-dahlia-and-drape-mini-dress", "patch": {"p": 2821100, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-cap-sleeve-cropped-denim-jacket", "patch": {"p": 2278600, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-circle-back-cutout-jacket", "patch": {"p": 3526400, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-colour-contrast-bow-detail-gown", "patch": {"p": 3363600, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-crystal-arch-and-long-sleeve-midi-dress", "patch": {"p": 3011000, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-crystal-ball-one-shoulder-midi-dress", "patch": {"p": 3607700, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-crystal-ball-tank-midi-dress", "patch": {"p": 1763200, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-crystal-bow-choker", "patch": {"p": 461200, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-crystal-claw-detail-sleeveless-dress", "patch": {"p": 2658300, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-crystal-claw-draped-mini-dress", "patch": {"p": 2631200, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-crystal-embellished-knit-jumper", "patch": {"p": 1193600, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-crystal-embellished-knit-midi-skirt", "patch": {"p": 976600, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-crystal-embellished-polo-knit-midi-dress", "patch": {"p": 1709000, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-crystal-embroidered-denim-trousers", "patch": {"p": 2387100, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-crystal-embroidered-neckline-midi-dress", "patch": {"p": 4367200, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-crystal-embroidered-net-crochet-shirt", "patch": {"p": 2007300, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-crystal-embroidered-polo-knit-top", "patch": {"p": 1085100, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-crystal-fish-hook-open-leg-skirt", "patch": {"p": 4964000, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-crystal-flame-chain-and-choker-wrap-top", "patch": {"p": 1718000, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-crystal-hotfix-off-shoulder-crop-top", "patch": {"p": 1356300, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-crystal-hotfix-waist-trousers", "patch": {"p": 1410600, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-crystal-leaf-tie-waist-jacket", "patch": {"p": 5967600, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-crystal-plexi-embroidery-fish-hook-denim-dress", "patch": {"p": 1998300, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-crystal-rose-halter-midi-dress", "patch": {"p": 3743400, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-crystal-star-and-straps-mini-dress", "patch": {"p": 3228000, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-crystal-strand-choker", "patch": {"p": 1220700, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-crystal-tentacle-embroidery-midi-dress", "patch": {"p": 4358200, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-crystal-tentacle-embroidery-midi-skirt", "patch": {"p": 2812100, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-deer-print-t-shirt", "patch": {"p": 651100, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-denim-mini-shorts", "patch": {"p": 949400, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-detachable-feather-trim-jumpsuit", "patch": {"p": 4150200, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-dk-buckle-detail-foil-leather-bag", "patch": {"p": 2712600, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-dk-city-bag", "patch": {"p": 2061600, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-dk-mini-city-bag", "patch": {"p": 1627600, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-double-breasted-tailored-chore-jacket", "patch": {"p": 3200900, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-draped-jersey-and-tulle-insert-mini-dress", "patch": {"p": 2739700, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-draped-sleeve-mini-knit-dress", "patch": {"p": 1247800, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-draped-sleeve-mini-sequin-dress", "patch": {"p": 2278600, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-drop-shoulder-midi-dress-with-bow", "patch": {"p": 3472100, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-elastic-waistband-satin-trousers", "patch": {"p": 1763200, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-faux-fur-trimmed-leather-hooded-anorak", "patch": {"p": 6320300, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-feather-and-crystal-brooch", "patch": {"p": 813800, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-feather-flower-detail-chunky-chain-belt", "patch": {"p": 1030800, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-feather-front-sleeveless-hoodie", "patch": {"p": 4611400, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-feather-print-wide-leg-denim-trousers", "patch": {"p": 1437700, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-feather-rhinestone-denim-mini-dress", "patch": {"p": 1627600, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-feather-slingback-pumps", "patch": {"p": 1926000, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-feather-trim-tailored-jacket", "patch": {"p": 4258700, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-flare-hem-sleeveless-macrame-dress", "patch": {"p": 2441300, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-floor-length-satin-blouse", "patch": {"p": 2522700, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-flower-chain-belt-denim-jacket", "patch": {"p": 3662000, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-fold-skirt-and-feather-trim-mini-dress", "patch": {"p": 10172100, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-fringe-draped-mini-knit-dress", "patch": {"p": 1600500, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-fringe-knit-top", "patch": {"p": 1817500, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-front-circle-cutout-knit-jumper", "patch": {"p": 895200, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-front-drape-skirt-polo-shirt-dress", "patch": {"p": 2170100, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-goggle-buckle-cami-mini-dress", "patch": {"p": 2260500, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-green-rose-triangle-bikini", "patch": {"p": 868100, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-hourglass-waist-tailored-jacket", "patch": {"p": 3526400, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-iridescent-pvc-cut-out-midi-dress", "patch": {"p": 5642100, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-iridescent-pvc-leg-cutout-mini-skirt", "patch": {"p": 1600500, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-knee-high-boot-with-feathers", "patch": {"p": 3092400, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-knee-high-leather-cowboy-boots", "patch": {"p": 2622200, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-knee-high-snake-boots", "patch": {"p": 2983800, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-large-crystal-embroidered-velvet-headband", "patch": {"p": 596800, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-leather-ankle-boots", "patch": {"p": 2549800, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-leather-biker-jacket", "patch": {"p": 4828400, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-leather-coat-dress", "patch": {"p": 10985900, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-leather-track-pants", "patch": {"p": 3173700, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-leather-trousers", "patch": {"p": 2577000, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-long-crystal-feather-gloves", "patch": {"p": 1139300, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-long-gloves-with-feathers", "patch": {"p": 1627600, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-loose-fit-biker-jeans", "patch": {"p": 2522700, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-metal-earrings-with-crystal-fringe", "patch": {"p": 1546200, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-metallic-leather-mini-skirt", "patch": {"p": 2712600, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-metallic-leather-trousers", "patch": {"p": 4340100, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-metallic-tube-trim-and-cutout-midi-dress", "patch": {"p": 3634900, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-napa-leather-thigh-high-boots", "patch": {"p": 2441300, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-napa-thigh-high-boots-with-transparent-heel", "patch": {"p": 3662000, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-noir-icon-mini-bag", "patch": {"p": 1410600, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-off-the-shoulder-crystal-wings-gown", "patch": {"p": 4014600, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-oil-stain-print-halter-neck-asymmetric-silk-dre", "patch": {"p": 3074300, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-oil-stain-printed-one-shoulder-mini-dress", "patch": {"p": 2079700, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-oil-stain-printed-silk-wrap-cropped-blouse", "patch": {"p": 2224300, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-oil-stain-printed-wrap-shirt-dress", "patch": {"p": 3408800, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-one-shoulder-bow-detail-bodysuit", "patch": {"p": 1546200, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-open-back-bodysuit", "patch": {"p": 1166400, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-open-back-tailored-gown", "patch": {"p": 3879000, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-open-leg-knit-midi-skirt", "patch": {"p": 1220700, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-oversized-david-koma-logo-scarf", "patch": {"p": 813800, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-oversized-scarf", "patch": {"p": 705300, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-oversized-shearling-jacket", "patch": {"p": 10362000, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-oversized-tailored-boucle-denim-jacket", "patch": {"p": 3228000, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-oversized-tweed-jacket", "patch": {"p": 3797600, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-padded-hip-detail-strapless-mini-dress", "patch": {"p": 2495600, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-padded-hip-detail-wool-coat", "patch": {"p": 4719900, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-patent-leather-knee-high-boots", "patch": {"p": 3553500, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-pearl-embellished-knit-cardigan", "patch": {"p": 1193600, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-pleated-tulle-and-feather-gloves", "patch": {"p": 1193600, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-plexi-mirror-embr-wrap-satin-shirt", "patch": {"p": 2658300, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-plexi-mirror-embroidered-strapless-dress", "patch": {"p": 4502900, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-plexi-mirrors-boxy-crop-top", "patch": {"p": 1817500, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-plexi-mirrors-midi-skirt", "patch": {"p": 2577000, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-pocket-detail-midi-skirt", "patch": {"p": 2549800, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-polka-dot-hotfix-gown-with-scarf-detail", "patch": {"p": 3960400, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-rhinestone-embroidered-knitted-jumper", "patch": {"p": 1166400, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-rhinestone-embroidered-knitted-midi-dress", "patch": {"p": 1709000, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-rhinestone-embroidered-wool-shorts", "patch": {"p": 976600, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-ruched-side-and-satin-bow-top", "patch": {"p": 1166400, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-satin-bow-bodysuit", "patch": {"p": 1193600, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-satin-shirt-re24", "patch": {"p": 2278600, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-satin-tape-detail-oversized-wool-coat", "patch": {"p": 5262400, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-seashell-cup-embr-mini-dress", "patch": {"p": 3363600, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-sequin-boucle-tailored-vest-top", "patch": {"p": 2278600, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-sequin-tweed-tailored-coat", "patch": {"p": 4204500, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-silver-crystal-earrings", "patch": {"p": 1220700, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-silver-polka-dots-and-tulle-gown", "patch": {"p": 6944200, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-slingback-pumps", "patch": {"p": 1356300, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-small-croc-enamel-embroidery-clutch-bag", "patch": {"p": 2848200, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-straight-leg-tailored-trousers", "patch": {"p": 1817500, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-sweatpants", "patch": {"p": 1410600, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-tailored-wool-trousers", "patch": {"p": 2577000, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-tapered-tailored-trousers", "patch": {"p": 2061600, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-thigh-high-jersey-boots", "patch": {"p": 1989200, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-thorn-hoop-earrings", "patch": {"p": 434100, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-u-shape-neckline-swimsuit", "patch": {"p": 1220700, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-wide-leg-tuxedo-wool-trousers", "patch": {"p": 2332800, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-wide-tailored-trousers", "patch": {"p": 2441300, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-wrap-satin-shirt-dress", "patch": {"p": 3011000, "pAt": "2026.12.24 확인"}}
+{"id": "david-koma-zip-detail-track-jacket", "patch": {"p": 3797600, "pAt": "2026.12.24 확인"}}
 {"id": "hasselblad-907x-cfv-100c", "patch": {"p": 11142000, "pAt": "2026.12.24 확인", "fp": [7799, "EUR"]}}
 {"id": "hasselblad-xcd-3-5-4-5-35-75-lens", "patch": {"p": 8279000, "pAt": "2026.12.24 확인", "fp": [4860, "GBP"]}}
-{"id": "issey-miyake-pleats-tote-bag", "patch": {"p": 800000, "pAt": "2026.12.24 확인", "np": null, "fp": [600, "USD"], "pSrc": "브랜드 공식 온라인 스토어의 미국 가격"}}
 {"id": "jil-sander-ballerinas", "patch": {"p": 0, "np": 1, "pAt": null, "pSrc": null, "fp": null}}
 {"id": "jil-sander-blouson-j03sw0031j70225683", "patch": {"p": 3300000, "pAt": "2026.12.24 확인"}}
 {"id": "jil-sander-cannolo-bag", "patch": {"p": 0, "np": 1, "pAt": null, "pSrc": null, "fp": null}}
@@ -192,6 +378,47 @@
 {"id": "jil-sander-tweed-jacket-j03sw0048j40395413", "patch": {"p": 5200000, "pAt": "2026.12.24 확인", "np": null, "pSrc": "브랜드 공식 한국 사이트 가격"}}
 {"id": "jil-sander-vest-j22fb0149j14848312", "patch": {"p": 2500000, "pAt": "2026.12.24 확인", "np": null, "pSrc": "브랜드 공식 한국 사이트 가격"}}
 {"id": "jil-sander-wool-blend-shirt", "patch": {"p": 0, "np": 1, "pAt": null, "pSrc": null, "fp": null}}
+{"id": "johanna-ortiz-clean-reinterpretation-dress", "patch": {"p": 2730500, "pAt": "2026.12.24 확인"}}
+{"id": "johanna-ortiz-coral-marino-dress", "patch": {"p": 2258300, "pAt": "2026.12.24 확인"}}
+{"id": "johanna-ortiz-elegant-freedom-dress", "patch": {"p": 4858800, "pAt": "2026.12.24 확인"}}
+{"id": "johanna-ortiz-encanto-de-isla-skirt", "patch": {"p": 1710900, "pAt": "2026.12.24 확인"}}
+{"id": "johanna-ortiz-eternal-tropical-dress", "patch": {"p": 1984600, "pAt": "2026.12.24 확인"}}
+{"id": "johanna-ortiz-everywhere-skirt", "patch": {"p": 1847700, "pAt": "2026.12.24 확인"}}
+{"id": "johanna-ortiz-feline-spirit-scarf", "patch": {"p": 752800, "pAt": "2026.12.24 확인"}}
+{"id": "johanna-ortiz-flying-sky-top", "patch": {"p": 1574000, "pAt": "2026.12.24 확인"}}
+{"id": "johanna-ortiz-freedom-step-boot", "patch": {"p": 2121500, "pAt": "2026.12.24 확인"}}
+{"id": "johanna-ortiz-gentle-wrap-top", "patch": {"p": 1300300, "pAt": "2026.12.24 확인"}}
+{"id": "johanna-ortiz-glow-in-motion-sandal", "patch": {"p": 1088100, "pAt": "2026.12.24 확인"}}
+{"id": "johanna-ortiz-iconic-drape-top", "patch": {"p": 1574000, "pAt": "2026.12.24 확인"}}
+{"id": "johanna-ortiz-imaginative-top", "patch": {"p": 1300300, "pAt": "2026.12.24 확인"}}
+{"id": "johanna-ortiz-laidback-energy-pant", "patch": {"p": 1361900, "pAt": "2026.12.24 확인"}}
+{"id": "johanna-ortiz-maiden-voyage-dress", "patch": {"p": 3627000, "pAt": "2026.12.24 확인"}}
+{"id": "johanna-ortiz-maiden-voyage-dress-2", "patch": {"p": 3216400, "pAt": "2026.12.24 확인"}}
+{"id": "johanna-ortiz-modern-inner-balance-shirt", "patch": {"p": 1300300, "pAt": "2026.12.24 확인"}}
+{"id": "johanna-ortiz-moon-mambo-shoulder-bag", "patch": {"p": 814400, "pAt": "2026.12.24 확인"}}
+{"id": "johanna-ortiz-musical-flower-dress", "patch": {"p": 2730500, "pAt": "2026.12.24 확인"}}
+{"id": "johanna-ortiz-mystic-shore-top", "patch": {"p": 1300300, "pAt": "2026.12.24 확인"}}
+{"id": "johanna-ortiz-natural-harbor-top", "patch": {"p": 1300300, "pAt": "2026.12.24 확인"}}
+{"id": "johanna-ortiz-new-ollantay-dress", "patch": {"p": 3216400, "pAt": "2026.12.24 확인"}}
+{"id": "johanna-ortiz-ollantay-dress", "patch": {"p": 2730500, "pAt": "2026.12.24 확인"}}
+{"id": "johanna-ortiz-palm-nomad-pant", "patch": {"p": 951300, "pAt": "2026.12.24 확인"}}
+{"id": "johanna-ortiz-palm-veil-tunic-dress", "patch": {"p": 1710900, "pAt": "2026.12.24 확인"}}
+{"id": "johanna-ortiz-plant-of-joy-dress", "patch": {"p": 1984600, "pAt": "2026.12.24 확인"}}
+{"id": "johanna-ortiz-poems-of-the-sea-skirt", "patch": {"p": 1984600, "pAt": "2026.12.24 확인"}}
+{"id": "johanna-ortiz-rainforest-canopy-dress", "patch": {"p": 2121500, "pAt": "2026.12.24 확인"}}
+{"id": "johanna-ortiz-royal-garden-dress", "patch": {"p": 5269400, "pAt": "2026.12.24 확인"}}
+{"id": "johanna-ortiz-sacred-currents-dress", "patch": {"p": 4448200, "pAt": "2026.12.24 확인"}}
+{"id": "johanna-ortiz-serene-safari-dress", "patch": {"p": 2121500, "pAt": "2026.12.24 확인"}}
+{"id": "johanna-ortiz-steps-of-joy-skirt", "patch": {"p": 1574000, "pAt": "2026.12.24 확인"}}
+{"id": "johanna-ortiz-swing-rebel-heel", "patch": {"p": 1163400, "pAt": "2026.12.24 확인"}}
+{"id": "johanna-ortiz-the-root-top", "patch": {"p": 1225000, "pAt": "2026.12.24 확인"}}
+{"id": "johanna-ortiz-tropical-harmony-dress", "patch": {"p": 2730500, "pAt": "2026.12.24 확인"}}
+{"id": "johanna-ortiz-vela-de-cruz-dress", "patch": {"p": 1847700, "pAt": "2026.12.24 확인"}}
+{"id": "johanna-ortiz-verso-luminoso-dress", "patch": {"p": 4448200, "pAt": "2026.12.24 확인"}}
+{"id": "johanna-ortiz-vintage-bloom-dress", "patch": {"p": 4448200, "pAt": "2026.12.24 확인"}}
+{"id": "johanna-ortiz-water-hymn-jumpsuit", "patch": {"p": 1163400, "pAt": "2026.12.24 확인"}}
+{"id": "johanna-ortiz-western-elements-dress", "patch": {"p": 2593700, "pAt": "2026.12.24 확인"}}
+{"id": "johanna-ortiz-wildly-beautiful-dress", "patch": {"p": 2730500, "pAt": "2026.12.24 확인"}}
 {"id": "le-monde-beryl-allegra-mule", "patch": {"p": 1326000, "pAt": "2026.12.24 확인"}}
 {"id": "le-monde-beryl-allegra-riding-boot-chocolate-suede", "patch": {"p": 1681000, "pAt": "2026.12.24 확인"}}
 {"id": "le-monde-beryl-allegra-riding-boot-plum-leather", "patch": {"p": 1723000, "pAt": "2026.12.24 확인"}}
@@ -293,44 +520,181 @@
 {"id": "max-mara-wool-and-alpaca-beaver-cloth-coat", "patch": {"p": 2080000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://kr.maxmara.com/p-5016056206002-wkdtropico-camel"}}
 {"id": "max-mara-wool-blend-boucle-short-skirt-brown", "patch": {"p": 658000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://kr.maxmara.com/p-5106066206001-wkdabetaia-brown"}}
 {"id": "maxmara-manuela", "patch": {"p": 5280000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격"}}
-{"id": "mugler-lingerie-dress", "patch": {"p": 2533000, "pAt": "2026.12.24 확인", "fp": [1900, "USD"]}}
+{"id": "oscar-de-la-renta-argyle-silk-twill-dress", "patch": {"p": 5151400, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-argyle-silk-twill-tie-neck-dress", "patch": {"p": 6966300, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-argyle-silk-twill-wide-leg-pant", "patch": {"p": 4872200, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-argyle-tie-neck-silk-twill-blouse", "patch": {"p": 3476200, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-beaded-floral-embroidered-pencil-dress", "patch": {"p": 8362300, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-beaded-sequin-moire-ombre-tea-length-gown", "patch": {"p": 33491000, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-beaded-wave-embroidered-sleeveless-cocktail", "patch": {"p": 25114700, "pAt": "2026.12.24 확인"}}
 {"id": "oscar-de-la-renta-bellflower-guipure-cocktail-dress", "patch": {"p": 11154400, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-botanical-tie-neck-cardigan", "patch": {"p": 3476200, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-boucle-tweed-jacket", "patch": {"p": 4034600, "pAt": "2026.12.24 확인"}}
 {"id": "oscar-de-la-renta-boucle-tweed-pencil-skirt", "patch": {"p": 2080100, "pAt": "2026.12.24 확인"}}
 {"id": "oscar-de-la-renta-bouquet-embroidered-jacket", "patch": {"p": 8781100, "pAt": "2026.12.24 확인"}}
 {"id": "oscar-de-la-renta-brooch-embroidered-cape-back-caftan", "patch": {"p": 6966300, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-bugle-bead-lame-gown", "patch": {"p": 24835500, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-card-case", "patch": {"p": 502600, "pAt": "2026.12.24 확인"}}
 {"id": "oscar-de-la-renta-checked-tweed-short-sleeve-jacket", "patch": {"p": 3615800, "pAt": "2026.12.24 확인"}}
 {"id": "oscar-de-la-renta-chevron-cashmere-blend-pant", "patch": {"p": 4872200, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-chine-dominican-mixed-floral-chiffon-gown", "patch": {"p": 12550400, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-chine-dominican-mixed-floral-chiffon-sweethe", "patch": {"p": 15342500, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-chine-dominican-mixed-floral-cotton-poplin-d", "patch": {"p": 4174200, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-chine-dominican-mixed-floral-cotton-poplin-t", "patch": {"p": 4174200, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-chine-dominican-mixed-floral-silk-twill-dres", "patch": {"p": 7943500, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-chine-dominican-mixed-floral-threadwork-card", "patch": {"p": 3476200, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-chine-hibiscus-striped-cotton-poplin-blouse", "patch": {"p": 3476200, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-chine-hibiscus-striped-faille-dress", "patch": {"p": 6268300, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-chine-hibiscus-striped-faille-midi-dress", "patch": {"p": 8222700, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-chine-hibiscus-threadwork-cropped-cardigan", "patch": {"p": 3476200, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-chine-palm-leaves-chiffon-blouse", "patch": {"p": 4174200, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-chine-palm-leaves-cotton-poplin-dress", "patch": {"p": 6547500, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-chine-palm-leaves-oversized-pullover", "patch": {"p": 3755400, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-chine-palm-leaves-tweed-dress", "patch": {"p": 5291000, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-chrysanthemum-earrings", "patch": {"p": 753900, "pAt": "2026.12.24 확인"}}
 {"id": "oscar-de-la-renta-crystal-cluster-embroidered-dress", "patch": {"p": 10735600, "pAt": "2026.12.24 확인"}}
 {"id": "oscar-de-la-renta-crystal-cluster-embroidered-long-sleeve", "patch": {"p": 18972200, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-crystal-cluster-embroidered-minaudiere", "patch": {"p": 5570200, "pAt": "2026.12.24 확인"}}
 {"id": "oscar-de-la-renta-crystal-embroidered-cord-coat", "patch": {"p": 16738500, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-crystal-embroidered-pullover", "patch": {"p": 3057400, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-crystal-fringe-chandelier-earrings", "patch": {"p": 1005200, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-crystal-glass-embroidered-cocktail-dress", "patch": {"p": 18134600, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-crystal-glass-embroidered-o-minaudiere", "patch": {"p": 6268300, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-crystal-grid-floral-embroidered-short-sleeve", "patch": {"p": 15342500, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-crystal-heart-hoop-earrings", "patch": {"p": 781800, "pAt": "2026.12.24 확인"}}
 {"id": "oscar-de-la-renta-crystal-necklace-embroidered-suede-dress", "patch": {"p": 9199900, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-crystal-pave-bow-cuff-bracelet", "patch": {"p": 1382100, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-crystal-pave-bow-earrings", "patch": {"p": 963300, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-crystal-pave-bow-ring", "patch": {"p": 600300, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-crystal-pave-threaded-bow-clip-on-earrings", "patch": {"p": 1005200, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-crystal-pave-threaded-bow-ring", "patch": {"p": 544500, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-dominican-landscape-cotton-poplin-coat", "patch": {"p": 6547500, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-dominican-landscape-cotton-poplin-cropped-bl", "patch": {"p": 2219700, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-dominican-landscape-cotton-poplin-dress", "patch": {"p": 5151400, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-dominican-landscape-guipure-dress", "patch": {"p": 8222700, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-dominican-landscape-jersey-gown", "patch": {"p": 5151400, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-dominican-landscape-oversized-pullover", "patch": {"p": 3755400, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-dominican-mixed-floral-cotton-poplin-dress", "patch": {"p": 5151400, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-dominican-mixed-floral-embroidered-gown", "patch": {"p": 11154400, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-dominican-mixed-floral-fringe-skirt", "patch": {"p": 6826700, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-dominican-mixed-floral-guipure-cocktail-dres", "patch": {"p": 10177200, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-dominican-mixed-floral-guipure-gown", "patch": {"p": 34887000, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-dominican-mixed-floral-silk-chiffon-gown", "patch": {"p": 12550400, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-dominican-mixed-floral-wide-leg-pant", "patch": {"p": 4174200, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-dotted-palm-leaves-cotton-poplin-sleeveless", "patch": {"p": 5989000, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-drape-detailed-knit-dress", "patch": {"p": 3895000, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-drape-detailed-wool-coat", "patch": {"p": 8362300, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-draped-georgette-blouse", "patch": {"p": 4593000, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-embossed-mini-tro-bag", "patch": {"p": 4732600, "pAt": "2026.12.24 확인"}}
 {"id": "oscar-de-la-renta-english-rose-cutout-cotton-poplin-blouse", "patch": {"p": 4174200, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-faded-mixed-botanical-denim-dress", "patch": {"p": 4174200, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-faded-mixed-botanical-denim-jacket", "patch": {"p": 5151400, "pAt": "2026.12.24 확인"}}
 {"id": "oscar-de-la-renta-floral-button-boucle-tweed-coat", "patch": {"p": 8781100, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-floral-cabochon-earrings", "patch": {"p": 642200, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-floral-cutout-cotton-twill-skirt", "patch": {"p": 6547500, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-floral-guipure-handkerchief-dress", "patch": {"p": 5151400, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-gallery-drop-earrings", "patch": {"p": 865600, "pAt": "2026.12.24 확인"}}
 {"id": "oscar-de-la-renta-gold-leaf-embroidered-velvet-gown", "patch": {"p": 12829600, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-hammered-pearl-clip-on-earrings", "patch": {"p": 823700, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-hammered-pearl-pendant-necklace", "patch": {"p": 1424000, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-hammered-stone-velvet-necklace", "patch": {"p": 1619500, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-heart-stone-earrings", "patch": {"p": 684100, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-hibiscus-cotton-poplin-blouse", "patch": {"p": 2638600, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-hibiscus-cotton-poplin-dress", "patch": {"p": 4872200, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-hibiscus-cotton-poplin-wrap-dress", "patch": {"p": 4872200, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-hibiscus-metallic-guipure-cocktail-dress", "patch": {"p": 12131600, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-hibiscus-silk-chiffon-blouse", "patch": {"p": 4174200, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-intarsia-leaves-cutout-embroidered-gown", "patch": {"p": 13946400, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-ivy-threadwork-cutout-dress", "patch": {"p": 8781100, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-loop-drop-clip-on-earrings", "patch": {"p": 726000, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-maple-leaf-applique-gown", "patch": {"p": 23718700, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-medium-cosmetic-case", "patch": {"p": 963300, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-mini-velvet-bow-clutch", "patch": {"p": 2080100, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-mixed-botanical-cotton-poplin-collared-dress", "patch": {"p": 5151400, "pAt": "2026.12.24 확인"}}
 {"id": "oscar-de-la-renta-mixed-botanical-cotton-poplin-dress", "patch": {"p": 4872200, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-mixed-botanical-off-shoulder-dress", "patch": {"p": 8781100, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-mixed-botanical-printed-o-pochette", "patch": {"p": 2778200, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-mixed-botanical-shift-dress", "patch": {"p": 4174200, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-mixed-botanical-silk-chiffon-blouse", "patch": {"p": 4174200, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-mixed-botanical-silk-chiffon-gown", "patch": {"p": 11154400, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-mixed-botanical-silk-twill-blouse", "patch": {"p": 3476200, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-mixed-botanical-threadwork-cardigan", "patch": {"p": 3755400, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-mixed-botanical-tie-detailed-blouse", "patch": {"p": 3197000, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-mixed-crystal-hoop-earrings", "patch": {"p": 642200, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-mosaic-crystal-embroidered-gown", "patch": {"p": 24835500, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-navette-crystal-drop-earrings", "patch": {"p": 781800, "pAt": "2026.12.24 확인"}}
 {"id": "oscar-de-la-renta-o-flower-cashmere-pullover", "patch": {"p": 2778200, "pAt": "2026.12.24 확인"}}
 {"id": "oscar-de-la-renta-o-flower-cashmere-pullover-with-scarf", "patch": {"p": 3755400, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-o-flower-cashmere-scarf", "patch": {"p": 2359400, "pAt": "2026.12.24 확인"}}
 {"id": "oscar-de-la-renta-o-flower-mock-neck-cashmere-pullover", "patch": {"p": 2778200, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-ombre-fringe-gown", "patch": {"p": 25114700, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-ombre-peony-faille-dress", "patch": {"p": 6966300, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-orange-blossom-charm-necklace", "patch": {"p": 1661300, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-orange-blossom-clip-on-earrings", "patch": {"p": 684100, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-oscar-chain-link-leather-mini-tote", "patch": {"p": 3336600, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-oscar-chain-link-leather-tote", "patch": {"p": 3476200, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-oval-medallion-clip-on-earrings", "patch": {"p": 684100, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-palm-leaf-earrings", "patch": {"p": 1102900, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-palm-leaves-cotton-poplin-dress", "patch": {"p": 3895000, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-palm-leaves-cutout-denim-pant", "patch": {"p": 5570200, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-palm-leaves-faille-gown", "patch": {"p": 6407900, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-palm-leaves-jacquard-shift-dress", "patch": {"p": 4872200, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-palm-leaves-silk-twill-cocktail-dress", "patch": {"p": 11154400, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-palm-leaves-wool-blend-dress", "patch": {"p": 6547500, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-palm-tree-raffia-fringe-gown", "patch": {"p": 19530600, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-pearl-nest-chandelier-clip-on-earrings", "patch": {"p": 753900, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-peony-cuff-wool-dress", "patch": {"p": 6826700, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-peony-cutout-twill-herringbone-dress", "patch": {"p": 8362300, "pAt": "2026.12.24 확인"}}
 {"id": "oscar-de-la-renta-peony-sequin-embroidered-denim-jacket", "patch": {"p": 7245500, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-pineapple-applique-denim-dress", "patch": {"p": 5989000, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-pineapple-crystal-clip-on-earrings", "patch": {"p": 3895000, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-pineapple-crystal-leaf-pendant-necklace", "patch": {"p": 1242500, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-pineapple-fringe-metallic-jersey-dress", "patch": {"p": 11154400, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-plaid-cashmere-blend-dress", "patch": {"p": 8362300, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-point-desprit-feather-embroidered-gown", "patch": {"p": 11154400, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-porcelain-flower-crystal-embroidered-dress", "patch": {"p": 19530600, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-porcelain-flower-cutout-denim-dress", "patch": {"p": 6547500, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-porcelain-flower-guipure-lattice-cocktail-dr", "patch": {"p": 15342500, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-raffia-fringe-o-pochette", "patch": {"p": 3895000, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-ribbon-tweed-pencil-skirt", "patch": {"p": 2080100, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-sequin-embroidered-scalloped-cocktail-dress", "patch": {"p": 20926600, "pAt": "2026.12.24 확인"}}
 {"id": "oscar-de-la-renta-sequin-floret-embroidered-jacket", "patch": {"p": 11712800, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-sequin-floret-embroidered-skirt", "patch": {"p": 6547500, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-sequin-fringe-gown", "patch": {"p": 20926600, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-sequin-fringe-gown-2", "patch": {"p": 12550400, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-sequin-fringe-strapless-gown", "patch": {"p": 16738500, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-sequin-ribbon-tweed-coat", "patch": {"p": 7664300, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-sequin-ribbon-tweed-dress", "patch": {"p": 4593000, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-sequin-ribbon-tweed-mini-tro-bag", "patch": {"p": 4732600, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-short-sleeve-wool-pullover", "patch": {"p": 1800900, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-silk-faille-high-low-gown", "patch": {"p": 23718700, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-silk-faille-short-coat", "patch": {"p": 7664300, "pAt": "2026.12.24 확인"}}
 {"id": "oscar-de-la-renta-silk-georgette-wide-leg-pant", "patch": {"p": 2778200, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-silver-foil-midi-skirt", "patch": {"p": 8362300, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-silver-foil-off-shoulder-pullover", "patch": {"p": 3895000, "pAt": "2026.12.24 확인"}}
 {"id": "oscar-de-la-renta-sleeveless-mock-neck-ribbed-pullover", "patch": {"p": 1661300, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-slub-wool-tweed-gauze-dress", "patch": {"p": 6966300, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-slub-wool-tweed-jacket", "patch": {"p": 6966300, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-slub-wool-tweed-midi-dress", "patch": {"p": 8362300, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-slubby-wool-tweed-gauze-pant", "patch": {"p": 4872200, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-small-cosmetic-case", "patch": {"p": 823700, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-split-neck-wool-mini-dress", "patch": {"p": 4174200, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-strapless-faille-gown", "patch": {"p": 10177200, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-the-topaz-2", "patch": {"p": 5849400, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-tortoise-stone-collar-necklace", "patch": {"p": 2219700, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-tortoise-stone-heart-ring", "patch": {"p": 572400, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-tri-fold-wallet", "patch": {"p": 963300, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-turtleneck-wool-short-sleeve-pullover", "patch": {"p": 1800900, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-twist-detail-metallic-column-gown", "patch": {"p": 9758300, "pAt": "2026.12.24 확인"}}
 {"id": "oscar-de-la-renta-wool-blend-wide-leg-pant", "patch": {"p": 3476200, "pAt": "2026.12.24 확인"}}
-{"id": "proenza-schouler-althea-pant-in-bi-stretch-double-wool", "patch": {"p": 2120000, "pAt": "2026.12.24 확인", "np": null, "fp": [1590, "USD"], "pSrc": "브랜드 공식 온라인 스토어의 미국 가격"}}
-{"id": "proenza-schouler-anais-dress-in-printed-stretch-cady", "patch": {"p": 2120000, "pAt": "2026.12.24 확인", "np": null, "fp": [1590, "USD"], "pSrc": "브랜드 공식 온라인 스토어의 미국 가격"}}
-{"id": "proenza-schouler-aurelia-jacket-in-tweed", "patch": {"p": 1193000, "pAt": "2026.12.24 확인", "np": null, "fp": [895, "USD"], "pSrc": "브랜드 공식 온라인 스토어의 미국 가격"}}
-{"id": "proenza-schouler-beatrix-dress-in-tweed", "patch": {"p": 1060000, "pAt": "2026.12.24 확인", "np": null, "fp": [795, "USD"], "pSrc": "브랜드 공식 온라인 스토어의 미국 가격"}}
-{"id": "proenza-schouler-cleo-dress-in-jersey-jacquard", "patch": {"p": 700000, "pAt": "2026.12.24 확인", "np": null, "fp": [525, "USD"], "pSrc": "브랜드 공식 온라인 스토어의 미국 가격"}}
-{"id": "proenza-schouler-layne-skirt-in-tweed", "patch": {"p": 793000, "pAt": "2026.12.24 확인", "np": null, "fp": [595, "USD"], "pSrc": "브랜드 공식 온라인 스토어의 미국 가격"}}
-{"id": "proenza-schouler-maissa-dress-in-compact-stretch-viscose", "patch": {"p": 2787000, "pAt": "2026.12.24 확인", "np": null, "fp": [2090, "USD"], "pSrc": "브랜드 공식 온라인 스토어의 미국 가격"}}
-{"id": "proenza-schouler-nayara-dress-in-printed-dot-stretch-visco", "patch": {"p": 1587000, "pAt": "2026.12.24 확인", "np": null, "fp": [1190, "USD"], "pSrc": "브랜드 공식 온라인 스토어의 미국 가격"}}
-{"id": "proenza-schouler-paulina-dress-in-pleated-georgette", "patch": {"p": 1987000, "pAt": "2026.12.24 확인", "np": null, "fp": [1490, "USD"], "pSrc": "브랜드 공식 온라인 스토어의 미국 가격"}}
-{"id": "proenza-schouler-ren-dress-in-printed-dot-stretch-viscose", "patch": {"p": 1720000, "pAt": "2026.12.24 확인", "np": null, "fp": [1290, "USD"], "pSrc": "브랜드 공식 온라인 스토어의 미국 가격"}}
-{"id": "proenza-schouler-selena-dress-in-matte-double-crepe", "patch": {"p": 1720000, "pAt": "2026.12.24 확인", "np": null, "fp": [1290, "USD"], "pSrc": "브랜드 공식 온라인 스토어의 미국 가격"}}
-{"id": "proenza-schouler-slant-crochet-mule", "patch": {"p": 1267000, "pAt": "2026.12.24 확인", "np": null, "fp": [950, "USD"], "pSrc": "브랜드 공식 온라인 스토어의 미국 가격"}}
-{"id": "proenza-schouler-slant-crochet-mules", "patch": {"p": 1267000, "pAt": "2026.12.24 확인", "np": null, "fp": [950, "USD"], "pSrc": "브랜드 공식 온라인 스토어의 미국 가격"}}
-{"id": "proenza-schouler-slant-cross-slides-in-brushed-calf-and-ca", "patch": {"p": 1053000, "pAt": "2026.12.24 확인", "np": null, "fp": [790, "USD"], "pSrc": "브랜드 공식 온라인 스토어의 미국 가격"}}
-{"id": "proenza-schouler-sukki-dress-in-draped-viscose", "patch": {"p": 2653000, "pAt": "2026.12.24 확인", "np": null, "fp": [1990, "USD"], "pSrc": "브랜드 공식 온라인 스토어의 미국 가격"}}
+{"id": "oscar-de-la-renta-wool-flared-pant", "patch": {"p": 3336600, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-wool-midi-skirt", "patch": {"p": 3057400, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-wool-pencil-skirt", "patch": {"p": 2638600, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-wool-polo-pullover", "patch": {"p": 2219700, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-wool-tweed-pencil-skirt", "patch": {"p": 2499000, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-wool-wide-leg-pant", "patch": {"p": 3755400, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-woven-denim-jacquard-pant", "patch": {"p": 5849400, "pAt": "2026.12.24 확인"}}
+{"id": "oscar-de-la-renta-ylang-ylang-printed-mini-tro-bag", "patch": {"p": 4453400, "pAt": "2026.12.24 확인"}}
 {"id": "purdey-african-utility-knife", "patch": {"p": 2958700, "pAt": "2026.12.24 확인"}}
 {"id": "purdey-aigle-inverss-gore-tex-boots", "patch": {"p": 567300, "pAt": "2026.12.24 확인"}}
 {"id": "purdey-aigle-parcours-ii-boot-in-bronze", "patch": {"p": 401500, "pAt": "2026.12.24 확인"}}
@@ -388,6 +752,7 @@
 {"id": "purdey-wool-cotton-baseball-cap", "patch": {"p": 340400, "pAt": "2026.12.24 확인"}}
 {"id": "purdey-wool-cut-away-collar-shirt", "patch": {"p": 864100, "pAt": "2026.12.24 확인"}}
 {"id": "purdey-york-suede-zip-front-knitted-cardigan", "patch": {"p": 3482400, "pAt": "2026.12.24 확인"}}
+{"id": "rabanne-1969-bag-2", "patch": {"p": 2086500, "pAt": "2026.12.24 확인"}}
 {"id": "revive-fermitif-neck-renewal-cream-broad-spectrum-spf-15-s", "patch": {"p": 299500, "pAt": "2026.12.24 확인"}}
 {"id": "revive-intensite-creme-lustre-day-firming-moisture-cream-b", "patch": {"p": 684400, "pAt": "2026.12.24 확인"}}
 {"id": "rupert-sanderson-carlow", "patch": {"p": 1226000, "pAt": "2026.12.24 확인"}}
@@ -456,11 +821,15 @@
 {"id": "valentino-coeur-royal-satin-slingback-pump-100mm-ws0pr9yip", "patch": {"p": 1730000, "pAt": "2026.12.24 확인", "np": null, "pSrc": "브랜드 공식 한국 사이트 가격"}}
 {"id": "valentino-coeur-vipere-mesh-slide-sandal-105mm", "patch": {"p": 1530000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.valentino.com/ko-kr/product-coeur-vip%C3%A8re-mesh-slide-sandal-105mm-WS0PD7QMA_AXB"}}
 {"id": "valentino-cotton-piqu-polo-shirt-with-vlogo-patch-vmh01kaqj", "patch": {"p": 1100000, "pAt": "2026.12.24 확인"}}
+{"id": "valentino-cotton-piqu-polo-shirt-with-vlogo-patch-vmh01kaqk", "patch": {"p": 1100000, "pAt": "2026.12.24 확인"}}
 {"id": "valentino-cotton-poplin-bermuda-shorts-laminated-with-scub", "patch": {"p": 1700000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.valentino.com/ko-kr/product-cotton-poplin-bermuda-shorts-laminated-with-scuba-VRDD12A9T_0BO"}}
 {"id": "valentino-cotton-t-shirt-with-vg-patch-vmg10vb2w", "patch": {"p": 990000, "pAt": "2026.12.24 확인", "np": null, "pSrc": "브랜드 공식 한국 사이트 가격"}}
 {"id": "valentino-couture-linen-top", "patch": {"p": 3250000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.valentino.com/ko-kr/product-couture-linen-top-BAECA5ABW_AD6"}}
 {"id": "valentino-crasher-platform-pumps-in-suede-145mm", "patch": {"p": 2030000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.valentino.com/ko-kr/product-crasher-platform-pumps-in-suede-145mm-WS0NM1MTH_YU8"}}
 {"id": "valentino-crepe-couture-jacket-with-feathers", "patch": {"p": 5100000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.valentino.com/ko-kr/product-crepe-couture-jacket-with-feathers--BCE5Y01CF_R13"}}
+{"id": "valentino-crepe-couture-short-dress-bvadr71cf", "patch": {"p": 6200000, "pAt": "2026.12.24 확인"}}
+{"id": "valentino-crepe-couture-short-dress-bvagf81cf", "patch": {"p": 6200000, "pAt": "2026.12.24 확인"}}
+{"id": "valentino-crepe-couture-short-dress-bvajd01cf", "patch": {"p": 5100000, "pAt": "2026.12.24 확인"}}
 {"id": "valentino-crepe-couture-short-dress-vanilla", "patch": {"p": 5250000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.valentino.com/ko-kr/product-crepe-couture-short-dress-BVAL251CF_AD6"}}
 {"id": "valentino-crepe-de-chine-shirt-bab77590f", "patch": {"p": 3400000, "pAt": "2026.12.24 확인"}}
 {"id": "valentino-crepe-de-chine-shirt-bab85521b", "patch": {"p": 3350000, "pAt": "2026.12.24 확인", "np": null, "pSrc": "브랜드 공식 한국 사이트 가격"}}
@@ -479,6 +848,7 @@
 {"id": "valentino-double-wool-and-cashmere-bomber-jacket", "patch": {"p": 6700000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.valentino.com/ko-kr/product-double-wool-and-cashmere-bomber-jacket-VCJL402KA_FA8"}}
 {"id": "valentino-drill-double-coat", "patch": {"p": 8800000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.valentino.com/ko-kr/product-drill-double-coat--BCA6F85KJ_A03"}}
 {"id": "valentino-embroidered-crepe-couture-midi-dress-bvakg51cf", "patch": {"p": 7920000, "pAt": "2026.12.24 확인"}}
+{"id": "valentino-embroidered-crepe-couture-short-dress-bvahg61cf", "patch": {"p": 8300000, "pAt": "2026.12.24 확인"}}
 {"id": "valentino-embroidered-linen-shirt", "patch": {"p": 3900000, "pAt": "2026.12.24 확인"}}
 {"id": "valentino-embroidered-shirt-in-shirting-linen-bab7r79kw", "patch": {"p": 3490000, "pAt": "2026.12.24 확인", "np": null, "pSrc": "브랜드 공식 한국 사이트 가격"}}
 {"id": "valentino-fatale-suede-pumps-105mm-ws0qi9dll", "patch": {"p": 1840000, "pAt": "2026.12.24 확인", "np": null, "pSrc": "브랜드 공식 한국 사이트 가격"}}
@@ -528,11 +898,14 @@
 {"id": "valentino-multicolour-starry-silk-scarf-wei114gtb", "patch": {"p": 760000, "pAt": "2026.12.24 확인", "np": null, "pSrc": "브랜드 공식 한국 사이트 가격"}}
 {"id": "valentino-muslin-starry-signature-shirt-with-star-print-bab8p6af", "patch": {"p": 2350000, "pAt": "2026.12.24 확인", "np": null, "pSrc": "브랜드 공식 한국 사이트 가격"}}
 {"id": "valentino-natte-buttoned-weave-trousers", "patch": {"p": 2800000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.valentino.com/ko-kr/product-natt%C3%A9-buttoned-weave-trousers-BRB6S09RT_E83"}}
+{"id": "valentino-nellc-te-embroidered-shoulder-bag-with-fringes-wb0r33t", "patch": {"p": 5200000, "pAt": "2026.12.24 확인"}}
+{"id": "valentino-nellc-te-embroidered-shoulder-bag-yb0r33taa", "patch": {"p": 5200000, "pAt": "2026.12.24 확인"}}
 {"id": "valentino-nellc-te-large-embroidered-shopping-bag-yb0r78vvb", "patch": {"p": 7950000, "pAt": "2026.12.24 확인"}}
 {"id": "valentino-nellc-te-large-suede-shopping-bag-yb0r78jet", "patch": {"p": 4980000, "pAt": "2026.12.24 확인", "np": null, "pSrc": "브랜드 공식 한국 사이트 가격"}}
 {"id": "valentino-nellcote-shoulder-bag-in-jacquard-fabric-with-frin", "patch": {"p": 3400000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.valentino.com/ko-kr/product-valentino-garavani-nellc%C3%B4te-shoulder-bag-in-jacquard-fabric-with-fringes-YB0D06ZIS_RCB"}}
 {"id": "valentino-nellcote-small-suede-shoulder-bag-with-fringes", "patch": {"p": 3180000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.valentino.com/ko-kr/product-valentino-garavani-nellc%C3%B4te-small-shoulder-bag-in-suede-with-fringes-WB0R34JET_0TO"}}
 {"id": "valentino-nellcote-suede-shoulder-bag-with-fringes", "patch": {"p": 2590000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.valentino.com/ko-kr/product-valentino-garavani-nellc%C3%B4te-suede-shoulder-bag-with-fringes-YB0D26SZX_RG7"}}
+{"id": "valentino-nylon-hooded-down-jacket-with-vlogo-patch-vcnc75awr", "patch": {"p": 5100000, "pAt": "2026.12.24 확인"}}
 {"id": "valentino-one-stud-xl-trainer-in-nappa-leather", "patch": {"p": 1490000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.valentino.com/ko-kr/product-one-stud-xl-trainer-in-nappa-leather-WS0FQ4XTM_0BO"}}
 {"id": "valentino-open-royco-trainer-in-nappa-calfskin-ys0n84bya", "patch": {"p": 950000, "pAt": "2026.12.24 확인"}}
 {"id": "valentino-open-sneaker-with-metallic-stripe", "patch": {"p": 990000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.valentino.com/ko-kr/product-open-sneaker-with-metallic-stripe-WS0781FLR_L71"}}
@@ -597,6 +970,7 @@
 {"id": "valentino-sparry-trainer-in-split-leather-and-nappa-ys0m78zzm", "patch": {"p": 1320000, "pAt": "2026.12.24 확인", "np": null, "pSrc": "브랜드 공식 한국 사이트 가격"}}
 {"id": "valentino-sparry-trainer-in-split-leather-ys0m78lwn", "patch": {"p": 1320000, "pAt": "2026.12.24 확인", "np": null, "pSrc": "브랜드 공식 한국 사이트 가격"}}
 {"id": "valentino-stelline-e-firma-starry-silk-and-cotton-headband-whi00", "patch": {"p": 870000, "pAt": "2026.12.24 확인", "np": null, "pSrc": "브랜드 공식 한국 사이트 가격"}}
+{"id": "valentino-stelline-e-firma-starry-silk-bandeau-scarf-we6017hxc", "patch": {"p": 350000, "pAt": "2026.12.24 확인"}}
 {"id": "valentino-stelline-e-firma-starry-silk-scarf-wek001hxc", "patch": {"p": 590000, "pAt": "2026.12.24 확인", "np": null, "pSrc": "브랜드 공식 한국 사이트 가격"}}
 {"id": "valentino-stelline-firma-starry-twill-shirt-bab8p2af9", "patch": {"p": 3600000, "pAt": "2026.12.24 확인"}}
 {"id": "valentino-stelline-firma-starry-twill-shirt-dress-bvaln0af9", "patch": {"p": 4330000, "pAt": "2026.12.24 확인", "np": null, "pSrc": "브랜드 공식 한국 사이트 가격"}}
@@ -617,11 +991,13 @@
 {"id": "valentino-upvillage-low-top-trainer-in-split-leather-and-calfski", "patch": {"p": 1090000, "pAt": "2026.12.24 확인", "np": null, "pSrc": "브랜드 공식 한국 사이트 가격"}}
 {"id": "valentino-upvillage-trainer-in-laminated-calfskin-with-nap", "patch": {"p": 1090000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.valentino.com/ko-kr/product-upvillage-trainer-in-laminated-calfskin-with-nappa-calfskin-leather-band-WS0IL9HEJ_Y3Q"}}
 {"id": "valentino-valentino-cotton-bowling-shirt-with-papier-floral-prin", "patch": {"p": 1700000, "pAt": "2026.12.24 확인"}}
+{"id": "valentino-valentino-cotton-gabardine-shirt-jacket-with-vgold-vci", "patch": {"p": 2700000, "pAt": "2026.12.24 확인"}}
 {"id": "valentino-valentino-cotton-gabardine-shirt-jacket-with-vlogo-vci", "patch": {"p": 2400000, "pAt": "2026.12.24 확인"}}
 {"id": "valentino-valentino-cotton-pique-polo-shirt-with-vgold-stripes-v", "patch": {"p": 1100000, "pAt": "2026.12.24 확인"}}
 {"id": "valentino-valentino-cotton-polo-with-inlaid-v-and-embroidered-pa", "patch": {"p": 1400000, "pAt": "2026.12.24 확인"}}
 {"id": "valentino-valentino-cotton-poplin-bowling-shirt-with-embroidered", "patch": {"p": 1700000, "pAt": "2026.12.24 확인"}}
 {"id": "valentino-valentino-cotton-poplin-bowling-shirt-with-inlaid-v-an", "patch": {"p": 1700000, "pAt": "2026.12.24 확인"}}
+{"id": "valentino-valentino-cotton-poplin-bowling-shirt-with-papier-flor", "patch": {"p": 1400000, "pAt": "2026.12.24 확인"}}
 {"id": "valentino-valentino-cotton-poplin-shirt-with-scarf-collar-and-vl", "patch": {"p": 1700000, "pAt": "2026.12.24 확인"}}
 {"id": "valentino-valentino-cotton-t-shirt-with-apollon-dyonisos-print-v", "patch": {"p": 1100000, "pAt": "2026.12.24 확인"}}
 {"id": "valentino-valentino-cotton-t-shirt-with-crew-neck-contrasting-si", "patch": {"p": 890000, "pAt": "2026.12.24 확인", "np": null, "pSrc": "브랜드 공식 한국 사이트 가격"}}
@@ -645,6 +1021,7 @@
 {"id": "valentino-valentino-single-breasted-coat-in-cotton-drill-with-pa", "patch": {"p": 6400000, "pAt": "2026.12.24 확인"}}
 {"id": "valentino-valentino-single-breasted-jacket-in-boutonn-wool-vcek3", "patch": {"p": 5100000, "pAt": "2026.12.24 확인"}}
 {"id": "valentino-valentino-single-breasted-jacket-in-cotton-gabardine-v", "patch": {"p": 4100000, "pAt": "2026.12.24 확인"}}
+{"id": "valentino-valentino-single-breasted-jacket-in-moulin-wool-vcek40", "patch": {"p": 4700000, "pAt": "2026.12.24 확인"}}
 {"id": "valentino-valentino-single-breasted-wool-jacket-with-houndstooth", "patch": {"p": 5100000, "pAt": "2026.12.24 확인"}}
 {"id": "valentino-valentino-single-breasted-wool-jacket-with-valentino-p", "patch": {"p": 5700000, "pAt": "2026.12.24 확인"}}
 {"id": "valentino-valentino-top-in-starry-stelline-print-twill-baec91af9", "patch": {"p": 2350000, "pAt": "2026.12.24 확인", "np": null, "pSrc": "브랜드 공식 한국 사이트 가격"}}
@@ -672,6 +1049,7 @@
 {"id": "valentino-vlogo-signature-slingback-pumps-in-crochet-fabric-80mm", "patch": {"p": 1580000, "pAt": "2026.12.24 확인", "np": null, "pSrc": "브랜드 공식 한국 사이트 가격"}}
 {"id": "valentino-vlogo-signature-velvet-clutch-with-jewel-logo-wp0ak4tt", "patch": {"p": 970000, "pAt": "2026.12.24 확인", "np": null, "pSrc": "브랜드 공식 한국 사이트 가격"}}
 {"id": "valentino-vlogo-signature-wallet-in-grainy-calfskin-with-le-c-2", "patch": {"p": 420000, "pAt": "2026.12.24 확인", "np": null, "pSrc": "브랜드 공식 한국 사이트 가격"}}
+{"id": "valentino-vlogo-signature-wallet-in-grainy-calfskin-with-le-c-3", "patch": {"p": 650000, "pAt": "2026.12.24 확인"}}
 {"id": "valentino-vlogo-torchon-slide-sandal-in-linen-canvas-ws0pi0bch", "patch": {"p": 920000, "pAt": "2026.12.24 확인", "np": null, "pSrc": "브랜드 공식 한국 사이트 가격"}}
 {"id": "valentino-vlogo-torchon-slide-sandal-in-nappa-leather-ws0pi0ywi", "patch": {"p": 920000, "pAt": "2026.12.24 확인", "np": null, "pSrc": "브랜드 공식 한국 사이트 가격"}}
 {"id": "valentino-vltn-wallet", "patch": {"p": 810000, "pAt": "2026.12.24 확인", "fp": null, "pSrc": "브랜드 공식 한국 사이트 가격", "src": "https://www.valentino.com/ko-kr/product-vltn-wallet-YP0570LVN_0NO"}}

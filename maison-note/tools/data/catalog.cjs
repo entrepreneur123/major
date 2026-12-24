@@ -14,6 +14,7 @@
 // no opinion of ours: no mood, occasion, note or score. `note` is then at most one plain sentence.
 //   drop[-<name>].json      { "products": {id: reason}, "brands": {id: reason} } removed after review
 'use strict';
+const MAXERR = +(process.env.ERRORS || 80);
 const fs = require('fs');
 const path = require('path');
 
@@ -168,6 +169,16 @@ async function main() {
   for (const id of Object.keys(below)) brands.delete(id);
   const away = new Set(); for (const p of [...products.values()]) if (below[p.b] !== undefined || level.items[p.id]) { away.add(p.id); products.delete(p.id); }
   const strip = (o) => Object.fromEntries(Object.entries(o).filter(([k]) => !k.startsWith('_') && k !== 'webSrc')); // webSrc: where an address was confirmed, for our records only
+  // A long name was cut by its length when it was gathered (90 letters, 60 in Korean): it ends with a whole word, one that also ends a shorter name.
+  for (const [f, max] of [['n', 90], ['k', 60]]) {
+    const ends = new Set(); for (const p of products.values()) if (p[f] && p[f].length < max - 1) ends.add(p[f].trim().split(' ').pop());
+    for (const p of products.values()) {
+      if (!p[f] || p[f].length < max) { if (p[f]) p[f] = p[f].trim(); continue; }
+      const t = p[f].split(' '); const last = t.pop(); const slug = `${p.src || ''}`.toLowerCase();
+      if (last && !ends.has(last) && !/[\d)”"]$/.test(last) && !(f === 'n' && new RegExp(`-${last.toLowerCase().replace(/[^a-z0-9]/g, '')}(?![a-z0-9])`).test(slug))) p[f] = t.join(' ');
+      p[f] = p[f].trim().replace(/(?:[\s,&|·-]|\s(?:with|and|in|of|the|a|an|for|on|to|by|from|featuring|depicting|디픽팅))+$/i, '');
+    }
+  }
   // "다이아몬드 1565개" → "1,565개", as every other count in the app
   for (const p of products.values()) for (const [k, v] of Object.entries(p.spec || {})) if (/\d{4,}개/.test(v)) p.spec[k] = v.replace(/(^|[^\d.,A-Za-z/-])(\d{4,})개/g, (_, a, n) => `${a}${Number(n).toLocaleString('en-US')}개`);
   // One name for one fact, whoever gathered it.
@@ -207,7 +218,7 @@ async function main() {
     if (miss.length) console.log(`  brand records still missing: ${miss.join(', ')}`);
   }
   warns.slice(0, 40).forEach((x) => console.log(`warn  ${x}`)); if (warns.length > 40) console.log(`… ${warns.length - 40} more warnings`);
-  errs.slice(0, 80).forEach((x) => console.log(`ERROR ${x}`)); if (errs.length > 80) console.log(`… ${errs.length - 80} more errors`);
+  errs.slice(0, MAXERR).forEach((x) => console.log(`ERROR ${x}`)); if (errs.length > MAXERR) console.log(`… ${errs.length - MAXERR} more errors`);
   console.log(`${errs.length} errors, ${warns.length} warnings`);
   if (cmd !== 'build') process.exit(errs.length ? 1 : 0);
   if (errs.length && !lenient) process.exit(1);

@@ -3,14 +3,14 @@
 import re,sys,json,time,threading,random,os,html,urllib.parse;sys.path.insert(0,'.work');import fetch,rob;fetch.UA='catalog-facts-check/1.0'
 LIM=float(sys.argv[1]);T0=time.time();random.seed(5);Q=urllib.parse.unquote
 H={
-'chloe':('www.chloe.com',['/ko-kr','/ko-kr/c/bags','/ko-kr/c/ready-to-wear','/ko-kr/c/shoes','/ko-kr/c/accessories'],r'^/ko-kr/c/(?!.*sale)[^?#.]+$',r'^/ko-kr/p/.*\.html$',900,1.1),
+'chloe':('www.chloe.com',['/ko-kr','/ko-kr/c/bags','/ko-kr/c/ready-to-wear','/ko-kr/c/shoes','/ko-kr/c/accessories'],r'^/ko-kr/c/(?!.*sale)[^?#.]+$',r'^/ko-kr/p/.*\.html$',1400,1.1),
 'max-mara':('kr.maxmara.com',['/','/clothing','/outerwear/coats','/accessories','/bags'],r'^/(?!sale|weekend|sportmax|p-|.*(editorial|runway-|faq|stores?|legal|privacy|account|wishlist))[a-z0-9-]+(/[a-z0-9-]+)*$',r'^/p-\d{8,}[^?#]*$',700,1.1),
-'acne-studios':('www.acnestudios.com',['/kr/ko/home','/kr/ko/man/shoes-and-accessories/view-all-accessories/','/kr/ko/woman/shoes-and-accessories/view-all-accessories/'],r'^/kr/ko/(wo)?man/[^?#.]*/$',r'^/kr/ko/[^/]+/[A-Z0-9]{5,}-[A-Z0-9]{3,4}\.html$',900,1.1),
-'stella-mccartney':('www.stellamccartney.com',['/kr/ko/','/kr/ko/여성/액세서리/신제품'],r'^/kr/ko/여성[^?#.]*$',r'^/kr/ko/.*\d{4,}[A-Z0-9]*\.html$',600,1.1),
-'golden-goose':('www.goldengoose.com',['/kr/ko/'],r'^/kr/ko/ls/[^?#]*$',r'^/kr/ko/.*-cod-[A-Z0-9.]+\.html$',260,10),
-'baccarat':('www.baccarat.com',['/ko_kr/'],r'^/ko_kr/(조명|홈데코|바웨어|프래그런스|주얼리|쥬얼리|선물)[^?#.]*/$',r'^/ko_kr/.*--[A-Z0-9]+\.html$',600,1.1),
+'acne-studios':('www.acnestudios.com',['/kr/ko/home','/kr/ko/man/shoes-and-accessories/view-all-accessories/','/kr/ko/woman/shoes-and-accessories/view-all-accessories/'],r'^/kr/ko/(wo)?man/[^?#.]*/$',r'^/kr/ko/[^/]+/[A-Z0-9]{5,}-[A-Z0-9]{3,4}\.html$',1400,1.1),
+'stella-mccartney':('www.stellamccartney.com',['/kr/ko/','/kr/ko/여성/액세서리/신제품'],r'^/kr/ko/여성[^?#.]*$',r'^/kr/ko/.*\d{4,}[A-Z0-9]*\.html$',900,1.1),
+'golden-goose':('www.goldengoose.com',['/kr/ko/'],r'^/kr/ko/ls/[^?#]*$',r'^/kr/ko/.*-cod-[A-Z0-9.]+\.html$',400,10),
+'baccarat':('www.baccarat.com',['/ko_kr/'],r'^/ko_kr/(조명|홈데코|바웨어|프래그런스|주얼리|쥬얼리|선물)[^?#.]*/$',r'^/ko_kr/.*--[A-Z0-9]+\.html$',900,1.1),
 'bang-olufsen':('www.bang-olufsen.com',['/ko/kr/speakers','/ko/kr/headphones','/ko/kr/earphones','/ko/kr/televisions','/ko/kr/accessories'],r'^/ko/kr/(speakers|headphones|earphones|televisions|accessories|soundbars?|sound-systems)$',r'^/ko/kr/(speakers|headphones|earphones|televisions|accessories|soundbars?|sound-systems)/[^/?#]+$',160,1.1),
-'a-lange-soehne':('www.alange-soehne.com','map',None,r'/kr-ko/timepieces/.*-\d{3}-\d{3}$',220,1.3),
+'a-lange-soehne':('www.alange-soehne.com','map',None,r'/kr-ko/timepieces/.*-\d{3}-\d{3}$',400,1.3),
 'roger-dubuis':('www.rogerdubuis.com','map',None,r'/kr-ko/watches/.*rddb[a-z0-9]+$',200,1.3),
 'alaia':('www.maison-alaia.com',['/ko-kr/'],r'^/ko-kr/(?!legal|service|account|store)[^?#.]*/$',r'^/ko-kr/.*[A-Z0-9]{8,}\.html$',500,1.1),
 'loewe':('www.loewe.com',['/usa/en/home','/usa/en/women/shoes/loafers','/usa/en/women/bags','/usa/en/men'],r'^/usa/en/(women|men|bags|home|small-leather-goods|perfumes)[^?#.]*$',r'^/usa/en/.*/[A-Z0-9]{6,}-[A-Z0-9]{4,}\.html$',800,1.2)}
