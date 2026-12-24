@@ -30,6 +30,9 @@
 - **수집 도구의 잠금**(`tools/data/collect/closed.py`): 약관으로 로봇을 금지했거나 접속을 거절한 203곳에는 어떤 도구도 요청을 보내지 않습니다. 이 가운데 세일 가격을 읽던 곳(발렌티노, 끌로에 등)은 다음에 세일을 새로 읽을 때 빠집니다.
 - **세일 종료일**(`tools/data/info/ends.jsonl`): 세일 중인 공식 온라인몰 74곳의 335쪽을 읽었고, 날짜와 대상이 분명한 곳은 KEF(상품 11개)와 오모로비차(7개)뿐입니다. 오모로비차는 약관이 로봇을 금지해서 공개판에는 없습니다.
 - `OFFICIAL`을 꺼도 착장 탭이 브랜드 사진을 불러오던 잘못을 고쳤습니다.
+- **자유 라이선스 사진은 이번에 넣은 것이 없습니다.** 위키미디어 공용에서 앱 상품과 이름이 맞는 파일 359개를 찾았지만, 몇 장마다 11분쯤 쉬라는 응답(429)이 와서 라이선스를 160개까지만 읽었습니다. 받아서 눈으로 본 것 가운데
+  - 다음 판에 넣을 만한 것: `Breitling, Avenger Hurricane.jpg`(breitling-avenger-hurricane), `Breitling Avenger II Seawolf (Stocksnap).jpg`(breitling-avenger-ii-seawolf-a17331101i1a1), `Jaeger-LeCoultre E502 Futurematic.JPG`(jaeger-lecoultre-futurematic-e502-porthole-qve50200)
+  - 쓰지 않을 것: `KATE 100 PATENT.jpg`, `KATE 100.jpg`, `Raindance Ring by Boodles.jpg`(올린 사람은 직접 찍었다고 적었지만 브랜드 광고 사진처럼 보임), `Breitling Avenger Blackbird (6793954080).jpg`(앱의 모델과 다른 시계)
 
 ### 0.14.0에서 바뀐 것
 - 요청 원문은 [CONSTITUTION.md](CONSTITUTION.md) 12장입니다.
