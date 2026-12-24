@@ -14,6 +14,7 @@
 // no opinion of ours: no mood, occasion, note or score. `note` is then at most one plain sentence.
 //   drop[-<name>].json      { "products": {id: reason}, "brands": {id: reason} } removed after review
 'use strict';
+const MAXERR = +(process.env.ERRORS || 80);
 const fs = require('fs');
 const path = require('path');
 
@@ -207,7 +208,7 @@ async function main() {
     if (miss.length) console.log(`  brand records still missing: ${miss.join(', ')}`);
   }
   warns.slice(0, 40).forEach((x) => console.log(`warn  ${x}`)); if (warns.length > 40) console.log(`… ${warns.length - 40} more warnings`);
-  errs.slice(0, 80).forEach((x) => console.log(`ERROR ${x}`)); if (errs.length > 80) console.log(`… ${errs.length - 80} more errors`);
+  errs.slice(0, MAXERR).forEach((x) => console.log(`ERROR ${x}`)); if (errs.length > MAXERR) console.log(`… ${errs.length - MAXERR} more errors`);
   console.log(`${errs.length} errors, ${warns.length} warnings`);
   if (cmd !== 'build') process.exit(errs.length ? 1 : 0);
   if (errs.length && !lenient) process.exit(1);

@@ -111,11 +111,12 @@ SZ=re.compile('(?i)size|사이즈|크기|taille')
 def sizes(x):
     n=next((i for i,(a,_) in enumerate(x['opt']) if SZ.search(a)),None)
     if n is None:return []
-    vals=[str(v).strip() for v in x['opt'][n][1]];d=collections.OrderedDict((v,False) for v in vals)
+    if len(x['v'])>=24:return [] # only the first 24 versions were kept: what is not among them is unknown, not sold out
+    vals=[str(v).strip() for v in x['opt'][n][1]];d=collections.OrderedDict((v,False) for v in vals);seen_=set()
     for v in x['v']:
         q=[z for z in vals if v[0]==z or (' / '+z+' / ') in (' / '+v[0]+' / ')]
-        if q:d[max(q,key=len)]|=bool(v[4])
-    o=[(a,b_) for a,b_ in d.items()]
+        if q:d[max(q,key=len)]|=bool(v[4]);seen_.add(max(q,key=len))
+    o=[(a,b_) for a,b_ in d.items() if a in seen_] # a size this version is not made in
     if len(o)<2 or len(o)>24 or any(re.search(r'(?i)one ?size|o/s|uni|원사이즈|default',a) or len(a)>9 for a,_ in o):return []
     return [a if z else '!'+a for a,z in o]
 TY=lambda x:x['ty'] or ''
@@ -272,7 +273,7 @@ def korean(b,h,L):
         if b in('thom-browne','balmain','pomellato','patou','repossi'):n=(n[:88-len(o['st'])]+' '+o['st']).strip()
         E.append(dict(b=b,h=h,k=k,n=n,c=c,s=s,g=g,p=o['p'],spec=sp,mt=mt,cl=cl[:12],rows=o['rows'],st=o['st'],yr=max(r['yr'] for r in o['rows']),av=any(r['av'] for r in o['rows'])))
     return E
-NOK=[]
+NOK=[];REP=[]
 COLK={'black':'블랙','white':'화이트','beige':'베이지','brown':'브라운','grey':'그레이','navy':'네이비','blue':'블루','sky':'스카이 블루','red':'레드','burgundy':'버건디','orange':'오렌지','yellow':'옐로','pink':'핑크','purple':'퍼플','green':'그린','khaki':'카키','gold':'골드','rosegold':'로즈 골드','silver':'실버','multi':'멀티컬러','clear':'투명'}
 import final_part as FP
 def english(b,h,L):
@@ -281,7 +282,7 @@ def english(b,h,L):
         t=x['t']
         if re.match(r'(?i)cl[_ ]',t):why[b+' archive entry']+=1;continue
         if b=='rick-owens' and re.search(r'(?i)\bkids?\b',x['body'] or ''):why[b+' kids']+=1;continue
-        if x['ty'] in('Look','Product Look') or re.search(r'(?i)\b(kids?|sample|gift card|made to order fee|antique|one of a kind|shirt cuffs|porn|sex|faggots?|penis|naked|nude sweat\w*|anonymous nude)\b',t+' '+x['ty']):why[b+' not an item']+=1;continue
+        if x['ty'] in('Look','Product Look') or re.search(r'(?i)\b(kids?|sample|gift card|made to order fee|antique|one of a kind|shirt cuffs|porn|sex|faggots?|penis|nipples?|tits|hardcore|dildi|naked|nude sweat\w*|nude sculpture|anonymous nude)\b',t+' '+x['ty']):why[b+' not an item']+=1;continue
         p=price(b,x)
         if not p:why[b+' price']+=1;continue
         X[x['handle']]=x;n=len(x['opt'])
@@ -290,7 +291,7 @@ def english(b,h,L):
             return dict(title=v[0],price=v[1],compare_at_price=v[2],available=v[4],sku=v[3],**{f'option{i+1}':z for i,z in enumerate(q)})
         P.append(dict(id=x['handle'],handle=x['handle'],title=t,product_type=x['ty'].split(' > ')[-1] if '>' in x['ty'] else x['ty'],tags=x['tags'] if isinstance(x['tags'],list) else [],body_html=x['body'] or '',vendor='',options=[dict(name=a,values=v) for a,v in x['opt']],variants=[var(v) for v in x['v']],images=[{'src':i} for i in x['im']]))
     f=f'.work/lux/sp/{b}@{h}.json';json.dump({'p':P,'cur':'KRW','h':h},open(f,'w'));mk.bc[b]=set(CAT.values())|{'food'}
-    g0=collections.Counter(''.join(p['g']) for p in CUR if p['b']==b).most_common(1);mk.GEND[b]={x['handle']:g0[0][0] if g0 else 'U' for x in L};D,_=mk.one(f);E=[]
+    g0=collections.Counter(''.join(p['g']) for p in CUR if p['b']==b).most_common(1);mk.GEND[b]={x['handle']:({'U':'WM'}.get(g0[0][0],g0[0][0]) if g0 else 'WM') for x in L};D,_=mk.one(f);E=[];REP.append(_)
     for e in D:
         if e['b']=='rick-owens':e['t']=re.sub(r'(?i)\brobe\b','Bathrobe',re.sub(r'(?i)\bpull\b','Pullover',e['t']))
     for e in D:

@@ -1,6 +1,6 @@
 # new products of the famous houses from their own Korean pages -> .work/lux/kr/<brand>.jsonl (one page at a time a house, robots.txt respected, stops at 403/429)
 import re,sys,json,time,threading,random,os,html,urllib.parse;sys.path.insert(0,'.work')
-import fetch,rob;fetch.UA='catalog-facts-check/1.0'
+sys.path.insert(0,'.work/lux');import fetch,rob,gal;fetch.UA='catalog-facts-check/1.0'
 LIM=float(sys.argv[1]);T0=time.time();random.seed(9)
 Q=urllib.parse.unquote
 # brand: (which addresses are products, the part that names the style, how many)
@@ -66,6 +66,7 @@ def w(b):
             bad+=1
             if re.search('403|429',str(e)) or bad>6:print(b,'stop',str(e)[:50],n,flush=True);break
             time.sleep(1);continue
+        T_=t
         P=[{k:x.get(k) for k in('@type','name','description','image','sku','mpn','category','material','color','offers','hasVariant','width','height','depth','size','audience') if x.get(k)} for x in fetch.ld(t)]
         bc=[]
         for z in re.findall(r'(?s)<script[^>]*ld\+json[^>]*>(.*?)</script>',t):
@@ -74,7 +75,7 @@ def w(b):
         og=dict(re.findall(r'<meta[^>]+(?:property|name)="((?:og|product):[^"]+)"[^>]+content="([^"]*)"',t)+[(b2,a2) for a2,b2 in re.findall(r'<meta[^>]+content="([^"]*)"[^>]+(?:property|name)="((?:og|product):[^"]+)"',t)])
         im=list(dict.fromkeys(re.findall(r'https?:[^"\'\s\\<>]+?\.(?:jpe?g|png|webp|avif)[^"\'\s\\<>]*',t.replace('\\u002F','/').replace('\\/','/'))))[:60]
         h1=re.search(r'(?s)<h1[^>]*>(.*?)</h1>',t);x=txt(t);i=x.find(re.sub(r'\s+',' ',html.unescape(re.sub(r'<[^>]+>',' ',h1[1]))).strip()[:20]) if h1 else 0
-        o.write(json.dumps({'u':u,'go':go,'ld':P[:3],'bc':bc,'og':og,'h1':re.sub(r'\s+',' ',html.unescape(re.sub(r'<[^>]+>',' ',h1[1]))).strip() if h1 else '','im':im,'x':x[max(0,i-200):max(0,i-200)+4200]},ensure_ascii=False)+'\n');o.flush();n+=1;bad=0;time.sleep(dl)
+        o.write(json.dumps({'u':u,'go':go,'ld':P[:3],'bc':bc,'og':og,'h1':re.sub(r'\s+',' ',html.unescape(re.sub(r'<[^>]+>',' ',h1[1]))).strip() if h1 else '','im':im,'gal':gal.gallery(b,T_,Q(u)),'x':x[max(0,i-200):max(0,i-200)+4200]},ensure_ascii=False)+'\n');o.flush();n+=1;bad=0;time.sleep(dl)
     print(b,'read',n,flush=True)
 CUR={}
 for l in open('.work/cur.jsonl'):

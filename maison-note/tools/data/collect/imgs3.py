@@ -6,6 +6,10 @@ LIM=float(sys.argv[1]);NP=4
 def slim(u): # as tools/photos/slim.cjs, for the heavy ones
     u=re.sub(r'^(https://www\.vancleefarpels\.com/content/dam/rcq/[^?]+\.(png|jpe?g))$',r'\1.transform.vca-w{w}-1x.\2',u);u=re.sub(r'^(https://[a-z-]+\.dam\.kering\.com/asset/[^/]+/)(eCom|Original-Ecom|Large)/',r'\1Medium/',u);u=re.sub(r'\?sw=\d+&sh=\d+&sm=fit',r'?sw=350&sh=350&sm=fit',u);u=re.sub(r'imwidth=\d+','imwidth=300',u)
     return re.sub(r'/c_limit,w_\d+/','/c_limit,w_300/',u) if 'media.rolex' in u or 'media.tudor' in u else u
+SL={} # address -> the size a phone gets (tools/photos/slim.cjs)
+def small(us):
+    import subprocess
+    r=subprocess.run(['node','-e',"const {slim}=require('./tools/photos/slim.cjs');const u=JSON.parse(require('fs').readFileSync(0,'utf8'));process.stdout.write(JSON.stringify(u.map((x)=>{try{return slim(x)}catch(e){return x}})))"],input=json.dumps(us),capture_output=True,text=True);SL.update(zip(us,json.loads(r.stdout)))
 def proc(k,by):
     import numpy as np,mediapipe as mp
     from PIL import Image
@@ -33,18 +37,18 @@ def proc(k,by):
         for u in l:
             if time.time()-T0>LIM:break
             try:
-                v=quote(slim(u).replace('vca-w{w}','vca-w350').replace('{w}','240'),safe=":/?&=%,;+@!$'()*~#")
+                v=quote(slim(SL.get(u,u)).replace('cq5dam.web.hebebed.{w}.{w}','cq5dam.web.hebebed.600.600').replace('cq5dam.web.white.{w}.{w}','cq5dam.web.white.600.600').replace('cq5dam.web.{w}.{w}','cq5dam.web.600.600').replace('vca-w{w}','vca-w350').replace('{w}','300'),safe=":/?&=%,;+@!$'()*~#")
                 with urllib.request.urlopen(urllib.request.Request(v,headers=UA),timeout=20) as f:b=f.read(6_000_000);ty=f.headers.get('Content-Type','')
                 q.put((u,b,ty));bad=0
             except Exception as e:
                 bad+=1
                 with L:R[u]={'err':str(e)[:60]}
                 if bad>4:print('stop',h,str(e)[:60],flush=True);break
-            time.sleep(.05 if 'shopify' in h else .25)
+            time.sleep(.05 if 'shopify' in h else .12)
         with L:live[0]-=1
     th=[]
     for h,l in by.items():
-        n=10 if h=='cdn.shopify.com' else 3 if re.search('vancleef|cartier|prada|miumiu|givenchy|kering|chloe|alaia|tiffany|versace|acnestudios|maxmara|moncler|dolcegabbana|valentino|burberry|chopard|goldengoose|audemars',h) else 1 # small sizes, as a browser would ask for a page of them
+        n=10 if h=='cdn.shopify.com' else 4 if re.search('vancleef|cartier|prada|miumiu|givenchy|kering|chloe|alaia|tiffany|versace|acnestudios|maxmara|moncler|dolcegabbana|valentino|burberry|chopard|goldengoose|audemars|messika|montblanc|armani|omegawatches|buccellati|boucheron|atgwasl|levelshoes|missonistore|aquazzura|stellamccartney|amplience|canalius|zegna|gianvitorossi|renecaovilla|mikimoto|church-foot|miumiu|courreges|lanvin|jimmychoo|graff',h) else 1 # small sizes, as a browser would ask for a page of them
         th+=[threading.Thread(target=get,args=(h,l[a::n]),daemon=True) for a in range(n)]
     live[0]=len(th);[t.start() for t in th];last=time.time()
     while live[0]>0 or not q.empty():
@@ -75,6 +79,7 @@ if __name__=='__main__':
             if u not in R or R[u].get('err','').startswith(('HTTP Error 429','<urlopen','look','The read','Remote end')):by[urlparse(u).netloc].append((n,u))
     for h in by:by[h]=[u for n,u in sorted(by[h],key=lambda z:z[0])]
     print(sum(map(len,by.values())),len(by),flush=True)
+    small([u for l in by.values() for u in l]);print(len(SL),'made small',flush=True)
     parts=[{} for _ in range(NP)]
     for j,(h,l) in enumerate(sorted(by.items(),key=lambda z:-len(z[1]))):
         if h=='cdn.shopify.com':

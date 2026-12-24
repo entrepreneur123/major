@@ -77,8 +77,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       await p.goto(`${BASE}#/sale`); await p.locator('[data-cal] .cal').first().click(); await sleep(450); ok(await p.locator('.sheet .hs a[data-ext]').count() >= 1, 'a house of the calendar opens its reports'); await c.close();
     },
     async () => { // found by a second pair of eyes: prices that agree with each other, places kept, focus kept
-      const p = await open('#/p/bottega-veneta-large-andiamo-in-lambskin-leather'); const text = () => p.locator('.pdp').evaluate((e) => e.textContent); const all = () => p.locator('.view').evaluate((e) => e.textContent);
-      ok(/언론이 보도한 한국 정가 ₩13,010,000/.test(await text()) && !/국내외 정가를 모두 찾지 못해/.test(await all()), 'no confirmed price: the head names the one the press reported');
+      const p = await open('#/p/hermes-royal-loafer'); const text = () => p.locator('.pdp').evaluate((e) => e.textContent); const all = () => p.locator('.view').evaluate((e) => e.textContent);
+      ok(/언론이 보도한 한국 정가 ₩1,960,000/.test(await text()) && !/국내외 정가를 모두 찾지 못해/.test(await all()), 'no confirmed price: the head names the one the press reported');
       await p.goto(`${BASE}#/p/hermes-birkin-30`); await sleep(500); ok(/언론이 보도한 한국 정가 ₩20,110,000/.test(await text()) && !/한국 정가를 찾지 못해/.test(await all()), 'the same beside a price from abroad');
       const ids = await p.evaluate(async () => { const { PRODUCTS } = await import(new URL('js/data.js', location.href)); const l = PRODUCTS.slice(0, 90).map((x) => x.id); localStorage.setItem('mn.v1', JSON.stringify({ v: 1, wish: l, nick: '' })); return l; });
       await p.goto(BASE.replace(/$/, '?r=1#/wish')); await p.waitForSelector('.grid .card'); await sleep(400);
@@ -94,7 +94,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     },
     async () => { // home tabs and price map
       const p = await open('#/'); ok((await p.locator('.hnav a').allInnerTexts()).join() === '추천,신상,BEST,착장,트렌드,가격,세일,아카이브', 'eight home tabs');
-      for (const [t, h] of [['trend', '#/trend'], ['price', '#/price'], ['sale', '#/sale'], ['home', '#/']]) { await p.click(`.hnav [data-tab="${t}"]`); await sleep(300); ok(p.url().endsWith(h) && await p.locator(`.hnav [data-tab="${t}"].on`).count() === 1 && await p.locator('.tab[data-tab="home"].on').count() === 1, `tab ${t}`); }
+      for (const [t, h] of [['trend', '#/trend'], ['price', '#/price'], ['sale', '#/sale'], ['home', '#/']]) { await p.click(`.hnav [data-tab="${t}"]`); await p.waitForSelector(`.hnav [data-tab="${t}"].on`, { timeout: 8000 }).catch(() => {}); ok(p.url().endsWith(h) && await p.locator(`.hnav [data-tab="${t}"].on`).count() === 1 && await p.locator('.tab[data-tab="home"].on').count() === 1, `tab ${t}`); }
       await p.goto(`${BASE}#/price`); await sleep(400);
       const r = await p.evaluate(async () => { const E = await import(new URL('js/engine.js', location.href)); const m = E.priceMap('c', 'bag'); const x = m.find((y) => y.b.id === 'hermes'); const l = E.itemsOf('hermes').filter((q) => q.c === 'bag' && !q.np).map((q) => q.p); return { a: [x.lo, x.hi], b: [Math.min(...l), Math.max(...l)], n: m.length }; });
       ok(String(r.a) === String(r.b), 'the lowest and highest price are those of the catalogue', JSON.stringify(r));
@@ -117,7 +117,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     async () => { // website
       const p = await open('#/', { width: 1440, height: 900 });
       ok(await p.locator('.sitebar').isVisible() && !(await p.locator('.tabbar').isVisible()) && !(await p.locator('.hnav').isVisible()), 'wide: top menu instead of tab bars');
-      for (const [t, h] of [['트렌드', '#/trend'], ['가격', '#/price'], ['카테고리', '#/cat'], ['브랜드', '#/brands'], ['커뮤니티', '#/talk']]) { await p.click(`.sb-n >> text="${t}"`); await sleep(250); ok(p.url().includes(h) && (await p.locator('.sb-n .on').allInnerTexts()).join() === t, `wide menu ${t}`, `${p.url()} ${(await p.locator('.sb-n .on').allInnerTexts()).join()}`); }
+      for (const [t, h] of [['트렌드', '#/trend'], ['가격', '#/price'], ['카테고리', '#/cat'], ['브랜드', '#/brands'], ['커뮤니티', '#/talk']]) { await p.click(`.sb-n >> text="${t}"`); await p.waitForFunction((x) => document.querySelector('.sb-n .on')?.textContent.trim() === x, t, { timeout: 8000 }).catch(() => {}); ok(p.url().includes(h) && (await p.locator('.sb-n .on').allInnerTexts()).join() === t, `wide menu ${t}`, `${p.url()} ${(await p.locator('.sb-n .on').allInnerTexts()).join()}`); }
       await p.goto(`${BASE}#/shop?c=bag`); await sleep(400); const x = await p.locator('.grid > .card').evaluateAll((l) => new Set(l.slice(0, 8).map((e) => Math.round(e.getBoundingClientRect().x))).size); ok(x === 4, 'wide: four items in a row', x);
       await p.goto(`${BASE}#/p/hermes-kelly`); await sleep(400); const [l, q] = [await p.locator('.pdp-l').boundingBox(), await p.locator('.pdp-r').boundingBox()]; ok(q.x > l.x + l.width - 1 && Math.abs(q.y - l.y) < 4, 'wide: picture and facts side by side');
       await p.evaluate(async () => { const a = await import(new URL('js/ads.js', location.href).href); a.ADS.push({ id: 't', slots: ['side'], t: '광고 제목', cta: '보기', href: '#/' }); a.mountSideAds(); }); // no campaign runs yet: a made-up one takes the side columns

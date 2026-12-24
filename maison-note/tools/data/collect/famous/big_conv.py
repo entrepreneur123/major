@@ -390,6 +390,8 @@ def same(b,a,pr):
     o=[]
     for q in BYN[b,nk2(a['k'])]:
         if q['id'] in TAKEN:continue
+        r_=re.search(REF[b].replace('$',r'(?:\?.*)?$'),Q(q.get('src') or '')) if b in REF else None
+        if r_ and key(b,{'code':r_[1]})!=key(b,a):no['same name, another number '+b]+=1;continue
         m1=metal(a['spec'].get('소재'));m2=metal((q.get('spec') or {}).get('소재') or q['k']);eq=bool(pr and q.get('p') and abs(q['p']-pr['p'])/q['p']<.004)
         if pr and q.get('p') and not .65<pr['p']/q['p']<1.6:continue
         if (m1 and m2 and m1<=m2 or not m1 and not m2 or eq and not m2) and (eq or m1 and m1==m2 or a['c'] not in('jewelry','watch')):o.append(q)
@@ -424,7 +426,14 @@ for (b,st),l in sorted(GR.items(),key=prio):
     if not hit and a['k'] and a['im']: # the same first picture
         hit=[q for o in l[:1] for i in o['im'][:1] for q in BYP[b,bare(i)] if len(BYP[b,bare(i)])==1 and q['id'] not in TAKEN];no['same by picture '+b]+=len(hit);SAMEL.extend((b,q['k'],(q.get('spec') or {}).get('소재'),q.get('p'),q.get('fp'),a['k'],a['spec'].get('소재'),pr and pr['p'],'PIC') for q in hit)
     if hit:
+        a0_,pr0_,cov=a,pr,set()
         for q in hit:
+            a,pr,im_=a0_,pr0_,im
+            if b=='rolex': # one number is one dial: the facts and the price of that very number
+                r_=re.search(r'(M\d{5,6}[A-Z]*\d{4})',nr(Q(q.get('src') or '').split('/')[-1]) or '') or re.search(r'(M\d{5,6}[A-Z]*\d{4})',nr(FIXREF.get(q['id'])))
+                v_=[o for o in l if r_ and nr(o['code'])==r_[1]]
+                if r_ and not v_:no['rolex number not read']+=1;continue
+                if v_:a=v_[0];pr=a if a['p'] else None;cov.add(nr(a['code']));im_=[[u,''] for u in a['im']]
             TAKEN.add(q['id']);sc=0 if pr and q.get('p') and abs(q['p']-pr['p'])<=1 else 1 if pr else 2
             if DN.get(q['id'],9)<=sc:continue
             DN[q['id']]=sc
@@ -440,9 +449,11 @@ for (b,st),l in sorted(GR.items(),key=prio):
             z['src']=quote((pr or a)['src'],safe=":/?&=%,;+@!$()*~#-._")
             if q['id'] in FIXREF:
                 e=next((o for o in l if nr(o['code'])==nr(FIXREF[q['id']])),None)
-                if e:im=[[u,''] for u in e['im']];z.update(p=e['p'],pAt=AT,pSrc=KRS,np=None,fp=None) if e['p'] else 0;z['src']=quote(e['src'],safe=':/?&=%,;+@!$()*~#-._')
-            if im and q['id'] not in CAND:CAND[q['id']]={'im':im[:8],**({'old':1} if q['id'] in OFF else {'new':1})}
-        no['had '+b]+=1;continue
+                if e:im_=[[u,''] for u in e['im']];z.update(p=e['p'],pAt=AT,pSrc=KRS,np=None,fp=None) if e['p'] else 0;z['src']=quote(e['src'],safe=':/?&=%,;+@!$()*~#-._')
+            if im_ and q['id'] not in CAND:CAND[q['id']]={'im':im_[:8],**({'old':1} if q['id'] in OFF else {'new':1})}
+        a,pr=a0_,pr0_;no['had '+b]+=1
+        if not cov or nr(a['code']) in cov or b!='rolex':continue
+        no['another dial '+b]+=1
     if not a['k']:no['no name '+b]+=1;continue
     it=dict(id='',b=b,n=a['n'],k=re.sub(r'\s+',' ',GOLD(a['k']).replace('웻 ','웨트 '))[:60].strip(),c=a['c'],s=a['s'],g=a['g'],fx=1)
     if pr:
@@ -476,6 +487,26 @@ for x in N2:
     x.pop('_m',0);x.pop('_b',0)
 N=N2
 slug=lambda s:re.sub(r'-+','-',re.sub(r'[^a-z0-9]+','-',s.lower())).strip('-');F=[]
+import kword
+N=[x for x in N if not kword.PET.search(x['k'])]
+def beauty(R):
+    """Prada and Miu Miu beauty: the kind by what the name says, one entry for all sizes of a scent (the price is that of the smallest)"""
+    G={};O=[]
+    for x in R:
+        if x['b'] not in('prada','miu-miu') or x['c']!='beauty':O.append(x);continue
+        k=x['k'];x['s']=next((s for r,s in(('향초|캔들','candle'),('헤어','haircare'),('핸드|바디','bodycare'),('어그멘티드 스킨|아이 크림|세럼|더 크림|토너|클렌|에센스 로션','skincare'),('프라이머|컨실러|파운데이션|쿠션|세팅 파우더','base'),('립|글로시 리퀴드 밤','lip'),('섀도|마스카라|펜슬|블러셔|치크|파우더 컬러|하이라이터','eyecheek')) if re.search(r,k)),'perfume')
+        q_=re.search(r'([0-9A-Z]{5,}_[0-9A-Z]{3,})',x.get('n') or '')
+        if q_:x['n']={'base':'Face makeup','skincare':'Skincare','lip':'Lip','eyecheek':'Eye and cheek','candle':'Candle','haircare':'Hair care','bodycare':'Hand and body care'}.get(x['s'],'House fragrance')+' '+q_[1]
+        if '리필' in k:continue
+        m=re.search(r'(?i)\s*(\d+(?:\.\d+)?) ?ml\b',k)
+        if not m:O.append(x);continue
+        z=float(m[1]);x['k']=re.sub(r'\s+',' ',k.replace(m[0],' ')).strip();key=(x['b'],x['_c'])
+        if key in G:G[key].append((z,x))
+        else:G[key]=[(z,x)]
+    for key,l in G.items():
+        l.sort(key=lambda t:t[0]);z,x=l[0];x['spec']=dict(x.get('spec') or {});x['spec']['용량']=' / '.join(f'{a:g}' for a,_ in l)+'ml';O.append(x)
+    return O
+N=beauty(N)
 for x in N:
     im=x.pop('_im');c=x.pop('_c');x.pop('_col')
     if not x['n']:x['n']=ENK.get(x['s'],TYE.get(x['s'],'Item'))+' '+c
@@ -492,4 +523,4 @@ if '-n' in sys.argv:
     import random;random.seed(int(sys.argv[-1]));B=sys.argv[2] if len(sys.argv)>3 else None
     for x in random.sample([x for x in F if not B or x['b']==B],min(26,sum(1 for x in F if not B or x['b']==B))):print(x['b'][:8],'|',x['k'],'|',x['n'][:46],'|',x['s'],x['g'][0],x.get('fp') or x['p'],x.get('cl'),x.get('mt'),x.get('spec'),len(CAND.get(x['id'],{'im':[]})['im']))
 else:
-    open(OUT+'kb.products.jsonl','w').write(''.join(json.dumps(x,ensure_ascii=False)+'\n' for x in F));open(OUT+'zzskb.patches.jsonl','w').write(''.join(json.dumps(dict(id=i,patch=z),ensure_ascii=False)+'\n' for i,z in PT.items()));json.dump(CAND,open('.work/lux/cand_big.json','w'),ensure_ascii=False)
+    import kword;print(kword.run(F,[(y['b'],y['k']) for y in map(json.loads,open('.work/cur0.jsonl'))]),'names spelled in Korean');open(OUT+'kb.products.jsonl','w').write(''.join(json.dumps(x,ensure_ascii=False)+'\n' for x in F));open(OUT+'zzskb.patches.jsonl','w').write(''.join(json.dumps(dict(id=i,patch=z),ensure_ascii=False)+'\n' for i,z in PT.items()));json.dump(CAND,open('.work/lux/cand_big.json','w'),ensure_ascii=False)

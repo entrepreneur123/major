@@ -111,7 +111,10 @@ export async function start() {
     for (const p of list) dict.set(`${names.get(p.b)} ${p.k}`, `${names.get(p.b)} ${dict.get(p.k)}`);
   };
   addItems(PRODUCTS); find = finder(dict, LANG, helpers);
-  onGrow((list) => { addItems(list); find = finder(dict, LANG, helpers); }); // a name looked for before its item arrived was kept as unknown
+  onGrow(async (list) => { // in pieces: a tap or a drawing gets in between
+    for (let i = 0; i < list.length; i += 8000) { addItems(list.slice(i, i + 8000)); await new Promise((r) => { setTimeout(r, 0); }); }
+    find = finder(dict, LANG, helpers);
+  }); // a name looked for before its item arrived was kept as unknown
   const labels = Object.values(TAX).filter(Array.isArray).flatMap((l) => [...l, ...l.flatMap((c) => c.subs || [])]).map((x) => [x.label, (x.label && dict.get(x.label) || '').toLowerCase()]).filter((x) => x[1]);
   for (const whole of [true, false]) for (const [ko, t] of labels) for (const w of whole ? [t, ...(LANG === 'en' && !/[ ,/]/.test(t) ? forms(t) : [])] : forms(t)) if (!back.has(w)) back.set(w, ko); // "wine" is wine before it is a part of "Wine & spirits"
   for (const [k, v] of Object.entries(m.words || {})) back.set(k, v);

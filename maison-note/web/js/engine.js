@@ -104,7 +104,7 @@ const GRADES = [['g1', 0.9], ['g2', 0.65], ['g3', 0.3], ['g4', 0]];
 const GRADE = new Map();
 const gradeAll = () => {
   GRADE.clear();
-  const by = (k) => { const m = new Map(); for (const p of PRODUCTS) if (!p.np) { if (!m.has(p[k])) m.set(p[k], []); m.get(p[k]).push(p.p); } for (const a of m.values()) a.sort((x, y) => x - y); return m; };
+  const by = (k) => { const m = new Map(); for (const p of PRODUCTS) if (!p.np) { if (!m.has(p[k])) m.set(p[k], []); m.get(p[k]).push(p.p); } for (const [id, a] of m) m.set(id, Float64Array.from(a).sort()); return m; }; // typed: sorted as numbers without a call for every pair
   const types = by('s'); const cats = by('c');
   /** Index of the first price above v (upper) or not below v. */
   const at = (a, v, upper) => { let lo = 0; let hi = a.length; while (lo < hi) { const m = (lo + hi) >> 1; if (upper ? a[m] <= v : a[m] < v) lo = m + 1; else hi = m; } return lo; };
