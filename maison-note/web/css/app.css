@@ -31,6 +31,7 @@
   --line: #ECECEC;
   --line-2: #D6D6D6;
   --gold-text: #7D6030;  /* limited editions only */
+  --sale: #B3261E;       /* the rate of a sale price only */
   --danger: #B3261E;
   --r: 4px;              /* pictures, fields, buttons */
 
@@ -211,6 +212,9 @@ html.locked .totop { visibility: hidden; }
 .card .lv { margin-top: 2px; font-size: 12.5px; line-height: 1.5; color: var(--ink-3); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .price b, .pr b { font-weight: 600; }
 .price i, .pr i { font-style: normal; font-weight: 400; font-size: 12px; color: var(--ink-3); margin-left: 2px; white-space: nowrap; }
+.price s, .pr s, .pv s, .pdp-price s { display: block; font-size: 12px; font-weight: 400; color: var(--ink-3); text-decoration-thickness: 1px; }
+.nowp { white-space: nowrap; }
+.offp { font-style: normal; font-weight: 600; color: var(--sale); }
 .dots { display: flex; align-items: center; gap: 4px; margin-top: 6px; min-height: 10px; font-size: 11.5px; line-height: 1; color: var(--ink-3); }
 .dots .cd { width: 10px; height: 10px; }
 .wb { position: absolute; inset: 0 0 auto; aspect-ratio: 5 / 6; z-index: 2; pointer-events: none; }
@@ -397,6 +401,7 @@ html.locked .totop { visibility: hidden; }
 .picked { padding-bottom: 0; }
 .result-meta { display: flex; justify-content: space-between; align-items: baseline; padding: 14px var(--gutter); font-size: 13px; color: var(--ink-3); }
 .result-meta b { font-weight: 600; color: var(--ink); }
+.result-meta .tx { margin: -12px auto -12px 12px; padding: 0; min-height: 44px; font-size: 13px; color: var(--ink-3); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-2); }
 .bres .result-meta { padding-top: 0; padding-bottom: 4px; align-items: center; }
 
 /* ---------------------------------------------------------------- category browser */
@@ -449,6 +454,7 @@ html.locked .totop { visibility: hidden; }
 .fopt:disabled .n, .fopt:disabled small { color: #B8B8B8; }
 .fopt:disabled .swd { opacity: .4; }
 .ffind { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 8px; margin: 0 calc(var(--gutter) * -1); padding: 10px var(--gutter); background: #fff; border-bottom: 1px solid var(--line); }
+.ffind.in { margin: 0; } /* in a sheet whose rows run to the edge */
 .ffind[hidden] { display: none; }
 .ffind .icon { width: 17px; height: 17px; color: var(--ink-3); }
 .ffind input { flex: 1; min-width: 0; height: 36px; border: 0; padding: 0; font-size: 14.5px; background: none; -webkit-appearance: none; appearance: none; -webkit-user-select: text; user-select: text; }
@@ -489,6 +495,7 @@ html.locked .totop { visibility: hidden; }
 .pdp-price .v { font-size: 22px; font-weight: 600; letter-spacing: -.02em; }
 .pdp-price .lbl { font-size: 13px; color: var(--ink-3); }
 .pdp-price .told { flex-basis: 100%; }
+.pdp-price s { flex-basis: 100%; font-size: 14px; }
 .avl { margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .avl span { display: inline-flex; align-items: center; min-height: 24px; padding: 0 8px; border: 1px solid var(--line-2); border-radius: 3px; font-size: 12px; color: var(--ink-2); }
 .cols-h { margin: 18px 0 0; font-size: 13px; color: var(--ink-3); }
@@ -619,6 +626,7 @@ html.locked .totop { visibility: hidden; }
 .gscale > span { padding-top: 9px; border-top: 3px solid var(--line); font-size: 12px; color: var(--ink-3); white-space: nowrap; }
 .gscale > span.on { border-top-color: var(--ink); color: var(--ink); font-weight: 600; }
 .gscale > span.g1 { direction: rtl; }
+@media (max-width: 359px) { .gscale > span { font-size: 11px; } } /* the four names in Japanese need 349px at 12 */
 .gscale > i { position: absolute; top: -5px; width: 2px; height: 13px; background: var(--ink); }
 .gx { margin: 12px 0 0; border-top: 1px solid var(--line); }
 .gp { display: inline-block; font-size: 12.5px; font-weight: 600; color: var(--ink-2); white-space: nowrap; }
@@ -717,6 +725,8 @@ html.locked .totop { visibility: hidden; }
 
 /* compare */
 .cmp { padding: 14px var(--gutter) 0; }
+/* a reduced price in a narrow column: old price, reduction and new price each stay in one piece, one below the other */
+.cmp dd s, .cmp dd .nowp b { display: block; }
 .chead { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 10px; }
 .cs { position: relative; min-width: 0; }
 .cs .b { margin-top: 9px; }
@@ -997,14 +1007,6 @@ html:lang(ja) .toolbar button { min-width: 40px; padding: 0 5px; font-size: 12.5
 .wt details i { display: block; font-style: normal; font-size: 12px; color: var(--ink-3); }
 
 /* ---- sales (views/sale.js) */
-.section.s0 { padding-top: 26px; }
-.shl small { font-size: 12.5px; color: var(--ink-3); }
-.evts { display: grid; border-top: 1px solid var(--line); }
-.evt { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 60px; padding: 8px 0; border-bottom: 1px solid var(--line); text-align: left; font-size: 14px; }
-.evt .d { font-size: 17px; font-weight: 600; letter-spacing: -.01em; }
-.evt b { display: block; font-weight: 500; }
-.evt i { font-style: normal; font-size: 12.5px; color: var(--ink-3); }
-.evt .o { font-size: 13px; color: var(--ink-2); }
 .cal-h, .cal { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 10px; align-items: center; width: 100%; }
 .cal-h { font-size: 11px; color: var(--ink-3); padding-bottom: 4px; border-bottom: 1px solid var(--line); }
 .cal-h div { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); text-align: center; }
@@ -1015,10 +1017,6 @@ html:lang(ja) .toolbar button { min-width: 40px; padding: 0 5px; font-size: 12.5
 .cal .ln { position: relative; height: 12px; }
 .cal .ln i { position: absolute; top: 2px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; border: 1.4px solid var(--ink-3); background: #fff; }
 .cal .ln i.last { border-color: var(--ink); background: var(--ink); }
-.cal.st { grid-template-columns: 40px minmax(0, 1fr) 138px; min-height: 48px; padding: 6px 0; }
-html:not([lang="ko"]) .cal.st { grid-template-columns: 58px minmax(0, 1fr) 182px; }
-.cal.st .ln::before { content: ''; position: absolute; left: 0; right: 0; top: 6px; height: 1px; background: var(--line); }
-.cal.st .ln b { position: absolute; top: 5px; height: 3px; min-width: 4px; border-radius: 2px; background: var(--ink); }
 .cal .w { font-size: 12.5px; color: var(--ink-3); text-align: right; line-height: 1.5; }
 .cal .w > span { display: block; white-space: nowrap; }
 .cal .w i { font-style: normal; }
@@ -1027,8 +1025,10 @@ html:not([lang="ko"]) .cal.st { grid-template-columns: 58px minmax(0, 1fr) 182px
 .calk { display: inline-flex; align-items: center; margin-right: 12px; }
 .calk i { width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; border: 1.4px solid var(--ink-3); }
 .calk i.last { border-color: var(--ink); background: var(--ink); }
-.rp.gap { margin-top: 16px; }
 .sales-s { padding: 14px var(--gutter) calc(24px + env(safe-area-inset-bottom)); }
+.notes { margin: 0; padding: 4px var(--gutter) calc(28px + env(safe-area-inset-bottom)); list-style: none; }
+.notes li { padding: 11px 0; border-bottom: 1px solid var(--line); font-size: 14px; line-height: 1.6; color: var(--ink-2); }
+.notes li:last-child { border-bottom: 0; }
 
 /* ---- 착장: people wearing the items (views/looks.js) */
 .lookg .card .pl { aspect-ratio: 3 / 4; }

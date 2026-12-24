@@ -77,8 +77,8 @@ async function loadIds() {
   await page.waitForTimeout(350);
   await page.click('.sheet [data-sort="priceAsc"]');
   await page.waitForTimeout(450);
-  // cards show the checked price or only a band, so compare the catalogue prices behind them
-  const prices = await page.evaluate(async () => { const { PROD } = await import(new URL('js/engine.js', location.href).href); return [...document.querySelectorAll('.grid .card > a')].map((a) => PROD.get(a.getAttribute('href').slice(4)).p); });
+  // cards show the price of today (the sale price when there is one) or only a band, so compare the prices behind them
+  const prices = await page.evaluate(async () => { const { PROD, costs } = await import(new URL('js/engine.js', location.href).href); return [...document.querySelectorAll('.grid .card > a')].map((a) => costs(PROD.get(a.getAttribute('href').slice(4)))); });
   check('sorted by price asc', prices.length > 5 && prices.every((v, i) => !i || prices[i - 1] <= v), prices.slice(0, 6).join(','));
   await go('#/shop');
   const n0 = await page.locator('.card').count();

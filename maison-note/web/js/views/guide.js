@@ -1,6 +1,6 @@
 // Guide page for one age band, mood, occasion, pattern or material.
 import { BRANDS, TAX } from '../data.js';
-import { filterProducts, filterFrom, showcase, SUB, sortProducts, optLabel, serializeFilter, opt, bandOf } from '../engine.js';
+import { filterProducts, filterFrom, showcase, SUB, sortProducts, optLabel, serializeFilter, opt, bandNow } from '../engine.js';
 import { GUIDES, TREND } from '../editorial.js';
 import { topbar, searchBtn, secHead, gridTop, rail, footer, empty, bMark, heroPicks, cover, fold } from '../comp.js';
 import { bandChart } from './type.js';
@@ -33,7 +33,7 @@ export default function guide(ctx) {
   const kr = kind === 'age' ? TREND.korea.filter((k) => k.a?.includes(id)) : [];
   const siblings = TAX[K.tax].filter((x) => x.id !== id);
   const inItems = (fn) => items.some(fn);
-  const plan = (g.plan || []).filter((x) => opt('price', x.p) && inItems((p) => bandOf(p)?.id === x.p));
+  const plan = (g.plan || []).filter((x) => opt('price', x.p) && inItems((p) => bandNow(p)?.id === x.p));
   const types = (g.s || []).filter((x) => inItems((p) => p.s === x));
   const near = (g.near || []).map((x) => opt(K.tax, x)).filter(Boolean);
 

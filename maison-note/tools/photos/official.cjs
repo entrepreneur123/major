@@ -17,6 +17,7 @@ const SHOP = /^https:\/\/[^/]+\/(?:cdn\/shop\/(?:files|products)\/|s\/files\/(?:
 const cut = (u) => { // common beginnings are kept once; a shop file's version and width are added again when it is shown (offOne)
   const m = SHOP.exec(u) || /^https:\/\/[^/]+\//.exec(u);
   if (!m || /["\s<>]/.test(u)) throw new Error(`not a clean https address: ${u}`); // a quote: the rest of the shop's own data came along
+  if (SHOP.test(u) && /_20\d{12}\.\w+(\?|$)/.test(u)) throw new Error(`gone in a day: ${u}`); // Pomellato puts every picture up anew each morning under the time of day
   if (!at.has(m[0])) { at.set(m[0], hosts.length); hosts.push(m[0]); }
   const r = u.slice(m[0].length);
   return [at.get(m[0]), SHOP.test(u) ? r.replace(/\?(v=\d+&)?width=\{w\}$/, '') : r];

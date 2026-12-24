@@ -16,7 +16,7 @@ const names = (dim, ids) => (ids || []).map((x) => label(dim, x)).filter(Boolean
 function rows(list) {
   const drawn = sameScale(list.map((p) => p.id));
   const base = [
-    ['정가', (p) => priceHTML(p), true],
+    ['가격', (p) => priceHTML(p), true],
     ['모델 급', (p) => gradePill(gradeOf(p)), true],
     ['브랜드 안 위치', (p) => label('level', p.lv)],
     ['크기 비교', (p) => drawn?.[p.id], true],
@@ -67,7 +67,7 @@ export default function compare(ctx) {
       const block = (t, l) => (l.length ? `<div class="gt">${t}</div>${l.map(item).join('')}` : '');
       const first = ids.length ? PROD.get(ids[0]) : null;
       const start = () => `${block('비슷한 상품', first ? pool(similar(first)).slice(0, 8) : [])}${block('찜한 상품', pool(wishIds()).slice(0, 8))}${block('최근 본 상품', pool(seenIds()).slice(0, 8))}${first ? '' : block('많이 알려진 상품', sortProducts(PRODUCTS, 'editor').slice(0, 8))}`;
-      const s = openSheet({ title: '비교할 상품', full: true, body: `<div class="ffind">${icon('search')}<input type="search" placeholder="브랜드나 상품 이름" aria-label="비교할 상품 찾기" autocomplete="off" maxlength="40"></div><div data-list>${start()}</div>` });
+      const s = openSheet({ title: '비교할 상품', full: true, body: `<div class="ffind in">${icon('search')}<input type="search" placeholder="브랜드나 상품 이름" aria-label="비교할 상품 찾기" autocomplete="off" maxlength="40"></div><div data-list>${start()}</div>` });
       const box = s.sheet.querySelector('[data-list]');
       s.sheet.querySelector('input').addEventListener('input', (e) => { const q = e.target.value.trim(); box.innerHTML = q ? block('검색 결과', pool(search(q, 40).products)) || '<p class="hint">찾는 상품이 없어요.</p>' : start(); });
       s.sheet.addEventListener('click', (e) => { const b = e.target.closest('[data-pick]'); if (!b) return; const id = b.dataset.pick; haptic('tick'); closeSheet(s); loadItems([id]).then(() => { ids = [...ids, id].slice(0, MAX); if (root.isConnected) upd(); }, () => toast('상품 정보를 불러오지 못했어요. 잠시 뒤에 다시 골라 주세요.')); });

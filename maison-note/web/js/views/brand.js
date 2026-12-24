@@ -5,7 +5,7 @@ import { TAX, hasPhoto, showsPhoto } from '../data.js';
 import { BRAND, CAT, STRONG, itemsOf, label } from '../engine.js';
 import { topbar, searchBtn, ownGrid, footer, bMark, loveBtn } from '../comp.js';
 import { levelLine, rangeText } from '../grade.js';
-import { saleWord, openSales } from '../sales.js';
+import { saleWord, openSales, reduced } from '../sales.js';
 import { movesOf, timesText, lastText, openMoves } from '../moves.js';
 import { esc, haptic, keepFocus } from '../ui.js';
 import notFound from './notfound.js';
@@ -55,7 +55,7 @@ ${topbar({ back: true, title: b.n, titleHtml: `<h1 class="sr-only">${esc(b.k)} $
   ${levelLine(b)}
   <p class="ln">${esc(b.line)}</p>
   <div class="bm-l"><span>${esc(facts.join(' · '))}</span><a href="#/b/${b.id}/about">브랜드 소개</a></div>
-  ${sale ? `<div class="bm-l"><span>${esc(sale)}</span><button data-sales>세일 기록</button></div>` : ''}
+  ${sale ? `<div class="bm-l"><span>${esc(sale)}</span>${reduced(b.id).length ? `<a href="#/sale?br=${b.id}">세일 상품</a>` : '<button data-sales>자세히</button>'}</div>` : ''}
   ${movesOf(b.id).length ? `<div class="bm-l"><span>${esc(['정가 변동', timesText(b.id), lastText(b.id)].filter(Boolean).join(' · '))}</span><button data-moves>변동 기록</button></div>` : ''}
 </header>
 ${items.length ? `<div class="btabs" data-tabs>${cats.length > 1 ? tabs() : ''}</div><div data-res>${body()}</div>` : ''}

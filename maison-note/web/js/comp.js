@@ -1,7 +1,7 @@
 // Shared view components (HTML strings). All data strings pass through esc().
 import { icon } from './icons.js';
 import { esc, won } from './ui.js';
-import { BRAND, CAT, PROD, SUB, STRONG, endWord, label } from './engine.js';
+import { BRAND, CAT, PROD, SUB, STRONG, endWord, label, offerOf } from './engine.js';
 import { isWished, isLoved, wishCount } from './store.js';
 import { TAX, OFFICIAL, OFF_MORE, FREE, SIB, ownPhoto, hasPhoto, showsPhoto } from './data.js';
 import { PHOTOS, LOGOS, MORE } from './media.js';
@@ -28,7 +28,10 @@ export function oldPrice(p, now = Date.now()) {
   const m = /^(\d{4})\.(\d{2})(?:\.(\d{2}))?/.exec(p.pAt || '');
   return Boolean(m) && now - new Date(+m[1], m[3] ? m[2] - 1 : +m[2], m[3] ? +m[3] : 0).getTime() > 90 * 864e5;
 }
-export const priceHTML = (p) => `${p.end && !p.pAt ? `<span class="np">${endWord(p)}</span>` : p.np ? `<span class="np">${noPrice(p)}</span>` : p.fp ? `<b>${about(p)}</b> <i>${abroad(p)}</i>` : `<b>${won(p.p)}</b>`}${p.lim && !p.end ? ' <em class="lim">한정</em>' : ''}`;
+/** The sale price behind the rate, under the struck list price. */
+const offerHTML = (o) => { const f = (n, w) => (o.cur === 'KRW' ? won(n) : nearly(w)); return `<s><span class="sr-only">정가</span> ${f(o.was, o.wasWon)}</s><span class="nowp"><em class="offp">${o.off}%</em> <b>${f(o.now, o.won)}</b></span>${o.cur === 'KRW' ? '' : ` <i>${money(o.now, o.cur)}</i>`}`; };
+export const priceHTML = (p) => (offerOf(p) ? offerHTML(offerOf(p)) : listHTML(p));
+const listHTML = (p) => `${p.end && !p.pAt ? `<span class="np">${endWord(p)}</span>` : p.np ? `<span class="np">${noPrice(p)}</span>` : p.fp ? `<b>${about(p)}</b> <i>${abroad(p)}</i>` : `<b>${won(p.p)}</b>`}${p.lim && !p.end ? ' <em class="lim">한정</em>' : ''}`;
 
 // ------------------------------------------------------------------ pictures
 const isCut = (id) => (PHOTOS[id]?.ch || '').includes('배경 제거'); // these files are transparent (tools/photos/alpha.py)

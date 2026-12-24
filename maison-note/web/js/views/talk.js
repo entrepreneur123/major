@@ -2,7 +2,7 @@
 // There is no server yet: posts, replies and votes stay on this device and every screen that shows them says so.
 import { PROD, BRAND, search } from '../engine.js';
 import { TREND } from '../editorial.js';
-import { topbar, searchBtn, secHead, footer, pImg, priceText, srcFold, empty } from '../comp.js';
+import { topbar, searchBtn, secHead, footer, pImg, priceHTML, srcFold, empty } from '../comp.js';
 import { BOARDS, TOPICS, SAMPLES } from '../talkdata.js';
 import { blocked, badNick } from '../rules.js';
 import { adBanner } from '../ads.js';
@@ -120,7 +120,7 @@ export function thread(ctx) {
     return `<article class="th1"><p class="meta">${isTopic ? '투표' : esc(boardName(x.board))}</p><h2 class="h1"${isTopic ? '' : raw(x)}>${esc(x.t)}</h2>
     ${isTopic ? '' : `<p class="meta by">${by(x)} ${ymd(x.ts)}</p><p class="thx"${raw(x)}>${esc(x.x)}</p>`}</article>
     ${isTopic ? `<div class="tq one">${voteBox(x)}</div>${x.p ? `<nav class="lines pad sm">${x.p.map((q) => `<a href="#/p/${q}">${esc(PROD.get(q).k)} 보기</a>`).join('')}<a href="#/compare?ids=${x.p.join(',')}">나란히 비교하기</a></nav>` : ''}` : ''}
-    ${p ? `<a class="tprod" href="#/p/${p.id}">${pImg(p, 'th', { sizes: '72px', tile: 'thumb' })}<span><span class="b">${esc(BRAND.get(p.b).k)}</span><span class="n">${esc(p.k)}</span><span class="meta">${esc(priceText(p))}</span></span></a>` : ''}
+    ${p ? `<a class="tprod" href="#/p/${p.id}">${pImg(p, 'th', { sizes: '72px', tile: 'thumb' })}<span><span class="b">${esc(BRAND.get(p.b).k)}</span><span class="n">${esc(p.k)}</span><span class="price">${priceHTML(p)}</span></span></a>` : ''}
     ${isTopic ? '' : `<div class="acts pad">${x.mine ? '<button data-edit>고치기</button><button data-del>삭제</button>' : '<button data-hide>숨기기</button>'}</div>`}
     <section class="section">${secHead(`댓글 ${rs.length}`)}${rs.map((r) => `<div class="rp1"><p class="meta">${by(r)} ${ymd(r.ts)}</p><p${raw(r)}>${esc(r.x)}</p>${r.mine ? `<button class="link" data-rdel="${esc(r.id)}">삭제</button>` : `<button class="link" data-rhide="${esc(r.id)}">숨기기</button>`}</div>`).join('') || '<p class="rp">아직 댓글이 없어요.</p>'}
       <form class="rpf" data-form><label class="sr-only" for="rp-x">댓글</label><textarea id="rp-x" class="textarea" rows="2" maxlength="${store.LIMIT.replyMax}" placeholder="생각을 남겨 주세요">${esc(draft)}</textarea><button class="btn primary">남기기</button><div class="err" data-err role="alert"></div></form></section>`;

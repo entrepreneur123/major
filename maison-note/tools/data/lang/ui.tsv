@@ -1779,10 +1779,7 @@ V넥	V-neck	Vネック	V领
 국내 주요 백화점 매장	Major department stores in Korea	韓国の主要百貨店の店舗	韩国主要百货店门店
 한섬 매장·더한섬닷컴	Handsome stores and thehandsome.com	HANDSOME店舗・thehandsome.com	Handsome门店及thehandsome.com
 보도에 나온 날짜예요. 해마다, 매장마다 다르고 빠지는 상품도 있어요.	These are the days the press reported. They differ by year and store, and some items are left out.	報道にあった日付です。年や店舗によって異なり、対象外の商品もあります。	这是媒体报道的日期。每年、每家门店各不相同，也有不参加的商品。
-할인율 보도 없음	Reduction not reported	割引率の報道なし	未报道折扣幅度
-의류와 신발 같은 시즌 상품으로 시즌오프를 한다고 보도됐어요. 시기는 나오지 않았어요.	Reported to hold a season sale on seasonal items such as clothing and shoes. No dates were given.	衣料や靴などのシーズン商品でシーズンオフセールをすると報道されました。時期は出ていません。	据报道，服装和鞋履等当季商品会有季末折扣，未提及时间。
 공식적인 시즌오프를 사실상 하지 않는 브랜드로 보도됐어요.	Reported as brands that hold practically no official season sale.	公式のシーズンオフセールを事実上行わないブランドと報道されました。	据报道，这些品牌实际上不做官方季末折扣。
-시즌오프 있음	Has a season sale	シーズンオフあり	有季末折扣
 공식 시즌오프 없음	No official season sale	公式シーズンオフなし	无官方季末折扣
 같음	same	同じ	相同
 세금	Tax	税金	税费
@@ -1791,13 +1788,11 @@ V넥	V-neck	Vネック	V领
 정가 기록	List price history	定価の記録	定价记录
 언론이 보도한 한국 정가예요. 보도되지 않은 변동은 빠져 있을 수 있어요.	List prices in Korea as the press reported them. Changes that were not reported may be missing.	報道された韓国の定価です。報道されなかった変更は抜けている場合があります。	媒体报道的韩国官方定价。未被报道的变动可能缺失。
 한국 정가와 거의 같아요.	About the same as the list price in Korea.	韓国の定価とほぼ同じです。	与韩国官方定价几乎相同。
-의류, 신발, 스카프, 시즌 액세서리 위주예요. 클래식 플랩백, 2.55백 같은 대표 가방과 지갑은 사실상 빠져요.	Mostly clothing, shoes, scarves and seasonal accessories. Signature bags such as the Classic Flap and the 2.55, and wallets, are practically left out.	衣料、靴、スカーフ、シーズンアクセサリーが中心です。クラシックフラップや2.55などの代表的なバッグと財布は事実上対象外です。	以服装、鞋履、围巾和当季配饰为主。经典翻盖包、2.55等代表手袋和钱包实际上不参加。
 설정	Settings	設定	设置
 세금 계산	Import tax	税金計算	税费计算
 정가 변동	Price changes	定価の変動	定价变动
 나라별	By country	国別	各国
 찜	Saved	お気に入り	收藏
-세일 코너	Sale section	セール会場	折扣专区
 배송비	Shipping	送料	运费
 스카프·선글라스	Scarves & sunglasses	スカーフ・サングラス	围巾·太阳镜
 벨트·가죽장갑	Belts & leather gloves	ベルト・革手袋	腰带·皮手套
@@ -1814,25 +1809,13 @@ V넥	V-neck	Vネック	V领
 일반 세율로 어림한 값이에요.	An estimate with the general rates.	一般税率による概算です。	按一般税率估算。
 계산 방법과 근거	Method and sources	計算方法と根拠	计算方法与依据
 최근 본	Recent	最近見た	最近浏览
-지금 세일하는 쇼핑몰	Shops with a sale now	いまセール中のショップ	正在打折的商城
 들여올 때 세금 계산하기	Work out the import tax	持ち込む時の税金を計算	计算入境税费
-브랜드별 시즌오프	Season sales by brand	ブランド別シーズンオフ	各品牌季末折扣
 오른 제품	Raised	値上げ	涨价
 내린 제품	Lowered	値下げ	降价
 2025년 10월부터 언론이 보도한 한국 정가 변동이에요.	Changes of list prices in Korea the press has reported since October 2025.	2025年10月以降に報道された韓国の定価の変動です。	2025年10月以来媒体报道的韩国定价变动。
 보도되지 않은 변동은 여기에 없어요.	Changes that were not reported are not here.	報道されなかった変更は載っていません。	未被报道的变动不在此列。
-캐나다 편집숍	Boutique, Canada	カナダのセレクトショップ	加拿大买手店
-두바이 신발 편집숍	Shoe boutique, Dubai	ドバイの靴専門セレクトショップ	迪拜鞋履买手店
-7일이 지나면 여기에서 자동으로 사라져요.	After 7 days an entry disappears from here by itself.	7日過ぎると自動的に消えます。	7天后会自动从这里消失。
-한국으로 보내는지는 쇼핑몰마다 달라요.	Whether they ship to Korea differs by shop.	韓国への配送はショップにより異なります。	是否寄往韩国因商城而异。
 수수료를 받는 링크는 없어요.	None of these links pays us a commission.	手数料を受け取るリンクはありません。	没有任何收取佣金的链接。
-최근 7일 안에 확인한 세일이 없어요. 오래된 정보는 자동으로 숨겨요.	We have not checked a sale within the last 7 days. Older entries are hidden by themselves.	直近7日以内に確認したセールはありません。古い情報は自動的に非表示になります。	最近7天内没有确认过的折扣。过期信息会自动隐藏。
-봄·여름 상품은 5–6월, 가을·겨울 상품은 11–1월에 시작한 경우가 많았어요.	Most sales of spring–summer items began in May or June, of autumn–winter items between November and January.	春夏物は5〜6月、秋冬物は11〜1月に始まることが多くありました。	春夏款多在5–6月开始，秋冬款多在11–1月开始。
 그 전	Before	それ以前	更早
-달력에 없는 브랜드	Brands not in the calendar	カレンダーにないブランド	日历中没有的品牌
-백화점 정기 세일	Department stores’ regular sales	百貨店の定期セール	百货店定期折扣
-신년	New Year	新年	新年
-점포와 브랜드마다 날짜와 참여 여부가 달라요.	Dates and participation differ by store and brand.	店舗やブランドによって日程と参加の有無が異なります。	各门店、各品牌的日期和参与情况不同。
 한국 정가와 비교	Against Korea	韓国の定価と比較	与韩国定价相比
 공식 홈페이지에 있는 같은 제품 번호의 정가를 나라끼리 견준 중간값이에요.	The median difference between list prices of the same product numbers on official sites.	公式サイトで同じ品番の定価を国ごとに比べた中央値です。	官网上相同货号的定价在各国之间差异的中位数。
 가격을 적으면 세금을 더한 금액이 나와요.	Enter a price to see it with the taxes added.	価格を入力すると税金を加えた金額が出ます。	输入价格即可看到含税金额。
@@ -1854,11 +1837,6 @@ V넥	V-neck	Vネック	V领
 여기에 모여요.	and it is kept here.	ここに集まります。	就会收集在这里。
 찜한 상품과 브랜드, 내 후기, 내 글과 투표, 최근 본 상품, 최근 검색어, 닉네임이 모두 지워져요. 되돌릴 수 없어요.	Saved items and brands, your reviews, posts and votes, recent items and searches and your nickname are all deleted. This cannot be undone.	お気に入りの商品とブランド、レビュー、投稿と投票、最近見た商品、検索履歴、ニックネームがすべて削除されます。元に戻せません。	收藏的商品和品牌、点评、帖子和投票、最近浏览、搜索记录和昵称都会被删除，且无法恢复。
 세일 정보 기준	How sales are listed	セール情報の基準	折扣信息标准
-세일은 날짜와 출처가 있는 것만 적어요. 다음 세일을 예상해서 적지 않아요.	We list only sales with a date and a source. We do not predict the next one.	日付と出典のあるセールだけを載せます。次のセールを予想して書くことはありません。	只收录有日期和来源的折扣，不预测下一次折扣。
-쇼핑몰의 세일 화면을 직접 열어 확인한 곳이에요. 확인한 지 7일이 지나면 자동으로 사라져요.	We opened each shop’s own sale page. An entry disappears by itself 7 days after we checked it.	ショップのセール画面を直接開いて確認したところです。確認から7日過ぎると自動的に消えます。	均为直接打开商城折扣页面确认过的。确认7天后自动消失。
-백화점과 언론이 알린 시작일이에요. 2022년부터의 보도를 모았고, 보도가 없었던 해는 비어 있어요. 세일을 하지 않았다는 뜻은 아니에요.	Start dates announced by department stores and the press, from 2022 on. A year without a report is left empty; it does not mean there was no sale.	百貨店と報道が伝えた開始日です。2022年以降の報道を集め、報道のなかった年は空いています。セールがなかったという意味ではありません。	由百货店和媒体公布的开始日期，收录2022年以来的报道。没有报道的年份留空，并不表示没有折扣。
-할인율	Reduction	割引率	折扣幅度
-보도나 세일 화면에 적힌 그대로예요. 상품마다 다르고, 대표 가방처럼 빠지는 상품이 있어요.	As written in the report or on the sale page. It differs by item, and some, such as signature bags, are left out.	報道やセール画面に書かれているとおりです。商品によって異なり、代表的なバッグのように対象外の商品もあります。	按报道或折扣页面原文。各商品不同，代表手袋等可能不参加。
 수수료를 받는 링크는 없어요. 생기면 그 링크에 '광고'라고 적을게요.	None of the links pays us a commission. If one ever does, it will be marked as an ad.	手数料を受け取るリンクはありません。できた場合はそのリンクに「広告」と表示します。	没有收取佣金的链接。今后如有，会在该链接上标注“广告”。
 세금 계산 방법	How import tax is worked out	税金の計算方法	税费计算方法
 해외에서 산 물건을 한국으로 들여올 때 내는 세금을 일반 세율로 어림해요. 실제 세액은 세관이 정해요.	An estimate, with the general rates, of the tax on goods bought abroad and brought into Korea. Customs decides the actual amount.	海外で買った品を韓国に持ち込む時の税金を一般税率で概算します。実際の税額は税関が決めます。	按一般税率估算从海外购物带入韩国时的税费。实际税额由海关决定。
@@ -1882,13 +1860,10 @@ V넥	V-neck	Vネック	V领
 한미 FTA 관세율표(기본세율)	KORUS FTA tariff schedule (base rates)	韓米FTA関税率表（基本税率）	韩美自贸协定关税表（基准税率）
 유럽중앙은행 기준 환율	ECB reference rates	欧州中央銀行の参照レート	欧洲央行参考汇率
 '검색 결과 기준'이라고 적힌 가격은 공식 사이트 페이지를 소개한 검색 결과에서 읽은 값이에요. 지금 가격과 다를 수 있어요.	A price marked “as shown in search results” was read from a search result about the official page. It may differ from today’s price.	「検索結果」と書かれた価格は、公式サイトのページを紹介した検索結果から読んだ値です。現在の価格と異なる場合があります。	标注“搜索结果”的价格读取自介绍官网页面的搜索结果，可能与现价不同。
-상품 옆에는 정가만 적어요.	Beside an item we write the list price only.	商品の横には定価だけを書きます。	商品旁只标官方定价。
-할인은 세일 화면에 따로 모으고, 리셀가는 다루지 않아요.	Sales have a screen of their own; resale prices are left out.	割引はセール画面にまとめ、リセール価格は扱いません。	折扣另设页面汇总，不收录转售价。
 상품 화면의 정가 기록은 언론이 보도한 한국 정가예요. 줄마다 날짜와 기사 링크가 있고, 보도되지 않은 변동은 빠져 있을 수 있어요.	The list price history on an item’s page is what the press reported for Korea. Each line has its date and article; changes that were not reported may be missing.	商品画面の定価の記録は、報道された韓国の定価です。各行に日付と記事へのリンクがあり、報道されなかった変更は抜けている場合があります。	商品页的定价记录为媒体报道的韩国定价。每行附日期和报道链接，未被报道的变动可能缺失。
 나라별 정가는 브랜드의 나라별 공식 홈페이지에서 같은 제품 번호를 찾아 읽은 값이에요. 세일 중인 페이지는 뺐어요.	List prices by country were read on the brand’s official site of each country, for the same product number. Pages with a sale were left out.	国別の定価は、ブランドの国別公式サイトで同じ品番を探して読んだ値です。セール中のページは除きました。	各国定价读取自品牌各国官网上相同货号的页面，已排除打折中的页面。
 로그인 없이 쓰는 방식으로 준비하고 있어요. 신고 접수와 처리, 이용자 차단, 운영자 검토가 갖춰진 뒤에 글을 서로 볼 수 있게 열어요.	We are preparing it to work without a login. Posts will be visible to others once reporting, blocking and staff review are in place.	ログインなしで使える形で準備しています。通報の受付と対応、利用者のブロック、運営による確認が整ってから、投稿を互いに見られるようにします。	我们正准备以无需登录的方式运行。待举报受理与处理、屏蔽用户和运营审核就绪后，帖子才会互相可见。
 쓴 글과 후기가 여기에 모여요.	Your posts and reviews are kept here.	書いた投稿とレビューがここに集まります。	你写的帖子和点评会收集在这里。
-세일 기록	Past sales	セールの記録	折扣记录
 이야기	Talk	みんなの話	讨论
 이 상품을 두고 궁금한 점이나 써 본 이야기를 남겨 보세요.	Ask about this item, or tell how it has been to use.	この商品について気になることや使った感想を書いてみてください。	写下你对这件商品的疑问或使用感受。
 이 기기에서 찜하거나 후기를 쓴 상품은 조금 올라가요.	Items you saved or reviewed on this device move up a little.	この端末でお気に入りに入れたりレビューを書いた商品は少し上がります。	在此设备上收藏或点评过的商品会略微靠前。
@@ -1946,8 +1921,6 @@ V넥	V-neck	Vネック	V领
 일본 정가에 세금을 더하면	Japanese price plus taxes	日本定価＋税金	日本定价加税后
 미국 정가에 세금을 더하면	US price plus taxes	アメリカ定価＋税金	美国定价加税后
 배송비, 여행자 면세 800달러, 현지 부가세 환급은 넣지 않은 어림값이에요.	An estimate without shipping, the $800 traveller allowance or a refund of local VAT.	送料、旅行者の800ドル免税、現地の付加価値税の払い戻しを含まない概算です。	估算值，不含运费、旅客800美元免税额及当地增值税退税。
-이번 시즌오프	This season’s sales	今シーズンのセール	本季折扣
-2주 안에 시작했거나 45일 안에 시작하는 세일이에요.	Sales that began in the last two weeks or begin within 45 days.	2週間以内に始まった、または45日以内に始まるセールです。	两周内已开始或45天内即将开始的折扣。
 브랜드마다 가장 최근 해	Latest year for each brand	ブランドごとの最新の年	各品牌最近一年
 모피, 자동차, 술, 식품은 세율이 따로 있고 향수와 화장품은 자료마다 세율이 달라 계산하지 않아요.	Fur, cars, alcohol and food have rates of their own, and sources disagree on perfume and cosmetics, so these are not calculated.	毛皮、自動車、酒、食品は税率が別にあり、香水と化粧品は資料によって税率が異なるため計算しません。	皮草、汽车、酒类和食品另有税率，香水和化妆品的税率各资料说法不一，因此不予计算。
 미국 달러로 적은 가격은 미국에서 보낸 것으로 봐요.	A price in US dollars is taken as sent from the United States.	米ドルの価格はアメリカから発送されたものとして計算します。	以美元标注的价格视为从美国寄出。
@@ -2072,7 +2045,6 @@ A4가 들어갈 크기	Fits A4	A4が入る大きさ	可放A4
 매일 바뀌어요.	They change every day.	毎日変わります。	每天变动。
 행사마다 기간이 달라요.	Each sale has its own dates.	セールごとに期間が違います。	每次活动时间不同。
 확인하고 7일이 지나면 숨겨요.	Hidden 7 days after the check.	確認から7日が過ぎると隠します。	确认7天后隐藏。
-브랜드 시즌오프	Season sales of the brands	ブランドのシーズンオフ	品牌季末折扣
 보통 여름과 겨울에 한 번씩 시작해요.	They usually start once in summer and once in winter.	たいてい夏と冬に1回ずつ始まります。	通常夏季和冬季各开始一次。
 시즌마다 바뀌어요.	They change every season.	シーズンごとに変わります。	每季变动。
 보증, 수선, 교환	Warranty, repair, exchange	保証・修理・交換	保修、维修、换货
@@ -2342,3 +2314,31 @@ H형 티타늄 스크류 6개	Six H-shaped titanium screws	H型チタンビス6�
 천체 표시	Celestial display	天体表示	天体显示
 흰색 톱스티치	White topstitching	ホワイトのトップステッチ	白色明线
 재활용	Recycled	リサイクル	再生
+세일 중	On sale	セール中	折扣中
+30% 이상	30% or more	30%以上	30%以上
+50% 이상	50% or more	50%以上	50%以上
+70% 이상	70% or more	70%以上	70%以上
+할인율 높은순	Biggest reduction	割引率が高い順	折扣幅度从高到低
+추천순	Recommended	おすすめ順	推荐排序
+세일 안내	About the sale	セールについて	折扣说明
+최근 7일 안에 확인한 세일 상품이 없어요.	We have not confirmed any item on sale in the last 7 days.	この7日間に確認したセール商品はありません。	最近7天内没有确认到折扣商品。
+지난 세일은 보여 드리지 않아요.	Past sales are not shown.	終わったセールは表示しません。	不显示已结束的折扣。
+브랜드 공식 온라인몰에서 정가와 할인가가 함께 적힌 상품만 실어요.	We list only items shown with both the list price and the sale price in the brand’s official online shop.	ブランド公式オンラインストアで定価とセール価格が並んで表示されている商品だけを載せます。	只收录品牌官方网店中同时标示定价和折扣价的商品。
+여러 브랜드를 파는 쇼핑몰의 세일은 넣지 않아요.	Sales of shops that carry many brands are not included.	複数ブランドを扱うショップのセールは載せません。	不收录多品牌商城的折扣。
+확인하고 7일이 지나면 자동으로 사라져요.	An item disappears by itself 7 days after we checked it.	確認から7日たつと自動で消えます。	确认满7天后会自动移除。
+세일은 예고 없이 끝날 수 있고, 재고와 사이즈도 바뀌어요.	A sale can end without notice, and stock and sizes change.	セールは予告なく終わることがあり、在庫やサイズも変わります。	折扣可能随时结束，库存和尺码也会变化。
+해외 공식몰은 한국으로 보내는지, 세금이 더 붙는지 살 때 확인해 주세요.	For official shops abroad, check when you buy whether they ship to Korea and whether more tax applies.	海外の公式ストアは、韓国へ発送できるか、税金が別にかかるかを購入時に確認してください。	海外官方网店请在购买时确认是否寄送韩国、是否另外征税。
+지금 세일 중	On sale now	いまセール中	正在折扣
+세일 상품	Items on sale	セール商品	折扣商品
+자세히	Details	詳しく見る	查看详情
+시즌오프	Season sale	シーズンオフ	季末折扣
+세일은 예고 없이 끝나거나 품절될 수 있어요.	A sale can end or sell out without notice.	セールは予告なく終わったり、売り切れたりすることがあります。	折扣可能随时结束或售罄。
+한국으로 보내는지, 세금과 배송비가 얼마인지는 판매처에서 확인해 주세요.	Check with the shop whether it ships to Korea and what tax and shipping cost.	韓国へ発送できるか、税金と送料がいくらかは販売元で確認してください。	是否寄送韩国、税费和运费多少，请向销售方确认。
+해외 세일가에 세금을 더하면	Sale price abroad with tax added	海外セール価格に税金を足すと	海外折扣价加上税费
+재고와 가격이 매일 바뀌어요. 확인하고 7일이 지나면 숨겨요.	Stock and prices change every day. Items are hidden 7 days after we checked them.	在庫と価格は毎日変わります。確認から7日たつと非表示にします。	库存和价格每天变化。确认满7天后隐藏。
+브랜드 공식 온라인몰에서 확인한 할인이에요. 확인하고 7일이 지나면 빠져요.	Reductions checked in the brands’ official online shops. They leave the list 7 days after the check.	ブランド公式オンラインストアで確認した割引です。確認から7日たつと外れます。	在品牌官方网店确认的折扣，确认满7天后移除。
+세일 중인 상품은 할인가로 나눠요. 가격을 모르는 상품은 나오지 않아요.	Items on sale are sorted by their sale price. Items whose price we do not know are left out.	セール中の商品はセール価格で分けます。価格が分からない商品は表示されません。	折扣商品按折扣价划分。价格未知的商品不会显示。
+4개월 넘게 새 보도가 없는 트렌드와 제품은 빼요.	Trends and products with no new report for more than four months are taken out.	4か月以上新しい報道がないトレンドと製品は外します。	超过4个月没有新报道的潮流和产品会被移除。
+상품 옆에는 정가를 적어요.	Beside an item we write the list price.	商品の横には定価を書きます。	商品旁标示官方定价。
+공식 온라인몰에서 세일 중이면 할인율과 할인가를 함께 적고, 리셀가는 다루지 않아요.	If it is on sale in the official online shop we add the reduction and the sale price. We do not cover resale prices.	公式オンラインストアでセール中なら割引率とセール価格も書き、リセール価格は扱いません。	若在官方网店打折，会同时标示折扣幅度和折扣价；不涉及转售价格。
+일부 색상이나 사이즈만 이 가격이에요.	Only some colours or sizes are at this price.	一部のカラーまたはサイズのみこの価格です。	仅部分颜色或尺码为此价格。

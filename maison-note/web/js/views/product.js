@@ -1,9 +1,9 @@
 // Product page. On top what people come for: the picture (and the way to the brand's own ones), name, price, colours,
 // the note and the main facts. Then what reviewers and buyers say. Where things come from waits in the last closed row.
 import { TAX, CHECKED, VOICES, hasPhoto } from '../data.js';
-import { PROD, BRAND, BY_ID, CAT, SUB, label, eraOf, itemsOf, valsOf, optLabel, gradeOf, availOf, endWord, yearsOf } from '../engine.js';
+import { PROD, BRAND, BY_ID, CAT, SUB, label, eraOf, itemsOf, valsOf, optLabel, gradeOf, availOf, endWord, yearsOf, offerOf } from '../engine.js';
 import { TREND } from '../editorial.js';
-import { topbar, wishBtn, searchBtn, photoNote, creditList, allShots, abroad, gallery, mountGallery, rail, secHead, priceText, footer, oldPrice, fold, materialName } from '../comp.js';
+import { topbar, wishBtn, searchBtn, photoNote, creditList, allShots, abroad, money, nearly, gallery, mountGallery, rail, secHead, priceText, footer, oldPrice, fold, materialName } from '../comp.js';
 import { gradePanel, priceShort } from '../grade.js';
 import { similar, cheaper } from '../similar.js';
 import { itemLinks, isOfficial, unread, noLink, AFF_TEXT } from '../links.js';
@@ -98,6 +98,13 @@ const SAY = {
   unk: '지금도 파는지 공식 사이트에서 확인하지 못했어요. 매장이나 공식 홈페이지에 물어보세요.',
   lim: '한정판은 준비한 수량이 끝나면 다시 나오지 않는 경우가 많아요.',
 };
+/** The sale price, its list price struck above it, and the day and money it was read in. */
+function salePrice(o) {
+  const f = (n, w) => (o.cur === 'KRW' ? won(n) : nearly(w));
+  return `<div class="pdp-price sale"><s><span class="sr-only">정가</span> ${f(o.was, o.wasWon)}</s><span class="v"><em class="offp">${o.off}%</em> ${f(o.now, o.won)}</span><span class="lbl">${o.cur === 'KRW' ? '' : `해외 세일가 ${money(o.now, o.cur)} · `}${o.at.replace(/-/g, '.')} 확인</span>${o.part ? '<span class="lbl">일부 색상이나 사이즈만 이 가격이에요.</span>' : ''}</div>`;
+}
+/** The sizes that were left at the sale price. */
+const saleSizes = (z) => `<p class="cols-h">사이즈<b>세일가로 ${z.length}개 남음</b></p><ul class="szs">${z.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
 function avail(p) {
   const state = availOf(p); const y = yearsOf(p); const end = endWord(p);
   const word = state === 'end' ? `${end}${y ? ` · ${y}` : ''}` : state === 'out' ? '공식 사이트 품절' : state === 'on' ? '공식 사이트에 있음' : '';
@@ -112,13 +119,13 @@ export default function product(ctx) {
   const b = BRAND.get(p.b);
   const sim = similar(p);
   const same = itemsOf(p.b).filter((q) => q.id !== p.id && !q.end); // best first
-  const av = avail(p);
+  const av = avail(p); const offer = offerOf(p);
   const found = /검색$/.test(p.pAt || ''); // the maker's price as a web search shows it: the date of that copy is not known
   const priceLbl = p.np === 2 && !p.end ? ['브랜드가 가격을 공개하지 않는 제품이에요', esc(spanText(p))].filter(Boolean).join(' · ') : p.np ? (spanText(p) || p.end ? esc(spanText(p)) : p.gp ? `참고 범위 약 ${priceShort(p.gp * 0.65)}–${priceShort(p.gp * 1.35)} 원` : '') : [p.fp ? `해외 정가 ${abroad(p)}` : '정가', p.pz && esc(p.pz), found && '검색 결과 기준', oldPrice(p) && `${p.pAt.replace(/ (확인|보도|검색)$/, '')} 기준`].filter(Boolean).join(' · ');
   const tr = valsOf(p).tr.slice(0, 3);
   const hot = TREND.hot.filter((h) => h.pid === p.id);
   const official = p.src && isOfficial(p.src, b);
-  const seeUrl = official ? p.src : b.web;
+  const seeUrl = offer?.u || (official ? p.src : b.web);
   const links = itemLinks(p, b);
   const less = cheaper(p);
   const cmp = `#/compare?ids=${[p, ...sim.filter((q) => q.s === p.s), ...sim].filter((q, i, a) => a.indexOf(q) === i).slice(0, 3).map((q) => q.id).join(',')}`;
@@ -126,6 +133,7 @@ export default function product(ctx) {
   const ed = p.ed; const type = SUB.get(p.s)?.label || CAT.get(p.c).label;
   const told = p.fp || p.np ? stepsOf(p.id)[0] : null; // the press named a Korean list price; the house's own site did not show us one
   const toldNote = told ? [`언론이 보도한 한국 정가는 ${won(told.to)}이에요(${told.at}).`] : [];
+  const saleNote = offer ? `${[`세일가는 ${offer.at.replace(/-/g, '.')}에 브랜드 공식 온라인몰에서 확인했어요.`, '세일은 예고 없이 끝나거나 품절될 수 있어요.', ...(offer.cur === 'KRW' && /ko-kr|\/kr\/|\.kr\b|kr\./.test(offer.u || p.src || '') ? [] : ['한국으로 보내는지, 세금과 배송비가 얼마인지는 판매처에서 확인해 주세요.'])].map((x) => `<span>${x}</span>`).join(' ')} ` : '';
   const priceNote = p.pAt ? [ // one element a sentence, so that each can be translated by itself
     `${esc(p.pSrc || '')}${/[가-힣]$/.test(p.pSrc || '') && (p.pSrc.charCodeAt(p.pSrc.length - 1) - 44032) % 28 === 0 ? '예요' : '이에요'}.`, found ? '검색 결과에 실린 값이라 지금 가격과 다를 수 있어요.' : `${esc(p.pAt)}했어요.`,
     ...(p.fp ? [told ? '한국 공식 사이트에서는 정가를 확인하지 못해 해외에서 확인한 정가를 적었어요.' : /공식/.test(p.pSrc || '') ? '한국 정가를 찾지 못해 브랜드의 해외 공식 사이트 가격을 적었어요.' : '한국 정가를 찾지 못해 해외에서 확인한 정가를 적었어요.', '원화는 그날 환율로 바꾼 값이고 세금과 배송비는 빠져 있어요.', '한국 매장 가격은 달라요.', ...toldNote] : []),
@@ -147,10 +155,10 @@ ${gallery(p, over)}
   <a class="brand" href="#/b/${b.id}">${esc(b.k)}${icon('right')}</a>
   <h1>${esc(p.k)}</h1>
   <p class="en" lang="en" translate="no">${esc(p.n)}</p>
-  ${p.end && !p.pAt ? '' : `<div class="pdp-price"><span class="v">${esc(priceText(p))}</span>${told && p.np ? '' : priceLbl ? `<span class="lbl">${priceLbl}</span>` : ''}${told ? `<span class="lbl told">언론이 보도한 한국 정가 ${won(told.to)} · ${told.at.slice(0, 7)}</span>` : ''}</div>`}
+  ${offer ? salePrice(offer) : p.end && !p.pAt ? '' : `<div class="pdp-price"><span class="v">${esc(priceText(p))}</span>${told && p.np ? '' : priceLbl ? `<span class="lbl">${priceLbl}</span>` : ''}${told ? `<span class="lbl told">언론이 보도한 한국 정가 ${won(told.to)} · ${told.at.slice(0, 7)}</span>` : ''}</div>`}
   ${av.words.length ? `<p class="avl ${av.state}">${av.words.map((x) => `<span>${esc(x)}</span>`).join('')}</p>` : ''}
   ${colours(p)}
-  ${sizeRow(p)}
+  ${offer?.z ? saleSizes(offer.z) : sizeRow(p)}
 </div>
 
 ${keyFacts(p, b)}
@@ -173,7 +181,7 @@ ${fold('상품 정보', `${facts(p, b)}${p.gen ? '<p class="cnote">이 라인의
 ${deepOf(p.b, p.c).length ? fold('깊이 알기', deepLines(deepOf(p.b, p.c))) : ''}
 ${fold('트렌드', `${hot.map((h) => `<a class="hotnote" href="${esc(h.src.url)}" data-ext><p>${esc(h.why)}</p><span class="src">${esc(h.src.pub)}${h.src.date ? ` · ${esc(String(h.src.date).replace(/-/g, '.'))}` : ''}</span></a>`).join('')}${tr.length ? `<div class="lines sm">${tr.map((x) => `<a href="#/trend/${x}">${esc(optLabel('tr', x))}</a>`).join('')}</div>` : ''}`, hot.length ? '화제의 제품' : '')}
 ${fold('모델 급', gradePanel(p), gr ? label('grade', gr.id) : '')}
-${fold('출처와 안내', `${p.c === 'drink' ? '<h3>술 안내</h3><p class="rp">술은 19세 이상만 살 수 있어요. 지나친 음주는 건강을 해쳐요. 메종 노트는 술을 팔거나 돈을 받고 광고하지 않고, 술을 파는 곳으로 연결하지 않아요.</p>' : ''}<h3>가격</h3><p class="rp">${priceNote}</p><p class="rp"><a class="link" href="#/info/dates">정보마다 확인한 날과 바뀌는 주기</a></p><h3>판매 상태</h3>${av.lines.map((x) => `<p class="rp">${esc(x)}</p>`).join('')}${p.a.length ? '<h3>추천 연령</h3><p class="rp">모든 상품에 같은 규칙으로 정한 메종 노트의 제안이에요. <a class="link" href="#/info/age">기준 보기</a></p>' : ''}<h3>링크와 출처</h3>${linkRows(p, b, links)}<h3>사진</h3>${creditList(p)}${fromBrand ? `<p class="rp">${esc(b.k)} 공식 사이트가 공유용으로 내놓은 이미지를 그 사이트에서 바로 불러와 보여 줘요. 사진의 권리는 ${esc(b.k)}에 있고, 메종 노트는 복사하거나 저장하지 않아요.</p>` : ''}${hasPhoto(p) ? '' : '<p class="rp">쓸 수 있는 사진을 아직 찾지 못했어요. 실물 사진은 공식 사이트에서 볼 수 있어요.</p>'}<p class="cnote">${esc(b.k)}의 공식 앱이 아니고 제휴 관계도 없어요.</p>`)}
+${fold('출처와 안내', `${p.c === 'drink' ? '<h3>술 안내</h3><p class="rp">술은 19세 이상만 살 수 있어요. 지나친 음주는 건강을 해쳐요. 메종 노트는 술을 팔거나 돈을 받고 광고하지 않고, 술을 파는 곳으로 연결하지 않아요.</p>' : ''}<h3>가격</h3><p class="rp">${saleNote}${priceNote}</p><p class="rp"><a class="link" href="#/info/dates">정보마다 확인한 날과 바뀌는 주기</a></p><h3>판매 상태</h3>${av.lines.map((x) => `<p class="rp">${esc(x)}</p>`).join('')}${p.a.length ? '<h3>추천 연령</h3><p class="rp">모든 상품에 같은 규칙으로 정한 메종 노트의 제안이에요. <a class="link" href="#/info/age">기준 보기</a></p>' : ''}<h3>링크와 출처</h3>${linkRows(p, b, links)}<h3>사진</h3>${creditList(p)}${fromBrand ? `<p class="rp">${esc(b.k)} 공식 사이트가 공유용으로 내놓은 이미지를 그 사이트에서 바로 불러와 보여 줘요. 사진의 권리는 ${esc(b.k)}에 있고, 메종 노트는 복사하거나 저장하지 않아요.</p>` : ''}${hasPhoto(p) ? '' : '<p class="rp">쓸 수 있는 사진을 아직 찾지 못했어요. 실물 사진은 공식 사이트에서 볼 수 있어요.</p>'}<p class="cnote">${esc(b.k)}의 공식 앱이 아니고 제휴 관계도 없어요.</p>`)}
 </div>
 
 ${adBanner('item')}

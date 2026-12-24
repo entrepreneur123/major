@@ -2,7 +2,7 @@
 // changed, how the same item is priced abroad, and what it costs with the taxes when it is brought in.
 // State in the URL: ?v= move | world | tax, for the first also c, s and all.
 import { LISTED_CATS, TAX, PRODUCTS } from '../data.js';
-import { priceMap, bandOf, CAT, SUB, BRAND, shopLink } from '../engine.js';
+import { priceMap, bandNow, CAT, SUB, BRAND, shopLink } from '../engine.js';
 import { topbar, searchBtn, homeNav, footer, empty, money, srcFold, secHead } from '../comp.js';
 import { market, changesSince, changeText, worldByBrand, worldOf, LANDS, toWon } from '../prices.js';
 import { moveCalendar, timesText, openMoves, moveSources } from '../moves.js';
@@ -97,7 +97,7 @@ export default function price(ctx) {
     const subs = CAT.get(cat).subs.filter((s) => priceMap('s', s.id, 2).length >= 3);
     return subs.length > 1 ? `<div class="sortline subs" role="group" aria-label="종류">${[['', '전체'], ...subs.map((s) => [s.id, s.label])].map(([id, l]) => `<button class="${sub === id ? 'on' : ''}" data-s="${id}" aria-pressed="${sub === id}">${esc(l)}</button>`).join('')}</div>` : '';
   };
-  const bands = () => TAX.price.filter((b) => PRODUCTS.some((p) => p.c === cat && (!sub || p.s === sub) && !p.np && bandOf(p).id === b.id)).map((b) => `<a href="${shopLink({ c: [cat], pr: [b.id], ...(sub ? { s: [sub] } : {}) })}">${esc(b.label)}</a>`).join('');
+  const bands = () => TAX.price.filter((b) => PRODUCTS.some((p) => p.c === cat && (!sub || p.s === sub) && !p.np && bandNow(p).id === b.id)).map((b) => `<a href="${shopLink({ c: [cat], pr: [b.id], ...(sub ? { s: [sub] } : {}) })}">${esc(b.label)}</a>`).join('');
   const PANES = {
     '': () => `${cats()}${kinds()}${map()}<section class="section"><div class="sec-head"><h2 class="h2">예산으로 찾기</h2></div><div class="lines">${bands()}</div></section>`,
     move: () => moves(dir, all, whole), world, tax: () => taxForm(tax),

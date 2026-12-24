@@ -33,6 +33,7 @@ export const SORTS = [
   { id: 'index', label: '위클리 인덱스순' },
   { id: 'priceAsc', label: '낮은 가격순' },
   { id: 'priceDesc', label: '높은 가격순' },
+  { id: 'off', label: '할인율 높은순' },
   { id: 'year', label: '등장 연도순' },
   { id: 'name', label: '브랜드 이름순' },
 ];

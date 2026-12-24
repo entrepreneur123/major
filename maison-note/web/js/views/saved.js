@@ -1,6 +1,6 @@
 // 찜: what this reader gave a heart to, kept on this device only. Items, brands and what was seen last.
 // State lives in the URL: ?v= brand | seen, ?sort= for the items.
-import { PROD, BRAND, itemsOf } from '../engine.js';
+import { PROD, BRAND, itemsOf, offerOf, costs } from '../engine.js';
 import { topbar, searchBtn, grid, card, empty, footer, bMark, loveBtn, money, grown, regrow } from '../comp.js';
 import { wishIds, lovedIds, seenIds, subscribe, sawPrices } from '../store.js';
 import { moved } from '../hearts.js';
@@ -29,10 +29,10 @@ export default function saved(ctx) {
       let list = items(wishIds());
       if (!list.length) return empty('마음에 드는 상품의 하트를 누르면<br>여기에 모여요.', { glyph: 'heart', action: go('#/shop', '상품 보러 가기') });
       const sure = list.filter((p) => p.pAt && !p.np);
-      if (sort === 'priceAsc') list = list.slice().sort((a, b) => (a.np || 0) - (b.np || 0) || a.p - b.p);
-      if (sort === 'priceDesc') list = list.slice().sort((a, b) => (a.np || 0) - (b.np || 0) || b.p - a.p);
-      const n = list.filter(moved).length;
-      return `<header class="ghead wsum"><h2 class="h1">${sure.length ? won(sure.reduce((s, p) => s + p.p, 0)) : `${list.length}개`}</h2><p>${sure.length ? `담은 ${list.length}개 중 정가를 확인한 ${sure.length}개의 합계예요.` : '정가를 확인한 상품이 아직 없어요.'}</p>${n ? `<p class="mv">담은 뒤 정가가 바뀐 상품이 ${n}개 있어요.</p>` : ''}</header>
+      if (sort === 'priceAsc') list = list.slice().sort((a, b) => (a.np || 0) - (b.np || 0) || costs(a) - costs(b));
+      if (sort === 'priceDesc') list = list.slice().sort((a, b) => (a.np || 0) - (b.np || 0) || costs(b) - costs(a));
+      const n = list.filter(moved).length; const cut = list.filter(offerOf).length;
+      return `<header class="ghead wsum"><h2 class="h1">${sure.length ? won(sure.reduce((s, p) => s + p.p, 0)) : `${list.length}개`}</h2><p>${sure.length ? `담은 ${list.length}개 중 정가를 확인한 ${sure.length}개의 합계예요.` : '정가를 확인한 상품이 아직 없어요.'}</p>${n ? `<p class="mv">담은 뒤 정가가 바뀐 상품이 ${n}개 있어요.</p>` : ''}${cut ? `<p class="mv">담은 상품 ${cut}개가 지금 세일 중이에요.${sure.some(offerOf) ? ` 세일가로 더하면 ${won(sure.reduce((s, p) => s + costs(p), 0))}이에요.` : ''}</p>` : ''}</header>
       <div class="sortline">${SORTS.map(([id, l]) => `<button data-ws="${id}" class="${sort === id ? 'on' : ''}" aria-pressed="${sort === id}">${esc(l)}</button>`).join('')}</div>
       ${grid(list, (p) => card(p, { note: change(p) }))}`;
     },

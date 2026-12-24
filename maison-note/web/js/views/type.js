@@ -1,6 +1,6 @@
 // One garment/product type: what it is, which brands are known for it, what it costs, how to choose.
 import { TAX, hasPhoto } from '../data.js';
-import { SUB, CAT, FAME, itemsOf, itemsOfType, sigItem, sortProducts, bandOf, showcase } from '../engine.js';
+import { SUB, CAT, FAME, itemsOf, itemsOfType, sigItem, sortProducts, bandNow, showcase } from '../engine.js';
 import { GUIDES, TREND } from '../editorial.js';
 import { topbar, searchBtn, secHead, grid, rail, footer, empty, bMark, pImg, fold } from '../comp.js';
 import { ladder, ro } from '../grade.js';
@@ -11,7 +11,7 @@ import notFound from './notfound.js';
 /** Small bar chart: how many items fall in each price band. */
 export function bandChart(items, linkBase) {
   const m = new Map();
-  for (const p of items) { const b = bandOf(p)?.id; if (b) m.set(b, (m.get(b) || 0) + 1); }
+  for (const p of items) { const b = bandNow(p)?.id; if (b) m.set(b, (m.get(b) || 0) + 1); }
   const rows = TAX.price.filter((b) => m.has(b.id));
   if (!rows.length) return '';
   const max = Math.max(...m.values());

@@ -2,7 +2,10 @@
 // Usage: node tools/test/prices.mjs
 const at = (f) => new URL(`../../web/js/${f}.js`, import.meta.url);
 globalThis.document ??= { createElement: () => ({}), querySelector: () => null, documentElement: {}, addEventListener() {} }; globalThis.addEventListener ??= () => {}; globalThis.window ??= globalThis; globalThis.location ??= { hash: '', href: 'http://x/' };
-const D = await import(at('data')); const E = await import(at('engine')); const P = await import(at('prices')); await P.loadMarket(); // first, as in the app: it may arrive before the rest of the items
+const { RED } = await import(at('reduced')); const real = Date; // sale prices are read on the day they were taken, so that the test says the same next month
+const on = (day, fn) => { const t = new real(`${day}T12:00:00`).getTime(); globalThis.Date = class extends real { constructor(...a) { super(...(a.length ? a : [t])); } static now() { return t; } }; try { return fn(); } finally { globalThis.Date = real; } };
+const D = await import(at('data')); const E = await import(at('engine')); const P = await import(at('prices')); const seen = RED.at.slice().sort().pop();
+globalThis.Date = class extends real { constructor(...a) { super(...(a.length ? a : [`${seen}T12:00:00`])); } static now() { return new real(`${seen}T12:00:00`).getTime(); } }; await P.loadMarket(); globalThis.Date = real; // first, as in the app: it may arrive before the rest of the items
 const T = await import(at('duty')); const S = await import(at('sales')); const M = P.market();
 let bad = 0; const ok = (v, name, info = '') => { if (!v) bad += 1; console.log(`${v ? 'PASS' : 'FAIL'} ${name}${v || !info ? '' : ` ${String(info).slice(0, 400)}`}`); };
 const DAY = /^20\d\d-\d\d(-\d\d)?$/; const list = (l) => l.slice(0, 6).map((x) => JSON.stringify(x)).join(' ');
@@ -15,11 +18,19 @@ w = M.hist.filter(([id]) => id && !P.stepsOf(id).length).map((h) => h[0]); ok(!w
 // The latest reported price and the one we show: the same, or ours is newer than the report.
 w = E.PROD && [...new Set(M.hist.map((h) => h[0]).filter(Boolean))].map((id) => [id, P.stepsOf(id)[0], E.PROD.get(id)]).filter(([, s, p]) => !p.fp && p.pAt && !p.np && p.p < s.to * 0.95 && p.pAt.replace(/\./g, '').padEnd(8, '0') < s.at.replace(/\./g, '').padEnd(8, '0')).map(([id, s, p]) => [id, p.p, p.pAt, s.to, s.at]); ok(!w.length, 'no item shows a price older than a reported rise', list(w));
 w = Object.keys(M.world).filter((id) => { const p = E.PROD.get(id); const x = p && P.worldOf(id); return !p || p.np || p.end || p.fp || x.rows[0].k !== 'KR' || x.rows.length < 2 || Math.abs(x.rows[0].n / p.p - 1) > 0.006 || x.rows.some((r) => !/^https:\/\/[\w.-]+\/\S*$/.test(r.url) || r.rel < 0.55 || r.rel > 1.5); }); ok(!w.length, `${Object.keys(M.world).length} items abroad: Korea's price is the one we show, the others lie near it`, list(w));
-w = M.sales.filter((e) => !/^20\d\d-\d\d(-\d\d)?$/.test(e.at) || (e.to && e.to < e.at) || !M.src[e.src] || !Object.keys(e.b).length || Object.keys(e.b).some((b) => !E.BRAND.has(b))); ok(!w.length, `${M.sales.length} sales have a day, a source and houses we know`, list(w));
-// The sale screen says: spring and summer from May or June, autumn and winter from November to January. Two reports in three must agree.
-for (const [se, months] of [['봄·여름', [5, 6]], ['가을·겨울', [11, 12, 1]]]) { const l = M.sales.filter((e) => e.se === se).flatMap((e) => Object.keys(e.b).map(() => Number(e.at.slice(5, 7)))); const hit = l.filter((m) => months.includes(m)).length; ok(l.length > 9 && hit / l.length > 0.66, `season sales ${se}: ${hit} of ${l.length} began in the months the screen names`); }
-w = Object.keys(M.sales.reduce((o, e) => ({ ...o, ...e.b }), {})).filter((b) => S.noSale(b)); ok(!w.length, 'no house is said both to have a season sale and to have none', list(w));
-w = M.shops.filter((x) => !/^https:\/\//.test(x.url) || !/^20\d\d-\d\d-\d\d$/.test(x.at) || (x.off && !/^최대 \d+%$/.test(x.off))); ok(!w.length, `${M.shops.length} shops have an address and a day`, list(w));
+w = M.sales.filter((e) => !/^20\d\d-\d\d-\d\d$/.test(e.at) || !e.where || (e.off && !/^최대 \d+%$/.test(e.off)) || !/^https:\/\//.test(M.src[e.src]?.[2] || '') || !Array.isArray(e.b) || !e.b.length || e.b.some((b) => !E.BRAND.has(b))); ok(!w.length, `${M.sales.length} announced sales have a full day, a place, a source and houses we know`, list(w));
+w = [...new Set(M.sales.flatMap((e) => e.b))].filter((b) => S.noSale(b)); ok(!w.length, 'no house is said both to have a season sale and to have none', list(w));
+
+// ---- items on sale
+const rows = Object.entries(RED.rows); const day0 = RED.at.every((d) => /^20\d\d-\d\d-\d\d$/.test(d)); const offs = [...E.offers()].map(([id, o]) => [E.PROD.get(id), o]);
+w = rows.filter(([id, [was, now, z = '', c = 0, a = 0, u = '']]) => !E.PROD.has(id) || !(now > 0) || !(now < was) || !RED.cur[c] || !RED.at[a] || (z && z.split('|').some((x) => !x || x.length > 12)) || (u && !/^https:\/\/\S+$/.test(u))); ok(rows.length > 500 && day0 && !w.length, `${rows.length} items on sale: known item, lower than before, currency, day, sizes, page`, list(w));
+w = offs.filter(([p]) => p.end || p.np).map(([p]) => p.id); ok(offs.length === rows.length && !w.length, 'every one of them can be bought and is shown', `${offs.length} of ${rows.length}: ${list(w)}`);
+w = offs.filter(([, o]) => !(o.off >= 9 && o.off <= 95) || Math.abs((1 - o.now / o.was) * 100 - o.off) > 1).map(([p, o]) => [p.id, o.was, o.now, o.off]); ok(!w.length, 'the reduction is the one of the two prices, 9% to 95%', list(w));
+w = offs.filter(([p, o]) => o.cur === 'KRW' && p.p !== o.was).map(([p, o]) => [p.id, p.p, o.was]); ok(!w.length, 'the price struck through is the list price of the item', `${w.length}: ${list(w)}`);
+await D.loadItems(offs.map(([p]) => p.id)); w = offs.filter(([p, o]) => !/^https:\/\//.test(o.u || p.src || '')).map(([p]) => p.id); ok(!w.length, 'every one of them leads to the page of the brand', `${w.length}: ${list(w)}`);
+const F = (q) => E.filterProducts(E.parseFilter(q)); w = [['sl=on', 0], ['sl=30', 30], ['sl=50', 50], ['sl=70', 70]].map(([q, n]) => [q, F(q).length, offs.filter(([, o]) => o.off >= n).length]).filter(([, x, y]) => x !== y || !x); ok(!w.length, 'the filter finds what is on sale, from 30, 50 and 70% on', list(w));
+const top = E.sortProducts(F('sl=on'), 'mix'); w = top.slice(0, 40).map((p) => p.b); ok(top.length === offs.length && new Set(top).size === top.length && new Set(w).size === 40 && top.slice(0, 60).every((p) => D.hasPhoto(p)), 'the first forty on the sale screen come from forty houses and have a photo', `${top.length} ${new Set(w).size}`);
+w = E.sortProducts(F('sl=on'), 'off').map((p) => E.offerOf(p).off); ok(w.every((x, i) => !i || x <= w[i - 1]), 'sorted by reduction'); w = E.sortProducts(F('sl=on'), 'priceAsc').filter((p) => !p.np).map(E.costs); ok(w.every((x, i) => !i || x >= w[i - 1]), 'sorted by the price of today', list(w));
 
 // ---- when each house changed its prices, warranty and returns, sizes of bags
 const day = (at) => Number(at.replace(/\./g, '').padEnd(8, '0')); const nowN = now.getFullYear() * 1e4 + (now.getMonth() + 1) * 100 + now.getDate(); const CATS = new Set(D.PRODUCTS.map((p) => p.c));
@@ -36,11 +47,10 @@ const BF = await import(at('before')); w = Object.entries(M.care).flatMap(([b, l
 const SZ = await import(new URL('../data/sizes.mjs', import.meta.url)); const bags = D.PRODUCTS.filter((p) => p.c === 'bag'); await D.loadItems(bags.map((p) => p.id)); const fresh = SZ.sizesOf(bags); await D.loadDetails(); const kept = Object.fromEntries(Object.entries(D.SIZES).map(([id, s]) => [id, s.split(' ').map(Number)]));
 w = [...new Set([...Object.keys(fresh), ...Object.keys(kept)])].filter((id) => String(fresh[id]) !== String(kept[id])); ok(!w.length, `sizes of ${Object.keys(kept).length} bags are those of the catalogue`, `node tools/data/sizes.mjs build: ${list(w)}`);
 
-// ---- a shop's sale leaves the screen by itself
-const real = Date; const on = (day, fn) => { const t = new real(`${day}T12:00:00`).getTime(); globalThis.Date = class extends real { constructor(...a) { super(...(a.length ? a : [t])); } static now() { return t; } }; try { return fn(); } finally { globalThis.Date = real; } };
-const seen = M.shops.map((x) => x.at).sort().pop(); const plus = (n) => new real(real.parse(`${seen}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
-const n = [0, 7, 8].map((d) => on(plus(d), () => S.openShops().length)); ok(n[0] > 0 && n[1] > 0 && n[2] === 0, 'a sale is shown for 7 days after we saw it and no longer', n.join());
-const left = on(new real().toISOString().slice(0, 10), () => S.openShops().length); console.log(`     today ${left} of ${M.shops.length} shops are shown${left ? '' : ': run tools/data/collect/shops_check.py'}`);
+// ---- a sale price leaves the app by itself
+const plus = (n) => new real(real.parse(`${seen}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10); const n = [0, 7, 8].map((d) => on(plus(d), () => P.isFresh(seen))); ok(n.join() === 'true,true,false', 'a sale price is shown for 7 days after we read it and no longer', n.join());
+w = M.sales.map((e) => [e.b[0], ...[-60, -10, 5, 30].map((d) => on(new real(real.parse(`${e.at}T12:00:00Z`) + d * 864e5).toISOString().slice(0, 10), () => S.comingOf(e.b[0]).includes(e)))]).filter((x) => x.slice(1).join() !== 'false,true,true,false'); ok(!w.length, 'an announced sale is named from 45 days before to 14 days after it', list(w));
+console.log(`     sale prices read on ${seen}${P.isFresh(seen) ? '' : ': too old, the sale screen is empty until tools/data/collect/sale_check.py runs again'}`);
 
 // ---- taxes, each line worked out by hand
 const sum = (k, price, o = {}) => { const r = T.landed(T.kindById(k), { price, dollars: 9999, ...o }); return [r.duty, r.special, r.edu, r.vat, r.total].join(); };
@@ -53,5 +63,5 @@ const free = (dollars, fromUS) => T.landed(T.kindById('shoes'), { price: 2e5, do
 w = D.PRODUCTS.filter((p) => ['car', 'drink', 'food', 'home'].includes(p.c) && T.kindOf(p)); ok(!w.length, 'cars, drinks, food and home have no tax sum', list(w.map((p) => p.id)));
 
 // ---- words
-ok(P.percent(1e6, 1.053e6) === '+5.3%' && P.percent(1e6, 8.8e5) === '−12%', 'percent'); const words = D.BRANDS.map((b) => S.saleWord(b.id)).filter(Boolean); ok(words.length > 20 && words.every((x) => /^(시즌오프 (\d+월·?)+|시즌오프 있음|공식 시즌오프 없음)$/.test(x)), `${words.length} houses have a word about their sales`, list([...new Set(words)]));
+ok(P.percent(1e6, 1.053e6) === '+5.3%' && P.percent(1e6, 8.8e5) === '−12%', 'percent'); const words = D.BRANDS.map((b) => on(seen, () => S.saleWord(b.id))).filter(Boolean); ok(words.length > 20 && words.every((x) => /^(세일 중 [\d,]+개|\d+\.\d+부터 시즌오프|공식 시즌오프 없음)$/.test(x)), `${words.length} houses have a word about their sales`, list([...new Set(words)]));
 console.log(bad ? `${bad} failed` : 'all passed'); process.exit(bad ? 1 : 0);

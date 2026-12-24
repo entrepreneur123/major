@@ -1,7 +1,9 @@
 // Home: search, this week's theme, the categories, new items, well-known models, what the press is talking about, colours, what reviewers say, brands,
 // picks by age, moods, trends and the archive. Everything else is one small grid at the end.
 import { TAX, LISTED_CATS, PRODUCTS, BRANDS, hasPhoto, detailsReady, loadDetails } from '../data.js';
-import { themeOfWeek, themeProducts, weekOf, PROD, showcase, brandsOf } from '../engine.js';
+import { themeOfWeek, themeProducts, weekOf, PROD, showcase, brandsOf, sortProducts } from '../engine.js';
+import { reduced } from '../sales.js';
+import { loadMarket, marketReady } from '../prices.js';
 import { TREND, GUIDES } from '../editorial.js';
 import { topbar, searchBtn, secHead, rail, pImg, heroPicks, footer, bMark, homeNav } from '../comp.js';
 import { archivePhotos, archiveNote } from './archive.js';
@@ -42,7 +44,9 @@ export default function home() {
     ...(GUIDES.firsts?.[0] ? [['처음이라면', `#/howto/${GUIDES.firsts[0].id}`]] : []), ['용어 사전', '#/terms'], ['테마', '#/themes'], ['정가 변동', '#/price?v=move'], ['나라별 정가', '#/price?v=world'], ['세금 계산', '#/price?v=tax'], ['보증과 반품', '#/info/care'], ['정보 기준일', '#/info/dates']];
 
   // The new items and the well-known models are among those read after the first screen: blank cards keep their place until then.
-  const front = (k) => { const l = (k === 'n' ? FRONT.n.map(([id]) => id) : FRONT.i).map((id) => PROD.get(id)).filter(Boolean); return detailsReady ? rail(l) : `<div class="rail wait" aria-hidden="true">${'<div class="card"><span class="ph"></span><span class="info"></span></div>'.repeat(6)}</div>`; };
+  const blank = `<div class="rail wait" aria-hidden="true">${'<div class="card"><span class="ph"></span><span class="info"></span></div>'.repeat(6)}</div>`;
+  const onSale = () => sortProducts(reduced().filter(hasPhoto), 'mix').slice(0, 14);
+  const front = (k) => { if (k === 's') return marketReady() ? rail(onSale()) : blank; const l = (k === 'n' ? FRONT.n.map(([id]) => id) : FRONT.i).map((id) => PROD.get(id)).filter(Boolean); return detailsReady ? rail(l) : blank; };
   const newest = FRONT.n[0]?.[1];
 
   const html = `
@@ -52,6 +56,8 @@ ${homeNav('home')}
 <a class="hero" href="#/t/${t.id}"><span class="hero-t"><small>이번 주 테마</small><b>${esc(t.ko)}</b><span>${esc(t.desc)}</span><em>보러 가기${icon('right')}</em></span>${face ? pImg(face, '', { sizes: '46vw' }) : ''}<span class="hero-m" aria-hidden="true">${side.map((p) => pImg(p, '', { sizes: '200px' })).join('')}</span></a>
 
 <nav class="cats" aria-label="카테고리">${LISTED_CATS.map((c) => { const p = catPic(c.id); return `<a href="#/cat?v=${c.id}">${p ? pImg(p, '', { sizes: '80px', tile: 'thumb' }) : ''}<span>${esc(c.label)}</span></a>`; }).join('')}<a href="#/shop"><span class="pl pl-thumb allc">${icon('grid')}</span><span>전체</span></a></nav>
+
+${!marketReady() || reduced().length ? `<section class="section flush"><div class="pad">${secHead('지금 세일 중', { more: '#/sale' })}</div><div data-front="s">${front('s')}</div></section>` : ''}
 
 ${newest ? `<section class="section flush"><div class="pad">${secHead(weekName(newest) === '이번 주' ? '이번 주 신상' : '신상품', { more: '#/new' })}</div><div data-front="n">${front('n')}</div></section>` : ''}
 
@@ -91,7 +97,9 @@ ${adBanner('home', true)}
 ${footer()}`;
 
   const mount = (root) => {
-    if (!detailsReady) loadDetails().then(() => root.querySelectorAll('[data-front]').forEach((x) => { if (x.isConnected) { x.innerHTML = front(x.dataset.front); translate(x); } }), () => { /* app.js says so */ });
+    const fill = (q) => root.querySelectorAll(q).forEach((x) => { if (x.isConnected) { x.innerHTML = front(x.dataset.front); translate(x); } });
+    if (!detailsReady) loadDetails().then(() => fill('[data-front="n"], [data-front="i"]'), () => { /* app.js says so */ });
+    if (!marketReady()) loadMarket().then(() => { if (reduced().length) fill('[data-front="s"]'); else root.querySelector('[data-front="s"]')?.closest('.section').remove(); }, () => { /* app.js says so */ });
     const mark = (attr, val) => root.querySelectorAll(`[${attr}]`).forEach((x) => { const on = x.getAttribute(attr) === val; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); });
     const onClick = (e) => {
       const lv = e.target.closest('[data-hl]');

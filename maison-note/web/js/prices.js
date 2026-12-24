@@ -1,6 +1,6 @@
 // What is known about a price beyond the one of today: how it changed (press reports) and what the same product number
 // costs on the house's own sites abroad. Data: market.js (tools/data/info.mjs), read together with the other details.
-import { PROD, BRAND } from './engine.js';
+import { PROD, BRAND, setOffers } from './engine.js';
 import { loadDetails } from './data.js';
 
 let M = null; let going = null; const byItem = new Map(); let changes = [];
@@ -10,14 +10,30 @@ const step = ([id, b, k, at, from, to, src]) => ({ id: PROD.has(id) ? id : '', b
 export const market = () => M;
 export const source = (i) => { const [pub, date, url] = M.src[i]; return { pub, date, url }; };
 export const loadMarket = () => {
-  going ||= Promise.all([import('./market.js'), loadDetails()]).then(([{ MARKET }]) => { // most of the items a price belongs to arrive late
-    M = MARKET;
+  going ||= Promise.all([import('./market.js'), import('./reduced.js'), loadDetails()]).then(([{ MARKET }, { RED }]) => { // most of the items a price belongs to arrive late
+    M = MARKET; setOffers(readOffers(RED));
     changes = M.hist.map(step).filter((x) => x.k && BRAND.has(x.b)).sort((x, y) => num(y.at).localeCompare(num(x.at)));
     for (const x of changes) if (x.id) { if (!byItem.has(x.id)) byItem.set(x.id, []); byItem.get(x.id).push(x); }
   }).catch((e) => { going = null; throw e; });
   return going;
 };
 export const marketReady = () => !!M;
+
+export const FRESH = 7; // days a sale price stays in the app after we read it: older ones may be over
+const midnight = (s) => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d); };
+export const daysAgo = (s, now = new Date()) => Math.round((Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - midnight(s)) / 864e5);
+export const isFresh = (s) => { const d = daysAgo(s); return d >= -1 && d <= FRESH; }; // -1: the day of the reader may still be the one before ours
+/** reduced.js -> the offers of the engine. A row: [price before, price now, sizes left, currency, day, page, only some options], trailing blanks cut. */
+function readOffers(RED) {
+  const near = (n, cur) => (cur === 'KRW' ? n : Math.round(toWon(n, cur) / 1000) * 1000); // worked out by the day's rate, so no finer than the list prices are
+  const m = new Map(); const ok = RED.at.map(isFresh);
+  for (const [id, [was, now, z, c, a, u, part]] of Object.entries(RED.rows)) {
+    const p = PROD.get(id); if (!p || p.end || !ok[a || 0]) continue;
+    const cur = RED.cur[c || 0];
+    m.set(id, { was, now, cur, off: Math.floor((1 - now / was) * 100 + 0.2), won: near(now, cur), wasWon: near(was, cur), z: z ? z.split('|') : null, at: RED.at[a || 0], u: u || '', part: !!part });
+  }
+  return m;
+}
 
 /** Changes of an item's list price, latest first. */
 export const stepsOf = (id) => byItem.get(id) || [];

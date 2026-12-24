@@ -3,6 +3,7 @@
 #
 #   tools/build_android.sh            # full build + verification
 #   SKIP_LINT=1 tools/build_android.sh
+#   GRADLE_ARGS=--max-workers=1 tools/build_android.sh   # first build where Maven Central answers 429: one download at a time
 #
 # maison-note/web/ is the single source of truth: Gradle's :app:syncWebAssets task mirrors it into the APK's
 # assets/www/ (generated under android/app/build/, never committed).
@@ -48,7 +49,7 @@ TASKS=(clean :app:assembleDebug :app:assembleRelease :app:bundleRelease)
 [[ "${SKIP_LINT:-0}" == "1" ]] || TASKS+=(:app:lintRelease)
 
 step "Gradle: ${TASKS[*]}"
-( cd "$ANDROID_DIR" && ./gradlew --no-daemon --stacktrace "${TASKS[@]}" )
+( cd "$ANDROID_DIR" && ./gradlew --no-daemon --stacktrace ${GRADLE_ARGS:-} "${TASKS[@]}" )
 
 # --- Collect outputs ---------------------------------------------------------------------------
 OUT="$ANDROID_DIR/app/build/outputs"

@@ -22,24 +22,25 @@ export function hotRow(h) {
 }
 export const newsRow = (n, logo = true) => { const b = logo && n.b && BRAND.get(n.b); return `<a href="${esc(n.src.url)}" data-ext>${b ? `<div class="b">${esc(b.k)}</div>` : ''}<b>${esc(n.t)}</b><p>${esc(n.d)}</p><span class="src">${esc(dot(n.date))}</span></a>`; };
 
+const FIRST = 20; // reported items shown before "더 보기"
 const TABS = [['trend', '트렌드'], ['hot', '화제의 제품'], ['news', '브랜드 소식'], ['korea', '국내 보도'], ['report', '리포트']];
 
 export function trends(ctx) {
   let v = TABS.some(([id]) => id === ctx.query.get('v')) ? ctx.query.get('v') : 'trend';
-  let k = KINDS[ctx.query.get('k')] ? ctx.query.get('k') : '';
+  let k = KINDS[ctx.query.get('k')] ? ctx.query.get('k') : ''; let all = false;
   const body = () => {
     if (v === 'hot') {
       const cats = TAX.cat.filter((c) => TREND.hot.some((h) => h.c === c.id));
       if (k && !cats.some((c) => c.id === k)) k = '';
       const list = TREND.hot.filter((h) => !k || h.c === k);
-      return `<div class="chips tchips">${[['', '전체'], ...cats.map((c) => [c.id, c.label])].map(([id, l]) => `<button class="chip ${k === id ? 'on' : ''}" data-k="${id}" aria-pressed="${k === id}">${esc(l)}</button>`).join('')}</div><div class="hots pad">${list.map(hotRow).join('')}</div>${srcFold(list.map((h) => h.src))}`;
+      return `<div class="chips tchips">${[['', '전체'], ...cats.map((c) => [c.id, c.label])].map(([id, l]) => `<button class="chip ${k === id ? 'on' : ''}" data-k="${id}" aria-pressed="${k === id}">${esc(l)}</button>`).join('')}</div><div class="hots pad">${(all ? list : list.slice(0, FIRST)).map(hotRow).join('')}</div>${!all && list.length > FIRST ? `<div class="pad"><button class="btn ghost block" data-all>${list.length - FIRST}개 더 보기</button></div>` : ''}${srcFold(list.map((h) => h.src))}`;
     }
     if (v === 'news') return `<div class="news pad">${TREND.news.map((n) => newsRow(n)).join('')}</div>${srcFold(TREND.news.map((n) => ({ ...n.src, date: n.date })))}`;
     if (v === 'korea') return `<div class="news pad">${TREND.korea.map((x) => `<a href="${esc(x.src.url)}" data-ext><b>${esc(x.k)}</b><p>${esc(x.d)}</p></a>`).join('')}</div>${srcFold(TREND.korea.map((x) => x.src))}`;
     if (v === 'report') {
       return TREND.reports.map((r) => `<section class="section">${secHead(r.k, { sub: dot(r.date) })}${r.d ? `<p class="rp">${esc(r.d)}</p>` : ''}${r.list?.length ? `<ol class="rank">${r.list.map((x) => `<li><span>${esc(x.rank)}</span>${esc(x.t)}</li>`).join('')}</ol>` : ''}</section>`).join('') + srcFold(TREND.reports.map((r) => ({ ...r.src, date: r.date })));
     }
-    const kinds = [...new Set(TREND.trends.map((t) => t.kind))].filter((x) => KINDS[x]);
+    const kinds = Object.keys(KINDS).filter((x) => TREND.trends.some((t) => t.kind === x));
     if (k && !kinds.includes(k)) k = '';
     const list = TREND.trends.filter((t) => !k || t.kind === k);
     return `<div class="chips tchips">${[['', '전체'], ...kinds.map((x) => [x, KINDS[x]])].map(([id, l]) => `<button class="chip ${k === id ? 'on' : ''}" data-k="${id}" aria-pressed="${k === id}">${esc(l)}</button>`).join('')}</div>
@@ -48,14 +49,16 @@ export function trends(ctx) {
   };
   const tabs = () => `<div class="seg" role="tablist" aria-label="트렌드">${TABS.filter(([id]) => ({ trend: TREND.trends, hot: TREND.hot, news: TREND.news, korea: TREND.korea, report: TREND.reports })[id].length).map(([id, l]) => `<button role="tab" data-tv="${id}" class="${v === id ? 'on' : ''}" aria-selected="${v === id}">${l}</button>`).join('')}</div>`;
   const html = `${topbar({ home: true, right: searchBtn() })}${homeNav('trend')}<h2 class="sr-only">트렌드</h2><div data-tabs>${tabs()}</div>
+<p class="cnote pad">${esc(dot(TREND.checked))} 확인 · 최근 4개월 보도만 모았어요</p>
 <div data-res>${TREND.trends.length ? body() : empty('트렌드를 준비하고 있어요.')}</div>
 ${footer()}`;
   const mount = (root) => {
     const res = root.querySelector('[data-res]');
     const upd = () => { ctx.setQuery([v !== 'trend' && `v=${v}`, k && `k=${k}`].filter(Boolean).join('&')); keepFocus(root, () => { root.querySelector('[data-tabs]').innerHTML = tabs(); res.innerHTML = body(); }); haptic('tick'); };
     const onClick = (e) => {
-      const t = e.target.closest('[data-tv]'); if (t) { v = t.dataset.tv; k = ''; upd(); return; }
-      const c = e.target.closest('[data-k]'); if (c) { k = c.dataset.k; upd(); }
+      const t = e.target.closest('[data-tv]'); if (t) { v = t.dataset.tv; k = ''; all = false; upd(); return; }
+      if (e.target.closest('[data-all]')) { all = true; upd(); return; }
+      const c = e.target.closest('[data-k]'); if (c) { k = c.dataset.k; all = false; upd(); }
     };
     root.addEventListener('click', onClick);
     return () => root.removeEventListener('click', onClick);

@@ -24,7 +24,7 @@ export const decadeOf = (p) => (p.y ? inRange(TAX.decade, p.y) : null);
 
 // ------------------------------------------------------------------ availability
 /** Can it be bought now? 'end' (no longer made or sold), 'out' (sold out on the official site), 'on' (listed there with a price) or 'unk'. */
-export const availOf = (p) => (p.end ? 'end' : p.av ? 'out' : p.on ? 'on' : 'unk');
+export const availOf = (p) => (p.end ? 'end' : offerOf(p) ? 'on' : p.av ? 'out' : p.on ? 'on' : 'unk'); // on sale: it was in stock when we read the price
 /** Watches, pens and scents are "discontinued"; a bag or a dress of a past collection is simply no longer sold. */
 export const endWord = (p) => (['watch', 'beauty', 'acc'].includes(p.c) && !p.lim ? '단종' : '판매 종료');
 /** "2003–2010", "2021" or '' : the years an item was made, as far as a source gives them. */
@@ -44,6 +44,7 @@ export const DIMS = [
   { k: 'm', label: '무드', opts: TAX.mood },
   { k: 'o', label: '상황', opts: TAX.occasion },
   { k: 'pr', label: '가격대', opts: TAX.price },
+  { k: 'sl', label: '세일', opts: [{ id: 'on', label: '세일 중' }, { id: '30', label: '30% 이상' }, { id: '50', label: '50% 이상' }, { id: '70', label: '70% 이상' }] },
   { k: 'av', label: '판매 상태', opts: TAX.avail },
   { k: 'br', label: '브랜드', opts: brandOpts },
   { k: 'tr', label: '트렌드', opts: TREND.trends.map((t) => ({ id: t.id, label: t.k })) },
@@ -67,6 +68,18 @@ const SORT_IDS = new Set(SORTS.map((s) => s.id));
 export const KEYS = DIMS.map((d) => d.k);
 export const optLabel = (k, id) => DIM.get(k)?.opts.find((o) => o.id === id)?.label ?? '';
 
+// ------------------------------------------------------------------ sale prices
+// What an item costs in the brand's own shop now when that is less than its list price (reduced.js, read by prices.js):
+// id -> { was, now, cur, off: per cent, won, z: sizes left, at: day, u: page }.
+let OFFERS = new Map();
+export const setOffers = (m) => { OFFERS = m; VALS.clear(); };
+export const offerOf = (p) => OFFERS.get(p.id) || null;
+export const offers = () => OFFERS;
+/** What an item costs today in won: the sale price when there is one, else the list price. */
+export const costs = (p) => OFFERS.get(p.id)?.won ?? p.p;
+/** The price band an item is filtered under: that of what it costs today. */
+export const bandNow = (p) => (OFFERS.has(p.id) ? bandOf({ p: costs(p) }) : bandOf(p));
+
 /** Values of a product in every dimension, computed once: { k: [ids] }. */
 const VALS = new Map();
 // Tens of thousands of items share a few thousand different lists: each is kept once.
@@ -79,7 +92,8 @@ class Vals {
   constructor(p) {
     const b = BRAND.get(p.b); this.#p = p;
     this.c = one(p.c); this.s = one(p.s); this.z = p.c === 'bag' ? listOf([...(p.z ? [p.z] : []), ...fitsOf(p.id)]) : one(p.z); this.g = p.g.includes('U') ? listOf(['W', 'M', 'U']) : p.g; this.a = p.a; this.m = p.m; this.o = p.o;
-    this.pr = one(bandOf(p)?.id); this.br = one(p.b); this.lv = one(p.lv); this.lg = one(p.lg); this.cl = p.cl || NONE; this.mt = p.mt || NONE; this.pt = one(p.pt); this.se = one(p.se);
+    const o = OFFERS.get(p.id); this.sl = o ? listOf(['on', ...['30', '50', '70'].filter((x) => o.off >= x)]) : NONE;
+    this.pr = one(bandNow(p)?.id); this.br = one(p.b); this.lv = one(p.lv); this.lg = one(p.lg); this.cl = p.cl || NONE; this.mt = p.mt || NONE; this.pt = one(p.pt); this.se = one(p.se);
     this.de = one(decadeOf(p)); this.ti = one(b && levelOf(b)); this.co = one(b?.co); this.er = one(b && eraOf(b)); this.gr = one(b?.gr);
     this.ph = listOf([...(hasPhoto(p) ? ['photo'] : []), ...(p.pAt ? ['price'] : []), ...(p.vo ? ['voice'] : [])]);
     this.av = listOf([availOf(p), ...(p.lim ? ['lim'] : [])]);
@@ -236,13 +250,29 @@ const collEn = new Intl.Collator('en', { sensitivity: 'base' });
 export function sortProducts(list, sort, ctx = {}) {
   const a = list.slice();
   switch (sort) {
-    case 'priceAsc': return a.sort((x, y) => (x.np || 0) - (y.np || 0) || x.p - y.p || y.es - x.es);
-    case 'priceDesc': return a.sort((x, y) => (x.np || 0) - (y.np || 0) || y.p - x.p || y.es - x.es);
+    case 'priceAsc': return a.sort((x, y) => (x.np || 0) - (y.np || 0) || costs(x) - costs(y) || y.es - x.es);
+    case 'priceDesc': return a.sort((x, y) => (x.np || 0) - (y.np || 0) || costs(y) - costs(x) || y.es - x.es);
+    case 'off': return a.sort((x, y) => (offerOf(y)?.off || 0) - (offerOf(x)?.off || 0) || hasPhoto(y) - hasPhoto(x) || costs(x) - costs(y));
+    case 'mix': return mixed(a);
     case 'name': return a.sort((x, y) => collEn.compare(BRAND.get(x.b).n, BRAND.get(y.b).n) || collKo.compare(x.k, y.k));
     case 'index': { const sc = scores(weekOf(ctx.now || new Date()), ctx.engage); return a.sort((x, y) => sc.get(y.id) - sc.get(x.id)); }
     case 'year': return a.sort((x, y) => (x.y || 9999) - (y.y || 9999) || y.es - x.es);
     default: return a.map((p) => ({ p, s: editorScore(p) })).sort((x, y) => y.s - x.s || x.p.p - y.p.p).map((x) => x.p);
   }
+}
+/** The order of the sale screen: every brand in turn, the higher houses first, so that no house with many items fills the top.
+ * What one wears and carries comes before lenses and plates, and items without a photo come last. */
+const WORN = { bag: 40, shoes: 25, clothing: 20, jewelry: 20, watch: 20, acc: 10 };
+function mixed(list) {
+  const rank = new Map(TAX.tier.map((t, i) => [t.id, i])); const out = [];
+  const worth = (p) => { const o = offerOf(p); return (o?.cur === 'KRW' ? 100 : 0) + (WORN[p.c] || 0) + (o?.off || 0) / 2; }; // prices of the Korean shops first, bags and shoes, the larger reduction
+  const part = (p) => (!hasPhoto(p) ? 2 : WORN[p.c] ? 0 : 1);
+  for (const n of [0, 1, 2]) {
+    const by = new Map(); for (const p of list) if (part(p) === n) { if (!by.has(p.b)) by.set(p.b, []); by.get(p.b).push(p); }
+    const rows = [...by].map(([b, l]) => ({ r: rank.get(levelOf(BRAND.get(b))) ?? 9, l: l.sort((x, y) => worth(y) - worth(x)) })).sort((x, y) => x.r - y.r || y.l.length - x.l.length);
+    for (let i = 0, left = true; left; i += 1) { left = false; for (const { l } of rows) if (l[i]) { out.push(l[i]); left = true; } }
+  }
+  return out;
 }
 /** Default order: items with a photo first, each group by its editor score; a checked list price counts five points. */
 export const editorScore = (p) => p.es + (hasPhoto(p) ? 15 : 0) + (p.pAt ? 12 : 0) - (p.end ? 300 : 0); // what can no longer be bought comes last

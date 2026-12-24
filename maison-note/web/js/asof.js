@@ -3,6 +3,7 @@
 import { PRODUCTS } from './data.js';
 import { TREND } from './editorial.js';
 import { market, source } from './prices.js';
+import { reduced, readOn } from './sales.js';
 import { busiest } from './moves.js';
 import { esc } from './ui.js';
 
@@ -21,8 +22,7 @@ export function asOfRows() {
     ['정가 변동', `${last(M.moves.map((m) => source(m[7]).date))} 보도까지`, '기사가 나오지 않은 변동은 빠져 있을 수 있어요.', '#/price?v=move'],
     ['나라별 정가', `${num(world.length)}개를 ${span(world)}에 확인`, '나라마다 따로 바뀌어요.', '#/price?v=world'],
     ['환율', dots(M.rates.at), '매일 바뀌어요.', '#/price?v=tax'],
-    ['지금 세일하는 쇼핑몰', `${span(M.shops.map((x) => x.at))}에 확인`, '행사마다 기간이 달라요. 확인하고 7일이 지나면 숨겨요.', '#/sale'],
-    ['브랜드 시즌오프', `${last(M.sales.map((e) => source(e.src).date))} 보도까지`, '보통 여름과 겨울에 한 번씩 시작해요.', '#/sale'],
+    ...(readOn() ? [['세일 상품', `${num(reduced().length)}개를 ${dots(readOn())}에 확인`, '재고와 가격이 매일 바뀌어요. 확인하고 7일이 지나면 숨겨요.', '#/sale']] : []),
     ...(care.length ? [['보증, 수선, 교환', `${span(care)}에 확인`, '브랜드가 규정을 고칠 때 바뀌어요.', '#/info/care']] : []),
     ['트렌드', `${dots(TREND.checked)}에 확인`, '시즌마다 바뀌어요.', '#/trend'],
   ];
