@@ -757,6 +757,7 @@ func snap_camera() -> void:
 
 const COURT_W := 3.0             # the court's outline, world px
 const COURT_MID_W := 2.0         # the midline: thinner and lighter
+const COURT_PAD := 420.0         # how far past the court's edge the sheet is kept clean (more than the screen shows)
 
 
 ## The static floor node draws nothing: outside and inside the court is the same white (the clear
@@ -779,6 +780,12 @@ func draw_ground(ci: CanvasItem) -> void:
 		t.paint(ci)
 	for ring in rings:
 		_draw_ring(ci, ring)
+	# nothing on the ground spills over the court's edge (a long warning, a shockwave): outside
+	# is the same white sheet, laid over whatever ran past the line
+	Ink.rect(ci, Rect2(a.position.x - COURT_PAD, a.position.y - COURT_PAD, a.size.x + COURT_PAD * 2.0, COURT_PAD), Pal.LIGHT)
+	Ink.rect(ci, Rect2(a.position.x - COURT_PAD, a.end.y, a.size.x + COURT_PAD * 2.0, COURT_PAD), Pal.LIGHT)
+	Ink.rect(ci, Rect2(a.position.x - COURT_PAD, a.position.y, COURT_PAD, a.size.y), Pal.LIGHT)
+	Ink.rect(ci, Rect2(a.end.x, a.position.y, COURT_PAD, a.size.y), Pal.LIGHT)
 	# the outline, its outer edge on the true border of the play field
 	Ink.rrect_line(ci, a.grow(-COURT_W * 0.5), 0.0, COURT_W, Pal.COURT)
 	# a flat mark under whatever is off the ground, so the height reads
