@@ -479,73 +479,118 @@ func tick_body_light(dt: float) -> void:
 
 
 # --- drawing ------------------------------------------------------------------------------------------
+# The base draws what every enemy shares; draw_body() draws the creature.
+#   spawn-in   a flat mark where it will stand, then a quick drop with a landing squash that hands
+#              over to the pop_squash the tick gives it. No portal, no fade.
+#   draw_sq    the squash / stretch for THIS frame (Actor.squash, or the drop's own). The base puts it
+#              into the transform, which is right for bodies drawn with plain Ink calls; a body drawn
+#              with Kit calls Kit.begin(self) first, which takes the transform back to uniform and
+#              deforms the SHAPE instead, so its line keeps one weight.
+#   draw_at    where the feet are drawn this frame (hit jitter, height above the ground, the drop)
+# Above the head, only when there is something to say: stun, a thin HP bar once it has been hurt,
+# the elite mark, status pips. No frames, no labels.
+
+const DROP_FROM := 0.55          # share of SPAWN_TIME at which the body appears, already falling
+const DROP_LAND := 0.80          # ... touches down (squashed) and springs up until 1.0
+const DROP_H := 150.0            # px it falls
+const BAR_W := 34.0
+const BAR_H := 4.0
+
+var draw_sq: Vector2 = Vector2.ONE
+var draw_at: Vector2 = Vector2.ZERO
+
+static var _mark_pts: PackedVector2Array = PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
+
+
+## How high above the ground the body is DRAWN (a launch, a hop, the spawn drop); 0 = standing.
+## The world puts a small flat mark under anything that is up.
+func air_h() -> float:
+	if state == &"spawn":
+		if spawn_delay > 0.0:
+			return 0.0
+		var f := clampf(st / SPAWN_TIME, 0.0, 1.0)
+		if f >= DROP_LAND:
+			return 0.0
+		if f < DROP_FROM:
+			return DROP_H
+		var u := (f - DROP_FROM) / (DROP_LAND - DROP_FROM)
+		return DROP_H * (1.0 - u * u)
+	return z
+
 
 func _draw() -> void:
+	draw_sq = Vector2.ONE
+	draw_at = Vector2.ZERO
 	if preview:
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2(facing * draw_scale, draw_scale))
 		draw_body()
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		return
 	if state == &"spawn":
-		if spawn_delay > 0.0:
-			return
 		var f := clampf(st / SPAWN_TIME, 0.0, 1.0)
-		var pr := (radius + 14.0) * Mx.ease(Mx.E.OUT_CUBIC, minf(f * 1.6, 1.0))
-		Ink.ellipse(self, Vector2.ZERO, pr + 3.0, (pr + 3.0) * 0.45, Ink.RED)
-		Ink.ellipse(self, Vector2.ZERO, pr, pr * 0.45, Ink.INK)
-		if f > 0.7:
-			var rise := (f - 0.7) / 0.3
-			draw_set_transform(Vector2.ZERO, 0.0, Vector2(facing * draw_scale, rise * draw_scale))
-			draw_body()
-			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-		return
-	if is_elite and dying_t < 0.0:
-		var pulse := 1.0 + sin(G.t * 5.0) * 0.06
-		Ink.ring(self, Vector2.ZERO, (radius + 14.0) * pulse, 3.0, Ink.INK, 0.45)
-	var jx := sin(G.rt * 90.0) * 3.0 if jitter > 0.0 else 0.0
-	draw_set_transform(Vector2(jx, -z), 0.0, Vector2(facing * squash.x * draw_scale, squash.y * draw_scale))
+		if spawn_delay > 0.0 or f < DROP_FROM:
+			return
+		if f < DROP_LAND:
+			draw_sq = Vector2(0.8, 1.26)                 # falling: long and thin
+		else:
+			# landing: flat, then springing up into the (0.8, 1.2) pop the tick sets at SPAWN_TIME
+			var v := Mx.ease(Mx.E.OUT_QUAD, (f - DROP_LAND) / (1.0 - DROP_LAND))
+			draw_sq = Vector2(1.42, 0.58).lerp(Vector2(0.8, 1.2), v)
+		draw_at = Vector2(0.0, -air_h())
+	else:
+		var jx := sin(G.rt * 90.0) * 3.0 if jitter > 0.0 else 0.0
+		draw_at = Vector2(jx, -z)
+		draw_sq = squash
+	draw_set_transform(draw_at, 0.0, Vector2(facing * draw_sq.x * draw_scale, draw_sq.y * draw_scale))
 	draw_body()
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	if dying_t >= 0.0:
+	if dying_t >= 0.0 or state == &"spawn":
 		return
-	var top := -(body_h * draw_scale) - z - 14.0
+	var top := -(body_h * draw_scale) - z - 12.0
 	if stun_t > 0.0:
+		# three small dots circling the head
 		for i in 3:
 			var a := G.t * 7.0 + i * TAU / 3.0
-			Ink.disc(self, Vector2(cos(a) * 14.0, top + 4.0 + sin(a) * 4.0), 3.0, Ink.INK)
+			Ink.disc(self, Vector2(cos(a) * 12.0, top + 2.0 + sin(a) * 4.0), 2.4, Pal.DARK)
+		top -= 10.0
 	if not is_boss and (G.t < hp_bar_until or is_elite) and hp < max_hp:
-		var w := 44.0 if not is_elite else 64.0
+		var w := BAR_W * (1.4 if is_elite else 1.0)
 		var x0 := -w * 0.5
-		Ink.rect(self, Rect2(x0 - 2.0, top - 2.0, w + 4.0, 8.0), Ink.INK)
-		Ink.rect(self, Rect2(x0, top, w, 4.0), Ink.PAPER)
-		Ink.rect(self, Rect2(x0, top, w * clampf(hp / max_hp, 0.0, 1.0), 4.0), Ink.RED)
-		top -= 12.0
-	if is_elite and affix_name != "":
-		var font := G.font_bold
-		var label := "[%s] %s" % [affix_name, title]
-		var size := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 16)
-		draw_string_outline(font, Vector2(-size.x * 0.5, top), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 5, Ink.PAPER)
-		draw_string(font, Vector2(-size.x * 0.5, top), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Ink.INK)
-		top -= 20.0
+		Ink.seg(self, Vector2(x0, top), Vector2(x0 + w, top), BAR_H, Pal.TRACK)
+		Ink.seg(self, Vector2(x0, top), Vector2(x0 + w * clampf(hp / max_hp, 0.0, 1.0), top), BAR_H, Pal.DARK)
+		top -= 9.0
+	if is_elite:
+		_elite_mark(Vector2(0.0, top - 4.0))
+		top -= 18.0
 	_draw_stacks(top)
 
 
+## The one mark an elite carries: a small diamond over its head, Pal.ELITE with an ink edge.
+func _elite_mark(c: Vector2) -> void:
+	var r := 6.5
+	_mark_pts[0] = c + Vector2(0.0, -r * 1.25)
+	_mark_pts[1] = c + Vector2(r, 0.0)
+	_mark_pts[2] = c + Vector2(0.0, r * 1.25)
+	_mark_pts[3] = c + Vector2(-r, 0.0)
+	Ink.poly(self, _mark_pts, c, Pal.ELITE)
+	Ink.loop(self, _mark_pts, 2.5, Pal.DARK)
+
+
+## Status pips (낙인, 화약 …): a short row of dots or ticks in the status's own colour.
 func _draw_stacks(top: float) -> void:
 	var row := 0
 	for id in _stacks:
 		var n := stack_n(id)
 		if n <= 0:
 			continue
-		var style: Dictionary = STACK_STYLE.get(id, {"shape": "dot", "col": Ink.INK})
+		var style: Dictionary = STACK_STYLE.get(id, {"shape": "dot", "col": Pal.DARK})
 		var c: Color = style.col
-		var x0 := -(n - 1) * 5.0
-		var y := top - row * 11.0
+		var x0 := -(n - 1) * 4.0
+		var y := top - row * 9.0
 		for i in n:
-			var x := x0 + i * 10.0
+			var x := x0 + i * 8.0
 			if style.shape == "tick":
-				Ink.stroke(self, Vector2(x - 2.5, y + 4.0), Vector2(x + 2.5, y - 4.0), 6.0, Ink.PAPER)
-				Ink.stroke(self, Vector2(x - 2.5, y + 4.0), Vector2(x + 2.5, y - 4.0), 3.0, c)
+				Ink.stroke(self, Vector2(x - 2.0, y + 3.5), Vector2(x + 2.0, y - 3.5), 2.6, c)
 			else:
-				Ink.disc(self, Vector2(x, y), 4.5, Ink.PAPER)
-				Ink.disc(self, Vector2(x, y), 3.0, c)
+				Ink.disc(self, Vector2(x, y), 2.8, c)
 		row += 1

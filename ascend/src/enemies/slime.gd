@@ -83,19 +83,65 @@ func on_flinch() -> void:
 	z = 0.0
 
 
+# ======== LOOK ========
+# A gumdrop with two eyes, drawn with the Kit. Its body says what it will do before it does it:
+#   idle     the quarter second between moves: rebounds out of the landing, then sinks (anticipation)
+#   hop      springs up long and thin, rounds off at the top, stretches again coming down — the top
+#            of the body trails behind the feet and tips forward as it lands
+#   windup   sinks low and wide over its warning circle, glaring, and shivers just before it goes
+#   leap     a long thin body leaning into the jump
+#   rest     pancaked with its eyes shut, then it reinflates with a wobble
+# All of it is a function of `state` and `st`, so it is exact under hitstop, slow motion and pause.
+
+const BODY_W := 25.0             # half width at rest (outer edge of the line; the hit radius is 20)
+const BODY_H := 36.0
+const IDLE_PAUSE := 0.25         # the pause think() takes before each move
+const HOP_TIME := HOP_EVERY * 0.55
+
+
 func draw_body() -> void:
-	var c := tint()
-	# half dome sitting on the ground: a triangle fan, with an ink rim so the edge is antialiased
-	var w := 24.0
-	var h := 30.0
-	var prev := Vector2(-w, 0.0)
-	for i in range(1, 13):
-		var a := PI + PI * float(i) / 12.0
-		var q := Vector2(cos(a) * w, sin(a) * h)
-		Ink.tri(self, Vector2.ZERO, prev, q, c)
-		Ink.seg(self, prev, q, 3.0, c)
-		prev = q
-	Ink.stroke(self, Vector2(-w, 0), Vector2(w, 0), 6.0, c)
-	# eyes
-	Ink.disc(self, Vector2(5, -14), 3.2, Ink.PAPER)
-	Ink.disc(self, Vector2(15, -13), 3.2, Ink.PAPER)
+	Kit.begin(self)
+	var act := Kit.breathe()
+	var lean := 0.0
+	var shake := 0.0
+	var eye := Kit.AUTO
+	var acting := not preview and dying_t < 0.0 and stagger_t <= 0.0 and stun_t <= 0.0
+	if acting:
+		match state:
+			&"idle":
+				# the quarter second between moves: up out of the landing, then down into the next one
+				act *= Kit.stretch(0.13 * sin(clampf((st - 0.03) / 0.13, 0.0, 1.0) * PI))
+				act *= Kit.crouch((st - 0.15) / (IDLE_PAUSE - 0.15), 0.22)
+				# what is left of the last landing: the top tips on over the feet and swings back
+				lean = _travel_x(_hop_to - _hop_from) * 0.22 * Kit.spring(st, 3.4, 9.0)
+			&"hop":
+				var u := clampf(st / HOP_TIME, 0.0, 1.0)
+				var go := smoothstep(0.0, 0.045, st)          # two frames from the crouch into the spring
+				act *= Kit.crouch(1.0, 0.22).lerp(Kit.hop(u, 0.36), go)
+				lean = -_travel_x(_hop_to - _hop_from) * 0.26 * cos(u * PI) * go
+			&"windup":
+				var w := clampf(st / (WINDUP - LEAP_TIME * 0.5), 0.0, 1.0)
+				shake = sin(st * 75.0) * 1.5 * smoothstep(0.55, 1.0, w)
+			&"leap":
+				act *= Kit.stretch(0.14)
+				lean = _travel_x(_leap_to - _hop_from) * 0.34
+			&"rest":
+				# flat while the landing squash wears off, held there, then back up with a wobble
+				var flat := -0.3 * smoothstep(0.0, 0.12, st)
+				if st > 0.34:
+					flat = -0.3 * Kit.spring(st - 0.34, 2.5, 6.5)
+				act *= Kit.stretch(flat)
+				if st < 0.42:
+					eye = Kit.SHUT
+	elif stagger_t > 0.0 and dying_t < 0.0:
+		# struck: the top of the body is left behind by the knock-back
+		lean = clampf(-push.x * facing / 1100.0, -0.4, 0.4)
+	Kit.blob(self, Kit.DOME, Vector2(shake, 0.0), BODY_W, BODY_H, act, lean, lean * 9.0)
+	Kit.eyes(self, 0.34, -0.5, 0.46, 3.2, eye)
+
+
+## How much of a ground move runs along the way the body faces (-1 backward … +1 forward).
+func _travel_x(v: Vector2) -> float:
+	if v.length_squared() < 1.0:
+		return 0.0
+	return v.normalized().x * facing

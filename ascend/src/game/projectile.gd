@@ -34,12 +34,11 @@ var lob_dur: float = 0.4
 var lob_h: float = 80.0
 
 
-## Additive light (called by the Fx glow layer with the transform at the ground point).
+## Additive light hook (called by the Fx glow layer with the transform at the ground point).
+## The look has no glow haze: only a custom `glow_fn` draws here; `glow_col` is accepted and ignored.
 func draw_glow(ci: CanvasItem) -> void:
 	if glow_fn.is_valid():
 		glow_fn.call(ci, self)
-	elif glow_col.a > 0.0:
-		Ink.glow(ci, Vector2(0.0, -height), radius * 3.2, glow_col)
 
 
 func tick(dt: float) -> void:
@@ -104,24 +103,53 @@ func _end() -> void:
 		on_end.call(position, hit_any)
 
 
+# --- drawing ------------------------------------------------------------------------------------------
+# Small flat shapes. An ENEMY shot is always the one danger red, whatever `col` says, so a threat in
+# the air can never be mistaken for anything else; the hero's shots are `col` (ink or the job accent).
+# Fast shots drag a short tapered tail; a lobbed shot has a tiny flat mark on the ground under it.
+
+const TAIL_FROM := 220.0       # px/s: slower shots have no tail
+const TAIL_SEC := 0.05         # tail length = speed x this ...
+const TAIL_MAX := 56.0         # ... up to this many px
+const KEY := 2.0               # white keyline around the head, so it stays readable over line art
+
+
 func _draw() -> void:
 	if draw_fn.is_valid():
 		draw_fn.call(self)
 		return
 	var c := Vector2(0.0, -height)
-	var d := vel.normalized() if vel.length() > 1.0 else Vector2.RIGHT
+	var sp := vel.length()
+	var d := vel / sp if sp > 1.0 else Vector2.RIGHT
+	var ink := Pal.DANGER if team == 1 else col
+	if lob:
+		var k := clampf(1.0 - (height - 8.0) / maxf(lob_h * 1.6, 1.0), 0.4, 1.0)
+		Ink.ellipse(self, Vector2.ZERO, radius * 0.9 * k, radius * 0.36 * k, Pal.TRACK)
+	var tail := 0.0
+	if sp >= TAIL_FROM and not lob:
+		tail = minf(minf(sp * TAIL_SEC, TAIL_MAX), travelled)
 	match style:
 		&"bullet":
-			Ink.taper(self, c - d * minf(travelled, 70.0), c, 1.0, radius * 0.9, col)
-		&"stone":
-			Ink.disc(self, c, radius, col)
-			Ink.disc(self, c, radius - 3.0, Ink.RED if team == 1 else Ink.PAPER)
+			var hr := maxf(radius * 0.62, 2.6)
+			Ink.disc(self, c, hr + KEY, Pal.LIGHT)
+			if tail > hr:
+				Ink.taper(self, c - d * tail, c, 0.8, hr * 1.7, ink)
+			Ink.disc(self, c, hr, ink)
 		&"blade":
-			Ink.taper(self, c - d * radius * 2.2, c + d * radius * 1.4, radius * 0.9, 1.0, col)
+			# a dart: fat at the back, a point at the front
+			if tail > radius:
+				Ink.taper(self, c - d * (radius * 1.6 + tail), c - d * radius * 1.6, 0.8, radius * 0.7, ink)
+			Ink.taper(self, c - d * radius * 2.2, c + d * radius * 1.4, radius * 0.9 + KEY * 2.0, 1.0 + KEY * 2.0, Pal.LIGHT)
+			Ink.taper(self, c - d * radius * 2.2, c + d * radius * 1.4, radius * 0.9, 1.0, ink)
 		&"wave":
 			var ang := d.angle()
-			Ink.crescent(self, c - d * radius * 1.6, radius * 2.2, ang - 1.1, ang + 1.1, radius * 0.9, col, 0.5, 12)
+			Ink.crescent(self, c - d * radius * 1.6, radius * 2.2, ang - 1.1, ang + 1.1, radius * 0.9, ink, 0.5, 14)
 		_:
-			Ink.disc(self, c, radius, col)
-	# small ground shadow so height reads
-	Ink.ellipse(self, Vector2.ZERO, radius * 0.9, radius * 0.4, Ink.a(Ink.INK, 0.16))
+			# "stone", "orb" and anything unknown: a ball
+			Ink.disc(self, c, radius + KEY, Pal.LIGHT)
+			if tail > radius:
+				Ink.taper(self, c - d * tail, c, 0.8, radius * 1.5, ink)
+			Ink.disc(self, c, radius, ink)
+			if team == 0 and style == &"stone" and radius >= 5.0:
+				# the hero's thrown things are line art: an outlined ball
+				Ink.disc(self, c, radius - minf(3.0, radius * 0.45), Pal.LIGHT)

@@ -21,7 +21,7 @@ var ui: Node = null
 
 func _ready() -> void:
 	get_tree().set_auto_accept_quit(false)
-	RenderingServer.set_default_clear_color(Ink.PAPER)
+	RenderingServer.set_default_clear_color(Pal.LIGHT)
 	world = World.new()
 	world.name = "World"
 	add_child(world)
