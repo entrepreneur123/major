@@ -310,6 +310,7 @@ func _on_awaken_confirmed() -> void:
 		picks.append({"kind": "awaken", "name": p.job.awaken_name, "glyph": "각", "stage": stage})
 		_intro())
 	phase = Phase.INTRO
+	_phase_t = -dur            # the stage's own intro (and its wave plan) only starts in _intro(), after the cinematic
 
 
 # --- stage flow --------------------------------------------------------------------------------------------
