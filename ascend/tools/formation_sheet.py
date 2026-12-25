@@ -47,7 +47,7 @@ SS = 2                      # supersampling
 K = 0.46 * SS               # court px per world px
 PAD = 22 * SS
 HEAD = 118 * SS
-FOOT = 92 * SS
+FOOT = 112 * SS            # room for five wave lines + the totals line
 
 
 def font(size, black=False):
@@ -214,6 +214,8 @@ def panel(d, ox, oy, st, data, times):
         text = "%d파 %s · %s%s" % (wi + 1, ARRIVE.get(w["arrive"], w["arrive"]), who, nxt)
         lines = wrap(d, text, F_WAVE, pw - PAD * 2)
         for line in lines[:2]:
+            if fy > oy + HEAD + ch + FOOT - 34 * SS:      # never write into the totals line
+                break
             d.text((ox + PAD, fy), line, font=F_WAVE, fill=INK if wi == 0 else SOFT)
             fy += 15.5 * SS
     info = "총 %d · 동시 최대 %d" % (st["total"], st["peak"])
