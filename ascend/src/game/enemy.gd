@@ -428,6 +428,8 @@ func apply_hit(h: Hit) -> void:
 			sq *= 0.6
 		if sq > 0.0:
 			hit_squash(d, sq)
+			# and it is tipped back by the blow (the pose the freeze holds); small ones tip further
+			hit_reel(d, sq * (1.15 if radius <= 22.0 else 0.8))
 		if not h.no_flinch:
 			flinch()
 		var k := h.knock if h.knock >= 0.0 else float(row.knock)

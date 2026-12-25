@@ -90,9 +90,11 @@ static func hit(e: Enemy, h: Hit, index: int) -> void:
 			fx.cut(at, (across + dir * 0.35).normalized(), 78.0 + 26.0 * pw, col, 6.5 + 1.4 * pw)
 			fx.impact(at, dir, maxf(pw - 1.0, 0.0), col, col2, e.body_h * e.draw_scale * 0.42)
 		elif style == &"flick" and pw < 1.0:
-			fx.star(at, 22.0, 4, col, 0.08)
-			if dir != Vector2.ZERO:
-				fx.sparks(at, dir, 3, col, 420.0, 0.5, 0.14, 3.0)
+			# a shot, a proc: a small spark on the near side of the body
+			fx.spark(e.chest() - dir * e.radius * 0.6, dir, 17.0 if h.src == &"proc" else 21.0, col, col2)
+		elif pw < 0.8:
+			# a quick blow: the spark sits where it landed, on the side it came from
+			fx.impact(e.chest() - dir * e.radius * 0.6, dir, pw, col, col2)
 		else:
 			fx.impact(at, dir, pw, col, col2, e.body_h * e.draw_scale * 0.5)
 		if pw > _acc_pow:
@@ -271,8 +273,9 @@ static func player_hurt(p: Player, h: Hit, big: bool) -> void:
 	fx.hitstop(0.116 if big else 0.085)
 	fx.kick(d, 15.0 if big else 10.0, big)
 	fx.hurt_wash(big)
-	fx.impact(c, d, 2.6 if big else 1.6, Pal.HURT, Pal.LIGHT)
-	fx.text(c + Vector2(0.0, -46.0), "-%d" % maxi(1, int(round(h.amount))), Pal.HURT, 34 if big else 28, 0.6)
+	fx.impact(c, d, 2.6 if big else 1.6, Pal.HURT, Pal.LIGHT, p.body_h * 0.5)
+	# the number stands clear above the burst, not in it
+	fx.text(p.position + Vector2(0.0, -p.body_h - p.z - (86.0 if big else 70.0)), "-%d" % maxi(1, int(round(h.amount))), Pal.HURT, 34 if big else 28, 0.6)
 	if big:
 		fx.slowmo(0.6, 0.12)
 		fx.zoom_punch(0.03)

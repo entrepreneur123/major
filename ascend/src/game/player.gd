@@ -643,6 +643,7 @@ func take_hit(h: Hit) -> bool:
 	hit_blink(Pal.LIGHT, Pal.HURT, 0.017, 0.05)
 	jitter = 0.05
 	hit_squash(d, 0.3 if big else 0.22)
+	hit_reel(d, 0.34 if big else 0.24)
 	if not is_armored():
 		if acting() and act.get("kind", &"") != &"skill":
 			_end_action(true)

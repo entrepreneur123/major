@@ -7,6 +7,8 @@ extends Node2D
 ## ---- Hit reaction every body gets for free (driven by Enemy.apply_hit / Player.take_hit) -------------
 ##   knockback(dir, dist, launch_h)   a SNAP: the body leaves fast and brakes hard (weight)
 ##   hit_squash(dir, amount)          squashed along the hit, then it springs back with one overshoot
+##   hit_reel(dir, amount)            the whole body is tipped back about its feet by the blow, held
+##                                    there through the freeze, and swings back past upright once
 ##   hit_blink(first, second, ...)    the WHOLE body goes one flat tone, then another, then back —
 ##                                    a hard blink, never a fade (see flat_mat). It needs nothing
 ##                                    from the body's draw code: the node's material is swapped.
@@ -18,6 +20,10 @@ const KNOCK_DECEL := 4200.0
 ## Squash spring: stiffness and damping (one visible overshoot, settled in about a quarter second).
 const SQUASH_K := 820.0
 const SQUASH_C := 24.0
+## Reel spring (the lean of a struck body): a little softer, so the swing back reads after the squash.
+const REEL_K := 520.0
+const REEL_C := 17.0
+const REEL_MAX := 0.42
 
 var world: World
 var hp: float = 1.0
@@ -52,6 +58,8 @@ var _force_on: bool = false       # impact frames: Fx holds every body in one to
 var _force_col: Color = Pal.LIGHT
 var _sq_vel: Vector2 = Vector2.ZERO
 var _sq_seen: Vector2 = Vector2.ONE
+var _reel: float = 0.0            # lean of the struck body in radians (the node's rotation about its feet)
+var _reel_vel: float = 0.0
 var _launched: bool = false
 
 static var _flat_cache: Dictionary = {}
@@ -116,6 +124,35 @@ func hit_squash(dir: Vector2, amount: float) -> void:
 		pop_squash(1.0 - amount, 1.0 + amount * 0.4)
 	else:
 		pop_squash(1.0 + amount * 0.5, 1.0 - amount)
+
+
+## Tip the body back about its feet, away from a blow going `dir` (`amount` = radians for a blow
+## straight from the side). A blow up or down the court cannot tip a side-view figure over, so it
+## only rocks it a little, to the side it was already going. The lean is set at once — it is the
+## pose a hit-stop holds — and tick_body swings it back with one overshoot.
+func hit_reel(dir: Vector2, amount: float) -> void:
+	if amount <= 0.0:
+		return
+	var d := dir.normalized() if dir.length_squared() > 0.0001 else Vector2(float(-facing), 0.0)
+	var side := d.x
+	if absf(side) < 0.3:
+		var way := signf(_reel) if absf(_reel) > 0.02 else (signf(side) if absf(side) > 0.05 else float(-facing))
+		side = 0.3 * way
+	_reel = clampf(_reel * 0.4 + amount * clampf(side * 1.3, -1.0, 1.0), -REEL_MAX, REEL_MAX)
+	_reel_vel = 0.0
+	rotation = _reel
+
+
+func _tick_reel(dt: float) -> void:
+	if _reel == 0.0 and _reel_vel == 0.0:
+		return
+	var h := minf(dt, 0.02)
+	_reel_vel += (-REEL_K * _reel - REEL_C * _reel_vel) * h
+	_reel += _reel_vel * h
+	if absf(_reel) < 0.004 and absf(_reel_vel) < 0.08:
+		_reel = 0.0
+		_reel_vel = 0.0
+	rotation = _reel
 
 
 # --- the blink -----------------------------------------------------------------------------------------
@@ -264,6 +301,7 @@ func tick_body(dt: float) -> void:
 	if stun_t > 0.0:
 		stun_t -= dt
 	_tick_squash(dt)
+	_tick_reel(dt)
 	position = Mx.clamp_to_rect(position, Cfg.ARENA, Cfg.ARENA_PAD)
 
 
