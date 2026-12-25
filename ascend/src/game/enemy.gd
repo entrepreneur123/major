@@ -414,8 +414,12 @@ func apply_hit(h: Hit) -> void:
 		# starburst, a blast); on bare paper it would only make the body vanish, so small hits
 		# go straight to black.
 		var style: StringName = row.style
-		var backed := style == &"star" or (style == &"cut" and float(row.power) >= 1.6) or h.crit or h.explosion or hp <= 0.0
-		hit_blink(Pal.LIGHT if backed else Pal.DARK, Pal.DARK, 0.017 if float(row.power) >= 1.6 else 0.0, 0.017 if small else 0.034)
+		var pw: float = row.power
+		var backed := (style == &"star" and pw >= 1.0) or (style == &"cut" and pw >= 1.6) or h.crit or h.explosion or hp <= 0.0
+		# the same sum Feel.hit sizes the starburst by: a big burst stays solid for two frames, and
+		# the body stays white on it for as long
+		var total := pw + Feel.bite(self, h) + (1.0 if h.crit else 0.0) + (1.0 if hp <= 0.0 and h.is_direct() else 0.0)
+		hit_blink(Pal.LIGHT if backed else Pal.DARK, Pal.DARK, 0.017 if total >= 1.6 else 0.0, 0.017 if small else 0.034)
 		jitter = 0.05
 		var sq: float = float(row.squash) + (0.06 if h.crit else 0.0)
 		if is_boss:

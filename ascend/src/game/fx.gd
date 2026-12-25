@@ -1252,7 +1252,10 @@ func _draw_star(ci: CanvasItem, s: Shape, u: float) -> void:
 		if k > 0.05:
 			_star_body(ci, s.a, s.r * k, s.n, s.seed, s.col, s.b, s.bias, s.fat, s.squash)
 		return
-	_star_body(ci, s.a, s.r * grow, s.n, s.seed, s.col, s.b, s.bias, s.fat, s.squash)
+	# born solid and a size too big (the frame the body goes white needs something to stand on),
+	# then it settles and opens into an outline
+	var pop := 1.24 if s.rt <= s.solid else 1.0
+	_star_body(ci, s.a, s.r * grow * pop, s.n, s.seed, s.col, s.b, s.bias, s.fat, s.squash)
 	if s.rt > s.solid:
 		_star_body(ci, s.a, s.r * grow * lerpf(0.66, 1.0, u), s.n, s.seed, s.col2, s.b, s.bias, s.fat, s.squash)
 
