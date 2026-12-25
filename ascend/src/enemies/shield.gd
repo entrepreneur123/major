@@ -188,6 +188,7 @@ func stun(sec: float) -> void:
 
 
 # ======== LOOK ========
+# Line art from the Kit: a square outlined torso under a flat helmet, behind a big outlined slab.
 # Everything below is presentation. Figure space: origin at the feet, +x = the way the body faces
 # (the caller mirrors it), y down. `_guard` is a WORLD direction, so it is mirrored by hand.
 
@@ -233,7 +234,7 @@ func _fx_bash(landed: bool) -> void:
 
 
 func draw_body() -> void:
-	var c := tint()
+	Kit.begin(self)
 	var live := dying_t < 0.0 and not preview
 	var gd := Vector2(_guard.x * float(facing), _guard.y)       # shield direction in figure space
 	var broken := live and G.t < _broken_until
@@ -243,14 +244,17 @@ func draw_body() -> void:
 	var hgt := 70.0
 	var lean := 0.0
 	var lift := 0.0
-	if state == &"windup":
+	var act := Kit.breathe(0.015, 2.2)
+	if live and state == &"windup":
 		var f := Mx.ease(Mx.E.OUT_CUBIC, clampf(st / BASH_WINDUP, 0.0, 1.0))
 		out = lerpf(24.0, 12.0, f)                            # hauled back and up: about to shove
 		lift = 20.0 * f
 		lean = -6.0 * f
-	elif state == &"bash":
+		act *= Kit.crouch(f, 0.1)
+	elif live and state == &"bash":
 		out = 60.0                                            # fully thrust on the strike frame itself
 		lean = 10.0
+		act *= Kit.stretch(0.06 * Kit.spring(st, 5.0, 9.0))
 	elif lowered:
 		out = 46.0
 		hgt = 30.0
@@ -261,56 +265,61 @@ func draw_body() -> void:
 	if live and _guarding():
 		var mid := gd.angle()
 		var half := deg_to_rad(FRONT_HALF_DEG)
-		Ink.ring(self, Vector2.ZERO, 46.0, 4.0, Pal.a(Pal.DARK, 0.5), 1.0, mid - half, mid + half)
+		Ink.ring(self, Vector2.ZERO, 46.0, 3.0, Pal.COURT_MID, 1.0, mid - half, mid + half)
 	if broken:
 		_draw_shield_flat(gd)
 	elif behind:
 		_draw_shield(sg, gd, hgt)
 	# legs
 	var sw := sin(_walk * 0.09) * 5.0
-	Ink.stroke(self, Vector2(-10.0, -22.0), Vector2(-12.0 + sw, -2.0), 10.0, c)
-	Ink.stroke(self, Vector2(10.0, -22.0), Vector2(12.0 - sw, -2.0), 10.0, c)
-	# square torso + flat helmet with a slit: the "block" silhouette
+	Kit.stroke(self, Vector2(-10.0, -24.0), Vector2(-12.0 + sw, 0.0))
+	Kit.stroke(self, Vector2(10.0, -24.0), Vector2(12.0 - sw, 0.0))
+	# a flat helmet sunk into a square torso: the "block" silhouette
 	var lx := lean * gd.x
 	var reel := -6.0 if broken else 0.0
-	Ink.rrect(self, Rect2(-23.0 + lx * 0.5 + reel * 0.5, -70.0, 46.0, 52.0), 8.0, c)
-	Ink.rrect(self, Rect2(-14.0 + lx + reel, -88.0, 32.0, 22.0), 6.0, c)
-	if dying_t < 0.0:
-		Ink.stroke(self, Vector2(4.0 + lx + reel, -78.0), Vector2(16.0 + lx + reel, -78.0), 3.5, Pal.LIGHT)
+	var rock := Kit.recoil(self, 0.18) - (lx + reel) * 0.012
+	Kit.blob(self, Kit.BOX, Vector2(2.0 + lx + reel, -64.0), 16.0, 25.0, act, rock)
+	Kit.eyes(self, 0.3, -0.5, 0.56, 2.5, Kit.OUCH if broken else Kit.AUTO)
+	Kit.blob(self, Kit.BOX, Vector2(lx * 0.5 + reel * 0.5, -18.0), 23.0, 52.0, act, rock)
 	if not broken:
 		# shield arm
-		Ink.stroke(self, Vector2(lx * 0.5, -52.0), sg + Vector2(0.0, -40.0), 8.0, c)
+		Kit.stroke(self, Vector2(lx * 0.5, -52.0), sg + Vector2(0.0, -40.0))
 		if not behind:
 			_draw_shield(sg, gd, hgt)
 
 
-## The standing slab: wide when it faces the camera, a thin plank when seen edge-on.
+## The standing slab: wide when it faces the camera, a thin plank when seen edge-on. Outlined like
+## the body; it shows solid on the frames it blocks a hit and red while it is hauled back to bash.
 func _draw_shield(sg: Vector2, gd: Vector2, hgt: float) -> void:
 	var w := 18.0 + 30.0 * absf(gd.y)
-	var slab := Pal.MID if G.t < _block_until else Pal.DARK
 	var r := Rect2(sg.x - w * 0.5, sg.y - 4.0 - hgt, w, hgt)
-	Ink.rrect(self, r, 6.0, slab)
+	var face := Kit.fill
+	var live := dying_t < 0.0 and not preview
+	if not Kit.solid and live:
+		if state == &"windup":
+			face = Pal.DANGER
+		elif G.t < _block_until:
+			face = Kit.line
+	var on_face := Kit.line if face == Kit.fill else Pal.LIGHT
+	Ink.rrect(self, r, 7.0, Kit.line)
+	Ink.rrect(self, r.grow(-Kit.lw), 3.0, face)
 	if w > 26.0:
-		Ink.rrect_line(self, r.grow(-5.0), 4.0, 2.5, Pal.LIGHT)
-		Ink.disc(self, r.get_center(), 4.5, Pal.LIGHT)
-	else:
-		Ink.stroke(self, Vector2(sg.x, r.position.y + 8.0), Vector2(sg.x, r.end.y - 8.0), 3.0, Pal.LIGHT)
-	# one notch per blocked hit: the guard is giving way
-	if G.t - _front_hit_at <= HIT_MEMORY:
+		Ink.disc(self, r.get_center(), 4.5, on_face)
+	# one crack per blocked hit: the guard is giving way
+	if live and G.t - _front_hit_at <= HIT_MEMORY:
 		for i in _front_hits:
 			var y := r.position.y + 14.0 + 14.0 * float(i)
-			Ink.stroke(self, Vector2(r.position.x + 2.0, y), Vector2(r.end.x - 2.0, y + 6.0), 3.0, Pal.DANGER)
-	# the bash wind-up heats the rim
-	if state == &"windup":
-		Ink.rrect_line(self, r, 6.0, 3.0, Pal.DANGER)
+			Ink.stroke(self, Vector2(r.position.x + 3.0, y), Vector2(r.end.x - 3.0, y + 6.0), 3.0, on_face)
 
 
 ## Guard broken: the shield hangs flat at its side.
 func _draw_shield_flat(gd: Vector2) -> void:
 	var side := Vector2(-gd.y, gd.x) * 30.0 - gd * 6.0
-	Ink.rrect(self, Rect2(side.x - 27.0, side.y - 12.0, 54.0, 18.0), 7.0, Pal.DARK)
-	Ink.stroke(self, side + Vector2(-16.0, -8.0), side + Vector2(-2.0, 2.0), 2.5, Pal.LIGHT)
-	Ink.stroke(self, side + Vector2(2.0, -8.0), side + Vector2(14.0, 2.0), 2.5, Pal.LIGHT)
+	var r := Rect2(side.x - 27.0, side.y - 12.0, 54.0, 18.0)
+	Ink.rrect(self, r, 7.0, Kit.line)
+	Ink.rrect(self, r.grow(-Kit.lw), 3.0, Kit.fill)
+	Ink.stroke(self, side + Vector2(-14.0, -7.0), side + Vector2(-4.0, 1.0), 2.5, Kit.line)
+	Ink.stroke(self, side + Vector2(3.0, -7.0), side + Vector2(12.0, 1.0), 2.5, Kit.line)
 
 
 func draw_glow(ci: CanvasItem) -> void:

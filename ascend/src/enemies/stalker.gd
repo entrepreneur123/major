@@ -211,8 +211,8 @@ func on_death(_h: Hit) -> void:
 
 
 # ======== LOOK ========
-# Placeholder silhouette: a low hunched wedge, head pushed forward, a scarf tail and two short
-# blades (one forward, one back). Vanished: only a faint ground mark with a few drifting shards.
+# Line art from the Kit: a low hunched outlined back, head pushed forward, a scarf tail and two
+# short blades (one forward, one back). Vanished: only a thin ring on the ground.
 
 ## While it is vanished NOTHING of it is drawn but the ground mark: no health bar, no elite ring or
 ## name tag floating over an enemy that is not there.
@@ -226,8 +226,9 @@ func _draw() -> void:
 func draw_body() -> void:
 	if _gone:
 		return
-	var c := tint()
-	var dark := Pal.DARK if flash <= 0.0 else c
+	Kit.begin(self)
+	var live := dying_t < 0.0 and not preview
+	var dazed := live and exposed() and state != &"hop"
 	# pose: [sink, head, front hand, front blade dir, back hand, back blade dir]
 	var sink := 0.0
 	var head := Vector2(24.0, -43.0)
@@ -235,62 +236,66 @@ func draw_body() -> void:
 	var dir_f := Vector2(0.87, 0.5)
 	var hand_b := Vector2(-4.0, -36.0)
 	var dir_b := Vector2(-0.85, -0.52)
-	var eye := Pal.ENEMY_EYE
-	if exposed() and state != &"hop":
+	var eye := Kit.AUTO
+	if dazed:
 		sink = 9.0
 		head = Vector2(21.0, -27.0)
 		hand_f = Vector2(24.0, -5.0)
 		dir_f = Vector2(1.0, 0.04)
 		hand_b = Vector2(-14.0, -5.0)
 		dir_b = Vector2(-1.0, 0.04)
-		eye = Pal.LIGHT
-	else:
+		eye = Kit.OUCH
+	elif live:
 		match state:
 			&"windup":
-				var w := clampf(st / WINDUP, 0.0, 1.0)
-				sink = 6.0 * w
-				hand_f = Vector2(25.0, -27.0).lerp(Vector2(2.0, -52.0), w)
+				# coils: sinks, the front blade goes up and back over the shoulder, and it shivers
+				var w := Mx.ease(Mx.E.OUT_CUBIC, clampf(st / WINDUP, 0.0, 1.0))
+				var shiver := sin(G.t * 52.0) * 1.2 * w
+				sink = 7.0 * w
+				head = Vector2(24.0 - 3.0 * w, -43.0 + 4.0 * w)
+				hand_f = Vector2(25.0, -27.0).lerp(Vector2(2.0 + shiver, -54.0), w)
 				dir_f = Vector2(0.87, 0.5).lerp(Vector2(-0.62, -0.78), w).normalized()
-				hand_b = Vector2(-4.0, -36.0).lerp(Vector2(-12.0, -44.0), w)
-				eye = Pal.DANGER
+				hand_b = Vector2(-4.0, -36.0).lerp(Vector2(-13.0 - shiver, -44.0), w)
 			&"slash":
-				head = Vector2(30.0, -40.0)
-				hand_f = Vector2(36.0, -30.0)
+				# both blades through and out in front, the body thrown after them, then it settles
+				var o := Kit.spring(st, 4.0, 8.0)
+				head = Vector2(30.0 + 5.0 * o, -40.0)
+				hand_f = Vector2(36.0 + 8.0 * o, -30.0)
 				dir_f = Vector2(1.0, 0.1)
-				hand_b = Vector2(32.0, -40.0)
+				hand_b = Vector2(32.0 + 6.0 * o, -40.0)
 				dir_b = Vector2(0.95, -0.3)
 	var hip := Vector2(-8.0, -26.0 + sink)
 	var sh := Vector2(13.0, -40.0 + sink)
 	var sw := sin(_step) * 8.0
 	# bent legs
-	Ink.limb(self, hip, Vector2(-15.0 + sw * 0.5, -11.0), Vector2(-9.0 + sw, 0.0), 5.0, c)
-	Ink.limb(self, hip + Vector2(10.0, 2.0), Vector2(12.0 - sw * 0.5, -12.0), Vector2(9.0 - sw, 0.0), 5.0, c)
-	# scarf tail, hunched back, head with a slit
-	Ink.taper(self, sh + Vector2(-3.0, -5.0), sh + Vector2(-34.0, -9.0 + sin(G.t * 7.0) * 4.0), 5.0, 1.0, dark)
-	Ink.taper(self, hip, sh, 17.0, 12.0, c)
-	Ink.disc(self, head, 9.0, c)
-	Ink.stroke(self, head + Vector2(-1.0, -1.0), head + Vector2(8.0, 0.0), 2.6, eye)
-	# arms + twin blades
-	Ink.stroke(self, sh, hand_b, 4.5, c)
-	Ink.taper(self, hand_b, hand_b + dir_b * 26.0, 5.5, 1.0, dark)
-	Ink.stroke(self, sh, hand_f, 4.5, c)
-	Ink.taper(self, hand_f, hand_f + dir_f * 26.0, 5.5, 1.0, dark)
-	if exposed() and state != &"hop" and not preview:
-		# dazed: three dots circling the head
+	Ink.limb(self, hip, Vector2(-15.0 + sw * 0.5, -11.0), Vector2(-9.0 + sw, 0.0), Kit.lw, Kit.line)
+	Ink.limb(self, hip + Vector2(10.0, 2.0), Vector2(12.0 - sw * 0.5, -12.0), Vector2(9.0 - sw, 0.0), Kit.lw, Kit.line)
+	# scarf tail streaming off the shoulders
+	var tail := sh + Vector2(-34.0, -9.0 + sin(G.t * 7.0) * 4.0)
+	Kit.curve(self, sh + Vector2(-3.0, -5.0), sh + Vector2(-18.0, -14.0 + sin(G.t * 7.0 + 1.0) * 3.0), tail, Kit.lw, 1.0)
+	# back arm + blade (behind the body)
+	Kit.stroke(self, sh, hand_b)
+	Ink.taper(self, hand_b, hand_b + dir_b * 26.0, 5.5, 1.0, Kit.line)
+	# hunched back and a head pushed forward, welded into one outline
+	Kit.tube_line(self, hip, sh, 18.0, 13.0)
+	Kit.ball_line(self, head, 9.5)
+	Kit.tube_fill(self, hip, sh, 18.0, 13.0)
+	Kit.ball_fill(self, head, 9.5)
+	Kit.eye_px(self, head + Vector2(3.5, -0.5), 2.3, eye)
+	# front arm + blade
+	Kit.stroke(self, sh, hand_f)
+	Ink.taper(self, hand_f, hand_f + dir_f * 26.0, 5.5, 1.0, Kit.line)
+	if dazed:
+		# three dots circling the head
 		for i in 3:
 			var a := G.t * 7.0 + float(i) * TAU / 3.0
-			Ink.disc(self, head + Vector2(cos(a) * 14.0, -18.0 + sin(a) * 4.0), 3.0, dark)
+			Ink.disc(self, head + Vector2(cos(a) * 14.0, -18.0 + sin(a) * 4.0), 2.6, Kit.line)
 
 
-## What is left of it while vanished: a faint mark on the ground and a few drifting shards.
+## What is left of it while vanished: one thin ring on the ground, breathing.
 func _draw_mark() -> void:
 	var k := 1.0 + 0.2 * sin(G.t * 22.0)
-	Ink.ellipse(self, Vector2.ZERO, 17.0 * k, 7.0 * k, Pal.a(Pal.DARK, 0.3))
-	Ink.ring(self, Vector2.ZERO, 26.0, 2.0, Pal.a(Pal.DARK, 0.35), 0.42)
-	for i in 3:
-		var a := G.t * 5.0 + float(i) * 2.1
-		var q := Vector2(cos(a) * 12.0, -10.0 - float(i) * 7.0 + sin(a * 1.3) * 3.0)
-		Ink.tri(self, q + Vector2(0.0, -5.0), q + Vector2(4.0, 3.0), q + Vector2(-4.0, 2.0), Pal.a(Pal.MID, 0.45))
+	Ink.ring(self, Vector2.ZERO, 20.0 * k, 2.5, Pal.COURT_MID, 0.42)
 
 
 ## The body breaks into a few drifting shards.

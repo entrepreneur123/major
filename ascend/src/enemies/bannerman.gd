@@ -250,22 +250,23 @@ func _look_flinch() -> void:
 
 
 func draw_body() -> void:
-	var c := tint()
+	Kit.begin(self, true)
 	var tt := G.rt if preview else G.t
 	var hand := j.hand(true)
 	var d := j.weapon_dir(true)                 # unit vector up the pole
 	var top := hand + d * POLE_UP
 	var butt := hand - d * POLE_DOWN
-	# body: solid head with a crest (졸개 is hollow-headed, 기수 is not)
-	Rig.draw(self, j, c, Pal.LIGHT, 2.0)
+	# body: a stick figure in the enemy line, round filled head with a crest
+	Kit.figure(self, j)
 	var head := j.p[Rig.J_HEAD]
-	Ink.tri(self, head + Vector2(-9.0, -7.0), head + Vector2(3.0, -22.0), head + Vector2(8.0, -8.0), c)
+	Ink.tri(self, head + Vector2(-9.0, -7.0), head + Vector2(3.0, -22.0), head + Vector2(8.0, -8.0), Kit.line)
+	Kit.eyes_px(self, head + Vector2(3.0, 0.0), 8.0, 2.2, Kit.AUTO, Pal.LIGHT)
 	# pole (light backing so it reads over anything) + spear tip
 	Ink.stroke(self, butt, top, 9.0, Pal.LIGHT)
-	Ink.stroke(self, butt, top, 5.0, Pal.DARK)
-	Ink.taper(self, top, top + d * 20.0, 9.0, 0.8, Pal.DARK)
-	Ink.disc(self, butt, 4.5, Pal.DARK)
-	# flag: a strip that trails behind the pole and waves
+	Ink.stroke(self, butt, top, 5.0, Kit.line)
+	Ink.taper(self, top, top + d * 20.0, 9.0, 0.8, Kit.line)
+	Ink.disc(self, butt, 4.5, Kit.line)
+	# flag: an outlined white strip that trails behind the pole and waves (red is kept for attacks)
 	var back := Vector2(d.y, -d.x)              # away from the facing side when the pole is upright
 	var segs := 6
 	var pa := top
@@ -275,14 +276,14 @@ func draw_body() -> void:
 		var wave := d * (sin(tt * 6.0 - u * 5.0) * 9.0 * u) + Vector2(0.0, 16.0 * u * u)
 		var qa := top + back * (FLAG_LEN * u) + wave
 		var qb := qa - d * (FLAG_H * (1.0 - 0.3 * u))
-		Ink.quad(self, pa, qa, qb, pb, Pal.DANGER)
-		Ink.seg(self, pa, qa, 3.0, Pal.DARK)
-		Ink.seg(self, pb, qb, 3.0, Pal.DARK)
+		Ink.quad(self, pa, qa, qb, pb, Kit.fill)
+		Ink.stroke(self, pa, qa, 4.0, Kit.line)
+		Ink.stroke(self, pb, qb, 4.0, Kit.line)
 		if i == 3:
-			Ink.disc(self, (pa + qb) * 0.5, 7.0, Pal.LIGHT)      # the emblem
+			Ink.disc(self, (pa + qb) * 0.5, 7.0, Kit.mark)       # the emblem
 		pa = qa
 		pb = qb
-	Ink.seg(self, pa, pb, 3.0, Pal.DARK)
+	Ink.stroke(self, pa, pb, 4.0, Kit.line)
 
 
 ## A soft light around the flag (additive layer; origin = the ground point, not mirrored).
@@ -305,8 +306,8 @@ func _fx_aura() -> void:
 		G.fx.custom(_draw_marks, 0.6)
 
 
-## The aura's true radius as a thin dashed ring that turns slowly: dark, never filled, so it can not
-## be mistaken for an attack warning (those are solid DANGER shapes).
+## The aura's true radius as a thin dashed ring that turns slowly: the court's grey, never filled,
+## so it can not be mistaken for an attack warning (those are solid DANGER shapes).
 func _draw_aura_ring(ci: CanvasItem, _u: float) -> void:
 	if dead or state == &"spawn":
 		return
@@ -314,16 +315,12 @@ func _draw_aura_ring(ci: CanvasItem, _u: float) -> void:
 	if f == _ring_frame:
 		return
 	_ring_frame = f
-	var col := Pal.a(Pal.ENEMY, 0.36 + 0.16 * sin(G.t * 3.2))
 	var spin := G.t * 0.22
 	var dashes := 40
 	var arc := TAU / float(dashes)
 	for i in dashes:
 		var a0 := spin + float(i) * arc
-		Ink.ring(ci, position, AURA_R, 3.0, col, 1.0, a0, a0 + arc * 0.55, 3)
-	# a faint pulse travelling outward from the flag: "this comes from here"
-	var k := fposmod(G.t * 0.5, 1.0)
-	Ink.ring(ci, position, AURA_R * (0.2 + 0.8 * k), 2.0, Pal.a(Pal.ENEMY, 0.2 * (1.0 - k)))
+		Ink.ring(ci, position, AURA_R, 2.5, Pal.COURT_MID, 1.0, a0, a0 + arc * 0.55, 3)
 
 
 ## A small pennant at the upper left of every buffed enemy.
@@ -346,7 +343,7 @@ static func _draw_pennant(ci: CanvasItem, at: Vector2) -> void:
 	Ink.stroke(ci, at, top, 6.0, Pal.LIGHT)
 	Ink.tri(ci, top + Vector2(2.0, -4.0), top + Vector2(-17.0, 5.0), top + Vector2(2.0, 14.0), Pal.LIGHT)
 	Ink.stroke(ci, at, top, 2.5, Pal.DARK)
-	Ink.tri(ci, top + Vector2(0.0, -1.0), top + Vector2(-12.0, 5.0), top + Vector2(0.0, 11.0), Pal.DANGER)
+	Ink.tri(ci, top + Vector2(0.0, -1.0), top + Vector2(-12.0, 5.0), top + Vector2(0.0, 11.0), Pal.DARK)
 
 
 func _fx_jab(_landed: bool) -> void:
@@ -379,5 +376,5 @@ func _fx_banner_fall() -> void:
 		Ink.stroke(ci, base, tip, w, Pal.DARK)
 		var hang := Vector2(-f * 0.25, 1.0) * (flag_len * (0.35 + 0.65 * (1.0 - fall)))
 		var q := tip - d * flag_h
-		Ink.quad(ci, tip, tip + hang, q + hang * 0.8, q, Pal.a(Pal.DANGER, clampf((1.0 - u) / 0.3, 0.0, 1.0)))
+		Ink.quad(ci, tip, tip + hang, q + hang * 0.8, q, Pal.a(Pal.DARK, clampf((1.0 - u) / 0.3, 0.0, 1.0)))
 	, 0.75)

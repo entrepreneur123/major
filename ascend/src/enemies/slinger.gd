@@ -184,15 +184,24 @@ func on_flinch() -> void:
 
 
 # ======== LOOK ========
-# Placeholder: a tall hooded kite on two short legs, one arm with a sling. Reads as "thin, upright,
-# something dangling / whirling from the hand". The whirling stone is the dangerous bit.
+# A tall thin kite on two stick legs with a sling: "thin, upright, something whirling over its
+# head". Line art from the Kit; the only red on it is the stone once it whirls.
+#   move     legs scissor, the body tips into the walk, the loaded sling sways under the hand
+#   aim      rocks back onto its heels and grows taller while the stone whirls faster and faster
+#            on its cord; when the lane locks the stone doubles in size (the cue to step aside)
+#   throw    snaps forward over the front leg in two frames, arm flung down the lane, cord trailing
+#   reload   hunched over the empty sling with its eyes shut, then it straightens as a stone drops in
+# Everything is a function of `state`, `st` and the telegraph's clock: exact under hit-stop.
 
 const SLING := 22.0
 const WHIRL_R := 24.0
+const HEM := 12.0               # the kite's lower point stands this high on the legs
+const BODY_HW := 21.0
+const BODY_TALL := 60.0         # hem to the top of the hood (hem + this = body_h)
 
 
 func _look_init() -> void:
-	body_col = Pal.ENEMY_B
+	body_col = Pal.ENEMY
 
 
 ## Figure-space hub of the whirl (above the raised hand) and the stone on it while aiming.
@@ -214,65 +223,66 @@ func _stone_at() -> Vector2:
 
 
 func draw_body() -> void:
-	var c := tint()
-	var aiming := state == &"aim" and _tele != null and not preview
-	var rooted := state == &"reload" and not preview
-	var swing := sin(G.t * 11.0 + float(seed_id % 7)) if _moving and not preview else 0.0
-	var sink := 10.0 if rooted else 0.0                   # hunched over the sling while it reloads
-	var lean := 0.0
-	if rooted or (state == &"throw" and not preview):
-		lean = 9.0
-	elif aiming:
-		lean = -5.0
-	# legs
-	Ink.stroke(self, Vector2(-6.0, -20.0 + sink), Vector2(-8.0 + swing * 5.0, 0.0), 5.0, c)
-	Ink.stroke(self, Vector2(6.0, -20.0 + sink), Vector2(8.0 - swing * 5.0, 0.0), 5.0, c)
-	# kite body: narrow shoulders up high, widest at the chest, a point at the hem
-	var top := Vector2(lean, -body_h + sink)
-	var front := Vector2(19.0 + lean * 0.5, -46.0 + sink)
-	var hem := Vector2(0.0, -12.0 + sink)
-	var back := Vector2(-19.0 + lean * 0.5, -40.0 + sink)
-	Ink.quad(self, top, front, hem, back, c)
-	Ink.stroke(self, top, front, 5.0, c)
-	Ink.stroke(self, front, hem, 5.0, c)
-	Ink.stroke(self, hem, back, 5.0, c)
-	Ink.stroke(self, back, top, 5.0, c)
-	# face: one pale slit under the hood
-	Ink.stroke(self, Vector2(3.0 + lean * 0.8, -55.0 + sink), Vector2(11.0 + lean * 0.8, -54.0 + sink), 4.0, Pal.LIGHT)
-	# arm + sling
-	var shoulder := Vector2(8.0 + lean * 0.6, -48.0 + sink)
+	Kit.begin(self)
+	var live := not preview and dying_t < 0.0
+	var aiming := live and state == &"aim" and _tele != null
+	var throwing := live and state == &"throw"
+	var rooted := live and state == &"reload"
+	var swing := sin(G.t * 11.0 + float(seed_id % 7)) if _moving and live else 0.0
+	var act := Kit.breathe(0.025, 2.6)
+	var lean := Kit.recoil(self, 0.3)
+	var sink := 0.0
+	var eye := Kit.AUTO
+	if aiming:
+		var w := _tele.frac()
+		lean = -0.08 - 0.07 * w
+		act *= Kit.stretch(0.07 * w)
+	elif throwing:
+		var k := Mx.ease(Mx.E.OUT_CUBIC, clampf(st / 0.04, 0.0, 1.0))
+		lean = lerpf(-0.15, 0.34, k) - 0.08 * smoothstep(0.1, THROW_TIME, st)
+		act *= Kit.stretch(-0.1 * k)
+		sink = 3.0 * k
+	elif rooted:
+		var k2 := 1.0 - smoothstep(ROOT_TIME - 0.28, ROOT_TIME, st)
+		lean = 0.26 * k2
+		sink = 3.0 + 6.0 * k2
+		act *= Kit.stretch(-0.1 * k2)
+		if st < 0.4:
+			eye = Kit.SHUT
+	elif _moving and live:
+		lean += 0.07
+	# legs (the kite hides where they join)
+	Kit.stroke(self, Vector2(-6.0, -HEM - 8.0 + sink), Vector2(-8.0 + swing * 6.0, 0.0))
+	Kit.stroke(self, Vector2(6.0, -HEM - 8.0 + sink), Vector2(8.0 - swing * 6.0, 0.0))
+	# the kite: narrow hood, widest at the chest, a point at the hem
+	Kit.blob(self, Kit.KITE, Vector2(0.0, -HEM + sink), BODY_HW, BODY_TALL, act, lean)
+	Kit.eyes(self, 0.06, -0.57, 0.36, 2.5, eye)
+	# arm + sling; the stone is the dangerous bit once it whirls
+	var shoulder := Kit.at(0.66, -0.34)
+	var hot := Kit.line if Kit.solid else Pal.DANGER
 	if aiming:
 		var hub := _whirl_hub()
 		var stone := _stone_at()
 		var a := _whirl_angle()
-		Ink.stroke(self, shoulder, hub + Vector2(0.0, 10.0), 5.0, c)
-		Ink.crescent(self, hub, WHIRL_R + 3.0, a - 2.6, a, 7.0, Pal.a(c, 0.7), 0.92, 10, 0.34)
-		Ink.stroke(self, hub + Vector2(0.0, 10.0), stone, 2.0, c)
-		Ink.disc(self, stone, 7.0, Pal.DARK)
-		Ink.disc(self, stone, 4.5 if _locked else 3.2, Pal.DANGER)
-	elif state == &"throw" and not preview:
+		Kit.stroke(self, shoulder, hub + Vector2(0.0, 10.0))
+		Ink.crescent(self, hub, WHIRL_R + 4.0, a - 1.2 - 1.3 * _tele.frac(), a, 6.0, hot, 0.92, 10, 0.34)
+		Ink.stroke(self, hub + Vector2(0.0, 10.0), stone, 2.5, Kit.line)
+		Ink.disc(self, stone, 9.5 if _locked else 6.0, hot)
+	elif throwing:
 		# arm flung along the throw, the empty cord trailing after it
-		var fwd := Vector2(_aim.x * facing, _aim.y)
-		var hand := shoulder + fwd * 22.0
-		Ink.stroke(self, shoulder, hand, 5.0, c)
-		Ink.stroke(self, hand, hand + fwd * SLING, 2.0, c)
+		var fwd := Vector2(_aim.x * facing, _aim.y * 0.6 + 0.25).normalized()
+		var hand := shoulder + fwd * 24.0
+		Kit.stroke(self, shoulder, hand)
+		Ink.stroke(self, hand, hand + fwd.rotated(-0.5 * Kit.spring(st, 5.0, 9.0)) * SLING, 2.5, Kit.line)
 	else:
-		var hand2 := shoulder + Vector2(12.0, 14.0 + sink * 0.6)
-		var sway := sin(G.t * 3.1 + float(seed_id % 7)) * 3.0
+		var hand2 := shoulder + Vector2(11.0, 13.0 + sink * 0.5)
+		var sway := sin(G.t * 3.1 + float(seed_id % 7)) * 3.0 - swing * 3.0
 		var tip := hand2 + Vector2(sway, SLING * (0.5 if rooted else 0.9))
-		Ink.stroke(self, shoulder, hand2, 5.0, c)
-		Ink.stroke(self, hand2, tip, 2.0, c)
+		Kit.stroke(self, shoulder, hand2)
+		Ink.stroke(self, hand2, tip, 2.5, Kit.line)
 		if preview or (G.t >= _ready_at - 0.5 and not rooted):
 			# a stone sits in the pouch again
-			Ink.disc(self, tip, 5.5, Pal.DARK)
-			Ink.disc(self, tip, 2.4, Pal.LIGHT)
-
-
-func draw_glow(ci: CanvasItem) -> void:
-	if state != &"aim" or _tele == null or dying_t >= 0.0:
-		return
-	var s := _stone_at() * draw_scale
-	Ink.glow(ci, Vector2(s.x * facing, s.y), 26.0 if _locked else 16.0, Pal.a(Pal.DANGER, 0.7 if _locked else 0.4))
+			Ink.disc(self, tip, 4.6, Kit.line)
 
 
 ## The lane stopped tracking: this is the cue to step aside.
@@ -285,8 +295,7 @@ func _fx_lock() -> void:
 func _fx_throw(stone: Projectile, from: Vector2) -> void:
 	pop_squash(1.14, 0.9)
 	if stone != null:
-		stone.col = Pal.DARK
-		stone.glow_col = Pal.a(Pal.DANGER, 0.45)
+		stone.col = Pal.DANGER
 	var at := from + Vector2(0.0, -STONE_H)
 	G.fx.line(at - _aim * 24.0, at + _aim * 30.0, Pal.DARK, 5.0, 0.1)
 	G.fx.dust(position, 2, 60.0)

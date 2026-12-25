@@ -106,6 +106,7 @@ func on_death(h: Hit) -> void:
 
 # ======== LOOK ========
 # Everything below is presentation. Figure space: origin at the feet, +x = facing, y down.
+# Line art from the Kit: a big outlined dome with three cores inside.
 
 ## Per-frame squash & stretch for the attack states (idle wobble is drawn in draw_body so hit pops
 ## stay visible).
@@ -147,37 +148,34 @@ func _fx_split(n: int) -> void:
 
 
 func draw_body() -> void:
-	var c := tint()
+	Kit.begin(self)
 	var live := dying_t < 0.0
-	var wob := sin(G.t * 3.1 + _wob) * 2.5 if state != &"flat" else 0.0
-	var w := 37.0 + wob
-	var h := 50.0 - wob
-	_dome(Vector2.ZERO, w, h, c)
+	var acting := live and not preview
+	var hot := acting and state == &"swell"
+	var flat := acting and state == &"flat"
+	var wob := sin(G.t * 3.1 + _wob) * 2.5 if not flat else 0.0
+	var lean := Kit.recoil(self, 0.22)
+	# one big outlined dome of gel
+	Kit.blob(self, Kit.DOME, Vector2.ZERO, 37.0 + wob, 50.0 - wob, Vector2.ONE, lean, lean * 10.0)
 	if not live:
 		return
-	# translucent-looking inner jelly so the cores read as held INSIDE the body
-	_dome(Vector2(0.0, -3.0), w - 7.0, h - 9.0, Pal.ENEMY_B)
-	# three cores: the mites it will burst into. They glow hot while it swells.
-	var hot := state == &"swell"
-	var spin := G.t * (1.1 if not hot else 5.0) + _wob
+	# three cores drifting round inside it: the mites it will burst into. They are placed in the
+	# dome's own coords, so they squash with it. While it swells they race and turn red (the tell).
+	var spin := G.t * 1.1 + _wob + (2.4 * st * st / SWELL_TIME if hot else 0.0)
+	var core := 7.5 * minf(1.0, Kit.sq.y * 1.25)
+	if hot:
+		Kit.paint(Pal.DANGER, Pal.LIGHT)
 	for i in 3:
 		var a := spin + TAU * float(i) / 3.0
-		var p := Vector2(cos(a) * 15.0, -21.0 + sin(a) * 9.0)
-		Ink.disc(self, p, 7.5, Pal.DARK)
-		Ink.disc(self, p, 5.5, Pal.DANGER if hot else Pal.LIGHT)
-		Ink.disc(self, p + Vector2(1.5, 0.5), 2.2, Pal.DARK)
-
-
-## Half ellipse sitting on y = base.y (triangle fan + antialiased rim).
-func _dome(base: Vector2, w: float, h: float, col: Color) -> void:
-	var prev := base + Vector2(-w, 0.0)
-	for i in range(1, 15):
-		var a := PI + PI * float(i) / 14.0
-		var q := base + Vector2(cos(a) * w, sin(a) * h)
-		Ink.tri(self, base, prev, q, col)
-		Ink.seg(self, prev, q, 3.0, col)
-		prev = q
-	Ink.stroke(self, base + Vector2(-w, 0.0), base + Vector2(w, 0.0), 6.0, col)
+		var p := Kit.at(cos(a) * 0.4, -0.43 + sin(a) * 0.17)
+		if flat:
+			# knocked flat: three shut eyes until it gathers itself up
+			Ink.stroke(self, p + Vector2(-4.0, 0.0), p + Vector2(4.0, 0.0), 2.6, Kit.mark)
+		else:
+			Ink.disc(self, p, core, Kit.line)
+			Ink.disc(self, p, core - 2.6, Kit.fill)
+			Kit.dot(self, p + Kit.look * 1.4 + Vector2(0.6, 0.0), core * 0.3)
+	Kit.paint()
 
 
 func draw_glow(ci: CanvasItem) -> void:

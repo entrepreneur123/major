@@ -231,9 +231,12 @@ func on_flinch() -> void:
 
 
 # ======== LOOK ========
-# Placeholder: a low, wide arrowhead with two horns on four stub legs. The body tilts to point down
-# its lane (also straight up / down the screen), the horns turn to the danger colour while it means
-# business, and it hangs its head with a cross for an eye while it skids.
+# Line art from the Kit: a low, wide outlined wedge with two horns on stub legs. The body tilts to
+# point down its lane (also straight up / down the screen), the horns turn red while it means
+# business, and it hangs its head with its eye squeezed shut while it skids.
+
+static var WEDGE: PackedVector2Array = Kit.rounded(PackedVector2Array([
+	Vector2(1.0, -0.3), Vector2(-0.8, -1.0), Vector2(-0.96, 0.0), Vector2(0.36, 0.0)]), 0.26)
 
 var _fx_t: float = 0.0
 var _tilt: float = 0.0
@@ -257,7 +260,7 @@ func _bp(x: float, y: float) -> Vector2:
 
 
 func draw_body() -> void:
-	var c := tint()
+	Kit.begin(self)
 	var live := dying_t < 0.0 and not preview
 	var hot := live and (state == &"paw" or state == &"charge")
 	var dizzy := live and stun_t > 0.0
@@ -269,42 +272,36 @@ func draw_body() -> void:
 		_tilt = 0.2 + sin(G.t * 11.0) * 0.07
 	var swing := sin(G.t * 9.0 + float(seed_id % 7)) if _moving and live else 0.0
 	var rear := 0.0
+	var act := Kit.breathe(0.025, 2.8)
 	if live and state == &"paw" and _tele != null:
 		# coil back on the haunches, hooves scraping, then lean in as the lane fills
-		rear = -9.0 * sin(_tele.frac() * PI) + sin(G.t * 46.0) * 1.5
+		var w := _tele.frac()
+		rear = -9.0 * sin(w * PI) + sin(G.t * 46.0) * 1.5
 		swing = sin(G.t * 26.0)
+		act *= Kit.crouch(sin(w * PI), 0.16)
+		_tilt -= 0.16 * sin(w * PI)                       # the nose lifts as it rears
 	_cs = cos(_tilt)
 	_sn = sin(_tilt)
 	_mid = Vector2(rear * _cs, -30.0 + rear * _sn)
 	# stub legs (tucked in while it flies down the lane)
 	if not (live and state == &"charge"):
-		var hind := _bp(-22.0, 14.0)
+		var hind := _bp(-22.0, 12.0)
 		var fore := _bp(12.0, 12.0)
-		Ink.stroke(self, hind, Vector2(hind.x - swing * 5.0, minf(0.0, -maxf(swing, 0.0) * 4.0)), 7.0, c)
-		Ink.stroke(self, fore, Vector2(fore.x + swing * 5.0, minf(0.0, -maxf(-swing, 0.0) * 4.0)), 7.0, c)
-	# far horn, behind the body
-	var horn := Pal.DANGER if hot else c
-	Ink.crescent(self, _bp(24.0, -15.0), 17.0, PI + _tilt, PI * 1.62 + _tilt, 8.0, horn, 0.04, 10)
-	# arrowhead: sloping back, flat belly, a notch behind. Round strokes keep the corners soft.
-	var nose := _bp(40.0, 7.0)
-	var hump := _bp(-34.0, -25.0)
-	var notch := _bp(-16.0, 1.0)
-	var rump := _bp(-34.0, 20.0)
-	Ink.tri(self, nose, hump, notch, c)
-	Ink.tri(self, nose, notch, rump, c)
-	Ink.stroke(self, nose, hump, 7.0, c)
-	Ink.stroke(self, hump, notch, 7.0, c)
-	Ink.stroke(self, notch, rump, 7.0, c)
-	Ink.stroke(self, rump, nose, 7.0, c)
-	# near horn: the dangerous bit
-	Ink.crescent(self, _bp(36.0, -8.0), 22.0, PI + _tilt, PI * 1.6 + _tilt, 11.0, horn, 0.04, 12)
-	# eye
-	var eye := _bp(18.0, 3.0)
-	if dizzy:
-		Ink.stroke(self, eye + Vector2(-4, -4), eye + Vector2(4, 4), 2.5, Pal.LIGHT)
-		Ink.stroke(self, eye + Vector2(-4, 4), eye + Vector2(4, -4), 2.5, Pal.LIGHT)
-	else:
-		Ink.stroke(self, _bp(13.0, 1.0), _bp(23.0, 5.0), 4.0, Pal.ENEMY_EYE if hot else Pal.LIGHT)
+		Kit.stroke(self, hind, Vector2(hind.x - swing * 5.0, minf(0.0, -maxf(swing, 0.0) * 4.0)))
+		Kit.stroke(self, fore, Vector2(fore.x + swing * 5.0, minf(0.0, -maxf(-swing, 0.0) * 4.0)))
+	# the horns are the dangerous bit: red while it means business
+	var horn := Pal.DANGER if hot and not Kit.solid else Kit.line
+	# both horns grow from behind the top edge (drawn first: the body's line covers their roots).
+	# Rooted in the body's own squashed coords so they never come loose in the charge's stretch.
+	var sx := 40.0 * Kit.sq.x * act.x
+	var sy := 46.0 * Kit.sq.y * act.y
+	var along := Vector2(_cs, _sn)
+	Ink.crescent(self, _bp(-0.08 * sx, 20.0 - 0.64 * sy) + along * 17.0, 17.0, PI + _tilt, PI * 1.62 + _tilt, 7.0, horn, 0.04, 10)
+	Ink.crescent(self, _bp(0.3 * sx, 20.0 - 0.5 * sy) + along * 22.0, 22.0, PI + _tilt, PI * 1.6 + _tilt, 10.0, horn, 0.04, 12)
+	# the wedge: a low outlined arrowhead, nose down, hump behind
+	Kit.blob(self, WEDGE, _bp(0.0, 20.0), 40.0, 46.0, act, 0.0, 0.0, _tilt)
+	# one eye (side view)
+	Kit.eye_px(self, Kit.at(0.3, -0.3), 3.2, Kit.OUCH if dizzy else Kit.AUTO)
 
 
 func draw_glow(ci: CanvasItem) -> void:

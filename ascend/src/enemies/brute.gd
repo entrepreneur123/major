@@ -181,6 +181,7 @@ func on_death(_h: Hit) -> void:
 
 
 # ======== LOOK ========
+# Line art from the Kit: every limb an outlined tube, welded into one figure that is all shoulders.
 # Everything below is presentation: silhouette, poses and every effect. The logic above only calls
 # _look_setup and _fx_*; the poses are read straight from `state` / `st`, nothing is stored.
 
@@ -285,8 +286,7 @@ static func _arm_dir(deg: float) -> Vector2:
 
 func draw_body() -> void:
 	_pose()
-	var c := tint()
-	var c2 := c if (flash > 0.0 or dying_t >= 0.0) else Pal.ENEMY_B
+	Kit.begin(self)
 	var lean := deg_to_rad(_p[0])
 	var up := Vector2(sin(lean), -cos(lean))        # along the spine
 	var fw := Vector2(cos(lean), sin(lean))         # out of the chest
@@ -303,40 +303,51 @@ func draw_body() -> void:
 	# short legs; the walk cycle slides and lifts the feet
 	var sw := sin(_walked * 0.058) * 18.0 if _moving else 0.0
 	var lift := cos(_walked * 0.058) * 9.0 if _moving else 0.0
-	var foot_f := Vector2(22.0 + sw, -maxf(lift, 0.0))
-	var foot_b := Vector2(-24.0 - sw, -maxf(-lift, 0.0))
+	var foot_f := Vector2(22.0 + sw, -8.0 - maxf(lift, 0.0))
+	var foot_b := Vector2(-24.0 - sw, -8.0 - maxf(-lift, 0.0))
 	var ch := _charge()
-	# back arm, back leg (secondary tone: they read as "behind")
-	Ink.taper(self, sh_b, el_b, 30.0, 27.0, c2)
-	Ink.taper(self, el_b, ha_b, 27.0, 34.0, c2)
-	Ink.disc(self, ha_b, FIST_R - 2.0, c2)
-	Ink.taper(self, hip + Vector2(-12.0, 0.0), foot_b, 28.0, 22.0, c2)
-	Ink.stroke(self, foot_b, foot_b + Vector2(12.0, 0.0), 16.0, c2)
+	var heat := Pal.DANGER if not Kit.solid else Kit.line
+	# Every limb is an outlined tube. Parts that belong together are welded into ONE outline by
+	# drawing all their lines first and all their fills after.
+	# back arm and back leg (behind everything)
+	Kit.tube_line(self, sh_b, el_b, 30.0, 27.0)
+	Kit.tube_line(self, el_b, ha_b, 27.0, 34.0)
+	Kit.ball_line(self, ha_b, FIST_R - 2.0)
+	Kit.tube_fill(self, sh_b, el_b, 30.0, 27.0)
+	Kit.tube_fill(self, el_b, ha_b, 27.0, 34.0)
+	Kit.ball_fill(self, ha_b, FIST_R - 2.0)
+	if ch > 0.0 and state == &"slam_wind":
+		Ink.disc(self, ha_b, (FIST_R - 2.0 - Kit.lw) * (0.3 + 0.7 * ch), heat)
+	Kit.tube_line(self, hip + Vector2(-12.0, 0.0), foot_b, 28.0, 20.0)
+	Kit.tube_line(self, foot_b, foot_b + Vector2(12.0, 0.0), 16.0)
+	Kit.tube_fill(self, hip + Vector2(-12.0, 0.0), foot_b, 28.0, 20.0)
+	Kit.tube_fill(self, foot_b, foot_b + Vector2(12.0, 0.0), 16.0)
 	# front leg
-	Ink.taper(self, hip + Vector2(10.0, 0.0), foot_f, 30.0, 24.0, c)
-	Ink.stroke(self, foot_f, foot_f + Vector2(14.0, 0.0), 17.0, c)
+	Kit.tube_line(self, hip + Vector2(10.0, 0.0), foot_f, 30.0, 21.0)
+	Kit.tube_line(self, foot_f, foot_f + Vector2(14.0, 0.0), 17.0)
+	Kit.tube_fill(self, hip + Vector2(10.0, 0.0), foot_f, 30.0, 21.0)
+	Kit.tube_fill(self, foot_f, foot_f + Vector2(14.0, 0.0), 17.0)
 	# torso: a wedge that is all shoulders, with a tiny head sunk into it
-	Ink.taper(self, hip, sh, 61.0, 105.0, Pal.LIGHT)
-	Ink.taper(self, hip, sh, 56.0, 100.0, c)
 	var head := sh + up * 40.0 + fw * 26.0
-	Ink.disc(self, head, 12.5, Pal.LIGHT)
-	Ink.disc(self, head, 10.0, c)
-	Ink.disc(self, head + fw * 4.5 + up * 1.0, 2.8, Pal.ENEMY_EYE)
+	Kit.ball_line(self, head, 12.5)
+	Kit.tube_line(self, hip, sh, 61.0, 105.0)
+	Kit.ball_fill(self, head, 12.5)
+	Kit.tube_fill(self, hip, sh, 61.0, 105.0)
+	Kit.eye_px(self, head + fw * 4.0 + up * 1.0, 2.8)
 	# front arm: enormous, knuckles near the ground
-	Ink.taper(self, sh_f, el_f, 39.0, 35.0, Pal.LIGHT)
-	Ink.taper(self, el_f, ha_f, 35.0, 43.0, Pal.LIGHT)
-	Ink.disc(self, ha_f, FIST_R + 2.5, Pal.LIGHT)
-	Ink.taper(self, sh_f, el_f, 34.0, 30.0, c)
-	Ink.taper(self, el_f, ha_f, 30.0, 38.0, c)
-	Ink.disc(self, ha_f, FIST_R, c)
-	var wrist := el_f.lerp(ha_f, 0.62)
-	var across := (ha_f - el_f).normalized().orthogonal() * 17.0
-	Ink.seg(self, wrist - across, wrist + across, 5.0, Pal.LIGHT)
-	# the dangerous bit: the fists heat up through a wind-up
+	Kit.tube_line(self, sh_f, el_f, 38.0, 34.0)
+	Kit.tube_line(self, el_f, ha_f, 34.0, 42.0)
+	Kit.ball_line(self, ha_f, FIST_R + 2.0)
+	Kit.tube_fill(self, sh_f, el_f, 38.0, 34.0)
+	Kit.tube_fill(self, el_f, ha_f, 34.0, 42.0)
+	Kit.ball_fill(self, ha_f, FIST_R + 2.0)
+	# a wrist band
+	var wrist := el_f.lerp(ha_f, 0.5)
+	var across := (ha_f - el_f).normalized().orthogonal() * 15.0
+	Ink.seg(self, wrist - across, wrist + across, 3.5, Kit.mark if not Kit.solid else Kit.fill)
+	# the dangerous bit: the fists fill with red through a wind-up
 	if ch > 0.0:
-		Ink.disc(self, ha_f, FIST_R * (0.3 + 0.5 * ch), Pal.DANGER)
-		if state == &"slam_wind":
-			Ink.disc(self, ha_b, (FIST_R - 2.0) * (0.3 + 0.5 * ch), Pal.DANGER)
+		Ink.disc(self, ha_f, (FIST_R + 2.0 - Kit.lw) * (0.3 + 0.7 * ch), heat)
 
 
 ## Heat around the fists while it winds up (additive layer; origin = the ground point, not mirrored).
@@ -367,7 +378,7 @@ func _fx_slam(landed: bool) -> void:
 	# the hit area flashes once and is gone before the ring has left the body: nothing that expands
 	# is drawn here, the only ring on screen is the real one
 	G.fx.custom(func(ci: CanvasItem, u: float) -> void:
-		Ink.disc(ci, at, r, Pal.a(Pal.DARK, 0.5 * (1.0 - u)))
+		Ink.disc(ci, at, r, Pal.a(Pal.DANGER, 0.5 * (1.0 - u)))
 	, 0.14, true)
 	G.fx.crack(position, SLAM_R * 0.95, 8, 4.5)
 	G.fx.shards(position + Vector2(float(facing) * 60.0, -8.0), 10, Pal.MID, 560.0, 12.0)

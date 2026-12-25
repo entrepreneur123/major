@@ -138,6 +138,7 @@ func stun(sec: float) -> void:
 
 # ======== LOOK ========
 # Everything below is presentation. Figure space: origin at the feet, +x = facing, y down.
+# Line art from the Kit: a small outlined dome with one eye; two red fangs come out for the bite.
 
 ## Per-frame squash & stretch for the moves.
 func _anim(_dt: float) -> void:
@@ -168,26 +169,22 @@ func _fx_bite(landed: bool) -> void:
 
 
 func draw_body() -> void:
-	var c := tint()
-	var bob := absf(sin(G.t * 9.0 + _wob)) * 2.0 if (state == &"idle" or state == &"dart") and not preview else 0.0
-	var base := Vector2(0.0, -bob)
-	# a small dome: one core, two fangs. Reads as "a piece of the big one".
-	var w := 12.0
-	var h := 16.0
-	var prev := base + Vector2(-w, 0.0)
-	for i in range(1, 9):
-		var a := PI + PI * float(i) / 8.0
-		var q := base + Vector2(cos(a) * w, sin(a) * h)
-		Ink.tri(self, base, prev, q, c)
-		Ink.seg(self, prev, q, 2.5, c)
-		prev = q
-	Ink.stroke(self, base + Vector2(-w, 0.0), base + Vector2(w, 0.0), 5.0, c)
-	if dying_t >= 0.0:
+	Kit.begin(self)
+	var live := dying_t < 0.0 and not preview
+	var biting := live and state == &"windup"
+	var bob := absf(sin(G.t * 9.0 + _wob)) * 2.0 if live and (state == &"idle" or state == &"dart") else 0.0
+	var lean := Kit.recoil(self, 0.35)
+	if live and state == &"dart":
+		lean += 0.22                                   # nose down into the dash
+	elif biting:
+		lean -= 0.2 * clampf(st / BITE_WINDUP, 0.0, 1.0)   # rears back before the snap
+	# a small dome with one eye: reads as "a piece of the big one"
+	Kit.blob(self, Kit.DOME, Vector2(0.0, -bob), 14.5, 20.0, Kit.breathe(0.05, 6.0), lean)
+	Kit.eye_px(self, Kit.at(0.16, -0.5), 2.5)
+	if not biting or Kit.solid:
 		return
-	var biting := state == &"windup"
-	Ink.disc(self, base + Vector2(2.0, -8.0), 4.6, Pal.DANGER if biting else Pal.LIGHT)
-	Ink.disc(self, base + Vector2(3.2, -7.6), 1.8, Pal.DARK)
-	# fangs at the front edge
-	var fang := Pal.DANGER if biting else Pal.LIGHT
-	Ink.tri(self, base + Vector2(7.0, -3.0), base + Vector2(11.0, -3.0), base + Vector2(9.5, 2.5), fang)
-	Ink.tri(self, base + Vector2(11.5, -4.0), base + Vector2(15.0, -4.0), base + Vector2(13.5, 1.5), fang)
+	# the fangs are the dangerous bit: they come out red while it winds up the bite
+	var out := clampf(st / 0.08, 0.0, 1.0)
+	var root := Kit.at(0.86, -0.36)
+	Ink.taper(self, root, root + Vector2(4.0, 8.0) * out, 4.5, 0.8, Pal.DANGER)
+	Ink.taper(self, root + Vector2(-5.0, 3.0), root + Vector2(-2.0, 10.0 * out + 1.0), 4.5, 0.8, Pal.DANGER)
