@@ -9,7 +9,7 @@ extends Node2D
 ##   swing arc      slash(pos, ang, r, arc_deg, opts)      tapered crescent: crisp head, thinning tail
 ##                  ribbon(pts, width, col, life)           the same smear along any path (chains, whips)
 ##   impact         impact(pos, dir, power, col, col2)      starburst + speed lines (+ ring when heavy)
-##                  spark(pos, dir, r, col, col2)           the small hit spark: white star, bold outline, on top
+##                  spark(pos, dir, r, col, col2)           the small hit spark: dark star, white heart, on top
 ##                  cut(pos, dir, length, col, width)       a blade's cut mark through a body
 ##                  (hits that go through World.strike_* get these by themselves — see Feel)
 ##   finisher       impact_frame(frames, at, dir)           1–3 graphic frames: black court, white art
@@ -17,14 +17,14 @@ extends Node2D
 ##   projectile     trail(a, b, col, width, life)           tapered streak behind a moving thing
 ##                  thrust(a, b, width, col, life) / line(a, b, col, width, life) / bolt(a, b, ...)
 ##   area burst     burst(pos, r, col, col2, life)          flat two-tone comic burst (under the figures)
-##                  explosion(pos, r, big, col)             burst + ring + debris + puffs + kick
-##                  ring(pos, r0, r1, life, col, width, squash)
+##                  explosion(pos, r, big, col)             burst + broken ring + debris + kick
+##                  ring(pos, r0, r1, life, col, width, squash)   a ring of bold arcs that break apart and run out
 ##   buff start     buff(actor, col)                        closing ring, rising lines, a one-tone blink
 ##   small stuff    sparks / ink_burst / shards / dust / star / number / text / ghost / custom
 ##
 ## Positions are world space. Layers: ground (under everything, only World's own ground drawing and
 ## `custom(..., true)` markers) < under (burst bodies: a blast never hides who it hit) < actors <
-## top (arcs, lines, fragments, puffs, after-images) < text. `tick(dt, rdt)`: dt is the effect clock
+## top (arcs, lines, fragments, dust, after-images) < text. `tick(dt, rdt)`: dt is the effect clock
 ## (it STOPS during a hit-stop, so the impact drawing is held like a comic panel), rdt is real time
 ## (camera kick, zoom, screen flashes). Everything is pooled and capped.
 
@@ -44,8 +44,8 @@ const CAM_Z := 0.38
 const KICK_MAX := 15.0
 const KICK_MAX_BIG := 24.0
 
-enum { P_STREAK, P_FRAG, P_PUFF }
-enum { S_SLASH, S_RING, S_THRUST, S_LINE, S_BOLT, S_STAR, S_CUT, S_LINES, S_RIBBON, S_CUSTOM }
+enum { P_STREAK, P_FRAG }
+enum { S_SLASH, S_RING, S_THRUST, S_LINE, S_BOLT, S_STAR, S_CUT, S_LINES, S_RIBBON, S_CLOUD, S_CUSTOM }
 enum { L_GROUND, L_BACK, L_UNDER, L_TOP, L_TEXT }
 
 
@@ -309,7 +309,7 @@ func _burst_ok() -> bool:
 	return _burst_count <= BURST_PER_FRAME
 
 
-# --- particles: streaks, line fragments, outlined puffs ---------------------------------------------------
+# --- particles: streaks and line fragments -------------------------------------------------------------------
 
 func _part(kind: int, pos: Vector2, vel: Vector2, life: float, size: float, col: Color, drag: float = 3.0, grav: float = 0.0) -> Part:
 	var p: Part
@@ -375,26 +375,22 @@ func shards(pos: Vector2, n: int, col: Color = Pal.MID, speed: float = 420.0, si
 		p.spin = (12.0 + 10.0 * r.randf()) * (1.0 if i % 2 == 0 else -1.0)
 
 
-## A small OUTLINED dust cloud (dash, landing, hard stops): two or three overlapping puffs that read
-## as ONE cloud shape, swell for a few frames and shrink away. Footstep-sized calls are thinned out
-## so a running figure does not leave a trail of them.
+## A small dust puff (steps, dash, landing, hard stops): a few open bumps on the floor that pop up,
+## drift and run out (see _draw_cloud). Footstep-sized calls are thinned out so a running figure
+## does not leave a trail of them.
 func dust(pos: Vector2, n: int = 4, speed: float = 90.0) -> void:
 	var small := n <= 2 and speed <= 70.0
 	if small:
 		if G.rt - _dust_rt < 0.16:
 			return
 		_dust_rt = G.rt
-	var cnt := 2 if small else clampi((n + 2) / 3 + 1, 2, 4)
-	var r := G.rng_fx
-	var base := (5.5 if small else 7.5) + minf(speed, 180.0) * 0.022
-	var lean := r.randf_range(-1.0, 1.0)
-	for i in cnt:
-		var side := float(i) - float(cnt - 1) * 0.5
-		# neighbours overlap by about a third, the middle one is the biggest and sits highest
-		var rad := base * (1.15 - 0.22 * absf(side)) * (0.9 + 0.2 * r.randf())
-		var off := Vector2(side * base * 1.15, -rad * 0.6 - (2.0 if absf(side) < 0.6 else 0.0))
-		var v := Vector2(side * speed * 0.32 + lean * 8.0, -speed * (0.12 + 0.1 * r.randf()))
-		_part(P_PUFF, pos + off, v, 0.2 + 0.06 * r.randf(), rad, Pal.DARK, 5.0)
+	var s := _shape(S_CLOUD, 0.17 if small else 0.24, _shapes, MAX_SHAPES)
+	s.a = pos + Vector2(0.0, -1.0)
+	s.r = (5.0 if small else 7.0) + minf(speed, 200.0) * 0.02
+	s.n = 2 if small else (3 if n <= 4 else 4)
+	s.w = 2.6 if small else 3.2
+	s.b = Vector2(G.rng_fx.randf_range(-10.0, 10.0), -14.0 - minf(speed, 200.0) * 0.1)
+	s.col = Pal.DARK
 
 
 # --- shapes ---------------------------------------------------------------------------------------------
@@ -524,9 +520,9 @@ func star(pos: Vector2, r: float, n: int = 6, col: Color = Pal.DARK, life: float
 	s.fat = 1.15
 
 
-## The small hit spark, drawn ON TOP of the figures where a quick blow landed: a white star with a
-## bold outline (it reads on a dark body and on the bare floor alike), held for a frame or two,
-## then its points fly off. `dir` leans it along the hit and throws three short lines.
+## The small hit spark, drawn ON TOP of the figures where a quick blow landed: a dark star with a
+## white heart (the heart reads on a dark body, the star on the bare floor), held for a frame or
+## two, then its points fly off. `dir` leans it along the hit and throws three short lines.
 func spark(pos: Vector2, dir: Vector2 = Vector2.ZERO, r: float = 22.0, col: Color = Pal.DARK, col2: Color = Pal.LIGHT) -> void:
 	var d := dir.normalized() if dir.length_squared() > 0.0001 else Vector2.ZERO
 	var full := _burst_ok()
@@ -534,7 +530,7 @@ func spark(pos: Vector2, dir: Vector2 = Vector2.ZERO, r: float = 22.0, col: Colo
 	var s := _shape(S_STAR, 0.07, _shapes, MAX_SHAPES)
 	s.a = pos + d * r * 0.15
 	s.r = r
-	s.r2 = r - clampf(r * 0.3, 5.0, 9.0)
+	s.r2 = 4.0
 	s.n = 8 if full else 6
 	s.col = col
 	s.col2 = col2
@@ -560,7 +556,7 @@ func burst(pos: Vector2, r: float, col: Color = Pal.DARK, col2: Color = Pal.LIGH
 	var s := _shape(S_STAR, life, _under_shapes, MAX_UNDER)
 	s.a = pos
 	s.r = r
-	s.r2 = r - clampf(r * 0.2, 9.0, 20.0)
+	s.r2 = clampf(r * 0.06, 5.0, 8.0)
 	s.n = clampi(10 + 2 * int(r / 70.0), 10, 16)
 	s.col = col
 	s.col2 = col2
@@ -593,21 +589,14 @@ func custom(fn: Callable, life: float, on_ground: bool = false) -> void:
 	s.fn = fn
 
 
-## Explosion preset: a flat comic burst under the figures, a broken ground ring, a rim of smoke
-## puffs that read as one cloud, a few line fragments and a camera kick. Nothing is left on the floor.
+## Explosion preset: a flat comic burst under the figures, a broken ground ring, a few line
+## fragments and a camera kick. Nothing is left on the floor.
 func explosion(pos: Vector2, r: float, big: bool = false, col: Color = Pal.DARK) -> void:
 	var full := _burst_ok()
 	burst(pos + Vector2(0.0, -r * 0.08), r * 1.04, col, Pal.LIGHT, 0.16 if big else 0.13, 0.82)
 	_ring(pos, r * 0.6, r * (1.38 if big else 1.24), 0.16 if big else 0.14, col, 7.0 if big else 5.5, 0.6).hold = true
 	if full:
 		var rr := G.rng_fx
-		# smoke: a few fat puffs on the rim, overlapping, so they read as one bumpy cloud outline
-		var pn := 6 if big else 5
-		var pphase := rr.randf() * TAU
-		for i in pn:
-			var pa := pphase + TAU * (float(i) + (rr.randf() - 0.5) * 0.4) / float(pn)
-			var pv := Vector2(cos(pa), sin(pa) * 0.7)
-			_part(P_PUFF, pos + Vector2(0.0, -r * 0.1) + pv * r * 0.78, pv * (120.0 if big else 95.0) + Vector2(0.0, -55.0), 0.26 + 0.1 * rr.randf(), r * (0.17 + 0.07 * rr.randf()), col, 3.6)
 		# debris: born already spread round the blast, so a freeze holds a drawing and not a clump
 		var cnt := 7 if big else 5
 		var phase := rr.randf() * TAU
@@ -643,7 +632,7 @@ func impact(pos: Vector2, dir: Vector2, power: float = 1.0, col: Color = Pal.DAR
 	s.solid = 0.036 if pw >= 1.6 else 0.02
 	s.a = pos + d * r * 0.1
 	s.r = r
-	s.r2 = r - clampf(r * 0.22, 9.0, 18.0)
+	s.r2 = clampf(r * 0.075, 4.5, 7.5)
 	s.n = clampi(8 + 2 * int(pw * 0.8), 8, 14) if full else 6
 	s.col = col
 	s.col2 = col2
@@ -665,7 +654,7 @@ func impact(pos: Vector2, dir: Vector2, power: float = 1.0, col: Color = Pal.DAR
 		l.w = 3.6 + 0.7 * pw
 	if pw >= 2.0 and _ring_frame != G.frame:
 		_ring_frame = G.frame
-		_ring(pos, r * 0.75, r * (1.3 + 0.06 * pw), 0.11 + 0.01 * pw, col, 5.0 + 0.7 * pw, 1.0).hold = true
+		_ring(pos, r * 0.75, r * (1.3 + 0.06 * pw), 0.11 + 0.01 * pw, col, 4.5 + 0.5 * pw, 1.0).hold = true
 	if pw >= 1.0 and lines:
 		var rr := G.rng_fx
 		var cnt := clampi(int(pw) + 1, 2, 5)
@@ -697,8 +686,8 @@ func pop(pos: Vector2, r: float, col: Color = Pal.DARK, level: int = 1) -> void:
 	var s := _shape(S_STAR, 0.08 + 0.01 * float(level), _shapes, MAX_SHAPES)
 	s.a = pos
 	s.r = pr
-	s.r2 = pr - clampf(pr * 0.24, 7.0, 15.0)
-	s.n = (10 + 2 * level) if full else 6
+	s.r2 = 4.5 + 0.75 * float(level)
+	s.n = (8 + 2 * level) if full else 6
 	s.col = col
 	s.col2 = Pal.LIGHT
 	s.b = Vector2.ZERO
@@ -710,8 +699,8 @@ func pop(pos: Vector2, r: float, col: Color = Pal.DARK, level: int = 1) -> void:
 	l.a = pos
 	l.b = Vector2.RIGHT
 	l.arc = PI
-	l.r = pr * 0.8
-	l.n = 6 + 2 * level
+	l.r = pr * 0.62
+	l.n = 5 + 2 * level
 	l.col = col
 	l.w = 4.0 + 0.6 * float(level)
 	if level >= 2:
@@ -721,7 +710,7 @@ func pop(pos: Vector2, r: float, col: Color = Pal.DARK, level: int = 1) -> void:
 	var phase := g.randf() * TAU
 	for i in cnt:
 		var ang := phase + TAU * (float(i) + (g.randf() - 0.5) * 0.5) / float(cnt)
-		var p := _part(P_FRAG, pos + Mx.dir(ang) * rr * 0.9, Mx.dir(ang) * (520.0 + 200.0 * g.randf() + 80.0 * float(level)) + Vector2(0.0, -120.0), 0.2 + 0.08 * g.randf(), Rig.LW, col, 3.2, 1100.0)
+		var p := _part(P_FRAG, pos + Mx.dir(ang) * rr * 0.9, Mx.dir(ang) * (520.0 + 200.0 * g.randf() + 80.0 * float(level)) + Vector2(0.0, -120.0), 0.13 + 0.05 * g.randf(), Rig.LW, col, 3.2, 1100.0)
 		p.len = rr * (0.6 + 0.45 * g.randf())
 		p.rot = ang + PI * 0.5 + g.randf_range(-0.6, 0.6)
 		p.spin = (12.0 + 12.0 * g.randf()) * (1.0 if i % 2 == 0 else -1.0)
@@ -1221,16 +1210,8 @@ func _draw_top(ci: CanvasItem) -> void:
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	for s in _shapes:
 		_draw_shape(ci, s)
-	# puffs: every outline first, then every fill, so overlapping puffs read as ONE cloud outline
-	for p in _parts:
-		if p.kind == P_PUFF:
-			Ink.disc(ci, p.pos, _puff_r(p), p.col)
 	for p in _parts:
 		match p.kind:
-			P_PUFF:
-				var rad := _puff_r(p)
-				if rad > 2.6:
-					Ink.disc(ci, p.pos, rad - 2.2, Pal.LIGHT)
 			P_STREAK:
 				var f2 := p.life / p.max_life
 				var sp := p.vel.length()
@@ -1243,12 +1224,24 @@ func _draw_top(ci: CanvasItem) -> void:
 				Ink.seg(ci, p.pos - hl, p.pos + hl, p.size * (0.5 + 0.5 * f3), p.col)
 
 
-## A puff swells in a few frames and then shrinks to nothing (it never fades).
-func _puff_r(p: Part) -> float:
-	var u := 1.0 - p.life / p.max_life
-	if u < 0.25:
-		return p.size * (0.5 + 0.5 * Mx.ease(Mx.E.OUT_CUBIC, u / 0.25))
-	return p.size * (1.0 - Mx.ease(Mx.E.IN_QUAD, (u - 0.25) / 0.75))
+## The dust puff: `n` little bumps side by side on the floor (the middle ones bigger), drawn as open
+## arcs — the way a cartoonist marks kicked-up dust — not as a filled cloud. They pop up, drift up
+## and apart, and each arc runs out from both ends. Bold to the last frame, gone in a quarter second.
+func _draw_cloud(ci: CanvasItem, s: Shape, u: float) -> void:
+	var k := 0.55 + 0.45 * Mx.ease(Mx.E.OUT_CUBIC, minf(1.0, u / 0.2))
+	var shut := Mx.ease(Mx.E.IN_QUAD, clampf((u - 0.25) / 0.75, 0.0, 1.0))
+	var half := PI * 0.42 * (1.0 - shut)
+	if half < 0.3:
+		return
+	var c := s.a + s.b * (s.t * (1.0 - 0.5 * u))
+	var sd := s.seed
+	for i in s.n:
+		var side := float(i) - float(s.n - 1) * 0.5
+		sd = _lcg(sd)
+		var rad := s.r * (1.1 - 0.22 * absf(side)) * (0.9 + 0.2 * float(sd % 100) / 100.0) * k
+		var p := c + Vector2(side * s.r * 1.75 * (0.8 + 0.5 * u), -(s.r * 0.3 if absf(side) < 0.6 else 0.0) * k)
+		var mid := -PI * 0.5 + side * 0.22
+		_arc(ci, p, rad, mid - half, mid + half, s.w, s.col, 1.0)
 
 
 func _draw_texts(ci: CanvasItem) -> void:
@@ -1281,8 +1274,8 @@ func _draw_shape(ci: CanvasItem, s: Shape) -> void:
 			var to := a0 + s.arc * head * s.sweep
 			var thick := s.w * (1.0 - 0.45 * u * u)
 			_crescent(ci, pos, s.r, from, to, thick, s.col, s.squash)
-			if s.two and thick > 7.0:
-				_crescent(ci, pos, s.r - thick * 0.24, lerpf(from, to, 0.34), lerpf(from, to, 0.88), thick * 0.24, Pal.LIGHT, s.squash)
+			if s.two and thick > 7.0 and absf(to - from) * s.r > thick * 4.0:
+				_crescent(ci, pos, s.r - thick * 0.24, lerpf(from, to, 0.3), lerpf(from, to, 0.8), thick * 0.22, Pal.LIGHT, s.squash)
 		S_RIBBON:
 			_draw_ribbon(ci, s, u)
 		S_RING:
@@ -1313,6 +1306,8 @@ func _draw_shape(ci: CanvasItem, s: Shape) -> void:
 			_draw_star(ci, s, u)
 		S_LINES:
 			_draw_speed_lines(ci, s, u)
+		S_CLOUD:
+			_draw_cloud(ci, s, u)
 		S_CUSTOM:
 			if s.fn.is_valid():
 				s.fn.call(ci, u)
@@ -1341,19 +1336,27 @@ func _draw_star(ci: CanvasItem, s: Shape, u: float) -> void:
 		_star_body(ci, s.a, s.r * 1.2, s.n, s.seed, s.col, s.b, s.bias, s.fat, s.squash)
 		return
 	var grow := 1.0 + 0.07 * Mx.ease(Mx.E.OUT_CUBIC, u)
-	var inner := s.r2 if s.r2 > 0.0 else s.r * 0.76
 	_star_body(ci, s.a, s.r * grow, s.n, s.seed, s.col, s.b, s.bias, s.fat, s.squash)
-	_star_body(ci, s.a, inner * grow, s.n, s.seed, s.col2, s.b, s.bias, s.fat, s.squash)
+	_star_body(ci, s.a, s.r * grow, s.n, s.seed, s.col2, s.b, s.bias, s.fat, s.squash, s.r2 if s.r2 > 0.0 else 5.0)
 
 
 ## One flat comic burst: a zigzag polygon with `n` points, long and short in turn, each a little
 ## off its slot and its length (all from `sd`, so the same star is drawn every frame).
 ## `dir` + `bias` make the points on that side longer: the burst leans along the hit. `fat` is how
 ## deep the valleys between the points are (1 = sharp star, 1.4 = a fat "pow" body).
-func _star_body(ci: CanvasItem, c: Vector2, r: float, n: int, sd: int, col: Color, dir: Vector2, bias: float, fat: float, sq: float) -> void:
+## `inset` > 0 draws the same star pulled in by that many px on every edge (the fill inside an
+## outline of even weight — scaling the star down would leave hairlines along its points).
+func _star_body(ci: CanvasItem, c: Vector2, r: float, n: int, sd: int, col: Color, dir: Vector2, bias: float, fat: float, sq: float, inset: float = 0.0) -> void:
 	var th0 := float(sd % 628) / 100.0
 	var dang := dir.angle() if dir != Vector2.ZERO else 0.0
-	var valley := r * clampf(0.36 * fat, 0.2, 0.66)
+	var valley0 := r * clampf(0.36 * fat, 0.2, 0.66)
+	var valley := valley0
+	var sn := sin(PI / float(n))
+	var cs := cos(PI / float(n))
+	if inset > 0.0:
+		# a valley corner moves in along its radius by inset / sin(angle between edge and radius)
+		var rm := r * 0.84
+		valley = maxf(valley0 - inset / maxf(sin(atan2(rm * sn, rm * cs - valley0)), 0.2), valley0 * 0.3)
 	var first_tip := Vector2.ZERO
 	var first_th := 0.0
 	var prev_tip := Vector2.ZERO
@@ -1370,7 +1373,11 @@ func _star_body(ci: CanvasItem, c: Vector2, r: float, n: int, sd: int, col: Colo
 			if bias > 0.0:
 				var along := cos(th - dang)
 				ln *= 1.0 + bias * maxf(0.0, along) - 0.25 * bias * maxf(0.0, -along)
-			tip = c + Vector2(cos(th), sin(th) * sq) * r * ln
+			var tr := r * ln
+			if inset > 0.0:
+				# ... and a point by inset / sin(half its angle); a point thinner than the outline is all outline
+				tr = maxf(tr - inset / maxf(sin(atan2(valley0 * sn, tr - valley0 * cs)), 0.06), valley * 1.04)
+			tip = c + Vector2(cos(th), sin(th) * sq) * tr
 		if i == 0:
 			first_tip = tip
 			first_th = th
@@ -1406,19 +1413,21 @@ func _star_rays(ci: CanvasItem, s: Shape, q: float) -> void:
 		var d := Vector2(cos(th), sin(th) * s.squash)
 		var r1 := s.r * ln * (1.07 + 0.42 * out)
 		var r0 := lerpf(valley * 0.9, r1, 0.12 + 0.88 * tail)
-		_needle(ci, s.a + d * r0, s.a + d * r1, w, 0.3, s.col)
+		# a ray keeps the proportions of a needle while it runs out: it gets smaller, never stubby
+		_needle(ci, s.a + d * r0, s.a + d * r1, minf(w, (r1 - r0) * 0.3), 0.3, s.col)
 
 
-## Ring: three or four tapered arcs that overlap into a whole ring when it is born, then the gaps
-## open and the arcs run out while it grows. It stays bold to its last frame.
+## Ring: three or four tapered arcs that all but close the circle when it is born; while it grows
+## the gaps open and the arcs run out. It stays bold to its last frame and is never a perfect,
+## ruled circle.
 func _draw_ring(ci: CanvasItem, s: Shape, u: float) -> void:
 	var rr := lerpf(s.r, s.r2, Mx.ease(Mx.E.OUT_CUBIC, u))
 	if rr < 1.5:
 		return
 	var w := maxf(s.w * (1.0 - 0.4 * u), minf(s.w, 2.6))
 	var n := 3 if maxf(s.r, s.r2) < 170.0 else 4
-	var shut := Mx.ease(Mx.E.IN_QUAD, clampf((u - 0.18) / 0.82, 0.0, 1.0))
-	var span := TAU / float(n) * 1.3 * (1.0 - shut)
+	var shut := Mx.ease(Mx.E.IN_QUAD, clampf((u - 0.1) / 0.9, 0.0, 1.0))
+	var span := TAU / float(n) * 0.94 * (1.0 - shut)
 	if span * rr < 5.0:
 		return
 	var ph := float(s.seed % 628) / 100.0 + 0.5 * u

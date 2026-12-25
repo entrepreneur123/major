@@ -465,6 +465,7 @@ func die(h: Hit) -> void:
 	if h != null and h.src != &"dot":
 		d = h.dir if h.dir != Vector2.ZERO else (position - h.origin)
 		d = d.normalized() if d.length_squared() > 0.0001 else Vector2.ZERO
+	reel_clear()
 	if not is_boss:
 		G.fx.corpse(self, d)
 	on_death(h)

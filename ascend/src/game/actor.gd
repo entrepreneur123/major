@@ -58,7 +58,7 @@ var _force_on: bool = false       # impact frames: Fx holds every body in one to
 var _force_col: Color = Pal.LIGHT
 var _sq_vel: Vector2 = Vector2.ZERO
 var _sq_seen: Vector2 = Vector2.ONE
-var _reel: float = 0.0            # lean of the struck body in radians (the node's rotation about its feet)
+var _reel: float = 0.0            # lean of the struck body in radians (the node's skew: feet stay put)
 var _reel_vel: float = 0.0
 var _launched: bool = false
 
@@ -126,10 +126,12 @@ func hit_squash(dir: Vector2, amount: float) -> void:
 		pop_squash(1.0 + amount * 0.5, 1.0 - amount)
 
 
-## Tip the body back about its feet, away from a blow going `dir` (`amount` = radians for a blow
-## straight from the side). A blow up or down the court cannot tip a side-view figure over, so it
+## Lean the body back from its feet, away from a blow going `dir` (`amount` = radians for a blow
+## straight from the side). A blow up or down the court cannot lean a side-view figure over, so it
 ## only rocks it a little, to the side it was already going. The lean is set at once — it is the
 ## pose a hit-stop holds — and tick_body swings it back with one overshoot.
+## It is the node's `skew`, not its rotation: the feet stay flat on the floor and whatever the node
+## draws above the body (a health bar, a name) slides along with the head but stays level.
 func hit_reel(dir: Vector2, amount: float) -> void:
 	if amount <= 0.0:
 		return
@@ -140,7 +142,14 @@ func hit_reel(dir: Vector2, amount: float) -> void:
 		side = 0.3 * way
 	_reel = clampf(_reel * 0.4 + amount * clampf(side * 1.3, -1.0, 1.0), -REEL_MAX, REEL_MAX)
 	_reel_vel = 0.0
-	rotation = _reel
+	skew = _reel
+
+
+## Stand the body straight at once (a body that dies is handed to Fx, which tumbles it).
+func reel_clear() -> void:
+	_reel = 0.0
+	_reel_vel = 0.0
+	skew = 0.0
 
 
 func _tick_reel(dt: float) -> void:
@@ -152,7 +161,7 @@ func _tick_reel(dt: float) -> void:
 	if absf(_reel) < 0.004 and absf(_reel_vel) < 0.08:
 		_reel = 0.0
 		_reel_vel = 0.0
-	rotation = _reel
+	skew = _reel
 
 
 # --- the blink -----------------------------------------------------------------------------------------
