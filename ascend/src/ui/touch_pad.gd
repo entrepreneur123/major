@@ -15,7 +15,8 @@ extends Control
 ##   left. A button whose skill does not exist is not drawn and its slot belongs to the stick again.
 ##   `mirrored` swaps the two side slots (setting / --mirror).
 ## A press is sent on touch-DOWN (Pad buffers it); a stick finger sliding over a button presses nothing
-## and a finger that went down on a button never steers.
+## and a finger that went down on a button never steers. A thumb that lands a little beside a button
+## still presses it (the nearest one; the dash is the most forgiving) instead of starting a stick.
 ##
 ## Robustness: every finger is tracked by its touch index (a second finger can tap a skill while the
 ## first keeps steering). The pad always knows which fingers are physically on the glass (it watches
@@ -39,6 +40,8 @@ const DASH_LABEL := "회피"
 const HINT := "화면을 누른 채 끌어서 이동"
 const HINT_ID := "move"
 const LINE := 4.0                       # outline width of a button (logical px at scale 1)
+const SLOP_DASH := 26.0                 # px beyond its rim a touch still presses the dash (the reflex button) ...
+const SLOP := 18.0                      # ... and the skill buttons
 
 const K_STICK := 0
 const K_BTN := 1
@@ -210,11 +213,10 @@ func _layout() -> void:
 		var pitch := (Cfg.BTN_PITCH - (Cfg.BTN_R * _k - b.r) / maxf(_k, 0.01)) * _k
 		b.c = Vector2(cx + side * float(b.slot) * pitch, cy)
 	for b in _btns:
-		var room := INF
-		for o in _btns:
-			if o != b:
-				room = minf(room, b.c.distance_to(o.c) * 0.5)
-		b.hit_r = minf(maxf(b.r + 10.0 * _k, Cfg.BTN_MIN_HIT * 0.5), room)
+		# touch target: the disc plus a margin for a thumb that lands beside it (where two targets
+		# overlap the nearer button wins, see _btn_at). All of it stays inside the control strip.
+		b.hit_r = maxf(b.r + (SLOP_DASH if b == _dash else SLOP) * _k, Cfg.BTN_MIN_HIT * 0.5)
+		b.hit_r = minf(b.hit_r, strip.size.y * 0.5 - 4.0)
 	if changed:
 		# rotation / resize: nothing is where the fingers think it is
 		Pad.reset()
