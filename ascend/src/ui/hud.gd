@@ -114,6 +114,27 @@ func pause_hit(pos: Vector2) -> bool:
 	return absf(pos.x - c.x) <= UiKit.TOUCH * 0.5 + 10.0 and absf(pos.y - c.y) <= UiKit.TOUCH * 0.5 + 10.0
 
 
+## Whose HP the boss row shows: the body the Director names for this stage (its `boss_ref`, or the
+## `champ_ref` of a boss-slot formation, where the Director has them), else whatever the world flags
+## as a boss.
+func _boss_body() -> Enemy:
+	var b: Enemy = null
+	if G.dir != null:
+		b = _alive(G.dir.get(&"boss_ref"))
+		if b == null:
+			b = _alive(G.dir.get(&"champ_ref"))
+	if b == null and G.world != null:
+		b = G.world.boss()
+	return b
+
+
+static func _alive(v: Variant) -> Enemy:
+	if typeof(v) != TYPE_OBJECT or not is_instance_valid(v):
+		return null
+	var e := v as Enemy
+	return e if e != null and not e.dead else null
+
+
 # --- the Director's notices ---------------------------------------------------------------------------------
 
 func banner(kind: StringName, data: Dictionary) -> void:
@@ -198,9 +219,9 @@ func tick(dt: float) -> void:
 		_stage_text = "스테이지 %d" % maxi(1, st)
 		_stage_w = UiKit.tw(_stage_text, UiKit.T_BODY, true)
 		redraw = true
-	var b: Enemy = G.world.boss() if G.world != null else null
+	var b := _boss_body()
 	var bf := -1.0
-	if b != null and not b.dead:
+	if b != null:
 		bf = clampf(b.hp / maxf(b.max_hp, 1.0), 0.0, 1.0)
 		if b.title != _boss_name:
 			_boss_name = b.title
