@@ -9,6 +9,8 @@ extends RefCounted
 ## Every stage is the same one-screen court. What stands where is src/stages/formations.gd — the same
 ## every run. Stages 3, 6, 9 ... are boss slots: the real boss when its script exists
 ## (EnemyDB.boss_for), until then the elite formation the table gives for that stage.
+## Past the last designed stage (18) the table loops from stage 7 on with more elites, and
+## EnemyDB's HP / damage curves steepen: that is where a run is meant to end.
 ##
 ## The player is never locked out between stages: the next formation pops in ≈ 1 s after the last
 ## kill and holds its posts for a beat (Formations.BEAT) while the banner shows. The one thing the
@@ -23,7 +25,8 @@ extends RefCounted
 ##   G.ui.open_awaken(job: Job, on_done: Callable)             hold-to-awaken panel → on_done.call()
 ##   G.ui.banner(kind: StringName, data: Dictionary)
 ##        &"stage"     {stage, sub, idea, waves}     a normal stage opens (`idea` = its one-line design)
-##        &"boss"      {stage, name, sub}            a boss-slot stage opens (the boss / the champion)
+##        &"boss"      {stage, name, sub[, kind]}    a boss-slot stage opens (the boss / the champion;
+##                                                  boss_ref / champ_ref is the body to hang a bar on)
 ##        &"new_enemy" {kind, name, hint}            a kind the player has never met stands in this stage
 ##        &"wave"      {wave, waves}                 wave `wave` of `waves` arrives
 ##        &"clear"     {stage, boss, heal}
@@ -54,7 +57,8 @@ var phase: int = Phase.IDLE
 var wave: int = 0                     # 1-based index of the newest wave on the floor (0 = none yet)
 var waves: int = 0
 var is_boss_stage: bool = false       # a boss SLOT (3, 6, 9 ...), fought as a real boss or as an elite formation
-var boss_ref: Enemy = null
+var boss_ref: Enemy = null            # the real boss (a boss script exists), else null
+var champ_ref: Enemy = null           # the champion of a boss-slot elite formation, else null (check is_instance_valid)
 var stage_time: float = 0.0
 var run_time: float = 0.0             # seconds of actual play (world clock)
 var rerolls_left: int = Cfg.REROLLS_PER_RUN
@@ -149,6 +153,7 @@ func _reset() -> void:
 	form = {}
 	is_boss_stage = false
 	boss_ref = null
+	champ_ref = null
 	_real_boss = false
 	_midline_armed = false
 	_regroup_t = -1.0
@@ -368,6 +373,7 @@ func _intro() -> void:
 	_phase_t = 0.0
 	wave = 0
 	boss_ref = null
+	champ_ref = null
 	_real_boss = is_boss_stage and EnemyDB.exists(EnemyDB.boss_for(stage))
 	form = _load_form()
 	waves = 1 if _real_boss else (form.waves as Array).size()
@@ -519,12 +525,15 @@ func _start_wave(i: int) -> void:
 		for key: String in ["elite", "champ", "title", "hp_mul", "size", "face", "hp", "dmg"]:
 			if u.has(key):
 				opts[key] = u[key]
-		world.spawn_enemy(u.kind, Vector2(float(u.x), float(u.y)), opts)
+		var e := world.spawn_enemy(u.kind, Vector2(float(u.x), float(u.y)), opts)
+		if e != null and e.is_champ:
+			champ_ref = e
 		if u.wake == Formations.MIDLINE:
 			_midline_armed = true
 	if G.ui != null and waves > 1:
 		G.ui.banner(&"wave", {"wave": wave, "waves": waves})
-	Sfx.play(&"wave_start", 0.7)
+	if i > 0:
+		Sfx.play(&"wave_start", 0.7)      # the first wave arrives under the stage's own sting
 
 
 ## Formation upkeep shared by the warm-up, the intro beat and the fight: the next wave, and the
@@ -607,6 +616,7 @@ func _stage_clear() -> void:
 	phase = Phase.CLEAR
 	_phase_t = 0.0
 	boss_ref = null
+	champ_ref = null
 	var p := world.player
 	var was_boss := Cfg.is_boss_stage(stage)
 	if not _real_boss:
