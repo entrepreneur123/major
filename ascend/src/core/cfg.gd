@@ -30,9 +30,10 @@ const DASH_CD_FLOOR := 1.25
 ## CONTROLS (one thumb). Sizes are logical canvas px at control scale 1 (the touch pad multiplies
 ## them by Ui.ctrl_scale); times are real seconds.
 const STICK_DEAD := 6.0          # thumb travel around the origin that does nothing
-const STICK_FULL := 56.0         # travel that gives full speed (analog below it)
-const STICK_RIM := 66.0          # beyond this the origin follows the thumb, so a reversal is immediate
-const STICK_MIN := 0.22          # stick magnitude just outside the dead zone (no creeping)
+const STICK_FULL := 36.0         # travel that gives full speed. Short on purpose: on glass nobody can hold
+                                 # "70 %", so a real push is full speed; the band below it is for small steps
+const STICK_RIM := 56.0          # beyond this the origin follows the thumb: a full reversal is 92 px of thumb
+const STICK_MIN := 0.35          # stick magnitude just outside the dead zone (no creeping; above Pad.STEER)
 const BTN_R := 60.0              # radius of the dash / skill buttons (the sub skill is BTN_R_SUB)
 const BTN_R_SUB := 50.0
 const BTN_PITCH := 152.0         # centre-to-centre distance between neighbouring buttons
