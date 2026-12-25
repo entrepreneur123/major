@@ -27,6 +27,18 @@ func _ready() -> void:
 	_scan()
 
 
+## Stop every voice and drop the streams when the game closes: a sound still playing at exit keeps
+## its stream alive and the engine reports it as leaked.
+func _exit_tree() -> void:
+	for v in _voices:
+		v.stop()
+		v.stream = null
+	if _bgm != null:
+		_bgm.stop()
+		_bgm.stream = null
+	_streams.clear()
+
+
 func _scan() -> void:
 	var da := DirAccess.open(DIR)
 	if da == null:
