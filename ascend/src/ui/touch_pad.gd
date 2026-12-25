@@ -5,7 +5,9 @@ extends Control
 ## STICK. A touch that goes down anywhere outside a button is the stick's origin; dragging gives the
 ## direction and the speed (tiny dead zone, full speed after Cfg.STICK_FULL px). Beyond Cfg.STICK_RIM
 ## the origin FOLLOWS the thumb, so turning round never needs more than one rim of travel. Lifting
-## the thumb stops the hero. Drawn only while touching: a thin ring at the origin, a dot under the thumb.
+## the thumb stops the hero. Drawn only while touching: a thin ring around the origin — wider than the
+## thumb that covers its middle — and a knob that shows the stick's VALUE (centre = rest, at the ring =
+## full speed), so it peeks out from under the thumb in the direction of travel.
 ##
 ## BUTTONS. One row in the bottom strip (Cfg.CTRL_ZONE above the bottom safe inset), centred, in fixed
 ## slots that never move during a run:   [ 부 ]  [ 회피 ]  [ 스킬 ]
@@ -17,6 +19,9 @@ extends Control
 ## A press is sent on touch-DOWN (Pad buffers it); a stick finger sliding over a button presses nothing
 ## and a finger that went down on a button never steers. A thumb that lands a little beside a button
 ## still presses it (the nearest one; the dash is the most forgiving) instead of starting a stick.
+## Look: a white disc with a black outline and its label. Pressed = filled black. Cooling = the outline
+## draws itself round again clockwise; inside, the seconds left in grey (a cooldown too short to count,
+## like the dash's, just keeps its label in grey). Ready = one small bounce. Nothing else is drawn.
 ##
 ## Robustness: every finger is tracked by its touch index (a second finger can tap a skill while the
 ## first keeps steering). The pad always knows which fingers are physically on the glass (it watches
@@ -40,8 +45,17 @@ const DASH_LABEL := "회피"
 const HINT := "화면을 누른 채 끌어서 이동"
 const HINT_ID := "move"
 const LINE := 4.0                       # outline width of a button (logical px at scale 1)
+const LABEL_K := 0.45                   # label size / button radius: ONE type size for every label of a button size
 const SLOP_DASH := 26.0                 # px beyond its rim a touch still presses the dash (the reflex button) ...
 const SLOP := 18.0                      # ... and the skill buttons
+const STICK_R := 84.0                   # radius of the drawn ring
+const KNOB_R := 22.0
+const PRESS_SC := -0.06                 # scale offset of a held button
+const SPRING_K := 900.0                 # a released button springs back (about one small overshoot) ...
+const SPRING_C := 30.0
+const POP_V := 4.2                      # ... and the same spring gets this kick when a cooldown ends
+const COUNT_MIN := 4.0                  # cooldowns at least this long (s) show the seconds left
+const INV_MIN := 0.07                   # seconds the pressed look stays at least (a tap can be one frame)
 
 const K_STICK := 0
 const K_BTN := 1
@@ -60,9 +74,12 @@ class Btn:
 	var hit_r: float = 60.0
 	var finger: int = -1
 	var cd: Cooldown = null
-	var press_k: float = 0.0            # 0 → 1 while held (inverted, slightly smaller)
-	var pop: float = 0.0                # 1 → 0 after it became ready
+	var inv: float = 0.0                # seconds the pressed look still stays after the press
+	var sc: float = 0.0                 # scale offset (0 = rest) and its speed: a spring
+	var sv: float = 0.0
 	var deny: float = 0.0               # 1 → 0 after a tap that cannot fire yet
+	var num: int = -1                   # seconds shown while cooling, and their text (built when they change)
+	var num_s: String = ""
 	var was_ready: bool = true
 
 	func ready_now() -> bool:
@@ -95,8 +112,14 @@ var _canvas: Vector2 = Vector2.ZERO
 var _epoch: int = 0
 var _hint_on: bool = false
 var _hint_k: float = 0.0
+var _hint_y: float = 0.0
 var _moved: float = 0.0
 var _time: float = 0.0
+var _stick_in: float = 0.0              # 0 → 1 as the ring opens under a new touch
+var _stick_a: float = 0.0               # ring opacity (fades after the lift)
+var _draw_origin: Vector2 = Vector2.ZERO
+var _draw_vec: Vector2 = Vector2.ZERO
+var _redraw: bool = true
 
 
 func _init() -> void:
@@ -212,11 +235,11 @@ func _layout() -> void:
 		# equal gaps between the rims: a smaller button sits a little closer
 		var pitch := (Cfg.BTN_PITCH - (Cfg.BTN_R * _k - b.r) / maxf(_k, 0.01)) * _k
 		b.c = Vector2(cx + side * float(b.slot) * pitch, cy)
-	for b in _btns:
 		# touch target: the disc plus a margin for a thumb that lands beside it (where two targets
 		# overlap the nearer button wins, see _btn_at). All of it stays inside the control strip.
 		b.hit_r = maxf(b.r + (SLOP_DASH if b == _dash else SLOP) * _k, Cfg.BTN_MIN_HIT * 0.5)
 		b.hit_r = minf(b.hit_r, strip.size.y * 0.5 - 4.0)
+	_redraw = true
 	if changed:
 		# rotation / resize: nothing is where the fingers think it is
 		Pad.reset()
@@ -257,7 +280,9 @@ func touch(index: int, pos: Vector2, pressed: bool) -> void:
 		_kind[index] = K_BTN
 		_held[index] = b
 		b.finger = index
-		b.press_k = 1.0
+		b.inv = INV_MIN
+		b.sc = PRESS_SC
+		b.sv = 0.0
 		Pad.press(b.id)
 		if b.ready_now():
 			G.haptic(1)
@@ -307,6 +332,7 @@ func _begin_stick(index: int, pos: Vector2) -> void:
 	_origin = pos
 	_thumb = pos
 	_moving = false
+	_stick_in = 0.0
 	_apply_stick()
 
 
@@ -382,19 +408,52 @@ func tick(dt: float) -> void:
 		release_all()                   # someone reset the Pad: these fingers are stale
 	_watch_fingers()
 	_sync_buttons()
+	var sdt := minf(dt, 1.0 / 30.0)     # (the spring must survive a long frame)
 	for b in _btns:
-		var want := 1.0 if b.finger != -1 else 0.0
-		b.press_k = move_toward(b.press_k, want, dt / (0.03 if want > b.press_k else 0.09))
-		b.pop = maxf(0.0, b.pop - dt / 0.28)
-		b.deny = maxf(0.0, b.deny - dt / 0.22)
+		if not b.shown:
+			continue
+		var held := b.finger != -1
+		if b.inv > 0.0:
+			b.inv = maxf(0.0, b.inv - dt)
+			_redraw = true
+		if held:
+			b.sc = PRESS_SC
+			b.sv = 0.0
+		elif b.sc != 0.0 or b.sv != 0.0:
+			b.sv += (-SPRING_K * b.sc - SPRING_C * b.sv) * sdt
+			b.sc += b.sv * sdt
+			if absf(b.sc) < 0.001 and absf(b.sv) < 0.02:
+				b.sc = 0.0
+				b.sv = 0.0
+			_redraw = true
+		if b.deny > 0.0:
+			b.deny = maxf(0.0, b.deny - dt / 0.22)
+			_redraw = true
 		var now_ready := b.ready_now()
-		if b.shown and now_ready and not b.was_ready:
-			b.pop = 1.0
+		if not now_ready:
+			_redraw = true                  # the cooldown arc moves
+		if now_ready and not b.was_ready:
+			if not held:
+				b.sv += POP_V
 			if b != _dash:
 				Sfx.play(&"ui_ready", 0.3, 1.2)
+			_redraw = true
 		b.was_ready = now_ready
+	# the ring: opens under a new touch, closes after the lift while the knob falls back to the middle
+	if _stick_id != -1:
+		_stick_in = minf(1.0, _stick_in + dt / 0.09)
+		_stick_a = 1.0
+		_draw_origin = _origin
+		_draw_vec = _vec
+		_redraw = true
+	elif _stick_a > 0.0:
+		_stick_a = maxf(0.0, _stick_a - dt / 0.10)
+		_draw_vec = _draw_vec.move_toward(Vector2.ZERO, dt * 14.0)
+		_redraw = true
 	_tick_hint(dt)
-	queue_redraw()
+	if _redraw:
+		_redraw = false
+		queue_redraw()
 
 
 ## Fingers that are no longer on the glass must not hold anything: a lift that was routed elsewhere
@@ -403,12 +462,18 @@ func _watch_fingers() -> void:
 	if _kind.is_empty():
 		return
 	var mouse_up := not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
-	for index: int in _kind.keys():
-		if mouse_up and _emu.get(index, false):
-			_fingers.erase(index)
-		if not _fingers.has(index):
-			_lift(index)
-			_emu.erase(index)
+	while true:                         # (nothing is built to find them: this runs every frame)
+		var stale := -1
+		for index: int in _kind:
+			if not _fingers.has(index) or (mouse_up and _emu.get(index, false)):
+				stale = index
+				break
+		if stale == -1:
+			break
+		_fingers.erase(stale)
+		_lift(stale)                    # (takes it out of _kind: the loop ends)
+		_emu.erase(stale)
+		_redraw = true
 
 
 func _sync_buttons() -> void:
@@ -426,12 +491,16 @@ func _set_btn(b: Btn, shown: bool, label: String, cd: Cooldown) -> void:
 	if b.label != label:
 		b.label = label
 		b.lines = _split(label)
+		_redraw = true
 	b.cd = cd
 	if b.shown == shown:
 		return
 	b.shown = shown
 	b.was_ready = true
-	b.pop = 0.0
+	b.sc = 0.0
+	b.sv = 0.0
+	b.inv = 0.0
+	_redraw = true
 	if not shown and b.finger != -1:
 		# its skill is gone under the finger: let go, and that finger does nothing more
 		_kind[b.finger] = K_DEAD
@@ -440,7 +509,8 @@ func _set_btn(b: Btn, shown: bool, label: String, cd: Cooldown) -> void:
 		Pad.release(b.id)
 
 
-## Short labels on one line, longer ones on two (at the space, else in the middle).
+## Up to three characters on one line, longer labels on two (at the space, else in the middle), so
+## every label can be set in the same size.
 static func _split(label: String) -> PackedStringArray:
 	var s := label.strip_edges()
 	var n := s.length()
@@ -449,15 +519,20 @@ static func _split(label: String) -> PackedStringArray:
 	var cut := s.find(" ")
 	if cut > 0:
 		return PackedStringArray([s.substr(0, cut), s.substr(cut + 1).strip_edges()])
-	if n == 4:
-		return PackedStringArray([s])
 	return PackedStringArray([s.substr(0, (n + 1) / 2), s.substr((n + 1) / 2)])
 
 
 func _tick_hint(dt: float) -> void:
 	if not _hint_on:
-		_hint_k = maxf(0.0, _hint_k - dt / 0.3)
+		if _hint_k > 0.0:
+			_hint_k = maxf(0.0, _hint_k - dt / 0.3)
+			_redraw = true
 		return
+	# one quiet line inside the court, just above its bottom edge (the same place on every screen)
+	var y := minf(_court_bottom(), strip_rect().position.y) - 34.0
+	if absf(y - _hint_y) > 0.5:
+		_hint_y = y
+		_redraw = true
 	var p := G.player
 	if p != null and Pad.steering() and p.vel.length() > 40.0:
 		_moved += dt
@@ -471,58 +546,68 @@ func _tick_hint(dt: float) -> void:
 
 func _draw() -> void:
 	if _hint_k > 0.01:
-		var strip := strip_rect()
-		var size := int(round(22.0 * maxf(_k, 0.85)))
-		var font := G.font_bold
-		var y := strip.position.y - 22.0
-		draw_string(font, Vector2(0.0, y), HINT, HORIZONTAL_ALIGNMENT_CENTER, _canvas.x, size, Pal.a(Pal.DARK, 0.6 * _hint_k))
+		var fs := int(round(22.0 * maxf(_k, 0.85)))
+		draw_string(G.font_bold, Vector2(0.0, _hint_y), HINT, HORIZONTAL_ALIGNMENT_CENTER, _canvas.x, fs, Pal.a(Pal.DARK, 0.5 * _hint_k))
 	for b in _btns:
 		if b.shown:
 			_draw_btn(b)
-	if _stick_id != -1:
-		Ink.ring(self, _origin, Cfg.STICK_RIM * _k, 3.0, Pal.a(Pal.DARK, 0.22))
-		Ink.disc(self, _thumb, 17.0 * _k, Pal.a(Pal.DARK, 0.26))
+	if _stick_a > 0.004:
+		var open := 1.0 - (1.0 - _stick_in) * (1.0 - _stick_in)
+		var rr := STICK_R * _k * lerpf(0.8, 1.0, open) * lerpf(0.94, 1.0, _stick_a)
+		Ink.ring(self, _draw_origin, rr, maxf(2.0, 3.0 * _k), Pal.a(Pal.DARK, 0.22 * _stick_a), 1.0, 0.0, TAU, 48)
+		Ink.disc(self, _draw_origin + _draw_vec * (rr - (KNOB_R + 8.0) * _k), KNOB_R * _k, Pal.a(Pal.DARK, 0.26 * _stick_a))
+
+
+## Canvas y of the court's bottom edge where the camera rests (its shake and punches are left out).
+func _court_bottom() -> float:
+	var w := G.world
+	if w == null or not is_instance_valid(w):
+		return strip_rect().position.y
+	return _canvas.y * 0.5 + (Cfg.ARENA.end.y - w.cam_pos.y) * w.fit_zoom()
 
 
 func _draw_btn(b: Btn) -> void:
 	var lw := maxf(3.0, LINE * _k)
-	var ready := b.ready_now()
-	var pop_s := sin(b.pop * PI) * 0.09 if b.pop > 0.0 else 0.0     # one small swell, back to rest
-	var r := b.r * (1.0 - 0.06 * b.press_k + pop_s)
+	var can := b.ready_now()
+	var inv := b.finger != -1 or b.inv > 0.0
+	var r := b.r * (1.0 + b.sc)
 	var c := b.c
 	if b.deny > 0.0:
 		c.x += sin(_time * 55.0) * 4.0 * _k * b.deny
-	var fill := Pal.LIGHT.lerp(Pal.DARK, b.press_k)
-	var ink := Pal.DARK.lerp(Pal.LIGHT, b.press_k)
-	if b.pop > 0.0:
-		var e := 1.0 - b.pop
-		Ink.ring(self, c, b.r * (1.0 + 0.3 * (1.0 - (1.0 - e) * (1.0 - e))), maxf(1.0, lw * b.pop), Pal.a(Pal.DARK, 0.7 * b.pop))
+	var fill := Pal.DARK if inv else Pal.LIGHT
+	var ink := Pal.LIGHT if inv else Pal.DARK
 	Ink.disc(self, c, r, fill)
-	if not ready:
-		# what is LEFT of the cooldown: a grey wedge that empties clockwise from twelve o'clock
-		var a0 := -PI * 0.5 + TAU * (1.0 - b.cd.frac())
-		Ink.sector(self, c, r - lw * 0.5, a0, PI * 1.5, Pal.a(ink, 0.18), 40)
-	Ink.ring(self, c, r - lw * 0.5, lw, Pal.a(Pal.DARK, 1.0 if ready else 0.4), 1.0, 0.0, TAU, 48)
-	if not ready:
-		var secs := str(int(ceilf(b.cd.left())))
-		_text(G.font_black, c, secs, int(round(r * 0.74)), Pal.a(ink, 0.9))
-		return
-	var n := b.lines.size()
-	if n == 1:
-		var len1 := b.lines[0].length()
-		var k1 := 0.52 if len1 <= 2 else (0.43 if len1 == 3 else 0.35)
-		_text(G.font_black, c, b.lines[0], int(round(r * k1)), ink)
-	elif n >= 2:
-		var size := int(round(r * 0.36))
-		var gap := float(size) * 0.6
-		_text(G.font_black, c + Vector2(0.0, -gap), b.lines[0], size, ink)
-		_text(G.font_black, c + Vector2(0.0, gap), b.lines[1], size, ink)
+	var rim := r - lw * 0.5
+	if can or inv:
+		Ink.ring(self, c, rim, lw, Pal.DARK, 1.0, 0.0, TAU, 48)
+	else:
+		# cooling: a faint track, and the outline drawing itself round again clockwise from twelve
+		Ink.ring(self, c, rim, lw, Pal.a(Pal.DARK, 0.16), 1.0, 0.0, TAU, 48)
+		var done := 1.0 - b.cd.frac()
+		if done > 0.004:
+			Ink.ring(self, c, rim, lw, Pal.DARK, 1.0, -PI * 0.5, -PI * 0.5 + TAU * done, maxi(4, int(ceilf(48.0 * done))))
+	var fs := int(round(b.r * LABEL_K))
+	if not can:
+		ink = Pal.a(ink, 0.9 if inv else 0.4)
+		if b.cd.total >= COUNT_MIN:
+			var n := int(ceilf(b.cd.left()))
+			if n != b.num:
+				b.num = n
+				b.num_s = str(n)
+			_text(G.font_black, c, b.num_s, fs, ink)
+			return
+	if b.lines.size() == 1:
+		_text(G.font_black, c, b.lines[0], fs, ink)
+	elif b.lines.size() >= 2:
+		var gap := float(fs) * 0.56
+		_text(G.font_black, c + Vector2(0.0, -gap), b.lines[0], fs, ink)
+		_text(G.font_black, c + Vector2(0.0, gap), b.lines[1], fs, ink)
 
 
 ## One line of text centred on `c` (both axes).
-func _text(font: Font, c: Vector2, s: String, size: int, col: Color) -> void:
-	if s == "" or size < 6:
+func _text(font: Font, c: Vector2, s: String, fs: int, col: Color) -> void:
+	if s == "" or fs < 6:
 		return
 	var w := 400.0
-	var base := c.y + (font.get_ascent(size) - font.get_descent(size)) * 0.5
-	draw_string(font, Vector2(c.x - w * 0.5, base), s, HORIZONTAL_ALIGNMENT_CENTER, w, size, col)
+	var base := c.y + (font.get_ascent(fs) - font.get_descent(fs)) * 0.5
+	draw_string(font, Vector2(c.x - w * 0.5, base), s, HORIZONTAL_ALIGNMENT_CENTER, w, fs, col)
