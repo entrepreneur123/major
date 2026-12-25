@@ -41,6 +41,7 @@ var _resume_t: float = -1.0
 var _resume_dur: float = RESUME_RAMP
 var _pending_banner: Dictionary = {}
 var _pending_at: float = -1.0
+var _last_rt: float = 0.0
 
 
 func _ready() -> void:
@@ -292,7 +293,12 @@ func on_focus_lost() -> void:
 # --- frame ------------------------------------------------------------------------------------------------------
 
 func _process(delta: float) -> void:
-	var dt := G.fixed_dt if G.fixed_dt > 0.0 else delta
+	# The UI runs on the game's real clock (G.rt: unscaled, keeps running while the world is paused),
+	# so the test tools' times (--tap, --autopick, --shot-at) and the UI's own agree even with --fast.
+	var dt := G.rt - _last_rt
+	_last_rt = G.rt
+	if dt <= 0.0:
+		dt = minf(delta, 0.05)
 	if _resume_t >= 0.0:
 		_resume_t += dt
 		var f := clampf(_resume_t / _resume_dur, 0.0, 1.0)

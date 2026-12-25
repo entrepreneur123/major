@@ -202,14 +202,23 @@ static func column(canvas_w: float, side: float = MARGIN) -> Vector2:
 
 # --- the game's own figures, hosted on white -----------------------------------------------------------------
 
-## Draw a job's figure the way the game does (see Player._draw): gear behind, the stick figure,
-## gear in front, and the small piece a sub-job adds. `at` = the feet, `s` = scale, `facing` ±1.
-## The pose must already be solved into `j` (Rig.solve). Nothing is restyled here.
+## The hero as the game draws him (Player._draw): the job's back layer, the rig, the job's front
+## layer, a sub-job's accessory — at `at` (his feet), scaled by `s`. Nothing is restyled here.
+## The head follows the game's rig: where the rig knows the hero's open-circle head (HEAD_RING) the
+## figure gets exactly that one, otherwise the plain call.
+static var _ring_head: int = -2          # Rig.HEAD_RING if this build's rig has it, else -1
+
 static func figure(ci: CanvasItem, job: Job, j: Rig.Joints, at: Vector2, s: float = 1.0, facing: float = 1.0, sub: Job = null) -> void:
 	ci.draw_set_transform(at, 0.0, Vector2(facing * s, s))
 	if job != null:
 		job.draw_back(ci, j)
-	Rig.draw(ci, j, Pal.DARK)
+	var rig: Script = Rig
+	if _ring_head == -2:
+		_ring_head = int(rig.get_script_constant_map().get("HEAD_RING", -1))
+	if _ring_head >= 0:
+		rig.call(&"draw", ci, j, Pal.DARK, Pal.LIGHT, 2.0, Pal.LIGHT, -1.0, _ring_head)
+	else:
+		Rig.draw(ci, j, Pal.DARK)
 	if job != null:
 		job.draw_front(ci, j)
 	if sub != null:
@@ -219,16 +228,14 @@ static func figure(ci: CanvasItem, job: Job, j: Rig.Joints, at: Vector2, s: floa
 
 # --- button ------------------------------------------------------------------------------------------
 
-## A rectangle with a word in it. Three looks, one behaviour:
-##   SOLID  black box, white word      the one obvious action of a screen
-##   LINE   outlined box, black word   everything else
-##   PLAIN  just the word              (small secondary actions)
-## Pressing inverts it at once; releasing on it fires. A disabled button is drawn in FAINT and
-## answers a tap with a short shake. `value` is an optional right-aligned word (소리 … 켜짐).
+## A rectangle with a word in it. Two looks, one behaviour:
+##   SOLID    black box, white word      the one obvious action of a screen
+##   OUTLINE  outlined box, black word   everything else
+## Pressing inverts it at once; releasing on it fires. A disabled button is an empty FAINT outline
+## and answers a tap with a short shake. `value` is an optional right-aligned word (소리 … 켜짐).
 class Btn:
 	const SOLID := 0
 	const OUTLINE := 1
-	const PLAIN := 2
 
 	var id: StringName
 	var label: String
@@ -312,11 +319,7 @@ class Btn:
 		var solid := enabled and (look == SOLID) != inv      # a dead button is an empty outline
 		var ink := UiKit.INK if enabled else UiKit.FAINT
 		var word := ink
-		if look == PLAIN:
-			if inv:
-				UiKit.fill(ci, r, UiKit.INK)
-				word = UiKit.PAPER
-		elif solid:
+		if solid:
 			UiKit.fill(ci, r, ink)
 			word = UiKit.PAPER
 		else:

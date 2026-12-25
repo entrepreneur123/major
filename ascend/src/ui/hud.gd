@@ -13,7 +13,7 @@ extends Control
 ## Called by the Ui root: banner(kind, data), toast(text), reset(), tick(dt), pause_hit(pos).
 
 const ROW1 := 26.0             # centre of the top row below ui.my
-const ROW2 := 70.0             # centre of the line under it
+const ROW2 := 60.0             # centre of the line under it
 const HP_W := 168.0
 const HP_H := 20.0
 const LOW_HP := 0.3
@@ -59,7 +59,7 @@ var _big_hold: float = 0.6
 var _last_big_stage: int = -1
 
 # the line under the top row
-var _notes: Array[Dictionary] = []            # waiting: {"name", "hint", "kind", "danger"}
+var _notes: Array[Dictionary] = []            # waiting: {"name", "hint", "danger"}
 var _note_on: bool = false
 var _note_t: float = 0.0
 var _note_name: String = ""
@@ -67,8 +67,6 @@ var _note_hint: String = ""
 var _note_name_w: float = 0.0
 var _note_hint_w: float = 0.0
 var _note_danger: bool = false
-var _note_fig: Enemy = null
-var _note_fig_w: float = 0.0
 
 var _toast: String = ""
 var _toast_w: float = 0.0
@@ -132,9 +130,9 @@ func banner(kind: StringName, data: Dictionary) -> void:
 		&"clear":
 			_big(kind, "클리어", BIG_WORD, 0.6)
 		&"new_enemy":
-			_notes.append({"name": String(data.get("name", "")), "hint": String(data.get("hint", "")), "kind": data.get("kind", &""), "danger": false})
+			_notes.append({"name": String(data.get("name", "")), "hint": String(data.get("hint", "")), "danger": false})
 		&"frenzy":
-			_notes.append({"name": "광란", "hint": "적이 사나워진다", "kind": &"", "danger": true})
+			_notes.append({"name": "광란", "hint": "적이 사나워진다", "danger": true})
 
 
 func toast(text: String) -> void:
@@ -157,7 +155,6 @@ func _big(kind: StringName, text: String, size_px: int, hold: float) -> void:
 
 
 func _start_note(n: Dictionary) -> void:
-	_end_note()
 	_note_on = true
 	_note_t = 0.0
 	_note_name = n.name
@@ -165,25 +162,10 @@ func _start_note(n: Dictionary) -> void:
 	_note_danger = n.danger
 	_note_name_w = UiKit.tw(_note_name, UiKit.T_CAP, true)
 	_note_hint_w = UiKit.tw(_note_hint, UiKit.T_CAP, false)
-	_note_fig_w = 0.0
-	var kind: StringName = n.kind
-	if kind != &"" and EnemyDB.DATA.has(kind):
-		_note_fig = EnemyDB.make_preview(kind)
-		if _note_fig != null:
-			# the enemy's own drawing, small, standing on the line's baseline
-			var h := maxf(24.0, _note_fig.body_h * _note_fig.draw_scale)
-			var s := minf(0.7, 34.0 / h)
-			_note_fig.scale = Vector2(s, s)
-			_note_fig_w = 44.0
-			_note_fig.show_behind_parent = false
-			add_child(_note_fig)
 
 
 func _end_note() -> void:
 	_note_on = false
-	if _note_fig != null:
-		_note_fig.queue_free()
-		_note_fig = null
 
 
 # --- frame --------------------------------------------------------------------------------------------------
@@ -330,13 +312,9 @@ func _draw_note() -> void:
 	var quit := UiKit.leave(UiKit.prog(_note_t, NOTE_TIME - 0.1, 0.1))
 	var alpha := enter * (1.0 - quit)
 	var gap := 12.0
-	var total := _note_fig_w + _note_name_w + gap + _note_hint_w
+	var total := _note_name_w + gap + _note_hint_w
 	var x := (_x0 + _x1) * 0.5 - total * 0.5 - 20.0 * (1.0 - enter)
 	var top := _y2 - UiKit.T_CAP * 0.5
-	if _note_fig != null:
-		_note_fig.position = Vector2(x + 17.0, _y2 + 15.0)
-		_note_fig.modulate.a = alpha
-	x += _note_fig_w
 	var col := Pal.DANGER if _note_danger else UiKit.INK
 	UiKit.text_edge(self, x, top, _note_name, UiKit.T_CAP, UiKit.a(col, alpha), 6, true)
 	x += _note_name_w + gap

@@ -90,6 +90,8 @@ func setup(info: Dictionary, on_pick: Callable) -> void:
 	_left = int(info.get("rerolls_left", 0))
 	_btn_rr = add_button(&"reroll", "새로고침 %d" % _left)
 	_btn_ok = add_button(&"ok", "선택", UiKit.Btn.SOLID)
+	_btn_rr.born = 0.12
+	_btn_ok.born = 0.14
 	_btn_ok.enabled = false
 	# 새로고침 exists when it can be used here, or when it has been spent (then it is plainly dead).
 	var can: bool = info.get("can_reroll", false)
@@ -378,8 +380,6 @@ func _draw() -> void:
 	if not picking:
 		var te := UiKit.out(UiKit.prog(t, 0.0, 0.12))
 		UiKit.text(self, _title_at.x - 18.0 * (1.0 - te), _title_at.y, _title, UiKit.T_HEAD, UiKit.a(UiKit.INK, te))
-		_btn_rr.born = 0.12
-		_btn_ok.born = 0.14
 		draw_buttons()
 	for i in _cards.size():
 		var c := _cards[i]
@@ -415,19 +415,28 @@ func _draw_card(c: Card, mid: Vector2, sc: float, selected: bool) -> void:
 	var r := Rect2(-half, c.rect.size)
 	UiKit.fill(self, r, UiKit.PAPER)
 	var tx := -half.x + c.cell_w            # where the text half starts
-	if selected:
-		UiKit.fill(self, Rect2(tx, -half.y, c.rect.size.x - c.cell_w, c.rect.size.y), UiKit.INK)
-	UiKit.frame(self, r, UiKit.INK)
-	if c.tier > 0:
-		UiKit.fill(self, Rect2(-half.x, -half.y, 9.0, c.rect.size.y), Pal.GOLD if c.tier >= 2 else UiKit.INK)
-	# the drawing
 	if c.fig:
-		var fs := clampf((c.rect.size.y - 40.0) / 132.0, 0.7, 1.9)
-		var feet := mid + Vector2(-half.x + c.cell_w * 0.5 - 4.0 * fs, half.y - 20.0) * sc
+		# A job's figure stands in its own white cell. Selected, the text half inverts and is laid
+		# over the drawing, so a swing that leaves the cell is cut at its edge like a comic frame.
+		var fs := clampf((c.rect.size.y - 52.0) / 140.0, 0.7, 1.75)
+		var feet := mid + Vector2(-half.x + c.cell_w * 0.5 - 6.0 * fs, half.y - 20.0) * sc
 		UiKit.figure(self, c.job, c.j, feet, fs * sc)
 		draw_set_transform(mid, 0.0, Vector2(sc, sc))
+		if selected:
+			UiKit.fill(self, Rect2(tx, -half.y, c.rect.size.x - c.cell_w, c.rect.size.y), UiKit.INK)
 	else:
-		UiKit.text(self, -half.x + c.cell_w * 0.5, -float(c.glyph_fs) * 0.5, c.glyph, c.glyph_fs, UiKit.INK, true, UiKit.C, c.glyph_w)
+		# One big syllable. Selected, the whole card inverts and the syllable lands with a kick.
+		if selected:
+			UiKit.fill(self, r, UiKit.INK)
+		var gk := sc * (1.0 + 0.3 * (1.0 - UiKit.pop(UiKit.prog(t, c.sel_t, 0.16)))) if selected else sc
+		draw_set_transform(mid + Vector2(-half.x + c.cell_w * 0.5, 0.0) * sc, 0.0, Vector2(gk, gk))
+		UiKit.text(self, 0.0, -float(c.glyph_fs) * 0.5, c.glyph, c.glyph_fs, UiKit.PAPER if selected else UiKit.INK, true, UiKit.C, c.glyph_w)
+		draw_set_transform(mid, 0.0, Vector2(sc, sc))
+	UiKit.frame(self, r, UiKit.INK)
+	if c.tier >= 2:
+		UiKit.fill(self, Rect2(-half.x, -half.y, 9.0, c.rect.size.y), Pal.GOLD)
+	elif c.tier == 1 and not selected:
+		UiKit.fill(self, Rect2(-half.x, -half.y, 9.0, c.rect.size.y), UiKit.INK)
 	# the words
 	var ink := UiKit.PAPER if selected else UiKit.INK
 	var soft := UiKit.FAINT if selected else UiKit.GREY
