@@ -125,11 +125,14 @@ static func fit(s: String, size: int, max_w: float, heavy: bool = true, min_size
 
 
 ## Break `s` into at most `max_lines` lines no wider than `width`. Breaks at spaces; a single word
-## that is too wide is broken between characters. What does not fit ends in "…". Call in layout().
+## that is too wide is broken between characters. A phrase that takes two lines is split evenly, so
+## the second line is never one stray word. What does not fit ends in "…". Call in layout().
 static func lines_of(s: String, size: int, width: float, heavy: bool = false, max_lines: int = 2) -> PackedStringArray:
 	var out := PackedStringArray()
 	var cut := false
 	for part: String in s.split("\n"):
+		var first := out.size()
+		var whole_words := true
 		var line := ""
 		for word: String in part.split(" ", false):
 			var trial := word if line == "" else line + " " + word
@@ -145,11 +148,27 @@ static func lines_of(s: String, size: int, width: float, heavy: bool = false, ma
 				if piece != "" and tw(piece + ch, size, heavy) > width:
 					out.append(piece)
 					piece = ch
+					whole_words = false
 				else:
 					piece += ch
 			line = piece
 		if line != "":
 			out.append(line)
+		if whole_words and out.size() - first == 2:
+			# move words down from the first line for as long as the second stays the shorter one
+			var top := out[first]
+			var low := out[first + 1]
+			while true:
+				var at := top.rfind(" ")
+				if at <= 0:
+					break
+				var low2 := top.substr(at + 1) + " " + low
+				if tw(low2, size, heavy) > tw(top.substr(0, at), size, heavy):
+					break
+				top = top.substr(0, at)
+				low = low2
+			out[first] = top
+			out[first + 1] = low
 	if max_lines > 0 and out.size() > max_lines:
 		out.resize(max_lines)
 		cut = true

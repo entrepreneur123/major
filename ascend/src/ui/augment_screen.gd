@@ -6,21 +6,25 @@ extends UiScreen
 ##     ┌────────┬──────────────────────────────┐
 ##     │ figure │ 근접 / 암살 / 기동             │   a card = an outlined rectangle: a drawing, a
 ##     │        │ 닌자                          │   small caption, the name in heavy type and one
-##     │        │ 빠르게 베고, 낙인을 터뜨린다.    │   short line of what it does
+##     │        │ 빠르게 베고, 낙인을 터뜨린다.    │   or two short lines of what it does
 ##     └────────┴──────────────────────────────┘
 ##     … up to six cards, five without any squeeze at 720 × 1280 …
 ##     [ 새로고침 1 ]  [          선택          ]
 ##
 ## Tap a card = select: it inverts (black fill, white text). A job card keeps its figure on white and
 ## the figure starts swinging its combo. A second tap on the card, or 선택, confirms — there is no
-## way to pick by accident. 새로고침 shows what is left and is dead after its one use per run.
-## Cards pop in staggered (< 0.3 s). The pick lands in ~0.35 s: the chosen card kicks, speed lines
-## burst from its edge, and it dives into the hero as the wash clears; the Director's beat takes over.
+## way to pick by accident. 새로고침 shows what is left and is dead after its one use per run; it
+## sweeps the old hand off to the left and the new one pops in.
+## Cards pop in staggered (< 0.3 s). The pick is a hit, 0.27 s in all: the chosen card kicks, speed
+## lines shoot from its edges and the other cards are blown off the screen (PICK_HIT); then it pulls
+## back a little and shoots into the hero as a streak while the wash clears (PICK_DIVE). The
+## Director's own beat takes over from there.
 ##
 ## What a card dictionary needs (see Deck): "kind" ("job" | "legacy" | "stat" | "prism"), "name",
-## "head" (the small caption), one line of copy ("line", else a job's "detail", else "lines" joined),
-## "glyph" (one syllable, the drawing of a card without a figure), "tier" (stat cards: 0 / 1 / 2),
-## "job_id" (job and legacy cards: whose figure to draw). "locked" cards are not shown.
+## "head" (the small caption), its copy — "lines" (at most two short lines, each drawn on its own
+## line; a real job's card shows its one-line "detail" pitch instead), "glyph" (one syllable, the
+## drawing of a card without a figure), "tier" (stat cards: 0 / 1 / 2), "job_id" (job and legacy
+## cards: whose figure to draw). "locked" cards are not shown.
 
 const CARD_GAP := 12.0
 const CARD_H_FIG := 300.0          # tallest a figure card gets (a hand of three jobs)
@@ -30,12 +34,19 @@ const CELL_TXT := 140.0            # width of the drawing cell of a glyph card
 const TEXT_PAD := 24.0             # around the words in their half of the card
 const RR_W := 232.0                # 새로고침 button
 const T_FIRST := 0.03              # first card's entrance; the rest follow within 0.12 s
-const PICK_KICK := 0.16            # the chosen card kicks …
-const PICK_DIVE := 0.18            # … and dives into the hero
-## Impact lines of a pick: angle (deg) and length, uneven on purpose.
-const BURST: Array[Vector2] = [
-	Vector2(-172, 58), Vector2(-151, 34), Vector2(-118, 50), Vector2(-84, 30), Vector2(-61, 62), Vector2(-27, 40),
-	Vector2(6, 64), Vector2(31, 36), Vector2(66, 54), Vector2(97, 30), Vector2(124, 58), Vector2(158, 42),
+const SWAP_OUT := 0.12             # 새로고침: the old hand is swept away in this long
+const PICK_HIT := 0.1              # the chosen card lands its hit …
+const PICK_DIVE := 0.17            # … winds up and shoots into the hero
+const BLOWN := 0.12                # the other cards are off the screen this soon after the hit
+## Speed lines of a pick. x = where on the card's long edge the line starts (-1 … 1 across the
+## width; it leans outwards by as much), y = its length. Uneven on purpose.
+const BURST_UP: Array[Vector2] = [
+	Vector2(-0.93, 64), Vector2(-0.64, 118), Vector2(-0.37, 52), Vector2(-0.09, 150), Vector2(0.2, 82),
+	Vector2(0.51, 128), Vector2(0.85, 58),
+]
+const BURST_DOWN: Array[Vector2] = [
+	Vector2(-0.82, 96), Vector2(-0.56, 56), Vector2(-0.22, 134), Vector2(0.09, 62), Vector2(0.39, 110),
+	Vector2(0.69, 48), Vector2(0.95, 86),
 ]
 
 enum { IDLE, SWAP, PICK }
@@ -145,19 +156,25 @@ func _load_combo(c: Card) -> void:
 			c.clips.append({"clip": clip, "dur": clampf(float(act.get("dur", 0.4)), 0.15, 1.2)})
 
 
-static func _line_of(d: Dictionary) -> String:
+## The card's copy, one phrase per line ("\n" between them). The deck's "lines" are short phrases that
+## each stand alone, so each gets its own line — joined into one they read as a run-on. A real job's
+## card shows its one-line pitch ("detail") instead of its move list. Older cards: "line", "detail".
+static func _copy_of(d: Dictionary) -> String:
 	var s := String(d.get("line", ""))
-	if s == "" and String(d.get("kind", "")) == "job":
+	if s != "":
+		return s
+	if String(d.get("kind", "")) == "job" and String(d.get("job_id", "")) != "":
 		s = String(d.get("detail", ""))
-	if s == "":
-		var parts := PackedStringArray()
-		var src: Array = d.get("lines", [])
-		for ln: Variant in src:
-			parts.append(String(ln))
-		s = " ".join(parts)
-	if s == "":
-		s = String(d.get("detail", ""))
-	return s
+		if s != "":
+			return s
+	var parts := PackedStringArray()
+	var src: Array = d.get("lines", [])
+	for ln: Variant in src:
+		var one := String(ln).strip_edges()
+		if one != "":
+			parts.append(one)
+	s = "\n".join(parts)
+	return s if s != "" else String(d.get("detail", ""))
 
 
 func layout() -> void:
@@ -186,13 +203,14 @@ func layout() -> void:
 		var c := _cards[i]
 		c.rect = Rect2(x0, top + (h + CARD_GAP) * i, w, h)
 		c.born = _hand_t0 + T_FIRST + gap_t * i
-		c.cell_w = clampf(h * 0.8, CELL_TXT, 232.0) if c.fig else CELL_TXT
+		# one drawing column for the whole hand, so every card's words start on the same line
+		c.cell_w = clampf(h * 0.8, CELL_TXT, 232.0) if any_fig else CELL_TXT
 		var tw_max := w - c.cell_w - TEXT_PAD * 2.0
 		c.title_fs = UiKit.fit(c.title, UiKit.T_NAME, tw_max, true, UiKit.T_BODY)
-		var line := _line_of(c.data)
+		var line := _copy_of(c.data)
 		c.body_fs = UiKit.T_BODY
 		c.body = UiKit.lines_of(line, UiKit.T_BODY, tw_max, false, 3)
-		var room := h - 40.0 - (UiKit.T_CAP + 8.0 if c.cap != "" else 0.0) - c.title_fs - 10.0
+		var room := h - 28.0 - (UiKit.T_CAP + 8.0 if c.cap != "" else 0.0) - c.title_fs - 10.0
 		if c.body.size() > 2 or c.body.size() * 34.0 - 8.0 > room:
 			# too long for two lines at body size: one step down the scale instead of cutting copy
 			c.body_fs = UiKit.T_CAP
@@ -280,7 +298,7 @@ func _confirm() -> void:
 	_aim_dive()
 	Sfx.play(&"ui_confirm")
 	G.haptic(2)
-	touch_anim(PICK_KICK + PICK_DIVE + 0.1)
+	touch_anim(PICK_HIT + PICK_DIVE + 0.1)
 
 
 ## Where the chosen card dives: the hero on the court.
@@ -344,12 +362,13 @@ func tick(dt: float) -> void:
 	match _state:
 		SWAP:
 			_state_t += dt
-			if _state_t >= UiKit.DUR_OUT:
+			if _state_t >= SWAP_OUT:
 				_swap_hand()
 		PICK:
 			_state_t += dt
-			veil = 1.0 - UiKit.prog(_state_t, PICK_KICK, PICK_DIVE)
-			if _state_t >= PICK_KICK + PICK_DIVE:
+			# the wash is gone before the card shoots, so it visibly lands in the hero
+			veil = 1.0 - UiKit.prog(_state_t, PICK_HIT, PICK_DIVE * 0.6)
+			if _state_t >= PICK_HIT + PICK_DIVE:
 				_finish(_cards[_sel].data)
 
 
@@ -387,35 +406,85 @@ func _draw() -> void:
 		draw_buttons()
 	for i in _cards.size():
 		var c := _cards[i]
-		if t < c.born:
+		if t < c.born or (picking and i == _sel):
 			continue
 		var enter := UiKit.pop(UiKit.prog(t, c.born, UiKit.DUR_IN))
 		var sc := 0.94 + 0.06 * enter
 		var mid := c.rect.get_center() + Vector2(0.0, 26.0 * (1.0 - enter))
+		var rot := 0.0
 		if _state == SWAP:
-			sc *= 1.0 - 0.1 * UiKit.prog(_state_t, 0.0, UiKit.DUR_OUT)
-		if picking:
-			if i != _sel:
-				# the others just get out of the way
-				var gone := UiKit.prog(_state_t, 0.0, UiKit.DUR_OUT)
-				if gone >= 1.0:
-					continue
-				sc *= 1.0 - 0.12 * gone
-				mid.y += 18.0 * gone
-			else:
-				var kick := UiKit.pop(UiKit.prog(_state_t, 0.0, 0.1))
-				var dive := UiKit.leave(UiKit.prog(_state_t, PICK_KICK, PICK_DIVE))
-				sc = lerpf(1.0 + 0.05 * kick, 0.05, dive)
-				mid = mid.lerp(_dive_to, dive)
-				_draw_burst(c, mid)
+			# the old hand is swept off to the left, top card first
+			var gone := UiKit.prog(_state_t, 0.012 * i, SWAP_OUT - 0.012 * (_cards.size() - 1))
+			mid.x -= gone * gone * (c.rect.end.x + 24.0)
+		elif picking:
+			# Blown off the screen, away from the chosen card: a shove on the first frame, then faster
+			# and faster, tilting as it goes. The further cards go further, so none overlap.
+			var u := UiKit.prog(_state_t, 0.0, BLOWN)
+			if u >= 1.0:
+				continue
+			var side := -1.0 if i < _sel else 1.0
+			var far := 0.7 + 0.2 * absf(float(i - _sel))
+			mid.y += side * (0.22 * u + 0.78 * u * u) * canvas().y * far
+			rot = side * (0.05 if (i & 1) == 0 else -0.07) * u
 		elif i == _sel:
 			sc *= 1.0 + 0.025 * sin(UiKit.prog(t, c.sel_t, 0.16) * PI)
-		_draw_card(c, mid, sc, i == _sel)
+		_draw_card(c, mid, sc, i == _sel, rot)
+	if picking and _sel >= 0:
+		_draw_pick(_cards[_sel])
 
 
-func _draw_card(c: Card, mid: Vector2, sc: float, selected: bool) -> void:
+## The chosen card of a pick. PICK_HIT: it kicks (up fast, a little past, back under, settled) and
+## speed lines shoot off its edges. PICK_DIVE: it gathers — pulls back from the hero and tightens —
+## then shoots into him in three frames: the card collapses into a dart with a tail.
+func _draw_pick(c: Card) -> void:
+	var home := c.rect.get_center()
+	if _state_t < PICK_HIT:
+		var hit := _state_t / PICK_HIT
+		_draw_card(c, home, 1.0 + 0.1 * sin(hit * PI * 1.5) * (1.0 - hit), true)
+		_draw_burst(c, home, hit)
+		return
+	var u := UiKit.prog(_state_t, PICK_HIT, PICK_DIVE)
+	var e := _shot(u)
+	var at := _dive_at(home, e)
+	if e <= 0.1:
+		_draw_card(c, at, 1.0 + 0.66 * minf(e, 0.0), true)      # gathering: down to 0.92
+		return
+	var half := _dart(c, e)
+	if half.x < half.y * 1.6:
+		# narrow enough to be a dart: a wedge of a tail back to where it was a frame and a half ago
+		var e0 := maxf(0.0, _shot(maxf(0.0, u - 0.026 / PICK_DIVE)))
+		Ink.taper(self, _dive_at(home, e0), at, minf(half.x, half.y) * 0.5, minf(half.x, half.y) * 2.0, UiKit.INK)
+	UiKit.fill(self, Rect2(at - half, half * 2.0), UiKit.INK)
+
+
+## Progress of the shot for 0 … 1 of PICK_DIVE: below zero while the card pulls back (to about
+## -0.12 at 44 %), then 0 → 1 in the last third.
+static func _shot(u: float) -> float:
+	return u * u * (2.9 * u - 1.9)
+
+
+## Half size of the card on its way in: the width collapses first, so it flies as a dart, not a plank.
+static func _dart(c: Card, e: float) -> Vector2:
+	var k := 1.0 - e
+	return Vector2(c.rect.size.x * 0.46 * k * k * k + 12.0, c.rect.size.y * 0.46 * k * sqrt(k) + 10.0)
+
+
+## A point of the card's way into the hero: a shallow arc; e < 0 is the pull-back, straight away
+## from him (70 px at its deepest).
+func _dive_at(home: Vector2, e: float) -> Vector2:
+	var to := _dive_to - home
+	var dist := to.length()
+	if dist < 1.0:
+		return home
+	if e <= 0.0:
+		return home + to / dist * (e * minf(dist, 580.0))
+	var bow := Vector2(-to.y, to.x) / dist * minf(70.0, dist * 0.16) * (1.0 if to.x >= 0.0 else -1.0)
+	return home + to * e + bow * sin(e * PI)
+
+
+func _draw_card(c: Card, mid: Vector2, sc: float, selected: bool, rot: float = 0.0) -> void:
 	var half := c.rect.size * 0.5
-	draw_set_transform(mid, 0.0, Vector2(sc, sc))
+	draw_set_transform(mid, rot, Vector2(sc, sc))
 	var r := Rect2(-half, c.rect.size)
 	UiKit.fill(self, r, UiKit.PAPER)
 	var tx := -half.x + c.cell_w            # where the text half starts
@@ -423,9 +492,9 @@ func _draw_card(c: Card, mid: Vector2, sc: float, selected: bool) -> void:
 		# A job's figure stands in its own white cell. Selected, the text half inverts and is laid
 		# over the drawing, so a swing that leaves the cell is cut at its edge like a comic frame.
 		var fs := clampf((c.rect.size.y - 52.0) / 140.0, 0.7, 1.75)
-		var feet := mid + Vector2(-half.x + c.cell_w * 0.5 - 6.0 * fs, half.y - 20.0) * sc
+		var feet := mid + (Vector2(-half.x + c.cell_w * 0.5 - 6.0 * fs, half.y - 20.0) * sc).rotated(rot)
 		UiKit.figure(self, c.job, c.j, feet, fs * sc)
-		draw_set_transform(mid, 0.0, Vector2(sc, sc))
+		draw_set_transform(mid, rot, Vector2(sc, sc))
 		if selected:
 			UiKit.fill(self, Rect2(tx, -half.y, c.rect.size.x - c.cell_w, c.rect.size.y), UiKit.INK)
 	else:
@@ -433,9 +502,9 @@ func _draw_card(c: Card, mid: Vector2, sc: float, selected: bool) -> void:
 		if selected:
 			UiKit.fill(self, r, UiKit.INK)
 		var gk := sc * (1.0 + 0.3 * (1.0 - UiKit.pop(UiKit.prog(t, c.sel_t, 0.16)))) if selected else sc
-		draw_set_transform(mid + Vector2(-half.x + c.cell_w * 0.5, 0.0) * sc, 0.0, Vector2(gk, gk))
+		draw_set_transform(mid + (Vector2(-half.x + c.cell_w * 0.5, 0.0) * sc).rotated(rot), rot, Vector2(gk, gk))
 		UiKit.text(self, 0.0, -float(c.glyph_fs) * 0.5, c.glyph, c.glyph_fs, UiKit.PAPER if selected else UiKit.INK, true, UiKit.C, c.glyph_w)
-		draw_set_transform(mid, 0.0, Vector2(sc, sc))
+		draw_set_transform(mid, rot, Vector2(sc, sc))
 	UiKit.frame(self, r, UiKit.INK)
 	if c.tier >= 2:
 		UiKit.fill(self, Rect2(-half.x, -half.y, 9.0, c.rect.size.y), Pal.GOLD)
@@ -458,18 +527,25 @@ func _draw_card(c: Card, mid: Vector2, sc: float, selected: bool) -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
-## A pick lands: straight lines kick out of the card's edge and are gone in a few frames.
-func _draw_burst(c: Card, mid: Vector2) -> void:
-	var u := UiKit.prog(_state_t, 0.0, 0.15)
-	if u >= 1.0:
-		return
-	var head := UiKit.out(u)
-	var tail := UiKit.out(maxf(0.0, (u - 0.3) / 0.7))
-	var hx := c.rect.size.x * 0.5 + 10.0
-	var hy := c.rect.size.y * 0.5 + 10.0
-	for b in BURST:
-		var d := Mx.dir(deg_to_rad(b.x))
-		var r0 := minf(hx / maxf(absf(d.x), 0.0001), hy / maxf(absf(d.y), 0.0001))
-		var p0 := mid + d * (r0 + b.y * tail)
-		var p1 := mid + d * (r0 + b.y * head)
-		Ink.taper(self, p0, p1, 3.0, 7.0, UiKit.INK)
+## A pick lands: tapered speed lines shoot off the card's two long edges — the tip runs out, the root
+## runs after it — and are gone within PICK_HIT. `u` = 0 … 1 of the hit.
+func _draw_burst(c: Card, mid: Vector2, u: float) -> void:
+	var head := UiKit.out(minf(1.0, u / 0.5))
+	var tail := UiKit.out(clampf((u - 0.25) / 0.75, 0.0, 1.0))
+	var hx := c.rect.size.x * 0.5
+	var hy := c.rect.size.y * 0.5 + 14.0
+	_burst_row(BURST_UP, mid, hx, -hy, -1.0, head, tail)
+	_burst_row(BURST_DOWN, mid, hx, hy, 1.0, head, tail)
+
+
+func _burst_row(row: Array[Vector2], mid: Vector2, hx: float, y: float, dir_y: float, head: float, tail: float) -> void:
+	for b in row:
+		var lean := b.x * 0.66                                    # up to about 38° outwards
+		var d := Vector2(sin(lean), dir_y * cos(lean))
+		var root := mid + Vector2(b.x * hx, y)
+		var p0 := root + d * (b.y * tail)
+		var p1 := root + d * (b.y * head)
+		var span := p0.distance_to(p1)
+		if span < 14.0:
+			continue                                              # no stub left hanging in the air
+		Ink.taper(self, p0, p1, minf(10.0, span * 0.14), 1.0, UiKit.INK)

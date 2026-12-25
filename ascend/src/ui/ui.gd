@@ -22,7 +22,7 @@ const PAUSE := "res://src/ui/pause_screen.gd"
 const RESULT := "res://src/ui/result_screen.gd"
 
 const RESUME_RAMP := 0.45          # leaving the pause menu: the fight eases back in
-const PICK_RAMP := 0.2             # after an augment pick: straight back to the fight
+const PICK_RAMP := 0.0             # after an augment pick: straight back to the fight, at full speed
 
 var size: Vector2 = Vector2(Cfg.VIEW_W, Cfg.VIEW_H)   # logical canvas size
 var inset_side: float = 0.0        # safe-area inset used on BOTH sides (thumbs mirror)
@@ -247,8 +247,12 @@ func resume() -> void:
 
 ## The world eases back in over `ramp` seconds (a screen calls this when it hands the game back).
 func ease_in_world(ramp: float = PICK_RAMP) -> void:
+	if ramp <= 0.0:
+		G.world.time_scale = 1.0
+		_resume_t = -1.0
+		return
 	G.world.time_scale = 0.0
-	_resume_dur = maxf(ramp, 0.01)
+	_resume_dur = ramp
 	_resume_t = 0.0
 
 
