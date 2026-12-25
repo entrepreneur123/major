@@ -340,6 +340,10 @@ func _tick_move(dt: float) -> void:
 			if not act.has("legs"):
 				act = act.duplicate()       # job action tables can be shared: never write into them
 				act["legs"] = true
+		# ... and its recoil (a gun's kick is a knockback the job gives its own hero) may not slide
+		# him against the thumb either. A HIT's knockback always comes with a stun: left alone.
+		if steer and stun_t <= 0.0 and push != Vector2.ZERO and act.get("kind", &"") == &"basic":
+			push = Vector2.ZERO
 	if stun_t > 0.0 or input_locked:
 		mult = 0.0
 	# Running <-> swinging on the run is eased (a swing nobody asked for must not jolt the run);
