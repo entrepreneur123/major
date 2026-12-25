@@ -3,8 +3,13 @@ extends Actor
 ## The stick figure the player controls: stats, hooks, the action system (basic combo, skill,
 ## sub skill, dash), damage intake and drawing. Job-specific behaviour lives in src/jobs/*.gd.
 
-const ACCEL := 3200.0
-const DECEL := 4200.0
+const ACCEL := 3600.0             # px/s²: full speed two frames after the first-frame kick
+const DECEL := 4400.0             # a stop takes about three frames: crisp, with a trace of weight
+const TURN_BOOST := 1.6           # × rate while the stick pulls against the current velocity
+const START_KICK := 0.5           # share of the wanted speed the hero already has on the first frame
+const WALL_SLIDE := 0.6           # how much of a diagonal push into the border is kept along it
+const BODY_PUSH := 90.0           # px/s enemy bodies push the hero out of an overlap (far below his own speed)
+const BODY_SLOW := 0.55           # speed factor while wading into an enemy body: slowed, never locked
 const DASH_DIST := 170.0
 const DASH_TIME := 0.16
 const DASH_IFRAMES := 0.22
@@ -33,6 +38,11 @@ var kills: int = 0
 var combo_hits: int = 0            # HUD 연타 counter
 var best_combo: int = 0
 var combo_until: float = 0.0
+
+var auto_tgt: Enemy = null         # the enemy the auto-attack is locked on (kept until another is clearly closer)
+var _strike_f: float = 0.0         # fraction of the running action at which its first strike lands
+var _track: bool = false           # the running basic still re-aims at its target (until the strike)
+var _lunge_memo := PackedFloat32Array()   # per combo step: how far that swing lunges when the stick is idle
 
 var cd_skill := Cooldown.new()
 var cd_sub := Cooldown.new()
@@ -101,6 +111,10 @@ func set_job(new_job: Job) -> void:
 	hp = max_hp
 	combo_step = 0
 	act = {}
+	auto_tgt = null
+	_track = false
+	_lunge_memo.resize(maxi(new_job.combo_len, 0))
+	_lunge_memo.fill(0.0)
 	new_job.equip(self)
 	Rig.copy(pose, new_job.stance)
 
@@ -303,23 +317,83 @@ func tick(dt: float) -> void:
 	queue_redraw()
 
 
+## Movement. The thumb is the only authority: the first frame of a push already moves the hero
+## (START_KICK), an auto-attack never slows him below Cfg.BASIC_MOVE_MIN while the thumb steers, the
+## court border is slid along, and enemy bodies slow and push but can never hold him.
 func _tick_move(dt: float) -> void:
+	var steer := Pad.steering()
 	var mult := 1.0
 	if acting():
 		mult = float(act.get("move", 0.2))
+		if steer and mult < Cfg.BASIC_MOVE_MIN and act.get("kind", &"") == &"basic":
+			# The player did not choose this swing, so it may not take the stick away: from the moment
+			# the thumb steers, the swing only owns the upper body (free legs) and the hero keeps moving.
+			mult = Cfg.BASIC_MOVE_MIN
+			if not act.has("legs"):
+				act = act.duplicate()       # job action tables can be shared: never write into them
+				act["legs"] = true
 	if stun_t > 0.0 or input_locked:
 		mult = 0.0
-	var want := Pad.stick * stats.get_stat(&"move") * mult * speed_mul()
-	var rate := ACCEL if want.length_squared() > vel.length_squared() else DECEL
+	var top := stats.get_stat(&"move") * mult * speed_mul()
+	var want := Pad.stick * top
+	# The border: a stick pushed diagonally into it keeps most of its speed ALONG it.
+	var lo := Cfg.ARENA.position + Vector2(Cfg.ARENA_PAD, Cfg.ARENA_PAD)
+	var hi := Cfg.ARENA.end - Vector2(Cfg.ARENA_PAD, Cfg.ARENA_PAD)
+	var wall_x := (want.x < 0.0 and position.x <= lo.x + 0.5) or (want.x > 0.0 and position.x >= hi.x - 0.5)
+	var wall_y := (want.y < 0.0 and position.y <= lo.y + 0.5) or (want.y > 0.0 and position.y >= hi.y - 0.5)
+	if wall_x or wall_y:
+		var full := want.length()
+		if wall_x:
+			want.x = 0.0
+		if wall_y:
+			want.y = 0.0
+		var along := want.length()
+		if along > full * 0.25:
+			want *= lerpf(along, full, WALL_SLIDE) / along
+	var v2 := vel.length_squared()
+	var w2 := want.length_squared()
+	if w2 > 0.0 and v2 < top * top * 0.04 and w2 * START_KICK * START_KICK > v2:
+		vel = want * START_KICK             # from rest: the very first frame already moves
+		v2 = vel.length_squared()
+	var rate := ACCEL if w2 > v2 else DECEL
 	if want.dot(vel) < 0.0:
-		rate *= 1.5
+		rate *= TURN_BOOST
 	vel = vel.move_toward(want, rate * dt)
-	position += vel * dt
+	# Enemy bodies: wading into one slows the hero, overlapping ones push him out gently.
+	var wade := 1.0
+	var shove := Vector2.ZERO
+	if not (acting() and act.get("kind", &"") == &"dash"):
+		for e: Enemy in world.enemies:
+			if e.dead or not e.targetable:
+				continue
+			var off := position - e.position
+			var lim := radius + e.radius
+			var d2 := off.length_squared()
+			if d2 >= lim * lim:
+				continue
+			var d := sqrt(d2)
+			var n := off / d if d > 0.5 else Vector2(-float(facing), 0.0)
+			var depth := 1.0 - d / lim              # 0 at the rim, 1 at the centre
+			shove += n * depth
+			if vel.dot(n) < 0.0:
+				wade = minf(wade, lerpf(1.0, BODY_SLOW, minf(depth * 3.0, 1.0)))
+	position += vel * (dt * wade)
+	if shove != Vector2.ZERO:
+		position += shove.limit_length(1.0) * (BODY_PUSH * dt)
+	# Stopped by the border: drop the speed into it, or the next push away from it would lag.
+	if position.x < lo.x or position.x > hi.x:
+		position.x = clampf(position.x, lo.x, hi.x)
+		vel.x = 0.0
+	if position.y < lo.y or position.y > hi.y:
+		position.y = clampf(position.y, lo.y, hi.y)
+		vel.y = 0.0
 	var sp := vel.length()
 	if sp > 8.0:
-		run_phase += sp * dt * RUN_PHASE_PER_PX
-		if not acting():
-			face_dir(vel)
+		# An attack keeps the figure turned to its target: running the other way is a backpedal.
+		var back: bool = acting() and vel.x * float(facing) < -0.35 * sp
+		run_phase += sp * dt * RUN_PHASE_PER_PX * (-1.0 if back else 1.0)
+		if not acting() and absf(vel.x) > sp * 0.3:
+			face_dir(vel)                   # (a near-vertical run keeps the facing: no left/right flicker)
 
 
 func _tick_pose(dt: float) -> void:
@@ -389,17 +463,22 @@ func _overlay_legs(dt: float) -> void:
 func _try_start() -> void:
 	var free := not acting()
 	var f := act_frac()
-	var can_cancel := free or f >= float(act.get("cancel", 0.7))
-	var dash_ok := can_cancel
-	if not dash_ok and act.get("dash_cancel", act.get("kind", &"") == &"basic"):
+	var auto: bool = not free and act.get("kind", &"") == &"basic"
+	var chain_ok: bool = free or f >= float(act.get("cancel", 0.7))
+	# DASH, the reflex. It cuts an auto-attack at ANY moment (the player never chose that swing); it
+	# cuts a skill from its cancel point, or before its first strike when the skill allows that.
+	var dash_ok: bool = chain_ok or auto
+	if not dash_ok and act.get("dash_cancel", false):
 		dash_ok = f < float(act.get("strike_t", 0.0))
-	if dash_ok and cd_dash.ready() and Pad.take(&"dash", 0.6):
+	if dash_ok and cd_dash.ready() and Pad.take(&"dash", Cfg.DASH_BUFFER, Cfg.HOLD_BUFFER):
 		start_action(_dash_action())
 		return
-	if not can_cancel:
-		return
-	if job.skill_label != "" and Pad.peek(&"skill") and cd_skill.ready():
-		Pad.take(&"skill")
+	# SKILLS, the player's own taps. They interrupt an auto-attack at once too — unless its hit lands
+	# within the next few frames: then the hit lands first (never felt, and never a lost hit).
+	var cast_ok: bool = chain_ok
+	if auto and not cast_ok:
+		cast_ok = f >= _strike_f or (_strike_f - f) * act_dur > Cfg.STRIKE_GRACE
+	if cast_ok and job.skill_label != "" and cd_skill.ready() and Pad.take(&"skill", Cfg.SKILL_BUFFER, Cfg.HOLD_BUFFER):
 		var a := job.skill(self)
 		if not a.is_empty():
 			cast_id += 1
@@ -408,8 +487,7 @@ func _try_start() -> void:
 			start_action(a)
 			emit1(&"skill", &"skill")
 			return
-	if not sub_skill.is_empty() and Pad.peek(&"sub") and cd_sub.ready():
-		Pad.take(&"sub")
+	if cast_ok and not sub_skill.is_empty() and cd_sub.ready() and Pad.take(&"sub", Cfg.SKILL_BUFFER, Cfg.HOLD_BUFFER):
 		var cast: Callable = sub_skill.cast
 		var a2: Dictionary = cast.call(self)
 		if not a2.is_empty():
@@ -419,27 +497,56 @@ func _try_start() -> void:
 			start_action(a2)
 			emit1(&"skill", &"sub")
 			return
-	if job.combo_len > 0 and (auto_target() != null or Pad.take(&"attack") or Pad.down(&"attack")):
-		if G.t > combo_reset_at:
-			combo_step = 0
-		var step := combo_step % job.combo_len
-		var b := job.basic(self, step)
-		if not b.is_empty():
-			combo_step = (step + 1) % job.combo_len
-			start_action(b)
+	# AUTO-ATTACK: the basic combo runs by itself while an enemy is in reach, and only then.
+	if not chain_ok or job.combo_len <= 0:
+		return
+	if G.t > combo_reset_at:
+		combo_step = 0
+	var step := combo_step % job.combo_len
+	var reach := engage_reach()
+	if Pad.steering() and step < _lunge_memo.size():
+		reach = maxf(reach - _lunge_memo[step], reach * 0.4)    # no lunge while the thumb steers: come closer first
+	# (the old attack key still swings by hand, also at the air: desktop / dev only)
+	if auto_target(reach) == null and not (Pad.take(&"attack") or Pad.down(&"attack")):
+		return
+	var b := job.basic(self, step)
+	if not b.is_empty():
+		combo_step = (step + 1) % job.combo_len
+		start_action(b)
+		if step < _lunge_memo.size() and b.has("lunge"):
+			var l: Dictionary = b.lunge
+			_lunge_memo[step] = maxf(0.0, float(l.get("dist", 0.0)))
 
 
-## AUTO-ATTACK: the nearest live enemy within the job's engage range (null = nothing to hit).
-func auto_target() -> Enemy:
+## How close (edge distance, px) an enemy must be for the auto-attack to start.
+func engage_reach() -> float:
+	return job.engage_range * maxf(1.0, area())
+
+
+## AUTO-ATTACK target: the nearest live enemy whose edge is within `reach` px (default: the job's
+## engage range × area), or null. Spawning and untargetable enemies never count. The choice is
+## STICKY: the enemy already being attacked stays the target until another one is closer by more
+## than Cfg.TARGET_STICKY px, so two enemies at the same distance never make the hero flip-flop.
+func auto_target(reach: float = -1.0) -> Enemy:
+	if reach < 0.0:
+		reach = engage_reach()
+	if not is_instance_valid(auto_tgt) or auto_tgt.dead:
+		auto_tgt = null
 	var best: Enemy = null
-	var best_d := job.engage_range * maxf(1.0, area())
+	var best_d := reach
+	var held_d := INF
 	for e: Enemy in world.enemies:
 		if e.dead or not e.targetable or e.state == &"spawn":
 			continue
 		var d := position.distance_to(e.position) - e.radius
+		if e == auto_tgt:
+			held_d = d
 		if d < best_d:
 			best_d = d
 			best = e
+	if best != null and auto_tgt != null and best != auto_tgt and held_d <= reach and held_d - best_d < Cfg.TARGET_STICKY:
+		best = auto_tgt
+	auto_tgt = best
 	return best
 
 
@@ -455,7 +562,12 @@ func start_action(a: Dictionary) -> void:
 	_lunge_prev = 0.0
 	var d := float(a.get("dur", 0.3))
 	act_dur = maxf(0.05, d / stats.get_stat(&"aspd")) if a.get("aspd", false) else d
+	var evs: Array = a.get("events", [])
+	_strike_f = float(a.get("strike_t", float(evs[0].t) if not evs.is_empty() else 0.0))
 	_choose_aim(a)
+	# A basic keeps re-aiming at its target until the strike, so a swing started on the move still
+	# lands on the enemy it was meant for ("aim_track": false turns that off for one action).
+	_track = aim_target != null and a.get("kind", &"") == &"basic" and bool(a.get("aim_track", true))
 	if a.has("on_start"):
 		a.on_start.call(self)
 
@@ -481,6 +593,10 @@ func _tick_action(dt: float) -> void:
 	var serial := _act_serial
 	act_t += dt
 	var f := minf(act_t / act_dur, 1.0)
+	if _track:
+		_track_aim()
+		if f >= _strike_f:
+			_track = false
 	if a.has("lunge"):
 		var l: Dictionary = a.lunge
 		var from := float(l.get("from", 0.0))
@@ -488,7 +604,7 @@ func _tick_action(dt: float) -> void:
 		var u := Mx.ease(Mx.E.OUT_CUBIC, clampf((f - from) / maxf(to - from, 0.001), 0.0, 1.0))
 		var step := (u - _lunge_prev) * float(l.get("dist", 0.0))
 		_lunge_prev = u
-		if a.get("kind", &"") == &"basic" and Pad.stick.length() > 0.25:
+		if a.get("kind", &"") == &"basic" and Pad.steering():
 			step = 0.0                  # an auto-attack never drags the hero against the thumb
 		if step > 0.0:
 			var stop := float(l.get("stop", 38.0))
@@ -511,29 +627,49 @@ func _tick_action(dt: float) -> void:
 		_end_action(false)
 
 
+## Pre-strike aim of a basic: follow the target; if it died before the swing landed, turn the swing
+## onto the next enemy in reach instead of cutting the air.
+func _track_aim() -> void:
+	var t := aim_target
+	if not is_instance_valid(t) or t.dead or not t.targetable:
+		t = auto_target()
+		aim_target = t
+		if t == null:
+			_track = false
+			return
+	var v := t.position - position
+	if v.length_squared() > 16.0:
+		aim = v.normalized()
+		face_dir(aim)
+
+
+## Where an action points. ONE THUMB: the stick is busy moving the hero (and is zero at the moment a
+## button is tapped), so aiming never depends on it being held.
+##   "auto"   the enemy the auto-attack is locked on if it is within the action's aim range, else the
+##            nearest enemy in that range; nobody in range → like "stick"
+##   "stick"  the stick if it is held, else where it was pushed within the last Cfg.DASH_DIR_MEMORY
+##            seconds, else toward the nearest enemy anywhere on the court, else the old aim / facing
+##   "keep"   untouched
 func _choose_aim(a: Dictionary) -> void:
 	var mode: String = a.get("aim", "auto")
 	if mode == "keep":
 		return
-	var stick := Pad.stick
-	var has_stick := stick.length() > 0.5
 	aim_target = null
 	if mode == "auto":
 		var rng := float(a.get("aim_range", job.aim_range))
+		if a.get("kind", &"") == &"basic":
+			rng = maxf(rng, engage_reach())
 		var best: Enemy = null
 		var best_score := INF
 		for e: Enemy in world.enemies:
 			if e.dead or not e.targetable:
 				continue
-			var v := e.position - position
-			var dist := v.length() - e.radius
+			var dist := position.distance_to(e.position) - e.radius
 			if dist > rng:
 				continue
-			if has_stick and absf(stick.angle_to(v)) > deg_to_rad(65.0) and dist > 40.0:
-				continue
 			var score := dist
-			if v.x * facing > 0.0:
-				score -= 30.0
+			if e == auto_tgt:
+				score -= 2.0 * Cfg.TARGET_STICKY    # skills go where the basic attacks already go
 			if score < best_score:
 				best_score = score
 				best = e
@@ -543,12 +679,20 @@ func _choose_aim(a: Dictionary) -> void:
 			aim = v2.normalized() if v2.length() > 4.0 else Vector2(facing, 0)
 			face_dir(aim)
 			return
-	if has_stick:
+	var stick := Pad.stick
+	var pushed := Pad.recent_dir()
+	if stick.length() > 0.5:
 		aim = stick.normalized()
-	elif vel.length() > 40.0:
-		aim = vel.normalized()
+	elif pushed != Vector2.ZERO:
+		aim = pushed
 	else:
-		aim = Vector2(facing, 0)
+		var near := world.nearest_enemy(position)
+		if near != null and near.position.distance_squared_to(position) > 16.0:
+			aim = (near.position - position).normalized()
+		elif vel.length() > 40.0:
+			aim = vel.normalized()
+		elif aim.x * float(facing) <= 0.0:
+			aim = Vector2(facing, 0)        # (else: keep the last aim, it already agrees with the facing)
 	face_dir(aim)
 
 
@@ -580,8 +724,12 @@ func _dash_action() -> Dictionary:
 
 
 func _dash_start(_p: Player) -> void:
+	# One thumb: the tap that dashes is the thumb LEAVING the stick. So: the stick if it is held,
+	# else where it was pushed a moment ago, else the way out of trouble.
 	var stick := Pad.stick
-	_dash_dir = stick.normalized() if stick.length() > 0.3 else Vector2(facing, 0)
+	_dash_dir = stick.normalized() if stick.length() > 0.3 else Pad.recent_dir()
+	if _dash_dir == Vector2.ZERO:
+		_dash_dir = _escape_dir()
 	_dash_from = position
 	face_dir(_dash_dir)
 	vel = Vector2.ZERO
@@ -607,6 +755,87 @@ func _dash_update(_p: Player, f: float, dt: float) -> void:
 func _dash_end(_p: Player, _interrupted: bool) -> void:
 	vel = _dash_dir * stats.get_stat(&"move") * 0.6
 	emit2(&"dash", _dash_from, position)
+
+
+## A dash tapped while standing (nothing held, nothing remembered) means "get me OUT": the shortest
+## way out of the warning the hero stands in (the most urgent one), else THROUGH a shockwave that is
+## about to arrive, else straight away from an enemy on top of him, else the way he faces. Never
+## into the border when another way is open.
+func _escape_dir() -> Vector2:
+	var out := Vector2.ZERO
+	var soonest := INF
+	for t: Telegraph in world.telegraphs:
+		if t.fired or t.cancelled:
+			continue
+		var left := t.dur - t.t
+		if left < soonest and t.contains(position, radius * 2.0 + 16.0):
+			soonest = left
+			out = _way_out(t)
+	if out == Vector2.ZERO:
+		for ring: Dictionary in world.rings:
+			if bool(ring.done):
+				continue
+			var c: Vector2 = ring.pos
+			var dist := position.distance_to(c)
+			var gap := dist - float(ring.r)
+			if gap > 0.0 and gap < float(ring.speed) * 0.35 and dist > 1.0:
+				return (c - position) / dist      # the i-frames carry him across the edge of the wave
+	if out == Vector2.ZERO:
+		var e := world.nearest_enemy(position, 150.0)
+		if e != null and e.position.distance_squared_to(position) > 1.0:
+			out = (position - e.position).normalized()
+	if out == Vector2.ZERO:
+		return Vector2(facing, 0)
+	return _open_dir(out)
+
+
+## Shortest way out of a warning shape for a body standing in it.
+func _way_out(t: Telegraph) -> Vector2:
+	var v := position - t.pos
+	var d := v.length()
+	match t.shape:
+		Telegraph.Shape.SECTOR:
+			if d < 6.0:
+				return -t.dir                      # at the apex: step behind the swing
+			var ang := t.dir.angle_to(v)
+			var side := t.half - absf(ang)
+			if t.half < PI * 0.5 - 0.05 and side >= 0.0 and d * sin(side) < t.r - d:
+				var sgn := 1.0 if ang >= 0.0 else -1.0
+				return t.dir.rotated(sgn * (t.half + PI * 0.5))    # across the nearer edge of the fan
+			return v / d
+		Telegraph.Shape.STRIP:
+			var along := v.dot(t.dir)
+			var lat := t.dir.cross(v)
+			if t.length - along < t.width * 0.5 - absf(lat):
+				return t.dir                       # the far end is the nearest edge
+			var nrm := t.dir.orthogonal()
+			if absf(lat) > 1.0:
+				return nrm * (-1.0 if lat > 0.0 else 1.0)
+			return nrm if (position + nrm * 100.0).length_squared() < (position - nrm * 100.0).length_squared() else -nrm
+	if d > 3.0:
+		return v / d
+	if t.owner != null and is_instance_valid(t.owner) and t.owner.position.distance_squared_to(position) > 9.0:
+		return (position - t.owner.position).normalized()
+	return Vector2(-facing, 0)
+
+
+## `d`, or a neighbouring direction when `d` would spend most of the dash against the border.
+func _open_dir(d: Vector2) -> Vector2:
+	var best := d
+	var best_run := _dash_run(d)
+	if best_run >= DASH_DIST * 0.6:
+		return d
+	for k: float in [0.5, -0.5, 1.0, -1.0]:
+		var c := d.rotated(k * PI * 0.5)
+		var run := _dash_run(c)
+		if run > best_run + 20.0:
+			best_run = run
+			best = c
+	return best
+
+
+func _dash_run(d: Vector2) -> float:
+	return Mx.clamp_to_rect(position + d * DASH_DIST, Cfg.ARENA, Cfg.ARENA_PAD).distance_to(position)
 
 
 # --- damage intake --------------------------------------------------------------------------------------
