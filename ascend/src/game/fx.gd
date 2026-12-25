@@ -839,8 +839,9 @@ func scorch(_pos: Vector2, _r: float = 50.0, _life: float = 4.0) -> void:
 # --- text ----------------------------------------------------------------------------------------------
 
 ## Damage number: bold, pops in with an overshoot, drifts up and snaps shut. Crits are bigger and
-## Pal.CRIT. Hits that land on the same spot within a moment add up into one number, and a frame
-## never gives birth to more than a handful — never a wall of numbers.
+## Pal.CRIT. Hits that land on the same spot within a moment add up into one number, numbers born
+## next to young ones fan out sideways, and a frame never gives birth to more than a handful —
+## never a wall of numbers.
 func number(pos: Vector2, amount: float, crit: bool = false, col: Color = Pal.DARK, size: int = 24) -> void:
 	var amt := maxf(1.0, amount)
 	# 1) add up with a young number on the same spot
@@ -866,6 +867,14 @@ func number(pos: Vector2, amount: float, crit: bool = false, col: Color = Pal.DA
 		_num_count += 1
 		if _num_count > NUM_PER_FRAME:
 			return
+	# 3) numbers born on top of young ones fan out to the sides instead of piling into one column
+	var crowd := 0
+	for o in _texts:
+		if o.num and o.t < 0.3 and o.at.distance_squared_to(pos) < 3600.0:
+			crowd += 1
+	var lane := 0.0
+	if crowd > 0:
+		lane = minf(floorf(float(crowd + 1) * 0.5) * 30.0, 90.0) * (1.0 if crowd % 2 == 1 else -1.0)
 	var t := _text_new()
 	t.num = true
 	t.amount = amt
@@ -877,9 +886,9 @@ func number(pos: Vector2, amount: float, crit: bool = false, col: Color = Pal.DA
 	t.life = 0.62 if crit else 0.46
 	var jx := G.rng_fx.randf_range(-10.0, 10.0)
 	t.at = pos
-	t.pos = pos + Vector2(jx, -16.0 if crit else 0.0)
-	t.vel = Vector2(jx * 2.2, -150.0 if crit else -120.0)
-	t.tilt = (-0.1 if jx < 0.0 else 0.1) if crit else 0.0
+	t.pos = pos + Vector2(jx + lane, -16.0 if crit else 0.0)
+	t.vel = Vector2(jx * 2.2 + lane * 0.9, -150.0 if crit else -120.0)
+	t.tilt = (-0.1 if jx + lane < 0.0 else 0.1) if crit else 0.0
 
 
 ## Bigger damage reads bigger: growth shows in the numbers themselves.

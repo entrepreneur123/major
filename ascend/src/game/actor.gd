@@ -73,8 +73,8 @@ var _sq_seen: Vector2 = Vector2.ONE
 var _reel: float = 0.0            # lean of the struck body in radians (the node's skew: feet stay put)
 var _reel_vel: float = 0.0
 var _launched: bool = false
-var _kb_throw: float = 0.0           # > 0: a throw of this many px was ordered and has not left yet
-var _kb_skid: bool = false           # a long slide is running: dust where it ends
+var _kb_throw: float = 0.0        # > 0: a throw of this many px was ordered and has not left yet
+var _kb_skid: bool = false        # a long slide is running: dust where it ends
 var overkill: float = 0.0         # set by the killing blow: how far past zero it went, in max-HP units (0..2)
 
 static var _flat_cache: Dictionary = {}
