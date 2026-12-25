@@ -689,7 +689,7 @@ static func _build() -> Array:
 		# 12 — boss slot: the great caster at the back, two gels as bodyguards, a wide arc of blobs.
 		#      The rams only come from the sides once the floor has thinned.
 		S("대주술사 — 원이 쉬지 않는다, 호위를 뚫고 끊어라", [
-			W(STAND, champ(SHAMAN, 0, -305, &"split", "대주술사", {"hp_mul": 1.8}) + pair(SPLITTER, 125, -210) + arc(SLIME, 7, 0, -310, 270, 20, 160) + pair(GRUNT, 240, -388), {"left": 4, "time": 24.0}),
+			W(STAND, champ(SHAMAN, 0, -305, &"split", "대주술사", {"hp_mul": 1.45}) + pair(SPLITTER, 125, -210) + arc(SLIME, 7, 0, -310, 270, 20, 160) + pair(GRUNT, 240, -388), {"left": 4, "time": 24.0}),
 			W(TOP, row(SHIELD, 2, -330, 240), {"time": 0.6}),
 			W(SIDES, pair(CHARGER, 232, -40) + pair(SLINGER, 238, 140)),
 		], {"boss": true}),
