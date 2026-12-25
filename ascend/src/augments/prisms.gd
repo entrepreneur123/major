@@ -29,7 +29,7 @@ class_name Prisms
 ##   파동 (area)       wider 검기, shockwaves and 파열; from 범위 ×1.25 / ×1.55 검기 throws 2 / 3 waves
 ##   신속 (aspd)       검기, 필살, 쌍격 and 충전 come round faster; 칼날 궤도 spins faster
 ##   예리 (crit)       more 균열 and 파열; 필살 doubles a harder crit
-##   비전 / 연쇄        과부하, 뇌정 and 충전 turn skills into the main weapon
+##   비전 / 순환        과부하, 뇌정 and 충전 turn skills into the main weapon
 ##   질풍              more 섬광 질주
 ## Shockwaves and 파열 are explosions (Hit.explosion): a pirate's 화약 ignites on them.
 ##

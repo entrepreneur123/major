@@ -63,7 +63,7 @@ const STAT_CARDS: Array[Dictionary] = [
 		"mods": [[&"kill_heal", 0.010, 0.015, 0.022]], "lines": ["처치할 때마다 체력 {0}% 회복"]},
 	{"id": &"move", "name": "질풍", "group": "유", "build": "기동", "weight": 7.0, "glyph": "풍",
 		"mods": [[&"move", 0.12, 0.17, 0.24], [&"dash_cdr", 0.12, 0.17, 0.24]], "lines": ["이동 속도 +{0}%", "대시 쿨타임 -{1}%"]},
-	{"id": &"chain", "name": "연쇄", "group": "유", "build": "스킬", "weight": 8.0, "glyph": "연",
+	{"id": &"chain", "name": "순환", "group": "유", "build": "스킬", "weight": 8.0, "glyph": "순",
 		"mods": [[&"kill_cdr", 0.6, 0.9, 1.3]], "lines": ["처치할 때마다 스킬 쿨타임 -{0}초"]},
 ]
 

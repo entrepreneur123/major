@@ -45,7 +45,7 @@ const LABEL := {
 const GLYPH := {
 	&"max_hp": "체", &"atk": "공", &"aspd": "속", &"move": "이", &"def": "방", &"crit": "치", &"crit_dmg": "폭",
 	&"lifesteal": "흡", &"haste": "가", &"area": "범", &"regen": "생", &"dash_cdr": "대", &"skill_dmg": "술", &"proc_dmg": "여",
-	&"big_dmg": "강", &"kill_heal": "흡", &"kill_cdr": "연",
+	&"big_dmg": "강", &"kill_heal": "흡", &"kill_cdr": "순",
 }
 
 var base: Dictionary = DEFAULT_BASE.duplicate()

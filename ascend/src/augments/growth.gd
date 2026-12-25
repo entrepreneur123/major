@@ -405,7 +405,7 @@ static func _fx_drain(p: Player, e: Enemy, lv: int) -> void:
 	G.fx.ring(p.position, 30.0, 12.0, 0.18, Pal.HEAL, 3.0, 0.5)
 
 
-## 연쇄: a takedown feeds the skill (ready = that brought it back).
+## 순환: a takedown feeds the skill (ready = that brought it back).
 static func _fx_chain(p: Player, e: Enemy, lv: int, ready: bool) -> void:
 	var col := _job_col(p)
 	G.fx.line(e.chest(), p.chest(), col, 2.0 + lv, 0.12)
