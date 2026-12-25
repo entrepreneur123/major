@@ -48,7 +48,7 @@ const ENEMY_B := Color("2e3036")        # second tone of the legacy solid-body e
 const ENEMY_EYE := LIGHT                # eyes ON a solid ink body (legacy shapes, solid heads); Kit eyes on a hollow body are DARK
 
 const COURT := DARK                     # the court's outline
-const COURT_MID := Color("c4c7cd")      # the court's midline: lighter and thinner than the outline
+const COURT_MID := Color("b0b3bb")      # the court's midline (lighter and thinner than the outline); the spot a body will sprout from
 const TRACK := Color("e4e6ea")          # empty part of a bar; the flat mark under an airborne body
 
 
