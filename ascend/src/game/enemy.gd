@@ -38,8 +38,11 @@ extends Actor
 const SPAWN_TIME := 0.6
 const FLINCH_TIME := 0.25
 const POP_TIME := 0.34               # a formation member's pop-in (the tail of the SPAWN_TIME animation)
-const DROP_H := 420.0                # a DROP arrival starts this high above its post ...
-const DROP_V := 520.0                # ... already falling this fast (lands after ≈ 0.42 s)
+const DROP_WARN := 0.16              # a DROP arrival: its shadow shows on the post this long before the body ...
+const DROP_FALL := 0.26              # ... streaks down in this long (together = Formations.DROP_TIME)
+const DROP_ABOVE := 190.0            # it starts this far above the court's top line: above the top of the screen
+const HEAD_ROOM_MAX := 232.0         # head room: knockback never carries a body's head over the court's top line
+const HEAD_ROOM_PAD := 6.0           # (the tallest bodies are treated as this tall, see head_line())
 const MARCH_MUL := 1.4               # a WALK arrival marches this much faster than its normal walk
 const MARCH_MIN := 150.0             # ... and never slower than this (px/s, before MARCH_MUL)
 const RELEASE_GRACE := 0.35          # no attack token for this long after it leaves its post
@@ -103,6 +106,8 @@ var _post_face: int = 0              # != 0: fixed facing while it holds the pos
 var _leash_t0: float = 0.0
 var _march_from: Vector2 = Vector2.ZERO
 var _march_phase: float = 0.0
+var _drop_h: float = 0.0             # DROP arrival: the height it falls from, and the seconds since it began
+var _drop_t: float = 0.0
 var _arrived: bool = false           # the spawn delay is over and the arrival has begun
 
 var _stacks: Dictionary = {}         # id -> {"n": int, "until": float, "max": int}
@@ -146,12 +151,15 @@ func on_death(_h: Hit) -> void:
 
 
 ## Animate the walk to the formation post (arrival &"walk"): called every tick it marches, with
-## the px it moved this tick. The base moves the body; this only poses it. Default: a marching hop,
-## which reads on every body shape. Rigged kinds override it with their run cycle.
+## the px it moved this tick. The base moves the body; this only poses it. Default: a marching hop
+## that squashes on every footfall and stretches at the top, which reads on every body shape.
+## Rigged kinds override it with their run cycle.
 func on_march(_dt: float, px: float) -> void:
 	_march_phase += px * 0.05
-	z = absf(sin(_march_phase)) * 12.0
+	var k := absf(sin(_march_phase))
+	z = k * 12.0
 	vz = 0.0
+	squash = Vector2(1.1 - 0.17 * k, 0.9 + 0.21 * k)
 
 
 # --- helpers for subclasses ---------------------------------------------------------------------------
@@ -436,6 +444,11 @@ func march_speed() -> float:
 	return maxf(speed, MARCH_MIN) * MARCH_MUL * speed_mul()
 
 
+## The highest its feet may stand for its whole body to be inside the court's top line.
+func head_line() -> float:
+	return Cfg.ARENA.position.y + minf(body_h * draw_scale, HEAD_ROOM_MAX) + HEAD_ROOM_PAD
+
+
 ## Damage the player directly (use telegraphs instead whenever possible).
 func hurt_player(amount: float, knock: float = 36.0, heavy: bool = false) -> bool:
 	return world.hurt_player(amount, position, knock, heavy)
@@ -565,7 +578,9 @@ func tick(dt: float) -> void:
 	if dying_t >= 0.0:
 		dying_t += dt
 		squash = Vector2(1.0 + dying_t * 1.2, 1.0 + dying_t * 1.2)
+		var from_y := position.y
 		tick_body_light(dt)
+		_keep_head_in(from_y)
 		queue_redraw()
 		return
 	st += dt
@@ -591,17 +606,21 @@ func tick(dt: float) -> void:
 	elif stun_t > 0.0:
 		pass
 	else:
+		var y0 := position.y
 		think(dt)
+		_stay_under_top(y0)
 	off_screen_t = 0.0 if world.on_screen(position, 20.0) else off_screen_t + dt
 	var outside := posted and arrival == &"walk" and not targetable
 	var keep := position
 	tick_body(dt)
 	if outside:
 		position = keep              # still walking in from outside the court: not clamped to it yet
-	elif posted and arrival == &"" and state != &"spawn" and absf(squash.y - 1.0) < 0.07:
-		# standing at the post: breathe, each on its own beat (eased in, so a pop settles into it)
-		var b := sin(G.t * (2.3 + float(seed_id % 7) * 0.12) + float(seed_id % 628) * 0.01) * 0.05
-		squash = squash.lerp(Vector2(1.0 - b, 1.0 + b), 0.25)
+	else:
+		_keep_head_in(keep.y)
+		if posted and arrival == &"" and state != &"spawn" and absf(squash.y - 1.0) < 0.07:
+			# standing at the post: breathe, each on its own beat (eased in, so a pop settles into it)
+			var b := sin(G.t * (2.3 + float(seed_id % 7) * 0.12) + float(seed_id % 628) * 0.01) * 0.05
+			squash = squash.lerp(Vector2(1.0 - b, 1.0 + b), 0.25)
 	if use_rig:
 		Rig.solve(pose, j, rig_scale)
 	queue_redraw()
@@ -616,8 +635,10 @@ func _arrive_begin() -> void:
 	match arrival:
 		&"drop":
 			position = post
-			z = DROP_H
-			vz = -DROP_V
+			_drop_h = post.y - Cfg.ARENA.position.y + DROP_ABOVE
+			_drop_t = 0.0
+			z = _drop_h
+			vz = 0.0
 			targetable = false
 			set_state(&"idle")
 			face_player()
@@ -634,8 +655,15 @@ func _arrive_begin() -> void:
 ## leave (see the header). think() does not run here.
 func _tick_post(dt: float) -> void:
 	if arrival == &"drop":
-		if z > 0.0:
-			return                   # still in the air (Actor.tick_body moves it)
+		# its shadow stands on the post first; then the body streaks down from above the screen
+		_drop_t += dt
+		var u := clampf((_drop_t - DROP_WARN) / DROP_FALL, 0.0, 1.0)
+		if u < 1.0:
+			z = maxf(_drop_h * (1.0 - lerpf(u, u * u, 0.6)), 1.0)
+			vz = 0.0
+			if u > 0.0:
+				squash = Vector2(0.8, 1.28)
+			return
 		_land()
 	elif arrival == &"walk":
 		_march(dt)
@@ -677,14 +705,30 @@ func _march(dt: float) -> void:
 		if absf(v.x) > 6.0:
 			facing = 1 if v.x > 0.0 else -1
 	on_march(dt, px)
-	if not targetable and Cfg.ARENA.grow(-Cfg.ARENA_PAD).has_point(position):
-		targetable = true            # it has stepped into the court: now it can be fought
+	if not targetable and Cfg.ARENA.grow(-Cfg.ARENA_PAD).has_point(position) and position.y >= minf(head_line(), post.y) - 0.5:
+		targetable = true            # its whole body has stepped into the court: now it can be fought
 		_post_hp = hp
 	if d <= 1.0:
 		arrival = &""
 		z = 0.0
 		vz = 0.0
 		pop_squash(1.14, 0.88)
+
+
+## Knockback never carries a body up out of the top of the court: its feet stop where its head would
+## cross the top line. (A body that walked higher by itself is only kept from being pushed further.)
+func _keep_head_in(y_before: float) -> void:
+	if position.y < y_before:
+		position.y = maxf(position.y, minf(y_before, head_line()))
+
+
+## ... nor does it walk up there by itself — unless the hero stands that high too, so that no spot
+## of the court is ever out of an enemy's reach.
+func _stay_under_top(y_before: float) -> void:
+	if position.y < y_before:
+		var line := head_line()
+		if position.y < line and world.player.position.y > line:
+			position.y = minf(y_before, line)
 
 
 func tick_body_light(dt: float) -> void:
