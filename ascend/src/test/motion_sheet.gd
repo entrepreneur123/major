@@ -474,7 +474,7 @@ func _bench() -> void:
 	vp.add_child(view)
 	for i in 3:
 		await RenderingServer.frame_post_draw
-	print("MS bench figures=%d  follow+solve=%.1f us  draw=%.1f us  (19 plain strokes=%.1f us)  curve quads/figure=%.1f ink, x2 with the edge" % [
+	print("MS bench figures=%d  follow+solve=%.1f us  draw=%.1f us  (19 plain strokes=%.1f us)  curve quads/figure=%.1f ink, x2 with the halo pass" % [
 		reps * n, solve_us, _bench_us[0], _bench_us[1], _bench_us[2]])
 	vp.queue_free()
 	await _frame()
