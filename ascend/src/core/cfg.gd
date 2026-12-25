@@ -1,0 +1,73 @@
+class_name Cfg
+## Global constants and the augment schedule. Pure data: no state lives here.
+
+const VIEW_W := 1280.0
+const VIEW_H := 720.0
+
+## The arena is a fixed rectangle on the ground plane, centred on the origin.
+## Every stage uses the same format; enemies enter from all four sides.
+const ARENA := Rect2(-880.0, -470.0, 1760.0, 940.0)
+const ARENA_PAD := 26.0          # actors are kept this far inside the border
+
+const CARDS_PER_ROUND := 5
+const REROLLS_PER_RUN := 1
+
+const GRAVITY := 1900.0          # px/s^2 for launched bodies (z axis)
+const PLAYER_RADIUS := 14.0
+const MERCY_TIME := 0.6          # i-frames after the player is hit
+const COMBO_TIMEOUT := 2.6
+const INPUT_BUFFER := 0.22
+const DASH_CD := 2.5
+const DASH_CD_FLOOR := 1.25
+
+enum Round { NONE, JOB, SUBJOB, STAT, PRISM, AWAKEN }
+
+const ROUND_LABEL := {
+	Round.JOB: "직업 선택",
+	Round.SUBJOB: "부 직업",
+	Round.STAT: "능력치 강화",
+	Round.PRISM: "프리즘",
+	Round.AWAKEN: "최종 각성",
+}
+const ROUND_SUB := {
+	Round.JOB: "맨몸은 여기까지. 무엇이 될지 골라라.",
+	Round.SUBJOB: "본업은 그대로. 다른 직업의 유산 하나를 잇는다.",
+	Round.STAT: "하나만 올린다.",
+	Round.PRISM: "규칙을 바꾸는 한 장.",
+	Round.AWAKEN: "한계를 넘는다.",
+}
+const ROUND_GLYPH := {
+	Round.JOB: "직", Round.SUBJOB: "부", Round.STAT: "능", Round.PRISM: "프", Round.AWAKEN: "각",
+}
+
+
+## Augment rounds happen at the START of stages 1, 4, 7, 10, 13, 16, ...
+## 1 = main job, 4 = sub job, 7 = stat, 10 = prism, 13 = awakening, 16+ = stat forever.
+static func round_for(stage: int) -> int:
+	if stage < 1 or (stage - 1) % 3 != 0:
+		return Round.NONE
+	match stage:
+		1: return Round.JOB
+		4: return Round.SUBJOB
+		7: return Round.STAT
+		10: return Round.PRISM
+		13: return Round.AWAKEN
+	return Round.STAT
+
+
+static func next_round_stage(stage: int) -> int:
+	var s := stage + 1
+	while round_for(s) == Round.NONE:
+		s += 1
+	return s
+
+
+static func is_boss_stage(stage: int) -> bool:
+	return stage % 3 == 0
+
+
+## Index of a stat round (stage 7 = 0, 16 = 1, 19 = 2, ...), used for rarity odds.
+static func stat_round_index(stage: int) -> int:
+	if stage <= 7:
+		return 0
+	return 1 + maxi(0, (stage - 16) / 3)
