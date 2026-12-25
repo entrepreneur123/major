@@ -12,11 +12,13 @@ extends RefCounted
 ## Past the last designed stage (18) the table loops from stage 7 on with more elites, and
 ## EnemyDB's HP / damage curves steepen: that is where a run is meant to end.
 ##
-## The player is never locked out between stages: the next formation pops in ≈ 1 s after the last
-## kill and holds its posts for a beat (Formations.BEAT) while the banner shows. The one thing the
-## Director does to the hero is the REGROUP: a hero who ended the stage up in the formation's half
-## sprints back to his mark as the next formation appears, so every stage opens as the picture it
-## was designed as (formation above, hero below) and nothing ever pops in on top of him.
+## Between stages: the next formation pops in ≈ 1 s after the last kill and holds its posts for a
+## beat (Formations.BEAT) while the banner shows. The one thing the Director does to the hero is the
+## LEAP HOME: a hero who ended the stage up in the formation's half flips back to his mark during
+## the clear beat (crouch → tucked back-flip → three-point landing, ≤ 0.5 s, invulnerable), so the
+## kill gets its moment, he lands, and THEN the next formation (or the augment cards) appears: every
+## stage opens as the picture it was designed as (formation above, hero below) and nothing ever
+## pops in on top of him. A hero already in his own half is never touched. `--noregroup` turns it off.
 ##
 ## UI contract (all optional — without a UI, or in bot mode, picks are automatic):
 ##   G.ui.open_augment(info: Dictionary, on_pick: Callable)   info: stage, round, title, sub, cards,
@@ -47,9 +49,26 @@ const CLEAR_TIME := 0.9              # last kill → the next stage begins (worl
 const BOSS_CLEAR_TIME := 1.5
 const WAVE_MIN_GAP := 1.2            # never two waves closer together than this (unless the table chains them)
 const MIDLINE_Y := -10.0             # "the hero crossed the midline"
-const REGROUP_Y := 70.0              # a hero above this line when a formation appears sprints back to his mark
+const WARMUP_END := 0.95             # last warm-up blob down → the job cards (world seconds)
+const HOME_BEFORE := 0.55            # the hero leaps home this long before a clear beat ends
+const REGROUP_Y := 70.0              # a hero above this line leaps back to his mark
 const REGROUP_X := 200.0             # ... keeping his column, within ± this
-const REGROUP_MAX := 0.5             # seconds, hard cap
+const LEAP_CROUCH := 0.07            # the leap home: anticipation ...
+const LEAP_LAND := 0.07              # ... and the landing crouch he holds (seconds)
+const LEAP_FLY_MIN := 0.2            # flight time of a short hop ...
+const LEAP_FLY_MAX := 0.34           # ... and of a leap across the whole court
+const LEAP_SPEED := 1500.0           # px/s between those
+const LEAP_FLIP_FROM := 150.0        # a leap at least this long is a back-flip, a shorter one a tucked hop
+
+static var LEAP_CROUCH_POSE: PackedFloat32Array = Rig.pose({
+	"torso": 34, "head": -12, "armF": -58, "elbowF": 26, "armB": -84, "elbowB": 18, "legF": 48, "kneeF": 92, "legB": 10, "kneeB": 76,
+})
+static var LEAP_TUCK_POSE: PackedFloat32Array = Rig.pose({
+	"torso": 26, "head": 14, "armF": 64, "elbowF": 76, "armB": 46, "elbowB": 84, "legF": 82, "kneeF": 128, "legB": 62, "kneeB": 122, "air": 1,
+})
+static var LEAP_LAND_POSE: PackedFloat32Array = Rig.pose({
+	"torso": 44, "head": -26, "armF": 58, "elbowF": 16, "armB": -96, "elbowB": 12, "legF": 64, "kneeF": 104, "legB": -34, "kneeB": 58,
+})
 
 var world: World
 var stage: int = 0
@@ -74,8 +93,9 @@ var _squad: int = 0                   # formation wave id counter (Enemy.squad)
 var _wave_at: float = 0.0
 var _phase_t: float = 0.0
 var _midline_armed: bool = false
-var _regroup_t: float = -1.0          # >= 0: the hero is sprinting back to his mark
-var _regroup_to: Vector2 = Vector2.ZERO
+var _home_at: float = -1.0            # >= 0: the phase time at which the hero leaps home
+var _leaping: bool = false            # the leap home is running
+var _warm_end_at: float = -1.0        # >= 0: the warm-up is won, the job cards open at this phase time
 var _ghost_t: float = 0.0
 var _hand: Array = []
 var _round: int = Cfg.Round.NONE
@@ -156,7 +176,9 @@ func _reset() -> void:
 	champ_ref = null
 	_real_boss = false
 	_midline_armed = false
-	_regroup_t = -1.0
+	_home_at = -1.0
+	_leaping = false
+	_warm_end_at = -1.0
 	_squad = 0
 
 
@@ -188,6 +210,7 @@ func _fast_forward(to_stage: int, _job_id: StringName) -> void:
 
 
 func _begin_stage(n: int) -> void:
+	_home_at = -1.0
 	stage = n
 	world.set_stage(n)
 	world.frenzy = false
@@ -209,12 +232,13 @@ func _begin_stage(n: int) -> void:
 func _begin_warmup() -> void:
 	phase = Phase.WARMUP
 	_phase_t = 0.0
+	_warm_end_at = -1.0
 	form = Formations.warmup()
 	waves = (form.waves as Array).size()
 	wave = 0
 	if G.ui != null:
 		G.ui.banner(&"stage", {"stage": 1, "sub": "맨몸으로 버텨라", "idea": form.idea, "waves": waves})
-	_regroup()
+	_leap_home()
 	_start_wave(0)
 
 
@@ -393,7 +417,7 @@ func _intro() -> void:
 				G.ui.banner(&"new_enemy", {"kind": k, "name": d.name, "hint": d.get("hint", "")})
 	Sfx.play(&"boss_intro" if is_boss_stage else &"stage_start")
 	world.fx.zoom_punch(0.08)
-	_regroup()
+	_leap_home()                # safety net: he walked back up after the clear-beat leap (or there was none)
 	if not _real_boss:
 		_start_wave(0)
 	world.player.emit1(&"stage_start", stage)
@@ -476,8 +500,9 @@ func tick(dt: float) -> void:
 	_phase_t += dt
 	if phase != Phase.DEAD and phase != Phase.IDLE:
 		run_time += dt
-	if _regroup_t >= 0.0:
-		_tick_regroup(dt)
+	if _home_at >= 0.0 and _phase_t >= _home_at:
+		_home_at = -1.0
+		_leap_home()
 	match phase:
 		Phase.WARMUP:
 			_tick_formation()
@@ -498,14 +523,23 @@ func tick(dt: float) -> void:
 				_begin_stage(stage + 1)
 
 
+## The warm-up is won when the last blob is down. It gets the same beat a stage clear gets (the kill
+## lands, the hero flips home) and only then do the job cards open — on a hero standing at his mark.
 func _tick_warmup() -> void:
-	var done := wave >= waves and world.enemies.is_empty()
-	if done or _phase_t >= WARMUP_MAX:
+	if _warm_end_at >= 0.0:
+		if _phase_t >= _warm_end_at:
+			_warm_end_at = -1.0
+			world.orbs.clear()
+			_open_round()
+		return
+	if (wave >= waves and _floor_empty()) or _phase_t >= WARMUP_MAX:
 		for e in world.enemies:
 			if not e.dead:
 				e.die(null)
-		world.orbs.clear()
-		_open_round()
+		_warm_end_at = _phase_t + WARMUP_END
+		_home_at = _warm_end_at - HOME_BEFORE
+		world.fx.slowmo(0.3, 0.3)
+		world.fx.zoom_punch(0.06)
 
 
 ## Put wave `i` (0-based) of the current formation on the floor: every unit gets its post, the way it
@@ -619,6 +653,7 @@ func _stage_clear() -> void:
 	champ_ref = null
 	var p := world.player
 	var was_boss := Cfg.is_boss_stage(stage)
+	_home_at = (BOSS_CLEAR_TIME if is_boss_stage else CLEAR_TIME) - HOME_BEFORE
 	if not _real_boss:
 		world.fx.slowmo(0.3, 0.35)
 		world.fx.zoom_punch(0.08)
@@ -635,40 +670,79 @@ func _stage_clear() -> void:
 	Save.note_progress(stage, run_time)
 
 
-# --- regroup ---------------------------------------------------------------------------------------------------
+# --- the leap home -----------------------------------------------------------------------------------------------
 
-## A formation is about to appear in the top half. If the hero is standing up there, he sprints back
-## to his mark (his own column, the mark's height): ≈ 0.2 s, on his own legs, with a trail.
-func _regroup() -> void:
+## A hero standing up in the formation's half flips back to his mark (his own column, the mark's
+## height). It is one authored Player action — anticipation crouch, tucked back-flip along an arc
+## with a trail, three-point landing with dust and a thump — not a slide: 0.34–0.48 s, invulnerable,
+## and the only moment the Director takes the stick. Returns true when he leaps.
+func _leap_home() -> bool:
 	var p := world.player
-	if p.dead or G.args.has("noregroup") or p.position.y >= REGROUP_Y:
-		return
-	_regroup_to = Vector2(clampf(p.position.x, -REGROUP_X, REGROUP_X), Cfg.PLAYER_START.y)
-	_regroup_t = 0.0
+	if _leaping or p.dead or G.args.has("noregroup") or p.position.y >= REGROUP_Y:
+		return false
+	var from := p.position
+	var to := Vector2(clampf(from.x, -REGROUP_X, REGROUP_X), Cfg.PLAYER_START.y)
+	var dist := from.distance_to(to)
+	var fly := clampf(dist / LEAP_SPEED, LEAP_FLY_MIN, LEAP_FLY_MAX)
+	var dur := LEAP_CROUCH + fly + LEAP_LAND
+	var f_up := LEAP_CROUCH / dur
+	var f_down := (LEAP_CROUCH + fly) / dur
+	var apex := clampf(dist * 0.24, 44.0, 116.0)
+	var flip := -360.0 if dist >= LEAP_FLIP_FROM else 0.0
+	var fx := world.fx
+	_leaping = true
 	_ghost_t = 0.0
-	world.fx.dust(p.position, 5)
-	Sfx.play(&"dash", 0.6, 1.25)
-
-
-func _tick_regroup(dt: float) -> void:
-	var p := world.player
-	_regroup_t += dt
-	var to := _regroup_to - p.position
-	var d := to.length()
-	if p.dead or d < 10.0 or _regroup_t >= REGROUP_MAX:
-		_regroup_t = -1.0
-		if not p.dead:
-			p.vel = p.vel.limit_length(160.0)
-			p.pop_squash(1.18, 0.86)
-			world.fx.dust(p.position, 4)
-		return
-	# ease-out sprint: the Player's own tick moves him by `vel`, so his run cycle carries it
-	p.vel = to / d * clampf(d * 13.0, 420.0, 2600.0)
-	p.face_dir(to)
-	_ghost_t -= dt
-	if _ghost_t <= 0.0:
-		_ghost_t = 0.03
-		world.fx.ghost(p, 0.2)
+	p.start_action({
+		"id": &"leap_home", "kind": &"other", "dur": dur, "move": 0.0, "legs": false, "aim": "keep", "aim_pose": 0.0,
+		"cancel": 1.0, "dash_cancel": false, "iframes": [0.0, 1.0], "armor": [0.0, 1.0],
+		"pose_fn": func(q: Player, f: float, out: PackedFloat32Array) -> void:
+			if f < f_up:
+				Rig.blend(out, q.job.stance, LEAP_CROUCH_POSE, Mx.ease(Mx.E.OUT_CUBIC, f / f_up))
+			elif f < f_down:
+				var u := (f - f_up) / (f_down - f_up)
+				Rig.blend(out, LEAP_CROUCH_POSE, LEAP_TUCK_POSE, minf(u * 5.0, 1.0))
+				if u > 0.82:
+					Rig.blend(out, out, LEAP_LAND_POSE, (u - 0.82) / 0.18)      # opens up to land
+				out[Rig.ROT] = flip * Mx.ease(Mx.E.IN_OUT_QUAD, u)
+			else:
+				Rig.copy(out, LEAP_LAND_POSE),
+		"on_start": func(q: Player) -> void:
+			q.vel = Vector2.ZERO
+			q.push = Vector2.ZERO
+			q.pop_squash(1.24, 0.78),
+		"events": [
+			{"t": f_up, "fn": func(q: Player) -> void:
+				q.pop_squash(0.8, 1.26)
+				fx.dust(from, 6, 120.0)
+				Sfx.play(&"dash", 0.6, 1.25)},
+			{"t": f_down, "fn": func(q: Player) -> void:
+				q.position = to
+				q.z = 0.0
+				q.vz = 0.0
+				q.pop_squash(1.34, 0.7)
+				fx.dust(to, 8, 150.0)
+				fx.ring(to, 12.0, 46.0 + apex * 0.5, 0.18, Pal.DARK, 4.0)
+				fx.shake(0.16, 0.4)
+				Sfx.play(&"jump_land", 0.6, 1.0)
+				G.haptic(1)},
+		],
+		"on_update": func(q: Player, f: float, dt: float) -> void:
+			if f < f_up or f >= f_down:
+				return
+			var u := (f - f_up) / (f_down - f_up)
+			q.position = from.lerp(to, lerpf(u, Mx.ease(Mx.E.OUT_QUAD, u), 0.5))
+			q.z = maxf(apex * 4.0 * u * (1.0 - u), 0.6)
+			q.vz = 0.0
+			_ghost_t -= dt
+			if _ghost_t <= 0.0:
+				_ghost_t = 0.04
+				fx.ghost(q, 0.2),
+		"on_end": func(q: Player, _interrupted: bool) -> void:
+			_leaping = false
+			q.z = 0.0
+			q.vz = 0.0,
+	})
+	return true
 
 
 # --- death / result ---------------------------------------------------------------------------------------------
@@ -676,7 +750,8 @@ func _tick_regroup(dt: float) -> void:
 func on_player_dead() -> void:
 	phase = Phase.DEAD
 	_dead_t = 0.0
-	_regroup_t = -1.0
+	_home_at = -1.0
+	_warm_end_at = -1.0
 	for e in world.enemies:
 		e.cancel_telegraphs()
 
