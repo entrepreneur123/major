@@ -440,7 +440,7 @@ func apply_hit(h: Hit) -> void:
 			# a kill throws the body — further the more the blow overkilled it (a grown build sends
 			# them flying), and never two bodies of one swing along the same line
 			overkill = clampf(-hp / maxf(max_hp, 1.0), 0.0, 2.0)
-			k = clampf(k * 1.6, 70.0, 170.0) * (1.0 + 0.35 * minf(overkill, 1.5))
+			k = clampf(k * 1.6, 70.0, 170.0) * (1.0 + 0.25 * minf(overkill, 1.5))
 			d = d.rotated((float((seed_id * 37) % 100) / 100.0 - 0.5) * 0.6)
 		if is_boss or armored():
 			k = 0.0

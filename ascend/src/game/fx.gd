@@ -5,28 +5,36 @@ extends Node2D
 ## Nothing fades, nothing glows, nothing stays on the floor, and NOTHING THINS TO A HAIRLINE: a shape
 ## is born bold, is held, and then breaks up, runs out or shrinks at full weight.
 ##
+## It is ANIMATED like a drawn hit, not tweened: a shape is born a size too big (the smear), snaps
+## to its size, is held, and leaves along the blow. A hit-stop holds the BODIES, never the effect:
+## the burst keeps opening at full speed while the world stands still, and everything a hit draws
+## lets go the moment the world moves again. Rings are brush strokes, fragments are splinters,
+## dust is a crown of short strokes — there is no ruled circle, rectangle or dot in here.
+##
 ## ---- What a job / enemy author calls ------------------------------------------------------------------
 ##   swing arc      slash(pos, ang, r, arc_deg, opts)      tapered crescent: crisp head, thinning tail
 ##                  ribbon(pts, width, col, life)           the same smear along any path (chains, whips)
-##   impact         impact(pos, dir, power, col, col2)      starburst + speed lines (+ ring when heavy)
+##   impact         impact(pos, dir, power, col, col2)      starburst + speed lines (+ flank strokes when heavy)
 ##                  spark(pos, dir, r, col, col2)           the small hit spark: dark star, white heart, on top
+##                  backing(pos, dir, r, col)               the solid shape behind the 2nd, 3rd ... body of one strike
 ##                  cut(pos, dir, length, col, width)       a blade's cut mark through a body
+##                  wake(actor, col)                        speed lines behind a body that was thrown
 ##                  (hits that go through World.strike_* get these by themselves — see Feel)
 ##   finisher       impact_frame(frames, at, dir)           1–3 graphic frames: black court, white art
 ##                  kick(dir, px) / zoom_punch(amount)      directional camera kick / zoom punch
 ##   projectile     trail(a, b, col, width, life)           tapered streak behind a moving thing
 ##                  thrust(a, b, width, col, life) / line(a, b, col, width, life) / bolt(a, b, ...)
-##   area burst     burst(pos, r, col, col2, life)          flat two-tone comic burst (under the figures)
-##                  explosion(pos, r, big, col)             burst + broken ring + debris + kick
-##                  ring(pos, r0, r1, life, col, width, squash)   a ring of bold arcs that break apart and run out
+##   area burst     burst(pos, r, col, col2, life)          flat two-tone comic burst that blooms (under the figures)
+##                  explosion(pos, r, big, col)             burst + brush strokes + splinters + kick
+##                  ring(pos, r0, r1, life, col, width, squash)   two or three brush strokes whipped round the centre
 ##   buff start     buff(actor, col)                        closing ring, rising lines, a one-tone blink
 ##   small stuff    sparks / ink_burst / shards / dust / star / number / text / ghost / custom
 ##
 ## Positions are world space. Layers: ground (under everything, only World's own ground drawing and
 ## `custom(..., true)` markers) < under (burst bodies: a blast never hides who it hit) < actors <
 ## top (arcs, lines, fragments, dust, after-images) < text. `tick(dt, rdt)`: dt is the effect clock
-## (it STOPS during a hit-stop, so the impact drawing is held like a comic panel), rdt is real time
-## (camera kick, zoom, screen flashes). Everything is pooled and capped.
+## (it runs at World.STOP_FX of real time during a hit-stop), rdt is real time (camera kick, zoom,
+## screen frames, the opening of a burst). Everything is pooled and capped.
 
 const MAX_PARTS := 150
 const MAX_SHAPES := 72
@@ -37,6 +45,8 @@ const MAX_GHOSTS := 12
 const MAX_CORPSES := 48
 const NUM_PER_FRAME := 6           # damage numbers born in one frame (crits get 3 more)
 const BURST_PER_FRAME := 7         # full impact / pop drawings born in one frame; the rest go cheap
+const WAKE_PER_FRAME := 6          # thrown bodies that get speed lines in one frame
+const OPEN_MAX := 0.085            # a burst stands open this long (real s) once the world moves, then lets go
 
 ## Camera kick spring (rad/s, damping ratio) and limits in world px.
 const CAM_W := 62.0
@@ -91,7 +101,7 @@ class Shape:
 	var hold: bool                # born during a freeze: not drawn and not aged until the world moves
 	var rt: float                 # real seconds alive (the effect clock creeps through a freeze)
 	var solid: float              # stars: real seconds they stay one solid tone before they open
-	var mode: int                 # stars: M_RAYS / M_SHUT
+	var mode: int                 # stars: M_RAYS / M_BLOOM / M_SHUT
 	var follow: Node2D
 	var off: Vector2
 	var fn: Callable
@@ -222,6 +232,8 @@ var _ring_frame: int = -1
 var _dust_rt: float = -9.0
 var _pop_rt: float = -9.0          # kill pops close together share their extras (see pop())
 var _pop_n: int = 0
+var _wake_frame: int = -1
+var _wake_count: int = 0
 var _warm: Node2D = null
 var _warm_n: int = 0
 var _ghost_last: Actor = null
@@ -394,6 +406,8 @@ func dust(pos: Vector2, n: int = 4, speed: float = 90.0) -> void:
 		if G.rt - _dust_rt < 0.16:
 			return
 		_dust_rt = G.rt
+	if _shapes.size() > MAX_SHAPES - 20:
+		return                    # a full screen: dust is the first thing to go
 	var s := _shape(S_CLOUD, 0.085 if small else 0.105, _shapes, MAX_SHAPES)
 	s.a = pos + Vector2(0.0, -2.0)
 	s.r = (11.0 if small else 15.0) + minf(speed, 200.0) * 0.05
@@ -606,7 +620,7 @@ func custom(fn: Callable, life: float, on_ground: bool = false) -> void:
 func explosion(pos: Vector2, r: float, big: bool = false, col: Color = Pal.DARK) -> void:
 	var full := _burst_ok()
 	burst(pos + Vector2(0.0, -r * 0.08), r * 1.04, col, Pal.LIGHT, 0.16 if big else 0.13, 0.82)
-	_ring(pos, r * 0.6, r * (1.38 if big else 1.24), 0.16 if big else 0.14, col, 7.0 if big else 5.5, 0.6).hold = true
+	_ring(pos, r * 0.6, r * (1.38 if big else 1.24), 0.12 if big else 0.105, col, 7.0 if big else 5.5, 0.6).hold = true
 	if full:
 		var rr := G.rng_fx
 		# debris: born already spread round the blast, so a freeze holds a drawing and not a clump
@@ -615,7 +629,7 @@ func explosion(pos: Vector2, r: float, big: bool = false, col: Color = Pal.DARK)
 		for i in cnt:
 			var ang := phase + TAU * (float(i) + (rr.randf() - 0.5) * 0.6) / float(cnt)
 			var dv := Vector2(cos(ang), sin(ang) * 0.82)
-			var p := _part(P_FRAG, pos + Vector2(0.0, -r * 0.12) + dv * r * (0.62 + 0.3 * rr.randf()), dv * (420.0 if big else 340.0) * (0.7 + 0.5 * rr.randf()) + Vector2(0.0, -110.0), 0.2 + 0.1 * rr.randf(), 5.5 if big else 5.0, col, 4.5, 720.0)
+			var p := _part(P_FRAG, pos + Vector2(0.0, -r * 0.12) + dv * r * (0.62 + 0.3 * rr.randf()), dv * (420.0 if big else 340.0) * (0.7 + 0.5 * rr.randf()) + Vector2(0.0, -110.0), 0.12 + 0.06 * rr.randf(), 5.5 if big else 5.0, col, 4.5, 720.0)
 			p.len = (14.0 if big else 11.0) * (0.9 + 0.8 * rr.randf())
 			p.rot = ang + rr.randf_range(-0.7, 0.7)
 			p.spin = (11.0 + 9.0 * rr.randf()) * (1.0 if i % 2 == 0 else -1.0)
@@ -762,6 +776,12 @@ func corpse(e: Enemy, dir: Vector2) -> void:
 func wake(a: Actor, col: Color = Pal.DARK) -> void:
 	if a == null:
 		return
+	if _wake_frame != G.frame:
+		_wake_frame = G.frame
+		_wake_count = 0
+	_wake_count += 1
+	if _wake_count > WAKE_PER_FRAME:
+		return                    # a room-wide blow: the first few bodies carry the lines
 	var s := _shape(S_WAKE, 0.1, _shapes, MAX_SHAPES)
 	s.follow = a
 	s.a = a.position
@@ -1128,6 +1148,10 @@ func _age(list: Array[Shape], dt: float, rdt: float) -> void:
 		if s.solid > 0.0 and s.rt <= s.solid:
 			continue                  # the solid beat of a burst comes on top of its life
 		s.t += dt
+		if s.k == S_STAR and s.two and s.mode != M_SHUT and not frozen and s.rt - s.solid > OPEN_MAX:
+			# a burst that has stood open long enough lets go as soon as the world moves: however
+			# long the hold was, the release comes with the first moving frame, never frames later
+			s.t = maxf(s.t, s.life - minf(0.05, s.life * 0.45))
 		if s.t >= s.life:
 			list.remove_at(i)
 			s.follow = null
@@ -1298,7 +1322,8 @@ func _draw_top(ci: CanvasItem) -> void:
 				# a splinter: pointed at both ends, fat off-centre; it shortens, it never thins away
 				var f3 := p.life / p.max_life
 				var hl := Mx.dir(p.rot) * p.len * 0.5 * (0.45 + 0.55 * f3)
-				_needle(ci, p.pos - hl, p.pos + hl, p.size * 1.3 * (0.7 + 0.3 * f3), 0.36, p.col)
+				if f3 > 0.14:             # its last frame is not drawn: no crumb is left hanging
+					_needle(ci, p.pos - hl, p.pos + hl, p.size * 1.3 * (0.7 + 0.3 * f3), 0.36, p.col)
 
 
 ## The wake of a thrown body (see wake()).

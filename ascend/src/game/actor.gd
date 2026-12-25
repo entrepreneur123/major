@@ -34,8 +34,8 @@ const REEL_C := 11.0
 const REEL_MAX := 0.5
 const REEL_CARRY := 520.0        # px/s: faster than this, the body is still being carried
 ## A knock of at least this many px is a throw: stretch on leaving, speed lines, dust where it stops.
-const THROW_MIN := 28.0
-const SKID_MIN := 52.0
+const KNOCK_THROW_MIN := 28.0
+const KNOCK_SKID_MIN := 52.0
 
 var world: World
 var hp: float = 1.0
@@ -73,8 +73,8 @@ var _sq_seen: Vector2 = Vector2.ONE
 var _reel: float = 0.0            # lean of the struck body in radians (the node's skew: feet stay put)
 var _reel_vel: float = 0.0
 var _launched: bool = false
-var _throw: float = 0.0           # > 0: a throw of this many px was ordered and has not left yet
-var _skid: bool = false           # a long slide is running: dust where it ends
+var _kb_throw: float = 0.0           # > 0: a throw of this many px was ordered and has not left yet
+var _kb_skid: bool = false           # a long slide is running: dust where it ends
 var overkill: float = 0.0         # set by the killing blow: how far past zero it went, in max-HP units (0..2)
 
 static var _flat_cache: Dictionary = {}
@@ -108,10 +108,10 @@ func airborne() -> bool:
 func knockback(dir: Vector2, dist: float, launch_h: float = 0.0) -> void:
 	if dist > 0.0 and dir.length_squared() > 0.0001:
 		push = dir.normalized() * sqrt(2.0 * KNOCK_DECEL * dist)
-		if dist >= THROW_MIN:
-			if _throw <= 0.0 and G.fx != null:
+		if dist >= KNOCK_THROW_MIN:
+			if _kb_throw <= 0.0 and G.fx != null:
 				G.fx.wake(self)
-			_throw = maxf(_throw, dist)
+			_kb_throw = maxf(_kb_throw, dist)
 	if launch_h > 0.0:
 		vz = maxf(vz, sqrt(2.0 * Cfg.GRAVITY * launch_h))
 		z = maxf(z, 0.6)
@@ -298,22 +298,22 @@ static func flat_mat(col: Color) -> ShaderMaterial:
 ## Shared body physics: knockback slide, launch arc, blink / squash recovery, arena clamp.
 func tick_body(dt: float) -> void:
 	if push != Vector2.ZERO:
-		if _throw > 0.0:
+		if _kb_throw > 0.0:
 			# the first frame it moves: the squash it was held in snaps over into a stretch along
 			# its path (the smear), and the squash spring brings it back with its one overshoot
-			var a := clampf(_throw / 190.0, 0.14, 0.4)
+			var a := clampf(_kb_throw / 190.0, 0.14, 0.4)
 			if absf(push.x) >= absf(push.y) * 0.8:
 				pop_squash(1.0 + a, 1.0 - a * 0.42)
 			else:
 				pop_squash(1.0 - a * 0.42, 1.0 + a)
-			_skid = _throw >= SKID_MIN
-			_throw = 0.0
+			_kb_skid = _kb_throw >= KNOCK_SKID_MIN
+			_kb_throw = 0.0
 		position += push * dt
 		var sp := push.length()
 		var ns := maxf(0.0, sp - KNOCK_DECEL * dt)
 		push = push * (ns / sp) if sp > 0.001 and ns > 0.0 else Vector2.ZERO
-		if push == Vector2.ZERO and _skid:
-			_skid = false
+		if push == Vector2.ZERO and _kb_skid:
+			_kb_skid = false
 			if z <= 0.5 and not dead and G.fx != null:
 				G.fx.dust(position, 4, 110.0)
 	if z > 0.0 or vz > 0.0:
