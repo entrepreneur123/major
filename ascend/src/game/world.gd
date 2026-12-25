@@ -185,6 +185,12 @@ func clear_timers() -> void:
 
 # --- entities --------------------------------------------------------------------------------------------
 
+## Spawn an enemy of `kind` at `at` (clamped into the court).
+##   opts: stage, hp, dmg (stage-1 base overrides), hp_mul, delay (seconds before it appears),
+##         elite (affix), instant (no pop-in), face (±1), title,
+##         champ (the big one of a boss-slot formation: no flinch, drops an orb), size (draw scale),
+##         post: true = it is a FORMATION member and holds `at` as its post — see Enemy.hold_post for
+##         the keys that go with it (arrive, release_in, squad, row, wake, wake_r).
 func spawn_enemy(kind: StringName, at: Vector2, opts: Dictionary = {}) -> Enemy:
 	var e := EnemyDB.create(kind)
 	if e == null:
@@ -193,7 +199,7 @@ func spawn_enemy(kind: StringName, at: Vector2, opts: Dictionary = {}) -> Enemy:
 	var s := int(opts.get("stage", stage))
 	e.world = self
 	e.kind = kind
-	e.title = d.name
+	e.title = opts.get("title", d.name)
 	e.is_boss = d.get("boss", false)
 	e.h_scale = EnemyDB.hp_scale(s)
 	e.d_scale = EnemyDB.dmg_scale(s)
@@ -208,9 +214,15 @@ func spawn_enemy(kind: StringName, at: Vector2, opts: Dictionary = {}) -> Enemy:
 		_make_elite(e, opts.elite)
 	e.hp = e.max_hp
 	e.setup()
+	if opts.get("champ", false):
+		_make_champ(e, float(opts.get("size", 1.5)))
 	e.hp = e.max_hp
 	e.face_player()
 	e.material = Ink.mat()
+	if opts.get("post", false):
+		e.hold_post(e.position, opts)
+	elif opts.has("face"):
+		e.facing = 1 if int(opts.face) >= 0 else -1
 	ents.add_child(e)
 	enemies.append(e)
 	if opts.get("instant", false):
@@ -235,6 +247,53 @@ func _make_elite(e: Enemy, affix: StringName) -> void:
 			e.affix_name = "분열"
 		&"volatile":
 			e.affix_name = "폭발"
+
+
+## The big one of a boss-slot formation (after setup()): drawn larger, a body to match, cannot be
+## flinch-locked, always drops an orb.
+func _make_champ(e: Enemy, size: float) -> void:
+	e.is_champ = true
+	e.no_flinch = true
+	e.orb_drop = true
+	e.draw_scale = maxf(size, 1.0)
+	e.radius *= lerpf(1.0, e.draw_scale, 0.6)
+
+
+## A member of a formation was attacked (or the hero walked up to it): the others wake too — its
+## row-mates almost at once, the rest of the wave in a ripple outward from it.
+func alert_squad(src: Enemy) -> void:
+	for e in enemies:
+		if e == src or e.dead or not e.posted or e.squad != src.squad:
+			continue
+		var wait := 0.12 + e.position.distance_to(src.position) / 500.0 + 0.25 * float(absi(e.row - src.row))
+		e.release_at = minf(e.release_at, G.t + wait)
+
+
+## Release formation posts now, `step` seconds apart, nearest the hero first.
+##   wake_on = &"" : every posted enemy. Otherwise only those waiting for that cue (&"midline").
+## Returns how many were told.
+func release_posts(wake_on: StringName = &"", step: float = 0.15) -> int:
+	var list: Array[Enemy] = []
+	for e in enemies:
+		if not e.dead and e.posted and (wake_on == &"" or e.wake_on == wake_on):
+			list.append(e)
+	if list.is_empty():
+		return 0
+	var pp := player.position
+	list.sort_custom(func(a: Enemy, b: Enemy) -> bool:
+		return a.position.distance_squared_to(pp) < b.position.distance_squared_to(pp))
+	for i in list.size():
+		list[i].release_at = minf(list[i].release_at, G.t + step * float(i))
+	return list.size()
+
+
+## Enemies still holding a formation post (optionally: only those waiting for a cue).
+func posted_count(wake_on: StringName = &"") -> int:
+	var n := 0
+	for e in enemies:
+		if not e.dead and e.posted and (wake_on == &"" or e.wake_on == wake_on):
+			n += 1
+	return n
 
 
 func add_extra(n: Node2D) -> void:
@@ -298,7 +357,7 @@ func boss() -> Enemy:
 func clear_all(with_fx: bool = false) -> void:
 	for e in enemies:
 		if with_fx and not e.dead:
-			G.fx.ink_burst(e.chest(), 6, Ink.INK_SOFT)
+			G.fx.ink_burst(e.chest(), 6, Pal.MID)
 		e.cancel_telegraphs()
 		e.queue_free()
 	enemies.clear()
@@ -361,6 +420,29 @@ func nearest_enemy(p: Vector2, max_dist: float = INF, skip: Enemy = null) -> Ene
 
 func on_screen(p: Vector2, margin: float = 0.0) -> bool:
 	return absf(p.x - cam_pos.x) <= view_half.x - margin and absf(p.y - cam_pos.y) <= view_half.y - margin
+
+
+## Inside the court (the playable rectangle, `pad` px in from the border)?
+func in_court(p: Vector2, pad: float = 0.0) -> bool:
+	return Cfg.ARENA.grow(-pad).has_point(p)
+
+
+## Nothing may arrive on top of the hero: `at`, pushed straight away from the hero until it is at
+## least `min_dist` px from them and still inside the court (toward the court's centre when the wall
+## is in the way).
+func clear_of_hero(at: Vector2, min_dist: float = 120.0) -> Vector2:
+	var pp := player.position
+	var v := at - pp
+	var d := v.length()
+	if d >= min_dist:
+		return at
+	var dir := v / d if d > 1.0 else Vector2(0.0, -1.0)
+	var out := Mx.clamp_to_rect(pp + dir * min_dist, Cfg.ARENA, Cfg.ARENA_PAD)
+	if out.distance_to(pp) < min_dist * 0.85:
+		var c := Cfg.ARENA.get_center() - pp
+		dir = c.normalized() if c.length() > 1.0 else Vector2(0.0, -1.0)
+		out = Mx.clamp_to_rect(pp + dir * min_dist, Cfg.ARENA, Cfg.ARENA_PAD)
+	return out
 
 
 ## Random point just inside the arena border, on any of the four sides, away from the player.
@@ -617,6 +699,11 @@ func _tick_telegraphs(dt: float) -> void:
 
 # --- attack director (tokens) ------------------------------------------------------------------------------
 
+## How many regular enemies may be in a wind-up at once, and the least time between two wind-ups.
+## The court is one screen and the hero cannot run far from a crowd, so the crowd takes turns: even
+## with 30 bodies on the floor at most 3 attacks are in the air (of which at most one "ranged" and
+## one "charge"), and every one of them is drawn on the ground first. A formation is dangerous
+## because of WHO stands in it, not because everybody swings at once.
 func token_gap() -> float:
 	var g := 1.0 / minf(1.2, 0.30 + 0.03 * (stage - 1))
 	return g * 0.67 if frenzy else g
@@ -632,10 +719,10 @@ func request_token(e: Enemy, ranged: bool, charge: bool) -> bool:
 	if e.is_boss:
 		e.token = true
 		return true
-	if G.t < e.no_token_until or G.t - _last_token_at < token_gap():
+	if e.posted or G.t < e.no_token_until or G.t - _last_token_at < token_gap():
 		return false
-	if not on_screen(e.position, 10.0):
-		return false
+	if not in_court(e.position, 4.0):
+		return false                 # nothing attacks from outside the court
 	var out := 0
 	for o in enemies:
 		if o.token and not o.dead and not o.is_boss:
@@ -673,7 +760,7 @@ func shoot(spec: Dictionary) -> Projectile:
 	p.max_range = float(spec.get("range", 600.0))
 	p.pierce = int(spec.get("pierce", 0))
 	p.style = spec.get("style", &"bullet")
-	p.col = spec.get("col", Ink.INK)
+	p.col = spec.get("col", Pal.DARK)
 	p.knock = float(spec.get("knock", 24.0))
 	p.height = float(spec.get("height", 46.0))
 	p.draw_fn = spec.get("draw_fn", Callable())
@@ -715,7 +802,7 @@ func _tick_orbs(dt: float) -> void:
 			if d < 22.0 and not player.dead:
 				player.heal(maxf(6.0, player.max_hp * 0.06))
 				Sfx.play(&"orb_pickup")
-				fx.ring(player.position, 8.0, 34.0, 0.25, Ink.INK, 4.0)
+				fx.ring(player.position, 8.0, 34.0, 0.25, Pal.HEAL, 4.0)
 				orbs.remove_at(i)
 		elif float(o.t) > 10.0:
 			orbs.remove_at(i)
