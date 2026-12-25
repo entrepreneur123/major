@@ -9,6 +9,11 @@ extends Node
 ##                         midline, the hero's mark and every unit of every wave with its kind label.
 ##                         Use it with --gfx and --shots=DIR --shot-at=0.5 (add --noui for a bare frame).
 ##   --sheet-lint          print the design lint and a one-line summary per stage, then quit.
+##   --sheet-trace         while the game runs, print one line whenever the stage, the phase or the wave
+##                         changes: "TRACE rt=… t=… frame=… stage=… phase=… wave=…/… alive=… posted=… hero=(x, y)".
+##                         rt is the real clock --rec-at / --shot-at use, so a transition can be recorded exactly.
+##                         At the end of a stage: "TRACE-HEAD stage=… over=N of M body-frames, worst=… px (kind)"
+##                         = how often a fightable body stood with its head over the court's top line.
 ##
 ## The real thing is one flag away as well: `--stage=N --idle --invincible --shots=... --shot-at=1.2`
 ## is the opening frame of stage N as the player sees it.
@@ -24,6 +29,12 @@ var _stage: int = -1
 var _layer: CanvasLayer = null
 var _board: Control = null
 var _form: Dictionary = {}
+var _trace: bool = false
+var _last: Array = [-1, -1, -1]
+var _head_all: int = 0
+var _head_n: int = 0
+var _head_worst: float = 0.0
+var _head_kind: StringName = &""
 
 
 func _ready() -> void:
@@ -41,6 +52,9 @@ func _ready() -> void:
 	if G.args.has("sheet-lint") or quit:
 		_print_lint()
 		quit = true
+	if G.args.has("sheet-trace"):
+		_trace = true
+		quit = false
 	if G.args.has("sheet-stage"):
 		_stage = int(G.args["sheet-stage"])
 		_form = Formations.warmup() if _stage <= 0 else Formations.stage(_stage)
@@ -55,6 +69,36 @@ func _ready() -> void:
 		quit = false
 	if quit:
 		get_tree().quit()
+
+
+func _process(_delta: float) -> void:
+	if not _trace or G.dir == null or G.world == null:
+		return
+	var d: Director = G.dir
+	# head room: how often, and by how much, a body that can be fought stands with its head over the
+	# court's top line (Enemy.head_line) — summed per stage, printed when the stage ends
+	for e: Enemy in G.world.enemies:
+		if e.state == &"spawn" or (e.posted and e.arrival != &""):
+			continue
+		_head_all += 1
+		var over := e.head_line() - e.position.y
+		if over > 1.0:
+			_head_n += 1
+			if over > _head_worst:
+				_head_worst = over
+				_head_kind = e.kind
+	if d.stage == int(_last[0]) and d.phase == int(_last[1]) and d.wave == int(_last[2]):
+		return
+	if d.stage != int(_last[0]) and _head_all > 0:
+		print("TRACE-HEAD stage=%d over=%d of %d body-frames, worst=%d px (%s)" % [int(_last[0]), _head_n, _head_all, int(_head_worst), _head_kind])
+		_head_all = 0
+		_head_n = 0
+		_head_worst = 0.0
+		_head_kind = &""
+	_last = [d.stage, d.phase, d.wave]
+	var pp: Vector2 = G.world.player.position
+	print("TRACE rt=%.2f t=%.2f frame=%d stage=%d phase=%s wave=%d/%d alive=%d posted=%d hero=(%d, %d)" % [
+		G.rt, G.t, G.frame, d.stage, Director.Phase.keys()[d.phase], d.wave, d.waves, G.world.alive_count(), G.world.posted_count(), int(pp.x), int(pp.y)])
 
 
 func _print_lint() -> void:
