@@ -10,6 +10,8 @@ const START_KICK := 0.5           # share of the wanted speed the hero already h
 const WALL_SLIDE := 0.6           # how much of a diagonal push into the border is kept along it
 const BODY_PUSH := 90.0           # px/s enemy bodies push the hero out of an overlap (far below his own speed)
 const BODY_SLOW := 0.55           # speed factor while wading into an enemy body: slowed, never locked
+const ESCAPE_DIRS := 12           # directions an idle dash chooses between
+const ESCAPE_ROOM := 260.0        # ... more room than this around the landing spot is not worth more
 const DASH_DIST := 170.0
 const DASH_TIME := 0.16
 const DASH_IFRAMES := 0.22
@@ -508,6 +510,10 @@ func _try_start() -> void:
 		reach = maxf(reach - _lunge_memo[step], reach * 0.4)    # no lunge while the thumb steers: come closer first
 	# (the old attack key still swings by hand, also at the air: desktop / dev only)
 	if auto_target(reach) == null and not (Pad.take(&"attack") or Pad.down(&"attack")):
+		# WALK-CANCEL. Past its cancel point an action is only recovery: the thumb pushing the stick
+		# ends it, so the hero never stands waiting for an animation to finish.
+		if not free and Pad.steering() and act.get("kind", &"") != &"dash" and float(act.get("move", 0.2)) < 1.0:
+			cancel_action()
 		return
 	var b := job.basic(self, step)
 	if not b.is_empty():
@@ -757,10 +763,12 @@ func _dash_end(_p: Player, _interrupted: bool) -> void:
 	emit2(&"dash", _dash_from, position)
 
 
-## A dash tapped while standing (nothing held, nothing remembered) means "get me OUT": the shortest
-## way out of the warning the hero stands in (the most urgent one), else THROUGH a shockwave that is
-## about to arrive, else straight away from an enemy on top of him, else the way he faces. Never
-## into the border when another way is open.
+## A dash tapped while standing (nothing held, nothing remembered) means "get me OUT":
+##   1. out of the warning the hero stands in, by the shortest way (the most urgent warning first);
+##   2. THROUGH a shockwave that is about to arrive (the i-frames carry him across its edge);
+##   3. to the most open spot a dash can reach: far from every enemy, not into another warning, not
+##      into the border — which, with a single enemy near, is simply "away from it";
+##   4. with nobody on the court: the way he faces.
 func _escape_dir() -> Vector2:
 	var out := Vector2.ZERO
 	var soonest := INF
@@ -771,22 +779,38 @@ func _escape_dir() -> Vector2:
 		if left < soonest and t.contains(position, radius * 2.0 + 16.0):
 			soonest = left
 			out = _way_out(t)
-	if out == Vector2.ZERO:
-		for ring: Dictionary in world.rings:
-			if bool(ring.done):
-				continue
-			var c: Vector2 = ring.pos
-			var dist := position.distance_to(c)
-			var gap := dist - float(ring.r)
-			if gap > 0.0 and gap < float(ring.speed) * 0.35 and dist > 1.0:
-				return (c - position) / dist      # the i-frames carry him across the edge of the wave
-	if out == Vector2.ZERO:
-		var e := world.nearest_enemy(position, 150.0)
-		if e != null and e.position.distance_squared_to(position) > 1.0:
-			out = (position - e.position).normalized()
-	if out == Vector2.ZERO:
+	if out != Vector2.ZERO:
+		return _open_dir(out)
+	for ring: Dictionary in world.rings:
+		if bool(ring.done):
+			continue
+		var c: Vector2 = ring.pos
+		var dist := position.distance_to(c)
+		var gap := dist - float(ring.r)
+		if gap > 0.0 and gap < float(ring.speed) * 0.35 and dist > 1.0:
+			return (c - position) / dist
+	var near := world.nearest_enemy(position)
+	if near == null:
 		return Vector2(facing, 0)
-	return _open_dir(out)
+	var away := position - near.position
+	away = away.normalized() if away.length_squared() > 1.0 else Vector2(-facing, 0)
+	var best := away
+	var best_score := -INF
+	for k in ESCAPE_DIRS:
+		var d := away.rotated(TAU * float(k) / float(ESCAPE_DIRS))
+		var land := Mx.clamp_to_rect(position + d * DASH_DIST, Cfg.ARENA, Cfg.ARENA_PAD)
+		var room := ESCAPE_ROOM                 # px to the nearest enemy from where the dash lands
+		for e: Enemy in world.enemies:
+			if not e.dead and e.targetable:
+				room = minf(room, land.distance_to(e.position) - e.radius)
+		var score := room + land.distance_to(position) * 0.5 + d.dot(away) * 24.0
+		for t: Telegraph in world.telegraphs:
+			if not t.fired and not t.cancelled and t.contains(land, radius * 2.0):
+				score -= 400.0
+		if score > best_score:
+			best_score = score
+			best = d
+	return best
 
 
 ## Shortest way out of a warning shape for a body standing in it.

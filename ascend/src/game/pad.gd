@@ -17,10 +17,12 @@ extends Node
 ##   Pad.reset()               let go of everything (overlays, focus loss, rotation). `epoch` counts resets:
 ##                             the touch pad drops its fingers whenever it changes.
 ## Buffered presses and the direction memory do not age while the world is frozen by hitstop, so a tap
-## that lands during an impact freeze is never lost.
+## that lands during an impact freeze is never lost. A DASH press also cuts the freeze short.
 
 const STEER := 0.25                 # stick length from which the thumb counts as steering
 const MEMO_MIN := 0.35              # stick length from which a push is remembered as a direction
+const FREEZE_KEEP := 0.034          # a dash press leaves at most this much of a running hitstop (2 frames)
+const FREEZE_MAX := 0.32            # longer freezes are cinematic: a dash press does not touch them
 
 var stick: Vector2 = Vector2.ZERO:
 	set(v):
@@ -58,6 +60,20 @@ func _ready() -> void:
 func press(name: StringName) -> void:
 	_down[name] = true
 	_pressed_at[name] = G.rt
+	if name == &"dash":
+		_cut_freeze()
+
+
+## The dash is a reflex. A hit's freeze frames (hitstop) exist for weight, never to make the player
+## wait: a dash that could come out right now ends the freeze after FREEZE_KEEP seconds at the latest.
+## (Long cinematic freezes — boss kill, awakening — are left alone.)
+func _cut_freeze() -> void:
+	var w := G.world
+	if w == null or w.paused or w.hitstop <= FREEZE_KEEP or w.hitstop > FREEZE_MAX:
+		return
+	var p := G.player
+	if p != null and not p.dead and not p.input_locked and p.cd_dash.ready():
+		w.hitstop = FREEZE_KEEP
 
 
 func release(name: StringName) -> void:

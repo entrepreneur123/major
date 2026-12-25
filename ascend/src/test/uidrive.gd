@@ -15,6 +15,8 @@ extends Node
 ##   --overlay=T0-T1;...   a blank overlay screen is open from T0 to T1 (touches must not leak through it)
 ##   --probe=T0-T1     print one line per frame in that time span:
 ##                     PROBE f=.. t=.. pos=(world) scr=(canvas px) vel=(..) stick=(..) act=.. face=..
+##                           freeze=(hitstop left) stun=(hit stun left) cd=(dash/skill cooldown left)
+##                           tgt=(kind of the enemy being attacked @ its edge distance)
 ##
 ## Positions are LOGICAL canvas px (what the UI code uses); a negative X / Y counts from the right /
 ## bottom edge. Events go through Input.parse_input_event, the same path as a real finger. They are
@@ -173,5 +175,9 @@ func _process(_delta: float) -> void:
 		var p := G.player
 		var scr_pos: Vector2 = p.get_viewport().get_canvas_transform() * p.global_position
 		var kind_now: String = String(p.act.get("kind", &"-")) if p.acting() else "-"
-		print("PROBE f=%d t=%.3f pos=(%.2f,%.2f) scr=(%.2f,%.2f) vel=(%.1f,%.1f) stick=(%.2f,%.2f) act=%s face=%d" % [
-			G.frame, G.rt, p.position.x, p.position.y, scr_pos.x, scr_pos.y, p.vel.x, p.vel.y, Pad.stick.x, Pad.stick.y, kind_now, p.facing])
+		var tgt := "-"
+		if p.acting() and is_instance_valid(p.aim_target):
+			tgt = "%s@%d" % [p.aim_target.kind, int(p.position.distance_to(p.aim_target.position) - p.aim_target.radius)]
+		print("PROBE f=%d t=%.3f pos=(%.2f,%.2f) scr=(%.2f,%.2f) vel=(%.1f,%.1f) stick=(%.2f,%.2f) act=%s face=%d freeze=%.3f stun=%.2f cd=%.2f/%.2f tgt=%s" % [
+			G.frame, G.rt, p.position.x, p.position.y, scr_pos.x, scr_pos.y, p.vel.x, p.vel.y, Pad.stick.x, Pad.stick.y, kind_now, p.facing,
+			maxf(G.world.hitstop, 0.0), maxf(p.stun_t, 0.0), p.cd_dash.left(), p.cd_skill.left(), tgt])
