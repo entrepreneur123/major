@@ -99,7 +99,7 @@ const STOP_BUDGET := 0.24
 const STOP_REFILL := 0.13
 const STOP_SHARE := 0.62
 const STOP_MIN := 0.009            # a stop shorter than half a frame is not worth a hitch
-const STOP_FX := 0.12              # effects creep at this rate through a freeze (the impact is HELD)
+const STOP_FX := 0.4               # a freeze holds the BODIES; effects keep moving at this rate (a held hit is never a dead still)
 const FEET_FULL := 0.05             # the hero keeps his full pace through the first three frozen frames ...
 const FEET_REST := 0.7              # ... and most of it through the rest of a long freeze
 

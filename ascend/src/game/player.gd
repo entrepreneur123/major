@@ -648,7 +648,7 @@ func take_hit(h: Hit) -> bool:
 		if acting() and act.get("kind", &"") != &"skill":
 			_end_action(true)
 		stun_t = 0.3 if big else 0.2
-		knockback(d, maxf(h.knock, 60.0 if big else 36.0))
+		knockback(d, maxf(h.knock, 60.0 if big else 36.0), 12.0 if big else 6.0)
 	Feel.player_hurt(self, h, big)
 	emit1(&"hurt", h)
 	if hp <= 0.0:

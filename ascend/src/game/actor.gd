@@ -5,25 +5,35 @@ extends Node2D
 ## Actors never use _process: the World ticks them in a fixed order with the scaled game dt.
 ##
 ## ---- Hit reaction every body gets for free (driven by Enemy.apply_hit / Player.take_hit) -------------
-##   knockback(dir, dist, launch_h)   a SNAP: the body leaves fast and brakes hard (weight)
+##   knockback(dir, dist, launch_h)   a THROW: the body is squashed against the blow while the hit
+##                                    is held, then leaves fast and STRETCHED along its path with
+##                                    speed lines behind it, brakes hard, and a long slide ends in
+##                                    a puff of dust (weight)
 ##   hit_squash(dir, amount)          squashed along the hit, then it springs back with one overshoot
 ##   hit_reel(dir, amount)            the whole body leans back from its feet with the blow, is held
-##                                    there through the freeze, and swings back past upright once
+##                                    there through the freeze, and rocks back past upright and
+##                                    forward again before it stands
 ##   hit_blink(first, second, ...)    the WHOLE body goes one flat tone, then another, then back —
 ##                                    a hard blink, never a fade (see flat_mat). It needs nothing
 ##                                    from the body's draw code: the node's material is swapped.
 ##   `flash` / `flash_col` are still there for draw code that tints itself (an enemy's wind-up
 ##   tell, tint()): set `flash = seconds` and it counts down as before. Hits no longer use it.
 
-## A knock brakes at this rate (px/s²): start speed = sqrt(2 · KNOCK_DECEL · distance).
-const KNOCK_DECEL := 4200.0
+## A knock brakes at this rate (px/s²): start speed = sqrt(2 · KNOCK_DECEL · distance). High on
+## purpose: the body is GONE from where it stood in a frame or two and has stopped a few frames
+## later (a 64 px knock leaves at 16 px a frame and is over in 8 frames).
+const KNOCK_DECEL := 7600.0
 ## Squash spring: stiffness and damping (one visible overshoot, settled in about a quarter second).
 const SQUASH_K := 820.0
 const SQUASH_C := 24.0
-## Reel spring (the lean of a struck body): a little softer, so the swing back reads after the squash.
-const REEL_K := 520.0
-const REEL_C := 17.0
-const REEL_MAX := 0.42
+## Reel spring (the lean of a struck body): soft and loose — it rocks back past upright by almost
+## half the lean and once more the other way, like a punched bag, in about a third of a second.
+const REEL_K := 330.0
+const REEL_C := 9.0
+const REEL_MAX := 0.5
+## A knock of at least this many px is a throw: stretch on leaving, speed lines, dust where it stops.
+const THROW_MIN := 28.0
+const SKID_MIN := 52.0
 
 var world: World
 var hp: float = 1.0
@@ -61,6 +71,9 @@ var _sq_seen: Vector2 = Vector2.ONE
 var _reel: float = 0.0            # lean of the struck body in radians (the node's skew: feet stay put)
 var _reel_vel: float = 0.0
 var _launched: bool = false
+var _throw: float = 0.0           # > 0: a throw of this many px was ordered and has not left yet
+var _skid: bool = false           # a long slide is running: dust where it ends
+var overkill: float = 0.0         # set by the killing blow: how far past zero it went, in max-HP units (0..2)
 
 static var _flat_cache: Dictionary = {}
 static var _flat_shader: Shader = null
@@ -93,6 +106,10 @@ func airborne() -> bool:
 func knockback(dir: Vector2, dist: float, launch_h: float = 0.0) -> void:
 	if dist > 0.0 and dir.length_squared() > 0.0001:
 		push = dir.normalized() * sqrt(2.0 * KNOCK_DECEL * dist)
+		if dist >= THROW_MIN:
+			if _throw <= 0.0 and G.fx != null:
+				G.fx.wake(self)
+			_throw = maxf(_throw, dist)
 	if launch_h > 0.0:
 		vz = maxf(vz, sqrt(2.0 * Cfg.GRAVITY * launch_h))
 		z = maxf(z, 0.6)
@@ -277,10 +294,24 @@ static func flat_mat(col: Color) -> ShaderMaterial:
 ## Shared body physics: knockback slide, launch arc, blink / squash recovery, arena clamp.
 func tick_body(dt: float) -> void:
 	if push != Vector2.ZERO:
+		if _throw > 0.0:
+			# the first frame it moves: the squash it was held in snaps over into a stretch along
+			# its path (the smear), and the squash spring brings it back with its one overshoot
+			var a := clampf(_throw / 190.0, 0.14, 0.4)
+			if absf(push.x) >= absf(push.y) * 0.8:
+				pop_squash(1.0 + a, 1.0 - a * 0.42)
+			else:
+				pop_squash(1.0 - a * 0.42, 1.0 + a)
+			_skid = _throw >= SKID_MIN
+			_throw = 0.0
 		position += push * dt
 		var sp := push.length()
 		var ns := maxf(0.0, sp - KNOCK_DECEL * dt)
 		push = push * (ns / sp) if sp > 0.001 and ns > 0.0 else Vector2.ZERO
+		if push == Vector2.ZERO and _skid:
+			_skid = false
+			if z <= 0.5 and not dead and G.fx != null:
+				G.fx.dust(position, 4, 110.0)
 	if z > 0.0 or vz > 0.0:
 		var fall := vz
 		vz -= Cfg.GRAVITY * dt

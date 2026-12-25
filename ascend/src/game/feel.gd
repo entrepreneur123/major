@@ -54,6 +54,8 @@ static var _multi_t: float = -9.0
 static var _multi_n: int = 0
 static var _buzz_rt: float = -9.0
 static var _kill_rt: float = -9.0
+static var _die_frame: int = -1
+static var _die_n: int = 0
 
 
 static func row(id: StringName) -> Dictionary:
@@ -61,8 +63,11 @@ static func row(id: StringName) -> Dictionary:
 
 
 ## Per-target answer: the impact drawing and the damage number (the body's own reaction — blink,
-## squash, knockback — is Enemy.apply_hit). `index` = how many targets this strike already hit:
-## the first few get the full drawing, the rest a small one, so a room-wide hit stays readable.
+## squash, knockback — is Enemy.apply_hit). `index` = how many targets this strike already hit.
+## ONE SWING, ONE BIG DRAWING: the first body gets the full impact (burst, lines, ring); every
+## other body of the same strike gets a solid shape behind it or a spark on it, and blades leave
+## their cut on each — so a swing through a crowd reads as one blow, not as a pile of starbursts.
+## An explosion's own burst is its big drawing: the bodies in it only get the small one.
 static func hit(e: Enemy, h: Hit, index: int) -> void:
 	if h.silent:
 		return
@@ -80,6 +85,8 @@ static func hit(e: Enemy, h: Hit, index: int) -> void:
 			pw += 1.0
 		var col := h.accent if h.accent.a > 0.0 else Pal.DARK
 		var col2 := Pal.CRIT if h.crit else Pal.LIGHT
+		var lead := index == 0 and not h.explosion
+		var half := e.body_h * e.draw_scale * 0.5
 		if index >= 5:
 			fx.star(at, 20.0 + 6.0 * pw, 5, col, 0.08)
 		elif style == &"cut" and h.melee:
@@ -87,16 +94,21 @@ static func hit(e: Enemy, h: Hit, index: int) -> void:
 			var across := dir.orthogonal() if dir != Vector2.ZERO else Vector2.RIGHT
 			if (index + e.seed_id) % 2 == 1:
 				across = -across
-			fx.cut(at, (across + dir * 0.35).normalized(), 78.0 + 26.0 * pw, col, 6.5 + 1.4 * pw)
-			fx.impact(at, dir, maxf(pw - 1.0, 0.0), col, col2, e.body_h * e.draw_scale * 0.42)
+			fx.cut(at, (across + dir * 0.35).normalized(), 96.0 + 34.0 * pw, col, 7.5 + 1.6 * pw)
+			if lead:
+				fx.impact(at, dir, maxf(pw - 1.0, 0.0), col, col2, half * 0.84)
+			elif pw >= 1.6 or h.crit or h.killed:
+				fx.backing(at, dir, maxf(half * 0.84, 26.0 + 9.0 * pw), col)
 		elif style == &"flick" and pw < 1.0:
 			# a shot, a proc: a small spark on the near side of the body
-			fx.spark(e.chest() - dir * e.radius * 0.6, dir, 17.0 if h.src == &"proc" else 21.0, col, col2)
+			fx.spark(e.chest() - dir * e.radius * 0.6, dir, 18.0 if h.src == &"proc" else 23.0, col, col2)
 		elif pw < 0.8:
 			# a quick blow: the spark sits where it landed, on the side it came from
 			fx.impact(e.chest() - dir * e.radius * 0.6, dir, pw, col, col2)
+		elif lead:
+			fx.impact(at, dir, pw, col, col2, half)
 		else:
-			fx.impact(at, dir, pw, col, col2, e.body_h * e.draw_scale * 0.5)
+			fx.backing(at, dir, maxf(half, 30.0 + 10.0 * pw), col)
 		if pw > _acc_pow:
 			_acc_pow = pw
 			_acc_at = at
@@ -205,6 +217,17 @@ static func buzz(ms: int, strong: bool = false) -> void:
 	Input.vibrate_handheld(ms)
 
 
+## Bodies killed by the same blow do not pop in the same frame: each next one pops a frame and a
+## bit sooner than the one before — a string of bangs instead of one flat one. Returns the head
+## start (seconds) Enemy.die gives the body's flight clock.
+static func pop_lead() -> float:
+	if G.frame != _die_frame:
+		_die_frame = G.frame
+		_die_n = 0
+	_die_n += 1
+	return minf(0.021 * float(_die_n - 1), 0.07)
+
+
 ## An enemy just died. Its body is already in flight (Enemy.die); this is the beat of the kill.
 ## `h` is null when the director clears the floor.
 static func kill(e: Enemy, h: Hit) -> void:
@@ -240,7 +263,7 @@ static func kill(e: Enemy, h: Hit) -> void:
 static func enemy_burst(e: Enemy) -> void:
 	var c := e.chest()
 	var level := 2 if e.is_elite else 1
-	if _multi_n >= 4 and G.t - _multi_t < MULTI_WINDOW:
+	if (_multi_n >= 4 and G.t - _multi_t < MULTI_WINDOW) or e.overkill >= 0.8:
 		level = maxi(level, 2)
 	G.fx.pop(c, maxf(e.radius, e.body_h * 0.36) * e.draw_scale, Pal.DARK, level)
 
@@ -264,7 +287,8 @@ static func boss_kill(e: Enemy) -> void:
 
 
 ## The hero was hit: unmistakable and clean — a hard freeze, the camera thrown the way the blow
-## went, two frames of red, a red burst and the number of HP lost.
+## went, red teeth biting in from the screen edges, a red burst behind him, the number of HP lost,
+## and for a big hit two graphic frames with red focus lines.
 static func player_hurt(p: Player, h: Hit, big: bool) -> void:
 	var fx := G.fx
 	var d := h.dir if h.dir != Vector2.ZERO else (p.position - h.origin)
@@ -274,6 +298,9 @@ static func player_hurt(p: Player, h: Hit, big: bool) -> void:
 	fx.kick(d, 15.0 if big else 10.0, big)
 	fx.hurt_wash(big)
 	fx.impact(c, d, 2.6 if big else 1.6, Pal.HURT, Pal.LIGHT, p.body_h * 0.5)
+	if big:
+		# a big one goes graphic for two frames: black court, the hero dark in his white burst, red lines
+		fx.hurt_frame(2, c, d)
 	# the number stands clear above the burst, not in it
 	fx.text(p.position + Vector2(0.0, -p.body_h - p.z - (86.0 if big else 70.0)), "-%d" % maxi(1, int(round(h.amount))), Pal.HURT, 34 if big else 28, 0.6)
 	if big:
