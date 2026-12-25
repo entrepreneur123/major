@@ -5,14 +5,16 @@ class_name Cfg
 const VIEW_W := 720.0
 const VIEW_H := 1280.0
 
-## The arena is a fixed portrait rectangle on the ground plane, centred on the origin.
-## Every stage uses the same format; enemies enter from all four sides.
-const ARENA := Rect2(-520.0, -720.0, 1040.0, 1440.0)
-const CAM_ZOOM := 0.9            # world px -> logical px (the view shows 800 world px across)
-const HUD_TOP := 150.0           # logical px at the top kept for the HUD (arena edge never hides under it)
-const CTRL_ZONE := 350.0         # logical px at the bottom covered by the thumbs (stick + buttons)
-const PLAYER_SCREEN_Y := 0.43    # where the hero sits on screen (0 = top): above centre, clear of the thumbs
+## ONE SCREEN. The arena is a fixed portrait rectangle on the ground plane, centred on the origin,
+## and the whole of it is always visible: the camera never scrolls (World fits the zoom to the screen).
+## Every stage uses this same court; the enemy formation stands in the top half, the hero starts
+## in the bottom half.
+const ARENA := Rect2(-360.0, -600.0, 720.0, 1200.0)
+const ARENA_MARGIN := 10.0       # logical px kept free left / right of the arena on screen
+const HUD_TOP := 110.0           # logical px at the top kept for the HUD (the arena starts below it)
+const CTRL_ZONE := 190.0         # logical px at the bottom kept for the skill buttons (the arena ends above it)
 const ARENA_PAD := 26.0          # actors are kept this far inside the border
+const PLAYER_START := Vector2(0.0, 330.0)    # hero spawn: bottom half, centred
 
 const CARDS_PER_ROUND := 5
 const REROLLS_PER_RUN := 1

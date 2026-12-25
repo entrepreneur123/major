@@ -109,7 +109,7 @@ func _reset() -> void:
 	p.cd_skill.reset()
 	p.cd_sub.reset()
 	p.cd_dash.reset()
-	p.position = Vector2.ZERO
+	p.position = Cfg.PLAYER_START
 	p.set_job(JobDB.create(&"novice"))
 	p.input_locked = false
 	world.snap_camera()

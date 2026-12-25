@@ -387,7 +387,7 @@ func _try_start() -> void:
 			start_action(a2)
 			emit1(&"skill", &"sub")
 			return
-	if job.combo_len > 0 and (Pad.take(&"attack") or Pad.down(&"attack")):
+	if job.combo_len > 0 and (auto_target() != null or Pad.take(&"attack") or Pad.down(&"attack")):
 		if G.t > combo_reset_at:
 			combo_step = 0
 		var step := combo_step % job.combo_len
@@ -395,6 +395,20 @@ func _try_start() -> void:
 		if not b.is_empty():
 			combo_step = (step + 1) % job.combo_len
 			start_action(b)
+
+
+## AUTO-ATTACK: the nearest live enemy within the job's engage range (null = nothing to hit).
+func auto_target() -> Enemy:
+	var best: Enemy = null
+	var best_d := job.engage_range * maxf(1.0, area())
+	for e: Enemy in world.enemies:
+		if e.dead or not e.targetable or e.state == &"spawn":
+			continue
+		var d := position.distance_to(e.position) - e.radius
+		if d < best_d:
+			best_d = d
+			best = e
+	return best
 
 
 func start_action(a: Dictionary) -> void:

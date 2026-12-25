@@ -19,7 +19,6 @@ extends Node2D
 ##   spawn_enemy(kind, at, opts) / add_telegraph(t) / hurt_player(amount, origin, knock, heavy)
 ##   request_token(e, ranged, charge) / release_token(e)
 
-const CAM_MARGIN := 70.0
 const STOP_POOL := 0.3
 
 var player: Player
@@ -724,27 +723,22 @@ func _tick_orbs(dt: float) -> void:
 
 # --- camera ------------------------------------------------------------------------------------------------
 
-func _tick_camera(rdt: float) -> void:
+## Zoom at which the whole arena fits between the HUD strip and the control strip.
+func fit_zoom() -> float:
 	var vs := get_viewport().get_visible_rect().size
-	var z0 := Cfg.CAM_ZOOM * fx.base_zoom        # framing zoom (without the hit punch)
-	var zoom := Cfg.CAM_ZOOM * fx.zoom
+	var avail := Vector2(vs.x - Cfg.ARENA_MARGIN * 2.0, vs.y - Cfg.HUD_TOP - Cfg.CTRL_ZONE)
+	return maxf(0.2, minf(avail.x / Cfg.ARENA.size.x, avail.y / Cfg.ARENA.size.y))
+
+
+## Fixed camera: the arena never scrolls. Only hit punches (fx.zoom) and shake move the frame.
+func _tick_camera(_rdt: float) -> void:
+	var vs := get_viewport().get_visible_rect().size
+	var fit := fit_zoom()
+	var zoom := fit * fx.zoom
 	view_half = vs * 0.5 / zoom
-	# Portrait framing: the hero sits above the centre so the thumbs at the bottom never cover it.
-	var lift := (0.5 - Cfg.PLAYER_SCREEN_Y) * vs.y / z0
-	var target: Vector2 = player.position + Vector2(0.0, lift - 30.0) + Pad.stick * Vector2(40.0, 56.0)
-	if cam_focus != null:
-		target = cam_focus + Vector2(0.0, lift)
-	# Clamp with the un-punched view so zoom kicks never shift the frame. Vertically the arena's top
-	# edge may come down to the HUD and its bottom edge up to the control zone, no further.
-	var half := vs * 0.5 / z0
-	var lim := Cfg.ARENA.grow(CAM_MARGIN)
-	var x0 := lim.position.x + half.x
-	var x1 := lim.end.x - half.x
-	target.x = lim.get_center().x if x0 >= x1 else clampf(target.x, x0, x1)
-	var y0 := lim.position.y + half.y - Cfg.HUD_TOP / z0
-	var y1 := lim.end.y - half.y + Cfg.CTRL_ZONE / z0
-	target.y = (y0 + y1) * 0.5 if y0 >= y1 else clampf(target.y, y0, y1)
-	cam_pos = Mx.damp_v(cam_pos, target, 7.0, rdt)
+	# The arena's centre sits in the middle of the free band between the HUD and the control strip.
+	var band_mid := Cfg.HUD_TOP + (vs.y - Cfg.HUD_TOP - Cfg.CTRL_ZONE) * 0.5
+	cam_pos = Cfg.ARENA.get_center() + Vector2(0.0, (vs.y * 0.5 - band_mid) / fit)
 	cam.position = cam_pos
 	cam.offset = fx.shake_offset
 	cam.rotation = fx.shake_rot
@@ -752,7 +746,6 @@ func _tick_camera(rdt: float) -> void:
 
 
 func snap_camera() -> void:
-	cam_pos = player.position
 	_tick_camera(10.0)
 
 

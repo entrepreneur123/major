@@ -75,6 +75,9 @@ var skill_label: String = ""     # text on the SKILL button ("" = no skill)
 var skill_cd: float = 8.0
 var combo_len: int = 3
 var aim_range: float = 230.0
+## AUTO-ATTACK: the basic combo starts by itself while an enemy's edge is within this many px of
+## the hero (no attack button). Set it to about the reach of the first swing plus its lunge.
+var engage_range: float = 110.0
 var stance: PackedFloat32Array = Rig.STANCE
 var run_style: Dictionary = Rig.RUN_DEFAULT
 var awaken_name: String = ""     # e.g. "무영"

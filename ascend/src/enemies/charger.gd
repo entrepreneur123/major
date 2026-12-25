@@ -102,12 +102,12 @@ func _hold(dt: float, mult: float) -> void:
 ## The part of the screen where this whole body is visible: inside the view, below the HUD, above
 ## the control zone under the thumbs. World space.
 func _view(margin: float) -> Rect2:
-	var c := world.cam_pos
-	var hv := world.view_half
-	var top := c.y - hv.y + Cfg.HUD_TOP / Cfg.CAM_ZOOM + body_h * draw_scale + margin
-	var bottom := c.y + hv.y - Cfg.CTRL_ZONE / Cfg.CAM_ZOOM - margin
-	var half_w := maxf(hv.x - radius * draw_scale - margin, 1.0)
-	return Rect2(c.x - half_w, top, half_w * 2.0, maxf(bottom - top, 1.0))
+	# One-screen arena: the whole court is always on screen, so the visible field IS the arena.
+	var a := Cfg.ARENA
+	var top := a.position.y + body_h * draw_scale + margin
+	var bottom := a.end.y - margin
+	var half_w := maxf(a.size.x * 0.5 - radius * draw_scale - margin, 1.0)
+	return Rect2(a.get_center().x - half_w, top, half_w * 2.0, maxf(bottom - top, 1.0))
 
 
 ## Distance from `from` along the unit vector `dir` to the border of `box` (0 if already outside).
