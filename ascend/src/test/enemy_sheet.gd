@@ -4,12 +4,16 @@ extends Node
 ##     enemies  (default) every kind in EnemyDB standing on white in a grid, with its name
 ##     states   the reference enemies (slime, grunt) through their states: calm, the tell, wind-up,
 ##              struck, stunned, elite, hurt (HP bar)
+##     act      slime and grunt alone on white, looping their whole routine (move, wind-up, attack,
+##              recover) with the logic's own timing driven by hand — for judging the acting.
+##              --act=slime|grunt shows one of them, larger
 ##     kit      the Kit's stock outlines, eye moods and a squash-and-stretch strip
 ##     tele     telegraphs at 5 moments of their wind-up, projectiles of both teams, pickups
 ##     pal      the palette with each colour's contrast against the ground
 ##     live     no sheet: the real game, with the hero held still and unhurt, so enemies play their
 ##              whole routine (approach, wind-up, attack, recover) for a recording. Use with
 ##              --bot --stage=N --only=kind,kind  (the bot starts the stage; the hero ignores it)
+##     bench    script cost of the Kit: draws 300 blobs with eyes a frame and prints the time per blob
 ##   Add --shots=DIR --shot-at=1 (and RES=720x1600 / 720x1280) to save a PNG.
 ##   The clock keeps running (G.t), so idles, blinks and the telegraph clocks are live in a --rec clip.
 
@@ -17,6 +21,7 @@ const PAD := 28.0
 
 var _layer: CanvasLayer
 var _paint: Painter
+var _under: Painter                     # drawn below the actors (telegraphs of the act page)
 var _stage: Node2D
 var _page: String = "enemies"
 var _labels: Array[Dictionary] = []     # {"at": Vector2, "txt": String, "size": int, "col": Color, "mid": bool}
@@ -28,8 +33,9 @@ var _teles: Array[Dictionary] = []      # {"t": Telegraph, "f": float}  f < 0 = 
 
 class Painter extends Node2D:
 	var tool_node: Node
+	var fn: StringName = &"_paint_sheet"
 	func _draw() -> void:
-		tool_node.call(&"_paint_sheet", self)
+		tool_node.call(fn, self)
 
 
 func _ready() -> void:
@@ -46,6 +52,11 @@ func _ready() -> void:
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_layer.add_child(bg)
+	_under = Painter.new()
+	_under.tool_node = self
+	_under.fn = &"_paint_under"
+	_under.material = Ink.mat()
+	_layer.add_child(_under)
 	_stage = Node2D.new()
 	_layer.add_child(_stage)
 	_paint = Painter.new()
@@ -80,6 +91,7 @@ func _process(delta: float) -> void:
 		fn.call(rec.e, G.t)
 	for e in _actors:
 		e.queue_redraw()
+	_under.queue_redraw()
 	for p in _shots:
 		p.queue_redraw()
 	_paint.queue_redraw()
@@ -97,6 +109,8 @@ func _build() -> void:
 	match _page:
 		"states":
 			_build_states()
+		"act":
+			_build_act()
 		"kit":
 			_label(Vector2(PAD, 54.0), "KIT — 외곽선 · 눈 · 스쿼시", 22, Pal.DARK, false)
 		"tele":
@@ -209,6 +223,209 @@ func _pose_state(e: Enemy, now: float, which: int) -> void:
 			e.hp_bar_until = now + 1.0
 
 
+# --- page: the reference enemies acting -----------------------------------------------------------------------------
+
+const ACT_SC := 2.0
+const SLIME_LOOP := 0.75 + 0.9 * 0.55 * 2.0 + 0.3 + 0.2 + 0.8      # pause hop pause hop pause wind-up leap rest
+const GRUNT_LOOP := 3.3
+
+var _act_tele: Array[Dictionary] = []   # {"e": Enemy, "t": Telegraph, "at": Vector2}
+
+
+func _build_act() -> void:
+	var vs := _size()
+	var which := String(G.args.get("act", ""))
+	var kinds: Array[StringName] = [&"slime", &"grunt"]
+	if which != "":
+		kinds = [StringName(which)]
+	_label(Vector2(PAD, 54.0), "연기 — 이동 · 준비 · 공격 · 회복", 22, Pal.DARK, false)
+	for i in kinds.size():
+		if not EnemyDB.exists(kinds[i]):
+			continue
+		var e := EnemyDB.make_preview(kinds[i])
+		e.preview = false
+		e.targetable = true
+		e.seed_id = 11 + i
+		var cy := vs.y * (0.5 if kinds.size() == 1 else (0.36 + 0.36 * i))
+		e.position = Vector2(vs.x * 0.5, cy)
+		e.scale = Vector2(ACT_SC, ACT_SC)
+		e.set_meta(&"home", e.position)
+		_stage.add_child(e)
+		_actors.append(e)
+		var t := Telegraph.new()
+		_act_tele.append({"e": e, "t": t, "on": false})
+		_scripted.append({"e": e, "fn": Callable(self, "_pose_act").bind(i if which == "" else (0 if which == "slime" else 1), _act_tele.size() - 1)})
+
+
+## What the tick does to Actor.squash after pop_squash(x, y), `since` seconds later.
+func _popped(x: float, y: float, since: float) -> Vector2:
+	var k := exp(-14.0 * maxf(since, 0.0))
+	return Vector2(1.0 + (x - 1.0) * k, 1.0 + (y - 1.0) * k)
+
+
+func _pose_act(e: Enemy, now: float, which: int, ti: int) -> void:
+	var rec: Dictionary = _act_tele[ti]
+	var tele: Telegraph = rec.t
+	var home: Vector2 = e.get_meta(&"home")
+	e.flash = 0.0
+	e.stun_t = 0.0
+	e.stagger_t = 0.0
+	e.squash = Vector2.ONE
+	e.z = 0.0
+	e.telegraphs.clear()
+	e.facing = 1.0
+	rec.on = false
+	if which == 0:
+		# slime: pause, hop, pause, hop, pause, wind-up, leap, rest
+		var t := fposmod(now, SLIME_LOOP)
+		var hop_t := 0.9 * 0.55
+		var x0 := -150.0
+		var hop_d := 75.0
+		var marks := [0.25, 0.25 + hop_t, 0.5 + hop_t, 0.5 + hop_t * 2.0, 0.75 + hop_t * 2.0]
+		var wind_end: float = marks[4] + 0.3
+		var leap_end: float = wind_end + 0.2
+		var rest_end: float = leap_end + 0.8
+		var x := x0
+		if t < marks[0]:
+			e.state = &"idle"
+			e.st = t
+			e.squash = _popped(0.8, 1.2, t + 0.3)
+		elif t < marks[1]:
+			var u := (t - float(marks[0])) / hop_t
+			e.state = &"hop"
+			e.st = t - float(marks[0])
+			e.z = sin(u * PI) * 26.0
+			x = x0 + hop_d * u
+		elif t < marks[2]:
+			e.state = &"idle"
+			e.st = t - float(marks[1])
+			e.squash = _popped(1.25, 0.75, e.st)
+			x = x0 + hop_d
+		elif t < marks[3]:
+			var u2 := (t - float(marks[2])) / hop_t
+			e.state = &"hop"
+			e.st = t - float(marks[2])
+			e.z = sin(u2 * PI) * 26.0
+			x = x0 + hop_d * (1.0 + u2)
+		elif t < marks[4]:
+			e.state = &"idle"
+			e.st = t - float(marks[3])
+			e.squash = _popped(1.25, 0.75, e.st)
+			x = x0 + hop_d * 2.0
+		elif t < leap_end:
+			var ws := t - float(marks[4])
+			x = x0 + hop_d * 2.0
+			tele.shape = Telegraph.Shape.CIRCLE
+			tele.pos = Vector2(x0 + hop_d * 2.0 + 120.0, 0.0)
+			tele.r = 34.0
+			tele.dur = 0.5
+			tele.t = ws
+			tele.fired = false
+			rec.on = true
+			e.telegraphs.append(tele)
+			if ws < 0.08:
+				e.flash = 0.08 - ws
+			if t < wind_end:
+				e.state = &"windup"
+				e.st = ws
+				var wu := minf(ws / 0.5, 1.0)
+				e.squash = Vector2(1.0 + 0.3 * wu, 1.0 - 0.35 * wu)
+			else:
+				var lu := (t - wind_end) / 0.2
+				e.state = &"leap"
+				e.st = t - wind_end
+				e.z = sin(lu * PI) * 46.0
+				e.squash = Vector2(0.85, 1.25)
+				x += 120.0 * lu
+		elif t < rest_end:
+			e.state = &"rest"
+			e.st = t - leap_end
+			e.squash = _popped(1.5, 0.5, e.st)
+			x = x0 + hop_d * 2.0 + 120.0
+			if e.st <= 0.03:
+				tele.fired = true
+				tele.after_t = e.st
+				rec.on = true
+		else:
+			e.state = &"idle"
+			e.st = minf(t - rest_end, 0.24)
+			x = x0 + hop_d * 2.0 + 120.0
+		e.set(&"_hop_from", Vector2.ZERO)
+		e.set(&"_hop_to", Vector2(1.0, 0.0))
+		e.set(&"_leap_to", Vector2(1.0, 0.0))
+		e.position = home + Vector2(x * ACT_SC * 0.5, 0.0)
+	else:
+		# grunt: run in, wind up, slash, recover, back off
+		var t2 := fposmod(now, GRUNT_LOOP)
+		var x2 := -110.0
+		if t2 < 0.9:
+			e.state = &"idle"
+			e.st = t2 + 0.2
+			x2 = -110.0 + 110.0 * t2 / 0.9
+			e.set(&"_run_phase", t2 * 122.0 * 0.052)
+		elif t2 < 0.9 + 0.55:
+			e.state = &"windup"
+			e.st = t2 - 0.9
+			x2 = 0.0
+			if e.st < 0.08:
+				e.flash = 0.08 - e.st
+				e.squash = _popped(0.9, 1.1, e.st)
+			tele.shape = Telegraph.Shape.SECTOR
+			tele.pos = Vector2.ZERO
+			tele.r = 74.0
+			tele.dir = Vector2.RIGHT
+			tele.half = deg_to_rad(55.0)
+			tele.dur = 0.55
+			tele.t = e.st
+			tele.fired = false
+			rec.on = true
+			e.telegraphs.append(tele)
+		elif t2 < 0.9 + 0.55 + 0.15:
+			e.state = &"slash"
+			e.st = t2 - 1.45
+			x2 = 0.0
+			if e.st <= 0.03:
+				tele.fired = true
+				tele.after_t = e.st
+				rec.on = true
+		elif t2 < 0.9 + 0.55 + 0.15 + 0.8:
+			e.state = &"recover"
+			e.st = t2 - 1.6
+			x2 = 0.0
+		else:
+			e.state = &"idle"
+			e.st = t2 - 2.4
+			x2 = 0.0
+			e.set(&"_run_phase", (t2 - 2.4) * 60.0 * 0.03)
+		e.position = home + Vector2(x2 * ACT_SC * 0.5, 0.0)
+
+
+func _paint_under(ci: CanvasItem) -> void:
+	for rec in _act_tele:
+		if not rec.on:
+			continue
+		var e: Enemy = rec.e
+		var t: Telegraph = rec.t
+		var home: Vector2 = e.get_meta(&"home")
+		var origin := home if t.shape == Telegraph.Shape.CIRCLE else e.position
+		var at := t.pos
+		if t.shape == Telegraph.Shape.CIRCLE:
+			# the circle's centre is in the slime's loop coordinates (x in world px from home)
+			ci.draw_set_transform(origin + Vector2(at.x * ACT_SC * 0.5, 0.0), 0.0, Vector2(ACT_SC, ACT_SC))
+			t.pos = Vector2.ZERO
+			t.paint(ci)
+			t.pos = at
+		else:
+			ci.draw_set_transform(origin, 0.0, Vector2(ACT_SC, ACT_SC))
+			t.paint(ci)
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	# the ground line the actors stand on
+	for e2 in _actors:
+		if _page == "act":
+			var home2: Vector2 = e2.get_meta(&"home")
+			Ink.seg(ci, home2 + Vector2(-300.0, 0.0), home2 + Vector2(300.0, 0.0), 2.0, Pal.COURT_MID)
+
+
 # --- page: telegraphs, projectiles, pickups ----------------------------------------------------------------------
 
 func _build_tele() -> void:
@@ -295,6 +512,8 @@ func _build_tele() -> void:
 
 func _paint_sheet(ci: CanvasItem) -> void:
 	match _page:
+		"bench":
+			_paint_bench(ci)
 		"kit":
 			_paint_kit(ci)
 		"tele":
@@ -303,6 +522,22 @@ func _paint_sheet(ci: CanvasItem) -> void:
 			_paint_pal(ci)
 	for l in _labels:
 		_text(ci, l.at, l.txt, l.size, l.col, l.mid)
+
+
+func _paint_bench(ci: CanvasItem) -> void:
+	var vs := _size()
+	var count := 300
+	var t0 := Time.get_ticks_usec()
+	for i in count:
+		ci.draw_set_transform(Vector2(40.0 + fposmod(i * 61.0, vs.x - 80.0), 120.0 + fposmod(i * 97.0, vs.y - 200.0)), 0.0, Vector2.ONE)
+		_kit_reset()
+		Kit.phase = float(i)
+		Kit.blob(ci, Kit.DOME, Vector2.ZERO, 25.0, 36.0, Kit.breathe(), 0.1, 1.0)
+		Kit.eyes(ci, 0.34, -0.5, 0.46, 3.2)
+	var us := float(Time.get_ticks_usec() - t0) / float(count)
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if G.frame % 30 == 0:
+		print("BENCH kit blob+eyes: %.1f us each (%d points)" % [us, Kit.DOME.size()])
 
 
 func _text(ci: CanvasItem, at: Vector2, txt: String, size: int, col: Color, mid: bool = true) -> void:

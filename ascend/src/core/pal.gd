@@ -10,9 +10,9 @@ class_name Pal
 ## HEAL / SHIELD / AWAKEN / PRISM are rare signals on top of that. Colour is information: if a
 ## shape does not mean one of the things above it is drawn in DARK.
 ##
-## CONTRAST (WCAG ratio against LIGHT, see contrast()): DARK 18.9 · MID 3.4 · DANGER 3.6 ·
-## CHAIN 5.2 / CHAIN_B 2.6 · NINJA 6.0 / NINJA_B 3.2 · PIRATE 3.2 / PIRATE_B 2.1 · AWAKEN 4.2 ·
-## HEAL 3.0 · SHIELD 2.6 · GOLD 1.7.
+## CONTRAST (WCAG ratio against LIGHT, measured with contrast(); `--tool=enemy_sheet --sheet=pal`
+## prints the table): DARK 18.8 · MID 3.3 · DANGER 4.1 · CHAIN 5.1 / CHAIN_B 2.6 · NINJA 6.0 /
+## NINJA_B 3.3 · PIRATE 3.3 / PIRATE_B 2.1 · AWAKEN 4.1 · HEAL 3.0 · SHIELD 2.6 · GOLD 1.8.
 ##   - Anything >= 3 reads alone on white as a thin line or small text.
 ##   - The _B siblings and SHIELD read alone as flat SHAPES (slash cores, sparks), not as hairlines.
 ##   - GOLD / CRIT / ELITE are light: use them as a FILL next to ink (a burst behind a black number,

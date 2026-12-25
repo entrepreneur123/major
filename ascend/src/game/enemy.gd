@@ -480,19 +480,18 @@ func tick_body_light(dt: float) -> void:
 
 # --- drawing ------------------------------------------------------------------------------------------
 # The base draws what every enemy shares; draw_body() draws the creature.
-#   spawn-in   a flat mark where it will stand, then a quick drop with a landing squash that hands
-#              over to the pop_squash the tick gives it. No portal, no fade.
-#   draw_sq    the squash / stretch for THIS frame (Actor.squash, or the drop's own). The base puts it
+#   spawn-in   a flat mark grows on the spot (drawn by the world, see spawn_mark()), then the body
+#              SPROUTS out of it: a flat line that shoots up tall and hands over to the pop_squash
+#              the tick gives it. In place — nothing is ever drawn outside the court. No portal, no fade.
+#   draw_sq    the squash / stretch for THIS frame (Actor.squash, or the sprout's own). The base puts it
 #              into the transform, which is right for bodies drawn with plain Ink calls; a body drawn
 #              with Kit calls Kit.begin(self) first, which takes the transform back to uniform and
 #              deforms the SHAPE instead, so its line keeps one weight.
-#   draw_at    where the feet are drawn this frame (hit jitter, height above the ground, the drop)
+#   draw_at    where the feet are drawn this frame (hit jitter, height above the ground)
 # Above the head, only when there is something to say: stun, a thin HP bar once it has been hurt,
 # the elite mark, status pips. No frames, no labels.
 
-const DROP_FROM := 0.55          # share of SPAWN_TIME at which the body appears, already falling
-const DROP_LAND := 0.80          # ... touches down (squashed) and springs up until 1.0
-const DROP_H := 150.0            # px it falls
+const POP_FROM := 0.7            # share of SPAWN_TIME at which the body sprouts (the last 0.18 s)
 const BAR_W := 34.0
 const BAR_H := 4.0
 
@@ -502,20 +501,19 @@ var draw_at: Vector2 = Vector2.ZERO
 static var _mark_pts: PackedVector2Array = PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
 
 
-## How high above the ground the body is DRAWN (a launch, a hop, the spawn drop); 0 = standing.
+## How high above the ground the body is DRAWN (a launch, a hop); 0 = standing.
 ## The world puts a small flat mark under anything that is up.
 func air_h() -> float:
-	if state == &"spawn":
-		if spawn_delay > 0.0:
-			return 0.0
-		var f := clampf(st / SPAWN_TIME, 0.0, 1.0)
-		if f >= DROP_LAND:
-			return 0.0
-		if f < DROP_FROM:
-			return DROP_H
-		var u := (f - DROP_FROM) / (DROP_LAND - DROP_FROM)
-		return DROP_H * (1.0 - u * u)
 	return z
+
+
+## 0..1 while the spot where this body is about to appear is marked on the ground (it grows);
+## 0 = no mark (not spawning, or already sprouting).
+func spawn_mark() -> float:
+	if state != &"spawn" or spawn_delay > 0.0:
+		return 0.0
+	var f := st / (SPAWN_TIME * POP_FROM)
+	return Mx.ease(Mx.E.OUT_CUBIC, clampf(f, 0.0, 1.0)) if f < 1.15 else 0.0
 
 
 func _draw() -> void:
@@ -528,15 +526,11 @@ func _draw() -> void:
 		return
 	if state == &"spawn":
 		var f := clampf(st / SPAWN_TIME, 0.0, 1.0)
-		if spawn_delay > 0.0 or f < DROP_FROM:
+		if spawn_delay > 0.0 or f < POP_FROM:
 			return
-		if f < DROP_LAND:
-			draw_sq = Vector2(0.8, 1.26)                 # falling: long and thin
-		else:
-			# landing: flat, then springing up into the (0.8, 1.2) pop the tick sets at SPAWN_TIME
-			var v := Mx.ease(Mx.E.OUT_QUAD, (f - DROP_LAND) / (1.0 - DROP_LAND))
-			draw_sq = Vector2(1.42, 0.58).lerp(Vector2(0.8, 1.2), v)
-		draw_at = Vector2(0.0, -air_h())
+		# a flat line on the ground that shoots up into the (0.8, 1.2) pop the tick sets at SPAWN_TIME
+		var v := Mx.ease(Mx.E.OUT_CUBIC, (f - POP_FROM) / (1.0 - POP_FROM))
+		draw_sq = Vector2(1.35, 0.06).lerp(Vector2(0.8, 1.2), v)
 	else:
 		var jx := sin(G.rt * 90.0) * 3.0 if jitter > 0.0 else 0.0
 		draw_at = Vector2(jx, -z)

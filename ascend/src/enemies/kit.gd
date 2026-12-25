@@ -34,7 +34,7 @@ class_name Kit
 
 enum { AUTO = -1, CALM, ANGRY, SHUT, OUCH }
 
-const TELL_T := 0.10            # a wind-up younger than this blinks the body solid DANGER
+const TELL_T := 0.05               # seconds a body blinks solid DANGER when its warning appears (3 frames)
 
 # ---- unit outlines: x in -1..1, y from 0 (the ground) up to -1 (the top). Convex. ----------------
 static var DOME: PackedVector2Array = round_shape(0.3, 2.15, 2.7)       # a gumdrop sitting on the ground
@@ -298,7 +298,7 @@ static func spring(time: float, hz: float = 4.0, damping: float = 7.0) -> float:
 
 ## A rounded body: widest at `belly` (0 = on the ground, 0.5 = the middle) of its height.
 ## `top_pow` / `bot_pow` shape the two halves: 2 = round, higher = boxier (flat top / flat bottom).
-static func round_shape(belly: float, top_pow: float, bot_pow: float, n: int = 40) -> PackedVector2Array:
+static func round_shape(belly: float, top_pow: float, bot_pow: float, n: int = 32) -> PackedVector2Array:
 	var dense := PackedVector2Array()
 	var m := 720
 	for i in m:
@@ -313,7 +313,7 @@ static func round_shape(belly: float, top_pow: float, bot_pow: float, n: int = 4
 
 
 ## A teardrop: round below, a soft point on top (a real spike would poke out of the even line).
-static func drop_shape(n: int = 40) -> PackedVector2Array:
+static func drop_shape(n: int = 32) -> PackedVector2Array:
 	var dense := PackedVector2Array()
 	var m := 720
 	var widest := 0.0
@@ -329,7 +329,7 @@ static func drop_shape(n: int = 40) -> PackedVector2Array:
 
 ## A polygon with rounded corners (`rad` = share of the shorter neighbouring edge each corner eats,
 ## 0..0.5). Corners in unit coords, in order around the shape.
-static func rounded(corners: PackedVector2Array, rad: float = 0.2, n: int = 40) -> PackedVector2Array:
+static func rounded(corners: PackedVector2Array, rad: float = 0.2, n: int = 32) -> PackedVector2Array:
 	var dense := PackedVector2Array()
 	var cn := corners.size()
 	var k := clampf(rad, 0.0, 0.5)
@@ -387,4 +387,11 @@ static func resample(pts: PackedVector2Array, n: int, sharp: float = 0.6) -> Pac
 			else:
 				out.append(b)
 			want = run + gap
-	return out
+	# no doubled points (the walk can land on the start again, or twice on a corner)
+	var clean := PackedVector2Array()
+	for q in out:
+		if clean.is_empty() or q.distance_squared_to(clean[clean.size() - 1]) > 0.000004:
+			clean.append(q)
+	if clean.size() > 3 and clean[0].distance_squared_to(clean[clean.size() - 1]) <= 0.000004:
+		clean.remove_at(clean.size() - 1)
+	return clean

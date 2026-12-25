@@ -83,17 +83,19 @@ func on_flinch() -> void:
 # above the banner still drive `pose` for the logic; the look does not read them), so every beat
 # is exact under hitstop and slow motion:
 #   move     a low hurried run, the blade cocked and bobbing
-#   windup   snaps the blade up and back PAST its mark, settles, then keeps coiling — a moving hold
+#   windup   dips, snaps the blade up and back PAST its mark, settles, rises onto its toes while it
+#            aims, and pulls back sharply once more just before it goes
 #   slash    the frame the warning fires is already the contact pose with the blade's smear behind
 #            it (that is the frame a hitstop freezes), then it overshoots and hangs on the follow-through
-#   recover  pushes back up and settles into its stance
-#   struck   folds back around the blow, head trailing
+#   recover  sags, spent, with the blade at the ground, then heaves itself back into its stance
+#   struck   folds around the blow, away from where it came from, head and arms trailing
 
 const HEAD_W := 13.0             # half width of the head block
 const HEAD_H := 23.0
 const BLEND_IN := 0.07           # seconds a new state takes to take over from the last drawn pose
 const SMEAR_T := 0.05            # seconds the blade's smear lives (3 frames)
 const BLADE_L := 40.0            # drawn length of the blade from the fist
+const SWING_FROM := 0.93         # share of the wind-up at which the downswing starts (2 frames early)
 
 static var L_STANCE: PackedFloat32Array = Rig.pose({
 	"torso": 14, "head": -8, "armF": 30, "elbowF": 80, "weaponF": 20, "armB": -24, "elbowB": 46,
@@ -104,22 +106,32 @@ static var L_HIT: PackedFloat32Array = Rig.pose({
 	"torso": -26, "head": 22, "armF": 118, "elbowF": 30, "weaponF": 46, "armB": 84, "elbowB": 18,
 	"legF": 36, "kneeF": 6, "legB": -4, "kneeB": 42, "rootX": -6,
 }, L_STANCE)
-# t = share of WINDUP
+static var L_HIT_BACK: PackedFloat32Array = Rig.pose({       # struck from behind: thrown forward, head and arms left behind
+	"torso": 36, "head": -26, "armF": -46, "elbowF": 24, "weaponF": -30, "armB": -72, "elbowB": 12,
+	"legF": 34, "kneeF": 34, "legB": -22, "kneeB": 8, "rootX": 7,
+}, L_STANCE)
+# t = share of WINDUP. Dip, snap the blade up and back PAST its mark, settle, a slow rise onto the
+# toes while it aims, and a last sharp pull into the back leg: the "and…" before the strike.
 static var L_WIND: Array = Rig.clip(L_STANCE, [
 	{"t": 0.0, "p": {}},
-	{"t": 0.08, "e": "out_quad", "p": {"torso": 24, "head": -14, "armF": 10, "elbowF": 70, "weaponF": 30, "kneeF": 34, "kneeB": 28, "rootY": 3}},
-	{"t": 0.26, "e": "out_cubic", "p": {"torso": -21, "head": 15, "armF": 206, "elbowF": 44, "weaponF": -20, "armB": 72, "elbowB": 28, "legF": 30, "kneeF": 8, "legB": -26, "kneeB": 30, "rootX": -8, "rootY": -3}},
-	{"t": 0.42, "e": "in_out_quad", "p": {"torso": -12, "head": 8, "armF": 190, "elbowF": 56, "weaponF": -24, "armB": 60, "elbowB": 40, "legF": 26, "kneeF": 14, "legB": -24, "kneeB": 26, "rootX": -6}},
-	{"t": 1.0, "e": "in_out_quad", "p": {"torso": -17, "head": 5, "armF": 200, "elbowF": 64, "weaponF": -30, "armB": 68, "elbowB": 34, "legF": 28, "kneeF": 12, "legB": -26, "kneeB": 36, "rootX": -10, "rootY": 2}},
+	{"t": 0.09, "e": "out_quad", "p": {"torso": 26, "head": -16, "armF": 4, "elbowF": 60, "weaponF": 40, "armB": -30, "kneeF": 36, "kneeB": 30}},
+	{"t": 0.27, "e": "out_cubic", "p": {"torso": -24, "head": 16, "armF": 212, "elbowF": 40, "weaponF": -20, "armB": 80, "elbowB": 20, "legF": 34, "kneeF": 6, "legB": -30, "kneeB": 34, "rootX": -10, "rootY": -3}},
+	{"t": 0.42, "e": "in_out_quad", "p": {"torso": -15, "head": 10, "armF": 196, "elbowF": 52, "weaponF": -26, "armB": 66, "elbowB": 34, "legF": 28, "kneeF": 12, "legB": -26, "kneeB": 28, "rootX": -7}},
+	{"t": 0.80, "e": "in_out_quad", "p": {"torso": -21, "head": 13, "armF": 204, "elbowF": 60, "weaponF": -34, "armB": 76, "elbowB": 24, "legF": 31, "kneeF": 6, "legB": -28, "kneeB": 30, "rootX": -10, "rootY": -5}},
+	{"t": SWING_FROM, "e": "in_quad", "p": {"torso": -28, "head": 19, "armF": 216, "elbowF": 70, "weaponF": -46, "armB": 86, "elbowB": 12, "legF": 35, "kneeF": 16, "legB": -33, "kneeB": 48, "rootX": -14}},
+	# the blade is already coming over the top when the warning runs out: the hit lands on the 3rd frame
+	{"t": 1.0, "e": "linear", "p": {"torso": 6, "head": -2, "armF": 152, "elbowF": 18, "weaponF": -8, "armB": 6, "elbowB": 20, "legF": 40, "kneeF": 26, "legB": -34, "kneeB": 16, "rootX": 2}},
 ])
-# t = seconds since the warning fired (slash 0.15 s + recover)
+# t = seconds since the warning fired (slash 0.15 s, then the recovery). The first key IS the
+# contact pose; it drives through, recoils, then the body sags — spent — before it heaves itself
+# upright again. That sag is the opening the player is given.
 static var L_SLASH: Array = Rig.clip(L_STANCE, [
-	{"t": 0.0, "p": {"torso": 32, "head": -16, "armF": 58, "elbowF": 4, "weaponF": 12, "armB": -44, "elbowB": 14, "legF": 40, "kneeF": 34, "legB": -34, "kneeB": 6, "rootX": 12}},
-	{"t": 0.034, "e": "out_quad", "p": {"torso": 44, "head": -20, "armF": 30, "elbowF": 0, "weaponF": 8, "armB": -56, "elbowB": 8, "legF": 46, "kneeF": 42, "legB": -38, "kneeB": 4, "rootX": 16, "rootY": 2}},
-	{"t": 0.13, "e": "out_cubic", "p": {"torso": 37, "head": -10, "armF": 40, "elbowF": 6, "weaponF": 10, "armB": -46, "elbowB": 16, "legF": 42, "kneeF": 38, "legB": -34, "kneeB": 8, "rootX": 13}},
-	{"t": 0.36, "e": "linear", "p": {"torso": 34, "head": -6, "armF": 44, "elbowF": 10, "weaponF": 10, "armB": -40, "elbowB": 20, "legF": 40, "kneeF": 36, "legB": -32, "kneeB": 10, "rootX": 12}},
-	{"t": 0.62, "e": "in_out_cubic", "p": {"torso": -3, "head": 4, "armF": 16, "elbowF": 62, "weaponF": 30, "armB": -8, "elbowB": 30, "legF": 14, "kneeF": 8, "legB": -12, "kneeB": 8, "rootY": -2}},
-	{"t": 0.82, "e": "in_out_quad", "p": {}},
+	{"t": 0.0, "p": {"torso": 34, "head": -18, "armF": 62, "elbowF": 4, "weaponF": 14, "armB": -48, "elbowB": 12, "legF": 44, "kneeF": 38, "legB": -36, "kneeB": 4, "rootX": 14}},
+	{"t": 0.034, "e": "out_quad", "p": {"torso": 46, "head": -22, "armF": 34, "elbowF": 0, "weaponF": 6, "armB": -60, "elbowB": 6, "legF": 48, "kneeF": 46, "legB": -40, "kneeB": 2, "rootX": 18}},
+	{"t": 0.13, "e": "out_cubic", "p": {"torso": 38, "head": -12, "armF": 42, "elbowF": 6, "weaponF": 8, "armB": -48, "elbowB": 16, "legF": 44, "kneeF": 40, "legB": -36, "kneeB": 6, "rootX": 14}},
+	{"t": 0.44, "e": "in_out_quad", "p": {"torso": 49, "head": 8, "armF": 20, "elbowF": 8, "weaponF": 2, "armB": -28, "elbowB": 32, "legF": 42, "kneeF": 48, "legB": -32, "kneeB": 14, "rootX": 12}},
+	{"t": 0.68, "e": "in_out_cubic", "p": {"torso": -7, "head": 7, "armF": 20, "elbowF": 72, "weaponF": 36, "armB": -10, "elbowB": 34, "legF": 14, "kneeF": 6, "legB": -12, "kneeB": 6, "rootY": -3}},
+	{"t": 0.88, "e": "in_out_quad", "p": {}},
 ])
 
 var _lp: PackedFloat32Array = Rig.new_pose()
@@ -137,13 +149,20 @@ func draw_body() -> void:
 	var hd := _lj.p[Rig.J_HEAD]
 	var up := (hd - _lj.p[Rig.J_NECK]).normalized()
 	var tilt := atan2(up.x, -up.y)
-	# the blade's smear: the arc it has just come through, for the first frames of the slash
-	if state == &"slash" and st < SMEAR_T and not preview:
+	# the blade's smear: the arc it has come through, on the frames of the downswing and just after
+	var smear := 0.0             # radians of arc behind the blade
+	var smear_w := 0.0
+	if not preview and state == &"slash" and st < SMEAR_T:
+		smear = 2.9 * (1.0 - st / SMEAR_T)
+		smear_w = 20.0 * (1.0 - st / SMEAR_T)
+	elif not preview and state == &"windup" and st > WINDUP * windup_mul() * SWING_FROM:
+		smear = 1.5 * (st / (WINDUP * windup_mul()) - SWING_FROM) / (1.0 - SWING_FROM)
+		smear_w = 14.0
+	if smear > 0.05:
 		var sh := _lj.p[Rig.J_SH]
 		var tip := _lj.tip(BLADE_L)
 		var a1 := (tip - sh).angle()
-		var k := 1.0 - st / SMEAR_T
-		Ink.crescent(self, sh, sh.distance_to(tip) + 3.0, a1 - 2.9 * k, a1 + 0.05, 20.0 * k, c, 0.86, 22)
+		Ink.crescent(self, sh, sh.distance_to(tip) + 3.0, a1 - smear, a1 + 0.05, smear_w, c, 0.86, 22)
 	Kit.figure(self, _lj)
 	# the blade: the body's own line, tapering, with a short guard across the fist
 	var grip := _lj.hand(true)
@@ -152,7 +171,13 @@ func draw_body() -> void:
 	Ink.taper(self, grip - along * 5.0, grip + along * BLADE_L, Kit.lw, 2.0, c)
 	Ink.stroke(self, grip + along * 3.0 - across * 6.5, grip + along * 3.0 + across * 6.5, 4.0, c)
 	Kit.solid_blob(self, Kit.BOX, hd - up * (HEAD_H * 0.5), HEAD_W, HEAD_H, Vector2.ONE, 0.0, 0.0, tilt)
-	Kit.eyes_px(self, hd + Vector2(3.5, -1.0).rotated(tilt), 9.0, 2.3, Kit.AUTO, Pal.LIGHT)
+	var eye := Kit.AUTO
+	if not preview and dying_t < 0.0 and stagger_t <= 0.0 and stun_t <= 0.0:
+		if state == &"slash":
+			eye = Kit.ANGRY
+		elif state == &"recover" and st > 0.1 and st < 0.5:
+			eye = Kit.SHUT             # spent
+	Kit.eyes_px(self, hd + Vector2(3.5, -1.0).rotated(tilt), 9.0, 2.3, eye, Pal.LIGHT)
 
 
 ## Fill _lp with the pose for this frame.
@@ -177,7 +202,8 @@ func _look_pose() -> void:
 			blend_in = 0.0
 		&"struck":
 			# snaps into the hit pose, eases out of it as the stagger ends
-			Rig.blend(_lp, L_STANCE, L_HIT, Mx.ease(Mx.E.OUT_QUAD, stagger_t / FLINCH_TIME))
+			var hit_pose := L_HIT_BACK if push.x * facing > 40.0 else L_HIT
+			Rig.blend(_lp, L_STANCE, hit_pose, Mx.ease(Mx.E.OUT_QUAD, stagger_t / FLINCH_TIME))
 			blend_in = 0.0
 		_:
 			if stun_t > 0.0 and not preview:

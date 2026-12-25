@@ -511,14 +511,20 @@ static func poly(ci: CanvasItem, pts: PackedVector2Array, centre: Vector2, col: 
 		n = pts.size()
 	if n < 3:
 		return
-	_c3[0] = col
-	_c3[1] = col
-	_c3[2] = col
-	_p3[0] = centre
-	for i in n:
-		_p3[1] = pts[i]
-		_p3[2] = pts[(i + 1) % n]
-		ci.draw_primitive(_p3, _c3, _uv3)
+	# two fan triangles per call
+	_col(col)
+	_uv[0] = _uv3[0]
+	_uv[1] = _uv3[0]
+	_uv[2] = _uv3[0]
+	_uv[3] = _uv3[0]
+	_p[0] = centre
+	var i := 0
+	while i < n:
+		_p[1] = pts[i]
+		_p[2] = pts[(i + 1) % n]
+		_p[3] = pts[(i + 2) % n] if i + 1 < n else _p[2]
+		ci.draw_primitive(_p, _c, _uv)
+		i += 2
 
 
 ## Outline of a closed polyline: ONE even line weight all the way round, mitred joints, both
@@ -529,7 +535,53 @@ static func loop(ci: CanvasItem, pts: PackedVector2Array, w: float, col: Color, 
 		n = pts.size()
 	if n < 3 or w <= 0.05:
 		return
-	_strip(ci, pts, n, true, w, w, col)
+	# even weight, closed: each segment's direction is worked out once and shared by its two ends
+	var hw := maxf(w * 0.5, MIN_R)
+	var h := hw + PAD
+	var k := h / hw
+	_col(col)
+	_uv[0] = Vector2(UVO, UVO - k)
+	_uv[1] = _uv[0]
+	_uv[2] = Vector2(UVO, UVO + k)
+	_uv[3] = _uv[2]
+	var last := pts[n - 1]
+	var d0 := (pts[0] - last).normalized()
+	var first_a := Vector2.ZERO
+	var first_b := Vector2.ZERO
+	var prev_a := Vector2.ZERO
+	var prev_b := Vector2.ZERO
+	for i in n:
+		var p := pts[i]
+		var d1 := ((pts[i + 1] if i + 1 < n else pts[0]) - p).normalized()
+		if d1 == Vector2.ZERO:             # a doubled point: carry the direction through
+			d1 = d0
+		elif d0 == Vector2.ZERO:
+			d0 = d1
+		var tng := d0 + d1
+		var tl := tng.length()
+		tng = tng / tl if tl > 0.0001 else Vector2(-d0.y, d0.x)
+		# mitre: the offset point is `h` away from BOTH neighbouring segments (limit 2.2 x)
+		var reach := h / maxf(tng.x * d0.x + tng.y * d0.y, 0.45)
+		var off := Vector2(-tng.y * reach, tng.x * reach)
+		var a := p + off
+		var b := p - off
+		if i > 0:
+			_p[0] = prev_a
+			_p[1] = a
+			_p[2] = b
+			_p[3] = prev_b
+			ci.draw_primitive(_p, _c, _uv)
+		else:
+			first_a = a
+			first_b = b
+		prev_a = a
+		prev_b = b
+		d0 = d1
+	_p[0] = prev_a
+	_p[1] = first_a
+	_p[2] = first_b
+	_p[3] = prev_b
+	ci.draw_primitive(_p, _c, _uv)
 
 
 ## An open polyline stroke with round caps; the width runs from `w0` at the first point to `w1`

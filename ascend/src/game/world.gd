@@ -787,6 +787,10 @@ func draw_ground(ci: CanvasItem) -> void:
 	for e in enemies:
 		if e.dying_t < 0.0:
 			_air_mark(ci, e.position, e.radius * e.draw_scale, e.air_h())
+			var born := e.spawn_mark()
+			if born > 0.0:
+				var mr := e.radius * e.draw_scale * 1.15 * born
+				Ink.ellipse(ci, e.position, mr, mr * 0.38, Pal.COURT_MID)
 	for o in orbs:
 		_draw_orb(ci, o)
 
