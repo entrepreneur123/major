@@ -139,6 +139,9 @@ var _lfrom: PackedFloat32Array = Rig.new_pose()
 var _lj: Rig.Joints = Rig.Joints.new()
 var _lstate: StringName = &"-"
 var _lsince: float = 0.0
+var _lidle: PackedFloat32Array = Rig.new_pose()
+var _lrun_seen: float = -1.0
+var _lmoved_at: float = -9.0
 
 
 func draw_body() -> void:
@@ -213,6 +216,16 @@ func _look_pose() -> void:
 			else:
 				Rig.run(_lp, L_STANCE, _run_phase, L_RUN)
 				_lp[Rig.WEAPON_F] = 20.0 + sin(_run_phase * 2.0) * 9.0       # the blade bobs a beat behind the hand
+				# standing (holding a post, waiting its turn): settle out of the stride into the
+				# guard instead of freezing mid-step. Judged on the world clock, so a hit-stop
+				# never counts as "stopped".
+				if _run_phase != _lrun_seen:
+					_lrun_seen = _run_phase
+					_lmoved_at = G.t
+				var still := smoothstep(0.08, 0.3, G.t - _lmoved_at)
+				if still > 0.0:
+					Rig.idle(_lidle, L_STANCE, G.t * 1.2 + float(seed_id % 7))
+					Rig.blend(_lp, _lp, _lidle, still)
 	var since := G.t - _lsince
 	if blend_in > 0.0 and since < blend_in:
 		Rig.blend(_lp, _lfrom, _lp, Mx.ease(Mx.E.OUT_QUAD, since / blend_in))

@@ -95,7 +95,7 @@ func on_flinch() -> void:
 
 const BODY_W := 25.0             # half width at rest (outer edge of the line; the hit radius is 20)
 const BODY_H := 36.0
-const IDLE_PAUSE := 0.25         # the pause think() takes before each move
+const IDLE_PAUSE := 0.25         # the pause think() takes before each move (see _look_pause)
 const HOP_TIME := HOP_EVERY * 0.55
 
 
@@ -109,9 +109,12 @@ func draw_body() -> void:
 	if acting:
 		match state:
 			&"idle":
-				# the quarter second between moves: up out of the landing, then down into the next one
-				act *= Kit.stretch(0.13 * sin(clampf((st - 0.03) / 0.13, 0.0, 1.0) * PI))
-				act *= Kit.crouch((st - 0.15) / (IDLE_PAUSE - 0.15), 0.22)
+				# the pause between moves: up out of the landing, then down into the next one. The
+				# crouch is timed against the pause the logic really takes, so it is deepest on the
+				# frame the hop starts however long this slime rests.
+				var pause := _look_pause()
+				act *= Kit.stretch(0.13 * sin(clampf((st - 0.03) / (pause * 0.5), 0.0, 1.0) * PI))
+				act *= Kit.crouch((st - pause * 0.55) / (pause * 0.45), 0.22)
 				# what is left of the last landing: the top tips on over the feet and swings back
 				lean = _travel_x(_hop_to - _hop_from) * 0.22 * Kit.spring(st, 3.4, 9.0)
 			&"hop":
@@ -138,6 +141,13 @@ func draw_body() -> void:
 		lean = clampf(-push.x * facing / 1100.0, -0.4, 0.4)
 	Kit.blob(self, Kit.DOME, Vector2(shake, 0.0), BODY_W, BODY_H, act, lean, lean * 9.0)
 	Kit.eyes(self, 0.34, -0.5, 0.46, 3.2, eye)
+
+
+## Seconds think() rests between two moves: the logic's own per-slime value when it has one
+## (`_pause`), else the fixed quarter second.
+func _look_pause() -> float:
+	var v: Variant = get(&"_pause")
+	return maxf(float(v), 0.08) if v != null else IDLE_PAUSE
 
 
 ## How much of a ground move runs along the way the body faces (-1 backward … +1 forward).
