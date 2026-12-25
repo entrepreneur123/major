@@ -17,6 +17,7 @@ extends Node
 ##                     PROBE f=.. t=.. pos=(world) scr=(canvas px) vel=(..) stick=(..) act=.. face=..
 ##                           freeze=(hitstop left) stun=(hit stun left) cd=(dash/skill cooldown left)
 ##                           tgt=(kind of the enemy being attacked @ its edge distance)
+##                           ph=(Director.Phase) and " locked" while the hero's input is locked
 ##
 ## Positions are LOGICAL canvas px (what the UI code uses); a negative X / Y counts from the right /
 ## bottom edge. Events go through Input.parse_input_event, the same path as a real finger. They are
@@ -62,7 +63,12 @@ func _ready() -> void:
 	if G.args.has("probe"):
 		_probe_a = float(pr[0]) if pr.size() >= 1 and pr[0] != "" else 0.0
 		_probe_b = float(pr[1]) if pr.size() >= 2 else 1.0e9
-	_ev.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return float(x.t) < float(y.t))
+	# stable order: events with the same time keep the order they were written in (a move never
+	# comes after its own lift)
+	for k in _ev.size():
+		_ev[k]["seq"] = k
+	_ev.sort_custom(func(x: Dictionary, y: Dictionary) -> bool:
+		return float(x.t) < float(y.t) or (float(x.t) == float(y.t) and int(x.seq) < int(y.seq)))
 
 
 ## One finger's path: waypoints at an even speed, optional stops, then a rest and the lift.
@@ -178,6 +184,7 @@ func _process(_delta: float) -> void:
 		var tgt := "-"
 		if p.acting() and is_instance_valid(p.aim_target):
 			tgt = "%s@%d" % [p.aim_target.kind, int(p.position.distance_to(p.aim_target.position) - p.aim_target.radius)]
-		print("PROBE f=%d t=%.3f pos=(%.2f,%.2f) scr=(%.2f,%.2f) vel=(%.1f,%.1f) stick=(%.2f,%.2f) act=%s face=%d freeze=%.3f stun=%.2f cd=%.2f/%.2f tgt=%s" % [
+		print("PROBE f=%d t=%.3f pos=(%.2f,%.2f) scr=(%.2f,%.2f) vel=(%.1f,%.1f) stick=(%.2f,%.2f) act=%s face=%d freeze=%.3f stun=%.2f cd=%.2f/%.2f tgt=%s ph=%d%s" % [
 			G.frame, G.rt, p.position.x, p.position.y, scr_pos.x, scr_pos.y, p.vel.x, p.vel.y, Pad.stick.x, Pad.stick.y, kind_now, p.facing,
-			maxf(G.world.hitstop, 0.0), maxf(p.stun_t, 0.0), p.cd_dash.left(), p.cd_skill.left(), tgt])
+			maxf(G.world.hitstop, 0.0), maxf(p.stun_t, 0.0), p.cd_dash.left(), p.cd_skill.left(), tgt,
+			int(G.dir.phase) if G.dir != null else -1, " locked" if p.input_locked else ""])

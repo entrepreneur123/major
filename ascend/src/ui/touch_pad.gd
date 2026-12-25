@@ -18,9 +18,15 @@ extends Control
 ## and a finger that went down on a button never steers.
 ##
 ## Robustness: every finger is tracked by its touch index (a second finger can tap a skill while the
-## first keeps steering); overlays, focus loss, app pause, rotation / resize and any Pad.reset() let go
-## of everything; a finger still resting on the glass afterwards becomes the stick again as soon as it
-## moves; a mouse-emulated touch whose button-up was lost (web, outside the canvas) is let go.
+## first keeps steering). The pad always knows which fingers are physically on the glass (it watches
+## every touch event, also the ones routed to an overlay), so:
+##   - overlays, focus loss, app pause, rotation / resize and any Pad.reset() let go of everything; a
+##     finger still resting on the glass afterwards becomes the stick again as soon as it moves;
+##   - a finger whose lift was swallowed elsewhere (an overlay, the pause button) is let go, and a
+##     stray event of a finger that is not down is ignored — the stick can never be left "taken";
+##   - a second finger (or a palm) resting on the court never blocks the controls: the stick goes to
+##     the finger that actually drags, but is never taken from a thumb that is steering;
+##   - a mouse-emulated touch whose button-up was lost (web, outside the canvas) is let go.
 ##
 ## Called by the Ui root: tick(dt), touch(index, pos, pressed), drag(index, pos), release_all().
 ## For the HUD / other screens:
@@ -37,6 +43,7 @@ const LINE := 4.0                       # outline width of a button (logical px 
 const K_STICK := 0
 const K_BTN := 1
 const K_DEAD := 2                       # a finger that must do nothing until it lifts
+const K_WAIT := 3                       # on the court while another finger has the stick
 
 
 class Btn:
@@ -68,9 +75,11 @@ var _dash := Btn.new()
 var _skill := Btn.new()
 var _sub := Btn.new()
 
+var _fingers: Dictionary = {}           # touch index -> true: physically down (from _input, whoever got the event)
 var _kind: Dictionary = {}              # touch index -> K_*
 var _held: Dictionary = {}              # touch index -> Btn it holds
 var _born_btn: Dictionary = {}          # touch index -> true: went down on a button (never steers)
+var _wait_at: Dictionary = {}           # touch index -> where a K_WAIT finger rests
 var _emu: Dictionary = {}               # touch index -> true: emulated from the mouse
 var _stick_id: int = -1
 var _origin: Vector2 = Vector2.ZERO
@@ -118,12 +127,17 @@ func _notification(what: int) -> void:
 				_drop_all()
 
 
-## Only looks at the events (the Ui root routes them): which touch indices are the mouse in disguise.
+## Only LOOKS at the events (the Ui root routes them, and runs after this): which fingers are on the
+## glass right now, and which of them are the mouse in disguise.
 func _input(ev: InputEvent) -> void:
 	if ev is InputEventScreenTouch:
 		var e := ev as InputEventScreenTouch
 		if e.pressed:
+			_fingers[e.index] = true
 			_emu[e.index] = e.device == InputEvent.DEVICE_ID_EMULATION
+			_born_btn.erase(e.index)
+		else:
+			_fingers.erase(e.index)
 
 
 # --- layout ------------------------------------------------------------------------------------------
@@ -232,7 +246,6 @@ func touch(index: int, pos: Vector2, pressed: bool) -> void:
 		return
 	if _kind.has(index):
 		_lift(index)                    # a second "down" for a finger whose "up" got lost
-	_born_btn.erase(index)
 	var b := _btn_at(pos)
 	if b != null:
 		_born_btn[index] = true
@@ -251,7 +264,8 @@ func touch(index: int, pos: Vector2, pressed: bool) -> void:
 	elif _stick_id == -1:
 		_begin_stick(index, pos)
 	else:
-		_kind[index] = K_DEAD           # the first finger owns the stick until it lifts
+		_kind[index] = K_WAIT           # the stick is taken: wait (see drag)
+		_wait_at[index] = pos
 
 
 func drag(index: int, pos: Vector2) -> void:
@@ -259,14 +273,34 @@ func drag(index: int, pos: Vector2) -> void:
 	if kind == K_STICK:
 		_thumb = pos
 		_apply_stick()
-	elif kind == -1 and _stick_id == -1 and not _born_btn.has(index):
-		# A finger that is down but unknown — it rested on the glass through a pause, an overlay or
-		# a focus change. The moment it moves it is the stick again, with its origin where it is now.
-		_begin_stick(index, pos)
+		return
+	if kind == -1:
+		# A finger that is down but unknown — it rested on the glass through a pause, an overlay or a
+		# focus change. It may steer again (unless it went down on a button, or is not down at all).
+		if _born_btn.has(index) or not _fingers.has(index):
+			return
+		kind = K_WAIT
+		_kind[index] = K_WAIT
+		_wait_at[index] = pos
+	if kind != K_WAIT:
+		return
+	if _stick_id == -1:
+		_begin_stick(index, pos)        # nobody steers: this finger does, from where it is now
+	elif not _moving:
+		# The stick finger rests, this one drags: the stick goes to the finger that moves.
+		var from: Vector2 = _wait_at.get(index, pos)
+		if pos.distance_to(from) > Cfg.STICK_DEAD * _k * 1.5:
+			_kind[_stick_id] = K_WAIT
+			_wait_at[_stick_id] = _thumb
+			_stick_id = -1
+			_begin_stick(index, from)
+			_thumb = pos
+			_apply_stick()
 
 
 func _begin_stick(index: int, pos: Vector2) -> void:
 	_kind[index] = K_STICK
+	_wait_at.erase(index)
 	_stick_id = index
 	_origin = pos
 	_thumb = pos
@@ -277,6 +311,7 @@ func _begin_stick(index: int, pos: Vector2) -> void:
 func _lift(index: int) -> void:
 	var kind: int = _kind.get(index, -1)
 	_kind.erase(index)
+	_wait_at.erase(index)
 	if kind == K_STICK:
 		_end_stick()
 	elif kind == K_BTN:
@@ -332,6 +367,7 @@ func _drop_all() -> void:
 			Pad.release(b.id)
 	_kind.clear()
 	_held.clear()
+	_wait_at.clear()
 
 
 # --- frame -------------------------------------------------------------------------------------------
@@ -342,7 +378,7 @@ func tick(dt: float) -> void:
 		_layout()
 	if Pad.epoch != _epoch:
 		release_all()                   # someone reset the Pad: these fingers are stale
-	_watch_mouse()
+	_watch_fingers()
 	_sync_buttons()
 	for b in _btns:
 		var want := 1.0 if b.finger != -1 else 0.0
@@ -359,12 +395,16 @@ func tick(dt: float) -> void:
 	queue_redraw()
 
 
-## A mouse button released outside the window can lose its "up": never leave the hero running.
-func _watch_mouse() -> void:
-	if _kind.is_empty() or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+## Fingers that are no longer on the glass must not hold anything: a lift that was routed elsewhere
+## (an overlay, the pause button), or a mouse button released outside the window.
+func _watch_fingers() -> void:
+	if _kind.is_empty():
 		return
+	var mouse_up := not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	for index: int in _kind.keys():
-		if _emu.get(index, false):
+		if mouse_up and _emu.get(index, false):
+			_fingers.erase(index)
+		if not _fingers.has(index):
 			_lift(index)
 			_emu.erase(index)
 

@@ -10,6 +10,7 @@ const START_KICK := 0.5           # share of the wanted speed the hero already h
 const WALL_SLIDE := 0.6           # how much of a diagonal push into the border is kept along it
 const BODY_PUSH := 90.0           # px/s enemy bodies push the hero out of an overlap (far below his own speed)
 const BODY_SLOW := 0.55           # speed factor while wading into an enemy body: slowed, never locked
+const LUNGE_GUESS := 24.0         # lunge assumed for a combo step that has not been swung yet
 const ESCAPE_DIRS := 12           # directions an idle dash chooses between
 const ESCAPE_ROOM := 260.0        # ... more room than this around the landing spot is not worth more
 const DASH_DIST := 170.0
@@ -116,7 +117,7 @@ func set_job(new_job: Job) -> void:
 	auto_tgt = null
 	_track = false
 	_lunge_memo.resize(maxi(new_job.combo_len, 0))
-	_lunge_memo.fill(0.0)
+	_lunge_memo.fill(LUNGE_GUESS)
 	new_job.equip(self)
 	Rig.copy(pose, new_job.stance)
 
@@ -519,8 +520,8 @@ func _try_start() -> void:
 	if not b.is_empty():
 		combo_step = (step + 1) % job.combo_len
 		start_action(b)
-		if step < _lunge_memo.size() and b.has("lunge"):
-			var l: Dictionary = b.lunge
+		if step < _lunge_memo.size():
+			var l: Dictionary = b.get("lunge", {})
 			_lunge_memo[step] = maxf(0.0, float(l.get("dist", 0.0)))
 
 
