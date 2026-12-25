@@ -57,6 +57,7 @@ var telegraphs: Array[Telegraph] = []
 var spawn_delay: float = 0.0
 var off_screen_t: float = 0.0
 var orb_drop: bool = false
+var no_orbs: bool = false            # true = never drops a heal orb, not even the random one (분열 조각)
 
 var _stacks: Dictionary = {}         # id -> {"n": int, "until": float, "max": int}
 var _vuln: Dictionary = {}           # id -> {"add": float, "until": float}

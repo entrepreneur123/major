@@ -491,7 +491,7 @@ func _resolve(e: Enemy, h: Hit, index: int) -> void:
 func on_enemy_dead(e: Enemy, h: Hit) -> void:
 	Feel.kill(e, h)
 	var miss := 1.0 - clampf(player.hp / maxf(player.max_hp, 1.0), 0.0, 1.0)
-	if e.orb_drop or (not e.is_boss and G.rng.randf() < 0.04 + 0.08 * miss):
+	if not e.no_orbs and (e.orb_drop or (not e.is_boss and G.rng.randf() < 0.04 + 0.08 * miss)):
 		drop_orb(e.position)
 	director.on_enemy_dead(e)
 

@@ -1,0 +1,299 @@
+extends Enemy
+## 투석꾼 (slinger) — the first ranged enemy. Skill tested: sidestep a slow shot, then close in.
+## Loop: hold 320–420 px from the hero where the player can SEE it (keep_range, cut to the visible
+## part of the portrait view) → back off while the hero is closer than 180 px (1.5 s of running at
+## most, then it stands its ground) → aim 0.7 s: a lane that TRACKS the hero for 0.5 s and LOCKS for
+## the last 0.2 s → a stone (r 9, 400 px/s, range 700) flies down exactly that lane → reload: 0.3 s
+## follow-through + 0.9 s rooted to the spot, and no new stone for 2.6 s (the punish window).
+## Specialist (`poise`): the aim cannot be flinched away; a kill or a stun cancels the shot.
+## Takes the "ranged" attack-token slot, so only one slinger aims at a time.
+
+const HOLD_MIN := 320.0
+const HOLD_MAX := 420.0
+const SHOOT_MAX := 460.0        # may still throw from a little outside the band (while repositioning)
+const VIEW_MARGIN := 36.0       # it only starts to aim this far inside the visible area
+const SPREAD := 70.0            # slingers stand further apart than the default 40 px
+const FLEE_DIST := 180.0
+const FLEE_MAX := 1.5           # seconds of backing off before it has to stand and fight
+const FLEE_SPEED := 1.25
+const AIM_TIME := 0.7
+const AIM_TRACK := 0.5          # the lane follows the hero this long, then locks
+const THROW_TIME := 0.3
+const ROOT_TIME := 0.9          # rooted while it loads the next stone
+const COOLDOWN := 2.6
+const STONE_SPEED := 400.0
+const STONE_R := 9.0
+const STONE_RANGE := 700.0
+const STONE_H := 40.0
+const STONE_KNOCK := 30.0
+const MUZZLE := 18.0
+## Drawn lane = what the stone really sweeps: a telegraph tests the hero's ground point with half
+## the hero's radius as padding, the stone hits at (its radius + the hero's radius).
+const LANE_W := 2.0 * (STONE_R + Cfg.PLAYER_RADIUS * 0.5)
+
+var _aim: Vector2 = Vector2.RIGHT
+var _tele: Telegraph = null
+var _locked: bool = false
+var _ready_at: float = 0.0
+var _flee_left: float = FLEE_MAX
+var _moving: bool = false
+
+
+func setup() -> void:
+	poise = true
+	radius = 16.0
+	body_h = 72.0
+	_ready_at = G.t + spawn_delay + SPAWN_TIME + 0.6 + float(seed_id % 11) * 0.1
+	_look_init()
+
+
+func think(dt: float) -> void:
+	_moving = false
+	match state:
+		&"idle":
+			_think_idle(dt)
+		&"aim":
+			if _tele == null or _tele.cancelled:
+				# the warning was taken away (hero died, stage ended): stand down
+				_tele = null
+				release_token()
+				set_state(&"idle")
+				return
+			_aim = _tele.dir
+			_tele.length = _lane(_aim)
+			_face(_aim)
+			if not _locked and _tele.t >= _tele.track_until:
+				_locked = true
+				Sfx.play(&"telegraph_tick", 0.6, 1.5)
+				_fx_lock()
+		&"throw":
+			if st >= THROW_TIME:
+				release_token()
+				set_state(&"reload")
+		&"reload":
+			if st >= ROOT_TIME:
+				set_state(&"idle")
+
+
+func _think_idle(dt: float) -> void:
+	var pl := world.player
+	var d := dist_to_player()
+	var crowded := d < FLEE_DIST
+	# 1) the hero is on top of it: back off — for a limited time, then it has to stand and fight
+	if crowded and _flee_left > 0.0:
+		_flee_left -= dt
+		_hold(dt, FLEE_SPEED)
+		return
+	if d >= FLEE_DIST + 40.0:
+		_flee_left = minf(FLEE_MAX, _flee_left + dt * 0.5)
+	# 2) a stone is loaded, the player can see the thrower, and it is this one's turn
+	if G.t >= _ready_at and not pl.dead and d <= SHOOT_MAX and _view(VIEW_MARGIN).has_point(position) and want_token(true):
+		_start_aim()
+		return
+	# 3) keep the range (cornered: no more running)
+	if crowded:
+		face_player()
+	else:
+		_hold(dt, 1.0)
+
+
+## keep_range() with the band cut to what the player can really see: under the HUD and above the
+## thumbs the view is shorter than the 320–420 px band, so there the slinger comes closer.
+func _hold(dt: float, mult: float) -> void:
+	var pp := world.player.position
+	var v := position - pp
+	var far := HOLD_MAX
+	if v.length() > 1.0:
+		far = minf(far, _reach(_view(VIEW_MARGIN + 8.0), pp, v.normalized()))
+	far = maxf(far, 130.0)
+	var near := maxf(minf(HOLD_MIN, far - 50.0), 80.0)
+	var before := position
+	keep_range(dt, near, far, mult)
+	separate(dt, SPREAD)
+	_moving = position.distance_squared_to(before) > 0.01
+
+
+## The part of the screen where this whole figure is visible: inside the view, below the HUD,
+## above the control zone under the thumbs. World space.
+func _view(margin: float) -> Rect2:
+	var c := world.cam_pos
+	var hv := world.view_half
+	var top := c.y - hv.y + Cfg.HUD_TOP / Cfg.CAM_ZOOM + body_h * draw_scale + margin
+	var bottom := c.y + hv.y - Cfg.CTRL_ZONE / Cfg.CAM_ZOOM - margin
+	var half_w := maxf(hv.x - radius * draw_scale - margin, 1.0)
+	return Rect2(c.x - half_w, top, half_w * 2.0, maxf(bottom - top, 1.0))
+
+
+## Distance from `from` along the unit vector `dir` to the border of `box` (0 if already outside).
+static func _reach(box: Rect2, from: Vector2, dir: Vector2) -> float:
+	var t := INF
+	if dir.x > 0.0001:
+		t = minf(t, (box.end.x - from.x) / dir.x)
+	elif dir.x < -0.0001:
+		t = minf(t, (box.position.x - from.x) / dir.x)
+	if dir.y > 0.0001:
+		t = minf(t, (box.end.y - from.y) / dir.y)
+	elif dir.y < -0.0001:
+		t = minf(t, (box.position.y - from.y) / dir.y)
+	return maxf(t, 0.0)
+
+
+## Length of the stone's lane from here along `dir`: muzzle + range, cut at the arena wall.
+func _lane(dir: Vector2) -> float:
+	return clampf(_reach(Cfg.ARENA, position, dir), 60.0, MUZZLE + STONE_RANGE)
+
+
+func _start_aim() -> void:
+	var v := to_player()
+	_aim = v.normalized() if v.length() > 1.0 else Vector2(facing, 0)
+	_face(_aim)
+	_locked = false
+	_tele = warn_strip(position, _aim, _lane(_aim), LANE_W, AIM_TIME, dmg, {
+		"track": AIM_TRACK * windup_mul(), "track_mode": 2, "on_fire": _release, "knock": STONE_KNOCK,
+	})
+	set_state(&"aim")
+
+
+## The lane is full: the stone leaves along it. (on_fire replaces the strip's own damage — the
+## stone is the hit.)
+func _release(t: Telegraph) -> void:
+	_tele = null
+	if dead or state != &"aim":
+		return
+	_aim = t.dir
+	_face(_aim)
+	var from := position + _aim * MUZZLE
+	var stone := shoot(from, _aim, STONE_SPEED, STONE_R, dmg, maxf(t.length - MUZZLE, 30.0), {
+		"style": &"stone", "knock": STONE_KNOCK, "height": STONE_H, "on_end": _fx_stone_end,
+	})
+	_ready_at = G.t + COOLDOWN * (0.7 if affix == &"swift" else 1.0)
+	set_state(&"throw")
+	Sfx.play(&"enemy_shot", 0.8)
+	_fx_throw(stone, from)
+
+
+func _face(d: Vector2) -> void:
+	if absf(d.x) > 0.12:
+		facing = 1 if d.x > 0.0 else -1
+
+
+func on_flinch() -> void:
+	_tele = null
+	_locked = false
+	_moving = false
+
+
+# ======== LOOK ========
+# Placeholder: a tall hooded kite on two short legs, one arm with a sling. Reads as "thin, upright,
+# something dangling / whirling from the hand". The whirling stone is the dangerous bit.
+
+const SLING := 22.0
+const WHIRL_R := 24.0
+
+
+func _look_init() -> void:
+	body_col = Pal.ENEMY_B
+
+
+## Figure-space hub of the whirl (above the raised hand) and the stone on it while aiming.
+func _whirl_hub() -> Vector2:
+	return Vector2(4.0, -body_h - 12.0)
+
+
+func _whirl_angle() -> float:
+	if _tele == null:
+		return 0.0
+	# accelerates over the wind-up: 9 rad/s → 30 rad/s (integrated, so it needs no state)
+	var u := _tele.t
+	return 9.0 * u + 21.0 * u * u / (2.0 * maxf(_tele.dur, 0.01))
+
+
+func _stone_at() -> Vector2:
+	var a := _whirl_angle()
+	return _whirl_hub() + Vector2(cos(a) * WHIRL_R, sin(a) * WHIRL_R * 0.34)
+
+
+func draw_body() -> void:
+	var c := tint()
+	var aiming := state == &"aim" and _tele != null and not preview
+	var rooted := state == &"reload" and not preview
+	var swing := sin(G.t * 11.0 + float(seed_id % 7)) if _moving and not preview else 0.0
+	var sink := 10.0 if rooted else 0.0                   # hunched over the sling while it reloads
+	var lean := 0.0
+	if rooted or (state == &"throw" and not preview):
+		lean = 9.0
+	elif aiming:
+		lean = -5.0
+	# legs
+	Ink.stroke(self, Vector2(-6.0, -20.0 + sink), Vector2(-8.0 + swing * 5.0, 0.0), 5.0, c)
+	Ink.stroke(self, Vector2(6.0, -20.0 + sink), Vector2(8.0 - swing * 5.0, 0.0), 5.0, c)
+	# kite body: narrow shoulders up high, widest at the chest, a point at the hem
+	var top := Vector2(lean, -body_h + sink)
+	var front := Vector2(19.0 + lean * 0.5, -46.0 + sink)
+	var hem := Vector2(0.0, -12.0 + sink)
+	var back := Vector2(-19.0 + lean * 0.5, -40.0 + sink)
+	Ink.quad(self, top, front, hem, back, c)
+	Ink.stroke(self, top, front, 5.0, c)
+	Ink.stroke(self, front, hem, 5.0, c)
+	Ink.stroke(self, hem, back, 5.0, c)
+	Ink.stroke(self, back, top, 5.0, c)
+	# face: one pale slit under the hood
+	Ink.stroke(self, Vector2(3.0 + lean * 0.8, -55.0 + sink), Vector2(11.0 + lean * 0.8, -54.0 + sink), 4.0, Pal.LIGHT)
+	# arm + sling
+	var shoulder := Vector2(8.0 + lean * 0.6, -48.0 + sink)
+	if aiming:
+		var hub := _whirl_hub()
+		var stone := _stone_at()
+		var a := _whirl_angle()
+		Ink.stroke(self, shoulder, hub + Vector2(0.0, 10.0), 5.0, c)
+		Ink.crescent(self, hub, WHIRL_R + 3.0, a - 2.6, a, 7.0, Pal.a(c, 0.7), 0.92, 10, 0.34)
+		Ink.stroke(self, hub + Vector2(0.0, 10.0), stone, 2.0, c)
+		Ink.disc(self, stone, 7.0, Pal.DARK)
+		Ink.disc(self, stone, 4.5 if _locked else 3.2, Pal.DANGER)
+	elif state == &"throw" and not preview:
+		# arm flung along the throw, the empty cord trailing after it
+		var fwd := Vector2(_aim.x * facing, _aim.y)
+		var hand := shoulder + fwd * 22.0
+		Ink.stroke(self, shoulder, hand, 5.0, c)
+		Ink.stroke(self, hand, hand + fwd * SLING, 2.0, c)
+	else:
+		var hand2 := shoulder + Vector2(12.0, 14.0 + sink * 0.6)
+		var sway := sin(G.t * 3.1 + float(seed_id % 7)) * 3.0
+		var tip := hand2 + Vector2(sway, SLING * (0.5 if rooted else 0.9))
+		Ink.stroke(self, shoulder, hand2, 5.0, c)
+		Ink.stroke(self, hand2, tip, 2.0, c)
+		if preview or (G.t >= _ready_at - 0.5 and not rooted):
+			# a stone sits in the pouch again
+			Ink.disc(self, tip, 5.5, Pal.DARK)
+			Ink.disc(self, tip, 2.4, Pal.LIGHT)
+
+
+func draw_glow(ci: CanvasItem) -> void:
+	if state != &"aim" or _tele == null or dying_t >= 0.0:
+		return
+	var s := _stone_at() * draw_scale
+	Ink.glow(ci, Vector2(s.x * facing, s.y), 26.0 if _locked else 16.0, Pal.a(Pal.DANGER, 0.7 if _locked else 0.4))
+
+
+## The lane stopped tracking: this is the cue to step aside.
+func _fx_lock() -> void:
+	pop_squash(0.92, 1.1)
+	G.fx.ring(position + Vector2(0.0, -body_h * draw_scale), 4.0, 26.0, 0.14, Pal.DANGER, 3.0, 1.0)
+
+
+## The stone leaves the sling.
+func _fx_throw(stone: Projectile, from: Vector2) -> void:
+	pop_squash(1.14, 0.9)
+	if stone != null:
+		stone.col = Pal.DARK
+		stone.glow_col = Pal.a(Pal.DANGER, 0.45)
+	var at := from + Vector2(0.0, -STONE_H)
+	G.fx.line(at - _aim * 24.0, at + _aim * 30.0, Pal.DARK, 5.0, 0.1)
+	G.fx.dust(position, 2, 60.0)
+
+
+## The stone hit something or ran out of lane. Static: the slinger may be gone by then.
+static func _fx_stone_end(at: Vector2, hit_something: bool) -> void:
+	G.fx.ink_burst(at + Vector2(0.0, -STONE_H), 4, Pal.DARK, 170.0, 4.0, 0.25)
+	if not hit_something:
+		G.fx.dust(at, 3, 70.0)
