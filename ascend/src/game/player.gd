@@ -16,6 +16,7 @@ const ESCAPE_ROOM := 260.0        # ... more room than this around the landing s
 const MOVE_K_RATE := 2.5          # per second: how fast the run speed eases between "running" and "swinging on the run"
 const DASH_CARRY := 1.5           # x run speed: the most momentum a dash hands on when it ends or is cut short
 const DASH_SKID := 0.6            # x run speed: what is left of it when nobody steers (a short skid)
+const SKILL_DASH_WAIT := 1.0      # s a dash tapped during the hero's own skill waits for the skill to let go
 const DASH_DIST := 170.0
 const DASH_TIME := 0.16
 const DASH_IFRAMES := 0.22
@@ -51,6 +52,7 @@ var _track: bool = false           # the running basic still re-aims at its targ
 var _lunge_memo := PackedFloat32Array()   # per combo step: how far that swing lunges when the stick is idle
 var _move_k: float = 1.0           # movement multiplier in use (eased between a free run and a swing on the run)
 var _dash_f: float = 0.0           # how far the running dash has got (0..1)
+var _skill_rt: float = -1.0        # real time the skill that keeps the hero busy started (< 0: none)
 
 var cd_skill := Cooldown.new()
 var cd_sub := Cooldown.new()
@@ -488,7 +490,14 @@ func _try_start() -> void:
 	var dash_ok: bool = chain_ok or auto
 	if not dash_ok and act.get("dash_cancel", false):
 		dash_ok = f < float(act.get("strike_t", 0.0))
-	if dash_ok and cd_dash.ready() and Pad.take(&"dash", Cfg.DASH_BUFFER, Cfg.HOLD_BUFFER):
+	# A dash tapped while the hero is busy with his own skill is not lost (the tap used to expire
+	# long before the skill's cancel point): it comes out the moment the skill lets go.
+	var dash_buf := Cfg.DASH_BUFFER
+	if _skill_rt >= 0.0:
+		dash_buf = clampf(G.rt - _skill_rt, dash_buf, SKILL_DASH_WAIT)
+		if free:
+			_skill_rt = -1.0            # the skill is over: the press's last chance
+	if dash_ok and cd_dash.ready() and Pad.take(&"dash", dash_buf, Cfg.HOLD_BUFFER):
 		start_action(_dash_action())
 		return
 	# SKILLS, the player's own taps. They interrupt an auto-attack at once too — unless its hit lands
@@ -580,6 +589,10 @@ func start_action(a: Dictionary) -> void:
 	act = a
 	_act_serial += 1
 	act_t = 0.0
+	if a.get("kind", &"") != &"skill":
+		_skill_rt = -1.0
+	elif _skill_rt < 0.0:
+		_skill_rt = G.rt                # (a skill made of several actions counts from its first)
 	_ev_i = 0
 	_lunge_prev = 0.0
 	var d := float(a.get("dur", 0.3))
