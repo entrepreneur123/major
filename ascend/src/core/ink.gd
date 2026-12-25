@@ -506,12 +506,14 @@ static func pie(ci: CanvasItem, c: Vector2, radius: float, a0: float, a1: float,
 ## Solid fill of a closed outline as a fan around `centre` (hard edges: stroke it with loop()).
 ## The outline must be star-convex around `centre` (every blob, box, drop and dome is).
 ## `n` = how many points of `pts` to use (-1 = all), so a shared scratch buffer can be passed.
-static func poly(ci: CanvasItem, pts: PackedVector2Array, centre: Vector2, col: Color, n: int = -1) -> void:
+## `skip` > 1 fans over every skip-th point only: fewer triangles for a fill whose edge is hidden
+## under a stroke anyway (the chords cut at most a pixel or two inside the outline).
+static func poly(ci: CanvasItem, pts: PackedVector2Array, centre: Vector2, col: Color, n: int = -1, skip: int = 1) -> void:
 	if n < 0:
 		n = pts.size()
 	if n < 3:
 		return
-	# two fan triangles per call
+	# two fan triangles per call; index n means "back to the first point"
 	_col(col)
 	_uv[0] = _uv3[0]
 	_uv[1] = _uv3[0]
@@ -520,11 +522,13 @@ static func poly(ci: CanvasItem, pts: PackedVector2Array, centre: Vector2, col: 
 	_p[0] = centre
 	var i := 0
 	while i < n:
+		var i1 := mini(i + skip, n)
+		var i2 := mini(i1 + skip, n)
 		_p[1] = pts[i]
-		_p[2] = pts[(i + 1) % n]
-		_p[3] = pts[(i + 2) % n] if i + 1 < n else _p[2]
+		_p[2] = pts[i1 % n]
+		_p[3] = pts[i2 % n]
 		ci.draw_primitive(_p, _c, _uv)
-		i += 2
+		i = i2
 
 
 ## Outline of a closed polyline: ONE even line weight all the way round, mitred joints, both

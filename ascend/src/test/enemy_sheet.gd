@@ -183,6 +183,7 @@ func _pose_state(e: Enemy, now: float, which: int) -> void:
 	e.state = &"idle"
 	e.st = fposmod(now, 0.25)
 	e.flash = 0.0
+	e.jitter = 0.0
 	e.stun_t = 0.0
 	e.stagger_t = 0.0
 	e.squash = Vector2.ONE
@@ -212,6 +213,7 @@ func _pose_state(e: Enemy, now: float, which: int) -> void:
 		3:
 			e.stagger_t = 0.2
 			e.flash = 0.05 if fposmod(now, 0.5) < 0.25 else 0.0
+			e.jitter = e.flash
 			e.squash = Vector2(0.84, 1.14)
 			e.push = Vector2(-420.0, 0.0)
 		4:
