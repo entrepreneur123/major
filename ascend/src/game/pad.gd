@@ -70,13 +70,13 @@ func _ready() -> void:
 	process_priority = -100       # before the world reads input
 
 
-func press(name: StringName) -> void:
-	_down[name] = true
-	_pressed_at[name] = G.rt
-	_stretched[name] = 0.0
-	_press_dir[name] = stick.normalized() if steering() else recent_dir()
-	_press_rt[name] = G.rt
-	if name == &"dash":
+func press(btn: StringName) -> void:
+	_down[btn] = true
+	_pressed_at[btn] = G.rt
+	_stretched[btn] = 0.0
+	_press_dir[btn] = stick.normalized() if steering() else recent_dir()
+	_press_rt[btn] = G.rt
+	if btn == &"dash":
 		_cut_freeze()
 
 
@@ -92,24 +92,24 @@ func _cut_freeze() -> void:
 		w.hitstop = FREEZE_KEEP
 
 
-func release(name: StringName) -> void:
-	_down[name] = false
+func release(btn: StringName) -> void:
+	_down[btn] = false
 
 
-func down(name: StringName) -> bool:
-	return _down.get(name, false)
+func down(btn: StringName) -> bool:
+	return _down.get(btn, false)
 
 
-func peek(name: StringName, buffer: float = Cfg.INPUT_BUFFER, hold: float = 0.0) -> bool:
-	var age := G.rt - float(_pressed_at.get(name, -99.0))
+func peek(btn: StringName, buffer: float = Cfg.INPUT_BUFFER, hold: float = 0.0) -> bool:
+	var age := G.rt - float(_pressed_at.get(btn, -99.0))
 	if age <= buffer:
 		return true
-	return hold > 0.0 and age <= hold and bool(_down.get(name, false))
+	return hold > 0.0 and age <= hold and bool(_down.get(btn, false))
 
 
-func take(name: StringName, buffer: float = Cfg.INPUT_BUFFER, hold: float = 0.0) -> bool:
-	if peek(name, buffer, hold):
-		_pressed_at[name] = -99.0
+func take(btn: StringName, buffer: float = Cfg.INPUT_BUFFER, hold: float = 0.0) -> bool:
+	if peek(btn, buffer, hold):
+		_pressed_at[btn] = -99.0
 		return true
 	return false
 
@@ -134,10 +134,10 @@ func recent_dir(window: float = Cfg.DASH_DIR_MEMORY) -> Vector2:
 
 
 ## Where the thumb was pushing when it pressed `name` (see the header). ZERO: nowhere.
-func press_dir(name: StringName) -> Vector2:
-	if G.rt - float(_press_rt.get(name, -99.0)) > PRESS_DIR_LIFE:
+func press_dir(btn: StringName) -> Vector2:
+	if G.rt - float(_press_rt.get(btn, -99.0)) > PRESS_DIR_LIFE:
 		return Vector2.ZERO
-	return _press_dir.get(name, Vector2.ZERO)
+	return _press_dir.get(btn, Vector2.ZERO)
 
 
 func reset() -> void:
@@ -180,15 +180,15 @@ func _process(_delta: float) -> void:
 	if keyboard_enabled:
 		kb.x = float(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT))
 		kb.y = float(Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP))
-		for name: StringName in KEYS:
+		for btn: StringName in KEYS:
 			var now_down := false
-			for k: int in KEYS[name]:
+			for k: int in KEYS[btn]:
 				if Input.is_physical_key_pressed(k):
 					now_down = true
-			var was: bool = _keys_prev.get(name, false)
+			var was: bool = _keys_prev.get(btn, false)
 			if now_down and not was:
-				press(name)
+				press(btn)
 			elif was and not now_down:
-				release(name)
-			_keys_prev[name] = now_down
+				release(btn)
+			_keys_prev[btn] = now_down
 	stick = touch_stick if touch_active else kb.limit_length(1.0)

@@ -481,10 +481,10 @@ func _overlay_legs(dt: float) -> void:
 # --- actions --------------------------------------------------------------------------------------------
 
 func _try_start() -> void:
-	var free := not acting()
+	var no_act := not acting()
 	var f := act_frac()
-	var auto: bool = not free and act.get("kind", &"") == &"basic"
-	var chain_ok: bool = free or f >= float(act.get("cancel", 0.7))
+	var auto: bool = not no_act and act.get("kind", &"") == &"basic"
+	var chain_ok: bool = no_act or f >= float(act.get("cancel", 0.7))
 	# DASH, the reflex. It cuts an auto-attack at ANY moment (the player never chose that swing); it
 	# cuts a skill from its cancel point, or before its first strike when the skill allows that.
 	var dash_ok: bool = chain_ok or auto
@@ -495,7 +495,7 @@ func _try_start() -> void:
 	var dash_buf := Cfg.DASH_BUFFER
 	if _skill_rt >= 0.0:
 		dash_buf = clampf(G.rt - _skill_rt, dash_buf, SKILL_DASH_WAIT)
-		if free:
+		if no_act:
 			_skill_rt = -1.0            # the skill is over: the press's last chance
 	if dash_ok and cd_dash.ready() and Pad.take(&"dash", dash_buf, Cfg.HOLD_BUFFER):
 		start_action(_dash_action())
@@ -529,24 +529,24 @@ func _try_start() -> void:
 		return
 	if G.t > combo_reset_at:
 		combo_step = 0
-	var step := combo_step % job.combo_len
+	var cs := combo_step % job.combo_len
 	var reach := engage_reach()
-	if Pad.steering() and step < _lunge_memo.size():
-		reach = maxf(reach - _lunge_memo[step], reach * 0.4)    # no lunge while the thumb steers: come closer first
+	if Pad.steering() and cs < _lunge_memo.size():
+		reach = maxf(reach - _lunge_memo[cs], reach * 0.4)    # no lunge while the thumb steers: come closer first
 	# (the old attack key still swings by hand, also at the air: desktop / dev only)
 	if auto_target(reach) == null and not (Pad.take(&"attack") or Pad.down(&"attack")):
 		# WALK-CANCEL. Past its cancel point an action is only recovery: the thumb pushing the stick
 		# ends it, so the hero never stands waiting for an animation to finish.
-		if not free and Pad.steering() and act.get("kind", &"") != &"dash" and float(act.get("move", 0.2)) < 1.0:
+		if not no_act and Pad.steering() and act.get("kind", &"") != &"dash" and float(act.get("move", 0.2)) < 1.0:
 			cancel_action()
 		return
-	var b := job.basic(self, step)
+	var b := job.basic(self, cs)
 	if not b.is_empty():
-		combo_step = (step + 1) % job.combo_len
+		combo_step = (cs + 1) % job.combo_len
 		start_action(b)
-		if step < _lunge_memo.size():
+		if cs < _lunge_memo.size():
 			var l: Dictionary = b.get("lunge", {})
-			_lunge_memo[step] = maxf(0.0, float(l.get("dist", 0.0)))
+			_lunge_memo[cs] = maxf(0.0, float(l.get("dist", 0.0)))
 
 
 ## How close (edge distance, px) an enemy must be for the auto-attack to start.
@@ -637,16 +637,16 @@ func _tick_action(dt: float) -> void:
 		var from := float(l.get("from", 0.0))
 		var to := float(l.get("to", 0.3))
 		var u := Mx.ease(Mx.E.OUT_CUBIC, clampf((f - from) / maxf(to - from, 0.001), 0.0, 1.0))
-		var step := (u - _lunge_prev) * float(l.get("dist", 0.0))
+		var adv := (u - _lunge_prev) * float(l.get("dist", 0.0))
 		_lunge_prev = u
 		if a.get("kind", &"") == &"basic" and Pad.steering():
-			step = 0.0                  # an auto-attack never drags the hero against the thumb
-		if step > 0.0:
+			adv = 0.0                  # an auto-attack never drags the hero against the thumb
+		if adv > 0.0:
 			var stop := float(l.get("stop", 38.0))
 			if is_instance_valid(aim_target) and not aim_target.dead:
 				var gap := position.distance_to(aim_target.position) - stop - aim_target.radius
-				step = clampf(step, 0.0, maxf(gap, 0.0))
-			position += aim * step
+				adv = clampf(adv, 0.0, maxf(gap, 0.0))
+			position += aim * adv
 	var evs: Array = a.get("events", [])
 	while _ev_i < evs.size() and float(evs[_ev_i].t) <= f:
 		var ev: Dictionary = evs[_ev_i]
