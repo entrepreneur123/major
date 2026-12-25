@@ -22,6 +22,8 @@ var font_bold: Font
 # options (user args after "--")
 var args: Dictionary = {}
 var bot: bool = false             # autopilot plays the game
+var bot_ui: bool = false          # --botui: the bot fights but augment / awakening screens are shown
+var ui_rounds: bool = true        # false = the Director resolves augment rounds itself (plain --bot)
 var fast: int = 1                 # world steps per frame (headless soak tests)
 var fixed_dt: float = 0.0         # > 0: every step uses this dt (deterministic tests)
 var dev: bool = false             # dev tools in the pause menu
@@ -40,6 +42,8 @@ func _enter_tree() -> void:
 		else:
 			args[s] = "1"
 	bot = args.has("bot")
+	bot_ui = args.has("botui")
+	ui_rounds = not bot or bot_ui
 	dev = args.has("dev") or OS.is_debug_build()
 	fast = maxi(1, int(args.get("fast", "1")))
 	if args.has("fixed"):

@@ -308,17 +308,17 @@ static func draw(ci: CanvasItem, j: Joints, col: Color, outline: Color = Ink.PAP
 		Ink.stroke(ci, p[J_HIP], p[J_NECK], w2, outline)
 		Ink.limb(ci, p[J_HIP], p[J_KN_F], p[J_FT_F], w2, outline)
 		Ink.limb(ci, p[J_SH], p[J_EL_F], p[J_HA_F], w2, outline)
-		ci.draw_circle(p[J_HEAD], j.head_r + ow, outline, true, -1.0, Ink.AA)
+		Ink.disc(ci, p[J_HEAD], j.head_r + ow, outline)
 	Ink.limb(ci, p[J_SH], p[J_EL_B], p[J_HA_B], lw, col)
 	Ink.limb(ci, p[J_HIP], p[J_KN_B], p[J_FT_B], lw, col)
 	Ink.stroke(ci, p[J_HIP], p[J_NECK], lw, col)
 	Ink.limb(ci, p[J_HIP], p[J_KN_F], p[J_FT_F], lw, col)
 	Ink.limb(ci, p[J_SH], p[J_EL_F], p[J_HA_F], lw, col)
 	if hollow.a > 0.0:
-		ci.draw_circle(p[J_HEAD], j.head_r, col, true, -1.0, Ink.AA)
-		ci.draw_circle(p[J_HEAD], j.head_r - maxf(2.0, lw * 0.55), hollow, true, -1.0, Ink.AA)
+		Ink.disc(ci, p[J_HEAD], j.head_r, col)
+		Ink.disc(ci, p[J_HEAD], j.head_r - maxf(2.0, lw * 0.55), hollow)
 	else:
-		ci.draw_circle(p[J_HEAD], j.head_r, col, true, -1.0, Ink.AA)
+		Ink.disc(ci, p[J_HEAD], j.head_r, col)
 
 
 ## Draw only the silhouette (afterimages / shadows of the pose): no outline, single colour.

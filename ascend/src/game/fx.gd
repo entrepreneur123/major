@@ -28,13 +28,16 @@ class Part:
 	var grav: float
 	var rot: float
 	var spin: float
+	var glow: float = 0.0        # > 0: also drawn on the additive layer, radius = size × glow
 
+
+enum { L_GROUND, L_GROUND_GLOW, L_TOP, L_GLOW, L_TEXT }
 
 class Layer extends Node2D:
 	var fx: Fx
-	var ground: bool
+	var kind: int = L_TOP
 	func _draw() -> void:
-		fx._draw_layer(self, ground)
+		fx._draw_layer(self, kind)
 
 
 class Screen extends Control:
@@ -55,7 +58,10 @@ var _decals: Array[Dictionary] = []
 var _texts: Array[Dictionary] = []
 var _ghosts: Array[Dictionary] = []
 var _ground: Layer
+var _ground_glow: Layer
 var _top: Layer
+var _glow: Layer
+var _text: Layer
 var _screen_layer: CanvasLayer
 var _screen: Screen
 var _invert: ColorRect
@@ -89,11 +95,8 @@ void fragment() {
 
 
 func _ready() -> void:
-	_ground = Layer.new()
-	_ground.fx = self
-	_ground.ground = true
-	_ground.z_index = -5
-	add_child(_ground)
+	_ground = _layer(L_GROUND, -5, Ink.mat())
+	_ground_glow = _layer(L_GROUND_GLOW, -4, Ink.add_mat())
 	_screen_layer = CanvasLayer.new()
 	_screen_layer.layer = 5
 	add_child(_screen_layer)
@@ -111,15 +114,27 @@ func _ready() -> void:
 	_screen.fx = self
 	_screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_screen.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_screen.material = Ink.mat()
 	_screen_layer.add_child(_screen)
 
 
+## Layer order (z): ground -5 (floor, decals, telegraphs) < ground glow -4 (ADDITIVE light on the
+## floor, under every actor) < actors 0 (y-sorted) < top 60 (slashes, particles, afterimages)
+## < glow 61 (ADDITIVE: all light, incl. Actor.draw_glow) < text 62 (damage numbers, never washed out).
 func attach_top(_w: World) -> void:
-	_top = Layer.new()
-	_top.fx = self
-	_top.ground = false
-	_top.z_index = 60
-	add_child(_top)
+	_top = _layer(L_TOP, 60, Ink.mat())
+	_glow = _layer(L_GLOW, 61, Ink.add_mat())
+	_text = _layer(L_TEXT, 62, Ink.mat())
+
+
+func _layer(kind: int, z: int, mat: Material) -> Layer:
+	var l := Layer.new()
+	l.fx = self
+	l.kind = kind
+	l.z_index = z
+	l.material = mat
+	add_child(l)
+	return l
 
 
 func clear() -> void:
@@ -148,6 +163,7 @@ func _part(kind: int, pos: Vector2, vel: Vector2, life: float, size: float, col:
 	p.col = col
 	p.drag = drag
 	p.grav = grav
+	p.glow = 0.0
 	p.rot = G.rng_fx.randf() * TAU
 	p.spin = G.rng_fx.randf_range(-14.0, 14.0)
 	_parts.append(p)
@@ -192,6 +208,8 @@ func _shape(d: Dictionary) -> Dictionary:
 	if _shapes.size() >= MAX_SHAPES:
 		_shapes.remove_at(0)
 	d["t"] = 0.0
+	if not d.has("ground"):
+		d["ground"] = false
 	_shapes.append(d)
 	return d
 
@@ -429,8 +447,11 @@ func tick(dt: float, rdt: float) -> void:
 	if _invert_frames > 0:
 		_invert_frames -= 1
 	_ground.queue_redraw()
+	_ground_glow.queue_redraw()
 	if _top != null:
 		_top.queue_redraw()
+		_glow.queue_redraw()
+		_text.queue_redraw()
 	_screen.queue_redraw()
 
 
@@ -457,12 +478,44 @@ func _tick_parts(dt: float) -> void:
 
 # --- drawing ---------------------------------------------------------------------------------------------
 
-func _draw_layer(ci: CanvasItem, ground: bool) -> void:
-	if ground:
-		for d in _decals:
-			_draw_decal(ci, d)
-		world.draw_ground(ci)
-		return
+func _draw_layer(ci: CanvasItem, kind: int) -> void:
+	match kind:
+		L_GROUND:
+			for d in _decals:
+				_draw_decal(ci, d)
+			world.draw_ground(ci)
+		L_GROUND_GLOW:
+			world.draw_ground_glow(ci)
+			for s in _shapes:
+				if s.ground:
+					_draw_shape_glow(ci, s)
+		L_TOP:
+			_draw_top(ci)
+		L_GLOW:
+			_draw_glow(ci)
+		L_TEXT:
+			_draw_texts(ci)
+
+
+## Everything that ADDS light above the actors: each actor's own glow, then effect glows.
+func _draw_glow(ci: CanvasItem) -> void:
+	world.draw_actor_glows(ci)
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	for s in _shapes:
+		if not s.ground:
+			_draw_shape_glow(ci, s)
+	for p in _parts:
+		if p.glow > 0.0:
+			var f := p.life / p.max_life
+			Ink.glow(ci, p.pos, p.size * p.glow * (0.5 + 0.5 * f), Ink.a(p.col, 0.55 * f))
+
+
+## Additive counterpart of a shape (see _draw_shape). Filled in by the art pass.
+func _draw_shape_glow(_ci: CanvasItem, _s: Dictionary) -> void:
+	pass
+
+
+func _draw_top(ci: CanvasItem) -> void:
 	for g in _ghosts:
 		var f := 1.0 - float(g.t) / float(g.life)
 		ci.draw_set_transform((g.pos as Vector2) + Vector2(0, -float(g.z)), 0.0, Vector2(float(g.facing), 1.0))
@@ -479,15 +532,18 @@ func _draw_layer(ci: CanvasItem, ground: bool) -> void:
 					var tail := p.vel / sp * clampf(sp * 0.04, 5.0, 46.0) * (0.4 + 0.6 * f2)
 					Ink.taper(ci, p.pos - tail, p.pos, 0.6, p.size * (0.35 + 0.65 * f2), p.col)
 			P_DOT:
-				ci.draw_circle(p.pos, maxf(0.6, p.size * f2), p.col, true, -1.0, Ink.AA)
+				Ink.disc(ci, p.pos, maxf(0.6, p.size * f2), p.col)
 			P_SHARD:
 				var s2 := p.size * (0.3 + 0.7 * f2)
 				var a := Mx.dir(p.rot) * s2
 				var b := Mx.dir(p.rot + 2.3) * s2 * 0.8
 				var c := Mx.dir(p.rot + 4.1) * s2 * 0.7
-				ci.draw_primitive(PackedVector2Array([p.pos + a, p.pos + b, p.pos + c]), PackedColorArray([p.col, p.col, p.col]), PackedVector2Array())
+				Ink.tri(ci, p.pos + a, p.pos + b, p.pos + c, p.col)
 			P_PUFF:
-				ci.draw_circle(p.pos, p.size * (1.0 + (1.0 - f2) * 1.6), Ink.a(p.col, 0.42 * f2), true, -1.0, Ink.AA)
+				Ink.disc(ci, p.pos, p.size * (1.0 + (1.0 - f2) * 1.6), Ink.a(p.col, 0.42 * f2))
+
+
+func _draw_texts(ci: CanvasItem) -> void:
 	var font := G.font_black
 	for t in _texts:
 		var age := float(t.t)
@@ -527,9 +583,7 @@ func _draw_shape(ci: CanvasItem, s: Dictionary) -> void:
 			var e := Mx.ease(Mx.E.OUT_CUBIC, u)
 			var r := lerpf(s.r0, s.r1, e)
 			var w := maxf(0.8, float(s.w) * (1.0 - u))
-			ci.draw_set_transform(s.pos, 0.0, Vector2(1.0, s.squash))
-			ci.draw_arc(Vector2.ZERO, r, 0.0, TAU, 40, s.col, w, Ink.AA)
-			ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			Ink.ring(ci, s.pos, r, w, s.col, s.squash)
 		&"thrust":
 			var a: Vector2 = s.a
 			var b: Vector2 = s.b
@@ -553,13 +607,15 @@ func _draw_shape(ci: CanvasItem, s: Dictionary) -> void:
 			var n := maxi(3, int(a3.distance_to(b3) / 36.0))
 			var nrm := (b3 - a3).normalized().orthogonal()
 			var sd := int(s.seed) * 7919 + int(float(s.t) * 30.0) * 31
-			var pts := PackedVector2Array([a3])
-			for i in range(1, n):
-				sd = (sd * 1103515245 + 12345) & 0x7fffffff
-				pts.append(a3.lerp(b3, float(i) / n) + nrm * (float(sd % 200) / 100.0 - 1.0) * 16.0)
-			pts.append(b3)
 			var w4 := maxf(1.0, float(s.w) * (1.0 - u))
-			ci.draw_polyline(pts, s.col, w4, Ink.AA)
+			var prev := a3
+			for i in range(1, n + 1):
+				var q := b3
+				if i < n:
+					sd = (sd * 1103515245 + 12345) & 0x7fffffff
+					q = a3.lerp(b3, float(i) / n) + nrm * (float(sd % 200) / 100.0 - 1.0) * 16.0
+				Ink.stroke(ci, prev, q, w4, s.col)
+				prev = q
 		&"star":
 			var sd2 := int(s.seed) * 104729
 			var n2: int = s.n
@@ -574,11 +630,10 @@ func _draw_shape(ci: CanvasItem, s: Dictionary) -> void:
 		&"blast":
 			var outer := float(s.r) * Mx.ease(Mx.E.OUT_QUINT, minf(1.0, u * 1.6))
 			var inner := outer * pow(u, 0.55)
-			ci.draw_set_transform(s.pos, 0.0, Vector2(1.0, s.squash))
-			ci.draw_circle(Vector2.ZERO, outer, s.col, true, -1.0, Ink.AA)
+			var sq: float = s.squash
+			Ink.ellipse(ci, s.pos, outer, outer * sq, s.col)
 			if inner > 1.0:
-				ci.draw_circle(Vector2.ZERO, inner, Ink.PAPER, true, -1.0, Ink.AA)
-			ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+				Ink.ellipse(ci, s.pos, inner, inner * sq, Ink.PAPER)
 		&"custom":
 			var fn: Callable = s.fn
 			if fn.is_valid():

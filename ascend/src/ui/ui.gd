@@ -1,0 +1,325 @@
+class_name Ui
+extends CanvasLayer
+## UI root: HUD, touch controls and the overlay screens. Implements the Director's UI contract
+## (open_augment, open_awaken, banner, toast, open_result, on_run_start) and the app lifecycle
+## hooks main.gd calls (open_title, on_back, on_focus_lost).
+##
+## Input model: every pointer is a touch. `emulate_touch_from_mouse` turns the mouse into touch
+## index 0 on desktop and web, so one code path serves phones, browsers and the editor.
+## While an overlay is open it receives every touch; otherwise the touch pad does.
+
+const HUD := "res://src/ui/hud.gd"
+const PAD := "res://src/ui/touch_pad.gd"
+const AUGMENT := "res://src/ui/augment_screen.gd"
+const AWAKEN := "res://src/ui/awaken_screen.gd"
+const TITLE := "res://src/ui/title_screen.gd"
+const PAUSE := "res://src/ui/pause_screen.gd"
+const RESULT := "res://src/ui/result_screen.gd"
+
+const RESUME_RAMP := 0.5
+
+var size: Vector2 = Vector2(Cfg.VIEW_W, Cfg.VIEW_H)   # logical canvas size
+var inset_side: float = 0.0        # safe-area inset used on BOTH sides (thumbs mirror)
+var inset_top: float = 0.0
+var inset_bottom: float = 0.0
+var mx: float = 20.0               # margin from the side edges (includes the inset)
+var my: float = 14.0               # margin from the top (includes the status-bar / notch inset)
+var bottom: float = 0.0            # margin from the bottom (gesture-bar inset)
+var ctrl_scale: float = 1.0        # touch-control size multiplier (settings × tablet factor)
+
+var hud: Control = null             # null until src/ui/hud.gd exists (the game runs without it)
+var pad: Control = null
+var screen: UiScreen = null
+
+var _resume_t: float = -1.0
+var _pending_banner: Dictionary = {}
+var _pending_at: float = -1.0
+
+
+func _ready() -> void:
+	layer = 10
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	hud = _make(HUD) as Control
+	pad = _make(PAD) as Control
+	for n: Control in [hud, pad]:
+		if n != null:
+			n.set("ui", self)
+			add_child(n)
+	measure()
+	get_viewport().size_changed.connect(measure)
+
+
+## Instantiate a UI script if it exists (parts of the UI can be absent in tests).
+static func _make(path: String) -> Node:
+	if not ResourceLoader.exists(path):
+		return null
+	var scr := load(path) as GDScript
+	if scr == null or not scr.can_instantiate():
+		push_error("Ui: %s failed to load" % path)
+		return null
+	return scr.new() as Node
+
+
+func _open(path: String) -> UiScreen:
+	return _make(path) as UiScreen
+
+
+## Canvas size, safe area and control scale. Runs at start and on every resize / rotation.
+func measure() -> void:
+	size = get_viewport().get_visible_rect().size
+	inset_side = 0.0
+	inset_top = 0.0
+	inset_bottom = 0.0
+	if OS.has_feature("mobile"):
+		var win := DisplayServer.window_get_size()
+		var safe := DisplayServer.get_display_safe_area()
+		if win.x > 0 and win.y > 0 and safe.size.x > 0 and safe.size.y > 0:
+			var k := size.x / float(win.x)          # window px → logical px
+			var l := maxf(0.0, float(safe.position.x)) * k
+			var r := maxf(0.0, float(win.x - safe.end.x)) * k
+			inset_side = minf(maxf(l, r), size.x * 0.06)
+			inset_top = minf(maxf(0.0, float(safe.position.y)) * k, size.y * 0.07)
+			inset_bottom = minf(maxf(0.0, float(win.y - safe.end.y)) * k, size.y * 0.05)
+	mx = 20.0 + inset_side
+	my = 14.0 + inset_top
+	bottom = 10.0 + inset_bottom
+	# Controls: sized for a phone. On a large screen (tablet) they would become huge, so they
+	# stop growing once the canvas is physically taller than a big phone.
+	var tablet := 1.0
+	if OS.has_feature("mobile"):
+		var dpi := float(DisplayServer.screen_get_dpi())
+		var win_w := float(DisplayServer.window_get_size().x)
+		if dpi > 60.0 and win_w > 0.0:
+			var inches := win_w / dpi               # physical width in portrait
+			tablet = clampf(3.3 / inches, 0.6, 1.0)
+	ctrl_scale = Save.btn_scale * tablet
+	for n: Control in [hud, pad]:
+		if n != null:
+			n.set("_dirty_layout", true)
+	if screen != null:
+		screen.layout()
+
+
+func playing() -> bool:
+	if screen != null or G.dir == null:
+		return false
+	var ph := G.dir.phase
+	return ph == Director.Phase.WARMUP or ph == Director.Phase.INTRO or ph == Director.Phase.FIGHT or ph == Director.Phase.CLEAR
+
+
+# --- screens -----------------------------------------------------------------------------------------------
+
+func show_screen(s: UiScreen) -> void:
+	close_screen()
+	screen = s
+	s.ui = self
+	add_child(s)
+	s.layout()
+	s.opened()
+	_release()
+	_resume_t = -1.0
+
+
+func close_screen() -> void:
+	if screen != null:
+		screen.queue_free()
+		screen = null
+	_release()
+
+
+func _release() -> void:
+	Pad.reset()
+	if pad != null:
+		pad.call("release_all")
+
+
+func _show_play_ui(on: bool) -> void:
+	if hud != null:
+		hud.visible = on
+	if pad != null:
+		pad.visible = on
+
+
+func open_title() -> void:
+	var s := _open(TITLE)
+	if s == null:
+		start_game()
+		return
+	_show_play_ui(false)
+	show_screen(s)
+
+
+func start_game() -> void:
+	close_screen()
+	_show_play_ui(true)
+	var main := get_parent()
+	if main != null and main.has_method("start_run"):
+		main.call("start_run")
+	else:
+		G.dir.start_run()
+
+
+func go_title() -> void:
+	G.world.paused = false
+	G.world.time_scale = 1.0
+	G.dir.to_title()
+	open_title()
+
+
+func restart() -> void:
+	close_screen()
+	G.world.paused = false
+	G.world.time_scale = 1.0
+	start_game()
+
+
+## Director contract. If the screen script is missing the round resolves itself (first open card).
+func open_augment(info: Dictionary, on_pick: Callable) -> void:
+	var s := _open(AUGMENT)
+	if s == null:
+		var cards: Array = info.get("cards", [])
+		for c: Dictionary in cards:
+			if not c.get("locked", false):
+				on_pick.call(c)
+				return
+		on_pick.call({})
+		return
+	s.call("setup", info, on_pick)
+	show_screen(s)
+
+
+func open_awaken(job: Job, on_done: Callable) -> void:
+	var s := _open(AWAKEN)
+	if s == null:
+		on_done.call()
+		return
+	s.call("setup", job, on_done)
+	show_screen(s)
+
+
+func open_result(res: Dictionary) -> void:
+	var s := _open(RESULT)
+	if s == null:
+		return
+	s.call("setup", res)
+	if pad != null:
+		pad.visible = false
+	show_screen(s)
+
+
+func open_pause(settings_only: bool = false) -> void:
+	var s := _open(PAUSE)
+	if s == null:
+		return
+	if not settings_only:
+		if not playing():
+			return
+		G.world.paused = true
+	s.call("setup", settings_only)
+	show_screen(s)
+
+
+func resume() -> void:
+	close_screen()
+	G.world.paused = false
+	G.world.time_scale = 0.0
+	_resume_t = 0.0
+
+
+## Called by a screen after an augment pick / awakening: the world eases back in.
+func ease_in_world() -> void:
+	G.world.time_scale = 0.0
+	_resume_t = 0.0
+
+
+func banner(kind: StringName, data: Dictionary) -> void:
+	if hud != null:
+		hud.call("banner", kind, data)
+
+
+## Show a banner `delay` real seconds from now (the awakening title during its cinematic).
+func banner_later(kind: StringName, data: Dictionary, delay: float) -> void:
+	_pending_banner = {"kind": kind, "data": data}
+	_pending_at = G.rt + delay
+
+
+func toast(text: String) -> void:
+	if hud != null:
+		hud.call("toast", text)
+
+
+func on_run_start() -> void:
+	close_screen()
+	_show_play_ui(true)
+	if hud != null:
+		hud.call("reset")
+	_resume_t = -1.0
+	G.world.time_scale = 1.0
+
+
+# --- app lifecycle ---------------------------------------------------------------------------------------------
+
+## Android back / Esc.
+func on_back() -> void:
+	if screen != null:
+		if not screen.back():
+			pass
+		return
+	if playing():
+		open_pause()
+
+
+func on_focus_lost() -> void:
+	_release()
+	if playing() and not G.bot:
+		open_pause()
+
+
+# --- frame ------------------------------------------------------------------------------------------------------
+
+func _process(delta: float) -> void:
+	var dt := G.fixed_dt if G.fixed_dt > 0.0 else delta
+	if _resume_t >= 0.0:
+		_resume_t += dt
+		var f := clampf(_resume_t / RESUME_RAMP, 0.0, 1.0)
+		G.world.time_scale = f
+		if f >= 1.0:
+			_resume_t = -1.0
+	if _pending_at >= 0.0 and G.rt >= _pending_at:
+		_pending_at = -1.0
+		banner(_pending_banner.kind, _pending_banner.data)
+	if Pad.take(&"pause", 0.3):
+		on_back()
+	var play_ui := hud != null and hud.visible
+	if pad != null:
+		pad.visible = screen == null and (hud == null or hud.visible)
+		if pad.visible:
+			pad.call("tick", dt)
+	if play_ui:
+		hud.call("tick", dt)
+	if screen != null:
+		screen.tick(dt)
+
+
+func _input(ev: InputEvent) -> void:
+	if ev is InputEventScreenTouch:
+		var e := ev as InputEventScreenTouch
+		if screen != null:
+			screen.touch(e.index, e.position, e.pressed)
+		elif e.pressed and hud != null and hud.visible and bool(hud.call("pause_hit", e.position)):
+			Sfx.play(&"ui_tap", 0.6)
+			open_pause()
+		elif pad != null and pad.visible:
+			pad.call("touch", e.index, e.position, e.pressed)
+		get_viewport().set_input_as_handled()
+	elif ev is InputEventScreenDrag:
+		var d := ev as InputEventScreenDrag
+		if screen != null:
+			screen.drag(d.index, d.position)
+		elif pad != null and pad.visible:
+			pad.call("drag", d.index, d.position)
+		get_viewport().set_input_as_handled()
+	elif ev is InputEventKey:
+		var k := ev as InputEventKey
+		if k.pressed and not k.echo and screen != null:
+			screen.key(k.physical_keycode)

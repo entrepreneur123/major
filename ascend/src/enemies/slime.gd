@@ -85,17 +85,17 @@ func on_flinch() -> void:
 
 func draw_body() -> void:
 	var c := tint()
-	# half dome: an ellipse sitting on the ground + flat base
+	# half dome sitting on the ground: a triangle fan, with an ink rim so the edge is antialiased
 	var w := 24.0
 	var h := 30.0
-	var pts := PackedVector2Array()
-	for i in 13:
+	var prev := Vector2(-w, 0.0)
+	for i in range(1, 13):
 		var a := PI + PI * float(i) / 12.0
-		pts.append(Vector2(cos(a) * w, sin(a) * h))
-	draw_colored_polygon(pts, c)
-	draw_line(Vector2(-w, 0), Vector2(w, 0), c, 6.0, Ink.AA)
-	draw_circle(Vector2(-w, 0), 3.0, c, true, -1.0, Ink.AA)
-	draw_circle(Vector2(w, 0), 3.0, c, true, -1.0, Ink.AA)
+		var q := Vector2(cos(a) * w, sin(a) * h)
+		Ink.tri(self, Vector2.ZERO, prev, q, c)
+		Ink.seg(self, prev, q, 3.0, c)
+		prev = q
+	Ink.stroke(self, Vector2(-w, 0), Vector2(w, 0), 6.0, c)
 	# eyes
-	draw_circle(Vector2(5, -14), 3.2, Ink.PAPER, true, -1.0, Ink.AA)
-	draw_circle(Vector2(15, -13), 3.2, Ink.PAPER, true, -1.0, Ink.AA)
+	Ink.disc(self, Vector2(5, -14), 3.2, Ink.PAPER)
+	Ink.disc(self, Vector2(15, -13), 3.2, Ink.PAPER)

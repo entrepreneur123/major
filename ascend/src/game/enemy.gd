@@ -35,6 +35,10 @@ var targetable: bool = false
 var armor: bool = false              # true = ignores flinch and knockback
 var armor_until: float = 0.0         # timed super armor (elites during their own windups)
 var no_flinch: bool = false          # permanent (bosses)
+var preview: bool = false            # true = drawn in the HUD / a card, not in the world (no bars, no rings)
+var banner_until: float = 0.0        # a 기수's aura: faster, wind-up armor, takes less damage while G.t < this
+var poise: bool = false              # true = its own wind-ups cannot be flinched away (set in setup() by
+                                     # every specialist; fodder leaves it false so crowds stay juggle-able)
 var state: StringName = &"spawn"
 var st: float = 0.0
 var token: bool = false
@@ -78,7 +82,7 @@ func think(_dt: float) -> void:
 
 
 func draw_body() -> void:
-	draw_circle(Vector2(0, -radius), radius, tint(), true, -1.0, Ink.AA)
+	Ink.disc(self, Vector2(0, -radius), radius, tint())
 
 
 ## Called before damage is applied: guards may scale h.amount and set h.blocked.
@@ -124,6 +128,8 @@ func face_player() -> void:
 func move_speed() -> float:
 	var m := speed * speed_mul()
 	if affix == &"swift":
+		m *= 1.3
+	if banner_buffed():
 		m *= 1.3
 	if off_screen_t > 3.0:
 		m *= 1.5
@@ -173,6 +179,35 @@ func circle_player(ring: float, dt: float, speed_mult: float = 0.6) -> void:
 	separate(dt)
 
 
+## Ranged spacing for a PORTRAIT view: hold a distance between `d_min` and `d_max` from the hero
+## while staying where the player can see the threat. The screen shows only ~400 world px to each
+## side but ~600 up and ~500 down, so the goal point is squeezed to |dx| <= `max_dx` and the rest of
+## the distance is taken vertically (above the hero by preference when already above, else below).
+## Returns true while it is inside the band (a good moment to start aiming).
+func keep_range(dt: float, d_min: float, d_max: float, speed_mult: float = 1.0, max_dx: float = 300.0) -> bool:
+	var pp := world.player.position
+	var v := position - pp
+	var d := v.length()
+	if d < 1.0:
+		v = Vector2(0.0, -1.0)
+		d = 1.0
+	var want := clampf(d, d_min, d_max)
+	var dir := v / d
+	var goal := pp + dir * want
+	if absf(goal.x - pp.x) > max_dx:
+		var dx := signf(goal.x - pp.x) * max_dx
+		var dy := sqrt(maxf(0.0, want * want - max_dx * max_dx))
+		goal = pp + Vector2(dx, dy if v.y >= 0.0 else -dy)
+	goal = Mx.clamp_to_rect(goal, Cfg.ARENA, Cfg.ARENA_PAD + 20.0)
+	var off := goal - position
+	var inside := d >= d_min and d <= d_max and absf(v.x) <= max_dx + 30.0
+	if off.length() > 8.0:
+		position += off.limit_length(move_speed() * speed_mult * dt)
+		separate(dt)
+	face_player()
+	return inside
+
+
 ## Ask the attack director for a token. Bosses always get one.
 func want_token(ranged: bool = false, charge: bool = false) -> bool:
 	if token:
@@ -196,6 +231,11 @@ func armored() -> bool:
 	return armor or G.t < armor_until
 
 
+## Inside a 기수's banner aura (the bannerman refreshes `banner_until` every tick).
+func banner_buffed() -> bool:
+	return G.t < banner_until
+
+
 func windup_mul() -> float:
 	return 0.85 if affix == &"swift" else 1.0
 
@@ -216,7 +256,7 @@ func _make_tele(windup: float, amount: float, opts: Dictionary) -> Telegraph:
 	t.silent = opts.get("silent", false)
 	telegraphs.append(t)
 	world.add_telegraph(t)
-	if is_elite:
+	if is_elite or poise or world.stage >= 12 or banner_buffed():
 		armor_until = maxf(armor_until, G.t + t.dur)
 	flash = 0.08
 	pop_squash(0.9, 1.1)
@@ -355,6 +395,8 @@ func apply_hit(h: Hit) -> void:
 		if plating == 0:
 			G.fx.shards(chest(), 6, Ink.PAPER)
 			G.fx.text(chest() + Vector2(0, -30), "강철 파괴", Ink.INK, 20)
+	if banner_buffed() and h.src != &"dot":
+		h.amount *= 0.8
 	hp -= h.amount
 	last_hit = h
 	flash = 0.09
@@ -438,6 +480,11 @@ func tick_body_light(dt: float) -> void:
 # --- drawing ------------------------------------------------------------------------------------------
 
 func _draw() -> void:
+	if preview:
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2(facing * draw_scale, draw_scale))
+		draw_body()
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		return
 	if state == &"spawn":
 		if spawn_delay > 0.0:
 			return
@@ -453,9 +500,7 @@ func _draw() -> void:
 		return
 	if is_elite and dying_t < 0.0:
 		var pulse := 1.0 + sin(G.t * 5.0) * 0.06
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2(1.0, 0.45))
-		draw_arc(Vector2.ZERO, (radius + 14.0) * pulse, 0.0, TAU, 28, Ink.INK, 3.0, Ink.AA)
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		Ink.ring(self, Vector2.ZERO, (radius + 14.0) * pulse, 3.0, Ink.INK, 0.45)
 	var jx := sin(G.rt * 90.0) * 3.0 if jitter > 0.0 else 0.0
 	draw_set_transform(Vector2(jx, -z), 0.0, Vector2(facing * squash.x * draw_scale, squash.y * draw_scale))
 	draw_body()
@@ -466,13 +511,13 @@ func _draw() -> void:
 	if stun_t > 0.0:
 		for i in 3:
 			var a := G.t * 7.0 + i * TAU / 3.0
-			draw_circle(Vector2(cos(a) * 14.0, top + 4.0 + sin(a) * 4.0), 3.0, Ink.INK, true, -1.0, Ink.AA)
+			Ink.disc(self, Vector2(cos(a) * 14.0, top + 4.0 + sin(a) * 4.0), 3.0, Ink.INK)
 	if not is_boss and (G.t < hp_bar_until or is_elite) and hp < max_hp:
 		var w := 44.0 if not is_elite else 64.0
 		var x0 := -w * 0.5
-		draw_rect(Rect2(x0 - 2.0, top - 2.0, w + 4.0, 8.0), Ink.INK)
-		draw_rect(Rect2(x0, top, w, 4.0), Ink.PAPER)
-		draw_rect(Rect2(x0, top, w * clampf(hp / max_hp, 0.0, 1.0), 4.0), Ink.RED)
+		Ink.rect(self, Rect2(x0 - 2.0, top - 2.0, w + 4.0, 8.0), Ink.INK)
+		Ink.rect(self, Rect2(x0, top, w, 4.0), Ink.PAPER)
+		Ink.rect(self, Rect2(x0, top, w * clampf(hp / max_hp, 0.0, 1.0), 4.0), Ink.RED)
 		top -= 12.0
 	if is_elite and affix_name != "":
 		var font := G.font_bold
@@ -497,9 +542,9 @@ func _draw_stacks(top: float) -> void:
 		for i in n:
 			var x := x0 + i * 10.0
 			if style.shape == "tick":
-				draw_line(Vector2(x - 2.5, y + 4.0), Vector2(x + 2.5, y - 4.0), Ink.PAPER, 6.0, Ink.AA)
-				draw_line(Vector2(x - 2.5, y + 4.0), Vector2(x + 2.5, y - 4.0), c, 3.0, Ink.AA)
+				Ink.stroke(self, Vector2(x - 2.5, y + 4.0), Vector2(x + 2.5, y - 4.0), 6.0, Ink.PAPER)
+				Ink.stroke(self, Vector2(x - 2.5, y + 4.0), Vector2(x + 2.5, y - 4.0), 3.0, c)
 			else:
-				draw_circle(Vector2(x, y), 4.5, Ink.PAPER, true, -1.0, Ink.AA)
-				draw_circle(Vector2(x, y), 3.0, c, true, -1.0, Ink.AA)
+				Ink.disc(self, Vector2(x, y), 4.5, Ink.PAPER)
+				Ink.disc(self, Vector2(x, y), 3.0, c)
 		row += 1

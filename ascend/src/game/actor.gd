@@ -83,3 +83,11 @@ func tick_body(dt: float) -> void:
 
 func on_land() -> void:
 	pass
+
+
+## Additive light for this actor (glowing eyes, blades, auras). Called by the Fx glow layer — ONE
+## additive node for the whole world — with the draw transform at this actor's ground position
+## (not mirrored, not lifted by z). Draw with Ink.glow / Ink.glow_line / any Ink shape: everything
+## drawn here ADDS light. Leave the transform as you found it or reset it to this origin.
+func draw_glow(_ci: CanvasItem) -> void:
+	pass

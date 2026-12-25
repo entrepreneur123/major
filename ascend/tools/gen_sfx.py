@@ -6,19 +6,23 @@ usage:
     python3 gen_sfx.py <out_dir>                    # render every id + bgm_loop.wav, then verify
     python3 gen_sfx.py <out_dir> --only hit_heavy,kill
     python3 gen_sfx.py <out_dir> --no-bgm
-    python3 gen_sfx.py <out_dir> --manifest FILE.md # also write the manifest table
+    python3 gen_sfx.py <out_dir> --manifest FILE.md # also write the manifest table (full set only)
     python3 gen_sfx.py <out_dir> --check            # do not render, only verify what is on disk
 
-Output: <id>.wav, 44.1 kHz / 16-bit PCM / mono (bgm_loop.wav: 22.05 kHz, loop points in a 'smpl' chunk).
+Output: <id>.wav, 44.1 kHz / 16-bit PCM / mono. bgm_loop.wav: 22.05 kHz mono, 882000-frame loop
+plus one guard frame (a copy of frame 0), loop points 0..882000 in a RIFF 'smpl' chunk.
 
 Mastering chain per sound (see finalize()):
     synth -> 18 Hz DC blocker -> safety fade-out -> peak to CEIL_DB -> loudness trim (<= 0 dB)
     -> trim to the -60 dBFS gate -> fade-in (3 ms, or 0.5 ms for impact-class sounds so the 1-3 ms
     transient survives) -> zero-forcing tail fade -> exact zero mean -> int16
 
-Loudness trims are not set by ear (nobody listened): each sound has a target for an A-weighted,
-125 ms sliding-window max RMS ("LA"), a proxy for perceived loudness of short sounds. The gain is
-min(0, target - LA_at_ceiling); sounds that cannot reach their target stay at the ceiling.
+Loudness trims are not set by ear (nobody listened). Each sound has a target for
+L = (LK + LA) / 2, where LK / LA are the BS.1770 K-weighted / A-weighted max RMS over a 125 ms
+sliding window (dB re full scale, not LUFS). LK follows full-range loudness, LA discounts
+everything a phone speaker cannot reproduce; the mean is a proxy for "perceived loudness of a
+short sound on both". The gain is min(0, target - L_at_ceiling): a sound that cannot reach its
+target stays at the peak ceiling (flagged '*' in the table).
 
 Determinism: every sound draws from its own np.random.RandomState(SEED ^ crc32(id)), so adding or
 reordering sounds never changes the others.
@@ -1329,11 +1333,27 @@ def check_sfx(a):
     return bad
 
 
+def read_smpl(path):
+    """(start, end) of the first loop in the RIFF 'smpl' chunk, or None."""
+    with open(path, "rb") as f:
+        raw = f.read()
+    pos = 12
+    while pos + 8 <= len(raw):
+        cid, size = raw[pos:pos + 4], struct.unpack("<I", raw[pos + 4:pos + 8])[0]
+        if cid == b"smpl" and size >= 60 and struct.unpack("<I", raw[pos + 36:pos + 40])[0] >= 1:
+            return struct.unpack("<2I", raw[pos + 52:pos + 60])
+        pos += 8 + size + (size & 1)
+    return None
+
+
 def loop_check(path):
-    """is the wrap N-1 -> 0 as smooth as the body of the file? Content-agnostic: the first and
+    """is the wrap N-1 -> 0 as smooth as the body of the loop? Content-agnostic: the first and
     second differences across the seam and the HF energy of the frame straddling it are compared
-    with their distributions over the whole file."""
-    fmt, x = read_wav(path)
+    with their distributions over the whole loop. The file's last frame must be the guard copy
+    of frame 0 and is not part of the loop body."""
+    fmt, xf = read_wav(path)
+    guard = bool(len(xf) > 2 and xf[-1] == xf[0])
+    x = xf[:-1] if guard else xf
     n = len(x)
     d1, d2 = np.abs(np.diff(x)), np.abs(np.diff(x, 2))
     seam_d2 = max(abs(x[0] - 2 * x[-1] + x[-2]), abs(x[1] - 2 * x[0] + x[-1]))
@@ -1341,16 +1361,18 @@ def loop_check(path):
     win = np.hanning(256)
     hf = np.array([10 * np.log10(float(np.sum(np.abs(np.fft.rfft(xx[i:i + 256] * win)[64:]) ** 2)) + 1e-20)
                    for i in range(0, n, 128)])                         # energy above sr/4; frame 0 straddles the seam
-    return dict(fmt, frames=n, seconds=n / fmt["sr"], first=float(x[0]), last=float(x[-1]),
+    return dict(fmt, file_frames=len(xf), guard=guard, smpl=read_smpl(path), frames=n, seconds=n / fmt["sr"],
+                first=float(x[0]), last=float(x[-1]),
                 seam_d1=abs(x[0] - x[-1]), d1_median=float(np.median(d1)), d1_p99=float(np.percentile(d1, 99)),
                 seam_d2=seam_d2, d2_median=float(np.median(d2)), d2_p99=float(np.percentile(d2, 99)),
                 seam_hf=float(hf[0]), hf_median=float(np.median(hf[1:])), hf_p99=float(np.percentile(hf[1:], 99)),
                 peak=dbv(np.max(np.abs(x))), rms=dbv(np.sqrt(np.mean(x * x))), mean=float(np.mean(x)),
-                bytes=os.path.getsize(path))
+                finite=bool(np.all(np.isfinite(xf))), bytes=os.path.getsize(path))
 
 
 def loop_ok(b):
-    return ((b["ch"], b["width"], b["sr"], b["comp"]) == (1, 2, BGM_SR, "NONE") and b["peak"] <= -1.0
+    return ((b["ch"], b["width"], b["sr"], b["comp"]) == (1, 2, BGM_SR, "NONE") and b["finite"] and b["peak"] <= -1.0
+            and b["guard"] and b["smpl"] == (0, b["frames"])
             and b["seam_d1"] <= b["d1_p99"] and b["seam_d2"] <= b["d2_p99"] and b["seam_hf"] <= b["hf_p99"]
             and abs(b["mean"]) <= 1.0 / 32768.0)
 
@@ -1362,47 +1384,84 @@ def gd_array(ids):
     return "const SFX_IDS: Array[StringName] = [\n" + "\n".join(rows) + "\n]"
 
 
-def write_manifest(path, stats, infos, bgm):
+# Facts below were executed against Godot 4.7.2.stable.official.ed1daf0bf (headless, Dummy audio
+# driver, mix rate 44100) in a scratch project, on the render whose sha256 prefix is GODOT_PROBE_SHA.
+GODOT_PROBE_SHA = "2900c4622fb73481"
+GODOT_NOTES = """- Every `<id>.wav` and `bgm_loop.wav` imported with `--headless --import` without errors and loaded as
+  `AudioStreamWAV` (mono, `mix_rate` 44100 / 22050, `loop_mode` 0 for the sfx).
+- The default import is lossy: the generated `.import` files carry `compress/mode=2` and the streams load
+  with `format == AudioStreamWAV.FORMAT_QOA` (3). Decoded through `AudioStreamPlayback.mix_audio()`, the QOA
+  versions differ from the PCM versions by an SNR of 15.6 / 31.8 / 62.6 dB (min / median / max over the 65 sfx);
+  13 sounds are under 25 dB, all bright noise or metal (blink 15.6, fuse 17.5, sheathe 17.6, dash 18.1,
+  shield_break 18.7, hit_blade_1 20.3, slash_3 20.3, thrust 20.8, ...). Decoded peaks move by at most +0.65 dB
+  (highest decoded peak -1.26 dBFS, nothing clips). bgm_loop: 32.3 dB SNR, decoded peak -8.74 dBFS.
+  Nobody listened, so whether that is audible is unknown. PCM import avoids the question: `compress/mode=0`
+  in a file's `.import`, or project-wide `[importer_defaults]` / `wav={"compress/mode": 0}` in `project.godot`
+  (both executed: streams then load with `format == FORMAT_16_BITS` (1) and the mixer output equals the file
+  samples exactly, 2 frames late).
+- Forward loops: `loop_end` is taken verbatim from the `smpl` chunk. The mixer plays frames
+  `loop_begin..loop_end` inclusive and then resumes at `loop_begin + 1` (measured on a ramp). A file of N frames
+  with `loop_end = N - 1` therefore drops frame 0 on every repeat, and `loop_end = N` reads one frame past the
+  data (0 in one run, -14656 in another). `bgm_loop.wav` has N + 1 frames (the last is a copy of the first) and
+  `loop_end = N`: its mixer output repeats with a period of exactly 2 * 882000 output frames.
+  Import option `edit/loop_mode=2` (Forward) with `edit/loop_end=-1` gives `loop_end = frames - 1`, i.e. the
+  same loop for this file. Setting `loop_mode` in code needs an explicit `loop_end = 882000`.
+- `mix_audio()` on a non-looping stream stops 3-6 frames before the end of the data; every sfx ends in a 4 ms
+  fade to exact zero, so nothing audible is lost there."""
+
+
+def write_manifest(path, stats, infos, bgm, sha=""):
     ids = list(REG)
     L = ["# ASCEND SFX manifest", "",
          "Generated by `ascend/tools/gen_sfx.py` (numpy only, SEED=0x%08X). Files: `ascend/assets/sfx/<id>.wav`," % SEED,
          "44.1 kHz / 16-bit PCM / mono. Every number below is measured from the WAV files on disk.",
          "Nobody has listened to these files: loudness balance and timbre are verified numerically only.", "",
-         "| id | ms | peak dBFS | RMS dBFS | description |", "|---|---:|---:|---:|---|"]
+         "| id | duration ms | peak dBFS | RMS dBFS | description |", "|---|---:|---:|---:|---|"]
     for i in ids:
         a = stats[i]
         L.append("| %s | %.0f | %.1f | %.1f | %s |" % (i, a["ms"], a["peak"], a["rms"], REG[i]["desc"]))
     total = sum(stats[i]["bytes"] for i in ids)
-    L += ["", "Total: %d files, %d bytes (%.2f MB), %.1f s of audio." %
-          (len(ids), total, total / 1e6, sum(stats[i]["ms"] for i in ids) / 1000.0),
+    L += ["", "Total: %d files, %d bytes (%.2f MB), %.1f s of audio. sha256 over all sfx files in id order: `%s`." %
+          (len(ids), total, total / 1e6, sum(stats[i]["ms"] for i in ids) / 1000.0, sha),
           "", "## Sanity table", "",
-          "- LK = BS.1770 K-weighted max RMS over a 125 ms sliding window, dB re full scale (not LUFS). The per-sound",
-          "  trims were set against this. `trim` = gain below the %.1f dBFS peak ceiling; `*` = the loudness target" % CEIL_DB,
-          "  was not reachable under the ceiling, so the file sits at the ceiling.",
-          "- LA = same window, A-weighted: a rough small-speaker proxy (it discounts everything below ~300 Hz).",
-          "- ZCR = sign changes per second. Centroid = magnitude-weighted mean frequency of one whole-file FFT.",
-          "- lead / trail = time before the first / after the last sample at or above %.0f dBFS." % SIL_DB, "",
-          "| id | group | ms | peak | RMS | LK | LA | trim | ZCR /s | centroid Hz | lead ms | trail ms |",
-          "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
+          "- LK / LA = BS.1770 K-weighted / A-weighted max RMS over a 125 ms sliding window, dB re full scale (not LUFS).",
+          "  LA discounts everything below ~300 Hz, so LA far below LK means the sound lives on bass a phone speaker",
+          "  will not reproduce.",
+          "- L = (LK + LA) / 2 is the metric the per-sound trims were set against. `trim` = gain below the %.1f dBFS" % CEIL_DB,
+          "  peak ceiling; `*` = the loudness target was not reachable under the ceiling.",
+          "- ZCR = sign changes per second. cen P / cen M = power- / magnitude-weighted mean frequency of one",
+          "  whole-file FFT (P follows the body of the sound, M also reacts to quiet wide-band transients).",
+          "- lead / trail = time before the first / after the last sample at or above %.0f dBFS." % SIL_DB,
+          "- fade-in: 3 ms raised-sine, except impact-class sounds (lead < 0.2 ms below), which use 0.5 ms so the",
+          "  1-3 ms transient survives. The first and last sample of every file are exactly 0.", "",
+          "| id | group | ms | peak | RMS | LK | LA | L | trim | ZCR /s | cen P Hz | cen M Hz | lead ms | trail ms |",
+          "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
     for i in ids:
         a, inf = stats[i], infos.get(i)
         tr = ("%.1f%s" % (inf["trim"], "*" if inf["limited"] else "")) if inf else "-"
-        L.append("| %s | %s | %.0f | %.1f | %.1f | %.1f | %.1f | %s | %.0f | %.0f | %.2f | %.2f |" %
-                 (i, REG[i]["group"], a["ms"], a["peak"], a["rms"], a["lk"], a["la"], tr, a["zcr"], a["centroid"],
-                  a["lead_ms"], a["trail_ms"]))
+        L.append("| %s | %s | %.0f | %.1f | %.1f | %.1f | %.1f | %.1f | %s | %.0f | %.0f | %.0f | %.2f | %.2f |" %
+                 (i, REG[i]["group"], a["ms"], a["peak"], a["rms"], a["lk"], a["la"], 0.5 * (a["lk"] + a["la"]), tr,
+                  a["zcr"], a["centroid_p"], a["centroid"], a["lead_ms"], a["trail_ms"]))
     if bgm:
         L += ["", "## bgm_loop.wav (optional music bed)", "",
-              "%d Hz mono 16-bit, %d frames = %.3f s (16 bars @ 96 BPM, bar = %d frames), %d bytes, peak %.1f dBFS, RMS %.1f dBFS." %
-              (bgm["sr"], bgm["frames"], bgm["seconds"], bgm["frames"] // 16, bgm["bytes"], bgm["peak"], bgm["rms"]),
-              "Loop seam (sample N-1 -> sample 0) against the whole file: first difference %.5f (file median %.5f, 99th pct %.5f);" %
+              "%d Hz mono 16-bit, loop of %d frames = %.3f s (16 bars @ 96 BPM, bar = %d frames) + 1 guard frame (copy of" %
+              (bgm["sr"], bgm["frames"], bgm["seconds"], bgm["frames"] // 16),
+              "frame 0) = %d frames in the file, %d bytes, peak %.1f dBFS, RMS %.1f dBFS. RIFF `smpl` chunk: loop %d..%d." %
+              (bgm["file_frames"], bgm["bytes"], bgm["peak"], bgm["rms"], bgm["smpl"][0], bgm["smpl"][1]),
+              "Loop seam (frame N-1 -> frame 0) against the whole loop: first difference %.5f (median %.5f, 99th pct %.5f);" %
               (bgm["seam_d1"], bgm["d1_median"], bgm["d1_p99"]),
               "second difference %.5f (median %.5f, 99th pct %.5f); HF energy (> sr/4) of the frame straddling the seam %.1f dB" %
               (bgm["seam_d2"], bgm["d2_median"], bgm["d2_p99"], bgm["seam_hf"]),
-              "(median frame %.1f dB, 99th pct %.1f dB). First sample %.5f, last %.5f." %
-              (bgm["hf_median"], bgm["hf_p99"], bgm["first"], bgm["last"]),
-              "The file starts on a zero crossing %d samples (%.2f ms) before the first downbeat; bar k starts at" %
-              (bgm.get("offset", -1), 1000.0 * bgm.get("offset", -1) / bgm["sr"]),
-              "`(offset + k * 55125) / 22050` s. A RIFF `smpl` chunk marks the whole file as one forward loop."]
+              "(median frame %.1f dB, 99th pct %.1f dB). First sample %.5f, last loop sample %.5f." %
+              (bgm["hf_median"], bgm["hf_p99"], bgm["first"], bgm["last"])]
+        if "offset" in bgm:
+            L += ["The file starts on a zero crossing %d frames (%.2f ms) before the first downbeat: bar k (0-based) starts at" %
+                  (bgm["offset"], 1000.0 * bgm["offset"] / bgm["sr"]),
+                  "`(%d + k * %d) / %d` s." % (bgm["offset"], bgm["frames"] // 16, bgm["sr"])]
+    L += ["", "## Godot 4.7.2 notes (executed in a scratch project, not in the game project)", ""]
+    if sha and not sha.startswith(GODOT_PROBE_SHA):
+        L += ["(These were measured on an earlier render, sha256 prefix `%s`; the files have changed since.)" % GODOT_PROBE_SHA, ""]
+    L += [GODOT_NOTES]
     L += ["", "## GDScript id list", "", "```gdscript", gd_array(ids), "```", ""]
     with open(path, "w", encoding="utf-8") as f:
         f.write("\n".join(L))
@@ -1442,7 +1501,10 @@ def main(argv):
             write_wav(os.path.join(out_dir, i + ".wav"), x16, SFX_SR)
         if not no_bgm and only is None:
             x16, bgm_offset = make_bgm()
-            write_wav(os.path.join(out_dir, "bgm_loop.wav"), x16, BGM_SR, loop=(0, len(x16)))
+            # Godot 4.7.2 (measured): a forward loop plays loop_end inclusive, then resumes at
+            # loop_begin + 1. So the file carries one guard frame (copy of frame 0) and loop_end = N.
+            write_wav(os.path.join(out_dir, "bgm_loop.wav"), np.concatenate([x16, x16[:1]]), BGM_SR,
+                      loop=(0, len(x16)))
     stats, fails, sha = {}, 0, hashlib.sha256()
     print("%-15s %5s %6s %6s %6s %6s %6s %7s %6s %6s %6s %5s %5s  %s" %
           ("id", "ms", "peak", "rms", "LK", "LA", "L", "trim", "zcr/s", "cen_p", "cen_m", "lead", "trail", "checks"))
@@ -1471,14 +1533,16 @@ def main(argv):
             bgm["offset"] = bgm_offset
         ok = loop_ok(bgm)
         fails += not ok
-        print("bgm_loop: %d Hz, %d frames (%.3f s), %d bytes, peak %.2f, rms %.2f, x[0] %.5f, x[-1] %.5f" %
-              (bgm["sr"], bgm["frames"], bgm["seconds"], bgm["bytes"], bgm["peak"], bgm["rms"], bgm["first"], bgm["last"]))
-        print("  seam d1 %.5f (median %.5f, p99 %.5f) | seam d2 %.5f (median %.5f, p99 %.5f) | seam HF %.1f dB "
-              "(median %.1f, p99 %.1f) | downbeat offset %s samples  %s" %
-              (bgm["seam_d1"], bgm["d1_median"], bgm["d1_p99"], bgm["seam_d2"], bgm["d2_median"], bgm["d2_p99"],
-               bgm["seam_hf"], bgm["hf_median"], bgm["hf_p99"], bgm.get("offset", "?"), "ok" if ok else "FAIL"))
-    if manifest:
-        write_manifest(manifest, stats, infos, bgm)
+        print("bgm_loop: %d Hz, loop %d frames (%.3f s) + guard = %d frames in file, smpl %s, %d bytes, peak %.2f, rms %.2f" %
+              (bgm["sr"], bgm["frames"], bgm["seconds"], bgm["file_frames"], bgm["smpl"], bgm["bytes"], bgm["peak"], bgm["rms"]))
+        print("  x[0] %.5f, x[N-1] %.5f | seam d1 %.5f (median %.5f, p99 %.5f) | seam d2 %.5f (median %.5f, p99 %.5f) | "
+              "seam HF %.1f dB (median %.1f, p99 %.1f) | downbeat offset %s frames  %s" %
+              (bgm["first"], bgm["last"], bgm["seam_d1"], bgm["d1_median"], bgm["d1_p99"], bgm["seam_d2"], bgm["d2_median"],
+               bgm["d2_p99"], bgm["seam_hf"], bgm["hf_median"], bgm["hf_p99"], bgm.get("offset", "?"), "ok" if ok else "FAIL"))
+    if manifest and only is not None:
+        print("manifest skipped: it documents the full set, --only renders a subset")
+    elif manifest:
+        write_manifest(manifest, stats, infos, bgm, sha.hexdigest())
         print("manifest ->", manifest)
     print("VERIFY:", "FAILED (%d)" % fails if fails else "all checks passed")
     return 1 if fails else 0

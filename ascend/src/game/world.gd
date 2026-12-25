@@ -28,6 +28,7 @@ var projectiles: Array[Projectile] = []
 var telegraphs: Array[Telegraph] = []
 var extras: Array[Node2D] = []
 var orbs: Array[Dictionary] = []      # {"pos": Vector2, "t": float, "fly": bool}
+var rings: Array[Dictionary] = []     # expanding shockwaves, see hazard_ring()
 var fx: Fx
 var cam: Camera2D
 var ents: Node2D
@@ -41,7 +42,7 @@ var time_scale: float = 1.0           # external ramp (UI closes → 0..1)
 var hitstop: float = 0.0
 var cam_pos: Vector2 = Vector2.ZERO
 var cam_focus: Variant = null         # Vector2 to override the camera target (cinematics)
-var view_half: Vector2 = Vector2(640, 360)
+var view_half: Vector2 = Vector2(400, 711)
 
 var _stop_pool: float = STOP_POOL
 var _slow: Array[Dictionary] = []     # {"scale": float, "until": real time}
@@ -80,6 +81,7 @@ func _ready() -> void:
 		_marks.append(Vector2(r.randf_range(Cfg.ARENA.position.x + 30, Cfg.ARENA.end.x - 30), r.randf_range(Cfg.ARENA.position.y + 30, Cfg.ARENA.end.y - 30)))
 	player = Player.new()
 	player.world = self
+	player.material = Ink.mat()
 	ents.add_child(player)
 	G.player = player
 	director = Director.new()
@@ -121,6 +123,7 @@ func _step(rdt: float) -> void:
 		_tick_enemies(dt)
 		_tick_projectiles(dt)
 		_tick_telegraphs(dt)
+		_tick_rings(dt)
 		_tick_orbs(dt)
 		_tick_extras(dt)
 	elif not paused:
@@ -208,6 +211,7 @@ func spawn_enemy(kind: StringName, at: Vector2, opts: Dictionary = {}) -> Enemy:
 	e.setup()
 	e.hp = e.max_hp
 	e.face_player()
+	e.material = Ink.mat()
 	ents.add_child(e)
 	enemies.append(e)
 	if opts.get("instant", false):
@@ -230,9 +234,13 @@ func _make_elite(e: Enemy, affix: StringName) -> void:
 			e.plating = 6
 		&"split":
 			e.affix_name = "분열"
+		&"volatile":
+			e.affix_name = "폭발"
 
 
 func add_extra(n: Node2D) -> void:
+	if n is CanvasItem and (n as CanvasItem).material == null:
+		(n as CanvasItem).material = Ink.mat()
 	ents.add_child(n)
 	extras.append(n)
 
@@ -247,6 +255,8 @@ func _tick_enemies(dt: float) -> void:
 			if e.affix == &"split":
 				for k in 3:
 					spawn_enemy(&"slime", e.position + Vector2(40, 0).rotated(k * TAU / 3.0), {"instant": true})
+			elif e.affix == &"volatile":
+				hazard_circle(e.position, 90.0, 0.8, e.dmg, {"heavy": true, "knock": 90.0})
 			enemies.remove_at(i)
 			e.queue_free()
 
@@ -300,6 +310,7 @@ func clear_all(with_fx: bool = false) -> void:
 		n.queue_free()
 	extras.clear()
 	telegraphs.clear()
+	rings.clear()
 	_timers.clear()
 	_last_token_at = -99.0
 
@@ -506,6 +517,63 @@ func add_telegraph(t: Telegraph) -> void:
 		Sfx.play(&"telegraph_tick", 0.5, 0.8)
 
 
+## A ground hazard that belongs to no enemy (death blasts, falling shells, traps): a warning circle
+## that fires after `windup` seconds and hurts the player if they are still inside. By default it
+## goes off as an explosion; pass opts.on_fire / opts.then to replace or extend that.
+##   opts: knock, heavy, then(landed), on_fire(tele), silent, quiet (true = no default explosion)
+func hazard_circle(center: Vector2, r: float, windup: float, amount: float, opts: Dictionary = {}) -> Telegraph:
+	var t := Telegraph.new()
+	t.shape = Telegraph.Shape.CIRCLE
+	t.pos = Mx.clamp_to_rect(center, Cfg.ARENA, 0.0)
+	t.r = r
+	t.dur = maxf(windup, 0.35)
+	t.amount = amount
+	t.knock = float(opts.get("knock", 60.0))
+	t.heavy = opts.get("heavy", false)
+	t.on_fire = opts.get("on_fire", Callable())
+	t.silent = opts.get("silent", false)
+	var user_then: Callable = opts.get("then", Callable())
+	var quiet: bool = opts.get("quiet", false)
+	t.then = func(landed: bool) -> void:
+		if not quiet:
+			fx.explosion(t.pos, r, false)
+			Sfx.play(&"explosion_s", 0.8)
+		if user_then.is_valid():
+			user_then.call(landed)
+	add_telegraph(t)
+	return t
+
+
+## An expanding shockwave on the ground: a ring that grows from `r0` to `r_max` at `speed` px/s and
+## hurts the hero ONCE, at the moment its leading edge reaches them — unless they are invulnerable
+## right then (dash i-frames = "dash THROUGH the wave"). It needs no warning circle of its own: the
+## ring is the warning, so only start one from an attack that was itself telegraphed.
+##   opts: r0 (start radius, default 0), width (drawn band, default 30), knock, heavy
+## Each entry: {"pos", "r", "r_max", "speed", "width", "amount", "knock", "heavy", "done": bool}
+func hazard_ring(center: Vector2, speed: float, r_max: float, amount: float, opts: Dictionary = {}) -> Dictionary:
+	var ring := {
+		"pos": center, "r": float(opts.get("r0", 0.0)), "r_max": r_max, "speed": maxf(speed, 1.0),
+		"width": float(opts.get("width", 30.0)), "amount": amount, "knock": float(opts.get("knock", 70.0)),
+		"heavy": bool(opts.get("heavy", false)), "done": false,
+	}
+	rings.append(ring)
+	return ring
+
+
+func _tick_rings(dt: float) -> void:
+	for i in range(rings.size() - 1, -1, -1):
+		var ring := rings[i]
+		var r: float = float(ring.r) + float(ring.speed) * dt
+		ring.r = r
+		if not ring.done:
+			var c: Vector2 = ring.pos
+			if c.distance_to(player.position) <= r + player.radius * 0.5:
+				ring.done = true
+				hurt_player(ring.amount, c, ring.knock, ring.heavy)
+		if r >= float(ring.r_max):
+			rings.remove_at(i)
+
+
 func _tick_telegraphs(dt: float) -> void:
 	for i in range(telegraphs.size() - 1, -1, -1):
 		var t := telegraphs[i]
@@ -619,6 +687,7 @@ func shoot(spec: Dictionary) -> Projectile:
 		p.lob_to = l.to
 		p.lob_dur = float(l.get("dur", 0.4))
 		p.lob_h = float(l.get("h", 80.0))
+	p.material = Ink.mat()
 	ents.add_child(p)
 	projectiles.append(p)
 	return p
@@ -657,15 +726,24 @@ func _tick_orbs(dt: float) -> void:
 
 func _tick_camera(rdt: float) -> void:
 	var vs := get_viewport().get_visible_rect().size
-	var zoom := fx.zoom
+	var z0 := Cfg.CAM_ZOOM * fx.base_zoom        # framing zoom (without the hit punch)
+	var zoom := Cfg.CAM_ZOOM * fx.zoom
 	view_half = vs * 0.5 / zoom
-	var target: Vector2 = player.position + Vector2(0, -36) + Pad.stick * 46.0
+	# Portrait framing: the hero sits above the centre so the thumbs at the bottom never cover it.
+	var lift := (0.5 - Cfg.PLAYER_SCREEN_Y) * vs.y / z0
+	var target: Vector2 = player.position + Vector2(0.0, lift - 30.0) + Pad.stick * Vector2(40.0, 56.0)
 	if cam_focus != null:
-		target = cam_focus
+		target = cam_focus + Vector2(0.0, lift)
+	# Clamp with the un-punched view so zoom kicks never shift the frame. Vertically the arena's top
+	# edge may come down to the HUD and its bottom edge up to the control zone, no further.
+	var half := vs * 0.5 / z0
 	var lim := Cfg.ARENA.grow(CAM_MARGIN)
-	var half := vs * 0.5            # clamp with the un-punched view so zoom kicks never shift the frame
-	target.x = lim.get_center().x if lim.size.x <= half.x * 2.0 else clampf(target.x, lim.position.x + half.x, lim.end.x - half.x)
-	target.y = lim.get_center().y if lim.size.y <= half.y * 2.0 else clampf(target.y, lim.position.y + half.y, lim.end.y - half.y)
+	var x0 := lim.position.x + half.x
+	var x1 := lim.end.x - half.x
+	target.x = lim.get_center().x if x0 >= x1 else clampf(target.x, x0, x1)
+	var y0 := lim.position.y + half.y - Cfg.HUD_TOP / z0
+	var y1 := lim.end.y - half.y + Cfg.CTRL_ZONE / z0
+	target.y = (y0 + y1) * 0.5 if y0 >= y1 else clampf(target.y, y0, y1)
 	cam_pos = Mx.damp_v(cam_pos, target, 7.0, rdt)
 	cam.position = cam_pos
 	cam.offset = fx.shake_offset
@@ -708,6 +786,8 @@ func _draw_arena(ci: CanvasItem) -> void:
 		ci.draw_line(q, q + Vector2(sx * 54.0, 0), Ink.INK, 4.0)
 		ci.draw_line(q, q + Vector2(0, sy * 54.0), Ink.INK, 4.0)
 	# big faint stage numeral
+	if stage <= 0:
+		return
 	var font := G.font_black
 	var txt := "%02d" % stage
 	var size := 420
@@ -729,6 +809,10 @@ func draw_ground(ci: CanvasItem) -> void:
 	# telegraphs
 	for t in telegraphs:
 		_draw_tele(ci, t)
+	for ring in rings:
+		var fade := clampf((float(ring.r_max) - float(ring.r)) / 80.0, 0.0, 1.0)
+		Ink.ring(ci, ring.pos, float(ring.r), float(ring.width) * (0.5 + 0.5 * fade), Ink.a(Ink.RED, 0.75 * fade + 0.1))
+		Ink.ring(ci, ring.pos, float(ring.r) + float(ring.width) * 0.5, 3.0, Ink.a(Ink.INK, fade))
 	# orbs
 	for o in orbs:
 		var p: Vector2 = o.pos
@@ -738,8 +822,32 @@ func draw_ground(ci: CanvasItem) -> void:
 		var bob := sin(float(o.t) * 5.0) * 3.0 - 14.0
 		Ink.ellipse(ci, p, 9.0, 4.0, Ink.a(Ink.INK, 0.2))
 		var c := p + Vector2(0, bob)
-		ci.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -11), c + Vector2(9, 0), c + Vector2(0, 11), c + Vector2(-9, 0)]), Ink.INK)
-		ci.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -5), c + Vector2(4, 0), c + Vector2(0, 5), c + Vector2(-4, 0)]), Ink.RED)
+		Ink.quad(ci, c + Vector2(0, -11), c + Vector2(9, 0), c + Vector2(0, 11), c + Vector2(-9, 0), Ink.INK)
+		Ink.quad(ci, c + Vector2(0, -5), c + Vector2(4, 0), c + Vector2(0, 5), c + Vector2(-4, 0), Ink.RED)
+
+
+## Additive light ON THE FLOOR, under every actor (telegraph heat, auras, light pools).
+func draw_ground_glow(_ci: CanvasItem) -> void:
+	pass
+
+
+## Each actor's own additive light (see Actor.draw_glow). One node, one extra draw call.
+func draw_actor_glows(ci: CanvasItem) -> void:
+	if not player.dead:
+		ci.draw_set_transform(player.position, 0.0, Vector2.ONE)
+		player.draw_glow(ci)
+	for e in enemies:
+		if e.state != &"spawn":
+			ci.draw_set_transform(e.position, 0.0, Vector2.ONE)
+			e.draw_glow(ci)
+	for pr in projectiles:
+		if not pr.dead:
+			ci.draw_set_transform(pr.position, 0.0, Vector2.ONE)
+			pr.draw_glow(ci)
+	for n in extras:
+		if n.has_method(&"draw_glow"):
+			ci.draw_set_transform(n.position, 0.0, Vector2.ONE)
+			n.call(&"draw_glow", ci)
 
 
 func _shadow(ci: CanvasItem, a: Actor) -> void:
@@ -759,27 +867,21 @@ func _draw_tele(ci: CanvasItem, t: Telegraph) -> void:
 	var line := Ink.a(Ink.RED, 0.9)
 	match t.shape:
 		Telegraph.Shape.CIRCLE:
-			ci.draw_circle(t.pos, t.r * (1.0 if hot else f), fill, true, -1.0, Ink.AA)
-			ci.draw_arc(t.pos, t.r, 0.0, TAU, 40, line, 3.0, Ink.AA)
+			Ink.disc(ci, t.pos, t.r * (1.0 if hot else f), fill)
+			Ink.ring(ci, t.pos, t.r, 3.0, line)
 		Telegraph.Shape.SECTOR:
 			var a0 := t.dir.angle() - t.half
 			var a1 := t.dir.angle() + t.half
-			var n := maxi(6, int(t.half * 12.0))
-			var rr := t.r * (1.0 if hot else f)
-			var cols := PackedColorArray([fill, fill, fill])
-			var prev := t.pos + Mx.dir(a0) * rr
-			var outline := PackedVector2Array([t.pos, t.pos + Mx.dir(a0) * t.r])
-			for i in range(1, n + 1):
-				var ang := lerpf(a0, a1, float(i) / n)
-				var q := t.pos + Mx.dir(ang) * rr
-				ci.draw_primitive(PackedVector2Array([t.pos, prev, q]), cols, PackedVector2Array())
-				prev = q
-				outline.append(t.pos + Mx.dir(ang) * t.r)
-			outline.append(t.pos)
-			ci.draw_polyline(outline, line, 3.0, Ink.AA)
+			Ink.sector(ci, t.pos, t.r * (1.0 if hot else f), a0, a1, fill)
+			Ink.stroke(ci, t.pos, t.pos + Mx.dir(a0) * t.r, 3.0, line)
+			Ink.stroke(ci, t.pos, t.pos + Mx.dir(a1) * t.r, 3.0, line)
+			Ink.ring(ci, t.pos, t.r, 3.0, line, 1.0, a0, a1)
 		Telegraph.Shape.STRIP:
 			var nrm := t.dir.orthogonal() * t.width * 0.5
 			var tip := t.pos + t.dir * t.length
 			var ftip := t.pos + t.dir * t.length * (1.0 if hot else f)
-			ci.draw_primitive(PackedVector2Array([t.pos + nrm, ftip + nrm, ftip - nrm, t.pos - nrm]), PackedColorArray([fill, fill, fill, fill]), PackedVector2Array())
-			ci.draw_polyline(PackedVector2Array([t.pos + nrm, tip + nrm, tip - nrm, t.pos - nrm, t.pos + nrm]), line, 3.0, Ink.AA)
+			Ink.quad(ci, t.pos + nrm, ftip + nrm, ftip - nrm, t.pos - nrm, fill)
+			Ink.stroke(ci, t.pos + nrm, tip + nrm, 3.0, line)
+			Ink.stroke(ci, tip + nrm, tip - nrm, 3.0, line)
+			Ink.stroke(ci, tip - nrm, t.pos - nrm, 3.0, line)
+			Ink.stroke(ci, t.pos - nrm, t.pos + nrm, 3.0, line)

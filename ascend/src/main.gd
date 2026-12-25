@@ -36,6 +36,8 @@ func _ready() -> void:
 		G.ui = ui
 	if G.bot:
 		_add_tool("res://src/test/bot.gd")
+	if G.args.has("tap") or G.args.has("drag"):
+		_add_tool("res://src/test/uidrive.gd")
 	if G.args.has("shots") or G.args.has("quit-after"):
 		_add_tool("res://src/test/shots.gd")
 	var skip_title: bool = G.bot or G.args.has("play") or G.args.has("stage") or G.args.has("job")

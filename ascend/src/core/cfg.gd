@@ -1,12 +1,17 @@
 class_name Cfg
 ## Global constants and the augment schedule. Pure data: no state lives here.
 
-const VIEW_W := 1280.0
-const VIEW_H := 720.0
+## PORTRAIT game. Logical canvas: 720 wide, 1280 tall (taller phones see more height).
+const VIEW_W := 720.0
+const VIEW_H := 1280.0
 
-## The arena is a fixed rectangle on the ground plane, centred on the origin.
+## The arena is a fixed portrait rectangle on the ground plane, centred on the origin.
 ## Every stage uses the same format; enemies enter from all four sides.
-const ARENA := Rect2(-880.0, -470.0, 1760.0, 940.0)
+const ARENA := Rect2(-520.0, -720.0, 1040.0, 1440.0)
+const CAM_ZOOM := 0.9            # world px -> logical px (the view shows 800 world px across)
+const HUD_TOP := 150.0           # logical px at the top kept for the HUD (arena edge never hides under it)
+const CTRL_ZONE := 350.0         # logical px at the bottom covered by the thumbs (stick + buttons)
+const PLAYER_SCREEN_Y := 0.43    # where the hero sits on screen (0 = top): above centre, clear of the thumbs
 const ARENA_PAD := 26.0          # actors are kept this far inside the border
 
 const CARDS_PER_ROUND := 5

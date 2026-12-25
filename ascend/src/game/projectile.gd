@@ -17,6 +17,8 @@ var knock: float = 24.0
 var style: StringName = &"bullet"    # &"bullet" | &"stone" | &"blade" | &"orb" | &"wave"
 var col: Color = Ink.INK
 var draw_fn: Callable = Callable()   # custom drawing: func(ci: Projectile)
+var glow_fn: Callable = Callable()   # custom additive light: func(ci: CanvasItem, pr: Projectile), origin = ground point
+var glow_col: Color = Color(0, 0, 0, 0)   # alpha > 0: a default glow of this colour around the projectile
 var on_hit: Callable = Callable()    # func(target: Actor, at: Vector2)   (after damage)
 var on_end: Callable = Callable()    # func(at: Vector2, hit_something: bool)
 var seen: Dictionary = {}
@@ -30,6 +32,14 @@ var lob_from: Vector2
 var lob_to: Vector2
 var lob_dur: float = 0.4
 var lob_h: float = 80.0
+
+
+## Additive light (called by the Fx glow layer with the transform at the ground point).
+func draw_glow(ci: CanvasItem) -> void:
+	if glow_fn.is_valid():
+		glow_fn.call(ci, self)
+	elif glow_col.a > 0.0:
+		Ink.glow(ci, Vector2(0.0, -height), radius * 3.2, glow_col)
 
 
 func tick(dt: float) -> void:
@@ -104,14 +114,14 @@ func _draw() -> void:
 		&"bullet":
 			Ink.taper(self, c - d * minf(travelled, 70.0), c, 1.0, radius * 0.9, col)
 		&"stone":
-			draw_circle(c, radius, col, true, -1.0, Ink.AA)
-			draw_circle(c, radius - 3.0, Ink.RED if team == 1 else Ink.PAPER, true, -1.0, Ink.AA)
+			Ink.disc(self, c, radius, col)
+			Ink.disc(self, c, radius - 3.0, Ink.RED if team == 1 else Ink.PAPER)
 		&"blade":
 			Ink.taper(self, c - d * radius * 2.2, c + d * radius * 1.4, radius * 0.9, 1.0, col)
 		&"wave":
 			var ang := d.angle()
 			Ink.crescent(self, c - d * radius * 1.6, radius * 2.2, ang - 1.1, ang + 1.1, radius * 0.9, col, 0.5, 12)
 		_:
-			draw_circle(c, radius, col, true, -1.0, Ink.AA)
+			Ink.disc(self, c, radius, col)
 	# small ground shadow so height reads
 	Ink.ellipse(self, Vector2.ZERO, radius * 0.9, radius * 0.4, Ink.a(Ink.INK, 0.16))

@@ -45,11 +45,31 @@ var _phase_t: float = 0.0
 var _warm_spawned: int = 0
 var _hand: Array = []
 var _round: int = Cfg.Round.NONE
+var _auto_at: float = -1.0
 var _dead_t: float = 0.0
 var _last_debut: StringName = &""
 
 
 func start_run() -> void:
+	_reset()
+	if G.ui != null and G.ui.has_method("on_run_start"):
+		G.ui.on_run_start()
+	if start_stage > 1 or G.args.has("grant"):
+		_fast_forward(start_stage, start_job)
+	else:
+		_begin_stage(1)
+
+
+## Back to the title: an empty arena with the bare figure idling.
+func to_title() -> void:
+	_reset()
+	phase = Phase.IDLE
+	world.set_stage(0)
+	world.player.input_locked = true
+
+
+func _reset() -> void:
+	world.player.cancel_action()      # let a running action clean up while its state still exists
 	rng.seed = G.seed_base + 1001
 	G.rng.seed = G.seed_base + 7
 	G.t = 0.0
@@ -91,14 +111,13 @@ func start_run() -> void:
 	p.cd_dash.reset()
 	p.position = Vector2.ZERO
 	p.set_job(JobDB.create(&"novice"))
+	p.input_locked = false
 	world.snap_camera()
-	if G.ui != null and G.ui.has_method("on_run_start"):
-		G.ui.on_run_start()
 	stage = 0
-	if start_stage > 1 or G.args.has("grant"):
-		_fast_forward(start_stage, start_job)
-	else:
-		_begin_stage(1)
+	wave = 0
+	waves = 0
+	is_boss_stage = false
+	boss_ref = null
 
 
 ## Debug / test entry: apply automatic picks for every round BEFORE `to_stage`, then start
@@ -155,8 +174,9 @@ func _open_round() -> void:
 	var p := world.player
 	if _round == Cfg.Round.AWAKEN:
 		world.paused = true
-		if G.ui != null and not G.bot and G.ui.has_method("open_awaken"):
+		if G.ui != null and G.ui_rounds and G.ui.has_method("open_awaken"):
 			G.ui.open_awaken(p.job, _on_awaken_confirmed)
+			_auto_at = G.rt + float(G.args.get("autopick", "0")) if G.args.has("autopick") else -1.0
 		else:
 			_on_awaken_confirmed()
 		return
@@ -166,8 +186,9 @@ func _open_round() -> void:
 		return
 	world.paused = true
 	Pad.reset()
-	if G.ui != null and not G.bot and G.ui.has_method("open_augment"):
+	if G.ui != null and G.ui_rounds and G.ui.has_method("open_augment"):
 		G.ui.open_augment(_round_info(), _on_pick)
+		_auto_at = G.rt + float(G.args.get("autopick", "0")) if G.args.has("autopick") else -1.0
 	else:
 		_on_pick(_bot_choice(_hand))
 
@@ -307,6 +328,10 @@ func _intro() -> void:
 		else:
 			var nr := Cfg.next_round_stage(stage)
 			G.ui.banner(&"stage", {"stage": stage, "sub": "다음 증강 · %s (스테이지 %d)" % [Cfg.ROUND_LABEL[Cfg.round_for(nr)], nr]})
+			# a threat the player has never met: name it and say how to beat it
+			for k2: StringName in EnemyDB.introduced(stage):
+				var d2: Dictionary = EnemyDB.DATA[k2]
+				G.ui.banner(&"new_enemy", {"kind": k2, "name": d2.name, "hint": d2.get("hint", "")})
 	Sfx.play(&"boss_intro" if is_boss_stage else &"stage_start")
 	world.fx.zoom_punch(0.08)
 	world.player.emit1(&"stage_start", stage)
@@ -319,18 +344,55 @@ static func _boss_name(kind: StringName, cycle: int) -> String:
 	return nm
 
 
+## Test hook `--only=kind,kind[,elite]`: every normal stage is three waves made of just these enemy
+## kinds (unlock stages ignored), e.g. `--only=sniper` or `--only=charger,slime`. Adding the word
+## `elite` makes the last wave's first enemy an elite with a random affix.
+func _build_only_plan() -> bool:
+	var only: String = G.args.get("only", "")
+	if only == "":
+		return false
+	var kinds: Array[StringName] = []
+	var want_elite := false
+	for part in only.split(",", false):
+		var k := StringName(part.strip_edges())
+		if k == &"elite":
+			want_elite = true
+		elif EnemyDB.DATA.has(k) and EnemyDB.exists(k) and not EnemyDB.DATA[k].get("boss", false):
+			kinds.append(k)
+	if kinds.is_empty():
+		return false
+	var budget := 520.0 + 38.0 * float(stage - 1)
+	waves = 3
+	for wi in waves:
+		var left := budget / 3.0
+		var list: Array = []
+		var i := 0
+		while left > 0.0 and list.size() < 14:
+			var kind: StringName = kinds[i % kinds.size()]
+			var entry := {"kind": kind}
+			if want_elite and wi == waves - 1 and i == 0:
+				entry["elite"] = EnemyDB.AFFIXES[rng.randi() % EnemyDB.AFFIXES.size()]
+			list.append(entry)
+			left -= float(EnemyDB.DATA[kind].hp)
+			i += 1
+		_plan.append(list)
+	return true
+
+
 func _build_plan() -> void:
 	_plan.clear()
 	_queue.clear()
 	if is_boss_stage:
 		waves = 1
 		return
+	if _build_only_plan():
+		return
 	if stage == 1:
 		_plan = [_fixed(&"slime", 4) + _fixed(&"grunt", 3), _fixed(&"slime", 4) + _fixed(&"grunt", 5)]
 		waves = 2
 		return
 	var kinds := EnemyDB.unlocked(stage)
-	var budget := minf(1150.0, (520.0 + 35.0 * (stage - 1)) * (1.2 if stage >= 13 else 1.0))
+	var budget := minf(1500.0, (520.0 + 38.0 * (stage - 1)) * (1.2 if stage >= 13 else 1.0))
 	var split: Array = [0.25, 0.35, 0.40] if stage < 10 else [0.20, 0.25, 0.25, 0.30]
 	waves = split.size()
 	var debut: StringName = &""
@@ -359,8 +421,15 @@ func _build_plan() -> void:
 				for k in kinds:
 					var d: Dictionary = EnemyDB.DATA[k]
 					var w := float(d.weight)
+					# Later stages lean on the specialists: fodder thins out and whatever was
+					# introduced in the last three stages shows up more often.
 					if k == &"slime" and stage >= 7:
 						w = 1.0
+					elif k == &"grunt":
+						w = maxf(2.0, w - 0.3 * float(stage - 1))
+					var age := stage - int(d.min_stage)
+					if age <= 3 and int(d.min_stage) > 1:
+						w *= 1.7 - 0.2 * float(age)
 					weights.append(w if float(d.hp) <= left + 12.0 else 0.0)
 				var idx := Mx.weighted(rng, weights)
 				if idx < 0:
@@ -395,7 +464,22 @@ func alive_cap() -> int:
 
 
 ## Real-time tick (runs even while the world is paused / frozen).
+## --autopick=SEC (tests): resolve an open augment / awakening screen after SEC real seconds.
+func _auto_resolve() -> void:
+	_auto_at = -1.0
+	if phase != Phase.AUGMENT:
+		return
+	if G.ui != null and G.ui.has_method("close_screen"):
+		G.ui.call("close_screen")
+	if _round == Cfg.Round.AWAKEN:
+		_on_awaken_confirmed()
+	else:
+		_on_pick(_bot_choice(_hand))
+
+
 func tick_real(rdt: float) -> void:
+	if _auto_at >= 0.0 and G.rt >= _auto_at:
+		_auto_resolve()
 	if phase == Phase.DEAD:
 		_dead_t += rdt
 		if _dead_t >= 1.8 and _dead_t - rdt < 1.8:
