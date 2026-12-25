@@ -44,6 +44,7 @@ var _peak_shapes: int = 0
 var _peak_texts: int = 0
 var _tot_frames: int = 0
 var _tot_frozen: int = 0
+var _peak_dc: int = 0               # most draw calls in one frame of the window (0 when headless)
 var _fz_n: int = 0                 # frozen frames with the stick pushed (and the hero free to move)
 var _fz_sum: float = 0.0           # how far the hero moved on them
 var _fz_stuck: int = 0             # ... and how many of them he did not move at all
@@ -339,6 +340,9 @@ func _track() -> void:
 	_max_ms = maxf(_max_ms, ms)
 	if G.dt <= 0.0:
 		_frozen += 1
+	_peak_dc = maxi(_peak_dc, int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)))
+	_peak_parts = maxi(_peak_parts, G.world.fx._parts.size())
+	_peak_shapes = maxi(_peak_shapes, G.world.fx._shapes.size() + G.world.fx._under_shapes.size())
 	var step := G.world.player.position.distance_to(_prev_pos)
 	_moved += step
 	if _frames > 12:
@@ -350,12 +354,14 @@ func _track() -> void:
 
 func _report() -> void:
 	_stats_until = -1.0
-	var fx := G.world.fx
-	print("FEELPROBE %s frames=%d frozen=%d (%.1f%%) frame_ms avg=%.2f max=%.2f | hero moved=%.0fpx min_step=%.2fpx | parts=%d shapes=%d texts=%d draw_calls=%d" % [
+	print("FEELPROBE %s frames=%d frozen=%d (%.1f%%) frame_ms avg=%.2f max=%.2f | hero moved=%.0fpx min_step=%.2fpx | peak parts=%d shapes=%d | draw_calls now=%d peak=%d" % [
 		_stats_label, _frames, _frozen, 100.0 * float(_frozen) / maxf(float(_frames), 1.0),
 		_sum_ms / maxf(float(_frames), 1.0), _max_ms, _moved, _min_step,
-		fx._parts.size(), fx._shapes.size() + fx._under_shapes.size(), fx._texts.size(),
-		int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))])
+		_peak_parts, _peak_shapes,
+		int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), _peak_dc])
+	_peak_dc = 0
+	_peak_parts = 0
+	_peak_shapes = 0
 
 
 # --- watch mode: a real fight ------------------------------------------------------------------------------

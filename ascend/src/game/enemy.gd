@@ -410,7 +410,12 @@ func apply_hit(h: Hit) -> void:
 		if d.length_squared() < 0.0001:
 			d = Vector2(-facing, 0.0)
 		var small := h.feel == &"proc"
-		hit_blink(Pal.LIGHT, Pal.DARK, 0.017 if float(row.power) >= 1.6 else 0.0, 0.017 if small else 0.034)
+		# white, then black. The white frame needs a drawing behind the body to stand on (the
+		# starburst, a blast); on bare paper it would only make the body vanish, so small hits
+		# go straight to black.
+		var style: StringName = row.style
+		var backed := style == &"star" or (style == &"cut" and float(row.power) >= 1.6) or h.crit or h.explosion or hp <= 0.0
+		hit_blink(Pal.LIGHT if backed else Pal.DARK, Pal.DARK, 0.017 if float(row.power) >= 1.6 else 0.0, 0.017 if small else 0.034)
 		jitter = 0.05
 		var sq: float = float(row.squash) + (0.06 if h.crit else 0.0)
 		if is_boss:

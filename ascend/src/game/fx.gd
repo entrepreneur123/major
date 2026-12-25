@@ -955,7 +955,7 @@ func tick(dt: float, rdt: float) -> void:
 			g.t += dt
 			if g.t >= g.life:
 				_ghosts.remove_at(i)
-		_tick_corpses(dt)
+		_tick_corpses(dt, rdt)
 	# screen feel runs on real time
 	_cam_step(rdt)
 	shake_offset = _cam
@@ -1024,7 +1024,7 @@ func _tick_texts(dt: float) -> void:
 			_texts.remove_at(i)
 
 
-func _tick_corpses(dt: float) -> void:
+func _tick_corpses(dt: float, rdt: float) -> void:
 	for i in range(_corpses.size() - 1, -1, -1):
 		var c := _corpses[i]
 		if not is_instance_valid(c.e) or c.e.is_queued_for_deletion():
@@ -1033,6 +1033,8 @@ func _tick_corpses(dt: float) -> void:
 		if not c.live:
 			c.live = true
 			c.e.tone_hold(Pal.DARK)
+		if not world.frozen:
+			c.e.blink_step(rdt)     # a dying body no longer runs its own blink clock
 		c.t += dt
 		c.e.rotation = c.spin * c.t * (1.0 + 2.0 * c.t)
 		c.e.z = maxf(c.e.z, c.lift * c.t)

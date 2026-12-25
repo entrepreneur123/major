@@ -136,7 +136,7 @@ func hit_blink(first: Color = Pal.LIGHT, second: Color = Pal.DARK, t_first: floa
 
 ## World calls this instead of tick_body on frozen frames (real time).
 func blink_step(rdt: float) -> void:
-	if _blink_on and _blink_t > _blink_b:
+	if _blink_on and _blink_t > _blink_b and G.frame != _blink_frame:
 		_blink_t = maxf(_blink_t - rdt, _blink_b)
 		if _blink_t <= _blink_b and _blink_col != _blink_col_b:
 			_blink_col = _blink_col_b
@@ -180,7 +180,13 @@ func _tone_refresh() -> void:
 			material = _tone_base
 			_tone_base = null
 		return
-	var col := _force_col if _force_on else (_hold_col if _hold_on else _blink_col)
+	# an impact frame paints over everything; the first tone of a fresh hit shows even on a body
+	# that is being held (a kill: one white frame, then the dark corpse flies)
+	var col := _blink_col
+	if _force_on:
+		col = _force_col
+	elif _hold_on and not struck():
+		col = _hold_col
 	var key := col.to_rgba32()
 	if _tone_on and key == _tone_key:
 		return
