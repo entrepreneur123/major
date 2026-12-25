@@ -160,7 +160,7 @@ func _process(_delta: float) -> void:
 	# while a closing screen ramps the clock back up: the UI lets go of everything there anyway.)
 	var now := G.rt
 	var gap := now - _last_rt
-	var lost := gap - (G.t - _last_t)
+	var lost := gap - (G.t - _last_t) if G.t >= _last_t else 0.0     # (a new run starts its clock over)
 	_last_rt = now
 	_last_t = G.t
 	var w := G.world
