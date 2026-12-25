@@ -9,12 +9,12 @@ const VIEW_H := 1280.0
 ## and the whole of it is always visible: the camera never scrolls (World fits the zoom to the screen).
 ## Every stage uses this same court; the enemy formation stands in the top half, the hero starts
 ## in the bottom half.
-const ARENA := Rect2(-360.0, -600.0, 720.0, 1200.0)
+const ARENA := Rect2(-300.0, -500.0, 600.0, 1000.0)
 const ARENA_MARGIN := 10.0       # logical px kept free left / right of the arena on screen
 const HUD_TOP := 110.0           # logical px at the top kept for the HUD (the arena starts below it)
 const CTRL_ZONE := 190.0         # logical px at the bottom kept for the skill buttons (the arena ends above it)
 const ARENA_PAD := 26.0          # actors are kept this far inside the border
-const PLAYER_START := Vector2(0.0, 330.0)    # hero spawn: bottom half, centred
+const PLAYER_START := Vector2(0.0, 270.0)    # hero spawn: bottom half, centred
 
 const CARDS_PER_ROUND := 5
 const REROLLS_PER_RUN := 1

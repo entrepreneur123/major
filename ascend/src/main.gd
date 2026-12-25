@@ -13,6 +13,7 @@ extends Node
 ##   --shots=DIR --shot-at=1.5,4,9   save PNG screenshots at those real times (seconds), then quit
 ##   --quit-after=SEC      quit after SEC real seconds
 ##   --stop-stage=N        (bot) quit once stage N is cleared
+##   --tool=name[,name]    add dev tools: res://src/test/<name>.gd (each a Node script)
 
 var world: World
 var ui: Node = null
@@ -38,6 +39,9 @@ func _ready() -> void:
 		_add_tool("res://src/test/bot.gd")
 	if G.args.has("tap") or G.args.has("drag"):
 		_add_tool("res://src/test/uidrive.gd")
+	# --tool=name[,name]: load res://src/test/<name>.gd (sheets, probes and other dev tools).
+	for t: String in String(G.args.get("tool", "")).split(",", false):
+		_add_tool("res://src/test/%s.gd" % t)
 	if G.args.has("shots") or G.args.has("quit-after") or G.args.has("rec"):
 		_add_tool("res://src/test/shots.gd")
 	var skip_title: bool = G.bot or G.args.has("play") or G.args.has("stage") or G.args.has("job")
