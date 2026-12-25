@@ -18,7 +18,8 @@ extends Node
 ##                             a press that is still held and not older than `hold` seconds (input buffering)
 ##   Pad.peek(name, buf, hold) same without consuming
 ##   Pad.reset()               let go of everything (overlays, focus loss, rotation). `epoch` counts resets:
-##                             the touch pad drops its fingers whenever it changes.
+##                             the touch pad drops its fingers whenever it changes. A key that is still
+##                             held stays "seen": it presses again only after it was let go.
 ## Buffered presses age with the WORLD, not the wall clock: hitstop and slow motion do not use them
 ## up (by at most BUFFER_STRETCH seconds per press), so a tap that lands during an impact freeze or a
 ## slow-motion beat is never lost. A DASH press also cuts the freeze short. The direction memory is
@@ -144,7 +145,8 @@ func reset() -> void:
 	_stretched.clear()
 	_press_dir.clear()
 	_press_rt.clear()
-	_keys_prev.clear()
+	# (_keys_prev is NOT cleared: a key that is still held must not count as pressed again — Esc
+	# would close the pause menu it has just opened, a held dash key would dash after every overlay.)
 	touch_stick = Vector2.ZERO
 	touch_active = false
 	bot_stick = Vector2.ZERO
