@@ -16,33 +16,35 @@ static var STANCE_N: PackedFloat32Array = Rig.pose({
 
 # Key times are fractions of the action. At 60 fps a 0.30 s punch is 18 frames: the strike keys
 # sit on frame 5 and are HELD one frame so the stretched drawing is always shown.
+# Every coil is a SILHOUETTE first: the striking elbow sticks out behind the back, the other hand
+# is up in front as a guard — at game size that outline is what says "a punch is coming".
 static var JAB: Array = Rig.clip(STANCE_N, [
-	# coil: the fist comes up to the shoulder, the lead shoulder pulls back, the weight sinks
-	{"t": 0.0, "p": {"armF": 6, "elbowF": 136, "armB": -44, "elbowB": 70, "torso": -5, "spine": -10, "twist": -4, "head": 4,
-		"rootX": -3, "squash": -0.04, "legF": 18, "kneeF": 13, "legB": -16, "kneeB": 13}},
-	{"t": 0.16, "hold": true, "p": {"torso": -8, "twist": -5, "armF": 0}},
-	# strike: 2 frames, overshot — the arm is a third longer than it is; the other elbow snaps back
-	{"t": 0.27, "p": {"armF": 93, "elbowF": -3, "strAF": 0.32, "armB": -66, "elbowB": 104, "torso": 19, "spine": 11, "twist": 8, "head": -7,
-		"rootX": 5, "hips": 2, "squash": 0.03, "legF": 25, "kneeF": 22, "legB": -21, "kneeB": 4}, "e": "in_quad", "smear": 1},
+	# coil: the lead elbow is drawn back behind the body, the lead shoulder turns away, the weight sinks
+	{"t": 0.0, "p": {"armF": -48, "elbowF": 118, "armB": 38, "elbowB": 96, "torso": -6, "spine": -10, "twist": -5, "head": 4,
+		"rootX": -4, "squash": -0.05, "legF": 18, "kneeF": 14, "legB": -16, "kneeB": 14}},
+	{"t": 0.16, "hold": true, "p": {"torso": -9, "twist": -6, "armF": -54, "squash": -0.06}},
+	# strike: 2 frames, overshot — the arm is a third longer than it is; the other elbow snaps back to the hip
+	{"t": 0.27, "p": {"armF": 93, "elbowF": -3, "strAF": 0.32, "armB": -52, "elbowB": 102, "torso": 19, "spine": 11, "twist": 8, "head": -7,
+		"rootX": 6, "squash": 0.03, "legF": 26, "kneeF": 24, "legB": -24, "kneeB": 3}, "e": "in_quad", "smear": 1},
 	{"t": 0.3, "hold": true, "p": {}},
 	# settle onto the hit pose, hold it
-	{"t": 0.4, "prev": true, "p": {"strAF": 0.05, "elbowF": 3, "torso": 15, "spine": 6, "twist": 6, "rootX": 4, "squash": 0, "armB": -58}, "e": "out_back"},
+	{"t": 0.4, "prev": true, "p": {"strAF": 0.05, "elbowF": 3, "torso": 15, "spine": 6, "twist": 6, "rootX": 5, "squash": 0, "armB": -46}, "e": "out_back"},
 	{"t": 0.52, "hold": true, "p": {"torso": 13, "head": -5}},
 	# pull back through a loose arm (this is where the cross takes over), then stand
-	{"t": 0.76, "p": {"armF": 34, "elbowF": 66, "armB": -40, "elbowB": 44, "torso": 3, "spine": 2, "twist": 0, "legF": 18, "kneeF": 9, "legB": -17, "kneeB": 8}, "e": "in_out_quad"},
+	{"t": 0.76, "p": {"armF": 34, "elbowF": 66, "armB": -34, "elbowB": 46, "torso": 3, "spine": 2, "twist": 0, "legF": 18, "kneeF": 9, "legB": -17, "kneeB": 8}, "e": "in_out_quad"},
 	{"t": 1.0, "p": {}, "e": "settle"},
 ], {"lag": {"head": 0.03}})
 
 static var CROSS: Array = Rig.clip(STANCE_N, [
-	# load the rear hand: the shoulders turn away, the lead hand stays out as the gauge
-	{"t": 0.0, "p": {"armB": -62, "elbowB": 118, "armF": 66, "elbowF": 58, "torso": -8, "spine": -12, "twist": 6, "hips": 2, "head": 5,
-		"rootX": -3, "squash": -0.04, "legF": 16, "kneeF": 13, "legB": -18, "kneeB": 15}},
-	{"t": 0.16, "hold": true, "p": {"torso": -11, "twist": 7, "armB": -70}},
+	# load the rear hand at the cheek, its elbow back; the lead hand folds in as the guard; the shoulders turn away
+	{"t": 0.0, "p": {"armB": -42, "elbowB": 138, "armF": 52, "elbowF": 88, "torso": -8, "spine": -12, "twist": 6, "head": 5,
+		"rootX": -3, "squash": -0.05, "legF": 16, "kneeF": 14, "legB": -18, "kneeB": 16}},
+	{"t": 0.16, "hold": true, "p": {"torso": -11, "twist": 7, "armB": -48, "squash": -0.06}},
 	# strike: the rear shoulder whips through, the lead elbow snaps back behind the body
-	{"t": 0.27, "p": {"armB": 97, "elbowB": -4, "strAB": 0.35, "armF": -70, "elbowF": 108, "torso": 27, "spine": 14, "twist": -9, "hips": -3, "head": -10,
-		"rootX": 7, "squash": 0.04, "legF": 29, "kneeF": 28, "legB": -25, "kneeB": 2}, "e": "in_quad", "smear": 1},
+	{"t": 0.27, "p": {"armB": 97, "elbowB": -4, "strAB": 0.35, "armF": -56, "elbowF": 106, "torso": 27, "spine": 14, "twist": -9, "head": -10,
+		"rootX": 8, "squash": 0.04, "legF": 29, "kneeF": 28, "legB": -26, "kneeB": 2}, "e": "in_quad", "smear": 1},
 	{"t": 0.3, "hold": true, "p": {}},
-	{"t": 0.4, "prev": true, "p": {"strAB": 0.06, "elbowB": 2, "torso": 22, "spine": 8, "twist": -7, "rootX": 6, "squash": 0, "armF": -62}, "e": "out_back"},
+	{"t": 0.4, "prev": true, "p": {"strAB": 0.06, "elbowB": 2, "torso": 22, "spine": 8, "twist": -7, "rootX": 7, "squash": 0, "armF": -50}, "e": "out_back"},
 	{"t": 0.55, "hold": true, "p": {"torso": 20, "head": -8}},
 	{"t": 0.78, "p": {"armB": 30, "elbowB": 64, "armF": -6, "elbowF": 50, "torso": 6, "spine": 3, "twist": -1, "rootX": 1, "legF": 20, "kneeF": 12, "legB": -17, "kneeB": 9}, "e": "in_out_quad"},
 	{"t": 1.0, "p": {}, "e": "settle"},
@@ -50,18 +52,18 @@ static var CROSS: Array = Rig.clip(STANCE_N, [
 
 # 0.46 s = 27.6 frames: the strike key sits on frame 8.
 static var KICK: Array = Rig.clip(STANCE_N, [
-	# chamber: knee up, heel tucked, the standing leg sinks, the arms come in
+	# chamber: knee up, heel tucked, the standing leg sinks, the hands come up
 	{"t": 0.0, "p": {"legF": 58, "kneeF": 118, "legB": -4, "kneeB": 16, "torso": -6, "spine": 10, "head": 2, "armF": 42, "elbowF": 82, "armB": -28, "elbowB": 64,
-		"rootX": -2, "squash": -0.06, "hips": 2}},
+		"rootX": -2, "squash": -0.06}},
 	{"t": 0.2, "hold": true, "p": {"legF": 66, "kneeF": 126, "torso": -9, "squash": -0.08}},
 	# strike: the leg snaps out past its length, the body arches away from it, the arms fly back
-	{"t": 0.29, "p": {"legF": 97, "kneeF": -4, "strLF": 0.32, "legB": 5, "kneeB": 2, "torso": -27, "spine": -14, "head": 12, "hips": 6, "twist": -5,
-		"armF": -44, "elbowF": 22, "armB": 72, "elbowB": 28, "rootY": -2, "squash": 0.06}, "e": "in_quad", "smear": 1},
+	{"t": 0.29, "p": {"legF": 97, "kneeF": -4, "strLF": 0.32, "legB": 5, "kneeB": 2, "torso": -27, "spine": -14, "head": 12, "twist": -5,
+		"armF": -44, "elbowF": 22, "armB": 72, "elbowB": 28, "rootX": 5, "rootY": -2, "squash": 0.06}, "e": "in_quad", "smear": 1},
 	{"t": 0.32, "hold": true, "p": {}},
 	{"t": 0.4, "prev": true, "p": {"strLF": 0.06, "kneeF": 3, "torso": -22, "spine": -8, "squash": 0}, "e": "out_back"},
 	{"t": 0.53, "hold": true, "p": {"legF": 94, "torso": -20}},
 	# fold the leg back, step down into a small squash, stand
-	{"t": 0.7, "p": {"legF": 60, "kneeF": 112, "legB": -2, "kneeB": 12, "torso": -6, "spine": 8, "armF": 30, "elbowF": 70, "armB": -16, "elbowB": 56, "hips": 1}, "e": "in_out_quad"},
+	{"t": 0.7, "p": {"legF": 60, "kneeF": 112, "legB": -2, "kneeB": 12, "torso": -6, "spine": 8, "armF": 30, "elbowF": 70, "armB": -16, "elbowB": 56}, "e": "in_out_quad"},
 	{"t": 0.87, "p": {"legF": 22, "kneeF": 22, "legB": -16, "kneeB": 18, "torso": 6, "spine": 6, "squash": -0.06}, "e": "in_quad"},
 	{"t": 1.0, "p": {}, "e": "settle"},
 ], {"lag": {"head": 0.03, "armB": 0.02}})
@@ -80,7 +82,7 @@ func _init() -> void:
 	aim_range = 200.0
 	stance = STANCE_N
 	# cycle_px sizes the stride so the planted foot does not slide at the hero's run speed
-	run_style = Rig.run_style({"lean": 15.0, "arm_swing": 52.0, "arm_f": -6.0, "arm_b": -6.0, "elbow": 68.0, "knee": 66.0, "bob": 3.2,
+	run_style = Rig.run_style({"lean": 18.0, "arm_swing": 56.0, "arm_f": -6.0, "arm_b": -6.0, "elbow": 70.0, "knee": 68.0, "bob": 3.6,
 		"cycle_px": TAU / Player.RUN_PHASE_PER_PX})
 
 

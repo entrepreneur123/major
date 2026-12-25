@@ -20,6 +20,13 @@ extends Node
 ##                      live:SEC[:frames]  the REAL game from real time SEC, nothing staged: run it with
 ##                        --bot --stage=N [--job=..] instead of --ms-job (the hero as it fights, turns,
 ##                        gets hit; each cell is labelled with what it was doing)
+##                      game:SEC[:frames[:box]]  the REAL SCREEN from real time SEC: consecutive
+##                        frames of the game as the player sees it (effects, enemies, the court),
+##                        cropped to a `box` px square that follows the hero (default 96 frames, 200 px).
+##                        Run it like live:, without --noui if the HUD should be in the picture.
+##                        -> <job>_game-SEC.png, 8 frames per row, read left to right.
+##                        --ms-press=dash@8 presses a pad button on that frame of the strip (for 8
+##                        frames): the dash, a skill, as it looks in the middle of a real fight.
 ##                      bench  no sheet: prints the script cost of Rig.follow + Rig.solve and of
 ##                        Rig.draw per figure (run cycle poses), next to 19 plain Ink strokes
 ##   --ms-job=ID      novice (default) | chain | ninja | pirate      --ms-awake  awaken the job first
@@ -28,6 +35,8 @@ extends Node
 ##   --ms-move=X,Y    hold the stick during the move (e.g. 1,0: attack while running = free legs)
 ##   --ms-aim=X,Y     aim direction of basics / skills (default: straight ahead; try 0.7,-0.7)
 ##   --ms-post=14     frames kept after an action ends (the settle)
+##   --ms-aspd=2.5    attack speed of the staged hero (basics get that much shorter)
+##   --ms-speed=400   run speed of the staged hero in px/s (foot-slide checks)
 ##   --ms-play        do not write sheets: loop the moves in the window, big, in place, on white.
 ##                    Record with:  --ms-play --rec=$OUT/rec --rec-at=0.6 --rec-len=3
 ##                    then  tools/clip.sh $OUT/rec $OUT/move.mp4 60   (or out.gif 30 "" 360)
@@ -116,7 +125,7 @@ func _main() -> void:
 	p = G.world.player
 	var staged := false
 	for mv in _moves:
-		staged = staged or not mv.begins_with("live")
+		staged = staged or not (mv.begins_with("live") or mv.begins_with("game"))
 	if staged:
 		_quiet()
 		var job_id := StringName(String(G.args.get("ms-job", "novice")))
@@ -128,6 +137,10 @@ func _main() -> void:
 			p.job.awaken(p)
 			p.awakened = true
 		G.cheat_invincible = false
+		for pair: Array in [["ms-aspd", &"aspd"], ["ms-speed", &"move"]]:
+			if G.args.has(pair[0]):
+				p.stats.base[pair[1]] = float(G.args[pair[0]])
+				p.stats._dirty = true
 	if _play:
 		_open_live()
 	DirAccess.make_dir_recursive_absolute(_out_dir)
@@ -135,7 +148,7 @@ func _main() -> void:
 		for mv in _moves:
 			_title = "%s  %s" % [p.job.id, mv]
 			await _perform(mv)
-			if not _play and not mv.begins_with("bench"):
+			if not _play and not mv.begins_with("bench") and not mv.begins_with("game"):
 				await _save_sheet("%s/%s_%s.png" % [_out_dir, p.job.id, mv.replace(":", "-")])
 		if not _play:
 			break
@@ -224,7 +237,7 @@ func _capture() -> void:
 		_snaps.append(s)
 	s.j.snapshot_from(p._dead_figure() if p.dead else p.j)
 	s.face = p.draw_face()
-	s.sq = p.squash
+	s.sq = Vector2.ONE               # the Player bends the pose for its squash, not the canvas
 	s.off = p.position - _start
 	s.z = p.z
 	s.red = p.flash > 0.0
@@ -257,6 +270,13 @@ func _perform(mv: String) -> void:
 			_ev_seen = p._ev_i
 			_act_seen = p._act_serial
 			await _roll(int(parts[2]) if parts.size() > 2 else 96)
+			return
+		"game":
+			var at2 := float(arg) if arg != "" else 3.0
+			while G.rt < at2:
+				await _frame()
+			await _game_strip(int(parts[2]) if parts.size() > 2 else 96, int(parts[3]) if parts.size() > 3 else 200,
+				"%s/%s_%s.png" % [_out_dir, p.job.id, mv.replace(":", "-")])
 			return
 		"bench":
 			await _reset_at(left)
@@ -372,6 +392,37 @@ func _start_act(a: Dictionary) -> void:
 		p.face_dir(p.aim)
 	_act_seen = p._act_serial
 	_ev_seen = 0
+
+
+# --- the real screen, frame by frame ------------------------------------------------------------------
+
+## Consecutive frames of the real viewport, each cropped to a box that follows the hero.
+func _game_strip(frames: int, box: int, path: String) -> void:
+	var cols := 8
+	var rows := int(ceil(float(frames) / float(cols)))
+	var gap := 2
+	var sheet := Image.create((box + gap) * cols + gap, (box + gap) * rows + gap, false, Image.FORMAT_RGB8)
+	sheet.fill(Pal.MID)
+	var press := String(G.args.get("ms-press", "")).split("@", false)
+	var press_at := int(press[1]) if press.size() > 1 else 8
+	for i in frames:
+		if press.size() > 0 and i == press_at:
+			Pad.press(StringName(press[0]))
+		elif press.size() > 0 and i == press_at + 8:
+			Pad.release(StringName(press[0]))
+		await RenderingServer.frame_post_draw
+		var img := get_viewport().get_texture().get_image()
+		img.convert(Image.FORMAT_RGB8)
+		var c: Vector2 = p.get_global_transform_with_canvas().origin
+		var zoom: float = p.get_global_transform_with_canvas().get_scale().y
+		c.y -= 48.0 * zoom
+		var x0 := clampi(int(c.x) - box / 2, 0, maxi(img.get_width() - box, 0))
+		var y0 := clampi(int(c.y) - box / 2, 0, maxi(img.get_height() - box, 0))
+		var w := mini(box, img.get_width())
+		var h := mini(box, img.get_height())
+		sheet.blit_rect(img, Rect2i(x0, y0, w, h), Vector2i(gap + (box + gap) * (i % cols), gap + (box + gap) * (i / cols)))
+	var err := sheet.save_png(path)
+	print("MS game %s frames=%d box=%d err=%d" % [path, frames, box, err])
 
 
 # --- cost ---------------------------------------------------------------------------------------------
@@ -577,4 +628,4 @@ func _paint_live(ci: CanvasItem) -> void:
 	if p.cloaked:
 		return
 	var j := p._dead_figure() if p.dead else p.j
-	_fig(ci, j, feet + Vector2(0.0, -p.z * k), k, p.draw_face(), p.squash, Pal.HURT if p.flash > 0.0 else Pal.DARK)
+	_fig(ci, j, feet + Vector2(0.0, -p.z * k), k, p.draw_face(), Vector2.ONE, Pal.HURT if p.flash > 0.0 else Pal.DARK)

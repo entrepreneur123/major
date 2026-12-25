@@ -25,7 +25,9 @@ class_name Rig
 ##      strAF strAB strLF strLB   limb stretch: 0.3 = 30 % longer (a punching arm on its strike frame)
 ##      headSq       head stretch along the neck: +0.2 = 20 % taller and narrower, - = squashed
 ##      squash       whole figure about the feet: + = taller and thinner, - = flattened
-##      smear        1 = force smears while moving INTO this key, -1 = forbid, 0 = automatic
+##      smear        1 = this key is a STRIKE: the limb it stretches (strXX > 0) swells toward its
+##                   fist / foot while it flies INTO the key and on the frame it arrives, and a
+##                   held blade always shows its sweep; -1 = forbid the blade sweep; 0 = nothing
 ##    F = front arm / leg (drawn on top, the weapon arm), B = back arm / leg.
 ##
 ## 2. A CLIP is a handful of key poses with timing tags. `t` is 0..1 over the action's duration,
@@ -49,8 +51,8 @@ class_name Rig
 ##    COMPLETE EXAMPLE — a straight punch of the front arm, 0.30 s = 18 frames, the fist lands on
 ##    frame 5 (t = 0.27). This is the novice's jab without its leg and weight channels:
 ##        static var JAB: Array = Rig.clip(STANCE, [
-##            {"t": 0.00, "p": {"armF": 6, "elbowF": 136, "torso": -5, "spine": -10, "twist": -4}},             # coil back
-##            {"t": 0.16, "hold": true, "p": {"torso": -8, "armF": 0}},                                          # anticipation (a moving hold)
+##            {"t": 0.00, "p": {"armF": -48, "elbowF": 118, "torso": -6, "spine": -10, "twist": -5}},           # coil: the elbow back behind the body
+##            {"t": 0.16, "hold": true, "p": {"torso": -9, "armF": -54}},                                        # anticipation (a moving hold)
 ##            {"t": 0.27, "p": {"armF": 93, "elbowF": -3, "strAF": 0.32, "torso": 19, "spine": 11, "twist": 8},
 ##             "e": "in_quad", "smear": 1},                                                                      # strike: 2 frames, overshot
 ##            {"t": 0.30, "hold": true, "p": {}},                                                                # show the stretched drawing
@@ -63,16 +65,23 @@ class_name Rig
 ##                             "move": 0.85, "cancel": 0.62, "events": [{"t": 0.27, "fn": _hit}]}
 ##    ("move" > 0 on a basic = FREE LEGS: the run cycle keeps playing under the clip; add
 ##    "aim_leg": 1.0 next to "aim_pose" when the kicking leg should follow the aim too.)
+##    FEET. On the Player a basic's feet are PLANTED: when its "lunge" (or a knock-back) carries the
+##    body, or the clip shifts rootX, a foot the pose keeps on the floor stays where it is in the
+##    world and then steps after the body (Player._plant_feet). Key the stance you want to ARRIVE
+##    in; do not key leg angles to fake a step. A skill opts in with "plant": true in its action.
 ##
 ## 3. You get for free, on every figure:
 ##      - limbs and the torso drawn as CURVES (rounded elbows / knees, bow from the channels and
 ##        from drag when a limb whips);
-##      - SMEARS: a hand or foot that travels faster than SMEAR_V0 px/s is drawn with a tapered tail
-##        along the path it took that tick — an arc for a swing, a streak for a thrust — and
-##        Rig.draw_blade does the same for a blade. Nothing is drawn across a cut: a figure that was
-##        not solved on the previous world tick (spawn, teleport, respawn) starts clean, a frozen
-##        world (hitstop) holds the smear frame, and j.cut() forces a clean start. j.smears = false
-##        switches them off for one figure;
+##      - ONE SILHOUETTE: the figure is inked as a single black shape and cut free of whatever is
+##        behind it by a halo in the ground colour (Rig.draw's `outline`). Limbs that cross simply
+##        cross, as in a line drawing: there are no inner edges, no double lines;
+##      - SMEARS, only where a key asks for them ("smear": 1, see above): the striking limb swells
+##        for a frame or two, and Rig.draw_blade draws the crescent a fast blade swept that tick.
+##        A foot that stands on the floor never smears or bows, however fast the body moves over
+##        it. Nothing is drawn across a cut: a figure that was not solved on the previous world
+##        tick (spawn, teleport, respawn) starts clean, a frozen world (hitstop) holds the smear
+##        frame, and j.cut() forces a clean start. j.smears = false switches them off for a figure;
 ##      - on the Player: SECONDARY MOTION (Rig.Motion / Rig.follow — the head trails and settles, the
 ##        torso rocks back after a strike, arms and weapons overshoot). Any figure can opt in:
 ##            var mo := Rig.Motion.new()     var shown := Rig.new_pose()
@@ -82,9 +91,9 @@ class_name Rig
 ## 4. Locomotion helpers: Rig.idle (breathing, weight shift, planted feet), Rig.run (contact / down /
 ##    passing / up cycle with planted feet; style from Rig.run_style), Rig.plant, Rig.leg_ik.
 ##
-## COST (script side, per figure, measured with `--tool=motion_sheet --ms=bench`): solve about three
-## times the old straight-bone solve, draw about 1.3 times (a limb is 2-6 quads + caps instead of
-## 5 primitives; the separation edge is only drawn on the far half of each limb). No allocations.
+## COST (script side, per figure; measure with `--tool=motion_sheet --ms=bench`): a limb is 2-6
+## quads + caps, and Rig.draw inks every part twice when it has a halo (halo pass, ink pass). No
+## allocations.
 ## =================================================================================================
 
 const TORSO := 0
@@ -168,8 +177,6 @@ const HEAD_RING := 1       # THE HERO: an outlined circle (fill = `hollow`, or P
 const HEAD_NONE := 2       # no head: the caller draws its own shape at j.p[Rig.J_HEAD]
 
 ## Smear thresholds: tip speed in px/s at scale 1 (60 fps: 900 = 15 px per frame).
-const SMEAR_V0 := 900.0    # a tail starts to show
-const SMEAR_V1 := 1500.0   # full-length tail
 const BLADE_V0 := 1000.0   # weapon tips (Rig.draw_blade)
 const BLADE_V1 := 2100.0
 
@@ -202,9 +209,12 @@ class Joints:
 	var q := PackedVector2Array()         # the joints one tick ago
 	var qw_f := 0.0
 	var qw_b := 0.0
-	var sm := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])    # tail length 0..1: hand F, hand B, foot F, foot B
+	var sm := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])    # speed of each tip relative to its root on the last tick (px/s at scale 1): hand F, hand B, foot F, foot B
+	var sw := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])    # SMEAR 0..1 of that limb on this tick: it swells toward its fist / foot
+	var qs := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])    # each limb's stretch channel one tick ago
 	var sdt := 0.0                        # dt between q and p (0 = q is not a valid previous frame)
-	var force := 0                        # the pose's "smear" tag: 1 force, -1 forbid, 0 automatic
+	var force := 0                        # 1 = this tick is (the arrival of) a tagged strike, -1 = smears forbidden
+	var tag := 0                          # the pose's own "smear" tag on the last solve
 	var stamp := -1.0                     # world time of the last solve
 	var drag := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
 
@@ -227,9 +237,12 @@ class Joints:
 		for i in 4:
 			bow[i] = o.bow[i]
 			sm[i] = 0.0
+			sw[i] = 0.0
+			qs[i] = 0.0
 			drag[i] = 0.0
 		sdt = 0.0
 		force = 0
+		tag = 0
 		stamp = -1.0
 
 	## Copy everything including the smear of that frame (frame-exact replays, contact sheets).
@@ -241,27 +254,24 @@ class Joints:
 		qw_b = o.qw_b
 		for i in 4:
 			sm[i] = o.sm[i]
+			sw[i] = o.sw[i]
+			qs[i] = o.qs[i]
 		sdt = o.sdt
 		force = o.force
+		tag = o.tag
 		smears = o.smears
 
 	## Forget the previous frame: the next solve starts clean (teleports of the POSE, respawns).
 	func cut() -> void:
 		sdt = 0.0
 		stamp = -1.0
+		force = 0
+		tag = 0
 		for i in 4:
 			sm[i] = 0.0
+			sw[i] = 0.0
+			qs[i] = 0.0
 			drag[i] = 0.0
-
-	## The whole figure travelled `d` px (local space) this tick on top of its pose — a dash: the
-	## smear tails of all four limbs follow that line too. Call right after Rig.solve.
-	func drift(d: Vector2, weight: float = 1.0) -> void:
-		if sdt <= 0.0:
-			return
-		for i in J_N:
-			q[i] -= d
-		for i in 4:
-			sm[i] = maxf(sm[i], weight)
 
 	## Unit vector of the weapon held in the front (or back) hand.
 	func weapon_dir(front: bool = true) -> Vector2:
@@ -386,9 +396,10 @@ static func clip(base: PackedFloat32Array, keys: Array, opts: Dictionary = {}) -
 		var part: Dictionary = k.get("p", {})
 		var b: PackedFloat32Array = prev if (k.get("prev", false) or k.get("hold", false)) else base
 		var p := pose(part, b)
-		# a smear tag belongs to ONE key: it is never inherited through "prev"
+		# a smear tag belongs to ONE key (it is not inherited through "prev") and to the HOLD on
+		# that key: the frame the strike is reached on is usually already inside the hold
 		if not part.has("smear"):
-			p[SMEAR] = float(k.get("smear", 0.0))
+			p[SMEAR] = float(k.get("smear", prev[SMEAR] if k.get("hold", false) and prev.size() == N else 0.0))
 		out.append({"t": float(k.get("t", 0.0)), "pose": p, "e": ease_id(String(k.get("e", "linear")))})
 		prev = p
 	out.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return x.t < y.t)
@@ -482,7 +493,7 @@ static func _sample_at(c: Array, n: int, t: float, out: PackedFloat32Array) -> v
 			out[ch] = h00 * pa[ch] + h10 * (pb[ch] - pp[ch]) * ka + h01 * pb[ch] + h11 * (pn[ch] - pa[ch]) * kb
 	else:
 		blend(out, pa, pb, ease_at(e, u))
-	out[SMEAR] = pb[SMEAR]
+	out[SMEAR] = pa[SMEAR] if e == E_HOLD else pb[SMEAR]       # a key's tag covers the move INTO it
 
 
 # --- secondary motion (pose-space springs) -----------------------------------------------------------
@@ -863,18 +874,21 @@ static func solve(ps: PackedFloat32Array, j: Joints, s: float = 1.0, dt: float =
 	j.head_st = clampf(1.0 + ps[HEAD_SQ] + sq * 0.6, 0.55, 1.7)
 
 	# --- limb bow, drag and smears ---
-	var tag := ps[SMEAR]
 	if not hold:
-		j.force = 1 if tag >= 0.5 else (-1 if tag <= -0.5 else 0)
+		# A strike key's tag covers the frames moving INTO it and the frame it is REACHED on (the
+		# clip is already past the key then): that arrival frame is the one hitstop freezes.
+		var now_tag := 1 if ps[SMEAR] >= 0.5 else (-1 if ps[SMEAR] <= -0.5 else 0)
+		j.force = now_tag if now_tag != 0 else (1 if j.tag > 0 else 0)
+		j.tag = now_tag
 	var bow := j.bow
 	var drag := j.drag
 	var sm := j.sm
+	var sw := j.sw
 	if track:
 		j.sdt = dt
 		var inv := 1.0 / dt
 		var q2 := j.q
 		var keep := exp(-dt * 38.0)
-		var top := 0.0
 		for k in 4:
 			var ti: int = _TIP[k]
 			var ri: int = _ROOT[k]
@@ -882,26 +896,34 @@ static func solve(ps: PackedFloat32Array, j: Joints, s: float = 1.0, dt: float =
 			var ln := rel.length()
 			var d := rel - (q2[ti] - q2[ri])
 			var want := 0.0
-			if ln > 1.0:
+			# A foot that stays on the floor is not swinging — the BODY moves over it: it neither
+			# bows nor smears, however fast the hip travels.
+			var stands := k >= 2 and p[ti].y > -4.0 * s and q2[ti].y > -4.0 * s
+			if ln > 1.0 and not stands:
 				# the middle of a limb leads, its tip drags: bow toward where the tip is going
 				want = (d.x * rel.y - d.y * rel.x) / ln * inv * _DRAG_K
 				want = clampf(want, -_DRAG_MAX * ln, _DRAG_MAX * ln)
 			drag[k] = want + (drag[k] - want) * keep
-			var speed := (p[ti] - q2[ti]).length() * inv / s
+			# speed of the tip RELATIVE to its root: the limb's own move, not the body carrying it
+			var speed := 0.0 if stands else d.length() * inv / s
 			sm[k] = speed
-			top = maxf(top, speed)
-		for k in 4:
-			var v: float = sm[k]
-			var wgt := smoothstep(SMEAR_V0, SMEAR_V1, v)
-			if j.force > 0 and v > top * 0.6:
-				wgt = maxf(wgt, smoothstep(300.0, 640.0, v))     # the striking limb(s) only
-			elif j.force < 0:
-				wgt = 0.0
-			sm[k] = wgt
+			# THE SMEAR. Only where the animator asks for it: on a strike key ("smear": 1), the limb
+			# that key STRETCHES (strAF / strAB / strLF / strLB) swells toward its fist / foot while
+			# it flies there and on the frame it arrives. One fat frame or two, then the line is
+			# its plain weight again. Nothing else smears: no shapes on recoveries, blends, hits.
+			# (The stretch of the tick before counts too: a fast attack is already settling on
+			# the frame it arrives.)
+			var swell := 0.0
+			var st := ps[STR_AF + k]
+			if j.force > 0 and speed > 260.0:
+				swell = smoothstep(260.0, 620.0, speed) * smoothstep(0.04, 0.2, maxf(st, j.qs[k]))
+			sw[k] = swell
+			j.qs[k] = st
 	elif not hold:
 		j.sdt = 0.0
 		for k in 4:
 			sm[k] = 0.0
+			sw[k] = 0.0
 			drag[k] *= 0.5
 	bow[0] = ps[BOW_AF] * (L_UPPER + L_FORE) * s + drag[0]
 	bow[1] = ps[BOW_AB] * (L_UPPER + L_FORE) * s + drag[1]
@@ -1052,101 +1074,47 @@ static func _strip(ci: CanvasItem, pts: PackedVector2Array, nrm: PackedVector2Ar
 		ci.draw_primitive(_qp, _qc, _quv)
 
 
-## Constant-width strip of a body part, round caps, round filler where the curve turns hard.
-## cap0 = false leaves the start square: a limb that grows out of the spine needs no cap there.
-static func _ink(ci: CanvasItem, part: int, hw: float, col: Color, cap0: bool = true) -> void:
+const _SWELL := 0.7         # a striking limb is this much wider at its fist / foot on its smear frame
+
+## Ink one body part along its curve: round caps, round filler where the curve turns hard.
+## cap0 = false leaves the start square (a limb that grows out of the spine needs no cap there);
+## swell > 0 widens it toward the tip (the smear of a thrust: see Rig.solve).
+static func _ink(ci: CanvasItem, part: int, hw: float, col: Color, cap0: bool = true, swell: float = 0.0) -> void:
 	var off := part * _MAXP
 	var n: int = _cnt[part]
-	var k := (hw + _PAD) / hw
+	var tip := hw
 	_col(col)
-	_quv[0] = Vector2(_UVO, _UVO - k)
-	_quv[1] = Vector2(_UVO, _UVO - k)
-	_quv[2] = Vector2(_UVO, _UVO + k)
-	_quv[3] = Vector2(_UVO, _UVO + k)
-	var a := _cp[off]
-	var na := _cn[off] * (hw + _PAD)
-	for i in range(1, n):
-		var b := _cp[off + i]
-		var nb := _cn[off + i] * (hw + _PAD)
-		_qp[0] = a - na
-		_qp[1] = b - nb
-		_qp[2] = b + nb
-		_qp[3] = a + na
-		ci.draw_primitive(_qp, _qc, _quv)
-		a = b
-		na = nb
+	if swell > 0.02:
+		var inv := 1.0 / float(n - 1)
+		for i in n:
+			var t := float(i) * inv
+			_hw[i] = hw * (1.0 + _SWELL * swell * t * t)
+		tip = _hw[n - 1]
+		_strip(ci, _cp, _cn, off, n)
+	else:
+		var k := (hw + _PAD) / hw
+		_quv[0] = Vector2(_UVO, _UVO - k)
+		_quv[1] = Vector2(_UVO, _UVO - k)
+		_quv[2] = Vector2(_UVO, _UVO + k)
+		_quv[3] = Vector2(_UVO, _UVO + k)
+		var a := _cp[off]
+		var na := _cn[off] * (hw + _PAD)
+		for i in range(1, n):
+			var b := _cp[off + i]
+			var nb := _cn[off + i] * (hw + _PAD)
+			_qp[0] = a - na
+			_qp[1] = b - nb
+			_qp[2] = b + nb
+			_qp[3] = a + na
+			ci.draw_primitive(_qp, _qc, _quv)
+			a = b
+			na = nb
 	if cap0:
 		Ink.disc(ci, _cp[off], hw, col)
-	Ink.disc(ci, _cp[off + n - 1], hw, col)
+	Ink.disc(ci, _cp[off + n - 1], tip, col)
 	for i in range(1, n - 1):
 		if _cn[off + i - 1].dot(_cn[off + i + 1]) < 0.72:
 			Ink.disc(ci, _cp[off + i], hw, col)
-
-
-## The separation edge of a body part: `ow` px wider than the ink, on the far half of a limb only
-## (both = true, the torso: fading toward both ends), so a forearm or a shin is cut free of what
-## it crosses while upper arms and thighs stay one mass with the body they grow out of.
-static func _edge(ci: CanvasItem, part: int, hw: float, ow: float, col: Color, both: bool) -> void:
-	var off := part * _MAXP
-	var n: int = _cnt[part]
-	var inv := 1.0 / float(n - 1)
-	_col(col)
-	if both:
-		for i in n:
-			var t := float(i) * inv
-			_hw[i] = hw + ow * clampf(5.2 * t * (1.0 - t), 0.0, 1.0)
-		_strip(ci, _cp, _cn, off, n)
-		return
-	var i0 := (n - 1) >> 1                       # the near half has no edge: do not draw it at all
-	for i in range(i0, n):
-		_hw[i - i0] = hw + ow * clampf((float(i) * inv - 0.5) / 0.3, 0.0, 1.0)
-	_strip(ci, _cp, _cn, off + i0, n - i0)
-	Ink.disc(ci, _cp[off + n - 1], hw + ow, col)
-
-
-## The tail of a smear: the path the tip took since the last tick, tapering to nothing where it
-## came from. A limb that SWINGS (its tip stays about as far from its root) leaves an arc around
-## the root; a limb that shoots out or folds in (a punch, a snap kick) leaves a straight streak.
-static func _tail(ci: CanvasItem, j: Joints, k: int, hw: float, col: Color) -> void:
-	var w := j.sm[k]
-	if w < 0.03:
-		return
-	var ti: int = _TIP[k]
-	var ri: int = _ROOT[k]
-	var t0 := j.q[ti]
-	var t1 := j.p[ti]
-	if t0.distance_to(t1) * w < 18.0 * j.s:
-		return                                   # too short to read as anything but a stray tick
-	var r0 := j.q[ri]
-	var r1 := j.p[ri]
-	var v0 := t0 - r0
-	var v1 := t1 - r1
-	var l0 := v0.length()
-	var l1 := v1.length()
-	var arc := 0.0
-	var a0 := 0.0
-	var da := 0.0
-	if l0 > 1.0 and l1 > 1.0:
-		arc = smoothstep(0.55, 0.85, minf(l0, l1) / maxf(l0, l1))
-		a0 = v0.angle()
-		da = wrapf(v1.angle() - a0, -PI, PI)
-	var from := 1.0 - w
-	var m := 5
-	for i in m + 1:
-		var f := float(i) / float(m)
-		var u := lerpf(from, 1.0, f)
-		var pt := t0.lerp(t1, u)
-		if arc > 0.0:
-			var ang := a0 + da * u
-			pt = pt.lerp(r0.lerp(r1, u) + Vector2(cos(ang), sin(ang)) * lerpf(l0, l1, u), arc)
-		_sp[i] = pt
-		var g := 1.0 - f
-		_hw[i] = hw * (1.0 - g * g * sqrt(g))    # a wedge: full width at the tip, a point where it came from
-	for i in m + 1:
-		var d := _sp[mini(i + 1, m)] - _sp[maxi(i - 1, 0)]
-		_sn[i] = Vector2(-d.y, d.x).normalized() if d.length_squared() > 0.0001 else Vector2(0.0, 1.0)
-	_col(col)
-	_strip(ci, _sp, _sn, 0, m + 1)
 
 
 static func _ellipse(ci: CanvasItem, c: Vector2, ax: Vector2, r_along: float, r_across: float, col: Color) -> void:
@@ -1178,13 +1146,15 @@ static func _head_shape(ci: CanvasItem, j: Joints, r: float, col: Color) -> void
 
 ## Draw the figure with the current draw transform.
 ##   col      line colour (one colour for the whole figure)
-##   outline  the separation edge: each part is cut free of what it crosses by `ow` px of this
-##            colour (pass the ground colour; a transparent colour skips it)
+##   outline  the HALO: the whole figure is cut free of whatever is BEHIND it (an enemy, a floor
+##            line, an effect) by `ow` px of this colour — pass the ground colour; a transparent
+##            colour skips it. It never cuts into the figure itself: limbs that cross simply cross,
+##            as in a line drawing.
 ##   hollow   head fill for HEAD_RING, or (legacy, HEAD_AUTO) "draw a thin ring head filled with this"
 ##   lw       line weight (default Rig.LW at the figure's scale)
 ##   head     HEAD_AUTO (legacy) | HEAD_FILL | HEAD_RING (the hero's outlined circle) | HEAD_NONE
-## Parts are painted back to front (back arm, back leg, torso, front leg, front arm, head), each as
-## a smooth curve; hands and feet that moved fast this tick get their smear tail.
+## Order: the halo of all parts, then the ink back to front (back arm, back leg, torso, front leg,
+## front arm, head), each part one smooth curve.
 static func draw(ci: CanvasItem, j: Joints, col: Color, outline: Color = Pal.LIGHT, ow: float = 2.5,
 		hollow: Color = Color(0, 0, 0, 0), lw: float = -1.0, head: int = HEAD_AUTO) -> void:
 	var p := j.p
@@ -1192,7 +1162,6 @@ static func draw(ci: CanvasItem, j: Joints, col: Color, outline: Color = Pal.LIG
 		lw = LW * j.s
 	var hw := lw * 0.5
 	var edge := outline.a > 0.0 and ow > 0.0
-	var tails := j.smears and j.sdt > 0.0
 	_curve(0, p[J_SH_B], p[J_EL_B], p[J_HA_B], j.bow[1])
 	_curve(1, p[J_HP_B], p[J_KN_B], p[J_FT_B], j.bow[3])
 	_spine(2, j)
@@ -1200,43 +1169,37 @@ static func draw(ci: CanvasItem, j: Joints, col: Color, outline: Color = Pal.LIG
 	_curve(4, p[J_SH_F], p[J_EL_F], p[J_HA_F], j.bow[0])
 	var wide_sh := p[J_SH_F].distance_squared_to(p[J_SH_B]) > 0.6     # shoulders / hips off the spine:
 	var wide_hp := p[J_HP_F].distance_squared_to(p[J_HP_B]) > 0.6     # the limbs need their own root caps
-	# back arm, back leg
-	if tails:
-		_tail(ci, j, 1, hw, col)
-		_tail(ci, j, 3, hw, col)
+	var s_af := 0.0
+	var s_ab := 0.0
+	var s_lf := 0.0
+	var s_lb := 0.0
+	if j.smears and j.sdt > 0.0:
+		s_af = j.sw[0]
+		s_ab = j.sw[1]
+		s_lf = j.sw[2]
+		s_lb = j.sw[3]
+	var hr := j.head_r
 	if edge:
-		_edge(ci, 0, hw, ow, outline, false)
-	_ink(ci, 0, hw, col, wide_sh)
-	if edge:
-		_edge(ci, 1, hw, ow, outline, false)
-	_ink(ci, 1, hw, col, wide_hp)
-	# torso (+ the shoulder and hip lines when the body is twisted)
-	if edge:
-		_edge(ci, 2, hw, ow, outline, true)
+		var he := hw + ow
+		_ink(ci, 0, he, outline, wide_sh, s_ab)
+		_ink(ci, 1, he, outline, wide_hp, s_lb)
+		_ink(ci, 2, he, outline)
+		_ink(ci, 3, he, outline, wide_hp, s_lf)
+		_ink(ci, 4, he, outline, wide_sh, s_af)
+		if head != HEAD_NONE:
+			_head_shape(ci, j, hr + ow, outline)
+	_ink(ci, 0, hw, col, wide_sh, s_ab)
+	_ink(ci, 1, hw, col, wide_hp, s_lb)
 	_ink(ci, 2, hw, col)
 	if wide_sh:
 		Ink.seg(ci, p[J_SH_B], p[J_SH_F], lw, col)
 	if wide_hp:
 		Ink.seg(ci, p[J_HP_B], p[J_HP_F], lw, col)
-	# front leg, front arm
-	if tails:
-		_tail(ci, j, 2, hw, col)
-	if edge:
-		_edge(ci, 3, hw, ow, outline, false)
-	_ink(ci, 3, hw, col, wide_hp)
-	if tails:
-		_tail(ci, j, 0, hw, col)
-	if edge:
-		_edge(ci, 4, hw, ow, outline, false)
-	_ink(ci, 4, hw, col, wide_sh)
-	# head
+	_ink(ci, 3, hw, col, wide_hp, s_lf)
+	_ink(ci, 4, hw, col, wide_sh, s_af)
 	if head == HEAD_NONE:
 		return
-	var hr := j.head_r
-	if edge:
-		_head_shape(ci, j, hr + ow, outline)
-		Ink.disc(ci, p[J_NECK], hw, col)                 # the neck stays joined to the head
-		Ink.seg(ci, p[J_NECK], p[J_HEAD], lw, col)
+	Ink.seg(ci, p[J_NECK], p[J_HEAD], lw, col)               # the neck stays joined when the head tilts
 	if head == HEAD_RING:
 		_head_shape(ci, j, hr, col)
 		_head_shape(ci, j, hr - lw * _RING_K, hollow if hollow.a > 0.0 else Pal.LIGHT)
