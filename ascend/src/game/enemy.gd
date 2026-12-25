@@ -389,36 +389,51 @@ func flinch(dur: float = FLINCH_TIME) -> void:
 
 
 ## Apply a resolved hit (h.amount is final). Called by the world only.
+## The body's answer is the same for every enemy: it BLINKS (flat white, then flat black, no
+## fade), it is squashed along the hit and springs back, and it is knocked away with a snap —
+## bigger bodies slide less, elites half, bosses and armoured ones not at all.
 func apply_hit(h: Hit) -> void:
 	if plating > 0 and h.src != &"dot":
 		h.amount *= 0.6
 		plating -= 1
 		if plating == 0:
-			G.fx.shards(chest(), 6, Ink.PAPER)
-			G.fx.text(chest() + Vector2(0, -30), "강철 파괴", Ink.INK, 20)
+			G.fx.shards(chest(), 6, Pal.DARK)
+			G.fx.text(chest() + Vector2(0, -30), "강철 파괴", Pal.DARK, 20)
 	if banner_buffed() and h.src != &"dot":
 		h.amount *= 0.8
 	hp -= h.amount
 	last_hit = h
-	flash = 0.09
-	jitter = 0.12
 	hp_bar_until = G.t + 2.5
 	if h.src != &"dot":
-		pop_squash(0.84, 1.14)
+		var row: Dictionary = Feel.row(h.feel)
+		var d := h.dir if h.dir != Vector2.ZERO else (position - h.origin)
+		if d.length_squared() < 0.0001:
+			d = Vector2(-facing, 0.0)
+		var small := h.feel == &"proc"
+		hit_blink(Pal.LIGHT, Pal.DARK, 0.017 if float(row.power) >= 1.6 else 0.0, 0.017 if small else 0.034)
+		jitter = 0.05
+		var sq: float = float(row.squash) + (0.06 if h.crit else 0.0)
+		if is_boss:
+			sq *= 0.35
+		elif is_elite or armored():
+			sq *= 0.6
+		if sq > 0.0:
+			hit_squash(d, sq)
 		if not h.no_flinch:
 			flinch()
-		var k := h.knock if h.knock >= 0.0 else float(Feel.TABLE.get(h.feel, Feel.TABLE[&"light"]).knock)
+		var k := h.knock if h.knock >= 0.0 else float(row.knock)
 		var lh := h.launch
 		if h.crit:
 			k *= 1.25
 		if hp <= 0.0:
-			k *= 1.6
+			k = clampf(k * 1.6, 70.0, 170.0)
 		if is_boss or armored():
 			k = 0.0
 			lh = 0.0
-		elif is_elite:
-			k *= 0.5
-		var d := h.dir if h.dir != Vector2.ZERO else (position - h.origin)
+		else:
+			k *= clampf(20.0 / maxf(radius, 1.0), 0.6, 1.2)
+			if is_elite:
+				k *= 0.5
 		knockback(d, k, lh)
 		if h.stun > 0.0:
 			stun(h.stun)
@@ -426,6 +441,8 @@ func apply_hit(h: Hit) -> void:
 		die(h)
 
 
+## Dead: the body is thrown along the killing blow as a flat silhouette (Fx tumbles it) and World
+## pops it a moment later (Feel.enemy_burst). `h` is null when the director clears the floor.
 func die(h: Hit) -> void:
 	dead = true
 	targetable = false
@@ -433,6 +450,12 @@ func die(h: Hit) -> void:
 	dying_t = 0.0
 	cancel_telegraphs()
 	release_token()
+	var d := Vector2.ZERO
+	if h != null and h.src != &"dot":
+		d = h.dir if h.dir != Vector2.ZERO else (position - h.origin)
+		d = d.normalized() if d.length_squared() > 0.0001 else Vector2.ZERO
+	if not is_boss:
+		G.fx.corpse(self, d)
 	on_death(h)
 	world.on_enemy_dead(self, h)
 

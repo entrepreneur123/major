@@ -618,7 +618,7 @@ func take_hit(h: Hit) -> bool:
 	if is_invuln():
 		if acting() and act.get("kind", &"") == &"dash" or G.t < invuln_until and G.t >= mercy_until:
 			emit1(&"dodge", h)
-			G.fx.text(chest() + Vector2(0, -40), "회피", Ink.INK, 22)
+			G.fx.text(chest() + Vector2(0, -40), "회피", Pal.DARK, 22)
 			Sfx.play(&"ui_ready", 0.7, 1.5)
 		return false
 	h.amount = h.amount * (1.0 - stats.get_stat(&"def")) * stats.get_stat(&"taken_mul")
@@ -635,14 +635,18 @@ func take_hit(h: Hit) -> bool:
 	hp -= dmg
 	mercy_until = G.t + Cfg.MERCY_TIME
 	invuln_until = maxf(invuln_until, mercy_until)
-	flash = 0.1
-	pop_squash(0.85, 1.12)
 	var big := h.amount >= max_hp * 0.2
+	var d := h.dir if h.dir != Vector2.ZERO else (position - h.origin)
+	if d.length_squared() < 0.0001:
+		d = Vector2(-facing, 0.0)
+	# the whole figure blinks: two frames of white, then flat red for as long as the freeze holds
+	hit_blink(Pal.LIGHT, Pal.HURT, 0.017, 0.05)
+	jitter = 0.05
+	hit_squash(d, 0.3 if big else 0.22)
 	if not is_armored():
 		if acting() and act.get("kind", &"") != &"skill":
 			_end_action(true)
 		stun_t = 0.3 if big else 0.2
-		var d := h.dir if h.dir != Vector2.ZERO else (position - h.origin)
 		knockback(d, maxf(h.knock, 60.0 if big else 36.0))
 	Feel.player_hurt(self, h, big)
 	emit1(&"hurt", h)
@@ -669,7 +673,7 @@ func heal(n: float, show: bool = true) -> float:
 	var got := minf(n, max_hp - hp)
 	hp += got
 	if show and got >= 1.0:
-		G.fx.text(chest() + Vector2(0, -34), "+%d" % int(round(got)), Ink.INK, 22)
+		G.fx.text(chest() + Vector2(0, -34), "+%d" % int(round(got)), Pal.DARK, 22)
 	return got
 
 

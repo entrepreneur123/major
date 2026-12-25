@@ -3,8 +3,21 @@ extends Node2D
 ## Anything with a body on the ground plane: the player and every enemy.
 ## `position` is the GROUND point (feet). Height above the ground is `z` (drawn as -y).
 ## Actors never use _process: the World ticks them in a fixed order with the scaled game dt.
+##
+## ---- Hit reaction every body gets for free (driven by Enemy.apply_hit / Player.take_hit) -------------
+##   knockback(dir, dist, launch_h)   a SNAP: the body leaves fast and brakes hard (weight)
+##   hit_squash(dir, amount)          squashed along the hit, then it springs back with one overshoot
+##   hit_blink(first, second, ...)    the WHOLE body goes one flat tone, then another, then back —
+##                                    a hard blink, never a fade (see flat_mat). It needs nothing
+##                                    from the body's draw code: the node's material is swapped.
+##   `flash` / `flash_col` are still there for draw code that tints itself (an enemy's wind-up
+##   tell, tint()): set `flash = seconds` and it counts down as before. Hits no longer use it.
 
-const KNOCK_DECEL := 1400.0
+## A knock brakes at this rate (px/s²): start speed = sqrt(2 · KNOCK_DECEL · distance).
+const KNOCK_DECEL := 4200.0
+## Squash spring: stiffness and damping (one visible overshoot, settled in about a quarter second).
+const SQUASH_K := 820.0
+const SQUASH_C := 24.0
 
 var world: World
 var hp: float = 1.0
@@ -16,13 +29,46 @@ var z: float = 0.0
 var vz: float = 0.0
 var push: Vector2 = Vector2.ZERO  # knockback velocity, decays with KNOCK_DECEL
 var dead: bool = false
-var flash: float = 0.0            # > 0: draw in the hit-flash colour
-var flash_col: Color = Ink.RED
-var squash: Vector2 = Vector2.ONE # visual squash/stretch, eases back to ONE
+var flash: float = 0.0            # > 0: draw code that tints itself shows `flash_col` (tells; not hits)
+var flash_col: Color = Pal.HURT
+var squash: Vector2 = Vector2.ONE # visual squash/stretch, springs back to ONE
 var stun_t: float = 0.0
 var slow_until: float = 0.0
 var slow_mul: float = 1.0
 var jitter: float = 0.0           # hit jitter seconds (x wobble while struck)
+
+var _blink_on: bool = false       # a hit_blink is running
+var _blink_t: float = 0.0         # seconds of it left
+var _blink_b: float = 0.0         # how many of those belong to the second tone
+var _blink_col: Color = Pal.LIGHT # its current tone
+var _blink_col_b: Color = Pal.DARK
+var _blink_frame: int = -1        # the frame the blink started on (that frame always shows the first tone)
+var _hold_on: bool = false        # tone_hold(): one flat tone until tone_clear()
+var _hold_col: Color = Pal.DARK
+var _tone_on: bool = false        # the node currently carries a flat material
+var _tone_base: Material = null   # the material to give back
+var _tone_key: int = -1
+var _force_on: bool = false       # impact frames: Fx holds every body in one tone
+var _force_col: Color = Pal.LIGHT
+var _sq_vel: Vector2 = Vector2.ZERO
+var _sq_seen: Vector2 = Vector2.ONE
+var _launched: bool = false
+
+static var _flat_cache: Dictionary = {}
+static var _flat_shader: Shader = null
+
+## Used only if Ink's own shader text cannot be reused (see flat_mat): the same edge decoding.
+const FLAT_FALLBACK := "
+void fragment() {
+	float glow = step(16.0, UV.x);
+	vec2 uv = UV - vec2(8.0 + 16.0 * glow);
+	float d = length(uv);
+	vec2 n = d > 1e-4 ? uv / d : vec2(0.0, 1.0);
+	float g = length(vec2(dot(dFdx(UV), n), dot(dFdy(UV), n)));
+	float aa = clamp(0.5 + (1.0 - d) / max(g, 1e-6), 0.0, 1.0);
+	float soft = clamp(1.0 - d, 0.0, 1.0);
+	COLOR.a *= mix(1.0, mix(aa, soft * soft, glow), step(3.0, UV.x));
+}"
 
 
 ## Centre of the body in world space (for sparks, numbers, homing).
@@ -35,13 +81,14 @@ func airborne() -> bool:
 
 
 ## Knock the body back so it SLIDES `dist` px in direction `dir`, optionally popping it up to
-## an apex of `launch_h` px.
+## an apex of `launch_h` px. The slide starts at full speed and brakes hard.
 func knockback(dir: Vector2, dist: float, launch_h: float = 0.0) -> void:
 	if dist > 0.0 and dir.length_squared() > 0.0001:
 		push = dir.normalized() * sqrt(2.0 * KNOCK_DECEL * dist)
 	if launch_h > 0.0:
 		vz = maxf(vz, sqrt(2.0 * Cfg.GRAVITY * launch_h))
 		z = maxf(z, 0.6)
+		_launched = true
 
 
 func add_slow(mul: float, dur: float) -> void:
@@ -53,11 +100,129 @@ func speed_mul() -> float:
 	return slow_mul if G.t < slow_until else 1.0
 
 
+## Set the squash; the body springs back to ONE by itself (with a little overshoot).
 func pop_squash(x: float, y: float) -> void:
 	squash = Vector2(x, y)
+	_sq_vel = Vector2.ZERO
+	_sq_seen = squash
 
 
-## Shared body physics: knockback slide, launch arc, flash / squash recovery, arena clamp.
+## Squash the body ALONG a hit: a sideways hit flattens it sideways (thin and tall), a hit up or
+## down the court flattens it vertically (short and wide). `amount` 0..0.4.
+func hit_squash(dir: Vector2, amount: float) -> void:
+	var d := dir.normalized() if dir.length_squared() > 0.0001 else Vector2.RIGHT
+	var side := absf(d.x) >= absf(d.y) * 0.8
+	if side:
+		pop_squash(1.0 - amount, 1.0 + amount * 0.4)
+	else:
+		pop_squash(1.0 + amount * 0.5, 1.0 - amount)
+
+
+# --- the blink -----------------------------------------------------------------------------------------
+
+## Hard two-tone blink of the whole body: every pixel this node draws turns flat `first` on the
+## frame of the hit (and for `t_first` seconds more), then flat `second` for `t_second`, then back
+## to normal. No fade. In a hit-stop the first tone still runs on real time and the second one is
+## HELD until the world moves again — so a frozen victim reads as one bold silhouette.
+func hit_blink(first: Color = Pal.LIGHT, second: Color = Pal.DARK, t_first: float = 0.0, t_second: float = 0.034) -> void:
+	_blink_on = true
+	_blink_frame = G.frame
+	_blink_t = t_first + t_second + 0.0005
+	_blink_col = first
+	_blink_b = t_second
+	_blink_col_b = second
+	_tone_refresh()
+
+
+## World calls this instead of tick_body on frozen frames (real time).
+func blink_step(rdt: float) -> void:
+	if _blink_on and _blink_t > _blink_b:
+		_blink_t = maxf(_blink_t - rdt, _blink_b)
+		if _blink_t <= _blink_b and _blink_col != _blink_col_b:
+			_blink_col = _blink_col_b
+			_tone_refresh()
+
+
+## True while the hit blink shows its FIRST tone (the frame or two right after a hit).
+func struck() -> bool:
+	return _blink_on and _blink_t > _blink_b
+
+
+## Hold the whole body in one flat tone until tone_clear() (a corpse in flight).
+func tone_hold(col: Color) -> void:
+	_hold_on = true
+	_hold_col = col
+	_tone_refresh()
+
+
+func tone_clear() -> void:
+	_hold_on = false
+	_tone_refresh()
+
+
+## Fx only: impact frames paint every body in one tone, above any blink.
+func tone_force(on: bool, col: Color = Pal.LIGHT) -> void:
+	_force_on = on
+	_force_col = col
+	_tone_refresh()
+
+
+## True while the body is drawn in one flat tone (blink, hold or impact frame).
+func toned() -> bool:
+	return _tone_on
+
+
+func _tone_refresh() -> void:
+	if not (_force_on or _hold_on or _blink_on):
+		if _tone_on:
+			_tone_on = false
+			_tone_key = -1
+			material = _tone_base
+			_tone_base = null
+		return
+	var col := _force_col if _force_on else (_hold_col if _hold_on else _blink_col)
+	var key := col.to_rgba32()
+	if _tone_on and key == _tone_key:
+		return
+	if not _tone_on:
+		_tone_base = material
+		_tone_on = true
+	_tone_key = key
+	material = flat_mat(col)
+
+
+## The shared material's twin that paints everything in ONE flat colour (same antialiased edges,
+## alpha untouched). One material per colour, cached. It is built from Ink's own shader text, so the
+## two can never drift apart; any node that draws with Ink can carry it for a few frames.
+static func flat_mat(col: Color) -> ShaderMaterial:
+	var key := col.to_rgba32()
+	if _flat_cache.has(key):
+		return _flat_cache[key]
+	if _flat_shader == null:
+		var body: String = FLAT_FALLBACK
+		var ink_script: Script = Ink
+		var consts: Dictionary = ink_script.get_script_constant_map()
+		if consts.has("SHADER_BODY") and consts["SHADER_BODY"] is String:
+			body = consts["SHADER_BODY"]
+		var cut := body.rfind("}")
+		if cut > 0:
+			# everything goes to the one tone — except strong reds (danger marks, eyes, the HP bar's
+			# fill): red is information and stays readable through the blink
+			body = body.substr(0, cut) + "\tCOLOR.rgb = mix(tone.rgb, COLOR.rgb, step(0.55, COLOR.r - max(COLOR.g, COLOR.b)) * keep);\n}"
+		_flat_shader = Shader.new()
+		_flat_shader.code = "shader_type canvas_item;\nuniform vec4 tone : source_color = vec4(1.0);\nuniform float keep = 1.0;\n" + body
+	var m := ShaderMaterial.new()
+	m.shader = _flat_shader
+	m.set_shader_parameter(&"tone", col)
+	# a red tone (the hero's hurt blink) paints everything, reds included
+	m.set_shader_parameter(&"keep", 0.0 if col.r - maxf(col.g, col.b) >= 0.55 else 1.0)
+	_flat_cache[key] = m
+	return m
+
+
+# --- body physics --------------------------------------------------------------------------------------
+
+## Shared body physics: knockback slide, launch arc, blink / squash recovery, arena clamp.
 func tick_body(dt: float) -> void:
 	if push != Vector2.ZERO:
 		position += push * dt
@@ -65,29 +230,58 @@ func tick_body(dt: float) -> void:
 		var ns := maxf(0.0, sp - KNOCK_DECEL * dt)
 		push = push * (ns / sp) if sp > 0.001 and ns > 0.0 else Vector2.ZERO
 	if z > 0.0 or vz > 0.0:
+		var fall := vz
 		vz -= Cfg.GRAVITY * dt
 		z += vz * dt
 		if z <= 0.0:
 			z = 0.0
 			vz = 0.0
+			if _launched:
+				_launched = false
+				var hard := clampf(-fall / 700.0, 0.0, 1.0)
+				pop_squash(1.0 + 0.3 * hard, 1.0 - 0.28 * hard)
+				if hard > 0.45 and G.fx != null:
+					G.fx.dust(position, 2, 70.0)
 			on_land()
 	if flash > 0.0:
 		flash -= dt
+	if _blink_on and G.frame != _blink_frame:
+		_blink_t -= dt
+		if _blink_t <= 0.0:
+			_blink_on = false
+			_tone_refresh()
+		elif _blink_t <= _blink_b and _blink_col != _blink_col_b:
+			_blink_col = _blink_col_b
+			_tone_refresh()
 	if jitter > 0.0:
 		jitter -= dt
 	if stun_t > 0.0:
 		stun_t -= dt
-	squash = Mx.damp_v(squash, Vector2.ONE, 14.0, dt)
+	_tick_squash(dt)
 	position = Mx.clamp_to_rect(position, Cfg.ARENA, Cfg.ARENA_PAD)
+
+
+## The squash springs back to ONE with one overshoot. Anything that writes `squash` itself (an
+## enemy's own wind-up, pop_squash) simply restarts the spring from that value.
+func _tick_squash(dt: float) -> void:
+	if squash != _sq_seen:
+		_sq_vel = Vector2.ZERO
+	var d := squash - Vector2.ONE
+	if d.length_squared() < 0.00001 and _sq_vel.length_squared() < 0.0001:
+		squash = Vector2.ONE
+		_sq_vel = Vector2.ZERO
+	else:
+		var h := minf(dt, 0.02)
+		_sq_vel += (d * -SQUASH_K - _sq_vel * SQUASH_C) * h
+		squash += _sq_vel * h
+		squash = Vector2(clampf(squash.x, 0.4, 1.8), clampf(squash.y, 0.4, 1.8))
+	_sq_seen = squash
 
 
 func on_land() -> void:
 	pass
 
 
-## Additive light for this actor (glowing eyes, blades, auras). Called by the Fx glow layer — ONE
-## additive node for the whole world — with the draw transform at this actor's ground position
-## (not mirrored, not lifted by z). Draw with Ink.glow / Ink.glow_line / any Ink shape: everything
-## drawn here ADDS light. Leave the transform as you found it or reset it to this origin.
+## Kept for old content scripts: additive light is no longer drawn (the look has no glow).
 func draw_glow(_ci: CanvasItem) -> void:
 	pass
