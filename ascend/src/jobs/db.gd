@@ -1,13 +1,15 @@
 class_name JobDB
-## Job registry. Prototype: 닌자 + 해적 (plus the bare starting figure).
+## Job registry. Prototype: 사슬꾼 + 닌자 + 해적 (plus the bare starting figure). A job whose script is
+## missing is simply not offered.
 
 const PATHS := {
 	&"novice": "res://src/jobs/novice.gd",
+	&"chain": "res://src/jobs/chain.gd",
 	&"ninja": "res://src/jobs/ninja.gd",
 	&"pirate": "res://src/jobs/pirate.gd",
 }
 ## Jobs offered at the stage-1 choice, in card order.
-const PLAYABLE: Array[StringName] = [&"ninja", &"pirate"]
+const PLAYABLE: Array[StringName] = [&"chain", &"ninja", &"pirate"]
 
 
 static func exists(id: StringName) -> bool:

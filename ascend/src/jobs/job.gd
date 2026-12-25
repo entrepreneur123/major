@@ -10,12 +10,19 @@ extends RefCounted
 ##   "clip": Array               Rig.clip(...) sampled over the action's 0..1 time
 ##   "pose_fn": Callable         alternative to "clip": func(p: Player, t01: float, out: PackedFloat32Array)
 ##   "move": float               movement multiplier while acting (0 = rooted). Default 0.2.
+##                               BASIC attacks run by themselves (auto-attack), so they must not take
+##                               the stick away: use 0.75–1.0 for them. Skills may commit (0–0.4).
+##   "legs": bool                FREE LEGS. true = the clip only drives the upper body and the legs keep
+##                               standing / running under it; false = the clip owns the whole body.
+##                               Default: true when "move" >= 0.5, else false.
 ##   "aim": String               "auto" (nearest enemy within aim_range, else stick, else facing) — default
 ##                               "stick" (stick direction, else facing) | "keep" (keep the current aim)
 ##   "aim_range": float          auto-target radius (default: job.aim_range)
 ##   "aim_pose": float           0..1 how much the vertical aim bends the weapon arm / torso (default 0.75)
 ##   "lunge": Dictionary         {"from": 0.05, "to": 0.3, "dist": 40.0, "stop": 38.0}  slide along the aim
-##                               between two fractions of the action; stops `stop` px short of the aim target
+##                               between two fractions of the action; stops `stop` px short of the aim target.
+##                               A BASIC attack's lunge is skipped while the player holds the stick
+##                               (an auto-attack never drags the hero against the thumb).
 ##   "events": Array             [{"t": 0.3, "fn": func(p: Player) -> void}]  fired once when time passes t (0..1)
 ##   "strike_t": float           fraction of the first strike. A dash may cancel BEFORE it (default: first event)
 ##   "cancel": float             from this fraction on, the next basic / skill / dash may cancel (default 0.7)
@@ -61,8 +68,9 @@ extends RefCounted
 ##
 ## ---- Drawing -----------------------------------------------------------------------------------------
 ##   draw_back / draw_front get figure space: origin at the feet, +x = the way the figure faces
-##   (the caller mirrors it), y down. Use j.p[Rig.J_*] and j.weapon_dir() / j.tip(). Monochrome only:
-##   Ink.INK / Ink.PAPER / Ink.INK_SOFT; Ink.RED is reserved for danger, crits and awakened accents.
+##   (the caller mirrors it), y down. Use j.p[Rig.J_*] and j.weapon_dir() / j.tip(). Colours only
+##   through Pal.* (Pal.DARK for the figure's gear, the job's accent for its effects; Pal.DANGER is
+##   reserved for ENEMY threat).
 
 var id: StringName = &"job"
 var name: String = "직업"

@@ -47,7 +47,7 @@ func basic(_p: Player, step: int) -> Dictionary:
 		1:
 			return _punch(&"novice_cross", CROSS, 0.34, 0.9, &"medium", 64.0)
 	return {
-		"id": &"novice_kick", "kind": &"basic", "dur": 0.46, "aspd": true, "clip": KICK, "move": 0.1, "cancel": 0.7,
+		"id": &"novice_kick", "kind": &"basic", "dur": 0.46, "aspd": true, "clip": KICK, "move": 0.4, "cancel": 0.7,
 		"aim_pose": 0.35,
 		"lunge": {"from": 0.08, "to": 0.34, "dist": 54.0, "stop": 46.0},
 		"events": [{"t": 0.33, "fn": _kick_hit}],
@@ -56,7 +56,7 @@ func basic(_p: Player, step: int) -> Dictionary:
 
 func _punch(action_id: StringName, clip: Array, dur: float, mult: float, feel: StringName, reach: float) -> Dictionary:
 	return {
-		"id": action_id, "kind": &"basic", "dur": dur, "aspd": true, "clip": clip, "move": 0.15, "cancel": 0.62,
+		"id": action_id, "kind": &"basic", "dur": dur, "aspd": true, "clip": clip, "move": 0.85, "cancel": 0.62,
 		"lunge": {"from": 0.05, "to": 0.3, "dist": 46.0, "stop": 40.0},
 		"events": [{"t": 0.28, "fn": func(p: Player) -> void:
 			Sfx.play(&"swing", 0.7)

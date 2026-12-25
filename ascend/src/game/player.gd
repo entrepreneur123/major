@@ -58,6 +58,9 @@ var _act_serial: int = 0
 var _lunge_prev: float = 0.0
 var _blend_from := Rig.new_pose()
 var _target := Rig.new_pose()
+var _loco := Rig.new_pose()        # locomotion pose used for the free-legs layer
+var _loco_idle := Rig.new_pose()
+var _leg_run: float = 0.0          # 0 = standing legs, 1 = running legs (smoothed)
 var _blend_t: float = 0.0
 var _dash_from: Vector2
 var _dash_dir: Vector2
@@ -338,6 +341,8 @@ func _tick_pose(dt: float) -> void:
 			_target[Rig.ARM_B] += pitch * 0.6
 			_target[Rig.TORSO] -= pitch * 0.18
 			_target[Rig.HEAD] -= pitch * 0.2
+		if free_legs():
+			_overlay_legs(dt)
 	elif vel.length() > 30.0:
 		job.run_pose(self, _target, run_phase)
 	else:
@@ -350,6 +355,33 @@ func _tick_pose(dt: float) -> void:
 	else:
 		Rig.blend(pose, pose, _target, clampf(dt * 26.0, 0.0, 1.0))
 	Rig.solve(pose, j)
+
+
+## FREE LEGS: an action that lets the hero move (`"legs": true`, or by default any action whose
+## `move` multiplier is >= 0.5) only owns the UPPER body: the legs keep standing / running under it,
+## so auto-attacks never root or slide the figure. `"legs": false` = the clip owns the whole body.
+func free_legs() -> bool:
+	if not acting():
+		return false
+	if act.has("legs"):
+		return bool(act.legs)
+	return float(act.get("move", 0.2)) >= 0.5
+
+
+func _overlay_legs(dt: float) -> void:
+	var running := vel.length() > 30.0
+	_leg_run = move_toward(_leg_run, 1.0 if running else 0.0, dt * 10.0)
+	job.idle_pose(self, _loco_idle, anim_time)
+	if _leg_run > 0.0:
+		job.run_pose(self, _loco, run_phase)
+		Rig.blend(_loco, _loco_idle, _loco, _leg_run)
+	else:
+		Rig.copy(_loco, _loco_idle)
+	_target[Rig.LEG_F] = _loco[Rig.LEG_F]
+	_target[Rig.KNEE_F] = _loco[Rig.KNEE_F]
+	_target[Rig.LEG_B] = _loco[Rig.LEG_B]
+	_target[Rig.KNEE_B] = _loco[Rig.KNEE_B]
+	_target[Rig.ROOT_Y] += _loco[Rig.ROOT_Y]
 
 
 # --- actions --------------------------------------------------------------------------------------------
@@ -456,6 +488,8 @@ func _tick_action(dt: float) -> void:
 		var u := Mx.ease(Mx.E.OUT_CUBIC, clampf((f - from) / maxf(to - from, 0.001), 0.0, 1.0))
 		var step := (u - _lunge_prev) * float(l.get("dist", 0.0))
 		_lunge_prev = u
+		if a.get("kind", &"") == &"basic" and Pad.stick.length() > 0.25:
+			step = 0.0                  # an auto-attack never drags the hero against the thumb
 		if step > 0.0:
 			var stop := float(l.get("stop", 38.0))
 			if is_instance_valid(aim_target) and not aim_target.dead:
