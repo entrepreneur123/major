@@ -3,17 +3,26 @@ extends Node
 ## does, and it models how good that person is, so runs at different skill levels show whether a
 ## stage really asks for control.
 ##
+## It plays the ONE-THUMB game: there is no attack button. The hero attacks by himself whatever comes
+## into reach, so the bot's job is POSITION — walk the target into reach, hold or circle at arm's
+## length, step out of warnings, come back. And it has one thumb: to tap 회피 / 스킬 / 부 the thumb
+## leaves the stick (the stick reads zero while it travels, taps and travels back), so a dash goes
+## where the stick was pushed just before — exactly what Pad.recent_dir() gives a real player.
+##   --bot-thumbs=2  a second thumb taps the buttons: the stick never lets go (two-handed play)
+##
 ##   --bot-skill=X   0..1 (default 0.7). One number drives the whole human model:
 ##       reaction delay   0.12 s at 1.0 → 0.50 s at 0.2 (a threat is ignored until then)
 ##       noticing         chance to register a warning at all (re-rolled every 0.25 s if missed)
 ##       reading it       chance to know the right answer (else: misjudges its size, flees a
 ##                        shockwave instead of dashing through it)
 ##       timing / aim     error on fire times, dash timing, stick direction, spacing
-##       discipline       low skill MASHES (keeps swinging until it is almost hit, then panics);
-##                        high skill steps out, comes back and punishes the recovery
+##       thumb            travel between the stick and a button: 0.07 s at 1.0 → 0.18 s at 0.2
+##       discipline       low skill BRAWLS (runs into the enemy and stays in its face until it is almost
+##                        hit, then panics); high skill steps out, comes back and punishes the recovery
 ##       target choice    high skill follows the kind priorities, low skill hits what is nearest
 ##   The bot's own RandomNumberGenerator is seeded from the run seed: `--fixed --seed=N` runs repeat.
-##   --idle  stand still     --nododge  ignore every threat (pure aggression probe)
+##   --idle  never touch the pad (the hero still swings at what walks into his reach)
+##   --nododge  ignore every threat (pure aggression probe)
 ##   --stop-stage=N          quit once stage N is cleared
 ##   --bot-debug             draw what the bot believes (aware threats, plan, target) for screenshots
 ##   --bot-log               print one "BOTHIT ..." line per damage instance
@@ -46,7 +55,12 @@ const MARGIN := 10.0                     # extra px the bot wants between itself
 const URGENT := 0.28                     # dash when the best walk gets hit this soon
 const LANE_SLOW := 380.0                 # slowest / fastest thing that comes down a strip after it fires
 const LANE_FAST := 760.0
-const LUNGE_PAD := 34.0                  # a basic swing can carry the hero about this far
+const LUNGE_PAD := 34.0                  # a basic swing can carry the hero about this far (stick idle only)
+const TAP_HOLD := 0.05                   # seconds the thumb rests on a button
+const TH_STICK := 0                      # the thumb: on the stick ...
+const TH_GO := 1                         # ... in the air toward a button (the stick reads zero) ...
+const TH_BTN := 2                        # ... on the button ...
+const TH_BACK := 3                       # ... in the air back to the stick
 const DASH_DIST := 170.0                 # Player.DASH_DIST
 const DASH_TIME := 0.16                  # Player.DASH_TIME
 const IFR := 0.22                        # Player.DASH_IFRAMES
@@ -112,6 +126,8 @@ var _aim_sigma: float = 0.2
 var _time_sigma: float = 0.04
 var _size_sigma: float = 0.05
 var _mash_p: float = 0.1
+var _thumb_travel: float = 0.1           # seconds between the stick and a button
+var _two_thumbs: bool = false
 var _prio_p: float = 0.8
 var _no_dodge: bool = false
 var _idle: bool = false
@@ -128,6 +144,7 @@ var _aim_at: float = -1.0
 var _aim_err: float = 0.0
 var _strafe: float = 1.0
 var _strafe_at: float = 0.0
+var _hold: bool = false                  # in reach: stand and let the combo work (else circle)
 
 # --- perception ----------------------------------------------------------------------------------------
 var _recs: Dictionary = {}               # instance id -> Threat (telegraphs, projectiles)
@@ -161,18 +178,21 @@ var _cast_lock: float = 0.0
 
 var _t_dir: Vector2 = Vector2.ZERO       # tactical intent (before the safety layer)
 var _t_mag: float = 0.0
-var _t_attack: bool = false
+var _t_attack: bool = false              # in reach of the target: the hero is (about to be) swinging
 var _t_skill: bool = false
 var _t_sub: bool = false
 
 var _out_dir: Vector2 = Vector2.ZERO     # what goes to the Pad
-var _out_attack: bool = false
 var _out_skill: bool = false
 var _out_sub: bool = false
 var _dash_want: bool = false
 var _dash_dir: Vector2 = Vector2.RIGHT
 var _dash_expire: float = 0.0
 var _dash_hold: float = 0.0
+var _th: int = TH_STICK                  # where the thumb is
+var _th_at: float = 0.0                  # real time its current move ends
+var _th_btn: StringName = &""
+var _pushed: Vector2 = Vector2.ZERO      # where the stick pointed on the last step it was held
 var _esc_dir: Vector2 = Vector2.ZERO
 var _esc_t: float = -9.0
 var _away: Vector2 = Vector2.ZERO
@@ -182,8 +202,9 @@ var _dirs: PackedVector2Array = PackedVector2Array()
 var _traj: PackedVector2Array = PackedVector2Array()
 var _m_p0: Vector2 = Vector2.ZERO
 var _m_speed: float = 250.0
-var _m_root: float = 0.0                 # seconds still rooted by the running action / stun
-var _m_root_mul: float = 0.0
+var _m_root: float = 0.0                 # seconds still slowed by the running action / stun
+var _m_root_mul: float = 0.0             # ... to this share of the speed
+var _m_lift: float = 0.0                 # seconds the stick is dead before a dash (the thumb is in the air)
 var _m_inv: float = 0.0                  # seconds of invulnerability left right now
 var _m_drift: Vector2 = Vector2.ZERO     # slide already under way (knockback, a running dash)
 var _m_drift_t: float = 0.0
@@ -228,6 +249,7 @@ func _ready() -> void:
 	_idle = G.args.has("idle")
 	_debug = G.args.has("bot-debug")
 	_log = G.args.has("bot-log")
+	_two_thumbs = int(G.args.get("bot-thumbs", "1")) >= 2
 	_init_skill()
 	_traj.resize(TRAJ_N + 1)
 	for i in NDIR:
@@ -246,6 +268,7 @@ func _init_skill() -> void:
 	_time_sigma = 0.012 + 0.09 * k
 	_size_sigma = 0.02 + 0.10 * k
 	_mash_p = clampf(1.15 - 1.5 * skill_lv, 0.0, 1.0)
+	_thumb_travel = 0.07 + 0.11 * minf(k / 0.8, 1.0)
 	_prio_p = pow(skill_lv, 0.7)
 	_rng.seed = G.seed_base * 2 + 31337
 
@@ -297,9 +320,13 @@ func bot_tick(dt: float) -> void:
 func _neutral() -> void:
 	Pad.bot_stick = Vector2.ZERO
 	Pad.stick = Vector2.ZERO
-	Pad.release(&"attack")
+	if _th == TH_BTN:
+		Pad.release(_th_btn)
+	_th = TH_STICK
+	_pushed = Vector2.ZERO
 	_dash_want = false
-	_out_attack = false
+	_out_skill = false
+	_out_sub = false
 
 
 # --- bookkeeping -----------------------------------------------------------------------------------------
@@ -785,6 +812,7 @@ func _tactic(w: World, p: Player) -> void:
 	if now >= _strafe_at:
 		_strafe_at = now + _rng.randf_range(0.8, 1.8)
 		_strafe = -_strafe
+		_hold = _rng.randf() < 0.75 - 0.45 * skill_lv     # the better the player, the less he stands still
 	if now >= _retarget_at or not _target_ok():
 		_retarget_at = now + 0.3
 		_pick_target(w, p)
@@ -815,10 +843,10 @@ func _tactic(w: World, p: Player) -> void:
 			_t_mag = 0.7
 		return
 	if _mash:
-		# the sloppy way: straight at the nearest one, swinging from far too early
+		# the sloppy way: straight into the nearest one and stay in its face
 		_t_dir = n
 		_t_mag = 1.0 if edge > 26.0 else 0.6
-		_t_attack = edge <= p.job.aim_range * 0.9
+		_t_attack = edge <= p.engage_reach()
 	else:
 		var in_reach := edge <= reach_at
 		var cur := -n                              # from the enemy to me
@@ -835,21 +863,27 @@ func _tactic(w: World, p: Player) -> void:
 			_t_mag = 1.0
 			_t_attack = in_reach and absf(ang) < 1.25
 			if _t_attack:
-				_t_dir = (n * 0.8 + tang * 0.5).normalized()
-				_t_mag = 0.62
+				_t_mag = 0.75                      # keeps circling: the hero swings on the move
 		elif edge > stand:
 			_t_dir = n
 			_t_mag = 1.0
 			_t_attack = in_reach
 		else:
-			# in range. The stick decides who the auto-aim picks, so it keeps pointing at the target.
+			# In reach: the hero swings by himself (and aims by himself). What is left to do is footwork.
 			_t_attack = true
 			if stand > 130.0 and edge < stand * 0.45:
-				_t_dir = -n                        # a ranged job backs off (stick under 0.5: aim stays automatic)
+				_t_dir = -n                        # a ranged job backs off
 				_t_mag = 0.45
+			elif edge < stand * 0.45 and stand > 50.0:
+				_t_dir = (-n + n.orthogonal() * (0.7 * _strafe)).normalized()    # too close: back to arm's length
+				_t_mag = 0.6
+			elif _hold:
+				_t_dir = n                         # stand: an idle stick lets every swing lunge and land
+				_t_mag = 0.0
 			else:
-				_t_dir = (n * 0.8 + n.orthogonal() * (0.45 * _strafe)).normalized()
-				_t_mag = 0.62
+				var radial2 := clampf((edge - stand * 0.8) / 40.0, -1.0, 1.0)
+				_t_dir = (n.orthogonal() * _strafe + n * (radial2 * 0.6)).normalized()   # circle at arm's length
+				_t_mag = 0.6
 		if not in_reach:
 			var inp := _inward(pp)
 			if inp != Vector2.ZERO:
@@ -880,7 +914,6 @@ func _worth_casting(w: World, p: Player, e: Enemy, edge: float) -> bool:
 func _decide(w: World, p: Player) -> void:
 	_tactic(w, p)
 	_out_dir = _t_dir.rotated(_aim_err) * _t_mag
-	_out_attack = _t_attack
 	_out_skill = _t_skill
 	_out_sub = _t_sub
 	if _dash_want and G.t > _dash_expire:
@@ -896,14 +929,29 @@ func _dash_wait(p: Player) -> float:
 	var wait := p.cd_dash.left()
 	if p.stun_t > 0.0:
 		wait = maxf(wait, p.stun_t)
-	if p.acting():
+	if p.acting() and p.act.get("kind", &"") != &"basic":     # (a dash cuts an auto-attack at any moment)
 		var f := p.act_frac()
 		var cancel := float(p.act.get("cancel", 0.7))
 		if f < cancel:
-			var pre: bool = p.act.get("dash_cancel", p.act.get("kind", &"") == &"basic")
+			var pre: bool = p.act.get("dash_cancel", false)
 			if not (pre and f < float(p.act.get("strike_t", 0.0))):
 				wait = maxf(wait, (cancel - f) * p.act_dur)
 	return wait
+
+
+## Seconds until the thumb could be ON the dash button: it has to leave the stick first (after one
+## step of pushing the stick where the dash must go), or finish the tap it is busy with.
+func _thumb_wait() -> float:
+	if _two_thumbs:
+		return 0.0
+	match _th:
+		TH_STICK:
+			return _thumb_travel
+		TH_GO:
+			return maxf(0.0, _th_at - G.rt) if _th_btn == &"dash" else maxf(0.0, _th_at - G.rt) + TAP_HOLD + 2.0 * _thumb_travel
+		TH_BTN:
+			return maxf(0.0, _th_at - G.rt) + 2.0 * _thumb_travel
+	return maxf(0.0, _th_at - G.rt) + _thumb_travel
 
 
 func _setup_motion(p: Player) -> void:
@@ -928,6 +976,8 @@ func _setup_motion(p: Player) -> void:
 			_m_drift_t = maxf(_m_root, 0.01)
 		else:
 			_m_root_mul = float(p.act.get("move", 0.2))
+			if p.act.get("kind", &"") == &"basic":
+				_m_root_mul = maxf(_m_root_mul, Cfg.BASIC_MOVE_MIN)      # an auto-attack never holds the hero
 
 
 func _safety(p: Player) -> void:
@@ -937,18 +987,15 @@ func _safety(p: Player) -> void:
 	var shift := Vector2.ZERO
 	var c0 := 0.0
 	var first0 := INF
-	if _t_attack:
-		# Swinging = rooted, drifting with the stick between swings, and every swing lunges at whatever
-		# the auto-aim picked: only safe with room to spare around the spot.
+	if _t_attack and _t_mag < 0.3:
+		# Standing in reach with the stick idle: every swing lunges at whatever the hero picked, so the
+		# spot is only safe with room to spare around it.
 		if _target_ok():
 			var to := _target.position - p.position
 			shift = to.normalized() * clampf(to.length() - _target.radius - 36.0, 0.0, 54.0)
 		_m_pad = LUNGE_PAD
 		c0 = _eval(Vector2.ZERO, 0.0, false, Vector2.ZERO)
 		first0 = _e_first
-		if _t_mag > 0.0:
-			c0 = maxf(c0, _eval(_t_dir * (_t_mag * _m_speed), 0.0, false, Vector2.ZERO))
-			first0 = minf(first0, _e_first)
 		_m_pad = 0.0
 		_m_p0 += shift
 	else:
@@ -1005,9 +1052,11 @@ func _safety(p: Player) -> void:
 	# Walking does not get out of everything. `keep`: it does not even make it less bad (a shockwave
 	# that cannot be outrun) - then the hero carries on and waits for the moment to dash through.
 	var keep := wc >= c0 - 0.01
-	var dw := _dash_wait(p)
+	# the dash is a TAP: the thumb leaves the stick for it, and the hero coasts to a stop meanwhile
+	_m_lift = 0.0 if _two_thumbs else _thumb_travel
+	var dw := maxf(_dash_wait(p), _thumb_wait())
 	if dw < 0.6 and wfirst <= HORIZON - 0.3:   # (later than that: nothing to spend the dash on yet)
-		_m_pre = tv if keep else wdir * _m_speed     # what the hero does until the dash starts
+		_m_pre = tv if keep else wdir * _m_speed     # what the hero does until the thumb lifts
 		_best_dash(dw, p)
 		var dc := _b_cost
 		var ddir := _b_dir
@@ -1034,21 +1083,17 @@ func _safety(p: Player) -> void:
 				_dash_want = true
 				_dash_dir = ddir.rotated(_aim_err * 0.5)
 				_dash_expire = G.t + dw + 0.2
-				_out_attack = false
 				_out_dir = _dash_dir
 				return
 		_m_pre = Vector2.ZERO
 	if keep:
 		_dash_want = false
-		if first0 < _swing_est + 0.25:
-			_out_attack = false                      # hands free for the dash
 		return
 	_escape(wdir)                                    # least bad: buys time
 
 
 func _escape(dir: Vector2) -> void:
 	_dash_want = false
-	_out_attack = false
 	_out_dir = dir.rotated(_aim_err * 0.5)
 	_esc_dir = dir
 	_esc_t = G.t
@@ -1148,7 +1193,9 @@ func _build_traj(v: Vector2, w: float, dash: bool, dd: Vector2) -> void:
 			q += _m_drift * minf(t / _m_drift_t, 1.0)
 		var tm := t - w
 		if dash and w > 0.0:
-			q += _m_pre * (maxf(0.0, minf(t, w) - _m_root - ACC_LAG))
+			var tp := minf(t, w - _m_lift)
+			if tp > 0.0:
+				q += _m_pre * (minf(tp, _m_root) * _m_root_mul + maxf(0.0, tp - _m_root - ACC_LAG))
 		if tm > 0.0:
 			if dash:
 				var u := minf(tm / DASH_TIME, 1.0)
@@ -1329,37 +1376,55 @@ func _cost_proj(rec: Threat) -> float:
 
 # --- output: the only place that touches the Pad ------------------------------------------------------------------------
 
+## The ONLY place that touches the Pad. One thumb: stick OR button, never both.
 func _act(p: Player) -> void:
+	var now := G.rt
 	var stick := _out_dir
 	if _dash_want:
-		stick = _dash_dir
-		if _dash_wait(p) <= 0.001:
-			Pad.press(&"dash")
-			Pad.release(&"dash")
+		stick = _dash_dir                 # push the stick where the dash must go: Pad remembers it
+	if _th == TH_STICK:
+		var want: StringName = &""
+		if _dash_want:
+			# lift early enough for the tap to land the moment the dash is possible
+			if _dash_wait(p) <= (0.0 if _two_thumbs else _thumb_travel) + 0.001 and (_two_thumbs or _pushed.dot(_dash_dir) > 0.96):
+				want = &"dash"
+		elif _out_skill:
+			want = &"skill"
+		elif _out_sub:
+			want = &"sub"
+		if want != &"":
+			_th = TH_GO
+			_th_btn = want
+			_th_at = now + (0.0 if _two_thumbs else _thumb_travel)
+	if _th == TH_GO and now >= _th_at:
+		Pad.press(_th_btn)
+		_th = TH_BTN
+		_th_at = now + TAP_HOLD
+		if _th_btn == &"dash":
 			_dash_want = false
-			_dash_hold = G.t + 0.05          # the dash reads the stick on the next player tick
+			_dash_hold = G.t + 0.05
 			_dodges += 1
 			_plan_t = maxf(_plan_t, 0.08)
-	elif G.t < _dash_hold:
-		stick = _dash_dir
+		else:
+			_out_skill = false
+			_out_sub = false
+			_cast_lock = G.t + 0.45
+	elif _th == TH_BTN and now >= _th_at:
+		Pad.release(_th_btn)
+		_th = TH_BACK
+		_th_at = now + (0.0 if _two_thumbs else _thumb_travel)
+	elif _th == TH_BACK and now >= _th_at:
+		_th = TH_STICK
+	if _th != TH_STICK:
+		# the thumb is off the stick (two thumbs: the other one keeps holding the dash line)
+		if not _two_thumbs:
+			stick = Vector2.ZERO
+		elif _th_btn == &"dash":
+			stick = _dash_dir
 	stick = stick.limit_length(1.0)
+	_pushed = stick.normalized() if stick.length() >= Pad.MEMO_MIN else Vector2.ZERO
 	Pad.bot_stick = stick
 	Pad.stick = stick
-	if _out_attack and not _dash_want:
-		if not Pad.down(&"attack"):
-			Pad.press(&"attack")
-	else:
-		Pad.release(&"attack")
-	if _out_skill:
-		_out_skill = false
-		_cast_lock = G.t + 0.45
-		Pad.press(&"skill")
-		Pad.release(&"skill")
-	elif _out_sub:
-		_out_sub = false
-		_cast_lock = G.t + 0.45
-		Pad.press(&"sub")
-		Pad.release(&"sub")
 
 
 # --- the end ---------------------------------------------------------------------------------------------------------------
