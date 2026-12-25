@@ -40,6 +40,13 @@ var _probe_b: float = -1.0
 
 
 func _ready() -> void:
+	# --tool=uidrive together with --tap / --drag loads this script twice: one driver is enough
+	# (two would send every event twice and print every probe line twice).
+	for other: Node in get_parent().get_children():
+		if other != self and other.get_script() == get_script():
+			set_process(false)
+			queue_free()
+			return
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_log = G.args.has("tap-log")
 	_mouse = G.args.has("mouse")
