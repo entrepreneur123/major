@@ -13,6 +13,9 @@ const BODY_SLOW := 0.55           # speed factor while wading into an enemy body
 const LUNGE_GUESS := 24.0         # lunge assumed for a combo step that has not been swung yet
 const ESCAPE_DIRS := 12           # directions an idle dash chooses between
 const ESCAPE_ROOM := 260.0        # ... more room than this around the landing spot is not worth more
+const MOVE_K_RATE := 2.5          # per second: how fast the run speed eases between "running" and "swinging on the run"
+const DASH_CARRY := 1.5           # x run speed: the most momentum a dash hands on when it ends or is cut short
+const DASH_SKID := 0.6            # x run speed: what is left of it when nobody steers (a short skid)
 const DASH_DIST := 170.0
 const DASH_TIME := 0.16
 const DASH_IFRAMES := 0.22
@@ -46,6 +49,8 @@ var auto_tgt: Enemy = null         # the enemy the auto-attack is locked on (kep
 var _strike_f: float = 0.0         # fraction of the running action at which its first strike lands
 var _track: bool = false           # the running basic still re-aims at its target (until the strike)
 var _lunge_memo := PackedFloat32Array()   # per combo step: how far that swing lunges when the stick is idle
+var _move_k: float = 1.0           # movement multiplier in use (eased between a free run and a swing on the run)
+var _dash_f: float = 0.0           # how far the running dash has got (0..1)
 
 var cd_skill := Cooldown.new()
 var cd_sub := Cooldown.new()
@@ -337,7 +342,13 @@ func _tick_move(dt: float) -> void:
 				act["legs"] = true
 	if stun_t > 0.0 or input_locked:
 		mult = 0.0
-	var top := stats.get_stat(&"move") * mult * speed_mul()
+	# Running <-> swinging on the run is eased (a swing nobody asked for must not jolt the run);
+	# everything else (a skill that roots, a stun, the first step) applies at once.
+	if mult >= Cfg.BASIC_MOVE_MIN and _move_k >= Cfg.BASIC_MOVE_MIN:
+		_move_k = move_toward(_move_k, mult, MOVE_K_RATE * dt)
+	else:
+		_move_k = mult
+	var top := stats.get_stat(&"move") * _move_k * speed_mul()
 	var want := Pad.stick * top
 	# The border: a stick pushed diagonally into it keeps most of its speed ALONG it.
 	var lo := Cfg.ARENA.position + Vector2(Cfg.ARENA_PAD, Cfg.ARENA_PAD)
@@ -749,6 +760,7 @@ func _dash_start(_p: Player) -> void:
 	if _dash_dir == Vector2.ZERO:
 		_dash_dir = _escape_dir()
 	_dash_from = position
+	_dash_f = 0.0
 	face_dir(_dash_dir)
 	vel = Vector2.ZERO
 	set_invuln(DASH_IFRAMES)
@@ -762,6 +774,12 @@ func _dash_start(_p: Player) -> void:
 
 
 func _dash_update(_p: Player, f: float, dt: float) -> void:
+	# The burst is over once the dash is no faster than a run: a thumb that is steering takes over
+	# right there, so a dash flows into the run without the dip of its last frames.
+	if f > 0.5 and Pad.steering() and _dash_speed(f) <= stats.get_stat(&"move") * speed_mul():
+		_end_action(false)
+		return
+	_dash_f = f
 	var u := Mx.ease(Mx.E.OUT_QUAD, f)
 	position = Mx.clamp_to_rect(_dash_from + _dash_dir * DASH_DIST * u, Cfg.ARENA, Cfg.ARENA_PAD)
 	_ghost_t += dt
@@ -770,8 +788,22 @@ func _dash_update(_p: Player, f: float, dt: float) -> void:
 		G.fx.ghost(self, 0.22)
 
 
+## Speed of the dash (px/s) at fraction `f`: the slope of its ease-out curve.
+func _dash_speed(f: float) -> float:
+	return 2.0 * (1.0 - clampf(f, 0.0, 1.0)) * DASH_DIST / DASH_TIME
+
+
+## The dash hands its momentum on: it ends (or is cut by an attack) at the speed it has, never at a
+## dead stop followed by a restart. Steering: along the stick, at least at run speed. Nobody
+## steering: a short skid along the dash.
 func _dash_end(_p: Player, _interrupted: bool) -> void:
-	vel = _dash_dir * stats.get_stat(&"move") * 0.6
+	var top := stats.get_stat(&"move") * speed_mul()
+	var carry := minf(_dash_speed(_dash_f), top * DASH_CARRY)
+	if Pad.steering():
+		var sd := Pad.stick.normalized()
+		vel = sd * maxf(top, carry * maxf(0.0, sd.dot(_dash_dir)))
+	else:
+		vel = _dash_dir * minf(carry, top * DASH_SKID)
 	emit2(&"dash", _dash_from, position)
 
 
