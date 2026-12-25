@@ -27,7 +27,8 @@ extends Node
 
 const STEER := 0.25                 # stick length from which the thumb counts as steering
 const MEMO_MIN := 0.35              # stick length from which a push is remembered as a direction
-const FREEZE_KEEP := 0.034          # a dash press leaves at most this much of a running hitstop (2 frames)
+const FREEZE_KEEP := 0.016          # a dash press leaves at most this much of a running hitstop (the frame
+                                    # of the press: the dash is out on the next one)
 const FREEZE_MAX := 0.32            # longer freezes are cinematic: a dash press does not touch them
 const BUFFER_STRETCH := 0.6         # most real time a freeze / slow motion can keep one press alive
 const PRESS_DIR_LIFE := 1.5         # a press's direction is only good for the action that press starts
