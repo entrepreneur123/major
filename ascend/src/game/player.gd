@@ -427,6 +427,11 @@ func _tick_pose(dt: float) -> void:
 			_overlay_legs(dt)
 	elif moving:
 		job.run_pose(self, _target, _legs_phase(dt))
+		var gait := _gait(sp)
+		if gait < 1.0:
+			# a light tilt of the stick: smaller steps, less lean, less bounce
+			job.idle_pose(self, _loco, anim_time)
+			Rig.blend(_target, _loco, _target, gait)
 		if _start_k > 0.0:
 			# digging in: the body leans into the first steps
 			var e := _start_k * _start_k
@@ -567,6 +572,11 @@ func _legs_phase(dt: float) -> float:
 	return _ph_off + _ph_sign * run_phase
 
 
+## How much of the run cycle the legs show at this speed (0 = standing, 1 = the full stride).
+func _gait(sp: float) -> float:
+	return smoothstep(30.0, 150.0, sp)
+
+
 ## FREE LEGS: an action that lets the hero move (`"legs": true`, or by default any action whose
 ## `move` multiplier is >= 0.5) only owns the UPPER body: the legs keep standing / running under it,
 ## so auto-attacks never root or slide the figure. `"legs": false` = the clip owns the whole body.
@@ -581,8 +591,7 @@ func free_legs() -> bool:
 ## Standing still, a free-legs clip keeps its OWN legs (its step-in, its planted feet). As soon as
 ## the hero moves, the run cycle takes the legs, the hips and the bounce over.
 func _overlay_legs(dt: float) -> void:
-	var running := vel.length() > 30.0
-	_leg_run = move_toward(_leg_run, 1.0 if running else 0.0, dt * 9.0)
+	_leg_run = move_toward(_leg_run, _gait(vel.length()), dt * 9.0)
 	if _leg_run <= 0.0:
 		return
 	job.run_pose(self, _loco, _legs_phase(dt))

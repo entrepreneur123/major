@@ -41,33 +41,50 @@ class_name Rig
 ##      {"lag": {"head": 0.04, "elbowB": 0.03}}   third argument: those channels arrive that much later
 ##                     (fraction of the clip; negative = they lead). This is overlap.
 ##    A strike reads as hand-animated when it has: an anticipation key the opposite way, a strike of
-##    2-4 frames into an OVERSHOT key (stretch, "smear": 1), a short hold, and a settle that takes
-##    longer than the strike. Fire the gameplay event on the frame the fist / blade arrives.
+##    2-3 frames into an OVERSHOT key (stretch, "smear": 1), that key HELD for one frame so the
+##    stretched drawing is always shown, a settle that takes longer than the strike, and a hold.
+##    Put keys on 60 fps frames (t = frame / (dur * 60)) and fire the gameplay event on the frame
+##    the fist / blade arrives.
 ##
-##    COMPLETE EXAMPLE — a straight punch of the front arm (0.30 s, the fist lands at t = 0.27):
+##    COMPLETE EXAMPLE — a straight punch of the front arm, 0.30 s = 18 frames, the fist lands on
+##    frame 5 (t = 0.27). This is the novice's jab without its leg and weight channels:
 ##        static var JAB: Array = Rig.clip(STANCE, [
-##            {"t": 0.00, "p": {"armF": 20, "elbowF": 128, "torso": -2, "twist": -4, "spine": -8}},              # coil back
-##            {"t": 0.16, "hold": true, "p": {"torso": -4}},                                                      # anticipation hold
-##            {"t": 0.27, "p": {"armF": 92, "elbowF": 0, "strAF": 0.30, "torso": 20, "twist": 7, "spine": 10},
-##             "e": "in_quad", "smear": 1},                                                                       # strike: 2 frames, overshot
-##            {"t": 0.36, "prev": true, "p": {"strAF": 0.04, "torso": 15, "spine": 4}, "e": "out_back"},          # settle onto the hit pose
-##            {"t": 0.55, "hold": true, "p": {"torso": 13}},                                                      # hold
-##            {"t": 1.00, "p": {}, "e": "in_out_cubic"},                                                          # recover to the stance
-##        ], {"lag": {"head": 0.04}})
+##            {"t": 0.00, "p": {"armF": 6, "elbowF": 136, "torso": -5, "spine": -10, "twist": -4}},             # coil back
+##            {"t": 0.16, "hold": true, "p": {"torso": -8, "armF": 0}},                                          # anticipation (a moving hold)
+##            {"t": 0.27, "p": {"armF": 93, "elbowF": -3, "strAF": 0.32, "torso": 19, "spine": 11, "twist": 8},
+##             "e": "in_quad", "smear": 1},                                                                      # strike: 2 frames, overshot
+##            {"t": 0.30, "hold": true, "p": {}},                                                                # show the stretched drawing
+##            {"t": 0.40, "prev": true, "p": {"strAF": 0.05, "elbowF": 3, "torso": 15, "spine": 6}, "e": "out_back"},   # settle onto the hit pose
+##            {"t": 0.52, "hold": true, "p": {"torso": 13}},                                                     # hold
+##            {"t": 0.76, "p": {"armF": 34, "elbowF": 66, "torso": 3}, "e": "in_out_quad"},                      # loose pull-back
+##            {"t": 1.00, "p": {}, "e": "settle"},                                                               # the stance again
+##        ], {"lag": {"head": 0.03}})
 ##    and in the job:  return {"id": &"x_jab", "kind": &"basic", "dur": 0.30, "aspd": true, "clip": JAB,
-##                             "move": 0.9, "events": [{"t": 0.27, "fn": _hit}]}
+##                             "move": 0.85, "cancel": 0.62, "events": [{"t": 0.27, "fn": _hit}]}
+##    ("move" > 0 on a basic = FREE LEGS: the run cycle keeps playing under the clip; add
+##    "aim_leg": 1.0 next to "aim_pose" when the kicking leg should follow the aim too.)
 ##
 ## 3. You get for free, on every figure:
 ##      - limbs and the torso drawn as CURVES (rounded elbows / knees, bow from the channels and
 ##        from drag when a limb whips);
-##      - SMEARS: a hand, foot or weapon tip that travels faster than SMEAR_V0 px/s is drawn with a
-##        tapered swept tail along its arc for that frame (Rig.draw_blade does the same for a blade);
+##      - SMEARS: a hand or foot that travels faster than SMEAR_V0 px/s is drawn with a tapered tail
+##        along the path it took that tick — an arc for a swing, a streak for a thrust — and
+##        Rig.draw_blade does the same for a blade. Nothing is drawn across a cut: a figure that was
+##        not solved on the previous world tick (spawn, teleport, respawn) starts clean, a frozen
+##        world (hitstop) holds the smear frame, and j.cut() forces a clean start. j.smears = false
+##        switches them off for one figure;
 ##      - on the Player: SECONDARY MOTION (Rig.Motion / Rig.follow — the head trails and settles, the
-##        torso rocks back after a strike, arms and weapons overshoot). Enemies can opt in the same way.
+##        torso rocks back after a strike, arms and weapons overshoot). Any figure can opt in:
+##            var mo := Rig.Motion.new()     var shown := Rig.new_pose()
+##            Rig.follow(mo, pose, shown, dt)     Rig.solve(shown, j)       # instead of Rig.solve(pose, j)
 ##    Look at the result frame by frame with the motion sheet tool: src/test/motion_sheet.gd.
 ##
 ## 4. Locomotion helpers: Rig.idle (breathing, weight shift, planted feet), Rig.run (contact / down /
 ##    passing / up cycle with planted feet; style from Rig.run_style), Rig.plant, Rig.leg_ik.
+##
+## COST (script side, per figure, measured with `--tool=motion_sheet --ms=bench`): solve about three
+## times the old straight-bone solve, draw about 1.3 times (a limb is 2-6 quads + caps instead of
+## 5 primitives; the separation edge is only drawn on the far half of each limb). No allocations.
 ## =================================================================================================
 
 const TORSO := 0
@@ -151,7 +168,7 @@ const HEAD_RING := 1       # THE HERO: an outlined circle (fill = `hollow`, or P
 const HEAD_NONE := 2       # no head: the caller draws its own shape at j.p[Rig.J_HEAD]
 
 ## Smear thresholds: tip speed in px/s at scale 1 (60 fps: 900 = 15 px per frame).
-const SMEAR_V0 := 820.0    # a tail starts to show
+const SMEAR_V0 := 900.0    # a tail starts to show
 const SMEAR_V1 := 1500.0   # full-length tail
 const BLADE_V0 := 1000.0   # weapon tips (Rig.draw_blade)
 const BLADE_V1 := 2100.0
@@ -162,7 +179,7 @@ const _DRAG_MAX := 0.17    # ... capped at this fraction of the limb length
 const _RING_K := 0.74      # hero head outline = LW * this
 const _PAD := 1.0          # same conventions as Ink: quads carry a signed distance in UV + 8
 const _UVO := 8.0
-const _MAXP := 8           # curve samples per body part (<= 7 quads)
+const _MAXP := 8           # room for the curve samples of a body part (a limb: 3-7, i.e. at most 6 quads; the torso 2-6)
 
 const _TIP := [J_HA_F, J_HA_B, J_FT_F, J_FT_B]
 const _ROOT := [J_SH_F, J_SH_B, J_HP_F, J_HP_B]
@@ -857,6 +874,7 @@ static func solve(ps: PackedFloat32Array, j: Joints, s: float = 1.0, dt: float =
 		var inv := 1.0 / dt
 		var q2 := j.q
 		var keep := exp(-dt * 38.0)
+		var top := 0.0
 		for k in 4:
 			var ti: int = _TIP[k]
 			var ri: int = _ROOT[k]
@@ -870,9 +888,13 @@ static func solve(ps: PackedFloat32Array, j: Joints, s: float = 1.0, dt: float =
 				want = clampf(want, -_DRAG_MAX * ln, _DRAG_MAX * ln)
 			drag[k] = want + (drag[k] - want) * keep
 			var speed := (p[ti] - q2[ti]).length() * inv / s
-			var wgt := smoothstep(SMEAR_V0, SMEAR_V1, speed)
-			if j.force > 0:
-				wgt = maxf(wgt, smoothstep(300.0, 640.0, speed))
+			sm[k] = speed
+			top = maxf(top, speed)
+		for k in 4:
+			var v: float = sm[k]
+			var wgt := smoothstep(SMEAR_V0, SMEAR_V1, v)
+			if j.force > 0 and v > top * 0.6:
+				wgt = maxf(wgt, smoothstep(300.0, 640.0, v))     # the striking limb(s) only
 			elif j.force < 0:
 				wgt = 0.0
 			sm[k] = wgt
@@ -920,6 +942,19 @@ static func _col(c: Color) -> void:
 	_qc[3] = c
 
 
+## Where along a limb's curve its samples sit, per segment count (row = count, 8 per row): packed
+## around the joint in the middle, where the curve turns, so 5 quads round an elbow as well as 7
+## evenly spaced ones would.
+static var _ts := PackedFloat32Array([
+	0, 0, 0, 0, 0, 0, 0, 0,
+	0, 0, 0, 0, 0, 0, 0, 0,
+	0, 0.5, 1, 0, 0, 0, 0, 0,
+	0, 0.4038, 0.5962, 1, 0, 0, 0, 0,
+	0, 0.3232, 0.5, 0.6768, 1, 0, 0, 0,
+	0, 0.2676, 0.4553, 0.5447, 0.7324, 1, 0, 0,
+	0, 0.2278, 0.4038, 0.5, 0.5962, 0.7722, 1, 0,
+])
+
 ## Sample a limb (root a, joint b, tip c) as ONE smooth curve into part slot `part`: a rounded
 ## elbow / knee instead of a hinge, plus `bow` px of sideways bulge.
 static func _curve(part: int, a: Vector2, b: Vector2, c: Vector2, bow: float) -> void:
@@ -950,10 +985,10 @@ static func _curve(part: int, a: Vector2, b: Vector2, c: Vector2, bow: float) ->
 	var c1 := (p1 - a) * 3.0
 	var c2 := (a - p1 * 2.0 + p2) * 3.0
 	var c3 := ac + (p1 - p2) * 3.0
-	var nseg := clampi(2 + int(total / 0.3), 2, _MAXP - 1)
-	var inv := 1.0 / float(nseg)
+	var nseg := clampi(2 + int(total / 0.42), 2, 6)
+	var row := nseg * 8
 	for i in nseg + 1:
-		var t := float(i) * inv
+		var t := _ts[row + i]
 		_cp[off + i] = ((c3 * t + c2) * t + c1) * t + a
 		var tg := (c3 * (3.0 * t) + c2 * 2.0) * t + c1
 		if tg.length_squared() < 0.0001:
@@ -1018,7 +1053,8 @@ static func _strip(ci: CanvasItem, pts: PackedVector2Array, nrm: PackedVector2Ar
 
 
 ## Constant-width strip of a body part, round caps, round filler where the curve turns hard.
-static func _ink(ci: CanvasItem, part: int, hw: float, col: Color) -> void:
+## cap0 = false leaves the start square: a limb that grows out of the spine needs no cap there.
+static func _ink(ci: CanvasItem, part: int, hw: float, col: Color, cap0: bool = true) -> void:
 	var off := part * _MAXP
 	var n: int = _cnt[part]
 	var k := (hw + _PAD) / hw
@@ -1039,57 +1075,73 @@ static func _ink(ci: CanvasItem, part: int, hw: float, col: Color) -> void:
 		ci.draw_primitive(_qp, _qc, _quv)
 		a = b
 		na = nb
-	Ink.disc(ci, _cp[off], hw, col)
+	if cap0:
+		Ink.disc(ci, _cp[off], hw, col)
 	Ink.disc(ci, _cp[off + n - 1], hw, col)
 	for i in range(1, n - 1):
 		if _cn[off + i - 1].dot(_cn[off + i + 1]) < 0.72:
 			Ink.disc(ci, _cp[off + i], hw, col)
 
 
-## The separation edge of a body part: `ow` px wider than the ink, fading to nothing toward the
-## joints it grows out of (root = true: toward its start; both = true: toward both ends), so a
-## limb is cut free of whatever it crosses but never of the body it is attached to.
+## The separation edge of a body part: `ow` px wider than the ink, on the far half of a limb only
+## (both = true, the torso: fading toward both ends), so a forearm or a shin is cut free of what
+## it crosses while upper arms and thighs stay one mass with the body they grow out of.
 static func _edge(ci: CanvasItem, part: int, hw: float, ow: float, col: Color, both: bool) -> void:
 	var off := part * _MAXP
 	var n: int = _cnt[part]
 	var inv := 1.0 / float(n - 1)
-	for i in n:
-		var t := float(i) * inv
-		var g := clampf(5.2 * t * (1.0 - t), 0.0, 1.0) if both else clampf((t - 0.4) / 0.3, 0.0, 1.0)
-		_hw[i] = hw + ow * g
 	_col(col)
-	_strip(ci, _cp, _cn, off, n)
-	if not both:
-		Ink.disc(ci, _cp[off + n - 1], hw + ow, col)
+	if both:
+		for i in n:
+			var t := float(i) * inv
+			_hw[i] = hw + ow * clampf(5.2 * t * (1.0 - t), 0.0, 1.0)
+		_strip(ci, _cp, _cn, off, n)
+		return
+	var i0 := (n - 1) >> 1                       # the near half has no edge: do not draw it at all
+	for i in range(i0, n):
+		_hw[i - i0] = hw + ow * clampf((float(i) * inv - 0.5) / 0.3, 0.0, 1.0)
+	_strip(ci, _cp, _cn, off + i0, n - i0)
+	Ink.disc(ci, _cp[off + n - 1], hw + ow, col)
 
 
-## The tail of a smear: the tip's path from where it was one tick ago to where it is, swept about
-## the limb's root so it follows the ARC, tapering to nothing at the old position.
+## The tail of a smear: the path the tip took since the last tick, tapering to nothing where it
+## came from. A limb that SWINGS (its tip stays about as far from its root) leaves an arc around
+## the root; a limb that shoots out or folds in (a punch, a snap kick) leaves a straight streak.
 static func _tail(ci: CanvasItem, j: Joints, k: int, hw: float, col: Color) -> void:
 	var w := j.sm[k]
 	if w < 0.03:
 		return
 	var ti: int = _TIP[k]
 	var ri: int = _ROOT[k]
+	var t0 := j.q[ti]
+	var t1 := j.p[ti]
+	if t0.distance_to(t1) * w < 18.0 * j.s:
+		return                                   # too short to read as anything but a stray tick
 	var r0 := j.q[ri]
 	var r1 := j.p[ri]
-	var v0 := j.q[ti] - r0
-	var v1 := j.p[ti] - r1
+	var v0 := t0 - r0
+	var v1 := t1 - r1
 	var l0 := v0.length()
 	var l1 := v1.length()
-	if l0 < 1.0 or l1 < 1.0 or j.q[ti].distance_to(j.p[ti]) * w < 7.0 * j.s:
-		return                                   # too short to read as anything but a stray tick
-	var a0 := v0.angle()
-	var da := wrapf(v1.angle() - a0, -PI, PI)
-	var u0 := 1.0 - w
+	var arc := 0.0
+	var a0 := 0.0
+	var da := 0.0
+	if l0 > 1.0 and l1 > 1.0:
+		arc = smoothstep(0.55, 0.85, minf(l0, l1) / maxf(l0, l1))
+		a0 = v0.angle()
+		da = wrapf(v1.angle() - a0, -PI, PI)
+	var from := 1.0 - w
 	var m := 5
 	for i in m + 1:
 		var f := float(i) / float(m)
-		var u := lerpf(u0, 1.0, f)
-		var ang := a0 + da * u
-		_sp[i] = r0.lerp(r1, u) + Vector2(cos(ang), sin(ang)) * lerpf(l0, l1, u)
+		var u := lerpf(from, 1.0, f)
+		var pt := t0.lerp(t1, u)
+		if arc > 0.0:
+			var ang := a0 + da * u
+			pt = pt.lerp(r0.lerp(r1, u) + Vector2(cos(ang), sin(ang)) * lerpf(l0, l1, u), arc)
+		_sp[i] = pt
 		var g := 1.0 - f
-		_hw[i] = hw * (1.0 - g * g * sqrt(g))    # a fat wedge: full width at the tip, a point where it came from
+		_hw[i] = hw * (1.0 - g * g * sqrt(g))    # a wedge: full width at the tip, a point where it came from
 	for i in m + 1:
 		var d := _sp[mini(i + 1, m)] - _sp[maxi(i - 1, 0)]
 		_sn[i] = Vector2(-d.y, d.x).normalized() if d.length_squared() > 0.0001 else Vector2(0.0, 1.0)
@@ -1146,35 +1198,37 @@ static func draw(ci: CanvasItem, j: Joints, col: Color, outline: Color = Pal.LIG
 	_spine(2, j)
 	_curve(3, p[J_HP_F], p[J_KN_F], p[J_FT_F], j.bow[2])
 	_curve(4, p[J_SH_F], p[J_EL_F], p[J_HA_F], j.bow[0])
+	var wide_sh := p[J_SH_F].distance_squared_to(p[J_SH_B]) > 0.6     # shoulders / hips off the spine:
+	var wide_hp := p[J_HP_F].distance_squared_to(p[J_HP_B]) > 0.6     # the limbs need their own root caps
 	# back arm, back leg
 	if tails:
 		_tail(ci, j, 1, hw, col)
 		_tail(ci, j, 3, hw, col)
 	if edge:
 		_edge(ci, 0, hw, ow, outline, false)
-	_ink(ci, 0, hw, col)
+	_ink(ci, 0, hw, col, wide_sh)
 	if edge:
 		_edge(ci, 1, hw, ow, outline, false)
-	_ink(ci, 1, hw, col)
+	_ink(ci, 1, hw, col, wide_hp)
 	# torso (+ the shoulder and hip lines when the body is twisted)
 	if edge:
 		_edge(ci, 2, hw, ow, outline, true)
 	_ink(ci, 2, hw, col)
-	if p[J_SH_F].distance_squared_to(p[J_SH_B]) > 0.6:
+	if wide_sh:
 		Ink.seg(ci, p[J_SH_B], p[J_SH_F], lw, col)
-	if p[J_HP_F].distance_squared_to(p[J_HP_B]) > 0.6:
+	if wide_hp:
 		Ink.seg(ci, p[J_HP_B], p[J_HP_F], lw, col)
 	# front leg, front arm
 	if tails:
 		_tail(ci, j, 2, hw, col)
 	if edge:
 		_edge(ci, 3, hw, ow, outline, false)
-	_ink(ci, 3, hw, col)
+	_ink(ci, 3, hw, col, wide_hp)
 	if tails:
 		_tail(ci, j, 0, hw, col)
 	if edge:
 		_edge(ci, 4, hw, ow, outline, false)
-	_ink(ci, 4, hw, col)
+	_ink(ci, 4, hw, col, wide_sh)
 	# head
 	if head == HEAD_NONE:
 		return

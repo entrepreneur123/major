@@ -17,6 +17,11 @@ extends Node
 ##                      dash   hurt (struck from the front)   hurtback   death
 ##                      basicN (the job's basic(N))   combo (all basics chained at their cancel points)
 ##                      skill   sub   clip:NAME[:seconds] (a `static var NAME` clip of the job script)
+##                      live:SEC[:frames]  the REAL game from real time SEC, nothing staged: run it with
+##                        --bot --stage=N [--job=..] instead of --ms-job (the hero as it fights, turns,
+##                        gets hit; each cell is labelled with what it was doing)
+##                      bench  no sheet: prints the script cost of Rig.follow + Rig.solve and of
+##                        Rig.draw per figure (run cycle poses), next to 19 plain Ink strokes
 ##   --ms-job=ID      novice (default) | chain | ninja | pirate      --ms-awake  awaken the job first
 ##   --ms-out=DIR     where the PNGs go (default user://sheets)
 ##   --ms-scale=2     figure scale on the sheet          --ms-cols=8   frames per row
@@ -48,6 +53,7 @@ class Snap:
 	var ev := false                  # an action event fired
 	var red := false                 # drawn in the hit-flash colour
 	var gone := false                # cloaked (not drawn)
+	var tag := ""                    # what the hero was doing (action id / run / idle / hurt / dead)
 
 
 class View:
@@ -108,16 +114,20 @@ func _main() -> void:
 	await _frame()
 	await _frame()
 	p = G.world.player
-	_quiet()
-	var job_id := StringName(String(G.args.get("ms-job", "novice")))
-	if job_id != &"novice":
-		var jb := JobDB.create(job_id)
-		if jb != null:
-			p.set_job(jb)
-	if G.args.has("ms-awake"):
-		p.job.awaken(p)
-		p.awakened = true
-	G.cheat_invincible = false
+	var staged := false
+	for mv in _moves:
+		staged = staged or not mv.begins_with("live")
+	if staged:
+		_quiet()
+		var job_id := StringName(String(G.args.get("ms-job", "novice")))
+		if job_id != &"novice":
+			var jb := JobDB.create(job_id)
+			if jb != null:
+				p.set_job(jb)
+		if G.args.has("ms-awake"):
+			p.job.awaken(p)
+			p.awakened = true
+		G.cheat_invincible = false
 	if _play:
 		_open_live()
 	DirAccess.make_dir_recursive_absolute(_out_dir)
@@ -125,7 +135,7 @@ func _main() -> void:
 		for mv in _moves:
 			_title = "%s  %s" % [p.job.id, mv]
 			await _perform(mv)
-			if not _play:
+			if not _play and not mv.begins_with("bench"):
 				await _save_sheet("%s/%s_%s.png" % [_out_dir, p.job.id, mv.replace(":", "-")])
 		if not _play:
 			break
@@ -219,6 +229,14 @@ func _capture() -> void:
 	s.z = p.z
 	s.red = p.flash > 0.0
 	s.gone = p.cloaked
+	if p.dead:
+		s.tag = "dead"
+	elif p.stun_t > 0.0:
+		s.tag = "hurt"
+	elif p.acting():
+		s.tag = String(p.act.get("id", &"act")) + ("  +run" if p.free_legs() and p.vel.length() > 30.0 else "")
+	else:
+		s.tag = "run" if p.vel.length() > 30.0 else "idle"
 
 
 func _perform(mv: String) -> void:
@@ -228,6 +246,25 @@ func _perform(mv: String) -> void:
 	var left := Vector2(Cfg.ARENA.position.x + 50.0, 120.0)
 	var mid := Vector2(0.0, 120.0)
 	match kind:
+		"live":
+			var at := float(arg) if arg != "" else 3.0
+			while G.rt < at:
+				await _frame()
+			_snaps.clear()
+			_start = p.position
+			_n = 0
+			_acc = 0.0
+			_ev_seen = p._ev_i
+			_act_seen = p._act_serial
+			await _roll(int(parts[2]) if parts.size() > 2 else 96)
+			return
+		"bench":
+			await _reset_at(left)
+			_hold_stick(Vector2.RIGHT)
+			await _roll(48)
+			_hold_stick(Vector2.ZERO)
+			await _bench()
+			return
 		"idle":
 			await _reset_at(mid)
 			await _roll(int(arg) if arg != "" else 64)
@@ -337,6 +374,61 @@ func _start_act(a: Dictionary) -> void:
 	_ev_seen = 0
 
 
+# --- cost ---------------------------------------------------------------------------------------------
+
+var _bench_us := PackedFloat64Array([0.0, 0.0, 0.0])
+
+
+## Script-side cost per figure (the GPU side is not measured here): pose springs + solve, the
+## figure's draw calls, and for scale the same number of plain strokes an unshaded 9-bone figure
+## with an edge needs.
+func _bench() -> void:
+	var reps := 40
+	var n := _snaps.size()
+	var mo := Rig.Motion.new()
+	var ps := Rig.new_pose()
+	var out := Rig.new_pose()
+	var jj := Rig.Joints.new()
+	var style: Dictionary = p.job.run_style
+	var t0 := Time.get_ticks_usec()
+	for r in reps * n:
+		Rig.run(ps, p.job.stance, float(r) * 0.21, style)
+		Rig.follow(mo, ps, out, 1.0 / 60.0)
+		Rig.solve(out, jj, 1.0, 1.0 / 60.0)
+	var solve_us := float(Time.get_ticks_usec() - t0) / float(reps * n)
+	var vp := SubViewport.new()
+	vp.size = Vector2i(512, 512)
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(vp)
+	var view := View.new()
+	view.material = Ink.mat()
+	view.paint = func(ci: CanvasItem) -> void:
+		var quads := 0
+		var a := Time.get_ticks_usec()
+		for r in reps:
+			for sn in _snaps:
+				ci.draw_set_transform(Vector2(256, 400), 0.0, Vector2.ONE)
+				Rig.draw(ci, sn.j, Pal.DARK, Pal.LIGHT, 2.0, Pal.LIGHT, -1.0, Rig.HEAD_RING)
+				for part in 5:
+					quads += Rig._cnt[part] - 1
+		var b := Time.get_ticks_usec()
+		for r in reps:
+			for sn in _snaps:
+				for i in 19:
+					Ink.seg(ci, Vector2(200 + i, 100), Vector2(260, 300 + i), 6.0, Pal.DARK)
+		var c := Time.get_ticks_usec()
+		_bench_us[0] = float(b - a) / float(reps * n)
+		_bench_us[1] = float(c - b) / float(reps * n)
+		_bench_us[2] = float(quads) / float(reps * n)
+	vp.add_child(view)
+	for i in 3:
+		await RenderingServer.frame_post_draw
+	print("MS bench figures=%d  follow+solve=%.1f us  draw=%.1f us  (19 plain strokes=%.1f us)  curve quads/figure=%.1f ink, x2 with the edge" % [
+		reps * n, solve_us, _bench_us[0], _bench_us[1], _bench_us[2]])
+	vp.queue_free()
+	await _frame()
+
+
 # --- drawing ------------------------------------------------------------------------------------------
 
 func _fig(ci: CanvasItem, j: Rig.Joints, at: Vector2, k: float, face: float, sq: Vector2, col: Color) -> void:
@@ -413,6 +505,8 @@ func _paint_sheet(ci: CanvasItem) -> void:
 		if s.held > 1:
 			label += "  x%d" % s.held
 		ci.draw_string(font, o + Vector2(10, 26), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Pal.MID)
+		if s.tag != "" and (i == 0 or _snaps[i - 1].tag != s.tag):
+			ci.draw_string(font, o + Vector2(10, 46), s.tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Pal.a(Pal.MID, 0.75))
 		if s.ev:
 			Ink.disc(ci, o + Vector2(cell.x - 22.0, 20.0), 8.0, Pal.DANGER)
 		if not s.gone:
