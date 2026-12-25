@@ -1061,8 +1061,8 @@ static func _undying(p: Player) -> void:
 	var g := glyph_of(&"undying")
 	p.set_buff(&"prism_undying", g, HOLD, 1)
 	var on_stage := func(stage: int) -> void:
-		# ready again on the stage after every boss (boss stages are every third)
-		if stage % 3 != 1:
+		# ready again on the stage after every boss
+		if stage <= 1 or not Cfg.is_boss_stage(stage - 1):
 			return
 		st.armed = true
 		p.set_buff(&"prism_undying", g, HOLD, 1)
