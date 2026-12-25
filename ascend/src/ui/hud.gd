@@ -21,6 +21,7 @@ const BIG_STAGE := 220         # the stage number at a stage start
 const BIG_WORD := 96           # a boss's name, 클리어
 const NOTE_TIME := 2.4
 const TOAST_TIME := 1.4
+const EDGE := 6                # paper edge that keeps the HUD's words off whatever is drawn under them
 
 var ui: Ui
 var _dirty_layout: bool = true
@@ -43,6 +44,9 @@ var _stage_w: float = 0.0
 var _boss_frac: float = -1.0
 var _boss_name: String = ""
 var _boss_w: float = 0.0
+var _seek_champ: bool = false                 # a boss-slot stage is on: its champion gets the bar
+var _champ: Enemy = null
+var _champ_look_at: float = 0.0
 
 # the hero was hit: the lost part of the bar stays red for a moment, then is gone
 var _hit_t: float = -1.0
@@ -93,6 +97,8 @@ func reset() -> void:
 	_hp = -1
 	_stage = -1
 	_boss_frac = -1.0
+	_seek_champ = false
+	_champ = null
 	queue_redraw()
 
 
@@ -116,7 +122,7 @@ func pause_hit(pos: Vector2) -> bool:
 
 ## Whose HP the boss row shows: the body the Director names for this stage (its `boss_ref`, or the
 ## `champ_ref` of a boss-slot formation, where the Director has them), else whatever the world flags
-## as a boss.
+## as a boss, else — on a boss-slot stage — the formation's champion (`Enemy.is_champ`).
 func _boss_body() -> Enemy:
 	var b: Enemy = null
 	if G.dir != null:
@@ -125,6 +131,17 @@ func _boss_body() -> Enemy:
 			b = _alive(G.dir.get(&"champ_ref"))
 	if b == null and G.world != null:
 		b = G.world.boss()
+	if b == null and _seek_champ:
+		b = _alive(_champ)
+		if b == null and G.world != null and G.rt >= _champ_look_at:
+			# not found yet (or it fell): look again a few times a second, never every frame
+			_champ_look_at = G.rt + 0.2
+			_champ = null
+			for e in G.world.enemies:
+				if not e.dead and e.get(&"is_champ") == true:
+					_champ = e
+					b = e
+					break
 	return b
 
 
@@ -144,11 +161,18 @@ func banner(kind: StringName, data: Dictionary) -> void:
 			if n == _last_big_stage:
 				return                      # stage 1 announces itself twice (warm-up, then the real start)
 			_last_big_stage = n
+			_seek_champ = false
+			_champ = null
 			_big(kind, str(n), BIG_STAGE, 0.5)
 		&"boss":
 			_last_big_stage = int(data.get("stage", 0))
+			_seek_champ = true
+			_champ = null
+			_champ_look_at = 0.0
 			_big(kind, String(data.get("name", "")), BIG_WORD, 0.7)
 		&"clear":
+			_seek_champ = false
+			_champ = null
 			_big(kind, "클리어", BIG_WORD, 0.6)
 		&"new_enemy":
 			_notes.append({"name": String(data.get("name", "")), "hint": String(data.get("hint", "")), "danger": false})
@@ -270,7 +294,8 @@ func _draw() -> void:
 	_draw_stage()
 	_draw_pause()
 	if _boss_frac >= 0.0:
-		_draw_boss()
+		if _big_kind != &"boss":
+			_draw_boss()                # the row appears when the big name has flown into it
 	elif _note_on:
 		_draw_note()
 	if _toast_t >= 0.0:
@@ -298,7 +323,7 @@ func _draw_hp() -> void:
 	UiKit.bar(self, r, _hp_frac, col)
 	if _shield_frac > 0.0:
 		UiKit.fill(self, Rect2(x, r.position.y - 7.0, HP_W * _shield_frac, 4.0), Pal.SHIELD)
-	UiKit.text(self, x + HP_W + 12.0, _y1 - UiKit.T_BODY * 0.5, _hp_text, UiKit.T_BODY, col)
+	UiKit.text_edge(self, x + HP_W + 12.0, _y1 - UiKit.T_BODY * 0.5, _hp_text, UiKit.T_BODY, col, EDGE)
 
 
 func _draw_stage() -> void:
@@ -306,21 +331,22 @@ func _draw_stage() -> void:
 	if _label_tick >= 0.0:
 		var s := 1.0 + 0.22 * (1.0 - UiKit.out(_label_tick / 0.16))
 		draw_set_transform(Vector2(cx, _y1), 0.0, Vector2(s, s))
-		UiKit.text(self, 0.0, -UiKit.T_BODY * 0.5, _stage_text, UiKit.T_BODY, UiKit.INK, true, UiKit.C, _stage_w)
+		UiKit.text_edge(self, 0.0, -UiKit.T_BODY * 0.5, _stage_text, UiKit.T_BODY, UiKit.INK, EDGE, true, UiKit.C, _stage_w)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	else:
-		UiKit.text(self, cx, _y1 - UiKit.T_BODY * 0.5, _stage_text, UiKit.T_BODY, UiKit.INK, true, UiKit.C, _stage_w)
+		UiKit.text_edge(self, cx, _y1 - UiKit.T_BODY * 0.5, _stage_text, UiKit.T_BODY, UiKit.INK, EDGE, true, UiKit.C, _stage_w)
 
 
 func _draw_pause() -> void:
 	var c := Vector2(_x1 - 22.0, _y1)
+	UiKit.fill(self, Rect2(c.x - 14.0, c.y - 16.0, 28.0, 32.0), UiKit.PAPER)
 	UiKit.fill(self, Rect2(c.x - 11.0, c.y - 13.0, 7.0, 26.0), UiKit.INK)
 	UiKit.fill(self, Rect2(c.x + 4.0, c.y - 13.0, 7.0, 26.0), UiKit.INK)
 
 
 func _draw_boss() -> void:
 	var top := _y2 - UiKit.T_CAP * 0.5
-	UiKit.text(self, _x0, top, _boss_name, UiKit.T_CAP, UiKit.INK)
+	UiKit.text_edge(self, _x0, top, _boss_name, UiKit.T_CAP, UiKit.INK, EDGE)
 	var bx := _x0 + _boss_w + 14.0
 	var r := Rect2(bx, _y2 - 7.0, _x1 - bx, 14.0)
 	UiKit.fill(self, r, UiKit.PAPER)
@@ -368,7 +394,7 @@ func _draw_big() -> void:
 			&"stage":
 				at = _mid.lerp(Vector2((_x0 + _x1) * 0.5, _y1), q)
 				s = lerpf(1.0, float(UiKit.T_BODY) / float(_big_size), q)
-			&"boss":
+			&"boss" when _boss_frac >= 0.0:
 				at = _mid.lerp(Vector2(_x0 + _boss_w * 0.5, _y2), q)
 				s = lerpf(1.0, float(UiKit.T_CAP) / float(_big_size), q)
 			_:
