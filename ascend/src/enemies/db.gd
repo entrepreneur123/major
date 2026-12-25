@@ -48,14 +48,16 @@ const AFFIXES: Array[StringName] = [&"swift", &"steel", &"split", &"volatile"]
 static var _cache: Dictionary = {}
 
 
-## Stage scaling. HP grows slower than the hero's build does, so later stages are fought against
-## MORE enemies rather than spongier ones (the formations ramp the head-count from 4 to ~30).
+## Stage scaling. Through the 18 designed stages HP grows slower than the hero's build does, so later
+## stages are fought against MORE enemies rather than spongier ones (the formations ramp the
+## head-count from 4 to ~27 at once). Past 18 the formation list loops and both curves steepen: that
+## is where a run is meant to end.
 static func hp_scale(stage: int) -> float:
-	return pow(1.07, mini(stage, 18) - 1) * pow(1.05, maxi(0, stage - 18))
+	return pow(1.07, mini(stage, 18) - 1) * pow(1.08, maxi(0, stage - 18))
 
 
 static func dmg_scale(stage: int) -> float:
-	return 1.0 + 0.05 * (stage - 1)
+	return 1.0 + 0.05 * (mini(stage, 18) - 1) + 0.08 * maxi(0, stage - 18)
 
 
 ## Formation role of a kind (see the header): &"front" | &"ranged" | &"special".

@@ -32,7 +32,8 @@ class_name Formations
 ##
 ## ---- API ------------------------------------------------------------------------------------------------
 ##   Formations.count()            number of designed stages (18)
-##   Formations.stage(n)           the RESOLVED formation of stage n (n > count loops, with elites): see _resolve()
+##   Formations.stage(n)           the RESOLVED formation of stage n: see _resolve(). n > count loops over
+##                                 stages LOOP_FROM … count with elites (index_for(n), loop_of(n))
 ##   Formations.warmup()           the four blobs of the founder's sketch (before the job pick)
 ##   Formations.only(kinds, elite, n)   test formation made of just these kinds (--only=...)
 ##   Formations.entry(post, edge)  where a unit that walks in across `edge` starts (outside the court)
@@ -96,6 +97,13 @@ const WAKE_R_NEAR := 200.0
 const CHAMP_HP := 2.4            # a boss-slot champion's extra HP multiplier (on top of the elite ×2.5)
 const CHAMP_SIZE := 1.5
 const SAFE_FROM_MARK := 230.0    # first-wave posts stay at least this far from the hero's mark
+const SAFE_CHAINED := 170.0      # ... and so does whatever drops in while the first wave still stands
+## The highest post (smallest y) at which a kind's whole drawing — head, rifle, flag — still stands
+## inside the court's top border. problems() checks it; everything not listed is fine up to −440.
+const TOP_MIN := {
+	&"grunt": -392.0, &"shaman": -398.0, &"sniper": -275.0, &"brute": -262.0, &"bannerman": -270.0,
+}
+const LOOP_FROM := 7             # past the last designed stage the list loops from this stage on
 
 static var _table: Array = []
 
@@ -198,13 +206,30 @@ static func count() -> int:
 	return table().size()
 
 
-## The resolved formation of stage `n` (1-based). Past the last designed stage the list loops: the same
-## pictures again, with more and more of their members turned into elites (HP and damage keep
-## scaling through EnemyDB.hp_scale / dmg_scale).
+## The resolved formation of stage `n` (1-based). Past the last designed stage the list loops over
+## its second part (LOOP_FROM … the end: the early teaching stages are not replayed), with more and
+## more of the members turned into elites; HP and damage keep scaling through EnemyDB.hp_scale /
+## dmg_scale. Boss slots stay on 3, 6, 9 … because the looped part is a multiple of three long.
 static func stage(n: int) -> Dictionary:
 	var tbl := table()
-	var s := maxi(n, 1) - 1
-	return _resolve(tbl[s % tbl.size()], maxi(n, 1), s / tbl.size())
+	return _resolve(tbl[index_for(n) - 1], maxi(n, 1), loop_of(n))
+
+
+## Which designed stage (1-based) is fought as stage `n`.
+static func index_for(n: int) -> int:
+	var cnt := count()
+	if n <= cnt:
+		return maxi(n, 1)
+	var from := mini(LOOP_FROM, cnt)
+	return from + (n - cnt - 1) % (cnt - from + 1)
+
+
+## 0 for the designed stages, 1 for the first loop after them, 2 for the second ...
+static func loop_of(n: int) -> int:
+	var cnt := count()
+	if n <= cnt:
+		return 0
+	return 1 + (n - cnt - 1) / (cnt - mini(LOOP_FROM, cnt) + 1)
 
 
 ## Before the first job pick — the founder's sketch: the bare figure at the bottom, four blobs in the
@@ -322,7 +347,7 @@ static func _resolve(src: Dictionary, n: int, loop: int) -> Dictionary:
 	return out
 
 
-## Loop 1 (stages 19–36) turns every 4th eligible unit into an elite, loop 2 every 3rd, then every 2nd.
+## Loop 1 (stages 19–30) turns every 4th eligible unit into an elite, loop 2 every 3rd, then every 2nd.
 ## Which affix is fixed by the unit's place in the stage — still no dice.
 static func _loop_elite(d: Dictionary, n: int, loop: int, serial: int) -> void:
 	if loop <= 0:
@@ -470,16 +495,35 @@ static func problems() -> Array[String]:
 		if n > 0 and bool(f.boss) != Cfg.is_boss_stage(n):
 			out.append("%s: boss flag does not match Cfg.is_boss_stage" % tag)
 		var group := 0               # head-count of this wave and the waves chained in front of it
+		var opening := true          # still part of the stage's opening picture (chained onto wave 1)
+		var standing: Array = []     # posts of the waves this one is chained onto
 		for wi in waves.size():
 			var w: Dictionary = waves[wi]
 			var units: Array = w.units
 			if units.is_empty():
 				out.append("%s wave %d: empty" % [tag, wi + 1])
 			group += units.size()
+			if wi > 0:
+				for u0: Dictionary in units:
+					if is_walk(u0.arrive):
+						continue
+					var p0 := Vector2(float(u0.x), float(u0.y))
+					var who0 := "%s wave %d %s (%d, %d)" % [tag, wi + 1, u0.kind, int(p0.x), int(p0.y)]
+					if opening and p0.distance_to(Cfg.PLAYER_START) < SAFE_CHAINED:
+						out.append("%s: lands %d px from the hero's mark while the stage is still opening" % [who0, int(p0.distance_to(Cfg.PLAYER_START))])
+					for sp: Vector2 in standing:
+						if p0.distance_to(sp) < 56.0:
+							out.append("%s: lands on a post of the wave it is chained onto" % who0)
+							break
 			if float(w.time) >= 1.2:
 				if wi < waves.size() - 1 and int(w.left) >= group:
 					out.append("%s wave %d: 'left' %d >= its %d units (the next wave would come at once)" % [tag, wi + 1, int(w.left), group])
 				group = 0
+				opening = false
+				standing = []
+			else:
+				for u1: Dictionary in units:
+					standing.append(Vector2(float(u1.x), float(u1.y)))
 			for ui in units.size():
 				var u: Dictionary = units[ui]
 				var kind: StringName = u.kind
@@ -505,8 +549,8 @@ static func problems() -> Array[String]:
 					out.append("%s: unknown affix '%s'" % [who, u.elite])
 				if (kind == SLINGER and (at_p.y < -392.0 or absf(at_p.x) > 248.0)) or (kind == CHARGER and (at_p.y < -416.0 or absf(at_p.x) > 244.0)):
 					out.append("%s: this kind cannot start its attack from here (outside its view box)" % who)
-				if (kind == SNIPER and at_p.y < -372.0) or (kind == BRUTE and at_p.y < -300.0):
-					out.append("%s: too tall for a post this close to the top border" % who)
+				if at_p.y < float(TOP_MIN.get(kind, -440.0)):
+					out.append("%s: too tall for a post this close to the top border (y >= %d)" % [who, int(TOP_MIN[kind])])
 				for uj in range(ui + 1, units.size()):
 					var o: Dictionary = units[uj]
 					var gap := at_p.distance_to(Vector2(float(o.x), float(o.y)))
@@ -631,7 +675,7 @@ static func _build() -> Array:
 		], {"boss": true}),
 		# 10 — 분열체 debut: three big gels in a triangle; every kill makes three more bodies.
 		S("분열체 삼각 — 터뜨릴 자리를 골라라", [
-			W(STAND, at(SPLITTER, 0, -150) + pair(SPLITTER, 185, -285) + row(SLIME, 2, -280, 130) + row(GRUNT, 4, -405, 125), {"left": 4, "time": 22.0}),
+			W(STAND, at(SPLITTER, 0, -150) + pair(SPLITTER, 185, -285) + row(SLIME, 2, -280, 130) + row(GRUNT, 4, -388, 125), {"left": 4, "time": 22.0}),
 			W(SIDES, pair(SPLITTER, 228, 30), {"time": 0.6}),
 			W(TOP, row(BOMBER, 3, -350, 150)),
 		]),
@@ -642,15 +686,16 @@ static func _build() -> Array:
 			W(SIDES, pair(BOMBER, 235, -70) + pair(BOMBER, 235, 110), {"time": 0.6}),
 			W(BOTTOM, at(SHAMAN, 0, 432) + pair(SLIME, 120, 425)),
 		]),
-		# 12 — boss slot: the great caster at the very back, two gels as bodyguards, a wide arc of blobs.
+		# 12 — boss slot: the great caster at the back, two gels as bodyguards, a wide arc of blobs.
+		#      The rams only come from the sides once the floor has thinned.
 		S("대주술사 — 원이 쉬지 않는다, 호위를 뚫고 끊어라", [
-			W(STAND, champ(SHAMAN, 0, -350, &"split", "대주술사", {"hp_mul": 1.8}) + pair(SPLITTER, 125, -250) + arc(SLIME, 7, 0, -350, 270, 20, 160) + pair(CHARGER, 238, -400, {"wake": MIDLINE, "hold": 6.0}), {"left": 4, "time": 24.0}),
+			W(STAND, champ(SHAMAN, 0, -305, &"split", "대주술사", {"hp_mul": 1.8}) + pair(SPLITTER, 125, -210) + arc(SLIME, 7, 0, -310, 270, 20, 160) + pair(GRUNT, 240, -388), {"left": 4, "time": 24.0}),
 			W(TOP, row(SHIELD, 2, -330, 240), {"time": 0.6}),
-			W(SIDES, pair(SLINGER, 235, -40) + pair(GRUNT, 235, 150)),
+			W(SIDES, pair(CHARGER, 232, -40) + pair(SLINGER, 238, 140)),
 		], {"boss": true}),
 		# 13 — awakening stage, 저격수 debut: a real crowd for the new power, two red lines over it.
 		S("저격수 둘과 대군 — 붉은 선이 멈추는 순간 회피", [
-			W(STAND, pair(SNIPER, 240, -355) + block(SLIME, 4, 3, 0, -250, 100, 82) + row(GRUNT, 5, -100, 112), {"left": 5, "time": 22.0}),
+			W(STAND, pair(SNIPER, 240, -272) + block(SLIME, 4, 3, 0, -270, 100, 82) + row(GRUNT, 5, -85, 112), {"left": 5, "time": 22.0}),
 			W(SIDES, col(GRUNT, 3, -238, -150, 150) + col(GRUNT, 3, 238, -150, 150), {"time": 0.6}),
 			W(BOTTOM, at(SNIPER, 0, 425) + pair(BOMBER, 160, 420)),
 		]),
@@ -664,7 +709,7 @@ static func _build() -> Array:
 		# 15 — boss slot: the shadow captain alone behind a shield line; the two snipers only come
 		#      once the floor has thinned (a 0.45 s blade from behind and two red lines are not one test).
 		S("그림자 대장 — 등 뒤의 큰 칼, 드러난 틈에 몰아쳐라", [
-			W(STAND, champ(STALKER, 0, -265, &"steel", "그림자 대장", {"hp_mul": 1.5}) + row(SHIELD, 3, -125, 170) + pair(SLINGER, 240, -300) + row(GRUNT, 4, -400, 120), {"left": 3, "time": 22.0}),
+			W(STAND, champ(STALKER, 0, -265, &"steel", "그림자 대장", {"hp_mul": 1.5}) + row(SHIELD, 3, -125, 170) + pair(SLINGER, 240, -300) + row(GRUNT, 4, -388, 120), {"left": 3, "time": 22.0}),
 			W(DROP, ring(SLIME, 8, 0, -40, 225), {"time": 0.8}),
 			W(SIDES, pair(SNIPER, 238, -200)),
 		], {"boss": true}),
@@ -674,19 +719,21 @@ static func _build() -> Array:
 			W(SIDES, pair(CHARGER, 232, -40) + pair(SPLITTER, 228, 150), {"time": 0.7}),
 			W(DROP, block(SLIME, 4, 2, 0, -90, 112, 100)),
 		]),
-		# 17 — 기수 debut: a whole army under one banner; then a second banner comes up from behind.
+		# 17 — 기수 debut: the banner in the middle of its army (flag and ring inside the court), two
+		#      blocks of blades either side of it; then a second banner comes up from behind.
 		S("깃발 아래 군세 — 기수부터 베어라", [
-			W(STAND, at(BANNER, 0, -415) + pair(SLINGER, 205, -380) + block(GRUNT, 5, 2, 0, -265, 100, 86) + row(SHIELD, 3, -120, 170) + row(SLIME, 4, -35, 140)
+			W(STAND, at(BANNER, 0, -255) + pair(SLINGER, 205, -380) + block(GRUNT, 2, 2, -155, -262, 100, 86) + block(GRUNT, 2, 2, 155, -262, 100, 86) + pair(GRUNT, 60, -388)
+				+ row(SHIELD, 3, -120, 170) + row(SLIME, 4, -35, 140)
 				+ pair(CHARGER, 243, -135, {"wake": MIDLINE, "hold": 6.0}), {"left": 6, "time": 24.0}),
 			W(BOTTOM, at(BANNER, 0, 440) + row(GRUNT, 4, 405, 130), {"time": 0.7}),
 			W(SIDES, pair(STALKER, 235, -70) + pair(BOMBER, 235, 110)),
 		]),
 		# 18 — boss slot, 거한 debut: the wall in the middle of everything the run has shown. The one
-		#      mortar comes last, from the top, when there is room to go and get it.
+		#      mortar and the banner come last, from the top, when there is room to go and get them.
 		S("거한과 온 군세 — 충격파 고리는 회피로 뚫어라", [
-			W(STAND, champ(BRUTE, 0, -285, &"", "거한", {"hp_mul": 1.7, "size": 1.12}) + at(BANNER, 0, -425) + pair(SLINGER, 110, -385) + pair(SHIELD, 90, -140)
-				+ block(GRUNT, 2, 3, -210, -270, 100, 84) + block(GRUNT, 2, 3, 210, -270, 100, 84) + row(BOMBER, 4, -70, 150) + row(SLIME, 5, 0, 120), {"left": 7, "time": 26.0}),
+			W(STAND, champ(BRUTE, 0, -258, &"", "거한", {"hp_mul": 1.7, "size": 1.12}) + pair(SLINGER, 105, -388) + pair(SHIELD, 100, -150)
+				+ block(GRUNT, 2, 3, -215, -270, 90, 84) + block(GRUNT, 2, 3, 215, -270, 90, 84) + row(BOMBER, 4, -55, 150) + row(SLIME, 5, 10, 120), {"left": 7, "time": 26.0}),
 			W(SIDES, pair(CHARGER, 232, 30) + at(STALKER, -235, 170) + at(GRUNT, 235, 170), {"time": 0.8}),
-			W(TOP, at(MORTAR, 0, -400) + pair(SPLITTER, 130, -330) + row(SLIME, 4, -230, 150)),
+			W(TOP, at(MORTAR, 0, -400) + at(BANNER, 0, -270) + pair(SPLITTER, 130, -330) + row(SLIME, 4, -230, 150)),
 		], {"boss": true}),
 	]

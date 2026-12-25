@@ -701,9 +701,9 @@ func _tick_telegraphs(dt: float) -> void:
 
 ## How many regular enemies may be in a wind-up at once, and the least time between two wind-ups.
 ## The court is one screen and the hero cannot run far from a crowd, so the crowd takes turns: even
-## with 30 bodies on the floor at most 3 attacks are in the air (of which at most one "ranged" and
-## one "charge"), and every one of them is drawn on the ground first. A formation is dangerous
-## because of WHO stands in it, not because everybody swings at once.
+## with 30 bodies on the floor at most 3 attacks (4 in the loop past stage 18) are in the air, of
+## which at most one "ranged" and one "charge", and every one of them is drawn on the ground first.
+## A formation is dangerous because of WHO stands in it, not because everybody swings at once.
 func token_gap() -> float:
 	var g := 1.0 / minf(1.2, 0.30 + 0.03 * (stage - 1))
 	return g * 0.67 if frenzy else g
@@ -712,7 +712,9 @@ func token_gap() -> float:
 func token_limit() -> int:
 	if stage <= 3:
 		return 1
-	return 2 if stage <= 12 else 3
+	if stage <= 12:
+		return 2
+	return 3 if stage <= 18 else 4       # past the designed stages the loop turns the screw
 
 
 func request_token(e: Enemy, ranged: bool, charge: bool) -> bool:
@@ -802,7 +804,7 @@ func _tick_orbs(dt: float) -> void:
 			if d < 22.0 and not player.dead:
 				player.heal(maxf(6.0, player.max_hp * 0.06))
 				Sfx.play(&"orb_pickup")
-				fx.ring(player.position, 8.0, 34.0, 0.25, Pal.HEAL, 4.0)
+				fx.ring(player.position, 8.0, 34.0, 0.25, Pal.DARK, 4.0)
 				orbs.remove_at(i)
 		elif float(o.t) > 10.0:
 			orbs.remove_at(i)
