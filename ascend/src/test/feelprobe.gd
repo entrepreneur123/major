@@ -48,6 +48,7 @@ var _peak_dc: int = 0               # most draw calls in one frame of the window
 var _fz_n: int = 0                 # frozen frames with the stick pushed (and the hero free to move)
 var _fz_sum: float = 0.0           # how far the hero moved on them
 var _fz_stuck: int = 0             # ... and how many of them he did not move at all
+var _fz_root: int = 0              # ... and on how many of THOSE the running attack itself allows no movement (act.move = 0)
 var _nm_n: int = 0                 # the same for ordinary frames
 var _nm_sum: float = 0.0
 var _ac_n: int = 0                 # ... and for ordinary frames in the middle of an attack (the fair comparison:
@@ -392,6 +393,8 @@ func _watch_track() -> void:
 			_fz_sum += step
 			if step < 0.05:
 				_fz_stuck += 1
+				if pl.acting() and float(pl.act.get("move", 0.2)) <= 0.001:
+					_fz_root += 1
 		elif pl.acting():
 			_ac_n += 1
 			_ac_sum += step
@@ -407,11 +410,11 @@ func _watch_track() -> void:
 	if G.rt >= _stats_until:
 		_tot_frames += _frames
 		_tot_frozen += _frozen
-		print("FEELWATCH t=%.1f frames=%d frozen=%d (%.1f%%, total %.1f%%) longest_freeze=%d frames | frame_ms avg=%.2f max=%.2f | kick_max=%.1fpx | peak parts=%d shapes=%d texts=%d | enemies=%d | hero px/frame with stick: running %.2f, mid-attack %.2f, frozen %.2f (%d frames, %d stuck)" % [
+		print("FEELWATCH t=%.1f frames=%d frozen=%d (%.1f%%, total %.1f%%) longest_freeze=%d frames | frame_ms avg=%.2f max=%.2f | kick_max=%.1fpx | peak parts=%d shapes=%d texts=%d | enemies=%d | hero px/frame with stick: running %.2f, mid-attack %.2f, frozen %.2f (%d frames, %d stuck, %d of them rooted by the attack itself)" % [
 			G.rt, _frames, _frozen, 100.0 * float(_frozen) / maxf(float(_frames), 1.0),
 			100.0 * float(_tot_frozen) / maxf(float(_tot_frames), 1.0), _run_max,
 			_sum_ms / maxf(float(_frames), 1.0), _max_ms, _kick_max, _peak_parts, _peak_shapes, _peak_texts, w.enemies.size(),
-			_nm_sum / maxf(float(_nm_n), 1.0), _ac_sum / maxf(float(_ac_n), 1.0), _fz_sum / maxf(float(_fz_n), 1.0), _fz_n, _fz_stuck])
+			_nm_sum / maxf(float(_nm_n), 1.0), _ac_sum / maxf(float(_ac_n), 1.0), _fz_sum / maxf(float(_fz_n), 1.0), _fz_n, _fz_stuck, _fz_root])
 		_stats_until = G.rt + _watch
 		_frames = 0
 		_frozen = 0
