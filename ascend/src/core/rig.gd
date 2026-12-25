@@ -636,16 +636,16 @@ static func idle(out: PackedFloat32Array, base: PackedFloat32Array, time: float,
 	var late := sin(time * 2.5 - 0.9)            # arms follow the chest
 	var sway := sin(time * 0.83 + 0.4)           # weight shift
 	var drift := sin(time * 0.47 + 1.7)
-	out[TORSO] += (br * 0.9 + sway * 1.3) * amp
-	out[SPINE] += (2.0 + br * 2.4) * amp
-	out[HEAD] += (-br * 1.2 - sway * 0.9 + drift * 1.4) * amp
-	out[ARM_F] += (late * 2.4 + sway * 1.2) * amp
-	out[ARM_B] -= (late * 2.4 - sway * 1.2) * amp
-	out[ELBOW_F] += (late * 2.2 + 1.0) * amp
-	out[ELBOW_B] += (late * 1.8 + 1.0) * amp
-	out[TWIST] += sway * 0.7 * amp
-	out[SQUASH] += br * 0.011 * amp
-	plant(out, base, sway * 1.5 * amp, 0.0)
+	out[TORSO] += (br * 1.0 + sway * 1.5) * amp
+	out[SPINE] += (2.0 + br * 3.0) * amp
+	out[HEAD] += (-br * 1.4 - sway * 1.1 + drift * 2.0) * amp
+	out[ARM_F] += (late * 3.4 + sway * 1.6) * amp
+	out[ARM_B] -= (late * 3.4 - sway * 1.6) * amp
+	out[ELBOW_F] += (late * 3.0 + 1.0) * amp
+	out[ELBOW_B] += (late * 2.6 + 1.0) * amp
+	out[TWIST] += sway * 0.9 * amp
+	out[SQUASH] += br * 0.015 * amp
+	plant(out, base, sway * 2.2 * amp, 0.0)
 
 
 ## Run style: build once with run_style({...}) and reuse.
