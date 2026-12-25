@@ -105,6 +105,7 @@ class Txt:
 	var crit: bool
 	var born: int
 	var tilt: float
+	var at: Vector2            # where the hit that made it landed (numbers on one spot add up)
 
 
 class Ghost:
@@ -131,6 +132,13 @@ class Layer extends Node2D:
 	var kind: int = L_TOP
 	func _draw() -> void:
 		fx._draw_layer(self, kind)
+
+
+## Two frames of one dot under the floor, drawn with the flat-tone material: the first hit of a run
+## must not be the frame that compiles its shader.
+class Warm extends Node2D:
+	func _draw() -> void:
+		Ink.disc(self, Vector2.ZERO, 2.0, Pal.LIGHT)
 
 
 class Screen extends Control:
@@ -201,6 +209,8 @@ var _lines_frame: int = -1         # speed-line sets / impact rings born this fr
 var _lines_count: int = 0          # a crowd draws them for its first victims only)
 var _ring_frame: int = -1
 var _dust_rt: float = -9.0
+var _warm: Node2D = null
+var _warm_n: int = 0
 var _ghost_last: Actor = null
 var _ghost_pos: Vector2 = Vector2.ZERO
 var _ghost_rt: float = -9.0
@@ -223,6 +233,12 @@ func _ready() -> void:
 	_screen.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_screen.material = Ink.mat()
 	_screen_layer.add_child(_screen)
+	_warm = Warm.new()
+	_warm.z_index = -6
+	_warm.material = Actor.flat_mat(Pal.LIGHT)
+	add_child(_warm)
+	Actor.flat_mat(Pal.DARK)
+	Actor.flat_mat(Pal.HURT)
 
 
 ## Layer order (z): ground -5 (World's ground drawing, ground markers) < back -2 (impact-frame
@@ -689,7 +705,7 @@ func number(pos: Vector2, amount: float, crit: bool = false, col: Color = Pal.DA
 	# 1) add up with a young number on the same spot
 	for i in range(_texts.size() - 1, -1, -1):
 		var o := _texts[i]
-		if o.num and o.crit == crit and o.col == (Pal.CRIT if crit else col) and o.t < 0.11 and o.born != G.frame and o.pos.distance_squared_to(pos) < 900.0:
+		if o.num and o.crit == crit and o.col == (Pal.CRIT if crit else col) and o.t < 0.11 and o.at.distance_squared_to(pos) < 900.0:
 			o.amount += amt
 			o.txt = str(int(round(o.amount)))
 			o.size = maxi(o.size, _num_size(o.amount, crit, size))
@@ -719,7 +735,8 @@ func number(pos: Vector2, amount: float, crit: bool = false, col: Color = Pal.DA
 	t.size = _num_size(amt, crit, size)
 	t.life = 0.62 if crit else 0.46
 	var jx := G.rng_fx.randf_range(-10.0, 10.0)
-	t.pos = pos + Vector2(jx, 0.0)
+	t.at = pos
+	t.pos = pos + Vector2(jx, -16.0 if crit else 0.0)
 	t.vel = Vector2(jx * 2.2, -150.0 if crit else -120.0)
 	t.tilt = (-0.1 if jx < 0.0 else 0.1) if crit else 0.0
 
@@ -741,6 +758,7 @@ func text(pos: Vector2, txt: String, col: Color = Pal.DARK, size: int = 22, life
 	t.size = size
 	t.life = clampf(life, 0.3, 0.9)
 	t.pos = pos
+	t.at = pos
 	t.vel = Vector2(0.0, -70.0)
 	t.tilt = 0.0
 
@@ -921,6 +939,11 @@ func dim(_amount: float) -> void:
 # --- update --------------------------------------------------------------------------------------------
 
 func tick(dt: float, rdt: float) -> void:
+	if _warm != null:
+		_warm_n += 1
+		if _warm_n > 3:
+			_warm.queue_free()
+			_warm = null
 	if dt > 0.0:
 		_tick_parts(dt)
 		_age(_shapes, dt, rdt)

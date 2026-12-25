@@ -12,6 +12,9 @@ extends Node
 ##   load        30 enemies die in the same frame (prints frame cost)
 ##   rapid       8 strikes per second for 2 s while the hero runs in a circle (prints how long the
 ##               world was frozen and the hero's shortest step: a hitch would show as a step near 0)
+##   --tool=feelprobe --probe-watch[=sec]   no scenes: watch a REAL fight (use with --bot --job=.. --stage=..)
+##               and print every `sec` seconds (default 4) how much of the time the world stood
+##               frozen, the longest freeze, the hardest camera kick and the peak effect counts.
 ## Record with:  --gfx -- --fixed --noui --tool=feelprobe --probe=heavy --rec=DIR --rec-at=0.95 --rec-len=0.8
 ## --probe-bare keeps the game's own court instead of the plain one drawn here.
 
@@ -32,6 +35,22 @@ var _prev_pos: Vector2 = Vector2.ZERO
 var _min_step: float = 9999.0
 var _circle: bool = false          # the hero runs in a circle (constant speed: any hitch shows as a short step)
 var _last_usec: int = 0
+var _watch: float = 0.0            # > 0: watch mode, the length of one report window
+var _run: int = 0                  # frozen frames in a row right now
+var _run_max: int = 0
+var _kick_max: float = 0.0
+var _peak_parts: int = 0
+var _peak_shapes: int = 0
+var _peak_texts: int = 0
+var _tot_frames: int = 0
+var _tot_frozen: int = 0
+var _fz_n: int = 0                 # frozen frames with the stick pushed (and the hero free to move)
+var _fz_sum: float = 0.0           # how far the hero moved on them
+var _fz_stuck: int = 0             # ... and how many of them he did not move at all
+var _nm_n: int = 0                 # the same for ordinary frames
+var _nm_sum: float = 0.0
+var _ac_n: int = 0                 # ... and for ordinary frames in the middle of an attack (the fair comparison:
+var _ac_sum: float = 0.0           #     a freeze only ever happens mid-attack)
 
 
 class Court extends Node2D:
@@ -50,6 +69,12 @@ func _ready() -> void:
 func _setup() -> void:
 	_ready_done = true
 	var w := G.world
+	if G.args.has("probe-watch"):
+		_watch = maxf(float(String(G.args.get("probe-watch", "4")).to_float()), 0.0)
+		if _watch <= 0.0:
+			_watch = 4.0
+		_last_usec = Time.get_ticks_usec()
+		return
 	G.dir.to_title()
 	w.player.input_locked = true
 	w.player.position = Vector2(-70.0, 60.0)
@@ -71,6 +96,9 @@ func _process(_delta: float) -> void:
 		return
 	if not _ready_done:
 		_setup()
+	if _watch > 0.0:
+		_watch_track()
+		return
 	while _i < _events.size() and G.rt >= float(_events[_i][0]):
 		var fn: Callable = _events[_i][1]
 		_i += 1
@@ -328,3 +356,63 @@ func _report() -> void:
 		_sum_ms / maxf(float(_frames), 1.0), _max_ms, _moved, _min_step,
 		fx._parts.size(), fx._shapes.size() + fx._under_shapes.size(), fx._texts.size(),
 		int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))])
+
+
+# --- watch mode: a real fight ------------------------------------------------------------------------------
+
+func _watch_track() -> void:
+	var w := G.world
+	if w.player == null:
+		return
+	var fx := w.fx
+	var now := Time.get_ticks_usec()
+	var ms := float(now - _last_usec) / 1000.0
+	_last_usec = now
+	_frames += 1
+	_sum_ms += ms
+	_max_ms = maxf(_max_ms, ms)
+	if w.frozen:
+		_frozen += 1
+		_run += 1
+		_run_max = maxi(_run_max, _run)
+	else:
+		_run = 0
+	var pl := w.player
+	var step := pl.position.distance_to(_prev_pos)
+	_prev_pos = pl.position
+	if Pad.stick.length() > 0.5 and not pl.dead and pl.stun_t <= 0.0 and not pl.input_locked and step < 40.0:
+		if w.frozen:
+			_fz_n += 1
+			_fz_sum += step
+			if step < 0.05:
+				_fz_stuck += 1
+		elif pl.acting():
+			_ac_n += 1
+			_ac_sum += step
+		else:
+			_nm_n += 1
+			_nm_sum += step
+	_kick_max = maxf(_kick_max, fx.shake_offset.length())
+	_peak_parts = maxi(_peak_parts, fx._parts.size())
+	_peak_shapes = maxi(_peak_shapes, fx._shapes.size() + fx._under_shapes.size())
+	_peak_texts = maxi(_peak_texts, fx._texts.size())
+	if _stats_until < 0.0:
+		_stats_until = G.rt + _watch
+	if G.rt >= _stats_until:
+		_tot_frames += _frames
+		_tot_frozen += _frozen
+		print("FEELWATCH t=%.1f frames=%d frozen=%d (%.1f%%, total %.1f%%) longest_freeze=%d frames | frame_ms avg=%.2f max=%.2f | kick_max=%.1fpx | peak parts=%d shapes=%d texts=%d | enemies=%d | hero px/frame with stick: running %.2f, mid-attack %.2f, frozen %.2f (%d frames, %d stuck)" % [
+			G.rt, _frames, _frozen, 100.0 * float(_frozen) / maxf(float(_frames), 1.0),
+			100.0 * float(_tot_frozen) / maxf(float(_tot_frames), 1.0), _run_max,
+			_sum_ms / maxf(float(_frames), 1.0), _max_ms, _kick_max, _peak_parts, _peak_shapes, _peak_texts, w.enemies.size(),
+			_nm_sum / maxf(float(_nm_n), 1.0), _ac_sum / maxf(float(_ac_n), 1.0), _fz_sum / maxf(float(_fz_n), 1.0), _fz_n, _fz_stuck])
+		_stats_until = G.rt + _watch
+		_frames = 0
+		_frozen = 0
+		_sum_ms = 0.0
+		_max_ms = 0.0
+		_run_max = 0
+		_kick_max = 0.0
+		_peak_parts = 0
+		_peak_shapes = 0
+		_peak_texts = 0

@@ -93,14 +93,15 @@ func _ready() -> void:
 ## The freeze budget: every hit-stop is paid from a pool that holds STOP_BUDGET seconds and refills
 ## at STOP_REFILL seconds per second, and one request may take at most STOP_SHARE of what is left.
 ## So a long chain of hits gets shorter and shorter stops instead of locking the game, and in the
-## long run the world is frozen less than a fifth of the time, however fast the hero attacks.
+## long run the world stands frozen for about an eighth of the time, however fast the hero attacks
+## (measure it in a real fight with --tool=feelprobe --probe-watch).
 const STOP_BUDGET := 0.24
-const STOP_REFILL := 0.17
+const STOP_REFILL := 0.13
 const STOP_SHARE := 0.62
 const STOP_MIN := 0.009            # a stop shorter than half a frame is not worth a hitch
 const STOP_FX := 0.12              # effects creep at this rate through a freeze (the impact is HELD)
-const FEET_FULL := 0.034           # the hero's feet stay free for this long into a freeze ...
-const FEET_REST := 0.4             # ... and at this fraction of their speed for the rest of it
+const FEET_FULL := 0.05             # the hero keeps his full pace through the first three frozen frames ...
+const FEET_REST := 0.7              # ... and most of it through the rest of a long freeze
 
 var frozen: bool = false           # this frame is a hit-stop frame (the world did not move)
 var _stop_hard: bool = false       # the running freeze is a cinematic one (boss kill, death): nothing moves
@@ -492,7 +493,7 @@ func explode(c: Vector2, r: float, tmpl: Hit, big: bool = false) -> int:
 	tmpl.explosion = true
 	tmpl.melee = false
 	tmpl.origin = c
-	fx.explosion(c, r, big)
+	fx.explosion(c, r, big, tmpl.accent if tmpl.accent.a > 0.0 else Pal.DARK)
 	return strike_circle(c, r, tmpl)
 
 

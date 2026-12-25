@@ -101,7 +101,7 @@ static func hit(e: Enemy, h: Hit, index: int) -> void:
 	_acc_dir += dir
 	if h.killed:
 		_acc_kills += 1
-	var head := e.position + Vector2(0.0, -e.body_h * e.draw_scale - e.z - 20.0)
+	var head := e.position + Vector2(0.0, -e.body_h * e.draw_scale - e.z - 30.0)   # clear of the HP bar
 	if h.src != &"dot" or h.amount >= 1.0:
 		fx.number(head, h.amount, h.crit, Pal.DARK, int(r.num))
 	if h.blocked:
