@@ -20,6 +20,8 @@ const NINJA := Color("7a5cff")         # job colours: A = main, B = hot accent
 const NINJA_B := Color("35e0ff")
 const PIRATE := Color("ff7a1a")
 const PIRATE_B := Color("ffd23c")
+const CHAIN := Color("2f7bff")         # 사슬꾼
+const CHAIN_B := Color("8fe3ff")
 const AWAKEN := Color("ff2e63")        # awakening accents (on top of the job colours)
 
 const PRISM: Array[Color] = [Color("35e0ff"), Color("ff3df0"), Color("ffe14a")]
