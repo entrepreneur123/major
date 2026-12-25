@@ -287,8 +287,8 @@ static func _levels(p: Player, st: State) -> void:
 	st.lv_big = _rank(s.card_gain(&"big_dmg") * 0.6)
 	st.lv_def = _rank(s.card_gain(&"def") * 1.5)
 	st.lv_move = _rank(s.card_gain(&"move") * 2.0)
-	st.lv_heal = _rank(s.card_gain(&"kill_heal") * 12.0)
-	st.lv_chain = _rank(s.card_gain(&"kill_cdr") * 1.2)
+	st.lv_heal = _rank(s.card_gain(&"kill_heal") * 20.0)
+	st.lv_chain = _rank(s.card_gain(&"kill_cdr") * 0.35)
 
 
 ## True at most once per `gap` world seconds for each cue id.

@@ -18,9 +18,12 @@ class_name Prisms
 ##   - Per-run state lives in the closures made by apply() and in p.vars; the Director clears both
 ##     (and the hooks) on every run start. The static vars below are constant geometry only.
 ##
-## One band: every offensive prism is worth roughly a quarter to two fifths more damage in the fight
-## it is built for, every defensive one roughly a fifth more staying power — none is the answer to
-## everything. A prism is the centre of a build because the STAT cards feed it:
+## One band: taken alone at stage 10, every offensive prism is worth roughly a fifth to two fifths more
+## damage in the fight it is built for (measured with paired bot runs: about one to two 희귀 stat cards),
+## every defensive one roughly a fifth more staying power — none is the answer to everything. The ones
+## that ADD damage (검기, 뇌정, 칼날 궤도, 파열, 섬광 질주) fall behind as the hero's own hits grow, unless
+## the build feeds them; the ones that MULTIPLY (쌍격, 필살, 균열, 처형, 과부하, 광란) keep their share.
+## A prism is the centre of a build because the STAT cards feed it:
 ##   여파 (proc_dmg)   every proc here (검기, 뇌정, 칼날 궤도, 파열, the shockwaves) and 섬광 질주 hit harder;
 ##                     each 여파 card also adds a blade to 칼날 궤도 (2 → 5) and a fork to 뇌정 (3 → 6)
 ##   파동 (area)       wider 검기, shockwaves and 파열; from 범위 ×1.25 / ×1.55 검기 throws 2 / 3 waves
@@ -47,7 +50,7 @@ const SFX_GAP := 0.08               # real seconds between two throttled proc so
 
 # 쌍격
 const TWIN_BAG := 5                 # shuffle bag: TWIN_WINS winning draws in every TWIN_BAG swings that hit
-const TWIN_WINS := 2
+const TWIN_WINS := 3
 const TWIN_DELAY := 0.12
 const TWIN_KNOCK := 4.0             # the repeat pins the target instead of pushing it out of reach
 const TWIN_REACH := 150.0           # a repeat whose target already died jumps to an enemy this close
@@ -56,7 +59,7 @@ const OVERLOAD_CD := -0.30
 const OVERLOAD_DMG := 0.30
 # 검기
 const WAVE_EVERY := 3
-const WAVE_MULT := 1.0
+const WAVE_MULT := 1.3
 const WAVE_SIDE_MULT := 0.5         # the extra waves a wide 범위 adds
 const WAVE_FAN := 0.26              # radians between the waves of a fan
 const WAVE_AREA_2 := 1.25           # 범위 at which a second / third wave appears
@@ -65,21 +68,21 @@ const WAVE_RANGE := 520.0
 const WAVE_SPEED := 900.0
 const WAVE_RADIUS := 30.0           # × area
 # 뇌정
-const BOLT_MULT := 3.0
+const BOLT_MULT := 2.6
 const BOLT_STUN := 0.5              # Enemy.stun() gives bosses 30 % of it
 const BOLT_PER_CAST := 3
 const BOLT_GAP := 0.07
 const FORK_COUNT := 3
 const FORK_MAX := 6                 # + one fork per 여파 card
 const FORK_RANGE := 180.0
-const FORK_MULT := 1.0
+const FORK_MULT := 0.6
 # 필살
 const FIN_HITS := 3
-const FIN_MULT := 2.0
+const FIN_MULT := 2.5
 const FIN_STOP := 0.09
 # 균열
-const RIFT_CRIT := 0.10
-const RIFT_VULN := 0.25
+const RIFT_CRIT := 0.15
+const RIFT_VULN := 0.30
 const RIFT_TIME := 3.0
 # 섬광 질주
 const FLASH_MULT := 2.2
@@ -104,15 +107,16 @@ const STAND_PER_PCT := 0.8
 const STAND_MAX := 50.0
 const STAND_BEAT_BELOW := 0.4
 # 파열
-const BURST_SHARE := 0.4
+const BURST_CRIT := 0.15
+const BURST_SHARE := 0.6
 const BURST_R := 70.0               # × area
 const BURST_PER_FRAME := 3
 # 광란
-const FRENZY_PER := 0.08
+const FRENZY_PER := 0.10
 const FRENZY_MAX := 5
 const FRENZY_TIME := 4.0
 # 충전
-const CHARGE_REFUND := 0.3
+const CHARGE_REFUND := 1.0
 # 결정 방벽
 const BARRIER_WAIT := 7.0
 const BARRIER_FRAC := 0.18
@@ -138,23 +142,23 @@ const RETAL_KNOCK := 40.0
 
 const LIST: Array[Dictionary] = [
 	{"id": &"twin", "name": "쌍격", "group": "공", "glyph": "쌍", "build": "평타", "chip": "평타",
-		"text": "평타 5번 중 2번은 두 번 친다",
-		"detail": "맞힌 평타 5번 중 2번, 맞은 적 모두가 0.12초 뒤 같은 피해를 한 번 더 받는다. 치명타 여부도 같다. 그 적이 이미 쓰러졌으면 가까운 적이 대신 맞는다."},
+		"text": "평타 5번 중 3번은 두 번 친다",
+		"detail": "맞힌 평타 5번 중 3번, 맞은 적 모두가 0.12초 뒤 같은 피해를 한 번 더 받는다. 치명타 여부도 같다. 그 적이 이미 쓰러졌으면 가까운 적이 대신 맞는다."},
 	{"id": &"overload", "name": "과부하", "group": "공", "glyph": "과", "build": "스킬", "chip": "상시",
 		"text": "스킬 쿨타임 -30%\n스킬 피해 +30%",
 		"detail": "스킬과 유산 스킬의 쿨타임 -30%, 피해 +30%. 이 효과로는 쿨타임이 기본의 40%(최소 1.5초) 밑으로 줄지 않는다."},
 	{"id": &"swordwave", "name": "검기", "group": "공", "glyph": "검", "build": "평타", "chip": "평타 3번째",
 		"text": "평타 3번째마다 관통 검기\n범위가 넓으면 검기가 늘어난다",
-		"detail": "평타를 3번 휘두를 때마다(빗나가도) 공격력 100%의 검기가 520 거리까지 모든 적을 꿰뚫는다. 범위 1.25배부터 2갈래, 1.55배부터 3갈래(곁가지는 50%)."},
+		"detail": "평타를 3번 휘두를 때마다(빗나가도) 공격력 130%의 검기가 520 거리까지 모든 적을 꿰뚫는다. 범위 1.25배부터 2갈래, 1.55배부터 3갈래(곁가지는 50%)."},
 	{"id": &"thunder", "name": "뇌정", "group": "공", "glyph": "뇌", "build": "스킬", "chip": "스킬 적중",
 		"text": "스킬에 맞은 적에게 벼락\n주변 적 3명에게 튄다",
-		"detail": "벼락은 공격력 300%에 0.5초 기절(보스 0.15초). 180 거리 안의 적 3명에게 100%로 튄다. 스킬 한 번에 벼락 3번, 적마다 1번. 여파 카드 1장마다 튀는 수 +1(최대 6)."},
+		"detail": "벼락은 공격력 260%에 0.5초 기절(보스 0.15초). 180 거리 안의 적 3명에게 60%로 튄다. 스킬 한 번에 벼락 3번, 적마다 1번. 여파 카드 1장마다 튀는 수 +1(최대 6)."},
 	{"id": &"finisher", "name": "필살", "group": "공", "glyph": "필", "build": "치명", "chip": "평타 4번째",
-		"text": "평타 4번째는 2배 치명타",
-		"detail": "평타를 3번 맞히면 다음 평타가 맞을 때까지 장전된다. 그 평타에 맞은 적은 모두 치명타로 2배 피해를 받는다."},
+		"text": "평타 4번째는 2.5배 치명타",
+		"detail": "평타를 3번 맞히면 다음 평타가 맞을 때까지 장전된다. 그 평타에 맞은 적은 모두 치명타로 2.5배 피해를 받는다."},
 	{"id": &"rift", "name": "균열", "group": "공", "glyph": "균", "build": "치명", "chip": "치명타",
-		"text": "치명타 맞은 적은 받는 피해 +25%\n치명타 확률 +10%",
-		"detail": "치명타 확률 +10%. 어떤 공격이든 치명타에 맞은 적은 3초간 받는 피해 +25%. 다시 맞으면 3초로 갱신."},
+		"text": "치명타 맞은 적은 받는 피해 +30%\n치명타 확률 +15%",
+		"detail": "치명타 확률 +15%. 어떤 공격이든 치명타에 맞은 적은 3초간 받는 피해 +30%. 다시 맞으면 3초로 갱신."},
 	{"id": &"flash", "name": "섬광 질주", "group": "공", "glyph": "섬", "build": "기동", "chip": "대시",
 		"text": "대시로 베고 지나간다\n맞히면 대시 쿨타임 30% 환급",
 		"detail": "대시가 끝나고 0.15초 뒤, 지나온 길의 적을 공격력 220%로 벤다. 하나라도 맞으면 대시 쿨타임의 30%를 돌려받는다. 여파 카드가 이 피해도 올린다."},
@@ -168,14 +172,14 @@ const LIST: Array[Dictionary] = [
 		"text": "잃은 체력만큼 강해진다\n최대 +50%",
 		"detail": "잃은 체력 1%마다 주는 모든 피해 +0.8%. 체력 37% 이하에서 최대 +50%."},
 	{"id": &"burst", "name": "파열", "group": "공", "glyph": "파", "build": "치명", "chip": "치명타",
-		"text": "치명타가 주변으로 터진다\n피해의 40%",
-		"detail": "평타·스킬·대시의 치명타가 맞은 적 주변 70 범위에 그 피해의 40%를 퍼뜨린다. 한 번에 3곳까지. 폭발로 취급한다."},
+		"text": "치명타가 주변으로 터진다\n치명타 확률 +15%",
+		"detail": "치명타 확률 +15%. 평타·스킬·대시의 치명타가 맞은 적 주변 70 범위에 그 피해의 60%를 퍼뜨린다. 한 번에 3곳까지. 폭발로 취급한다."},
 	{"id": &"frenzy", "name": "광란", "group": "공", "glyph": "광", "build": "평타", "chip": "처치",
-		"text": "처치할 때마다 공격 속도 +8%\n5번까지 쌓이고 4초 유지",
-		"detail": "적을 처치할 때마다 공격 속도 +8%(최대 5번, +40%). 4초 안에 다시 처치하면 이어진다. 보스는 체력 8%마다 처치 1번으로 친다."},
+		"text": "처치할 때마다 공격 속도 +10%\n5번까지 쌓이고 4초 유지",
+		"detail": "적을 처치할 때마다 공격 속도 +10%(최대 5번, +50%). 4초 안에 다시 처치하면 이어진다. 보스는 체력 8%마다 처치 1번으로 친다."},
 	{"id": &"charge", "name": "충전", "group": "공", "glyph": "충", "build": "스킬", "chip": "평타 적중",
-		"text": "평타가 맞으면 스킬 쿨타임 -0.3초",
-		"detail": "평타 한 번이 맞을 때마다 스킬과 유산 스킬의 쿨타임이 0.3초 줄어든다. 쿨타임이 기본의 40%(최소 1.5초) 밑으로는 줄지 않는다."},
+		"text": "평타가 맞으면 스킬 쿨타임 -1초",
+		"detail": "평타 한 번이 맞을 때마다 스킬과 유산 스킬의 쿨타임이 1초 줄어든다. 쿨타임이 기본의 40%(최소 1.5초) 밑으로는 줄지 않는다."},
 	{"id": &"barrier", "name": "결정 방벽", "group": "방", "glyph": "결", "build": "생존", "chip": "7초 무피격",
 		"text": "7초간 안 맞으면 보호막\n깨질 때 터진다",
 		"detail": "스테이지 시작과 7초 무피격 때 최대 체력 18% 보호막. 깨지면 150 범위에 공격력 200% 피해와 0.5초 기절(보스 제외)."},
@@ -310,7 +314,7 @@ static func _alive(enemy_id: int) -> Enemy:
 	return e
 
 
-# --- 쌍격: 2 of every 5 basic swings that hit land a second time ------------------------------------------
+# --- 쌍격: 3 of every 5 basic swings that hit land a second time ------------------------------------------
 
 class TwinState:
 	var left: int = 0            # draws left in the shuffle bag
@@ -904,6 +908,8 @@ class FrameCount:
 
 
 static func _burst(p: Player) -> void:
+	# its own crit chance, so the prism is worth taking before any 예리 card
+	p.stats.add(&"prism_burst", &"crit", BURST_CRIT, "card")
 	var st := FrameCount.new()
 	var on_crit := func(h: Hit, e: Enemy) -> void:
 		# direct crits only: a burst never bursts again, and repeats (쌍격, 잔영) do not add more
@@ -1518,7 +1524,7 @@ static func _draw_frenzy(ci: CanvasItem, n: int, left: float) -> void:
 
 # --- 충전 ---
 
-## A basic hit wound the skills back by 0.3 s.
+## A basic hit wound the skills back by a second.
 static func _fx_charge_tick(p: Player) -> void:
 	if _fx_budget(2):
 		G.fx.sparks(p.hand_world(true), Vector2.UP, 2, _c(G.frame), 240.0, 0.9, 0.16, 2.5)

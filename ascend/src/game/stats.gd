@@ -33,7 +33,7 @@ const DEFAULT_BASE := {
 ## buckets stop at ×6 so that a deep run cannot turn one of them into the whole game (atk has no cap).
 const CAPS := {
 	&"aspd": 2.2, &"move": 400.0, &"def": 0.60, &"crit": 0.75, &"crit_dmg": 3.0, &"haste": 1.0,
-	&"lifesteal": 0.12, &"area": 1.8, &"regen": 0.02, &"dash_cdr": 0.5, &"kill_heal": 0.06, &"kill_cdr": 0.8,
+	&"lifesteal": 0.12, &"area": 1.8, &"regen": 0.02, &"dash_cdr": 0.5, &"kill_heal": 0.05, &"kill_cdr": 3.0,
 	&"skill_dmg": 6.0, &"proc_dmg": 6.0, &"big_dmg": 6.0,
 }
 const LABEL := {
@@ -197,5 +197,5 @@ static func fmt(stat: StringName, v: float) -> String:
 		&"kill_heal":
 			return "%.1f%%" % (v * 100.0)
 		&"kill_cdr":
-			return "%.2f초" % v
+			return "%.1f초" % v
 	return "%d%%" % int(round(v * 100.0))

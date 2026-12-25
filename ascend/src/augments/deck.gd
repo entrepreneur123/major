@@ -9,10 +9,10 @@ extends RefCounted
 ##   "glyph": String        one heavy Hangul syllable (the icon)
 ##   "head": String         small heading chip ("닌자", "해적 유산 · 특성", "희귀", "프리즘")
 ##   "tier": int            0 일반 | 1 희귀 | 2 영웅 (stat cards; 0 otherwise)
-##   "value": String        big value text ("+26%"), "" when the card has none
+##   "value": String        big value text ("+22%"), "" when the card has none
 ##   "lines": Array[String] body copy, ≤ 2 short lines. lines[0] is the card's SINGLE BEST LINE: a
-##                          complete phrase that stands alone ("공격력 +26%"). A UI that shows one line shows this.
-##   "delta": String        "공격력 8.5 → 10.7" (stat cards), "" otherwise
+##                          complete phrase that stands alone ("공격력 +22%"). A UI that shows one line shows this.
+##   "delta": String        "공격력 8.5 → 10.4" (stat cards), "" otherwise
 ##   "detail": String       longer text for the detail strip
 ##   "group": String        "공" | "방" | "유" | ""
 ##   "count": int           how many times this stat card is already owned
@@ -42,7 +42,7 @@ const ROMAN: Array[String] = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VII
 ## and the first line is the card's single best line.
 const STAT_CARDS: Array[Dictionary] = [
 	{"id": &"atk", "name": "강격", "group": "공", "build": "", "weight": 10.0, "glyph": "강",
-		"mods": [[&"atk", 0.18, 0.26, 0.38]], "lines": ["공격력 +{0}%"]},
+		"mods": [[&"atk", 0.15, 0.22, 0.32]], "lines": ["공격력 +{0}%"]},
 	{"id": &"aspd", "name": "신속", "group": "공", "build": "평타", "weight": 10.0, "glyph": "신",
 		"mods": [[&"aspd", 0.20, 0.30, 0.42]], "lines": ["공격 속도 +{0}%"]},
 	{"id": &"crit", "name": "예리", "group": "공", "build": "치명", "weight": 10.0, "glyph": "예",
@@ -60,11 +60,11 @@ const STAT_CARDS: Array[Dictionary] = [
 	{"id": &"def", "name": "철갑", "group": "방", "build": "생존", "weight": 10.0, "glyph": "철",
 		"mods": [[&"def", 0.15, 0.22, 0.32]], "lines": ["받는 피해 -{0}%"]},
 	{"id": &"ls", "name": "흡혈", "group": "방", "build": "생존", "weight": 10.0, "glyph": "흡",
-		"mods": [[&"kill_heal", 0.012, 0.018, 0.026]], "lines": ["처치할 때마다 체력 {0}% 회복"]},
+		"mods": [[&"kill_heal", 0.010, 0.015, 0.022]], "lines": ["처치할 때마다 체력 {0}% 회복"]},
 	{"id": &"move", "name": "질풍", "group": "유", "build": "기동", "weight": 7.0, "glyph": "풍",
 		"mods": [[&"move", 0.12, 0.17, 0.24], [&"dash_cdr", 0.12, 0.17, 0.24]], "lines": ["이동 속도 +{0}%", "대시 쿨타임 -{1}%"]},
 	{"id": &"chain", "name": "연쇄", "group": "유", "build": "스킬", "weight": 8.0, "glyph": "연",
-		"mods": [[&"kill_cdr", 0.15, 0.22, 0.32]], "lines": ["처치할 때마다 스킬 쿨타임 -{0}초"]},
+		"mods": [[&"kill_cdr", 0.6, 0.9, 1.3]], "lines": ["처치할 때마다 스킬 쿨타임 -{0}초"]},
 ]
 
 ## Tiers dealt in a stat round, by stat round index (stage 7, 16, 19, 22, 25+): how many [일반, 희귀, 영웅].
