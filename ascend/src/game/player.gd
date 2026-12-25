@@ -687,7 +687,7 @@ func _choose_aim(a: Dictionary) -> void:
 			face_dir(aim)
 			return
 	var stick := Pad.stick
-	var pushed := Pad.recent_dir()
+	var pushed := _pushed_dir(a.get("kind", &""))
 	if stick.length() > 0.5:
 		aim = stick.normalized()
 	elif pushed != Vector2.ZERO:
@@ -722,6 +722,17 @@ func melee(h: Hit, reach: float, half_deg: float, forward: float = 0.0) -> int:
 	return world.strike_sector(position + aim * forward, reach * area(), aim, deg_to_rad(half_deg), h)
 
 
+## Where the thumb was pushing when it left the stick for the button that started this action:
+## captured at the press (a buffered tap keeps its direction however late it comes out), else the
+## last push if it is still fresh. ZERO: nowhere.
+func _pushed_dir(kind: StringName) -> Vector2:
+	if kind == &"dash" or kind == &"skill" or kind == &"sub":
+		var at_press := Pad.press_dir(kind)
+		if at_press != Vector2.ZERO:
+			return at_press
+	return Pad.recent_dir()
+
+
 func _dash_action() -> Dictionary:
 	return {
 		"id": &"dash", "kind": &"dash", "dur": DASH_TIME, "move": 0.0, "aim": "keep", "cancel": 0.75, "aim_pose": 0.0,
@@ -734,7 +745,7 @@ func _dash_start(_p: Player) -> void:
 	# One thumb: the tap that dashes is the thumb LEAVING the stick. So: the stick if it is held,
 	# else where it was pushed a moment ago, else the way out of trouble.
 	var stick := Pad.stick
-	_dash_dir = stick.normalized() if stick.length() > 0.3 else Pad.recent_dir()
+	_dash_dir = stick.normalized() if stick.length() > 0.3 else _pushed_dir(&"dash")
 	if _dash_dir == Vector2.ZERO:
 		_dash_dir = _escape_dir()
 	_dash_from = position

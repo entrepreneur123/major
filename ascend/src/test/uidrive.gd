@@ -1,6 +1,7 @@
 extends Node
 ## Test tool: scripted fingers, so the touch controls and UI flows can be recorded and checked without
-## a person. Loaded by main.gd when --tap or --drag is given (or with --tool=uidrive).
+## a person. Loaded by main.gd when --tap or --drag is given (or with --tool=uidrive, e.g. for --key
+## or --probe alone).
 ##
 ##   --tap=T:X,Y[:HOLD[:ID]];...
 ##         finger ID (default 0) goes down at real time T (s) on X,Y and lifts HOLD s later (default 0.08)
@@ -10,6 +11,8 @@ extends Node
 ##         A waypoint is X,Y — or X,Y@S to stop S seconds there before moving on.
 ##         A drag may start on a button, cross one, or run while another finger taps: ids are independent.
 ##   --touch-rate=N    drag events per second (default 60, one per frame)
+##   --key=T:NAME[:HOLD];...   keyboard: key NAME ("D", "Left", "K", "Shift", "Space"...) goes down at T
+##         and up HOLD s later (default 0.08) — to check that the keyboard still plays the game
 ##   --tap-log         print one line per event: TAP t=.. f=.. down|move|up id=.. logical=(..) window=(..)
 ##   --blur=T;T...     the app loses focus at T (a phone call, the home button)
 ##   --overlay=T0-T1;...   a blank overlay screen is open from T0 to T1 (touches must not leak through it)
@@ -26,7 +29,7 @@ extends Node
 
 const NOTIFY_FOCUS_OUT := 2017          # MainLoop / Node NOTIFICATION_APPLICATION_FOCUS_OUT
 
-var _ev: Array[Dictionary] = []         # {"t", "kind": down|move|up|blur|open|close, "id", "pos"}
+var _ev: Array[Dictionary] = []         # {"t", "kind": down|move|up|blur|open|close|keydown|keyup, "id", "pos"}
 var _i: int = 0
 var _log: bool = false
 var _probe_a: float = -1.0
@@ -52,6 +55,17 @@ func _ready() -> void:
 		if f.size() < 3:
 			continue
 		_add_drag(float(f[0]), f[1], maxf(0.02, float(f[2])), int(f[3]) if f.size() > 3 else 1, float(f[4]) if f.size() > 4 else 0.0, rate)
+	for part: String in String(G.args.get("key", "")).split(";", false):
+		var f := part.split(":")
+		if f.size() < 2:
+			continue
+		var code := OS.find_keycode_from_string(f[1])
+		if code == KEY_NONE:
+			push_warning("--key: unknown key '%s'" % f[1])
+			continue
+		var hold := float(f[2]) if f.size() > 2 else 0.08
+		_ev.append({"t": float(f[0]), "kind": "keydown", "id": int(code), "pos": Vector2.ZERO})
+		_ev.append({"t": float(f[0]) + maxf(hold, 0.0), "kind": "keyup", "id": int(code), "pos": Vector2.ZERO})
 	for s: String in String(G.args.get("blur", "")).split(";", false):
 		_ev.append({"t": float(s), "kind": "blur", "id": -1, "pos": Vector2.ZERO})
 	for s: String in String(G.args.get("overlay", "")).split(";", false):
@@ -162,6 +176,15 @@ func _process(_delta: float) -> void:
 					G.ui.call("close_screen")
 				if _log:
 					print("TAP t=%.3f f=%d overlay-close" % [G.rt, G.frame])
+				continue
+			"keydown", "keyup":
+				var kev := InputEventKey.new()
+				kev.keycode = int(e.id) as Key
+				kev.physical_keycode = int(e.id) as Key
+				kev.pressed = kind == "keydown"
+				Input.parse_input_event(kev)
+				if _log:
+					print("TAP t=%.3f f=%d %s %s" % [G.rt, G.frame, kind, OS.get_keycode_string(int(e.id) as Key)])
 				continue
 		var wp := _to_window(e.pos)
 		if kind == "move":

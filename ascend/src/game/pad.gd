@@ -9,6 +9,9 @@ extends Node
 ##   Pad.stick                 movement vector, length 0..1 (assigning it also feeds `recent_dir`)
 ##   Pad.steering()            is the thumb really pushing the stick right now?
 ##   Pad.recent_dir(sec)       unit vector of the last push made within `sec` seconds, else ZERO
+##   Pad.press_dir(name)       where the stick was pushed (or had just been pushed) when `name` was last
+##                             pressed, else ZERO — the direction a buffered tap was MEANT for, however
+##                             much later the action comes out
 ##   Pad.press(name) / release(name)     buttons: &"skill", &"sub", &"dash", &"pause" (+ &"attack", dev only)
 ##   Pad.down(name)            is the button held?
 ##   Pad.take(name, buf, hold) consume a press made within the last `buf` seconds — or, with `hold` > 0,
@@ -16,13 +19,17 @@ extends Node
 ##   Pad.peek(name, buf, hold) same without consuming
 ##   Pad.reset()               let go of everything (overlays, focus loss, rotation). `epoch` counts resets:
 ##                             the touch pad drops its fingers whenever it changes.
-## Buffered presses and the direction memory do not age while the world is frozen by hitstop, so a tap
-## that lands during an impact freeze is never lost. A DASH press also cuts the freeze short.
+## Buffered presses age with the WORLD, not the wall clock: hitstop and slow motion do not use them
+## up (by at most BUFFER_STRETCH seconds per press), so a tap that lands during an impact freeze or a
+## slow-motion beat is never lost. A DASH press also cuts the freeze short. The direction memory is
+## real time (it models the thumb's trip from the stick to a button) and is captured at the press.
 
 const STEER := 0.25                 # stick length from which the thumb counts as steering
 const MEMO_MIN := 0.35              # stick length from which a push is remembered as a direction
 const FREEZE_KEEP := 0.034          # a dash press leaves at most this much of a running hitstop (2 frames)
 const FREEZE_MAX := 0.32            # longer freezes are cinematic: a dash press does not touch them
+const BUFFER_STRETCH := 0.6         # most real time a freeze / slow motion can keep one press alive
+const PRESS_DIR_LIFE := 1.5         # a press's direction is only good for the action that press starts
 
 var stick: Vector2 = Vector2.ZERO:
 	set(v):
@@ -38,10 +45,14 @@ var epoch: int = 0
 
 var _down: Dictionary = {}
 var _pressed_at: Dictionary = {}
+var _stretched: Dictionary = {}     # name -> real seconds its press was already kept alive
+var _press_dir: Dictionary = {}     # name -> direction memory captured at the press
+var _press_rt: Dictionary = {}      # name -> real time of that press (take() does not clear it)
 var _keys_prev: Dictionary = {}
 var _move_dir: Vector2 = Vector2.ZERO
 var _move_at: float = -99.0
 var _last_rt: float = 0.0
+var _last_t: float = 0.0
 
 const KEYS := {
 	&"attack": [KEY_J, KEY_SPACE, KEY_Z],
@@ -60,6 +71,9 @@ func _ready() -> void:
 func press(name: StringName) -> void:
 	_down[name] = true
 	_pressed_at[name] = G.rt
+	_stretched[name] = 0.0
+	_press_dir[name] = stick.normalized() if steering() else recent_dir()
+	_press_rt[name] = G.rt
 	if name == &"dash":
 		_cut_freeze()
 
@@ -109,17 +123,27 @@ func steering() -> bool:
 	return stick.length_squared() > STEER * STEER
 
 
-## The direction the stick was last pushed, if that was within `window` seconds (real time, not
-## counting hitstop). ZERO when the thumb has been off the stick for longer.
+## The direction the stick was last pushed, if that was within `window` seconds (real time).
+## ZERO when the thumb has been off the stick for longer.
 func recent_dir(window: float = Cfg.DASH_DIR_MEMORY) -> Vector2:
 	if G.rt - _move_at <= window:
 		return _move_dir
 	return Vector2.ZERO
 
 
+## Where the thumb was pushing when it pressed `name` (see the header). ZERO: nowhere.
+func press_dir(name: StringName) -> Vector2:
+	if G.rt - float(_press_rt.get(name, -99.0)) > PRESS_DIR_LIFE:
+		return Vector2.ZERO
+	return _press_dir.get(name, Vector2.ZERO)
+
+
 func reset() -> void:
 	_down.clear()
 	_pressed_at.clear()
+	_stretched.clear()
+	_press_dir.clear()
+	_press_rt.clear()
 	_keys_prev.clear()
 	touch_stick = Vector2.ZERO
 	touch_active = false
@@ -131,15 +155,21 @@ func reset() -> void:
 
 
 func _process(_delta: float) -> void:
-	# Hitstop freezes the world, not the player's thumb: what was pressed just before or during the
-	# freeze must still be fresh when the world moves again.
+	# Hitstop and slow motion hold the world back, not the player's thumb: what was pressed just
+	# before or during them must still be fresh when the world moves again. (Not while paused or
+	# while a closing screen ramps the clock back up: the UI lets go of everything there anyway.)
 	var now := G.rt
 	var gap := now - _last_rt
+	var lost := gap - (G.t - _last_t)
 	_last_rt = now
-	if gap > 0.0 and G.world != null and G.world.hitstop > 0.0:
-		_move_at += gap
+	_last_t = G.t
+	var w := G.world
+	if lost > 0.0005 and gap > 0.0 and w != null and not w.paused and w.time_scale >= 1.0:
 		for k: StringName in _pressed_at:
-			_pressed_at[k] = float(_pressed_at[k]) + gap
+			var add := minf(lost, BUFFER_STRETCH - float(_stretched.get(k, 0.0)))
+			if add > 0.0:
+				_pressed_at[k] = float(_pressed_at[k]) + add
+				_stretched[k] = float(_stretched.get(k, 0.0)) + add
 	if G.bot:
 		stick = bot_stick.limit_length(1.0)
 		return
