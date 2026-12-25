@@ -479,10 +479,20 @@ func _tick_pose(dt: float) -> void:
 	elif acting():
 		Rig.copy(pose, _target)
 	else:
-		Rig.blend(pose, pose, _target, 1.0 - exp(-dt * 24.0))
+		var k_in := 1.0 - exp(-dt * 24.0)
+		if legs_run:
+			# The run cycle is already a smooth curve and its planted foot travels back at exactly
+			# the ground's speed. Easing toward it made the pose LAG the cycle: the planted foot
+			# crept forward (20 px a step at full speed) and the stride shrank as the cadence rose.
+			# At full stride the cycle is shown as authored; the ease only covers getting there.
+			var g := _gait(sp)
+			k_in = lerpf(k_in, 1.0, g * g)
+		Rig.blend(pose, pose, _target, k_in)
 
 	# --- secondary motion on top (head trails, torso rocks, arms / weapons overshoot) ---
 	Rig.follow(_mo, pose, _out, dt)
+	if legs_run and not acting():
+		_out[Rig.ROOT_Y] = pose[Rig.ROOT_Y]       # the cycle's own bounce keeps the planted foot ON the floor
 	if stun_t <= 0.0 and kind != &"dash":
 		# Actor.squash (a pop on a landing, a recoil) bends the POSE, not the canvas: the line keeps
 		# its weight and the head stays a head. Hurt and dash bring their own squash in their clips.
