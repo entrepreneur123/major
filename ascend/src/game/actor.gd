@@ -7,7 +7,7 @@ extends Node2D
 ## ---- Hit reaction every body gets for free (driven by Enemy.apply_hit / Player.take_hit) -------------
 ##   knockback(dir, dist, launch_h)   a SNAP: the body leaves fast and brakes hard (weight)
 ##   hit_squash(dir, amount)          squashed along the hit, then it springs back with one overshoot
-##   hit_reel(dir, amount)            the whole body is tipped back about its feet by the blow, held
+##   hit_reel(dir, amount)            the whole body leans back from its feet with the blow, is held
 ##                                    there through the freeze, and swings back past upright once
 ##   hit_blink(first, second, ...)    the WHOLE body goes one flat tone, then another, then back —
 ##                                    a hard blink, never a fade (see flat_mat). It needs nothing
