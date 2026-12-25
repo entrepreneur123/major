@@ -11,6 +11,8 @@ extends Node
 ##         A waypoint is X,Y — or X,Y@S to stop S seconds there before moving on.
 ##         A drag may start on a button, cross one, or run while another finger taps: ids are independent.
 ##   --touch-rate=N    drag events per second (default 60, one per frame)
+##   --mouse           finger 0 is the MOUSE (left button + motion): the engine turns it into touch 0,
+##                     the way desktop and web builds are played
 ##   --key=T:NAME[:HOLD];...   keyboard: key NAME ("D", "Left", "K", "Shift", "Space"...) goes down at T
 ##         and up HOLD s later (default 0.08) — to check that the keyboard still plays the game
 ##   --tap-log         print one line per event: TAP t=.. f=.. down|move|up id=.. logical=(..) window=(..)
@@ -32,6 +34,7 @@ const NOTIFY_FOCUS_OUT := 2017          # MainLoop / Node NOTIFICATION_APPLICATI
 var _ev: Array[Dictionary] = []         # {"t", "kind": down|move|up|blur|open|close|keydown|keyup, "id", "pos"}
 var _i: int = 0
 var _log: bool = false
+var _mouse: bool = false
 var _probe_a: float = -1.0
 var _probe_b: float = -1.0
 
@@ -39,6 +42,7 @@ var _probe_b: float = -1.0
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_log = G.args.has("tap-log")
+	_mouse = G.args.has("mouse")
 	var rate := maxf(5.0, float(G.args.get("touch-rate", 60.0)))
 	for part: String in String(G.args.get("tap", "")).split(";", false):
 		var f := part.split(":")
@@ -187,7 +191,22 @@ func _process(_delta: float) -> void:
 					print("TAP t=%.3f f=%d %s %s" % [G.rt, G.frame, kind, OS.get_keycode_string(int(e.id) as Key)])
 				continue
 		var wp := _to_window(e.pos)
-		if kind == "move":
+		if _mouse and int(e.id) == 0:
+			if kind == "move":
+				var mm := InputEventMouseMotion.new()
+				mm.position = wp
+				mm.global_position = wp
+				mm.button_mask = MOUSE_BUTTON_MASK_LEFT
+				Input.parse_input_event(mm)
+			else:
+				var mb := InputEventMouseButton.new()
+				mb.button_index = MOUSE_BUTTON_LEFT
+				mb.position = wp
+				mb.global_position = wp
+				mb.pressed = kind == "down"
+				mb.button_mask = MOUSE_BUTTON_MASK_LEFT if mb.pressed else 0
+				Input.parse_input_event(mb)
+		elif kind == "move":
 			var d := InputEventScreenDrag.new()
 			d.index = e.id
 			d.position = wp
