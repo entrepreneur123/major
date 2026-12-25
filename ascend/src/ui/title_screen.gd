@@ -23,13 +23,12 @@ func setup() -> void:
 func layout() -> void:
 	var cv := canvas()
 	var col := UiKit.column(cv.x, maxf(UiKit.MARGIN, ui.inset_side + 12.0))
-	# the court on the canvas (same maths as the world's fixed camera)
+	# the name sits in the top half of the court (the band between the HUD row and the control strip),
+	# where the enemy formation will stand; the bare figure idles in the bottom half
 	var band := cv.y - Cfg.HUD_TOP - Cfg.CTRL_ZONE
-	var mid_y := Cfg.HUD_TOP + band * 0.5
-	var court_h := Cfg.ARENA.size.y * (G.world.fit_zoom() if G.world != null else 1.0)
 	_name_fs = UiKit.fit(NAME, UiKit.T_HUGE, col.y - 48.0, true, UiKit.T_HEAD)
 	_name_w = UiKit.tw(NAME, _name_fs, true)
-	_name_at = Vector2(cv.x * 0.5, mid_y - court_h * 0.25 - _name_fs * 0.5)
+	_name_at = Vector2(cv.x * 0.5, Cfg.HUD_TOP + band * 0.27 - _name_fs * 0.5)
 	_best = ""
 	if Save.best_stage > 0:
 		_best = "최고 기록  스테이지 %d" % Save.best_stage

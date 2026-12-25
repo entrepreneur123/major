@@ -88,6 +88,12 @@ func measure() -> void:
 			inset_side = minf(maxf(l, r), size.x * 0.06)
 			inset_top = minf(maxf(0.0, float(safe.position.y)) * k, size.y * 0.07)
 			inset_bottom = minf(maxf(0.0, float(win.y - safe.end.y)) * k, size.y * 0.05)
+	elif G.args.has("inset"):
+		# dev: --inset=TOP,BOTTOM,SIDE (logical px) fakes a notch / gesture bar to check layouts
+		var v := String(G.args.inset).split(",")
+		inset_top = float(v[0])
+		inset_bottom = float(v[1]) if v.size() > 1 else 0.0
+		inset_side = float(v[2]) if v.size() > 2 else 0.0
 	mx = 20.0 + inset_side
 	my = 14.0 + inset_top
 	bottom = 10.0 + inset_bottom

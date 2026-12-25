@@ -11,10 +11,11 @@ extends UiScreen
 ##     … up to six cards, five without any squeeze at 720 × 1280 …
 ##     [ 새로고침 1 ]  [          선택          ]
 ##
-## Tap a card = select (its text half inverts; a job's figure starts swinging). A second tap on it,
-## or 선택, confirms — there is no way to pick by accident. 새로고침 shows what is left and is dead
-## after its one use per run. Cards pop in staggered (< 0.3 s); the pick lands in ~0.35 s: the chosen
-## card kicks, and dives into the hero as the wash clears, and the Director's own beat takes over.
+## Tap a card = select: it inverts (black fill, white text). A job card keeps its figure on white and
+## the figure starts swinging its combo. A second tap on the card, or 선택, confirms — there is no
+## way to pick by accident. 새로고침 shows what is left and is dead after its one use per run.
+## Cards pop in staggered (< 0.3 s). The pick lands in ~0.35 s: the chosen card kicks, speed lines
+## burst from its edge, and it dives into the hero as the wash clears; the Director's beat takes over.
 ##
 ## What a card dictionary needs (see Deck): "kind" ("job" | "legacy" | "stat" | "prism"), "name",
 ## "head" (the small caption), one line of copy ("line", else a job's "detail", else "lines" joined),
@@ -48,6 +49,7 @@ class Card:
 	var from := Rig.new_pose()
 	var j := Rig.Joints.new()
 	var clips: Array = []                 # [{"clip": Array, "dur": float}] the job's basic combo
+	var combo_read: bool = false
 	var clip_i: int = 0
 	var clip_t: float = 0.0
 	var blend: float = 0.0
@@ -125,19 +127,19 @@ func _take_hand(hand: Array) -> void:
 			c.fig = c.job != null
 		if c.fig:
 			Rig.copy(c.pose, c.job.stance)
-			if kind == "job":
-				_load_combo(c)
 			live = true                  # figures breathe: redraw every frame
 		_cards.append(c)
 
 
-## The job's basic combo as plain clips, for the selected card's figure. Steps that need a live
-## player (pose functions) are skipped.
+## The job's basic combo as plain clips, for the selected job card's figure (read the first time the
+## card is selected). Job.basic() only describes an action, so it is asked of a job nobody has
+## equipped; steps that are posed by a function of the live player are skipped.
 func _load_combo(c: Card) -> void:
-	if G.player == null:
+	c.combo_read = true
+	if G.player == null or String(c.data.get("kind", "")) != "job":
 		return
-	for step in clampi(c.job.combo_len, 0, 6):
-		var act: Dictionary = c.job.basic(G.player, step)
+	for hit_i in clampi(c.job.combo_len, 0, 6):
+		var act: Dictionary = c.job.basic(G.player, hit_i)
 		var clip: Variant = act.get("clip")
 		if clip is Array and not (clip as Array).is_empty():
 			c.clips.append({"clip": clip, "dur": clampf(float(act.get("dur", 0.4)), 0.15, 1.2)})
@@ -257,6 +259,8 @@ func _select(i: int) -> void:
 		return
 	_sel = i
 	var c := _cards[i]
+	if c.fig and not c.combo_read:
+		_load_combo(c)
 	c.sel_t = t
 	c.clip_i = 0
 	c.clip_t = -0.12                      # a beat before the first swing
