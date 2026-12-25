@@ -130,10 +130,11 @@ func card_lines() -> Array[String]:
 
 # ======== LOOK ========
 
-func _fx_punch(p: Player) -> void:
+## A punch has no swing effect of its own: the fist's swell IS the smear, and the blow shows on
+## whatever it lands on. (The old dart was drawn from the chest along the aim: aimed up or down
+## it crossed the hero's own body, and through a hit-stop it hung in the air next to the fist.)
+func _fx_punch(_p: Player) -> void:
 	Sfx.play(&"swing", 0.7)
-	var from := p.chest() + p.aim * 18.0
-	G.fx.thrust(from, from + p.aim * 50.0 * p.area(), 12.0, Pal.DARK, 0.1)
 
 
 func _fx_kick(p: Player) -> void:

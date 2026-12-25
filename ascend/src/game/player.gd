@@ -699,6 +699,12 @@ func _plant_feet(ps: PackedFloat32Array, dt: float, active: bool, hip_shift: boo
 	for i in 2:
 		var f := ff if i == 0 else fb
 		var x := xf if i == 0 else xb
+		if not (on_f if i == 0 else on_b):
+			# The pose holds this foot in the air (a kick, a raised knee): the leg stays exactly
+			# as authored. Only what it still owed when it left the floor fades out over it.
+			if _ft_debt[i].length_squared() >= 1.0:
+				Rig.leg_ik(ps, i == 0, x, f.y, maxf(0.14, ps[Rig.STR_LF + i]))
+			continue
 		var y := f.y - sink
 		if _ft_u[i] >= 0.0:
 			var arc := sin(PI * _ft_u[i])

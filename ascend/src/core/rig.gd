@@ -25,7 +25,7 @@ class_name Rig
 ##      strAF strAB strLF strLB   limb stretch: 0.3 = 30 % longer (a punching arm on its strike frame)
 ##      headSq       head stretch along the neck: +0.2 = 20 % taller and narrower, - = squashed
 ##      squash       whole figure about the feet: + = taller and thinner, - = flattened
-##      smear        1 = this key is a STRIKE: the limb it stretches (strXX > 0) swells toward its
+##      smear        1 = this key is a STRIKE: the limb it stretches (strXX >= 0.26) swells toward its
 ##                   fist / foot while it flies INTO the key and on the frame it arrives, and a
 ##                   held blade always shows its sweep; -1 = forbid the blade sweep; 0 = nothing
 ##    F = front arm / leg (drawn on top, the weapon arm), B = back arm / leg.
@@ -912,11 +912,11 @@ static func solve(ps: PackedFloat32Array, j: Joints, s: float = 1.0, dt: float =
 			# it flies there and on the frame it arrives. One fat frame or two, then the line is
 			# its plain weight again. Nothing else smears: no shapes on recoveries, blends, hits.
 			# (The stretch of the tick before counts too: a fast attack is already settling on
-			# the frame it arrives.)
+			# the frame it arrives. The small stretch leg IK gives a long stride does not count.)
 			var swell := 0.0
 			var st := ps[STR_AF + k]
 			if j.force > 0 and speed > 260.0:
-				swell = smoothstep(260.0, 620.0, speed) * smoothstep(0.04, 0.2, maxf(st, j.qs[k]))
+				swell = smoothstep(260.0, 620.0, speed) * smoothstep(_SWELL_ST, _SWELL_ST + 0.1, maxf(st, j.qs[k]))
 			sw[k] = swell
 			j.qs[k] = st
 	elif not hold:
@@ -1075,6 +1075,7 @@ static func _strip(ci: CanvasItem, pts: PackedVector2Array, nrm: PackedVector2Ar
 
 
 const _SWELL := 0.7         # a striking limb is this much wider at its fist / foot on its smear frame
+const _SWELL_ST := 0.16     # ... and it must be stretched more than this (leg_ik stretches up to 0.14)
 
 ## Ink one body part along its curve: round caps, round filler where the curve turns hard.
 ## cap0 = false leaves the start square (a limb that grows out of the spine needs no cap there);
