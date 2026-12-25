@@ -46,7 +46,10 @@ const KICK_MAX_BIG := 24.0
 
 enum { P_STREAK, P_FRAG }
 enum { S_SLASH, S_RING, S_THRUST, S_LINE, S_BOLT, S_STAR, S_CUT, S_LINES, S_RIBBON, S_CLOUD, S_WAKE, S_CUSTOM }
-enum { M_RAYS, M_SHUT }            # how a two-tone star ends: its points fly off / it snaps shut (the kill pop)
+## How a two-tone star plays: M_RAYS a hit (punched out too big, settles, its points fly off),
+## M_BLOOM a blast (grows from small through its solid beat and keeps growing, then its points fly
+## off), M_SHUT the kill pop (three drawings: too big, full, small — and gone).
+enum { M_RAYS, M_BLOOM, M_SHUT }
 enum { L_GROUND, L_BACK, L_UNDER, L_TOP, L_TEXT }
 
 
@@ -217,6 +220,8 @@ var _lines_frame: int = -1         # speed-line sets / impact rings born this fr
 var _lines_count: int = 0          # a crowd draws them for its first victims only)
 var _ring_frame: int = -1
 var _dust_rt: float = -9.0
+var _pop_rt: float = -9.0          # kill pops close together share their extras (see pop())
+var _pop_n: int = 0
 var _warm: Node2D = null
 var _warm_n: int = 0
 var _ghost_last: Actor = null
@@ -389,7 +394,7 @@ func dust(pos: Vector2, n: int = 4, speed: float = 90.0) -> void:
 		if G.rt - _dust_rt < 0.16:
 			return
 		_dust_rt = G.rt
-	var s := _shape(S_CLOUD, 0.1 if small else 0.13, _shapes, MAX_SHAPES)
+	var s := _shape(S_CLOUD, 0.085 if small else 0.105, _shapes, MAX_SHAPES)
 	s.a = pos + Vector2(0.0, -2.0)
 	s.r = (11.0 if small else 15.0) + minf(speed, 200.0) * 0.05
 	s.n = 2 if small else (3 if n <= 4 else 4)
@@ -474,6 +479,7 @@ func _ring(pos: Vector2, r0: float, r1: float, life: float, col: Color, width: f
 	s.col = col
 	s.w = width
 	s.squash = squash
+	s.b = Vector2.ZERO
 	return s
 
 
@@ -551,7 +557,7 @@ func spark(pos: Vector2, dir: Vector2 = Vector2.ZERO, r: float = 22.0, col: Colo
 		l.r = r * 1.25
 		l.n = 3
 		l.col = col
-		l.w = 3.4
+		l.w = 4.4
 
 
 ## Flat two-tone comic burst UNDER the figures (area skills, shock waves): a spiky body in `col`
@@ -570,6 +576,7 @@ func burst(pos: Vector2, r: float, col: Color = Pal.DARK, col2: Color = Pal.LIGH
 	s.fat = 1.35
 	s.solid = 0.036
 	s.squash = squash
+	s.mode = M_BLOOM
 
 
 ## True when one more set of speed lines may be born this frame (a strike into a crowd draws them
@@ -628,7 +635,7 @@ func impact(pos: Vector2, dir: Vector2, power: float = 1.0, col: Color = Pal.DAR
 	var d := dir.normalized() if dir.length_squared() > 0.0001 else Vector2.ZERO
 	var pw := clampf(power, 0.0, 5.0)
 	if pw < 0.8:
-		spark(pos, d, 24.0 + 10.0 * pw, col, col2)
+		spark(pos, d, 27.0 + 11.0 * pw, col, col2)
 		return
 	var full := _burst_ok()
 	var r := maxf(40.0 + 17.0 * pw, min_r)
@@ -649,23 +656,19 @@ func impact(pos: Vector2, dir: Vector2, power: float = 1.0, col: Color = Pal.DAR
 		return
 	var lines := d != Vector2.ZERO and _lines_ok()
 	if lines:
-		var l := _shape(S_LINES, 0.085 + 0.012 * pw, _shapes, MAX_SHAPES)
+		var l := _shape(S_LINES, 0.07 + 0.008 * pw, _shapes, MAX_SHAPES)
 		l.a = pos
 		l.b = d
 		l.arc = 0.62
 		l.r = r
 		l.n = clampi(3 + int(pw), 3, 6)
 		l.col = col
-		l.w = 3.6 + 0.7 * pw
+		l.w = 4.4 + 0.8 * pw
 	if pw >= 2.0 and _ring_frame != G.frame:
 		_ring_frame = G.frame
-		_ring(pos, r * 0.7, r * (1.45 + 0.07 * pw), 0.12 + 0.01 * pw, col, 4.5 + 0.5 * pw, 1.0).hold = true
-	if pw >= 1.0 and lines:
-		var rr := G.rng_fx
-		var cnt := clampi(int(pw) + 1, 2, 5)
-		for i in cnt:
-			var ang := d.angle() + ((float(i) + 0.5) / float(cnt) * 2.0 - 1.0) * 0.75
-			_part(P_STREAK, pos + Mx.dir(ang) * r * 0.5, Mx.dir(ang) * (520.0 + 120.0 * pw) * (0.8 + 0.4 * rr.randf()), 0.12 + 0.05 * rr.randf(), 4.0, col, 9.0)
+		var rg := _ring(pos, r * 0.75, r * (1.5 + 0.07 * pw), 0.085 + 0.008 * pw, col, 4.5 + 0.5 * pw, 1.0)
+		rg.hold = true
+		rg.b = d
 
 
 ## A blade's cut mark: one sharp needle through `pos` along `dir` with a light core.
@@ -680,16 +683,23 @@ func cut(pos: Vector2, dir: Vector2, length: float = 70.0, col: Color = Pal.DARK
 	_note_impact(pos)
 
 
-## The kill POP at `pos` for a body of radius `r`: a chunky white "pow" with a bold outline, a size
-## too big for one frame, that SNAPS SHUT on its middle while short lines are thrown out all round
-## and a few splinters of the body fly off and fall — the hit's star flies apart, the pop closes,
-## so the two never read as the same drawing twice. All of it is gone in a sixth of a second.
-## level 0 small / cheap, 1 normal, 2 elite / multi-kill / overkill (bigger, plus brush strokes).
+## The kill POP at `pos` for a body of radius `r`: a chunky white "pow" with a bold outline — a
+## size too big for one frame, full size for two, small for one, gone — while short lines are
+## thrown out all round and a few splinters of the body fly off and fall. The hit's star flies
+## apart, the pop shuts, so the two never read as the same drawing twice; all of it is over in a
+## tenth of a second.
+## level 0 small / cheap, 1 normal, 2 elite / many at once (bigger, plus brush strokes).
+## Several bodies popping together share the extras: the first two get lines and splinters, the
+## next few lines only, the rest just the shape.
 func pop(pos: Vector2, r: float, col: Color = Pal.DARK, level: int = 1) -> void:
-	var full := _burst_ok() and level > 0
+	if G.rt - _pop_rt > 0.1:
+		_pop_n = 0
+	_pop_rt = G.rt
+	_pop_n += 1
+	var full := _burst_ok() and level > 0 and _pop_n <= 5
 	var rr := maxf(r, 14.0)
 	var pr := rr * (1.8 + 0.4 * float(level))
-	var s := _shape(S_STAR, 0.085 + 0.01 * float(level), _shapes, MAX_SHAPES)
+	var s := _shape(S_STAR, 0.066, _shapes, MAX_SHAPES)
 	s.a = pos
 	s.r = pr
 	s.r2 = 5.0 + 1.0 * float(level)
@@ -702,25 +712,27 @@ func pop(pos: Vector2, r: float, col: Color = Pal.DARK, level: int = 1) -> void:
 	s.mode = M_SHUT
 	if not full:
 		return
-	var l := _shape(S_LINES, 0.1 + 0.02 * float(level), _shapes, MAX_SHAPES)
+	var l := _shape(S_LINES, 0.07, _shapes, MAX_SHAPES)
 	l.a = pos
 	l.b = Vector2.RIGHT
 	l.arc = PI
-	l.r = pr * 0.5
+	l.r = pr * 0.62
 	l.n = 5 + level
 	l.col = col
 	l.w = 6.0 + 1.0 * float(level)
+	if _pop_n > 2:
+		return
 	if level >= 2:
-		_ring(pos, pr * 0.6, pr * 1.5, 0.12, col, 5.0, 1.0)
+		_ring(pos, pr * 0.7, pr * 1.5, 0.1, col, 5.0, 1.0)
 	var g := G.rng_fx
-	var cnt := 3 + level
+	var cnt := 3
 	var phase := g.randf() * TAU
 	for i in cnt:
 		var ang := phase + TAU * (float(i) + (g.randf() - 0.5) * 0.5) / float(cnt)
-		var p := _part(P_FRAG, pos + Mx.dir(ang) * rr * 0.9, Mx.dir(ang) * (540.0 + 220.0 * g.randf() + 90.0 * float(level)) + Vector2(0.0, -150.0), 0.14 + 0.05 * g.randf(), Rig.LW, col, 3.4, 1300.0)
-		p.len = rr * (0.7 + 0.5 * g.randf())
-		p.rot = ang + PI * 0.5 + g.randf_range(-0.6, 0.6)
-		p.spin = (12.0 + 12.0 * g.randf()) * (1.0 if i % 2 == 0 else -1.0)
+		var p := _part(P_FRAG, pos + Mx.dir(ang) * rr * 1.1, Mx.dir(ang) * (560.0 + 200.0 * g.randf() + 90.0 * float(level)) + Vector2(0.0, -150.0), 0.08 + 0.025 * g.randf(), Rig.LW * 1.15, col, 3.4, 1300.0)
+		p.len = rr * (0.9 + 0.5 * g.randf())
+		p.rot = ang + g.randf_range(-0.5, 0.5)
+		p.spin = (9.0 + 9.0 * g.randf()) * (1.0 if i % 2 == 0 else -1.0)
 
 
 ## A body that just died: a flat silhouette THROWN along the killing blow. The blow tips it over in
@@ -750,7 +762,7 @@ func corpse(e: Enemy, dir: Vector2) -> void:
 func wake(a: Actor, col: Color = Pal.DARK) -> void:
 	if a == null:
 		return
-	var s := _shape(S_WAKE, 0.15, _shapes, MAX_SHAPES)
+	var s := _shape(S_WAKE, 0.1, _shapes, MAX_SHAPES)
 	s.follow = a
 	s.a = a.position
 	s.r = a.body_h * ((a as Enemy).draw_scale if a is Enemy else 1.0)
@@ -911,7 +923,7 @@ func ghost(a: Actor, life: float = 0.22, col: Color = Pal.DARK, alpha: float = 0
 	g.z = a.z
 	g.facing = a.facing
 	g.t = 0.0
-	g.life = clampf(life * 0.45, 0.05, 0.1)
+	g.life = clampf(life * 0.3, 0.034, 0.067)
 	g.col = Color(col.r, col.g, col.b, 1.0)
 	g.weight = clampf(0.5 + alpha * 0.5, 0.62, 0.85)
 	_ghosts.append(g)
@@ -1285,8 +1297,8 @@ func _draw_top(ci: CanvasItem) -> void:
 			P_FRAG:
 				# a splinter: pointed at both ends, fat off-centre; it shortens, it never thins away
 				var f3 := p.life / p.max_life
-				var hl := Mx.dir(p.rot) * p.len * 0.5 * (0.3 + 0.7 * f3)
-				_needle(ci, p.pos - hl, p.pos + hl, p.size * 1.3 * (0.6 + 0.4 * f3), 0.36, p.col)
+				var hl := Mx.dir(p.rot) * p.len * 0.5 * (0.45 + 0.55 * f3)
+				_needle(ci, p.pos - hl, p.pos + hl, p.size * 1.3 * (0.7 + 0.3 * f3), 0.36, p.col)
 
 
 ## The wake of a thrown body (see wake()).
@@ -1303,7 +1315,7 @@ func _draw_wake(ci: CanvasItem, s: Shape, u: float) -> void:
 	var nr := d.orthogonal()
 	var gap := lerpf(s.r2 * 0.95, s.r * 0.3, absf(d.x))      # stacked up the body for a side throw
 	var mid := Vector2(0.0, -s.r * 0.5 - body.z)
-	var tail := Mx.ease(Mx.E.IN_QUAD, u)
+	var tail := minf(1.0, u * 1.15)
 	var sd := s.seed
 	for i in 3:
 		sd = _lcg(sd)
@@ -1321,7 +1333,7 @@ func _draw_wake(ci: CanvasItem, s: Shape, u: float) -> void:
 ## frames and then their tails run up to their heads.
 func _draw_cloud(ci: CanvasItem, s: Shape, u: float) -> void:
 	var out := Mx.ease(Mx.E.OUT_CUBIC, minf(1.0, u / 0.3))
-	var tail := Mx.ease(Mx.E.IN_QUAD, clampf((u - 0.2) / 0.8, 0.0, 1.0))
+	var tail := clampf((u - 0.15) / 0.85, 0.0, 1.0)
 	var sd := s.seed
 	for i in s.n:
 		var side := (float(i) + 0.5) / float(s.n) * 2.0 - 1.0          # -1 .. 1 across the fan
@@ -1333,7 +1345,7 @@ func _draw_cloud(ci: CanvasItem, s: Shape, u: float) -> void:
 		var r0 := s.r * 0.55
 		var p1 := s.a + d * (r0 + ln * (0.35 + 0.65 * out))
 		var p0 := (s.a + d * r0).lerp(p1, tail)
-		if p0.distance_squared_to(p1) < 16.0:
+		if p0.distance_squared_to(p1) < 81.0:
 			continue
 		_needle(ci, p0, p1, s.w, 0.7, s.col)
 
@@ -1433,26 +1445,35 @@ func _draw_star(ci: CanvasItem, s: Shape, u: float) -> void:
 		if k > 0.05:
 			_star_body(ci, s.a, s.r * k, s.n, s.seed, s.col, s.b, s.bias, s.fat, s.squash)
 		return
+	var bloom := s.mode == M_BLOOM
 	if s.solid > 0.0 and s.rt <= s.solid:
-		_star_body(ci, s.a, s.r * 1.22, s.n, s.seed, s.col, s.b, s.bias, s.fat, s.squash)
+		var ks := lerpf(0.6, 1.0, s.rt / s.solid) if bloom else 1.22
+		_star_body(ci, s.a, s.r * ks, s.n, s.seed, s.col, s.b, s.bias, s.fat, s.squash)
 		return
 	var edge := s.r2 if s.r2 > 0.0 else 5.0
 	if s.mode == M_SHUT:
-		# held for a beat, then it shuts: the outline keeps its weight, so the white is squeezed out
-		# and the last frame is a small solid star
-		var shut := clampf((u - 0.24) / 0.76, 0.0, 1.0)
-		var k2 := (1.14 if u < 0.18 else 1.0) * (1.0 - 0.92 * shut * (2.0 - shut))
+		# three drawings, no in-betweens: a size too big, full size (held), small — and it is gone.
+		# The outline keeps its weight, so the small one is nearly solid.
+		var k2 := 1.16
+		if s.t >= 0.05:
+			k2 = 0.56
+		elif s.t >= 0.016:
+			k2 = 1.0
 		_star_body(ci, s.a, s.r * k2, s.n, s.seed, s.col, s.b, s.bias, s.fat, s.squash)
 		_star_body(ci, s.a, s.r * k2, s.n, s.seed, s.col2, s.b, s.bias, s.fat, s.squash, edge)
 		return
 	var rel := minf(0.05, s.life * 0.45)
 	var left := s.life - s.t
 	if left < rel:
-		_star_rays(ci, s, clampf(1.0 - left / rel, 0.0, 1.0))
+		_star_rays(ci, s, clampf(1.0 - left / rel, 0.0, 1.0), 1.16 if bloom else 1.06)
 		return
-	var q := clampf(s.t / maxf(s.life - rel, 0.001), 0.0, 1.0)
-	var grow := 0.86 + 0.2 * Mx.ease(Mx.E.OUT_BACK, minf(1.0, q / 0.6))
-	var heart := Mx.ease(Mx.E.OUT_CUBIC, minf(1.0, q / 0.7))
+	# the punch and the opening heart run on REAL time: they play at full speed through a freeze
+	# (four new drawings while the bodies are held), and a long hold ends on the open outline
+	var ot := maxf(s.rt - s.solid, 0.0)
+	var grow := 0.86 + 0.2 * Mx.ease(Mx.E.OUT_BACK, minf(1.0, ot / 0.06))
+	if bloom:
+		grow = 1.0 + 0.16 * Mx.ease(Mx.E.OUT_CUBIC, minf(1.0, ot / 0.1))
+	var heart := Mx.ease(Mx.E.OUT_QUAD, minf(1.0, ot / 0.075))
 	_star_body(ci, s.a, s.r * grow, s.n, s.seed, s.col, s.b, s.bias, s.fat, s.squash)
 	_star_body(ci, s.a, s.r * grow, s.n, s.seed, s.col2, s.b, s.bias, s.fat, s.squash, edge + s.r * 0.26 * (1.0 - heart))
 
@@ -1511,13 +1532,14 @@ func _star_body(ci: CanvasItem, c: Vector2, r: float, n: int, sd: int, col: Colo
 ## fat needles that leave along their own direction while their tails run up to their heads; the
 ## short points are simply gone. With a hit direction the blow carries them: points on the far side
 ## fly furthest and last longest, points on the near side are gone in half the time. q = 0..1.
-func _star_rays(ci: CanvasItem, s: Shape, q: float) -> void:
+func _star_rays(ci: CanvasItem, s: Shape, q: float, size: float = 1.0) -> void:
 	var sd := s.seed
 	var n := s.n
 	var th0 := float(sd % 628) / 100.0
 	var dang := s.b.angle() if s.b != Vector2.ZERO else 0.0
-	var valley := s.r * clampf(0.36 * s.fat, 0.2, 0.66)
-	var w0 := clampf(2.0 * valley * sin(PI / float(n)) * 0.8, 4.5, 20.0)
+	var rs := s.r * size
+	var valley := rs * clampf(0.36 * s.fat, 0.2, 0.66)
+	var w0 := clampf(2.0 * valley * sin(PI / float(n)) * 0.9, 5.0, 24.0)
 	var thin := n > 6
 	for i in n:
 		sd = _lcg(sd)
@@ -1539,7 +1561,7 @@ func _star_rays(ci: CanvasItem, s: Shape, q: float) -> void:
 		var out := Mx.ease(Mx.E.OUT_QUAD, qq)
 		var tail := Mx.ease(Mx.E.IN_QUAD, qq)
 		var d := Vector2(cos(th), sin(th) * s.squash)
-		var r1 := s.r * ln * (1.08 + (0.5 + 0.6 * maxf(0.0, along)) * out)
+		var r1 := rs * ln * (1.02 + (0.5 + 0.6 * maxf(0.0, along)) * out)
 		var r0 := lerpf(valley * 0.9, r1, 0.16 + 0.84 * tail)
 		# a streak: fat at its head, a long thin tail — it shortens as it runs out, it never thins away
 		_needle(ci, s.a + d * r0, s.a + d * r1, minf(w0 * (1.0 - 0.35 * qq), (r1 - r0) * 0.3), 0.8, s.col)
@@ -1559,15 +1581,28 @@ func _draw_ring(ci: CanvasItem, s: Shape, u: float) -> void:
 	var run := clampf((u - 0.12) / 0.88, 0.0, 1.0)
 	var sd := s.seed
 	var ph := float(sd % 628) / 100.0 + 0.8 * e
+	var lean := s.b != Vector2.ZERO
+	var dang := s.b.angle() if lean else 0.0
 	for i in n:
 		sd = _lcg(sd)
 		var f := 0.66 + 0.6 * float(sd % 100) / 100.0
 		sd = _lcg(sd)
-		var head := ph + TAU * (float(i) + 0.3 * (float(sd % 100) / 100.0 - 0.5)) / float(n)
+		var jit := float(sd % 100) / 100.0 - 0.5
 		var span := TAU / float(n) * 0.64 * f * (1.0 - run)
 		if span * rr < 7.0:
 			continue
-		_arc(ci, s.a, rr, head - span, head, w * (0.82 + 0.3 * f), s.col, s.squash, true)
+		if lean:
+			# thrown by a blow: one stroke on each flank of its path, fat end forward — a bow wave
+			# the struck body flies through; nothing lies across its path or comes back at the hitter
+			if i >= 2:
+				continue
+			var way := 1.0 if i == 0 else -1.0
+			var mid := dang - way * (1.12 + jit * 0.2)
+			var sp := minf(span * 1.25, 1.5)
+			_arc(ci, s.a, rr, mid - sp * 0.55 * way, mid + sp * 0.45 * way, w * (0.82 + 0.3 * f), s.col, s.squash, true)
+		else:
+			var head := ph + TAU * (float(i) + 0.3 * jit) / float(n)
+			_arc(ci, s.a, rr, head - span, head, w * (0.82 + 0.3 * f), s.col, s.squash, true)
 
 
 ## Straight speed lines thrown along a hit (s.arc = half spread; PI = all round): born full
@@ -1591,7 +1626,9 @@ func _draw_speed_lines(ci: CanvasItem, s: Shape, u: float) -> void:
 		var d := Mx.dir(ang)
 		var p0 := s.a + d * (r0 + ln * (tail * 0.92 + fly))
 		var p1 := s.a + d * (r0 + ln * (1.0 + fly))
-		_needle(ci, p0, p1, s.w * (1.0 - 0.5 * u), 0.7, s.col)
+		if p0.distance_squared_to(p1) < 36.0:
+			continue
+		_needle(ci, p0, p1, s.w * (1.0 - 0.2 * u), 0.7, s.col)
 
 
 func _draw_bolt(ci: CanvasItem, s: Shape, u: float) -> void:

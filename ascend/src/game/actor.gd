@@ -26,11 +26,13 @@ const KNOCK_DECEL := 7600.0
 ## Squash spring: stiffness and damping (one visible overshoot, settled in about a quarter second).
 const SQUASH_K := 820.0
 const SQUASH_C := 24.0
-## Reel spring (the lean of a struck body): soft and loose — it rocks back past upright by almost
-## half the lean and once more the other way, like a punched bag, in about a third of a second.
-const REEL_K := 330.0
-const REEL_C := 9.0
+## Reel spring (the lean of a struck body). The lean is HELD for as long as the blow carries the
+## body; when it has all but stopped the body whips back past upright by half the lean and once
+## more the other way — a quarter of a second, like a punched bag.
+const REEL_K := 720.0
+const REEL_C := 11.0
 const REEL_MAX := 0.5
+const REEL_CARRY := 520.0        # px/s: faster than this, the body is still being carried
 ## A knock of at least this many px is a throw: stretch on leaving, speed lines, dust where it stops.
 const THROW_MIN := 28.0
 const SKID_MIN := 52.0
@@ -172,6 +174,8 @@ func reel_clear() -> void:
 func _tick_reel(dt: float) -> void:
 	if _reel == 0.0 and _reel_vel == 0.0:
 		return
+	if _reel_vel == 0.0 and push.length_squared() > REEL_CARRY * REEL_CARRY:
+		return                    # thrown: it travels in the pose the blow gave it
 	var h := minf(dt, 0.02)
 	_reel_vel += (-REEL_K * _reel - REEL_C * _reel_vel) * h
 	_reel += _reel_vel * h

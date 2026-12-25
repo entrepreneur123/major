@@ -41,6 +41,7 @@ var sub_skill: Dictionary = {}     # {"label": String, "cd": float, "cast": Call
 
 var invuln_until: float = 0.0
 var mercy_until: float = 0.0
+var _mercy_tone: bool = false     # the mercy blink currently holds the body in its flat tone
 var armor_until: float = 0.0
 var shield: float = 0.0
 var cloaked: bool = false           # body not drawn (blinks)
@@ -299,7 +300,14 @@ func tick(dt: float) -> void:
 		job.update(self, dt)
 	emit1(&"update", dt)
 	_tick_pose(dt)
-	modulate.a = 0.45 if (G.t < mercy_until and int(G.t * 24.0) % 2 == 0) else 1.0
+	# mercy: the figure blinks flat grey (never see-through), once the red of the blow is off it
+	var blink_on := G.t < mercy_until and G.t > mercy_until - Cfg.MERCY_TIME + 0.14 and int(G.t * 24.0) % 2 == 0
+	if blink_on != _mercy_tone:
+		_mercy_tone = blink_on
+		if blink_on:
+			tone_hold(Pal.MID)
+		else:
+			tone_clear()
 	queue_redraw()
 
 
@@ -665,6 +673,9 @@ func _die() -> void:
 	act = {}
 	vel = Vector2.ZERO
 	modulate.a = 1.0
+	if _mercy_tone:
+		_mercy_tone = false
+		tone_clear()
 	world.on_player_dead()
 
 

@@ -94,7 +94,8 @@ static func hit(e: Enemy, h: Hit, index: int) -> void:
 			var across := dir.orthogonal() if dir != Vector2.ZERO else Vector2.RIGHT
 			if (index + e.seed_id) % 2 == 1:
 				across = -across
-			fx.cut(at, (across + dir * 0.35).normalized(), 96.0 + 34.0 * pw, col, 7.5 + 1.6 * pw)
+			# ... at a slant, like the stroke of a brush: a mark straight up a standing body is lost on it
+			fx.cut(at, (across * 0.78 + dir * 0.62).normalized(), 112.0 + 38.0 * pw, col, 9.0 + 1.8 * pw)
 			if lead:
 				fx.impact(at, dir, maxf(pw - 1.0, 0.0), col, col2, half * 0.84)
 			elif pw >= 1.6 or h.crit or h.killed:
@@ -107,6 +108,9 @@ static func hit(e: Enemy, h: Hit, index: int) -> void:
 			fx.impact(e.chest() - dir * e.radius * 0.6, dir, pw, col, col2)
 		elif lead:
 			fx.impact(at, dir, pw, col, col2, half)
+		elif h.explosion:
+			# the blast is the drawing; a body caught in it shows a spark where it was struck
+			fx.spark(e.chest() - dir * e.radius * 0.5, dir, 22.0 + 4.0 * pw, col, col2)
 		else:
 			fx.backing(at, dir, maxf(half, 30.0 + 10.0 * pw), col)
 		if pw > _acc_pow:
@@ -263,9 +267,10 @@ static func kill(e: Enemy, h: Hit) -> void:
 static func enemy_burst(e: Enemy) -> void:
 	var c := e.chest()
 	var level := 2 if e.is_elite else 1
-	if (_multi_n >= 4 and G.t - _multi_t < MULTI_WINDOW) or e.overkill >= 0.8:
+	if _multi_n >= 4 and G.t - _multi_t < MULTI_WINDOW:
 		level = maxi(level, 2)
-	G.fx.pop(c, maxf(e.radius, e.body_h * 0.36) * e.draw_scale, Pal.DARK, level)
+	# a body that was overkilled pops bigger: a grown build makes bigger bangs out of the same enemies
+	G.fx.pop(c, maxf(e.radius, e.body_h * 0.36) * e.draw_scale * (1.0 + 0.22 * minf(e.overkill, 1.5)), Pal.DARK, level)
 
 
 static func boss_kill(e: Enemy) -> void:
