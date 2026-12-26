@@ -733,7 +733,7 @@ const M_BOLTS: Array[StringName] = [&"mage_b1", &"mage_b2", &"mage_b3", &"mage_e
 func _mage() -> void:
 	for late in ([false, true] if awake else [false]):
 		print("--- cards taken %s the awakening" % ("after" if late else "before") if awake else "--- not awakened")
-		for cid: String in ["echo_twin", "split", "hop", "again", "echo_shield", "push", "walk_cast", "echo_cd"]:
+		for cid: String in ["echo_three", "split", "hop", "again", "echo_shield", "push", "walk_cast", "echo_cd"]:
 			if want(cid):
 				await call("_m_" + cid, late)
 
@@ -749,25 +749,26 @@ func throws(n: int, step: int = 0) -> void:
 		await run(0.75)
 
 
-func _m_echo_twin(late: bool) -> void:
+func _m_echo_three(late: bool) -> void:
 	var k: float = 0.8 * M_SHARE[form]
 	for on in [true, false]:
-		fresh(["echo_twin"] if on else [], late)
-		var a := dummy(p.position + Vector2(0.0, -200.0))
-		await throws(4)
-		await run(0.6)
-		check("echo_twin", "%s: 메아리 on the only body after four throws" % on, 2 if on else 1, bolts(&"proc", a.seed_id).size())
-		fresh(["echo_twin"] if on else [], late)
-		a = dummy(p.position + Vector2(0.0, -200.0))
-		var b := dummy(p.position + Vector2(180.0, -160.0))
-		await throws(4)
-		await run(0.6)
-		check("echo_twin", "%s: ... with another one there, on the first" % on, 1, bolts(&"proc", a.seed_id).size())
-		check("echo_twin", "%s: ... on the other" % on, 1 if on else 0, bolts(&"proc", b.seed_id).size())
-		var low := 9.0
-		for h: Dictionary in bolts(&"proc"):
-			low = minf(low, float(h.mult))
-		check("echo_twin", "%s: ... each carries" % on, k, low)
+		for others in 3:
+			fresh(["echo_three"] if on else [], late)
+			var a := dummy(p.position + Vector2(0.0, -200.0))
+			var b := dummy(p.position + Vector2(180.0, -160.0)) if others > 0 else null
+			var c := dummy(p.position + Vector2(-180.0, -160.0)) if others > 1 else null
+			await throws(4)
+			await run(0.7)
+			check("echo_three", "%s: 메아리 after four throws, %d others there" % [on, others], 3 if on else 1, bolts(&"proc").size())
+			check("echo_three", "%s: ... on the target" % on, [3, 2, 1][others] if on else 1, bolts(&"proc", a.seed_id).size())
+			if b != null:
+				check("echo_three", "%s: ... on the one beside it" % on, 1 if on else 0, bolts(&"proc", b.seed_id).size())
+			if c != null:
+				check("echo_three", "%s: ... on the other one" % on, 1 if on else 0, bolts(&"proc", c.seed_id).size())
+			var low := 9.0
+			for h: Dictionary in bolts(&"proc"):
+				low = minf(low, float(h.mult))
+			check("echo_three", "%s: ... each carries" % on, k, low)
 
 
 func _m_split(late: bool) -> void:
@@ -845,13 +846,13 @@ func _m_again(late: bool) -> void:
 				if h.tag == tag:
 					from = minf(from, float(h.t))
 					to = maxf(to, float(h.t))
-			check("again", "%s: strikes of the storm" % on, 20 if on else 13, count(tag), 1.0)
-			check("again", "%s: seconds from the first strike to the last" % on, 3.8 if on else 2.5, to - from, 0.11)
+			check("again", "%s: strikes of the storm" % on, 22 if on else 13, count(tag), 1.0)
+			check("again", "%s: seconds from the first strike to the last" % on, 4.3 if on else 2.5, to - from, 0.11)
 			continue
 		await run(1.5)
 		check("again", "%s: blasts on the body" % on, 2 if on else 1, count(tag))
 		check("again", "%s: ... the first" % on, full, mult_of(tag, 0))
-		check("again", "%s: ... the second" % on, full * 0.5 if on else 0.0, mult_of(tag, 1))
+		check("again", "%s: ... the second" % on, full * 0.7 if on else 0.0, mult_of(tag, 1))
 		if on:
 			var ts: Array = hits.filter(func(h: Dictionary) -> bool: return h.tag == tag)
 			check("again", "seconds between the two", 0.5 if form == "fire" else 0.45, float(ts[1].t) - float(ts[0].t), 0.03)
@@ -873,7 +874,7 @@ func _m_again(late: bool) -> void:
 		var late_one := dummy(p.position + Vector2(40.0, -220.0))
 		await run(0.35)
 		check("again", "ice: a body the first froze stays frozen as long", until, float(e.get_meta(&"mage_frozen", 0.0)))
-		check("again", "ice: one that came later is frozen for half the time", 1.1, float(late_one.get_meta(&"mage_frozen", 0.0)) - G.t, 0.1)
+		check("again", "ice: one that came later is frozen for 70 % of the time", 1.54, float(late_one.get_meta(&"mage_frozen", 0.0)) - G.t, 0.1)
 	fresh(["again"], late)
 	await cast()
 	await run(1.5)
@@ -956,13 +957,13 @@ func _m_echo_cd(late: bool) -> void:
 		check("echo_cd", "%s: three throws: seconds off the cooldown" % on, 0.0, at - p.cd_skill.ready_at)
 		await throws(1)
 		await run(0.2)
-		check("echo_cd", "%s: four throws (one 메아리)" % on, 0.5 if on else 0.0, at - p.cd_skill.ready_at)
+		check("echo_cd", "%s: four throws (one 메아리)" % on, 1.0 if on else 0.0, at - p.cd_skill.ready_at)
 	if job_id == "mage":
-		fresh(["echo_cd", "echo_twin"], late)
+		fresh(["echo_cd", "echo_three"], late)
 		dummy(p.position + Vector2(0.0, -200.0))
 		await cast()
 		await run(1.0)
 		var at2 := p.cd_skill.ready_at
 		await throws(4)
 		await run(0.3)
-		check("echo_cd", "with 메아리 두 발: still once a 메아리", 0.5, at2 - p.cd_skill.ready_at)
+		check("echo_cd", "with 메아리 세 발: still once a 메아리", 1.0, at2 - p.cd_skill.ready_at)

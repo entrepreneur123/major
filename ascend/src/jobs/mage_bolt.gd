@@ -282,7 +282,7 @@ func _sk_start(p: Player) -> void:
 
 ## The staff is up: the storm begins (it runs in tick() from here, with or without him standing still).
 func _sk_begin(p: Player) -> void:
-	_storm_t = STORM_DUR * (1.0 + again)   # 스킬 한 번 더: this skill goes on for half as long again
+	_storm_t = STORM_DUR * (1.0 + again)   # 스킬 한 번 더: this skill goes on for that much longer
 	_storm_next = 0.0
 	_storm_cast = p.cast_id
 	_storm_dry = 0

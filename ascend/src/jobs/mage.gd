@@ -95,11 +95,11 @@ const SK_MULT := 4.2
 const SK_KNOCK := 120.0
 const SK_LAUNCH := 40.0
 # ---- 전용 증강 (job-only augments: traits()) ----------------------------------------------------------------------
-const TR_ECHO_GAP := 0.09            # 메아리 두 발: seconds between the two
+const TR_ECHO_GAP := 0.09            # 메아리 세 발: seconds between them
 const TR_SPLIT := 0.5                # 세 갈래 마법: what each side bolt carries (× ATK, before the element's share) ...
 const TR_SPLIT_A := 0.38             # ... and how far to the side it leaves (radians)
 const TR_HOP_R := 260.0              # 이어서 맞히기: how far the next body may be from the one that fell
-const TR_AGAIN := 0.5                # 스킬 한 번 더: the share of itself the skill comes back with
+const TR_AGAIN := 0.7                # 스킬 한 번 더: the share of itself the skill comes back with
 const TR_SHIELD := 0.04              # 메아리 보호막: share of max health a 메아리 gives ...
 const TR_SHIELD_MAX := 0.16          # ... up to this much
 const TR_PUSH_EVERY := 6.0           # 가까운 적 밀치기: seconds between two
@@ -108,7 +108,7 @@ const TR_PUSH_R := 130.0             # ... and it reaches this far (× area)
 const TR_PUSH_KNOCK := 190.0
 const TR_PUSH_MULT := 0.8
 const TR_WALK := 0.65                # 걸으면서 스킬: the share of his speed he keeps while he casts
-const TR_CD := 0.5                   # 메아리 충전: seconds a 메아리 takes off the skill's cooldown
+const TR_CD := 1.0                   # 메아리 충전: seconds a 메아리 takes off the skill's cooldown
 # ---- look ---------------------------------------------------------------------------------------------------
 const STAFF_DOWN := 36.0             # px of shaft below the hand
 const ORB_R := 5.0
@@ -200,7 +200,7 @@ var _echo_side: float = 1.0          # the echo leaves to one side, then the oth
 var _landed := PackedInt32Array([0, 0, 0, 0])   # the last throws that have connected (_bolt_hit)
 var _landed_i: int = 0
 # 전용 증강 (all off until on_trait)
-var _tr_echo2: bool = false
+var _tr_echo3: bool = false
 var _tr_split: bool = false
 var _tr_hop: float = 0.0             # the reach given to the bolts' hop_r
 var _tr_again: float = 0.0
@@ -556,12 +556,13 @@ func _on_connect(_h: Hit, e: Enemy) -> void:
 	_echo_n = 0
 	var eid := e.get_instance_id()
 	G.world.defer(ECHO_DELAY, func() -> void: _echo(eid))
-	if _tr_echo2:
-		G.world.defer(ECHO_DELAY + TR_ECHO_GAP, func() -> void: _echo(eid, true))
+	if _tr_echo3:
+		G.world.defer(ECHO_DELAY + TR_ECHO_GAP, func() -> void: _echo(eid, 1))
+		G.world.defer(ECHO_DELAY + TR_ECHO_GAP * 2.0, func() -> void: _echo(eid, 2))
 
 
-## `second` = 메아리 두 발: the other one goes to somebody else when there is anybody else.
-func _echo(eid: int, second: bool = false) -> void:
+## `nth` = 0 the 메아리 itself; 1 and 2 (메아리 세 발) go to the bodies next to its target.
+func _echo(eid: int, nth: int = 0) -> void:
 	var p := _pl
 	if p == null or not is_instance_valid(p) or p.dead:
 		return
@@ -570,10 +571,8 @@ func _echo(eid: int, second: bool = false) -> void:
 		tgt = G.world.nearest_enemy(p.position, RANGE * 1.2)
 	if tgt == null:
 		return
-	if second:
-		var other := G.world.nearest_enemy(tgt.position, RANGE, tgt)
-		if other != null:
-			tgt = other
+	if nth > 0:
+		tgt = _beside(tgt, nth)
 	elif _tr_shield or _tr_cd:
 		_echo_gives(p)
 	if awakened and _form != null and not _legacy_mode and _form.echo(p, tgt, echo_mult):
@@ -590,6 +589,23 @@ func _echo(eid: int, second: bool = false) -> void:
 	if awakened and _form != null and not _legacy_mode and _form.fx_cast(p, K_ECHO, top, dir):
 		return
 	_fx_cast(top, dir, K_ECHO)
+
+
+## The body nearest to `e` (`nth` 1) or the one after it (2); nobody left → `e` itself.
+func _beside(e: Enemy, nth: int) -> Enemy:
+	var a := G.world.nearest_enemy(e.position, RANGE, e)
+	if a == null or nth <= 1:
+		return a if a != null else e
+	var best: Enemy = null
+	var bd := RANGE
+	for o in G.world.enemies:
+		if o.dead or not o.targetable or o == e or o == a:
+			continue
+		var d := o.position.distance_to(e.position) - o.radius
+		if d < bd:
+			bd = d
+			best = o
+	return best if best != null else e
 
 
 ## 전용 증강 메아리 보호막 / 메아리 충전: what a 메아리 brings him as it leaves.
@@ -672,7 +688,7 @@ func _sk_land(p: Player) -> void:
 	_sk_done = true
 	var cast := p.cast_id
 	_sk_fall(p, _sk_to, 1.0, cast)
-	if _tr_again > 0.0:                # 스킬 한 번 더: a second, half as strong, where they are thickest now
+	if _tr_again > 0.0:                # 스킬 한 번 더: a second, weaker one where they are thickest now
 		var to := Form.thickest(p, SK_RANGE, SK_CLUSTER, SK_AHEAD)
 		_fx_sk_begin(p, to, SK_R * p.area())
 		G.world.defer(SK_T_LAND, func() -> void:
@@ -701,9 +717,9 @@ func _sk_end(_p: Player, _interrupted: bool) -> void:
 func traits() -> Array[Dictionary]:
 	return [
 		{
-			"id": &"echo_twin", "name": "메아리 두 발", "group": "공", "build": "특성", "rarity": Rarity.EPIC,
-			"desc": "메아리가 두 발씩 나간다",
-			"detail": "두 번째 메아리는 옆의 다른 적을 노린다. 다른 적이 없으면 같은 적을 맞힌다.",
+			"id": &"echo_three", "name": "메아리 세 발", "group": "공", "build": "특성", "rarity": Rarity.EPIC,
+			"desc": "메아리가 세 발씩 나간다",
+			"detail": "나머지 두 발은 옆의 다른 적을 노린다. 다른 적이 없으면 같은 적을 맞힌다.",
 		},
 		{
 			"id": &"split", "name": "세 갈래 마법", "group": "공", "build": "평타", "rarity": Rarity.EPIC,
@@ -717,8 +733,8 @@ func traits() -> Array[Dictionary]:
 		},
 		{
 			"id": &"again", "name": "스킬 한 번 더", "group": "공", "build": "스킬", "rarity": Rarity.EPIC,
-			"desc": "스킬이 절반의 힘으로 한 번 더 나간다",
-			"detail": "0.5초 뒤 적이 가장 많은 곳에 또 떨어진다. 번개 폭풍은 절반만큼 더 이어진다.",
+			"desc": "스킬이 70%의 힘으로 한 번 더 나간다",
+			"detail": "0.5초 뒤 적이 가장 많은 곳에 또 떨어진다. 번개 폭풍은 70% 더 오래 이어진다.",
 		},
 		{
 			"id": &"echo_shield", "name": "메아리 보호막", "group": "방", "build": "생존", "rarity": Rarity.RARE,
@@ -736,8 +752,8 @@ func traits() -> Array[Dictionary]:
 			"detail": "원래는 스킬을 쓰면 멈춰 선다. 이제 이동 속도의 65%로 계속 움직인다.",
 		},
 		{
-			"id": &"echo_cd", "name": "메아리 충전", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "메아리마다 스킬 쿨타임 -0.5초",
+			"id": &"echo_cd", "name": "메아리 충전", "group": "유", "build": "스킬", "rarity": Rarity.EPIC,
+			"desc": "메아리마다 스킬 쿨타임 -1초",
 			"detail": "평타를 네 번 맞힐 때마다 메아리가 나가고, 그때마다 스킬이 빨리 돌아온다.",
 		},
 	]
@@ -745,8 +761,8 @@ func traits() -> Array[Dictionary]:
 
 func on_trait(_p: Player, trait_id: StringName) -> void:
 	match trait_id:
-		&"echo_twin":
-			_tr_echo2 = true
+		&"echo_three":
+			_tr_echo3 = true
 		&"split":
 			_tr_split = true
 		&"hop":

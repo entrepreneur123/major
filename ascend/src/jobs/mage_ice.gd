@@ -330,7 +330,7 @@ func _sk_start(p: Player) -> void:
 func _sk_land(p: Player) -> void:
 	var cast := p.cast_id
 	_sk_rise(_sk_to, 1.0, cast)
-	if again > 0.0:                    # 스킬 한 번 더: a second, half as strong, where they are thickest now
+	if again > 0.0:                    # 스킬 한 번 더: a second, weaker one where they are thickest now
 		var to := thickest(p, SK_RANGE, SK_CLUSTER, SK_AHEAD)
 		_fx_sk_begin(p, to, _sk_r)
 		G.world.defer(SK_T_LAND, func() -> void:
