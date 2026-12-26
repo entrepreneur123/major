@@ -11,9 +11,9 @@ extends "res://src/jobs/mage_form.gd"
 ##
 ## Fire is told by its SHAPES, not by red: licking tongues (three drawings of one flame, changed
 ## every few frames), soot-ink contours, a pale core. The colour is a hot amber (Pal.MAGE_FIRE) that
-## sits at GOLD's hue, so it is ONLY EVER A FLAME (a tongue in an ink contour) or an ember line, plus
-## the one thin hoop where the skill will land: never a number, a text, a pip, a disc or a star.
-## Blasts and impacts are soot (ink) and paper; the flames stand on them.
+## sits at GOLD's hue, so it is ONLY EVER A FLAME (a tongue in an ink contour) or an ember line:
+## never a number, a text, a pip, a ring, a disc or a star. Blasts, impacts and the thin hoop where
+## the skill will land are soot (ink) and paper; the flames stand on them.
 
 const BURN := &"mage_burn"
 const BURN_MAX := 5
@@ -462,13 +462,20 @@ func _fx_puff(at: Vector2) -> void:
 
 
 ## Skill 0.00: the ball of fire is called down on `c` (radius `r`). What waits on the ground is a thin
-## amber hoop with a second one closing on it; the ball itself is in the AIR, falling in from the side.
+## soot hoop with a second one closing on it and small flames standing on its edge (an amber ring
+## would be gold's mark); the ball itself is in the AIR, falling in from the side.
 func _fx_sk_begin(p: Player, c: Vector2, r: float) -> void:
 	var fx := G.fx
 	var sd := int(c.x * 3.0 + c.y)
 	fx.custom(func(ci: CanvasItem, u: float) -> void:
-		Fx.hoop(ci, c, r, 3.0, Pal.MAGE_FIRE, sd)
-		Fx.hoop(ci, c, maxf(r * (1.0 - u) + 4.0, 4.0), 2.0, Pal.MAGE_FIRE, sd + 7), SK_T_LAND, true)
+		Fx.hoop(ci, c, r, 2.5, SOOT, sd)
+		Fx.hoop(ci, c, maxf(r * (1.0 - u) + 4.0, 4.0), 2.0, SOOT, sd + 7)
+		var k0 := int(u * 6.0) + sd
+		var sz := 13.0 + 5.0 * u
+		for i in 8:
+			var a := TAU * (float(i) + 0.5) / 8.0
+			var flip := -1.0 if cos(a) < 0.0 else 1.0
+			_flame(ci, absi(k0 + i) % 3, c + Vector2(cos(a), sin(a)) * r, Vector2(sz * flip, 0.0), Vector2(sz * 0.14 * flip, -sz), 2.0), SK_T_LAND, true)
 	var side := -140.0 * float(p.facing)
 	var from := c + Vector2(side, -660.0)
 	fx.custom(func(ci: CanvasItem, u: float) -> void:

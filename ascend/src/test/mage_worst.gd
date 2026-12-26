@@ -7,6 +7,9 @@ extends Node
 ##   skill    `n` tough bodies are put round the hero and the skill button is pressed
 ##   basic    the same bodies, nothing pressed: the auto attack alone (jumps, bursts, frost)
 ##   shatter  (ice) `n` frozen bodies with almost no health in one tight block; one of them is killed
+##   --worst-log   one line per hit the hero lands, to check a form's rules by its numbers:
+##       MWHIT t=.. tag=.. src=.. mult=.. amount=.. crit=.. body=.. chill=.. frozen=.. slow=..
+##       (chill / frozen / slow = the body's state right after the hit)
 ## Headless runs draw nothing: use --gfx for a number that includes the drawing.
 ## Prints one line when its window is over:
 ##   MAGEWORST what=.. job=.. n=.. frames=.. enemies=.. | frame ms median=.. p95=.. max=.. mean=..
@@ -28,6 +31,8 @@ var _fx_max: int = 0
 var _obj0: float = 0.0
 var _bodies: Array[Enemy] = []
 var _press_f: int = -1
+var _log: bool = false
+var _hooked: bool = false
 
 
 class Head extends Node:
@@ -50,6 +55,7 @@ func _ready() -> void:
 	_n = int(G.args.get("worst-n", "40"))
 	_at = float(G.args.get("worst-at", "3"))
 	_len = float(G.args.get("worst-len", "3.2"))
+	_log = G.args.has("worst-log")
 	Fx.perf_on = true
 	var h := Head.new()
 	h.host = self
@@ -68,6 +74,9 @@ func _process(_dt: float) -> void:
 	if w == null or w.player == null or _stage >= 3:
 		return
 	var p := w.player
+	if _log and not _hooked:
+		_hooked = true
+		p.on(&"hit", _on_hit, &"mage_worst")
 	if _stage == 0 and G.rt >= _at and not w.paused:
 		_stage = 1
 		_t_go = G.rt + 0.9                       # the bodies need their moment to come up out of the floor
@@ -122,6 +131,14 @@ func _go(w: World, p: Player) -> void:
 					h.origin = p.position
 					w.hit_one(e, h)
 					break
+
+
+func _on_hit(h: Hit, e: Enemy) -> void:
+	if _stage < 2:
+		return
+	var frozen := e.stun_t > 0.0 and G.t < float(e.get_meta(&"mage_frozen", 0.0))
+	print("MWHIT t=%.3f tag=%s src=%s mult=%.3f amount=%.2f crit=%d body=%d chill=%d frozen=%d slow=%.2f" % [
+		G.t, h.tag, h.src, h.mult, h.amount, int(h.crit), e.seed_id % 100000, e.stack_n(&"mage_chill"), int(frozen), e.speed_mul()])
 
 
 func _frame_end() -> void:
