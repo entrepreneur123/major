@@ -16,7 +16,7 @@ extends RefCounted
 ## Use:  advance() once per shown frame, then layout(); the job draws lk / ld with link() / block().
 ## No allocations after _init.
 
-const MAX_N := 52
+const MAX_N := 64              # links: 긴 사슬 at the area cap, awakened, still reaches
 const LINK := 10.5            # px between link centres
 const SIDE := 7.0             # half side of a link square (every second link: the ones seen face on)
 const BAR := 3.6              # ink width of the links between them (seen edge on)
