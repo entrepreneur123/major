@@ -1,0 +1,1498 @@
+extends Node
+## Test autopilot AND balance probe. It plays ONLY through `Pad` (stick + buttons), the way a person
+## does, and it models how good that person is, so runs at different skill levels show whether a
+## stage really asks for control.
+##
+## It plays the ONE-THUMB game: there is no attack button. The hero attacks by himself whatever comes
+## into reach, so the bot's job is POSITION — walk the target into reach, hold or circle at arm's
+## length, step out of warnings, come back. And it has one thumb: to tap 회피 / 스킬 / 부 the thumb
+## leaves the stick (the stick reads zero while it travels, taps and travels back), so a dash goes
+## where the stick was pushed just before — exactly what Pad.recent_dir() gives a real player.
+##   --bot-thumbs=2  a second thumb taps the buttons: the stick never lets go (two-handed play)
+##
+##   --bot-skill=X   0..1 (default 0.7). One number drives the whole human model:
+##       reaction delay   0.12 s at 1.0 → 0.50 s at 0.2 (a threat is ignored until then)
+##       noticing         chance to register a warning at all (re-rolled every 0.25 s if missed)
+##       reading it       chance to know the right answer (else: misjudges its size, flees a
+##                        shockwave instead of dashing through it)
+##       timing / aim     error on fire times, dash timing, stick direction, spacing
+##       thumb            travel between the stick and a button: 0.07 s at 1.0 → 0.18 s at 0.2
+##       discipline       low skill BRAWLS (runs into the enemy and stays in its face until it is almost
+##                        hit, then panics); high skill steps out, comes back and punishes the recovery
+##       target choice    high skill follows the kind priorities, low skill hits what is nearest
+##   The bot's own RandomNumberGenerator is seeded from the run seed: `--fixed --seed=N` runs repeat.
+##   --idle  never touch the pad (the hero still swings at what walks into his reach)
+##   --nododge  ignore every threat (pure aggression probe)
+##   --stop-stage=N          quit once stage N is cleared
+##   --bot-debug             draw what the bot believes (aware threats, plan, target) for screenshots
+##   --bot-log               print one "BOTHIT ..." line per damage instance
+##
+## What it understands (everything the game can show on the ground):
+##   Telegraph circles / sectors / strips, strips and circles that TRACK and lock late, telegraphs
+##   that follow an enemy, ownerless hazard circles, attacks that live on after their warning
+##   (charges down a lane, shots down an aim line), `world.rings` shockwaves (dash THROUGH the edge),
+##   enemy projectiles. Every decision scores candidate moves against ALL of them at once, plus the
+##   arena walls.
+##
+## The bot thinks once per WORLD STEP (not per rendered frame): it rides a tiny entry in
+## `world.extras`, so `--fast=N` does not change how it plays.
+##
+## Prints ONE line when the run ends (death, --stop-stage, --quit-after):  BOT {json}
+##   end stage time kills best_combo hp max_hp dmg_taken job awakened picks stage_times frames seed
+##   missing_sfx  +  skill dodges hp_min hp_min_pct hits iframe_dodges dmg_by_stage [[stage, dmg]..]
+##   dmg_by_kind {kind: dmg} (kind = EnemyDB kind of the attacker, "volatile" = elite death blast,
+##   "hazard" = ownerless circle of unknown origin, "unknown" = could not tell)  threats
+##   {seen, reacted, blind}
+
+const PLAN_DT := 0.05                    # world seconds between two full plans
+const TRAJ_DT := 0.04                    # candidate moves are predicted on this grid ...
+const TRAJ_N := 36                       # ... this many samples ahead (1.44 s)
+const HORIZON := 1.44
+const NDIR := 16                         # walk / dash directions tried
+const ACC_LAG := 0.05                    # seconds lost getting up to speed
+const BODY := 7.0                        # what Telegraph.contains() adds for the hero (PLAYER_RADIUS / 2)
+const MARGIN := 10.0                     # extra px the bot wants between itself and a hit area
+const URGENT := 0.28                     # dash when the best walk gets hit this soon
+const LANE_SLOW := 380.0                 # slowest / fastest thing that comes down a strip after it fires
+const LANE_FAST := 760.0
+const LUNGE_PAD := 34.0                  # a basic swing can carry the hero about this far (stick idle only)
+const TAP_HOLD := 0.05                   # seconds the thumb rests on a button
+const TH_STICK := 0                      # the thumb: on the stick ...
+const TH_GO := 1                         # ... in the air toward a button (the stick reads zero) ...
+const TH_BTN := 2                        # ... on the button ...
+const TH_BACK := 3                       # ... in the air back to the stick
+const DASH_DIST := 170.0                 # Player.DASH_DIST
+const DASH_TIME := 0.16                  # Player.DASH_TIME
+const IFR := 0.22                        # Player.DASH_IFRAMES
+const WALL := 150.0                      # closer than this to a wall counts as "cornered"
+const T_TELE := 0
+const T_RING := 1
+const T_PROJ := 2
+
+## Target choice: px added to the distance when ranking enemies (negative = hunt it first).
+const PRIO := {
+	&"bannerman": -700.0, &"mortar": -330.0, &"sniper": -300.0, &"shaman": -280.0, &"slinger": -180.0,
+	&"stalker": -60.0, &"mite": 20.0, &"brute": 120.0, &"shield": 220.0,
+}
+## Kinds worth a skill even when alone.
+const TOUGH: Array[StringName] = [&"shield", &"brute", &"splitter", &"charger", &"bannerman", &"mortar"]
+
+
+## One thing on screen that can hurt, and what the bot knows about it.
+class Threat:
+	var kind: int = 0
+	var tele: Telegraph = null
+	var ring: Dictionary = {}
+	var proj: Projectile = null
+	var src: StringName = &"unknown"     # attacker kind (for dmg_by_kind)
+	var vis: bool = false                # has been on screen
+	var noticed: bool = false
+	var aware_at: float = INF            # world time from which the bot acts on it
+	var next_look: float = 0.0           # next chance to notice it
+	var ok: bool = true                  # the bot knows the right answer to this one
+	var size_k: float = 1.0              # perceived size / true size
+	var t_err: float = 0.0               # perceived fire time - true fire time (seconds)
+	var mark: int = 0
+	var fired_seen: bool = false
+	var lock_seen: bool = false
+	var fired_at: float = 0.0
+	var f_last: Vector2 = Vector2.ZERO   # followed node: last position / velocity estimate
+	var f_vel: Vector2 = Vector2.ZERO
+	var f_has: bool = false
+
+
+## Rides in world.extras so the bot is ticked once per world step.
+class Ticker extends Node2D:
+	var dead: bool = false
+	var fn: Callable
+	var draw_fn: Callable
+	func tick(dt: float) -> void:
+		if fn.is_valid():
+			fn.call(dt)
+		if draw_fn.is_valid():
+			queue_redraw()
+	func _draw() -> void:
+		if draw_fn.is_valid():
+			draw_fn.call(self)
+
+
+# --- the human model ---------------------------------------------------------------------------------
+var skill_lv: float = 0.7
+var _rng := RandomNumberGenerator.new()
+var _react: float = 0.26
+var _p_notice: float = 0.9
+var _p_correct: float = 0.9
+var _aim_sigma: float = 0.2
+var _time_sigma: float = 0.04
+var _size_sigma: float = 0.05
+var _mash_p: float = 0.1
+var _thumb_travel: float = 0.1           # seconds between the stick and a button
+var _two_thumbs: bool = false
+var _prio_p: float = 0.8
+var _no_dodge: bool = false
+var _idle: bool = false
+var _debug: bool = false
+var _log: bool = false
+
+# moods, re-rolled every few seconds
+var _mood_at: float = -1.0
+var _mash: bool = false
+var _space_k: float = 1.0
+var _orb_minded: bool = true
+var _use_prio: bool = true
+var _aim_at: float = -1.0
+var _aim_err: float = 0.0
+var _strafe: float = 1.0
+var _strafe_at: float = 0.0
+var _hold: bool = false                  # in reach: stand and let the combo work (else circle)
+
+# --- perception ----------------------------------------------------------------------------------------
+var _recs: Dictionary = {}               # instance id -> Threat (telegraphs, projectiles)
+var _ring_recs: Array[Threat] = []
+var _aware: Array[Threat] = []           # what the bot acts on this step
+var _fired: Array[Threat] = []           # telegraphs that went off lately (attribution, ring lore)
+## "kind:r/10" -> the shockwave that follows that slam. Learned whenever one is seen; the entry below
+## is what anyone who has met a brute before already knows (design: r 120 slam, ring 420 px/s to r 520).
+var _ring_lore: Dictionary = {
+	"brute:12": {"speed": 420.0, "r0": 0.0, "r_max": 520.0, "share": 0.625},
+}
+var _vol_pos: Array[Vector2] = []        # where volatile elites are dying
+var _vol_t: Array[float] = []
+var _sweep: int = 0
+
+# --- plan ------------------------------------------------------------------------------------------------
+var _ticker: Ticker = null
+var _plan_t: float = 0.0
+var _target: Enemy = null
+var _retarget_at: float = 0.0
+var _stand: float = 84.0                 # learned: edge distance from which basic attacks connect
+var _job_id: StringName = &""
+var _swing_est: float = 0.35
+var _prev_act_t: float = 0.0
+var _prev_act_id: StringName = &""
+var _in_basic: bool = false
+var _sw_edge: float = -1.0
+var _sw_conn: int = -1
+var _orb_pos: Vector2 = Vector2.ZERO
+var _cast_lock: float = 0.0
+
+var _t_dir: Vector2 = Vector2.ZERO       # tactical intent (before the safety layer)
+var _t_mag: float = 0.0
+var _t_attack: bool = false              # in reach of the target: the hero is (about to be) swinging
+var _t_skill: bool = false
+var _t_sub: bool = false
+
+var _out_dir: Vector2 = Vector2.ZERO     # what goes to the Pad
+var _out_skill: bool = false
+var _out_sub: bool = false
+var _dash_want: bool = false
+var _dash_dir: Vector2 = Vector2.RIGHT
+var _dash_expire: float = 0.0
+var _dash_hold: float = 0.0
+var _th: int = TH_STICK                  # where the thumb is
+var _th_at: float = 0.0                  # real time its current move ends
+var _th_btn: StringName = &""
+var _pushed: Vector2 = Vector2.ZERO      # where the stick pointed on the last step it was held
+var _esc_dir: Vector2 = Vector2.ZERO
+var _esc_t: float = -9.0
+var _away: Vector2 = Vector2.ZERO
+
+# candidate motion model (filled by _setup_motion / _eval)
+var _dirs: PackedVector2Array = PackedVector2Array()
+var _traj: PackedVector2Array = PackedVector2Array()
+var _m_p0: Vector2 = Vector2.ZERO
+var _m_speed: float = 250.0
+var _m_root: float = 0.0                 # seconds still slowed by the running action / stun
+var _m_root_mul: float = 0.0             # ... to this share of the speed
+var _m_lift: float = 0.0                 # seconds the stick is dead before a dash (the thumb is in the air)
+var _m_inv: float = 0.0                  # seconds of invulnerability left right now
+var _m_drift: Vector2 = Vector2.ZERO     # slide already under way (knockback, a running dash)
+var _m_drift_t: float = 0.0
+var _m_pre: Vector2 = Vector2.ZERO       # velocity while waiting for a delayed dash to start
+var _m_pad: float = 0.0                  # extra clearance asked of the candidate being tested
+var _e_dash: bool = false
+var _e_w: float = 0.0
+var _e_first: float = INF
+var _e_depth: float = 0.0
+var _b_cost: float = 0.0
+var _b_score: float = 0.0
+var _b_first: float = INF
+var _b_dir: Vector2 = Vector2.ZERO
+
+# --- bookkeeping -------------------------------------------------------------------------------------------
+var _last_stage: int = 0
+var _stop_stage: int = 0
+var _done: bool = false
+var _hooked: bool = false
+var _dmg_taken: float = 0.0
+var _stage_dmg: float = 0.0
+var _last_hp: float = -1.0
+var _last_shield: float = 0.0
+var _hp_min: float = INF
+var _hp_min_pct: float = 1.0
+var _hits: int = 0
+var _dodges: int = 0
+var _iframe_dodges: int = 0
+var _n_seen: int = 0
+var _n_reacted: int = 0
+var _n_blind: int = 0
+var _by_kind: Dictionary = {}
+var _dmg_by_stage: Array = []
+var _stage_times: Array = []
+var _stage_start_rt: float = 0.0
+var _dead_rt: float = -1.0
+
+
+func _ready() -> void:
+	_stop_stage = int(G.args.get("stop-stage", "0"))
+	_no_dodge = G.args.has("nododge")
+	_idle = G.args.has("idle")
+	_debug = G.args.has("bot-debug")
+	_log = G.args.has("bot-log")
+	_two_thumbs = int(G.args.get("bot-thumbs", "1")) >= 2
+	_init_skill()
+	_traj.resize(TRAJ_N + 1)
+	for i in NDIR:
+		_dirs.append(Vector2.RIGHT.rotated(TAU * float(i) / float(NDIR)))
+	G.on_bot_over(_on_over)
+	G.bot_node = self
+
+
+func _init_skill() -> void:
+	skill_lv = clampf(float(G.args.get("bot-skill", "0.7")), 0.0, 1.0)
+	var k := 1.0 - skill_lv
+	_react = 0.12 + 0.475 * k
+	_p_notice = 1.0 - 0.75 * pow(k, 1.5)
+	_p_correct = 1.0 - 0.6 * pow(k, 1.3)
+	_aim_sigma = deg_to_rad(3.0 + 30.0 * k)
+	_time_sigma = 0.012 + 0.09 * k
+	_size_sigma = 0.02 + 0.10 * k
+	_mash_p = clampf(1.15 - 1.5 * skill_lv, 0.0, 1.0)
+	_thumb_travel = 0.07 + 0.11 * minf(k / 0.8, 1.0)
+	_prio_p = pow(skill_lv, 0.7)
+	_rng.seed = G.seed_base * 2 + 31337
+
+
+func _process(_delta: float) -> void:
+	var w := G.world
+	if w == null or _done:
+		return
+	if _ticker == null or not is_instance_valid(_ticker) or _ticker.is_queued_for_deletion():
+		_ticker = Ticker.new()
+		_ticker.fn = bot_tick
+		_ticker.z_index = 80
+		if _debug:
+			_ticker.draw_fn = draw_debug
+		w.add_extra(_ticker)
+	var p := w.player
+	if p.dead:
+		_neutral()
+		# with a UI the Director shows the result screen instead of calling G.bot_run_over()
+		if _dead_rt < 0.0:
+			_dead_rt = G.rt
+		elif G.rt - _dead_rt >= 2.4:
+			finish("dead")
+	elif w.paused:
+		_neutral()
+
+
+## One world step (called by the Ticker, after the player, enemies, telegraphs and rings moved).
+func bot_tick(dt: float) -> void:
+	var w := G.world
+	if w == null or _done:
+		return
+	var p := w.player
+	_book(w, p)
+	if _done:
+		return
+	_sense(w, p, dt)
+	if p.dead or p.input_locked or _idle:
+		_neutral()
+		return
+	_watch_self(p)
+	_plan_t -= dt
+	if _plan_t <= 0.0:
+		_plan_t = PLAN_DT
+		_decide(w, p)
+	_act(p)
+
+
+func _neutral() -> void:
+	Pad.bot_stick = Vector2.ZERO
+	Pad.stick = Vector2.ZERO
+	if _th == TH_BTN:
+		Pad.release(_th_btn)
+	_th = TH_STICK
+	_pushed = Vector2.ZERO
+	_dash_want = false
+	_out_skill = false
+	_out_sub = false
+
+
+# --- bookkeeping -----------------------------------------------------------------------------------------
+
+func _book(w: World, p: Player) -> void:
+	var d := w.director
+	if not _hooked:
+		_hooked = true
+		p.off_owner(&"bot")
+		p.on(&"hurt", _on_hurt, &"bot")
+		p.on(&"dodge", _on_dodge, &"bot")
+	if d.stage != _last_stage:
+		if _last_stage > 0:
+			_stage_times.append([_last_stage, snappedf(d.run_time - _stage_start_rt, 0.1)])
+			_dmg_by_stage.append([_last_stage, snappedf(_stage_dmg, 0.1)])
+		_stage_dmg = 0.0
+		_stage_start_rt = d.run_time
+		_last_stage = d.stage
+		if _stop_stage > 0 and d.stage > _stop_stage:
+			finish("stop-stage")
+			return
+	if _last_hp >= 0.0 and p.hp < _last_hp - 0.0001:
+		_count_damage(_last_hp - p.hp, &"other")      # hp lost outside take_hit()
+	_last_hp = p.hp
+	_last_shield = p.shield
+	if d.stage > 0:
+		_hp_min = minf(_hp_min, p.hp)
+		_hp_min_pct = minf(_hp_min_pct, p.hp / maxf(p.max_hp, 1.0))
+
+
+func _count_damage(amount: float, kind: StringName) -> void:
+	if amount <= 0.0:
+		return
+	_dmg_taken += amount
+	_stage_dmg += amount
+	_by_kind[kind] = float(_by_kind.get(kind, 0.0)) + amount
+
+
+## Player hook "hurt": runs inside take_hit(), i.e. while the world is still resolving the attack.
+func _on_hurt(h: Hit) -> void:
+	var w := G.world
+	var p := w.player
+	var lost := maxf(0.0, h.amount - maxf(0.0, _last_shield - p.shield))
+	lost = minf(lost, maxf(_last_hp, 0.0))
+	_last_hp = p.hp
+	_last_shield = p.shield
+	_hits += 1
+	var kind := _attribute(w, p, h)
+	_count_damage(lost, kind)
+	if _log:
+		print("BOTHIT t=%.2f stage=%d by=%s dmg=%.1f hp=%.1f | %s" % [G.t, w.director.stage, kind, lost, p.hp, _why(w, p)])
+
+
+## --bot-log: what the bot knew about the thing that just hit it.
+func _why(w: World, p: Player) -> String:
+	var rec: Threat = null
+	for t in w.telegraphs:
+		if t.fired:
+			var r: Threat = _recs.get(t.get_instance_id())
+			if r != null and not r.fired_seen:
+				rec = r
+				break
+	if rec == null:
+		for rr in _ring_recs:
+			if bool(rr.ring.get("done", false)):
+				rec = rr
+	var know := "?"
+	if rec != null:
+		know = "noticed=%s aware_in=%.2f ok=%s size=%.2f terr=%.2f" % [rec.noticed, rec.aware_at - G.t, rec.ok, rec.size_k, rec.t_err]
+	return "%s mash=%s dash_cd=%.2f acting=%s want_dash=%s out=%s aware:%s" % [
+		know, _mash, p.cd_dash.left(), p.act.get("id", &"-"), _dash_want, _out_dir.snapped(Vector2(0.01, 0.01)), _threat_list()]
+
+
+func _threat_list() -> String:
+	var out := ""
+	for rec in _aware:
+		if rec.kind == T_TELE:
+			out += " %s/%s(%.2f)" % [rec.src, ["circle", "sector", "strip"][rec.tele.shape], rec.tele.dur - rec.tele.t]
+		elif rec.kind == T_RING:
+			out += " %s/ring(r=%.0f)" % [rec.src, float(rec.ring.r)]
+		else:
+			out += " %s/shot" % rec.src
+	return out
+
+
+func _on_dodge(_h: Hit) -> void:
+	_iframe_dodges += 1
+
+
+## Which enemy kind just hurt the hero? Exact for warning shapes, projectiles, rings and
+## Enemy.hurt_player(); a best guess for body hits that follow a warning (charges).
+func _attribute(w: World, p: Player, h: Hit) -> StringName:
+	for rec in _ring_recs:
+		if bool(rec.ring.get("done", false)) and not rec.fired_seen and (rec.ring.pos as Vector2).distance_squared_to(h.origin) < 4.0:
+			rec.fired_seen = true
+			return rec.src
+	for t in w.telegraphs:
+		if not t.fired:
+			continue
+		var rec: Threat = _recs.get(t.get_instance_id())
+		if rec == null or rec.fired_seen:
+			continue                       # fired on an earlier step
+		if t.on_fire.is_valid() or t.contains(p.position, Cfg.PLAYER_RADIUS):
+			return rec.src
+	for id: int in _recs:
+		var pr_rec: Threat = _recs[id]
+		if pr_rec.kind == T_PROJ and is_instance_valid(pr_rec.proj) and pr_rec.proj.position.distance_squared_to(h.origin) < 4.0:
+			return pr_rec.src
+	for e in w.enemies:
+		if e.position.distance_squared_to(h.origin) < 4.0:
+			return e.kind
+	# a body hit after its warning went off (a charge down its lane)
+	for i in range(_fired.size() - 1, -1, -1):
+		var fr := _fired[i]
+		if G.t - fr.fired_at <= 1.2 and fr.tele.on_fire.is_valid() and fr.tele.contains(p.position, Cfg.PLAYER_RADIUS + 40.0):
+			return fr.src
+	var near := w.nearest_enemy(h.origin, 90.0)
+	if near != null and (near.armored() or near.token):
+		return near.kind
+	return &"unknown"
+
+
+# --- perception --------------------------------------------------------------------------------------------
+
+func _mk(kind: int) -> Threat:
+	var rec := Threat.new()
+	rec.kind = kind
+	rec.ok = _rng.randf() < _p_correct
+	if rec.ok:
+		rec.size_k = clampf(1.0 + _rng.randfn(0.0, _size_sigma), 0.7, 1.3)
+	else:
+		rec.size_k = _rng.randf_range(0.55, 0.9)      # "I thought I was out of it"
+	rec.t_err = clampf(_rng.randfn(0.0, _time_sigma), -0.25, 0.25)
+	return rec
+
+
+## Has the bot registered this threat yet? (notice roll, then the reaction delay)
+func _look(rec: Threat, now: float) -> bool:
+	if not rec.noticed:
+		if now < rec.next_look:
+			return false
+		var pn := _p_notice * (1.0 - 0.04 * (1.0 - skill_lv) * minf(float(_aware.size()), 6.0))
+		if _rng.randf() < pn:
+			rec.noticed = true
+			rec.aware_at = now + _react * _rng.randf_range(0.85, 1.2) * (0.7 if rec.kind == T_PROJ else 1.0)
+		else:
+			rec.next_look = now + 0.25
+			return false
+	return now >= rec.aware_at
+
+
+func _sense(w: World, p: Player, dt: float) -> void:
+	_aware.clear()
+	_sweep += 1
+	var now := G.t
+	var pp := p.position
+	# volatile elites leave an ownerless blast where they die: remember where
+	for i in range(_vol_t.size() - 1, -1, -1):
+		if now - _vol_t[i] > 1.0:
+			_vol_t.remove_at(i)
+			_vol_pos.remove_at(i)
+	for e in w.enemies:
+		if e.affix == &"volatile" and e.dying_t >= 0.0:
+			var found := false
+			for i in _vol_pos.size():
+				if _vol_pos[i].distance_squared_to(e.position) < 900.0:
+					_vol_pos[i] = e.position
+					_vol_t[i] = now
+					found = true
+					break
+			if not found:
+				_vol_pos.append(e.position)
+				_vol_t.append(now)
+	# warning shapes
+	for t in w.telegraphs:
+		if t.cancelled:
+			continue
+		var id := t.get_instance_id()
+		var rec: Threat = _recs.get(id)
+		if rec == null:
+			rec = _mk(T_TELE)
+			rec.tele = t
+			rec.src = _tele_src(w, t)
+			_recs[id] = rec
+		rec.mark = _sweep
+		if t.fired:
+			if not rec.fired_seen:
+				rec.fired_seen = true
+				rec.fired_at = now
+				_fired.append(rec)
+				if _fired.size() > 12:
+					_fired.remove_at(0)
+				_n_seen += 1
+				if rec.noticed and rec.aware_at <= now:
+					_n_reacted += 1
+				else:
+					_n_blind += 1
+			continue
+		if t.follow != null and is_instance_valid(t.follow):
+			var fp := t.follow.position
+			if rec.f_has and dt > 0.0:
+				rec.f_vel = rec.f_vel.lerp((fp - rec.f_last) / dt, 0.2)
+			rec.f_last = fp
+			rec.f_has = true
+		if not rec.vis:
+			if not _tele_visible(w, t):
+				continue
+			rec.vis = true
+			rec.next_look = now
+		if t.track_mode != 0 and not rec.ok:
+			# "it is still aiming, I will deal with it later": a bot that does not know the pattern
+			# only reacts to the LOCK, one full reaction time after it
+			if t.t < t.track_until:
+				continue
+			if not rec.lock_seen:
+				rec.lock_seen = true
+				rec.noticed = false
+				rec.next_look = now
+		if not _no_dodge and _look(rec, now):
+			_aware.append(rec)
+	# a strip that launched something (a charge, a shot) stays a threat until that has gone by
+	if not _no_dodge:
+		for fr in _fired:
+			var ft := fr.tele
+			if ft.shape == Telegraph.Shape.STRIP and ft.on_fire.is_valid() and fr.noticed and fr.aware_at <= now:
+				if LANE_SLOW * (now - fr.fired_at) - 70.0 < ft.length:
+					_aware.append(fr)
+	# shockwave rings
+	for ring in w.rings:
+		var rr: Threat = null
+		for x in _ring_recs:
+			if is_same(x.ring, ring):
+				rr = x
+				break
+		if rr == null:
+			rr = _mk(T_RING)
+			rr.ring = ring
+			rr.vis = true
+			rr.next_look = now
+			_ring_src(w, rr)
+			_ring_recs.append(rr)
+		rr.mark = _sweep
+		if bool(ring.get("done", false)):
+			continue
+		if not _no_dodge and _look(rr, now):
+			_aware.append(rr)
+	for i in range(_ring_recs.size() - 1, -1, -1):
+		if _ring_recs[i].mark != _sweep:
+			_ring_recs.remove_at(i)
+	# enemy projectiles (lobbed ones never collide: their landing circle is the threat)
+	for pr in w.projectiles:
+		if pr.team != 1 or pr.dead or pr.lob:
+			continue
+		var pid := pr.get_instance_id()
+		var prec: Threat = _recs.get(pid)
+		if prec == null:
+			prec = _mk(T_PROJ)
+			prec.proj = pr
+			prec.src = _proj_src(w, pr)
+			_recs[pid] = prec
+		prec.mark = _sweep
+		if not prec.vis:
+			if not w.on_screen(pr.position, -30.0):
+				continue
+			prec.vis = true
+			prec.next_look = now
+		if _no_dodge or not _look(prec, now):
+			continue
+		# only shots that can come near matter
+		var rel := pp - pr.position
+		var sp := pr.vel.length()
+		if sp < 1.0 or (rel.length() > 60.0 and pr.vel.dot(rel) < 0.0):
+			continue
+		if absf(rel.cross(pr.vel / sp)) > 280.0 or rel.length() > sp * HORIZON + 300.0:
+			continue
+		_aware.append(prec)
+	if (_sweep & 31) == 0 and not _recs.is_empty():
+		for id2: int in _recs.keys():
+			if (_recs[id2] as Threat).mark != _sweep:
+				_recs.erase(id2)
+
+
+func _tele_visible(w: World, t: Telegraph) -> bool:
+	if t.shape == Telegraph.Shape.STRIP:
+		return w.on_screen(t.pos, 0.0) or w.on_screen(t.tip(), 0.0) or Mx.seg_dist(w.cam_pos, t.pos, t.tip()) < 380.0
+	return w.on_screen(t.pos, -t.r)
+
+
+func _tele_src(w: World, t: Telegraph) -> StringName:
+	if t.owner != null and is_instance_valid(t.owner):
+		return t.owner.kind
+	for i in _vol_pos.size():
+		if _vol_pos[i].distance_to(t.pos) < 40.0:
+			return &"volatile"
+	var b := w.boss()
+	if b != null:
+		return b.kind
+	for e in w.enemies:
+		if not e.dead and e.kind == &"mortar":
+			return &"mortar"
+	return &"hazard"
+
+
+func _proj_src(w: World, pr: Projectile) -> StringName:
+	var e := w.nearest_enemy(pr.position - pr.vel * 0.02, 160.0)
+	if e != null:
+		return e.kind
+	var b := w.boss()
+	return b.kind if b != null else &"shot"
+
+
+## Who threw this ring? Also learns "this attack is followed by a ring" for next time.
+func _ring_src(w: World, rr: Threat) -> void:
+	var c: Vector2 = rr.ring.pos
+	rr.src = &"ring"
+	for i in range(_fired.size() - 1, -1, -1):
+		var fr := _fired[i]
+		if G.t - fr.fired_at <= 0.15 and fr.tele.pos.distance_to(c) < 60.0:
+			rr.src = fr.src
+			if fr.tele.shape == Telegraph.Shape.CIRCLE:
+				var key := _lore_key(fr.src, fr.tele.r)
+				if _ring_lore.has(key) and fr.ok and fr.noticed and fr.aware_at <= G.t:
+					# the bot was waiting for exactly this ring: no fresh reaction time needed
+					rr.noticed = true
+					rr.aware_at = G.t
+					rr.ok = true
+					rr.t_err = fr.t_err
+				_ring_lore[key] = {
+					"speed": float(rr.ring.speed), "r0": float(rr.ring.r), "r_max": float(rr.ring.r_max),
+					"share": float(rr.ring.amount) / maxf(fr.tele.amount, 0.01),
+				}
+			return
+	var e := w.nearest_enemy(c, 200.0)
+	if e != null:
+		rr.src = e.kind
+
+
+func _lore_key(src: StringName, r: float) -> String:
+	return "%s:%d" % [src, int(r / 10.0)]
+
+
+# --- watching the own body: swing length, reach ---------------------------------------------------------------
+
+func _watch_self(p: Player) -> void:
+	if p.job.id != _job_id:
+		_job_id = p.job.id
+		_stand = clampf(p.job.aim_range * 0.42, 40.0, 320.0)
+	if p.acting():
+		var aid: StringName = p.act.get("id", &"")
+		if p.act_t < _prev_act_t or aid != _prev_act_id:
+			_swing_done(p)
+			_in_basic = p.act.get("kind", &"") == &"basic"
+			if _in_basic:
+				_swing_est = lerpf(_swing_est, p.act_dur, 0.3)
+				_sw_conn = p.connected_swing
+				_sw_edge = -1.0
+				if is_instance_valid(p.aim_target) and not p.aim_target.dead:
+					_sw_edge = p.position.distance_to(p.aim_target.position) - p.aim_target.radius
+		_prev_act_t = p.act_t
+		_prev_act_id = aid
+	else:
+		_swing_done(p)
+		_prev_act_t = 0.0
+		_prev_act_id = &""
+
+
+## A basic swing ended: did it connect from where it started? Learn the reach from that.
+func _swing_done(p: Player) -> void:
+	if not _in_basic:
+		return
+	_in_basic = false
+	if _sw_edge < 0.0:
+		return
+	var hi := p.job.aim_range * 0.85
+	if p.connected_swing != _sw_conn:
+		_stand = clampf(maxf(_stand, _sw_edge - 20.0), 30.0, hi)
+	elif _sw_edge <= _stand + 22.0:
+		_stand = clampf(lerpf(_stand, minf(_stand, _sw_edge - 26.0), 0.5), 30.0, hi)
+
+
+# --- tactics: who to hit, where to stand ------------------------------------------------------------------------
+
+func _target_ok() -> bool:
+	return _target != null and is_instance_valid(_target) and not _target.dead and _target.targetable
+
+
+## Winding up to blow itself up (자폭병): a circle that follows its own body.
+func _fusing(e: Enemy) -> bool:
+	for t in e.telegraphs:
+		if not t.fired and not t.cancelled and t.shape == Telegraph.Shape.CIRCLE and (t.follow == e or e.kind == &"bomber"):
+			return true
+	return false
+
+
+func _recovering(e: Enemy) -> bool:
+	if e.stun_t > 0.0:
+		return true
+	for fr in _fired:
+		if G.t - fr.fired_at <= 1.0 and fr.tele.owner == e:
+			return true
+	return false
+
+
+func _pick_target(w: World, p: Player) -> void:
+	var best: Enemy = null
+	var bs := INF
+	var pp := p.position
+	for e in w.enemies:
+		if e.dead or not e.targetable:
+			continue
+		var edge := e.position.distance_to(pp) - e.radius
+		var sc := edge
+		if _use_prio and not _mash:
+			sc += float(PRIO.get(e.kind, 0.0))
+			if e.kind == &"bomber" and edge < 240.0:
+				sc -= 120.0                 # cut it down before it gets to light the fuse
+			if _fusing(e):
+				sc += 3000.0                # never walk into a lit fuse
+			elif _recovering(e):
+				sc -= 110.0                 # punish window
+		if e == _target:
+			sc -= 40.0
+		if sc < bs:
+			bs = sc
+			best = e
+	_target = best
+
+
+## Unit-ish vector pointing into the arena when `q` is near a wall (ZERO in the open).
+func _inward(q: Vector2) -> Vector2:
+	var a := Cfg.ARENA
+	var v := Vector2.ZERO
+	var dl := q.x - a.position.x
+	var dr := a.end.x - q.x
+	var du := q.y - a.position.y
+	var dd := a.end.y - q.y
+	if dl < WALL:
+		v.x += 1.0 - dl / WALL
+	if dr < WALL:
+		v.x -= 1.0 - dr / WALL
+	if du < WALL:
+		v.y += 1.0 - du / WALL
+	if dd < WALL:
+		v.y -= 1.0 - dd / WALL
+	return v
+
+
+func _orb_wanted(w: World, p: Player, hp_frac: float, idle_now: bool) -> bool:
+	if w.orbs.is_empty() or hp_frac >= 0.92:
+		return false
+	var bd := INF
+	for o in w.orbs:
+		if bool(o.fly):
+			continue
+		var op: Vector2 = o.pos
+		var d := op.distance_to(p.position)
+		if d < bd:
+			bd = d
+			_orb_pos = op
+	if bd == INF:
+		return false
+	if not _orb_minded:
+		return bd < 150.0
+	return idle_now or hp_frac < 0.55 or bd < 260.0
+
+
+func _tactic(w: World, p: Player) -> void:
+	_t_dir = Vector2.ZERO
+	_t_mag = 0.0
+	_t_attack = false
+	_t_skill = false
+	_t_sub = false
+	var now := G.t
+	if now >= _mood_at:
+		_mood_at = now + 2.5
+		_mash = _rng.randf() < _mash_p
+		_space_k = 1.0 - (1.0 - skill_lv) * _rng.randf_range(0.0, 0.6)
+		_orb_minded = _rng.randf() < 0.35 + 0.65 * skill_lv
+		_use_prio = _rng.randf() < _prio_p
+	if now >= _aim_at:
+		_aim_at = now + 0.35
+		_aim_err = _rng.randfn(0.0, _aim_sigma)
+	if now >= _strafe_at:
+		_strafe_at = now + _rng.randf_range(0.8, 1.8)
+		_strafe = -_strafe
+		_hold = _rng.randf() < 0.75 - 0.45 * skill_lv     # the better the player, the less he stands still
+	if now >= _retarget_at or not _target_ok():
+		_retarget_at = now + 0.3
+		_pick_target(w, p)
+	var e := _target
+	var pp := p.position
+	var hp_frac := p.hp / maxf(p.max_hp, 1.0)
+	var edge := INF
+	var n := Vector2(p.facing, 0)
+	if e != null:
+		var to := e.position - pp
+		var dist := to.length()
+		edge = dist - e.radius
+		if dist > 1.0:
+			n = to / dist
+	var stand := _stand * _space_k
+	var reach_at := _stand + 20.0
+	if _orb_wanted(w, p, hp_frac, e == null):
+		var ov := _orb_pos - pp
+		if ov.length() > 12.0:
+			_t_dir = ov.normalized()
+			_t_mag = 1.0
+		_t_attack = e != null and edge <= reach_at * 0.7      # only swat what stands in the way
+		return
+	if e == null:
+		# between waves: back toward the middle, never wait in a corner
+		if pp.length() > 90.0:
+			_t_dir = -pp.normalized()
+			_t_mag = 0.7
+		return
+	if _mash:
+		# the sloppy way: straight into the nearest one and stay in its face
+		_t_dir = n
+		_t_mag = 1.0 if edge > 26.0 else 0.6
+		_t_attack = edge <= p.engage_reach()
+	else:
+		var in_reach := edge <= reach_at
+		var cur := -n                              # from the enemy to me
+		var off := cur                             # where I would like to stand, seen from the enemy
+		var inw := _inward(e.position)
+		if inw != Vector2.ZERO:
+			off = (cur + inw * 1.2).normalized()       # keep the enemy between me and the wall
+		var ang := cur.angle_to(off)
+		if absf(ang) > 0.6 and stand < 170.0 and edge < stand + 150.0:
+			# go round it at arm's length
+			var tang := cur.rotated(signf(ang) * PI * 0.5)
+			var radial := clampf((edge - stand) / 50.0, -1.0, 1.0)
+			_t_dir = (tang + n * radial * 0.8).normalized()
+			_t_mag = 1.0
+			_t_attack = in_reach and absf(ang) < 1.25
+			if _t_attack:
+				_t_mag = 0.75                      # keeps circling: the hero swings on the move
+		elif edge > stand:
+			_t_dir = n
+			_t_mag = 1.0
+			_t_attack = in_reach
+		else:
+			# In reach: the hero swings by himself (and aims by himself). What is left to do is footwork.
+			_t_attack = true
+			if stand > 130.0 and edge < stand * 0.45:
+				_t_dir = -n                        # a ranged job backs off
+				_t_mag = 0.45
+			elif edge < stand * 0.45 and stand > 50.0:
+				_t_dir = (-n + n.orthogonal() * (0.7 * _strafe)).normalized()    # too close: back to arm's length
+				_t_mag = 0.6
+			elif _hold:
+				_t_dir = n                         # stand: an idle stick lets every swing lunge and land
+				_t_mag = 0.0
+			else:
+				var radial2 := clampf((edge - stand * 0.8) / 40.0, -1.0, 1.0)
+				_t_dir = (n.orthogonal() * _strafe + n * (radial2 * 0.6)).normalized()   # circle at arm's length
+				_t_mag = 0.6
+		if not in_reach:
+			var inp := _inward(pp)
+			if inp != Vector2.ZERO:
+				_t_dir = (_t_dir + inp * 0.8).normalized()
+	# casts
+	if now < _cast_lock or edge > maxf(200.0, p.job.aim_range):
+		return
+	if p.job.skill_label != "" and p.cd_skill.ready():
+		_t_skill = _worth_casting(w, p, e, edge)
+	elif not p.sub_skill.is_empty() and p.cd_sub.ready():
+		_t_sub = _worth_casting(w, p, e, edge)
+
+
+func _worth_casting(w: World, p: Player, e: Enemy, edge: float) -> bool:
+	if _mash:
+		return edge < 190.0
+	var near := 0
+	for o in w.enemies:
+		if not o.dead and o.targetable and o.position.distance_to(p.position) - o.radius < 210.0:
+			near += 1
+	if near >= 2 or e.is_boss or e.is_elite or e.kind in TOUGH:
+		return true
+	return e.hp > p.atk() * 2.5          # a lone, nearly dead fodder is not worth a cooldown
+
+
+# --- the plan: tactics first, then the safety layer -----------------------------------------------------------------
+
+func _decide(w: World, p: Player) -> void:
+	_tactic(w, p)
+	_out_dir = _t_dir.rotated(_aim_err) * _t_mag
+	_out_skill = _t_skill
+	_out_sub = _t_sub
+	if _dash_want and G.t > _dash_expire:
+		_dash_want = false
+	if _aware.is_empty():
+		_dash_want = false
+		return
+	_safety(p)
+
+
+## Seconds until a dash could start (cooldown, hit stun, an action that cannot be cancelled yet).
+func _dash_wait(p: Player) -> float:
+	var wait := p.cd_dash.left()
+	if p.stun_t > 0.0:
+		wait = maxf(wait, p.stun_t)
+	if p.acting() and p.act.get("kind", &"") != &"basic":     # (a dash cuts an auto-attack at any moment)
+		var f := p.act_frac()
+		var cancel := float(p.act.get("cancel", 0.7))
+		if f < cancel:
+			var pre: bool = p.act.get("dash_cancel", false)
+			if not (pre and f < float(p.act.get("strike_t", 0.0))):
+				wait = maxf(wait, (cancel - f) * p.act_dur)
+	return wait
+
+
+## Seconds until the thumb could be ON the dash button: it has to leave the stick first (after one
+## step of pushing the stick where the dash must go), or finish the tap it is busy with.
+func _thumb_wait() -> float:
+	if _two_thumbs:
+		return 0.0
+	match _th:
+		TH_STICK:
+			return _thumb_travel
+		TH_GO:
+			return maxf(0.0, _th_at - G.rt) if _th_btn == &"dash" else maxf(0.0, _th_at - G.rt) + TAP_HOLD + 2.0 * _thumb_travel
+		TH_BTN:
+			return maxf(0.0, _th_at - G.rt) + 2.0 * _thumb_travel
+	return maxf(0.0, _th_at - G.rt) + _thumb_travel
+
+
+func _setup_motion(p: Player) -> void:
+	_m_p0 = p.position
+	_m_speed = p.stats.get_stat(&"move") * p.speed_mul()
+	_m_inv = maxf(0.0, p.invuln_until - G.t)
+	_m_root = 0.0
+	_m_root_mul = 0.0
+	_m_drift = Vector2.ZERO
+	_m_drift_t = 0.0
+	if p.push != Vector2.ZERO:
+		var sp := p.push.length()
+		_m_drift = p.push / sp * (sp * sp / (2.0 * Actor.KNOCK_DECEL))
+		_m_drift_t = sp / Actor.KNOCK_DECEL
+	if p.stun_t > 0.0:
+		_m_root = p.stun_t
+	elif p.acting():
+		_m_root = maxf(0.0, p.act_dur - p.act_t)
+		if p.act.get("kind", &"") == &"dash":
+			var u := Mx.ease(Mx.E.OUT_QUAD, p.act_frac())
+			_m_drift = _dash_dir * (DASH_DIST * (1.0 - u))
+			_m_drift_t = maxf(_m_root, 0.01)
+		else:
+			_m_root_mul = float(p.act.get("move", 0.2))
+			if p.act.get("kind", &"") == &"basic":
+				_m_root_mul = maxf(_m_root_mul, Cfg.BASIC_MOVE_MIN)      # an auto-attack never holds the hero
+
+
+func _safety(p: Player) -> void:
+	_setup_motion(p)
+	# what the tactics want to do, as a candidate: swinging = more or less rooted on the spot
+	var tv := Vector2.ZERO
+	var shift := Vector2.ZERO
+	var c0 := 0.0
+	var first0 := INF
+	if _t_attack and _t_mag < 0.3:
+		# Standing in reach with the stick idle: every swing lunges at whatever the hero picked, so the
+		# spot is only safe with room to spare around it.
+		if _target_ok():
+			var to := _target.position - p.position
+			shift = to.normalized() * clampf(to.length() - _target.radius - 36.0, 0.0, 54.0)
+		_m_pad = LUNGE_PAD
+		c0 = _eval(Vector2.ZERO, 0.0, false, Vector2.ZERO)
+		first0 = _e_first
+		_m_pad = 0.0
+		_m_p0 += shift
+	else:
+		tv = _t_dir * (_t_mag * _m_speed)
+		c0 = _eval(tv, 0.0, false, Vector2.ZERO)
+		first0 = _e_first
+		if c0 <= 0.0 and _eval(Vector2.ZERO, 0.0, false, Vector2.ZERO) > 0.0 and _e_first < 0.8:
+			# the wandering tactical path happens to lead out of it: not good enough, leave on a straight line
+			c0 = 1.0e9
+			first0 = _e_first
+	if c0 <= 0.0:
+		_dash_want = false
+		return
+	if _mash and first0 > URGENT:
+		return                                       # keeps mashing until it is almost too late
+	if _t_attack and not _mash and first0 > _swing_est + 0.2:
+		_out_skill = false                           # no long casts with something on the way
+		_out_sub = false
+		_best_walk(_swing_est + 0.08)
+		if _b_cost <= 0.0:
+			return                                   # still time for one more swing before walking out
+	_m_p0 -= shift
+	_out_skill = false
+	_out_sub = false
+	# the most pressing threat: where "away" is (the sloppy escape direction)
+	_away = Vector2.ZERO
+	var soonest := INF
+	var ring_in := false                             # a shockwave is part of this (now or once the slam lands)
+	for rec in _aware:
+		var tt := 0.0
+		var c := p.position
+		if rec.kind == T_TELE:
+			tt = rec.tele.dur - rec.tele.t
+			c = rec.tele.pos
+			if rec.ok and rec.tele.shape == Telegraph.Shape.CIRCLE and _ring_lore.has(_lore_key(rec.src, rec.tele.r)):
+				ring_in = true
+		elif rec.kind == T_RING:
+			ring_in = true
+			c = rec.ring.pos
+			tt = (c.distance_to(p.position) - float(rec.ring.r)) / maxf(float(rec.ring.speed), 1.0)
+		elif is_instance_valid(rec.proj):
+			c = rec.proj.position
+			tt = c.distance_to(p.position) / maxf(rec.proj.vel.length(), 1.0)
+		if tt < soonest and c.distance_to(p.position) > 1.0:
+			soonest = tt
+			_away = (p.position - c).normalized()
+	_best_walk(0.0)
+	var wc := _b_cost
+	var wfirst := _b_first
+	var wdir := _b_dir
+	if wc <= 0.0:
+		_escape(wdir)
+		return
+	# Walking does not get out of everything. `keep`: it does not even make it less bad (a shockwave
+	# that cannot be outrun) - then the hero carries on and waits for the moment to dash through.
+	var keep := wc >= c0 - 0.01
+	# the dash is a TAP: the thumb leaves the stick for it, and the hero coasts to a stop meanwhile
+	_m_lift = 0.0 if _two_thumbs else _thumb_travel
+	var dw := maxf(_dash_wait(p), _thumb_wait())
+	if dw < 0.6 and wfirst <= HORIZON - 0.3:   # (later than that: nothing to spend the dash on yet)
+		_m_pre = tv if keep else wdir * _m_speed     # what the hero does until the thumb lifts
+		_best_dash(dw, p)
+		var dc := _b_cost
+		var ddir := _b_dir
+		if dc < wc - 0.01:
+			# as late as is still safe: the dash has a long cooldown
+			var urgent := wfirst <= URGENT + dw
+			var go := urgent
+			if not go and dc <= 0.0:
+				go = _eval(ddir * _m_speed, dw + 0.12, true, ddir) > 0.0     # the window is closing
+			if go and ring_in:
+				# ... unless a dash timed on the hit itself does better (or, with time left, just as well):
+				# THROUGH a shockwave instead of running from it
+				for j in 2:
+					var late := wfirst - (0.05 if j == 0 else 0.11)
+					if late > dw + 0.04:
+						_best_dash(late, p)
+						if _b_cost < dc - 0.01 or (not urgent and _b_cost <= dc + 0.01):
+							go = false
+							break
+			if go:
+				_m_pre = Vector2.ZERO
+				if _log and not _dash_want:
+					print("BOTDASH t=%.2f wait=%.2f walk_cost=%.1f walk_first=%.2f dash_cost=%.1f %s" % [G.t, dw, wc, wfirst, dc, _threat_list()])
+				_dash_want = true
+				_dash_dir = ddir.rotated(_aim_err * 0.5)
+				_dash_expire = G.t + dw + 0.2
+				_out_dir = _dash_dir
+				return
+		_m_pre = Vector2.ZERO
+	if keep:
+		_dash_want = false
+		return
+	_escape(wdir)                                    # least bad: buys time
+
+
+func _escape(dir: Vector2) -> void:
+	_dash_want = false
+	_out_dir = dir.rotated(_aim_err * 0.5)
+	_esc_dir = dir
+	_esc_t = G.t
+
+
+## Try standing still and walking in NDIR directions, starting `w` seconds from now.
+func _best_walk(w: float) -> void:
+	_b_cost = INF
+	_b_score = -INF
+	_b_first = INF
+	_b_dir = Vector2.ZERO
+	if w <= 0.0 and G.t - _esc_t < 0.3 and _esc_dir != Vector2.ZERO:
+		# already on the way out: keep to that line while it still works (no dithering)
+		if _eval(_esc_dir * _m_speed, 0.0, false, Vector2.ZERO) <= 0.0:
+			_b_cost = 0.0
+			_b_dir = _esc_dir
+			return
+	for i in NDIR + 1:
+		var dir := Vector2.ZERO if i == NDIR else _dirs[i]
+		var c := _eval(dir * _m_speed, w, false, Vector2.ZERO)
+		var sc := _score(dir, 0.5)
+		if c > 0.0:
+			sc += _e_first * 2.0 - _e_depth * 0.02       # among losers: buy time, end near the edge
+		if c < _b_cost - 0.01 or (c <= _b_cost + 0.01 and sc > _b_score):
+			_b_cost = c
+			_b_score = sc
+			_b_first = _e_first
+			_b_dir = dir
+
+
+func _best_dash(w: float, _p: Player) -> void:
+	_b_cost = INF
+	_b_score = -INF
+	_b_first = INF
+	_b_dir = Vector2.ZERO
+	for i in NDIR:
+		var dir := _dirs[i]
+		var c := _eval(dir * _m_speed, w, true, dir)
+		var sc := _score(dir, w + 0.3)
+		if c > 0.0:
+			sc += _e_first * 2.0 - _e_depth * 0.02
+		if c < _b_cost - 0.01 or (c <= _b_cost + 0.01 and sc > _b_score):
+			_b_cost = c
+			_b_score = sc
+			_b_first = _e_first
+			_b_dir = dir
+
+
+## How much the bot LIKES where a candidate takes it (used between equally safe candidates).
+func _score(dir: Vector2, at: float) -> float:
+	var q := _traj_at(at)
+	var sc := 0.0
+	if _target_ok():
+		sc -= absf(q.distance_to(_target.position) - _target.radius - _stand) * 0.008 * skill_lv   # stay in reach to punish
+	else:
+		sc -= q.length() * 0.0008
+	sc -= _inward(q).length() * 0.9                      # not into a wall, never into a corner
+	sc += dir.dot(_t_dir) * 0.25
+	sc += dir.dot(_away) * (1.0 - skill_lv)              # the sloppy just run straight away
+	if G.t - _esc_t < 0.25:
+		sc += dir.dot(_esc_dir) * 0.35                   # do not dither
+	return sc
+
+
+# --- candidate prediction --------------------------------------------------------------------------------------------
+
+## Predicted damage if the hero moves like this: waits `w` seconds, then walks with velocity `v`
+## (or dashes along `dd` and walks on). Fills _e_first (time of the first hit) and _e_depth.
+func _eval(v: Vector2, w: float, dash: bool, dd: Vector2) -> float:
+	_build_traj(v, w, dash, dd)
+	_e_dash = dash
+	_e_w = w
+	_e_first = INF
+	_e_depth = 0.0
+	var cost := 0.0
+	for rec in _aware:
+		if rec.kind == T_TELE:
+			cost += _cost_tele(rec)
+		elif rec.kind == T_RING:
+			cost += _cost_ring(rec)
+		else:
+			cost += _cost_proj(rec)
+	return cost
+
+
+func _build_traj(v: Vector2, w: float, dash: bool, dd: Vector2) -> void:
+	var a := Cfg.ARENA
+	var x0 := a.position.x + Cfg.ARENA_PAD
+	var x1 := a.end.x - Cfg.ARENA_PAD
+	var y0 := a.position.y + Cfg.ARENA_PAD
+	var y1 := a.end.y - Cfg.ARENA_PAD
+	var root := 0.0 if dash else maxf(0.0, _m_root - w)
+	for k in TRAJ_N + 1:
+		var t := k * TRAJ_DT
+		var q := _m_p0
+		if _m_drift_t > 0.0:
+			q += _m_drift * minf(t / _m_drift_t, 1.0)
+		var tm := t - w
+		if dash and w > 0.0:
+			var tp := minf(t, w - _m_lift)
+			if tp > 0.0:
+				q += _m_pre * (minf(tp, _m_root) * _m_root_mul + maxf(0.0, tp - _m_root - ACC_LAG))
+		if tm > 0.0:
+			if dash:
+				var u := minf(tm / DASH_TIME, 1.0)
+				q += dd * (DASH_DIST * (1.0 - (1.0 - u) * (1.0 - u)))
+				if tm > DASH_TIME:
+					q += v * ((tm - DASH_TIME) * 0.85)
+			else:
+				q += v * (minf(tm, root) * _m_root_mul + maxf(0.0, tm - root - ACC_LAG))
+		_traj[k] = Vector2(clampf(q.x, x0, x1), clampf(q.y, y0, y1))
+
+
+func _traj_at(t: float) -> Vector2:
+	var f := clampf(t / TRAJ_DT, 0.0, float(TRAJ_N))
+	var k := int(f)
+	if k >= TRAJ_N:
+		return _traj[TRAJ_N]
+	return _traj[k].lerp(_traj[k + 1], f - float(k))
+
+
+## Is the hero invulnerable `ts` seconds from now under the candidate being tested?
+func _inv_at(ts: float) -> bool:
+	return ts < _m_inv or (_e_dash and ts >= _e_w - 0.001 and ts < _e_w + IFR - 0.03)
+
+
+## > 0: point q is that many px INSIDE the shape (grown by `pad`); <= 0: outside.
+func _depth(shape: int, q: Vector2, pos: Vector2, dir: Vector2, r: float, half: float, length: float, width: float, pad: float) -> float:
+	if shape == Telegraph.Shape.CIRCLE:
+		return r + pad - q.distance_to(pos)
+	if shape == Telegraph.Shape.SECTOR:
+		var v := q - pos
+		var d := v.length()
+		var rad := r + pad - d
+		if rad <= 0.0 or d < pad + 6.0 or half >= PI - 0.001:
+			return rad
+		var lim := half + asin(clampf(pad / d, 0.0, 1.0))
+		return minf(rad, (lim - absf(dir.angle_to(v))) * d)
+	return width * 0.5 + pad - Mx.seg_dist(q, pos, pos + dir * length)
+
+
+func _cost_tele(rec: Threat) -> float:
+	var t := rec.tele
+	if t.fired:
+		# the warning is gone, the attack it started is still coming down the lane
+		if _lane_hit(rec, t.pos, t.dir, rec.fired_at - G.t):
+			return t.amount if t.amount > 0.0 else 8.0
+		return 0.0
+	var tf := maxf(0.0, t.dur - t.t + rec.t_err)
+	if tf > HORIZON:
+		return 0.0
+	var pos := t.pos
+	var dir := t.dir
+	var pad := BODY + MARGIN + _m_pad
+	if t.follow != null and is_instance_valid(t.follow):
+		# it moves with its owner (a lit bomber, a leaping boss): lead it, and keep a wider berth
+		pos = t.follow.position + t.follow_offset + rec.f_vel * (tf * 0.7)
+		pad += 6.0 + rec.f_vel.length() * tf * 0.3
+	if t.track_mode != 0 and t.t < t.track_until:
+		# still re-aiming at the hero: it will lock onto wherever this candidate is by then
+		var pl := _traj_at(minf(t.track_until - t.t, tf))
+		if t.track_mode == 1:
+			pos = pl
+		else:
+			var av := pl - pos
+			if av.length() > 1.0:
+				dir = av.normalized()
+	var r := t.r * rec.size_k
+	var wd := t.width * rec.size_k
+	var hit := false
+	var depth := 0.0
+	if not _inv_at(tf):
+		depth = _depth(t.shape, _traj_at(tf), pos, dir, r, t.half, t.length, wd, pad)
+		hit = depth > 0.0
+	if not hit and t.on_fire.is_valid():
+		# a custom attack may live on after its warning: a charge down the lane, a shot down the line
+		if t.shape == Telegraph.Shape.STRIP:
+			hit = _lane_hit(rec, pos, dir, tf)
+		else:
+			for j in 2:
+				var ts := tf + (0.06 if j == 0 else 0.12)
+				if not _inv_at(ts):
+					depth = _depth(t.shape, _traj_at(ts), pos, dir, r, t.half, t.length, wd, pad)
+					if depth > 0.0:
+						hit = true
+						break
+	var cost := 0.0
+	if hit:
+		cost = t.amount if t.amount > 0.0 else 8.0
+		_e_first = minf(_e_first, tf)
+		_e_depth += depth
+	if rec.ok and t.shape == Telegraph.Shape.CIRCLE:
+		# known: this slam throws a shockwave when it lands
+		var key := _lore_key(rec.src, t.r)
+		if _ring_lore.has(key):
+			var lore: Dictionary = _ring_lore[key]
+			cost += _ring_scan(pos, float(lore.r0), float(lore.speed), float(lore.r_max), maxf(t.amount, 1.0) * float(lore.share), tf, true)
+	return cost
+
+
+## A strip whose attack travels down it once it fires (`tf` seconds from now; negative = it already
+## did): a body or a shot moving at LANE_SLOW .. LANE_FAST px/s. Is the candidate in its way?
+func _lane_hit(rec: Threat, pos: Vector2, dir: Vector2, tf: float) -> bool:
+	var t := rec.tele
+	var half := t.width * rec.size_k * 0.5 + BODY + MARGIN + _m_pad
+	for k in range(maxi(0, int(ceil(tf / TRAJ_DT))), TRAJ_N + 1):
+		var ts := k * TRAJ_DT
+		var tau := ts - tf                       # seconds since the launch
+		var s0 := LANE_SLOW * tau - 70.0
+		if s0 > t.length:
+			break
+		var rel := _traj[k] - pos
+		var along := rel.dot(dir)
+		if along < s0 or along > minf(LANE_FAST * tau + 70.0, t.length + half):
+			continue
+		if absf(rel.cross(dir)) > half or _inv_at(ts):
+			continue
+		_e_first = minf(_e_first, ts)
+		_e_depth += half - absf(rel.cross(dir))
+		return true
+	return false
+
+
+func _cost_ring(rec: Threat) -> float:
+	var ring := rec.ring
+	var sp := float(ring.speed)
+	# a bot that does not know the trick does not trust the dash to carry it through
+	return _ring_scan(ring.pos, float(ring.r) - sp * rec.t_err, sp, float(ring.r_max), float(ring.amount), 0.0, rec.ok)
+
+
+## A ring growing from `c` (radius r0 at time t0, `sp` px/s) hurts once, when its edge reaches the
+## hero — unless they are invulnerable at that instant.
+func _ring_scan(c: Vector2, r0: float, sp: float, rmax: float, amount: float, t0: float, trust_dash: bool) -> float:
+	var k0 := maxi(0, int(ceil(t0 / TRAJ_DT)))
+	var rr := r0
+	for k in range(k0, TRAJ_N + 1):
+		var ts := k * TRAJ_DT
+		rr = r0 + sp * (ts - t0)
+		if rr > rmax + 30.0:
+			return 0.0                      # (the ring dies at r_max; a little slack so outrunning it is never a coin flip)
+		if _traj[k].distance_to(c) <= rr + BODY + 12.0:
+			if ts < _m_inv or (trust_dash and _inv_at(ts)):
+				return 0.0
+			_e_first = minf(_e_first, ts)
+			return amount
+	# Not there yet when the prediction ends. It still arrives unless the hero gets out of its range:
+	# running away only postpones a ring (it is faster than the hero).
+	var de := _traj[TRAJ_N].distance_to(c)
+	var vr := (de - _traj[TRAJ_N - 1].distance_to(c)) / TRAJ_DT
+	if sp <= vr + 1.0:
+		return 0.0
+	var tc := maxf(0.0, de - rr) / (sp - vr)
+	if de + vr * tc > rmax + 30.0:
+		return 0.0
+	_e_first = minf(_e_first, HORIZON + tc)
+	return amount
+
+
+func _cost_proj(rec: Threat) -> float:
+	var pr := rec.proj
+	if not is_instance_valid(pr) or pr.dead:
+		return 0.0
+	var u := pr.vel
+	var sp := u.length()
+	if sp < 1.0:
+		return 0.0
+	var q0 := pr.position
+	var rad := (pr.radius + Cfg.PLAYER_RADIUS) * maxf(rec.size_k, 0.8) + 6.0 + _m_pad
+	var n := mini(TRAJ_N, int((pr.max_range - pr.travelled) / sp / TRAJ_DT) + 1)
+	var prev := _traj[0] - q0
+	for k in range(1, n + 1):
+		var ts := k * TRAJ_DT
+		var rel := _traj[k] - (q0 + u * ts)
+		if Mx.seg_dist(Vector2.ZERO, prev, rel) <= rad and not _inv_at(ts - TRAJ_DT * 0.5):
+			_e_first = minf(_e_first, ts - TRAJ_DT)
+			return pr.amount if pr.amount > 0.0 else 6.0
+		prev = rel
+	return 0.0
+
+
+# --- output: the only place that touches the Pad ------------------------------------------------------------------------
+
+## The ONLY place that touches the Pad. One thumb: stick OR button, never both.
+func _act(p: Player) -> void:
+	var now := G.rt
+	var stick := _out_dir
+	if _dash_want:
+		stick = _dash_dir                 # push the stick where the dash must go: Pad remembers it
+	if _th == TH_STICK:
+		var want: StringName = &""
+		if _dash_want:
+			# lift early enough for the tap to land the moment the dash is possible
+			if _dash_wait(p) <= (0.0 if _two_thumbs else _thumb_travel) + 0.001 and (_two_thumbs or _pushed.dot(_dash_dir) > 0.96):
+				want = &"dash"
+		elif _out_skill:
+			want = &"skill"
+		elif _out_sub:
+			want = &"sub"
+		if want != &"":
+			_th = TH_GO
+			_th_btn = want
+			_th_at = now + (0.0 if _two_thumbs else _thumb_travel)
+	if _th == TH_GO and now >= _th_at:
+		Pad.press(_th_btn)
+		_th = TH_BTN
+		_th_at = now + TAP_HOLD
+		if _th_btn == &"dash":
+			_dash_want = false
+			_dash_hold = G.t + 0.05
+			_dodges += 1
+			_plan_t = maxf(_plan_t, 0.08)
+		else:
+			_out_skill = false
+			_out_sub = false
+			_cast_lock = G.t + 0.45
+	elif _th == TH_BTN and now >= _th_at:
+		Pad.release(_th_btn)
+		_th = TH_BACK
+		_th_at = now + (0.0 if _two_thumbs else _thumb_travel)
+	elif _th == TH_BACK and now >= _th_at:
+		_th = TH_STICK
+	if _th != TH_STICK:
+		# the thumb is off the stick (two thumbs: the other one keeps holding the dash line)
+		if not _two_thumbs:
+			stick = Vector2.ZERO
+		elif _th_btn == &"dash":
+			stick = _dash_dir
+	stick = stick.limit_length(1.0)
+	_pushed = stick.normalized() if stick.length() >= Pad.MEMO_MIN else Vector2.ZERO
+	Pad.bot_stick = stick
+	Pad.stick = stick
+
+
+# --- the end ---------------------------------------------------------------------------------------------------------------
+
+func _on_over(res: Dictionary) -> void:
+	finish("dead", res)
+
+
+func finish(why: String, _res: Dictionary = {}) -> void:
+	if _done:
+		return
+	_done = true
+	var w := G.world
+	var p := w.player
+	var names: Array = []
+	for c: Dictionary in w.director.picks:
+		names.append("%d:%s" % [int(c.get("stage", 0)), c.get("name", "?")])
+	var by_stage := _dmg_by_stage.duplicate()
+	if _last_stage > 0 and (why != "stop-stage" or _stage_dmg > 0.0):
+		by_stage.append([_last_stage, snappedf(_stage_dmg, 0.1)])
+	var by_kind := {}
+	for k: StringName in _by_kind:
+		by_kind[String(k)] = snappedf(float(_by_kind[k]), 0.1)
+	var out := {
+		"end": why, "stage": w.director.stage, "time": snappedf(w.director.run_time, 0.1), "kills": p.kills,
+		"best_combo": p.best_combo, "hp": snappedf(p.hp, 0.1), "max_hp": snappedf(p.max_hp, 0.1), "dmg_taken": snappedf(_dmg_taken, 1.0),
+		"job": p.job.id if p.job != null else &"", "awakened": p.awakened, "picks": names, "stage_times": _stage_times,
+		"frames": G.frame, "seed": G.seed_base, "missing_sfx": Sfx.missing_ids(),
+		"skill": snappedf(skill_lv, 0.01), "dodges": _dodges, "hp_min": snappedf(_hp_min if _hp_min < INF else p.hp, 0.1),
+		"hp_min_pct": snappedf(_hp_min_pct, 0.001), "hits": _hits, "iframe_dodges": _iframe_dodges,
+		"dmg_by_stage": by_stage, "dmg_by_kind": by_kind,
+		"threats": {"seen": _n_seen, "reacted": _n_reacted, "blind": _n_blind},
+	}
+	print("BOT ", JSON.stringify(out))
+	if not G.args.has("shots") and why != "quit":
+		get_tree().quit()
+
+
+# ======== LOOK ========
+# Nothing here is gameplay: `--bot-debug` draws what the bot believes so screenshots can be checked
+# against the real warnings. (The bot spawns no effects, so there are no _fx_* helpers.)
+
+func draw_debug(ci: CanvasItem) -> void:
+	var w := G.world
+	if w == null:
+		return
+	var p := w.player
+	var pp := p.position
+	# threats the bot is acting on (ring = aware), with its perceived size
+	for rec in _aware:
+		if rec.kind == T_TELE:
+			var t := rec.tele
+			if t.shape == Telegraph.Shape.STRIP:
+				var nrm := t.dir.orthogonal() * (t.width * rec.size_k * 0.5 + BODY + MARGIN)
+				Ink.stroke(ci, t.pos + nrm, t.tip() + nrm, 2.0, Pal.SHIELD)
+				Ink.stroke(ci, t.pos - nrm, t.tip() - nrm, 2.0, Pal.SHIELD)
+			else:
+				Ink.ring(ci, t.pos, t.r * rec.size_k + BODY + MARGIN, 2.0, Pal.SHIELD)
+		elif rec.kind == T_RING:
+			Ink.ring(ci, rec.ring.pos, float(rec.ring.r) + BODY + 4.0, 2.0, Pal.SHIELD)
+		elif is_instance_valid(rec.proj):
+			Ink.ring(ci, rec.proj.position, rec.proj.radius + Cfg.PLAYER_RADIUS + 6.0, 2.0, Pal.SHIELD)
+	# the plan: stick (green), pending dash (gold), target (elite colour)
+	if _out_dir.length() > 0.05:
+		Ink.stroke(ci, pp, pp + _out_dir * 70.0, 4.0, Pal.HEAL)
+	if _dash_want or G.t < _dash_hold + 0.2:
+		Ink.stroke(ci, pp, pp + _dash_dir * DASH_DIST, 4.0, Pal.GOLD)
+	if _target_ok():
+		Ink.ring(ci, _target.position, _target.radius + 8.0, 2.0, Pal.ELITE)
+	var label := "skill %.2f  %s  aware %d" % [skill_lv, "MASH" if _mash else "calm", _aware.size()]
+	ci.draw_string(G.font_bold, pp + Vector2(-70.0, 34.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Pal.DARK)

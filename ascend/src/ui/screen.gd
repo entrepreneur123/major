@@ -1,0 +1,161 @@
+class_name UiScreen
+extends Control
+## Base of every full-screen overlay (augment, awakening, title, pause, result). The Ui root
+## routes every touch here while the screen is open; nothing below it receives input.
+##
+## A screen subclass:
+##   func setup(...)            data from the game (called by Ui before it is shown)
+##   func layout()              place and MEASURE everything from ui.size and the insets (open + resize)
+##   func opened()              start sounds; set `lock_until` so a thumb still down cannot act
+##   func tick(dt)              call super.tick(dt): advances `t`, the buttons, and redraws when needed
+##   func _draw()               wash() first, then the content
+##   func pressed_button(id)    a Btn fired (finger released on it)
+##   func denied_button(id)     a disabled Btn was tapped (it already shook and played `ui_deny`)
+##   func tapped(pos)           touch-down that hit no button
+##   func back() -> bool        Android back / Esc; return true when handled
+##
+## Redraw policy: a screen redraws only while something moves — until `anim_until`, while a button
+## animates, or while `live` is true (a screen with an idling figure). Call touch_anim(sec) /
+## queue_redraw() when state changes.
+
+var ui: Ui
+var t: float = 0.0                      # real seconds since it opened
+var lock_until: float = 0.0             # touches that start before t reaches this are ignored
+var anim_until: float = 0.4             # keep redrawing at least until t reaches this
+var live: bool = false                  # true = redraw every frame
+var veil: float = 1.0                   # opacity of the white wash (screens animate it when they leave)
+var buttons: Array[UiKit.Btn] = []
+
+var _down_btn: UiKit.Btn = null
+var _down_index: int = -1
+
+
+func _init() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	material = Ink.mat()
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
+func layout() -> void:
+	pass
+
+
+func opened() -> void:
+	pass
+
+
+func tick(dt: float) -> void:
+	t += dt
+	var moving := live or t <= anim_until + dt
+	for b in buttons:
+		if b.tick(dt):
+			moving = true
+	if moving:
+		queue_redraw()
+
+
+# --- helpers for subclasses -------------------------------------------------------------------------------
+
+## The logical canvas size (720 × 1280 … 1600, wider on tablets).
+func canvas() -> Vector2:
+	return ui.size if ui != null else size
+
+
+## Keep redrawing for `sec` more seconds (something started to move).
+func touch_anim(sec: float) -> void:
+	anim_until = maxf(anim_until, t + sec)
+	queue_redraw()
+
+
+func add_button(id: StringName, label: String, look: int = UiKit.Btn.OUTLINE) -> UiKit.Btn:
+	var b := UiKit.Btn.new(id, label, look)
+	buttons.append(b)
+	return b
+
+
+func draw_buttons() -> void:
+	for b in buttons:
+		b.paint(self, t)
+
+
+## The court washes out to white: a paper-coloured sheet over the world that arrives in 0.12 s.
+func wash(k: float = 1.0) -> void:
+	var f := UiKit.prog(t, 0.0, 0.12) * veil * k
+	UiKit.fill(self, Rect2(Vector2.ZERO, canvas()), UiKit.a(UiKit.PAPER, f))
+
+
+# --- input ------------------------------------------------------------------------------------------------
+
+## Buttons: press on touch-down, fire on release over the same button. A touch-down on nothing goes
+## to tapped(). While a button is held, or before `lock_until`, new touches are ignored whole — and a
+## finger that was already down when the screen opened never reaches it (its release has no press).
+func touch(index: int, pos: Vector2, pressed: bool) -> void:
+	if pressed:
+		if _down_btn != null or t < lock_until:
+			return
+		for b in buttons:
+			if not b.hit(pos):
+				continue
+			if not b.enabled:
+				b.deny()
+				Sfx.play(&"ui_deny", 0.6)
+				queue_redraw()
+				denied_button(b.id)
+				return
+			b.down = true
+			_down_btn = b
+			_down_index = index
+			Sfx.play(&"ui_tap", 0.6)
+			queue_redraw()
+			return
+		tapped(pos)
+	elif index == _down_index and _down_btn != null:
+		var b2 := _down_btn
+		_down_btn = null
+		_down_index = -1
+		var fire := b2.down and b2.hit(pos)
+		b2.release(fire)
+		queue_redraw()
+		if fire:
+			pressed_button(b2.id)
+
+
+## A finger that slides off its button lets go of it (and takes it back when it returns).
+func drag(index: int, pos: Vector2) -> void:
+	if index == _down_index and _down_btn != null:
+		var on := _down_btn.hit(pos)
+		if on != _down_btn.down:
+			_down_btn.down = on
+			queue_redraw()
+
+
+func tapped(_pos: Vector2) -> void:
+	pass
+
+
+func pressed_button(_id: StringName) -> void:
+	pass
+
+
+func denied_button(_id: StringName) -> void:
+	pass
+
+
+func key(_code: int) -> void:
+	pass
+
+
+## Android back / Esc. Return true when handled.
+func back() -> bool:
+	return true
+
+
+## Let go of everything (the screen is about to animate out or lost focus).
+func release_all() -> void:
+	if _down_btn != null:
+		_down_btn.down = false
+	_down_btn = null
+	_down_index = -1

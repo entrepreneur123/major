@@ -1,0 +1,175 @@
+class_name Job
+extends RefCounted
+## Base class and CONTRACT for every job. novice.gd is the reference implementation.
+##
+## ---- ACTION dictionaries (what basic() / skill() / legacy casts return) --------------------------
+##   "id": StringName            unique per move, e.g. &"ninja_b1"
+##   "kind": StringName          &"basic" | &"skill" | &"sub" | &"other"   (dash is built into Player)
+##   "dur": float                seconds (at attack speed 1 when "aspd" is true)
+##   "aspd": bool                true = duration is divided by attack speed (basics). Skills: false.
+##   "clip": Array               Rig.clip(...) sampled over the action's 0..1 time
+##   "pose_fn": Callable         alternative to "clip": func(p: Player, t01: float, out: PackedFloat32Array)
+##   "move": float               movement multiplier while acting (0 = rooted). Default 0.2.
+##                               BASIC attacks run by themselves (auto-attack), so they must not take
+##                               the stick away: use 0.75–1.0 for them. Skills may commit (0–0.4).
+##   "legs": bool                FREE LEGS. true = the clip only drives the upper body and the legs keep
+##                               standing / running under it; false = the clip owns the whole body.
+##                               Default: true when "move" >= 0.5, else false.
+##   "aim": String               "auto" (nearest enemy within aim_range, else stick, else facing) — default
+##                               "stick" (stick direction, else facing) | "keep" (keep the current aim)
+##   "aim_range": float          auto-target radius (default: job.aim_range)
+##   "aim_pose": float           0..1 how much the vertical aim bends the weapon arm / torso (default 0.75)
+##   "lunge": Dictionary         {"from": 0.05, "to": 0.3, "dist": 40.0, "stop": 38.0}  slide along the aim
+##                               between two fractions of the action; stops `stop` px short of the aim target.
+##                               A BASIC attack's lunge is skipped while the player holds the stick
+##                               (an auto-attack never drags the hero against the thumb).
+##   "events": Array             [{"t": 0.3, "fn": func(p: Player) -> void}]  fired once when time passes t (0..1)
+##   "strike_t": float           fraction of the first strike. A dash may cancel BEFORE it (default: first event)
+##   "cancel": float             from this fraction on, the next basic / skill / dash may cancel (default 0.7)
+##   "dash_cancel": bool         allow the pre-strike dash cancel (default true for basics, false otherwise)
+##   "iframes": Array            [from, to] fractions: invulnerable
+##   "armor": Array              [from, to] fractions: super armor (no flinch / knockback)
+##   "hide": Array               [from, to] fractions: the body is not drawn (blinks)
+##   "on_start": Callable        func(p: Player)
+##   "on_update": Callable       func(p: Player, t01: float, dt: float)
+##   "on_end": Callable          func(p: Player, interrupted: bool)
+##
+## ---- Dealing damage --------------------------------------------------------------------------------
+##   Inside an event: build a Hit template and strike a shape.
+##     var h := Hit.make(&"basic", 0.8, &"blade")          # src, ×ATK, Feel class
+##     p.melee(h, 78.0, 70.0)                               # sector in the aim direction: reach px, half-angle deg
+##   or call G.world.strike_circle / strike_sector / strike_capsule directly. Ranges that are AREAS
+##   (reach, radius) must be multiplied by p.area(); travel distances must not. p.melee() does that.
+##   Basic attacks must call p.begin_swing(tag) once per swing BEFORE striking (p.melee does it when
+##   the hit's swing_id is 0): it allocates the swing id and fires the "basic_swing" hook.
+##
+## ---- Hooks (p.on(event, callable, owner_id)) ---------------------------------------------------------
+##   &"pre_hit"      func(h: Hit, e: Enemy)     before the crit roll; may set h.force_crit / h.mult / h.crit_dmg_add
+##   &"basic_swing"  func(swing_id: int, tag: StringName)   once per basic swing, hit or miss
+##   &"basic_connect" func(h: Hit, e: Enemy)    once per swing: its FIRST hit
+##   &"basic_hit"    func(h: Hit, e: Enemy)     every basic hit, after damage (echo hits have h.echo)
+##   &"hit"          func(h: Hit, e: Enemy)     every player hit of any src, after damage
+##   &"crit"         func(h: Hit, e: Enemy)
+##   &"kill"         func(h: Hit, e: Enemy)
+##   &"skill"        func(kind: StringName)     a skill (&"skill") or legacy skill (&"sub") was cast
+##   &"dash_start"   func(dir: Vector2)
+##   &"dash"         func(from: Vector2, to: Vector2)   dash finished
+##   &"dodge"        func(h: Hit)               an enemy hit was avoided by i-frames
+##   &"pre_hurt"     func(h: Hit)               before the player takes damage; may reduce h.amount
+##   &"hurt"         func(h: Hit)               after the player took damage
+##   &"fatal"        func(h: Hit) -> bool       return true to survive (the first hook that does consumes it)
+##   &"stage_start"  func(stage: int)
+##   &"stage_clear"  func(stage: int)
+##   &"update"       func(dt: float)
+##   &"draw_back" / &"draw_front"  func(ci: CanvasItem, j: Rig.Joints)   figure space (already mirrored)
+##   &"draw_world"   func(ci: CanvasItem)       player-local space, NOT mirrored (orbiting blades, shields)
+##   Damage a hook spawns must be src &"proc" (or &"summon") and listeners must ignore procs unless
+##   they are designed to chain — this is what prevents infinite loops.
+##
+## ---- Drawing -----------------------------------------------------------------------------------------
+##   draw_back / draw_front get figure space: origin at the feet, +x = the way the figure faces
+##   (the caller mirrors it), y down. Use j.p[Rig.J_*] and j.weapon_dir() / j.tip(). Colours only
+##   through Pal.* (Pal.DARK for the figure's gear, the job's accent for its effects; Pal.DANGER is
+##   reserved for ENEMY threat).
+
+var id: StringName = &"job"
+var name: String = "직업"
+var title: String = ""
+var tags: String = ""            # e.g. "근접 / 암살 / 기동"
+var tagline: String = ""         # one-line pitch for the card
+var glyph: String = "직"         # one heavy Hangul syllable used as the icon
+var base_stats: Dictionary = {}  # overrides on Stats.DEFAULT_BASE
+var skill_label: String = ""     # text on the SKILL button ("" = no skill)
+var skill_cd: float = 8.0
+var combo_len: int = 3
+var aim_range: float = 230.0
+## AUTO-ATTACK: the basic combo starts by itself while an enemy's edge is within this many px of
+## the hero (no attack button). Set it to about the reach of the first swing plus its lunge.
+var engage_range: float = 110.0
+var stance: PackedFloat32Array = Rig.STANCE
+var run_style: Dictionary = Rig.RUN_DEFAULT
+var awaken_name: String = ""     # e.g. "무영"
+var awaken_title: String = ""    # e.g. "닌자 각성"
+var awaken_tagline: String = ""
+var awakened: bool = false
+
+
+## Called once when the job becomes the player's main job: register hooks, set up cloth, etc.
+func equip(_p: Player) -> void:
+	pass
+
+
+## The basic-attack action for combo step `step` (0-based, < combo_len).
+func basic(_p: Player, _step: int) -> Dictionary:
+	return {}
+
+
+## The skill action, or {} when it cannot be cast right now (no cooldown is spent).
+func skill(_p: Player) -> Dictionary:
+	return {}
+
+
+## Cooldown to start when the skill returned by skill() is cast (seconds before haste).
+func skill_cooldown(_p: Player) -> float:
+	return skill_cd
+
+
+func update(_p: Player, _dt: float) -> void:
+	pass
+
+
+func idle_pose(_p: Player, out: PackedFloat32Array, time: float) -> void:
+	Rig.idle(out, stance, time)
+
+
+func run_pose(_p: Player, out: PackedFloat32Array, phase: float) -> void:
+	Rig.run(out, stance, phase, run_style)
+
+
+## Behind / in front of the body, figure space. `ci` is usually the Player, but cards draw jobs on
+## a preview node too, so do not assume it.
+func draw_back(_ci: CanvasItem, _j: Rig.Joints) -> void:
+	pass
+
+
+func draw_front(_ci: CanvasItem, _j: Rig.Joints) -> void:
+	pass
+
+
+## World-space extras (cloth chains). Called with an un-mirrored transform at the player's origin.
+func draw_world(_ci: CanvasItem, _p: Player) -> void:
+	pass
+
+
+## Small costume piece drawn on ANOTHER main job that took one of this job's legacies.
+func draw_accessory(_ci: CanvasItem, _j: Rig.Joints) -> void:
+	pass
+
+
+## Stage-13 awakening: bump base stats, swap behaviour. The cinematic is played by the Director
+## through awaken_cinematic() first.
+func awaken(_p: Player) -> void:
+	awakened = true
+
+
+## Seconds of bespoke awakening cinematic. Drive it with G.world.defer(); the Director waits this long.
+func awaken_cinematic(_p: Player) -> float:
+	return 0.0
+
+
+## Three short bullets for the job card.
+func card_lines() -> Array[String]:
+	return []
+
+
+## Bullets for the awakening panel.
+func awaken_lines() -> Array[String]:
+	return []
+
+
+## What another main job can inherit from this job as its sub-job. Each entry:
+##   { "id": StringName, "kind": "trait" | "basic" | "skill", "name": String, "desc": String (≤ 30자),
+##     "detail": String (≤ 60자), "apply": func(p: Player) -> void }
+## A "skill" legacy calls p.set_sub_skill(label, cd, func(p) -> Dictionary action) inside apply.
+func legacies() -> Array[Dictionary]:
+	return []
