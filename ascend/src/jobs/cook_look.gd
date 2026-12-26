@@ -158,10 +158,12 @@ static func plate(ci: CanvasItem, butt: Vector2, c: Vector2, d: Vector2, r: floa
 	Ink.form(ci, RIM_U, c, along, across, Pal.DARK, Pal.DARK, 1.2)
 	if k > 0.16:
 		var at := c - u * deep * 0.12
-		Ink.form(ci, INSIDE_U, at, along * 1.05, across * 1.05, Pal.COOK_B if heat >= 1.0 else Pal.MID, Pal.DARK, 0.0)
+		# (each patch is lined in its own colour: a bare fill has a stepped edge)
+		var iron := Pal.COOK_B if heat >= 1.0 else Pal.MID
+		Ink.form(ci, INSIDE_U, at, along, across, iron, iron, r * 0.09)
 		if heat > 0.02:
 			var g := 0.2 + 0.56 * minf(heat, 1.0)
-			Ink.form(ci, INSIDE_U, at + along * 0.03 - across * 0.03, along * g, across * g, Pal.COOK, Pal.DARK, 0.0)
+			Ink.form(ci, INSIDE_U, at + along * 0.03 - across * 0.03, along * g, across * g, Pal.COOK, Pal.COOK, r * 0.07)
 
 
 ## Steam: `n` short waved strokes that climb from `at`, each on its own beat.

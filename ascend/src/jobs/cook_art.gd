@@ -122,8 +122,8 @@ static func cards() -> void:
 	CardArt._begin(&"trait:cook:reach")
 	CardArt._l([-42, 38, -12, 11, 4, -3], [], INK, 2.5)
 	CardArt._l([-26, 24, -10, 9.4], [], ACC, 1.5)
-	CardArt._oval(20, -18, 22, 22, INK, NO)
-	CardArt._oval(20, -18, 14.5, 14.5, MID, NO)
+	CardArt._oval(20, -18, 22, 22, INK, INK, 0.4)
+	CardArt._oval(20, -18, 14.5, 14.5, MID, MID, 0.4)
 
 	# 끌어 담기: whoever stands too far is pulled in
 	CardArt._begin(&"trait:cook:drag")
@@ -158,17 +158,17 @@ static func cards() -> void:
 
 
 ## The pan from above, its middle at (x, y), the handle going out to the left before it is turned by `deg`.
-## `flat` < 1 = seen at a slant.
+## `flat` < 1 = seen at a slant. (Every patch is lined in its own colour: a bare fill has a stepped edge.)
 static func _pan(deg: float, sc: float, x: float, y: float, inside: int, flat: float = 1.0) -> void:
 	CardArt._t(deg, sc, x, y)
 	CardArt._l([-19, 0, -32, 1.5, -46, 0], [], INK, 2.4)
-	CardArt._s([24, 0.6, 17.6, 17 * flat, 0.4, 24.6 * flat, -17, 17.2 * flat, -23.6, -0.4, -17.4, -16.6 * flat, 0, -23.4 * flat, 17.2, -17 * flat], INK, [], NO)
+	CardArt._s([24, 0.6, 17.6, 17 * flat, 0.4, 24.6 * flat, -17, 17.2 * flat, -23.6, -0.4, -17.4, -16.6 * flat, 0, -23.4 * flat, 17.2, -17 * flat], INK, [], INK, 0.4)
 	if inside == ACC:                      # hot: pale metal round the brown (see cook_look.gd)
-		CardArt._s([17.4, 0.4, 12.4, 12 * flat, 0.2, 17.2 * flat, -12.2, 12.2 * flat, -17.2, 0, -12.2, -12 * flat, 0, -16.8 * flat, 12.4, -12 * flat], ACP, [], NO)
-		CardArt._s([13, 0.4, 9.2, 8.6 * flat, 0.4, 12.4 * flat, -8.6, 8.8 * flat, -12, 0.4, -8.6, -8.4 * flat, 0.2, -12 * flat, 9.2, -8.6 * flat], ACC, [], NO)
+		CardArt._s([17.4, 0.4, 12.4, 12 * flat, 0.2, 17.2 * flat, -12.2, 12.2 * flat, -17.2, 0, -12.2, -12 * flat, 0, -16.8 * flat, 12.4, -12 * flat], ACP, [], ACP, 0.4)
+		CardArt._s([13, 0.4, 9.2, 8.6 * flat, 0.4, 12.4 * flat, -8.6, 8.8 * flat, -12, 0.4, -8.6, -8.4 * flat, 0.2, -12 * flat, 9.2, -8.6 * flat], ACC, [], ACC, 0.4)
 		CardArt._t()
 		return
-	CardArt._s([16, 0.4, 11.4, 11 * flat, 0.2, 15.8 * flat, -11.2, 11.2 * flat, -15.8, 0, -11.2, -11 * flat, 0, -15.4 * flat, 11.4, -11 * flat], inside, [], NO)
+	CardArt._s([16, 0.4, 11.4, 11 * flat, 0.2, 15.8 * flat, -11.2, 11.2 * flat, -15.8, 0, -11.2, -11 * flat, 0, -15.4 * flat, 11.4, -11 * flat], inside, [], inside, 0.4)
 	CardArt._t()
 
 

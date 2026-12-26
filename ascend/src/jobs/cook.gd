@@ -160,7 +160,7 @@ static var C_BONK: Array = Rig.clip(STANCE_K, [
 	_two(0.24, [164, 14, 222], 20.0, {"torso": -19, "spine": -16, "twist": -5, "hips": 4, "squash": 0.14, "rootX": -5, "rootY": -17, "air": 1.0, "head": 26, "legF": 32, "kneeF": 56, "legB": -10, "kneeB": 66, "strAF": 0.14}, "out_quad"),
 	_two(0.355, [170, 14, 232], 24.0, {"torso": -22, "spine": -18, "twist": -6, "hips": 4, "squash": 0.13, "rootX": -4, "rootY": -19, "air": 1.0, "head": 30, "legF": 34, "kneeF": 62, "legB": -8, "kneeB": 74, "strAF": 0.14}),
 	_two(0.387, [120, 12, 164], 40.0, {"torso": 10, "spine": 2, "twist": 2, "squash": 0.04, "rootX": 8, "rootY": -9, "air": 1.0, "head": -2, "legF": 48, "kneeF": 48, "legB": -26, "kneeB": 34}, "in_quad"),
-	_two(0.42, [60, 4, 76], 70.0, {"torso": 44, "spine": 22, "twist": 8, "hips": -6, "squash": -0.18, "rootX": 17, "head": -24, "legF": 58, "kneeF": 80, "legB": -49, "kneeB": 0, "strAF": 0.1}, "in_cubic", 1),
+	_two(0.42, [60, 4, 76], 70.0, {"torso": 44, "spine": 22, "twist": 8, "hips": -6, "squash": -0.18, "rootX": 17, "head": -24, "legF": 58, "kneeF": 80, "legB": -49, "kneeB": 0, "strAF": 0.1}, "in_cubic"),
 	_two(0.51, [60, 4, 90], 70.0, {"torso": 45, "spine": 22, "twist": 8, "hips": -6, "squash": -0.17, "rootX": 17, "head": -24, "legF": 58, "kneeF": 80, "legB": -49, "kneeB": 0, "strAF": 0.06}),
 	_two(0.64, [56, 26, 108], 58.0, {"torso": 27, "spine": 11, "twist": 5, "squash": -0.02, "rootX": 12, "head": -8, "legF": 48, "kneeF": 54, "legB": -41, "kneeB": 0}, "out_back"),
 	Keys.k(0.82, [24, 66, 94], [-18, 84, 60], {"torso": 12, "spine": 5, "twist": 3, "squash": -0.02, "rootX": 6, "head": -1, "legF": 40, "kneeF": 35, "legB": -30, "kneeB": 0}, "in_out_quad"),
@@ -174,7 +174,7 @@ static func _shove(t0: float, t1: float, u: float) -> Array:
 		_two(lerpf(t0, t1, 0.0), [10, 66, 70], 50.0, {"torso": 10, "spine": 6, "squash": -0.10, "rootX": -2, "head": 0, "legF": 40, "kneeF": 44, "legB": -34, "kneeB": 6}),
 		_two(lerpf(t0, t1, 0.45), [-64, 26, -48], 30.0, {"torso": 14, "spine": 12, "twist": -7, "hips": 3, "squash": -0.2, "rootX": -12, "head": -2, "legF": 48, "kneeF": 40, "legB": -24, "kneeB": 52}, "out_quad"),
 		_two(lerpf(t0, t1, 0.82), [-76, 22, -62], 26.0, {"torso": 16, "spine": 13, "twist": -8, "hips": 3, "squash": -0.23, "rootX": -15, "head": -3, "legF": 48, "kneeF": 38, "legB": -22, "kneeB": 58}),
-		_two(t1, [44, 6, 78], 64.0, {"torso": 52, "spine": 26, "twist": 10, "hips": -6, "squash": -0.2, "rootX": 20, "head": -30, "legF": 66, "kneeF": 72, "legB": -52, "kneeB": 0, "strAF": 0.12, "strLB": 0.08}, "in_cubic", 1),
+		_two(t1, [44, 6, 78], 64.0, {"torso": 52, "spine": 26, "twist": 10, "hips": -6, "squash": -0.2, "rootX": 20, "head": -30, "legF": 66, "kneeF": 72, "legB": -52, "kneeB": 0, "strAF": 0.12, "strLB": 0.08}, "in_cubic"),
 		_two(t1 + 2.0 * u, [48, 6, 84], 64.0, {"torso": 51, "spine": 26, "twist": 10, "hips": -6, "squash": -0.19, "rootX": 21, "head": -30, "legF": 66, "kneeF": 72, "legB": -52, "kneeB": 0, "strAF": 0.12, "strLB": 0.08}),
 	]
 
@@ -193,7 +193,7 @@ static func _fling(t1: float, t2: float, u: float) -> Array:
 
 static func _catch(t2: float, u: float) -> Array:
 	return [
-		_two(t2, [34, 22, 82], 66.0, {"torso": 40, "spine": 24, "twist": 6, "hips": -5, "squash": -0.26, "rootX": 15, "head": -28, "legF": 60, "kneeF": 84, "legB": -50, "kneeB": 6}, "in_cubic", 1),
+		_two(t2, [34, 22, 82], 66.0, {"torso": 40, "spine": 24, "twist": 6, "hips": -5, "squash": -0.26, "rootX": 15, "head": -28, "legF": 60, "kneeF": 84, "legB": -50, "kneeB": 6}, "in_cubic"),
 		_two(t2 + 5.0 * u, [30, 24, 78], 66.0, {"torso": 42, "spine": 25, "twist": 6, "hips": -5, "squash": -0.28, "rootX": 15, "head": -29, "legF": 60, "kneeF": 85, "legB": -50, "kneeB": 6}),
 		_two(t2 + 11.0 * u, [48, 38, 104], 60.0, {"torso": 14, "spine": 6, "twist": 3, "squash": 0.04, "rootX": 10, "head": -6, "legF": 40, "kneeF": 40, "legB": -36, "kneeB": 0}, "out_back"),
 	]
@@ -226,7 +226,7 @@ static var C_CINE: Array = Rig.clip(STANCE_K, [
 	Keys.k(0.575, [-110, 8, -132], [-284, 16, 6], {"torso": -17, "spine": -12, "twist": -10, "squash": -0.15, "rootX": -11, "head": 11, "legF": 42, "kneeF": 6, "legB": -14, "kneeB": 44}),
 	_two(0.64, [162, 16, 216], 16.0, {"torso": -20, "spine": -17, "twist": -5, "hips": 4, "squash": 0.15, "rootX": -4, "rootY": -20, "air": 1.0, "head": 26, "legF": 32, "kneeF": 58, "legB": -10, "kneeB": 66, "strAF": 0.08}, "out_quad"),
 	_two(0.69, [170, 14, 230], 22.0, {"torso": -25, "spine": -20, "twist": -6, "hips": 4, "squash": 0.13, "rootX": -4, "rootY": -22, "air": 1.0, "head": 30, "legF": 34, "kneeF": 62, "legB": -8, "kneeB": 74, "strAF": 0.08}),
-	_two(CINE_T_SLAM, [54, 4, 80], 70.0, {"torso": 47, "spine": 25, "twist": 8, "hips": -6, "squash": -0.24, "rootX": 17, "head": -26, "legF": 60, "kneeF": 84, "legB": -50, "kneeB": 0, "strAF": 0.1}, "in_cubic", 1),
+	_two(CINE_T_SLAM, [54, 4, 80], 70.0, {"torso": 47, "spine": 25, "twist": 8, "hips": -6, "squash": -0.24, "rootX": 17, "head": -26, "legF": 60, "kneeF": 84, "legB": -50, "kneeB": 0, "strAF": 0.1}, "in_cubic"),
 	_two(0.79, [52, 4, 78], 70.0, {"torso": 48, "spine": 25, "twist": 8, "hips": -6, "squash": -0.22, "rootX": 17, "head": -26, "legF": 60, "kneeF": 84, "legB": -50, "kneeB": 0, "strAF": 0.06}),
 	_two(0.88, [46, 40, 104], 60.0, {"torso": 14, "spine": 6, "twist": 3, "squash": 0.03, "rootX": 10, "head": -4, "legF": 40, "kneeF": 40, "legB": -36, "kneeB": 0}, "out_back"),
 	Keys.k(1.0, PAN0, LEFT0, {}, "in_out_quad"),
@@ -292,7 +292,7 @@ func _init() -> void:
 	tags = "근접 / 모아 치기 / 쉬움"
 	tagline = "팬을 달궈 때리고, 적을 한꺼번에 던져 올린다."
 	glyph = "요"
-	base_stats = {"max_hp": 130.0, "atk": 10.0, "aspd": 0.97, "move": 250.0, "def": 0.18, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
+	base_stats = {"max_hp": 150.0, "atk": 10.0, "aspd": 0.97, "move": 250.0, "def": 0.25, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
 	skill_label = "볶기"
 	skill_icon = &"cook_toss"
 	skill_cd = 9.0
@@ -368,6 +368,8 @@ func update(p: Player, dt: float) -> void:
 	_tick_pan(p, dt)
 	_tick_fly(dt)
 	_tick_hat(p, dt)
+	if absf(G.t - _big_seen) > 0.15:
+		_big_f = 0.0                     # nobody draws the great pan any more: he holds his own
 	engage_range = 106.0 * _reach_mul()
 
 
@@ -402,7 +404,7 @@ static func _level(out: PackedFloat32Array, more: float) -> void:
 
 
 func card_lines() -> Array[String]:
-	return ["평타: 두 번 치고, 내려찍어 기절시킨다", "특성 달군 팬: 여섯 번 맞히면 4초간 뜨겁다", "스킬 볶기: 앞의 적을 모두 던져 올린다 380%"]
+	return ["평타: 두 번 치고, 내려찍어 기절시킨다", "특성 달군 팬: 6번 맞히면 4초간 평타 +15%, 불붙인다", "스킬 볶기: 앞의 적을 모두 던져 올린다 380%"]
 
 
 func awaken_lines() -> Array[String]:
@@ -566,7 +568,6 @@ func _bonk_hit(p: Player) -> void:
 # --- 볶기 -----------------------------------------------------------------------------------------------------
 
 func _on_pre_hurt(h: Hit) -> void:
-	var p := G.player
 	if G.t < _guard_until:
 		h.amount *= 1.0 - TR_GUARD
 
@@ -585,18 +586,18 @@ func _toss_drag(p: Player) -> void:
 		if e.is_boss or e.armored():
 			continue
 		var v := p.position - e.position
-		var far := minf(TR_DRAG * (0.5 if e.is_elite else 1.0), v.length() - 60.0 - e.radius)
+		var far := minf(TR_DRAG * (0.5 if e.is_elite or e.is_champ else 1.0), v.length() - 60.0 - e.radius)
 		if far > 4.0:
 			e.knockback(v, far)
 			_fx_drag(e, v.normalized(), far)
 
 
 func _toss_up(p: Player) -> void:
-	_scoop(p, &"skill", SK2_MULT1 if awakened else SK_MULT1, _air_time(p, 0), &"cook_toss_up")
+	_scoop(p, &"skill", SK2_MULT1 if awakened else SK_MULT1, _air_time(0), &"cook_toss_up")
 
 
 func _toss_again(p: Player) -> void:
-	_drop(p, &"skill", SK2_MULT2, &"cook_toss_mid", _air_time(p, 1))
+	_drop(p, &"skill", SK2_MULT2, &"cook_toss_mid", _air_time(1))
 
 
 func _toss_down(p: Player) -> void:
@@ -606,7 +607,7 @@ func _toss_down(p: Player) -> void:
 		p.set_buff(&"cook_guard", "숨", TR_GUARD_T)
 
 
-func _air_time(_p: Player, leg: int) -> float:
+func _air_time(leg: int) -> float:
 	if awakened:
 		return (SK2_T2 - SK2_T1 if leg == 0 else SK2_T3 - SK2_T2) * SK2_DUR
 	return (SK_T2 - SK_T1) * SK_DUR
@@ -857,9 +858,6 @@ func traits() -> Array[Dictionary]:
 	]
 
 
-# (every one of them is read with has_trait() where its rule applies)
-
-
 # --- legacies (taken as a sub job) ----------------------------------------------------------------------------------
 
 func legacies() -> Array[Dictionary]:
@@ -948,13 +946,13 @@ func _leg_toss_cast(p: Player) -> Dictionary:
 		_leg_clip = Rig.clip(base, [
 			{"t": 0.0, "p": {"torso": 10, "spine": 6, "squash": -0.10, "legF": 40, "kneeF": 44, "legB": -34, "kneeB": 6, "armF": -20, "elbowF": 30, "armB": -30, "elbowB": 30}},
 			{"t": 0.15, "p": {"torso": 15, "spine": 12, "twist": -7, "squash": -0.21, "rootX": -13, "head": -2, "legF": 48, "kneeF": 40, "legB": -24, "kneeB": 54, "armF": -58, "elbowF": 20, "armB": -46, "elbowB": 20}, "e": "out_quad"},
-			{"t": LEG_TOSS_T1, "p": {"torso": 50, "spine": 25, "twist": 9, "squash": -0.2, "rootX": 18, "head": -28, "legF": 66, "kneeF": 72, "legB": -52, "kneeB": 0, "armF": 46, "elbowF": 6, "armB": 40, "elbowB": 8, "strAF": 0.1}, "e": "in_cubic", "smear": 1},
+			{"t": LEG_TOSS_T1, "p": {"torso": 50, "spine": 25, "twist": 9, "squash": -0.2, "rootX": 18, "head": -28, "legF": 66, "kneeF": 72, "legB": -52, "kneeB": 0, "armF": 46, "elbowF": 6, "armB": 40, "elbowB": 8, "strAF": 0.1}, "e": "in_cubic"},
 			{"t": 0.23, "hold": true, "p": {"torso": 49}},
 			{"t": 0.30, "p": {"torso": -16, "spine": -16, "squash": 0.16, "rootX": 6, "rootY": -7, "head": -6, "legF": 27, "kneeF": 2, "legB": -30, "kneeB": 2, "armF": 150, "elbowF": 6, "armB": 142, "elbowB": 8, "strAF": 0.1}, "e": "out_cubic"},
 			{"t": 0.36, "hold": true, "p": {"torso": -18}},
 			{"t": 0.54, "p": {"torso": -7, "spine": -8, "squash": -0.06, "rootX": 5, "head": -16, "legF": 38, "kneeF": 40, "legB": -34, "kneeB": 8, "armF": 60, "elbowF": 56, "armB": 50, "elbowB": 60}, "e": "in_out_quad"},
 			{"t": 0.71, "p": {"torso": -10, "spine": -10, "squash": 0.05, "rootX": 8, "head": -18, "legF": 28, "kneeF": 16, "legB": -30, "kneeB": 4, "armF": 76, "elbowF": 44, "armB": 66, "elbowB": 48}, "e": "in_out_sine"},
-			{"t": LEG_TOSS_T2, "p": {"torso": 40, "spine": 24, "squash": -0.26, "rootX": 14, "head": -26, "legF": 60, "kneeF": 84, "legB": -50, "kneeB": 6, "armF": 34, "elbowF": 20, "armB": 28, "elbowB": 24}, "e": "in_cubic", "smear": 1},
+			{"t": LEG_TOSS_T2, "p": {"torso": 40, "spine": 24, "squash": -0.26, "rootX": 14, "head": -26, "legF": 60, "kneeF": 84, "legB": -50, "kneeB": 6, "armF": 34, "elbowF": 20, "armB": 28, "elbowB": 24}, "e": "in_cubic"},
 			{"t": 0.83, "hold": true, "p": {"torso": 42}},
 			{"t": 0.91, "p": {"torso": 12, "spine": 5, "rootX": 8, "head": -4, "legF": 38, "kneeF": 36, "legB": -34, "kneeB": 0}, "e": "out_back"},
 			{"t": 1.0, "p": {}, "e": "in_out_quad"},
@@ -1007,6 +1005,7 @@ const BIG_R_AWAKE := 60.0
 const LONG_GRIP := 12.0           # 긴 손잡이
 
 var _big_f: float = 0.0           # > 0: the great pan is out, the one in his hand is not drawn
+var _big_seen: float = 0.0        # when it was last drawn: an effect can be thrown out before its end
 
 
 func _awake() -> bool:
@@ -1070,7 +1069,7 @@ func _tick_hat(p: Player, dt: float) -> void:
 	if v.length_squared() > 4.0e6:
 		return
 	var back := clampf(-v.x * float(p.facing) / 1500.0, -0.3, 0.3)
-	var press := clampf((p.j.p[Rig.J_HEAD].y * 0.0 - v.y) / 2600.0, -0.22, 0.26)
+	var press := clampf(-v.y / 2600.0, -0.22, 0.26)
 	_sway_v += ((back - _sway) * 190.0 - _sway_v * 13.0) * dt
 	_sway = clampf(_sway + _sway_v * dt, -0.36, 0.36)
 	_puff_v += ((press - _puff) * 260.0 - _puff_v * 15.0) * dt
@@ -1204,7 +1203,7 @@ func _fx_big_pan(p: Player, at: Array, dur: float, act_id: StringName) -> void:
 
 ## Where the great pan lies when a blow of the toss lands.
 func _big_at(p: Player) -> Vector2:
-	return p.position + p.aim * (HEAP * 1.12) * minf(p.area(), 1.4) + Vector2(0.0, 6.0)
+	return Mx.clamp_to_rect(p.position + p.aim * (HEAP * 1.12) * minf(p.area(), 1.4), Cfg.ARENA, Cfg.ARENA_PAD) + Vector2(0.0, 6.0)
 
 
 ## `u` = frames since the blow.
@@ -1221,6 +1220,7 @@ func _paint_big(ci: CanvasItem, p: Player, u: float, i: int, toss: bool) -> void
 	elif u >= 0.0:
 		lift = -4.0 * sin(minf(1.0, u / 6.0) * PI)
 	_big_f = maxf(k, 0.01)
+	_big_seen = G.t
 	var awake := _awake() and not _leg
 	var h := p.to_world(p.j.hand(true))
 	var d := p.j.weapon_dir(true)

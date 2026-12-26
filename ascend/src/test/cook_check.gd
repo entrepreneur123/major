@@ -13,7 +13,7 @@ func job_id() -> StringName:
 func rows() -> Array:
 	return [["base", _base], ["heat", _heat], ["toss", _toss], ["awakened", _awakened], ["quick", _quick], ["long", _long], ["spread", _spread],
 		["air", _air], ["bonk", _bonk], ["guard", _guard], ["reach", _reach], ["drag", _drag],
-		["leg_heat", _leg_heat], ["leg_smack", _leg_smack], ["leg_toss", _leg_toss], ["keep", _keep]]
+		["leg_heat", _leg_heat], ["leg_smack", _leg_smack], ["leg_toss", _leg_toss], ["keep", _keep], ["hand", _hand]]
 
 
 func begin_strip(what: String) -> void:
@@ -459,3 +459,19 @@ func _keep() -> void:
 	yes("keep", "hot for 2.5 s more", p.job.hot() and absf(p.job._pack_heat() - 102.5) < 0.05)
 	p.job._set_heat(0.0)
 	yes("keep", "cold", not p.job.hot() and p.job._heat == 0)
+
+
+## What the pictures rest on, when a cast does not end the way it should.
+func _hand() -> void:
+	fresh()
+	dummy(NEAR)
+	await cast()
+	p.job._big_f = 1.0
+	G.fx.clear()                         # the effect that carries the great pan is thrown away
+	await finish()
+	await run(0.3)
+	yes("hand", "after 볶기 he holds his own pan again", p.job._big_f == 0.0)
+	fresh()
+	p.position = Vector2(Cfg.ARENA.end.x - 10.0, HOME.y)
+	p.aim = Vector2.RIGHT
+	yes("hand", "at a wall the great pan stays inside", Cfg.ARENA.has_point(p.job._big_at(p) - Vector2(0.0, 6.0)))
