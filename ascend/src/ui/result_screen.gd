@@ -7,14 +7,15 @@ extends UiScreen
 ##                  9                 the round he reached, large          ◆ 신기록 (the one gold mark)
 ##            06:41     132
 ##             시간      처치           the run's two numbers
-##        [pic][pic][pic][pic] …      the build: the small pictures of what was picked, in order,
-##                                    each on a tint of its grade (Rarity)
+##      획득 효과 9 · 눌러서 자세히     small, grey
+##        [pic][pic×2][pic][+4]       the build, as the pause page shows it (StatSheet's tiles): a tap
+##                                    opens the effect in full (PickDetail), "+4" turns the list's page
 ##
 ##     ( 타이틀 ) (        다시        )
 ## 다시 is the obvious action: death → result → 다시 → fighting is two taps.
 
 const NUM_FS := 144                # the round
-const PICK := 68.0                 # a pick's tile
+const PICK := 72.0                 # an effect's tile
 const PICK_GAP := 10.0
 const PICK_ROWS := 2
 const FIG_GAP := 24.0              # feet → the job's name, per unit of the figure's scale (a chain's weight hangs under the feet)
@@ -32,16 +33,20 @@ var _awake: bool = false
 var _accent: Color = UiKit.INK
 var _who: String = ""
 var _who_w: float = 0.0
-var _picks: Array[StringName] = []     # CardArt ids of the build, in the order they were picked
-var _pick_acc: Array[Color] = []
-var _pick_grade: PackedInt32Array = PackedInt32Array()
-var _more: int = 0                     # picks that did not fit the rows
-var _more_text: String = ""            # "+5": written in the last tile when the build is longer than the rows
-var _more_w: float = 0.0
+var _items: Array[StatSheet.Item] = []   # the build: everything he picked (copies of a stat card are one)
+var _tiles: Array[Rect2] = []          # the tiles on this page of the list, for _items[_first …]
+var _first: int = 0
+var _more: int = 0                     # items this page of the list leaves out: "+N" in _more_at
+var _more_at := Rect2()
+var _list_y: float = 0.0
+var _list_word: String = ""
+var _list_w: float = 0.0
+var _flat: bool = false                # the list's page was turned: its tiles do not pop in again
 var _per_row: int = 7
 var _cx: float = 360.0
 var _top: float = 0.0
 var _fig_s: float = 1.3
+var _fig_t: float = 0.0                # the figure's own clock
 var _b_retry: UiKit.Btn
 var _b_title: UiKit.Btn
 var _fig: FigPaint = null              # the breathing figure, on a layer of its own
@@ -86,31 +91,14 @@ func _read_build() -> void:
 		_job_id = G.player.job.id
 		_awake = G.player.job.awakened
 	_accent = CardArt.accent_of(_job_id)
-	_picks.clear()
-	_pick_acc.clear()
-	_pick_grade.clear()
 	var picks: Array = _res.get("picks", [])
-	for raw: Variant in picks:
-		if not (raw is Dictionary):
-			continue
-		var p: Dictionary = raw
-		var kind := String(p.get("kind", ""))
-		if kind == "awaken":
+	_items = StatSheet.owned(picks, G.player)
+	for it in _items:
+		if it.kind == "awaken":
 			_awake = true
-			var nm := String(p.get("name", ""))
-			if nm != "":
-				_who = "%s · %s" % [_who, nm] if _who != "" else nm
-			continue
-		if kind == "job":
-			continue                   # the figure is the job
-		_picks.append(CardArt.id_of(p))
-		var src: StringName = p.get("job_id", &"")
-		var grade := Rarity.of_card(p)
-		_pick_grade.append(grade)
-		if (kind == "legacy" or kind == "trait") and src != &"":
-			_pick_acc.append(CardArt.accent_of(src))
-		else:
-			_pick_acc.append(Rarity.col(grade) if grade > Rarity.COMMON else Pal.MID)
+			if it.name != "":
+				_who = "%s · %s" % [_who, it.name] if _who != "" else it.name
+	_list_word = "획득 효과 %d · 눌러서 자세히" % _items.size()
 	if int(_res.get("mode", Mode.NORMAL)) != Mode.NORMAL:
 		var mode_name := Mode.name_of(int(_res.get("mode", Mode.NORMAL)))
 		_who = "%s · %s" % [_who, mode_name] if _who != "" else mode_name
@@ -129,21 +117,43 @@ func layout() -> void:
 	_word_w = UiKit.tw(UiKit.ROUND_WORD, UiKit.T_CAP, false)
 	_who_w = UiKit.tw(_who, UiKit.T_BODY, false)
 	_per_row = maxi(1, int(floorf((col.y + PICK_GAP) / (PICK + PICK_GAP))))
-	_more = maxi(0, _picks.size() - _per_row * PICK_ROWS)
-	# a build longer than the rows: the last tile says how many more there are (itself included)
-	_more_text = "+%d" % (_more + 1) if _more > 0 else ""
-	_more_w = UiKit.tw(_more_text, UiKit.T_BODY, false)
-	var rows := mini(PICK_ROWS, int(ceilf(float(_picks.size()) / float(_per_row))))
+	_list_w = UiKit.tw(_list_word, UiKit.T_CAP, false)
+	var rows := mini(PICK_ROWS, int(ceilf(float(_items.size()) / float(_per_row))))
 	# the block is centred in what is left above the buttons
 	_fig_s = clampf(cv.y / 760.0, 1.6, 2.0)
 	var block := _block_h(rows)
 	_top = maxf(ui.my + 24.0, (ui.my + by - 24.0 - block) * 0.5)
+	_list_y = _top + block - (rows * PICK + (rows - 1) * PICK_GAP)
+	_place_tiles()
+
+
+## The tiles of this page of the list. When not everything fits, the last cell is the "+N" that turns it.
+func _place_tiles() -> void:
+	_tiles.clear()
+	var room := _per_row * PICK_ROWS
+	if _first >= _items.size():
+		_first = 0
+	var paged := _items.size() > room
+	var shown := mini(_items.size() - _first, room - 1 if paged else room)
+	_more = _items.size() - shown if paged else 0
+	var cells := shown + (1 if paged else 0)
+	# two rows share the tiles evenly (5 + 4, never 8 + 1)
+	var row_n := _per_row if cells > room - 2 else (ceili(cells * 0.5) if cells > _per_row else maxi(1, cells))
+	for i in cells:
+		var row := i / row_n
+		var in_row := mini(row_n, cells - row * row_n)
+		var x := _cx - (in_row * PICK + (in_row - 1) * PICK_GAP) * 0.5
+		var r := Rect2(x + (PICK + PICK_GAP) * (i % row_n), _list_y + (PICK + PICK_GAP) * row, PICK, PICK)
+		if i < shown:
+			_tiles.append(r)
+		else:
+			_more_at = r
 
 
 func _block_h(rows: int) -> float:
 	var hh := 112.0 * _fig_s + FIG_GAP * _fig_s + UiKit.T_BODY + 44.0 + UiKit.T_CAP + 2.0 + NUM_FS + 26.0 + UiKit.T_NAME + 6.0 + UiKit.T_CAP
 	if rows > 0:
-		hh += 44.0 + rows * PICK + (rows - 1) * PICK_GAP
+		hh += 36.0 + UiKit.T_CAP + 14.0 + rows * PICK + (rows - 1) * PICK_GAP
 	return hh
 
 
@@ -155,13 +165,28 @@ func opened() -> void:
 
 func tick(dt: float) -> void:
 	super.tick(dt)
-	if _fig != null:
-		_fig.queue_redraw()               # the figure breathes
+	if _fig != null and over == null:
+		_fig_t += dt                      # the figure breathes (and holds still under a detail sheet)
+		_fig.queue_redraw()
 
 
 func _draw_figure(ci: CanvasItem) -> void:
 	if _job_id != &"" and t >= 0.05:
-		CardArt.figure(ci, _job_id, Vector2(_cx - 5.0 * _fig_s, _top + 112.0 * _fig_s), _fig_s, t, _awake)
+		CardArt.figure(ci, _job_id, Vector2(_cx - 5.0 * _fig_s, _top + 112.0 * _fig_s), _fig_s, _fig_t, _awake)
+
+
+func tapped(pos: Vector2) -> void:
+	if _more > 0 and _more_at.grow(PICK_GAP * 0.5).has_point(pos):
+		_first += _tiles.size()
+		_flat = true
+		_place_tiles()
+		Sfx.play(&"ui_tap", 0.5)
+		touch_anim(0.05)
+		return
+	for i in _tiles.size():
+		if _tiles[i].grow(PICK_GAP * 0.5).has_point(pos):
+			PickDetail.open(self, _items, _first + i)
+			return
 
 
 func pressed_button(id: StringName) -> void:
@@ -212,29 +237,17 @@ func _draw() -> void:
 	# the run's two numbers
 	_stat(_cx - 104.0, y, _time, "시간", e)
 	_stat(_cx + 104.0, y, _kills, "처치", e)
-	y += UiKit.T_NAME + 6.0 + UiKit.T_CAP + 44.0
 	# the build
-	var shown := mini(_picks.size(), _per_row * PICK_ROWS)
-	var i := 0
-	while i < shown:
-		var in_row := mini(_per_row, shown - i)
-		var x := _cx - (in_row * PICK + (in_row - 1) * PICK_GAP) * 0.5
-		for k in in_row:
-			var at := Rect2(x + (PICK + PICK_GAP) * k, y, PICK, PICK)
-			var born := 0.16 + 0.02 * (i + k)
-			if t >= born:
-				var pe := UiKit.pop(UiKit.prog(t, born, UiKit.DUR_IN))
-				var more_tile := _more > 0 and i + k == shown - 1
-				var grade := Rarity.COMMON if more_tile else _pick_grade[i + k]
-				UiKit.panel(self, at, UiKit.SOFT if grade == Rarity.COMMON else Rarity.tint(grade, 0.12), Color(0, 0, 0, 0), 0.0, UiKit.RADIUS_S)
-				if grade > Rarity.COMMON:
-					Rarity.frame(self, at, grade, UiKit.LINE, UiKit.RADIUS_S, pe)
-				if more_tile:
-					UiKit.text(self, at.get_center().x, at.get_center().y - UiKit.T_BODY * 0.5, _more_text, UiKit.T_BODY, UiKit.a(UiKit.GREY, pe), false, UiKit.C, _more_w)
-				else:
-					CardArt.paint(self, _picks[i + k], at.get_center(), PICK * 0.8 * (0.8 + 0.2 * pe), _pick_acc[i + k], 0.0, 2.5)
-		i += in_row
-		y += PICK + PICK_GAP
+	if not _items.is_empty():
+		UiKit.text(self, _cx, _list_y - 14.0 - UiKit.T_CAP, _list_word, UiKit.T_CAP, UiKit.a(UiKit.GREY, e), false, UiKit.C, _list_w)
+	for i in _tiles.size():
+		var born := 0.16 + 0.02 * i
+		if _flat or t >= born:
+			var pe := 1.0 if _flat else UiKit.pop(UiKit.prog(t, born, UiKit.DUR_IN))
+			StatSheet.draw_tile(self, _tiles[i].grow(PICK * 0.1 * (pe - 1.0)), _items[_first + i])
+	if _more > 0 and (_flat or t >= 0.3):
+		UiKit.panel(self, _more_at, UiKit.PAPER, UiKit.INK, UiKit.LINE, UiKit.RADIUS_S)
+		UiKit.text(self, _more_at.get_center().x, _more_at.get_center().y - 13.0, "+%d" % _more, UiKit.T_CAP, UiKit.INK, true, UiKit.C)
 	draw_buttons()
 
 

@@ -124,6 +124,14 @@ func measure() -> void:
 	if screen != null:
 		screen.layout()
 		screen.queue_redraw()
+		if screen.over != null:
+			screen.over.layout()
+			screen.over.queue_redraw()
+
+
+## The screen that touches, keys and back go to: the open one, or the sheet lying over it.
+func _top() -> UiScreen:
+	return screen.over if screen != null and screen.over != null else screen
 
 
 func playing() -> bool:
@@ -194,15 +202,18 @@ func start_game() -> void:
 		G.dir.start_run()
 
 
-## 이어하기: the saved run, from the start of its round (a new run if it cannot be rebuilt).
+## 이어하기: the saved run, where it was left. A run that cannot be rebuilt is never replaced by a new one
+## in silence: the home screen stays and says so.
 func resume_game() -> void:
 	close_screen()
 	_show_play_ui(true)
 	if G.dir.resume_run():
-		G.world.player.input_locked = false
 		return
 	Save.clear_run()
-	start_game()
+	G.dir.to_title()
+	open_title()
+	if screen != null:
+		screen.call("say", "저장된 진행을 불러오지 못했습니다")
 
 
 ## 저장하고 나가기 (pause): keep the run, back to the home screen.
@@ -270,8 +281,11 @@ func open_result(res: Dictionary) -> void:
 	if _run_best >= 0 and int(res.get("stage", 1)) - 1 > _run_best:
 		res["new_record"] = true
 	s.call("setup", res)
-	# the result is a page of its own: no HUD and no buttons over it (its white sheet covers the field)
+	# the result is a page of its own: no HUD and no buttons over it. Its white sheet covers the field
+	# whole, so the fight under it rests: enemies nobody sees must not keep the phone working.
+	# (restart() and go_title() wake it.)
 	_show_play_ui(false)
+	G.world.paused = true
 	show_screen(s)
 
 
@@ -335,7 +349,7 @@ func on_run_start() -> void:
 ## Android back / Esc: an open screen decides; in a fight it pauses (a run is never lost to it).
 func on_back() -> void:
 	if screen != null:
-		screen.back()
+		_top().back()
 		return
 	if playing():
 		open_pause()
@@ -401,13 +415,15 @@ func _process(delta: float) -> void:
 		hud.call("tick", dt)
 	if screen != null:
 		screen.tick(dt)
+		if screen != null and screen.over != null:
+			screen.over.tick(dt)
 
 
 func _input(ev: InputEvent) -> void:
 	if ev is InputEventScreenTouch:
 		var e := ev as InputEventScreenTouch
 		if screen != null:
-			screen.touch(e.index, e.position, e.pressed)
+			_top().touch(e.index, e.position, e.pressed)
 		elif e.pressed and hud != null and hud.visible and playing() and bool(hud.call("pause_hit", e.position)):
 			Sfx.play(&"ui_tap", 0.6)
 			open_pause()
@@ -417,11 +433,11 @@ func _input(ev: InputEvent) -> void:
 	elif ev is InputEventScreenDrag:
 		var d := ev as InputEventScreenDrag
 		if screen != null:
-			screen.drag(d.index, d.position)
+			_top().drag(d.index, d.position)
 		elif pad != null and pad.visible:
 			pad.call("drag", d.index, d.position)
 		get_viewport().set_input_as_handled()
 	elif ev is InputEventKey:
 		var k := ev as InputEventKey
 		if k.pressed and not k.echo and screen != null:
-			screen.key(k.physical_keycode)
+			_top().key(k.physical_keycode)

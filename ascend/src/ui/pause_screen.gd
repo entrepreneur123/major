@@ -1,6 +1,6 @@
 extends UiScreen
 ## Pause: a page of its own. What the player stopped to look at comes first — the hero's sheet
-## (StatSheet: every number, every effect picked so far; tap an effect to read it) — then the three
+## (StatSheet: every number, every effect picked so far; a tap opens an effect in full) — then the three
 ## switches, then the ways out, at the bottom where the thumb is:
 ##
 ##     일시정지
@@ -9,7 +9,6 @@ extends UiScreen
 ##     │ …                                          │
 ##     │ 획득 효과 6                                 │
 ##     │ [pic] [pic] [pic×2] …                      │
-##     │ 공격력 강화 ×2 [희귀]  공격력 +39%            │
 ##     ╰────────────────────────────────────────────╯
 ##     소리                                    (●)
 ##     진동                                    (●)
@@ -17,8 +16,8 @@ extends UiScreen
 ##     ( 다시 시작 ) ( 저장하고 나가기 )
 ##     (            계속             )
 ##
-## 저장하고 나가기 keeps the run (Director.save_on_leave): the home screen offers 이어하기, which opens
-## the round again from its start. 다시 시작 throws the run away, so it asks once.
+## 저장하고 나가기 keeps the run (Director.save_on_leave): the home screen offers 이어하기, which goes on in
+## the middle of the fight that was left. 다시 시작 throws the run away, so it asks once.
 ## Android back / Esc = 계속.
 
 const GAP := 12.0
@@ -139,9 +138,13 @@ func opened() -> void:
 
 
 func tapped(pos: Vector2) -> void:
-	if _mode == &"menu" and _sheet_on and _sheet.tap(pos):
+	if _mode != &"menu" or not _sheet_on:
+		return
+	if _sheet.tap(pos):
 		Sfx.play(&"ui_tap", 0.5)
 		touch_anim(0.15)
+	elif _sheet.at(pos) >= 0:
+		PickDetail.open(self, _sheet.items, _sheet.at(pos))
 
 
 func pressed_button(id: StringName) -> void:

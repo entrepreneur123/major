@@ -537,6 +537,41 @@ static func _build_stats() -> void:
 	_turn(0, 0, 29, 18, 138, INK)
 	_bolt(6.0, 0.36, 0.0, 0.0, ACC)
 
+	_build_rules()
+
+
+## The rule cards (Perks.CARDS): each shows WHEN it helps.
+static func _build_rules() -> void:
+	# 흡혈 — part of the damage comes back: a bite, and what it draws
+	_begin(&"stat:leech")
+	_s([-34, -30, -12, -35, 0, -31, 12, -35, 34, -30, 30, -14, 12, -12, 0, -10, -12, -12, -30, -14], PAL, [0, 4])
+	_s([-25, -14, -8, -12.5, -11, 3, -17.5, 17, -23, 3], WHT, [0, 1, 3])
+	_s([25, -14, 8, -12.5, 11, 3, 17.5, 17, 23, 3], WHT, [0, 1, 3])
+	_t(0.0, 0.5, 0.0, 23.0)
+	_s(DROP, ACC, [0])
+	_t()
+
+	# 첫 타격 — against an enemy whose health is still full: a full bar, struck
+	_begin(&"stat:opener")
+	_s([-41, 4, 0, 3, 41, 4, 41, 29, 0, 30, -41, 29], WHT, [0, 2, 3, 5])
+	_s([-34, 11, 0, 10.4, 34, 11, 34, 22, 0, 22.6, -34, 22], ACC, [0, 2, 3, 5], NO)
+	_burst(14, -12, 25, 11, 7, WHT, 3)
+
+	# 버티기 — standing still: a boot planted on the ground
+	_begin(&"stat:stand")
+	_s([-20, -40, -2, -41.5, 12, -40, 12, -14, 15, -3, 30, 3, 36, 12, 36, 21, 8, 22, -21, 21, -20, -4], WHT, [0, 2, 7, 9])
+	_s([-22, 21, 8, 22, 37, 21, 37, 28, 8, 29, -22, 28], INK, [0, 2, 3, 5])
+	_l([-19.5, -30, -4, -31, 12, -30], [], INK, 0.6)
+	_l([14, -5, 5, -1.5], [], INK, 0.6)
+	_l([17, -0.5, 9, 4.5], [], INK, 0.6)
+	_l([-42, 38, -10, 37.5, 42, 38], [], ACC, 1.25)
+
+	# 되갚기 — the blow that came in goes back out
+	_begin(&"stat:revenge")
+	_l([38, -22, 8, -23, -18, -20, -31, -4, -20, 13, 2, 17, 20, 16], [], INK, 1.5)
+	_s([42, 16, 20, 29, 20, 3], ACC, [0, 1, 2])
+	_burst(-27, -5, 15, 7, 6, ACC, 4)
+
 
 ## A round arrow: part of a ring with a head at its end.
 static func _turn(cx: float, cy: float, r: float, a0: float, a1: float, role: int) -> void:
@@ -681,6 +716,16 @@ static func _build_prisms() -> void:
 # --- inherited traits (sub-job) ---------------------------------------------------------------------------
 
 static func _build_legacies() -> void:
+	# (job-only) 회전 방어 — covered while the chain turns
+	_begin(&"trait:chain:brace")
+	_t(0.0, 0.62, 0.0, 1.0)
+	_s(SHIELD, WHT, [0, 2, 5], NO)
+	_s([-30, -30, 0, -36, 0, 40, -21, 23, -31, -2], PAL, [0, 1, 2], NO)
+	_s(SHIELD, NO, [0, 2, 5])
+	_t()
+	_turn(0, 0, 37, 200, 318, ACC)
+	_turn(0, 0, 37, 20, 138, ACC)
+
 	# 원심력 — the longer it spins, the harder it hits
 	_begin(&"legacy:chain:wonsim")
 	_cres(-4, 6, 37, 110, 318, 12, ACC)

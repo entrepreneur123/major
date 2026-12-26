@@ -7,9 +7,10 @@ class_name StatSheet
 ##     체력     83 / 105    공격력        11.6    공격 속도    ×1.30
 ##     공격 범위   ×1.00    치명타 확률    23%     치명타 피해  ×1.75
 ##     …                                                  (17 numbers, three to a row)
-##     획득 효과 6
+##     획득 효과 6                                       눌러서 자세히
 ##     [pic] [pic] [pic×2] [pic] …        a tile per effect, in its grade's colour; ×N = taken N times
-##     공격력 강화 ×2 · 희귀   공격력 +39%   (the tapped tile, in words)
+##                                        (a tap opens it in full: PickDetail). A form without room for
+##                                        the tiles puts "획득 효과 6 ›" in the header instead.
 ##
 ## A number the chosen card would change is written as it WILL be, on a tint of the card's grade.
 ## Nothing here is measured or allocated while drawing: read() / preview() / place() prepare it.
@@ -21,7 +22,8 @@ class_name StatSheet
 ##   b.height(form, rows)                       how tall a form would be (to choose one that fits)
 ##   var h := b.place(x, y, w, form, rows)      lay it out at (x, y), `w` wide → its height
 ##   b.draw(self)                               in _draw()
-##   b.tap(pos) -> bool                         a touch: true = it selected an effect (redraw)
+##   b.tap(pos) -> bool                         a touch: true = it turned the list's page (redraw)
+##   b.at(pos) -> int                           … else the effect under it (index into b.items), -1 = none
 
 const KEYS: Array[StringName] = [
 	&"hp", &"atk", &"aspd", &"area", &"crit", &"crit_dmg", &"move", &"def", &"cd",
@@ -42,7 +44,6 @@ const TILE_GAP := 10.0
 const NAME_H := 26.0           # NAMED form: the effect's name under its tile
 const CELL_W := 122.0          # NAMED form: a tile's cell (its name under it, shrunk to fit)
 const NAME_FS := 20
-const DETAIL_H := 108.0        # NAMED form: the tapped effect in words (its name, then two lines)
 const LIST_HEAD := 34.0        # "획득 효과 N"
 
 ## Forms: how much of the sheet a place can afford.
@@ -59,7 +60,8 @@ class Item:
 	var count: int = 1
 	var rarity: int = 0
 	var accent: Color = Pal.DARK
-	var line: String = ""              # what it does, in one line
+	var kind: String = ""              # the card's kind ("job" | "awaken" | "legacy" | "trait" | "prism" | "stat")
+	var recs: Array[Dictionary] = []   # the picks behind it, as the Director recorded them (a stat card: one per copy)
 	var name_w: float = 0.0
 	var name_fs: int = NAME_FS
 
@@ -100,10 +102,10 @@ static func snapshot(p: Player, stats: Stats = null, job: Job = null, hp: float 
 	d[&"proc_dmg"] = _bonus(stats.get_stat(&"proc_dmg"))
 	d[&"big_dmg"] = _bonus(stats.get_stat(&"big_dmg"))
 	d[&"haste"] = _pct(stats.get_stat(&"haste"))
-	d[&"kill_heal"] = "%.1f%%" % (stats.get_stat(&"kill_heal") * 100.0)
-	d[&"kill_cdr"] = "%.1f초" % stats.get_stat(&"kill_cdr")
-	d[&"lifesteal"] = _pct(stats.get_stat(&"lifesteal"))
-	d[&"regen"] = "%.1f%%" % (stats.get_stat(&"regen") * 100.0)
+	d[&"kill_heal"] = "%s%%" % _num(stats.get_stat(&"kill_heal") * 100.0)
+	d[&"kill_cdr"] = "%s초" % _num(stats.get_stat(&"kill_cdr"))
+	d[&"lifesteal"] = "%s%%" % _num(stats.get_stat(&"lifesteal") * 100.0)
+	d[&"regen"] = "%s%%" % _num(stats.get_stat(&"regen") * 100.0)
 	return d
 
 
@@ -140,18 +142,103 @@ static func snapshot_with(p: Player, card: Dictionary) -> Dictionary:
 	return {}
 
 
-## What all the copies of one stat card are worth together, in words ("공격력 +59%").
-static func _gain_text(p: Player, stat: StringName) -> String:
-	var g := p.stats.card_gain(stat)
-	var label := String(Stats.LABEL.get(stat, ""))
-	match stat:
-		&"def":
-			return "받는 피해 -%d%%" % int(round(g * 100.0))
-		&"kill_heal":
-			return "처치할 때마다 체력 %.1f%% 회복" % (g * 100.0)
-		&"kill_cdr":
-			return "처치할 때마다 스킬 쿨타임 -%.1f초" % g
-	return "%s +%d%%" % [label, int(round(g * 100.0))]
+## A number in words, one decimal (two under 1), no zeros behind it: 120, 20.8, 6, 0.06.
+static func _num(v: float) -> String:
+	return (("%.1f" if absf(v) >= 0.995 else "%.2f") % v).rstrip("0").rstrip(".")
+
+
+## What all the copies of one stat card are worth together: the card's own lines with the sums in
+## place of its numbers ("공격력 +26%"). Lines that carry no number are left out.
+static func _total_lines(c: Dictionary, p: Player) -> Array[String]:
+	var out: Array[String] = []
+	var mods: Array = c.mods
+	var units: Array = c.get("units", [])
+	for raw: Variant in c.lines:
+		var s := String(raw)
+		if not s.contains("{"):
+			continue
+		for k in mods.size():
+			var stat: StringName = mods[k][0]
+			var g := p.stats.card_gain(stat)
+			if Stats.is_fx(stat):
+				g = minf(g, Stats.cap_of(stat))
+			var plain := stat == &"kill_cdr" or (k < units.size() and String(units[k]) == "n")
+			s = s.replace("{%d}" % k, _num(g if plain else g * 100.0))
+		out.append(s)
+	return out
+
+
+## Has a stat this card raises reached its cap (another copy would add nothing)?
+static func _capped(c: Dictionary, p: Player) -> bool:
+	for m: Array in c.mods:
+		var cap := Stats.cap_of(m[0])
+		if cap != INF and p.stats.get_stat(m[0]) >= cap - 0.0001:
+			return true
+	return false
+
+
+## An owned thing in full, for PickDetail:
+##   "where": String   what kind of card it is ("증강", "프리즘 · 발동: 평타", "사슬꾼 전용")
+##   "rows": Array     [{"grade": int, "lines": Array[String], "when": "라운드 5, 9"}] one per grade taken
+##   "total": Array[String]  the copies together ([] for a single one)
+##   "note": String    "" or a remark (a stat at its cap)
+##   "detail": String  the exact rule ("" when the lines already say it all)
+static func describe(it: Item, p: Player) -> Dictionary:
+	var out := {"where": "", "rows": [], "total": [] as Array[String], "note": "", "detail": ""}
+	var rec: Dictionary = it.recs[0]
+	var job: Job = p.job if p != null else null
+	var head := String(rec.get("head", ""))
+	match it.kind:
+		"job":
+			if job != null:
+				out.where = "%s · %s" % [job.title, job.tags]
+				out.rows = [{"grade": it.rarity, "lines": [job.tagline], "when": _when(it.recs)}]
+				out.detail = "\n".join(PackedStringArray(job.card_lines()))
+			return out
+		"awaken":
+			if job != null:
+				out.where = "%s의 각성" % job.name
+				out.rows = [{"grade": it.rarity, "lines": [job.awaken_tagline], "when": _when(it.recs)}]
+				out.detail = "\n".join(PackedStringArray(job.awaken_lines()))
+			return out
+		"stat":
+			out.where = "증강" if it.count <= 1 else "증강 · %d번 고름" % it.count
+			for g in Rarity.COUNT:
+				var same: Array[Dictionary] = []
+				for r in it.recs:
+					if Rarity.of_card(r) == g:
+						same.append(r)
+				if not same.is_empty():
+					(out.rows as Array).append({"grade": g, "lines": same[0].get("lines", []), "when": _when(same)})
+			var def := _stat_def(String(rec.get("stat_id", "")))
+			if not def.is_empty() and p != null:
+				if it.count > 1:
+					out.total = _total_lines(def, p)
+				if _capped(def, p):
+					out.note = "이 능력치는 상한에 닿았다. 더 골라도 오르지 않는다"
+			return out
+		"prism":
+			var chip := head.get_slice(" · ", 1) if head.contains(" · ") else ""
+			out.where = "프리즘" if chip == "" else "프리즘 · 발동: %s" % chip
+		_:
+			out.where = head
+	var lines: Array = rec.get("lines", [])
+	out.rows = [{"grade": it.rarity, "lines": lines, "when": _when(it.recs)}]
+	var detail := String(rec.get("detail", ""))
+	if lines.is_empty() or detail != " ".join(PackedStringArray(lines)):
+		out.detail = detail
+	return out
+
+
+## "라운드 5, 9" (or how many times, when the list would not fit a line).
+static func _when(recs: Array[Dictionary]) -> String:
+	if recs.size() > 4:
+		return "%d번" % recs.size()
+	var at := PackedStringArray()
+	for r in recs:
+		if int(r.get("stage", 0)) > 0:
+			at.append(str(int(r.stage)))
+	return "" if at.is_empty() else "%s %s" % [UiKit.ROUND_WORD, ", ".join(at)]
 
 
 ## Everything picked so far, in the order it was taken; copies of one stat card are one item.
@@ -166,8 +253,8 @@ static func owned(picks: Array, p: Player) -> Array[Item]:
 		var kind := String(rec.get("kind", ""))
 		var it := Item.new()
 		it.name = String(rec.get("name", ""))
-		var lines: Array = rec.get("lines", [])
-		it.line = String(lines[0]) if not lines.is_empty() else String(rec.get("detail", ""))
+		it.kind = kind
+		it.recs.append(rec)
 		match kind:
 			"job":
 				if p == null or p.job == null:
@@ -177,7 +264,6 @@ static func owned(picks: Array, p: Player) -> Array[Item]:
 				it.name = p.job.name
 				it.rarity = JobDB.rarity(p.job.id)
 				it.accent = job_accent
-				it.line = p.job.tagline
 			"awaken":
 				if p == null or p.job == null:
 					continue
@@ -185,7 +271,6 @@ static func owned(picks: Array, p: Player) -> Array[Item]:
 				it.icon = SkillIcons.awake_of(p.job.skill_icon)
 				it.rarity = JobDB.rarity(p.job.id)
 				it.accent = job_accent
-				it.line = p.job.awaken_tagline
 			"legacy", "trait":
 				it.key = String(rec.get("id", it.name))
 				it.art = CardArt.id_of(rec)
@@ -203,18 +288,13 @@ static func owned(picks: Array, p: Player) -> Array[Item]:
 				if by_key.has(it.key):
 					var had: Item = by_key[it.key]
 					had.count += 1
+					had.recs.append(rec)
 					had.rarity = maxi(had.rarity, Rarity.of_card(rec))
 					had.accent = Rarity.col(had.rarity) if had.rarity > Rarity.COMMON else Pal.MID
 					continue
 				it.art = CardArt.id_of(rec)
 				it.rarity = Rarity.of_card(rec)
 				it.accent = Rarity.col(it.rarity) if it.rarity > Rarity.COMMON else Pal.MID
-				var def := _stat_def(sid)
-				if not def.is_empty() and p != null:
-					var parts := PackedStringArray()
-					for m: Array in def.mods:
-						parts.append(_gain_text(p, m[0]))
-					it.line = " · ".join(parts)
 			_:
 				# a kind of card this panel was never told about is still something the player took:
 				# it shows with its own picture (or its build's), its grade and its first line
@@ -246,17 +326,14 @@ static func _stat_def(sid: String) -> Dictionary:
 
 
 ## One effect's tile: its picture on a tint of its grade, framed in the grade's colour; ×N when it
-## was taken more than once. `sel` = it is the tapped one.
-static func draw_tile(ci: CanvasItem, r: Rect2, it: Item, sel: bool = false) -> void:
+## was taken more than once.
+static func draw_tile(ci: CanvasItem, r: Rect2, it: Item) -> void:
 	if it.rarity == Rarity.COMMON:
-		UiKit.panel(ci, r, UiKit.PAPER, UiKit.INK if sel else Rarity.col(Rarity.COMMON), UiKit.LINE_BOLD if sel else UiKit.LINE, UiKit.RADIUS_S)
+		UiKit.panel(ci, r, UiKit.PAPER, Rarity.col(Rarity.COMMON), UiKit.LINE, UiKit.RADIUS_S)
 	else:
-		Ink.rrect(ci, r, UiKit.RADIUS_S, Rarity.tint(it.rarity, 0.2 if sel else 0.12))
-		Rarity.frame(ci, r, it.rarity, UiKit.LINE_BOLD if sel else UiKit.LINE, UiKit.RADIUS_S)
-	if it.art != &"":
-		CardArt.paint(ci, it.art, r.get_center(), r.size.x * 0.8, it.accent)
-	elif it.icon != &"":
-		SkillIcons.draw(ci, it.icon, r.grow(-5.0), Pal.DARK, it.accent)
+		Ink.rrect(ci, r, UiKit.RADIUS_S, Rarity.tint(it.rarity, 0.12))
+		Rarity.frame(ci, r, it.rarity, UiKit.LINE, UiKit.RADIUS_S)
+	draw_art(ci, r, it)
 	if it.count > 1:
 		var s := "×%d" % it.count
 		var w := UiKit.tw(s, 18, false) + 12.0
@@ -265,16 +342,23 @@ static func draw_tile(ci: CanvasItem, r: Rect2, it: Item, sel: bool = false) -> 
 		UiKit.text(ci, b.get_center().x, b.position.y + 3.0, s, 18, Pal.LIGHT, false, UiKit.C)
 
 
+## The picture of an owned thing, centred in `r`.
+static func draw_art(ci: CanvasItem, r: Rect2, it: Item) -> void:
+	if it.art != &"":
+		CardArt.paint(ci, it.art, r.get_center(), r.size.x * 0.8, it.accent)
+	elif it.icon != &"":
+		SkillIcons.draw(ci, it.icon, r.grow(-r.size.x * 0.08), Pal.DARK, it.accent)
+
+
 class Block:
 	var cur: Dictionary = {}
 	var nxt: Dictionary = {}
 	var hi: Color = Pal.DARK             # the colour a previewed number is written in
 	var items: Array[Item] = []
-	var sel: int = -1                    # the tapped effect
 	var title: String = ""
 	var title_rarity: int = -1
 	var note: String = ""                # right end of the header ("라운드 7 · 하드")
-	var named: bool = false              # effects carry their names and the tapped one is put in words
+	var named: bool = false              # effects carry their names
 	var cols: int = 3                    # numbers to a row
 	var fs: int = UiKit.T_CAP            # their size
 	var row: float = 34.0                # a row of numbers
@@ -290,11 +374,11 @@ class Block:
 	var _more_at := Rect2()              # the tile that turns the page
 	var _first: int = 0                  # the first effect of the page shown
 	var _list_y: float = 0.0
-	var _detail_y: float = -1.0
+	var _pill := Rect2()                 # "획득 효과 6 ›" in the header, when the form has no tiles
+	var _pill_s: String = ""
 	var _note_w: float = 0.0
 	var _title_w: float = 0.0
 	var _rows_owned: int = 1
-	var _detail: PackedStringArray = PackedStringArray()
 
 	## The form for a page with room to spare: two numbers to a row, in body type.
 	func roomy() -> void:
@@ -313,7 +397,6 @@ class Block:
 		cur = StatSheet.snapshot(p)
 		nxt = {}
 		items = StatSheet.owned(picks, p)
-		sel = clampi(sel, -1, items.size() - 1)
 		if p.job != null:
 			title = p.job.name
 			if p.awakened and p.job.awaken_name != "":
@@ -351,12 +434,19 @@ class Block:
 			_val_w[k] = UiKit.tw(s, fs, false)
 		_note_w = UiKit.tw(note, UiKit.T_CAP, false)
 		_title_w = UiKit.tw(title, UiKit.T_BODY, false)
-		_set_detail()
-
-	func _set_detail() -> void:
-		_detail = PackedStringArray()
-		if named and sel >= 0 and sel < items.size() and rect.size.x > 0.0:
-			_detail = UiKit.lines_of(items[sel].line, UiKit.T_CAP, rect.size.x - PAD * 2.0, false, 2)
+		_pill = Rect2()
+		if _rows_owned <= 0 and not items.is_empty() and rect.size.x > 0.0:
+			# between the hero's name and the round, in whichever wording fits there
+			var from := rect.position.x + PAD + _title_w + 12.0
+			if title_rarity >= 0:
+				from += Rarity.chip_w(title_rarity, 18) + 12.0
+			var to := rect.end.x - PAD - (_note_w + 14.0 if note != "" else 0.0)
+			for s2: String in ["획득 효과 %d ›" % items.size(), "효과 %d ›" % items.size(), "%d ›" % items.size()]:
+				var pw := UiKit.tw(s2, 20, false) + 26.0
+				_pill_s = s2
+				_pill = Rect2(to - pw, rect.position.y + PAD - 5.0, pw, 36.0)
+				if _pill.position.x >= from:
+					break
 
 	## Effects to a row, and the rows all of them need, in a block `w` wide.
 	func per_row(w: float) -> int:
@@ -372,8 +462,6 @@ class Block:
 		var h := PAD + HEAD + row * ceilf(float(n) / float(cols)) + PAD
 		if rows > 0:
 			h += LIST_HEAD + rows * (TILE + (NAME_H if named else 0.0)) + (rows - 1) * TILE_GAP
-			if named:
-				h += DETAIL_H
 		return h
 
 	## Lay the block out at (x, y). Returns its height.
@@ -387,7 +475,6 @@ class Block:
 		var bottom := _grid.end.y + PAD
 		_tiles.clear()
 		_more = 0
-		_detail_y = -1.0
 		if rows > 0:
 			_list_y = _grid.end.y + 6.0
 			var ty := _list_y + LIST_HEAD
@@ -414,9 +501,6 @@ class Block:
 				var mx := x + PAD + step_x * float(j % per) + ((CELL_W - TILE) * 0.5 if named else 0.0)
 				_more_at = Rect2(mx, ty + step_y * float(j / per), TILE, TILE)
 			bottom = ty + rows * step_y - TILE_GAP + PAD
-			if named:
-				_detail_y = ty + rows * step_y - TILE_GAP + 22.0
-				bottom += DETAIL_H
 		rect = Rect2(x, y, w, bottom - y)
 		_measure()
 		return rect.size.y
@@ -446,44 +530,44 @@ class Block:
 			else:
 				UiKit.text(ci, right, ty, cur.get(k, ""), fs, UiKit.INK, false, UiKit.R, vw)
 		if _rows_owned <= 0:
+			if _pill.size.x > 0.0:
+				UiKit.panel(ci, _pill, UiKit.PAPER, UiKit.INK, UiKit.LINE, 18.0)
+				UiKit.text(ci, _pill.get_center().x, _pill.position.y + 7.0, _pill_s, 20, UiKit.INK, false, UiKit.C)
 			return
 		# what he has picked
 		UiKit.text(ci, hx, _list_y + 6.0, "획득 효과 %d" % items.size() if not items.is_empty() else "획득 효과 없음", UiKit.T_CAP, UiKit.GREY, false)
+		if not items.is_empty():
+			UiKit.text(ci, rect.end.x - PAD, _list_y + 6.0, "눌러서 자세히", UiKit.T_CAP, UiKit.GREY, false, UiKit.R)
 		for i in _tiles.size():
 			var n := _first + i
 			var it := items[n]
 			var r := _tiles[i]
-			StatSheet.draw_tile(ci, r, it, named and n == sel)
+			StatSheet.draw_tile(ci, r, it)
 			if named:
-				UiKit.text(ci, r.get_center().x, r.end.y + 5.0 + float(NAME_FS - it.name_fs) * 0.5, it.name, it.name_fs, UiKit.INK if n == sel else UiKit.TEXT2, false, UiKit.C, it.name_w)
+				UiKit.text(ci, r.get_center().x, r.end.y + 5.0 + float(NAME_FS - it.name_fs) * 0.5, it.name, it.name_fs, UiKit.TEXT2, false, UiKit.C, it.name_w)
 		if _more > 0:
 			UiKit.panel(ci, _more_at, UiKit.PAPER, UiKit.INK, UiKit.LINE, UiKit.RADIUS_S)
 			UiKit.text(ci, _more_at.get_center().x, _more_at.get_center().y - 13.0, "+%d" % _more, UiKit.T_CAP, UiKit.INK, true, UiKit.C)
-		if _detail_y >= 0.0:
-			if sel >= 0 and sel < items.size():
-				var s := items[sel]
-				var head := s.name if s.count <= 1 else "%s ×%d" % [s.name, s.count]
-				UiKit.text(ci, hx, _detail_y, head, UiKit.T_CAP, Rarity.ink(s.rarity), false)
-				Rarity.chip(ci, hx + UiKit.tw(head, UiKit.T_CAP, false) + 10.0, _detail_y - 3.0, s.rarity, 16)
-				for li in _detail.size():
-					UiKit.text(ci, hx, _detail_y + 34.0 + 28.0 * li, _detail[li], UiKit.T_CAP, UiKit.TEXT2, false)
-			elif not items.is_empty():
-				UiKit.text(ci, hx, _detail_y + 18.0, "효과를 누르면 설명이 나옵니다", UiKit.T_CAP, UiKit.GREY, false)
 
-	## A touch-down. True when it turned the list's page, or selected (or unselected) an effect.
+	## A touch-down on the tile that turns the list's page.
 	func tap(pos: Vector2) -> bool:
-		if _more > 0 and _more_at.grow(TILE_GAP * 0.5 + 8.0).has_point(pos):
-			_first += _tiles.size()
-			if _first >= items.size():
-				_first = 0
-			place(rect.position.x, rect.position.y, rect.size.x, _form, _rows_owned)
-			return true
-		if not named:
+		if _rows_owned <= 0 or _more <= 0 or not _more_at.grow(TILE_GAP * 0.5 + 8.0).has_point(pos):
 			return false
+		_first += _tiles.size()
+		if _first >= items.size():
+			_first = 0
+		place(rect.position.x, rect.position.y, rect.size.x, _form, _rows_owned)
+		return true
+
+	## The effect a touch-down is on: an index into `items`, -1 = none. A tile is caught by the whole
+	## cell it stands in (its name too), so small tiles are still easy to hit.
+	func at(pos: Vector2) -> int:
+		if _rows_owned <= 0:
+			return 0 if _pill.size.x > 0.0 and _pill.grow(16.0).has_point(pos) else -1
 		for i in _tiles.size():
-			if _tiles[i].grow(TILE_GAP * 0.5 + 8.0).has_point(pos):
-				var n := _first + i
-				sel = -1 if sel == n else n
-				_set_detail()
-				return true
-		return false
+			var r := _tiles[i].grow(TILE_GAP * 0.5)
+			if named:
+				r = Rect2(r.get_center().x - CELL_W * 0.5, r.position.y, CELL_W, r.size.y + NAME_H)
+			if r.has_point(pos):
+				return _first + i
+		return -1

@@ -3,7 +3,7 @@ extends Node
 ##   --ui-kill=T        the hero takes a lethal hit at real time T (death -> the result screen, without
 ##                      waiting for a formation to do it)
 ##   --ui-art[=PAGE]    cover the game with a white sheet of every card picture (CardArt) with its
-##                      name under it: PAGE = stat | prism | legacy | job (default: all on one sheet)
+##                      name under it: PAGE = stat | prism | legacy | trait | job (default: all on one sheet)
 ##   --ui-label         print once where the HUD says the round's number is (Hud.stage_label_pos(), canvas
 ##                      px) and tick the label there
 ##   --ui-hp=FRAC       from real time 1.5 the hero's HP is held at FRAC of the maximum and a shield of a
@@ -105,6 +105,10 @@ func _open_sheet() -> void:
 			var j2 := JobDB.create(jid)
 			for entry: Dictionary in j2.legacies():
 				_cells.append({"card": {"kind": "legacy", "id": "legacy:%s:%s" % [jid, entry.id], "job_id": jid, "name": entry.name}, "name": String(entry.name)})
+	if want == "all" or want == "trait":
+		for jid in JobDB.playable():
+			for tr: Dictionary in JobDB.create(jid).traits():
+				_cells.append({"card": {"kind": "trait", "id": "trait:%s:%s" % [jid, tr.id], "job_id": jid, "name": tr.name, "build": tr.get("build", "")}, "name": String(tr.name)})
 	if want == "all" or want == "stat":
 		for c: Dictionary in Deck.cards():
 			_add(deck.debug_card("stat:%s:%d" % [c.id, 0], p))

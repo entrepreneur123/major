@@ -367,9 +367,13 @@ func opened() -> void:
 func tapped(pos: Vector2) -> void:
 	if _state != IDLE:
 		return
-	if _sheet_on and _sheet.tap(pos):
-		touch_anim(0.2)
-		return
+	if _sheet_on:
+		if _sheet.tap(pos):
+			touch_anim(0.2)
+			return
+		if _sheet.at(pos) >= 0:
+			PickDetail.open(self, _sheet.items, _sheet.at(pos))
+			return
 	for i in _cards.size():
 		if _cards[i].rect.grow_individual(0.0, CARD_GAP * 0.5, 0.0, CARD_GAP * 0.5).has_point(pos):
 			if i == _sel:
