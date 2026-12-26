@@ -96,6 +96,11 @@ static func _arc(c: Vector2, r: float, a0: float, a1: float) -> PackedVector2Arr
 	return _arc_pts
 
 
+## Wood on a head.
+static func fx_boom_hit(p: Player, e: Enemy, dir: Vector2) -> void:
+	G.fx.play(PrismLook.B_TOK, e.chest() + Vector2(0, -8), dir, 25.0, 0.13, {"col": p.job_accent()})
+
+
 ## It smacks into his hand.
 static func fx_catch(p: Player) -> void:
 	var acc := p.job_accent()
