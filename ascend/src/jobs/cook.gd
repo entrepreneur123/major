@@ -316,7 +316,7 @@ func _init() -> void:
 	tags = "근접 / 모아 치기 / 쉬움"
 	tagline = "팬을 달궈 때리고, 적을 한꺼번에 던져 올린다."
 	glyph = "요"
-	base_stats = {"max_hp": 150.0, "atk": 10.0, "aspd": 0.97, "move": 250.0, "def": 0.25, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
+	base_stats = {"max_hp": 150.0, "atk": 10.6, "aspd": 0.97, "move": 250.0, "def": 0.25, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
 	skill_label = "볶기"
 	skill_icon = &"cook_toss"
 	skill_cd = 9.0

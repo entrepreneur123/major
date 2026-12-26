@@ -24,7 +24,7 @@ const MARK_DUR := 5.0
 const POP_DELAY := 0.10
 const POP_MULT := 0.5
 const POP_R := 60.0
-const POP_R_AWAKE := 85.0
+const POP_R_AWAKE := 72.0
 const POP_LAUNCH := 90.0
 const LEG_POP_MULT := 0.4
 const LEG_POP_R := 55.0
@@ -449,7 +449,7 @@ func _mark_pop(p: Player, e: Enemy, at: Vector2, mult: float, r: float, refunds:
 	_fx_mark_pop(c, rr, n, e if (e != null and not e.dead) else null)
 	if n > 0 and has_trait(&"mend"):
 		_mend(p)
-	# awakened: a pop caused by a basic or 잔영 hit takes 0.15 s off the skill, at most 4 s per cast
+	# awakened: a pop caused by a basic or 잔영 hit takes 0.15 s off the skill, at most REFUND_CAP per cast
 	if refunds and awakened and _refund_left > 0.0 and not p.cd_skill.ready():
 		var cut := minf(REFUND_STEP, _refund_left)
 		_refund_left -= cut

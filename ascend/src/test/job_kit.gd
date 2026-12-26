@@ -348,9 +348,14 @@ func _dps() -> void:
 					Pad.release(&"skill")
 				await run(0.05)
 			var sum := 0.0
+			var by := {}
 			for h in hits:
 				sum += float(h.x)
+				by[h.tag] = float(by.get(h.tag, 0.0)) + float(h.x)
 			got.append(sum * p.atk() / (G.t - t0))
+			if G.args.has("kit-tags"):
+				for tag: StringName in by:
+					print("KIT_TAG %s awake=%d bodies=%d %-18s %5.1f a second  %2d %%" % [job_id(), int(awake), n, tag, float(by[tag]) * p.atk() / (G.t - t0), roundi(float(by[tag]) / maxf(sum, 0.001) * 100.0)])
 	fresh()
 	print("KIT_DPS %-8s one=%.1f five=%.1f awake_one=%.1f awake_five=%.1f  hp=%d takes=%.2f move=%d reach=%d" % [job_id(), got[0], got[1], got[2], got[3],
 		int(p.max_hp), struck(20.0) / 20.0, int(p.stats.get_stat(&"move")), int(p.engage_reach())])

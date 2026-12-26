@@ -37,7 +37,8 @@ const YUPOK_MULT_AWAKE := 1.0
 const CHAIN_STOP := 0.025
 const CHAIN_STOP_GAP := 0.08
 const CHAIN_SHAKE := 0.15
-const AWAKE_REFUND := 0.4            # skill cooldown cut per 유폭 / 대폭발 once awakened
+const AWAKE_REFUND := 0.4            # skill cooldown cut per 유폭 / 대폭발 once awakened ...
+const AWAKE_REFUND_CAP := 2.4        # ... and all of them together, from one cast to the next
 # ---- basic combo (durations at attack speed 1; cw / strike are fractions) ------------------------------
 const S_DUR: Array[float] = [0.40, 0.42, 0.52, 0.70]
 const S_CW: Array[float] = [0.70, 0.70, 0.72, 0.80]
@@ -72,7 +73,7 @@ const KEG_CLUSTER := 140.0
 const KEG_AHEAD := 240.0
 const KEG_R := 140.0
 const KEG_MULT := 4.2
-const KEG_MULT_AWAKE := 5.0
+const KEG_MULT_AWAKE := 4.7
 const KEG_FLY := 0.36
 const KEG_APEX := 90.0
 const KEG_LAUNCH := 90.0
@@ -90,7 +91,7 @@ const SHELL_FIRST := 0.25            # after the detonation: the ship appears, f
 const SHELL_LEAD := 0.30             # marker → impact
 const SHELL_GAP := 0.12
 const SHELL_R := 90.0
-const SHELL_MULT := 1.5
+const SHELL_MULT := 1.25
 const SHELL_LAUNCH := 40.0
 const SHELL_KNOCK := 90.0
 const SHELL_STOP := 0.030
@@ -251,6 +252,7 @@ var tr_mult: float = 0.7
 var tr_hp_bonus: bool = true
 var tr_step: float = 0.20            # boss / elite: one pop per this share of max HP lost
 var tr_pop_mult: float = 1.5
+var _refund_left: float = AWAKE_REFUND_CAP
 var tr_knock: float = 120.0
 var _pop_k: float = 1.0              # 더 큰 폭발: × the radius and the damage
 # 화약 rule
@@ -300,7 +302,7 @@ func _init() -> void:
 	tags = "근접 / 폭발 / 맷집"
 	tagline = "칼로 묻히고, 총으로 터뜨린다."
 	glyph = "해"
-	base_stats = {"max_hp": 160.0, "atk": 10.0, "aspd": 0.9, "move": 245.0, "def": 0.33, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
+	base_stats = {"max_hp": 150.0, "atk": 10.0, "aspd": 0.9, "move": 245.0, "def": 0.33, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
 	skill_label = "화약통"
 	skill_icon = &"pirate_keg"
 	skill_cd = 9.0
@@ -541,7 +543,9 @@ func _big_blast(c: Vector2, seq: int) -> void:
 func _after_blast(p: Player) -> void:
 	_rush(p)
 	if awakened and not _legacy_mode:
-		p.cd_skill.refund(AWAKE_REFUND)
+		var cut := minf(AWAKE_REFUND, _refund_left)
+		_refund_left -= cut
+		p.cd_skill.refund(cut)
 
 
 # ---- 유폭 ---------------------------------------------------------------------------------------------
@@ -875,6 +879,7 @@ func _new_keg(p: Player, back: float) -> Node2D:
 
 
 func _keg_start(p: Player) -> void:
+	_refund_left = AWAKE_REFUND_CAP
 	_keg_to = _keg_target(p)
 	var v := _keg_to - p.position
 	p.aim = v.normalized() if v.length() > 8.0 else Vector2(p.facing, 0.0)

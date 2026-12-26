@@ -247,7 +247,7 @@ func _init() -> void:
 	tags = "근접 / 반격 / 쉬움"
 	tagline = "날아오는 건 다 방망이로 받아친다."
 	glyph = "야"
-	base_stats = {"max_hp": 140.0, "atk": 10.0, "aspd": 1.0, "move": 256.0, "def": 0.3, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
+	base_stats = {"max_hp": 140.0, "atk": 10.6, "aspd": 1.0, "move": 256.0, "def": 0.3, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
 	skill_label = "홈런"
 	skill_icon = &"batter_homer"
 	skill_cd = 9.0
