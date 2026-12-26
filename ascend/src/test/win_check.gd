@@ -5,6 +5,8 @@ extends Node
 ##   ... --tool=win_check --wc-log --bot --fixed --seed=1 --job=ID --stop-stage=8
 ##     only watches a bot run: one WINLOG line per cleared round (did he have to leap home, when was his last swing
 ##     over, when did the gesture start, how fast was it, how long did its pose stand, what ended it).
+##     The bot never lets go of the stick, so it plays no gesture; --wc-rest rests its thumb in every clear beat
+##     (use it in the run with --nowin too: the two must then reach the same stage times).
 
 var p: Player
 var d: Director
@@ -138,8 +140,12 @@ func _main() -> void:
 			G.args.erase("nowin")
 		var w: Dictionary = got[0]
 		var o: Dictionary = got[1]
-		_check("%s: it plays, and its pose stands" % spot[0], float(w.start) >= 0.0 and float(w.stood) >= 0.08,
-			"starts %.3f, %.2f s long, stands %.3f, ends %.3f by %s" % [w.start, w.len, w.stood, w.end, w.cut])
+		# (a pose that comes late in a long gesture cannot be reached before a long leap: then none is played)
+		if float(w.start) < 0.0 and spot[1] == far and float(a.hold[0]) * dur * Director.WIN_FAST > float(o.leap) - Director.WIN_STAND:
+			_check("%s: no time for its pose, so it is left out" % spot[0], true, "the pose comes after %.2f s" % (float(a.hold[0]) * dur))
+		else:
+			_check("%s: it plays, and its pose stands" % spot[0], float(w.start) >= 0.0 and float(w.stood) >= 0.08,
+				"starts %.3f, %.2f s long, stands %.3f, ends %.3f by %s" % [w.start, w.len, w.stood, w.end, w.cut])
 		_check("%s: the next round begins when it did" % spot[0], absf(float(w.next) - float(o.next)) < 0.0005, "%.3f / %.3f" % [w.next, o.next])
 		_check("%s: he stands where he stood" % spot[0], (w.pos as Vector2).distance_to(o.pos) < 0.01 and bool(w.rng) == bool(o.rng))
 		_check("%s: never over the next round or in the leap" % spot[0], not w.lock)
@@ -179,7 +185,10 @@ func _main() -> void:
 	Pad.press(&"skill")
 	await _frame()
 	Pad.release(&"skill")
-	_check("a skill cuts in at once", p.acting() and p.act.get("kind", &"") == &"skill", String(p.act.get("id", &"-")) if p.acting() else "-")
+	if p.winning() and p.cd_skill.ready():
+		_check("a skill with nobody to cast it at is not spent, the gesture goes on", p.job.skill(p).is_empty())
+	else:
+		_check("a skill cuts in at once", p.acting() and p.act.get("kind", &"") == &"skill", String(p.act.get("id", &"-")) if p.acting() else "-")
 	await _roll(400)
 
 	# --- a hit, a stun, a lock, death --------------------------------------------------------------------------
@@ -274,10 +283,12 @@ func _process(_delta: float) -> void:
 		return
 	p = G.world.player
 	d = G.dir
+	if G.bot_node != null and G.args.has("wc-rest"):
+		G.bot_node.set(&"_idle", d.phase == Director.Phase.CLEAR)
 	if d.phase == Director.Phase.CLEAR and not G.world.paused:
 		if _c.is_empty() or int(_c.stage) != d.stage:
 			_c = {"stage": d.stage, "home": d._wants_home(), "act": String(p.act.get("id", &"-")) if p.acting() else "-", "rt": G.rt, "over": -1.0,
-				"start": -1.0, "dur": 0.0, "stood": 0, "leap": -1.0, "move": 0, "n": 0}
+				"start": -1.0, "dur": 0.0, "stood": 0, "leap": -1.0, "move": 0, "n": 0, "up": Cfg.PLAYER_START.y - p.position.y}
 		_c.n += 1
 		if Pad.steering():
 			_c.move += 1
@@ -292,7 +303,7 @@ func _process(_delta: float) -> void:
 		if d._leaping and float(_c.leap) < 0.0:
 			_c.leap = d._phase_t
 	elif not _c.is_empty():
-		print("WINLOG round %d  home %s  last %s over %.2f  steered %d/%d  gesture at %.2f for %.2f stood %d frames  leap %.2f" % [
-			_c.stage, "yes" if _c.home else "no ", _c.act, _c.over, _c.move, _c.n, _c.start, _c.dur, _c.stood, _c.leap])
+		print("WINLOG round %d  home %s  up %d  last %s over %.2f  steered %d/%d  gesture at %.2f for %.2f stood %d frames  leap %.2f" % [
+			_c.stage, "yes" if _c.home else "no ", int(_c.up), _c.act, _c.over, _c.move, _c.n, _c.start, _c.dur, _c.stood, _c.leap])
 		_all.append(_c)
 		_c = {}
