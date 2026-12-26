@@ -113,6 +113,28 @@ static var RUN_K: Dictionary = Rig.run_style({"lean": 3.0, "arm_swing": 14.0, "e
 	"spine": -3.0, "sq": 0.055, "twist": 1.0, "cycle_px": TAU / (Player.RUN_PHASE_PER_PX * STEP_K)})
 
 
+# The marching leg, from the push to the boot's next contact (see Rig._run_leg): the knee comes straight up in front of
+# him, the shin hangs plumb under it, and the boot is stamped down flat from there. No heel flies up behind.
+static var MARCH_U := PackedFloat32Array([0.0, 0.15, 0.34, 0.54, 0.74, 0.9, 1.0])
+static var MARCH_X := PackedFloat32Array([0.0, 0.1, 0.42, 0.78, 0.97, 1.03, 1.0])
+static var MARCH_H := PackedFloat32Array([0.0, 0.62, 1.05, 1.12, 1.08, 0.52, 0.0])
+const MARCH_TRAVEL := TAU / (Player.RUN_PHASE_PER_PX * STEP_K) * Rig._RUN_FS      # px a boot stands on the ground for
+const MARCH_LIFT := 20.0
+
+
+## The leg in the air marches; the one on the ground is the run's own (it does not slide).
+func _march(out: PackedFloat32Array, ph: float) -> void:
+	var pf := fposmod(ph / TAU, 1.0)
+	var hip_h := Rig.STAND_H - (out[Rig.ROOT_Y] - stance[Rig.ROOT_Y])
+	var hip_x := 2.2 * cos(TAU * pf)
+	for i in 2:
+		var u := (fposmod(pf + 0.5 * float(i), 1.0) - Rig._RUN_FS) / (1.0 - Rig._RUN_FS)
+		if u <= 0.0:
+			continue
+		Rig.leg_ik(out, i == 0, MARCH_TRAVEL * (Rig.keyed(MARCH_U, MARCH_X, u) - 0.5) - (hip_x if i == 0 else -hip_x),
+			hip_h - MARCH_LIFT * maxf(Rig.keyed(MARCH_U, MARCH_H, u), 0.0))
+
+
 ## A key of an ADDITIVE clip (Job.moves). The shield keeps its line: what the arm turns, the shield turns back.
 static func _a(t: float, sw: Array[float], sh: Array[float], body: Dictionary, e: String = "linear") -> Dictionary:
 	var p := body.duplicate()
@@ -135,15 +157,15 @@ static var M_START: Array = Rig.clip(Player.ZERO, [
 static var M_STOP: Array = Rig.clip(Player.ZERO, [
 	_a(0.0, [-20, 0, -26], [36, -14, 0], {"torso": -17, "spine": -7, "head": 6, "rootX": -7, "rootY": 3, "squash": 0.04}),
 	_a(0.13, [-26, 0, -34], [44, -18, 0], {"torso": -19, "spine": -8, "head": 8, "rootX": -8, "rootY": 3, "squash": 0.07}, "out_quad"),
-	_a(0.30, [-16, 6, -34], [-8, -52, 0], {"torso": 26, "spine": 14, "head": -17, "rootX": 5, "rootY": 13, "squash": -0.16}, "in_cubic"),
-	_a(0.36, [-13, 8, -28], [-3, -48, 0], {"torso": 21, "spine": 12, "head": -13, "rootX": 4, "rootY": 11, "squash": -0.10}, "out_quad"),
-	_a(0.56, [-15, 6, -32], [-7, -51, 0], {"torso": 24, "spine": 13, "head": -16, "rootX": 5, "rootY": 12, "squash": -0.14}, "in_out_sine"),
+	_a(0.30, [-16, 6, -34], [-34, -44, 0], {"torso": 31, "spine": 17, "head": -24, "rootX": 5, "rootY": 16, "squash": -0.16}, "in_cubic"),
+	_a(0.36, [-13, 8, -28], [-29, -40, 0], {"torso": 27, "spine": 15, "head": -20, "rootX": 4, "rootY": 14, "squash": -0.10}, "out_quad"),
+	_a(0.56, [-15, 6, -32], [-33, -43, 0], {"torso": 29, "spine": 16, "head": -22, "rootX": 5, "rootY": 15, "squash": -0.14}, "in_out_sine"),
 	_a(0.84, [5, -2, 4], [7, 3, 0], {"torso": -4, "spine": -3, "head": 3, "rootX": -1, "rootY": 0, "squash": 0.03}, "in_out_sine"),
 	_a(1.0, [0, 0, 0], [0, 0, 0], {}, "in_out_sine"),
 ])
 static var M_TURN: Array = Rig.clip(Player.ZERO, [
-	_a(0.0, [20, 14, 30], [44, -26, -14], {"torso": -4, "spine": -4, "head": 5, "twist": -8, "rootY": 5, "squash": -0.10}),
-	_a(0.4, [6, 8, 10], [20, -10, -6], {"torso": 5, "spine": 3, "head": 0, "twist": -4, "rootY": 3, "squash": -0.06}, "out_quad"),
+	_a(0.0, [20, 14, 30], [44, -26, -14], {"torso": -4, "spine": -4, "head": 5, "twist": -3, "rootY": 5, "squash": -0.10}),
+	_a(0.4, [6, 8, 10], [20, -10, -6], {"torso": 5, "spine": 3, "head": 0, "twist": -1.5, "rootY": 3, "squash": -0.06}, "out_quad"),
 	_a(0.75, [-5, 0, -6], [-8, 4, 3], {"torso": -2, "twist": 1}, "in_out_sine"),
 	_a(1.0, [0, 0, 0], [0, 0, 0], {}, "in_out_sine"),
 ])
@@ -481,6 +503,7 @@ static var HITCH_K := PackedFloat32Array([0.0, -0.28, 1.0, -0.5, 0.14, 0.0])
 func run_pose(_p: Player, out: PackedFloat32Array, phase: float) -> void:
 	var ph := phase * STEP_K
 	Rig.run(out, stance, ph, run_style)
+	_march(out, ph)
 	var s1 := cos(ph + 0.2)                         # +1 = the front leg is forward: the sword arm is back
 	var clank := cos(2.0 * (ph - 1.25))             # the plates and the shield come down a beat after the boot
 	var sw := signf(s1) * pow(absf(s1), 0.7)

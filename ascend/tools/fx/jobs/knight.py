@@ -6,18 +6,60 @@ TINT = (91, 107, 132)
 FLAT = [(0, .5), (.03, .86), (.3, .97), (.62, .9), (.95, 1), (1, .84)]          # a flat brush: broad at once, chopped at the end
 
 
-def plate(p, q, t, w, h, fill, lw=5.0, bend=.0, fold=None):
-    """A torn scrap of sheet steel, w along its angle t, h across: four straight edges that do not agree, one corner
-    drawn out; `fold` = the colour of the part that is bent over."""
-    d, n = (math.cos(t), math.sin(t)), (-math.sin(t), math.cos(t))
+def plate(p, q, t, w, h, fill, lw=5.0):
+    """A shaving of steel, w along its angle t, h across: bent as it was torn off, broad at one end, run out at the other."""
     R = p.rng.uniform
+    d, n = (math.cos(t), math.sin(t)), (-math.sin(t), math.cos(t))
+    b = R(.3, .5) * (1 if R(0, 1) < .5 else -1) * w
+    P = [(q[0] + d[0] * w * a + n[0] * b * c, q[1] + d[1] * w * a + n[1] * b * c) for a, c in ((-.62, .5), (-.2, -.22), (.26, -.3), (.66, .34))]
+    pr = [(0, .3), (.16, .95), (.4, 1), (.75, .6), (1, .06)]
+    p.stroke(P, h * .8 + lw * 1.7, INK, press=pr, rough=.05, n=40)
+    if fill != INK:
+        p.stroke([P[0], P[1], P[2], ((P[2][0] + P[3][0]) / 2, (P[2][1] + P[3][1]) / 2)], h * .8 - lw * .4, fill, press=[(0, .1), (.2, .9), (.45, 1), (.8, .5), (1, .05)], rough=.06, n=40)
 
-    def at(a, b):
-        return (q[0] + d[0] * w * a + n[0] * h * (b + bend * a), q[1] + d[1] * w * a + n[1] * h * (b + bend * a))
-    P = [at(-.5 + R(-.06, .06), -.2), at(.12 + R(-.1, .1), -.52), at(.62, -.3 + R(-.08, .08)), at(.36, .44), at(-.3 + R(-.08, .08), .5)]
-    p.poly_ink(P, fill, lw)
+
+def sheet(p, spine, w, lw=7.0, shine=((.16, .2), (.44, .09)), dent=0.0, ends=(.3, .5), fold=0.0, lean=(.8, .3)):
+    """A sheet of steel, flat on: `spine` = its middle from top to bottom, w its width. In the job's colour, the light
+    lying across it in slanted bars (`shine` = where, how broad), heavy contour on the far side, cut off aslant (`ends`).
+    dent > 0: the middle is driven in and creased. fold > 0: the upper corner is bent over."""
+    R = p.rng.uniform
+    N = 40
+    c = curve(spine, N)
+    t = np.gradient(c, axis=0)
+    t /= np.hypot(t[:, 0], t[:, 1])[:, None]
+    n = np.c_[t[:, 1], -t[:, 0]]                                                # to the far side (+x when it runs down)
+    u = np.linspace(0, 1, N)
+    hw = w / 2 * (1 + .035 * noise1(p.rng, N, 9))
+    far = c + n * (hw * (1 - dent * np.exp(-((u - .5) / .1) ** 2)))[:, None]
+    near = c - n * (hw * (1 - .5 * dent * np.exp(-((u - .5) / .14) ** 2)))[:, None]
+    far[0] = far[0] + t[0] * w * ends[0]
+    far[-1] = far[-1] - t[-1] * w * ends[1]
+    far[1], far[2] = far[0] * .6 + far[3] * .4, far[0] * .3 + far[3] * .7
+    far[-2], far[-3] = far[-1] * .6 + far[-4] * .4, far[-1] * .3 + far[-4] * .7
+    p.poly_ink(list(far) + list(near[::-1]), COL, lw, lean)
+
+    def on(k, m):
+        """The spot at share k of its length and m of its width (0 = the near side)."""
+        i = min(N - 1.001, max(0.0, k * (N - 1)))
+        j = int(i)
+        g = near[j] * (1 - i + j) + near[j + 1] * (i - j)
+        h = far[j] * (1 - i + j) + far[j + 1] * (i - j)
+        return g + (h - g) * m
+    L = float(np.hypot(*(c[-1] - c[0])))
+    for k, b in shine:
+        p.stroke([on(k + .15 + b / 2, .03), on(k + .06 + b / 2, .5), on(k + b / 2, .95)], b * L, WHT,
+                 press=[(0, R(.5, .8)), (.3, .9), (.7, 1), (1, .7)], rough=.16, dry=.35, tines=2, tail=.3, n=40)
+    p.stroke([on(.12, .9), on(.4, .88), on(.62, .91)], lw * 1.1, INK, .5, .6, .12, dry=.5, n=50)         # the edge is thick: a second pull of ink inside it
+    if dent:
+        for k, m0, m1, w1 in ((.36, .96, .2, 8), (.5, .8, .1, 6), (.63, .96, .34, 9)):
+            p.stroke([on(k, m0), on((k + .5) / 2, (m0 + m1) / 2), on(.5 + (k - .5) * .3, m1)][::-1], w1, INK, .5, .3, .1, n=30)
     if fold:
-        p.poly([P[1], P[2], P[3]], fold)
+        A, B = on(.0, 1 - fold), on(fold * .5, 1.0)
+        A, B = A - (B - A) * .1, B + (B - A) * .1
+        out = far[0] - t[0] * lw * 3 + n[0] * lw * 3
+        p.poly([A, A - t[0] * lw * 3, out, B + n[0] * lw * 4, B], OFF)
+        p.poly_ink([on(.0, 1 - fold), on(fold * .5, 1.0), on(fold * .56, 1 - fold * .82)], WHT, lw * .8)
+    return on
 
 
 def lanes(p, x0, x1, y0, y1, n, w0, w1, bow=0.0):
@@ -27,6 +69,14 @@ def lanes(p, x0, x1, y0, y1, n, w0, w1, bow=0.0):
         a = x0 + (x1 - x0) * p.rng.uniform(0, .55)
         b = a + (x1 - x0) * p.rng.uniform(.2, .5)
         p.stroke([(a, y), ((a + b) / 2, y + bow + p.rng.uniform(-1.5, 1.5)), (b, y + p.rng.uniform(-3, 3))], p.rng.uniform(w0, w1), OFF, .15, .3, n=40)
+
+
+def gleam(p, L, y0, y1, bars):
+    """The light lies across his steel in slanted bars, broad and narrow, as it does on the plates he hits with."""
+    for u, w in bars:
+        x = L * u
+        s = (y1 - y0) * p.rng.uniform(.5, .8)
+        p.stroke([(x + s * .5, y0), (x, (y0 + y1) / 2 + p.rng.uniform(-3, 3)), (x - s * .5, y1)], w, WHT, press=[(0, .7), (.4, 1), (1, .5)], rough=.13, dry=.3, n=36)
 
 
 def ragged(p, x, m, h, deep=16):
@@ -46,52 +96,45 @@ def flat(p, pts, w, col=INK, dry=0.0, tines=0, tail=.12, press=None):
 
 
 def hit(f, v):
-    """steel on the body: a broad plate stands across the way and rings. It is there · it swings · again · it tears · scraps"""
+    """steel on the body: a whole sheet of it stands across the way and whoever is hit is flat against it. Its edge
+    comes · it is there · it buckles round him · it tears in two · shavings"""
     p = Page(400, 376, 40 * v + f, (178, 188))
     x, y = p.c
     s = -1 if v else 1
 
     def q(a, b):
         return (x + a, y + b * s)
-    slab = [(0, .55), (.06, .92), (.4, 1), (.75, .9), (.95, .96), (1, .6)]
+
+    def way(*P):
+        return [q(*k) for k in P][::s]                                       # a sheet always runs from the top down
     if f == 0:
-        flat(p, [q(-18, -100), q(6, -6), q(-4, 98)], 58, INK, press=slab)
-        flat(p, [q(-14, -78), q(4, -6), q(-4, 78)], 27, WHT, press=slab)
-        flat(p, [q(-96, 14), q(-44, 10)], 19, press=[(0, .1), (.6, 1), (1, .8)])
+        sheet(p, way((-4, -94), (14, -6), (2, 92)), 44, 8, ((.2, .24),))
+        flat(p, [q(-104, 16), q(-48, 10)], 22, press=[(0, .1), (.6, 1), (1, .8)], dry=.4)
     elif f in (1, 2):
         g = f - 1
-        # the way it came: three strokes run into it, no two alike
-        for yy, a, b, w in ((-52, 34, 118, 17), (2, 26, 152, 30), (58, 40, 98, 13)):
-            p.stroke([q(-a, yy), q(-(a + b) / 2, yy + 5), q(-b - 12 * g, yy + 13)], w - 7 * g, INK, .05, .9, .07, dry=.45 + .3 * g, tines=2 if w > 20 else 0)
-        # the swing of the plate: a second edge that leans across the first
+        # the way it came: three short strokes run into its back, no two alike
+        for yy, a, b, w in ((-46, 34, 112, 19), (6, 26, 150, 31), (56, 40, 96, 14)):
+            p.stroke([q(-a, yy), q(-(a + b) / 2, yy + 5), q(-b - 14 * g, yy + 12)], w - 8 * g, INK, .05, .9, .07, dry=.45 + .4 * g, tines=2 if w > 20 else 0)
         if g == 0:
-            flat(p, [q(62, -128), q(52, -30), q(16, 60), q(-8, 134)], 24, INK, dry=.4, press=slab)
-            flat(p, [q(-34, -138), q(6, -52), q(12, 36), q(-16, 132)], 78, INK, press=slab)
-            flat(p, [q(-30, -116), q(6, -48), q(12, 34), q(-13, 110)], 46, COL, press=slab)
-            flat(p, [q(2, -92), q(24, -44), q(28, 10)], 13, WHT, press=[(0, .3), (.3, 1), (.8, .9), (1, .2)])
-            flat(p, [q(-14, 48), q(-20, 88)], 8, WHT, press=[(0, .3), (.4, 1), (1, .2)])
+            sheet(p, way((-20, -120), (12, -44), (14, 36), (-12, 120)), 84, 9, ((.1, .2), (.4, .07), (.62, .13)), 0, (.34, .2), .42)
         else:
-            flat(p, [q(-46, -132), q(-10, -60), q(10, 30), q(6, 138)], 22, INK, dry=.7, press=slab)
-            flat(p, [q(32, -142), q(36, -44), q(22, 40), q(-20, 128)], 66, INK, dry=.35, tines=3, tail=.4, press=slab)
-            flat(p, [q(30, -118), q(34, -42), q(20, 36), q(-10, 98)], 33, COL, dry=.3, press=slab)
-            flat(p, [q(46, -92), q(48, -40), q(42, 0)], 9, WHT, press=[(0, .3), (.3, 1), (.8, .9), (1, .2)])
-        plate(p, q(92 + 16 * g, -84 - 8 * g), (-.5 + .8 * g) * s, 44, 24, WHT, 5.5)
-        plate(p, q(74 + 20 * g, 86 + 8 * g), (.8 - 1.1 * g) * s, 30, 19, COL if g else INK, 4 if g else 1)
-        p.dash((.04 - .1 * g) * s, 84 + 14 * g, 138 + 26 * g, 16 - 4 * g, INK, head=.08, tail=.9, dry=.5 * g)
+            sheet(p, way((46, -124), (24, -46), (24, 40), (44, 118)), 76, 7.5, ((.12, .13), (.72, .12)), .55, (.3, .3), .5)
+        plate(p, q(104 + 16 * g, -78 - 10 * g), (-.7 + .9 * g) * s, 46, 21, WHT, 5.5)
+        plate(p, q(92 + 18 * g, 84 + 6 * g), (.9 - 1.2 * g) * s, 34, 17, COL, 4.6)
+        for a, r0, r1, w in ((-.12, 88, 132, 17), (.24, 92, 118, 10)):
+            p.dash(a * s, r0 + 14 * g, r1 + 26 * g, w - 4 * g, INK, head=.1, tail=.88, dry=.6 * g)
     elif f == 3:
-        flat(p, [q(30, -150), q(50, -108), q(50, -58)], 38, INK, dry=.9, tines=3, tail=.5, press=slab)
-        flat(p, [q(34, -128), q(46, -98)], 15, COL, dry=.4)
-        flat(p, [q(28, 34), q(10, 88), q(-26, 126)], 42, INK, dry=.9, tines=3, tail=.5, press=slab)
-        flat(p, [q(22, 46), q(6, 84)], 16, WHT)
-        p.stroke([q(-70, 6), q(-112, 12), q(-150, 20)], 12, INK, .1, .9, .1, dry=.9)
-        p.dash(-.02 * s, 122, 178, 11, INK, head=.2, tail=.8, dry=.8)
-        plate(p, q(124, -82), .9 * s, 36, 20, WHT, 5)
-        plate(p, q(104, 98), -.6 * s, 26, 15, COL, 4)
+        sheet(p, way((44, -146), (72, -112), (78, -66)), 46, 6, ((.24, .24),), 0, (.6, .1))
+        sheet(p, way((82, 56), (66, 96), (28, 124)), 40, 6, ((.3, .22),), 0, (.1, .7))
+        p.stroke([q(-70, 8), q(-112, 14), q(-150, 22)], 12, INK, .1, .9, .1, dry=.9)
+        plate(p, q(130, -70), .9 * s, 38, 17, WHT, 5)
+        plate(p, q(126, 64), -.6 * s, 28, 14, COL, 4)
+        p.dash(-.02 * s, 116, 160, 9, INK, head=.2, tail=.8, dry=.8)
     else:
-        p.stroke([q(56, -150), q(68, -122), q(68, -96)], 12, INK, .2, .7, .1, dry=.9)
-        p.stroke([q(14, 118), q(-8, 142)], 10, INK, .2, .7, .1, dry=.8)
-        plate(p, q(146, -74), 2.0 * s, 25, 14, WHT, 4.4)
-        plate(p, q(126, 104), .3 * s, 18, 11, INK, 1)
+        plate(p, q(86, -136), 1.9 * s, 34, 15, WHT, 4.6)
+        plate(p, q(60, 134), 2.6 * s, 28, 12, COL, 4)
+        plate(p, q(156, -62), 2.0 * s, 24, 11, WHT, 4)
+        plate(p, q(142, 78), .3 * s, 18, 9, INK, 1)
     return p
 
 
@@ -101,11 +144,12 @@ def cut(f, v):
     L, m = 384, 46
     if f == 0:
         pr = [(0, .06), (.1, .2), (.36, .62), (.66, .94), (.93, 1), (1, .8)]
-        p.stroke([(3, m), (L * .5, m), (L - 5, m)], 82, INK, press=pr, rough=.04, one=.7)
-        p.stroke([(L * .16, m + 5), (L * .55, m + 6), (L * .945, m + 5)], 50, COL, press=pr, rough=.05, one=.7)
-        p.stroke([(L * .3, m - 14), (L * .62, m - 17), (L * .92, m - 15)], 10, WHT, .5, .1)
-        p.stroke([(L * .5, m + 21), (L * .84, m + 22)], 6, INK, .5, .3)
-        ragged(p, L - 5, m, 78, 12)
+        p.stroke([(3, m), (L * .5, m), (L - 5, m)], 82, INK, press=pr, rough=.05, one=.7)
+        p.stroke([(L * .2, m + 4), (L * .55, m + 2), (L * .945, m + 3)], 44, COL, press=pr, rough=.1, one=.5)
+        gleam(p, L, m - 18, m + 22, ((.56, 9), (.66, 19), (.9, 13)))
+        lanes(p, L * .02, L * .7, m + 6, m + 34, 7, 2.2, 5.5)                    # the outer hairs were dry before he began
+        p.stroke([(L * .5, m + 25), (L * .84, m + 26)], 7, INK, .5, .3)
+        ragged(p, L - 5, m, 78, 24)
     elif f == 1:
         pr = [(0, .04), (.16, .3), (.5, .8), (.9, 1), (1, .72)]
         p.stroke([(3, m), (L * .5, m), (L - 5, m)], 78, INK, press=pr, rough=.06, one=.7)
@@ -132,17 +176,17 @@ def big(f, v):
     L, m = 520, 75
     if f == 0:
         pr = [(0, .05), (.12, .24), (.36, .66), (.62, .92), (.94, 1), (1, .86)]
-        p.stroke([(3, m - 8), (L * .5, m - 8), (L - 6, m - 8)], 128, INK, press=pr, rough=.035, one=.7)
-        p.stroke([(L * .14, m), (L * .55, m), (L * .955, m - 1)], 84, COL, press=pr, rough=.05, one=.6)
-        p.stroke([(L * .26, m - 38), (L * .62, m - 44), (L * .94, m - 42)], 15, WHT, .4, .08)
-        p.stroke([(L * .44, m + 20), (L * .7, m + 25), (L * .9, m + 22)], 12, WHT, .5, .3)
-        p.stroke([(L * .3, m + 40), (L * .56, m + 44)], 8, INK, .5, .5)
-        ragged(p, L - 6, m - 8, 122, 20)
+        p.stroke([(3, m - 8), (L * .5, m - 8), (L - 6, m - 8)], 128, INK, press=pr, rough=.045, one=.7)
+        p.stroke([(L * .18, m - 4), (L * .55, m - 6), (L * .955, m - 5)], 70, COL, press=pr, rough=.09, one=.5)
+        gleam(p, L, m - 38, m + 27, ((.44, 10), (.54, 26), (.62, 8), (.86, 19)))
+        lanes(p, L * .02, L * .74, m + 14, m + 50, 11, 2.6, 7.5)
+        p.stroke([(L * .3, m + 44), (L * .56, m + 48)], 8, INK, .5, .5)
+        ragged(p, L - 6, m - 8, 122, 40)
     elif f == 1:
         pr = [(0, .04), (.14, .3), (.45, .82), (.9, 1), (1, .8)]
         p.stroke([(3, m - 8), (L * .5, m - 8), (L - 6, m - 8)], 122, INK, press=pr, rough=.06, one=.7)
         p.stroke([(L * .24, m - 20), (L * .6, m - 24), (L * .95, m - 20)], 46, COL, press=pr, rough=.07)
-        p.stroke([(L * .5, m - 34), (L * .74, m - 37), (L * .92, m - 34)], 9, WHT, .5, .2)
+        gleam(p, L, m - 42, m + 2, ((.6, 17), (.68, 6), (.9, 11)))
         lanes(p, 0, L, m - 2, m + 52, 14, 3, 11)
         ragged(p, L - 6, m - 8, 122, 42)
         plate(p, (L * .8, m + 50), .15, 50, 24, WHT, 5)
@@ -167,7 +211,7 @@ def wave(f, v):
     """기사단장: what the shield pushes ahead of itself. A wall that runs, everything it scrapes off dragging behind."""
     p = Page(400, 230, 600 + 40 * v + f)
     m = 115
-    X = (170, 262, 344, 352, 360)[f]
+    X = (170, 262, 326, 344, 356)[f]
     k = (.72, .9, 1.0, 1.0, 1.0)[f]
 
     def w(a, b):
@@ -178,12 +222,8 @@ def wave(f, v):
             l = min(l * (.8, 1.05, 1.0)[f], X - 14)
             y2 = yy * p.rng.uniform(.62, .86) + p.rng.uniform(-6, 6)
             p.stroke([w(-a - 12, yy), (X - l * .55, m + (yy + y2) * .5 * k + p.rng.uniform(-5, 5)), (X - l, m + y2 * k)], th * k, c, .05, .85, .07, dry=.35 + .25 * f, tines=2 if th > 18 else 0)
-        way = [w(-52, -102), w(-6, -62), w(12, -8), w(2, 50), w(-44, 100)]
-        flat(p, way, 60 * k, INK, press=[(0, .28), (.2, .8), (.5, 1), (.8, .84), (1, .3)])
-        inner = [w(-46, -84), w(-10, -52), w(5, -8), w(-3, 42), w(-36, 82)]
-        flat(p, inner, 34 * k, COL, press=[(0, .3), (.25, .86), (.55, 1), (.8, .8), (1, .3)])
-        p.stroke([w(-8, -58), w(10, -16), w(8, 22)], 9 * k, WHT, .4, .5)
-        for a, b, t, s in ((26, -80, -.6, 30), (34, 62, .7, 24), (30, -26, .2, 15)):
+        sheet(p, [w(-24, -100), w(0, -52), w(8, 0), w(2, 50), w(-18, 100)], 62 * k, 8 * k, ((.08, .2), (.38, .08), (.62, .15)), 0, (.3, .3))
+        for a, b, t, s in ((52, -78, -.6, 34), (56, 66, .7, 28), (62, -20, .2, 17)):
             if f or s > 20:
                 plate(p, w(a, b), t + .5 * f, s, s * .56, WHT if s > 20 else INK, 4.6)
     elif f == 3:
@@ -239,42 +279,32 @@ def block(f, v):
 
 
 def shock(f, v):
-    """hit back all round: he heaves ONE side open. A heavy slab of a pull in front and under him, a thinner one far out
-    behind; they do not meet, they are not as far, and the steel flies off the heavy side only"""
+    """hit back all round: plates of steel are thrown off him, one behind the other, each as wide as a shield and none
+    like the next; most of them to the front, one small one behind; between them there is nothing"""
     p = Page(430, 430, 1000 + 40 * v + f, None, 160)
     c = p.c
-    o = v * 140
-
-    def arc(a, b, r0, r1, w, col, dry=0.0, tines=0, tail=.25, pr=None):
-        n = 11
-        pts = [polar(c, math.radians(a + o + (b - a) * i / (n - 1)), r0 + (r1 - r0) * i / (n - 1)) for i in range(n)]
-        p.stroke(pts, w, col, press=pr or [(0, .3), (.12, .9), (.5, .8), (.85, 1), (1, .5)], rough=.06, dry=dry, tines=tines, tail=tail, n=130)
-    heavy = [(0, .15), (.2, .6), (.55, 1), (.85, .95), (1, .6)]
-    if f == 0:
-        arc(-104, 88, 44, 104, 62, INK, .25, 4, .3, heavy)
-        arc(-60, 70, 60, 98, 30, COL, .1, 0, .2, heavy)
-        arc(8, 56, 84, 98, 8, WHT)
-        p.dash(math.radians(196 + o), 58, 96, 24, INK, head=.1, tail=.85, dry=.4)
-    elif f == 1:
-        arc(-88, 112, 96, 152, 74, INK, .3, 5, .3, heavy)
-        arc(-46, 92, 112, 148, 38, COL, .25, 3, .3, heavy)
-        arc(18, 66, 134, 147, 9, WHT)
-        p.dash(math.radians(188 + o), 104, 172, 34, INK, head=.1, tail=.85, dry=.5, bend=.1)
-        p.dash(math.radians(222 + o), 128, 166, 15, INK, head=.1, tail=.85, dry=.5)
-        for a, r0, r1, w in ((-.2, 172, 206, 14), (.5, 186, 210, 26), (.78, 184, 208, 11)):
-            p.dash(a + math.radians(o), r0, r1, w, INK, head=.06, tail=.9, dry=.2)
-    elif f == 2:
-        arc(-52, 34, 146, 168, 40, INK, .9, 5, .6, heavy)
-        arc(52, 106, 166, 174, 30, INK, .9, 4, .6)
-        arc(-10, 26, 156, 168, 15, COL, .7, 2, .6)
-        p.dash(math.radians(187 + o), 152, 192, 15, INK, head=.15, tail=.8, dry=1)
-        for a, r, w, fl in ((.72, 172, 50, WHT), (1.95, 178, 30, COL), (-.55, 184, 24, WHT)):
-            plate(p, polar(c, a + math.radians(o), r), a * 2, w, w * .5, fl, 5)
+    #      where (degrees), how far out, how long, how broad, how it is turned, where the light lies on it
+    P = ((-60, .98, 100, 46, 24, ((.16, .16), (.52, .09))), (2, 1.04, 124, 54, -16, ((.12, .12), (.4, .2), (.7, .06))), (64, 1.02, 86, 44, 30, ((.24, .24),)), (112, .84, 52, 30, -30, ()), (200, .84, 50, 28, 20, ((.3, .2),)))
+    if f < 3:
+        r = (74, 122, 140)[f]
+        for i, (a, k, l, w, tw, lt) in enumerate(P):
+            if f == 0 and i == 3:
+                continue
+            l *= (.74, 1, .66)[f]                                               # they do not grow with the way: they are plates
+            w *= (.8, 1, .84)[f]
+            m, t = math.radians(a), math.radians(a + 90 + tw * (.4, 1, 3.4)[f])
+            q = polar(c, m, r * k)
+            d = (math.cos(t), math.sin(t))
+            o = (-d[1], d[0]) if -d[1] * math.cos(m) + d[0] * math.sin(m) > 0 else (d[1], -d[0])
+            pts = [(q[0] + d[0] * l * u - o[0] * l * .15 * u * u * 2, q[1] + d[1] * l * u - o[1] * l * .15 * u * u * 2) for u in (-.5, -.2, .1, .5)]
+            sheet(p, pts, w, 7 - f * .8, lt if f < 2 else lt[:1], .4 if f == 2 and i == 1 else 0, (.0, .0), .42 if f == 1 and i in (1, 2) else 0, (.3, .45))
+            h = math.degrees(l * .5 / (r * k))
+            for q in (-.42, .3) if i < 3 else (.1,):                              # what each of them drags behind itself
+                t = m + math.radians(q * h * 1.2)
+                p.dash(t, r * k - w * (1.5, 1.7, 1.5)[f] * (1 + .4 * q), r * k - w * .62, (15, 17, 9)[f] * (1 - .3 * q), INK, head=.75, tail=.2, dry=.3 + .3 * f)
     else:
-        arc(-24, 10, 180, 186, 19, INK, 1, 2, .7)
-        arc(62, 84, 184, 186, 12, COL, 1, 2, .7)
-        plate(p, polar(c, .72 + math.radians(o), 194), .4, 30, 15, WHT, 4.4)
-        plate(p, polar(c, 2.0 + math.radians(o), 196), 2.0, 20, 11, INK, 1)
+        for i, (a, r, l, h, col) in enumerate(((-.94, 180, 40, 18, WHT), (.12, 178, 50, 21, COL), (1.2, 182, 36, 16, WHT), (2.05, 172, 24, 11, INK), (3.5, 166, 28, 13, COL))):
+            plate(p, polar(c, a, r), a * 2 + i, l, h, col, 5)
     return p
 
 
