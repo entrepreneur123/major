@@ -610,9 +610,9 @@ func awaken_lines() -> Array[String]:
 
 ## The share of its life at which this enemy falls to him (0 = never).
 func line_for(e: Enemy) -> float:
-	if e.is_boss:
+	if e.leads():
 		return 0.0
-	if e.is_elite or e.is_champ:
+	if e.is_elite:
 		return TR_ELITE if has_trait(&"elite") else 0.0
 	return (LINE_AWAKE if awakened else LINE_AT) + (TR_EARLY if has_trait(&"early") else 0.0)
 
@@ -1000,7 +1000,7 @@ func _legacy_on(p: Player, which: StringName) -> void:
 
 
 func _leg_line(h: Hit, e: Enemy) -> void:
-	if h.echo or not h.is_direct() or e.dead or e.is_boss or e.is_elite or e.is_champ or e.hp > e.max_hp * LEG_LINE:
+	if h.echo or not h.is_direct() or e.dead or e.big() or e.hp > e.max_hp * LEG_LINE:
 		return
 	e.die(h)
 	h.killed = true

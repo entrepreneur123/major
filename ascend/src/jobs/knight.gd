@@ -623,7 +623,7 @@ func _push(p: Player) -> void:
 			continue
 		e.stun(TR_PUSH_STUN)
 		if not e.armored():
-			e.knockback(e.position - p.position, TR_PUSH_KNOCK * (0.5 if e.is_elite else 1.0))
+			e.knockback(e.position - p.position, TR_PUSH_KNOCK * (0.5 if e.big() else 1.0))
 	_fx_push(p, TR_PUSH_R * p.area())
 
 

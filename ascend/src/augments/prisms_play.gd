@@ -59,7 +59,6 @@ const BONK_PULL := 0.2
 const BONK_MULT := 2.0
 const BONK_STUN := 1.0
 const M_DIZZY := &"prism_dizzy"     # enemy meta: it sees stars until this world time
-const LEADER := 0.3                 # what the leader of a boss round takes of a stop or a stun: as much as a boss (Enemy.stun)
 
 
 static func apply(id: StringName, p: Player) -> bool:
@@ -79,11 +78,6 @@ static func apply(id: StringName, p: Player) -> bool:
 		_:
 			return false
 	return true
-
-
-## The leader of a boss round is the boss the player knows: its health stands in the bar at the top.
-static func _leader(e: Enemy) -> bool:
-	return e.is_champ and not e.is_boss
 
 
 # --- 폭탄 돌리기: a bomb sticks to an enemy, and changes hands when that one falls -----------------------------------------
@@ -332,7 +326,7 @@ static func _dice(p: Player) -> void:
 		st.n = 0
 		p.set_buff(&"prism_dice", g, HOLD, 0)
 		var worth := PrismsMore._worth(p, h)
-		if e.is_boss or e.is_elite:
+		if e.big():
 			worth /= maxf(p.stats.get_stat(&"big_dmg"), 0.01)      # every blow is weighed again by whom it hits
 		var key := e.get_instance_id()
 		var at := e.position
@@ -507,7 +501,7 @@ static func _coin_lands(p: Player, key: int, worth: float, from: Vector2) -> voi
 		return
 	var h := Hit.make(&"proc", 0.0, &"proc").with_knock(12.0).with_tag(&"prism_piggy")
 	# (it was weighed by whom it hit when it was dealt: an elite or a boss is not weighed a second time)
-	h.flat = worth / (maxf(p.stats.get_stat(&"big_dmg"), 0.01) if e.is_boss or e.is_elite else 1.0)
+	h.flat = worth / (maxf(p.stats.get_stat(&"big_dmg"), 0.01) if e.big() else 1.0)
 	h.can_crit = false
 	h.melee = false
 	h.origin = from
@@ -533,7 +527,7 @@ static func _statues(p: Player) -> void:
 			for e: Enemy in p.world.enemies:
 				if e.dead or not e.targetable:
 					continue
-				e.stun(STATUES_TIME * (LEADER if _leader(e) else 1.0))
+				e.stun(STATUES_TIME)
 				var sec := minf(e.stun_t, STATUES_TIME)       # (a boss, and a brute, stand still for less)
 				if sec <= 0.0:
 					continue
@@ -599,7 +593,7 @@ static func _bonk_pull(p: Player, key: int, at: Vector2, dizzy: Array[Enemy]) ->
 	for e in heads:
 		var v := at - e.position
 		var way := v.length() - e.radius - (first.radius if first != null else 0.0)
-		if e == first or e.is_boss or e.is_champ or way <= 4.0:
+		if e == first or e.leads() or way <= 4.0:
 			continue
 		e.knockback(v, way, 14.0)
 		PlayLook.fx_pull(p, e, v.normalized())
@@ -610,12 +604,9 @@ static func _bonk_heads(p: Player, heads: Array[Enemy], at: Vector2, dizzy: Arra
 	if p.dead:
 		return
 	var live: Array[Enemy] = []
-	var crowd: Array[Enemy] = []
-	var leaders: Array[Enemy] = []
 	for e: Variant in heads:
 		if is_instance_valid(e) and not (e as Enemy).dead and (e as Enemy).targetable:
 			live.append(e as Enemy)
-			(leaders if _leader(e as Enemy) else crowd).append(e as Enemy)
 	if live.is_empty():
 		return
 	var h := Hit.make(&"proc", BONK_MULT, &"proc").with_knock(8.0).with_stun(BONK_STUN).with_tag(&"prism_bonk")
@@ -625,9 +616,7 @@ static func _bonk_heads(p: Player, heads: Array[Enemy], at: Vector2, dizzy: Arra
 	p.world.add_hitstop(0.05)
 	G.haptic(2)
 	Prisms._sfx(p, &"hit_heavy", 0.9, 1.35, true)
-	p.world.strike_list(crowd, h)
-	if not leaders.is_empty():
-		p.world.strike_list(leaders, h.with_stun(BONK_STUN * LEADER))
+	p.world.strike_list(live, h)
 	for e in live:
 		if not e.dead:
 			e.set_meta(M_DIZZY, G.t + minf(e.stun_t, BONK_STUN))

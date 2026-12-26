@@ -606,7 +606,7 @@ func _chain_feel(link: int) -> void:
 ## Bosses and elites: every `tr_step` of max HP lost pops one 유폭 at their feet. A pop's own damage
 ## advances the counter but never triggers the next pop (no self-chain on low-HP elites).
 func _on_hit(h: Hit, e: Enemy) -> void:
-	if not tr_on or e.dead or not (e.is_boss or e.is_elite):
+	if not tr_on or e.dead or not e.big():
 		return
 	var idx := int(floor((1.0 - e.hp / maxf(e.max_hp, 1.0)) / tr_step + 0.0001))
 	var have := int(e.get_meta(META_POP, 0))
@@ -947,7 +947,7 @@ func _keg_powder(c: Vector2, r: float) -> void:
 func _pull_in(p: Player) -> void:
 	var r := TR_PULL_R * p.area()
 	for e: Enemy in G.world.enemies:
-		if e.dead or not e.targetable or e.is_boss or e.armored():
+		if e.dead or not e.targetable or e.leads() or e.armored():
 			continue
 		var c := _keg_to
 		if _keg2 != null and e.position.distance_squared_to(_keg2_to) < e.position.distance_squared_to(c):

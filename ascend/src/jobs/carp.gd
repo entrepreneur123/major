@@ -672,9 +672,9 @@ func _nail_hit(p: Player) -> void:
 
 ## A nail through him into the floor: he stands still. Bosses do not.
 func _drive_in(e: Enemy, sec: float, sec_big: float) -> void:
-	if not is_instance_valid(e) or e.dead or e.is_boss:
+	if not is_instance_valid(e) or e.dead or e.leads():
 		return
-	var t := sec_big if e.is_elite or e.is_champ else sec
+	var t := sec_big if e.is_elite else sec
 	e.stun(t)
 	_fx_nailed(e, t)
 

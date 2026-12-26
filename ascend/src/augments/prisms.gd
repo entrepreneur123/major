@@ -383,7 +383,7 @@ static func _nova(p: Player, radius: float, mult: float, stun: float, knock: flo
 		var soft: Array[Enemy] = []
 		var hard: Array[Enemy] = []
 		for e in near:
-			if e.is_boss:
+			if e.leads():
 				hard.append(e)
 			else:
 				soft.append(e)
@@ -848,7 +848,7 @@ static func _execute(p: Player) -> void:
 	Enemy.STACK_STYLE[&"prism_execute"] = {"shape": "dot", "col": p.job_accent()}
 	var on_pre := func(_h: Hit, e: Enemy) -> void:
 		# bosses, elites and the leader of a boss round at 50 % HP or less take +50 % (the shared "받는 피해 증가" bucket, cap +50 %)
-		if not (e.is_boss or e.is_elite or e.is_champ) or e.hp > e.max_hp * EXEC_BIG_AT:
+		if not e.big() or e.hp > e.max_hp * EXEC_BIG_AT:
 			return
 		e.add_vuln(&"prism_execute", EXEC_BIG_VULN, 2.0)
 		if e.stack_n(&"prism_execute") == 0:
@@ -857,7 +857,7 @@ static func _execute(p: Player) -> void:
 			_pulse(p, &"execute")
 		e.add_stack(&"prism_execute", 1, 1, 4.0)
 	var on_hit := func(h: Hit, e: Enemy) -> void:
-		if e.dead or e.is_boss or e.is_elite or e.is_champ or e.hp > e.max_hp * EXEC_AT:
+		if e.dead or e.big() or e.hp > e.max_hp * EXEC_AT:
 			return
 		# the kill is credited to this hit: the world counts it and fires the kill hooks right after
 		e.die(h)
@@ -1035,7 +1035,7 @@ static func _burst(p: Player) -> void:
 		# the share is of what was dealt; the burst goes through the damage multiplier again, and an elite
 		# caught in it through 보스 사냥 again, so take both out
 		var amount := h.amount * BURST_SHARE / maxf(p.stats.get_stat(&"dmg_mul"), 0.01)
-		if e.is_boss or e.is_elite:
+		if e.big():
 			amount /= maxf(p.stats.get_stat(&"big_dmg"), 0.01)
 		p.world.defer(0.0, func() -> void: _burst_fire(p, key, at, amount))
 	p.on(&"crit", on_crit, &"prism")

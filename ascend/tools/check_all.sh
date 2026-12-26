@@ -7,7 +7,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 OUT="$(mktemp -d)"
 export HERE OUT
 OLD="chain ninja pirate mage archer knight"
-NEW="axe medic hacker driver batter cook"     # a new job goes here; it brings src/test/<id>_check.gd
+NEW="axe medic hacker driver batter cook boxer fireman fisher carp magic tamer"     # a new job goes here; it brings src/test/<id>_check.gd
 one() {
   local name="$1"; shift
   local log="$OUT/$name.log"

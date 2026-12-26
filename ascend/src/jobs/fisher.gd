@@ -494,7 +494,7 @@ func _prey(p: Player) -> Enemy:
 
 ## Toward him, never into him. Too heavy ones hardly come, a boss not at all.
 func _pull(e: Enemy, to: Vector2, px: float, keep: float) -> void:
-	if not is_instance_valid(e) or e.dead or e.is_boss or e.is_champ or e.armored():
+	if not is_instance_valid(e) or e.dead or e.leads() or e.armored():
 		return
 	var v := to - e.position
 	var d := v.length()
@@ -593,7 +593,7 @@ func _lift_up(p: Player) -> void:
 	_up_to = e.position
 	_up_h = 0.0
 	_fx_heave(p, e)
-	if e.is_boss or e.is_champ or e.armored():
+	if e.leads() or e.armored():
 		return
 	_up_h = LIFT_H * (0.4 if e.is_elite else 1.0)
 	if not e.is_elite:
@@ -745,7 +745,7 @@ func _net_down(c: Node2D) -> void:
 	var mid := _beside(p, at)
 	var n := 0
 	for e in list:
-		if not is_instance_valid(e) or e.dead or e.is_boss or e.is_champ:
+		if not is_instance_valid(e) or e.dead or e.leads():
 			continue
 		# a loose heap: the first one in the middle, the others round it
 		var ring := 0.0 if n == 0 else 13.0 + 7.0 * sqrt(float(n))

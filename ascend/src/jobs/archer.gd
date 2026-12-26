@@ -684,7 +684,7 @@ func _best_line(from: Vector2, r: float, none: Vector2) -> Vector2:
 			var along := rel.dot(d)
 			if along < 0.0 or along > SK_LEN or absf(rel.cross(d)) > (r + o.radius) * 0.92:
 				continue
-			sc += 4.0 if o.is_boss else (2.0 if o.is_elite else 1.0)
+			sc += 4.0 if o.leads() else (2.0 if o.is_elite else 1.0)
 		if sc > best_s:
 			best_s = sc
 			best = d

@@ -333,7 +333,7 @@ static func _leech_low(p: Player) -> void:
 
 static func _leech_big(p: Player) -> void:
 	p.on(&"hit", func(h: Hit, e: Enemy) -> void:
-		if h.is_direct() and (e.is_boss or e.is_elite or e.is_champ):
+		if h.is_direct() and e.big():
 			p.leech(h.amount * p.stats.get_stat(&"fx_leech_big")), OWNER)
 
 

@@ -630,7 +630,7 @@ func _homer(p: Player, h: Hit, reach: float, crash: float) -> void:
 		elif not e.armor:
 			# in the middle of its own blow or not: it is off its feet, and does nothing until it is down again
 			e.stun(FLY_STUN)
-			e.knockback(d, FLY * (FLY_ELITE if e.is_elite else 1.0), 26.0)
+			e.knockback(d, FLY * (FLY_ELITE if e.big() else 1.0), 26.0)
 			_fly.append({"e": e, "at": e.position, "dir": d, "v": 0.0, "r": e.radius, "t": 0.0})
 
 

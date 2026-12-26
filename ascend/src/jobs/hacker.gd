@@ -791,8 +791,7 @@ func _quit_shut(p: Player) -> void:
 	var sec := stop_time()
 	for e in list:
 		_win_shut(e, sec)
-		if not e.is_boss:
-			e.stun(sec)
+		e.stun(sec)
 	_snd_shut()
 	_fx_quit_shut(p, list.size())
 	if not list.is_empty():
@@ -863,8 +862,8 @@ func _win_shut(e: Enemy, sec: float) -> void:
 		if i < 0:
 			return
 	_w_snap[i] = G.t
-	_w_end[i] = G.t + (0.3 if e.is_boss else sec)
-	_w_hold[i] = 0 if e.is_boss else 1
+	_w_end[i] = G.t + sec * (0.3 if e.leads() else 1.0)
+	_w_hold[i] = 1
 
 
 ## Is this body standing still in one of his windows (or was it, when it fell a moment ago)?

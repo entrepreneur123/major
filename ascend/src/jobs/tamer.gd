@@ -551,7 +551,7 @@ func _dog_bite(e: Enemy, hard: bool, me: Node2D) -> void:
 			if _bites[n.idx] >= TR_HOLD_N:
 				_bites[n.idx] = 0
 				h.stun = TR_HOLD
-				if not e.is_boss:
+				if not e.leads():
 					n.hang(TR_HOLD)
 	Sfx.play(&"hit_light", 0.5, 1.7)
 	p.world.hit_one(e, h)
@@ -667,7 +667,7 @@ func _on_way(from: Vector2, d: Vector2) -> float:
 			continue
 		var rel := o.position - from
 		if rel.dot(d) >= -20.0 and rel.dot(d) <= SK_LEN and absf(rel.cross(d)) <= half + o.radius * 0.5:
-			sum += 3.0 if o.is_boss else (2.0 if o.is_elite else 1.0)
+			sum += 3.0 if o.leads() else (2.0 if o.is_elite else 1.0)
 	return sum
 
 

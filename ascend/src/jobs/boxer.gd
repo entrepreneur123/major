@@ -422,7 +422,7 @@ func _on_pre_hit(h: Hit, e: Enemy) -> void:
 
 ## The big ones neither leave the ground nor stand still for him.
 static func _no_hold(h: Hit, e: Enemy) -> void:
-	if not (e.is_elite or e.is_champ or e.is_boss):
+	if not e.big():
 		return
 	if h.tag == &"boxer_3":
 		h.launch = 0.0

@@ -565,7 +565,7 @@ func _card_hit(i: int, e: Enemy, at: Vector2) -> void:
 
 func _heart_time(e: Enemy, times: float) -> float:
 	var sec := (TR_HEART if has_trait(&"heart") else HEART_T) * times
-	return sec * 0.4 if e.is_elite or e.is_champ else sec          # (a boss: Enemy.stun() itself)
+	return sec * 0.4 if e.is_elite and not e.leads() else sec          # (a boss: Enemy.stun() itself)
 
 
 ## Club: a small burst round the spot. A hook's blow (&"proc"): it sets off nothing further.
@@ -682,7 +682,7 @@ func _thick(near: Vector2) -> Vector2:
 		var sc := -e.position.distance_to(p.position) * 0.0006
 		for o in p.world.enemies:
 			if not o.dead and o.targetable and o.position.distance_to(e.position) - o.radius <= r:
-				sc += 4.0 if o.is_boss else (2.0 if o.is_elite or o.is_champ else 1.0)
+				sc += 4.0 if o.leads() else (2.0 if o.is_elite else 1.0)
 		if sc > bs:
 			bs = sc
 			best = e.position
@@ -707,7 +707,7 @@ func _rabbit_land(at: Vector2, m: float) -> void:
 	p.world.strike_list(list, h)
 	for e in list:
 		if is_instance_valid(e) and not e.dead:
-			e.stun(RAB_STUN * (0.4 if e.is_elite or e.is_champ else 1.0))
+			e.stun(RAB_STUN * (0.4 if e.is_elite and not e.leads() else 1.0))
 
 
 func _paper_r(p: Player) -> float:
@@ -1312,6 +1312,8 @@ func _fx_club(at: Vector2, r: float) -> void:
 
 ## A heart over the head for as long as the body stands still.
 func _hold(e: Enemy, sec: float) -> void:
+	if e.leads():
+		sec *= 0.3                           # (as long as Enemy.stun() holds him)
 	var up := e.body_h * e.draw_scale + 22.0
 	var id := e.get_instance_id()        # not the body itself: it can be gone before the heart is
 	G.fx.custom(func(ci: CanvasItem, t: float) -> void:

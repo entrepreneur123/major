@@ -723,8 +723,20 @@ func vuln_mul() -> float:
 	return 1.0 + minf(total, 0.5)
 
 
+## THE BOSS the player knows: a boss body, or the leader of a boss round's formation (its health stands in
+## the bar at the top). Whatever a card or a skill says about "보스" goes by this, never by is_boss alone.
+func leads() -> bool:
+	return is_boss or is_champ
+
+
+## "정예와 보스": the ones 보스 사냥 and 보스 흡혈 are about.
+func big() -> bool:
+	return is_boss or is_champ or is_elite
+
+
+## A leader is stunned for 0.3 of the time everybody else is.
 func stun(sec: float) -> void:
-	if is_boss:
+	if leads():
 		sec *= 0.3
 	if sec <= 0.0:
 		return
