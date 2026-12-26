@@ -13,17 +13,6 @@ TINT = (94, 125, 106)
 
 # --- small things -----------------------------------------------------------------------------------------------------
 
-def loop(c, r, a0, a1, sq=1.0, ang=0.0, slide=(0, 0), grow=0.0, n=30):
-    """Points of a wound line: from angle a0 to a1 (radians, more than a turn if you like), its middle sliding by
-    `slide` meanwhile and its radius growing by `grow`."""
-    u = np.linspace(0, 1, n)
-    a = a0 + (a1 - a0) * u
-    rr = r * (1 + grow * u)
-    x, y = np.cos(a) * rr + slide[0] * u, np.sin(a) * rr * sq + slide[1] * u
-    ca, sa = math.cos(ang), math.sin(ang)
-    return np.c_[c[0] + x * ca - y * sa, c[1] + x * sa + y * ca]
-
-
 def blade(p, b, ang, ln, w, bend=.2, col=COL, lw=3.4, root=.34):
     """One blade of grass from its root b: broad below, drawn out into a tip that hangs over."""
     d = (math.cos(ang), math.sin(ang))
@@ -190,26 +179,23 @@ def bite(f, v):
 # --- the disc -------------------------------------------------------------------------------------------------------------
 
 def trail(f, v):
-    """Behind the flying disc (a strip, tail first): the way it came, scribbled in one go, and once a loop in it, each
-    time somewhere else. Three drawings take turns."""
+    """Behind the flying disc (a strip, tail first): it wobbles as it spins, so its edge writes one long lazy S over a
+    broad pale pull, each time crossing somewhere else, and air tears off beside it. Three drawings take turns."""
     p = Page(320, 84, 1000 + f)
-    at = (118, 176, 146)[f]
+    at = (120, 186, 150)[f]
     m = (-1, 1, 1)[f]
     xs = np.linspace(10, 306, 40)
     p.stroke(np.c_[xs, 42 + 5 * np.sin(xs * .03 + f * 2)][::3], 26, COL, .9, .04, .07, .5)
-    a = np.linspace(0, TAU, 26)
-    L = np.c_[at + np.sin(a) * 25 + a * 3, 42 + 4 * m + m * (np.cos(a) - 1) * 13]
-    pre = np.c_[np.linspace(22, at - 6, 9), 42 + 4 * m + 4 * np.sin(np.linspace(0, 3, 9) + f)]
-    post = np.c_[np.linspace(at + 26, 312, 9), 42 + 4 * m - 8 * m * np.linspace(0, 1, 9)]
-    p.stroke(np.vstack([pre, L[2:-2], post]), 7.5, INK, .5, .06, .08, n=160)
-    p.stroke([(120 + 20 * f, 42 - 14 * m), (210, 42 - 15 * m), (308, 42 - 11 * m)], 6.5, INK, .8, .06, .08)
-    p.stroke([(204 - 16 * f, 44), (258, 43), (304, 42)], 6, WHT, .6, .1, .1)
+    p.stroke([(26, 42 + 3 * m), (at - 50, 42 + 15 * m), (at + 14, 42 + 3 * m), (at + 70, 42 - 11 * m), (312, 42 - 7 * m)], 8.5, INK, .7, .05, .08, .2, n=140)
+    p.stroke([(at + 40, 42 + 13 * m), (at + 86, 42 + 14 * m), (308, 42 + 9 * m)], 6, INK, .7, .06, .08)
+    p.stroke([(at - 64, 42 - 15 * m), (at - 18, 42 - 17 * m), (at + 16, 42 - 15 * m)], 5, INK, .5, .5, .1)
+    p.stroke([(214 - 16 * f, 43), (262, 43), (304, 42)], 6, WHT, .6, .1, .1)
     return p
 
 
 def fling(f, v):
     """His arm lets go (a strip along the sweep, tail first; up is outward): one broad pull, its end cracks like a whip ·
-    the pull frays and curls · curls."""
+    it parts into three hairs that spring away from each other · their ends."""
     p = Page(360, 110, 1010 + f)
     if f == 0:
         p.stroke([(40, 66), (150, 58), (260, 50), (346, 47)], 20, COL, .8, .06, .08, .8)
@@ -218,13 +204,14 @@ def fling(f, v):
         p.stroke([(90, 92), (190, 86), (306, 76)], 13, COL, .7, .12, .08, .5, line=INK, lw=3)
         p.stroke([(190, 104), (250, 98), (300, 90)], 5.5, INK, .6, .2, .08)
     elif f == 1:
-        p.stroke([(100, 66), (190, 58), (276, 52), (336, 54)], 13, COL, .7, .2, .08, .8, line=INK, lw=3)
-        p.stroke(np.vstack([[(150, 42), (220, 30), (280, 26)], loop((308, 40), 18, -1.6, 3.4, 1, 0, (0, 0), -.4, 12)]), 8.5, INK, .5, .3)
-        p.stroke([(110, 92), (210, 88), (290, 90)], 7, INK, .4, .5)
+        p.stroke([(120, 66), (200, 59), (280, 55), (344, 58)], 14, COL, .7, .2, .08, .8, 2, line=INK, lw=3)
+        p.stroke([(166, 45), (232, 36), (292, 24), (334, 8)], 8.5, INK, .55, .3, .1, .4)
+        p.stroke([(110, 90), (204, 86), (276, 90), (322, 102)], 7, INK, .5, .4, .1)
     else:
-        p.stroke(np.vstack([[(210, 58), (262, 46)], loop((304, 52), 20, -1.9, 3.2, 1, 0, (0, 0), -.45, 12)]), 9, COL, .5, .3, line=INK, lw=3.4)
-        p.stroke([(150, 82), (200, 78), (240, 80)], 6.5, INK, .3, .6)
-        p.stroke([(120, 50), (164, 44)], 6, INK, .3, .6)
+        p.stroke([(246, 56), (296, 54), (346, 60)], 9, COL, .4, .5, .1, .3, line=INK, lw=3)
+        p.stroke([(272, 27), (308, 17), (338, 4)], 6, INK, .3, .6, .1)
+        p.stroke([(206, 88), (252, 89), (292, 96)], 6, INK, .3, .6, .1)
+        p.stroke([(150, 62), (186, 58)], 5, INK, .3, .6)
     return p
 
 
@@ -331,35 +318,40 @@ def track(f, v):
 
 
 def call(f, v):
-    """A whistle through two fingers (it goes along +x): shrill: a line that shakes, and two that jump beside it · it
-    carries · it breaks up · gone."""
+    """A whistle through two fingers (it goes along +x): breath. One hard gust and two that peel off beside it, each a
+    pull of the brush that is thick where it left the lips · they carry, and tear · rags of them · gone."""
     p = Page(310, 260, 1140 + f, (30, 130), 100)
     x, y = p.c
 
-    def shrill(a, r0, r1, amp, k, w, col, ph=0.0):
-        u = np.linspace(0, 1, 30)
+    def gust(a, r0, r1, bow, w, col, tines=0):
+        u = np.linspace(0, 1, 14)
         r = r0 + (r1 - r0) * u
-        s = amp * np.sin(ph + k * u ** 1.7) * (1.35 - .75 * u) + amp * .8 * u * u          # one long swoop, then quicker and quicker
+        s = bow * u * u                                                   # it peels away from the middle
         q = np.c_[x + np.cos(a) * r - np.sin(a) * s, y + np.sin(a) * r + np.cos(a) * s]
         if col is INK:
-            p.stroke(q, w, INK, .2, .5, .05, n=140)
+            p.stroke(q, w, INK, .12, .72, .16, .3, tines=tines)
         else:
-            p.stroke(q, w, col, .2, .5, .05, line=INK, lw=2.8, n=140)
+            p.stroke(q, w, col, .12, .7, .16, .2, line=INK, lw=3.0, tines=tines)
     if f == 0:
-        shrill(-.05, 14, 104, 12, 13, 7, COL)
-        shrill(-.62, 26, 74, 5, 9, 6, INK)
-        shrill(.55, 26, 66, 5, 9, 6, INK, 2)
+        gust(-.08, 12, 92, -5, 17, COL)
+        gust(-.62, 20, 58, -7, 9, INK)
+        gust(.5, 22, 74, 10, 8, INK)
     elif f == 1:
-        shrill(-.05, 34, 214, 21, 23, 8, COL)
-        shrill(-.56, 44, 158, 9, 15, 6.5, INK)
-        shrill(.48, 44, 140, 9, 14, 6.5, INK, 2)
+        gust(-.08, 44, 208, -14, 19, COL, 2)
+        gust(-.58, 40, 132, -20, 10, INK)
+        gust(.44, 52, 172, 24, 9, INK, 2)
+        p.stroke([(x + 118, y - 34), (x + 118 + 5 * 3, y - 34 + 5 * 3 * -.4)], 5, INK, .3, .5, .1)
     elif f == 2:
-        shrill(-.05, 122, 256, 22, 15, 7, COL, 2)
-        shrill(-.5, 120, 196, 9, 8, 8, INK, 1)
-        shrill(.44, 104, 172, 9, 7, 8, INK, 2)
+        gust(-.1, 138, 198, -8, 12, COL)
+        gust(-.17, 212, 258, -5, 7, INK)
+        gust(-.66, 116, 158, -8, 7, INK)
+        gust(.5, 138, 196, 12, 7, INK)
+        p.stroke([(x + 172, y - 58), (x + 172 + 5 * 3, y - 58 + 5 * 3 * -.5)], 5, INK, .3, .5, .1)
+        p.stroke([(x + 104, y + 30), (x + 104 + 4 * 3, y + 30 + 4 * 3 * .5)], 4, INK, .3, .5, .1)
     else:
-        shrill(-.05, 206, 262, 14, 5, 8, COL, 1)
-        shrill(-.48, 176, 206, 5, 4, 6.5, INK)
+        gust(-.13, 218, 262, -4, 6, INK)
+        gust(.56, 186, 212, 4, 5, INK)
+        p.stroke([(x + 164, y - 96), (x + 164 + 4 * 3, y - 96 + 4 * 3 * -.6)], 4, INK, .3, .5, .1)
     return p
 
 
