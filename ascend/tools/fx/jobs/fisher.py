@@ -335,39 +335,41 @@ def sweep(f, v):
     return p
 
 
-def _lead(p, c, r, a, lw=5.0):
-    """One of the leads that hold the rim of a net down: a dull lump with a bite out of it."""
-    o = [(-1, -.5), (-.1, -.72), (.95, -.5), (1.05, .3), (.3, .76), (-.9, .52)]
-    q = [_rot((x * r, y * r), a, c) for x, y in o]
-    p.shape(q, INK, lw * .6)
-    p.stroke([_rot((-.6 * r, -.2 * r), a, c), _rot((.0, -.34 * r), a, c), _rot((.5 * r, -.2 * r), a, c)], r * .3, COL, .3, .5, .1)
-
-
-SINK = ((-2.75, 1.0), (-1.9, .86), (-.86, .94), (-.1, 1.03), (.62, .95), (1.36, 1.0), (2.3, .94))
+def _lead(p, c, r, a, lw=4.0):
+    """One of the leads that hold the rim of a net down: a flat grey lump, pinched round the cord."""
+    o = [(-1, -.42), (-.35, -.74), (.2, -.5), (.85, -.7), (1.08, .1), (.5, .68), (-.2, .5), (-.88, .6)]
+    p.shape([_rot((x * r, y * r), a, c) for x, y in o], COL, lw)
+    p.stroke([_rot((-.05 * r, -.5 * r), a, c), _rot((.1 * r, .0), a, c), _rot((.12 * r, .5 * r), a, c)], r * .34, INK, .4, .5)
 
 
 def sink(f, v):
-    """The rim of the net comes down, seen from above: the leads on it hit the floor one harder than the other, water jumps
-    out from under them, away from the net · they hop, the drops are on their way · drops."""
-    p = Page(380, 340, 1300 + 20 * v + f, (190, 170))
-    c = p.c
-    R = p.rng.uniform
-    for i, (a, k) in enumerate(SINK):
-        big = (1.0, .7, .85, 1.15, .75, 1.1, .8)[i]
-        q = polar(c, a, (100, 90, 84)[f] * k)
-        if f == 0:
-            t = [polar(q, a + s, l * big) for s, l in ((-.5, 0), (-.15, 20), (.12, 44))]
-            wet(p, [polar(q, a + math.pi, 7), polar(q, a - 1.5, 13 * big), polar(q, a, 9), polar(q, a + 1.5, 13 * big)],
-                [([q, polar(q, a - .5, 18 * big), polar(q, a - .75, 36 * big)], 14 * big, 0), ([q, polar(q, a + .4, 16 * big), polar(q, a + .3, 30 * big)], 13 * big, 0)], WHT, 4, COL)
-            _lead(p, polar(q, a + math.pi, 5), 7.5, a + 1.2, 3.6)
-        elif f == 1:
-            _lead(p, polar(q, a + math.pi, 3), 7, a + 2.1, 3.4)
-            if i != 1:
-                bead(p, polar(q, a - .3, 34 * big + 8), a - .3, 21 * big, 10 * big, (WHT, INK, COL)[i % 3], 3.8)
-            if i in (0, 3, 5):
-                bead(p, polar(q, a + .8, 30), a + .6, 15, 7.5, WHT, 3.4)
-        elif i % 2 == 1 or i == 0:
-            bead(p, polar(c, a - .06, 146 * k), a + R(-.6, .6), 14, 7, (WHT, COL)[i % 2], 3.4)
+    """The near rim of the net comes down, seen as the net is, standing: four leads hit the floor, one after the other
+    and none as hard as its neighbour; the water is squeezed out low, away from the net · the leads hop, the water is
+    in the air · the last drops. 180 px = the net's radius."""
+    p = Page(500, 170, 1300 + 20 * v + f, (250, 78), 180)
+    x, y = p.c
+
+    def q(*pts):
+        return [(x + a, y + b) for a, b in pts]
+    if f == 0:
+        wet(p, q((-196, 2), (-170, -9), (-140, -4), (-134, 8), (-160, 16), (-186, 14)),
+            [(q((-176, 2), (-202, -16), (-238, -18)), 24, 0), (q((-168, 8), (-190, 26), (-222, 36)), 18, 0)], WHT, 4.4, COL)
+        wet(p, q((-66, 26), (-34, 15), (2, 20), (10, 33), (-24, 42), (-58, 38)),
+            [(q((-50, 32), (-74, 48), (-104, 56)), 20, 0), (q((-16, 34), (-6, 54), (16, 66)), 22, 0)], WHT, 4.4, COL)
+        wet(p, q((132, 6), (160, -6), (190, -2), (198, 10), (172, 20), (142, 18)),
+            [(q((176, 2), (208, -22), (236, -46)), 28, 0), (q((172, 12), (204, 22), (232, 20)), 18, 0)], WHT, 4.4, COL)
+        for c, r, a in (((-150, 0), 11, .3), ((-22, 24), 13, -.2), ((84, 24), 9, .5), ((156, 4), 12, -.5)):
+            _lead(p, q(c)[0], r, a)
+    elif f == 1:
+        wet(p, q((-206, -8), (-186, -18), (-176, -8), (-192, 0)), [(q((-194, -10), (-216, -26), (-238, -24)), 15, 0)], WHT, 4, COL)
+        wet(p, q((196, -24), (212, -40), (224, -34), (214, -20)), [(q((212, -32), (226, -52), (240, -62)), 14, 0)], WHT, 4, COL)
+        for c, r, a in (((-138, -16), 11, 1.3), ((-20, 6), 13, .8), ((82, 18), 9, 1.4), ((148, -20), 12, -1.6)):
+            _lead(p, q(c)[0], r, a)
+        for c, a, l, w, fl in (((-212, 34), 2.7, 26, 12, WHT), ((-92, 62), 2.4, 28, 13, COL), ((22, 72), 1.2, 24, 11, WHT), ((206, 22), .3, 24, 11, INK), ((-34, 58), 1.8, 15, 7, INK)):
+            bead(p, q(c)[0], a, l, w, fl, 4.2)
+    else:
+        for c, a, l, w, fl in (((-230, -4), 2.9, 18, 9, WHT), ((-118, 76), 2.2, 18, 9, COL), ((234, -46), -.5, 18, 9, WHT), ((214, 42), .8, 15, 7, INK)):
+            bead(p, q(c)[0], a, l, w, fl, 3.8)
     return p
 
 

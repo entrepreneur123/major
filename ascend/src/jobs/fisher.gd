@@ -187,20 +187,20 @@ static var C_OPEN: Array = Rig.clip(STANCE_F, [
 ], {"lag": {"head": 0.03}})
 
 ## The win gesture: a fish came up. It is a very small one. He holds it up by the tail and looks at it, it wriggles,
-## he throws it back.
+## he throws it back. The rod waits low at his hip, clear of his face.
 const W_UP := 0.24
 const W_TOSS := 0.80
 const W_PLOP := 0.95
 static var C_WIN: Array = Rig.clip(STANCE_F, [
-	Keys.k(0.0, [30, 66, 160], [-20, 34, 90], {"torso": 8, "spine": 9, "head": -4, "legF": 27, "kneeF": 22, "legB": -21, "kneeB": 18, "squash": -0.08}),
-	Keys.k(0.12, [-8, 44, 190], [26, 8, 90], {"torso": 19, "spine": 14, "head": 6, "legF": 36, "kneeF": 40, "legB": -26, "kneeB": 26, "squash": -0.17}, "in_out_quad"),
-	Keys.k(W_UP, [-16, 34, 200], [122, 24, 90], {"torso": -10, "spine": -8, "head": -4, "rootX": -3, "legF": 20, "kneeF": 4, "legB": -17, "kneeB": 12, "squash": 0.10}, "in_out_quad"),
-	Keys.k(0.34, [-13, 34, 196], [106, 30, 90], {"torso": -5, "spine": 3, "head": -2, "rootX": -2, "legF": 20, "kneeF": 3, "legB": -19, "kneeB": 13, "squash": -0.02, "twist": 3}, "in_out_sine"),
-	Keys.k(0.52, [-12, 34, 195], [103, 32, 90], {"torso": 3, "spine": 8, "head": 3, "rootX": 1, "legF": 21, "kneeF": 5, "legB": -21, "kneeB": 11, "squash": -0.03, "twist": 3}, "in_out_sine"),
-	Keys.k(0.66, [-13, 34, 196], [104, 31, 90], {"torso": -3, "spine": 4, "head": 0, "rootX": -1, "legF": 20, "kneeF": 3, "legB": -20, "kneeB": 13, "squash": -0.02, "twist": 3}, "in_out_sine"),
-	Keys.k(0.73, [-10, 38, 192], [44, 52, 90], {"torso": 5, "spine": 5, "head": 2, "rootX": -2, "legF": 25, "kneeF": 16, "legB": -20, "kneeB": 20, "squash": -0.08}, "in_out_quad"),
-	Keys.k(W_TOSS, [4, 50, 178], [116, 12, 90], {"torso": 2, "spine": 0, "head": -4, "rootX": 3, "legF": 26, "kneeF": 12, "legB": -26, "kneeB": 5, "squash": 0.06, "strAB": 0.06}, "in_quad"),
-	Keys.k(0.90, [26, 60, 146], [60, 30, 60], {"torso": 2, "spine": 3, "head": -2, "rootX": 1, "legF": 23, "kneeF": 14, "legB": -21, "kneeB": 10}, "in_out_quad"),
+	Keys.k(0.0, [28, 62, 134], [-20, 34, 90], {"torso": 8, "spine": 9, "head": -4, "legF": 27, "kneeF": 22, "legB": -21, "kneeB": 18, "squash": -0.08}),
+	Keys.k(0.12, [6, 54, 116], [26, 8, 90], {"torso": 19, "spine": 14, "head": 6, "legF": 36, "kneeF": 40, "legB": -26, "kneeB": 26, "squash": -0.17}, "in_out_quad"),
+	Keys.k(W_UP, [-15, 56, 109], [120, 14, 90], {"torso": -10, "spine": -8, "head": -4, "rootX": -3, "legF": 20, "kneeF": 4, "legB": -17, "kneeB": 12, "squash": 0.10}, "in_out_quad"),
+	Keys.k(0.34, [-13, 56, 105], [106, 12, 90], {"torso": -5, "spine": 3, "head": -2, "rootX": -2, "legF": 20, "kneeF": 3, "legB": -19, "kneeB": 13, "squash": -0.02, "twist": 3}, "in_out_sine"),
+	Keys.k(0.52, [-12, 56, 103], [103, 14, 90], {"torso": 3, "spine": 8, "head": 3, "rootX": 1, "legF": 21, "kneeF": 5, "legB": -21, "kneeB": 11, "squash": -0.03, "twist": 3}, "in_out_sine"),
+	Keys.k(0.66, [-13, 56, 104], [104, 13, 90], {"torso": -3, "spine": 4, "head": 0, "rootX": -1, "legF": 20, "kneeF": 3, "legB": -20, "kneeB": 13, "squash": -0.02, "twist": 3}, "in_out_sine"),
+	Keys.k(0.73, [-9, 54, 100], [44, 52, 90], {"torso": 5, "spine": 5, "head": 2, "rootX": -2, "legF": 25, "kneeF": 16, "legB": -20, "kneeB": 20, "squash": -0.08}, "in_out_quad"),
+	Keys.k(W_TOSS, [2, 56, 108], [116, 12, 90], {"torso": 2, "spine": 0, "head": -4, "rootX": 3, "legF": 26, "kneeF": 12, "legB": -26, "kneeB": 5, "squash": 0.06, "strAB": 0.06}, "in_quad"),
+	Keys.k(0.90, [24, 60, 136], [60, 30, 60], {"torso": 2, "spine": 3, "head": -2, "rootX": 1, "legF": 23, "kneeF": 14, "legB": -21, "kneeB": 10}, "in_out_quad"),
 	Keys.k(1.0, FS, ON, {}, "in_out_sine"),
 ], {"lag": {"head": 0.03}})
 
@@ -1471,7 +1471,9 @@ func _fx_net_out(p: Player) -> void:
 func _fx_net_down(at: Vector2, r: float) -> void:
 	Sfx.play(&"sheathe", 1.0, 0.6)
 	Sfx.play(&"hit_medium", 0.8, 0.8)
-	G.fx.play(A_SINK, at, Vector2.RIGHT, r * 0.94, 0.3, {"col": Pal.FISHER, "under": true, "squash": 0.9})
+	# (at its near rim, where the net touches the floor; turned round and mirrored it still stands up)
+	var left := G.rng_fx.randf() < 0.5
+	G.fx.play(A_SINK, at + Vector2(0.0, r * 0.52), Vector2.LEFT if left else Vector2.RIGHT, r * 0.78, 0.26, {"col": Pal.FISHER, "under": true, "flip": left})
 	G.fx.shake(0.2)
 
 
