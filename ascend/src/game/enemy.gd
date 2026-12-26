@@ -845,6 +845,9 @@ func apply_hit(h: Hit) -> void:
 const SHAKES := {&"": 0.05, &"none": 0.05, &"ring": 0.26, &"steps": 0.17, &"stamp": 0.07, &"twitch": 0.15, &"flop": 0.24}
 
 
+const SKIPS := [-7.0, 5.0, 0.0, 6.0, -4.0]
+
+
 static func shiver(kind: StringName, left: float, rt: float) -> Vector2:
 	match kind:
 		&"":
@@ -854,7 +857,7 @@ static func shiver(kind: StringName, left: float, rt: float) -> Vector2:
 			return Vector2(sin(rt * 135.0) * 5.0 * minf(1.0, left / 0.2), 0.0)
 		&"steps":
 			# a bad picture: it stands three frames in one place, then in another
-			return Vector2([-7.0, 5.0, 0.0, 6.0, -4.0][int(rt * 20.0) % 5] as float, 0.0)
+			return Vector2(SKIPS[int(rt * 20.0) % 5], 0.0)
 		&"stamp":
 			# driven into the floor
 			return Vector2(0.0, absf(sin(rt * 70.0)) * 4.0)

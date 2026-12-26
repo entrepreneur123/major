@@ -120,12 +120,17 @@ static func hit(e: Enemy, h: Hit, index: int) -> void:
 		var lead := index == 0 and not h.explosion
 		var half := e.body_h * e.draw_scale * 0.5
 		var touch := Touch.of(h)
-		if index >= 5:
+		if index >= (5 if touch.is_empty() else 4):
 			fx.star(at, 20.0 + 6.0 * pw, 5, col, 0.08)
 		elif not touch.is_empty():
 			# the main job's own blow: its own mark, the size of the same burst
 			var way := dir if dir != Vector2.ZERO else Vector2(float(G.player.facing), 0.0)
-			fx.mark(int(touch.mark), e.chest() - way * e.radius * 0.35, way, mark_size(pw, half, lead) * float(touch.size), Touch.colour(), pw >= 1.6, not lead, h.crit)
+			var mp := pw + float(touch.plus)
+			# where the chest really is: the blow has already leaned the body over (Actor.hit_reel)
+			var c := e.chest()
+			c.x += (e.position.y - c.y) * sin(e.skew)
+			c += way * e.radius * (-0.5 if mp < 0.8 else 0.3)
+			fx.mark(int(touch.mark), c, way, mark_size(mp, half, lead) * float(touch.size), Touch.colour(), mp >= 1.6, not lead, h.crit)
 		elif style == &"cut" and h.melee:
 			# a blade: the cut mark crosses the body at right angles to the swing, a small burst behind
 			var across := dir.orthogonal() if dir != Vector2.ZERO else Vector2.RIGHT
@@ -167,8 +172,8 @@ static func hit(e: Enemy, h: Hit, index: int) -> void:
 ## is a small one ON the body, a medium one is as tall as the body, a heavy one stands out all round
 ## it. The run's heat makes it a size bigger; a further body of the same swing gets a smaller one.
 static func mark_size(pw: float, half: float, lead: bool) -> float:
-	var r := 30.0 + 13.0 * pw if pw < 0.8 else maxf(38.0 + 18.0 * minf(pw, 4.0), minf(half, 96.0))
-	return r * (1.0 + 0.04 * float(tier())) * (1.0 if lead else 0.72)
+	var r := 30.0 + 24.0 * pw if pw < 0.8 else maxf(38.0 + 18.0 * minf(pw, 4.0), minf(half, 96.0))
+	return r * (1.0 + 0.04 * float(tier())) * (1.0 if lead else 0.44)
 
 
 ## How big a bite this hit took out of its victim: 0 for a scratch, up to 1 for a one-shot. This is
@@ -260,7 +265,8 @@ static func strike(h: Hit, hits: int, any_crit: bool, any_kill: bool) -> void:
 	var sfx: StringName = r.sfx
 	if sfx != &"":
 		if own:
-			var mine: StringName = touch.heavy if float(r.power) >= 1.6 else touch.sfx
+			var loud := float(r.power) >= 1.6 or (h.src == &"skill" and float(r.power) >= 0.4)
+			var mine: StringName = touch.heavy if loud else touch.sfx
 			if Sfx.has(mine):
 				sfx = mine
 		Sfx.play(sfx, 1.0, 1.0 + minf(hits - 1, 4) * 0.03)

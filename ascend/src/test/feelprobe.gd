@@ -17,6 +17,8 @@ extends Node
 ##               and print every `sec` seconds (default 4) how much of the time the world stood
 ##               frozen, the longest freeze, the hardest camera kick and the peak effect counts.
 ## Record with:  --gfx -- --fixed --noui --tool=feelprobe --probe=heavy --rec=DIR --rec-at=0.95 --rec-len=0.8
+## --touch=<row of Touch.TABLE> [--touch-col=<hex>]  the blows land like that job's own (any row, also of a
+##   job that is not in the game yet; add --job=... for its hero)
 ## --probe-bare keeps the game's own court instead of the plain one drawn here.
 
 const SCENE_LEN := 1.25
@@ -72,6 +74,10 @@ func _ready() -> void:
 func _setup() -> void:
 	_ready_done = true
 	var w := G.world
+	if G.args.has("touch"):
+		Touch.force = StringName(G.args.get("touch"))
+		Touch.force_col = Color(String(G.args["touch-col"])) if G.args.has("touch-col") \
+			else load("res://src/test/touch_sheet.gd").colour(Touch.force)
 	if G.args.has("probe-watch"):
 		_watch = maxf(float(String(G.args.get("probe-watch", "4")).to_float()), 0.0)
 		if _watch <= 0.0:

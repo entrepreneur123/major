@@ -12,6 +12,8 @@ class_name Touch
 ##
 ##   mark    what replaces the starburst (TouchLook draws it)
 ##   size    x the size of that drawing (power, bite and heat set the size; this evens the shapes out)
+##   plus    added to the power of the hit before its mark is drawn (the axe's blows are of the class
+##           blade, for its own hand-made stops, and yet nothing lands heavier)
 ##   stop kick knock squash   x the numbers of the hit's Feel class (0.4 .. 1.6)
 ##   way     where the camera is knocked: &"along" the blow · &"back" against it · &"down" · &"side"
 ##           (left or right only) · &"none" not at all
@@ -19,75 +21,75 @@ class_name Touch
 ##   shake   how the struck body trembles afterwards (Enemy.SHAKES): &"" the plain short shiver ·
 ##           &"none" · &"ring" rings on · &"steps" jumps sideways in steps · &"stamp" up and down ·
 ##           &"twitch" wild and short · &"flop" slow and wide
-##   sfx     light and medium hits · heavy: heavy hits and skills (Sfx falls back to Feel's when a file is missing)
+##   sfx     light and medium hits · heavy: heavy hits and skills, not the many small hits of one (Sfx falls back to Feel's when a file is missing)
 ##   buzz    the phone on a heavy hit or a crit: milliseconds on, off, on ... ([] = Feel's own)
 
 const TABLE := {
 	# an iron link: it bites, holds a moment, and drags the picture along with the swing
-	&"chain": {"mark": TouchLook.LINK, "size": 1.0, "stop": 1.2, "kick": 1.3, "knock": 1.0, "squash": 1.0,
+	&"chain": {"mark": TouchLook.LINK, "size": 1.0, "plus": 0.0, "stop": 1.2, "kick": 1.3, "knock": 1.0, "squash": 1.0,
 		"way": &"along", "zoom": true, "shake": &"", "sfx": &"hit_chain", "heavy": &"heavy_chain", "buzz": [16]},
 	# a razor: over before it is felt; the body only finds out when the two halves slip
-	&"ninja": {"mark": TouchLook.SLIT, "size": 1.0, "stop": 0.45, "kick": 0.5, "knock": 0.85, "squash": 0.6,
+	&"ninja": {"mark": TouchLook.SLIT, "size": 1.0, "plus": 0.0, "stop": 0.45, "kick": 0.5, "knock": 0.85, "squash": 0.6,
 		"way": &"along", "zoom": false, "shake": &"none", "sfx": &"hit_ninja", "heavy": &"heavy_ninja", "buzz": [6]},
 	# powder: a shove of smoke forward, and the hand is thrown back
-	&"pirate": {"mark": TouchLook.POWDER, "size": 1.0, "stop": 1.0, "kick": 1.35, "knock": 1.1, "squash": 1.1,
+	&"pirate": {"mark": TouchLook.POWDER, "size": 1.0, "plus": 0.0, "stop": 1.0, "kick": 1.35, "knock": 1.1, "squash": 1.1,
 		"way": &"back", "zoom": true, "shake": &"", "sfx": &"hit_pirate", "heavy": &"heavy_pirate", "buzz": [20]},
 	# plain magic, before he has chosen an element: light, round, turning
-	&"mage": {"mark": TouchLook.WHIRL, "size": 1.0, "stop": 0.8, "kick": 0.8, "knock": 1.0, "squash": 0.9,
+	&"mage": {"mark": TouchLook.WHIRL, "size": 1.0, "plus": 0.0, "stop": 0.8, "kick": 0.8, "knock": 1.0, "squash": 0.9,
 		"way": &"along", "zoom": true, "shake": &"", "sfx": &"hit_mage", "heavy": &"heavy_mage", "buzz": [10]},
 	# fire is soft: the body gives, nothing hard about it
-	&"mage_fire": {"mark": TouchLook.FIRE, "size": 1.0, "stop": 0.7, "kick": 0.7, "knock": 1.0, "squash": 1.3,
+	&"mage_fire": {"mark": TouchLook.FIRE, "size": 1.0, "plus": 0.0, "stop": 0.7, "kick": 0.7, "knock": 1.0, "squash": 1.3,
 		"way": &"along", "zoom": true, "shake": &"flop", "sfx": &"hit_mage_fire", "heavy": &"heavy_mage_fire", "buzz": [14]},
 	# ice is hard and brittle: a short dead stop, the body does not give at all
-	&"mage_ice": {"mark": TouchLook.ICE, "size": 1.0, "stop": 1.35, "kick": 1.1, "knock": 0.8, "squash": 0.4,
+	&"mage_ice": {"mark": TouchLook.ICE, "size": 1.0, "plus": 0.0, "stop": 1.35, "kick": 1.1, "knock": 0.8, "squash": 0.4,
 		"way": &"along", "zoom": true, "shake": &"none", "sfx": &"hit_mage_ice", "heavy": &"heavy_mage_ice", "buzz": [12]},
 	# lightning: nothing moves but the body, and that will not stop twitching
-	&"mage_bolt": {"mark": TouchLook.BOLT, "size": 1.0, "stop": 0.6, "kick": 0.6, "knock": 0.8, "squash": 0.7,
+	&"mage_bolt": {"mark": TouchLook.BOLT, "size": 1.0, "plus": 0.0, "stop": 0.6, "kick": 0.6, "knock": 0.8, "squash": 0.7,
 		"way": &"along", "zoom": true, "shake": &"twitch", "sfx": &"hit_mage_bolt", "heavy": &"heavy_mage_bolt", "buzz": [6, 24, 6]},
 	# an arrow goes THROUGH: the shortest stop of all, no zoom, the body is hardly moved
-	&"archer": {"mark": TouchLook.NEEDLE, "size": 1.0, "stop": 0.4, "kick": 0.7, "knock": 0.8, "squash": 0.6,
+	&"archer": {"mark": TouchLook.NEEDLE, "size": 1.0, "plus": 0.0, "stop": 0.4, "kick": 0.7, "knock": 0.8, "squash": 0.6,
 		"way": &"along", "zoom": false, "shake": &"none", "sfx": &"hit_archer", "heavy": &"heavy_archer", "buzz": [7]},
 	# a steel plate: solid, wide, the body is pressed flat against it
-	&"knight": {"mark": TouchLook.PLATE, "size": 1.0, "stop": 1.15, "kick": 1.15, "knock": 1.0, "squash": 1.55,
+	&"knight": {"mark": TouchLook.PLATE, "size": 0.9, "plus": 0.0, "stop": 1.15, "kick": 1.15, "knock": 1.0, "squash": 1.55,
 		"way": &"along", "zoom": true, "shake": &"", "sfx": &"hit_knight", "heavy": &"heavy_knight", "buzz": [18]},
 	# a splitting log: the longest stop, and the whole picture drops with the head of the axe
-	&"axe": {"mark": TouchLook.WEDGE, "size": 1.12, "stop": 1.6, "kick": 1.6, "knock": 0.9, "squash": 1.35,
+	&"axe": {"mark": TouchLook.WEDGE, "size": 1.1, "plus": 1.0, "stop": 1.6, "kick": 1.6, "knock": 0.9, "squash": 1.35,
 		"way": &"down", "zoom": true, "shake": &"stamp", "sfx": &"hit_axe", "heavy": &"heavy_axe", "buzz": [26]},
 	# a needle going in: hardly a stop, the body gives deep and soft
-	&"medic": {"mark": TouchLook.DROP, "size": 1.0, "stop": 0.6, "kick": 0.5, "knock": 0.9, "squash": 1.6,
+	&"medic": {"mark": TouchLook.DROP, "size": 1.0, "plus": 0.0, "stop": 0.6, "kick": 0.5, "knock": 0.9, "squash": 1.6,
 		"way": &"along", "zoom": false, "shake": &"none", "sfx": &"hit_medic", "heavy": &"heavy_medic", "buzz": [8]},
 	# a click: the picture does not move, the body skips sideways like a bad video
-	&"hacker": {"mark": TouchLook.PIXEL, "size": 1.0, "stop": 0.8, "kick": 0.4, "knock": 0.8, "squash": 0.4,
+	&"hacker": {"mark": TouchLook.PIXEL, "size": 1.0, "plus": 0.0, "stop": 0.8, "kick": 0.4, "knock": 0.8, "squash": 0.4,
 		"way": &"none", "zoom": false, "shake": &"steps", "sfx": &"hit_hacker", "heavy": &"heavy_hacker", "buzz": [5, 30, 5]},
 	# a bumper: a long shove all the way down the road
-	&"driver": {"mark": TouchLook.BUMPER, "size": 1.0, "stop": 0.85, "kick": 1.6, "knock": 1.2, "squash": 1.2,
+	&"driver": {"mark": TouchLook.BUMPER, "size": 1.0, "plus": 0.0, "stop": 0.85, "kick": 1.6, "knock": 1.2, "squash": 1.2,
 		"way": &"along", "zoom": true, "shake": &"", "sfx": &"hit_driver", "heavy": &"heavy_driver", "buzz": [22]},
 	# a ball on wood: it is held on the bat ... and then it is gone, the furthest of all
-	&"batter": {"mark": TouchLook.BALL, "size": 1.0, "stop": 1.4, "kick": 1.3, "knock": 1.3, "squash": 1.2,
+	&"batter": {"mark": TouchLook.BALL, "size": 1.0, "plus": 0.0, "stop": 1.4, "kick": 1.3, "knock": 1.3, "squash": 1.2,
 		"way": &"along", "zoom": true, "shake": &"none", "sfx": &"hit_batter", "heavy": &"heavy_batter", "buzz": [14]},
 	# an iron pan: down on the head, and everything rings
-	&"cook": {"mark": TouchLook.PAN, "size": 1.0, "stop": 1.1, "kick": 1.2, "knock": 1.0, "squash": 1.2,
+	&"cook": {"mark": TouchLook.PAN, "size": 0.9, "plus": 0.0, "stop": 1.1, "kick": 1.2, "knock": 1.0, "squash": 1.2,
 		"way": &"down", "zoom": true, "shake": &"ring", "sfx": &"hit_cook", "heavy": &"heavy_cook", "buzz": [12, 20, 8]},
 	# a padded fist: short, soft, and there is already the next one
-	&"boxer": {"mark": TouchLook.GLOVE, "size": 1.0, "stop": 0.55, "kick": 0.8, "knock": 0.9, "squash": 1.35,
+	&"boxer": {"mark": TouchLook.GLOVE, "size": 1.0, "plus": 0.0, "stop": 0.55, "kick": 0.8, "knock": 0.9, "squash": 1.35,
 		"way": &"along", "zoom": true, "shake": &"", "sfx": &"hit_boxer", "heavy": &"heavy_boxer", "buzz": [9, 40, 9]},
 	# a slap of water: no stop at all, a steady push
-	&"fireman": {"mark": TouchLook.SPLASH, "size": 1.0, "stop": 0.4, "kick": 0.9, "knock": 1.15, "squash": 0.8,
+	&"fireman": {"mark": TouchLook.SPLASH, "size": 1.0, "plus": 0.0, "stop": 0.4, "kick": 0.9, "knock": 1.15, "squash": 0.8,
 		"way": &"along", "zoom": false, "shake": &"none", "sfx": &"hit_fireman", "heavy": &"heavy_fireman", "buzz": [12]},
 	# a wet fish: it slaps sideways and everything wobbles
-	&"fisher": {"mark": TouchLook.SPLAT, "size": 1.0, "stop": 1.0, "kick": 1.1, "knock": 1.0, "squash": 1.5,
+	&"fisher": {"mark": TouchLook.SPLAT, "size": 1.0, "plus": 0.0, "stop": 1.0, "kick": 1.1, "knock": 1.0, "squash": 1.5,
 		"way": &"side", "zoom": true, "shake": &"flop", "sfx": &"hit_fisher", "heavy": &"heavy_fisher", "buzz": [16]},
 	# a nail: one short hard knock, straight down
-	&"carp": {"mark": TouchLook.NAIL, "size": 0.82, "stop": 1.15, "kick": 1.2, "knock": 0.7, "squash": 0.8,
+	&"carp": {"mark": TouchLook.NAIL, "size": 0.82, "plus": 0.0, "stop": 1.15, "kick": 1.2, "knock": 0.7, "squash": 0.8,
 		"way": &"down", "zoom": true, "shake": &"stamp", "sfx": &"hit_carp", "heavy": &"heavy_carp", "buzz": [9]},
 	# a playing card: airy, a flick, nobody is hurt by it (they are)
-	&"magic": {"mark": TouchLook.CLOVER, "size": 1.0, "stop": 0.45, "kick": 0.45, "knock": 0.9, "squash": 0.7,
+	&"magic": {"mark": TouchLook.CLOVER, "size": 1.0, "plus": 0.0, "stop": 0.45, "kick": 0.45, "knock": 0.9, "squash": 0.7,
 		"way": &"along", "zoom": true, "shake": &"", "sfx": &"hit_magic", "heavy": &"heavy_magic", "buzz": [6]},
 	# a disc: it springs off again
-	&"tamer": {"mark": TouchLook.DISC, "size": 1.0, "stop": 0.65, "kick": 0.8, "knock": 1.0, "squash": 1.2,
+	&"tamer": {"mark": TouchLook.DISC, "size": 1.0, "plus": 0.0, "stop": 0.65, "kick": 0.8, "knock": 1.0, "squash": 1.2,
 		"way": &"along", "zoom": true, "shake": &"", "sfx": &"hit_tamer", "heavy": &"heavy_tamer", "buzz": [10]},
 	# ... and his dog: snap, and it lets go
-	&"dog": {"mark": TouchLook.BITE, "size": 1.0, "stop": 0.55, "kick": 0.5, "knock": 0.9, "squash": 0.8,
+	&"dog": {"mark": TouchLook.BITE, "size": 1.0, "plus": 0.0, "stop": 0.55, "kick": 0.5, "knock": 0.9, "squash": 0.8,
 		"way": &"along", "zoom": false, "shake": &"twitch", "sfx": &"bite_tamer", "heavy": &"bite_tamer", "buzz": [6]},
 }
 

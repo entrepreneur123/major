@@ -109,8 +109,8 @@ func _build_all() -> void:
 
 
 func _build_frames(ids: PackedStringArray) -> void:
-	var frames := 14
-	var w := 176.0
+	var frames := 13
+	var w := 208.0
 	_size = Vector2(LEFT + w * float(frames), (CELL.y * 3.0 + 30.0) * float(ids.size()))
 	var dir := Vector2.RIGHT.rotated(deg_to_rad(String(G.args.get("touch-dir", "0")).to_float()))
 	for i in ids.size():
@@ -127,7 +127,7 @@ func _build_frames(ids: PackedStringArray) -> void:
 			var solid := 0.036 if pw >= 1.6 else 0.02
 			var t := 0.0
 			for f in frames:
-				var rt := float(f) / 60.0
+				var rt := float(f + 1) / 60.0       # a mark is a frame old when it is first drawn
 				if rt > solid:
 					t += (0.4 if f < held else 1.0) / 60.0
 					if f >= held and rt - solid > Fx.OPEN_MAX:
@@ -151,7 +151,7 @@ func _cell(id: StringName, c: int, feet: Vector2, dir: Vector2, seed_id: int, rt
 	e.shake_kind = &"none"
 	e.squash = Vector2(1.0 - 0.12 * float(row.squash), 1.0 + 0.06 * float(row.squash))
 	_stage.add_child(e)
-	var pw: float = float(Feel.row(CLASS[c]).power) + (1.0 if c == 3 else 0.0)
+	var pw: float = float(Feel.row(CLASS[c]).power) + (1.0 if c == 3 else 0.0) + float(row.plus)
 	var s := Fx.Shape.new()
 	s.k = Fx.S_MARK
 	s.n = int(row.mark)
@@ -160,7 +160,7 @@ func _cell(id: StringName, c: int, feet: Vector2, dir: Vector2, seed_id: int, rt
 	s.rt = rt
 	s.t = t
 	s.b = dir
-	s.a = e.chest() - dir * e.radius * 0.35
+	s.a = e.chest() + dir * e.radius * (-0.5 if pw < 0.8 else 0.0)      # (it stands straight here)
 	s.r = Feel.mark_size(pw, e.body_h * e.draw_scale * 0.5, true) * float(row.size)
 	s.col = colour(id)
 	s.two = true

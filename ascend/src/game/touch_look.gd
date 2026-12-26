@@ -12,6 +12,7 @@ class_name TouchLook
 ## About 0.13 s in all, plus the freeze.
 ##
 ## Coordinates: x along the blow, y across it, 1 = the radius Fx.mark gives it.
+## s.two = the full mark (the first body of a swing); without it the plain small one for the others.
 ## `o` 0 → 1 (with a little overshoot) = how far it is open · `q` 0 → 1 = how far it has come apart.
 
 enum { LINK, SLIT, POWDER, WHIRL, FIRE, ICE, BOLT, NEEDLE, PLATE, WEDGE, DROP, PIXEL, BUMPER, BALL, PAN,
@@ -58,7 +59,7 @@ static func draw(ci: CanvasItem, s: Fx.Shape) -> void:
 		NAIL: _nail(ci, s, solid, o, q, lw)
 		CLOVER: _clover(ci, s, solid, ot, q, lw)
 		DISC: _disc(ci, s, solid, ot, o, q, lw)
-		BITE: _bite(ci, s, solid, ot, q, lw)
+		BITE: _bite(ci, s, q, lw)
 	if s.heart and not solid and q < 0.7:
 		# a crit opens its gold in the middle of whatever the job drew
 		Fx._blob(ci, s.a, s.r * (0.24 + 0.13 * o) * (1.0 - 0.6 * q), 7, s.seed + 91, 0.46, 0.0, s.b, 0.3, 1.0, Pal.CRIT, Pal.DARK, lw * 0.8)
@@ -98,7 +99,7 @@ static func _band(ci: CanvasItem, c: Vector2, u: Vector2, v: Vector2, rad: float
 	if absf(a1 - a0) < 0.05 or rad < 4.0:
 		return
 	if lw > 0.0:
-		var more := 0.0 if caps else lw / rad * signf(a1 - a0)
+		var more := 0.0 if caps else 0.4 * lw / rad * signf(a1 - a0)      # (the caller draws over the cut)
 		_arc_pts(c, u * rad, v * rad, a0 - more, a1 + more)
 		Ink.path(ci, _bp, w0 + lw * 2.0, Pal.DARK, w1 + lw * 2.0, BAND, caps)
 	_arc_pts(c, u * rad, v * rad, a0, a1)
@@ -140,12 +141,12 @@ static func _link(ci: CanvasItem, s: Fx.Shape, solid: bool, o: float, q: float, 
 		var u := s.b.rotated(tilt * w + 0.16 * spin)
 		var v := n.rotated(tilt * w + 0.16 * spin) * (w * 0.88)
 		var c := s.a + n * (w * gap)
-		_band(ci, c, u, v, rad, 0.12, PI - 0.16, s.r * 0.32, s.r * 0.32, Pal.DARK if solid else s.col, lw, false)
+		_band(ci, c, u, v, rad, 0.12, PI - 0.16, s.r * 0.27, s.r * 0.27, Pal.DARK if solid else s.col, lw, false)
 		if not solid:
 			for k in 2:
 				var a := 0.12 if k == 0 else PI - 0.16
 				var e := (u * cos(a) + v * sin(a)) * rad
-				var h := e * (s.r * 0.16 / rad)
+				var h := e * (s.r * 0.135 / rad)
 				Ink.stroke(ci, c + e - h, c + e + h, lw * 1.3, Pal.DARK)
 	if solid or not s.two:
 		return
@@ -157,24 +158,23 @@ static func _link(ci: CanvasItem, s: Fx.Shape, solid: bool, o: float, q: float, 
 
 # --- ninja: a slit, and it slips ---------------------------------------------------------------------------
 
-static var HALF_SLIT := PackedVector2Array([Vector2(-1.0, 0.0), Vector2(-0.4, 0.0), Vector2(0.3, 0.0), Vector2(1.0, 0.0),
-	Vector2(0.74, 0.46), Vector2(0.4, 0.82), Vector2(0.05, 1.0), Vector2(-0.36, 0.86), Vector2(-0.72, 0.46)])
-
-
 static func _slit(ci: CanvasItem, s: Fx.Shape, solid: bool, o: float, q: float, lw: float) -> void:
 	var side := 1.0 if s.seed % 2 == 0 else -1.0
 	var v := (_across(s) * (0.8 * side) + s.b * 0.6).normalized()
 	var u := v.orthogonal()
 	var half := s.r * (1.72 if s.two else 1.35)
+	var w := s.r * 0.09 + 2.6
 	if solid:
-		Fx._needle(ci, s.a - v * half * 1.16, s.a + v * half * 1.16, s.r * 0.16 + 2.0, 0.5, Pal.DARK)
+		Fx._needle(ci, s.a - v * half * 1.16, s.a + v * half * 1.16, w + 1.6, 0.5, Pal.DARK)
 		return
 	half *= 1.12 - 0.12 * o
-	var w := (s.r * 0.1 + 1.6) * (1.0 - 0.35 * q)
-	var slip := v * (half * (0.03 * o + 0.42 * q))
-	var gap := u * (0.6 + s.r * 0.05 * q)
-	Ink.form(ci, HALF_SLIT, s.a + slip + gap, v * half, u * w, Pal.LIGHT, Pal.DARK, lw * 0.72, Vector2(0.0, 0.4), 1)
-	Ink.form(ci, HALF_SLIT, s.a - slip - gap, v * -half, u * -w, s.col, Pal.DARK, lw * 0.72, Vector2(0.0, 0.4), 1)
+	# two halves lie edge to edge; as it goes they slip along each other, each its own way
+	for i in 2:
+		var g := 1.0 if i == 0 else -1.0
+		var c := s.a + v * (g * half * (0.03 * o + 0.4 * q)) + u * (g * (w * 0.5 + lw * 0.36 + s.r * 0.03 * q))
+		var h := v * (half * (1.0 - 0.3 * q))
+		Fx._needle(ci, c - h, c + h, w + lw * 1.5, 0.5, Pal.DARK)
+		Fx._needle(ci, c - h * 0.86, c + h * 0.86, w, 0.5, Pal.LIGHT if i == 0 else s.col)
 
 
 # --- pirate: powder ------------------------------------------------------------------------------------------
@@ -203,10 +203,10 @@ const PUFFS := [[1.2, 0.16, 0.34], [0.66, -0.14, 0.46], [-0.02, 0.04, 0.66]]    
 
 static func _powder(ci: CanvasItem, s: Fx.Shape, solid: bool, ot: float, q: float, lw: float) -> void:
 	if solid:
-		Fx._blob(ci, s.a, s.r * 0.62, 6, s.seed + 17, 0.24, 1.0, s.b, 0.5, 1.0, Pal.DARK, Pal.DARK, 0.0)
+		Ink.form(ci, PUFF_SMALL, _at(s, 0.16, 0.0), s.b * (s.r * 0.66), _across(s) * (s.r * 0.56), Pal.DARK, Pal.DARK, 2.0, Vector2.ZERO, 1)
 		return
 	var side := 1.0 if s.seed % 2 == 0 else -1.0
-	for i in 3:
+	for i in range(0 if s.two else 1, 3):
 		var f: Array = PUFFS[i]
 		var late := float(2 - i)                            # the shove runs outward: the far ones open later
 		var g := Mx.ease(Mx.E.OUT_BACK, clampf((ot + 0.018 - 0.013 * late) / 0.045, 0.0, 1.0))
@@ -228,7 +228,8 @@ static func _powder(ci: CanvasItem, s: Fx.Shape, solid: bool, ot: float, q: floa
 
 static func _whirl(ci: CanvasItem, s: Fx.Shape, solid: bool, ot: float, o: float, q: float, lw: float) -> void:
 	if solid:
-		Fx._blob(ci, s.a, s.r * 0.46, 6, s.seed + 17, 0.2, 1.0, Vector2.ZERO, 0.0, 1.0, s.col, Pal.DARK, lw)
+		Ink.disc(ci, s.a, s.r * 0.42, Pal.DARK)
+		Ink.disc(ci, s.a, s.r * 0.42 - lw, s.col)
 		return
 	var ph := float(s.seed % 628) / 100.0 + 9.0 * minf(ot, 0.12) + 1.1 * q
 	var rad := s.r * (0.64 * o + 0.42 * q)
@@ -258,9 +259,12 @@ static var FLAME_U: Array[PackedVector2Array] = [
 ]
 
 
+const LICKS := [[-0.66, 0.62], [0.7, 0.7], [0.02, 0.9]]       # the three pieces it leaves in: angle, length
+
+
 static func _fire(ci: CanvasItem, s: Fx.Shape, solid: bool, ot: float, o: float, q: float, lw: float) -> void:
 	if solid:
-		Fx._blob(ci, s.a, s.r * 0.56, 5, s.seed + 17, 0.3, 0.6, s.b, 0.5, 1.0, Pal.MAGE_FIRE, Pal.DARK, lw)
+		Ink.form(ci, DROP_U, s.a, s.b * (s.r * -0.6), _across(s) * (s.r * 0.56), Pal.MAGE_FIRE, Pal.DARK, lw)
 		return
 	# a flame goes the way it is blown, and up
 	var up := (s.b * 0.72 + Vector2(0.0, -0.7)).normalized()
@@ -272,9 +276,10 @@ static func _fire(ci: CanvasItem, s: Fx.Shape, solid: bool, ot: float, o: float,
 		Ink.form(ci, FLAME_U[1 - k], s.a - up * (s.r * 0.2), up * (sz * 0.5), n * (sz * 0.5), Pal.MAGE_FIRE_B, Pal.MAGE_FIRE_B, 2.0, Vector2(0.12, 0.0), 1)
 		return
 	for i in 3:
-		var lean := [-0.66, 0.7, 0.02][i] as float
+		var f: Array = LICKS[i]
+		var lean: float = f[0]
 		var d := up.rotated(lean)
-		var sz := s.r * ([0.62, 0.7, 0.9][i] as float) * (1.0 - 0.6 * q)
+		var sz := s.r * float(f[1]) * (1.0 - 0.6 * q)
 		var from := s.a + d * (s.r * (0.3 + (0.8 + s.wild) * q))
 		Ink.form(ci, TONGUES[(k + i) % 2], from, d * sz, d.orthogonal() * (sz * (1.0 if lean >= 0.0 else -1.0)), Pal.MAGE_FIRE, Pal.DARK, lw, Vector2(0.4, 0.0), 1)
 
@@ -338,7 +343,7 @@ static func _bolt(ci: CanvasItem, s: Fx.Shape, solid: bool, ot: float, q: float,
 			continue
 		var a := _zp[i].lerp(_zp[i + 1], 0.2)
 		var b := _zp[i].lerp(_zp[i + 1], 0.8)
-		Ink.stroke(ci, a, b, w + lw, Pal.MAGE_BOLT)
+		Ink.stroke(ci, a, b, w * 0.55 + lw * 0.7, Pal.MAGE_BOLT)
 
 
 # --- archer: it comes out on the far side ----------------------------------------------------------------------------
@@ -382,7 +387,7 @@ static func _plate(ci: CanvasItem, s: Fx.Shape, solid: bool, o: float, q: float,
 		for i in 2:
 			var y := 1.0 if i == 0 else -1.0
 			Ink.form(ci, PLATE_U, _at(s, x + 0.1 * q, y * (0.62 + (0.7 + s.wild) * q)), s.b * (s.r * 0.95 * (1.0 - 0.3 * q)), n * (s.r * 0.44 * (1.0 - 0.5 * q)), s.col, Pal.DARK, lw)
-	for i in 3:
+	for i in (3 if s.two else 0):
 		var y := (float(i) - 1.0) * 0.52
 		var a := x - 0.42
 		var b := a - (0.5 if i == 1 else 0.36) * (1.0 - q)
@@ -416,7 +421,7 @@ static func _wedge(ci: CanvasItem, s: Fx.Shape, solid: bool, o: float, q: float,
 		var c := _at(s, -0.86 + 0.3 * q, (0.02 + 0.2 * q) * w) + bx * 0.86
 		Ink.form(ci, WEDGE_U, c, bx, by, s.col if i == 0 else Pal.LIGHT, Pal.DARK, lw * 1.12, Vector2(0.3, 0.16), 1)
 	# chips to both sides
-	for i in (4 if s.two else 2):
+	for i in (4 if s.two else 0):
 		var w := 1.0 if i % 2 == 0 else -1.0
 		var far := float(i / 2)
 		var x := -0.24 + 0.5 * far + 0.12 * q
@@ -430,6 +435,9 @@ static var DROP_U := Ink.closed_curve(PackedVector2Array([Vector2(-1.5, 0.0), Ve
 	Vector2(1.0, 0.04), Vector2(0.82, 0.56), Vector2(0.32, 0.92), Vector2(-0.34, 0.8), Vector2(-0.88, 0.34)]), 3)
 
 
+const DROPS := [0.2, -0.24, 0.1]
+
+
 static func _drop(ci: CanvasItem, s: Fx.Shape, solid: bool, o: float, q: float, lw: float) -> void:
 	var n := _across(s)
 	if solid:
@@ -438,9 +446,9 @@ static func _drop(ci: CanvasItem, s: Fx.Shape, solid: bool, o: float, q: float, 
 	var big := s.r * (0.3 + 0.24 * o) * (1.0 - 0.7 * q)
 	Ink.form(ci, DROP_U, _at(s, 0.12 + 0.2 * q, 0.0), s.b * big, n * (big * (1.02 - 0.2 * q)), s.col, Pal.DARK, lw)
 	Ink.stroke(ci, _at(s, 0.12, 0.0) + (s.b * 0.42 - n * 0.36) * big, _at(s, 0.12, 0.0) + (s.b * -0.1 - n * 0.5) * big, lw * 0.8, Pal.LIGHT)
-	for i in 3:
+	for i in (3 if s.two else 1):
 		var x := 0.92 + 0.36 * float(i) * o + (0.5 + 0.2 * float(i) + s.wild) * q
-		var y := [0.2, -0.24, 0.1][i] as float
+		var y: float = DROPS[i]
 		var sz := s.r * (0.17 - 0.03 * float(i)) * (1.0 - 0.5 * q)
 		if sz > 2.0:
 			Ink.form(ci, DROP_U, _at(s, x, y), s.b * sz, n * sz, s.col if i == 1 else Pal.LIGHT, Pal.DARK, lw * 0.8)
@@ -487,9 +495,9 @@ static func _bumper(ci: CanvasItem, s: Fx.Shape, solid: bool, o: float, q: float
 	var x := 0.34 + 0.4 * o + (0.6 + s.wild) * q
 	if solid:
 		x = 0.2
-	for i in 3:
+	for i in range(0, 3, 1 if s.two else 2):
 		var y := (float(i) - 1.0) * 0.44
-		var ln := (2.5 if i == 1 else (2.05 if i == 0 else 1.75)) * (0.8 if not s.two else 1.0) * (0.7 if solid else 1.0) * (1.0 - 0.85 * q)
+		var ln := (1.9 if i == 1 else (1.55 if i == 0 else 1.3)) * (0.7 if not s.two else 1.0) * (0.7 if solid else 1.0) * (1.0 - 0.85 * q)
 		var a := x - 0.32 - (0.0 if i == 1 else 0.08)
 		Ink.taper(ci, _at(s, a, y), _at(s, a - ln, y), lw * 1.7, lw * 1.2, Pal.DARK)
 	Ink.form(ci, BOW_U, _at(s, x, 0.0), s.b * (s.r * 1.1 * (1.0 - 0.3 * q)), n * (s.r * (0.72 if solid else 0.84) * (1.0 - 0.45 * q)),
@@ -522,6 +530,9 @@ static func _ball(ci: CanvasItem, s: Fx.Shape, solid: bool, o: float, q: float, 
 
 # --- cook: it rings on both sides -------------------------------------------------------------------------------------------
 
+const RINGS := [0.8, 0.62, 0.4]         # half the angle of each stroke, inner to outer
+
+
 static func _pan(ci: CanvasItem, s: Fx.Shape, solid: bool, ot: float, o: float, q: float, lw: float) -> void:
 	if solid:
 		Ink.oval(ci, s.a, Vector2.RIGHT, s.r * 0.6, s.r * 0.48, Pal.DARK)
@@ -530,13 +541,13 @@ static func _pan(ci: CanvasItem, s: Fx.Shape, solid: bool, ot: float, o: float, 
 	var lean := clampf(s.b.x * s.b.y, -0.5, 0.5) * 0.7
 	for i in 2:
 		var side := (0.0 if i == 0 else PI) + lean
-		for k in (3 if s.two else 2):
+		for k in (3 if s.two else 1):
 			var buzz := 0.05 * sin(ot * 190.0 + PI * float(k) + float(i))
-			var rad := s.r * (0.6 + 0.34 * float(k) * o + buzz + (0.3 + s.wild) * q)
-			var half := ([0.8, 0.62, 0.4][k] as float) * (1.0 - 0.6 * q) * (1.1 if (k + i) % 2 == 0 else 0.84)
+			var rad := s.r * (0.6 + 0.3 * float(k) * o + buzz + (0.3 + s.wild) * q)
+			var half := float(RINGS[k]) * (1.0 - 0.6 * q) * (1.1 if (k + i) % 2 == 0 else 0.84)
 			var mid := side + 0.07 * (float((s.seed / 7 + k * 3 + i) % 5) - 2.0)
-			var w := s.r * 0.06 + lw * (1.1 - 0.15 * float(k))
-			_band(ci, s.a, Vector2.RIGHT, Vector2(0.0, 1.12), rad, mid - half, mid + half, w * (1.5 if k == 0 else 1.0), w * (1.5 if k == 0 else 1.0), s.col if k == 0 else Pal.DARK, lw if k == 0 else 0.0)
+			var w := s.r * 0.05 + lw * (1.15 - 0.15 * float(k))
+			_band(ci, s.a, Vector2.RIGHT, Vector2(0.0, 1.12), rad, mid - half, mid + half, w, w, s.col if k == 0 else Pal.DARK, lw * 0.8 if k == 0 else 0.0)
 
 
 # --- boxer: a padded puff, flat in front ------------------------------------------------------------------------------------
@@ -555,7 +566,7 @@ static func _glove(ci: CanvasItem, s: Fx.Shape, solid: bool, o: float, q: float,
 		return
 	if q <= 0.0:
 		Ink.bow(ci, _at(s, 0.2, -0.44), _at(s, 0.34, 0.0), _at(s, 0.2, 0.46), s.r * 0.12 + 2.0, s.col, -1.0, 7)
-	for i in 3:
+	for i in (3 if s.two else 0):
 		var y := (float(i) - 1.0) * 0.5
 		var x0 := 0.66 + 0.34 * q
 		var x1 := x0 + (0.42 if i == 1 else 0.32) * (1.0 - 0.8 * q)
@@ -569,7 +580,7 @@ const CROWN := [[-1.0, 0.86], [-0.5, 1.2], [0.0, 1.46], [0.48, 1.16], [1.02, 0.9
 
 static func _splash(ci: CanvasItem, s: Fx.Shape, solid: bool, o: float, q: float, lw: float) -> void:
 	if solid:
-		Fx._blob(ci, s.a, s.r * 0.46, 6, s.seed + 17, 0.2, 1.0, s.b, 0.6, 1.0, s.col, Pal.DARK, lw)
+		Ink.form(ci, DROP_U, s.a, s.b * (s.r * 0.5), _across(s) * (s.r * 0.5), s.col, Pal.DARK, lw)
 		return
 	for i in 5:
 		if not s.two and (i == 1 or i == 3):
@@ -598,7 +609,7 @@ static func _splat(ci: CanvasItem, s: Fx.Shape, solid: bool, o: float, q: float,
 		var high := s.r * (1.5 - 0.5 * o) * (1.0 - 0.5 * q)          # it slaps flat: tall first, then wide
 		Ink.form(ci, SPLAT_U, c, Vector2(wide, 0.0), Vector2(0.0, high), Pal.LIGHT, Pal.DARK, lw, Vector2.ZERO, 1)
 		Ink.form(ci, SPLAT_U, c + Vector2(0.0, high * 0.03), Vector2(wide * -0.58, 0.0), Vector2(0.0, high * 0.5), s.col, s.col, 2.0, Vector2.ZERO, 1)
-	for i in (4 if s.two else 2):
+	for i in (4 if s.two else 0):
 		var w := 1.0 if i % 2 == 0 else -1.0
 		var far := float(i / 2)
 		var from := c + Vector2(w * s.r * (1.02 - 0.5 * far), -s.r * (0.34 + 0.16 * far))
@@ -693,10 +704,10 @@ static func _disc(ci: CanvasItem, s: Fx.Shape, solid: bool, ot: float, o: float,
 static var TOOTH_U := Ink.closed_curve(PackedVector2Array([Vector2(1.0, 0.0), Vector2(0.5, 0.26), Vector2(0.06, 0.48), Vector2(-0.12, 0.3), Vector2(-0.14, -0.3), Vector2(0.06, -0.48), Vector2(0.5, -0.26)]), 3)
 
 
-static func _bite(ci: CanvasItem, s: Fx.Shape, solid: bool, ot: float, q: float, lw: float) -> void:
+static func _bite(ci: CanvasItem, s: Fx.Shape, q: float, lw: float) -> void:
 	# open jaws on the first frame, shut on the third, and they let go
-	var shut := 0.0 if solid else minf(1.0, ot / 0.035)
-	var far := lerpf(0.8, 0.06, shut * shut) + 0.46 * q
+	var shut := minf(1.0, maxf(s.rt - 0.017, 0.0) / 0.033)
+	var far := lerpf(0.62, -0.14, shut * shut) + 0.5 * q
 	for i in 2:
 		var w := 1.0 if i == 0 else -1.0
 		for k in 3:
