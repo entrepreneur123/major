@@ -389,7 +389,7 @@ func tick(dt: float) -> void:
 	if _ls_t <= 0.0:
 		_ls_t = 1.0
 		_ls_healed = 0.0
-		if _ls_show >= 1.0:
+		if _ls_show >= maxf(2.0, max_hp * LS_SHOW):
 			G.fx.text(chest() + Vector2(0, -34), "+%d" % int(_ls_show), job_accent(), 20)
 			_ls_show -= floorf(_ls_show)
 	if combo_hits > 0 and G.t > combo_until:
@@ -1253,8 +1253,9 @@ func heal(n: float, show: bool = true) -> float:
 ## LIFE STEAL. In a game without free healing this is one budget: every life-steal card pays into it
 ## through leech(), so copies and kinds of cards add up only as far as it goes. Measured over whole rounds
 ## (--tool=cards_leech): one 희귀 card gives back about 6 to 10 % of max health a round, never more than LS_ROUND.
-const LS_SEC := 0.03              # ... of max health in one second at most (a skill in a crowd is not a full heal)
+const LS_SEC := 0.04              # ... of max health in one second at most (a skill in a crowd is not a full heal)
 const LS_ROUND := 0.24            # ... and in one round
+const LS_SHOW := 0.03             # healed since the last "+n" before the next one comes up (never a number a second)
 
 
 func lifesteal(dmg: float) -> void:
@@ -1278,7 +1279,7 @@ func leech(n: float) -> float:
 
 
 var _ls_round: float = 0.0        # healed by life steal this round
-var _ls_show: float = 0.0         # ... and not yet shown: whole points come up as one small number, once a second at most
+var _ls_show: float = 0.0         # ... and not yet shown (LS_SHOW)
 
 
 func add_shield(n: float) -> void:
