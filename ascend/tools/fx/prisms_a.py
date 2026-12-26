@@ -175,7 +175,7 @@ def _furl(p, a, b, r, w, col, up=-1, turns=.8, dry=0.0):
 def gale(f, v):
     """a whirlwind that stands on its point (the spot is its middle): bent bands, wide on top, that wind round something you do
     not see; the near side thick, the far side a hair, and paper between them (three drawings that take turns)"""
-    p = Page(330, 330, 160 + f, (165, 165))
+    p = Page(350, 350, 160 + f, (175, 175))
     x, y = p.c
     R = p.rng.uniform
     ph = f / 3
@@ -714,7 +714,7 @@ def pop(f, v):
 
 def wheel(f, v):
     """a pinwheel on its stick (the pin is the spot): four folded sails of paper, two in the colour, further round each time
-    (three) · spinning too fast to see: the sails run into bent lines (two)"""
+    (three) · spinning too fast to see: every sail is smeared out behind its tip (two)"""
     p = Page(300, 344, 480 + f, (150, 152))
     c = p.c
     R = p.rng.uniform
@@ -728,12 +728,17 @@ def wheel(f, v):
             sail = [at(2, 4), at(10, 52), at(40, 84), at(92, 78), at(78, 42), at(46, 14)]
             p.poly_ink(np.vstack([curve(sail[:4], 16), curve(sail[3:] + [sail[0]], 16)[1:-1]]), COL if i % 2 else WHT, 8)
             p.poly_ink([at(2, 4), at(38, 40), at(92, 78), at(78, 42), at(46, 14)], WHT if i % 2 else COL, 5)  # the side that is folded over
-    else:
+    else:                                              # each sail is drawn out behind its tip, in a bend, down to bristles
+        a0 = (f - 3) * TAU / 8 + .35
         for i in range(4):
-            a = 90 * i + (f - 3) * 45 + 8
-            p.stroke(ring_pts(c, 82 + R(-3, 3), a, a + 62), 25, INK, .75, .1, .06, dry=.4)
-            p.stroke(ring_pts(c, 80, a + 14, a + 60), 12, COL, .75, .1, .06, dry=.5)
-            p.stroke(ring_pts(c, 50 + R(-3, 3), a + 40, a + 96), 17, COL if i % 2 else INK, .7, .2, .08, dry=.7)
+            a = a0 + TAU / 4 * i
+            at = turned(c, -a, (1.0, .95, 1.03, .98)[i])
+            back = [at(98 * math.cos(t), 98 * math.sin(t)) for t in (.62, .30, -.02, -.34, -.62)]
+            deep = [at(q * math.cos(t), q * math.sin(t)) for q, t in ((76, -.50), (62, -.24), (48, -.02), (30, .10))]
+            p.poly_ink(np.vstack([curve([at(3, 3), at(24, 40), back[0]], 12), curve(back, 20)[1:], curve(deep, 14), [at(3, 3)]]), COL if i % 2 else WHT, 8)
+            for q in (90, 77, 65):                     # the wind of it
+                k = (q - 60) / 30
+                p.stroke([at(q * math.cos(t), q * math.sin(t)) for t in (.42 - .1 * k, .1, -.22, -.5 - .25 * k)], 7, WHT if i % 2 else INK, .2, .7, .05, dry=.5)
     p.blot(c, 14, INK, .06)
     p.blot((c[0] - 1, c[1] - 1), 7, WHT, .06)
     return p
@@ -910,7 +915,7 @@ def doll(f, v):
 def cactus(f, v):
     """a cactus jumps out of the floor (its foot is the spot): the floor bulges, a green tip · up, too tall, all its thorns out ·
     it stands · it sinks back. v: with two arms · a round one · with one arm"""
-    p = Page(250, 312, 600 + 10 * v + f, (125, 272))
+    p = Page(270, 330, 600 + 10 * v + f, (135, 286))
     x, y = p.c
     R = p.rng.uniform
     tall, wide = ((.30, 1.12), (1.10, .92), (.96, 1.04), (.40, 1.10))[f]
@@ -1054,34 +1059,34 @@ def conf(f, v):
 
 
 BOOK = {
-    "a_thumb": (small(thumb, .42), 4, 1, False),
-    "a_tick": (small(tick, .42), 3, 1, False),
-    "a_swat": (small(swat, .48), 4, 1, False),
-    "a_gale": (small(gale, .46), 3, 1, False),
+    "a_thumb": (small(thumb, .4), 4, 1, False),
+    "a_tick": (small(tick, .34), 3, 1, False),
+    "a_swat": (small(swat, .45), 4, 1, False),
+    "a_gale": (small(gale, .42), 3, 1, False),
     "a_whiff": (small(whiff, .42), 3, 1, False),
-    "a_bolt": (small(bolt, .6), 4, 1, False),
-    "a_fork": (small(fork, .55), 3, 2, True),
-    "a_brush": (small(brush, .46), 3, 1, False),
-    "a_sweep": (small(sweep, .62), 4, 1, True),
-    "a_bead": (small(bead, .36), 3, 1, False),
-    "a_dart": (small(dart, .42), 4, 1, False),
-    "a_seam": (small(seam, .5), 1, 1, True),
-    "a_zip": (small(zip_, .62), 4, 1, True),
-    "a_snip": (small(snip, .45), 4, 1, False),
-    "a_saw": (small(saw, .36), 3, 1, False),
-    "a_whir": (small(whir, .6), 2, 1, True),
-    "a_horn": (small(horn, .34), 4, 2, False),
-    "a_pop": (small(pop, .42), 4, 1, False),
-    "a_wheel": (small(wheel, .42), 5, 1, False),
+    "a_bolt": (small(bolt, .55), 4, 1, False),
+    "a_fork": (small(fork, .48), 3, 2, True),
+    "a_brush": (small(brush, .43), 3, 1, False),
+    "a_sweep": (small(sweep, .54), 4, 1, True),
+    "a_bead": (small(bead, .28), 3, 1, False),
+    "a_dart": (small(dart, .38), 4, 1, False),
+    "a_seam": (small(seam, .36), 1, 1, True),
+    "a_zip": (small(zip_, .54), 4, 1, True),
+    "a_snip": (small(snip, .42), 4, 1, False),
+    "a_saw": (small(saw, .34), 3, 1, False),
+    "a_whir": (small(whir, .44), 2, 1, True),
+    "a_horn": (small(horn, .32), 4, 2, False),
+    "a_pop": (small(pop, .39), 4, 1, False),
+    "a_wheel": (small(wheel, .39), 5, 1, False),
     "a_key": (small(key, .38), 4, 1, False),
-    "a_bubble": (small(bubble, .52), 3, 1, False),
-    "a_bubpop": (small(bubpop, .42), 3, 1, False),
-    "a_suds": (small(suds, .42), 3, 1, False),
-    "a_doll": (small(doll, .42), 5, 1, False),
-    "a_cactus": (small(cactus, .38), 4, 3, False),
-    "a_eyes": (small(eyes, .4), 2, 1, False),
-    "a_tail": (small(tail, .55), 2, 1, True),
-    "a_scrib": (small(scrib, .42), 3, 2, False),
-    "a_shove": (small(shove, .4), 3, 3, False),
+    "a_bubble": (small(bubble, .47), 3, 1, False),
+    "a_bubpop": (small(bubpop, .38), 3, 1, False),
+    "a_suds": (small(suds, .39), 3, 1, False),
+    "a_doll": (small(doll, .39), 5, 1, False),
+    "a_cactus": (small(cactus, .35), 4, 3, False),
+    "a_eyes": (small(eyes, .36), 2, 1, False),
+    "a_tail": (small(tail, .38), 2, 1, True),
+    "a_scrib": (small(scrib, .39), 3, 2, False),
+    "a_shove": (small(shove, .38), 3, 3, False),
     "a_conf": (small(conf, .42), 2, 4, False),
 }

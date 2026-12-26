@@ -5,12 +5,14 @@ class_name PrismLook
 ## THE LAW. Ink, white and the job's own colour (Player.job_accent()); gold only for a crit. Never a
 ## rainbow, never a compass ring: the card tells the grade, the effect tells what happened. Each prism
 ## has ONE idea that can be named in a word, a clean contour with a flat fill, a few frames, gone:
-##   두 번 치기 초승달   스킬 달인 강조선   칼바람 바람날   벼락 번개   결정타 큰 베기   집중 공격 화살표
-##   달리며 베기 한 줄   마무리 가위표      회전 칼날 잎    다칠수록 세게 불꽃           터지는 치명타 펑
-##   몰아치기 바람       스킬 충전 똑딱     보호막 비눗방울  오뚝이 흔들림               반격 가시
-##   스킬 한 번 더 그림자   튕기는 평타 공   작은 새 새   뿌리내리기 뿌리   볼링 볼링공   큰 망치 망치
+##   두 번 치기 파리채   스킬 달인 엄지 척   칼바람 회오리   벼락 번개   결정타 큰 붓   집중 공격 빨판 화살
+##   달리며 베기 지퍼   마무리 가위        회전 칼날 톱날   다칠수록 세게 뿔            터지는 치명타 팝콘
+##   몰아치기 바람개비   스킬 충전 태엽 열쇠   보호막 비눗방울   오뚝이 오뚝이            반격 선인장
+##   스킬 한 번 더 낙서하는 그림자   튕기는 평타 공   작은 새 새   뿌리내리기 뿌리   볼링 볼링공   큰 망치 망치
 ##   시작이 반 머리띠   주먹세례 주먹   도움닫기 먼지   별 다섯 개 별   고기 한 점 고기   빨대 빨대
 ##   외상 작대기   방패 세 개 방패
+## The first half of them (down to 스킬 한 번 더) is drawn by hand, several drawings per play-through, in the book
+## "prisms" (tools/fx/prisms_a.py); this file only puts the pages where they belong.
 ## Shapes are designed once (static var) and placed per frame; nothing here allocates in a draw path.
 
 const W := 3.2                      # contour of an effect, world px (the figures use Rig.LW = 3.8)
@@ -57,24 +59,8 @@ static var _frame_n: int = 0
 const RAY_K: Array[float] = [1.0, 0.7, 0.9, 0.62, 0.97, 0.74, 0.86, 0.66, 0.94, 0.72, 0.88, 0.6]
 const RAY_A: Array[float] = [0.0, 0.07, -0.06, 0.05, -0.03, 0.08, -0.05, 0.02, 0.06, -0.07, 0.04, -0.02]
 
-static var BUBBLE: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
-	Vector2(2, -67), Vector2(30, -55), Vector2(45, -25), Vector2(46, 12), Vector2(34, 44), Vector2(4, 58),
-	Vector2(-30, 48), Vector2(-46, 16), Vector2(-44, -24), Vector2(-28, -56)]), 4)
-static var BUBBLE_SHINE: PackedVector2Array = Ink.open_curve(PackedVector2Array([
-	Vector2(-35, -14), Vector2(-31, -35), Vector2(-19, -49)]), 5)
-static var BUBBLE_SHINE2: PackedVector2Array = Ink.open_curve(PackedVector2Array([
-	Vector2(37, 16), Vector2(31, 33), Vector2(21, 43)]), 5)
 static var LEAF: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
 	Vector2(25, 0), Vector2(13, 6.5), Vector2(-4, 8.5), Vector2(-15, 3), Vector2(-17, -1), Vector2(-9, -5), Vector2(6, -6)]), 4)
-static var GUST: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
-	Vector2(20, 1), Vector2(15, 21), Vector2(0, 39), Vector2(-14, 46), Vector2(-3, 26), Vector2(1, 2),
-	Vector2(-4, -22), Vector2(-15, -45), Vector2(1, -37), Vector2(16, -18)]), 4)
-static var POINTER: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
-	Vector2(0.4, 9), Vector2(-3.4, 3.5), Vector2(-9, -5.5), Vector2(-7.8, -8.6), Vector2(0, -8.2), Vector2(7.6, -9),
-	Vector2(9.2, -6), Vector2(4, 3)]), 3)
-static var FLAME: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
-	Vector2(-2.5, -23), Vector2(3.5, -13), Vector2(4.6, -7), Vector2(9.5, -13), Vector2(11, -3), Vector2(7, 6), Vector2(-1, 9),
-	Vector2(-9, 5.5), Vector2(-11, -3), Vector2(-6, -11)]), 3)
 static var STAR: PackedVector2Array = _star_shape()
 static var MITT: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
 	Vector2(-9, -8), Vector2(-1, -11), Vector2(8, -9.5), Vector2(13, -3), Vector2(12.5, 5), Vector2(6, 10), Vector2(-3, 9.6),
@@ -267,17 +253,17 @@ static func fx_finisher_hit(p: Player, e: Enemy, h: Hit) -> void:
 		d = Vector2(p.facing, 0)
 	var ang := d.angle()
 	var s := 1.0 if d.x >= 0.0 else -1.0
-	var c := at - d * 96.0
+	var c := at - d * 150.0                              # nearly straight: it does not bend back over him
 	var acc := p.job_accent()
-	var a0 := ang - 0.95 * s
+	var a0 := ang - 0.64 * s
 	G.fx.custom(func(ci: CanvasItem, u: float) -> void:
 		var head := Mx.ease(Mx.E.OUT_CUBIC, minf(1.0, u / 0.36))
-		var a1 := a0 + 2.1 * s * head
+		var a1 := a0 + 1.4 * s * head
 		var f := 0 if u < 0.36 else (1 if u < 0.54 else (2 if u < 0.8 else 3))
-		Brush.arc(ci, A_SWEEP, f, 0, c, 112.0, a0, a1, 40.0, acc)
+		Brush.arc(ci, A_SWEEP, f, 0, c, 164.0, a0, a1, 40.0, acc)
 		if u < 0.62:                                    # the brush is at the head of it, and is lifted off when it is done
 			var off := maxf(0.0, u - 0.36) * 90.0
-			var tip := c + Vector2.from_angle(a1) * (112.0 + off)
+			var tip := c + Vector2.from_angle(a1) * (164.0 + off)
 			Brush.put(ci, A_BRUSH, 2 if u >= 0.36 else int(u / 0.12) % 2, 0, tip, Vector2.from_angle(a1 + PI * 0.5 * s), 54.0, acc, Brush.PLAIN, 1.0, s < 0.0), 0.24)
 	G.fx.impact_frame(2)
 	G.fx.zoom_punch(0.05)
