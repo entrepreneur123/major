@@ -1,5 +1,5 @@
 class_name PrismsMore
-## Fourteen of the thirty prisms: the RULES of 스킬 한 번 더, 튕기는 평타, 작은 새, 뿌리내리기, 볼링, 큰 망치,
+## Fourteen of the thirty-six prisms: the RULES of 스킬 한 번 더, 튕기는 평타, 작은 새, 뿌리내리기, 볼링, 큰 망치,
 ## 시작이 반, 주먹세례, 도움닫기, 별 다섯 개, 고기 한 점, 빨대, 외상, 방패 세 개. Their cards stand in Prisms.LIST,
 ## the laws they follow (no damage inside a hook, no chains, state only in what apply() makes) in the header
 ## of prisms.gd, their drawings in prisms_look.gd.
@@ -9,7 +9,7 @@ const HOLD := Prisms.HOLD
 
 # 스킬 한 번 더
 const ENCORE_DELAY := 0.7           # the shade is this far behind the hero
-const ENCORE_SHARE := 0.8
+const ENCORE_SHARE := 1.5
 const ENCORE_REACH := 150.0         # a repeated hit whose enemy is gone goes to one this close
 const ENCORE_KNOCK := 6.0
 const ENCORE_FRAMES := 150          # poses the shade remembers
@@ -54,7 +54,7 @@ const FISTS_EVERY := 1.0
 const FISTS_MULT := 1.5
 const FISTS_KNOCK := 26.0
 # 도움닫기
-const RUN_FULL := 300.0             # px of running for the whole bonus
+const RUN_FULL := 240.0             # px of running for the whole bonus
 const RUN_BONUS := 1.5
 const RUN_SHOW := 0.35              # from this share of it the blow is drawn
 # 별 다섯 개
@@ -117,7 +117,7 @@ static func _worth(p: Player, h: Hit) -> float:
 	return p.atk() * h.mult + h.flat
 
 
-# --- 스킬 한 번 더: a shade 0.7 s behind the hero does every skill again, a little weaker ------------------------------
+# --- 스킬 한 번 더: a shade 0.7 s behind the hero does every skill again, half again as hard ------------------------------
 
 class EncoreState:
 	var batch: Array[Hit] = []       # the skill hits of one tick

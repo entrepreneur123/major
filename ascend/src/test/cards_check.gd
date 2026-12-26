@@ -90,15 +90,29 @@ func _fresh(id: StringName, n: int) -> void:
 	_p.input_locked = true                  # he stands still and swings only where a scene lets him
 
 ## What a job does by itself would be read into the card's number: the knight's shield (it stops a blow every
-## few seconds, and his next one is harder) and the archer's standing speed are switched off.
+## few seconds, and his next one is harder), the archer's standing speed, the driver's gears, and what the
+## hacker's viruses and the cook's hot pan add to a blow are switched off. (The hacker's skill IS his viruses:
+## that one keeps its damage.)
 static func quiet_job(p: Player) -> void:
 	var knight := p.job.id == &"knight"
 	p.on(&"update", func(_dt: float) -> void:
 		p.stats.remove(&"archer_steady")
+		p.stats.remove(&"driver_gear")
 		if knight:
 			p.job.set(&"_block_at", G.t + 99.0), &"check")
 	if knight:
 		p.job.set(&"_block_at", G.t + 99.0)
+	if p.job.id == &"hacker" or p.job.id == &"cook":
+		for entry: Array in p._hooks.get(&"pre_hit", []):
+			if entry[0] == &"job":
+				var own: Callable = entry[1]
+				entry[1] = func(h: Hit, e: Enemy) -> void:
+					var m := h.mult
+					var f := h.flat
+					own.call(h, e)
+					if h.tag != &"hacker_quit":
+						h.mult = m
+						h.flat = f
 
 
 func _note_basic(h: Hit, _e: Enemy) -> void:
