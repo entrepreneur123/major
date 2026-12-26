@@ -124,7 +124,7 @@ const TR_SHOT2_T := 0.50             # ... at this fraction of S4
 const TR_POWDER := 2.0               # 센 화약: × the damage of 점화 and 대폭발 ...
 const TR_POWDER_R := 1.3             # ... and × the radius of a 대폭발
 const TR_POP := 1.4                  # 더 큰 폭발: × the radius and × the damage of 유폭
-const TR_RUM := 0.015                # 터뜨리고 회복: share of max health per body the keg hit ...
+const TR_RUM := 0.006                # 터뜨리고 회복: share of max health per body the keg hit ...
 const TR_RUM_MAX := 5                # ... for at most so many bodies a cast
 const TR_STEADY := 0.40              # 버티며 쏘기: damage cut during S3 and S4
 const TR_RUSH := 0.30                # 터지면 빨라지기: running speed ...
@@ -1139,8 +1139,8 @@ func _rum(p: Player, n: int) -> void:
 	if k <= 0:
 		return
 	_rum_left -= k
-	p.heal(p.max_hp * TR_RUM * float(k))
-	_fx_rum(p)
+	if p.leech(p.max_hp * TR_RUM * float(k)) > 0.0:      # (out of the life-steal budget of the round)
+		_fx_rum(p)
 
 
 ## 전용 증강 터지면 빨라지기: he runs faster for two seconds after a body or a keg blew up.
@@ -1244,8 +1244,8 @@ func traits() -> Array[Dictionary]:
 		},
 		{
 			"id": &"rum", "name": "터뜨리고 회복", "group": "방", "build": "생존", "rarity": Rarity.EPIC,
-			"desc": "화약통에 맞은 적마다 체력 1.5% 회복",
-			"detail": "스킬 한 번에 다섯 명까지, 최대 체력의 7.5%. 유령선 포격은 세지 않는다.",
+			"desc": "화약통에 맞은 적마다 체력 0.6% 회복",
+			"detail": "스킬 한 번에 다섯 명까지, 최대 체력의 3%. 유령선 포격은 세지 않는다.",
 		},
 		{
 			"id": &"bait_keg", "name": "끌어오는 화약통", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
@@ -1933,7 +1933,7 @@ func _skull(c: Vector2, r: float, life: float) -> void:
 		Brush.stamp(ci, a, f, 0, at, Vector2(r, 0.0), Vector2(0.0, r), Pal.PIRATE), life)
 
 
-## 터뜨리고 회복: drops of his rum (the number floats by itself: Player.heal).
+## 터뜨리고 회복: drops of his rum (the number floats by itself: Player.leech).
 func _fx_rum(p: Player) -> void:
 	G.fx.sparks(p.chest() + Vector2(0.0, -26.0), Vector2.UP, 7, Pal.HEAL, 300.0, 0.9, 0.24, 3.6)
 

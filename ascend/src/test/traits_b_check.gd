@@ -604,14 +604,14 @@ func _p_rum(late: bool) -> void:
 				dummy(p.position + Vector2(200.0, 0.0) + Vector2.from_angle(TAU * float(k) / maxf(float(n), 1.0)) * 40.0)
 			await cast()
 			await run(3.0)
-			check("rum", "%s: %d bodies hit: health back (%% of the maximum)" % [on, n], minf(float(n), 5.0) * 1.5 if on else 0.0, (p.hp / p.max_hp - 0.5) * 100.0)
+			check("rum", "%s: %d bodies hit: health back (%% of the maximum)" % [on, n], minf(float(n), 5.0) * 0.6 if on else 0.0, (p.hp / p.max_hp - 0.5) * 100.0)
 	fresh(["rum", "twin_keg"], late)
 	p.hp = p.max_hp * 0.5
 	for k in 6:
 		dummy(p.position + Vector2(200.0, 0.0) + Vector2.from_angle(TAU * float(k) / 6.0) * 40.0)
 	await cast()
 	await run(3.0)
-	check("rum", "with two kegs: still five bodies a cast", 7.5, (p.hp / p.max_hp - 0.5) * 100.0)
+	check("rum", "with two kegs: still five bodies a cast", 3.0, (p.hp / p.max_hp - 0.5) * 100.0)
 
 
 func _p_bait_keg(late: bool) -> void:

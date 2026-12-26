@@ -98,8 +98,8 @@ const TR_RECHARGE := 3.0          # 베고 바로 채우기: seconds per kill
 const TR_SMOKE_R := 120.0         # 연막
 const TR_SMOKE_STUN := 1.0
 const TR_SMOKE_CD := 5.0
-const TR_MEND := 0.005            # 표식 회복: share of max HP per pop ...
-const TR_MEND_SEC := 0.02         # ... and at most this much in one second
+const TR_MEND := 0.003            # 표식 회복: share of max HP per pop ...
+const TR_MEND_SEC := 0.01         # ... and at most this much in one second (and out of the life-steal budget of the round)
 const STAR_POSE := 0.16           # the off hand's throw
 
 const CINE_DUR := 1.8
@@ -568,8 +568,8 @@ func _mend(p: Player) -> void:
 	if give <= 0.0001 or p.hp >= p.max_hp:
 		return
 	_mend_n += give
-	p.heal(p.max_hp * give, false)
-	_fx_mend(p)
+	if p.leech(p.max_hp * give) > 0.0:
+		_fx_mend(p)
 
 
 # --- 기습 ------------------------------------------------------------------------------------------------
@@ -1072,8 +1072,8 @@ func traits() -> Array[Dictionary]:
 		},
 		{
 			"id": &"mend", "name": "표식 회복", "group": "방", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "표식이 터질 때마다 체력 0.5% 회복",
-			"detail": "터진 표식이 적을 맞히면 최대 체력의 0.5%를 회복한다. 1초에 2%까지.",
+			"desc": "표식이 터질 때마다 체력 0.3% 회복",
+			"detail": "터진 표식이 적을 맞히면 최대 체력의 0.3%를 회복한다. 1초에 1%까지.",
 		},
 	]
 
