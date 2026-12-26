@@ -1,30 +1,46 @@
 extends UiScreen
-## Pause. One plain panel resting at the bottom of the screen, where the thumb is:
-##     ╭──────────────────────────────╮
-##     │ 일시정지                       │
-##     │ 소리                      (●) │
-##     │ 진동                      (●) │
-##     │ ( 다시 시작 ) ( 타이틀로 )      │
-##     │ (          계속           )   │
-##     ╰──────────────────────────────╯
-## 다시 시작 and 타이틀로 throw the run away, so each asks once before it does.
+## Pause: a page of its own. What the player stopped to look at comes first — the hero's sheet
+## (StatSheet: every number, every effect picked so far; tap an effect to read it) — then the three
+## switches, then the ways out, at the bottom where the thumb is:
+##
+##     일시정지
+##     ╭ 사슬꾼 [프리즘] ────────── 라운드 7 · 하드 ╮
+##     │ 체력 83 / 105   공격력 11.6   공격 속도 ×1.30 │
+##     │ …                                          │
+##     │ 획득 효과 6                                 │
+##     │ [pic] [pic] [pic×2] …                      │
+##     │ 강격 ×2 [희귀]  공격력 +39%                  │
+##     ╰────────────────────────────────────────────╯
+##     소리                                    (●)
+##     진동                                    (●)
+##     절전 (30프레임)                          (○)
+##     ( 다시 시작 ) ( 저장하고 나가기 )
+##     (            계속             )
+##
+## 저장하고 나가기 keeps the run (Director.save_on_leave): the home screen offers 이어하기, which opens
+## the round again from its start. 다시 시작 throws the run away, so it asks once.
 ## Android back / Esc = 계속.
 
 const GAP := 12.0
-const PAD := 28.0                  # panel edge → its content
-const ROW_H := 76.0                # a setting's row
-const BTN := 88.0                  # buttons inside the panel
+const ROW_H := 68.0                # a switch's row
+const BTN := 88.0
+const PAD := 28.0                  # the confirm panel's inner margin
 
-var _mode: StringName = &"menu"        # &"menu" | &"restart" | &"title"
+var _mode: StringName = &"menu"        # &"menu" | &"restart"
 var _mode_t: float = 0.0
-var _head: String = "일시정지"
 var _head_at := Vector2.ZERO
+var _col := Vector2(32.0, 656.0)
+var _sheet: StatSheet.Block = null
+var _sheet_on: bool = false
+var _rules: PackedFloat32Array = PackedFloat32Array()
 var _panel := Rect2()
-var _rule_y: float = 0.0
+var _ask_at := Vector2.ZERO
+var _can_save: bool = false
 var _b_sound: UiKit.Btn
 var _b_haptic: UiKit.Btn
+var _b_saver: UiKit.Btn
 var _b_restart: UiKit.Btn
-var _b_title: UiKit.Btn
+var _b_quit: UiKit.Btn
 var _b_resume: UiKit.Btn
 var _b_no: UiKit.Btn
 var _b_yes: UiKit.Btn
@@ -33,56 +49,75 @@ var _b_yes: UiKit.Btn
 func setup() -> void:
 	_b_sound = add_button(&"sound", "소리", UiKit.Btn.ROW)
 	_b_haptic = add_button(&"haptic", "진동", UiKit.Btn.ROW)
+	_b_saver = add_button(&"saver", "절전 (30프레임)", UiKit.Btn.ROW)
+	_can_save = G.dir != null and G.dir.can_save()
 	_b_restart = add_button(&"restart", "다시 시작")
-	_b_title = add_button(&"title", "타이틀로")
+	_b_quit = add_button(&"quit", "저장하고 나가기" if _can_save else "나가기")
 	_b_resume = add_button(&"resume", "계속", UiKit.Btn.SOLID)
 	_b_no = add_button(&"no", "취소")
 	_b_yes = add_button(&"yes", "다시 시작", UiKit.Btn.SOLID)
+	for b: UiKit.Btn in [_b_sound, _b_haptic, _b_saver]:
+		b.fs = UiKit.T_BODY + 2
+	for b: UiKit.Btn in [_b_restart, _b_quit]:
+		b.fs = UiKit.T_BODY + 2
+	if G.player != null and G.dir != null:
+		_sheet = StatSheet.Block.new()
+		_sheet.named = true
+		_sheet.note = "%s %d" % [UiKit.ROUND_WORD, maxi(G.dir.stage, 1)]
+		if Mode.cur != Mode.NORMAL:
+			_sheet.note += " · " + Mode.name_of(Mode.cur)
+		_sheet.read(G.player, G.dir.picks)
 	_sync()
 
 
 func _sync() -> void:
 	_b_sound.set_toggle(Save.sound)
 	_b_haptic.set_toggle(Save.haptic)
+	_b_saver.set_toggle(Save.saver)
 	var menu := _mode == &"menu"
-	for b: UiKit.Btn in [_b_sound, _b_haptic, _b_restart, _b_title, _b_resume]:
-		b.shown = menu
+	for b: UiKit.Btn in [_b_sound, _b_haptic, _b_saver, _b_restart, _b_quit, _b_resume]:
+		b.shown = menu                # the question takes their place
 	_b_no.shown = not menu
 	_b_yes.shown = not menu
-	if _mode == &"restart":
-		_head = "다시 시작할까요?"
-		_b_yes.set_label("다시 시작")
-	elif _mode == &"title":
-		_head = "타이틀로 나갈까요?"
-		_b_yes.set_label("나가기")
-	else:
-		_head = "일시정지"
 
 
 func layout() -> void:
 	var cv := canvas()
-	var col := UiKit.column(cv.x, maxf(UiKit.MARGIN, ui.inset_side + 12.0))
-	var x := col.x + PAD
-	var w := col.y - PAD * 2.0
+	_col = UiKit.column(cv.x, maxf(UiKit.MARGIN, ui.inset_side + 12.0))
+	var x := _col.x
+	var w := _col.y
 	var half := (w - GAP) * 0.5
 	var bottom := cv.y - ui.inset_bottom - UiKit.MARGIN
-	var y := bottom - PAD - BTN
+	var y := bottom - BTN
 	_b_resume.rect = Rect2(x, y, w, BTN)
-	_b_no.rect = Rect2(x, y, half, BTN)
-	_b_yes.rect = Rect2(x + half + GAP, y, half, BTN)
-	_rule_y = -1.0
-	if _mode == &"menu":
-		y -= BTN + GAP
-		_b_restart.rect = Rect2(x, y, half, BTN)
-		_b_title.rect = Rect2(x + half + GAP, y, half, BTN)
-		y -= ROW_H + 20.0
-		_b_haptic.rect = Rect2(x, y, w, ROW_H)
-		_rule_y = y
+	y -= BTN + GAP
+	_b_restart.rect = Rect2(x, y, half, BTN)
+	_b_quit.rect = Rect2(x + half + GAP, y, half, BTN)
+	y -= 20.0
+	_rules.clear()
+	for b: UiKit.Btn in [_b_saver, _b_haptic, _b_sound]:
 		y -= ROW_H
-		_b_sound.rect = Rect2(x, y, w, ROW_H)
-	y -= 20.0 + UiKit.T_TITLE
-	_head_at = Vector2(x, y)
-	_panel = Rect2(col.x, y - PAD - 4.0, col.y, bottom - (y - PAD - 4.0))
+		b.rect = Rect2(x + 6.0, y, w - 12.0, ROW_H)
+		_rules.append(y)
+	var top := ui.my + 18.0
+	_head_at = Vector2(x, top)
+	var sheet_y := top + UiKit.T_TITLE + 22.0
+	var room := y - 16.0 - sheet_y
+	_sheet_on = false
+	if _sheet != null:
+		for form: int in [StatSheet.FULL, StatSheet.COMPACT]:
+			for rows: int in [2, 1, 0]:
+				if rows == 2 and _sheet.items.size() <= 6:
+					continue
+				if not _sheet_on and StatSheet.Block.height(w, form, rows, true) <= room:
+					_sheet.place(x, sheet_y, w, form, rows)
+					_sheet_on = true
+	# the confirm panel rests where the buttons are
+	var ph := PAD + UiKit.T_NAME + 14.0 + UiKit.T_BODY + 26.0 + BTN + PAD
+	_panel = Rect2(x, bottom - ph, w, ph)
+	_ask_at = _panel.position + Vector2(PAD, PAD)
+	_b_no.rect = Rect2(x + PAD, _panel.end.y - PAD - BTN, (w - PAD * 2.0 - GAP) * 0.5, BTN)
+	_b_yes.rect = Rect2(_b_no.rect.end.x + GAP, _b_no.rect.position.y, _b_no.rect.size.x, BTN)
 
 
 func opened() -> void:
@@ -90,6 +125,12 @@ func opened() -> void:
 	anim_until = 0.4
 	for b in buttons:
 		b.born = 0.0
+
+
+func tapped(pos: Vector2) -> void:
+	if _mode == &"menu" and _sheet_on and _sheet.tap(pos):
+		Sfx.play(&"ui_tap", 0.5)
+		touch_anim(0.15)
 
 
 func pressed_button(id: StringName) -> void:
@@ -104,16 +145,19 @@ func pressed_button(id: StringName) -> void:
 			Save.set_haptic(not Save.haptic)
 			G.haptic(2)
 			_sync()
-		&"restart", &"title":
-			_enter(id)
+		&"saver":
+			Save.set_saver(not Save.saver)
+			_sync()
+		&"restart":
+			_enter(&"restart")
+		&"quit":
+			Sfx.play(&"ui_confirm")
+			ui.save_and_quit()
 		&"no":
 			_enter(&"menu")
 		&"yes":
 			Sfx.play(&"ui_confirm")
-			if _mode == &"restart":
-				ui.restart()
-			else:
-				ui.go_title()
+			ui.restart()
 	touch_anim(0.2)
 
 
@@ -121,7 +165,6 @@ func _enter(mode: StringName) -> void:
 	_mode = mode
 	_mode_t = t
 	_sync()
-	layout()
 	touch_anim(0.3)
 
 
@@ -141,9 +184,20 @@ func back() -> bool:
 
 func _draw() -> void:
 	wash()
-	UiKit.panel(self, _panel)
-	var e := UiKit.out(UiKit.prog(t, _mode_t, 0.1))
-	UiKit.text(self, _head_at.x - 10.0 * (1.0 - e), _head_at.y, _head, UiKit.T_TITLE, UiKit.a(UiKit.INK, e), false)
-	if _rule_y > 0.0:
-		UiKit.rule(self, _b_sound.rect.position.x, _b_sound.rect.end.x, _rule_y, UiKit.FAINT, 2.0)
-	draw_buttons()
+	UiKit.text(self, _head_at.x, _head_at.y, "일시정지", UiKit.T_TITLE, UiKit.INK, false)
+	if _sheet_on:
+		_sheet.draw(self)
+	if _mode == &"menu":
+		for i in _rules.size():
+			if i < _rules.size() - 1:
+				UiKit.rule(self, _col.x + 6.0, _col.x + _col.y - 6.0, _rules[i], UiKit.FAINT, 2.0)
+		draw_buttons()
+	else:
+		# the question, where the buttons were
+		var e := UiKit.out(UiKit.prog(t, _mode_t, 0.12))
+		var r := Rect2(_panel.position + Vector2(0.0, 18.0 * (1.0 - e)), _panel.size)
+		UiKit.panel(self, r)
+		UiKit.text(self, _ask_at.x, _ask_at.y + 18.0 * (1.0 - e), "다시 시작할까요?", UiKit.T_NAME, UiKit.INK, false)
+		UiKit.text(self, _ask_at.x, _ask_at.y + UiKit.T_NAME + 14.0 + 18.0 * (1.0 - e), "지금까지의 진행은 사라집니다", UiKit.T_BODY, UiKit.GREY, false)
+		_b_no.paint(self, t)
+		_b_yes.paint(self, t)

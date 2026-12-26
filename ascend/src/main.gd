@@ -7,6 +7,10 @@ extends Node
 ##   --play                skip the title screen
 ##   --stage=N --job=id    start at stage N (earlier rounds are auto-picked; job = ninja | pirate)
 ##   --seed=N              fixed RNG seed
+##   --mode=N              0 기본 | 1 하드 | 2 챌린지 (default: the mode saved on the home screen)
+##   --resume              pick the saved run up (Save.run) instead of starting a new one
+##   --savetest            let a --bot run read and write the save files (resume tests)
+##   --nosave              never write a save file
 ##   --fast=N --fixed      N world steps per frame at a fixed 1/60 dt (headless soak tests)
 ##   --invincible          the player takes no damage
 ##   --grant=ID,ID         give cards at run start (prism:<id>, stat:<id>:<tier 0-2>, legacy:<job>:<id>)
@@ -28,6 +32,8 @@ func _ready() -> void:
 	var d := world.director
 	d.start_stage = maxi(1, int(G.args.get("stage", "1")))
 	d.start_job = StringName(G.args.get("job", ""))
+	# the mode of the next run: the one chosen on the home screen (tests: --mode=0|1|2)
+	Mode.set_cur(int(G.args.get("mode", str(Save.mode))))
 	G.cheat_invincible = G.args.has("invincible")
 	if not G.args.has("noui") and ResourceLoader.exists("res://src/ui/ui.gd"):
 		var scr: GDScript = load("res://src/ui/ui.gd")
@@ -45,7 +51,9 @@ func _ready() -> void:
 	if G.args.has("shots") or G.args.has("quit-after") or G.args.has("rec"):
 		_add_tool("res://src/test/shots.gd")
 	var skip_title: bool = G.bot or G.args.has("play") or G.args.has("stage") or G.args.has("job")
-	if skip_title or ui == null or not ui.has_method("open_title"):
+	if G.args.has("resume") and world.director.resume_run():
+		world.player.input_locked = false
+	elif skip_title or ui == null or not ui.has_method("open_title"):
 		start_run()
 	else:
 		world.player.input_locked = true
@@ -67,6 +75,8 @@ func start_run() -> void:
 func _notification(what: int) -> void:
 	match what:
 		NOTIFICATION_WM_CLOSE_REQUEST:
+			if world != null and world.director != null:
+				world.director.save_on_leave()
 			Save.write()
 			get_tree().quit()
 		NOTIFICATION_WM_GO_BACK_REQUEST:
@@ -76,5 +86,9 @@ func _notification(what: int) -> void:
 				get_tree().quit()
 		NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED:
 			Pad.reset()
+			# the app may never come back from the background: keep the run and the records
+			if world != null and world.director != null:
+				world.director.save_on_leave()
+			Save.flush()
 			if ui != null and ui.has_method("on_focus_lost") and not G.bot:
 				ui.on_focus_lost()

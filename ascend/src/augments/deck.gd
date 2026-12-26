@@ -9,10 +9,13 @@ extends RefCounted
 ##   "glyph": String        one heavy Hangul syllable (the icon)
 ##   "head": String         small heading chip ("닌자", "해적 유산 · 특성", "희귀", "프리즘")
 ##   "tier": int            0 일반 | 1 희귀 | 2 영웅 (stat cards; 0 otherwise)
+##   "rarity": int          the card's grade (Rarity.COMMON .. PRISM): a stat card's tier, 프리즘 for a prism,
+##                          the job's own grade for a job card, 희귀 / 영웅 for an inherited trait / skill
 ##   "value": String        big value text ("+22%"), "" when the card has none
 ##   "lines": Array[String] body copy, ≤ 2 short lines. lines[0] is the card's SINGLE BEST LINE: a
 ##                          complete phrase that stands alone ("공격력 +22%"). A UI that shows one line shows this.
 ##   "delta": String        "공격력 8.5 → 10.4" (stat cards), "" otherwise
+##   "mods": Array          stat cards: [[stat, value], ...] this card adds (StatSheet previews them)
 ##   "detail": String       longer text for the detail strip
 ##   "group": String        "공" | "방" | "유" | ""
 ##   "count": int           how many times this stat card is already owned
@@ -176,8 +179,19 @@ func _job_hand() -> Array:
 			out.append(c)
 	if out.is_empty():
 		return []
-	while out.size() > Cfg.CARDS_PER_ROUND:
-		out.remove_at(rng.randi() % out.size())
+	# more jobs than slots: the hand is drawn by grade (a rarer job's card is dealt less often)
+	if out.size() > Cfg.CARDS_PER_ROUND:
+		var kept: Array = []
+		while kept.size() < Cfg.CARDS_PER_ROUND and not out.is_empty():
+			var weights: Array = []
+			for c0: Dictionary in out:
+				weights.append(Rarity.JOB_WEIGHT[Rarity.of_card(c0)])
+			var pick := Mx.weighted(rng, weights)
+			if pick < 0:
+				break
+			kept.append(out[pick])
+			out.remove_at(pick)
+		out = kept
 	# No 방랑 filler while fewer than five jobs exist: the job round shows the real jobs and nothing else
 	# (set WILD_FILL to bring the wild cards back).
 	var i := 0
@@ -198,6 +212,7 @@ func _job_card(jid: StringName) -> Dictionary:
 		lines = [job.tagline]
 	return {
 		"id": "job:%s" % jid, "kind": "job", "name": job.name, "glyph": job.glyph, "head": job.tags, "tier": 0, "value": "",
+		"rarity": JobDB.rarity(jid),
 		"title": job.title, "lines": lines, "delta": "", "detail": job.tagline, "group": "", "count": 0, "job_id": jid,
 		"build": "", "fit": false, "float": job.name,
 		"apply": func(pl: Player) -> void:
@@ -244,6 +259,7 @@ func _legacy_cards(p: Player) -> Array:
 			out.append({
 				"id": "legacy:%s:%s" % [jid, entry.id], "kind": "legacy", "name": entry.name, "glyph": job.glyph,
 				"head": "%s 유산 · %s" % [job.name, kind_name.get(entry.get("kind", "trait"), "특성")], "tier": 0, "value": "",
+				"rarity": Rarity.EPIC if String(entry.get("kind", "trait")) == "skill" else Rarity.RARE,
 				"lines": lines, "delta": "", "detail": String(entry.get("detail", entry.get("desc", ""))), "group": "", "count": 0,
 				"job_id": jid, "build": "", "fit": false, "float": "%s 유산" % job.name,
 				"apply": func(pl: Player) -> void:
@@ -481,9 +497,13 @@ func _stat_card(c: Dictionary, tier: int, p: Player) -> Dictionary:
 	var count := int(stat_counts.get(sid, 0))
 	var value := "%s%s%s" % ["-" if (stat == &"def" or stat == &"kill_cdr") else "+", _num(stat, a), "초" if stat == &"kill_cdr" else "%"]
 	var build := String(c.build)
+	var now: Array = []                     # what this card adds: [[stat, value], ...] (the UI previews it)
+	for m: Array in mods:
+		now.append([m[0], float(m[1 + tier])])
 	return {
+		"mods": now,
 		"id": "stat:%s:%d" % [sid, tier], "kind": "stat", "stat_id": sid, "name": c.name, "glyph": c.glyph, "head": TIER_NAME[tier],
-		"tier": tier, "value": value, "lines": lines, "delta": delta, "detail": " · ".join(PackedStringArray(lines)), "group": c.group,
+		"tier": tier, "rarity": tier, "value": value, "lines": lines, "delta": delta, "detail": " · ".join(PackedStringArray(lines)), "group": c.group,
 		"count": count, "build": build, "fit": build != "" and Growth.fit(p, build) >= Growth.FIT_MARK,
 		"float": "%s %s" % [c.name, ROMAN[mini(count + 1, 10)]],
 		"apply": func(pl: Player) -> void:
@@ -549,7 +569,7 @@ func _prism_card(d4: Dictionary, p: Player) -> Dictionary:
 	var build := String(d4.get("build", ""))
 	return {
 		"id": "prism:%s" % pid, "kind": "prism", "prism_id": pid, "name": d4.name, "glyph": d4.get("glyph", String(d4.name).substr(0, 1)),
-		"head": "프리즘 · %s" % d4.get("chip", ""), "tier": 0, "value": "", "lines": lines, "delta": "",
+		"head": "프리즘 · %s" % d4.get("chip", ""), "tier": 0, "rarity": Rarity.PRISM, "value": "", "lines": lines, "delta": "",
 		"detail": String(d4.get("detail", d4.get("text", ""))).replace("\n", " "), "group": d4.get("group", "공"), "count": 0,
 		"build": build, "fit": build != "" and Growth.fit(p, build) >= Growth.FIT_MARK, "float": d4.name,
 		"apply": func(pl: Player) -> void:

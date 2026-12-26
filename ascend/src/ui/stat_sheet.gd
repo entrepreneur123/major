@@ -1,0 +1,435 @@
+class_name StatSheet
+## The hero on paper: EVERY number of his, and everything he has picked so far. One component, shown
+## wherever the player decides something or stops to look: above the cards of an augment round (with
+## the chosen card's effect previewed in the numbers), and on the pause page.
+##
+##     사슬꾼 [프리즘]                                   라운드 7 · 하드
+##     체력     83 / 105    공격력        11.6    공격 속도    ×1.30
+##     공격 범위   ×1.00    치명타 확률    23%     치명타 피해  ×1.75
+##     …                                                  (17 numbers, three to a row)
+##     획득 효과 6
+##     [pic] [pic] [pic×2] [pic] …        a tile per effect, in its grade's colour; ×N = taken N times
+##     강격 ×2 · 희귀   공격력 +39%        (the tapped tile, in words)
+##
+## A number the chosen card would change is written as it WILL be, on a tint of the card's grade.
+## Nothing here is measured or allocated while drawing: read() / preview() / place() prepare it.
+##
+##   var b := StatSheet.Block.new()
+##   b.read(G.player, G.dir.picks)              the hero as he is
+##   b.preview(G.player, card)                  … and as he would be with `card` ({} = no preview)
+##   var h := b.place(x, y, w, form, rows)      lay it out at (x, y), `w` wide → its height
+##   b.draw(self)                               in _draw()
+##   b.tap(pos) -> bool                         a touch: true = it selected an effect (redraw)
+##   StatSheet.Block.height(w, form, rows, n)   how tall that form would be (to choose one that fits)
+
+const KEYS: Array[StringName] = [
+	&"hp", &"atk", &"aspd", &"area", &"crit", &"crit_dmg", &"move", &"def", &"cd",
+	&"skill_dmg", &"proc_dmg", &"big_dmg", &"haste", &"kill_heal", &"kill_cdr", &"lifesteal", &"regen",
+]
+## The six a short screen shows (a number the chosen card changes takes a place among them).
+const CORE: Array[StringName] = [&"hp", &"atk", &"aspd", &"crit", &"crit_dmg", &"area"]
+const LABEL := {
+	&"hp": "체력", &"atk": "공격력", &"aspd": "공격 속도", &"area": "공격 범위", &"crit": "치명타 확률",
+	&"crit_dmg": "치명타 피해", &"move": "이동 속도", &"def": "피해 감소", &"cd": "스킬 쿨타임",
+	&"skill_dmg": "스킬 피해", &"proc_dmg": "특성 피해", &"big_dmg": "강적 피해", &"haste": "스킬 가속",
+	&"kill_heal": "처치 회복", &"kill_cdr": "처치 충전", &"lifesteal": "흡혈", &"regen": "재생",
+}
+const COLS := 3
+const ROW := 34.0              # a row of numbers
+const PAD := 18.0              # panel edge → content
+const HEAD := 40.0             # the header line (name, chip, round)
+const TILE := 60.0             # an effect's tile
+const TILE_GAP := 10.0
+const NAME_H := 26.0           # NAMED form: the effect's name under its tile
+const CELL_W := 98.0           # NAMED form: a tile's cell (room for a five-letter name)
+const DETAIL_H := 64.0         # NAMED form: the tapped effect in words (two lines)
+const LIST_HEAD := 34.0        # "획득 효과 N"
+
+## Forms: how much of the sheet a place can afford.
+enum { FULL, COMPACT }
+
+
+## One thing the hero owns: a job, an awakening, an inherited trait, a prism, or a stat card (taken
+## once or several times).
+class Item:
+	var key: String = ""
+	var art: StringName = &""          # CardArt picture; &"" = a skill picture (`icon`)
+	var icon: StringName = &""         # SkillIcons id (a job, an awakening)
+	var name: String = ""
+	var count: int = 1
+	var rarity: int = 0
+	var accent: Color = Pal.DARK
+	var line: String = ""              # what it does, in one line
+	var name_w: float = 0.0
+
+
+static func _pct(v: float) -> String:
+	return "%d%%" % int(round(v * 100.0))
+
+
+static func _bonus(v: float) -> String:
+	return "+%d%%" % int(round((v - 1.0) * 100.0))
+
+
+## The hero's numbers as the sheet writes them. `stats` / `job` / `hp` default to the hero's own; the
+## preview passes what they would be.
+static func snapshot(p: Player, stats: Stats = null, job: Job = null, hp: float = -1.0) -> Dictionary:
+	if stats == null:
+		stats = p.stats
+	if job == null:
+		job = p.job
+	var mx := stats.get_stat(&"max_hp")
+	if hp < 0.0:
+		hp = p.hp
+	var d := {}
+	d[&"hp"] = "%d / %d" % [int(ceil(clampf(hp, 0.0, mx))), int(round(mx))]
+	d[&"atk"] = "%.1f" % stats.get_stat(&"atk")
+	d[&"aspd"] = "×%.2f" % stats.get_stat(&"aspd")
+	d[&"area"] = "×%.2f" % stats.get_stat(&"area")
+	d[&"crit"] = _pct(stats.get_stat(&"crit"))
+	d[&"crit_dmg"] = "×%.2f" % stats.get_stat(&"crit_dmg")
+	d[&"move"] = str(int(round(stats.get_stat(&"move"))))
+	d[&"def"] = _pct(stats.get_stat(&"def"))
+	var base_cd := job.skill_cd if job != null else 0.0
+	if base_cd > 0.0:
+		d[&"cd"] = "%.1f초" % (base_cd * stats.get_stat(&"cd_mul") / (1.0 + stats.get_stat(&"haste")))
+	else:
+		d[&"cd"] = "–"
+	d[&"skill_dmg"] = _bonus(stats.get_stat(&"skill_dmg"))
+	d[&"proc_dmg"] = _bonus(stats.get_stat(&"proc_dmg"))
+	d[&"big_dmg"] = _bonus(stats.get_stat(&"big_dmg"))
+	d[&"haste"] = _pct(stats.get_stat(&"haste"))
+	d[&"kill_heal"] = "%.1f%%" % (stats.get_stat(&"kill_heal") * 100.0)
+	d[&"kill_cdr"] = "%.1f초" % stats.get_stat(&"kill_cdr")
+	d[&"lifesteal"] = _pct(stats.get_stat(&"lifesteal"))
+	d[&"regen"] = "%.1f%%" % (stats.get_stat(&"regen") * 100.0)
+	return d
+
+
+## The numbers as they would be with `card` taken ({} when the card changes no number that can be
+## known beforehand: a prism, an inherited trait). Nothing is changed for good: a stat card's
+## modifiers are added under a scratch id and taken off again.
+static func snapshot_with(p: Player, card: Dictionary) -> Dictionary:
+	var kind := String(card.get("kind", ""))
+	if kind == "stat":
+		var mods: Array = card.get("mods", [])
+		if mods.is_empty():
+			return {}
+		var before := p.stats.get_stat(&"max_hp")
+		for m: Array in mods:
+			p.stats.add(&"__preview", m[0], float(m[1]), "card")
+		var hp := p.hp + maxf(0.0, p.stats.get_stat(&"max_hp") - before)
+		var out := snapshot(p, p.stats, p.job, hp)
+		p.stats.remove(&"__preview")
+		return out
+	if kind == "job":
+		var jid: StringName = card.get("job_id", &"")
+		if jid == &"" or not JobDB.exists(jid):
+			return {}
+		var job := JobDB.create(jid)
+		if job == null:
+			return {}
+		var s2 := Stats.new()
+		var base: Dictionary = Stats.DEFAULT_BASE.duplicate()
+		for k: Variant in job.base_stats:
+			base[StringName(k)] = float(job.base_stats[k])
+		s2.base = base
+		s2.mods = p.stats.mods.duplicate()
+		return snapshot(p, s2, job, s2.get_stat(&"max_hp"))
+	return {}
+
+
+## What all the copies of one stat card are worth together, in words ("공격력 +59%").
+static func _gain_text(p: Player, stat: StringName) -> String:
+	var g := p.stats.card_gain(stat)
+	var label := String(Stats.LABEL.get(stat, ""))
+	match stat:
+		&"def":
+			return "받는 피해 -%d%%" % int(round(g * 100.0))
+		&"kill_heal":
+			return "처치할 때마다 체력 %.1f%% 회복" % (g * 100.0)
+		&"kill_cdr":
+			return "처치할 때마다 스킬 쿨타임 -%.1f초" % g
+	return "%s +%d%%" % [label, int(round(g * 100.0))]
+
+
+## Everything picked so far, in the order it was taken; copies of one stat card are one item.
+static func owned(picks: Array, p: Player) -> Array[Item]:
+	var out: Array[Item] = []
+	var by_key: Dictionary = {}
+	var job_accent := CardArt.accent_of(p.job.id) if p != null and p.job != null else Pal.DARK
+	for raw: Variant in picks:
+		if not (raw is Dictionary):
+			continue
+		var rec: Dictionary = raw
+		var kind := String(rec.get("kind", ""))
+		var it := Item.new()
+		it.name = String(rec.get("name", ""))
+		var lines: Array = rec.get("lines", [])
+		it.line = String(lines[0]) if not lines.is_empty() else String(rec.get("detail", ""))
+		match kind:
+			"job":
+				if p == null or p.job == null:
+					continue
+				it.key = "job"
+				it.icon = p.job.skill_icon
+				it.name = p.job.name
+				it.rarity = JobDB.rarity(p.job.id)
+				it.accent = job_accent
+				it.line = p.job.tagline
+			"awaken":
+				if p == null or p.job == null:
+					continue
+				it.key = "awaken"
+				it.icon = SkillIcons.awake_of(p.job.skill_icon)
+				it.rarity = JobDB.rarity(p.job.id)
+				it.accent = job_accent
+				it.line = p.job.awaken_tagline
+			"legacy":
+				it.key = String(rec.get("id", it.name))
+				it.art = CardArt.id_of(rec)
+				it.rarity = Rarity.of_card(rec)
+				var src: StringName = rec.get("job_id", &"")
+				it.accent = CardArt.accent_of(src) if src != &"" else job_accent
+			"prism":
+				it.key = String(rec.get("id", it.name))
+				it.art = CardArt.id_of(rec)
+				it.rarity = Rarity.PRISM
+				it.accent = Rarity.col(Rarity.PRISM)
+			"stat":
+				var sid := String(rec.get("stat_id", ""))
+				it.key = "stat:" + sid
+				if by_key.has(it.key):
+					var had: Item = by_key[it.key]
+					had.count += 1
+					had.rarity = maxi(had.rarity, Rarity.of_card(rec))
+					had.accent = Rarity.col(had.rarity) if had.rarity > Rarity.COMMON else Pal.MID
+					continue
+				it.art = CardArt.id_of(rec)
+				it.rarity = Rarity.of_card(rec)
+				it.accent = Rarity.col(it.rarity) if it.rarity > Rarity.COMMON else Pal.MID
+				var def := _stat_def(sid)
+				if not def.is_empty() and p != null:
+					var parts := PackedStringArray()
+					for m: Array in def.mods:
+						parts.append(_gain_text(p, m[0]))
+					it.line = " · ".join(parts)
+			_:
+				continue
+		if by_key.has(it.key):
+			continue
+		by_key[it.key] = it
+		out.append(it)
+	for it2 in out:
+		it2.name_w = UiKit.tw(it2.name, 20, false)
+	return out
+
+
+static func _stat_def(sid: String) -> Dictionary:
+	for c: Dictionary in Deck.STAT_CARDS:
+		if String(c.id) == sid:
+			return c
+	return {}
+
+
+## One effect's tile: its picture on a tint of its grade, framed in the grade's colour; ×N when it
+## was taken more than once. `sel` = it is the tapped one.
+static func draw_tile(ci: CanvasItem, r: Rect2, it: Item, sel: bool = false) -> void:
+	var bg := UiKit.SOFT if it.rarity == Rarity.COMMON else Rarity.tint(it.rarity, 0.2 if sel else 0.12)
+	Ink.rrect(ci, r, UiKit.RADIUS_S, bg)
+	if it.rarity > Rarity.COMMON or sel:
+		Rarity.frame(ci, r, it.rarity, UiKit.LINE_BOLD if sel else UiKit.LINE, UiKit.RADIUS_S)
+	if it.art != &"":
+		CardArt.paint(ci, it.art, r.get_center(), r.size.x * 0.8, it.accent)
+	elif it.icon != &"":
+		SkillIcons.draw(ci, it.icon, r.grow(-5.0), Pal.DARK, it.accent)
+	if it.count > 1:
+		var s := "×%d" % it.count
+		var w := UiKit.tw(s, 18, false) + 12.0
+		var b := Rect2(r.end.x - w + 4.0, r.end.y - 20.0, w, 24.0)
+		Ink.rrect(ci, b, 12.0, Pal.DARK)
+		UiKit.text(ci, b.get_center().x, b.position.y + 3.0, s, 18, Pal.LIGHT, false, UiKit.C)
+
+
+class Block:
+	var cur: Dictionary = {}
+	var nxt: Dictionary = {}
+	var hi: Color = Pal.DARK             # the colour a previewed number is written in
+	var items: Array[Item] = []
+	var sel: int = -1                    # the tapped effect
+	var title: String = ""
+	var title_rarity: int = -1
+	var note: String = ""                # right end of the header ("라운드 7 · 하드")
+	var named: bool = false              # effects carry their names and the tapped one is put in words
+	var rect := Rect2()
+
+	var _form: int = FULL
+	var _keys: Array[StringName] = []
+	var _grid := Rect2()
+	var _cw: float = 200.0
+	var _val_w: Dictionary = {}          # key -> width of the number shown
+	var _tiles: Array[Rect2] = []
+	var _more: int = 0
+	var _more_at := Rect2()
+	var _list_y: float = 0.0
+	var _detail_y: float = -1.0
+	var _note_w: float = 0.0
+	var _title_w: float = 0.0
+	var _rows_owned: int = 1
+	var _detail: PackedStringArray = PackedStringArray()
+
+	## The hero as he is now.
+	func read(p: Player, picks: Array) -> void:
+		cur = StatSheet.snapshot(p)
+		nxt = {}
+		items = StatSheet.owned(picks, p)
+		sel = clampi(sel, -1, items.size() - 1)
+		if p.job != null:
+			title = p.job.name
+			if p.awakened and p.job.awaken_name != "":
+				title = "%s · %s" % [p.job.name, p.job.awaken_name]
+			title_rarity = JobDB.rarity(p.job.id) if p.job.id != &"novice" else -1
+		_measure()
+
+	## … and as he would be with `card` ({} clears the preview).
+	func preview(p: Player, card: Dictionary, col: Color = Pal.DARK) -> void:
+		nxt = StatSheet.snapshot_with(p, card) if not card.is_empty() else {}
+		hi = col
+		if _form == COMPACT:
+			_pick_keys()
+		_measure()
+
+	func changed(k: StringName) -> bool:
+		return nxt.has(k) and nxt[k] != cur.get(k, "")
+
+	func _pick_keys() -> void:
+		_keys.clear()
+		if _form == FULL:
+			_keys.assign(KEYS)
+			return
+		for k in KEYS:
+			if changed(k) and _keys.size() < CORE.size():
+				_keys.append(k)
+		for k in CORE:
+			if _keys.size() < CORE.size() and not (k in _keys):
+				_keys.append(k)
+
+	func _measure() -> void:
+		_val_w.clear()
+		for k in KEYS:
+			var s: String = nxt[k] if changed(k) else cur.get(k, "")
+			_val_w[k] = UiKit.tw(s, UiKit.T_CAP, false)
+		_note_w = UiKit.tw(note, UiKit.T_CAP, false)
+		_title_w = UiKit.tw(title, UiKit.T_BODY, false)
+		_set_detail()
+
+	func _set_detail() -> void:
+		_detail = PackedStringArray()
+		if named and sel >= 0 and sel < items.size() and rect.size.x > 0.0:
+			_detail = UiKit.lines_of(items[sel].line, UiKit.T_CAP, rect.size.x - PAD * 2.0, false, 1)
+
+	## How tall the block is in a form, `w` wide, with `rows` rows of effects (0 = no list).
+	static func height(w: float, form: int, rows: int, is_named: bool) -> float:
+		var grid_rows := int(ceil(float(KEYS.size()) / float(COLS))) if form == FULL else int(ceil(float(CORE.size()) / float(COLS)))
+		var h := PAD + HEAD + ROW * grid_rows + PAD
+		if rows > 0:
+			h += LIST_HEAD + rows * (TILE + (NAME_H if is_named else 0.0)) + (rows - 1) * TILE_GAP
+			if is_named:
+				h += DETAIL_H
+		return h + (0.0 if w > 0.0 else 0.0)
+
+	## Lay the block out at (x, y). Returns its height.
+	func place(x: float, y: float, w: float, form: int = FULL, rows: int = 1) -> float:
+		_form = form
+		_rows_owned = rows
+		_pick_keys()
+		var grid_rows := int(ceil(float(_keys.size()) / float(COLS)))
+		_cw = floorf((w - PAD * 2.0) / float(COLS))
+		_grid = Rect2(x + PAD, y + PAD + HEAD, _cw * COLS, ROW * grid_rows)
+		var bottom := _grid.end.y + PAD
+		_tiles.clear()
+		_more = 0
+		_detail_y = -1.0
+		if rows > 0:
+			_list_y = _grid.end.y + 6.0
+			var ty := _list_y + LIST_HEAD
+			var step_x := CELL_W if named else TILE + TILE_GAP
+			var per := maxi(1, int(floorf((w - PAD * 2.0 + (0.0 if named else TILE_GAP)) / step_x)))
+			var step_y := TILE + (NAME_H if named else 0.0) + TILE_GAP
+			var room := per * rows
+			var show := items.size()
+			if show > room:
+				show = room - 1
+				_more = items.size() - show
+			for i in show:
+				var cx := x + PAD + step_x * float(i % per) + ((CELL_W - TILE) * 0.5 if named else 0.0)
+				_tiles.append(Rect2(cx, ty + step_y * float(i / per), TILE, TILE))
+			if _more > 0:
+				var j := show
+				var mx := x + PAD + step_x * float(j % per) + ((CELL_W - TILE) * 0.5 if named else 0.0)
+				_more_at = Rect2(mx, ty + step_y * float(j / per), TILE, TILE)
+			bottom = ty + rows * step_y - TILE_GAP + PAD
+			if named:
+				_detail_y = ty + rows * step_y - TILE_GAP + 10.0
+				bottom += DETAIL_H - 6.0
+		rect = Rect2(x, y, w, bottom - y)
+		_measure()
+		return rect.size.y
+
+	func draw(ci: CanvasItem) -> void:
+		Ink.rrect(ci, rect, UiKit.RADIUS, UiKit.SOFT)
+		# header: who he is, his grade, where the run stands
+		var hx := rect.position.x + PAD
+		var hy := rect.position.y + PAD
+		UiKit.text(ci, hx, hy, title, UiKit.T_BODY, UiKit.INK, false)
+		if title_rarity >= 0:
+			Rarity.chip(ci, hx + _title_w + 12.0, hy - 2.0, title_rarity, 18)
+		if note != "":
+			UiKit.text(ci, rect.end.x - PAD, hy + 2.0, note, UiKit.T_CAP, UiKit.GREY, false, UiKit.R, _note_w)
+		# the numbers
+		for i in _keys.size():
+			var k := _keys[i]
+			var cx := _grid.position.x + _cw * float(i % COLS)
+			var cy := _grid.position.y + ROW * float(i / COLS)
+			var right := cx + _cw - (0.0 if (i % COLS) == COLS - 1 else 18.0)
+			var vw: float = _val_w.get(k, 0.0)
+			UiKit.text(ci, cx, cy + 6.0, LABEL[k], UiKit.T_CAP, UiKit.GREY, false)
+			if changed(k):
+				Ink.rrect(ci, Rect2(right - vw - 9.0, cy + 2.0, vw + 18.0, ROW - 4.0), (ROW - 4.0) * 0.5, Pal.tint(hi, 0.16))
+				UiKit.text(ci, right, cy + 6.0, nxt[k], UiKit.T_CAP, hi.lerp(Pal.DARK, 0.3), false, UiKit.R, vw)
+			else:
+				UiKit.text(ci, right, cy + 6.0, cur.get(k, ""), UiKit.T_CAP, UiKit.INK, false, UiKit.R, vw)
+		if _rows_owned <= 0:
+			return
+		# what he has picked
+		UiKit.text(ci, hx, _list_y + 6.0, "획득 효과 %d" % items.size() if not items.is_empty() else "획득 효과 없음", UiKit.T_CAP, UiKit.GREY, false)
+		for i in _tiles.size():
+			var it := items[i]
+			var r := _tiles[i]
+			StatSheet.draw_tile(ci, r, it, named and i == sel)
+			if named:
+				UiKit.text(ci, r.get_center().x, r.end.y + 5.0, it.name, 20, UiKit.INK if i == sel else UiKit.TEXT2, false, UiKit.C, it.name_w)
+		if _more > 0:
+			Ink.rrect(ci, _more_at, UiKit.RADIUS_S, UiKit.FAINT)
+			UiKit.text(ci, _more_at.get_center().x, _more_at.get_center().y - 11.0, "+%d" % _more, UiKit.T_CAP, UiKit.TEXT2, false, UiKit.C)
+		if _detail_y >= 0.0:
+			if sel >= 0 and sel < items.size():
+				var s := items[sel]
+				var head := s.name if s.count <= 1 else "%s ×%d" % [s.name, s.count]
+				UiKit.text(ci, hx, _detail_y, head, UiKit.T_CAP, Rarity.ink(s.rarity), false)
+				Rarity.chip(ci, hx + UiKit.tw(head, UiKit.T_CAP, false) + 10.0, _detail_y - 3.0, s.rarity, 16)
+				if not _detail.is_empty():
+					UiKit.text(ci, hx, _detail_y + 30.0, _detail[0], UiKit.T_CAP, UiKit.TEXT2, false)
+			elif not items.is_empty():
+				UiKit.text(ci, hx, _detail_y + 14.0, "효과를 누르면 설명이 나옵니다", UiKit.T_CAP, UiKit.GREY, false)
+
+	## A touch-down. True when it selected (or unselected) an effect.
+	func tap(pos: Vector2) -> bool:
+		if not named:
+			return false
+		for i in _tiles.size():
+			if _tiles[i].grow(TILE_GAP * 0.5 + 8.0).has_point(pos):
+				sel = -1 if sel == i else i
+				_set_detail()
+				return true
+		return false

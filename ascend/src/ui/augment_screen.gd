@@ -2,13 +2,17 @@ extends UiScreen
 ## Augment round — the heart of the game: the fight pauses, the field washes out to white and the
 ## hand is laid out as a quiet list anchored to the bottom of the screen (where the thumb is):
 ##
+##     ╭ 사슬꾼 [프리즘] ───────── 라운드 7 ╮      THE HERO ON PAPER (StatSheet): every number of his
+##     │ 체력 83/105  공격력 11.6  …        │      and what he has picked so far. A number the chosen
+##     │ [pic][pic][pic×2] …               │      card would change is shown as it WILL be.
+##     ╰────────────────────────────────────╯
 ##     직업 선택
 ##     ╭──────────────────────────────────────╮
-##     │ ╭──────╮                      meta ◆ │   a card = one rounded panel with a thin outline:
-##     │ │ pic  │  이름                        │   a small PICTURE on a flat tile, the name large,
-##     │ ╰──────╯  효과 한 줄                   │   one short line of what it does (two at most),
-##     ╰──────────────────────────────────────╯   one small mark for the rarity (gold = the rarest)
-##     … five cards; the job round shows only the real jobs, as larger cards …
+##     │ ╭──────╮                 meta [희귀] │   a card = one rounded panel, OUTLINED IN ITS GRADE'S
+##     │ │ pic  │  이름                        │   COLOUR (Rarity: 일반 ink, 희귀 blue, 영웅 violet,
+##     │ ╰──────╯  효과 한 줄                   │   프리즘 three bands): a small PICTURE on a tile tinted
+##     ╰──────────────────────────────────────╯   the same, the name large, one or two short lines,
+##     … five cards; the job round shows only the real jobs, as larger cards …    the grade as a chip
 ##     ( 새로고침 1 ) (          선택          )
 ##
 ## The picture (CardArt): a job card shows the hero in that job's hat and weapon — the game's own
@@ -31,6 +35,9 @@ const CARD_GAP := 14.0
 const CARD_H_JOB := 320.0          # tallest a job card gets (a hand of three jobs)
 const CARD_H := 196.0              # tallest any other card gets
 const CARD_H_MIN := 124.0
+const CARD_H_TIGHT := 112.0        # a short screen with the hero's sheet above the hand
+const SHEET_GAP := 14.0            # the hero's sheet → the round's title
+const CHIP_FS := 20                # the grade chip on a card
 const PAD := 14.0                  # card edge → picture tile
 const TEXT_GAP := 26.0             # tile → words
 const TEXT_R := 24.0               # words → card edge
@@ -75,6 +82,8 @@ class Card:
 	var born: float = 0.0
 	var sel_t: float = -9.0               # screen time of its selection (pop)
 	var tier: int = 0
+	var rarity: int = 0                   # Rarity grade: the card's outline, tile and chip
+	var chip_w: float = 0.0
 	var meta: String = ""
 	var meta_w: float = 0.0
 	var cap: String = ""                  # a job's tags, under its pitch
@@ -136,6 +145,8 @@ var _hand_t0: float = 0.0            # screen time at which the current hand sta
 var _done: bool = false
 var _hero_accent: Color = UiKit.INK
 var _any_fig: bool = false
+var _sheet: StatSheet.Block = null       # the hero's numbers and picks, above the hand
+var _sheet_on: bool = false
 
 
 func setup(info: Dictionary, on_pick: Callable) -> void:
@@ -154,6 +165,12 @@ func setup(info: Dictionary, on_pick: Callable) -> void:
 	_btn_rr.enabled = can and _left > 0
 	if G.player != null and G.player.job != null:
 		_hero_accent = CardArt.accent_of(G.player.job.id)
+	if G.player != null and G.dir != null:
+		_sheet = StatSheet.Block.new()
+		_sheet.note = "%s %d" % [UiKit.ROUND_WORD, int(info.get("stage", 1))]
+		if Mode.cur != Mode.NORMAL:
+			_sheet.note += " · " + Mode.name_of(Mode.cur)
+		_sheet.read(G.player, G.dir.picks)
 	_take_hand(info.get("cards", []))
 
 
@@ -184,7 +201,10 @@ func _take_hand(hand: Array) -> void:
 			continue
 		c.title = String(d.get("name", ""))
 		c.tier = int(d.get("tier", 0)) if c.kind == "stat" else 0
-		c.accent = _hero_accent
+		c.rarity = Rarity.of_card(d)
+		c.chip_w = Rarity.chip_w(c.rarity, CHIP_FS)
+		# the picture's one colour: the card's grade (a job's or an inherited trait's: that job's own)
+		c.accent = Rarity.col(c.rarity) if c.rarity > Rarity.COMMON else Pal.MID
 		c.art = CardArt.id_of(d)
 		var head := String(d.get("head", ""))
 		match c.kind:
@@ -194,7 +214,7 @@ func _take_hand(hand: Array) -> void:
 				else:
 					c.meta = head
 			"stat":
-				c.meta = head if c.tier > 0 else ""
+				c.meta = ""               # its grade is the chip
 			"prism":
 				c.meta = head.get_slice(" · ", 1) if head.contains(" · ") else ""
 			_:
@@ -264,13 +284,34 @@ func layout() -> void:
 	var n := maxi(1, _cards.size())
 	var cards_bottom := btn_y - 24.0
 	var head_h := float(UiKit.T_TITLE) + 26.0
-	var avail := cards_bottom - (ui.my + 16.0 + head_h)
+	var top_y := ui.my + 16.0
+	var avail := cards_bottom - (top_y + head_h)
 	var jobs := n <= 3
 	for c in _cards:
 		jobs = jobs and c.kind == "job"
-	var h := clampf(floorf((avail - CARD_GAP * (n - 1)) / n), CARD_H_MIN, CARD_H_JOB if jobs else CARD_H)
+	var h_max := CARD_H_JOB if jobs else CARD_H
+	# The hero's sheet takes what the hand can spare: the whole sheet when the cards keep a comfortable
+	# height, else its short form (six numbers), else — a very short screen — the hand alone.
+	_sheet_on = false
+	var sheet_h := 0.0
+	if _sheet != null:
+		var want_h := 150.0 if not jobs else 220.0
+		for form: int in [StatSheet.FULL, StatSheet.COMPACT]:
+			for rows: int in [1, 0]:
+				var need := StatSheet.Block.height(w, form, rows, false) + SHEET_GAP
+				var floor_h := want_h if form == StatSheet.FULL else CARD_H_TIGHT
+				if not _sheet_on and (avail - need - CARD_GAP * (n - 1)) / n >= floor_h:
+					sheet_h = _sheet.place(x0, top_y, w, form, rows) + SHEET_GAP
+					_sheet_on = true
+	avail -= sheet_h
+	var h := clampf(floorf((avail - CARD_GAP * (n - 1)) / n), CARD_H_TIGHT if _sheet_on else CARD_H_MIN, h_max)
 	var top := cards_bottom - (h * n + CARD_GAP * (n - 1))
 	_title_at = Vector2(x0, top - head_h)
+	if _sheet_on:
+		# the sheet sits right above the title when the hand does not need the whole height
+		var free := _title_at.y - (top_y + sheet_h)
+		if free > 0.0:
+			_sheet.place(x0, top_y + free, w, _sheet._form, _sheet._rows_owned)
 	var gap_t := minf(UiKit.STAGGER, 0.12 / maxf(1.0, n - 1.0))
 	var pad := PAD if h < 240.0 else 18.0
 	for i in _cards.size():
@@ -280,7 +321,7 @@ func layout() -> void:
 		c.side = h - pad * 2.0
 		var tw_max := w - pad - c.side - TEXT_GAP - TEXT_R
 		c.meta_w = UiKit.tw(c.meta, UiKit.T_CAP, false)
-		c.title_fs = UiKit.fit(c.title, NAME_JOB if jobs else UiKit.T_NAME, tw_max, false, UiKit.T_BODY)
+		c.title_fs = UiKit.fit(c.title, NAME_JOB if jobs else UiKit.T_NAME, tw_max - c.chip_w - 14.0, false, UiKit.T_BODY)
 		var line := _copy_of(c.data)
 		c.body_fs = UiKit.T_BODY
 		c.body = UiKit.lines_of(line, UiKit.T_BODY, tw_max, false, 3)
@@ -361,6 +402,8 @@ func _select(i: int) -> void:
 	c.sel_t = t
 	c.clip_i = 0
 	c.clip_t = -0.12                      # a beat before the first swing
+	if _sheet != null and G.player != null:
+		_sheet.preview(G.player, c.data, Rarity.col(c.rarity) if c.rarity > Rarity.COMMON else Pal.CHAIN)
 	_btn_ok.enabled = true
 	Sfx.play(&"ui_select", 0.8)
 	G.haptic(1)
@@ -409,6 +452,8 @@ func _swap_hand() -> void:
 	_btn_rr.set_label("새로고침 %d" % _left)
 	_btn_rr.enabled = false               # one per run: spent
 	_btn_ok.enabled = false
+	if _sheet != null and G.player != null:
+		_sheet.preview(G.player, {})
 	_take_hand(fresh)
 	_hand_t0 = t
 	layout()
@@ -539,6 +584,8 @@ func _draw() -> void:
 		var te := UiKit.out(UiKit.prog(t, 0.0, 0.12))
 		UiKit.text(self, _title_at.x - 14.0 * (1.0 - te), _title_at.y, _title, UiKit.T_TITLE, UiKit.a(UiKit.INK, te), false)
 		draw_buttons()
+		if _sheet_on and t >= 0.06:
+			_sheet.draw(self)
 	for i in _cards.size():
 		var c := _cards[i]
 		if c.on:
@@ -564,8 +611,13 @@ func _draw_pick(c: Card) -> void:
 	if half.x < half.y * 1.6:
 		# narrow enough to be a dart: a wedge of a tail back to where it was a frame and a half ago
 		var e0 := maxf(0.0, _shot(maxf(0.0, u - 0.026 / PICK_DIVE)))
-		Ink.taper(self, _dive_at(home, e0), at, minf(half.x, half.y) * 0.5, minf(half.x, half.y) * 2.0, UiKit.INK)
-	Ink.rrect(self, Rect2(at - half, half * 2.0), minf(UiKit.RADIUS, minf(half.x, half.y)), UiKit.INK)
+		Ink.taper(self, _dive_at(home, e0), at, minf(half.x, half.y) * 0.5, minf(half.x, half.y) * 2.0, _dart_col(c))
+	Ink.rrect(self, Rect2(at - half, half * 2.0), minf(UiKit.RADIUS, minf(half.x, half.y)), _dart_col(c))
+
+
+## The chosen card flies into the hero in its grade's colour (일반: ink).
+static func _dart_col(c: Card) -> Color:
+	return UiKit.INK if c.rarity == Rarity.COMMON else Rarity.col(c.rarity)
 
 
 ## Progress of the shot for 0 … 1 of PICK_DIVE: below zero while the card pulls back (to about
@@ -599,11 +651,15 @@ func _draw_card(c: Card, selected: bool) -> void:
 	var pad := (c.rect.size.y - c.side) * 0.5
 	var tile := Rect2(-half.x + pad, -half.y + pad, c.side, c.side)
 	draw_set_transform(c.mid, c.rot, Vector2(c.sc, c.sc))
-	# the panel: one thin outline; thick when it is the chosen one, pale when another is
-	var line := UiKit.INK.lerp(UiKit.FAINT, c.dim * 0.8)
-	UiKit.panel(self, r, UiKit.PAPER, line, UiKit.LINE_BOLD if selected else UiKit.LINE)
-	# the picture on its flat tile
-	UiKit.panel(self, tile, Pal.tint(c.accent, 0.13) if selected else UiKit.SOFT, Color(0, 0, 0, 0), 0.0, UiKit.RADIUS_S)
+	# the panel: outlined in its grade's colour; thick when it is the chosen one, pale when another is
+	Ink.rrect(self, r, UiKit.RADIUS, UiKit.PAPER)
+	if c.rarity == Rarity.COMMON:
+		UiKit.panel(self, r, Color(0, 0, 0, 0), UiKit.INK.lerp(UiKit.FAINT, c.dim * 0.8), UiKit.LINE_BOLD if selected else UiKit.LINE)
+	else:
+		Rarity.frame(self, r, c.rarity, UiKit.LINE_BOLD if selected else UiKit.LINE + 0.5, UiKit.RADIUS, 1.0 - 0.6 * c.dim)
+	# the picture on its tile, tinted with the grade
+	var tile_bg := UiKit.SOFT if c.rarity == Rarity.COMMON and not selected else Rarity.tint(c.rarity, 0.2 if selected else 0.1)
+	UiKit.panel(self, tile, tile_bg, Color(0, 0, 0, 0), 0.0, UiKit.RADIUS_S)
 	if not c.fig:
 		var k := c.sc
 		if selected:
@@ -621,18 +677,15 @@ func _draw_card(c: Card, selected: bool) -> void:
 		y += pitch
 	if c.cap != "":
 		UiKit.text(self, x, y + 12.0 - (pitch - c.body_fs), c.cap, UiKit.T_CAP, UiKit.GREY, false)
-	# top right: the small print and the rarity mark — or, once chosen, the tick
-	var rx := half.x - TEXT_R
-	var ry := -half.y + 20.0
+	# top right: the grade's chip, the small print left of it — and, once chosen, the tick
+	var rx := half.x - TEXT_R + 4.0
+	var ry := -half.y + 16.0
 	if selected:
-		UiKit.check(self, Vector2(rx - 14.0, ry + 16.0), 19.0, c.accent, UiKit.pop(UiKit.prog(t, c.sel_t, 0.16)))
-	else:
-		if c.tier > 0:
-			CardArt.paint(self, &"tier2" if c.tier >= 2 else &"tier1", c.mid + (Vector2(rx - 9.0, ry + 11.0) * c.sc).rotated(c.rot), 26.0 * c.sc, c.accent, c.rot, 2.0)
-			draw_set_transform(c.mid, c.rot, Vector2(c.sc, c.sc))
-			rx -= 28.0
-		if c.meta != "":
-			UiKit.text(self, rx, ry, c.meta, UiKit.T_CAP, UiKit.GREY, false, UiKit.R, c.meta_w)
+		var tick := Rarity.col(c.rarity) if c.rarity > Rarity.COMMON else UiKit.INK
+		UiKit.check(self, Vector2(rx - 16.0, half.y - 34.0), 18.0, tick, UiKit.pop(UiKit.prog(t, c.sel_t, 0.16)))
+	Rarity.chip(self, rx, ry, c.rarity, CHIP_FS, true)
+	if c.meta != "":
+		UiKit.text(self, rx - c.chip_w - 12.0, ry + 4.0, c.meta, UiKit.T_CAP, UiKit.GREY, false, UiKit.R, c.meta_w)
 	# another card is chosen: this one steps back
 	if c.dim > 0.01:
 		UiKit.panel(self, r.grow(-UiKit.LINE), UiKit.a(UiKit.PAPER, 0.46 * c.dim), Color(0, 0, 0, 0), 0.0, UiKit.RADIUS - UiKit.LINE)

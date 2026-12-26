@@ -23,6 +23,7 @@ const AWAKEN := "res://src/ui/awaken_screen.gd"
 const TITLE := "res://src/ui/title_screen.gd"
 const PAUSE := "res://src/ui/pause_screen.gd"
 const RESULT := "res://src/ui/result_screen.gd"
+const CODEX := "res://src/ui/codex_screen.gd"
 
 const RESUME_RAMP := 0.45          # leaving the pause menu: the fight eases back in
 const PICK_RAMP := 0.0             # after an augment pick: straight back to the fight, at full speed
@@ -179,14 +180,43 @@ func open_title() -> void:
 	show_screen(s)
 
 
+## A NEW run, in the mode chosen on the home screen (a saved run is replaced).
 func start_game() -> void:
 	close_screen()
 	_show_play_ui(true)
+	if not G.args.has("mode"):
+		Mode.set_cur(Save.mode)
 	var main := get_parent()
 	if main != null and main.has_method("start_run"):
 		main.call("start_run")
 	else:
 		G.dir.start_run()
+
+
+## 이어하기: the saved run, from the start of its round (a new run if it cannot be rebuilt).
+func resume_game() -> void:
+	close_screen()
+	_show_play_ui(true)
+	if G.dir.resume_run():
+		G.world.player.input_locked = false
+		return
+	Save.clear_run()
+	start_game()
+
+
+## 저장하고 나가기 (pause): keep the run, back to the home screen.
+func save_and_quit() -> void:
+	if G.dir != null:
+		G.dir.save_on_leave()
+	go_title()
+
+
+func open_codex(tab: int = 0) -> void:
+	var s := _open(CODEX)
+	if s == null:
+		return
+	s.call("setup", tab)
+	show_screen(s)
 
 
 func go_title() -> void:

@@ -46,14 +46,21 @@ extends RefCounted
 ##         boss_ref / champ_ref is still the body to hang a boss bar on.)
 ##   G.ui.toast(text) / G.ui.open_result(stats: Dictionary) / G.ui.on_run_start()
 ##
+## MODE (src/game/mode.gd): the heal after a round, the rerolls of a run and the moment a round turns
+## frantic come from Mode; enemy numbers are scaled where they are made (EnemyDB, World, Enemy).
+##
+## SAVE / RESUME (Save.run, see src/game/save.gd): the run is checkpointed whenever a round opens — its
+## cards on the table (_open_round), its pick made (_on_pick), or a round without cards about to stand
+## (_begin_stage) — so it can be left at any moment and picked up at the START of that round:
+## resume_run() rebuilds the hero by taking the saved picks again, in order, and opens the saved round
+## (the same hand if its cards were on the table). The run's save is deleted when the hero falls.
+##
 ## Test hooks (user args): --stage=N (earlier rounds are auto-picked), --only=kind,kind[,elite],
 ## --grant=..., --autopick=SEC, --stop-stage=N (bot), --noregroup, --noshow.
 
 enum Phase { IDLE, WARMUP, AUGMENT, INTRO, FIGHT, CLEAR, DEAD }
 
-const CLEAR_HEAL := 0.15
-const BOSS_CLEAR_HEAL := 0.30
-const FRENZY_AT := 55.0              # a stage that drags on: everything speeds up and leaves its post
+# (the heal after a round, and the moment a round that drags on turns frantic, are Mode's)
 const WARMUP_MAX := 20.0
 const INTRO_TIME := 0.45             # banner → the stage clock starts (the hero is free the whole time)
 const CLEAR_TIME := 0.9              # last kill → the next stage begins (world seconds)
@@ -99,7 +106,7 @@ var boss_ref: Enemy = null            # the real boss (a boss script exists), el
 var champ_ref: Enemy = null           # the champion of a boss-slot elite formation, else null (check is_instance_valid)
 var stage_time: float = 0.0
 var run_time: float = 0.0             # seconds of actual play (world clock)
-var rerolls_left: int = Cfg.REROLLS_PER_RUN
+var rerolls_left: int = Mode.REROLLS[Mode.NORMAL]
 var picks: Array[Dictionary] = []     # every card chosen this run, in order
 var deck: Deck
 var rng := RandomNumberGenerator.new()
@@ -130,9 +137,12 @@ var _fin_stage: int = -1              # the stage whose last kill already got it
 var _met: Dictionary = {}             # enemy kinds this run has already introduced
 var _kill_at: Vector2 = Vector2.ZERO  # where the round's last enemy fell
 var _lock_landing: bool = false       # the hero who leapt home stays on his mark until the next round opens
+var _resume: Dictionary = {}          # resume_run(): {"hand": Array[String], "picked": bool} for the round being reopened
+var _picked: bool = false             # this round's pick is made (what a checkpoint records)
 
 
 func start_run() -> void:
+	Save.clear_run()                  # a new run replaces the saved one
 	_reset()
 	if G.ui != null and G.ui.has_method("on_run_start"):
 		G.ui.on_run_start()
@@ -140,6 +150,108 @@ func start_run() -> void:
 		_fast_forward(start_stage, start_job)
 	else:
 		_begin_stage(1)
+
+
+# --- save / resume ---------------------------------------------------------------------------------------
+
+## Pick the saved run up at the start of its round. False (and nothing changed) when there is none
+## or it cannot be rebuilt (a card of it no longer exists): the caller starts a new run instead.
+func resume_run() -> bool:
+	var d := Save.run
+	if d.is_empty():
+		return false
+	var ids: Array = d.get("picks", [])
+	var at: Array = d.get("pick_stage", [])
+	var to_stage := int(d.get("stage", 0))
+	if to_stage < 1 or ids.is_empty() or ids.size() != at.size():
+		return false
+	Mode.set_cur(int(d.get("mode", Mode.NORMAL)))
+	G.seed_base = int(d.get("seed", G.seed_base))
+	_reset()
+	var p := world.player
+	for i in ids.size():
+		var cid := String(ids[i])
+		if cid == "awaken":
+			if p.job == null or p.awakened:
+				continue
+			p.job.awaken(p)
+			p.awakened = true
+			p.refresh_stats()
+			picks.append({"id": "awaken", "kind": "awaken", "name": p.job.awaken_name, "glyph": "각", "job_id": p.job.id, "stage": int(at[i])})
+			continue
+		var card := deck.debug_card(cid, p)
+		if card.is_empty():
+			push_warning("resume: unknown card '%s'" % cid)
+			_reset()
+			return false
+		_apply_card(card, int(at[i]))
+	if p.job == null or p.job.id == &"novice":
+		_reset()
+		return false                  # a run is only saved once it has a job
+	# the deck goes on from a point of its own (not the sequence a fresh run starts with)
+	deck.rng.seed = G.seed_base + 4242 + to_stage * 7919
+	rerolls_left = clampi(int(d.get("rerolls", 0)), 0, Mode.rerolls())
+	run_time = maxf(0.0, float(d.get("time", 0.0)))
+	p.kills = maxi(0, int(d.get("kills", 0)))
+	p.best_combo = maxi(0, int(d.get("combo", 0)))
+	p.hp = clampf(float(d.get("hp", 1.0)), 0.05, 1.0) * p.max_hp
+	_resume = {"hand": d.get("hand", []), "picked": bool(d.get("picked", false))}
+	if G.ui != null and G.ui.has_method("on_run_start"):
+		G.ui.on_run_start()
+	_begin_stage(to_stage)
+	return true
+
+
+## Is there anything of this run worth keeping? (From the job choice on.)
+func can_save() -> bool:
+	var p := world.player
+	return phase != Phase.IDLE and phase != Phase.DEAD and not p.dead and p.job != null and p.job.id != &"novice" and not picks.is_empty()
+
+
+func _pick_ids() -> Array:
+	var ids: Array = []
+	var at: Array = []
+	for rec: Dictionary in picks:
+		var cid := "awaken" if String(rec.get("kind", "")) == "awaken" else String(rec.get("id", ""))
+		if cid == "":
+			continue
+		ids.append(cid)
+		at.append(int(rec.get("stage", 1)))
+	return [ids, at]
+
+
+## Store the run as it stands at the start of round `at_stage` (`picked`: that round's card is taken).
+func _checkpoint(at_stage: int, picked: bool, hand: Array = []) -> void:
+	if not can_save():
+		return
+	var p := world.player
+	var both := _pick_ids()
+	var hand_ids: Array = []
+	for c: Dictionary in hand:
+		hand_ids.append(String(c.get("id", "")))
+	Save.store_run({
+		"mode": Mode.cur, "seed": G.seed_base, "stage": at_stage, "picks": both[0], "pick_stage": both[1],
+		"hand": hand_ids, "picked": picked, "rerolls": rerolls_left,
+		"hp": clampf(p.hp / maxf(p.max_hp, 1.0), 0.0, 1.0), "time": run_time, "kills": p.kills, "combo": p.best_combo,
+		"job": String(p.job.id),
+	})
+
+
+## The run is being left (저장하고 나가기, the app going to the background). The round will be fought
+## again from its start, so what is kept of the fight in progress is only what cannot be won back by
+## leaving: the hero comes back with the LOWER of the HP he had when the round opened and now.
+func save_on_leave() -> void:
+	if not can_save():
+		return
+	var p := world.player
+	if phase == Phase.CLEAR:
+		_checkpoint(stage + 1, false)          # the round is won: come back at the next one
+		return
+	if not Save.has_run() or int(Save.run.get("stage", 0)) != stage:
+		_checkpoint(stage, _picked)
+		return
+	var hp_now := clampf(p.hp / maxf(p.max_hp, 1.0), 0.0, 1.0)
+	Save.patch_run({"hp": minf(float(Save.run.get("hp", 1.0)), hp_now), "time": run_time, "kills": p.kills, "combo": p.best_combo})
 
 
 ## Back to the title: an empty arena with the bare figure idling.
@@ -180,7 +292,9 @@ func _reset() -> void:
 	world.cam_focus = null
 	run_time = 0.0
 	picks.clear()
-	rerolls_left = Cfg.REROLLS_PER_RUN
+	rerolls_left = Mode.rerolls()
+	_resume = {}
+	_picked = false
 	deck = Deck.new()
 	var p := world.player
 	p.dead = false
@@ -237,7 +351,7 @@ func _fast_forward(to_stage: int, _job_id: StringName) -> void:
 			p.job.awaken(p)
 			p.awakened = true
 			p.refresh_stats()
-			picks.append({"kind": "awaken", "name": p.job.awaken_name, "glyph": "각", "stage": s})
+			picks.append({"id": "awaken", "kind": "awaken", "name": p.job.awaken_name, "glyph": "각", "job_id": p.job.id, "stage": s})
 			continue
 		var card := _bot_choice(deck.hand(r, s, p))
 		if not card.is_empty():
@@ -263,12 +377,21 @@ func _begin_stage(n: int) -> void:
 	is_boss_stage = Cfg.is_boss_stage(n)
 	_real_boss = false
 	_round = Cfg.round_for(n)
+	_picked = false
 	if n == 1 and world.player.job != null and world.player.job.id == &"novice":
 		_begin_warmup()
+		return
+	if _resume.get("picked", false):
+		# a resumed run whose pick for this round is already among its picks: straight to the fight
+		_resume = {}
+		_picked = true
+		_intro()
 		return
 	if _round != Cfg.Round.NONE:
 		_open_round()
 	else:
+		_picked = true
+		_checkpoint(n, true)
 		_intro()
 
 
@@ -294,6 +417,8 @@ func _open_round() -> void:
 	phase = Phase.AUGMENT
 	var p := world.player
 	if _round == Cfg.Round.AWAKEN:
+		_resume = {}
+		_checkpoint(stage, false)
 		world.paused = true
 		if G.ui != null and G.ui_rounds and G.ui.has_method("open_awaken"):
 			G.ui.open_awaken(p.job, _on_awaken_confirmed)
@@ -301,10 +426,15 @@ func _open_round() -> void:
 		else:
 			_on_awaken_confirmed()
 		return
-	_hand = deck.hand(_round, stage, p)
+	_hand = _saved_hand()
 	if _hand.is_empty():
+		_hand = deck.hand(_round, stage, p)
+	if _hand.is_empty():
+		_picked = true
+		_checkpoint(stage, true)
 		_intro()
 		return
+	_checkpoint(stage, false, _hand)
 	world.paused = true
 	Pad.reset()
 	if G.ui != null and G.ui_rounds and G.ui.has_method("open_augment"):
@@ -312,6 +442,19 @@ func _open_round() -> void:
 		_auto_at = G.rt + float(G.args.get("autopick", "0")) if G.args.has("autopick") else -1.0
 	else:
 		_on_pick(_bot_choice(_hand))
+
+
+## The hand a resumed run had on the table ([] when there is none, or a card of it is gone).
+func _saved_hand() -> Array:
+	var ids: Array = _resume.get("hand", [])
+	_resume = {}
+	var out: Array = []
+	for cid: Variant in ids:
+		var card := deck.debug_card(String(cid), world.player)
+		if card.is_empty():
+			return []
+		out.append(card)
+	return out
 
 
 func _round_info() -> Dictionary:
@@ -330,6 +473,7 @@ func _on_reroll() -> Array:
 		return []
 	rerolls_left -= 1
 	_hand = fresh
+	_checkpoint(stage, false, _hand)
 	return fresh
 
 
@@ -349,11 +493,14 @@ func _bot_choice(hand: Array) -> Dictionary:
 
 
 func _on_pick(card: Dictionary) -> void:
+	_picked = true
 	if card.is_empty() or card.get("locked", false):
 		world.paused = false
+		_checkpoint(stage, true)
 		_intro()
 		return
 	_apply_card(card, stage)
+	_checkpoint(stage, true)
 	world.paused = false
 	var p := world.player
 	p.set_invuln(1.0)
@@ -370,6 +517,8 @@ func _apply_card(card: Dictionary, at_stage: int) -> void:
 	rec.erase("apply")
 	rec["stage"] = at_stage
 	picks.append(rec)
+	if String(card.get("kind", "")) == "job" and p.job != null:
+		Save.play_job(p.job.id)
 
 
 ## The growth moment: short and punchy, then straight back to play.
@@ -430,7 +579,9 @@ func _on_awaken_confirmed() -> void:
 		p.cd_dash.reset()
 		p.set_invuln(1.5)
 		world.fx.letterbox(false)
-		picks.append({"kind": "awaken", "name": p.job.awaken_name, "glyph": "각", "stage": stage})
+		picks.append({"id": "awaken", "kind": "awaken", "name": p.job.awaken_name, "glyph": "각", "job_id": p.job.id, "stage": stage})
+		_picked = true
+		_checkpoint(stage, true)
 		_intro())
 	phase = Phase.INTRO
 	form = {}                  # the stage's own intro (and its formation) only starts in _intro(), after the cinematic
@@ -730,6 +881,7 @@ func _start_wave(i: int) -> void:
 		# the post is laid onto the screen as it is NOW (the formation was resolved when the stage
 		# opened; the window may have changed since — a rotation lock, a fold, a new safe area)
 		var e := world.spawn_enemy(u.kind, Cfg.place(Vector2(float(u.ax), float(u.ay))), opts)
+		Save.meet_enemy(u.kind)
 		if e != null and e.is_champ:
 			champ_ref = e
 		if u.wake == Formations.MIDLINE:
@@ -767,7 +919,7 @@ func _tick_fight() -> void:
 	if wave >= waves and _floor_empty():
 		_stage_clear()
 		return
-	if not world.frenzy and stage_time >= FRENZY_AT:
+	if not world.frenzy and stage_time >= Mode.frenzy_at():
 		world.frenzy = true
 		world.release_posts(&"", 0.1)
 		if G.ui != null:
@@ -874,7 +1026,7 @@ func _stage_clear() -> void:
 	_midline_armed = false
 	world.collect_orbs()
 	world.clear_enemy_projectiles()
-	var heal := p.max_hp * (BOSS_CLEAR_HEAL if was_boss else CLEAR_HEAL)
+	var heal := p.max_hp * Mode.clear_heal(was_boss)
 	var got := p.heal(heal, false)
 	p.emit1(&"stage_clear", stage)
 	if round_show != null:
@@ -991,6 +1143,7 @@ func _leap_home() -> bool:
 # --- death / result ---------------------------------------------------------------------------------------------
 
 func on_player_dead() -> void:
+	Save.clear_run()                  # the run is over: nothing to come back to
 	_end_hold()
 	phase = Phase.DEAD
 	_dead_t = 0.0
@@ -1010,6 +1163,7 @@ func _show_result() -> void:
 	var res := {
 		"stage": stage, "time": run_time, "kills": p.kills, "best_combo": p.best_combo, "picks": picks,
 		"job": p.job.name if p.job != null else "", "new_record": Save.note_progress(stage - 1, run_time),
+		"mode": Mode.cur, "job_id": p.job.id if p.job != null else &"",
 	}
 	G.last_result = res
 	if round_show != null:
