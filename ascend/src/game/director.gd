@@ -143,6 +143,7 @@ var _picked: bool = false             # this round's pick is made (what a checkp
 
 func start_run() -> void:
 	Save.clear_run()                  # a new run replaces the saved one
+	G.new_seed()                      # every run deals its own cards, also the second one of a session
 	_reset()
 	if G.ui != null and G.ui.has_method("on_run_start"):
 		G.ui.on_run_start()

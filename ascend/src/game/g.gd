@@ -51,11 +51,20 @@ func _enter_tree() -> void:
 	if args.has("seed"):
 		seed_base = int(args["seed"])
 	else:
-		seed_base = int(Time.get_ticks_usec() % 1000000007)
+		new_seed()
 	rng.seed = seed_base + 7
 	rng_fx.seed = seed_base + 99
 	font_black = _font("res://assets/fonts/Pretendard-Black.otf")
 	font_bold = _font("res://assets/fonts/Pretendard-SemiBold.otf")
+
+
+## A new run rolls its own seed (cards, formations, crits). With --seed=N every run is N: tests repeat.
+func new_seed() -> void:
+	if args.has("seed"):
+		return
+	var r := RandomNumberGenerator.new()
+	r.randomize()
+	seed_base = int(r.randi() % 1000000007)
 
 
 func _font(path: String) -> Font:
