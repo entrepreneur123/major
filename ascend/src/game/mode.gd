@@ -9,8 +9,8 @@ class_name Mode
 ##   time between two wind-ups    ×1.00    ×0.62    ×0.50    Tune.tempo   (the crowd swings more often)
 ##   wind-ups in the air at once  +0       +1       +2       Tune.slots
 ##   enemy walk speed             ×1.00    ×1.10    ×1.18    Tune.speed
-##   heal after a round           15 %     9 %      5 %      Director._stage_clear
-##   heal after a boss round      30 %     20 %     12 %
+##   heal after a round           none     none     none     Director._stage_clear (no free healing in any mode)
+##   heal after a boss round      none     none     none
 ##   rerolls per run              1        1        0        Director._reset
 ##   the round turns frantic at   55 s     45 s     36 s     Director._tick_fight
 ##
@@ -30,7 +30,7 @@ const COUNT := 3
 const NAME: Array[String] = ["기본", "하드", "챌린지"]
 const PITCH: Array[String] = [
 	"표준 난이도",
-	"적이 더 단단하고 더 자주 공격 · 회복 감소",
+	"적이 더 단단하고 더 자주 공격",
 	"최고 난이도 · 카드 새로고침 없음",
 ]
 ## The mode's one colour (a chip, the chosen row): ink, a warm amber, the danger red.
@@ -41,8 +41,9 @@ const DMG: Array[float] = [1.0, 1.4, 1.75]
 const TEMPO: Array[float] = [1.0, 0.62, 0.5]
 const TOKENS: Array[int] = [0, 1, 2]
 const SPEED: Array[float] = [1.0, 1.1, 1.18]
-const CLEAR_HEAL: Array[float] = [0.15, 0.09, 0.05]
-const BOSS_HEAL: Array[float] = [0.30, 0.20, 0.12]
+## No free healing in any mode (the founder's rule): health comes back only through a chosen augment or trait.
+const CLEAR_HEAL: Array[float] = [0.0, 0.0, 0.0]
+const BOSS_HEAL: Array[float] = [0.0, 0.0, 0.0]
 const REROLLS: Array[int] = [1, 1, 0]
 const FRENZY_AT: Array[float] = [55.0, 45.0, 36.0]
 
@@ -88,6 +89,7 @@ static func facts(m: int) -> PackedStringArray:
 	else:
 		out.append("적 체력 +%d%% · 공격력 +%d%%" % [int(round((HP[m] - 1.0) * 100.0)), int(round((DMG[m] - 1.0) * 100.0))])
 		out.append("적의 공격 간격 %d%% 단축" % int(round((1.0 - TEMPO[m]) * 100.0)))
-	out.append("라운드를 넘기면 체력 %d%% 회복" % int(round(CLEAR_HEAL[m] * 100.0)))
+	if CLEAR_HEAL[m] > 0.0:
+		out.append("라운드를 넘기면 체력 %d%% 회복" % int(round(CLEAR_HEAL[m] * 100.0)))
 	out.append("새로고침 %d회" % REROLLS[m] if REROLLS[m] > 0 else "새로고침 없음")
 	return out
