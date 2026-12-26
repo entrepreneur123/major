@@ -371,7 +371,7 @@ func _fx_jab(_landed: bool) -> void:
 	Rig.copy(pose, JAB)                   # the pole is out ON the strike frame, not two frames later
 	var from := position + Vector2(0.0, -20.0)
 	G.fx.thrust(from, from + _aim * JAB_R, 12.0, Pal.DARK, 0.12)
-	G.fx.dust(position + _aim * (JAB_R * 0.8), 3)
+	G.fx.dust(position + _aim * (JAB_R * 0.8), 3, 90.0, _aim)
 
 
 ## The banner falls. The lambda captures plain values only: this node is freed 0.15 s after death and

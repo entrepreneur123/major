@@ -346,10 +346,11 @@ func _fx_shot(from: Vector2, to: Vector2, landed: bool) -> void:
 	pop_squash(0.86, 1.12)
 
 
-## The tracer: one straight beam over the whole strip that thins out. Built in a static function so
+## The tracer: one stroke of the brush over the whole strip. Built in a static function so
 ## the callable does not depend on this sniper (it may die while the beam is still fading).
 static func _beam_look(from: Vector2, to: Vector2) -> Callable:
+	var art := Brush.art(&"base", &"thrust")
 	return func(ci: CanvasItem, u: float) -> void:
-		var k := 1.0 - u
-		Ink.seg(ci, from, to, 18.0 * k, Pal.a(Pal.DANGER, 0.9))
-		Ink.seg(ci, from, to, 6.0 * k, Pal.LIGHT)
+		# one stroke of a full brush over the whole strip; it dries, tears and is gone: four drawings
+		var f := 0 if u < 0.24 else (1 if u < 0.5 else (2 if u < 0.76 else 3))
+		Brush.line(ci, art, f, 0, from, to, 46.0 if f == 0 else 38.0, Pal.DANGER)

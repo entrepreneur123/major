@@ -261,7 +261,7 @@ func _fx_guard_up() -> void:
 
 ## Bash anticipation starts: it plants its feet.
 func _fx_bash_windup() -> void:
-	G.fx.dust(position - _guard * 14.0, 3, 80.0)
+	G.fx.dust(position - _guard * 14.0, 3, 80.0, -_guard)
 
 
 ## The strike frame of the bash: a short, heavy shove along `_aim`.
@@ -269,7 +269,7 @@ func _fx_bash(landed: bool) -> void:
 	var from := chest() + _aim * 14.0
 	G.fx.thrust(from, from + _aim * (BASH_REACH - 8.0), 30.0, Pal.DARK, 0.12)
 	G.fx.slash(position + Vector2(0.0, -40.0), _aim.angle(), BASH_REACH * 0.9, BASH_HALF_DEG * 2.0, {"thick": 9.0, "col": Pal.DANGER, "life": 0.12, "core": false})
-	G.fx.dust(position + _aim * 30.0, 5, 150.0)
+	G.fx.dust(position + _aim * 30.0, 5, 150.0, _aim)
 	pop_squash(1.18, 0.88)
 	if not landed:
 		G.fx.shake(0.16)

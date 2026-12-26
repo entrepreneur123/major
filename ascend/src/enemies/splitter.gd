@@ -146,7 +146,7 @@ func _anim(_dt: float) -> void:
 
 ## The swell starts: the gel pulls its mass in before the slam.
 func _fx_swell() -> void:
-	G.fx.ring(position, SLAM_R, 26.0, 0.3, Pal.a(Pal.DARK, 0.6), 3.0, 1.0)
+	G.fx.ring(position, SLAM_R, 26.0, 0.3, Pal.MID, 3.0, 1.0)
 	G.fx.dust(position, 3, 60.0)
 
 

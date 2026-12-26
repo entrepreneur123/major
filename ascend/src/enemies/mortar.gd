@@ -360,6 +360,4 @@ static func _shell_look() -> Callable:
 		var c := Vector2(0.0, -pr.height)
 		var g := (pr.lob_to - pr.lob_from) / maxf(pr.lob_dur, 0.01)
 		var nose := Vector2(g.x, g.y - 4.0 * pr.lob_h * (1.0 - 2.0 * u) / maxf(pr.lob_dur, 0.01)).normalized()
-		Ink.taper(pr, c - nose * 34.0, c, 2.0, 17.0, Pal.DANGER)
-		Ink.disc(pr, c, 11.0, Pal.DANGER)
-		Ink.disc(pr, c + nose * 3.0, 4.0, Pal.LIGHT)
+		Projectile.clot(pr, c, nose, 11.0, 34.0)

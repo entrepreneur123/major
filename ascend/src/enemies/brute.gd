@@ -408,17 +408,14 @@ func _fx_windup() -> void:
 ## The slam lands: the whole circle flashes, the floor cracks, the screen takes it.
 func _fx_slam(landed: bool) -> void:
 	pop_squash(1.22, 0.82)
-	var at := position
-	var r := SLAM_R
-	# the hit area flashes once and is gone before the ring has left the body: nothing that expands
-	# is drawn here, the only ring on screen is the real one
-	G.fx.custom(func(ci: CanvasItem, u: float) -> void:
-		Ink.disc(ci, at, r, Pal.a(Pal.DANGER, 0.5 * (1.0 - u)))
-	, 0.14, true)
+	# the floor of the circle it just hit is slapped to pieces: red over ink, no further than the circle was
+	G.fx.burst(position, SLAM_R * 0.66, Pal.DANGER, Pal.LIGHT, 0.24, 1.0)
 	G.fx.crack(position, SLAM_R * 0.95, 8, 4.5)
 	G.fx.shards(position + Vector2(float(facing) * 60.0, -8.0), 10, Pal.MID, 560.0, 12.0)
-	for i in 8:
-		G.fx.dust(position + Mx.dir(TAU * float(i) / 8.0) * (SLAM_R * 0.8), 2, 150.0)
+	for i in 5:
+		# in heaps, and all of it away from the fist
+		var d := Mx.dir(float([0.2, 0.75, 2.5, 3.3, 4.9][i]) + 0.01 * float(seed_id % 60))
+		G.fx.dust(position + d * (SLAM_R * 0.8), 3, 150.0, d)
 	if world.on_screen(position, -160.0):
 		G.fx.shake(0.7)
 		G.fx.zoom_punch(0.05)
@@ -430,7 +427,7 @@ func _fx_slam(landed: bool) -> void:
 func _fx_sweep(_landed: bool) -> void:
 	pop_squash(1.15, 0.9)
 	G.fx.slash(position, _aim.angle(), SWEEP_R * 0.94, SWEEP_HALF * 2.0, {"thick": 40.0, "col": Pal.DARK, "life": 0.2, "sweep": float(facing), "squash": 1.0})
-	G.fx.dust(position + _aim * 100.0, 5, 170.0)
+	G.fx.dust(position + _aim * 100.0, 5, 170.0, _aim)
 	if world.on_screen(position, -160.0):
 		G.fx.shake(0.34)
 

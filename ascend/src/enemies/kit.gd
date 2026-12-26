@@ -17,8 +17,10 @@ class_name Kit
 ##              the SHAPE, so the outline keeps its weight however flat or tall the body gets.
 ##   Kit.lw     the line weight (Rig.LW, compensated so an elite's bigger body has the same line)
 ##   Kit.line / Kit.fill / Kit.mark    outline, body fill, colour of marks ON the body (eyes, dots).
-##              While the body is struck (e.flash > 0) or dying it turns SOLID: fill = line, marks
-##              flip to white. The first frames of a wind-up blink solid DANGER instead (the tell).
+##              The first frames of a wind-up blink solid DANGER, marks flip to white (the tell).
+##   Kit.hurt   it was struck a moment ago (Enemy.hurt_until) or is dying: its line is thick and torn, thrown
+##              out on the side the blow went (_ragged), its eyes are squeezed shut. (The black flash of the body
+##              that carries the mark is Actor.hit_blink: it paints over everything here.)
 ##   Kit.mood   CALM · ANGRY (a telegraph of its own is running) · SHUT (stunned) · OUCH (struck, dying)
 ##   Kit.look   unit-ish vector toward the hero in figure space (the eyes drift that way)
 ##   Kit.t / Kit.phase   the clock to animate with and this enemy's own phase, so a crowd never
@@ -84,6 +86,7 @@ static var line: Color = Pal.ENEMY
 static var fill: Color = Pal.LIGHT
 static var mark: Color = Pal.DARK
 static var solid: bool = false
+static var hurt: bool = false
 static var mood: int = CALM
 static var blink: bool = false
 static var look: Vector2 = Vector2.ZERO
@@ -91,6 +94,9 @@ static var phase: float = 0.0
 static var t: float = 0.0
 
 static var _buf: PackedVector2Array = PackedVector2Array()
+static var _torn: PackedVector2Array = PackedVector2Array()       # the outline of a struck body, thrown out and torn
+static var _hdir: Vector2 = Vector2.RIGHT      # the way of the last blow, in figure space
+static var _hseed: int = 0                     # its tears: another drawing every 1/16 s
 # the last blob's mapping (for at())
 static var _mb: Vector2 = Vector2.ZERO
 static var _mw: float = 1.0
@@ -124,7 +130,12 @@ static func begin(e: Enemy, in_transform: bool = false) -> Vector2:
 	# goes straight back to line art — never through the black "struck" look, nothing hit it.
 	var struck := e.flash > 0.0 and e.jitter > 0.0
 	var tell := e.flash > TELL_REST and not struck and not dying
-	solid = dying or struck or tell
+	solid = struck or tell
+	hurt = dying or G.t < e.hurt_until
+	if hurt:
+		lw *= 1.25
+		_hdir = Vector2(e.hurt_dir.x * e.facing, e.hurt_dir.y).rotated(-e.rotation * e.facing) if e.hurt_dir != Vector2.ZERO else Vector2.RIGHT
+		_hseed = (e.seed_id + int(G.rt * 16.0) * 5) & 0xffff
 	line = Pal.ENEMY
 	fill = Pal.LIGHT
 	mark = Pal.DARK
@@ -136,7 +147,7 @@ static func begin(e: Enemy, in_transform: bool = false) -> Vector2:
 		mark = Pal.LIGHT
 		shade = fill
 		dim = fill
-	if dying or e.stagger_t > 0.0 or (solid and not tell):
+	if hurt or e.stagger_t > 0.0 or (solid and not tell):
 		mood = OUCH
 	elif e.stun_t > 0.0:
 		mood = SHUT
@@ -208,8 +219,27 @@ static func _blob(ci: CanvasItem, shape: PackedVector2Array, base: Vector2, half
 			var x := u.x * mw - lean * yy + bend * u.y * u.y
 			var y := my + yy
 			_buf[i] = Vector2(bx + x * mc - y * ms, b0 + x * ms + y * mc)
+	if hurt:
+		_ragged(ci, n, line_c)
 	Ink.poly(ci, _buf, at(0.0, -0.5), fill_c, n, FILL_SKIP)
 	Ink.loop(ci, _buf, lw, line_c, n)
+
+
+## The line of a struck body is knocked loose: ink is thrown out of it in uneven tears, all of it on the side
+## the blow went. Drawn under the fill, so the body itself stays white and its face readable.
+static func _ragged(ci: CanvasItem, n: int, col: Color) -> void:
+	if _torn.size() < n:
+		_torn.resize(n)
+	var c := at(0.0, -0.5)
+	var h := _hseed
+	for i in n:
+		h = (h * 1103515245 + 12345) & 0x7fffffff
+		var v := _buf[i] - c
+		var l := maxf(v.length(), 1.0)
+		var k := maxf(0.0, (v.x * _hdir.x + v.y * _hdir.y) / l)
+		var tear := float((h >> 8) % 100) * 0.01
+		_torn[i] = _buf[i] + v * (lw * (0.2 + 0.7 * k + 1.7 * k * tear * tear) / l)
+	Ink.poly(ci, _torn, c, col, n)
 
 
 ## A point of the LAST blob drawn, given in its unit coords (x -1..1, y 0 ground … -1 top), in
@@ -240,7 +270,7 @@ static func thing(ci: CanvasItem, pts: PackedVector2Array, o: Vector2, bx: Vecto
 ## filled head, Rig.HEAD_NONE no head at all (the enemy draws its own helmet / hood there) — only
 ## the hero has a bare white head. A struck frame is drawn bold.
 static func figure(ci: CanvasItem, j: Rig.Joints, head: int = Rig.HEAD_AUTO) -> void:
-	var w := lw * j.s * (1.4 if solid else 1.0)
+	var w := lw * j.s * (1.4 if solid else (1.12 if hurt else 1.0))
 	Rig.draw(ci, j, line, Pal.LIGHT, 2.0, Color(0, 0, 0, 0), w, head)
 
 

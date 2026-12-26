@@ -358,9 +358,7 @@ func draw_body() -> void:
 	if dazed:
 		# three dots circling the head
 		var top := Kit.at(0.66, -0.94)
-		for i in 3:
-			var a := G.t * 7.0 + float(i) * TAU / 3.0
-			Ink.disc(self, top + Vector2(cos(a) * 14.0, -9.0 + sin(a) * 4.0), 2.6, Kit.line)
+		Brush.put(self, A_DAZE, int(G.t * 12.0) % 3, 0, top + Vector2(0.0, -10.0), Vector2.RIGHT, 18.0, Kit.line)
 
 
 ## What is left of it while vanished: one thin ring on the ground, breathing.
@@ -372,8 +370,7 @@ func _draw_dagger(h: Vector2, d: Vector2) -> void:
 
 
 func _draw_mark() -> void:
-	var k := 1.0 + 0.2 * sin(G.t * 22.0)
-	Ink.ring(self, Vector2.ZERO, 20.0 * k, 2.5, Pal.COURT_MID, 0.42)
+	Brush.put(self, A_DAZE, int(G.t * 11.0) % 3, 0, Vector2.ZERO, Vector2.RIGHT, 24.0, Pal.COURT_MID, Brush.FLAT)
 
 
 ## The body breaks into a few drifting shards.
@@ -400,7 +397,7 @@ func _fx_slash(landed: bool) -> void:
 	G.fx.slash(at, _aim.angle(), REACH * 0.62, HALF_DEG * 2.0, {"thick": 10.0, "col": Pal.DANGER, "life": 0.12, "sweep": -1.0, "core": false})
 	pop_squash(1.25, 0.8)
 	if not landed:
-		G.fx.dust(position + _aim * 40.0, 3)
+		G.fx.dust(position + _aim * 40.0, 3, 90.0, _aim)
 
 
 func _fx_hop() -> void:

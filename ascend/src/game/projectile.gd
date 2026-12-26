@@ -27,6 +27,9 @@ var age: float = 0.0
 var hit_any: bool = false
 var _shaved := false            # it has gone by the hero closely, once is enough
 var spin: float = 0.0
+static var A_SHOT := Brush.art(&"base", &"shot")
+static var A_STREAK := Brush.art(&"base", &"streak")
+static var A_DAB := Brush.art(&"base", &"dab")
 # lobbed arc (ignores collisions until it lands)
 var lob: bool = false
 var lob_from: Vector2
@@ -143,9 +146,9 @@ func _draw() -> void:
 	var ink := Pal.DANGER if foe else _hero_col()
 	if lob:
 		var k := clampf(1.0 - (height - 8.0) / maxf(lob_h * 1.6, 1.0), 0.4, 1.0)
-		Ink.ellipse(self, Vector2.ZERO, radius * 0.9 * k, radius * 0.36 * k, Pal.TRACK)
+		Brush.put(self, A_DAB, 0, 2, Vector2.ZERO, Vector2.RIGHT, radius * 0.95 * k, Pal.TRACK, Brush.FLAT, 0.42)
 	elif foe:
-		Ink.ellipse(self, Vector2.ZERO, radius * 1.15, radius * 0.46, Pal.tint(Pal.DANGER, SPOT))
+		Brush.put(self, A_DAB, 0, 2, Vector2.ZERO, Vector2.RIGHT, radius * 1.2, Pal.tint(Pal.DANGER, SPOT), Brush.FLAT, 0.42)
 	var tail := 0.0
 	if sp >= TAIL_FROM and not lob:
 		tail = minf(minf(sp * TAIL_SEC, TAIL_MAX), travelled)
@@ -153,10 +156,7 @@ func _draw() -> void:
 		&"bullet":
 			var hr := maxf(radius * 0.62, 2.6)
 			if foe:
-				Ink.disc(self, c, hr + KEY, Pal.LIGHT)
-				if tail > hr:
-					Ink.taper(self, c - d * tail, c, 0.8, hr * 1.7, ink)
-				Ink.disc(self, c, hr, ink)
+				clot(self, c, d, hr, tail)
 			else:
 				_hollow(c, d, maxf(hr, 4.0), tail, ink)
 		&"blade":
@@ -174,12 +174,18 @@ func _draw() -> void:
 		_:
 			# "stone", "orb" and anything unknown: a ball
 			if foe:
-				Ink.disc(self, c, radius + KEY, Pal.LIGHT)
-				if tail > radius:
-					Ink.taper(self, c - d * tail, c, 0.8, radius * 1.5, ink)
-				Ink.disc(self, c, radius, ink)
+				clot(self, c, d, radius, tail)
 			else:
 				_hollow(c, d, radius, tail, ink)
+
+
+## What an enemy throws: a wet red clot, the ball exactly as big as what hits, ragged behind where the air tears at it,
+## another drawing twelve times a second; behind it a dry stroke of the brush as long as it is fast.
+static func clot(ci: CanvasItem, c: Vector2, d: Vector2, r: float, tail: float) -> void:
+	var f := int(G.rt * 12.0) % 3
+	if tail > r * 2.0:
+		Brush.line(ci, A_STREAK, f, 0, c - d * tail, c - d * r * 0.4, r * 2.1, Pal.DANGER, Brush.FLAT)
+	Brush.put(ci, A_SHOT, f, 0, c, d, r, Pal.DANGER)
 
 
 ## The hero's ball: a contour in his colour round a white inside, and a thin tail.

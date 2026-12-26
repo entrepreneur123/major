@@ -363,7 +363,7 @@ func _fx_throw(stone: Projectile, from: Vector2) -> void:
 		stone.col = Pal.DANGER
 	var at := from + Vector2(0.0, -STONE_H)
 	G.fx.line(at - _aim * 24.0, at + _aim * 30.0, Pal.DARK, 5.0, 0.1)
-	G.fx.dust(position, 2, 60.0)
+	G.fx.dust(position, 2, 60.0, -_aim)
 
 
 ## The stone hit something or ran out of lane. Static: the slinger may be gone by then.

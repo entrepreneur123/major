@@ -172,6 +172,8 @@ class Corpse:
 	var hc: float                 # half its drawn height
 	var rad: float                # its body radius, given back when it pops
 	var z0: float                 # how high it already was when the blow landed
+	var way: Vector2              # the killing blow (unit; ZERO = there was none)
+	var loud: bool                # it leaves as solid ink (the first two of a frame), then its own face shows again
 	var wall: Vector2             # it flew into the court wall: the wall's normal (ZERO = it did not)
 
 
@@ -280,6 +282,11 @@ var _ring_frame: int = -1
 var _dust_rt: float = -9.0
 var _pop_rt: float = -9.0          # kill pops close together share their extras (see pop())
 var _pop_n: int = 0
+var _corpse_frame: int = -1
+var _corpse_new: int = 0         # bodies that died in this frame: the first two are held as solid ink
+var _pop_way: Vector2 = Vector2.ZERO    # ... it was flying this way
+var _pop_made: StringName = &"soft"     # ... it was made of this (see MADE)
+var _pop_over: float = 0.0              # ... and was hit this much harder than it took (Actor.overkill)
 var _pop_wall: Vector2 = Vector2.ZERO   # the body corpse_end() just handed back burst against this wall (its normal)
 var _wake_frame: int = -1
 var _wake_count: int = 0
@@ -298,7 +305,8 @@ static var _quv := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO,
 static var A_BURST := Brush.art(&"base", &"burst")
 static var A_BLOOM := Brush.art(&"base", &"bloom")
 static var A_BOOM := Brush.art(&"base", &"boom")
-static var A_PUFF := Brush.art(&"base", &"puff")
+static var A_GUSH := Brush.art(&"base", &"gush")
+static var A_KILL := {&"soft": Brush.art(&"base", &"popsoft"), &"hard": Brush.art(&"base", &"pophard"), &"rag": Brush.art(&"base", &"poprag"), &"big": Brush.art(&"base", &"popbig")}
 static var A_DUST := Brush.art(&"base", &"dust")
 static var A_CHIP := Brush.art(&"base", &"chip")
 static var A_SWING := Brush.art(&"base", &"swing")
@@ -517,10 +525,11 @@ func shards(pos: Vector2, n: int, col: Color = Pal.MID, speed: float = 420.0, si
 		p.spin = (12.0 + 10.0 * r.randf()) * (1.0 if i % 2 == 0 else -1.0)
 
 
-## Dust kicked up off the floor (steps, a dash, a landing, a hard stop): a little crown of short
-## strokes that shoot up and out from the spot and run out — the mark a cartoonist puts at the feet,
-## never a cloud. Footstep-sized calls are thinned out so a running figure does not leave a trail.
-func dust(pos: Vector2, n: int = 4, speed: float = 90.0) -> void:
+## Dust kicked up off the floor (steps, a dash, a landing, a hard stop): flat torn licks of ink and grit that shoot
+## away from the feet along the floor, never a cloud. `way` = where it is thrown; ZERO works it out: behind the hero
+## when he runs, on along the slide of a body that was just struck, and to both sides under one that comes down.
+## Footstep-sized calls are thinned out so a running figure does not leave a trail.
+func dust(pos: Vector2, n: int = 4, speed: float = 90.0, way: Vector2 = Vector2.ZERO) -> void:
 	var small := n <= 2 and speed <= 70.0
 	if small:
 		if G.rt - _dust_rt < 0.16:
@@ -534,6 +543,19 @@ func dust(pos: Vector2, n: int = 4, speed: float = 90.0) -> void:
 	s.n = 2 if small else (3 if n <= 4 else 4)
 	s.w = 4.2 if small else 5.2
 	s.col = Pal.DARK
+	s.b = way if way != Vector2.ZERO else _dust_way(pos)
+
+
+## Which way the floor flies at `pos` (ZERO = to both sides).
+func _dust_way(pos: Vector2) -> Vector2:
+	var p := world.player if world != null else null
+	if p != null and pos.distance_squared_to(p.position) < 3600.0:
+		return -p.vel if p.vel.length_squared() > 2500.0 else Vector2.ZERO
+	if world != null:
+		for e in world.enemies:
+			if e.position == pos:
+				return e.hurt_dir if G.t - e.hurt_until < 0.4 else Vector2.ZERO
+	return Vector2.ZERO
 
 
 ## What his feet do to the floor: `name` &"start" (he sets off towards `dir`) or &"stop" (he digs in, still
@@ -704,6 +726,9 @@ func ribbon(pts: PackedVector2Array, width: float = 14.0, col: Color = Pal.DARK,
 
 ## Thin expanding ring (shockwaves, casts, pops). squash < 1 lays it on the ground; r0 > r1 closes in.
 func ring(pos: Vector2, r0: float, r1: float, life: float = 0.22, col: Color = Pal.DARK, width: float = 6.0, squash: float = 0.5) -> void:
+	if r0 <= 0.0 and r1 >= 100.0:
+		# born under someone's feet and thrown far out (a new stage, a level, an awakening): the floor itself is slapped
+		burst(pos, r1 * 0.62, col, Pal.LIGHT, clampf(life, 0.18, 0.4), maxf(squash, 0.62))
 	_ring(pos, r0, r1, life, col, width, squash)
 
 
@@ -848,13 +873,18 @@ func custom(fn: Callable, life: float, on_ground: bool = false) -> void:
 	s.fn = fn
 
 
-## Explosion preset: a flat comic burst under the figures, a broken ground ring, a few line
-## fragments and a camera kick. Nothing is left on the floor.
+## Explosion preset: a brushed burst under the figures (page boom), what it blows over the floor, a few loose
+## pieces and a camera kick. Nothing is left on the floor.
 func explosion(pos: Vector2, r: float, big: bool = false, col: Color = Pal.DARK) -> void:
 	var full := _burst_ok()
 	burst(pos + Vector2(0.0, -r * 0.08), r * 1.04, col, Pal.LIGHT, 0.3 if big else 0.25, 0.82)
 	_under_shapes[-1].mode = M_BOOM
-	_ring(pos, r * 0.6, r * (1.38 if big else 1.24), 0.12 if big else 0.105, col, 7.0 if big else 5.5, 0.6).hold = true
+	var out := float(_seed % 628) / 100.0
+	for i in 3:
+		# what it blows away over the floor: three torn licks, two of them close together
+		var d := Mx.dir(out + (0.0 if i == 0 else (0.7 if i == 1 else 3.3)))
+		d.y *= 0.6
+		dust(pos + d * r * 0.8, 4, 200.0 if big else 150.0, d)
 	if full:
 		var rr := G.rng_fx
 		# debris: born already spread round the blast, so a freeze holds a drawing and not a clump
@@ -994,67 +1024,66 @@ func cut(pos: Vector2, dir: Vector2, length: float = 70.0, col: Color = Pal.DARK
 	_note_impact(pos)
 
 
-## The kill PUFF at `pos` for a body of radius `r`, in THREE drawings and gone: the body goes off
-## as one solid round shape, then a white puff in an ink contour that swells for three frames, then
-## it has come apart into a few small puffs that drift out — while short drawn lines are thrown
-## out all round and a few splinters of the body tumble off. Round where a hit's burst is pointed
-## and leans: the two never read as the same drawing twice. Over in a tenth of a second.
-## level 0 small / cheap, 1 normal, 2 elite / many at once (bigger, plus two strokes round it).
-## Several bodies popping together share the extras: the first two get lines and splinters, the
-## next few lines only, the rest just the shape. A body that flew into the wall (corpse_end)
-## bursts AGAINST it: the puff leans back into the field and the lines spray off the wall.
+## WHAT AN ENEMY IS MADE OF, which is what it leaves the picture as: &"soft" (wet: licks and drops of it) · &"hard"
+## (plates, bone, iron: it breaks) · &"rag" (cloth and paper: torn strips) · &"big" (elites and the heavy ones: lumps).
+const MADE := {&"slime": &"soft", &"splitter": &"soft", &"mite": &"soft", &"grunt": &"hard", &"charger": &"hard", &"bomber": &"hard", &"shield": &"hard",
+	&"mortar": &"hard", &"slinger": &"rag", &"shaman": &"rag", &"sniper": &"rag", &"stalker": &"rag", &"bannerman": &"rag", &"brute": &"big"}
+
+
+## The kill: the thrown body goes off IN FLIGHT and what it was made of flies ON along the blow (corpse_end says which
+## way, what of and how hard it was overkilled). Five drawings in 0.2 s: a slap of ink as big as the body, it bursts,
+## its pieces turn over in the air, the last of them. Nothing goes all round, nothing stays. level 0 small / cheap,
+## 1 normal, 2 elite / many at once (bigger). Several bodies popping together share the extras: the first two throw
+## loose pieces that fall. A body that flew into the wall bursts AGAINST it: everything comes back off the wall.
+## `col` = the colour inside the pieces: the hero's own (ink = plain paper).
 func pop(pos: Vector2, r: float, col: Color = Pal.DARK, level: int = 1) -> void:
 	if G.rt - _pop_rt > 0.1:
 		_pop_n = 0
 	_pop_rt = G.rt
 	_pop_n += 1
 	var wall := _pop_wall
+	var way := _pop_way
+	var made := _pop_made
+	var over := _pop_over
 	_pop_wall = Vector2.ZERO
+	_pop_way = Vector2.ZERO
+	_pop_made = &"soft"
+	_pop_over = 0.0
 	var full := _burst_ok() and level > 0 and _pop_n <= 5
 	var rr := maxf(r, 14.0)
 	var pr := rr * (1.75 + 0.4 * float(level)) * (1.12 if wall != Vector2.ZERO else 1.0) * (1.0 + 0.05 * float(Feel.tier()))
 	if _crowded(pos, pr, 5):
-		return                       # (a kill keeps its puff in all but the thickest pile)
+		return                       # (a kill keeps its burst in all but the thickest pile)
+	var g := G.rng_fx
+	if way == Vector2.ZERO:
+		way = Vector2(-0.7 if g.randf() < 0.5 else 0.7, -0.7)       # no blow: up and away
+	if wall != Vector2.ZERO:
+		way = (way.bounce(wall) * 0.6 + wall).normalized() if way.dot(wall) < 0.0 else wall
 	var s := _shape_at(S_STAR, 0.2, pos, pr)
 	s.a = pos
 	s.r = pr
-	s.n = (7 + level) if full else 6
-	s.col = _op(col)
-	s.col2 = Pal.LIGHT
-	s.b = wall
-	s.bias = 0.5 if wall != Vector2.ZERO else 0.0
+	s.col = _op(col) if not _is_ink(col) else Pal.LIGHT
+	s.b = way
 	s.two = true
-	s.deep = 0.3
-	s.soft = 1.0
+	s.art = A_KILL[made]
+	s.wild = over
 	s.mode = M_SHUT
 	if not full:
 		return
-	var l := _shape(S_LINES, 0.095, _shapes, MAX_SHAPES)
-	l.a = pos
-	l.b = wall if wall != Vector2.ZERO else Vector2.RIGHT
-	l.arc = 1.25 if wall != Vector2.ZERO else PI
-	l.r = pr * 0.78
-	l.n = (4 if wall != Vector2.ZERO else 5) + level
-	l.col = Pal.DARK
-	l.w = 6.0 + 1.0 * float(level)
 	if wall != Vector2.ZERO:
 		kick(-wall, 4.5)
 	if _pop_n > 2:
 		return
-	if level >= 2:
-		_ring(pos, pr * 0.7, pr * 1.5, 0.1, Pal.DARK, 5.0, 1.0)
-	var g := G.rng_fx
-	var cnt := 4 if level >= 1 else 3
-	var phase := g.randf() * TAU
+	# loose pieces thrown on along the blow that fall: the only ones that know which way is down
+	var cnt := 2 + level
 	for i in cnt:
-		var ang := phase + TAU * (float(i) + (g.randf() - 0.5) * 0.5) / float(cnt)
-		var dv := Mx.dir(ang)
-		if wall != Vector2.ZERO and dv.dot(wall) < 0.0:
-			dv = dv.bounce(wall)        # nothing flies into the wall
-		var p := _part(P_FRAG, pos + dv * rr * 1.1, dv * (520.0 + 220.0 * g.randf() + 90.0 * float(level)) + Vector2(0.0, -170.0), 0.085 + 0.03 * g.randf(), Rig.LW * 1.1, _op(col), 3.2, 1500.0)
-		p.len = rr * (0.7 + 0.4 * g.randf())
-		p.rot = ang + g.randf_range(-0.5, 0.5)
-		p.spin = (10.0 + 10.0 * g.randf()) * (1.0 if i % 2 == 0 else -1.0)
+		var dv := way.rotated((float(i) - 0.5 * float(cnt - 1)) * 0.62 + g.randf_range(-0.2, 0.2))
+		var p := _part(P_FRAG, pos + dv * rr * 0.9, dv * (430.0 + 260.0 * g.randf() + 170.0 * over) + Vector2(0.0, -190.0), 0.13 + 0.05 * g.randf(), Rig.LW * 1.1, s.col, 3.0, 1700.0)
+		p.len = rr * (0.42 + 0.34 * g.randf()) * (1.25 if made == &"big" else 1.0)
+		p.rot = g.randf() * TAU
+		p.spin = (14.0 + 12.0 * g.randf()) * (1.0 if i % 2 == 0 else -1.0)
+		if made == &"soft":
+			p.no = 4                    # a drop: it points where it flies
 
 
 ## A body that just died: a flat silhouette KNOCKED INTO THE AIR along the killing blow. It is held
@@ -1068,6 +1097,9 @@ func corpse(e: Enemy, dir: Vector2) -> void:
 	if _corpses.size() >= MAX_CORPSES:
 		return
 	var c: Corpse = Corpse.new() if _corpse_pool.is_empty() else _corpse_pool.pop_back()
+	if _corpse_frame != G.frame:
+		_corpse_frame = G.frame
+		_corpse_new = 0
 	var g := G.rng_fx
 	c.e = e
 	c.t = 0.0
@@ -1081,6 +1113,9 @@ func corpse(e: Enemy, dir: Vector2) -> void:
 	c.gpos = e.position
 	c.vel = e.push
 	e.push = Vector2.ZERO           # the flight is flown here: Enemy only counts the time
+	c.way = dir
+	c.loud = _corpse_new < 2
+	_corpse_new += 1
 	c.hc = maxf(e.body_h * 0.5, e.radius * 0.6) * e.draw_scale
 	c.rad = e.radius
 	c.z0 = e.z
@@ -1093,6 +1128,10 @@ func corpse(e: Enemy, dir: Vector2) -> void:
 ## World places whatever the death leaves behind — and returns where its middle was DRAWN, so the
 ## pop bursts out of the body and not out of the spot it stood on. Called by Feel.enemy_burst.
 func corpse_end(e: Enemy) -> Vector2:
+	_pop_wall = Vector2.ZERO
+	_pop_way = e.hurt_dir
+	_pop_over = minf(e.overkill, 1.5)
+	_pop_made = &"big" if e.is_elite or e.is_boss else MADE.get(e.kind, &"big" if e.radius > 32.0 else &"soft")
 	for i in _corpses.size():
 		var c := _corpses[i]
 		if c.e != e:
@@ -1100,6 +1139,7 @@ func corpse_end(e: Enemy) -> Vector2:
 		_corpses.remove_at(i)
 		c.e = null
 		_corpse_pool.append(c)      # read to the end of this call; nobody takes it before the next death
+		_pop_way = c.way
 		if c.t <= 0.0:
 			break                   # never flew (popped inside the freeze): it is where it stood
 		e.rotation = 0.0
@@ -1107,7 +1147,6 @@ func corpse_end(e: Enemy) -> Vector2:
 		e.radius = c.rad
 		_pop_wall = c.wall
 		return c.mid
-	_pop_wall = Vector2.ZERO
 	return e.chest()
 
 
@@ -1156,13 +1195,12 @@ func backing(pos: Vector2, dir: Vector2, r: float, col: Color = Pal.DARK) -> voi
 func buff(a: Actor, col: Color = Pal.DARK) -> void:
 	if a == null:
 		return
-	var c := a.chest()
-	ring(a.position, 64.0, 14.0, 0.14, col, 5.0, 0.5)
-	for i in 4:
-		var x := (float(i) - 1.5) * 15.0
-		var y0 := -8.0 - 12.0 * float(i % 2)
-		line(a.position + Vector2(x, y0), a.position + Vector2(x, y0 - 62.0 - 14.0 * float((i + 1) % 2)), col, 4.0, 0.14 + 0.02 * float(i))
-	star(c + Vector2(0.0, -a.body_h * 0.2), 30.0, 6, col, 0.1)
+	burst(a.position, 78.0, col, Pal.LIGHT, 0.2, 0.62)
+	for i in 3:
+		# three touches of the brush upwards, none beside the other and none as long
+		var x := (-21.0 if i == 0 else (17.0 if i == 1 else 4.0))
+		var y0 := (-6.0 if i == 0 else (-22.0 if i == 1 else -58.0))
+		line(a.position + Vector2(x, y0), a.position + Vector2(x * 1.3, y0 - (74.0 if i == 0 else (46.0 if i == 1 else 30.0))), col, (6.0 if i == 0 else 4.0), 0.14 + 0.03 * float(i))
 	a.hit_blink(col, Pal.LIGHT, 0.034, 0.034)
 
 
@@ -1807,7 +1845,10 @@ func _tick_corpses(dt: float, rdt: float) -> void:
 			continue
 		if not c.live:
 			c.live = true
-			c.e.tone_hold(Pal.DARK)
+			if c.loud:
+				c.e.tone_hold(Pal.DARK)
+			else:
+				c.e.tone_off()
 		if world.frozen:
 			continue                # the killing blow holds the body where it was struck
 		var e := c.e
@@ -1819,6 +1860,10 @@ func _tick_corpses(dt: float, rdt: float) -> void:
 			e.z_index = 1
 		e.blink_step(rdt)           # a dying body no longer runs its own blink clock
 		c.t += dt
+		if c.loud and c.t > 0.03:
+			# it leaves as a black slap; then you see who it was: his face squeezed shut, his line thick and torn
+			c.loud = false
+			e.tone_off()
 		# along the floor: it leaves at the speed of the knock and is still moving when it pops
 		var sp := c.vel.length()
 		if sp > 0.001:
@@ -1965,9 +2010,9 @@ func _draw_top(ci: CanvasItem) -> void:
 	for p in _parts:
 		match p.kind:
 			P_FRAG:
-				# a splinter: round at both ends, fat off-centre. It keeps its size and its weight
-				# to its last frame — it is there, and then it is not
-				Brush.put(ci, A_CHIP, p.no, 0, p.pos, Mx.dir(p.rot), (p.len + p.size) * 0.5, _op(p.col), Brush.FLAT)
+				# a broken bit of it, paper on its face and a black edge (one is in its colour, one all ink). It keeps
+				# its size and its weight to its last frame — it is there, and then it is not
+				Brush.put(ci, A_CHIP, p.no, 0, p.pos, Mx.dir(p.rot) if p.no < 4 else p.vel.normalized(), (p.len + p.size) * 0.5, _op(p.col))
 	if _speed_t > 0.0:
 		_draw_rush(ci, Pal.DARK, 96.0 * minf(1.0, _speed_t / _speed_dur * 3.0), 10.0)
 	if _flash_t > 0.0:
@@ -2010,11 +2055,19 @@ func _draw_wake(ci: CanvasItem, s: Shape, u: float) -> void:
 		Brush.line(ci, A_STREAK, i, 0, p0, p1, s.w * (1.5 if i == 1 else 1.15) * (1.0 - 0.2 * u), s.col, Brush.FLAT)
 
 
-## Kicked-up dust: a low puff on the floor, bigger and torn, then two curls that are gone.
+## Kicked-up dust: a torn lick along the floor the way it is thrown and a short one the other way; without a way
+## of its own two unlike ones, to both sides. Three drawings: thrown, torn, hairs and grit.
 func _draw_cloud(ci: CanvasItem, s: Shape, u: float) -> void:
-	var f := 0 if u < 0.3 else (1 if u < 0.7 else 2)
-	var side := 1.0 if s.seed % 2 == 0 else -1.0
-	Brush.stamp(ci, A_DUST, f, s.seed % 5, s.a + Vector2(0.0, -s.r * (0.3 + 0.25 * u)), Vector2(side * s.r * 1.25, 0.0), Vector2(0.0, s.r * 1.25), Pal.LIGHT)
+	var f := 0 if u < 0.3 else (1 if u < 0.68 else 2)
+	var r := s.r * 0.86
+	var side := (1.0 if s.b.x > 0.0 else -1.0) if absf(s.b.x) > 0.01 else (1.0 if s.seed % 2 == 0 else -1.0)
+	var one := s.b != Vector2.ZERO
+	# it lies on the floor: thrown up or down the court it leans that way, it is never stood on its end
+	var ax := Vector2(side, clampf(s.b.normalized().y, -0.7, 0.7) * 0.6).normalized() if one else Vector2(side, 0.0)
+	Brush.stamp(ci, A_DUST, f, s.seed % 5, s.a, ax * r, Vector2(0.0, r), Pal.LIGHT)
+	if s.n > 2 and (not one or f < 2):
+		var q := r * (0.46 if one else 0.78)
+		Brush.stamp(ci, A_DUST, f, s.seed % 5 + 1, s.a - ax * r * 0.3, ax * -q, Vector2(0.0, q), Pal.LIGHT)
 
 
 ## Numbers and labels are rasterised at TXT_K times their size and drawn back down: the camera
@@ -2187,21 +2240,15 @@ func _draw_boom(ci: CanvasItem, s: Shape, u: float) -> void:
 	Brush.put(ci, A_BOOM, f, s.seed % 7, s.a + Vector2(0.0, -s.r * 0.14 * u), Vector2.RIGHT, s.r * 0.86 * k, col, Brush.PLAIN, lerpf(1.0, s.squash, 0.6), false)
 
 
-## The kill puff, in three drawings and gone (see pop()): the body goes off as one solid round
-## shape; then the puff — white inside its contour, round-lobed, a size bigger every frame, two
-## short curved marks inside it; then it has come apart into a few small puffs that drift out.
+## The kill (see pop()): a slap of ink, it bursts, the pieces turn over, further, the last of them. Every drawing is
+## put further along the blow, the more so the harder the body was overkilled. Born on the hero it has no black slap.
 func _draw_puff(ci: CanvasItem, s: Shape) -> void:
 	var u := s.t / maxf(s.life, 0.001)
-	var hand := s.seed % 7
-	var at := s.a + s.b * (s.r * 0.3 * u)          # against a wall it drifts back off it
-	if u < 0.13:
-		if s.clear:
-			Brush.put(ci, A_PUFF, 1, hand, s.a, Vector2.RIGHT, s.r * 0.78, Pal.DARK)
-		else:
-			Brush.put(ci, A_PUFF, 0, hand, s.a, Vector2.RIGHT, s.r * 0.92, s.col, Brush.FLAT)
-		return
-	var f := 1 if u < 0.42 else (2 if u < 0.7 else 3)
-	Brush.put(ci, A_PUFF, f, hand, at, Vector2.RIGHT, s.r * (0.94 + 0.22 * u), Pal.DARK)
+	var f := 0 if u < 0.12 else (1 if u < 0.34 else (2 if u < 0.56 else (3 if u < 0.79 else 4)))
+	if s.clear and f == 0:
+		f = 1
+	var on := s.r * (-0.12 + (0.34 + 0.4 * s.wild) * (1.0 - (1.0 - u) * (1.0 - u)))
+	Brush.put(ci, s.art, f, s.seed % 6, s.a + s.b * on, s.b, s.r * (0.72 + 0.1 * u), s.col)
 
 
 ## Legacy name: one flat burst shape (kept for content that draws its own; `fat` > 1.3 = round lobes).
@@ -2218,10 +2265,10 @@ func _draw_ring(ci: CanvasItem, s: Shape, u: float) -> void:
 	var rr := lerpf(s.r, s.r2, e)
 	if rr < 1.5:
 		return
-	# the bigger it gets the more pieces it breaks into, none as long as the next: a wave that runs out over the
-	# floor, four drawings of it, and never a circle
+	# the bigger it gets the more pieces it breaks into, none as long as the next, some missing, none quite where the
+	# circle would be: a wave that runs out over the floor, four drawings of it, and never a circle
 	var big := maxf(s.r, s.r2)
-	var n := 2 if big < 60.0 else (3 if big < 170.0 else (4 if big < 320.0 else 6))
+	var n := 3 if big < 60.0 else (4 if big < 170.0 else (6 if big < 320.0 else 8))
 	var w := maxf(s.w, 3.6) * 2.9 * (1.0 - 0.25 * u)
 	var fr := 0 if u < 0.34 else (1 if u < 0.62 else (2 if u < 0.84 else 3))
 	var run := clampf((u - 0.12) / 0.88, 0.0, 1.0)
@@ -2235,7 +2282,9 @@ func _draw_ring(ci: CanvasItem, s: Shape, u: float) -> void:
 		var f := 0.5 + 0.9 * float(sd % 100) / 100.0
 		sd = _lcg(sd)
 		var jit := float(sd % 100) / 100.0 - 0.5
-		var span := TAU / float(n) * 0.66 * f * (1.0 - 0.72 * run)
+		if not lean and i > 0 and sd % 4 == 0:
+			continue                     # here it did not reach the paper
+		var span := minf(TAU / float(n) * 0.7 * f, 0.92) * (1.0 - 0.72 * run) if not lean else TAU / 3.0 * 0.66 * f * (1.0 - 0.72 * run)
 		if span * rr < 7.0:
 			continue
 		if lean:
@@ -2250,7 +2299,7 @@ func _draw_ring(ci: CanvasItem, s: Shape, u: float) -> void:
 		else:
 			var head := ph + TAU * (float(i) + 0.55 * jit) / float(n)
 			# not all of it is equally far
-			Brush.arc(ci, A_WAVE, fr, sd % 3, s.a, rr * (1.0 + 0.06 * jit), head - span, head, w * (1.0 + 0.4 * f), s.col, s.squash, mode)
+			Brush.arc(ci, A_WAVE, fr, sd % 3, s.a, rr * (0.96 + 0.2 * jit), head - span, head, w * (1.0 + 0.4 * f), s.col, s.squash, mode)
 
 
 ## Straight speed lines thrown along a hit (s.arc = half spread; PI = all round): born full
@@ -2286,7 +2335,7 @@ func _draw_bolt(ci: CanvasItem, s: Shape, u: float) -> void:
 	# links of drawn lightning laid end to end, every one another hand; a second way through the same air
 	# halfway, then it breaks up, first where it began
 	var w := (s.w + 3.0) * 5.6
-	var n := maxi(1, int(round(s.a.distance_to(s.b) / maxf(w * 2.4, 60.0))))
+	var n := maxi(1, int(round(s.a.distance_to(s.b) / maxf(w * 3.6, 60.0))))
 	var mode := Brush.FLAT if _is_ink(s.col) else Brush.PLAIN
 	for i in n:
 		var f := 0 if u < 0.36 else 1
@@ -2366,17 +2415,26 @@ func _draw_impact_backdrop(ci: CanvasItem) -> void:
 ## the rush lines of speed_lines() (ink) and the one-frame accent of flash() (its colour). Both
 ## ends of every mark are inside the field.
 func _draw_rush(ci: CanvasItem, col: Color, reach: float, w: float) -> void:
+	# torn tongues of ink off the edge of the sheet, in heaps with paper between them: never a wreath of even marks
 	var sh := _sheet()
 	var c := sh.get_center()
 	var sd := int(G.rt * 20.0) * 7919 + 13
-	for i in 18:
+	var ang := float(sd % 628) / 100.0
+	var end := ang + TAU - 0.3
+	while ang < end:
 		sd = _lcg(sd)
-		var d := Mx.dir(TAU * (float(i) + float(sd % 100) / 100.0 * 0.6) / 18.0)
+		var heap := 1 + sd % 3
+		for i in heap:
+			sd = _lcg(sd)
+			var k := float(sd % 100) / 100.0
+			var d := Mx.dir(ang)
+			var far := _ray_rect(c, d, sh) + 4.0
+			var ln := reach * (1.5 if i == 0 else 0.7) * (0.7 + 0.8 * k)
+			var tip := c + (d * (far - ln)).rotated((k - 0.5) * 0.12)
+			Brush.line(ci, A_GUSH, sd % 3, 0, c + d * far, tip, w * (4.6 if i == 0 else 2.6) * (0.8 + 0.5 * k), col, Brush.FLAT)
+			ang += 0.1 + 0.09 * k
 		sd = _lcg(sd)
-		var far := _ray_rect(c, d, sh) - w * 0.5 - 6.0
-		var ln := reach * (0.6 + 0.8 * float(sd % 100) / 100.0)
-		sd = _lcg(sd)
-		Brush.line(ci, A_STREAK, sd % 3, 0, c + d * (far - ln), c + d * far, w * (1.2 + 0.6 * float(sd % 100) / 100.0), col, Brush.FLAT)
+		ang += 0.34 + 0.62 * float(sd % 100) / 100.0
 
 
 ## The hurt frame: flat red lobes bite into the field from its left and right edges on the frame
