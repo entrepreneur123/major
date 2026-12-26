@@ -10,8 +10,9 @@ extends "res://src/jobs/mage_form.gd"
 ##   trait   메아리's extra bolt is a shard that leaves two 서리: every fourth throw brings the freeze on.
 ##   skill   얼음 기둥: pillars of ice come up where enemies are thickest; everything among them freezes.
 ##
-## Ice is told by its SHAPES: hard, straight-edged, faceted — the one place a ruler is right. A pale
-## cold blue face (Pal.MAGE_ICE_B) inside an ink contour, one white glint; thin lines in Pal.MAGE_ICE.
+## Ice is told by its DRAWINGS (tools/fx/jobs/mage_ice.py): splinters cut with straight strokes, a white face and
+## a cold blue one (Pal.MAGE_ICE) in an ink contour, broken off at the foot. It has a rhythm of its own: it is
+## there at once, it STANDS (nothing of it trembles), it cracks in black, it falls to pieces.
 ## Everything lives on the enemy (Enemy.add_stack / add_slow / stun / add_vuln): nothing here keeps a list.
 
 const CHILL := &"mage_chill"
@@ -46,30 +47,13 @@ const CINE_T_TITLE := 1.15
 const CINE_T_RAMP := 1.60
 const CINE_FREEZE := 2.5
 
-const INK := Pal.DARK
-
-# One-colour straight-edged outlines (unit space: x across, y from the root to the tip). Built once.
-const SHARD_C := Vector2(0.0, 0.45)
-static var SHARD := PackedVector2Array([
-	Vector2(0.04, 1.62), Vector2(0.5, 0.46), Vector2(0.24, -0.3), Vector2(-0.3, -0.22), Vector2(-0.48, 0.52),
-])
-const LANCE_C := Vector2(0.0, 0.6)
-static var LANCE := PackedVector2Array([
-	Vector2(0.0, 2.7), Vector2(0.4, 1.25), Vector2(0.66, 0.34), Vector2(0.2, 0.22), Vector2(0.15, -0.5),
-	Vector2(-0.15, -0.5), Vector2(-0.2, 0.22), Vector2(-0.6, 0.4), Vector2(-0.42, 1.2),
-])
-## The block a frozen body stands in (x: half-width units, y: 0 = the floor, 1 = the top of the head).
-const BLOCK_C := Vector2(0.0, 0.55)
-static var BLOCK := PackedVector2Array([
-	Vector2(-0.62, 0.0), Vector2(-1.0, 0.36), Vector2(-0.7, 0.9), Vector2(-0.16, 1.16), Vector2(0.52, 0.96),
-	Vector2(1.0, 0.44), Vector2(0.66, 0.0),
-])
-## A pillar of ice (y: 0 = the floor, 1 = its shoulder; the point stands above that).
-const PILLAR_C := Vector2(0.0, 0.5)
-static var PILLAR := PackedVector2Array([
-	Vector2(-0.4, 0.0), Vector2(0.42, 0.0), Vector2(0.56, 0.7), Vector2(0.08, 1.38), Vector2(-0.52, 0.8),
-])
-static var _hex := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
+static var A_HIT := Brush.art(&"mage_ice", &"hit")
+static var A_LANCE := Brush.art(&"mage_ice", &"lance")
+static var A_SPIKES := Brush.art(&"mage_ice", &"spikes")
+static var A_SHATTER := Brush.art(&"mage_ice", &"shatter")
+static var A_FROST := Brush.art(&"mage_ice", &"frost")
+static var A_BLOCK := Brush.art(&"mage_ice", &"block")
+static var A_CAST := Brush.art(&"mage_ice", &"cast")
 
 var _pl: Player = null
 var _clip_skill: Array = []
@@ -201,40 +185,32 @@ func has_marks() -> bool:
 	return false                      # nobody is cold: the bolt node keeps its last drawing
 
 
-## What the cold leaves on a body: small shards of frost at its feet (one for each 서리), or — frozen —
-## the block it stands in: a straight-edged outline round it and two glints across.
+## What the cold leaves on a body: ice that has grown up round its feet, bigger with every 서리; or, frozen, the
+## block it stands in, which cracks when it is about to let go.
 func draw_marks(ci: CanvasItem) -> void:
 	for e in G.world.enemies:
 		if e.dead:
 			continue
 		var at := e.position + Vector2(0.0, -e.z)
+		var flip := e.seed_id % 2 == 0
 		if frozen(e):
-			var hw := maxf(e.radius * 1.55, 30.0)
-			var hh := e.body_h * e.draw_scale + 12.0
-			Ink.form(ci, BLOCK, at + Vector2(0.0, 6.0), Vector2(hw, 0.0), Vector2(0.0, -hh), Color(0, 0, 0, 0), Pal.MAGE_ICE, 4.0, BLOCK_C, 1)
-			# three short parallel glints across its upper face (the mark of glass and ice)
-			var g0 := at + Vector2(-hw * 0.52, -hh * 0.66)
-			var gd := Vector2(hw * 0.3, -hh * 0.2)
-			Ink.stroke(ci, g0, g0 + gd, 3.0, Pal.MAGE_ICE)
-			Ink.stroke(ci, g0 + Vector2(hw * 0.2, hh * 0.03), g0 + Vector2(hw * 0.2, hh * 0.03) + gd * 0.7, 2.6, Pal.MAGE_ICE)
-			Ink.stroke(ci, at + Vector2(hw * 0.34, -hh * 0.2), at + Vector2(hw * 0.56, -hh * 0.34), 2.6, Pal.MAGE_ICE)
-			_facet(ci, SHARD, SHARD_C, at + Vector2(-hw * 0.84, 6.0), Vector2(8.0, 0.0), Vector2(-4.0, -13.0), 2.0)
-			_facet(ci, SHARD, SHARD_C, at + Vector2(hw * 0.8, 7.0), Vector2(-9.0, 0.0), Vector2(5.0, -16.0), 2.0)
+			var hw := maxf(e.radius * 1.5, 30.0)
+			var hh := (e.body_h * e.draw_scale + 16.0) * 0.5
+			var left := float(e.get_meta(M_FROZEN, 0.0)) - G.t
+			Brush.stamp(ci, A_BLOCK, 1 if left < 0.4 else 0, 0, at + Vector2(0.0, 7.0 - hh), Vector2(-hw if flip else hw, 0.0), Vector2(0.0, hh), Pal.MAGE_ICE)
 			continue
 		var n := e.stack_n(CHILL)
 		if n <= 0:
 			continue
-		var w := e.radius * 0.9
-		for i in n:
-			var k := float(i) - float(n - 1) * 0.5
-			var up := 10.0 + 3.0 * float((i + e.seed_id) % 3)
-			_facet(ci, SHARD, SHARD_C, at + Vector2(k * w * 0.7, 5.0), Vector2(6.4, 0.0), Vector2(k * 3.0, -up), 1.8)
+		var r := clampf(e.radius * 0.62, 11.0, 24.0)
+		_spike(ci, 2, e.seed_id, at + Vector2(-e.radius * 0.5, 6.0), r * (0.62 + 0.14 * float(n)), flip)
+		if n >= 2:
+			_spike(ci, 2, e.seed_id + 1, at + Vector2(e.radius * 0.62, 5.0), r * (0.42 + 0.14 * float(n)), not flip)
 
 
-## One faceted piece: the pale face in an ink contour and a white glint down it.
-static func _facet(ci: CanvasItem, pts: PackedVector2Array, c: Vector2, o: Vector2, bx: Vector2, by: Vector2, lw: float) -> void:
-	Ink.form(ci, pts, o, bx, by, Pal.MAGE_ICE_B, INK, lw, c, 1)
-	Ink.stroke(ci, o + by * 0.3 - bx * 0.08, o + by * 1.05 - bx * 0.02, maxf(lw * 0.8, 1.4), Pal.LIGHT)
+## The ice's drawing `k` standing on `o`.
+static func _spike(ci: CanvasItem, k: int, hand: int, o: Vector2, r: float, flip: bool) -> void:
+	Brush.stamp(ci, A_SPIKES, k, hand % 2, o, Vector2(-r if flip else r, 0.0), Vector2(0.0, r), Pal.MAGE_ICE)
 
 
 # ---- the bolts ------------------------------------------------------------------------------------------------------
@@ -254,7 +230,6 @@ func bolt_hit(p: Player, kind: int, e: Enemy, at: Vector2, dir: Vector2, sid: in
 	G.world.hit_one(e, h)
 	if not e.dead:
 		chill(e, 1 if kind == K_SMALL else 2)
-	_fx_chip(e.chest(), dir, big)
 	_pl = p
 	return 0 if big else 1            # the lance goes on through, like the plain big bolt
 
@@ -266,39 +241,32 @@ func shove(p: Player, list: Array[Enemy]) -> void:
 
 
 func fx_shove(p: Player, r: float) -> bool:
-	_fx_hex(p.position, r * 0.25, r, 0.2, 5.0)
-	_fx_pieces(p.position + Vector2(0.0, -20.0), r * 1.1, 8, 0.22, 8.0)
+	G.fx.play(A_FROST, p.position, Vector2(p.facing, 0.0), r, 0.3, {"col": Pal.MAGE_ICE, "ground": true})
+	_fx_pillars(p.position, r * 0.9, 4, 0.36, 0.34)
+	return true
+
+
+## The opening: ice breaks up out of the floor round the staff's foot, stands, cracks and falls.
+func fx_open(p: Player, at: Vector2) -> bool:
+	G.fx.play(A_SPIKES, at + Vector2(0.0, 3.0), Vector2(p.facing, 0.0), 33.0, 0.5, {"col": Pal.MAGE_ICE, "under": true, "hand": 1, "flip": p.facing < 0})
+	Sfx.play(&"shield_up", 0.3, 1.6)
 	return true
 
 
 func bolt_end(_kind: int, at: Vector2, _dir: Vector2) -> void:
-	_fx_pieces(at + Vector2(0.0, -30.0), 22.0, 3, 0.12, 5.0)
+	G.fx.play(A_SHATTER, at + Vector2(0.0, -30.0), Vector2.RIGHT, 18.0, 0.13, {"col": Pal.MAGE_ICE, "from": 1})
 
 
-## A flying shard: a straight-edged splinter, point first; the lance is long and barbed. It does not
-## flicker — ice is still — but two short cold lines trail it.
-func draw_bolt(ci: CanvasItem, kind: int, at: Vector2, dir: Vector2, age: float, _id: int) -> bool:
-	var n := Vector2(-dir.y, dir.x)
-	var grow := minf(1.0, age * 14.0 + 0.4)
-	if kind == K_BIG:
-		var r := 11.0
-		_facet(ci, LANCE, LANCE_C, at - dir * (r * 2.3 * grow), n * r, dir * (r * 1.3 * grow), 2.4)
-		Ink.stroke(ci, at - dir * 42.0 + n * 9.0, at - dir * 68.0 + n * 9.0, 2.6, Pal.MAGE_ICE)
-		Ink.stroke(ci, at - dir * 36.0 - n * 10.0, at - dir * 54.0 - n * 10.0, 2.6, Pal.MAGE_ICE)
-	else:
-		var r := 7.0 if kind == K_ECHO else 8.6
-		_facet(ci, SHARD, SHARD_C, at - dir * (r * 1.5 * grow), n * r, dir * (r * 1.5 * grow), 2.2)
-		Ink.stroke(ci, at - dir * 24.0 + n * 6.0, at - dir * 40.0 + n * 6.0, 2.2, Pal.MAGE_ICE)
-		Ink.stroke(ci, at - dir * 20.0 - n * 6.0, at - dir * 30.0 - n * 6.0, 2.2, Pal.MAGE_ICE)
+## A flying splinter, point first. It does not flicker or turn: ice is still; only what it drags behind it changes.
+func draw_bolt(ci: CanvasItem, kind: int, at: Vector2, dir: Vector2, age: float, id: int) -> bool:
+	var r := 20.0 if kind == K_BIG else (10.5 if kind == K_ECHO else 13.0)
+	Brush.put(ci, A_LANCE, (int(age * 14.0) + id) % 3, 0, at, dir, r * minf(1.0, age * 14.0 + 0.5), Pal.MAGE_ICE, Brush.PLAIN, 1.0, id % 2 == 0)
 	return true
 
 
 func fx_cast(_p: Player, kind: int, at: Vector2, dir: Vector2) -> bool:
-	# the shard breaks off the crystal: a few chips, and for the lance a crack of ink
-	_fx_pieces(at, 30.0 if kind == K_BIG else 20.0, 4 if kind == K_BIG else 3, 0.12, 6.0 if kind == K_BIG else 4.6)
-	if kind == K_BIG:
-		G.fx.ring(at, 6.0, 30.0, 0.1, INK, 3.0, 1.0)
-		G.fx.sparks(at, dir, 3, INK, 380.0, 0.4, 0.14, 2.6)
+	# it breaks off the crystal
+	G.fx.play(A_CAST, at - dir * 4.0, dir, 46.0 if kind == K_BIG else (24.0 if kind == K_ECHO else 31.0), 0.15 if kind == K_BIG else 0.12, {"col": Pal.MAGE_ICE})
 	return true
 
 
@@ -390,7 +358,7 @@ func _cine_start(p: Player) -> void:
 	Sfx.play(&"awaken_charge", 1.0, 1.3)
 	G.fx.dim(0.6)
 	G.fx.letterbox(true)
-	_fx_hex(p.position, 170.0, 24.0, 0.3, 3.0)
+	G.fx.play(A_FROST, p.position, Vector2(p.facing, 0.0), 120.0, 0.5, {"col": Pal.MAGE_ICE, "ground": true})
 
 
 func _cine_update(p: Player, f: float, dt: float) -> void:
@@ -403,22 +371,21 @@ func _cine_update(p: Player, f: float, dt: float) -> void:
 	else:
 		z = lerpf(0.95, 1.0, Mx.ease(Mx.E.OUT_QUAD, minf((t - CINE_T_SLAM - 0.12) / 0.35, 1.0)))
 	G.fx.base_zoom = z
-	# the cold gathers on the staff: splinters drawn in toward its head
+	# the cold gathers on the staff: splinters shoot out of its head, one way and another
 	if t >= CINE_T_RAISE and t < CINE_T_TURN:
 		_cine_t -= dt
 		if _cine_t <= 0.0:
-			_cine_t = 0.07
+			_cine_t = 0.09
 			var top := staff_top(p)
 			var a := G.rng_fx.randf() * TAU
-			_fx_pieces(top + Vector2(cos(a), sin(a)) * 12.0, 30.0, 3, 0.16, 5.0)
+			G.fx.play(A_CAST, top, Vector2(cos(a), sin(a)), G.rng_fx.randf_range(26.0, 44.0), 0.17, {"col": Pal.MAGE_ICE})
 
 
 func _cine_turn(p: Player) -> void:
 	lit = 1.0                         # the costume turns: the band, the crystal on the staff, the icicle
 	Sfx.play(&"blink", 0.9, 1.3)
 	var top := staff_top(p)
-	_fx_pieces(top, 54.0, 7, 0.2, 8.0)
-	G.fx.ring(top, 4.0, 40.0, 0.12, INK, 3.0, 1.0)
+	G.fx.play(A_SHATTER, top, Vector2.UP, 66.0, 0.24, {"col": Pal.MAGE_ICE, "under": true})
 	G.fx.impact_frame(2)
 
 
@@ -428,11 +395,14 @@ func _cine_slam(p: Player) -> void:
 	G.haptic(3)
 	G.world.add_hitstop(0.10, true)
 	var fx := G.fx
-	fx.burst(p.position, 130.0, INK, Pal.LIGHT, 0.16, 0.7)
-	_fx_hex(p.position, 20.0, 600.0, 0.36, 6.0)
-	_fx_hex(p.position, 10.0, 400.0, 0.42, 3.5)
-	_fx_pillars(p.position, 150.0, 7, 0.5, 0.55)
-	_fx_pieces(p.chest(), 190.0, 12, 0.3, 13.0)
+	# the frost runs from crack to crack over the whole floor: many of its own size, never one blown up
+	fx.play(A_FROST, p.position, Vector2(p.facing, 0.0), 190.0, 0.5, {"col": Pal.MAGE_ICE, "ground": true})
+	for i in 5:
+		var a := TAU * (float(i) + 0.35 + 0.14 * float((i * 3) % 4)) / 5.0
+		var out := Vector2(cos(a), sin(a) * 0.72)
+		fx.play(A_FROST, p.position + out * (205.0 + 24.0 * float((i * 2) % 3)), out.normalized(), 118.0 + 16.0 * float((i * 2) % 5), 0.44 + 0.03 * float(i % 3), {"col": Pal.MAGE_ICE, "ground": true})
+	_fx_pillars(p.position, 170.0, 5, 0.6, 0.5)
+	_fx_pillars(p.position, 380.0, 6, 0.7, 0.26)
 	fx.shake(1.0)
 	fx.flash(Pal.LIGHT, 0.4, 0.2)
 	fx.dim(0.0)
@@ -472,104 +442,42 @@ func _cine_end(_p: Player, _interrupted: bool) -> void:
 
 ## The staff's head: a long crystal held in two short claws; it stands a little taller while a throw gathers.
 func draw_staff_head(ci: CanvasItem, at: Vector2, d: Vector2, s: float, charge: float) -> bool:
-	var n := Vector2(d.y, -d.x)
-	var r := (6.4 + 2.0 * charge) * s
-	# two small crystals grow from the same root, one each side of the long one
-	_facet(ci, SHARD, SHARD_C, at + d * (1.0 * s), n * (r * 0.6) + d * (r * 0.1), (d * 0.8 + n * 0.62) * (r * 0.74), 1.6 * s)
-	_facet(ci, SHARD, SHARD_C, at + d * (1.0 * s), n * (r * 0.6) - d * (r * 0.1), (d * 0.8 - n * 0.62) * (r * 0.66), 1.6 * s)
-	_facet(ci, SHARD, SHARD_C, at + d * (1.6 * s), n * r, d * (r * 1.5), 2.0 * s)
+	# three splinters out of one root, the long one in the middle
+	var r := (7.4 + 2.2 * charge) * s
+	Brush.stamp(ci, A_SPIKES, 2, 0, at - d * (1.0 * s), Vector2(-d.y, d.x) * r, -d * r, Pal.MAGE_ICE)
 	return true
 
 
 ## The one extra cue: an icicle hangs from the hat's tip (it hangs straight DOWN, whatever the tip does).
 func draw_hat_cue(ci: CanvasItem, tip: Vector2, _back: Vector2, s: float) -> void:
-	_facet(ci, SHARD, SHARD_C, tip + Vector2(0.0, -1.6 * s), Vector2(4.0 * s, 0.0), Vector2(0.0, 7.6 * s), 1.7 * s)
+	Brush.stamp(ci, A_CAST, 0, 0, tip, Vector2(0.0, 11.0 * s), Vector2(-9.0 * s, 0.0), Pal.MAGE_ICE)
 
 
 func draw_palm(ci: CanvasItem, at: Vector2, k: float) -> bool:
-	# a flake: three straight strokes through one point
-	for i in 3:
-		var a := deg_to_rad(90.0 + 60.0 * float(i))
-		var v := Vector2(cos(a), sin(a)) * (9.5 * k)
-		Ink.stroke(ci, at - v, at + v, 4.6, INK)
-	for i in 3:
-		var a := deg_to_rad(90.0 + 60.0 * float(i))
-		var v := Vector2(cos(a), sin(a)) * (9.0 * k)
-		Ink.stroke(ci, at - v, at + v, 1.8, Pal.MAGE_ICE_B)
+	# it stands up out of his hand, and stands
+	_spike(ci, 2, 1, at + Vector2(0.0, 9.0), 8.6 * k, false)
 	return true
 
 
 # ---- effects: one function per moment ---------------------------------------------------------------------------------------
 
-## A six-sided outline on the ground (ice never draws a round ring).
-static func _hexagon(ci: CanvasItem, c: Vector2, r: float, w: float, col: Color, turn: float) -> void:
-	if r < 3.0:
-		return
-	for i in 6:
-		var a := turn + TAU * float(i) / 6.0
-		_hex[i] = c + Vector2(cos(a), sin(a)) * r
-	Ink.loop(ci, _hex, w, col, 6)
-
-
-## A six-sided outline that runs from `r0` to `r1` and is gone.
-func _fx_hex(c: Vector2, r0: float, r1: float, life: float, w: float) -> void:
-	G.fx.custom(func(ci: CanvasItem, u: float) -> void:
-		_hexagon(ci, c, lerpf(r0, r1, Mx.ease(Mx.E.OUT_CUBIC, u)), w * (1.0 - 0.5 * u), INK, 0.52), life, true)
-
-
-## Pillars of ice come up out of the floor inside `r` of `c` (`n` of them, the tallest `tall` × r)
-## and break off again. They shoot up in three frames, stand, and drop as they crack.
+## Ice comes up out of the floor inside `r` of `c`: `n` clumps of it, the tallest `tall` × r high. Up in one
+## drawing, it stands, cracks and breaks. The biggest stands nearest the middle, the rest anywhere.
 func _fx_pillars(c: Vector2, r: float, n: int, life: float, tall: float) -> void:
-	var sd := int(c.x * 5.0 + c.y * 3.0)
-	G.fx.custom(func(ci: CanvasItem, u: float) -> void:
-		var up := Mx.ease(Mx.E.OUT_BACK, minf(u / 0.12, 1.0))
-		var down := 1.0 - Mx.ease(Mx.E.IN_QUAD, clampf((u - 0.7) / 0.3, 0.0, 1.0))
-		# back row first: the ones nearest the camera are drawn last
-		for pass_i in 2:
-			for i in n:
-				var a := TAU * (float(i) + 0.31 * float((sd + i * 7) % 3)) / float(n)
-				var back := sin(a) < 0.0
-				if back != (pass_i == 0):
-					continue
-				var k := 0.45 + 0.4 * float((sd + i * 3) % 4) / 3.0
-				var o := c + Vector2(cos(a) * r * k, sin(a) * r * k * 0.8)
-				var h := r * tall * (0.62 + 0.38 * float((sd + i * 5) % 3) / 2.0) * up * down
-				if h < 4.0:
-					continue
-				var w := h * 0.3
-				var lean := cos(a) * 0.22
-				_facet(ci, PILLAR, PILLAR_C, o, Vector2(w, 0.0), Vector2(h * lean, -h), 2.6)
-		if n >= 5:
-			var hm := r * tall * 1.2 * up * down
-			if hm >= 4.0:
-				_facet(ci, PILLAR, PILLAR_C, c + Vector2(0.0, r * 0.1), Vector2(hm * 0.3, 0.0), Vector2(hm * 0.06, -hm), 2.8), life, false)
+	var sd := absi(int(c.x * 5.0 + c.y * 3.0))
+	var big := r * tall / 2.4            # (a clump is 2.4 times as high as its radius)
+	for i in n:
+		var k := (sd + i * 5) % 7
+		var a := TAU * (float(i) + 0.1 * float(k)) / float(n) + 0.7
+		var far := r * (0.5 + 0.075 * float((k * 3) % 7))
+		var o := c + Vector2(cos(a) * far, sin(a) * far * 0.72)
+		G.fx.play(A_SPIKES, o, _way(cos(a) < 0.0), big * (0.5 + 0.075 * float(k)), life * (0.72 + 0.045 * float(k)),
+			{"col": Pal.MAGE_ICE, "under": true, "hand": i % 2, "flip": cos(a) < 0.0})
 
 
-## Pieces of ice flung from `c` as far as `r`: `n` small facets (the same drawing as every shard),
-## tumbling, gone while they are still whole. The one loose effect of the form.
-func _fx_pieces(c: Vector2, r: float, n: int, life: float, size: float) -> void:
-	var sd := int(c.x * 3.0 + c.y * 7.0) + G.frame
-	G.fx.custom(func(ci: CanvasItem, u: float) -> void:
-		var out := Mx.ease(Mx.E.OUT_CUBIC, u)
-		var sz := size * (1.0 - 0.3 * u)
-		for i in n:
-			var k := (sd + i * 37) % 7
-			var a := TAU * (float(i) + 0.13 * float(k)) / float(n)
-			var dv := Vector2(cos(a), sin(a))
-			var o := c + dv * (r * (0.25 + 0.75 * out) * (0.7 + 0.05 * float(k))) + Vector2(0.0, r * 0.35 * u * u)
-			var spin := a + (1.6 + 0.4 * float(k)) * u * (1.0 if i % 2 == 0 else -1.0)
-			var up := Vector2(cos(spin), sin(spin))
-			_facet(ci, SHARD, SHARD_C, o, Vector2(-up.y, up.x) * sz, up * sz, 1.8), life, false)
-
-
-## A shard struck a body at `at`.
-func _fx_chip(at: Vector2, dir: Vector2, big: bool) -> void:
-	_fx_pieces(at - dir * 6.0, 38.0 if big else 28.0, 4 if big else 3, 0.14, 7.0 if big else 5.4)
-
-
-## `e` has just frozen: the block snaps shut round it.
+## `e` has just frozen: the ice cracks shut round it.
 func _fx_freeze(e: Enemy) -> void:
-	_fx_hex(e.position, e.radius * 2.6 + 20.0, e.radius * 1.2, 0.1, 3.0)
+	G.fx.play(A_FROST, e.position + Vector2(0.0, 4.0), Vector2.RIGHT, e.radius * 1.3 + 18.0, 0.22, {"col": Pal.MAGE_ICE, "ground": true, "squash": 0.6, "flip": e.seed_id % 2 == 0})
 	Sfx.play(&"shield_up", 0.45, 1.6)
 
 
@@ -577,39 +485,34 @@ func _fx_freeze(e: Enemy) -> void:
 func _fx_shatter(at: Vector2, r: float) -> void:
 	var fx := G.fx
 	# A whole block going off is one event to the eye: the first three of a beat are drawn in full,
-	# the rest of that beat only run their ring (and the frame stays cheap).
+	# the rest of that beat only come apart small (and the frame stays cheap).
 	if G.t - _sh_t > 0.12:
 		_sh_t = G.t
 		_sh_n = 0
 	_sh_n += 1
+	fx.play(A_SHATTER, at + Vector2(0.0, -26.0), _way(_sh_n % 2 == 0), r * (0.92 if _sh_n <= 3 else 0.55), 0.22 if _sh_n <= 3 else 0.14,
+		{"col": Pal.MAGE_ICE, "flip": _sh_n % 2 == 0, "from": 0 if _sh_n <= 3 else 1})
 	if _sh_n > 3:
-		_fx_hex(at, r * 0.3, r, 0.14, 3.0)
 		return
-	fx.burst(at, r * 0.8, INK, Pal.LIGHT, 0.1, 0.62)
-	_fx_hex(at, r * 0.3, r, 0.14, 3.0)
-	_fx_pieces(at + Vector2(0.0, -26.0), r * 1.05, 8, 0.24, 10.0)
 	fx.shake(0.16)
 	Sfx.play(&"shield_break", 0.6, 1.25)
 
 
-## Skill 0.00: the pillars are called up at `c` (radius `r`). What waits on the ground is a thin
-## six-sided outline with a second one closing on it — straight edges, never a filled area.
+## Skill 0.00: the pillars are called up at `c` (radius `r`). While they wait the floor freezes over: cracks run out
+## from the middle as far as it will reach, and the rim closes. Lines only, never a filled area.
 func _fx_sk_begin(p: Player, c: Vector2, r: float) -> void:
 	var fx := G.fx
-	fx.custom(func(ci: CanvasItem, u: float) -> void:
-		_hexagon(ci, c, r, 3.0, Pal.MAGE_ICE, 0.52)
-		_hexagon(ci, c, maxf(r * (1.0 - u) + 4.0, 4.0), 2.0, Pal.MAGE_ICE, 0.52 + u * 0.5), SK_T_LAND, true)
-	_fx_hex(p.position, 90.0, 18.0, 0.3, 3.0)
+	fx.play(A_FROST, c, Vector2(p.facing, 0.0), r, SK_T_LAND, {"col": Pal.MAGE_ICE, "ground": true})
+	fx.play(A_CAST, staff_top(p), Vector2.UP, 38.0, 0.18, {"col": Pal.MAGE_ICE, "follow": p})
 	fx.zoom_punch(0.02)
 
 
 ## Skill 0.45: the pillars come up at `c`, freezing `hits` enemies.
 func _fx_sk_land(c: Vector2, r: float, hits: int, full: bool = true) -> void:
 	var fx := G.fx
-	fx.burst(c, r * 0.9, INK, Pal.LIGHT, 0.14, 0.7)
-	_fx_hex(c, r * 0.5, r * 1.35, 0.26, 5.0)
-	_fx_pillars(c, r * 0.92, 7, 0.55, 0.5)
-	_fx_pieces(c + Vector2(0.0, -20.0), r * 1.2, 10, 0.3, 11.0)
+	fx.play(A_SPIKES, c + Vector2(0.0, r * 0.16), _way(c.x < G.world.player.position.x), r * (0.4 if full else 0.3), 0.62, {"col": Pal.MAGE_ICE, "under": true, "hand": 0, "flip": c.x < G.world.player.position.x})
+	_fx_pillars(c, r * 0.95, 6 if full else 4, 0.62, 0.62)
+	fx.play(A_FROST, c, Vector2.LEFT, r * 1.04, 0.3, {"col": Pal.MAGE_ICE, "ground": true, "from": 3})
 	fx.dust(c, 5, 170.0)
 	fx.shake(0.7 if full else 0.4)
 	if not full:                       # the second one of 마법 한 번 더: no black frame, no flash

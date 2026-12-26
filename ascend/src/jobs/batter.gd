@@ -105,8 +105,74 @@ const BT1: Array[float] = [241.0, 101.0, 208.0]
 static var STANCE_B: PackedFloat32Array = Rig.pose(Keys.arms(BT0, ON, {
 	"torso": 5, "spine": 5, "head": -2, "legF": 25, "kneeF": 18, "legB": -21, "kneeB": 14, "twist": -2,
 }))
-static var RUN_B: Dictionary = Rig.run_style({"lean": 14.0, "arm_swing": 40.0, "elbow": 60.0, "knee": 64.0, "bob": 3.4, "sink": 2.4,
-	"sq": 0.03, "cycle_px": TAU / Player.RUN_PHASE_PER_PX})
+
+# HOW HE MOVES (Job.moves). He runs like a man between two bases: long strides, chest down, one arm pumping for two;
+# the other holds the bat by its end and lets it trail out behind him like a tail.
+const STRIDE_K := 0.93
+static var RUN_B: Dictionary = Rig.run_style({"lean": 19.0, "arm_swing": 58.0, "elbow": 76.0, "knee": 80.0, "bob": 4.4, "sink": 2.6,
+	"spine": 9.0, "twist": 6.0, "sq": 0.045, "cycle_px": TAU / (Player.RUN_PHASE_PER_PX * STRIDE_K)})
+
+## Off: out of the stance he throws himself forward, low, the front arm rowing; the bat is still up behind him and
+## drops into his trail.
+static var M_START: Array = Rig.clip(Player.ZERO, [
+	{"t": 0.0, "p": {"torso": 17, "spine": 9, "head": -12, "rootY": 5, "squash": -0.10, "armF": -30, "elbowF": 58, "weaponF": -66, "armB": 26, "elbowB": 14, "weaponB": -40}},
+	{"t": 0.36, "p": {"torso": 15, "spine": 6, "head": -10, "rootY": 3, "squash": 0.03, "armF": -12, "elbowF": 16, "weaponF": 20, "armB": 10}, "e": "out_quad"},
+	{"t": 0.68, "p": {"torso": 3, "spine": 1, "head": -3, "rootY": 0, "squash": 0.0, "armF": 3, "elbowF": -3, "weaponF": 15}, "e": "in_out_sine"},
+	{"t": 1.0, "p": {}, "e": "in_out_sine"},
+])
+## Stopping: he slides in. The front leg goes out stiff ahead of him, he sits back over the other, the free arm and the
+## bat out behind for balance. Then he pops up over the foot, and the bat goes back to his shoulder last.
+static var M_STOP: Array = Rig.clip(Player.ZERO, [
+	{"t": 0.0, "p": {"torso": -6, "spine": -4, "head": 2, "rootX": -4, "rootY": 3.5, "squash": -0.05, "armF": 66, "elbowF": -84, "weaponF": 76, "armB": 96, "elbowB": 12, "weaponB": -20, "legF": 14, "kneeF": -6, "legB": 2, "kneeB": 18}},
+	{"t": 0.16, "p": {"torso": -33, "spine": -14, "head": 20, "rootX": -13, "rootY": 10, "squash": -0.10, "armF": 58, "elbowF": -86, "weaponF": 94, "armB": 142, "elbowB": -22, "weaponB": -30, "legF": 29, "kneeF": -13, "legB": 27, "kneeB": 60}, "e": "out_quad"},
+	{"t": 0.40, "p": {"torso": -30, "spine": -13, "head": 19, "rootX": -11, "rootY": 9.5, "squash": -0.09, "armF": 62, "elbowF": -84, "weaponF": 90, "armB": 134, "elbowB": -16, "weaponB": -28, "legF": 27.5, "kneeF": -13, "legB": 25, "kneeB": 56}},
+	{"t": 0.64, "p": {"torso": 13, "spine": 7, "head": -8, "rootX": 5, "rootY": 1, "squash": 0.06, "armF": 34, "elbowF": -40, "weaponF": 36, "armB": 60, "elbowB": 26, "weaponB": 4, "legF": 2, "kneeF": 8, "legB": -4, "kneeB": -2}, "e": "in_out_quad"},
+	{"t": 0.82, "p": {"torso": -5, "spine": -3, "head": 3, "rootX": -2, "rootY": 2, "squash": -0.04, "armF": -8, "elbowF": 9, "weaponF": -14, "armB": 0, "elbowB": 0, "weaponB": 0, "legF": 0, "kneeF": 0, "legB": 0, "kneeB": 0}, "e": "in_out_sine"},
+	{"t": 1.0, "p": {}, "e": "in_out_sine"},
+], {"lag": {"armF": 0.03, "weaponF": 0.05}})
+## Turning round between two bases: he drops onto the outer foot, a hand almost on the floor, and pushes off again.
+static var M_TURN: Array = Rig.clip(Player.ZERO, [
+	{"t": 0.0, "p": {"torso": 24, "spine": 12, "head": -16, "rootY": 9, "squash": -0.13, "armF": 22, "elbowF": -4, "weaponF": -52, "armB": 34, "elbowB": -44, "twist": -6}},
+	{"t": 0.38, "p": {"torso": 18, "spine": 9, "head": -12, "rootY": 6, "squash": -0.07, "armF": 6, "elbowF": 0, "weaponF": -8, "armB": 20, "elbowB": -22, "twist": 4}, "e": "out_quad"},
+	{"t": 0.7, "p": {"torso": -3, "spine": -2, "head": 2, "rootY": -1, "squash": 0.03, "armF": -4, "weaponF": 16}, "e": "in_out_sine"},
+	{"t": 1.0, "p": {}, "e": "in_out_sine"},
+])
+## Hit by the pitch: the front foot leaves the floor, the bat flies up in one hand. He stamps back down into a crouch, both
+## hands on it again, and glares.
+static var M_HURT_B: Array = Rig.clip(STANCE_B, [
+	Keys.k(0.0, [-130, 26, -186], [-96, -14, 90], {"torso": -27, "spine": -30, "head": -16, "rootX": -8, "legF": 58, "kneeF": 14, "legB": -12, "kneeB": 24, "squash": 0.03, "headSq": 0.09, "twist": 6}),
+	Keys.k(0.24, [-138, 22, -192], [-108, -14, 90], {"torso": -32, "spine": -33, "head": -20, "rootX": -10, "legF": 66, "kneeF": 22, "legB": -10, "kneeB": 28, "squash": 0.0, "headSq": 0.05, "twist": 7}),
+	Keys.k(0.58, [-84, 108, -122], ON, {"torso": 30, "spine": 20, "head": -20, "rootX": 1, "legF": 48, "kneeF": 66, "legB": -38, "kneeB": 20, "squash": -0.17, "twist": -3}, "in_quad"),
+	Keys.k(0.76, [-94, 106, -132], ON, {"torso": 24, "spine": 16, "head": -16, "rootX": 1, "legF": 42, "kneeF": 52, "legB": -34, "kneeB": 22, "squash": -0.09, "twist": -3}, "out_quad"),
+	{"t": 1.0, "p": {}, "e": "in_out_sine"},
+], {"lag": {"head": 0.05}})
+## From behind: pitched off his feet, arms back, the bat dragging; one long lunge saves him.
+static var M_HURT_F: Array = Rig.clip(STANCE_B, [
+	Keys.k(0.0, [-84, 12, -104], [-92, -10, 90], {"torso": 24, "spine": -34, "head": -26, "rootX": 7, "legF": 16, "kneeF": 20, "legB": -44, "kneeB": 52, "squash": 0.05, "headSq": 0.09, "twist": -5}),
+	Keys.k(0.24, [-92, 10, -112], [-102, -10, 90], {"torso": 31, "spine": -38, "head": -32, "rootX": 10, "legF": 30, "kneeF": 40, "legB": -50, "kneeB": 58, "squash": 0.02, "headSq": 0.05, "twist": -6}),
+	Keys.k(0.58, [-70, 60, -92], [30, 40, 90], {"torso": 44, "spine": 22, "head": -22, "rootX": 9, "legF": 64, "kneeF": 72, "legB": -50, "kneeB": 6, "squash": -0.16, "twist": 4}, "in_quad"),
+	Keys.k(0.76, [-86, 88, -118], [-30, 60, 30], {"torso": 30, "spine": 16, "head": -14, "rootX": 6, "legF": 52, "kneeF": 56, "legB": -42, "kneeB": 6, "squash": -0.10, "twist": 2}, "out_quad"),
+	{"t": 1.0, "p": {}, "e": "in_out_sine"},
+], {"lag": {"head": 0.05}})
+
+## The opening: at the plate. The end of the bat knocks on its far side, on its near side; then it comes up level, he looks
+## along it at the one he means, and lays it on his shoulder.
+const OP_TAP1 := 0.11
+const OP_TAP2 := 0.29
+static var C_OPEN: Array = Rig.clip(STANCE_B, [
+	Keys.k(0.0, [44, 14, 62], [-34, 88, 90], {"torso": 25, "spine": 15, "head": 4, "rootX": 1, "legF": 30, "kneeF": 26, "legB": -24, "kneeB": 20, "squash": -0.04}),
+	Keys.k(OP_TAP1, [34, 6, 41], [-34, 90, 90], {"torso": 34, "spine": 21, "head": 0, "rootX": 3, "legF": 34, "kneeF": 38, "legB": -27, "kneeB": 24, "squash": -0.11}, "in_quad"),
+	Keys.k(0.20, [44, 20, 66], [-34, 86, 90], {"torso": 25, "spine": 14, "head": 4, "rootX": 1, "legF": 30, "kneeF": 26, "legB": -24, "kneeB": 20, "squash": -0.02}, "out_quad"),
+	Keys.k(OP_TAP2, [23, 11, 32], [-34, 90, 90], {"torso": 33, "spine": 20, "head": 0, "rootX": 2, "legF": 33, "kneeF": 36, "legB": -26, "kneeB": 24, "squash": -0.10}, "in_quad"),
+	Keys.k(0.36, [26, 30, 48], [-36, 86, 90], {"torso": 20, "spine": 12, "head": 0, "rootX": 0, "legF": 29, "kneeF": 26, "legB": -23, "kneeB": 20, "squash": -0.03}, "out_quad"),
+	Keys.k(0.50, [92, 6, 104], [-52, 70, 90], {"torso": 17, "spine": 4, "head": -8, "rootX": 7, "legF": 40, "kneeF": 36, "legB": -32, "kneeB": 2, "squash": 0.02, "twist": 7}, "in_out_quad"),
+	Keys.k(0.57, [86, 6, 94], [-54, 72, 90], {"torso": 16, "spine": 4, "head": -10, "rootX": 7, "legF": 40, "kneeF": 37, "legB": -32, "kneeB": 2, "squash": -0.02, "twist": 6}, "in_out_sine"),
+	Keys.k(0.68, [87, 6, 95], [-54, 72, 90], {"torso": 16, "spine": 4, "head": -11, "rootX": 7, "legF": 40, "kneeF": 37, "legB": -32, "kneeB": 2, "squash": -0.02, "twist": 6}),
+	Keys.k(0.77, [34, 16, 34], [-58, 64, 60], {"torso": 8, "spine": 5, "head": -3, "rootX": 2, "legF": 29, "kneeF": 24, "legB": -24, "kneeB": 10, "squash": -0.05, "twist": 2}, "in_quad"),
+	Keys.k(0.84, [-46, 50, -52], [-60, 52, 26], {"torso": 1, "spine": 1, "head": 1, "rootX": -1, "legF": 26, "kneeF": 18, "legB": -21, "kneeB": 14, "squash": 0.02, "twist": -2}, "linear"),
+	Keys.k(0.92, [-124, 106, -166], ON, {"torso": 1, "spine": 2, "head": 1, "rootX": -2, "legF": 25, "kneeF": 19, "legB": -21, "kneeB": 17, "squash": -0.05, "twist": -4}, "out_quad"),
+	{"t": 1.0, "p": {}, "e": "in_out_sine"},
+], {"lag": {"head": 0.03}})
 
 ## The win gesture: the bat falls off his shoulder, comes up at the end of a long arm and points at the far wall:
 ## that is where the next one goes. It falls back onto the shoulder the way it came: never past his face.
@@ -256,6 +322,8 @@ func _init() -> void:
 	engage_range = 120.0
 	stance = STANCE_B
 	run_style = RUN_B
+	moves = {&"start": [M_START, 0.24], &"stop": [M_STOP, 0.56], &"turn": [M_TURN, 0.24], &"hurt_b": M_HURT_B, &"hurt_f": M_HURT_F}
+	handling = {"kick": 0.7, "accel": 1.2, "stop": 0.9}
 	awaken_name = "홈런왕"
 	awaken_title = "야구선수 각성"
 	awaken_tagline = "방망이가 커지고, 홈런에 공까지 같이 날아간다."
@@ -337,32 +405,63 @@ func win_clip() -> Dictionary:
 		"on_start": _move_start, "on_end": _move_end, "events": [{"t": 0.27, "fn": _win_point}]})
 
 
+func open_clip() -> Dictionary:
+	return open_move(&"batter_open", C_OPEN, 1.0, {
+		"on_start": _move_start, "on_end": _move_end, "events": [{"t": OP_TAP1, "fn": _open_tap}, {"t": OP_TAP2, "fn": _open_tap}]})
+
+
+func _open_tap(p: Player) -> void:
+	Sfx.play(&"keg_kick", 0.2, 2.0)
+	_fx_tap(p)
+
+
 func _win_point(_p: Player) -> void:
 	Sfx.play(&"swing_2", 0.35, 1.1)
 
 
-## He weighs the bat in his hands: now and then its end draws two small circles behind him, and the heel of
-## the front foot taps the floor with it.
-func idle_pose(_p: Player, out: PackedFloat32Array, time: float) -> void:
+## How long he has been standing: a habit begins only when he has come to rest, never in the middle of a stop.
+var _rest_from := -9.0
+var _rest_last := -9.0
+func _rested(p: Player, time: float) -> float:
+	if p == null:
+		return time                 # a picture on a card
+	if p.stop_frac() >= 0.0 or absf(time - _rest_last) > 0.1:
+		_rest_from = time
+	_rest_last = time
+	return time - _rest_from
+
+
+## He waits for the pitch: the end of the bat draws small circles behind him; every few seconds he lets it down off the
+## shoulder for a slow half swing, sights along it over the plate, and has it back up at once.
+const HABIT := 4.3
+func idle_pose(p: Player, out: PackedFloat32Array, time: float) -> void:
 	Rig.idle(out, stance, time, 1.0)
-	var u := fposmod(time + 1.2, 3.6) / 1.1
-	if u < 1.0:
-		var k := sin(u * PI)
-		out[Rig.WEAPON_F] += 13.0 * k * sin(u * TAU * 2.0)
-		out[Rig.ELBOW_F] += 6.0 * k * cos(u * TAU * 2.0)
-		out[Rig.TORSO] -= 2.5 * k
-		out[Rig.KNEE_F] += 7.0 * k * absf(sin(u * TAU))
+	var c := fposmod(_rested(p, time), HABIT)
+	var h := smoothstep(2.35, 2.78, c) * (1.0 - smoothstep(3.2, 3.62, c))
+	out[Rig.WEAPON_F] += 6.0 * sin(time * 3.4) * (1.0 - h)
+	out[Rig.ELBOW_F] += 3.0 * cos(time * 3.4)
+	if c > 2.0:
+		# a breath back before it, a little too far up after it
+		var back := smoothstep(2.0, 2.3, c) * (1.0 - smoothstep(2.35, 2.55, c))
+		var over := smoothstep(3.4, 3.66, c) * (1.0 - smoothstep(3.66, 4.15, c))
+		out[Rig.ARM_F] += 171.0 * h + 6.0 * back - 5.0 * over
+		out[Rig.ELBOW_F] += -91.0 * h - 18.0 * back + 6.0 * over
+		out[Rig.WEAPON_F] += 142.0 * h + 26.0 * back - 18.0 * over
+		out[Rig.TORSO] += 13.0 * h - 8.0 * back - 3.0 * over
+		out[Rig.SPINE] += 5.0 * h - 6.0 * back
+		out[Rig.HEAD] += -9.0 * h + 7.0 * back
+		out[Rig.TWIST] += 6.0 * h - 3.0 * back
+		Rig.plant(out, out, 5.0 * h - 5.0 * back - 1.5 * over, 3.5 * h + 1.5 * back)
 	_on(out)
 
 
+## The bat trails behind him, level, and nods with every stride a beat late; the arm that carries it only answers.
 func run_pose(_p: Player, out: PackedFloat32Array, phase: float) -> void:
-	Rig.run(out, stance, phase, run_style)
-	# one hand carries the bat on his shoulder and only rides the steps, the other arm swings with the legs
-	var s1 := sin(phase)
-	var s2 := sin(phase * 2.0)
-	out[Rig.ARM_F] = -24.0 + s1 * 6.0
-	out[Rig.ELBOW_F] = 124.0 + s2 * 4.0
-	out[Rig.WEAPON_F] = -128.0 + s2 * 4.0 - out[Rig.ARM_F] - out[Rig.ELBOW_F]
+	var ph := phase * STRIDE_K
+	Rig.run(out, stance, ph, run_style)
+	out[Rig.ARM_F] = -50.0 + sin(ph + 1.9) * 15.0
+	out[Rig.ELBOW_F] = 20.0 + sin(ph + 1.3) * 12.0
+	out[Rig.WEAPON_F] = -98.0 + sin(ph * 2.0 - 1.3) * 9.0 - out[Rig.ARM_F] - out[Rig.ELBOW_F]
 	out[Rig.WEAPON_B] = 90.0 - out[Rig.ARM_B] - out[Rig.ELBOW_B]
 
 
@@ -1026,26 +1125,58 @@ func draw_accessory(ci: CanvasItem, j: Rig.Joints) -> void:
 
 
 # --- effects (every G.fx call lives here) ---------------------------------------------------------------------------
+# All of it is drawn by hand: tools/fx/jobs/batter.py. Wood on leather and the dirt of the infield, nothing else.
 
-## Level round him: a long flat crescent.
+static var A_SWING := Brush.art(&"batter", &"swing")
+static var A_BIG := Brush.art(&"batter", &"big")
+static var A_TAIL := Brush.art(&"batter", &"tail")
+static var A_SHOT := Brush.art(&"batter", &"shot")
+static var A_CRACK := Brush.art(&"batter", &"crack")
+static var A_COIL := Brush.art(&"batter", &"coil")
+static var A_DUST := Brush.art(&"batter", &"dust")
+
+
+## The dirt goes up at `at`, most of it to the side `way` (the sign counts).
+func _fx_dirt(at: Vector2, way: float, r: float, life: float = 0.3) -> void:
+	G.fx.play(A_DUST, at, Vector2(-1.0 if way < 0.0 else 1.0, 0.0), r, life, {"col": Pal.BATTER, "under": true, "flip": way < 0.0})
+
+
+## The ball leaves the bat at `at`.
+func _fx_crack(at: Vector2, dir: Vector2, r: float, life: float) -> void:
+	G.fx.play(A_CRACK, at, dir, r, life, {"col": Pal.BATTER})
+
+
+## The end of the bat on the plate.
+func _fx_tap(p: Player) -> void:
+	var tip := p.to_world(p.j.tip(Look.reach(awakened) * 0.9))
+	_fx_dirt(Vector2(tip.x, p.position.y + 3.0), float(p.facing), 26.0, 0.24)
+
+
+## Level round him, flat on the air: the barrel is the fat end.
 func _fx_flat(p: Player, r: float) -> void:
 	G.fx.slash(p.position + Vector2(0.0, -42.0), p.aim.angle() + 0.1 * float(p.facing), r * 1.06, 172.0,
-		{"col": Pal.BATTER, "thick": 23.0, "life": 0.15, "sweep": -float(p.facing), "squash": 0.38, "follow": p})
+		{"col": Pal.BATTER, "thick": 27.0, "life": 0.17, "sweep": -float(p.facing), "squash": 0.38, "follow": p, "art": A_SWING})
 
 
-## Straight down in front of him, and dust where the end of the bat stops.
+## Straight down in front of him, and the dirt jumps where the end of the bat stops.
 func _fx_down(p: Player, r: float) -> void:
 	G.fx.slash(p.position + Vector2(0.0, -40.0), p.aim.angle() + 0.05 * float(p.facing), r, 128.0,
-		{"col": Pal.BATTER, "thick": 24.0, "life": 0.15, "sweep": float(p.facing), "squash": 0.94, "follow": p})
-	G.fx.dust(p.position + p.aim * (r * 0.72), 3, 100.0)
+		{"col": Pal.BATTER, "thick": 29.0, "life": 0.17, "sweep": float(p.facing), "squash": 0.94, "follow": p, "art": A_SWING})
+	_fx_dirt(p.position + p.aim * (r * 0.74) + Vector2(0.0, 3.0), p.aim.x, 38.0, 0.28)
 
 
-## From low behind him up over his front shoulder; a small burst where the ball sat on the bat.
+## From low behind him up over his front shoulder; the crack where the ball sat on the bat.
 func _fx_up(p: Player, r: float) -> void:
 	G.fx.slash(p.position + Vector2(0.0, -46.0), p.aim.angle() - 0.25 * float(p.facing), r * 1.05, 176.0,
-		{"col": Pal.BATTER, "thick": 27.0, "life": 0.16, "sweep": -float(p.facing), "squash": 0.78, "follow": p})
-	_fx_rays(p.position + p.aim * 66.0 + Vector2(0.0, -58.0), 12.0, 44.0, 6, p.aim.angle() + 0.3, TAU, 6.0, 0.14)
-	G.fx.dust(p.position - p.aim * 12.0, 3, 100.0)
+		{"col": Pal.BATTER, "thick": 31.0, "life": 0.18, "sweep": -float(p.facing), "squash": 0.78, "follow": p, "art": A_SWING})
+	_fx_crack(p.position + p.aim * 62.0 + Vector2(0.0, -58.0), p.aim, 27.0, 0.15)
+	_fx_dirt(p.position - p.aim * 14.0 + Vector2(0.0, 3.0), -p.aim.x, 24.0, 0.22)
+
+
+## A stroke of the brush behind something that flies: three drawings take turns. `w` = its width.
+static func _draw_tail(ci: CanvasItem, c: Vector2, d: Vector2, ln: float, w: float, age: float) -> void:
+	if ln > 12.0:
+		Brush.line(ci, A_TAIL, int(age * 24.0) % 3, 0, c - d * ln, c + d * 1.0, w, Pal.BATTER)
 
 
 func _draw_ball(pr: Projectile) -> void:
@@ -1053,10 +1184,7 @@ func _draw_ball(pr: Projectile) -> void:
 	var sink := smoothstep(0.0, 200.0, pr.travelled)
 	# it leaves from the bat, a little ahead of where it is reckoned
 	var c := Vector2(0.0, -lerpf(pr.height, 34.0, sink)) + d * (34.0 * (1.0 - sink))
-	var tail := minf(pr.travelled, 74.0)
-	if tail > 10.0:
-		Ink.taper(pr, c - d * tail, c - d * 4.0, 1.0, 8.4, Pal.BATTER)
-	Ink.disc(pr, c, Look.BALL_R + 3.2, Pal.LIGHT)
+	_draw_tail(pr, c, d, minf(pr.travelled, 92.0), 19.0, pr.age)
 	Look.ball(pr, c, Look.BALL_R, pr.age * 26.0)
 
 
@@ -1065,78 +1193,64 @@ func _draw_ball_jump(pr: Projectile) -> void:
 	var u := clampf(pr.travelled / maxf(pr.max_range - 40.0, 1.0), 0.0, 1.0)
 	var c := Vector2(0.0, -34.0 - 40.0 * 4.0 * u * (1.0 - u))
 	var d := (pr.vel.normalized() + Vector2(0.0, -(1.0 - 2.0 * u) * 0.8)).normalized()
-	if pr.travelled > 10.0:
-		Ink.taper(pr, c - d * minf(pr.travelled, 48.0), c - d * 4.0, 1.0, 7.0, Pal.BATTER)
-	Ink.disc(pr, c, Look.BALL_R + 3.2, Pal.LIGHT)
+	_draw_tail(pr, c, d, minf(pr.travelled, 58.0), 16.0, pr.age)
 	Look.ball(pr, c, Look.BALL_R, pr.age * 22.0)
 
 
-## Nobody left to jump to: it hops off the body and is gone.
+## Nobody left to jump to: it hops off the body and is gone. (Only the ball itself: his gear.)
 func _fx_ball_off(at: Vector2, vel: Vector2) -> void:
 	var side := -signf(vel.x) if absf(vel.x) > 1.0 else 1.0
 	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
 		Look.ball(ci, at + Vector2(side * 46.0 * t, -38.0 - 96.0 * t + 104.0 * t * t), Look.BALL_R * (1.0 - 0.35 * t * t), t * 9.0), 0.26)
 
 
-## A shot that goes home: a dark core in his colour with a long tail.
+## A shot that goes home: it tumbles, and it is his now.
 func _draw_shot_back(pr: Projectile) -> void:
 	var c := Vector2(0.0, -pr.height)
 	var d := pr.vel.normalized()
-	Ink.disc(pr, c, 10.5, Pal.LIGHT)
-	Ink.taper(pr, c - d * minf(pr.travelled + 8.0, 70.0), c, 1.0, 13.0, Pal.BATTER)
-	Ink.disc(pr, c, 8.2, Pal.BATTER)
-	Ink.disc(pr, c, 4.6, Pal.LIGHT)
+	_draw_tail(pr, c - d * 8.0, d, minf(pr.travelled + 6.0, 88.0), 24.0, pr.age)
+	Brush.put(pr, A_SHOT, int(pr.age * 18.0) % 3, 0, c, d, 14.0, Pal.BATTER, Brush.PLAIN, 1.0, d.x < 0.0)
 
 
-func _fx_back(p: Player, at: Vector2, dir: Vector2) -> void:
-	var fx := G.fx
-	_fx_rays(at, 14.0, 58.0, 8, dir.angle(), TAU, 7.0, 0.16)
-	var say := p.position + Vector2(0.0, -p.body_h - 40.0)
-	if say.distance_to(at) < 100.0:
-		say.x = at.x - 96.0 * (signf(dir.x) if absf(dir.x) > 0.1 else float(p.facing))  # clear of the strokes
-	fx.text(say, "깡!", Pal.BATTER, 28, 0.5)
-	fx.kick(dir, 5.0)
+func _fx_back(_p: Player, at: Vector2, dir: Vector2) -> void:
+	_fx_crack(at, dir, 40.0, 0.18)
+	G.fx.kick(dir, 5.0)
 	G.world.add_hitstop(0.06)
 	Sfx.play(&"keg_kick", 1.0, 1.7)
 	Sfx.play(&"heavy_batter", 0.8, 1.1)
 	G.haptic(1)
 
 
+## Three for three: the bat's end whirls once.
 func _fx_streak(p: Player) -> void:
 	Sfx.play(&"ui_ready", 0.5, 1.2)
-	G.fx.ring(p.position, 24.0, 62.0, 0.2, Pal.BATTER, 5.0)
+	_fx_coil(p, 26.0, 0.24)
 
 
-## Short strokes that run out from a point and are gone: the clean "crack!" of a ball on a bat.
-func _fx_rays(at: Vector2, r0: float, r1: float, n: int, a0: float, spread: float, w: float, life: float) -> void:
-	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
-		if t > 0.85:
-			return                  # the last of them would only be dots
-		var k := 1.0 - (1.0 - t) * (1.0 - t)
-		for i in n:
-			var d := Vector2.from_angle(a0 + spread * (float(i) / float(n) if spread > 6.0 else float(i) / float(maxi(n - 1, 1)) - 0.5))
-			var far := r1 * (1.0 if i % 2 == 0 else 0.8)
-			Ink.taper(ci, at + d * lerpf(r0, far, k * k), at + d * lerpf(r0 + 6.0, far, k), w * 0.4 * (1.0 - t), w * (1.0 - t * 0.7), Pal.BATTER), life)
+## The air hangs behind the end of the bat.
+func _fx_coil(p: Player, r: float, life: float) -> void:
+	var tip := p.to_world(p.j.tip(Look.reach(awakened) - 6.0))
+	G.fx.play(A_COIL, tip, Vector2(float(p.facing), 0.0), r, life, {"col": Pal.BATTER, "follow": p, "flip": p.facing < 0})
 
 
+## The front foot leaves the floor: what it kicks up behind him.
 func _fx_hr_wind(p: Player) -> void:
-	G.fx.dust(p.position, 4, 100.0)
+	_fx_dirt(p.position + Vector2(-8.0 * float(p.facing), 3.0), -float(p.facing), 26.0, 0.28)
 
 
-## Fully drawn: the end of the bat glints.
+## Fully drawn.
 func _fx_hr_set(p: Player) -> void:
-	_fx_rays(p.to_world(p.j.tip(Look.reach(awakened) - 4.0)), 12.0, 34.0, 5, PI + (0.5 if p.facing > 0 else PI - 0.5), 2.6, 5.0, 0.18)
+	_fx_coil(p, 34.0, 0.16)
 
 
-## The home run: one fat flat crescent all the way round the front, an ink stroke ahead of it.
+## The home run: the whole barrel, all the way round the front; the ground opens under his feet.
 func _fx_hr(p: Player, r: float) -> void:
 	var fx := G.fx
 	var sw := -float(p.facing)
-	var c := p.position + Vector2(0.0, -36.0)
-	var a := p.aim.angle()
-	fx.slash(c, a, r * 1.02, 206.0, {"col": Pal.BATTER, "thick": 32.0, "life": 0.2, "sweep": sw, "squash": 0.72, "follow": p})
-	fx.slash(c, a + 0.2 * sw, r * 1.15, 80.0, {"col": Pal.DARK, "thick": 7.0, "life": 0.16, "sweep": sw, "squash": 0.72, "core": false})
-	fx.dust(p.position - p.aim * 16.0, 6, 150.0)
+	fx.slash(p.position + Vector2(0.0, -36.0), p.aim.angle(), r * 1.04, 206.0,
+		{"col": Pal.BATTER, "thick": 47.0, "life": 0.23, "sweep": sw, "squash": 0.72, "follow": p, "art": A_BIG})
+	_fx_crack(p.position + p.aim * (r * 0.62) + Vector2(0.0, -46.0), p.aim, 58.0, 0.2)
+	_fx_dirt(p.position - p.aim * 18.0 + Vector2(0.0, 4.0), -p.aim.x, 58.0, 0.36)
 	fx.kick(p.aim, 9.0)
 	fx.shake(0.35)
 	Sfx.play(&"keg_kick", 1.0, 1.2)
@@ -1144,13 +1258,13 @@ func _fx_hr(p: Player, r: float) -> void:
 
 ## One body flies into another.
 func _fx_crash(at: Vector2, dir: Vector2) -> void:
-	G.fx.star(at + Vector2(0.0, -34.0), 34.0, 6, Pal.BATTER, 0.1)
+	_fx_crack(at + Vector2(0.0, -34.0), dir, 32.0, 0.15)
 	G.fx.kick(dir, 3.0)
 	Sfx.play(&"hit_medium", 0.7, 0.9)
 
 
 func _fx_leg_ball(p: Player) -> void:
-	_fx_rays(p.position + p.aim * 36.0 + Vector2(0.0, -48.0), 9.0, 34.0, 6, p.aim.angle() + 0.3, TAU, 5.0, 0.13)
+	_fx_crack(p.position + p.aim * 34.0 + Vector2(0.0, -48.0), p.aim, 22.0, 0.14)
 
 
 ## Handed down: his bat comes round once, held by nobody.
@@ -1178,33 +1292,34 @@ func _fx_cine_begin(p: Player) -> void:
 	G.fx.base_zoom = 1.25
 
 
-## He shows where it will land: a stroke runs off the end of the bat.
+## He shows where it will land.
 func _fx_cine_point(p: Player) -> void:
-	var d := Vector2(float(p.facing) * 0.72, -0.7)
-	var tip := p.to_world(p.j.tip(Look.TIP))
-	_fx_rays(tip, 12.0, 40.0, 3, d.angle(), 1.5, 6.0, 0.24)
+	_fx_crack(p.to_world(p.j.tip(Look.TIP)), Vector2(float(p.facing) * 0.72, -0.7), 26.0, 0.2)
 
 
+## The bat jumps to its new size in his hand: the air is thrown off it, the dirt off the floor.
 func _fx_cine_grow(p: Player) -> void:
-	var tip := p.to_world(p.j.tip(Look.TIP * 0.8))
-	_fx_rays(tip, 34.0, 84.0, 10, 0.2, TAU, 8.0, 0.3)
+	_fx_coil(p, 62.0, 0.26)
+	_fx_dirt(p.position + Vector2(0.0, 4.0), float(p.facing), 64.0, 0.4)
 	G.fx.shake(0.3)
 
 
-## Hit. The ball leaves the screen, a ring runs out over the floor.
+## Hit. The ball leaves the screen, and the dirt runs away from his feet to both sides.
 func _fx_cine_hit(p: Player) -> void:
-	var at := p.position + Vector2(float(p.facing) * 66.0, -62.0)
-	var d := Vector2(float(p.facing) * 0.62, -0.78)
+	var f := float(p.facing)
+	var at := p.position + Vector2(f * 66.0, -62.0)
+	var d := Vector2(f * 0.62, -0.78)
 	G.fx.base_zoom = 1.0
-	_fx_rays(at, 24.0, 120.0, 10, d.angle(), TAU, 11.0, 0.24)
+	_fx_crack(at, d, 128.0, 0.26)
+	G.fx.play_line(A_TAIL, at + d * 40.0, at + d * 900.0, 46.0, 0.16, {"col": Pal.BATTER})
 	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
 		var c := at + d * (1500.0 * t)
-		Ink.taper(ci, c - d * minf(1500.0 * t, 260.0), c, 1.0, 15.0, Pal.BATTER)
+		_draw_tail(ci, c, d, minf(1500.0 * t, 260.0), 34.0, t * 0.5)
 		Look.ball(ci, c, 11.0, t * 30.0, 3.2), 0.5)
-	G.fx.slash(p.position + Vector2(0.0, -46.0), -0.3 if p.facing > 0 else PI + 0.3, 130.0, 210.0,
-		{"col": Pal.BATTER, "thick": 48.0, "life": 0.2, "sweep": -float(p.facing), "squash": 0.8})
-	G.fx.ring(p.position, 30.0, 560.0, 0.34, Pal.BATTER, 12.0, 1.0)
-	G.fx.ring(p.position, 20.0, 380.0, 0.4, Pal.DARK, 6.0, 1.0)
+	G.fx.slash(p.position + Vector2(0.0, -46.0), -0.3 if p.facing > 0 else PI + 0.3, 134.0, 210.0,
+		{"col": Pal.BATTER, "thick": 66.0, "life": 0.26, "sweep": -f, "squash": 0.8, "art": A_BIG})
+	_fx_dirt(p.position + Vector2(f * 30.0, 6.0), f, 150.0, 0.44)
+	_fx_dirt(p.position + Vector2(-f * 40.0, 6.0), -f, 104.0, 0.4)
 	G.fx.shake(0.9)
 	G.fx.flash(Pal.LIGHT, 0.4, 0.2)
 	G.fx.dim(0.0)

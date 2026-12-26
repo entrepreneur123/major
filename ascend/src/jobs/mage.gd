@@ -116,6 +116,12 @@ const HAT_N := 7                     # stations along the cone
 const TIP_K := 190.0                 # the hat tip's spring ...
 const TIP_DRAG := 9.0                # ... and how fast it loses its swing
 const TIP_MAX := 17.0
+# ---- his drawings before he has an element (tools/fx/jobs/mage.py; each element has a book of its own) ----------------
+static var A_ORB := Brush.art(&"mage", &"orb")
+static var A_CAST := Brush.art(&"mage", &"cast")
+static var A_RING := Brush.art(&"mage", &"ring")
+static var A_BLAST := Brush.art(&"mage", &"blast")
+static var A_RISE := Brush.art(&"mage", &"rise")
 
 # ---- poses and clips (built once; keys on 60 fps frames) ---------------------------------------------------------
 ## Idle: upright, the staff held like a walking stick a little ahead of him, the off hand loose.
@@ -123,7 +129,65 @@ static var STANCE_M: PackedFloat32Array = Rig.pose({
 	"torso": -2, "head": 2, "armF": 36, "elbowF": 44, "weaponF": 84, "armB": -10, "elbowB": 16,
 	"legF": 10, "kneeF": 4, "legB": -10, "kneeB": 6,
 })
-static var RUN_M: Dictionary = Rig.run_style({"stride": 31.0, "lean": 7.0, "arm_swing": 18.0, "elbow": 38.0, "knee": 31.0, "bob": 3.4})
+## THE GLIDE: very short, soft, quick steps under a body that stays upright and hardly bobs; the staff and the
+## sleeve arm are towed behind him. The elements walk a little differently: fire hurries and leans into it, ice
+## holds itself like a post, lightning cannot carry its staff still.
+## [steps for every one of the plain run, style, staff behind him (absolute), its sway, sleeve arm, its sway]
+static func _gait(k: float, o: Dictionary) -> Dictionary:
+	var d := {"stride": 20.0, "lean": 3.0, "arm_swing": 6.0, "elbow": 12.0, "knee": 9.0, "bob": 0.7, "twist": 0.6, "spine": 2.0, "sq": 0.012,
+		"sink": 1.0, "cycle_px": TAU / (Player.RUN_PHASE_PER_PX * k), "steps": k, "staff": 244.0, "sway": 5.0, "sleeve": -34.0}
+	d.merge(o, true)
+	return Rig.run_style(d)
+
+
+static var RUN_M: Dictionary = _gait(1.5, {})
+static var RUN_OF: Dictionary = {
+	&"fire": _gait(1.72, {"lean": 10.0, "knee": 18.0, "bob": 1.3, "staff": 252.0, "sway": 8.0, "sleeve": -44.0, "spine": 4.0}),
+	&"ice": _gait(1.32, {"lean": -1.0, "knee": 3.0, "bob": 0.2, "staff": 236.0, "sway": 1.0, "sleeve": -20.0, "spine": 0.0, "sq": 0.0}),
+	&"bolt": _gait(1.6, {"lean": 5.0, "knee": 14.0, "bob": 1.0, "staff": 246.0, "sway": 3.0, "sleeve": -38.0}),
+}
+
+## Setting off: he tips forward off his toes; the staff, upright a moment ago, is still up when he is already moving.
+static var M_START: Array = Rig.clip(Player.ZERO, [
+	{"t": 0.0, "p": {"torso": 12, "spine": 6, "head": -6, "rootY": -2, "squash": 0.05, "armF": 46, "elbowF": 26, "weaponF": -142, "armB": 22, "elbowB": 8}},
+	{"t": 0.45, "p": {"torso": 8, "spine": 4, "head": -4, "rootY": 0, "squash": -0.02, "armF": 14, "elbowF": 8, "weaponF": -42, "armB": 4}, "e": "out_quad"},
+	{"t": 0.75, "p": {"torso": -2, "spine": -2, "head": 1, "armF": -4, "weaponF": 14, "armB": -6}, "e": "in_out_sine"},
+	{"t": 1.0, "p": {}, "e": "in_out_sine"},
+], {"lag": {"armB": 0.08}})
+## Stopping: his feet are done before he is. The body drifts on over them, up onto the toes, hangs there and comes
+## down; the staff swings through from behind like the clapper of a bell, the sleeve arrives last.
+static var M_STOP: Array = Rig.clip(Player.ZERO, [
+	{"t": 0.0, "p": {"torso": -12, "spine": -8, "head": 7, "rootX": -7, "rootY": 4, "squash": -0.04, "armF": -58, "elbowF": -24, "weaponF": 162, "armB": -26, "elbowB": -6}},
+	{"t": 0.17, "p": {"torso": -7, "spine": -7, "head": 5, "rootX": 1, "rootY": 0, "squash": 0.03, "armF": -20, "elbowF": -8, "weaponF": 58, "armB": -34, "elbowB": -8}, "e": "in_out_sine"},
+	{"t": 0.38, "p": {"torso": 9, "spine": 5, "head": -5, "rootX": 9.5, "rootY": -3, "squash": 0.07, "armF": 18, "elbowF": 8, "weaponF": -56, "armB": -6, "elbowB": 6}, "e": "in_out_sine"},
+	{"t": 0.5, "hold": true, "p": {"torso": 8, "rootX": 9, "armB": 34, "elbowB": 26, "weaponF": -48}, "e": "in_out_sine"},
+	{"t": 0.7, "p": {"torso": -4, "spine": 1, "head": 5, "rootX": -2.5, "rootY": 3, "squash": -0.05, "armF": -7, "elbowF": -2, "weaponF": 22, "armB": 40, "elbowB": 26}, "e": "in_out_sine"},
+	{"t": 0.86, "p": {"torso": 0.8, "rootX": 0, "rootY": 0, "squash": 0.0, "armF": 2, "weaponF": -6, "armB": -8, "elbowB": -4}, "e": "in_out_sine"},
+	{"t": 1.0, "p": {}, "e": "in_out_sine"},
+], {"lag": {"armB": 0.05, "head": 0.03}})
+## Turning: he spins on the spot like a door; the staff still points where he was going and comes over the top.
+static var M_TURN: Array = Rig.clip(Player.ZERO, [
+	{"t": 0.0, "p": {"torso": -9, "spine": -5, "head": 7, "rootY": -1.5, "squash": 0.05, "armF": 66, "elbowF": 26, "weaponF": -216, "armB": 74, "elbowB": 20, "twist": -5}},
+	{"t": 0.34, "p": {"torso": 3, "spine": 1, "head": -2, "rootY": 0, "armF": 40, "elbowF": 18, "weaponF": -112, "armB": 26, "elbowB": 10, "twist": 2}, "e": "in_out_sine"},
+	{"t": 0.68, "p": {"torso": 3, "head": -2, "armF": -6, "elbowF": 0, "weaponF": 20, "armB": -10}, "e": "in_out_sine"},
+	{"t": 1.0, "p": {}, "e": "in_out_sine"},
+], {"lag": {"armB": 0.06}})
+## Struck: he weighs nothing. He goes over like a reed, the staff thrown up; then he catches himself on it, both
+## hands round the shaft and its foot on the floor, and hangs there before he straightens.
+static var M_HURT_B: Array = Rig.clip(STANCE_M, [
+	Keys.k(0.0, [116, 34, 208], [-74, -8, 0], {"torso": -31, "spine": -40, "head": -14, "rootX": -7, "legF": 44, "kneeF": 26, "legB": -8, "kneeB": 16, "squash": 0.08, "headSq": 0.1, "twist": 5}),
+	Keys.k(0.24, [124, 30, 216], [-86, -10, 0], {"torso": -37, "spine": -44, "head": -20, "rootX": -9, "legF": 50, "kneeF": 26, "legB": -6, "kneeB": 20, "squash": 0.05, "headSq": 0.05, "twist": 6}),
+	Keys.k(0.6, [44, 14, 168], [30, 44, 0], {"torso": 34, "spine": 26, "head": 6, "rootX": -2, "legF": 34, "kneeF": 50, "legB": -26, "kneeB": 34, "squash": -0.1, "twist": 2}, "in_quad"),
+	Keys.k(0.76, [46, 20, 170], [34, 40, 0], {"torso": 29, "spine": 24, "head": 10, "rootX": -1, "legF": 32, "kneeF": 44, "legB": -24, "kneeB": 30, "squash": -0.06}, "out_quad"),
+	{"t": 1.0, "p": {"torso": 3, "spine": 4}, "e": "in_out_sine"},
+], {"lag": {"head": 0.05, "armB": 0.04}})
+static var M_HURT_F: Array = Rig.clip(STANCE_M, [
+	Keys.k(0.0, [-28, 30, 246], [-96, -14, 0], {"torso": 24, "spine": -44, "head": -26, "rootX": 6, "legF": 18, "kneeF": 14, "legB": -38, "kneeB": 58, "squash": 0.07, "headSq": 0.1, "twist": -5}),
+	Keys.k(0.24, [-22, 34, 250], [-108, -16, 0], {"torso": 30, "spine": -48, "head": -32, "rootX": 9, "legF": 24, "kneeF": 16, "legB": -44, "kneeB": 66, "squash": 0.04, "headSq": 0.05, "twist": -6}),
+	Keys.k(0.58, [62, 10, 194], [52, 26, 0], {"torso": 44, "spine": 24, "head": -4, "rootX": 6, "legF": 46, "kneeF": 58, "legB": -34, "kneeB": 26, "squash": -0.1, "twist": 3}, "in_quad"),
+	Keys.k(0.76, [58, 18, 188], [48, 32, 0], {"torso": 36, "spine": 22, "head": 2, "rootX": 5, "legF": 42, "kneeF": 50, "legB": -30, "kneeB": 24, "squash": -0.06}, "out_quad"),
+	{"t": 1.0, "p": {"torso": 5, "spine": 5}, "e": "in_out_sine"},
+], {"lag": {"head": 0.05, "armB": 0.04}})
 
 ## B1 밀어 쏘기 (33 f): the staff is drawn back over the shoulder, then pushed straight at the target.
 static var CLIP_B1: Array = Rig.clip(STANCE_M, [
@@ -194,6 +258,22 @@ static var C_WIN: Array = Rig.clip(STANCE_M, [
 	{"t": 1.0, "p": {}, "e": "in_out_quad"},
 ], {"lag": {"head": 0.03}})
 
+## The opening: he stands behind the staff with both hands on it, his chin down. He lifts it, brings its foot
+## down on the floor, and his element comes up out of the floor round it; it lifts his chin and throws the sleeve back.
+const OP_LIFT := 0.17
+const OP_KNOCK := 0.31
+const OP_FREE := 0.60
+static var C_OPEN: Array = Rig.clip(STANCE_M, [
+	Keys.k(0.0, [52, 62, 178], [28, 74, 0], {"torso": 7, "spine": 8, "head": 12, "legF": 8, "kneeF": 6, "legB": -7, "kneeB": 6}),
+	Keys.k(OP_LIFT, [84, 58, 181], [66, 64, 0], {"torso": -9, "spine": -10, "head": -2, "rootY": -3, "squash": 0.07, "legF": 6, "kneeF": 0, "legB": -6, "kneeB": 0}, "in_out_sine"),
+	Keys.k(OP_KNOCK, [42, 34, 177], [20, 50, 0], {"torso": 19, "spine": 14, "head": 0, "rootX": 2, "legF": 22, "kneeF": 28, "legB": -18, "kneeB": 24, "squash": -0.11}, "in_cubic"),
+	Keys.k(0.37, [43, 34, 177], [21, 50, 0], {"torso": 20, "spine": 14, "head": 1, "rootX": 2, "legF": 22, "kneeF": 29, "legB": -18, "kneeB": 25, "squash": -0.09}),
+	Keys.k(0.50, [62, 32, 174], [-46, -10, 0], {"torso": -9, "spine": -12, "head": -8, "legF": 12, "kneeF": 2, "legB": -12, "kneeB": 2, "squash": 0.06, "twist": 4}, "out_back"),
+	Keys.k(OP_FREE + 0.08, [60, 34, 173], [-52, 0, 0], {"torso": -8, "spine": -10, "head": -6, "legF": 12, "kneeF": 3, "legB": -12, "kneeB": 3, "squash": 0.03, "twist": 3}, "out_quad"),
+	{"t": 0.88, "p": {"torso": 1, "spine": 1, "head": 4, "armB": 2, "squash": -0.02}, "e": "in_out_sine"},
+	{"t": 1.0, "p": {}, "e": "in_out_sine"},
+], {"lag": {"head": 0.03, "armB": 0.03}})
+
 # ---- state ------------------------------------------------------------------------------------------------
 var _pl: Player = null
 var _legacy_mode: bool = false       # this instance only serves the 메아리 legacy on another main job
@@ -224,6 +304,8 @@ var _tr_cd: bool = false
 var _charge: float = 0.0             # 0..1: the orb swelling before a big throw / the blast
 var _sk_to: Vector2 = Vector2.ZERO
 var _sk_done: bool = false
+var _lean: float = 0.0               # 0..1: he leans on the staff (idle_pose), its foot is on the floor ...
+var _lean_at: float = -1.0           # ... and when that was last so
 var _look: float = 0.0               # CardArt.wake() sets it to 1: draw the awakened costume
 # the hat's tip: a small weight on a soft cone (world space; figure space in _tip_off)
 var _tip_live: bool = false
@@ -248,6 +330,8 @@ func _init() -> void:
 	engage_range = RANGE
 	stance = STANCE_M
 	run_style = RUN_M
+	moves = {&"start": [M_START, 0.26], &"stop": [M_STOP, 0.62], &"turn": [M_TURN, 0.30], &"hurt_b": M_HURT_B, &"hurt_f": M_HURT_F}
+	handling = {"kick": 0.6, "accel": 1.0, "stop": 0.8}
 	awaken_name = "원소 각성"
 	awaken_title = "마법사 각성"
 	awaken_tagline = _choice_line()
@@ -332,22 +416,78 @@ func _draw_answer(ci: CanvasItem, j: Rig.Joints, f: float) -> void:
 	var at := j.hand(false) + Vector2(1.0, -7.0 - 5.0 * minf(k, 1.0) + sin(f * 16.0))
 	if _dressed() and _form.draw_palm(ci, at, k * j.s):
 		return
-	Ink.disc(ci, at, (5.2 * k + 1.9) * j.s, Pal.DARK)
-	Ink.disc(ci, at, 5.2 * k * j.s, Pal.MAGE)
-	Ink.disc(ci, at, 2.2 * k * j.s, Pal.LIGHT)
+	Brush.put(ci, A_ORB, int(G.t * 12.0) % 3, 0, at + Vector2(0.0, -4.0), Vector2.UP, 11.0 * k * j.s, Pal.MAGE)
 
 
-func idle_pose(_p: Player, out: PackedFloat32Array, time: float) -> void:
+func open_clip() -> Dictionary:
+	return open_move(&"mage_open", C_OPEN, 0.95, {"events": [{"t": OP_KNOCK, "fn": _open_knock}]})
+
+
+## The staff's foot is on the floor: what he is answers out of it.
+func _open_knock(p: Player) -> void:
+	Sfx.play(&"jump_land", 0.3, 1.5)
+	var at := p.position + Vector2(33.0 * float(p.facing), 1.0)
+	if _dressed() and _form.fx_open(p, at):
+		return
+	G.fx.play(A_RISE, at, Vector2(p.facing, 0.0), 54.0, 0.36, {"col": Pal.MAGE, "under": true, "flip": p.facing < 0})
+
+
+## How long he has been standing: a habit begins only when he has come to rest, never in the middle of a stop.
+var _rest_from := -9.0
+var _rest_last := -9.0
+func _rested(p: Player, time: float) -> float:
+	if p == null:
+		return time                 # a picture on a card
+	if p.stop_frac() >= 0.0 or absf(time - _rest_last) > 0.1:
+		_rest_from = time
+	_rest_last = time
+	return time - _rest_from
+
+
+## Standing: he breathes behind the staff, and every few seconds leans on it to look into its light, the open hand
+## held up to it.
+const HABIT := 4.7
+func idle_pose(p: Player, out: PackedFloat32Array, time: float) -> void:
 	Rig.idle(out, stance, time, 0.8)
 	out[Rig.WEAPON_F] += sin(time * TAU / 3.1) * 2.2          # the staff is never quite still
+	var c := fposmod(_rested(p, time), HABIT)
+	if c < 2.4:
+		return
+	var h := smoothstep(2.4, 2.85, c) * (1.0 - smoothstep(3.9, 4.45, c))
+	_lean = h
+	_lean_at = G.t
+	var hand := smoothstep(2.6, 3.1, c) * (1.0 - smoothstep(3.8, 4.35, c))
+	out[Rig.TORSO] += 9.0 * h
+	out[Rig.SPINE] += 11.0 * h
+	out[Rig.HEAD] += 4.0 * h - 10.0 * smoothstep(2.4, 2.7, c) * (1.0 - smoothstep(2.7, 3.0, c))
+	out[Rig.ARM_F] += 8.0 * h
+	out[Rig.ELBOW_F] += 16.0 * h
+	out[Rig.WEAPON_F] -= 18.0 * h
+	out[Rig.ARM_B] += 58.0 * hand
+	out[Rig.ELBOW_B] += (66.0 + 7.0 * sin(c * 9.0)) * hand
+	Rig.plant(out, out, 3.0 * h, 2.0 * h)
 
 
-func run_pose(_p: Player, out: PackedFloat32Array, phase: float) -> void:
-	Rig.run(out, stance, phase, RUN_M)
-	# the staff is carried across the body, its head forward and up; the off arm does the pumping
-	out[Rig.ARM_F] = 14.0 + sin(phase) * 5.0
-	out[Rig.ELBOW_F] = 62.0 + sin(phase + 0.7) * 4.0
-	out[Rig.WEAPON_F] = 62.0 + sin(phase * 2.0) * 3.0
+func run_pose(p: Player, out: PackedFloat32Array, phase: float) -> void:
+	var o: Dictionary = RUN_OF.get(awaken_form, RUN_M) if awakened else RUN_M
+	var ph := phase * float(o.steps)
+	Rig.run(out, stance, ph, o)
+	# what he tows rides on the steps a beat late: the staff out behind him, the sleeve arm under it
+	var w := sin(ph - 0.8)
+	var sway := float(o.sway)
+	var staff := float(o.staff) + sin(ph * 0.5) * sway + w * sway * 0.4
+	var sleeve := float(o.sleeve) + sin(ph * 0.5 - 0.9) * sway * 1.4
+	if awakened and awaken_form == &"bolt" and p != null:
+		# lightning: every so often a jolt runs through the arms
+		var j := fposmod(p.anim_time, 0.62)
+		if j < 0.1:
+			staff += (1.0 - j * 10.0) * 24.0
+			sleeve -= (1.0 - j * 10.0) * 20.0
+	out[Rig.ARM_F] = -22.0 + w * 2.0
+	out[Rig.ELBOW_F] = 20.0
+	out[Rig.WEAPON_F] = staff - out[Rig.ARM_F] - out[Rig.ELBOW_F]
+	out[Rig.ARM_B] = sleeve
+	out[Rig.ELBOW_B] = 8.0 + w * sway * 0.5
 
 
 func card_lines() -> Array[String]:
@@ -391,6 +531,7 @@ func awaken_forms() -> Array[Dictionary]:
 func set_awaken_form(fid: StringName) -> void:
 	if _form != null and awaken_form == fid:
 		return
+	Brush.warm([StringName("mage_%s" % fid)])
 	for f in FORMS:
 		if f.id != fid:
 			continue
@@ -577,7 +718,7 @@ func _bolt_end(kind: int, at: Vector2, dir: Vector2) -> void:
 	if awakened and _form != null and not _legacy_mode:
 		_form.bolt_end(kind, at, dir)
 		return
-	G.fx.ring(at + Vector2(0.0, -Bolts.CHEST), 3.0, 15.0, 0.1, Pal.MAGE, 2.5, 1.0)
+	G.fx.play(A_CAST, at + Vector2(0.0, -Bolts.CHEST), dir, 24.0, 0.12, {"col": Pal.MAGE, "from": 1})
 
 
 # ---- trait: 메아리 ---------------------------------------------------------------------------------------------
@@ -889,16 +1030,24 @@ func _tick_hat(p: Player, dt: float) -> void:
 
 
 func draw_back(ci: CanvasItem, j: Rig.Joints) -> void:
-	if win_frac(ci) > 0.0:
+	if win_frac(ci) > 0.0 or _behind(j):
 		# from his front to his back the staff passes behind him: nothing crosses his face
 		_draw_staff(ci, j)
 		Ink.disc(ci, j.p[Rig.J_HEAD], j.head_r - 1.0, Pal.LIGHT)
 
 
+## The staff's head is on the far side of his hand: it goes behind him.
+func _behind(j: Rig.Joints) -> bool:
+	return sin(j.w_f) < 0.03 and open_shown < 0.0 and (_pl == null or not _pl.opening())
+
+
 func draw_front(ci: CanvasItem, j: Rig.Joints) -> void:
 	var wf := win_frac(ci)
 	if wf <= 0.0:
-		_draw_staff(ci, j)
+		if _behind(j):
+			_hold_staff(ci, j)
+		else:
+			_draw_staff(ci, j)
 	_draw_hat(ci, j)
 	if wf > W_ANSWER:
 		_draw_answer(ci, j, wf)
@@ -958,14 +1107,19 @@ func _draw_staff(ci: CanvasItem, j: Rig.Joints) -> void:
 	var d := j.weapon_dir(true)
 	var n := Vector2(d.y, -d.x)
 	var wf := win_frac(ci)
-	if wf > 0.0:
-		# rapping the ground, the shaft slides through his hand until its foot stands on the floor
+	var of := open_frac(ci)
+	var rest := _lean * (1.0 - clampf((G.t - _lean_at) * 10.0, 0.0, 1.0))
+	if wf > 0.0 or of >= 0.0 or rest > 0.0:
+		# knocking on the ground (or leaned on), the shaft slides through his hand until its foot stands on the floor
+		var k := smoothstep(OP_LIFT + 0.03, OP_KNOCK, of) * (1.0 - smoothstep(OP_FREE + 0.08, 0.9, of)) if of >= 0.0 \
+			else (smoothstep(0.12, W_TAP, wf) * (1.0 - smoothstep(0.84, 1.0, wf)) if wf > 0.0 else rest)
 		var foot := (h - d * (STAFF_DOWN * s)).y + 1.0
-		h -= d * (maxf(-foot, 0.0) / maxf(-d.y, 0.5) * smoothstep(0.12, W_TAP, wf) * (1.0 - smoothstep(0.84, 1.0, wf)))
+		h -= d * (maxf(-foot, 0.0) / maxf(-d.y, 0.5) * k)
 	var butt := h - d * (STAFF_DOWN * s)
 	var top := h + d * (Form.STAFF_UP * s)
 	Ink.stroke(ci, butt, top, 3.2 * s + 3.0, Pal.LIGHT)
 	Ink.stroke(ci, butt, top, 3.2 * s, Pal.DARK)
+	_close_fist(ci, j)
 	if _dressed() and _form.draw_staff_head(ci, top, d, s, _charge):
 		return
 	var r := (ORB_R + 4.0 * _charge) * s
@@ -977,23 +1131,38 @@ func _draw_staff(ci: CanvasItem, j: Rig.Joints) -> void:
 	Ink.disc(ci, c + (n * 0.35 + d * 0.35) * r, r * 0.3, Pal.LIGHT)
 
 
+## The staff before him: its paper edge would cut his hand off at the wrist. The end of the arm and the fist are inked over
+## it again, so that he HOLDS it.
+func _close_fist(ci: CanvasItem, j: Rig.Joints) -> void:
+	var s := j.s
+	var h := j.hand(true)
+	var way := (j.p[Rig.J_EL_F] - h).normalized()
+	Ink.stroke(ci, h + way * (8.0 * s), h, Rig.LW * s, Pal.DARK)
+	Ink.disc(ci, h, 4.4 * s, Pal.DARK)
+
+
+## The staff behind him: the paper edge of his own arms would cut it into a row of dashes. From fist to fist, and a
+## little further, it is one shaft; it is only gone where his body or a leg is really before it.
+func _hold_staff(ci: CanvasItem, j: Rig.Joints) -> void:
+	var s := j.s
+	var h := j.hand(true)
+	var d := j.weapon_dir(true)
+	var a := -8.0 * s
+	var b := 8.0 * s
+	var o := j.hand(false) - h
+	var along := o.dot(d)
+	if absf(o.x * d.y - o.y * d.x) < 5.0 * s:
+		a = minf(a, along - 8.0 * s)
+		b = maxf(b, along + 8.0 * s)
+	Ink.stroke(ci, h + d * maxf(a, -STAFF_DOWN * s), h + d * minf(b, Form.STAFF_UP * s), 3.2 * s, Pal.DARK)
+
+
 func _draw_bolt(ci: CanvasItem, kind: int, at: Vector2, dir: Vector2, age: float, bid: int) -> void:
 	if awakened and _form != null and not _legacy_mode and _form.draw_bolt(ci, kind, at, dir, age, bid):
 		return
-	# a round head in an ink contour and a tail in the accent that waves: two drawings, changed every third frame
-	var r := 8.0 if kind == K_BIG else (4.2 if kind == K_ECHO else 5.4)
-	var tail := 44.0 if kind == K_BIG else (22.0 if kind == K_ECHO else 30.0)
-	tail *= minf(1.0, age * 14.0 + 0.25)
-	var n := Vector2(-dir.y, dir.x)
-	var flip := 1.0 if (int(age * 20.0) + bid) % 2 == 0 else -1.0
-	var mid := at - dir * (tail * 0.55) + n * (r * 0.55 * flip)
-	var end := at - dir * tail - n * (r * 0.3 * flip)
-	Ink.bow(ci, at, mid, end, r * 2.0 + 3.4, Pal.DARK, 2.2)
-	Ink.bow(ci, at, mid, end, r * 2.0 - 0.6, Pal.MAGE, 0.8)
-	Ink.disc(ci, at, r + 1.8, Pal.DARK)
-	Ink.disc(ci, at, r, Pal.LIGHT)
-	if kind == K_BIG:
-		Ink.disc(ci, at, r * 0.46, Pal.MAGE)
+	# a knot of light that spins itself on: three drawings, and what it leaves behind is dry brush
+	var r := 21.0 if kind == K_BIG else (11.0 if kind == K_ECHO else 14.0)
+	Brush.put(ci, A_ORB, (int(age * 16.0) + bid) % 3, 0, at, dir, r * minf(1.0, age * 12.0 + 0.4), Pal.MAGE, Brush.PLAIN, 1.0, bid % 2 == 0)
 
 
 func _draw_marks(ci: CanvasItem) -> void:
@@ -1003,69 +1172,54 @@ func _draw_marks(ci: CanvasItem) -> void:
 
 # ---- effects: one function per moment -------------------------------------------------------------------------
 
-## A bolt leaves the staff's head at `at`.
+## A bolt leaves the staff's head at `at`: what it was wound up from comes off it.
 func _fx_cast(at: Vector2, dir: Vector2, kind: int) -> void:
-	var fx := G.fx
+	var r := 56.0 if kind == K_BIG else (28.0 if kind == K_ECHO else 36.0)
+	G.fx.play(A_CAST, at, dir, r, 0.15 if kind == K_BIG else 0.11, {"col": Pal.MAGE})
 	if kind == K_BIG:
-		fx.star(at, 30.0, 6, Pal.MAGE, 0.07)
-		fx.ring(at, 6.0, 34.0, 0.12, Pal.DARK, 3.5, 1.0)
-		fx.sparks(at, dir, 4, Pal.MAGE, 420.0, 0.5, 0.14, 3.0)
-	else:
-		fx.star(at, 15.0 if kind == K_ECHO else 19.0, 5, Pal.MAGE, 0.05)
+		G.fx.sparks(at, dir, 3, Pal.MAGE, 420.0, 0.5, 0.14, 3.0)
 
 
 ## 이어서 맞히기: the bolt turns at `at` and flies on along `dir`.
 func _fx_hop(at: Vector2, dir: Vector2) -> void:
-	G.fx.ring(at, 4.0, 22.0, 0.1, accent if _form == null or awaken_form != &"fire" else Pal.DARK, 3.0, 1.0)
-	G.fx.sparks(at, dir, 3, accent, 380.0, 0.5, 0.12, 2.6)
+	G.fx.play(A_CAST, at, dir, 30.0, 0.11, {"col": accent if _form == null or awaken_form != &"fire" else Pal.DARK})
 
 
-## 메아리 보호막: a thin ring closes on him.
+## 메아리 보호막: it comes up round his feet and closes over him.
 func _fx_shield(p: Player) -> void:
-	G.fx.ring(p.position + Vector2(0.0, -p.body_h * 0.5), 58.0, 30.0, 0.16, Pal.SHIELD, 4.0, 1.0)
+	G.fx.play(A_RISE, p.position + Vector2(0.0, 3.0), Vector2(p.facing, 0.0), 46.0, 0.26, {"col": Pal.SHIELD, "under": true, "follow": p, "flip": p.facing < 0})
 
 
-## 메아리 충전: two short strokes rise off the staff's head.
+## 메아리 충전: a curl of it goes back up into the staff's head.
 func _fx_cd(p: Player) -> void:
-	var top := p.to_world(_shaft_top(p.j))
-	for k in 2:
-		var x := -9.0 if k == 0 else 9.0
-		G.fx.line(top + Vector2(x, 4.0), top + Vector2(x, -20.0), accent, 3.5, 0.12)
+	G.fx.play(A_CAST, p.to_world(_shaft_top(p.j)), Vector2.UP, 26.0, 0.15, {"col": accent, "follow": p, "from": 1})
 
 
-## 가까운 적 밀치기: a ring thrown out from his feet.
+## 가까운 적 밀치기: it breaks out of the floor round him, away on every side.
 func _fx_shove(p: Player, r: float) -> void:
-	var fx := G.fx
-	fx.ring(p.position, r * 0.25, r, 0.2, Pal.MAGE, 6.0, 0.62)
-	fx.ring(p.position, r * 0.15, r * 0.75, 0.16, Pal.DARK, 3.5, 0.62)
-	fx.sparks(p.position + Vector2(0.0, -14.0), Vector2.ZERO, 8, Pal.MAGE, 460.0, 3.2, 0.18, 3.0)
+	G.fx.play(A_RISE, p.position + Vector2(0.0, 6.0), Vector2(p.facing, 0.0), r * 0.92, 0.26, {"col": Pal.MAGE, "under": true, "flip": p.facing < 0})
+	G.fx.shake(0.12)
 
 
 ## The big bolt went through a body at `at`.
 func _fx_pierce(at: Vector2, dir: Vector2) -> void:
-	G.fx.thrust(at - dir * 26.0, at + dir * 34.0, 10.0, Pal.MAGE, 0.08)
+	G.fx.play(A_CAST, at + dir * 10.0, dir, 40.0, 0.12, {"col": Pal.MAGE, "from": 1})
 
 
-## Skill 0.00: the blast is called down on `c` (radius `r`). The mark that waits is a thin hoop in the accent
-## and a second one closing on it — never a filled disc (it must not hide an enemy's red warning).
+## Skill 0.00: the blast is called down on `c` (radius `r`). The circle is WRITTEN while it waits, stroke after
+## stroke, and it closes when it is due: never a filled disc (it must not hide an enemy's red warning).
 func _fx_sk_begin(p: Player, c: Vector2, r: float) -> void:
 	var fx := G.fx
-	var sd := int(c.x * 3.0 + c.y)
-	fx.custom(func(ci: CanvasItem, u: float) -> void:
-		Fx.hoop(ci, c, r, 3.0, Pal.MAGE, sd)
-		Fx.hoop(ci, c, maxf(r * (1.0 - u) + 4.0, 4.0), 2.0, Pal.MAGE, sd + 7), SK_T_LAND, true)
-	fx.ring(p.position, 96.0, 16.0, 0.3, Pal.MAGE, 3.0, 0.5)
+	fx.play(A_RING, c, Vector2.RIGHT, r, SK_T_LAND, {"col": Pal.MAGE, "ground": true})
+	fx.play(A_RISE, p.position + Vector2(0.0, 4.0), Vector2(p.facing, 0.0), 58.0, 0.34, {"col": Pal.MAGE, "under": true, "flip": p.facing < 0})
 	fx.zoom_punch(0.02)
 
 
 ## Skill 0.45: the blast lands on `c`, hitting `hits` enemies.
 func _fx_sk_land(_p: Player, c: Vector2, r: float, hits: int, full: bool = true) -> void:
 	var fx := G.fx
-	fx.thrust(c + Vector2(0.0, -560.0), c + Vector2(0.0, -8.0), 30.0, Pal.MAGE, 0.1)
-	fx.thrust(c + Vector2(0.0, -560.0), c + Vector2(0.0, -8.0), 11.0, Pal.LIGHT, 0.08)
-	fx.burst(c, r * 0.96, Pal.MAGE, Pal.LIGHT, 0.17, 0.86)
-	fx.ring(c, r * 0.45, r * 1.5, 0.3, Pal.DARK, 7.0, 0.7)
-	fx.sparks(c + Vector2(0.0, -18.0), Vector2.ZERO, 12, Pal.MAGE, 540.0, 3.2, 0.3, 3.5)
+	fx.play(A_BLAST, c, Vector2.LEFT if c.x < _p.position.x else Vector2.RIGHT, r * (1.12 if full else 0.9), 0.3, {"col": Pal.MAGE, "under": true, "flip": c.x < _p.position.x})
+	fx.sparks(c + Vector2(0.0, -18.0), Vector2.ZERO, 8, Pal.MAGE, 540.0, 3.2, 0.3, 3.5)
 	fx.shake(0.6 if full else 0.35)
 	if not full:                       # the second one of 마법 한 번 더: no black frame, no flash
 		return

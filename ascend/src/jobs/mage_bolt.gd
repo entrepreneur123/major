@@ -9,8 +9,9 @@ extends "res://src/jobs/mage_form.gd"
 ##   skill   번개 폭풍: for a short time 벼락 falls on what stands near him, body after body. He is free to
 ##           walk while it lasts; the storm goes with him. The same body is not struck twice in a row.
 ##
-## Lightning is told by its SHAPES: thin, jagged, there for a few frames and gone. A white-blue body
-## (Pal.MAGE_BOLT_B) inside an ink line; thin outlines in a deep electric blue (Pal.MAGE_BOLT).
+## Lightning is told by its DRAWINGS (tools/fx/jobs/mage_bolt.py): straight blades, thick where they jump off and
+## thin where they land, in a deep electric blue (Pal.MAGE_BOLT) and white. It has a rhythm of its own: it is never
+## where it was. Two drawings in a row never take the same way, and it is gone before it can be looked at.
 ## Nothing here keeps a list of enemies: the storm's "struck a moment ago" is a timer on the enemy.
 
 const M_ZAP := &"mage_zap"           # meta on the enemy: the game time the storm may strike it again
@@ -40,10 +41,14 @@ const CINE_T_TITLE := 1.12
 const CINE_T_RAMP := 1.50
 
 const TR_SHOVE := 0.8                 # 가까운 적 밀치기: what the arc off a thrown body starts with (× ATK)
-const INK := Pal.DARK
 const SKY := 620.0                   # px above its target a 벼락 starts (off the top of the screen)
 
-static var _zz := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
+static var A_ZAP := Brush.art(&"mage_bolt", &"zap")
+static var A_SKY := Brush.art(&"mage_bolt", &"sky")
+static var A_ROOT := Brush.art(&"mage_bolt", &"root")
+static var A_SPARK := Brush.art(&"mage_bolt", &"spark")
+static var A_EDGE := Brush.art(&"mage_bolt", &"edge")
+static var _zz := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
 
 var _pl: Player = null
 var _seen: Array[Enemy] = []         # one chain's bodies (cleared when the chain is done: never held)
@@ -88,7 +93,7 @@ func setup(base_stance: PackedFloat32Array) -> void:
 	# the light with the staff still raised, then lets it fall on everything at once.
 	_clip_cine = Rig.clip(stance, [
 		{"t": 0.0, "p": {}},
-		{"t": 0.30 / CINE_DUR, "p": {"armF": 20, "elbowF": 74, "weaponF": 98, "armB": -24, "elbowB": 44, "torso": 16, "spine": 10, "head": 14,
+		{"t": 0.30 / CINE_DUR, "p": {"armF": 20, "elbowF": 74, "weaponF": 78, "armB": -24, "elbowB": 44, "torso": 16, "spine": 10, "head": 14,
 			"rootY": 9, "legF": 24, "kneeF": 32, "legB": -20, "kneeB": 28}, "e": "out_cubic"},
 		{"t": (CINE_T_UP - 0.06) / CINE_DUR, "hold": true, "p": {"rootY": 10, "torso": 18}},
 		{"t": CINE_T_UP / CINE_DUR, "p": {"armF": 178, "elbowF": 2, "weaponF": 0, "strAF": 0.3, "armB": -44, "elbowB": 8, "torso": -8, "spine": -12,
@@ -141,7 +146,7 @@ func chain(p: Player, from: Enemy, mult: float, jumps: int) -> void:
 			break
 		m *= JUMP_FALL
 		var to := nxt.chest()
-		G.fx.bolt(chest, to, Pal.MAGE_BOLT_B, 2.4, 0.1)
+		_fx_zap(chest, to)
 		var h := Hit.make(&"proc", m, &"proc").with_tag(&"mage_bolt_jump")
 		h.melee = false
 		h.origin = ground
@@ -154,22 +159,26 @@ func chain(p: Player, from: Enemy, mult: float, jumps: int) -> void:
 	_seen.clear()
 
 
-## Short jagged forks thrown off `at` (`n` of them, `len` px): what lightning leaves where it lands.
-func _fx_forks(at: Vector2, len: float, n: int) -> void:
-	var a0 := G.rng_fx.randf() * TAU
-	for i in n:
-		var a := a0 + TAU * float(i) / float(n) + G.rng_fx.randf_range(-0.4, 0.4)
-		G.fx.bolt(at, at + Vector2(cos(a), sin(a) * 0.8) * len * G.rng_fx.randf_range(0.8, 1.3), Pal.MAGE_BOLT_B, 1.4, 0.08)
+## It jumps from `a` to `b`: his own lightning (the shared one is Fx.bolt).
+func _fx_zap(a: Vector2, b: Vector2) -> void:
+	G.fx.play_line(A_ZAP, a, b, clampf(a.distance_to(b) * 0.36, 26.0, 50.0), 0.13, {"col": Pal.MAGE_BOLT})
+
+
+## It crackles round `at`, `r` px far.
+func _fx_spark(at: Vector2, r: float, behind := false) -> void:
+	G.fx.play(A_SPARK, at, Vector2.from_angle(G.rng_fx.randf() * TAU), r, 0.11, {"col": Pal.MAGE_BOLT, "flip": G.rng_fx.randf() < 0.5, "under": behind})
+
+
+## Out of the sky on the point `to`, and off along the floor under it (`ground`) in roots.
+func _fx_fall(to: Vector2, ground: Vector2, side: float, w: float, life: float, behind := false) -> void:
+	G.fx.play_line(A_SKY, to + Vector2(side, -SKY), to, w, life, {"col": Pal.MAGE_BOLT, "under": behind})
+	G.fx.play(A_ROOT, ground, _way(side < 0.0), w * 0.34, life + 0.05, {"col": Pal.MAGE_BOLT, "under": true, "flip": side < 0.0})
 
 
 ## One 벼락 from the sky on `e`.
 func _fx_strike(e: Enemy, big: bool) -> void:
-	var fx := G.fx
-	var to := e.chest()
 	var side := 70.0 if (e.seed_id + int(G.t * 7.0)) % 2 == 0 else -70.0
-	fx.bolt(to + Vector2(side, -SKY), to, Pal.MAGE_BOLT_B, 5.5 if big else 3.6, 0.16 if big else 0.13)
-	fx.ring(e.position, 6.0, 44.0 if big else 34.0, 0.12, INK, 3.0, 0.5)
-	_fx_forks(to, 30.0 if big else 22.0, 2)
+	_fx_fall(e.chest(), e.position, side, 150.0 if big else 108.0, 0.17 if big else 0.14)
 
 
 # ---- the bolts ------------------------------------------------------------------------------------------------------
@@ -191,7 +200,7 @@ func bolt_hit(p: Player, kind: int, e: Enemy, at: Vector2, dir: Vector2, sid: in
 	G.world.hit_one(e, h)
 	chain(p, e, m, JUMPS_BIG if big else JUMPS)
 	if big:
-		G.fx.ring(e.position, 6.0, 40.0, 0.1, INK, 3.0, 0.5)
+		G.fx.play(A_ROOT, e.position, _way(dir.x < 0.0), 48.0, 0.18, {"col": Pal.MAGE_BOLT, "under": true, "flip": dir.x < 0.0})
 	return 1
 
 
@@ -204,13 +213,20 @@ func shove(p: Player, list: Array[Enemy]) -> void:
 
 
 func fx_shove(p: Player, r: float) -> bool:
-	G.fx.ring(p.position, r * 0.25, r, 0.18, INK, 4.0, 0.62)
-	_fx_forks(p.chest(), r * 0.8, 6)
+	G.fx.play(A_ROOT, p.position, Vector2(p.facing, 0.0), r * 0.92, 0.22, {"col": Pal.MAGE_BOLT, "under": true, "flip": p.facing < 0})
+	return true
+
+
+## The opening: it comes down on the staff's head and goes off along the floor from its foot.
+func fx_open(p: Player, at: Vector2) -> bool:
+	G.fx.play_line(A_SKY, at + Vector2(50.0 * float(p.facing), -SKY), at, 130.0, 0.2, {"col": Pal.MAGE_BOLT, "under": true})
+	G.fx.play(A_ROOT, at, Vector2(p.facing, 0.0), 58.0, 0.28, {"col": Pal.MAGE_BOLT, "under": true, "flip": p.facing < 0})
+	Sfx.play(&"thunder", 0.22, 1.6)
 	return true
 
 
 func bolt_end(_kind: int, at: Vector2, _dir: Vector2) -> void:
-	_fx_forks(at + Vector2(0.0, -30.0), 20.0, 2)
+	_fx_spark(at + Vector2(0.0, -30.0), 17.0)
 
 
 ## 메아리 in this form: the extra bolt is a 벼락 on the target, and it jumps on twice.
@@ -231,31 +247,18 @@ func echo(p: Player, tgt: Enemy, mult: float) -> bool:
 	return true
 
 
-## A flying bolt: one jagged line, its head on the bolt and its tail thinning behind it. It is drawn
-## anew every other frame (lightning never holds a shape).
+## A flying bolt: its thick end leads. It takes another way at every other frame (lightning never holds a shape).
 func draw_bolt(ci: CanvasItem, kind: int, at: Vector2, dir: Vector2, age: float, id: int) -> bool:
 	var big := kind == K_BIG
-	var n := Vector2(-dir.y, dir.x)
-	var step := (22.0 if big else 15.0) * minf(1.0, age * 16.0 + 0.4)
-	var amp := 9.0 if big else 6.0
-	var sd := (int(age * 30.0) + id * 7) & 1023
-	_zz[0] = at + dir * (amp * 0.8)
-	for i in range(1, 6):
-		sd = (sd * 73 + 41) & 1023
-		var side := 1.0 if i % 2 == 0 else -1.0
-		_zz[i] = at - dir * (step * float(i)) + n * (side * amp * (0.55 + 0.45 * float(sd % 100) / 100.0))
-	var w := 5.6 if big else 3.8
-	Ink.path(ci, _zz, w + 3.6, INK, 2.4, 6)
-	Ink.path(ci, _zz, w, Pal.MAGE_BOLT_B, 0.8, 6)
+	var k := int(age * 30.0) + id
+	var tail := (118.0 if big else 78.0) * minf(1.0, age * 16.0 + 0.4)
+	Brush.line(ci, A_ZAP, k & 1, (k >> 1) & 1, at + dir * 10.0, at - dir * tail, 54.0 if big else 36.0, Pal.MAGE_BOLT)
 	return true
 
 
 func fx_cast(_p: Player, kind: int, at: Vector2, dir: Vector2) -> bool:
-	if kind == K_BIG:
-		_fx_forks(at, 26.0, 3)
-		G.fx.ring(at, 6.0, 30.0, 0.1, INK, 3.0, 1.0)
-	else:
-		G.fx.bolt(at, at + dir.rotated(0.7) * 20.0, Pal.MAGE_BOLT_B, 1.4, 0.06)
+	# (the staff is still coming over when it goes off: ahead of it, not on his face)
+	_fx_spark(at + dir * 38.0 + Vector2(0.0, 8.0), 34.0 if kind == K_BIG else 21.0)
 	return true
 
 
@@ -276,7 +279,7 @@ func _sk_start(p: Player) -> void:
 		p.vel = Vector2.ZERO
 	p.aim_target = null
 	Sfx.play(&"awaken_charge", 0.5, 1.9)
-	G.fx.ring(p.position, 110.0, 18.0, 0.24, INK, 3.0, 0.5)
+	G.fx.play(A_ROOT, p.position, Vector2(p.facing, 0.0), 58.0, 0.24, {"col": Pal.MAGE_BOLT, "under": true, "flip": p.facing < 0})
 	G.fx.zoom_punch(0.02)
 
 
@@ -287,8 +290,8 @@ func _sk_begin(p: Player) -> void:
 	_storm_cast = p.cast_id
 	_storm_dry = 0
 	var top := staff_top(p)
-	G.fx.bolt(top + Vector2(-50.0, -SKY), top, Pal.MAGE_BOLT_B, 6.0, 0.18)
-	G.fx.ring(p.position, 30.0, STORM_R * p.area(), 0.22, INK, 4.0, 1.0)
+	_fx_fall(top, p.position, -50.0 * float(p.facing), 210.0, 0.22, true)      # behind him: his face stays free
+	_fx_spark(top + Vector2(0.0, -12.0), 40.0, true)
 	G.fx.shake(0.4)
 	G.fx.flash(Pal.LIGHT, 0.12, 0.07)
 	Sfx.play(&"thunder", 0.9, 1.0)
@@ -331,8 +334,7 @@ func _storm_strike(p: Player) -> void:
 		if _storm_dry % 3 == 1:
 			var a := G.rng_fx.randf() * TAU
 			var at := p.position + Vector2(cos(a), sin(a) * 0.8) * reach * (0.35 + 0.5 * G.rng_fx.randf())
-			G.fx.bolt(at + Vector2(40.0, -SKY), at, Pal.MAGE_BOLT_B, 3.0, 0.12)
-			G.fx.ring(at, 4.0, 26.0, 0.1, INK, 2.5, 0.5)
+			_fx_fall(at, at, 40.0, 104.0, 0.14)
 		return
 	tgt.set_meta(M_ZAP, G.t + STORM_AGAIN)
 	_fx_strike(tgt, true)
@@ -350,12 +352,18 @@ func has_marks() -> bool:
 	return _storm_t > 0.0
 
 
-## The storm's edge: one thin line round him for as long as it lasts (it trembles; it is never filled).
+## The storm's edge: it breaks out here and there along the line for as long as it lasts, never twice in the same
+## place running (it is never filled, and never a hoop).
 func draw_marks(ci: CanvasItem) -> void:
 	var p := _pl
 	if _storm_t <= 0.0 or p == null or not is_instance_valid(p) or p.dead:
 		return                        # (a fallen hero's job is not ticked any more: the storm ends with him)
-	Fx.hoop(ci, p.position, STORM_R * p.area(), 2.5, Pal.MAGE_BOLT, 3 + (int(G.t * 12.0) & 1))
+	var beat := int(G.t * 11.0)
+	var r := STORM_R * p.area()
+	for i in 9:
+		var k := (beat * 3 + i * 5) % 7
+		var a := TAU * (float(i) + 0.09 * float(k)) / 9.0
+		Brush.arc(ci, A_EDGE, (beat + i) % 3, 0, p.position, r, a, a + 0.34 + 0.03 * float(k), 34.0, Pal.MAGE_BOLT)
 
 
 # ---- the awakening -----------------------------------------------------------------------------------------------------
@@ -384,7 +392,7 @@ func _cine_start(p: Player) -> void:
 	Sfx.play(&"awaken_charge", 1.0, 1.6)
 	G.fx.dim(0.6)
 	G.fx.letterbox(true)
-	G.fx.ring(p.position, 160.0, 20.0, 0.25, INK, 4.0)
+	G.fx.play(A_ROOT, p.position, _way(p.facing < 0), 74.0, 0.28, {"col": Pal.MAGE_BOLT, "under": true, "flip": p.facing < 0})
 
 
 func _cine_update(p: Player, f: float, dt: float) -> void:
@@ -404,7 +412,7 @@ func _cine_update(p: Player, f: float, dt: float) -> void:
 			_cine_t = 0.06
 			var top := staff_top(p)
 			var a := G.rng_fx.randf() * TAU
-			G.fx.bolt(top, top + Vector2(cos(a), sin(a) * 0.7) * G.rng_fx.randf_range(50.0, 110.0), Pal.MAGE_BOLT_B, 2.2, 0.08)
+			_fx_zap(top, top + Vector2(cos(a), sin(a) * 0.7) * G.rng_fx.randf_range(60.0, 120.0))
 
 
 func _cine_hit(p: Player) -> void:
@@ -412,10 +420,9 @@ func _cine_hit(p: Player) -> void:
 	Sfx.play(&"thunder", 1.0, 0.9)
 	G.haptic(2)
 	var top := staff_top(p)
-	G.fx.bolt(top + Vector2(-90.0, -SKY), top, Pal.MAGE_BOLT_B, 9.0, 0.22)
-	G.fx.bolt(top + Vector2(60.0, -SKY), top, Pal.MAGE_BOLT_B, 4.0, 0.14)
-	G.fx.ring(p.position, 10.0, 150.0, 0.25, INK, 5.0)
-	_fx_forks(top, 60.0, 5)
+	_fx_fall(top, p.position, -90.0, 290.0, 0.26, true)
+	G.fx.play_line(A_SKY, top + Vector2(110.0, -SKY), top, 130.0, 0.17, {"col": Pal.MAGE_BOLT, "under": true})
+	_fx_spark(top + Vector2(0.0, -12.0), 62.0, true)
 	G.fx.shake(0.6)
 	G.fx.flash(Pal.LIGHT, 0.3, 0.1)
 	G.fx.impact_frame(2)
@@ -427,13 +434,12 @@ func _cine_burst(p: Player) -> void:
 	G.haptic(3)
 	G.world.add_hitstop(0.10, true)
 	var fx := G.fx
-	fx.burst(p.position, 130.0, INK, Pal.LIGHT, 0.16, 0.7)
-	fx.ring(p.position, 0.0, 600.0, 0.35, INK, 8.0, 1.0)
-	fx.ring(p.position, 0.0, 420.0, 0.42, INK, 4.0, 1.0)
+	fx.play(A_ROOT, p.position, _way(p.facing < 0), 190.0, 0.36, {"col": Pal.MAGE_BOLT, "under": true, "flip": p.facing < 0})
+	# they come down on both sides of him, near and far; none of them stands before him
 	for i in 6:
-		var a := TAU * (float(i) + 0.3) / 6.0
-		var at := p.position + Vector2(cos(a), sin(a) * 0.7) * 230.0
-		fx.bolt(at + Vector2(50.0 if i % 2 == 0 else -50.0, -SKY), at, Pal.MAGE_BOLT_B, 4.0, 0.16)
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var at := p.position + Vector2(side * (128.0 + 34.0 * float((i * 5) % 4)), -150.0 + 62.0 * float(i))
+		_fx_fall(at, at, side * 50.0, 96.0 + 10.0 * float((i * 2) % 5), 0.16 + 0.015 * float(i), at.y < p.position.y)
 	fx.shake(1.0)
 	fx.flash(Pal.LIGHT, 0.4, 0.2)
 	fx.dim(0.0)
@@ -471,48 +477,27 @@ func _cine_end(_p: Player, _interrupted: bool) -> void:
 
 # ---- costume --------------------------------------------------------------------------------------------------------------
 
-## The staff's head: a bare rod bent into a zigzag (a bolt cut out of iron). While a throw gathers a
-## thin arc jumps off its point, drawn anew every few frames.
+## The staff's head: a bare rod bent into a zigzag (a bolt cut out of iron). While a throw gathers it crackles at
+## its point; at rest a spark jumps off it now and then.
 func draw_staff_head(ci: CanvasItem, at: Vector2, d: Vector2, s: float, charge: float) -> bool:
 	var n := Vector2(d.y, -d.x)
 	_zz[0] = at - d * (2.0 * s)
 	_zz[1] = at + d * (4.6 * s) + n * (4.4 * s)
 	_zz[2] = at + d * (6.4 * s) - n * (3.4 * s)
 	_zz[3] = at + d * (14.0 * s) + n * (1.4 * s)
-	Ink.path(ci, _zz, 3.6 * s, INK, 1.6 * s, 4)
+	Ink.path(ci, _zz, 3.6 * s, Pal.DARK, 1.6 * s, 4)
 	var k := int(G.t * 14.0)
-	if charge > 0.05 or k % 5 == 0:
-		var tip := _zz[3]
-		var len := (7.0 + 9.0 * charge) * s
-		var side := 1.0 if k % 2 == 0 else -1.0
-		_zz[0] = tip
-		_zz[1] = tip + d * (len * 0.4) + n * (side * len * 0.45)
-		_zz[2] = tip + d * (len * 0.6) - n * (side * len * 0.3)
-		_zz[3] = tip + d * len + n * (side * len * 0.2)
-		Ink.path(ci, _zz, 2.6 * s + 2.0, INK, 1.6, 4)
-		Ink.path(ci, _zz, 2.6 * s, Pal.MAGE_BOLT_B, 0.6, 4)
+	if charge > 0.05 or k % 11 < 2:
+		Brush.put(ci, A_SPARK, k % 4, 0, _zz[3], d, (7.0 + 12.0 * charge) * s, Pal.MAGE_BOLT)
 	return true
 
 
 func draw_palm(ci: CanvasItem, at: Vector2, k: float) -> bool:
-	# a small bolt that jumps from side to side
-	var side := 1.0 if int(G.t * 12.0) % 2 == 0 else -1.0
-	_zz[0] = at + Vector2(2.0 * side, 8.0) * k
-	_zz[1] = at + Vector2(-5.0 * side, 1.0) * k
-	_zz[2] = at + Vector2(4.5 * side, -2.5) * k
-	_zz[3] = at + Vector2(-1.5 * side, -12.0) * k
-	Ink.path(ci, _zz, 6.2, INK, 3.4, 4)
-	Ink.path(ci, _zz, 3.0, Pal.MAGE_BOLT_B, 1.0, 4)
+	# it will not stay in his hand
+	Brush.put(ci, A_SPARK, int(G.t * 14.0) % 4, 0, at, Vector2.UP, 12.0 * k, Pal.MAGE_BOLT)
 	return true
 
 
-## The one extra cue: the hat's tip ends in a short jagged spark (two drawings, changed every few frames).
+## The one extra cue: a spark that will not leave the hat's tip.
 func draw_hat_cue(ci: CanvasItem, tip: Vector2, back: Vector2, s: float) -> void:
-	var n := Vector2(-back.y, back.x)
-	var side := 1.0 if int(G.t * 9.0) % 2 == 0 else -1.0
-	_zz[0] = tip
-	_zz[1] = tip + back * (3.2 * s) + n * (side * 2.6 * s)
-	_zz[2] = tip + back * (5.0 * s) - n * (side * 2.2 * s)
-	_zz[3] = tip + back * (8.6 * s) + n * (side * 1.0 * s)
-	Ink.path(ci, _zz, 2.0 * s + 1.8, INK, 1.4, 4)
-	Ink.path(ci, _zz, 2.0 * s, Pal.MAGE_BOLT_B, 0.6, 4)
+	Brush.put(ci, A_SPARK, int(G.t * 10.0) % 4, 0, tip + back * (1.5 * s), back, 5.6 * s, Pal.MAGE_BOLT)

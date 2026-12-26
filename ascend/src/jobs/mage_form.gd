@@ -76,7 +76,12 @@ func shove(_p: Player, _list: Array[Enemy]) -> void:
 	pass
 
 
-## ... and what that looks like (`r` = how far it reached). False = mage.gd's own ring.
+## The opening: the staff's foot has come down on the floor at `at`. True = the element has answered.
+func fx_open(_p: Player, _at: Vector2) -> bool:
+	return false
+
+
+## ... and what that looks like (`r` = how far it reached). False = mage.gd's own.
 func fx_shove(_p: Player, _r: float) -> bool:
 	return false
 
@@ -110,6 +115,11 @@ func fx_cast(_p: Player, _kind: int, _at: Vector2, _dir: Vector2) -> bool:
 ## The awakened skill's action ({} = mage.gd's own skill stays).
 func skill(_p: Player) -> Dictionary:
 	return {}
+
+
+## The way a drawing that STANDS is turned: to face left it needs this AND "flip" ("flip" alone puts it on its head).
+static func _way(left: bool) -> Vector2:
+	return Vector2.LEFT if left else Vector2.RIGHT
 
 
 ## The awakening's cinematic: start it (p.start_action) and return its length in seconds. Set `lit`
