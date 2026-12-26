@@ -193,6 +193,7 @@ func _bugs() -> void:
 		return
 	await _bug_combo()
 	await _bug_connect()
+	await _bug_windup()
 	if DisplayServer.get_name() != "headless":
 		if not G.args.has("tb-ring"):
 			await _bug_draws()
@@ -247,6 +248,18 @@ func _bug_connect() -> void:
 	print("TB hits by tag: ", by)
 	print("TB throws=%d connects_too_many=%d echoes=%d" % [connects.size(), extra, count(&"mage_echo")])
 	check("bug_connect", "connects of one throw", 1, worst)
+
+
+## A hero who is hit while the skill gathers (rooted, no armour) still gets his skill.
+func _bug_windup() -> void:
+	fresh()
+	var e := dummy(p.position + Vector2(0.0, -200.0))
+	await cast()
+	await run(0.15)
+	w.hurt_player(5.0, p.position + Vector2(-60.0, 0.0))
+	check("bug_windup", "the hit landed on him", 1, 1 if p.hp < p.max_hp else 0)
+	await run(1.0)
+	check("bug_windup", "the skill still came down", 1, 1 if dealt(e) > 0.5 else 0)
 
 
 ## Nobody on the floor and nothing in the air: how often is the bolt node drawn in two seconds?
