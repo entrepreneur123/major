@@ -419,8 +419,10 @@ func _t_flash() -> void:
 	G.cheat_invincible = true
 	_homes[e] = p.position + Vector2(20, -40)
 	var y := p.position.y
+	var x := p.position.x
 	var up := true
 	while _n("tag", &"prism_flash") < 6 and G.t < 20.0:
+		p.position.x = x             # the ninja's own third blow carries him through the body to its other side
 		if absf(p.position.y - y) > 70.0:
 			up = not up
 			y = p.position.y
