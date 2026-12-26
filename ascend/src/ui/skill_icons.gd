@@ -13,7 +13,8 @@ extends RefCounted
 ##   SkillIcons.accent(id)               the job colour that belongs to a picture (ink for unknown ones).
 ##
 ## Ids: chain_storm, chain_storm_awake, ninja_flurry, ninja_flurry_awake, pirate_keg,
-##      pirate_broadside (also pirate_keg_awake), sub_slash, sub_keg, sub_storm, generic.
+##      pirate_broadside (also pirate_keg_awake), sub_slash, sub_keg, sub_storm, generic,
+##      knight_cut, knight_cut_awake, sub_cut.
 ##
 ## LOOK (the V5 drawing): smooth outlines of one even weight with round ends, flat fills in white and
 ## two greys, nothing built from circles and boxes. Every shape is authored once, in a unit square
@@ -122,9 +123,50 @@ static func draw(ci: CanvasItem, id: StringName, rect: Rect2, ink: Color, accent
 # --- authoring ---------------------------------------------------------------------------------------
 # Build time only (once, at the first draw): these may allocate.
 
-## 기사: &"knight_<skill>" and its awakened picture (none yet: the button falls back to &"generic").
+## 기사 · 크게 베기: his shield in front, the sword behind it, and the wide cut going round them. Awakened:
+## the shield with its rim, and the cut goes round twice. Handed down (sub_cut): sword and cut.
 static func _build_knight() -> void:
-	pass
+	_begin()
+	_swoosh(_arc(Vector2(0.0, 0.02), 0.9, -100.0, 72.0, 26), R_ACCENT, 4.6)
+	_knight_sword(deg_to_rad(-47.0), 1.12, Vector2(-0.02, 0.04))
+	_knight_shield(Vector2(-0.02, 0.02), 0.54, false)
+	_end(&"knight_cut", Pal.KNIGHT)
+
+	_begin()
+	_swoosh(_arc(Vector2.ZERO, 0.94, -104.0, 50.0, 24), R_ACCENT, 4.4)
+	_swoosh(_arc(Vector2.ZERO, 0.94, 76.0, 230.0, 24), R_ACCENT, 4.4)
+	_knight_sword(deg_to_rad(-47.0), 1.12, Vector2(0.0, 0.02))
+	_knight_shield(Vector2.ZERO, 0.6, true)
+	_end(&"knight_cut_awake", Pal.KNIGHT)
+	_awake[&"knight_cut"] = &"knight_cut_awake"
+
+	_begin()
+	_swoosh(_arc(Vector2(-0.3, 0.34), 1.02, -96.0, 22.0, 22), R_ACCENT, 5.0)
+	_knight_sword(deg_to_rad(-38.0), 1.1, Vector2(-0.06, 0.1))
+	_end(&"sub_cut", Pal.KNIGHT)
+
+
+## A straight sword along +x, its middle at `off`: point, fist, guard and pommel.
+static func _knight_sword(rot: float, sc: float, off: Vector2) -> void:
+	_line(_xf(PackedVector2Array([Vector2(-0.8, 0.0), Vector2(-0.5, 0.0)]), rot, sc, off), R_INK, 1.9)
+	_dot(Vector2(-0.84, 0.0).rotated(rot) * sc + off, 0.085 * sc, R_INK)
+	var blade := PackedVector2Array([Vector2(-0.46, -0.105), Vector2(0.1, -0.11), Vector2(0.62, -0.1), Vector2(0.9, 0.0),
+		Vector2(0.62, 0.1), Vector2(0.1, 0.11), Vector2(-0.46, 0.105)])
+	_blob(_xf(blade, rot, sc, off), R_PAPER, R_INK, 1.0)
+	_line(_xf(_cr([Vector2(-0.4, -0.29), Vector2(-0.47, -0.12), Vector2(-0.47, 0.12), Vector2(-0.4, 0.29)], false, 4), rot, sc, off), R_INK, 1.9)
+
+
+## His shield (the outline and the cross of knight_look.gd), `r` = about half its height. `rim`: the
+## awakened one, with a line inside its edge.
+static func _knight_shield(c: Vector2, r: float, rim: bool) -> void:
+	var out := _cr([Vector2(-0.7, -0.74), Vector2(-0.34, -0.81), Vector2(0.0, -0.93), Vector2(0.34, -0.81), Vector2(0.7, -0.74),
+		Vector2(0.77, -0.21), Vector2(0.62, 0.35), Vector2(0.32, 0.77), Vector2(0.0, 1.02), Vector2(-0.32, 0.77), Vector2(-0.62, 0.35),
+		Vector2(-0.77, -0.21)], true, 4)
+	_blob(_xf(out, 0.0, r, c), R_ACCENT, R_INK, 1.15)
+	if rim:
+		_blob(_xf(out, 0.0, r * 0.76, c), R_ACCENT, R_PAPER, 0.8)
+	_line(_xf(_cr([Vector2(0.02, -0.6), Vector2(-0.02, -0.18), Vector2(0.01, 0.24), Vector2(0.0, 0.64)], false, 4), 0.0, r, c), R_PAPER, 1.3)
+	_line(_xf(_cr([Vector2(-0.46, -0.22), Vector2(-0.16, -0.16), Vector2(0.16, -0.16), Vector2(0.46, -0.22)], false, 4), 0.0, r, c), R_PAPER, 1.3)
 
 
 ## 궁수: &"archer_<skill>" and its awakened picture.
