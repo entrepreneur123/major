@@ -44,8 +44,58 @@ func _ready() -> void:
 			continue
 		for awake: bool in [false, true]:
 			await call(fn, awake)
+	if only.is_empty() or "resume" in only:
+		await _resume_check(all)
 	print("CHECK_SUM job=%s ok=%d fail=%d" % [_job, _ok, _fail])
 	get_tree().quit()
+
+
+## A run with three of the cards (one before the awakening, two after it, as they are really dealt) is left and
+## picked up again through Director.resume_run(): the same cards, sheet, reach and hooks have to stand there.
+func _resume_check(all: Array[Dictionary]) -> void:
+	_id = "resume"
+	for from in range(0, all.size(), 3):
+		G.dir.to_title()
+		var p := G.player
+		var dir := G.dir
+		var ids: Array = ["job:%s" % _job]
+		var at: Array = [1]
+		for i in 3:
+			ids.append("trait:%s:%s" % [_job, all[(from + i) % all.size()].id])
+			at.append([7, 15, 23][i])
+			if i == 0:
+				ids.append("awaken")
+				at.append(10)
+		for i in ids.size():
+			if ids[i] == "awaken":
+				p.job.awaken(p)
+				p.awakened = true
+				p.refresh_stats()
+			else:
+				dir._apply_card(dir.deck.debug_card(ids[i], p), at[i])
+		var was := _state(p)
+		dir.to_title()
+		_check("%s: clean title in between" % ids[1], 0.0, float(p.job.traits_on.size()) if p.job != null else 0.0, 0.0)
+		Save.run = {"mode": Mode.cur, "seed": G.seed_base, "stage": 24, "picks": ids, "pick_stage": at, "hand": [], "picked": true,
+			"rerolls": 0, "hp": 1.0, "time": 100.0, "kills": 5, "combo": 9, "job": String(_job)}
+		var back := dir.resume_run()
+		_check("%s: the run comes back" % ids[1], 1.0, 1.0 if back else 0.0, 0.0)
+		var now := _state(p)
+		_check("%s %s %s: same hero" % [ids[1], ids[3], ids[4]], 1.0, 1.0 if was == now else 0.0, 0.0)
+		if was != now:
+			print("  was %s\n  now %s" % [was, now])
+		Save.run = {}
+	G.dir.to_title()
+
+
+func _state(p: Player) -> String:
+	var d := StatSheet.snapshot(p)
+	var out := "awake=%s traits=%s reach=%.2f/%.2f hooks=" % [p.awakened, p.job.traits_on, p.job.engage_range, p.job.aim_range]
+	for ev: StringName in p._hooks:
+		out += "%s:%d " % [ev, p._hooks[ev].size()]
+	for k in StatSheet.KEYS:
+		out += "%s=%s " % [k, d[k]]
+	return out
 
 
 # --- tools ------------------------------------------------------------------------------------------------
@@ -491,7 +541,7 @@ func _ninja_star(awake: bool) -> void:
 
 
 func _ninja_recharge(awake: bool) -> void:
-	for dead: int in [0, 1, 5]:
+	for dead: int in [0, 1, 2, 5]:
 		for on: bool in [false, true]:
 			var p := _fresh(on, awake)
 			for i in dead:
@@ -505,7 +555,7 @@ func _ninja_recharge(awake: bool) -> void:
 			while p.acting():
 				await get_tree().process_frame
 			var got := back0 - p.cd_skill.ready_at
-			var want := minf(2.0 * float(p.kills), cd * 0.6) if on else 0.0
+			var want := minf(3.0 * float(p.kills), cd * 0.6) if on else 0.0
 			if awake:
 				print("  note recharge awakened, %d felled, %s: %.2f s back (its own refund included)" % [p.kills, "with" if on else "without", got])
 				_check("awakened: at least the kills, never under the floor", 1.0, 1.0 if got >= want - 0.01 and got <= cd * 0.6 + 0.01 else 0.0, 0.0)

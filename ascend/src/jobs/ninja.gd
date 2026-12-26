@@ -93,7 +93,7 @@ const TR_STAR := 0.50             # 표창: damage
 const TR_STAR_GAP := 0.50         # ... seconds between two
 const TR_STAR_REACH := 380.0
 const TR_STAR_SPEED := 860.0
-const TR_RECHARGE := 2.0          # 난무 충전: seconds per kill
+const TR_RECHARGE := 3.0          # 난무 충전: seconds per kill
 const TR_SMOKE_R := 120.0         # 연막
 const TR_SMOKE_STUN := 1.0
 const TR_SMOKE_CD := 5.0
@@ -935,8 +935,8 @@ func traits() -> Array[Dictionary]:
 		},
 		{
 			"id": &"recharge", "name": "난무 충전", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "난무로 처치할 때마다 쿨타임 -2초",
-			"detail": "난무로 적을 쓰러뜨릴 때마다 난무 쿨타임 -2초. 원래의 40% 밑으로는 줄지 않는다.",
+			"desc": "난무로 처치할 때마다 쿨타임 -3초",
+			"detail": "난무로 적을 쓰러뜨릴 때마다 난무 쿨타임 -3초. 원래의 40% 밑으로는 줄지 않는다.",
 		},
 		{
 			"id": &"smoke", "name": "연막", "group": "방", "build": "생존", "rarity": Rarity.RARE,
@@ -1709,7 +1709,7 @@ func _fx_smoke(at: Vector2, r: float) -> void:
 			var size := r * (0.30 if i % 2 == 0 else 0.36) * (0.45 + 0.55 * open) * (1.0 - gone)
 			if size > r * 0.12:                # smaller than that it is all outline: it is gone
 				Fx.blob(ci, at + Vector2(cos(a) * far, sin(a) * far * 0.8 - 10.0 * t), size, Pal.TRACK if i % 2 == 0 else Pal.LIGHT, 7, i + 1, 1.0, 0.9, 2.6, Pal.MID, 0.32)
-	G.fx.custom(paint, 0.5, true)
+	G.fx.custom(paint, 0.42, true)
 	G.fx.ring(at, r * 0.3, r, 0.22, Pal.NINJA, 4.0, 1.0)
 
 
