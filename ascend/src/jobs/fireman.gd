@@ -31,7 +31,7 @@ const SLAM_FOR := 0.5             # seconds after a push in which it can end in 
 # --- basics ---
 const DUR: Array[float] = [0.46, 0.54, 0.68]
 const STRIKE: Array[float] = [0.36, 0.33, 0.42]
-const MULT: Array[float] = [1.7, 1.6, 2.2]
+const MULT: Array[float] = [1.7, 1.8, 2.2]
 const KNOCK: Array[float] = [40.0, 72.0, 135.0]
 const HOLD: Array[float] = [0.05, 0.03]      # the freeze when the first two land (the third has the blast's own)
 const B1_LEN := 230.0
@@ -47,7 +47,7 @@ const B3_BACK := 12.0             # px the jet pushes HIM back when he stands
 const AWAKE_WIDE := 1.35
 
 # --- skill ---
-const SK_CD := 10.0
+const SK_CD := 9.0
 const SK_DUR := 1.74
 const SK_ON := 0.24 / SK_DUR
 const SK_OFF := 1.44 / SK_DUR
@@ -276,7 +276,7 @@ func _init() -> void:
 	tags = "중거리 / 밀기 / 여럿"
 	tagline = "물줄기로 적을 밀어내고, 벽과 다른 적에 부딪치게 한다."
 	glyph = "소"
-	base_stats = {"max_hp": 144.0, "atk": 9.5, "aspd": 1.0, "move": 250.0, "def": 0.26, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
+	base_stats = {"max_hp": 150.0, "atk": 9.5, "aspd": 1.0, "move": 250.0, "def": 0.26, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
 	skill_label = "물대포"
 	skill_icon = &"fireman_jet"
 	skill_cd = SK_CD
@@ -714,7 +714,7 @@ func awaken(p: Player) -> void:
 	awakened = true
 	_look_awake = true
 	var s := p.stats
-	s.add_base(&"max_hp", 60.0)
+	s.add_base(&"max_hp", 75.0)
 	s.add_base(&"atk", float(s.base[&"atk"]) * 0.33)
 	s.add_base(&"aspd", 0.14)
 	p.refresh_stats()

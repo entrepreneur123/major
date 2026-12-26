@@ -89,7 +89,7 @@ func _base() -> void:
 		post(HOME + Vector2(120.0 if i == 2 else 134.0, 0.0).rotated(deg_to_rad(36.0) * float(i - 2)))      # he turns to the nearest
 	post(HOME + Vector2(-130.0, 0.0))
 	await swing(1)
-	check("base", "the sweep", 1.6, dealt(&"fireman_2"))
+	check("base", "the sweep", 1.8, dealt(&"fireman_2"))
 	check("base", "the sweep takes all five in front, once each", 5.0, float(count(&"fireman_2")))
 	var ids := {}
 	for h in hits:
@@ -250,7 +250,7 @@ func _hold() -> void:
 	check("hold", "of 55 %", 0.55 * 9.0, sum)
 	yes("hold", "over about 1.2 s (%.2f)" % (last - first), last - first > 1.0 and last - first < 1.2)
 	check("hold", "400 px long", 2.0, float(bodies(&"fireman_jet")))
-	check("hold", "10 s", 10.0, p.cd_skill.left() + (G.t - t0), 0.03)
+	check("hold", "9 s", 9.0, p.cd_skill.left() + (G.t - t0), 0.03)
 	yes("hold", "no ring without the awakening", count(&"fireman_ring") == 0)
 
 
