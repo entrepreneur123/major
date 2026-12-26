@@ -396,9 +396,9 @@ static func fx_charge_tick(p: Player, _n: int) -> void:
 
 # --- 보호막: 비눗방울 ---
 
-## Small bubbles go up while the big one closes round him.
+## Small bubbles go up behind him while the big one closes round him.
 static func fx_barrier_up(p: Player) -> void:
-	G.fx.play(A_SUDS, p.position + Vector2(0.0, -56.0), Vector2.RIGHT, 52.0, 0.3, {"col": p.job_accent(), "follow": p})
+	G.fx.play(A_SUDS, p.position + Vector2(0.0, -56.0), Vector2.RIGHT, 52.0, 0.3, {"col": p.job_accent(), "follow": p, "under": true})
 
 
 ## The bubble bursts: its skin runs back from the hole and flies off in curled rags (the blow that follows is fx_nova).
