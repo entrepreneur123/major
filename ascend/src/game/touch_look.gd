@@ -296,8 +296,8 @@ static func _ice(ci: CanvasItem, s: Fx.Shape, solid: bool, o: float, q: float, l
 		_splinter(ci, s.a - s.b * (s.r * 0.3), s.b.rotated(turn), s.r * 0.9, s.r * 0.5, Pal.MAGE_ICE, lw)
 		return
 	for i in 5:
-		if not s.two and i < 2:
-			continue
+		if i < 2 and (not s.two or s.r < 46.0):
+			continue                                         # (a small one keeps three: five would be a scribble)
 		var f: Array = SPLINTERS[i]
 		var d := s.b.rotated(float(f[0]) + turn)
 		var ln := s.r * float(f[1]) * (0.55 + 0.45 * o) * (1.0 - 0.42 * q)
@@ -444,14 +444,16 @@ static func _drop(ci: CanvasItem, s: Fx.Shape, solid: bool, o: float, q: float, 
 		Ink.form(ci, DROP_U, s.a, s.b * (s.r * 0.36), n * (s.r * 0.3), Pal.DARK, Pal.DARK, 2.0)
 		return
 	var big := s.r * (0.3 + 0.24 * o) * (1.0 - 0.7 * q)
-	Ink.form(ci, DROP_U, _at(s, 0.12 + 0.2 * q, 0.0), s.b * big, n * (big * (1.02 - 0.2 * q)), s.col, Pal.DARK, lw)
-	Ink.stroke(ci, _at(s, 0.12, 0.0) + (s.b * 0.42 - n * 0.36) * big, _at(s, 0.12, 0.0) + (s.b * -0.1 - n * 0.5) * big, lw * 0.8, Pal.LIGHT)
+	# (white round its colour: it lands in the middle of the job's own jet, which has the same colour)
+	var at := _at(s, 0.12 + 0.2 * q, 0.0)
+	Ink.form(ci, DROP_U, at, s.b * big, n * (big * (1.02 - 0.2 * q)), Pal.LIGHT, Pal.DARK, lw)
+	Ink.form(ci, DROP_U, at + s.b * (big * 0.03), s.b * (big * 0.8), n * (big * 0.78), s.col, s.col, 2.0)
 	for i in (3 if s.two else 1):
 		var x := 0.92 + 0.36 * float(i) * o + (0.5 + 0.2 * float(i) + s.wild) * q
 		var y: float = DROPS[i]
 		var sz := s.r * (0.17 - 0.03 * float(i)) * (1.0 - 0.5 * q)
 		if sz > 2.0:
-			Ink.form(ci, DROP_U, _at(s, x, y), s.b * sz, n * sz, s.col if i == 1 else Pal.LIGHT, Pal.DARK, lw * 0.8)
+			Ink.form(ci, DROP_U, _at(s, x, y), s.b * sz, n * sz, Pal.LIGHT if i == 1 else s.col, Pal.DARK, lw * 0.8)
 
 
 # --- hacker: small squares that jump -----------------------------------------------------------------------------------
@@ -541,9 +543,11 @@ static func _pan(ci: CanvasItem, s: Fx.Shape, solid: bool, ot: float, o: float, 
 	var lean := clampf(s.b.x * s.b.y, -0.5, 0.5) * 0.7
 	for i in 2:
 		var side := (0.0 if i == 0 else PI) + lean
-		for k in (3 if s.two else 1):
+		# the side he stands on: fewer and closer, nothing rings over the cook himself
+		var near := (s.b.x > 0.0) == (i == 1)
+		for k in ((2 if near else 3) if s.two else 1):
 			var buzz := 0.05 * sin(ot * 190.0 + PI * float(k) + float(i))
-			var rad := s.r * (0.6 + 0.3 * float(k) * o + buzz + (0.3 + s.wild) * q)
+			var rad := s.r * (0.6 + 0.3 * float(k) * o + buzz + (0.3 + s.wild) * q) * (0.82 if near else 1.0)
 			var half := float(RINGS[k]) * (1.0 - 0.6 * q) * (1.1 if (k + i) % 2 == 0 else 0.84)
 			var mid := side + 0.07 * (float((s.seed / 7 + k * 3 + i) % 5) - 2.0)
 			var w := s.r * 0.05 + lw * (1.15 - 0.15 * float(k))
@@ -649,7 +653,7 @@ static func _clover_u() -> PackedVector2Array:
 	var c := PackedVector2Array()
 	for i in 4:
 		var a := PI * 0.25 + PI * 0.5 * float(i)
-		var k := [1.0, 0.94, 1.04, 0.97][i] as float
+		var k: float = [1.0, 0.94, 1.04, 0.97][i]
 		c.append(Mx.dir(a - PI * 0.25) * 0.3)
 		c.append(Mx.dir(a - 0.56) * 0.8 * k)
 		c.append(Mx.dir(a - 0.24) * 1.04 * k)
@@ -697,8 +701,7 @@ static func _disc(ci: CanvasItem, s: Fx.Shape, solid: bool, ot: float, o: float,
 	var by := Mx.dir(turn + PI * 0.5) * (k * 0.94)
 	var from := s.a + s.b * (s.r * 0.12 * q)
 	Ink.line_form(ci, DISC_U, from, bx, by, w + lw * 2.0, Pal.DARK)
-	if q < 0.6:
-		Ink.line_form(ci, DISC_U, from, bx, by, w, s.col)
+	Ink.line_form(ci, DISC_U, from, bx, by, w, s.col)
 
 
 static var TOOTH_U := Ink.closed_curve(PackedVector2Array([Vector2(1.0, 0.0), Vector2(0.5, 0.26), Vector2(0.06, 0.48), Vector2(-0.12, 0.3), Vector2(-0.14, -0.3), Vector2(0.06, -0.48), Vector2(0.5, -0.26)]), 3)
