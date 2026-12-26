@@ -1,5 +1,5 @@
 class_name PrismsPlay
-## Six of the thirty-six prisms: the RULES of 폭탄 돌리기, 부메랑, 주사위, 돼지 저금통, 그대로 멈춰라, 박치기. Each is
+## Six of the prisms: the RULES of 폭탄 돌리기, 부메랑, 주사위, 돼지 저금통, 그대로 멈춰라, 박치기. Each is
 ## something to PLAY with: whom to fell first, where to stand, when to press the skill. Their cards stand in
 ## Prisms.LIST, the laws they follow in the header of prisms.gd, their drawings in prisms_play_look.gd.
 

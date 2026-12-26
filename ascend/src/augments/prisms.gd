@@ -1,5 +1,5 @@
 class_name Prisms
-## The prism augments: thirty-six rule-changing cards, each at most once per run. Each entry of LIST:
+## The prism augments: forty-six rule-changing cards, each at most once per run. Each entry of LIST:
 ##   { "id": StringName, "name": String, "group": "공" | "방", "glyph": String (one Hangul syllable),
 ##     "build": String (the build it feeds, same words as the stat cards; "" = any),
 ##     "chip": String (when it triggers, e.g. "평타"),
@@ -8,14 +8,16 @@ class_name Prisms
 ## apply(id, p) registers the prism's hooks on the player with owner id &"prism".
 ##
 ## Where things are: this file has LIST, apply() and the rules of the first sixteen; prisms_more.gd the
-## rules of the next fourteen, prisms_look.gd the drawings of those thirty; prisms_play.gd the rules of the
-## last six (폭탄 돌리기, 부메랑, 주사위, 돼지 저금통, 그대로 멈춰라, 박치기), prisms_play_look.gd their drawings.
+## rules of the next fourteen, prisms_look.gd the drawings of those thirty; prisms_play.gd the rules of six
+## more (폭탄 돌리기, 부메랑, 주사위, 돼지 저금통, 그대로 멈춰라, 박치기), prisms_play_look.gd their drawings;
+## prisms_toys.gd the rules of the ones that put a toy on the field (동그라미 그리기, 따라쟁이, 거인, 오리 가족,
+## 우산, 징검다리, 팽이, 피아노, 불꽃놀이, 한 줄로 묶기), prisms_toys_look.gd their drawings.
 ##
 ## Names say what happens, in words a child uses (두 번 치기, 볼링, 고기 한 점). No coined hanja, no drama.
 ##
 ## Rules every prism follows:
 ##   - Damage spawned from a hook never strikes inside the hook: it goes through world.defer().
-##     It is src &"proc", except 회전 칼날 and 작은 새 (&"summon"), 달리며 베기 (&"dash": the name of that hit
+##     It is src &"proc", except 회전 칼날, 작은 새 and 오리 가족 (&"summon"), 달리며 베기 (&"dash": the name of that hit
 ##     class only — there is no dash in the game, the prism cuts the path the hero RAN), the repeat of 두 번
 ##     치기 (&"basic" + echo) and the repeat of 스킬 한 번 더 (the skill's own src + echo).
 ##   - Nothing here listens to &"proc" / &"summon" / echo hits in order to deal damage, so no prism
@@ -33,12 +35,21 @@ class_name Prisms
 ## crowd and one big enemy, two seeds, one prism on top of four stat cards): +12 .. +24 % over all of it (회전
 ## 칼날 +7 %), +20 .. +43 % in the job and fight that suit it best. A defensive
 ## one takes a third to all of the damage out of a round
-## that is played well, about 40-60 % of one that is played badly. The ones that ADD damage (칼바람, 벼락,
-## 회전 칼날, 터지는 치명타, 달리며 베기, 튕기는 평타, 작은 새, 볼링, 큰 망치, 주먹세례, 폭탄 돌리기, 부메랑, 박치기) fall
+## that is played well, about 40-60 % of one that is played badly.
+## The toys, measured the same way (stage 9, six jobs, two seeds, 60 s): 따라쟁이 +16 %, 거인 +12 %, 오리 가족 +17 %
+## (four jobs). 동그라미 그리기 is worth what one draws with it: +6 % to a player who never thinks of it (who steps on
+## the line is pricked), +26 % to one who runs rings round them (three jobs; against the same rings without it).
+## 우산 takes 45 % off what he loses (a third in a crowd, half against one big enemy; six jobs, four seeds) and adds +2 %.
+## (stage 9, six jobs, two or three seeds, 70 s, a player who does nothing special:) 징검다리 +15 %, 팽이 +21 %, 피아노 +16 %,
+## 불꽃놀이 +21 %, 한 줄로 묶기 +14 %. Who runs to the stones gets +32 % out of them and who chases the top +33 %
+## (against the same running about without them).
+## The ones that ADD damage (칼바람, 벼락,
+## 회전 칼날, 터지는 치명타, 달리며 베기, 튕기는 평타, 작은 새, 볼링, 큰 망치, 주먹세례, 폭탄 돌리기, 부메랑, 박치기,
+## 동그라미 그리기, 오리 가족, 징검다리, 팽이, 피아노, 불꽃놀이) fall
 ## behind as the hero's own hits grow, unless the build feeds them; the ones that MULTIPLY (두 번 치기, 결정타,
-## 집중 공격, 마무리, 스킬 달인, 몰아치기, 스킬 한 번 더, 뿌리내리기, 시작이 반, 도움닫기, 주사위, 돼지 저금통) keep
-## their share.
-## A crowd feeds 튕기는 평타, 볼링, 주먹세례, 터지는 치명타, 폭탄 돌리기, 박치기; one big enemy 집중 공격, 큰 망치,
+## 집중 공격, 마무리, 스킬 달인, 몰아치기, 스킬 한 번 더, 뿌리내리기, 시작이 반, 도움닫기, 주사위, 돼지 저금통, 따라쟁이,
+## 한 줄로 묶기) keep their share.
+## A crowd feeds 튕기는 평타, 볼링, 주먹세례, 터지는 치명타, 폭탄 돌리기, 박치기, 한 줄로 묶기; one big enemy 집중 공격, 큰 망치,
 ## 부메랑, 돼지 저금통; keeping still 뿌리내리기 and 부메랑, running 도움닫기 and 달리며 베기.
 ## A prism is the centre of a build because the STAT cards feed it:
 ##   특성 강화 (proc_dmg)  every proc and summon here and 달리며 베기 hit harder; each such card also adds a
@@ -46,7 +57,7 @@ class_name Prisms
 ##   범위 확대 (area)      wider waves, blows, mallet and balls; from 범위 ×1.25 / ×1.55 칼바람 throws 2 / 3
 ##   공격 속도 (aspd)      칼바람, 결정타, 두 번 치기, 튕기는 평타, 주사위 and 스킬 충전 come round faster
 ##   치명타 (crit)         집중 공격 finds its mark, 터지는 치명타 and 별 다섯 개 fire more often
-##   스킬 강화             스킬 달인, 벼락, 스킬 한 번 더, 고기 한 점, 돼지 저금통, 그대로 멈춰라 and 스킬 충전 turn
+##   스킬 강화             스킬 달인, 벼락, 스킬 한 번 더, 고기 한 점, 돼지 저금통, 그대로 멈춰라, 팽이, 피아노, 한 줄로 묶기 and 스킬 충전 turn
 ##                         skills into the main weapon
 ##   이동 속도             달리며 베기 and 도움닫기 are ready sooner
 ## Healing prisms carry their own limits (they do not touch Player.lifesteal): 빨대 1 % of maximum health a
@@ -69,7 +80,9 @@ class_name Prisms
 ##     prism_tab        dur 5 = something is still owed           prism_bomb      stacks = hands (1 .. 5), there while it burns
 ##     prism_boomerang  stacks = catches in a row (0 .. 5)        prism_dice      stacks = basics counted (0 .. 4)
 ##     prism_piggy      stacks = how full it is in percent        prism_bonk      dur 6 = until the next one
-##     prism_statues    dur 4 = until the next one
+##     prism_statues    dur 4 = until the next one                prism_giant     dur 4 = how long he stays big
+##     prism_ducks      stacks = ducklings in the line (0 .. 6)
+##     prism_piano      stacks = skills counted (0 .. 3)         prism_rocket    stacks = fallen enemies counted (0 .. 5)
 ##   p.vars[&"prism_pulse"][id] = G.rt of that prism's last trigger (pulse the chip when it changes)
 ##   p.vars[&"prism_count"][id] = how many times it triggered this run (tests / result screen)
 
@@ -252,9 +265,39 @@ const LIST: Array[Dictionary] = [
 	{"id": &"piggy", "name": "돼지 저금통", "group": "공", "glyph": "돼", "build": "스킬", "chip": "스킬 사용",
 		"text": "준 피해의 25%를 돼지가 모은다\n스킬을 쓰면 깨져서 적에게 쏟아진다",
 		"detail": "평타와 스킬로 준 피해의 25%를 모은다. 공격력 1000%만큼 모이면 가득 찬다. 스킬을 쓰면 모은 만큼 가까운 적 5명에게 나눠 준다(적이 적으면 몰아준다). 가득 찼을 때 깨면 2배."},
+	{"id": &"loop", "name": "동그라미 그리기", "group": "공", "glyph": "동", "build": "기동", "chip": "달리기",
+		"text": "달린 자리에 밟으면 따가운 선이 남는다\n동그라미로 적을 가두면 확 조여진다",
+		"detail": "크레파스가 따라오며 달린 자리에 선을 긋는다. 선은 달리는 동안 5초 뒤에 지워지고, 서 있으면 더 오래 남는다. 선을 밟은 적은 1초에 한 번 공격력 25% 피해를 받는다. 선의 끝이 서로 만나 적을 가두면 확 조여지며, 안에 있는 모든 적에게 공격력 550% 피해를 주고 가운데로 끌어모은다. 너무 작거나 납작한 모양은 닫히지 않는다."},
+	{"id": &"copycat", "name": "따라쟁이", "group": "공", "glyph": "따", "build": "평타", "chip": "평타",
+		"text": "나를 따라 하는 녀석이 1초 뒤에서 달린다\n평타도 그대로 따라 친다",
+		"detail": "내가 1초 전에 한 것을 그대로 따라 한다. 평타가 맞을 때마다 1초 뒤 녀석이 그때 그 자리에서 같은 적을 쳐 35% 피해를 준다. 그 적이 없으면 가까운 다른 적을 친다. 먼 적에게는 종이 뭉치를 던진다."},
+	{"id": &"giant", "name": "거인", "group": "공", "glyph": "거", "build": "스킬", "chip": "스킬 사용",
+		"text": "스킬을 쓰면 4초 동안 두 배로 커진다\n밟힌 적은 아파하며 밀려난다",
+		"detail": "스킬을 쓰면 4초 동안 몸이 2배가 되어 공격 범위가 40% 넓어지고 평타 피해가 25% 늘어난다. 다 커질 때 쿵 하고 주변에 공격력 150%, 걸을 때마다 발밑에 공격력 80% 피해를 주고 밀어낸다. 내가 맞는 자리는 커지지 않는다."},
+	{"id": &"ducks", "name": "오리 가족", "group": "공", "glyph": "리", "build": "처치", "chip": "적 4명 처치",
+		"text": "새끼 오리가 졸졸 따라오며 적을 쫀다\n적 4명이 쓰러지면 한 마리 더 태어난다",
+		"detail": "새끼 오리 한 마리가 따라온다. 적 4명을 쓰러뜨릴 때마다 알에서 한 마리가 더 깨어나 줄을 선다(최대 6마리). 오리마다 1.2초에 한 번 가까운 적에게 달려가 쪼아 공격력 50% 피해를 준다. 내가 맞으면 맨 뒤 오리가 도망간다. 다 도망가도 새 라운드에는 한 마리가 돌아온다."},
+	{"id": &"stones", "name": "징검다리", "group": "공", "glyph": "징", "build": "기동", "chip": "달리기",
+		"text": "바닥에 돌 네 개가 솟는다\n모두 밟으면 적 머리 위로 떨어진다",
+		"detail": "내 곁에 납작한 돌 네 개가 솟는다. 순서와 상관없이 네 개를 모두 밟으면 돌이 튀어올라 가까운 적들 머리 위로 하나씩 떨어진다. 돌마다 공격력 220% 피해와 0.5초 기절(보스 0.15초). 적이 적으면 몰아서 떨어진다. 5초 뒤 새 돌이 솟는다. 밟지 않고 멀어진 돌은 내가 달려가는 길 앞에 다시 솟는다."},
+	{"id": &"top", "name": "팽이", "group": "공", "glyph": "팽", "build": "스킬", "chip": "스킬 사용",
+		"text": "스킬을 쓰면 팽이가 돌며 들이받는다\n쫓아가 채찍질하면 점점 세진다",
+		"detail": "스킬을 쓰면 팽이를 친다. 7초 동안 돌아다니며 적과 벽에 튕기고, 부딪칠 때마다 공격력 60% 피해(같은 적은 0.45초에 한 번). 내가 팽이에 닿거나 스킬을 다시 쓰면 채찍질해서 다시 7초를 돌고 피해가 20%씩 늘어난다(최대 5번). 멈추면 쓰러진다."},
+	{"id": &"piano", "name": "피아노", "group": "공", "glyph": "피", "build": "스킬", "chip": "스킬 3번째",
+		"text": "스킬을 세 번 쓸 때마다\n적 머리 위로 피아노가 떨어진다",
+		"detail": "스킬을 세 번 쓸 때마다(처음은 바로) 적이 가장 많이 모인 곳에 그림자가 커지다가 1초 뒤 피아노가 떨어진다. 넓은 범위에 공격력 1500% 피해와 0.8초 기절(보스 0.24초). 튀어나온 건반은 옆에 있던 적 여섯까지 맞혀 공격력 300% 피해를 준다."},
+	{"id": &"rocket", "name": "불꽃놀이", "group": "공", "glyph": "꽃", "build": "처치", "chip": "적 6명 처치",
+		"text": "적이 여섯 쓰러질 때마다\n로켓이 날아올라 적들 위에서 터진다",
+		"detail": "적이 여섯 쓰러질 때마다 내 곁에 로켓이 꽂힌다. 심지가 타면 날아올라 적들 위에서 터지고, 불꽃 다섯이 가까운 적들에게 하나씩 떨어져 공격력 170% 피해를 준다. 적이 적으면 몰아서 떨어진다. 정예와 보스는 체력 8%를 잃을 때마다 하나로 친다. 적이 없으면 다음 라운드까지 꽂혀 기다린다(최대 셋). 처음 하나는 바로 꽂힌다."},
+	{"id": &"rope", "name": "한 줄로 묶기", "group": "공", "glyph": "줄", "build": "스킬", "chip": "스킬 사용",
+		"text": "스킬을 쓰면 적 넷을 밧줄로 묶는다\n하나를 때리면 나머지도 아프다",
+		"detail": "스킬을 쓰면 가까운 적 넷까지 3.5초 동안 한 밧줄로 묶는다. 묶인 적은 멀어지지 못하고 비틀거리며, 하나가 내게 맞으면 나머지도 그 피해의 50%를 받는다. 하나가 쓰러지거나 3.5초가 지나면 한데 끌려가 부딪혀 공격력 500% 피해와 0.6초 기절(보스 0.18초)."},
 	{"id": &"barrier", "name": "보호막", "group": "방", "glyph": "막", "build": "생존", "chip": "7초 무피격",
 		"text": "7초간 안 맞으면 보호막이 생긴다\n깨질 때 주변을 친다",
 		"detail": "라운드 시작과 7초 무피격 때 최대 체력 8% 보호막. 깨지면 150 범위에 공격력 200% 피해와 0.5초 기절(보스 제외)."},
+	{"id": &"umbrella", "name": "우산", "group": "방", "glyph": "우", "build": "생존", "chip": "등 뒤 공격",
+		"text": "안 보는 쪽에서 온 공격은 우산이 막는다\n날아온 것은 쏜 적에게 되돌아간다",
+		"detail": "바라보는 쪽(앞 120도)을 뺀 옆과 뒤에서 오는 공격을 어깨에 걸친 우산이 모두 막는다. 튕긴 탄은 쏜 쪽으로 되돌아가 공격력 150% 피해를 준다. 직접 때린 적은 공격력 50% 피해를 입고 튕겨 나간다. 발밑에서 터지는 공격은 막지 못한다."},
 	{"id": &"undying", "name": "오뚝이", "group": "방", "glyph": "오", "build": "생존", "chip": "쓰러질 때",
 		"text": "쓰러질 피해를 한 번 버틴다\n보스를 넘으면 다시 준비된다",
 		"detail": "쓰러질 피해를 막고 체력 30%로 버틴다. 2초 동안 맞지 않고, 160 범위에 공격력 300% 피해를 주며 적을 밀어낸다. 보스 라운드를 넘길 때마다 다시 준비된다."},
@@ -324,7 +367,7 @@ static func apply(id: StringName, p: Player) -> void:
 		&"retaliate":
 			_retaliate(p)
 		_:
-			if not PrismsMore.apply(id, p) and not PrismsPlay.apply(id, p):
+			if not PrismsMore.apply(id, p) and not PrismsPlay.apply(id, p) and not PrismsToys.apply(id, p):
 				p.vars.erase(key)
 				push_warning("Prisms: unknown prism '%s'" % id)
 

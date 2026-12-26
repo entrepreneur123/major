@@ -277,6 +277,15 @@ var _refills: int = 0
 var _pick_rng := RandomNumberGenerator.new()
 
 
+## The world clock went back to zero (a tool started another run in the same game): forget what was planned on the old one.
+func rewind() -> void:
+	_mood_at = -1.0
+	_aim_at = -1.0
+	_strafe_at = 0.0
+	_retarget_at = 0.0
+	_cast_lock = 0.0
+
+
 func _ready() -> void:
 	_stop_stage = int(G.args.get("stop-stage", "0"))
 	if G.args.has("tune"):
@@ -352,6 +361,8 @@ func _process(_delta: float) -> void:
 
 ## One world step (called by the Ticker, after the player, enemies, telegraphs and rings moved).
 func bot_tick(dt: float) -> void:
+	if not can_process():
+		return                          # a tool steers (it switched the bot off): two thumbs on one stick is one too many
 	var w := G.world
 	if w == null or _done:
 		return
