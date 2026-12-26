@@ -37,4 +37,10 @@ func _ready() -> void:
 		await get_tree().process_frame
 	_say("all hits drawn once")
 	print("FXMEM slowest change of a book: %.1f ms for the whole frame" % worst)
+	var each := PackedStringArray()
+	for j in jobs:
+		var t := Time.get_ticks_usec()
+		Brush.warm([j.id])
+		each.append("%s %.1f" % [j.id, float(Time.get_ticks_usec() - t) / 1000.0])
+	print("FXMEM ms to load a book again: ", ", ".join(each))
 	get_tree().quit()
