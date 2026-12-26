@@ -386,24 +386,25 @@ def _mallet(p, at, sq=1.0, bend=0.0, wob=0):
     p.stroke([at(-6, -27), at(-4 + bend * .2, 34)], 29, COL, press=[(0, 1), (1, 1)], rough=.03)
     for h in (-12, 8, 26):
         p.stroke([at(-20, h - 8), at(0, h), at(14, h + 7)], 8, INK, .1, .1)
-    # the head: a barrel, two hoops
-    L, H = 100 * sq, 62 / sq ** .5
+    # the head: narrow where the shaft goes through and comes out on top, broad at both ends, the end that strikes painted
+    L, H = 100 * sq, 60 / sq ** .5
     o = 208
-    top = [at(-L, o + H * .82 + J()), at(-L * .5, o + H + J()), at(0, o + H * 1.05), at(L * .5, o + H + J()), at(L * .92, o + H * .84)]
-    bot = [at(L * .92, o - H * .84), at(L * .5, o - H + J()), at(0, o - H * 1.05), at(-L * .5, o - H + J()), at(-L, o - H * .82 + J())]
-    back = [at(-L - 9, o - H * .3), at(-L - 10, o + H * .3)]
-    out = np.vstack([curve(top, 40), curve(bot, 40), curve([bot[-1]] + back + [top[0]], 20)])
-    p.shape(out, WHT, 11)
-    for u in (-.56, .5):                               # the hoops in the colour
-        a = [at(L * u + k * 7, o + H * 1.0 * math.cos(t) + 0) for k, t in ((-1.4, 0), (-2.2, 1.0), (-2.2, 2.1), (-1.4, math.pi))]
-        p.stroke(a, 27, COL, .02, .02, .04)
-        for d in (-15, 15):
-            p.stroke([(x + (at(d, 0)[0] - at(0, 0)[0]), y + (at(d, 0)[1] - at(0, 0)[1])) for x, y in a], 7, INK, .05, .05, .05)
-    # the grain of the wood
-    for u, h, l in ((-.18, .5, 26), (.1, -.1, 30), (-.2, -.5, 22)):
+    p.shape([at(-20, o + H * .5), at(-17 + J(), o + H * 1.02), at(2, o + H * 1.12), at(20 + J(), o + H * .98), at(20, o + H * .5)], WHT, 10)
+    p.stroke([at(-4, o + H * .78), at(4, o + H * 1.04)], 8, INK, .2, .3)
+    top = [at(-L, o + H * .94 + J()), at(-L * .74, o + H * .97), at(-L * .3, o + H * .74 + J()), at(L * .16, o + H * .72), at(L * .6, o + H * .98 + J()), at(L * .95, o + H * 1.04)]
+    bot = [at(L * .95, o - H * 1.04), at(L * .6, o - H * .98 + J()), at(L * .16, o - H * .72), at(-L * .3, o - H * .74 + J()), at(-L * .74, o - H * .97), at(-L, o - H * .94 + J())]
+    back = [at(-L - 8, o - H * .4), at(-L - 9, o + H * .3)]
+    p.shape(np.vstack([curve(top, 60), curve(bot, 60), curve([bot[-1]] + back + [top[0]], 20)]), WHT, 11)
+    paint = [at(L * .5, o + H * .8), at(L * .93, o + H * .94), at(L * .93, o - H * .94), at(L * .5, o - H * .8), at(L * .57, o - H * .4), at(L * .46, o - H * .05), at(L * .56, o + H * .42)]
+    p.poly(paint, COL)
+    # cloth wound round it where the shaft goes in; two chips in the wood
+    p.stroke([at(-4, o - H * .68), at(-9, o), at(-4, o + H * .68)], 40, COL, .02, .02, .03)
+    for h in (-.44, -.02, .4):
+        p.stroke([at(-29, o + H * (h - .13)), at(-6, o + H * h), at(21, o + H * (h + .17))], 9, INK, .12, .12, .05)
+    for u, h, l in ((-.74, .34, 24), (-.8, -.42, 30)):
         p.stroke([at(L * u - l / 2, o + H * h), at(L * u, o + H * h + 4), at(L * u + l, o + H * h)], 8, INK, .2, .6)
     # the face, with the rings of the tree
-    face = [at(L * .95 + math.cos(a) * 21, o + math.sin(a) * H * .9 + J(1)) for a in np.linspace(0, TAU, 13, endpoint=False)]
+    face = [at(L * .95 + math.cos(a) * 21, o + math.sin(a) * H * 1.02 + J(1)) for a in np.linspace(0, TAU, 13, endpoint=False)]
     p.shape(closed(face), WHT, 10)
     p.stroke([at(L * .95 + math.cos(a) * 11, o + math.sin(a) * H * .52) for a in np.linspace(.6 + wob, 5.8 + wob, 12)], 7.5, INK, .2, .3)
     p.stroke([at(L * .95 - 1, o - 9), at(L * .95 + 1, o + 9)], 8, INK, .3, .4)
@@ -433,11 +434,13 @@ def hammer(f, v):
         p.stroke(shaft, 42, INK, .05, .05, .03)
         p.stroke(shaft, 25, WHT, .05, .05, .03)
         p.stroke(shaft[:2], 24, COL, .1, .2, .03)
-        hd = [at(-24, 268), at(20, 274), at(84, 268), at(98, 208), at(86, 150), at(24, 142), at(-22, 148)]
-        p.shape(curve(hd, 60), WHT, 11)
-        p.stroke([at(40, 270), at(50, 208), at(40, 146)], 26, COL, .02, .02, .04)
-        p.stroke([at(24, 270), at(34, 208), at(25, 146)], 7, INK, .05, .05)
-        p.stroke([at(57, 270), at(68, 208), at(57, 146)], 7, INK, .05, .05)
+        p.shape([at(-14, 250), at(-10, 288), at(14, 290), at(20, 250)], WHT, 10)
+        hd = [at(-28, 262), at(10, 252), at(44, 266), at(88, 272), at(100, 208), at(88, 144), at(44, 150), at(10, 162), at(-28, 152)]
+        p.shape(curve(hd, 80), WHT, 11)
+        p.poly(curve([at(52, 262), at(86, 266), at(94, 208), at(86, 150), at(52, 154), at(60, 208)], 60), COL)
+        p.stroke([at(4, 164), at(8, 208), at(4, 250)], 34, COL, .02, .02, .03)
+        for h in (178, 206, 234):
+            p.stroke([at(-15, h - 8), at(4, h), at(24, h + 10)], 9, INK, .12, .12, .05)
         return p
     p = Page(330, 460, 303, (150, 380))
     at = turned(p.c, 0.0)
