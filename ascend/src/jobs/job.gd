@@ -158,6 +158,24 @@ func awaken_cinematic(_p: Player) -> float:
 	return 0.0
 
 
+## Awakening FORMS. A job whose awakening is a choice returns one entry per form ([] = one awakening):
+##   {"id": StringName, "name": String, "title": String, "tagline": String, "lines": Array[String],
+##    "icon": StringName (SkillIcons id), "accent": Color}
+## The Director deals them as cards on the augment screen (no reroll for that hand), calls
+## set_awaken_form() with the chosen id and then goes on as with any awakening: awaken_cinematic(),
+## awaken(). The pick is recorded and saved as "awaken:<id>". `--form=<id>` chooses it in tests.
+func awaken_forms() -> Array[Dictionary]:
+	return []
+
+
+var awaken_form: StringName = &""
+
+
+## Called BEFORE awaken_cinematic() / awaken() (and before a picture of the awakened hero is drawn).
+func set_awaken_form(id: StringName) -> void:
+	awaken_form = id
+
+
 ## Three short bullets for the job card.
 func card_lines() -> Array[String]:
 	return []

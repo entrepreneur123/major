@@ -224,6 +224,16 @@ func _take_hand(hand: Array) -> void:
 			if c.kind == "job" or c.art == &"generic":
 				c.job = JobDB.create(job_id)
 				c.fig = c.job != null
+		elif c.kind == "awaken" and job_id != &"" and JobDB.exists(job_id):
+			# an awakening FORM (Job.awaken_forms): the hero as that form, in the form's own colour
+			c.accent = d.get("accent", CardArt.accent_of(job_id))
+			c.cap = head
+			c.meta = ""
+			c.job = JobDB.create(job_id)
+			if c.job != null:
+				c.job.set_awaken_form(StringName(String(d.get("form", ""))))
+				CardArt.wake(c.job)
+				c.fig = true
 		if c.fig:
 			Rig.copy(c.pose, c.job.stance)
 			Rig.solve(c.pose, c.j)
