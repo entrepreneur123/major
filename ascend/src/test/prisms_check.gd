@@ -805,7 +805,7 @@ func _t_hammer() -> void:
 	_ck("and on the one beside him", _sum("tag", &"prism_hammer", b) / p.atk(), 7.0)
 	_ck("190 away: none", _n("tag", &"prism_hammer", c), 0)
 	_ck("stun", float(log_.back().stun), 0.6, 0.02)
-	_go(4.1)
+	_go(4.3)
 	_blow([a])
 	_go(0.4)
 	_ck("4.7 s later: not yet", _n("tag", &"prism_hammer", a), 1)
@@ -1634,7 +1634,14 @@ func _t_umbrella() -> void:
 	_ck("from the side: nothing", _shot(Vector2(0, -200)) + _shot(Vector2(40, 200)), 0.0)
 	_ck("from the front: it hits", _shot(Vector2(200, 30)) / base, 1.0)
 	p.facing = 1
-	_ck("a blow by hand from behind: half", _hurt(0.1, Vector2(-50, 0)) / base, 0.5)
+	_with()
+	p.facing = 1
+	var hand := _foe(Vector2(-50, 0))
+	_ck("a blow by hand from behind: nothing", _hurt(0.1, Vector2(-50, 0)) / base, 0.0)
+	_go(0.2)
+	_ck("... he bounces off: ATK x", _sum("tag", &"prism_umbrella", hand) / p.atk(), 0.5)
+	_ck("what goes off under his feet: all of it", _hurt(0.1, Vector2(0, 0)) / base, 1.0)
+	p.facing = 1
 	_ck("... from the front: all of it", _hurt(0.1, Vector2(50, 0)) / base, 1.0)
 	# the long straight one of a sharpshooter
 	for side: float in [-1.0, 1.0]:

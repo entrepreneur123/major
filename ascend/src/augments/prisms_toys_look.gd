@@ -338,7 +338,7 @@ static func fx_feather(p: Player, at: Vector2, n: int) -> void:
 # --- 우산 ---
 
 const BROLLY_REST := Vector2(-0.72, -0.69)
-const BROLLY_SIZE := 38.0
+const BROLLY_SIZE := 34.0
 
 ## On his back, behind him: it bobs as he runs, and turns to where the last shot came from.
 static func draw_brolly(ci: CanvasItem, fig: Rig.Joints, st: PrismsToys.BrollyState, acc: Color) -> void:

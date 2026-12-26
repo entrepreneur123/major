@@ -1418,7 +1418,7 @@ static func _build_prisms() -> void:
 	_bl(&"toys", &"chalk", 0, 0, [30, -14, 14, -37, -10, -38, -33, -24], 17.0)
 	_bl(&"toys", &"chalk", 0, 1, [-33, -24, -43, -4, -38, 19, -22, 34], 17.0)
 	_bl(&"toys", &"chalk", 0, 2, [-22, 34, 0, 40, 22, 36, 37, 20], 17.0)
-	_b(&"toys", &"crayon", 0, 0, 36, 20, 25.0, 24.0)
+	_b(&"toys", &"crayon", 0, 0, 33, 19, 24.0, 24.0)
 
 	# 따라쟁이 — a big cheeky face behind him, tongue out
 	_begin(&"prism:copycat")
@@ -1432,6 +1432,7 @@ static func _build_prisms() -> void:
 	_foe(-29, 24, 0.44, WHT, true)
 	_foe(33, 25, 0.40, WHT, true)
 	_s([-12, -44, 12, -44, 13, -8, 34, 6, 37, 20, -14, 20, -15, -8], INK, [0, 1, 4, 5])
+	_s([-17, -45, 0, -47, 17, -45, 18, -35, 1, -34, -16, -34], WHT, [], INK, 1.2)
 	_b(&"toys", &"stomp", 0, 0, 7, 25, 33.0)
 
 	# 오리 가족 — two of them in a line, one still in its egg

@@ -71,7 +71,9 @@ const BROLLY_R := 46.0              # a shot this near to him meets the umbrella
 const BROLLY_FRONT := 0.5           # cosine of the half angle he watches himself (60 degrees to either side)
 const BROLLY_FAR := 110.0           # a straight blow by somebody further away than this is a shot as well
 const BROLLY_MULT := 1.5            # what flies back
-const BROLLY_SOFT := 0.5            # what is left of a blow by hand that lands on it
+const BROLLY_BOING := 0.5           # who strikes it by hand is bounced off and hurt this much ...
+const BROLLY_KNOCK := 62.0
+const BROLLY_NEAR := 90.0           # ... if he stands this near to where the blow came from
 const BROLLY_SPEED := 640.0
 const BROLLY_AIM := 0.6             # it bends toward somebody within this angle of its way back
 const BROLLY_TURN := 0.45           # seconds it stays turned to where the last shot came from
@@ -985,15 +987,13 @@ static func _umbrella(p: Player) -> void:
 		if h.amount <= 0.0:
 			return
 		if v == Vector2.ZERO:
-			# a blow by hand: it lands on the umbrella, and half of it is gone
+			# a blow by hand: it lands on the umbrella, and he who struck it bounces off
 			v = h.origin - p.position
 			if v.length_squared() > 1.0 and _unseen(p, v):
-				h.amount *= BROLLY_SOFT
-				st.aim = v.normalized()
-				st.at = G.t
-				ToysLook.fx_brolly(p, p.position + st.aim * 20.0, st.aim)
-				Prisms._sfx(p, &"keg_kick", 0.5, 0.9)
-				Prisms._pulse(p, &"umbrella")
+				h.amount = 0.0
+				p.mercy_until = G.t + Cfg.MERCY_TIME
+				p.invuln_until = maxf(p.invuln_until, p.mercy_until)
+				_brolly_boing(p, st, v, h.origin)
 			return
 		if not _unseen(p, v):
 			return
@@ -1018,6 +1018,32 @@ static func _brolly_line(p: Player) -> Vector2:
 ## Something out there that he is not looking at.
 static func _unseen(p: Player, v: Vector2) -> bool:
 	return v.x * p.facing < BROLLY_FRONT * v.length()
+
+
+## Whoever struck the umbrella by hand is thrown off it.
+static func _brolly_boing(p: Player, st: BrollyState, v: Vector2, from: Vector2) -> void:
+	st.aim = v.normalized()
+	st.at = G.t
+	ToysLook.fx_brolly(p, p.position + st.aim * 20.0, st.aim)
+	Prisms._sfx(p, &"keg_kick", 0.5, 0.9)
+	Prisms._pulse(p, &"umbrella")
+	var who: Enemy = null
+	var best := BROLLY_NEAR
+	for e: Enemy in p.world.enemies:
+		if not e.dead and e.targetable and e.position.distance_to(from) < best:
+			best = e.position.distance_to(from)
+			who = e
+	if who == null:
+		return
+	var id := who.get_instance_id()
+	p.world.defer(0.0, func() -> void:
+		var e := Prisms._alive(id)
+		if e == null or p.dead:
+			return
+		var h := Hit.make(&"proc", BROLLY_BOING, &"proc").with_knock(BROLLY_KNOCK).with_tag(&"prism_umbrella")
+		h.melee = false
+		h.origin = p.position
+		p.world.hit_one(e, h))
 
 
 ## It bounces off and flies back the way it came, a little toward whoever stands there.

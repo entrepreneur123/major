@@ -35,10 +35,16 @@ class_name Prisms
 ## crowd and one big enemy, two seeds, one prism on top of four stat cards): +12 .. +24 % over all of it (회전
 ## 칼날 +7 %), +20 .. +43 % in the job and fight that suit it best. A defensive
 ## one takes a third to all of the damage out of a round
-## that is played well, about 40-60 % of one that is played badly. The ones that ADD damage (칼바람, 벼락,
-## 회전 칼날, 터지는 치명타, 달리며 베기, 튕기는 평타, 작은 새, 볼링, 큰 망치, 주먹세례, 폭탄 돌리기, 부메랑, 박치기) fall
+## that is played well, about 40-60 % of one that is played badly.
+## The toys, measured the same way (stage 9, six jobs, two seeds, 60 s): 따라쟁이 +16 %, 거인 +12 %, 오리 가족 +17 %
+## (four jobs). 동그라미 그리기 is worth what one draws with it: +6 % to a player who never thinks of it (who steps on
+## the line is pricked), +26 % to one who runs rings round them (three jobs; against the same rings without it).
+## 우산 takes 45 % off what he loses (a third in a crowd, half against one big enemy; six jobs, four seeds) and adds +2 %.
+## The ones that ADD damage (칼바람, 벼락,
+## 회전 칼날, 터지는 치명타, 달리며 베기, 튕기는 평타, 작은 새, 볼링, 큰 망치, 주먹세례, 폭탄 돌리기, 부메랑, 박치기,
+## 동그라미 그리기, 오리 가족) fall
 ## behind as the hero's own hits grow, unless the build feeds them; the ones that MULTIPLY (두 번 치기, 결정타,
-## 집중 공격, 마무리, 스킬 달인, 몰아치기, 스킬 한 번 더, 뿌리내리기, 시작이 반, 도움닫기, 주사위, 돼지 저금통) keep
+## 집중 공격, 마무리, 스킬 달인, 몰아치기, 스킬 한 번 더, 뿌리내리기, 시작이 반, 도움닫기, 주사위, 돼지 저금통, 따라쟁이) keep
 ## their share.
 ## A crowd feeds 튕기는 평타, 볼링, 주먹세례, 터지는 치명타, 폭탄 돌리기, 박치기; one big enemy 집중 공격, 큰 망치,
 ## 부메랑, 돼지 저금통; keeping still 뿌리내리기 and 부메랑, running 도움닫기 and 달리며 베기.
@@ -256,7 +262,7 @@ const LIST: Array[Dictionary] = [
 		"text": "준 피해의 25%를 돼지가 모은다\n스킬을 쓰면 깨져서 적에게 쏟아진다",
 		"detail": "평타와 스킬로 준 피해의 25%를 모은다. 공격력 1000%만큼 모이면 가득 찬다. 스킬을 쓰면 모은 만큼 가까운 적 5명에게 나눠 준다(적이 적으면 몰아준다). 가득 찼을 때 깨면 2배."},
 	{"id": &"loop", "name": "동그라미 그리기", "group": "공", "glyph": "동", "build": "기동", "chip": "달리기",
-		"text": "달린 자리에 밟으면 따가운 선이 그려진다\n동그라미로 적을 가두면 확 조여진다",
+		"text": "달린 자리에 밟으면 따가운 선이 남는다\n동그라미로 적을 가두면 확 조여진다",
 		"detail": "크레파스가 따라오며 달린 자리에 선을 긋는다. 선은 달리는 동안 5초 뒤에 지워지고, 서 있으면 더 오래 남는다. 선을 밟은 적은 1초에 한 번 공격력 25% 피해를 받는다. 선의 끝이 서로 만나 적을 가두면 확 조여지며, 안에 있는 모든 적에게 공격력 450% 피해를 주고 가운데로 끌어모은다. 너무 작거나 납작한 모양은 닫히지 않는다."},
 	{"id": &"copycat", "name": "따라쟁이", "group": "공", "glyph": "따", "build": "평타", "chip": "평타",
 		"text": "나를 따라 하는 녀석이 1초 뒤에서 달린다\n평타도 그대로 따라 친다",
@@ -265,14 +271,14 @@ const LIST: Array[Dictionary] = [
 		"text": "스킬을 쓰면 4초 동안 두 배로 커진다\n밟힌 적은 아파하며 밀려난다",
 		"detail": "스킬을 쓰면 4초 동안 몸이 2배가 되어 공격 범위가 40% 넓어지고 평타 피해가 25% 늘어난다. 다 커질 때 쿵 하고 주변에 공격력 150%, 걸을 때마다 발밑에 공격력 80% 피해를 주고 밀어낸다. 내가 맞는 자리는 커지지 않는다."},
 	{"id": &"ducks", "name": "오리 가족", "group": "공", "glyph": "리", "build": "처치", "chip": "적 4명 처치",
-		"text": "새끼 오리가 졸졸 따라오다 달려가 적을 쫀다\n적 4명을 쓰러뜨릴 때마다 한 마리 더 태어난다",
+		"text": "새끼 오리가 졸졸 따라오며 적을 쫀다\n적 4명이 쓰러지면 한 마리 더 태어난다",
 		"detail": "새끼 오리 한 마리가 따라온다. 적 4명을 쓰러뜨릴 때마다 알에서 한 마리가 더 깨어나 줄을 선다(최대 6마리). 오리마다 1.2초에 한 번 가까운 적에게 달려가 쪼아 공격력 50% 피해를 준다. 내가 맞으면 맨 뒤 오리가 도망간다. 다 도망가도 새 라운드에는 한 마리가 돌아온다."},
 	{"id": &"barrier", "name": "보호막", "group": "방", "glyph": "막", "build": "생존", "chip": "7초 무피격",
 		"text": "7초간 안 맞으면 보호막이 생긴다\n깨질 때 주변을 친다",
 		"detail": "라운드 시작과 7초 무피격 때 최대 체력 8% 보호막. 깨지면 150 범위에 공격력 200% 피해와 0.5초 기절(보스 제외)."},
 	{"id": &"umbrella", "name": "우산", "group": "방", "glyph": "우", "build": "생존", "chip": "등 뒤 공격",
-		"text": "등 뒤로 날아온 것은 우산에 튕긴다\n튕긴 것은 쏜 적에게 되돌아간다",
-		"detail": "바라보는 쪽(앞 120도)을 뺀 옆과 뒤에서 날아온 적의 탄을 등에 멘 우산이 모두 막는다. 튕긴 탄은 쏜 쪽으로 되돌아가 공격력 150% 피해를 준다. 옆과 뒤에서 직접 때리는 공격은 피해를 50% 줄인다."},
+		"text": "안 보는 쪽에서 온 공격은 우산이 막는다\n날아온 것은 쏜 적에게 되돌아간다",
+		"detail": "바라보는 쪽(앞 120도)을 뺀 옆과 뒤에서 오는 공격을 등에 멘 우산이 모두 막는다. 튕긴 탄은 쏜 쪽으로 되돌아가 공격력 150% 피해를 준다. 직접 때린 적은 공격력 50% 피해를 입고 튕겨 나간다. 발밑에서 터지는 공격은 막지 못한다."},
 	{"id": &"undying", "name": "오뚝이", "group": "방", "glyph": "오", "build": "생존", "chip": "쓰러질 때",
 		"text": "쓰러질 피해를 한 번 버틴다\n보스를 넘으면 다시 준비된다",
 		"detail": "쓰러질 피해를 막고 체력 30%로 버틴다. 2초 동안 맞지 않고, 160 범위에 공격력 300% 피해를 주며 적을 밀어낸다. 보스 라운드를 넘길 때마다 다시 준비된다."},
