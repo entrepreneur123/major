@@ -266,9 +266,9 @@ static var C_WIN: Array = Rig.clip(STANCE_K, [
 	Keys.k(0.17, [44, 74, 112], [6, 92, 90], {"torso": 30, "spine": 28, "head": -4, "squash": -0.22, "rootX": 1, "legF": 52, "kneeF": 78, "legB": -10, "kneeB": 62}, "out_quad"),
 	Keys.k(0.26, [104, 34, 130], [-62, 10, -60], {"torso": 6, "spine": 4, "head": -2, "squash": 0.04, "rootX": 4, "legF": 24, "kneeF": 26, "legB": -20, "kneeB": 16}, "in_quad"),
 	Keys.k(W_UP, [146, 4, 156], [-116, -34, -152], {"torso": -5, "spine": -16, "head": 9, "squash": 0.15, "rootX": 5, "strAF": 0.16, "strAB": 0.16, "legF": 9, "kneeF": 2, "legB": -14, "kneeB": 13, "strLB": 0.05}, "out_quad"),
-	Keys.k(0.42, [134, 20, 152], [-108, -42, -148], {"torso": -4, "spine": -12, "head": 10, "squash": 0.04, "rootX": 5, "legF": 11, "kneeF": 8, "legB": -15, "kneeB": 18}, "in_out_sine"),
+	Keys.k(0.42, [134, 20, 152], [-108, -42, -148], {"torso": -4, "spine": -12, "head": 10, "squash": 0.04, "rootX": 5, "legF": 11, "kneeF": 9, "legB": -15, "kneeB": 10, "strLB": 0.045}, "in_out_sine"),
 	Keys.k(0.57, [144, 10, 156], [-118, -34, -154], {"torso": -6, "spine": -15, "head": 7, "squash": 0.1, "rootX": 5, "strAF": 0.05, "strAB": 0.05, "legF": 9, "kneeF": 2, "legB": -14, "kneeB": 13, "strLB": 0.05}, "in_out_sine"),
-	Keys.k(0.73, [138, 16, 154], [-111, -40, -150], {"torso": -4, "spine": -13, "head": 9, "squash": 0.05, "rootX": 5, "legF": 10, "kneeF": 6, "legB": -15, "kneeB": 17}, "in_out_sine"),
+	Keys.k(0.73, [138, 16, 154], [-111, -40, -150], {"torso": -4, "spine": -13, "head": 9, "squash": 0.05, "rootX": 5, "legF": 10, "kneeF": 7, "legB": -15, "kneeB": 10, "strLB": 0.045}, "in_out_sine"),
 	Keys.k(0.88, [66, 66, 128], [-18, 96, 84], {"torso": 12, "spine": 14, "head": -8, "squash": -0.09, "rootX": 1, "legF": 38, "kneeF": 42, "legB": -18, "kneeB": 30}, "in_out_quad"),
 	{"t": 1.0, "p": {}, "e": "out_quad"},
 ], {"lag": {"armB": 0.02}})

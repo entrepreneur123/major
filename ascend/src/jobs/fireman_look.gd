@@ -108,7 +108,7 @@ static func _one(ci: CanvasItem, h: Vector2, bx: Vector2, by: Vector2, lw: float
 ## `slack` moves the loop. `haul` 0..1: it is thrown over the shoulder instead (`sh` = the base of the neck) and the
 ## loop drags further back.
 const LOOP: Array[Vector2] = [Vector2(-14.0, -12.0), Vector2(-27.0, -3.0), Vector2(-26.0, 13.0), Vector2(-12.0, 14.0)]
-const OVER: Array[Vector2] = [Vector2(-8.0, -5.0), Vector2(-33.0, -6.0), Vector2(-39.0, 14.0), Vector2(-17.0, 19.0)]     # (the first one from the shoulder)
+const OVER: Array[Vector2] = [Vector2(-6.0, -8.5), Vector2(-31.0, -10.0), Vector2(-39.0, 14.0), Vector2(-17.0, 19.0)]     # (the first one from the shoulder)
 const HOSE_N := 25
 
 
