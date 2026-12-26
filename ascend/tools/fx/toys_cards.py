@@ -613,6 +613,429 @@ def face(f, v):
     return p
 
 
+# --- 풍선 --------------------------------------------------------------------------------------------------
+
+def air(f, v):
+    """The balloon he takes along, upright, its knot (the middle of the page + 46) at the bottom. 0 and 1 it is
+    pleased with itself, 2 it is afraid."""
+    p = Page(130, 156, 3 * v + f + 1, (65, 70), 50)
+    lw = 6.4
+    body = [
+        [(-3, -49), (24, -43), (42, -17), (36, 12), (16, 35), (0, 43), (-17, 34), (-37, 11), (-42, -16), (-27, -42)],
+        [(3, -47), (30, -39), (44, -12), (35, 15), (15, 36), (0, 43), (-15, 36), (-36, 14), (-44, -14), (-25, -41)],
+        [(0, -53), (22, -47), (37, -20), (33, 11), (14, 36), (0, 43), (-15, 36), (-33, 11), (-37, -20), (-22, -47)],
+    ][f]
+    p.shape(at(p, [(-3, 38), (-12, 54), (-3, 51), (1, 57), (5, 50), (13, 52), (4, 38)]), COL, lw)
+    p.shape(sm(at(p, body)), COL, lw)
+    p.stroke(at(p, [(-29, -8), (-28, -25), (-15, -36)]), 9, WHT, .35, .5, .06)
+    p.blot(at(p, [(-5, -40)])[0], 4.4, WHT)
+    if f < 2:
+        d = (0, 1.5)[f]
+        for x in (-6, 17):
+            p.stroke(at(p, [(x, -14 + d), (x + 1, -2 + d)]), 8, INK, .2, .3, .03, n=20)
+        p.stroke(at(p, [(-10, 9), (-1, 17 + d), (12, 17), (22, 8 + d)]), 6, INK, .2, .25, .04, n=40)
+    else:
+        for x, r in ((-9, 10), (15, 11.5)):
+            p.blot(at(p, [(x, -11)])[0], r + 4.4, INK, .05, 1.12)
+            p.blot(at(p, [(x, -11)])[0], r, WHT, .06, 1.12)
+            p.blot(at(p, [(x + 1.5, -9)])[0], 4, INK)
+        p.stroke(at(p, [(-12, 18), (-4, 12), (3, 19), (10, 12), (19, 18)]), 5.4, INK, .15, .15, .03, n=50)
+    return p
+
+
+def bang(f, v):
+    """It bursts: long rags of rubber whip round and are gone (the middle = the middle of the balloon)."""
+    p = Page(280, 260, 13 * v + f + 4, (140, 130), 70)
+    lw = 4.6
+
+    def rag(x, y, deg, k=1.0, bend=1.0, w=15):
+        # a strip of rubber: fat where it tore, thin where it was stretched, curled
+        q = at(p, [(-27, 5 * bend), (-14, -5 * bend), (2, 3 * bend), (15, 8 * bend), (30, -7 * bend)], x, y, deg, k)
+        p.stroke(q, w * 1.15 * k, COL, .02, .5, .16, line=INK, lw=lw, press=[(0, .95), (.16, .7), (.32, 1), (.6, .5), (1, .1)], n=40)
+    if f == 0:
+        p.flare(p.c, 80, 12, WHT, .46, 6, rough=.3)
+        for x, y, d, b in ((-20, -20, 215, 1), (24, -14, 325, -1), (4, 26, 95, 1)):
+            rag(x, y, d, 1.05, b, 20)
+        for a in (-2.6, -1.7, -.9, -.2, .6, 1.5, 2.5):
+            p.dash(a, 88, 114, 10, INK, tail=.8)
+    elif f == 1:
+        for x, y, d, b, w in ((-62, -42, 215, 1, 17), (6, -72, 280, -1, 13), (64, -32, 330, 1, 18), (54, 44, 40, -1, 13), (-14, 66, 110, 1, 17), (-70, 26, 160, -1, 13)):
+            rag(x, y, d, 1.0, b, w)
+        for a in (-2.1, -1.15, -.1, .95, 2.05, 3.0):
+            p.dash(a, 98, 124, 7, INK, tail=.9)
+    elif f == 2:
+        for x, y, d, b, w in ((-88, -34, 250, -1.6, 14), (12, -90, 320, 1.5, 11), (90, -18, 20, -1.5, 15), (70, 68, 80, 1.4, 11), (-86, 58, 190, 1.5, 13)):
+            rag(x, y, d, .84, b, w)
+    else:
+        for x, y, d, b, w in ((-100, 6, 300, 2, 12), (18, -66, 20, -2, 10), (102, 30, 70, 2, 12), (-80, 90, 230, -2, 11)):
+            rag(x, y, d, .62, b, w)
+    return p
+
+
+def cord(f, v):
+    """A thin string."""
+    p = Page(220, 18, 5 * v + f + 1, (0, 9))
+    p.stroke([(1, 9), (60, 8 + f), (140, 10 - f), (219, 9)], 7, INK, .01, .01, .12, n=70)
+    return p
+
+
+# --- 용수철 신발 ---------------------------------------------------------------------------------------------
+
+def coil(f, v):
+    """A steel spring from the shoe (left) to the wall (right): laid along that way it stretches."""
+    p = Page(260, 78, 5 * v + f + 1, (0, 39))
+    n, a, b = 5, 11, 24
+    th = np.linspace(0, TAU * n, 600)
+    x = 20 + th / (TAU * n) * 218 + a * np.sin(th)
+    y = 39 - b * np.cos(th + .12 * f)
+    w = (y > 39 - b * 2)
+    turn = (th / math.pi).astype(int)
+    for back in (0, 1):                                # the halves behind first, the ones in front over them
+        for h in range(2 * n):
+            if h % 2 == back:
+                continue
+            k = np.where(turn == h)[0]
+            lo, hi = max(0, k[0] - 16), min(len(th) - 1, k[-1] + 16)
+            q = np.c_[x[lo:hi:9], y[lo:hi:9]]
+            p.stroke(q, 6.5 if back == 0 else 8.5, COL if back == 0 else WHT, line=INK, lw=4.2, press=[(0, .8), (.5, 1.06), (1, .8)], rough=.03, n=50)
+    return p
+
+
+def tread(f, v):
+    """The little spring under a shoe (the middle of the page = the sole, it hangs down from it): 0 at rest, 1 it
+    was stepped on, 2 it shoots out."""
+    p = Page(120, 170, 5 * v + f + 1, (60, 24), 40)
+    h, w, n = ((60, 27, 2.5), (30, 34, 2.5), (120, 22, 3.5))[f]
+    k = int(n * 2)
+    for i in range(k):                                  # there behind him, back in front of him
+        y0, y1 = 4 + h * i / k, 4 + h * (i + 1) / k
+        if i % 2 == 1:
+            p.stroke(at(p, [(w, y0), (0, (y0 + y1) / 2 - 2), (-w, y1)]), 7, INK, .02, .02, .04, n=30)
+    for i in range(k):
+        y0, y1 = 4 + h * i / k, 4 + h * (i + 1) / k
+        if i % 2 == 0:
+            p.stroke(at(p, [(-w, y0), (-w * .7, y0 + (y1 - y0) * .5), (w * .6, y1 + 1), (w, y1)]), 14 if f != 1 else 10, INK, .1, .1, .04, n=40)
+            if f != 1:
+                p.stroke(at(p, [(-w * .7, y0 + (y1 - y0) * .42), (w * .6, y1 - 1)]), 5, COL, .1, .3, .02, n=30)
+    return p
+
+
+def boing(f, v):
+    """What the wall says: +x = away from it. The wall shivers, strokes fly."""
+    p = Page(220, 250, 7 * v + f + 2, (50, 125), 70)
+    r0, r1, w = ((22, 66, 15), (54, 104, 13), (92, 124, 8))[f]
+    for a, k in ((-1.2, .8), (-.7, 1.05), (-.2, .86), (.3, 1.1), (.84, .84), (1.25, .95)):
+        p.dash(a, r0, r1 * k, w, COL if k > 1 else INK, head=.3, tail=.7, bend=.05)
+    if f < 2:
+        A = (13, 8)[f]
+        for x0, h, g in ((-14, 92, 1), (5, 58, 1)):
+            p.stroke(at(p, [(x0 + g * A * math.sin(t * 2.6) * (1 - abs(t) * .22), t * h / 3) for t in np.linspace(-3, 3, 13)]), 9 - 2 * f, INK, .5, .5, .05, n=80)
+    return p
+
+
+# --- 별 줍기 -----------------------------------------------------------------------------------------------
+
+def star(f, v):
+    """A fat little star (mode GOLD, col = Pal.LIGHT is its light): 0 and 1 it rocks, 2 it is turned away."""
+    p = Page(156, 150, 3 * v + f + 1, (78, 79), 50)
+    lw = 8.2
+    deg, kx = ((-10, 1), (9, 1), (-3, .52))[f]
+    o = []
+    for i in range(5):
+        a = -math.pi / 2 + TAU * i / 5 + (.03, -.03, .02, -.02, .03)[i]
+        r = (57, 53, 56, 53, 55)[i]
+        o += [polar((0, 0), a - .26, r * .74), polar((0, 0), a - .05, r * .985), polar((0, 0), a + .05, r), polar((0, 0), a + .26, r * .75), polar((0, 0), a + TAU / 10, 32)]
+    p.shape(sm(at(p, o, 0, 0, deg, 1, kx), 7), WHT, lw)
+    p.stroke(at(p, [(-27, -10), (-12, -15), (-5, -31)], 0, 0, deg, 1, kx), 9.5, COL, .3, .5, .05, n=30)
+    p.blot(at(p, [(4, -36)], 0, 0, deg, 1, kx)[0], 3.6, COL)
+    return p
+
+
+def stail(f, v):
+    """What a falling star leaves behind it: from far away (left) to where it is."""
+    p = Page(280, 84, 7 * v + f + 3, (0, 42))
+    L = [((10, 42), (150, 40), (274, 42), 15), ((110 - 40 * f, 14), (190, 15), (252, 18), 9), ((60 + 60 * f, 70), (170, 69), (256, 65), 9)]
+    for a, b, c, w in L:
+        p.stroke([a, b, c], w, WHT, .85, .08, .08, .3, line=INK, lw=4)
+    return p
+
+
+# --- 딱밤 --------------------------------------------------------------------------------------------------
+
+def flick(f, v):
+    """A big glove from the left, about to flick somebody on the right: 0 his finger is held by the thumb, 1 it
+    strains, 2 it is out, 3 it hangs. The middle of the page = the knuckle, the tip of the finger flies to (92, 0)
+    of 80."""
+    p = Page(300, 230, 11 * v + f + 1, (152, 124), 80)
+    lw = 5
+    j = (0, -4, 6, 2)[f]
+    F = [(0, .92), (.6, 1), (1, .9)]
+    p.stroke(at(p, [(-142, 10), (-104, 7), (-74 + j, 4)]), 56, COL, line=INK, lw=lw, press=[(0, .9), (1, 1)], rough=.01)
+    p.stroke(at(p, [(-120, 12), (-94 + j, 9)]), 5, INK, .5, .4)
+    union(p, [([(-72 + j, -24), (-69 + j, 4), (-73 + j, 32)], 17, F)], WHT, lw)
+    # two fingers that have nothing to do with it, stretched away from the business
+    union(p, [([(-20 + j, -22), (10 + j, -50), (22 + j, -82)], 22, F), ([(-34 + j, -22), (-22 + j, -58), (-22 + j, -92)], 22, F)], WHT, lw)
+    palm = ([(-52 + j, 0), (-30 + j, -1), (-8 + j, -4)], 66, [(0, .84), (.5, 1), (1, .82)])
+    index = ([(-6 + j, -18), (22 + j, -36), (50 + j, -46)], 21, F)
+    if f == 0:
+        fing = ([(-4, -10), (34, -20), (58, 2), (40, 25)], 21, F)
+    elif f == 1:
+        fing = ([(-8, -9), (30, -25), (57, -4), (37, 22)], 22, F)
+    elif f == 2:
+        fing = ([(4, -8), (44, -6), (92, 0)], 22, [(0, .9), (.7, 1), (1, .98)])
+    else:
+        fing = ([(0, -8), (40, 0), (70, 22)], 22, F)
+    union(p, [index], WHT, lw)
+    union(p, [fing], WHT, lw)
+    union(p, [palm], WHT, lw)
+    p.poly(at(p, [(-12 + j, -21), (6, -19), (7, -2), (-12 + j, 8)]), WHT)
+    th = [(-40 + j, 22), (-8 + j, 38), (32 + j * .3, 33)] if f < 2 else [(-40 + j, 22), (-12 + j, 40), (18, 48)]
+    union(p, [(th, 23, F)], WHT, lw)
+    p.poly(at(p, [(-46 + j, 6), (-24 + j, 6), (-22 + j, 24), (-42 + j, 26)]), WHT)
+    p.stroke(at(p, [(-30 + j, 2), (-16 + j, 10), (-10 + j, 20)]), 4.4, INK, .4, .5, n=24)
+    if f == 1:
+        for a, r in ((-.7, 66), (-.1, 70), (.5, 66)):
+            q = polar((4, 0), a, r)
+            p.stroke(at(p, [(q[0], q[1] - 7), (q[0] + 5, q[1]), (q[0], q[1] + 7)]), 5, INK, .4, .4, n=20)
+    if f == 2:
+        p.stroke(at(p, [(34, 30), (68, 27), (92, 14)]), 11, INK, .85, .12, .06, .4, n=50)
+        p.stroke(at(p, [(44, 44), (66, 41), (82, 34)]), 6, INK, .8, .2, .06, n=30)
+    return p
+
+
+def daze(f, v):
+    """Somebody's head goes round: a scribble that turns over it, two little stars in it."""
+    p = Page(180, 110, 5 * v + f + 1, (90, 57), 50)
+    ph = TAU * f / 3
+    th = np.linspace(ph, ph + TAU * 2.6, 46)
+    k = np.linspace(1.04, .34, 46)
+    wob = 1 + .07 * np.sin(th * 1.6 + f * 2)
+    p.stroke([(p.c[0] + math.cos(t) * 58 * q * m + 4 * math.sin(t * .5), p.c[1] + math.sin(t) * 21 * q * m - 9 * (1 - q)) for t, q, m in zip(th, k, wob)], 6.4, INK, .12, .4, .06, n=140)
+    for o in (0.6, 3.6):
+        a = ph + o
+        x, y = math.cos(a) * 64, math.sin(a) * 25
+        r = 13 if y > 0 else 10
+        s = []
+        for i in range(5):
+            t = -math.pi / 2 + TAU * i / 5 + a * .4
+            s += [polar((x, y), t, r * 1.12), polar((x, y), t + TAU / 10, r * .52)]
+        p.poly_ink(at(p, s), WHT, 4.4)
+    return p
+
+
+# --- 돌멩이 줍기 ---------------------------------------------------------------------------------------------
+
+def stone(f, v):
+    """A pebble, tumbling."""
+    p = Page(130, 124, 5 * v + 1, (65, 62), 44)
+    lw = 10
+    o = [(-43, 8), (-37, -14), (-22, -31), (4, -36), (30, -24), (43, -3), (37, 20), (14, 31), (-20, 29)]
+    deg = (0, 118, 241)[f]
+    s = sm(at(p, o, 0, 0, deg, (1, .97, 1.02)[f]), 9, (0, 3, 5, 7))
+    p.shape(s, WHT, lw)
+    d = np.asarray(s, float) - np.array(p.c)
+    a = np.degrees(np.arctan2(d[:, 1], d[:, 0]))
+    k = [i for i in np.argsort(a) if -20 < a[i] < 150]
+    t = [1 - .5 * max(0.0, math.sin(math.radians((a[i] + 20) / 170 * 180))) ** 1.1 for i in k]
+    p.poly(np.vstack([d[k], (d[k] * np.array(t)[:, None])[::-1]]) + np.array(p.c), COL)
+    p.stroke(at(p, [(5, -35), (12, -17), (-2, -5), (-14, -6)], 0, 0, deg), 6, INK, .1, .7, .05, n=30)
+    p.stroke(at(p, [(12, -17), (24, -13)], 0, 0, deg), 5.5, INK, .1, .8, .05, n=14)
+    return p
+
+
+def lump(f, v):
+    """A bump grows on the head it fell on (the middle of the page = the top of that head). It is open below: it
+    grows out of the head."""
+    p = Page(170, 160, 3 * v + f + 2, (85, 118), 50)
+    lw = 7.6
+    h, w = ((26, 24), (66, 27), (56, 30), (32, 27))[f]
+    o = [(-w * 1.25, 10), (-w * .98, -h * .1), (-w * .96, -h * .5), (-w * .7, -h * .88), (0, -h), (w * .72, -h * .86), (w * .98, -h * .46), (w * 1.0, -h * .08), (w * 1.28, 10)]
+    p.shape(sm(at(p, o), 10, (0, 8)), WHT, lw)
+    p.poly(at(p, [(-w * 1.2, 6), (w * 1.22, 6), (w * 1.7, 20), (-w * 1.7, 20)]), OFF)
+    p.poly(sm(at(p, [(w * .3, 5), (w * .66, -h * .3), (w * .5, -h * .78), (w * .8, -h * .6), (w * .94, -h * .2), (w * 1.1, 6)]), 8, (0, 5)), COL)
+    p.stroke(at(p, [(-w * .55, -h * .34), (-w * .46, -h * .66), (-w * .14, -h * .8)]), 5.5, INK, .4, .5, n=24)
+    if f in (1, 2):
+        for a, r in ((-2.75, 0), (-2.05, 8), (-1.1, 8), (-.4, 0)):
+            q = (math.cos(a) * 44, -h * .62 + math.sin(a) * 42)
+            p.stroke(at(p, [q, (q[0] + math.cos(a) * (13 + r), q[1] + math.sin(a) * (13 + r))]), 7.5, INK, .25, .7, n=20)
+    return p
+
+
+# --- 깜짝 상자 ----------------------------------------------------------------------------------------------
+
+def _bow(p, x, y, deg, k, lw):
+    for s in (-1, 1):
+        p.shape(sm(at(p, [(0, 0), (s * 14, -15), (s * 30, -17), (s * 33, -6), (s * 24, 2), (s * 10, 2)], x, y, deg, k), 9, (0,)), COL, lw)
+        p.stroke(at(p, [(s * 6, -4), (s * 16, -8), (s * 23, -8)], x, y, deg, k), 4 * k, INK, .2, .6, n=20)
+    p.shape(sm(at(p, [(-7, -6), (6, -7), (8, 4), (-6, 5)], x, y, deg, k)), COL, lw)
+
+
+def box(f, v):
+    """A parcel standing on the floor (the middle of the page): 0 and 1 it can hardly wait, 2 it is open."""
+    p = Page(170, 170, 3 * v + f + 1, (85, 134), 50)
+    lw = 6
+    if f < 2:
+        l = (0, -7)[f]
+        b = (0, 4)[f]
+        o = [(-37, -47), (36, -48), (39 + b, -24), (37, 4), (-36, 5), (-39 - b, -20)]
+        p.shape(sm(at(p, o), 6, (0, 1, 3, 4)), WHT, lw)
+        p.poly(at(p, [(-8, -48), (9, -48), (10, 4), (-8, 4)]), COL)
+        for x in (-9, 10):
+            p.stroke(at(p, [(x, -46), (x + .6, -20), (x - .4, 4)]), 4.4, INK, .1, .1, .06, n=30)
+        p.poly_ink(at(p, [(-43, -66), (42, -67), (43, -48), (-42, -46)], 0, 0, l * .7), WHT, lw)
+        p.poly(at(p, [(-9, -66), (10, -66), (10, -48), (-9, -47)], 0, 0, l * .7), COL)
+        for x in (-10, 11):
+            p.stroke(at(p, [(x, -65), (x, -48)], 0, 0, l * .7), 4.4, INK, .1, .1, .06, n=20)
+        _bow(p, 0 + (6 if f else 0), -71, l, 1.0, lw * .84)
+        if f:
+            for q in ([(-58, -46), (-66, -38), (-60, -28)], [(58, -58), (67, -48), (61, -38)]):
+                p.stroke(at(p, q), 6, INK, .4, .4, n=24)
+    else:
+        # its sides have fallen outward a little, torn paper stands in it
+        p.shape(sm(at(p, [(-34, -34), (-24, -58), (-12, -42), (0, -62), (12, -43), (25, -57), (35, -34), (20, -24), (-20, -24)]), 5, tuple(range(9))), COL, lw * .8)
+        p.shape(sm(at(p, [(-46, -34), (45, -36), (39, -14), (37, 4), (-36, 5), (-40, -14)]), 6, (0, 1, 3, 4)), WHT, lw)
+        p.poly(at(p, [(-8, -34), (9, -34), (10, 4), (-8, 4)]), COL)
+        for x in (-9, 10):
+            p.stroke(at(p, [(x, -32), (x, 4)]), 4.4, INK, .1, .1, .06, n=30)
+    return p
+
+
+def lid(f, v):
+    """Its lid, on its own way."""
+    p = Page(130, 90, 3, (65, 52), 50)
+    p.poly_ink(at(p, [(-43, 2), (42, 0), (43, 19), (-42, 21)], 0, 0, -5), WHT, 6)
+    p.poly(at(p, [(-9, 2), (10, 1), (10, 19), (-9, 20)], 0, 0, -5), COL)
+    _bow(p, 1, -3, -5, 1.0, 5)
+    return p
+
+
+def goods(f, v):
+    """What was in it: 0 a running shoe, 1 a can that fizzes, 2 a boxing glove, 3 the lid of a pot."""
+    p = Page(170, 160, 5 * v + f + 1, (85, 82), 50)
+    lw = 7
+    if f == 0:
+        p.shape(sm(at(p, [(-40, -28), (-34, -34), (-14, -32), (-8, -22), (12, -6), (38, 2), (47, 16), (42, 24), (-38, 24), (-43, 8)]), 9, (0, 7, 8)), COL, lw)
+        p.shape(sm(at(p, [(-44, 20), (46, 18), (49, 28), (40, 35), (-38, 36), (-46, 30)]), 8, (0, 1)), WHT, lw)
+        for x, y in ((-8, -16), (3, -9), (14, -3)):
+            p.stroke(at(p, [(x - 7, y + 8), (x + 5, y - 4)]), 6.5, WHT, .2, .2, line=INK, lw=3, n=16)
+        p.stroke(at(p, [(-36, -12), (-26, -8), (-12, 6), (-30, 14)]), 6.5, WHT, .2, .5, n=30)
+        for y, l in ((-16, 14), (2, 20), (20, 14)):
+            p.stroke(at(p, [(-54, y), (-54 - l, y + 1)]), 8, INK, .2, .7, n=20)
+    elif f == 1:
+        p.shape(sm(at(p, [(-24, -26), (-20, -33), (20, -34), (25, -27), (27, 26), (20, 37), (-19, 38), (-26, 28)]), 7, (0, 3)), COL, lw)
+        p.stroke(at(p, [(-22, -25), (0, -21), (23, -26)]), 5, INK, .2, .2, n=24)
+        # a flash of lightning, by hand
+        p.poly_ink(at(p, [(7, -14), (-13, 9), (-1, 10), (-8, 29), (14, 2), (2, 2)]), WHT, 3.6)
+        for x, y, r in ((-13, -48, 7), (6, -57, 9), (21, -45, 5.5)):
+            p.shape(sm(at(p, [(x - r, y), (x, y - r), (x + r, y + 1), (x, y + r)])), WHT, 5)
+        for a in (-2.4, -.7):
+            p.dash(a, 60, 74, 7, INK, tail=.6)
+    elif f == 2:
+        p.stroke(at(p, [(-34, 34), (-22, 22)]), 34, WHT, .02, .02, .02, line=INK, lw=lw, n=24)
+        p.shape(sm(at(p, [(-24, 22), (-34, 2), (-30, -26), (-6, -42), (24, -38), (42, -18), (40, 8), (20, 24), (0, 27), (-10, 34)]), 10), COL, lw)
+        p.stroke(at(p, [(-20, -12), (-2, -10), (12, 0), (4, 13), (-10, 8)]), 6, INK, .15, .4, n=44)
+        p.stroke(at(p, [(2, -31), (18, -29), (30, -18)]), 8.5, WHT, .35, .5, .05, n=30)
+        p.stroke(at(p, [(-43, 22), (-24, 41)]), 5, INK, .3, .3, n=16)
+    else:
+        p.shape(sm(at(p, [(math.cos(a) * r, math.sin(a) * r * .98) for a, r in zip(np.linspace(0, TAU, 12, endpoint=False), (45, 46, 44, 45, 47, 45, 44, 46, 45, 47, 45, 44))]), 8), COL, lw)
+        p.stroke(at(p, [(math.cos(a) * 33, math.sin(a) * 32) for a in np.linspace(-.5, 5.2, 16)]), 5, INK, .06, .2, .05, n=90)
+        p.stroke(at(p, [(-22, -13), (-12, -22), (0, -25)]), 8, WHT, .3, .5, .05, n=30)
+        p.shape(sm(at(p, [(-13, 1), (-9, -9), (3, -12), (13, -5), (13, 6), (3, 12), (-8, 10)])), WHT, 6)
+        p.stroke(at(p, [(-3, -2), (4, -4)]), 5, INK, .3, .3, n=12)
+    return p
+
+
+def conf(f, v):
+    """Paper curls and torn snips fly out of it."""
+    p = Page(320, 280, 23 * v + f + 7, (160, 188), 70)
+    k = (.52, .86, 1.08, 1.2)[f]
+    fall = (0, 6, 26, 62)[f]
+    for i, (a, d, turn) in enumerate(((-2.75, 104, .4), (-2.2, 126, -.5), (-1.72, 142, .3), (-1.3, 128, -.2), (-.85, 136, .6), (-.36, 108, -.4))):
+        # streamers: a wave that rolls up at its end
+        x, y = math.cos(a) * d * k, math.sin(a) * d * k + fall
+        s = 1 if f < 3 else .74
+        b = a + turn * (f - 1)
+        q = [(t, 8 * math.sin(t * .16 + f)) for t in np.linspace(-30, 26, 16)]
+        p.stroke(at(p, q, x, y, math.degrees(b), s), 6.4 * s, COL if i % 2 == 0 else WHT, .2, .5, .05, line=INK, lw=3, n=70)
+    for i, (a, d) in enumerate(((-2.5, 76), (-1.95, 92), (-1.48, 84), (-1.05, 96), (-.6, 82), (-2.95, 60), (-.15, 66))):
+        x, y = math.cos(a) * d * k * 1.15, math.sin(a) * d * k * 1.1 + fall * 1.1
+        b = a * 3 + f * 1.3
+        l = (12, 9, 11, 8, 12, 9, 10)[i] * (1 if f < 3 else .7)
+        p.stroke(at(p, [(x - math.cos(b) * l, y - math.sin(b) * l), (x + 3, y - 3), (x + math.cos(b) * l, y + math.sin(b) * l)]), 11 if f < 3 else 8, INK if i % 2 else COL, .3, .5, .12, n=24)
+    return p
+
+
+# --- 엄살 --------------------------------------------------------------------------------------------------
+
+def tears(f, v):
+    """He bawls: it squirts out of his eyes to both sides (the middle = his head)."""
+    p = Page(250, 170, 3 * v + f + 2, (125, 104), 50)
+    for s in (-1, 1):
+        T = [(.5, -1.15, 9), (1.0, -.62, 11), (1.55, .1, 9)]
+        for i, (x, y, r) in enumerate(T):
+            u = (i + f / 3) / 3
+            px, py = s * (26 + 74 * u), -14 - 170 * u * (1 - u) + 44 * u * u
+            dx, dy = s * 74, -170 * (1 - 2 * u) + 88 * u
+            tear(p, px, py, math.atan2(dy, dx), 6.5 + 5 * u, 15 + 6 * u, lw=6)
+    return p
+
+
+def huh(f, v):
+    """What is the matter with him?"""
+    p = Page(110, 130, 3 * v + f + 1, (55, 66), 44)
+    j = (0, 2)[f]
+    q = [(-20 - j, -22), (-12, -42), (10, -45 + j), (22, -28), (12, -10), (-1, 0), (-2, 13 + j)]
+    p.stroke(at(p, q), 14, INK, .12, .1, .05, line=WHT, lw=6)
+    p.stroke(at(p, q), 14, INK, .12, .1, .05)
+    p.blot(at(p, [(-1 + j, 35)])[0], 9.5, WHT)
+    p.blot(at(p, [(-1 + j, 35)])[0], 9, INK)
+    return p
+
+
+# --- 하나 둘 셋 ----------------------------------------------------------------------------------------------
+
+def tally(f, v):
+    """The f-th stroke he counts with, straight down, no two alike."""
+    p = Page(70, 130, 13 * v + f + 1, (35, 65), 50)
+    a, b, c = [((3, -46), (-2, 0), (1, 46)), ((-3, -47), (2, -4), (4, 44)), ((4, -43), (1, 2), (-4, 48))][f]
+    j = (0, 2)[v]
+    q = at(p, [(a[0] + j, a[1]), b, (c[0] - j, c[1])])
+    p.stroke(q, 17, INK, .08, .3, .06, .35, line=WHT, lw=5)
+    p.stroke(q, 17, INK, .08, .3, .06, .35)
+    p.stroke(at(p, [(a[0] - 5 + j, a[1] + 1), (a[0] + 6 + j, a[1] + 5)]), 9, INK, .2, .4, n=16)
+    return p
+
+
+def stamp(f, v):
+    """The stamp he gets for the third one, in his colour: three strokes cut into it. 0 it comes down (ink jumps
+    aside), 1 the print, 2 it dries, 3 it breaks up."""
+    p = Page(230, 220, 17 * v + f + 3, (115, 110), 70)
+    R = p.rng
+    n = 26
+    o = []
+    for i in range(n):
+        a = TAU * i / n
+        o.append((math.cos(a) * 66 * (1 + R.uniform(-.045, .045)), math.sin(a) * 62 * (1 + R.uniform(-.05, .05))))
+    p.shape(sm(at(p, o, 0, 0, -9, (1.12, 1, 1, .98)[f]), 5), COL, (6, 5, 4.4, 4)[f])
+    ring = [(math.cos(a) * 52, math.sin(a) * 48) for a in np.linspace(-1.2, TAU - 1.35, 26)]
+    p.stroke(at(p, ring, 0, 0, -9), 5, WHT, .04, .08, .16, .3, n=120)
+    for i, (x, a, b) in enumerate(((-21, -26, 25), (0, -31, 29), (21, -27, 27))):
+        p.stroke(at(p, [(x + 3, a), (x - 1, 0), (x + 1 - 2 * (i == 2), b)], 0, 0, -9), 13, WHT, .08, .26, .07, .2, n=60)
+    if f == 0:
+        for a in (-2.7, -2.0, -1.2, -.4, .3, 1.0, 1.9, 2.7):
+            p.dash(a + .1, 80, 104, 12, INK if a < 1 and a > -1.5 else COL, tail=.8)
+    if f == 1:
+        for a in (-2.3, -.8, .6, 2.3):
+            p.dash(a + .1, 92, 106, 8, INK, tail=.8)
+    for _ in range((0, 5, 22, 60)[f]):                  # where no ink took
+        a, r = R.uniform(0, TAU), 64 * math.sqrt(R.uniform(.02, 1))
+        q = (math.cos(a) * r, math.sin(a) * r)
+        l = R.uniform(5, 11) * (1.7 if f == 3 else 1)
+        b = R.uniform(-.7, .3)
+        p.stroke(at(p, [(q[0] - math.cos(b) * l, q[1] - math.sin(b) * l), q, (q[0] + math.cos(b) * l, q[1] + math.sin(b) * l)]), l * .8, OFF, .4, .5, .2, n=16)
+    return p
+
+
 def tex(fn, q, big=(), qb=1.0):
     """Keeps a drawing at `q` of its size in the picture (the frames in `big`, the ones a card shows, at `qb`): what
     is small in the round needs few pixels. About 1.5 of them to a px of the game are enough, q = 2 x its radius in
@@ -621,7 +1044,7 @@ def tex(fn, q, big=(), qb=1.0):
         p = fn(f, v)
         k = qb if f in big else q
         p.c, p.r, whole = (p.c[0] * k, p.c[1] * k), p.r * k, p.done
-        p.done = lambda s: whole(s * k)
+        p.done = lambda s=1.0: whole(s * k)
         return p
     return draw
 
@@ -635,4 +1058,12 @@ BOOK = {
     "crow": (tex(crow, .86), 5, 1, False),
     "plane": (tex(plane, .66, (0,)), 3, 1, False), "fold": (tex(fold, .64), 3, 1, False), "trail": (tex(trail, .7), 2, 1, True), "crump": (tex(crump, .64), 3, 1, False),
     "sweat": (tex(sweat, .74), 4, 1, False), "phew": (tex(phew, .72), 4, 1, False), "face": (tex(face, .9), 1, 1, False),
+    "air": (tex(air, .92), 3, 1, False), "bang": (tex(bang, .74), 4, 1, False), "cord": (tex(cord, .8), 1, 1, True),
+    "coil": (tex(coil, .74), 2, 1, True), "tread": (tex(tread, .5, (0, 1), 1.0), 3, 1, False), "boing": (tex(boing, .7), 3, 1, False),
+    "star": (tex(star, .74, (0,), 1.0), 3, 1, False), "stail": (tex(stail, .7), 2, 1, True),
+    "flick": (tex(flick, 1.0), 4, 1, False), "daze": (tex(daze, .72), 3, 1, False),
+    "stone": (tex(stone, .7, (0,), .9), 3, 1, False), "lump": (tex(lump, .7, (1,), .9), 4, 1, False),
+    "box": (tex(box, .86), 3, 1, False), "lid": (tex(lid, .8), 1, 1, False), "goods": (tex(goods, .8), 4, 1, False), "conf": (tex(conf, .7), 4, 1, False),
+    "tears": (tex(tears, .74), 3, 1, False), "huh": (tex(huh, .7), 2, 1, False),
+    "tally": (tex(tally, .8), 3, 2, False), "stamp": (tex(stamp, .8, (1,), 1.0), 4, 1, False),
 }

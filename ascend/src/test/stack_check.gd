@@ -287,6 +287,7 @@ func _g_toys() -> void:
 	var casts := 0
 	var thrown := {}
 	_hits.clear()
+	_p.emit1(&"stage_start", 5)              # (the finger, the star, the parcel and the balloon come with a round)
 	for i in int(40.0 / DT):
 		# he runs up and down, stops now and then, presses the skill, and somebody falls every second
 		_p.input_locked = false
@@ -326,5 +327,5 @@ func _g_toys() -> void:
 		if tag.begins_with("toy_"):
 			seen[tag] = int(seen.get(tag, 0)) + 1
 			echoes += int(r.echo)
-	_ck("toys: all three that hit did (%s)" % str(seen), seen.size(), 3.0)
+	_ck("toys: all five that hit did (%s)" % str(seen), seen.size(), 5.0)
 	_ck("toys: no plaything is repeated", echoes, 0.0)

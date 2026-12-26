@@ -10,7 +10,8 @@ class_name PerksToys
 ## from the sheet every time. What a toy hits for is &"proc" damage and is dealt from its own tick, never from
 ## inside a hook.
 
-const IDS: Array[StringName] = [&"slip", &"splash", &"snow", &"coins", &"rps", &"scare", &"plane", &"close"]
+const IDS: Array[StringName] = [&"slip", &"splash", &"snow", &"coins", &"rps", &"scare", &"plane", &"close",
+	&"balloon", &"spring", &"star", &"flick", &"pebble", &"giftbox", &"ouch", &"three"]                                       # (from here on: PerksToysMore)
 const OWNER := &"perk"
 # the tags of their hits (Hit.tag): "toy_" and the card
 const T_SPLASH := &"toy_splash"
@@ -99,7 +100,7 @@ static func start(id: StringName, p: Player) -> bool:
 		&"plane": _plane(p)
 		&"close": _close(p)
 		_:
-			return false
+			return PerksToysMore.start(id, p)
 	return true
 
 

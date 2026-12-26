@@ -656,7 +656,11 @@ func _tick_pose(dt: float) -> void:
 		# Actor.squash (a pop on a landing, a recoil) bends the POSE, not the canvas: the line keeps
 		# its weight and the head stays a head. A hurt brings its own squash in its clip.
 		_out[Rig.SQUASH] += squash.y - 1.0
-	_plant_feet(_out, dt, plant and not legs_run, stun_t > 0.0 or acting())
+	# what a card does to the finished figure (hook "pose": fn(pose) -> bool, true = the feet are its own now)
+	var held := false
+	for entry in _hooks.get(&"pose", []):
+		held = bool(entry[1].call(_out)) or held
+	_plant_feet(_out, dt, plant and not legs_run and not held, stun_t > 0.0 or acting())
 	Rig.solve(_out, j, 1.0, dt)
 
 

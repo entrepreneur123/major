@@ -7,6 +7,9 @@ extends Node
 ##   TOYS <job> <stage|all> t=seconds  dealt=damage  taken=share of max health  hits=blows taken
 ##        <card>=share of all damage (splash, snow, plane, coins: what the sure crits added)
 ##        slips= peels stepped on   down=seconds enemies lay  peels=dropped
+##        pebble= star= gift= three= (shares of all damage; the last three: what the card added)   bounces= springs
+##        air= bursts   stars= picked/fallen   boxes=   ouch= enemy seconds of staring   dizzy= enemy seconds
+##        saved= share of max health the balloon, the springs and the parcel kept off him
 ##        fooled=enemy seconds spent on the scarecrow / all enemy seconds   grazes=near misses  casts=
 
 var _w: World
@@ -15,6 +18,8 @@ var _sum := {}
 var _all := {}
 var _seen := {}
 var _last_t := 0.0
+var _raw := -1.0
+var _was := {}
 
 
 func _ready() -> void:
@@ -29,6 +34,10 @@ func _ready() -> void:
 	_p.on(&"graze", func(_a: Vector2) -> void: _add("grazes", 1.0), &"meter")
 	_p.on(&"skill", func(_k: StringName) -> void: _add("casts", 1.0), &"meter")
 	_p.on(&"stage_clear", _on_clear, &"meter")
+	# (before every card, and after all of them: the hooks run in the order they were hung up)
+	if _p._hooks.has(&"pre_hurt"):
+		(_p._hooks[&"pre_hurt"] as Array).push_front([&"meter", func(h: Hit) -> void: _raw = h.amount])
+	_p.on(&"pre_hurt", func(h: Hit) -> void: _add("saved", (_raw - h.amount) / _p.max_hp if _raw >= 0.0 else 0.0), &"meter")
 	print("TOYS_METER on")
 
 
@@ -39,6 +48,12 @@ func _add(k: String, v: float) -> void:
 func _on_hit(h: Hit, _e: Enemy) -> void:
 	_add("dealt", h.amount)
 	var tag := String(h.tag)
+	for k: String in ["star", "gift"]:
+		if _p.stats.has(StringName("perk_" + k)) and (k == "star" or PerksToysMore.gift_of(G.dir.stage) == 2):
+			var v := _p.stats.get_stat(&"fx_star" if k == "star" else &"fx_giftbox")
+			_add(k, h.amount * v / (1.0 + v))
+	if h.extra.has(&"three"):
+		_add("three", h.amount * float(h.extra[&"three"]) / (1.0 + float(h.extra[&"three"])))
 	if tag.begins_with("toy_"):
 		_add(tag.trim_prefix("toy_"), h.amount)
 	elif h.extra.has(&"coin") and h.crit:
@@ -67,11 +82,30 @@ func _process(_d: float) -> void:
 		elif n is PerksToys.Coin:
 			_seen[n.get_instance_id()] = true
 			_add("coins_out", 1.0)
+		elif n is PerksToysMore.Fallen:
+			_seen[n.get_instance_id()] = true
+			_add("stars_out", 1.0)
+		elif n is PerksToysMore.Finger:
+			_seen[n.get_instance_id()] = true
+			_add("flicks", 1.0)
+		elif n is PerksToysMore.Stone:
+			_seen[n.get_instance_id()] = true
+			_add("throws", 1.0)
+	for k: StringName in [&"perk_spring", &"perk_star", &"perk_gift"]:
+		var on := _p.stats.has(k)
+		if on and not _was.get(k, false):
+			_add(String(k), 1.0)
+		_was[k] = on
 	for e in _w.enemies:
 		if not e.dead and e.targetable:
 			_add("foe_sec", dt)
 			if _w.lure_for(e) != null:
 				_add("fool_sec", dt)
+			if G.t < e.stare_until:
+				_add("stare", dt)
+	for n in _w.extras:
+		if n is PerksToysMore.Dizzy and not n.dead:
+			_add("dizzy", dt)
 
 
 func _on_clear(stage: int) -> void:
@@ -89,3 +123,7 @@ func _say(what: String, s: Dictionary) -> void:
 		_p.job.id, what, " " + String(G.args.get("tm-tag", "")), g.call("t"), g.call("dealt"), g.call("taken"), g.call("hits"),
 		100.0 * g.call("splash") / d, 100.0 * g.call("snow") / d, 100.0 * g.call("plane") / d, 100.0 * g.call("coins") / d, g.call("coins_out"), g.call("spent"),
 		g.call("slips"), g.call("down"), g.call("peels"), 100.0 * g.call("fool_sec") / maxf(g.call("foe_sec"), 0.1), g.call("grazes"), g.call("casts")])
+	print("TOYS2 %s %s%s t=%.1f taken=%.3f saved=%.3f | pebble=%.2f%% (%d throws) star=%.2f%% (%d of %d) gift=%.2f%% three=%.2f%% | springs=%d flicks=%d (%.2f%%) dizzy=%.1f stare=%.1f of %.1f foe seconds | hits=%d" % [
+		_p.job.id, what, " " + String(G.args.get("tm-tag", "")), g.call("t"), g.call("taken"), g.call("saved"),
+		100.0 * g.call("pebble") / d, g.call("throws"), 100.0 * g.call("star") / d, g.call("perk_star"), g.call("stars_out"), 100.0 * g.call("gift") / d, 100.0 * g.call("three") / d,
+		g.call("perk_spring"), g.call("flicks"), 100.0 * g.call("flick") / d, g.call("dizzy"), g.call("stare"), g.call("foe_sec"), g.call("hits")])

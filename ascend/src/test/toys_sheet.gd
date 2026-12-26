@@ -112,6 +112,101 @@ func play(id: StringName) -> void:
 			e.warn_circle(Vector2(-60, 140), 62.0, 0.75, 5.0)
 			await film(1.7, 5, Vector2.INF, func(t: float) -> void:
 				Pad.stick = Vector2(-0.9, 0.25) if t > 0.38 and t < 0.95 else Vector2.ZERO)
+		&"balloon":
+			_p.position = Vector2(-200, 150)
+			_p.emit1(&"stage_start", 5)
+			var struck := {"at": 99.0}
+			await film(3.4, 8, Vector2.INF, func(t: float) -> void:
+				if t == 0.0:
+					_grunt(Vector2(290, 90))
+					_grunt(Vector2(290, 170))
+				Pad.stick = Vector2(0.9, 0.0) if t > 1.0 and t < 1.6 else Vector2.ZERO
+				_p.input_locked = t > 1.62 and t < 2.9
+				var e := _w.nearest_enemy(_p.position, 78.0)
+				if struck.at > 90.0 and t > 1.8 and e != null:
+					struck.at = t
+					_w.hurt_player(8.0, e.position))
+		&"spring":
+			_p.position = Vector2(110, 160)
+			_dummy(Vector2(30, 60))
+			_run(0.4)
+			await film(2.0, 4, Vector2(110, 40), func(t: float) -> void:
+				_p.input_locked = t < 0.1
+				Pad.stick = Vector2(0.95, -0.2) if t > 0.12 and t < 1.2 else (Vector2(-0.8, 0.1) if t >= 1.2 and t < 2.0 else Vector2.ZERO))
+		&"star":
+			_p.position = Vector2(-60, 200)
+			var foe := _dummy(Vector2(150, -120))
+			_p.emit1(&"stage_start", 5)
+			_run(PerksToysMore.STAR_AT - 0.1)
+			_p.position = Vector2(-60, 200)
+			_p.input_locked = false
+			for i in 30:
+				if not PerksToys._out(_p, PerksToysMore.Fallen).is_empty():
+					break
+				_run(DT)
+			var there := PerksToys._out(_p, PerksToysMore.Fallen)[0].position
+			await film(3.6, 7, (there + _p.position) * 0.5 + Vector2(0, -60), func(t: float) -> void:
+				var out := PerksToys._out(_p, PerksToysMore.Fallen)
+				if t > 1.7 and not out.is_empty():
+					Pad.stick = (out[0].position - _p.position).normalized() * 0.9
+				elif t > 1.7 and _p.position.distance_to(foe.position) > 90.0:
+					Pad.stick = (foe.position - _p.position).normalized() * 0.9
+				else:
+					Pad.stick = Vector2.ZERO)
+		&"flick":
+			_p.position = Vector2(-90, 170)
+			for q: Vector2 in [Vector2(70, 60), Vector2(118, 52), Vector2(150, 78)]:
+				_grunt(q)
+			_run(0.6)
+			_p.input_locked = true
+			_run(0.1)
+			_p.emit1(&"stage_start", 5)
+			_p.position = Vector2(-90, 170)
+			_p.stats.base[&"aspd"] = 0.01
+			_p.stats._dirty = true
+			await film(3.2, 6, Vector2(60, -10), func(t: float) -> void: _p.input_locked = t < 0.1)
+		&"pebble":
+			_p.position = Vector2(-150, 170)
+			_dummy(Vector2(-90, 110))
+			_dummy(Vector2(50, 60))
+			_run(1.0)
+			await film(3.6, 6, Vector2(-40, 40), func(t: float) -> void:
+				var out := PerksToys._out(_p, PerksToysMore.Stone)
+				Pad.stick = Vector2.ZERO
+				if t > 1.4 and not out.is_empty() and (out[0] as PerksToysMore.Stone).leg == 3:
+					Pad.stick = (out[0].position - _p.position).normalized() * 0.8)
+		&"giftbox":
+			_p.position = Vector2(-60, 170)
+			_grunt(Vector2(130, -160))
+			var st := int(G.args.get("ts-stage", "5"))
+			_p.emit1(&"stage_start", st)
+			await film(4.0, 8, Vector2.INF, func(t: float) -> void:
+				var out := PerksToys._out(_p, PerksToysMore.Parcel)
+				Pad.stick = Vector2.ZERO
+				if t > 1.7 and not out.is_empty() and (out[0] as PerksToysMore.Parcel).open < 0.0:
+					Pad.stick = (out[0].position - _p.position).normalized() * 0.5)
+		&"ouch":
+			_p.position = Vector2(0, 150)
+			for q: Vector2 in [Vector2(100, 90), Vector2(-120, 110), Vector2(20, 10)]:
+				_grunt(q)
+			_p.input_locked = true
+			_run(0.1)
+			await film(2.0, 5, Vector2(0, 50), func(t: float) -> void:
+				_p.input_locked = t < 0.75
+				if absf(t - 0.1) < 0.005:
+					_w.hurt_player(8.0, _p.position + Vector2(40, -10))
+				Pad.stick = Vector2(-0.8, 0.3) if t > 0.75 else Vector2.ZERO)
+		&"three":
+			_p.position = Vector2(-90, 170)
+			for q: Vector2 in [Vector2(30, 110), Vector2(70, 60), Vector2(90, 140)]:
+				_dummy(q)
+			_run(0.4)
+			await film(6.0, 9, Vector2(-20, 20), func(t: float) -> void:
+				if fposmod(t, 2.0) < 0.01:
+					_p.cd_skill.reset()
+					Pad.press(&"skill")
+				else:
+					Pad.release(&"skill"))
 
 
 ## A grunt with its own head on: it walks and hits.
@@ -143,7 +238,8 @@ func film(sec: float, every: int, mid: Vector2, act: Callable) -> void:
 		img.convert(Image.FORMAT_RGB8)
 		var c := get_viewport().get_canvas_transform() * (mid if mid != Vector2.INF else _p.position + Vector2(0, -50))
 		var k := float(img.get_width()) / get_viewport().get_visible_rect().size.x
-		var size := Vector2i(Vector2(CROP) * k)
+		var crop := G.args.get("ts-crop", "%dx%d" % [CROP.x, CROP.y]) as String
+		var size := Vector2i(Vector2(float(crop.get_slice("x", 0)), float(crop.get_slice("x", 1))) * k)
 		var from := Vector2i(c * k) - size / 2
 		from = from.clamp(Vector2i.ZERO, img.get_size() - size)
 		_shots.append(img.get_region(Rect2i(from, size)))
