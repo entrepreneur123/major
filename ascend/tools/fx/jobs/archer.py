@@ -213,10 +213,10 @@ def burst(f, v):
         p.dash(-1.9, 26, 78, 13, INK, (x, y))
         p.dash(2.1, 24, 62, 10, INK, (x, y))
     elif f == 2:
-        p.stroke([(x + 74, y - 74), (x + 138, y - 134), (x + 226, y - 156), (x + 292, y - 124)], 28, INK, press=[(0, .1), (.5, 1), (1, 0)], rough=.1, dry=.8, tines=3)
-        p.stroke([(x + 88, y + 62), (x + 146, y + 114), (x + 218, y + 118)], 21, INK, press=[(0, .1), (.5, 1), (1, 0)], rough=.1, dry=.8, tines=2)
+        p.stroke([(x + 66, y - 62), (x + 122, y - 112), (x + 204, y - 118), (x + 262, y - 142), (x + 318, y - 176)], 28, INK, press=[(0, .1), (.5, 1), (1, 0)], rough=.1, dry=.8, tines=3)
+        p.stroke([(x + 104, y + 44), (x + 164, y + 74), (x + 216, y + 120), (x + 240, y + 170)], 21, INK, press=[(0, .1), (.5, 1), (1, 0)], rough=.1, dry=.8, tines=2)
         feather(p, (x + 236, y - 92), .5, 72, 21, COL, 4.6, .2)
-        feather(p, (x + 196, y + 148), -.5, 50, 14, WHT, 4.6, .2)
+        feather(p, (x + 130, y + 132), -.5, 50, 14, WHT, 4.6, .2)
         feather(p, (x + 270, y + 56), 1.1, 54, 15, COL, 4.6, -.2)
         feather(p, (x - 44, y - 84), -2.3, 40, 12, WHT, 4)
     elif f == 3:
@@ -231,107 +231,127 @@ def burst(f, v):
 
 
 def gather(f, v):
-    """breath drawn in: the air comes round him from outside, feathers in it · nearer · close and black · shut"""
-    p = Page(330, 214, 600 + f, (165, 107))
-    c = p.c
-    SQ = .56
+    """breath drawn in: the wind comes to him over the ground from behind, long and low, a feather in it · it climbs in front of
+    him and turns over · one lock of it stands up · two flicks"""
+    p = Page(370, 270, 600 + f, (200, 172))
+    x, y = p.c
+    W = [(0, 0), (.3, .45), (.68, 1), (.88, .6), (1, 0)]
+    m = lambda q: [(x + a, y + b) for a, b in q]
     if f == 0:
-        for a, r, l, w in ((-150, 150, 62, 13), (-28, 146, 48, 10), (74, 148, 70, 14)):
-            p.stroke(ring_pts(c, r, a, a + l, SQ), w, INK, .5, .3, dry=.6)
-        feather(p, polar((c[0], c[1]), 2.9, 138), -1.2, 40, 11, COL, 4)
+        p.stroke(m([(-178, 14), (-110, 24), (-40, 16), (26, 24)]), 19, INK, press=W, rough=.1, dry=.8)
+        p.stroke(m([(-150, -16), (-92, -8), (-34, -18), (4, -12)]), 12, INK, press=W, rough=.1, dry=.7)
+        p.stroke(m([(-120, 46), (-52, 52), (10, 46)]), 9, COL, press=W, rough=.1, dry=.5)
+        feather(p, (x - 134, y - 36), -.3, 40, 12, COL, 4)
     elif f == 1:
-        for a, r, l, w in ((-118, 124, 96, 18), (12, 116, 58, 12), (112, 122, 84, 16)):
-            P = [(c[0] + math.cos(math.radians(a + l * u)) * r * (1.12 - .2 * u), c[1] + math.sin(math.radians(a + l * u)) * r * SQ * (1.12 - .2 * u)) for u in np.linspace(0, 1, 7)]
-            p.stroke(P, w, INK, .55, .2, dry=.2)
-        feather(p, (c[0] - 118, c[1] - 26), -.9, 48, 14, COL, 4.6)
-        feather(p, (c[0] + 96, c[1] + 44), 2.6, 42, 12, WHT, 4.6)
+        p.stroke(m([(-132, 22), (-50, 34), (40, 30), (106, 2), (112, -44), (78, -62)]), 27, INK, press=W, rough=.09, dry=.6, tines=2)
+        p.stroke(m([(-20, 27), (44, 22), (88, -2), (94, -30)]), 9, COL, press=W, rough=.09)
+        p.stroke(m([(-110, -14), (-56, -6), (-8, -18)]), 11, INK, press=W, rough=.1, dry=.7)
+        feather(p, (x - 34, y - 34), .28, 46, 14, COL, 4.6)
+        feather(p, (x + 118, y + 26), -.9, 34, 10, WHT, 4.4)
     elif f == 2:
-        for a, r, l, w, k in ((-70, 94, 122, 23, COL), (80, 88, 66, 13, None), (170, 92, 88, 18, None)):
-            P = [(c[0] + math.cos(math.radians(a + l * u)) * r * (1.16 - .3 * u), c[1] + math.sin(math.radians(a + l * u)) * r * SQ * (1.16 - .3 * u)) for u in np.linspace(0, 1, 7)]
-            p.stroke(P, w, INK, .62, .1, .08, dry=.35, tines=3)
-            if k:
-                p.stroke(P[2:6], w * .36, k, .4, .4)
-        feather(p, (c[0] - 60, c[1] - 26), .3, 38, 11, COL, 4.4)
+        p.stroke(m([(-24, 34), (48, 30), (82, -8), (62, -60), (16, -74), (4, -46)]), 21, INK, press=W, rough=.09, dry=.6, tines=2)
+        p.stroke(m([(-76, 18), (-44, 8), (-34, -20)]), 11, INK, press=W, rough=.1, dry=.6)
+        feather(p, (x + 20, y - 92), -1.15, 42, 12, COL, 4.4)
     else:
-        for a, r, l, w in ((-40, 58, 96, 14), (130, 54, 80, 11)):
-            p.stroke(ring_pts(c, r, a, a + l, SQ), w, INK, .5, .3, dry=.4)
+        p.stroke(m([(44, -36), (50, -70), (36, -102)]), 12, INK, press=W, rough=.1, dry=.6)
+        p.stroke(m([(-28, -10), (-32, -40), (-20, -64)]), 8, COL, press=W, rough=.1)
+        feather(p, (x - 4, y - 104), -.8, 34, 10, WHT, 4, .2)
     return p
 
 
 def gust(f, v):
-    """the other way: it goes off from him over the ground, feathers with it · wide · it tears · scraps"""
-    p = Page(430, 280, 700 + f, (215, 140))
-    c = p.c
-    SQ = .6
-    F = ((-2.6, 1.0, .7), (-1.0, .86, -.4), (.3, 1.04, .3), (1.5, .8, 1.0), (2.4, .94, -.8))
-    G = (((-158, 98, 122, 30), (-10, 92, 80, 19), (98, 96, 70, 24)), ((-140, 142, 96, 26), (-34, 138, 50, 15), (34, 146, 84, 22), (138, 140, 56, 16)), ((-128, 176, 66, 19), (-22, 172, 40, 12), (52, 180, 62, 17), (156, 170, 40, 12)))
-    if f < 3:
-        for i, (a, r, l, w) in enumerate(G[f]):
-            P = [(c[0] + math.cos(math.radians(a + l * u)) * r * (.9 + .2 * u), c[1] + math.sin(math.radians(a + l * u)) * r * SQ * (.9 + .2 * u)) for u in np.linspace(0, 1, 7)]
-            p.stroke(P, w, INK, .3, .6, .07, dry=.2 + .3 * f, tines=3 if f else 0)
-            if f < 2 and i % 2 == 0:
-                p.stroke(P[1:5], w * .36, COL, .3, .6)
-    if f in (1, 2, 3):
-        for i, (a, k, t) in enumerate(F):
-            if f == 3 and i % 2:
-                continue
-            r = (0, 118, 160, 188)[f] * k
-            feather(p, (c[0] + math.cos(a) * r, c[1] + math.sin(a) * r * SQ), a + t + .8 * f, (0, 52, 46, 36)[f] * (.8 + .3 * k), (0, 15, 13, 9)[f], COL if i % 2 == 0 else WHT, 4.6 - .3 * f, .16)
-    if f == 3:
-        for a in (-100, -20, 70, 170):
-            p.stroke(ring_pts(c, 196, a, a + 20, SQ), 8, INK, .4, .6, dry=.6)
+    """the other way: it goes off from him over the ground, a great breath of it to the one side, the rest scattered, every
+    stroke bending its own way, feathers tumbling ahead · farther, torn · hairs and feathers · scraps"""
+    p = Page(516, 330, 700 + f, (230, 184))
+    x, y = p.c
+    W = [(0, .05), (.22, .8), (.45, 1), (.75, .5), (1, 0)]
+    m = lambda q: [(x + a, y + b) for a, b in q]
+    if f == 0:
+        for q, w, c in (([(26, 12), (84, 30), (150, 22), (186, -4)], 34, 1), ([(40, -8), (92, -14), (136, -34)], 17, 0), ([(-8, 30), (36, 56), (98, 62)], 20, 0), ([(-26, 16), (-70, 34), (-124, 34)], 17, 0), ([(-24, -14), (-58, -18), (-84, -38)], 11, 0)):
+            p.stroke(m(q), w, INK, press=W, rough=.08, dry=.4)
+            if c:
+                p.stroke(m(q), w * .36, COL, press=W, rough=.08)
+    elif f == 1:
+        for q, w, c in (([(58, 22), (128, 42), (200, 24), (228, -24), (206, -52)], 30, 1), ([(72, -20), (130, -30), (180, -66)], 15, 0), ([(16, 54), (76, 88), (156, 90)], 18, 0), ([(-52, 30), (-112, 52), (-186, 44)], 17, 0), ([(-52, -26), (-100, -34), (-128, -62)], 11, 0)):
+            p.stroke(m(q), w, INK, press=W, rough=.09, dry=.6, tines=2 if w > 20 else 0)
+            if c:
+                p.stroke(m(q[:4]), w * .34, COL, press=W, rough=.08)
+        for dx, dy, a, l, w, c in ((112, -92, -.5, 52, 15, COL), (190, 62, .5, 44, 13, WHT), (-160, 6, -2.5, 46, 13, COL)):
+            feather(p, (x + dx, y + dy), a, l, w, c, 4.4, .16)
+    elif f == 2:
+        for q, w in (([(150, 38), (206, 30), (238, -10), (222, -44)], 15), ([(134, -58), (176, -78), (200, -108)], 9), ([(74, 98), (136, 112), (190, 100)], 12), ([(-116, 58), (-160, 66), (-206, 54)], 11)):
+            p.stroke(m(q), w, INK, press=W, rough=.1, dry=.9)
+        for dx, dy, a, l, w, c in ((134, -112, .3, 46, 13, COL), (200, 60, 1.2, 38, 11, WHT), (-188, -6, -1.6, 40, 12, COL)):
+            feather(p, (x + dx, y + dy), a, l, w, c, 4.1, .2)
+    else:
+        for q, w in (([(210, 26), (238, 4)], 7), ([(134, 108), (176, 106)], 6), ([(-168, 62), (-200, 56)], 6)):
+            p.stroke(m(q), w, INK, .4, .6, .1, dry=.5)
+        for dx, dy, a, l, w, c in ((150, -96, 1.2, 38, 10, COL), (-196, 14, -.7, 34, 9, COL)):
+            feather(p, (x + dx, y + dy), a, l, w, c, 3.8, .26)
     return p
 
 
 def land(f, v):
-    """an arrow comes down into the floor: a black splash · splinters stand up round it, the floor is split · they fall · scraps"""
-    p = Page(270, 236, 800 + 50 * v + f, (135, 150))
+    """an arrow goes into the floor: a black spurt, leaning · the floor is split along its way and a long flake of it stands up,
+    bits of the shaft are thrown to the other side · they come down · scraps"""
+    p = Page(300, 246, 800 + 50 * v + f, (146, 170))
     x, y = p.c
     s = -1 if v else 1
+    m = lambda q: [(x + a * s, y + b) for a, b in q]
+
+    def splinter(dx, dy, a, l, w):
+        """a broken bit of shaft: a stick, fat where it was torn off"""
+        a = a if s > 0 else math.pi - a
+        p.stroke(turn([(-l, 0), (0, l * .06), (l, 0)], (x + dx * s, y + dy), a), w, INK, press=[(0, .55), (.12, 1), (.6, .62), (1, .1)], rough=.12, n=40)
     if f == 0:
-        p.blot((x, y + 3), 30, INK, .16, .5)
-        for a, r, w in ((-1.95, 74, 22), (-1.2, 50, 16), (-.5, 66, 15), (-2.75, 58, 14)):
-            p.dash(a if s > 0 else -math.pi - a, 6, r, w, INK, (x, y), .2, .75)
-        p.stroke([(x - 12 * s, y + 3), (x + 14 * s, y + 1)], 11, WHT, .3, .5, n=30)
+        p.stroke(m([(2, 10), (6, -26), (24, -62), (58, -92)]), 34, INK, press=[(0, .9), (.3, .8), (.7, .4), (1, 0)], rough=.12, dry=.3)
+        p.stroke(m([(-10, 6), (-26, -18), (-54, -32)]), 20, INK, press=[(0, .8), (.4, .7), (1, 0)], rough=.12, dry=.2)
+        p.stroke(m([(-78, 10), (-30, 9), (22, 12), (92, 4)]), 26, INK, press=[(0, 0), (.4, .8), (.6, 1), (1, 0)], rough=.14, dry=.3)
+        p.stroke(m([(-8, 6), (14, -8), (24, -34)]), 8, WHT, .3, .6, .12)
     elif f == 1:
-        for a, r, w, k in ((-2.78, 84, 19, 1), (-2.0, 120, 33, 0), (-1.3, 66, 15, 1), (-.72, 138, 26, 0)):
-            b = a if s > 0 else -math.pi - a
-            p.dash(b, 18, r, w, INK, (x, y), .2, .75)
-            if k == 0:
-                p.dash(b, 34, r * .78, w * .34, COL, (x, y), .3, .6)
-        p.blot((x, y + 2), 27, INK, .14, .56)
-        for a, r, w in ((.16, 104, 16), (2.9, 116, 20)):
-            p.dash(a if s > 0 else math.pi - a, 10, r, w, INK, (x, y + 4), .1, .9)
+        # the split
+        p.stroke(m([(-112, 16), (-58, 4), (-14, 11), (34, -1), (82, 10), (132, -4)]), 22, INK, press=[(0, 0), (.3, .5), (.5, 1), (.72, .5), (1, 0)], rough=.22)
+        p.poly(m([(30, 0), (56, 26), (70, 48), (46, 30), (14, 8)]), INK)
+        # the flake: a tongue of floor peeled up and curling back
+        F = m([(-18, 6), (-36, -26), (-66, -52), (-104, -56), (-120, -40)])
+        p.stroke(F, 44, WHT, press=[(0, 1), (.35, .82), (.7, .5), (1, 0)], rough=.1, line=INK, lw=5)
+        p.stroke(m([(-34, 4), (-52, -24), (-78, -42), (-106, -48)]), 11, COL, press=[(0, 1), (.6, .7), (1, 0)], rough=.1)
+        splinter(44, -70, -1.1, 30, 12)
+        splinter(88, -44, -.5, 21, 10)
+        splinter(16, -102, -1.5, 14, 7)
+        p.stroke(m([(20, -8), (40, -26), (66, -34)]), 12, INK, .2, .8, .12, dry=.4)
     elif f == 2:
-        for a, r0, r1, w in ((-2.6, 78, 116, 12), (-2.0, 92, 136, 14), (-1.2, 96, 130, 11), (-.6, 88, 130, 13)):
-            p.dash(a if s > 0 else -math.pi - a, r0, r1, w, INK, (x, y + 8), .3, .7)
-        p.dash(.2 if s > 0 else math.pi - .2, 44, 118, 10, INK, (x, y + 4), .3, .7, .6)
-        p.dash(2.9 if s > 0 else .24, 40, 120, 11, INK, (x, y + 4), .3, .7, .6)
-        feather(p, (x - 8 * s, y - 62), -1.1, 50, 15, COL, 4.4)
+        p.stroke(m([(-94, 13), (-40, 6), (10, 11), (62, 3), (112, 7)]), 10, INK, press=[(0, 0), (.4, .8), (.6, 1), (1, 0)], rough=.2, dry=.6)
+        p.stroke(m([(-52, 6), (-76, -10), (-108, -16), (-124, -4)]), 26, WHT, press=[(0, 1), (.4, .8), (.75, .5), (1, 0)], rough=.12, line=INK, lw=4.2)
+        splinter(72, -94, .4, 24, 9)
+        splinter(120, -36, .9, 17, 8)
+        feather(p, (x + 6 * s, y - 72), -1.1 if s > 0 else -2.0, 46, 14, COL, 4.4)
     else:
-        feather(p, (x + 10 * s, y - 54), .2, 40, 11, COL, 3.8, .24)
-        p.stroke([(x + 74 * s, y + 12), (x + 112 * s, y + 16)], 6, INK, .4, .6)
-        p.stroke([(x - 84 * s, y - 6), (x - 112 * s, y - 14)], 6, INK, .4, .6)
+        p.stroke(m([(-50, 11), (8, 12), (62, 7)]), 6, INK, .5, .5, .2, dry=.7)
+        splinter(110, -8, .2, 13, 7)
+        feather(p, (x + 20 * s, y - 60), .3 if s > 0 else 2.8, 38, 11, COL, 3.8, .24)
     return p
 
 
 def steady(f, v):
-    """his ground: one long scrape of the boot round the front, a short one behind him, a feather dropped on either side that
-    will not lie still. Two that take turns · the same, dry and without the feathers"""
-    p = Page(280, 150, 900 + f, (140, 78))
-    c = p.c
-    k = 5 if f == 1 else 0
-    P = [(c[0] + math.cos(math.radians(a)) * r, c[1] + math.sin(math.radians(a)) * r * .42) for a, r in zip(np.linspace(6 + k, 128 - k, 8), np.linspace(112, 90, 8))]
-    B = [(c[0] + math.cos(math.radians(a)) * r, c[1] + math.sin(math.radians(a)) * r * .42) for a, r in zip(np.linspace(206 - k, 276 + k, 6), np.linspace(88, 106, 6))]
+    """his ground: he has set his feet: the front boot has pushed a long furrow, crooked, the back one has dug its heel in, a feather
+    on either side that will not lie still. Two that take turns · the same, dry and without the feathers"""
+    p = Page(306, 150, 900 + f, (152, 72))
+    x, y = p.c
+    k = 3 if f == 1 else 0
+    m = lambda q: [(x + a, y + b) for a, b in q]
+    A = m([(-62, 46 + k), (-6, 38 - k), (56, 44), (108, 26 + k), (126, 2)])
+    B = m([(-34, -20), (-70, -14 + k), (-104, -26)])
     if f == 2:
-        p.stroke(P, 9, COL, .5, .4, .1, dry=.7)
+        p.stroke(A, 9, COL, .5, .4, .1, dry=.7)
         p.stroke(B, 7, COL, .3, .6, .1, dry=.7)
         return p
-    p.stroke(P, 17 - k * .5, INK, .5, .34, .1, dry=.25)
-    p.stroke(P[1:6], 7, COL, .4, .5, .1)
-    p.stroke(B, 11, INK, .24, .6, .1, dry=.4)
-    feather(p, (c[0] - 82, c[1] + 24), -2.75 + .16 * f, 34, 12, COL, 4.4, .16 + .08 * f)
-    feather(p, (c[0] + 74, c[1] - 26), -.42 - .2 * f, 27, 10, WHT, 4.2, .2 - .1 * f)
+    p.stroke(A, 19, INK, press=[(0, 0), (.25, .5), (.62, 1), (.84, .7), (1, 0)], rough=.12, dry=.4)
+    p.stroke(A[1:4], 7, COL, .4, .5, .1)
+    p.stroke(m([(20, 58 - k), (66, 56), (96, 46)]), 6, INK, .4, .6, .1, dry=.4)
+    p.stroke(B, 15, INK, .24, .7, .12, dry=.4)
+    feather(p, (x - 92, y + 28), -2.75 + .16 * f, 34, 12, COL, 4.4, .16 + .08 * f)
+    feather(p, (x + 66, y - 26), -.42 - .2 * f, 27, 10, WHT, 4.2, .2 - .1 * f)
     return p
 
 
@@ -357,9 +377,9 @@ def loose(f, v):
     x, y = p.c
     s = -1 if v else 1
     if f == 0:
-        # it sings: a wave runs up and down it
-        p.stroke([(x - 16, y - 98), (x + 20, y - 52 * s), (x - 14, y), (x - 50, y + 50 * s), (x - 16, y + 98)] if s > 0 else [(x - 16, y - 98), (x - 50, y - 50), (x - 14, y), (x + 20, y + 52), (x - 16, y + 98)], 13, INK, .4, .4, .05)
-        p.stroke([(x - 18, y - 84), (x - 42, y - 44 * s), (x - 10, y + 6), (x + 16, y + 50 * s), (x - 12, y + 80)] if s > 0 else [(x - 18, y - 84), (x + 16, y - 48), (x - 10, y - 6), (x - 42, y + 44), (x - 12, y + 80)], 7, COL, .5, .5, .05)
+        # it is thrown past where it lay, and what it left behind it is still in the air: one bent line and its two shadows
+        for q, w, c, d in (([(-18, -100), (22, -40), (30, 14), (-18, 100)], 12, INK, 0), ([(-16, -70), (1, -26), (4, 16), (-16, 66)], 8, COL, .4), ([(-22, -36), (-17, 4), (-24, 40)], 6, INK, .6)):
+            p.stroke([(x + a, y + b * s) for a, b in q], w, c, .45, .45, .05, dry=d)
         p.stroke([(x + 4, y - 92 * s), (x + 48, y - 112 * s), (x + 108, y - 112 * s)], 21, INK, .2, .8)
         p.stroke([(x + 4, y + 92 * s), (x + 44, y + 106 * s), (x + 84, y + 104 * s)], 15, INK, .2, .8)
         p.stroke([(x + 24, y - 104 * s), (x + 74, y - 113 * s)], 6, COL, .3, .6, n=30)
@@ -437,7 +457,7 @@ BOOK = {
     "through": (kept(through, .7), 3, 1, True),
     "burst": (kept(burst, .62), 5, 1, False),
     "gather": (kept(gather, .66), 4, 1, False),
-    "gust": (kept(gust, .68), 4, 1, False),
+    "gust": (kept(gust, .62), 4, 1, False),
     "land": (kept(land, .62), 4, 2, False),
     "steady": (kept(steady, .7), 3, 1, False),
     "sight": (kept(sight, .6), 3, 1, True),

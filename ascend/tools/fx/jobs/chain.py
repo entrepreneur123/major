@@ -75,10 +75,14 @@ def hit(f, v):
     x, y = p.c
     s = -1 if v else 1
     if f == 0:
-        # the link bites and cracks: still one piece, black, a white tear going through it
-        p.shape(turn(oval(p, 92, 40, wob=.1, flat=.86), (x, y), 1.57 + .16 * s), INK, 3)
-        p.stroke(turn([(-60, -25), (-20, -31), (26, -27)], (x, y), 1.57 + .16 * s), 13, WHT, .4, .6)
-        p.poly_ink([(x - 74, y + 9 * s), (x - 24, y - 9 * s), (x - 6, y + 5 * s), (x + 34, y - 13 * s), (x + 96, y - 8 * s), (x + 42, y + 6 * s), (x + 14, y + 19 * s), (x - 16, y + 9 * s)], WHT, 5)
+        # the link takes it: jerked taut across the blow, still one piece, bent, and its two flanks have begun to tear
+        p.stroke([(x - 96, y + 16 * s), (x - 44, y + 7 * s), (x - 8, y + 2 * s)], 34, INK, .55, .3, .12, dry=.35)
+        for a, r0, r1, w in ((-.42, 52, 122, 17), (.16, 56, 98, 12), (.62, 50, 84, 10)):
+            p.dash(a * s, r0, r1, w, INK, tail=.86, dry=.3, bend=.08 * s)
+        link(p, (x + 6, y), 1.57 + .2 * s, 90, 52, 25, COL, 7)
+        for dx, w in ((-46, 1), (52, -1)):                        # (a crack from either side, no two alike)
+            q = (x + 4 + dx, y + (6 if dx < 0 else -14) * s)
+            p.poly([(q[0] - 13 * w, q[1] - 13), (q[0] - 2 * w, q[1] - 3), (q[0] + 5 * w, q[1] - 9), (q[0] + 17 * w, q[1] + 3), (q[0] + 4 * w, q[1] + 3), (q[0] - 3 * w, q[1] + 11), (q[0] - 14 * w, q[1] + 7)], INK)
     elif f in (1, 2):
         g = f - 1
         d = 34 + 24 * g
@@ -144,13 +148,25 @@ def swing(f, v):
     return p
 
 
+# (how a floor breaks: wedges, a long splinter, a corner, one with a bite out of it)
+SLABS = (((-1, .3), (-.1, -1), (1.05, -.5), (.5, .62)),
+         ((-1.1, -.2), (.2, -.86), (1.15, .1), (-.2, .5)),
+         ((-.8, -.8), (.9, -.62), (.62, .1), (1.05, .66), (-.7, .74)),
+         ((-1.05, .5), (-.75, -.7), (.1, -.42), (.55, -1.05), (.95, .55)))
+
+
 def slab(p, q, a, l, w, fill=WHT, lw=5.0, up=.7):
     """A piece of the floor broken loose and tipped up: its top, and under it the thick broken edge, black."""
     R = p.rng.uniform
-    P = [(-1, .12 + R(-.12, .12)), (-.62, -.74 + R(-.1, .1)), (.3, -.96 + R(-.1, .1)), (1, -.3 + R(-.14, .14)), (.72, .5), (-.3, .74 + R(-.1, .1))]
-    top = turn([(x * l, y * w) for x, y in P], q, a)
+    P = SLABS[int(R(0, len(SLABS)))]
+    m = 1 if R(0, 1) > .5 else -1
+    top = turn([((x + R(-.09, .09)) * l * m, (y + R(-.12, .12)) * w) for x, y in P], q, a)
     h = w * up
-    p.poly_ink([top[0], top[3], (top[3][0] - 1, top[3][1] + h), (top[4][0], top[4][1] + h * 1.25), (top[5][0], top[5][1] + h * 1.1), (top[0][0] + 1, top[0][1] + h * .8)], COL if fill == WHT and l > 20 else INK, lw * .7)
+    # its broken edge hangs under it, deep at one end, nothing at the other
+    lo = sorted(top, key=lambda v: v[0])
+    x0, x1 = lo[0], lo[-1]
+    mid = max(top, key=lambda v: v[1])
+    p.poly_ink([x0, x1, (x1[0] - w * .2, x1[1] + h * (1.0 if m > 0 else .3)), (mid[0] + w * .5, mid[1] + h * .8), (mid[0] - w * .3, mid[1] + h * 1.25), (x0[0] + w * .3, x0[1] + h * (.35 if m > 0 else 1.05))], COL if fill == WHT and l > 20 else INK, lw * .7)
     p.poly_ink(top, fill, lw)
 
 
@@ -162,7 +178,8 @@ def crack(p, c, a, r0, r1, w, col=INK, sq=.82, fork=True):
     R = p.rng.uniform
     U = [0, R(.22, .32), R(.45, .56), R(.7, .8), 1]
     s_ = 1 if R(0, 1) > .5 else -1
-    O = [0, s_ * R(.09, .17), -s_ * R(.03, .12), s_ * R(.03, .1), 0]
+    j = min(1.0, 1.35 * (r1 - r0) / r1)                 # (a short piece of a crack is nearly straight: no little Z's lying about)
+    O = [0, s_ * R(.09, .17) * j, -s_ * R(.03, .12) * j, s_ * R(.03, .1) * j, 0]
     C = [(c[0] + math.cos(a + o) * (r0 + (r1 - r0) * u), c[1] + math.sin(a + o) * (r0 + (r1 - r0) * u) * sq) for u, o in zip(U, O)]
     n = (-math.sin(a), math.cos(a) * sq)
     W = [w * .5 * k * R(.85, 1.15) for k in (1, .86, .55, .4, 0)]
@@ -209,8 +226,10 @@ def slam(f, v):
             b = a + .3
             if i in (0, 2, 3, 5, 7):
                 slab(p, (c[0] + math.cos(b) * 108 * k, c[1] + math.sin(b) * 88 * k - 16), math.cos(b) * .9 + R(-.4, .4), 22 * k + 4, 12 * k + 3, WHT, 4.6)
-        p.stroke(ring_pts(c, 40, 150 + 60 * v, 410 + 60 * v, .74), 17, INK, .2, .6, dry=.7)
-        p.stroke(ring_pts((c[0], c[1] + 1), 40, 170 + 60 * v, 330 + 60 * v, .74), 6, COL, .3, .6)
+        # (the hole it leaves: one lip thrown up, the rest swept out)
+        p.stroke([(c[0] - 44, c[1] + 12), (c[0] - 30, c[1] - 18), (c[0] + 6, c[1] - 30), (c[0] + 46, c[1] - 16 + 10 * v)], 22, INK, .5, .5, .12, dry=.6, tines=3)
+        p.stroke([(c[0] - 18, c[1] + 26), (c[0] + 18, c[1] + 24), (c[0] + 50, c[1] + 12)], 12, INK, .3, .7, .12, dry=.8)
+        p.stroke([(c[0] - 24, c[1] - 8), (c[0] + 4, c[1] - 18), (c[0] + 30, c[1] - 13)], 7, COL, .3, .6)
     elif f == 3:
         for a, k in A[::2] + A[1:2]:
             crack(p, c, a, 92, 156 * k, 10, fork=False)
@@ -234,7 +253,8 @@ def crash(f, v):
     p = Page(430, 420, 900 + f, (215, 226))
     c = p.c
     R = p.rng.uniform
-    L = ((-2.72, 1.0, .5), (-1.98, .84, -.7), (-1.18, 1.04, .2), (-.42, .88, 1.1), (.28, 1.02, -.2), (1.02, .8, .8), (1.86, .95, .1), (2.66, .78, -.5))
+    # (where each goes, how far, how it lies: in clumps, some hardly get away: never one every so many degrees)
+    L = ((-2.86, .78, .5), (-2.36, 1.06, -.7), (-1.22, 1.06, .2), (-.86, .7, 1.1), (-.12, .98, -.2), (.74, .72, .8), (1.3, .98, .1), (2.74, 1.02, -.5))
     if f == 0:
         whack(p, c, 150, -.16)
     elif f in (1, 2):
@@ -248,11 +268,12 @@ def crash(f, v):
             p.stroke(ring_pts((c[0], c[1] - 2), 46, 160, 290, .76), 15, WHT, .3, .7)
             p.stroke(ring_pts((c[0], c[1] - 2), 44, 10, 70, .76), 9, WHT, .3, .7)
         else:
-            p.stroke(ring_pts(c, 62, 170, 330, .78), 26, INK, .2, .6, dry=.6, tines=3)
-            p.stroke(ring_pts(c, 58, -6, 128, .8), 19, INK, .2, .7, dry=.7, tines=3)
+            p.stroke([(c[0] - 78, c[1] + 24), (c[0] - 52, c[1] - 22), (c[0] + 4, c[1] - 46), (c[0] + 70, c[1] - 34)], 32, INK, .5, .5, .12, dry=.7, tines=3)
+            p.stroke([(c[0] - 34, c[1] + 44), (c[0] + 22, c[1] + 42), (c[0] + 76, c[1] + 16)], 20, INK, .3, .7, .12, dry=.8, tines=3)
+            p.stroke([(c[0] - 40, c[1] - 6), (c[0] + 2, c[1] - 26), (c[0] + 46, c[1] - 22)], 9, WHT, .3, .6)
         for i, (a, k, t) in enumerate(L):
             q = (c[0] + math.cos(a) * (118 + 40 * g) * k, c[1] + math.sin(a) * (100 + 34 * g) * k)
-            sz = (30, 21, 33, 23, 29, 19, 25, 17)[i]
+            sz = (23, 30, 39, 18, 33, 17, 27, 21)[i]
             if i in (1, 5):
                 half(p, q, a + t + .7 * g, sz + 2, sz, sz * .4, COL if g == 0 else WHT, 5, False)
             else:
@@ -262,7 +283,7 @@ def crash(f, v):
             if i % 3 != 1:
                 crack(p, c, a + .36, 108, 188 * k, 13, fork=False)
             q = (c[0] + math.cos(a) * 176 * k, c[1] + math.sin(a) * 152 * k)
-            sz = (22, 15, 25, 16, 22, 13, 18, 12)[i]
+            sz = (15, 21, 27, 12, 23, 11, 19, 14)[i]
             if i % 2:
                 half(p, q, a + t + 1.9, sz + 2, sz, sz * .4, COL, 4.4, False)
             else:
@@ -326,52 +347,58 @@ def tug(f, v):
 
 
 def links(f, v):
-    """a length of chain flung out over the floor: pulled tight · it bounces · it comes apart"""
-    p = Page(384, 88, 1350 + 100 * v + f)
-    R = p.rng.uniform
-    m = 45
-    n = 4
-    X = [54 + 92 * i + (8 if v and i % 2 else 0) for i in range(n)]
-    Y = [m + (0, 1.6, 9)[f] * s_ + (0, 0, 5 * (-1) ** (i + v))[f] for i, s_ in enumerate((1, -1.4, 1.2, -.6) if v else (-1, 1.2, -1.4, .8))]
-    T = [((.04, .1, .34)[f]) * (-1) ** (i + v) for i in range(n)]
-    if f < 2:
-        for i in range(n - 1):
-            p.stroke([(X[i] + 14, Y[i]), ((X[i] + X[i + 1]) / 2, (Y[i] + Y[i + 1]) / 2), (X[i + 1] - 14, Y[i + 1])], 12, INK, .1, .1, .06)
-        p.stroke([(X[0] - 46, Y[0]), (X[0] - 14, Y[0])], 11, INK, .5, .1)
-        p.stroke([(X[-1] + 14, Y[-1]), (X[-1] + 46, Y[-1])], 11, INK, .1, .5)
-    else:
-        for i in range(n - 1):
-            q = ((X[i] + X[i + 1]) / 2, m - 18 * (-1) ** (i + v))
-            p.stroke(turn([(-15, 0), (0, 2), (14, 0)], q, .7 * (-1) ** i), 9, INK, .2, .3)
-    for i in range(n):
-        if f == 2 and i == 2 - v:
-            half(p, (X[i], Y[i] + 6), .5, 27, 24, 10, COL, 4.2, False)
-        else:
-            link(p, (X[i], Y[i]), T[i], 33 - 3 * f, 19 - 2 * f, 9.5 - f, COL, 4.6, f == 0)
+    """a length of chain flung out over the floor: small where it leaves him, the big links lead, seen face on and edge on by
+    turns, no gap like the last · it bounces · it comes apart"""
+    p = Page(384, 96, 1350 + 100 * v + f)
+    m = 49
+    # x, half length, tilt, face on?
+    T = ((34, 20, .22, 1), (72, 19, -.3, 0), (112, 26, .16, 1), (160, 24, -.2, 0), (212, 33, .12, 1), (270, 27, .3, 0), (332, 42, -.1, 1))
+    if v:
+        T = ((26, 17, -.2, 0), (62, 22, .26, 1), (106, 22, .3, 0), (156, 29, -.18, 1), (212, 26, -.3, 0), (268, 36, .2, 1), (332, 34, -.16, 0))
+    w = (0, 7, 15)[f]
+    Q = []
+    for i, (x, a, t, face) in enumerate(T):
+        y = m + w * math.sin(i * 1.9 + 2.1 * v) + (4 if i % 2 else -3) * (f == 0)
+        Q.append((x + (9 * math.sin(i * 2.7) if f == 2 else 0), y, a * (1 - .08 * f), t * (1, 1.8, 3.1)[f], face))
+    for x, y, a, t, face in Q:
+        if not face:                                        # edge on: one bar of iron with a light on it
+            p.stroke(turn([(-a, 0), (0, 2), (a, -1)], (x, y), t), a * .5, INK, .16, .16, .06)
+            if f < 2 and a > 22:
+                p.stroke(turn([(-a * .5, -1), (a * .4, -1)], (x, y), t), a * .16, COL, .3, .3)
+    for k, (x, y, a, t, face) in enumerate(Q):
+        if face:
+            if f == 2 and k == (4 if v == 0 else 3):
+                half(p, (x, y + 6), t, a * .86, a * .74, a * .3, COL, 4.2, False)
+            else:
+                link(p, (x, y), t, a, a * .6, a * .3, COL, 4.6, f == 0)
     return p
 
 
 def brace(f, v):
-    """the chain stands round him, turning (a held ring, three drawings of it): big links in front, thin ones behind"""
-    p = Page(344, 194, 1400 + f, (172, 94))
+    """the chain runs round him (held, three drawings of it): it comes in from behind, small, swings through in front, big and
+    slack, and goes in to his feet on the other side; it never closes"""
+    p = Page(364, 214, 1400 + f, (182, 100))
     c = p.c
-    n = 12
+    n = 13
+
+    def at(u):
+        a = math.radians(-128 - 366 * u)
+        k = 1.08 - .36 * u
+        return (c[0] + math.cos(a) * 140 * k, c[1] + math.sin(a) * 62 * k + 7 * math.sin(u * 11), .62 + .5 * (.5 + .5 * math.sin(a)) + .16 * (1 - u))
+    Q = []
     for i in range(n):
-        a = TAU * (i + f / 3 + (.12 if i % 3 == 0 else 0)) / n
-        d = math.sin(a)
-        q = (c[0] + math.cos(a) * 130, c[1] + d * 58)
-        t = math.atan2(math.cos(a) * 58, -math.sin(a) * 130)
-        sz = 1.0 + .34 * d
+        u = (i + f * 2 / 3.0) / (n + .4)
+        if u > 1:
+            continue
+        x, y, sz = at(u)
+        x1, y1, _ = at(u + .02)
+        Q.append((y, x, math.atan2(y1 - y, x1 - x), sz * min(1, u * 9 + .3, (1 - u) * 9 + .3), i))
+    for y, x, t, sz, i in sorted(Q):
         if i % 2:
-            p.stroke(turn([(-34 * sz, 0), (0, 1.5), (34 * sz, 0)], q, t), 10 * sz, INK, .12, .12, .06)
-    for i in range(n):
-        a = TAU * (i + f / 3 + (.12 if i % 3 == 0 else 0)) / n
-        d = math.sin(a)
-        q = (c[0] + math.cos(a) * 130, c[1] + d * 58)
-        t = math.atan2(math.cos(a) * 58, -math.sin(a) * 130)
-        sz = 1.0 + .34 * d
+            p.stroke(turn([(-27 * sz, 0), (0, 2), (27 * sz, -1)], (x, y), t + .12), 14 * sz, INK, .14, .14, .06)
+    for y, x, t, sz, i in sorted(Q):
         if i % 2 == 0:
-            link(p, q, t, 29 * sz, 14 * sz, 7.4 * sz, COL, 4.2 * sz, False)
+            link(p, (x, y), t - .1 + .2 * (i % 4 == 0), 28 * sz, 16.5 * sz, 8 * sz, COL, 4.4 * sz ** .5, False)
     return p
 
 

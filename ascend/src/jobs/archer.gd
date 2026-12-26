@@ -127,10 +127,11 @@ static var M_START: Array = Rig.clip(Player.ZERO, [
 	{"t": 1.0, "p": {}, "e": "in_out_sine"},
 ], {"lag": {"head": 0.05, "armB": 0.06}})
 static var M_STOP: Array = Rig.clip(Player.ZERO, [
-	# one foot down, the other still flying behind him, the bow held out for balance ...
-	{"t": 0.0, "p": {"torso": 8, "spine": 4, "head": -6, "armF": 26, "elbowF": -8, "armB": -60, "elbowB": -34, "legF": 12, "kneeF": 26, "legB": -34, "kneeB": 58, "rootX": 2, "squash": -0.09}},
-	{"t": 0.20, "p": {"torso": 30, "spine": -8, "head": -20, "armF": 34, "elbowF": -14, "armB": -104, "elbowB": -58, "legF": -8, "kneeF": 2, "legB": -58, "kneeB": 30, "rootX": 12, "squash": 0.05, "twist": 4}, "e": "out_quad"},
-	{"t": 0.40, "hold": true, "p": {"torso": 26, "armB": -92, "elbowB": -50, "legB": -50, "kneeB": 38}},
+	# up on the toes of one foot, the other heel flung up behind him, the back hollow, the bow held out for balance: he
+	# teeters, over the front foot and back again ...
+	{"t": 0.0, "p": {"torso": 8, "spine": 4, "head": -6, "armF": 26, "elbowF": -8, "armB": -50, "elbowB": -30, "legF": 12, "kneeF": 26, "legB": -20, "kneeB": 74, "rootX": 2, "squash": -0.09}},
+	{"t": 0.18, "p": {"torso": 26, "spine": -16, "head": -18, "armF": 40, "elbowF": -16, "armB": -96, "elbowB": -40, "legF": -9, "kneeF": 0, "legB": -36, "kneeB": 98, "rootX": 12, "squash": 0.09, "twist": 4}, "e": "out_quad"},
+	{"t": 0.42, "p": {"torso": 13, "spine": -12, "head": -9, "armF": 52, "elbowF": -20, "armB": -70, "elbowB": -52, "legF": -3, "kneeF": 6, "legB": -20, "kneeB": 112, "rootX": 6, "squash": 0.03, "twist": 0}, "e": "in_out_sine"},
 	# ... he rocks back and hops: both feet leave the floor ...
 	{"t": 0.58, "p": {"torso": -5, "spine": -6, "head": 0, "armF": 8, "elbowF": 10, "armB": -20, "legF": 34, "kneeF": 66, "legB": 2, "kneeB": 62, "rootX": 1, "squash": 0.06, "air": 1.0}, "e": "in_out_quad"},
 	# ... and he is standing
@@ -156,10 +157,10 @@ static var M_HURT_B: Array = Rig.clip(STANCE_A, [
 	{"t": 1.0, "p": {"torso": 5, "spine": 4, "head": -2, "armB": -8, "elbowB": 70}, "e": "in_out_sine"},
 ], {"lag": {"head": 0.05, "armB": 0.05, "weaponF": 0.05}})
 static var M_HURT_F: Array = Rig.clip(STANCE_A, [
-	{"t": 0.0, "p": {"torso": 24, "spine": -34, "head": -34, "armF": 128, "elbowF": 14, "weaponF": -20, "armB": -88, "elbowB": 26, "legF": 20, "kneeF": 22, "legB": -52, "kneeB": 48,
+	{"t": 0.0, "p": {"torso": 24, "spine": -34, "head": -34, "armF": 88, "elbowF": 10, "weaponF": -4, "armB": -40, "elbowB": -8, "legF": 20, "kneeF": 22, "legB": -52, "kneeB": 48,
 		"rootX": 8, "squash": 0.04, "headSq": 0.09, "twist": 5}},
-	{"t": 0.24, "hold": true, "p": {"torso": 30, "spine": -36, "head": -40, "armF": 138, "elbowF": 8, "weaponF": -34, "armB": -108, "legF": 16, "kneeF": 26, "legB": -72, "kneeB": 58, "rootX": 12, "squash": -0.02}},
-	{"t": 0.6, "p": {"torso": 34, "spine": 18, "head": -24, "armF": 64, "elbowF": 26, "weaponF": -10, "armB": -58, "elbowB": 46, "legF": 58, "kneeF": 66, "legB": -40, "kneeB": 8, "rootX": 8, "squash": -0.17,
+	{"t": 0.24, "hold": true, "p": {"torso": 30, "spine": -36, "head": -40, "armF": 97, "elbowF": 4, "weaponF": -12, "armB": -56, "elbowB": -14, "legF": 16, "kneeF": 26, "legB": -72, "kneeB": 58, "rootX": 12, "squash": -0.02}},
+	{"t": 0.6, "p": {"torso": 34, "spine": 18, "head": -24, "armF": 64, "elbowF": 26, "weaponF": -10, "armB": -58, "elbowB": 30, "legF": 58, "kneeF": 66, "legB": -40, "kneeB": 8, "rootX": 8, "squash": -0.17,
 		"headSq": -0.05, "twist": 4}, "e": "in_quad"},
 	{"t": 1.0, "p": {"torso": 7, "spine": 4, "head": -3, "armB": -8, "elbowB": 70}, "e": "in_out_sine"},
 ], {"lag": {"head": 0.05, "armB": 0.05, "weaponF": 0.05}})

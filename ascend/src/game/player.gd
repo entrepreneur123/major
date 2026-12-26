@@ -555,6 +555,8 @@ func _tick_pose(dt: float) -> void:
 	# through a reversal (the speed passes through zero there) — never an upright frame in between.
 	var pushing := kind == &"" and stun_t <= 0.0 and not input_locked and Pad.stick.length() > 0.3
 	var moving := sp > 30.0 or pushing
+	var gait_was := _gait_was         # lives from one running frame to the next, never through anything else
+	_gait_was = 0.0
 	_note_events(dt, sp, moving, kind)
 	var legs_run := false             # the run cycle drives the legs this tick
 	var plant := true                 # ... otherwise the feet belong to the ground (see _plant_feet)
@@ -591,7 +593,12 @@ func _tick_pose(dt: float) -> void:
 		plant = bool(act.get("plant", kind == &"basic"))
 	elif moving:
 		legs_run = true
+		# the thumb is off the stick: for the two or three frames in which the speed runs out he keeps the stride he
+		# had. It used to shrink with the speed, so every stop began with one frame of him standing straight up.
 		var gait := _gait(sp)
+		if not pushing and Pad.stick.length() < 0.05:
+			gait = maxf(gait, gait_was)
+		_gait_was = gait
 		job.run_pose(self, _target, _legs_phase(dt))
 		if gait < 1.0:
 			# a light tilt of the stick: smaller, quicker steps, less lean, less bounce
@@ -644,7 +651,7 @@ func _tick_pose(dt: float) -> void:
 			# the ground's speed. Easing toward it made the pose LAG the cycle: the planted foot
 			# crept forward (20 px a step at full speed) and the stride shrank as the cadence rose.
 			# At full stride the cycle is shown as authored; the ease only covers getting there.
-			var g := _gait(sp)
+			var g := _gait_was if not acting() else _gait(sp)
 			k_in = lerpf(k_in, 1.0, g * g)
 		Rig.blend(pose, pose, _target, k_in)
 
@@ -1450,6 +1457,7 @@ var _hurt_len: float = 0.2
 var _hurt_fwd: bool = false
 var _stun_prev: float = 0.0
 var _was_moving: bool = false
+var _gait_was: float = 1.0      # how full the stride of the last running frame was (see _tick_pose)
 var _speed_peak: float = 0.0
 var _start_t: float = 9.0
 var _foot_rt: float = -9.0         # when a foot last scuffed the floor (Fx.foot)

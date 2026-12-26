@@ -28,7 +28,7 @@ class_name Touch
 
 const TABLE := {
 	# an iron link: it bites, holds a moment, and drags the picture along with the swing
-	&"chain": {"mark": [&"chain", &"hit"], "under": false, "size": 1.0, "plus": 0.0, "stop": 1.2, "kick": 1.3, "knock": 1.0, "squash": 1.0,
+	&"chain": {"mark": [&"chain", &"hit"], "under": false, "size": 0.86, "plus": 0.0, "stop": 1.2, "kick": 1.3, "knock": 1.0, "squash": 1.0,
 		"way": &"along", "zoom": true, "shake": &"", "sfx": &"hit_chain", "heavy": &"heavy_chain", "buzz": [16]},
 	# a razor: over before it is felt; the body only finds out when the two halves slip
 	&"ninja": {"mark": [&"ninja", &"hit"], "under": false, "size": 1.0, "plus": 0.0, "stop": 0.45, "kick": 0.5, "knock": 0.85, "squash": 0.6,
