@@ -201,15 +201,19 @@ def hiss(f, v):
     x, y = p.c
     s = -1 if v else 1
 
-    def bank(B, lw=5.5):
-        for a, b, r, k in B:
-            p.blot((x + a * s + lw * .3, y + b + lw * .4), r + lw, INK, .06, k)
-        for a, b, r, k in B:
-            p.blot((x + a * s, y + b), r, WHT, .06, k)
+    def curl(cx, cy, r, a0, a1, w, roll=.3, k=.86, white=True):
+        """one roll of steam: paper white, and only the way the brush went round it: thick on the shoulder, open below"""
+        if white:
+            p.blot((x + cx * s, y + cy), r, WHT, .08, k)
+        b0, b1 = (a0, a1) if s > 0 else (180 - a0, 180 - a1)
+        pts = []
+        for i in range(26):
+            u = i / 25.0
+            a = math.radians(b0 + (b1 - b0) * u)
+            rr = r * (1.06 - roll * u ** 1.5)                   # (it rolls in)
+            pts.append((x + cx * s + math.cos(a) * rr, y + cy + math.sin(a) * rr * k))
+        p.stroke(pts, w, INK, press=[(0, .08), (.3, 1), (.62, .6), (1, 0)], rough=.12, dry=.4)
 
-    def under(B):
-        for x0, x1, h, w in B:
-            p.stroke([(x + x0 * s, y + h), (x + (x0 + x1) / 2 * s, y + h + 6), (x + x1 * s, y + h - 3)], w, COL, .3, .6, dry=.2)
     if f == 0:
         # fat spits it out low, far to one side and a little to the other
         for x0, h0, x1, h1, w in ((26, 2, 146, -10, 20), (34, -14, 104, -34, 12), (-22, 3, -92, -2, 17), (-30, -10, -58, -24, 9)):
@@ -218,24 +222,28 @@ def hiss(f, v):
         _drip(p, x + 122 * s, y - 52, -.8 if s > 0 else math.pi + .8, 7, INK)
         _wisp(p, x + 4 * s, y - 14, 40, 10, 7 * s, INK, 1.0)
     elif f == 1:
-        bank(((-34, -8, 17, .8), (-66, -14, 26, .86), (-104, -20, 34, .9), (-136, -8, 17, .9)))
-        bank(((40, -6, 18, .8), (76, -16, 28, .86), (116, -28, 38, .9), (146, -6, 16, .9)))
-        under(((-46, -116, 2, 10), (62, 132, -2, 11)))
-        for x0, h, a in ((-6, -18, 66), (26, -30, 46)):
-            _wisp(p, x + x0 * s, y + h, a, 14, 9 * s, INK, 1.0)
+        # it rolls away along the floor: one great roll and a small one to the one side, one flat one to the other
+        curl(58, -14, 24, 196, 352, 9)
+        curl(112, -30, 41, 158, 512, 15, .62)
+        # (the other side runs flat and low: two licks over each other, not a second wheel)
+        p.stroke([(x - 40 * s, y - 2), (x - 74 * s, y - 27), (x - 118 * s, y - 25), (x - 158 * s, y - 4)], 15, INK, .3, 1, .12, dry=.5)
+        p.stroke([(x - 62 * s, y + 7), (x - 98 * s, y - 6), (x - 132 * s, y + 5)], 8, INK, .3, .8, .12, dry=.6)
+        p.stroke([(x + 96 * s, y + 10), (x + 134 * s, y + 7), (x + 172 * s, y + 9)], 8, COL, .3, .6, .12, dry=.6)
+        for x0, h, a, w in ((-4, -26, 70, 14), (24, -44, 40, 9)):
+            _wisp(p, x + x0 * s, y + h, a, w, 9 * s, INK, 1.0)
     elif f == 2:
-        bank(((-98, -30, 27, .9), (-128, -40, 32, .9), (-150, -18, 14, .9)), 5)
-        bank(((104, -44, 30, .9), (138, -46, 24, .9), (84, -22, 13, .9)), 5)
-        under(((-106, -146, -20, 8), (92, 130, -30, 8)))
-        _wisp(p, x + 4 * s, y - 50, 84, 12, -10 * s, INK, .4)
-        _wisp(p, x - 42 * s, y - 36, 58, 9, 8 * s, COL, 2.0)
+        curl(128, -54, 32, 176, 500, 11, .66)
+        p.stroke([(x - 78 * s, y - 28), (x - 112 * s, y - 50), (x - 156 * s, y - 38)], 10, INK, .3, 1, .12, dry=.6)
+        p.stroke([(x + 128 * s, y - 8), (x + 160 * s, y - 10), (x + 180 * s, y - 8)], 6, COL, .3, .6, .12, dry=.6)
+        _wisp(p, x + 6 * s, y - 60, 84, 12, -10 * s, INK, .4)
+        _wisp(p, x - 40 * s, y - 40, 52, 8, 8 * s, COL, 2.0)
     elif f == 3:
-        bank(((-126, -72, 17, .9), (-146, -66, 11, .9)), 4.5)
-        bank(((116, -88, 19, .9), (138, -80, 12, .9)), 4.5)
-        _wisp(p, x - 4 * s, y - 88, 50, 8, 7 * s, INK, 1.2)
+        curl(124, -92, 18, 196, 380, 7)
+        curl(-130, -82, 15, -10, -190, 6)
+        _wisp(p, x - 2 * s, y - 98, 46, 8, 7 * s, INK, 1.2)
     else:
-        for cx, cy, r, a0 in ((-134, -96, 9, 170), (126, -116, 11, 180)):
-            p.stroke(ring_pts((x + cx * s, y + cy), r, a0, a0 + 190), 5, INK, .3, .6)
+        curl(130, -118, 11, 200, 340, 5, white=False)
+        curl(-136, -100, 8, -20, -160, 4.5, white=False)
     return p
 
 
