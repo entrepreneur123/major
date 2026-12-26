@@ -1,7 +1,9 @@
 class_name Prisms
-## Prism augments (stage 10): thirteen rule-changing cards, one per run. Each entry of LIST:
+## Prism augments (stage 10): sixteen rule-changing cards, one per run. Each entry of LIST:
 ##   { "id": StringName, "name": String, "group": "공" | "방", "glyph": String (one Hangul syllable),
-##     "chip": String (when it triggers, e.g. "평타 40%"), "text": String (card copy, 2 short lines),
+##     "build": String (the build it feeds, same words as the stat cards; "" = any),
+##     "chip": String (when it triggers, e.g. "평타"),
+##     "text": String (card copy: line 1 is the single best line and stands alone, line 2 is optional),
 ##     "detail": String (the exact rule with its numbers) }
 ## apply(id, p) registers the prism's hooks on the player with owner id &"prism".
 ##
@@ -16,14 +18,30 @@ class_name Prisms
 ##   - Per-run state lives in the closures made by apply() and in p.vars; the Director clears both
 ##     (and the hooks) on every run start. The static vars below are constant geometry only.
 ##
+## One band: taken alone at stage 10, every offensive prism is worth roughly a fifth to two fifths more
+## damage in the fight it is built for (measured with paired bot runs: about one to two 희귀 stat cards),
+## every defensive one roughly a fifth more staying power — none is the answer to everything. The ones
+## that ADD damage (검기, 뇌정, 칼날 궤도, 파열, 섬광 질주) fall behind as the hero's own hits grow, unless
+## the build feeds them; the ones that MULTIPLY (쌍격, 필살, 균열, 처형, 과부하, 광란) keep their share.
+## A prism is the centre of a build because the STAT cards feed it:
+##   여파 (proc_dmg)   every proc here (검기, 뇌정, 칼날 궤도, 파열, the shockwaves) and 섬광 질주 hit harder;
+##                     each 여파 card also adds a blade to 칼날 궤도 (2 → 5) and a fork to 뇌정 (3 → 6)
+##   파동 (area)       wider 검기, shockwaves and 파열; from 범위 ×1.25 / ×1.55 검기 throws 2 / 3 waves
+##   신속 (aspd)       검기, 필살, 쌍격 and 충전 come round faster; 칼날 궤도 spins faster
+##   예리 (crit)       more 균열 and 파열; 필살 doubles a harder crit
+##   비전 / 순환        과부하, 뇌정 and 충전 turn skills into the main weapon
+##   질풍              more 섬광 질주
+## Shockwaves and 파열 are explosions (Hit.explosion): a pirate's 화약 ignites on them.
+##
 ## HUD contract (optional; nothing here needs a HUD):
 ##   p.buffs chips, id &"prism_<id>" (a chip whose dur is HOLD is a state display, not a timer):
 ##     prism_swordwave  stacks = swings counted toward the next 검기 (0 .. 2)
 ##     prism_finisher   stacks = hits counted (0 .. 3); 3 = the next basic is the finisher
-##     prism_undying    stacks 1 = ready, 0 = spent this stage
-##     prism_barrier    stacks 1 = shield up; stacks 0 with dur 5 = recharging (timer = time left)
-##     prism_laststand  stacks = current damage bonus in percent (0 .. 45)
-##     prism_retaliate  dur 2 = internal cooldown running
+##     prism_undying    stacks 1 = ready, 0 = spent until the next boss stage is cleared
+##     prism_barrier    stacks 1 = shield up; stacks 0 with dur 7 = recharging (timer = time left)
+##     prism_laststand  stacks = current damage bonus in percent (0 .. 50)
+##     prism_retaliate  dur 1.5 = internal cooldown running
+##     prism_frenzy     stacks = 광란 stacks (1 .. 5), dur = time left
 ##   p.vars[&"prism_pulse"][id] = G.rt of that prism's last trigger (pulse the chip when it changes)
 ##   p.vars[&"prism_count"][id] = how many times it triggered this run (tests / result screen)
 
@@ -32,33 +50,39 @@ const SFX_GAP := 0.08               # real seconds between two throttled proc so
 
 # 쌍격
 const TWIN_BAG := 5                 # shuffle bag: TWIN_WINS winning draws in every TWIN_BAG swings that hit
-const TWIN_WINS := 2
+const TWIN_WINS := 3
 const TWIN_DELAY := 0.12
 const TWIN_KNOCK := 4.0             # the repeat pins the target instead of pushing it out of reach
+const TWIN_REACH := 150.0           # a repeat whose target already died jumps to an enemy this close
 # 과부하
 const OVERLOAD_CD := -0.30
-const OVERLOAD_DMG := 0.20
+const OVERLOAD_DMG := 0.30
 # 검기
 const WAVE_EVERY := 3
-const WAVE_MULT := 1.0
+const WAVE_MULT := 1.3
+const WAVE_SIDE_MULT := 0.5         # the extra waves a wide 범위 adds
+const WAVE_FAN := 0.26              # radians between the waves of a fan
+const WAVE_AREA_2 := 1.25           # 범위 at which a second / third wave appears
+const WAVE_AREA_3 := 1.55
 const WAVE_RANGE := 520.0
 const WAVE_SPEED := 900.0
 const WAVE_RADIUS := 30.0           # × area
 # 뇌정
-const BOLT_MULT := 5.0
-const BOLT_STUN := 1.0              # Enemy.stun() gives bosses 30 % of it
+const BOLT_MULT := 2.6
+const BOLT_STUN := 0.5              # Enemy.stun() gives bosses 30 % of it
 const BOLT_PER_CAST := 3
 const BOLT_GAP := 0.07
 const FORK_COUNT := 3
+const FORK_MAX := 6                 # + one fork per 여파 card
 const FORK_RANGE := 180.0
-const FORK_MULT := 1.5
+const FORK_MULT := 0.6
 # 필살
 const FIN_HITS := 3
-const FIN_CRIT_ADD := 1.0
+const FIN_MULT := 2.5
 const FIN_STOP := 0.09
 # 균열
-const RIFT_CRIT := 0.10
-const RIFT_VULN := 0.20
+const RIFT_CRIT := 0.15
+const RIFT_VULN := 0.30
 const RIFT_TIME := 3.0
 # 섬광 질주
 const FLASH_MULT := 2.2
@@ -68,22 +92,34 @@ const FLASH_REFUND := 0.30
 const FLASH_STOP := 0.05
 # 처형
 const EXEC_AT := 0.20
-const EXEC_BIG_AT := 0.35
+const EXEC_BIG_AT := 0.40
 const EXEC_BIG_VULN := 0.50
 # 칼날 궤도
 const ORBIT_BLADES := 2
+const ORBIT_MAX := 5                # + one blade per 여파 card
 const ORBIT_R := 80.0               # × area
-const ORBIT_PERIOD := 1.0
+const ORBIT_PERIOD := 1.0           # ÷ sqrt(aspd), at most 1.5× faster
 const ORBIT_TOUCH := 26.0
-const ORBIT_MULT := 0.5
+const ORBIT_MULT := 0.4
 const ORBIT_ICD := 0.5
 # 배수진
-const STAND_PER_PCT := 0.6
-const STAND_MAX := 45.0
+const STAND_PER_PCT := 0.8
+const STAND_MAX := 50.0
 const STAND_BEAT_BELOW := 0.4
+# 파열
+const BURST_CRIT := 0.15
+const BURST_SHARE := 0.6
+const BURST_R := 70.0               # × area
+const BURST_PER_FRAME := 3
+# 광란
+const FRENZY_PER := 0.10
+const FRENZY_MAX := 5
+const FRENZY_TIME := 4.0
+# 충전
+const CHARGE_REFUND := 1.0
 # 결정 방벽
-const BARRIER_WAIT := 5.0
-const BARRIER_FRAC := 0.20
+const BARRIER_WAIT := 7.0
+const BARRIER_FRAC := 0.18
 const BARRIER_R := 150.0            # × area
 const BARRIER_MULT := 2.0
 const BARRIER_STUN := 0.5
@@ -97,53 +133,62 @@ const UNDYING_MULT := 3.0
 const UNDYING_KNOCK := 200.0
 const UNDYING_SLOW := 0.4
 # 응징
-const RETAL_TAKEN := -0.15
+const RETAL_TAKEN := -0.20
 const RETAL_R := 130.0              # × area
-const RETAL_MULT := 2.0
-const RETAL_STUN := 0.5
-const RETAL_ICD := 2.0
+const RETAL_MULT := 3.0
+const RETAL_STUN := 0.6
+const RETAL_ICD := 1.5
 const RETAL_KNOCK := 40.0
 
 const LIST: Array[Dictionary] = [
-	{"id": &"twin", "name": "쌍격", "group": "공", "glyph": "쌍", "chip": "평타 40%",
-		"text": "평타가 40% 확률로\n두 번 들어간다.",
-		"detail": "맞힌 평타 5번 중 2번, 맞은 적 모두가 0.12초 뒤 같은 피해를 한 번 더 받는다. 치명타 여부도 같다."},
-	{"id": &"overload", "name": "과부하", "group": "공", "glyph": "과", "chip": "상시",
-		"text": "스킬 쿨타임 -30%.\n스킬 피해 +20%.",
-		"detail": "스킬과 유산 스킬의 쿨타임 -30%, 피해 +20%. 이 효과로는 쿨타임이 기본의 40%(최소 1.5초) 밑으로 줄지 않는다."},
-	{"id": &"swordwave", "name": "검기", "group": "공", "glyph": "검", "chip": "평타 3번째",
-		"text": "평타 3번째마다\n관통 검기를 날린다.",
-		"detail": "평타를 3번 휘두를 때마다(빗나가도) 공격력 100%의 검기가 520 거리까지 모든 적을 꿰뚫는다."},
-	{"id": &"thunder", "name": "뇌정", "group": "공", "glyph": "뇌", "chip": "스킬 적중",
-		"text": "스킬에 맞은 적에게\n벼락이 떨어진다.",
-		"detail": "벼락은 공격력 500%에 1초 기절(보스 0.3초). 180 거리 안의 적 3명에게 150%로 튄다. 스킬 한 번에 벼락 3번, 적마다 1번."},
-	{"id": &"finisher", "name": "필살", "group": "공", "glyph": "필", "chip": "평타 4번째",
-		"text": "평타 4번째는 반드시 치명타.\n치명타 피해 +100%.",
-		"detail": "평타를 3번 맞히면 다음 평타가 맞을 때까지 장전된다. 그 평타에 맞은 적은 모두 치명타, 치명타 피해 +100%(최대 4배)."},
-	{"id": &"rift", "name": "균열", "group": "공", "glyph": "균", "chip": "치명타",
-		"text": "치명타 확률 +10%.\n치명타 맞은 적은 3초간 받는 피해 +20%.",
-		"detail": "치명타 확률 +10%. 어떤 공격이든 치명타에 맞은 적은 3초간 받는 피해 +20%. 다시 맞으면 3초로 갱신."},
-	{"id": &"flash", "name": "섬광 질주", "group": "공", "glyph": "섬", "chip": "대시",
-		"text": "대시로 베고 지나간다.\n맞히면 대시 쿨타임 30% 환급.",
-		"detail": "대시가 끝나고 0.15초 뒤, 지나온 길의 적을 공격력 220%로 벤다. 하나라도 맞으면 대시 쿨타임의 30%를 돌려받는다."},
-	{"id": &"execute", "name": "처형", "group": "공", "glyph": "처", "chip": "체력 20% 이하",
-		"text": "체력 20% 이하의 적은 즉사.\n보스는 35% 이하에서 받는 피해 +50%.",
-		"detail": "피해를 입고 체력이 20% 이하로 남은 적은 즉사한다. 보스와 정예는 즉사하지 않고, 체력 35% 이하에서 받는 피해 +50%."},
-	{"id": &"orbit", "name": "칼날 궤도", "group": "공", "glyph": "칼", "chip": "상시",
-		"text": "칼날 2개가 주위를\n돌며 벤다.",
-		"detail": "칼날 2개가 80 거리에서 1초에 한 바퀴 돈다. 닿은 적은 공격력 50% 피해, 적마다 0.5초에 한 번."},
-	{"id": &"laststand", "name": "배수진", "group": "공", "glyph": "배", "chip": "체력 감소",
-		"text": "체력을 잃을수록 강해진다.\n최대 +45%.",
-		"detail": "잃은 체력 1%마다 주는 모든 피해 +0.6%. 체력 25% 이하에서 최대 +45%."},
-	{"id": &"barrier", "name": "결정 방벽", "group": "방", "glyph": "결", "chip": "5초 무피격",
-		"text": "5초간 안 맞으면 보호막.\n깨질 때 터진다.",
-		"detail": "스테이지 시작과 5초 무피격 때 최대 체력 20% 보호막. 깨지면 150 범위에 공격력 200% 피해와 0.5초 기절(보스 제외)."},
-	{"id": &"undying", "name": "불사", "group": "방", "glyph": "불", "chip": "치명상",
-		"text": "스테이지마다 한 번,\n죽음을 버틴다.",
-		"detail": "죽을 피해를 막고 체력 30%로 버틴다. 2초 무적, 160 범위에 공격력 300% 충격파가 적을 밀어낸다."},
-	{"id": &"retaliate", "name": "응징", "group": "방", "glyph": "응", "chip": "피격",
-		"text": "받는 피해 -15%.\n맞으면 되갚는다.",
-		"detail": "받는 피해 -15%. 맞으면 130 범위에 공격력 200% 피해와 0.5초 기절(보스 제외). 2초에 한 번."},
+	{"id": &"twin", "name": "쌍격", "group": "공", "glyph": "쌍", "build": "평타", "chip": "평타",
+		"text": "평타 5번 중 3번은 두 번 친다",
+		"detail": "맞힌 평타 5번 중 3번, 맞은 적 모두가 0.12초 뒤 같은 피해를 한 번 더 받는다. 치명타 여부도 같다. 그 적이 이미 쓰러졌으면 가까운 적이 대신 맞는다."},
+	{"id": &"overload", "name": "과부하", "group": "공", "glyph": "과", "build": "스킬", "chip": "상시",
+		"text": "스킬 쿨타임 -30%\n스킬 피해 +30%",
+		"detail": "스킬과 유산 스킬의 쿨타임 -30%, 피해 +30%. 이 효과로는 쿨타임이 기본의 40%(최소 1.5초) 밑으로 줄지 않는다."},
+	{"id": &"swordwave", "name": "검기", "group": "공", "glyph": "검", "build": "평타", "chip": "평타 3번째",
+		"text": "평타 3번째마다 관통 검기\n범위가 넓으면 검기가 늘어난다",
+		"detail": "평타를 3번 휘두를 때마다(빗나가도) 공격력 130%의 검기가 520 거리까지 모든 적을 꿰뚫는다. 범위 1.25배부터 2갈래, 1.55배부터 3갈래(곁가지는 50%)."},
+	{"id": &"thunder", "name": "뇌정", "group": "공", "glyph": "뇌", "build": "스킬", "chip": "스킬 적중",
+		"text": "스킬에 맞은 적에게 벼락\n주변 적 3명에게 튄다",
+		"detail": "벼락은 공격력 260%에 0.5초 기절(보스 0.15초). 180 거리 안의 적 3명에게 60%로 튄다. 스킬 한 번에 벼락 3번, 적마다 1번. 여파 카드 1장마다 튀는 수 +1(최대 6)."},
+	{"id": &"finisher", "name": "필살", "group": "공", "glyph": "필", "build": "치명", "chip": "평타 4번째",
+		"text": "평타 4번째는 2.5배 치명타",
+		"detail": "평타를 3번 맞히면 다음 평타가 맞을 때까지 장전된다. 그 평타에 맞은 적은 모두 치명타로 2.5배 피해를 받는다."},
+	{"id": &"rift", "name": "균열", "group": "공", "glyph": "균", "build": "치명", "chip": "치명타",
+		"text": "치명타 맞은 적은 받는 피해 +30%\n치명타 확률 +15%",
+		"detail": "치명타 확률 +15%. 어떤 공격이든 치명타에 맞은 적은 3초간 받는 피해 +30%. 다시 맞으면 3초로 갱신."},
+	{"id": &"flash", "name": "섬광 질주", "group": "공", "glyph": "섬", "build": "기동", "chip": "대시",
+		"text": "대시로 베고 지나간다\n맞히면 대시 쿨타임 30% 환급",
+		"detail": "대시가 끝나고 0.15초 뒤, 지나온 길의 적을 공격력 220%로 벤다. 하나라도 맞으면 대시 쿨타임의 30%를 돌려받는다. 여파 카드가 이 피해도 올린다."},
+	{"id": &"execute", "name": "처형", "group": "공", "glyph": "처", "build": "", "chip": "체력 20% 이하",
+		"text": "체력 20% 이하의 적은 즉사\n보스는 40% 이하에서 받는 피해 +50%",
+		"detail": "피해를 입고 체력이 20% 이하로 남은 적은 즉사한다. 보스와 정예는 즉사하지 않고, 체력 40% 이하에서 받는 피해 +50%."},
+	{"id": &"orbit", "name": "칼날 궤도", "group": "공", "glyph": "칼", "build": "특성", "chip": "상시",
+		"text": "칼날 2개가 주위를 돌며 벤다\n여파 카드마다 칼날 +1",
+		"detail": "칼날이 80 거리에서 1초에 한 바퀴 돈다. 닿은 적은 공격력 40% 피해, 적마다 0.5초에 한 번. 여파 카드 1장마다 칼날 +1(최대 5), 공격 속도가 빠르면 더 빨리 돈다."},
+	{"id": &"laststand", "name": "배수진", "group": "공", "glyph": "배", "build": "", "chip": "체력 감소",
+		"text": "잃은 체력만큼 강해진다\n최대 +50%",
+		"detail": "잃은 체력 1%마다 주는 모든 피해 +0.8%. 체력 37% 이하에서 최대 +50%."},
+	{"id": &"burst", "name": "파열", "group": "공", "glyph": "파", "build": "치명", "chip": "치명타",
+		"text": "치명타가 주변으로 터진다\n치명타 확률 +15%",
+		"detail": "치명타 확률 +15%. 평타·스킬·대시의 치명타가 맞은 적 주변 70 범위에 그 피해의 60%를 퍼뜨린다. 한 번에 3곳까지. 폭발로 취급한다."},
+	{"id": &"frenzy", "name": "광란", "group": "공", "glyph": "광", "build": "평타", "chip": "처치",
+		"text": "처치할 때마다 공격 속도 +10%\n5번까지 쌓이고 4초 유지",
+		"detail": "적을 처치할 때마다 공격 속도 +10%(최대 5번, +50%). 4초 안에 다시 처치하면 이어진다. 보스는 체력 8%마다 처치 1번으로 친다."},
+	{"id": &"charge", "name": "충전", "group": "공", "glyph": "충", "build": "스킬", "chip": "평타 적중",
+		"text": "평타가 맞으면 스킬 쿨타임 -1초",
+		"detail": "평타 한 번이 맞을 때마다 스킬과 유산 스킬의 쿨타임이 1초 줄어든다. 쿨타임이 기본의 40%(최소 1.5초) 밑으로는 줄지 않는다."},
+	{"id": &"barrier", "name": "결정 방벽", "group": "방", "glyph": "결", "build": "생존", "chip": "7초 무피격",
+		"text": "7초간 안 맞으면 보호막\n깨질 때 터진다",
+		"detail": "스테이지 시작과 7초 무피격 때 최대 체력 18% 보호막. 깨지면 150 범위에 공격력 200% 피해와 0.5초 기절(보스 제외)."},
+	{"id": &"undying", "name": "불사", "group": "방", "glyph": "불", "build": "생존", "chip": "치명상",
+		"text": "죽음을 한 번 버틴다\n보스를 넘으면 다시 준비된다",
+		"detail": "죽을 피해를 막고 체력 30%로 버틴다. 2초 무적, 160 범위에 공격력 300% 충격파가 적을 밀어낸다. 보스 스테이지를 넘길 때마다 다시 준비된다."},
+	{"id": &"retaliate", "name": "응징", "group": "방", "glyph": "응", "build": "생존", "chip": "피격",
+		"text": "받는 피해 -20%\n맞으면 충격파로 되갚는다",
+		"detail": "받는 피해 -20%. 맞으면 130 범위에 공격력 300% 피해와 0.6초 기절(보스 제외). 1.5초에 한 번."},
 ]
 
 ## 결정 방벽: the six corners of the crystal shell, around the chest.
@@ -185,6 +230,12 @@ static func apply(id: StringName, p: Player) -> void:
 			_orbit(p)
 		&"laststand":
 			_laststand(p)
+		&"burst":
+			_burst(p)
+		&"frenzy":
+			_frenzy(p)
+		&"charge":
+			_charge(p)
 		&"barrier":
 			_barrier(p)
 		&"undying":
@@ -234,8 +285,7 @@ static func _nova(p: Player, radius: float, mult: float, stun: float, knock: flo
 		var near := w.enemies_in_circle(c, r)
 		if near.is_empty():
 			return
-		var h := Hit.make(&"proc", mult, &"proc").with_knock(knock).with_tag(tag)
-		h.melee = false
+		var h := Hit.make(&"proc", mult, &"proc").with_knock(knock).with_tag(tag).as_explosion()
 		h.origin = c
 		if stun <= 0.0:
 			w.strike_list(near, h)
@@ -264,7 +314,7 @@ static func _alive(enemy_id: int) -> Enemy:
 	return e
 
 
-# --- 쌍격: 2 of every 5 basic swings that hit land a second time ------------------------------------------
+# --- 쌍격: 3 of every 5 basic swings that hit land a second time ------------------------------------------
 
 class TwinState:
 	var left: int = 0            # draws left in the shuffle bag
@@ -328,10 +378,14 @@ static func _twin_echo(p: Player, list: Array) -> void:
 			if k != i and not _twin_same(src, other):
 				continue
 			used[k] = 1
-			if not is_instance_valid(other.target):
-				continue                       # freed since the first hit
-			var e := other.target as Enemy
-			if e == null or e.dead or not e.targetable:
+			var e: Enemy = null
+			var at := p.position
+			if is_instance_valid(other.target):
+				e = other.target as Enemy
+				at = (other.target as Node2D).position
+			if e == null or e.dead or not e.targetable or e in targets:
+				e = _twin_next(p, at, targets)     # its target is gone: the repeat is not wasted
+			if e == null:
 				continue
 			targets.append(e)
 			var d := other.dir if other.dir != Vector2.ZERO else (e.position - other.origin).normalized()
@@ -353,7 +407,21 @@ static func _twin_echo(p: Player, list: Array) -> void:
 		_pulse(p, &"twin")
 
 
-# --- 과부하: skills come back 30 % sooner and hit 20 % harder ------------------------------------------------
+## The nearest live enemy within TWIN_REACH of `at` that this repeat does not already hit.
+static func _twin_next(p: Player, at: Vector2, taken: Array[Enemy]) -> Enemy:
+	var best: Enemy = null
+	var bd := TWIN_REACH * TWIN_REACH
+	for o: Enemy in p.world.enemies:
+		if o.dead or not o.targetable or o in taken:
+			continue
+		var dd := o.position.distance_squared_to(at)
+		if dd < bd:
+			bd = dd
+			best = o
+	return best
+
+
+# --- 과부하: skills come back 30 % sooner and hit 30 % harder ------------------------------------------------
 
 class ReadyState:
 	var skill_ready: bool = true
@@ -369,17 +437,21 @@ static func _overload(p: Player) -> void:
 		_fx_overload_cast(p)
 		_pulse(p, &"overload")
 	var on_update := func(_dt: float) -> void:
-		# the moment a skill comes back
-		var a := p.cd_skill.ready()
-		var b := p.cd_sub.ready()
-		var has_skill := p.job != null and p.job.skill_label != ""
-		if (a and not st.skill_ready and has_skill) or (b and not st.sub_ready and not p.sub_skill.is_empty()):
-			_sfx(p, &"ui_ready", 0.5, 1.2)
-			_fx_overload_ready(p)
-		st.skill_ready = a
-		st.sub_ready = b
+		_watch_ready(p, st)
 	p.on(&"skill", on_skill, &"prism")
 	p.on(&"update", on_update, &"prism")
+
+
+## The moment a skill comes back: a tick and a ring (과부하, 충전).
+static func _watch_ready(p: Player, st: ReadyState) -> void:
+	var a := p.cd_skill.ready()
+	var b := p.cd_sub.ready()
+	var has_skill := p.job != null and p.job.skill_label != ""
+	if (a and not st.skill_ready and has_skill) or (b and not st.sub_ready and not p.sub_skill.is_empty()):
+		_sfx(p, &"ui_ready", 0.5, 1.2)
+		_fx_overload_ready(p)
+	st.skill_ready = a
+	st.sub_ready = b
 
 
 ## "The floor applies": the cut never takes a cooldown under max(40 % of its base, 1.5 s) — and never
@@ -419,14 +491,32 @@ static func _swordwave(p: Player) -> void:
 			var v := p.aim_target.position - p.position
 			if v.length() > 4.0:
 				dir = v.normalized()
-		p.world.defer(0.0, func() -> void: _wave_fire(p, dir))
+		p.world.defer(0.0, func() -> void: _wave_fan(p, dir))
 	p.on(&"basic_swing", on_swing, &"prism")
 
 
-static func _wave_fire(p: Player, dir: Vector2) -> void:
+## One wave, or a fan of two / three once 범위 is wide enough (the extra ones are weaker).
+static func _wave_fan(p: Player, dir: Vector2) -> void:
 	if p.dead:
 		return
-	var h := Hit.make(&"proc", WAVE_MULT, &"proc").with_knock(12.0).with_tag(&"prism_swordwave")
+	var area := p.area()
+	var n := 1 + (1 if area >= WAVE_AREA_2 else 0) + (1 if area >= WAVE_AREA_3 else 0)
+	match n:
+		1:
+			_wave_fire(p, dir, WAVE_MULT)
+		2:
+			_wave_fire(p, dir.rotated(-WAVE_FAN * 0.5), WAVE_MULT)
+			_wave_fire(p, dir.rotated(WAVE_FAN * 0.5), WAVE_SIDE_MULT)
+		_:
+			_wave_fire(p, dir, WAVE_MULT)
+			_wave_fire(p, dir.rotated(-WAVE_FAN), WAVE_SIDE_MULT)
+			_wave_fire(p, dir.rotated(WAVE_FAN), WAVE_SIDE_MULT)
+	Sfx.play(&"slash", 0.7, 1.2)
+	_pulse(p, &"swordwave")
+
+
+static func _wave_fire(p: Player, dir: Vector2, mult: float) -> void:
+	var h := Hit.make(&"proc", mult, &"proc").with_knock(12.0).with_tag(&"prism_swordwave")
 	h.melee = false
 	var on_cut := func(target: Actor, _at: Vector2) -> void:
 		_sfx(p, &"hit_blade", 0.6, 1.25)
@@ -435,9 +525,7 @@ static func _wave_fire(p: Player, dir: Vector2) -> void:
 		"team": 0, "pos": p.position + dir * 24.0, "vel": dir * WAVE_SPEED, "radius": WAVE_RADIUS * p.area(), "hit": h,
 		"range": WAVE_RANGE, "pierce": -1, "height": 44.0, "on_hit": on_cut,
 	})
-	Sfx.play(&"slash", 0.7, 1.2)
 	_fx_wave_launch(p, pr, dir)
-	_pulse(p, &"swordwave")
 
 
 # --- 뇌정: skill hits call lightning down --------------------------------------------------------------------
@@ -451,7 +539,8 @@ class BoltState:
 static func _thunder(p: Player) -> void:
 	var st := BoltState.new()
 	var on_hit := func(h: Hit, e: Enemy) -> void:
-		if h.echo or (h.src != &"skill" and h.src != &"sub") or e.dead:
+		# a target the skill itself killed still calls its bolt: it lands where the body fell and forks
+		if h.echo or (h.src != &"skill" and h.src != &"sub"):
 			return
 		var cast := h.cast_id if h.cast_id != 0 else p.cast_id
 		if cast != st.cast:
@@ -469,8 +558,9 @@ static func _thunder(p: Player) -> void:
 	p.on(&"hit", on_hit, &"prism")
 
 
-## One bolt: ATK×5 and a 1 s stun on the struck enemy, then it forks to the 3 nearest enemies within
-## 180 px for ATK×1.5 each. If the target died meanwhile the bolt still lands where it stood and forks.
+## One bolt: ATK×3 and a 0.5 s stun on the struck enemy, then it forks to the 3 nearest enemies within
+## 180 px for ATK×1 each (one more fork per 여파 card, at most 6). If the target died meanwhile the bolt
+## still lands where it stood and forks.
 static func _bolt(p: Player, enemy_id: int, at: Vector2, first: bool) -> void:
 	if p.dead:
 		return
@@ -489,7 +579,7 @@ static func _bolt(p: Player, enemy_id: int, at: Vector2, first: bool) -> void:
 		h.origin = at
 		w.hit_one(main, h)
 	var near := w.enemies_in_circle(at, FORK_RANGE)
-	for k in FORK_COUNT:
+	for k in mini(FORK_MAX, FORK_COUNT + Growth.card_count(p, &"proc_dmg")):
 		var best: Enemy = null
 		var bd := INF
 		for o in near:
@@ -526,10 +616,9 @@ static func _finisher(p: Player) -> void:
 		if h.src != &"basic" or h.swing_id <= 0:
 			return
 		if h.echo:
-			# a repeat of a finisher hit (쌍격, 잔영) is a finisher hit; one cloned from it already has the bonus
+			# a repeat of a finisher hit (쌍격, 잔영) crits too; the doubling is in what it repeats, never added twice
 			if h.swing_id == st.fin_swing:
 				h.force_crit = true
-				h.crit_dmg_add = maxf(h.crit_dmg_add, FIN_CRIT_ADD)
 			return
 		if st.armed and h.swing_id != st.arm_swing:
 			# the armed swing connects: every hit of this swing id is the finisher
@@ -543,7 +632,8 @@ static func _finisher(p: Player) -> void:
 			_pulse(p, &"finisher")
 		if h.swing_id == st.fin_swing:
 			h.force_crit = true
-			h.crit_dmg_add += FIN_CRIT_ADD
+			h.mult *= FIN_MULT
+			h.flat *= FIN_MULT
 	var on_connect := func(h: Hit, _e: Enemy) -> void:
 		# counts swings that hit; the finisher itself is not counted
 		if st.armed or h.swing_id == st.fin_swing:
@@ -625,7 +715,8 @@ static func _flash(p: Player) -> void:
 		var land := func() -> void:                   # ... and lands 0.15 s after the dash ended
 			if p.dead:
 				return
-			var h := Hit.make(&"dash", FLASH_MULT, &"blade").with_dir(dir).with_tag(&"prism_flash")
+			# a prism's damage: 여파 raises it although it is a direct (dash) hit
+			var h := Hit.make(&"dash", FLASH_MULT * p.stats.get_stat(&"proc_dmg"), &"blade").with_dir(dir).with_tag(&"prism_flash")
 			var n := p.world.strike_capsule(from, to, FLASH_RADIUS * p.area(), h)
 			Sfx.play(&"slash", 0.8, 1.2)
 			_fx_flash_cut(from, to, n > 0)
@@ -667,16 +758,23 @@ static func _execute(p: Player) -> void:
 	p.on(&"hit", on_hit, &"prism")
 
 
-# --- 칼날 궤도: two blades circle the hero ------------------------------------------------------------------
+# --- 칼날 궤도: blades circle the hero ------------------------------------------------------------------------
+
+class OrbitSpin:
+	var ang: float = 0.0             # the shared angle of the ring of blades
+	var mods_n: int = -1
+	var want: int = 2
+
 
 ## One orbiting blade. Its node sits on the blade's GROUND point, so the y-sort puts it behind or in
 ## front of the hero and the enemies correctly. Ticked by the world as an extra (after the enemies).
 class OrbitBlade extends Node2D:
 	var dead: bool = false
 	var p: Player
+	var spin: OrbitSpin
 	var phase: float = 0.0
 	var index: int = 0
-	var cds: Dictionary              # enemy instance id -> world time of its next allowed hit (shared by both)
+	var cds: Dictionary              # enemy instance id -> world time of its next allowed hit (shared by all)
 	var ang: float = 0.0
 	var orbit_r: float = 80.0
 
@@ -685,7 +783,7 @@ class OrbitBlade extends Node2D:
 			dead = true
 			return
 		orbit_r = Prisms.ORBIT_R * p.area()
-		ang = G.t * TAU / Prisms.ORBIT_PERIOD + phase
+		ang = spin.ang + phase
 		position = p.position + Vector2(cos(ang), sin(ang)) * orbit_r
 		visible = not (p.dead or p.cloaked)
 		if not p.dead:
@@ -699,20 +797,35 @@ class OrbitBlade extends Node2D:
 		Prisms._glow_blade(ci, self)
 
 
+## Two blades, one more for every 여파 card (at most ORBIT_MAX); they spin faster with 공격 속도.
 static func _orbit(p: Player) -> void:
 	var blades: Array = []
-	blades.resize(ORBIT_BLADES)
 	var cds: Dictionary = {}
-	var on_update := func(_dt: float) -> void:
+	var spin := OrbitSpin.new()
+	var on_update := func(dt: float) -> void:
+		var fast := clampf(sqrt(p.stats.get_stat(&"aspd")), 1.0, 1.5)
+		spin.ang = fmod(spin.ang + dt * TAU / ORBIT_PERIOD * fast, TAU)
+		if spin.mods_n != p.stats.mods.size():
+			spin.mods_n = p.stats.mods.size()
+			spin.want = clampi(ORBIT_BLADES + Growth.card_count(p, &"proc_dmg"), ORBIT_BLADES, ORBIT_MAX)
+		var want := spin.want
+		while blades.size() > want:
+			var gone: Variant = blades.pop_back()
+			if is_instance_valid(gone):
+				(gone as OrbitBlade).dead = true
+		while blades.size() < want:
+			blades.append(null)
 		# the world frees extras on clear_all(): bring the blades back whenever they are gone
-		for i in ORBIT_BLADES:
+		for i in want:
 			var cur: Variant = blades[i]
 			if is_instance_valid(cur) and not (cur as OrbitBlade).dead:
+				(cur as OrbitBlade).phase = TAU * float(i) / float(want)
 				continue
 			var b := OrbitBlade.new()
 			b.p = p
+			b.spin = spin
 			b.cds = cds
-			b.phase = TAU * float(i) / float(ORBIT_BLADES)
+			b.phase = TAU * float(i) / float(want)
 			b.index = i
 			b.z_index = 0
 			p.world.add_extra(b)
@@ -764,7 +877,7 @@ static func _laststand(p: Player) -> void:
 	var g := glyph_of(&"laststand")
 	var on_update := func(dt: float) -> void:
 		var frac := clampf(p.hp / maxf(p.max_hp, 1.0), 0.0, 1.0)
-		# +0.6 % per 1 % missing HP: +45 % at 25 % HP or less
+		# +0.8 % per 1 % missing HP: +50 % at 37.5 % HP or less
 		var pct := int(round(minf(STAND_MAX, (1.0 - frac) * 100.0 * STAND_PER_PCT)))
 		if pct != st.pct:
 			st.pct = pct
@@ -787,7 +900,105 @@ static func _laststand(p: Player) -> void:
 	on_update.call(0.0)
 
 
-# --- 결정 방벽: a shield that returns after 5 quiet seconds and bursts when it breaks ---------------------------
+# --- 파열: a crit bursts over everything around its target --------------------------------------------------
+
+class FrameCount:
+	var frame: int = -1
+	var n: int = 0
+
+
+static func _burst(p: Player) -> void:
+	# its own crit chance, so the prism is worth taking before any 예리 card
+	p.stats.add(&"prism_burst", &"crit", BURST_CRIT, "card")
+	var st := FrameCount.new()
+	var on_crit := func(h: Hit, e: Enemy) -> void:
+		# direct crits only: a burst never bursts again, and repeats (쌍격, 잔영) do not add more
+		if h.echo or not h.is_direct():
+			return
+		if st.frame != G.frame:
+			st.frame = G.frame
+			st.n = 0
+		if st.n >= BURST_PER_FRAME:
+			return
+		st.n += 1
+		var at := e.position
+		var key := e.get_instance_id()
+		# the share is of what was dealt; the burst goes through the damage multiplier again, so take it out
+		var amount := h.amount * BURST_SHARE / maxf(p.stats.get_stat(&"dmg_mul"), 0.01)
+		p.world.defer(0.0, func() -> void: _burst_fire(p, key, at, amount))
+	p.on(&"crit", on_crit, &"prism")
+
+
+static func _burst_fire(p: Player, enemy_id: int, at: Vector2, amount: float) -> void:
+	if p.dead:
+		return
+	var r := BURST_R * p.area()
+	var main := instance_from_id(enemy_id) as Enemy
+	var list: Array[Enemy] = []
+	for o in p.world.enemies_in_circle(at, r):
+		if o != main:
+			list.append(o)
+	_fx_burst(at, r, not list.is_empty())
+	if list.is_empty():
+		return
+	var h := Hit.make(&"proc", 0.0, &"proc").with_knock(18.0).with_tag(&"prism_burst").as_explosion()
+	h.flat = amount
+	h.origin = at
+	h.can_crit = false
+	p.world.strike_list(list, h)
+	_sfx(p, &"mark_pop", 0.5, 1.3)
+	_pulse(p, &"burst")
+
+
+# --- 광란: every takedown speeds the hero up -----------------------------------------------------------------
+
+class StackState:
+	var n: int = 0
+	var until: float = -1.0
+
+
+static func _frenzy(p: Player) -> void:
+	Growth.attach(p)                 # &"takedown" comes from there: kills, and bosses by HP steps
+	var st := StackState.new()
+	var g := glyph_of(&"frenzy")
+	var on_take := func(_e: Enemy) -> void:
+		var had := st.n if G.t < st.until else 0
+		st.n = mini(FRENZY_MAX, had + 1)
+		st.until = G.t + FRENZY_TIME
+		p.stats.add(&"prism_frenzy", &"aspd", FRENZY_PER * st.n, "buff", st.until)      # same id: replaces the old value
+		p.set_buff(&"prism_frenzy", g, FRENZY_TIME, st.n)
+		if st.n > had:
+			_sfx(p, &"level_tick", 0.5, 1.0 + 0.12 * st.n)
+			_fx_frenzy_up(p, st.n)
+			_pulse(p, &"frenzy")
+	var on_draw := func(ci: CanvasItem, _j: Rig.Joints) -> void:
+		if G.t < st.until and not p.dead:
+			_draw_frenzy(ci, st.n, (st.until - G.t) / FRENZY_TIME)
+	p.on(&"takedown", on_take, &"prism")
+	p.on(&"draw_back", on_draw, &"prism")
+
+
+# --- 충전: basic hits wind the skills back up ----------------------------------------------------------------
+
+static func _charge(p: Player) -> void:
+	var st := ReadyState.new()
+	var on_connect := func(_h: Hit, _e: Enemy) -> void:
+		# once per swing that hits
+		var has_sub := not p.sub_skill.is_empty()
+		if p.cd_skill.ready() and (not has_sub or p.cd_sub.ready()):
+			return
+		p.cd_skill.refund(CHARGE_REFUND)
+		if has_sub:
+			p.cd_sub.refund(CHARGE_REFUND)
+		_fx_charge_tick(p)
+		_pulse(p, &"charge")
+	var on_update := func(_dt: float) -> void:
+		_watch_ready(p, st)
+	p.on(&"basic_connect", on_connect, &"prism")
+	p.on(&"update", on_update, &"prism")
+
+
+# --- 결정 방벽: a shield that returns after 7 quiet seconds and bursts when it breaks ---------------------------
 
 class BarrierState:
 	var last_hurt: float = -99.0
@@ -839,7 +1050,7 @@ static func _barrier(p: Player) -> void:
 	p.on(&"draw_world", on_draw, &"prism")
 
 
-# --- 불사: once per stage, death is refused -------------------------------------------------------------------
+# --- 불사: death is refused once; beating a boss readies it again -------------------------------------------------------------------
 
 class OnceState:
 	var armed: bool = true
@@ -849,7 +1060,10 @@ static func _undying(p: Player) -> void:
 	var st := OnceState.new()
 	var g := glyph_of(&"undying")
 	p.set_buff(&"prism_undying", g, HOLD, 1)
-	var on_stage := func(_stage: int) -> void:
+	var on_stage := func(stage: int) -> void:
+		# ready again on the stage after every boss
+		if stage <= 1 or not Cfg.is_boss_stage(stage - 1):
+			return
 		st.armed = true
 		p.set_buff(&"prism_undying", g, HOLD, 1)
 	var on_fatal := func(_h: Hit) -> bool:
@@ -1011,8 +1225,6 @@ static func _fx_twin(e: Enemy, dir: Vector2, index: int) -> void:
 		return
 	var d := dir.rotated(0.6) if dir != Vector2.ZERO else Vector2.RIGHT
 	_fx_crescent(e.chest() - d * 50.0, d.angle(), 60.0, 2.2, 17.0, 0.18, -1.0)
-	if index == 0:
-		G.fx.text(e.chest() + Vector2(0, -58), "x2", Pal.DARK, 22, 0.5)
 
 
 # --- 과부하 ---
@@ -1225,7 +1437,6 @@ static func _fx_execute(e: Enemy) -> void:
 	_fx_cut(at, d, 92.0, 7.0, 0.2)
 	G.fx.star(at, 44.0, 7, Pal.CRIT, 0.14)
 	G.fx.ink_burst(at, 9, Pal.CRIT, 320.0, 6.0, 0.4)
-	G.fx.text(at + Vector2(0, -84), "처형", Pal.DARK, 24, 0.7)
 
 
 # --- 칼날 궤도 ---
@@ -1264,7 +1475,7 @@ static func _fx_laststand_beat(frac: float) -> void:
 	G.fx.vignette(0.2 + 0.18 * (1.0 - frac / STAND_BEAT_BELOW), 1.3)
 
 
-## Aura behind the hero, growing with the bonus (figure space; pct = 0..45).
+## Aura behind the hero, growing with the bonus (figure space; pct = 0..50).
 static func _draw_laststand(ci: CanvasItem, pct: int) -> void:
 	if pct < 3:
 		return
@@ -1281,6 +1492,42 @@ static func _draw_laststand(ci: CanvasItem, pct: int) -> void:
 		var w := (2.5 + 3.5 * k) * (1.0 - ph)
 		if w > 0.5:
 			Ink.taper(ci, Vector2(x, y), Vector2(x, y - tall), w, 0.6, Pal.HURT)
+
+
+# --- 파열 ---
+
+## A crit bursts at ground point `at` over radius `r` (any = it reached someone).
+static func _fx_burst(at: Vector2, r: float, any: bool) -> void:
+	if not _fx_budget(3):
+		return
+	_fx_ring(at, r * 0.3, r, 0.2, 5.0, 1.0)
+	if any:
+		G.fx.star(at + Vector2(0, -30), r * 0.55, 6, Pal.CRIT, 0.12)
+
+
+# --- 광란 ---
+
+## A takedown adds a 광란 stack (n = 1 .. 5).
+static func _fx_frenzy_up(p: Player, n: int) -> void:
+	_fx_ring(p.position, 14.0, 36.0 + 9.0 * n, 0.2, 3.0, 0.5, true)
+
+
+## Speed streaks behind the hero, one per stack, shortening as the stacks run out (figure space).
+static func _draw_frenzy(ci: CanvasItem, n: int, left: float) -> void:
+	for i in n:
+		var y := -16.0 - 13.0 * i
+		var x0 := -18.0 - 3.0 * (i % 2)
+		var far := (22.0 + 7.0 * n) * clampf(left * 1.4, 0.25, 1.0) + 4.0 * sin(G.t * 21.0 + i * 1.7)
+		Ink.taper(ci, Vector2(x0, y), Vector2(x0 - far - 3.0, y), 6.0, 1.0, Pal.DARK)
+		Ink.taper(ci, Vector2(x0, y), Vector2(x0 - far, y), 3.0, 0.6, _c(i))
+
+
+# --- 충전 ---
+
+## A basic hit wound the skills back by a second.
+static func _fx_charge_tick(p: Player) -> void:
+	if _fx_budget(2):
+		G.fx.sparks(p.hand_world(true), Vector2.UP, 2, _c(G.frame), 240.0, 0.9, 0.16, 2.5)
 
 
 # --- 결정 방벽 ---
@@ -1317,6 +1564,7 @@ static func _draw_barrier(ci: CanvasItem, frac: float, age: float) -> void:
 # --- 불사 ---
 
 ## Fatal damage is refused: the hero stands back up at 30 % HP (the nova that follows is _fx_nova).
+## The one word on screen is kept: it happens once in several stages and must be understood.
 static func _fx_undying(p: Player) -> void:
 	G.fx.impact_frame(3)
 	G.fx.zoom_punch(0.12)
