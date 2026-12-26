@@ -25,7 +25,8 @@ extends CanvasLayer
 ##   take_skip()   a finger went down during a beat (a NEW press: a thumb that was already steering does
 ##                 not count). The start beat ends by itself on it; the Director reads it for the clear.
 ##   reset()       a new run / the title: nothing of the show is left on screen
-##   events        a log of what happened and when ({"name", "stage", "f", "rt"}), for the test tools
+##   events        a log of what happened and when ({"name", "stage", "f", "rt"}), for the test tools: the
+##                 last 96 entries; events_total counts all of them, so a reader never loses its place
 ##
 ## EVERY ROUND ITS OWN, CHEAPLY. Four start variations (the lockup rises out of its rule, comes in from
 ## its own edge and leaves across the screen, comes in across the screen and leaves by its own edge,
@@ -89,7 +90,7 @@ const MIN_BAND := 62.0         # canvas px: a band thinner than this gets no loc
 const HANG_MIN := 104.0        # canvas px under the court's midline that a lockup needs to hang from it
 const HANG_GAP := 20.0         # the midline → the top of the type that hangs under it
 const AIR := 18.0              # canvas px kept free between a lockup's rule and the band's lower edge (the hero's side)
-const FIG_MAX := 1.6           # a new enemy's figure is drawn at most this large (its outline grows with it, so
+const FIG_MAX := 1.3           # a new enemy's figure is drawn at most this large (its outline grows with it, so
                                # not larger: a line twice the field's weight reads as another drawing)
 const HERO_W := 62.0           # world px: half the width kept clear round the hero ...
 const HERO_UP := 150.0         # ... and the height above his feet (hat, weapon)
@@ -97,6 +98,7 @@ const HERO_OFF := 36.0         # canvas px: a hero this far off the middle has a
 
 var world: World
 var events: Array[Dictionary] = []
+var events_total: int = 0      # how many were ever noted (`events` keeps the last 96 of them)
 
 var _beat: int = Beat.NONE
 var _t: float = 0.0
@@ -207,6 +209,12 @@ func _init() -> void:
 	layer = LAYER
 
 
+## The colour of the ground right now: paper, or death's grey sheet as it comes in. The HUD paints the
+## strip it floats on in this colour, so the strip is never a band of another colour.
+func ground() -> Color:
+	return _sheet.col if _sheet != null and _sheet.visible else Pal.LIGHT
+
+
 func _ready() -> void:
 	_win = Art.new()
 	_win.clip_contents = true
@@ -260,6 +268,7 @@ func note(name_: String, stage: int = -1) -> void:
 	if events.size() >= 96:
 		events.remove_at(0)
 	events.append({"name": name_, "stage": _stage if stage < 0 else stage, "f": G.frame, "rt": G.rt})
+	events_total += 1
 
 
 ## info: "stage" int · "kind" &"stage" | &"boss" | &"warm" · "name" (a boss round: who) ·

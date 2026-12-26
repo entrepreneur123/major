@@ -28,6 +28,7 @@ const STAGE_HELD := 1.4        # ... is held at this size for a moment, then set
 const STAGE_GAP := 24.0        # ... and stays this far from the HP number and the pause mark while it is big
 const BIG_WORD := 40           # a boss's name, 클리어 (row 2, inside the strip)
 const NOTE_TIME := 2.4
+const BACK_FADE := 16.0        # the strip's ground thins out over this many px below its lower edge
 const TOAST_TIME := 1.4
 const EDGE := 6                # paper edge that keeps the HUD's words off whatever is drawn under them
 const HALO := 3.0              # ... and the paper rim round its bars and the pause mark: the HUD floats over the
@@ -35,6 +36,7 @@ const HALO := 3.0              # ... and the paper rim round its bars and the pa
 
 var ui: Ui
 var _dirty_layout: bool = true
+var _bg: Color = Pal.LIGHT              # the ground's colour under the strip (RoundShow.ground())
 
 # layout
 var _x0: float = 32.0
@@ -252,6 +254,12 @@ func tick(dt: float) -> void:
 	if _dirty_layout:
 		_layout()
 	var redraw := false
+	var bg := Pal.LIGHT
+	if G.dir != null and G.dir.round_show != null:
+		bg = G.dir.round_show.ground()
+	if bg != _bg:
+		_bg = bg
+		redraw = true
 	var p := G.player
 	if p != null:
 		var hp_now := maxi(0, int(ceil(p.hp)))
@@ -281,6 +289,10 @@ func tick(dt: float) -> void:
 		redraw = true
 	var b := _boss_body()
 	var bf := -1.0
+	# the bar waits for the fight: while a round is opening, the boss's name is the start beat's to show
+	# (its own big word, or the round's show), so it is never on the screen twice
+	if b != null and G.dir != null and G.dir.phase == Director.Phase.INTRO:
+		b = null
 	if b != null:
 		bf = clampf(b.hp / maxf(b.max_hp, 1.0), 0.0, 1.0)
 		if b.title != _boss_name:
@@ -324,6 +336,7 @@ func tick(dt: float) -> void:
 func _draw() -> void:
 	if ui == null:
 		return
+	_draw_back()
 	_draw_hp()
 	_draw_stage()
 	_draw_pause()
@@ -336,6 +349,23 @@ func _draw() -> void:
 		_draw_toast()
 	if _big_kind != &"" and _big_kind != &"stage":
 		_draw_big()
+
+
+## The strip's own ground. The playfield keeps formations and standing heads out of the strip, but a
+## body that walks in from the top edge, one that is thrown up, a tall boss at the top wall and the
+## effects of a fight up there would otherwise be drawn across the HP bar and the round's number. The
+## strip is painted in the ground's colour (solid down to the top line, then thinning out over
+## BACK_FADE px), so whatever is up there comes out from under its edge and the HUD stays readable.
+func _draw_back() -> void:
+	var cv := ui.size
+	var x0 := maxf(0.0, (cv.x - Cfg.STAGE.size.x * Cfg.ZOOM) * 0.5)
+	var x1 := cv.x - x0
+	var y0 := ui.inset_top + Cfg.HUD_TOP        # the top line: both rows are above it
+	var y1 := y0 + BACK_FADE
+	draw_rect(Rect2(x0, 0.0, x1 - x0, y0), _bg)
+	var clear := Color(_bg.r, _bg.g, _bg.b, 0.0)
+	draw_polygon(PackedVector2Array([Vector2(x0, y0), Vector2(x1, y0), Vector2(x1, y1), Vector2(x0, y1)]),
+			PackedColorArray([_bg, _bg, clear, clear]))
 
 
 func _draw_hp() -> void:

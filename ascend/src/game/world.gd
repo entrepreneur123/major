@@ -1026,9 +1026,14 @@ func draw_backdrop(ci: CanvasItem, rect: Rect2) -> void:
 		Ink.rect(ci, Rect2(st.position.x, st.end.y, st.size.x, rect.end.y - st.end.y), Pal.TRACK)
 
 
-## The ground. For now: nothing but the quiet line between the formation's half and the hero's half
-## (world y = 0 — the line of the founder's sketch; stages 5 and 17 use it as a cue).
+## The ground: nothing. The founder's word is a field with no background at all, so the line that used
+## to mark the formation's half from the hero's half (world y = 0) is no longer drawn; MIDLINE is the
+## switch, kept for the test sheets that want to see the court's halves.
+const MIDLINE := false
+
 func draw_floor(ci: CanvasItem, rect: Rect2) -> void:
+	if not MIDLINE:
+		return
 	var x0 := maxf(rect.position.x, Cfg.STAGE.position.x)
 	var x1 := minf(rect.end.x, Cfg.STAGE.end.x)
 	if Cfg.STAGE.size.x >= Cfg.VIEW.size.x - 0.5:

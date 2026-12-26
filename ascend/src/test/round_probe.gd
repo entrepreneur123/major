@@ -19,9 +19,13 @@ extends Node
 ##   --rp-ff=N            run N world steps per frame until the recording is armed, then 1
 ##   --rp-tap=SEC:X,Y;…   tap LOGICAL canvas point X,Y SEC seconds after the event (a result-screen button…)
 ##   --rp-kill=SEC        a blow from above kills the hero at real time SEC (the death beat without the wait)
+##   --rp-cost            what the show costs per frame while a lockup stands: prints the mean time of one
+##                        tick and of one redraw of each of its two canvases (RP cost ..., microseconds)
 ## Use with --fixed: one frame = 1/60 s.
 
 const PHASE := ["idle", "warmup", "augment", "intro", "fight", "clear", "dead"]
+const COST_ON := ["in:num", "in:boss", "in:new", "clear"]
+const COST_N := 200
 
 var _dir: String = ""
 var _on: String = "start"
@@ -37,6 +41,10 @@ var _phase: int = -1
 var _stage: int = -1
 var _seen: int = 0
 var _ev_i: int = 0
+var _ev_seen: int = 0                 # entries of the show's log already printed (of events_total)
+var _cost: bool = false               # --rp-cost
+var _cost_at: int = -1
+var _cost_what: String = ""
 var _armed_rt: float = -1.0
 var _rec_from: float = -1.0
 var _rec_n: int = 0
@@ -60,6 +68,7 @@ func _ready() -> void:
 	_every = maxi(1, int(G.args.get("rp-every", "1")))
 	_delay = float(G.args.get("rp-delay", "0"))
 	_quit = G.args.has("rp-quit")
+	_cost = G.args.has("rp-cost")
 	_skip_at = float(G.args.get("rp-skip", "-1"))
 	_kill_rt = float(G.args.get("rp-kill", "-1"))
 	for part: String in String(G.args.get("rp-tap", "")).split(";", false):
@@ -103,6 +112,10 @@ func _load_job(i: int) -> void:
 	_done = false
 	if _ff > 1:
 		G.fast = _ff
+		# Nothing is recorded while it fast-forwards, so nothing is drawn either (the software renderer of
+		# the capture machine spends most of a run there). Needs --fixed (a step is 1/60 s however short the
+		# frame); take it out if the game ever gets GPU particles or a shader that reads TIME.
+		RenderingServer.render_loop_enabled = false
 
 
 func _fire(name_: String, stage: int) -> void:
@@ -124,6 +137,7 @@ func _fire(name_: String, stage: int) -> void:
 	_rec_from = G.rt + _delay
 	if _ff > 1:
 		G.fast = 1
+		RenderingServer.render_loop_enabled = true
 	print("RP armed on=%s stage=%d f=%d rt=%.3f" % [name_, stage, G.frame, G.rt])
 
 
@@ -149,13 +163,24 @@ func _process(_delta: float) -> void:
 		var log: Variant = (show as Object).get(&"events")
 		if log is Array:
 			var arr: Array = log
-			if _ev_i > arr.size():
+			# the log keeps its last 96 entries: read on from the count of all entries ever noted
+			var total: Variant = (show as Object).get(&"events_total")
+			if total != null:
+				_ev_i = arr.size() - clampi(int(total) - _ev_seen, 0, arr.size())
+				_ev_seen = int(total)
+			elif _ev_i > arr.size():
 				_ev_i = 0
 			while _ev_i < arr.size():
 				var e: Dictionary = arr[_ev_i]
 				_ev_i += 1
+				if _cost and _cost_at < 0 and String(e.get("name", "")) in COST_ON:
+					_cost_at = G.frame + 14          # the lockup stands
+					_cost_what = String(e.get("name", ""))
 				print("RP show %s stage=%d f=%d rt=%.3f" % [e.get("name", "?"), int(e.get("stage", 0)), int(e.get("f", 0)), float(e.get("rt", 0.0))])
 				_fire(String(e.get("name", "")), int(e.get("stage", 0)))
+	if _cost_at >= 0 and G.frame >= _cost_at and typeof(show) == TYPE_OBJECT and is_instance_valid(show):
+		_cost_at = -1
+		_measure_cost(show as Node)
 	if _kill_rt >= 0.0 and G.rt >= _kill_rt and G.world != null and d.phase != Director.Phase.DEAD:
 		var hero := G.world.player
 		if hero != null and not hero.dead and d.phase == Director.Phase.FIGHT:
@@ -220,3 +245,27 @@ func _touch(down: bool, at: Vector2 = Vector2.INF) -> void:
 	ev.position = at if at != Vector2.INF else _to_window(Vector2(win.x * 0.5, win.y * 0.62))
 	Input.parse_input_event(ev)
 	print("RP touch %s f=%d rt=%.3f" % ["down" if down else "up", G.frame, G.rt])
+
+
+## The show's cost with a lockup on screen: COST_N ticks (of 10 microseconds each: the whole beat
+## logic and the redraw request) and COST_N runs of each canvas's drawing, on a throwaway canvas.
+func _measure_cost(show: Node) -> void:
+	var what := _cost_what
+	var t0 := Time.get_ticks_usec()
+	for i in COST_N:
+		show.call(&"tick", 0.00001)
+	var tick_us := float(Time.get_ticks_usec() - t0) / float(COST_N)
+	var c := Control.new()
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	show.add_child(c)
+	c.draw.connect(func() -> void:
+		var a := Time.get_ticks_usec()
+		for i in COST_N:
+			show.call(&"_draw_open", c)
+		var b := Time.get_ticks_usec()
+		for i in COST_N:
+			show.call(&"_draw_masked", c)
+		var e := Time.get_ticks_usec()
+		print("RP cost %s tick=%.1fus open=%.1fus masked=%.1fus (mean of %d, f=%d)" % [what, tick_us, float(b - a) / float(COST_N), float(e - b) / float(COST_N), COST_N, G.frame])
+		c.queue_free(), CONNECT_ONE_SHOT)
+	c.queue_redraw()

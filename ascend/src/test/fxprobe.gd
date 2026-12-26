@@ -32,6 +32,7 @@ var _peak_under: int = 0
 var _peak_parts: int = 0
 var _peak_texts: int = 0
 var _peak_en: int = 0
+var _heat: Array[int] = [0, 0, 0, 0]    # frames of the window spent at each Feel.tier()
 var _fx_usec: int = 0
 var _fx_max: int = 0
 var _storm_until: float = -1.0
@@ -247,16 +248,19 @@ func _track() -> void:
 	_peak_parts = maxi(_peak_parts, fx._parts.size())
 	_peak_texts = maxi(_peak_texts, fx._texts.size())
 	_peak_en = maxi(_peak_en, w.enemies.size())
+	_heat[clampi(Feel.tier(), 0, 3)] += 1
 	if _next <= 0.0:
 		_next = G.rt + _budget
 	if G.rt >= _next:
 		_next = G.rt + _budget
 		_tot_frames += _frames
 		_tot_frozen += _frozen
-		print("FXBUDGET t=%.1f stage=%d frames=%d frozen=%d (%.1f%% of the window, %.1f%% of the run) longest_freeze=%d frames | fx_draw_ms avg=%.3f max=%.3f | peak top=%d under=%d parts=%d texts=%d enemies=%d" % [
+		print("FXBUDGET t=%.1f stage=%d frames=%d frozen=%d (%.1f%% of the window, %.1f%% of the run) longest_freeze=%d frames | fx_draw_ms avg=%.3f max=%.3f | peak top=%d under=%d parts=%d texts=%d enemies=%d | heat0-3 frames=%d/%d/%d/%d" % [
 			G.rt, w.stage, _frames, _frozen, 100.0 * float(_frozen) / maxf(float(_frames), 1.0),
 			100.0 * float(_tot_frozen) / maxf(float(_tot_frames), 1.0), _run_max,
-			float(_fx_usec) / 1000.0 / maxf(float(_frames), 1.0), float(_fx_max) / 1000.0, _peak_shapes, _peak_under, _peak_parts, _peak_texts, _peak_en])
+			float(_fx_usec) / 1000.0 / maxf(float(_frames), 1.0), float(_fx_max) / 1000.0, _peak_shapes, _peak_under, _peak_parts, _peak_texts, _peak_en,
+			_heat[0], _heat[1], _heat[2], _heat[3]])
+		_heat = [0, 0, 0, 0]
 		_fx_usec = 0
 		_fx_max = 0
 		_frames = 0

@@ -59,6 +59,8 @@ const HINT_ID := "move"
 const SLOP := 18.0                      # px beyond its rim a touch still presses a button
 const ICON_K := 0.74                    # half the picture's box / button radius
 const NUM_K := 0.74                     # size of the seconds numeral / button radius
+const SHOW_SECS := false       # the seconds left as a numeral over the picture: off — the wedge already says it, and
+                               # the numeral hid the picture (a button is a picture, not text)
 const RING_R := 70.0                    # radius of the stick's ring (just outside Cfg.STICK_RIM) ...
 const LEASH := 8.0                      # px past full speed the thumb may go before the origin follows it
 const NUB_R := 9.0                      # ... and of the nub that shows the stick's value
@@ -747,12 +749,13 @@ static func draw_button(ci: CanvasItem, c: Vector2, r0: float, lw: float, icon: 
 	# The picture's ink is always OPAQUE: strokes that cross (the middle of a cut, the links of a chain)
 	# would show as darker dots under a see-through ink. A quieter picture is a LIGHTER ink, and over a
 	# body only its fills thin out.
+	var num := SHOW_SECS and secs != "" and cooling and not off
 	if quiet:
-		var g := grey.lerp(Pal.LIGHT, QUIET_NUM) if secs != "" else grey
+		var g := grey.lerp(Pal.LIGHT, QUIET_NUM) if num else grey
 		SkillIcons.draw(ci, icon, box, g, g, mark)
 	else:
 		SkillIcons.draw(ci, icon, box, Pal.DARK, tint, mark)
-	if secs != "" and cooling and not off:
+	if num:
 		var fs := int(round(r0 * NUM_K))
 		var font := G.font_black
 		var base := c.y + (font.get_ascent(fs) - font.get_descent(fs)) * 0.5

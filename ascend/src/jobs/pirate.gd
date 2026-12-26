@@ -378,7 +378,7 @@ func legacies() -> Array[Dictionary]:
 			"apply": func(p: Player) -> void: _legacy_trait(p),
 		},
 		{
-			"id": &"powder", "kind": "basic", "name": "화약 묻히기", "desc": "평타 적중 시 화약 +1. 5중첩이면 폭발 (공격력 100%).",
+			"id": &"powder", "kind": "basic", "name": "화약 묻히기", "desc": "평타가 맞을 때마다 화약이 쌓인다. 다섯 번 쌓이면 폭발 (공격력 100%).",
 			"detail": "평타가 맞을 때마다 화약이 쌓인다(6초). 다섯 번째에 스스로 터져 주변을 띄운다.",
 			"apply": func(p: Player) -> void: _legacy_powder(p),
 		},
@@ -1130,8 +1130,8 @@ func draw_world(ci: CanvasItem, p: Player) -> void:
 		return
 	var k := _woke()
 	if k > 0.0:
-		# awakened: a plume on the hat
-		_plume.draw(ci, p.position, Pal.a(Pal.PIRATE_B, k), 6.0, 1.4)
+		# awakened: a plume on the hat (opaque: the kit draws nothing see-through)
+		_plume.draw(ci, p.position, Pal.tint(Pal.PIRATE_B, k), 6.0, 1.4)
 
 
 ## On another main job: the sash at the hip.
