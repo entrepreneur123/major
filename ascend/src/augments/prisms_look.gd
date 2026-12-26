@@ -266,7 +266,7 @@ static func fx_finisher_hit(p: Player, e: Enemy, h: Hit) -> void:
 		if u < 0.62:                                    # the brush is at the head of it, and is lifted off when it is done
 			var off := maxf(0.0, u - 0.36) * 90.0
 			var tip := c + Vector2.from_angle(a1) * (164.0 + off)
-			Brush.put(ci, A_BRUSH, 2 if u >= 0.36 else int(u / 0.12) % 2, 0, tip, Vector2.from_angle(a1 + PI * 0.5 * s), 54.0, acc, Brush.PLAIN, 1.0, s < 0.0), 0.24)
+			Brush.put(ci, A_BRUSH, 2 if u >= 0.36 else int(u / 0.12) % 2, 0, tip, Vector2.from_angle(a1 + PI * 0.5 * s), 45.0, acc, Brush.PLAIN, 1.0, s < 0.0), 0.24)
 	G.fx.impact_frame(2)
 	G.fx.zoom_punch(0.05)
 	G.fx.shake(0.4)

@@ -689,8 +689,13 @@ def pop(f, v):
     if f == 0:
         at = turned(c, .3, 1.25)
         p.shape(closed([at(0, -44), at(-34, -14), at(-30, 20), at(0, 36), at(30, 22), at(34, -12)]), WHT, 10)
-        p.poly([at(-14, 40), at(-4, 14), at(-18, 2), at(2, -20), at(20, 4), at(12, 18), at(20, 34)], COL)
-        for a, r in ((-2.5, 74), (-1.6, 80), (-.7, 74), (.5, 70), (2.6, 70)):
+        for q, r in ((at(-15, 34), 17), (at(13, 38), 20), (at(-2, 52), 15)):          # the white swells out of its top
+            p.blot(q, r + 6, INK, .04)
+        for q, r in ((at(-15, 34), 15), (at(13, 38), 18), (at(-2, 52), 13), (at(0, 34), 13)):
+            p.blot(q, r, COL, .04)
+        p.stroke([at(-31, 24), at(-16, 14), at(-6, 24), at(6, 12), at(18, 22), at(31, 20)], 7, INK, .1, .1)      # the torn edge
+        p.stroke([at(6, 12), at(-2, -4), at(7, -16)], 7, INK, .05, .6)                                    # it runs down
+        for a, r in ((-2.6, 80), (-.35, 82), (.7, 70), (2.5, 70)):
             p.dash(a, r - 16, r + 10, 15, INK, c, .2, .7)
     elif f == 1:                                       # one big one, the others small and anywhere
         for i, (a, r, s) in enumerate(((-2.45, 104, .62), (-1.25, 116, .8), (.12, 122, .5), (2.05, 100, .72))):
