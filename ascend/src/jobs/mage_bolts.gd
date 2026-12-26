@@ -132,7 +132,8 @@ func tick(dt: float) -> void:
 			if te != null and not te.dead and te.targetable:
 				var want := te.position - pos
 				if want.length_squared() > 1.0:
-					var lim := _turn[i] * dt
+					# (the longer it is out, the sharper: a bolt that leaves sideways must not circle a body next to it)
+					var lim := _turn[i] * (1.0 + 4.0 * _age[i]) * dt if _turn[i] >= 9.0 else _turn[i] * dt
 					dir = dir.rotated(clampf(dir.angle_to(want), -lim, lim))
 			else:
 				_tgt[i] = 0
