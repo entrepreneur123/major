@@ -2187,15 +2187,22 @@ func _fx_slam(at: Vector2, r: float, big: bool) -> void:
 	Sfx.play(&"jump_land", 0.9, 0.72)
 
 
-## THE CHAIN'S AREA MARK: lengths of chain flung out along the circle he struck, `n` of them, no two gaps alike.
-## They bounce and come apart. `grow`: they go on outward (below 0: they close in).
-static func _flung(c: Vector2, r: float, n: int, w: float, life: float, col: Color, grow: float = 0.0) -> void:
-	var opts := {"under": true, "col": col, "grow": grow}
-	var a := G.rng_fx.randf() * TAU
+## THE CHAIN'S AREA MARK: lengths of chain lash out from `c` as far as he struck, `n` of them, long and short, none
+## straight out and no two gaps alike; they bounce and come apart. `inward`: they are pulled in to him instead.
+static func _flung(c: Vector2, r: float, n: int, w: float, life: float, col: Color, inward: bool = false) -> void:
+	var opts := {"under": true, "col": col}
+	var rng := G.rng_fx
+	var a := rng.randf() * TAU
 	for i in n:
-		var span := w * (3.4 if i % 2 == 0 else 2.5) / maxf(r, 1.0)
-		G.fx.play_arc(A_LINKS, c, r - w * 0.4, a, a + span, w, life, opts)
-		a += TAU / float(n) + (0.16 if i % 3 == 0 else -0.08) * TAU / float(n)
+		var d := Vector2.from_angle(a + rng.randf_range(-0.2, 0.2))
+		var wide := w * (1.2 if i % 3 == 0 else (0.72 if i % 3 == 1 else 0.92))
+		var far := c + d * (r * (1.0 if i % 3 == 0 else rng.randf_range(0.84, 0.97)))
+		var near := far - d.rotated(rng.randf_range(0.18, 0.5) * (1.0 if i % 2 == 0 else -1.0)) * (wide * 4.4)
+		if inward:
+			G.fx.play_line(A_LINKS, far, near, wide, life, opts)
+		else:
+			G.fx.play_line(A_LINKS, near, far, wide, life, opts)
+		a += TAU / float(n)
 
 
 ## A little dust where the weight meets the ground or is torn off it.
@@ -2221,7 +2228,7 @@ func _fx_storm_slam(p: Player, at: Vector2, r: float) -> void:
 	var c := p.position
 	G.fx.impact_frame(3, at, Vector2.DOWN)
 	G.fx.play(A_CRASH, at, Vector2(1.0, 0.0), 92.0, 0.34, {"under": true, "col": Pal.CHAIN, "flip": at.x < c.x})
-	_flung(c, r * 0.94, 7, 36.0, 0.26, Pal.CHAIN, 0.06)
+	_flung(c, r, 6, 34.0, 0.26, Pal.CHAIN)
 	G.fx.dust(at, 12, 220.0)
 	G.fx.shake(0.85)
 	G.fx.kick(Vector2.DOWN, 14.0, true)
@@ -2242,21 +2249,23 @@ func _fx_leg_full() -> void:
 
 
 func _fx_leg_sweep(p: Player, reach: float) -> void:
-	_flung(p.position + Vector2(0.0, -30.0), reach * 0.86, 5, 26.0, 0.17, Pal.CHAIN, 0.14)
+	_flung(p.position + Vector2(0.0, -30.0), reach, 4, 21.0, 0.17, Pal.CHAIN)
 
 
 func _fx_cine_begin(p: Player) -> void:
 	G.fx.zoom_punch(0.08)
-	_flung(p.position, 210.0, 7, 34.0, 0.5, Pal.AWAKEN, -0.75)
+	_flung(p.position, 230.0, 6, 36.0, 0.3, Pal.CHAIN_B, true)
 	G.fx.speed_lines(0.6)
 
 
 func _fx_cine_slam(p: Player, a: Vector2, b: Vector2) -> void:
 	G.fx.impact_frame(3, p.chest(), Vector2.DOWN)
-	_fx_slam(a, R_SLAM * 1.3, true)
-	_fx_slam(b, R_SLAM * 1.3, true)
-	G.fx.play(A_CRASH, p.position, Vector2(1.0, 0.0), 120.0, 0.36, {"under": true, "col": Pal.AWAKEN})
-	_flung(p.position, 250.0, 9, 46.0, 0.34, Pal.AWAKEN, 0.7)
+	G.fx.dust(a, 9, 150.0)
+	G.fx.dust(b, 9, 150.0)
+	Sfx.play(&"jump_land", 0.9, 0.72)
+	G.fx.play(A_CRASH, a, Vector2(1.0, 0.0), 104.0, 0.36, {"under": true, "col": Pal.CHAIN})
+	G.fx.play(A_CRASH, b, Vector2(1.0, 0.0), 104.0, 0.36, {"under": true, "col": Pal.CHAIN_B, "flip": true, "from": 1})
+	_flung(p.position, 330.0, 8, 50.0, 0.34, Pal.CHAIN)
 	G.fx.shake(1.0)
 	G.fx.zoom_punch(0.1)
 	G.fx.kick(Vector2.DOWN, 16.0, true)

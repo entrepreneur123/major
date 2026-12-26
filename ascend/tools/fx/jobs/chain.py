@@ -385,14 +385,34 @@ def stop(f, v):
     return p
 
 
+def start(f, v):
+    """he tears the weight off the floor: the bed it lay in, and what comes up with it · chips · grit"""
+    p = Page(230, 150, 1600 + 100 * v + f, (168, 104), 50)
+    x, y = p.c
+    k = 5 * v
+    if f == 0:
+        p.stroke([(x - 6, y + 5), (x - 56, y + 9), (x - 104, y + 1)], 21, INK, .5, .3, .14, dry=.35)
+        for a, r0, r1, w in ((3.5, 62, 116, 12), (3.95, 50, 88, 10), (4.4, 40, 60, 8)):
+            p.dash(a - .05 * v, r0, r1, w, INK, (x - 6, y), tail=.85)
+    elif f == 1:
+        p.stroke([(x - 20, y + 6), (x - 60, y + 9), (x - 94, y + 4)], 9, INK, .4, .4, .16, dry=.8)
+        for q, a, r in (((x - 80, y - 22 - k), 2.6, 15), ((x - 112, y - 38), .8, 10), ((x - 52, y - 46 - k), 1.7, 9)):
+            chip(p, q, a + v, r, WHT if r > 9 else INK, 3.6)
+    else:
+        for q, a, r in (((x - 96, y - 6), .3, 9), ((x - 128, y - 22), 2.0, 6), ((x - 62, y - 22), 1.1, 5)):
+            chip(p, q, a + v, r, INK, 2.4)
+    return p
+
+
 BOOK = {
-    "hit": (kept(hit, 0.72), 5, 2, False),
+    "hit": (kept(hit, .72), 5, 2, False),
     "swing": (kept(swing, 0.75), 3, 1, True),
-    "slam": (kept(slam, 0.68), 5, 2, False),
-    "crash": (kept(crash, 0.62), 6, 1, False),
+    "slam": (kept(slam, .66), 5, 2, False),
+    "crash": (kept(crash, .54), 6, 1, False),
     "furrow": (kept(furrow, 0.75), 3, 1, True),
     "tug": (kept(tug, 0.55), 2, 1, True),
-    "links": (kept(links, 0.7), 3, 2, True),
-    "brace": (kept(brace, 0.62), 3, 1, False),
-    "stop": (stop, 3, 2, False),
+    "links": (kept(links, .7), 3, 2, True),
+    "brace": (kept(brace, .62), 3, 1, False),
+    "stop": (kept(stop, .8), 3, 2, False),
+    "start": (kept(start, .72), 3, 2, False),
 }
