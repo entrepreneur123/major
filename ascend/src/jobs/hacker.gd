@@ -44,6 +44,9 @@ const B_MULT: Array[float] = [1.05, 1.05, 0.75, 1.0]
 const B_TAG: Array[StringName] = [&"hacker_b1", &"hacker_b2", &"hacker_b3", &"hacker_b3", &"hacker_side", &"hacker_bounce", &"hacker_leg", &"hacker_hop"]
 ## Where the screen is on the frame of each click (the joints are still those of the frame before it).
 const B_FROM: Array[Vector2] = [Vector2(43.0, -54.0), Vector2(36.0, -72.0), Vector2(45.0, -52.0), Vector2(47.0, -40.0)]
+## How far (px) each bows over (+) or under (-) the straight way: the first over the top, the second from below,
+## the two of a double click almost straight.
+const B_BOW: Array[float] = [46.0, -62.0, 14.0, -14.0]
 const WIN_R := 120.0                 # the window a double click opens
 const WIN_MULT := 1.0
 const B3_KNOCK := 16.0
@@ -148,8 +151,8 @@ static var C_SWIPE: Array = Rig.clip(STANCE_H, [
 	Keys.k(5.0 / 28.0, [-54, 22, 166], [44, 42, 90], {"torso": 24, "spine": 14, "twist": -6, "hips": -3, "squash": -0.13, "rootX": -2, "head": -6, "legF": 48, "kneeF": 58, "legB": -28, "kneeB": 6}, "out_quad"),
 	Keys.k(8.0 / 28.0, [-66, 20, 168], [46, 40, 90], {"torso": 28, "spine": 16, "twist": -7, "hips": -4, "squash": -0.16, "rootX": -2, "head": -8, "legF": 52, "kneeF": 66, "legB": -30, "kneeB": 6}),
 	Keys.k(9.0 / 28.0, [44, 14, 156], [36, 48, 92], {"torso": 10, "spine": 2, "twist": -1, "squash": -0.02, "rootX": 1, "head": -2, "legF": 34, "kneeF": 32, "legB": -24, "kneeB": 2}, "in_quad"),
-	Keys.k(10.0 / 28.0, [116, 2, 134], [28, 58, 104], {"torso": -14, "spine": -14, "twist": 7, "hips": 3, "squash": 0.10, "rootX": 5, "rootY": -3, "head": 6, "legF": 22, "kneeF": 2, "legB": -24, "kneeB": 4, "strAF": 0.26}, "in_quad", 1),
-	Keys.k(12.0 / 28.0, [124, 4, 132], [28, 58, 106], {"torso": -17, "spine": -16, "twist": 7, "hips": 3, "squash": 0.10, "rootX": 5, "rootY": -3, "head": 7, "legF": 22, "kneeF": 2, "legB": -24, "kneeB": 4, "strAF": 0.18}, "linear", 1),
+	Keys.k(10.0 / 28.0, [116, 2, 134], [28, 58, 104], {"torso": -14, "spine": -14, "twist": 7, "hips": 3, "squash": 0.10, "rootX": 5, "rootY": -3, "head": 6, "legF": 22, "kneeF": 2, "legB": -24, "kneeB": 4, "strAF": 0.26}, "in_quad"),
+	Keys.k(12.0 / 28.0, [124, 4, 132], [28, 58, 106], {"torso": -17, "spine": -16, "twist": 7, "hips": 3, "squash": 0.10, "rootX": 5, "rootY": -3, "head": 7, "legF": 22, "kneeF": 2, "legB": -24, "kneeB": 4, "strAF": 0.18}),
 	Keys.k(17.0 / 28.0, [116, 2, 164], [26, 54, 92], {"torso": -6, "spine": -5, "twist": 4, "squash": -0.02, "rootX": 3, "head": 4, "legF": 22, "kneeF": 12, "legB": -20, "kneeB": 6}, "out_back"),
 	_keys(22.0 / 28.0, Vector2(2.0, 10.0), 162.0, [25, 51, 90], {"torso": 2, "spine": 3, "twist": 2, "squash": -0.02, "rootX": 1, "head": 4, "legF": 20, "kneeF": 14, "legB": -18, "kneeB": 8}, "in_out_quad"),
 	{"t": 1.0, "p": {}, "e": "settle"},
@@ -380,8 +383,11 @@ func virus_max() -> int:
 	return TR_MAX if has_trait(&"more") else V_MAX
 
 
-## Every blow of his: the more viruses, the harder. A click counts the ones that were there before it.
+## Every blow of his: the more viruses, the harder. A click counts the ones that were there before it. A repeat
+## (mult 0) brings a damage that has this in it already.
 func _on_pre_hit(h: Hit, e: Enemy) -> void:
+	if h.mult == 0.0:
+		return
 	if h.tag == &"hacker_quit":
 		h.mult += SK_PER * float(e.take_stack(VIRUS))
 		return
@@ -436,7 +442,6 @@ func _node() -> Cursors:
 	if _node_ref == null or not is_instance_valid(_node_ref) or _node_ref.is_queued_for_deletion():
 		_node_ref = Cursors.new()
 		_node_ref.on_hit = _cursor_hit
-		_node_ref.on_miss = _cursor_miss
 		_node_ref.draw_fn = _draw_cursor
 		_node_ref.marks_fn = _draw_wins
 		G.world.add_extra(_node_ref)
@@ -453,29 +458,29 @@ func _click(p: Player, k: int) -> void:
 	var t := p.aim_target
 	if t == null or not is_instance_valid(t) or t.dead or not t.targetable:
 		t = p.auto_target()
-	var bend := _bend_of(p, k)
-	_send(p, t, k, B_MULT[k], bend, B_FROM[k])
+	_send(p, t, k, B_MULT[k], B_BOW[k], B_FROM[k])
 	if awakened and k <= K_B2:
 		var o := _other(p, t)
 		if o != null:
-			_send(p, o, K_SIDE, B_MULT[k] * AW_SIDE, bend * -0.7, B_FROM[k] + Vector2(12.0, -18.0))
+			_send(p, o, K_SIDE, B_MULT[k] * AW_SIDE, B_BOW[k] * -0.7, B_FROM[k] + Vector2(12.0, -18.0))
 	_snd_key(k)
 	_fx_key(p, k)
 
 
-## The first goes over the top, the second from below; the two of a double click go straight at it.
-func _bend_of(p: Player, k: int) -> float:
-	var side := -1.0 if p.aim.x >= 0.0 else 1.0
-	match k:
-		K_B1: return 46.0 * side
-		K_B2: return -62.0 * side
-		K_B3A: return 14.0 * side
-	return -14.0 * side
-
-
-func _send(p: Player, t: Enemy, k: int, m: float, bend: float, from: Vector2) -> void:
+func _send(p: Player, t: Enemy, k: int, m: float, bow: float, from: Vector2) -> void:
 	var to := t.position if t != null else p.position + p.aim * 240.0
-	_node().send(p.position, p.to_world(from) - p.position, t, to, k, _swing, m, bend, _load_of(k))
+	_node().send(p.position, p.to_world(from) - p.position, t, to, k, _swing, m, _bend(p, to - p.position, bow), _load_of(k))
+
+
+## `bow` px over (+) or under (-) the way `v`, for the cursors' node. Never across his own face: to somebody
+## high over him it swings out in front, to somebody behind him it goes low.
+func _bend(p: Player, v: Vector2, bow: float) -> float:
+	var side := signf(v.x) if v.x != 0.0 else float(p.facing)
+	if side != float(p.facing):
+		bow = -absf(bow)
+	elif bow > 0.0 and -v.y > absf(v.x):
+		bow = -bow
+	return -bow * side
 
 
 ## How many viruses a cursor carries.
@@ -550,10 +555,6 @@ func _open_window(p: Player, on: Enemy, at: Vector2, swing: int, m: float) -> vo
 	h.swing_id = swing
 	h.melee = false
 	p.world.strike_list(list, h)
-
-
-func _cursor_miss(_i: int, _at: Vector2) -> void:
-	pass
 
 
 # --- 강제 종료 ------------------------------------------------------------------------------------------------------------------
@@ -902,7 +903,7 @@ func _legacy_on(p: Player, which: StringName) -> void:
 
 func _leg_pre_hit(h: Hit, e: Enemy) -> void:
 	var n := e.stack_n(VIRUS)
-	if n > 0:
+	if n > 0 and h.mult != 0.0:
 		var k := 1.0 + LEG_DMG * float(n)
 		h.mult *= k
 		h.flat *= k
@@ -1090,7 +1091,7 @@ func _fx_key(p: Player, k: int) -> void:
 	var at := p.to_world(B_FROM[k] + Vector2(-10.0, 4.0))
 	var n := 3 if k == K_B3B else 2
 	for i in n:
-		var d := Vector2(float(p.facing) * (0.2 + 0.4 * float(i)), -1.0).normalized().rotated(0.0)
+		var d := Vector2(float(p.facing) * (0.2 + 0.4 * float(i)), -1.0).normalized()
 		G.fx.line(at + d * 26.0, at + d * (38.0 if k != K_B3B else 46.0), Pal.DARK, 3.2, 0.08)
 	if k == K_B3B:
 		G.fx.dust(p.position + Vector2(10.0 * float(p.facing), 0.0), 4, 130.0)
@@ -1111,10 +1112,11 @@ func _fx_click(e: Enemy, d: Vector2, k: int) -> void:
 		Look.cursor(ci, at, d, maxf(s, 0.3), Pal.LIGHT, 2.6), 0.15)
 
 
-## The window of a double click: it jumps open from the spot that was clicked on and shuts.
+## The window of a double click: it jumps open from the spot that was clicked on and shuts. Behind the figures:
+## he often stands inside it.
 func _fx_window(at: Vector2, r: float) -> void:
 	var c := at + Vector2(0.0, Cursors.CHEST)
-	var half := Vector2(r * 0.80, r * 0.58)
+	var half := Vector2(r * 0.9, r * 0.6)
 	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
 		var k := Vector2.ONE
 		if t < 0.34:
@@ -1123,7 +1125,7 @@ func _fx_window(at: Vector2, r: float) -> void:
 		elif t > 0.72:
 			var v := 1.0 - (t - 0.72) / 0.28
 			k = Vector2(1.0 + 0.1 * (1.0 - v), v * v)
-		Look.window(ci, c, Vector2(maxf(half.x * k.x, 5.0), maxf(half.y * k.y, 3.0)), 14.0, Pal.HACKER, 3.6), 0.24)
+		Look.window(ci, c, Vector2(maxf(half.x * k.x, 5.0), maxf(half.y * k.y, 3.0)), 14.0, Pal.HACKER, 3.6), 0.24, true)
 
 
 ## Viruses have arrived in the next one.

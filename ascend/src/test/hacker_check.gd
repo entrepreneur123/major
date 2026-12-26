@@ -11,7 +11,7 @@ func job_id() -> StringName:
 
 func rows() -> Array:
 	return [["base", _base], ["trait", _trait], ["skill", _skill], ["form", _form], ["spread", _spread], ["more", _more], ["stop", _stop],
-		["double", _double], ["weak", _weak], ["haste", _haste], ["bounce", _bounce], ["run", _run_card], ["legs", _legs]]
+		["double", _double], ["weak", _weak], ["haste", _haste], ["bounce", _bounce], ["run", _run_card], ["legs", _legs], ["again", _again], ["all", _all]]
 
 
 func virus(e: Enemy, n: int, most: int = 5) -> void:
@@ -371,6 +371,71 @@ func _legs() -> void:
 	await cast(&"sub")
 	await finish()
 	check("legs", "quit: a boss is not stopped", 0.0, boss.stun_t)
+
+
+## A repeat (쌍격, 여파 ...) brings the damage of the first blow as a flat amount: what the viruses add is in it already.
+func _again() -> void:
+	for leg: bool in [false, true]:
+		var who := "handed down" if leg else "his own"
+		fresh(["legacy:hacker:virus"] if leg else [], false, &"chain" if leg else &"")
+		hold_hero = true
+		var e := post(HOME + FROM)
+		virus(e, 3)
+		var h := Hit.make(&"basic", 0.0, &"light").with_tag(&"probe").with_origin(p.position)
+		h.flat = p.atk()
+		h.echo = true
+		w.hit_one(e, h)
+		check("again", "%s: a repeat of 100%% on three viruses" % who, 1.0, dealt(&"probe"))
+	fresh()
+	hold_hero = true
+	var late := post(HOME + FROM)
+	virus(late, 2)
+	var q := Hit.make(&"skill", 0.0, &"medium").with_tag(&"hacker_quit").with_origin(p.position)
+	q.flat = p.atk()
+	q.echo = true
+	w.hit_one(late, q)
+	check("again", "a repeat of the skill", 1.0, dealt(&"hacker_quit"))
+	check("again", "... leaves new viruses alone", 2.0, float(late.stack_n(V)))
+
+
+## Everything at once: his eight cards, awakened, three cards of other jobs, hands at their limit, a wide area, and
+## blows all the while. Afterwards he stands still and no cursor, no window and no slowed fist is left.
+func _all() -> void:
+	var cards: Array = ["legacy:knight:block", "legacy:archer:pierce", "legacy:knight:cut"]
+	for t: Dictionary in JobDB.create(job_id()).traits():
+		cards.append(String(t.id))
+	fresh(cards, true)
+	p.stats.add(&"kit_fast", &"aspd", 1.2, "buff")
+	p.stats.add(&"kit_wide", &"area", 0.6, "buff")
+	var speed := p.stats.get_stat(&"move")
+	for i in 9:
+		dummy(HOME + Vector2(90.0 + 25.0 * float(i % 3), 0.0).rotated(float(i) * TAU / 9.0), &"grunt", 0.0)
+	auto()
+	var to := G.t + 15.0
+	while G.t < to:
+		p.cd_skill.reset()
+		p.cd_sub.reset()
+		Pad.press(&"skill" if int(G.t * 2.0) % 2 == 0 else &"sub")
+		await run(0.05)
+		Pad.release(&"skill")
+		Pad.release(&"sub")
+		p.invuln_until = 0.0
+		p.mercy_until = 0.0
+		w.hurt_player(3.0, p.position + Vector2(60.0, 0.0))
+		p.hp = p.max_hp * 0.5
+		await run(0.21)
+	p.job.combo_len = 0
+	for e: Enemy in w.enemies.duplicate():
+		e.dead = true
+		e.queue_free()
+	w.enemies.clear()
+	await run(6.0)
+	yes("all", "he struck all the while (%d hits)" % hits.size(), hits.size() > 40)
+	yes("all", "and he can act again", not p.acting())
+	var node: Node2D = p.job.get(&"_node_ref")
+	check("all", "cursors on their way", 0.0, float(node.count()) if is_instance_valid(node) else 0.0)
+	check("all", "windows left", 0.0, float(p.job.get(&"_w_n")))
+	check("all", "his speed", speed, p.stats.get_stat(&"move"))
 
 
 # ---- strips -----------------------------------------------------------------------------------------------------------------

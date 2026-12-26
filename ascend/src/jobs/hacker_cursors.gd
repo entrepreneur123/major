@@ -12,7 +12,6 @@ extends Node2D
 ##   send(from, off, target, to, kind, sid, mult, bend, load)   send one off
 ##   on_hit   func(i: int, e: Enemy, at: Vector2) -> void       cursor `i` clicked on `e` (ground point `at`);
 ##            read kind[i], mult[i], sid[i], load[i], dir[i]
-##   on_miss  func(i: int, at: Vector2) -> void                 ... on nothing
 ##   draw_fn  func(ci: CanvasItem, i: int, at: Vector2) -> void draw cursor `i` with its tip at `at`
 ##   marks_fn func(ci: CanvasItem) -> void                      drawn first: whatever the job keeps on enemies
 
@@ -25,7 +24,6 @@ const TURN_R := 190.0                # the body it was sent to is gone: the next
 
 var dead: bool = false
 var on_hit: Callable = Callable()
-var on_miss: Callable = Callable()
 var draw_fn: Callable = Callable()
 var marks_fn: Callable = Callable()
 var marks_on: bool = false           # the job has something on enemies: redraw every tick
@@ -133,11 +131,8 @@ func tick(dt: float) -> void:
 			continue
 		_live[i] = 0
 		_n -= 1
-		if te != null:
-			if on_hit.is_valid():
-				on_hit.call(i, te, _to[i])
-		elif on_miss.is_valid():
-			on_miss.call(i, _to[i])
+		if te != null and on_hit.is_valid():
+			on_hit.call(i, te, _to[i])
 
 
 func _next(at: Vector2) -> Enemy:
