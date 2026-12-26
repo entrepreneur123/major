@@ -9,6 +9,7 @@ extends Node
 ## The world is stepped by hand (1/60 s), so a run is the same every time and takes a few seconds.
 
 const DT := 1.0 / 60.0
+const CardsCheck := preload("res://src/test/cards_check.gd")
 
 var w: World
 var p: Player
@@ -88,6 +89,7 @@ func _new(cards: Array[String]) -> void:
 	_homes.clear()
 	_stay = Vector2.INF
 	log_.clear()
+	CardsCheck.quiet_job(p)
 	p.on(&"hit", _note, &"check")
 	w.set_stage(5)
 	p.emit1(&"stage_start", 5)

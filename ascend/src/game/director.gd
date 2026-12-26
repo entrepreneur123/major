@@ -569,6 +569,8 @@ func _bot_choice(hand: Array) -> Dictionary:
 		open.append(c)
 	if open.is_empty():
 		return {}
+	if start_job != &"" and open[0].get("kind", "") == "job" and JobDB.exists(start_job):
+		return deck.debug_card("job:" + String(start_job), world.player)      # --job=ID: also when the hand did not deal it
 	return open[rng.randi() % open.size()]
 
 

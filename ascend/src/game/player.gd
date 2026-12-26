@@ -972,7 +972,8 @@ func _try_start() -> void:
 	# AUTO-ATTACK: the basic combo runs by itself while an enemy is in reach, and only then.
 	if not chain_ok or job.combo_len <= 0:
 		return
-	if G.t > combo_reset_at:
+	# (the clock of the combo only runs while no basic does: a slow one is longer than that)
+	if not auto and G.t > combo_reset_at:
 		combo_step = 0
 	var cs := combo_step % job.combo_len
 	var reach := engage_reach()
