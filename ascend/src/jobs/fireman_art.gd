@@ -75,7 +75,7 @@ static func cards() -> void:
 	CardArt._begin(&"trait:fireman:guard")
 	CardArt._t(0.0, 1.08, 0.0, 0.0)
 	CardArt._s(CardArt.SHIELD, CardArt.WHT, [0, 2], CardArt.NO)
-	CardArt._s([-30.6, -2, -20, -8, -8, -1, 4, -8, 16, -1, 31, -7, 30, 6, 21, 23, 0, 40, -21, 23], CardArt.ACC, [0, 5], CardArt.NO)
+	CardArt._s([-30.6, -2, -20, -8, -8, -1, 4, -8, 16, -1, 31, -7, 30, 6, 21, 23, 0, 40, -21, 23], CardArt.ACC, [0, 5], CardArt.ACC, 0.4)
 	CardArt._s(CardArt.SHIELD, CardArt.NO, [0, 2])
 	CardArt._t()
 	CardArt._drop(0, -19, 0.3)

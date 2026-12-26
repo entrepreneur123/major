@@ -30,13 +30,13 @@ const SLAM_FOR := 0.5             # seconds after a push in which it can end in 
 # --- basics ---
 const DUR: Array[float] = [0.46, 0.54, 0.68]
 const STRIKE: Array[float] = [0.36, 0.33, 0.42]
-const MULT: Array[float] = [1.0, 0.8, 1.25]
-const KNOCK: Array[float] = [52.0, 40.0, 120.0]
+const MULT: Array[float] = [1.6, 1.4, 2.1]
+const KNOCK: Array[float] = [38.0, 64.0, 130.0]
 const HOLD: Array[float] = [0.05, 0.03]      # the freeze when the first two land (the third has the blast's own)
 const B1_LEN := 230.0
 const B1_R := 15.0
 const B1_MANY := 2
-const B2_LEN := 172.0
+const B2_LEN := 184.0
 const B2_HALF := 75.0             # degrees to each side
 const B2_END := 0.60              # the sweep runs from STRIKE[1] to here
 const B3_LEN := 290.0
@@ -51,7 +51,7 @@ const SK_DUR := 1.74
 const SK_ON := 0.24 / SK_DUR
 const SK_OFF := 1.44 / SK_DUR
 const SK_TICKS := 9
-const SK_MULT := 0.42
+const SK_MULT := 0.55
 const SK_LEN := 400.0
 const SK_R := 21.0
 const SK_KNOCK := 26.0
@@ -275,13 +275,13 @@ func _init() -> void:
 	tags = "중거리 / 밀기 / 여럿"
 	tagline = "물줄기로 적을 밀어내고, 벽과 다른 적에 부딪치게 한다."
 	glyph = "소"
-	base_stats = {"max_hp": 112.0, "atk": 9.5, "aspd": 1.0, "move": 250.0, "def": 0.1, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
+	base_stats = {"max_hp": 140.0, "atk": 9.5, "aspd": 1.0, "move": 250.0, "def": 0.16, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
 	skill_label = "물대포"
 	skill_icon = &"fireman_jet"
 	skill_cd = SK_CD
 	combo_len = 3
 	aim_range = 300.0
-	engage_range = 210.0
+	engage_range = 205.0
 	stance = STANCE_F
 	run_style = RUN_F
 	awaken_name = "소방대장"
@@ -371,7 +371,7 @@ func run_pose(_p: Player, out: PackedFloat32Array, phase: float) -> void:
 
 
 func card_lines() -> Array[String]:
-	return ["평타: 짧게 쏘고, 넓게 뿌리고, 굵게 뚫는다", "특성 밀어내기: 벽이나 적에 부딪치면 피해 60%", "스킬 물대포: 1.2초 물줄기, 적의 탄도 지운다"]
+	return ["평타: 짧게 쏘고, 넓게 뿌리고, 굵게 뚫는다", "특성 밀어내기: 벽이나 적에 부딪치면 피해 60%", "스킬 물대포: 돌릴 수 있는 1.2초 물줄기, 탄도 지운다"]
 
 
 func awaken_lines() -> Array[String]:
@@ -465,10 +465,18 @@ static func _against(p: Player, e: Enemy, dir: Vector2) -> Enemy:
 func _slam(p: Player, e: Enemy, dir: Vector2, wall: bool) -> void:
 	e.push = Vector2.ZERO
 	_fx_slam(e, dir, wall)
-	var h := Hit.make(&"proc", TR_WALL if wall and has_trait(&"wall") else SLAM_MULT, &"light").with_tag(&"fireman_slam")
+	var h := Hit.make(&"proc", TR_WALL if wall and has_trait(&"wall") else SLAM_MULT, &"dot").with_tag(&"fireman_slam")
 	h = h.with_knock(0.0).with_dir(dir).with_origin(e.position - dir * 20.0).with_stun(SLAM_STUN).with_accent(Pal.FIREMAN)
 	h.melee = false
 	p.world.hit_one(e, h)
+	p.world.add_hitstop(0.045 if wall else 0.03)
+	if not e.dead:
+		# flat against what it has run into
+		var flat := 0.30 if wall else 0.20
+		if absf(dir.x) > absf(dir.y):
+			e.pop_squash(1.0 - flat, 1.0 + flat * 0.6)
+		else:
+			e.pop_squash(1.0 + flat * 0.6, 1.0 - flat)
 	if has_trait(&"refund") and _saved < TR_REFUND_MAX:
 		_saved += TR_REFUND
 		p.cd_skill.refund(TR_REFUND)
@@ -1109,51 +1117,57 @@ func _fx_sweep(p: Player, far: float) -> void:
 	var wide := _wide()
 	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
 		if is_instance_valid(p):
-			_draw_sweep(ci, p.position + Vector2(0.0, -FLY), _mouth(p), base, side, far, wide, t, minf(run, 0.62)), life)
+			_draw_sweep(ci, p.position + Vector2(0.0, -FLY), _mouth(p), base, side, far, wide, t, minf(run, 0.55)), life)
 
 
-# the three strokes a sweep leaves behind: how far out, how thick, how much shorter than the longest
-const SWEEP_AT: Array[float] = [0.86, 0.99, 0.66]
-const SWEEP_W: Array[float] = [27.0, 9.0, 7.0]
-const SWEEP_FROM: Array[float] = [0.0, 0.16, 0.34]
+# how long the water of the sweep flies and how long it hangs at the end of its way (shares of the drawing)
+const SWEEP_FLY := 0.25
+const SWEEP_HANG := 0.26
+
+
+## Where water is that left the nozzle `age` ago: it flew straight on the way the mouth pointed THEN, and
+## slows down toward the end of its reach. Strung together that is the bent stream of a hose that swings.
+static func _sweep_at(c: Vector2, mouth: Vector2, base: float, turn: float, far: float, t: float, run: float, age: float) -> Vector2:
+	var a := base - turn * cos(PI * clampf((t - age) / run, 0.0, 1.0))
+	var x := age / SWEEP_FLY
+	var q := 1.0 - (1.0 - x) * (1.0 - x) if x < 1.0 else 1.0 + 0.10 * (x - 1.0)
+	return mouth.lerp(c + Vector2(cos(a), sin(a)) * far, q)
 
 
 static func _draw_sweep(ci: CanvasItem, c: Vector2, mouth: Vector2, base: float, side: float, far: float, wide: float, t: float, run: float) -> void:
-	const N := 13
+	const N := 12
 	if _w.size() < N:
 		_w.resize(N)
-	var half := deg_to_rad(B2_HALF)
-	var u := 0.5 - 0.5 * cos(PI * minf(1.0, (t + 0.06) / run))
-	var gone := clampf((t - run) / 0.27, 0.0, 1.0)
-	var lead := base + side * half * (u * 2.0 - 1.0)
-	var tail := base + side * half * (maxf(0.0, u - 0.50) / 0.50 * 1.55 - 1.0 + 0.45 * gone)
-	# what it leaves behind, thin where it is oldest
-	for i in 3:
-		var rr := far * SWEEP_AT[i] + 34.0 * gone
-		var w1 := SWEEP_W[i] * wide * (1.0 - gone)
-		var from := lerpf(tail, lead, SWEEP_FROM[i])
-		if absf(lead - from) < 0.06 or w1 < 1.0:
-			continue
-		for k in N:
-			var a := lerpf(from, lead, float(k) / float(N - 1))
-			_w[k] = c + Vector2(cos(a), sin(a)) * rr
-		Ink.path(ci, _w, w1 * 0.14, Pal.FIREMAN_B if i == 0 else Pal.FIREMAN, w1, N)
-	# the stream itself, bent back by the swing
-	if gone < 0.6:
-		var end := c + Vector2(cos(lead), sin(lead)) * (far * SWEEP_AT[0] + 34.0 * gone)
-		var bend := lead - side * 0.30
-		var root := mouth.lerp(end, gone / 0.6)
-		Ink.bow(ci, root, c + Vector2(cos(bend), sin(bend)) * far * 0.58, end, 9.0 * wide, Pal.FIREMAN_B, 26.0 * wide * (1.0 - gone))
-		Ink.bow(ci, root.lerp(end, 0.12), c + Vector2(cos(bend), sin(bend)) * far * 0.56, end.lerp(root, 0.06), 2.6 * wide, Pal.FIREMAN, 7.0 * wide * (1.0 - gone))
-	# drops fly on where it has passed
+	var turn := side * deg_to_rad(B2_HALF)
+	var now := t + 0.10                       # on its first frame it is out of the nozzle already
+	var young := maxf(0.0, now - run)
+	var old := minf(now, SWEEP_FLY + SWEEP_HANG)
+	# the broad stream, and the two deeper ones inside and outside it
+	for line in 3:
+		var out := far * (0.90 if line == 0 else (0.78 if line == 1 else 1.03))
+		var w := (30.0 if line == 0 else (8.0 if line == 1 else 9.0)) * wide
+		var from := maxf(young, 0.03 if line == 1 else 0.0) if line < 2 else maxf(young, SWEEP_FLY * 0.8)
+		var last := old - (0.0 if line == 0 else 0.05)
+		var bend := clampf(SWEEP_FLY, from, maxf(from, last))
+		if bend - from > 0.01:
+			for i in N:
+				_w[i] = _sweep_at(c, mouth, base, turn, out, now, run, lerpf(from, bend, float(i) / float(N - 1)))
+			var w0 := w * lerpf(0.34, 1.0, clampf(from / SWEEP_FLY, 0.0, 1.0)) if line < 2 else w * 0.2
+			Ink.path(ci, _w, w0, Pal.FIREMAN_B if line == 0 else Pal.FIREMAN, w * lerpf(0.34, 1.0, clampf(bend / SWEEP_FLY, 0.0, 1.0)), N)
+		if last - bend > 0.01:
+			for i in N:
+				_w[i] = _sweep_at(c, mouth, base, turn, out, now, run, lerpf(bend, last, float(i) / float(N - 1)))
+			var k := 1.0 - clampf((bend - SWEEP_FLY) / SWEEP_HANG, 0.0, 1.0)
+			Ink.path(ci, _w, w * k, Pal.FIREMAN_B if line == 0 else Pal.FIREMAN, w * maxf(0.04, k - (last - bend) / SWEEP_HANG), N)
+	# drops fly on from the end of its reach, one after the other
 	for i in 7:
 		var at := (float(i) + 0.4) / 7.0
-		var v := clampf((u - at) * 1.5 + gone * 0.9, 0.0, 1.0)
+		var v := (now - run * at - SWEEP_FLY * 0.8) / 0.34
 		if v <= 0.0 or v >= 1.0:
 			continue
-		var a := base + side * half * (at * 2.0 - 1.0)
+		var a := base - turn * cos(PI * at)
 		var way := Vector2(cos(a), sin(a))
-		_drop(ci, c + way * (far * 1.05 + (30.0 + 12.0 * sin(float(i) * 2.2)) * v) + Vector2(0.0, 14.0 * v * v), way, 4.6 * wide * (1.0 - v), Pal.FIREMAN if i % 2 == 0 else Pal.FIREMAN_B)
+		_drop(ci, c + way * (far * 1.06 + (30.0 + 12.0 * sin(float(i) * 2.2)) * v) + Vector2(0.0, 14.0 * v * v), way, 4.8 * wide * (1.0 - v), Pal.FIREMAN if i % 2 == 0 else Pal.FIREMAN_B)
 
 
 ## The held jet. It asks the hero on every drawing whether it still runs, so it cannot outlive him.
@@ -1268,14 +1282,20 @@ func _fx_splash(e: Enemy, dir: Vector2, size: float) -> void:
 ## Somebody is driven into a wall or into somebody else: the water splashes back off him.
 func _fx_slam(e: Enemy, dir: Vector2, wall: bool) -> void:
 	var at := e.position + dir * e.radius * 0.7 + Vector2(0.0, -e.body_h * 0.42)
-	var size := 34.0 if wall else 26.0
+	var size := 46.0 if wall else 34.0
+	var spread := 0.66 if wall else 0.52      # off a wall it goes out along the wall as well
 	Sfx.play(&"hit_medium", 0.55, 0.8)
+	G.fx.kick(dir, 3.5 if wall else 2.0)
 	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
 		var k := 1.0 - (1.0 - t) * (1.0 - t)
 		for i in 5:
-			var way := (-dir).rotated((float(i) - 2.0) * 0.55)
-			var far := size * (0.7 + 0.8 * k) * (1.0 if i % 2 == 0 else 0.78)
-			Ink.taper(ci, at + way * size * (0.25 + 0.9 * k * k), at + way * far, 1.6, 8.0 * (1.0 - t), Pal.FIREMAN if i % 2 == 0 else Pal.FIREMAN_B), 0.2)
+			var side := float(i) - 2.0
+			var way := (-dir).rotated(side * spread)
+			var far := size * (0.60 + 0.75 * k) * (1.0 if i % 2 == 0 else 0.8)
+			var from := at + way * size * (0.12 + 1.0 * k * k)
+			var to := at + way * far + dir * size * 0.14 * absf(side) * k
+			if (to - from).dot(way) > 2.0:
+				Ink.bow(ci, from, (from + to) * 0.5 + way * 2.0, to, 2.0, Pal.FIREMAN if i % 2 == 1 else Pal.FIREMAN_B, size * 0.30 * (1.0 - 0.7 * t)), 0.2)
 
 
 func _fx_wipe(at: Vector2) -> void:

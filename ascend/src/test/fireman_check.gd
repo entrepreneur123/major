@@ -74,7 +74,7 @@ func _base() -> void:
 	for i in 3:
 		post(HOME + Vector2(90.0 + 60.0 * float(i), 0.0))
 	await swing(0)
-	check("base", "the burst", 1.0, dealt(&"fireman_1"))
+	check("base", "the burst", 1.6, dealt(&"fireman_1"))
 	check("base", "the burst takes the first two of three", 2.0, float(count(&"fireman_1")))
 	var near := true
 	for h in hits:
@@ -85,7 +85,7 @@ func _base() -> void:
 		post(HOME + Vector2(120.0 if i == 2 else 134.0, 0.0).rotated(deg_to_rad(36.0) * float(i - 2)))      # he turns to the nearest
 	post(HOME + Vector2(-130.0, 0.0))
 	await swing(1)
-	check("base", "the sweep", 0.8, dealt(&"fireman_2"))
+	check("base", "the sweep", 1.4, dealt(&"fireman_2"))
 	check("base", "the sweep takes all five in front, once each", 5.0, float(count(&"fireman_2")))
 	var ids := {}
 	for h in hits:
@@ -96,7 +96,7 @@ func _base() -> void:
 		post(HOME + Vector2(80.0 + 65.0 * float(i), 0.0))
 	post(HOME + Vector2(345.0, 0.0))
 	await swing(2)
-	check("base", "the jet", 1.25, dealt(&"fireman_3"))
+	check("base", "the jet", 2.1, dealt(&"fireman_3"))
 	check("base", "the jet takes the whole line of 290", 4.0, float(count(&"fireman_3")))
 
 
@@ -172,7 +172,7 @@ func _slam() -> void:
 	await finish()
 	check("slam", "held against the wall by one skill: once", 1.0, float(count(&"fireman_slam")))
 	fresh()
-	p.position = Vector2(0.0, Cfg.ARENA.end.y - 130.0)
+	p.position = Vector2(0.0, Cfg.ARENA.end.y - 220.0)      # (nobody who winds up for a blow is pushed: stay out of its reach)
 	dummy(Vector2(0.0, Cfg.ARENA.end.y - 60.0), &"grunt", 0.0)
 	p.cancel_action()
 	p.aim = Vector2.DOWN
@@ -222,7 +222,7 @@ func _hold() -> void:
 			first = float(h.t) if first == 0.0 else first
 			last = float(h.t)
 	check("hold", "nine ticks", 9.0, float(n))
-	check("hold", "of 42 %", 0.42 * 9.0, sum)
+	check("hold", "of 55 %", 0.55 * 9.0, sum)
 	yes("hold", "over about 1.2 s (%.2f)" % (last - first), last - first > 1.0 and last - first < 1.2)
 	check("hold", "400 px long", 2.0, float(bodies(&"fireman_jet")))
 	check("hold", "10 s", 10.0, p.cd_skill.left() + (G.t - t0), 0.03)
@@ -360,7 +360,7 @@ func _t_refund() -> void:
 		dummy(Vector2(230.0, 120.0), &"grunt", 0.0)
 		p.position = Vector2(20.0, 120.0)
 		await swing(2)
-	check("refund", "at most 3 s", 3.0, left - p.cd_skill.left() - (G.t - t0), 0.04)
+	check("refund", "at most 3 s a use (%d slams)" % count(&"fireman_slam"), 3.0, float(p.job.get(&"_saved")))
 
 
 func _t_soak() -> void:
@@ -387,10 +387,10 @@ func _t_wetdmg() -> void:
 	fresh(["wetdmg"])
 	post(HOME + Vector2(110.0, 0.0))
 	await swing(0)
-	check("wetdmg", "dry: the plain blow", 1.0, dealt(&"fireman_1"))
+	check("wetdmg", "dry: the plain blow", 1.6, dealt(&"fireman_1"))
 	hits.clear()
 	await swing(0)
-	check("wetdmg", "wet: +15 %", 1.15, dealt(&"fireman_1"))
+	check("wetdmg", "wet: +15 %", 1.6 * 1.15, dealt(&"fireman_1"))
 
 
 # --- on another job ------------------------------------------------------------------------------------------------------------
