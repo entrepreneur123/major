@@ -1,5 +1,9 @@
 extends Node
 ## Autoload "Save": settings + best record in user://ascend.cfg.
+##   [settings] sound (bool), haptic (bool), reduce_fx (bool), btn_scale (0.85 .. 1.15)
+##   [best]     stage (highest stage cleared), time (run seconds when it was cleared)
+##   [hints]    seen ({id: true})
+## The pause menu edits sound and haptic; reduce_fx and btn_scale have no UI and keep their defaults.
 
 const PATH := "user://ascend.cfg"
 
@@ -37,6 +41,19 @@ func write() -> void:
 	cf.set_value("best", "time", best_time)
 	cf.set_value("hints", "seen", hints)
 	cf.save(PATH)
+
+
+## Settings changed from the pause menu are stored at once.
+func set_sound(on: bool) -> void:
+	sound = on
+	if not on:
+		Sfx.bgm(false)
+	write()
+
+
+func set_haptic(on: bool) -> void:
+	haptic = on
+	write()
 
 
 ## Record a cleared stage. Returns true if it is a new best.

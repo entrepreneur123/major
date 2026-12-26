@@ -6,7 +6,12 @@ extends CanvasLayer
 ##
 ## Input model: every pointer is a touch. `emulate_touch_from_mouse` turns the mouse into touch
 ## index 0 on desktop and web, so one code path serves phones, browsers and the editor.
-## While an overlay is open it receives every touch; otherwise the touch pad does.
+## While an overlay is open it receives every touch; otherwise the pause button, then the touch pad.
+##
+## Layout facts other UI parts read: `size` (logical canvas), `inset_side / inset_top / inset_bottom`
+## (safe area, logical px), `mx / my / bottom` (edge margins including the insets), `ctrl_scale`.
+## The bottom strip (Cfg.CTRL_ZONE px above the bottom inset) belongs to the touch pad: the HUD
+## draws nothing there.
 
 const HUD := "res://src/ui/hud.gd"
 const PAD := "res://src/ui/touch_pad.gd"
@@ -16,7 +21,8 @@ const TITLE := "res://src/ui/title_screen.gd"
 const PAUSE := "res://src/ui/pause_screen.gd"
 const RESULT := "res://src/ui/result_screen.gd"
 
-const RESUME_RAMP := 0.5
+const RESUME_RAMP := 0.45          # leaving the pause menu: the fight eases back in
+const PICK_RAMP := 0.0             # after an augment pick: straight back to the fight, at full speed
 
 var size: Vector2 = Vector2(Cfg.VIEW_W, Cfg.VIEW_H)   # logical canvas size
 var inset_side: float = 0.0        # safe-area inset used on BOTH sides (thumbs mirror)
@@ -28,12 +34,14 @@ var bottom: float = 0.0            # margin from the bottom (gesture-bar inset)
 var ctrl_scale: float = 1.0        # touch-control size multiplier (settings × tablet factor)
 
 var hud: Control = null             # null until src/ui/hud.gd exists (the game runs without it)
-var pad: Control = null
+var pad: Control = null             # src/ui/touch_pad.gd (floating stick + skill buttons)
 var screen: UiScreen = null
 
 var _resume_t: float = -1.0
+var _resume_dur: float = RESUME_RAMP
 var _pending_banner: Dictionary = {}
 var _pending_at: float = -1.0
+var _last_rt: float = 0.0
 
 
 func _ready() -> void:
@@ -80,6 +88,12 @@ func measure() -> void:
 			inset_side = minf(maxf(l, r), size.x * 0.06)
 			inset_top = minf(maxf(0.0, float(safe.position.y)) * k, size.y * 0.07)
 			inset_bottom = minf(maxf(0.0, float(win.y - safe.end.y)) * k, size.y * 0.05)
+	elif G.args.has("inset"):
+		# dev: --inset=TOP,BOTTOM,SIDE (logical px) fakes a notch / gesture bar to check layouts
+		var v := String(G.args.inset).split(",")
+		inset_top = float(v[0])
+		inset_bottom = float(v[1]) if v.size() > 1 else 0.0
+		inset_side = float(v[2]) if v.size() > 2 else 0.0
 	mx = 20.0 + inset_side
 	my = 14.0 + inset_top
 	bottom = 10.0 + inset_bottom
@@ -98,6 +112,7 @@ func measure() -> void:
 			n.set("_dirty_layout", true)
 	if screen != null:
 		screen.layout()
+		screen.queue_redraw()
 
 
 func playing() -> bool:
@@ -116,6 +131,7 @@ func show_screen(s: UiScreen) -> void:
 	add_child(s)
 	s.layout()
 	s.opened()
+	s.queue_redraw()
 	_release()
 	_resume_t = -1.0
 
@@ -145,7 +161,11 @@ func open_title() -> void:
 	if s == null:
 		start_game()
 		return
+	# the title sits on the empty court with the bare figure idling: make sure the world is that
+	if G.dir != null and (G.dir.phase != Director.Phase.IDLE or G.player == null or G.player.job == null):
+		G.dir.to_title()
 	_show_play_ui(false)
+	s.call("setup")
 	show_screen(s)
 
 
@@ -207,28 +227,32 @@ func open_result(res: Dictionary) -> void:
 	show_screen(s)
 
 
-func open_pause(settings_only: bool = false) -> void:
+## The pause menu. Only while a fight is running (the argument is kept for old callers).
+func open_pause(_settings_only: bool = false) -> void:
+	if not playing():
+		return
 	var s := _open(PAUSE)
 	if s == null:
 		return
-	if not settings_only:
-		if not playing():
-			return
-		G.world.paused = true
-	s.call("setup", settings_only)
+	G.world.paused = true
+	s.call("setup")
 	show_screen(s)
 
 
 func resume() -> void:
 	close_screen()
 	G.world.paused = false
-	G.world.time_scale = 0.0
-	_resume_t = 0.0
+	ease_in_world(RESUME_RAMP)
 
 
-## Called by a screen after an augment pick / awakening: the world eases back in.
-func ease_in_world() -> void:
+## The world eases back in over `ramp` seconds (a screen calls this when it hands the game back).
+func ease_in_world(ramp: float = PICK_RAMP) -> void:
+	if ramp <= 0.0:
+		G.world.time_scale = 1.0
+		_resume_t = -1.0
+		return
 	G.world.time_scale = 0.0
+	_resume_dur = ramp
 	_resume_t = 0.0
 
 
@@ -237,7 +261,7 @@ func banner(kind: StringName, data: Dictionary) -> void:
 		hud.call("banner", kind, data)
 
 
-## Show a banner `delay` real seconds from now (the awakening title during its cinematic).
+## Show a banner `delay` real seconds from now (kept for content that times a notice to a cinematic).
 func banner_later(kind: StringName, data: Dictionary, delay: float) -> void:
 	_pending_banner = {"kind": kind, "data": data}
 	_pending_at = G.rt + delay
@@ -259,11 +283,10 @@ func on_run_start() -> void:
 
 # --- app lifecycle ---------------------------------------------------------------------------------------------
 
-## Android back / Esc.
+## Android back / Esc: an open screen decides; in a fight it pauses (a run is never lost to it).
 func on_back() -> void:
 	if screen != null:
-		if not screen.back():
-			pass
+		screen.back()
 		return
 	if playing():
 		open_pause()
@@ -271,6 +294,8 @@ func on_back() -> void:
 
 func on_focus_lost() -> void:
 	_release()
+	if screen != null:
+		screen.release_all()
 	if playing() and not G.bot:
 		open_pause()
 
@@ -278,10 +303,15 @@ func on_focus_lost() -> void:
 # --- frame ------------------------------------------------------------------------------------------------------
 
 func _process(delta: float) -> void:
-	var dt := G.fixed_dt if G.fixed_dt > 0.0 else delta
+	# The UI runs on the game's real clock (G.rt: unscaled, keeps running while the world is paused),
+	# so the test tools' times (--tap, --autopick, --shot-at) and the UI's own agree even with --fast.
+	var dt := G.rt - _last_rt
+	_last_rt = G.rt
+	if dt <= 0.0:
+		dt = minf(delta, 0.05)
 	if _resume_t >= 0.0:
 		_resume_t += dt
-		var f := clampf(_resume_t / RESUME_RAMP, 0.0, 1.0)
+		var f := clampf(_resume_t / _resume_dur, 0.0, 1.0)
 		G.world.time_scale = f
 		if f >= 1.0:
 			_resume_t = -1.0
@@ -306,7 +336,7 @@ func _input(ev: InputEvent) -> void:
 		var e := ev as InputEventScreenTouch
 		if screen != null:
 			screen.touch(e.index, e.position, e.pressed)
-		elif e.pressed and hud != null and hud.visible and bool(hud.call("pause_hit", e.position)):
+		elif e.pressed and hud != null and hud.visible and playing() and bool(hud.call("pause_hit", e.position)):
 			Sfx.play(&"ui_tap", 0.6)
 			open_pause()
 		elif pad != null and pad.visible:
