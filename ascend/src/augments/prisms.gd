@@ -41,7 +41,7 @@ class_name Prisms
 ## the line is pricked), +26 % to one who runs rings round them (three jobs; against the same rings without it).
 ## 우산 takes 45 % off what he loses (a third in a crowd, half against one big enemy; six jobs, four seeds) and adds +2 %.
 ## (stage 9, six jobs, two or three seeds, 70 s, a player who does nothing special:) 징검다리 +15 %, 팽이 +21 %, 피아노 +16 %,
-## 불꽃놀이 +21 %, 한 줄로 묶기 +15 %. Who runs to the stones gets +32 % out of them and who chases the top +33 %
+## 불꽃놀이 +21 %, 한 줄로 묶기 +14 %. Who runs to the stones gets +32 % out of them and who chases the top +33 %
 ## (against the same running about without them).
 ## The ones that ADD damage (칼바람, 벼락,
 ## 회전 칼날, 터지는 치명타, 달리며 베기, 튕기는 평타, 작은 새, 볼링, 큰 망치, 주먹세례, 폭탄 돌리기, 부메랑, 박치기,
