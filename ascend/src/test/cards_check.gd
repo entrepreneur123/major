@@ -704,6 +704,7 @@ func _check_recast(x: float, x2: float) -> void:
 func _check_prompt(x: float, x2: float) -> void:
 	for wait: float in [0.0, 0.9, 1.1]:
 		var left: Array[float] = []
+		var most := 0.0                      # (a cooldown never ends before its floor)
 		for n in 3:
 			_fresh(&"prompt", n)
 			_dummy(_p.position + Vector2(0, -90))
@@ -712,9 +713,10 @@ func _check_prompt(x: float, x2: float) -> void:
 			var at := _cast(false)
 			assert(at >= 0.0)
 			left.append(_p.cd_skill.ready_at - at)
+			most = _p.cd_skill.total - (_p.cd_skill.min_ready_at - at)
 		var on := 1.0 if wait < 1.0 else 0.0
 		_say(&"prompt", "%s used %.1f s after it came back" % ["on" if on > 0.0 else "off", wait], x * on, left[0] - left[1], 0.02)
-		_say(&"prompt", "%s used %.1f s after it came back x2" % ["on" if on > 0.0 else "off", wait], x2 * on, left[0] - left[2], 0.02)
+		_say(&"prompt", "%s used %.1f s after it came back x2" % ["on" if on > 0.0 else "off", wait], minf(x2, most) * on, left[0] - left[2], 0.02)
 	var cap: float = Perks.CAPS[&"fx_prompt"]
 	_fresh(&"prompt", int(ceil(cap / x)) + 1)
 	_dummy(_p.position + Vector2(0, -90))
