@@ -92,15 +92,22 @@ func _fresh(id: StringName, n: int) -> void:
 
 ## What a job does by itself would be read into the card's number: the knight's shield (it stops a blow every
 ## few seconds, and his next one is harder), the archer's standing speed, the driver's gears, and what the
-## hacker's viruses and the cook's hot pan add to a blow are switched off. (The hacker's skill IS his viruses:
-## that one keeps its damage.)
+## hacker's viruses and the cook's hot pan add to a blow are switched off, the fireman's water does not slow and
+## the trainer's dog does not bite. (The hacker's skill IS his viruses: that one keeps its damage.)
 static func quiet_job(p: Player) -> void:
 	var knight := p.job.id == &"knight"
+	var tamer := p.job.id == &"tamer"
 	p.on(&"update", func(_dt: float) -> void:
 		p.stats.remove(&"archer_steady")
 		p.stats.remove(&"driver_gear")
 		if knight:
-			p.job.set(&"_block_at", G.t + 99.0), &"check")
+			p.job.set(&"_block_at", G.t + 99.0)
+		if tamer:
+			for dog: Variant in p.job.get(&"_dogs"):
+				if is_instance_valid(dog):
+					dog.wait = 9.0, &"check")
+	if p.job.id == &"fireman":
+		p._hooks[&"hit"] = (p._hooks.get(&"hit", []) as Array).filter(func(a: Array) -> bool: return a[0] != &"job")
 	if knight:
 		p.job.set(&"_block_at", G.t + 99.0)
 	if p.job.id == &"hacker" or p.job.id == &"cook":
