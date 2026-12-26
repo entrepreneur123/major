@@ -41,6 +41,16 @@ def blade(p, b, ang, ln, w, bend=.2, col=COL, lw=3.4, root=.34):
     p.stroke([b, m, e], w, col, root, .95, .05, line=INK if lw else None, lw=lw, n=40)
 
 
+def straw(p, b, ang, ln, w, bend=.4, col=COL, lw=2.6):
+    """A blade that flies: long, narrow, torn off below, curled over on top like a shaving."""
+    d, n = (math.cos(ang), math.sin(ang)), (-math.sin(ang), math.cos(ang))
+    k = ln * 1.2
+    at = lambda u, s: (b[0] + d[0] * k * u + n[0] * k * s, b[1] + d[1] * k * u + n[1] * k * s)
+    s = 1 if bend >= 0 else -1
+    c = abs(bend)
+    p.stroke([at(0, 0), at(.32, -.10 * s), at(.66, .02 * s), at(.92, .30 * c * s), at(.96, .62 * c * s), at(.80, .74 * c * s)], w * .46, col, .3, .75, .06, line=INK, lw=lw, n=60)
+
+
 def tuft(p, b, ang, ln, n=4, w=11, spread=.42, earth=0.0, col=COL, lw=3.4):
     """A tuft torn out: a few blades from one root, no two of a length, a lump of earth with hairs of root on it."""
     R = p.rng.uniform
@@ -48,7 +58,7 @@ def tuft(p, b, ang, ln, n=4, w=11, spread=.42, earth=0.0, col=COL, lw=3.4):
     p.rng.shuffle(order)
     for i in order:
         k = (i + .5) / n - .5
-        blade(p, (b[0] + R(-2, 2), b[1] + R(-2, 2)), ang + k * 2 * spread + R(-.08, .08), ln * R(.62, 1.08), w * R(.8, 1.15), k * .9 + R(-.1, .1),
+        blade(p, (b[0] + R(-2, 2), b[1] + R(-2, 2)), ang + k * 2 * spread + R(-.08, .08), ln * R(.66, 1.18), w * R(.62, .92), k * 1.1 + R(-.12, .12),
               col if i % 3 else WHT, lw, .12)
     if earth:
         clod(p, b, earth, ang + math.pi)
@@ -163,13 +173,13 @@ def hit(f, v):
         cord(p, spring((x + 62, y + 4 * m), 84, .72, 60, .86, t, 1.0, m, 30), 9, COL, 3.2, .2, .6, 4)
         p.stroke(spring((x - 24, y - 6 * m), 58, .8, 40, .86, t, 5.0, m, 30), 5, INK, .2, .7, .1, .5)
     elif f == 3:
-        p.stroke(loop((x - 74, y - 48 * m), 17, 3.9 * m, -1.0 * m, .8, t, (22, -8 * m), .3, 20), 7.5, COL, .3, .6, .06, line=INK, lw=3.2)
-        p.stroke(loop((x + 88, y + 44 * m), 18, -2.4 * m, 2.6 * m, .8, t, (24, 10 * m), .2, 20), 7.5, COL, .3, .6, .06, line=INK, lw=3.2)
-        p.stroke(loop((x + 104, y - 54 * m), 13, -2.6 * m, 1.8 * m, .8, t, (12, -6 * m)), 6, INK, .3, .6)
-        p.stroke(loop((x - 50, y + 66 * m), 10, 2.6 * m, -1.4 * m, .8, t, (-8, 6 * m)), 5, INK, .3, .6)
+        cord(p, spring((x - 8, y - 70 * m), 27, 1.35, 44, .8, -.5 * m, 3.6, m, 40), 6.5, COL, 2.8, .25, .5, 1)
+        cord(p, spring((x + 92, y + 40 * m), 25, 1.2, 52, .8, .4 * m, 2.0, m, 40), 6.5, COL, 2.8, .25, .5, 1)
+        p.stroke(spring((x + 116, y - 44 * m), 17, .8, 34, .8, -.4 * m, 3.2, m, 24), 4.5, INK, .3, .6)
+        p.stroke(spring((x - 44, y + 70 * m), 14, .7, 26, .8, .6 * m, 2.6, m, 24), 4, INK, .3, .6)
     else:
-        p.stroke(loop((x - 92, y - 62 * m), 11, 3.4 * m, -.4 * m, .9, t), 6, COL, .3, .6, line=INK, lw=2.8)
-        p.stroke(loop((x + 124, y + 62 * m), 10, -2.0 * m, 1.4 * m, .9, t), 6, INK, .3, .6)
+        p.stroke(spring((x + 4, y - 92 * m), 15, .75, 30, .8, -.5 * m, 3.4, m, 24), 5, COL, .3, .6, line=INK, lw=2.4)
+        p.stroke(spring((x + 124, y + 62 * m), 13, .7, 28, .8, .5 * m, 2.4, m, 24), 4.5, INK, .3, .6)
     return p
 
 
@@ -280,13 +290,13 @@ def turf(f, v):
     elif f == 2:
         tuft(p, (X(-102), y - 26), A(-2.0), 44, 3, 11, .5, 11)
         tuft(p, (X(34), y - 78), A(1.9), 52, 3, 12, .6, 14)
-        blade(p, (X(-34), y - 96), A(-1.2), 42, 10, .5)
-        blade(p, (X(112), y - 34), A(2.2), 36, 10, -.4, WHT)
+        straw(p, (X(-34), y - 96), A(-1.2), 42, 10, .5)
+        straw(p, (X(112), y - 34), A(2.2), 36, 10, -.4, WHT)
         for dx, dy, r in ((-8, -30, 7), (78, -20, 7), (-66, -4, 5)):
             clod(p, (X(dx), y + dy), r)
     else:
-        blade(p, (X(-54), y - 44), A(-1.9), 34, 9, .5)
-        blade(p, (X(60), y - 24), A(1.7), 30, 9, -.5, WHT)
+        straw(p, (X(-54), y - 44), A(-1.9), 34, 9, .5)
+        straw(p, (X(60), y - 24), A(1.7), 30, 9, -.5, WHT)
         clod(p, (X(22), y - 2), 5)
     return p
 
@@ -303,30 +313,30 @@ def scratch(f, v):
         clod(p, (x - 22, y - 20), 6)
         clod(p, (x - 88 + 20 * v, y - 6), 5)
     else:
-        blade(p, (x - 92, y - 20), 2.6, 32, 9, .5 - v)
-        blade(p, (x - 66, y - 40 + 14 * v), -2.2, 26, 8, -.4, WHT)
+        straw(p, (x - 92, y - 20), 2.6, 32, 9, .5 - v)
+        straw(p, (x - 66, y - 40 + 14 * v), -2.2, 26, 8, -.4, WHT)
         clod(p, (x - 50, y - 6), 4.4)
     return p
 
 
 def bits(f, v):
     """What flies about: a tuft with its root · a blade · a clod · a white blade, bent · hair · a leaf of clover."""
-    p = Page(110, 110, 1100 + f, (55, 55), 40)
+    p = Page(124, 124, 1100 + f, (62, 62), 40)
     if f == 0:
-        tuft(p, (57, 66), -1.6, 44, 4, 11, .55, 11)
+        tuft(p, (64, 73), -1.6, 44, 4, 11, .55, 11)
     elif f == 1:
-        blade(p, (28, 68), -.5, 62, 13, .5)
+        straw(p, (33, 74), -.5, 62, 13, .5)
     elif f == 2:
-        clod(p, (55, 55), 17)
+        clod(p, (62, 62), 17)
     elif f == 3:
-        blade(p, (30, 44), .5, 58, 12, -.55, WHT)
+        straw(p, (36, 51), .5, 58, 12, -.55, WHT)
     elif f == 4:
         for i in range(3):
-            p.stroke([(35 + 8 * i, 73), (47 + 9 * i, 51), (69 + 6 * i, 37 + 4 * i)], 7, INK if i != 1 else COL, .1, .8, n=26)
+            p.stroke([(42 + 8 * i, 80), (54 + 9 * i, 58), (76 + 6 * i, 44 + 4 * i)], 7, INK if i != 1 else COL, .1, .8, n=26)
     else:
-        blade(p, (55, 73), -2.3, 42, 13, .3)
-        blade(p, (57, 73), -.9, 46, 13, -.35, WHT)
-        blade(p, (55, 75), -1.6, 30, 11, .1)
+        blade(p, (62, 80), -2.3, 42, 13, .3)
+        blade(p, (64, 80), -.9, 46, 13, -.35, WHT)
+        blade(p, (62, 82), -1.6, 30, 11, .1)
     return p
 
 
@@ -371,17 +381,17 @@ def call(f, v):
         if col is INK:
             p.stroke(q, w, INK, .2, .5, .05, n=140)
         else:
-            p.stroke(q, w, col, .2, .5, .05, line=INK, lw=3.6, n=140)
+            p.stroke(q, w, col, .2, .5, .05, line=INK, lw=2.8, n=140)
     if f == 0:
-        shrill(-.05, 14, 104, 12, 12, 10, COL)
-        shrill(-.62, 26, 74, 5, 8, 9, INK)
-        shrill(.55, 26, 66, 5, 8, 9, INK, 2)
+        shrill(-.05, 14, 104, 12, 13, 7, COL)
+        shrill(-.62, 26, 74, 5, 9, 6, INK)
+        shrill(.55, 26, 66, 5, 9, 6, INK, 2)
     elif f == 1:
-        shrill(-.05, 34, 214, 21, 20, 11, COL)
-        shrill(-.56, 44, 158, 9, 13, 9.5, INK)
-        shrill(.48, 44, 140, 9, 12, 9.5, INK, 2)
+        shrill(-.05, 34, 214, 21, 23, 8, COL)
+        shrill(-.56, 44, 158, 9, 15, 6.5, INK)
+        shrill(.48, 44, 140, 9, 14, 6.5, INK, 2)
     elif f == 2:
-        shrill(-.05, 122, 256, 22, 12, 11, COL, 2)
+        shrill(-.05, 122, 256, 22, 15, 7, COL, 2)
         shrill(-.5, 120, 196, 9, 8, 8, INK, 1)
         shrill(.44, 104, 172, 9, 7, 8, INK, 2)
     else:
@@ -394,7 +404,7 @@ def call(f, v):
 
 def start(f, v):
     """Off he goes: a tuft of grass flies up behind him, with its root · it turns over · blades."""
-    p = Page(170, 140, 1160 + 20 * v + f, (118, 106), 60)
+    p = Page(196, 146, 1160 + 20 * v + f, (142, 110), 60)
     x, y = p.c
     if f == 0:
         p.stroke([(x + 26, y + 8), (x - 14, y + 13), (x - 44, y + 7)], 10, INK, .2, .7, .1)
@@ -404,15 +414,15 @@ def start(f, v):
         clod(p, (x - 22, y - 16), 7)
         clod(p, (x - 78, y - 4), 5)
     else:
-        blade(p, (x - 74, y - 40), 2.9 + .3 * v, 34, 10, .5)
-        blade(p, (x - 52, y - 12), -2.7, 28, 9, -.5, WHT)
+        straw(p, (x - 74, y - 40), 2.9 + .3 * v, 34, 10, .5)
+        straw(p, (x - 52, y - 12), -2.7, 28, 9, -.5, WHT)
     return p
 
 
 def stop(f, v):
     """His heels dig in: the turf rolls up before them like a carpet, blades standing out of it · it bursts open · bits.
     (ahead = +x)"""
-    p = Page(250, 150, 1200 + f, (84, 116), 60)
+    p = Page(262, 164, 1200 + f, (86, 128), 60)
     x, y = p.c
     if f == 0:
         p.stroke([(x - 70, y + 6), (x - 10, y + 12), (x + 46, y + 9)], 11, INK, .7, .2, .1)
@@ -426,15 +436,15 @@ def stop(f, v):
         clod(p, (x + 56, y - 20), 8)
         clod(p, (x + 60, y + 6), 7)
     else:
-        blade(p, (x + 112, y - 40), .2, 34, 10, .5)
-        blade(p, (x + 128, y - 8), .7, 28, 9, -.5, WHT)
+        straw(p, (x + 112, y - 40), .2, 34, 10, .5)
+        straw(p, (x + 128, y - 8), .7, 28, 9, -.5, WHT)
         clod(p, (x + 84, y + 2), 6)
     return p
 
 
 def miss(f, v):
     """It went where he no longer is (along +x): the grass is mown there, the tips fly on · and fall."""
-    p = Page(270, 170, 1220 + f, (112, 108), 66)
+    p = Page(286, 182, 1220 + f, (114, 114), 66)
     x, y = p.c
     if f == 0:
         p.stroke([(x - 96, y + 6), (x - 10, y - 8), (x + 92, y - 6), (x + 142, y + 2)], 11, COL, .6, .3, .08, .9)
@@ -443,13 +453,13 @@ def miss(f, v):
             blade(p, (x + dx, y + 46), a, l, w, .3 * math.cos(a) + .1, c)
     elif f == 1:
         for dx, dy, a, l, w, bend, c in ((-34, -26, -.7, 40, 12, .5, COL), (22, -58, .5, 30, 10, -.5, WHT), (54, -30, -.1, 44, 12, .4, COL), (112, -48, 1.0, 26, 9, .5, COL), (96, 4, .2, 22, 8, -.4, WHT)):
-            blade(p, (x + dx, y + dy), a, l, w, bend, c)
+            straw(p, (x + dx, y + dy), a, l, w, bend, c)
         for dx, l in ((-57, 13), (-50, 20), (-16, 12), (31, 23), (40, 11)):
             p.stroke([(x + dx, y + 48), (x + dx + 2, y + 48 - l * .6), (x + dx + 4, y + 48 - l)], 8, INK, .3, .35, .1, n=16)
     else:
-        blade(p, (x + 30, y + 2), 1.1, 34, 10, .5)
-        blade(p, (x + 118, y - 20), .4, 26, 9, -.5, WHT)
-        blade(p, (x + 82, y + 22), 2.0, 22, 8, .4)
+        straw(p, (x + 30, y + 2), 1.1, 34, 10, .5)
+        straw(p, (x + 118, y - 20), .4, 26, 9, -.5, WHT)
+        straw(p, (x + 82, y + 22), 2.0, 22, 8, .4)
     return p
 
 

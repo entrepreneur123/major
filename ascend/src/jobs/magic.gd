@@ -613,10 +613,15 @@ func _node() -> Cards:
 		if not _legacy_mode:
 			_node_ref.leave = _leave
 		_node_ref.on_bird = _bird_hit
+		_node_ref.head_at = _face_at
 		_node_ref.on_leap = _fx_shadow
 		_node_ref.on_land = _rabbit_land
 		G.world.add_extra(_node_ref)
 	return _node_ref
+
+
+func _face_at() -> Vector2:
+	return _pl.to_world(_pl.j.p[Rig.J_HEAD]) if _pl != null and is_instance_valid(_pl) else Vector2.INF
 
 
 func _home() -> Vector2:
