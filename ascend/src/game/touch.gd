@@ -40,13 +40,13 @@ const TABLE := {
 	&"mage": {"mark": [&"mage", &"hit"], "under": false, "size": 1.0, "plus": 0.0, "stop": 0.8, "kick": 0.8, "knock": 1.0, "squash": 0.9,
 		"way": &"along", "zoom": true, "shake": &"", "sfx": &"hit_mage", "heavy": &"heavy_mage", "buzz": [10]},
 	# fire is soft: the body gives, nothing hard about it
-	&"mage_fire": {"mark": [&"mage", &"hit_fire"], "under": true, "size": 1.0, "plus": 0.0, "stop": 0.7, "kick": 0.7, "knock": 1.0, "squash": 1.3,
+	&"mage_fire": {"mark": [&"mage_fire", &"hit"], "under": true, "size": 1.0, "plus": 0.0, "stop": 0.7, "kick": 0.7, "knock": 1.0, "squash": 1.3,
 		"way": &"along", "zoom": true, "shake": &"flop", "sfx": &"hit_mage_fire", "heavy": &"heavy_mage_fire", "buzz": [14]},
 	# ice is hard and brittle: a short dead stop, the body does not give at all
-	&"mage_ice": {"mark": [&"mage", &"hit_ice"], "under": true, "size": 1.0, "plus": 0.0, "stop": 1.35, "kick": 1.1, "knock": 0.8, "squash": 0.4,
+	&"mage_ice": {"mark": [&"mage_ice", &"hit"], "under": true, "size": 1.0, "plus": 0.0, "stop": 1.35, "kick": 1.1, "knock": 0.8, "squash": 0.4,
 		"way": &"along", "zoom": true, "shake": &"none", "sfx": &"hit_mage_ice", "heavy": &"heavy_mage_ice", "buzz": [12]},
 	# lightning: nothing moves but the body, and that will not stop twitching
-	&"mage_bolt": {"mark": [&"mage", &"hit_bolt"], "under": false, "size": 1.0, "plus": 0.0, "stop": 0.6, "kick": 0.6, "knock": 0.8, "squash": 0.7,
+	&"mage_bolt": {"mark": [&"mage_bolt", &"hit"], "under": false, "size": 1.0, "plus": 0.0, "stop": 0.6, "kick": 0.6, "knock": 0.8, "squash": 0.7,
 		"way": &"along", "zoom": true, "shake": &"twitch", "sfx": &"hit_mage_bolt", "heavy": &"heavy_mage_bolt", "buzz": [6, 24, 6]},
 	# an arrow goes THROUGH: the shortest stop of all, no zoom, the body is hardly moved
 	&"archer": {"mark": [&"archer", &"hit"], "under": false, "size": 1.0, "plus": 0.0, "stop": 0.4, "kick": 0.7, "knock": 0.8, "squash": 0.6,

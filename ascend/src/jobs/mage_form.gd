@@ -76,7 +76,12 @@ func shove(_p: Player, _list: Array[Enemy]) -> void:
 	pass
 
 
-## ... and what that looks like (`r` = how far it reached). False = mage.gd's own ring.
+## The opening: the staff's foot has come down on the floor at `at`. True = the element has answered.
+func fx_open(_p: Player, _at: Vector2) -> bool:
+	return false
+
+
+## ... and what that looks like (`r` = how far it reached). False = mage.gd's own.
 func fx_shove(_p: Player, _r: float) -> bool:
 	return false
 

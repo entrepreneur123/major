@@ -9,11 +9,11 @@ extends "res://src/jobs/mage_form.gd"
 ##   skill   불덩이: a ball of fire falls where enemies are thickest. Wider than 마력 폭발, and it
 ##           leaves everything it touched burning at three stacks.
 ##
-## Fire is told by its SHAPES, not by red: licking tongues (three drawings of one flame, changed
-## every few frames), soot-ink contours, a pale core. The colour is a hot amber (Pal.MAGE_FIRE) that
+## Fire is told by its DRAWINGS, not by red (tools/fx/jobs/mage_fire.py): licking tongues that boil (six
+## drawings of one flame, twelve a second), torn off at their ends, soot-ink contours, a pale core. The colour is a hot amber (Pal.MAGE_FIRE) that
 ## sits at GOLD's hue, so it is ONLY EVER A FLAME (a tongue in an ink contour) or an ember line:
-## never a number, a text, a pip, a ring, a disc or a star. Blasts, impacts and the thin hoop where
-## the skill will land are soot (ink) and paper; the flames stand on them.
+## never a number, a text, a pip, a ring, a disc or a star. The circle written where the skill will
+## land is soot; the flames stand on it.
 
 const BURN := &"mage_burn"
 const BURN_MAX := 5
@@ -45,23 +45,13 @@ const CINE_T_RAMP := 1.60
 
 const SOOT := Pal.DARK
 
-## One flame, three drawings (unit space: x across, y up the flame; the root sits on y = 0, the tip
-## near y = 2). All are star-convex around FLAME_C. Built once.
-const FLAME_C := Vector2(0.0, 0.5)
-static var FLAMES: Array[PackedVector2Array] = [
-	Ink.closed_curve(PackedVector2Array([
-		Vector2(0.0, -0.06), Vector2(0.56, 0.14), Vector2(0.64, 0.58), Vector2(0.32, 0.98), Vector2(0.20, 1.46),
-		Vector2(-0.12, 1.96), Vector2(-0.20, 1.34), Vector2(-0.38, 1.0), Vector2(-0.72, 1.2), Vector2(-0.72, 0.58), Vector2(-0.54, 0.12),
-	]), 2),
-	Ink.closed_curve(PackedVector2Array([
-		Vector2(0.0, -0.06), Vector2(0.54, 0.12), Vector2(0.74, 0.56), Vector2(0.72, 1.06), Vector2(0.40, 0.92),
-		Vector2(0.24, 1.3), Vector2(0.14, 1.84), Vector2(-0.16, 1.4), Vector2(-0.34, 0.98), Vector2(-0.64, 0.6), Vector2(-0.56, 0.14),
-	]), 2),
-	Ink.closed_curve(PackedVector2Array([
-		Vector2(0.0, -0.06), Vector2(0.50, 0.12), Vector2(0.62, 0.52), Vector2(0.40, 0.96), Vector2(0.30, 1.5),
-		Vector2(0.02, 2.1), Vector2(-0.08, 1.52), Vector2(-0.34, 1.12), Vector2(-0.62, 0.84), Vector2(-0.66, 0.44), Vector2(-0.50, 0.1),
-	]), 2),
-]
+const BOIL := 12.0                   # drawings a second of a flame that stays
+static var A_FLAME := Brush.art(&"mage_fire", &"flame")
+static var A_BALL := Brush.art(&"mage_fire", &"ball")
+static var A_CAST := Brush.art(&"mage_fire", &"cast")
+static var A_BURST := Brush.art(&"mage_fire", &"burst")
+static var A_LICKS := Brush.art(&"mage_fire", &"hit")
+static var A_RING := Brush.art(&"mage", &"ring")
 
 var _burn_t: float = BURN_TICK
 var _scratch: Array[Enemy] = []      # reused every burn tick (never held across a step)
@@ -160,30 +150,27 @@ func has_marks() -> bool:
 	return false                      # nobody burns: the bolt node keeps its last drawing
 
 
-## The flames on whoever burns: one tongue, a second from three stacks. They stand on the body, in
-## front of it, and change drawing every 5 frames (each body out of step with the next).
+## The flames on whoever burns: one that grows with the burn, a second beside it from three stacks. They stand on
+## the body, in front of it, and boil (each body out of step with the next).
 func draw_marks(ci: CanvasItem) -> void:
-	var beat := int(G.t * 12.0)
+	var beat := int(G.t * BOIL)
 	for e in G.world.enemies:
 		if e.dead:
 			continue
 		var n := e.stack_n(BURN)
 		if n <= 0:
 			continue
-		var k := (beat + e.seed_id) % 3
-		var sz := clampf(e.radius * 0.5, 8.0, 20.0) + float(n) * 0.9
-		var at := e.position + Vector2(0.0, -e.radius * 0.3 - e.z)
-		var lean := 0.12 if (k % 2) == 0 else -0.12
-		_flame(ci, k, at + Vector2(-e.radius * 0.35, 0.0), Vector2(sz, 0.0), Vector2(sz * lean, -sz), 2.0)
+		var k := beat + e.seed_id
+		var sz := clampf(e.radius * 0.5, 8.0, 20.0) + float(n) * 1.1
+		var at := e.position + Vector2(-e.radius * 0.35, -e.radius * 0.3 - e.z)
+		_flame(ci, k, at, Vector2.UP, sz * 0.72)
 		if n >= 3:
-			var s2 := sz * 0.72
-			_flame(ci, (k + 1) % 3, at + Vector2(e.radius * 0.5, e.radius * 0.15), Vector2(-s2, 0.0), Vector2(-s2 * lean, -s2), 2.0)
+			_flame(ci, k + 2, at + Vector2(e.radius * 0.85, e.radius * 0.15), Vector2.UP, -sz * 0.5)
 
 
-## One flame drawing `k` rooted at `o`: `bx` across it, `by` from root to tip.
-static func _flame(ci: CanvasItem, k: int, o: Vector2, bx: Vector2, by: Vector2, lw: float) -> void:
-	Ink.form(ci, FLAMES[k], o, bx, by, Pal.MAGE_FIRE, SOOT, lw, FLAME_C, 2)
-	Ink.taper(ci, o + by * 0.22, o + by * 0.92 + bx * 0.04, bx.length() * 0.62, 1.0, Pal.MAGE_FIRE_B)
+## The flame's drawing `k` standing on `o`, its tip toward `up`; r < 0 = mirrored.
+static func _flame(ci: CanvasItem, k: int, o: Vector2, up: Vector2, r: float) -> void:
+	Brush.stamp(ci, A_FLAME, k % 6, 0, o, Vector2(-up.y, up.x) * r, up * -absf(r), Pal.MAGE_FIRE)
 
 
 # ---- the bolts ------------------------------------------------------------------------------------------------------
@@ -226,34 +213,36 @@ func shove(_p: Player, list: Array[Enemy]) -> void:
 
 
 func fx_shove(p: Player, r: float) -> bool:
-	G.fx.ring(p.position, r * 0.25, r, 0.2, SOOT, 5.0, 0.62)
-	_fx_tongues(p.position, r * 1.3, 8, 0.22)
+	G.fx.play(A_BURST, p.position + Vector2(0.0, 6.0), Vector2.RIGHT, r * 0.82, 0.3, {"col": Pal.MAGE_FIRE, "under": true, "flip": p.facing < 0})
+	_fx_tongues(p.position, r * 1.15, 5, 0.26)
+	return true
+
+
+## The opening: the fire comes up out of the floor round the staff's foot.
+func fx_open(p: Player, at: Vector2) -> bool:
+	G.fx.play(A_BURST, at + Vector2(0.0, 4.0), Vector2.RIGHT, 46.0, 0.42, {"col": Pal.MAGE_FIRE, "under": true, "flip": p.facing < 0})
+	Sfx.play(&"fuse", 0.3, 1.2)
 	return true
 
 
 func bolt_end(_kind: int, at: Vector2, _dir: Vector2) -> void:
-	_fx_puff(at + Vector2(0.0, -30.0))
+	# a flame that found nobody goes out: a rag of it goes up
+	G.fx.play(A_LICKS, at + Vector2(0.0, -30.0), Vector2.UP, 24.0, 0.14, {"col": Pal.MAGE_FIRE, "from": 3})
 
 
-## A flying flame: the head leads, the tongue trails behind it and flickers.
+## A flying flame: the head leads, what it is made of is torn off behind it.
 func draw_bolt(ci: CanvasItem, kind: int, at: Vector2, dir: Vector2, age: float, id: int) -> bool:
-	var r := 10.5 if kind == K_BIG else (6.0 if kind == K_ECHO else 7.5)
-	var k := (int(age * 20.0) + id) % 3
-	var n := Vector2(-dir.y, dir.x)
-	var grow := minf(1.0, age * 12.0 + 0.35)
-	_flame(ci, k, at + dir * (r * 0.55), n * r, dir * (-r * 1.7 * grow), 2.2)
+	var r := 18.0 if kind == K_BIG else (10.0 if kind == K_ECHO else 12.5)
+	Brush.put(ci, A_BALL, (int(age * 16.0) + id) % 3, 0, at, dir, r * minf(1.0, age * 12.0 + 0.4), Pal.MAGE_FIRE, Brush.PLAIN, 1.0, id % 2 == 0)
 	return true
 
 
 func fx_cast(_p: Player, kind: int, at: Vector2, dir: Vector2) -> bool:
-	# the flame leaves the fork: a soot puff and embers (the flame itself is the bolt)
-	var fx := G.fx
-	if kind == K_BIG:
-		fx.ring(at, 6.0, 34.0, 0.12, SOOT, 3.5, 1.0)
-		fx.sparks(at, Vector2.UP, 3, Pal.MAGE_FIRE, 300.0, 0.7, 0.2, 3.0)
-	else:
-		fx.ring(at, 3.0, 15.0 if kind == K_ECHO else 19.0, 0.08, SOOT, 2.5, 1.0)
-		fx.sparks(at, dir, 1, Pal.MAGE_FIRE, 260.0, 0.9, 0.14, 2.5)
+	# it leaves the fork with a spurt; the big one spits embers
+	var big := kind == K_BIG
+	G.fx.play(A_CAST, at - dir * 4.0, dir, 48.0 if big else (24.0 if kind == K_ECHO else 31.0), 0.15 if big else 0.11, {"col": Pal.MAGE_FIRE})
+	if big:
+		G.fx.sparks(at, Vector2.UP, 3, Pal.MAGE_FIRE, 300.0, 0.7, 0.2, 3.0)
 	return true
 
 
@@ -341,7 +330,7 @@ func _cine_start(p: Player) -> void:
 	Sfx.play(&"awaken_charge", 1.0)
 	G.fx.dim(0.6)
 	G.fx.letterbox(true)
-	G.fx.ring(p.position, 160.0, 20.0, 0.25, SOOT, 4.0)
+	G.fx.play(A_RING, p.position, Vector2.RIGHT, 74.0, 0.3, {"col": SOOT, "ground": true})
 
 
 func _cine_update(p: Player, f: float, dt: float) -> void:
@@ -370,8 +359,8 @@ func _cine_plant(p: Player) -> void:
 	Sfx.play(&"fuse", 0.9, 0.7)
 	G.haptic(2)
 	var at := p.position + Vector2(p.facing * 26.0, 0.0)
-	G.fx.ring(at, 10.0, 150.0, 0.3, SOOT, 6.0)
-	_fx_tongues(at, 60.0, 5, 0.3)
+	G.fx.play(A_BURST, at, Vector2.RIGHT, 62.0, 0.34, {"col": Pal.MAGE_FIRE, "under": true})
+	_fx_tongues(at, 90.0, 4, 0.34)
 	G.fx.dust(at, 6, 150.0)
 	G.fx.shake(0.45)
 
@@ -380,7 +369,7 @@ func _cine_light(p: Player) -> void:
 	lit = 1.0                         # the costume turns: the band, the staff's head, the flame on the hat
 	Sfx.play(&"blink", 0.9, 0.8)
 	var top := staff_top(p)
-	_fx_tongues(top + Vector2(0.0, 14.0), 44.0, 5, 0.22)
+	G.fx.play(A_BURST, top + Vector2(0.0, 10.0), Vector2.RIGHT, 46.0, 0.24, {"col": Pal.MAGE_FIRE, "under": true})
 	G.fx.sparks(top, Vector2.UP, 8, Pal.MAGE_FIRE, 320.0, 1.6, 0.28, 3.0)
 	G.fx.impact_frame(2)
 
@@ -392,12 +381,10 @@ func _cine_burst(p: Player) -> void:
 	G.world.add_hitstop(0.10, true)
 	var fx := G.fx
 	var top := staff_top(p)
-	fx.burst(p.position, 150.0, SOOT, Pal.LIGHT, 0.16, 0.7)
-	fx.ring(p.position, 0.0, 600.0, 0.35, SOOT, 9.0, 1.0)
-	fx.ring(p.position, 0.0, 420.0, 0.42, SOOT, 5.0, 1.0)
-	_fx_tongues(top + Vector2(0.0, 14.0), 50.0, 5, 0.2)
-	_fx_tongues(p.position, 170.0, 9, 0.3)
-	_fx_tongues(p.position, 330.0, 12, 0.36)
+	fx.play(A_BURST, p.position + Vector2(0.0, 10.0), Vector2.RIGHT, 215.0, 0.42, {"col": Pal.MAGE_FIRE, "under": true, "flip": p.facing < 0})
+	fx.play(A_CAST, top, Vector2.UP, 60.0, 0.2, {"col": Pal.MAGE_FIRE})
+	_fx_tongues(p.position, 190.0, 5, 0.34)
+	_fx_tongues(p.position, 380.0, 8, 0.42)
 	fx.sparks(p.chest(), Vector2.UP, 16, Pal.MAGE_FIRE, 620.0, 3.2, 0.4, 3.5)
 	fx.shake(1.0)
 	fx.flash(Pal.LIGHT, 0.4, 0.2)
@@ -444,97 +431,79 @@ func draw_staff_head(ci: CanvasItem, at: Vector2, d: Vector2, s: float, charge: 
 	Ink.taper(ci, at - d * (2.0 * s), at + n * cup + d * (4.6 * s), 3.4 * s, 1.8 * s, SOOT)
 	Ink.taper(ci, at - d * (2.0 * s), at - n * cup + d * (4.6 * s), 3.4 * s, 1.8 * s, SOOT)
 	var up := (d * 0.55 + Vector2(0.0, -0.45)).normalized()
-	var across := Vector2(-up.y, up.x)
-	var sz := (7.2 + 4.6 * charge) * s
-	_flame(ci, int(G.t * 10.0) % 3, at + d * (1.2 * s), across * sz, up * sz, 1.9 * s)
+	_flame(ci, int(G.t * BOIL), at + d * (1.0 * s), up, (6.6 + 4.2 * charge) * s)
 	return true
 
 
 ## The one extra cue: the hat's tip is alight.
 func draw_hat_cue(ci: CanvasItem, tip: Vector2, back: Vector2, s: float) -> void:
 	var up := (back * 0.35 + Vector2(0.0, -0.65)).normalized()
-	var across := Vector2(-up.y, up.x)
-	var sz := 4.6 * s
-	_flame(ci, (int(G.t * 10.0) + 1) % 3, tip - up * (1.0 * s), across * sz, up * sz, 1.6 * s)
+	_flame(ci, int(G.t * BOIL) + 3, tip - up * (1.0 * s), up, -4.2 * s)
 
 
 func draw_palm(ci: CanvasItem, at: Vector2, k: float) -> bool:
-	_flame(ci, int(G.t * 10.0) % 3, at + Vector2(0.0, 6.0), Vector2(9.0 * k, 0.0), Vector2(0.0, -11.5 * k), 1.9)
+	_flame(ci, int(G.t * BOIL), at + Vector2(0.0, 6.0), Vector2.UP, 8.6 * k)
 	return true
 
 
 # ---- effects: one function per moment ---------------------------------------------------------------------------------
 
-## A ring of flame tongues that leap up from the ground round `c` and are gone (`n` of them).
+## Flames that leap up out of the floor round `c` and are gone (`n` of them): never evenly, never one size.
 func _fx_tongues(c: Vector2, r: float, n: int, life: float) -> void:
-	var sd := int(c.x * 7.0 + c.y * 3.0)
-	G.fx.custom(func(ci: CanvasItem, u: float) -> void:
-		var grow := sin(minf(u * 1.25, 1.0) * PI) * 0.6 + 0.4 * (1.0 - u)
-		var k0 := int(u * 4.0) + sd
-		for i in n:
-			var a := TAU * (float(i) + 0.37 * float((sd + i * 5) % 3)) / float(n)
-			var o := c + Vector2(cos(a) * r * (0.35 + 0.5 * u), sin(a) * r * 0.5 * (0.35 + 0.5 * u))
-			var sz := r * 0.2 * grow * (0.8 + 0.2 * float((i + sd) % 3))
-			if sz < 2.0:
-				continue
-			var flip := -1.0 if cos(a) < 0.0 else 1.0
-			_flame(ci, absi(k0 + i) % 3, o, Vector2(sz * flip, 0.0), Vector2(sz * 0.16 * flip, -sz), 2.2), life, false)
+	var sd := absi(int(c.x * 7.0 + c.y * 3.0))
+	for i in n:
+		var k := (sd + i * 5) % 7
+		var a := TAU * (float(i) + 0.09 * float(k)) / float(n) + 0.4
+		var far := r * (0.62 + 0.06 * float((k * 3) % 7))
+		var o := c + Vector2(cos(a) * far, sin(a) * far * 0.55)
+		G.fx.play(A_FLAME, o, Vector2.RIGHT, clampf(r * 0.11, 9.0, 26.0) * (0.7 + 0.11 * float(k)), life * (0.75 + 0.05 * float(k)),
+			{"col": Pal.MAGE_FIRE, "under": true, "from": k % 3, "flip": cos(a) < 0.0})
 
 
-## A flame burst at ground point `c` (radius `r`): a paper flash in a soot contour under the feet, a
-## soot ring, and the tongues that leap out of it (the only amber in it).
+## A bolt has burst at ground point `c` (radius `r`): it opens low along the floor, stands up and is torn to rags.
 func _fx_burst(c: Vector2, r: float, big: bool) -> void:
 	var fx := G.fx
-	fx.burst(c, r * 0.9, SOOT, Pal.LIGHT, 0.1, 0.62)
-	fx.ring(c, r * 0.45, r * 1.05, 0.16, SOOT, 3.5 if big else 2.5, 0.62)
-	_fx_tongues(c, r * (1.25 if big else 1.1), 5 if big else 3, 0.16 if big else 0.13)
+	fx.play(A_BURST, c + Vector2(0.0, 6.0), Vector2.RIGHT, r * (0.98 if big else 0.8), 0.3 if big else 0.22,
+		{"col": Pal.MAGE_FIRE, "under": true, "flip": _pl_left(c)})
 	if big:
 		fx.sparks(c + Vector2(0.0, -16.0), Vector2.UP, 3, Pal.MAGE_FIRE, 300.0, 1.1, 0.24, 3.0)
 		fx.shake(0.14)
 
 
-## A flame that found nobody goes out at `at`.
-func _fx_puff(at: Vector2) -> void:
-	G.fx.ring(at, 3.0, 16.0, 0.1, SOOT, 2.5, 1.0)
-	G.fx.sparks(at, Vector2.UP, 2, Pal.MAGE_FIRE, 200.0, 0.8, 0.16, 2.5)
+## `c` is on the hero's left: his fire leans away from him.
+static func _pl_left(c: Vector2) -> bool:
+	return c.x < G.world.player.position.x
 
 
-## Skill 0.00: the ball of fire is called down on `c` (radius `r`). What waits on the ground is a thin
-## soot hoop with a second one closing on it and small flames standing on its edge (an amber ring
-## would be gold's mark); the ball itself is in the AIR, falling in from the side.
+## Skill 0.00: the ball of fire is called down on `c` (radius `r`). On the ground the circle is written in soot and
+## small flames come up along it (an amber ring would be gold's mark); the ball itself is in the AIR, falling in
+## from the side.
 func _fx_sk_begin(p: Player, c: Vector2, r: float) -> void:
 	var fx := G.fx
-	var sd := int(c.x * 3.0 + c.y)
+	fx.play(A_RING, c, Vector2.RIGHT, r, SK_T_LAND, {"col": SOOT, "ground": true})
+	var sd := absi(int(c.x * 3.0 + c.y))
+	for i in 6:
+		var k := (sd + i * 5) % 7
+		var a := TAU * (float(i) + 0.08 * float(k)) / 6.0
+		fx.play(A_FLAME, c + Vector2(cos(a), sin(a)) * r, Vector2.RIGHT, 7.5 + 1.3 * float(k), SK_T_LAND - 0.02 * float(k),
+			{"col": Pal.MAGE_FIRE, "under": true, "from": k % 3, "flip": k % 2 == 0})
+	var from := c + Vector2(-140.0 * float(p.facing), -660.0)
+	var dir := (c - from).normalized()
 	fx.custom(func(ci: CanvasItem, u: float) -> void:
-		Fx.hoop(ci, c, r, 2.5, SOOT, sd)
-		Fx.hoop(ci, c, maxf(r * (1.0 - u) + 4.0, 4.0), 2.0, SOOT, sd + 7)
-		var k0 := int(u * 6.0) + sd
-		var sz := 13.0 + 5.0 * u
-		for i in 8:
-			var a := TAU * (float(i) + 0.5) / 8.0
-			var flip := -1.0 if cos(a) < 0.0 else 1.0
-			_flame(ci, absi(k0 + i) % 3, c + Vector2(cos(a), sin(a)) * r, Vector2(sz * flip, 0.0), Vector2(sz * 0.14 * flip, -sz), 2.0), SK_T_LAND, true)
-	var side := -140.0 * float(p.facing)
-	var from := c + Vector2(side, -660.0)
-	fx.custom(func(ci: CanvasItem, u: float) -> void:
-		var q := u * u
-		var at := from.lerp(c + Vector2(0.0, -14.0), q)
-		var dir := (c - from).normalized()
-		var nn := Vector2(-dir.y, dir.x)
-		var sz := lerpf(20.0, 34.0, u)
-		_flame(ci, int(u * 9.0) % 3, at + dir * (sz * 0.5), nn * sz, dir * (-sz * 2.1), 2.6), SK_T_LAND, false)
-	fx.ring(p.position, 96.0, 16.0, 0.3, SOOT, 3.0, 0.5)
+		Brush.put(ci, A_BALL, int(u * SK_T_LAND * 16.0) % 3, 0, from.lerp(c + Vector2(0.0, -14.0), u * u), dir, lerpf(26.0, 44.0, u), Pal.MAGE_FIRE), SK_T_LAND, false)
+	fx.play(A_CAST, p.position + Vector2(0.0, 2.0), Vector2.UP, 40.0, 0.24, {"col": Pal.MAGE_FIRE, "under": true})
 	fx.zoom_punch(0.02)
 
 
 ## Skill 0.50: it lands on `c`, hitting `hits` enemies.
 func _fx_sk_land(c: Vector2, r: float, hits: int, full: bool = true) -> void:
 	var fx := G.fx
-	fx.burst(c, r * 0.96, SOOT, Pal.LIGHT, 0.17, 0.7)
-	fx.ring(c, r * 0.4, r * 1.45, 0.3, SOOT, 7.0, 0.7)
-	_fx_tongues(c, r * 0.55, 6, 0.3)
-	_fx_tongues(c, r * 1.15, 10, 0.34)
-	fx.sparks(c + Vector2(0.0, -18.0), Vector2.UP, 10, Pal.MAGE_FIRE, 520.0, 1.8, 0.34, 3.5)
+	var left := _pl_left(c)
+	fx.play(A_BURST, c + Vector2(0.0, 12.0), Vector2.RIGHT, r * (1.0 if full else 0.78), 0.4, {"col": Pal.MAGE_FIRE, "under": true, "flip": left})
+	fx.play(A_BURST, c + Vector2(-r * 0.74 if left else r * 0.74, r * 0.2), Vector2.RIGHT, r * 0.42, 0.46, {"col": Pal.MAGE_FIRE, "under": true, "flip": not left})
+	fx.play(A_BURST, c + Vector2(r * 0.7 if left else -r * 0.7, -r * 0.16), Vector2.RIGHT, r * 0.33, 0.36, {"col": Pal.MAGE_FIRE, "under": true, "flip": left})
+	_fx_tongues(c, r * 1.1, 5, 0.42)
+	fx.sparks(c + Vector2(0.0, -18.0), Vector2.UP, 8, Pal.MAGE_FIRE, 520.0, 1.8, 0.34, 3.5)
 	fx.dust(c, 6, 190.0)
 	fx.shake(0.75 if full else 0.4)
 	if not full:                       # the second one of 마법 한 번 더: no black frame, no flash
