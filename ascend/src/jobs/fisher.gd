@@ -49,12 +49,12 @@ const SWEEP_T0 := 0.27
 const SWEEP_T1 := 0.52
 const SWEEP_REACH := 190.0
 const SWEEP_HALF := 78.0
-const SWEEP_MULT := 1.2
+const SWEEP_MULT := 1.35
 const LIFT_T_OUT := 0.07
 const LIFT_T_IN := 0.20
 const LIFT_T_UP := 0.37
 const LIFT_MULT := 1.5
-const LIFT_AROUND := 0.9
+const LIFT_AROUND := 1.1
 const LIFT_R := 85.0
 const LIFT_H := 74.0
 const LIFT_FAR := 130.0           # px it is carried at most
@@ -150,13 +150,13 @@ static var C_SWEEP: Array = Rig.clip(STANCE_F, [
 static var C_LIFT: Array = Rig.clip(STANCE_F, [
 	Keys.k(0.0, [58, 52, 128], ON, {"torso": 0, "spine": 0, "squash": 0.03, "rootX": -2, "head": 3, "legF": 24, "kneeF": 10, "legB": -20, "kneeB": 18}),
 	Keys.k(0.09, [84, 10, 90], ON, {"torso": 20, "spine": 12, "twist": 6, "squash": -0.06, "rootX": 9, "head": -11, "legF": 46, "kneeF": 34, "legB": -36, "kneeB": 2}, "out_quad"),
-	Keys.k(0.21, [62, 18, 74], ON, {"torso": 34, "spine": 21, "twist": 5, "hips": -2, "squash": -0.18, "rootX": 9, "head": -20, "legF": 57, "kneeF": 72, "legB": -38, "kneeB": 38}, "in_out_quad"),
-	Keys.k(0.32, [54, 22, 68], ON, {"torso": 38, "spine": 24, "twist": 5, "hips": -2, "squash": -0.22, "rootX": 8, "head": -22, "legF": 59, "kneeF": 80, "legB": -38, "kneeB": 46}),
+	Keys.k(0.21, [62, 18, 81], ON, {"torso": 34, "spine": 21, "twist": 5, "hips": -2, "squash": -0.18, "rootX": 9, "head": -20, "legF": 57, "kneeF": 72, "legB": -38, "kneeB": 38}, "in_out_quad"),
+	Keys.k(0.32, [54, 22, 77], ON, {"torso": 38, "spine": 24, "twist": 5, "hips": -2, "squash": -0.22, "rootX": 8, "head": -22, "legF": 59, "kneeF": 80, "legB": -38, "kneeB": 46}),
 	Keys.k(0.37, [92, 32, 116], ON, {"torso": 10, "spine": 4, "twist": 2, "squash": -0.04, "rootX": 2, "head": -4, "legF": 38, "kneeF": 34, "legB": -28, "kneeB": 20}, "in_quad"),
 	Keys.k(0.45, [166, 26, 208], ON, {"torso": -20, "spine": -19, "twist": -3, "hips": 2, "squash": 0.16, "rootX": -7, "head": 11, "legF": 20, "kneeF": 2, "legB": -19, "kneeB": 3, "strAF": 0.12}, "in_cubic"),
 	Keys.k(0.55, [174, 30, 220], ON, {"torso": -25, "spine": -22, "twist": -4, "hips": 3, "squash": 0.14, "rootX": -9, "head": 14, "legF": 26, "kneeF": 2, "legB": -15, "kneeB": 12}, "out_quad"),
-	Keys.k(0.64, [82, 6, 82], ON, {"torso": 36, "spine": 20, "twist": 9, "hips": -5, "squash": -0.18, "rootX": 13, "head": -21, "legF": 61, "kneeF": 68, "legB": -48, "kneeB": 0, "strAF": 0.1}, "in_cubic"),
-	Keys.k(0.72, [78, 8, 76], ON, {"torso": 37, "spine": 21, "twist": 9, "hips": -5, "squash": -0.19, "rootX": 13, "head": -21, "legF": 61, "kneeF": 69, "legB": -48, "kneeB": 0, "strAF": 0.05}),
+	Keys.k(0.64, [82, 6, 87], ON, {"torso": 36, "spine": 20, "twist": 9, "hips": -5, "squash": -0.18, "rootX": 13, "head": -21, "legF": 61, "kneeF": 68, "legB": -48, "kneeB": 0, "strAF": 0.1}, "in_cubic"),
+	Keys.k(0.72, [78, 8, 83], ON, {"torso": 37, "spine": 21, "twist": 9, "hips": -5, "squash": -0.19, "rootX": 13, "head": -21, "legF": 61, "kneeF": 69, "legB": -48, "kneeB": 0, "strAF": 0.05}),
 	Keys.k(0.86, [62, 40, 112], ON, {"torso": 14, "spine": 8, "twist": 5, "squash": -0.05, "rootX": 6, "head": -6, "legF": 40, "kneeF": 38, "legB": -32, "kneeB": 2}, "in_out_quad"),
 	Keys.k(1.0, FS, ON, {}, "settle"),
 ], {"lag": {"head": 0.03}})
@@ -171,8 +171,8 @@ static var C_FISH: Array = Rig.clip(STANCE_F, [
 	Keys.k(0.35, [160, 44, 230], ON, {"torso": 22, "spine": 15, "twist": 6, "squash": -0.15, "rootX": 11, "head": -10, "legF": 64, "kneeF": 68, "legB": -45, "kneeB": 4}, "in_out_quad"),
 	Keys.k(0.40, [170, 20, 208], ON, {"torso": 6, "spine": -4, "twist": 3, "squash": 0.10, "rootX": 6, "head": -2, "legF": 32, "kneeF": 14, "legB": -32, "kneeB": 2, "strAF": 0.1}, "out_quad"),
 	Keys.k(0.55, [158, 16, 184], ON, {"torso": -10, "spine": -13, "twist": 0, "squash": 0.15, "rootX": -2, "head": 8, "legF": 22, "kneeF": 2, "legB": -20, "kneeB": 4, "strAF": 0.06}, "in_out_sine"),
-	Keys.k(0.65, [74, 6, 72], ON, {"torso": 44, "spine": 26, "twist": 10, "hips": -5, "squash": -0.21, "rootX": 14, "head": -26, "legF": 64, "kneeF": 77, "legB": -50, "kneeB": 0, "strAF": 0.12}, "in_cubic"),
-	Keys.k(0.74, [70, 8, 66], ON, {"torso": 46, "spine": 27, "twist": 10, "hips": -5, "squash": -0.22, "rootX": 14, "head": -26, "legF": 64, "kneeF": 78, "legB": -50, "kneeB": 0, "strAF": 0.06}),
+	Keys.k(0.65, [76, 6, 82], ON, {"torso": 44, "spine": 26, "twist": 10, "hips": -5, "squash": -0.21, "rootX": 14, "head": -26, "legF": 64, "kneeF": 77, "legB": -50, "kneeB": 0, "strAF": 0.12}, "in_cubic"),
+	Keys.k(0.74, [73, 8, 79], ON, {"torso": 46, "spine": 27, "twist": 10, "hips": -5, "squash": -0.22, "rootX": 14, "head": -26, "legF": 64, "kneeF": 78, "legB": -50, "kneeB": 0, "strAF": 0.06}),
 	Keys.k(0.87, [58, 38, 108], ON, {"torso": 18, "spine": 10, "twist": 5, "squash": -0.06, "rootX": 7, "head": -8, "legF": 43, "kneeF": 42, "legB": -34, "kneeB": 2}, "in_out_quad"),
 	Keys.k(1.0, FS, ON, {}, "settle"),
 ], {"lag": {"head": 0.03}})
@@ -267,7 +267,7 @@ func _init() -> void:
 	tags = "중간 거리 / 끌어오기 / 쉬움"
 	tagline = "적을 낚아서 끌어오고, 큰 물고기로 내리친다."
 	glyph = "낚"
-	base_stats = {"max_hp": 130.0, "atk": 10.5, "aspd": 0.95, "move": 252.0, "def": 0.14, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
+	base_stats = {"max_hp": 138.0, "atk": 10.5, "aspd": 0.95, "move": 252.0, "def": 0.16, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
 	skill_label = "그물 던지기"
 	skill_icon = &"fisher_net"
 	skill_cd = 9.0
@@ -641,15 +641,15 @@ func _drop(p: Player) -> void:
 	var around := p.world.enemies_in_circle(at, r)
 	if alive:
 		around.erase(e)
-		var h := _lift_hit(p, LIFT_MULT, &"heavy", at)
+		var h := _lift_hit(LIFT_MULT, &"heavy", at)
 		h.dir = p.aim
 		p.world.hit_one(e, h)
 		_hooked(e)
 	if not around.is_empty():
-		p.world.strike_list(around, _lift_hit(p, LIFT_AROUND, &"medium", at).with_knock(26.0))
+		p.world.strike_list(around, _lift_hit(LIFT_AROUND, &"medium", at).with_knock(26.0))
 
 
-func _lift_hit(_p: Player, mult: float, feel: StringName, at: Vector2) -> Hit:
+func _lift_hit(mult: float, feel: StringName, at: Vector2) -> Hit:
 	var h := Hit.make(&"basic", mult, feel).with_tag(&"fisher_3").with_knock(8.0).with_accent(Pal.FISHER).with_origin(at)
 	h.swing_id = _up_sid
 	h.melee = false

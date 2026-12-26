@@ -65,7 +65,10 @@ static var FISH_U: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
 	Vector2(-55.8, -10.6), Vector2(-58.6, -24.6), Vector2(-42.0, -13.0), Vector2(-27.0, -8.0), Vector2(-10.0, -19.0), Vector2(10.0, -26.6), Vector2(30.0, -25.4),
 	Vector2(46.0, -16.4), Vector2(53.0, -7.6), Vector2(58.4, -5.0),
 ]), 3)
-const FISH_C := Vector2(-22.0, 1.0)       # the whole outline is seen from here (a little higher when it bends up)
+const TAIL_A := 24                        # its tail is the outline from here to
+const TAIL_B := 48                        # here
+const TAIL_C := Vector2(-40.0, 0.5)       # all of the tail is seen from here,
+const BODY_C := Vector2(8.0, 2.0)         # all of the body from here
 const FISH_LOW := 26.6                    # px from its middle to its belly
 const FISH_MOUTH := 57.0
 static var MOUTH_U: PackedVector2Array = Ink.open_curve(PackedVector2Array([
@@ -76,6 +79,7 @@ static var GILL_U: PackedVector2Array = Ink.open_curve(PackedVector2Array([
 ]), 3)
 static var _fish: PackedVector2Array = PackedVector2Array()
 static var _run: PackedVector2Array = PackedVector2Array()
+static var _part: PackedVector2Array = PackedVector2Array()
 static var _mark: PackedVector2Array = PackedVector2Array()
 
 # --- the net, radius 1 ----------------------------------------------------------------------------------------------------
@@ -225,6 +229,7 @@ static func fish(ci: CanvasItem, c: Vector2, fw: Vector2, up: Vector2, k: Vector
 	if _fish.size() != n:
 		_fish.resize(n)
 		_run.resize(n + 2)
+		_part.resize(n)
 	var bx := fw * k.x
 	var by := up * k.y
 	var dry := true
@@ -234,7 +239,8 @@ static func fish(ci: CanvasItem, c: Vector2, fw: Vector2, up: Vector2, k: Vector
 		_fish[i] = _at(FISH_U[i], c, bx, by, bend)
 		dry = dry and _fish[i].y <= floor_y
 	if dry:
-		Ink.poly(ci, _fish, c + bx * FISH_C.x + by * (FISH_C.y + bend * 9.0), Pal.FISHER_B, n, 1)
+		_fill_part(ci, TAIL_A, TAIL_B - TAIL_A + 1, _at(TAIL_C, c, bx, by, bend))
+		_fill_part(ci, TAIL_B, n - TAIL_B + TAIL_A + 1, _at(BODY_C, c, bx, by, bend))
 		Ink.loop(ci, _fish, lw, Pal.DARK, n)
 	else:
 		# where the outline goes through the floor
@@ -253,8 +259,10 @@ static func fish(ci: CanvasItem, c: Vector2, fw: Vector2, up: Vector2, k: Vector
 		for i in n:
 			if _fish[i].y > floor_y:
 				_fish[i] = Vector2(clampf(_fish[i].x, lo, hi), floor_y + 0.01)
-		var mid := c + bx * FISH_C.x + by * (FISH_C.y + bend * 9.0)
-		Ink.poly(ci, _fish, Vector2(clampf(mid.x, lo, hi), minf(mid.y, floor_y)), Pal.FISHER_B, n, 1)
+		var tail := _at(TAIL_C, c, bx, by, bend)
+		var body := _at(BODY_C, c, bx, by, bend)
+		_fill_part(ci, TAIL_A, TAIL_B - TAIL_A + 1, tail if tail.y < floor_y else Vector2(clampf(tail.x, lo, hi), floor_y))
+		_fill_part(ci, TAIL_B, n - TAIL_B + TAIL_A + 1, body if body.y < floor_y else Vector2(clampf(body.x, lo, hi), floor_y))
 		# each piece above the floor is one open line
 		var m := 0
 		for i in n + 1:
@@ -273,6 +281,15 @@ static func fish(ci: CanvasItem, c: Vector2, fw: Vector2, up: Vector2, k: Vector
 		Ink.disc(ci, eye, r + lw * 0.36, Pal.DARK)
 		Ink.disc(ci, eye, r - lw * 0.36, Pal.LIGHT)
 		Ink.disc(ci, eye + fw * r * 0.24 + up * r * 0.1, r * 0.42, Pal.DARK)
+
+
+## A piece of the fish, `m` points of its outline from `from` on, filled from its own middle: from one middle
+## alone a bent tail is not seen, and the fill would run out over the outline.
+static func _fill_part(ci: CanvasItem, from: int, m: int, mid: Vector2) -> void:
+	var n := _fish.size()
+	for i in m:
+		_part[i] = _fish[(from + i) % n]
+	Ink.poly(ci, _part, mid, Pal.FISHER_B, m, 1)
 
 
 static func _at(u: Vector2, c: Vector2, bx: Vector2, by: Vector2, bend: float) -> Vector2:
