@@ -1,7 +1,7 @@
 extends "res://src/test/job_kit.gd"
 ## 소방관: every number of his texts, by real bursts at real bodies, walls and shots.
 ## Strips: wall (a big jet drives two into the wall), crowd (five in a heap, his whole combo), turn (the held jet
-## led round by the stick), up / down (the thick jet along the court), shots (stones fly into the held jet).
+## led round by the stick), sub (the skill of another job), up / down (the thick jet along the court), shots (stones fly into the held jet).
 
 const WALL := 274.0               # where a body stops at the right edge of the court
 
@@ -16,11 +16,12 @@ func rows() -> Array:
 		["shots", _shots], ["chief", _chief],
 		["t_wall", _t_wall], ["t_guard", _t_guard], ["t_far", _t_far], ["t_refund", _t_refund], ["t_soak", _t_soak], ["t_wipe", _t_wipe],
 		["t_wetdmg", _t_wetdmg],
-		["l_wet", _l_wet], ["l_spurt", _l_spurt], ["l_jet", _l_jet], ["clean", _clean],
+		["l_wet", _l_wet], ["l_spurt", _l_spurt], ["l_jet", _l_jet], ["other", _other], ["clean", _clean],
 	]
 
 
 func begin_strip(what: String) -> void:
+	Pad.set_touch_stick(Vector2.ZERO, false)
 	match what:
 		"wall":
 			for e: Enemy in w.enemies:
@@ -34,6 +35,9 @@ func begin_strip(what: String) -> void:
 				w.enemies[i].position = HOME + Vector2(120.0 + 34.0 * float(i % 3), -34.0 + 34.0 * float(i / 2))
 				w.enemies[i].stun_t = 0.0
 			auto()
+		"sub":                                 # with --kit-cards=legacy:chain:storm
+			auto()
+			Pad.press(&"sub")
 		"turn":
 			Pad.press(&"skill")
 			Pad.set_touch_stick(Vector2(0.2, 1.0), true)
@@ -74,7 +78,7 @@ func _base() -> void:
 	for i in 3:
 		post(HOME + Vector2(90.0 + 60.0 * float(i), 0.0))
 	await swing(0)
-	check("base", "the burst", 1.6, dealt(&"fireman_1"))
+	check("base", "the burst", 1.7, dealt(&"fireman_1"))
 	check("base", "the burst takes the first two of three", 2.0, float(count(&"fireman_1")))
 	var near := true
 	for h in hits:
@@ -85,7 +89,7 @@ func _base() -> void:
 		post(HOME + Vector2(120.0 if i == 2 else 134.0, 0.0).rotated(deg_to_rad(36.0) * float(i - 2)))      # he turns to the nearest
 	post(HOME + Vector2(-130.0, 0.0))
 	await swing(1)
-	check("base", "the sweep", 1.4, dealt(&"fireman_2"))
+	check("base", "the sweep", 1.6, dealt(&"fireman_2"))
 	check("base", "the sweep takes all five in front, once each", 5.0, float(count(&"fireman_2")))
 	var ids := {}
 	for h in hits:
@@ -96,7 +100,7 @@ func _base() -> void:
 		post(HOME + Vector2(80.0 + 65.0 * float(i), 0.0))
 	post(HOME + Vector2(345.0, 0.0))
 	await swing(2)
-	check("base", "the jet", 2.1, dealt(&"fireman_3"))
+	check("base", "the jet", 2.2, dealt(&"fireman_3"))
 	check("base", "the jet takes the whole line of 290", 4.0, float(count(&"fireman_3")))
 
 
@@ -387,10 +391,10 @@ func _t_wetdmg() -> void:
 	fresh(["wetdmg"])
 	post(HOME + Vector2(110.0, 0.0))
 	await swing(0)
-	check("wetdmg", "dry: the plain blow", 1.6, dealt(&"fireman_1"))
+	check("wetdmg", "dry: the plain blow", 1.7, dealt(&"fireman_1"))
 	hits.clear()
 	await swing(0)
-	check("wetdmg", "wet: +15 %", 1.6 * 1.15, dealt(&"fireman_1"))
+	check("wetdmg", "wet: +15 %", 1.7 * 1.15, dealt(&"fireman_1"))
 
 
 # --- on another job ------------------------------------------------------------------------------------------------------------
@@ -431,6 +435,28 @@ func _l_jet() -> void:
 	check("l_jet", "five ticks", 5.0, float(count(&"fireman_jet")))
 	check("l_jet", "260 % in all", 2.6, dealt(&"fireman_jet", true))
 	yes("l_jet", "as a sub skill, 12 s", _src(&"fireman_jet") == &"sub" and absf(p.cd_sub.left() - 10.7) < 0.4 and e != null)
+
+
+## The skill of another job, asked for in the middle of his jet: both strike, and he goes on with his own.
+func _other() -> void:
+	fresh(["legacy:chain:storm"])
+	hold_hero = true
+	post(HOME + Vector2(80.0, 0.0))
+	await cast()
+	await run(0.6)
+	Pad.press(&"sub")                          # held down, as a player does while the jet still runs
+	await run(1.4)
+	Pad.release(&"sub")
+	await run(1.4)
+	var ticks := count(&"fireman_jet")
+	var theirs := 0
+	for h in hits:
+		theirs += 1 if h.src == &"sub" else 0
+	yes("other", "his jet: %d ticks, the storm: %d hits" % [ticks, theirs], ticks > 2 and theirs > 0)
+	hits.clear()
+	auto()
+	await run(2.2)
+	yes("other", "his three basics come round again", count(&"fireman_1") > 0 and count(&"fireman_2") > 0 and count(&"fireman_3") > 0)
 
 
 ## Nothing of him is left behind: not after a cut-off jet, not after his death, not in the next round.

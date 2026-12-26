@@ -30,8 +30,8 @@ const SLAM_FOR := 0.5             # seconds after a push in which it can end in 
 # --- basics ---
 const DUR: Array[float] = [0.46, 0.54, 0.68]
 const STRIKE: Array[float] = [0.36, 0.33, 0.42]
-const MULT: Array[float] = [1.6, 1.4, 2.1]
-const KNOCK: Array[float] = [38.0, 64.0, 130.0]
+const MULT: Array[float] = [1.7, 1.6, 2.2]
+const KNOCK: Array[float] = [40.0, 72.0, 135.0]
 const HOLD: Array[float] = [0.05, 0.03]      # the freeze when the first two land (the third has the blast's own)
 const B1_LEN := 230.0
 const B1_R := 15.0
@@ -275,7 +275,7 @@ func _init() -> void:
 	tags = "중거리 / 밀기 / 여럿"
 	tagline = "물줄기로 적을 밀어내고, 벽과 다른 적에 부딪치게 한다."
 	glyph = "소"
-	base_stats = {"max_hp": 140.0, "atk": 9.5, "aspd": 1.0, "move": 250.0, "def": 0.16, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
+	base_stats = {"max_hp": 142.0, "atk": 9.5, "aspd": 1.0, "move": 250.0, "def": 0.20, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
 	skill_label = "물대포"
 	skill_icon = &"fireman_jet"
 	skill_cd = SK_CD
@@ -286,7 +286,7 @@ func _init() -> void:
 	run_style = RUN_F
 	awaken_name = "소방대장"
 	awaken_title = "소방관 각성"
-	awaken_tagline = "물줄기가 두 갈래로 굵어지고, 물대포 끝에 둘레로 물이 터진다."
+	awaken_tagline = "노즐이 둘이 되어 물줄기가 굵어지고, 물대포 끝에 둘레로 물이 터진다."
 	_build_actions()
 
 
@@ -375,7 +375,7 @@ func card_lines() -> Array[String]:
 
 
 func awaken_lines() -> Array[String]:
-	return ["물줄기가 두 갈래가 되어 더 굵어진다", "물대포가 끝나면 둘레로 물이 터진다", "그 물은 피해 180%에 멀리 밀어낸다"]
+	return ["노즐이 둘이 되어 물줄기가 굵어진다", "물대포가 끝나면 둘레로 물이 터진다", "그 물은 피해 180%에 멀리 밀어낸다"]
 
 
 # --- 밀어내기 ----------------------------------------------------------------------------------------------------
@@ -500,6 +500,11 @@ func _water(src: StringName, mult: float, feel: StringName, tag: StringName, p: 
 	return h
 
 
+## A short stop when it lands; shorter still for quick hands, so that the combo keeps flowing.
+static func _freeze(p: Player, sec: float) -> void:
+	p.world.add_hitstop(sec / maxf(1.0, p.stats.get_stat(&"aspd")))
+
+
 ## The first two bodies on the line: the water stops at the second.
 func _burst(p: Player) -> void:
 	var far := B1_LEN * p.area()
@@ -517,7 +522,7 @@ func _burst(p: Player) -> void:
 	Sfx.play(&"thrust", 0.75, 1.25)
 	if p.world.strike_list(list, h) > 0:
 		Sfx.play(&"hit_medium", 0.6, 1.1)
-		p.world.add_hitstop(HOLD[0])
+		_freeze(p, HOLD[0])
 
 
 func _sweep_on(p: Player) -> void:
@@ -541,7 +546,7 @@ func _sweep(p: Player, from: float, to: float) -> void:
 	h.dir = Vector2.ZERO                    # each away from him
 	h.swing_id = _sweep_id
 	if p.world.strike_list(list, h) > 0:
-		p.world.add_hitstop(HOLD[1])
+		_freeze(p, HOLD[1])
 	if has_trait(&"wipe"):
 		_wipe_fan(p, mid, (to - from) * 0.5 * half)
 
@@ -706,9 +711,9 @@ func awaken(p: Player) -> void:
 	awakened = true
 	_look_awake = true
 	var s := p.stats
-	s.add_base(&"max_hp", 38.0)
-	s.add_base(&"atk", float(s.base[&"atk"]) * 0.25)
-	s.add_base(&"aspd", 0.10)
+	s.add_base(&"max_hp", 50.0)
+	s.add_base(&"atk", float(s.base[&"atk"]) * 0.30)
+	s.add_base(&"aspd", 0.12)
 	p.refresh_stats()
 	p.heal(p.max_hp * 0.4, false)
 	p.cd_skill.reset()
@@ -979,13 +984,15 @@ func _nozzle_dir(j: Rig.Joints) -> Vector2:
 	return Vector2(sin(a), cos(a))
 
 
-## The back hand on the nozzle, on the very frame that is drawn. Given back in draw_front: the pose itself is
-## not touched.
+## The back hand on the nozzle, on the very frame that is drawn (unless the skill of a sub job has it). Given
+## back in draw_front: the pose itself is not touched.
 func _hold(j: Rig.Joints) -> void:
 	_was_el = j.p[Rig.J_EL_B]
 	_was_ha = j.p[Rig.J_HA_B]
 	_was_bow = j.bow[1]
 	_dir = _nozzle_dir(j)
+	if _is_hero(j) and G.player.acting() and G.player.act.get("kind", &"") == &"sub":
+		return                                # that hand belongs to the skill of the sub job now
 	var sh := j.p[Rig.J_SH_B]
 	var h := j.p[Rig.J_HA_F]
 	var l := (sh.distance_to(_was_el) + _was_el.distance_to(_was_ha)) * 0.5
@@ -1051,7 +1058,7 @@ func _mouth(p: Player) -> Vector2:
 		return p.to_world(p.j.hand(true) + d * (Look.MOUTH - 3.0))
 	if p.acting() and p.act.get("id", &"") == &"fireman_sub_jet":
 		return p.to_world(p.j.hand(false)) + p.aim * Look.MOUTH * 0.8
-	return p.chest() + p.aim * 20.0
+	return p.to_world(p.j.p[Rig.J_HIP]) + p.aim * 24.0      # from the belt: a leaning head never gets in its way
 
 
 ## Where a line of water `far` px long ends, seen at the height it flies in.
@@ -1191,7 +1198,7 @@ func _fx_hold(p: Player, far: float, w: float) -> void:
 
 
 static func _draw_hold(ci: CanvasItem, from: Vector2, to: Vector2, w: float, front: float, back: float, time: float) -> void:
-	const N := 16
+	const N := 30
 	if _w.size() < N:
 		_w.resize(N)
 	if _w2.size() < N:
@@ -1202,6 +1209,8 @@ static func _draw_hold(ci: CanvasItem, from: Vector2, to: Vector2, w: float, fro
 	for i in N:
 		var u := lerpf(back, front, float(i) / float(N - 1))
 		var half := w * 0.5 * lerpf(0.34, 1.0, minf(1.0, u * 2.6)) * (1.0 - 0.4 * back)
+		if back > 0.0:
+			half *= sqrt(clampf((u - back) / 0.22, 0.0, 1.0))      # once it is off the nozzle it runs out round and thin
 		var o := from + d * far * u
 		_w[i] = o + n * half * (1.0 + 0.07 * sin(u * 17.0 - time * 46.0))
 		_w2[i] = o - n * half * (1.0 + 0.07 * sin(u * 14.0 - time * 41.0 + 2.0))
