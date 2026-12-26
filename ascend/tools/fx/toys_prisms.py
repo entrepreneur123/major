@@ -460,6 +460,40 @@ def _curl(p, q, a, r, w=7, col=INK, turns=1.6):
     p.stroke(pts, w, col, .02, .25, .03, n=130)
 
 
+def shade(f, v):
+    """the shadow it throws while it is still in the air, seen flat on the floor and hatched with quick strokes: anybody
+    can read off it what is coming (two, so that the hatching lives)"""
+    p = Page(470, 236, 845 + f, (235, 128))
+    R = p.rng.uniform
+    x0, y0 = p.c
+    # from above: the straight side with the keys below, the long tail on the left, its waist on the right
+    way = closed([(x0 - 198, y0 + 84), (x0 - 206, y0 + 10), (x0 - 176, y0 - 66), (x0 - 96, y0 - 98), (x0 - 14, y0 - 76), (x0 + 42, y0 - 16),
+                  (x0 + 122, y0 - 2), (x0 + 192, y0 + 26), (x0 + 206, y0 + 84), (x0, y0 + 92)], 90)
+    qx, qy = way[:, 0], way[:, 1]
+    lean = .42
+    s = qx + lean * qy                                 # which hatching line a point of the edge lies on
+    for c in np.arange(s.min() + 9, s.max() - 4, 15.5):
+        c += R(-2.2, 2.2)
+        hit = []
+        for i in range(len(s)):
+            j = (i + 1) % len(s)
+            if (s[i] - c) * (s[j] - c) < 0:
+                u = (c - s[i]) / (s[j] - s[i])
+                hit.append(qy[i] + u * (qy[j] - qy[i]))
+        hit.sort()
+        for a, b in zip(hit[::2], hit[1::2]):
+            if b - a < 14:
+                continue
+            a, b = a + R(-5, 6), b + R(-6, 5)
+            m = (a + b) / 2
+            p.stroke([(c - lean * b, b), (c - lean * m + R(-2, 2), m), (c - lean * a, a)], R(9.5, 13), COL, .08, .3, .12, .25)
+    # its edge, gone over once with a lighter hand and left open in places
+    n = len(way)
+    for a, b in ((.02, .3), (.33, .62), (.66, .97)):
+        p.stroke([tuple(way[int(k)]) for k in np.linspace(a * n, b * n - 1, 14)], 7, COL, .1, .3, .1, .1)
+    return p
+
+
 def piano(f, v):
     """a grand piano seen from where one plays it, its feet at the anchor: it falls (two) · it is flat on the floor and
     its keys jump out · it goes to pieces · what is left of it"""
@@ -553,7 +587,7 @@ def piano(f, v):
 
 def key(f, v):
     """one key that flew out: a white one · a black one"""
-    p = Page(100, 212, 880 + f)
+    p = Page(112, 230, 880 + f)
     k = turned(p.c, 0.0)
     if f == 0:
         p.shape([k(-26, -78), k(26, -80), k(27, 78), k(-25, 80)], WHT, 9)
@@ -586,12 +620,12 @@ def note(f, v):
 
 def rocket(f, v):
     """a rocket for a firework, on its stick (the anchor is the stick's foot): it stands in the ground, its string burns
-    (two) · it flies (two)"""
+    (two) · it flies (two) · it stands there and waits"""
     p = Page(214, 400, 910 + f, (96, 384))
     R = p.rng.uniform
-    at = turned(p.c, (.05, .02, 0, 0)[f])
+    at = turned(p.c, (.05, .02, 0, 0, .04)[f])
     p.stroke([at(0, 0), at(2, 90), at(0, 190)], 13, INK, .05, .02, .04)
-    if f >= 2:                                         # fire out of its tail
+    if f in (2, 3):                                    # fire out of its tail
         l = (118, 92)[f - 2]
         p.shape(curve([at(-19, 176), at(-31, 140), at(-16, 124), at(-14 + 8 * (f - 2), 176 - l), at(6, 118), at(26, 132 + 6 * f), at(20, 176)], 60), COL, 7)
         p.stroke([at(0, 172), at(1, 150)], 17, WHT, .2, .6)
@@ -603,7 +637,9 @@ def rocket(f, v):
     p.stroke([at(34, 188), at(35, 290)], 14, INK, .02, .02)
     p.shape([at(-50, 286), at(-4, 366), at(5, 366), at(50, 286), at(0, 280)], INK, 8)
     p.stroke([at(-20, 306), at(-4, 336)], 10, WHT, .2, .6)
-    if f < 2:                                          # the string hangs out at the side and spits
+    if f == 4:                                         # the string hangs out at the side ...
+        p.stroke([at(14, 184), at(20, 152), at(40, 140), at(58, 146), at(66, 126)], 10, INK, .02, .05)
+    if f < 2:                                          # ... and spits
         e = ((66, 142), (60, 128))[f]
         p.stroke([at(14, 184), at(20, 152), at(38, 140), at(*e)], 10, INK, .02, .05)
         q = at(*e)
@@ -616,24 +652,24 @@ def rocket(f, v):
 def spark(f, v):
     """one light of the firework, its head along +x: it shoots out · it hangs in the air · it goes out.
     three hands: in the colour, in ink, white"""
-    p = Page(210, 100, 930 + 10 * v + f, (105, 50))
+    p = Page(210, 112, 930 + 10 * v + f, (105, 56))
     c = (COL, INK, WHT)[v]
     R = p.rng.uniform
     if f == 0:
-        p.stroke([(12, 50), (110, 48), (196, 50)], 30, c, .85, .1, .06, line=INK if v == 2 else None, lw=6)
+        p.stroke([(12, 56), (110, 54), (196, 56)], 30, c, .85, .1, .06, line=INK if v == 2 else None, lw=6)
         if v != 2:
-            p.stroke([(16, 62), (70, 64), (120, 62)], 8, INK if v == 0 else COL, .6, .3)
+            p.stroke([(16, 68), (70, 70), (120, 68)], 8, INK if v == 0 else COL, .6, .3)
     elif f == 1:
         a0 = R(0, 1)
         q = []
         for i in range(10):
             a = a0 + TAU * i / 10
             r = (39 if i % 2 == 0 else 18) * R(.88, 1.08)
-            q.append((105 + math.cos(a) * r, 50 + math.sin(a) * r))
+            q.append((105 + math.cos(a) * r, 56 + math.sin(a) * r))
         p.shape(closed(q, 60), c, 6 if v == 2 else 0, INK if v == 2 else None)
     else:
         for i in range(3):
-            p.blot((105 + R(-26, 26), 50 + R(-26, 26)), R(7, 11), INK if v == 2 else c, .2)
+            p.blot((105 + R(-26, 26), 56 + R(-26, 26)), R(7, 11), INK if v == 2 else c, .2)
     return p
 
 
@@ -703,10 +739,11 @@ BOOK = {
     "stone": (small(stone, .55), 2, 2, False),
     "tally": (small(tally, .5), 4, 1, False),
     "top": (small(top, .5), 4, 1, False),
+    "shade": (small(shade, .6), 2, 1, False),
     "piano": (small(piano, .72), 5, 1, False),
     "key": (small(key, .4), 2, 1, False),
     "note": (small(note, .45), 3, 1, False),
-    "rocket": (small(rocket, .5), 4, 1, False),
+    "rocket": (small(rocket, .5), 5, 1, False),
     "spark": (small(spark, .5), 3, 3, False),
     "rope": (small(rope, .8), 1, 2, True),
     "wrap": (small(wrap, .5), 2, 2, False),

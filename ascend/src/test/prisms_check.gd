@@ -1,5 +1,5 @@
 extends Node
-## Dev tool (--tool=prisms_check): EVERY NUMBER ON A PRISM CARD AGAINST THE ENGINE. Takes each of the forty-one
+## Dev tool (--tool=prisms_check): EVERY NUMBER ON A PRISM CARD AGAINST THE ENGINE. Takes each of the forty-six
 ## cards through Deck.debug_card(), stages the situation its text describes with real enemies and real hits
 ## (World.strike_*, Player.take_hit, the hero's own swings and skill), and compares what happened with the
 ## number written on the card: with the card, without it, and with its condition not met.
@@ -1013,7 +1013,9 @@ func _count(tag: StringName) -> int:
 		if not x.dead and (x is PrismsPlay.Bomb and tag == &"bomb" or x is PrismsPlay.Pig and tag == &"pig"
 				or x is PrismsPlay.Boomer and tag == &"boomerang" or x is PrismsToys.Chalk and tag == &"chalk"
 				or x is PrismsToys.Crayon and tag == &"crayon" or x is PrismsToys.Copy and tag == &"copy"
-				or x is PrismsToys.Steps and tag == &"steps" or x is PrismsToys.Rock and tag == &"rock"):
+				or x is PrismsToys.Steps and tag == &"steps" or x is PrismsToys.Rock and tag == &"rock"
+				or x is PrismsToys.Top and tag == &"top" or x is PrismsToys.Piano and tag == &"piano"
+				or x is PrismsToys.Firework and tag == &"rocket" or x is PrismsToys.Tie and tag == &"rope"):
 			n += 1
 	return n
 
@@ -1736,6 +1738,259 @@ func _t_stones() -> void:
 	_foe(Vector2(0, -200))
 	_go(0.9)
 	_ck("a new round: four new ones", 1.0 if _steps() != null and _steps().n_on == 0 else 0.0, 1.0)
+
+
+func _the_top() -> PrismsToys.Top:
+	for x in w.extras:
+		if x is PrismsToys.Top and not x.dead:
+			return x as PrismsToys.Top
+	return null
+
+
+func _t_top() -> void:
+	_with()
+	_go(0.5)
+	_ck("no skill: no top", _count(&"top"), 0)
+	p.position = Cfg.ARENA.get_center() + Vector2(0, 200)
+	var a := _foe(Vector2(0, -150))
+	_cast()
+	_ck("a skill: one top", _count(&"top"), 1)
+	_go(1.0)
+	_ck("it runs into them: ATK x", float(log_[0].amt) / p.atk() if not log_.is_empty() else 0.0, PrismsToys.TOP_MULT)
+	_go(4.0)
+	var gap := INF
+	for i in range(1, log_.size()):
+		gap = minf(gap, float(log_[i].t) - float(log_[i - 1].t))
+	print("TOP one enemy: %d blows in 5 s, at least %.2f s apart" % [_n("tag", &"prism_top", a), gap])
+	_ck("the same one at most every 0.45 s", 1.0 if gap >= PrismsToys.TOP_GAP - 0.02 else 0.0, 1.0)
+	_go(2.1)
+	_ck("7 s: it has fallen over", 1.0 if _the_top() != null and _the_top().fall >= 0.0 else 0.0, 1.0)
+	var had := log_.size()
+	_go(1.2)
+	_ck("... strikes nobody, and is gone", _count(&"top") + log_.size() - had, 0)
+	# he runs into it: it hits harder every time, five times at most
+	_with()
+	p.input_locked = false
+	_stay = Cfg.ARENA.get_center()
+	_cast()
+	for i in 7:
+		_go(0.7)
+		var k := _the_top()
+		k.position = p.position
+		k.left = 3.0
+		_go(DT)
+		_ck("whip %d" % (i + 1), k.level, mini(i + 1, PrismsToys.TOP_MAX))
+		_ck("... and it goes on for 7 s", k.left, PrismsToys.TOP_LIFE)
+	p.input_locked = true
+	_stay = Vector2.INF
+	a = _foe(Vector2(0, -150))
+	_the_top().position = a.position + Vector2(0, 90)
+	_the_top().vel = Vector2.UP
+	log_.clear()
+	_go(1.0)
+	_ck("after five whips: ATK x", float(log_[0].amt) / p.atk() if not log_.is_empty() else 0.0, PrismsToys.TOP_MULT * 2.0)
+	var top := _the_top()
+	top.level = 2
+	_cast()
+	_ck("another skill whips it too", top.level, 3)
+	_ck("... there is only one", _count(&"top"), 1)
+	_go(6.0)
+	_ck("it stays on the field", 1.0 if Cfg.ARENA.has_point(top.position) else 0.0, 1.0)
+	w.clear_all()
+	p.emit1(&"stage_start", 6)
+	_go(0.2)
+	_ck("the sweep takes it", _count(&"top"), 0)
+	_foe(Vector2(0, -150))
+	_cast()
+	_ck("a new round: a new one, weak again", _the_top().level if _the_top() != null else -1, 0)
+
+
+func _t_piano() -> void:
+	_with()
+	_cast()
+	_go(1.5)
+	_ck("nobody there: it waits", _count(&"piano"), 0)
+	var a := _foe(Vector2(0, -200))
+	var b := _foe(Vector2(40, -210))
+	var far := _foe(Vector2(0, 120))
+	_go(0.1)
+	_ck("the first skill: one falls", _count(&"piano"), 1)
+	_go(0.7)
+	_ck("not yet", log_.size(), 0)
+	_go(0.4)
+	_ck("on the two together: ATK x", _sum("tag", &"prism_piano", a) / p.atk(), PrismsToys.PIANO_MULT)
+	_ck("... both", _sum("tag", &"prism_piano", b) / p.atk(), PrismsToys.PIANO_MULT)
+	_ck("... not on the one alone", _n("tag", &"prism_piano", far), 0)
+	_go(0.3)
+	_ck("... a key hits that one: ATK x", _sum("tag", &"prism_piano_key", far) / p.atk(), PrismsToys.PIANO_KEY)
+	_ck("... and nobody else", _n("tag", &"prism_piano_key"), 1)
+	_ck("they are dizzy", 1.0 if a.stun_t > 0.0 else 0.0, 1.0)
+	_go(2.0)
+	_ck("it does not lie there for ever", _count(&"piano"), 0)
+	_cast()
+	_cast()
+	_go(1.5)
+	_ck("two more skills: nothing", _n("tag", &"prism_piano", a), 1)
+	_cast()
+	_go(1.5)
+	_ck("the third: the next one", _n("tag", &"prism_piano", a), 2)
+	_cast()
+	var keep := p.pack_keeps()
+	_with()
+	p.unpack_keeps(keep)
+	a = _foe(Vector2(0, -200))
+	_cast()
+	_go(1.5)
+	_ck("a run that goes on: the second skill of three", _n("tag", &"prism_piano", a), 0)
+	_cast()
+	_go(1.5)
+	_ck("... and the third", _n("tag", &"prism_piano", a), 1)
+	_cast()
+	_cast()
+	_cast()
+	_go(0.3)
+	w.clear_all()
+	p.emit1(&"stage_start", 6)
+	_go(2.0)
+	_ck("the sweep takes the one in the air", _count(&"piano"), 0)
+
+
+func _t_rocket() -> void:
+	_with()
+	_go(2.0)
+	_ck("one stands there at once", _count(&"rocket"), 1)
+	_ck("nobody to hit: it waits", log_.size(), 0)
+	var all: Array[Enemy] = []
+	for i in 7:
+		all.append(_foe(Vector2(-90 + 30 * i, -190)))
+	_go(1.8)
+	_ck("it is gone", _count(&"rocket"), 0)
+	_ck("five of seven are hit", _n("tag", &"prism_rocket"), 5)
+	var most := 0
+	for e in all:
+		most = maxi(most, _n("tag", &"prism_rocket", e))
+	_ck("... once each", most, 1)
+	_ck("each: ATK x", _sum("tag", &"prism_rocket") / 5.0 / p.atk(), PrismsToys.ROCKET_MULT)
+	for e in all:
+		_homes.erase(e)
+		e.position = Vector2(0, -4000)
+		e.targetable = false
+	log_.clear()
+	_fell(5)
+	_ck("five fell: none", _count(&"rocket"), 0)
+	_fell(1)
+	_go(0.05)
+	_ck("the sixth: a rocket", _count(&"rocket"), 1)
+	var keep := p.pack_keeps()
+	_fell(6 * 6)
+	_go(0.05)
+	_ck("three at most", _count(&"rocket"), 3)
+	w.clear_all()
+	p.emit1(&"stage_start", 6)
+	_go(0.05)
+	_ck("those that waited stand there in the next round", _count(&"rocket"), 3)
+	_with()
+	p.unpack_keeps(keep)
+	_go(0.05)
+	_ck("a run that goes on has the one that waits", _count(&"rocket"), 1)
+	_with()
+	_foe(Vector2(0, -160))
+	_go(2.5)
+	w.clear_all()
+	_fell(4)
+	keep = p.pack_keeps()
+	_with()
+	p.unpack_keeps(keep)
+	_go(0.05)
+	_ck("... and no other one", _count(&"rocket"), 0)
+	_fell(2)
+	_go(0.05)
+	_ck("... and the four that fell", _count(&"rocket"), 1)
+	# a boss: every 8 % of its health is one that fell
+	_with()
+	var boss := _foe(Vector2(0, -200), 100.0, &"grunt", {}, true)
+	_go(2.5)
+	_ck("the first one is up", _count(&"rocket"), 0)
+	_ck("one alone: all five on it", _n("tag", &"prism_rocket", boss), 5)
+	_blow([boss], 24.5, &"skill")
+	_blow([boss], 16.5, &"skill")
+	_go(0.05)
+	_ck("41 % of a boss: not yet", _count(&"rocket"), 0)
+	_blow([boss], 9.0, &"skill")
+	_go(0.05)
+	_ck("50 %: a rocket", _count(&"rocket"), 1)
+
+
+func _t_rope() -> void:
+	_with()
+	_cast()
+	_ck("nobody there: no rope", _count(&"rope"), 0)
+	var es: Array[Enemy] = []
+	for q: Vector2 in [Vector2(0, -90), Vector2(60, -120), Vector2(-70, -130), Vector2(0, -190), Vector2(90, -230)]:
+		es.append(_foe(q))
+	var out := _foe(Vector2(0, 330))
+	_cast()
+	_ck("a skill: one rope", _count(&"rope"), 1)
+	_go(0.3)
+	log_.clear()
+	var x := _deal(es[0])
+	_go(0.1)
+	var got := []
+	for e in es:
+		got.append(snappedf(_sum("tag", &"prism_rope", e) / x, 0.001))
+	print("ROPE one hit: the others get %s" % [got])
+	_ck("the other three: the share of it", _sum("tag", &"prism_rope") / x, PrismsToys.ROPE_SHARE * 3.0)
+	_ck("... not the one that was hit", _n("tag", &"prism_rope", es[0]), 0)
+	_ck("... not one that is not on it", _n("tag", &"prism_rope", out), 0)
+	_go(1.0)
+	_ck("what they get is not passed on", _n("tag", &"prism_rope"), 3)
+	log_.clear()
+	_go(PrismsToys.ROPE_TIME - 0.6)
+	_ck("3.5 s: they bump together, ATK x", _sum("tag", &"prism_rope_end") / 4.0 / p.atk(), PrismsToys.ROPE_BONK)
+	_ck("... all four", _n("tag", &"prism_rope_end"), 4)
+	_ck("the rope is gone", _count(&"rope"), 0)
+	log_.clear()
+	_deal(es[0])
+	_go(0.2)
+	_ck("without it: no share", _n("tag", &"prism_rope"), 0)
+	# the first one falls: at once
+	_with()
+	var weak := _foe(Vector2(0, -90), 0.5)
+	var a := _foe(Vector2(120, -150))
+	var b := _foe(Vector2(-120, -150))
+	_homes.erase(a)
+	_homes.erase(b)
+	_cast()
+	_go(0.3)
+	var apart := a.position.distance_to(b.position)
+	_blow([weak])
+	_go(0.4)
+	print("ROPE the first fell: %.0f px apart -> %.0f" % [apart, a.position.distance_to(b.position)])
+	_ck("the first falls: the others are dragged together", 1.0 if a.position.distance_to(b.position) < apart * 0.5 else 0.0, 1.0)
+	_ck("... and bump", _n("tag", &"prism_rope_end"), 2)
+	# one alone, and the length of the rope
+	_with()
+	a = _foe(Vector2(0, -90))
+	_cast()
+	_go(4.1)
+	_ck("one alone: only the end", _n("tag", &"prism_rope_end", a) + _n("tag", &"prism_rope"), 1)
+	_with()
+	a = _foe(Vector2(-110, -90))
+	b = _foe(Vector2(110, -90))
+	_homes.erase(a)
+	_homes.erase(b)
+	_cast()
+	_go(1.4)
+	print("ROPE two of them 220 px apart -> %.0f" % a.position.distance_to(b.position))
+	_ck("it holds them near each other", 1.0 if a.position.distance_to(b.position) < 150.0 else 0.0, 1.0)
+	_cast()
+	_ck("another skill: the old one is pulled tight", _count(&"rope"), 2)
+	_go(0.3)
+	_ck("... and one is left", _count(&"rope"), 1)
+	w.clear_all()
+	p.emit1(&"stage_start", 6)
+	_go(0.5)
+	_ck("the sweep takes it", _count(&"rope"), 0)
 
 
 func _hurt_plain() -> float:

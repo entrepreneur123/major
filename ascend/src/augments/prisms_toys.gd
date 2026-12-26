@@ -102,15 +102,52 @@ const STONE_STUN := 0.5
 const TOP_FAST := 470.0             # px/s when it has just been whipped ...
 const TOP_SLOW := 150.0             # ... and before it falls over
 const TOP_LIFE := 7.0               # seconds after a whip
-const TOP_MULT := 0.7
+const TOP_MULT := 0.6
 const TOP_MORE := 0.2               # ... and this share more for every whip that kept it alive
 const TOP_MAX := 5
 const TOP_R := 30.0                 # how near an enemy has to be (+ its own size)
 const TOP_GAP := 0.45               # seconds between two blows on the same one
 const TOP_WHIP_R := 42.0            # he is this near to it: he whips it
 const TOP_WHIP_GAP := 0.55
-const TOP_LEAN := 1.7               # rad/s: it leans towards the nearest one
+const TOP_LEAN := 3.0               # rad/s: it leans towards the nearest one
 const TOP_NEXT := 280.0             # off an enemy it jumps to another one this near
+
+# 피아노
+const PIANO_EVERY := 3              # every so many skills
+const PIANO_WARN := 0.95            # seconds the shadow grows
+const PIANO_DROP := 0.42            # ... the last of them one sees it fall
+const PIANO_R := 145.0              # x area
+const PIANO_MULT := 15.0
+const PIANO_KEYS := 6               # so many of its keys fly on to others ...
+const PIANO_KEY := 3.0              # ... and what one of them does
+const PIANO_KEY_FAR := 360.0
+const PIANO_KEY_FLY := 0.42
+const PIANO_STUN := 0.8
+const PIANO_STOP := 0.09
+const PIANO_WALK := 230.0           # px/s: the shadow goes after them until it falls
+const PIANO_LIES := 1.5             # seconds what is left of it lies there
+
+# 불꽃놀이
+const ROCKET_KILLS := 6             # so many have to fall for one rocket
+const ROCKET_MOST := 3              # so many stand at a time
+const ROCKET_FUSE := 0.6            # seconds its string burns ...
+const ROCKET_NEAR := 430.0          # ... once somebody is this near to it
+const ROCKET_UP := 0.5              # seconds up to where it bursts
+const ROCKET_HIGH := 200.0          # px over them
+const ROCKET_HITS := 5              # lights that come down on them (on one alone all five)
+const ROCKET_MULT := 1.7
+const ROCKET_RAIN := 0.24           # seconds from the burst down to them
+
+# 한 줄로 묶기
+const ROPE_MANY := 4
+const ROPE_REACH := 250.0           # from the first one (the nearest to him) to the others
+const ROPE_THROW := 0.24            # seconds it flies round them
+const ROPE_TIME := 3.5
+const ROPE_LEN := 92.0              # px between two of them when it is tight
+const ROPE_SHARE := 0.5
+const ROPE_TUG := 0.2               # seconds they are dragged together at the end ...
+const ROPE_BONK := 5.0              # ... and what it costs them
+const ROPE_STUN := 0.6
 
 
 static func apply(id: StringName, p: Player) -> bool:
@@ -129,6 +166,12 @@ static func apply(id: StringName, p: Player) -> bool:
 			_stones(p)
 		&"top":
 			_top(p)
+		&"piano":
+			_piano(p)
+		&"rocket":
+			_rocket(p)
+		&"rope":
+			_rope(p)
 		_:
 			return false
 	return true
@@ -1461,3 +1504,453 @@ static func _top_falls(p: Player, k: Top) -> void:
 	k.fall = 0.9
 	k.vel = k.vel.normalized() * 110.0
 	Prisms._sfx(p, &"keg_kick", 0.35, 1.5)
+
+
+# --- 피아노: every third skill a shadow grows over the thickest group, and a piano falls on them ---------------------------
+
+class PianoState:
+	var n: int = 0
+	var out: Array = []
+
+
+class Piano extends Node2D:
+	var dead: bool = false
+	var p: Player
+	var t: float = 0.0
+	var down: bool = false           # it has landed
+	var look: float = 0.0            # when it looks for the group again
+	var goal := Vector2.ZERO
+	var flip: bool = false
+
+	func tick(dt: float) -> void:
+		t += dt
+		if not is_instance_valid(p) or p.dead:
+			dead = true
+			return
+		queue_redraw()
+		if down:
+			if t > PIANO_WARN + PIANO_LIES:
+				dead = true
+				ToysLook.fx_piano_gone(p, position)
+			return
+		if t < PIANO_WARN - PIANO_DROP * 0.6:
+			look -= dt
+			if look <= 0.0:
+				look = 0.1
+				goal = PrismsToys._thickest(p, goal)
+			position = position.move_toward(goal, PIANO_WALK * dt)
+		if t >= PIANO_WARN:
+			down = true
+			PrismsToys._piano_lands(p, position)
+
+	func _draw() -> void:
+		if is_instance_valid(p):
+			ToysLook.draw_piano(self, p.job_accent())
+
+
+## The middle of the thickest group (`last` when nobody is there).
+static func _thickest(p: Player, last: Vector2) -> Vector2:
+	var best := last
+	var most := 0.0
+	for e in p.world.enemies:
+		if e.dead or not e.targetable:
+			continue
+		var mid := Vector2.ZERO
+		var n := 0.0
+		for o in p.world.enemies:
+			if not o.dead and o.targetable and o.position.distance_squared_to(e.position) < 150.0 * 150.0:
+				var w := 2.0 if o.is_boss or o.is_elite else 1.0
+				mid += o.position * w
+				n += w
+		# (of two that are alike the nearer one)
+		n -= e.position.distance_to(p.position) * 0.0005
+		if n > most:
+			most = n
+			best = mid / roundf(n + 0.4)
+	return best
+
+
+## Its keys fly out and hit those who stood beside it.
+static func _piano_keys(p: Player, at: Vector2, under: Array[Enemy]) -> void:
+	var hit := under.duplicate()
+	for i in PIANO_KEYS:
+		var e := Prisms._nearest(p, at, hit, PIANO_KEY_FAR)
+		if e == null:
+			return
+		hit.append(e)
+		var key := e.get_instance_id()
+		var sec := PIANO_KEY_FLY + 0.04 * i
+		ToysLook.fx_piano_key(p, at, e, sec, i)
+		p.world.defer(sec, func() -> void:
+			var q := Prisms._alive(key)
+			if q == null or p.dead:
+				return
+			var h := Hit.make(&"proc", PIANO_KEY, &"proc").with_knock(50.0).with_tag(&"prism_piano_key")
+			h.melee = false
+			h.origin = at
+			p.world.hit_one(q, h))
+
+
+## The round has not begun: they stand and look at each other.
+static func _face_off(p: Player) -> bool:
+	return p.world.director != null and p.world.director._hold
+
+
+static func _piano(p: Player) -> void:
+	var st := PianoState.new()
+	var g := Prisms.glyph_of(&"piano")
+	st.n = PIANO_EVERY - 1               # the first one falls with the next skill
+	p.set_buff(&"prism_piano", g, Prisms.HOLD, st.n)
+	p.on(&"skill", func(_kind: StringName) -> void:
+		st.n = mini(st.n + 1, PIANO_EVERY)
+		p.set_buff(&"prism_piano", g, Prisms.HOLD, st.n), PRISM)
+	p.on(&"update", func(_dt: float) -> void:
+		# (with nobody there it waits)
+		if st.n < PIANO_EVERY or _face_off(p) or p.world.nearest_enemy(p.position) == null:
+			return
+		st.n = 0
+		p.set_buff(&"prism_piano", g, Prisms.HOLD, st.n)
+		var k := Piano.new()
+		k.p = p
+		k.flip = G.rng_fx.randf() < 0.5
+		k.goal = _thickest(p, p.position)
+		k.position = k.goal
+		p.world.add_extra(k)
+		Prisms._pulse(p, &"piano"), PRISM)
+	p.keep(&"piano", func() -> float: return st.n, func(v: float) -> void:
+		st.n = clampi(roundi(v), 0, PIANO_EVERY)
+		p.set_buff(&"prism_piano", g, Prisms.HOLD, st.n))
+
+
+static func _piano_lands(p: Player, at: Vector2) -> void:
+	ToysLook.fx_piano_lands(p, at)
+	G.haptic(3)
+	Prisms._sfx(p, &"boss_slam", 0.8, 0.85, true)
+	p.world.defer(0.0, func() -> void:
+		if p.dead:
+			return
+		p.world.add_hitstop(PIANO_STOP)
+		var h := Hit.make(&"proc", PIANO_MULT, &"proc").with_knock(150.0).with_stun(PIANO_STUN).with_tag(&"prism_piano")
+		h.melee = false
+		h.origin = at
+		var under := p.world.enemies_in_circle(at, PIANO_R * p.area())
+		for e in under:
+			p.world.hit_one(e, h.clone())
+			if not e.dead and not e.is_boss:
+				e.pop_squash(1.7, 0.4)
+		_piano_keys(p, at, under))
+	# the last key comes down a good while later: ding
+	p.world.defer(ToysLook.PIANO_DING, func() -> void: Prisms._sfx(p, &"level_tick", 0.6, 2.0, true))
+
+
+# --- 불꽃놀이: every sixth that falls puts a rocket in the ground beside him; it whistles up and bursts over them ----------------
+
+class RocketState:
+	var kills: int = 0
+	var owed: int = 0                # rockets that have not gone up yet
+	var out: Array = []              # those that stand there
+	var side: int = 1
+	var bite: Dictionary = {}        # boss id -> what it has lost since the last one
+
+
+class Firework extends Node2D:
+	var dead: bool = false
+	var p: Player
+	var st: RocketState
+	var t: float = 0.0
+	var lit: float = 0.0             # how long its string has been burning
+	var up: float = -1.0             # >= 0: it flies, for so long
+	var from := Vector2.ZERO
+	var to := Vector2.ZERO
+	var z: float = 0.0
+	var way: float = 0.0             # its nose, 0 = straight up
+
+	func tick(dt: float) -> void:
+		t += dt
+		if not is_instance_valid(p) or p.dead:
+			dead = true
+			return
+		queue_redraw()
+		if up < 0.0:
+			# (with nobody there it stands and waits)
+			if not PrismsToys._face_off(p) and p.world.nearest_enemy(position, ROCKET_NEAR) != null:
+				lit += dt
+			if lit >= ROCKET_FUSE:
+				up = 0.0
+				from = position
+				to = PrismsToys._thickest(p, position)
+				st.owed -= 1
+				st.out.erase(self)
+				ToysLook.fx_rocket_off(p, position)
+				Prisms._sfx(p, &"enemy_leap", 0.45, 1.9, true)
+			return
+		up += dt
+		var u := minf(up / ROCKET_UP, 1.0)
+		if u < 0.6:
+			to = to.lerp(PrismsToys._thickest(p, to), 0.1)
+		var at := from.lerp(to, u * u)
+		var high := minf(ROCKET_HIGH, to.y - Cfg.VIEW.position.y - 130.0)
+		var was := Vector2(position.x, position.y - z)
+		position = at
+		z = maxf(high, 90.0) * Mx.ease(Mx.E.OUT_QUAD, u)
+		var d := Vector2(position.x, position.y - z) - was
+		if d.length_squared() > 0.5:
+			way = lerp_angle(way, d.angle() + PI * 0.5, 0.35)
+		if u >= 1.0:
+			dead = true
+			PrismsToys._rocket_bursts(p, position, z)
+
+	func _draw() -> void:
+		if is_instance_valid(p):
+			ToysLook.draw_rocket(self, p.job_accent())
+
+
+static func _rocket(p: Player) -> void:
+	var st := RocketState.new()
+	var g := Prisms.glyph_of(&"rocket")
+	var add := func(n: int) -> void:
+		st.kills += n
+		while st.kills >= ROCKET_KILLS:
+			st.kills -= ROCKET_KILLS
+			st.owed = mini(st.owed + 1, ROCKET_MOST)
+		p.set_buff(&"prism_rocket", g, Prisms.HOLD, st.kills)
+	p.set_buff(&"prism_rocket", g, Prisms.HOLD, 0)
+	st.owed = 1                          # the first one stands there from the beginning
+	p.on(&"kill", func(_h: Hit, _e: Enemy) -> void: add.call(1), PRISM)
+	p.on(&"hit", func(h: Hit, e: Enemy) -> void:
+		if not (e.is_boss or e.is_elite) or h.killed or h.tag == &"prism_rocket":
+			return
+		# the big ones do not fall that fast: every 8 % of their health counts as one
+		var key := e.get_instance_id()
+		var acc: float = float(st.bite.get(key, 0.0)) + h.amount
+		var step := maxf(e.max_hp * Growth.BOSS_STEP, 1.0)
+		var n := int(acc / step)
+		st.bite[key] = acc - n * step
+		if n > 0:
+			add.call(mini(n, 3)), PRISM)
+	p.on(&"stage_start", func(_stage: int) -> void: st.bite.clear(), PRISM)
+	p.on(&"update", func(_dt: float) -> void:
+		for i in range(st.out.size() - 1, -1, -1):
+			if _gone(st.out[i]):
+				st.out.remove_at(i)
+		while st.out.size() < st.owed:
+			var k := Firework.new()
+			k.p = p
+			k.st = st
+			st.side = -st.side
+			k.position = Mx.clamp_to_rect(p.position + Vector2(st.side * (38.0 + 26.0 * st.out.size()), 10.0), Cfg.ARENA, 24.0)
+			st.out.append(k)
+			p.world.add_extra(k)
+			ToysLook.fx_rocket_in(p, k.position)
+			Prisms._sfx(p, &"fuse", 0.4, 1.3), PRISM)
+	p.keep(&"rocket", func() -> float: return st.owed * 100.0 + st.kills, func(v: float) -> void:
+		for q: Variant in st.out:
+			if not _gone(q):
+				q.dead = true
+		st.out.clear()
+		st.owed = clampi(int(v / 100.0), 0, ROCKET_MOST)
+		st.kills = clampi(roundi(v) % 100, 0, ROCKET_KILLS - 1)
+		p.set_buff(&"prism_rocket", g, Prisms.HOLD, st.kills))
+
+
+## The nearest five of those under it get one light each; when there are fewer, some get more.
+static func _rocket_bursts(p: Player, at: Vector2, z: float) -> void:
+	var sky := at + Vector2(0.0, -z)
+	Prisms._pulse(p, &"rocket")
+	ToysLook.fx_rocket_burst(p, sky)
+	Prisms._sfx(p, &"explosion_s", 0.6, 1.25, true)
+	var hit: Array[Enemy] = []
+	while hit.size() < ROCKET_HITS:
+		var e := Prisms._nearest(p, at, hit, 330.0)
+		if e == null:
+			break
+		hit.append(e)
+	if hit.is_empty():
+		return
+	for i in ROCKET_HITS:
+		var key := hit[i % hit.size()].get_instance_id()
+		var sec := ROCKET_RAIN + 0.05 * i
+		ToysLook.fx_rocket_light(p, sky, hit[i % hit.size()], sec)
+		p.world.defer(sec, func() -> void:
+			var e := Prisms._alive(key)
+			if e == null or p.dead:
+				return
+			var h := Hit.make(&"proc", ROCKET_MULT, &"proc").with_knock(40.0).with_tag(&"prism_rocket")
+			h.melee = false
+			h.origin = sky
+			p.world.hit_one(e, h))
+
+
+# --- 한 줄로 묶기: a skill throws a rope round up to four of them; they stumble about, share what they take, and bump together ---
+
+class Tie extends Node2D:
+	var dead: bool = false
+	var p: Player
+	var ids: Array[int] = []         # in the order they hang on the rope
+	var at := PackedVector2Array()   # where each of them is (was, when it is gone)
+	var wide := PackedFloat32Array() # half the size of its body
+	var high := PackedFloat32Array() # how high its waist is
+	var trip := PackedFloat32Array() # when it stumbles next
+	var t: float = 0.0
+	var tug: float = -1.0            # >= 0: they are being dragged together
+	var goal := Vector2.ZERO
+	var jolt: float = 0.0            # one of them was hit: it runs through the rope
+
+	func _init() -> void:
+		z_index = 1
+
+	func holds(e: Enemy) -> bool:
+		return not dead and t >= ROPE_THROW and tug < 0.0 and e.get_instance_id() in ids
+
+	func tick(dt: float) -> void:
+		t += dt
+		if not is_instance_valid(p) or p.dead:
+			dead = true
+			return
+		queue_redraw()
+		jolt = maxf(0.0, jolt - dt * 4.0)
+		var live := 0
+		var mid := Vector2.ZERO
+		for i in ids.size():
+			var e := Prisms._alive(ids[i])
+			if e != null:
+				at[i] = e.position + Vector2(0.0, -e.z)
+				live += 1
+				mid += e.position
+		if tug >= 0.0:
+			tug += dt
+			for i in ids.size():
+				var e := Prisms._alive(ids[i])
+				if e != null and not e.is_boss and not e.armored():
+					e.position = e.position.move_toward(goal, 900.0 * dt * smoothstep(0.0, 0.5, tug / ROPE_TUG)) if e.position.distance_to(goal) > e.radius + 8.0 else e.position
+			if tug >= ROPE_TUG:
+				dead = true
+				PrismsToys._rope_bonk(p, self)
+			return
+		if live == 0:
+			dead = true
+			return
+		if t < ROPE_THROW:
+			return
+		if live < ids.size() or t >= ROPE_THROW + ROPE_TIME:
+			pull(mid / live)
+			return
+		# it lets nobody go further than its length: they pull at each other and stumble
+		for i in ids.size() - 1:
+			var a := Prisms._alive(ids[i])
+			var b := Prisms._alive(ids[i + 1])
+			var d := b.position - a.position
+			var over := d.length() - ROPE_LEN - (a.radius + b.radius) * 0.5
+			if over <= 0.0:
+				continue
+			var step := d.normalized() * minf(over, 260.0 * dt)
+			var fa := not a.is_boss and not a.armored()
+			var fb := not b.is_boss and not b.armored()
+			if fa:
+				a.position += step * (0.5 if fb else 1.0)
+			if fb:
+				b.position -= step * (0.5 if fa else 1.0)
+			if t > trip[i] and over > 4.0:
+				trip[i] = t + 0.75
+				PrismsToys._rope_trips(a if (int(t * 1.4) + i) % 2 == 0 else b, d)
+
+	## The rope is pulled tight.
+	func pull(to: Vector2) -> void:
+		if tug >= 0.0:
+			return
+		tug = 0.0
+		goal = to
+		for id in ids:
+			var e := Prisms._alive(id)
+			if e != null and (e.is_boss or e.armored()):
+				goal = e.position        # (that one does not move: the others go to it)
+
+	func _draw() -> void:
+		if is_instance_valid(p):
+			ToysLook.draw_rope(self, p.job_accent())
+
+
+static func _rope_trips(e: Enemy, d: Vector2) -> void:
+	if e.is_boss or e.armored():
+		return
+	e.add_slow(0.45, 0.5)
+	e.pop_squash(1.3, 0.72)
+	e.hit_reel(d, 0.9)
+	G.fx.dust(e.position, 3)
+
+
+static func _rope(p: Player) -> void:
+	var own: Array = [null]
+	p.on(&"skill", func(_kind: StringName) -> void:
+		if not _gone(own[0]):
+			# the old one is pulled tight first
+			var old: Tie = own[0]
+			var mid := Vector2.ZERO
+			for q in old.at:
+				mid += q
+			old.pull(mid / maxi(old.at.size(), 1))
+		var first := p.world.nearest_enemy(p.position)
+		if first == null:
+			return
+		var k := Tie.new()
+		k.p = p
+		var got: Array[Enemy] = [first]
+		while got.size() < ROPE_MANY:
+			# always the one nearest to the last, but none far from the first
+			var e := Prisms._nearest(p, got[-1].position, got, ROPE_REACH)
+			if e == null or e.position.distance_to(first.position) > ROPE_REACH:
+				break
+			got.append(e)
+		for i in got.size():
+			k.ids.append(got[i].get_instance_id())
+			k.at.append(got[i].position)
+			k.wide.append(got[i].radius)
+			k.high.append(got[i].body_h * 0.46)
+			k.trip.append(ROPE_THROW + 0.15 + 0.2 * i)
+		own[0] = k
+		p.world.add_extra(k)
+		Prisms._pulse(p, &"rope")
+		Prisms._sfx(p, &"swing_2", 0.6, 1.3, true), PRISM)
+	p.on(&"hit", func(h: Hit, e: Enemy) -> void:
+		if _gone(own[0]) or not h.is_direct() or not (own[0] as Tie).holds(e):
+			return
+		var k: Tie = own[0]
+		var worth := h.amount * ROPE_SHARE
+		if worth <= 0.0:
+			return
+		k.jolt = 1.0
+		var from := e.position
+		for id in k.ids:
+			if id == e.get_instance_id():
+				continue
+			p.world.defer(0.05, func() -> void:
+				var q := Prisms._alive(id)
+				if q == null or p.dead:
+					return
+				var s := Hit.make(&"proc", 0.0, &"proc").with_knock(0.0).with_tag(&"prism_rope")
+				s.flat = worth
+				s.can_crit = false
+				s.melee = false
+				s.origin = from
+				p.world.hit_one(q, s)), PRISM)
+
+
+static func _rope_bonk(p: Player, k: Tie) -> void:
+	var at := k.goal
+	ToysLook.fx_rope_bonk(p, k)
+	G.haptic(2)
+	Prisms._sfx(p, &"hit_heavy", 0.7, 1.2, true)
+	var ids := k.ids.duplicate()
+	p.world.defer(0.0, func() -> void:
+		if p.dead:
+			return
+		for id: int in ids:
+			var e := Prisms._alive(id)
+			if e == null:
+				continue
+			var h := Hit.make(&"proc", ROPE_BONK, &"proc").with_knock(0.0).with_stun(ROPE_STUN).with_tag(&"prism_rope_end")
+			h.melee = false
+			h.origin = at
+			p.world.hit_one(e, h)
+			if not e.dead and not e.is_boss:
+				e.pop_squash(0.62, 1.4))

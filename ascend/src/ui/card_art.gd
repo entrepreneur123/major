@@ -1460,6 +1460,40 @@ static func _build_prisms() -> void:
 	_l([2, -47, 2, -38], [], ACC, 1.3)
 	_l([18, -47, 17, -40], [], INK, 1.3)
 
+	# 팽이 — it spins, and the whip comes for it
+	_begin(&"prism:top")
+	_foe(-31, 23, 0.44, WHT, true)
+	_l([45, -43, 38, -20, 22, -30, 27, -8, 12, -4], [], ACC, 2.0)
+	_b(&"toys", &"top", 0, 0, 5, 40, 31.0, 9.0)
+	_l([-14, 41, -24, 39], [], INK, 1.1)
+	_l([24, 42, 35, 40], [], INK, 1.1)
+
+	# 피아노 — it comes down on them
+	_begin(&"prism:piano")
+	_foe(-13, 38, 0.36, WHT, true)
+	_foe(15, 38, 0.36, WHT, true)
+	_b(&"toys", &"piano", 0, 0, 0, 29, 19.5)
+	_l([-31, -45, -31, -36], [], INK, 1.3)
+	_l([33, -46, 33, -34], [], INK, 1.3)
+	_b(&"toys", &"note", 0, 0, 37, 2, 11.0, 12.0)
+
+	# 불꽃놀이 — up it goes, and it bursts into stars
+	_begin(&"prism:rocket")
+	_b(&"toys", &"rocket", 2, 0, -21, 43, 19.0, 15.0)
+	for q: Vector3 in [Vector3(25, -27, 0), Vector3(37, -4, 1), Vector3(12, -5, 1), Vector3(39, -40, 1), Vector3(9, -41, 0), Vector3(27, 14, 0)]:
+		_b(&"toys", &"spark", 1, int(q.z), q.x, q.y, 17.0, q.x * 3.0)
+
+	# 한 줄로 묶기 — two of them on one rope
+	_begin(&"prism:rope")
+	_foe(-26, 0, 1.0, WHT)
+	_foe(26, 4, 1.0, WHT)
+	_bl(&"toys", &"rope", 0, 0, [-12, 14, -4, 24, 5, 25, 14, 18], 12.0)
+	_b(&"toys", &"wrap", 0, 0, -26, 13, 17.0)
+	_b(&"toys", &"wrap", 0, 1, 26, 17, 17.0)
+	_l([-4, -14, -2, -26], [], INK, 1.3)
+	_l([-14, -20, -18, -30], [], INK, 1.1)
+	_l([8, -18, 15, -28], [], INK, 1.1)
+
 
 # --- inherited traits (sub-job) ---------------------------------------------------------------------------
 

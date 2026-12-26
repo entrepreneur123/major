@@ -29,6 +29,15 @@ static var A_STONE := Brush.art(&"toys", &"stone")
 static var A_TALLY := Brush.art(&"toys", &"tally")
 static var A_TOP := Brush.art(&"toys", &"top")
 static var A_LASH := Brush.art(&"base", &"lash")
+static var A_BOOM := Brush.art(&"base", &"boom")
+static var A_PIANO := Brush.art(&"toys", &"piano")
+static var A_SHADE := Brush.art(&"toys", &"shade")
+static var A_KEY := Brush.art(&"toys", &"key")
+static var A_NOTE := Brush.art(&"toys", &"note")
+static var A_ROCKET := Brush.art(&"toys", &"rocket")
+static var A_SPARK := Brush.art(&"toys", &"spark")
+static var A_ROPE := Brush.art(&"toys", &"rope")
+static var A_WRAP := Brush.art(&"toys", &"wrap")
 static var A_BURST := Brush.art(&"base", &"burst")
 
 
@@ -490,8 +499,23 @@ static func fx_top_whip(p: Player, k: PrismsToys.Top) -> void:
 	var way := k.vel.normalized()
 	var hand := p.position + Vector2(8.0 * signf(way.x), -36.0)
 	var tip := k.position + Vector2(0.0, -_top_size(k.level))
-	# the whip: a long stroke that runs from his hand to the top and rolls off it
-	G.fx.play_line(A_LASH, hand, tip + way * 26.0, 26.0 + 4.0 * k.level, 0.17, {"col": acc})
+	# the whip: a cord that lies back behind him, comes over his head in a high bow, cracks on the top and rolls off it
+	var reach := tip + way * 34.0
+	var from := hand + Vector2(-way.x * 60.0 - 80.0 * signf(way.x), -50.0)
+	var cord := PackedVector2Array()
+	cord.resize(19)
+	var wide := 11.0 + k.level
+	const LIFE := 0.34
+	G.fx.custom(func(ci: CanvasItem, u: float) -> void:
+		var s := smoothstep(0.0, 0.5, u)                              # where its end is on the way over
+		var end := from.lerp(reach, s) + Vector2(0.0, -96.0 * sin(s * PI))
+		var knee := hand.lerp(end, 0.5) + Vector2(0.0, -70.0 + 34.0 * s)
+		var back := smoothstep(0.62, 1.0, u)                          # it runs off after its own end
+		# (laid from its thin end to his hand)
+		for i in 19:
+			var v := lerpf(1.0, back, i / 18.0)
+			cord[i] = hand.lerp(knee, v).lerp(knee.lerp(end, v), v) + Vector2(0.0, 13.0 * sin(v * 11.0 - u * 16.0) * v * (1.1 - v) * 4.0 * (1.0 - s * 0.6))
+		Brush.lay(ci, A_LASH, 0, 0, cord, wide, acc), LIFE)
 	G.fx.play(A_BURST, tip - way * 6.0, -way, 26.0 + 5.0 * k.level, 0.14, {"col": acc})
 	G.fx.dust(k.position, 4)
 
@@ -503,3 +527,310 @@ static func fx_top_wall(_p: Player, at: Vector2) -> void:
 static func fx_top_hit(p: Player, k: PrismsToys.Top, e: Enemy, n: Vector2) -> void:
 	var at := e.position + n * e.radius + Vector2(0.0, -_top_size(k.level))
 	G.fx.play(A_BURST, at, n, 20.0 + 5.0 * k.level, 0.14, {"col": p.job_accent()})
+
+
+# --- 피아노 ---
+
+const PIANO_SIZE := 60.0
+const PIANO_DING := 0.92
+const PIANO_KEYS := 9
+const PIANO_NOTES := 4
+
+static func draw_piano(k: PrismsToys.Piano, acc: Color) -> void:
+	var r := PIANO_SIZE
+	if k.down:
+		var u := k.t - PrismsToys.PIANO_WARN
+		var f := 2 if u < 0.09 else (3 if u < 0.24 else 4)
+		var sq := 1.0
+		if f == 2:
+			sq = 0.86 + u * 2.0
+		elif f == 4:
+			var v := u - 0.24
+			sq = 1.0 + 0.22 * exp(-v * 9.0) * cos(v * 30.0)
+		var gone := smoothstep(PrismsToys.PIANO_LIES - 0.12, PrismsToys.PIANO_LIES, u)
+		if gone < 1.0:
+			var up := -26.0 * sin(clampf((u - 0.09) / 0.15, 0.0, 1.0) * PI) if f == 3 else 0.0
+			Brush.stamp(k, A_PIANO, f, 0, Vector2(0.0, 24.0 + up), Vector2(-r if k.flip else r, 0.0), Vector2(0.0, r * sq * (1.0 - 0.7 * gone)), acc)
+		return
+	# its shadow, the shape of a grand piano: small and pale while it is high, wide and dark the nearer it comes
+	var u := clampf(k.t / PrismsToys.PIANO_WARN, 0.0, 1.0)
+	var w := lerpf(16.0, PIANO_SIZE * 1.12, u * u * 0.4 + u * 0.6) * (1.0 + 0.03 * sin(k.t * 30.0))
+	Brush.stamp(k, A_SHADE, int(k.t * 9.0) % 2, 0, Vector2(0.0, 8.0), Vector2(-w if k.flip else w, 0.0), Vector2(0.0, w), Pal.a(Pal.DARK, 0.2 + 0.35 * u))
+	var left := PrismsToys.PIANO_WARN - k.t
+	if left < PrismsToys.PIANO_DROP:
+		var v := left / PrismsToys.PIANO_DROP
+		var z := 860.0 * (1.0 - (1.0 - v) * (1.0 - v))
+		var sway := sin(k.t * 22.0) * 0.08
+		var d := Vector2.from_angle(sway) * r
+		for i in 3:
+			var x := (i - 1) * 74.0
+			Brush.line(k, A_STREAK, i % 3, i, Vector2(x, -z - 420.0 - 50.0 * (i % 2)), Vector2(x, -z - 170.0), 20.0, acc if i == 1 else Pal.DARK)
+		Brush.stamp(k, A_PIANO, int(k.t * 18.0) % 2, 0, Vector2(0.0, 20.0 - z), -d if k.flip else d, -d.orthogonal() * 1.06, acc)
+
+
+static func fx_piano_lands(p: Player, at: Vector2) -> void:
+	var acc := p.job_accent()
+	G.fx.shake(0.6)
+	G.fx.zoom_punch(0.035)
+	G.fx.play(A_BOOM, at + Vector2(0.0, -30.0), Vector2.UP, 150.0, 0.26, {"col": Pal.DARK, "under": true})
+	for s: float in [-1.0, 1.0]:
+		G.fx.play(A_PUFF, at + Vector2(s * 128.0, 4.0), Vector2(s, 0.0), 40.0, 0.36, {"col": Pal.DARK, "under": true, "flip": s < 0.0})
+	# keys and notes fly out of it, turning, and fall about it
+	var rr := G.rng_fx
+	var go := PackedFloat32Array()       # way x, height, turn, start, which
+	for i in PIANO_KEYS:
+		var side := -1.0 if i % 2 == 0 else 1.0
+		go.append_array([side * rr.randf_range(34.0, 190.0), rr.randf_range(110.0, 260.0), side * rr.randf_range(5.0, 12.0), rr.randf_range(0.0, 0.05), 0.0 if i % 3 != 2 else 1.0])
+	# (the one that dings: high, and down beside it)
+	go[0] = 96.0
+	go[1] = 330.0
+	go[4] = 0.0
+	var tune := PackedFloat32Array()
+	for i in PIANO_NOTES:
+		tune.append_array([(i - 1.5) * 54.0 + rr.randf_range(-10.0, 10.0), rr.randf_range(150.0, 230.0), rr.randf() * TAU])
+	const LIFE := 1.0
+	G.fx.custom(func(ci: CanvasItem, u: float) -> void:
+		var t := u * LIFE
+		for i in PIANO_KEYS:
+			var j := i * 5
+			var air := PIANO_DING if i == 0 else 0.62 + 0.02 * (i % 5)
+			var v := (t - go[j + 3]) / air
+			if v <= 0.0 or v >= 1.0:
+				continue
+			var q := at + Vector2(go[j] * v, -34.0 - go[j + 1] * 4.0 * v * (1.0 - v) + 40.0 * v)
+			var d := Vector2.from_angle(go[j + 2] * v) * 21.0
+			Brush.stamp(ci, A_KEY, int(go[j + 4]), 0, q, d, -d.orthogonal(), acc)
+		for i in PIANO_NOTES:
+			var j := i * 3
+			var v := (t - 0.12 - 0.07 * i) / 0.75
+			if v <= 0.0 or v >= 1.0:
+				continue
+			var q := at + Vector2(tune[j] + sin(v * 9.0 + tune[j + 2]) * 12.0, -70.0 - tune[j + 1] * Mx.ease(Mx.E.OUT_CUBIC, v))
+			var s := 25.0 * minf(v * 7.0, 1.0) * (1.0 - smoothstep(0.86, 1.0, v))
+			Brush.put(ci, A_NOTE, i % 3, 0, q, Vector2.from_angle(sin(v * 9.0 + tune[j + 2]) * 0.25), s, acc), LIFE)
+
+
+## One key flies at somebody who stood beside it, turning over and over.
+static func fx_piano_key(p: Player, at: Vector2, e: Enemy, sec: float, no: int) -> void:
+	var acc := p.job_accent()
+	var key := e.get_instance_id()
+	var last: Array[Vector2] = [e.chest()]
+	var from := at + Vector2(0.0, -40.0)
+	var turn := (1.0 if last[0].x > from.x else -1.0) * 13.0
+	var high := 120.0 + 20.0 * no
+	G.fx.custom(func(ci: CanvasItem, u: float) -> void:
+		var q := Prisms._alive(key)
+		if q != null:
+			last[0] = q.chest()
+		var c := from.lerp(last[0], u) + Vector2(0.0, -high * 4.0 * u * (1.0 - u))
+		var d := Vector2.from_angle(turn * u) * 26.0
+		Brush.stamp(ci, A_KEY, no % 2, 0, c, d, -d.orthogonal(), acc), sec)
+	p.world.defer(sec, func() -> void: G.fx.play(A_PING, last[0], Vector2.UP, 28.0, 0.16, {"col": acc}))
+
+
+static func fx_piano_gone(_p: Player, at: Vector2) -> void:
+	for s: float in [-1.0, 1.0]:
+		G.fx.play(A_PUFF, at + Vector2(s * 46.0, -8.0), Vector2(s, 0.0), 30.0, 0.26, {"col": Pal.DARK, "under": true})
+
+
+# --- 불꽃놀이 ---
+
+const ROCKET_SIZE := 25.0
+const FLOWER_N := 26
+static var _flowers: Array[PackedVector2Array] = []
+
+static func draw_rocket(k: PrismsToys.Firework, acc: Color) -> void:
+	var r := ROCKET_SIZE
+	if k.up < 0.0:
+		var u := _pop(k.t / 0.16)
+		var burn := clampf(k.lit / PrismsToys.ROCKET_FUSE, 0.0, 1.0)
+		var shake := sin(G.t * 70.0) * 0.06 * burn
+		Ink.ellipse(k, Vector2.ZERO, 11.0, 4.0, Pal.a(Pal.DARK, 0.2))
+		var d := Vector2.from_angle(shake) * r
+		Brush.stamp(k, A_ROCKET, int(G.t * 14.0) % 2 if burn > 0.0 else 4, 0, Vector2(0.0, 3.0), d, -d.orthogonal() * u, acc)
+		return
+	var up := Vector2.from_angle(k.way)
+	var nose := Vector2(0.0, -k.z)
+	Ink.ellipse(k, Vector2.ZERO, 12.0, 4.5, Pal.a(Pal.DARK, 0.18))
+	var back := up.orthogonal() * -1.0
+	Brush.line(k, A_STREAK, 0, int(G.t * 20.0), nose + back * (40.0 + 110.0 * minf(k.up * 5.0, 1.0)), nose - back * 30.0, 20.0, Pal.DARK)
+	Brush.stamp(k, A_ROCKET, 2 + int(G.t * 18.0) % 2, 0, nose, up * r, back * r, acc)
+
+
+static func fx_rocket_in(_p: Player, at: Vector2) -> void:
+	G.fx.dust(at, 3)
+
+
+static func fx_rocket_off(p: Player, at: Vector2) -> void:
+	G.fx.play(A_PUFF, at + Vector2(0.0, -8.0), Vector2.UP, 26.0, 0.3, {"col": Pal.DARK})
+	G.fx.play(A_DUST, at, Vector2.RIGHT, 34.0, 0.22, {"col": p.job_accent(), "under": true})
+
+
+## What a rocket draws in the sky: a flower, a heart, a laughing face, a star. (Places from -1 to 1, 26 of them.)
+static func _flower(which: int) -> PackedVector2Array:
+	if _flowers.is_empty():
+		for f in 4:
+			var q := PackedVector2Array()
+			for i in FLOWER_N:
+				var u := float(i) / FLOWER_N
+				match f:
+					0:                       # two rings of petals
+						q.append(Vector2.from_angle(TAU * i / 16.0) if i < 16 else Vector2.from_angle(TAU * (i - 15.5) / 10.0) * 0.52)
+					1:                       # a heart
+						var a := TAU * u
+						q.append(Vector2(16.0 * pow(sin(a), 3.0), -(13.0 * cos(a) - 5.0 * cos(2.0 * a) - 2.0 * cos(3.0 * a) - cos(4.0 * a))) / 16.0)
+					2:                       # a face that laughs
+						if i < 15:
+							q.append(Vector2.from_angle(TAU * i / 15.0))
+						elif i < 19:
+							q.append(Vector2(-0.34 if i < 17 else 0.34, -0.42 if i % 2 == 0 else -0.2))
+						else:
+							q.append(Vector2.from_angle(PI * (0.12 + 0.76 * (i - 19) / 6.0)) * 0.6)
+					_:                       # a star
+						var s := u * 10.0
+						var c := int(s)
+						var p0 := Vector2.from_angle(-PI * 0.5 + TAU * c / 10.0) * (1.05 if c % 2 == 0 else 0.44)
+						var p1 := Vector2.from_angle(-PI * 0.5 + TAU * (c + 1) / 10.0) * (0.44 if c % 2 == 0 else 1.05)
+						q.append(p0.lerp(p1, s - c))
+			_flowers.append(q)
+	return _flowers[which % 4]
+
+
+static func fx_rocket_burst(p: Player, sky: Vector2) -> void:
+	var acc := p.job_accent()
+	var which := G.rng_fx.randi() % 4
+	var pts := _flower(which)
+	var size := 122.0
+	var tilt := G.rng_fx.randf_range(-0.16, 0.16)
+	G.fx.shake(0.25)
+	G.fx.play(A_BURST, sky, Vector2.UP, 58.0, 0.14, {"col": acc})
+	const LIFE := 0.95
+	G.fx.custom(func(ci: CanvasItem, u: float) -> void:
+		var t := u * LIFE
+		# out in a rush, it hangs there, it sinks and goes out
+		var out := Mx.ease(Mx.E.OUT_QUINT, minf(t / 0.34, 1.0))
+		var sink := maxf(0.0, t - 0.5) * 60.0
+		for i in FLOWER_N:
+			var d := pts[i].rotated(tilt)
+			var q := sky + d * size * out + Vector2(0.0, sink)
+			var hand := 0 if i % 3 != 1 else 1
+			if t < 0.2:
+				Brush.put(ci, A_SPARK, 0, hand, q - d * 10.0, d.normalized(), 32.0, acc)
+			elif t < 0.74 + 0.02 * (i % 6):
+				var tw := 0.84 + 0.2 * sin(t * 24.0 + i * 2.1)
+				Brush.put(ci, A_SPARK, 1, hand, q, Vector2.from_angle(i * 1.3), 38.0 * tw, acc)
+			else:
+				Brush.put(ci, A_SPARK, 2, hand, q, Vector2.from_angle(i * 1.3), 27.0, acc), LIFE)
+
+
+## One light comes down on a head.
+static func fx_rocket_light(p: Player, sky: Vector2, e: Enemy, sec: float) -> void:
+	var acc := p.job_accent()
+	var key := e.get_instance_id()
+	var last: Array[Vector2] = [e.chest()]
+	var a := (last[0] - sky).orthogonal().normalized() * G.rng_fx.randf_range(-60.0, 60.0)
+	G.fx.custom(func(ci: CanvasItem, u: float) -> void:
+		var q := Prisms._alive(key)
+		if q != null:
+			last[0] = q.chest()
+		var k := u * u
+		var at := sky.lerp(last[0], k) + a * sin(k * PI)
+		var k2 := maxf(0.0, u - 0.16) * maxf(0.0, u - 0.16)
+		var tail := sky.lerp(last[0], k2) + a * sin(k2 * PI)
+		Brush.line(ci, A_SPARK, 0, 0, tail, at + (at - tail).limit_length(12.0), 24.0, acc), sec)
+	p.world.defer(sec, func() -> void: G.fx.play(A_PING, last[0], Vector2.UP, 26.0, 0.16, {"col": acc}))
+
+
+# --- 한 줄로 묶기 ---
+
+const ROPE_W := 15.0
+
+## A length of rope from a to b that hangs through by `sag` and shakes by `wave`.
+static func _rope_line(ci: CanvasItem, a: Vector2, b: Vector2, sag: float, wave: float, w: float, acc: Color) -> void:
+	var l := a.distance_to(b)
+	if l < 4.0:
+		return
+	var n := clampi(int(l / 14.0), 3, 22)
+	var tile := w * 4.0
+	var run := 0.0
+	var no := 0
+	var last := a
+	Brush._open(A_ROPE, 0, 0, acc, Brush.PLAIN)
+	for i in n + 1:
+		var u := float(i) / n
+		var q := a.lerp(b, u) + Vector2(0.0, sag * 4.0 * u * (1.0 - u) + wave * sin(u * PI) * sin(u * 9.0 - G.t * 60.0))
+		var tg := (q - last) if i > 0 else (b - a)
+		tg = tg.normalized()
+		var nr := Vector2(tg.y, -tg.x) * w * 0.5
+		if i == 0:
+			Brush._to(ci, q + nr, q - nr, 0.0, true)
+			continue
+		var s2 := run + last.distance_to(q)
+		var cut := (no + 1) * tile
+		if s2 >= cut and s2 > run:
+			var c := last.lerp(q, (cut - run) / (s2 - run))
+			Brush._to(ci, c + nr, c - nr, 1.0, false)
+			no += 1
+			Brush._open(A_ROPE, 0, no, acc, Brush.PLAIN)
+			Brush._to(ci, c + nr, c - nr, 0.0, true)
+		Brush._to(ci, q + nr, q - nr, (s2 - no * tile) / tile, false)
+		run = s2
+		last = q
+
+
+## Where the rope goes round a body: its waist.
+static func _waist(k: PrismsToys.Tie, i: int) -> Vector2:
+	return k.at[i] + Vector2(0.0, -k.high[i])
+
+
+static func draw_rope(k: PrismsToys.Tie, acc: Color) -> void:
+	var n := k.ids.size()
+	var thrown := clampf(k.t / PrismsToys.ROPE_THROW, 0.0, 1.0)
+	var hand := k.p.position + Vector2(10.0 * k.p.facing, -34.0)
+	# it runs out of his hand and round one after the other
+	var out := thrown * (n + 0.35)
+	if thrown < 1.0:
+		_rope_line(k, hand, hand.lerp(_waist(k, 0), minf(out, 1.0)), -16.0 * (1.0 - thrown), 5.0, ROPE_W, acc)
+	var tight := clampf(k.tug / PrismsToys.ROPE_TUG, 0.0, 1.0)
+	for i in n - 1:
+		var u := clampf(out - 1.0 - i, 0.0, 1.0)
+		if u <= 0.0:
+			break
+		var a := _waist(k, i)
+		var b := _waist(k, i + 1)
+		var slack := maxf(0.0, PrismsToys.ROPE_LEN + (k.wide[i] + k.wide[i + 1]) * 0.5 - a.distance_to(b))
+		var sag := (3.0 + slack * 0.32) * (1.0 - tight)
+		if thrown < 1.0:
+			sag = -14.0
+		_rope_line(k, a, a.lerp(b, u), sag, 7.0 * k.jolt + (4.0 if thrown < 1.0 else 0.0), ROPE_W, acc)
+	for i in n:
+		var u := clampf((out - 1.0 - i) * 4.0, 0.0, 1.0) if thrown < 1.0 else 1.0
+		if u <= 0.0:
+			break
+		var e := Prisms._alive(k.ids[i])
+		if e == null:
+			continue
+		var sq := e.squash
+		var r := k.wide[i] * 1.02 * lerpf(1.5, 1.0, u) * (1.0 - 0.12 * tight)
+		var f := int(k.t * 5.0 + i) % 2
+		Brush.stamp(k, A_WRAP, f, 1 if i == n - 1 else 0, _waist(k, i), Vector2(r * sq.x, 0.0), Vector2(0.0, r * sq.y), acc)
+
+
+static func fx_rope_bonk(p: Player, k: PrismsToys.Tie) -> void:
+	var acc := p.job_accent()
+	var at := k.goal + Vector2(0.0, -30.0)
+	G.fx.shake(0.28)
+	G.fx.play(A_BURST, at, Vector2.UP, 62.0, 0.16, {"col": acc})
+	G.fx.dust(k.goal, 5, 160.0)
+	# bits of the rope and stars fly off
+	var a0 := G.rng_fx.randf() * TAU
+	const BITS := 9
+	G.fx.custom(func(ci: CanvasItem, u: float) -> void:
+		for i in BITS:
+			var way := Vector2.from_angle(a0 + TAU * i / BITS)
+			var q := at + way * (28.0 + 78.0 * Mx.ease(Mx.E.OUT_CUBIC, u)) * Vector2(1.0, 0.8) + Vector2(0.0, 90.0 * u * u - 20.0 * u)
+			if i % 3 == 0:
+				var d := Vector2.from_angle(a0 + i + u * 9.0) * 17.0
+				_rope_line(ci, q - d, q + d, 4.0, 0.0, 12.0 * (1.0 - 0.6 * u * u), acc)
+			else:
+				Brush.put(ci, A_SPARK, 1, i % 3, q, Vector2.from_angle(i + u * 3.0), 26.0 * (1.0 - u * u), acc), 0.5)

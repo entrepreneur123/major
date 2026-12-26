@@ -1,5 +1,5 @@
 class_name Prisms
-## The prism augments: forty-one rule-changing cards, each at most once per run. Each entry of LIST:
+## The prism augments: forty-six rule-changing cards, each at most once per run. Each entry of LIST:
 ##   { "id": StringName, "name": String, "group": "공" | "방", "glyph": String (one Hangul syllable),
 ##     "build": String (the build it feeds, same words as the stat cards; "" = any),
 ##     "chip": String (when it triggers, e.g. "평타"),
@@ -11,7 +11,7 @@ class_name Prisms
 ## rules of the next fourteen, prisms_look.gd the drawings of those thirty; prisms_play.gd the rules of six
 ## more (폭탄 돌리기, 부메랑, 주사위, 돼지 저금통, 그대로 멈춰라, 박치기), prisms_play_look.gd their drawings;
 ## prisms_toys.gd the rules of the ones that put a toy on the field (동그라미 그리기, 따라쟁이, 거인, 오리 가족,
-## 우산), prisms_toys_look.gd their drawings.
+## 우산, 징검다리, 팽이, 피아노, 불꽃놀이, 한 줄로 묶기), prisms_toys_look.gd their drawings.
 ##
 ## Names say what happens, in words a child uses (두 번 치기, 볼링, 고기 한 점). No coined hanja, no drama.
 ##
@@ -276,9 +276,18 @@ const LIST: Array[Dictionary] = [
 	{"id": &"stones", "name": "징검다리", "group": "공", "glyph": "징", "build": "기동", "chip": "달리기",
 		"text": "바닥에 돌 네 개가 솟는다\n모두 밟으면 적 머리 위로 떨어진다",
 		"detail": "내 곁에 납작한 돌 네 개가 솟는다. 순서와 상관없이 네 개를 모두 밟으면 돌이 튀어올라 가까운 적들 머리 위로 하나씩 떨어진다. 돌마다 공격력 220% 피해와 0.5초 기절(보스 0.15초). 적이 적으면 몰아서 떨어진다. 5초 뒤 새 돌이 솟는다. 밟지 않고 멀어진 돌은 내가 달려가는 길 앞에 다시 솟는다."},
-	{"id": &"top", "name": "팽이", "group": "공", "glyph": "팽", "build": "기동", "chip": "달리기",
+	{"id": &"top", "name": "팽이", "group": "공", "glyph": "팽", "build": "스킬", "chip": "스킬 사용",
 		"text": "스킬을 쓰면 팽이가 돌며 들이받는다\n쫓아가 채찍질하면 점점 세진다",
-		"detail": "스킬을 쓰면 팽이를 친다. 7초 동안 돌아다니며 적과 벽에 튕기고, 부딪칠 때마다 공격력 70% 피해(같은 적은 0.45초에 한 번). 내가 팽이에 닿거나 스킬을 다시 쓰면 채찍질해서 다시 7초를 돌고 피해가 20%씩 늘어난다(최대 5번). 멈추면 쓰러진다."},
+		"detail": "스킬을 쓰면 팽이를 친다. 7초 동안 돌아다니며 적과 벽에 튕기고, 부딪칠 때마다 공격력 60% 피해(같은 적은 0.45초에 한 번). 내가 팽이에 닿거나 스킬을 다시 쓰면 채찍질해서 다시 7초를 돌고 피해가 20%씩 늘어난다(최대 5번). 멈추면 쓰러진다."},
+	{"id": &"piano", "name": "피아노", "group": "공", "glyph": "피", "build": "스킬", "chip": "스킬 3번째",
+		"text": "스킬을 세 번 쓸 때마다\n적 머리 위로 피아노가 떨어진다",
+		"detail": "스킬을 세 번 쓸 때마다(처음은 바로) 적이 가장 많이 모인 곳에 그림자가 커지다가 1초 뒤 피아노가 떨어진다. 넓은 범위에 공격력 1500% 피해와 0.8초 기절(보스 0.24초). 튀어나온 건반은 옆에 있던 적 여섯까지 맞혀 공격력 300% 피해를 준다."},
+	{"id": &"rocket", "name": "불꽃놀이", "group": "공", "glyph": "꽃", "build": "처치", "chip": "적 6명 처치",
+		"text": "적이 여섯 쓰러질 때마다\n로켓이 날아올라 적들 위에서 터진다",
+		"detail": "적이 여섯 쓰러질 때마다 내 곁에 로켓이 꽂힌다. 심지가 타면 날아올라 적들 위에서 터지고, 불꽃 다섯이 가까운 적들에게 하나씩 떨어져 공격력 170% 피해를 준다. 적이 적으면 몰아서 떨어진다. 정예와 보스는 체력 8%를 잃을 때마다 하나로 친다. 적이 없으면 다음 라운드까지 꽂혀 기다린다(최대 셋). 처음 하나는 바로 꽂힌다."},
+	{"id": &"rope", "name": "한 줄로 묶기", "group": "공", "glyph": "줄", "build": "스킬", "chip": "스킬 사용",
+		"text": "스킬을 쓰면 적 넷을 밧줄로 묶는다\n하나를 때리면 나머지도 아프다",
+		"detail": "스킬을 쓰면 가까운 적 넷까지 3.5초 동안 한 밧줄로 묶는다. 묶인 적은 멀어지지 못하고 비틀거리며, 하나가 내게 맞으면 나머지도 그 피해의 50%를 받는다. 하나가 쓰러지거나 3.5초가 지나면 한데 끌려가 부딪혀 공격력 500% 피해와 0.6초 기절(보스 0.18초)."},
 	{"id": &"barrier", "name": "보호막", "group": "방", "glyph": "막", "build": "생존", "chip": "7초 무피격",
 		"text": "7초간 안 맞으면 보호막이 생긴다\n깨질 때 주변을 친다",
 		"detail": "라운드 시작과 7초 무피격 때 최대 체력 8% 보호막. 깨지면 150 범위에 공격력 200% 피해와 0.5초 기절(보스 제외)."},
