@@ -91,7 +91,7 @@ func _base() -> void:
 		fresh()
 		post(HOME + AT)
 		await swing(i)
-		check("base", "basic %d" % (i + 1), [0.95, 0.95, 1.35][i], dealt(StringName("carp_%d" % (i + 1))), 0.02)
+		check("base", "basic %d" % (i + 1), [1.0, 1.0, 1.35][i], dealt(StringName("carp_%d" % (i + 1))), 0.02)
 		yes("base", "basic %d hits once" % (i + 1), hits.size() == 1)
 	for row: Array in [["plain", 0.4], ["elite", 0.15], ["champ", 0.15], ["boss", 0.0]]:
 		fresh()

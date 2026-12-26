@@ -31,13 +31,13 @@ const Nails := preload("res://src/jobs/carp_nails.gd")
 # --- basics ---
 const DUR: Array[float] = [0.46, 0.52, 0.66]
 const STRIKE: Array[float] = [0.36, 0.385, 0.44]
-const REACH: Array[float] = [88.0, 94.0, 62.0]        # (the third: the radius round the head of the hammer)
-const HALF: Array[float] = [58.0, 95.0, 180.0]
-const MULT: Array[float] = [0.95, 0.95, 1.35]
+const REACH: Array[float] = [98.0, 104.0, 70.0]        # (the third: the radius round the head of the hammer)
+const HALF: Array[float] = [68.0, 95.0, 180.0]
+const MULT: Array[float] = [1.0, 1.0, 1.35]
 const NAIL_AHEAD := 60.0
 const NAIL_STUN := 0.4
 const NAIL_STUN_BIG := 0.15       # elites, and the leader of a boss round (bosses: none)
-const AWAKE_REACH := 1.14
+const AWAKE_REACH := 1.18
 
 # --- 고쳐 쓰기 (trait) ---
 const NEAR := 160.0
@@ -271,6 +271,7 @@ static var K_CINE: Array = [
 	_k(0.67, [4, -33, 268], [], {"torso": -21, "spine": -20, "twist": -7, "hips": 4, "squash": 0.14, "rootX": -9, "rootY": -5, "head": 11, "legF": 27, "kneeF": 2, "legB": -15, "kneeB": 8}, "in_out_sine"),
 	_k(0.695, [17, -33, 214], [], {"torso": 0, "spine": -10, "twist": -2, "squash": 0.08, "rootX": 5, "rootY": -5, "head": 4, "legF": 56, "kneeF": 58, "legB": -24, "kneeB": 6}, "in_quad"),
 	_k(CINE_T_SLAM, [30, 15, 52], [], DOWN_ALL, "in_cubic", 1),
+	_k(CINE_T_SLAM + 0.024, [29, 15, 76], [], DOWN_ALL, "out_quad", 1),
 	_k(0.83, [28, 15, 88], [], DOWN_ALL, "out_quad", 1),
 	_k(0.91, [24, 14, 110], [], {"torso": 28, "spine": 13, "twist": 5, "squash": -0.03, "rootX": 9, "head": -10, "legF": 48, "kneeF": 54, "legB": -38, "kneeB": 0}, "out_back"),
 	_k(1.0, H0, B0, {"torso": 4, "rootX": 1}, "in_out_quad"),
@@ -334,13 +335,13 @@ func _init() -> void:
 	tags = "근접 / 만들기 / 튼튼함"
 	tagline = "못 발사대를 뚝딱 짓고, 그 옆에서 같이 싸운다."
 	glyph = "목"
-	base_stats = {"max_hp": 148.0, "atk": 10.0, "aspd": 0.92, "move": 246.0, "def": 0.27, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
+	base_stats = {"max_hp": 152.0, "atk": 10.0, "aspd": 0.95, "move": 254.0, "def": 0.3, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
 	skill_label = "못 발사대"
 	skill_icon = &"carp_gun"
 	skill_cd = SK_CD
 	combo_len = 3
 	aim_range = 160.0
-	engage_range = 100.0
+	engage_range = 108.0
 	stance = STANCE_A
 	run_style = RUN_A
 	awaken_name = "목수 대장"
@@ -585,7 +586,7 @@ func _on_nail(i: int, e: Enemy, _at: Vector2) -> void:
 	match kind:
 		1: h = Hit.make(&"summon", _nails.mult[i], &"medium").with_tag(&"carp_big").with_knock(TR_BIG_KNOCK)
 		2: h = Hit.make(&"proc", _nails.mult[i], &"shot").with_tag(&"carp_fan").with_knock(8.0)
-		_: h = Hit.make(&"summon", _nails.mult[i], &"proc").with_tag(&"carp_nail").with_knock(5.0)
+		_: h = Hit.make(&"summon", _nails.mult[i], &"proc").with_tag(&"carp_nail").with_knock(9.0)
 	h.melee = false
 	h.origin = G.player.position
 	h.dir = _nails.dir[i]
@@ -644,13 +645,13 @@ func _reach(step: int) -> float:
 
 func _down_hit(p: Player) -> void:
 	_fx_down(p, _reach(0) * p.area())
-	if p.melee(Hit.make(&"basic", MULT[0], &"medium").with_tag(&"carp_1").with_knock(24.0), _reach(0), HALF[0]) > 0:
+	if p.melee(Hit.make(&"basic", MULT[0], &"medium").with_tag(&"carp_1").with_knock(38.0), _reach(0), HALF[0]) > 0:
 		_mend(p)
 
 
 func _side_hit(p: Player) -> void:
 	_fx_side(p, _reach(1) * p.area())
-	if p.melee(Hit.make(&"basic", MULT[1], &"medium").with_tag(&"carp_2").with_knock(30.0), _reach(1), HALF[1]) > 0:
+	if p.melee(Hit.make(&"basic", MULT[1], &"medium").with_tag(&"carp_2").with_knock(52.0), _reach(1), HALF[1]) > 0:
 		_mend(p)
 
 
@@ -658,7 +659,7 @@ func _nail_hit(p: Player) -> void:
 	var at := p.position + p.aim * (NAIL_AHEAD * (AWAKE_REACH if awakened else 1.0))
 	var r := _reach(2) * p.area()
 	_fx_nail_down(at, r)
-	var h := Hit.make(&"basic", MULT[2], &"heavy").with_tag(&"carp_3").with_origin(p.position).with_knock(20.0)
+	var h := Hit.make(&"basic", MULT[2], &"heavy").with_tag(&"carp_3").with_origin(p.position).with_knock(28.0)
 	h.swing_id = p.begin_swing(&"carp_3")
 	var list := p.world.enemies_in_circle(at, r)
 	if p.world.strike_list(list, h) <= 0:
@@ -687,8 +688,8 @@ func awaken(p: Player) -> void:
 	_look_awake = true
 	stance = STANCE_B
 	var s := p.stats
-	s.add_base(&"max_hp", 45.0)
-	s.add_base(&"atk", float(s.base[&"atk"]) * 0.28)
+	s.add_base(&"max_hp", 50.0)
+	s.add_base(&"atk", float(s.base[&"atk"]) * 0.42)
 	s.add_base(&"aspd", 0.10)
 	p.refresh_stats()
 	p.heal(p.max_hp * 0.4, false)
@@ -1096,7 +1097,7 @@ func _draw_nail(ci: CanvasItem, i: int, at: Vector2) -> void:
 # --- effects (every G.fx call lives here) ---------------------------------------------------------------------------
 
 func _fx_down(p: Player, reach: float) -> void:
-	G.fx.slash(p.position + Vector2(0.0, -42.0), p.aim.angle() + 0.06 * float(p.facing), reach, 112.0,
+	G.fx.slash(p.position + Vector2(0.0, -42.0), p.aim.angle() + 0.06 * float(p.facing), reach, 128.0,
 		{"col": Pal.CARP, "thick": 24.0, "life": 0.14, "sweep": float(p.facing), "squash": 0.9, "follow": p})
 
 
