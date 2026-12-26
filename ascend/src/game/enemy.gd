@@ -800,7 +800,8 @@ func apply_hit(h: Hit) -> void:
 			jitter = 0.05
 		else:
 			sq *= float(touch.squash)
-			shake_kind = touch.shake
+			# (reduced effects: every job gets the plain short shiver, or none)
+			shake_kind = touch.shake if not Save.reduce_fx or touch.shake == &"none" else &""
 			jitter = float(SHAKES[shake_kind]) * (0.6 if small or pw < 1.0 else 1.0)
 		if is_boss:
 			sq *= 0.35

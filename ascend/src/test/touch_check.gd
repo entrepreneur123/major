@@ -38,6 +38,7 @@ func _process(_d: float) -> void:
 		d._apply_card(d.deck.debug_card("job:%s" % String(G.args.get("job", "chain")), G.world.player), 1)
 		_table()
 		_which()
+		_reduced()
 		for id: StringName in Touch.TABLE:
 			_q.append(id)
 		_q.append(&"")
@@ -89,28 +90,52 @@ func _which() -> void:
 	Touch.force = &""
 
 
-func _blow(id: StringName) -> void:
+## With reduced effects the kick is 0.4 of itself, nothing zooms and no body shakes long.
+func _reduced() -> void:
+	var w := G.world
+	var was := Save.reduce_fx
+	for id: StringName in [&"axe", &"driver", &"cook", &"mage_bolt"]:
+		Touch.force = id
+		Save.reduce_fx = false
+		_one(&"heavy")
+		var full := w.fx._cam.length()
+		Save.reduce_fx = true
+		var e := _one(&"heavy")
+		_ck("reduced effects: %s kicks less" % id, w.fx._cam.length() < full * 0.6, [w.fx._cam.length(), full])
+		_ck("reduced effects: %s shakes short" % id, e.jitter <= 0.05, e.jitter)
+	Save.reduce_fx = was
+	Touch.force = &""
+
+
+## One blow of that class on a fresh body with every budget full.
+func _one(feel: StringName) -> Enemy:
 	var w := G.world
 	var p := w.player
+	w.clear_all()
+	w.hitstop = 0.0
+	w._stop_pool = 1.0
+	w.fx._freeze_bank = 0.0
+	w.fx._cam = Vector2.ZERO
+	w.fx._kick_frame = -1
+	w.fx._kick_rt = -9.0
+	var e := w.spawn_enemy(&"grunt", p.position + Vector2(80.0, 0.0), {"instant": true, "hp": 99999.0, "stage": 1})
+	e.targetable = true
+	e.set_state(&"idle")
+	e.radius = 20.0
+	var h := Hit.make(&"basic", 1.0, feel)
+	h.can_crit = false
+	h.dir = Vector2.RIGHT
+	h.origin = p.position
+	w.hit_one(e, h)
+	return e
+
+
+func _blow(id: StringName) -> void:
+	var w := G.world
 	Touch.force = id if id != &"" else &"none"
 	var out := ""
 	for feel: StringName in [&"light", &"medium", &"heavy"]:
-		w.clear_all()
-		w.hitstop = 0.0
-		w._stop_pool = 1.0
-		w.fx._freeze_bank = 0.0
-		w.fx._cam = Vector2.ZERO
-		w.fx._kick_frame = -1
-		w.fx._kick_rt = -9.0
-		var e := w.spawn_enemy(&"grunt", p.position + Vector2(80.0, 0.0), {"instant": true, "hp": 99999.0, "stage": 1})
-		e.targetable = true
-		e.set_state(&"idle")
-		e.radius = 20.0
-		var h := Hit.make(&"basic", 1.0, feel)
-		h.can_crit = false
-		h.dir = Vector2.RIGHT
-		h.origin = p.position
-		w.hit_one(e, h)
+		var e := _one(feel)
 		var cam := w.fx._cam
 		out += " | %s %3.0f ms, kick %4.1f (%+.0f,%+.0f), slide %3.0f, squash %.2f" % [feel, w.hitstop * 1000.0, cam.length(), signf(roundf(cam.x)), signf(roundf(cam.y)),
 			e.push.length_squared() / (2.0 * Actor.KNOCK_DECEL), 1.0 - e.squash.x]
