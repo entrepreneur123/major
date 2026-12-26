@@ -21,6 +21,17 @@ extends Job
 const Arrows := preload("res://src/jobs/archer_arrows.gd")
 
 # what an arrow is (Arrows.kind)
+static var A_TRAIL := Brush.art(&"archer", &"trail")      # his drawings (tools/fx/jobs/archer.py)
+static var A_WAKE := Brush.art(&"archer", &"wake")
+static var A_THROUGH := Brush.art(&"archer", &"through")
+static var A_BURST := Brush.art(&"archer", &"burst")
+static var A_GATHER := Brush.art(&"archer", &"gather")
+static var A_GUST := Brush.art(&"archer", &"gust")
+static var A_LAND := Brush.art(&"archer", &"land")
+static var A_STEADY := Brush.art(&"archer", &"steady")
+static var A_SIGHT := Brush.art(&"archer", &"sight")
+static var A_LOOSE := Brush.art(&"archer", &"loose")
+
 const K_B1 := 0
 const K_B2 := 1
 const K_B3 := 2
@@ -105,7 +116,76 @@ static var STANCE_A: PackedFloat32Array = Rig.pose({
 	"torso": 1, "spine": 2, "head": 0, "armF": 42, "elbowF": 20, "weaponF": 4, "armB": 2, "elbowB": 84,
 	"legF": 13, "kneeF": 6, "legB": -13, "kneeB": 8,
 })
-static var RUN_A: Dictionary = Rig.run_style({"stride": 40.0, "lean": 13.0, "arm_swing": 34.0, "elbow": 58.0, "knee": 56.0, "bob": 3.0})
+static var RUN_A: Dictionary = Rig.run_style({"stride": 40.0, "lean": 12.0, "arm_swing": 34.0, "elbow": 58.0, "knee": 74.0, "bob": 6.0, "sink": 0.5, "spine": 4.0,
+	"sq": 0.05, "twist": 4.0, "cycle_px": TAU / Player.RUN_PHASE_PER_PX})
+
+# HOW HE MOVES (Job.moves). Light: on the toes, a skip in every second step, the head still and the eyes on the
+# mark. He stops on ONE foot, leans out over it and hops back into his stance.
+static var M_START: Array = Rig.clip(Player.ZERO, [
+	{"t": 0.0, "p": {"torso": 10, "spine": 8, "head": -9, "armF": -22, "elbowF": 16, "armB": 34, "rootY": 6, "squash": -0.13, "twist": -5}},
+	{"t": 0.42, "p": {"torso": -5, "spine": -6, "head": 3, "armF": 18, "elbowF": -14, "armB": -26, "elbowB": -30, "rootY": -5, "squash": 0.09, "twist": 5}, "e": "out_quad"},
+	{"t": 1.0, "p": {}, "e": "in_out_sine"},
+], {"lag": {"head": 0.05, "armB": 0.06}})
+static var M_STOP: Array = Rig.clip(Player.ZERO, [
+	# up on the toes of one foot, the other heel flung up behind him, the back hollow, the bow held out for balance: he
+	# teeters, over the front foot and back again ...
+	{"t": 0.0, "p": {"torso": 8, "spine": 4, "head": -6, "armF": 26, "elbowF": -8, "armB": -50, "elbowB": -30, "legF": 12, "kneeF": 26, "legB": -20, "kneeB": 74, "rootX": 2, "squash": -0.09}},
+	{"t": 0.18, "p": {"torso": 26, "spine": -16, "head": -18, "armF": 40, "elbowF": -16, "armB": -96, "elbowB": -40, "legF": -9, "kneeF": 0, "legB": -36, "kneeB": 98, "rootX": 12, "squash": 0.09, "twist": 4}, "e": "out_quad"},
+	{"t": 0.42, "p": {"torso": 13, "spine": -12, "head": -9, "armF": 52, "elbowF": -20, "armB": -70, "elbowB": -52, "legF": -3, "kneeF": 6, "legB": -20, "kneeB": 112, "rootX": 6, "squash": 0.03, "twist": 0}, "e": "in_out_sine"},
+	# ... he rocks back and hops: both feet leave the floor ...
+	{"t": 0.58, "p": {"torso": -5, "spine": -6, "head": 0, "armF": 8, "elbowF": 10, "armB": -20, "legF": 34, "kneeF": 66, "legB": 2, "kneeB": 62, "rootX": 1, "squash": 0.06, "air": 1.0}, "e": "in_out_quad"},
+	# ... and he is standing
+	{"t": 0.72, "p": {"torso": 9, "spine": 6, "head": -7, "armF": -12, "elbowF": 10, "armB": 12, "elbowB": 8, "rootY": 7, "squash": -0.13}, "e": "in_quad"},
+	{"t": 0.87, "p": {"torso": -2, "spine": -2, "head": 2, "armF": 4, "squash": 0.03}, "e": "out_quad"},
+	{"t": 1.0, "p": {}, "e": "in_out_sine"},
+], {"lag": {"head": 0.03, "armB": 0.04}})
+## He turns in the air: the head first, the bow swings through low behind him and comes last.
+static var M_TURN: Array = Rig.clip(Player.ZERO, [
+	{"t": 0.0, "p": {"torso": -14, "spine": -8, "head": 16, "armF": -74, "elbowF": 26, "weaponF": -20, "armB": 40, "elbowB": 10, "rootY": 5, "squash": -0.12, "twist": -9}},
+	{"t": 0.40, "p": {"torso": 4, "spine": 6, "head": -7, "armF": 22, "elbowF": -24, "weaponF": 16, "armB": -40, "elbowB": -30, "rootY": -7, "squash": 0.08, "twist": 6}, "e": "out_quad"},
+	{"t": 0.70, "p": {"torso": 6, "spine": 3, "head": -5, "armF": -12, "elbowF": 8, "armB": -10, "rootY": 3, "squash": -0.05, "twist": 2}, "e": "in_out_sine"},
+	{"t": 1.0, "p": {}, "e": "in_out_sine"},
+], {"lag": {"elbowF": 0.06, "armB": 0.04}})
+## Struck he is thrown back onto one leg, the bow flung up before him; he catches himself low, the bow between
+## him and them.
+static var M_HURT_B: Array = Rig.clip(STANCE_A, [
+	{"t": 0.0, "p": {"torso": -20, "spine": -30, "head": -24, "armF": 74, "elbowF": 10, "weaponF": 34, "armB": -76, "elbowB": 58, "legF": 62, "kneeF": 34, "legB": -16, "kneeB": 30,
+		"rootX": -8, "squash": 0.03, "headSq": 0.09, "twist": -7}},
+	{"t": 0.24, "hold": true, "p": {"torso": -26, "spine": -34, "head": -30, "armF": 80, "elbowF": 2, "weaponF": 48, "armB": -92, "elbowB": 44, "legF": 74, "kneeF": 52, "rootX": -12, "squash": -0.02}},
+	{"t": 0.6, "p": {"torso": 20, "spine": 16, "head": -14, "armF": 66, "elbowF": 36, "weaponF": -14, "armB": -40, "elbowB": 60, "legF": 40, "kneeF": 48, "legB": -42, "kneeB": 22, "rootX": 1, "squash": -0.16,
+		"headSq": -0.05, "twist": 6}, "e": "in_quad"},
+	{"t": 1.0, "p": {"torso": 5, "spine": 4, "head": -2, "armB": -8, "elbowB": 70}, "e": "in_out_sine"},
+], {"lag": {"head": 0.05, "armB": 0.05, "weaponF": 0.05}})
+static var M_HURT_F: Array = Rig.clip(STANCE_A, [
+	{"t": 0.0, "p": {"torso": 24, "spine": -34, "head": -34, "armF": 88, "elbowF": 10, "weaponF": -4, "armB": -40, "elbowB": -8, "legF": 20, "kneeF": 22, "legB": -52, "kneeB": 48,
+		"rootX": 8, "squash": 0.04, "headSq": 0.09, "twist": 5}},
+	{"t": 0.24, "hold": true, "p": {"torso": 30, "spine": -36, "head": -40, "armF": 97, "elbowF": 4, "weaponF": -12, "armB": -56, "elbowB": -14, "legF": 16, "kneeF": 26, "legB": -72, "kneeB": 58, "rootX": 12, "squash": -0.02}},
+	{"t": 0.6, "p": {"torso": 34, "spine": 18, "head": -24, "armF": 64, "elbowF": 26, "weaponF": -10, "armB": -58, "elbowB": 30, "legF": 58, "kneeF": 66, "legB": -40, "kneeB": 8, "rootX": 8, "squash": -0.17,
+		"headSq": -0.05, "twist": 4}, "e": "in_quad"},
+	{"t": 1.0, "p": {"torso": 7, "spine": 4, "head": -3, "armB": -8, "elbowB": 70}, "e": "in_out_sine"},
+], {"lag": {"head": 0.05, "armB": 0.05, "weaponF": 0.05}})
+
+## The opening (open_clip): the bow up beside his face, one pluck of the string; a hand behind the ear, he listens;
+## good, he nods, and the hand comes over the shoulder with the arrow.
+const OP_TOUCH := 0.14          # the fingers are at the string ...
+const OP_PLUCK := 0.29          # ... and let it go
+const OP_GRAB := 0.79           # an arrow out from behind the shoulder ...
+const OP_NOCK := 0.92           # ... onto the string
+static var C_OPEN: Array = Rig.clip(STANCE_A, [
+	{"t": 0.0, "p": {"torso": -5, "spine": -4, "head": 2, "armF": 36, "elbowF": 78, "weaponF": -24, "armB": -12, "elbowB": 128, "legF": 20, "kneeF": 4, "legB": -8, "kneeB": 0, "rootX": -3}},
+	{"t": OP_TOUCH, "p": {"torso": 7, "spine": 6, "head": 4, "armF": 38, "elbowF": 76, "weaponF": -24, "armB": 10, "elbowB": 98, "legF": 20, "kneeF": 14, "legB": -10, "kneeB": 10, "rootX": 0, "squash": -0.05}, "e": "in_out_quad"},
+	{"t": 0.26, "p": {"torso": 3, "spine": 8, "head": 6, "armF": 48, "elbowF": 60, "weaponF": -18, "armB": -18, "elbowB": 122, "legF": 22, "kneeF": 18, "legB": -12, "kneeB": 14, "rootX": -2, "squash": -0.08, "twist": 4}, "e": "in_out_sine"},
+	{"t": 0.36, "p": {"torso": -12, "spine": -10, "head": 8, "armF": 60, "elbowF": 48, "weaponF": -20, "armB": -84, "elbowB": 30, "legF": 24, "kneeF": 4, "legB": -8, "kneeB": 0, "rootX": -6, "squash": 0.07, "twist": 6}, "e": "in_quad"},
+	# a hand behind the ear: he leans in and listens
+	{"t": 0.49, "p": {"torso": 17, "spine": 10, "head": 2, "armF": 48, "elbowF": 52, "weaponF": -12, "armB": -46, "elbowB": 212, "legF": 26, "kneeF": 26, "legB": -20, "kneeB": 6, "rootX": 5, "squash": -0.06, "twist": -2}, "e": "out_back"},
+	{"t": 0.60, "hold": true, "p": {"torso": 19, "head": 5}},
+	# yes: a nod with all of him
+	{"t": 0.67, "p": {"torso": -7, "spine": -6, "head": -14, "armF": 34, "elbowF": 64, "weaponF": -18, "armB": -70, "elbowB": 226, "legF": 17, "kneeF": 2, "legB": -9, "kneeB": 0, "rootX": -3, "squash": 0.05, "twist": -3}, "e": "in_out_quad"},
+	{"t": 0.76, "p": {"torso": 7, "spine": 9, "head": 24, "armF": 38, "elbowF": 44, "weaponF": -8, "armB": -82, "elbowB": 240, "legF": 20, "kneeF": 20, "legB": -14, "kneeB": 16, "rootX": 0, "squash": -0.10, "twist": -3}, "e": "in_out_quad"},
+	{"t": 0.84, "p": {"torso": -1, "spine": -1, "head": -2, "armF": 42, "elbowF": 28, "weaponF": -2, "armB": -40, "elbowB": 176, "squash": 0.03}, "e": "in_out_quad"},
+	{"t": OP_NOCK, "p": {"armB": 6, "elbowB": 84, "head": 1}, "e": "out_quad"},
+	{"t": 1.0, "p": {}, "e": "in_out_sine"},
+], {"lag": {"head": 0.02}})
 
 ## B1 곧게 쏘기 (36 f): over the shoulder for an arrow, onto the string, drawn to the jaw, held, let go.
 static var CLIP_B1: Array = Rig.clip(STANCE_A, [
@@ -331,6 +411,8 @@ func _init() -> void:
 	engage_range = RANGE
 	stance = STANCE_A
 	run_style = RUN_A
+	moves = {&"start": [M_START, 0.22], &"stop": [M_STOP, 0.50], &"turn": [M_TURN, 0.30], &"hurt_b": M_HURT_B, &"hurt_f": M_HURT_F}
+	handling = {"kick": 0.8, "accel": 1.3, "stop": 1.3}
 	awaken_name = "명사수"
 	awaken_title = "궁수 각성"
 	awaken_tagline = "화살이 두 대씩 나가고, 금방 자리를 잡는다."
@@ -391,6 +473,11 @@ func update(p: Player, dt: float) -> void:
 		_carry = false
 		_str = move_toward(_str, _win_str(p.act_frac()), dt * 14.0)
 		_arrow = _str > 0.8              # the arrow is there again only when the hand is on the string
+	elif p.opening():
+		var of := p.act_frac()
+		_str = _open_str(of)
+		_arrow = of >= OP_NOCK
+		_carry = of >= OP_GRAB and of < OP_NOCK
 	if p.acting():
 		return
 	# nothing going on: standing, the hand rests on the string; walking, the bow is only carried
@@ -413,21 +500,75 @@ static func _win_str(f: float) -> float:
 	return 1.0 if f < 0.02 else smoothstep(0.93, 0.99, f)
 
 
-func idle_pose(_p: Player, out: PackedFloat32Array, time: float) -> void:
+func open_clip() -> Dictionary:
+	return open_move(&"archer_open", C_OPEN, 0.98, {"events": [{"t": OP_PLUCK, "fn": _open_pluck}]})
+
+
+func _open_pluck(_p: Player) -> void:
+	_twang = 0.34
+	Sfx.play(&"thrust", 0.3, 1.9)
+
+
+## How far the string is in the fingers during the opening: for the pluck, and again with the arrow.
+static func _open_str(f: float) -> float:
+	return 1.0 if f >= OP_NOCK or (f >= OP_TOUCH and f < OP_PLUCK) else 0.0
+
+
+const PEEK_EACH := 4.4                # seconds from one look out to the next
+const PEEK_LEN := 1.7
+
+
+func idle_pose(p: Player, out: PackedFloat32Array, time: float) -> void:
 	Rig.idle(out, stance, time, 0.8)
 	# the bow breathes with the chest: both hands ride up and down together
 	var b := sin(time * TAU / 2.9) * 1.8
 	out[Rig.ARM_F] += b
 	out[Rig.ARM_B] += b
 	out[Rig.WEAPON_F] -= b * 0.6
+	# every few seconds he leans out over one foot to see farther, the other leg up behind him, and drops back
+	var u := fposmod(time + 2.6, PEEK_EACH)
+	if u < PEEK_LEN and (p == null or p.stop_frac() < 0.0):
+		var go := smoothstep(0.0, 0.34, u) * (1.0 - smoothstep(1.12, 1.38, u))
+		var drop := sin(clampf((u - 1.2) / 0.4, 0.0, 1.0) * PI)
+		var look := sin(clampf((u - 0.45) / 0.6, 0.0, 1.0) * TAU) * go
+		out[Rig.TORSO] += 25.0 * go - 6.0 * drop
+		out[Rig.SPINE] -= 13.0 * go
+		out[Rig.HEAD] += 8.0 * look - 20.0 * go
+		out[Rig.ARM_F] -= 12.0 * go
+		out[Rig.ELBOW_F] -= 6.0 * go
+		out[Rig.ARM_B] -= 6.0 * go
+		out[Rig.ELBOW_B] -= 8.0 * go
+		out[Rig.LEG_F] -= 9.0 * go
+		out[Rig.KNEE_F] -= 4.0 * go
+		out[Rig.LEG_B] -= 38.0 * go
+		out[Rig.KNEE_B] += 30.0 * go
+		out[Rig.ROOT_X] += 11.0 * go
+		out[Rig.TWIST] += 2.0 * go
+		out[Rig.SQUASH] += 0.05 * go - 0.07 * drop
 
 
 func run_pose(_p: Player, out: PackedFloat32Array, phase: float) -> void:
 	Rig.run(out, stance, phase, RUN_A)
-	# the bow arm carries the bow upright in front and hardly swings; the other one does the pumping
-	out[Rig.ARM_F] = 38.0 + sin(phase) * 6.0
-	out[Rig.ELBOW_F] = 46.0 + sin(phase + 0.7) * 6.0
-	out[Rig.WEAPON_F] = -4.0 + sin(phase * 2.0 + 0.4) * 4.0
+	var pf := fposmod(phase / TAU, 1.0)
+	# the skip: every second step the knee comes up to his belt, he straightens over it and sails
+	var skip := sin(clampf((pf - 0.5) / 0.44, 0.0, 1.0) * PI)
+	skip *= skip
+	var fly := sin(clampf((pf - 0.7) / 0.3, 0.0, 1.0) * PI)
+	out[Rig.LEG_F] += 60.0 * skip
+	out[Rig.KNEE_F] += 58.0 * skip
+	out[Rig.ROOT_Y] -= 16.0 * fly
+	out[Rig.TORSO] -= 9.0 * skip
+	out[Rig.SPINE] -= 6.0 * skip
+	out[Rig.HEAD] += 8.0 * skip - 2.0
+	out[Rig.SQUASH] += 0.05 * fly
+	# the bow stays on the mark whatever the legs do; the other arm sails out behind him, straight, and comes home late
+	var late := cos(2.0 * TAU * (pf - 0.24))
+	var sail := cos(phase - 1.25)
+	out[Rig.ARM_F] = 54.0 + 4.0 * sin(phase) + 4.0 * late + 8.0 * skip
+	out[Rig.ELBOW_F] = 30.0 - 4.0 * late
+	out[Rig.WEAPON_F] = -4.0 - 3.0 * late - 8.0 * skip
+	out[Rig.ARM_B] = -42.0 - 46.0 * sail
+	out[Rig.ELBOW_B] = 44.0 - 30.0 * sail
 
 
 func card_lines() -> Array[String]:
@@ -641,7 +782,7 @@ func _arrow_hit(i: int, e: Enemy, at: Vector2) -> void:
 	if k == K_SKILL and n + 1 >= TR_ROW_N and not _sk_paid and has_trait(&"row"):
 		_sk_paid = true                # once a cast, however many arrows it has
 		p.cd_skill.refund(TR_ROW_CD)
-		G.fx.ring(p.position, 20.0, 52.0, 0.16, Pal.ARCHER, 3.5, 0.45)
+		G.fx.play(A_GATHER, p.position, Vector2(1.0, 0.0), 44.0, 0.24, {"under": true, "col": Pal.ARCHER})
 		Sfx.play(&"ui_ready", 0.5, 1.2)
 
 
@@ -655,7 +796,7 @@ func _trait_hit(p: Player, e: Enemy, h: Hit, k: int) -> void:
 		h.mult *= 1.0 + TR_FAR
 	if k == K_B3 and has_trait(&"pin"):
 		e.add_slow(TR_PIN_SLOW, TR_PIN_T)
-		G.fx.ring(e.position, 8.0, e.radius + 12.0, 0.14, Pal.ARCHER, 3.0, 0.45)
+		G.fx.play(A_LAND, e.position, Vector2(1.0, 0.0), e.radius + 10.0, 0.2, {"under": true, "col": Pal.ARCHER, "flip": h.dir.x < 0.0})
 	if k < K_SKILL and has_trait(&"push") and gap - e.radius <= reach * TR_PUSH_FROM:
 		h.knock = maxf(h.knock, 0.0) + TR_PUSH
 
@@ -701,7 +842,7 @@ func _sk_start(p: Player) -> void:
 	_sk_next = 0.1
 	_sk_paid = false
 	Sfx.play(&"awaken_charge", 0.5, 1.7)
-	G.fx.ring(p.position, 84.0, 24.0, 0.26, Pal.ARCHER, 3.0, 0.45)
+	G.fx.play(A_GATHER, p.position, Vector2(1.0, 0.0), 60.0, 0.28, {"under": true, "col": Pal.ARCHER, "flip": p.facing < 0})
 
 
 func _sk_update(p: Player, f: float, dt: float) -> void:
@@ -924,7 +1065,7 @@ func _cine_start(p: Player) -> void:
 	Sfx.play(&"awaken_charge", 1.0)
 	G.fx.dim(0.6)
 	G.fx.letterbox(true)
-	G.fx.ring(p.position, 160.0, 20.0, 0.25, Pal.ARCHER, 4.0)
+	G.fx.play(A_GATHER, p.position, Vector2(1.0, 0.0), 88.0, 0.3, {"under": true, "col": Pal.ARCHER, "flip": p.facing < 0})
 
 
 func _cine_update(p: Player, f: float, dt: float) -> void:
@@ -946,13 +1087,13 @@ func _cine_update(p: Player, f: float, dt: float) -> void:
 			_sk_next = 0.05
 			var x := G.rng_fx.randf_range(-58.0, 58.0)
 			var y := G.rng_fx.randf_range(-70.0, 10.0)
-			G.fx.line(p.position + Vector2(x, y), p.position + Vector2(x * 0.72, y - 46.0), Pal.ARCHER, 3.0, 0.12)
+			G.fx.play_line(A_TRAIL, p.position + Vector2(x, y + 12.0), p.position + Vector2(x * 0.7, y - 52.0), 15.0, 0.14, {"col": Pal.ARCHER, "under": true})
 
 
 func _cine_kneel(p: Player) -> void:
 	Sfx.play(&"hit_heavy", 0.7)
 	G.haptic(2)
-	G.fx.ring(p.position, 10.0, 130.0, 0.28, Pal.DARK, 5.0)
+	G.fx.play(A_GUST, p.position, Vector2(1.0, 0.0), 74.0, 0.3, {"under": true, "col": Pal.ARCHER})
 	G.fx.dust(p.position, 6, 150.0)
 	G.fx.shake(0.35)
 
@@ -962,8 +1103,8 @@ func _cine_light(p: Player) -> void:
 	_lit_t = G.t
 	Sfx.play(&"blink", 0.9, 0.8)
 	var hd := p.to_world(p.j.p[Rig.J_HEAD])
-	G.fx.star(hd + Vector2(-10.0 * p.facing, -26.0), 34.0, 7, Pal.ARCHER, 0.09)
-	G.fx.ring(p.hand_world(true), 8.0, 60.0, 0.16, Pal.DARK, 4.0, 1.0)
+	G.fx.play(A_BURST, hd + Vector2(-8.0 * p.facing, -14.0), Vector2(-0.78 * p.facing, -0.62), 42.0, 0.26, {"under": true, "col": Pal.ARCHER, "flip": p.facing > 0})
+	G.fx.play(A_LOOSE, p.hand_world(true), Vector2.UP, 50.0, 0.18, {"col": Pal.ARCHER})
 	G.fx.impact_frame(2)
 
 
@@ -974,13 +1115,9 @@ func _cine_loose(p: Player) -> void:
 	G.world.add_hitstop(0.10, true)
 	var fx := G.fx
 	var tip := p.hand_world(true)
-	fx.thrust(tip, tip + Vector2(12.0 * p.facing, -900.0), 34.0, Pal.DARK, 0.16)
-	fx.thrust(tip, tip + Vector2(12.0 * p.facing, -900.0), 22.0, Pal.ARCHER, 0.15)
-	fx.thrust(tip, tip + Vector2(12.0 * p.facing, -900.0), 8.0, Pal.LIGHT, 0.12)
-	fx.burst(p.position, 120.0, Pal.ARCHER, Pal.LIGHT, 0.16, 0.6)
-	fx.ring(p.position, 0.0, 560.0, 0.35, Pal.DARK, 8.0, 0.8)
-	fx.ring(p.position, 0.0, 380.0, 0.4, Pal.ARCHER, 5.0, 0.8)
-	fx.sparks(tip, Vector2.UP, 8, Pal.ARCHER, 620.0, 1.0, 0.3, 3.5)
+	fx.play_line(A_WAKE, tip + Vector2(0.0, -20.0), tip + Vector2(12.0 * p.facing, -900.0), 132.0, 0.2, {"col": Pal.ARCHER})
+	fx.play(A_BURST, tip + Vector2(0.0, -26.0), Vector2.UP, 96.0, 0.32, {"col": Pal.ARCHER, "flip": p.facing < 0})
+	fx.play(A_GUST, p.position, Vector2(1.0, 0.0), 132.0, 0.36, {"under": true, "col": Pal.ARCHER, "flip": p.facing < 0, "from": 1, "grow": 0.25})
 	fx.shake(0.9)
 	fx.flash(Pal.LIGHT, 0.35, 0.18)
 	fx.dim(0.0)
@@ -998,9 +1135,8 @@ func _cine_rain(p: Player) -> void:
 		if shown < 14:
 			shown += 1
 			var c := e.position + Vector2(0.0, -6.0)
-			fx.thrust(c + Vector2(-60.0, -620.0), c, 15.0, Pal.DARK, 0.13)
-			fx.thrust(c + Vector2(-60.0, -620.0), c, 9.0, Pal.ARCHER, 0.13)
-			fx.ring(c, 6.0, 40.0, 0.16, Pal.ARCHER, 3.5, 0.5)
+			fx.play_line(A_WAKE, c + Vector2(-34.0, -350.0), c, 40.0, 0.14, {"col": Pal.ARCHER})
+			fx.play(A_LAND, c, Vector2(1.0, 0.0), 40.0, 0.28, {"under": true, "col": Pal.ARCHER, "flip": shown % 2 == 0})
 	Sfx.play(&"explosion_l", 0.8, 1.3)
 	fx.shake(0.6)
 	if list.is_empty():
@@ -1096,6 +1232,8 @@ func _draw_bow(ci: CanvasItem, j: Rig.Joints, cap_over: bool = false) -> void:
 	var d := j.weapon_dir(true)
 	var hb := j.hand(false)
 	var held := _str if win_shown < 0.0 else _win_str(win_shown)
+	if open_shown >= 0.0:
+		held = _open_str(open_shown)
 	if held > 0.0:
 		# with the string in the hand the bow turns to face the hand that draws it
 		var pull := g - hb
@@ -1127,7 +1265,7 @@ func _draw_bow(ci: CanvasItem, j: Rig.Joints, cap_over: bool = false) -> void:
 	Ink.seg(ci, nock, dn, 1.5 * s, Pal.DARK)
 	if cap_over:
 		_draw_cap(ci, j)
-	if _arrow and (win_shown < 0.0 or held > 0.8):
+	if _arrow and (win_shown < 0.0 or held > 0.8) and (open_shown < 0.0 or open_shown >= OP_NOCK):
 		var al := (g - nock)
 		var ad := al.normalized() if held > 0.3 and al.length() > 9.0 * s else d
 		_draw_arrow(ci, nock, ad, (ARROW_L + 10.0 * _gather) * s, s * (1.0 + 0.3 * _gather), _steady or _gather > 0.4 or _pl == null)
@@ -1213,36 +1351,24 @@ func _plume(ci: CanvasItem, a: Vector2, c1: Vector2, c2: Vector2, w: float, s: f
 
 # ---- 자리 잡기, drawn ----------------------------------------------------------------------------------------------------
 
-## Four short strokes round the feet: they close in while the hero stands, snap shut when the ground is
-## taken, and fly apart with the first step. Thin lines in the accent, nothing filled.
+## The ground scraped round his feet: a long stroke and a short one that close in while the hero stands, snap shut when the
+## ground is taken, and fly apart with the first step. Dry until then; once it is his they are wet and two feathers lie there.
 func _draw_steady(ci: CanvasItem) -> void:
 	var k := 0.0                      # 0 = wide open, 1 = closed
-	var w := 0.0
 	if _steady:
 		k = 1.0 + 0.22 * (_snap_t / 0.12)
-		w = 3.4 + 2.2 * (_snap_t / 0.12)
 	elif _break_t > 0.0:
 		var u := 1.0 - _break_t / 0.12
 		k = 1.0 - 0.9 * u
-		w = 3.4 * (1.0 - u)
 	elif _stand_t > 0.06 and (_pl == null or _pl.acting() or not _legacy_mode):
 		var q := clampf(_stand_t / _steady_need(), 0.0, 1.0)
 		k = q * q
-		w = 1.2 + 1.6 * q
 	else:
 		return
 	if G.world == null or G.world.enemies.is_empty():
 		return
 	var rx := lerpf(56.0, 31.0, minf(k, 1.0)) - 7.0 * maxf(k - 1.0, 0.0) * 4.0
-	var ry := rx * 0.4
-	for i in 4:
-		var c := PI * 0.25 + PI * 0.5 * float(i)
-		var a0 := c - 0.36
-		var a1 := c + 0.36
-		var p0 := Vector2(cos(a0) * rx, sin(a0) * ry)
-		var p1 := Vector2(cos(a1) * rx, sin(a1) * ry)
-		var pm := Vector2(cos(c) * rx, sin(c) * ry) * 1.1
-		Ink.bow(ci, p0, pm, p1, w, Pal.ARCHER, -1.0, 5)
+	Brush.stamp(ci, A_STEADY, int(G.t * 7.0) % 2 if _steady else 2, 0, Vector2.ZERO, Vector2(rx, 0.0), Vector2(0.0, rx), Pal.ARCHER)
 
 
 ## The sight line of the great draw: short strokes running out along the line the arrow will take.
@@ -1252,11 +1378,11 @@ func _draw_sight(ci: CanvasItem, p: Player) -> void:
 	var gap := 40.0
 	var far := 760.0 * Mx.ease(Mx.E.OUT_CUBIC, _sk_sight)
 	var x := 74.0 + fposmod(G.t * 190.0, gap)
-	var w := 2.6 + 1.6 * _gather
+	var w := 9.0 + 4.0 * _gather
 	while x < far:
-		var l := 13.0 + 7.0 * _gather
+		var l := 17.0 + 8.0 * _gather
 		var h := o.lerp(Arrows.CHEST, smoothstep(0.0, Arrows.SINK_T * SK_SPEED, x))
-		Ink.seg(ci, h + d * x, h + d * (x + l), w, Pal.ARCHER)
+		Brush.line(ci, A_SIGHT, posmod(int(roundf((x - G.t * 190.0) / gap)), 3), 0, h + d * x, h + d * (x + l), w, Pal.ARCHER)
 		x += gap
 
 
@@ -1268,14 +1394,9 @@ func _draw_flying(ci: CanvasItem, i: int, at: Vector2) -> void:
 	var k := node.kind[i]
 	var fl := node.flown[i]
 	if k == K_SKILL or k == K_SUB:
-		# the great arrow: a green blade of air in an ink edge, the arrow at its head
+		# the great arrow drags a feather behind it as long as a man, the wind tearing at it
 		var tail := clampf(fl - 34.0, 1.0, 300.0)      # it starts ahead of the bow: never over the hero
-		var n := Vector2(-d.y, d.x)
-		Ink.taper(ci, at + d * 6.0, at - d * tail, 26.0, 1.0, Pal.DARK)
-		Ink.taper(ci, at + d * 4.0, at - d * (tail * 0.92), 19.0, 0.6, Pal.ARCHER)
-		Ink.taper(ci, at, at - d * (tail * 0.7), 7.0, 0.6, Pal.LIGHT)
-		for q: float in [-1.0, 1.0]:
-			Ink.taper(ci, at + (n * q * 21.0) - d * 30.0, at + (n * q * 25.0) - d * clampf(tail, 31.0, 150.0), 4.2, 0.8, Pal.DARK)
+		Brush.line(ci, A_WAKE, int(fl / 60.0) % 3, 0, at - d * (tail + 40.0), at - d * 34.0, 62.0 * minf(1.0, 0.3 + tail / 150.0), Pal.ARCHER)
 		_draw_arrow(ci, at - d * 62.0, d, 104.0, 2.3, true)
 		return
 	var hot := node.flags[i] & F_STEADY != 0
@@ -1283,52 +1404,26 @@ func _draw_flying(ci: CanvasItem, i: int, at: Vector2) -> void:
 	var sc := 1.32 if big else 1.08
 	var tl := minf(fl, 92.0 if big else (74.0 if hot else 44.0))
 	if tl > 6.0:
-		if big:
-			Ink.taper(ci, at - d * 10.0, at - d * (tl + 10.0), 9.0, 0.8, Pal.DARK)
-			Ink.taper(ci, at - d * 10.0, at - d * (tl + 4.0), 5.4, 0.6, Pal.ARCHER)
-		else:
-			Ink.taper(ci, at - d * 12.0, at - d * (tl + 12.0), 5.0 if hot else 3.0, 0.6, Pal.ARCHER if hot else Pal.MID)
+		Brush.line(ci, A_TRAIL, int(fl / 50.0) % 3, 0, at - d * (tl + 24.0), at - d * 14.0, 28.0 if big else (20.0 if hot else 13.0), Pal.ARCHER)
 	_draw_arrow(ci, at - d * (24.0 * sc), d, 46.0 * sc, sc, hot or big)
 
 
-## The string lets go: two short lines off the bow's tips and a flick along the arrow's way.
+## The string lets go: it sings, and two flicks come off the ends of the bow.
 func _fx_loose(at: Vector2, d: Vector2, big: bool) -> void:
-	var fx := G.fx
-	var n := Vector2(-d.y, d.x)
-	var r := 30.0 if big else 22.0
-	for q: float in [-1.0, 1.0]:
-		var o := at + n * (q * r) - d * 4.0
-		fx.line(o, o + (d * 0.86 + n * q * 0.5) * (24.0 if big else 15.0), Pal.DARK, 4.0 if big else 3.0, 0.07)
-	if big:
-		fx.ring(at + d * 48.0, 6.0, 30.0, 0.11, Pal.ARCHER, 3.6, 1.0)
+	G.fx.play(A_LOOSE, at, d, 42.0 if big else 31.0, 0.15 if big else 0.1, {"col": Pal.ARCHER, "flip": G.rng_fx.randf() < 0.5})
 
 
-## An arrow came out of the far side of its second, third ... body: a green flick there, longer each time.
+## An arrow came out of the far side of its second, third ... body: longer and thicker each time.
 func _fx_through(at: Vector2, d: Vector2, n: int) -> void:
-	var l := 22.0 + 8.0 * float(mini(n, PIERCE_MAX))
-	G.fx.thrust(at + d * 6.0, at + d * (14.0 + l), 7.0 + 1.5 * float(mini(n, PIERCE_MAX)), Pal.ARCHER, 0.08)
+	var k := float(mini(n, PIERCE_MAX))
+	G.fx.play_line(A_THROUGH, at + d * 8.0, at + d * (52.0 + 13.0 * k), 21.0 + 3.5 * k, 0.13, {"col": Pal.ARCHER})
 
 
-## The great arrow leaves: the air opens along its whole line for a few frames.
+## The great arrow leaves: the air parts ahead of the bow, and feathers fly.
 func _fx_great(p: Player, at: Vector2, d: Vector2, i: int) -> void:
 	var fx := G.fx
-	var n := Vector2(-d.y, d.x)
 	# everything opens AHEAD of the bow: the hero stays clear to read
-	fx.star(at + d * 58.0, 30.0, 7, Pal.ARCHER, 0.06)
-	fx.ring(at + d * 84.0, 8.0, 44.0, 0.15, Pal.DARK, 5.0, 1.0)
-	var o := p.position + (at - p.position).lerp(Arrows.CHEST, 0.5)
-	fx.custom(func(ci: CanvasItem, u: float) -> void:
-		# two long thin strokes and a few short ones, drawn apart from the line as they go
-		var open := 12.0 + 26.0 * u
-		var w := 5.0 * (1.0 - u)
-		for q: float in [-1.0, 1.0]:
-			var a := o + d * (90.0 + 160.0 * u) + n * (q * open)
-			Ink.taper(ci, a, a + d * (420.0 - 180.0 * u), w, 0.6, Pal.ARCHER)
-		for m in 5:
-			var x := 130.0 + 118.0 * float(m) + 60.0 * u
-			var q2 := 1.0 if (m + i) % 2 == 0 else -1.0
-			var b := o + d * x + n * (q2 * (open + 9.0))
-			Ink.taper(ci, b, b + d * (46.0 * (1.0 - u) + 8.0), w * 0.9, 0.6, Pal.DARK), 0.2, false)
+	fx.play(A_BURST, at + d * 34.0, d, 62.0, 0.3, {"col": Pal.ARCHER, "flip": (i % 2 == 0) == (d.x >= 0.0)})
 	fx.dust(p.position - Vector2(d.x, 0.0) * 14.0, 5, 170.0)
 	fx.shake(0.5)
 	fx.kick(-d, 7.0)
