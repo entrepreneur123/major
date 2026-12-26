@@ -570,6 +570,8 @@ static func pct(v: float) -> String:
 
 
 static func _num(stat: StringName, v: float, unit: String = "") -> String:
+	if unit == "every":
+		return ("%.1f" % (1.0 / maxf(v, 0.001))).trim_suffix(".0")
 	if stat == &"kill_cdr" or unit == "n":
 		return ("%.2f" % v).rstrip("0").rstrip(".")
 	return pct(v)
@@ -578,7 +580,7 @@ static func _num(stat: StringName, v: float, unit: String = "") -> String:
 ## Line `i` of a stat card at a tier, with its numbers filled in.
 static func _line(c: Dictionary, i: int, tier: int) -> String:
 	var mods: Array = c.mods
-	var units: Array = c.get("units", [])      # "n" = a plain number (seconds, hits); default a percentage
+	var units: Array = c.get("units", [])      # "n" = a plain number (seconds, hits), "every" = 1 / it; default a percentage
 	var s := String(c.lines[i])
 	for k in mods.size():
 		s = s.replace("{%d}" % k, _num(mods[k][0], float(mods[k][1 + tier]), String(units[k]) if k < units.size() else ""))

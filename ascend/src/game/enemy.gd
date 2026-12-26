@@ -755,6 +755,22 @@ func stun(sec: float) -> void:
 		set_state(&"idle")
 
 
+## It forgets what it was about to do and stands there looking at him, with open eyes: nobody struck it.
+var stare_until: float = -1.0
+
+
+func stare(sec: float) -> void:
+	if is_boss:
+		sec *= 0.3
+	elif lane_on:
+		return                           # already rushing: it cannot stop to look
+	stare_until = maxf(stare_until, G.t + sec)
+	if not is_boss:
+		cancel_telegraphs()
+		release_token()
+		set_state(&"idle")
+
+
 # --- damage -------------------------------------------------------------------------------------------
 
 func flinch(dur: float = FLINCH_TIME) -> void:
@@ -946,10 +962,16 @@ func tick(dt: float) -> void:
 		stagger_t -= dt
 	elif stun_t > 0.0:
 		pass
+	elif G.t < stare_until:
+		face_player()
 	else:
 		var y0 := position.y
 		intent = &""
-		think(dt)
+		var fool := world.lure_for(self)
+		if fool == null:
+			think(dt)
+		else:
+			world.think_of(self, fool.position, dt)
 		_stay_under_top(y0)
 	off_screen_t = 0.0 if world.on_screen(position, 20.0) else off_screen_t + dt
 	var outside := posted and arrival == &"walk" and not targetable

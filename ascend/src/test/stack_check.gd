@@ -7,9 +7,11 @@ extends Node
 ##   repeat  a repeat of a blow (두 번 치기, 스킬 한 번 더, 튕기는 평타, 터지는 치명타, 치명타 덤) is its printed share of that
 ##           blow, whatever raised the blow: a bonus is never counted a second time
 ##   casts   "스킬 한 번에 .." limits hold while two skills land in turns
+##   toys    all playthings (PerksToys) at once, with everything that repeats or adds to a blow: each still deals its
+##           own number, one per cast, none calls another, and there are never many of them about
 
 const DT := 1.0 / 60.0
-const GROUPS: Array[String] = ["repeat", "casts"]
+const GROUPS: Array[String] = ["repeat", "casts", "toys"]
 
 var _w: World
 var _p: Player
@@ -262,3 +264,68 @@ func _g_casts() -> void:
 	_go(1.0)
 	pieces = int(round((_p.hp / _p.max_hp - 0.05) / PrismsMore.MEAT_HEAL))
 	_ck("고기 한 점: pieces of two casts that kill in turns", pieces, 2 * PrismsMore.MEAT_PER_CAST)
+
+
+# --- the playthings -----------------------------------------------------------------------------------------------
+
+func _g_toys() -> void:
+	var all: Array = []
+	for id: StringName in PerksToys.IDS:
+		all.append("stat:%s:1" % id)
+	for more: String in ["prism:twin", "prism:encore", "prism:bounce", "prism:burst", "stat:extra:2", "stat:follow:2", "stat:fresh:2"]:
+		all.append(more)
+	_new(all)
+	_p.stats.base[&"crit"] = 0.0
+	_p.stats._dirty = true
+	for k in 5:
+		_foe(Vector2(-80 + 40 * k, -190))
+	_foe(Vector2(310, 0))
+	_foe(Vector2(-310, 0))
+	var weak: Array[Enemy] = []
+	_go(0.4)
+	var most := {}
+	var casts := 0
+	var thrown := {}
+	_hits.clear()
+	_p.emit1(&"stage_start", 5)              # (the finger, the star, the parcel and the balloon come with a round)
+	for i in int(40.0 / DT):
+		# he runs up and down, stops now and then, presses the skill, and somebody falls every second
+		_p.input_locked = false
+		Pad.stick = Vector2(1.0 if (i / 50) % 2 == 0 else -1.0, 0.0) if (i / 150) % 3 != 2 else Vector2.ZERO
+		_p.position.y = Cfg.ARENA.get_center().y
+		if i % 60 == 0:
+			var e := _w.spawn_enemy(&"grunt", _p.position + Vector2(60, -30), {"stage": 5, "instant": true, "hp": 0.1})
+			e.no_orbs = true
+			weak.append(e)
+		if i % 60 == 20 and is_instance_valid(weak[-1]) and not weak[-1].dead:
+			var one: Array[Enemy] = [weak[-1]]
+			_blow(one)
+		if i % 400 == 100:
+			casts += 1
+			_p.emit1(&"skill", &"skill")
+		_go(DT)
+		var now := {}
+		for n in _w.extras:
+			if n.dead or not n is PerksToys.Toy:
+				continue
+			var kind := "%s" % (n.get_script() as GDScript).get_instance_id()
+			now[kind] = int(now.get(kind, 0)) + 1
+			if n is PerksToys.Balloon:
+				thrown[n.get_instance_id()] = true
+		for k: String in now:
+			most[k] = maxi(int(most.get(k, 0)), int(now[k]))
+	Pad.stick = Vector2.ZERO
+	_ck("toys: one balloon per cast", thrown.size(), casts)
+	var top := 0
+	for k: String in most:
+		top = maxi(top, int(most[k]))
+	_ck("toys: never more than 6 of a kind at once (the most seen: %d)" % top, float(top <= 6), 1.0)
+	var echoes := 0
+	var seen := {}
+	for r in _hits:
+		var tag := String(r.tag)
+		if tag.begins_with("toy_"):
+			seen[tag] = int(seen.get(tag, 0)) + 1
+			echoes += int(r.echo)
+	_ck("toys: all five that hit did (%s)" % str(seen), seen.size(), 5.0)
+	_ck("toys: no plaything is repeated", echoes, 0.0)

@@ -2,6 +2,7 @@
 """gen_fx.py [book ...]     draws the effect books and packs each into one picture for the game.
 
     tools/fx/base.py          the drawings every job shares                -> assets/fx/base.png + src/fx/base.gd
+    tools/fx/toys.py          the playthings of the augments               -> assets/fx/toys.png + src/fx/toys.gd
     tools/fx/jobs/<job>.py    what only this job draws (its hit, its blade) -> assets/fx/<job>.png + src/fx/<job>.gd
 
 A book is a python file with BOOK = {"name": (drawing(frame, hand) -> Page, frames, hands, strip?)}.
@@ -18,6 +19,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path[:0] = [os.path.join(HERE, "fx"), os.path.join(HERE, "fx", "jobs")]
 K = 0.75                                           # kept at this share of the size it is drawn at (the shader pulls the edge tight again)
+SHARED = ("base", "toys")
 GAP = 6                                            # empty px round every drawing: the small mip levels must not mix neighbours
 IMPORT = """[remap]
 
@@ -98,7 +100,7 @@ def build(name):
     imp = png + ".import"
     if not os.path.exists(imp):
         open(imp, "w").write(IMPORT % name)
-    L = ["# made by tools/gen_fx.py from tools/fx/%s.py: do not edit" % (name if name == "base" else "jobs/" + name),
+    L = ["# made by tools/gen_fx.py from tools/fx/%s.py: do not edit" % (name if name in SHARED else "jobs/" + name),
          "# art: frames, hands, then u0 v0 u1 v1 (in the picture) x0 y0 x1 y1 (round the spot, 1 = the radius) per drawing",
          "const ART := {"]
     for art, (fn, frames, hands, strip) in bk.BOOK.items():
@@ -111,6 +113,6 @@ def build(name):
 
 
 if __name__ == "__main__":
-    names = sys.argv[1:] or ["base"] + sorted(f[:-3] for f in os.listdir(os.path.join(HERE, "fx", "jobs")) if f.endswith(".py") and not f.startswith("_"))
+    names = sys.argv[1:] or list(SHARED) + sorted(f[:-3] for f in os.listdir(os.path.join(HERE, "fx", "jobs")) if f.endswith(".py") and not f.startswith("_"))
     for n in names:
         build(n)

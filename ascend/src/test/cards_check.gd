@@ -44,6 +44,7 @@ func _ready() -> void:
 	for c in Deck.STAT_CARDS:
 		if only.is_empty() or String(c.id) in only:
 			_plain(c)
+	_say(&"sound", "one nobody has: %s" % str(Sfx.missing_ids()), 0.0, Sfx.missing_ids().size())
 	print("CHECK_SUM job=%s tier=%d ok=%d fail=%d" % [_job, _tier, _ok, _fail])
 	get_tree().quit(1 if _fail > 0 else 0)
 
@@ -223,9 +224,14 @@ func _printed(c: Dictionary) -> float:
 	var card: Dictionary = G.dir.deck.debug_card("stat:%s:%d" % [c.id, _tier], _p)
 	var line := String(card.lines[0])
 	var parts := String(c.lines[0]).split("{0}")
-	var num := line.trim_prefix(parts[0]).trim_suffix(parts[1])
+	var rest := line.trim_prefix(parts[0])
+	var tail := parts[1].split("{1}")[0]            # (a second number may stand behind it)
+	var num := rest if tail == "" else rest.substr(0, rest.find(tail))
 	assert(num.is_valid_float())
-	return num.to_float() * (1.0 if (c.get("units", [""]) as Array)[0] == "n" else 0.01)
+	var unit := String((c.get("units", [""]) as Array)[0])
+	if unit == "every":
+		return 1.0 / num.to_float()              # (the key is a rate)
+	return num.to_float() * (1.0 if unit == "n" else 0.01)
 
 
 # --- one card ----------------------------------------------------------------------------------------------
@@ -236,6 +242,9 @@ func _rule(c: Dictionary) -> void:
 	var x := _printed(c)
 	var cap: float = Perks.CAPS.get(c.mods[0][0], 99.0)
 	var x2 := minf(x * 2.0, cap)
+	if id in PerksToys.IDS:
+		_check_toy(id, x, x2)
+		return
 	match id:
 		&"recast":
 			_check_recast(x, x2)
@@ -756,3 +765,635 @@ func _plain(c: Dictionary) -> void:
 	elif absf(got - value) > 0.0005 and before > 0.0:
 		got = after / before - 1.0                      # a multiplying stat
 	_say(c.id, "%s (printed: %s)" % [stat, card.value], value, got, 0.002)
+
+
+# --- the playthings (PerksToys) ------------------------------------------------------------------------------------------
+
+var _toy_dealt: Array[float] = []        # what the playthings dealt since the last _toys_fresh, hit by hit
+var _toy_who: Array[int] = []
+
+
+func _toys_fresh(id: StringName, n: int) -> void:
+	_fresh(id, n)
+	_toy_dealt.clear()
+	_toy_who.clear()
+	_p.on(&"hit", func(h: Hit, e: Enemy) -> void:
+		if String(h.tag).begins_with("toy_"):
+			_toy_dealt.append(h.amount)
+			_toy_who.append(e.get_instance_id()), &"check")
+
+
+func _toys(kind: Variant) -> int:
+	return PerksToys._out(_p, kind).size()
+
+
+## Runs left and right (never out of the court) until `until` says so. Returns the seconds it took.
+func _pace_until(until: Callable, most: float) -> float:
+	_p.input_locked = false
+	var t := 0.0
+	while t < most and not until.call():
+		Pad.stick = Vector2.RIGHT if int(t / 0.7) % 2 == 0 else Vector2.LEFT
+		_w._step(DT)
+		t += DT
+	Pad.stick = Vector2.ZERO
+	return t
+
+
+func _check_toy(id: StringName, x: float, x2: float) -> void:
+	if id in [&"splash", &"scare", &"close", &"three"] and _p.job.skill_label == "":
+		return                                            # (no skill: the deck never deals him these)
+	match id:
+		&"slip":
+			for n: int in [1, 2]:
+				_toys_fresh(id, n)
+				_say(id, "seconds of running for one peel x%d" % n, 1.0 / (x if n == 1 else x2), _pace_until(func() -> bool: return _toys(PerksToys.Peel) > 0, 20.0), 0.35)
+			_toys_fresh(id, 1)
+			_p.input_locked = false
+			_run(8.0)
+			_say(id, "peels after standing 8 s", 0.0, _toys(PerksToys.Peel))
+			_toys_fresh(id, 1)
+			_pace_until(func() -> bool: return false, 6.0 / x)
+			_run(0.2)                             # (the oldest is taken away a moment after the new one)
+			_say(id, "peels on the floor after running for six", PerksToys.SLIP_MAX, _toys(PerksToys.Peel))
+			for big: bool in [false, true]:
+				_toys_fresh(id, 1)
+				_pace_until(func() -> bool: return _toys(PerksToys.Peel) > 0, 20.0)
+				_p.input_locked = true                # (his own blows would freeze the clock)
+				_run(1.0)
+				var peel: Node2D = PerksToys._out(_p, PerksToys.Peel)[0]
+				var e := _w.spawn_enemy(&"grunt", peel.position + Vector2(0, -160), {"instant": true, "hp": 100000.0, "elite": &"swift"} if big else {"instant": true, "hp": 100000.0})
+				while not e.targetable or e.state == &"spawn":
+					_w._step(DT)
+				e.position = peel.position
+				_w._step(DT)
+				_w._step(DT)
+				var down := 0.0
+				while e.stun_t > 0.0 and down < 3.0:
+					_w._step(DT)
+					down += DT
+				_say(id, "%s down for" % ("an elite" if big else "a grunt"), PerksToys.SLIP_BIG if big else PerksToys.SLIP_DOWN, down, 0.05)
+				_run(0.2)
+				_say(id, "the peel is gone, and he stands upright", 0.0, _toys(PerksToys.Peel) + absf(e.rotation))
+			for elite: bool in [false, true]:             # four in a row, shoulder to shoulder
+				_toys_fresh(id, 1)
+				_p.input_locked = true
+				_run(0.05)
+				var row: Array[Enemy] = []
+				for i in 4:
+					row.append(_dummy(_p.position + Vector2(-60 + 40 * i, -200), {"elite": &"swift"} if elite else {}))
+				PerksToys._fall(_p, row[0], row[0].position)
+				_run(0.6)
+				_say(id, "%s takes with him" % ("an elite" if elite else "a grunt"), 0.0 if elite else PerksToys.SLIP_MORE, _toys(PerksToys.Fall) - (0 if elite else 1))
+		&"splash":
+			for n: int in [1, 2]:
+				_toys_fresh(id, n)
+				var e := _dummy(_p.position + Vector2(0, -160))
+				var e2 := _dummy(_p.position + Vector2(40, -170))
+				_run(0.05)
+				var one := _hit(e, &"proc", 1.0)
+				_cast()
+				var thrown := 0
+				var at1 := e.position
+				var at2 := e2.position
+				for i in 150:
+					e.position = at1                      # (his skill itself must not throw the two apart)
+					e2.position = at2
+					_w._step(DT)
+					thrown = maxi(thrown, _toys(PerksToys.Balloon))
+				_say(id, "damage x%d" % n, x if n == 1 else x2, _toy_dealt[0] / one if not _toy_dealt.is_empty() else 0.0)
+				_say(id, "balloons per cast", 1.0, thrown)
+				_say(id, "both are hit, once", 2.0, _toy_dealt.size())
+				if n == 1:
+					_toys_fresh(id, 1)                 # (without his own skill: some of them slow by themselves)
+					e = _dummy(_p.position + Vector2(0, -160))
+					e2 = _dummy(_p.position + Vector2(40, -170))
+					_p.emit1(&"skill", &"skill")
+					_run(1.0)
+					_say(id, "wet: speed", PerksToys.SPLASH_SLOW, minf(e.slow_mul, e2.slow_mul))
+					var left := 0.0
+					while minf(e.speed_mul(), e2.speed_mul()) < 1.0 and left < 5.0:
+						_w._step(DT)
+						left += DT
+					_say(id, "wet: over by itself", 1.0, float(left < PerksToys.SPLASH_WET))
+			_toys_fresh(id, 1)
+			_cast()
+			_run(0.6)
+			_say(id, "nobody there: no balloon", 0.0, _toys(PerksToys.Balloon) + _toy_dealt.size())
+		&"snow":
+			for n: int in [1, 2]:
+				for sec: float in [1.7, 0.75]:
+					_toys_fresh(id, n)
+					_p.position = Vector2(-300, 100)
+					var at := Vector2(-300 + _p.stats.get_stat(&"move") * sec + 190.0, 100)
+					var e := _dummy(at)
+					var one := _hit(e, &"proc", 1.0)
+					_p.input_locked = false
+					Pad.stick = Vector2.RIGHT
+					var ran := 0.0
+					var t := 0.0
+					while t < sec:
+						_w._step(DT)
+						t += DT
+						e.position = at
+						ran += DT * float(_p.vel.length() >= Perks.RUN_SPEED)
+					Pad.stick = Vector2.ZERO
+					for i in 100:
+						_w._step(DT)
+					_say(id, "%.1f s of running x%d" % [sec, n], (x if n == 1 else x2) * minf(ran / PerksToys.SNOW_FULL, 1.0), _toy_dealt[0] / one if not _toy_dealt.is_empty() else 0.0, 0.09)
+			_toys_fresh(id, 1)
+			_dummy(_p.position + Vector2(0, -90))
+			_p.input_locked = false
+			_run(4.0)
+			_say(id, "standing: no ball", 0.0, _toys(PerksToys.Ball) + _toy_dealt.size())
+			_toys_fresh(id, 1)                      # he runs away from the only one there is
+			_p.position = Vector2(-150, 100)
+			_dummy(Vector2(-260, 60))
+			_p.input_locked = false
+			Pad.stick = Vector2.RIGHT
+			_run(0.8)
+			Pad.stick = Vector2.ZERO
+			_run(1.4)
+			_say(id, "nobody ahead: it goes for the one behind", 1.0, _toy_dealt.size())
+		&"coins":
+			for n: int in [1, 2]:
+				_toys_fresh(id, n)
+				var need := roundi(1.0 / (x if n == 1 else x2))
+				var e := _dummy(_p.position + Vector2(0, -90))
+				for i in need:
+					_say(id, "before coin %d of %d (x%d): crit" % [i + 1, need, n], 0.0, float(_crit_now(e)))
+					_dummy(_p.position + Vector2(20, 0), {"hp": 0.1})
+					_hit(_w.enemies[-1], &"skill", 1.0)
+					_run(0.9)
+					_say(id, "it is picked up", 0.0, _toys(PerksToys.Coin))
+				if n == 1:
+					var kept := _p.pack_keeps()
+					_toys_fresh(id, 1)
+					_p.unpack_keeps(kept)
+					e = _dummy(_p.position + Vector2(0, -90))
+					_say(id, "resumed: the next basic is a sure crit", 1.0, float(_crit_now(e)))
+				else:
+					var hot := 1.3 if _p.job.id == &"axe" else 1.0      # (his own trait: the swing after a kill)
+					var full := e.hp
+					_say(id, "the next basic is a sure crit", 1.0, float(_crit_now(e)))
+					full -= e.hp
+					var plain := e.hp
+					_crit_now(e)
+					plain -= e.hp
+					_say(id, "... and worth so many plain ones", _p.stats.get_stat(&"crit_dmg") * (1.0 + PerksToys.COIN_MORE) * hot, full / plain, 0.02)
+				_say(id, "the one after it is not", 0.0, float(_crit_now(e)))
+			_toys_fresh(id, 1)
+			var foe := _dummy(_p.position + Vector2(0, -250), {"hp": 0.1})
+			_hit(foe, &"skill", 1.0)
+			_run(PerksToys.COIN_LIFE - 0.3)
+			_say(id, "a coin still lies there after 3.7 s", 1.0, _toys(PerksToys.Coin))
+			_run(0.5)
+			_say(id, "gone after 4.2 s", 0.0, _toys(PerksToys.Coin))
+			for i in 9:
+				_dummy(_p.position + Vector2(-160 + 40 * i, -250), {"hp": 0.1})
+			for e3: Enemy in _w.enemies.duplicate():
+				_hit(e3, &"skill", 1.0)
+			_run(0.5)                             # (a heavy hitter stops the world for a moment)
+			_say(id, "at most so many lie about", PerksToys.COIN_MAX, _toys(PerksToys.Coin))
+		&"rps":
+			var stages := [-1, -1, -1]
+			for st in range(1, 60):
+				if stages[PerksToys.rps_of(_p, st)] < 0:
+					stages[PerksToys.rps_of(_p, st)] = st
+			_say(id, "all three hands come up", 0.0, float(stages.count(-1)) if _p.job.skill_label != "" else 0.0)
+			for k in 3:
+				if stages[k] < 0:
+					continue
+				var got: Array[float] = []
+				for n: int in [0, 1, 2]:
+					_toys_fresh(id, n)
+					_p.emit1(&"stage_start", stages[k])
+					_run(1.2)
+					got.append(_rps_value(k))
+					if n == 1:
+						_p.emit1(&"stage_clear", stages[k])
+						_run(0.1)
+						_say(id, "%s: over with the round" % ["rock", "scissors", "paper"][k], got[0], _rps_value(k))
+				for n: int in [1, 2]:
+					var gain := 1.0 - got[n] / got[0] if k == 0 else got[n] / got[0] - 1.0
+					_say(id, "%s x%d" % [["rock: less taken", "scissors: attack speed", "paper: skill speed"][k], n], x if n == 1 else x2, gain)
+		&"scare":
+			for n: int in [1, 2]:
+				_toys_fresh(id, n)
+				_dummy(_p.position + Vector2(0, -170))    # (one of them does not cast with nobody in sight)
+				_cast()
+				var t := 0.0
+				var stood := 0.0
+				while t < 6.0:
+					var before := G.t
+					_w._step(DT)
+					t += DT
+					stood += (G.t - before) * float(_w.lure != null)      # (the world's clock: it stops for a heavy blow)
+				_say(id, "seconds it stands x%d" % n, x if n == 1 else x2, stood, 0.1)
+			_toys_fresh(id, 2)
+			var foes: Array[Enemy] = []
+			for q: Vector2 in [Vector2(80, -60), Vector2(-80, -60)]:
+				foes.append(_w.spawn_enemy(&"grunt", _p.position + q, {"instant": true, "hp": 100000.0}))
+			_run(0.2)
+			_cast()
+			_cast_end()
+			_run(0.1)
+			var there: Vector2 = _w.lure.position
+			_p.position = there + Vector2(0, 230)
+			_p.input_locked = true
+			var hp := _p.hp
+			var near := 0.0
+			var n_steps := 0
+			while _w.lure != null:
+				_w._step(DT)
+				n_steps += 1
+				for e in foes:
+					near += float(e.position.distance_to(there) < e.position.distance_to(_p.position)) * 0.5
+			_say(id, "they stay with it while it stands", 1.0, near / maxf(n_steps, 1.0), 0.02)
+			_say(id, "health he lost meanwhile", 0.0, hp - _p.hp)
+			var away := foes[0].position.distance_to(_p.position)
+			_run(3.0)
+			_say(id, "afterwards they come for him", 1.0, float(foes[0].position.distance_to(_p.position) < away - 50.0))
+		&"plane":
+			for n: int in [1, 2]:
+				_toys_fresh(id, n)
+				var near_one := _dummy(_p.position + Vector2(0, -80))
+				var far_one := _dummy(_p.position + Vector2(100, -330))
+				var near_at := near_one.position
+				var far_at := far_one.position
+				var one := _hit(near_one, &"proc", 1.0)
+				_p.input_locked = false
+				_p.stats.base[&"aspd"] = 0.01
+				var at: Array[float] = []
+				var t0 := G.t
+				while at.size() < 3 and G.t - t0 < 30.0:
+					var had := _toy_dealt.size()
+					near_one.position = near_at            # (his own blows push them about)
+					far_one.position = far_at
+					_w._step(DT)
+					if _toy_dealt.size() > had:
+						at.append(G.t)
+				_say(id, "seconds from one to the next x%d" % n, 1.0 / (x if n == 1 else x2), at[2] - at[1] if at.size() > 2 else 0.0, 0.06)
+				_say(id, "damage", PerksToys.PLANE_MULT, _toy_dealt[0] / one)
+				_say(id, "the farthest one is hit", 0.0, float(_toy_who.count(near_one.get_instance_id())) + float(far_one.dead))
+		&"close":
+			for n: int in [1, 2]:
+				_toys_fresh(id, n)
+				_p.cd_skill.start(9.0)
+				_run(0.5)
+				var was := _p.cd_skill.ready_at
+				var foe2 := _dummy(_p.position + Vector2(200, 0))
+				foe2.warn_circle(_p.position + Vector2(40, 0), 60.0, 0.6, 3.0)
+				var tele: Telegraph = _w.telegraphs[-1]
+				while tele.dur - tele.t > 0.22:
+					_w._step(DT)
+				_p.input_locked = false
+				Pad.stick = Vector2.LEFT
+				var hp2 := _p.hp
+				_run(0.5)
+				Pad.stick = Vector2.ZERO
+				_say(id, "x%d" % n, x if n == 1 else x2, was - _p.cd_skill.ready_at, 0.02)
+				_say(id, "(and he was not hit)", 0.0, hp2 - _p.hp)
+		_:
+			_check_toy_more(id, x, x2)
+
+
+# --- ... and the second box (PerksToysMore) ---
+
+func _check_toy_more(id: StringName, x: float, x2: float) -> void:
+	match id:
+		&"balloon":
+			var plain := 0.0
+			for n: int in [0, 1, 2]:
+				_toys_fresh(id, n)
+				if n == 0:
+					plain = _hurt(0.05)
+					continue
+				_p.emit1(&"stage_start", 5)
+				_run(1.2)
+				_say(id, "it hangs there x%d" % n, 1.0, _toys(PerksToysMore.Air))
+				var near_one := _dummy(_p.position + Vector2(70, 0))
+				var far_one := _dummy(_p.position + Vector2(0, -230))
+				var at := near_one.position
+				var at2 := far_one.position
+				_say(id, "the first blow x%d" % n, x if n == 1 else x2, 1.0 - _hurt(0.05) / plain, 0.01)
+				_run(0.6)
+				_say(id, "who stood near is pushed", 1.0, float(near_one.position.distance_to(at) > 50.0))
+				_say(id, "who stood far is not", 0.0, far_one.position.distance_to(at2))
+				_say(id, "the balloon is gone", 0.0, _toys(PerksToysMore.Air))
+				_say(id, "the second blow", 0.0, 1.0 - _hurt(0.05) / plain, 0.01)
+				var kept := _p.pack_keeps()
+				_p.emit1(&"stage_start", 6)
+				_run(1.2)
+				_say(id, "the next round has a new one", x if n == 1 else x2, 1.0 - _hurt(0.05) / plain, 0.01)
+				_toys_fresh(id, n)
+				_p.emit1(&"stage_start", 5)
+				_p.unpack_keeps(kept)
+				_run(0.2)
+				_say(id, "resumed after it burst: none", 0.0, _toys(PerksToysMore.Air) + absf(1.0 - _hurt(0.05) / plain), 0.01)
+		&"spring":
+			for n: int in [0, 1, 2]:
+				_toys_fresh(id, n)
+				_p.input_locked = true
+				_p.position = Vector2(Cfg.ARENA.end.x - Cfg.ARENA_PAD - 60.0, Cfg.ARENA.get_center().y)
+				_run(0.1)
+				var pace := _p.stats.get_stat(&"move")
+				var plain := _hurt(0.05)
+				_run(0.6)
+				_p.position = Vector2(Cfg.ARENA.end.x - Cfg.ARENA_PAD - 60.0, Cfg.ARENA.get_center().y)
+				_p.input_locked = false
+				Pad.stick = Vector2.RIGHT
+				var t := 0.0
+				var top := 0.0
+				var gone := 0.0
+				while t < 0.9 and gone < PerksToysMore.SPRING_FAR - 5.0:
+					_w._step(DT)
+					t += DT
+					top = maxf(top, _p.z)
+					gone = Cfg.ARENA.end.x - Cfg.ARENA_PAD - _p.position.x if t > 0.3 else 0.0
+				Pad.stick = Vector2.ZERO
+				if n == 0:
+					_say(id, "without the card the edge is an edge", 0.0, gone + top)
+					continue
+				_say(id, "flung so far, so high x%d" % n, 1.0, float(gone >= PerksToysMore.SPRING_FAR - 5.0 and top > 60.0))
+				_say(id, "quicker x%d" % n, minf(x if n == 1 else x2, Stats.CAPS[&"move"] / pace - 1.0), _p.stats.get_stat(&"move") / pace - 1.0)
+				_say(id, "takes less x%d" % n, x if n == 1 else x2, 1.0 - _hurt(0.05) / plain, 0.01)
+				_wait(PerksToysMore.SPRING_TIME + 0.1)
+				_say(id, "over: as quick as before", pace, _p.stats.get_stat(&"move"))
+				_say(id, "over: takes what he took", 0.0, 1.0 - _hurt(0.05) / plain, 0.01)
+			_toys_fresh(id, 1)                      # along the edge, and leaning on it: nothing
+			_p.input_locked = false
+			_p.position = Vector2(Cfg.ARENA.end.x - Cfg.ARENA_PAD, Cfg.ARENA.get_center().y)
+			_dummy(_p.position + Vector2(-60, -60))
+			var high := 0.0
+			for i in 90:
+				Pad.stick = Vector2(0.25, -0.95) if i < 45 else Vector2.RIGHT
+				_w._step(DT)
+				if i < 45 or i > 60:
+					high = maxf(high, _p.z)
+			Pad.stick = Vector2.ZERO
+			_say(id, "along the edge nothing happens", 0.0, high)
+		&"star":
+			for n: int in [1, 2]:
+				_toys_fresh(id, n)
+				var e := _dummy(_p.position + Vector2(0, -250))
+				var one := _hit(e, &"proc", 1.0)
+				_p.emit1(&"stage_start", 5)
+				_p.input_locked = false
+				_wait(PerksToysMore.STAR_AT - 0.3)
+				_say(id, "not yet", 0.0, _toys(PerksToysMore.Fallen))
+				_wait(1.6)
+				_say(id, "one lies there", 1.0, _toys(PerksToysMore.Fallen))
+				_say(id, "nothing for looking at it", one, _hit(e, &"proc", 1.0))
+				var star := PerksToys._out(_p, PerksToysMore.Fallen)[0]
+				_say(id, "it is on the floor, and not at his feet", 1.0, float(Cfg.ARENA.grow(-Cfg.ARENA_PAD).has_point(star.position) and star.position.distance_to(_p.position) > 150.0))
+				_p.position = star.position + Vector2(20, 0)
+				_run(0.1)
+				_say(id, "picked up x%d" % n, x if n == 1 else x2, _hit(e, &"proc", 1.0) / one - 1.0)
+				_wait(9.0)
+				_say(id, "it stays, and there is no second one", x if n == 1 else x2, _hit(e, &"proc", 1.0) / one - 1.0 + _toys(PerksToysMore.Fallen))
+				var kept := _p.pack_keeps()
+				_p.emit1(&"stage_clear", 5)
+				_say(id, "over with the round", one, _hit(e, &"proc", 1.0))
+				_toys_fresh(id, n)
+				e = _dummy(_p.position + Vector2(0, -250))
+				_p.emit1(&"stage_start", 5)
+				_p.unpack_keeps(kept)
+				_say(id, "resumed: he still has it", x if n == 1 else x2, _hit(e, &"proc", 1.0) / one - 1.0)
+			_toys_fresh(id, 1)
+			_dummy(_p.position + Vector2(0, -250))
+			_p.emit1(&"stage_start", 5)
+			_p.input_locked = false
+			_wait(PerksToysMore.STAR_AT + 1.0)
+			_p.stats.base[&"move"] = 0.0
+			_p.stats._dirty = true
+			var lies := PerksToys._out(_p, PerksToysMore.Fallen)[0].position        # (200 px away, on the side with room)
+			_p.position = lies + Vector2(0, 200.0 if lies.y < Cfg.ARENA.get_center().y else -200.0)
+			_wait(6.6)
+			_say(id, "it lies there for eight seconds", 1.0, _toys(PerksToysMore.Fallen))
+			_wait(1.4)
+			_say(id, "then it is gone, and none comes after it", 0.0, _toys(PerksToysMore.Fallen))
+			_wait(4.0)
+			_say(id, "none comes after it", 0.0, _toys(PerksToysMore.Fallen))
+		&"flick":
+			for n: int in [1, 2]:
+				for kind: String in ["a grunt", "an elite", "a boss"]:
+					_toys_fresh(id, n)
+					var o := {"instant": true, "hp": 100000.0}
+					if kind == "an elite":
+						o["elite"] = &"swift"
+					var e := _w.spawn_enemy(&"grunt", _p.position + Vector2(40, -170), o)
+					var far_one := _w.spawn_enemy(&"grunt", _p.position + Vector2(-200, -330), {"instant": true, "hp": 100000.0})
+					while not e.targetable or e.state == &"spawn":
+						_w._step(DT)
+					e.is_boss = kind == "a boss"
+					e.position = _p.position + Vector2(40, -170)
+					var one := _hit(e, &"proc", 1.0)
+					var sure := float(Perks.CARDS.filter(func(c: Dictionary) -> bool: return c.id == id)[0].mods[1][1 + _tier])
+					_p.stats.base[&"aspd"] = 0.01                # (his own blows would throw them about)
+					_p.stats._dirty = true
+					_p.input_locked = false
+					_p.emit1(&"stage_start", 5)
+					var t := 0.0
+					while e.stun_t <= 0.0 and t < 4.0:
+						_w._step(DT)
+						t += DT
+					var want := (x if n == 1 else x2) * (1.0 if kind == "a grunt" else (PerksToysMore.FLICK_ELITE if kind == "an elite" else 0.3))
+					_say(id, "%s sees stars x%d" % [kind, n], want, e.stun_t, 0.06)
+					_say(id, "the other one does not", 0.0, far_one.stun_t)
+					_say(id, "%s: damage, once x%d" % [kind, n], sure * n, _toy_dealt[0] / one if _toy_dealt.size() == 1 else -1.0, 0.02)
+					_run(0.1)
+					_say(id, "it goes round over his head", 1.0, _toys(PerksToysMore.Dizzy))
+					var kept := _p.pack_keeps()
+					_wait(want + 1.2)
+					_say(id, "%s: over; it comes once" % kind, 0.0, maxf(e.stun_t, 0.0) + maxf(far_one.stun_t, 0.0) + _toys(PerksToysMore.Dizzy) + _toys(PerksToysMore.Finger))
+					if kind == "a grunt":
+						_p.emit1(&"stage_start", 5)
+						_p.unpack_keeps(kept)
+						_wait(2.0)
+						_say(id, "resumed after it: no second one", 0.0, maxf(e.stun_t, 0.0) + maxf(far_one.stun_t, 0.0))
+						_p.emit1(&"stage_start", 6)
+						_wait(1.4)
+						_say(id, "the next round has one", 1.0, float(maxf(e.stun_t, far_one.stun_t) > 0.0))
+		&"pebble":
+			for n: int in [1, 2]:
+				for two: bool in [true, false]:
+					_toys_fresh(id, n)
+					var e := _dummy(_p.position + Vector2(0, -90))
+					if two:
+						_dummy(_p.position + Vector2(90, -190))
+					var one := _hit(e, &"proc", 1.0)
+					var spot := _p.position
+					_p.input_locked = false
+					_p.emit2(&"basic_swing", 1, &"")
+					var most := 0
+					for i in 75:
+						_w._step(DT)
+						_p.position = spot
+						most = maxi(most, _toys(PerksToysMore.Stone))
+					_say(id, "%s: blows of one throw" % ("two there" if two else "one there"), 2.0, _toy_dealt.size())
+					if _toy_dealt.size() == 2:
+						_say(id, "damage x%d" % n, x if n == 1 else x2, _toy_dealt[0] / one)
+						_say(id, "damage, the second x%d" % n, x if n == 1 else x2, _toy_dealt[1] / one)
+						_say(id, "on %s" % ("two heads" if two else "the same head"), float(two), float(_toy_who[0] != _toy_who[1]))
+					_say(id, "one pebble, whatever he swings", 1.0, most)
+			_toys_fresh(id, 1)
+			var foe := _dummy(_p.position + Vector2(0, -300))
+			_p.stats.base[&"aspd"] = 0.01
+			_p.stats._dirty = true
+			_p.emit2(&"basic_swing", 1, &"")
+			_run(1.6)
+			_say(id, "it came back and lies there", 1.0, _toys(PerksToysMore.Stone))
+			_p.emit2(&"basic_swing", 2, &"")
+			_run(0.6)
+			_say(id, "not in his hand: no throw", 2.0, _toy_dealt.size())
+			_p.position = PerksToys._out(_p, PerksToysMore.Stone)[0].position
+			_run(0.1)
+			_say(id, "picked up", 0.0, _toys(PerksToysMore.Stone))
+			_p.position = foe.position + Vector2(0, 300)
+			_p.emit2(&"basic_swing", 3, &"")
+			_run(0.8)
+			_say(id, "thrown again at once", 4.0, _toy_dealt.size())
+			_wait(PerksToysMore.STONE_KEEP)
+			_say(id, "left there: gone, he has another", 0.0, _toys(PerksToysMore.Stone))
+			_p.emit2(&"basic_swing", 4, &"")
+			_run(0.8)
+			_say(id, "... and throws it", 6.0, _toy_dealt.size())
+		&"giftbox":
+			var stages := [-1, -1, -1, -1]
+			for st in range(1, 80):
+				if stages[PerksToysMore.gift_of(st)] < 0:
+					stages[PerksToysMore.gift_of(st)] = st
+			_say(id, "all four things come up", 0.0, float(stages.count(-1)))
+			for k in 4:
+				if stages[k] < 0:
+					continue
+				for n: int in [1, 2]:
+					_toys_fresh(id, n)
+					var e := _dummy(_p.position + Vector2(0, -400))
+					var was := _gift_value(k, e)
+					_run(0.6)
+					_p.stats.base[&"aspd"] = 0.01
+					_p.stats._dirty = true
+					var was2 := _p.stats.get_stat(&"aspd")
+					_p.input_locked = false
+					_p.emit1(&"stage_start", stages[k])
+					_wait(2.0)
+					_say(id, "a box stands there", 1.0, _toys(PerksToysMore.Parcel))
+					_wait(1.0)
+					if n == 2:                                   # he goes and opens it; or he waits
+						_p.position = PerksToys._out(_p, PerksToysMore.Parcel)[0].position
+						_wait(0.1)
+					else:
+						_wait(PerksToysMore.BOX_WAIT - 2.2)
+					var now := _gift_value(k, e)
+					var gain := _p.stats.get_stat(&"aspd") / was2 - 1.0 if k == 1 else (1.0 - now / was if k == 3 else now / was - 1.0)
+					var due := x if n == 1 else x2
+					if k == 0:
+						due = minf(due, Stats.CAPS[&"move"] / was - 1.0)
+					_say(id, "%s x%d" % [["quicker", "strikes more often", "strikes harder", "takes less"][k], n], due, gain, 0.01)
+					_say(id, "... and only that", 1.0, float(is_equal_approx(_p.stats.get_stat(&"move"), _p.stats.base[&"move"])) if k != 0 else 1.0)
+					var kept := _p.pack_keeps()
+					_wait(PerksToysMore.BOX_TIME + 0.2)
+					_say(id, "over after ten seconds; the box is gone", 0.0, absf(_gift_value(k, e) / was - 1.0) * float(k != 1) + absf(_p.stats.get_stat(&"aspd") / was2 - 1.0) + _toys(PerksToysMore.Parcel), 0.01)
+					if n == 1:
+						_p.emit1(&"stage_start", stages[k])
+						_p.unpack_keeps(kept)
+						_wait(PerksToysMore.BOX_WAIT + 2.0)
+						_say(id, "resumed after it: no second box", 0.0, _toys(PerksToysMore.Parcel) + float(_p.stats.has(&"perk_gift")))
+						_p.emit1(&"stage_clear", stages[k])
+						_wait(1.0)
+						_say(id, "the last one of a round leaves a box behind", 1.0, _toys(PerksToysMore.Parcel))
+						_wait(PerksToysMore.BOX_WAIT + 1.0)
+						_say(id, "it stays shut", 0.0, float(_p.stats.has(&"perk_gift")))
+						_p.emit1(&"stage_start", stages[0])
+						_wait(PerksToysMore.BOX_WAIT + 1.4)
+						_say(id, "and the next round has one that opens", 1.0, float(_p.stats.has(&"perk_gift")))
+		&"ouch":
+			for n: int in [1, 2]:
+				_toys_fresh(id, n)
+				var foes: Array[Enemy] = []
+				for q: Vector2 in [Vector2(90, -90), Vector2(-120, -60), Vector2(0, -330)]:
+					var e := _w.spawn_enemy(&"grunt", _p.position + q, {"instant": true, "hp": 100000.0})
+					while not e.targetable or e.state == &"spawn":
+						_w._step(DT)
+					foes.append(e)
+				for i in 3:
+					foes[i].position = _p.position + [Vector2(90, -90), Vector2(-120, -60), Vector2(0, -330)][i]
+				_hurt(0.05)
+				while foes[0].stare_until < 0.0 and _p.hp > 0.0:      # (the blow itself stops the world for a moment)
+					_w._step(DT)
+				var at := foes[0].position
+				var until := foes[0].stare_until - G.t
+				_say(id, "they stare for x%d" % n, x if n == 1 else x2, until, 0.05)
+				_say(id, "the far one does not", 1.0, float(foes[2].stare_until < 0.0))
+				_wait(maxf(until - 0.1, 0.0))
+				_say(id, "and do not come nearer meanwhile", 0.0, float(foes[0].position.distance_to(at) > 12.0))
+				_wait(1.0)
+				_say(id, "then they do", 1.0, float(foes[0].position.distance_to(at) > 12.0 or foes[0].state != &"idle"))
+				var before := foes[0].stare_until
+				_hurt(0.05)
+				_run(0.3)
+				_say(id, "struck again within 5 s: nothing", before, foes[0].stare_until)
+				_p.invuln_until = G.t + 99.0
+				_wait(PerksToysMore.OUCH_GAP)
+				foes[0].position = _p.position + Vector2(60, 0)
+				_hurt(0.05)
+				_run(0.3)
+				_say(id, "5 s later: again", 1.0, float(foes[0].stare_until > G.t))
+				_p.invuln_until = G.t + 99.0
+				_run(1.6 + x2)
+				_say(id, "both feet on the ground again", 0.0, _p.z)
+		&"three":
+			for n: int in [1, 2]:
+				_toys_fresh(id, n)
+				var e := _dummy(_p.position + Vector2(0, -250))
+				var one := _hit(e, &"skill", 1.0)
+				var plain := _hit(e, &"basic", 1.0)
+				for i in 7:
+					_p.cast_id += 1
+					var early := _hit(e, &"skill", 1.0) / one - 1.0        # (some land before the cast is told)
+					_p.emit1(&"skill", &"skill")
+					var on := (x if n == 1 else x2) * float(i % 3 == 2)
+					_say(id, "cast %d x%d" % [i + 1, n], on, _hit(e, &"skill", 1.0) / one - 1.0)
+					_say(id, "cast %d, a hit before the count" % (i + 1), on, early)
+					_say(id, "basics do not care", plain, _hit(e, &"basic", 1.0))
+					_run(0.3)
+			_toys_fresh(id, 1)
+			_p.emit1(&"skill", &"skill")
+			_p.cast_id += 1
+			_p.emit1(&"skill", &"skill")
+			var kept := _p.pack_keeps()
+			_toys_fresh(id, 1)
+			_p.unpack_keeps(kept)
+			var e := _dummy(_p.position + Vector2(0, -250))
+			_p.cast_id += 5
+			_p.emit1(&"skill", &"skill")
+			var third := _hit(e, &"skill", 1.0)
+			_p.cast_id += 1
+			_p.emit1(&"skill", &"skill")
+			_say(id, "resumed at two: the next one is the third", x, third / _hit(e, &"skill", 1.0) - 1.0)
+
+
+func _gift_value(k: int, e: Enemy) -> float:
+	match k:
+		0: return _p.stats.get_stat(&"move")
+		2: return _hit(e, &"proc", 1.0)
+		3: return _hurt(0.05)
+	return 1.0
+
+
+func _rps_value(k: int) -> float:
+	match k:
+		0: return _hurt(0.05)
+		1: return _p.stats.get_stat(&"aspd")
+	return 1.0 / _p.skill_cd_for(10.0)
+
+
+## One basic hit that could not crit by itself: did it?
+func _crit_now(e: Enemy) -> bool:
+	var h := Hit.make(&"basic", 0.1, &"light")
+	h.origin = _p.position
+	h.can_crit = false
+	h.swing_id = _p.begin_swing()
+	_w.hit_one(e, h)
+	return h.crit

@@ -147,7 +147,8 @@ static func begin(e: Enemy, in_transform: bool = false) -> Vector2:
 	blink = fposmod(t + phase * 3.0, 2.7 + float(e.seed_id % 13) * 0.19) < 0.1
 	look = Vector2.ZERO
 	if not e.preview and e.world != null and e.world.player != null:
-		var v := e.world.player.position - e.position
+		var fool := e.world.lure_for(e)
+		var v := (e.world.player.position if fool == null else fool.position) - e.position
 		if v.length_squared() > 1.0:
 			v = v.normalized()
 			look = Vector2(v.x * e.facing, v.y)
