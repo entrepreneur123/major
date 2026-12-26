@@ -1308,6 +1308,7 @@ func draw_face() -> float:
 
 
 func _draw() -> void:
+	_reach_update()
 	if cloaked:
 		return
 	if not dead and stun_t > _stun_prev + 0.0001:
@@ -1355,3 +1356,129 @@ func _dead_figure() -> Rig.Joints:
 	Rig.solve(_dead_pose, _dead_j, 1.0, maxf(t - _dead_seen, 0.0))
 	_dead_seen = t
 	return _dead_j
+
+
+# --- the reach mark (drawing only) -----------------------------------------------------------------
+# The auto attack starts when an enemy's EDGE comes within engage_reach() of the hero. This is that
+# distance, shown the hero's way: a thin, light, BROKEN ring in his job's colour on the ground under
+# everything (under the enemies' red warnings too). Never red, never filled, never solid: it cannot
+# be read as a warning. Each job breaks it in its own hand:
+#   chain   links: a bar, a rivet, a bar ...       ninja   thin slanted cuts
+#   pirate  short heavy stubs                      no job  plain dots
+# It is there WHEN IT MATTERS and gone when the fight itself says it:
+#   an enemy is coming up to the edge of the reach  ->  all of it ("one more step and I strike")
+#   he stands still with enemies on the field       ->  most of it
+#   he is swinging, or somebody is already in reach ->  nothing (no node is redrawn, it costs nothing)
+# Its marks GROW out and run back in; nothing fades see-through.
+# All of it hangs off _draw(): a headless run never executes it, so it cannot touch a fight's outcome.
+
+const REACH_Z := -6            # under the ground layer (-5: warnings, ground marks), over the floor
+const REACH_NEAR := 90.0       # px outside the reach at which a coming enemy brings the mark out
+const REACH_STILL := 0.7       # how much of it is out while he just stands
+const REACH_IN := 5.0          # per second: out in 0.2 s ...
+const REACH_OUT := 9.0         # ... back in a little faster
+const REACH_TINT := 0.5        # the job colour laid over white (the jobless hero's ink: 0.3)
+
+
+class ReachMark extends Node2D:
+	var host: Player
+
+	func _draw() -> void:
+		if host != null and is_instance_valid(host):
+			host.reach_paint(self, host._reach_k)
+
+
+var _reach_node: ReachMark = null
+var _reach_k: float = 0.0        # how far the marks are out (0 = nothing is drawn)
+var _reach_rt: float = 0.0       # real time of the last update
+var _reach_r: float = 0.0        # the radius it was last drawn at
+
+
+## The colour of the hero's job (plain ink without one).
+func job_accent() -> Color:
+	if job != null:
+		match job.id:
+			&"chain": return Pal.CHAIN
+			&"ninja": return Pal.NINJA
+			&"pirate": return Pal.PIRATE
+	return Pal.HERO
+
+
+## How much of the mark the moment calls for (0..1).
+func _reach_want() -> float:
+	if dead or cloaked or input_locked or job == null or world == null or acting() or stun_t > 0.0:
+		return 0.0
+	var reach := engage_reach()
+	var best := INF
+	for e: Enemy in world.enemies:
+		if e.dead or not e.targetable or e.state == &"spawn":
+			continue
+		var d := position.distance_to(e.position) - e.radius
+		if d < best:
+			best = d
+	if best <= reach or best == INF:
+		return 0.0
+	if best <= reach + REACH_NEAR:
+		return 1.0
+	return REACH_STILL if vel.length_squared() < 36.0 else 0.0
+
+
+func _reach_update() -> void:
+	if _reach_node == null:
+		_reach_node = ReachMark.new()
+		_reach_node.host = self
+		_reach_node.z_as_relative = false
+		_reach_node.z_index = REACH_Z
+		_reach_node.material = Ink.mat()
+		add_child.call_deferred(_reach_node)
+		_reach_rt = G.rt
+		return
+	var dt := clampf(G.rt - _reach_rt, 0.0, 0.1)
+	_reach_rt = G.rt
+	var want := _reach_want()
+	var k := move_toward(_reach_k, want, (REACH_IN if want > _reach_k else REACH_OUT) * dt)
+	var r := engage_reach() if job != null else 0.0
+	if k == _reach_k and (k <= 0.0 or is_equal_approx(r, _reach_r)):
+		return
+	_reach_k = k
+	_reach_r = r
+	_reach_node.queue_redraw()
+
+
+## Paint the reach mark round the origin of `ci` with `k` (0..1) of it out.
+func reach_paint(ci: CanvasItem, k: float) -> void:
+	if k <= 0.01 or job == null:
+		return
+	var r := engage_reach()
+	var ink := job_accent()
+	var col := Pal.tint(ink, 0.3 if ink == Pal.HERO else REACH_TINT)
+	var grow := Mx.ease(Mx.E.OUT_CUBIC, k)
+	match job.id:
+		&"chain":
+			# links: a bar along the ring, a rivet between two bars
+			var n := maxi(8, int(round(TAU * r / 46.0)))
+			var half := 12.5 * grow / r
+			for i in n:
+				var a := TAU * float(i) / float(n)
+				Ink.stroke(ci, Mx.dir(a - half) * r, Mx.dir(a + half) * r, 2.2, col)
+				if k > 0.5:
+					Ink.disc(ci, Mx.dir(a + PI / float(n)) * r, 1.9, col)
+		&"ninja":
+			# thin cuts across the ring, all leaning the same way
+			var n2 := maxi(8, int(round(TAU * r / 34.0)))
+			for i in n2:
+				var a2 := TAU * float(i) / float(n2)
+				var at := Mx.dir(a2) * r
+				var lean := Mx.dir(a2 + 1.05) * (8.0 * grow)
+				Ink.taper(ci, at - lean, at + lean, 2.4, 0.6, col)
+		&"pirate":
+			# short heavy stubs
+			var n3 := maxi(8, int(round(TAU * r / 30.0)))
+			var half3 := 6.5 * grow / r
+			for i in n3:
+				var a3 := TAU * float(i) / float(n3)
+				Ink.seg(ci, Mx.dir(a3 - half3) * r, Mx.dir(a3 + half3) * r, 3.2, col)
+		_:
+			var n4 := maxi(8, int(round(TAU * r / 24.0)))
+			for i in n4:
+				Ink.disc(ci, Mx.dir(TAU * float(i) / float(n4)) * r, 2.1 * grow, col)

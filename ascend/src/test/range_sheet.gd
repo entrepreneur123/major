@@ -7,7 +7,8 @@ extends Node
 ##   --tool=range_sheet --sheet=lanes  the three lanes the same way (RES=1440x900).
 ##   --tool=range_sheet --sheet=cost   the same 16 warnings + 4 more = 20 on one canvas, painted REPS
 ##                                      times a frame inside one _draw and timed: prints
-##                                      "RANGECOST warn20_us=<median microseconds for ONE pass of 20>".
+##                                      "RANGECOST warn20_us=<median microseconds for ONE pass of 20>
+##                                      ... reach_us=<the hero's reach mark, fully out, once>".
 ##                                      Needs --gfx (headless never runs _draw).
 ## The game underneath is frozen. It only uses what Telegraph, EnemyDB and Ink offer in v6/base, so
 ## the very same file measures the build before and after the restyle.
@@ -45,6 +46,7 @@ var _teles: Array[Telegraph] = []
 var _labels: Array[Dictionary] = []
 var _cells: Array[Dictionary] = []     # {"t": Telegraph, "at": canvas px, "z": zoom}
 var _us := PackedFloat32Array()
+var _rus := PackedFloat32Array()
 var _frames: int = 0
 var _done: bool = false
 
@@ -176,8 +178,10 @@ func _process(delta: float) -> void:
 		_done = true
 		var s := _us.duplicate()
 		s.sort()
-		print("RANGECOST warn20_us=%.1f p20=%.1f p80=%.1f mean=%.1f samples=%d reps=%d" % [
-			s[s.size() / 2], s[s.size() / 5], s[s.size() * 4 / 5], _mean(s), s.size(), REPS])
+		var rs := _rus.duplicate()
+		rs.sort()
+		print("RANGECOST warn20_us=%.1f p20=%.1f p80=%.1f mean=%.1f samples=%d reps=%d reach_us=%.1f" % [
+			s[s.size() / 2], s[s.size() / 5], s[s.size() * 4 / 5], _mean(s), s.size(), REPS, rs[rs.size() / 2]])
 
 
 func _mean(a: PackedFloat32Array) -> float:
@@ -194,8 +198,18 @@ func _paint_all(ci: CanvasItem) -> void:
 			for t in _teles:
 				t.paint(ci)
 		var us := float(Time.get_ticks_usec() - t0) / float(REPS)
+		# the hero's reach mark, fully out, the same way (a build without it prints 0)
+		var rus := 0.0
+		if G.player != null and G.player.has_method(&"reach_paint"):
+			ci.draw_set_transform(Vector2(360.0, 800.0), 0.0, Vector2.ONE)
+			var t1 := Time.get_ticks_usec()
+			for rep in REPS:
+				G.player.call(&"reach_paint", ci, 1.0)
+			rus = float(Time.get_ticks_usec() - t1) / float(REPS)
+			ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		if _frames >= FROM_FRAME and _us.size() < SAMPLES:
 			_us.append(us)
+			_rus.append(rus)
 		return
 	for cell in _cells:
 		var zz: float = cell.z
