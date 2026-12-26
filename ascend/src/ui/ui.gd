@@ -23,6 +23,7 @@ const AWAKEN := "res://src/ui/awaken_screen.gd"
 const TITLE := "res://src/ui/title_screen.gd"
 const PAUSE := "res://src/ui/pause_screen.gd"
 const RESULT := "res://src/ui/result_screen.gd"
+const CODEX := "res://src/ui/codex_screen.gd"
 
 const RESUME_RAMP := 0.45          # leaving the pause menu: the fight eases back in
 const PICK_RAMP := 0.0             # after an augment pick: straight back to the fight, at full speed
@@ -47,6 +48,7 @@ var _pending_at: float = -1.0
 var _last_rt: float = 0.0
 var _safe_seen := Rect2i()          # the display's safe area at the last measure() (mobile)
 var _safe_poll: float = 0.0
+var _run_best: int = -1             # Save.best_stage when this run started (the result page's 신기록)
 
 
 func _ready() -> void:
@@ -60,6 +62,7 @@ func _ready() -> void:
 			add_child(n)
 	measure()
 	get_viewport().size_changed.connect(measure)
+	CardArt.warm()
 
 
 ## Instantiate a UI script if it exists (parts of the UI can be absent in tests).
@@ -122,6 +125,14 @@ func measure() -> void:
 	if screen != null:
 		screen.layout()
 		screen.queue_redraw()
+		if screen.over != null:
+			screen.over.layout()
+			screen.over.queue_redraw()
+
+
+## The screen that touches, keys and back go to: the open one, or the sheet lying over it.
+func _top() -> UiScreen:
+	return screen.over if screen != null and screen.over != null else screen
 
 
 func playing() -> bool:
@@ -170,6 +181,7 @@ func open_title() -> void:
 	if s == null:
 		start_game()
 		return
+	G.world.paused = false               # the codex rests the world while it is up
 	# the title sits on the empty court with the bare figure idling: make sure the world is that
 	if G.dir != null and (G.dir.phase != Director.Phase.IDLE or G.player == null or G.player.job == null):
 		G.dir.to_title()
@@ -178,14 +190,48 @@ func open_title() -> void:
 	show_screen(s)
 
 
+## A NEW run, in the mode chosen on the home screen (a saved run is replaced).
 func start_game() -> void:
 	close_screen()
 	_show_play_ui(true)
+	if not G.args.has("mode"):
+		Mode.set_cur(Save.mode)
 	var main := get_parent()
 	if main != null and main.has_method("start_run"):
 		main.call("start_run")
 	else:
 		G.dir.start_run()
+
+
+## 이어하기: the saved run, where it was left. A run that cannot be rebuilt is never replaced by a new one
+## in silence: the home screen stays and says so.
+func resume_game() -> void:
+	close_screen()
+	_show_play_ui(true)
+	if G.dir.resume_run():
+		return
+	Save.clear_run()
+	G.dir.to_title()
+	open_title()
+	if screen != null:
+		screen.call("say", "저장된 진행을 불러오지 못했습니다")
+
+
+## 저장하고 나가기 (pause): keep the run, back to the home screen.
+func save_and_quit() -> void:
+	if G.dir != null:
+		G.dir.save_on_leave()
+	go_title()
+
+
+func open_codex(tab: int = 0) -> void:
+	var s := _open(CODEX)
+	if s == null:
+		return
+	# the codex covers the court whole: the figure idling under it rests (open_title wakes him)
+	G.world.paused = true
+	s.call("setup", tab)
+	show_screen(s)
 
 
 func go_title() -> void:
@@ -230,9 +276,17 @@ func open_result(res: Dictionary) -> void:
 	var s := _open(RESULT)
 	if s == null:
 		return
+	# The Director stores the record at every round's CLEAR, so its own "new_record" at the hero's
+	# death always finds the record already there. What the page wants to know is whether this run
+	# got further than the best one before it: compare with the record the run started from.
+	if _run_best >= 0 and int(res.get("stage", 1)) - 1 > _run_best:
+		res["new_record"] = true
 	s.call("setup", res)
-	if pad != null:
-		pad.visible = false
+	# the result is a page of its own: no HUD and no buttons over it. Its white sheet covers the field
+	# whole, so the fight under it rests: enemies nobody sees must not keep the phone working.
+	# (restart() and go_title() wake it.)
+	_show_play_ui(false)
+	G.world.paused = true
 	show_screen(s)
 
 
@@ -282,6 +336,7 @@ func toast(text: String) -> void:
 
 
 func on_run_start() -> void:
+	_run_best = Save.best_stage
 	close_screen()
 	_show_play_ui(true)
 	if hud != null:
@@ -295,10 +350,17 @@ func on_run_start() -> void:
 ## Android back / Esc: an open screen decides; in a fight it pauses (a run is never lost to it).
 func on_back() -> void:
 	if screen != null:
-		screen.back()
+		_top().back()
 		return
 	if playing():
 		open_pause()
+
+
+## Back from the background: the screen that was standing still is drawn again for a moment (its
+## surface may have been thrown away while the app was hidden).
+func on_focus_gained() -> void:
+	if screen != null:
+		screen.touch_anim(0.6)
 
 
 func on_focus_lost() -> void:
@@ -310,6 +372,10 @@ func on_focus_lost() -> void:
 
 
 # --- frame ------------------------------------------------------------------------------------------------------
+
+## False in test runs that must not be slowed (headless, --fast): see _process.
+var _lazy_ok: bool = DisplayServer.get_name() != "headless" and G.fast <= 1
+
 
 func _process(delta: float) -> void:
 	# The UI runs on the game's real clock (G.rt: unscaled, keeps running while the world is paused),
@@ -333,6 +399,12 @@ func _process(delta: float) -> void:
 		_safe_poll = 0.5
 		if OS.has_feature("mobile") and DisplayServer.get_display_safe_area() != _safe_seen:
 			measure()
+	# A screen that stands still is not drawn again: the engine skips the frames in which nothing
+	# changed, so a paused game left on the table stops working the phone. Never during the fight
+	# (every frame changes there, and the mode's sleep between frames would only cost).
+	var still := screen != null and _lazy_ok
+	if OS.low_processor_usage_mode != still:
+		OS.low_processor_usage_mode = still
 	if Pad.take(&"pause", 0.3):
 		on_back()
 	var play_ui := hud != null and hud.visible
@@ -344,13 +416,15 @@ func _process(delta: float) -> void:
 		hud.call("tick", dt)
 	if screen != null:
 		screen.tick(dt)
+		if screen != null and screen.over != null:
+			screen.over.tick(dt)
 
 
 func _input(ev: InputEvent) -> void:
 	if ev is InputEventScreenTouch:
 		var e := ev as InputEventScreenTouch
 		if screen != null:
-			screen.touch(e.index, e.position, e.pressed)
+			_top().touch(e.index, e.position, e.pressed)
 		elif e.pressed and hud != null and hud.visible and playing() and bool(hud.call("pause_hit", e.position)):
 			Sfx.play(&"ui_tap", 0.6)
 			open_pause()
@@ -360,11 +434,11 @@ func _input(ev: InputEvent) -> void:
 	elif ev is InputEventScreenDrag:
 		var d := ev as InputEventScreenDrag
 		if screen != null:
-			screen.drag(d.index, d.position)
+			_top().drag(d.index, d.position)
 		elif pad != null and pad.visible:
 			pad.call("drag", d.index, d.position)
 		get_viewport().set_input_as_handled()
 	elif ev is InputEventKey:
 		var k := ev as InputEventKey
 		if k.pressed and not k.echo and screen != null:
-			screen.key(k.physical_keycode)
+			_top().key(k.physical_keycode)

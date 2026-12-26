@@ -186,38 +186,45 @@ const BASIC_MOVE_MIN := 0.75     # an auto-attack never slows the hero below thi
 const STRIKE_GRACE := 0.05       # a skill tapped this close before an auto-attack lands lets the hit land first
 const TARGET_STICKY := 24.0      # px another enemy must be closer by before the auto-attack switches to it
 
-enum Round { NONE, JOB, SUBJOB, STAT, PRISM, AWAKEN }
+enum Round { NONE, JOB, SUBJOB, STAT, PRISM, AWAKEN, TRAIT }
 
 const ROUND_LABEL := {
 	Round.JOB: "직업 선택",
 	Round.SUBJOB: "부 직업",
-	Round.STAT: "능력치 강화",
+	Round.STAT: "증강",
 	Round.PRISM: "프리즘",
 	Round.AWAKEN: "최종 각성",
+	Round.TRAIT: "전용 증강",
 }
 const ROUND_SUB := {
 	Round.JOB: "맨몸은 여기까지. 무엇이 될지 골라라.",
 	Round.SUBJOB: "본업은 그대로. 다른 직업의 유산 하나를 잇는다.",
-	Round.STAT: "하나만 올린다.",
+	Round.STAT: "하나만 고른다.",
 	Round.PRISM: "규칙을 바꾸는 한 장.",
 	Round.AWAKEN: "한계를 넘는다.",
+	Round.TRAIT: "지금 직업만 쓸 수 있는 증강.",
 }
 const ROUND_GLYPH := {
-	Round.JOB: "직", Round.SUBJOB: "부", Round.STAT: "능", Round.PRISM: "프", Round.AWAKEN: "각",
+	Round.JOB: "직", Round.SUBJOB: "부", Round.STAT: "능", Round.PRISM: "프", Round.AWAKEN: "각", Round.TRAIT: "전",
 }
 
 
-## Augment rounds happen at the START of stages 1, 4, 7, 10, 13, 16, ...
-## 1 = main job, 4 = sub job, 7 = stat, 10 = prism, 13 = awakening, 16+ = stat forever.
+const TRAIT_FIRST := 7              # the first round of job-only augments ...
+const TRAIT_EVERY := 8              # ... and the gap to the next one (7, 15, 23, 31, ...)
+
+## Augment rounds happen at the START of every second stage: 1, 3, 5, 7, ...
+##   1 main job | 3 sub job | 13 awakening | 7, 15, 23, ... job-only augments (TRAIT) | the rest STAT.
+## A STAT round may turn out to be a PRISM round: that is rolled per run, not fixed to a stage. This
+## table only knows the fixed part; ask Deck.round_kind(stage) for what a run really deals.
 static func round_for(stage: int) -> int:
-	if stage < 1 or (stage - 1) % 3 != 0:
+	if stage < 1 or stage % 2 == 0:
 		return Round.NONE
 	match stage:
 		1: return Round.JOB
-		4: return Round.SUBJOB
-		7: return Round.STAT
-		10: return Round.PRISM
+		3: return Round.SUBJOB
 		13: return Round.AWAKEN
+	if stage >= TRAIT_FIRST and (stage - TRAIT_FIRST) % TRAIT_EVERY == 0:
+		return Round.TRAIT
 	return Round.STAT
 
 
@@ -232,8 +239,10 @@ static func is_boss_stage(stage: int) -> bool:
 	return stage % 3 == 0
 
 
-## Index of a stat round (stage 7 = 0, 16 = 1, 19 = 2, ...), used for rarity odds.
+## Index of an ordinary round (stage 5 = 0, 9 = 1, 11 = 2, 17 = 3, ...), used for tier odds.
 static func stat_round_index(stage: int) -> int:
-	if stage <= 7:
-		return 0
-	return 1 + maxi(0, (stage - 16) / 3)
+	var n := -1
+	for s in range(5, stage + 1):
+		if round_for(s) == Round.STAT:
+			n += 1
+	return maxi(0, n)

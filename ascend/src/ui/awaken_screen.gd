@@ -1,14 +1,24 @@
 extends UiScreen
-## Awakening title card (stage 13). The cinematic itself happens in the world
-## (job.awaken_cinematic); this is its title: one line across the screen — the court's midline —
-## the job's "… 각성" above it, the awakened name in the biggest type of the game below it, one
-## sentence. Tap anywhere: the card splits along the line like a pair of doors and the cinematic
-## plays behind it. No hold, no meter.
+## Awakening (round 13). The cinematic itself happens in the world (job.awaken_cinematic); this is
+## the quiet page before it — ink, white, grey and the job's ONE accent:
+##
+##            사슬꾼 각성               small, grey
+##             [ figure ]              the awakened hero, standing (the game's own figure)
+##              유성추                  the awakened name, large
+##               ───                   one short stroke in the job's accent
+##     반대쪽 끝에도 추가 달린다 …        one sentence
+##
+##            터치해서 각성             where the thumb is
+##
+## Tap anywhere: the page clears in a moment and the cinematic plays. No hold, no meter.
 
-const NAME_MAX := 240              # the awakened name is as big as the column allows, up to this
-const OPEN_TIME := 0.18            # the doors
+const NAME_MAX := 88               # the awakened name
+const OPEN_TIME := 0.16            # the page clears
+const HINT := "터치해서 각성"
 
 var _job: Job = null
+var _job_id: StringName = &""
+var _accent: Color = UiKit.INK
 var _on_done: Callable = Callable()
 var _label: String = "각성"
 var _label_w: float = 0.0
@@ -18,8 +28,9 @@ var _name_w: float = 0.0
 var _line := PackedStringArray()
 var _line_w := PackedFloat32Array()
 var _hint_w: float = 0.0
-var _mid_y: float = 560.0
 var _cx: float = 360.0
+var _fig_y: float = 600.0          # the figure's feet
+var _fig_s: float = 2.4
 var _leaving: bool = false
 var _leave_t: float = 0.0
 
@@ -27,7 +38,10 @@ var _leave_t: float = 0.0
 func setup(job: Job, on_done: Callable) -> void:
 	_job = job
 	_on_done = on_done
+	live = true                    # the figure breathes
 	if job != null:
+		_job_id = job.id
+		_accent = CardArt.accent_of(job.id)
 		_name = job.awaken_name if job.awaken_name != "" else job.name
 		if job.awaken_title != "":
 			_label = job.awaken_title
@@ -39,15 +53,17 @@ func layout() -> void:
 	var cv := canvas()
 	var col := UiKit.column(cv.x, maxf(UiKit.MARGIN, ui.inset_side + 12.0))
 	_cx = cv.x * 0.5
-	_mid_y = roundf(cv.y * 0.42)
-	_name_fs = UiKit.fit(_name, NAME_MAX, col.y, true, UiKit.T_HEAD)
-	_name_w = UiKit.tw(_name, _name_fs, true)
-	_label_w = UiKit.tw(_label, UiKit.T_NAME, true)
-	_line = UiKit.lines_of(_job.awaken_tagline if _job != null else "", UiKit.T_BODY, col.y, false, 2)
+	_name_fs = UiKit.fit(_name, NAME_MAX, col.y - 48.0, false, UiKit.T_HEAD)
+	_name_w = UiKit.tw(_name, _name_fs, false)
+	_label_w = UiKit.tw(_label, UiKit.T_BODY, false)
+	_line = UiKit.lines_of(_job.awaken_tagline if _job != null else "", UiKit.T_BODY, col.y - 48.0, false, 2)
 	_line_w.resize(_line.size())
 	for i in _line.size():
 		_line_w[i] = UiKit.tw(_line[i], UiKit.T_BODY, false)
-	_hint_w = UiKit.tw("화면을 눌러 계속", UiKit.T_CAP, false)
+	_hint_w = UiKit.tw(HINT, UiKit.T_BODY, false)
+	# the block (label, figure, name, stroke, sentence) sits a little above the middle
+	_fig_s = clampf(cv.y / 580.0, 2.0, 2.7)
+	_fig_y = roundf(cv.y * 0.44)
 
 
 func opened() -> void:
@@ -81,7 +97,7 @@ func _go() -> void:
 	G.haptic(3)
 	touch_anim(OPEN_TIME + 0.1)
 	if _on_done.is_valid():
-		_on_done.call()               # the world starts its cinematic behind the opening doors
+		_on_done.call()               # the world starts its cinematic behind the clearing page
 
 
 func tick(dt: float) -> void:
@@ -94,37 +110,34 @@ func tick(dt: float) -> void:
 
 func _draw() -> void:
 	var cv := canvas()
-	var sheet := UiKit.a(UiKit.PAPER, UiKit.prog(t, 0.0, 0.1))
-	var gap := UiKit.leave(UiKit.prog(_leave_t, 0.0, OPEN_TIME)) * (cv.y * 0.6) if _leaving else 0.0
-	# the name lands hard: everything jolts for a few frames
-	var jolt := 0.0
-	var since := t - 0.2
-	if since > 0.0 and since < 0.14:
-		jolt = sin(since * 95.0) * 7.0 * (1.0 - since / 0.14)
-	var up := _mid_y - gap + jolt
-	var dn := _mid_y + gap + jolt
-	UiKit.fill(self, Rect2(0.0, -40.0, cv.x, up + 40.0), sheet)
-	UiKit.fill(self, Rect2(0.0, dn, cv.x, cv.y - dn + 40.0), sheet)
-	# the line: drawn from the centre outwards, one stroke on each door
-	var reach := cv.x * 0.5 * UiKit.out(UiKit.prog(t, 0.04, 0.14))
-	UiKit.fill(self, Rect2(_cx - reach, up - UiKit.LINE, reach * 2.0, UiKit.LINE), UiKit.INK)
-	UiKit.fill(self, Rect2(_cx - reach, dn, reach * 2.0, UiKit.LINE), UiKit.INK)
-	# upper door: whose awakening
-	if t >= 0.1:
-		var le := UiKit.out(UiKit.prog(t, 0.1, 0.1))
-		UiKit.text(self, _cx, up - UiKit.LINE - 28.0 - UiKit.T_NAME + 10.0 * (1.0 - le), _label, UiKit.T_NAME, UiKit.INK, true, UiKit.C, _label_w)
-	# lower door: the name, stamped
-	if t >= 0.12:
-		var u := UiKit.prog(t, 0.12, 0.1)
-		var s := lerpf(1.7, 1.0, UiKit.leave(u))
-		var top := dn + UiKit.LINE + 36.0
-		draw_set_transform(Vector2(_cx, top + _name_fs * 0.5), 0.0, Vector2(s, s))
-		UiKit.text(self, 0.0, -_name_fs * 0.5, _name, _name_fs, UiKit.INK, true, UiKit.C, _name_w)
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-		if t >= 0.26:
-			var y := top + _name_fs + 28.0
-			for i in _line.size():
-				UiKit.text(self, _cx, y, _line[i], UiKit.T_BODY, UiKit.INK, false, UiKit.C, _line_w[i])
-				y += UiKit.T_BODY * 1.35
-	if t >= 0.6 and not _leaving:
-		UiKit.text(self, _cx, cv.y - ui.inset_bottom - UiKit.MARGIN - UiKit.T_CAP + gap, "화면을 눌러 계속", UiKit.T_CAP, UiKit.GREY, false, UiKit.C, _hint_w)
+	var gone := UiKit.leave(UiKit.prog(_leave_t, 0.0, OPEN_TIME)) if _leaving else 0.0
+	var alpha := 1.0 - gone
+	UiKit.fill(self, Rect2(Vector2.ZERO, cv), UiKit.a(UiKit.PAPER, UiKit.prog(t, 0.0, 0.1) * alpha))
+	if _leaving:
+		return                        # the words and the figure are gone at once; only the sheet clears
+	# whose awakening
+	var le := UiKit.out(UiKit.prog(t, 0.06, 0.14))
+	var fig_h := 120.0 * _fig_s
+	UiKit.text(self, _cx, _fig_y - fig_h - 40.0 - UiKit.T_BODY + 8.0 * (1.0 - le), _label, UiKit.T_BODY, UiKit.a(UiKit.GREY, le), false, UiKit.C, _label_w)
+	# the awakened hero
+	if t >= 0.08 and _job_id != &"":
+		var fe := UiKit.pop(UiKit.prog(t, 0.08, 0.16))
+		CardArt.figure(self, _job_id, Vector2(_cx - 6.0 * _fig_s, _fig_y), _fig_s * (0.9 + 0.1 * fe), t, true)
+	# the name, large; one short stroke of the job's colour; the sentence
+	var y := _fig_y + 30.0 * _fig_s
+	if t >= 0.16:
+		var ne := UiKit.out(UiKit.prog(t, 0.16, 0.14))
+		UiKit.text(self, _cx, y + 10.0 * (1.0 - ne), _name, _name_fs, UiKit.a(UiKit.INK, ne), false, UiKit.C, _name_w)
+	y += _name_fs + 22.0
+	if t >= 0.24:
+		var reach := 36.0 * UiKit.out(UiKit.prog(t, 0.24, 0.16))
+		Ink.rrect(self, Rect2(_cx - reach, y, reach * 2.0, 8.0), 4.0, _accent)
+	y += 8.0 + 26.0
+	if t >= 0.3:
+		for i in _line.size():
+			UiKit.text(self, _cx, y, _line[i], UiKit.T_BODY, UiKit.TEXT2, false, UiKit.C, _line_w[i])
+			y += UiKit.T_BODY * 1.4
+	if t >= 0.6:
+		var breath := 0.5 + 0.5 * sin((t - 0.6) * 2.6 - PI * 0.5)
+		UiKit.text(self, _cx, cv.y - ui.inset_bottom - Cfg.ctrl_zone(ui.ctrl_scale) * 0.5 - UiKit.T_BODY * 0.5, HINT, UiKit.T_BODY,
+			UiKit.a(UiKit.GREY, lerpf(1.0, 0.5, breath)), false, UiKit.C, _hint_w)

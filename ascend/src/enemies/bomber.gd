@@ -8,6 +8,9 @@ extends Enemy
 ## Counter-play: killed during the fuse = dud (no blast at all). A lit fuse cannot be flinched or
 ## stunned away (`poise`), but hits still SHOVE the bomb — fuse burning, circle and all — so it can
 ## be knocked out of reach or into a pack. Before it lights it is fragile and flinches like fodder.
+## It comes from the side the hero is NOT looking at: it runs a bow round to his back (FLANK px wide,
+## x Enemy.smart()) and goes straight in from there; close and not its turn, it keeps to his back
+## (Enemy.surround) instead of orbiting.
 
 const LIGHT_RANGE := 70.0
 const FUSE_TIME := 0.9
@@ -15,7 +18,9 @@ const BLAST_R := 85.0
 const ENEMY_DMG := 45.0        # stage-1 damage to other enemies (× h_scale)
 const PLAYER_KNOCK := 140.0
 const ENEMY_KNOCK := 120.0
-const ORBIT := 58.0            # ring it keeps while it waits for an attack token
+const ORBIT := 58.0            # how close it keeps (at his back) while it waits its turn
+const FLANK := 120.0           # the bow it runs round to his back is this wide (x smart())
+const FLANK_FROM := 130.0      # nearer than this it goes straight in
 
 var _tele: Telegraph = null
 var _beep_t: float = 0.0
@@ -55,11 +60,23 @@ func _think_idle(dt: float) -> void:
 		_light()
 		return
 	_moving = true
+	var k := smart()
 	if d > LIGHT_RANGE + 20.0:
-		walk_to(pl.position, dt)
+		var goal := pl.position
+		intent = &"close"
+		if k > 0.0 and d > FLANK_FROM and not behind_hero():
+			# in his sight: run the bow round to his back
+			var up := signf(position.y - pl.position.y)
+			if up == 0.0:
+				up = 1.0 if seed_id % 2 == 0 else -1.0
+			goal = Mx.clamp_to_rect(pl.position + Vector2(-float(pl.facing) * 70.0, up * FLANK) * k, Cfg.ARENA, Cfg.ARENA_PAD)
+			intent = &"flank"
+		walk_to(goal, dt)
 	else:
-		# close enough but not its turn: orbit just inside lighting range
-		circle_player(ORBIT, dt, 0.8)
+		# close enough but not its turn: stay at his back, a step inside lighting range
+		_moving = surround(dt, ORBIT, 0.8, 1.0 if k > 0.0 else 0.0) > 0.0
+		if _moving:
+			intent = &"flank"
 
 
 func _light() -> void:
@@ -72,6 +89,14 @@ func _light() -> void:
 	set_state(&"fuse")
 	Sfx.play(&"fuse", 0.8)
 	_fx_light()
+
+
+func plan(c: Telegraph) -> bool:
+	c.pos = position
+	c.r = BLAST_R
+	c.dur = FUSE_TIME * windup_mul()
+	c.follow = self
+	return true
 
 
 ## The fuse ran out (the warning circle already dealt with the hero): everything else inside
@@ -136,8 +161,16 @@ func on_death(_h: Hit) -> void:
 
 
 # ======== LOOK ========
-# Line art from the Kit: a round outlined shell on two stub legs with a fuse on top. Small, fast,
-# bouncy. While the fuse burns it swells and blinks solid red, faster and faster.
+# Line art from the Kit: a heavy round shell on two quick little legs with a fuse on top. Small,
+# fast, bouncy. While the fuse burns it swells and blinks solid red, faster and faster.
+
+## The outline: a cast shell — not a compass circle: it sits a little flat and carries its weight low
+## at the front.
+static var SHELL: PackedVector2Array = Kit.drawn(PackedVector2Array([
+	Vector2(1.0, -0.46), Vector2(0.9, -0.18), Vector2(0.5, -0.02), Vector2(-0.4, 0.0), Vector2(-0.86, -0.14),
+	Vector2(-1.0, -0.48), Vector2(-0.84, -0.8), Vector2(-0.42, -0.98), Vector2(0.1, -1.0), Vector2(0.6, -0.9),
+	Vector2(0.9, -0.72),
+]))
 
 
 func _look_init() -> void:
@@ -166,20 +199,22 @@ func draw_body() -> void:
 	var shake := sin(G.t * 70.0) * 1.5 * f
 	var under := 7.0 + hop
 	# stub legs
-	Kit.stroke(self, Vector2(-8.0 + shake, -under - 5.0), Vector2(-9.0 + swing * 6.0, 0.0))
-	Kit.stroke(self, Vector2(8.0 + shake, -under - 5.0), Vector2(9.0 - swing * 6.0, 0.0))
+	Kit.leg(self, Vector2(-8.0 + shake, -under - 5.0), Vector2(-9.0 + swing * 6.0, 0.0), 4.0, 1.0)
+	Kit.leg(self, Vector2(8.0 + shake, -under - 5.0), Vector2(9.0 - swing * 6.0, 0.0), 4.0, 1.0)
 	# the shell: a round outline that swells and blinks solid red, faster and faster, while the fuse burns
 	if lit and _blink() > 0.5:
 		Kit.paint(Pal.DANGER, Pal.LIGHT)
 	var act := Kit.breathe(0.03, 4.0)
 	if _moving and live:
 		act *= Kit.stretch(0.08 * absf(swing) - 0.04)
-	Kit.blob(self, Kit.OVAL, Vector2(shake, -under), r, r * 2.0, act, Kit.recoil(self, 0.25) + (0.08 if _moving and live else 0.0))
+	Kit.blob(self, SHELL, Vector2(shake, -under), r, r * 2.0, act, Kit.recoil(self, 0.25) + (0.08 if _moving and live else 0.0))
+	# the shine of cast iron on its back
+	Kit.tick(self, Kit.at(-0.36, -0.84), Kit.at(-0.66, -0.72), Kit.at(-0.72, -0.5))
 	Kit.eyes(self, 0.36, -0.54, 0.42, 2.8)
 	Kit.paint()
 	# cap + fuse (it burns down); the spark is the only other red on it
 	var cap := Kit.at(-0.12, -1.0) + Vector2(0.0, 1.0)
-	Kit.stroke(self, cap + Vector2(-5.0, 0.0), cap + Vector2(5.0, 0.0), 6.0)
+	Kit.stroke(self, cap + Vector2(-4.5, 0.4), cap + Vector2(4.5, -0.4), 6.4)
 	var tip := cap + Vector2(-5.0, -15.0 * (1.0 - 0.7 * f))
 	Kit.curve(self, cap, cap + Vector2(3.0, -9.0 * (1.0 - 0.7 * f)), tip, 3.0)
 	if lit:

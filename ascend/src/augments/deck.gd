@@ -3,16 +3,20 @@ extends RefCounted
 ## Builds the hands of augment cards for every round and applies the chosen card.
 ##
 ## CARD (Dictionary) — what the UI receives:
-##   "id": String           unique in a hand ("job:ninja", "job:wild:atk", "legacy:pirate:keg", "stat:atk:1", "prism:twin")
-##   "kind": String         "job" | "legacy" | "stat" | "prism"
+##   "id": String           unique in a hand ("job:ninja", "job:wild:atk", "legacy:pirate:keg", "stat:atk:1", "prism:twin",
+##                          "trait:chain:brace")
+##   "kind": String         "job" | "legacy" | "stat" | "prism" | "trait"
 ##   "name": String         card title
 ##   "glyph": String        one heavy Hangul syllable (the icon)
 ##   "head": String         small heading chip ("닌자", "해적 유산 · 특성", "희귀", "프리즘")
 ##   "tier": int            0 일반 | 1 희귀 | 2 영웅 (stat cards; 0 otherwise)
+##   "rarity": int          the card's grade (Rarity.COMMON .. PRISM): a stat card's tier, 프리즘 for a prism,
+##                          the job's own grade for a job card, 희귀 / 영웅 for an inherited trait / skill
 ##   "value": String        big value text ("+22%"), "" when the card has none
 ##   "lines": Array[String] body copy, ≤ 2 short lines. lines[0] is the card's SINGLE BEST LINE: a
 ##                          complete phrase that stands alone ("공격력 +22%"). A UI that shows one line shows this.
 ##   "delta": String        "공격력 8.5 → 10.4" (stat cards), "" otherwise
+##   "mods": Array          stat cards: [[stat, value], ...] this card adds (StatSheet previews them)
 ##   "detail": String       longer text for the detail strip
 ##   "group": String        "공" | "방" | "유" | ""
 ##   "count": int           how many times this stat card is already owned
@@ -23,17 +27,23 @@ extends RefCounted
 ##   "float": String        text floated above the player after the pick
 ##   "apply": Callable      func(p: Player) -> void
 ##
+## A job-only card ("kind": "trait", id "trait:<job>:<id>") carries "trait_id" and "job_id".
+##
+## WHICH ROUND DEALS WHAT: Cfg.round_for() is the fixed part (job 1, sub job 3, job-only 7 / 15 / 23,
+## awakening 13). The ordinary rounds between them turn into a PRISM round at random: see prism_at().
+##
 ## HAND RULES — five cards per round, one reroll per run (the Director owns the counter):
-##   job round (1)      every playable job once, then 방랑 cards up to five: a random job plus a 희귀
-##                      stat card. No filler that cannot be picked. No reroll: every job is on the table.
-##   sub-job round (4)  the legacies of every other playable job (with more than five, at least two per
-##                      job), then 희귀 stat cards up to five. A reroll re-deals what can change.
-##   stat rounds        five different stats, at least one 공 and one 방, from the second stat round on
+##   job round          up to five different jobs; with more jobs than slots a rarer job is dealt less often.
+##   sub-job round      inherited traits / basics / skills of five other jobs (never two of one job while
+##                      there are five others), then 희귀 ordinary cards up to five.
+##   ordinary round     five different ordinary cards (cards(): the plain stats of STAT_CARDS and the rule
+##                      cards of Perks.CARDS), at least one 공 and one 방, from the second ordinary round on
 ##                      one that is already owned. The tiers of a round are FIXED by TIER_MIX (later
 ##                      rounds deal higher tiers) and are handed to cards that can use them: a stat near
 ##                      its cap never takes a high tier, a stat that would waste half a card is not dealt.
 ##                      Cards that feed what the run is already doing (Growth.fit) are a little more likely.
-##   prism round (10)   five prisms, one or two of them defensive, leaning toward the build the same way.
+##   prism round        five prisms, one or two of them defensive, leaning toward the build the same way.
+##   job-only round     five of the main job's own augments (Job.traits), then 희귀 ordinary cards.
 
 const TIER_NAME: Array[String] = ["일반", "희귀", "영웅"]
 const ROMAN: Array[String] = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"]
@@ -41,35 +51,42 @@ const ROMAN: Array[String] = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VII
 ## One card = one direction. mods: [stat, 일반, 희귀, 영웅]; lines: {0} / {1} are the numbers of mods 0 / 1,
 ## and the first line is the card's single best line.
 const STAT_CARDS: Array[Dictionary] = [
-	{"id": &"atk", "name": "강격", "group": "공", "build": "", "weight": 10.0, "glyph": "강",
-		"mods": [[&"atk", 0.15, 0.22, 0.32]], "lines": ["공격력 +{0}%"]},
-	{"id": &"aspd", "name": "신속", "group": "공", "build": "평타", "weight": 10.0, "glyph": "신",
-		"mods": [[&"aspd", 0.20, 0.30, 0.42]], "lines": ["공격 속도 +{0}%"]},
-	{"id": &"crit", "name": "예리", "group": "공", "build": "치명", "weight": 10.0, "glyph": "예",
-		"mods": [[&"crit", 0.15, 0.22, 0.32], [&"crit_dmg", 0.25, 0.35, 0.50]], "lines": ["치명타 확률 +{0}%", "치명타 피해 +{1}%"]},
-	{"id": &"skill", "name": "비전", "group": "공", "build": "스킬", "weight": 10.0, "glyph": "비",
-		"mods": [[&"skill_dmg", 0.40, 0.58, 0.85]], "lines": ["스킬 피해 +{0}%"]},
-	{"id": &"proc", "name": "여파", "group": "공", "build": "특성", "weight": 10.0, "glyph": "여",
-		"mods": [[&"proc_dmg", 0.40, 0.58, 0.85]], "lines": ["특성·프리즘 피해 +{0}%"]},
-	{"id": &"hunt", "name": "사냥", "group": "공", "build": "강적", "weight": 8.0, "glyph": "사",
-		"mods": [[&"big_dmg", 0.40, 0.58, 0.85]], "lines": ["정예·보스에게 피해 +{0}%"]},
-	{"id": &"wave", "name": "파동", "group": "공", "build": "특성", "weight": 8.0, "glyph": "파",
-		"mods": [[&"area", 0.18, 0.26, 0.38]], "lines": ["공격 범위 +{0}%"]},
-	{"id": &"hp", "name": "강골", "group": "방", "build": "생존", "weight": 10.0, "glyph": "골",
-		"mods": [[&"max_hp", 0.22, 0.32, 0.46]], "lines": ["최대 체력 +{0}%", "늘어난 만큼 바로 회복"]},
-	{"id": &"def", "name": "철갑", "group": "방", "build": "생존", "weight": 10.0, "glyph": "철",
-		"mods": [[&"def", 0.15, 0.22, 0.32]], "lines": ["받는 피해 -{0}%"]},
-	{"id": &"ls", "name": "흡혈", "group": "방", "build": "생존", "weight": 10.0, "glyph": "흡",
-		"mods": [[&"kill_heal", 0.010, 0.015, 0.022]], "lines": ["처치할 때마다 체력 {0}% 회복"]},
-	{"id": &"move", "name": "질풍", "group": "유", "build": "기동", "weight": 7.0, "glyph": "풍",
-		"mods": [[&"move", 0.12, 0.17, 0.24], [&"dash_cdr", 0.12, 0.17, 0.24]], "lines": ["이동 속도 +{0}%", "대시 쿨타임 -{1}%"]},
-	{"id": &"chain", "name": "순환", "group": "유", "build": "스킬", "weight": 8.0, "glyph": "순",
-		"mods": [[&"kill_cdr", 0.6, 0.9, 1.3]], "lines": ["처치할 때마다 스킬 쿨타임 -{0}초"]},
+	{"id": &"atk", "name": "공격력 강화", "group": "공", "build": "", "weight": 10.0, "glyph": "강",
+		"mods": [[&"atk", 0.06, 0.09, 0.13]], "lines": ["공격력 +{0}%"]},
+	{"id": &"aspd", "name": "공격 속도 강화", "group": "공", "build": "평타", "weight": 10.0, "glyph": "신",
+		"mods": [[&"aspd", 0.07, 0.10, 0.15]], "lines": ["공격 속도 +{0}%"]},
+	{"id": &"crit", "name": "치명타 강화", "group": "공", "build": "치명", "weight": 10.0, "glyph": "예",
+		"mods": [[&"crit", 0.05, 0.08, 0.12], [&"crit_dmg", 0.10, 0.15, 0.22]], "lines": ["치명타 확률 +{0}%", "치명타 피해 +{1}%"]},
+	{"id": &"skill", "name": "스킬 강화", "group": "공", "build": "스킬", "weight": 10.0, "glyph": "비",
+		"mods": [[&"skill_dmg", 0.14, 0.20, 0.30]], "lines": ["스킬 피해 +{0}%"]},
+	{"id": &"proc", "name": "특성 강화", "group": "공", "build": "특성", "weight": 10.0, "glyph": "여",
+		"mods": [[&"proc_dmg", 0.14, 0.20, 0.30]], "lines": ["특성·프리즘 피해 +{0}%"]},
+	{"id": &"hunt", "name": "보스 사냥", "group": "공", "build": "강적", "weight": 8.0, "glyph": "사",
+		"mods": [[&"big_dmg", 0.14, 0.20, 0.30]], "lines": ["정예·보스에게 피해 +{0}%"]},
+	{"id": &"wave", "name": "범위 확대", "group": "공", "build": "특성", "weight": 8.0, "glyph": "파",
+		"mods": [[&"area", 0.06, 0.09, 0.13]], "lines": ["공격 범위 +{0}%"]},
+	{"id": &"hp", "name": "체력 강화", "group": "방", "build": "생존", "weight": 10.0, "glyph": "골",
+		"mods": [[&"max_hp", 0.08, 0.12, 0.18]], "lines": ["최대 체력 +{0}%", "늘어난 만큼 바로 회복"]},
+	{"id": &"def", "name": "방어 강화", "group": "방", "build": "생존", "weight": 10.0, "glyph": "철",
+		"mods": [[&"def", 0.05, 0.08, 0.11]], "lines": ["받는 피해 -{0}%"]},
+	{"id": &"ls", "name": "처치 회복", "group": "방", "build": "생존", "weight": 10.0, "glyph": "흡",
+		"mods": [[&"kill_heal", 0.0006, 0.0009, 0.0013]], "lines": ["처치할 때마다 체력 {0}% 회복"]},
+	{"id": &"move", "name": "이동 속도 강화", "group": "유", "build": "기동", "weight": 7.0, "glyph": "풍",
+		"mods": [[&"move", 0.05, 0.07, 0.10]], "lines": ["이동 속도 +{0}%"]},
+	{"id": &"chain", "name": "처치 충전", "group": "유", "build": "스킬", "weight": 8.0, "glyph": "순",
+		"mods": [[&"kill_cdr", 0.3, 0.4, 0.6]], "lines": ["처치할 때마다 스킬 쿨타임 -{0}초"]},
 ]
 
-## Tiers dealt in a stat round, by stat round index (stage 7, 16, 19, 22, 25+): how many [일반, 희귀, 영웅].
-const TIER_MIX: Array = [[2, 2, 1], [1, 3, 1], [0, 3, 2], [0, 3, 2], [0, 2, 3]]
+## Tiers dealt in an ordinary round, by Cfg.stat_round_index (stage 5, 9, 11, 17, 19+): how many
+## [일반, 희귀, 영웅].
+const TIER_MIX: Array = [[3, 2, 0], [2, 2, 1], [1, 3, 1], [1, 2, 2], [0, 3, 2], [0, 2, 3]]
+## PRISM ROUNDS come up at random among the ordinary rounds. A round is one with this chance ...
+const PRISM_CHANCE := 0.30
+const PRISM_BY := 11                # ... the first one comes no later than this round,
+const PRISM_DRY := 3                # ... never more than this many ordinary rounds go by without one,
+                                    # ... and never two in a row.
 const FILL_TIER := 1                # stat cards that fill a short sub-job hand
+const WILD_FILL := false            # 방랑 cards pad the job round up to five (off: real jobs only)
 const WILD_TIER := 1                # the stat card a 방랑 card carries
 const WILD_BOONS: Array[StringName] = [&"atk", &"hp", &"aspd"]
 const FIT_WEIGHT := 0.8             # a card that fully fits the build is this much more likely
@@ -77,6 +94,7 @@ const OWNED_WEIGHT := 1.25          # so is a stat that is already owned
 const HALF := 0.5                   # a card must keep at least this much of its value under the cap
 
 var rng := RandomNumberGenerator.new()
+var traits_owned: Array[StringName] = []
 var stat_counts: Dictionary = {}          # card id -> times picked
 var prisms_owned: Array[StringName] = []
 
@@ -87,11 +105,47 @@ func _init() -> void:
 
 # --- public --------------------------------------------------------------------------------------------
 
+## What `stage` of THIS run deals (Cfg.Round): the fixed schedule, with the prism rounds rolled in.
+## It depends on the run's seed and the stage only, so a resumed run sees the same rounds.
+func round_kind(stage: int) -> int:
+	var r := Cfg.round_for(stage)
+	return Cfg.Round.PRISM if r == Cfg.Round.STAT and prism_at(G.seed_base, stage) else r
+
+
+static func prism_at(run_seed: int, stage: int) -> bool:
+	var roll := RandomNumberGenerator.new()
+	var hit := false
+	var ever := false
+	var dry := 0
+	for s in range(5, stage + 1):
+		if Cfg.round_for(s) != Cfg.Round.STAT:
+			continue
+		roll.seed = hash("prism:%d:%d" % [run_seed, s])
+		var due := (not ever and s >= PRISM_BY) or dry >= PRISM_DRY
+		hit = not hit and (due or roll.randf() < PRISM_CHANCE)
+		ever = ever or hit
+		dry = 0 if hit else dry + 1
+	return hit
+
+
+static var _cards: Array[Dictionary] = []
+
+
+## Every ordinary card: the plain stats and the rule cards. Same shape for both.
+static func cards() -> Array[Dictionary]:
+	if _cards.is_empty():
+		_cards.append_array(STAT_CARDS)
+		_cards.append_array(Perks.CARDS)
+	return _cards
+
+
 func hand(round_kind: int, stage: int, p: Player) -> Array:
 	Growth.attach(p)
 	match round_kind:
 		Cfg.Round.JOB:
-			return _job_hand()
+			return _job_hand([])
+		Cfg.Round.TRAIT:
+			return _trait_hand(stage, p, [])
 		Cfg.Round.SUBJOB:
 			return _legacy_hand(stage, p, [])
 		Cfg.Round.PRISM:
@@ -108,7 +162,16 @@ func can_reroll(round_kind: int, _stage: int, p: Player, shown: Array) -> bool:
 		return false
 	match round_kind:
 		Cfg.Round.JOB:
-			return false
+			return JobDB.playable().size() - shown.size() >= 2
+		Cfg.Round.TRAIT:
+			var left := 0
+			for t: Dictionary in _trait_cards(p):
+				if not _has_id(shown, String(t.id)):
+					left += 1
+			for t2: Dictionary in shown:
+				if t2.get("kind", "") == "stat":
+					left += 1
+			return left >= 2
 		Cfg.Round.SUBJOB:
 			var fresh := 0
 			for c: Dictionary in _legacy_cards(p):
@@ -130,6 +193,10 @@ func reroll(round_kind: int, stage: int, p: Player, shown: Array) -> Array:
 		return []
 	Growth.attach(p)
 	match round_kind:
+		Cfg.Round.JOB:
+			return _job_hand(shown)
+		Cfg.Round.TRAIT:
+			return _trait_hand(stage, p, shown)
 		Cfg.Round.SUBJOB:
 			return _legacy_hand(stage, p, shown)
 		Cfg.Round.PRISM:
@@ -167,18 +234,30 @@ func _shuffle(list: Array) -> void:
 
 # --- job / legacy ----------------------------------------------------------------------------------------
 
-func _job_hand() -> Array:
-	var out: Array = []
+func _job_hand(shown: Array) -> Array:
+	var fresh: Array = []
+	var seen: Array = []
 	for jid in JobDB.playable():
 		var c := _job_card(jid)
 		if not c.is_empty():
-			out.append(c)
-	if out.is_empty():
-		return []
-	while out.size() > Cfg.CARDS_PER_ROUND:
-		out.remove_at(rng.randi() % out.size())
+			(seen if _has_id(shown, String(c.id)) else fresh).append(c)
+	var out: Array = []
+	# more jobs than slots: the hand is drawn by grade (a rarer job's card is dealt less often). A job
+	# that was just on the table comes back only when the others do not fill the hand.
+	for list: Array in [fresh, seen]:
+		while out.size() < Cfg.CARDS_PER_ROUND and not list.is_empty():
+			var weights: Array = []
+			for c0: Dictionary in list:
+				weights.append(Rarity.JOB_WEIGHT[Rarity.of_card(c0)])
+			var pick := Mx.weighted(rng, weights)
+			if pick < 0:
+				break
+			out.append(list[pick])
+			list.remove_at(pick)
+	# No 방랑 filler while fewer than five jobs exist: the job round shows the real jobs and nothing else
+	# (set WILD_FILL to bring the wild cards back).
 	var i := 0
-	while out.size() < Cfg.CARDS_PER_ROUND and i < WILD_BOONS.size():
+	while WILD_FILL and out.size() < Cfg.CARDS_PER_ROUND and i < WILD_BOONS.size():
 		var w := _wild_card(WILD_BOONS[i])
 		if not w.is_empty():
 			out.append(w)
@@ -195,6 +274,7 @@ func _job_card(jid: StringName) -> Dictionary:
 		lines = [job.tagline]
 	return {
 		"id": "job:%s" % jid, "kind": "job", "name": job.name, "glyph": job.glyph, "head": job.tags, "tier": 0, "value": "",
+		"rarity": JobDB.rarity(jid),
 		"title": job.title, "lines": lines, "delta": "", "detail": job.tagline, "group": "", "count": 0, "job_id": jid,
 		"build": "", "fit": false, "float": job.name,
 		"apply": func(pl: Player) -> void:
@@ -241,6 +321,7 @@ func _legacy_cards(p: Player) -> Array:
 			out.append({
 				"id": "legacy:%s:%s" % [jid, entry.id], "kind": "legacy", "name": entry.name, "glyph": job.glyph,
 				"head": "%s 유산 · %s" % [job.name, kind_name.get(entry.get("kind", "trait"), "특성")], "tier": 0, "value": "",
+				"rarity": Rarity.EPIC if String(entry.get("kind", "trait")) == "skill" else Rarity.RARE,
 				"lines": lines, "delta": "", "detail": String(entry.get("detail", entry.get("desc", ""))), "group": "", "count": 0,
 				"job_id": jid, "build": "", "fit": false, "float": "%s 유산" % job.name,
 				"apply": func(pl: Player) -> void:
@@ -251,42 +332,89 @@ func _legacy_cards(p: Player) -> Array:
 
 
 func _legacy_hand(stage: int, p: Player, shown: Array) -> Array:
-	var keep := _legacy_cards(p)
-	# more legacies than slots: drop extras, shown ones first, never leaving a job with fewer than two
-	while keep.size() > Cfg.CARDS_PER_ROUND:
-		var per_job := {}
-		for c: Dictionary in keep:
-			per_job[c.job_id] = int(per_job.get(c.job_id, 0)) + 1
-		var loose: Array[int] = []
-		var loose_shown: Array[int] = []
-		for i in keep.size():
-			var c2: Dictionary = keep[i]
-			if int(per_job[c2.job_id]) > 2:
-				loose.append(i)
-				if _has_id(shown, String(c2.id)):
-					loose_shown.append(i)
-		if not loose_shown.is_empty():
-			loose = loose_shown
-		if loose.is_empty():
-			keep.remove_at(rng.randi() % keep.size())
-		else:
-			keep.remove_at(loose[rng.randi() % loose.size()])
+	# one card at a time, always from a job with the fewest cards on the table so far; what was just
+	# shown is dealt again only when nothing else is left
+	var left := _legacy_cards(p)
+	var keep: Array = []
+	var per_job := {}
+	while keep.size() < Cfg.CARDS_PER_ROUND and not left.is_empty():
+		var best := 1 << 20
+		var cands: Array[int] = []
+		for i in left.size():
+			var c: Dictionary = left[i]
+			var rank := int(per_job.get(c.job_id, 0)) + (100 if _has_id(shown, String(c.id)) else 0)
+			if rank < best:
+				best = rank
+				cands.clear()
+			if rank == best:
+				cands.append(i)
+		var k := cands[rng.randi() % cands.size()]
+		var got: Dictionary = left[k]
+		per_job[got.job_id] = int(per_job.get(got.job_id, 0)) + 1
+		keep.append(got)
+		left.remove_at(k)
+	return _fill(keep, stage, p, shown)
+
+
+## Ordinary 희귀 cards behind `keep` until the hand is full.
+func _fill(keep: Array, stage: int, p: Player, shown: Array) -> Array:
 	var need := Cfg.CARDS_PER_ROUND - keep.size()
 	if need <= 0:
 		return keep
 	if keep.is_empty():
 		return _stat_hand(stage, p, shown, Cfg.CARDS_PER_ROUND, [])
 	var tiers: Array[int] = []
-	for i2 in need:
+	for i in need:
 		tiers.append(FILL_TIER)
 	keep.append_array(_stat_hand(stage, p, shown, need, tiers))
 	return keep
 
 
+# --- job-only augments -------------------------------------------------------------------------------------
+
+## The main job's own augments that are not taken yet.
+func _trait_cards(p: Player) -> Array:
+	var out: Array = []
+	if p.job == null:
+		return out
+	var job := p.job
+	for entry: Dictionary in job.traits():
+		var tid: StringName = entry.id
+		if job.has_trait(tid):
+			continue
+		var lines: Array[String] = [String(entry.get("desc", ""))]
+		var build := String(entry.get("build", ""))
+		out.append({
+			"id": "trait:%s:%s" % [job.id, tid], "kind": "trait", "trait_id": tid, "name": entry.name, "glyph": job.glyph,
+			"head": "%s 전용" % job.name, "tier": 0, "value": "", "rarity": int(entry.get("rarity", Rarity.RARE)),
+			"lines": lines, "delta": "", "detail": String(entry.get("detail", entry.get("desc", ""))),
+			"group": String(entry.get("group", "공")), "count": 0, "job_id": job.id, "build": build,
+			"fit": build != "" and Growth.fit(p, build) >= Growth.FIT_MARK, "float": entry.name,
+			"apply": func(pl: Player) -> void:
+				traits_owned.append(tid)
+				pl.job.take_trait(pl, tid)
+				Growth.picked(pl, "trait", 0),
+		})
+	return out
+
+
+func _trait_hand(stage: int, p: Player, shown: Array) -> Array:
+	var fresh: Array = []
+	var seen: Array = []
+	for c: Dictionary in _trait_cards(p):
+		(seen if _has_id(shown, String(c.id)) else fresh).append(c)
+	_shuffle(fresh)
+	_shuffle(seen)
+	var keep: Array = fresh.slice(0, Cfg.CARDS_PER_ROUND)
+	if shown.is_empty():
+		keep.append_array(seen.slice(0, Cfg.CARDS_PER_ROUND - keep.size()))
+	return _fill(keep, stage, p, shown)
+
+
 # --- stat cards ------------------------------------------------------------------------------------------
 
 func _stat_def(sid: StringName) -> Dictionary:
-	for c in STAT_CARDS:
+	for c in cards():
 		if c.id == sid:
 			return c
 	return {}
@@ -308,7 +436,7 @@ func _gain(p: Player, stat: StringName, value: float) -> Array[float]:
 func _fits(p: Player, c: Dictionary, tier: int) -> bool:
 	var m: Array = c.mods[0]
 	var stat: StringName = m[0]
-	if not Stats.CAPS.has(stat):
+	if Stats.cap_of(stat) == INF:
 		return true
 	var gain := _gain(p, stat, float(m[1 + tier]))
 	return gain[1] >= gain[0] * HALF - 0.00001
@@ -346,8 +474,8 @@ func _stat_hand(stage: int, p: Player, shown: Array, n: int, tiers_in: Array[int
 			pairs.append("%s:%d" % [c.stat_id, c.tier])
 	var pool: Array[Dictionary] = []
 	var spare: Array[Dictionary] = []          # could be dealt, but was just shown: only when the pool runs dry
-	for c2 in STAT_CARDS:
-		if not _fits(p, c2, 0):
+	for c2 in cards():
+		if not _fits(p, c2, 0) or not Perks.allowed(c2, p):
 			continue
 		if c2.id in shown_ids:
 			spare.append(c2)
@@ -415,11 +543,11 @@ func _stat_hand(stage: int, p: Player, shown: Array, n: int, tiers_in: Array[int
 		pairs.append("%s:%d" % [picks[i2].id, given[i2]])
 	# fewer than n stats left (deep runs, most stats capped): the same stats at tiers not on the table
 	for t3: int in [2, 1, 0]:
-		for c4 in STAT_CARDS:
+		for c4 in cards():
 			if out.size() >= n:
 				break
 			var key := "%s:%d" % [c4.id, t3]
-			if key in pairs or not _fits(p, c4, t3):
+			if key in pairs or not _fits(p, c4, t3) or not Perks.allowed(c4, p):
 				continue
 			pairs.append(key)
 			out.append(_stat_card(c4, t3, p))
@@ -441,8 +569,8 @@ static func pct(v: float) -> String:
 	return s
 
 
-static func _num(stat: StringName, v: float) -> String:
-	if stat == &"kill_cdr":
+static func _num(stat: StringName, v: float, unit: String = "") -> String:
+	if stat == &"kill_cdr" or unit == "n":
 		return ("%.2f" % v).rstrip("0").rstrip(".")
 	return pct(v)
 
@@ -450,9 +578,10 @@ static func _num(stat: StringName, v: float) -> String:
 ## Line `i` of a stat card at a tier, with its numbers filled in.
 static func _line(c: Dictionary, i: int, tier: int) -> String:
 	var mods: Array = c.mods
+	var units: Array = c.get("units", [])      # "n" = a plain number (seconds, hits); default a percentage
 	var s := String(c.lines[i])
 	for k in mods.size():
-		s = s.replace("{%d}" % k, _num(mods[k][0], float(mods[k][1 + tier])))
+		s = s.replace("{%d}" % k, _num(mods[k][0], float(mods[k][1 + tier]), String(units[k]) if k < units.size() else ""))
 	return s
 
 
@@ -461,6 +590,8 @@ func _grant_stat(c: Dictionary, tier: int, pl: Player) -> void:
 	stat_counts[sid] = int(stat_counts.get(sid, 0)) + 1
 	for m: Array in c.mods:
 		pl.stats.add(StringName("card_%s" % sid), m[0], float(m[1 + tier]), "card")
+	if c.has("perk"):
+		Perks.start(c.perk, pl)
 
 
 func _stat_card(c: Dictionary, tier: int, p: Player) -> Dictionary:
@@ -474,13 +605,18 @@ func _stat_card(c: Dictionary, tier: int, p: Player) -> Dictionary:
 	var before := p.stats.get_stat(stat)
 	var gain := _gain(p, stat, a)
 	var capped := gain[1] < gain[0] - 0.00001
-	var delta := "%s %s → %s%s" % [Stats.LABEL.get(stat, ""), Stats.fmt(stat, before), Stats.fmt(stat, before + gain[1]), " (상한)" if capped else ""]
+	var delta := "" if Stats.is_fx(stat) else "%s %s → %s%s" % [Stats.LABEL.get(stat, ""), Stats.fmt(stat, before), Stats.fmt(stat, before + gain[1]), " (상한)" if capped else ""]
 	var count := int(stat_counts.get(sid, 0))
-	var value := "%s%s%s" % ["-" if (stat == &"def" or stat == &"kill_cdr") else "+", _num(stat, a), "초" if stat == &"kill_cdr" else "%"]
+	# the big number of the card: a plain stat's own gain; a rule card says it in its line
+	var value := "" if Stats.is_fx(stat) else "%s%s%s" % ["-" if (stat == &"def" or stat == &"kill_cdr") else "+", _num(stat, a), "초" if stat == &"kill_cdr" else "%"]
 	var build := String(c.build)
+	var now: Array = []                     # what this card adds: [[stat, value], ...] (the UI previews it)
+	for m: Array in mods:
+		now.append([m[0], float(m[1 + tier])])
 	return {
+		"mods": now,
 		"id": "stat:%s:%d" % [sid, tier], "kind": "stat", "stat_id": sid, "name": c.name, "glyph": c.glyph, "head": TIER_NAME[tier],
-		"tier": tier, "value": value, "lines": lines, "delta": delta, "detail": " · ".join(PackedStringArray(lines)), "group": c.group,
+		"tier": tier, "rarity": tier, "value": value, "lines": lines, "delta": delta, "detail": " · ".join(PackedStringArray(lines)), "group": c.group,
 		"count": count, "build": build, "fit": build != "" and Growth.fit(p, build) >= Growth.FIT_MARK,
 		"float": "%s %s" % [c.name, ROMAN[mini(count + 1, 10)]],
 		"apply": func(pl: Player) -> void:
@@ -524,14 +660,18 @@ func _prism_hand(p: Player, skip: Array[StringName]) -> Array:
 			for d3 in left:
 				if d3.get("group", "공") == want:
 					cands.append(d3)
-			if not cands.is_empty():
+			for n in maxi(1, defs - 2):             # (one card too few, or every one over two)
+				if cands.is_empty():
+					break
 				var slot := 4
 				if want == "공":
 					for k in range(4, -1, -1):
 						if picks[k].get("group", "공") == "방":
 							slot = k
 							break
-				picks[slot] = cands[rng.randi() % cands.size()]
+				var take := rng.randi() % cands.size()
+				picks[slot] = cands[take]
+				cands.remove_at(take)
 	var out: Array = []
 	for d4 in picks:
 		out.append(_prism_card(d4, p))
@@ -546,7 +686,7 @@ func _prism_card(d4: Dictionary, p: Player) -> Dictionary:
 	var build := String(d4.get("build", ""))
 	return {
 		"id": "prism:%s" % pid, "kind": "prism", "prism_id": pid, "name": d4.name, "glyph": d4.get("glyph", String(d4.name).substr(0, 1)),
-		"head": "프리즘 · %s" % d4.get("chip", ""), "tier": 0, "value": "", "lines": lines, "delta": "",
+		"head": "프리즘 · %s" % d4.get("chip", ""), "tier": 0, "rarity": Rarity.PRISM, "value": "", "lines": lines, "delta": "",
 		"detail": String(d4.get("detail", d4.get("text", ""))).replace("\n", " "), "group": d4.get("group", "공"), "count": 0,
 		"build": build, "fit": build != "" and Growth.fit(p, build) >= Growth.FIT_MARK, "float": d4.name,
 		"apply": func(pl: Player) -> void:
@@ -564,13 +704,18 @@ func debug_card(card_id: String, p: Player) -> Dictionary:
 		return {}
 	match parts[0]:
 		"prism":
+			var pid := Prisms.current(StringName(parts[1]))      # (a run saved before a prism was replaced)
 			for d in Prisms.LIST:
-				if String(d.id) == parts[1]:
+				if d.id == pid:
 					return _prism_card(d, p)
 		"stat":
 			var c := _stat_def(StringName(parts[1]))
 			if not c.is_empty():
 				return _stat_card(c, clampi(int(parts[2]) if parts.size() > 2 else 0, 0, 2), p)
+		"trait":
+			for t: Dictionary in _trait_cards(p):
+				if String(t.id) == card_id:
+					return t
 		"legacy":
 			for c2: Dictionary in _legacy_cards(p):
 				if String(c2.id) == card_id:

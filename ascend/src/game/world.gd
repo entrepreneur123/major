@@ -20,6 +20,7 @@ extends Node2D
 ##   request_token(e, ranged, charge) / release_token(e)
 
 const STOP_POOL := 0.3
+const HEAL_DROPS := false           # dead enemies drop no heal: health comes back only through a chosen augment or trait
 
 var player: Player
 var enemies: Array[Enemy] = []
@@ -118,6 +119,7 @@ const FEET_FULL := 0.05             # the hero keeps his full pace through the f
 const FEET_REST := 0.7              # ... and most of it through the rest of a long freeze
 
 var frozen: bool = false           # this frame is a hit-stop frame (the world did not move)
+var _cam_rest: bool = false        # the camera's own processing is off (a settled menu is up)
 var _stop_hard: bool = false       # the running freeze is a cinematic one (boss kill, death): nothing moves
 var _stop_age: float = 0.0
 
@@ -157,6 +159,7 @@ func _step(rdt: float) -> void:
 		director.tick(dt)
 		_run_timers()
 		player.tick(dt)
+		draw_budget(rdt)
 		_tick_enemies(dt)
 		_tick_projectiles(dt)
 		_tick_telegraphs(dt)
@@ -169,12 +172,37 @@ func _step(rdt: float) -> void:
 			player.blink_step(rdt)
 			player.modulate.a = 1.0     # a held frame shows the hero solid, whatever the mercy flicker was doing
 		player.queue_redraw()
+		# A held frame holds the bodies' PICTURES too: nothing an enemy draws from moved (its clock,
+		# its state, its squash), so the drawing it already has stays. Only a body that shivers under
+		# a blow is drawn again: its jitter runs on real time.
 		for e in enemies:
 			if frozen:
 				e.blink_step(rdt)
-			e.queue_redraw()
+			if e.jitter > 0.0 or not Enemy.hold_frozen:
+				e.queue_redraw()
 	fx.tick(fx_dt, rdt)
-	_tick_camera(rdt)
+	# Under a settled menu the camera rests too. A Camera2D that keeps processing pushes its transform
+	# to the viewport every frame, and that alone makes the engine draw a picture that has not changed
+	# (measure with --tool=drawn: a still screen should draw no frames).
+	var rest := paused and fx.still()
+	if rest != _cam_rest:
+		_cam_rest = rest
+		cam.process_mode = Node.PROCESS_MODE_DISABLED if rest else Node.PROCESS_MODE_INHERIT
+	if not rest:
+		_tick_camera(rdt)
+
+
+## What the bodies' draw budget reads this frame (Enemy: THE DRAW BUDGET): the sheet a camera kick
+## can show, and whether the crowd is big enough for its calm bodies to be drawn on twos.
+## On twos only while the game really runs at about 60 frames a second (`rdt` = this frame's real
+## step): at the power-saving 30 a calm body would get 15 drawings a second, which shows as a stutter.
+func draw_budget(rdt: float = 1.0 / 60.0) -> void:
+	var v := Cfg.VIEW
+	Enemy.sheet_x0 = v.position.x - Cfg.VIEW_BLEED
+	Enemy.sheet_x1 = v.end.x + Cfg.VIEW_BLEED
+	Enemy.sheet_y0 = v.position.y - Cfg.VIEW_BLEED
+	Enemy.sheet_y1 = v.end.y + Cfg.VIEW_BLEED
+	Enemy.on_twos = enemies.size() >= Enemy.twos_from and rdt <= Enemy.TWOS_MAX_STEP
 
 
 ## A freeze stops the WORLD, never the thumb: while the picture holds on a hit the hero still
@@ -262,6 +290,7 @@ func spawn_enemy(kind: StringName, at: Vector2, opts: Dictionary = {}) -> Enemy:
 	var s := int(opts.get("stage", stage))
 	e.world = self
 	e.kind = kind
+	e.born = opts
 	e.title = opts.get("title", d.name)
 	e.is_boss = d.get("boss", false)
 	e.h_scale = EnemyDB.hp_scale(s)
@@ -269,7 +298,7 @@ func spawn_enemy(kind: StringName, at: Vector2, opts: Dictionary = {}) -> Enemy:
 	e.max_hp = float(opts.get("hp", d.hp)) * e.h_scale * float(opts.get("hp_mul", 1.0))
 	e.dmg = float(opts.get("dmg", d.dmg)) * e.d_scale
 	e.speed = float(d.speed)
-	e.seed_id = G.rng_fx.randi()
+	e.seed_id = G.rng.randi()          # a gameplay number (ring place, first cooldown): never from the cosmetic stream
 	e.position = Mx.clamp_to_rect(at, Cfg.ARENA, Cfg.ARENA_PAD)
 	e.spawn_delay = float(opts.get("delay", 0.0))
 	e.no_flinch = e.is_boss
@@ -367,6 +396,7 @@ func add_extra(n: Node2D) -> void:
 
 
 func _tick_enemies(dt: float) -> void:
+	_tick_n += 1
 	for e in enemies:
 		e.tick(dt)
 	for i in range(enemies.size() - 1, -1, -1):
@@ -434,6 +464,8 @@ func clear_all(with_fx: bool = false) -> void:
 	rings.clear()
 	_timers.clear()
 	_last_token_at = -99.0
+	_bid_open = -1
+	_cand.owner = null
 
 
 func clear_enemy_projectiles() -> void:
@@ -641,7 +673,7 @@ func _resolve(e: Enemy, h: Hit, index: int) -> void:
 func on_enemy_dead(e: Enemy, h: Hit) -> void:
 	Feel.kill(e, h)
 	var miss := 1.0 - clampf(player.hp / maxf(player.max_hp, 1.0), 0.0, 1.0)
-	if not e.no_orbs and (e.orb_drop or (not e.is_boss and G.rng.randf() < 0.04 + 0.08 * miss)):
+	if HEAL_DROPS and not e.no_orbs and (e.orb_drop or (not e.is_boss and G.rng.randf() < 0.04 + 0.08 * miss)):
 		drop_orb(e.position)
 	director.on_enemy_dead(e)
 
@@ -753,6 +785,8 @@ func _tick_telegraphs(dt: float) -> void:
 			t.fired = true
 			if t.owner != null and is_instance_valid(t.owner):
 				t.owner.telegraphs.erase(t)
+				if t.owner.telegraphs.is_empty():
+					t.owner.token_spent = true       # the director's slot is free again: recovering holds none
 			if t.on_fire.is_valid():
 				t.on_fire.call(t)
 			else:
@@ -766,55 +800,270 @@ func _tick_telegraphs(dt: float) -> void:
 					t.then.call(landed)
 
 
-# --- attack director (tokens) ------------------------------------------------------------------------------
+# --- attack director -----------------------------------------------------------------------------------------
+## WHO MAY WIND UP NOW. Not a queue behind one token: a PRESSURE BUDGET, and a law.
+##
+## The budget (all of it behind the Tune dials; the numbers below are the base game):
+##   · token_gap()    the least time between two wind-up STARTS of the whole crowd:
+##                    round 1 1.45 s · round 3 1.15 s · round 5 0.5 s · round 10 0.36 s · round 18 0.16 s
+##                    (what a crowd under the hero's blows really does is 0.3 - 0.5 s slower than that:
+##                    the one whose turn it is has to be on its feet, in reach, and pass the law)
+##   · token_limit()  how many regular enemies may be winding up at the same moment:
+##                    1 in rounds 1-2 · 2 in 3-4 · 3 in 5-9 · 4 in 10-14 · 5 in 15-20 · 6 from 21
+##                    (a slot is free again the moment its warning has fired: recovering does not hold one)
+##   · ranged_limit() / charge_limit()  of those, how many aim from range / rush down a lane: 1, later 2 and 3
+##   The turn goes to the one that has waited longest (Enemy.bid), so the same two never do all the work:
+##   whoever could go bids; nobody is let through in the step the bidding opens, and after that only a bid
+##   within BID_SLACK of the best one heard in the last BID_MEMORY seconds.
+## The law: an attack is only let through if, with everything already on the ground PLUS this one, the
+##   hero can still WALK out (Escape.routes: he starts GATE_REACT s from now at his base walk speed,
+##   GATE_PAD px of clearance, at least gate_need() of 16 directions open). The enemy describes what it
+##   is about to do in Enemy.plan(); shapes that come late in an attack (mortar shells, an ambush) ask
+##   fair_circle() / fair_sector() / fair_strip() themselves.
+## A formation is dangerous because of who stands in it and where — never because there is no way out.
 
-## How many regular enemies may be in a wind-up at once, and the least time between two wind-ups.
-## The court is one screen and the hero cannot run far from a crowd, so the crowd takes turns: even
-## with 30 bodies on the floor at most 3 attacks (4 in the loop past stage 18) are in the air, of
-## which at most one "ranged" and one "charge", and every one of them is drawn on the ground first.
-## A formation is dangerous because of WHO stands in it, not because everybody swings at once.
+const GATE_REACT := 0.25         # seconds before the hero is assumed to start walking
+const GATE_PAD := 6.0            # px of clearance on top of the exact hit test
+const GATE_RETRY := 0.15         # an enemy the law refused asks again after this long
+const GATE_PER_STEP := 2         # most fairness checks in one step of the world
+const TOKEN_PATIENCE := 1.6      # a turn that was given and not used for this long (no warning yet) is taken back
+const BID_SLACK := 0.5           # a bid this close to the best one is good enough
+const BID_MEMORY := 0.12         # how long the best bid is remembered (its owner may not ask every step)
+
+var gate_asked: int = 0          # fairness checks made (for the probes)
+var gate_refused: int = 0        # ... of them refused
+## Why turns were refused, counted for the probes: [0] asked, [1] own lock (flinch / spawn / post),
+## [2] the gap, [3] outside the court, [4] no slot, [5] ranged / charge cap, [6] not its turn (bid),
+## [7] the law, [8] given.
+var ask_stats: PackedInt32Array = PackedInt32Array([0, 0, 0, 0, 0, 0, 0, 0, 0])
+var _tick_n: int = 0             # steps in which the enemies were ticked
+var _count_tick: int = -1
+var _out: int = 0                # regular enemies winding up right now (as of _count_tick)
+var _out_ranged: int = 0
+var _out_charge: int = 0
+var _bid_open: int = -1          # the step in which the running bidding opened (-1: none is running)
+var _bid_best: float = 0.0       # best bid heard ...
+var _bid_at: float = -99.0       # ... and when
+var _gate_tick: int = -1
+var _gate_n: int = 0
+var _cand: Telegraph = Telegraph.new()
+
+
 func token_gap() -> float:
-	var g := 1.0 / minf(1.2, 0.30 + 0.03 * (stage - 1))
+	var s := float(stage)
+	var g: float
+	if s <= 3.0:
+		g = 1.45 - 0.15 * (s - 1.0)
+	elif s <= 5.0:
+		g = 1.15 - 0.325 * (s - 3.0)
+	elif s <= 10.0:
+		g = 0.5 - 0.028 * (s - 5.0)
+	elif s <= 18.0:
+		g = 0.36 - 0.025 * (s - 10.0)
+	else:
+		g = maxf(0.12, 0.16 - 0.005 * (s - 18.0))       # past the designed stages the loop turns the screw
+	g *= Tune.tempo
 	return g * 0.67 if frenzy else g
 
 
 func token_limit() -> int:
-	if stage <= 3:
-		return 1
-	if stage <= 12:
-		return 2
-	return 3 if stage <= 18 else 4       # past the designed stages the loop turns the screw
+	var n := 1
+	if stage >= 21:
+		n = 6
+	elif stage >= 15:
+		n = 5
+	elif stage >= 10:
+		n = 4
+	elif stage >= 5:
+		n = 3
+	elif stage >= 3:
+		n = 2
+	return maxi(1, n + Tune.slots)
+
+
+## How many of the wind-ups may come from range at once (aim lines, cast circles).
+func ranged_limit() -> int:
+	return maxi(1, (1 if stage < 6 else (2 if stage < 13 else 3)) + Tune.slots / 2)
+
+
+## ... and how many may be a rush down a lane (a charge, an ambush).
+func charge_limit() -> int:
+	return maxi(1, (1 if stage < 12 else 2) + Tune.slots / 2)
+
+
+## Regular enemies winding up right now (as counted at the last request of this step).
+func winding() -> int:
+	return _out
+
+
+## Open walking directions (of Escape.NDIR) a new wind-up must leave the hero. The first rounds teach:
+## there the way out is wide.
+func gate_need() -> int:
+	return 4 if stage <= 3 else 2
 
 
 func request_token(e: Enemy, ranged: bool, charge: bool) -> bool:
 	if e.is_boss:
 		e.token = true
 		return true
-	if e.posted or G.t < e.no_token_until or G.t - _last_token_at < token_gap():
+	ask_stats[0] += 1
+	if e.posted or G.t < e.no_token_until:
+		ask_stats[1] += 1
+		return false
+	if G.t - _last_token_at < token_gap():
+		ask_stats[2] += 1
 		return false
 	if not in_court(e.position, 4.0):
+		ask_stats[3] += 1
 		return false                 # nothing attacks from outside the court
-	var out := 0
-	for o in enemies:
-		if o.token and not o.dead and not o.is_boss:
-			out += 1
-			if ranged and o.token_ranged:
-				return false
-			if charge and o.token_charge:
-				return false
-	if out >= token_limit():
+	if _count_tick != _tick_n:
+		_count_tokens()
+	if _out >= token_limit():
+		ask_stats[4] += 1
 		return false
+	if (ranged and _out_ranged >= ranged_limit()) or (charge and _out_charge >= charge_limit()):
+		ask_stats[5] += 1
+		return false
+	# whose turn (see the header)
+	var score := e.bid()
+	if _bid_open < 0:
+		_bid_open = _tick_n
+		_bid_best = score
+		_bid_at = G.t
+	elif score >= _bid_best or G.t - _bid_at > BID_MEMORY:
+		_bid_best = score
+		_bid_at = G.t
+	if _bid_open == _tick_n or score < _bid_best - BID_SLACK:
+		ask_stats[6] += 1
+		return false
+	if _gate_tick != _tick_n:
+		_gate_tick = _tick_n
+		_gate_n = 0
+	_gate_n += 1
+	if _gate_n > GATE_PER_STEP or not _fair(e, e.plan(_cand_reset(e))):
+		e.no_token_until = maxf(e.no_token_until, G.t + GATE_RETRY)
+		_bid_at = -99.0              # its bid is void: the next one that asks sets the mark
+		ask_stats[7] += 1
+		return false
+	ask_stats[8] += 1
 	e.token = true
 	e.token_ranged = ranged
 	e.token_charge = charge
+	e.token_spent = false
+	e.token_at = G.t
+	e.last_atk_at = G.t
 	_last_token_at = G.t
+	_bid_open = -1
+	_out += 1
+	if ranged:
+		_out_ranged += 1
+	if charge:
+		_out_charge += 1
 	return true
+
+
+## A turn that was given came to nothing (the enemy was knocked out of it): if its warning was not even
+## on the ground yet the crowd gets the whole wait back; if it was, half of it from round 4 on (growing
+## in over the rounds) and none in rounds 1-3, which keep their calm beat.
+func token_wasted(e: Enemy) -> void:
+	if e.token_spent or e.is_boss:
+		return
+	_last_token_at -= token_gap() * (1.0 if e.telegraphs.is_empty() else 0.5 * e.smart())
 
 
 func release_token(e: Enemy) -> void:
 	e.token = false
 	e.token_ranged = false
 	e.token_charge = false
+	e.token_spent = false
+
+
+## Count who is winding up (once a step). A turn nobody used is taken back, so one enemy that cannot
+## reach the hero never blocks the others.
+func _count_tokens() -> void:
+	_count_tick = _tick_n
+	_out = 0
+	_out_ranged = 0
+	_out_charge = 0
+	for o in enemies:
+		if not o.token or o.dead or o.is_boss:
+			continue
+		if not o.token_spent and o.telegraphs.is_empty() and G.t - o.token_at > TOKEN_PATIENCE:
+			token_wasted(o)
+			release_token(o)
+			continue
+		if not o.token_spent:
+			_out += 1
+		if o.token_ranged:
+			_out_ranged += 1
+		if o.token_charge:
+			_out_charge += 1
+
+
+func _cand_reset(e: Enemy) -> Telegraph:
+	var c := _cand
+	c.shape = Telegraph.Shape.CIRCLE
+	c.pos = Vector2.ZERO
+	c.r = 0.0
+	c.dir = Vector2.RIGHT
+	c.half = 0.0
+	c.length = 0.0
+	c.width = 0.0
+	c.dur = 0.5
+	c.t = 0.0
+	c.owner = e
+	c.follow = null
+	c.follow_offset = Vector2.ZERO
+	c.track_until = 0.0
+	c.track_mode = 0
+	c.cancelled = false
+	c.fired = false
+	return c
+
+
+## The law. `planned` = _cand describes the attack that is asking (false: only what is already on the
+## ground is judged, i.e. no new attack while the hero is boxed in).
+func _fair(_e: Enemy, planned: bool) -> bool:
+	gate_asked += 1
+	var n := Escape.routes(self, _cand if planned else null, Escape.WALK, GATE_REACT, GATE_PAD)
+	_cand.owner = null
+	if n >= gate_need() or (Escape.stay and n >= 1):
+		return true
+	gate_refused += 1
+	return false
+
+
+## Would a circle put on the ground NOW (it fires after `windup` s) still leave the hero a way out?
+## For the parts of an attack that come after its start: each mortar shell, a blast that follows.
+## `owner`: the enemy it belongs to, so that what it throws afterwards (Enemy.ring_after) is counted.
+func fair_circle(center: Vector2, r: float, windup: float, owner: Enemy = null) -> bool:
+	var c := _cand_reset(owner)
+	c.pos = center
+	c.r = r
+	c.dur = windup
+	return _fair(owner, true)
+
+
+func fair_sector(center: Vector2, r: float, dir: Vector2, half_deg: float, windup: float, owner: Enemy = null) -> bool:
+	var c := _cand_reset(owner)
+	c.shape = Telegraph.Shape.SECTOR
+	c.pos = center
+	c.r = r
+	c.dir = dir.normalized() if dir.length() > 0.01 else Vector2.RIGHT
+	c.half = deg_to_rad(half_deg)
+	c.dur = windup
+	return _fair(owner, true)
+
+
+func fair_strip(from: Vector2, dir: Vector2, length: float, width: float, windup: float, owner: Enemy = null) -> bool:
+	var c := _cand_reset(owner)
+	c.shape = Telegraph.Shape.STRIP
+	c.pos = from
+	c.dir = dir.normalized() if dir.length() > 0.01 else Vector2.RIGHT
+	c.length = length
+	c.width = width
+	c.dur = windup
+	return _fair(owner, true)
 
 
 # --- projectiles / orbs ------------------------------------------------------------------------------------
@@ -969,10 +1218,17 @@ func _tick_camera(_rdt: float) -> void:
 	var zoom := fit_zoom() * fx.zoom
 	view_half = Cfg.VIEW.size * 0.5 / fx.zoom
 	cam_pos = Cfg.VIEW.get_center()
-	cam.position = cam_pos
-	cam.offset = fx.shake_offset
-	cam.rotation = fx.shake_rot
-	cam.zoom = Vector2(zoom, zoom)
+	# The camera is written only when a value changed: every write is a command to the renderer,
+	# and one command is enough to make the engine draw a whole new frame.
+	if cam.position != cam_pos:
+		cam.position = cam_pos
+	if cam.offset != fx.shake_offset:
+		cam.offset = fx.shake_offset
+	if cam.rotation != fx.shake_rot:
+		cam.rotation = fx.shake_rot
+	var z := Vector2(zoom, zoom)
+	if cam.zoom != z:
+		cam.zoom = z
 
 
 func snap_camera() -> void:
@@ -1026,9 +1282,14 @@ func draw_backdrop(ci: CanvasItem, rect: Rect2) -> void:
 		Ink.rect(ci, Rect2(st.position.x, st.end.y, st.size.x, rect.end.y - st.end.y), Pal.TRACK)
 
 
-## The ground. For now: nothing but the quiet line between the formation's half and the hero's half
-## (world y = 0 — the line of the founder's sketch; stages 5 and 17 use it as a cue).
+## The ground: nothing. The founder's word is a field with no background at all, so the line that used
+## to mark the formation's half from the hero's half (world y = 0) is no longer drawn; MIDLINE is the
+## switch, kept for the test sheets that want to see the court's halves.
+const MIDLINE := false
+
 func draw_floor(ci: CanvasItem, rect: Rect2) -> void:
+	if not MIDLINE:
+		return
 	var x0 := maxf(rect.position.x, Cfg.STAGE.position.x)
 	var x1 := minf(rect.end.x, Cfg.STAGE.end.x)
 	if Cfg.STAGE.size.x >= Cfg.VIEW.size.x - 0.5:

@@ -8,6 +8,8 @@ extends Enemy
 ##           hero's movement (a random spread when they stand still). The arcing shell is a picture.
 ## It cannot defend itself: with the hero inside 170 px it stops firing, PACKS UP (0.8 s) and walks
 ## away. That is the punish window. Its blasts hurt nobody but the hero.
+## Every shell asks the director's law before it is fired (World.fair_circle): one that would close the
+## hero's last way out is put somewhere else, or not fired at all.
 
 const R_MIN := 380.0
 const R_MAX := 560.0
@@ -16,7 +18,7 @@ const LOST_R := 700.0            # the hero got this far from a deployed mortar:
 const DEPLOY := 0.6
 const PACK := 0.8
 const FIRST_SALVO := 0.35        # after the deploy finishes
-const SALVO_EVERY := 3.4
+const SALVO_EVERY := 3.4         # x Tune.tempo
 const SHELLS := 3
 const SHELL_GAP := 0.35
 const SHELL_R := 62.0
@@ -112,7 +114,7 @@ func _think_deployed(dt: float, d: float) -> void:
 		return
 	if G.t >= _next_salvo and want_token(true):
 		_shot = 0
-		_next_salvo = G.t + SALVO_EVERY
+		_next_salvo = G.t + tempo(SALVO_EVERY)
 		# poise: like any specialist's wind-up, a salvo cannot be flinched away from range
 		armor_until = maxf(armor_until, G.t + SHELL_GAP * float(SHELLS - 1) + 0.05)
 		set_state(&"salvo")
@@ -150,9 +152,35 @@ func _fire_shell(i: int) -> void:
 			dir = Mx.dir(_spread)
 		at += dir * G.rng.randf_range(LEAD_MIN, LEAD_MAX)
 	at = Mx.clamp_to_rect(at, Cfg.ARENA, Cfg.ARENA_PAD)
+	if i > 0 and not world.fair_circle(at, SHELL_R, SHELL_FALL):
+		# it would close his last way out: try other spots round him, else this shell stays in the tube
+		var found := false
+		for k in 3:
+			_spread += 2.1
+			var alt := Mx.clamp_to_rect(p.position + Mx.dir(_spread) * LEAD_MAX, Cfg.ARENA, Cfg.ARENA_PAD)
+			if world.fair_circle(alt, SHELL_R, SHELL_FALL):
+				at = alt
+				found = true
+				break
+		if not found:
+			return
 	var tele := world.hazard_circle(at, SHELL_R, SHELL_FALL, dmg, {"heavy": true, "knock": SHELL_KNOCK})
 	Sfx.play(&"keg_kick", 0.9, 0.7)
 	_air.append([tele, _fx_launch(at)])
+
+
+## Dug in, it cannot do anything else while it waits: among the shooters its salvo goes first.
+func bid_bonus() -> float:
+	return 2.0
+
+
+## The first shell of a salvo: on the hero.
+func plan(c: Telegraph) -> bool:
+	c.pos = world.player.position
+	c.r = SHELL_R
+	c.dur = SHELL_FALL
+	c.owner = null
+	return true
 
 
 func tick(dt: float) -> void:
@@ -212,6 +240,20 @@ const TUBE_LEN := 46.0
 const SHELL_APEX := 250.0                    # how high the picture of the shell climbs
 
 static var _shell_draw: Callable = Callable()
+## The outline: an iron pot — bellied, with a lip at each side of the saddle the tube lies in.
+static var POT: PackedVector2Array = Kit.drawn(PackedVector2Array([
+	Vector2(1.0, -0.5), Vector2(0.94, -0.16), Vector2(0.56, 0.0), Vector2(-0.56, 0.0), Vector2(-0.94, -0.16),
+	Vector2(-1.0, -0.52), Vector2(-0.9, -0.86), Vector2(-0.6, -1.0), Vector2(0.0, -0.92), Vector2(0.6, -1.0),
+	Vector2(0.9, -0.86),
+]))
+## The tube (x: 0 the breech .. 1 the lip; y: across, -1..1): a bottle of a barrel — a round breech, a
+## slight waist, and a lip that flares. One contour, not two capsules.
+static var TUBE: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
+	Vector2(-0.02, -0.46), Vector2(0.08, -0.8), Vector2(0.3, -0.76), Vector2(0.58, -0.68), Vector2(0.84, -0.76),
+	Vector2(0.97, -1.0), Vector2(1.02, -0.5), Vector2(1.02, 0.5), Vector2(0.97, 1.0), Vector2(0.84, 0.76),
+	Vector2(0.58, 0.68), Vector2(0.3, 0.76), Vector2(0.08, 0.8), Vector2(-0.02, 0.46),
+]), 2)
+const TUBE_HW := 11.5           # half width at the lip (drawing only)
 
 var _kick_at: float = -9.0
 
@@ -233,8 +275,8 @@ func draw_body() -> void:
 	var sw := sin(_step) * 5.0 * (1.0 - dep)
 	var rock := Kit.recoil(self, 0.2)
 	# stubby legs, planted wide when deployed, and two thin outriggers
-	Kit.stroke(self, Vector2(-14.0, -16.0 + sink), Vector2(-15.0 - 10.0 * dep + sw, 0.0))
-	Kit.stroke(self, Vector2(13.0, -16.0 + sink), Vector2(15.0 + 10.0 * dep - sw, 0.0))
+	Kit.leg(self, Vector2(-14.0, -16.0 + sink), Vector2(-15.0 - 10.0 * dep + sw, 0.0), 5.0, -1.0)
+	Kit.leg(self, Vector2(13.0, -16.0 + sink), Vector2(15.0 + 10.0 * dep - sw, 0.0), 5.0, 1.0)
 	if dep > 0.05:
 		Kit.stroke(self, Vector2(-25.0, -24.0 + sink), Vector2(-25.0 - 22.0 * dep, 0.0), Kit.lw * 0.6)
 		Kit.stroke(self, Vector2(25.0, -24.0 + sink), Vector2(25.0 + 22.0 * dep, 0.0), Kit.lw * 0.6)
@@ -242,22 +284,26 @@ func draw_body() -> void:
 	var kick := clampf(1.0 - (G.t - _kick_at) / 0.25, 0.0, 1.0)
 	var act := Kit.breathe(0.02, 2.4) * Kit.stretch(-0.12 * kick)
 	var head := Vector2(27.0, -50.0 + sink + 4.0 * kick)
-	Kit.ball(self, head, 9.5)
+	Kit.oval(self, head, Vector2.RIGHT, 10.4, 9.0)
 	Kit.eye_px(self, head + Vector2(3.0, -1.0), 2.3)
-	Kit.blob(self, Kit.BOX, Vector2(0.0, -12.0 + sink), 30.0, 35.0, act, rock)
+	Kit.blob(self, POT, Vector2(0.0, -12.0 + sink), 30.0, 35.0, act, rock)
+	# a band round the pot and its two rivets
+	Kit.tick(self, Kit.at(-0.86, -0.56), Kit.at(0.0, -0.44), Kit.at(0.86, -0.56))
+	Kit.dot(self, Kit.at(-0.5, -0.26), 1.9)
+	Kit.dot(self, Kit.at(0.5, -0.26), 1.9)
 	# the tube across its back: an outlined barrel with a flared mouth. The mouth is the dangerous
 	# bit: it shows red through a salvo.
 	var td := _tube_dir()
 	var base := Vector2(-6.0, -44.0 + sink) - td * (9.0 * kick)
 	var mouth := base + td * TUBE_LEN
-	Kit.tube_line(self, base - td * 8.0, mouth, 17.0)
-	Kit.tube_line(self, mouth - td * 7.0, mouth, 23.0)
-	Kit.tube_fill(self, base - td * 8.0, mouth, 17.0)
-	Kit.tube_fill(self, mouth - td * 7.0, mouth, 23.0)
+	var tn := Vector2(-td.y, td.x)
+	Kit.thing(self, TUBE, base - td * 8.0, td * (TUBE_LEN + 8.0), tn * TUBE_HW, Kit.shade, Vector2(0.5, 0.0))   # the grey of the look
+	# the band behind the lip, and the bore seen from the side
+	Kit.tick(self, mouth - td * 10.0 - tn * 6.6, mouth - td * 8.2, mouth - td * 10.0 + tn * 6.6)
 	if live and state == &"salvo" and not Kit.solid:
 		Ink.disc(self, mouth, 5.5, Pal.DANGER)
 	else:
-		Kit.dot(self, mouth, 4.0)
+		Ink.oval(self, mouth - td * 1.6, tn, 5.4, 2.7, Kit.mark)
 
 
 func _fx_deploy() -> void:

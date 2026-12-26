@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Every automatic check of the rules, four at a time (about six minutes on four cores).
+#   [GODOT=/path/to/godot] ascend/tools/check_all.sh
+# One line per check; the last line says how many failed.
+set -u
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+OUT="$(mktemp -d)"
+export HERE OUT
+one() {
+  local name="$1"; shift
+  local log="$OUT/$name.log"
+  "$HERE/run.sh" 400 --headless -- --play --nosave "$@" > "$log" 2>&1
+  local sum err
+  sum="$(grep -E '^(CHECK_SUM|JOBS_SUM|PARSE_ALL [0-9]|HAND_SUM runs)' "$log" | tail -1)"
+  err="$(grep -c 'SCRIPT ERROR\|Parse Error' "$log")"
+  if [ -n "$sum" ] && [ "$err" = 0 ] && echo "$sum" | grep -qE 'fail=0|, 0 failed|bad=0'; then
+    echo "ok    $name   $sum"
+  else
+    echo "FAIL  $name   ${sum:-no result} errors=$err   ($log)"
+  fi
+}
+export -f one
+{
+  echo "parse --tool=parse_all"
+  echo "hands --tool=hand_probe --hp-runs=300 --hp-quiet"
+  for j in chain ninja pirate mage archer knight; do
+    echo "cards_$j --tool=cards_check --stage=5 --job=$j"
+    echo "prisms_$j --tool=prisms_check --stage=5 --job=$j"
+    echo "combo_$j --tool=jobs_check --fixed --seed=1 --stage=5 --job=$j --jc=combo --jc-jobs=$j"
+  done
+  echo "stack_ninja --tool=stack_check --stage=5 --job=ninja"
+  echo "stack_chain --tool=stack_check --stage=5 --job=chain"
+  echo "job_chain --tool=traits_a_check --stage=5 --job=chain"
+  echo "job_ninja --tool=traits_a_check --stage=5 --job=ninja"
+  echo "job_pirate --tool=traits_b_check --fixed --stage=5 --job=pirate"
+  for f in fire ice bolt; do echo "job_mage_$f --tool=traits_b_check --fixed --stage=5 --job=mage --form=$f"; done
+  echo "job_archer --tool=archer_check --fixed --seed=1 --stage=5 --job=archer"
+  echo "job_knight --tool=knight_check --fixed --seed=1 --stage=5 --job=knight"
+} | xargs -P 4 -L 1 bash -c 'one "$@"' _ | tee "$OUT/all.txt"
+bad="$(grep -c '^FAIL' "$OUT/all.txt")"
+echo "$(wc -l < "$OUT/all.txt") checks, $bad failed"
+[ "$bad" = 0 ]

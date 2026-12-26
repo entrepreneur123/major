@@ -5,8 +5,10 @@ extends RefCounted
 ## Stats (StringName keys):
 ##   max_hp, atk, aspd, move, area      final = base * prod(1 + card) * (1 + sum(buff))
 ##                                      (every card multiplies: the third copy is worth as much as the first)
-##   crit, crit_dmg, lifesteal, haste, regen, dash_cdr, kill_heal, kill_cdr
+##   crit, crit_dmg, lifesteal, haste, regen, kill_heal, kill_cdr
 ##                                      final = base + sum(card) + sum(buff)
+##   (dash_cdr is still a key so old saves / callers read 0 instead of failing: nothing gives it and
+##   nothing reads it — the game has no dash)
 ##   def                                final = 1 - (1 - base) * prod(1 - card) * prod(1 - buff)
 ##   dmg_mul, taken_mul, cd_mul, skill_dmg, proc_dmg, big_dmg   final = base(1) * prod(1 + mod)
 ##                                      (multiplicative buckets; cd_mul scales skill cooldowns, skill_dmg scales
@@ -17,6 +19,9 @@ extends RefCounted
 ## per takedown; kill_cdr is seconds of skill cooldown returned per takedown.
 ## proc_dmg, big_dmg, kill_heal and kill_cdr are applied by Growth (src/augments/growth.gd) through
 ## the player's hooks; everything else is read by the player / the world.
+##
+## FX KEYS. Any key that starts with "fx_" is the strength of a rule-type card (src/augments/perks.gd):
+## it starts at 0 and adds up, card by card. Its cap is in Perks.CAPS. Nothing here knows what it does.
 ##
 ## A modifier is { id, stat, value, kind: "card" | "buff", until: world time or -1 }.
 ## Cards are permanent for the run; buffs may expire (`until`) or be removed by id.
@@ -33,18 +38,18 @@ const DEFAULT_BASE := {
 ## buckets stop at ×6 so that a deep run cannot turn one of them into the whole game (atk has no cap).
 const CAPS := {
 	&"aspd": 2.2, &"move": 400.0, &"def": 0.60, &"crit": 0.75, &"crit_dmg": 3.0, &"haste": 1.0,
-	&"lifesteal": 0.12, &"area": 1.8, &"regen": 0.02, &"dash_cdr": 0.5, &"kill_heal": 0.05, &"kill_cdr": 3.0,
+	&"lifesteal": 0.12, &"area": 1.8, &"regen": 0.02, &"dash_cdr": 0.5, &"kill_heal": 0.003, &"kill_cdr": 1.5,
 	&"skill_dmg": 6.0, &"proc_dmg": 6.0, &"big_dmg": 6.0,
 }
 const LABEL := {
 	&"max_hp": "최대 체력", &"atk": "공격력", &"aspd": "공격 속도", &"move": "이동 속도", &"def": "받는 피해 감소",
 	&"crit": "치명타 확률", &"crit_dmg": "치명타 피해", &"lifesteal": "흡혈", &"haste": "스킬 가속", &"area": "범위", &"regen": "재생",
-	&"dash_cdr": "대시 쿨타임 감소", &"skill_dmg": "스킬 피해", &"proc_dmg": "특성·프리즘 피해", &"big_dmg": "강적 피해",
+	&"skill_dmg": "스킬 피해", &"proc_dmg": "특성·프리즘 피해", &"big_dmg": "강적 피해",
 	&"kill_heal": "처치 회복", &"kill_cdr": "처치 충전",
 }
 const GLYPH := {
 	&"max_hp": "체", &"atk": "공", &"aspd": "속", &"move": "이", &"def": "방", &"crit": "치", &"crit_dmg": "폭",
-	&"lifesteal": "흡", &"haste": "가", &"area": "범", &"regen": "생", &"dash_cdr": "대", &"skill_dmg": "술", &"proc_dmg": "여",
+	&"lifesteal": "흡", &"haste": "가", &"area": "범", &"regen": "생", &"skill_dmg": "술", &"proc_dmg": "여",
 	&"big_dmg": "강", &"kill_heal": "흡", &"kill_cdr": "순",
 }
 
@@ -70,6 +75,8 @@ func add_base(stat: StringName, delta: float) -> void:
 func add(id: StringName, stat: StringName, value: float, kind: String = "card", until: float = -1.0) -> void:
 	if kind == "buff":
 		remove(id, stat)
+	if not base.has(stat) and is_fx(stat):
+		base[stat] = 0.0
 	mods.append({"id": id, "stat": stat, "value": value, "kind": kind, "until": until})
 	if until >= 0.0:
 		_next_expiry = minf(_next_expiry, until)
@@ -81,6 +88,17 @@ func remove(id: StringName, stat: StringName = &"") -> void:
 		if mods[i].id == id and (stat == &"" or mods[i].stat == stat):
 			mods.remove_at(i)
 			_dirty = true
+
+
+static func is_fx(stat: StringName) -> bool:
+	return String(stat).begins_with("fx_")
+
+
+## The cap of a stat's final value (INF = none).
+static func cap_of(stat: StringName) -> float:
+	if CAPS.has(stat):
+		return float(CAPS[stat])
+	return float(Perks.CAPS.get(stat, INF))
 
 
 func has(id: StringName) -> bool:
@@ -102,7 +120,7 @@ func card_sum(stat: StringName) -> float:
 ## What all the cards of one stat are worth together, the way the stat combines them: +0.59 for two
 ## +26 % cards of a multiplying stat, the plain sum for an adding stat, the total cut for def.
 func card_gain(stat: StringName) -> float:
-	if stat in ADD_STATS:
+	if stat in ADD_STATS or is_fx(stat):
 		return card_sum(stat)
 	var keep := 1.0
 	for m in mods:
@@ -138,9 +156,8 @@ func uncapped(stat: StringName) -> float:
 
 
 func headroom(stat: StringName) -> float:
-	if not CAPS.has(stat):
-		return INF
-	return maxf(0.0, float(CAPS[stat]) - get_stat(stat))
+	var cap := cap_of(stat)
+	return INF if cap == INF else maxf(0.0, cap - get_stat(stat))
 
 
 func _recompute() -> void:
@@ -168,7 +185,7 @@ func _compute(stat: StringName, capped: bool) -> float:
 				else:
 					buff += float(m.value)
 		v = b * card * (1.0 + buff)
-	elif stat in ADD_STATS:
+	elif stat in ADD_STATS or is_fx(stat):
 		for m in mods:
 			if m.stat == stat:
 				v += float(m.value)
@@ -176,8 +193,8 @@ func _compute(stat: StringName, capped: bool) -> float:
 		for m in mods:
 			if m.stat == stat:
 				v *= 1.0 + float(m.value)
-	if capped and CAPS.has(stat):
-		v = minf(v, float(CAPS[stat]))
+	if capped:
+		v = minf(v, cap_of(stat))
 	return v
 
 
@@ -194,7 +211,7 @@ static func fmt(stat: StringName, v: float) -> String:
 			return "×%.2f" % v
 		&"regen":
 			return "%.1f%%/초" % (v * 100.0)
-		&"kill_heal":
+		&"kill_heal", &"lifesteal":
 			return "%.1f%%" % (v * 100.0)
 		&"kill_cdr":
 			return "%.1f초" % v

@@ -1,0 +1,85 @@
+class_name Mode
+## The three ways to play a run: 기본 < 하드 < 챌린지. ONE table; a mode is a column of numbers and
+## nothing else. The fight itself reads its dials from Tune (src/game/tune.gd): Mode.set_cur() writes
+## them, and the Director reads the rest (heals, rerolls, the frantic timer) straight from here.
+##
+##   what                         기본     하드     챌린지   goes to
+##   enemy HP                     ×1.00    ×1.60    ×2.10    Tune.hp
+##   enemy damage                 ×1.00    ×1.40    ×1.75    Tune.dmg
+##   time between two wind-ups    ×1.00    ×0.62    ×0.50    Tune.tempo   (the crowd swings more often)
+##   wind-ups in the air at once  +0       +1       +2       Tune.slots
+##   enemy walk speed             ×1.00    ×1.10    ×1.18    Tune.speed
+##   heal after a round           none     none     none     Director._stage_clear
+##   heal after a boss round      none     none     none
+##   rerolls per run              1        1        0        Director._reset
+##   the round turns frantic at   55 s     45 s     36 s     Director._tick_fight
+##
+## 기본 is the game as the fight is tuned (every dial at its default): balance the base game there,
+## and the two harder modes scale from it.
+## Measured on the bot on the 0.4.0 base (weaker stat cards, no free healing, enemy damage ×1.8 and up),
+## ONE seed a run, to round 24 — a reading, not a proof; re-measure whenever the base game moves:
+##   기본     0.7: the chain and the pirate fall at round 18, the ninja reaches 25 (lowest HP 13 %)
+##   하드     0.7: falls at 9 (chain), 11 (ninja), 9 (pirate)
+##            0.95: the chain falls at 20, the pirate at 18, the ninja reaches 25 (lowest HP 34 %)
+##   챌린지   0.95: falls at 15 (chain), 9 (ninja, in two hits), 12 (pirate)
+## The two harder columns were set on the old, easier base and now stack on a harder one: they are due
+## a re-tune once the base game's balance has settled.
+## All three can be chosen from the first launch (nothing is locked behind a clear), each keeps its own
+## best record (Save.best_of), and a saved run remembers the mode it was started in.
+## `Mode.cur` is what the run in progress uses: set it (set_cur) BEFORE Director.start_run / resume.
+
+enum { NORMAL, HARD, CHALLENGE }
+
+const COUNT := 3
+const NAME: Array[String] = ["기본", "하드", "챌린지"]
+const PITCH: Array[String] = [
+	"표준 난이도",
+	"적이 더 단단하고, 더 자주 더 세게 공격",
+	"최고 난이도 · 카드 새로고침 없음",
+]
+## The mode's one colour (a chip, the chosen row): ink, a warm amber, the danger red.
+const COL: Array[Color] = [Color("16181d"), Color("e07a00"), Color("e5283a")]
+
+const HP: Array[float] = [1.0, 1.6, 2.1]
+const DMG: Array[float] = [1.0, 1.4, 1.75]
+const TEMPO: Array[float] = [1.0, 0.62, 0.5]
+const TOKENS: Array[int] = [0, 1, 2]
+const SPEED: Array[float] = [1.0, 1.1, 1.18]
+## The founder's rule (2026-12-26): the hero is not healed for the round going up, in any mode. Health
+## comes back only from what the player chose (a life-steal card, a trait) or a stated special case.
+const CLEAR_HEAL: Array[float] = [0.0, 0.0, 0.0]
+const BOSS_HEAL: Array[float] = [0.0, 0.0, 0.0]
+const REROLLS: Array[int] = [1, 1, 0]
+const FRENZY_AT: Array[float] = [55.0, 45.0, 36.0]
+
+static var cur: int = NORMAL
+
+
+static func clampm(m: int) -> int:
+	return clampi(m, NORMAL, CHALLENGE)
+
+
+## Choose the mode of the run about to start (or being restored) and set the fight's dials to it.
+static func set_cur(m: int) -> void:
+	cur = clampm(m)
+	Tune.apply(HP[cur], DMG[cur], TEMPO[cur], SPEED[cur], TOKENS[cur])
+
+
+static func name_of(m: int) -> String:
+	return NAME[clampm(m)]
+
+
+static func col(m: int) -> Color:
+	return COL[clampm(m)]
+
+
+static func clear_heal(boss: bool) -> float:
+	return BOSS_HEAL[cur] if boss else CLEAR_HEAL[cur]
+
+
+static func rerolls() -> int:
+	return REROLLS[cur]
+
+
+static func frenzy_at() -> float:
+	return FRENZY_AT[cur]

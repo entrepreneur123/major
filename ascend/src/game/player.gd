@@ -1,25 +1,22 @@
 class_name Player
 extends Actor
 ## The stick figure the player controls: stats, hooks, the action system (basic combo, skill,
-## sub skill, dash), damage intake and drawing. Job-specific behaviour lives in src/jobs/*.gd.
+## sub skill), damage intake and drawing. Job-specific behaviour lives in src/jobs/*.gd.
+##
+## THERE IS NO DODGE. Moving is the hero's only defence, so the stick is tuned to be exact: the first
+## frame of a push already moves (START_KICK), a reversal keeps nothing of the old direction, a
+## release stops within three frames. (`cd_dash` / `dash_cd()` are kept as inert names so older
+## callers still compile; no action of kind &"dash" exists any more.)
 
-const ACCEL := 3600.0             # px/s²: full speed two frames after the first-frame kick
+const ACCEL := 4200.0             # px/s²: full speed two frames after the first-frame kick
 const DECEL := 4400.0             # a stop takes about three frames: crisp, with a trace of weight
-const TURN_BOOST := 1.6           # × rate while the stick pulls against the current velocity
-const START_KICK := 0.5           # share of the wanted speed the hero already has on the first frame
+const TURN_BOOST := 1.6           # × rate while the stick pulls across the current velocity
+const START_KICK := 0.6           # share of the wanted speed the hero already has on the first frame
 const WALL_SLIDE := 0.6           # how much of a diagonal push into the border is kept along it
 const BODY_PUSH := 90.0           # px/s enemy bodies push the hero out of an overlap (far below his own speed)
 const BODY_SLOW := 0.55           # speed factor while wading into an enemy body: slowed, never locked
 const LUNGE_GUESS := 24.0         # lunge assumed for a combo step that has not been swung yet
-const ESCAPE_DIRS := 12           # directions an idle dash chooses between
-const ESCAPE_ROOM := 260.0        # ... more room than this around the landing spot is not worth more
 const MOVE_K_RATE := 2.5          # per second: how fast the run speed eases between "running" and "swinging on the run"
-const DASH_CARRY := 1.5           # x run speed: the most momentum a dash hands on when it ends or is cut short
-const DASH_SKID := 0.6            # x run speed: what is left of it when nobody steers (a short skid)
-const SKILL_DASH_WAIT := 1.0      # s a dash tapped during the hero's own skill waits for the skill to let go
-const DASH_DIST := 170.0
-const DASH_TIME := 0.16
-const DASH_IFRAMES := 0.22
 const BLEND_TIME := 0.06
 const RUN_PHASE_PER_PX := 0.052
 
@@ -51,13 +48,11 @@ var _strike_f: float = 0.0         # fraction of the running action at which its
 var _track: bool = false           # the running basic still re-aims at its target (until the strike)
 var _lunge_memo := PackedFloat32Array()   # per combo step: how far that swing lunges when the stick is idle
 var _move_k: float = 1.0           # movement multiplier in use (eased between a free run and a swing on the run)
-var _dash_f: float = 0.0           # how far the running dash has got (0..1)
-var _skill_rt: float = -1.0        # real time the skill that keeps the hero busy started (< 0: none)
 
 var cd_skill := Cooldown.new()
 var cd_sub := Cooldown.new()
-var cd_dash := Cooldown.new()
-var sub_skill: Dictionary = {}     # {"label": String, "cd": float, "cast": Callable(p) -> Dictionary}
+var cd_dash := Cooldown.new()      # INERT (there is no dash): never started, always ready. Kept for old callers.
+var sub_skill: Dictionary = {}     # {"label": String, "cd": float, "cast": Callable(p) -> Dictionary, "icon": StringName}
 
 var invuln_until: float = 0.0
 var mercy_until: float = 0.0
@@ -74,6 +69,7 @@ var run_phase: float = 0.0
 var anim_time: float = 0.0
 
 var _hooks: Dictionary = {}
+var _keeps: Dictionary = {}          # keep(): card id -> [read, write]
 var _ev_i: int = 0
 var _act_serial: int = 0
 var _lunge_prev: float = 0.0
@@ -85,9 +81,6 @@ var _loco := Rig.new_pose()        # locomotion pose used for the free-legs laye
 var _loco_idle := Rig.new_pose()
 var _leg_run: float = 0.0          # 0 = standing legs, 1 = running legs (smoothed)
 var _blend_t: float = 0.0
-var _dash_from: Vector2
-var _dash_dir: Vector2
-var _ghost_t: float = 0.0
 var _ls_t: float = 0.0
 var _ls_healed: float = 0.0
 var _death_t: float = 0.0
@@ -95,10 +88,6 @@ var _regen_acc: float = 0.0
 
 static var HURT_POSE: PackedFloat32Array = Rig.pose({
 	"torso": -22, "spine": -20, "head": 14, "armF": 40, "elbowF": 44, "armB": 62, "elbowB": 40, "legF": 24, "kneeF": 20, "legB": -24, "kneeB": 26,
-})
-static var DASH_POSE: PackedFloat32Array = Rig.pose({
-	"torso": 64, "spine": -10, "head": -36, "armF": -70, "elbowF": 8, "armB": -94, "elbowB": 6, "strAB": 0.18,
-	"legF": 60, "kneeF": 92, "legB": -60, "kneeB": 4, "strLB": 0.26, "rootY": 10,
 })
 static var DOWN_POSE: PackedFloat32Array = Rig.pose({
 	"rot": -90, "torso": 9, "spine": 6, "head": 16, "armF": 174, "elbowF": 12, "armB": 14, "elbowB": 10,
@@ -108,7 +97,6 @@ static var DOWN_POSE: PackedFloat32Array = Rig.pose({
 # ---- body animation shared by every job (the figure faces right; see Rig for the channels) ----
 const DEATH_LEN := 0.9
 const SKID_LEN := 0.34
-const LAND_LEN := 0.38
 
 ## Struck from the front: the blow lifts the hero onto the back foot — chest and head thrown
 ## back in one bow, the front knee jerked up, one arm flung high and the other out behind. That
@@ -135,30 +123,6 @@ static var HURT_F: Array = Rig.clip(Rig.STANCE, [
 	{"t": 1.0, "p": {"torso": 10, "spine": 5, "head": 2, "armF": 22, "elbowF": 32, "armB": -8, "elbowB": 28,
 		"legF": 18, "kneeF": 16, "legB": -14, "kneeB": 12}, "e": "in_out_sine"},
 ], {"lag": {"head": 0.04, "armB": 0.03}})
-## Dash (ten frames): a DART — head first, the rear leg and both arms streaming out behind,
-## stretched — that barely changes while it flies, then a hard landing in a runner's lunge: the
-## lead knee folded under the chest, the rear leg long behind on its toe (never a knee or a shin
-## on the floor), one hand down ahead and the other arm still out behind. LAND takes over from there.
-static var DASH: Array = Rig.clip(Rig.STANCE, [
-	{"t": 0.0, "p": {"torso": 76, "spine": -8, "head": -48, "armF": -86, "elbowF": 4, "strAF": 0.26, "armB": -104, "elbowB": 4, "strAB": 0.32,
-		"legF": 62, "kneeF": 116, "legB": -74, "kneeB": 0, "strLB": 0.44, "rootY": 12, "twist": 3}},
-	{"t": 0.52, "p": {"torso": 70, "spine": -3, "head": -42, "armF": -94, "elbowF": 6, "strAF": 0.14, "armB": -110, "elbowB": 6, "strAB": 0.18,
-		"legF": 76, "kneeF": 100, "legB": -66, "kneeB": 8, "strLB": 0.24, "rootY": 12, "twist": 3}, "e": "out_quad"},
-	{"t": 0.8, "p": {"torso": 44, "spine": 14, "head": -34, "armF": 26, "elbowF": 14, "armB": -84, "elbowB": 16,
-		"legF": 69, "kneeF": 104, "legB": -39, "kneeB": 27, "squash": -0.16, "twist": 2}, "e": "in_quad"},
-	{"t": 1.0, "prev": true, "p": {"squash": -0.09, "torso": 38, "armF": 18, "armB": -70, "legF": 67, "kneeF": 95, "kneeB": 21}, "e": "out_quad"},
-])
-## Dashing up or down the screen there is no side to dive to: a PENCIL — tall and thin along the
-## line of travel, arms pinned, feet together — that lands in the same lunge.
-static var DASH_V: Array = Rig.clip(Rig.STANCE, [
-	{"t": 0.0, "p": {"torso": 12, "spine": 6, "head": -10, "armF": -16, "elbowF": 20, "armB": -34, "elbowB": 22,
-		"legF": 12, "kneeF": 26, "legB": -8, "kneeB": 40, "rootY": 2, "squash": 0.26, "headSq": 0.1}},
-	{"t": 0.52, "p": {"torso": 16, "spine": 8, "head": -12, "armF": -22, "elbowF": 26, "armB": -40, "elbowB": 26,
-		"legF": 18, "kneeF": 36, "legB": -6, "kneeB": 52, "rootY": 3, "squash": 0.16, "headSq": 0.06}, "e": "out_quad"},
-	{"t": 0.8, "p": {"torso": 44, "spine": 14, "head": -34, "armF": 26, "elbowF": 14, "armB": -84, "elbowB": 16,
-		"legF": 69, "kneeF": 104, "legB": -39, "kneeB": 27, "squash": -0.16, "twist": 2}, "e": "in_quad"},
-	{"t": 1.0, "prev": true, "p": {"squash": -0.09, "torso": 38, "armF": 18, "armB": -70, "legF": 67, "kneeF": 95, "kneeB": 21}, "e": "out_quad"},
-])
 ## Death: BLASTED off the feet. No two limbs ever do the same thing:
 ##   the BLOW   (the frame hitstop and the slow motion hold) the hips are punched away and
 ##              everything else is left behind: a "<" — chest, head, arms and legs all thrown
@@ -205,15 +169,6 @@ static var SKID: Array = Rig.clip(ZERO, [
 	{"t": 0.64, "p": {"torso": -4, "spine": -2.5, "head": 3, "armF": 9, "armB": 6, "rootX": -1.2, "rootY": 0.6, "squash": -0.015}, "e": "in_out_sine"},
 	{"t": 1.0, "p": {}, "e": "in_out_sine"},
 ], {"lag": {"armB": 0.04, "head": 0.03}})
-## Arriving from a dash: deep in the legs, folded forward, the arms still behind; it springs up
-## a little too far, drops back and is still.
-static var LAND: Array = Rig.clip(ZERO, [
-	{"t": 0.0, "p": {"squash": -0.14, "rootY": 12, "rootX": 4, "torso": 26, "spine": 12, "head": -20, "armF": -8, "elbowF": 10, "armB": -40, "elbowB": 10}},
-	{"t": 0.1, "hold": true, "p": {"rootY": 11, "squash": -0.12}},
-	{"t": 0.36, "p": {"squash": 0.07, "rootY": -2, "rootX": 0, "torso": -6, "spine": -4, "head": 6, "armF": -10, "armB": 12}, "e": "out_cubic"},
-	{"t": 0.66, "p": {"squash": -0.02, "rootY": 0.8, "torso": 1.5, "armF": 3, "armB": -3}, "e": "in_out_sine"},
-	{"t": 1.0, "p": {}, "e": "in_out_sine"},
-])
 ## Turning on the run: the feet are still sliding the old way, so the body drops a little and
 ## pitches into the new direction, arms wide; it drives up out of that. (The run's own start —
 ## low hips, chest down — is already under this layer: it only adds the turn's extra.)
@@ -263,8 +218,10 @@ func set_legacy(from_job: Job, entry: Dictionary) -> void:
 		fn.call(self)
 
 
-func set_sub_skill(label: String, cd: float, cast: Callable) -> void:
-	sub_skill = {"label": label, "cd": cd, "cast": cast}
+## `icon`: the id of the button's picture (src/ui/skill_icons.gd). &"" = the pad picks one from the
+## sub-job (and a plain burst when it knows none): a button never shows text.
+func set_sub_skill(label: String, cd: float, cast: Callable, icon: StringName = &"") -> void:
+	sub_skill = {"label": label, "cd": cd, "cast": cast, "icon": icon}
 
 
 ## Re-read max HP after stat changes. A higher max heals by the gain.
@@ -284,8 +241,9 @@ func area() -> float:
 	return stats.get_stat(&"area")
 
 
+## INERT: there is no dash. Kept (with `cd_dash`) so callers written before it was removed still compile.
 func dash_cd() -> float:
-	return maxf(Cfg.DASH_CD_FLOOR, Cfg.DASH_CD * (1.0 - stats.get_stat(&"dash_cdr")))
+	return 0.0
 
 
 func skill_cd_for(base_cd: float) -> float:
@@ -298,6 +256,27 @@ func on(ev: StringName, fn: Callable, owner_id: StringName = &"") -> void:
 	if not _hooks.has(ev):
 		_hooks[ev] = []
 	_hooks[ev].append([owner_id, fn])
+
+
+## What a card has used up or still owes and a resumed run must not get back (Save.run "keep"): `read`
+## returns it as a plain number, `write` puts that number back on the freshly rebuilt hero.
+func keep(id: StringName, read: Callable, write: Callable) -> void:
+	_keeps[id] = [read, write]
+
+
+func pack_keeps() -> Dictionary:
+	var out := {}
+	for id: StringName in _keeps:
+		out[String(id)] = float((_keeps[id][0] as Callable).call())
+	return out
+
+
+func unpack_keeps(d: Variant) -> void:
+	if not (d is Dictionary):
+		return
+	for id: StringName in _keeps:
+		if (d as Dictionary).has(String(id)):
+			(_keeps[id][1] as Callable).call(float((d as Dictionary)[String(id)]))
 
 
 func off_owner(owner_id: StringName) -> void:
@@ -432,6 +411,9 @@ func tick(dt: float) -> void:
 	if _ls_t <= 0.0:
 		_ls_t = 1.0
 		_ls_healed = 0.0
+		if _ls_show >= maxf(2.0, max_hp * LS_SHOW):
+			G.fx.text(chest() + Vector2(0, -34), "+%d" % int(_ls_show), job_accent(), 20)
+			_ls_show -= floorf(_ls_show)
 	if combo_hits > 0 and G.t > combo_until:
 		combo_hits = 0
 	for i in range(buffs.size() - 1, -1, -1):
@@ -503,33 +485,38 @@ func _tick_move(dt: float) -> void:
 		var along := want.length()
 		if along > full * 0.25:
 			want *= lerpf(along, full, WALL_SLIDE) / along
-	var v2 := vel.length_squared()
 	var w2 := want.length_squared()
+	if w2 > 0.0 and vel.dot(want) < 0.0:
+		# REVERSAL: nothing of the old direction is kept. The part of the speed that runs against the
+		# thumb is dropped on this very frame (what is left is sideways, and the kick below takes over
+		# from a standstill) — the hero never slides on the way he was told to leave.
+		var wn := want / sqrt(w2)
+		vel -= wn * vel.dot(wn)
+	var v2 := vel.length_squared()
 	if w2 > 0.0 and v2 < top * top * 0.04 and w2 * START_KICK * START_KICK > v2:
 		vel = want * START_KICK             # from rest: the very first frame already moves
 		v2 = vel.length_squared()
 	var rate := ACCEL if w2 > v2 else DECEL
-	if want.dot(vel) < 0.0:
-		rate *= TURN_BOOST
+	if w2 > 0.0 and v2 > 0.0 and want.dot(vel) < 0.3 * sqrt(w2 * v2):
+		rate *= TURN_BOOST                  # a sharp turn (the sideways rest of a reversal too) is shed faster
 	vel = vel.move_toward(want, rate * dt)
 	# Enemy bodies: wading into one slows the hero, overlapping ones push him out gently.
 	var wade := 1.0
 	var shove := Vector2.ZERO
-	if not (acting() and act.get("kind", &"") == &"dash"):
-		for e: Enemy in world.enemies:
-			if e.dead or not e.targetable:
-				continue
-			var off := position - e.position
-			var lim := radius + e.radius
-			var d2 := off.length_squared()
-			if d2 >= lim * lim:
-				continue
-			var d := sqrt(d2)
-			var n := off / d if d > 0.5 else Vector2(-float(facing), 0.0)
-			var depth := 1.0 - d / lim              # 0 at the rim, 1 at the centre
-			shove += n * depth
-			if vel.dot(n) < 0.0:
-				wade = minf(wade, lerpf(1.0, BODY_SLOW, minf(depth * 3.0, 1.0)))
+	for e: Enemy in world.enemies:
+		if e.dead or not e.targetable:
+			continue
+		var off := position - e.position
+		var lim := radius + e.radius
+		var d2 := off.length_squared()
+		if d2 >= lim * lim:
+			continue
+		var d := sqrt(d2)
+		var n := off / d if d > 0.5 else Vector2(-float(facing), 0.0)
+		var depth := 1.0 - d / lim              # 0 at the rim, 1 at the centre
+		shove += n * depth
+		if vel.dot(n) < 0.0:
+			wade = minf(wade, lerpf(1.0, BODY_SLOW, minf(depth * 3.0, 1.0)))
 	position += vel * (dt * wade)
 	if shove != Vector2.ZERO:
 		position += shove.limit_length(1.0) * (BODY_PUSH * dt)
@@ -567,15 +554,7 @@ func _tick_pose(dt: float) -> void:
 		_keep_weapons()
 	elif acting():
 		var f := act_frac()
-		if kind == &"dash":
-			Rig.sample(DASH, f, _target)
-			var up := smoothstep(0.35, 0.9, absf(_dash_dir.y))
-			if up > 0.0:
-				Rig.sample(DASH_V, f, _loco)
-				Rig.blend(_target, _target, _loco, up)
-			_keep_weapons()
-			plant = false
-		elif act.has("pose_fn"):
+		if act.has("pose_fn"):
 			act.pose_fn.call(self, f, _target)
 		elif act.has("clip"):
 			# never step over a strike key: the tick that crosses it draws it (and a frozen tick keeps it)
@@ -596,9 +575,8 @@ func _tick_pose(dt: float) -> void:
 		if free_legs():
 			_overlay_legs(dt)
 			legs_run = _leg_run > 0.0
-		if kind != &"dash":
-			# basics step with their lunges; a skill keeps its authored glide unless it asks
-			plant = bool(act.get("plant", kind == &"basic"))
+		# basics step with their lunges; a skill keeps its authored glide unless it asks
+		plant = bool(act.get("plant", kind == &"basic"))
 	elif moving:
 		legs_run = true
 		var gait := _gait(sp)
@@ -636,8 +614,6 @@ func _tick_pose(dt: float) -> void:
 		job.idle_pose(self, _target, anim_time)
 		if _skid_t < SKID_LEN:
 			_add_layer(SKID, _skid_t / SKID_LEN, true)
-	if _land_t < LAND_LEN and stun_t <= 0.0 and kind != &"dash":
-		_add_layer(LAND, _land_t / LAND_LEN, not moving and not acting())
 
 	# --- into the pose: snap on a hit, a short cross-fade into / out of actions, else ease ---
 	if stun_t > 0.0:
@@ -678,16 +654,16 @@ func _tick_pose(dt: float) -> void:
 	Rig.follow(_mo, pose, _out, dt)
 	if legs_run and not acting():
 		_out[Rig.ROOT_Y] = pose[Rig.ROOT_Y]       # the cycle's own bounce keeps the planted foot ON the floor
-	if stun_t <= 0.0 and kind != &"dash":
+	if stun_t <= 0.0:
 		# Actor.squash (a pop on a landing, a recoil) bends the POSE, not the canvas: the line keeps
-		# its weight and the head stays a head. Hurt and dash bring their own squash in their clips.
+		# its weight and the head stays a head. A hurt brings its own squash in its clip.
 		_out[Rig.SQUASH] += squash.y - 1.0
-	_plant_feet(_out, dt, plant and not legs_run, stun_t > 0.0 or (acting() and kind != &"dash"))
+	_plant_feet(_out, dt, plant and not legs_run, stun_t > 0.0 or acting())
 	Rig.solve(_out, j, 1.0, dt)
 
 
-## Edge detection for the body animation: a new hit, starting / stopping, the end of a dash, a
-## turn, a respawn. Everything runs on the world dt (hitstop and slow motion included).
+## Edge detection for the body animation: a new hit, starting / stopping, a turn, a respawn.
+## Everything runs on the world dt (hitstop and slow motion included).
 func _note_events(dt: float, sp: float, moving: bool, kind: StringName) -> void:
 	if _death_t != _death_mark or _dead_open:
 		# back from the dead (tick() only advances _death_t while dead): start clean
@@ -698,7 +674,6 @@ func _note_events(dt: float, sp: float, moving: bool, kind: StringName) -> void:
 		_ft_clear()
 		_hurt_t = 9.0
 		_skid_t = 9.0
-		_land_t = 9.0
 		_turn_t = 9.0
 		_start_k = 0.0
 		_face_prev = facing
@@ -724,14 +699,6 @@ func _note_events(dt: float, sp: float, moving: bool, kind: StringName) -> void:
 	_speed_peak = maxf(sp, _speed_peak - 900.0 * dt)
 	_was_moving = moving
 	_start_k = maxf(0.0, _start_k - dt * 7.0)
-	if kind == &"dash":
-		_was_dash = true
-		_land_t = 9.0
-	elif _was_dash:
-		_was_dash = false
-		_land_t = 0.0
-	else:
-		_land_t += dt
 	_turn_t += dt
 	if facing != _face_prev:
 		_face_prev = facing
@@ -766,7 +733,7 @@ func _hurt_begin() -> void:
 	Rig.solve(_out, j, 1.0, 0.0)
 
 
-## Hurt / dash poses are job-agnostic: keep the way this job holds its weapons.
+## The hurt poses are job-agnostic: keep the way this job holds its weapons.
 func _keep_weapons() -> void:
 	_target[Rig.WEAPON_F] = job.stance[Rig.WEAPON_F]
 	_target[Rig.WEAPON_B] = job.stance[Rig.WEAPON_B]
@@ -978,22 +945,7 @@ func _try_start() -> void:
 	var f := act_frac()
 	var auto: bool = not no_act and act.get("kind", &"") == &"basic"
 	var chain_ok: bool = no_act or f >= float(act.get("cancel", 0.7))
-	# DASH, the reflex. It cuts an auto-attack at ANY moment (the player never chose that swing); it
-	# cuts a skill from its cancel point, or before its first strike when the skill allows that.
-	var dash_ok: bool = chain_ok or auto
-	if not dash_ok and act.get("dash_cancel", false):
-		dash_ok = f < float(act.get("strike_t", 0.0))
-	# A dash tapped while the hero is busy with his own skill is not lost (the tap used to expire
-	# long before the skill's cancel point): it comes out the moment the skill lets go.
-	var dash_buf := Cfg.DASH_BUFFER
-	if _skill_rt >= 0.0:
-		dash_buf = clampf(G.rt - _skill_rt, dash_buf, SKILL_DASH_WAIT)
-		if no_act:
-			_skill_rt = -1.0            # the skill is over: the press's last chance
-	if dash_ok and cd_dash.ready() and Pad.take(&"dash", dash_buf, Cfg.HOLD_BUFFER):
-		start_action(_dash_action())
-		return
-	# SKILLS, the player's own taps. They interrupt an auto-attack at once too — unless its hit lands
+	# SKILLS, the player's only buttons. They interrupt an auto-attack at once — unless its hit lands
 	# within the next few frames: then the hit lands first (never felt, and never a lost hit).
 	var cast_ok: bool = chain_ok
 	if auto and not cast_ok:
@@ -1020,7 +972,8 @@ func _try_start() -> void:
 	# AUTO-ATTACK: the basic combo runs by itself while an enemy is in reach, and only then.
 	if not chain_ok or job.combo_len <= 0:
 		return
-	if G.t > combo_reset_at:
+	# (the clock of the combo only runs while no basic does: a slow one is longer than that)
+	if not auto and G.t > combo_reset_at:
 		combo_step = 0
 	var cs := combo_step % job.combo_len
 	var reach := engage_reach()
@@ -1030,7 +983,7 @@ func _try_start() -> void:
 	if auto_target(reach) == null and not (Pad.take(&"attack") or Pad.down(&"attack")):
 		# WALK-CANCEL. Past its cancel point an action is only recovery: the thumb pushing the stick
 		# ends it, so the hero never stands waiting for an animation to finish.
-		if not no_act and Pad.steering() and act.get("kind", &"") != &"dash" and float(act.get("move", 0.2)) < 1.0:
+		if not no_act and Pad.steering() and float(act.get("move", 0.2)) < 1.0:
 			cancel_action()
 		return
 	var b := job.basic(self, cs)
@@ -1082,10 +1035,6 @@ func start_action(a: Dictionary) -> void:
 	act = a
 	_act_serial += 1
 	act_t = 0.0
-	if a.get("kind", &"") != &"skill":
-		_skill_rt = -1.0
-	elif _skill_rt < 0.0:
-		_skill_rt = G.rt                # (a skill made of several actions counts from its first)
 	_ev_i = 0
 	_lunge_prev = 0.0
 	_clip_f = 0.0
@@ -1093,6 +1042,7 @@ func start_action(a: Dictionary) -> void:
 	var d := float(a.get("dur", 0.3))
 	act_dur = maxf(0.05, d / stats.get_stat(&"aspd")) if a.get("aspd", false) else d
 	var evs: Array = a.get("events", [])
+	_in_time_order(evs)
 	_strike_f = float(a.get("strike_t", float(evs[0].t) if not evs.is_empty() else 0.0))
 	_choose_aim(a)
 	# A basic keeps re-aiming at its target until the strike, so a swing started on the move still
@@ -1100,6 +1050,18 @@ func start_action(a: Dictionary) -> void:
 	_track = aim_target != null and a.get("kind", &"") == &"basic" and bool(a.get("aim_track", true))
 	if a.has("on_start"):
 		a.on_start.call(self)
+
+
+## The events of an action fire in the order of their list, so an entry behind a later one would wait for it:
+## put them in order of time (in place, equal times keep their order; nothing moves in a list that is in order).
+static func _in_time_order(evs: Array) -> void:
+	for i in range(1, evs.size()):
+		var j := i
+		while j > 0 and float(evs[j].t) < float(evs[j - 1].t):
+			var swap: Variant = evs[j]
+			evs[j] = evs[j - 1]
+			evs[j - 1] = swap
+			j -= 1
 
 
 func cancel_action() -> void:
@@ -1249,173 +1211,11 @@ func melee(h: Hit, reach: float, half_deg: float, forward: float = 0.0) -> int:
 ## captured at the press (a buffered tap keeps its direction however late it comes out), else the
 ## last push if it is still fresh. ZERO: nowhere.
 func _pushed_dir(kind: StringName) -> Vector2:
-	if kind == &"dash" or kind == &"skill" or kind == &"sub":
+	if kind == &"skill" or kind == &"sub":
 		var at_press := Pad.press_dir(kind)
 		if at_press != Vector2.ZERO:
 			return at_press
 	return Pad.recent_dir()
-
-
-func _dash_action() -> Dictionary:
-	return {
-		"id": &"dash", "kind": &"dash", "dur": DASH_TIME, "move": 0.0, "aim": "keep", "cancel": 0.75, "aim_pose": 0.0,
-		"pose_fn": func(_p: Player, _f: float, out: PackedFloat32Array) -> void: Rig.copy(out, DASH_POSE),
-		"on_start": _dash_start, "on_update": _dash_update, "on_end": _dash_end,
-	}
-
-
-func _dash_start(_p: Player) -> void:
-	# One thumb: the tap that dashes is the thumb LEAVING the stick. So: the stick if it is held,
-	# else where it was pushed a moment ago, else the way out of trouble.
-	var stick := Pad.stick
-	_dash_dir = stick.normalized() if stick.length() > 0.3 else _pushed_dir(&"dash")
-	if _dash_dir == Vector2.ZERO:
-		_dash_dir = _escape_dir()
-	_dash_from = position
-	_dash_f = 0.0
-	face_dir(_dash_dir)
-	vel = Vector2.ZERO
-	set_invuln(DASH_IFRAMES)
-	cd_dash.start(dash_cd(), Cfg.DASH_CD_FLOOR)
-	_ghost_t = 0.0
-	Sfx.play(&"dash")
-	G.fx.dust(position, 5)
-	G.fx.ghost(self, 0.24)
-	pop_squash(1.22, 0.82)
-	emit1(&"dash_start", _dash_dir)
-
-
-func _dash_update(_p: Player, f: float, dt: float) -> void:
-	# The burst is over once the dash is no faster than a run: a thumb that is steering takes over
-	# right there, so a dash flows into the run without the dip of its last frames.
-	if f > 0.5 and Pad.steering() and _dash_speed(f) <= stats.get_stat(&"move") * speed_mul():
-		_end_action(false)
-		return
-	_dash_f = f
-	var u := Mx.ease(Mx.E.OUT_QUAD, f)
-	position = Mx.clamp_to_rect(_dash_from + _dash_dir * DASH_DIST * u, Cfg.ARENA, Cfg.ARENA_PAD)
-	_ghost_t += dt
-	if _ghost_t >= 0.035:
-		_ghost_t = 0.0
-		G.fx.ghost(self, 0.22)
-
-
-## Speed of the dash (px/s) at fraction `f`: the slope of its ease-out curve.
-func _dash_speed(f: float) -> float:
-	return 2.0 * (1.0 - clampf(f, 0.0, 1.0)) * DASH_DIST / DASH_TIME
-
-
-## The dash hands its momentum on: it ends (or is cut by an attack) at the speed it has, never at a
-## dead stop followed by a restart. Steering: along the stick, at least at run speed. Nobody
-## steering: a short skid along the dash.
-func _dash_end(_p: Player, _interrupted: bool) -> void:
-	var top := stats.get_stat(&"move") * speed_mul()
-	var carry := minf(_dash_speed(_dash_f), top * DASH_CARRY)
-	if Pad.steering():
-		var sd := Pad.stick.normalized()
-		vel = sd * maxf(top, carry * maxf(0.0, sd.dot(_dash_dir)))
-	else:
-		vel = _dash_dir * minf(carry, top * DASH_SKID)
-	emit2(&"dash", _dash_from, position)
-
-
-## A dash tapped while standing (nothing held, nothing remembered) means "get me OUT":
-##   1. out of the warning the hero stands in, by the shortest way (the most urgent warning first);
-##   2. THROUGH a shockwave that is about to arrive (the i-frames carry him across its edge);
-##   3. to the most open spot a dash can reach: far from every enemy, not into another warning, not
-##      into the border — which, with a single enemy near, is simply "away from it";
-##   4. with nobody on the court: the way he faces.
-func _escape_dir() -> Vector2:
-	var out := Vector2.ZERO
-	var soonest := INF
-	for t: Telegraph in world.telegraphs:
-		if t.fired or t.cancelled:
-			continue
-		var left := t.dur - t.t
-		if left < soonest and t.contains(position, radius * 2.0 + 16.0):
-			soonest = left
-			out = _way_out(t)
-	if out != Vector2.ZERO:
-		return _open_dir(out)
-	for ring: Dictionary in world.rings:
-		if bool(ring.done):
-			continue
-		var c: Vector2 = ring.pos
-		var dist := position.distance_to(c)
-		var gap := dist - float(ring.r)
-		if gap > 0.0 and gap < float(ring.speed) * 0.35 and dist > 1.0:
-			return (c - position) / dist
-	var near := world.nearest_enemy(position)
-	if near == null:
-		return Vector2(facing, 0)
-	var away := position - near.position
-	away = away.normalized() if away.length_squared() > 1.0 else Vector2(-facing, 0)
-	var best := away
-	var best_score := -INF
-	for k in ESCAPE_DIRS:
-		var d := away.rotated(TAU * float(k) / float(ESCAPE_DIRS))
-		var land := Mx.clamp_to_rect(position + d * DASH_DIST, Cfg.ARENA, Cfg.ARENA_PAD)
-		var room := ESCAPE_ROOM                 # px to the nearest enemy from where the dash lands
-		for e: Enemy in world.enemies:
-			if not e.dead and e.targetable:
-				room = minf(room, land.distance_to(e.position) - e.radius)
-		var score := room + land.distance_to(position) * 0.5 + d.dot(away) * 24.0
-		for t: Telegraph in world.telegraphs:
-			if not t.fired and not t.cancelled and t.contains(land, radius * 2.0):
-				score -= 400.0
-		if score > best_score:
-			best_score = score
-			best = d
-	return best
-
-
-## Shortest way out of a warning shape for a body standing in it.
-func _way_out(t: Telegraph) -> Vector2:
-	var v := position - t.pos
-	var d := v.length()
-	match t.shape:
-		Telegraph.Shape.SECTOR:
-			if d < 6.0:
-				return -t.dir                      # at the apex: step behind the swing
-			var ang := t.dir.angle_to(v)
-			var side := t.half - absf(ang)
-			if t.half < PI * 0.5 - 0.05 and side >= 0.0 and d * sin(side) < t.r - d:
-				var sgn := 1.0 if ang >= 0.0 else -1.0
-				return t.dir.rotated(sgn * (t.half + PI * 0.5))    # across the nearer edge of the fan
-			return v / d
-		Telegraph.Shape.STRIP:
-			var along := v.dot(t.dir)
-			var lat := t.dir.cross(v)
-			if t.length - along < t.width * 0.5 - absf(lat):
-				return t.dir                       # the far end is the nearest edge
-			var nrm := t.dir.orthogonal()
-			if absf(lat) > 1.0:
-				return nrm * (-1.0 if lat > 0.0 else 1.0)
-			return nrm if (position + nrm * 100.0).length_squared() < (position - nrm * 100.0).length_squared() else -nrm
-	if d > 3.0:
-		return v / d
-	if t.owner != null and is_instance_valid(t.owner) and t.owner.position.distance_squared_to(position) > 9.0:
-		return (position - t.owner.position).normalized()
-	return Vector2(-facing, 0)
-
-
-## `d`, or a neighbouring direction when `d` would spend most of the dash against the border.
-func _open_dir(d: Vector2) -> Vector2:
-	var best := d
-	var best_run := _dash_run(d)
-	if best_run >= DASH_DIST * 0.6:
-		return d
-	for k: float in [0.5, -0.5, 1.0, -1.0]:
-		var c := d.rotated(k * PI * 0.5)
-		var run := _dash_run(c)
-		if run > best_run + 20.0:
-			best_run = run
-			best = c
-	return best
-
-
-func _dash_run(d: Vector2) -> float:
-	return Mx.clamp_to_rect(position + d * DASH_DIST, Cfg.ARENA, Cfg.ARENA_PAD).distance_to(position)
 
 
 # --- damage intake --------------------------------------------------------------------------------------
@@ -1425,11 +1225,7 @@ func take_hit(h: Hit) -> bool:
 	if dead or G.cheat_invincible:
 		return false
 	if is_invuln():
-		if acting() and act.get("kind", &"") == &"dash" or G.t < invuln_until and G.t >= mercy_until:
-			emit1(&"dodge", h)
-			G.fx.text(chest() + Vector2(0, -40), "회피", Pal.DARK, 22)
-			Sfx.play(&"ui_ready", 0.7, 1.5)
-		return false
+		return false                    # (a skill's own cast, the beat after a hit, a cinematic: nothing is shown)
 	h.amount = h.amount * (1.0 - stats.get_stat(&"def")) * stats.get_stat(&"taken_mul")
 	emit1(&"pre_hurt", h)
 	if h.amount <= 0.0:
@@ -1490,14 +1286,47 @@ func heal(n: float, show: bool = true) -> float:
 	return got
 
 
-## Lifesteal with the 5%-of-max-HP-per-second cap.
+## LIFE STEAL. In a game without free healing this is one budget: every life-steal card pays into it
+## through leech(), so copies and kinds of cards add up only as far as it goes. Measured over whole rounds
+## (--tool=cards_leech): one 희귀 card gives back about 6 to 10 % of max health a round, never more than LS_ROUND.
+const LS_SEC := 0.04              # ... of max health in one second at most (a skill in a crowd is not a full heal)
+const LS_ROUND := 0.24            # ... and in one round
+const LS_SHOW := 0.03             # healed since the last "+n" before the next one comes up (never a number a second)
+
+
 func lifesteal(dmg: float) -> void:
 	var ls := stats.get_stat(&"lifesteal")
-	if ls <= 0.0:
-		return
-	var room := max_hp * 0.05 - _ls_healed
-	var got := heal(minf(dmg * ls, room), false)
+	if ls > 0.0:
+		leech(dmg * ls)
+
+
+## Give back `n` health out of the life-steal budget. Returns what was really healed.
+func leech(n: float) -> float:
+	if n <= 0.0 or dead or hp >= max_hp:
+		return 0.0
+	if int(vars.get(&"ls_stage", -1)) != world.stage:          # (vars: a new or a resumed run starts clean)
+		vars[&"ls_stage"] = world.stage
+		_ls_round = 0.0
+	var got := heal(minf(n, minf(max_hp * LS_SEC - _ls_healed, max_hp * LS_ROUND - _ls_round)), false)
 	_ls_healed += got
+	_ls_round += got
+	_ls_show += got
+	return got
+
+
+## What life steal gave back this round, as a share of max health (FightSave: leaving and resuming must not
+## fill the round's budget up again).
+func leeched() -> float:
+	return _ls_round / maxf(max_hp, 1.0) if int(vars.get(&"ls_stage", -1)) == world.stage else 0.0
+
+
+func set_leeched(share: float) -> void:
+	vars[&"ls_stage"] = world.stage
+	_ls_round = max_hp * clampf(share, 0.0, LS_ROUND)
+
+
+var _ls_round: float = 0.0        # healed by life steal this round
+var _ls_show: float = 0.0         # ... and not yet shown (LS_SHOW)
 
 
 func add_shield(n: float) -> void:
@@ -1525,8 +1354,6 @@ var _was_moving: bool = false
 var _speed_peak: float = 0.0
 var _start_k: float = 0.0
 var _skid_t: float = 9.0
-var _was_dash: bool = false
-var _land_t: float = 9.0
 var _turn_t: float = 9.0
 var _face_prev: int = 1
 var _ph_legs: float = 0.0
@@ -1553,6 +1380,7 @@ func draw_face() -> float:
 
 
 func _draw() -> void:
+	_reach_update()
 	if cloaked:
 		return
 	if not dead and stun_t > _stun_prev + 0.0001:
@@ -1600,3 +1428,142 @@ func _dead_figure() -> Rig.Joints:
 	Rig.solve(_dead_pose, _dead_j, 1.0, maxf(t - _dead_seen, 0.0))
 	_dead_seen = t
 	return _dead_j
+
+
+# --- the reach mark (drawing only) -----------------------------------------------------------------
+# The auto attack starts when an enemy's EDGE comes within engage_reach() of the hero. This is that
+# distance, shown the hero's way: a thin, light, BROKEN ring in his job's colour on the ground under
+# everything (under the enemies' red warnings too). Never red, never filled, never solid: it cannot
+# be read as a warning. Each job breaks it in its own hand:
+#   chain   links: a bar, a rivet, a bar ...       ninja   thin slanted cuts
+#   pirate  short heavy stubs                      no job  plain dots
+# It is there WHEN IT MATTERS and gone when the fight itself says it:
+#   an enemy is coming up to the edge of the reach  ->  all of it ("one more step and I strike")
+#   he stands still with enemies on the field       ->  most of it
+#   he is swinging, or somebody is already in reach ->  nothing (no node is redrawn, it costs nothing)
+#   he swung a moment ago (REACH_CALM)              ->  nothing yet: between two swings of a fight the
+#                                                       next enemy is always "coming up to the edge", and
+#                                                       a ring that blinks for 0.1 s tells nobody anything
+# Its marks GROW out and run back in; nothing fades see-through.
+# All of it hangs off _draw(): a headless run never executes it, so it cannot touch a fight's outcome.
+
+const REACH_Z := -6            # under the ground layer (-5: warnings, ground marks), over the floor
+const REACH_NEAR := 90.0       # px outside the reach at which a coming enemy brings the mark out
+const REACH_STILL := 0.7       # how much of it is out while he just stands
+const REACH_IN := 5.0          # per second: out in 0.2 s ...
+const REACH_OUT := 9.0         # ... back in a little faster
+const REACH_TINT := 0.5        # the job colour laid over white (the jobless hero's ink: 0.3)
+const REACH_CALM := 0.5        # real seconds after his last swing / stun before the mark may come out again
+
+
+class ReachMark extends Node2D:
+	var host: Player
+
+	func _draw() -> void:
+		if host != null and is_instance_valid(host):
+			host.reach_paint(self, host._reach_k)
+
+
+var _reach_node: ReachMark = null
+var _reach_k: float = 0.0        # how far the marks are out (0 = nothing is drawn)
+var _reach_rt: float = 0.0       # real time of the last update
+var _reach_r: float = 0.0        # the radius it was last drawn at
+var _reach_busy: float = -10.0   # real time he was last seen swinging or stunned
+
+
+## The colour of the hero's job (plain ink without one). A job script that is not one of the three
+## below says its own by declaring `var accent: Color` (read with get(): nothing else is needed).
+func job_accent() -> Color:
+	if job != null:
+		match job.id:
+			&"chain": return Pal.CHAIN
+			&"ninja": return Pal.NINJA
+			&"pirate": return Pal.PIRATE
+		var own: Variant = job.get(&"accent")
+		if own is Color:
+			var c: Color = own
+			return c
+	return Pal.HERO
+
+
+## How much of the mark the moment calls for (0..1).
+func _reach_want() -> float:
+	if acting() or stun_t > 0.0:
+		_reach_busy = G.rt
+		return 0.0
+	if dead or cloaked or input_locked or job == null or world == null or G.rt - _reach_busy < REACH_CALM:
+		return 0.0
+	var reach := engage_reach()
+	var best := INF
+	for e: Enemy in world.enemies:
+		if e.dead or not e.targetable or e.state == &"spawn":
+			continue
+		var d := position.distance_to(e.position) - e.radius
+		if d < best:
+			best = d
+	if best <= reach or best == INF:
+		return 0.0
+	if best <= reach + REACH_NEAR:
+		return 1.0
+	return REACH_STILL if vel.length_squared() < 36.0 else 0.0
+
+
+func _reach_update() -> void:
+	if _reach_node == null:
+		_reach_node = ReachMark.new()
+		_reach_node.host = self
+		_reach_node.z_as_relative = false
+		_reach_node.z_index = REACH_Z
+		_reach_node.material = Ink.mat()
+		add_child.call_deferred(_reach_node)
+		_reach_rt = G.rt
+		return
+	var dt := clampf(G.rt - _reach_rt, 0.0, 0.1)
+	_reach_rt = G.rt
+	var want := _reach_want()
+	var k := move_toward(_reach_k, want, (REACH_IN if want > _reach_k else REACH_OUT) * dt)
+	var r := engage_reach() if job != null else 0.0
+	if k == _reach_k and (k <= 0.0 or is_equal_approx(r, _reach_r)):
+		return
+	_reach_k = k
+	_reach_r = r
+	_reach_node.queue_redraw()
+
+
+## Paint the reach mark round the origin of `ci` with `k` (0..1) of it out.
+func reach_paint(ci: CanvasItem, k: float) -> void:
+	if k <= 0.01 or job == null:
+		return
+	var r := engage_reach()
+	var ink := job_accent()
+	var col := Pal.tint(ink, 0.3 if ink == Pal.HERO else REACH_TINT)
+	var grow := Mx.ease(Mx.E.OUT_CUBIC, k)
+	match job.id:
+		&"chain":
+			# links: a bar along the ring, a rivet between two bars
+			var n := maxi(8, int(round(TAU * r / 46.0)))
+			var half := 12.5 * grow / r
+			for i in n:
+				var a := TAU * float(i) / float(n)
+				Ink.stroke(ci, Mx.dir(a - half) * r, Mx.dir(a + half) * r, 2.2, col)
+				if k > 0.5:
+					Ink.disc(ci, Mx.dir(a + PI / float(n)) * r, 1.9, col)
+		&"ninja":
+			# thin cuts across the ring, all leaning the same way
+			var n2 := maxi(8, int(round(TAU * r / 34.0)))
+			for i in n2:
+				var a2 := TAU * float(i) / float(n2)
+				var at := Mx.dir(a2) * r
+				var lean := Mx.dir(a2 + 1.05) * (8.0 * grow)
+				Ink.taper(ci, at - lean, at + lean, 2.4, 0.6, col)
+		&"pirate":
+			# short heavy stubs
+			var n3 := maxi(8, int(round(TAU * r / 30.0)))
+			var half3 := 6.5 * grow / r
+			for i in n3:
+				var a3 := TAU * float(i) / float(n3)
+				Ink.seg(ci, Mx.dir(a3 - half3) * r, Mx.dir(a3 + half3) * r, 3.2, col)
+		_:
+			var n4 := maxi(8, int(round(TAU * r / 24.0)))
+			for i in n4:
+				Ink.disc(ci, Mx.dir(TAU * float(i) / float(n4)) * r, 2.1 * grow, col)

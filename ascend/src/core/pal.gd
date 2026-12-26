@@ -12,12 +12,20 @@ class_name Pal
 ##
 ## CONTRAST (WCAG ratio against LIGHT, measured with contrast(); `--tool=enemy_sheet --sheet=pal`
 ## prints the table): DARK 18.8 · MID 3.3 · DANGER 4.1 · CHAIN 5.1 / CHAIN_B 2.6 · NINJA 6.0 /
-## NINJA_B 3.3 · PIRATE 3.3 / PIRATE_B 2.1 · AWAKEN 4.1 · HEAL 3.0 · SHIELD 2.6 · GOLD 1.8.
+## NINJA_B 3.3 · PIRATE 6.4 / PIRATE_B 2.0 · AWAKEN 4.1 · HEAL 3.0 · SHIELD 2.6 · GOLD 1.8.
 ##   - Anything >= 3 reads alone on white as a thin line or small text.
 ##   - The _B siblings and SHIELD read alone as flat SHAPES (slash cores, sparks), not as hairlines.
 ##   - GOLD / CRIT / ELITE are light: use them as a FILL next to ink (a burst behind a black number,
 ##     a mark with an ink edge), never as a thin line or text on white by themselves.
-##   - Player colours never come close to DANGER: no job accent sits between hue 335 and 15.
+##   - Player colours never come close to DANGER (hue 357): no job accent sits within 40 degrees of
+##     it (none between hue 317 and 37), and none may be a colour a red-green colour-blind eye takes
+##     for it. Measured (CIEDE2000 against DANGER; normal / deuteranopia / protanopia, Machado 2009):
+##       CHAIN 47 / 66 / 55 · NINJA 44 / 66 / 56 · PIRATE 54 / 43 / 27 · PIRATE_B 64 / 40 / 41.
+##     The pirate's first accent was an orange (hue 23): 15 / 6 / 12 against DANGER and 10 / 4
+##     against GOLD: one olive with both to that eye. A warm accent cannot pass, so he took the sea's.
+##   - RED IS THE ENEMY'S, GOLD IS THE REWARD'S: the hero's side never paints either as an attack, and
+##     never leaves a FILLED area waiting on the ground. A hero's mark that waits (a thrown keg's
+##     landing ring, the reach ring) is a thin OUTLINE in the job's accent.
 
 const LIGHT := Color("ffffff")          # the ground, the fill of every outlined shape, text on dark
 const DARK := Color("111114")           # ink: outlines, figures, enemies, text
@@ -35,10 +43,35 @@ const HERO := DARK                      # the jobless hero's own effects
 # Job colours: A = the job's accent, B = its brighter sibling (same hue family; slash cores, sparks).
 const NINJA := Color("7a2cf5")
 const NINJA_B := Color("b16cff")
-const PIRATE := Color("f55d00")
-const PIRATE_B := Color("ff9a1f")
+const PIRATE := Color("006a70")         # deep sea teal: far from DANGER in hue (174 degrees) and darker
+const PIRATE_B := Color("30c9c9")       # shallow water
 const CHAIN := Color("1f5eff")          # 사슬꾼
 const CHAIN_B := Color("4da6ff")
+# 마법사: one arcane fuchsia before the awakening, then the element's own pair (jobs/mage_form.gd has the
+# rules). Measured like the other accents (CIEDE2000 against DANGER; normal / deuteranopia / protanopia,
+# Machado 2009) — MAGE 38 / 55 / 50 · FIRE 34 / 12 / 25 · ICE 53 / 53 / 48 · BOLT 49 / 71 / 56.
+#   MAGE   hue 295: the free place between NINJA (263) and AWAKEN (308); teal is the pirate's and the shield's.
+#   FIRE   sits at GOLD's hue on purpose (the lead's ruling: fire cannot be another colour). It is told from
+#          the reward language by FORM alone: a flame is a shape with an ink contour and a pale core. So this
+#          colour is NEVER a number, a text, a pip or a ring on an enemy, a plain disc or a star.
+#   ICE    paler and bluer than the pirate's light teal; hard straight-edged shapes.
+#   BOLT   a deep electric blue line with a white-blue body: every yellow-green that reads on white is DANGER's
+#          twin to a red-green colour-blind eye (5c9c00: 1), every indigo is the ninja's (4338ff: 6).
+const MAGE := Color("a21caf")
+const MAGE_B := Color("e879f9")
+const MAGE_FIRE := Color("eb9500")      # 불의 마법사 (flat fills in an ink contour, embers)
+const MAGE_FIRE_B := Color("ffd426")    # the pale core of a flame (never alone on white)
+const MAGE_ICE := Color("3d9bd9")       # 얼음의 마법사 (thin lines: contrast 3.0)
+const MAGE_ICE_B := Color("c4e8fb")     # the flat face of a crystal, inside its contour
+const MAGE_BOLT := Color("1d1acc")      # 번개의 마법사 (the line of a bolt: contrast 10)
+const MAGE_BOLT_B := Color("c9d4ff")    # its white-blue body
+# 기사: tempered steel, a grey-blue (danger 40 / 42 / 33 in CIEDE2000 for normal, deuteranopia, protanopia).
+const KNIGHT := Color("5b6b84")
+const KNIGHT_B := Color("b9c4d6")
+# 궁수: a deep forest green (danger 70 / 18 / 6: like every green it is told from the enemy's red by FORM, a
+# thin stroke or outline and never a filled patch on the ground; darker than HEAL by 16).
+const ARCHER := Color("0a7d3c")
+const ARCHER_B := Color("7fd6a0")
 const AWAKEN := Color("e012c6")         # awakening accents (on top of the job colours)
 
 const PRISM: Array[Color] = [Color("00b8e6"), Color("f02bd0"), Color("ffc400")]

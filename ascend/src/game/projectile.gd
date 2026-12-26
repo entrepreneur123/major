@@ -104,14 +104,28 @@ func _end() -> void:
 
 
 # --- drawing ------------------------------------------------------------------------------------------
-# Small flat shapes. An ENEMY shot is always the one danger red, whatever `col` says, so a threat in
-# the air can never be mistaken for anything else; the hero's shots are `col` (ink or the job accent).
-# Fast shots drag a short tapered tail; a lobbed shot has a tiny flat mark on the ground under it.
+# One rule, the same as on the ground:  the ENEMY's is the one danger red and FILLED,  the HERO's
+# is a HOLLOW shape in his colour (white inside a coloured contour), never red.
+#   enemy shot  a solid red head whatever `col` says, a red wedge of a tail, and a small flat red
+#               mark on the ground under it: the head flies at chest height, the mark is where it
+#               really is (the point that hits);
+#   hero shot   `col` — and where the caller left it at plain ink, the colour of the hero's job —
+#               as a contour round a white inside, with a thin tail and no ground mark.
+# They differ by form as well as by colour: with the colour taken away one is a solid dot on its
+# ground mark, the other a ring. A lobbed shot keeps its tiny grey mark on the ground under it.
 
 const TAIL_FROM := 220.0       # px/s: slower shots have no tail
 const TAIL_SEC := 0.05         # tail length = speed x this ...
 const TAIL_MAX := 56.0         # ... up to this many px
 const KEY := 2.0               # white keyline around the head, so it stays readable over line art
+const SPOT := 0.4              # how red the ground mark under an enemy shot is (0 = white, 1 = the danger red)
+
+
+## The hero's colour for a shot the caller left at plain ink: his job's (Player.job_accent()).
+func _hero_col() -> Color:
+	if col != Pal.DARK or world == null or world.player == null:
+		return col
+	return world.player.job_accent()
 
 
 func _draw() -> void:
@@ -121,35 +135,53 @@ func _draw() -> void:
 	var c := Vector2(0.0, -height)
 	var sp := vel.length()
 	var d := vel / sp if sp > 1.0 else Vector2.RIGHT
-	var ink := Pal.DANGER if team == 1 else col
+	var foe := team == 1
+	var ink := Pal.DANGER if foe else _hero_col()
 	if lob:
 		var k := clampf(1.0 - (height - 8.0) / maxf(lob_h * 1.6, 1.0), 0.4, 1.0)
 		Ink.ellipse(self, Vector2.ZERO, radius * 0.9 * k, radius * 0.36 * k, Pal.TRACK)
+	elif foe:
+		Ink.ellipse(self, Vector2.ZERO, radius * 1.15, radius * 0.46, Pal.tint(Pal.DANGER, SPOT))
 	var tail := 0.0
 	if sp >= TAIL_FROM and not lob:
 		tail = minf(minf(sp * TAIL_SEC, TAIL_MAX), travelled)
 	match style:
 		&"bullet":
 			var hr := maxf(radius * 0.62, 2.6)
-			Ink.disc(self, c, hr + KEY, Pal.LIGHT)
-			if tail > hr:
-				Ink.taper(self, c - d * tail, c, 0.8, hr * 1.7, ink)
-			Ink.disc(self, c, hr, ink)
+			if foe:
+				Ink.disc(self, c, hr + KEY, Pal.LIGHT)
+				if tail > hr:
+					Ink.taper(self, c - d * tail, c, 0.8, hr * 1.7, ink)
+				Ink.disc(self, c, hr, ink)
+			else:
+				_hollow(c, d, maxf(hr, 4.0), tail, ink)
 		&"blade":
 			# a dart: fat at the back, a point at the front
 			if tail > radius:
-				Ink.taper(self, c - d * (radius * 1.6 + tail), c - d * radius * 1.6, 0.8, radius * 0.7, ink)
+				Ink.taper(self, c - d * (radius * 1.6 + tail), c - d * radius * 1.6, 0.8, radius * (0.7 if foe else 0.3), ink)
 			Ink.taper(self, c - d * radius * 2.2, c + d * radius * 1.4, radius * 0.9 + KEY * 2.0, 1.0 + KEY * 2.0, Pal.LIGHT)
 			Ink.taper(self, c - d * radius * 2.2, c + d * radius * 1.4, radius * 0.9, 1.0, ink)
+			if not foe and radius >= 7.0:
+				# the hero's blade is a contour: white inside
+				Ink.taper(self, c - d * radius * 1.7, c + d * radius * 0.5, radius * 0.9 - 4.4, 0.4, Pal.LIGHT)
 		&"wave":
 			var ang := d.angle()
-			Ink.crescent(self, c - d * radius * 1.6, radius * 2.2, ang - 1.1, ang + 1.1, radius * 0.9, ink, 0.5, 14)
+			Ink.crescent(self, c - d * radius * 1.6, radius * 2.2, ang - 1.1, ang + 1.1, radius * (0.9 if foe else 0.36), ink, 0.5, 14)
 		_:
 			# "stone", "orb" and anything unknown: a ball
-			Ink.disc(self, c, radius + KEY, Pal.LIGHT)
-			if tail > radius:
-				Ink.taper(self, c - d * tail, c, 0.8, radius * 1.5, ink)
-			Ink.disc(self, c, radius, ink)
-			if team == 0 and style == &"stone" and radius >= 5.0:
-				# the hero's thrown things are line art: an outlined ball
-				Ink.disc(self, c, radius - minf(3.0, radius * 0.45), Pal.LIGHT)
+			if foe:
+				Ink.disc(self, c, radius + KEY, Pal.LIGHT)
+				if tail > radius:
+					Ink.taper(self, c - d * tail, c, 0.8, radius * 1.5, ink)
+				Ink.disc(self, c, radius, ink)
+			else:
+				_hollow(c, d, radius, tail, ink)
+
+
+## The hero's ball: a contour in his colour round a white inside, and a thin tail.
+func _hollow(c: Vector2, d: Vector2, hr: float, tail: float, ink: Color) -> void:
+	Ink.disc(self, c, hr + KEY, Pal.LIGHT)
+	if tail > hr:
+		Ink.taper(self, c - d * tail, c - d * (hr * 0.8), 0.8, minf(hr * 0.7, 4.0), ink)
+	Ink.disc(self, c, hr, ink)
+	Ink.disc(self, c, hr - clampf(hr * 0.42, 1.8, 3.2), Pal.LIGHT)

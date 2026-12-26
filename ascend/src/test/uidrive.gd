@@ -20,7 +20,7 @@ extends Node
 ##   --overlay=T0-T1;...   a blank overlay screen is open from T0 to T1 (touches must not leak through it)
 ##   --probe=T0-T1     print one line per frame in that time span:
 ##                     PROBE f=.. t=.. pos=(world) scr=(canvas px) vel=(..) stick=(..) act=.. face=..
-##                           freeze=(hitstop left) stun=(hit stun left) cd=(dash/skill cooldown left)
+##                           freeze=(hitstop left) stun=(hit stun left) cd=(skill/sub cooldown left)
 ##                           tgt=(kind of the enemy being attacked @ its edge distance)
 ##                           ph=(Director.Phase) n=(actions the hero has started so far: count swings
 ##                           by its changes) and " locked" while the hero's input is locked
@@ -236,5 +236,5 @@ func _process(_delta: float) -> void:
 			tgt = "%s@%d" % [p.aim_target.kind, int(p.position.distance_to(p.aim_target.position) - p.aim_target.radius)]
 		print("PROBE f=%d t=%.3f pos=(%.2f,%.2f) scr=(%.2f,%.2f) vel=(%.1f,%.1f) stick=(%.2f,%.2f) act=%s face=%d freeze=%.3f stun=%.2f cd=%.2f/%.2f tgt=%s ph=%d n=%d%s" % [
 			G.frame, G.rt, p.position.x, p.position.y, scr_pos.x, scr_pos.y, p.vel.x, p.vel.y, Pad.stick.x, Pad.stick.y, kind_now, p.facing,
-			maxf(G.world.hitstop, 0.0), maxf(p.stun_t, 0.0), p.cd_dash.left(), p.cd_skill.left(), tgt,
+			maxf(G.world.hitstop, 0.0), maxf(p.stun_t, 0.0), p.cd_skill.left(), p.cd_sub.left(), tgt,
 			int(G.dir.phase) if G.dir != null else -1, p._act_serial, " locked" if p.input_locked else ""])

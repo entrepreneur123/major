@@ -11,6 +11,9 @@ extends Enemy
 ## Loop: advance shield-first → hero inside BASH_RANGE and in front: wind up BASH_WINDUP (sector,
 ## super armor, shield direction locked) → bash (knockback 120) → shield lowered for DOWN_TIME
 ## (the punish window: no guard at all).
+## It walks IN FRONT OF A RANGED FRIEND: if one fights nearby (WARD_R of the hero), the shield comes at the
+## hero along the line from that friend, so it stands between the two all the way in and its guarded arc
+## covers the shooter. No ranged friend: straight at the hero, as before.
 
 const FRONT_HALF_DEG := 70.0     # guarded arc: ± this around the shield direction
 const BLOCK_MULT := 0.3          # a blocked hit deals 30 % (−70 %)
@@ -28,6 +31,8 @@ const BASH_WINDUP := 0.65
 const BASH_KNOCK := 120.0
 const BASH_TIME := 0.14          # the shove itself (after the strike frame)
 const DOWN_TIME := 1.0           # shield lowered after a bash
+const WARD_R := 560.0            # a ranged friend this close to the hero is one to walk in front of
+const COVER := 120.0             # the point on the hero → friend line it makes for first (px from the hero)
 
 var _guard: Vector2 = Vector2(0.8, 0.6)   # WORLD direction the shield points (unit)
 var _aim: Vector2 = Vector2.RIGHT         # locked bash direction
@@ -87,14 +92,51 @@ func _think_idle(dt: float) -> void:
 	if G.t < _down_until:
 		return                      # shield lowered after the bash: stands open, does not turn
 	_turn(v, dt)
+	var ward := _ward() if smart() > 0.0 else null
 	if d > BASH_RANGE - 6.0:
-		walk_to(world.player.position, dt)
+		var goal := world.player.position
+		intent = &"close"
+		if ward != null and d > COVER + 20.0:
+			# make for the line between the hero and the friend it covers, then come in along it
+			var w := ward.position - goal
+			var cover := goal + w.normalized() * minf(COVER, w.length() * 0.5)
+			if cover.distance_to(position) > 26.0:
+				goal = cover
+				intent = &"guard"
+		walk_to(goal, dt)
 		_walk += move_speed() * dt
 	else:
 		separate(dt)
 		face_player()
 		if absf(_guard.angle_to(v)) <= deg_to_rad(ALIGN_DEG) and want_token():
 			_start_bash()
+		elif ward != null and (ward.position - position).dot(v) < 0.0:
+			intent = &"guard"       # no turn yet: it holds the line in front of its shooter
+
+
+## The ranged friend to walk in front of: the nearest one to the hero that is in the fight.
+func _ward() -> Enemy:
+	var pp := world.player.position
+	var best: Enemy = null
+	var best_d := WARD_R * WARD_R
+	for o: Enemy in world.enemies:
+		if o.dead or o.posted or EnemyDB.role(o.kind) != &"ranged":
+			continue
+		var d2 := o.position.distance_squared_to(pp)
+		if d2 < best_d:
+			best_d = d2
+			best = o
+	return best
+
+
+func plan(c: Telegraph) -> bool:
+	c.shape = Telegraph.Shape.SECTOR
+	c.pos = position
+	c.r = BASH_REACH
+	c.dir = _guard
+	c.half = deg_to_rad(BASH_HALF_DEG)
+	c.dur = BASH_WINDUP * windup_mul()
+	return true
 
 
 func _turn(v: Vector2, dt: float) -> void:
@@ -202,7 +244,7 @@ func _fx_block(from: Vector2) -> void:
 ## The guard shatters (4th blocked hit or a skill): the big "now hit it" moment.
 func _fx_guard_break() -> void:
 	var at := chest() + _guard * 22.0
-	G.fx.text(chest() + Vector2(0.0, -64.0), "가드 붕괴", Pal.DARK, 24, 0.9)
+	G.fx.text(chest() + Vector2(0.0, -64.0), "방패 깨짐", Pal.DARK, 24, 0.9)
 	G.fx.shards(at, 9, Pal.DARK, 460.0, 10.0)
 	G.fx.star(at, 62.0, 7, Pal.DARK, 0.14)
 	G.fx.ring(position, 16.0, 92.0, 0.22, Pal.DARK, 5.0)
@@ -231,6 +273,25 @@ func _fx_bash(landed: bool) -> void:
 	pop_squash(1.18, 0.88)
 	if not landed:
 		G.fx.shake(0.16)
+
+
+## The helmet: a bell with a flared rim.
+static var HELM: PackedVector2Array = Kit.drawn(PackedVector2Array([
+	Vector2(0.8, -0.38), Vector2(1.0, -0.2), Vector2(0.7, 0.0), Vector2(-0.7, 0.0), Vector2(-1.0, -0.16),
+	Vector2(-0.8, -0.36), Vector2(-0.74, -0.7), Vector2(-0.36, -0.96), Vector2(0.04, -1.0), Vector2(0.44, -0.93),
+	Vector2(0.76, -0.7),
+]))
+## The torso: a barrel, a little fuller at the front.
+static var TORSO: PackedVector2Array = Kit.drawn(PackedVector2Array([
+	Vector2(1.0, -0.44), Vector2(0.9, -0.1), Vector2(0.5, 0.0), Vector2(-0.5, 0.0), Vector2(-0.9, -0.1),
+	Vector2(-0.95, -0.54), Vector2(-0.84, -0.88), Vector2(-0.4, -1.0), Vector2(0.4, -1.0), Vector2(0.86, -0.86),
+]))
+## The shield (x across -1..1, y from its foot 0 up to its top -1): a heater.
+static var PLATE: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
+	Vector2(1.0, -0.62), Vector2(0.86, -0.3), Vector2(0.5, -0.08), Vector2(0.0, 0.0), Vector2(-0.5, -0.08),
+	Vector2(-0.86, -0.3), Vector2(-1.0, -0.62), Vector2(-0.93, -0.9), Vector2(-0.5, -0.98), Vector2(0.0, -1.0),
+	Vector2(0.5, -0.98), Vector2(0.93, -0.9),
+]), 2)
 
 
 func draw_body() -> void:
@@ -272,15 +333,17 @@ func draw_body() -> void:
 		_draw_shield(sg, gd, hgt)
 	# legs
 	var sw := sin(_walk * 0.09) * 5.0
-	Kit.stroke(self, Vector2(-10.0, -24.0), Vector2(-12.0 + sw, 0.0))
-	Kit.stroke(self, Vector2(10.0, -24.0), Vector2(12.0 - sw, 0.0))
-	# a flat helmet sunk into a square torso: the "block" silhouette
+	Kit.leg(self, Vector2(-10.0, -24.0), Vector2(-12.0 + sw, 0.0), 5.0, 1.0)
+	Kit.leg(self, Vector2(10.0, -24.0), Vector2(12.0 - sw, 0.0), 5.0, 1.0)
+	# a bell helmet sunk into a barrel of a torso: the "block" silhouette
 	var lx := lean * gd.x
 	var reel := -6.0 if broken else 0.0
 	var rock := Kit.recoil(self, 0.18) - (lx + reel) * 0.012
-	Kit.blob(self, Kit.BOX, Vector2(2.0 + lx + reel, -64.0), 16.0, 25.0, act, rock)
-	Kit.eyes(self, 0.3, -0.5, 0.56, 2.5, Kit.OUCH if broken else Kit.AUTO)
-	Kit.blob(self, Kit.BOX, Vector2(lx * 0.5 + reel * 0.5, -18.0), 23.0, 52.0, act, rock)
+	Kit.part(self, HELM, Vector2(2.0 + lx + reel, -63.0), 16.5, 26.0, Kit.shade, act, rock)
+	Kit.eyes(self, 0.3, -0.46, 0.56, 2.5, Kit.OUCH if broken else Kit.AUTO)
+	Kit.blob(self, TORSO, Vector2(lx * 0.5 + reel * 0.5, -18.0), 23.0, 52.0, act, rock)
+	# a belt
+	Kit.tick(self, Kit.at(-0.86, -0.34), Kit.at(0.0, -0.26), Kit.at(0.88, -0.36))
 	if not broken:
 		# shield arm
 		Kit.stroke(self, Vector2(lx * 0.5, -52.0), sg + Vector2(0.0, -40.0))
@@ -293,18 +356,20 @@ func draw_body() -> void:
 func _draw_shield(sg: Vector2, gd: Vector2, hgt: float) -> void:
 	var w := 18.0 + 30.0 * absf(gd.y)
 	var r := Rect2(sg.x - w * 0.5, sg.y - 4.0 - hgt, w, hgt)
-	var face := Kit.fill
+	var plain := Kit.shade
+	var face := plain
 	var live := dying_t < 0.0 and not preview
 	if not Kit.solid and live:
 		if state == &"windup":
 			face = Pal.DANGER
 		elif G.t < _block_until:
 			face = Kit.line
-	var on_face := Kit.line if face == Kit.fill else Pal.LIGHT
-	Ink.rrect(self, r, 7.0, Kit.line)
-	Ink.rrect(self, r.grow(-Kit.lw), 3.0, face)
+	var on_face := Kit.line if face == plain else Pal.LIGHT
+	# a heater shield: an arched top, bellied sides, a soft point at the foot
+	Kit.thing(self, PLATE, Vector2(sg.x, sg.y - 4.0), Vector2(w * 0.5 - Kit.lw * 0.5, 0.0), Vector2(0.0, hgt - Kit.lw * 0.5), face, Vector2(0.0, -0.5))
 	if w > 26.0:
-		Ink.disc(self, r.get_center(), 4.5, on_face)
+		Ink.disc(self, r.get_center(), 4.0, on_face)
+		Ink.bow(self, Vector2(r.position.x + w * 0.24, r.position.y + 11.0), Vector2(sg.x, r.position.y + 15.0), Vector2(r.end.x - w * 0.24, r.position.y + 11.0), 2.6, on_face)
 	# one crack per blocked hit: the guard is giving way
 	if live and G.t - _front_hit_at <= HIT_MEMORY:
 		for i in _front_hits:
@@ -315,9 +380,7 @@ func _draw_shield(sg: Vector2, gd: Vector2, hgt: float) -> void:
 ## Guard broken: the shield hangs flat at its side.
 func _draw_shield_flat(gd: Vector2) -> void:
 	var side := Vector2(-gd.y, gd.x) * 30.0 - gd * 6.0
-	var r := Rect2(side.x - 27.0, side.y - 12.0, 54.0, 18.0)
-	Ink.rrect(self, r, 7.0, Kit.line)
-	Ink.rrect(self, r.grow(-Kit.lw), 3.0, Kit.fill)
+	Kit.thing(self, PLATE, Vector2(side.x, side.y + 5.0), Vector2(26.0, 0.0), Vector2(0.0, 16.0), Kit.shade, Vector2(0.0, -0.5))
 	Ink.stroke(self, side + Vector2(-14.0, -7.0), side + Vector2(-4.0, 1.0), 2.5, Kit.line)
 	Ink.stroke(self, side + Vector2(3.0, -7.0), side + Vector2(12.0, 1.0), 2.5, Kit.line)
 

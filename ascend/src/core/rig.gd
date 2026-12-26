@@ -147,7 +147,7 @@ const L_THIGH := 22.0
 const L_SHIN := 22.0
 const HEAD_R := 11.0
 const NECK := 3.0
-const LW := 6.0
+const LW := 3.8            # THE PEN: every contour in the game is drawn with this weight (world px)
 const STAND_H := L_THIGH + L_SHIN
 const BODY_H := STAND_H + L_TORSO + NECK + HEAD_R * 2.0     # ~103 px to the top of the head
 
@@ -180,13 +180,12 @@ const HEAD_NONE := 2       # no head: the caller draws its own shape at j.p[Rig.
 const BLADE_V0 := 1000.0   # weapon tips (Rig.draw_blade)
 const BLADE_V1 := 2100.0
 
-const _ROUND := 0.9        # how far the curve's handles reach toward the elbow / knee (1 = tightest)
+const _ROUND := 0.64       # how far the curve's handles reach toward the elbow / knee (1 = tightest)
 const _DRAG_K := 0.0075    # px of bow per px/s of sideways tip speed
 const _DRAG_MAX := 0.17    # ... capped at this fraction of the limb length
-const _RING_K := 0.74      # hero head outline = LW * this
 const _PAD := 1.0          # same conventions as Ink: quads carry a signed distance in UV + 8
 const _UVO := 8.0
-const _MAXP := 8           # room for the curve samples of a body part (a limb: 3-7, i.e. at most 6 quads; the torso 2-6)
+const _MAXP := 11          # room for the curve samples of a body part (a limb: 3-10, i.e. at most 9 quads; the torso 6)
 
 const _TIP := [J_HA_F, J_HA_B, J_FT_F, J_FT_B]
 const _ROOT := [J_SH_F, J_SH_B, J_HP_F, J_HP_B]
@@ -1058,31 +1057,55 @@ static func _fbuf(n: int) -> PackedFloat32Array:
 static var _cp := _vbuf(_MAXP * 5)      # curve samples of the 5 body parts
 static var _cn := _vbuf(_MAXP * 5)      # unit normals at those samples
 static var _cnt := PackedInt32Array([0, 0, 0, 0, 0])
-static var _hw := _fbuf(16)             # half widths along a strip
+static var _hw := _fbuf(_MAXP + 2)      # half widths along a strip
 static var _qp := _vbuf(4)
 static var _quv := _vbuf(4)
+static var _luv := _vbuf(4)             # a limb stroke's UVs ...
+static var _lhw := -1.0                 # ... for this half width (see _ink)
 static var _qc := PackedColorArray([Color.BLACK, Color.BLACK, Color.BLACK, Color.BLACK])
 
+# --- the drawn figure: the cartoon's proportions, px at scale 1 --------------------------------------
+const HAND_A := 3.5        # the mitt: half length along the forearm ...
+const HAND_B := 2.9        # ... and half width
+const FOOT_L := 10.2       # the shoe: heel to toe ...
+const FOOT_HEEL := 2.2     # ... its radius at the heel ...
+const FOOT_TOE := 3.1      # ... and at the toe (the round cartoon toe is the bigger end)
+const _TORSO_N := 6        # samples along the spine
+const _HEAD_N := 16        # points of the head's outline
+const _JAW := 1.15         # where the jaw points, radians from "forward" toward "down"
+## Half width of the torso along the spine, hip -> neck: fullest at the chest.
+static var _TP := PackedFloat32Array([2.7, 2.6, 3.0, 3.7, 3.6, 2.1])
+static var _HEAD_U: PackedVector2Array = _head_outline()
+static var _hb := _vbuf(_HEAD_N)
+static var _tc := _vbuf(4)
+static var _tx := _vbuf(4)
 
+
+## The four corners' colour: written only when it changes (a figure is one colour, halo aside).
+static var _qcc := Color(-1.0, -1.0, -1.0, -1.0)
 static func _col(c: Color) -> void:
+	if c == _qcc:
+		return
+	_qcc = c
 	_qc[0] = c
 	_qc[1] = c
 	_qc[2] = c
 	_qc[3] = c
 
 
-## Where along a limb's curve its samples sit, per segment count (row = count, 8 per row): packed
-## around the joint in the middle, where the curve turns, so 5 quads round an elbow as well as 7
-## evenly spaced ones would.
-static var _ts := PackedFloat32Array([
-	0, 0, 0, 0, 0, 0, 0, 0,
-	0, 0, 0, 0, 0, 0, 0, 0,
-	0, 0.5, 1, 0, 0, 0, 0, 0,
-	0, 0.4038, 0.5962, 1, 0, 0, 0, 0,
-	0, 0.3232, 0.5, 0.6768, 1, 0, 0, 0,
-	0, 0.2676, 0.4553, 0.5447, 0.7324, 1, 0, 0,
-	0, 0.2278, 0.4038, 0.5, 0.5962, 0.7722, 1, 0,
-])
+## Where along a limb's curve its samples sit, per segment count (row = count, _MAXP per row):
+## a little denser around the joint in the middle, where the curve turns.
+static var _ts: PackedFloat32Array = _sample_table()
+
+static func _sample_table() -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(_MAXP * _MAXP)
+	for n in range(1, _MAXP):
+		for i in n + 1:
+			var x := 2.0 * float(i) / float(n) - 1.0
+			out[n * _MAXP + i] = 0.5 + 0.5 * signf(x) * pow(absf(x), 1.3)
+	return out
+
 
 ## Sample a limb (root a, joint b, tip c) as ONE smooth curve into part slot `part`: a rounded
 ## elbow / knee instead of a hinge, plus `bow` px of sideways bulge.
@@ -1114,8 +1137,8 @@ static func _curve(part: int, a: Vector2, b: Vector2, c: Vector2, bow: float) ->
 	var c1 := (p1 - a) * 3.0
 	var c2 := (a - p1 * 2.0 + p2) * 3.0
 	var c3 := ac + (p1 - p2) * 3.0
-	var nseg := clampi(2 + int(total / 0.42), 2, 6)
-	var row := nseg * 8
+	var nseg := clampi(2 + int(total / 0.24), 2, _MAXP - 2)
+	var row := nseg * _MAXP
 	for i in nseg + 1:
 		var t := _ts[row + i]
 		_cp[off + i] = ((c3 * t + c2) * t + c1) * t + a
@@ -1127,63 +1150,63 @@ static func _curve(part: int, a: Vector2, b: Vector2, c: Vector2, bow: float) ->
 
 
 ## The torso: a curve from the hip to the neck that leaves and arrives along the spine tangents.
+## Always _TORSO_N samples: the torso is a small FORM whose width changes along it (_TP).
 static func _spine(part: int, j: Joints) -> void:
 	var off := part * _MAXP
 	var a := j.p[J_HIP]
 	var c := j.p[J_NECK]
 	var ac := c - a
 	var ln := ac.length()
-	var t0 := j.tan0
-	var t1 := j.tan1
-	var turn := absf(atan2(t0.x * t1.y - t0.y * t1.x, t0.dot(t1)))
-	if turn < 0.03 or ln < 0.5:
-		var nn := Vector2(-ac.y, ac.x).normalized() if ln > 0.01 else Vector2(1.0, 0.0)
-		_cp[off] = a
-		_cp[off + 1] = c
-		_cn[off] = nn
-		_cn[off + 1] = nn
-		_cnt[part] = 2
+	_cnt[part] = _TORSO_N
+	if ln < 0.5:
+		for i in _TORSO_N:
+			_cp[off + i] = a
+			_cn[off + i] = Vector2(1.0, 0.0)
 		return
-	var p1 := a + t0 * (ln * 0.34)
-	var p2 := c - t1 * (ln * 0.34)
+	var p1 := a + j.tan0 * (ln * 0.34)
+	var p2 := c - j.tan1 * (ln * 0.34)
 	var c1 := (p1 - a) * 3.0
 	var c2 := (a - p1 * 2.0 + p2) * 3.0
 	var c3 := ac + (p1 - p2) * 3.0
-	var nseg := clampi(2 + int(turn / 0.25), 2, 5)
-	var inv := 1.0 / float(nseg)
-	for i in nseg + 1:
+	var inv := 1.0 / float(_TORSO_N - 1)
+	for i in _TORSO_N:
 		var t := float(i) * inv
 		_cp[off + i] = ((c3 * t + c2) * t + c1) * t + a
 		var tg := (c3 * (3.0 * t) + c2 * 2.0) * t + c1
+		if tg.length_squared() < 0.0001:
+			tg = ac
 		_cn[off + i] = Vector2(-tg.y, tg.x).normalized()
-	_cnt[part] = nseg + 1
 
 
 ## Quad strip along sampled points with the half widths in _hw (antialiased on both sides).
 static func _strip(ci: CanvasItem, pts: PackedVector2Array, nrm: PackedVector2Array, off: int, n: int) -> void:
+	var hws := _hw               # by local name: a local is read far faster than a static
+	var qp := _qp
+	var qc := _qc
+	var qu := _quv
 	for i in n - 1:
-		var ha := maxf(_hw[i], 0.36)
-		var hb := maxf(_hw[i + 1], 0.36)
+		var ha := maxf(hws[i], 0.36)
+		var hb := maxf(hws[i + 1], 0.36)
 		var a := pts[off + i]
 		var b := pts[off + i + 1]
 		var na := nrm[off + i] * (ha + _PAD)
 		var nb := nrm[off + i + 1] * (hb + _PAD)
 		var ka := (ha + _PAD) / ha
 		var kb := (hb + _PAD) / hb
-		_qp[0] = a - na
-		_qp[1] = b - nb
-		_qp[2] = b + nb
-		_qp[3] = a + na
-		_quv[0] = Vector2(_UVO, _UVO - ka)
-		_quv[1] = Vector2(_UVO, _UVO - kb)
-		_quv[2] = Vector2(_UVO, _UVO + kb)
-		_quv[3] = Vector2(_UVO, _UVO + ka)
-		ci.draw_primitive(_qp, _qc, _quv)
+		qp[0] = a - na
+		qp[1] = b - nb
+		qp[2] = b + nb
+		qp[3] = a + na
+		qu[0] = Vector2(_UVO, _UVO - ka)
+		qu[1] = Vector2(_UVO, _UVO - kb)
+		qu[2] = Vector2(_UVO, _UVO + kb)
+		qu[3] = Vector2(_UVO, _UVO + ka)
+		ci.draw_primitive(qp, qc, qu)
 
 
 const _SWELL_ST := 0.16     # a limb smears only when its strike key stretches it more than this (leg_ik stretches up to 0.14)
-const _SMEAR_HEAD := 1.3    # the foot at the head of a swing's smear is drawn this much wider than the line (x strength)
-const _SMEAR_FIST := 1.75   # ... and the fist of a thrown punch: a cartoon fist, big enough to read at game size
+const _SMEAR_HEAD := 0.9    # the foot at the head of a swing's smear is drawn this much bigger than the shoe (x strength)
+const _SMEAR_FIST := 1.45   # ... and the fist of a thrown punch than the mitt: a cartoon fist, big enough to read at game size
 const _SMEAR_SPAN := 1.25   # radians of arc a swing's crescent trails its tip by at most
 const _SMEAR_IN := 0.5      # the crescent reaches this far in from the tip toward the root (fraction of the limb)
 const _SMEAR_N := 13        # samples along a crescent
@@ -1211,13 +1234,14 @@ static func _smear(ci: CanvasItem, j: Joints, k: int, hw: float, col: Color) -> 
 	var r1 := t1.length()
 	var r0 := t0.length()
 	var da := j.sa[k]
-	var head := hw * (1.0 + _SMEAR_HEAD * amt * fade)
+	var tip_r := maxf((HAND_B if k < 2 else FOOT_TOE) * j.s, hw)      # the limb ends in a hand / a shoe: the smear grows out of THAT
+	var head := tip_r * (1.0 + _SMEAR_HEAD * amt * fade)
 	var off: int = _PART_OF[k] * _MAXP
 	var n: int = _cnt[_PART_OF[k]]
 	_col(col)
 	if r1 < 4.0 or j.sth[k] == 1:
 		# THROWN: widen the limb's own curve by how far along it each sample really is
-		head = hw * (1.0 + _SMEAR_FIST * amt * fade)
+		head = tip_r * (1.0 + _SMEAR_FIST * amt * fade)
 		var total := 0.0
 		for i in range(1, n):
 			total += _cp[off + i].distance_to(_cp[off + i - 1])
@@ -1266,35 +1290,54 @@ static func _smear(ci: CanvasItem, j: Joints, k: int, hw: float, col: Color) -> 
 	Ink.disc(ci, root + t1, head, col)
 
 
-## Ink one body part along its curve: round caps, round filler where the curve turns hard.
-## cap0 = false leaves the start square (a limb that grows out of the spine needs no cap there).
-static func _ink(ci: CanvasItem, part: int, hw: float, col: Color, cap0: bool = true) -> void:
+## Ink one limb along its curve, with a round filler where the curve turns hard.
+## It has no end caps: its root lies inside the torso form and its tip inside
+## the mitt / the shoe, both at least as wide as the pen. `coarse` takes every second sample — for
+## the halo, which is wider than the ink by more than the chord error.
+static func _ink(ci: CanvasItem, part: int, hw: float, col: Color, coarse: bool = false) -> void:
 	var off := part * _MAXP
 	var n: int = _cnt[part]
-	_col(col)
-	var k := (hw + _PAD) / hw
-	_quv[0] = Vector2(_UVO, _UVO - k)
-	_quv[1] = Vector2(_UVO, _UVO - k)
-	_quv[2] = Vector2(_UVO, _UVO + k)
-	_quv[3] = Vector2(_UVO, _UVO + k)
-	var a := _cp[off]
-	var na := _cn[off] * (hw + _PAD)
-	for i in range(1, n):
-		var b := _cp[off + i]
-		var nb := _cn[off + i] * (hw + _PAD)
-		_qp[0] = a - na
-		_qp[1] = b - nb
-		_qp[2] = b + nb
-		_qp[3] = a + na
-		ci.draw_primitive(_qp, _qc, _quv)
+	if col != _qcc:
+		_col(col)
+	if hw != _lhw:
+		# the four limbs of a figure share one pen: its UVs are written once, not per limb
+		_lhw = hw
+		var k := (hw + _PAD) / hw
+		_luv[0] = Vector2(_UVO, _UVO - k)
+		_luv[1] = Vector2(_UVO, _UVO - k)
+		_luv[2] = Vector2(_UVO, _UVO + k)
+		_luv[3] = Vector2(_UVO, _UVO + k)
+	var h := hw + _PAD
+	var cp := _cp                # by local name: a local is read far faster than a static
+	var cn := _cn
+	var qp := _qp
+	var qc := _qc
+	var qu := _luv
+	var a := cp[off]
+	var na := cn[off] * h
+	var i := 1
+	var last := n - 1
+	var step := 2 if coarse and n > 3 else 1
+	if step == 2:
+		i = 2 if last % 2 == 0 else 1
+	i += off
+	last += off
+	while i <= last:
+		var b := cp[i]
+		var nb := cn[i] * h
+		qp[0] = a - na
+		qp[1] = b - nb
+		qp[2] = b + nb
+		qp[3] = a + na
+		ci.draw_primitive(qp, qc, qu)
 		a = b
 		na = nb
-	if cap0:
-		Ink.disc(ci, _cp[off], hw, col)
-	Ink.disc(ci, _cp[off + n - 1], hw, col)
-	for i in range(1, n - 1):
-		if _cn[off + i - 1].dot(_cn[off + i + 1]) < 0.72:
-			Ink.disc(ci, _cp[off + i], hw, col)
+		i += step
+	if coarse:
+		return
+	for q in range(1, n - 1):
+		if _cn[off + q - 1].dot(_cn[off + q + 1]) < 0.72:
+			Ink.disc(ci, _cp[off + q], hw, col)
 
 
 static func _ellipse(ci: CanvasItem, c: Vector2, ax: Vector2, r_along: float, r_across: float, col: Color) -> void:
@@ -1324,74 +1367,168 @@ static func _head_shape(ci: CanvasItem, j: Joints, r: float, col: Color) -> void
 		_ellipse(ci, j.p[J_HEAD], j.head_ax, r * st, r / sqrt(st), col)
 
 
+## THE HEAD AS IT IS DRAWN: not a compass circle but a closed curve a hand would draw — a little
+## taller than wide, the skull full at the back, a soft jaw low in front. Unit coords: x = the way
+## the figure faces, y = down; about 1 from the centre.
+static func _head_outline() -> PackedVector2Array:
+	var out := PackedVector2Array()
+	out.resize(_HEAD_N)
+	for i in _HEAD_N:
+		var a := TAU * float(i) / float(_HEAD_N)
+		var r := 1.0 + 0.05 * cos(2.0 * (a - _JAW)) + 0.032 * cos(3.0 * (a - _JAW))
+		out[i] = Vector2(cos(a) * r, sin(a) * r)
+	return out
+
+
+## The head's outline for this frame into _hb (it tilts with the neck and takes the head's squash).
+static func _head_pts(j: Joints, r: float) -> void:
+	var c := j.p[J_HEAD]
+	var ax := j.head_ax
+	var st := j.head_st
+	var dn := ax * (-r * st)
+	var fw := Vector2(-ax.y, ax.x) * (r / sqrt(st))
+	for i in _HEAD_N:
+		var u := _HEAD_U[i]
+		_hb[i] = c + fw * u.x + dn * u.y
+
+
+## Where the hands and the feet are drawn this frame (after the limb curves were sampled).
+##   hand k (0 front, 1 back): _tc = its centre, _tx = the unit direction of the forearm
+##   foot k (2 front, 3 back): _tc = the heel, _tx = the toe (two round ends of a small shoe)
+## A foot near the floor under an upright shin lies flat; in the air it turns with the shin.
+static func _tips(j: Joints, s: float, hw: float) -> void:
+	for k in 4:
+		var part: int = _PART_OF[k]
+		var off := part * _MAXP + _cnt[part] - 1
+		var nrm := _cn[off]
+		var tg := Vector2(nrm.y, -nrm.x)                 # the way the limb arrives at its tip
+		var tip := _cp[off]
+		if k < 2:
+			_tc[k] = tip + tg * (HAND_A * 0.42 * s)
+			_tx[k] = tg
+			continue
+		var toe := Vector2(tg.y, -tg.x)
+		var flat := (1.0 - smoothstep(1.0, 7.0, -tip.y / s)) * smoothstep(0.3, 0.8, tg.y)
+		if flat > 0.0:
+			toe = toe.lerp(Vector2(1.0, 0.0), flat)
+			var tl := toe.length()
+			toe = toe / tl if tl > 0.05 else Vector2(1.0, 0.0)
+		var up := Vector2(toe.y, -toe.x)
+		var heel := tip - toe * (0.6 * s)
+		_tc[k] = heel + up * (FOOT_HEEL * s - hw)        # the sole sits where the line's round end did
+		_tx[k] = heel + toe * ((FOOT_L - FOOT_HEEL - FOOT_TOE) * s) + up * (FOOT_TOE * s - hw)
+
+
+## One hand or foot (see _tips); `g` grows it (the halo, a fat silhouette pen).
+static func _tip(ci: CanvasItem, k: int, s: float, g: float, col: Color) -> void:
+	if k < 2:
+		_ellipse(ci, _tc[k], _tx[k], HAND_A * s + g, HAND_B * s + g, col)
+	else:
+		Ink.taper(ci, _tc[k], _tx[k], (FOOT_HEEL * s + g) * 2.0, (FOOT_TOE * s + g) * 2.0, col)
+
+
+## The torso: a small filled form along the spine, fullest at the chest (_TP), round at both ends.
+## The shoulder line and the hip line widen it when the chest or the hips turn (twist / hips).
+static func _torso(ci: CanvasItem, j: Joints, s: float, g: float, col: Color, bars: bool = true) -> void:
+	var off := 2 * _MAXP
+	var n: int = _cnt[2]
+	for i in n:
+		_hw[i] = maxf(_TP[i] * s + g, 0.4)
+	_col(col)
+	_strip(ci, _cp, _cn, off, n)
+	Ink.disc(ci, _cp[off], _hw[0], col)
+	Ink.disc(ci, _cp[off + n - 1], _hw[n - 1], col)
+	if not bars:
+		return
+	var p := j.p
+	if p[J_SH_F].distance_squared_to(p[J_SH_B]) > 0.6:
+		Ink.stroke(ci, p[J_SH_B], p[J_SH_F], _hw[n - 2] * 1.5, col)
+	if p[J_HP_F].distance_squared_to(p[J_HP_B]) > 0.6:
+		Ink.stroke(ci, p[J_HP_B], p[J_HP_F], _hw[0] * 1.6, col)
+
+
 ## Draw the figure with the current draw transform.
 ##   col      line colour (one colour for the whole figure)
 ##   outline  the HALO: the whole figure is cut free of whatever is BEHIND it (an enemy, a floor
 ##            line, an effect) by `ow` px of this colour — pass the ground colour; a transparent
 ##            colour skips it. It never cuts into the figure itself: limbs that cross simply cross,
 ##            as in a line drawing.
-##   hollow   head fill for HEAD_RING, or (legacy, HEAD_AUTO) "draw a thin ring head filled with this"
-##   lw       line weight (default Rig.LW at the figure's scale)
-##   head     HEAD_AUTO (legacy) | HEAD_FILL | HEAD_RING (the hero's outlined circle) | HEAD_NONE
-## Order: the halo of all parts, then the ink back to front (back arm, back leg, torso, front leg,
-## front arm, head), each part one smooth curve.
+##   hollow   what the head is filled with (HEAD_RING; or HEAD_AUTO: any alpha = an outlined head)
+##   lw       the pen (default Rig.LW at the figure's scale). A fatter pen grows hands, feet and
+##            torso with it (silhouettes, rims).
+##   head     HEAD_AUTO (solid, or outlined when `hollow` has alpha) | HEAD_FILL (solid) |
+##            HEAD_RING (the hero: outlined, filled with `hollow` or Pal.LIGHT) | HEAD_NONE
+## WHAT IS DRAWN. Limbs: one flowing stroke each, shoulder to hand and hip to foot, ending in a
+## small mitt / a small round-toed shoe. Torso: a small filled form along the spine. Head: a
+## closed hand-drawn curve (never a compass circle).
+## Order: the halo of all parts, the smears, then the ink back to front (back arm, back leg,
+## torso, front leg, front arm, head).
 static func draw(ci: CanvasItem, j: Joints, col: Color, outline: Color = Pal.LIGHT, ow: float = 2.5,
 		hollow: Color = Color(0, 0, 0, 0), lw: float = -1.0, head: int = HEAD_AUTO) -> void:
 	var p := j.p
+	var s := j.s
 	if lw <= 0.0:
-		lw = LW * j.s
+		lw = LW * s
 	var hw := lw * 0.5
+	var g := hw - LW * s * 0.5
 	var edge := outline.a > 0.0 and ow > 0.0
 	_curve(0, p[J_SH_B], p[J_EL_B], p[J_HA_B], j.bow[1])
 	_curve(1, p[J_HP_B], p[J_KN_B], p[J_FT_B], j.bow[3])
 	_spine(2, j)
 	_curve(3, p[J_HP_F], p[J_KN_F], p[J_FT_F], j.bow[2])
 	_curve(4, p[J_SH_F], p[J_EL_F], p[J_HA_F], j.bow[0])
-	var wide_sh := p[J_SH_F].distance_squared_to(p[J_SH_B]) > 0.6     # shoulders / hips off the spine:
-	var wide_hp := p[J_HP_F].distance_squared_to(p[J_HP_B]) > 0.6     # the limbs need their own root caps
+	_tips(j, s, LW * s * 0.5)
 	var hr := j.head_r
 	if edge:
 		var he := hw + ow
-		_ink(ci, 0, he, outline, wide_sh)
-		_ink(ci, 1, he, outline, wide_hp)
-		_ink(ci, 2, he, outline)
-		_ink(ci, 3, he, outline, wide_hp)
-		_ink(ci, 4, he, outline, wide_sh)
+		var ge := g + ow
+		_ink(ci, 0, he, outline, true)
+		_ink(ci, 1, he, outline, true)
+		_torso(ci, j, s, ge, outline, false)
+		_ink(ci, 3, he, outline, true)
+		_ink(ci, 4, he, outline, true)
+		_tip(ci, 0, s, ge, outline)
+		_tip(ci, 1, s, ge, outline)
+		_tip(ci, 2, s, ge, outline)
+		_tip(ci, 3, s, ge, outline)
 		if head != HEAD_NONE:
-			_head_shape(ci, j, hr + ow, outline)
+			_ellipse(ci, p[J_HEAD] - j.head_ax * (hr * 0.03), j.head_ax, (hr * 1.09 + ow) * j.head_st, (hr * 1.04 + ow) / sqrt(j.head_st), outline)
 	if j.smears and j.sdt > 0.0:
 		for k in 4:
 			if j.sk[k] > 0.0:
 				_smear(ci, j, k, hw, col)
-	_ink(ci, 0, hw, col, wide_sh)
-	_ink(ci, 1, hw, col, wide_hp)
-	_ink(ci, 2, hw, col)
-	if wide_sh:
-		Ink.seg(ci, p[J_SH_B], p[J_SH_F], lw, col)
-	if wide_hp:
-		Ink.seg(ci, p[J_HP_B], p[J_HP_F], lw, col)
-	_ink(ci, 3, hw, col, wide_hp)
-	_ink(ci, 4, hw, col, wide_sh)
+	_ink(ci, 0, hw, col)
+	_tip(ci, 1, s, g, col)
+	_ink(ci, 1, hw, col)
+	_tip(ci, 3, s, g, col)
+	_torso(ci, j, s, g, col)
+	_ink(ci, 3, hw, col)
+	_tip(ci, 2, s, g, col)
+	_ink(ci, 4, hw, col)
+	_tip(ci, 0, s, g, col)
 	if head == HEAD_NONE:
 		return
 	Ink.seg(ci, p[J_NECK], p[J_HEAD], lw, col)               # the neck stays joined when the head tilts
-	if head == HEAD_RING:
-		_head_shape(ci, j, hr, col)
-		_head_shape(ci, j, hr - lw * _RING_K, hollow if hollow.a > 0.0 else Pal.LIGHT)
-	elif head == HEAD_AUTO and hollow.a > 0.0:
-		_head_shape(ci, j, hr, col)
-		_head_shape(ci, j, hr - maxf(2.0, lw * 0.55), hollow)
+	if head == HEAD_RING or (head == HEAD_AUTO and hollow.a > 0.0):
+		var rr := maxf(hr - hw, 1.0)
+		_head_pts(j, rr)
+		# the fill is one oval under the contour (the line is wider than the contour's bumps)
+		_ellipse(ci, p[J_HEAD], j.head_ax, rr * j.head_st, rr / sqrt(j.head_st), hollow if hollow.a > 0.0 else Pal.LIGHT)
+		Ink.loop(ci, _hb, lw, col, _HEAD_N)
 	else:
-		_head_shape(ci, j, hr, col)
+		# a solid head (silhouettes, afterimages): one shape, so a translucent one has no darker rim
+		_ellipse(ci, p[J_HEAD] - j.head_ax * (hr * 0.03), j.head_ax, (hr * 1.06 + g) * j.head_st, (hr * 0.99 + g) / sqrt(j.head_st), col)
 
 
 ## Draw only the silhouette (afterimages / shadows of the pose): no edge, single colour.
-## `head`: HEAD_RING draws the hero's open circle (nothing inside), anything else a solid head.
+## `head`: HEAD_RING draws the hero's open head (the outline, nothing inside), anything else a solid head.
 static func draw_flat(ci: CanvasItem, j: Joints, col: Color, lw: float = -1.0, head: int = HEAD_AUTO) -> void:
 	if head == HEAD_RING:
 		draw(ci, j, col, Color(0, 0, 0, 0), 0.0, Color(0, 0, 0, 0), lw, HEAD_NONE)
-		var w := (lw if lw > 0.0 else LW * j.s) * _RING_K
-		Ink.ring(ci, j.p[J_HEAD], j.head_r - w * 0.5, w, col)
+		var w := lw if lw > 0.0 else LW * j.s
+		Ink.seg(ci, j.p[J_NECK], j.p[J_HEAD] - j.head_ax * (j.head_r * 0.9), w, col)
+		_head_pts(j, maxf(j.head_r - w * 0.5, 1.0))
+		Ink.loop(ci, _hb, w, col, _HEAD_N)
 	else:
 		draw(ci, j, col, Color(0, 0, 0, 0), 0.0, Color(0, 0, 0, 0), lw, head)
 

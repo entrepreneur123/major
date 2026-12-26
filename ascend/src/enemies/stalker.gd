@@ -8,7 +8,10 @@ extends Enemy
 ##   SLASH,
 ##   EXPOSED  1.1 s: stunned pose, takes +25 % damage. This is the punish window,
 ##   then it hops back and prowls again. At least 3 s between two attacks.
-## Only ONE stalker may be between vanish and slash: it holds the "charge" attack token for that time.
+## Between vanish and slash it holds a "charge" attack slot (World.charge_limit: one at a time, two late).
+## It picks its moment: its turn comes sooner while someone else is winding up (the hero is busy). And it
+## never appears where the hero could not walk out any more: it asks the director's law at the moment it
+## comes out (World.fair_sector), takes the other side if that one is fair, and else stays its hand.
 ## It is untargetable ONLY while vanished.
 
 const RING_MIN := 260.0
@@ -26,7 +29,8 @@ const SLASH_KNOCK := 48.0
 const SLASH_T := 0.14            # follow-through before it slumps
 const EXPOSED := 1.1
 const EXPOSED_MULT := 1.25
-const COOLDOWN := 3.0
+const COOLDOWN := 3.0            # x Tune.tempo
+const BUSY_BID := 1.5            # seconds of waiting it is worth that somebody else is winding up (x smart())
 const HOP_DIST := 150.0
 const HOP_TIME := 0.32
 const HOP_H := 34.0
@@ -105,6 +109,7 @@ func _think_prowl(dt: float) -> void:
 	var before := position
 	circle_player(_ring, dt, PROWL_SPEED)
 	_step += position.distance_to(before) * 0.09
+	intent = &"prowl"
 	if dist_to_player() <= RING_MAX + 60.0:
 		_prowl_t += dt
 	if _prowl_t >= _prowl_need and G.t >= _next_at and want_token(false, true):
@@ -123,7 +128,7 @@ func _vanish() -> void:
 	targetable = false
 	_from = position
 	_side = -float(world.player.facing)
-	_next_at = G.t + COOLDOWN
+	_next_at = G.t + tempo(COOLDOWN)
 	z = 0.0
 	vz = 0.0
 	push = Vector2.ZERO
@@ -144,7 +149,24 @@ func _think_vanish() -> void:
 	var dest := _behind(p)
 	position = _from.lerp(dest, Mx.ease(Mx.E.IN_OUT_QUAD, clampf(st / VANISH, 0.0, 1.0)))
 	if st >= VANISH:
-		_appear(dest)
+		var aim := p.position - dest
+		if world.fair_sector(dest, REACH, aim, HALF_DEG, WINDUP, self):
+			_appear(dest)
+			return
+		_side = -_side
+		var other := _behind(p)
+		if other.distance_to(dest) > 20.0 and world.fair_sector(other, REACH, p.position - other, HALF_DEG, WINDUP, self):
+			_appear(other)
+			return
+		# no fair place to strike from: it comes out where it is, without the blow, and prowls on
+		position = dest
+		_show()
+		release_token()
+		_next_at = G.t + 1.2
+		_rolled = false
+		set_state(&"idle")
+		Sfx.play(&"blink", 0.6, 0.9)
+		_fx_appear()
 
 
 ## The point 70 px behind the hero (in front of them when their back is against the wall).
@@ -176,7 +198,7 @@ func _appear(at: Vector2) -> void:
 func _slashed(landed: bool) -> void:
 	_tele = null
 	release_token()
-	_next_at = G.t + COOLDOWN
+	_next_at = G.t + tempo(COOLDOWN)
 	_exposed_from = G.t + SLASH_T
 	_exposed_until = _exposed_from + EXPOSED
 	_hop_due = true
@@ -195,6 +217,25 @@ func _start_hop() -> void:
 	set_state(&"hop")
 	Sfx.play(&"enemy_leap", 0.5, 1.3)
 	_fx_hop()
+
+
+## The fan it will swing after the vanish, from behind the hero as he stands now.
+func plan(c: Telegraph) -> bool:
+	var p := world.player
+	_side = -float(p.facing)
+	var at := _behind(p)
+	var v := p.position - at
+	c.shape = Telegraph.Shape.SECTOR
+	c.pos = at
+	c.r = REACH
+	c.dir = v.normalized() if v.length() > 2.0 else Vector2(-_side, 0.0)
+	c.half = deg_to_rad(HALF_DEG)
+	c.dur = VANISH + WINDUP
+	return true
+
+
+func bid_bonus() -> float:
+	return BUSY_BID * smart() if world.winding() > 0 else 0.0
 
 
 func exposed() -> bool:
@@ -223,23 +264,42 @@ func _draw() -> void:
 	super._draw()
 
 
+## The outline: a high hunched back, a dip at the nape and a hooded head pushed out in front, in
+## ONE line (unit coords; +x is the way it faces).
+static var HUNCH: PackedVector2Array = Kit.drawn(PackedVector2Array([
+	Vector2(1.0, -0.66), Vector2(0.9, -0.42), Vector2(0.52, -0.3), Vector2(0.4, -0.06), Vector2(-0.2, 0.0),
+	Vector2(-0.8, -0.08), Vector2(-1.0, -0.36), Vector2(-0.78, -0.74), Vector2(-0.3, -1.0), Vector2(0.24, -0.82),
+	Vector2(0.68, -0.92),
+]))
+const BODY_HW := 28.0           # the drawn body: half width and height (the hit radius is not read here)
+const BODY_TALL := 40.0
+## At rest the front blade is HELD: low, out in front of the chest and pointing up and away — clear of
+## the chin, so it cannot be read as a beak.
+const REST_HAND_F := Vector2(33.0, -17.0)
+const REST_DIR_F := Vector2(0.92, -0.39)
+
+
 func draw_body() -> void:
 	if _gone:
 		return
 	Kit.begin(self)
 	var live := dying_t < 0.0 and not preview
 	var dazed := live and exposed() and state != &"hop"
-	# pose: [sink, head, front hand, front blade dir, back hand, back blade dir]
+	# pose: [sink, lean, reach, front hand, front blade dir, back hand, back blade dir]
 	var sink := 0.0
-	var head := Vector2(24.0, -43.0)
-	var hand_f := Vector2(25.0, -27.0)
-	var dir_f := Vector2(0.87, 0.5)
+	var lean := Kit.recoil(self, 0.3)
+	var reach := 0.0
+	var act := Kit.breathe(0.03, 3.4)
+	var hand_f := REST_HAND_F
+	var dir_f := REST_DIR_F
 	var hand_b := Vector2(-4.0, -36.0)
 	var dir_b := Vector2(-0.85, -0.52)
 	var eye := Kit.AUTO
 	if dazed:
+		# slumped over its own knees, the blades on the ground
 		sink = 9.0
-		head = Vector2(21.0, -27.0)
+		lean = 0.14
+		act *= Kit.stretch(-0.2)
 		hand_f = Vector2(24.0, -5.0)
 		dir_f = Vector2(1.0, 0.04)
 		hand_b = Vector2(-14.0, -5.0)
@@ -248,51 +308,69 @@ func draw_body() -> void:
 	elif live:
 		match state:
 			&"windup":
-				# coils: sinks, the front blade goes up and back over the shoulder, and it shivers
+				# coils: sinks back onto its heels, the front blade goes up and back over the shoulder, and it shivers
 				var w := Mx.ease(Mx.E.OUT_CUBIC, clampf(st / WINDUP, 0.0, 1.0))
 				var shiver := sin(G.t * 52.0) * 1.2 * w
 				sink = 7.0 * w
-				head = Vector2(24.0 - 3.0 * w, -43.0 + 4.0 * w)
-				hand_f = Vector2(25.0, -27.0).lerp(Vector2(2.0 + shiver, -54.0), w)
-				dir_f = Vector2(0.87, 0.5).lerp(Vector2(-0.62, -0.78), w).normalized()
+				lean = -0.14 * w
+				act *= Kit.crouch(w, 0.12)
+				hand_f = REST_HAND_F.lerp(Vector2(2.0 + shiver, -54.0), w)
+				dir_f = REST_DIR_F.lerp(Vector2(-0.62, -0.78), w).normalized()
 				hand_b = Vector2(-4.0, -36.0).lerp(Vector2(-13.0 - shiver, -44.0), w)
 			&"slash":
 				# both blades through and out in front, the body thrown after them, then it settles
 				var o := Kit.spring(st, 4.0, 8.0)
-				head = Vector2(30.0 + 5.0 * o, -40.0)
+				lean = 0.2 + 0.08 * o
+				reach = 6.0 + 5.0 * o
+				act *= Kit.stretch(-0.06)
 				hand_f = Vector2(36.0 + 8.0 * o, -30.0)
 				dir_f = Vector2(1.0, 0.1)
 				hand_b = Vector2(32.0 + 6.0 * o, -40.0)
 				dir_b = Vector2(0.95, -0.3)
 	var hip := Vector2(-8.0, -26.0 + sink)
-	var sh := Vector2(13.0, -40.0 + sink)
+	var sh := Vector2(13.0 + reach, -40.0 + sink)
 	var sw := sin(_step) * 8.0
 	# bent legs
-	Ink.limb(self, hip, Vector2(-15.0 + sw * 0.5, -11.0), Vector2(-9.0 + sw, 0.0), Kit.lw, Kit.line)
-	Ink.limb(self, hip + Vector2(10.0, 2.0), Vector2(12.0 - sw * 0.5, -12.0), Vector2(9.0 - sw, 0.0), Kit.lw, Kit.line)
-	# scarf tail streaming off the shoulders
+	var foot_b := Vector2(-9.0 + sw, 0.0)
+	var foot_f := Vector2(9.0 - sw, 0.0)
+	Ink.bow(self, hip, Vector2(-21.0 + sw * 0.5, -17.0), foot_b, Kit.lw, Kit.line, -1.0, 6)
+	Ink.seg(self, foot_b, foot_b + Vector2(4.5, 0.0), Kit.lw, Kit.line)
+	Ink.bow(self, hip + Vector2(10.0, 2.0), Vector2(17.0 - sw * 0.5, -20.0), foot_f, Kit.lw, Kit.line, -1.0, 6)
+	Ink.seg(self, foot_f, foot_f + Vector2(4.5, 0.0), Kit.lw, Kit.line)
+	# scarf tail streaming off the nape: the grey of the look inside the same line
 	var tail := sh + Vector2(-34.0, -9.0 + sin(G.t * 7.0) * 4.0)
-	Kit.curve(self, sh + Vector2(-3.0, -5.0), sh + Vector2(-18.0, -14.0 + sin(G.t * 7.0 + 1.0) * 3.0), tail, Kit.lw, 1.0)
+	var s0 := sh + Vector2(-3.0, -5.0)
+	var sc := sh + Vector2(-18.0, -14.0 + sin(G.t * 7.0 + 1.0) * 3.0)
+	Ink.bow(self, s0, sc, tail, 8.6, Kit.line, 2.4, 7)
+	Ink.bow(self, s0, sc, tail.lerp(sc, 0.12), 3.4, Kit.dim, 0.4, 7)
 	# back arm + blade (behind the body)
 	Kit.stroke(self, sh, hand_b)
-	Ink.taper(self, hand_b, hand_b + dir_b * 26.0, 5.5, 1.0, Kit.line)
-	# hunched back and a head pushed forward, welded into one outline
-	Kit.tube_line(self, hip, sh, 18.0, 13.0)
-	Kit.ball_line(self, head, 9.5)
-	Kit.tube_fill(self, hip, sh, 18.0, 13.0)
-	Kit.ball_fill(self, head, 9.5)
-	Kit.eye_px(self, head + Vector2(3.5, -0.5), 2.3, eye)
+	_draw_dagger(hand_b, dir_b)
+	# the body: hunched back, nape, hooded head — one drawn outline
+	Kit.blob(self, HUNCH, Vector2(6.0 + reach, -15.0 + sink), BODY_HW, BODY_TALL, act, lean)
+	# two marks: the edge of the hood, and a fold on the back
+	Kit.tick(self, Kit.at(0.3, -0.8), Kit.at(0.52, -0.6), Kit.at(0.5, -0.34))
+	Kit.tick(self, Kit.at(-0.62, -0.66), Kit.at(-0.42, -0.44), Kit.at(-0.52, -0.22))
+	Kit.eye_px(self, Kit.at(0.76, -0.66), 2.3, eye)
 	# front arm + blade
-	Kit.stroke(self, sh, hand_f)
-	Ink.taper(self, hand_f, hand_f + dir_f * 26.0, 5.5, 1.0, Kit.line)
+	Kit.stroke(self, Kit.at(0.26, -0.56), hand_f)
+	_draw_dagger(hand_f, dir_f)
 	if dazed:
 		# three dots circling the head
+		var top := Kit.at(0.66, -0.94)
 		for i in 3:
 			var a := G.t * 7.0 + float(i) * TAU / 3.0
-			Ink.disc(self, head + Vector2(cos(a) * 14.0, -18.0 + sin(a) * 4.0), 2.6, Kit.line)
+			Ink.disc(self, top + Vector2(cos(a) * 14.0, -9.0 + sin(a) * 4.0), 2.6, Kit.line)
 
 
 ## What is left of it while vanished: one thin ring on the ground, breathing.
+## A dagger from the fist along `d`: a paper-white edge inside one ink contour.
+func _draw_dagger(h: Vector2, d: Vector2) -> void:
+	Ink.taper(self, h, h + d * 26.0, 8.4, 2.6, Kit.line)
+	if not Kit.solid:
+		Ink.taper(self, h + d * 5.0, h + d * 21.5, 3.6, 0.6, Kit.fill)
+
+
 func _draw_mark() -> void:
 	var k := 1.0 + 0.2 * sin(G.t * 22.0)
 	Ink.ring(self, Vector2.ZERO, 20.0 * k, 2.5, Pal.COURT_MID, 0.42)

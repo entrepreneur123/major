@@ -42,6 +42,18 @@ class_name Kit
 ##   Kit.eye_px(p, r)         one eye at a point (side-view creatures)
 ##   Kit.paint(fill, mark)    fill the following shapes with a colour (the DANGER blink of a lit
 ##                            bomb, a hot fist); Kit.paint() puts it back. Ignored on a struck frame.
+##
+## ---- DRAWN, not assembled ------------------------------------------------------------------------------
+## A body is a CONTOUR somebody drew: a little asymmetric, with a bump where the idea is. Never a
+## circle, a box or a triangle standing in for one.
+##   static var BODY := Kit.drawn(PackedVector2Array([...]))   # an outline through a few hand-placed points
+##   Kit.blob(self, BODY, ...)                                 # the white main form
+##   Kit.part(self, HELM, ..., Kit.shade)                      # a SECONDARY form in a grey (Kit.shade light,
+##                                                             # Kit.dim mid): a helmet, a coat, a barrel
+##   Kit.thing(self, SHIELD, at, bx, by, Kit.shade)            # a designed object on a basis of its own
+##   Kit.tick(self, a, ctrl, b)                                # 2-3 short curved marks ON the body, no more
+##   Kit.leg(self, hip, foot)                                  # a leg with a knee and a foot, not a stick
+##   Kit.oval(self, c, ax, ra, rb)                             # a head / a fist that is not a compass circle
 
 enum { AUTO = -1, CALM, ANGRY, SHUT, OUCH }
 
@@ -59,7 +71,13 @@ static var DROP: PackedVector2Array = drop_shape()                      # a tear
 static var TRI: PackedVector2Array = rounded(PackedVector2Array([Vector2(-1, 0), Vector2(0, -1), Vector2(1, 0)]), 0.24)
 static var KITE: PackedVector2Array = rounded(PackedVector2Array([Vector2(0, 0), Vector2(-1, -0.46), Vector2(0, -1), Vector2(1, -0.46)]), 0.22)
 
+# ---- the two greys of the look: secondary forms only (the main form of a body is white) ------------
+static var GREY_L: Color = Pal.TRACK.lerp(Pal.COURT_MID, 0.55)
+static var GREY_M: Color = Pal.COURT_MID.lerp(Pal.MID, 0.55)
+
 # ---- the body being drawn (set by begin) ----------------------------------------------------------
+static var shade: Color = GREY_L       # light grey for a secondary form (the line colour on a struck frame)
+static var dim: Color = GREY_M         # mid grey
 static var sq: Vector2 = Vector2.ONE
 static var lw: float = Rig.LW
 static var line: Color = Pal.ENEMY
@@ -110,10 +128,14 @@ static func begin(e: Enemy, in_transform: bool = false) -> Vector2:
 	line = Pal.ENEMY
 	fill = Pal.LIGHT
 	mark = Pal.DARK
+	shade = GREY_L
+	dim = GREY_M
 	if solid:
 		fill = Pal.DANGER if tell else Pal.ENEMY
 		line = fill
 		mark = Pal.LIGHT
+		shade = fill
+		dim = fill
 	if dying or e.stagger_t > 0.0 or (solid and not tell):
 		mood = OUCH
 	elif e.stun_t > 0.0:
@@ -168,16 +190,24 @@ static func _blob(ci: CanvasItem, shape: PackedVector2Array, base: Vector2, half
 	_ms = sin(rot)
 	var bx := base.x
 	var by := base.y + _my
-	var plain := rot == 0.0
-	for i in n:
-		var u := shape[i]
-		var yy := u.y * _mh
-		var x := u.x * _mw - lean * yy + bend * u.y * u.y
-		if plain:
-			_buf[i] = Vector2(bx + x, by + yy)
-		else:
-			var y := _my + yy
-			_buf[i] = Vector2(bx + x * _mc - y * _ms, base.y + x * _ms + y * _mc)
+	var mw := _mw                # locals: the loop below reads them once per point
+	var mh := _mh
+	if rot == 0.0:
+		for i in n:
+			var u := shape[i]
+			var yy := u.y * mh
+			_buf[i] = Vector2(bx + (u.x * mw - lean * yy + bend * u.y * u.y), by + yy)
+	else:
+		var mc := _mc
+		var ms := _ms
+		var my := _my
+		var b0 := base.y
+		for i in n:
+			var u := shape[i]
+			var yy := u.y * mh
+			var x := u.x * mw - lean * yy + bend * u.y * u.y
+			var y := my + yy
+			_buf[i] = Vector2(bx + x * mc - y * ms, b0 + x * ms + y * mc)
 	Ink.poly(ci, _buf, at(0.0, -0.5), fill_c, n, FILL_SKIP)
 	Ink.loop(ci, _buf, lw, line_c, n)
 
@@ -191,11 +221,27 @@ static func at(ux: float, uy: float) -> Vector2:
 	return _mb + Vector2(x * _mc - y * _ms, x * _ms + y * _mc)
 
 
-## A stick body (Rig joints) in the enemy line with a white knock-out edge and a FILLED head — only
-## the hero has a hollow round head. A struck frame is drawn bold.
-static func figure(ci: CanvasItem, j: Rig.Joints) -> void:
+## The same kind of body in a grey of the look (Kit.shade / Kit.dim): a SECONDARY form with the
+## body's line — a helmet, a coat, a hump. Like every blob it becomes the one at() answers for.
+static func part(ci: CanvasItem, shape: PackedVector2Array, base: Vector2, half_w: float, height: float,
+		col: Color, sq2: Vector2 = Vector2.ONE, lean: float = 0.0, bend: float = 0.0, rot: float = 0.0) -> void:
+	_blob(ci, shape, base, half_w, height, sq2, lean, bend, rot, line if solid else col, line)
+
+
+## A designed OBJECT (a shield, a hat, a paper charm): an outline built once (Kit.drawn /
+## Ink.closed_curve), laid at `o` on the basis (bx, by) — point = o + bx * x + by * y — filled with
+## `col` and drawn in the body's line. It must be star-convex around `centre` (its own coords).
+static func thing(ci: CanvasItem, pts: PackedVector2Array, o: Vector2, bx: Vector2, by: Vector2,
+		col: Color, centre: Vector2 = Vector2.ZERO) -> void:
+	Ink.form(ci, pts, o, bx, by, line if solid else col, line, lw, centre, FILL_SKIP)
+
+
+## A stick body (Rig joints) in the enemy line with a white knock-out edge. `head`: Rig.HEAD_AUTO a
+## filled head, Rig.HEAD_NONE no head at all (the enemy draws its own helmet / hood there) — only
+## the hero has a bare white head. A struck frame is drawn bold.
+static func figure(ci: CanvasItem, j: Rig.Joints, head: int = Rig.HEAD_AUTO) -> void:
 	var w := lw * j.s * (1.4 if solid else 1.0)
-	Rig.draw(ci, j, line, Pal.LIGHT, 2.0, Color(0, 0, 0, 0), w)
+	Rig.draw(ci, j, line, Pal.LIGHT, 2.0, Color(0, 0, 0, 0), w, head)
 
 
 # --- details ---------------------------------------------------------------------------------------------
@@ -265,6 +311,52 @@ static func curve(ci: CanvasItem, a: Vector2, ctrl: Vector2, b: Vector2, w: floa
 		var u := float(i) / float(n - 1)
 		_buf[i] = a.lerp(ctrl, u).lerp(ctrl.lerp(b, u), u)
 	Ink.path(ci, _buf, lw if w < 0.0 else w, line, w1, n)
+
+
+## A short curved mark ON a body (a fold, a seam, a shine) in the mark colour, a little lighter than
+## the contour. Two or three per body, no more.
+static func tick(ci: CanvasItem, a: Vector2, ctrl: Vector2, b: Vector2, w: float = -1.0) -> void:
+	var n := 4
+	if _buf.size() < n:
+		_buf.resize(n)
+	for i in n:
+		var u := float(i) / float(n - 1)
+		_buf[i] = a.lerp(ctrl, u).lerp(ctrl.lerp(b, u), u)
+	Ink.path(ci, _buf, lw * 0.74 if w < 0.0 else w, mark, -1.0, n, false)
+
+
+## A drawn leg in the body's line: from `hip` down to `foot` with a soft knee (it bows `bow` px
+## forward) and a small foot that points `toe` px forward.
+static func leg(ci: CanvasItem, hip: Vector2, foot: Vector2, toe: float = 4.5, bow: float = 2.5) -> void:
+	var n := 4
+	if _buf.size() < n:
+		_buf.resize(n)
+	var ctrl := (hip + foot) * 0.5 + Vector2(bow * 2.0, 0.0)
+	for i in n:
+		var u := float(i) / float(n - 1)
+		_buf[i] = hip.lerp(ctrl, u).lerp(ctrl.lerp(foot, u), u)
+	Ink.path(ci, _buf, lw, line, -1.0, n, false)          # the body covers the hip, the ankle is a round joint
+	Ink.disc(ci, foot, lw * 0.5, line)
+	if toe != 0.0:
+		var tip := foot + Vector2(toe, 0.0)
+		Ink.seg(ci, foot, tip, lw, line)
+		Ink.disc(ci, tip, lw * 0.5, line)
+
+
+## An outlined oval turned to `ax` (unit): OUTER radii `ra` along it and `rb` across. Heads and
+## fists — a compass circle looks machine-made, an oval looks drawn.
+static func oval(ci: CanvasItem, c: Vector2, ax: Vector2, ra: float, rb: float) -> void:
+	oval_line(ci, c, ax, ra, rb)
+	oval_fill(ci, c, ax, ra, rb)
+
+
+static func oval_line(ci: CanvasItem, c: Vector2, ax: Vector2, ra: float, rb: float) -> void:
+	Ink.oval(ci, c, ax, ra, rb, line)
+
+
+static func oval_fill(ci: CanvasItem, c: Vector2, ax: Vector2, ra: float, rb: float) -> void:
+	if rb - lw > 0.4 and ra - lw > 0.4:
+		Ink.oval(ci, c, ax, ra - lw, rb - lw, fill)
 
 
 ## A dot ON the body (a nostril, a button, a third eye) in the mark colour.
@@ -377,6 +469,14 @@ static func spring(time: float, hz: float = 4.0, damping: float = 7.0) -> float:
 
 
 # --- building outlines (call ONCE, keep the result in a static var) -----------------------------------------
+
+## An outline of your own, DRAWN through a few hand-placed points (unit coords like the stock ones:
+## x -1..1, y 0 on the ground up to -1; +x is the way the body faces). The curve passes through every
+## point and stays soft between them, so a bump, a sag or a heavier side is one number. Keep it
+## star-convex around (0, -0.5) — every point must be visible from the middle of the body.
+static func drawn(ctrl: PackedVector2Array, n: int = PTS) -> PackedVector2Array:
+	return resample(Ink.closed_curve(ctrl, 16), n, 9.0)
+
 
 ## A rounded body: widest at `belly` (0 = on the ground, 0.5 = the middle) of its height.
 ## `top_pow` / `bot_pow` shape the two halves: 2 = round, higher = boxier (flat top / flat bottom).

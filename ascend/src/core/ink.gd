@@ -23,6 +23,7 @@ class_name Ink
 ##   circles              ring (outline / arc), pie (filled sector with an AA arc edge), sector (hard edge)
 ##   boxes                rect, rrect, rrect_line (radius 0 = a crisp square-cornered frame), quad, tri
 ##   slashes              crescent
+##   DRAWN SHAPES         closed_curve / open_curve (build once) + form / line_form (place, fill, contour); oval
 
 # Legacy colour names (the first, ink-on-paper look). They resolve to today's palette so old code
 # is never beige; NEW CODE NAMES COLOURS THROUGH Pal.* ONLY.
@@ -76,6 +77,12 @@ static var _p3 := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
 static var _c3 := PackedColorArray([Color.BLACK, Color.BLACK, Color.BLACK])
 static var _uv3 := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
 static var _uv3s := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
+# What the scratch arrays hold right now, so a run of like shapes does not write them again:
+static var _cc := Color(-1.0, -1.0, -1.0, -1.0)      # the colour in _c (never a real colour = nothing yet)
+static var _uvd := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])   # disc UVs ...
+static var _dr := -1.0                               # ... for this radius
+static var _uvs := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])   # stroke UVs ...
+static var _sh := -1.0                               # ... for this half width
 
 
 ## The one shared material. Assign it to every node that draws with Ink.
@@ -103,7 +110,12 @@ static func a(c: Color, alpha: float) -> Color:
 	return Color(c.r, c.g, c.b, alpha)
 
 
+## The four corners' colour. Consecutive shapes nearly always share it (a body's line, a figure's
+## limbs), so the array is written only when the colour really changes.
 static func _col(col: Color) -> void:
+	if col == _cc:
+		return
+	_cc = col
 	_c[0] = col
 	_c[1] = col
 	_c[2] = col
@@ -114,18 +126,27 @@ static func _col(col: Color) -> void:
 static func disc(ci: CanvasItem, p: Vector2, radius: float, col: Color) -> void:
 	if radius < MIN_R:
 		return
+	if radius != _dr:
+		# a new size: its UVs (the dots of one drawing mostly share a size)
+		_dr = radius
+		var k := (radius + PAD) / radius
+		_uvd[0] = Vector2(UVO - k, UVO - k)
+		_uvd[1] = Vector2(UVO + k, UVO - k)
+		_uvd[2] = Vector2(UVO + k, UVO + k)
+		_uvd[3] = Vector2(UVO - k, UVO + k)
 	var h := radius + PAD
-	var k := h / radius
-	_uv[0] = Vector2(UVO - k, UVO - k)
-	_uv[1] = Vector2(UVO + k, UVO - k)
-	_uv[2] = Vector2(UVO + k, UVO + k)
-	_uv[3] = Vector2(UVO - k, UVO + k)
-	_p[0] = Vector2(p.x - h, p.y - h)
-	_p[1] = Vector2(p.x + h, p.y - h)
-	_p[2] = Vector2(p.x + h, p.y + h)
-	_p[3] = Vector2(p.x - h, p.y + h)
-	_col(col)
-	ci.draw_primitive(_p, _c, _uv)
+	var x0 := p.x - h
+	var x1 := p.x + h
+	var y0 := p.y - h
+	var y1 := p.y + h
+	var qp := _p
+	qp[0] = Vector2(x0, y0)
+	qp[1] = Vector2(x1, y0)
+	qp[2] = Vector2(x1, y1)
+	qp[3] = Vector2(x0, y1)
+	if col != _cc:
+		_col(col)
+	ci.draw_primitive(qp, _c, _uvd)
 
 
 ## Soft radial glow: full colour at the centre fading to nothing at `radius`. Works on both
@@ -215,18 +236,26 @@ static func seg(ci: CanvasItem, p0: Vector2, p1: Vector2, w: float, col: Color) 
 	if l < 0.0001 or w <= 0.05:
 		return
 	var hw := maxf(w * 0.5, MIN_R)
-	var k := (hw + PAD) / hw
+	if hw != _sh:
+		_stroke_uv(hw)
 	var n := Vector2(-d.y, d.x) * ((hw + PAD) / l)
-	_uv[0] = Vector2(UVO, UVO - k)
-	_uv[1] = Vector2(UVO, UVO - k)
-	_uv[2] = Vector2(UVO, UVO + k)
-	_uv[3] = Vector2(UVO, UVO + k)
 	_p[0] = p0 - n
 	_p[1] = p1 - n
 	_p[2] = p1 + n
 	_p[3] = p0 + n
-	_col(col)
-	ci.draw_primitive(_p, _c, _uv)
+	if col != _cc:
+		_col(col)
+	ci.draw_primitive(_p, _c, _uvs)
+
+
+## UVs of an even stroke of half width `hw` into _uvs (seg and loop share them: one pen, one weight).
+static func _stroke_uv(hw: float) -> void:
+	_sh = hw
+	var k := (hw + PAD) / hw
+	_uvs[0] = Vector2(UVO, UVO - k)
+	_uvs[1] = _uvs[0]
+	_uvs[2] = Vector2(UVO, UVO + k)
+	_uvs[3] = _uvs[2]
 
 
 ## A straight stroke with round caps.
@@ -259,7 +288,13 @@ static func taper(ci: CanvasItem, p0: Vector2, p1: Vector2, w0: float, w1: float
 	var h1 := maxf(w1 * 0.5, MIN_R)
 	var n := Vector2(-d.y, d.x) / l
 	var unit := maxf(h0, h1)                    # px per UV unit: the centre line stays at >= 0
-	_col(col)
+	if col != _cc:
+		_col(col)
+	_p[0] = p0
+	_p[1] = p1
+	var rim := Vector2(UVO, UVO + 1.0 + PAD / unit)
+	_uv[2] = rim
+	_uv[3] = rim
 	for side in 2:
 		var sn := n if side == 0 else -n
 		var e0 := p0 + sn * h0
@@ -268,14 +303,10 @@ static func taper(ci: CanvasItem, p0: Vector2, p1: Vector2, w0: float, w1: float
 		var out := Vector2(-along.y, along.x)
 		if out.dot(sn) < 0.0:
 			out = -out
-		_p[0] = p0
-		_p[1] = p1
 		_p[2] = e1 + out * PAD
 		_p[3] = e0 + out * PAD
 		_uv[0] = Vector2(UVO, UVO + 1.0 + (p0 - e0).dot(out) / unit)
 		_uv[1] = Vector2(UVO, UVO + 1.0 + (p1 - e0).dot(out) / unit)
-		_uv[2] = Vector2(UVO, UVO + 1.0 + PAD / unit)
-		_uv[3] = _uv[2]
 		ci.draw_primitive(_p, _c, _uv)
 	if w0 > 1.5:
 		disc(ci, p0, h0, col)
@@ -309,6 +340,7 @@ static func grad_quad(ci: CanvasItem, p0: Vector2, p1: Vector2, p2: Vector2, p3:
 	_c[1] = c1
 	_c[2] = c2
 	_c[3] = c3
+	_cc = Color(-1.0, -1.0, -1.0, -1.0)
 	ci.draw_primitive(_p, _c, _uv0)
 
 
@@ -514,20 +546,28 @@ static func poly(ci: CanvasItem, pts: PackedVector2Array, centre: Vector2, col: 
 	if n < 3:
 		return
 	# two fan triangles per call; index n means "back to the first point"
-	_col(col)
-	_uv[0] = _uv3[0]
-	_uv[1] = _uv3[0]
-	_uv[2] = _uv3[0]
-	_uv[3] = _uv3[0]
-	_p[0] = centre
+	if col != _cc:
+		_col(col)
+	var qp := _p                       # the scratch arrays by local name (see loop)
+	var qc := _c
+	var qu := _uv0
+	qp[0] = centre
 	var i := 0
+	var step := skip * 2
+	var body := n - step               # up to here a call's three points need no wrapping
+	while i < body:
+		qp[1] = pts[i]
+		qp[2] = pts[i + skip]
+		i += step
+		qp[3] = pts[i]
+		ci.draw_primitive(qp, qc, qu)
 	while i < n:
 		var i1 := mini(i + skip, n)
 		var i2 := mini(i1 + skip, n)
-		_p[1] = pts[i]
-		_p[2] = pts[i1 % n]
-		_p[3] = pts[i2 % n]
-		ci.draw_primitive(_p, _c, _uv)
+		qp[1] = pts[i]
+		qp[2] = pts[i1 % n]
+		qp[3] = pts[i2 % n]
+		ci.draw_primitive(qp, qc, qu)
 		i = i2
 
 
@@ -542,21 +582,24 @@ static func loop(ci: CanvasItem, pts: PackedVector2Array, w: float, col: Color, 
 	# even weight, closed: each segment's direction is worked out once and shared by its two ends
 	var hw := maxf(w * 0.5, MIN_R)
 	var h := hw + PAD
-	var k := h / hw
-	_col(col)
-	_uv[0] = Vector2(UVO, UVO - k)
-	_uv[1] = _uv[0]
-	_uv[2] = Vector2(UVO, UVO + k)
-	_uv[3] = _uv[2]
-	var last := pts[n - 1]
-	var d0 := (pts[0] - last).normalized()
+	if hw != _sh:
+		_stroke_uv(hw)
+	if col != _cc:
+		_col(col)
+	# the scratch arrays by local name: a local is read far faster than a static, and a quad reads them 7 times
+	var qp := _p
+	var qc := _c
+	var qu := _uvs
+	var p := pts[0]
+	var d0 := (p - pts[n - 1]).normalized()
 	var first_a := Vector2.ZERO
 	var first_b := Vector2.ZERO
 	var prev_a := Vector2.ZERO
 	var prev_b := Vector2.ZERO
+	var last := n - 1
 	for i in n:
-		var p := pts[i]
-		var d1 := ((pts[i + 1] if i + 1 < n else pts[0]) - p).normalized()
+		var q := pts[i + 1] if i < last else pts[0]
+		var d1 := (q - p).normalized()
 		if d1 == Vector2.ZERO:             # a doubled point: carry the direction through
 			d1 = d0
 		elif d0 == Vector2.ZERO:
@@ -570,27 +613,29 @@ static func loop(ci: CanvasItem, pts: PackedVector2Array, w: float, col: Color, 
 		var a := p + off
 		var b := p - off
 		if i > 0:
-			_p[0] = prev_a
-			_p[1] = a
-			_p[2] = b
-			_p[3] = prev_b
-			ci.draw_primitive(_p, _c, _uv)
+			qp[0] = prev_a
+			qp[1] = a
+			qp[2] = b
+			qp[3] = prev_b
+			ci.draw_primitive(qp, qc, qu)
 		else:
 			first_a = a
 			first_b = b
 		prev_a = a
 		prev_b = b
 		d0 = d1
-	_p[0] = prev_a
-	_p[1] = first_a
-	_p[2] = first_b
-	_p[3] = prev_b
-	ci.draw_primitive(_p, _c, _uv)
+		p = q
+	qp[0] = prev_a
+	qp[1] = first_a
+	qp[2] = first_b
+	qp[3] = prev_b
+	ci.draw_primitive(qp, qc, qu)
 
 
 ## An open polyline stroke with round caps; the width runs from `w0` at the first point to `w1`
 ## at the last (w1 < 0 = constant). Curved limbs, tails, whiskers, cords, swooshes.
-static func path(ci: CanvasItem, pts: PackedVector2Array, w0: float, col: Color, w1: float = -1.0, n: int = -1) -> void:
+static func path(ci: CanvasItem, pts: PackedVector2Array, w0: float, col: Color, w1: float = -1.0, n: int = -1,
+		caps: bool = true) -> void:
 	if n < 0:
 		n = pts.size()
 	if n < 2 or w0 <= 0.05:
@@ -598,6 +643,8 @@ static func path(ci: CanvasItem, pts: PackedVector2Array, w0: float, col: Color,
 	if w1 < 0.0:
 		w1 = w0
 	_strip(ci, pts, n, false, w0, w1, col)
+	if not caps:
+		return                     # small marks and ends that something else covers: square ends
 	if w0 > 1.5:
 		disc(ci, pts[0], w0 * 0.5, col)
 	if w1 > 1.5:
@@ -605,11 +652,24 @@ static func path(ci: CanvasItem, pts: PackedVector2Array, w0: float, col: Color,
 
 
 static func _strip(ci: CanvasItem, pts: PackedVector2Array, n: int, closed: bool, w0: float, w1: float, col: Color) -> void:
-	_col(col)
+	if col != _cc:
+		_col(col)
 	var count := n + 1 if closed else n
 	var prev_a := Vector2.ZERO
 	var prev_b := Vector2.ZERO
 	var prev_k := 1.0
+	# one weight all along (most strokes): its UVs are the pen's, written once, not per quad
+	var even := w0 == w1
+	var hw := maxf(w0 * 0.5, MIN_R)
+	var h := hw + PAD
+	var k := h / hw
+	if even and hw != _sh:
+		_stroke_uv(hw)
+	var last := n - 1
+	var span := float(maxi(count - 1, 1))
+	var qp := _p                 # the scratch arrays by local name (see loop)
+	var qc := _c
+	var qu := _uvs if even else _uv
 	for i in count:
 		var idx := i % n
 		var p := pts[idx]
@@ -618,13 +678,15 @@ static func _strip(ci: CanvasItem, pts: PackedVector2Array, n: int, closed: bool
 		if closed:
 			d0 = p - pts[(idx - 1 + n) % n]
 			d1 = pts[(idx + 1) % n] - p
+		elif idx == 0:
+			d1 = pts[mini(1, last)] - p
+			d0 = d1
+		elif idx == last:
+			d0 = p - pts[idx - 1]
+			d1 = d0
 		else:
-			d0 = p - pts[maxi(idx - 1, 0)]
-			d1 = pts[mini(idx + 1, n - 1)] - p
-			if idx == 0:
-				d0 = d1
-			elif idx == n - 1:
-				d1 = d0
+			d0 = p - pts[idx - 1]
+			d1 = pts[idx + 1] - p
 		var l0 := d0.length()
 		var l1 := d1.length()
 		if l0 < 0.0001 and l1 < 0.0001:
@@ -635,26 +697,127 @@ static func _strip(ci: CanvasItem, pts: PackedVector2Array, n: int, closed: bool
 		var tl := tng.length()
 		tng = tng / tl if tl > 0.0001 else Vector2(-d0.y, d0.x)
 		var m := Vector2(-tng.y, tng.x)
-		var hw := maxf(lerpf(w0, w1, float(i) / float(maxi(count - 1, 1))) * 0.5, MIN_R)
-		var h := hw + PAD
-		var k := h / hw
+		if not even:
+			hw = maxf(lerpf(w0, w1, float(i) / span) * 0.5, MIN_R)
+			h = hw + PAD
+			k = h / hw
 		# mitre: the offset point is `h` away from BOTH neighbouring segments (limit 2.2 x)
 		var cm := maxf(m.dot(Vector2(-d0.y, d0.x)), 0.45)
 		var a := p + m * (h / cm)
 		var b := p - m * (h / cm)
 		if i > 0:
-			_p[0] = prev_a
-			_p[1] = a
-			_p[2] = b
-			_p[3] = prev_b
-			_uv[0] = Vector2(UVO, UVO - prev_k)
-			_uv[1] = Vector2(UVO, UVO - k)
-			_uv[2] = Vector2(UVO, UVO + k)
-			_uv[3] = Vector2(UVO, UVO + prev_k)
-			ci.draw_primitive(_p, _c, _uv)
+			qp[0] = prev_a
+			qp[1] = a
+			qp[2] = b
+			qp[3] = prev_b
+			if not even:
+				qu[0] = Vector2(UVO, UVO - prev_k)
+				qu[1] = Vector2(UVO, UVO - k)
+				qu[2] = Vector2(UVO, UVO + k)
+				qu[3] = Vector2(UVO, UVO + prev_k)
+			ci.draw_primitive(qp, qc, qu)
 		prev_a = a
 		prev_b = b
 		prev_k = k
+
+
+# --- drawn shapes: contours designed once, placed anywhere ------------------------------------------
+# The game's drawing style is a CONTOUR with a flat fill, never a compass-and-ruler primitive.
+#   static var HAT: PackedVector2Array = Ink.closed_curve(PackedVector2Array([...]))     # ONCE
+#   Ink.form(ci, HAT, at, right, up, Pal.LIGHT, Pal.DARK, Rig.LW)                       # per frame
+# `closed_curve` / `open_curve` run a smooth curve THROUGH a few hand-placed points, so an outline
+# is a handful of numbers and still reads as drawn (bumps, a heavier side, a soft corner).
+
+static var _fb := PackedVector2Array()
+
+
+## A filled ellipse turned to `ax` (unit vector of the axis `r_along` lies on).
+static func oval(ci: CanvasItem, c: Vector2, ax: Vector2, r_along: float, r_across: float, col: Color) -> void:
+	if r_along < MIN_R or r_across < MIN_R:
+		return
+	var u := ax * (r_along + PAD)
+	var v := Vector2(-ax.y, ax.x) * (r_across + PAD)
+	var ku := (r_along + PAD) / r_along
+	var kv := (r_across + PAD) / r_across
+	_p[0] = c - v + u
+	_p[1] = c + v + u
+	_p[2] = c + v - u
+	_p[3] = c - v - u
+	_uv[0] = Vector2(UVO - kv, UVO - ku)
+	_uv[1] = Vector2(UVO + kv, UVO - ku)
+	_uv[2] = Vector2(UVO + kv, UVO + ku)
+	_uv[3] = Vector2(UVO - kv, UVO + ku)
+	if col != _cc:
+		_col(col)
+	ci.draw_primitive(_p, _c, _uv)
+
+
+static func _cr(p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2, t: float) -> Vector2:
+	var t2 := t * t
+	var t3 := t2 * t
+	return 0.5 * ((2.0 * p1) + (p2 - p0) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 + (3.0 * p1 - p0 - 3.0 * p2 + p3) * t3)
+
+
+## BUILD ONCE (static var): a smooth closed outline through `ctrl`, `per` points per control point.
+static func closed_curve(ctrl: PackedVector2Array, per: int = 4) -> PackedVector2Array:
+	var n := ctrl.size()
+	var out := PackedVector2Array()
+	for i in n:
+		for q in per:
+			out.append(_cr(ctrl[(i - 1 + n) % n], ctrl[i], ctrl[(i + 1) % n], ctrl[(i + 2) % n], float(q) / float(per)))
+	return out
+
+
+## BUILD ONCE: a smooth open curve through `ctrl` (it starts on the first point, ends on the last).
+static func open_curve(ctrl: PackedVector2Array, per: int = 4) -> PackedVector2Array:
+	var n := ctrl.size()
+	var out := PackedVector2Array()
+	for i in n - 1:
+		for q in per:
+			out.append(_cr(ctrl[maxi(i - 1, 0)], ctrl[i], ctrl[i + 1], ctrl[mini(i + 2, n - 1)], float(q) / float(per)))
+	out.append(ctrl[n - 1])
+	return out
+
+
+static func _place(pts: PackedVector2Array, o: Vector2, bx: Vector2, by: Vector2) -> int:
+	var n := pts.size()
+	if _fb.size() < n:
+		_fb.resize(n)
+	for i in n:
+		var u := pts[i]
+		_fb[i] = o + bx * u.x + by * u.y
+	return n
+
+
+## A designed closed outline at `o`, laid on the basis (bx, by): point = o + bx * x + by * y.
+## `fill` inside (alpha 0 = none), then the contour `w` wide in `line` (w <= 0 = none).
+## The outline must be star-convex around `centre` (given in the outline's own coords).
+static func form(ci: CanvasItem, pts: PackedVector2Array, o: Vector2, bx: Vector2, by: Vector2,
+		fill: Color, line: Color, w: float, centre: Vector2 = Vector2.ZERO, skip: int = 2) -> void:
+	var n := _place(pts, o, bx, by)
+	if fill.a > 0.0:
+		poly(ci, _fb, o + bx * centre.x + by * centre.y, fill, n, skip)
+	if w > 0.0:
+		loop(ci, _fb, w, line, n)
+
+
+## A designed open curve on the same kind of basis: a stroke with round ends, `w0` -> `w1` wide.
+static func line_form(ci: CanvasItem, pts: PackedVector2Array, o: Vector2, bx: Vector2, by: Vector2,
+		w0: float, col: Color, w1: float = -1.0) -> void:
+	var n := _place(pts, o, bx, by)
+	path(ci, _fb, w0, col, w1, n)
+
+
+## A curved stroke from `a` to `b` pulled toward `ctrl` (a grip, a guard, a cord, a tail), round
+## ends; `w1` >= 0 tapers it toward `b`.
+static func bow(ci: CanvasItem, a: Vector2, ctrl: Vector2, b: Vector2, w: float, col: Color, w1: float = -1.0,
+		n: int = 9) -> void:
+	if _fb.size() < n:
+		_fb.resize(n)
+	for i in n:
+		var u := float(i) / float(n - 1)
+		_fb[i] = a.lerp(ctrl, u).lerp(ctrl.lerp(b, u), u)
+	path(ci, _fb, w, col, w1, n)
 
 
 ## Regular-ish ink blot: an ellipse with a few satellite drops. Deterministic from `seed`.

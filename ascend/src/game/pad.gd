@@ -2,9 +2,11 @@ extends Node
 ## Autoload "Pad": the one input surface gameplay reads. The touch pad (src/ui/touch_pad.gd), the
 ## keyboard and the test bot all write into it; the Player only ever reads it.
 ##
-## ONE THUMB. There is no attack button: the hero attacks by himself. The thumb steers with a
-## floating stick and LEAVES it to tap a button, so at the moment of a tap the stick is zero. That is
-## why Pad remembers the last direction the stick was pushed (`recent_dir`) and why presses are buffered.
+## ONE THUMB. There is no attack button and NO DODGE: the hero attacks by himself, and moving is his
+## only defence. The thumb steers with a floating stick and may LEAVE it to tap a skill (a second
+## finger can tap one as well, while the first keeps steering), so at the moment of a tap the stick
+## can be zero. That is why Pad remembers the last direction the stick was pushed (`recent_dir`) and
+## why presses are buffered.
 ##
 ##   Pad.stick                 movement vector, length 0..1 (assigning it also feeds `recent_dir`)
 ##   Pad.steering()            is the thumb really pushing the stick right now?
@@ -12,7 +14,8 @@ extends Node
 ##   Pad.press_dir(name)       where the stick was pushed (or had just been pushed) when `name` was last
 ##                             pressed, else ZERO — the direction a buffered tap was MEANT for, however
 ##                             much later the action comes out
-##   Pad.press(name) / release(name)     buttons: &"skill", &"sub", &"dash", &"pause" (+ &"attack", dev only)
+##   Pad.press(name) / release(name)     buttons: &"skill", &"sub", &"pause" (+ &"attack", dev only).
+##                             Any other name (the old &"dash" too) is stored and simply never read.
 ##   Pad.down(name)            is the button held?
 ##   Pad.take(name, buf, hold) consume a press made within the last `buf` seconds — or, with `hold` > 0,
 ##                             a press that is still held and not older than `hold` seconds (input buffering)
@@ -22,14 +25,11 @@ extends Node
 ##                             held stays "seen": it presses again only after it was let go.
 ## Buffered presses age with the WORLD, not the wall clock: hitstop and slow motion do not use them
 ## up (by at most BUFFER_STRETCH seconds per press), so a tap that lands during an impact freeze or a
-## slow-motion beat is never lost. A DASH press also cuts the freeze short. The direction memory is
-## real time (it models the thumb's trip from the stick to a button) and is captured at the press.
+## slow-motion beat is never lost. The direction memory is real time (it models the thumb's trip
+## from the stick to a button) and is captured at the press.
 
 const STEER := 0.25                 # stick length from which the thumb counts as steering
 const MEMO_MIN := 0.35              # stick length from which a push is remembered as a direction
-const FREEZE_KEEP := 0.016          # a dash press leaves at most this much of a running hitstop (the frame
-                                    # of the press: the dash is out on the next one)
-const FREEZE_MAX := 0.32            # longer freezes are cinematic: a dash press does not touch them
 const BUFFER_STRETCH := 0.6         # most real time a freeze / slow motion can keep one press alive
 const PRESS_DIR_LIFE := 1.5         # a press's direction is only good for the action that press starts
 
@@ -60,7 +60,6 @@ const KEYS := {
 	&"attack": [KEY_J, KEY_SPACE, KEY_Z],
 	&"skill": [KEY_K, KEY_X],
 	&"sub": [KEY_L, KEY_C],
-	&"dash": [KEY_SHIFT, KEY_I, KEY_V],
 	&"pause": [KEY_ESCAPE, KEY_P],
 }
 
@@ -76,20 +75,6 @@ func press(btn: StringName) -> void:
 	_stretched[btn] = 0.0
 	_press_dir[btn] = stick.normalized() if steering() else recent_dir()
 	_press_rt[btn] = G.rt
-	if btn == &"dash":
-		_cut_freeze()
-
-
-## The dash is a reflex. A hit's freeze frames (hitstop) exist for weight, never to make the player
-## wait: a dash that could come out right now ends the freeze after FREEZE_KEEP seconds at the latest.
-## (Long cinematic freezes — boss kill, awakening — are left alone.)
-func _cut_freeze() -> void:
-	var w := G.world
-	if w == null or w.paused or w.hitstop <= FREEZE_KEEP or w.hitstop > FREEZE_MAX:
-		return
-	var p := G.player
-	if p != null and not p.dead and not p.input_locked and p.cd_dash.ready():
-		w.hitstop = FREEZE_KEEP
 
 
 func release(btn: StringName) -> void:
@@ -147,7 +132,7 @@ func reset() -> void:
 	_press_dir.clear()
 	_press_rt.clear()
 	# (_keys_prev is NOT cleared: a key that is still held must not count as pressed again — Esc
-	# would close the pause menu it has just opened, a held dash key would dash after every overlay.)
+	# would close the pause menu it has just opened, a held skill key would cast after every overlay.)
 	touch_stick = Vector2.ZERO
 	touch_active = false
 	bot_stick = Vector2.ZERO

@@ -2,9 +2,9 @@ extends Control
 ## HUD while fighting. It FLOATS over the full-screen playfield in one strip at the top (Cfg.HUD_TOP px
 ## below the top safe inset — the playfield keeps its formations and its bodies' heads out of that
 ## strip, see Cfg.FIELD) and shows what the player needs and nothing else:
-##   row 1 left    the hero's HP — one outlined bar and a number
-##   row 1 centre  "스테이지 N"
-##   row 1 right   pause (two bars; an 88 px touch target)
+##   row 1 left    the hero's HP — one thin capsule and a number
+##   row 1 centre  the round: a small grey "라운드" and its number (stage_label_pos() = where the number is)
+##   row 1 right   pause (two short bars; an 88 px touch target)
 ##   row 2         ONE line: a boss's name and thin bar, or — for about two seconds — a new enemy
 ##                 kind's name and how to beat it
 ## NOTHING is written over the fight. A stage start is the "스테이지 N" label itself landing big in
@@ -18,14 +18,17 @@ extends Control
 
 const ROW1 := 26.0             # centre of the top row below ui.my
 const ROW2 := 60.0             # centre of the line under it
-const HP_W := 168.0
-const HP_H := 20.0
+const HP_W := 184.0
+const HP_H := 14.0             # a thin bar
+const BAR_LINE := 2.5
+const ROUND_FS := 30           # the round's number
 const LOW_HP := 0.3
 const STAGE_POP := 1.8         # "스테이지 N" lands this big at a stage start ...
 const STAGE_HELD := 1.4        # ... is held at this size for a moment, then settles to 1
 const STAGE_GAP := 24.0        # ... and stays this far from the HP number and the pause mark while it is big
 const BIG_WORD := 40           # a boss's name, 클리어 (row 2, inside the strip)
 const NOTE_TIME := 2.4
+const BACK_FADE := 16.0        # the strip's ground thins out over this many px below its lower edge
 const TOAST_TIME := 1.4
 const EDGE := 6                # paper edge that keeps the HUD's words off whatever is drawn under them
 const HALO := 3.0              # ... and the paper rim round its bars and the pause mark: the HUD floats over the
@@ -33,6 +36,7 @@ const HALO := 3.0              # ... and the paper rim round its bars and the pa
 
 var ui: Ui
 var _dirty_layout: bool = true
+var _bg: Color = Pal.LIGHT              # the ground's colour under the strip (RoundShow.ground())
 
 # layout
 var _x0: float = 32.0
@@ -48,8 +52,10 @@ var _hp_text: String = ""
 var _hp_w: float = 0.0
 var _shield_frac: float = 0.0
 var _stage: int = -1
-var _stage_text: String = ""
+var _stage_text: String = UiKit.ROUND_WORD    # "라운드 7": the label as words (RoundShow reads the HUD's word for a round from it; never empty)
+var _num_text: String = ""                    # its number alone, as drawn
 var _stage_w: float = 0.0
+var _word_w: float = 0.0                      # width of the small "라운드" in front of the number
 var _boss_frac: float = -1.0
 var _boss_name: String = ""
 var _boss_w: float = 0.0
@@ -121,6 +127,7 @@ func _layout() -> void:
 	_y1 = ui.my + ROW1
 	_y2 = ui.my + ROW2
 	_mid = Vector2(cv.x * 0.5, _y2 + 6.0)
+	_word_w = UiKit.tw(UiKit.ROUND_WORD, UiKit.T_CAP, false)
 	queue_redraw()
 
 
@@ -128,6 +135,24 @@ func _layout() -> void:
 func pause_hit(pos: Vector2) -> bool:
 	var c := Vector2(_x1 - 22.0, _y1)
 	return absf(pos.x - c.x) <= UiKit.TOUCH * 0.5 + 10.0 and absf(pos.y - c.y) <= UiKit.TOUCH * 0.5 + 10.0
+
+
+## Where the round's number sits in the strip (logical canvas px, its centre): a round's opening
+## number lands here. Call tick_stage_label() when it does — the label answers with a small tick.
+func stage_label_pos() -> Vector2:
+	if _dirty_layout and ui != null:
+		_layout()
+	return Vector2((_x0 + _x1) * 0.5 + (_word_w + 10.0) * 0.5, _y1)
+
+
+func tick_stage_label() -> void:
+	_label_tick = 0.0
+	queue_redraw()
+
+
+## The same, under the name the round's show calls.
+func stage_label_tick() -> void:
+	tick_stage_label()
 
 
 ## Whose HP the boss row shows: the body the Director names for this stage (its `boss_ref`, or the
@@ -192,7 +217,7 @@ func banner(kind: StringName, data: Dictionary) -> void:
 
 func toast(text: String) -> void:
 	_toast = text
-	_toast_w = UiKit.tw(text, UiKit.T_BODY, true)
+	_toast_w = UiKit.tw(text, UiKit.T_BODY, false)
 	_toast_t = 0.0
 	queue_redraw()
 
@@ -215,7 +240,7 @@ func _start_note(n: Dictionary) -> void:
 	_note_name = n.name
 	_note_hint = n.hint
 	_note_danger = n.danger
-	_note_name_w = UiKit.tw(_note_name, UiKit.T_CAP, true)
+	_note_name_w = UiKit.tw(_note_name, UiKit.T_CAP, false)
 	_note_hint_w = UiKit.tw(_note_hint, UiKit.T_CAP, false)
 
 
@@ -229,6 +254,12 @@ func tick(dt: float) -> void:
 	if _dirty_layout:
 		_layout()
 	var redraw := false
+	var bg := Pal.LIGHT
+	if G.dir != null and G.dir.round_show != null:
+		bg = G.dir.round_show.ground()
+	if bg != _bg:
+		_bg = bg
+		redraw = true
 	var p := G.player
 	if p != null:
 		var hp_now := maxi(0, int(ceil(p.hp)))
@@ -240,7 +271,7 @@ func tick(dt: float) -> void:
 				_hit_t = 0.0
 			if hp_now != _hp:
 				_hp_text = str(hp_now)
-				_hp_w = UiKit.tw(_hp_text, UiKit.T_BODY, true)
+				_hp_w = UiKit.tw(_hp_text, UiKit.T_BODY, false)
 			_hp = hp_now
 			_hp_frac = frac
 			redraw = true
@@ -251,16 +282,22 @@ func tick(dt: float) -> void:
 	var st := G.dir.stage if G.dir != null else 0
 	if st != _stage:
 		_stage = st
-		_stage_text = "스테이지 %d" % maxi(1, st)
-		_stage_w = UiKit.tw(_stage_text, UiKit.T_BODY, true)
+		_num_text = str(maxi(1, st))
+		_stage_text = "%s %s" % [UiKit.ROUND_WORD, _num_text]
+		_stage_w = UiKit.tw(_num_text, ROUND_FS, false)
+		_word_w = UiKit.tw(UiKit.ROUND_WORD, UiKit.T_CAP, false)
 		redraw = true
 	var b := _boss_body()
 	var bf := -1.0
+	# the bar waits for the fight: while a round is opening, the boss's name is the start beat's to show
+	# (its own big word, or the round's show), so it is never on the screen twice
+	if b != null and G.dir != null and G.dir.phase == Director.Phase.INTRO:
+		b = null
 	if b != null:
 		bf = clampf(b.hp / maxf(b.max_hp, 1.0), 0.0, 1.0)
 		if b.title != _boss_name:
 			_boss_name = b.title
-			_boss_w = UiKit.tw(_boss_name, UiKit.T_CAP, true)
+			_boss_w = UiKit.tw(_boss_name, UiKit.T_CAP, false)
 	if absf(bf - _boss_frac) > 0.001:
 		_boss_frac = bf
 		redraw = true
@@ -299,6 +336,7 @@ func tick(dt: float) -> void:
 func _draw() -> void:
 	if ui == null:
 		return
+	_draw_back()
 	_draw_hp()
 	_draw_stage()
 	_draw_pause()
@@ -313,6 +351,23 @@ func _draw() -> void:
 		_draw_big()
 
 
+## The strip's own ground. The playfield keeps formations and standing heads out of the strip, but a
+## body that walks in from the top edge, one that is thrown up, a tall boss at the top wall and the
+## effects of a fight up there would otherwise be drawn across the HP bar and the round's number. The
+## strip is painted in the ground's colour (solid down to the top line, then thinning out over
+## BACK_FADE px), so whatever is up there comes out from under its edge and the HUD stays readable.
+func _draw_back() -> void:
+	var cv := ui.size
+	var x0 := maxf(0.0, (cv.x - Cfg.STAGE.size.x * Cfg.ZOOM) * 0.5)
+	var x1 := cv.x - x0
+	var y0 := ui.inset_top + Cfg.HUD_TOP        # the top line: both rows are above it
+	var y1 := y0 + BACK_FADE
+	draw_rect(Rect2(x0, 0.0, x1 - x0, y0), _bg)
+	var clear := Color(_bg.r, _bg.g, _bg.b, 0.0)
+	draw_polygon(PackedVector2Array([Vector2(x0, y0), Vector2(x1, y0), Vector2(x1, y1), Vector2(x0, y1)]),
+			PackedColorArray([_bg, _bg, clear, clear]))
+
+
 func _draw_hp() -> void:
 	var low := _hp_frac <= LOW_HP
 	var col := Pal.HURT if low else UiKit.INK
@@ -321,62 +376,63 @@ func _draw_hp() -> void:
 	if _hit_t >= 0.0 and _hit_t < 0.12:
 		x += sin(_hit_t * 110.0) * 4.0 * (1.0 - _hit_t / 0.12)
 	var r := Rect2(x, _y1 - HP_H * 0.5, HP_W, HP_H)
-	UiKit.fill(self, r.grow(HALO), UiKit.PAPER)
+	var rad := HP_H * 0.5
+	Ink.rrect(self, r.grow(HALO), rad + HALO, UiKit.PAPER)
+	Ink.rrect(self, r, rad, col)
+	var inner := r.grow(-BAR_LINE)
+	Ink.rrect(self, inner, rad, UiKit.PAPER)
 	if _hit_t >= 0.0:
 		# what was just lost: red, then it drains away
 		var k := 1.0 - UiKit.leave(UiKit.prog(_hit_t, 0.14, 0.24))
-		var inner := r.grow(-UiKit.LINE)
-		var lost0 := inner.size.x * _hp_frac
-		var lost1 := inner.size.x * lerpf(_hp_frac, _hit_from, k)
-		UiKit.fill(self, Rect2(inner.position.x + lost0, inner.position.y, lost1 - lost0, inner.size.y), Pal.HURT)
-	UiKit.bar(self, r, _hp_frac, col)
+		var lost := inner.size.x * lerpf(_hp_frac, _hit_from, k)
+		if lost > inner.size.y:
+			Ink.rrect(self, Rect2(inner.position, Vector2(lost, inner.size.y)), rad, Pal.HURT)
+	var fw := inner.size.x * _hp_frac
+	if fw > 0.5:
+		Ink.rrect(self, Rect2(inner.position, Vector2(maxf(fw, inner.size.y), inner.size.y)), rad, col)
 	if _shield_frac > 0.0:
-		UiKit.fill(self, Rect2(x, r.position.y - 7.0, HP_W * _shield_frac, 4.0), Pal.SHIELD)
-	UiKit.text_edge(self, x + HP_W + 12.0, _y1 - UiKit.T_BODY * 0.5, _hp_text, UiKit.T_BODY, col, EDGE)
+		Ink.rrect(self, Rect2(x, r.position.y - 8.0, maxf(HP_W * _shield_frac, 5.0), 5.0), 2.5, UiKit.GREY)
+	UiKit.text_edge(self, x + HP_W + 12.0, _y1 - UiKit.T_BODY * 0.5, _hp_text, UiKit.T_BODY, col, EDGE, false)
 
 
+## The round: a small grey word and the number. A round opening (the &"stage" notice) lands it big for
+## a moment; tick_stage_label() gives it a small tick.
 func _draw_stage() -> void:
 	var cx := (_x0 + _x1) * 0.5
 	var s := 1.0
 	if _big_kind == &"stage":
-		# a stage opens: the label itself lands big, holds, settles — nothing is written over the fight
+		# a round opens: the label itself lands big, holds, settles — nothing is written over the fight
 		var quit := UiKit.prog(_big_t, 0.12 + _big_hold, 0.18)
 		s = lerpf(STAGE_POP, STAGE_HELD, UiKit.pop(UiKit.prog(_big_t, 0.0, 0.12)))
 		if quit > 0.0:
 			s = lerpf(STAGE_HELD, 1.0, UiKit.out(quit))
 	elif _label_tick >= 0.0:
 		s = 1.0 + 0.22 * (1.0 - UiKit.out(_label_tick / 0.16))
+	var total := _word_w + 10.0 + _stage_w
 	if s > 1.0:
-		# ... but never into its neighbours: big, it slides right, clear of the HP number, and stops
-		# short of the pause mark (the pause mark is 22 wide, centred 22 in from the row's end)
-		var half := _stage_w * 0.5
-		var x_min := minf(_x0 + HP_W + 12.0 + _hp_w + STAGE_GAP, cx - half)
-		var x_max := _x1 - 33.0 - HALO - STAGE_GAP
-		s = clampf((x_max - x_min) / maxf(_stage_w, 1.0), 1.0, s)
-		cx = maxf(cx, x_min + half * s)
-	if s != 1.0:
-		# it grows downward, into the empty row under it
-		draw_set_transform(Vector2(cx, _y1 + (s - 1.0) * 12.0), 0.0, Vector2(s, s))
-		UiKit.text_edge(self, 0.0, -UiKit.T_BODY * 0.5, _stage_text, UiKit.T_BODY, UiKit.INK, EDGE, true, UiKit.C, _stage_w)
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	else:
-		UiKit.text_edge(self, cx, _y1 - UiKit.T_BODY * 0.5, _stage_text, UiKit.T_BODY, UiKit.INK, EDGE, true, UiKit.C, _stage_w)
+		# landing big it never touches the HP number: it slides right for as long as it is that wide
+		cx = maxf(cx, _x0 + HP_W + 12.0 + _hp_w + 24.0 + total * 0.5 * s)
+	# it grows downward, into the empty row under it
+	draw_set_transform(Vector2(cx, _y1 + (s - 1.0) * 12.0), 0.0, Vector2(s, s))
+	UiKit.text_edge(self, -total * 0.5, -UiKit.T_CAP * 0.5 + 2.0, UiKit.ROUND_WORD, UiKit.T_CAP, UiKit.GREY, EDGE, false)
+	UiKit.text_edge(self, -total * 0.5 + _word_w + 10.0, -ROUND_FS * 0.5, _num_text, ROUND_FS, UiKit.INK, EDGE, false)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 func _draw_pause() -> void:
-	var c := Vector2(_x1 - 22.0, _y1)
-	UiKit.fill(self, Rect2(c.x - 11.0, c.y - 13.0, 22.0, 26.0).grow(HALO), UiKit.PAPER)
-	UiKit.fill(self, Rect2(c.x - 11.0, c.y - 13.0, 7.0, 26.0), UiKit.INK)
-	UiKit.fill(self, Rect2(c.x + 4.0, c.y - 13.0, 7.0, 26.0), UiKit.INK)
+	var c := Vector2(_x1 - 20.0, _y1)
+	Ink.rrect(self, Rect2(c.x - 11.0, c.y - 13.0, 22.0, 26.0).grow(HALO), 6.0, UiKit.PAPER)
+	Ink.rrect(self, Rect2(c.x - 10.0, c.y - 12.0, 7.0, 24.0), 3.5, UiKit.INK)
+	Ink.rrect(self, Rect2(c.x + 3.0, c.y - 12.0, 7.0, 24.0), 3.5, UiKit.INK)
 
 
 func _draw_boss() -> void:
 	var top := _y2 - UiKit.T_CAP * 0.5
-	UiKit.text_edge(self, _x0, top, _boss_name, UiKit.T_CAP, UiKit.INK, EDGE)
+	UiKit.text_edge(self, _x0, top, _boss_name, UiKit.T_CAP, UiKit.INK, EDGE, false)
 	var bx := _x0 + _boss_w + 14.0
-	var r := Rect2(bx, _y2 - 7.0, _x1 - bx, 14.0)
-	UiKit.fill(self, r.grow(HALO), UiKit.PAPER)
-	UiKit.bar(self, r, _boss_frac, UiKit.INK)
+	var r := Rect2(bx, _y2 - 5.0, _x1 - bx, 10.0)
+	Ink.rrect(self, r.grow(HALO), 5.0 + HALO, UiKit.PAPER)
+	UiKit.bar(self, r, _boss_frac, UiKit.INK, 2.0)
 
 
 func _draw_note() -> void:
@@ -389,9 +445,9 @@ func _draw_note() -> void:
 	var x := (_x0 + _x1) * 0.5 - total * 0.5 - 20.0 * (1.0 - enter)
 	var top := _y2 - UiKit.T_CAP * 0.5
 	var col := Pal.DANGER if _note_danger else UiKit.INK
-	UiKit.text_edge(self, x, top, _note_name, UiKit.T_CAP, UiKit.a(col, alpha), 6, true)
+	UiKit.text_edge(self, x, top, _note_name, UiKit.T_CAP, UiKit.a(col, alpha), 6, false)
 	x += _note_name_w + gap
-	UiKit.text_edge(self, x, top, _note_hint, UiKit.T_CAP, UiKit.a(col, alpha), 6, false)
+	UiKit.text_edge(self, x, top, _note_hint, UiKit.T_CAP, UiKit.a(col if _note_danger else UiKit.GREY, alpha), 6, false)
 
 
 func _draw_toast() -> void:
@@ -400,7 +456,7 @@ func _draw_toast() -> void:
 	var s := (0.8 + 0.2 * enter) * (1.0 - 0.1 * quit)
 	var at := Vector2(ui.size.x * 0.5, ui.size.y - Cfg.ctrl_zone(ui.ctrl_scale) - ui.inset_bottom - 40.0)
 	draw_set_transform(at, 0.0, Vector2(s, s))
-	UiKit.text_edge(self, 0.0, -UiKit.T_BODY * 0.5, _toast, UiKit.T_BODY, UiKit.a(UiKit.INK, 1.0 - quit), 8, true, UiKit.C, _toast_w)
+	UiKit.text_edge(self, 0.0, -UiKit.T_BODY * 0.5, _toast, UiKit.T_BODY, UiKit.a(UiKit.INK, 1.0 - quit), 8, false, UiKit.C, _toast_w)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 

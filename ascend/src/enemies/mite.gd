@@ -6,6 +6,8 @@ extends Enemy
 ##
 ## Loop: swarm round the hero → with an attack token: dart in → bite (BITE_WINDUP warning circle
 ## BITE_R on ITSELF) → hop back HOP_BACK px → short rest → repeat.
+## Without a turn each takes its own place in a tight ring round him (Enemy.surround; from round 4 drawn
+## toward his back) instead of all running the same way round.
 ## Thrown state (right after the split): flies in an arc for the given air time and cannot be hit
 ## until it lands.
 
@@ -64,8 +66,9 @@ func think(dt: float) -> void:
 				set_state(&"dart")
 			elif d > SWARM_RING + 24.0:
 				walk_to(world.player.position, dt)
-			else:
-				circle_player(SWARM_RING, dt, 0.7)
+				intent = &"close"
+			elif surround(dt, SWARM_RING, 0.9, smart()) > 0.0:
+				intent = &"flank"
 		&"dart":
 			var left := walk_to(world.player.position, dt)
 			if left <= BITE_RANGE:
@@ -95,6 +98,14 @@ func think(dt: float) -> void:
 			if st >= REST:
 				set_state(&"idle")
 	_anim(dt)
+
+
+## The bite circle, where the dart will have taken it.
+func plan(c: Telegraph) -> bool:
+	c.pos = world.player.position
+	c.r = BITE_R
+	c.dur = BITE_WINDUP + minf(dist_to_player() / maxf(move_speed(), 1.0), DART_MAX)
+	return true
 
 
 func _land() -> void:
@@ -138,7 +149,14 @@ func stun(sec: float) -> void:
 
 # ======== LOOK ========
 # Everything below is presentation. Figure space: origin at the feet, +x = facing, y down.
-# Line art from the Kit: a small outlined dome with one eye; two red fangs come out for the bite.
+# Line art from the Kit: a small bean with a cowlick and one eye; two red fangs come out for the bite.
+
+## The outline: the big one's shape in small, with a tuft left standing at the back of its head.
+static var BODY: PackedVector2Array = Kit.drawn(PackedVector2Array([
+	Vector2(0.94, -0.34), Vector2(0.92, -0.08), Vector2(0.5, 0.0), Vector2(-0.56, 0.0), Vector2(-0.98, -0.12),
+	Vector2(-0.9, -0.46), Vector2(-0.66, -0.74), Vector2(-0.46, -1.0), Vector2(-0.18, -0.82), Vector2(0.32, -0.86),
+	Vector2(0.78, -0.64),
+]), 20)
 
 ## Per-frame squash & stretch for the moves.
 func _anim(_dt: float) -> void:
@@ -178,9 +196,9 @@ func draw_body() -> void:
 		lean += 0.22                                   # nose down into the dash
 	elif biting:
 		lean -= 0.2 * clampf(st / BITE_WINDUP, 0.0, 1.0)   # rears back before the snap
-	# a small dome with one eye: reads as "a piece of the big one"
-	Kit.blob(self, Kit.DOME, Vector2(0.0, -bob), 14.5, 20.0, Kit.breathe(0.05, 6.0), lean)
-	Kit.eye_px(self, Kit.at(0.16, -0.5), 2.5)
+	# a small bean with one eye: reads as "a piece of the big one"
+	Kit.blob(self, BODY, Vector2(0.0, -bob), 14.5, 21.0, Kit.breathe(0.05, 6.0), lean)
+	Kit.eye_px(self, Kit.at(0.2, -0.46), 2.5)
 	if not biting or Kit.solid:
 		return
 	# the fangs are the dangerous bit: they come out red while it winds up the bite

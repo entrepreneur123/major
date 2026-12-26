@@ -25,6 +25,7 @@ var anim_until: float = 0.4             # keep redrawing at least until t reache
 var live: bool = false                  # true = redraw every frame
 var veil: float = 1.0                   # opacity of the white wash (screens animate it when they leave)
 var buttons: Array[UiKit.Btn] = []
+var over: UiScreen = null               # a sheet lying over this screen (PickDetail): it gets every touch and key
 
 var _down_btn: UiKit.Btn = null
 var _down_index: int = -1

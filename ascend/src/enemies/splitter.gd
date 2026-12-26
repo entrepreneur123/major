@@ -5,6 +5,8 @@ extends Enemy
 ## Loop: creeps at the hero → hero within SWELL_RANGE: swells for SWELL_TIME (circle SLAM_R around
 ## ITSELF, super armor, still oozing forward slowly so a hero who stands still IS inside) → slams
 ## flat inside the circle → lies flat for FLAT_TIME (the punish window).
+## Close and not its turn, it does not stand: it oozes on round the hero to a place of its own (from round
+## 4 toward his back), a body in the way of his retreat.
 ## Death: throws up to MITES mites THROW_MIN–THROW_MAX px outward; they are airborne and cannot be
 ## hit for THROW_TIME. Never more than MITE_CAP mites alive in total (a splitter dying over the cap
 ## spawns fewer). A splitter removed by the director (die(null): stage skipped, boss killed) does
@@ -44,11 +46,11 @@ func think(dt: float) -> void:
 				_tele = warn_circle(position, SLAM_R, SWELL_TIME, dmg, {"follow": self, "then": _slammed, "knock": SLAM_KNOCK})
 				set_state(&"swell")
 				_fx_swell()
-			elif d > STOP_DIST:
+			elif d > STOP_DIST + 30.0:
 				walk_to(world.player.position, dt)
-			else:
-				separate(dt)
-				face_player()
+				intent = &"close"
+			elif surround(dt, STOP_DIST + 12.0, 0.7, smart()) > 0.0:
+				intent = &"flank"
 		&"swell":
 			if _tele == null or _tele.cancelled:
 				# the warning was taken away (the hero died): stand down
@@ -74,6 +76,18 @@ func _slammed(landed: bool) -> void:
 
 func on_flinch() -> void:
 	_tele = null
+
+
+func creep_speed() -> float:
+	return move_speed() * SWELL_CREEP
+
+
+func plan(c: Telegraph) -> bool:
+	c.pos = position
+	c.r = SLAM_R
+	c.dur = SWELL_TIME * windup_mul()
+	c.follow = self
+	return true
 
 
 func stun(sec: float) -> void:
@@ -106,7 +120,15 @@ func on_death(h: Hit) -> void:
 
 # ======== LOOK ========
 # Everything below is presentation. Figure space: origin at the feet, +x = facing, y down.
-# Line art from the Kit: a big outlined dome with three cores inside.
+# Line art from the Kit: a big heap of gel in three lobes — it is already coming apart — with the
+# three cores it will burst into drifting inside.
+
+## The outline: three lumps and the two notches between them.
+static var BODY: PackedVector2Array = Kit.drawn(PackedVector2Array([
+	Vector2(1.0, -0.3), Vector2(0.92, -0.06), Vector2(0.5, 0.0), Vector2(-0.5, 0.0), Vector2(-0.94, -0.06),
+	Vector2(-1.0, -0.32), Vector2(-0.86, -0.6), Vector2(-0.6, -0.66), Vector2(-0.5, -0.88), Vector2(-0.1, -1.0),
+	Vector2(0.3, -0.9), Vector2(0.44, -0.68), Vector2(0.74, -0.66), Vector2(0.96, -0.5),
+]), 30)
 
 ## Per-frame squash & stretch for the attack states (idle wobble is drawn in draw_body so hit pops
 ## stay visible).
@@ -155,10 +177,13 @@ func draw_body() -> void:
 	var flat := acting and state == &"flat"
 	var wob := sin(G.t * 3.1 + _wob) * 2.5 if not flat else 0.0
 	var lean := Kit.recoil(self, 0.22)
-	# one big outlined dome of gel
-	Kit.blob(self, Kit.DOME, Vector2.ZERO, 37.0 + wob, 50.0 - wob, Vector2.ONE, lean, lean * 10.0)
+	# one big outlined heap of gel
+	Kit.blob(self, BODY, Vector2.ZERO, 37.0 + wob, 50.0 - wob, Vector2.ONE, lean, lean * 10.0)
 	if not live:
 		return
+	# the seams it will tear along: a short crease running in from each notch
+	Kit.tick(self, Kit.at(-0.6, -0.66), Kit.at(-0.56, -0.56), Kit.at(-0.66, -0.46))
+	Kit.tick(self, Kit.at(0.44, -0.68), Kit.at(0.46, -0.58), Kit.at(0.6, -0.5))
 	# three cores drifting round inside it: the mites it will burst into. They are placed in the
 	# dome's own coords, so they squash with it. While it swells they race and turn red (the tell).
 	var spin := G.t * 1.1 + _wob + (2.4 * st * st / SWELL_TIME if hot else 0.0)
@@ -173,7 +198,7 @@ func draw_body() -> void:
 			Ink.stroke(self, p + Vector2(-4.0, 0.0), p + Vector2(4.0, 0.0), 2.6, Kit.mark)
 		else:
 			Ink.disc(self, p, core, Kit.line)
-			Ink.disc(self, p, core - 2.6, Kit.fill)
+			Ink.disc(self, p, core - 2.6, Kit.fill if hot else Kit.shade)
 			Kit.dot(self, p + Kit.look * 1.4 + Vector2(0.6, 0.0), core * 0.3)
 	Kit.paint()
 

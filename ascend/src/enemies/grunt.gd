@@ -1,7 +1,10 @@
 extends Enemy
 ## 졸개 — hollow-headed stick figure with a short blade. The REFERENCE for a rigged enemy.
-## Loop: approach to 60 px → windup (front fan) → slash → recover. Circles the player while it
-## waits for an attack token.
+## Loop: approach to 60 px → windup (front fan) → slash → recover.
+## Without a turn it does not circle: it takes ITS OWN place in the ring just outside sword reach
+## (Enemy.surround), so a rank of them wraps round the hero, and from there it feints (a half step in
+## and back) until its turn comes. From round 4 the places are drawn toward the hero's back, and the one
+## that stands behind him gets its turn first (bid_bonus): it strikes while he is busy with the others.
 
 ## ONE-SCREEN COURT: in a formation it holds its post (Enemy base), marches in on its own legs
 ## (on_march) and, once released, closes in; the ones without an attack token keep a ring just
@@ -11,7 +14,9 @@ const HALF_DEG := 55.0
 const WINDUP := 0.55
 const RECOVER := 0.8
 const BLADE := 30.0
-const WAIT_RING := 128.0         # circles the hero at this distance while it waits its turn
+const WAIT_RING := 80.0          # its place in the ring round the hero (+ up to 12 px by seed): one step outside its reach
+const ASK_R := 96.0              # it asks for its turn only from this close: a turn is never spent on walking up
+const BACK_BID := 1.5            # seconds of waiting a place behind the hero is worth (x smart())
 const CLOSE_IN := 150.0          # outside this it walks straight at the hero, turn or not
 
 static var STANCE: PackedFloat32Array = Rig.pose({
@@ -44,17 +49,24 @@ func think(dt: float) -> void:
 				walk_to(world.player.position, dt)
 				_run_phase += move_speed() * dt * 0.052
 				Rig.run(_target, STANCE, _run_phase)
+				intent = &"close"
 			elif d <= 76.0 and want_token():
 				_aim = to_player().normalized() if d > 2.0 else Vector2(facing, 0)
 				face_player()
 				warn_sector(position, REACH, _aim, HALF_DEG, WINDUP, dmg, {"then": _slashed})
 				set_state(&"windup")
 			else:
-				if want_token():
+				var moved := 0.0
+				var from := position
+				if d <= ASK_R and want_token():
 					walk_to(world.player.position, dt)
-				else:
-					circle_player(WAIT_RING + float(seed_id % 5) * 9.0, dt)
-				_run_phase += move_speed() * dt * 0.03
+					intent = &"close"
+				elif d <= ASK_R and feint_step(dt):
+					intent = &"feint"
+				elif surround(dt, WAIT_RING + float(seed_id % 4) * 4.0, 0.9, smart()) > 0.0:
+					intent = &"flank"
+				moved = position.distance_to(from)
+				_run_phase += moved * 0.05
 				Rig.run(_target, STANCE, _run_phase)
 			Rig.blend(pose, pose, _target, clampf(dt * 18.0, 0.0, 1.0))
 		&"windup":
@@ -68,6 +80,25 @@ func think(dt: float) -> void:
 			if st >= RECOVER:
 				release_token()
 				set_state(&"idle")
+
+
+## The fan it would swing from where it stands (or from where it will have stepped in to).
+func plan(c: Telegraph) -> bool:
+	var v := to_player()
+	var d := v.length()
+	var n := v / d if d > 2.0 else Vector2(facing, 0)
+	var walk := maxf(d - 66.0, 0.0)
+	c.shape = Telegraph.Shape.SECTOR
+	c.pos = position + n * walk
+	c.r = REACH
+	c.dir = n
+	c.half = deg_to_rad(HALF_DEG)
+	c.dur = WINDUP + walk / maxf(move_speed(), 1.0)
+	return true
+
+
+func bid_bonus() -> float:
+	return BACK_BID * smart() if behind_hero() else 0.0
 
 
 ## Walking to its formation post: the run cycle instead of the base's hop.
@@ -90,8 +121,8 @@ func on_flinch() -> void:
 
 
 # ======== LOOK ========
-# A stick body with a solid block of a head and a short blade: the same line as the hero, but only
-# the hero has a hollow round head. What is drawn is authored here from `state` + `st` (the poses
+# A stick body under a pot helmet, with a short blade: the same line as the hero, but only the hero
+# has a bare white head. What is drawn is authored here from `state` + `st` (the poses
 # above the banner still drive `pose` for the logic; the look does not read them), so every beat
 # is exact under hitstop and slow motion:
 #   move     a low hurried run, the blade cocked and bobbing
@@ -102,8 +133,15 @@ func on_flinch() -> void:
 #   recover  sags, spent, with the blade at the ground, then heaves itself back into its stance
 #   struck   folds around the blow, away from where it came from, head and arms trailing
 
-const HEAD_W := 13.0             # half width of the head block
+const HEAD_W := 13.0             # half width of the helmet
 const HEAD_H := 23.0
+## The helmet (px from the head's centre; x = forward, y = up): a pot with a peak over the eyes
+## and a guard down the back of the neck.
+static var HELM: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
+	Vector2(13.5, -3.0), Vector2(8.0, -10.5), Vector2(0.0, -12.0), Vector2(-9.0, -10.5), Vector2(-13.5, -7.0),
+	Vector2(-11.5, 2.0), Vector2(-9.5, 9.0), Vector2(-3.0, 12.6), Vector2(4.0, 12.0), Vector2(9.5, 7.6),
+	Vector2(10.8, 1.0),
+]), 2)
 const BLEND_IN := 0.07           # seconds a new state takes to take over from the last drawn pose
 const SMEAR_T := 0.05            # seconds the blade's smear lives (3 frames)
 const BLADE_L := 40.0            # drawn length of the blade from the fist
@@ -178,21 +216,27 @@ func draw_body() -> void:
 		var tip := _lj.tip(BLADE_L)
 		var a1 := (tip - sh).angle()
 		Ink.crescent(self, sh, sh.distance_to(tip) + 3.0, a1 - smear, a1 + 0.05, smear_w, c, 0.86, 22)
-	Kit.figure(self, _lj)
-	# the blade: the body's own line, tapering, with a short guard across the fist
+	Kit.figure(self, _lj, Rig.HEAD_NONE)
+	# the blade: a paper-white edge inside one ink contour, with a short guard across the fist
 	var grip := _lj.hand(true)
 	var along := _lj.weapon_dir(true)
 	var across := Vector2(-along.y, along.x)
-	Ink.taper(self, grip - along * 5.0, grip + along * BLADE_L, Kit.lw, 2.0, c)
-	Ink.stroke(self, grip + along * 3.0 - across * 6.5, grip + along * 3.0 + across * 6.5, 4.0, c)
-	Kit.solid_blob(self, Kit.BOX, hd - up * (HEAD_H * 0.5), HEAD_W, HEAD_H, Vector2.ONE, 0.0, 0.0, tilt)
+	Ink.taper(self, grip - along * 5.0, grip + along * BLADE_L, 8.2, 2.8, c)
+	if not Kit.solid:
+		Ink.taper(self, grip + along * 6.5, grip + along * (BLADE_L - 3.5), 3.4, 0.6, Kit.fill)
+	Ink.stroke(self, grip + along * 3.0 - across * 6.0, grip + along * 3.0 + across * 6.0, Kit.lw, c)
+	# the helmet: the grey of the look, one rim line over the eyes
+	var fw := Vector2(-up.y, up.x)
+	Ink.stroke(self, _lj.p[Rig.J_NECK], hd - up * 9.0, Kit.lw, c)
+	Kit.thing(self, HELM, hd, fw, up, Kit.shade)
+	Kit.tick(self, hd - fw * 10.6 + up * 4.6, hd + up * 6.6, hd + fw * 9.8 + up * 3.6)
 	var eye := Kit.AUTO
 	if not preview and dying_t < 0.0 and stagger_t <= 0.0 and stun_t <= 0.0:
 		if state == &"slash":
 			eye = Kit.ANGRY
 		elif state == &"recover" and st > 0.1 and st < 0.5:
 			eye = Kit.SHUT             # spent
-	Kit.eyes_px(self, hd + Vector2(3.5, -1.0).rotated(tilt), 9.0, 2.3, eye, Pal.LIGHT)
+	Kit.eyes_px(self, hd + Vector2(3.5, 1.5).rotated(tilt), 8.4, 2.3, eye)
 
 
 ## Fill _lp with the pose for this frame.

@@ -1,29 +1,37 @@
 class_name UiKit
-## The whole UI vocabulary: black type on white, ONE line weight, one type scale, an 8 px grid.
-## There is nothing decorative in here on purpose — no shadows, glows, gradients, chips, plates,
-## rounded corners or badges. A screen is text, a few rectangles and the game's own figures.
+## The whole UI vocabulary. QUIET, MODERN, FLAT: Pretendard only, few words, a lot of air; a panel is a
+## white shape with ONE thin dark outline and softly rounded corners. Flat fills, no drop shadows, no
+## ornaments, no textures, no gradients. Colour is ink, white, two greys — plus the job's one accent
+## where something is chosen and gold for the rarest. A screen is text, a few panels, the game's own
+## figure and the small pictures of CardArt.
 ##
 ## Units are logical canvas px: the canvas is 720 wide, i.e. a 360 dp phone at 2x, so 22 px is the
 ## smallest text a thumb-distance reader should ever get.
 ##
 ## Text: every helper takes the TOP of the line box as y. A line box is exactly `size` px tall and
 ## Hangul, digits and capitals sit optically centred in it, so "centre a 36 px label in a 96 px
-## button" is simply y = top + (96 - 36) / 2.
+## button" is simply y = top + (96 - 36) / 2. The calm face (SemiBold, `heavy` = false) sets nearly
+## everything; the heavy face is for the one big number or word of a screen.
 ## Drawing goes through Ink quads (they batch) on a CanvasItem that carries Ink.mat().
 
-# --- type scale (five sizes, nothing in between) -------------------------------------------------------
+# --- type scale ----------------------------------------------------------------------------------------
 const T_CAP := 22          # captions, meta, the small print
 const T_BODY := 26         # one-line descriptions, table rows
-const T_NAME := 36         # card names, buttons, row labels
-const T_HEAD := 56         # screen titles
-const T_HUGE := 128        # the few big moments (stage number, the title, a result)
+const T_BTN := 32          # words on buttons
+const T_NAME := 40         # card names, row labels
+const T_TITLE := 46        # the title of a screen
+const T_HEAD := 56         # (older screens) screen titles
+const T_HUGE := 128        # the few big moments (the title, a result)
 
 # --- grid --------------------------------------------------------------------------------------------
 const U := 8.0             # everything is a multiple of this
 const MARGIN := 32.0       # side margin of a screen
-const COL_MAX := 656.0     # widest content column (720 - 2 × 32); wider canvases centre it
+const COL_MAX := 656.0     # widest content column (720 - 2 x 32); wider canvases centre it
 const GAP := 16.0          # between stacked blocks
-const LINE := 3.0          # the one line weight
+const LINE := 2.5          # the one thin outline
+const LINE_BOLD := 5.0     # the outline of the one chosen thing
+const RADIUS := 22.0       # corners of panels and cards
+const RADIUS_S := 16.0     # corners of the small things inside them (picture tiles)
 const TOUCH := 88.0        # smallest touch target
 const BTN_H := 96.0        # button height
 
@@ -34,11 +42,16 @@ const R := 2
 ## Baseline of a line box, as a fraction of the size below its top (Pretendard: Hangul / caps centred).
 const BASE := 0.855
 
-# --- colour: ink, paper and two greys made from them -----------------------------------------------------
+## The word for a round of the game, everywhere the UI says it (HUD, title, result).
+const ROUND_WORD := "라운드"
+
+# --- colour: ink, paper and the greys made from them ------------------------------------------------------
 const INK := Pal.DARK
 const PAPER := Pal.LIGHT
+static var TEXT2: Color = Pal.LIGHT.lerp(Pal.DARK, 0.74)     # body copy next to an ink name
 static var GREY: Color = Pal.LIGHT.lerp(Pal.DARK, 0.56)      # secondary text
-static var FAINT: Color = Pal.LIGHT.lerp(Pal.DARK, 0.18)     # disabled, the empty part of a bar
+static var FAINT: Color = Pal.LIGHT.lerp(Pal.DARK, 0.18)     # disabled, hairlines, the empty part of a bar
+static var SOFT: Color = Pal.LIGHT.lerp(Pal.DARK, 0.045)     # the flat tile a picture sits on
 
 # --- motion (seconds): quick, with a little overshoot on entrances; never a slow fade -------------------------
 const DUR_IN := 0.14
@@ -187,7 +200,7 @@ static func fill(ci: CanvasItem, r: Rect2, col: Color) -> void:
 		Ink.rect(ci, r, col)
 
 
-## Rectangle outline, drawn INSIDE `r`.
+## Rectangle outline, drawn INSIDE `r` (square corners: the few hairline boxes; panels use panel()).
 static func frame(ci: CanvasItem, r: Rect2, col: Color, w: float = LINE) -> void:
 	if col.a <= 0.004:
 		return
@@ -197,19 +210,51 @@ static func frame(ci: CanvasItem, r: Rect2, col: Color, w: float = LINE) -> void
 	Ink.rect(ci, Rect2(r.end.x - w, r.position.y + w, w, r.size.y - w * 2.0), col)
 
 
+## THE panel: a flat fill with one thin outline and softly rounded corners. The outline is drawn
+## INSIDE `r`. A transparent `line` gives a plain flat shape (a tile, a pressed state).
+static func panel(ci: CanvasItem, r: Rect2, bg: Color = PAPER, line: Color = INK, w: float = LINE, radius: float = RADIUS) -> void:
+	if bg.a > 0.004:
+		Ink.rrect(ci, r, radius, bg)
+	if line.a > 0.004 and w > 0.05:
+		Ink.rrect_line(ci, r.grow(-w * 0.5), maxf(radius - w * 0.5, 1.0), w, line)
+
+
 ## Horizontal rule, `w` thick, centred on y.
 static func rule(ci: CanvasItem, x0: float, x1: float, y: float, col: Color, w: float = LINE) -> void:
 	if x1 > x0 and col.a > 0.004:
 		Ink.rect(ci, Rect2(x0, y - w * 0.5, x1 - x0, w), col)
 
 
-## The one bar: an outlined box, filled from the left. `frac` 0..1.
-static func bar(ci: CanvasItem, r: Rect2, frac: float, col: Color, w: float = LINE) -> void:
-	frame(ci, r, col, w)
+## The one bar: a thin capsule, filled from the left. `frac` 0..1. `track` is the empty part.
+static func bar(ci: CanvasItem, r: Rect2, frac: float, col: Color, w: float = LINE, track: Color = PAPER) -> void:
+	var rad := r.size.y * 0.5
+	Ink.rrect(ci, r, rad, col)
 	var inner := r.grow(-w)
+	Ink.rrect(ci, inner, rad, track)
 	var fw := inner.size.x * clampf(frac, 0.0, 1.0)
-	if fw > 0.0:
-		Ink.rect(ci, Rect2(inner.position, Vector2(fw, inner.size.y)), col)
+	if fw > 0.5:
+		Ink.rrect(ci, Rect2(inner.position, Vector2(maxf(fw, inner.size.y), inner.size.y)), rad, col)
+
+
+## A small on / off switch (a capsule with a knob), centred on `c`.
+static func toggle_mark(ci: CanvasItem, c: Vector2, on: float, col: Color = INK) -> void:
+	var r := Rect2(c.x - 34.0, c.y - 19.0, 68.0, 38.0)
+	Ink.rrect(ci, r, 19.0, FAINT.lerp(col, on))
+	Ink.disc(ci, Vector2(lerpf(r.position.x + 19.0, r.end.x - 19.0, on), c.y), 14.0, PAPER)
+
+
+## A tick mark in a flat disc: "this one is chosen".
+static func check(ci: CanvasItem, c: Vector2, radius: float, col: Color, k: float = 1.0) -> void:
+	if k <= 0.01:
+		return
+	var rr := radius * k
+	Ink.disc(ci, c, rr, col)
+	var w := maxf(2.0, rr * 0.22)
+	var a := c + Vector2(-0.42, 0.02) * rr
+	var b := c + Vector2(-0.1, 0.34) * rr
+	var d := c + Vector2(0.46, -0.3) * rr
+	Ink.stroke(ci, a, b, w, PAPER)
+	Ink.stroke(ci, b, d, w, PAPER)
 
 
 ## The centred content column of a canvas `canvas_w` wide: x and width (never wider than COL_MAX,
@@ -217,6 +262,27 @@ static func bar(ci: CanvasItem, r: Rect2, frac: float, col: Color, w: float = LI
 static func column(canvas_w: float, side: float = MARGIN) -> Vector2:
 	var w := minf(COL_MAX, canvas_w - side * 2.0)
 	return Vector2((canvas_w - w) * 0.5, w)
+
+
+## One line with its letters set apart by `track` px (the title's wide, calm setting). `x` = centre.
+static func text_tracked(ci: CanvasItem, x: float, y: float, s: String, size: int, col: Color, track: float, heavy: bool = false) -> void:
+	if s == "" or col.a <= 0.004:
+		return
+	var f := font(heavy)
+	var total := tracked_w(s, size, track, heavy)
+	var cx := x - total * 0.5
+	for i in s.length():
+		var ch := s[i]
+		ci.draw_string(f, Vector2(cx, y + float(size) * BASE), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
+		cx += f.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + track
+
+
+static func tracked_w(s: String, size: int, track: float, heavy: bool = false) -> float:
+	var f := font(heavy)
+	var total := 0.0
+	for i in s.length():
+		total += f.get_string_size(s[i], HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	return total + track * maxf(0.0, float(s.length() - 1))
 
 
 # --- the game's own figures, hosted on white -----------------------------------------------------------------
@@ -247,30 +313,36 @@ static func figure(ci: CanvasItem, job: Job, j: Rig.Joints, at: Vector2, s: floa
 
 # --- button ------------------------------------------------------------------------------------------
 
-## A rectangle with a word in it. Two looks, one behaviour:
-##   SOLID    black box, white word      the one obvious action of a screen
-##   OUTLINE  outlined box, black word   everything else
-## Pressing inverts it at once; releasing on it fires. A disabled button is an empty FAINT outline
-## and answers a tap with a short shake. `value` is an optional right-aligned word (소리 … 켜짐).
+## A rounded shape with a word in it. Three looks, one behaviour:
+##   SOLID    ink shape, white word        the one obvious action of a screen
+##   OUTLINE  white shape, thin outline    everything else
+##   ROW      no shape: a label on the left, a switch (or a value) on the right, a hairline under it
+## Pressing answers at once (the shape gives a little and tones); releasing on it fires. A disabled
+## button is a pale flat shape with a faint word and answers a tap with a short shake. `value` is an
+## optional right-aligned word; `toggle` >= 0 draws a switch there instead (0 off, 1 on).
 class Btn:
 	const SOLID := 0
 	const OUTLINE := 1
+	const ROW := 2
 
 	var id: StringName
 	var label: String
 	var value: String = ""
 	var value_dim: bool = false          # draw the value in grey (an "off" state)
+	var toggle: float = -1.0             # >= 0: a switch on the right (0 off .. 1 on)
 	var look: int = OUTLINE
 	var rect: Rect2 = Rect2()
-	var fs: int = UiKit.T_NAME           # label size
+	var fs: int = UiKit.T_BTN            # label size
 	var enabled: bool = true
 	var shown: bool = true
 	var down: bool = false
 	var born: float = 0.0                # screen time at which it enters (entrance pop)
+	var accent: Color = UiKit.INK        # SOLID: the shape's colour
 
-	var _press: float = 0.0              # 0 → 1 while held (scale)
-	var _kick: float = 0.0               # 1 → 0 after a release (overshoot back)
-	var _deny: float = 0.0               # 1 → 0 shake of a disabled tap
+	var _press: float = 0.0              # 0 -> 1 while held (scale)
+	var _kick: float = 0.0               # 1 -> 0 after a release (overshoot back)
+	var _deny: float = 0.0               # 1 -> 0 shake of a disabled tap
+	var _knob: float = -1.0              # where the switch's knob is (eases to `toggle`)
 	var _lw: float = -1.0
 	var _vw: float = -1.0
 
@@ -289,6 +361,11 @@ class Btn:
 		if text != value:
 			value = text
 			_vw = -1.0
+
+	func set_toggle(on: bool) -> void:
+		toggle = 1.0 if on else 0.0
+		if _knob < 0.0:
+			_knob = toggle
 
 	## The touch area: the box, grown to at least TOUCH px in each direction.
 	func hit(pos: Vector2) -> bool:
@@ -319,39 +396,52 @@ class Btn:
 		if _deny > 0.0:
 			_deny = maxf(0.0, _deny - dt / 0.22)
 			moving = true
+		if toggle >= 0.0 and _knob != toggle:
+			_knob = move_toward(_knob, toggle, dt / 0.1)
+			moving = true
 		return moving
 
 	func paint(ci: CanvasItem, t: float = 99.0) -> void:
 		if not shown or t < born:
 			return
 		if _lw < 0.0:
-			_lw = UiKit.tw(label, fs, true)
+			_lw = UiKit.tw(label, fs, false)
 		if _vw < 0.0:
-			_vw = UiKit.tw(value, fs, true)
-		var enter := UiKit.pop(UiKit.prog(t, born, UiKit.DUR_IN))
-		var sc := (0.9 + 0.1 * enter) * (1.0 - 0.04 * _press + 0.03 * sin(_kick * PI) * _kick)
+			_vw = UiKit.tw(value, fs, false)
+		var enter := UiKit.out(UiKit.prog(t, born, UiKit.DUR_IN))
+		var sc := (0.96 + 0.04 * enter) * (1.0 - 0.03 * _press + 0.02 * sin(_kick * PI) * _kick)
 		var dx := sin(_deny * 28.0) * 7.0 * _deny
 		var c := rect.get_center()
 		ci.draw_set_transform(c + Vector2(dx, 0.0), 0.0, Vector2(sc, sc))
 		var r := Rect2(-rect.size * 0.5, rect.size)
-		var inv := down and enabled
-		var solid := enabled and (look == SOLID) != inv      # a dead button is an empty outline
-		var ink := UiKit.INK if enabled else UiKit.FAINT
-		var word := ink
-		if solid:
-			UiKit.fill(ci, r, ink)
+		var rad := minf(UiKit.RADIUS, r.size.y * 0.5)
+		var word := UiKit.INK
+		var ty := -float(fs) * 0.5
+		if look == ROW:
+			if _press > 0.0:
+				UiKit.panel(ci, r.grow_individual(12.0, 0.0, 12.0, 0.0), UiKit.a(UiKit.SOFT, _press), Color(0, 0, 0, 0), 0.0, UiKit.RADIUS_S)
+			UiKit.text(ci, r.position.x, ty, label, fs, word, false, UiKit.L)
+			if toggle >= 0.0:
+				UiKit.toggle_mark(ci, Vector2(r.end.x - 34.0, 0.0), maxf(_knob, 0.0))
+			elif value != "":
+				UiKit.text(ci, r.end.x, ty, value, fs, UiKit.GREY if value_dim else word, false, UiKit.R, _vw)
+			ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			return
+		if not enabled:
+			UiKit.panel(ci, r, UiKit.SOFT, Color(0, 0, 0, 0), 0.0, rad)
+			word = UiKit.FAINT.lerp(UiKit.GREY, 0.35)
+		elif look == SOLID:
+			UiKit.panel(ci, r, accent.lerp(UiKit.PAPER, 0.22 * _press), Color(0, 0, 0, 0), 0.0, rad)
 			word = UiKit.PAPER
 		else:
-			UiKit.fill(ci, r, UiKit.PAPER)
-			UiKit.frame(ci, r, ink)
-		var ty := -float(fs) * 0.5
+			UiKit.panel(ci, r, UiKit.PAPER.lerp(UiKit.SOFT, _press), UiKit.INK, UiKit.LINE, rad)
 		if value == "":
-			UiKit.text(ci, 0.0, ty, label, fs, word, true, UiKit.C, _lw)
+			UiKit.text(ci, 0.0, ty, label, fs, word, false, UiKit.C, _lw)
 		else:
 			var pad := 28.0
-			UiKit.text(ci, r.position.x + pad, ty, label, fs, word, true, UiKit.L)
+			UiKit.text(ci, r.position.x + pad, ty, label, fs, word, false, UiKit.L)
 			var vcol := word
-			if value_dim and not solid and enabled:
+			if value_dim and look != SOLID and enabled:
 				vcol = UiKit.GREY
-			UiKit.text(ci, r.end.x - pad, ty, value, fs, vcol, true, UiKit.R, _vw)
+			UiKit.text(ci, r.end.x - pad, ty, value, fs, vcol, false, UiKit.R, _vw)
 		ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
