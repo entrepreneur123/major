@@ -129,13 +129,13 @@ static var STANCE_M: PackedFloat32Array = Rig.pose({
 	"torso": -2, "head": 2, "armF": 36, "elbowF": 44, "weaponF": 84, "armB": -10, "elbowB": 16,
 	"legF": 10, "kneeF": 4, "legB": -10, "kneeB": 6,
 })
-## THE GLIDE: very short, soft, quick steps under a body that stays upright and hardly bobs; the staff and the
-## sleeve arm are towed behind him. The elements walk a little differently: fire hurries and leans into it, ice
+## THE GLIDE: short, soft, quick steps under a body that rides on one long wave, up over two steps and down over the
+## next two, tipping back on the crest; the staff and the sleeve arm are towed behind him and swing with it. The elements walk a little differently: fire hurries and leans into it, ice
 ## holds itself like a post, lightning cannot carry its staff still.
 ## [steps for every one of the plain run, style, staff behind him (absolute), its sway, sleeve arm, its sway]
 static func _gait(k: float, o: Dictionary) -> Dictionary:
-	var d := {"stride": 20.0, "lean": 3.0, "arm_swing": 6.0, "elbow": 12.0, "knee": 9.0, "bob": 0.7, "twist": 0.6, "spine": 2.0, "sq": 0.012,
-		"sink": 1.0, "cycle_px": TAU / (Player.RUN_PHASE_PER_PX * k), "steps": k, "staff": 244.0, "sway": 5.0, "sleeve": -34.0}
+	var d := {"stride": 20.0, "lean": 7.0, "arm_swing": 6.0, "elbow": 12.0, "knee": 13.0, "bob": 1.2, "twist": 0.6, "spine": 3.0, "sq": 0.02,
+		"sink": 4.4, "cycle_px": TAU / (Player.RUN_PHASE_PER_PX * k), "steps": k, "staff": 244.0, "sway": 11.0, "sleeve": -40.0, "wave": 1.0}
 	d.merge(o, true)
 	return Rig.run_style(d)
 
@@ -143,7 +143,7 @@ static func _gait(k: float, o: Dictionary) -> Dictionary:
 static var RUN_M: Dictionary = _gait(1.5, {})
 static var RUN_OF: Dictionary = {
 	&"fire": _gait(1.72, {"lean": 10.0, "knee": 18.0, "bob": 1.3, "staff": 252.0, "sway": 8.0, "sleeve": -44.0, "spine": 4.0}),
-	&"ice": _gait(1.32, {"lean": -1.0, "knee": 3.0, "bob": 0.2, "staff": 236.0, "sway": 1.0, "sleeve": -20.0, "spine": 0.0, "sq": 0.0}),
+	&"ice": _gait(1.32, {"lean": -1.0, "knee": 3.0, "bob": 0.2, "staff": 236.0, "sway": 1.0, "sleeve": -20.0, "spine": 0.0, "sq": 0.0, "sink": 1.0, "wave": 0.0}),
 	&"bolt": _gait(1.6, {"lean": 5.0, "knee": 14.0, "bob": 1.0, "staff": 246.0, "sway": 3.0, "sleeve": -38.0}),
 }
 
@@ -472,6 +472,13 @@ func run_pose(p: Player, out: PackedFloat32Array, phase: float) -> void:
 	var o: Dictionary = RUN_OF.get(awaken_form, RUN_M) if awakened else RUN_M
 	var ph := phase * float(o.steps)
 	Rig.run(out, stance, ph, o)
+	# the long wave: the hips ride it (the legs follow), the chest tips against it, the head stays on the mark
+	var wave := float(o.wave)
+	var crest := sin(ph * 0.5) * wave
+	Rig.plant(out, out, 0.0, -3.4 * crest)
+	out[Rig.ROOT_Y] -= 3.4 * crest
+	out[Rig.TORSO] -= 5.5 * sin(ph * 0.5 + 0.5) * wave
+	out[Rig.HEAD] += 3.0 * sin(ph * 0.5 + 0.2) * wave
 	# what he tows rides on the steps a beat late: the staff out behind him, the sleeve arm under it
 	var w := sin(ph - 0.8)
 	var sway := float(o.sway)
