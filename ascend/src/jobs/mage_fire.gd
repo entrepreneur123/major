@@ -220,6 +220,17 @@ func bolt_hit(p: Player, kind: int, e: Enemy, at: Vector2, dir: Vector2, sid: in
 	return 1
 
 
+func shove(_p: Player, list: Array[Enemy]) -> void:
+	for e in list:
+		burn(e, 2)
+
+
+func fx_shove(p: Player, r: float) -> bool:
+	G.fx.ring(p.position, r * 0.25, r, 0.2, SOOT, 5.0, 0.62)
+	_fx_tongues(p.position, r * 1.3, 8, 0.22)
+	return true
+
+
 func bolt_end(_kind: int, at: Vector2, _dir: Vector2) -> void:
 	_fx_puff(at + Vector2(0.0, -30.0))
 
@@ -250,7 +261,7 @@ func fx_cast(_p: Player, kind: int, at: Vector2, dir: Vector2) -> bool:
 
 func skill(_p: Player) -> Dictionary:
 	return {
-		"id": &"mage_fire", "kind": &"skill", "dur": SK_DUR, "aspd": false, "clip": _clip_skill, "move": 0.0,
+		"id": &"mage_fire", "kind": &"skill", "dur": SK_DUR, "aspd": false, "clip": _clip_skill, "move": walk, "legs": walk > 0.0,
 		"aim": "keep", "aim_pose": 0.0, "cancel": SK_T_FREE / SK_DUR,
 		"on_start": _sk_start,
 		"events": [{"t": SK_T_LAND / SK_DUR, "fn": _sk_land}],
@@ -264,22 +275,34 @@ func _sk_start(p: Player) -> void:
 	p.aim = v.normalized() if v.length() > 8.0 else Vector2(p.facing, 0.0)
 	p.face_dir(p.aim)
 	p.aim_target = null
-	p.vel = Vector2.ZERO
+	if walk <= 0.0:
+		p.vel = Vector2.ZERO
 	Sfx.play(&"fuse", 0.7, 0.8)
 	Sfx.play(&"awaken_charge", 0.5, 1.3)
 	_fx_sk_begin(p, _sk_to, _sk_r)
 
 
 func _sk_land(p: Player) -> void:
-	var c := _sk_to
+	var cast := p.cast_id
+	_sk_fall(_sk_to, 1.0, cast)
+	if again > 0.0:                    # 스킬 한 번 더: a second, half as strong, where they are thickest now
+		var to := thickest(p, SK_RANGE, SK_CLUSTER, SK_AHEAD)
+		_fx_sk_begin(p, to, _sk_r)
+		G.world.defer(SK_T_LAND, func() -> void:
+			if not p.dead:
+				_sk_fall(to, again, cast))
+
+
+## The ball comes down on `c` with the share `k` of its damage and of its fire.
+func _sk_fall(c: Vector2, k: float, cast: int) -> void:
 	var list := G.world.enemies_in_circle(c, _sk_r)
-	var h := Hit.make(&"skill", SK_MULT, &"blast").with_tag(&"mage_fire").with_knock(SK_KNOCK, SK_LAUNCH).as_explosion()
-	h.cast_id = p.cast_id
+	var h := Hit.make(&"skill", SK_MULT * k, &"blast").with_tag(&"mage_fire").with_knock(SK_KNOCK, SK_LAUNCH).as_explosion()
+	h.cast_id = cast
 	h.melee = false
 	h.origin = c
 	var n := G.world.strike_list(list, h)
 	for e in list:
-		burn(e, SK_BURN)
+		burn(e, ceili(SK_BURN * k))
 	Sfx.play(&"explosion_l", 1.0, 0.9)
 	G.haptic(3)
 	_fx_sk_land(c, _sk_r, n)

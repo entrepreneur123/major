@@ -11,6 +11,9 @@ extends Node2D
 ##   on_end    func(kind: int, at: Vector2, dir: Vector2)     it ran out of reach without a body
 ##   draw_fn   func(ci: CanvasItem, kind: int, at: Vector2, dir: Vector2, age: float, id: int)
 ##             draw one bolt (`at` is already lifted to its flying height)
+##   hit_k     while on_hit runs: the share of its throw's damage this bolt carries (shoot()'s `share`)
+##   hop_r     > 0: a bolt that brings its body down flies on at the nearest one within that many px
+##             (on_hop(at, dir) says so), however often; one that was not meant to be spent does it too
 ##   marks_fn  func(ci: CanvasItem)                           drawn first, every frame: whatever the
 ##             job keeps ON enemies (a form's flames, frost ...). The node sits above the figures.
 ##
@@ -26,6 +29,9 @@ var on_hit: Callable = Callable()
 var on_end: Callable = Callable()
 var draw_fn: Callable = Callable()
 var marks_fn: Callable = Callable()
+var hit_k: float = 1.0
+var hop_r: float = 0.0
+var on_hop: Callable = Callable()
 var marks_on: bool = false           # the job has something on enemies: redraw every tick
 var _marked: bool = false            # ... and it was so at the last tick: one more drawing wipes it off
 
@@ -40,6 +46,7 @@ var _lift := PackedFloat32Array()
 var _age := PackedFloat32Array()
 var _r := PackedFloat32Array()
 var _turn := PackedFloat32Array()    # rad/s it may turn toward its target
+var _share := PackedFloat32Array()   # of its throw's damage
 var _kind := PackedInt32Array()
 var _sid := PackedInt32Array()
 var _id := PackedInt32Array()
@@ -58,6 +65,7 @@ func _init() -> void:
 	_age.resize(CAP)
 	_r.resize(CAP)
 	_turn.resize(CAP)
+	_share.resize(CAP)
 	_kind.resize(CAP)
 	_sid.resize(CAP)
 	_id.resize(CAP)
@@ -73,7 +81,7 @@ func count() -> int:
 
 ## Launch a bolt from the ground point `from`, drawn `lift` px above it. False when the pool is full.
 func shoot(from: Vector2, lift: float, dir: Vector2, kind: int, sid: int, target: Enemy, speed: float, reach: float,
-		r: float, turn: float) -> bool:
+		r: float, turn: float, share: float = 1.0) -> bool:
 	for i in CAP:
 		if _live[i] != 0:
 			continue
@@ -86,6 +94,7 @@ func shoot(from: Vector2, lift: float, dir: Vector2, kind: int, sid: int, target
 		_age[i] = 0.0
 		_r[i] = r
 		_turn[i] = turn
+		_share[i] = share
 		_kind[i] = kind
 		_sid[i] = sid
 		_serial += 1
@@ -160,7 +169,11 @@ func tick(dt: float) -> void:
 		if hit != null:
 			var spent := true
 			if on_hit.is_valid():
+				hit_k = _share[i]
 				spent = bool(on_hit.call(_kind[i], hit, pos, dir, _sid[i]))
+				hit_k = 1.0
+			if hop_r > 0.0 and hit.dead and _hop(i, hit):
+				continue
 			if spent:
 				_live[i] = 0
 				_n -= 1
@@ -174,6 +187,43 @@ func tick(dt: float) -> void:
 				on_end.call(_kind[i], pos, dir)
 			_live[i] = 0
 			_n -= 1
+
+
+## Bolt `i` has just brought `down` down: turn it at the nearest body within hop_r that it has not gone
+## through yet. False = there is none.
+func _hop(i: int, down: Enemy) -> bool:
+	_skip[i * SKIPS + (_skips[i] % SKIPS)] = down.get_instance_id()
+	_skips[i] += 1
+	var pos := _pos[i]
+	var best: Enemy = null
+	var bd := INF
+	for e in G.world.enemies:
+		if e.dead or not e.targetable:
+			continue
+		var lim := hop_r + e.radius
+		var d := e.position.distance_squared_to(pos)
+		if d > lim * lim or d >= bd:
+			continue
+		var eid := e.get_instance_id()
+		var seen := false
+		for k in mini(_skips[i], SKIPS):
+			if _skip[i * SKIPS + k] == eid:
+				seen = true
+				break
+		if seen:
+			continue
+		bd = d
+		best = e
+	if best == null:
+		return false
+	_dir[i] = (best.position - pos).normalized() if bd > 1.0 else _dir[i]
+	_tgt[i] = best.get_instance_id()
+	_left[i] = hop_r + 120.0
+	_turn[i] = maxf(_turn[i], 9.0)
+	_age[i] = 0.0
+	if on_hop.is_valid():
+		on_hop.call(pos + Vector2(0.0, -_lift[i]), _dir[i])
+	return true
 
 
 func _draw() -> void:

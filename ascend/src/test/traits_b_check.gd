@@ -10,6 +10,7 @@ extends Node
 ##        [--tb=bugs]              the mage's bug proofs instead of the cards (--gfx for the drawing ones)
 ##        [--tb=power]             how strong is each card: a crowd that is filled up again, 40 s each, next
 ##                                 to ordinary cards and prisms ([--tb-only=] picks the cards)
+##        [--tb=look]              (--gfx, --tb-shots=DIR) every drawn card staged, its moments saved
 ##        [--tb-only=id[,id]]      only these cards
 ##        [--tb-shots=DIR]         (--gfx) save the moment each drawn card shows
 ## Prints one line per check, then the sum:
@@ -54,6 +55,11 @@ func _main() -> void:
 		await _bugs()
 	elif String(G.args.get("tb", "")) == "power":
 		await _power()
+	elif String(G.args.get("tb", "")) == "look":
+		if job_id == "pirate":
+			await _look_pirate()
+		else:
+			await _look_mage()
 	elif job_id == "pirate":
 		await _pirate()
 	else:
@@ -636,5 +642,327 @@ func _p_blast_run(late: bool) -> void:
 		G.bot = false
 
 
-func _mage() -> void:
+## Save the picture at each of `at` (seconds of game time from now, rising).
+func film(label: String, at: Array) -> void:
+	var t0 := G.t
+	for k in at.size():
+		while G.t < t0 + float(at[k]) - 0.0001:
+			await get_tree().process_frame
+		await snap("%s_%d" % [label, k])
+
+
+func crowd(at: Vector2, n: int, r: float, hp: float = FAR) -> void:
+	for k in n:
+		dummy(at + (Vector2.ZERO if k == 0 else Vector2.from_angle(TAU * float(k) / float(n - 1) + 0.4) * r), hp, [&"grunt", &"slime", &"charger"][k % 3])
+
+
+func _look_pirate() -> void:
+	if want("twin_keg"):
+		fresh(["twin_keg"], awake)
+		crowd(p.position + Vector2(150.0, -120.0), 4, 60.0)
+		crowd(p.position + Vector2(-150.0, -260.0), 3, 50.0)
+		await cast()
+		await film("twin_keg", [0.08, 0.28, 0.50, 0.60, 0.76, 0.82])
+	if want("bait_keg"):
+		fresh(["bait_keg"], awake)
+		crowd(p.position + Vector2(0.0, -220.0), 6, 170.0)
+		await cast()
+		await film("bait_keg", [0.45, 0.48, 0.515, 0.55, 0.60])
+	if want("double_shot"):
+		for k in 2:
+			fresh(["double_shot"] if k == 0 else [], awake)
+			dummy(p.position + Vector2(170.0, -60.0))
+			var dur := 0.70 / p.stats.get_stat(&"aspd")
+			p.start_action(p.job.basic(p, 3))
+			await film("double_shot%d" % k, [dur * 0.30, dur * 0.345, dur * 0.42, dur * 0.47, dur * 0.52, dur * 0.60])
+	if want("strong_powder"):
+		for k in 2:
+			fresh(["strong_powder"] if k == 0 else [], awake)
+			var a := dummy(p.position + Vector2(110.0, -150.0))
+			var b := dummy(p.position + Vector2(-130.0, -150.0))
+			dummy(p.position + Vector2(-190.0, -230.0))
+			a.add_stack(&"powder", 3, 5, 6.0)
+			b.add_stack(&"powder", 5, 5, 6.0)
+			await run(0.05)
+			for e in [a, b]:
+				w.hit_one(e, Hit.make(&"proc", 0.1, &"proc").with_tag(&"tb").as_explosion())
+			await film("strong_powder%d" % k, [0.02, 0.05, 0.09])
+	if want("wide_pop"):
+		for k in 2:
+			fresh(["wide_pop"] if k == 0 else [], awake)
+			var a := dummy(p.position + Vector2(0.0, -190.0), 0.3)
+			crowd(p.position + Vector2(0.0, -190.0) + Vector2(110.0, 0.0), 1, 0.0)
+			crowd(p.position + Vector2(0.0, -190.0) + Vector2(-90.0, -60.0), 1, 0.0)
+			w.hit_one(a, Hit.make(&"proc", 1.0, &"proc").with_tag(&"tb"))
+			await film("wide_pop%d" % k, [0.10, 0.17, 0.20, 0.25])
+	if want("steady"):
+		fresh(["steady"], awake)
+		dummy(p.position + Vector2(80.0, 0.0))
+		p.start_action(p.job.basic(p, 3))
+		await run(0.06)
+		w.hurt_player(20.0, p.position + Vector2(80.0, 0.0))
+		await film("steady", [0.0, 0.02, 0.05])
+	if want("rum"):
+		fresh(["rum"], awake)
+		p.hp = p.max_hp * 0.4
+		crowd(p.position + Vector2(140.0, -160.0), 5, 60.0)
+		await cast()
+		await film("rum", [0.60, 0.66, 0.75])
+	if want("blast_run"):
+		fresh(["blast_run"], awake)
+		G.bot = true
+		dummy(p.position + Vector2(120.0, -120.0), 0.3)
+		for e: Enemy in w.enemies:
+			w.hit_one(e, Hit.make(&"proc", 1.0, &"proc").with_tag(&"tb"))
+		Pad.bot_stick = Vector2(-0.8, -0.6)
+		await film("blast_run", [0.17, 0.25, 0.40, 0.55])
+		G.bot = false
+
+
+func _look_mage() -> void:
 	pass
+
+
+# ---- 마법사 --------------------------------------------------------------------------------------------------
+
+const M_TAGS: Dictionary = {"": &"mage_blast", "fire": &"mage_fire", "ice": &"mage_ice", "bolt": &"mage_storm"}
+const M_SHARE: Dictionary = {"": 1.0, "fire": 1.0, "ice": 0.8, "bolt": 0.62}      # what a throw carries in each element
+const M_BOLTS: Array[StringName] = [&"mage_b1", &"mage_b2", &"mage_b3", &"mage_echo", &"mage_fire_bolt", &"mage_ice_bolt", &"mage_bolt"]
+
+
+func _mage() -> void:
+	for late in ([false, true] if awake else [false]):
+		print("--- cards taken %s the awakening" % ("after" if late else "before") if awake else "--- not awakened")
+		for cid: String in ["echo_twin", "split", "hop", "again", "echo_shield", "push", "walk_cast", "echo_cd"]:
+			if want(cid):
+				await call("_m_" + cid, late)
+
+
+## The hits a bolt of his dealt itself (no splash, no jump): `src` = &"basic" for a throw, &"proc" for a 메아리.
+func bolts(src: StringName, body: int = 0) -> Array:
+	return hits.filter(func(h: Dictionary) -> bool: return h.src == src and h.tag in M_BOLTS and (body == 0 or int(h.e) == body))
+
+
+func throws(n: int, step: int = 0) -> void:
+	for _i in n:
+		await swing(step)
+		await run(0.75)
+
+
+func _m_echo_twin(late: bool) -> void:
+	var k: float = 0.8 * M_SHARE[form]
+	for on in [true, false]:
+		fresh(["echo_twin"] if on else [], late)
+		var a := dummy(p.position + Vector2(0.0, -200.0))
+		await throws(4)
+		await run(0.6)
+		check("echo_twin", "%s: 메아리 on the only body after four throws" % on, 2 if on else 1, bolts(&"proc", a.seed_id).size())
+		fresh(["echo_twin"] if on else [], late)
+		a = dummy(p.position + Vector2(0.0, -200.0))
+		var b := dummy(p.position + Vector2(180.0, -160.0))
+		await throws(4)
+		await run(0.6)
+		check("echo_twin", "%s: ... with another one there, on the first" % on, 1, bolts(&"proc", a.seed_id).size())
+		check("echo_twin", "%s: ... on the other" % on, 1 if on else 0, bolts(&"proc", b.seed_id).size())
+		var low := 9.0
+		for h: Dictionary in bolts(&"proc"):
+			low = minf(low, float(h.mult))
+		check("echo_twin", "%s: ... each carries" % on, k, low)
+
+
+func _m_split(late: bool) -> void:
+	var k: float = M_SHARE[form]
+	for on in [true, false]:
+		fresh(["split"] if on else [], late)
+		var a := dummy(p.position + Vector2(0.0, -200.0))
+		await swing(2)
+		await run(1.0)
+		var got := bolts(&"basic", a.seed_id)
+		check("split", "%s: bolts of the third throw on the only body" % on, 3 if on else 1, got.size())
+		check("split", "%s: ... all together (x attack)" % on, (1.9 + (1.0 if on else 0.0)) * k, got.reduce(func(s: float, h: Dictionary) -> float: return s + float(h.mult), 0.0))
+		check("split", "%s: ... still one connect" % on, 1, int(connects.values().max()) if not connects.is_empty() else 0)
+		fresh(["split"] if on else [], late)
+		a = dummy(p.position + Vector2(0.0, -200.0))
+		var b := dummy(p.position + Vector2(-190.0, -170.0))
+		var c := dummy(p.position + Vector2(190.0, -170.0))
+		await swing(2)
+		await run(1.0)
+		check("split", "%s: with two more there: one bolt on the target" % on, 1, bolts(&"basic", a.seed_id).size())
+		check("split", "%s: ... one on the left one" % on, 1 if on else 0, bolts(&"basic", b.seed_id).size())
+		check("split", "%s: ... one on the right one" % on, 1 if on else 0, bolts(&"basic", c.seed_id).size())
+	fresh(["split"], late)
+	var d2 := dummy(p.position + Vector2(0.0, -200.0))
+	await swing(0)
+	await run(0.8)
+	check("split", "the first throw stays one bolt", 1, bolts(&"basic", d2.seed_id).size())
+
+
+func _m_hop(late: bool) -> void:
+	for on in [true, false]:
+		fresh(["hop"] if on else [], late)
+		dummy(p.position + Vector2(0.0, -160.0), 0.2)
+		dummy(p.position + Vector2(170.0, -260.0), 0.2)
+		var last := dummy(p.position + Vector2(-20.0, -390.0))
+		await swing(0)
+		await run(1.4)
+		var got := bolts(&"basic")
+		check("hop", "%s: one throw, two weak bodies in a row: bodies it hit" % on, 3 if on else 1, got.size())
+		check("hop", "%s: ... the one that stays up is hit" % on, 1 if on else 0, bolts(&"basic", last.seed_id).size())
+		var even := 1
+		for h: Dictionary in got:
+			if absf(float(h.mult) - M_SHARE[form]) > 0.001:
+				even = 0
+		check("hop", "%s: ... each for the whole bolt" % on, 1, even)
+		check("hop", "%s: ... one connect" % on, 1, int(connects.values().max()) if not connects.is_empty() else 0)
+	fresh(["hop"], late)
+	dummy(p.position + Vector2(0.0, -200.0))
+	var other := dummy(p.position + Vector2(170.0, -260.0))
+	await swing(0)
+	await run(1.0)
+	check("hop", "the body stays up: the bolt is spent on it", 0, bolts(&"basic", other.seed_id).size())
+	fresh(["hop"], late)
+	dummy(p.position + Vector2(0.0, -200.0), 0.2)
+	await swing(0)
+	await run(1.5)
+	check("hop", "nobody else there: no bolt goes on flying", 0, int(p.job.call(&"_node").call(&"count")))
+
+
+func _m_again(late: bool) -> void:
+	var tag: StringName = M_TAGS[form]
+	var full: float = {"": 4.2, "fire": 4.4, "ice": 2.2, "bolt": 0.8}[form]
+	for on in [true, false]:
+		fresh(["again"] if on else [], late)
+		var a := dummy(p.position + Vector2(0.0, -220.0))
+		pins[a] = a.position
+		await cast()
+		if form == "bolt":
+			for k in 7:                    # the same body is not struck twice within 0.62 s: a crowd shows the storm's length
+				dummy(p.position + Vector2.from_angle(TAU * float(k) / 7.0) * 230.0)
+			await run(6.0)
+			var from := INF
+			var to := 0.0
+			for h in hits:
+				if h.tag == tag:
+					from = minf(from, float(h.t))
+					to = maxf(to, float(h.t))
+			check("again", "%s: strikes of the storm" % on, 20 if on else 13, count(tag), 1.0)
+			check("again", "%s: seconds from the first strike to the last" % on, 3.8 if on else 2.5, to - from, 0.11)
+			continue
+		await run(1.5)
+		check("again", "%s: blasts on the body" % on, 2 if on else 1, count(tag))
+		check("again", "%s: ... the first" % on, full, mult_of(tag, 0))
+		check("again", "%s: ... the second" % on, full * 0.5 if on else 0.0, mult_of(tag, 1))
+		if on:
+			var ts: Array = hits.filter(func(h: Dictionary) -> bool: return h.tag == tag)
+			check("again", "seconds between the two", 0.5 if form == "fire" else 0.45, float(ts[1].t) - float(ts[0].t), 0.03)
+	if form == "fire":
+		fresh(["again"], late)
+		dummy(p.position + Vector2(0.0, -220.0))
+		await cast()
+		await run(0.6)
+		for e: Enemy in w.enemies:
+			e.take_stack(&"mage_burn")
+		await run(0.5)
+		check("again", "fire: the second leaves this many burns", 2, w.enemies[0].stack_n(&"mage_burn"))
+	elif form == "ice":
+		fresh(["again"], late)
+		var e := dummy(p.position + Vector2(0.0, -220.0))
+		await cast()
+		await run(0.60)
+		var until := float(e.get_meta(&"mage_frozen", 0.0))
+		var late_one := dummy(p.position + Vector2(40.0, -220.0))
+		await run(0.35)
+		check("again", "ice: a body the first froze stays frozen as long", until, float(e.get_meta(&"mage_frozen", 0.0)))
+		check("again", "ice: one that came later is frozen for half the time", 1.1, float(late_one.get_meta(&"mage_frozen", 0.0)) - G.t, 0.1)
+	fresh(["again"], late)
+	await cast()
+	await run(1.5)
+	check("again", "an empty floor: nothing is hit, no error", 0, hits.size())
+
+
+func _m_echo_shield(late: bool) -> void:
+	for on in [true, false]:
+		fresh(["echo_shield"] if on else [], late)
+		dummy(p.position + Vector2(0.0, -200.0))
+		await throws(3)
+		check("echo_shield", "%s: three throws: shield (%% of the maximum)" % on, 0.0, p.shield / p.max_hp * 100.0)
+		await throws(1)
+		await run(0.2)
+		check("echo_shield", "%s: four throws" % on, 4.0 if on else 0.0, p.shield / p.max_hp * 100.0)
+		await throws(20)
+		check("echo_shield", "%s: twenty more" % on, 16.0 if on else 0.0, p.shield / p.max_hp * 100.0)
+	fresh(["echo_shield"], late)
+	dummy(p.position + Vector2(0.0, -200.0))
+	p.shield = p.max_hp * 0.3
+	await throws(4)
+	await run(0.2)
+	check("echo_shield", "a bigger shield from elsewhere is not cut down", 30.0, p.shield / p.max_hp * 100.0)
+
+
+func _m_push(late: bool) -> void:
+	for on in [true, false]:
+		fresh(["push"] if on else [], late)
+		var far := dummy(p.position + Vector2(0.0, -260.0))
+		await run(0.4)
+		check("push", "%s: nobody near: nothing happens" % on, 0, count(&"mage_push"))
+		var a := dummy(p.position + Vector2(75.0, 0.0))
+		var b := dummy(p.position + Vector2(-20.0, 95.0))
+		await run(0.05)
+		var burn := a.stack_n(&"mage_burn")
+		var cold := a.stack_n(&"mage_chill")
+		await run(0.40)
+		check("push", "%s: both near bodies are hit once" % on, 2 if on else 0, count(&"mage_push"))
+		check("push", "%s: ... for" % on, 0.8 if on else 0.0, mult_of(&"mage_push"))
+		check("push", "%s: ... and end up at least 120 px further out" % on, 1 if on else 0, 1 if a.position.distance_to(p.position) > 195.0 and b.position.distance_to(p.position) > 210.0 else 0)
+		check("push", "%s: ... the far one stays" % on, 0, count(&"mage_push", far.seed_id))
+		if form == "fire":
+			check("push", "%s: fire: burns left on them" % on, 2 if on else 0, burn)
+		elif form == "ice":
+			check("push", "%s: ice: frost left on them" % on, 2 if on else 0, cold)
+		elif form == "bolt":
+			check("push", "%s: lightning: an arc runs on" % on, 1 if on else 0, mini(1, count(&"mage_bolt_jump")))
+		a.position = p.position + Vector2(75.0, 0.0)
+		await run(5.2)
+		check("push", "%s: near again within six seconds: not yet" % on, 2 if on else 0, count(&"mage_push"))
+		await run(0.8)
+		check("push", "%s: ... after six seconds" % on, 3 if on else 0, count(&"mage_push"))
+
+
+func _m_walk_cast(late: bool) -> void:
+	for on in [true, false]:
+		fresh(["walk_cast"] if on else [], late)
+		G.bot = true
+		var e := dummy(p.position + Vector2(0.0, -300.0))
+		Pad.bot_stick = Vector2(0.0, 1.0)
+		await cast()
+		Pad.bot_stick = Vector2(0.0, 1.0)
+		await run(0.25)
+		check("walk_cast", "%s: he casts" % on, 1, 1 if p.acting() and p.act.get("kind", &"") == &"skill" else 0)
+		check("walk_cast", "%s: share of the walking speed" % on, 0.65 if on else 0.0, p.vel.length() / p.stats.get_stat(&"move"), 0.02)
+		await run(1.0)
+		Pad.bot_stick = Vector2.ZERO
+		check("walk_cast", "%s: the skill comes down all the same" % on, 1, mini(1, count(M_TAGS[form], e.seed_id)))
+		G.bot = false
+
+
+func _m_echo_cd(late: bool) -> void:
+	for on in [true, false]:
+		fresh(["echo_cd"] if on else [], late)
+		dummy(p.position + Vector2(0.0, -200.0))
+		await cast()
+		await run(1.0)
+		var at := p.cd_skill.ready_at
+		await throws(3)
+		check("echo_cd", "%s: three throws: seconds off the cooldown" % on, 0.0, at - p.cd_skill.ready_at)
+		await throws(1)
+		await run(0.2)
+		check("echo_cd", "%s: four throws (one 메아리)" % on, 0.5 if on else 0.0, at - p.cd_skill.ready_at)
+	if job_id == "mage":
+		fresh(["echo_cd", "echo_twin"], late)
+		dummy(p.position + Vector2(0.0, -200.0))
+		await cast()
+		await run(1.0)
+		var at2 := p.cd_skill.ready_at
+		await throws(4)
+		await run(0.3)
+		check("echo_cd", "with 메아리 두 발: still once a 메아리", 0.5, at2 - p.cd_skill.ready_at)

@@ -94,6 +94,21 @@ const SK_R := 125.0
 const SK_MULT := 4.2
 const SK_KNOCK := 120.0
 const SK_LAUNCH := 40.0
+# ---- 전용 증강 (job-only augments: traits()) ----------------------------------------------------------------------
+const TR_ECHO_GAP := 0.09            # 메아리 두 발: seconds between the two
+const TR_SPLIT := 0.5                # 세 갈래 마법: what each side bolt carries (× ATK, before the element's share) ...
+const TR_SPLIT_A := 0.38             # ... and how far to the side it leaves (radians)
+const TR_HOP_R := 260.0              # 이어서 맞히기: how far the next body may be from the one that fell
+const TR_AGAIN := 0.5                # 스킬 한 번 더: the share of itself the skill comes back with
+const TR_SHIELD := 0.04              # 메아리 보호막: share of max health a 메아리 gives ...
+const TR_SHIELD_MAX := 0.16          # ... up to this much
+const TR_PUSH_EVERY := 6.0           # 가까운 적 밀치기: seconds between two
+const TR_PUSH_NEAR := 70.0           # ... an enemy this close (edge) sets it off ...
+const TR_PUSH_R := 130.0             # ... and it reaches this far (× area)
+const TR_PUSH_KNOCK := 190.0
+const TR_PUSH_MULT := 0.8
+const TR_WALK := 0.65                # 걸으면서 스킬: the share of his speed he keeps while he casts
+const TR_CD := 0.5                   # 메아리 충전: seconds a 메아리 takes off the skill's cooldown
 # ---- look ---------------------------------------------------------------------------------------------------
 const STAFF_DOWN := 36.0             # px of shaft below the hand
 const ORB_R := 5.0
@@ -184,6 +199,16 @@ var _echo_n: int = 0
 var _echo_side: float = 1.0          # the echo leaves to one side, then the other
 var _landed := PackedInt32Array([0, 0, 0, 0])   # the last throws that have connected (_bolt_hit)
 var _landed_i: int = 0
+# 전용 증강 (all off until on_trait)
+var _tr_echo2: bool = false
+var _tr_split: bool = false
+var _tr_hop: float = 0.0             # the reach given to the bolts' hop_r
+var _tr_again: float = 0.0
+var _tr_shield: bool = false
+var _tr_push: bool = false
+var _push_at: float = 0.0            # when it can happen again
+var _tr_walk: float = 0.0
+var _tr_cd: bool = false
 var _charge: float = 0.0             # 0..1: the orb swelling before a big throw / the blast
 var _sk_to: Vector2 = Vector2.ZERO
 var _sk_done: bool = false
@@ -272,6 +297,8 @@ func update(p: Player, dt: float) -> void:
 		node.marks_on = _form.has_marks()
 	else:
 		node.marks_on = false
+	if _tr_push and G.t >= _push_at:
+		_push_check(p)
 	if not p.acting():
 		_charge = maxf(0.0, _charge - dt * 6.0)
 
@@ -340,6 +367,7 @@ func set_awaken_form(fid: StringName) -> void:
 		awaken_form = fid
 		_form = scr.new() as Form
 		_form.setup(STANCE_M)
+		_tell_form()
 		awaken_name = String(f.name)
 		awaken_tagline = String(f.tagline)
 		return
@@ -408,6 +436,8 @@ func _node() -> Bolts:
 		_bolts.on_end = _bolt_end
 		_bolts.draw_fn = _draw_bolt
 		_bolts.marks_fn = _draw_marks
+		_bolts.on_hop = _fx_hop
+		_bolts.hop_r = _tr_hop
 		G.world.add_extra(_bolts)
 	return _bolts
 
@@ -432,6 +462,8 @@ func _release(p: Player, step: int) -> void:
 		sp *= _form.bolt_speed
 		turn *= _form.bolt_turn
 	_node().shoot(from, p.position.y - top.y, dir, kind, sid, tgt, sp, p.engage_reach() * 1.25 + 60.0, BOLT_R[kind], turn)
+	if _tr_split and kind == K_BIG:
+		_split(p, from, p.position.y - top.y, dir, sid, tgt, sp, turn)
 	_charge = 0.0
 	if kind == K_BIG:
 		Sfx.play(&"swing_heavy", 0.7, 1.25)
@@ -482,7 +514,7 @@ func _bolt_strike(p: Player, kind: int, e: Enemy, at: Vector2, dir: Vector2, sid
 	var echo := kind == K_ECHO
 	# the throw this bolt came from, for the two tables that are kept per THROW (`kind` is not its index)
 	var step := 2 if kind == K_BIG else 0
-	var mult := echo_mult if echo else B_MULT[step]
+	var mult := (echo_mult if echo else B_MULT[step]) * _bolts.hit_k
 	var src: StringName = &"proc" if echo else &"basic"
 	if awakened and _form != null and not _legacy_mode:
 		var res := _form.bolt_hit(p, kind, e, at, dir, sid, mult, src)
@@ -524,9 +556,12 @@ func _on_connect(_h: Hit, e: Enemy) -> void:
 	_echo_n = 0
 	var eid := e.get_instance_id()
 	G.world.defer(ECHO_DELAY, func() -> void: _echo(eid))
+	if _tr_echo2:
+		G.world.defer(ECHO_DELAY + TR_ECHO_GAP, func() -> void: _echo(eid, true))
 
 
-func _echo(eid: int) -> void:
+## `second` = 메아리 두 발: the other one goes to somebody else when there is anybody else.
+func _echo(eid: int, second: bool = false) -> void:
 	var p := _pl
 	if p == null or not is_instance_valid(p) or p.dead:
 		return
@@ -535,6 +570,12 @@ func _echo(eid: int) -> void:
 		tgt = G.world.nearest_enemy(p.position, RANGE * 1.2)
 	if tgt == null:
 		return
+	if second:
+		var other := G.world.nearest_enemy(tgt.position, RANGE, tgt)
+		if other != null:
+			tgt = other
+	elif _tr_shield or _tr_cd:
+		_echo_gives(p)
 	if awakened and _form != null and not _legacy_mode and _form.echo(p, tgt, echo_mult):
 		return
 	var top := p.chest() if _legacy_mode else p.to_world(_shaft_top(p.j) + p.j.weapon_dir(true) * (ORB_R + 2.5))
@@ -549,6 +590,49 @@ func _echo(eid: int) -> void:
 	if awakened and _form != null and not _legacy_mode and _form.fx_cast(p, K_ECHO, top, dir):
 		return
 	_fx_cast(top, dir, K_ECHO)
+
+
+## 전용 증강 메아리 보호막 / 메아리 충전: what a 메아리 brings him as it leaves.
+func _echo_gives(p: Player) -> void:
+	if _tr_shield:
+		p.add_shield(minf(p.shield + p.max_hp * TR_SHIELD, maxf(p.shield, p.max_hp * TR_SHIELD_MAX)))
+		_fx_shield(p)
+	if _tr_cd and not p.cd_skill.ready():
+		p.cd_skill.refund(TR_CD)
+		_fx_cd(p)
+
+
+## 전용 증강 세 갈래 마법: two small bolts leave with the big one, one to each side, and bend toward two OTHER
+## bodies (nobody else there → toward the same one). They are part of the throw: it is still one connect.
+func _split(p: Player, from: Vector2, lift: float, dir: Vector2, sid: int, tgt: Enemy, sp: float, turn: float) -> void:
+	var a: Enemy = null
+	var b: Enemy = null
+	var da := RANGE * 1.2
+	var db := da
+	for e in G.world.enemies:
+		if e.dead or not e.targetable or e == tgt:
+			continue
+		var d := e.position.distance_to(from) - e.radius
+		if d < da:
+			b = a
+			db = da
+			a = e
+			da = d
+		elif d < db:
+			b = e
+			db = d
+	if a == null:
+		a = tgt
+	if b == null:
+		b = tgt
+	# the one further to the left takes the left bolt
+	if a != null and b != null and dir.angle_to(a.position - from) > dir.angle_to(b.position - from):
+		var c := a
+		a = b
+		b = c
+	var reach := p.engage_reach() * 1.25 + 60.0
+	_node().shoot(from, lift, dir.rotated(-TR_SPLIT_A), K_SMALL, sid, a, sp, reach, BOLT_R[K_SMALL], maxf(turn * 2.0, 9.0), TR_SPLIT)
+	_node().shoot(from, lift, dir.rotated(TR_SPLIT_A), K_SMALL, sid, b, sp, reach, BOLT_R[K_SMALL], maxf(turn * 2.0, 9.0), TR_SPLIT)
 
 
 func _legacy_echo(p: Player) -> void:
@@ -572,7 +656,8 @@ func _sk_start(p: Player) -> void:
 	p.aim = v.normalized() if v.length() > 8.0 else Vector2(p.facing, 0.0)
 	p.face_dir(p.aim)
 	p.aim_target = null
-	p.vel = Vector2.ZERO
+	if _tr_walk <= 0.0:
+		p.vel = Vector2.ZERO
 	_sk_done = false
 	Sfx.play(&"awaken_charge", 0.6, 1.5)
 	_fx_sk_begin(p, _sk_to, SK_R * p.area())
@@ -585,10 +670,21 @@ func _sk_update(_p: Player, f: float, _dt: float) -> void:
 
 func _sk_land(p: Player) -> void:
 	_sk_done = true
-	var c := _sk_to
+	var cast := p.cast_id
+	_sk_fall(p, _sk_to, 1.0, cast)
+	if _tr_again > 0.0:                # 스킬 한 번 더: a second, half as strong, where they are thickest now
+		var to := Form.thickest(p, SK_RANGE, SK_CLUSTER, SK_AHEAD)
+		_fx_sk_begin(p, to, SK_R * p.area())
+		G.world.defer(SK_T_LAND, func() -> void:
+			if not p.dead:
+				_sk_fall(p, to, _tr_again, cast))
+
+
+## The blast comes down on `c` with the share `k` of its damage.
+func _sk_fall(p: Player, c: Vector2, k: float, cast: int) -> void:
 	var r := SK_R * p.area()
-	var h := Hit.make(&"skill", SK_MULT, &"skill").with_tag(&"mage_blast").with_knock(SK_KNOCK, SK_LAUNCH).with_accent(Pal.MAGE).as_explosion()
-	h.cast_id = p.cast_id
+	var h := Hit.make(&"skill", SK_MULT * k, &"skill").with_tag(&"mage_blast").with_knock(SK_KNOCK, SK_LAUNCH).with_accent(Pal.MAGE).as_explosion()
+	h.cast_id = cast
 	h.origin = c
 	var n := G.world.strike_circle(c, r, h)
 	Sfx.play(&"explosion_l", 0.9, 1.15)
@@ -598,6 +694,114 @@ func _sk_land(p: Player) -> void:
 
 func _sk_end(_p: Player, _interrupted: bool) -> void:
 	_charge = 0.0
+
+
+# ---- 전용 증강 (job-only augments) ---------------------------------------------------------------------------------
+
+func traits() -> Array[Dictionary]:
+	return [
+		{
+			"id": &"echo_twin", "name": "메아리 두 발", "group": "공", "build": "특성", "rarity": Rarity.EPIC,
+			"desc": "메아리가 두 발씩 나간다",
+			"detail": "두 번째 메아리는 옆의 다른 적을 노린다. 다른 적이 없으면 같은 적을 맞힌다.",
+		},
+		{
+			"id": &"split", "name": "세 갈래 마법", "group": "공", "build": "평타", "rarity": Rarity.EPIC,
+			"desc": "세 번째 마법이 세 갈래로 나간다",
+			"detail": "큰 마법 옆으로 작은 마법이 두 발 더 나간다. 각각 다른 적을 노리고 피해는 50%.",
+		},
+		{
+			"id": &"hop", "name": "이어서 맞히기", "group": "공", "build": "평타", "rarity": Rarity.RARE,
+			"desc": "적을 쓰러뜨린 마법이 다음 적에게 간다",
+			"detail": "날아간 마법이 적을 쓰러뜨리면 사라지지 않고, 같은 피해로 가까운 적을 또 맞힌다.",
+		},
+		{
+			"id": &"again", "name": "스킬 한 번 더", "group": "공", "build": "스킬", "rarity": Rarity.EPIC,
+			"desc": "스킬이 절반의 힘으로 한 번 더 나간다",
+			"detail": "0.5초 뒤 적이 가장 많은 곳에 또 떨어진다. 번개 폭풍은 절반만큼 더 이어진다.",
+		},
+		{
+			"id": &"echo_shield", "name": "메아리 보호막", "group": "방", "build": "생존", "rarity": Rarity.RARE,
+			"desc": "메아리마다 최대 체력 4%의 보호막",
+			"detail": "평타를 네 번 맞힐 때마다 보호막이 쌓인다. 최대 체력의 16%까지.",
+		},
+		{
+			"id": &"push", "name": "가까운 적 밀치기", "group": "방", "build": "생존", "rarity": Rarity.EPIC,
+			"desc": "다가온 적을 6초마다 멀리 밀쳐 낸다",
+			"detail": "가까이 온 적들을 밀치고 공격력 80%로 때린다. 각성하면 그 원소도 함께 묻는다.",
+		},
+		{
+			"id": &"walk_cast", "name": "걸으면서 스킬", "group": "유", "build": "기동", "rarity": Rarity.RARE,
+			"desc": "스킬을 쓰는 동안에도 걸을 수 있다",
+			"detail": "원래는 스킬을 쓰면 멈춰 선다. 이제 이동 속도의 65%로 계속 움직인다.",
+		},
+		{
+			"id": &"echo_cd", "name": "메아리 충전", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
+			"desc": "메아리마다 스킬 쿨타임 -0.5초",
+			"detail": "평타를 네 번 맞힐 때마다 메아리가 나가고, 그때마다 스킬이 빨리 돌아온다.",
+		},
+	]
+
+
+func on_trait(_p: Player, trait_id: StringName) -> void:
+	match trait_id:
+		&"echo_twin":
+			_tr_echo2 = true
+		&"split":
+			_tr_split = true
+		&"hop":
+			_tr_hop = TR_HOP_R
+			_node().hop_r = _tr_hop
+		&"again":
+			_tr_again = TR_AGAIN
+		&"echo_shield":
+			_tr_shield = true
+		&"push":
+			_tr_push = true
+		&"walk_cast":
+			_tr_walk = TR_WALK
+			_act_skill["move"] = TR_WALK
+			_act_skill["legs"] = true
+		&"echo_cd":
+			_tr_cd = true
+	_tell_form()
+
+
+## The element asks for two of the cards itself (whichever came first, the card or the element).
+func _tell_form() -> void:
+	if _form != null:
+		_form.again = _tr_again
+		_form.walk = _tr_walk
+
+
+## 가까운 적 밀치기: is anybody near enough to set it off?
+func _push_check(p: Player) -> void:
+	for e in G.world.enemies:
+		if e.dead or not e.targetable:
+			continue
+		var lim := TR_PUSH_NEAR + e.radius
+		if e.position.distance_squared_to(p.position) <= lim * lim:
+			_push_at = G.t + TR_PUSH_EVERY
+			G.world.defer(0.0, func() -> void: _push(p))
+			return
+
+
+func _push(p: Player) -> void:
+	if p.dead:
+		return
+	var r := TR_PUSH_R * p.area()
+	var list := G.world.enemies_in_circle(p.position, r)
+	var h := Hit.make(&"proc", TR_PUSH_MULT, &"medium").with_tag(&"mage_push").with_knock(TR_PUSH_KNOCK, 24.0).with_accent(accent)
+	h.melee = false
+	h.origin = p.position
+	G.world.strike_list(list, h)
+	if awakened and _form != null:
+		_form.shove(p, list)
+	Sfx.play(&"thrust", 0.8, 0.8)
+	G.haptic(1)
+	if awakened and _form != null and _form.fx_shove(p, r):
+		return
+	_fx_shove(p, r)
 
 
 # ================================================ LOOK ===========================================================
@@ -737,6 +941,33 @@ func _fx_cast(at: Vector2, dir: Vector2, kind: int) -> void:
 		fx.sparks(at, dir, 4, Pal.MAGE, 420.0, 0.5, 0.14, 3.0)
 	else:
 		fx.star(at, 15.0 if kind == K_ECHO else 19.0, 5, Pal.MAGE, 0.05)
+
+
+## 이어서 맞히기: the bolt turns at `at` and flies on along `dir`.
+func _fx_hop(at: Vector2, dir: Vector2) -> void:
+	G.fx.ring(at, 4.0, 22.0, 0.1, accent if _form == null or awaken_form != &"fire" else Pal.DARK, 3.0, 1.0)
+	G.fx.sparks(at, dir, 3, accent, 380.0, 0.5, 0.12, 2.6)
+
+
+## 메아리 보호막: a thin ring closes on him.
+func _fx_shield(p: Player) -> void:
+	G.fx.ring(p.position + Vector2(0.0, -p.body_h * 0.5), 58.0, 30.0, 0.16, Pal.SHIELD, 4.0, 1.0)
+
+
+## 메아리 충전: two short strokes rise off the staff's head.
+func _fx_cd(p: Player) -> void:
+	var top := p.to_world(_shaft_top(p.j))
+	for k in 2:
+		var x := -9.0 if k == 0 else 9.0
+		G.fx.line(top + Vector2(x, 4.0), top + Vector2(x, -20.0), accent, 3.5, 0.12)
+
+
+## 가까운 적 밀치기: a ring thrown out from his feet.
+func _fx_shove(p: Player, r: float) -> void:
+	var fx := G.fx
+	fx.ring(p.position, r * 0.25, r, 0.2, Pal.MAGE, 6.0, 0.62)
+	fx.ring(p.position, r * 0.15, r * 0.75, 0.16, Pal.DARK, 3.5, 0.62)
+	fx.sparks(p.position + Vector2(0.0, -14.0), Vector2.ZERO, 8, Pal.MAGE, 460.0, 3.2, 0.18, 3.0)
 
 
 ## The big bolt went through a body at `at`.
