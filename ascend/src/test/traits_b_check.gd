@@ -8,6 +8,8 @@ extends Node
 ##        [--form=fire|ice|bolt]   the mage: awakened in that element (default: not awakened)
 ##        [--awake]                the pirate: awakened
 ##        [--tb=bugs]              the mage's bug proofs instead of the cards (--gfx for the drawing ones)
+##        [--tb=power]             how strong is each card: a crowd that is filled up again, 40 s each, next
+##                                 to ordinary cards and prisms ([--tb-only=] picks the cards)
 ##        [--tb-only=id[,id]]      only these cards
 ##        [--tb-shots=DIR]         (--gfx) save the moment each drawn card shows
 ## Prints one line per check, then the sum:
@@ -50,6 +52,8 @@ func _main() -> void:
 	d = w.director
 	if String(G.args.get("tb", "")) == "bugs":
 		await _bugs()
+	elif String(G.args.get("tb", "")) == "power":
+		await _power()
 	elif job_id == "pirate":
 		await _pirate()
 	else:
@@ -91,7 +95,7 @@ func fresh(cards: Array = [], late: bool = false, no_awake: bool = false) -> voi
 
 func _take(cards: Array) -> void:
 	for cid: String in cards:
-		var c := d.deck.debug_card("trait:%s:%s" % [job_id, cid], p)
+		var c := d.deck.debug_card(cid if cid.contains(":") else "trait:%s:%s" % [job_id, cid], p)
 		if c.is_empty():
 			check(cid, "the card exists", 1, 0)
 			continue
@@ -311,8 +315,325 @@ func _bug_ring(die: bool) -> void:
 	check("bug_%s" % label, "the hoop is still painted", 0, 1 if n > 260 else 0)
 
 
+# ---- how strong is a card ------------------------------------------------------------------------------------
+
+## The same crowd for every card: eight bodies of 6 hero attacks on fixed spots round him, each filled up
+## again 0.5 s after it fell; he stands, attacks and casts whenever he can. Prints the damage per second (in
+## his own attack before the cards, so a card that raises the attack counts) and the kills.
+func _power() -> void:
+	var list: Array[String] = [""]
+	for t: Dictionary in p.job.traits():
+		list.append(String(t.id))
+	list.append_array(["stat:atk:2", "stat:aspd:2", "stat:skill:2", "prism:twin", "prism:overload"])
+	var base_one := 0.0
+	var base_many := 0.0
+	for cid in list:
+		if cid != "" and not want(cid):
+			continue
+		var one := await _fight(cid, false)
+		var many := await _fight(cid, true)
+		if cid == "":
+			base_one = one.x
+			base_many = many.x
+		print("POWER %-16s one %.2f (%+.0f%%)  crowd %.2f (%+.0f%%)  kills %d  %s" % [cid if cid != "" else "none", one.x, (one.x / base_one - 1.0) * 100.0, many.x, (many.x / base_many - 1.0) * 100.0, int(many.y), _by_tag()])
+
+
+func _by_tag() -> String:
+	var by := {}
+	for h in hits:
+		by[h.tag] = int(by.get(h.tag, 0)) + 1
+	return str(by)
+
+
+func _fight(cid: String, crowd: bool) -> Vector2:
+	fresh([cid] if cid != "" else [], awake)
+	seed(5)
+	G.rng.seed = 77
+	var atk0 := float(p.stats.base[&"atk"])
+	p.position = Vector2(0.0, 100.0)
+	var spots: Array[Vector2] = []
+	if crowd:
+		for k in 8:
+			spots.append(p.position + Vector2.from_angle(TAU * (float(k) + 0.3) / 8.0) * (80.0 if k % 2 == 0 else 180.0))
+	else:
+		spots.append(p.position + Vector2(80.0, 0.0))
+	var who: Array[Enemy] = []
+	var back: Array[float] = []
+	for q in spots:
+		who.append(dummy(q, 6.0 if crowd else FAR))
+		back.append(0.0)
+		pins[who[-1]] = q
+	basics(true)
+	var to := G.t + 40.0
+	var fell := 0
+	while G.t < to:
+		await get_tree().process_frame
+		p.hp = p.max_hp
+		if p.cd_skill.ready():
+			Pad.press(&"skill")
+		else:
+			Pad.release(&"skill")
+		for k in who.size():
+			var e: Variant = who[k]
+			var gone: bool = not is_instance_valid(e) or e.dead
+			if gone and back[k] == 0.0:
+				fell += 1
+				back[k] = G.t + 0.5
+				pins.erase(e)
+			elif gone and G.t >= back[k]:
+				back[k] = 0.0
+				who[k] = dummy(spots[k], 6.0)
+				pins[who[k]] = spots[k]
+			elif not gone:
+				e.position = spots[k]
+				e.push = Vector2.ZERO
+	Pad.release(&"skill")
+	basics(false)
+	var sum := 0.0
+	for h in hits:
+		sum += float(h.amount)
+	return Vector2(sum / atk0 / 40.0, fell)
+
+
+# ---- 해적 ----------------------------------------------------------------------------------------------------
+
+## The combo's step `step` (0..3), once, at whatever stands there.
+func swing(step: int) -> void:
+	p.start_action(p.job.basic(p, step))
+	await get_tree().process_frame
+
+
 func _pirate() -> void:
-	pass
+	for late in ([false, true] if awake else [false]):
+		print("--- cards taken %s the awakening" % ("after" if late else "before") if awake else "--- not awakened")
+		if want("twin_keg"):
+			await _p_twin_keg(late)
+		if want("double_shot"):
+			await _p_double_shot(late)
+		if want("strong_powder"):
+			await _p_strong_powder(late)
+		if want("wide_pop"):
+			await _p_wide_pop(late)
+		if want("steady"):
+			await _p_steady(late)
+		if want("rum"):
+			await _p_rum(late)
+		if want("bait_keg"):
+			await _p_bait_keg(late)
+		if want("blast_run"):
+			await _p_blast_run(late)
+
+
+func _p_twin_keg(late: bool) -> void:
+	var full := 5.0 if awake else 4.2
+	for on in [true, false]:
+		fresh(["twin_keg"] if on else [], late)
+		var a := dummy(p.position + Vector2(200.0, 0.0))
+		dummy(p.position + Vector2(230.0, 30.0))
+		dummy(p.position + Vector2(230.0, -30.0))
+		var b := dummy(p.position + Vector2(-180.0, -150.0))
+		await cast()
+		await run(0.50)
+		check("twin_keg", "%s: powder on the other group when the keg lands" % on, 2 if on else 0, b.stack_n(&"powder"))
+		await run(0.40)
+		check("twin_keg", "%s: the first keg on the big group" % on, full, mult_of(&"pirate_keg"))
+		check("twin_keg", "%s: the first keg hits (bodies)" % on, 3, count(&"pirate_keg"))
+		check("twin_keg", "%s: the second keg on the other group" % on, full * 0.7 if on else 0.0, mult_of(&"pirate_keg2"))
+		check("twin_keg", "%s: ... hits that body once" % on, 1 if on else 0, count(&"pirate_keg2", b.seed_id))
+		check("twin_keg", "%s: ... and nobody of the first group" % on, 0, count(&"pirate_keg2", a.seed_id))
+		check("twin_keg", "%s: no keg is left lying there" % on, 0, _kegs())
+	fresh(["twin_keg"], late)
+	var c := dummy(p.position + Vector2(200.0, 0.0))
+	await cast()
+	await run(0.95)
+	check("twin_keg", "nobody else there: both kegs hit the one body", 2, count(&"pirate_keg", c.seed_id) + count(&"pirate_keg2", c.seed_id))
+	fresh(["twin_keg"], late)
+	await cast()
+	await run(0.95)
+	check("twin_keg", "an empty floor: no keg is left lying there", 0, _kegs())
+
+
+func _kegs() -> int:
+	var n := 0
+	for x: Node in w.find_children("*", "Node2D", true, false):
+		if x.get_script() == load("res://src/jobs/pirate_keg.gd") and not bool(x.get(&"dead")):
+			n += 1
+	return n
+
+
+func _p_double_shot(late: bool) -> void:
+	for on in [true, false]:
+		fresh(["double_shot"] if on else [], late)
+		var e := dummy(p.position + Vector2(150.0, 0.0))
+		await swing(3)
+		await run(1.2)
+		check("double_shot", "%s: bullets on one body in one shot of the combo" % on, 2 if on else 1, count(&"pirate_s4", e.seed_id))
+		check("double_shot", "%s: ... the first" % on, 0.9, mult_of(&"pirate_s4", 0))
+		check("double_shot", "%s: ... the second (80 %%)" % on, 0.72 if on else 0.0, mult_of(&"pirate_s4", 1))
+		check("double_shot", "%s: ... the second's blast (80 %%)" % on, 0.48 if on else 0.0, mult_of(&"pirate_s4_blast", 1))
+		var most := 0
+		for sid: int in connects:
+			most = maxi(most, int(connects[sid]))
+		check("double_shot", "%s: still one connect" % on, 1, most)
+	fresh(["double_shot"], late)
+	dummy(p.position + Vector2(120.0, 0.0), 0.5)
+	var far := dummy(p.position + Vector2(-60.0, -220.0))
+	await swing(3)
+	await run(1.2)
+	check("double_shot", "the target fell to the first: the second goes to the next enemy", 0.72, mult_of(&"pirate_s4", 1))
+	check("double_shot", "... and hits it", 1, count(&"pirate_s4", far.seed_id))
+	fresh(["double_shot"], late)
+	await swing(3)
+	await run(1.2)
+	check("double_shot", "nobody there: nothing is shot at, no error", 0, hits.size())
+
+
+func _p_strong_powder(late: bool) -> void:
+	for on in [true, false]:
+		var k := 2.0 if on else 1.0
+		fresh(["strong_powder"] if on else [], late)
+		var e := dummy(p.position + Vector2(200.0, 0.0))
+		e.add_stack(&"powder", 2, 5, 6.0)
+		await swing(3)                     # the bullet makes it three, the blast sets it off
+		await run(1.0)
+		check("strong_powder", "%s: three powders flash off for" % on, 0.6 * k, mult_of(&"pirate_ignite"), 0.001)
+		fresh(["strong_powder"] if on else [], late)
+		e = dummy(p.position + Vector2(200.0, 0.0))
+		e.add_stack(&"powder", 4, 5, 6.0)
+		var r := (120.0 if awake else 90.0) * p.area()
+		var near := dummy(e.position + Vector2(0.0, r * 1.25 + e.radius))
+		pins[e] = e.position
+		pins[near] = near.position
+		await swing(3)
+		await run(1.0)
+		check("strong_powder", "%s: five make a big blast of" % on, 1.5 * k, mult_of(&"pirate_big"), 0.001)
+		check("strong_powder", "%s: ... that reaches a body 25 %% further out" % on, 1 if on else 0, count(&"pirate_big", near.seed_id))
+
+
+func _p_wide_pop(late: bool) -> void:
+	var r0 := (110.0 if awake else 80.0)
+	for on in [true, false]:
+		fresh(["wide_pop"] if on else [], late)
+		var at := p.position + Vector2(0.0, -260.0)
+		var first := dummy(at, 0.3)
+		var near: Array[Enemy] = []
+		for k in 3:
+			near.append(dummy(at + Vector2.from_angle(TAU * float(k) / 3.0) * (r0 * p.area() * [0.95, 1.35, 1.45][k] + first.radius)))
+		var h := Hit.make(&"proc", 1.0, &"proc").with_tag(&"tb")
+		h.origin = at
+		w.hit_one(first, h)
+		await run(0.5)
+		check("wide_pop", "%s: a body inside the ordinary reach is hit" % on, 1, count(&"pirate_yupok", near[0].seed_id))
+		check("wide_pop", "%s: ... for" % on, (1.0 if awake else 0.7) * (1.4 if on else 1.0), mult_of(&"pirate_yupok"))
+		check("wide_pop", "%s: a body 35 %% further out" % on, 1 if on else 0, count(&"pirate_yupok", near[1].seed_id))
+		check("wide_pop", "%s: a body 45 %% further out" % on, 0, count(&"pirate_yupok", near[2].seed_id))
+
+
+func _hurt(amount: float) -> float:
+	p.invuln_until = 0.0
+	p.mercy_until = 0.0
+	var before := p.hp
+	w.hurt_player(amount, p.position + Vector2(60.0, 0.0))
+	return before - p.hp
+
+
+func _p_steady(late: bool) -> void:
+	for on in [true, false]:
+		for step in 4:
+			fresh(["steady"] if on else [], late)
+			dummy(p.position + Vector2(60.0, 0.0))
+			await swing(step)
+			await run(0.05)
+			var lost := _hurt(20.0)
+			var whole := 20.0 * (1.0 - p.stats.get_stat(&"def")) * p.stats.get_stat(&"taken_mul")
+			check("steady", "%s: a blow of 20 during step %d of the combo" % [on, step + 1], whole * (0.6 if on and step >= 2 else 1.0), lost)
+	fresh(["steady"], late)
+	check("steady", "a blow while he only stands", 20.0 * (1.0 - p.stats.get_stat(&"def")) * p.stats.get_stat(&"taken_mul"), _hurt(20.0))
+
+
+func _p_rum(late: bool) -> void:
+	for n in [0, 3, 8]:
+		for on in [true, false]:
+			fresh(["rum"] if on else [], late)
+			p.hp = p.max_hp * 0.5
+			for k in n:
+				dummy(p.position + Vector2(200.0, 0.0) + Vector2.from_angle(TAU * float(k) / maxf(float(n), 1.0)) * 40.0)
+			await cast()
+			await run(3.0)
+			check("rum", "%s: %d bodies hit: health back (%% of the maximum)" % [on, n], minf(float(n), 5.0) * 1.5 if on else 0.0, (p.hp / p.max_hp - 0.5) * 100.0)
+	fresh(["rum", "twin_keg"], late)
+	p.hp = p.max_hp * 0.5
+	for k in 6:
+		dummy(p.position + Vector2(200.0, 0.0) + Vector2.from_angle(TAU * float(k) / 6.0) * 40.0)
+	await cast()
+	await run(3.0)
+	check("rum", "with two kegs: still five bodies a cast", 7.5, (p.hp / p.max_hp - 0.5) * 100.0)
+
+
+func _p_bait_keg(late: bool) -> void:
+	for on in [true, false]:
+		fresh(["bait_keg"] if on else [], late)
+		var at := p.position + Vector2(0.0, -200.0)
+		dummy(at)
+		dummy(at + Vector2(12.0, 0.0))
+		var reach := 240.0 * p.area()
+		var e := dummy(at + Vector2(140.0 * p.area() + 60.0, 0.0))
+		var out := dummy(at + Vector2(0.0, reach + 40.0))
+		var arm := dummy(at + Vector2(0.0, -140.0 * p.area() - 60.0))
+		arm.armor = true
+		var x0 := e.position.x
+		var ax := out.position
+		var ay := arm.position
+		await cast()
+		await run(0.565)                   # landed at 0.48, not shot yet (0.58)
+		print("TB bait on=%s pulled=%.1f px in %.3f s" % [on, x0 - e.position.x, 0.085])
+		check("bait_keg", "%s: a body outside the blast is dragged (60..120 px)" % on, 1 if on else 0, 1 if x0 - e.position.x > 60.0 and x0 - e.position.x <= 121.0 else 0)
+		check("bait_keg", "%s: one out of reach stays" % on, 0, ax.distance_to(out.position), 0.5)
+		check("bait_keg", "%s: an armoured one stays" % on, 0, ay.distance_to(arm.position), 0.5)
+		await run(0.15)
+		check("bait_keg", "%s: the keg hits the dragged body" % on, 1 if on else 0, count(&"pirate_keg", e.seed_id))
+	fresh(["bait_keg"], late)
+	dummy(p.position + Vector2(0.0, -200.0))
+	var boss := dummy(p.position + Vector2(150.0, -200.0))
+	boss.is_boss = true
+	var b0 := boss.position
+	await cast()
+	await run(0.565)
+	check("bait_keg", "a boss stays", 0, b0.distance_to(boss.position), 0.5)
+
+
+## How fast he runs with the stick pushed (his own velocity: he keeps running through a hit-stop).
+func _speed() -> float:
+	Pad.bot_stick = Vector2(0.0, -1.0) if p.position.y > 0.0 else Vector2(0.0, 1.0)
+	await run(0.25)
+	var v := p.vel.length()
+	Pad.bot_stick = Vector2.ZERO
+	return v
+
+
+func _p_blast_run(late: bool) -> void:
+	for on in [true, false]:
+		fresh(["blast_run"] if on else [], late)
+		G.bot = true
+		var walk := await _speed()
+		var at := Vector2(200.0, -300.0)
+		var h := Hit.make(&"proc", 1.0, &"proc").with_tag(&"tb")
+		h.origin = at
+		w.hit_one(dummy(at, 0.3), h)
+		await run(0.25)                    # the body goes up 0.15 s after it fell
+		check("blast_run", "%s: running speed after a body blew up (x)" % on, 1.3 if on else 1.0, await _speed() / walk, 0.02)
+		await run(1.6)
+		check("blast_run", "%s: ... 2.1 s after it" % on, 1.0, await _speed() / walk, 0.02)
+		var e := dummy(Vector2(-200.0, -300.0))
+		e.add_stack(&"powder", 5, 5, 6.0)
+		w.hit_one(e, Hit.make(&"proc", 0.1, &"proc").with_tag(&"tb").as_explosion())
+		await run(0.1)
+		check("blast_run", "%s: ... after a big blast" % on, 1.3 if on else 1.0, await _speed() / walk, 0.02)
+		await run(2.2)
+		await cast()
+		await run(0.95)
+		check("blast_run", "%s: ... after the keg" % on, 1.3 if on else 1.0, await _speed() / walk, 0.02)
+		G.bot = false
 
 
 func _mage() -> void:

@@ -112,20 +112,22 @@ const SUB_KNOCK := 180.0
 const SUB_STOP := 0.080
 const SUB_SHAKE := 0.60
 # ---- 전용 증강 (job-only augments: traits()) ---------------------------------------------------------------
-const TR_KEG2 := 0.5                 # 화약통 두 개: the second keg's share of the blast ...
+const TR_KEG2 := 0.7                 # 화약통 두 개: the second keg's share of the blast ...
 const TR_KEG2_GAP := 0.16            # ... seconds after the first
 const TR_KEG2_APART := 150.0         # ... on the thickest group at least this far from it ...
 const TR_KEG2_SIDE := 80.0           # ... or, with nobody there, this far beside it
 const TR_PULL_R := 240.0             # 끌어오는 화약통: who is pulled (× area) ...
 const TR_PULL := 120.0               # ... and how far at most
-const TR_SHOT2 := 0.6                # 두 발 쏘기: the second shot's share ...
+const TR_SHOT2 := 0.8                # 두 발 쏘기: the second shot's share ...
 const TR_SHOT2_T := 0.50             # ... at this fraction of S4
-const TR_POWDER := 4                 # 빠른 대폭발: stacks that make a 대폭발
-const TR_POP := 1.4                  # 더 큰 폭발: × the radius of 유폭
+const TR_POWDER := 2.0               # 센 화약: × the damage of 점화 and 대폭발 ...
+const TR_POWDER_R := 1.3             # ... and × the radius of a 대폭발
+const TR_POP := 1.4                  # 더 큰 폭발: × the radius and × the damage of 유폭
 const TR_RUM := 0.015                # 터뜨리고 회복: share of max health per body the keg hit ...
 const TR_RUM_MAX := 5                # ... for at most so many bodies a cast
 const TR_STEADY := 0.40              # 버티며 쏘기: damage cut during S3 and S4
-const TR_WALK := 0.70                # 걸으면서 싸우기: walking speed kept while he swings and shoots
+const TR_RUSH := 0.30                # 터지면 빨라지기: running speed ...
+const TR_RUSH_TIME := 2.0            # ... for so long after a body or a keg blew up (a new blast renews it)
 # ---- awakening cinematic (seconds) ----------------------------------------------------------------------
 const CINE_DUR := 1.80
 const CINE_T_STAB := 0.25
@@ -235,10 +237,11 @@ var tr_hp_bonus: bool = true
 var tr_step: float = 0.20            # boss / elite: one pop per this share of max HP lost
 var tr_pop_mult: float = 1.5
 var tr_knock: float = 120.0
-var _pop_k: float = 1.0              # 더 큰 폭발: × the radius
+var _pop_k: float = 1.0              # 더 큰 폭발: × the radius and the damage
 # 화약 rule
 var pw_on: bool = false
-var pw_max: int = POWDER_MAX         # stacks that make a 대폭발 (빠른 대폭발: 4)
+var pw_k: float = 1.0                # 센 화약: × the damage of the powder
+var pw_rk: float = 1.0               # ... and × the radius of a 대폭발
 var pw_auto: bool = false            # legacy: five stacks detonate by themselves, no partial 점화
 var pw_per_stack: float = 0.2
 var pw_big_r: float = 90.0
@@ -256,6 +259,9 @@ var _keg_to: Vector2 = Vector2.ZERO
 var _keg_done: bool = false
 var _keg2: Node2D = null             # 화약통 두 개: the other keg of this cast (null without the card)
 var _keg2_to: Vector2 = Vector2.ZERO
+var _rush_on: bool = false           # 터지면 빨라지기
+var _rush_until: float = -1.0
+var _rush_fx: float = 0.0
 var _rum_left: int = 0               # 터뜨리고 회복: bodies of this cast that still give health
 # S4's clip, and when its gun arm lets go of the aim (두 발 쏘기 swaps them)
 var _s4_clip: Array = CLIP_S4
@@ -376,12 +382,15 @@ func update(p: Player, dt: float) -> void:
 		if stride != _last_step:
 			_last_step = stride
 			_fx_footfall(p)
+	if G.t < _rush_until and G.t >= _rush_fx and p.vel.length() > 120.0:
+		_rush_fx = G.t + 0.1
+		_fx_rush_run(p)
 	_sizzle_t -= dt
 	if _sizzle_t <= 0.0:
 		_sizzle_t = 0.14
 		if pw_on:
 			for e: Enemy in G.world.enemies:
-				if not e.dead and e.stack_n(POWDER) >= pw_max:
+				if not e.dead and e.stack_n(POWDER) >= POWDER_MAX:
 					_fx_powder_full(e)
 		if awakened:
 			_fx_awake_fog(p)
@@ -435,9 +444,9 @@ func legacies() -> Array[Dictionary]:
 func _on_basic_hit(h: Hit, e: Enemy) -> void:
 	if not pw_on or h.explosion or e.dead:
 		return
-	var n := e.add_stack(POWDER, 1, pw_max, POWDER_DUR)
+	var n := e.add_stack(POWDER, 1, POWDER_MAX, POWDER_DUR)
 	_fx_powder_add(e, n)
-	if pw_auto and n >= pw_max:
+	if pw_auto and n >= POWDER_MAX:
 		e.take_stack(POWDER)
 		_queue_big(e)
 
@@ -452,7 +461,7 @@ func _on_pre_hit(h: Hit, e: Enemy) -> void:
 		return
 	e.set_meta(META_IGN, G.t)
 	e.take_stack(POWDER)
-	if n >= pw_max:
+	if n >= POWDER_MAX:
 		_queue_big(e)
 	else:
 		var eid := e.get_instance_id()
@@ -469,7 +478,7 @@ func _ignite(eid: int, stacks: int) -> void:
 	var e := _enemy(eid)
 	if _pl == null or e == null or e.dead:
 		return
-	var h := Hit.make(&"proc", pw_per_stack * stacks, &"proc").with_tag(TAG_IGNITE).with_knock(0.0)
+	var h := Hit.make(&"proc", pw_per_stack * stacks * pw_k, &"proc").with_tag(TAG_IGNITE).with_knock(0.0)
 	h.no_flinch = true
 	h.origin = e.position
 	_fx_ignite(e, stacks)
@@ -494,8 +503,8 @@ func _big_blast(c: Vector2, seq: int) -> void:
 	var p := _pl
 	if p == null or p.dead:
 		return
-	var r := (BIG_R_AWAKE if awakened else pw_big_r) * p.area()
-	var h := Hit.make(&"proc", pw_big_mult, &"proc").with_tag(TAG_BIG).with_knock(BIG_KNOCK, pw_big_launch).as_explosion()
+	var r := (BIG_R_AWAKE if awakened else pw_big_r) * pw_rk * p.area()
+	var h := Hit.make(&"proc", pw_big_mult * pw_k, &"proc").with_tag(TAG_BIG).with_knock(BIG_KNOCK, pw_big_launch).as_explosion()
 	h.origin = c
 	_fx_big_blast(c, r, seq)
 	Sfx.play(&"explosion_l", 0.9, 1.0 + 0.05 * mini(seq, 6))
@@ -507,6 +516,7 @@ func _big_blast(c: Vector2, seq: int) -> void:
 
 ## Awakened passive 망자의 화약: every 유폭 / 대폭발 shaves the skill cooldown.
 func _after_blast(p: Player) -> void:
+	_rush(p)
 	if awakened and not _legacy_mode:
 		p.cd_skill.refund(AWAKE_REFUND)
 
@@ -542,7 +552,7 @@ func _yupok(c: Vector2, victim_max_hp: float, link: int) -> void:
 		return
 	var woke := awakened and not _legacy_mode
 	var r := (YUPOK_R_AWAKE if woke else tr_r) * _pop_k * p.area()
-	var h := Hit.make(&"proc", YUPOK_MULT_AWAKE if woke else tr_mult, &"proc").with_tag(TAG_YUPOK).with_knock(tr_knock).as_explosion()
+	var h := Hit.make(&"proc", (YUPOK_MULT_AWAKE if woke else tr_mult) * _pop_k, &"proc").with_tag(TAG_YUPOK).with_knock(tr_knock).as_explosion()
 	if tr_hp_bonus:
 		h.flat = minf(victim_max_hp * YUPOK_HP_FRAC, p.atk() * YUPOK_BONUS_CAP)
 	h.extra = {"link": link}
@@ -586,7 +596,7 @@ func _pop(eid: int) -> void:
 		return
 	var c := e.position
 	var r := (YUPOK_R_AWAKE if (awakened and not _legacy_mode) else tr_r) * _pop_k * p.area()
-	var h := Hit.make(&"proc", tr_pop_mult, &"proc").with_tag(TAG_POP).with_knock(tr_knock).as_explosion()
+	var h := Hit.make(&"proc", tr_pop_mult * _pop_k, &"proc").with_tag(TAG_POP).with_knock(tr_knock).as_explosion()
 	h.origin = c
 	_fx_yupok(c, r, 0)
 	G.world.strike_circle(c, r, h)
@@ -897,7 +907,7 @@ func _keg_land(p: Player) -> void:
 func _keg_powder(c: Vector2, r: float) -> void:
 	if pw_on and not pw_auto:
 		for e in G.world.enemies_in_circle(c, r):
-			_fx_powder_add(e, e.add_stack(POWDER, 2, pw_max, POWDER_DUR))
+			_fx_powder_add(e, e.add_stack(POWDER, 2, POWDER_MAX, POWDER_DUR))
 
 
 ## 전용 증강 끌어오는 화약통: what stands round the landed keg is dragged toward it (the nearer one of two)
@@ -932,6 +942,7 @@ func _keg_shot(p: Player) -> void:
 	var n := G.world.strike_circle(c, r, h)
 	_fx_keg_boom(c, r, n)
 	_rum(p, n)
+	_rush(p)
 	G.fx.hitstop(KEG_STOP if n > 0 else KEG_STOP * 0.5)
 	if n > 0:
 		G.world.add_slowmo(KEG_SLOW, KEG_STOP + KEG_SLOW_SEC)
@@ -959,6 +970,7 @@ func _keg2_shot(p: Player, c: Vector2, cast: int) -> void:
 	var n := G.world.strike_circle(c, r, h)
 	_fx_keg2_boom(c, r, n)
 	_rum(p, n)
+	_rush(p)
 	G.fx.hitstop(KEG_STOP * (0.6 if n > 0 else 0.3))
 	G.haptic(2)
 
@@ -971,6 +983,16 @@ func _rum(p: Player, n: int) -> void:
 	_rum_left -= k
 	p.heal(p.max_hp * TR_RUM * float(k))
 	_fx_rum(p)
+
+
+## 전용 증강 터지면 빨라지기: he runs faster for two seconds after a body or a keg blew up.
+func _rush(p: Player) -> void:
+	if not _rush_on or p.dead:
+		return
+	if G.t >= _rush_until:
+		_fx_rush(p)
+	_rush_until = G.t + TR_RUSH_TIME
+	p.stats.add(&"pirate_rush", &"move", TR_RUSH, "buff", _rush_until)
 
 
 func _keg_end(_p: Player, _interrupted: bool) -> void:
@@ -1039,23 +1061,23 @@ func traits() -> Array[Dictionary]:
 	return [
 		{
 			"id": &"twin_keg", "name": "화약통 두 개", "group": "공", "build": "스킬", "rarity": Rarity.EPIC,
-			"desc": "화약통을 하나 더 찬다. 피해는 절반",
+			"desc": "화약통을 하나 더 찬다. 피해는 70%",
 			"detail": "두 번째 통은 다른 무리로 날아가 터진다. 다른 무리가 없으면 바로 옆에 떨어진다.",
 		},
 		{
 			"id": &"double_shot", "name": "두 발 쏘기", "group": "공", "build": "평타", "rarity": Rarity.EPIC,
-			"desc": "총을 두 번 쏜다. 둘째 발은 피해 60%",
+			"desc": "총을 두 번 쏜다. 둘째 발은 피해 80%",
 			"detail": "콤보 마지막 사격이 두 번 나간다. 둘째 발도 폭발하고 화약을 묻힌다.",
 		},
 		{
-			"id": &"quick_powder", "name": "빠른 대폭발", "group": "공", "build": "특성", "rarity": Rarity.EPIC,
-			"desc": "화약이 네 번만 쌓여도 대폭발",
-			"detail": "대폭발에 필요한 화약이 다섯 번에서 네 번으로 준다.",
+			"id": &"strong_powder", "name": "센 화약", "group": "공", "build": "평타", "rarity": Rarity.EPIC,
+			"desc": "적에게 묻힌 화약이 2배로 세게 터진다",
+			"detail": "작은 폭발과 대폭발의 피해가 모두 2배. 대폭발은 30% 더 넓게 터진다.",
 		},
 		{
 			"id": &"wide_pop", "name": "더 큰 폭발", "group": "공", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "쓰러진 적의 폭발이 40% 더 넓다",
-			"detail": "처치 폭발과 정예·보스에게 나는 폭발의 반지름이 40% 늘어난다.",
+			"desc": "쓰러진 적이 40% 더 넓고 세게 터진다",
+			"detail": "유폭의 반지름과 피해가 40% 늘어난다. 정예와 보스에게 나는 유폭도 같다.",
 		},
 		{
 			"id": &"steady", "name": "버티며 쏘기", "group": "방", "build": "생존", "rarity": Rarity.RARE,
@@ -1073,17 +1095,18 @@ func traits() -> Array[Dictionary]:
 			"detail": "240 거리 안의 적을 최대 120만큼 끌어온 뒤 터진다. 보스와 갑옷 적은 안 끌린다.",
 		},
 		{
-			"id": &"walk_fight", "name": "걸으면서 싸우기", "group": "유", "build": "기동", "rarity": Rarity.RARE,
-			"desc": "칼과 총을 쓰면서 걸을 수 있다",
-			"detail": "평타 중 이동 속도가 25%에서 70%로, 사격 중에는 0%에서 70%로 는다.",
+			"id": &"blast_run", "name": "터지면 빨라지기", "group": "유", "build": "기동", "rarity": Rarity.RARE,
+			"desc": "적이나 화약통이 터지면 이동 속도 +30%",
+			"detail": "2초 동안 빨라진다. 그 안에 또 터지면 다시 2초로 늘어난다.",
 		},
 	]
 
 
 func on_trait(p: Player, trait_id: StringName) -> void:
 	match trait_id:
-		&"quick_powder":
-			pw_max = TR_POWDER
+		&"strong_powder":
+			pw_k = TR_POWDER
+			pw_rk = TR_POWDER_R
 		&"wide_pop":
 			_pop_k = TR_POP
 		&"double_shot":
@@ -1093,9 +1116,8 @@ func on_trait(p: Player, trait_id: StringName) -> void:
 			var evs: Array = _acts[3].events
 			evs.append({"t": TR_SHOT2_T, "fn": _s4_again})
 			_acts[3]["armor"] = [0.16, TR_SHOT2_T + 0.02]
-		&"walk_fight":
-			for a in _acts:
-				a["move"] = TR_WALK
+		&"blast_run":
+			_rush_on = true
 		&"steady":
 			p.on(&"pre_hurt", func(h: Hit) -> void:
 				var aid: StringName = p.act.get("id", &"")
@@ -1599,7 +1621,7 @@ func _fx_s4_blast(c: Vector2, r: float, i: int, hits: int) -> void:
 
 ## One 화약 stack landed on `e` (now `n` stacks).
 func _fx_powder_add(e: Enemy, n: int) -> void:
-	G.fx.sparks(e.chest(), Vector2.UP, 2 if n < pw_max else 6, Pal.PIRATE, 180.0, 1.2, 0.16, 2.5)
+	G.fx.sparks(e.chest(), Vector2.UP, 2 if n < POWDER_MAX else 6, Pal.PIRATE, 180.0, 1.2, 0.16, 2.5)
 
 
 ## An enemy carrying the full five stacks sparks and sizzles (called every 0.14 s while it does).
@@ -1610,7 +1632,9 @@ func _fx_powder_full(e: Enemy) -> void:
 ## 점화 with 1–4 stacks: the powder on `e` flashes off.
 func _fx_ignite(e: Enemy, stacks: int) -> void:
 	var c := e.chest()
-	G.fx.star(c, 16.0 + 5.0 * stacks, 5, Pal.PIRATE, 0.1)
+	G.fx.star(c, (16.0 + 5.0 * stacks) * (1.5 if pw_k > 1.0 else 1.0), 5, Pal.PIRATE, 0.1)
+	if pw_k > 1.0:
+		G.fx.star(c, 9.0 + 3.0 * stacks, 5, Pal.LIGHT, 0.08)
 	G.fx.sparks(c, Vector2.ZERO, 2 * stacks, Pal.PIRATE, 300.0, 3.2, 0.2, 3.0)
 
 
@@ -1708,6 +1732,20 @@ func _fx_keg2_boom(c: Vector2, r: float, _hits: int) -> void:
 ## 터뜨리고 회복: a thin ring closes on him (the number floats by itself: Player.heal).
 func _fx_rum(p: Player) -> void:
 	G.fx.ring(p.position, 70.0, 16.0, 0.24, Pal.HEAL, 4.0, 0.5)
+
+
+## 터지면 빨라지기, its start: dust kicked up behind him ...
+func _fx_rush(p: Player) -> void:
+	G.fx.dust(p.position - Vector2(p.facing * 10.0, 0.0), 5, 130.0)
+
+
+## ... and while it lasts and he runs: two short strokes at his heels, ten times a second.
+func _fx_rush_run(p: Player) -> void:
+	var dir := p.vel.normalized()
+	var n := Vector2(-dir.y, dir.x)
+	for k in 2:
+		var a := p.position - dir * 14.0 + n * (9.0 if k == 0 else -9.0)
+		G.fx.trail(a, a - dir * 34.0, Pal.PIRATE, 4.0, 0.1)
 
 
 ## 버티며 쏘기: a blow glances off: sparks thrown back along the way it came.
