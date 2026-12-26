@@ -119,12 +119,12 @@ static func hit(e: Enemy, h: Hit, index: int) -> void:
 		var col2 := Pal.CRIT if h.crit else Pal.LIGHT
 		var lead := index == 0 and not h.explosion
 		var half := e.body_h * e.draw_scale * 0.5
-		var touch := Touch.of(h)
-		if not lead and not touch.is_empty():
+		var touch := Touch.mark_of(h)
+		if not lead and not h.explosion and not touch.is_empty():
 			# white needs a drawing as big as the body behind it, and only the first body gets one: a further
 			# one goes straight to black, or it would vanish on the paper for the frame it is hit
 			e.hit_blink(Pal.DARK, Pal.DARK)
-		if index >= (5 if touch.is_empty() else 4):
+		if index >= 5 and touch.is_empty():
 			fx.star(at, 20.0 + 6.0 * pw, 5, col, 0.08)
 		elif not touch.is_empty():
 			# the main job's own blow: its own mark, the size of the same burst
@@ -134,7 +134,7 @@ static func hit(e: Enemy, h: Hit, index: int) -> void:
 			var c := e.chest()
 			c.x += (e.position.y - c.y) * sin(e.skew)
 			c += way * e.radius * (-0.5 if mp < 0.8 else 0.3)
-			fx.mark(Touch.art(touch), bool(touch.under), c, way, mark_size(mp, half, lead) * float(touch.size), Touch.colour(), mp >= 1.6, not lead, h.crit)
+			fx.mark(Touch.art(touch), bool(touch.under) and index < 4, c, way, mark_size(mp, half, lead) * float(touch.size), Touch.colour(), mp >= 1.6, not lead, h.crit)
 		elif style == &"cut" and h.melee:
 			# a blade: the cut mark crosses the body at right angles to the swing, a small burst behind
 			var across := dir.orthogonal() if dir != Vector2.ZERO else Vector2.RIGHT
