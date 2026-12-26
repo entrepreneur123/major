@@ -174,6 +174,16 @@ def crack(p, c, a, r0, r1, w, col=INK, sq=.82, fork=True):
         p.poly([(x - n[0] * w * .24, y - n[1] * w * .24), (x + math.cos(b) * l, y + math.sin(b) * l * sq), (x + n[0] * w * .24, y + n[1] * w * .24)], col)
 
 
+def whack(p, c, r, tilt):
+    """the first drawing of anything heavy coming down: ink smacked out from under it with a full brush, torn at the ends, no two loads alike"""
+    for a, k, w, t in ((-2.86, 1.0, .30, 3), (-2.2, .7, .22, 2), (-1.42, .92, .34, 3), (-.74, .66, .2, 2), (-.2, 1.08, .32, 3), (.62, .74, .24, 2), (1.5, .6, .3, 3), (2.42, .8, .22, 2)):
+        a += tilt
+        b = a + (.26 if k > .75 else -.2)
+        q = [(c[0] + math.cos(e) * r * d, c[1] + math.sin(e) * r * d * .8) for e, d in ((a, .06), (a, .3 * k), ((a * 2 + b) / 3, .62 * k), (b, k * 1.06))]
+        p.stroke(q, r * w, INK, press=[(0, .7), (.4, 1), (.75, .62), (1, .04)], rough=.08, dry=.32, tines=t)
+    p.stroke([(c[0] - r * .34, c[1] + r * .1), (c[0] - r * .06, c[1] - r * .1), (c[0] + r * .36, c[1] - r * .02)], r * .26, WHT, .3, .6, .12, dry=.35, tines=2)
+
+
 def slam(f, v):
     """the weight on the floor: struck · the floor gives, slabs stand up round it · they fall outward · dust lines · grit"""
     p = Page(348, 326, 700 + 100 * v + f, (174, 172))
@@ -182,8 +192,7 @@ def slam(f, v):
     tw = (.34 if v else 0)
     A = [(a + tw + R(-.08, .08), k) for a, k in SLAM_A]
     if f == 0:
-        p.flare(c, 92, 9, INK, .5, 0, None, .1, .3, .3 + v, sq=.8)
-        p.flare((c[0], c[1] - 3), 58, 8, WHT, .5, 0, None, .1, .3, .9 + v, sq=.8)
+        whack(p, c, 104, .5 * v)
     elif f == 1:
         for a, k in A:
             crack(p, c, a, 20, 140 * k, 24)
@@ -227,8 +236,7 @@ def crash(f, v):
     R = p.rng.uniform
     L = ((-2.72, 1.0, .5), (-1.98, .84, -.7), (-1.18, 1.04, .2), (-.42, .88, 1.1), (.28, 1.02, -.2), (1.02, .8, .8), (1.86, .95, .1), (2.66, .78, -.5))
     if f == 0:
-        p.flare(c, 128, 11, INK, .52, 0, None, .1, .34, .4, sq=.84)
-        p.flare((c[0], c[1] - 4), 84, 9, WHT, .55, 0, None, .1, .3, 1.1, sq=.8)
+        whack(p, c, 150, -.16)
     elif f in (1, 2):
         g = f - 1
         for i, (a, k, t) in enumerate(L):
