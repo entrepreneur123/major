@@ -1496,7 +1496,8 @@ static func _draw_laststand(ci: CanvasItem, pct: int) -> void:
 		return
 	var k := pct / STAND_MAX
 	var throb := 0.5 + 0.5 * sin(G.t * (5.0 + 7.0 * k))
-	Ink.ring(ci, Vector2.ZERO, 22.0 + 12.0 * k, 2.0 + 3.5 * k + throb * 1.5 * k, Pal.HURT, 0.42)
+	# the hero's side is never the danger red: the prism's own band on the ground, the flames in ink
+	_band_ring(ci, Vector2.ZERO, 22.0 + 12.0 * k, 2.0 + 3.5 * k + throb * 1.5 * k, 0.42)
 	var n := 3 + int(k * 4.0)
 	var half := 20.0 + 9.0 * k
 	for i in n:
@@ -1506,7 +1507,7 @@ static func _draw_laststand(ci: CanvasItem, pct: int) -> void:
 		var tall := (12.0 + 22.0 * k) * (1.0 - ph)
 		var w := (2.5 + 3.5 * k) * (1.0 - ph)
 		if w > 0.5:
-			Ink.taper(ci, Vector2(x, y), Vector2(x, y - tall), w, 0.6, Pal.HURT)
+			Ink.taper(ci, Vector2(x, y), Vector2(x, y - tall), w, 0.6, Pal.DARK)
 
 
 # --- 파열 ---
