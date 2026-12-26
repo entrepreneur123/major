@@ -10,8 +10,11 @@ extends CanvasLayer
 ##
 ## Layout facts other UI parts read: `size` (logical canvas), `inset_side / inset_top / inset_bottom`
 ## (safe area, logical px), `mx / my / bottom` (edge margins including the insets), `ctrl_scale`.
-## The bottom strip (Cfg.CTRL_ZONE px above the bottom inset) belongs to the touch pad: the HUD
-## draws nothing there.
+## The UI FLOATS over a full-screen playfield: nothing is reserved for it. The HUD strip (Cfg.HUD_TOP px
+## below the top inset) and the buttons' zone (Cfg.ctrl_zone(ctrl_scale) px above the bottom inset) are
+## the two soft keep-clear zones; measure() hands the insets and the control size to the World
+## (World.set_screen_insets), which lays the playfield out around them (Cfg.FIELD). Resize, rotation
+## and a safe area that changes while the game runs are all picked up without a restart.
 
 const HUD := "res://src/ui/hud.gd"
 const PAD := "res://src/ui/touch_pad.gd"
@@ -42,6 +45,8 @@ var _resume_dur: float = RESUME_RAMP
 var _pending_banner: Dictionary = {}
 var _pending_at: float = -1.0
 var _last_rt: float = 0.0
+var _safe_seen := Rect2i()          # the display's safe area at the last measure() (mobile)
+var _safe_poll: float = 0.0
 
 
 func _ready() -> void:
@@ -74,13 +79,14 @@ func _open(path: String) -> UiScreen:
 
 ## Canvas size, safe area and control scale. Runs at start and on every resize / rotation.
 func measure() -> void:
-	size = get_viewport().get_visible_rect().size
+	size = G.world.canvas_size() if G.world != null else get_viewport().get_visible_rect().size
 	inset_side = 0.0
 	inset_top = 0.0
 	inset_bottom = 0.0
 	if OS.has_feature("mobile"):
 		var win := DisplayServer.window_get_size()
 		var safe := DisplayServer.get_display_safe_area()
+		_safe_seen = safe
 		if win.x > 0 and win.y > 0 and safe.size.x > 0 and safe.size.y > 0:
 			var k := size.x / float(win.x)          # window px → logical px
 			var l := maxf(0.0, float(safe.position.x)) * k
@@ -107,6 +113,9 @@ func measure() -> void:
 			var inches := win_w / dpi               # physical width in portrait
 			tablet = clampf(3.3 / inches, 0.6, 1.0)
 	ctrl_scale = Save.btn_scale * tablet
+	# the playfield is laid out around the HUD strip and the buttons (no-op when nothing changed)
+	if G.world != null:
+		G.world.set_screen_insets(inset_top, inset_bottom, ctrl_scale)
 	for n: Control in [hud, pad]:
 		if n != null:
 			n.set("_dirty_layout", true)
@@ -318,6 +327,12 @@ func _process(delta: float) -> void:
 	if _pending_at >= 0.0 and G.rt >= _pending_at:
 		_pending_at = -1.0
 		banner(_pending_banner.kind, _pending_banner.data)
+	# a safe area that changes without a resize (system bars, a fold): look twice a second
+	_safe_poll -= dt
+	if _safe_poll <= 0.0:
+		_safe_poll = 0.5
+		if OS.has_feature("mobile") and DisplayServer.get_display_safe_area() != _safe_seen:
+			measure()
 	if Pad.take(&"pause", 0.3):
 		on_back()
 	var play_ui := hud != null and hud.visible

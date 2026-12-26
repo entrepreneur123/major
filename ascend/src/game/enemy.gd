@@ -40,7 +40,7 @@ const FLINCH_TIME := 0.25
 const POP_TIME := 0.34               # a formation member's pop-in (the tail of the SPAWN_TIME animation)
 const DROP_WARN := 0.16              # a DROP arrival: its shadow shows on the post this long before the body ...
 const DROP_FALL := 0.26              # ... streaks down in this long (together = Formations.DROP_TIME)
-const DROP_ABOVE := 190.0            # it starts this far above the court's top line: above the top of the screen
+const DROP_ABOVE := 60.0             # its feet start this far above the top edge of the SCREEN: the whole body is out of sight
 const HEAD_ROOM_MAX := 232.0         # head room: knockback never carries a body's head over the court's top line
 const HEAD_ROOM_PAD := 6.0           # (the tallest bodies are treated as this tall, see head_line())
 const MARCH_MUL := 1.4               # a WALK arrival marches this much faster than its normal walk
@@ -444,9 +444,9 @@ func march_speed() -> float:
 	return maxf(speed, MARCH_MIN) * MARCH_MUL * speed_mul()
 
 
-## The highest its feet may stand for its whole body to be inside the court's top line.
+## The highest its feet may stand for its whole body to be under the top line (the HUD strip's lower edge).
 func head_line() -> float:
-	return Cfg.ARENA.position.y + minf(body_h * draw_scale, HEAD_ROOM_MAX) + HEAD_ROOM_PAD
+	return Cfg.FIELD.position.y + minf(body_h * draw_scale, HEAD_ROOM_MAX) + HEAD_ROOM_PAD
 
 
 ## Damage the player directly (use telegraphs instead whenever possible).
@@ -585,7 +585,7 @@ func apply_hit(h: Hit) -> void:
 			if is_elite:
 				k *= 0.5
 			if lh <= 0.0 and k >= 30.0 and hp > 0.0:
-				lh = minf(k * 0.17, 16.0)     # a real blow takes the feet off the floor for a moment
+				lh = minf(k * 0.22, 22.0)     # a real blow takes the feet off the floor for a moment
 		knockback(d, k, lh)
 		if h.stun > 0.0:
 			stun(h.stun)
@@ -676,7 +676,7 @@ func _arrive_begin() -> void:
 	match arrival:
 		&"drop":
 			position = post
-			_drop_h = post.y - Cfg.ARENA.position.y + DROP_ABOVE
+			_drop_h = post.y - Cfg.VIEW.position.y + DROP_ABOVE
 			_drop_t = 0.0
 			z = _drop_h
 			vz = 0.0

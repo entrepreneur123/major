@@ -2,8 +2,15 @@ class_name Formations
 ## DESIGNED ENEMY FORMATIONS — "각 라운드마다 정해진 진형". The same every run: there is no randomness
 ## anywhere in this file.
 ##
-## COURT COORDINATES are world px: Cfg.ARENA is x −300 … 300, y −500 … 500 and y = 0 is the midline.
-## y < 0 is the formation's half (the top of the screen); the hero starts at Cfg.PLAYER_START (0, 270).
+## COURT COORDINATES. The table is AUTHORED on the designed court: x −300 … 300, y −500 (the top line,
+## right under the HUD) … 500, y = 0 the midline, the hero's mark at (0, 270). y < 0 is the formation's
+## half. The game has no such box any more — the field is the screen, whatever its shape — so a stage is
+## RESOLVED for the screen it is played on: every unit's "x" / "y" are WORLD px (Cfg.place(): the
+## picture from the top line down to the hero's mark is kept rigid, so every tuned distance holds on
+## every phone; only the strip behind the hero is squeezed on a short screen) and its authored spot
+## stays in "ax" / "ay". Rows, the order of arrival and the release timing are worked out on the
+## AUTHORED picture, so the design plays the same everywhere; only a walk-in's way is measured on the
+## real screen (it starts beyond the SCREEN edge).
 ##
 ## ---- THE TABLE (_build(), at the bottom of this file) -------------------------------------------------
 ## One S(...) per stage, in order. To add stage 19, append one more S(...).
@@ -36,11 +43,13 @@ class_name Formations
 ##                                 stages LOOP_FROM … count with elites (index_for(n), loop_of(n))
 ##   Formations.warmup()           the four blobs of the founder's sketch (before the job pick)
 ##   Formations.only(kinds, elite, n)   test formation made of just these kinds (--only=...)
-##   Formations.entry(post, edge)  where a unit that walks in across `edge` starts (outside the court)
-##   Formations.problems()         design lint: every stage checked against the court and the roster
+##   Formations.entry(post, edge)  where a unit that walks in across `edge` starts: beyond the SCREEN edge
+##                                 (`post` in world px)
+##   Formations.problems()         design lint: every stage checked against THIS screen (Cfg.ARENA / FIELD)
+##                                 and the roster — run it on every aspect that matters
 ##   Formations.export_data()      everything as plain data (JSON-ready) for tools/formation_sheet.py
 ##
-## A resolved unit: {"kind", "x", "y", "arrive" (&"stand" | &"drop" | &"left" | &"right" | &"top" | &"bottom"),
+## A resolved unit: {"kind", "x", "y" (world px), "ax", "ay" (authored), "arrive" (&"stand" | &"drop" | &"left" | &"right" | &"top" | &"bottom"),
 ##   "delay" (s after the wave opens), "row", "rel" (s after the wave opens at which it leaves its post),
 ##   "wake", "wake_r", + whatever options the table gave it (elite, champ, title, hp_mul, face, hp, dmg)}.
 ## A resolved wave: {"arrive", "left", "time", "units": [...]}.   A stage: {"stage", "idea", "boss", "waves"}.
@@ -79,7 +88,7 @@ const DROP_TIME := 0.42          # a DROP unit's fall
 const DROP_STEP := 0.07          # ... one after another
 const DROP_SPREAD := 0.8
 const WALK_STEP := 0.14          # walk-ins enter one after another (per edge)
-const WALK_OUT := 64.0           # px outside the border a walk-in starts
+const WALK_OUT := 64.0           # px beyond the screen edge a walk-in starts (its whole body is off screen)
 const MARCH_SPEED := 210.0       # nominal march speed (the real one is Enemy.march_speed())
 const BEAT := {STAND: 0.85, DROP: 0.3}       # the read beat: the formation stands, then the first row goes
 const WALK_BEAT := 0.12
@@ -98,8 +107,9 @@ const CHAMP_HP := 2.4            # a boss-slot champion's extra HP multiplier (o
 const CHAMP_SIZE := 1.5
 const SAFE_FROM_MARK := 230.0    # first-wave posts stay at least this far from the hero's mark
 const SAFE_CHAINED := 170.0      # ... and so does whatever drops in while the first wave still stands
-## The highest post (smallest y) at which a kind's whole drawing — head, rifle, flag — still stands
-## inside the court's top border. problems() checks it; everything not listed is fine up to −440.
+## The highest post (smallest AUTHORED y) at which a kind's whole drawing — head, rifle, flag — still
+## stands under the top line (authored −500, the lower edge of the HUD strip). problems() checks the
+## same head room on the real screen; everything not listed is fine up to −440.
 const TOP_MIN := {
 	&"grunt": -392.0, &"shaman": -398.0, &"sniper": -275.0, &"brute": -262.0, &"bannerman": -270.0,
 }
@@ -278,9 +288,10 @@ static func only(kinds: Array[StringName], want_elite: bool, n: int) -> Dictiona
 	]), n, 0)
 
 
-## Where a unit that walks in across `edge` starts: straight outside the border from its post.
+## Where a unit that walks in across `edge` starts: straight beyond the SCREEN edge from its post
+## (world px), so it is simply off screen until it walks in.
 static func entry(post: Vector2, edge: StringName) -> Vector2:
-	var a := Cfg.ARENA
+	var a := Cfg.VIEW
 	match edge:
 		LEFT:
 			return Vector2(a.position.x - WALK_OUT, post.y)
@@ -341,6 +352,12 @@ static func _resolve(src: Dictionary, n: int, loop: int) -> Dictionary:
 			serial += 1
 			units.append(d)
 		_order(units, w)
+		for d: Dictionary in units:
+			var at_w := Cfg.place(Vector2(float(d.x), float(d.y)))
+			d["ax"] = float(d.x)
+			d["ay"] = float(d.y)
+			d["x"] = snappedf(at_w.x, 0.1)
+			d["y"] = snappedf(at_w.y, 0.1)
 		out.waves.append({
 			"arrive": w_arrive, "left": int(w.get("left", 0)), "time": float(w.get("time", 14.0)), "units": units,
 		})
@@ -362,9 +379,9 @@ static func _loop_elite(d: Dictionary, n: int, loop: int, serial: int) -> void:
 
 
 ## Rows, the order the wave appears in, and when each unit leaves its post ("rel", seconds after the
-## wave opened).
+## wave opened). Works on the AUTHORED picture (units still carry authored x / y here).
 static func _order(units: Array, w: Dictionary) -> void:
-	var mark := Cfg.PLAYER_START
+	var mark := Cfg.COURT_MARK
 	var n := units.size()
 	if n == 0:
 		return
@@ -420,7 +437,7 @@ static func _order(units: Array, w: Dictionary) -> void:
 			var k := int(per_edge.get(a, 0))
 			per_edge[a] = k + 1
 			u["delay"] = extra + WALK_STEP * float(k)
-			var post := Vector2(float(u.x), float(u.y))
+			var post := Cfg.place(Vector2(float(u.x), float(u.y)))      # the real way, on this screen
 			t_arr = float(u.delay) + entry(post, a).distance_to(post) / MARCH_SPEED
 		u["_arr"] = t_arr
 		arrived = maxf(arrived, t_arr)
@@ -477,12 +494,17 @@ static func _dist(u: Dictionary, to: Vector2) -> float:
 
 # --- lint + export -----------------------------------------------------------------------------------------------
 
-## Design lint. Returns human-readable problems ([] = clean): unknown kinds, kinds used before their
-## debut, posts outside the court or on top of each other, first waves too close to the hero's mark,
-## ranged kinds on posts they cannot fire from, waves that would be skipped at once.
+## Design lint ON THE CURRENT SCREEN (Cfg.layout). Returns human-readable problems ([] = clean): unknown
+## kinds, kinds used before their debut, posts outside the walls, under the HUD strip or the buttons,
+## or on top of each other, first waves too close to the hero's mark, ranged kinds on posts they cannot
+## fire from, waves that would be skipped at once. Distances are measured where the units really stand
+## (world px); a unit is named by its authored spot.
 static func problems() -> Array[String]:
 	var out: Array[String] = []
-	var court := Cfg.ARENA.grow(-Cfg.ARENA_PAD)
+	var court := Cfg.ARENA.grow(-Cfg.ARENA_PAD + 0.5)
+	var line := Cfg.FIELD.position.y
+	var mark := Cfg.PLAYER_START
+	var half_w := Cfg.FIELD.size.x * 0.5
 	var forms: Array = [warmup()]
 	for n in range(1, count() + 1):
 		forms.append(stage(n))
@@ -508,9 +530,9 @@ static func problems() -> Array[String]:
 					if is_walk(u0.arrive):
 						continue
 					var p0 := Vector2(float(u0.x), float(u0.y))
-					var who0 := "%s wave %d %s (%d, %d)" % [tag, wi + 1, u0.kind, int(p0.x), int(p0.y)]
-					if opening and p0.distance_to(Cfg.PLAYER_START) < SAFE_CHAINED:
-						out.append("%s: lands %d px from the hero's mark while the stage is still opening" % [who0, int(p0.distance_to(Cfg.PLAYER_START))])
+					var who0 := "%s wave %d %s (%d, %d)" % [tag, wi + 1, u0.kind, int(u0.ax), int(u0.ay)]
+					if opening and p0.distance_to(mark) < SAFE_CHAINED:
+						out.append("%s: lands %d px from the hero's mark while the stage is still opening" % [who0, int(p0.distance_to(mark))])
 					for sp: Vector2 in standing:
 						if p0.distance_to(sp) < 56.0:
 							out.append("%s: lands on a post of the wave it is chained onto" % who0)
@@ -528,7 +550,7 @@ static func problems() -> Array[String]:
 				var u: Dictionary = units[ui]
 				var kind: StringName = u.kind
 				var at_p := Vector2(float(u.x), float(u.y))
-				var who := "%s wave %d %s (%d, %d)" % [tag, wi + 1, kind, int(at_p.x), int(at_p.y)]
+				var who := "%s wave %d %s (%d, %d)" % [tag, wi + 1, kind, int(u.ax), int(u.ay)]
 				if not EnemyDB.DATA.has(kind):
 					out.append("%s: unknown kind" % who)
 					continue
@@ -540,17 +562,21 @@ static func problems() -> Array[String]:
 				if n > 0 and int(d.min_stage) > n:
 					out.append("%s: used before its debut (stage %d)" % [who, int(d.min_stage)])
 				if not court.has_point(at_p):
-					out.append("%s: post outside the court" % who)
-				if wi == 0 and at_p.distance_to(Cfg.PLAYER_START) < SAFE_FROM_MARK:
-					out.append("%s: first wave closer than %d px to the hero's mark" % [who, int(SAFE_FROM_MARK)])
+					out.append("%s: post outside the walls" % who)
+				elif at_p.y > Cfg.FIELD.end.y + 0.5:
+					out.append("%s: post under the skill buttons" % who)
+				if wi == 0 and at_p.distance_to(mark) < SAFE_FROM_MARK:
+					out.append("%s: first wave closer than %d px to the hero's mark (%d)" % [who, int(SAFE_FROM_MARK), int(at_p.distance_to(mark))])
 				if wi == 0 and u.arrive != STAND:
 					out.append("%s: the first wave must STAND" % who)
 				if u.has("elite") and not (u.elite in EnemyDB.AFFIXES):
 					out.append("%s: unknown affix '%s'" % [who, u.elite])
-				if (kind == SLINGER and (at_p.y < -392.0 or absf(at_p.x) > 248.0)) or (kind == CHARGER and (at_p.y < -416.0 or absf(at_p.x) > 244.0)):
+				# (the view boxes of slinger.gd / charger.gd: 108 / 84 px under the top line, 52 / 56 px in from the sides)
+				if (kind == SLINGER and (at_p.y < line + 107.5 or absf(at_p.x) > half_w - 52.0)) or (kind == CHARGER and (at_p.y < line + 83.5 or absf(at_p.x) > half_w - 56.0)):
 					out.append("%s: this kind cannot start its attack from here (outside its view box)" % who)
-				if at_p.y < float(TOP_MIN.get(kind, -440.0)):
-					out.append("%s: too tall for a post this close to the top border (y >= %d)" % [who, int(TOP_MIN[kind])])
+				var room := float(TOP_MIN.get(kind, -440.0)) - Cfg.COURT_TOP
+				if at_p.y < line + room - 0.5:
+					out.append("%s: its head is in the HUD strip (%d px under the top line, needs %d)" % [who, int(at_p.y - line), int(room)])
 				for uj in range(ui + 1, units.size()):
 					var o: Dictionary = units[uj]
 					var gap := at_p.distance_to(Vector2(float(o.x), float(o.y)))
@@ -593,7 +619,10 @@ static func export_data() -> Dictionary:
 			"debut": debut, "total": total(f), "peak": peak(f), "hp_scale": EnemyDB.hp_scale(maxi(n, 1)), "dmg_scale": EnemyDB.dmg_scale(maxi(n, 1)), "waves": waves,
 		})
 	return {
-		"court": [Cfg.ARENA.position.x, Cfg.ARENA.position.y, Cfg.ARENA.size.x, Cfg.ARENA.size.y],
+		# "court" is the whole screen now; "arena" = where feet may stand, "field" = the keep-clear rect
+		"court": [Cfg.VIEW.position.x, Cfg.VIEW.position.y, Cfg.VIEW.size.x, Cfg.VIEW.size.y],
+		"arena": [Cfg.ARENA.position.x, Cfg.ARENA.position.y, Cfg.ARENA.size.x, Cfg.ARENA.size.y],
+		"field": [Cfg.FIELD.position.x, Cfg.FIELD.position.y, Cfg.FIELD.size.x, Cfg.FIELD.size.y],
 		"hero": [Cfg.PLAYER_START.x, Cfg.PLAYER_START.y], "kinds": kinds, "stages": stages, "problems": problems(),
 	}
 
@@ -603,14 +632,15 @@ static func export_data() -> Dictionary:
 # scripts do not exist they are fought as the elite formation written here (one champion of the newest
 # kind + its escort); once EnemyDB.exists(boss) the Director spawns the real boss instead.
 #
-# Reading aid — the court:            x −300 ........ 0 ........ +300
-#     y −500  top border              ┌───────────────────────────┐
+# Reading aid — the AUTHORED court (Cfg.place() lays it onto the real screen):
+#                                     x −300 ........ 0 ........ +300
+#     y −500  top line (HUD above)    ┌───────────────────────────┐
 #     y −400  back row                │                           │
 #     y −300                          │        formation          │
 #     y −150  front row               │                           │
 #     y    0  midline                 ├───────────────────────────┤
 #     y +270  the hero's mark         │            옷             │
-#     y +500  bottom border           └───────────────────────────┘
+#     y +500  the buttons' zone       └───────────────────────────┘
 # =================================================================================================================
 
 static func _build() -> Array:

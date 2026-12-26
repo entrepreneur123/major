@@ -1,8 +1,8 @@
 extends UiScreen
-## Title. The court is already there with the bare stick figure idling in its bottom half (the
-## world draws it); this screen only adds the game's name where the formation will stand, the best
-## record in small type, and 시작. One tap anywhere and you are playing — on the same court, with no
-## transition in between.
+## Title. The field is already there with the bare stick figure idling on its mark (the world draws
+## it); this screen only adds the game's name where the formation will stand, the best record in
+## small type, and 시작. One tap anywhere and you are playing — on the same field, with no transition
+## in between.
 
 const NAME := "ASCEND"
 
@@ -23,18 +23,18 @@ func setup() -> void:
 func layout() -> void:
 	var cv := canvas()
 	var col := UiKit.column(cv.x, maxf(UiKit.MARGIN, ui.inset_side + 12.0))
-	# the name sits in the top half of the court (the band between the HUD row and the control strip),
-	# where the enemy formation will stand; the bare figure idles in the bottom half
-	var band := cv.y - Cfg.HUD_TOP - Cfg.CTRL_ZONE
+	# the name sits where the enemy formation will stand (authored court point (0, −230), wherever
+	# the screen puts it); the bare figure idles on its mark in the bottom half
 	_name_fs = UiKit.fit(NAME, UiKit.T_HUGE, col.y - 48.0, true, UiKit.T_HEAD)
 	_name_w = UiKit.tw(NAME, _name_fs, true)
-	_name_at = Vector2(cv.x * 0.5, Cfg.HUD_TOP + band * 0.27 - _name_fs * 0.5)
+	_name_at = Vector2(cv.x * 0.5, Cfg.to_canvas(Cfg.place(Vector2(0.0, -230.0))).y - _name_fs * 0.5)
 	_best = ""
 	if Save.best_stage > 0:
 		_best = "최고 기록  스테이지 %d" % Save.best_stage
 	_best_w = UiKit.tw(_best, UiKit.T_CAP, false)
 	var bw := minf(320.0, col.y)
-	var by := cv.y - ui.inset_bottom - Cfg.CTRL_ZONE * 0.5 - UiKit.BTN_H * 0.5
+	# 시작 sits where the skill buttons will be
+	var by := cv.y - ui.inset_bottom - Cfg.ctrl_zone(ui.ctrl_scale) * 0.5 - UiKit.BTN_H * 0.5
 	_btn.rect = Rect2(cv.x * 0.5 - bw * 0.5, by, bw, UiKit.BTN_H)
 
 

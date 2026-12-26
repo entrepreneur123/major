@@ -9,8 +9,12 @@ extends Control
 ## thumb that covers its middle — and a knob that shows the stick's VALUE (centre = rest, at the ring =
 ## full speed), so it peeks out from under the thumb in the direction of travel.
 ##
-## BUTTONS. One row in the bottom strip (Cfg.CTRL_ZONE above the bottom safe inset), centred, in fixed
-## slots that never move during a run:   [ 부 ]  [ 회피 ]  [ 스킬 ]
+## BUTTONS. They FLOAT over the playfield: one row, Cfg.CTRL_GAP above the bottom safe inset, centred, in
+## fixed slots that never move during a run:   [ 부 ]  [ 회피 ]  [ 스킬 ]
+##   Nothing is reserved for them — the hero may run underneath. The playfield only keeps what is
+##   AUTHORED (formation posts, the hero's mark) above their zone (Cfg.FIELD / Cfg.pad_zone()), and a
+##   button that has a body under it (the hero, an enemy) turns SEE-THROUGH for as long as it does:
+##   its disc thins out, the outline and the label stay. So nothing that matters is ever hidden.
 ##   회피 (dash) sits dead centre: it is the reflex button, the middle of the bottom edge is the one
 ##   spot either thumb finds without looking, and it is the only button that always exists.
 ##   스킬 (job.skill_label) is the next slot on the right, 부 (the sub-job's legacy skill) the one on the
@@ -36,7 +40,7 @@ extends Control
 ##
 ## Called by the Ui root: tick(dt), touch(index, pos, pressed), drag(index, pos), release_all().
 ## For the HUD / other screens:
-##   strip_rect()      the control strip in canvas px — keep HUD elements out of it
+##   strip_rect()      the buttons' zone in canvas px (Cfg.ctrl_zone(scale) above the bottom inset)
 ##   buttons_rect()    box around the buttons that are shown right now (Rect2() if none)
 ##   button_rect(id)   box of one button (&"dash" | &"skill" | &"sub"), Rect2() when it is not shown
 ##   set_mirrored(on)  swap the side slots and remember it
@@ -56,6 +60,11 @@ const SPRING_C := 30.0
 const POP_V := 4.2                      # ... and the same spring gets this kick when a cooldown ends
 const COUNT_MIN := 4.0                  # cooldowns at least this long (s) show the seconds left
 const INV_MIN := 0.07                   # seconds the pressed look stays at least (a tap can be one frame)
+const SEE_FILL := 0.2                   # a button with a body under it: opacity of its disc ...
+const SEE_LABEL := 0.6                  # ... and of its label (the outline stays whole)
+const SEE_RATE := 9.0                   # how fast it thins out / fills in again (1/s)
+const BODY_W := 26.0                    # a body's half width and height above its feet (world px) for that test
+const BODY_H := 104.0
 
 const K_STICK := 0
 const K_BTN := 1
@@ -81,6 +90,8 @@ class Btn:
 	var num: int = -1                   # seconds shown while cooling, and their text (built when they change)
 	var num_s: String = ""
 	var was_ready: bool = true
+	var see: float = 0.0                # 0 = solid, 1 = see-through (a body is under it)
+	var covers: bool = false            # a body is under it this frame
 
 	func ready_now() -> bool:
 		return cd == null or cd.ready()
@@ -193,7 +204,8 @@ func _inset_bottom() -> float:
 
 func strip_rect() -> Rect2:
 	var sz := _canvas_size()
-	return Rect2(0.0, sz.y - _inset_bottom() - Cfg.CTRL_ZONE, sz.x, Cfg.CTRL_ZONE)
+	var h := Cfg.ctrl_zone(ui.ctrl_scale if ui != null else 1.0)
+	return Rect2(0.0, sz.y - _inset_bottom() - h, sz.x, h)
 
 
 func buttons_rect() -> Rect2:
@@ -226,9 +238,8 @@ func _layout() -> void:
 	_canvas = sz
 	_k = ui.ctrl_scale if ui != null else 1.0
 	mirrored = _read_mirrored()
-	var strip := strip_rect()
 	var cx := sz.x * 0.5
-	var cy := strip.position.y + strip.size.y * 0.5
+	var cy := sz.y - _inset_bottom() - Cfg.CTRL_GAP - Cfg.BTN_R * _k
 	var side := -1.0 if mirrored else 1.0
 	for b in _btns:
 		b.r = (Cfg.BTN_R if b != _sub else Cfg.BTN_R_SUB) * _k
@@ -236,9 +247,8 @@ func _layout() -> void:
 		var pitch := (Cfg.BTN_PITCH - (Cfg.BTN_R * _k - b.r) / maxf(_k, 0.01)) * _k
 		b.c = Vector2(cx + side * float(b.slot) * pitch, cy)
 		# touch target: the disc plus a margin for a thumb that lands beside it (where two targets
-		# overlap the nearer button wins, see _btn_at). All of it stays inside the control strip.
+		# overlap the nearer button wins, see _btn_at). Everything else on the screen is the stick's.
 		b.hit_r = maxf(b.r + (SLOP_DASH if b == _dash else SLOP) * _k, Cfg.BTN_MIN_HIT * 0.5)
-		b.hit_r = minf(b.hit_r, strip.size.y * 0.5 - 4.0)
 	_redraw = true
 	if changed:
 		# rotation / resize: nothing is where the fingers think it is
@@ -408,6 +418,7 @@ func tick(dt: float) -> void:
 		release_all()                   # someone reset the Pad: these fingers are stale
 	_watch_fingers()
 	_sync_buttons()
+	_tick_see(dt)
 	var sdt := minf(dt, 1.0 / 30.0)     # (the spring must survive a long frame)
 	for b in _btns:
 		if not b.shown:
@@ -476,6 +487,45 @@ func _watch_fingers() -> void:
 		_redraw = true
 
 
+## A button with a body under it thins out so the body stays readable (see the header). The test is
+## on the canvas with the camera at rest: a body's box (its feet point, BODY_H up, BODY_W to each
+## side) against the button's disc.
+func _tick_see(dt: float) -> void:
+	var top := INF
+	for b in _btns:
+		b.covers = false
+		if b.shown:
+			top = minf(top, b.c.y - b.r)
+	var w := G.world
+	if top != INF and w != null and is_instance_valid(w):
+		var floor_y := Cfg.to_world(Vector2(0.0, top)).y      # feet above this line cannot reach a button
+		var p := w.player
+		if p != null and not p.dead and p.position.y > floor_y:
+			_mark_covers(p.position)
+		for e in w.enemies:
+			if not e.dead and e.position.y > floor_y:
+				_mark_covers(e.position)
+	for b in _btns:
+		var want := 1.0 if (b.covers and b.shown) else 0.0
+		if absf(want - b.see) > 0.001:
+			b.see = move_toward(b.see, want, SEE_RATE * dt)
+			_redraw = true
+
+
+## Flags every shown button that covers a body standing at world point `feet`.
+func _mark_covers(feet: Vector2) -> void:
+	var c := Cfg.to_canvas(feet)
+	var hw := BODY_W * Cfg.ZOOM
+	var hh := BODY_H * Cfg.ZOOM
+	for b in _btns:
+		if not b.shown or b.covers:
+			continue
+		# nearest point of the body's box to the button's centre
+		var near := Vector2(clampf(b.c.x, c.x - hw, c.x + hw), clampf(b.c.y, c.y - hh, c.y + 6.0))
+		if near.distance_squared_to(b.c) < b.r * b.r:
+			b.covers = true
+
+
 func _sync_buttons() -> void:
 	var p := G.player
 	var alive := p != null and is_instance_valid(p)
@@ -528,8 +578,8 @@ func _tick_hint(dt: float) -> void:
 			_hint_k = maxf(0.0, _hint_k - dt / 0.3)
 			_redraw = true
 		return
-	# one quiet line inside the court, just above its bottom edge (the same place on every screen)
-	var y := minf(_court_bottom(), strip_rect().position.y) - 34.0
+	# one quiet line just above the buttons (the same place on every screen)
+	var y := strip_rect().position.y - 34.0
 	if absf(y - _hint_y) > 0.5:
 		_hint_y = y
 		_redraw = true
@@ -558,14 +608,6 @@ func _draw() -> void:
 		Ink.disc(self, _draw_origin + _draw_vec * (rr - (KNOB_R + 8.0) * _k), KNOB_R * _k, Pal.a(Pal.DARK, 0.26 * _stick_a))
 
 
-## Canvas y of the court's bottom edge where the camera rests (its shake and punches are left out).
-func _court_bottom() -> float:
-	var w := G.world
-	if w == null or not is_instance_valid(w):
-		return strip_rect().position.y
-	return _canvas.y * 0.5 + (Cfg.ARENA.end.y - w.cam_pos.y) * w.fit_zoom()
-
-
 func _draw_btn(b: Btn) -> void:
 	var lw := maxf(3.0, LINE * _k)
 	var can := b.ready_now()
@@ -576,6 +618,9 @@ func _draw_btn(b: Btn) -> void:
 		c.x += sin(_time * 55.0) * 4.0 * _k * b.deny
 	var fill := Pal.DARK if inv else Pal.LIGHT
 	var ink := Pal.LIGHT if inv else Pal.DARK
+	if b.see > 0.0 and not inv:
+		fill = Pal.a(fill, lerpf(1.0, SEE_FILL, b.see))
+		ink = Pal.a(ink, lerpf(1.0, SEE_LABEL, b.see))
 	Ink.disc(self, c, r, fill)
 	var rim := r - lw * 0.5
 	if can or inv:

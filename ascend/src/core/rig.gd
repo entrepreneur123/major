@@ -212,6 +212,12 @@ class Joints:
 	var sm := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])    # speed of each tip relative to its root on the last tick (px/s at scale 1): hand F, hand B, foot F, foot B
 	var sw := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])    # SMEAR 0..1 of that limb on this tick: it swells toward its fist / foot
 	var qs := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])    # each limb's stretch channel one tick ago
+	# the drawn smear of each limb (see Rig._smear): the path its tip has flown since its strike began
+	var st := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])   # TAIL: the tip relative to its root when the strike began
+	var sa := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])    # angle the tip has swept about its root since then (radians, signed)
+	var sk := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])    # strength 0..1 (0 = nothing drawn)
+	var sf := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])    # how far the tail has caught up with the tip (1 = gone)
+	var sth := PackedByteArray([0, 0, 0, 0])              # 1 = the limb was THROWN (a glove), 0 = it SWUNG (a crescent): decided while it flies
 	var sdt := 0.0                        # dt between q and p (0 = q is not a valid previous frame)
 	var force := 0                        # 1 = this tick is (the arrival of) a tagged strike, -1 = smears forbidden
 	var tag := 0                          # the pose's own "smear" tag on the last solve
@@ -239,6 +245,9 @@ class Joints:
 			sm[i] = 0.0
 			sw[i] = 0.0
 			qs[i] = 0.0
+			sk[i] = 0.0
+			sf[i] = 0.0
+			sa[i] = 0.0
 			drag[i] = 0.0
 		sdt = 0.0
 		force = 0
@@ -256,6 +265,11 @@ class Joints:
 			sm[i] = o.sm[i]
 			sw[i] = o.sw[i]
 			qs[i] = o.qs[i]
+			st[i] = o.st[i]
+			sa[i] = o.sa[i]
+			sk[i] = o.sk[i]
+			sf[i] = o.sf[i]
+			sth[i] = o.sth[i]
 		sdt = o.sdt
 		force = o.force
 		tag = o.tag
@@ -271,6 +285,9 @@ class Joints:
 			sm[i] = 0.0
 			sw[i] = 0.0
 			qs[i] = 0.0
+			sk[i] = 0.0
+			sf[i] = 0.0
+			sa[i] = 0.0
 			drag[i] = 0.0
 
 	## Unit vector of the weapon held in the front (or back) hand.
@@ -443,6 +460,25 @@ static func sample(c: Array, t: float, out: PackedFloat32Array) -> void:
 			var list: PackedInt32Array = chans[g]
 			for ch in list:
 				out[ch] = _tmp[ch]
+
+
+## Where to sample a clip on a tick that took it from t0 to t1 (0..1): t1 — unless a STRIKE key
+## ("smear": 1) lies in between, then that key itself. A fast attack (attack speed, a long frame)
+## never steps over its strike drawing: the frame that crosses the key shows it, smear and all.
+static func strike_time(c: Array, t0: float, t1: float) -> float:
+	var i := 1
+	var n := c.size()
+	while i < n:
+		var k: Dictionary = c[i]
+		var tk: float = k.t
+		if tk > t1:
+			break
+		if tk > t0 and int(k.e) != E_HOLD:
+			var kp: PackedFloat32Array = k.pose
+			if kp[SMEAR] >= 0.5:
+				return tk - 0.00001
+		i += 1
+	return t1
 
 
 static func _sample_at(c: Array, n: int, t: float, out: PackedFloat32Array) -> void:
@@ -648,15 +684,16 @@ static func idle(out: PackedFloat32Array, base: PackedFloat32Array, time: float,
 	var sway := sin(time * 0.83 + 0.4)           # weight shift
 	var drift := sin(time * 0.47 + 1.7)
 	out[TORSO] += (br * 1.0 + sway * 1.5) * amp
-	out[SPINE] += (2.0 + br * 3.0) * amp
+	out[SPINE] += (2.0 + br * 3.4) * amp
 	out[HEAD] += (-br * 1.4 - sway * 1.1 + drift * 2.0) * amp
-	out[ARM_F] += (late * 3.4 + sway * 1.6) * amp
-	out[ARM_B] -= (late * 3.4 - sway * 1.6) * amp
+	out[ARM_F] += (late * 4.2 + sway * 1.6) * amp
+	out[ARM_B] -= (late * 4.2 - sway * 1.6) * amp
 	out[ELBOW_F] += (late * 3.0 + 1.0) * amp
 	out[ELBOW_B] += (late * 2.6 + 1.0) * amp
 	out[TWIST] += sway * 0.9 * amp
-	out[SQUASH] += br * 0.015 * amp
-	plant(out, base, sway * 2.2 * amp, 0.0)
+	out[SQUASH] += br * 0.02 * amp
+	# the breath is in the knees too: the hips sink a hair as the chest empties
+	plant(out, base, sway * 2.2 * amp, (0.9 - br * 0.9) * amp)
 
 
 ## Run style: build once with run_style({...}) and reuse.
@@ -664,11 +701,12 @@ static func idle(out: PackedFloat32Array, base: PackedFloat32Array, time: float,
 ##   cycle_px > 0: the ground covered per full cycle — the stance is then sized so the planted foot
 ##            does not slide at all, whatever `stride` says (pass TAU / (phase per px))
 ##   lean, arm_swing, arm_f, arm_b, elbow   torso lean and the arm carriage (degrees)
-##   knee     how high the heel kicks up behind (degrees-ish, 62 = a run, 30 = a shuffle)
+##   knee     how high the heel kicks up behind and the knee drives in front (62 = a run, 30 = a shuffle)
 ##   bob      vertical bounce in px     twist  shoulder counter-rotation in px     spine  hunch in degrees
 ##   sq       squash on the down beat / stretch on the push-off (fraction)
+##   sink     px the hips ride lower than a standing figure's (deeper knees: a heavier, springier run)
 const RUN_DEFAULT := {"stride": 42.0, "lean": 14.0, "arm_swing": 46.0, "arm_f": 0.0, "arm_b": 0.0, "elbow": 62.0, "knee": 62.0, "bob": 3.0,
-	"cycle_px": 0.0, "twist": 3.0, "spine": 6.0, "sq": 0.03}
+	"cycle_px": 0.0, "twist": 3.0, "spine": 6.0, "sq": 0.03, "sink": 1.5}
 
 static func run_style(o: Dictionary) -> Dictionary:
 	var d := RUN_DEFAULT.duplicate()
@@ -678,10 +716,61 @@ static func run_style(o: Dictionary) -> Dictionary:
 
 const _RUN_FS := 0.4          # fraction of the cycle a foot spends on the ground (< 0.5 = a flight phase)
 
+# THE SWING of a running leg, keyed the way it is drawn: where the foot is at seven moments
+# between toe-off (u = 0) and the next contact (u = 1).
+#   x  fraction of the way from the toe-off point to the contact point (< 0 = still going back)
+#   h  height off the floor, fraction of the style's lift
+# toe-off -> the heel flicks up BEHIND and hangs there while the other foot lands and the body
+# sinks (the leg is tucked behind the standing leg, not knotted around it) -> the knee DRIVES
+# through and up as the standing leg pushes off -> the shin swings out, reaches a little too
+# far and comes back onto the floor already travelling with it.
+static var _SW_U := PackedFloat32Array([0.0, 0.14, 0.34, 0.54, 0.74, 0.9, 1.0])
+static var _SW_X := PackedFloat32Array([0.0, -0.1, -0.02, 0.26, 0.74, 1.035, 1.0])
+static var _SW_H := PackedFloat32Array([0.0, 0.5, 0.96, 1.0, 0.72, 0.32, 0.0])
+
+
+## A smooth curve through keys (us ascending from 0 to 1): Hermite with the tangents of the
+## neighbours, so it flows through every key without stopping on it.
+## A smooth curve through a few keys (us ascending, vs the values): what a hand-timed beat is
+## made of — a bounce, a foot's path. No allocation.
+static func keyed(us: PackedFloat32Array, vs: PackedFloat32Array, u: float) -> float:
+	return _keyed(us, vs, u)
+
+
+static func _keyed(us: PackedFloat32Array, vs: PackedFloat32Array, u: float) -> float:
+	var n := us.size()
+	if u <= us[0]:
+		return vs[0]
+	if u >= us[n - 1]:
+		return vs[n - 1]
+	var i := 0
+	while i < n - 2 and us[i + 1] <= u:
+		i += 1
+	var u0 := us[i]
+	var u1 := us[i + 1]
+	var span := u1 - u0
+	var m0 := (vs[i + 1] - vs[i]) / span
+	var m1 := m0
+	if i > 0:
+		m0 = (vs[i + 1] - vs[i - 1]) / (u1 - us[i - 1])
+	if i + 2 < n:
+		m1 = (vs[i + 2] - vs[i]) / (us[i + 2] - u0)
+	var t := (u - u0) / span
+	var t2 := t * t
+	var t3 := t2 * t
+	return (2.0 * t3 - 3.0 * t2 + 1.0) * vs[i] + (t3 - 2.0 * t2 + t) * span * m0 \
+		+ (-2.0 * t3 + 3.0 * t2) * vs[i + 1] + (t3 - t2) * span * m1
+
+
 ## Run cycle. `phase` advances with distance travelled (radians, TAU = two steps). The front foot
-## touches down at phase 0, the back foot at PI; in between the body goes contact -> down ->
-## passing -> up, the planted foot travels straight back under the hip and the other one swings
-## through with the knee leading. Arms and shoulders counter the legs.
+## touches down at phase 0, the back foot at PI. Each step is the four drawings of a run:
+##   CONTACT  the lead leg reaches, the other trails behind, the body is coming down;
+##   DOWN     the weight lands: the hips sink, the knee gives, the chest drops, the heel behind is UP;
+##   PASS     quick — the trailing knee comes through under the body;
+##   UP       the standing leg pushes off long and straight behind, the other knee is driven high,
+##            the body is at the top of its bounce and leaves the floor.
+## The planted foot travels straight back under the hip at exactly the ground's speed (no slide).
+## Arms and shoulders counter the legs; the forearms and the head arrive a beat late.
 static func run(out: PackedFloat32Array, base: PackedFloat32Array, phase: float, o: Dictionary = RUN_DEFAULT) -> void:
 	copy(out, base)
 	var cyc := phase / TAU
@@ -693,11 +782,11 @@ static func run(out: PackedFloat32Array, base: PackedFloat32Array, phase: float,
 	var cpx := float(o.get("cycle_px", 0.0))
 	if cpx > 0.0:
 		travel = cpx * _RUN_FS
-	var reach := travel * 0.53                                  # contact point ahead of the hip
+	var reach := travel * 0.5                                   # contact point ahead of the hip
 	var lift := 5.0 + float(o.knee) * 0.27
 	var bob: float = o.bob
-	var hip := minf(41.5, sqrt(maxf(900.0, 2400.0 - reach * reach)))    # hip height: the stride must be reachable
-	var beat := cos(2.0 * TAU * (pf - 0.13))                     # +1 on the DOWN pose, -1 on the UP pose
+	var hip := minf(41.5, sqrt(maxf(900.0, 2400.0 - reach * reach))) - float(o.get("sink", 1.5))    # hip height: the stride must be reachable
+	var beat := cos(2.0 * TAU * (pf - 0.15))                     # +1 on the DOWN pose, -1 on the UP pose
 	var hip_h := hip - bob * beat
 	var hsw := 2.2 * cos(TAU * pf)
 	out[HIPS] = base[HIPS] + hsw
@@ -705,16 +794,19 @@ static func run(out: PackedFloat32Array, base: PackedFloat32Array, phase: float,
 	_run_leg(out, false, pb, travel, reach, lift, hip_h, -hsw)
 	var lean: float = o.lean
 	var hunch := float(o.get("spine", 6.0))
-	out[TORSO] = lean + beat * 2.4
-	out[SPINE] = base[SPINE] + hunch * (0.65 + 0.35 * beat)
-	out[HEAD] = -lean * 0.45 - hunch * 0.3 - beat * 1.4
+	var late := cos(2.0 * TAU * (pf - 0.2))                      # the chest and the head follow the hips
+	out[TORSO] = lean + late * 3.0
+	out[SPINE] = base[SPINE] + hunch * (0.6 + 0.4 * late)
+	out[HEAD] = -lean * 0.45 - hunch * 0.3 - cos(2.0 * TAU * (pf - 0.26)) * 2.6
 	var sw := cos(TAU * (pf + 0.035))                           # +1 = front leg forward -> front arm back
+	sw = signf(sw) * pow(absf(sw), 0.72)                        # quick through the middle (where they cross the body), slow at the ends
+	var swl := cos(TAU * (pf - 0.03))                           # the forearms swing a beat behind the upper arms
 	var swing: float = o.arm_swing
 	var el: float = o.elbow
 	out[ARM_F] = float(o.arm_f) - sw * swing
 	out[ARM_B] = float(o.arm_b) + sw * swing
-	out[ELBOW_F] = el * (1.0 - 0.42 * sw)                      # the arm opens on the back swing, folds in front
-	out[ELBOW_B] = el * (1.0 + 0.42 * sw)
+	out[ELBOW_F] = el * (1.0 - 0.42 * swl)                     # the arm opens on the back swing, folds in front
+	out[ELBOW_B] = el * (1.0 + 0.42 * swl)
 	out[TWIST] = base[TWIST] - float(o.get("twist", 3.0)) * sw * minf(1.0, swing / 30.0)
 	out[SQUASH] = base[SQUASH] - float(o.get("sq", 0.03)) * cos(2.0 * TAU * (pf - 0.17))
 	out[ROOT_Y] = base[ROOT_Y] + STAND_H - hip_h
@@ -729,11 +821,8 @@ static func _run_leg(out: PackedFloat32Array, front: bool, ph: float, travel: fl
 		x = reach - travel * (ph / _RUN_FS)                     # planted: straight back at ground speed
 	else:
 		var u := (ph - _RUN_FS) / (1.0 - _RUN_FS)
-		var e := u * u * (3.0 - 2.0 * u)
-		x = reach - travel + travel * e
-		x -= travel * 0.07 * sin(PI * clampf(u / 0.35, 0.0, 1.0))             # the heel kicks back off the ground
-		x += travel * 0.09 * sin(PI * clampf((u - 0.5) / 0.5, 0.0, 1.0))      # reaches past, then comes back to land
-		up = lift * sin(PI * u) * (1.0 + 0.4 * cos(PI * u)) * 0.92
+		x = reach - travel + travel * _keyed(_SW_U, _SW_X, u)
+		up = lift * maxf(_keyed(_SW_U, _SW_H, u), 0.0)
 	leg_ik(out, front, x - hip_x, hip_h - up)
 
 
@@ -745,6 +834,7 @@ static func _run_leg(out: PackedFloat32Array, front: bool, ph: float, travel: fl
 ## that is solved once per tick. Pass 0 to re-solve without advancing (the smear frame holds).
 static func solve(ps: PackedFloat32Array, j: Joints, s: float = 1.0, dt: float = -1.0) -> void:
 	var p := j.p
+	var was_strike := j.force > 0
 	# --- what happened since the last solve? ---
 	var track := false
 	var hold := false
@@ -911,19 +1001,38 @@ static func solve(ps: PackedFloat32Array, j: Joints, s: float = 1.0, dt: float =
 			# that key STRETCHES (strAF / strAB / strLF / strLB) swells toward its fist / foot while
 			# it flies there and on the frame it arrives. One fat frame or two, then the line is
 			# its plain weight again. Nothing else smears: no shapes on recoveries, blends, hits.
-			# (The stretch of the tick before counts too: a fast attack is already settling on
-			# the frame it arrives. The small stretch leg IK gives a long stride does not count.)
+			# (Only while the limb is still going OUT: the recoil of a fast attack is as quick as
+			# its strike and must not swell again. The small stretch leg IK gives a long stride
+			# does not count.)
 			var swell := 0.0
 			var st := ps[STR_AF + k]
-			if j.force > 0 and speed > 260.0:
-				swell = smoothstep(260.0, 620.0, speed) * smoothstep(_SWELL_ST, _SWELL_ST + 0.1, maxf(st, j.qs[k]))
+			if j.force > 0:
+				var relq := q2[ti] - q2[ri]
+				if not was_strike:
+					j.st[k] = relq                  # the strike begins: this is where its smear will start
+					j.sa[k] = 0.0
+				if ln > 1.0 and relq.length_squared() > 1.0:
+					j.sa[k] += relq.angle_to(rel)
+				if speed > 260.0 and st >= j.qs[k] - 0.0005:
+					swell = smoothstep(260.0, 620.0, speed) * smoothstep(_SWELL_ST, _SWELL_ST + 0.1, st)
 			sw[k] = swell
 			j.qs[k] = st
+			if swell > 0.02:
+				j.sk[k] = maxf(j.sk[k], swell)
+				j.sf[k] = 0.0
+				j.sth[k] = 1 if j.st[k].length_squared() < ln * ln * 0.25 else 0
+			elif j.sk[k] > 0.0:
+				# the limb has arrived: the tail catches up with the tip, and two frames later the
+				# line is its plain weight again
+				j.sf[k] += (1.0 - j.sf[k]) * (1.0 - exp(-dt * 42.0))
+				if j.sf[k] > 0.7:
+					j.sk[k] = 0.0
 	elif not hold:
 		j.sdt = 0.0
 		for k in 4:
 			sm[k] = 0.0
 			sw[k] = 0.0
+			j.sk[k] = 0.0
 			drag[k] *= 0.5
 	bow[0] = ps[BOW_AF] * (L_UPPER + L_FORE) * s + drag[0]
 	bow[1] = ps[BOW_AB] * (L_UPPER + L_FORE) * s + drag[1]
@@ -949,9 +1058,7 @@ static func _fbuf(n: int) -> PackedFloat32Array:
 static var _cp := _vbuf(_MAXP * 5)      # curve samples of the 5 body parts
 static var _cn := _vbuf(_MAXP * 5)      # unit normals at those samples
 static var _cnt := PackedInt32Array([0, 0, 0, 0, 0])
-static var _sp := _vbuf(_MAXP)          # scratch strip (smears)
-static var _sn := _vbuf(_MAXP)
-static var _hw := _fbuf(_MAXP)          # half widths along a strip
+static var _hw := _fbuf(16)             # half widths along a strip
 static var _qp := _vbuf(4)
 static var _quv := _vbuf(4)
 static var _qc := PackedColorArray([Color.BLACK, Color.BLACK, Color.BLACK, Color.BLACK])
@@ -1074,45 +1181,117 @@ static func _strip(ci: CanvasItem, pts: PackedVector2Array, nrm: PackedVector2Ar
 		ci.draw_primitive(_qp, _qc, _quv)
 
 
-const _SWELL := 0.7         # a striking limb is this much wider at its fist / foot on its smear frame
-const _SWELL_ST := 0.16     # ... and it must be stretched more than this (leg_ik stretches up to 0.14)
+const _SWELL_ST := 0.16     # a limb smears only when its strike key stretches it more than this (leg_ik stretches up to 0.14)
+const _SMEAR_HEAD := 1.3    # the foot at the head of a swing's smear is drawn this much wider than the line (x strength)
+const _SMEAR_FIST := 1.75   # ... and the fist of a thrown punch: a cartoon fist, big enough to read at game size
+const _SMEAR_SPAN := 1.25   # radians of arc a swing's crescent trails its tip by at most
+const _SMEAR_IN := 0.5      # the crescent reaches this far in from the tip toward the root (fraction of the limb)
+const _SMEAR_N := 13        # samples along a crescent
+const _PART_OF := [4, 0, 3, 1]      # limb k (arm F, arm B, leg F, leg B) -> its body part slot in Rig.draw
+
+static var _uvr := PackedVector2Array([Vector2(_UVO, _UVO - 1.0), Vector2(_UVO, _UVO - 1.0), Vector2(_UVO, _UVO + 1.0), Vector2(_UVO, _UVO + 1.0)])
+
+
+## THE SMEAR of limb k (0 arm F, 1 arm B, 2 leg F, 3 leg B): ONE solid ink shape, part of the
+## figure, never a mark beside it.
+##   a limb that is THROWN (a punch: it starts folded at its root, the tip leaves along the limb)
+##       -> a GLOVE: the arm keeps the line's weight and only its last third flares into a big
+##          round fist (a cone from the shoulder read as a bat, most of all frozen in a hitstop);
+##   a limb that SWINGS (a kick, a hook: it starts far out and its tip circles the root)
+##       -> a CRESCENT behind the limb along the arc it flew: a point at the tail, and where it
+##          meets the limb its leading edge IS the outer half of the limb, the foot big at its head.
+## It is whole on the frame the strike ARRIVES (the frame hitstop freezes); on the next frame it
+## is half as long and half as thick, then the line is its plain weight again.
+static func _smear(ci: CanvasItem, j: Joints, k: int, hw: float, col: Color) -> void:
+	var amt := j.sk[k]
+	var fade := 1.0 - j.sf[k]
+	var root := j.p[_ROOT[k]]
+	var t1 := j.p[_TIP[k]] - root
+	var t0 := j.st[k]
+	var r1 := t1.length()
+	var r0 := t0.length()
+	var da := j.sa[k]
+	var head := hw * (1.0 + _SMEAR_HEAD * amt * fade)
+	var off: int = _PART_OF[k] * _MAXP
+	var n: int = _cnt[_PART_OF[k]]
+	_col(col)
+	if r1 < 4.0 or j.sth[k] == 1:
+		# THROWN: widen the limb's own curve by how far along it each sample really is
+		head = hw * (1.0 + _SMEAR_FIST * amt * fade)
+		var total := 0.0
+		for i in range(1, n):
+			total += _cp[off + i].distance_to(_cp[off + i - 1])
+		if total < 1.0:
+			return
+		var along := 0.0
+		_hw[0] = hw
+		for i in range(1, n):
+			along += _cp[off + i].distance_to(_cp[off + i - 1])
+			var s := along / total
+			_hw[i] = lerpf(hw, head, smoothstep(0.58, 0.96, s))
+		_strip(ci, _cp, _cn, off, n)
+		Ink.disc(ci, _cp[off + n - 1], head, col)
+		return
+	# SWUNG: the outer half of the limb (its middle -> its tip), turned back along the arc
+	var span := minf(absf(da), _SMEAR_SPAN) * fade
+	if span * r1 < 8.0 * j.s:
+		return
+	var sgn := signf(da)
+	var mid := (_cp[off + (n - 1) / 2] + _cp[off + n / 2]) * 0.5 - root
+	var f_lo := 1.0 - span / absf(da)             # where along the whole path the drawn part starts
+	var m := _SMEAR_N - 1
+	var inv := 1.0 / float(m)
+	var deep := _SMEAR_IN * (0.4 + 0.6 * fade)
+	var over := 1.0 + hw / r1                     # the outer edge runs along the outside of the foot
+	var po := Vector2.ZERO
+	var pi := Vector2.ZERO
+	for i in m + 1:
+		var g := float(i) * inv                   # 0 = the point of the tail, 1 = on the limb
+		var ang := -sgn * span * (1.0 - g)
+		var sc := lerpf(r0, r1, lerpf(f_lo, 1.0, g)) / r1     # the limb was that much shorter back there
+		var cs := cos(ang) * sc
+		var sn := sin(ang) * sc
+		var q := mid.lerp(t1, 1.0 - 2.0 * deep * g * sqrt(g))
+		var e := t1 * lerpf(1.0, over, g)
+		var o := root + Vector2(e.x * cs - e.y * sn, e.x * sn + e.y * cs)
+		var inn := root + Vector2(q.x * cs - q.y * sn, q.x * sn + q.y * cs)
+		if i > 0:
+			_qp[0] = po
+			_qp[1] = o
+			_qp[2] = inn
+			_qp[3] = pi
+			ci.draw_primitive(_qp, _qc, _uvr)
+		po = o
+		pi = inn
+	Ink.disc(ci, root + t1, head, col)
+
 
 ## Ink one body part along its curve: round caps, round filler where the curve turns hard.
-## cap0 = false leaves the start square (a limb that grows out of the spine needs no cap there);
-## swell > 0 widens it toward the tip (the smear of a thrust: see Rig.solve).
-static func _ink(ci: CanvasItem, part: int, hw: float, col: Color, cap0: bool = true, swell: float = 0.0) -> void:
+## cap0 = false leaves the start square (a limb that grows out of the spine needs no cap there).
+static func _ink(ci: CanvasItem, part: int, hw: float, col: Color, cap0: bool = true) -> void:
 	var off := part * _MAXP
 	var n: int = _cnt[part]
-	var tip := hw
 	_col(col)
-	if swell > 0.02:
-		var inv := 1.0 / float(n - 1)
-		for i in n:
-			var t := float(i) * inv
-			_hw[i] = hw * (1.0 + _SWELL * swell * t * t)
-		tip = _hw[n - 1]
-		_strip(ci, _cp, _cn, off, n)
-	else:
-		var k := (hw + _PAD) / hw
-		_quv[0] = Vector2(_UVO, _UVO - k)
-		_quv[1] = Vector2(_UVO, _UVO - k)
-		_quv[2] = Vector2(_UVO, _UVO + k)
-		_quv[3] = Vector2(_UVO, _UVO + k)
-		var a := _cp[off]
-		var na := _cn[off] * (hw + _PAD)
-		for i in range(1, n):
-			var b := _cp[off + i]
-			var nb := _cn[off + i] * (hw + _PAD)
-			_qp[0] = a - na
-			_qp[1] = b - nb
-			_qp[2] = b + nb
-			_qp[3] = a + na
-			ci.draw_primitive(_qp, _qc, _quv)
-			a = b
-			na = nb
+	var k := (hw + _PAD) / hw
+	_quv[0] = Vector2(_UVO, _UVO - k)
+	_quv[1] = Vector2(_UVO, _UVO - k)
+	_quv[2] = Vector2(_UVO, _UVO + k)
+	_quv[3] = Vector2(_UVO, _UVO + k)
+	var a := _cp[off]
+	var na := _cn[off] * (hw + _PAD)
+	for i in range(1, n):
+		var b := _cp[off + i]
+		var nb := _cn[off + i] * (hw + _PAD)
+		_qp[0] = a - na
+		_qp[1] = b - nb
+		_qp[2] = b + nb
+		_qp[3] = a + na
+		ci.draw_primitive(_qp, _qc, _quv)
+		a = b
+		na = nb
 	if cap0:
 		Ink.disc(ci, _cp[off], hw, col)
-	Ink.disc(ci, _cp[off + n - 1], tip, col)
+	Ink.disc(ci, _cp[off + n - 1], hw, col)
 	for i in range(1, n - 1):
 		if _cn[off + i - 1].dot(_cn[off + i + 1]) < 0.72:
 			Ink.disc(ci, _cp[off + i], hw, col)
@@ -1170,34 +1349,29 @@ static func draw(ci: CanvasItem, j: Joints, col: Color, outline: Color = Pal.LIG
 	_curve(4, p[J_SH_F], p[J_EL_F], p[J_HA_F], j.bow[0])
 	var wide_sh := p[J_SH_F].distance_squared_to(p[J_SH_B]) > 0.6     # shoulders / hips off the spine:
 	var wide_hp := p[J_HP_F].distance_squared_to(p[J_HP_B]) > 0.6     # the limbs need their own root caps
-	var s_af := 0.0
-	var s_ab := 0.0
-	var s_lf := 0.0
-	var s_lb := 0.0
-	if j.smears and j.sdt > 0.0:
-		s_af = j.sw[0]
-		s_ab = j.sw[1]
-		s_lf = j.sw[2]
-		s_lb = j.sw[3]
 	var hr := j.head_r
 	if edge:
 		var he := hw + ow
-		_ink(ci, 0, he, outline, wide_sh, s_ab)
-		_ink(ci, 1, he, outline, wide_hp, s_lb)
+		_ink(ci, 0, he, outline, wide_sh)
+		_ink(ci, 1, he, outline, wide_hp)
 		_ink(ci, 2, he, outline)
-		_ink(ci, 3, he, outline, wide_hp, s_lf)
-		_ink(ci, 4, he, outline, wide_sh, s_af)
+		_ink(ci, 3, he, outline, wide_hp)
+		_ink(ci, 4, he, outline, wide_sh)
 		if head != HEAD_NONE:
 			_head_shape(ci, j, hr + ow, outline)
-	_ink(ci, 0, hw, col, wide_sh, s_ab)
-	_ink(ci, 1, hw, col, wide_hp, s_lb)
+	if j.smears and j.sdt > 0.0:
+		for k in 4:
+			if j.sk[k] > 0.0:
+				_smear(ci, j, k, hw, col)
+	_ink(ci, 0, hw, col, wide_sh)
+	_ink(ci, 1, hw, col, wide_hp)
 	_ink(ci, 2, hw, col)
 	if wide_sh:
 		Ink.seg(ci, p[J_SH_B], p[J_SH_F], lw, col)
 	if wide_hp:
 		Ink.seg(ci, p[J_HP_B], p[J_HP_F], lw, col)
-	_ink(ci, 3, hw, col, wide_hp, s_lf)
-	_ink(ci, 4, hw, col, wide_sh, s_af)
+	_ink(ci, 3, hw, col, wide_hp)
+	_ink(ci, 4, hw, col, wide_sh)
 	if head == HEAD_NONE:
 		return
 	Ink.seg(ci, p[J_NECK], p[J_HEAD], lw, col)               # the neck stays joined when the head tilts

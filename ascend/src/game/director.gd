@@ -292,6 +292,8 @@ func _bot_choice(hand: Array) -> Dictionary:
 	for c: Dictionary in hand:
 		if c.get("locked", false):
 			continue
+		if start_job == &"novice" and c.get("kind", "") == "job":
+			return {}                   # test hook: --job=novice turns every job card down (the bare figure stays)
 		if start_job != &"" and c.get("job_id", &"") == start_job and c.get("kind", "") == "job":
 			return c
 		open.append(c)
@@ -559,7 +561,9 @@ func _start_wave(i: int) -> void:
 		for key: String in ["elite", "champ", "title", "hp_mul", "size", "face", "hp", "dmg"]:
 			if u.has(key):
 				opts[key] = u[key]
-		var e := world.spawn_enemy(u.kind, Vector2(float(u.x), float(u.y)), opts)
+		# the post is laid onto the screen as it is NOW (the formation was resolved when the stage
+		# opened; the window may have changed since — a rotation lock, a fold, a new safe area)
+		var e := world.spawn_enemy(u.kind, Cfg.place(Vector2(float(u.ax), float(u.ay))), opts)
 		if e != null and e.is_champ:
 			champ_ref = e
 		if u.wake == Formations.MIDLINE:
@@ -623,8 +627,8 @@ func _spawn_boss() -> void:
 		waves = (form.waves as Array).size()
 		_start_wave(0)
 		return
-	# top half, centred: the boss stands where a formation would
-	var at := Vector2(0.0, -260.0)
+	# top half, centred: the boss stands where a formation would (authored court coordinates)
+	var at := Cfg.place(Vector2(0.0, -260.0))
 	var base_hp := 320.0 if stage < 13 else 385.0
 	boss_ref = world.spawn_enemy(kind, world.clear_of_hero(at, 300.0), {"hp": base_hp})
 	if boss_ref != null:
@@ -678,7 +682,7 @@ func _stage_clear() -> void:
 ## and the only moment the Director takes the stick. Returns true when he leaps.
 func _leap_home() -> bool:
 	var p := world.player
-	if _leaping or p.dead or G.args.has("noregroup") or p.position.y >= REGROUP_Y:
+	if _leaping or p.dead or G.args.has("noregroup") or p.position.y >= Cfg.place_y(REGROUP_Y):
 		return false
 	var from := p.position
 	var to := Vector2(clampf(from.x, -REGROUP_X, REGROUP_X), Cfg.PLAYER_START.y)

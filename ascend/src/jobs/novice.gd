@@ -14,59 +14,94 @@ static var STANCE_N: PackedFloat32Array = Rig.pose({
 	"torso": 2, "spine": 3, "head": 0, "armF": 30, "elbowF": 10, "armB": -32, "elbowB": 12, "legF": 17, "kneeF": 4, "legB": -17, "kneeB": 5,
 })
 
-# Key times are fractions of the action. At 60 fps a 0.30 s punch is 18 frames: the strike keys
-# sit on frame 5 and are HELD one frame so the stretched drawing is always shown.
-# Every coil is a SILHOUETTE first: the striking elbow sticks out behind the back, the other hand
-# is up in front as a guard — at game size that outline is what says "a punch is coming".
+# Key times are fractions of the action; at 60 fps the jab is 18 frames, the cross 20, the kick 28.
+# Each strike is drawn the same way:
+#   frames 0-1  SNAP into the wind-up (the action's quick blend-in), a silhouette that says what
+#               is coming: the elbow / the leg far out BEHIND the body, the weight sunk back;
+#   2 frames    a moving hold: the coil gets a little deeper;
+#   1 frame     the BREAKDOWN: the hips go first and low, the striking limb is left behind (drag);
+#   1 frame     the strike arrives: the key is OVERSHOT (the limb a third longer than it is, the
+#               body thrown after it, still low) and tagged "smear": the rig draws the path the
+#               fist / foot flew on that frame;
+#   1 frame     the arrival key held (hitstop freezes exactly this drawing);
+#   then        a recoil onto the hit pose (out_back), a hold, a loose pull-back.
+# The hit event sits on the arrival key. Wind-ups and landings keep BOTH feet level on the floor
+# (the leg angles are worked out from a hip height and two foot positions), so the feet stay
+# planted while the body is thrown over them.
 static var JAB: Array = Rig.clip(STANCE_N, [
-	# coil: the lead elbow is drawn back behind the body, the lead shoulder turns away, the weight sinks
-	{"t": 0.0, "p": {"armF": -48, "elbowF": 118, "armB": 38, "elbowB": 96, "torso": -6, "spine": -10, "twist": -5, "head": 4,
-		"rootX": -4, "squash": -0.05, "legF": 18, "kneeF": 14, "legB": -16, "kneeB": 14}},
-	{"t": 0.16, "hold": true, "p": {"torso": -9, "twist": -6, "armF": -54, "squash": -0.06}},
-	# strike: 2 frames, overshot — the arm is a third longer than it is; the other elbow snaps back to the hip
-	{"t": 0.27, "p": {"armF": 93, "elbowF": -3, "strAF": 0.32, "armB": -52, "elbowB": 102, "torso": 19, "spine": 11, "twist": 8, "head": -7,
-		"rootX": 6, "squash": 0.03, "legF": 26, "kneeF": 24, "legB": -24, "kneeB": 3}, "e": "in_quad", "smear": 1},
-	{"t": 0.3, "hold": true, "p": {}},
-	# settle onto the hit pose, hold it
-	{"t": 0.4, "prev": true, "p": {"strAF": 0.05, "elbowF": 3, "torso": 15, "spine": 6, "twist": 6, "rootX": 5, "squash": 0, "armB": -46}, "e": "out_back"},
-	{"t": 0.52, "hold": true, "p": {"torso": 13, "head": -5}},
-	# pull back through a loose arm (this is where the cross takes over), then stand
-	{"t": 0.76, "p": {"armF": 34, "elbowF": 66, "armB": -34, "elbowB": 46, "torso": 3, "spine": 2, "twist": 0, "legF": 18, "kneeF": 9, "legB": -17, "kneeB": 8}, "e": "in_out_quad"},
-	{"t": 1.0, "p": {}, "e": "settle"},
-], {"lag": {"head": 0.03}})
+	# wind-up: the lead elbow far back behind the body with the fist under the shoulder, the rear
+	# fist up in front of the face, the lead shoulder turned away, the knees loaded
+	{"t": 0.0, "p": {"armF": -75, "elbowF": 155, "armB": 42, "elbowB": 112, "torso": -7, "spine": -9, "twist": -6, "head": 7,
+		"rootX": -5, "squash": -0.07, "legF": 38, "kneeF": 49, "legB": -6, "kneeB": 33}},
+	{"t": 0.155, "hold": true, "p": {"torso": -11, "twist": -7, "armF": -82, "squash": -0.09, "rootX": -6}},
+	# breakdown: the hips drive off the rear leg, low; the chest is only upright and the fist is still behind
+	{"t": 0.225, "p": {"rootX": 2, "torso": 3, "spine": -5, "twist": -3, "head": 3, "armF": -94, "elbowF": 150, "armB": 22, "elbowB": 118,
+		"squash": -0.08, "legF": 46, "kneeF": 61, "legB": -7, "kneeB": 41}, "e": "in_quad"},
+	# strike: thrown from the rear leg, long and LOW; the fist arrives a third too far, the rear elbow snaps back
+	{"t": 0.27, "p": {"armF": 95, "elbowF": -5, "strAF": 0.4, "armB": -58, "elbowB": 112, "torso": 24, "spine": 13, "twist": 9, "head": -12,
+		"rootX": 9, "squash": -0.05, "legF": 45, "kneeF": 51, "legB": -39, "kneeB": 0, "strLB": 0.09}, "e": "in_cubic", "smear": 1},
+	{"t": 0.31, "hold": true, "p": {}},
+	# recoil onto the hit pose (a jab snaps back a little, the body comes up), hold it
+	{"t": 0.43, "prev": true, "p": {"strAF": 0.03, "armF": 88, "elbowF": 9, "torso": 15, "spine": 6, "twist": 6, "head": -6, "rootX": 6,
+		"squash": 0, "armB": -48, "strLB": 0.05, "legF": 37, "kneeF": 40, "legB": -34, "kneeB": 0}, "e": "out_back"},
+	{"t": 0.6, "hold": true, "p": {"torso": 13, "armF": 86}},
+	# the fist comes home to the guard (this is where the cross takes over), then the stance
+	{"t": 0.8, "p": {"armF": 36, "elbowF": 104, "armB": 22, "elbowB": 96, "torso": 2, "spine": 2, "twist": -1,
+		"legF": 30, "kneeF": 31, "legB": -13, "kneeB": 14}, "e": "in_out_quad"},
+	{"t": 1.0, "p": {}, "e": "out_quad"},
+], {"lag": {"head": 0.035}})
 
 static var CROSS: Array = Rig.clip(STANCE_N, [
-	# load the rear hand at the cheek, its elbow back; the lead hand folds in as the guard; the shoulders turn away
-	{"t": 0.0, "p": {"armB": -42, "elbowB": 138, "armF": 52, "elbowF": 88, "torso": -8, "spine": -12, "twist": 6, "head": 5,
-		"rootX": -3, "squash": -0.05, "legF": 16, "kneeF": 14, "legB": -18, "kneeB": 16}},
-	{"t": 0.16, "hold": true, "p": {"torso": -11, "twist": 7, "armB": -48, "squash": -0.06}},
-	# strike: the rear shoulder whips through, the lead elbow snaps back behind the body
-	{"t": 0.27, "p": {"armB": 97, "elbowB": -4, "strAB": 0.35, "armF": -56, "elbowF": 106, "torso": 27, "spine": 14, "twist": -9, "head": -10,
-		"rootX": 8, "squash": 0.04, "legF": 29, "kneeF": 28, "legB": -26, "kneeB": 2}, "e": "in_quad", "smear": 1},
-	{"t": 0.3, "hold": true, "p": {}},
-	{"t": 0.4, "prev": true, "p": {"strAB": 0.06, "elbowB": 2, "torso": 22, "spine": 8, "twist": -7, "rootX": 7, "squash": 0, "armF": -50}, "e": "out_back"},
-	{"t": 0.55, "hold": true, "p": {"torso": 20, "head": -8}},
-	{"t": 0.78, "p": {"armB": 30, "elbowB": 64, "armF": -6, "elbowF": 50, "torso": 6, "spine": 3, "twist": -1, "rootX": 1, "legF": 20, "kneeF": 12, "legB": -17, "kneeB": 9}, "e": "in_out_quad"},
-	{"t": 1.0, "p": {}, "e": "settle"},
-], {"lag": {"head": 0.03}})
+	# wind-up: the lead hand stays OUT, measuring; the rear fist is cocked at the shoulder with its
+	# elbow straight back; the chest turns away and the weight sits on the bent rear leg
+	{"t": 0.0, "p": {"armF": 64, "elbowF": 38, "armB": -70, "elbowB": 148, "torso": -15, "spine": -14, "twist": 8, "head": 10,
+		"rootX": -6, "squash": -0.08, "legF": 40, "kneeF": 49, "legB": -1, "kneeB": 40}},
+	{"t": 0.17, "hold": true, "p": {"torso": -20, "twist": 9, "armB": -80, "squash": -0.1, "rootX": -8, "armF": 70, "elbowF": 30,
+		"legF": 44, "kneeF": 55, "legB": 2, "kneeB": 47}},
+	# breakdown: hips and the rear shoulder come through low, the fist is left behind, the lead hand starts back
+	{"t": 0.245, "p": {"rootX": 3, "torso": 5, "spine": -9, "twist": 2, "head": 1, "armB": -98, "elbowB": 150, "armF": 26, "elbowF": 62,
+		"squash": -0.09, "legF": 48, "kneeF": 62, "legB": -8, "kneeB": 41}, "e": "in_quad"},
+	# strike: the whole body turns through — rear shoulder first, head down behind it — and the lead
+	# arm is thrown straight back: one long spear from the rear heel to the fist
+	{"t": 0.29, "p": {"armB": 99, "elbowB": -6, "strAB": 0.46, "armF": -84, "elbowF": 24, "strAF": 0.08, "torso": 37, "spine": 17, "twist": -12, "head": -19,
+		"rootX": 12, "squash": -0.05, "legF": 48, "kneeF": 55, "legB": -42, "kneeB": 0, "strLB": 0.12}, "e": "in_cubic", "smear": 1},
+	{"t": 0.33, "hold": true, "p": {}},
+	{"t": 0.47, "prev": true, "p": {"strAB": 0.05, "armB": 93, "elbowB": 7, "strAF": 0, "armF": -66, "elbowF": 46, "torso": 27, "spine": 9, "twist": -8,
+		"head": -11, "rootX": 9, "squash": 0, "strLB": 0.06, "legF": 41, "kneeF": 45, "legB": -37, "kneeB": 0}, "e": "out_back"},
+	{"t": 0.62, "hold": true, "p": {"torso": 24, "armB": 90}},
+	{"t": 0.82, "p": {"armB": 30, "elbowB": 86, "armF": 14, "elbowF": 70, "torso": 6, "spine": 3, "twist": -1, "rootX": 2,
+		"legF": 30, "kneeF": 28, "legB": -13, "kneeB": 14}, "e": "in_out_quad"},
+	{"t": 1.0, "p": {}, "e": "out_quad"},
+], {"lag": {"head": 0.035}})
 
-# 0.46 s = 27.6 frames: the strike key sits on frame 8.
 static var KICK: Array = Rig.clip(STANCE_N, [
-	# chamber: knee up, heel tucked, the standing leg sinks, the hands come up
-	{"t": 0.0, "p": {"legF": 58, "kneeF": 118, "legB": -4, "kneeB": 16, "torso": -6, "spine": 10, "head": 2, "armF": 42, "elbowF": 82, "armB": -28, "elbowB": 64,
-		"rootX": -2, "squash": -0.06}},
-	{"t": 0.2, "hold": true, "p": {"legF": 66, "kneeF": 126, "torso": -9, "squash": -0.08}},
-	# strike: the leg snaps out past its length, the body arches away from it, the arms fly back
-	{"t": 0.29, "p": {"legF": 97, "kneeF": -4, "strLF": 0.32, "legB": 5, "kneeB": 2, "torso": -27, "spine": -14, "head": 12, "twist": -5,
-		"armF": -44, "elbowF": 22, "armB": 72, "elbowB": 28, "rootX": 5, "rootY": -2, "squash": 0.06}, "e": "in_quad", "smear": 1},
-	{"t": 0.32, "hold": true, "p": {}},
-	{"t": 0.4, "prev": true, "p": {"strLF": 0.06, "kneeF": 3, "torso": -22, "spine": -8, "squash": 0}, "e": "out_back"},
-	{"t": 0.53, "hold": true, "p": {"legF": 94, "torso": -20}},
-	# fold the leg back, step down into a small squash, stand
-	{"t": 0.7, "p": {"legF": 60, "kneeF": 112, "legB": -2, "kneeB": 12, "torso": -6, "spine": 8, "armF": 30, "elbowF": 70, "armB": -16, "elbowB": 56}, "e": "in_out_quad"},
-	{"t": 0.87, "p": {"legF": 22, "kneeF": 22, "legB": -16, "kneeB": 18, "torso": 6, "spine": 6, "squash": -0.06}, "e": "in_quad"},
-	{"t": 1.0, "p": {}, "e": "settle"},
-], {"lag": {"head": 0.03, "armB": 0.02}})
+	# wind-up: the kicking leg swings far BACK, heel up, the body tips forward over the standing
+	# leg and the arms cross it (the leg must start far out: that is what makes its smear an arc)
+	{"t": 0.0, "p": {"legF": -40, "kneeF": 36, "legB": 5, "kneeB": 15, "torso": 17, "spine": 10, "head": -9, "twist": 5,
+		"armF": 62, "elbowF": 58, "armB": -52, "elbowB": 36, "rootX": -3, "squash": -0.06}},
+	{"t": 0.2, "hold": true, "p": {"legF": -50, "kneeF": 44, "torso": 22, "squash": -0.09, "armF": 70, "armB": -60}},
+	# breakdown: the KNEE comes through first, the foot still dragging behind it; the chest is
+	# already going back the other way and the arms start to open
+	{"t": 0.25, "p": {"legF": 30, "kneeF": 98, "legB": 6, "kneeB": 10, "torso": -5, "spine": -4, "head": 4, "twist": 0,
+		"armF": 8, "elbowF": 40, "armB": 28, "elbowB": 30, "rootX": 1, "squash": -0.03}, "e": "in_quad"},
+	# strike: the shin whips out and up past its length; the body is thrown back the other way,
+	# up on the standing toes, the arms fly apart
+	{"t": 0.285, "p": {"legF": 103, "kneeF": -4, "strLF": 0.36, "legB": 7, "kneeB": 1, "strLB": 0.06, "torso": -30, "spine": -15, "head": 17, "twist": -5,
+		"armF": -72, "elbowF": 18, "armB": 112, "elbowB": 22, "rootX": 5, "rootY": -3, "squash": 0.07}, "e": "in_cubic", "smear": 1},
+	{"t": 0.325, "hold": true, "p": {}},
+	{"t": 0.41, "prev": true, "p": {"strLF": 0.04, "legF": 96, "kneeF": 4, "torso": -22, "spine": -8, "head": 10, "squash": 0, "rootY": 0, "strLB": 0,
+		"armB": 100}, "e": "out_back"},
+	{"t": 0.5, "hold": true, "p": {"legF": 92, "torso": -19}},
+	# the leg comes DOWN like an axe and the body falls onto it: it hangs, then it is on the floor
+	# a step ahead — low, wide, the arms thrown out for balance
+	{"t": 0.63, "p": {"legF": 45, "kneeF": 34, "legB": -19, "kneeB": 24, "torso": 16, "spine": 10, "head": -8, "armF": -46, "elbowF": 28, "armB": 68, "elbowB": 26,
+		"rootX": 3, "squash": -0.13, "twist": -2}, "e": "in_quad"},
+	{"t": 0.71, "hold": true, "p": {"squash": -0.08, "torso": 13}},
+	# up out of the landing a little too far, and home
+	{"t": 0.87, "p": {"legF": 24, "kneeF": 12, "legB": -19, "kneeB": 6, "torso": -1, "spine": 0, "head": 2, "armF": -8, "elbowF": 18, "armB": 18, "elbowB": 20,
+		"rootX": 1, "squash": 0.035}, "e": "out_quad"},
+	{"t": 1.0, "p": {}, "e": "in_out_sine"},
+], {"lag": {"head": 0.035, "armB": 0.02}})
 
 
 func _init() -> void:
@@ -82,30 +117,58 @@ func _init() -> void:
 	aim_range = 200.0
 	stance = STANCE_N
 	# cycle_px sizes the stride so the planted foot does not slide at the hero's run speed
-	run_style = Rig.run_style({"lean": 18.0, "arm_swing": 56.0, "arm_f": -6.0, "arm_b": -6.0, "elbow": 70.0, "knee": 68.0, "bob": 3.6,
+	run_style = Rig.run_style({"lean": 20.0, "arm_swing": 58.0, "arm_f": -4.0, "arm_b": -8.0, "elbow": 74.0, "knee": 70.0, "bob": 3.8, "sink": 3.0, "sq": 0.03,
 		"cycle_px": TAU / Player.RUN_PHASE_PER_PX})
+
+
+## He cannot stand still. On top of the breathing idle, every few seconds he bounces twice in the
+## knees — down, up a little too far, down again smaller — and his arms and head follow a beat
+## late: they lift as the body drops and flop as it comes up. The feet stay where they are.
+const TIC_EVERY := 3.7
+const TIC_LEN := 0.66
+const TIC_DIP := 6.0        # px the hips drop on the first bounce
+static var _TIC_U := PackedFloat32Array([0.0, 0.12, 0.3, 0.47, 0.64, 0.8, 1.0])
+static var _TIC_D := PackedFloat32Array([0.0, 1.0, -0.4, 0.6, -0.22, 0.1, 0.0])
+
+func idle_pose(_p: Player, out: PackedFloat32Array, time: float) -> void:
+	Rig.idle(out, stance, time, 1.25)
+	var u := fposmod(time + 1.3, TIC_EVERY) / TIC_LEN
+	if u >= 1.0:
+		return
+	var d := Rig.keyed(_TIC_U, _TIC_D, u)
+	var late := Rig.keyed(_TIC_U, _TIC_D, maxf(u - 0.1, 0.0))
+	# the same hips Rig.idle planted, lower by the bounce
+	Rig.plant(out, stance, out[Rig.ROOT_X] - stance[Rig.ROOT_X], (0.9 - sin(time * 2.5) * 0.9) * 1.25 + maxf(d, -0.25) * TIC_DIP)
+	out[Rig.SQUASH] -= d * 0.035
+	out[Rig.TORSO] += d * 2.5
+	out[Rig.SPINE] += d * 4.0
+	out[Rig.HEAD] -= late * 5.0
+	out[Rig.ARM_F] += late * 9.0
+	out[Rig.ARM_B] -= late * 9.0
+	out[Rig.ELBOW_F] += late * 13.0
+	out[Rig.ELBOW_B] += late * 11.0
 
 
 func basic(_p: Player, step: int) -> Dictionary:
 	match step:
 		0:
 			return {
-				"id": &"novice_jab", "kind": &"basic", "dur": 0.30, "aspd": true, "clip": JAB, "move": 0.85, "cancel": 0.62,
-				"lunge": {"from": 0.14, "to": 0.29, "dist": 46.0, "stop": 40.0},
+				"id": &"novice_jab", "kind": &"basic", "dur": 0.30, "aspd": true, "clip": JAB, "move": 0.85, "cancel": 0.62, "blend": 0.034,
+				"lunge": {"from": 0.19, "to": 0.275, "dist": 46.0, "stop": 40.0},
 				"events": [{"t": 0.27, "fn": _jab_hit}],
 			}
 		1:
 			return {
-				"id": &"novice_cross", "kind": &"basic", "dur": 0.34, "aspd": true, "clip": CROSS, "move": 0.85, "cancel": 0.62,
+				"id": &"novice_cross", "kind": &"basic", "dur": 0.34, "aspd": true, "clip": CROSS, "move": 0.85, "cancel": 0.62, "blend": 0.034,
 				"aim_back": 1.0,
-				"lunge": {"from": 0.14, "to": 0.29, "dist": 46.0, "stop": 40.0},
-				"events": [{"t": 0.27, "fn": _cross_hit}],
+				"lunge": {"from": 0.2, "to": 0.295, "dist": 46.0, "stop": 40.0},
+				"events": [{"t": 0.29, "fn": _cross_hit}],
 			}
 	return {
-		"id": &"novice_kick", "kind": &"basic", "dur": 0.46, "aspd": true, "clip": KICK, "move": 0.4, "cancel": 0.7,
+		"id": &"novice_kick", "kind": &"basic", "dur": 0.46, "aspd": true, "clip": KICK, "move": 0.4, "cancel": 0.7, "blend": 0.034,
 		"aim_pose": 0.35, "aim_leg": 1.0,
-		"lunge": {"from": 0.14, "to": 0.32, "dist": 54.0, "stop": 46.0},
-		"events": [{"t": 0.28, "fn": _kick_hit}],
+		"lunge": {"from": 0.2, "to": 0.29, "dist": 54.0, "stop": 46.0},
+		"events": [{"t": 0.285, "fn": _kick_hit}],
 	}
 
 
@@ -137,6 +200,7 @@ func _fx_punch(_p: Player) -> void:
 	Sfx.play(&"swing", 0.7)
 
 
-func _fx_kick(p: Player) -> void:
+## The kick neither: the crescent behind the leg is drawn by the rig, along the arc the foot
+## really flew. (A second arc from the chest doubled it and hung in the air after the leg had gone.)
+func _fx_kick(_p: Player) -> void:
 	Sfx.play(&"swing_heavy", 0.8)
-	G.fx.slash(p.chest() + Vector2(0, 14), p.aim.angle(), 58.0 * p.area(), 150.0, {"thick": 15.0, "life": 0.16, "sweep": float(p.facing), "squash": 0.6})

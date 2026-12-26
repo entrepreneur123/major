@@ -198,9 +198,9 @@ func _open_side(pp: Vector2, v: Vector2) -> float:
 	return 0.0
 
 
-## Distance from `from` along `dir` to the arena border.
+## Distance from `from` along `dir` to the edge of the screen.
 static func _edge_len(from: Vector2, dir: Vector2) -> float:
-	var a := Cfg.ARENA
+	var a := Cfg.VIEW
 	var best := 4000.0
 	if dir.x > 0.0001:
 		best = minf(best, (a.end.x - from.x) / dir.x)

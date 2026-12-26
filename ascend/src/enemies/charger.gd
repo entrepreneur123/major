@@ -102,8 +102,8 @@ func _hold(dt: float, mult: float) -> void:
 ## The part of the screen where this whole body is visible: inside the view, below the HUD, above
 ## the control zone under the thumbs. World space.
 func _view(margin: float) -> Rect2:
-	# One-screen arena: the whole court is always on screen, so the visible field IS the arena.
-	var a := Cfg.ARENA
+	# The field is the screen; the part of it that neither the HUD strip nor the buttons cover is Cfg.FIELD.
+	var a := Cfg.FIELD
 	var top := a.position.y + body_h * draw_scale + margin
 	var bottom := a.end.y - margin
 	var half_w := maxf(a.size.x * 0.5 - radius * draw_scale - margin, 1.0)

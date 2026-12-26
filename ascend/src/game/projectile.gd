@@ -89,7 +89,7 @@ func tick(dt: float) -> void:
 			if landed or not p.is_invuln():
 				_end()
 				return
-	if travelled >= max_range or not Cfg.ARENA.grow(60.0).has_point(position):
+	if travelled >= max_range or not Cfg.VIEW.grow(60.0).has_point(position):
 		_end()
 		return
 	queue_redraw()

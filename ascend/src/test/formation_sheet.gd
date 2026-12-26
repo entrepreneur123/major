@@ -134,10 +134,10 @@ func _draw_board() -> void:
 	ci.draw_string(head, Vector2(28, 54), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Pal.DARK)
 	ci.draw_string(font, Vector2(28, 86), String(_form.idea), HORIZONTAL_ALIGNMENT_LEFT, vs.x - 56.0, 20, Pal.DARK)
 	# the court, fitted under the header
-	var a := Cfg.ARENA
+	var a := Cfg.VIEW                    # the whole screen: the field has no box any more
 	var top := 150.0
 	var k := minf((vs.x - 60.0) / a.size.x, (vs.y - top - 70.0) / a.size.y)
-	var org := Vector2(vs.x * 0.5, top + a.size.y * k * 0.5)
+	var org := Vector2(vs.x * 0.5, top) - a.position * k - Vector2(a.size.x * 0.5 * k, 0.0)
 	var court := Rect2(org + a.position * k, a.size * k)
 	ci.draw_rect(court, Pal.DARK, false, 3.0)
 	ci.draw_line(Vector2(court.position.x, org.y), Vector2(court.end.x, org.y), Pal.DARK, 2.0)

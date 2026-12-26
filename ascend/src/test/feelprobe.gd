@@ -6,6 +6,7 @@ extends Node
 ##   light medium heavy blade blade_heavy skill shot blast proc   one hit of that class
 ##   crit        a medium hit that crits            kill      a medium hit that kills
 ##   heavykill   a heavy crit that kills (impact frame)
+##   wallkill    the same, two steps from the court wall: the body is thrown into it and bursts there
 ##   triple      one swing kills three              explosion World.explode on a group
 ##   dash        the hero dashes                    hurt / hurtbig   the hero is hit
 ##   frame       Fx.impact_frame on its own         kit       every job-facing effect call, in a row
@@ -57,10 +58,10 @@ var _ac_sum: float = 0.0           #     a freeze only ever happens mid-attack)
 
 class Court extends Node2D:
 	func _draw() -> void:
-		var a := Cfg.ARENA
-		draw_rect(a.grow(900.0), Pal.LIGHT)
-		draw_rect(a, Pal.DARK, false, 3.0)
-		draw_line(Vector2(a.position.x, a.get_center().y), Vector2(a.end.x, a.get_center().y), Pal.DARK, 2.0)
+		# the game's own plain ground (World.draw_floor): no box, the midline at y = 0
+		var v := Cfg.VIEW.grow(900.0)
+		draw_rect(v, Pal.LIGHT)
+		draw_line(Vector2(v.position.x, 0.0), Vector2(v.end.x, 0.0), Pal.COURT_MID, World.MIDLINE_W)
 
 
 func _ready() -> void:
@@ -189,6 +190,12 @@ func _scene(id: StringName, t: float) -> void:
 			_at(t - 0.6, func() -> void:
 				_clear()
 				_dummy(Vector2(40.0, 60.0), 3.0))
+			_at(t, func() -> void: _swing(&"heavy", true, &"skill"))
+		&"wallkill":
+			_at(t - 0.6, func() -> void:
+				_clear()
+				w.player.position = Vector2(110.0, 60.0)
+				_dummy(Vector2(215.0, 60.0), 3.0))
 			_at(t, func() -> void: _swing(&"heavy", true, &"skill"))
 		&"triple":
 			_at(t - 0.6, func() -> void:

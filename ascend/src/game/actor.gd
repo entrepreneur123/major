@@ -36,6 +36,8 @@ const REEL_CARRY := 520.0        # px/s: faster than this, the body is still bei
 ## A knock of at least this many px is a throw: stretch on leaving, speed lines, dust where it stops.
 const KNOCK_THROW_MIN := 28.0
 const KNOCK_SKID_MIN := 52.0
+const KNOCK_HOP_MAX := 26.0       # a launch this low that comes with a slide is a hop, not a juggle
+const KNOCK_HOP_GRAV := 3.0
 
 var world: World
 var hp: float = 1.0
@@ -75,6 +77,8 @@ var _reel_vel: float = 0.0
 var _launched: bool = false
 var _kb_throw: float = 0.0        # > 0: a throw of this many px was ordered and has not left yet
 var _kb_skid: bool = false        # a long slide is running: dust where it ends
+var _kb_hop: bool = false         # the knock took its feet off the floor: it comes down hard, with dust
+var _grav_k: float = 1.0          # gravity scale of the current hop (a knock's little hop is snappy)
 var overkill: float = 0.0         # set by the killing blow: how far past zero it went, in max-HP units (0..2)
 
 static var _flat_cache: Dictionary = {}
@@ -113,7 +117,12 @@ func knockback(dir: Vector2, dist: float, launch_h: float = 0.0) -> void:
 				G.fx.wake(self)
 			_kb_throw = maxf(_kb_throw, dist)
 	if launch_h > 0.0:
-		vz = maxf(vz, sqrt(2.0 * Cfg.GRAVITY * launch_h))
+		# the little hop that comes with a slide is SNAPPY (three times the gravity): the body is
+		# back on its feet as the slide ends, it never hangs in the air after it has stopped
+		var hop := launch_h <= KNOCK_HOP_MAX and dist > 0.0 and z <= 0.5
+		_grav_k = KNOCK_HOP_GRAV if hop else 1.0
+		_kb_hop = hop and dist >= KNOCK_THROW_MIN
+		vz = maxf(vz, sqrt(2.0 * Cfg.GRAVITY * _grav_k * launch_h))
 		z = maxf(z, 0.6)
 		_launched = true
 
@@ -318,17 +327,25 @@ func tick_body(dt: float) -> void:
 				G.fx.dust(position, 4, 110.0)
 	if z > 0.0 or vz > 0.0:
 		var fall := vz
-		vz -= Cfg.GRAVITY * dt
+		vz -= Cfg.GRAVITY * _grav_k * dt
 		z += vz * dt
 		if z <= 0.0:
 			z = 0.0
 			vz = 0.0
+			_grav_k = 1.0
 			if _launched:
 				_launched = false
 				var hard := clampf(-fall / 700.0, 0.0, 1.0)
-				pop_squash(1.0 + 0.3 * hard, 1.0 - 0.28 * hard)
-				if hard > 0.45 and G.fx != null:
+				if _kb_hop:
+					# knocked off its feet: it comes down flat and wide, and the floor answers
+					_kb_hop = false
+					_kb_skid = false
+					hard = maxf(hard, 0.75)
+					if not dead and G.fx != null:
+						G.fx.dust(position, 4, 110.0)
+				elif hard > 0.45 and G.fx != null:
 					G.fx.dust(position, 2, 70.0)
+				pop_squash(1.0 + 0.3 * hard, 1.0 - 0.28 * hard)
 			on_land()
 	if flash > 0.0:
 		flash -= dt

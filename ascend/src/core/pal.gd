@@ -52,6 +52,18 @@ const COURT_MID := Color("b0b3bb")      # the court's midline (lighter and thinn
 const TRACK := Color("e4e6ea")          # empty part of a bar; the flat mark under an airborne body
 
 
+# --- V4 shared contract (the look decision of 2026-12-26) -------------------------------------------
+# The act's colours and the two constants of the hand-made look. The scene pass sets the act colours
+# when it paints a stage; everything else only READS them (at run time: never copy into a const).
+static var GROUND := Color("d8a51f")    # the act colour the fight stands on (edge to edge)
+static var SKY := Color("e3b53a")       # the horizon band's sky
+static var RIDGE := Color("b9b4a8")     # flat grey of the far plane
+static var SHADOW := Color("b5861a")    # flat one-tone cast shadow on GROUND
+static var PAPER := Color("fbf7ec")     # warm paper white: the fill of every drawn thing
+static var INK := Color("2a1c17")       # the one warm dark ink
+static var act_rev: int = 0             # goes up whenever the act colours changed
+
+
 static func a(c: Color, alpha: float) -> Color:
 	return Color(c.r, c.g, c.b, c.a * alpha)
 

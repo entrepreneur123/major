@@ -77,6 +77,8 @@ var _hooks: Dictionary = {}
 var _ev_i: int = 0
 var _act_serial: int = 0
 var _lunge_prev: float = 0.0
+var _clip_f: float = 0.0           # the action clip: where the last tick left it, and where it was drawn
+var _clip_s: float = 0.0
 var _blend_from := Rig.new_pose()
 var _target := Rig.new_pose()
 var _loco := Rig.new_pose()        # locomotion pose used for the free-legs layer
@@ -106,71 +108,123 @@ static var DOWN_POSE: PackedFloat32Array = Rig.pose({
 # ---- body animation shared by every job (the figure faces right; see Rig for the channels) ----
 const DEATH_LEN := 0.9
 const SKID_LEN := 0.34
-const LAND_LEN := 0.3
+const LAND_LEN := 0.38
 
-## Struck from the front: SNAP back (squashed, head left behind), hold it a beat, stagger the
-## other way. Played over the length of the stun; the stance takes over from the last key.
+## Struck from the front: the blow lifts the hero onto the back foot — chest and head thrown
+## back in one bow, the front knee jerked up, one arm flung high and the other out behind. That
+## drawing is held (hitstop freezes it), then the weight comes down HARD on the front foot, folded
+## over it with the head whipping down, and rocks back up. Played over the length of the stun;
+## the stance takes over from the last key.
 static var HURT_B: Array = Rig.clip(Rig.STANCE, [
-	{"t": 0.0, "p": {"torso": -27, "spine": -30, "head": 30, "armF": 104, "elbowF": 16, "armB": 34, "elbowB": 44, "strAF": 0.12,
-		"legF": 26, "kneeF": 10, "legB": -22, "kneeB": 30, "rootX": -5, "squash": -0.1, "headSq": 0.12, "twist": -3}},
-	{"t": 0.3, "hold": true, "p": {"torso": -32, "head": 20, "squash": -0.06, "armF": 112, "armB": 40}},
-	{"t": 0.66, "p": {"torso": -15, "spine": -8, "head": -16, "armF": -22, "elbowF": 44, "armB": 62, "elbowB": 50,
-		"legF": 20, "kneeF": 22, "legB": -26, "kneeB": 20, "rootX": -2, "squash": 0.05, "headSq": -0.06}, "e": "out_back"},
-	{"t": 1.0, "p": {"torso": -5, "spine": -2, "head": -6, "armF": 6, "elbowF": 34, "armB": 16, "elbowB": 34,
-		"legF": 14, "kneeF": 14, "legB": -16, "kneeB": 14}, "e": "in_out_sine"},
-])
-## Struck from behind: pitched forward over the front knee.
+	{"t": 0.0, "p": {"torso": -24, "spine": -36, "head": -18, "armF": 128, "elbowF": 36, "strAF": 0.1, "armB": -42, "elbowB": 26,
+		"legF": 56, "kneeF": 82, "legB": -13, "kneeB": 7, "rootX": -6, "squash": 0.07, "headSq": 0.1, "twist": -4}},
+	{"t": 0.24, "hold": true, "p": {"torso": -30, "spine": -40, "head": -26, "armF": 140, "armB": -52, "legF": 62, "squash": 0.04}},
+	{"t": 0.6, "p": {"torso": 15, "spine": 15, "head": 20, "armF": 20, "elbowF": 26, "armB": 30, "elbowB": 36,
+		"legF": 26, "kneeF": 36, "legB": -24, "kneeB": 28, "rootX": -2, "squash": -0.11, "headSq": -0.07}, "e": "in_quad"},
+	{"t": 1.0, "p": {"torso": 3, "spine": 3, "head": 2, "armF": 16, "elbowF": 28, "armB": -12, "elbowB": 28,
+		"legF": 17, "kneeF": 12, "legB": -17, "kneeB": 12}, "e": "in_out_sine"},
+], {"lag": {"head": 0.04, "armF": 0.03}})
+## Struck from behind: the back hollows, chest and hips shoved forward, head snapped back, both
+## arms left behind and the rear heel kicked up; then a stumble forward onto the front foot.
 static var HURT_F: Array = Rig.clip(Rig.STANCE, [
-	{"t": 0.0, "p": {"torso": 36, "spine": 30, "head": -34, "armF": -52, "elbowF": 16, "armB": -76, "elbowB": 12, "strAB": 0.12,
-		"legF": 34, "kneeF": 34, "legB": -18, "kneeB": 6, "rootX": 5, "squash": -0.1, "headSq": 0.12, "twist": 3}},
-	{"t": 0.3, "hold": true, "p": {"torso": 41, "head": -24, "squash": -0.06, "armB": -84}},
-	{"t": 0.66, "p": {"torso": 22, "spine": 12, "head": 14, "armF": 34, "elbowF": 40, "armB": -18, "elbowB": 40,
-		"legF": 30, "kneeF": 30, "legB": -14, "kneeB": 18, "rootX": 2, "squash": 0.05, "headSq": -0.06}, "e": "out_back"},
-	{"t": 1.0, "p": {"torso": 9, "spine": 5, "head": 4, "armF": 20, "elbowF": 32, "armB": -8, "elbowB": 28,
-		"legF": 18, "kneeF": 18, "legB": -12, "kneeB": 12}, "e": "in_out_sine"},
-])
-## Dash: thrown flat and long along the line of travel, gathering into a crouch on arrival.
+	{"t": 0.0, "p": {"torso": 26, "spine": -34, "head": -30, "armF": -44, "elbowF": 64, "armB": -112, "elbowB": 12, "strAB": 0.1,
+		"legF": 24, "kneeF": 26, "legB": -34, "kneeB": 84, "rootX": 6, "squash": 0.07, "headSq": 0.1, "twist": 4}},
+	{"t": 0.24, "hold": true, "p": {"torso": 31, "spine": -38, "head": -36, "armB": -122, "armF": -52, "legB": -40, "squash": 0.04}},
+	{"t": 0.6, "p": {"torso": 38, "spine": 20, "head": 20, "armF": 54, "elbowF": 34, "armB": 26, "elbowB": 30,
+		"legF": 38, "kneeF": 48, "legB": -28, "kneeB": 14, "rootX": 3, "squash": -0.11, "headSq": -0.07}, "e": "in_quad"},
+	{"t": 1.0, "p": {"torso": 10, "spine": 5, "head": 2, "armF": 22, "elbowF": 32, "armB": -8, "elbowB": 28,
+		"legF": 18, "kneeF": 16, "legB": -14, "kneeB": 12}, "e": "in_out_sine"},
+], {"lag": {"head": 0.04, "armB": 0.03}})
+## Dash (ten frames): a DART — head first, the rear leg and both arms streaming out behind,
+## stretched — that barely changes while it flies, then a hard landing in a runner's lunge: the
+## lead knee folded under the chest, the rear leg long behind on its toe (never a knee or a shin
+## on the floor), one hand down ahead and the other arm still out behind. LAND takes over from there.
 static var DASH: Array = Rig.clip(Rig.STANCE, [
-	{"t": 0.0, "p": {"torso": 60, "spine": -12, "head": -34, "armF": -66, "elbowF": 8, "strAF": 0.1, "armB": -90, "elbowB": 6, "strAB": 0.2,
-		"legF": 56, "kneeF": 98, "legB": -58, "kneeB": 2, "strLB": 0.3, "rootY": 9, "twist": 3}},
-	{"t": 0.4, "p": {"torso": 68, "spine": -6, "head": -40, "armF": -78, "elbowF": 4, "strAF": 0.14, "armB": -100, "elbowB": 4, "strAB": 0.22,
-		"legF": 70, "kneeF": 84, "legB": -64, "kneeB": 6, "strLB": 0.22, "rootY": 11, "twist": 3}, "e": "spline"},
-	{"t": 0.78, "p": {"torso": 46, "spine": 12, "head": -24, "armF": -34, "elbowF": 30, "armB": -58, "elbowB": 20,
-		"legF": 52, "kneeF": 62, "legB": -34, "kneeB": 30, "rootY": 7}, "e": "spline"},
-	{"t": 1.0, "p": {"torso": 28, "spine": 18, "head": -14, "armF": 8, "elbowF": 52, "armB": -40, "elbowB": 32,
-		"legF": 36, "kneeF": 46, "legB": -28, "kneeB": 42, "rootY": 3, "squash": -0.13}, "e": "spline"},
+	{"t": 0.0, "p": {"torso": 76, "spine": -8, "head": -48, "armF": -86, "elbowF": 4, "strAF": 0.26, "armB": -104, "elbowB": 4, "strAB": 0.32,
+		"legF": 62, "kneeF": 116, "legB": -74, "kneeB": 0, "strLB": 0.44, "rootY": 12, "twist": 3}},
+	{"t": 0.52, "p": {"torso": 70, "spine": -3, "head": -42, "armF": -94, "elbowF": 6, "strAF": 0.14, "armB": -110, "elbowB": 6, "strAB": 0.18,
+		"legF": 76, "kneeF": 100, "legB": -66, "kneeB": 8, "strLB": 0.24, "rootY": 12, "twist": 3}, "e": "out_quad"},
+	{"t": 0.8, "p": {"torso": 44, "spine": 14, "head": -34, "armF": 26, "elbowF": 14, "armB": -84, "elbowB": 16,
+		"legF": 69, "kneeF": 104, "legB": -39, "kneeB": 27, "squash": -0.16, "twist": 2}, "e": "in_quad"},
+	{"t": 1.0, "prev": true, "p": {"squash": -0.09, "torso": 38, "armF": 18, "armB": -70, "legF": 67, "kneeF": 95, "kneeB": 21}, "e": "out_quad"},
 ])
-## Death: knocked off the feet, hangs, lands flat on the back, bounces once, lies still.
+## Dashing up or down the screen there is no side to dive to: a PENCIL — tall and thin along the
+## line of travel, arms pinned, feet together — that lands in the same lunge.
+static var DASH_V: Array = Rig.clip(Rig.STANCE, [
+	{"t": 0.0, "p": {"torso": 12, "spine": 6, "head": -10, "armF": -16, "elbowF": 20, "armB": -34, "elbowB": 22,
+		"legF": 12, "kneeF": 26, "legB": -8, "kneeB": 40, "rootY": 2, "squash": 0.26, "headSq": 0.1}},
+	{"t": 0.52, "p": {"torso": 16, "spine": 8, "head": -12, "armF": -22, "elbowF": 26, "armB": -40, "elbowB": 26,
+		"legF": 18, "kneeF": 36, "legB": -6, "kneeB": 52, "rootY": 3, "squash": 0.16, "headSq": 0.06}, "e": "out_quad"},
+	{"t": 0.8, "p": {"torso": 44, "spine": 14, "head": -34, "armF": 26, "elbowF": 14, "armB": -84, "elbowB": 16,
+		"legF": 69, "kneeF": 104, "legB": -39, "kneeB": 27, "squash": -0.16, "twist": 2}, "e": "in_quad"},
+	{"t": 1.0, "prev": true, "p": {"squash": -0.09, "torso": 38, "armF": 18, "armB": -70, "legF": 67, "kneeF": 95, "kneeB": 21}, "e": "out_quad"},
+])
+## Death: BLASTED off the feet. No two limbs ever do the same thing:
+##   the BLOW   (the frame hitstop and the slow motion hold) the hips are punched away and
+##              everything else is left behind: a "<" — chest, head, arms and legs all thrown
+##              toward the blow, one arm and one leg long, the others folded;
+##   OPEN       at the top of the arc it has whipped the other way — arched, face to the sky, one
+##              arm over the head, the legs split;
+##   FALLING    it keeps turning: head first, the limbs trailing above it;
+##   the FLOOR  on the SHOULDERS, squashed, the legs still up in the air over it;
+##   it TIPS    back onto the floor, bounces once, and the legs flop down one after the other.
+## From the top of the arc to the floor is one in_quad: it falls like a thing with weight.
 static var DEATH: Array = Rig.clip(Rig.STANCE, [
-	{"t": 0.0, "p": {"rot": -16, "torso": -14, "spine": -32, "head": 28, "armF": 96, "elbowF": 10, "strAF": 0.15, "armB": 72, "elbowB": 20,
-		"legF": 40, "kneeF": 16, "legB": 8, "kneeB": 34, "rootY": -7, "rootX": -2, "air": 1, "squash": 0.12, "headSq": 0.06}},
-	{"t": 0.2, "p": {"rot": -58, "torso": -8, "spine": -24, "head": 32, "armF": 124, "elbowF": 22, "armB": 98, "elbowB": 30,
-		"legF": 64, "kneeF": 30, "legB": 30, "kneeB": 48, "rootY": -17, "rootX": -11, "air": 1, "squash": 0.04}, "e": "spline"},
-	{"t": 0.42, "p": {"rot": -98, "torso": 4, "spine": -8, "head": 20, "armF": 144, "elbowF": 16, "armB": 120, "elbowB": 20,
-		"legF": 74, "kneeF": 22, "legB": 46, "kneeB": 40, "rootY": 13, "rootX": -19, "air": 1}, "e": "spline"},
-	{"t": 0.5, "p": {"rot": -90, "torso": 2, "spine": 12, "head": 6, "armF": 160, "elbowF": 6, "armB": 150, "elbowB": 8,
-		"legF": 52, "kneeF": 40, "legB": 34, "kneeB": 52, "rootY": 41.5, "rootX": -21, "air": 1, "squash": -0.24, "headSq": -0.22}, "e": "in_quad"},
-	{"t": 0.62, "p": {"rot": -84, "torso": 8, "spine": -8, "head": 22, "armF": 128, "elbowF": 26, "armB": 104, "elbowB": 30,
-		"legF": 82, "kneeF": 34, "legB": 60, "kneeB": 44, "rootY": 33, "rootX": -23, "air": 1, "squash": 0.07}, "e": "out_quad"},
-	{"t": 0.8, "p": {"rot": -90, "torso": 9, "spine": 6, "head": 14, "armF": 174, "elbowF": 10, "armB": 14, "elbowB": 10,
-		"legF": 8, "kneeF": 6, "legB": 34, "kneeB": 62, "rootY": 40.5, "rootX": -24, "air": 1, "squash": -0.07}, "e": "in_quad"},
-	{"t": 1.0, "prev": true, "p": {"squash": 0, "head": 16, "legF": 6, "kneeF": 4, "elbowF": 12}, "e": "settle"},
-], {"lag": {"head": 0.03}})
+	{"t": 0.0, "p": {"rot": -12, "torso": 46, "spine": 30, "head": 26, "armF": 98, "elbowF": 6, "strAF": 0.16, "armB": 58, "elbowB": 44,
+		"legF": 84, "kneeF": 8, "strLF": 0.1, "legB": 50, "kneeB": 56, "rootY": -8, "rootX": -2, "air": 1, "squash": 0.08, "headSq": 0.1}},
+	{"t": 0.15, "p": {"rot": -76, "torso": -6, "spine": -24, "head": -22, "armF": 152, "elbowF": 22, "strAF": 0, "armB": 92, "elbowB": 38,
+		"legF": 100, "kneeF": 34, "strLF": 0, "legB": 46, "kneeB": 14, "rootY": -34, "rootX": -18, "air": 1, "squash": 0.03, "headSq": 0}, "e": "out_quad"},
+	{"t": 0.39, "p": {"rot": -132, "torso": 6, "spine": 16, "head": 26, "armF": 128, "elbowF": 10, "armB": 60, "elbowB": 34,
+		"legF": 96, "kneeF": 12, "legB": 58, "kneeB": 50, "rootY": 12, "rootX": -40, "air": 1, "squash": 0.06, "headSq": 0.04}, "e": "in_quad"},
+	{"t": 0.43, "p": {"rot": -126, "torso": 8, "spine": 22, "head": 44, "armF": 134, "elbowF": 4, "armB": 78, "elbowB": 30,
+		"legF": 122, "kneeF": 10, "legB": 88, "kneeB": 36, "rootY": 21, "rootX": -43, "air": 1, "squash": -0.24, "headSq": -0.2}},
+	{"t": 0.48, "hold": true, "p": {"squash": -0.12, "legF": 130, "legB": 98, "kneeB": 24, "headSq": -0.08}},
+	{"t": 0.58, "p": {"rot": -90, "torso": 6, "spine": 2, "head": 8, "armF": 168, "elbowF": 10, "armB": 40, "elbowB": 26,
+		"legF": 84, "kneeF": 20, "legB": 62, "kneeB": 50, "rootY": 40.5, "rootX": -47, "air": 1, "squash": -0.16, "headSq": -0.1}, "e": "in_quad"},
+	{"t": 0.66, "p": {"rot": -87, "torso": 7, "spine": -6, "head": 16, "armF": 164, "elbowF": 16, "armB": 34, "elbowB": 30,
+		"legF": 66, "kneeF": 30, "legB": 80, "kneeB": 30, "rootY": 36.5, "rootX": -48, "air": 1, "squash": 0.05, "headSq": 0.03}, "e": "out_quad"},
+	{"t": 0.74, "p": {"rot": -90, "torso": 8, "spine": 4, "head": 10, "armF": 172, "elbowF": 8, "armB": 22, "elbowB": 16,
+		"legF": 30, "kneeF": 18, "legB": 60, "kneeB": 60, "rootY": 40.5, "rootX": -48, "air": 1, "squash": -0.08, "headSq": -0.04}, "e": "in_quad"},
+	{"t": 0.86, "p": {"rot": -90, "torso": 9, "spine": 6, "head": 14, "armF": 174, "elbowF": 10, "armB": 14, "elbowB": 10,
+		"legF": 4, "kneeF": 2, "legB": 40, "kneeB": 68, "rootY": 40.5, "rootX": -48, "air": 1, "squash": -0.03}, "e": "in_quad"},
+	{"t": 1.0, "prev": true, "p": {"squash": 0, "head": 16, "legF": 6, "kneeF": 4, "elbowF": 12, "legB": 34, "kneeB": 62}, "e": "out_quad"},
+], {"lag": {"head": 0.03, "armB": 0.03, "legB": 0.035}})
 ## ADDITIVE layers (offsets on top of whatever the body is doing; rootX / rootY move the hip over planted feet).
 static var ZERO: PackedFloat32Array = Rig.new_pose()
-## Stopping from a run: the body is thrown back over braced legs, rocks forward past upright, settles.
+## Stopping from a run: the heels dig in — hips dropped and back, the chest thrown back over them,
+## the lead hand thrown up in front, elbow bent (a straight arm out ahead read as a sleepwalker), the other caught at the hip (never two arms doing the same
+## thing) — a short brace, then the body ROCKS: forward past upright with the arms swinging
+## through behind it, back a little, and still.
 static var SKID: Array = Rig.clip(ZERO, [
-	{"t": 0.0, "p": {"torso": -15, "spine": -12, "head": 12, "armF": 30, "elbowF": -8, "armB": 34, "elbowB": -6, "rootX": -5, "rootY": 3.5, "squash": -0.05}},
-	{"t": 0.26, "p": {"torso": -8, "spine": -6, "head": 4, "armF": 14, "armB": 16, "rootX": -3, "rootY": 2}, "e": "out_quad"},
-	{"t": 0.58, "p": {"torso": 5, "spine": 4, "head": -4, "armF": -8, "armB": -8, "rootX": 1.6, "rootY": 0.6, "squash": 0.02}, "e": "in_out_sine"},
+	{"t": 0.0, "p": {"torso": -25, "spine": -15, "head": 13, "armF": 30, "elbowF": 78, "armB": 44, "elbowB": 46, "rootX": -10, "rootY": 9,
+		"squash": -0.09, "twist": 4}},
+	{"t": 0.13, "p": {"torso": -20, "spine": -12, "head": 9, "armF": 24, "elbowF": 62, "armB": 50, "elbowB": 36, "rootX": -8, "rootY": 7.5, "squash": -0.07, "twist": 3},
+		"e": "out_quad"},
+	{"t": 0.37, "p": {"torso": 15, "spine": 9, "head": -9, "armF": -34, "elbowF": 12, "armB": -20, "elbowB": 10, "rootX": 4, "rootY": -1.5,
+		"squash": 0.05, "twist": -2}, "e": "in_out_sine"},
+	{"t": 0.64, "p": {"torso": -4, "spine": -2.5, "head": 3, "armF": 9, "armB": 6, "rootX": -1.2, "rootY": 0.6, "squash": -0.015}, "e": "in_out_sine"},
+	{"t": 1.0, "p": {}, "e": "in_out_sine"},
+], {"lag": {"armB": 0.04, "head": 0.03}})
+## Arriving from a dash: deep in the legs, folded forward, the arms still behind; it springs up
+## a little too far, drops back and is still.
+static var LAND: Array = Rig.clip(ZERO, [
+	{"t": 0.0, "p": {"squash": -0.14, "rootY": 12, "rootX": 4, "torso": 26, "spine": 12, "head": -20, "armF": -8, "elbowF": 10, "armB": -40, "elbowB": 10}},
+	{"t": 0.1, "hold": true, "p": {"rootY": 11, "squash": -0.12}},
+	{"t": 0.36, "p": {"squash": 0.07, "rootY": -2, "rootX": 0, "torso": -6, "spine": -4, "head": 6, "armF": -10, "armB": 12}, "e": "out_cubic"},
+	{"t": 0.66, "p": {"squash": -0.02, "rootY": 0.8, "torso": 1.5, "armF": 3, "armB": -3}, "e": "in_out_sine"},
 	{"t": 1.0, "p": {}, "e": "in_out_sine"},
 ])
-## Arriving from a dash: sink into the legs, spring back up a little too far, settle.
-static var LAND: Array = Rig.clip(ZERO, [
-	{"t": 0.0, "p": {"squash": -0.13, "rootY": 5, "torso": 9, "spine": 10, "head": -8, "armF": 16, "armB": -14}},
-	{"t": 0.36, "p": {"squash": 0.05, "rootY": -1, "torso": -3, "spine": -3, "head": 3}, "e": "out_quad"},
-	{"t": 1.0, "p": {}, "e": "settle"},
+## Turning on the run: the feet are still sliding the old way, so the body drops a little and
+## pitches into the new direction, arms wide; it drives up out of that. (The run's own start —
+## low hips, chest down — is already under this layer: it only adds the turn's extra.)
+static var TURN: Array = Rig.clip(ZERO, [
+	{"t": 0.0, "p": {"torso": 9, "spine": 5, "head": -6, "armF": 22, "armB": -26, "rootY": 1.5, "squash": -0.04}},
+	{"t": 0.3, "hold": true, "p": {"torso": 11, "rootY": 2}},
+	{"t": 0.68, "p": {"torso": -2, "spine": -1.5, "head": 2, "armF": -5, "armB": 5, "rootY": -0.8, "squash": 0.03}, "e": "in_out_sine"},
+	{"t": 1.0, "p": {}, "e": "in_out_sine"},
 ])
+const TURN_LEN := 0.26
+const START_PHASE := 0.2 * TAU      # where in the run cycle a start from standing begins
 
 
 func _init() -> void:
@@ -515,12 +569,20 @@ func _tick_pose(dt: float) -> void:
 		var f := act_frac()
 		if kind == &"dash":
 			Rig.sample(DASH, f, _target)
+			var up := smoothstep(0.35, 0.9, absf(_dash_dir.y))
+			if up > 0.0:
+				Rig.sample(DASH_V, f, _loco)
+				Rig.blend(_target, _target, _loco, up)
 			_keep_weapons()
 			plant = false
 		elif act.has("pose_fn"):
 			act.pose_fn.call(self, f, _target)
 		elif act.has("clip"):
-			Rig.sample(act.clip, f, _target)
+			# never step over a strike key: the tick that crosses it draws it (and a frozen tick keeps it)
+			if dt > 0.0:
+				_clip_s = Rig.strike_time(act.clip, _clip_f, f)
+				_clip_f = f
+			Rig.sample(act.clip, _clip_s, _target)
 		var k := float(act.get("aim_pose", 0.75))
 		if k > 0.0:
 			# Bend the striking limbs / torso toward the vertical part of the aim.
@@ -553,12 +615,23 @@ func _tick_pose(dt: float) -> void:
 				_loco[Rig.HEAD] -= 6.0 * low
 			Rig.blend(_target, _loco, _target, gait)
 		if _start_k > 0.0:
-			# the body leans into the first steps
+			# the body THROWS itself into the first steps: chest down, arms pumping wide
 			var e := _start_k * _start_k
-			_target[Rig.TORSO] += 13.0 * e
-			_target[Rig.SPINE] += 9.0 * e
-			_target[Rig.HEAD] -= 7.0 * e
-			_target[Rig.SQUASH] -= 0.05 * e
+			_target[Rig.TORSO] += 21.0 * e
+			_target[Rig.SPINE] += 12.0 * e
+			_target[Rig.HEAD] -= 11.0 * e
+			_target[Rig.SQUASH] -= 0.08 * e
+			_target[Rig.ARM_F] *= 1.0 + 0.3 * e
+			_target[Rig.ARM_B] *= 1.0 + 0.3 * e
+		if _turn_t < TURN_LEN:
+			Rig.sample(TURN, _turn_t / TURN_LEN, _add)
+			for ch in Rig.N:
+				if ch != Rig.ROOT_X and ch != Rig.ROOT_Y and ch != Rig.SMEAR:
+					_target[ch] += _add[ch]
+			# the run cycle keeps its feet on the floor (it is posed in the air, hip by hip): sink
+			# the hips over them
+			Rig.plant(_target, _target, 0.0, _add[Rig.ROOT_Y])
+			_target[Rig.ROOT_Y] += _add[Rig.ROOT_Y]
 	else:
 		job.idle_pose(self, _target, anim_time)
 		if _skid_t < SKID_LEN:
@@ -572,10 +645,20 @@ func _tick_pose(dt: float) -> void:
 		Rig.copy(pose, _target)
 	elif _blend_t > 0.0:
 		_blend_t = maxf(0.0, _blend_t - dt)
-		# fast actions get a shorter fade so their anticipation still reads
-		var span := minf(BLEND_TIME, act_dur * 0.15) if acting() else BLEND_TIME
-		var u := clampf((BLEND_TIME - _blend_t) / maxf(span, 0.001), 0.0, 1.0)
-		Rig.blend(pose, _blend_from, _target, u * u * (3.0 - 2.0 * u))
+		# Into an action the figure SNAPS to the first key (its wind-up) and eases out of the snap:
+		# two frames, most of the way on the first, so the anticipation is a drawing the eye gets
+		# to read. An action can name the time itself ("blend": seconds). Out of an action it is
+		# a plain cross-fade.
+		var span := BLEND_TIME
+		var u := 0.0
+		if acting():
+			span = float(act.get("blend", minf(BLEND_TIME, act_dur * 0.15)))
+			u = clampf((BLEND_TIME - _blend_t) / maxf(span, 0.001), 0.0, 1.0)
+			u = 1.0 - (1.0 - u) * (1.0 - u)
+		else:
+			u = clampf((BLEND_TIME - _blend_t) / span, 0.0, 1.0)
+			u = u * u * (3.0 - 2.0 * u)
+		Rig.blend(pose, _blend_from, _target, u)
 		if u >= 1.0:
 			_blend_t = 0.0
 	elif acting():
@@ -616,6 +699,7 @@ func _note_events(dt: float, sp: float, moving: bool, kind: StringName) -> void:
 		_hurt_t = 9.0
 		_skid_t = 9.0
 		_land_t = 9.0
+		_turn_t = 9.0
 		_start_k = 0.0
 		_face_prev = facing
 	if stun_t > _stun_prev + 0.0001:
@@ -626,6 +710,11 @@ func _note_events(dt: float, sp: float, moving: bool, kind: StringName) -> void:
 	if moving and not _was_moving and kind == &"" and stun_t <= 0.0:
 		_start_k = 1.0
 		_skid_t = 9.0
+		# From a standstill the first stride is always the same drawing: the lead foot is under
+		# the body and PUSHES, the rear heel comes up and its knee drives through. (The cycle
+		# used to start wherever the last run had left it: sometimes mid-air, sometimes a knot.)
+		run_phase = START_PHASE
+		_ph_legs = START_PHASE
 	elif not moving and _was_moving and _speed_peak > 170.0 and kind == &"" and stun_t <= 0.0:
 		_skid_t = 0.0
 		Rig.copy(_blend_from, pose)       # 3 frames from the last stride into the braced pose
@@ -643,8 +732,15 @@ func _note_events(dt: float, sp: float, moving: bool, kind: StringName) -> void:
 		_land_t = 0.0
 	else:
 		_land_t += dt
+	_turn_t += dt
 	if facing != _face_prev:
 		_face_prev = facing
+		if kind == &"" and stun_t <= 0.0 and moving and _speed_peak > 170.0:
+			_turn_t = 0.0
+			# the new direction starts like any start: off the lead foot (the drawing has just
+			# been mirrored, so nothing is seen to jump)
+			run_phase = START_PHASE
+			_ph_legs = START_PHASE
 		if kind == &"" and stun_t <= 0.0:
 			# The drawing flips at once (it must: attacks aim that way). What carries over is the
 			# weight: a body that leaned one way now leans BACK, and swings through upright.
@@ -780,14 +876,16 @@ func _plant_feet(ps: PackedFloat32Array, dt: float, active: bool, hip_shift: boo
 		var d1 := _ft_debt[1].length() if on_b else 0.0
 		if d0 > STEP_REACH or d1 > STEP_REACH:
 			var pick := 0 if d0 > d1 else 1
-			if on_f and on_b and absf(d0 - d1) < 3.0:
-				# both were left behind by the same move: the foot on the side the body went leads
-				pick = 0 if (ff.x - fb.x) * (-_ft_debt[0].x * face) >= 0.0 else 1
+			var thrown := dt > 0.0 and moved.length() > 480.0 * dt
+			if on_f and on_b and (thrown or absf(d0 - d1) < 3.0):
+				# both were left behind by the same move, or the body is being THROWN (a lunge):
+				# the foot on the side the body goes leads, whatever each one owes
+				pick = 0 if (ff.x - fb.x) * (-(_ft_debt[0].x + _ft_debt[1].x) * face) >= 0.0 else 1
 			_ft_from[pick] = _ft_debt[pick]
 			_ft_u[pick] = 0.0
-			# a lunge is over in three frames: the foot that leads it is in the air on the first
-			# of them and lands on the next, under the strike
-			_ft_dur[pick] = STEP_FAST if dt > 0.0 and moved.length() > 480.0 * dt else STEP_T
+			# a lunge is over in two or three frames: the foot that leads it is in the air on the
+			# first of them and lands on the next, under the strike
+			_ft_dur[pick] = STEP_FAST if thrown else STEP_T
 	for i in 2:
 		if _ft_u[i] < 0.0:
 			continue
@@ -799,7 +897,11 @@ func _plant_feet(ps: PackedFloat32Array, dt: float, active: bool, hip_shift: boo
 				_ft_hold = STEP_HOLD              # the lunge is HELD before the other foot follows
 		else:
 			var u := _ft_u[i]
-			_ft_debt[i] = _ft_from[i] * (1.0 - u * u * (3.0 - 2.0 * u))
+			if _ft_dur[i] < STEP_T:
+				# the lead foot of a lunge REACHES: on its one in-between it is most of the way there
+				_ft_debt[i] = _ft_from[i] * ((1.0 - u) * (1.0 - u))
+			else:
+				_ft_debt[i] = _ft_from[i] * (1.0 - u * u * (3.0 - 2.0 * u))
 	if _ft_debt[0].length_squared() < 0.04 and _ft_debt[1].length_squared() < 0.04:
 		return                        # nothing is owed: the legs are exactly as authored
 	# The feet are apart from where the pose wants them: the hips SINK between them (a lunge is
@@ -986,6 +1088,8 @@ func start_action(a: Dictionary) -> void:
 		_skill_rt = G.rt                # (a skill made of several actions counts from its first)
 	_ev_i = 0
 	_lunge_prev = 0.0
+	_clip_f = 0.0
+	_clip_s = 0.0
 	var d := float(a.get("dur", 0.3))
 	act_dur = maxf(0.05, d / stats.get_stat(&"aspd")) if a.get("aspd", false) else d
 	var evs: Array = a.get("events", [])
@@ -1423,6 +1527,7 @@ var _start_k: float = 0.0
 var _skid_t: float = 9.0
 var _was_dash: bool = false
 var _land_t: float = 9.0
+var _turn_t: float = 9.0
 var _face_prev: int = 1
 var _ph_legs: float = 0.0
 const _FT_REACH := Rig.STAND_H * 1.12

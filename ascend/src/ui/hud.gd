@@ -1,12 +1,16 @@
 extends Control
-## HUD while fighting. It shows what the player needs and nothing else:
-##   top left    the hero's HP — one outlined bar and a number
-##   top centre  "스테이지 N"
-##   top right   pause (two bars; an 88 px touch target)
-##   under it    ONE line: a boss's name and thin bar, or — for about two seconds — a new enemy
-##               kind's name and how to beat it
-##   on the court, for a moment: the stage number / the boss's name at a stage start, 클리어 at its end
-##   above the control strip: a one-line toast
+## HUD while fighting. It FLOATS over the full-screen playfield in one strip at the top (Cfg.HUD_TOP px
+## below the top safe inset — the playfield keeps its formations and its bodies' heads out of that
+## strip, see Cfg.FIELD) and shows what the player needs and nothing else:
+##   row 1 left    the hero's HP — one outlined bar and a number
+##   row 1 centre  "스테이지 N"
+##   row 1 right   pause (two bars; an 88 px touch target)
+##   row 2         ONE line: a boss's name and thin bar, or — for about two seconds — a new enemy
+##                 kind's name and how to beat it
+## NOTHING is written over the fight. A stage start is the "스테이지 N" label itself landing big in
+## row 1; a boss's name and 클리어 land in row 2 — small, inside the strip, gone in under a second.
+##   above the buttons: a one-line toast
+## The strip spans the screen (HP at the left edge, pause at the right) on every width.
 ## No combo counter, buff chips, wave ticker or mini-map: banner kinds this HUD has no use for are
 ## ignored. It redraws only when a shown value changes or something is moving.
 ##
@@ -17,11 +21,15 @@ const ROW2 := 60.0             # centre of the line under it
 const HP_W := 168.0
 const HP_H := 20.0
 const LOW_HP := 0.3
-const BIG_STAGE := 220         # the stage number at a stage start
-const BIG_WORD := 96           # a boss's name, 클리어
+const STAGE_POP := 1.8         # "스테이지 N" lands this big at a stage start ...
+const STAGE_HELD := 1.4        # ... is held at this size for a moment, then settles to 1
+const STAGE_GAP := 24.0        # ... and stays this far from the HP number and the pause mark while it is big
+const BIG_WORD := 40           # a boss's name, 클리어 (row 2, inside the strip)
 const NOTE_TIME := 2.4
 const TOAST_TIME := 1.4
 const EDGE := 6                # paper edge that keeps the HUD's words off whatever is drawn under them
+const HALO := 3.0              # ... and the paper rim round its bars and the pause mark: the HUD floats over the
+                               # field, so it must read on anything — a body, a backdrop, a black impact frame
 
 var ui: Ui
 var _dirty_layout: bool = true
@@ -31,12 +39,13 @@ var _x0: float = 32.0
 var _x1: float = 688.0
 var _y1: float = 40.0
 var _y2: float = 84.0
-var _mid: Vector2 = Vector2(360.0, 600.0)     # centre of the court on the canvas
+var _mid: Vector2 = Vector2(360.0, 80.0)      # where a big word lands: the middle of row 2
 
 # values on screen (redraw when they change)
 var _hp: int = -1
 var _hp_frac: float = 1.0
 var _hp_text: String = ""
+var _hp_w: float = 0.0
 var _shield_frac: float = 0.0
 var _stage: int = -1
 var _stage_text: String = ""
@@ -53,7 +62,7 @@ var _hit_t: float = -1.0
 var _hit_from: float = 0.0
 var _label_tick: float = -1.0                 # the stage label ticks when the big number lands in it
 
-# the big word on the court
+# the big word of the moment (in the strip)
 var _big_kind: StringName = &""
 var _big_text: String = ""
 var _big_size: int = BIG_WORD
@@ -105,12 +114,13 @@ func reset() -> void:
 func _layout() -> void:
 	_dirty_layout = false
 	var cv := ui.size
-	var col := UiKit.column(cv.x, maxf(UiKit.MARGIN, ui.inset_side + 12.0))
-	_x0 = col.x
-	_x1 = col.x + col.y
+	# the strip spans the stage: the whole screen, except on a window wider than the arena can be
+	var side := maxf(maxf(UiKit.MARGIN, ui.inset_side + 12.0), (cv.x - Cfg.STAGE.size.x * Cfg.ZOOM) * 0.5 + UiKit.MARGIN)
+	_x0 = side
+	_x1 = cv.x - side
 	_y1 = ui.my + ROW1
 	_y2 = ui.my + ROW2
-	_mid = Vector2(cv.x * 0.5, Cfg.HUD_TOP + (cv.y - Cfg.HUD_TOP - Cfg.CTRL_ZONE) * 0.5)
+	_mid = Vector2(cv.x * 0.5, _y2 + 6.0)
 	queue_redraw()
 
 
@@ -163,7 +173,7 @@ func banner(kind: StringName, data: Dictionary) -> void:
 			_last_big_stage = n
 			_seek_champ = false
 			_champ = null
-			_big(kind, str(n), BIG_STAGE, 0.5)
+			_big(kind, "스테이지 %d" % maxi(1, n), UiKit.T_BODY, 0.45)
 		&"boss":
 			_last_big_stage = int(data.get("stage", 0))
 			_seek_champ = true
@@ -192,7 +202,7 @@ func _big(kind: StringName, text: String, size_px: int, hold: float) -> void:
 		return
 	_big_kind = kind
 	_big_text = text
-	_big_size = UiKit.fit(text, size_px, (_x1 - _x0) - 16.0, true, UiKit.T_HEAD)
+	_big_size = UiKit.fit(text, size_px, (_x1 - _x0) - 16.0, true, UiKit.T_CAP)
 	_big_w = UiKit.tw(text, _big_size, true)
 	_big_t = 0.0
 	_big_hold = hold
@@ -230,6 +240,7 @@ func tick(dt: float) -> void:
 				_hit_t = 0.0
 			if hp_now != _hp:
 				_hp_text = str(hp_now)
+				_hp_w = UiKit.tw(_hp_text, UiKit.T_BODY, true)
 			_hp = hp_now
 			_hp_frac = frac
 			redraw = true
@@ -266,8 +277,6 @@ func tick(dt: float) -> void:
 	if _big_kind != &"":
 		_big_t += dt
 		if _big_t >= 0.12 + _big_hold + 0.18:
-			if _big_kind == &"stage":
-				_label_tick = 0.0           # the number has landed in the label
 			_big_kind = &""
 		redraw = true
 	if _note_on:
@@ -275,7 +284,7 @@ func tick(dt: float) -> void:
 		if _note_t > NOTE_TIME:
 			_end_note()
 		redraw = true
-	elif not _notes.is_empty() and _boss_frac < 0.0:
+	elif not _notes.is_empty() and _boss_frac < 0.0 and (_big_kind == &"" or _big_kind == &"stage"):
 		_start_note(_notes.pop_front())
 		redraw = true
 	if _toast_t >= 0.0:
@@ -300,7 +309,7 @@ func _draw() -> void:
 		_draw_note()
 	if _toast_t >= 0.0:
 		_draw_toast()
-	if _big_kind != &"":
+	if _big_kind != &"" and _big_kind != &"stage":
 		_draw_big()
 
 
@@ -312,7 +321,7 @@ func _draw_hp() -> void:
 	if _hit_t >= 0.0 and _hit_t < 0.12:
 		x += sin(_hit_t * 110.0) * 4.0 * (1.0 - _hit_t / 0.12)
 	var r := Rect2(x, _y1 - HP_H * 0.5, HP_W, HP_H)
-	UiKit.fill(self, r, UiKit.PAPER)
+	UiKit.fill(self, r.grow(HALO), UiKit.PAPER)
 	if _hit_t >= 0.0:
 		# what was just lost: red, then it drains away
 		var k := 1.0 - UiKit.leave(UiKit.prog(_hit_t, 0.14, 0.24))
@@ -328,9 +337,26 @@ func _draw_hp() -> void:
 
 func _draw_stage() -> void:
 	var cx := (_x0 + _x1) * 0.5
-	if _label_tick >= 0.0:
-		var s := 1.0 + 0.22 * (1.0 - UiKit.out(_label_tick / 0.16))
-		draw_set_transform(Vector2(cx, _y1), 0.0, Vector2(s, s))
+	var s := 1.0
+	if _big_kind == &"stage":
+		# a stage opens: the label itself lands big, holds, settles — nothing is written over the fight
+		var quit := UiKit.prog(_big_t, 0.12 + _big_hold, 0.18)
+		s = lerpf(STAGE_POP, STAGE_HELD, UiKit.pop(UiKit.prog(_big_t, 0.0, 0.12)))
+		if quit > 0.0:
+			s = lerpf(STAGE_HELD, 1.0, UiKit.out(quit))
+	elif _label_tick >= 0.0:
+		s = 1.0 + 0.22 * (1.0 - UiKit.out(_label_tick / 0.16))
+	if s > 1.0:
+		# ... but never into its neighbours: big, it slides right, clear of the HP number, and stops
+		# short of the pause mark (the pause mark is 22 wide, centred 22 in from the row's end)
+		var half := _stage_w * 0.5
+		var x_min := minf(_x0 + HP_W + 12.0 + _hp_w + STAGE_GAP, cx - half)
+		var x_max := _x1 - 33.0 - HALO - STAGE_GAP
+		s = clampf((x_max - x_min) / maxf(_stage_w, 1.0), 1.0, s)
+		cx = maxf(cx, x_min + half * s)
+	if s != 1.0:
+		# it grows downward, into the empty row under it
+		draw_set_transform(Vector2(cx, _y1 + (s - 1.0) * 12.0), 0.0, Vector2(s, s))
 		UiKit.text_edge(self, 0.0, -UiKit.T_BODY * 0.5, _stage_text, UiKit.T_BODY, UiKit.INK, EDGE, true, UiKit.C, _stage_w)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	else:
@@ -339,7 +365,7 @@ func _draw_stage() -> void:
 
 func _draw_pause() -> void:
 	var c := Vector2(_x1 - 22.0, _y1)
-	UiKit.fill(self, Rect2(c.x - 14.0, c.y - 16.0, 28.0, 32.0), UiKit.PAPER)
+	UiKit.fill(self, Rect2(c.x - 11.0, c.y - 13.0, 22.0, 26.0).grow(HALO), UiKit.PAPER)
 	UiKit.fill(self, Rect2(c.x - 11.0, c.y - 13.0, 7.0, 26.0), UiKit.INK)
 	UiKit.fill(self, Rect2(c.x + 4.0, c.y - 13.0, 7.0, 26.0), UiKit.INK)
 
@@ -349,7 +375,7 @@ func _draw_boss() -> void:
 	UiKit.text_edge(self, _x0, top, _boss_name, UiKit.T_CAP, UiKit.INK, EDGE)
 	var bx := _x0 + _boss_w + 14.0
 	var r := Rect2(bx, _y2 - 7.0, _x1 - bx, 14.0)
-	UiKit.fill(self, r, UiKit.PAPER)
+	UiKit.fill(self, r.grow(HALO), UiKit.PAPER)
 	UiKit.bar(self, r, _boss_frac, UiKit.INK)
 
 
@@ -372,14 +398,14 @@ func _draw_toast() -> void:
 	var enter := UiKit.pop(UiKit.prog(_toast_t, 0.0, 0.1))
 	var quit := UiKit.prog(_toast_t, TOAST_TIME - 0.08, 0.08)
 	var s := (0.8 + 0.2 * enter) * (1.0 - 0.1 * quit)
-	var at := Vector2(ui.size.x * 0.5, ui.size.y - Cfg.CTRL_ZONE - ui.inset_bottom - 40.0)
+	var at := Vector2(ui.size.x * 0.5, ui.size.y - Cfg.ctrl_zone(ui.ctrl_scale) - ui.inset_bottom - 40.0)
 	draw_set_transform(at, 0.0, Vector2(s, s))
 	UiKit.text_edge(self, 0.0, -UiKit.T_BODY * 0.5, _toast, UiKit.T_BODY, UiKit.a(UiKit.INK, 1.0 - quit), 8, true, UiKit.C, _toast_w)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
-## The stage number (or a boss's name, or 클리어) lands on the court's midline, holds, and leaves:
-## the number flies up into the "스테이지 N" label, a boss's name into its bar's row, 클리어 pops away.
+## A boss's name or 클리어 lands in row 2 (inside the HUD strip), holds, and leaves: a boss's name
+## shrinks into the label of its bar, 클리어 pops away. (A stage start is drawn by _draw_stage.)
 func _draw_big() -> void:
 	var t_in := 0.12
 	var t_out := t_in + _big_hold
@@ -391,9 +417,6 @@ func _draw_big() -> void:
 	if quit > 0.0:
 		var q := UiKit.leave(quit)
 		match _big_kind:
-			&"stage":
-				at = _mid.lerp(Vector2((_x0 + _x1) * 0.5, _y1), q)
-				s = lerpf(1.0, float(UiKit.T_BODY) / float(_big_size), q)
 			&"boss" when _boss_frac >= 0.0:
 				at = _mid.lerp(Vector2(_x0 + _boss_w * 0.5, _y2), q)
 				s = lerpf(1.0, float(UiKit.T_CAP) / float(_big_size), q)
@@ -401,5 +424,5 @@ func _draw_big() -> void:
 				s = 1.0 + 0.25 * q
 				alpha = 1.0 - q
 	draw_set_transform(at, 0.0, Vector2(s, s))
-	UiKit.text_edge(self, 0.0, -float(_big_size) * 0.5, _big_text, _big_size, UiKit.a(UiKit.INK, alpha), 16, true, UiKit.C, _big_w)
+	UiKit.text_edge(self, 0.0, -float(_big_size) * 0.5, _big_text, _big_size, UiKit.a(UiKit.INK, alpha), 10, true, UiKit.C, _big_w)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

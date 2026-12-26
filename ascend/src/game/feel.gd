@@ -44,6 +44,7 @@ const BASIC_KICK_CAP := 7.0       # basic attacks and procs never kick the camer
 const FRAME_GAP := 1.1            # seconds between two automatic impact frames
 const MULTI_WINDOW := 0.3         # kills this close together count as one multi-kill
 const BUZZ_GAP := 0.22            # haptics: at most ~4 per second
+const POP_LEAD := 0.033           # head start of a thrown body's clock (World pops it at 0.15 s)
 
 static var _acc_dir: Vector2 = Vector2.ZERO     # sum of the hit directions of the strike being resolved
 static var _acc_at: Vector2 = Vector2.ZERO      # where its strongest hit landed
@@ -121,7 +122,7 @@ static func hit(e: Enemy, h: Hit, index: int) -> void:
 		_acc_kills += 1
 	var head := e.position + Vector2(0.0, -e.body_h * e.draw_scale - e.z - 30.0)   # clear of the HP bar
 	if h.src != &"dot" or h.amount >= 1.0:
-		fx.number(head, h.amount, h.crit, Pal.DARK, int(r.num))
+		fx.number_on(e.get_instance_id(), head, h.amount, h.crit, Pal.DARK, int(r.num))
 	if h.blocked:
 		fx.text(head + Vector2(0.0, -26.0), "막힘", Pal.MID, 18, 0.5)
 
@@ -223,13 +224,14 @@ static func buzz(ms: int, strong: bool = false) -> void:
 
 ## Bodies killed by the same blow do not pop in the same frame: each next one pops a frame and a
 ## bit sooner than the one before — a string of bangs instead of one flat one. Returns the head
-## start (seconds) Enemy.die gives the body's flight clock.
+## start (seconds) Enemy.die gives the body's flight clock: the first body flies for seven frames
+## (long enough to see it tumble, short enough that the pop still belongs to the blow).
 static func pop_lead() -> float:
 	if G.frame != _die_frame:
 		_die_frame = G.frame
 		_die_n = 0
 	_die_n += 1
-	return minf(0.021 * float(_die_n - 1), 0.07)
+	return POP_LEAD + minf(0.021 * float(_die_n - 1), 0.066)
 
 
 ## An enemy just died. Its body is already in flight (Enemy.die); this is the beat of the kill.
@@ -265,7 +267,7 @@ static func kill(e: Enemy, h: Hit) -> void:
 ## The body pops (World calls this when the corpse's short flight is over): a ring, a white spiky
 ## pop and a few line fragments — and then nothing at all is left on the floor.
 static func enemy_burst(e: Enemy) -> void:
-	var c := e.chest()
+	var c := G.fx.corpse_end(e)       # where the flying body was drawn (and the node is back on the floor)
 	var level := 2 if e.is_elite else 1
 	if _multi_n >= 4 and G.t - _multi_t < MULTI_WINDOW:
 		level = maxi(level, 2)

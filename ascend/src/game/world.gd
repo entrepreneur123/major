@@ -31,7 +31,8 @@ var rings: Array[Dictionary] = []     # expanding shockwaves, see hazard_ring()
 var fx: Fx
 var cam: Camera2D
 var ents: Node2D
-var arena: Node2D
+var backdrop: Node2D               # static layer: the full-screen backdrop (draw_backdrop)
+var arena: Node2D                  # static layer: the ground (draw_floor)
 var director: Director
 
 var stage: int = 1
@@ -48,21 +49,37 @@ var _slow: Array[Dictionary] = []     # {"scale": float, "until": real time}
 var _timers: Array[Dictionary] = []   # {"at": float, "fn": Callable}
 var _last_token_at: float = -99.0
 var _hit_depth: int = 0
-var _marks: PackedVector2Array = PackedVector2Array()
 
 
-class ArenaFloor extends Node2D:
+## The two static layers under everything (see LAYERS at the drawing section). They redraw only when
+## the layout or the stage changes.
+class Backdrop extends Node2D:
 	var world: World
 	func _draw() -> void:
-		world._draw_arena(self)
+		world.draw_backdrop(self, Cfg.VIEW.grow(Cfg.VIEW_BLEED))
+
+
+class Floor extends Node2D:
+	var world: World
+	func _draw() -> void:
+		world.draw_floor(self, Cfg.VIEW.grow(Cfg.VIEW_BLEED))
 
 
 func _ready() -> void:
 	G.world = self
-	arena = ArenaFloor.new()
-	arena.world = self
-	arena.z_index = -20
-	add_child(arena)
+	_read_layout()
+	var bd := Backdrop.new()
+	bd.world = self
+	bd.z_index = Z_BACKDROP
+	bd.material = Ink.mat()
+	add_child(bd)
+	backdrop = bd
+	var fl := Floor.new()
+	fl.world = self
+	fl.z_index = Z_FLOOR
+	fl.material = Ink.mat()
+	add_child(fl)
+	arena = fl
 	fx = Fx.new()
 	fx.world = self
 	add_child(fx)
@@ -74,10 +91,7 @@ func _ready() -> void:
 	cam = Camera2D.new()
 	add_child(cam)
 	cam.make_current()
-	var r := RandomNumberGenerator.new()
-	r.seed = 77
-	for i in 150:
-		_marks.append(Vector2(r.randf_range(Cfg.ARENA.position.x + 30, Cfg.ARENA.end.x - 30), r.randf_range(Cfg.ARENA.position.y + 30, Cfg.ARENA.end.y - 30)))
+	get_viewport().size_changed.connect(relayout)
 	player = Player.new()
 	player.world = self
 	player.material = Ink.mat()
@@ -468,10 +482,16 @@ func nearest_enemy(p: Vector2, max_dist: float = INF, skip: Enemy = null) -> Ene
 
 
 func on_screen(p: Vector2, margin: float = 0.0) -> bool:
-	return absf(p.x - cam_pos.x) <= view_half.x - margin and absf(p.y - cam_pos.y) <= view_half.y - margin
+	# The screen at rest (a zoom punch does not make anybody "leave" it). The side and bottom walls ARE
+	# the screen's edges, ARENA_PAD inside them, so along those a margin never asks for more than a
+	# body standing at the wall can give: otherwise the strip beside a wall would be a blind spot in
+	# which those that wait to be on screen before they act (shaman, mortar, sniper) never do.
+	var v := Cfg.VIEW
+	var m := minf(margin, Cfg.ARENA_PAD - 2.0)
+	return p.x >= v.position.x + m and p.x <= v.end.x - m and p.y >= v.position.y + margin and p.y <= v.end.y - m
 
 
-## Inside the court (the playable rectangle, `pad` px in from the border)?
+## Inside the walls (Cfg.ARENA, `pad` px in from them)?
 func in_court(p: Vector2, pad: float = 0.0) -> bool:
 	return Cfg.ARENA.grow(-pad).has_point(p)
 
@@ -859,24 +879,96 @@ func _tick_orbs(dt: float) -> void:
 			orbs.remove_at(i)
 
 
-# --- camera ------------------------------------------------------------------------------------------------
+# --- layout + camera -------------------------------------------------------------------------------------------
+# The playfield is the screen (Cfg.VIEW / ARENA / FIELD, see Cfg). The World keeps those rectangles in
+# step with the window: at boot, on every resize / rotation, and when the UI reports a new safe area
+# or control size. Nothing needs a restart: whoever stands outside the new walls is brought inside.
 
-## Zoom at which the whole arena fits between the HUD strip and the control strip.
+var _inset_top: float = 0.0
+var _inset_bottom: float = 0.0
+var _ctrl_scale: float = 1.0
+var _canvas_arg: Vector2 = Vector2.ZERO
+
+
+## The logical canvas the playfield is laid out for: the viewport. A run without a window (--headless
+## soak tests) has no screen, so it plays the reference phone (720 × 1280) — or whatever `--canvas=WxH`
+## says, which is how the tests play other aspects without a window.
+func canvas_size() -> Vector2:
+	if _canvas_arg == Vector2.ZERO:
+		if G.args.has("canvas"):
+			var v := String(G.args.canvas).split("x")
+			_canvas_arg = Vector2(float(v[0]), float(v[1]) if v.size() > 1 else Cfg.VIEW_H)
+		elif DisplayServer.get_name() == "headless":
+			_canvas_arg = Vector2(Cfg.VIEW_W, Cfg.VIEW_H)
+	if _canvas_arg != Vector2.ZERO:
+		return _canvas_arg
+	return get_viewport().get_visible_rect().size
+
+
+func _read_layout() -> bool:
+	return Cfg.layout(canvas_size(), _inset_top, _inset_bottom, _ctrl_scale)
+
+
+## The UI root reports the safe area and the control size (logical px) whenever it measures the screen.
+func set_screen_insets(top: float, bottom: float, ctrl_scale: float = 1.0) -> void:
+	_inset_top = top
+	_inset_bottom = bottom
+	_ctrl_scale = ctrl_scale
+	relayout()
+
+
+## Re-read the screen. Called at boot, by the viewport's size_changed and by set_screen_insets();
+## cheap when nothing changed. When it did: every formation post and the hero keep their AUTHORED
+## spot (so a formation that is still standing stays in formation on the new screen), whoever now
+## stands outside the walls is moved inside (bodies still walking in from beyond the screen edge are
+## left alone), the camera is re-centred and the static layers are redrawn.
+func relayout() -> void:
+	# authored y of everything that has a spot, read with the mapping that is about to change
+	var hero_y := Cfg.unplace_y(player.position.y) if player != null else 0.0
+	var post_y := PackedFloat32Array()
+	for e in enemies:
+		post_y.append(Cfg.unplace_y(e.post.y) if e.has_post else 0.0)
+	if not _read_layout():
+		return
+	if backdrop != null:
+		backdrop.queue_redraw()
+	if arena != null:
+		arena.queue_redraw()
+	if player != null:
+		player.position.y = Cfg.place_y(hero_y)
+		if director != null and director.phase == Director.Phase.IDLE:
+			player.position = Cfg.PLAYER_START
+		player.position = Mx.clamp_to_rect(player.position, Cfg.ARENA, Cfg.ARENA_PAD)
+	for i in enemies.size():
+		var e := enemies[i]
+		if e.dead:
+			continue
+		if e.has_post:
+			var to := Mx.clamp_to_rect(Vector2(e.post.x, Cfg.place_y(post_y[i])), Cfg.ARENA, Cfg.ARENA_PAD)
+			if e.posted:
+				e.position += to - e.post
+			e.post = to
+		if not (e.posted and e.arrival == &"walk" and not e.targetable):
+			e.position = Mx.clamp_to_rect(e.position, Cfg.ARENA, Cfg.ARENA_PAD)
+	for o in orbs:
+		o.pos = Mx.clamp_to_rect(o.pos, Cfg.ARENA, 40.0)
+	if cam != null and fx != null:
+		snap_camera()
+
+
+## Canvas px per world px with the camera at rest (Cfg.ZOOM on a real screen).
 func fit_zoom() -> float:
-	var vs := get_viewport().get_visible_rect().size
-	var avail := Vector2(vs.x - Cfg.ARENA_MARGIN * 2.0, vs.y - Cfg.HUD_TOP - Cfg.CTRL_ZONE)
-	return maxf(0.2, minf(avail.x / Cfg.ARENA.size.x, avail.y / Cfg.ARENA.size.y))
+	if _canvas_arg != Vector2.ZERO:
+		return Cfg.ZOOM
+	return get_viewport().get_visible_rect().size.x / maxf(Cfg.VIEW.size.x, 1.0)
 
 
-## Fixed camera: the arena never scrolls. Only hit punches (fx.zoom) and shake move the frame.
+## Fixed camera: it shows Cfg.VIEW — the whole screen is the field, the screen edge is the wall.
+## Only hit punches (fx.zoom) and shake move the frame.
 func _tick_camera(_rdt: float) -> void:
-	var vs := get_viewport().get_visible_rect().size
-	var fit := fit_zoom()
-	var zoom := fit * fx.zoom
-	view_half = vs * 0.5 / zoom
-	# The arena's centre sits in the middle of the free band between the HUD and the control strip.
-	var band_mid := Cfg.HUD_TOP + (vs.y - Cfg.HUD_TOP - Cfg.CTRL_ZONE) * 0.5
-	cam_pos = Cfg.ARENA.get_center() + Vector2(0.0, (vs.y * 0.5 - band_mid) / fit)
+	var zoom := fit_zoom() * fx.zoom
+	view_half = Cfg.VIEW.size * 0.5 / fx.zoom
+	cam_pos = Cfg.VIEW.get_center()
 	cam.position = cam_pos
 	cam.offset = fx.shake_offset
 	cam.rotation = fx.shake_rot
@@ -887,45 +979,76 @@ func snap_camera() -> void:
 	_tick_camera(10.0)
 
 
-# --- drawing (called by the Fx ground layer) ------------------------------------------------------------------
-# The floor is the founder's sketch: a white sheet, the court's outline and one midline. Nothing else
-# lives on it — no numeral, grid, marks, texture, shadows or decals. On top of that, only information:
-# telegraphs (the true hit areas), shockwave rings, a small flat mark under anything in the air,
-# pickups.
+# --- drawing ---------------------------------------------------------------------------------------------------
+# LAYERS, bottom to top. z_index on the World's own canvas (the camera's); the last two are CanvasLayers
+# in canvas px that the camera does not move.
+#
+#   (clear colour)      Pal.LIGHT, the plain ground of today (main.gd)
+#   z -20  Backdrop     World.draw_backdrop(ci, rect)   STATIC (redrawn on layout / stage change only).
+#                                                        Whatever lies behind and around the ground: it must
+#                                                        cover `rect` = Cfg.VIEW grown by Cfg.VIEW_BLEED.
+#   z -19  Floor        World.draw_floor(ci, rect)      STATIC. The ground plane and its fixed marks.
+#   z  -6  Fx warm-up   (one dot: compiles the flat-tone shader before the first hit)
+#   z  -5  Fx ground    World.draw_ground(ci)           every frame: telegraphs (the true hit areas), shockwave
+#                                                        rings, the flat marks under airborne / arriving
+#                                                        bodies, pickups, G.fx.custom(fn, life, true) markers
+#   z  -2  Fx back      the impact frame's black sheet (covers the view for 1-3 frames)
+#   z  -1  Fx under     burst bodies (a blast never hides who it hit)
+#   z   0  ents         the hero, enemies, projectiles, add_extra() nodes — y-sorted
+#   z  60  Fx top       arcs, lines, fragments, dust, after-images
+#   z  62  Fx text      damage numbers, floating labels
+#   CanvasLayer 5       Fx screen: flash, hurt teeth, speed lines
+#   CanvasLayer 10      UI: HUD strip, touch pad (stick + buttons), overlay screens — ALWAYS on top, so no
+#                       world or screen effect can hide the HP bar or the buttons
+#
+# The art pass owns draw_backdrop() and draw_floor() (and may add static nodes between -20 and -6).
+# Both are plain on purpose. They are given the rect to cover and should read Cfg.VIEW / STAGE / ARENA /
+# FIELD / hud_zone() / pad_zone() at draw time: a redraw is queued whenever those change. Keep to flat Ink.*
+# calls on these two (they carry the shared Ink material); anything textured belongs on its own node.
 
-const COURT_W := 3.0             # the court's outline, world px
-const COURT_MID_W := 2.0         # the midline: thinner and lighter
-const COURT_PAD := 420.0         # how far past the court's edge the sheet is kept clean (more than the screen shows)
+const Z_BACKDROP := -20
+const Z_FLOOR := -19
+const MIDLINE_W := 2.0           # the midline, world px
 
 
-## The static floor node draws nothing: outside and inside the court is the same white (the clear
-## colour). The court's lines are drawn in draw_ground(), on the layer that carries the
-## antialiasing material, so they stay crisp at every zoom and under camera shake.
-func _draw_arena(_ci: CanvasItem) -> void:
-	pass
+## Full-screen backdrop. For now there is nothing to draw: the plain ground colour is the screen's
+## clear colour (Pal.LIGHT, set in main.gd), so the layer costs nothing. A backdrop that is drawn
+## here must cover `rect`. Only on a window wider or taller than the arena can be (Cfg.STAGE smaller
+## than Cfg.VIEW: a landscape desktop / web window) the ground beyond the walls is toned down, so the
+## walls can be seen.
+func draw_backdrop(ci: CanvasItem, rect: Rect2) -> void:
+	var st := Cfg.STAGE
+	if st.position.x > rect.position.x + Cfg.VIEW_BLEED + 0.5:
+		Ink.rect(ci, Rect2(rect.position.x, rect.position.y, st.position.x - rect.position.x, rect.size.y), Pal.TRACK)
+		Ink.rect(ci, Rect2(st.end.x, rect.position.y, rect.end.x - st.end.x, rect.size.y), Pal.TRACK)
+	if st.position.y > rect.position.y + Cfg.VIEW_BLEED + 0.5:
+		Ink.rect(ci, Rect2(st.position.x, rect.position.y, st.size.x, st.position.y - rect.position.y), Pal.TRACK)
+		Ink.rect(ci, Rect2(st.position.x, st.end.y, st.size.x, rect.end.y - st.end.y), Pal.TRACK)
+
+
+## The ground. For now: nothing but the quiet line between the formation's half and the hero's half
+## (world y = 0 — the line of the founder's sketch; stages 5 and 17 use it as a cue).
+func draw_floor(ci: CanvasItem, rect: Rect2) -> void:
+	var x0 := maxf(rect.position.x, Cfg.STAGE.position.x)
+	var x1 := minf(rect.end.x, Cfg.STAGE.end.x)
+	if Cfg.STAGE.size.x >= Cfg.VIEW.size.x - 0.5:
+		x0 = rect.position.x                 # the stage is the screen: the line runs off both edges
+		x1 = rect.end.x
+	Ink.seg(ci, Vector2(x0, 0.0), Vector2(x1, 0.0), MIDLINE_W, Pal.COURT_MID)
 
 
 func set_stage(n: int) -> void:
 	stage = n
+	backdrop.queue_redraw()
 	arena.queue_redraw()
 
 
+## Everything on the ground that changes: information only. Drawn by the Fx ground layer every frame.
 func draw_ground(ci: CanvasItem) -> void:
-	var a := Cfg.ARENA
-	# the midline first: everything else sits on top of it
-	Ink.seg(ci, Vector2(a.position.x, 0.0), Vector2(a.end.x, 0.0), COURT_MID_W, Pal.COURT_MID)
 	for t in telegraphs:
 		t.paint(ci)
 	for ring in rings:
 		_draw_ring(ci, ring)
-	# nothing on the ground spills over the court's edge (a long warning, a shockwave): outside
-	# is the same white sheet, laid over whatever ran past the line
-	Ink.rect(ci, Rect2(a.position.x - COURT_PAD, a.position.y - COURT_PAD, a.size.x + COURT_PAD * 2.0, COURT_PAD), Pal.LIGHT)
-	Ink.rect(ci, Rect2(a.position.x - COURT_PAD, a.end.y, a.size.x + COURT_PAD * 2.0, COURT_PAD), Pal.LIGHT)
-	Ink.rect(ci, Rect2(a.position.x - COURT_PAD, a.position.y, COURT_PAD, a.size.y), Pal.LIGHT)
-	Ink.rect(ci, Rect2(a.end.x, a.position.y, COURT_PAD, a.size.y), Pal.LIGHT)
-	# the outline, its outer edge on the true border of the play field
-	Ink.rrect_line(ci, a.grow(-COURT_W * 0.5), 0.0, COURT_W, Pal.COURT)
 	# a flat mark under whatever is off the ground, so the height reads
 	if not player.dead and not player.cloaked:
 		_air_mark(ci, player.position, player.radius, player.z)

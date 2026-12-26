@@ -32,6 +32,8 @@ extends Node
 ##   --ms-job=ID      novice (default) | chain | ninja | pirate      --ms-awake  awaken the job first
 ##   --ms-out=DIR     where the PNGs go (default user://sheets)
 ##   --ms-scale=2     figure scale on the sheet          --ms-cols=8   frames per row
+##   --ms-cell=W,H,F  cell size in figure px and where the feet stand in it (fraction of H); default
+##                    190,152,0.88. A job with a long reach (the chain) needs e.g. 420,400,0.62
 ##   --ms-move=X,Y    hold the stick during the move (e.g. 1,0: attack while running = free legs)
 ##   --ms-aim=X,Y     aim direction of basics / skills (default: straight ahead; try 0.7,-0.7)
 ##   --ms-post=14     frames kept after an action ends (the settle)
@@ -78,6 +80,8 @@ var _moves: PackedStringArray
 var _out_dir := "user://sheets"
 var _k := 2.0
 var _cols := 8
+var _cell_px := Vector2(190.0, 152.0)
+var _cell_feet := 0.88
 var _post := 14
 var _stick := Vector2.ZERO
 var _aim := Vector2.ZERO
@@ -99,6 +103,11 @@ func _ready() -> void:
 	_out_dir = String(a.get("ms-out", _out_dir))
 	_k = float(a.get("ms-scale", "2"))
 	_cols = maxi(1, int(a.get("ms-cols", "8")))
+	var cell_arg := String(a.get("ms-cell", "")).split(",", false)
+	if cell_arg.size() >= 2:
+		_cell_px = Vector2(maxf(float(cell_arg[0]), 60.0), maxf(float(cell_arg[1]), 60.0))
+		if cell_arg.size() >= 3:
+			_cell_feet = clampf(float(cell_arg[2]), 0.2, 0.98)
 	_post = int(a.get("ms-post", "14"))
 	_stick = _vec(String(a.get("ms-move", "")))
 	_aim = _vec(String(a.get("ms-aim", "")))
@@ -511,7 +520,7 @@ func _ground(ci: CanvasItem, x0: float, x1: float, y: float, cx: float, world_x:
 
 
 func _cell() -> Vector2:
-	return Vector2(190.0 * _k, 152.0 * _k)
+	return _cell_px * _k
 
 
 func _save_sheet(path: String) -> void:
@@ -549,7 +558,7 @@ func _paint_sheet(ci: CanvasItem) -> void:
 	for i in n:
 		var s: Snap = _snaps[i]
 		var o := Vector2(cell.x * (i % _cols), head + cell.y * (i / _cols))
-		var feet := o + Vector2(cell.x * 0.5, cell.y * 0.88)
+		var feet := o + Vector2(cell.x * 0.5, cell.y * _cell_feet)
 		ci.draw_rect(Rect2(o, cell), Pal.a(Pal.MID, 0.12), false, 1.0)
 		_ground(ci, o.x + 6.0, o.x + cell.x - 6.0, feet.y, feet.x, s.off.x, _k)
 		var label := "%02d" % s.n
