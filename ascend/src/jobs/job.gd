@@ -285,8 +285,9 @@ var awaken_form: StringName = &""
 
 
 ## Called BEFORE awaken_cinematic() / awaken() (and before a picture of the awakened hero is drawn).
-func set_awaken_form(id: StringName) -> void:
-	awaken_form = id
+func set_awaken_form(form: StringName) -> void:
+	awaken_form = form
+	Brush.warm([StringName("%s_%s" % [id, form])])
 
 
 ## Three short bullets for the job card.

@@ -35,7 +35,8 @@ class Art:
 
 class Book:
 	var id: StringName
-	var tex: Texture2D
+	var path: String
+	var tex: Texture2D                   # null while the book has no place: a job nobody plays costs no memory
 	var slot: int = -1                   # -1 = not on the card just now
 	var used: int = 0
 	var arts: Dictionary = {}
@@ -54,14 +55,16 @@ static var _c := PackedColorArray([Color.BLACK, Color.BLACK, Color.BLACK, Color.
 ## it is given the pictures that are held now and the ones that come later.
 static func join(m: ShaderMaterial) -> void:
 	_mats.append(m)
-	book(&"base")
+	if _held[0] == null:
+		_hold(book(&"base"))
 	for i in SLOTS:
 		var b: Book = _held[i]
 		if b != null:
 			m.set_shader_parameter(PAGE_U[i], b.tex)
 
 
-## The book `id`, loaded on its first use. null = no such book.
+## The book `id`. null = no such book. Only its table is read here; the picture itself comes when it gets a
+## place (_hold) and goes when it loses it, so eighteen jobs in the codex do not mean eighteen pictures.
 static func book(id: StringName) -> Book:
 	if _books.has(id):
 		return _books[id]
@@ -71,7 +74,7 @@ static func book(id: StringName) -> Book:
 	if ResourceLoader.exists(path) and ResourceLoader.exists(map):
 		b = Book.new()
 		b.id = id
-		b.tex = load(path)
+		b.path = path
 		var script: GDScript = load(map)
 		var arts: Dictionary = script.get_script_constant_map()["ART"]
 		for k: StringName in arts:
@@ -83,9 +86,18 @@ static func book(id: StringName) -> Book:
 			a.at = PackedFloat32Array(row[2] as Array)
 			b.arts[k] = a
 	_books[id] = b
-	if b != null:
-		_hold(b)
 	return b
+
+
+## Loads these books NOW (a job is taken, a run begins), so that no first blow has to wait for its picture.
+static func warm(ids: Array[StringName]) -> void:
+	for id in ids:
+		var b := book(id)
+		if b != null:
+			if b.slot < 0:
+				_hold(b)
+			_tick += 1
+			b.used = _tick
 
 
 ## The drawings `name` of a book. null = it has none of that name.
@@ -112,8 +124,12 @@ static func _hold(b: Book) -> void:
 				break
 			if h.used < (_held[s] as Book).used:
 				s = i
-		if _held[s] != null:
-			(_held[s] as Book).slot = -1
+		var old: Book = _held[s]
+		if old != null:
+			old.slot = -1
+			old.tex = null
+	if b.tex == null:
+		b.tex = load(b.path)
 	_held[s] = b
 	b.slot = s
 	b.used = _tick

@@ -215,6 +215,7 @@ func set_job(new_job: Job) -> void:
 	_lunge_memo.resize(maxi(new_job.combo_len, 0))
 	_lunge_memo.fill(LUNGE_GUESS)
 	_read_moves()
+	Brush.warm([new_job.id])
 	new_job.equip(self)
 	Rig.copy(pose, new_job.stance)
 
@@ -222,6 +223,7 @@ func set_job(new_job: Job) -> void:
 func set_legacy(from_job: Job, entry: Dictionary) -> void:
 	sub_job = from_job
 	legacy = entry
+	Brush.warm([from_job.id])
 	var fn: Callable = entry.get("apply", Callable())
 	if fn.is_valid():
 		fn.call(self)
