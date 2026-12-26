@@ -132,6 +132,12 @@ func draw_hat_cue(_ci: CanvasItem, _tip: Vector2, _back: Vector2, _s: float) -> 
 	pass
 
 
+## The win gesture: what the element puts over his open palm, `at` = where it floats, `k` = its size (0..1, it
+## overshoots a little). False = the plain mage's light.
+func draw_palm(_ci: CanvasItem, _at: Vector2, _k: float) -> bool:
+	return false
+
+
 # --- shared tools ---------------------------------------------------------------------------------------------
 
 ## World position of the top of the staff's shaft (where its head sits) as the hero stands right now.

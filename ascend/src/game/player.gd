@@ -81,6 +81,7 @@ var _loco := Rig.new_pose()        # locomotion pose used for the free-legs laye
 var _loco_idle := Rig.new_pose()
 var _leg_run: float = 0.0          # 0 = standing legs, 1 = running legs (smoothed)
 var _blend_t: float = 0.0
+var _blend_len: float = BLEND_TIME # ... out of this many seconds
 var _ls_t: float = 0.0
 var _ls_healed: float = 0.0
 var _death_t: float = 0.0
@@ -420,6 +421,8 @@ func tick(dt: float) -> void:
 		if buffs[i].until <= G.t:
 			buffs.remove_at(i)
 
+	if winning() and (Pad.steering() or input_locked or stun_t > 0.0 or vel.length_squared() > 900.0):
+		cancel_action()                # the thumb, a hit, a cut scene: a gesture never stands in their way
 	if stun_t <= 0.0 and not input_locked:
 		_try_start()
 	if acting():
@@ -629,10 +632,10 @@ func _tick_pose(dt: float) -> void:
 		var u := 0.0
 		if acting():
 			span = float(act.get("blend", minf(BLEND_TIME, act_dur * 0.15)))
-			u = clampf((BLEND_TIME - _blend_t) / maxf(span, 0.001), 0.0, 1.0)
+			u = clampf((_blend_len - _blend_t) / maxf(span, 0.001), 0.0, 1.0)
 			u = 1.0 - (1.0 - u) * (1.0 - u)
 		else:
-			u = clampf((BLEND_TIME - _blend_t) / span, 0.0, 1.0)
+			u = clampf((_blend_len - _blend_t) / span, 0.0, 1.0)
 			u = u * u * (3.0 - 2.0 * u)
 		Rig.blend(pose, _blend_from, _target, u)
 		if u >= 1.0:
@@ -694,6 +697,7 @@ func _note_events(dt: float, sp: float, moving: bool, kind: StringName) -> void:
 		_skid_t = 0.0
 		Rig.copy(_blend_from, pose)       # 3 frames from the last stride into the braced pose
 		_blend_t = BLEND_TIME * 0.6
+		_blend_len = BLEND_TIME
 	else:
 		_skid_t += dt
 	_speed_peak = maxf(sp, _speed_peak - 900.0 * dt)
@@ -1031,7 +1035,8 @@ func start_action(a: Dictionary) -> void:
 	if acting():
 		_end_action(true)
 	Rig.copy(_blend_from, pose)
-	_blend_t = BLEND_TIME
+	_blend_t = maxf(BLEND_TIME, float(a.get("blend", 0.0)))
+	_blend_len = _blend_t
 	act = a
 	_act_serial += 1
 	act_t = 0.0
@@ -1064,6 +1069,29 @@ static func _in_time_order(evs: Array) -> void:
 			j -= 1
 
 
+# THE WIN GESTURE (Job.win_clip; the Director says when). It is an action that asks for nothing: the hero
+# walks at full speed under it (and it is over the moment he does), every skill and swing may cut in at once
+# ("cancel" 0), and tick() ends it on the stick, a lock of the input or a stun.
+
+## The hero is making his job's win gesture.
+func winning() -> bool:
+	return acting() and act.get("kind", &"") == &"win"
+
+
+## Start the gesture `a` (a table made by Job.win(), one per call), `k` times as long as it was authored.
+func start_win(a: Dictionary, k: float = 1.0) -> void:
+	if a.is_empty() or dead:
+		return
+	a["dur"] = float(a.get("dur", 0.7)) * k
+	start_action(a)
+
+
+## Cut it short (a skipped clear beat, the next round).
+func stop_win() -> void:
+	if winning():
+		_end_action(true)
+
+
 func cancel_action() -> void:
 	if acting():
 		_end_action(true)
@@ -1078,6 +1106,7 @@ func _end_action(interrupted: bool) -> void:
 		a.on_end.call(self, interrupted)
 	Rig.copy(_blend_from, pose)
 	_blend_t = BLEND_TIME
+	_blend_len = BLEND_TIME
 
 
 func _tick_action(dt: float) -> void:
@@ -1226,6 +1255,7 @@ func take_hit(h: Hit) -> bool:
 		return false
 	if is_invuln():
 		return false                    # (a skill's own cast, the beat after a hit, a cinematic: nothing is shown)
+	stop_win()                          # (even one that his shield will catch)
 	h.amount = h.amount * (1.0 - stats.get_stat(&"def")) * stats.get_stat(&"taken_mul")
 	emit1(&"pre_hurt", h)
 	if h.amount <= 0.0:

@@ -57,7 +57,7 @@ extends RefCounted
 ## The run's save is deleted when the hero falls.
 ##
 ## Test hooks (user args): --stage=N (earlier rounds are auto-picked), --only=kind,kind[,elite],
-## --grant=..., --autopick=SEC, --stop-stage=N (bot), --noregroup, --noshow.
+## --grant=..., --autopick=SEC, --stop-stage=N (bot), --noregroup, --noshow, --nowin (no win gestures).
 
 enum Phase { IDLE, WARMUP, AUGMENT, INTRO, FIGHT, CLEAR, DEAD }
 
@@ -87,6 +87,12 @@ const LEAP_FLY_MIN := 0.2            # flight time of a short hop ...
 const LEAP_FLY_MAX := 0.34           # ... and of a leap across the whole court
 const LEAP_SPEED := 1500.0           # px/s between those
 const LEAP_FLIP_FROM := 150.0        # a leap at least this long is a back-flip, a shorter one a tucked hop
+const WIN_STILL := 40.0              # the win gesture (Job.win_clip) waits until he is slower than this (px/s)
+const WIN_FAST := 0.5                # ... may be played this much shorter than it was drawn, never more
+const WIN_STAND := 0.1               # ... and is left out when its pose could not stand this long before he leaps
+const WIN_BEFORE_NEXT := 0.03        # it is over this long before the next round begins
+const LEAP_REST := 0.07              # a leap put off for the gesture still lands this long before that
+const WIN_LINGER := 0.75             # on a real boss's longer beat its clock runs this much slower while the pose stands
 
 static var LEAP_CROUCH_POSE: PackedFloat32Array = Rig.pose({
 	"torso": 34, "head": -12, "armF": -58, "elbowF": 26, "armB": -84, "elbowB": 18, "legF": 48, "kneeF": 92, "legB": 10, "kneeB": 76,
@@ -138,6 +144,9 @@ var _round_combo: int = 0             # the best combo of this round
 var _fin_stage: int = -1              # the stage whose last kill already got its finisher
 var _met: Dictionary = {}             # enemy kinds this run has already introduced
 var _kill_at: Vector2 = Vector2.ZERO  # where the round's last enemy fell
+var _won: bool = false                # this clear beat's win gesture has been played (or there is none)
+var _win_spare: float = 0.0           # seconds its pose may stand longer ...
+var _win_stands: Vector2 = Vector2.ZERO  # ... between these fractions of it
 var _lock_landing: bool = false       # the hero who leapt home stays on his mark until the next round opens
 var _resume: Dictionary = {}          # resume_run(): {"hand": Array[String], "picked": bool} for the round being reopened
 var _save_t: float = 0.0              # stage_time at which the fight is stored next (AUTOSAVE)
@@ -416,6 +425,7 @@ func _fast_forward(to_stage: int, _job_id: StringName) -> void:
 
 func _begin_stage(n: int) -> void:
 	_home_at = -1.0
+	world.player.stop_win()
 	if round_show != null:
 		round_show.cut()
 	stage = n
@@ -957,7 +967,7 @@ func tick(dt: float) -> void:
 	_phase_t += dt
 	if phase != Phase.DEAD and phase != Phase.IDLE:
 		run_time += dt
-	if _home_at >= 0.0 and _phase_t >= _home_at:
+	if _home_at >= 0.0 and _phase_t >= _home_at and not _win_holds_leap():
 		_home_at = -1.0
 		# he stays where he lands until the next round opens: its first picture has him on his mark
 		_lock_landing = round_show != null
@@ -984,6 +994,8 @@ func tick(dt: float) -> void:
 		Phase.CLEAR:
 			if _phase_t >= _clear_at and not _leaping:
 				_begin_stage(stage + 1)
+			else:
+				_tick_win(dt)
 
 
 ## The warm-up is won when the last blob is down. It gets the same beat a stage clear gets (the kill
@@ -1166,6 +1178,7 @@ func _stage_clear() -> void:
 	# a formation's clear beat is the same short beat on every stage; only a real boss's death takes longer
 	_clear_at = BOSS_CLEAR_TIME if _real_boss else CLEAR_TIME
 	_home_at = _clear_at - HOME_BEFORE
+	_won = G.args.has("nowin")
 	if not _real_boss and _fin_stage != stage:
 		world.fx.slowmo(0.3, 0.35)          # the round ended without a last blow (a burn, the frenzy): the old soft beat
 		world.fx.zoom_punch(0.08)
@@ -1193,11 +1206,64 @@ func _stage_clear() -> void:
 func _skip_clear() -> void:
 	if phase != Phase.CLEAR:
 		return
+	_won = true
+	world.player.stop_win()
 	if _home_at >= 0.0:
 		_home_at = _phase_t
 		_clear_at = minf(_clear_at, _phase_t + (HOME_BEFORE if _wants_home() else SKIP_TAIL))
 	else:
 		_clear_at = minf(_clear_at, _phase_t + SKIP_TAIL)
+
+
+# --- the win gesture -------------------------------------------------------------------------------------------------
+
+## His job's gesture (Job.win_clip), once per clear beat: as soon as the last swing is over (a basic past the
+## point where the next one may begin counts as over) and he stands still. It lives inside the beat as it was:
+## the next round begins when it always did. A hero who has to leap home does so no later than lets him land
+## LEAP_REST before that — out of the pose, if it still stands. Too little time for the pose = no gesture.
+func _tick_win(dt: float) -> void:
+	var p := world.player
+	if _won:
+		if _win_spare > 0.0 and p.winning():
+			if p.act_frac() >= _win_stands.x and p.act_frac() < _win_stands.y:
+				var more := minf(dt * WIN_LINGER, _win_spare)
+				p.act_t -= more
+				_win_spare -= more
+		return
+	if p.dead or _leaping or p.input_locked or p.stun_t > 0.0 or p.z > 0.5 or Pad.steering() \
+			or p.vel.length_squared() > WIN_STILL * WIN_STILL:
+		return
+	if p.acting() and (p.act.get("kind", &"") != &"basic" or p.act_frac() < float(p.act.get("cancel", 0.7))):
+		return
+	if not p.job.win_ready():
+		return
+	_won = true
+	var a := p.job.win_clip()
+	if a.is_empty():
+		return
+	var dur := float(a.get("dur", 0.7))
+	var stands: Array = a.get("hold", [0.35, 0.72])
+	var k := 1.0
+	_win_spare = 0.0
+	_win_stands = Vector2(float(stands[0]), float(stands[1]))
+	if _home_at >= 0.0 and _wants_home():
+		# until the leap: the pose has to be reached and stand for a moment
+		k = (_leap_latest() - _phase_t - WIN_STAND) / (dur * _win_stands.x)
+	else:
+		k = (_clear_at - WIN_BEFORE_NEXT - _phase_t) / dur
+		if _real_boss:
+			_win_spare = maxf(dur * (k - 1.0), 0.0)
+	if k >= WIN_FAST:
+		p.start_win(a, minf(k, 1.0))
+
+
+## The latest phase time at which the leap home may start.
+func _leap_latest() -> float:
+	return maxf(_clear_at - LEAP_REST - _leap_dur(world.player.position.distance_to(_home_spot())), _clear_at - HOME_BEFORE)
+
+
+func _win_holds_leap() -> bool:
+	return phase == Phase.CLEAR and world.player.winning() and _wants_home() and _phase_t < _leap_latest()
 
 
 # --- the leap home -----------------------------------------------------------------------------------------------
@@ -1216,6 +1282,11 @@ func _home_spot() -> Vector2:
 	return Vector2(clampf(world.player.position.x, -REGROUP_X, REGROUP_X), Cfg.PLAYER_START.y)
 
 
+## How long a leap over `dist` px takes, crouch and landing included.
+static func _leap_dur(dist: float) -> float:
+	return LEAP_CROUCH + clampf(dist / LEAP_SPEED, LEAP_FLY_MIN, LEAP_FLY_MAX) + LEAP_LAND
+
+
 func _leap_home() -> bool:
 	var p := world.player
 	if _leaping or not _wants_home():
@@ -1223,8 +1294,8 @@ func _leap_home() -> bool:
 	var from := p.position
 	var to := _home_spot()
 	var dist := from.distance_to(to)
-	var fly := clampf(dist / LEAP_SPEED, LEAP_FLY_MIN, LEAP_FLY_MAX)
-	var dur := LEAP_CROUCH + fly + LEAP_LAND
+	var dur := _leap_dur(dist)
+	var fly := dur - LEAP_CROUCH - LEAP_LAND
 	var f_up := LEAP_CROUCH / dur
 	var f_down := (LEAP_CROUCH + fly) / dur
 	var apex := clampf(dist * 0.24, 44.0, 116.0)

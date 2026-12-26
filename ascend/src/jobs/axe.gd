@@ -159,6 +159,12 @@ static func _clip(keys: Array, opts: Dictionary = {}) -> Array:
 		var axe: Array[float] = keys[i].axe
 		_hands(ps, axe[0], axe[1], axe[2], float(keys[i].turn), near_f, near_b)
 		near_f = ps[Rig.ARM_F]
+		if keys[i].has("off"):
+			var off: Vector2 = keys[i].off
+			ps[Rig.ARM_B] = off.x
+			ps[Rig.ELBOW_B] = off.y
+			ps[Rig.STR_AB] = 0.0
+			ps[Rig.WEAPON_B] = float(keys[i].turn) - off.x - off.y
 		near_b = ps[Rig.ARM_B]
 		k["pose"] = ps
 	return c
@@ -279,6 +285,32 @@ static var C_LEAP3: Array = _clip([
 	_k(0.965, [12, 11, 212], {"torso": 7, "spine": 3, "squash": 0.02, "rootX": 3, "legF": 31, "kneeF": 20, "legB": -26, "kneeB": 3}, "linear", 0, 160),
 	_k(1.0, AX1, {"torso": 4, "rootX": 1}, "out_quad", 0, 180),
 ], {"lag": {"head": 0.012}})
+
+## The win gesture: he heaves the axe up and lets it drop back on his shoulder, the other hand on his hip, and
+## out comes a heavy breath. ("off" = the back arm of a key when that hand is not on the handle.)
+const W_THUD := 0.27
+const W_PUFF := 0.46
+static var C_WIN: Array = _win_keys(AX0, 263.0)
+static var C_WIN_AW: Array = _win_keys(AX1, 272.0)
+
+
+## `deg` = how it lies on the shoulder: nearly level, the blade hanging down behind him.
+static func _win_keys(rest: Array[float], deg: float) -> Array:
+	return _clip([
+		_k(0.0, rest, {}, "linear", 0, 180),
+		_k(0.13, [10, -5, 222], {"torso": -5, "spine": -5, "twist": -2, "squash": 0.07, "rootX": -2, "head": 3, "legF": 21, "kneeF": 2, "legB": -19, "kneeB": 2}, "out_quad", 0, 180),
+		_off(_k(W_THUD, [11, 10, deg + 5.0], {"torso": 12, "spine": 8, "twist": 2, "squash": -0.12, "rootX": 1, "head": 6, "legF": 30, "kneeF": 32, "legB": -27, "kneeB": 14}, "in_quad", 0, 180), -14, 66),
+		_off(_k(0.40, [9, 2, deg - 5.0], {"torso": -10, "spine": -10, "twist": -2, "squash": 0.07, "rootX": -4, "head": -6, "legF": 24, "kneeF": 4, "legB": -20, "kneeB": 2}, "in_out_quad", 0, 180), -50, 104),
+		_off(_k(0.52, [10, 6, deg + 1.0], {"torso": 6, "spine": 9, "twist": 0, "squash": -0.05, "rootX": -1, "head": 11, "legF": 25, "kneeF": 10, "legB": -23, "kneeB": 6}, "out_quad", 0, 180), -44, 98),
+		_off(_k(0.83, [10, 4, deg], {"torso": 3, "spine": 6, "twist": 0, "squash": -0.02, "rootX": -1, "head": 8, "legF": 25, "kneeF": 8, "legB": -23, "kneeB": 5}, "in_out_sine", 0, 180), -46, 99),
+		_k(1.0, rest, {}, "in_out_quad", 0, 180),
+	], {"lag": {"head": 0.03}})
+
+
+static func _off(key: Dictionary, arm: float, elbow: float) -> Dictionary:
+	key["off"] = Vector2(arm, elbow)
+	return key
+
 
 ## The awakening: the axe stood on its end in front of him, head bowed; it grows its second blade and he his
 ## tail; up over his head with it, and into the ground.
@@ -436,6 +468,34 @@ func update(p: Player, dt: float) -> void:
 ## Where he carries it when he does nothing else.
 func _carry() -> Array[float]:
 	return AX1 if _awake() else AX0
+
+
+func win_clip() -> Dictionary:
+	return win(&"axe_win", C_WIN_AW if _awake() else C_WIN, 0.75, [0.46, 0.83], {"events": [{"t": W_THUD, "fn": _win_thud}, {"t": W_PUFF, "fn": _win_puff}]})
+
+
+func _win_thud(_p: Player) -> void:
+	Sfx.play(&"jump_land", 0.5, 0.75)
+
+
+func _win_puff(_p: Player) -> void:
+	Sfx.play(&"dash", 0.16, 0.55)
+
+
+## The breath: three soft balls out of the hood, ahead of him and a little down, that grow and are gone.
+func _draw_puff(ci: CanvasItem, j: Rig.Joints, f: float) -> void:
+	var up := j.head_ax if j.head_ax.length_squared() > 0.5 else Vector2.UP
+	var mouth := j.p[Rig.J_HEAD] + (Vector2(-up.y, up.x) * 15.0 - up * 5.0) * j.s
+	for ink in 2:                      # all of the line first, so that the three are one little cloud
+		for i in 3:
+			var u := (f - W_PUFF - 0.035 * float(i)) / (0.36 - 0.03 * float(i))
+			if u <= 0.0 or u >= 1.0:
+				continue
+			var go := 1.0 - (1.0 - u) * (1.0 - u)
+			var at := mouth + Vector2(go * (30.0 - 8.5 * float(i)), go * (3.0 + 5.0 * float(i % 2)) - 7.0 * u * u) * j.s
+			var r := (7.4 - 1.2 * float(i)) * (0.35 + 0.65 * go) * (1.0 - smoothstep(0.66, 1.0, u)) * j.s
+			if r > 0.8:
+				Ink.disc(ci, at, r + 2.0 * j.s if ink == 0 else r, Pal.AXE if ink == 0 else Pal.LIGHT)
 
 
 ## Now and then he shrugs the axe back into place on his shoulder.
@@ -964,7 +1024,7 @@ func _is_hero(j: Rig.Joints) -> bool:
 
 ## The back hand on the handle, on the very frame that is drawn. It slides up the handle when the arm is too
 ## short for its place. Given back in draw_front: the pose itself is not touched.
-func _hold(j: Rig.Joints) -> void:
+func _hold(j: Rig.Joints, off: float = 0.0) -> void:
 	_was_el = j.p[Rig.J_EL_B]
 	_was_ha = j.p[Rig.J_HA_B]
 	_was_bow = j.bow[1]
@@ -984,9 +1044,9 @@ func _hold(j: Rig.Joints) -> void:
 	var dist := maxf(v.length(), 1.0)
 	l = maxf(l, dist * 0.5)
 	var al := acos(clampf(dist / (2.0 * l), -1.0, 1.0))
-	j.p[Rig.J_EL_B] = sh + (v / dist).rotated(al) * l
-	j.p[Rig.J_HA_B] = to
-	j.bow[1] = 0.0
+	j.p[Rig.J_EL_B] = (sh + (v / dist).rotated(al) * l).lerp(_was_el, off)
+	j.p[Rig.J_HA_B] = to.lerp(_was_ha, off)
+	j.bow[1] = _was_bow * off
 
 
 ## Pointing back or up it passes behind him, ahead of him it is in front.
@@ -995,7 +1055,8 @@ func _behind() -> bool:
 
 
 func draw_back(ci: CanvasItem, j: Rig.Joints) -> void:
-	_hold(j)
+	var f := win_frac(ci)
+	_hold(j, smoothstep(0.14, W_THUD, f) * (1.0 - smoothstep(0.84, 0.97, f)) if f > 0.0 else 0.0)
 	if _behind():
 		_draw_axe(ci, j)
 		# ... behind his head too: the ring of the head has nothing in it
@@ -1013,6 +1074,9 @@ func draw_front(ci: CanvasItem, j: Rig.Joints) -> void:
 	j.bow[1] = _was_bow
 	var hero := _is_hero(j)
 	Look.hood(ci, j, _second(hero), _wind + 0.07 * sin(G.t * 15.0) * absf(_wind) if hero else 0.0)
+	var f := win_frac(ci)
+	if f > W_PUFF:
+		_draw_puff(ci, j, f)
 
 
 func _draw_axe(ci: CanvasItem, j: Rig.Joints) -> void:

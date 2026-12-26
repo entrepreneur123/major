@@ -3,6 +3,7 @@ extends Node
 ## (use it with --bot --savetest), and compares what stood on the floor before with what stands there after.
 ##   --resume-every=SEC   seconds of play between two leaves (default 3)
 ##   --resume-n=N         quit after N of them (default 40)
+##   --resume-win         leave only in the middle of a win gesture (the bot's thumb rests in every clear beat)
 ## Prints one line per leave: RESUME n stage phase foes ok | FAIL <what differs>, then RESUME_DONE.
 
 var _next: float = 0.0
@@ -18,6 +19,10 @@ func _process(_dt: float) -> void:
 	var dir := G.dir
 	if dir == null or dir.phase == Director.Phase.IDLE or not dir.can_save():
 		return
+	if G.args.has("resume-win"):
+		G.bot_node.set(&"_idle", dir.phase == Director.Phase.CLEAR)
+		if not G.world.player.winning():
+			return
 	if _next <= 0.0:
 		_next = dir.run_time + float(G.args.get("resume-every", "3"))
 	if dir.run_time < _next or dir.phase == Director.Phase.AUGMENT:

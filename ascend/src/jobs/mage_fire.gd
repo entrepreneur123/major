@@ -458,6 +458,11 @@ func draw_hat_cue(ci: CanvasItem, tip: Vector2, back: Vector2, s: float) -> void
 	_flame(ci, (int(G.t * 10.0) + 1) % 3, tip - up * (1.0 * s), across * sz, up * sz, 1.6 * s)
 
 
+func draw_palm(ci: CanvasItem, at: Vector2, k: float) -> bool:
+	_flame(ci, int(G.t * 10.0) % 3, at + Vector2(0.0, 6.0), Vector2(9.0 * k, 0.0), Vector2(0.0, -11.5 * k), 1.9)
+	return true
+
+
 # ---- effects: one function per moment ---------------------------------------------------------------------------------
 
 ## A ring of flame tongues that leap up from the ground round `c` and are gone (`n` of them).
