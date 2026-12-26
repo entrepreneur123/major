@@ -3,11 +3,25 @@
 한 손으로 하는 **세로형 증강 액션 게임**입니다. 이 저장소에는 이 게임만 둡니다.
 
 기본 공격은 가까운 적에게 자동으로 나가고, 플레이어는 화면을 눌러 움직이면서 스킬만 직접 씁니다.
-스테이지를 넘길 때마다 직업과 증강을 골라 점점 강해집니다. 현재 프로토타입 단계입니다.
+2라운드마다 직업과 증강을 골라 점점 강해집니다. 현재 프로토타입 단계입니다.
 
 - 엔진: Godot 4.7 (GDScript, Compatibility 렌더러)
 - 화면: 세로 720 × 1280
-- 직업: 사슬, 닌자, 해적
+- 직업 6개: 사슬꾼, 닌자, 해적, 마법사(각성 때 불·얼음·번개), 궁수, 기사
+- 증강: 일반 43종, 프리즘 30종, 직업마다 전용 증강 8종, 부직업으로 물려받는 능력
+- 난이도: 기본, 하드, 챌린지. 전투 중에 나가도 이어하기
+
+## 증강이 나오는 라운드
+
+| 라운드 | 고르는 것 |
+|---|---|
+| 1 | 직업 |
+| 3 | 부직업 능력 |
+| 7, 15, 23 | 직업 전용 증강 |
+| 13 | 각성 |
+| 그 밖의 홀수 라운드 | 일반 증강. 가끔 무작위로 프리즘 (늦어도 11라운드에는 첫 프리즘, 연속으로는 안 나옴) |
+
+한 번에 5장이 나오고, 새로고침은 한 판에 한 번입니다. 규칙은 `ascend/src/core/cfg.gd`와 `ascend/src/augments/deck.gd`에 있습니다.
 
 ## 폴더
 
@@ -20,7 +34,8 @@
 | `ascend/src/ui` | 화면과 버튼 |
 | `ascend/src/test` | 자동 플레이 봇, 스크린샷 등 개발용 도구 |
 | `ascend/assets` | 글꼴(Pretendard, SIL OFL)과 효과음 |
-| `ascend/tools` | 빌드 스크립트 |
+| `ascend/tools` | 빌드, 실행, 점검 스크립트 |
+| `ascend/shelf/bosses` | 보관: 보스 3종(두억시니, 야차, 무당)의 동작 코드. 예전 그림체라 아직 게임에 넣지 않았습니다 |
 
 ## 실행과 빌드
 
@@ -42,6 +57,29 @@ ascend/tools/build_android.sh ascend dist/ascend.apk
 ```
 
 ```bash
-# 자동 플레이로 점검: 사슬 직업으로 8스테이지까지
-godot --headless --path ascend -- --bot --job=chain --fast=8 --fixed --stop-stage=8
+# 자동 플레이로 한 판 보기: 사슬꾼으로 8라운드까지
+godot --headless --path ascend -- --bot --autopick=0.5 --job=chain --nosave --fast=8 --fixed --stop-stage=8
 ```
+
+APK는 서명 키가 같아야 이미 설치한 앱 위에 덮어 설치됩니다. 키 파일은 저장소에 두지 않습니다.
+빌드하는 컴퓨터의 `~/.local/share/godot/keystores/debug.keystore`에 놓으면 그 키로 서명합니다. 없으면 새 키가 만들어지고,
+그 APK는 예전 앱을 지운 뒤에만 설치됩니다.
+
+## 점검
+
+```bash
+# 규칙 전체 검사: 카드에 적힌 숫자와 실제 효과, 콤보, 겹침, 카드 뽑기
+ascend/tools/check_all.sh
+```
+
+```bash
+# 난이도 재기: 봇이 처음부터 끝까지 하는 판을 여러 번 돌려 몇 라운드까지 갔는지 봅니다
+ascend/tools/soak.py ascend /tmp/soak --jobs chain,archer --skills 0.35,0.7 --seeds 1,2,3 "--extra=--mode=0 --nosave"
+```
+
+```bash
+# 화면 캡처 (그리기 오류는 --gfx로 돌릴 때만 나타납니다)
+RES=720x1600 ascend/tools/run.sh 60 --gfx -- --play --bot --autopick=0.5 --job=knight --stage=8 --fixed --nosave --shots=/tmp/shots --shot-at=2,3 --quit-after=3.3
+```
+
+카드 하나만 시험할 때는 `--grant=prism:bird,stat:leech:1,trait:knight:quick`처럼 시작할 때 쥐여 줍니다.
