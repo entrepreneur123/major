@@ -21,10 +21,17 @@ const PATHS := {
 	&"driver": "res://src/jobs/driver.gd",
 	&"batter": "res://src/jobs/batter.gd",
 	&"cook": "res://src/jobs/cook.gd",
+	&"boxer": "res://src/jobs/boxer.gd",
+	&"fireman": "res://src/jobs/fireman.gd",
+	&"fisher": "res://src/jobs/fisher.gd",
+	&"carp": "res://src/jobs/carp.gd",
+	&"magic": "res://src/jobs/magic.gd",
+	&"tamer": "res://src/jobs/tamer.gd",
 }
 ## Jobs offered at the stage-1 choice, in card order.
 const PLAYABLE: Array[StringName] = [&"chain", &"ninja", &"pirate", &"mage", &"knight", &"archer",
-	&"axe", &"medic", &"hacker", &"driver", &"batter", &"cook"]
+	&"axe", &"medic", &"hacker", &"driver", &"batter", &"cook",
+	&"boxer", &"fireman", &"fisher", &"carp", &"magic", &"tamer"]
 ## A job's grade (Rarity): how unusual it is. It colours the job's card and its codex page, and once
 ## there are more jobs than card slots it decides how often the card is dealt (Rarity.JOB_WEIGHT).
 ## An exotic weapon nobody else fights with is 프리즘; a plain soldier's trade is 일반.
@@ -42,13 +49,23 @@ const RARITY := {
 	&"driver": Rarity.EPIC,
 	&"batter": Rarity.COMMON,
 	&"cook": Rarity.COMMON,
+	&"boxer": Rarity.COMMON,
+	&"fireman": Rarity.RARE,
+	&"fisher": Rarity.RARE,
+	&"carp": Rarity.EPIC,
+	&"magic": Rarity.PRISM,
+	&"tamer": Rarity.EPIC,
 }
 ## The game is planned for JOB_GOAL jobs. The codex shows the ones that exist and, as closed slots,
 ## the next ones in line (name and grade only: nothing here is playable or promised in detail).
 const JOB_GOAL := 60
 const UPCOMING: Array[Dictionary] = [
-	{"name": "소방관", "rarity": Rarity.RARE},
 	{"name": "권투선수", "rarity": Rarity.COMMON},
+	{"name": "소방관", "rarity": Rarity.RARE},
+	{"name": "낚시꾼", "rarity": Rarity.RARE},
+	{"name": "목수", "rarity": Rarity.EPIC},
+	{"name": "마술사", "rarity": Rarity.PRISM},
+	{"name": "조련사", "rarity": Rarity.EPIC},
 ]
 
 
