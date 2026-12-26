@@ -188,6 +188,27 @@ static var C_BIG2: Array = Rig.clip(STANCE_K, [
 	_k(1.0, SW0, SH0, {"torso": 6, "rootX": 2, "legF": 28, "kneeF": 16, "legB": -26, "kneeB": 4}, "out_quad"),
 ], {"lag": {"head": 0.02}})
 
+## The win gesture: the shield goes on his back, the sword's point on the ground, both hands on it, chin up.
+## The longer blade (awakened) is held higher: `f` = the fist on the grip, `b` = the hand on the pommel.
+const W_SLUNG := 0.15            # the shield is on his back
+const W_PLANT := 0.34            # the point is on the ground
+static var C_WIN: Array = _win_keys([21, 28, 0], [7, 75, 0])
+static var C_WIN_AW: Array = _win_keys([7, 75, 0], [9, 102, 0])
+
+
+static func _win_keys(f: Array[float], b: Array[float]) -> Array:
+	return Rig.clip(STANCE_K, [
+		{"t": 0.0, "p": {}},
+		_k(0.12, [6, 60, -14], [-62, 58, -8], {"torso": 5, "spine": 3, "twist": 4, "squash": -0.04, "head": 0, "legF": 18, "kneeF": 10, "legB": -18, "kneeB": 10}, "out_quad"),
+		_k(0.25, [64, 72, 1], [58, 100, 0], {"torso": -7, "spine": -6, "twist": 0, "squash": 0.05, "rootX": -5, "head": -3, "legF": 15, "kneeF": 2, "legB": -15, "kneeB": 2}, "in_out_quad"),
+		_k(W_PLANT, f, b, {"torso": 5, "spine": 4, "twist": 0, "squash": -0.07, "rootX": -5, "head": 4, "legF": 13, "kneeF": 13, "legB": -17, "kneeB": 12}, "in_quad"),
+		_k(0.45, f, b, {"torso": -3, "spine": -5, "twist": 0, "squash": 0.02, "rootX": -6, "head": -15, "legF": 8, "kneeF": 0, "legB": -14, "kneeB": 0}, "out_back"),
+		_k(0.80, f, b, {"torso": -2, "spine": -4, "twist": 0, "squash": 0.0, "rootX": -6, "head": -14, "legF": 8, "kneeF": 0, "legB": -14, "kneeB": 0}),
+		_k(0.90, [-6, 50, -18], [-34, 66, -4], {"torso": 1, "spine": 0, "twist": 2, "squash": -0.02, "rootX": -3, "head": -4, "legF": 17, "kneeF": 6, "legB": -18, "kneeB": 6}, "in_out_quad"),
+		{"t": 1.0, "p": {}, "e": "out_quad"},
+	], {"lag": {"head": 0.03}})
+
+
 ## The awakening: down on one knee behind the shield, the sword stood in the ground; the helmet and the
 ## shield grow; up, and the sword at the sky.
 static var C_CINE: Array = Rig.clip(STANCE_K, [
@@ -311,6 +332,14 @@ func update(p: Player, dt: float) -> void:
 		_head_x = x
 		_wind_v += ((ahead - _wind) * 110.0 - _wind_v * 13.0) * dt
 		_wind = clampf(_wind + _wind_v * dt, -0.35, 1.3)
+
+
+func win_clip() -> Dictionary:
+	return win(&"knight_win", C_WIN_AW if _awake() else C_WIN, 0.75, [0.42, 0.80], {"events": [{"t": W_PLANT, "fn": _win_plant}]})
+
+
+func _win_plant(_p: Player) -> void:
+	Sfx.play(&"jump_land", 0.45, 0.9)
 
 
 ## He shifts his weight now and then and settles the shield on his arm again.
@@ -803,24 +832,47 @@ func _is_hero(ci: CanvasItem, j: Rig.Joints) -> bool:
 	return p != null and ci == p and (p.dead or j == p.j)
 
 
+## In the win gesture the shield hangs on his back: 0 = on the arm .. 1 = there.
+func _slung(ci: CanvasItem) -> float:
+	var f := win_frac(ci)
+	return smoothstep(0.03, W_SLUNG, f) * (1.0 - smoothstep(0.86, 0.98, f)) if f > 0.0 else 0.0
+
+
+func draw_back(ci: CanvasItem, j: Rig.Joints) -> void:
+	var back := _slung(ci)
+	if back > 0.5:
+		var hero := _is_hero(ci, j)
+		_draw_shield(ci, j, _fill() if hero else 1.0, _pop if hero else 0.0, _awake(), back)
+
+
 ## The sword passes behind the shield; the helmet lies over both.
 func draw_front(ci: CanvasItem, j: Rig.Joints) -> void:
 	var hero := _is_hero(ci, j)
 	var awake := _awake()
+	var back := _slung(ci)
 	Look.sword(ci, j, awake, hero and _bonus_until > G.t)
-	_draw_shield(ci, j, _fill() if hero else 1.0, _pop if hero else 0.0, awake)
+	if back <= 0.5:
+		_draw_shield(ci, j, _fill() if hero else 1.0, _pop if hero else 0.0, awake, back)
 	Look.helmet(ci, j, awake, _wind + 0.07 * sin(G.t * 15.0) * absf(_wind) if hero else 0.0)
 
 
 ## On his forearm. The further the forearm turns toward the viewer's line, the more of its face shows:
 ## held out ahead it is narrow, in front of the chest it is square on.
-func _draw_shield(ci: CanvasItem, j: Rig.Joints, fill: float, pop: float, awake: bool) -> void:
+func _draw_shield(ci: CanvasItem, j: Rig.Joints, fill: float, pop: float, awake: bool, back: float = 0.0) -> void:
 	var el := j.p[Rig.J_EL_B]
 	var h := j.p[Rig.J_HA_B]
 	var c := el.lerp(h, 0.72)
 	var out := clampf((c.x - j.p[Rig.J_SH].x) / 34.0, 0.0, 1.0)
 	var ks := j.s * (1.16 if awake else 1.0) * (1.0 + 0.34 * pop * pop)
-	Look.shield(ci, c + Vector2(3.0, 0.0) * j.s, j.weapon_dir(false), lerpf(1.0, 0.8, out), ks, fill, awake)
+	var at := c + Vector2(3.0, 0.0) * j.s
+	var down := j.weapon_dir(false)
+	var wide := lerpf(1.0, 0.8, out)
+	if back > 0.0:
+		var ax := (j.p[Rig.J_HIP] - j.p[Rig.J_SH]).normalized()
+		at = at.lerp(j.p[Rig.J_SH].lerp(j.p[Rig.J_HIP], 0.4) + Vector2(ax.y, -ax.x) * -10.0 * j.s, back)
+		down = down.lerp(ax, back).normalized()
+		wide = lerpf(wide, 0.62, back)
+	Look.shield(ci, at, down, wide, ks, fill, awake)
 
 
 ## On another main job: a small shield on the back.
