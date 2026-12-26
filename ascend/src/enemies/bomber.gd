@@ -136,8 +136,8 @@ func on_death(_h: Hit) -> void:
 
 
 # ======== LOOK ========
-# Placeholder: a round shell on two stub legs with a fuse on top. Small, fast, bouncy. While the
-# fuse burns it swells and blinks in the danger colour, faster and faster.
+# Line art from the Kit: a round outlined shell on two stub legs with a fuse on top. Small, fast,
+# bouncy. While the fuse burns it swells and blinks solid red, faster and faster.
 
 
 func _look_init() -> void:
@@ -156,35 +156,34 @@ func _blink() -> float:
 func draw_body() -> void:
 	if state == &"boom":
 		return                                    # nothing left: the blast effect is the body now
-	var c := tint()
+	Kit.begin(self)
 	var live := dying_t < 0.0 and not preview
 	var lit := live and state == &"fuse" and _tele != null
 	var f := _tele.frac() if lit else 0.0
 	var swing := sin(G.t * 22.0 + float(seed_id % 7)) if _moving and live else 0.0
 	var hop := absf(swing) * 4.0
 	var r := 20.0 * (1.0 + 0.16 * f)
-	var mid := Vector2(sin(G.t * 70.0) * 1.5 * f, -r - 7.0 - hop)
+	var shake := sin(G.t * 70.0) * 1.5 * f
+	var under := 7.0 + hop
 	# stub legs
-	Ink.stroke(self, mid + Vector2(-8.0, r - 6.0), Vector2(-9.0 + swing * 6.0, 0.0), 6.0, c)
-	Ink.stroke(self, mid + Vector2(8.0, r - 6.0), Vector2(9.0 - swing * 6.0, 0.0), 6.0, c)
-	# shell
-	Ink.disc(self, mid, r, c)
+	Kit.stroke(self, Vector2(-8.0 + shake, -under - 5.0), Vector2(-9.0 + swing * 6.0, 0.0))
+	Kit.stroke(self, Vector2(8.0 + shake, -under - 5.0), Vector2(9.0 - swing * 6.0, 0.0))
+	# the shell: a round outline that swells and blinks solid red, faster and faster, while the fuse burns
 	if lit and _blink() > 0.5:
-		Ink.disc(self, mid, r - 4.0, Pal.DANGER)
-	else:
-		Ink.disc(self, mid + Vector2(-6.0, -7.0), 5.0, Pal.a(Pal.LIGHT, 0.35))
-	# eyes
-	Ink.disc(self, mid + Vector2(6.0, -2.0), 3.2, Pal.LIGHT)
-	Ink.disc(self, mid + Vector2(14.0, -1.0), 2.6, Pal.LIGHT)
-	# cap + fuse (it burns down)
-	var cap := mid + Vector2(-3.0, -r)
-	Ink.stroke(self, cap + Vector2(-5.0, 1.0), cap + Vector2(5.0, 1.0), 6.0, c)
-	var tip := cap + Vector2(-4.0, -14.0 * (1.0 - 0.7 * f))
-	Ink.stroke(self, cap, tip, 3.0, c)
+		Kit.paint(Pal.DANGER, Pal.LIGHT)
+	var act := Kit.breathe(0.03, 4.0)
+	if _moving and live:
+		act *= Kit.stretch(0.08 * absf(swing) - 0.04)
+	Kit.blob(self, Kit.OVAL, Vector2(shake, -under), r, r * 2.0, act, Kit.recoil(self, 0.25) + (0.08 if _moving and live else 0.0))
+	Kit.eyes(self, 0.36, -0.54, 0.42, 2.8)
+	Kit.paint()
+	# cap + fuse (it burns down); the spark is the only other red on it
+	var cap := Kit.at(-0.12, -1.0) + Vector2(0.0, 1.0)
+	Kit.stroke(self, cap + Vector2(-5.0, 0.0), cap + Vector2(5.0, 0.0), 6.0)
+	var tip := cap + Vector2(-5.0, -15.0 * (1.0 - 0.7 * f))
+	Kit.curve(self, cap, cap + Vector2(3.0, -9.0 * (1.0 - 0.7 * f)), tip, 3.0)
 	if lit:
-		var s := 4.0 + 2.5 * absf(sin(G.t * 40.0))
-		Ink.disc(self, tip, s, Pal.DANGER)
-		Ink.disc(self, tip, s * 0.45, Pal.LIGHT)
+		Ink.disc(self, tip, 3.6 + 2.4 * absf(sin(G.t * 40.0)), Kit.line if Kit.solid else Pal.DANGER)
 
 
 func draw_glow(ci: CanvasItem) -> void:

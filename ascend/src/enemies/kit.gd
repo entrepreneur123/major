@@ -1,0 +1,479 @@
+class_name Kit
+## THE ENEMY DRAWING KIT. Every enemy is drawn by the same hand as the hero: a white shape with one
+## even black line (Rig.LW), told apart by its SILHOUETTE, with two dot eyes for life.
+##
+## ---- An enemy's look is a few lines --------------------------------------------------------------
+##   static var BODY := Kit.DOME                       # a unit outline, built once (or Kit.round_shape /
+##                                                     # Kit.rounded / Kit.drop_shape for your own)
+##   func draw_body() -> void:
+##       Kit.begin(self)                               # FIRST: line, fill, hit flash, squash, eyes' mood
+##       Kit.blob(self, BODY, Vector2.ZERO, 24.0, 30.0, Kit.breathe())      # body: half width, height
+##       Kit.eyes(self, 0.34, -0.5)                    # eyes in the body's unit coords: they ride its squash
+##
+## Figure space: origin at the feet, +x = the way it faces, y down (up is negative).
+##
+## ---- What begin() decides (read the statics after it, never write them) -----------------------------
+##   Kit.sq     this frame's squash / stretch (Actor.squash, the spawn drop …). blob() applies it to
+##              the SHAPE, so the outline keeps its weight however flat or tall the body gets.
+##   Kit.lw     the line weight (Rig.LW, compensated so an elite's bigger body has the same line)
+##   Kit.line / Kit.fill / Kit.mark    outline, body fill, colour of marks ON the body (eyes, dots).
+##              While the body is struck (e.flash > 0) or dying it turns SOLID: fill = line, marks
+##              flip to white. The first frames of a wind-up blink solid DANGER instead (the tell).
+##   Kit.mood   CALM · ANGRY (a telegraph of its own is running) · SHUT (stunned) · OUCH (struck, dying)
+##   Kit.look   unit-ish vector toward the hero in figure space (the eyes drift that way)
+##   Kit.t / Kit.phase   the clock to animate with and this enemy's own phase, so a crowd never
+##              breathes in step.
+##
+## ---- Making it ACT (pure helpers, multiply them into blob()'s `sq2`) ----------------------------------
+##   Kit.breathe(amp, rate)   idle: never frozen
+##   Kit.crouch(u, depth)     anticipation: sink and widen as u goes 0 → 1 (eases in, deepest at the end)
+##   Kit.stretch(k)           k > 0 tall and thin, k < 0 flat and wide; keeps the volume
+##   Kit.hop(u, power)        the stretch of a jump at phase u (0 take-off … 0.5 apex … 1 landing)
+##   Kit.spring(time, hz, damping)   a decaying wobble (+1 → 0) for settles: Kit.stretch(0.2 * Kit.spring(st, 4, 7))
+##   Kit.recoil(e)            struck: a `lean` that leaves the top of the body behind the knock-back
+## Anticipation → strike → overshoot → settle. Fast things are FAST, then held.
+##
+## ---- Bodies that are more than one blob ---------------------------------------------------------------
+##   Kit.tube(a, b, w0, w1)   an outlined capsule (thick limbs, barrels, a slab seen edge-on)
+##   Kit.ball(c, r)           an outlined disc (fists, shells, joints)
+##   To weld parts into ONE outline, draw every part's line first and every part's fill after:
+##       Kit.tube_line(...) Kit.ball_line(...)   then   Kit.tube_fill(...) Kit.ball_fill(...)
+##   Kit.stroke / Kit.curve   plain lines in the body's line (legs, arms, cords)
+##   Kit.eye_px(p, r)         one eye at a point (side-view creatures)
+##   Kit.paint(fill, mark)    fill the following shapes with a colour (the DANGER blink of a lit
+##                            bomb, a hot fist); Kit.paint() puts it back. Ignored on a struck frame.
+
+enum { AUTO = -1, CALM, ANGRY, SHUT, OUCH }
+
+const TELL_T := 0.05               # seconds a body blinks solid DANGER when its warning appears
+const TELL_REST := 0.03            # ... = the flash a tell sets (0.08 - 0.1 s) minus this tail
+const PTS := 24                    # points of a stock outline: a segment every 5-9 px on bodies up to 80 px
+const FILL_SKIP := 2               # the fill fan uses every 2nd outline point (the line hides the chords)
+
+# ---- unit outlines: x in -1..1, y from 0 (the ground) up to -1 (the top). Convex. ----------------
+static var DOME: PackedVector2Array = round_shape(0.3, 2.15, 2.7)       # a gumdrop sitting on the ground
+static var OVAL: PackedVector2Array = round_shape(0.5, 2.0, 2.0)        # an ellipse
+static var EGG: PackedVector2Array = round_shape(0.37, 1.9, 2.4)        # heavier at the bottom
+static var BOX: PackedVector2Array = round_shape(0.5, 4.6, 4.6)         # a rounded block
+static var DROP: PackedVector2Array = drop_shape()                      # a teardrop, point up
+static var TRI: PackedVector2Array = rounded(PackedVector2Array([Vector2(-1, 0), Vector2(0, -1), Vector2(1, 0)]), 0.24)
+static var KITE: PackedVector2Array = rounded(PackedVector2Array([Vector2(0, 0), Vector2(-1, -0.46), Vector2(0, -1), Vector2(1, -0.46)]), 0.22)
+
+# ---- the body being drawn (set by begin) ----------------------------------------------------------
+static var sq: Vector2 = Vector2.ONE
+static var lw: float = Rig.LW
+static var line: Color = Pal.ENEMY
+static var fill: Color = Pal.LIGHT
+static var mark: Color = Pal.DARK
+static var solid: bool = false
+static var mood: int = CALM
+static var blink: bool = false
+static var look: Vector2 = Vector2.ZERO
+static var phase: float = 0.0
+static var t: float = 0.0
+
+static var _buf: PackedVector2Array = PackedVector2Array()
+# the last blob's mapping (for at())
+static var _mb: Vector2 = Vector2.ZERO
+static var _mw: float = 1.0
+static var _mh: float = 1.0
+static var _my: float = 0.0
+static var _mlean: float = 0.0
+static var _mbend: float = 0.0
+static var _mc: float = 1.0
+static var _ms: float = 0.0
+
+
+# --- per body ------------------------------------------------------------------------------------------
+
+## Call first in draw_body(). Takes the node's transform back to a UNIFORM scale (the base class
+## had put the squash into it) and works out line, fill, flash, mood for this frame.
+## `in_transform` = true leaves the squash in the transform instead: for bodies that are not blobs
+## (a Rig figure), which cannot be reshaped point by point.
+## Returns this frame's squash (also in Kit.sq).
+static func begin(e: Enemy, in_transform: bool = false) -> Vector2:
+	# with the squash left in the transform the shapes themselves must not be squashed again
+	sq = Vector2.ONE if in_transform else e.draw_sq
+	lw = Rig.LW / maxf(e.draw_scale, 0.01)
+	if not in_transform:
+		e.draw_set_transform(e.draw_at, 0.0, Vector2(e.facing * e.draw_scale, e.draw_scale))
+	t = G.t
+	phase = float(e.seed_id % 997) * 0.0063
+	var dying := e.dying_t >= 0.0
+	var winding := not e.telegraphs.is_empty() and not dying
+	# `flash` is set by a hit (together with `jitter`) and by tells (a warning appears, an aim
+	# locks). A hit shows the body solid; a tell blinks it solid DANGER for about TELL_T and then
+	# goes straight back to line art — never through the black "struck" look, nothing hit it.
+	var struck := e.flash > 0.0 and e.jitter > 0.0
+	var tell := e.flash > TELL_REST and not struck and not dying
+	solid = dying or struck or tell
+	line = Pal.ENEMY
+	fill = Pal.LIGHT
+	mark = Pal.DARK
+	if solid:
+		fill = Pal.DANGER if tell else Pal.ENEMY
+		line = fill
+		mark = Pal.LIGHT
+	if dying or e.stagger_t > 0.0 or (solid and not tell):
+		mood = OUCH
+	elif e.stun_t > 0.0:
+		mood = SHUT
+	elif winding:
+		mood = ANGRY
+	else:
+		mood = CALM
+	blink = fposmod(t + phase * 3.0, 2.7 + float(e.seed_id % 13) * 0.19) < 0.1
+	look = Vector2.ZERO
+	if not e.preview and e.world != null and e.world.player != null:
+		var v := e.world.player.position - e.position
+		if v.length_squared() > 1.0:
+			v = v.normalized()
+			look = Vector2(v.x * e.facing, v.y)
+	return e.draw_sq
+
+
+# --- bodies ----------------------------------------------------------------------------------------------
+
+## One outlined body. `shape` is a unit outline (Kit.DOME …) standing on `base`; `half_w` x `height`
+## is its OUTER size at rest. `sq2` multiplies the frame's squash (the acting helpers return one);
+## `lean` shears it (px the top moves forward per px of height), `bend` curls the top over (px at
+## the very top), `rot` turns it about `base` (radians).
+static func blob(ci: CanvasItem, shape: PackedVector2Array, base: Vector2, half_w: float, height: float,
+		sq2: Vector2 = Vector2.ONE, lean: float = 0.0, bend: float = 0.0, rot: float = 0.0) -> void:
+	_blob(ci, shape, base, half_w, height, sq2, lean, bend, rot, fill, line)
+
+
+## The same body filled with the line colour: a solid shape (heads, shells, horns, plates).
+static func solid_blob(ci: CanvasItem, shape: PackedVector2Array, base: Vector2, half_w: float, height: float,
+		sq2: Vector2 = Vector2.ONE, lean: float = 0.0, bend: float = 0.0, rot: float = 0.0) -> void:
+	_blob(ci, shape, base, half_w, height, sq2, lean, bend, rot, line, line)
+
+
+static func _blob(ci: CanvasItem, shape: PackedVector2Array, base: Vector2, half_w: float, height: float,
+		sq2: Vector2, lean: float, bend: float, rot: float, fill_c: Color, line_c: Color) -> void:
+	var n := shape.size()
+	if n < 3:
+		return
+	if _buf.size() < n:
+		_buf.resize(n)
+	var s := sq * sq2
+	# the path runs down the MIDDLE of the line, so the outer edge lands on the stated size
+	_mb = base
+	_mw = maxf(half_w * s.x - lw * 0.5, 1.0)
+	_mh = maxf(height * s.y - lw, 1.0)
+	_my = -lw * 0.5
+	_mlean = lean
+	_mbend = bend
+	_mc = cos(rot)
+	_ms = sin(rot)
+	var bx := base.x
+	var by := base.y + _my
+	var plain := rot == 0.0
+	for i in n:
+		var u := shape[i]
+		var yy := u.y * _mh
+		var x := u.x * _mw - lean * yy + bend * u.y * u.y
+		if plain:
+			_buf[i] = Vector2(bx + x, by + yy)
+		else:
+			var y := _my + yy
+			_buf[i] = Vector2(bx + x * _mc - y * _ms, base.y + x * _ms + y * _mc)
+	Ink.poly(ci, _buf, at(0.0, -0.5), fill_c, n, FILL_SKIP)
+	Ink.loop(ci, _buf, lw, line_c, n)
+
+
+## A point of the LAST blob drawn, given in its unit coords (x -1..1, y 0 ground … -1 top), in
+## figure space. Use it to place eyes and marks so they squash, lean and bend with the body.
+static func at(ux: float, uy: float) -> Vector2:
+	var yy := uy * _mh
+	var x := ux * _mw - _mlean * yy + _mbend * uy * uy
+	var y := _my + yy
+	return _mb + Vector2(x * _mc - y * _ms, x * _ms + y * _mc)
+
+
+## A stick body (Rig joints) in the enemy line with a white knock-out edge and a FILLED head — only
+## the hero has a hollow round head. A struck frame is drawn bold.
+static func figure(ci: CanvasItem, j: Rig.Joints) -> void:
+	var w := lw * j.s * (1.4 if solid else 1.0)
+	Rig.draw(ci, j, line, Pal.LIGHT, 2.0, Color(0, 0, 0, 0), w)
+
+
+# --- details ---------------------------------------------------------------------------------------------
+
+## Two dot eyes ON THE LAST BLOB, placed in its unit coords: centred on (ux, uy), `ugap` apart
+## (as a share of the body's half width), radius `r` px. They squash, lean and bend with the body
+## and so never leave it. They blink, drift toward the hero and change with the mood
+## (AUTO = Kit.mood): CALM dots · ANGRY slanted slits · SHUT flat lines · OUCH > <.
+## Put them forward of the middle (ux > 0): that is what shows which way the body faces.
+static func eyes(ci: CanvasItem, ux: float = 0.3, uy: float = -0.5, ugap: float = 0.44, r: float = 2.8,
+		m: int = AUTO, col: Color = Color(0, 0, 0, 0)) -> void:
+	var a := at(ux - ugap * 0.5, uy)
+	var b := at(ux + ugap * 0.5, uy)
+	_eyes(ci, a, b, r, m, col)
+
+
+## The same eyes at a point in figure space, `gap` px apart (heads of Rig figures, anything that
+## is not a blob). `col` overrides Kit.mark — pass Pal.LIGHT for eyes on a solid shape.
+static func eyes_px(ci: CanvasItem, c: Vector2, gap: float = 10.0, r: float = 2.8, m: int = AUTO,
+		col: Color = Color(0, 0, 0, 0)) -> void:
+	_eyes(ci, c + Vector2(-gap * 0.5, 0.0), c + Vector2(gap * 0.5, 0.0), r, m, col)
+
+
+static func _eyes(ci: CanvasItem, a: Vector2, b: Vector2, r: float, m: int, col: Color) -> void:
+	var mm := mood if m == AUTO else m
+	var k := mark if col.a <= 0.0 else col
+	if mm == CALM or mm == ANGRY:
+		var drift := look * minf(r * 0.5, 1.6)
+		a += drift
+		b += drift
+	_eye(ci, a, r, mm, -1.0, k)
+	_eye(ci, b, r, mm, 1.0, k)
+
+
+static func _eye(ci: CanvasItem, p: Vector2, r: float, mm: int, side: float, col: Color) -> void:
+	match mm:
+		ANGRY:
+			# narrowed, the inner end lower:  \ /
+			Ink.stroke(ci, p + Vector2(-side * r * 0.85, r * 0.55), p + Vector2(side * r * 0.95, -r * 0.6), r * 1.1, col)
+		SHUT:
+			Ink.stroke(ci, p + Vector2(-r * 1.2, 0.0), p + Vector2(r * 1.2, 0.0), maxf(r * 0.8, 1.6), col)
+		OUCH:
+			# squeezed shut:  > <
+			var w := maxf(r * 0.8, 1.6)
+			var tip := p + Vector2(-side * r * 0.9, 0.0)
+			Ink.stroke(ci, tip, p + Vector2(side * r * 1.1, -r * 1.1), w, col)
+			Ink.stroke(ci, tip, p + Vector2(side * r * 1.1, r * 1.1), w, col)
+		_:
+			if blink:
+				Ink.stroke(ci, p + Vector2(-r, 0.0), p + Vector2(r, 0.0), maxf(r * 0.8, 1.6), col)
+			else:
+				Ink.disc(ci, p, r, col)
+
+
+## A stroke in the body's line (legs, arms, antennae, a held stick). `w` < 0 = Kit.lw.
+static func stroke(ci: CanvasItem, a: Vector2, b: Vector2, w: float = -1.0) -> void:
+	Ink.stroke(ci, a, b, lw if w < 0.0 else w, line)
+
+
+## A curved stroke from `a` to `b` pulled toward `ctrl` (tails, bent arms, whiskers). `w1` >= 0
+## tapers it toward `b`.
+static func curve(ci: CanvasItem, a: Vector2, ctrl: Vector2, b: Vector2, w: float = -1.0, w1: float = -1.0) -> void:
+	var n := 9
+	if _buf.size() < n:
+		_buf.resize(n)
+	for i in n:
+		var u := float(i) / float(n - 1)
+		_buf[i] = a.lerp(ctrl, u).lerp(ctrl.lerp(b, u), u)
+	Ink.path(ci, _buf, lw if w < 0.0 else w, line, w1, n)
+
+
+## A dot ON the body (a nostril, a button, a third eye) in the mark colour.
+static func dot(ci: CanvasItem, p: Vector2, r: float) -> void:
+	Ink.disc(ci, p, r, mark)
+
+
+## One eye at a point in figure space (side-view creatures show one). `side` slants the ANGRY slit:
+## +1 = the eye nearer the front.
+static func eye_px(ci: CanvasItem, p: Vector2, r: float = 2.8, m: int = AUTO, col: Color = Color(0, 0, 0, 0), side: float = 1.0) -> void:
+	var mm := mood if m == AUTO else m
+	var k := mark if col.a <= 0.0 else col
+	if mm == CALM or mm == ANGRY:
+		p += look * minf(r * 0.5, 1.6)
+	_eye(ci, p, r, mm, side, k)
+
+
+## Fill the following shapes with `fill_c` and draw the marks on them in `mark_c` — the DANGER blink
+## of a lit bomb, a fist heating up. Call with no arguments to put the body's own colours back.
+## Does nothing on a struck / dying frame (the solid silhouette wins).
+static func paint(fill_c: Color = Pal.LIGHT, mark_c: Color = Pal.DARK) -> void:
+	if not solid:
+		fill = fill_c
+		mark = mark_c
+
+
+## An outlined capsule from `a` to `b`: OUTER width `w0` at a and `w1` at b (w1 < 0 = the same).
+## Thick limbs, barrels, a slab seen edge-on.
+static func tube(ci: CanvasItem, a: Vector2, b: Vector2, w0: float, w1: float = -1.0) -> void:
+	tube_line(ci, a, b, w0, w1)
+	tube_fill(ci, a, b, w0, w1)
+
+
+## The two halves of tube(), for welding parts into one outline: every part's line first, then
+## every part's fill.
+static func tube_line(ci: CanvasItem, a: Vector2, b: Vector2, w0: float, w1: float = -1.0) -> void:
+	Ink.taper(ci, a, b, w0, w0 if w1 < 0.0 else w1, line)
+
+
+static func tube_fill(ci: CanvasItem, a: Vector2, b: Vector2, w0: float, w1: float = -1.0) -> void:
+	var i0 := w0 - lw * 2.0
+	var i1 := (w0 if w1 < 0.0 else w1) - lw * 2.0
+	if i0 > 0.8 or i1 > 0.8:
+		Ink.taper(ci, a, b, maxf(i0, 0.4), maxf(i1, 0.4), fill)
+
+
+## An outlined disc of OUTER radius `r` (fists, shells, joints).
+static func ball(ci: CanvasItem, c: Vector2, r: float) -> void:
+	Ink.disc(ci, c, r, line)
+	if r - lw > 0.4:
+		Ink.disc(ci, c, r - lw, fill)
+
+
+static func ball_line(ci: CanvasItem, c: Vector2, r: float) -> void:
+	Ink.disc(ci, c, r, line)
+
+
+static func ball_fill(ci: CanvasItem, c: Vector2, r: float) -> void:
+	if r - lw > 0.4:
+		Ink.disc(ci, c, r - lw, fill)
+
+
+## Two short legs under a body whose underside is `leg` px above the ground: they step with
+## `walk` (radians — add distance_moved * ~0.2 per tick; a constant stands still). Draw them BEFORE
+## the body and stand the body on Vector2(0, -leg).
+static func legs(ci: CanvasItem, spread: float, leg: float, walk: float, reach: float = 6.0) -> void:
+	for i in 2:
+		var s := -1.0 if i == 0 else 1.0
+		var ph := walk + (PI if i == 1 else 0.0)
+		var foot := Vector2(s * spread + sin(ph) * reach, -maxf(0.0, cos(ph)) * leg * 0.45)
+		Ink.stroke(ci, Vector2(s * spread, -leg - lw), foot, lw, line)
+
+
+# --- acting ----------------------------------------------------------------------------------------------
+
+## Idle breathing for the body begin() was called for.
+static func breathe(amp: float = 0.035, rate: float = 3.1) -> Vector2:
+	var s := sin(t * rate + phase)
+	return Vector2(1.0 - s * amp * 0.7, 1.0 + s * amp)
+
+
+## Anticipation: sink and widen as u goes 0 → 1.
+static func crouch(u: float, depth: float = 0.22) -> Vector2:
+	var k := Mx.ease(Mx.E.OUT_QUAD, clampf(u, 0.0, 1.0)) * depth
+	return Vector2(1.0 + k * 0.85, 1.0 - k)
+
+
+## Volume-keeping stretch: k > 0 tall and thin, k < 0 flat and wide.
+static func stretch(k: float) -> Vector2:
+	var y := maxf(1.0 + k, 0.2)
+	return Vector2(1.0 / sqrt(y), y)
+
+
+## The stretch of a jump at phase u: long at take-off and just before landing, round at the apex.
+static func hop(u: float, power: float = 0.3) -> Vector2:
+	return stretch(absf(cos(clampf(u, 0.0, 1.0) * PI)) * power - power * 0.12)
+
+
+## Struck: how far the top of the body is left behind by the knock-back — a `lean` for blob()
+## (0 while it is not staggered). Hit from the front it rocks back, from behind it pitches forward.
+static func recoil(e: Enemy, most: float = 0.4) -> float:
+	if e.stagger_t <= 0.0 or e.dying_t >= 0.0 or e.preview:
+		return 0.0
+	return clampf(-e.push.x * e.facing / 1100.0, -most, most)
+
+
+## A decaying wobble: 1 at time 0, swinging through 0 and dying away.
+static func spring(time: float, hz: float = 4.0, damping: float = 7.0) -> float:
+	return exp(-damping * maxf(time, 0.0)) * cos(TAU * hz * maxf(time, 0.0))
+
+
+# --- building outlines (call ONCE, keep the result in a static var) -----------------------------------------
+
+## A rounded body: widest at `belly` (0 = on the ground, 0.5 = the middle) of its height.
+## `top_pow` / `bot_pow` shape the two halves: 2 = round, higher = boxier (flat top / flat bottom).
+static func round_shape(belly: float, top_pow: float, bot_pow: float, n: int = PTS) -> PackedVector2Array:
+	var dense := PackedVector2Array()
+	var m := 720
+	for i in m:
+		var a := TAU * float(i) / float(m)
+		var c := cos(a)
+		var s := sin(a)
+		var p := top_pow if s < 0.0 else bot_pow
+		var x := signf(c) * pow(absf(c), 2.0 / p)
+		var y := signf(s) * pow(absf(s), 2.0 / p)
+		dense.append(Vector2(x, -belly + y * ((1.0 - belly) if s < 0.0 else belly)))
+	return resample(dense, n)
+
+
+## A teardrop: round below, a soft point on top (a real spike would poke out of the even line).
+static func drop_shape(n: int = PTS) -> PackedVector2Array:
+	var dense := PackedVector2Array()
+	var m := 720
+	var widest := 0.0
+	for i in m:
+		var a := TAU * float(i) / float(m)
+		var x := sin(a) * pow(absf(sin(a * 0.5)), 0.8)
+		widest = maxf(widest, absf(x))
+		dense.append(Vector2(x, -0.5 - 0.5 * cos(a)))
+	for i in m:
+		dense[i].x /= widest
+	return resample(dense, n)
+
+
+## A polygon with rounded corners (`rad` = share of the shorter neighbouring edge each corner eats,
+## 0..0.5). Corners in unit coords, in order around the shape.
+static func rounded(corners: PackedVector2Array, rad: float = 0.2, n: int = PTS) -> PackedVector2Array:
+	var dense := PackedVector2Array()
+	var cn := corners.size()
+	var k := clampf(rad, 0.0, 0.5)
+	for i in cn:
+		var p := corners[i]
+		var a := corners[(i - 1 + cn) % cn]
+		var b := corners[(i + 1) % cn]
+		var r := minf(p.distance_to(a), p.distance_to(b)) * k
+		var p0 := p + (a - p).normalized() * r
+		var p1 := p + (b - p).normalized() * r
+		for q in 33:
+			var u := float(q) / 32.0
+			dense.append(p0.lerp(p, u).lerp(p.lerp(p1, u), u))
+		# the straight run to the next corner, densely, so the resampler can place points on it
+		var rb := minf(b.distance_to(p), b.distance_to(corners[(i + 2) % cn])) * k
+		var nxt := b + (p - b).normalized() * rb
+		for q in range(1, 24):
+			dense.append(p1.lerp(nxt, float(q) / 24.0))
+	return resample(dense, n)
+
+
+## About `n` points along a closed outline, placed where the line TURNS (so curves stay round at
+## any size) with a share spread along its length (so straight runs can still bend). A vertex
+## that turns more than `sharp` radians is a real corner and is kept exactly.
+static func resample(pts: PackedVector2Array, n: int, sharp: float = 0.6) -> PackedVector2Array:
+	var m := pts.size()
+	var cost := PackedFloat32Array()
+	cost.resize(m)
+	var hard := PackedByteArray()
+	hard.resize(m)
+	var total := 0.0
+	for i in m:
+		var a := pts[(i - 1 + m) % m]
+		var b := pts[i]
+		var turn := absf((b - a).angle_to(pts[(i + 1) % m] - b))
+		hard[i] = 1 if turn > sharp else 0
+		# the cost of arriving at point i: the turn made there + the length walked to it
+		cost[i] = (0.0 if turn > sharp else turn * 1.6) + a.distance_to(b) * 0.55
+		total += cost[i]
+	var out := PackedVector2Array()
+	var gap := total / float(n)
+	var want := 0.0
+	var run := 0.0
+	for i in m:
+		var a := pts[(i - 1 + m) % m]
+		var b := pts[i]
+		var c := cost[i]
+		while want <= run + c and out.size() < n + 8:
+			out.append(a.lerp(b, (want - run) / maxf(c, 0.000001)))
+			want += gap
+		run += c
+		if hard[i] == 1:
+			if out.size() > 0 and want - run > gap * 0.7:
+				out[out.size() - 1] = b          # the point just placed is nearly on the corner: move it there
+			else:
+				out.append(b)
+			want = run + gap
+	# no doubled points (the walk can land on the start again, or twice on a corner)
+	var clean := PackedVector2Array()
+	for q in out:
+		if clean.is_empty() or q.distance_squared_to(clean[clean.size() - 1]) > 0.000004:
+			clean.append(q)
+	if clean.size() > 3 and clean[0].distance_squared_to(clean[clean.size() - 1]) <= 0.000004:
+		clean.remove_at(clean.size() - 1)
+	return clean

@@ -54,3 +54,89 @@ func contains(p: Vector2, pad: float = 0.0) -> bool:
 ## End point of a strip.
 func tip() -> Vector2:
 	return pos + dir * length
+
+
+# --- drawing ------------------------------------------------------------------------------------------
+# The drawn shape IS the hit area, flat, in the one danger red:
+#   a light wash over the whole area from the first frame (where),
+#   a stronger fill that grows from the origin and reaches the edge exactly when it fires (when),
+#   a clean outline whose OUTER edge is the true edge,
+#   the whole shape solid for two frames when it fires.
+
+const LINE_W := 3.0            # outline weight, world px
+const WASH := 0.10             # alpha of the whole-area wash
+const CLOCK := 0.24            # alpha of the growing fill (on top of the wash)
+const HOT := 0.34              # alpha of the full fill in the last 0.08 s
+const FLASH_T := 0.03          # seconds the area stays solid once it fires: 2 frames (longer under hitstop)
+const STAMP_T := 0.10          # the outline lands thick and settles: draws the eye, never lies about the size
+
+
+## Draw on the ground layer (world space). Called by World.draw_ground.
+func paint(ci: CanvasItem) -> void:
+	if cancelled:
+		return
+	var red := Pal.DANGER
+	if fired:
+		if after_t <= FLASH_T:
+			_fill(ci, 1.0, red)
+		return
+	var f := frac()
+	var hot := dur - t <= 0.08
+	_fill(ci, 1.0, Pal.a(red, WASH))
+	if hot:
+		_fill(ci, 1.0, Pal.a(red, HOT))
+	else:
+		_fill(ci, f, Pal.a(red, CLOCK))
+	var lw := LINE_W + 3.0 * (1.0 - Mx.ease(Mx.E.OUT_CUBIC, t / STAMP_T))
+	_outline(ci, lw, red)
+
+
+## Fill the part of the shape reached at progress `f` (1 = the whole hit area).
+func _fill(ci: CanvasItem, f: float, col: Color) -> void:
+	if f <= 0.0:
+		return
+	match shape:
+		Shape.CIRCLE:
+			Ink.disc(ci, pos, r * f, col)
+		Shape.SECTOR:
+			if half >= PI - 0.001:
+				Ink.disc(ci, pos, r * f, col)
+			else:
+				var ang := dir.angle()
+				Ink.pie(ci, pos, r * f, ang - half, ang + half, col)
+		Shape.STRIP:
+			# a "line" drawn ACROSS the strip, as thick as the filled length: its antialiased edges
+			# are the front and the back of the fill, its hard ends lie under the outline.
+			var ln := length * f
+			if ln < 0.7:
+				return
+			var mid := pos + dir * (ln * 0.5)
+			var nrm := dir.orthogonal() * (width * 0.5)
+			Ink.seg(ci, mid + nrm, mid - nrm, ln, col)
+
+
+## The outline, drawn INSIDE the true edge (its outer edge is the hit area's edge).
+func _outline(ci: CanvasItem, lw: float, col: Color) -> void:
+	var inset := lw * 0.5
+	match shape:
+		Shape.CIRCLE:
+			Ink.ring(ci, pos, maxf(r - inset, 0.5), lw, col)
+		Shape.SECTOR:
+			var rr := maxf(r - inset, 0.5)
+			if half >= PI - 0.001:
+				Ink.ring(ci, pos, rr, lw, col)
+				return
+			var ang := dir.angle()
+			var a0 := ang - half
+			var a1 := ang + half
+			Ink.ring(ci, pos, rr, lw, col, 1.0, a0, a1)
+			Ink.stroke(ci, pos, pos + Mx.dir(a0) * rr, lw, col)
+			Ink.stroke(ci, pos, pos + Mx.dir(a1) * rr, lw, col)
+		Shape.STRIP:
+			var nrm := dir.orthogonal() * maxf(width * 0.5 - inset, 0.5)
+			var a := pos + dir * inset
+			var b := pos + dir * maxf(length - inset, inset)
+			Ink.stroke(ci, a + nrm, b + nrm, lw, col)
+			Ink.stroke(ci, b + nrm, b - nrm, lw, col)
+			Ink.stroke(ci, b - nrm, a - nrm, lw, col)
+			Ink.stroke(ci, a - nrm, a + nrm, lw, col)

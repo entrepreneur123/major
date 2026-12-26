@@ -98,6 +98,7 @@ func on_death(h: Hit) -> void:
 
 # ======== LOOK ========
 # Everything below is presentation. Figure space: origin at the feet, +x = facing, y down.
+# Line art from the Kit: a tall outlined triangle (hood + robe) holding a talisman card.
 # The body floats HOVER px above the ground (drawn only: `z` stays 0 so the shadow stays put).
 
 const HOVER := 16.0
@@ -146,43 +147,42 @@ func _fx_cast_cancel() -> void:
 
 
 func draw_body() -> void:
-	var c := tint()
+	Kit.begin(self)
 	var live := dying_t < 0.0
 	var casting := state == &"cast" and live and not preview
+	var spent := state == &"spent" and live and not preview
 	var up := _lift()
 	var sway := sin(G.t * 2.1 + _wob) * 2.5 if not preview else 0.0
-	var flare := 6.0 if casting else 0.0
-	# pointed hood + robe: one tall triangle, wide at the hem, floating
-	var apex := Vector2(2.0, -70.0 - up)
-	var hl := Vector2(-25.0 - flare + sway, -up)
-	var hr := Vector2(25.0 + flare + sway, -up)
-	Ink.tri(self, apex, hl, hr, c)
-	Ink.stroke(self, apex, hl, 5.0, c)
-	Ink.stroke(self, apex, hr, 5.0, c)
-	Ink.stroke(self, hl, hr, 5.0, c)
-	# ragged hem
+	var flare := 6.0 * Mx.ease(Mx.E.OUT_BACK, clampf(st / 0.22, 0.0, 1.0)) if casting else 0.0
+	var lean := Kit.recoil(self, 0.3) - sway * 0.012
+	var act := Kit.breathe(0.02, 2.6)
+	if casting:
+		act *= Kit.stretch(0.07 * clampf(st / 0.25, 0.0, 1.0))
+	elif spent:
+		act *= Kit.stretch(-0.1 * (1.0 - clampf(st / SPENT_TIME, 0.0, 1.0)))
+	# the hem's tassels trail behind the sway (drawn first: the robe covers where they hang from)
 	for i in 3:
-		var x := lerpf(hl.x + 7.0, hr.x - 7.0, float(i) / 2.0)
-		Ink.tri(self, Vector2(x - 7.0, -up), Vector2(x + 7.0, -up), Vector2(x + sway * 0.8, -up + 11.0), c)
+		var x := lerpf(-15.0 - flare, 15.0 + flare, float(i) / 2.0) + sway
+		Kit.stroke(self, Vector2(x, -up - 4.0), Vector2(x - sway * 1.5, -up + 9.0))
+	# pointed hood + robe: one tall outlined triangle, wide at the hem, floating
+	Kit.blob(self, Kit.TRI, Vector2(sway, -up), 26.0 + flare, 74.0, act, lean)
+	Kit.eyes(self, 0.02, -0.42, 0.3, 2.5, Kit.SHUT if spent else Kit.AUTO)
 	if not live:
 		return
-	# two eyes deep in the hood
-	var eye := Pal.DANGER if casting else Pal.ENEMY_EYE
-	Ink.disc(self, Vector2(3.0, -44.0 - up), 2.6, eye)
-	Ink.disc(self, Vector2(11.0, -43.0 - up), 2.6, eye)
-	# the talisman: carried in front, thrust overhead while casting
-	var tp := Vector2(24.0, -34.0 - up + sin(G.t * 3.4 + _wob) * 2.0)
+	# the talisman: carried in front, thrust overhead while casting. Its face turns red for the cast.
+	var hand := Kit.at(0.66, -0.2)
+	var tp := Vector2(27.0 + sway, -34.0 - up + sin(G.t * 3.4 + _wob) * 2.0)
 	if casting:
-		var f := Mx.ease(Mx.E.OUT_BACK, clampf(st / 0.25, 0.0, 1.0))
-		tp = tp.lerp(Vector2(2.0, -96.0 - up), f)
-		Ink.stroke(self, Vector2(6.0, -52.0 - up), tp + Vector2(0.0, 10.0), 5.0, c)
-		var pulse := 13.0 + 4.0 * sin(G.t * 22.0)
-		Ink.ring(self, tp, pulse, 2.5, Pal.DANGER)
-	else:
-		Ink.stroke(self, Vector2(8.0, -40.0 - up), tp + Vector2(-3.0, 4.0), 5.0, c)
-	Ink.rect(self, Rect2(tp.x - 7.0, tp.y - 11.0, 14.0, 22.0), Pal.DARK)
-	Ink.rect(self, Rect2(tp.x - 5.0, tp.y - 9.0, 10.0, 18.0), Pal.LIGHT)
-	Ink.stroke(self, tp + Vector2(0.0, -5.0), tp + Vector2(0.0, 5.0), 2.0, Pal.DANGER if casting else Pal.DARK)
+		tp = tp.lerp(Vector2(4.0 + sway, -100.0 - up), Mx.ease(Mx.E.OUT_BACK, clampf(st / 0.25, 0.0, 1.0)))
+		hand = Kit.at(0.16, -0.78)
+	Kit.stroke(self, hand, tp + Vector2(-2.0, 9.0))
+	var grow := 1.0 + 0.25 * sin(clampf(st / 0.25, 0.0, 1.0) * PI) if casting else 1.0
+	var cw := 8.0 * grow
+	var ch := 12.0 * grow
+	Ink.rrect(self, Rect2(tp.x - cw, tp.y - ch, cw * 2.0, ch * 2.0), 2.5, Kit.line)
+	var face := Pal.DANGER if casting and not Kit.solid else Kit.fill
+	Ink.rrect(self, Rect2(tp.x - cw + 3.0, tp.y - ch + 3.0, cw * 2.0 - 6.0, ch * 2.0 - 6.0), 1.0, face)
+	Ink.stroke(self, tp + Vector2(0.0, -ch * 0.4), tp + Vector2(0.0, ch * 0.4), 2.2, Pal.LIGHT if casting else Kit.mark)
 
 
 func draw_glow(ci: CanvasItem) -> void:

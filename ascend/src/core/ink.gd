@@ -1,6 +1,6 @@
 class_name Ink
-## The whole look in one place: paper, ink and ONE accent — plus the stroke helpers every drawable
-## uses, so line quality and draw cost are decided here and nowhere else.
+## Shape primitives: every drawable goes through these, so line quality and draw cost are decided
+## here and nowhere else. (The COLOURS live in Pal; the constants below are legacy aliases.)
 ##
 ## HOW IT DRAWS. Every helper emits untextured `draw_primitive` quads whose UVs encode a signed
 ## distance (|UV| = 1 is the edge). The shared material `Ink.mat()` turns that into a 1-pixel
@@ -14,18 +14,29 @@ class_name Ink
 ##      still render normally on that node, but circles / polygons / arcs / text each cost their own
 ##      draw call and split the batch — prefer Ink.disc / Ink.ring / Ink.quad / Ink.rect in anything
 ##      drawn every frame.
+##
+## WHAT TO REACH FOR
+##   dots, heads          disc, ellipse
+##   straight lines       stroke (round caps), seg (flat ends), taper, limb
+##   curved lines         path (open polyline, round caps, optional taper)   — sample a curve, pass the points
+##   outlined shapes      poly (fill) + loop (closed outline, even weight, mitred)   — see Kit for bodies
+##   circles              ring (outline / arc), pie (filled sector with an AA arc edge), sector (hard edge)
+##   boxes                rect, rrect, rrect_line (radius 0 = a crisp square-cornered frame), quad, tri
+##   slashes              crescent
 
-const PAPER := Color("f1eee5")
-const PAPER_SHADE := Color("e6e2d6")
-const PAPER_LINE := Color("d2cdbf")
-const INK := Color("131416")
-const INK_SOFT := Color("46484e")
-const INK_FAINT := Color("8e9096")
-const RED := Color("e5391f")          # danger, crit, telegraphs, hit flash — nothing else
+# Legacy colour names (the first, ink-on-paper look). They resolve to today's palette so old code
+# is never beige; NEW CODE NAMES COLOURS THROUGH Pal.* ONLY.
+const PAPER := Pal.LIGHT
+const PAPER_SHADE := Pal.TRACK
+const PAPER_LINE := Pal.COURT_MID
+const INK := Pal.DARK
+const INK_SOFT := Pal.ENEMY_B
+const INK_FAINT := Pal.MID
+const RED := Pal.DANGER
 const WHITE := Color(1, 1, 1)
 
 ## Prism (iridescent) bands — used ONLY by prism cards / prism effects.
-const PRISM := [Color("35e0ff"), Color("ff3df0"), Color("ffe14a")]
+const PRISM := Pal.PRISM
 
 const AA := true                       # for the rare plain draw_* call that still wants engine AA
 const PAD := 1.0                       # canvas px added around a shape so its AA fringe is not clipped
@@ -64,6 +75,7 @@ static var _uvr := PackedVector2Array([Vector2(8, 7), Vector2(8, 7), Vector2(8, 
 static var _p3 := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
 static var _c3 := PackedColorArray([Color.BLACK, Color.BLACK, Color.BLACK])
 static var _uv3 := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
+static var _uv3s := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
 
 
 ## The one shared material. Assign it to every node that draws with Ink.
@@ -236,6 +248,8 @@ static func limb(ci: CanvasItem, p0: Vector2, p1: Vector2, p2: Vector2, w: float
 
 
 ## A stroke that tapers from width w0 at p0 to w1 at p1 (round caps where it is thick enough).
+## Two quads, one per side of the centre line: each carries the true distance to its own edge, so
+## the wedge is straight and symmetric however steep the taper is.
 static func taper(ci: CanvasItem, p0: Vector2, p1: Vector2, w0: float, w1: float, col: Color) -> void:
 	var d := p1 - p0
 	var l := d.length()
@@ -244,18 +258,25 @@ static func taper(ci: CanvasItem, p0: Vector2, p1: Vector2, w0: float, w1: float
 	var h0 := maxf(w0 * 0.5, MIN_R)
 	var h1 := maxf(w1 * 0.5, MIN_R)
 	var n := Vector2(-d.y, d.x) / l
-	var k0 := (h0 + PAD) / h0
-	var k1 := (h1 + PAD) / h1
-	_uv[0] = Vector2(UVO, UVO - k0)
-	_uv[1] = Vector2(UVO, UVO - k1)
-	_uv[2] = Vector2(UVO, UVO + k1)
-	_uv[3] = Vector2(UVO, UVO + k0)
-	_p[0] = p0 - n * (h0 + PAD)
-	_p[1] = p1 - n * (h1 + PAD)
-	_p[2] = p1 + n * (h1 + PAD)
-	_p[3] = p0 + n * (h0 + PAD)
+	var unit := maxf(h0, h1)                    # px per UV unit: the centre line stays at >= 0
 	_col(col)
-	ci.draw_primitive(_p, _c, _uv)
+	for side in 2:
+		var sn := n if side == 0 else -n
+		var e0 := p0 + sn * h0
+		var e1 := p1 + sn * h1
+		var along := (e1 - e0).normalized()
+		var out := Vector2(-along.y, along.x)
+		if out.dot(sn) < 0.0:
+			out = -out
+		_p[0] = p0
+		_p[1] = p1
+		_p[2] = e1 + out * PAD
+		_p[3] = e0 + out * PAD
+		_uv[0] = Vector2(UVO, UVO + 1.0 + (p0 - e0).dot(out) / unit)
+		_uv[1] = Vector2(UVO, UVO + 1.0 + (p1 - e0).dot(out) / unit)
+		_uv[2] = Vector2(UVO, UVO + 1.0 + PAD / unit)
+		_uv[3] = _uv[2]
+		ci.draw_primitive(_p, _c, _uv)
 	if w0 > 1.5:
 		disc(ci, p0, h0, col)
 	if w1 > 1.5:
@@ -371,16 +392,26 @@ static func tri(ci: CanvasItem, p0: Vector2, p1: Vector2, p2: Vector2, col: Colo
 
 
 ## Circle outline of width `w` (antialiased both sides). `squash` < 1 flattens it onto the ground;
-## a0..a1 (radians) draws only part of it.
+## a0..a1 (radians) draws only part of it. Segments are ~6 px long, so it never reads as a polygon.
 static func ring(ci: CanvasItem, c: Vector2, radius: float, w: float, col: Color, squash: float = 1.0,
 		a0: float = 0.0, a1: float = TAU, segs: int = 0) -> void:
 	if radius <= 0.1 or w <= 0.05:
 		return
 	if segs <= 0:
-		segs = clampi(int(radius * absf(a1 - a0) / 14.0), 10, 48)
-	var hw := w * 0.5
-	var ro := radius + hw
-	var ri := maxf(radius - hw, 0.0)
+		segs = clampi(int(radius * absf(a1 - a0) / 6.0), 12, 96)
+	var hw := maxf(w * 0.5, MIN_R)
+	var k := (hw + PAD) / hw
+	var ro := radius + hw + PAD
+	var ri := radius - hw - PAD
+	var ki := k
+	if ri < 0.0:
+		# a ring thicker than its radius: the inner edge collapses to the centre
+		ki = k * (radius / (hw + PAD))
+		ri = 0.0
+	_uv[0] = Vector2(UVO, UVO - k)
+	_uv[1] = Vector2(UVO, UVO - k)
+	_uv[2] = Vector2(UVO, UVO + ki)
+	_uv[3] = Vector2(UVO, UVO + ki)
 	var prev_o := Vector2.ZERO
 	var prev_i := Vector2.ZERO
 	_col(col)
@@ -394,7 +425,7 @@ static func ring(ci: CanvasItem, c: Vector2, radius: float, w: float, col: Color
 			_p[1] = o
 			_p[2] = inn
 			_p[3] = prev_i
-			ci.draw_primitive(_p, _c, _uvr)
+			ci.draw_primitive(_p, _c, _uv)
 		prev_o = o
 		prev_i = inn
 
@@ -443,6 +474,187 @@ static func sector(ci: CanvasItem, c: Vector2, radius: float, a0: float, a1: flo
 		var q := c + Vector2(cos(ang), sin(ang)) * radius
 		tri(ci, c, prev, q, col)
 		prev = q
+
+
+## Filled circular sector whose ARC edge is antialiased (the two straight edges are hard: put a
+## stroke on them, or let them coincide with one). Telegraph fans, cooldown pies.
+static func pie(ci: CanvasItem, c: Vector2, radius: float, a0: float, a1: float, col: Color, segs: int = 0) -> void:
+	if radius < MIN_R or absf(a1 - a0) < 0.0001:
+		return
+	if segs <= 0:
+		segs = clampi(int(absf(a1 - a0) / 0.2), 2, 32)
+	var stepa := (a1 - a0) / float(segs)
+	# the outer vertices sit far enough out that the chord between them clears the padded arc
+	var kk := ((radius + PAD) / radius) / cos(stepa * 0.5)
+	_c3[0] = col
+	_c3[1] = col
+	_c3[2] = col
+	_p3[0] = c
+	_uv3s[0] = Vector2(UVO, UVO)
+	var d0 := Vector2(cos(a0), sin(a0))
+	for i in range(1, segs + 1):
+		var ang := a0 + stepa * float(i)
+		var d1 := Vector2(cos(ang), sin(ang))
+		_p3[1] = c + d0 * (radius * kk)
+		_p3[2] = c + d1 * (radius * kk)
+		_uv3s[1] = Vector2(UVO + d0.x * kk, UVO + d0.y * kk)
+		_uv3s[2] = Vector2(UVO + d1.x * kk, UVO + d1.y * kk)
+		ci.draw_primitive(_p3, _c3, _uv3s)
+		d0 = d1
+
+
+## Solid fill of a closed outline as a fan around `centre` (hard edges: stroke it with loop()).
+## The outline must be star-convex around `centre` (every blob, box, drop and dome is).
+## `n` = how many points of `pts` to use (-1 = all), so a shared scratch buffer can be passed.
+## `skip` > 1 fans over every skip-th point only: fewer triangles for a fill whose edge is hidden
+## under a stroke anyway (the chords cut at most a pixel or two inside the outline).
+static func poly(ci: CanvasItem, pts: PackedVector2Array, centre: Vector2, col: Color, n: int = -1, skip: int = 1) -> void:
+	if n < 0:
+		n = pts.size()
+	if n < 3:
+		return
+	# two fan triangles per call; index n means "back to the first point"
+	_col(col)
+	_uv[0] = _uv3[0]
+	_uv[1] = _uv3[0]
+	_uv[2] = _uv3[0]
+	_uv[3] = _uv3[0]
+	_p[0] = centre
+	var i := 0
+	while i < n:
+		var i1 := mini(i + skip, n)
+		var i2 := mini(i1 + skip, n)
+		_p[1] = pts[i]
+		_p[2] = pts[i1 % n]
+		_p[3] = pts[i2 % n]
+		ci.draw_primitive(_p, _c, _uv)
+		i = i2
+
+
+## Outline of a closed polyline: ONE even line weight all the way round, mitred joints, both
+## edges antialiased. Sample curves densely enough (a point every 6-10 px) and it reads as a
+## drawn curve. Corners sharper than ~120 degrees are bevelled by the mitre limit.
+static func loop(ci: CanvasItem, pts: PackedVector2Array, w: float, col: Color, n: int = -1) -> void:
+	if n < 0:
+		n = pts.size()
+	if n < 3 or w <= 0.05:
+		return
+	# even weight, closed: each segment's direction is worked out once and shared by its two ends
+	var hw := maxf(w * 0.5, MIN_R)
+	var h := hw + PAD
+	var k := h / hw
+	_col(col)
+	_uv[0] = Vector2(UVO, UVO - k)
+	_uv[1] = _uv[0]
+	_uv[2] = Vector2(UVO, UVO + k)
+	_uv[3] = _uv[2]
+	var last := pts[n - 1]
+	var d0 := (pts[0] - last).normalized()
+	var first_a := Vector2.ZERO
+	var first_b := Vector2.ZERO
+	var prev_a := Vector2.ZERO
+	var prev_b := Vector2.ZERO
+	for i in n:
+		var p := pts[i]
+		var d1 := ((pts[i + 1] if i + 1 < n else pts[0]) - p).normalized()
+		if d1 == Vector2.ZERO:             # a doubled point: carry the direction through
+			d1 = d0
+		elif d0 == Vector2.ZERO:
+			d0 = d1
+		var tng := d0 + d1
+		var tl := tng.length()
+		tng = tng / tl if tl > 0.0001 else Vector2(-d0.y, d0.x)
+		# mitre: the offset point is `h` away from BOTH neighbouring segments (limit 2.2 x)
+		var reach := h / maxf(tng.x * d0.x + tng.y * d0.y, 0.45)
+		var off := Vector2(-tng.y * reach, tng.x * reach)
+		var a := p + off
+		var b := p - off
+		if i > 0:
+			_p[0] = prev_a
+			_p[1] = a
+			_p[2] = b
+			_p[3] = prev_b
+			ci.draw_primitive(_p, _c, _uv)
+		else:
+			first_a = a
+			first_b = b
+		prev_a = a
+		prev_b = b
+		d0 = d1
+	_p[0] = prev_a
+	_p[1] = first_a
+	_p[2] = first_b
+	_p[3] = prev_b
+	ci.draw_primitive(_p, _c, _uv)
+
+
+## An open polyline stroke with round caps; the width runs from `w0` at the first point to `w1`
+## at the last (w1 < 0 = constant). Curved limbs, tails, whiskers, cords, swooshes.
+static func path(ci: CanvasItem, pts: PackedVector2Array, w0: float, col: Color, w1: float = -1.0, n: int = -1) -> void:
+	if n < 0:
+		n = pts.size()
+	if n < 2 or w0 <= 0.05:
+		return
+	if w1 < 0.0:
+		w1 = w0
+	_strip(ci, pts, n, false, w0, w1, col)
+	if w0 > 1.5:
+		disc(ci, pts[0], w0 * 0.5, col)
+	if w1 > 1.5:
+		disc(ci, pts[n - 1], w1 * 0.5, col)
+
+
+static func _strip(ci: CanvasItem, pts: PackedVector2Array, n: int, closed: bool, w0: float, w1: float, col: Color) -> void:
+	_col(col)
+	var count := n + 1 if closed else n
+	var prev_a := Vector2.ZERO
+	var prev_b := Vector2.ZERO
+	var prev_k := 1.0
+	for i in count:
+		var idx := i % n
+		var p := pts[idx]
+		var d0: Vector2
+		var d1: Vector2
+		if closed:
+			d0 = p - pts[(idx - 1 + n) % n]
+			d1 = pts[(idx + 1) % n] - p
+		else:
+			d0 = p - pts[maxi(idx - 1, 0)]
+			d1 = pts[mini(idx + 1, n - 1)] - p
+			if idx == 0:
+				d0 = d1
+			elif idx == n - 1:
+				d1 = d0
+		var l0 := d0.length()
+		var l1 := d1.length()
+		if l0 < 0.0001 and l1 < 0.0001:
+			continue
+		d0 = d0 / l0 if l0 >= 0.0001 else d1 / l1
+		d1 = d1 / l1 if l1 >= 0.0001 else d0
+		var tng := d0 + d1
+		var tl := tng.length()
+		tng = tng / tl if tl > 0.0001 else Vector2(-d0.y, d0.x)
+		var m := Vector2(-tng.y, tng.x)
+		var hw := maxf(lerpf(w0, w1, float(i) / float(maxi(count - 1, 1))) * 0.5, MIN_R)
+		var h := hw + PAD
+		var k := h / hw
+		# mitre: the offset point is `h` away from BOTH neighbouring segments (limit 2.2 x)
+		var cm := maxf(m.dot(Vector2(-d0.y, d0.x)), 0.45)
+		var a := p + m * (h / cm)
+		var b := p - m * (h / cm)
+		if i > 0:
+			_p[0] = prev_a
+			_p[1] = a
+			_p[2] = b
+			_p[3] = prev_b
+			_uv[0] = Vector2(UVO, UVO - prev_k)
+			_uv[1] = Vector2(UVO, UVO - k)
+			_uv[2] = Vector2(UVO, UVO + k)
+			_uv[3] = Vector2(UVO, UVO + prev_k)
+			ci.draw_primitive(_p, _c, _uv)
+		prev_a = a
+		prev_b = b
+		prev_k = k
 
 
 ## Regular-ish ink blot: an ellipse with a few satellite drops. Deterministic from `seed`.

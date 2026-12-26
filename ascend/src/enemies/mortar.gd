@@ -203,8 +203,8 @@ func _start_pack() -> void:
 
 
 # ======== LOOK ========
-# Placeholder silhouette: a wide low box on two stubby legs, a small head in front and a thick tube
-# across its back. Deployed: it sinks, two outriggers go down and the tube points up.
+# Line art from the Kit: a wide low outlined box on two stubby legs, a small head in front and a
+# thick barrel across its back. Deployed: it sinks, two outriggers go down and the barrel points up.
 
 const TUBE_CARRY := Vector2(-0.82, -0.57)    # tube direction on its back while walking (figure space)
 const TUBE_UP := Vector2(0.26, -0.97)        # raised to fire
@@ -226,28 +226,38 @@ func _mouth_world() -> Vector2:
 
 
 func draw_body() -> void:
-	var c := tint()
-	var dark := Pal.DARK if flash <= 0.0 else c
+	Kit.begin(self)
+	var live := dying_t < 0.0 and not preview
 	var dep := Mx.ease(Mx.E.IN_OUT_QUAD, _dep)
 	var sink := 6.0 * dep
 	var sw := sin(_step) * 5.0 * (1.0 - dep)
-	# stubby legs, planted wide when deployed
-	Ink.stroke(self, Vector2(-14.0, -14.0 + sink), Vector2(-15.0 - 10.0 * dep + sw, 0.0), 8.0, c)
-	Ink.stroke(self, Vector2(13.0, -14.0 + sink), Vector2(15.0 + 10.0 * dep - sw, 0.0), 8.0, c)
+	var rock := Kit.recoil(self, 0.2)
+	# stubby legs, planted wide when deployed, and two thin outriggers
+	Kit.stroke(self, Vector2(-14.0, -16.0 + sink), Vector2(-15.0 - 10.0 * dep + sw, 0.0))
+	Kit.stroke(self, Vector2(13.0, -16.0 + sink), Vector2(15.0 + 10.0 * dep - sw, 0.0))
 	if dep > 0.05:
-		Ink.stroke(self, Vector2(-25.0, -22.0 + sink), Vector2(-25.0 - 22.0 * dep, 0.0), 4.0, dark)
-		Ink.stroke(self, Vector2(25.0, -22.0 + sink), Vector2(25.0 + 22.0 * dep, 0.0), 4.0, dark)
-	# wide body, small head tucked in front
-	Ink.rrect(self, Rect2(-30.0, -46.0 + sink, 60.0, 34.0), 13.0, c)
-	Ink.disc(self, Vector2(26.0, -48.0 + sink), 8.5, c)
-	Ink.disc(self, Vector2(30.0, -49.0 + sink), 2.3, Pal.ENEMY_EYE)
-	# the tube
+		Kit.stroke(self, Vector2(-25.0, -24.0 + sink), Vector2(-25.0 - 22.0 * dep, 0.0), Kit.lw * 0.6)
+		Kit.stroke(self, Vector2(25.0, -24.0 + sink), Vector2(25.0 + 22.0 * dep, 0.0), Kit.lw * 0.6)
+	# a small head tucked in front of a wide outlined box
+	var kick := clampf(1.0 - (G.t - _kick_at) / 0.25, 0.0, 1.0)
+	var act := Kit.breathe(0.02, 2.4) * Kit.stretch(-0.12 * kick)
+	var head := Vector2(27.0, -50.0 + sink + 4.0 * kick)
+	Kit.ball(self, head, 9.5)
+	Kit.eye_px(self, head + Vector2(3.0, -1.0), 2.3)
+	Kit.blob(self, Kit.BOX, Vector2(0.0, -12.0 + sink), 30.0, 35.0, act, rock)
+	# the tube across its back: an outlined barrel with a flared mouth. The mouth is the dangerous
+	# bit: it shows red through a salvo.
 	var td := _tube_dir()
-	var kick := 9.0 * clampf(1.0 - (G.t - _kick_at) / 0.25, 0.0, 1.0)
-	var base := Vector2(-6.0, -44.0 + sink) - td * kick
-	Ink.stroke(self, base - td * 8.0, base + td * TUBE_LEN, 16.0, dark)
-	Ink.stroke(self, base + td * (TUBE_LEN - 7.0), base + td * TUBE_LEN, 21.0, dark)
-	Ink.disc(self, base + td * (TUBE_LEN + 1.0), 5.0, Pal.DANGER if state == &"salvo" else Pal.LIGHT)
+	var base := Vector2(-6.0, -44.0 + sink) - td * (9.0 * kick)
+	var mouth := base + td * TUBE_LEN
+	Kit.tube_line(self, base - td * 8.0, mouth, 17.0)
+	Kit.tube_line(self, mouth - td * 7.0, mouth, 23.0)
+	Kit.tube_fill(self, base - td * 8.0, mouth, 17.0)
+	Kit.tube_fill(self, mouth - td * 7.0, mouth, 23.0)
+	if live and state == &"salvo" and not Kit.solid:
+		Ink.disc(self, mouth, 5.5, Pal.DANGER)
+	else:
+		Kit.dot(self, mouth, 4.0)
 
 
 func _fx_deploy() -> void:
@@ -299,12 +309,11 @@ func _fx_dud(shell: Projectile) -> void:
 static func _shell_look() -> Callable:
 	return func(pr: Projectile) -> void:
 		var u := clampf(pr.age / maxf(pr.lob_dur, 0.01), 0.0, 1.0)
-		# ground shadow: small while the shell is high, full size as it comes down on the circle
-		var k := 1.0 - 0.65 * clampf(pr.height / (pr.lob_h + 8.0), 0.0, 1.0)
-		Ink.ellipse(pr, Vector2.ZERO, 13.0 * k, 5.5 * k, Pal.a(Pal.DARK, 0.25))
+		# the shell is an enemy hit on its way: red, nose first, a thinning tail behind it. (No
+		# shadow: the warned circle on the ground already says where and when it lands.)
 		var c := Vector2(0.0, -pr.height)
 		var g := (pr.lob_to - pr.lob_from) / maxf(pr.lob_dur, 0.01)
 		var nose := Vector2(g.x, g.y - 4.0 * pr.lob_h * (1.0 - 2.0 * u) / maxf(pr.lob_dur, 0.01)).normalized()
-		Ink.taper(pr, c - nose * 34.0, c, 2.0, 17.0, Pal.DARK)
-		Ink.disc(pr, c, 11.0, Pal.DARK)
-		Ink.disc(pr, c + nose * 3.0, 5.0, Pal.DANGER)
+		Ink.taper(pr, c - nose * 34.0, c, 2.0, 17.0, Pal.DANGER)
+		Ink.disc(pr, c, 11.0, Pal.DANGER)
+		Ink.disc(pr, c + nose * 3.0, 4.0, Pal.LIGHT)

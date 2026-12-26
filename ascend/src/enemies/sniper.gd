@@ -214,8 +214,8 @@ static func _edge_len(from: Vector2, dir: Vector2) -> float:
 
 
 # ======== LOOK ========
-# Placeholder silhouette: two long thin legs, a narrow coat, a small head under a wide brim and ONE
-# very long line for the rifle (carried diagonally, levelled along the aim while it tracks).
+# Line art from the Kit: two long thin legs, a narrow outlined coat, a small head under a wide brim
+# and ONE very long line for the rifle (carried diagonally, levelled along the aim while it tracks).
 
 const SHOULDER := Vector2(4.0, -100.0)
 const RIFLE_LEN := 92.0
@@ -242,48 +242,46 @@ func _muzzle_world() -> Vector2:
 
 
 func draw_body() -> void:
-	var c := tint()
-	var dark := Pal.DARK if flash <= 0.0 else c
+	Kit.begin(self)
+	var live := dying_t < 0.0 and not preview
+	var aiming := live and state == &"aim"
 	var sw := sin(_step) * 9.0
-	# long thin legs
-	Ink.stroke(self, Vector2(0.0, -62.0), Vector2(-6.0 + sw, 0.0), 5.0, c)
-	Ink.stroke(self, Vector2(2.0, -62.0), Vector2(8.0 - sw, 0.0), 5.0, c)
-	# coat: a narrow wedge hanging off the back
-	Ink.tri(self, Vector2(-4.0, -106.0), Vector2(-20.0, -34.0), Vector2(5.0, -56.0), dark)
-	# torso, small head, wide brim, one eye
-	Ink.stroke(self, Vector2(1.0, -62.0), Vector2(3.0, -106.0), 8.0, c)
-	Ink.disc(self, Vector2(5.0, -118.0), 8.0, c)
-	Ink.stroke(self, Vector2(-9.0, -125.0), Vector2(20.0, -123.0), 4.0, dark)
-	Ink.disc(self, Vector2(10.0, -117.0), 2.2, Pal.ENEMY_EYE)
-	# the rifle
 	var rd := _rifle_dir()
-	var kick := 12.0 * clampf(1.0 - st / RECOIL, 0.0, 1.0) if state == &"recoil" else 0.0
-	var base := SHOULDER - rd * kick
+	var kick := clampf(1.0 - st / RECOIL, 0.0, 1.0) if live and state == &"recoil" else 0.0
+	# the whole figure rocks back with the shot and leans into the aim
+	var lean := Kit.recoil(self, 0.2) - 0.1 * kick * signf(rd.x) + (0.05 * signf(rd.x) if aiming else 0.0)
+	# long thin legs
+	Kit.stroke(self, Vector2(0.0, -62.0), Vector2(-6.0 + sw, 0.0))
+	Kit.stroke(self, Vector2(2.0, -62.0), Vector2(8.0 - sw, 0.0))
+	# a narrow coat: one tall outlined wedge from the hem up to the collar
+	Kit.blob(self, Kit.TRI, Vector2(-2.0, -46.0), 15.0, 66.0, Kit.breathe(0.012, 2.0), lean)
+	# small head under a wide brim, one eye
+	var head := Kit.at(0.0, -1.0) + Vector2(4.0, -5.0)
+	Kit.ball(self, head, 8.5)
+	Kit.stroke(self, head + Vector2(-14.0, -7.0), head + Vector2(16.0, -5.0), 4.5)
+	Kit.eye_px(self, head + Vector2(4.0, 1.0), 2.1)
+	# the rifle: ONE very long line, with a stock and a scope
+	var base := SHOULDER + Vector2(-lean * 60.0, 0.0) - rd * (12.0 * kick)
 	var up := Vector2(rd.y, -rd.x)
 	if up.y > 0.0:
 		up = -up
-	Ink.stroke(self, base - rd * RIFLE_BACK, base + rd * RIFLE_LEN, 4.5, dark)
-	Ink.stroke(self, base - rd * RIFLE_BACK, base - rd * 3.0, 8.0, dark)
-	Ink.stroke(self, base + rd * 20.0 + up * 5.0, base + rd * 38.0 + up * 5.0, 4.0, dark)
-	if _locked:
+	Ink.stroke(self, base - rd * RIFLE_BACK, base + rd * RIFLE_LEN, 4.5, Kit.line)
+	Ink.stroke(self, base - rd * RIFLE_BACK, base - rd * 3.0, 8.0, Kit.line)
+	Ink.stroke(self, base + rd * 20.0 + up * 5.0, base + rd * 38.0 + up * 5.0, 4.0, Kit.line)
+	if _locked and live and not Kit.solid:
 		Ink.disc(self, base + rd * RIFLE_LEN, 5.0, Pal.DANGER)
-	if state == &"aim" and not preview and dying_t < 0.0:
+	if aiming:
 		_draw_sight()
 
 
-## The sight line down the middle of the warning strip: thin while it tracks, bright once locked.
-## Drawn in plain node space (un-mirrored, on the ground), so it lies exactly on the strip.
+## The sight line down the middle of the warning strip: a hairline while it tracks, a solid bar once
+## it has locked. Drawn in plain node space (un-mirrored, on the ground), so it lies exactly on the strip.
 func _draw_sight() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	var o := _aim_from - position
 	var a := o + _aim * 20.0
 	var b := o + _aim * _aim_len
-	if _locked:
-		var pulse := 0.7 + 0.3 * sin(G.t * 46.0)
-		Ink.seg(self, a, b, 9.0, Pal.a(Pal.DANGER, 0.9))
-		Ink.seg(self, a, b, 3.0 * pulse, Pal.LIGHT)
-	else:
-		Ink.seg(self, a, b, 2.0, Pal.a(Pal.DANGER, 0.55))
+	Ink.seg(self, a, b, 5.0 if _locked else 2.0, Pal.DANGER)
 
 
 ## The aim stops moving: flash the body and pinch a ring on the muzzle.

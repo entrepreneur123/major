@@ -750,42 +750,21 @@ func snap_camera() -> void:
 
 
 # --- drawing (called by the Fx ground layer) ------------------------------------------------------------------
+# The floor is the founder's sketch: a white sheet, the court's outline and one midline. Nothing else
+# lives on it — no numeral, grid, marks, texture, shadows or decals. On top of that, only information:
+# telegraphs (the true hit areas), shockwave rings, a small flat mark under anything in the air,
+# pickups.
 
-func _draw_arena(ci: CanvasItem) -> void:
-	var a := Cfg.ARENA
-	ci.draw_rect(a.grow(900.0), Ink.PAPER_SHADE)
-	# hatching outside the border
-	var o := a.grow(900.0)
-	var x := o.position.x
-	while x < o.end.x + o.size.y:
-		ci.draw_line(Vector2(x, o.position.y), Vector2(x - o.size.y, o.end.y), Ink.PAPER_LINE, 2.0)
-		x += 26.0
-	ci.draw_rect(a.grow(8.0), Ink.INK)
-	ci.draw_rect(a, Ink.PAPER)
-	# faint ground marks so camera motion reads
-	for i in _marks.size():
-		var m := _marks[i]
-		if i % 3 == 0:
-			ci.draw_line(m + Vector2(-7, 0), m + Vector2(7, 0), Ink.PAPER_LINE, 2.0)
-			ci.draw_line(m + Vector2(0, -7), m + Vector2(0, 7), Ink.PAPER_LINE, 2.0)
-		else:
-			ci.draw_line(m, m + Vector2(14, -5), Ink.PAPER_LINE, 2.0)
-	# inner frame line + corner brackets
-	ci.draw_rect(a.grow(-14.0), Ink.PAPER_LINE, false, 2.0)
-	for c: Vector2 in [a.position, Vector2(a.end.x, a.position.y), a.end, Vector2(a.position.x, a.end.y)]:
-		var sx := 1.0 if c.x < 0.0 else -1.0
-		var sy := 1.0 if c.y < 0.0 else -1.0
-		var q := c + Vector2(sx * 26.0, sy * 26.0)
-		ci.draw_line(q, q + Vector2(sx * 54.0, 0), Ink.INK, 4.0)
-		ci.draw_line(q, q + Vector2(0, sy * 54.0), Ink.INK, 4.0)
-	# big faint stage numeral
-	if stage <= 0:
-		return
-	var font := G.font_black
-	var txt := "%02d" % stage
-	var size := 420
-	var w := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-	ci.draw_string(font, Vector2(-w * 0.5, 150.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Ink.a(Ink.PAPER_LINE, 0.28))
+const COURT_W := 3.0             # the court's outline, world px
+const COURT_MID_W := 2.0         # the midline: thinner and lighter
+const COURT_PAD := 420.0         # how far past the court's edge the sheet is kept clean (more than the screen shows)
+
+
+## The static floor node draws nothing: outside and inside the court is the same white (the clear
+## colour). The court's lines are drawn in draw_ground(), on the layer that carries the
+## antialiasing material, so they stay crisp at every zoom and under camera shake.
+func _draw_arena(_ci: CanvasItem) -> void:
+	pass
 
 
 func set_stage(n: int) -> void:
@@ -794,87 +773,78 @@ func set_stage(n: int) -> void:
 
 
 func draw_ground(ci: CanvasItem) -> void:
-	# shadows
-	_shadow(ci, player)
-	for e in enemies:
-		if e.state != &"spawn":
-			_shadow(ci, e)
-	# telegraphs
+	var a := Cfg.ARENA
+	# the midline first: everything else sits on top of it
+	Ink.seg(ci, Vector2(a.position.x, 0.0), Vector2(a.end.x, 0.0), COURT_MID_W, Pal.COURT_MID)
 	for t in telegraphs:
-		_draw_tele(ci, t)
+		t.paint(ci)
 	for ring in rings:
-		var fade := clampf((float(ring.r_max) - float(ring.r)) / 80.0, 0.0, 1.0)
-		Ink.ring(ci, ring.pos, float(ring.r), float(ring.width) * (0.5 + 0.5 * fade), Ink.a(Ink.RED, 0.75 * fade + 0.1))
-		Ink.ring(ci, ring.pos, float(ring.r) + float(ring.width) * 0.5, 3.0, Ink.a(Ink.INK, fade))
-	# orbs
+		_draw_ring(ci, ring)
+	# nothing on the ground spills over the court's edge (a long warning, a shockwave): outside
+	# is the same white sheet, laid over whatever ran past the line
+	Ink.rect(ci, Rect2(a.position.x - COURT_PAD, a.position.y - COURT_PAD, a.size.x + COURT_PAD * 2.0, COURT_PAD), Pal.LIGHT)
+	Ink.rect(ci, Rect2(a.position.x - COURT_PAD, a.end.y, a.size.x + COURT_PAD * 2.0, COURT_PAD), Pal.LIGHT)
+	Ink.rect(ci, Rect2(a.position.x - COURT_PAD, a.position.y, COURT_PAD, a.size.y), Pal.LIGHT)
+	Ink.rect(ci, Rect2(a.end.x, a.position.y, COURT_PAD, a.size.y), Pal.LIGHT)
+	# the outline, its outer edge on the true border of the play field
+	Ink.rrect_line(ci, a.grow(-COURT_W * 0.5), 0.0, COURT_W, Pal.COURT)
+	# a flat mark under whatever is off the ground, so the height reads
+	if not player.dead and not player.cloaked:
+		_air_mark(ci, player.position, player.radius, player.z)
+	for e in enemies:
+		if e.dying_t < 0.0:
+			_air_mark(ci, e.position, e.radius * e.draw_scale, e.air_h())
+			var born := e.spawn_mark()
+			if born > 0.0:
+				var mr := e.radius * e.draw_scale * 1.15 * born
+				Ink.ellipse(ci, e.position, mr, mr * 0.38, Pal.COURT_MID)
 	for o in orbs:
-		var p: Vector2 = o.pos
-		var blink: bool = float(o.t) > 7.0 and int(float(o.t) * 8.0) % 2 == 0 and not o.fly
-		if blink:
-			continue
-		var bob := sin(float(o.t) * 5.0) * 3.0 - 14.0
-		Ink.ellipse(ci, p, 9.0, 4.0, Ink.a(Ink.INK, 0.2))
-		var c := p + Vector2(0, bob)
-		Ink.quad(ci, c + Vector2(0, -11), c + Vector2(9, 0), c + Vector2(0, 11), c + Vector2(-9, 0), Ink.INK)
-		Ink.quad(ci, c + Vector2(0, -5), c + Vector2(4, 0), c + Vector2(0, 5), c + Vector2(-4, 0), Ink.RED)
+		_draw_orb(ci, o)
 
 
-## Additive light ON THE FLOOR, under every actor (telegraph heat, auras, light pools).
+## Additive light on the floor. The look has none.
 func draw_ground_glow(_ci: CanvasItem) -> void:
 	pass
 
 
-## Each actor's own additive light (see Actor.draw_glow). One node, one extra draw call.
-func draw_actor_glows(ci: CanvasItem) -> void:
-	if not player.dead:
-		ci.draw_set_transform(player.position, 0.0, Vector2.ONE)
-		player.draw_glow(ci)
-	for e in enemies:
-		if e.state != &"spawn":
-			ci.draw_set_transform(e.position, 0.0, Vector2.ONE)
-			e.draw_glow(ci)
-	for pr in projectiles:
-		if not pr.dead:
-			ci.draw_set_transform(pr.position, 0.0, Vector2.ONE)
-			pr.draw_glow(ci)
-	for n in extras:
-		if n.has_method(&"draw_glow"):
-			ci.draw_set_transform(n.position, 0.0, Vector2.ONE)
-			n.call(&"draw_glow", ci)
+## Additive light above the actors (Actor.draw_glow / Projectile.draw_glow). The look has none:
+## on a white sheet added light is invisible and only stains the ink it crosses, so nothing is
+## drawn here. The hooks stay so content scripts keep loading.
+func draw_actor_glows(_ci: CanvasItem) -> void:
+	pass
 
 
-func _shadow(ci: CanvasItem, a: Actor) -> void:
-	if a is Player and (a as Player).cloaked:
+## The flat mark under an airborne body: full size near the ground, smaller the higher it is.
+func _air_mark(ci: CanvasItem, at: Vector2, body_r: float, h: float) -> void:
+	if h <= 1.0:
 		return
-	var s := clampf(1.0 - a.z / 220.0, 0.35, 1.0)
-	var r := a.radius * 1.25 * s
-	if a is Enemy:
-		r *= (a as Enemy).draw_scale
-	Ink.ellipse(ci, a.position, r, r * 0.42, Ink.a(Ink.INK, 0.16))
+	var k := clampf(1.0 - h / 240.0, 0.4, 1.0) * clampf(h / 8.0, 0.0, 1.0)
+	var r := body_r * 1.05 * k
+	Ink.ellipse(ci, at, r, r * 0.38, Pal.TRACK)
 
 
-func _draw_tele(ci: CanvasItem, t: Telegraph) -> void:
-	var f := t.frac()
-	var hot := t.dur - t.t <= 0.08 or t.fired
-	var fill := Ink.a(Ink.INK, 0.5) if t.fired else Ink.a(Ink.RED, 0.5 if hot else 0.2)
-	var line := Ink.a(Ink.RED, 0.9)
-	match t.shape:
-		Telegraph.Shape.CIRCLE:
-			Ink.disc(ci, t.pos, t.r * (1.0 if hot else f), fill)
-			Ink.ring(ci, t.pos, t.r, 3.0, line)
-		Telegraph.Shape.SECTOR:
-			var a0 := t.dir.angle() - t.half
-			var a1 := t.dir.angle() + t.half
-			Ink.sector(ci, t.pos, t.r * (1.0 if hot else f), a0, a1, fill)
-			Ink.stroke(ci, t.pos, t.pos + Mx.dir(a0) * t.r, 3.0, line)
-			Ink.stroke(ci, t.pos, t.pos + Mx.dir(a1) * t.r, 3.0, line)
-			Ink.ring(ci, t.pos, t.r, 3.0, line, 1.0, a0, a1)
-		Telegraph.Shape.STRIP:
-			var nrm := t.dir.orthogonal() * t.width * 0.5
-			var tip := t.pos + t.dir * t.length
-			var ftip := t.pos + t.dir * t.length * (1.0 if hot else f)
-			Ink.quad(ci, t.pos + nrm, ftip + nrm, ftip - nrm, t.pos - nrm, fill)
-			Ink.stroke(ci, t.pos + nrm, tip + nrm, 3.0, line)
-			Ink.stroke(ci, tip + nrm, tip - nrm, 3.0, line)
-			Ink.stroke(ci, tip - nrm, t.pos - nrm, 3.0, line)
-			Ink.stroke(ci, t.pos - nrm, t.pos + nrm, 3.0, line)
+## A shockwave: the leading edge is the line that hurts; the band behind it is where it has been.
+func _draw_ring(ci: CanvasItem, ring: Dictionary) -> void:
+	var r: float = ring.r
+	var fade := clampf((float(ring.r_max) - r) / 70.0, 0.0, 1.0)
+	if fade <= 0.0 or r <= 1.0:
+		return
+	var band := minf(float(ring.width), r) * (0.4 + 0.6 * fade)
+	Ink.ring(ci, ring.pos, r - band * 0.5, band, Pal.a(Pal.DANGER, 0.14))
+	Ink.ring(ci, ring.pos, r - 2.0, 4.0 * fade, Pal.DANGER)
+
+
+## Pickups: one small flat dot (heal = Pal.HEAL; an orb tagged "kind": &"gold" = Pal.GOLD with an ink
+## edge). It blinks in its last seconds on the ground.
+func _draw_orb(ci: CanvasItem, o: Dictionary) -> void:
+	var age: float = o.t
+	if age > 7.0 and not o.fly and int(age * 8.0) % 2 == 0:
+		return
+	var p: Vector2 = o.pos
+	var pop := Mx.ease(Mx.E.OUT_BACK, age / 0.18)
+	var r := (6.0 + sin(age * 5.0) * 0.7) * pop
+	if StringName(o.get("kind", &"heal")) == &"gold":
+		Ink.disc(ci, p, r + 2.0, Pal.DARK)
+		Ink.disc(ci, p, r, Pal.GOLD)
+	else:
+		Ink.disc(ci, p, r, Pal.HEAL)
