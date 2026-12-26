@@ -15,7 +15,9 @@ extends Node
 ##   --tool=range_sheet --sheet=cost   the same 16 warnings + 4 more = 20 on one canvas, painted REPS
 ##                                      times a frame inside one _draw and timed: prints
 ##                                      "RANGECOST warn20_us=<median microseconds for ONE pass of 20>
-##                                      ... reach_us=<the hero's reach mark, fully out, once>".
+##                                      ... reach_us=<the hero's reach mark, fully out, once>
+##                                      hoop_us=<one hoop of the kit> link_ring_us=<the chain's link
+##                                      ring> spot_us=<the pirate's spot>" (each painted once).
 ##                                      Needs --gfx (headless never runs _draw).
 ## The game underneath is frozen. It only uses what Telegraph, EnemyDB and Ink offer in v6/base, so
 ## the very same file measures the build before and after the restyle.
@@ -195,8 +197,18 @@ func _process(delta: float) -> void:
 		s.sort()
 		var rs := _rus.duplicate()
 		rs.sort()
-		print("RANGECOST warn20_us=%.1f p20=%.1f p80=%.1f mean=%.1f samples=%d reps=%d reach_us=%.1f" % [
-			s[s.size() / 2], s[s.size() / 5], s[s.size() * 4 / 5], _mean(s), s.size(), REPS, rs[rs.size() / 2]])
+		_hus.sort()
+		_lus.sort()
+		_sus.sort()
+		print("RANGECOST warn20_us=%.1f p20=%.1f p80=%.1f mean=%.1f samples=%d reps=%d reach_us=%.1f hoop_us=%.1f link_ring_us=%.1f spot_us=%.1f" % [
+			s[s.size() / 2], s[s.size() / 5], s[s.size() * 4 / 5], _mean(s), s.size(), REPS, rs[rs.size() / 2],
+			_hus[_hus.size() / 2], _lus[_lus.size() / 2], _sus[_sus.size() / 2]])
+
+
+var _hus := PackedFloat32Array()   # one Fx.hoop
+var _lus := PackedFloat32Array()   # the chain's link ring
+var _sus := PackedFloat32Array()   # the pirate's spot
+var _mark_gd: Array = []           # [chain script, pirate script, this build has the marks]
 
 
 func _mean(a: PackedFloat32Array) -> float:
@@ -222,9 +234,37 @@ func _paint_all(ci: CanvasItem) -> void:
 				G.player.call(&"reach_paint", ci, 1.0)
 			rus = float(Time.get_ticks_usec() - t1) / float(REPS)
 			ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		# the jobs' own area marks beside ONE hoop of the kit, which is what each of them replaced
+		# (a build without the marks prints 0 for them)
+		var at := Vector2(360.0, 800.0)
+		var t2 := Time.get_ticks_usec()
+		for rep in REPS:
+			Fx.hoop(ci, at, 120.0, 4.0, Pal.PIRATE, 7)
+		var hus := float(Time.get_ticks_usec() - t2) / float(REPS)
+		var lus := 0.0
+		var sus := 0.0
+		if _mark_gd.is_empty():
+			_mark_gd = [load("res://src/jobs/chain.gd"), load("res://src/jobs/pirate.gd"), false]
+			for m: Dictionary in (_mark_gd[1] as GDScript).get_script_method_list():
+				if m.name == "_spot":
+					_mark_gd[2] = true
+		if _mark_gd[2]:
+			var chain: GDScript = _mark_gd[0]
+			var pirate: GDScript = _mark_gd[1]
+			var t3 := Time.get_ticks_usec()
+			for rep in REPS:
+				chain.call(&"_link_ring", ci, at, 110.0, 4.0, Pal.CHAIN)
+			lus = float(Time.get_ticks_usec() - t3) / float(REPS)
+			var t4 := Time.get_ticks_usec()
+			for rep in REPS:
+				pirate.call(&"_spot", ci, at, 120.0, 3.2, 9.0)
+			sus = float(Time.get_ticks_usec() - t4) / float(REPS)
 		if _frames >= FROM_FRAME and _us.size() < SAMPLES:
 			_us.append(us)
 			_rus.append(rus)
+			_hus.append(hus)
+			_lus.append(lus)
+			_sus.append(sus)
 		return
 	if _page == "hero":
 		_paint_hero(ci)
