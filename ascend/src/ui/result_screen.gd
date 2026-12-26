@@ -2,12 +2,13 @@ extends UiScreen
 ## Result (death). One quiet page on white — no HUD, nothing of the fight behind it:
 ##
 ##              [ figure ]            the hero as he was: his job's hat and weapon (awakened if he was)
-##               닌자 · 무영           small, grey
+##            닌자 · 무영 · 하드        small, grey (the mode, when it is not 기본)
 ##                라운드               small, grey
 ##                  9                 the round he reached, large          ◆ 신기록 (the one gold mark)
 ##            06:41     132
 ##             시간      처치           the run's two numbers
-##        [pic][pic][pic][pic] …      the build: the small pictures of what was picked, in order
+##        [pic][pic][pic][pic] …      the build: the small pictures of what was picked, in order,
+##                                    each on a tint of its grade (Rarity)
 ##
 ##     ( 타이틀 ) (        다시        )
 ## 다시 is the obvious action: death → result → 다시 → fighting is two taps.
@@ -33,6 +34,7 @@ var _who: String = ""
 var _who_w: float = 0.0
 var _picks: Array[StringName] = []     # CardArt ids of the build, in the order they were picked
 var _pick_acc: Array[Color] = []
+var _pick_grade: PackedInt32Array = PackedInt32Array()
 var _more: int = 0                     # picks that did not fit the rows
 var _more_text: String = ""            # "+5": written in the last tile when the build is longer than the rows
 var _more_w: float = 0.0
@@ -86,6 +88,7 @@ func _read_build() -> void:
 	_accent = CardArt.accent_of(_job_id)
 	_picks.clear()
 	_pick_acc.clear()
+	_pick_grade.clear()
 	var picks: Array = _res.get("picks", [])
 	for raw: Variant in picks:
 		if not (raw is Dictionary):
@@ -102,7 +105,15 @@ func _read_build() -> void:
 			continue                   # the figure is the job
 		_picks.append(CardArt.id_of(p))
 		var src: StringName = p.get("job_id", &"")
-		_pick_acc.append(CardArt.accent_of(src) if kind == "legacy" and src != &"" else _accent)
+		var grade := Rarity.of_card(p)
+		_pick_grade.append(grade)
+		if kind == "legacy" and src != &"":
+			_pick_acc.append(CardArt.accent_of(src))
+		else:
+			_pick_acc.append(Rarity.col(grade) if grade > Rarity.COMMON else Pal.MID)
+	if int(_res.get("mode", Mode.NORMAL)) != Mode.NORMAL:
+		var mode_name := Mode.name_of(int(_res.get("mode", Mode.NORMAL)))
+		_who = "%s · %s" % [_who, mode_name] if _who != "" else mode_name
 
 
 func layout() -> void:
@@ -213,8 +224,12 @@ func _draw() -> void:
 			var born := 0.16 + 0.02 * (i + k)
 			if t >= born:
 				var pe := UiKit.pop(UiKit.prog(t, born, UiKit.DUR_IN))
-				UiKit.panel(self, at, UiKit.SOFT, Color(0, 0, 0, 0), 0.0, UiKit.RADIUS_S)
-				if _more > 0 and i + k == shown - 1:
+				var more_tile := _more > 0 and i + k == shown - 1
+				var grade := Rarity.COMMON if more_tile else _pick_grade[i + k]
+				UiKit.panel(self, at, UiKit.SOFT if grade == Rarity.COMMON else Rarity.tint(grade, 0.12), Color(0, 0, 0, 0), 0.0, UiKit.RADIUS_S)
+				if grade > Rarity.COMMON:
+					Rarity.frame(self, at, grade, UiKit.LINE, UiKit.RADIUS_S, pe)
+				if more_tile:
 					UiKit.text(self, at.get_center().x, at.get_center().y - UiKit.T_BODY * 0.5, _more_text, UiKit.T_BODY, UiKit.a(UiKit.GREY, pe), false, UiKit.C, _more_w)
 				else:
 					CardArt.paint(self, _picks[i + k], at.get_center(), PICK * 0.8 * (0.8 + 0.2 * pe), _pick_acc[i + k], 0.0, 2.5)

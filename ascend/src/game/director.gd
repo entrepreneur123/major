@@ -196,10 +196,22 @@ func resume_run() -> bool:
 	p.best_combo = maxi(0, int(d.get("combo", 0)))
 	p.hp = clampf(float(d.get("hp", 1.0)), 0.05, 1.0) * p.max_hp
 	_resume = {"hand": d.get("hand", []), "picked": bool(d.get("picked", false))}
+	if G.args.has("savetest"):
+		print("SAVETEST resume stage=%d picked=%s %s" % [to_stage, str(_resume.picked), _digest()])
 	if G.ui != null and G.ui.has_method("on_run_start"):
 		G.ui.on_run_start()
 	_begin_stage(to_stage)
 	return true
+
+
+## Test aid (--savetest): the hero in one line, to compare what was saved with what came back.
+func _digest() -> String:
+	var p := world.player
+	var d := StatSheet.snapshot(p)
+	var parts := PackedStringArray()
+	for k in StatSheet.KEYS:
+		parts.append("%s=%s" % [k, d[k]])
+	return "mode=%d job=%s awake=%s picks=%d rerolls=%d kills=%d | %s" % [Mode.cur, p.job.id, str(p.awakened), picks.size(), rerolls_left, p.kills, " ".join(parts)]
 
 
 ## Is there anything of this run worth keeping? (From the job choice on.)
@@ -235,6 +247,8 @@ func _checkpoint(at_stage: int, picked: bool, hand: Array = []) -> void:
 		"hp": clampf(p.hp / maxf(p.max_hp, 1.0), 0.0, 1.0), "time": run_time, "kills": p.kills, "combo": p.best_combo,
 		"job": String(p.job.id),
 	})
+	if G.args.has("savetest"):
+		print("SAVETEST checkpoint stage=%d picked=%s %s" % [at_stage, str(picked), _digest()])
 
 
 ## The run is being left (저장하고 나가기, the app going to the background). The round will be fought
@@ -435,6 +449,11 @@ func _open_round() -> void:
 		_intro()
 		return
 	_checkpoint(stage, false, _hand)
+	if G.args.has("savetest"):
+		var shown := PackedStringArray()
+		for c: Dictionary in _hand:
+			shown.append(String(c.get("id", "")))
+		print("SAVETEST hand stage=%d %s" % [stage, ",".join(shown)])
 	world.paused = true
 	Pad.reset()
 	if G.ui != null and G.ui_rounds and G.ui.has_method("open_augment"):

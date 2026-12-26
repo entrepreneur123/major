@@ -9,18 +9,19 @@ class_name StatSheet
 ##     …                                                  (17 numbers, three to a row)
 ##     획득 효과 6
 ##     [pic] [pic] [pic×2] [pic] …        a tile per effect, in its grade's colour; ×N = taken N times
-##     강격 ×2 · 희귀   공격력 +39%        (the tapped tile, in words)
+##     공격력 강화 ×2 · 희귀   공격력 +39%   (the tapped tile, in words)
 ##
 ## A number the chosen card would change is written as it WILL be, on a tint of the card's grade.
 ## Nothing here is measured or allocated while drawing: read() / preview() / place() prepare it.
 ##
 ##   var b := StatSheet.Block.new()
+##   b.roomy()                                  a page with room (pause): two columns, larger type
 ##   b.read(G.player, G.dir.picks)              the hero as he is
 ##   b.preview(G.player, card)                  … and as he would be with `card` ({} = no preview)
+##   b.height(form, rows)                       how tall a form would be (to choose one that fits)
 ##   var h := b.place(x, y, w, form, rows)      lay it out at (x, y), `w` wide → its height
 ##   b.draw(self)                               in _draw()
 ##   b.tap(pos) -> bool                         a touch: true = it selected an effect (redraw)
-##   StatSheet.Block.height(w, form, rows, n)   how tall that form would be (to choose one that fits)
 
 const KEYS: Array[StringName] = [
 	&"hp", &"atk", &"aspd", &"area", &"crit", &"crit_dmg", &"move", &"def", &"cd",
@@ -34,15 +35,14 @@ const LABEL := {
 	&"skill_dmg": "스킬 피해", &"proc_dmg": "특성 피해", &"big_dmg": "강적 피해", &"haste": "스킬 가속",
 	&"kill_heal": "처치 회복", &"kill_cdr": "처치 충전", &"lifesteal": "흡혈", &"regen": "재생",
 }
-const COLS := 3
-const ROW := 34.0              # a row of numbers
 const PAD := 18.0              # panel edge → content
 const HEAD := 40.0             # the header line (name, chip, round)
 const TILE := 60.0             # an effect's tile
 const TILE_GAP := 10.0
 const NAME_H := 26.0           # NAMED form: the effect's name under its tile
-const CELL_W := 98.0           # NAMED form: a tile's cell (room for a five-letter name)
-const DETAIL_H := 64.0         # NAMED form: the tapped effect in words (two lines)
+const CELL_W := 122.0          # NAMED form: a tile's cell (its name under it, shrunk to fit)
+const NAME_FS := 20
+const DETAIL_H := 108.0        # NAMED form: the tapped effect in words (its name, then two lines)
 const LIST_HEAD := 34.0        # "획득 효과 N"
 
 ## Forms: how much of the sheet a place can afford.
@@ -61,6 +61,7 @@ class Item:
 	var accent: Color = Pal.DARK
 	var line: String = ""              # what it does, in one line
 	var name_w: float = 0.0
+	var name_fs: int = NAME_FS
 
 
 static func _pct(v: float) -> String:
@@ -221,7 +222,8 @@ static func owned(picks: Array, p: Player) -> Array[Item]:
 		by_key[it.key] = it
 		out.append(it)
 	for it2 in out:
-		it2.name_w = UiKit.tw(it2.name, 20, false)
+		it2.name_fs = UiKit.fit(it2.name, NAME_FS, CELL_W - 8.0, false, 15)
+		it2.name_w = UiKit.tw(it2.name, it2.name_fs, false)
 	return out
 
 
@@ -235,9 +237,10 @@ static func _stat_def(sid: String) -> Dictionary:
 ## One effect's tile: its picture on a tint of its grade, framed in the grade's colour; ×N when it
 ## was taken more than once. `sel` = it is the tapped one.
 static func draw_tile(ci: CanvasItem, r: Rect2, it: Item, sel: bool = false) -> void:
-	var bg := UiKit.SOFT if it.rarity == Rarity.COMMON else Rarity.tint(it.rarity, 0.2 if sel else 0.12)
-	Ink.rrect(ci, r, UiKit.RADIUS_S, bg)
-	if it.rarity > Rarity.COMMON or sel:
+	if it.rarity == Rarity.COMMON:
+		UiKit.panel(ci, r, UiKit.PAPER, UiKit.INK if sel else Rarity.col(Rarity.COMMON), UiKit.LINE_BOLD if sel else UiKit.LINE, UiKit.RADIUS_S)
+	else:
+		Ink.rrect(ci, r, UiKit.RADIUS_S, Rarity.tint(it.rarity, 0.2 if sel else 0.12))
 		Rarity.frame(ci, r, it.rarity, UiKit.LINE_BOLD if sel else UiKit.LINE, UiKit.RADIUS_S)
 	if it.art != &"":
 		CardArt.paint(ci, it.art, r.get_center(), r.size.x * 0.8, it.accent)
@@ -261,6 +264,9 @@ class Block:
 	var title_rarity: int = -1
 	var note: String = ""                # right end of the header ("라운드 7 · 하드")
 	var named: bool = false              # effects carry their names and the tapped one is put in words
+	var cols: int = 3                    # numbers to a row
+	var fs: int = UiKit.T_CAP            # their size
+	var row: float = 34.0                # a row of numbers
 	var rect := Rect2()
 
 	var _form: int = FULL
@@ -269,14 +275,27 @@ class Block:
 	var _cw: float = 200.0
 	var _val_w: Dictionary = {}          # key -> width of the number shown
 	var _tiles: Array[Rect2] = []
-	var _more: int = 0
-	var _more_at := Rect2()
+	var _more: int = 0                   # effects that are on another page of the list
+	var _more_at := Rect2()              # the tile that turns the page
+	var _first: int = 0                  # the first effect of the page shown
 	var _list_y: float = 0.0
 	var _detail_y: float = -1.0
 	var _note_w: float = 0.0
 	var _title_w: float = 0.0
 	var _rows_owned: int = 1
 	var _detail: PackedStringArray = PackedStringArray()
+
+	## The form for a page with room to spare: two numbers to a row, in body type.
+	func roomy() -> void:
+		cols = 2
+		fs = UiKit.T_BODY
+		row = 42.0
+
+	## The form the card rounds use: three numbers to a row, in caption type.
+	func tight() -> void:
+		cols = 3
+		fs = UiKit.T_CAP
+		row = 34.0
 
 	## The hero as he is now.
 	func read(p: Player, picks: Array) -> void:
@@ -318,7 +337,7 @@ class Block:
 		_val_w.clear()
 		for k in KEYS:
 			var s: String = nxt[k] if changed(k) else cur.get(k, "")
-			_val_w[k] = UiKit.tw(s, UiKit.T_CAP, false)
+			_val_w[k] = UiKit.tw(s, fs, false)
 		_note_w = UiKit.tw(note, UiKit.T_CAP, false)
 		_title_w = UiKit.tw(title, UiKit.T_BODY, false)
 		_set_detail()
@@ -326,26 +345,34 @@ class Block:
 	func _set_detail() -> void:
 		_detail = PackedStringArray()
 		if named and sel >= 0 and sel < items.size() and rect.size.x > 0.0:
-			_detail = UiKit.lines_of(items[sel].line, UiKit.T_CAP, rect.size.x - PAD * 2.0, false, 1)
+			_detail = UiKit.lines_of(items[sel].line, UiKit.T_CAP, rect.size.x - PAD * 2.0, false, 2)
 
-	## How tall the block is in a form, `w` wide, with `rows` rows of effects (0 = no list).
-	static func height(w: float, form: int, rows: int, is_named: bool) -> float:
-		var grid_rows := int(ceil(float(KEYS.size()) / float(COLS))) if form == FULL else int(ceil(float(CORE.size()) / float(COLS)))
-		var h := PAD + HEAD + ROW * grid_rows + PAD
+	## Effects to a row, and the rows all of them need, in a block `w` wide.
+	func per_row(w: float) -> int:
+		var step_x := CELL_W if named else TILE + TILE_GAP
+		return maxi(1, int(floorf((w - PAD * 2.0 + (0.0 if named else TILE_GAP)) / step_x)))
+
+	func rows_needed(w: float) -> int:
+		return maxi(1, int(ceil(float(items.size()) / float(per_row(w)))))
+
+	## How tall the block is in a form with `rows` rows of effects (0 = no list).
+	func height(form: int, rows: int) -> float:
+		var n := KEYS.size() if form == FULL else CORE.size()
+		var h := PAD + HEAD + row * ceilf(float(n) / float(cols)) + PAD
 		if rows > 0:
-			h += LIST_HEAD + rows * (TILE + (NAME_H if is_named else 0.0)) + (rows - 1) * TILE_GAP
-			if is_named:
+			h += LIST_HEAD + rows * (TILE + (NAME_H if named else 0.0)) + (rows - 1) * TILE_GAP
+			if named:
 				h += DETAIL_H
-		return h + (0.0 if w > 0.0 else 0.0)
+		return h
 
 	## Lay the block out at (x, y). Returns its height.
 	func place(x: float, y: float, w: float, form: int = FULL, rows: int = 1) -> float:
 		_form = form
 		_rows_owned = rows
 		_pick_keys()
-		var grid_rows := int(ceil(float(_keys.size()) / float(COLS)))
-		_cw = floorf((w - PAD * 2.0) / float(COLS))
-		_grid = Rect2(x + PAD, y + PAD + HEAD, _cw * COLS, ROW * grid_rows)
+		var grid_rows := int(ceil(float(_keys.size()) / float(cols)))
+		_cw = floorf((w - PAD * 2.0) / float(cols))
+		_grid = Rect2(x + PAD, y + PAD + HEAD, _cw * cols, row * grid_rows)
 		var bottom := _grid.end.y + PAD
 		_tiles.clear()
 		_more = 0
@@ -354,24 +381,31 @@ class Block:
 			_list_y = _grid.end.y + 6.0
 			var ty := _list_y + LIST_HEAD
 			var step_x := CELL_W if named else TILE + TILE_GAP
-			var per := maxi(1, int(floorf((w - PAD * 2.0 + (0.0 if named else TILE_GAP)) / step_x)))
+			var per := per_row(w)
 			var step_y := TILE + (NAME_H if named else 0.0) + TILE_GAP
 			var room := per * rows
 			var show := items.size()
 			if show > room:
-				show = room - 1
+				# more than fits: pages of (room - 1), the last cell turns the page
+				var page := maxi(room - 1, 1)
+				if _first >= items.size():
+					_first = 0
+				_first -= _first % page
+				show = mini(page, items.size() - _first)
 				_more = items.size() - show
+			else:
+				_first = 0
 			for i in show:
 				var cx := x + PAD + step_x * float(i % per) + ((CELL_W - TILE) * 0.5 if named else 0.0)
 				_tiles.append(Rect2(cx, ty + step_y * float(i / per), TILE, TILE))
 			if _more > 0:
-				var j := show
+				var j := room - 1
 				var mx := x + PAD + step_x * float(j % per) + ((CELL_W - TILE) * 0.5 if named else 0.0)
 				_more_at = Rect2(mx, ty + step_y * float(j / per), TILE, TILE)
 			bottom = ty + rows * step_y - TILE_GAP + PAD
 			if named:
-				_detail_y = ty + rows * step_y - TILE_GAP + 10.0
-				bottom += DETAIL_H - 6.0
+				_detail_y = ty + rows * step_y - TILE_GAP + 22.0
+				bottom += DETAIL_H
 		rect = Rect2(x, y, w, bottom - y)
 		_measure()
 		return rect.size.y
@@ -389,47 +423,56 @@ class Block:
 		# the numbers
 		for i in _keys.size():
 			var k := _keys[i]
-			var cx := _grid.position.x + _cw * float(i % COLS)
-			var cy := _grid.position.y + ROW * float(i / COLS)
-			var right := cx + _cw - (0.0 if (i % COLS) == COLS - 1 else 18.0)
+			var cx := _grid.position.x + _cw * float(i % cols)
+			var cy := _grid.position.y + row * float(i / cols)
+			var right := cx + _cw - (0.0 if (i % cols) == cols - 1 else (18.0 if cols >= 3 else 30.0))
+			var ty := cy + (row - float(fs)) * 0.5 - 1.0
 			var vw: float = _val_w.get(k, 0.0)
-			UiKit.text(ci, cx, cy + 6.0, LABEL[k], UiKit.T_CAP, UiKit.GREY, false)
+			UiKit.text(ci, cx, ty, LABEL[k], fs, UiKit.GREY, false)
 			if changed(k):
-				Ink.rrect(ci, Rect2(right - vw - 9.0, cy + 2.0, vw + 18.0, ROW - 4.0), (ROW - 4.0) * 0.5, Pal.tint(hi, 0.16))
-				UiKit.text(ci, right, cy + 6.0, nxt[k], UiKit.T_CAP, hi.lerp(Pal.DARK, 0.3), false, UiKit.R, vw)
+				Ink.rrect(ci, Rect2(right - vw - 9.0, cy + 2.0, vw + 18.0, row - 4.0), (row - 4.0) * 0.5, Pal.tint(hi, 0.16))
+				UiKit.text(ci, right, ty, nxt[k], fs, hi.lerp(Pal.DARK, 0.3), false, UiKit.R, vw)
 			else:
-				UiKit.text(ci, right, cy + 6.0, cur.get(k, ""), UiKit.T_CAP, UiKit.INK, false, UiKit.R, vw)
+				UiKit.text(ci, right, ty, cur.get(k, ""), fs, UiKit.INK, false, UiKit.R, vw)
 		if _rows_owned <= 0:
 			return
 		# what he has picked
 		UiKit.text(ci, hx, _list_y + 6.0, "획득 효과 %d" % items.size() if not items.is_empty() else "획득 효과 없음", UiKit.T_CAP, UiKit.GREY, false)
 		for i in _tiles.size():
-			var it := items[i]
+			var n := _first + i
+			var it := items[n]
 			var r := _tiles[i]
-			StatSheet.draw_tile(ci, r, it, named and i == sel)
+			StatSheet.draw_tile(ci, r, it, named and n == sel)
 			if named:
-				UiKit.text(ci, r.get_center().x, r.end.y + 5.0, it.name, 20, UiKit.INK if i == sel else UiKit.TEXT2, false, UiKit.C, it.name_w)
+				UiKit.text(ci, r.get_center().x, r.end.y + 5.0 + float(NAME_FS - it.name_fs) * 0.5, it.name, it.name_fs, UiKit.INK if n == sel else UiKit.TEXT2, false, UiKit.C, it.name_w)
 		if _more > 0:
-			Ink.rrect(ci, _more_at, UiKit.RADIUS_S, UiKit.FAINT)
-			UiKit.text(ci, _more_at.get_center().x, _more_at.get_center().y - 11.0, "+%d" % _more, UiKit.T_CAP, UiKit.TEXT2, false, UiKit.C)
+			UiKit.panel(ci, _more_at, UiKit.PAPER, UiKit.INK, UiKit.LINE, UiKit.RADIUS_S)
+			UiKit.text(ci, _more_at.get_center().x, _more_at.get_center().y - 13.0, "+%d" % _more, UiKit.T_CAP, UiKit.INK, true, UiKit.C)
 		if _detail_y >= 0.0:
 			if sel >= 0 and sel < items.size():
 				var s := items[sel]
 				var head := s.name if s.count <= 1 else "%s ×%d" % [s.name, s.count]
 				UiKit.text(ci, hx, _detail_y, head, UiKit.T_CAP, Rarity.ink(s.rarity), false)
 				Rarity.chip(ci, hx + UiKit.tw(head, UiKit.T_CAP, false) + 10.0, _detail_y - 3.0, s.rarity, 16)
-				if not _detail.is_empty():
-					UiKit.text(ci, hx, _detail_y + 30.0, _detail[0], UiKit.T_CAP, UiKit.TEXT2, false)
+				for li in _detail.size():
+					UiKit.text(ci, hx, _detail_y + 34.0 + 28.0 * li, _detail[li], UiKit.T_CAP, UiKit.TEXT2, false)
 			elif not items.is_empty():
-				UiKit.text(ci, hx, _detail_y + 14.0, "효과를 누르면 설명이 나옵니다", UiKit.T_CAP, UiKit.GREY, false)
+				UiKit.text(ci, hx, _detail_y + 18.0, "효과를 누르면 설명이 나옵니다", UiKit.T_CAP, UiKit.GREY, false)
 
-	## A touch-down. True when it selected (or unselected) an effect.
+	## A touch-down. True when it turned the list's page, or selected (or unselected) an effect.
 	func tap(pos: Vector2) -> bool:
+		if _more > 0 and _more_at.grow(TILE_GAP * 0.5 + 8.0).has_point(pos):
+			_first += _tiles.size()
+			if _first >= items.size():
+				_first = 0
+			place(rect.position.x, rect.position.y, rect.size.x, _form, _rows_owned)
+			return true
 		if not named:
 			return false
 		for i in _tiles.size():
 			if _tiles[i].grow(TILE_GAP * 0.5 + 8.0).has_point(pos):
-				sel = -1 if sel == i else i
+				var n := _first + i
+				sel = -1 if sel == n else n
 				_set_detail()
 				return true
 		return false

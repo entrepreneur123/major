@@ -9,7 +9,7 @@ extends UiScreen
 ##     │ …                                          │
 ##     │ 획득 효과 6                                 │
 ##     │ [pic] [pic] [pic×2] …                      │
-##     │ 강격 ×2 [희귀]  공격력 +39%                  │
+##     │ 공격력 강화 ×2 [희귀]  공격력 +39%            │
 ##     ╰────────────────────────────────────────────╯
 ##     소리                                    (●)
 ##     진동                                    (●)
@@ -63,6 +63,7 @@ func setup() -> void:
 	if G.player != null and G.dir != null:
 		_sheet = StatSheet.Block.new()
 		_sheet.named = true
+		_sheet.roomy()
 		_sheet.note = "%s %d" % [UiKit.ROUND_WORD, maxi(G.dir.stage, 1)]
 		if Mode.cur != Mode.NORMAL:
 			_sheet.note += " · " + Mode.name_of(Mode.cur)
@@ -105,12 +106,22 @@ func layout() -> void:
 	var room := y - 16.0 - sheet_y
 	_sheet_on = false
 	if _sheet != null:
-		for form: int in [StatSheet.FULL, StatSheet.COMPACT]:
-			for rows: int in [2, 1, 0]:
-				if rows == 2 and _sheet.items.size() <= 6:
+		# every number and every effect, in the roomiest form that holds them all; on a short screen
+		# the numbers go three to a row before a row of effects is given up (the last cell of a list
+		# that is cut turns its page)
+		var want := mini(_sheet.rows_needed(w), 3)
+		for rows: int in [3, 2, 1, 0]:
+			if rows > want or _sheet_on:
+				continue
+			for roomy: bool in [true, false]:
+				if _sheet_on:
 					continue
-				if not _sheet_on and StatSheet.Block.height(w, form, rows, true) <= room:
-					_sheet.place(x, sheet_y, w, form, rows)
+				if roomy:
+					_sheet.roomy()
+				else:
+					_sheet.tight()
+				if _sheet.height(StatSheet.FULL, rows) <= room:
+					_sheet.place(x, sheet_y, w, StatSheet.FULL, rows)
 					_sheet_on = true
 	# the confirm panel rests where the buttons are
 	var ph := PAD + UiKit.T_NAME + 14.0 + UiKit.T_BODY + 26.0 + BTN + PAD

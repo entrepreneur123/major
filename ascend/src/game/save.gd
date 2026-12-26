@@ -113,7 +113,19 @@ func write() -> void:
 	cf.set_value("hints", "seen", hints)
 	cf.set_value("codex", "enemies", seen_enemies)
 	cf.set_value("codex", "jobs", seen_jobs)
-	cf.save(PATH)
+	_save(cf, PATH)
+
+
+## Write a file whole or not at all: to a temporary name first, then renamed over the old one, so a
+## process killed in the middle of a write (the battery, the system clearing memory) leaves the old
+## file intact rather than half a new one.
+static func _save(cf: ConfigFile, path: String) -> void:
+	var tmp := path + ".tmp"
+	if cf.save(tmp) == OK:
+		var dir := DirAccess.open("user://")
+		if dir != null and dir.rename(tmp.get_file(), path.get_file()) == OK:
+			return
+	cf.save(path)                     # the rename is not possible here: a plain write
 
 
 ## Write only if something changed since the last write (the app is going to the background).
@@ -247,7 +259,7 @@ func store_run(data: Dictionary) -> void:
 	run = data
 	var cf := ConfigFile.new()
 	cf.set_value("run", "data", data)
-	cf.save(RUN_PATH)
+	_save(cf, RUN_PATH)
 	flush()
 
 

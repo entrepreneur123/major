@@ -24,11 +24,6 @@ const RARITY := {
 const JOB_GOAL := 60
 const UPCOMING: Array[Dictionary] = [
 	{"name": "기사", "rarity": Rarity.COMMON},
-	{"name": "궁수", "rarity": Rarity.COMMON},
-	{"name": "메딕", "rarity": Rarity.RARE},
-	{"name": "드라이버", "rarity": Rarity.RARE},
-	{"name": "집행자", "rarity": Rarity.EPIC},
-	{"name": "해커", "rarity": Rarity.PRISM},
 ]
 
 

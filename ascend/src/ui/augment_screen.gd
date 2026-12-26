@@ -298,7 +298,7 @@ func layout() -> void:
 		var want_h := 150.0 if not jobs else 220.0
 		for form: int in [StatSheet.FULL, StatSheet.COMPACT]:
 			for rows: int in [1, 0]:
-				var need := StatSheet.Block.height(w, form, rows, false) + SHEET_GAP
+				var need := _sheet.height(form, rows) + SHEET_GAP
 				var floor_h := want_h if form == StatSheet.FULL else CARD_H_TIGHT
 				if not _sheet_on and (avail - need - CARD_GAP * (n - 1)) / n >= floor_h:
 					sheet_h = _sheet.place(x0, top_y, w, form, rows) + SHEET_GAP
@@ -356,6 +356,9 @@ func opened() -> void:
 
 func tapped(pos: Vector2) -> void:
 	if _state != IDLE:
+		return
+	if _sheet_on and _sheet.tap(pos):
+		touch_anim(0.2)
 		return
 	for i in _cards.size():
 		if _cards[i].rect.grow_individual(0.0, CARD_GAP * 0.5, 0.0, CARD_GAP * 0.5).has_point(pos):

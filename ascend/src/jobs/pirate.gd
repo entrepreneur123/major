@@ -249,7 +249,7 @@ func _init() -> void:
 	run_style = RUN_P
 	awaken_name = "유령선장"
 	awaken_title = "해적 각성"            # small label over the name (job.gd convention: "닌자 각성")
-	awaken_tagline = "죽어도 포문은 닫지 않는다."
+	awaken_tagline = "화약통 뒤에 유령선이 포격한다. 폭발마다 스킬이 빨리 돌아온다."
 	_build_actions()
 
 
