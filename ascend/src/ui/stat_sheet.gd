@@ -162,6 +162,9 @@ static func _total_lines(c: Dictionary, p: Player) -> Array[String]:
 			var g := p.stats.card_gain(stat)
 			if Stats.is_fx(stat):
 				g = minf(g, Stats.cap_of(stat))
+			if k < units.size() and String(units[k]) == "every":
+				s = s.replace("{%d}" % k, _num(1.0 / maxf(g, 0.001)))
+				continue
 			var plain := stat == &"kill_cdr" or (k < units.size() and String(units[k]) == "n")
 			s = s.replace("{%d}" % k, _num(g if plain else g * 100.0))
 		out.append(s)

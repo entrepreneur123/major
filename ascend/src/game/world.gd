@@ -395,6 +395,33 @@ func add_extra(n: Node2D) -> void:
 	extras.append(n)
 
 
+## THE LURE: something the enemies take for the hero (허수아비). While it stands, whoever is within
+## PerksToys.SCARE_R of it thinks about IT: Enemy.tick hands think() a hero that stands there (hero_as), its
+## warnings follow it, and what it means to do to him it does to the straw. Bodies already rushing down a lane
+## have made up their mind, and a boss is not that stupid. The lure is a world extra with struck(way: Vector2); it takes itself out of here.
+var lure: Node2D = null
+var fooled: bool = false           # an enemy is thinking about the lure right now: its blows do not reach the hero
+
+
+func lure_for(e: Enemy) -> Node2D:
+	if lure == null or not is_instance_valid(lure) or player.dead or e == null or not is_instance_valid(e) or e.lane_on or e.is_boss:
+		return null
+	return lure if e.position.distance_squared_to(lure.position) <= PerksToys.SCARE_R * PerksToys.SCARE_R else null
+
+
+## Lets `e` think while the hero seems to stand (still) at `at`.
+func think_of(e: Enemy, at: Vector2, dt: float) -> void:
+	var was := player.position
+	var v := player.vel
+	player.position = at
+	player.vel = Vector2.ZERO
+	fooled = true
+	e.think(dt)
+	fooled = false
+	player.position = was
+	player.vel = v
+
+
 func _tick_enemies(dt: float) -> void:
 	_tick_n += 1
 	for e in enemies:
@@ -460,10 +487,12 @@ func clear_all(with_fx: bool = false) -> void:
 	for n in extras:
 		n.queue_free()
 	extras.clear()
+	lure = null
 	telegraphs.clear()
 	rings.clear()
 	_timers.clear()
 	_last_token_at = -99.0
+	_graze_at = -9.0                # (a new run starts the clock at 0 again)
 	_bid_open = -1
 	_cand.owner = null
 
@@ -681,6 +710,10 @@ func on_enemy_dead(e: Enemy, h: Hit) -> void:
 # --- damage: enemies → player ----------------------------------------------------------------------------
 
 func hurt_player(amount: float, origin: Vector2, knock: float = 36.0, heavy: bool = false) -> bool:
+	if fooled:
+		if lure != null and is_instance_valid(lure):
+			lure.call(&"struck", lure.position - origin)      # it was meant for the straw man
+		return false
 	var h := Hit.make(&"enemy", 0.0, &"heavy" if heavy else &"medium")
 	h.amount = amount
 	h.origin = origin
@@ -788,10 +821,12 @@ func _tick_telegraphs(dt: float) -> void:
 		if t.follow != null and is_instance_valid(t.follow):
 			t.pos = t.follow.position + t.follow_offset
 		if t.track_mode != 0 and t.t < t.track_until:
+			var fool := lure_for(t.owner)
+			var aim_at := player.position if fool == null else fool.position
 			if t.track_mode == 1:
-				t.pos = player.position
+				t.pos = aim_at
 			else:
-				var v := player.position - t.pos
+				var v := aim_at - t.pos
 				if v.length() > 1.0:
 					t.dir = v.normalized()
 		if not t.ticked and t.dur - t.t <= 0.08:
@@ -802,6 +837,8 @@ func _tick_telegraphs(dt: float) -> void:
 			t.hero_in = G.t
 		if t.t >= t.dur:
 			t.fired = true
+			if lure != null and is_instance_valid(lure) and t.contains(lure.position, Cfg.PLAYER_RADIUS):
+				lure.call(&"struck", t.dir if t.shape == Telegraph.Shape.STRIP else lure.position - t.pos)
 			if t.hero_in >= G.t - GRAZE_TIME and t.hero_in < G.t:
 				graze(t.dir if t.shape == Telegraph.Shape.STRIP else player.position - t.pos)
 			if t.owner != null and is_instance_valid(t.owner):

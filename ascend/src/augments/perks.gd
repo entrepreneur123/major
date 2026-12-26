@@ -8,7 +8,8 @@ class_name Perks
 ##   "mods"   [[&"fx_<name>", 일반, 희귀, 영웅], ...]. An "fx_" key is a free number of the stat sheet
 ##            (Stats: FX KEYS): it starts at 0 and adds up with every copy of the card, up to CAPS. A normal
 ##            stat may stand here too (흡혈).
-##   "units"  one per mod: "" = a percentage (default), "n" = a plain number (seconds, hits, blades)
+##   "units"  one per mod: "" = a percentage (default), "n" = a plain number (seconds, hits, blades),
+##            "every" = the key is a RATE and the card says its turn-over ("6초마다" is 1/6): two copies add up right
 ##   "perk"   the id of the rule in start() that reads those keys ("" / missing = the stat sheet does it all)
 ##   "needs"  "skill" = only dealt while the hero has a skill button
 ##            "proc"  = only dealt while his trait / prisms really do damage (Growth's meter)
@@ -38,6 +39,9 @@ const CAPS := {
 	&"fx_crowd": 0.45, &"fx_brace": 0.50, &"fx_rare": 0.50, &"fx_hold": 0.40, &"fx_escape": 0.90,
 	&"fx_dodge": 0.35, &"fx_halt": 0.50, &"fx_combo": 1.40, &"fx_prompt": 6.00, &"fx_follow": 1.40, &"fx_fresh": 1.50,
 	&"fx_lone": 0.40, &"fx_ranged": 1.40, &"fx_wall": 0.60,
+	# the playthings (PerksToys)
+	&"fx_slip": 0.50, &"fx_splash": 3.00, &"fx_snow": 4.00, &"fx_coins": 0.50, &"fx_rps": 0.50, &"fx_scare": 4.00,
+	&"fx_plane": 0.60, &"fx_close": 3.50,
 }
 
 const CARDS: Array[Dictionary] = [
@@ -137,6 +141,23 @@ const CARDS: Array[Dictionary] = [
 		"mods": [[&"fx_prompt", 1.4, 2.0, 2.8]], "units": ["n"], "lines": ["스킬이 준비되고 1초 안에 쓰면 쿨타임 -{0}초"], "perk": &"prompt"},
 	{"id": &"steady", "name": "덜 밀리기", "group": "유", "build": "생존", "weight": 7.0, "glyph": "덜",
 		"mods": [[&"fx_steady", 0.40, 0.60, 0.80]], "lines": ["맞았을 때 밀리고 멈추는 정도 -{0}%"], "perk": &"steady"},
+	# --- playthings: one sees them on the floor (PerksToys) ---
+	{"id": &"slip", "name": "바나나 껍질", "group": "유", "build": "기동", "weight": 8.0, "glyph": "바",
+		"mods": [[&"fx_slip", 0.16667, 0.20, 0.25]], "units": ["every"], "lines": ["달리면 {0}초마다 껍질을 흘린다. 밟은 적은 옆 적까지 넘어뜨린다"], "perk": &"slip"},
+	{"id": &"splash", "name": "물풍선", "group": "공", "build": "스킬", "weight": 8.0, "glyph": "물", "needs": "skill",
+		"mods": [[&"fx_splash", 0.75, 1.10, 1.60]], "lines": ["스킬을 쓰면 물풍선도 던진다. 피해 {0}%, 젖은 적은 2초 느려진다"], "perk": &"splash"},
+	{"id": &"snow", "name": "눈덩이", "group": "공", "build": "기동", "weight": 8.0, "glyph": "눈",
+		"mods": [[&"fx_snow", 0.80, 1.20, 1.70]], "lines": ["달리면 눈덩이가 커지고, 멈추면 굴러가 피해 {0}%"], "perk": &"snow"},
+	{"id": &"coins", "name": "동전 줍기", "group": "공", "build": "치명", "weight": 8.0, "glyph": "동",
+		"mods": [[&"fx_coins", 0.20, 0.25, 0.33334]], "units": ["every"], "lines": ["쓰러진 적의 동전을 {0}개 주우면 다음 평타는 꼭 치명타"], "perk": &"coins"},
+	{"id": &"rps", "name": "가위바위보", "group": "유", "build": "", "weight": 8.0, "glyph": "가",
+		"mods": [[&"fx_rps", 0.09, 0.13, 0.19]], "lines": ["라운드마다 가위는 공격 속도, 바위는 방어, 보는 스킬 충전 +{0}%"], "perk": &"rps"},
+	{"id": &"scare", "name": "허수아비", "group": "방", "build": "스킬", "weight": 8.0, "glyph": "허", "needs": "skill",
+		"mods": [[&"fx_scare", 1.6, 2.0, 2.5]], "units": ["n"], "lines": ["스킬을 쓴 자리에 {0}초 동안 허수아비가 서서 적을 속인다"], "perk": &"scare"},
+	{"id": &"plane", "name": "종이비행기", "group": "공", "build": "특성", "weight": 8.0, "glyph": "종",
+		"mods": [[&"fx_plane", 0.142857, 0.166667, 0.20]], "units": ["every"], "lines": ["{0}초마다 종이비행기가 가장 먼 적에게 피해 200%"], "perk": &"plane"},
+	{"id": &"close", "name": "아슬아슬", "group": "유", "build": "스킬", "weight": 8.0, "glyph": "아", "needs": "skill",
+		"mods": [[&"fx_close", 0.70, 1.00, 1.40]], "units": ["n"], "lines": ["공격을 아슬아슬하게 피하면 스킬 쿨타임 -{0}초"], "perk": &"close"},
 ]
 
 const OWNER := &"perk"
@@ -199,6 +220,8 @@ static func start(id: StringName, p: Player) -> void:
 	if on.has(id):
 		return
 	on[id] = true
+	if PerksToys.start(id, p):
+		return
 	match id:
 		&"leech_skill": _leech_skill(p)
 		&"leech_low": _leech_low(p)

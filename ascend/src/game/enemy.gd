@@ -926,7 +926,11 @@ func tick(dt: float) -> void:
 	else:
 		var y0 := position.y
 		intent = &""
-		think(dt)
+		var fool := world.lure_for(self)
+		if fool == null:
+			think(dt)
+		else:
+			world.think_of(self, fool.position, dt)
 		_stay_under_top(y0)
 	off_screen_t = 0.0 if world.on_screen(position, 20.0) else off_screen_t + dt
 	var outside := posted and arrival == &"walk" and not targetable

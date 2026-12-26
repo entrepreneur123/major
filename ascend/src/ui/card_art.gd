@@ -43,6 +43,7 @@ class Pic:
 	var lines := PackedInt32Array()
 	var ws := PackedFloat32Array()
 	var shut := PackedByteArray()
+	var toys: Array = []                    # drawings of the book "toys" put on top: [art, frame, hand, at, ax, ay, mode]
 
 
 class Fig:
@@ -152,6 +153,8 @@ static func paint(ci: CanvasItem, id: StringName, at: Vector2, size: float, acce
 				Ink.loop(ci, pts, w * pic.ws[i], _role(l, accent))
 			else:
 				Ink.path(ci, pts, w * pic.ws[i], _role(l, accent))
+	for t: Array in pic.toys:
+		Brush.stamp(ci, t[0], t[1], t[2], t[3], t[4], t[5], Pal.LIGHT if t[6] == Brush.GOLD else accent, t[6])
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
@@ -224,6 +227,7 @@ static func _ensure() -> void:
 		return
 	_built = true
 	_build_stats()
+	_build_toys()
 	_build_prisms()
 	_build_legacies()
 	_build_traits()
@@ -237,6 +241,13 @@ static func _begin(id: StringName) -> void:
 	_cur = Pic.new()
 	_pics[id] = _cur
 	_m = Transform2D.IDENTITY
+
+
+## A plaything as it lies in the round (book "toys", tools/fx/toys_cards.py), `r` = its page's radius, turned by
+## `deg`. It lies on top of everything drawn with the lines of this file. GOLD ones are a coin's.
+static func _toy(name: StringName, frame: int, hand: int, x: float, y: float, r: float, deg: float = 0.0, mode: int = Brush.PLAIN, mirrored: bool = false) -> void:
+	var a := deg_to_rad(deg)
+	_cur.toys.append([Brush.art(&"toys", name), frame, hand, Vector2(x, y), Vector2.RIGHT.rotated(a) * (-r if mirrored else r), Vector2.DOWN.rotated(a) * r, mode])
 
 
 ## Everything added from here on is turned by `deg`, scaled by `sc` and moved to (ox, oy).
@@ -1030,6 +1041,53 @@ static func _build_rules() -> void:
 	_l([-9, -11, -10, -19, -3, -25], [], INK, 0.65)
 	_l([-31, 8, -38, 1], [], ACC, 1.3)
 	_l([31, 8, 38, 1], [], ACC, 1.3)
+
+
+## The playthings (PerksToys): the very drawings one meets in the round.
+static func _build_toys() -> void:
+	# 바나나 껍질
+	_begin(&"stat:slip")
+	_l([-40, 34, -12, 39, 18, 38, 42, 33], [], PAL, 1.8)
+	_toy(&"peel", 2, 0, 0, 16, 28)
+
+	# 물풍선
+	_begin(&"stat:splash")
+	_toy(&"drip", 1, 0, -26, 6, 15, 58)
+	_toy(&"bal", 0, 0, 7, -2, 37, -32)
+
+	# 눈덩이
+	_begin(&"stat:snow")
+	_l([-43, 36, -20, 39, 20, 38, 43, 35], [], PAL, 1.8)
+	_l([-44, 6, -34, 5], [], INK, 1.1)
+	_l([-47, 20, -33, 19], [], INK, 1.1)
+	_toy(&"ball", 0, 0, 6, 2, 35)
+
+	# 동전 줍기
+	_begin(&"stat:coins")
+	_toy(&"coin", 1, 0, -21, 21, 18, -14, Brush.GOLD)
+	_toy(&"coin", 0, 0, 12, -7, 29, 8, Brush.GOLD)
+
+	# 가위바위보
+	_begin(&"stat:rps")
+	_toy(&"hand", 0, 0, -28, 14, 23, -20)
+	_toy(&"hand", 2, 0, 29, 14, 23, 20)
+	_toy(&"hand", 1, 0, 0, -2, 28)
+
+	# 허수아비
+	_begin(&"stat:scare")
+	_l([-26, 43, 0, 46, 26, 43], [], PAL, 1.8)
+	_toy(&"crow", 0, 0, 0, 43, 66)
+
+	# 종이비행기
+	_begin(&"stat:plane")
+	_l([-43, 33, -36, 34], [], INK, 1.1)
+	_l([-27, 32, -19, 28], [], INK, 1.1)
+	_l([-13, 24, -8, 19], [], INK, 1.1)
+	_toy(&"plane", 0, 0, 5, -5, 37, -24)
+
+	# 아슬아슬
+	_begin(&"stat:close")
+	_toy(&"face", 0, 0, -9, 11, 31)
 
 
 ## A round arrow: part of a ring with a head at its end.

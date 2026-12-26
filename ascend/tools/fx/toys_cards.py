@@ -187,22 +187,31 @@ def bal(f, v):
     return p
 
 
-def _splash(p, F, R, lw, pool=.3, y=0.0):
-    """Water standing up from the floor: fingers F = [(foot x, tip x, tip y, width), ...] out of a pool R wide,
-    each with a fat end."""
-    P = []
-    for x0, x1, y1, w in F:
-        P.append(([(x0, y - 2), (x0 * .55 + x1 * .45, y + y1 * .55), (x1, y + y1)], w, [(0, 1.5), (.35, .85), (.72, .55), (.86, .8), (1, .95)]))
-    P.append(([(-R, y - 2), (-R * .4, y + R * pool * .5), (R * .4, y + R * pool * .5), (R, y - 2)], R * pool * 1.5, [(0, .35), (.25, .9), (.75, .9), (1, .35)]))
-    union(p, P, COL, lw)
-    for x0, x1, y1, w in F[::2]:
-        a, b = (x0 * .5 + x1 * .5 - w * .12, y + y1 * .52), (x1 - w * .16, y + y1 * .96)
-        p.stroke(at(p, [a, b]), w * .24, WHT, .4, .4, .05, n=30)
+def _splash(p, T, R, lw, y=0.0):
+    """Water thrown up from the floor: one torn sheet with tongues T = [(foot x, tip x, tip y, width), ...] that
+    lean outward, sharp at their ends, over a wet edge R wide on each side."""
+    o = [(-R, y + 1)]
+    for i, (x0, x1, y1, w) in enumerate(T):
+        s = 1 if x1 >= x0 else -1
+        a, b = x0 - w / 2, x0 + w / 2
+        # up its outer side in a hollow, down its inner side in a belly
+        o += [(a, y - abs(y1) * .16)] if i else []
+        o += [(a * .62 + x1 * .38 - 1, y + y1 * .52), (x1, y + y1), (b * .5 + x1 * .5 + 1, y + y1 * .5)]
+    o += [(R, y + 1), (R * .55, y + 12), (0, y + 16), (-R * .6, y + 11)]
+    tips = [0]
+    k = 1
+    for i in range(len(T)):
+        k += 1 if i else 0
+        tips.append(k + 1)
+        k += 3
+    p.shape(sm(at(p, o), 9, tuple(tips) + (k,)), COL, lw)
+    for x0, x1, y1, w in T:
+        p.stroke(at(p, [(x0, y - 4), (x0 * .72 + x1 * .28, y + y1 * .34), (x0 * .38 + x1 * .62, y + y1 * .66)]), w * .3, WHT, .5, .6, .05, n=30)
 
 
 def wet(f, v):
     """The balloon bursts on the floor (the middle of the page = the spot)."""
-    p = Page(340, 262, 17 * v + f + 5, (170, 182), 100)
+    p = Page(360, 280, 17 * v + f + 5, (180, 200), 100)
     lw = 6
     if f == 0:
         # torn skin and the first jet
@@ -211,54 +220,60 @@ def wet(f, v):
         for a, l in ((-2.6, 88), (-1.9, 98), (-1.2, 94), (-.5, 88)):
             tear(p, math.cos(a) * l, math.sin(a) * l * .8 - 10, a, 9, 24)
     elif f == 1:
-        _splash(p, [(-34, -62, -46, 21), (-16, -30, -78, 25), (3, 6, -58, 19), (18, 34, -88, 26), (36, 64, -42, 20)], 52, lw)
-        for x, y, a, r in ((-86, -72, -2.3, 9), (-4, -112, -1.6, 10), (74, -88, -.9, 11)):
-            tear(p, x, y, a, r, 22)
+        _splash(p, [(-46, -88, -42, 24), (-26, -48, -96, 27), (-2, -8, -66, 22), (20, 34, -112, 27), (44, 82, -52, 24)], 66, lw)
+        for x, y, a, r in ((-74, -92, -2.2, 8), (-22, -124, -1.8, 10), (66, -102, -1.0, 9), (104, -62, -.6, 7)):
+            tear(p, x, y, a, r, 20)
     elif f == 2:
-        _splash(p, [(-54, -100, -30, 20), (-36, -70, -72, 26), (-10, -20, -60, 20), (12, 14, -96, 27), (38, 62, -58, 22), (54, 104, -50, 24)], 78, lw, .24)
-        for x, y, a, r in ((-124, -58, 2.9, 10), (-62, -124, -2.0, 12), (44, -132, -1.3, 10), (118, -92, -.4, 12)):
-            tear(p, x, y, a, r, 18)
+        _splash(p, [(-72, -126, -30, 24), (-48, -86, -84, 28), (-20, -32, -58, 24), (8, 6, -104, 26), (34, 64, -66, 25), (66, 122, -44, 26)], 92, lw)
+        for x, y, a, r in ((-134, -52, 2.7, 9), (-112, -104, -2.3, 11), (-34, -108, -1.7, 8), (30, -140, -1.3, 11), (92, -98, -.8, 10), (142, -66, -.4, 9)):
+            tear(p, x, y, a, r, 20)
     elif f == 3:
         # the wall falls back outward, the floor shines where it was
-        p.stroke(at(p, [(-92, 4), (-40, 17), (22, 16), (90, 2)]), 15, COL, .35, .35, .1, line=INK, lw=4.4)
+        p.stroke(at(p, [(-104, 4), (-40, 17), (22, 16), (100, 2)]), 15, COL, .35, .35, .1, line=INK, lw=4.4)
         p.stroke(at(p, [(-52, -14), (-12, -19), (30, -16)]), 6, INK, .4, .5, .08)
-        for x, y, a, r in ((-116, -30, 2.2, 12), (-74, -78, 2.5, 13), (-10, -98, 1.8, 11), (58, -88, .9, 14), (122, -38, .8, 12)):
+        for x, y, a, r in ((-132, -26, 2.2, 12), (-86, -78, 2.5, 13), (-10, -98, 1.8, 11), (62, -88, .9, 14), (134, -34, .8, 12)):
             tear(p, x, y, a, r, 24)
     else:
-        for q, w, c in (([(-128, -2), (-104, 12), (-70, 20)], 9, COL), ([(48, 22), (92, 14), (120, 2)], 10, COL), ([(-34, -22), (-4, -25), (22, -22)], 5, INK), ([(-22, 28), (4, 30), (20, 28)], 6, INK)):
+        for q, w, c in (([(-138, -2), (-110, 12), (-74, 20)], 9, COL), ([(48, 22), (98, 14), (130, 2)], 10, COL), ([(-34, -22), (-4, -25), (22, -22)], 5, INK), ([(-22, 28), (4, 30), (20, 28)], 6, INK)):
             p.stroke(at(p, q), w, c, .4, .4, .1)
-        for x, y in ((-112, -26), (-36, -44), (52, -38), (108, -22)):
+        for x, y in ((-116, -26), (-36, -44), (52, -38), (112, -22)):
             tear(p, x, y, 1.57, 8, 13)
     return p
 
 
 def drip(f, v):
-    """Somebody is soaked: drops run off him (the middle = his head)."""
+    """Somebody is soaked: two drops at a time run off him (the middle = his head)."""
     p = Page(130, 160, 5 * v + f + 2, (65, 36), 40)
-    y = [0, 36, 78][f]
-    for x, dy, r in ((-32, 6, 8), (25, -4, 10), (4, 20, 7)):
-        if f == 2 and r == 7:
-            continue
-        tear(p, x * (1 + .12 * f), y + dy, 1.57, r * (1, 1, .8)[f], (12, 20, 16)[f])
+    y = [2, 38, 80][f]
+    for x, dy, r in (((-30, 6, 6.5), (24, -8, 8)), ((-36, 0, 8), (16, 10, 6)), ((-24, -8, 6), (32, 4, 7)))[f]:
+        tear(p, x, y + dy, 1.57, r * (1, 1, .85)[f], (10, 18, 14)[f])
     return p
 
 
 # --- 눈덩이 -------------------------------------------------------------------------------------------------
 
 def ball(f, v):
-    """A snowball rolling to +x: the dents and the twig in it go round. The middle of the page is its middle."""
+    """A snowball rolling to +x: the curl it was rolled up in, its crumbs and the twig in it go round. The middle
+    of the page is its middle."""
     p = Page(160, 160, 31 + 7 * v, (80, 80), 56)
     lw = 8
-    out = [(math.cos(a) * r, math.sin(a) * r) for a, r in zip(np.linspace(0, TAU, 11, endpoint=False), (52, 59, 53, 57, 51, 59, 56, 51, 59, 53, 58))]
-    p.shape(sm(at(p, out, deg=90 * f / 4 + 22.5 * f)), WHT, lw)
-    # its shaded side stays below, whatever the ball does
-    p.stroke(at(p, ring_pts((0, 0), 43, 14, 128)), 13, COL, .4, .5, .1)
-    p.rng = np.random.default_rng(5)
-    for a, r, l in ((10, 30, 26), (105, 34, 20), (190, 26, 30), (285, 36, 22), (330, 12, 16)):
-        a = a + 90 * f
-        c = polar((0, 0), math.radians(a), r)
-        p.stroke(at(p, [polar(c, math.radians(a + 90), -l / 2), polar(c, math.radians(a), 6), polar(c, math.radians(a + 90), l / 2)]), 7, INK, .5, .6, .06, n=30)
-    a = math.radians(-50 + 90 * f)
+    turn = 90 * f
+    out = [(math.cos(a) * r, math.sin(a) * r) for a, r in zip(np.linspace(0, TAU, 11, endpoint=False), (54, 58, 55, 57, 53, 58, 56, 54, 58, 55, 57))]
+    skin = sm(at(p, out, deg=turn / 4 + 22.5 * f))
+    p.shape(skin, WHT, lw)
+    # its shaded side stays below on the far side, whatever the ball does: a sickle right along the edge
+    d = np.asarray(skin, float) - at(p, [(0, 0)])[0]
+    a = np.degrees(np.arctan2(d[:, 1], d[:, 0]))
+    k = [i for i in np.argsort(a) if -28 < a[i] < 118]
+    thick = [1 - .34 * max(0.0, math.sin(math.radians((a[i] + 28) / 146 * 180))) ** 1.2 for i in k]
+    p.poly(np.vstack([d[k], (d[k] * np.array(thick)[:, None])[::-1]]) + at(p, [(0, 0)])[0], COL)
+    # one long curl, off the middle, with an open end: snow laid on in turns
+    curl = [polar((-5, -5), math.radians(a + turn), r) for a, r in ((200, 30), (250, 29), (300, 27), (350, 24), (40, 20), (90, 16), (140, 11), (195, 7))]
+    p.stroke(at(p, curl), 7.5, INK, .35, .55, .05, n=60)
+    for a, r, l in ((176, 42, 9), (154, 38, 6)):
+        c = polar((0, 0), math.radians(a + turn), r)
+        p.stroke(at(p, [polar(c, math.radians(a + turn + 60), -l / 2), polar(c, math.radians(a + turn + 60), l / 2)]), 7, INK, .5, .6, .06, n=20)
+    a = math.radians(-50 + turn)
     q = [polar((0, 0), a, 46), polar((0, 0), a + .06, 60), polar((0, 0), a - .05, 70)]
     p.stroke(at(p, q), 10, INK, .2, .5, .05, n=20)
     p.stroke(at(p, [polar((0, 0), a + .03, 58), polar((0, 0), a + .22, 67)]), 7.5, INK, .2, .5, .05, n=20)
@@ -447,8 +462,8 @@ def crow(f, v):
     # sleeve creases, a patch, sewn on
     K([(-33, -68), (-27, -76)], 3.6, INK, .1, .6, n=16)
     K([(34, -69), (28, -77)], 3.6, INK, .1, .6, n=16)
-    p.poly_ink(P([(1, -62), (15, -64), (16, -50), (3, -48)]), WHT, 2.6)
-    for q in ([(8, -67), (8, -60)], [(13, -57), (20, -57)], [(-2, -54), (5, -54)]):
+    p.poly_ink(P([(-1, -64), (17, -66), (18, -49), (2, -47)]), WHT, 2.6)
+    for q in ([(15, -58), (22, -57)], [(-4, -56), (3, -56)]):
         K(q, 3, INK, .2, .2, n=12)
     # the head: a stuffed sack tied at the neck, straw where it was sewn up
     S(0, -124, -math.pi / 2, 14, 4, 4.4, .8)
