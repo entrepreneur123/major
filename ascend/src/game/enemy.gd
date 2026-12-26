@@ -190,7 +190,7 @@ func face_player() -> void:
 
 
 func move_speed() -> float:
-	var m := speed * speed_mul()
+	var m := speed * speed_mul() * Tune.speed
 	if affix == &"swift":
 		m *= 1.3
 	if banner_buffed():

@@ -774,16 +774,16 @@ func _tick_telegraphs(dt: float) -> void:
 ## which at most one "ranged" and one "charge", and every one of them is drawn on the ground first.
 ## A formation is dangerous because of WHO stands in it, not because everybody swings at once.
 func token_gap() -> float:
-	var g := 1.0 / minf(1.2, 0.30 + 0.03 * (stage - 1))
+	var g := Tune.tempo / minf(1.2, 0.30 + 0.03 * (stage - 1))
 	return g * 0.67 if frenzy else g
 
 
 func token_limit() -> int:
 	if stage <= 3:
-		return 1
+		return 1 + Tune.slots
 	if stage <= 12:
-		return 2
-	return 3 if stage <= 18 else 4       # past the designed stages the loop turns the screw
+		return 2 + Tune.slots
+	return (3 if stage <= 18 else 4) + Tune.slots       # past the designed stages the loop turns the screw
 
 
 func request_token(e: Enemy, ranged: bool, charge: bool) -> bool:
