@@ -6,19 +6,20 @@ from mage import small
 TINT = (29, 26, 204)
 
 
-def saw(rng, a, b, n, amp, side=1, back=.3, even=.45):
+def saw(rng, a, b, n, amp, side=1, back=.3, even=.3):
     """A way from a to b in n slashes that all lean the same way, each beginning a little behind where the last one
     ended, on the other side of it: [(from, to), ...]. Long ones and short ones."""
     a, b = np.array(a, float), np.array(b, float)
     d = b - a
     m = np.array([-d[1], d[0]]) / max(1e-6, float(np.hypot(*d))) * side
-    st = rng.uniform(even, 1.6, n)
+    st = rng.uniform(even, 1.0, n)
+    st[int(rng.integers(0, n))] *= 2.3            # one of them is a long run; the rest jerk after it
     t = np.r_[0, np.cumsum(st) / st.sum()]
     out = []
     for i in range(n):
         lo = t[i] - (back * (t[i + 1] - t[i]) if i else 0)
-        o0 = 0 if i == 0 else amp * rng.uniform(.55, 1.0)
-        o1 = 0 if i == n - 1 else -amp * rng.uniform(.4, .95)
+        o0 = 0 if i == 0 else amp * rng.uniform(.3, 1.1)
+        o1 = 0 if i == n - 1 else -amp * rng.uniform(.25, 1.05)
         out.append((a + d * lo + m * o0, a + d * t[i + 1] + m * o1))
     return out
 
@@ -67,6 +68,17 @@ def twig(p, at, a, L, w, col=INK, side=1, n=2):
     slashes(p, saw(p.rng, at, e, n, L * .13, side), w, col, 0, (0, 0), int(p.rng.integers(1, 999)), (1, .5))
 
 
+def scraps(p, y, parts, s):
+    """What is left of a bolt a moment later: bits of the same zigzag, still kinked, with nothing between them.
+    parts = [(from x, to x, how far off its way, slashes, how wild, width, colour, inner colour), ...]"""
+    for i, (x0, x1, o, n, amp, w, col, core) in enumerate(parts):
+        S = saw(p.rng, (x0, y + o * s), (x1, y + o * s * .3), n, amp, s if i % 2 == 0 else -s, .34, .45)
+        sd = int(p.rng.integers(1, 999))
+        slashes(p, S, w, col, 0, (0, 0), sd, (.8, 1))
+        if core is not None:
+            slashes(p, S, w * .45, core, 0, (0, 0), sd, (.8, 1))
+
+
 def hit(f, v):
     """A short broken one through him, the way the blow goes; the next drawing takes another way."""
     p = Page(350, 300, 40 * v + f, (126, 152))
@@ -74,12 +86,15 @@ def hit(f, v):
     at = lambda a, r: polar(c, a, r)
     s = -1 if v else 1
     if f == 0:
-        for a, l, w in ((-.1, 98, 30), (2.0 * s, 66, 22), (-2.2 * s, 58, 20)):
-            bolt(p, saw(p.rng, at(a + math.pi, 12), at(a, l), 2, l * .15, s), w, 6, WHT, None)
+        # one, right through him, and what splits off it: a fork ahead, a stub behind
+        q = at(-.3 * s, 26)
+        bolt(p, saw(p.rng, q, polar(q, .62 * s, 74), 2, 9, -s), 17, 5, WHT, None)
+        bolt(p, saw(p.rng, at(math.pi, 30), polar(at(math.pi, 30), -2.35 * s, 46), 2, 7, s), 14, 5, WHT, None)
+        bolt(p, saw(p.rng, at(math.pi + .12 * s, 62), at(-.16 * s, 128), 3, 20, s), 32, 6, WHT, None)
     elif f in (1, 2):
         g = f - 1
         e = -s if g else s
-        for a, l, w in ((-1.2 * e, 128 - 14 * g, 24), (.85 * e, 112 + 8 * g, 20), (2.4 * e, 76, 17)):
+        for a, l, w in ((-1.05 * e, 132 - 14 * g, 25), (.5 * e, 122 + 8 * g, 20), (2.75 * e, 62, 16)):
             S = saw(p.rng, at(a, 4), at(a + .1, l), 3 if l > 100 else 2, l * .12, -e)
             bolt(p, S, w * .8, 5, COL if not g else WHT, None)
         bolt(p, saw(p.rng, at(math.pi + .2 * e, 74), at(.05 * e, 200 - 12 * g), 4 - g, 30, e), 44 - 7 * g, 7, COL if not g else WHT, WHT if not g else COL)
@@ -105,12 +120,11 @@ def zap(f, v):
             twig(p, S[i][1], .5 * -s if S[i][1][1] < y else -.5 * -s, 52, 13, INK, s)
         bolt(p, S, 31 if f == 0 else 21, 5.5, COL if f == 0 else WHT, WHT if f == 0 else None, (1, .8))
     elif f == 2:
-        S = saw(p.rng, (12, y), (408, y), 7, 28, s, .3)
-        slashes(p, S, 20, INK, 0, (0, 0), 4, (1, .8), (1, 4))
-        slashes(p, S, 9, COL, 0, (0, 0), 4, (1, .8), (0, 1, 3, 4, 6))
+        scraps(p, y, [(14, 128, -8, 3, 20, 17, INK, None), (150, 292, 10, 4, 24, 19, INK, COL), (322, 408, -4, 3, 15, 15, INK, None)] if v == 0 else
+               [(10, 168, 8, 4, 22, 19, INK, COL), (204, 276, -14, 2, 16, 13, INK, None), (300, 406, 4, 3, 20, 16, INK, None)], s)
     else:
-        S = saw(p.rng, (36, y), (396, y), 7, 28, s, .3)
-        slashes(p, S, 13, INK, 0, (0, 0), 4, (1, .8), (0, 2, 3, 5))
+        scraps(p, y, [(52, 104, 12, 3, 10, 9, INK, None), (196, 268, -14, 3, 12, 10, INK, None), (350, 388, 6, 2, 9, 8, COL, None)] if v == 0 else
+               [(24, 88, -12, 3, 11, 9, INK, None), (232, 280, 14, 2, 11, 9, COL, None), (320, 384, -6, 3, 11, 9, INK, None)], s)
     return p
 
 
@@ -128,13 +142,11 @@ def sky(f, v):
             bolt(p, saw(p.rng, q, e, 3, 13, s), 17, 4.5, COL if f else WHT, None, (1, .5))
         bolt(p, S, 44 if f == 0 else 33, 8, COL if f == 0 else WHT, WHT if f == 0 else COL, (.75, 1.1))
     elif f == 2:
-        S = saw(p.rng, (10, y), (550, y), 7, 46, s, .3)
-        slashes(p, S, 29, INK, 0, (0, 0), 4, (.7, 1), (1, 4))
-        slashes(p, S, 13, COL, 0, (0, 0), 4, (.7, 1), (0, 1, 3, 4))
+        scraps(p, y, [(20, 150, -14, 3, 26, 20, INK, None), (186, 380, 16, 4, 36, 27, INK, COL), (420, 550, -6, 4, 28, 25, INK, COL)] if v == 0 else
+               [(12, 206, 14, 4, 32, 24, INK, COL), (250, 336, -26, 3, 20, 17, INK, None), (366, 550, 6, 4, 34, 27, INK, COL)], s)
     else:
-        S = saw(p.rng, (60, y), (546, y), 8, 46, s, .3)
-        slashes(p, S, 19, INK, 0, (0, 0), 4, (.7, 1), (0, 1, 3, 4, 6))
-        slashes(p, S, 12, COL, 0, (0, 0), 5, (.7, 1), (0, 1, 2, 3, 5, 7))
+        scraps(p, y, [(96, 160, 22, 3, 14, 12, INK, None), (270, 372, -24, 3, 20, 14, INK, None), (396, 440, 30, 2, 13, 10, COL, None), (468, 544, -4, 3, 18, 14, INK, None)] if v == 0 else
+               [(60, 150, -20, 3, 17, 12, INK, None), (232, 282, 26, 2, 14, 10, COL, None), (330, 432, -10, 4, 20, 14, INK, None), (478, 546, 14, 3, 15, 13, INK, None)], s)
     return p
 
 
@@ -164,9 +176,13 @@ def spark(f, v):
     p = Page(196, 196, 270 + f, r=50)
     c = p.c
     at = lambda a, r: polar(c, a, r)
-    T = [((-1.3, 80, 21), (2.4, 58, 16), (.5, 46, 13)), ((.3, 80, 21), (-2.4, 62, 17), (1.9, 44, 13)), ((-2.0, 78, 21), (1.0, 64, 17), (-.4, 48, 13)), ((2.9, 78, 21), (-.7, 68, 17), (1.6, 52, 13))][f]
-    for i, (a, l, w) in enumerate(T):
-        bolt(p, saw(p.rng, at(a, -6), at(a, l), 3 if i == 0 else 2, l * .17, 1 if (i + f) % 2 else -1), w, 4.6, COL if i != 1 else WHT, WHT if i == 0 else None)
+    # one runs off across the staff's head, forks once, and a bit of it is already loose on the other side
+    a, l, k, o, d = ((-1.3, 84, .8, 2.5, 46), (.35, 88, -.7, -2.0, 40), (-2.2, 82, -.9, .4, 50), (2.8, 86, .7, -.9, 38))[f]
+    S = saw(p.rng, at(a + math.pi, 26), at(a, l), 3, 17, 1 if f % 2 else -1)
+    q = S[1][0]
+    bolt(p, saw(p.rng, q, polar(q, a + k, 46), 2, 7, 1 if k > 0 else -1), 14, 4.4, WHT, None)
+    bolt(p, S, 23, 4.8, COL, WHT)
+    slashes(p, saw(p.rng, at(o, d * .8), at(o + .3, d + 26), 1, 4), 12, INK if f % 2 else COL)
     return p
 
 
@@ -187,5 +203,5 @@ def edge(f, v):
     return p
 
 
-BOOK = {"hit": (hit, 5, 2, False), "zap": (small(.85, zap), 4, 2, True), "sky": (small(.72, sky), 4, 2, True), "root": (small(.8, root), 4, 1, False),
+BOOK = {"hit": (small(.88, hit), 5, 2, False), "zap": (small(.8, zap), 4, 2, True), "sky": (small(.66, sky), 4, 2, True), "root": (small(.7, root), 4, 1, False),
         "spark": (spark, 4, 1, False), "edge": (edge, 3, 1, True)}

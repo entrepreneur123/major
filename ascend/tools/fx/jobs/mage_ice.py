@@ -142,17 +142,30 @@ def spikes(f, v):
     return p
 
 
+# the ice round a body: three columns grown together, one high and two that are not, on a broken foot (x -1..1, y -1..1)
+ICE = [(-.8, 1.0), (-1.02, .5), (-.92, -.3), (-.66, -.62), (-.5, -.4), (-.36, -.98), (-.06, -1.14), (.2, -.8), (.34, -.52), (.62, -.74), (.9, -.46), (1.0, .36), (.86, .98), (.5, .9), (.24, 1.04), (-.1, .92), (-.42, 1.02)]
+
+
 def shatter(f, v):
-    """It goes: white for a moment, then lumps of every size, then grit."""
-    p = Page(360, 340, 190 + 20 * v + f, (180, 178), 110)
+    """It goes: the whole piece comes apart in slabs, still where they stood; then lumps of every size, then grit."""
+    p = Page(380, 380, 190 + 20 * v + f, (190, 200), 110)
     c = p.c
     A = [(-.3, 1.0, 34), (.55, .8, 24), (1.7, .62, 29), (2.6, 1.0, 21), (3.6, .84, 32), (4.5, .98, 26), (5.35, .7, 19), (1.15, 1.1, 13), (4.05, 1.14, 12)]
     A = [(a + v * 1.1, r, k) for a, r, k in A]
     at = lambda a, r: (c[0] + math.cos(a) * r, c[1] + math.sin(a) * r * .92)
     if f == 0:
-        p.poly_ink([at(a, r) for a, r in ((.02, 104), (.3, 58), (.72, 70), (1.2, 40), (1.62, 96), (2.0, 54), (2.75, 62), (3.02, 112), (3.3, 60), (3.9, 48), (4.35, 84), (4.6, 52), (5.2, 58), (5.62, 98), (5.8, 56))], WHT, 9)
-        for a, l in ((.4, 118), (1.9, 104), (3.2, 126), (4.6, 98)):
-            zig(p, [at(a, 14), at(a + .22, l * .5), at(a - .08, l * .76), at(a + .06, l)], 13)
+        # five slabs with black air between them; each one knocked its own way and turned a little
+        m, k = (-.06, -.1), (.3, .42)
+        for P, d, t in (([ICE[4], ICE[5], ICE[6], ICE[7], (.12, -.34), m], (3, -26), .05), ([ICE[8], ICE[9], ICE[10], (.96, .1), k, m, (.12, -.34)], (26, -10), .12),
+                        ([(.96, .1), ICE[11], ICE[12], ICE[13], ICE[14], k], (25, 13), -.08), ([ICE[1], ICE[2], ICE[3], ICE[4], m, (-.4, .34)], (-27, -9), -.1),
+                        ([ICE[0], ICE[1], (-.4, .34), m, k, ICE[14], ICE[15], ICE[16]], (-6, 17), .04)):
+            Q = np.array(P) * (92, 98)
+            g = Q.mean(0)
+            ca, sa = math.cos(t), math.sin(t)
+            Q = (Q - g) @ np.array(((ca, sa), (-sa, ca))) + g + d + c
+            p.poly_ink([tuple(q) for q in Q], WHT, 7)
+            e = Q.mean(0)
+            p.poly([Q[0], Q[1], e + (Q[1] - e) * .3, e + (Q[0] - e) * .25], COL)
     elif f < 3:
         for i, (a, r, k) in enumerate(A):
             d = (74, 116)[f - 1] * r
@@ -187,7 +200,7 @@ def frost(f, v):
         cut = [q for q in pts if math.hypot(q[0] - c[0], q[1] - c[1]) <= far + 1]
         if len(cut) > 1:
             zig(p, cut, (10, 7, 9, 6, 9, 7, 10, 6)[k], COL, .45)
-        near = [q for q in cut if math.hypot(q[0] - c[0], q[1] - c[1]) < (50, 0, 36, 0, 40, 0, 56, 0)[k]]
+        near = [q for q in cut if math.hypot(q[0] - c[0], q[1] - c[1]) < (58, 26, 0, 0, 34, 0, 0, 44)[k]]
         if len(near) > 1:
             zig(p, near, (10, 0, 9, 0, 9, 0, 10, 0)[k], INK, .3)      # black where it is deepest, by the root only
         for i, q in enumerate(cut[1:-1]):
@@ -215,27 +228,30 @@ def frost(f, v):
 
 
 def block(f, v):
-    """The ice round a body that is frozen: x -1..1 its sides, y -1..1 its foot and head. Only the edges are drawn."""
-    p = Page(250, 260, 280 + f, r=100)
+    """The ice round a body that is frozen: x -1..1 its sides, y -1..1 its foot and head. Only the edges are drawn: it has grown up
+    round him in columns, none as high as the next, and he can be seen through it."""
+    p = Page(260, 300, 280 + f, (130, 160), r=100)
     c = p.c
     at = lambda x, y: (c[0] + 100 * x, c[1] + 108 * y)
-    O = [(-.78, 1.0), (-1.0, .34), (-.9, -.52), (-.42, -1.0), (.3, -.94), (.86, -.62), (1.0, .2), (.84, .98)]
-    for i in range(len(O)):
-        a, b = np.array(at(*O[i])), np.array(at(*O[(i + 1) % len(O)]))
-        k = (.5, .8, .62, 1.0, .74, .55, .9, .3)[i]
-        zig(p, [a, b], 17 * k + 5, INK, .8)
-        zig(p, [a + (b - a) * .04, a + (b - a) * .9], 7 * k + 3, COL, .8)
-    # corners cut flat, and the light on them
-    p.poly_ink([at(-.86, -.5), at(-.42, -.94), at(-.36, -.62), at(-.66, -.36)], WHT, 5)
-    p.poly([at(-.8, -.48), at(-.42, -.88), at(-.52, -.56)], COL)
-    p.poly_ink([at(.92, .3), at(.8, .92), at(.5, .9), at(.68, .42)], WHT, 5)
-    p.poly([at(.88, .36), at(.78, .88), at(.68, .5)], COL)
-    for x0, y0, x1, y1 in ((.42, -.7, .62, -.3), (.56, -.76, .68, -.52), (-.72, .4, -.56, .78)):
+    n = len(ICE)
+    for g, col in ((0, INK), (1, COL)):
+        for i in range(n):
+            a, b = np.array(at(*ICE[i])), np.array(at(*ICE[(i + 1) % n]))
+            k = (.8, 1.0, .6, .5, .9, 1.0, .6, .5, .7, .6, .9, 1.0, .5, .3, .4, .3, .5)[i]
+            zig(p, [a + (b - a) * .03 * g, a + (b - a) * (1 - .06 * g)], (17 * k + 6) if not g else (8 * k + 2.5), col, .8)
+    # where the columns meet, and the lit side of the high one
+    zig(p, [at(-.5, -.4), at(-.4, .02), at(-.56, .3)], 12)
+    zig(p, [at(.34, -.52), at(.44, -.14), at(.36, .12)], 11)
+    p.poly_ink([at(-.36, -.9), at(-.1, -1.04), at(-.2, -.66), at(-.4, -.5)], WHT, 4)
+    p.poly([at(-.33, -.86), at(-.14, -.98), at(-.32, -.6)], COL)
+    p.poly_ink([at(.94, .34), at(.8, .92), at(.56, .84), at(.76, .36)], WHT, 4)
+    p.poly([at(.91, .4), at(.79, .86), at(.76, .46)], COL)
+    for x0, y0, x1, y1 in ((-.8, .3, -.7, .66), (.62, -.6, .72, -.34), (-.8, -.36, -.74, -.12)):
         zig(p, [at(x0, y0), at(x1, y1)], 9, COL, .6)
     if f:
-        zig(p, [at(.1, -.98), at(-.08, -.6), at(.12, -.34), at(-.14, .02), at(.02, .3)], 14)
-        zig(p, [at(-.08, -.6), at(-.4, -.42), at(-.5, -.12)], 9)
-        zig(p, [at(-.1, .02), at(.3, .2), at(.36, .56)], 10)
+        zig(p, [at(.06, -1.0), at(-.08, -.6), at(.12, -.34), at(-.14, .02), at(.02, .34)], 14)
+        zig(p, [at(-.08, -.6), at(-.3, -.42), at(-.4, -.12)], 9)
+        zig(p, [at(-.1, .02), at(.3, .2), at(.36, .6)], 10)
     return p
 
 

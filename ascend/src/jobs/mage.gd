@@ -1042,8 +1042,11 @@ func _behind(j: Rig.Joints) -> bool:
 
 func draw_front(ci: CanvasItem, j: Rig.Joints) -> void:
 	var wf := win_frac(ci)
-	if wf <= 0.0 and not _behind(j):
-		_draw_staff(ci, j)
+	if wf <= 0.0:
+		if _behind(j):
+			_hold_staff(ci, j)
+		else:
+			_draw_staff(ci, j)
 	_draw_hat(ci, j)
 	if wf > W_ANSWER:
 		_draw_answer(ci, j, wf)
@@ -1115,6 +1118,7 @@ func _draw_staff(ci: CanvasItem, j: Rig.Joints) -> void:
 	var top := h + d * (Form.STAFF_UP * s)
 	Ink.stroke(ci, butt, top, 3.2 * s + 3.0, Pal.LIGHT)
 	Ink.stroke(ci, butt, top, 3.2 * s, Pal.DARK)
+	_close_fist(ci, j)
 	if _dressed() and _form.draw_staff_head(ci, top, d, s, _charge):
 		return
 	var r := (ORB_R + 4.0 * _charge) * s
@@ -1124,6 +1128,32 @@ func _draw_staff(ci: CanvasItem, j: Rig.Joints) -> void:
 	Ink.disc(ci, c, r + 1.9 * s, Pal.DARK)
 	Ink.disc(ci, c, r, Pal.MAGE_B if _charge > 0.5 else Pal.MAGE)
 	Ink.disc(ci, c + (n * 0.35 + d * 0.35) * r, r * 0.3, Pal.LIGHT)
+
+
+## The staff before him: its paper edge would cut his hand off at the wrist. The end of the arm and the fist are inked over
+## it again, so that he HOLDS it.
+func _close_fist(ci: CanvasItem, j: Rig.Joints) -> void:
+	var s := j.s
+	var h := j.hand(true)
+	var way := (j.p[Rig.J_EL_F] - h).normalized()
+	Ink.stroke(ci, h + way * (8.0 * s), h, Rig.LW * s, Pal.DARK)
+	Ink.disc(ci, h, 4.4 * s, Pal.DARK)
+
+
+## The staff behind him: the paper edge of his own arms would cut it into a row of dashes. From fist to fist, and a
+## little further, it is one shaft; it is only gone where his body or a leg is really before it.
+func _hold_staff(ci: CanvasItem, j: Rig.Joints) -> void:
+	var s := j.s
+	var h := j.hand(true)
+	var d := j.weapon_dir(true)
+	var a := -8.0 * s
+	var b := 8.0 * s
+	var o := j.hand(false) - h
+	var along := o.dot(d)
+	if absf(o.x * d.y - o.y * d.x) < 5.0 * s:
+		a = minf(a, along - 8.0 * s)
+		b = maxf(b, along + 8.0 * s)
+	Ink.stroke(ci, h + d * maxf(a, -STAFF_DOWN * s), h + d * minf(b, Form.STAFF_UP * s), 3.2 * s, Pal.DARK)
 
 
 func _draw_bolt(ci: CanvasItem, kind: int, at: Vector2, dir: Vector2, age: float, bid: int) -> void:
@@ -1187,7 +1217,7 @@ func _fx_sk_begin(p: Player, c: Vector2, r: float) -> void:
 ## Skill 0.45: the blast lands on `c`, hitting `hits` enemies.
 func _fx_sk_land(_p: Player, c: Vector2, r: float, hits: int, full: bool = true) -> void:
 	var fx := G.fx
-	fx.play(A_BLAST, c, Vector2.RIGHT, r * (1.12 if full else 0.9), 0.3, {"col": Pal.MAGE, "under": true, "flip": c.x < _p.position.x})
+	fx.play(A_BLAST, c, Vector2.LEFT if c.x < _p.position.x else Vector2.RIGHT, r * (1.12 if full else 0.9), 0.3, {"col": Pal.MAGE, "under": true, "flip": c.x < _p.position.x})
 	fx.sparks(c + Vector2(0.0, -18.0), Vector2.ZERO, 8, Pal.MAGE, 540.0, 3.2, 0.3, 3.5)
 	fx.shake(0.6 if full else 0.35)
 	if not full:                       # the second one of 마법 한 번 더: no black frame, no flash

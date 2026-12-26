@@ -395,7 +395,12 @@ func _cine_slam(p: Player) -> void:
 	G.haptic(3)
 	G.world.add_hitstop(0.10, true)
 	var fx := G.fx
-	fx.play(A_FROST, p.position, Vector2(p.facing, 0.0), 430.0, 0.5, {"col": Pal.MAGE_ICE, "ground": true})
+	# the frost runs from crack to crack over the whole floor: many of its own size, never one blown up
+	fx.play(A_FROST, p.position, Vector2(p.facing, 0.0), 190.0, 0.5, {"col": Pal.MAGE_ICE, "ground": true})
+	for i in 5:
+		var a := TAU * (float(i) + 0.35 + 0.14 * float((i * 3) % 4)) / 5.0
+		var out := Vector2(cos(a), sin(a) * 0.72)
+		fx.play(A_FROST, p.position + out * (205.0 + 24.0 * float((i * 2) % 3)), out.normalized(), 118.0 + 16.0 * float((i * 2) % 5), 0.44 + 0.03 * float(i % 3), {"col": Pal.MAGE_ICE, "ground": true})
 	_fx_pillars(p.position, 170.0, 5, 0.6, 0.5)
 	_fx_pillars(p.position, 380.0, 6, 0.7, 0.26)
 	fx.shake(1.0)
@@ -466,7 +471,7 @@ func _fx_pillars(c: Vector2, r: float, n: int, life: float, tall: float) -> void
 		var a := TAU * (float(i) + 0.1 * float(k)) / float(n) + 0.7
 		var far := r * (0.5 + 0.075 * float((k * 3) % 7))
 		var o := c + Vector2(cos(a) * far, sin(a) * far * 0.72)
-		G.fx.play(A_SPIKES, o, Vector2.RIGHT, big * (0.5 + 0.075 * float(k)), life * (0.72 + 0.045 * float(k)),
+		G.fx.play(A_SPIKES, o, _way(cos(a) < 0.0), big * (0.5 + 0.075 * float(k)), life * (0.72 + 0.045 * float(k)),
 			{"col": Pal.MAGE_ICE, "under": true, "hand": i % 2, "flip": cos(a) < 0.0})
 
 
@@ -485,7 +490,7 @@ func _fx_shatter(at: Vector2, r: float) -> void:
 		_sh_t = G.t
 		_sh_n = 0
 	_sh_n += 1
-	fx.play(A_SHATTER, at + Vector2(0.0, -26.0), Vector2.RIGHT, r * (0.92 if _sh_n <= 3 else 0.55), 0.22 if _sh_n <= 3 else 0.14,
+	fx.play(A_SHATTER, at + Vector2(0.0, -26.0), _way(_sh_n % 2 == 0), r * (0.92 if _sh_n <= 3 else 0.55), 0.22 if _sh_n <= 3 else 0.14,
 		{"col": Pal.MAGE_ICE, "flip": _sh_n % 2 == 0, "from": 0 if _sh_n <= 3 else 1})
 	if _sh_n > 3:
 		return
@@ -505,7 +510,7 @@ func _fx_sk_begin(p: Player, c: Vector2, r: float) -> void:
 ## Skill 0.45: the pillars come up at `c`, freezing `hits` enemies.
 func _fx_sk_land(c: Vector2, r: float, hits: int, full: bool = true) -> void:
 	var fx := G.fx
-	fx.play(A_SPIKES, c + Vector2(0.0, r * 0.16), Vector2.RIGHT, r * (0.4 if full else 0.3), 0.62, {"col": Pal.MAGE_ICE, "under": true, "hand": 0, "flip": c.x < G.world.player.position.x})
+	fx.play(A_SPIKES, c + Vector2(0.0, r * 0.16), _way(c.x < G.world.player.position.x), r * (0.4 if full else 0.3), 0.62, {"col": Pal.MAGE_ICE, "under": true, "hand": 0, "flip": c.x < G.world.player.position.x})
 	_fx_pillars(c, r * 0.95, 6 if full else 4, 0.62, 0.62)
 	fx.play(A_FROST, c, Vector2.LEFT, r * 1.04, 0.3, {"col": Pal.MAGE_ICE, "ground": true, "from": 3})
 	fx.dust(c, 5, 170.0)

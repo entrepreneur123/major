@@ -119,6 +119,14 @@ static func of(h: Hit) -> Dictionary:
 	return TABLE.get(key(G.player), NONE)
 
 
+## Whose drawing a body shows where this hit struck it. A blast of the main job itself is answered plainly (of() above: its
+## stop, kick and sound are its own), but what is seen on the bodies in it is his mark too, small, not a star.
+static func mark_of(h: Hit) -> Dictionary:
+	if h.explosion and (h.src == &"basic" or h.src == &"skill") and not TAGS.has(h.tag):
+		return TABLE.get(force if force != &"" else key(G.player), NONE)
+	return of(h)
+
+
 ## The id of the row of the job this hero runs (&"" = none).
 static func key(p: Player) -> StringName:
 	if p == null or p.job == null:

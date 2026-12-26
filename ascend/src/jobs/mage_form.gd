@@ -117,6 +117,11 @@ func skill(_p: Player) -> Dictionary:
 	return {}
 
 
+## The way a drawing that STANDS is turned: to face left it needs this AND "flip" ("flip" alone puts it on its head).
+static func _way(left: bool) -> Vector2:
+	return Vector2.LEFT if left else Vector2.RIGHT
+
+
 ## The awakening's cinematic: start it (p.start_action) and return its length in seconds. Set `lit`
 ## to 1 at the beat where the costume changes. Give the camera back in its on_end.
 func cinematic(_p: Player) -> float:

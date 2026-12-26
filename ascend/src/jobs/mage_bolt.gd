@@ -93,7 +93,7 @@ func setup(base_stance: PackedFloat32Array) -> void:
 	# the light with the staff still raised, then lets it fall on everything at once.
 	_clip_cine = Rig.clip(stance, [
 		{"t": 0.0, "p": {}},
-		{"t": 0.30 / CINE_DUR, "p": {"armF": 20, "elbowF": 74, "weaponF": 98, "armB": -24, "elbowB": 44, "torso": 16, "spine": 10, "head": 14,
+		{"t": 0.30 / CINE_DUR, "p": {"armF": 20, "elbowF": 74, "weaponF": 78, "armB": -24, "elbowB": 44, "torso": 16, "spine": 10, "head": 14,
 			"rootY": 9, "legF": 24, "kneeF": 32, "legB": -20, "kneeB": 28}, "e": "out_cubic"},
 		{"t": (CINE_T_UP - 0.06) / CINE_DUR, "hold": true, "p": {"rootY": 10, "torso": 18}},
 		{"t": CINE_T_UP / CINE_DUR, "p": {"armF": 178, "elbowF": 2, "weaponF": 0, "strAF": 0.3, "armB": -44, "elbowB": 8, "torso": -8, "spine": -12,
@@ -172,7 +172,7 @@ func _fx_spark(at: Vector2, r: float, behind := false) -> void:
 ## Out of the sky on the point `to`, and off along the floor under it (`ground`) in roots.
 func _fx_fall(to: Vector2, ground: Vector2, side: float, w: float, life: float, behind := false) -> void:
 	G.fx.play_line(A_SKY, to + Vector2(side, -SKY), to, w, life, {"col": Pal.MAGE_BOLT, "under": behind})
-	G.fx.play(A_ROOT, ground, Vector2.RIGHT, w * 0.34, life + 0.05, {"col": Pal.MAGE_BOLT, "under": true, "flip": side < 0.0})
+	G.fx.play(A_ROOT, ground, _way(side < 0.0), w * 0.34, life + 0.05, {"col": Pal.MAGE_BOLT, "under": true, "flip": side < 0.0})
 
 
 ## One 벼락 from the sky on `e`.
@@ -200,7 +200,7 @@ func bolt_hit(p: Player, kind: int, e: Enemy, at: Vector2, dir: Vector2, sid: in
 	G.world.hit_one(e, h)
 	chain(p, e, m, JUMPS_BIG if big else JUMPS)
 	if big:
-		G.fx.play(A_ROOT, e.position, Vector2.RIGHT, 48.0, 0.18, {"col": Pal.MAGE_BOLT, "under": true, "flip": dir.x < 0.0})
+		G.fx.play(A_ROOT, e.position, _way(dir.x < 0.0), 48.0, 0.18, {"col": Pal.MAGE_BOLT, "under": true, "flip": dir.x < 0.0})
 	return 1
 
 
@@ -392,7 +392,7 @@ func _cine_start(p: Player) -> void:
 	Sfx.play(&"awaken_charge", 1.0, 1.6)
 	G.fx.dim(0.6)
 	G.fx.letterbox(true)
-	G.fx.play(A_ROOT, p.position, Vector2(p.facing, 0.0), 74.0, 0.28, {"col": Pal.MAGE_BOLT, "under": true, "flip": p.facing < 0})
+	G.fx.play(A_ROOT, p.position, _way(p.facing < 0), 74.0, 0.28, {"col": Pal.MAGE_BOLT, "under": true, "flip": p.facing < 0})
 
 
 func _cine_update(p: Player, f: float, dt: float) -> void:
@@ -434,11 +434,12 @@ func _cine_burst(p: Player) -> void:
 	G.haptic(3)
 	G.world.add_hitstop(0.10, true)
 	var fx := G.fx
-	fx.play(A_ROOT, p.position, Vector2(p.facing, 0.0), 330.0, 0.36, {"col": Pal.MAGE_BOLT, "under": true, "flip": p.facing < 0})
+	fx.play(A_ROOT, p.position, _way(p.facing < 0), 190.0, 0.36, {"col": Pal.MAGE_BOLT, "under": true, "flip": p.facing < 0})
+	# they come down on both sides of him, near and far; none of them stands before him
 	for i in 6:
-		var a := TAU * (float(i) + 0.3) / 6.0
-		var at := p.position + Vector2(cos(a), sin(a) * 0.7) * (200.0 + 14.0 * float((i * 3) % 5))
-		_fx_fall(at, at, 50.0 if i % 2 == 0 else -50.0, 120.0 + 12.0 * float((i * 2) % 5), 0.16 + 0.015 * float(i))
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var at := p.position + Vector2(side * (128.0 + 34.0 * float((i * 5) % 4)), -150.0 + 62.0 * float(i))
+		_fx_fall(at, at, side * 50.0, 96.0 + 10.0 * float((i * 2) % 5), 0.16 + 0.015 * float(i), at.y < p.position.y)
 	fx.shake(1.0)
 	fx.flash(Pal.LIGHT, 0.4, 0.2)
 	fx.dim(0.0)

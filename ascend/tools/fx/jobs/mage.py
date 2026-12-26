@@ -83,26 +83,36 @@ def cast(f, v):
     return p
 
 
+RING_HAND = [(0, .05), (.05, .5), (.15, .86), (.24, .42), (.285, .04), (.33, .3), (.45, .74), (.56, 1), (.67, .5), (.715, .05), (.76, .28),
+             (.9, .6), (1.04, .95), (1.2, .7), (1.36, .8), (1.6, 1), (1.8, .9), (1.96, .55)]
+
+
 def ring(f, v):
-    """The circle of the blast is WRITTEN on the floor, one stroke after the other, while he gathers it."""
+    """Where it will come down: he winds it up on the floor with ONE long stroke, from the rim inwards. It is never closed:
+    twice the brush leaves the floor on its way round, and its eye lies off the middle. The first time round keeps to the
+    true reach (140); then it falls in on itself to a heavy hook."""
     p = Page(330, 330, 120 + f, r=140)
     c = p.c
-    deg = math.radians
-    part = [(-2.0, .30, 17), (-.05, .27, 14), (1.75, .29, 19), (3.72, .10, 9)]
-    n = (1, 2, 3, 4, 4)[f]
-    for k, (a, l, w) in enumerate(part[:n]):
-        a += p.rng.uniform(-.03, .03)
-        r = 140 + p.rng.uniform(-3, 3)
-        fresh = k == n - 1 and f < 3
-        p.stroke(curl(c, a, r + 4, r - 5, l), w + (5 if fresh else 0), INK, .2, .5, .08, .35 if fresh else .75, 3)
-        p.stroke(curl(c, a + .06, r + 3, r - 4, l * .8), (w + (5 if fresh else 0)) * .5, COL, .25, .6, .08, .2)
-    # what is written inside: hooks of the same hand, each another way round
-    hooks = [(-1.0, 88, .62, 1), (1.35, 78, .5, -1), (2.95, 94, .55, 1)]
-    for k, (a, r, t, s) in enumerate(hooks[:max(0, n - 1)]):
-        q = polar(c, a + .12 * f, r)
-        p.stroke(curl(q, a * 2.1 + f * .5, 4, 30 - 4 * k, t * s * 1.6), 12 - k, COL if k != 1 else INK, .3, .6, .08, .2)
+    tm = (.27, .7, 1.04, 1.45, 1.96)[f]
+    at = lambda t: polar((c[0] + 10 * max(0.0, t - .7), c[1] + 13 * max(0.0, t - .7)), -2.05 + t * TAU,
+                         139 - 6 * min(t, .82) - 78 * max(0.0, t - .82) ** .9 + 6 * math.sin(5.3 * t + .4) + 3 * math.sin(13.7 * t + 2))
+    ts = np.linspace(0, tm, int(56 * tm) + 14)
+    way = [at(t) for t in ts]
+    # how hard it presses goes with the place, not with the drawing: what is written stays as it was written
+    pr = [(t / tm, w) for t, w in RING_HAND if t < tm * .93]
+    pr += [(.96, .9 if f < 4 else .5), (1, .02)]
+    p.stroke(way, 16, INK, rough=.15, dry=.5, press=pr, n=70 + 100 * f, one=.45)
+    for t0, t1, w in ((.05, .23, 7), (.38, .67, 9), (.84, 1.3, 8), (1.32, 1.93, 9)):
+        t1 = min(t1, tm - .03)
+        if t1 - t0 > .08:
+            p.stroke([at(t) for t in np.linspace(t0, t1, 26)], w, COL, .35, .4, .12, .3, n=90)
     if f == 4:
-        loaded(p, curl(c, 1.1, 4, 50, .95), 13, COL, 5, .3, .55, .2, 2)
+        p.stroke([at(t) for t in np.linspace(1.48, 1.84, 16)], 3, WHT, .5, .5, .08, .2)
+    # where the brush left the floor, hairs of it go on
+    for t0, r0 in ((.255, 9), (.69, -8)):
+        if tm > t0 + .12:
+            q = [at(t) for t in np.linspace(t0, t0 + .1, 8)]
+            p.stroke([(x + (x - c[0]) / 140 * r0, y + (y - c[1]) / 140 * r0) for x, y in q], 5, INK, .3, .6, .1, .7)
     return p
 
 
@@ -216,5 +226,5 @@ def small(k, fn):
     return go
 
 
-BOOK = {"hit": (hit, 5, 2, False), "orb": (orb, 3, 1, False), "cast": (cast, 3, 2, False), "ring": (small(.85, ring), 5, 1, False),
-        "blast": (small(.85, blast), 5, 1, False), "rise": (rise, 5, 1, False), "start": (start, 3, 1, False), "stop": (stop, 3, 1, False)}
+BOOK = {"hit": (small(.94, hit), 5, 2, False), "orb": (orb, 3, 1, False), "cast": (cast, 3, 2, False), "ring": (small(.85, ring), 5, 1, False),
+        "blast": (small(.78, blast), 5, 1, False), "rise": (small(.9, rise), 5, 1, False), "start": (start, 3, 1, False), "stop": (stop, 3, 1, False)}

@@ -101,6 +101,18 @@ def hit(f, v):
     return p
 
 
+def torn_air(p, L, m, n, h, x0, x1, w):
+    """A swing is not a solid thing: long dry tears run through it from its thin end up, the more of them the nearer its
+    trailing edge (below), and none of them reaches the barrel."""
+    for i in range(n):
+        u = (i + p.rng.uniform(.1, .9)) / n
+        y = h * (-.5 + 1.55 * u ** .7)
+        a = p.rng.uniform(x0, x0 + .2) + .12 * abs(y) / h
+        b = min(x1 + .22 * u + p.rng.uniform(-.1, .05), .84)
+        q = p.rng.uniform(*w)
+        p.stroke([(L * a, m + y * .3), (L * (a + b) / 2, m + y * .74), (L * b, m + y)], q, OFF, .3, .6, .12, .25, n=70)
+
+
 def swing(f, v):
     """The bat goes round: blunt at the head and as fat as the barrel, wind torn off its handle side."""
     p = Page(SW, SH, 100 + 20 * v + f, (SW / 2, SH / 2), SH / 2)
@@ -111,9 +123,7 @@ def swing(f, v):
         p.stroke([(4, m + b), (L * .5, m), (L - 5, m)], 86, INK, press=pr, rough=.05, one=.8)
         p.stroke([(L * .16, m + 1), (L * .5, m - 2), (L * .965, m - 1)], 62, COL, press=pr, rough=.05, one=.8)
         p.stroke([(L * .62, m - 8), (L * .8, m - 10), (L * .945, m - 9)], 26, WHT, press=[(0, 0), (.3, .5), (.8, 1), (1, .1)], rough=.06)
-        for i in range(4):
-            x = L * p.rng.uniform(.12, .4)
-            p.stroke([(x, m + p.rng.uniform(8, 24)), (x + L * p.rng.uniform(.18, .34), m + p.rng.uniform(16, 28))], p.rng.uniform(2.4, 5), OFF, .4, .5, n=40)
+        torn_air(p, L, m, 5, 27, .1, .56, (3, 7))
     elif f == 1:
         pr = [(0, .02), (.3, .3), (.62, .82), (.86, 1), (.95, .84), (.98, .58), (1, .1)]
         p.stroke([(L * .1, m + b), (L * .56, m), (L - 5, m)], 82, INK, press=pr, rough=.08, one=.8)
@@ -140,8 +150,7 @@ def big(f, v):
         p.stroke([(4, m + 8), (L * .5, m), (L - 7, m)], 138, INK, press=pr, rough=.05, one=.8)
         p.stroke([(L * .14, m + 4), (L * .5, m - 3), (L * .968, m - 2)], 102, COL, press=pr, rough=.05, one=.8)
         p.stroke([(L * .36, m - 6), (L * .64, m - 12), (L * .95, m - 12)], 54, WHT, press=[(0, 0), (.3, .4), (.8, 1), (1, .1)], rough=.06)
-        for y0, y1, x, l, w in ((34, 50, .06, .34, 7), (44, 58, .3, .3, 5), (22, 26, .02, .22, 5)):
-            p.stroke([(L * x, m + y0), (L * (x + l), m + y1)], w, OFF, .4, .5, n=40)
+        torn_air(p, L, m, 9, 50, .06, .6, (4, 11))
     elif f == 1:
         pr = [(0, .04), (.3, .4), (.6, .88), (.88, 1), (.955, .84), (.985, .58), (1, .1)]
         p.stroke([(L * .1, m + 4), (L * .56, m), (L - 7, m)], 134, INK, press=pr, rough=.08, one=.8)
@@ -172,41 +181,51 @@ def tail(f, v):
 
 
 def shot(f, v):
-    """A stone batted back where it came from: a lump that tumbles, the wind tearing at its back. dir = where it flies."""
-    p = Page(222, 138, 210 + f, (156, 69), 50)
+    """A stone batted back where it came from: a knobbly lump with a bite out of it that tumbles, the wind tearing at its back.
+    dir = where it flies."""
+    p = Page(228, 156, 210 + f, (156, 77), 50)
     c = p.c
     for y, x0, w in (((-24, -116, 15), (4, -134, 21), (27, -92, 11)), ((-18, -132, 19), (14, -108, 13), (30, -84, 8)), ((-28, -90, 11), (-4, -128, 17), (22, -118, 16)))[f]:
         p.stroke([(c[0] + x0, c[1] + y * 1.25), (c[0] - 46, c[1] + y * 1.1), (c[0] + 6, c[1] + y * .8)], w, INK, .75, .2, .08, .3)
-    a = (.3, 2.3, 4.2)[f]
-    P = [(c[0] + math.cos(a + q) * 44 * k, c[1] + math.sin(a + q) * 44 * k) for q, k in ((0, 1.08), (.9, .98), (1.7, 1.1), (2.7, .92), (3.6, 1.06), (4.5, .94), (5.4, 1.02))]
-    p.shape(P, COL, 9)
-    p.stroke(ring_pts(c, 24, 196, 282, 1.0, 6), 13, WHT, .4, .5, .06)
-    q = polar(c, a + 1.3, 20)
-    p.stroke([q, polar(c, a + 1.7, 32)], 7, INK, .4, .5, .06)
+    t = (.3, 2.3, 4.2)[f]
+    # the same stone every time (its own numbers), turned: worn round on one side, a piece broken out of the other
+    W = ((0, 49), (.5, 47), (1.05, 41), (1.5, 45), (2.1, 49), (2.7, 42), (3.2, 41), (3.6, 44), (3.76, 35), (4.2, 32), (4.6, 44), (5.2, 41), (5.75, 46))
+    P = curve([(c[0] + math.cos(t + q) * r * 1.04, c[1] + math.sin(t + q) * r * .94) for q, r in W + W[:1]], 90)
+    p.shape(P, COL, 8)
+    at = lambda q, r: polar(c, t + q, r)
+    p.poly([at(3.62, 40), at(3.78, 34), at(4.2, 31), at(4.58, 41), at(4.4, 24), at(3.95, 21)], INK)   # the broken face
+    p.stroke([at(2.2, 30), at(1.9, 14), at(1.2, 20)], 7, INK, .3, .6, .08)                    # a crack
+    p.stroke([(c[0] - 25, c[1] - 12), (c[0] - 14, c[1] - 26), (c[0] + 4, c[1] - 29)], 9, WHT, .4, .6, .08, .2)
     return p
 
 
 def crack(f, v):
-    """The ball leaves the bat: it is flat for an instant, and the crack of it stands out in front (dir) in three thick
-    strokes, a long one and two that do not match."""
-    p = Page(330, 250, 220 + 20 * v + f, (96, 125))
+    """The ball leaves the bat: it is flat against the wood for an instant, bulging over it above and below, and the crack of it
+    stands out in front (dir) in three thick strokes, a long one and two that do not match."""
+    p = Page(352, 250, 220 + 20 * v + f, (96, 125))
     c = p.c
     s = -1 if v else 1
+    at = lambda x, y: (c[0] + x, c[1] + y * s)
     if f == 0:
-        # a baseball, pressed flat: thin the way it goes, bulging out above and below, its seam bent
-        q = np.linspace(0, TAU, 20, endpoint=False)
-        P = np.c_[c[0] + np.cos(q) * 25 * (1 + .12 * np.cos(q)), c[1] + np.sin(q) * 46 * (1 + .05 * np.sin(3 * q))]
-        p.shape(P, WHT, 10)
-        p.stroke([(c[0] + 7, c[1] - 33), (c[0] - 4, c[1] - 12), (c[0] - 4, c[1] + 12), (c[0] + 8, c[1] + 33)], 9, COL, .5, .6, .05)
-        p.stroke([(c[0] - 20, c[1] - 62 * s), (c[0] - 4, c[1] - 84 * s), (c[0] - 12, c[1] - 104 * s)], 17, INK, .3, .5, .07, .3)
-        p.stroke([(c[0] - 18, c[1] + 60 * s), (c[0] - 8, c[1] + 80 * s)], 12, INK, .3, .5, .07, .3)
+        # flat where the bat is (behind), fat in front; its two seams stitched
+        P = curve([at(-16, -44), at(-2, -55), at(20, -47), at(37, -22), at(40, 4), at(33, 30), at(15, 48), at(-6, 51), at(-17, 38), at(-20, 0), at(-16, -44)], 70)
+        p.shape(P, WHT, 9)
+        for W in ([at(-12, -40), at(2, -22), at(20, -17), at(35, -24)], [at(-16, 34), at(0, 19), at(18, 17), at(33, 27)]):
+            q = curve(W, 20)
+            p.stroke(W, 5, COL, .4, .5, .05)
+            for i in (2, 7, 12, 17):
+                d = q[i + 1] - q[i - 1]
+                d = np.array((-d[1], d[0])) / max(1e-6, math.hypot(*d))
+                p.stroke([q[i] - d * 6.5, q[i] + d * 6.5], 4.6, COL, .3, .4, .05, n=20)
+        p.stroke([at(-24, -62), at(-14, -86), at(-26, -108)], 17, INK, .3, .5, .07, .3)
+        p.stroke([at(-22, 60), at(-14, 80)], 12, INK, .3, .5, .07, .3)
+        splint(p, -.95 * s, 66, 92, 13, INK, .3)
     elif f == 1:
-        for a, r0, r1, w in ((.05, 56, 206, 42), (-.66, 54, 146, 34), (.86, 50, 112, 27)):
+        for a, r0, r1, w in ((.05, 52, 206, 42), (-.66, 54, 146, 34), (.86, 50, 112, 27)):
             splint(p, a * s, r0, r1, w, INK, .2)
         for a, r0, r1, w in ((.05, 70, 170, 20), (-.66, 66, 118, 15)):
             splint(p, a * s, r0, r1, w, COL)
         p.stroke(ring_pts((c[0] - 6, c[1]), 44, 118 * s, 248 * s, 1.15, 9), 22, INK, .35, .5, .07, .3)
-        p.blot((c[0] + 12, c[1]), 30, WHT, .12, 1.25)
     elif f == 2:
         for a, r0, r1, w in ((.06, 130, 222, 27), (-.68, 112, 170, 21), (.9, 92, 128, 15)):
             splint(p, a * s, r0, r1, w, INK, .85)
@@ -306,6 +325,6 @@ def stop(f, v):
     return p
 
 
-BOOK = {"hit": (hit, 5, 2, False), "swing": (small(.92, swing), 4, 2, True), "big": (small(.85, big), 4, 1, True), "tail": (tail, 3, 1, True),
-        "shot": (small(.7, shot), 3, 1, False), "crack": (small(.85, crack), 4, 2, False), "coil": (coil, 3, 1, False), "dust": (dust, 5, 1, False),
+BOOK = {"hit": (small(.82, hit), 5, 2, False), "swing": (small(.82, swing), 4, 2, True), "big": (small(.8, big), 4, 1, True), "tail": (tail, 3, 1, True),
+        "shot": (small(.74, shot), 3, 1, False), "crack": (small(.74, crack), 4, 2, False), "coil": (coil, 3, 1, False), "dust": (small(.78, dust), 5, 1, False),
         "start": (start, 3, 1, False), "stop": (stop, 3, 1, False)}
