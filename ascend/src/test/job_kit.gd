@@ -114,7 +114,7 @@ func fresh(cards: Array = [], awake: bool = false, main: StringName = &"") -> vo
 
 
 func _on_hit(h: Hit, e: Enemy) -> void:
-	hits.append({"t": G.t, "tag": h.tag, "src": h.src, "x": h.amount / p.atk(), "stun": h.stun, "stunned": e.stun_t, "e": e, "sid": h.swing_id})
+	hits.append({"t": G.t, "tag": h.tag, "src": h.src, "sure": h.force_crit, "x": h.amount / p.atk(), "stun": h.stun, "stunned": e.stun_t, "e": e, "sid": h.swing_id})
 
 
 ## The auto-attack runs again, as in a fight.
@@ -320,9 +320,9 @@ func _legacies() -> void:
 		if not p.sub_skill.is_empty():
 			await cast(&"sub")
 		await run(6.0)
-		var mine := 0
+		var mine := 0                     # (a sure critical is his too: 기습 sharpens the hero's own basics)
 		for h in hits:
-			mine += 1 if h.src in [&"sub", &"proc", &"summon"] or String(h.tag).begins_with(String(job_id())) else 0
+			mine += 1 if h.src in [&"sub", &"proc", &"summon"] or String(h.tag).begins_with(String(job_id())) or h.sure else 0
 		print("KIT legacy %s:%s on %s: %d hits beside his own basics and skill" % [job_id(), l.id, host, mine])
 		if String(l.kind) == "skill":
 			yes("legacies", "%s: a second skill with its own picture" % l.name, not p.sub_skill.is_empty() and SkillIcons.has(StringName(p.sub_skill.get("icon", &""))))
