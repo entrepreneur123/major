@@ -27,6 +27,7 @@ var on_end: Callable = Callable()
 var draw_fn: Callable = Callable()
 var marks_fn: Callable = Callable()
 var marks_on: bool = false           # the job has something on enemies: redraw every tick
+var _marked: bool = false            # ... and it was so at the last tick: one more drawing wipes it off
 
 var _n: int = 0
 var _serial: int = 0
@@ -103,8 +104,9 @@ func clear() -> void:
 
 
 func tick(dt: float) -> void:
-	if _n > 0 or marks_on:
+	if _n > 0 or marks_on or _marked:
 		queue_redraw()
+	_marked = marks_on
 	if _n <= 0:
 		return
 	var enemies := G.world.enemies

@@ -194,7 +194,8 @@ func _bugs() -> void:
 	await _bug_combo()
 	await _bug_connect()
 	if DisplayServer.get_name() != "headless":
-		await _bug_draws()
+		if not G.args.has("tb-ring"):
+			await _bug_draws()
 		if form == "bolt":
 			await _bug_ring(false)
 			await _bug_ring(true)
@@ -275,8 +276,12 @@ func _bug_ring(die: bool) -> void:
 	if die:
 		p.hp = 0.0
 		p._die()
-	await run(3.6)
-	w.fx.clear()
+		for _i in 50:                     # he falls (the result screen opens 1.8 s after)
+			await get_tree().process_frame
+	else:
+		await run(3.6)
+	if not die:
+		w.fx.clear()
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	var img := get_viewport().get_texture().get_image()

@@ -337,8 +337,8 @@ func has_marks() -> bool:
 ## The storm's edge: one thin line round him for as long as it lasts (it trembles; it is never filled).
 func draw_marks(ci: CanvasItem) -> void:
 	var p := _pl
-	if _storm_t <= 0.0 or p == null or not is_instance_valid(p):
-		return
+	if _storm_t <= 0.0 or p == null or not is_instance_valid(p) or p.dead:
+		return                        # (a fallen hero's job is not ticked any more: the storm ends with him)
 	Fx.hoop(ci, p.position, STORM_R * p.area(), 2.5, Pal.MAGE_BOLT, 3 + (int(G.t * 12.0) & 1))
 
 
