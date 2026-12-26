@@ -52,7 +52,7 @@ const TABLE := {
 	&"archer": {"mark": [&"archer", &"hit"], "under": false, "size": 1.0, "plus": 0.0, "stop": 0.4, "kick": 0.7, "knock": 0.8, "squash": 0.6,
 		"way": &"along", "zoom": false, "shake": &"none", "sfx": &"hit_archer", "heavy": &"heavy_archer", "buzz": [7]},
 	# a steel plate: solid, wide, the body is pressed flat against it
-	&"knight": {"mark": [&"knight", &"hit"], "under": true, "size": 0.9, "plus": 0.0, "stop": 1.15, "kick": 1.15, "knock": 1.0, "squash": 1.55,
+	&"knight": {"mark": [&"knight", &"hit"], "under": true, "size": 0.8, "plus": 0.0, "stop": 1.15, "kick": 1.15, "knock": 1.0, "squash": 1.55,
 		"way": &"along", "zoom": true, "shake": &"", "sfx": &"hit_knight", "heavy": &"heavy_knight", "buzz": [18]},
 	# a splitting log: the longest stop, and the whole picture drops with the head of the axe
 	&"axe": {"mark": [&"axe", &"hit"], "under": true, "size": 1.0, "plus": 1.0, "stop": 1.6, "kick": 1.6, "knock": 0.9, "squash": 1.35,
@@ -64,7 +64,7 @@ const TABLE := {
 	&"hacker": {"mark": [&"hacker", &"hit"], "under": false, "size": 1.0, "plus": 0.0, "stop": 0.8, "kick": 0.4, "knock": 0.8, "squash": 0.4,
 		"way": &"none", "zoom": false, "shake": &"steps", "sfx": &"hit_hacker", "heavy": &"heavy_hacker", "buzz": [5, 30, 5]},
 	# a bumper: a long shove all the way down the road
-	&"driver": {"mark": [&"driver", &"hit"], "under": true, "size": 1.0, "plus": 0.0, "stop": 0.85, "kick": 1.6, "knock": 1.2, "squash": 1.2,
+	&"driver": {"mark": [&"driver", &"hit"], "under": true, "size": 0.78, "plus": 0.0, "stop": 0.85, "kick": 1.6, "knock": 1.2, "squash": 1.2,
 		"way": &"along", "zoom": true, "shake": &"", "sfx": &"hit_driver", "heavy": &"heavy_driver", "buzz": [22]},
 	# a ball on wood: it is held on the bat ... and then it is gone, the furthest of all
 	&"batter": {"mark": [&"batter", &"hit"], "under": true, "size": 1.0, "plus": 0.0, "stop": 1.4, "kick": 1.3, "knock": 1.3, "squash": 1.2,

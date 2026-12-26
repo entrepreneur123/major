@@ -117,8 +117,113 @@ static func _stance() -> PackedFloat32Array:
 
 
 static var STANCE_D: PackedFloat32Array = _stance()
-static var RUN_D: Dictionary = Rig.run_style({"lean": 12.0, "arm_swing": 50.0, "elbow": 82.0, "knee": 72.0, "bob": 3.4, "sink": 2.5,
-	"sq": 0.03, "cycle_px": TAU / Player.RUN_PHASE_PER_PX})
+## He does not run, he DRIVES: the body rides level and leans, the wheel held out in front of it, and the legs underneath
+## go round as fast as they can.
+const STEP_K := 1.42
+static var RUN_D: Dictionary = Rig.run_style({"lean": 22.0, "arm_swing": 50.0, "elbow": 82.0, "knee": 76.0, "bob": 1.5, "sink": 5.0,
+	"spine": 11.0, "sq": 0.02, "cycle_px": TAU / (Player.RUN_PHASE_PER_PX * STEP_K)})
+
+# HOW HE MOVES (Job.moves): like a car. Setting off his nose comes up, braking he stands on the pedal and hangs back from
+# the wheel, then nods; turning he lies into the bend. What the wheel does is in run_pose / idle_pose.
+static var M_START: Array = Rig.clip(Player.ZERO, [
+	{"t": 0.0, "p": {"torso": -25, "spine": -10, "head": 11, "rootY": 5, "squash": -0.09}},
+	{"t": 0.3, "p": {"torso": -19, "spine": -8, "head": 8, "rootY": 4, "squash": -0.06}, "e": "out_quad"},
+	{"t": 0.72, "p": {"torso": 8, "spine": 4, "head": -6, "rootY": 1, "squash": 0.01}, "e": "in_out_sine"},
+	{"t": 1.0, "p": {}, "e": "in_out_sine"},
+])
+static var M_STOP: Array = Rig.clip(Player.ZERO, [
+	{"t": 0.0, "p": {"torso": -20, "spine": -6, "head": 9, "rootX": -10, "rootY": 7, "squash": -0.05}},
+	{"t": 0.14, "p": {"torso": -29, "spine": -9, "head": 15, "rootX": -15, "rootY": 12, "squash": -0.07}, "e": "out_quad"},
+	{"t": 0.42, "p": {"torso": -25, "spine": -8, "head": 13, "rootX": -13, "rootY": 10, "squash": -0.06}, "e": "in_out_sine"},
+	{"t": 0.64, "p": {"torso": 14, "spine": 9, "head": -8, "rootX": 5, "rootY": 5, "squash": -0.10}, "e": "in_out_sine"},
+	{"t": 0.84, "p": {"torso": -5, "spine": -3, "head": 3, "rootX": -2, "rootY": 0, "squash": 0.03}, "e": "in_out_sine"},
+	{"t": 1.0, "p": {}, "e": "in_out_sine"},
+])
+static var M_TURN: Array = Rig.clip(Player.ZERO, [
+	{"t": 0.0, "p": {"torso": 13, "spine": 7, "head": -20, "rootY": 7, "squash": -0.09}},
+	{"t": 0.42, "p": {"torso": 11, "spine": 6, "head": -13, "rootY": 5, "squash": -0.07}, "e": "out_quad"},
+	{"t": 0.78, "p": {"torso": -6, "spine": -3, "head": 4, "squash": 0.02}, "e": "in_out_sine"},
+	{"t": 1.0, "p": {}, "e": "in_out_sine"},
+])
+## Struck like a car: the nose crumples and comes up, he bounces back down on his springs. From behind he is shunted, the
+## wheel out in front of him and his head left behind.
+static var M_HURT_B: Array = Rig.clip(STANCE_D, [
+	_k(0.0, 8, 10, 98, 9, {"torso": -25, "spine": -18, "head": -12, "rootX": -10, "legF": 60, "kneeF": 34, "legB": -16, "kneeB": 24, "squash": 0.03, "headSq": 0.09}),
+	_k(0.24, 7, 7, 106, 9, {"torso": -31, "spine": -20, "head": -18, "rootX": -14, "legF": 66, "kneeF": 32, "legB": -14, "kneeB": 32, "squash": 0.0, "headSq": 0.05}),
+	_k(0.54, 19, 21, 56, 9, {"torso": 24, "spine": 13, "head": -9, "rootX": 3, "legF": 46, "kneeF": 52, "legB": -35, "kneeB": 4, "squash": -0.17}, "in_quad"),
+	_k(0.76, 12, 15, 72, 9, {"torso": -3, "spine": 0, "head": 3, "rootX": -1, "legF": 22, "kneeF": 4, "legB": -19, "kneeB": 4, "squash": 0.05}, "in_out_sine"),
+	_k(1.0, 13, 17, 66, 9, {}, "in_out_sine"),
+], {"lag": {"head": 0.04}})
+static var M_HURT_F: Array = Rig.clip(STANCE_D, [
+	_k(0.0, 27, 6, 92, 9, {"torso": 22, "spine": -24, "head": -30, "rootX": 9, "legF": 30, "kneeF": 18, "legB": -38, "kneeB": 58, "squash": 0.05, "headSq": 0.09}),
+	_k(0.22, 28, 3, 100, 9, {"torso": 27, "spine": -24, "head": -36, "rootX": 12, "legF": 42, "kneeF": 26, "legB": -42, "kneeB": 44, "squash": 0.02, "headSq": 0.05}),
+	_k(0.5, 21, 22, 52, 9, {"torso": 36, "spine": 16, "head": -14, "rootX": 10, "legF": 58, "kneeF": 68, "legB": -44, "kneeB": 4, "squash": -0.17}, "in_quad"),
+	_k(0.74, 14, 17, 64, 9, {"torso": 12, "spine": 6, "head": -4, "rootX": 4, "legF": 34, "kneeF": 30, "legB": -28, "kneeB": 2, "squash": -0.02}, "in_out_sine"),
+	_k(1.0, 13, 17, 66, 9, {}, "in_out_sine"),
+], {"lag": {"head": 0.04}})
+
+## The opening: one hand on the wheel, the other reaches over it for the key. It coughs once; the second time it catches
+## and shakes him from his cap to his heels; then both hands are on the wheel and he leans into it.
+const OP_KEY1 := 0.15
+const OP_KEY2 := 0.40
+const OP_GRAB := 0.80
+static var C_OPEN: Array = _open_keys()
+
+
+static func _open_keys() -> Array:
+	var keys: Array = [
+		_o(0.0, 18, [96, 12, 90], {"torso": 20, "spine": 10, "head": -4, "legF": 32, "kneeF": 24, "legB": -26, "kneeB": 4, "squash": -0.04}),
+		_o(OP_KEY1, 21, [70, 32, 90], {"torso": 30, "spine": 15, "head": 2, "legF": 38, "kneeF": 42, "legB": -31, "kneeB": 4, "squash": -0.10}, "in_quad"),
+		_o(0.20, 12, [84, 22, 90], {"torso": -4, "spine": -3, "head": -10, "legF": 25, "kneeF": 4, "legB": -21, "kneeB": 2, "squash": 0.07}, "out_quad"),
+		_o(0.25, 19, [92, 14, 90], {"torso": 19, "spine": 10, "head": 6, "legF": 31, "kneeF": 26, "legB": -26, "kneeB": 5, "squash": -0.07}, "in_out_sine"),
+		_o(0.32, 16, [100, 10, 90], {"torso": 8, "spine": 4, "head": -4, "legF": 27, "kneeF": 12, "legB": -23, "kneeB": 3, "squash": 0.02}, "in_out_sine"),
+		_o(OP_KEY2, 22, [66, 36, 90], {"torso": 34, "spine": 17, "head": 0, "legF": 41, "kneeF": 50, "legB": -33, "kneeB": 5, "squash": -0.13}, "in_quad"),
+	]
+	# the engine: it throws him back off the key, then two frames up, two frames down, dying away into a purr
+	var t := OP_KEY2 + 0.035
+	for i in 9:
+		var k := (1.0 if i % 2 == 0 else -1.0) * (1.0 - 0.082 * float(i))
+		var h := float(i) / 8.0
+		keys.append(_o(t, 15.5 - 4.5 * k, [lerpf(84.0, 60.0, h) - 12.0 * k, lerpf(20.0, 34.0, h), 90.0], {"torso": lerpf(-6.0, 6.0, h) - 8.0 * k, "spine": 2.0 - 5.0 * k, "head": 10.0 * k,
+			"legF": 26.0 - 6.0 * k, "kneeF": 20.0 - 17.0 * k, "legB": -22.0 + 3.0 * k, "kneeB": 13.0 - 10.0 * k, "squash": 0.075 * k}))
+		t += 0.037
+	keys.append(_k(OP_GRAB, 13, 16, 100, 9, {"torso": 27, "spine": 14, "head": -15, "rootX": 5, "legF": 44, "kneeF": 52, "legB": -36, "kneeB": 2, "squash": -0.15}, "in_out_sine"))
+	keys.append(_k(0.90, 14, 16, 56, 9, {"torso": -3, "spine": -1, "head": 3, "rootX": -1, "squash": 0.03}, "out_quad"))
+	keys.append(_k(1.0, 13, 17, 66, 9, {}, "in_out_sine"))
+	return Rig.clip(STANCE_D, keys, {"lag": {"head": 0.02}})
+
+
+## A key of it with the back hand on the wheel (`y` = how low it holds it), the front one free.
+static func _o(t: float, y: float, front: Array[float], body: Dictionary, e: String = "linear") -> Dictionary:
+	var h := _hold(Vector2(13.0, y), 66.0, 9.0, body)
+	return Keys.k(t, front, h[1], body, e)
+
+
+## Both hands round the wheel, its middle (x, y) px from the shoulder, turned to `item`: every frame, no allocation.
+static func _wheel(out: PackedFloat32Array, x: float, y: float, item: float) -> void:
+	var u := deg_to_rad(item)
+	var s := sin(u)
+	var c := cos(u)
+	var top := deg_to_rad(out[Rig.TORSO] + out[Rig.SPINE] * 0.5)
+	var tx := cos(top) * out[Rig.TWIST]
+	var ty := sin(top) * out[Rig.TWIST]
+	var mx := x - s * 12.2
+	var my := y - c * 12.2
+	_grip(out, mx + c * 9.0 - tx, my - s * 9.0 - ty, item, Rig.ARM_F, Rig.ELBOW_F, Rig.WEAPON_F, Rig.STR_AF)
+	_grip(out, mx - c * 9.0 + tx, my + s * 9.0 + ty, item, Rig.ARM_B, Rig.ELBOW_B, Rig.WEAPON_B, Rig.STR_AB)
+
+
+static func _grip(out: PackedFloat32Array, x: float, y: float, item: float, arm: int, elbow: int, wrist: int, stretch: int) -> void:
+	var l := sqrt(x * x + y * y)
+	var st := clampf(l / 34.0 - 1.0, 0.0, 0.16)
+	var a := rad_to_deg(atan2(x, y))
+	if a < -125.0:
+		a += 360.0
+	var b := rad_to_deg(acos(clampf(l / (34.0 * (1.0 + st)), 0.05, 0.999)))
+	out[stretch] = st
+	out[arm] = a - b
+	out[elbow] = 2.0 * b
+	out[wrist] = item - a - b
 
 ## 1. Swung across: the tyre goes far back past the hip, the weight with it, and comes round at arm's length.
 static var C_ACROSS: Array = Rig.clip(STANCE_D, [
@@ -274,6 +379,7 @@ var _car_kx: float = 1.0
 var _car_spin: float = 0.0
 var _riding: bool = false
 var _dir: Vector2 = Vector2.RIGHT
+var _way_now: Vector2 = Vector2.ZERO  # looks only: the way the car runs right now (zero = it turns or stands: no wind)
 var _from: Vector2 = Vector2.ZERO
 var _to: Vector2 = Vector2.ZERO
 var _hits: Array[int] = []
@@ -284,6 +390,12 @@ var _run_over: int = 0            # (전용) how many so far, for the refund
 var _wind: float = 0.0
 var _wind_v: float = 0.0
 var _head_x: float = 0.0
+# the bend he is in: -1 = up the screen .. 1 = down it, on a spring; `_course` = the way he was going a moment ago
+var _steer: float = 0.0
+var _steer_v: float = 0.0
+var _course: float = 0.0
+var _mark_at: Vector2 = Vector2.ZERO      # where the next tyre mark begins
+var _mark_n: int = 0
 
 # as a sub job: one instance keeps every legacy of the run (p.vars), the others only draw
 var _legacy_mode: bool = false
@@ -307,6 +419,8 @@ func _init() -> void:
 	engage_range = 110.0
 	stance = STANCE_D
 	run_style = RUN_D
+	moves = {&"start": [M_START, 0.22], &"stop": [M_STOP, 0.46], &"turn": [M_TURN, 0.34], &"hurt_b": M_HURT_B, &"hurt_f": M_HURT_F}
+	handling = {"kick": 0.5, "accel": 0.8, "stop": 0.75}
 	awaken_name = "레이서"
 	awaken_title = "드라이버 각성"
 	awaken_tagline = "타이어가 커지고, 경주용 차로 갔다가 돌아온다."
@@ -380,6 +494,12 @@ func update(p: Player, dt: float) -> void:
 	_tick_gear(p, dt)
 	_catch = maxf(0.0, _catch - dt / 0.22)
 	_pop = maxf(0.0, _pop - dt / 0.2)
+	if dt > 0.0:
+		var sp := p.vel.length()
+		var way := p.vel.y / sp if sp > 40.0 else 0.0
+		_course += (way - _course) * minf(1.0, dt * 6.0)
+		_steer_v += ((clampf((way - _course) * 1.3, -1.0, 1.0) - _steer) * 190.0 - _steer_v * 19.0) * dt
+		_steer = clampf(_steer + _steer_v * dt, -1.2, 1.2)
 	if _awake() and dt > 0.0:
 		var x := p.position.x + p.j.p[Rig.J_HEAD].x * p.facing
 		var ahead := clampf(maxf((x - _head_x) * float(p.facing), absf(p.vel.y) * 0.7 * dt) / dt / 250.0, -0.3, 1.15)
@@ -392,6 +512,19 @@ func update(p: Player, dt: float) -> void:
 
 func win_clip() -> Dictionary:
 	return win(&"driver_win", C_WIN, 0.76, [W_THUMB, 0.84], {"events": [{"t": W_DOWN, "fn": _win_down}, {"t": 0.38, "fn": _win_thumb}]})
+
+
+func open_clip() -> Dictionary:
+	return open_move(&"driver_open", C_OPEN, 0.95, {"events": [{"t": OP_KEY1, "fn": _open_cough}, {"t": OP_KEY2 + 0.02, "fn": _open_catch}]})
+
+
+func _open_cough(_p: Player) -> void:
+	Sfx.play(&"ui_flip", 0.3, 0.9)
+
+
+func _open_catch(p: Player) -> void:
+	Sfx.play(&"cannon_far", 0.3, 1.7)
+	_smoke(p.position + Vector2(-20.0 * float(p.facing), -9.0), -float(p.facing), 36.0, 0.34)
 
 
 ## (the tyre may still be rolling home)
@@ -407,42 +540,67 @@ func _win_thumb(_p: Player) -> void:
 	Sfx.play(&"ui_flip", 0.35, 1.2)
 
 
-## He holds the tyre like a steering wheel, and now and then he steers.
+static var STOP_U := PackedFloat32Array([0.0, 0.14, 0.42, 0.64, 0.84, 1.0])
+static var STOP_K := PackedFloat32Array([0.5, 1.0, 0.92, -0.3, 0.1, 0.0])
+static var BEND_U := PackedFloat32Array([0.0, 0.2, 0.42, 0.62, 0.82, 1.0])
+static var BEND_K := PackedFloat32Array([0.0, -0.8, 1.0, -0.6, 0.2, 0.0])
+
+
+## He holds the tyre like a steering wheel, and now and then he takes a bend with it, standing where he is.
 func idle_pose(p: Player, out: PackedFloat32Array, time: float) -> void:
 	Rig.idle(out, stance, time, 1.0)
 	if p != null and _away():
 		_free_arms(out, sin(time * 5.0) * 4.0)
 		return
-	var u := fposmod(time + 2.4, 4.6) / 1.1
-	if u < 1.0:
-		var s := sin(u * TAU) * (1.0 - 0.3 * u)
-		out[Rig.ARM_F] += 13.0 * s
-		out[Rig.ARM_B] -= 13.0 * s
-		out[Rig.TORSO] += 3.0 * s
-		out[Rig.HEAD] -= 3.0 * s
+	var x := 24.1
+	var y := 22.0 + 0.6 * sin(time * 2.1)
+	var item := 66.0
+	var st := p.stop_frac() if p != null else -1.0
+	if st >= 0.0:
+		# on the brake: he hangs from the wheel at the length of his arms
+		var go := Rig.keyed(STOP_U, STOP_K, st)
+		x += 7.0 * go
+		y -= 15.0 * go
+		item += 42.0 * go
+	else:
+		var u := fposmod(time + 2.4, 4.0) / 1.15
+		if u < 1.0:
+			var b := Rig.keyed(BEND_U, BEND_K, u)
+			item += 62.0 * b
+			y -= 3.0 * absf(b)
+			out[Rig.TORSO] += 8.0 * b
+			out[Rig.HEAD] -= 5.0 * b
+			out[Rig.SQUASH] -= 0.035 * absf(b)
+	_wheel(out, x, y, item)
 	if p != null and _catch > 0.0:
 		_take(out)
 
 
 func run_pose(p: Player, out: PackedFloat32Array, phase: float) -> void:
-	Rig.run(out, stance, phase, run_style)
+	var ph := phase * STEP_K
+	Rig.run(out, stance, ph, run_style)
+	var x := 27.0
+	var y := 14.5 + 0.9 * cos(2.0 * ph - 1.3)
+	var item := 82.0 + 4.0 * sin(ph)
 	if p != null:
 		# the faster he is, the further he leans into it
-		out[Rig.TORSO] += 2.2 * float(_gear)
-		out[Rig.HEAD] -= 1.5 * float(_gear)
+		out[Rig.TORSO] += 2.2 * float(_gear) + 11.0 * _steer
+		out[Rig.HEAD] -= 1.5 * float(_gear) + 7.0 * _steer
 		if _away():
 			out[Rig.WEAPON_F] = 0.0
 			out[Rig.WEAPON_B] = 0.0
 			return
-	var s1 := sin(phase)
-	var s2 := sin(phase * 2.0)
-	var a := 5.0 * s2
-	out[Rig.ARM_F] = stance[Rig.ARM_F] + 9.0 * s1 + a
-	out[Rig.ELBOW_F] = stance[Rig.ELBOW_F]
-	out[Rig.WEAPON_F] = stance[Rig.WEAPON_F] - 9.0 * s1 - a
-	out[Rig.ARM_B] = stance[Rig.ARM_B] - 9.0 * s1 + a
-	out[Rig.ELBOW_B] = stance[Rig.ELBOW_B]
-	out[Rig.WEAPON_B] = stance[Rig.WEAPON_B] + 9.0 * s1 - a
+		item += 58.0 * _steer
+		var u := p.turn_frac()
+		if u >= 0.0:
+			item += 104.0 * (1.0 - u) * (1.0 - u) * cos(u * 4.4)          # hard round, and back through the middle
+			x += 5.0 * (1.0 - u)
+			y += 9.0 * (1.0 - u)
+		u = p.start_frac()
+		if u >= 0.0:
+			x += 5.0 * (1.0 - u) * (1.0 - u)
+			y -= 6.0 * (1.0 - u) * (1.0 - u)
+	_wheel(out, x, y, item)
 	if p != null and _catch > 0.0:
 		_take(out)
 
@@ -585,7 +743,7 @@ func _kick_update(p: Player, f: float, dt: float) -> void:
 
 func _kick_set(p: Player) -> void:
 	Sfx.play(&"hit_heavy", 0.3, 1.5)
-	G.fx.dust(p.position + _set_off(p), 2, 60.0)
+	_scuff(p.position + _set_off(p), float(p.facing), 20.0)
 
 
 func _kick_end(_p: Player, _interrupted: bool) -> void:
@@ -756,7 +914,7 @@ func _car_in(p: Player) -> void:
 	_from = p.position
 	_to = _stop_at(p.position, _dir)
 	Sfx.play(&"hit_heavy", 0.6, 0.8)
-	G.fx.dust(p.position, 4, 110.0)
+	_smoke(p.position + Vector2(-34.0 * float(p.facing), -8.0), -float(p.facing), 34.0, 0.26)
 
 
 func _car_go(p: Player) -> void:
@@ -785,6 +943,7 @@ func _car_update(p: Player, f: float, dt: float) -> void:
 	var way := 1.0
 	if u0 <= 1.0:
 		_leg = 0
+		_way_now = _dir
 		_drive(p, _from, _to, u0, dt)
 	elif legs > 1 and t < T_GO + T_RIDE + T_TURN:
 		# the turn: he throws it round, seen from the side it is narrow for a moment
@@ -795,6 +954,7 @@ func _car_update(p: Player, f: float, dt: float) -> void:
 			_fx_turn(p, _dir)
 			Sfx.play(&"slash", 0.8, 0.6)
 		p.position = _to
+		_way_now = Vector2.ZERO
 		_car_kx *= maxf(absf(cos(k * PI)), 0.2)
 		if k >= 0.5:
 			p.aim = -_dir
@@ -802,11 +962,13 @@ func _car_update(p: Player, f: float, dt: float) -> void:
 	elif legs > 1 and t < stop:
 		_leg = 1
 		way = -1.0
+		_way_now = -_dir
 		_drive(p, _to, _from, (t - T_GO - T_RIDE - T_TURN) / T_RIDE, dt)
 	else:
 		way = -1.0 if legs > 1 else 1.0
 		p.position = _from if legs > 1 else _to
 		_riding = false
+		_way_now = Vector2.ZERO
 		_car_sq = -0.10 * sin(clampf((t - stop) / 0.12, 0.0, 1.0) * PI)
 	var rush := clampf(u0 / 0.12, 0.0, 1.0) * (1.0 - clampf((t - stop) / 0.08, 0.0, 1.0))
 	_car_tilt = _dir.y * way * 0.34 * rush
@@ -1118,7 +1280,7 @@ func _leg_roll(p: Player) -> void:
 	n.on_home = _fx_roll_end
 	n.start(p.position, Mx.clamp_to_rect(p.position + p.aim * 26.0, Cfg.ARENA, Cfg.ARENA_PAD * 0.7), p.aim)
 	Sfx.play(&"swing_heavy", 0.5, 1.3)
-	G.fx.dust(p.position + p.aim * 20.0, 3, 90.0)
+	_scuff(p.position + p.aim * 12.0, float(p.facing), 26.0)
 
 
 func _leg_roll_hit(e: Enemy, _back: bool, me: Node2D) -> void:
@@ -1182,6 +1344,7 @@ func draw_front(ci: CanvasItem, j: Rig.Joints) -> void:
 		_draw_tyre(ci, j, hero, false)
 	Look.cap(ci, j, _awake(), _wind if hero else 0.12, G.t * 15.0)
 	_draw_thumb(ci, j)
+	_draw_key(ci, j)
 	if hero and _car:
 		_draw_car_front(ci)
 
@@ -1197,13 +1360,32 @@ func _draw_thumb(ci: CanvasItem, j: Rig.Joints) -> void:
 	Ink.stroke(ci, h, h + Vector2(-1.5, -9.0 * k) * j.s, 3.8 * j.s, Pal.DARK)
 
 
+## The key of the opening: a short stem ahead of his fist, and its bow that goes round with the turn.
+func _draw_key(ci: CanvasItem, j: Rig.Joints) -> void:
+	var f := open_frac(ci)
+	if f < 0.0 or f > OP_KEY2 + 0.2:
+		return
+	var h := j.hand(true)
+	var q := h + Vector2(7.5, 0.0) * j.s
+	var turned := smoothstep(OP_KEY1 - 0.06, OP_KEY1, f) * (1.0 - smoothstep(OP_KEY1 + 0.02, 0.27, f)) + smoothstep(OP_KEY2 - 0.06, OP_KEY2, f)
+	var n := Vector2.from_angle(-1.5 + 1.4 * turned) * 4.6 * j.s
+	Ink.stroke(ci, h, q, 3.2 * j.s, Pal.DARK)
+	Ink.stroke(ci, q - n, q + n, 3.6 * j.s, Pal.DARK)
+
+
 ## In his hands, on the floor before the kick, or on the tail of the car. `behind`: only what lies behind him.
 func _draw_tyre(ci: CanvasItem, j: Rig.Joints, hero: bool, behind: bool) -> void:
 	var awake := _awake()
 	var r := Look.tyre_r(awake) * j.s
 	var c := _held(j, Look.tyre_r(awake))
+	var open := open_frac(ci)
+	if open >= 0.0 and open < OP_GRAB:
+		# one hand on it: where it would be if the other one were there too
+		var w := j.weapon_dir(false)
+		var g := Look.tyre_r(awake) * Look.GRIP
+		c = j.hand(false) + (w * sqrt(g * g - 81.0) + Vector2(w.y, -w.x) * 9.0) * j.s
 	var back := c.x < j.p[Rig.J_SH].x - 5.0 * j.s
-	var spin := atan2(j.weapon_dir(true).y, j.weapon_dir(true).x)
+	var spin := atan2(j.weapon_dir(true).y, j.weapon_dir(true).x) if open < 0.0 or open >= OP_GRAB else atan2(j.weapon_dir(false).y, j.weapon_dir(false).x)
 	var gear := 0.0
 	if hero:
 		var p := G.player
@@ -1243,39 +1425,35 @@ func _draw_roll(ci: CanvasItem, me: Node2D) -> void:
 	var d := n.dir
 	var fast := clampf(n.speed / 700.0, 0.0, 1.0)
 	if fast > 0.2:
-		for i in 3:
-			var y := (float(i) - 1.0) * r * 0.62
-			var q := c - d * (r + 7.0) + d.orthogonal() * y
-			Ink.taper(ci, q - d * (12.0 + 26.0 * fast) * (1.0 if i == 1 else 0.6), q, 2.4, 4.2, Pal.DARK)
+		Brush.line(ci, A_WIND, int(n.age * 14.0) % 3, 0, c - d * (r + 18.0 + 52.0 * fast), c - d * (r + 1.0), r * 2.1, Pal.DRIVER)
 	Look.tyre(ci, c, r, n.spin, awake, lerpf(0.5, 1.0, minf(absf(d.x) * 1.25, 1.0)), -signf(d.x + 0.001),
 		1.0, 0.0, 0.0 if _legacy_mode else float(_gear) / float(_top()))
 
 
-## A few short strokes behind him from the fourth gear on (as a sub job: in the top one).
+## The wind off his back from the fourth gear on (as a sub job: in the top one), three drawings of it in turn.
 func _draw_speed(ci: CanvasItem, _j: Rig.Joints) -> void:
 	var p := G.player
 	if p == null or ci != p or _car or _gear < mini(4, _top()) or p.vel.length() < GEAR_V:
 		return
 	var top := _gear >= _top()
-	var n := 3 if top else 2
-	var beat := int(G.t * 20.0)
-	for i in n:
-		var h := (beat * 7 + i * 5) % 11
-		var y := -26.0 - 24.0 * float(i) - float(h)
-		var x := -26.0 - float((beat * 3 + i * 4) % 7) * 2.0
-		var l := 16.0 + float((beat + i * 3) % 4) * 5.0
-		Ink.taper(ci, Vector2(x - l, y), Vector2(x, y), 2.0, 4.0, Pal.DRIVER if top else Pal.DARK)
+	var d := p.vel.normalized()
+	d.x *= float(p.facing)
+	if absf(d.x) < 0.4:
+		return                       # (straight up or down it would hang between his legs)
+	var c := Vector2(-3.0, lerpf(-30.0, -47.0, absf(d.x)))
+	Brush.line(ci, A_WIND, int(G.t * 12.0) % 3, 0, c - d * (84.0 if top else 64.0), c - d * 15.0, 54.0 if top else 40.0, Pal.DRIVER if top else Pal.DARK)
 
 
 func _draw_car_back(ci: CanvasItem) -> void:
 	var t := _car_basis()
-	Look.car_back(ci, _awake() and not _legacy_mode, t.origin, t.x, t.y)
-	if _riding:
-		for i in 3:
-			var y := -14.0 - 15.0 * float(i)
-			var l := 40.0 + 22.0 * float((int(G.t * 30.0) + i * 2) % 3)
-			var a := t * Vector2((-104.0 if _awake() and not _legacy_mode else -86.0) + 6.0 * float(i % 2), y)
-			Ink.taper(ci, a - t.x * l, a, 2.0, 5.0, Pal.DARK)
+	var racer := _awake() and not _legacy_mode
+	var p := G.player
+	# (up or down the court it would lie along the tyre mark like a second one: there the mark alone tells it)
+	if _riding and p != null and absf(_way_now.x) > 0.4:
+		var d := Vector2(_way_now.x * float(p.facing), _way_now.y)
+		var b := t * Vector2(0.0, -32.0) - d * lerpf(26.0, 92.0 if racer else 76.0, absf(d.x))
+		Brush.line(ci, A_WIND, int(G.t * 15.0) % 3, 0, b - d * 150.0, b, 74.0, Pal.DRIVER)
+	Look.car_back(ci, racer, t.origin, t.x, t.y)
 
 
 func _draw_car_front(ci: CanvasItem) -> void:
@@ -1300,35 +1478,51 @@ func draw_accessory(ci: CanvasItem, j: Rig.Joints) -> void:
 	Look.tyre(ci, c, 10.5 * j.s, 0.4, false)
 
 
-# --- effects (every G.fx call lives here) ---------------------------------------------------------------------------
+# --- effects (every G.fx call lives here; the drawings are his own book, tools/fx/jobs/driver.py) -------------------
+
+static var A_SWING := Brush.art(&"driver", &"swing")
+static var A_SKID := Brush.art(&"driver", &"skid")
+static var A_WIND := Brush.art(&"driver", &"wind")
+static var A_FUMES := Brush.art(&"driver", &"fumes")
+static var A_OFF := Brush.art(&"driver", &"start")
+static var A_BOOT := Brush.art(&"driver", &"boot")
+static var A_SPIN := Brush.art(&"driver", &"start")
+static var A_SLIDE := Brush.art(&"driver", &"stop")
+
+## A swing along his own page. `slash` lies over the bodies; thrown up the screen that would be over his face, so there the
+## same stroke goes under them.
+static func _swing(p: Player, c: Vector2, ang: float, r: float, deg: float, thick: float, life: float, sweep: float, sq: float, art: Brush.Art) -> void:
+	if p.aim.y > -0.3:
+		G.fx.slash(c, ang, r, deg, {"col": Pal.DRIVER, "thick": thick, "life": life, "sweep": sweep, "squash": sq, "follow": p, "art": art})
+		return
+	var half := deg_to_rad(deg) * 0.5 * sweep
+	G.fx.play_arc(art, c, r - thick * 0.44, ang - half, ang + half, thick * 1.22, life, {"col": Pal.DRIVER, "squash": sq, "follow": p, "under": true, "hand": 0})
+
+
 
 func _fx_across(p: Player, reach: float) -> void:
 	var sw := float(p.facing)
-	G.fx.slash(p.position + Vector2(0.0, -44.0), p.aim.angle() + 0.1 * sw, reach, 150.0,
-		{"col": Pal.DRIVER, "thick": 27.0 if awakened else 20.0, "life": 0.15, "sweep": -sw, "squash": 0.72, "follow": p})
+	_swing(p, p.position + Vector2(0.0, -44.0), p.aim.angle() + 0.1 * sw, reach, 150.0, 37.0 if awakened else 30.0, 0.17, -sw, 0.72, A_SWING)
 
 
-## Down onto the floor: a flat stroke round his feet, and the dust it throws up.
+## Down onto the floor: the tread round his feet, and the dust it throws up.
 func _fx_low(p: Player, reach: float) -> void:
 	var sw := float(p.facing)
 	G.fx.slash(p.position + Vector2(0.0, -14.0), p.aim.angle() + 0.1 * sw, reach, 162.0,
-		{"col": Pal.DRIVER, "thick": 24.0 if awakened else 18.0, "life": 0.16, "sweep": sw, "squash": 0.5, "follow": p})
-	G.fx.dust(p.position + p.aim * 34.0, 4, 130.0)
+		{"col": Pal.DRIVER, "thick": 33.0 if awakened else 27.0, "life": 0.17, "sweep": sw, "squash": 0.5, "follow": p, "art": A_SWING})
+	_scuff(p.position + p.aim * 20.0, float(p.facing), 30.0)
 
 
 func _fx_kick(at: Vector2, d: Vector2) -> void:
 	var c := at + Vector2(0.0, -Look.tyre_r(_awake()))
-	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
-		var k := 1.0 - (1.0 - minf(1.0, t / 0.5)) * (1.0 - minf(1.0, t / 0.5))
-		for i in 3:
-			var dv := (-d).rotated((float(i) - 1.0) * 0.75)
-			Ink.taper(ci, c + dv * lerpf(14.0, 30.0, t), c + dv * lerpf(20.0, 42.0, k), 5.4, 2.6, Pal.DARK), 0.14)
-	G.fx.dust(at - d * 6.0, 4, 130.0)
+	G.fx.play(A_BOOT, c - d * 6.0, d, 46.0, 0.16, {"col": Pal.DRIVER, "flip": d.x < 0.0})
+	_mark(at - d * 8.0, at + d * 104.0, 17.0, 0.34)
+	_scuff(at - d * 6.0, 1.0 if d.x >= 0.0 else -1.0, 30.0)
 	G.fx.kick(d, 3.0)
 
 
 func _fx_roll_end(me: Node2D) -> void:
-	G.fx.dust(me.position, 4, 120.0)
+	_scuff(me.position, 1.0, 28.0)
 
 
 ## Top gear: said once, when he gets there.
@@ -1337,93 +1531,146 @@ func _fx_top(p: Player) -> void:
 	# (after a ride he still hops down from the car: the word stands clear of his cap)
 	var lift := 74.0 if p.act.get("kind", &"") in [&"skill", &"sub"] else 34.0
 	G.fx.text(p.position + Vector2(0.0, -p.body_h - lift), "%d단!" % _gear, Pal.DRIVER, 24, 0.55)
-	G.fx.dust(p.position - Vector2(12.0 * float(p.facing), 0.0), 3, 100.0)
+	if p.act.get("kind", &"") not in [&"skill", &"sub"]:
+		_smoke(p.position + Vector2(-14.0 * float(p.facing), -10.0), -float(p.facing), 34.0, 0.26)
 
 
+## One tyre mark on the floor: a dry brush dragged along the way, never the same one twice running.
+func _mark(a: Vector2, b: Vector2, w: float, life: float) -> void:
+	_mark_n += 1
+	G.fx.play_line(A_SKID, a, b, w, life, {"col": Pal.DRIVER, "ground": true, "hand": _mark_n % 4})
+
+
+## Exhaust, blown off behind him: it lies along the floor and lifts whichever way he goes, so it is never turned with him.
+func _smoke(at: Vector2, back: float, r: float, life: float) -> void:
+	G.fx.play(A_FUMES, at, Vector2(back, 0.0), r, life, {"col": Pal.DRIVER, "under": true, "flip": back < 0.0})
+
+
+## Rubber on the floor, thrown back from whatever set off to the side `f`: two black licks, never a ball.
+func _scuff(at: Vector2, f: float, r: float) -> void:
+	G.fx.play(A_OFF, at, Vector2(f, 0.0), r, 0.16, {"col": Pal.DRIVER, "under": true, "flip": f < 0.0})
+
+
+## The wheels spin before they grip: a burn-out, the exhaust, and he is gone.
 func _fx_go(p: Player, d: Vector2) -> void:
-	G.fx.dust(p.position - d * 44.0, 6, 190.0)
+	var at := p.position
+	var n := d.orthogonal()
+	_mark(at - d * 118.0 - n * 7.0, at - d * 8.0 + n * 3.0, 31.0, 0.42)
+	var f := float(p.facing)
+	G.fx.play(A_SPIN, at - d * 30.0, Vector2(f, 0.0), 62.0, 0.2, {"col": Pal.DRIVER, "under": true, "flip": f < 0.0})
+	_smoke(at - d * 58.0 + Vector2(0.0, -12.0), -f, 64.0, 0.36)
+	_mark_at = at + d * 10.0
 	G.fx.kick(d, 6.0)
 	G.fx.shake(0.2)
 
 
+const MARK_OFF: Array[float] = [8.0, -6.0, 2.0, -10.0, 11.0]
+const MARK_W: Array[float] = [23.0, 15.0, 27.0, 18.0, 13.0]
+
+## On the way: the car swims a little, and what it leaves is one long torn mark that changes from wheel to wheel.
 func _fx_trail(p: Player, d: Vector2) -> void:
-	G.fx.dust(p.position - d * 58.0, 3, 80.0)
+	var n := d.orthogonal()
+	var i := _mark_n % 5
+	var at := p.position - d * 30.0
+	if (at - _mark_at).dot(d) > 26.0:
+		_mark(_mark_at - d * 12.0 + n * MARK_OFF[(i + 4) % 5] * 0.6, at + n * MARK_OFF[i], MARK_W[i], 0.36)
+		_mark_at = at
+	if i % 2 == 0:
+		_smoke(p.position - d * 66.0 + Vector2(0.0, -12.0), -float(p.facing), 36.0 + 7.0 * float(i % 3), 0.3)
 
 
+## (the bumper itself is his hit mark: this is only what it does to the floor)
 func _fx_ram(e: Enemy, d: Vector2) -> void:
-	G.fx.sparks(e.chest(), d, 4, Pal.DARK, 420.0, 0.9, 0.2, 3.4)
+	_scuff(e.position, 1.0 if d.x >= 0.0 else -1.0, 34.0)
 
 
-## The turn: the two lines its wheels leave, thrown round in a bow.
+## The turn: he throws it round: the back wheel draws the bow, the front one only a short hook inside it.
 func _fx_turn(p: Player, d: Vector2) -> void:
-	_skid(p.position, d, 74.0, 0.9)
-	G.fx.dust(p.position + d * 30.0, 6, 200.0)
+	var at := p.position
+	var a := d.angle()
+	G.fx.play_arc(A_SKID, at - d * 26.0, 68.0, a - 2.0, a + 0.35, 31.0, 0.46, {"col": Pal.DRIVER, "ground": true, "hand": 0, "squash": 0.8})
+	G.fx.play_arc(A_SKID, at - d * 30.0, 74.0, a + 0.2, a + 1.9, 24.0, 0.5, {"col": Pal.DRIVER, "ground": true, "hand": 2, "squash": 0.74})
+	G.fx.play_arc(A_SKID, at - d * 6.0 + d.orthogonal() * 7.0, 33.0, a - 1.1, a + 0.9, 15.0, 0.36, {"col": Pal.DRIVER, "ground": true, "hand": 1, "squash": 0.8})
+	_slide(at + d * 34.0, p)
+	_mark_at = at - d * 10.0
 	G.fx.shake(0.25)
 
 
+## What the braking wheels push up in front of them.
+func _slide(at: Vector2, p: Player) -> void:
+	var f := float(p.facing)
+	G.fx.play(A_SLIDE, at, Vector2(f, 0.0), 54.0, 0.22, {"col": Pal.DRIVER, "under": true, "flip": f < 0.0})
+
+
+## The brake: one long bite, and a short one across it where the tail breaks out.
 func _fx_brake(p: Player, d: Vector2) -> void:
-	_skid(p.position - d * 20.0, d, 56.0, 0.0)
-	G.fx.dust(p.position + d * 36.0, 5, 150.0)
-
-
-static func _skid(at: Vector2, d: Vector2, l: float, bend: float) -> void:
+	var at := p.position
 	var n := d.orthogonal()
-	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
-		var a := smoothstep(0.35, 1.0, t)
-		for i in 2:
-			var o := at + n * (float(i) * 22.0 - 11.0) - d * l * 0.5
-			var e := o + d * l + n * l * bend * (0.5 if i == 0 else 0.7)
-			var s := o.lerp(e, a)
-			Ink.bow(ci, s, s.lerp(e, 0.5) + d * l * 0.3 * bend, e, 4.6 * (1.0 - a) + 0.6, Pal.DARK), 0.32, true)
+	_mark(at - d * 128.0 + n * 5.0, at + d * 22.0 - n * 4.0, 32.0, 0.46)
+	_mark(at - d * 46.0 - n * 19.0, at + d * 40.0 + n * 9.0, 17.0, 0.38)
+	_slide(at + d * 40.0, p)
 
 
-## He is out: the car drives off on its own and is gone in its own dust.
+## He is out: the car drives off on its own and is gone in its own smoke.
 func _fx_gone(p: Player) -> void:
 	var awake := _awake() and not _legacy_mode
 	var at := p.position
 	var f := float(p.facing)
-	var spin := _car_spin
-	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
-		var k := 1.0 - t * t
-		if k < 0.5:
-			return                       # (smaller than this its stripe would be all that is left of it)
-		var o := at + Vector2(f * 110.0 * t, -4.0 * sin(t * PI))
-		Look.car_back(ci, awake, o, Vector2(f * k, 0.0), Vector2(0.0, k))
-		Look.car_front(ci, awake, o, Vector2(f * k, 0.0), Vector2(0.0, k), spin + t * 9.0), 0.2, true)
-	G.fx.dust(at + Vector2(f * 70.0, 0.0), 5, 140.0)
+	_smoke(at + Vector2(-f * 44.0, -10.0), -f, 56.0, 0.34)
+	G.fx.custom(_draw_gone.bind(awake, at, f, _car_spin), 0.2, true)
 
 
-func _fx_cine_begin(p: Player) -> void:
+static func _draw_gone(ci: CanvasItem, t: float, awake: bool, at: Vector2, f: float, spin: float) -> void:
+	var k := 1.0 - t * t
+	if k < 0.5:
+		return                       # (smaller than this its stripe would be all that is left of it)
+	var o := at + Vector2(f * 110.0 * t, -4.0 * sin(t * PI))
+	Look.car_back(ci, awake, o, Vector2(f * k, 0.0), Vector2(0.0, k))
+	Look.car_front(ci, awake, o, Vector2(f * k, 0.0), Vector2(0.0, k), spin + t * 9.0)
+
+
+func _fx_cine_begin(_p: Player) -> void:
 	G.fx.dim(0.6)
 	G.fx.letterbox(true)
 	G.fx.base_zoom = 1.25
-	G.fx.ring(p.position, 160.0, 24.0, 0.25, Pal.DRIVER, 5.0)
 
 
 func _fx_cine_grow(p: Player) -> void:
-	G.fx.burst(p.to_world(p.j.p[Rig.J_HEAD]), 58.0, Pal.DRIVER, Pal.LIGHT, 0.16)
-	G.fx.sparks(p.to_world(p.j.p[Rig.J_HEAD]), Vector2(-float(p.facing), -0.4), 7, Pal.DRIVER, 420.0, 1.4, 0.26, 4.0)
+	var f := float(p.facing)
+	var head := p.to_world(p.j.p[Rig.J_HEAD])
+	G.fx.play(A_BOOT, head + Vector2(f * 6.0, 0.0), Vector2(f, 0.0), 70.0, 0.2, {"col": Pal.DRIVER, "under": true, "flip": f < 0.0})
+	_smoke(p.position + Vector2(-f * 22.0, -10.0), -f, 58.0, 0.34)
 
 
-## The racer goes through behind him, once across the whole picture.
+## The racer goes through behind him, once across the whole picture, and its marks stay a moment longer than it does.
 func _fx_cine_car(p: Player) -> void:
 	var at := p.position + Vector2(0.0, -16.0)
 	var f := float(p.facing)
-	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
-		var o := at + Vector2(f * lerpf(-560.0, 620.0, t), 0.0)
-		var bx := Vector2(f * 1.7, 0.0)
-		var by := Vector2(0.0, 1.5)
-		for i in 4:
-			var q := o + Vector2(-f * (150.0 + 20.0 * float(i % 2)), -10.0 - 17.0 * float(i))
-			Ink.taper(ci, q - Vector2(f * (150.0 + 60.0 * float((i * 2) % 3)), 0.0), q, 3.0, 7.0, Pal.DRIVER)
-		Look.car_back(ci, true, o, bx, by)
-		Look.car_front(ci, true, o, bx, by, t * 40.0), 0.42, true)
+	for i in 4:
+		var x := -500.0 + 260.0 * float(i)
+		_mark(at + Vector2(f * x, 6.0 + MARK_OFF[i]), at + Vector2(f * (x + 292.0), 6.0 + MARK_OFF[i + 1] * 0.7), 24.0 + MARK_W[i], 0.62 + 0.05 * float(i))
+	G.fx.custom(_draw_through.bind(at, f), 0.42, true)
 
 
+static func _draw_through(ci: CanvasItem, t: float, at: Vector2, f: float) -> void:
+	var o := at + Vector2(f * lerpf(-560.0, 620.0, t), 0.0)
+	var bx := Vector2(f * 1.7, 0.0)
+	var by := Vector2(0.0, 1.5)
+	Brush.line(ci, A_WIND, int(t * 8.0) % 3, 0, o + Vector2(-f * 430.0, -52.0), o + Vector2(-f * 118.0, -48.0), 128.0, Pal.DRIVER)
+	Look.car_back(ci, true, o, bx, by)
+	Look.car_front(ci, true, o, bx, by, t * 40.0)
+
+
+## A doughnut round the winner: three marks of three sizes that do not close.
 func _fx_cine_up(p: Player) -> void:
 	G.fx.base_zoom = 1.0
-	G.fx.ring(p.position, 30.0, 560.0, 0.34, Pal.DRIVER, 12.0, 1.0)
-	G.fx.ring(p.position, 20.0, 380.0, 0.4, Pal.DARK, 6.0, 1.0)
+	var at := p.position
+	G.fx.play_arc(A_SKID, at, 212.0, -0.5, 1.9, 56.0, 0.46, {"col": Pal.DRIVER, "ground": true, "hand": 0, "squash": 0.6})
+	G.fx.play_arc(A_SKID, at + Vector2(-8.0, 4.0), 224.0, 1.7, 3.7, 44.0, 0.52, {"col": Pal.DRIVER, "ground": true, "hand": 2, "squash": 0.6})
+	G.fx.play_arc(A_SKID, at + Vector2(6.0, 0.0), 198.0, 3.6, 5.3, 50.0, 0.42, {"col": Pal.DRIVER, "ground": true, "hand": 3, "squash": 0.6})
+	G.fx.play_arc(A_SKID, at, 128.0, 2.3, 4.4, 27.0, 0.36, {"col": Pal.DRIVER, "ground": true, "hand": 1, "squash": 0.6})
+	for f: float in [1.0, -1.0]:
+		_smoke(at + Vector2(f * 44.0, -12.0), f, 84.0 if f > 0.0 else 66.0, 0.4)
 	G.fx.shake(0.9)
 	G.fx.flash(Pal.LIGHT, 0.4, 0.2)
 	G.fx.dim(0.0)
