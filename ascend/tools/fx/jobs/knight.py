@@ -80,7 +80,16 @@ def gleam(p, L, y0, y1, bars):
 
 
 def ragged(p, x, m, h, deep=16):
-    """The chopped end of a stroke is hair, not a ruler: a few deep tears, long stretches that held, no two alike."""
+    """The chopped end of a stroke is hair, not a ruler: it runs out in a few broad tongues, the outer ones furthest,
+    with deep tears between them; no two alike."""
+    y = m - h / 2 - 4
+    back = deep * p.rng.uniform(.1, .5)
+    while y < m + h / 2 + 4:                                                     # the line it ends on
+        w = h * p.rng.uniform(.12, .3)
+        nxt = deep * p.rng.choice((.2, .7, 1.4, 2.1)) * p.rng.uniform(.8, 1.2) * (.55 + .9 * max(0, (y + w - m) / h + .3))
+        p.poly([(x + 12, y), (x + 12, y + w + 1), (x - nxt, y + w + 1), (x - back * .8 - nxt * .1, y + w * .4), (x - back * .4, y)], OFF)
+        y += w
+        back = nxt
     y = m - h / 2 + p.rng.uniform(0, .12) * h
     while y < m + h / 2:
         u = p.rng.uniform(0, 1) ** 2.4
