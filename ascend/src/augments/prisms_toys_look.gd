@@ -16,7 +16,6 @@ static var A_SNAP := Brush.art(&"toys", &"snap")
 static var A_MOCK := Brush.art(&"toys", &"mock")
 static var A_WAD := Brush.art(&"toys", &"wad")
 static var A_SWING := Brush.art(&"base", &"swing")
-static var A_PUFF := Brush.art(&"base", &"puff")
 static var A_STOMP := Brush.art(&"toys", &"stomp")
 static var A_DUCK := Brush.art(&"toys", &"duck")
 static var A_EGG := Brush.art(&"toys", &"egg")
@@ -248,9 +247,15 @@ static func draw_copy_face(ci: CanvasItem, c: PrismsToys.Copy) -> void:
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
+## The floor flies up to both sides of something that lands, leaves or starts: two licks of grit, `r` px each, `gap` px out.
+static func fx_grit(at: Vector2, r: float, life: float, gap: float = 0.0) -> void:
+	for s: float in [-1.0, 1.0]:
+		G.fx.play(A_DUST, at + Vector2(s * gap, 0.0), Vector2(s, 0.0), r if s > 0.0 else r * 0.8, life, {"col": Pal.DARK, "under": true, "flip": s < 0.0})
+
+
 ## He comes, he goes: a puff.
 static func fx_gone(at: Vector2) -> void:
-	G.fx.play(A_PUFF, at + Vector2(0, -44), Vector2.RIGHT, 34.0, 0.22, {"col": Pal.DARK})
+	G.fx.play(A_BOOM, at + Vector2(0, -40), Vector2.UP, 27.0, 0.24, {"col": Pal.DARK})
 
 
 ## His swing: the smear of the hero's own hand, in one light stroke.
@@ -292,7 +297,7 @@ static func giant_size(age: float, left: float) -> float:
 
 
 static func fx_giant_up(p: Player) -> void:
-	G.fx.play(A_DUST, p.position, Vector2.RIGHT, 60.0, 0.26, {"col": p.job_accent(), "under": true})
+	fx_grit(p.position, 28.0, 0.28)
 
 
 static func fx_stomp(at: Vector2, r: float) -> void:
@@ -333,7 +338,7 @@ static func fx_hatch(p: Player, at: Vector2) -> void:
 
 
 static func fx_duck_gone(at: Vector2) -> void:
-	G.fx.play(A_PUFF, at + Vector2(0, -14), Vector2.RIGHT, 16.0, 0.2, {"col": Pal.DARK})
+	fx_grit(at, 9.0, 0.2)
 
 
 ## Feathers that rock down to the floor.
@@ -427,7 +432,7 @@ static func _stone(ci: CanvasItem, no: int, f: int, at: Vector2, ax: Vector2, ay
 
 
 static func fx_stone_step(p: Player, at: Vector2) -> void:
-	G.fx.play(A_DUST, at + Vector2(0, 8), Vector2.RIGHT, 34.0, 0.2, {"col": p.job_accent(), "under": true})
+	fx_grit(at + Vector2(0, 8), 16.0, 0.22)
 
 
 static func draw_rock(k: PrismsToys.Rock, acc: Color) -> void:
@@ -462,7 +467,7 @@ static func fx_stone_land(p: Player, at: Vector2, no: int) -> void:
 		var q := top + Vector2(way * 54.0 * u, -52.0 * sin(minf(u * 1.25, 1.0) * PI) + 34.0 * u)
 		var d := Vector2.from_angle(way * u * 5.0) * STONE_SIZE * (0.92 - 0.3 * u)
 		_stone(ci, no, 1, q, d, d.orthogonal() * -1.0, acc), 0.34)
-	p.world.defer(0.32, func() -> void: G.fx.play(A_PUFF, at + Vector2(way * 54.0, -6.0), Vector2.RIGHT, 15.0, 0.18, {"col": Pal.DARK, "from": 1}))
+	p.world.defer(0.32, func() -> void: fx_grit(at + Vector2(way * 54.0, 0.0), 8.0, 0.18))
 
 
 # --- 팽이 ---
@@ -522,7 +527,7 @@ static func fx_top_whip(p: Player, k: PrismsToys.Top) -> void:
 
 
 static func fx_top_wall(_p: Player, at: Vector2) -> void:
-	G.fx.play(A_DUST, at, Vector2.RIGHT, 24.0, 0.16, {"col": Pal.DARK, "under": true})
+	fx_grit(at, 12.0, 0.18)
 
 
 static func fx_top_hit(p: Player, k: PrismsToys.Top, e: Enemy, n: Vector2) -> void:
@@ -574,8 +579,7 @@ static func fx_piano_lands(p: Player, at: Vector2) -> void:
 	G.fx.shake(0.6)
 	G.fx.zoom_punch(0.035)
 	G.fx.play(A_BOOM, at + Vector2(0.0, -30.0), Vector2.UP, 150.0, 0.26, {"col": Pal.DARK, "under": true})
-	for s: float in [-1.0, 1.0]:
-		G.fx.play(A_PUFF, at + Vector2(s * 128.0, 4.0), Vector2(s, 0.0), 40.0, 0.36, {"col": Pal.DARK, "under": true, "flip": s < 0.0})
+	fx_grit(at + Vector2(0.0, 6.0), 26.0, 0.36, 92.0)
 	# keys and notes fly out of it, turning, and fall about it
 	var rr := G.rng_fx
 	var go := PackedFloat32Array()       # way x, height, turn, start, which
@@ -630,8 +634,7 @@ static func fx_piano_key(p: Player, at: Vector2, e: Enemy, sec: float, no: int) 
 
 
 static func fx_piano_gone(_p: Player, at: Vector2) -> void:
-	for s: float in [-1.0, 1.0]:
-		G.fx.play(A_PUFF, at + Vector2(s * 46.0, -8.0), Vector2(s, 0.0), 30.0, 0.26, {"col": Pal.DARK, "under": true})
+	fx_grit(at, 17.0, 0.26, 34.0)
 
 
 # --- 불꽃놀이 ---
@@ -663,8 +666,8 @@ static func fx_rocket_in(_p: Player, at: Vector2) -> void:
 
 
 static func fx_rocket_off(p: Player, at: Vector2) -> void:
-	G.fx.play(A_PUFF, at + Vector2(0.0, -8.0), Vector2.UP, 26.0, 0.3, {"col": Pal.DARK})
-	G.fx.play(A_DUST, at, Vector2.RIGHT, 34.0, 0.22, {"col": p.job_accent(), "under": true})
+	G.fx.play(A_BOOM, at + Vector2(0.0, -10.0), Vector2.UP, 20.0, 0.3, {"col": p.job_accent(), "under": true})
+	fx_grit(at, 16.0, 0.24)
 
 
 ## What a rocket draws in the sky: a flower, a heart, a laughing face, a star. (Places from -1 to 1, 26 of them.)

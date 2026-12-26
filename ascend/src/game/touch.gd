@@ -119,12 +119,39 @@ static func of(h: Hit) -> Dictionary:
 	return TABLE.get(key(G.player), NONE)
 
 
-## Whose drawing a body shows where this hit struck it. A blast of the main job itself is answered plainly (of() above: its
-## stop, kick and sound are its own), but what is seen on the bodies in it is his mark too, small, not a star.
-static func mark_of(h: Hit) -> Dictionary:
-	if h.explosion and (h.src == &"basic" or h.src == &"skill") and not TAGS.has(h.tag):
+## WHAT A HIT LOOKS AND SOUNDS LIKE, which is more than what it weighs: a blast of his own (a keg, a bottle) and the sub
+## job's skill get no share of the table's stops and kicks (of() leaves them plain), but they show the mark of the job
+## they belong to and sound like it. A hit's tag begins with the id of its job. NONE = a plain burst.
+static func look(h: Hit) -> Dictionary:
+	var t := of(h)
+	if not t.is_empty() or (h.src != &"sub" and not h.explosion):
+		return t
+	if h.src == &"basic" or h.src == &"skill":
 		return TABLE.get(force if force != &"" else key(G.player), NONE)
-	return of(h)
+	var id := owner(h.tag)
+	var p := G.player
+	if p != null and p.job != null and p.job.id == id:
+		id = key(p)
+	return TABLE.get(id, NONE)
+
+
+## The colour of that mark: the accent of the job the hit belongs to.
+static func look_colour(h: Hit) -> Color:
+	var p := G.player
+	if h.src == &"sub" and p != null and p.sub_job != null and p.sub_job.id == owner(h.tag):
+		var c: Variant = p.sub_job.get(&"accent")
+		if c is Color:
+			return c
+	return colour()
+
+
+static var _owners: Dictionary = {}      # tag -> job id
+
+
+static func owner(tag: StringName) -> StringName:
+	if not _owners.has(tag):
+		_owners[tag] = StringName(String(tag).get_slice("_", 0))
+	return _owners[tag]
 
 
 ## The id of the row of the job this hero runs (&"" = none).

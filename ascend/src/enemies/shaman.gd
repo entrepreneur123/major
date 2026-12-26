@@ -170,9 +170,9 @@ func _lift() -> float:
 ## The cast begins: the talisman goes up and a thread of light points at the chosen spot.
 func _fx_cast_start(target: Vector2) -> void:
 	var tal := position + Vector2(0.0, -(body_h + 30.0))
-	G.fx.line(tal, target, Pal.a(Pal.DANGER, 0.55), 2.5, 0.3)
+	G.fx.line(tal, target, Pal.DANGER, 2.5, 0.3)
 	G.fx.ring(position, 14.0, 60.0, 0.25, Pal.DARK, 3.0)
-	G.fx.ring(target, BLAST_R, BLAST_R * 0.5, 0.3, Pal.a(Pal.DANGER, 0.6), 3.0, 1.0)
+	G.fx.ring(target, BLAST_R, BLAST_R * 0.5, 0.3, Pal.DANGER, 3.0, 1.0)
 
 
 ## The strike frame: a bolt from above and a blast exactly as wide as the warned circle.
@@ -180,7 +180,9 @@ func _fx_blast(center: Vector2, landed: bool) -> void:
 	G.fx.bolt(center + Vector2(50.0, -760.0), center, Pal.DANGER, 8.0, 0.2)
 	G.fx.bolt(center + Vector2(-30.0, -760.0), center, Pal.DARK, 4.0, 0.16)
 	G.fx.blast(center, BLAST_R, 0.28, Pal.DARK, 1.0)
-	G.fx.ring(center, BLAST_R * 0.6, BLAST_R * 1.25, 0.26, Pal.DARK, 5.0, 1.0)
+	for i in 3:
+		var d := Mx.dir(float([0.35, 2.7, 3.5][i]) + 0.4 * float(G.frame % 3))
+		G.fx.dust(center + d * BLAST_R * 0.8, 4, 170.0, d)
 	G.fx.star(center + Vector2(0.0, -16.0), BLAST_R * 0.8, 8, Pal.DANGER, 0.12)
 	G.fx.sparks(center + Vector2(0.0, -16.0), Vector2.ZERO, 10, Pal.DARK, 560.0, 3.2, 0.3, 3.5)
 	G.fx.scorch(center, BLAST_R * 0.7)
@@ -194,7 +196,7 @@ func _fx_blast(center: Vector2, landed: bool) -> void:
 func _fx_cast_cancel() -> void:
 	G.fx.text(chest() + Vector2(0.0, -56.0), "시전 차단", Pal.DARK, 22, 0.9)
 	G.fx.shards(chest() + Vector2(0.0, -40.0), 5, Pal.LIGHT, 320.0, 7.0)
-	G.fx.ring(_target, BLAST_R, BLAST_R * 0.6, 0.2, Pal.a(Pal.DARK, 0.5), 3.0, 1.0)
+	G.fx.ring(_target, BLAST_R, BLAST_R * 0.6, 0.2, Pal.MID, 3.0, 1.0)
 
 
 func draw_body() -> void:

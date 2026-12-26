@@ -118,6 +118,8 @@ var draw_scale: float = 1.0
 var plating: int = 0                 # 강철 affix: hits left on the plating
 var seed_id: int = 0
 var last_hit: Hit = null
+var hurt_until: float = -9.0          # looks only: until then it wears its struck face — squeezed eyes, a thick torn line (Kit.begin)
+var hurt_dir: Vector2 = Vector2.ZERO  # ... and the way of the last blow: its line is thrown out on the far side
 var telegraphs: Array[Telegraph] = []
 var spawn_delay: float = 0.0
 var off_screen_t: float = 0.0
@@ -832,6 +834,9 @@ func apply_hit(h: Hit) -> void:
 		# the same sum Feel.hit sizes the starburst by: a big burst stays solid for two frames, and
 		# the body stays white on it for as long
 		var total := pw + Feel.bite(self, h) + (1.0 if h.crit else 0.0) + (1.0 if hp <= 0.0 and h.is_direct() else 0.0)
+		hurt_dir = d.normalized()
+		hurt_until = G.t + (0.07 if small else HURT_LOOK)
+		_solid_until = G.rt + 0.03 if radius * draw_scale >= BIG_BODY else -1.0
 		hit_blink(Pal.LIGHT if backed else Pal.DARK, Pal.DARK, 0.017 if total >= 1.6 else 0.0, 0.017 if small else 0.034)
 		var sq: float = float(row.squash) + (0.06 if h.crit else 0.0)
 		if touch.is_empty():
@@ -879,6 +884,30 @@ func apply_hit(h: Hit) -> void:
 			stun(h.stun)
 	if hp <= 0.0 and not dead:
 		die(h)
+
+
+const HURT_LOOK := 0.11
+
+
+## A blow that does not paint it solid (Feel.hit: only the body or two that carry the big mark are solid ink, or a
+## crowd struck at once is one black mass): the flat tone goes at once, the struck face stays.
+func tone_off() -> void:
+	_blink_on = false
+	tone_clear()
+
+
+## A body as big as a door is solid for two frames of real time only, frozen or not: held black through a whole
+## freeze it is a hole in the picture and hides the mark that lies on it.
+const BIG_BODY := 34.0
+var _solid_until: float = -1.0
+
+
+func blink_step(rdt: float) -> void:
+	super(rdt)
+	if _blink_on and _solid_until > 0.0 and G.rt >= _solid_until:
+		_solid_until = -1.0
+		tone_off()
+		queue_redraw()
 
 
 ## HOW A STRUCK BODY TREMBLES (Touch.shake says which), and for how many seconds of the moving world.
@@ -1159,13 +1188,16 @@ static var sheet_x1: float = 1.0e9
 static var sheet_y0: float = -1.0e9
 static var sheet_y1: float = 1.0e9
 
-static var _mark_pts: PackedVector2Array = PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
+# the small marks over a head, drawn (tools/fx/base.py)
+static var A_DAZE := Brush.art(&"base", &"daze")
+static var A_RANK := Brush.art(&"base", &"rank")
+static var A_DAB := Brush.art(&"base", &"dab")
 
 
 ## Only walking or standing: nothing about it is an answer to a blow or the start of one.
 func calm() -> bool:
 	return state == &"idle" and st > 0.12 and not is_boss and not preview and telegraphs.is_empty() \
-		and stagger_t <= 0.0 and stun_t <= 0.0 and flash <= 0.0 and jitter <= 0.0 \
+		and stagger_t <= 0.0 and stun_t <= 0.0 and flash <= 0.0 and jitter <= 0.0 and G.t >= hurt_until \
 		and z <= 0.0 and push == Vector2.ZERO \
 		and absf(squash.x - 1.0) < 0.02 and absf(squash.y - 1.0) < 0.02
 
@@ -1212,10 +1244,8 @@ func _draw() -> void:
 		return
 	var top := -(body_h * draw_scale) - z - 12.0
 	if stun_t > 0.0:
-		# three small dots circling the head
-		for i in 3:
-			var a := G.t * 7.0 + i * TAU / 3.0
-			Ink.disc(self, Vector2(cos(a) * 12.0, top + 2.0 + sin(a) * 4.0), 2.4, Pal.DARK)
+		# a dry scrawl going round over the head, another drawing twelve times a second
+		Brush.put(self, A_DAZE, int(G.t * 12.0 + float(seed_id)) % 3, 0, Vector2(0.0, top - 1.0), Vector2.RIGHT, 17.0, Pal.DARK)
 		top -= 10.0
 	if not is_boss and (G.t < hp_bar_until or is_elite) and hp < max_hp:
 		var w := BAR_W * (1.4 if is_elite else 1.0)
@@ -1229,15 +1259,9 @@ func _draw() -> void:
 	_draw_stacks(top)
 
 
-## The one mark an elite carries: a small diamond over its head, Pal.ELITE with an ink edge.
+## The one mark an elite carries: a small crown slapped down over its head, Pal.ELITE with an ink edge. It boils.
 func _elite_mark(c: Vector2) -> void:
-	var r := 6.5
-	_mark_pts[0] = c + Vector2(0.0, -r * 1.25)
-	_mark_pts[1] = c + Vector2(r, 0.0)
-	_mark_pts[2] = c + Vector2(0.0, r * 1.25)
-	_mark_pts[3] = c + Vector2(-r, 0.0)
-	Ink.poly(self, _mark_pts, c, Pal.ELITE)
-	Ink.loop(self, _mark_pts, 2.5, Pal.DARK)
+	Brush.put(self, A_RANK, int(G.t * 6.0 + float(seed_id)) % 3, 0, c, Vector2.RIGHT, 9.6, Pal.ELITE)
 
 
 ## Status pips (표식, 화약 …): a short row of dots or ticks in the status's own colour.
@@ -1254,7 +1278,7 @@ func _draw_stacks(top: float) -> void:
 		for i in n:
 			var x := x0 + i * 8.0
 			if style.shape == "tick":
-				Ink.stroke(self, Vector2(x - 2.0, y + 3.5), Vector2(x + 2.0, y - 3.5), 2.6, c)
+				Brush.put(self, A_DAB, 1, i + seed_id, Vector2(x, y), Vector2.RIGHT, 3.5, c, Brush.FLAT)
 			else:
-				Ink.disc(self, Vector2(x, y), 2.8, c)
+				Brush.put(self, A_DAB, 0, i + seed_id, Vector2(x, y), Vector2.RIGHT, 3.7, c, Brush.FLAT)
 		row += 1

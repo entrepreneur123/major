@@ -94,6 +94,8 @@ def build(name):
         x, y = at[i]
         out.paste(im, (x, y))
         arts[art][k] = [x / W, y / H, (x + im.width) / W, (y + im.height) / H] + r
+    if name == "base":
+        out = out.point([(i * 31 + 127) // 255 * 255 // 31 for i in range(256)] * 3)      # 32 steps are enough for an edge the shader pulls tight: a third smaller
     png = os.path.join(ROOT, "assets", "fx", name + ".png")
     os.makedirs(os.path.dirname(png), exist_ok=True)
     out.save(png, optimize=True)

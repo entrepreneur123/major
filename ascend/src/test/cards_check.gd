@@ -689,6 +689,8 @@ func _real_swings(id: StringName, x: float, x2: float) -> void:
 		for i in mini(a.size(), b.size()):
 			var gain := float(b[i]) / float(a[i]) - 1.0
 			var on := false
+			if id == &"after" and absf(float(runs[n][1][i]) - Perks.AFTER_TIME) < 0.05:
+				continue                      # it lands on the very last frame of the time: either answer is right
 			match id:
 				&"rest": on = i == 0
 				&"fifth": on = i % 5 == 4

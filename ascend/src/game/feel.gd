@@ -61,6 +61,8 @@ static var _buzz_rt: float = -9.0
 static var _kill_rt: float = -9.0
 static var _die_frame: int = -1
 static var _die_n: int = 0
+static var _flash_frame: int = -1
+static var _flash_n: int = 0          # bodies painted solid by blows of this frame
 
 
 ## THE HEAT OF THE RUN, 0..3: how long the hero's running combo is (the HUD's own counter:
@@ -109,7 +111,20 @@ static func hit(e: Enemy, h: Hit, index: int) -> void:
 	dir = dir.normalized() if dir.length_squared() > 0.0001 else Vector2.ZERO
 	var at := e.chest() - dir * e.radius * 0.2
 	var style: StringName = r.style
-	if style != &"none" or h.crit or h.killed:
+	# whose mark it shows: the table's row, or for a blast and the sub job's skill the row of the job it belongs to
+	var touch := Touch.look(h)
+	if not touch.is_empty() and Touch.art(touch) == null:
+		touch = Touch.of(h)
+	# ONE BLACK BODY A BLOW, two at most in a frame: every other one keeps its paper and answers with its squash, its
+	# squeezed eyes and a thick torn line (Kit). A crowd that is all solid ink is a blot, not five hits.
+	if _flash_frame != G.frame:
+		_flash_frame = G.frame
+		_flash_n = 0
+	if index > 0 or _flash_n >= 2:
+		e.tone_off()
+	else:
+		_flash_n += 1
+	if style != &"none" or h.crit or h.killed or not touch.is_empty():
 		var pw: float = float(r.power) + bite(e, h)
 		if h.crit:
 			pw += 1.0
@@ -119,11 +134,6 @@ static func hit(e: Enemy, h: Hit, index: int) -> void:
 		var col2 := Pal.CRIT if h.crit else Pal.LIGHT
 		var lead := index == 0 and not h.explosion
 		var half := e.body_h * e.draw_scale * 0.5
-		var touch := Touch.mark_of(h)
-		if not lead and not h.explosion and not touch.is_empty():
-			# white needs a drawing as big as the body behind it, and only the first body gets one: a further
-			# one goes straight to black, or it would vanish on the paper for the frame it is hit
-			e.hit_blink(Pal.DARK, Pal.DARK)
 		if index >= 5 and touch.is_empty():
 			fx.star(at, 20.0 + 6.0 * pw, 5, col, 0.08)
 		elif not touch.is_empty():
@@ -134,7 +144,7 @@ static func hit(e: Enemy, h: Hit, index: int) -> void:
 			var c := e.chest()
 			c.x += (e.position.y - c.y) * sin(e.skew)
 			c += way * e.radius * (-0.5 if mp < 0.8 else 0.3)
-			fx.mark(Touch.art(touch), bool(touch.under) and index < 4, c, way, mark_size(mp, half, lead) * float(touch.size), Touch.colour(), mp >= 1.6, not lead, h.crit)
+			fx.mark(Touch.art(touch), bool(touch.under) and index < 4, c, way, mark_size(mp, half, lead) * float(touch.size), Touch.look_colour(h), mp >= 1.6, not lead, h.crit)
 		elif style == &"cut" and h.melee:
 			# a blade: the cut mark crosses the body at right angles to the swing, a small burst behind
 			var across := dir.orthogonal() if dir != Vector2.ZERO else Vector2.RIGHT
@@ -268,9 +278,10 @@ static func strike(h: Hit, hits: int, any_crit: bool, any_kill: bool) -> void:
 		Sfx.play(&"hit_crit")
 	var sfx: StringName = r.sfx
 	if sfx != &"":
-		if own:
-			var loud := float(r.power) >= 1.6 or (h.src == &"skill" and float(r.power) >= 0.4)
-			var mine: StringName = touch.heavy if loud else touch.sfx
+		var voice := touch if own else Touch.look(h)
+		if not voice.is_empty():
+			var loud := float(r.power) >= 1.6 or ((h.src == &"skill" or h.src == &"sub") and float(r.power) >= 0.4)
+			var mine: StringName = voice.heavy if loud else voice.sfx
 			if Sfx.has(mine):
 				sfx = mine
 		Sfx.play(sfx, 1.0, 1.0 + minf(hits - 1, 4) * 0.03)
@@ -383,7 +394,7 @@ static func enemy_burst(e: Enemy) -> void:
 	if _multi_n >= 4 and G.t - _multi_t < MULTI_WINDOW:
 		level = maxi(level, 2)
 	# a body that was overkilled pops bigger: a grown build makes bigger bangs out of the same enemies
-	G.fx.pop(c, maxf(e.radius, e.body_h * 0.36) * e.draw_scale * (1.0 + 0.22 * minf(e.overkill, 1.5)), Pal.DARK, level)
+	G.fx.pop(c, maxf(e.radius, e.body_h * 0.36) * e.draw_scale * (1.0 + 0.22 * minf(e.overkill, 1.5)), Touch.colour(), level)
 
 
 static func boss_kill(e: Enemy) -> void:

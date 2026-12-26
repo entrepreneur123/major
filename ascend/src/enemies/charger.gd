@@ -387,14 +387,14 @@ func _fx_paw(dt: float) -> void:
 	_fx_t -= dt
 	if _fx_t <= 0.0:
 		_fx_t = 0.19
-		G.fx.dust(position - _dir * 28.0, 3, 130.0)
+		G.fx.dust(position - _dir * 28.0, 3, 130.0, -_dir)
 
 
 ## It leaves the mark: a kick of dust, a ring, and the rest of the lane lit until it has passed.
 func _fx_launch() -> void:
 	_fx_t = 0.0
 	pop_squash(1.45, 0.68)
-	G.fx.dust(position - _dir * 24.0, 7, 170.0)
+	G.fx.dust(position - _dir * 24.0, 7, 170.0, -_dir)
 	G.fx.ring(position, 12.0, 70.0, 0.18, Pal.DARK, 5.0)
 	G.fx.shake(0.12)
 	G.fx.custom(_fx_lane, _len / CHARGE_SPEED + 0.05, true)
@@ -409,7 +409,7 @@ func _fx_charge(dt: float) -> void:
 		var lat := _dir.orthogonal() * (float((G.frame * 7) % 5) - 2.0) * 7.0
 		var tail := position + Vector2(0.0, -30.0) - _dir * 36.0 + lat
 		G.fx.line(tail - _dir * 80.0, tail, Pal.MID, 5.0, 0.13)
-		G.fx.dust(position - _dir * 30.0, 1, 70.0)
+		G.fx.dust(position - _dir * 30.0, 1, 70.0, -_dir)
 
 
 ## Ground decal during the charge: the part of the lane the body has not reached yet stays lit.
@@ -441,7 +441,7 @@ func _fx_skid(into_wall: bool) -> void:
 		G.fx.shake(0.4)
 		G.fx.star(nose + Vector2(0.0, -30.0), 70.0, 8, Pal.DARK, 0.14)
 		G.fx.crack(nose, 50.0, 5, 3.0)
-		G.fx.dust(nose, 8, 170.0)
+		G.fx.dust(nose, 8, 170.0, -_dir)
 	else:
 		pop_squash(1.3, 0.72)
-		G.fx.dust(position + _dir * 22.0, 7, 150.0)
+		G.fx.dust(position + _dir * 22.0, 7, 150.0, _dir)
