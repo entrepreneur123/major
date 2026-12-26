@@ -207,57 +207,42 @@ def gone(f, v):
     return p
 
 
-def _bank(p, B, curls, lw=5.5):
-    """a bank of smoke: B = [(x, y, r, colour)] run together inside one contour, and the brush curls into it: (x, y, r, from, way)"""
-    x, y = p.c
-    for a, b, r, _ in B:
-        p.blot((x + a + lw * .3, y + b + lw * .4), r + lw, INK, .05, .92)
-    for a, b, r, col in B:
-        p.blot((x + a, y + b), r, col, .05, .92)
-    for a, b, r, a0, way in curls:
-        pts = []
-        for i in range(24):
-            k = i / 23.0
-            t = math.radians(a0 + way * 420 * k)
-            rr = r * (1 - .78 * k ** 1.3)
-            pts.append((x + a + math.cos(t) * rr, y + b + math.sin(t) * rr * .9))
-        p.stroke(pts, lw * 1.35, INK, press=[(0, .1), (.12, .8), (.4, 1), (.8, .5), (1, .1)], rough=.06, n=120)
-
-
 def smoke(f, v):
-    """연막: it bursts at his feet, rolls out low to both sides, and only the curls are left"""
+    """연막: ink, not a cloud. it spits out low both ways, stands as a few wet swabs that waver over each other, thins as it climbs"""
     p = Page(350, 240, 800 + f, (175, 140))
     x, y = p.c
 
-    def shade(q):                                   # the side of it that lies in his shadow
-        for a, b, r, a0, a1, w in q:
-            p.stroke(ring_pts((x + a, y + b), r, a0, a1, .92), w, COL, .5, .5, .06, dry=.25)
+    def drift(x0, x1, h, wave, w, tip=0.0, dry=.55, col=INK, ph=0.0):
+        """one swab from x0 to x1 that wavers up and down on its way, blunt where it starts; its far end lifts and runs dry"""
+        q = []
+        for i in range(22):
+            u = i / 21.0
+            q.append((x + x0 + (x1 - x0) * u, y + h + math.sin(u * 5.2 + ph) * wave - tip * max(0.0, u - .62) ** 2 * 7.0))
+        p.stroke(q, w, col, press=[(0, .15), (.05, .7), (.22, 1), (.45, .62), (.66, .9), (1, .04)], rough=.13, dry=dry)
     if f == 0:
-        for x0, x1, h0, h1, w in ((-20, -140, 14, -2, 26), (22, 148, 16, 2, 24), (-14, -104, -14, -36, 14), (18, 84, -18, -48, 15)):
+        for x0, x1, h0, h1, w in ((-20, -146, 14, -2, 27), (14, 152, 16, 4, 25), (-10, -104, -10, -38, 15), (18, 88, -14, -52, 16)):
             p.stroke([(x + x0, y + h0), (x + (x0 + x1) * .5, y + (h0 + h1) * .5 + 5), (x + x1, y + h1)], w, INK, .1, .85, .08, dry=.5, tines=2)
-        _bank(p, ((-26, 2, 23, INK), (4, -14, 31, INK), (32, 4, 22, INK)), ())
-        p.stroke(ring_pts((x + 2, y - 10), 24, 170, 300, .9), 9, COL, .4, .6)
-        p.stroke(ring_pts((x - 26, y + 2), 15, 40, 170, .9), 6, COL, .4, .6)
+        drift(-44, 58, 0, 5, 26, 0, .3)
+        drift(-22, 34, -14, 3, 7, 0, .2, COL)
     elif f == 1:
-        _bank(p, ((-92, 8, 27, WHT), (-58, -8, 36, WHT), (-10, -34, 47, WHT), (44, -14, 40, WHT), (92, 6, 30, WHT), (10, 6, 34, WHT), (124, 18, 13, WHT)),
-              ((-8, -36, 33, 150, 1), (54, -8, 25, 40, -1), (-62, -2, 20, 200, 1)))
-        shade(((-92, 6, 19, 20, 150, 12), (6, 6, 26, 30, 140, 14), (92, 4, 21, 10, 130, 12)))
-        p.stroke([(x - 128, y + 42), (x - 20, y + 48), (x + 134, y + 40)], 11, INK, .4, .5, dry=.5)
+        drift(-120, 158, 22, 5, 30, 8, .6, INK, .4)
+        drift(96, -160, -4, 7, 27, 16, .6, INK, 1.4)
+        drift(-62, 126, -34, 6, 21, 18, .65, INK, 3.0)
+        drift(44, -66, -58, 5, 13, 14, .7, INK, .6)
+        drift(-46, 62, 6, 4, 8, 4, .3, COL, 2.2)
     elif f == 2:
-        _bank(p, ((-126, 4, 28, WHT), (-86, -12, 35, WHT), (-54, 8, 22, WHT)), ((-92, -10, 25, 190, 1),))
-        shade(((-126, 3, 20, 30, 150, 11), (-56, 6, 15, 10, 130, 9)))
-        _bank(p, ((46, -40, 39, WHT), (90, -8, 33, WHT), (132, 8, 24, WHT), (62, 2, 22, WHT)), ((50, -42, 28, 200, 1), (98, -4, 20, 10, -1)))
-        shade(((62, 0, 14, 40, 170, 9), (132, 6, 16, 0, 140, 10)))
-        _bank(p, ((-18, -62, 24, WHT), (-40, -50, 15, WHT)), ())
+        drift(-70, 166, 12, 7, 19, 14, .8, INK, 1.0)
+        drift(40, -168, -22, 8, 18, 18, .8, INK, 2.0)
+        drift(-20, 132, -58, 7, 14, 18, .8, INK, 3.6)
+        drift(10, -84, -84, 5, 8, 12, .8, INK, 1.2)
+        drift(-10, 74, -14, 5, 5.5, 6, .4, COL, 2.8)
     elif f == 3:
-        _bank(p, ((-140, -8, 17, WHT), (-122, -16, 13, WHT)), (), 5)
-        _bank(p, ((-44, -84, 15, WHT), (-60, -78, 10, WHT)), (), 5)
-        _bank(p, ((72, -78, 20, WHT), (94, -68, 13, WHT)), ((72, -78, 13, 180, 1),), 5)
-        _bank(p, ((142, -10, 14, WHT), (126, -4, 10, WHT)), (), 5)
-        shade(((-140, -8, 11, 30, 150, 7), (142, -10, 9, 10, 130, 6)))
+        drift(56, 164, -8, 6, 10, 10, .8, INK, 1.6)
+        drift(-72, -166, -44, 6, 11, 12, .8, INK, 2.6)
+        drift(34, 118, -86, 5, 8, 10, .8, INK, .4)
     else:
-        for q, r, a0, a1 in (((x - 148, y - 20), 11, 170, 380), ((x + 150, y - 22), 9, 0, -200), ((x - 50, y - 100), 8, 170, 350), ((x + 88, y - 94), 12, 10, -230)):
-            p.stroke(ring_pts(q, r, a0, a1), 5, INK, .3, .65)
+        drift(112, 162, -30, 3, 5, 5, .7, INK, 1.6)
+        drift(-118, -160, -66, 3, 5.5, 6, .7, INK, 2.6)
     return p
 
 

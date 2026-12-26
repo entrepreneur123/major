@@ -2052,10 +2052,7 @@ func _fx_cine_slam(p: Player) -> void:
 	G.fx.shake(0.8)
 	G.fx.flash(Pal.LIGHT, 0.5, 0.12)
 	G.fx.dim(0.2)
-	G.fx.play(A_SMOKE, p.position, Vector2.RIGHT, 170.0, 0.5, {"col": Pal.AWAKEN, "under": true})
-	G.fx.crack(p.position, 160.0, 8)
-	G.fx.sparks(p.chest(), Vector2.ZERO, 18, Pal.AWAKEN, 560.0, 3.2, 0.3, 3.5)
-	G.fx.ink_burst(p.chest(), 10, Pal.DARK, 380.0, 6.0, 0.5)
+	G.fx.play(A_BLOOM, p.chest(), Vector2.RIGHT.rotated(-0.35), 150.0, 0.34, {"col": Pal.AWAKEN, "under": true})
 
 
 ## 1.10 — the crossed blades snap apart: a slash across the whole view, the moon cut, the title.
@@ -2063,11 +2060,9 @@ func _fx_cine_cross(p: Player) -> void:
 	var c := p.chest()
 	var a0 := deg_to_rad(-20.0)
 	var d := Vector2(cos(a0), sin(a0))
-	_line(c - d * 470.0, c + d * 470.0, 74.0, 0.36, 0, Pal.AWAKEN)
+	G.fx.play_line(A_ISSEN, c - d * 470.0, c + d * 470.0, 74.0, 0.36, {"col": Pal.AWAKEN, "under": true})      # (under him: his face stays free)
 	_moon_cut(p.position + Vector2(0.0, -230.0), -20.0, 0.4)
 	G.fx.shake(0.45)
-	G.fx.sparks(c, d, 8, Pal.AWAKEN, 700.0, 0.3, 0.25, 3.0)
-	G.fx.sparks(c, -d, 8, Pal.AWAKEN, 700.0, 0.3, 0.25, 3.0)
 	G.fx.text(c + Vector2(0.0, -150.0), awaken_name, Pal.AWAKEN, 58, 1.4)
 	G.fx.text(c + Vector2(0.0, -100.0), "닌자 각성", Pal.DARK, 26, 1.4)
 
