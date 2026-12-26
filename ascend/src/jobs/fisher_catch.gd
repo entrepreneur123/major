@@ -17,7 +17,7 @@ const Look := preload("res://src/jobs/fisher_look.gd")
 
 enum { FISH, NET, HOOK }
 
-const ARC := 128.0                # px the fish flies over his head
+const ARC := 162.0                # px the fish flies over his head
 const FLAP_T := 0.34
 const AWAY_T := 0.40
 const SLIDE_T := 0.26

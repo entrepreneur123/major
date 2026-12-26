@@ -28,7 +28,8 @@ const FISH_EVERY := 6
 const FISH_MULT := 2.6
 const FISH_R := 95.0
 const FISH_STUN := 0.4
-const FISH_FAR := 215.0           # px from him it can come down
+const FISH_NEAR := 84.0           # px from him it comes down, x its size: nearer it would lie on him
+const FISH_FAR := 215.0
 const FISH_SIZE := 1.0
 const FISH_DUR := 0.95
 const FISH_T_CAST := 0.07         # the hook goes down behind him ...
@@ -270,7 +271,7 @@ func _init() -> void:
 	tags = "중간 거리 / 끌어오기 / 쉬움"
 	tagline = "적을 낚아서 끌어오고, 큰 물고기로 내리친다."
 	glyph = "낚"
-	base_stats = {"max_hp": 138.0, "atk": 10.5, "aspd": 0.95, "move": 252.0, "def": 0.16, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
+	base_stats = {"max_hp": 138.0, "atk": 10.5, "aspd": 0.95, "move": 252.0, "def": 0.20, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
 	skill_label = "그물 던지기"
 	skill_icon = &"fisher_net"
 	skill_cd = 9.0
@@ -425,7 +426,7 @@ func _fish_out(p: Player) -> void:
 	var to := p.position + p.aim * 120.0
 	if e != null:
 		var v := e.position - p.position
-		to = p.position + v.normalized() * clampf(v.length(), 66.0, FISH_FAR)
+		to = p.position + v.normalized() * clampf(v.length(), FISH_NEAR * (AW_FISH_SIZE if awakened else FISH_SIZE), FISH_FAR)
 	_fish = _jump(p, _ln_at, to, (FISH_T - FISH_T_OUT) * p.act_dur, &"basic", FISH_MULT)
 	_fish.sid = p.begin_swing(&"fisher_fish")
 	_send(WATER, 0.0, 0.1)
@@ -884,8 +885,8 @@ func awaken(p: Player) -> void:
 	awakened = true
 	_look_awake = true
 	var s := p.stats
-	s.add_base(&"max_hp", 45.0)
-	s.add_base(&"atk", float(s.base[&"atk"]) * 0.20)
+	s.add_base(&"max_hp", 60.0)
+	s.add_base(&"atk", float(s.base[&"atk"]) * 0.26)
 	s.add_base(&"aspd", 0.10)
 	p.refresh_stats()
 	p.heal(p.max_hp * 0.4, false)
@@ -1080,7 +1081,7 @@ func _leg_fish(_swing_id: int, _tag: StringName) -> void:
 	var from := _hole(p)
 	_fx_ripple(from, 1.0)
 	_fx_fish_out(p, from)
-	_jump(p, from, p.position + v.normalized() * clampf(v.length(), 66.0, FISH_FAR), 0.30, &"proc", LEG_FISH_MULT)
+	_jump(p, from, p.position + v.normalized() * clampf(v.length(), FISH_NEAR, FISH_FAR), 0.30, &"proc", LEG_FISH_MULT)
 
 
 func _leg_hook(_swing_id: int, _tag: StringName) -> void:
