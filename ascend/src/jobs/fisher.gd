@@ -67,6 +67,7 @@ const NET_R := 130.0
 const NET_FLY := 0.24
 const NET_MULT := 2.8
 const NET_HOLD := 1.5
+const NET_OFF := 96.0             # px: they are never heaped up closer to him than this
 
 # --- awakened ---
 const AW_HOOK := 310.0
@@ -93,6 +94,7 @@ const TR_SECOND := 0.7
 const TR_SECOND_R := 170.0
 const TR_INSIDE := 0.2
 const TR_MANY := 0.4
+const TR_MANY_MAX := 3.0          # s one throw gives back at most, both nets together
 const TR_HIDE := 0.4
 const TR_FLOP_STUN := 0.9
 const TR_FLOP_PUSH := 90.0
@@ -231,6 +233,7 @@ var _up_h: float = 0.0
 var _up_sid: int = 0
 
 var _net_until: float = -1.0      # his nets are on somebody (or on their way) until then
+var _saved: float = 0.0           # s this throw has given back (한 번에 많이)
 
 # the end of the line
 enum { HANG, BODY, ROUND, WATER }
@@ -669,6 +672,8 @@ func _net_start(p: Player) -> void:
 
 
 func _net_throw(p: Player) -> void:
+	_saved = 0.0
+	_net_until = G.t + NET_FLY + net_hold()
 	var r := NET_R * p.area()
 	var first := _thickest(p, NET_FAR, r, [])
 	_throw_net(p, first, r, NET_MULT, net_hold(), &"skill", NET_FLY)
@@ -676,7 +681,7 @@ func _net_throw(p: Player) -> void:
 		# the second one over the next group; if there is none, over the same one
 		var rest := p.world.enemies_in_circle(first, r)
 		_throw_net(p, _thickest(p, NET_FAR, r, rest, first), r, NET_MULT, net_hold(), &"skill", NET_FLY + AW_NET_GAP)
-	_net_until = G.t + NET_FLY + net_hold()
+		_net_until += AW_NET_GAP
 
 
 ## The place within `far` px where a net of radius `r` covers the most of them, those in `skip` left out: over
@@ -733,7 +738,10 @@ func _net_down(c: Node2D) -> void:
 	h.melee = false
 	p.world.strike_list(list, h)
 	if has_trait(&"many") and c.src == &"skill":
-		p.cd_skill.refund(TR_MANY * float(list.size()))
+		var sec := minf(TR_MANY * float(list.size()), TR_MANY_MAX - _saved)
+		_saved += sec
+		p.cd_skill.refund(sec)
+	var mid := _beside(p, at)
 	var n := 0
 	for e in list:
 		if not is_instance_valid(e) or e.dead or e.is_boss or e.is_champ:
@@ -741,11 +749,20 @@ func _net_down(c: Node2D) -> void:
 		# a loose heap: the first one in the middle, the others round it
 		var ring := 0.0 if n == 0 else 13.0 + 7.0 * sqrt(float(n))
 		n += 1
-		_pull(e, at + Vector2.from_angle(float(n) * 2.4) * ring, c.r, 0.0)
+		_pull(e, mid + Vector2.from_angle(float(n) * 2.4) * ring, c.r, 0.0)
 		e.stun(c.hold)
 		if has_trait(&"inside") and c.src == &"skill":
 			e.add_vuln(&"fisher_net", TR_INSIDE, c.hold)
 		c.caught.append(e)
+
+
+## Where they are heaped up: in the middle of the net, but not on top of himself.
+func _beside(p: Player, at: Vector2) -> Vector2:
+	var v := at - p.position
+	if v.length() >= NET_OFF:
+		return at
+	var d := v.normalized() if v.length() > 8.0 else p.aim
+	return Mx.clamp_to_rect(p.position + d * NET_OFF, Cfg.ARENA, Cfg.ARENA_PAD)
 
 
 func _on_pre_hurt(h: Hit) -> void:
@@ -851,8 +868,12 @@ func _tick_bend(p: Player, tip: Vector2, load_k: float, dt: float) -> void:
 		var v := _end - tip
 		want += load_k * clampf(wrapf(atan2(v.x * float(p.facing), v.y) - a, -PI, PI), -1.7, 1.7)
 	want = clampf(want, -1.25, 1.25)
-	_bend_v += ((want - _bend) * 1500.0 - _bend_v * 34.0) * dt
-	_bend = clampf(_bend + _bend_v * dt, -1.35, 1.35)
+	# in small steps: in one big one (30 pictures a second) the rod would shiver
+	var n := ceili(dt * 120.0)
+	for i in n:
+		_bend_v += ((want - _bend) * 1500.0 - _bend_v * 34.0) * dt / float(n)
+		_bend += _bend_v * dt / float(n)
+	_bend = clampf(_bend, -1.35, 1.35)
 
 
 # --- awakening -------------------------------------------------------------------------------------------------
@@ -983,7 +1004,7 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"many", "name": "한 번에 많이", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
 			"desc": "그물에 든 적 한 명당 스킬 쿨 -0.4초",
-			"detail": "그물에 든 적 한 명마다 다음 그물 던지기를 0.4초 더 빨리 쓸 수 있다.",
+			"detail": "그물에 든 적 한 명마다 다음 그물이 0.4초 빨리 찬다. 한 번 던질 때마다 3초까지.",
 		},
 		{
 			"id": &"hide", "name": "그물 치고 버티기", "group": "방", "build": "스킬", "rarity": Rarity.RARE,
@@ -1312,7 +1333,6 @@ func _fx_fish_down(f: Node2D) -> void:
 	fx.dust(at + Vector2(78.0 * f.k, 8.0), 3, 150.0)
 	fx.kick(Vector2.DOWN, 10.0)
 	fx.shake(0.3)
-	fx.text(at + Vector2(0.0, 26.0 + 46.0 * f.k), "철썩!", Pal.FISHER, 30, 0.45)
 	Sfx.play(&"hit_heavy", 1.0, 0.8)
 	Sfx.play(&"jump_land", 1.0, 0.7)
 	G.haptic(2)

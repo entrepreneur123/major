@@ -11,7 +11,7 @@ func job_id() -> StringName:
 
 
 func rows() -> Array:
-	return [["hook", _hook], ["sweep", _sweep], ["heave", _heave], ["fish", _fish], ["net", _net], ["king", _king], ["court", _court],
+	return [["hook", _hook], ["sweep", _sweep], ["heave", _heave], ["fish", _fish], ["net", _net], ["rod", _rod], ["king", _king], ["court", _court],
 		["often", _often], ["hold", _hold], ["sharp", _sharp], ["second", _second], ["inside", _inside], ["many", _many], ["hide", _hide], ["flop", _flop],
 		["leg_fish", _leg_fish], ["leg_hook", _leg_hook], ["leg_net", _leg_net], ["texts2", _numbers]]
 
@@ -229,6 +229,15 @@ func _net() -> void:
 	yes("net", "still held after 1.4 s", ring[0].stun_t > 0.0)
 	await run(0.2)
 	yes("net", "and free after 1.6 s", ring[0].stun_t <= 0.0)
+	fresh()
+	ring = _ring(HOME, 5, 80.0)
+	await cast()
+	await until_hit(&"fisher_net")
+	await run(0.45)
+	var mid := Vector2.ZERO
+	for e in ring:
+		mid += e.position / 5.0
+	yes("net", "all round him: heaped up beside him (%.0f px), not on him" % mid.distance_to(p.position), mid.distance_to(p.position) > 80.0)
 	for what: String in ["boss", "champ"]:
 		for still: float in [0.0, 3.0]:            # free to act, and standing where it is
 			fresh()
@@ -243,6 +252,22 @@ func _net() -> void:
 				yes("net", "a %s is not drawn (%.0f px)" % [what, b.position.distance_to(was)], b.position.distance_to(was) < 6.0)
 			else:
 				yes("net", "a %s is not held (%.2f s)" % [what, b.stun_t], b.stun_t <= 0.0)
+
+
+## The rod comes to rest on a slow screen too.
+func _rod() -> void:
+	for fps: float in [60.0, 30.0, 20.0]:
+		fresh()
+		await swing(1)
+		await finish()
+		G.fixed_dt = 1.0 / fps
+		await run(1.0)
+		var most := 0.0
+		for k in 10:
+			await run(0.03)
+			most = maxf(most, absf(float(p.job.get(&"_bend_v"))))
+		G.fixed_dt = 1.0 / 60.0
+		yes("rod", "it is still again a second after a sweep at %d pictures a second (%.2f)" % [fps, most], most < 1.0)
 
 
 func _king() -> void:
@@ -385,7 +410,7 @@ func _inside() -> void:
 
 func _many() -> void:
 	for with: bool in [false, true]:
-		for n: int in [1, 5]:
+		for n: int in [1, 5, 9]:
 			fresh(["many"] if with else [])
 			_ring(HOME + Vector2(200.0, 0.0), n, 40.0)
 			await cast()
@@ -393,8 +418,14 @@ func _many() -> void:
 			var left0 := p.cd_skill.left()
 			await finish()
 			await run(0.2)
-			check("many", "%d in the net%s: seconds taken off" % [n, "" if with else ", without the card"], 0.4 * float(n) if with else 0.0,
+			check("many", "%d in the net%s: seconds taken off" % [n, "" if with else ", without the card"], minf(0.4 * float(n), 3.0) if with else 0.0,
 				left0 - (G.t - t0) - p.cd_skill.left(), 0.03)
+	fresh(["many"], true)
+	_ring(HOME + Vector2(200.0, 0.0), 6, 40.0)
+	await cast()
+	await finish()
+	await run(0.3)
+	check("many", "two nets over the same six: 3 s and no more", 3.0, float(p.job.get(&"_saved")))
 
 
 func _hide() -> void:
@@ -498,7 +529,7 @@ func _numbers() -> void:
 		"sharp": [["+" + pc.call(F.TR_SHARP), true], ["%d초" % roundi(F.TR_SHARP_T), true]],
 		"second": [[pc.call(F.TR_SECOND), true]],
 		"inside": [["+" + pc.call(F.TR_INSIDE), true]],
-		"many": [["%.1f초" % F.TR_MANY, true]],
+		"many": [["%.1f초" % F.TR_MANY, true], ["%d초까지" % roundi(F.TR_MANY_MAX), true]],
 		"hide": [["-" + pc.call(F.TR_HIDE), true]],
 		"flop": [["%.1f초" % F.TR_FLOP_STUN, true], ["%.1f초" % F.FISH_STUN, true]],
 		"fish": [[pc.call(F.LEG_FISH_MULT), true], ["%d번" % F.LEG_FISH_EVERY, true], ["%.1f초" % F.FISH_STUN, true]],

@@ -50,6 +50,7 @@ var _t: float = 0.0               # s since it left / since it landed
 var _slide: float = 0.0
 var _slid: float = 0.0
 var _seen: Dictionary = {}
+var _open: float = 0.0            # px the flying net is drawn open
 var _wide: float = 60.0           # half the width of the closed net, and how high it stands
 var _tall: float = 116.0
 var _e: Enemy = null
@@ -276,18 +277,23 @@ func _draw_fish() -> void:
 
 
 func _draw_net() -> void:
+	# his own head stays outside it: over a group close to him it opens less wide than it reaches
+	var head := G.player.to_world(G.player.j.p[Rig.J_HEAD]) - position
 	if not landed:
 		# a small bundle that opens as it turns, seen more and more from above
 		var u := clampf(_t / _sec, 0.0, 1.0)
-		var c := _from.lerp(_to, u) - position + Vector2(0.0, -86.0 * 4.0 * u * (1.0 - u))
-		var open := lerpf(0.16, 1.0, smoothstep(0.0, 0.92, u)) * r
-		Look.net(self, c, open, open * lerpf(0.5, 0.96, u), u * 3.4, 2.4)
+		var c := _from.lerp(_to, pow(u, 0.7)) - position + Vector2(0.0, -52.0 * 4.0 * u * (1.0 - u))
+		var flat := lerpf(0.5, 0.96, u)
+		var most := Vector2(head.x - c.x, (head.y - c.y) / flat).length() - 32.0
+		_open = clampf(most, 0.16 * r, lerpf(0.16, 1.0, smoothstep(0.0, 0.92, u)) * r)
+		Look.net(self, c, _open, _open * flat, u * 3.4, 2.4)
 		return
 	if _t < CLOSE_T:
 		var u := _t / CLOSE_T
 		var e := 1.0 - (1.0 - u) * (1.0 - u)
 		var c := (_to - position) * (1.0 - e)
-		Look.heap(self, c + Vector2(0.0, r * 0.8 * (1.0 - e)), lerpf(r, _wide, e), lerpf(r * 1.7, _tall, e), 2.4)
+		var from := minf(_open, maxf(absf(head.x) - 26.0, 40.0))
+		Look.heap(self, c + Vector2(0.0, _open * 0.8 * (1.0 - e)), lerpf(from, _wide, e), lerpf(_open * 1.7, _tall, e), 2.4)
 		return
 	if _t < hold:
 		# they pull at it: now this side, now that one
