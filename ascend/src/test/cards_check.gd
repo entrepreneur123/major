@@ -7,6 +7,7 @@ extends Node
 ##   (px of a slide are compared loosely: the engine's brake works in whole frames, a few px either way)
 ##   off   the condition does not hold       must equal nothing at all
 ##   x2    two copies                        must equal both together (or the cap)
+##   xN    more copies than the cap holds    must equal the cap of the card (Perks.CAPS)
 ##   --headless -- --tool=cards_check --play --nosave --stage=5 --job=ninja [--cc-only=near,far] [--cc-tier=1]
 ## Prints CHECK ok|FAIL <id> <what> expected .. got ..   and CHECK_SUM ok=.. fail=..
 ## The tool steps the world itself: nothing here depends on the frame rate.
@@ -89,15 +90,29 @@ func _fresh(id: StringName, n: int) -> void:
 	_p.input_locked = true                  # he stands still and swings only where a scene lets him
 
 ## What a job does by itself would be read into the card's number: the knight's shield (it stops a blow every
-## few seconds, and his next one is harder) and the archer's standing speed are switched off.
+## few seconds, and his next one is harder), the archer's standing speed, the driver's gears, and what the
+## hacker's viruses and the cook's hot pan add to a blow are switched off. (The hacker's skill IS his viruses:
+## that one keeps its damage.)
 static func quiet_job(p: Player) -> void:
 	var knight := p.job.id == &"knight"
 	p.on(&"update", func(_dt: float) -> void:
 		p.stats.remove(&"archer_steady")
+		p.stats.remove(&"driver_gear")
 		if knight:
 			p.job.set(&"_block_at", G.t + 99.0), &"check")
 	if knight:
 		p.job.set(&"_block_at", G.t + 99.0)
+	if p.job.id == &"hacker" or p.job.id == &"cook":
+		for entry: Array in p._hooks.get(&"pre_hit", []):
+			if entry[0] == &"job":
+				var own: Callable = entry[1]
+				entry[1] = func(h: Hit, e: Enemy) -> void:
+					var m := h.mult
+					var f := h.flat
+					own.call(h, e)
+					if h.tag != &"hacker_quit":
+						h.mult = m
+						h.flat = f
 
 
 func _note_basic(h: Hit, _e: Enemy) -> void:
@@ -153,6 +168,16 @@ func _hit(e: Enemy, src: StringName = &"basic", mult: float = 1.0, crit: bool = 
 	return h.amount
 
 
+## A hit as 주사위, 돼지 저금통, 튕기는 평타 and 터지는 치명타 deal it: its worth is flat, its mult is 0.
+func _coin(e: Enemy) -> float:
+	var h := Hit.make(&"proc", 0.0, &"light")
+	h.flat = 50.0
+	h.origin = _p.position
+	h.can_crit = false
+	_w.hit_one(e, h)
+	return h.amount
+
+
 ## Hurt the hero for `share` of his max health; returns the health he lost (his shield counts as health).
 func _hurt(share: float) -> float:
 	_p.invuln_until = 0.0
@@ -170,8 +195,9 @@ func _walk(on: bool) -> void:
 
 
 ## Press the skill button for real and wait until the cast is over. Returns the time of the cast.
-func _cast() -> float:
-	_p.cd_skill.reset()
+func _cast(fresh: bool = true) -> float:
+	if fresh:
+		_p.cd_skill.reset()
 	_p.input_locked = false
 	_run(DT)
 	Pad.press(&"skill")
@@ -214,6 +240,9 @@ func _rule(c: Dictionary) -> void:
 		&"recast":
 			_check_recast(x, x2)
 			return
+		&"prompt":
+			_check_prompt(x, x2)
+			return
 		&"extra":
 			for n: int in [1, 2]:
 				_fresh(id, n)
@@ -251,7 +280,7 @@ func _rule(c: Dictionary) -> void:
 			_real_swings(id, x, x2)
 			return
 	# everything else: the same scene without and with the card. gain = with / without - 1 (or 1 - with / without)
-	var less := id in [&"stand", &"shots", &"heavy", &"cover", &"slow", &"steady"]
+	var less := id in [&"stand", &"shots", &"heavy", &"cover", &"slow", &"steady", &"hold", &"crowd", &"brace", &"rare"]
 	for scene: String in _scenes(id):
 		var off := scene.begins_with("off")
 		var zero := _scene(id, 0, scene)
@@ -262,8 +291,16 @@ func _rule(c: Dictionary) -> void:
 		if id == &"long":
 			k = float(scene.get_slice(" ", 1).to_int())         # "on 2 steps"
 		_say(id, scene, 0.0 if off else x * k, s * (one / zero - 1.0), maxf(0.05, x * 0.08) if scene.contains("slide") else 0.004)
-		if not off:
-			_say(id, scene + " x2", x2 * k, s * (two / zero - 1.0), maxf(0.09, x2 * 0.08) if scene.contains("slide") else 0.004)
+		if off:
+			continue
+		if id in [&"escape", &"killrun"]:
+			x2 = minf(x2, float(Stats.CAPS[&"move"]) / zero - 1.0)      # (nobody runs faster than that)
+		_say(id, scene + " x2", x2 * k, s * (two / zero - 1.0), maxf(0.09, x2 * 0.08) if scene.contains("slide") else 0.004)
+		if scene == _scenes(id)[0] and Perks.CAPS.has(c.mods[0][0]) and not scene.contains("slide"):
+			# as many copies as it takes to get past the cap of the card
+			var n := int(ceil(cap / x)) + 1
+			var most := cap if not id in [&"escape", &"killrun"] else minf(cap, float(Stats.CAPS[&"move"]) / zero - 1.0)
+			_say(id, "%s x%d: the cap" % [scene, n], most * k, s * (_scene(id, n, scene) / zero - 1.0), 0.004)
 
 
 func _scenes(id: StringName) -> Array[String]:
@@ -286,6 +323,19 @@ func _scenes(id: StringName) -> Array[String]:
 		&"killrun": return ["on just killed", "on after 1.9 s", "off after 2.1 s"]
 		&"slow": return ["on just hit", "on after 1.9 s", "off after 2.1 s"]
 		&"steady": return ["on stun", "on push", "on px of the slide"]
+		&"lone": return ["on alone", "on the next one 140 px away", "off the next one 120 px away"]
+		&"ranged": return ["on slinger", "on shaman", "on sniper", "on mortar", "off grunt"]
+		&"wall": return ["on 80 px from the left", "on 80 px from the top", "off 100 px from the left"]
+		&"combo": return ["on just struck", "on after 2.9 s", "off never struck", "off after 3.1 s", "off another basic"]
+		&"follow": return ["on after 0.5 s", "on after 4.9 s", "on a coin of the pig after 0.5 s", "off before any cast", "off after 5.1 s", "off own blow after 0.5 s"]
+		&"fresh": return ["on first", "on first of the next enemy", "on first, a coin of the pig", "off second", "off own blow"]
+		&"dodge": return ["on just out", "on after 2.9 s", "off after 3.1 s", "off never in one", "off it went off over him", "off its enemy fell"]
+		&"halt": return ["on just stopped", "on after 1.9 s", "off after 2.1 s", "off after a run of 0.8 s", "off still running"]
+		&"hold": return ["on ready", "off running"]
+		&"crowd": return ["on three near", "off two near, one away"]
+		&"brace": return ["on just hurt", "on after 2.9 s", "off never hurt", "off after 3.1 s"]
+		&"rare": return ["on never hurt", "on after 10.1 s", "off after 9.8 s"]
+		&"escape": return ["on in the red", "off beside it", "off it went off"]
 	push_error("cards_check: no scene for %s" % id)
 	return []
 
@@ -411,7 +461,100 @@ func _scene(id: StringName, n: int, scene: String) -> float:
 			var from := _p.position
 			_run(0.6)
 			return _p.position.distance_to(from)
+		&"lone":
+			var e := _dummy(here + step * 150.0)
+			_dummy(e.position + Vector2(140.0 if scene.contains("140") else 120.0 if scene.contains("120") else 260.0, 0))
+			return _hit(e)
+		&"ranged":
+			return _hit(_dummy(here + step * 150.0, {"kind": StringName(scene.get_slice(" ", 1))}))
+		&"wall":
+			var e := _dummy(here)
+			var d := scene.get_slice(" ", 1).to_float() + e.radius
+			e.position = Vector2(Cfg.ARENA.position.x + d, Cfg.ARENA.get_center().y) if scene.ends_with("left") else Vector2(Cfg.ARENA.get_center().x, Cfg.ARENA.position.y + d)
+			return _hit(e)
+		&"combo":
+			var e := _dummy(here + step * 150.0)
+			if not scene.contains("never"):
+				_hit(e)
+			if scene.contains(" s"):
+				_wait(_after(scene))
+			return _hit(e, &"basic" if scene.contains("basic") else &"skill")
+		&"follow":
+			var e := _dummy(here + step * 120.0)
+			if not scene.contains("before"):
+				var at := _cast()
+				assert(at >= 0.0)
+				while G.t - at < _after(scene):
+					_w._step(DT)
+			if scene.contains("coin"):
+				return _coin(e)
+			return _hit(e, &"basic" if scene.contains("own") else &"proc")
+		&"fresh":
+			var e := _dummy(here + step * 150.0)
+			if scene.contains("next") or scene.contains("second"):
+				_hit(e, &"proc")
+			if scene.contains("next"):
+				e = _dummy(here + step * 150.0 + Vector2(60, 0))
+			if scene.contains("coin"):
+				return _coin(e)
+			return _hit(e, &"basic" if scene.contains("own") else &"proc")
+		&"dodge", &"escape":
+			var e := _dummy(here + step * 400.0)
+			var foe := _dummy(here + Vector2(200, 0))
+			foe.warn_circle(here + (Vector2(150, 0) if scene.contains("never") or scene.contains("beside") else Vector2.ZERO), 60.0, 0.5, 3.0)
+			_run(0.2)
+			if id == &"escape":
+				if scene.contains("went off"):
+					_run(0.5)
+				return _p.stats.get_stat(&"move")
+			if scene.contains("went off"):
+				_run(0.5)
+			elif scene.contains("fell"):
+				foe.cancel_telegraphs()
+				_run(0.05)
+			else:
+				_p.position = here + Vector2(-90, 0)
+				_run(2.0 * DT)
+			if scene.contains(" s"):
+				_wait(_after(scene))
+			return _hit(e)
+		&"halt":
+			var e := _dummy(here + FAR_OFF)
+			_p.position = here + Vector2(-220, 200)
+			_p.input_locked = false
+			Pad.stick = Vector2.RIGHT
+			_run(0.8 if scene.contains("0.8") else 1.15)
+			if not scene.contains("still"):
+				Pad.stick = Vector2.ZERO
+				while _p.vel.length() >= Perks.STAND_SPEED:
+					_w._step(DT)
+				_w._step(DT)
+				if scene.contains("after 1") or scene.contains("after 2"):
+					_wait(_after(scene) - DT)
+			return _hit(e)
+		&"hold":
+			if scene == "on ready":
+				_p.cd_skill.reset()
+			else:
+				_p.cd_skill.start(5.0)
+			return _hurt(0.05)
+		&"crowd":
+			for i in 3:
+				var e := _dummy(here)
+				var d := 200.0 if i == 2 and scene.begins_with("off") else 110.0
+				e.position = here + Vector2.from_angle(TAU * i / 3.0) * (d + e.radius)
+			return _hurt(0.05)
+		&"brace", &"rare":
+			if not scene.contains("never"):
+				_hurt(0.03)
+			if scene.contains(" s"):
+				_wait(_after(scene))
+			return _hurt(0.05)
 	return 0.0
+
+
+static func _after(scene: String) -> float:
+	return scene.get_slice("after ", 1).to_float()
 
 
 ## A real shooter (its own AI) against a hero who stands still; the first blow that lands. "blow": a plain
@@ -569,6 +712,33 @@ func _check_recast(x: float, x2: float) -> void:
 		var paid := mini(hits, Perks.RECAST_MAX)
 		_say(&"recast", "%d in the crowd, %d hit" % [crowd, hits], x * paid, left[0] - left[1], 0.02)
 		_say(&"recast", "%d in the crowd, %d hit x2" % [crowd, hits], x2 * paid, left[0] - left[2], 0.02)
+
+
+## The skill comes back; how much sooner is it back again when it is used at once, and when it is used later?
+func _check_prompt(x: float, x2: float) -> void:
+	for wait: float in [0.0, 0.9, 1.1]:
+		var left: Array[float] = []
+		var most := 0.0                      # (a cooldown never ends before its floor)
+		for n in 3:
+			_fresh(&"prompt", n)
+			_dummy(_p.position + Vector2(0, -90))
+			_p.cd_skill.start(0.3)
+			_run(0.3 + wait)
+			var at := _cast(false)
+			assert(at >= 0.0)
+			left.append(_p.cd_skill.ready_at - at)
+			most = _p.cd_skill.total - (_p.cd_skill.min_ready_at - at)
+		var on := 1.0 if wait < 1.0 else 0.0
+		_say(&"prompt", "%s used %.1f s after it came back" % ["on" if on > 0.0 else "off", wait], x * on, left[0] - left[1], 0.02)
+		_say(&"prompt", "%s used %.1f s after it came back x2" % ["on" if on > 0.0 else "off", wait], minf(x2, most) * on, left[0] - left[2], 0.02)
+	var cap: float = Perks.CAPS[&"fx_prompt"]
+	_fresh(&"prompt", int(ceil(cap / x)) + 1)
+	_dummy(_p.position + Vector2(0, -90))
+	_p.cd_skill.start(0.3)
+	_run(0.3)
+	var at := _cast(false)
+	# (a cooldown never ends before its floor)
+	_say(&"prompt", "on x%d: the cap" % (int(ceil(cap / x)) + 1), minf(cap, _p.cd_skill.total - (_p.cd_skill.min_ready_at - at)), at + _p.cd_skill.total - _p.cd_skill.ready_at, 0.03)
 
 
 ## A plain stat card: the stat moves by what the card prints.

@@ -35,6 +35,9 @@ const CAPS := {
 	&"fx_shell": 0.12, &"fx_shots": 0.60, &"fx_heavy": 0.40, &"fx_push": 2.00, &"fx_cover": 0.45,
 	&"fx_recast": 1.00, &"fx_killrun": 0.40, &"fx_slow": 0.50, &"fx_steady": 0.90,
 	&"fx_leech_skill": 0.09, &"fx_leech_low": 0.054, &"fx_leech_big": 0.135,
+	&"fx_crowd": 0.45, &"fx_brace": 0.50, &"fx_rare": 0.50, &"fx_hold": 0.40, &"fx_escape": 0.90,
+	&"fx_dodge": 0.35, &"fx_halt": 0.50, &"fx_combo": 1.40, &"fx_prompt": 5.00, &"fx_follow": 1.30, &"fx_fresh": 1.50,
+	&"fx_lone": 0.40, &"fx_ranged": 1.40, &"fx_wall": 0.60,
 }
 
 const CARDS: Array[Dictionary] = [
@@ -69,6 +72,12 @@ const CARDS: Array[Dictionary] = [
 		"mods": [[&"fx_last", 0.24, 0.35, 0.50]], "lines": ["적이 셋 이하로 남으면 피해 +{0}%"], "perk": &"last"},
 	{"id": &"windup", "name": "먼저 때리기", "group": "공", "build": "", "weight": 8.0, "glyph": "먼",
 		"mods": [[&"fx_windup", 0.28, 0.40, 0.60]], "lines": ["공격하려는 적에게 피해 +{0}%"], "perk": &"windup"},
+	{"id": &"lone", "name": "외톨이 잡기", "group": "공", "build": "강적", "weight": 8.0, "glyph": "혼",
+		"mods": [[&"fx_lone", 0.09, 0.13, 0.18]], "lines": ["옆에 다른 적이 없는 적에게 피해 +{0}%"], "perk": &"lone"},
+	{"id": &"ranged", "name": "원거리 적 잡기", "group": "공", "build": "", "weight": 7.0, "glyph": "원",
+		"mods": [[&"fx_ranged", 0.28, 0.40, 0.56]], "lines": ["멀리서 공격하는 적에게 피해 +{0}%"], "perk": &"ranged"},
+	{"id": &"wall", "name": "벽에 몰아 치기", "group": "공", "build": "", "weight": 8.0, "glyph": "벽",
+		"mods": [[&"fx_wall", 0.13, 0.19, 0.27]], "lines": ["화면 끝 가까이 있는 적에게 피해 +{0}%"], "perk": &"wall"},
 	{"id": &"mark", "name": "특성 이어 치기", "group": "공", "build": "특성", "weight": 8.0, "glyph": "이", "needs": "proc",
 		"mods": [[&"fx_mark", 0.11, 0.16, 0.23]], "lines": ["특성에 맞은 적에게 3초 동안 피해 +{0}%"], "perk": &"mark"},
 	# --- when he hits ---
@@ -84,6 +93,16 @@ const CARDS: Array[Dictionary] = [
 		"mods": [[&"fx_long", 0.02, 0.03, 0.045]], "lines": ["라운드 5초마다 피해 +{0}%, 5번까지"], "perk": &"long"},
 	{"id": &"extra", "name": "치명타 덤", "group": "공", "build": "치명", "weight": 8.0, "glyph": "덤",
 		"mods": [[&"fx_extra", 0.20, 0.28, 0.40]], "lines": ["치명타가 나면 그 피해의 {0}%를 한 번 더 준다"], "perk": &"extra"},
+	{"id": &"combo", "name": "평타 뒤 스킬", "group": "공", "build": "스킬", "weight": 8.0, "glyph": "콤", "needs": "skill",
+		"mods": [[&"fx_combo", 0.28, 0.40, 0.56]], "lines": ["3초 안에 평타로 때린 적에게 스킬 피해 +{0}%"], "perk": &"combo"},
+	{"id": &"follow", "name": "스킬 뒤 특성", "group": "공", "build": "특성", "weight": 8.0, "glyph": "따", "needs": "proc",
+		"mods": [[&"fx_follow", 0.21, 0.31, 0.44]], "lines": ["스킬을 쓰면 5초 동안 특성·프리즘 피해 +{0}%"], "perk": &"follow"},
+	{"id": &"fresh", "name": "새 적에게 특성", "group": "공", "build": "특성", "weight": 8.0, "glyph": "맏", "needs": "proc",
+		"mods": [[&"fx_fresh", 0.25, 0.36, 0.54]], "lines": ["적마다 처음 맞는 특성·프리즘 피해 +{0}%"], "perk": &"fresh"},
+	{"id": &"dodge", "name": "피하고 때리기", "group": "공", "build": "기동", "weight": 8.0, "glyph": "피",
+		"mods": [[&"fx_dodge", 0.07, 0.10, 0.14]], "lines": ["빨간 자리에서 빠져나오면 3초 동안 피해 +{0}%"], "perk": &"dodge"},
+	{"id": &"halt", "name": "달리다 멈추기", "group": "공", "build": "기동", "weight": 8.0, "glyph": "멈",
+		"mods": [[&"fx_halt", 0.10, 0.15, 0.21]], "lines": ["1초 달리다 멈추면 2초 동안 피해 +{0}%"], "perk": &"halt"},
 	{"id": &"revenge", "name": "되갚기", "group": "공", "build": "생존", "weight": 8.0, "glyph": "갚",
 		"mods": [[&"fx_revenge", 0.12, 0.18, 0.26]], "lines": ["맞은 뒤 4초 동안 피해 +{0}%"], "perk": &"revenge"},
 	# --- what hits him ---
@@ -95,6 +114,14 @@ const CARDS: Array[Dictionary] = [
 		"mods": [[&"fx_heavy", 0.08, 0.12, 0.17]], "lines": ["체력을 10% 넘게 깎는 공격의 피해 -{0}%"], "perk": &"heavy"},
 	{"id": &"cover", "name": "스킬 방어", "group": "방", "build": "스킬", "weight": 8.0, "glyph": "덮", "needs": "skill",
 		"mods": [[&"fx_cover", 0.10, 0.15, 0.21]], "lines": ["스킬을 쓰면 3초 동안 받는 피해 -{0}%"], "perk": &"cover"},
+	{"id": &"hold", "name": "스킬 아껴 두기", "group": "방", "build": "스킬", "weight": 8.0, "glyph": "아", "needs": "skill",
+		"mods": [[&"fx_hold", 0.09, 0.14, 0.19]], "lines": ["스킬이 준비되어 있으면 받는 피해 -{0}%"], "perk": &"hold"},
+	{"id": &"crowd", "name": "둘러싸여 버티기", "group": "방", "build": "생존", "weight": 8.0, "glyph": "둘",
+		"mods": [[&"fx_crowd", 0.10, 0.15, 0.21]], "lines": ["가까운 적이 셋 이상이면 받는 피해 -{0}%"], "perk": &"crowd"},
+	{"id": &"brace", "name": "맞은 뒤 막기", "group": "방", "build": "생존", "weight": 8.0, "glyph": "또",
+		"mods": [[&"fx_brace", 0.11, 0.16, 0.23]], "lines": ["맞은 뒤 3초 동안 받는 피해 -{0}%"], "perk": &"brace"},
+	{"id": &"rare", "name": "한 대 덜 아프게", "group": "방", "build": "생존", "weight": 8.0, "glyph": "한",
+		"mods": [[&"fx_rare", 0.08, 0.12, 0.17]], "lines": ["10초 동안 안 맞으면 다음에 맞는 피해 -{0}%"], "perk": &"rare"},
 	{"id": &"push", "name": "밀어내기", "group": "방", "build": "평타", "weight": 7.0, "glyph": "밀",
 		"mods": [[&"fx_push", 0.40, 0.60, 0.90]], "lines": ["평타가 적을 {0}% 더 멀리 밀어낸다"], "perk": &"push"},
 	# --- moving and casting ---
@@ -104,6 +131,10 @@ const CARDS: Array[Dictionary] = [
 		"mods": [[&"fx_killrun", 0.09, 0.13, 0.18]], "lines": ["처치하면 2초 동안 이동 속도 +{0}%"], "perk": &"killrun"},
 	{"id": &"slow", "name": "발목 잡기", "group": "유", "build": "기동", "weight": 8.0, "glyph": "발",
 		"mods": [[&"fx_slow", 0.14, 0.20, 0.28]], "lines": ["때린 적이 2초 동안 {0}% 느려진다"], "perk": &"slow"},
+	{"id": &"escape", "name": "급히 피하기", "group": "유", "build": "기동", "weight": 8.0, "glyph": "급",
+		"mods": [[&"fx_escape", 0.15, 0.22, 0.32]], "lines": ["빨간 자리 안에서는 이동 속도 +{0}%"], "perk": &"escape"},
+	{"id": &"prompt", "name": "스킬 바로 쓰기", "group": "유", "build": "스킬", "weight": 8.0, "glyph": "바", "needs": "skill",
+		"mods": [[&"fx_prompt", 1.3, 1.8, 2.3]], "units": ["n"], "lines": ["스킬이 준비되고 1초 안에 쓰면 쿨타임 -{0}초"], "perk": &"prompt"},
 	{"id": &"steady", "name": "덜 밀리기", "group": "유", "build": "생존", "weight": 7.0, "glyph": "덜",
 		"mods": [[&"fx_steady", 0.40, 0.60, 0.80]], "lines": ["맞았을 때 밀리고 멈추는 정도 -{0}%"], "perk": &"steady"},
 ]
@@ -132,9 +163,23 @@ const HEAVY_FROM := 0.10            # share of max health (after armour) that ma
 const RECAST_MAX := 5               # enemies per cast that count
 const KILLRUN_TIME := 2.0
 const SLOW_TIME := 2.0
+const LONE_R := 130.0               # nobody else within this many px of it (bodies' centres)
+const WALL_R := 90.0                # px from an edge of the floor to the enemy's edge
+const TAP_TIME := 3.0
+const FOLLOW_TIME := 5.0
+const DODGE_TIME := 3.0
+const HALT_RUN := 1.0               # seconds of running before the stop
+const HALT_TIME := 2.0
+const CROWD_N := 3                  # enemies ...
+const CROWD_R := 120.0              # ... this close: px from the hero to their edge (as 주먹세례)
+const BRACE_TIME := 3.0
+const RARE_TIME := 10.0
+const PROMPT_TIME := 1.0
 const PROC_SHARE := 0.04            # share of his damage that must come from procs for a "proc" card
 const CUE_GAP := 0.6                # seconds between two cues, whichever rules they belong to
 const M_MARK := &"perk_mark"        # enemy meta: marked by the trait until this world time
+const M_TAP := &"perk_tap"          # ... struck by a basic attack: a skill hits it harder until this world time
+const M_FRESH := &"perk_fresh"      # ... the trait has struck it once
 
 
 ## May this card be dealt to this hero now?
@@ -185,6 +230,20 @@ static func start(id: StringName, p: Player) -> void:
 		&"killrun": _killrun(p)
 		&"slow": _slow(p)
 		&"steady": _steady(p)
+		&"lone": _lone(p)
+		&"ranged": _ranged(p)
+		&"wall": _wall(p)
+		&"combo": _combo(p)
+		&"follow": _follow(p)
+		&"fresh": _fresh(p)
+		&"dodge": _dodge(p)
+		&"halt": _halt(p)
+		&"hold": _hold(p)
+		&"crowd": _crowd(p)
+		&"brace": _brace(p)
+		&"rare": _rare(p)
+		&"escape": _escape(p)
+		&"prompt": _prompt(p)
 		_:
 			push_error("Perks: no rule '%s'" % id)
 
@@ -248,6 +307,14 @@ static func _cue(p: Player) -> void:
 		return
 	p.vars[&"perk_cue"] = G.t + CUE_GAP
 	G.fx.ring(p.position, 44.0, 17.0, 0.22, p.job_accent(), 3.0, 0.5)
+
+
+## "빨간 자리": an enemy's warning that is still filling. `out` gets every one the hero stands in.
+static func _reds(p: Player, out: Array[Telegraph]) -> void:
+	out.clear()
+	for t: Telegraph in p.world.telegraphs:
+		if not t.fired and not t.cancelled and t.contains(p.position, Cfg.PLAYER_RADIUS):
+			out.append(t)
 
 
 # --- 흡혈 -------------------------------------------------------------------------------------------------
@@ -358,6 +425,36 @@ static func _windup(p: Player) -> void:
 			_boost(h, p.stats.get_stat(&"fx_windup")), OWNER)
 
 
+static func _lone(p: Player) -> void:
+	p.on(&"pre_hit", func(h: Hit, e: Enemy) -> void:
+		if alone(p, e):
+			_boost(h, p.stats.get_stat(&"fx_lone")), OWNER)
+
+
+static func alone(p: Player, e: Enemy) -> bool:
+	for o: Enemy in p.world.enemies:
+		if o != e and not o.dead and o.position.distance_squared_to(e.position) <= LONE_R * LONE_R:
+			return false
+	return true
+
+
+## 투석꾼 · 주술사 · 저격수 · 포격수, near or far.
+static func _ranged(p: Player) -> void:
+	p.on(&"pre_hit", func(h: Hit, e: Enemy) -> void:
+		if EnemyDB.DATA[e.kind].get("ranged", false):
+			_boost(h, p.stats.get_stat(&"fx_ranged")), OWNER)
+
+
+static func _wall(p: Player) -> void:
+	p.on(&"pre_hit", func(h: Hit, e: Enemy) -> void:
+		if at_wall(e):
+			_boost(h, p.stats.get_stat(&"fx_wall")), OWNER)
+
+
+static func at_wall(e: Enemy) -> bool:
+	return not Cfg.ARENA.grow(-(WALL_R + e.radius)).has_point(e.position)
+
+
 static func _mark(p: Player) -> void:
 	p.on(&"hit", func(h: Hit, e: Enemy) -> void:
 		if not h.is_direct() and h.tag != TAG and not e.dead:
@@ -420,6 +517,76 @@ static func _after(p: Player) -> void:
 	p.on(&"pre_hit", func(h: Hit, _e: Enemy) -> void:
 		if h.src == &"basic" and G.t < float(st[0]):
 			_boost(h, p.stats.get_stat(&"fx_after")), OWNER)
+
+
+static func _combo(p: Player) -> void:
+	p.on(&"hit", func(h: Hit, e: Enemy) -> void:
+		if h.src == &"basic" and not e.dead:
+			e.set_meta(M_TAP, G.t + TAP_TIME), OWNER)
+	p.on(&"pre_hit", func(h: Hit, e: Enemy) -> void:
+		if (h.src == &"skill" or h.src == &"sub") and G.t < float(e.get_meta(M_TAP, -1.0)):
+			_boost(h, p.stats.get_stat(&"fx_combo")), OWNER)
+
+
+## What 특성 강화 raises as well: everything that is not his own blow. (치명타 덤 is a share of such a blow.)
+static func _from_trait(h: Hit) -> bool:
+	return not h.is_direct() and h.tag != TAG and (h.mult != 0.0 or h.flat != 0.0)
+
+
+## Damage +k on such a hit, as 특성 강화 gives it. 주사위, 돼지 저금통, 튕기는 평타 and 터지는 치명타 carry what an own
+## blow was worth (mult 0), and no bonus of this kind was ever in an own blow: nothing is counted twice.
+static func _boost_trait(h: Hit, k: float) -> void:
+	h.mult *= 1.0 + k
+	h.flat *= 1.0 + k
+
+
+static func _follow(p: Player) -> void:
+	var until := [-1.0]
+	p.on(&"skill", func(_kind: StringName) -> void: until[0] = G.t + FOLLOW_TIME, OWNER)
+	p.on(&"pre_hit", func(h: Hit, _e: Enemy) -> void:
+		if G.t < float(until[0]) and _from_trait(h):
+			_boost_trait(h, p.stats.get_stat(&"fx_follow")), OWNER)
+
+
+static func _fresh(p: Player) -> void:
+	p.on(&"pre_hit", func(h: Hit, e: Enemy) -> void:
+		if _from_trait(h) and not e.has_meta(M_FRESH):
+			e.set_meta(M_FRESH, true)
+			_boost_trait(h, p.stats.get_stat(&"fx_fresh")), OWNER)
+
+
+## Out of a warning while it is still filling, on his own feet: one that went off over him, or whose enemy fell,
+## does not count.
+static func _dodge(p: Player) -> void:
+	var until := [-1.0]
+	var was: Array[Telegraph] = []
+	var now: Array[Telegraph] = []
+	p.on(&"update", func(_dt: float) -> void:
+		_reds(p, now)
+		for t in was:
+			if not t.fired and not t.cancelled and not now.has(t):
+				if G.t >= float(until[0]):
+					_cue(p)
+				until[0] = G.t + DODGE_TIME
+		was.assign(now), OWNER)
+	p.on(&"pre_hit", func(h: Hit, _e: Enemy) -> void:
+		if G.t < float(until[0]):
+			_boost(h, p.stats.get_stat(&"fx_dodge")), OWNER)
+
+
+static func _halt(p: Player) -> void:
+	var st := [0.0, -1.0]                          # seconds he has been running, until
+	p.on(&"update", func(dt: float) -> void:
+		var v := p.vel.length_squared()
+		if v > RUN_SPEED * RUN_SPEED:
+			st[0] += dt
+		elif v < STAND_SPEED * STAND_SPEED:
+			if float(st[0]) >= HALT_RUN:
+				st[1] = G.t + HALT_TIME
+			st[0] = 0.0, OWNER)
+	p.on(&"pre_hit", func(h: Hit, _e: Enemy) -> void:
+		if G.t < float(st[1]):
+			_boost(h, p.stats.get_stat(&"fx_halt")), OWNER)
 
 
 static func _long(p: Player) -> void:
@@ -517,6 +684,45 @@ static func _cover(p: Player) -> void:
 			h.amount *= 1.0 - p.stats.get_stat(&"fx_cover"), OWNER)
 
 
+static func _hold(p: Player) -> void:
+	p.on(&"pre_hurt", func(h: Hit) -> void:
+		if p.cd_skill.ready():
+			h.amount *= 1.0 - p.stats.get_stat(&"fx_hold"), OWNER)
+
+
+static func _crowd(p: Player) -> void:
+	p.on(&"pre_hurt", func(h: Hit) -> void:
+		var n := 0
+		for e: Enemy in p.world.enemies:
+			if not e.dead and gap(p, e) <= CROWD_R:
+				n += 1
+		if n >= CROWD_N:
+			h.amount *= 1.0 - p.stats.get_stat(&"fx_crowd"), OWNER)
+
+
+static func _brace(p: Player) -> void:
+	var until := [-1.0]
+	p.on(&"hurt", func(_h: Hit) -> void: until[0] = G.t + BRACE_TIME, OWNER)
+	p.on(&"pre_hurt", func(h: Hit) -> void:
+		if G.t < float(until[0]):
+			h.amount *= 1.0 - p.stats.get_stat(&"fx_brace"), OWNER)
+
+
+## Ready when the card is taken. The ring shows once that the next blow is the soft one.
+static func _rare(p: Player) -> void:
+	var st := [-RARE_TIME, true]                   # last blow at, ring shown
+	p.on(&"hurt", func(_h: Hit) -> void:
+		st[0] = G.t
+		st[1] = false, OWNER)
+	p.on(&"pre_hurt", func(h: Hit) -> void:
+		if G.t - float(st[0]) >= RARE_TIME:
+			h.amount *= 1.0 - p.stats.get_stat(&"fx_rare"), OWNER)
+	p.on(&"update", func(_dt: float) -> void:
+		if not st[1] and G.t - float(st[0]) >= RARE_TIME and p.world.alive_count() > 0:
+			st[1] = true
+			_cue(p), OWNER)
+
+
 static func _push(p: Player) -> void:
 	p.on(&"pre_hit", func(h: Hit, _e: Enemy) -> void:
 		if h.src == &"basic":
@@ -562,3 +768,38 @@ static func _slow(p: Player) -> void:
 	p.on(&"hit", func(h: Hit, e: Enemy) -> void:
 		if h.is_direct() and not e.dead:
 			e.add_slow(1.0 - p.stats.get_stat(&"fx_slow"), SLOW_TIME), OWNER)
+
+
+## A buff on the stat sheet, touched only when he steps in, steps out, or takes another copy.
+static func _escape(p: Player) -> void:
+	var cur := [0.0]
+	var reds: Array[Telegraph] = []
+	p.on(&"update", func(_dt: float) -> void:
+		_reds(p, reds)
+		var want := 0.0 if reds.is_empty() else p.stats.get_stat(&"fx_escape")
+		if want == cur[0]:
+			return
+		cur[0] = want
+		if want > 0.0:
+			p.stats.add(&"perk_escape", &"move", want, "buff")
+		else:
+			p.stats.remove(&"perk_escape"), OWNER)
+
+
+## Each button by itself. A press that was waiting for the very step it came back is the quickest there is.
+static func _prompt(p: Player) -> void:
+	var since := {&"skill": -1.0, &"sub": -1.0}    # when it came back; -1 = it is still running
+	p.on(&"update", func(_dt: float) -> void:
+		since[&"skill"] = _since(p.cd_skill, since[&"skill"])
+		since[&"sub"] = _since(p.cd_sub, since[&"sub"]), OWNER)
+	p.on(&"skill", func(kind: StringName) -> void:
+		var at := float(since.get(kind, -INF))
+		if at < 0.0 or G.t - at <= PROMPT_TIME:
+			(p.cd_sub if kind == &"sub" else p.cd_skill).refund(p.stats.get_stat(&"fx_prompt"))
+		since[kind] = -1.0, OWNER)
+
+
+static func _since(cd: Cooldown, at: float) -> float:
+	if not cd.ready():
+		return -1.0
+	return G.t if at < 0.0 else at
