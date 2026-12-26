@@ -149,8 +149,8 @@ FIRE = (   # which way it bursts (deg, how far, how wide): three that run togeth
 
 
 def boom(f, v):
-    """an explosion: a black slap with fire in it · it bursts, most of it to one side, too bright to see in the middle, bits of the
-    thing fly · burnt out: the same tongues further out, only paper and ink now, a hole where it was · what is left of them · scraps"""
+    """an explosion: a black slap with fire in it · smoke rolls out of it in dabs, a big heap one
+    side and a small one the other, nothing in the middle but light · further, dry · what is left of them · scraps"""
     p = Page(410, 410, 500 + 100 * v + f)
     c = p.c
     m = 1 if v % 2 == 0 else -1
@@ -163,29 +163,25 @@ def boom(f, v):
         fan(p, [((P(a + 180, 34), P(a, 20), P(a + 5, r * .74)), w) for a, r, w in (F[4], F[2], F[1], F[0])], INK, 4, .2)
         fan(p, [((P(F[0][0] + 180, 22), P(F[0][0], 14), P(F[0][0], 74)), 40), ((P(F[4][0], 8), P(F[4][0], 30), P(F[4][0], 56)), 22)], COL, 0, .2)
         p.stroke([P(F[0][0] + 170, 14), P(F[0][0], 12), P(F[0][0] - 6, 44)], 16, WHT, .3, .6, .2, dry=.4)
-    elif f == 1:
-        fan(p, [(tongue(a, 6, r), w) for a, r, w in F[::-1]], COL, 7.5, .3)
-        # the middle: paper, dragged out along the big side
-        for i, w in ((4, 22), (2, 24), (1, 24), (0, 46)):
-            a, r, _ = F[i]
-            p.stroke([P(a + 180, 20), P(a - 3 * m, r * .28), P(a + 2 * m, r * .6)], w, WHT, press=[(0, .5), (.3, 1), (.7, .5), (1, .05)], rough=.18, dry=.5, tines=2)
-        for i, (a, r, s0, form) in enumerate(((-2, 158, 42, SLAB), (112, 134, 34, SHARD), (208, 156, 30, CORNER))):
-            bit(p, P(F[0][0] + a * m, r), s0, a, form, WHT if i != 1 else INK, 5, 7 if i != 1 else 0, flip=m, thin=.7)
-        for a, r, s0 in ((-46, 170, 12), (74, 150, 10), (250, 140, 13), (160, 166, 8)):
-            grit(p, P(F[0][0] + a * m, r), s0, a)
-    elif f == 2:
-        fan(p, [((P(F[i][0] + 180, 26), P(F[i][0] - 2 * m, F[i][1] * .5), P(F[i][0] + 9 * m, min(F[i][1] + 18, 176))), F[i][2] * (1.16 if i else .96)) for i in (4, 2, 1, 0)], WHT, 6.4, .2, .3)
-        # where the fire was the paper shows; a last of it hangs in the big side; the smoke turns, dry strokes of an empty brush
-        for i, u0, u1, k in ((0, .34, .86, .34), (4, .4, .8, .3), (1, .3, .6, .24)):
-            a, r, w = F[i]
-            p.stroke([P(a - 3 * m, r * u0), P(a + 3 * m, r * (u0 + u1) / 2), P(a + 8 * m, r * u1)], w * k, COL, .2, .8, .22, dry=.6, tines=2)
-        for i, u0, u1, d, w in ((0, .5, 1.02, -15, 13), (2, .36, .92, -9, 11), (1, .5, .96, -8, 9), (4, .3, .9, 14, 10), (3, .3, .9, 0, 7), (5, .4, 1, 0, 7), (0, .22, .5, 16, 9)):
-            a, r, _ = F[i]
-            p.stroke([P(a + d * m, r * u0), P(a + (d + 7) * m, r * (u0 + u1) / 2), P(a + (d + 4) * m, r * u1)], w, INK, .3, .7, .2, dry=.9, tines=1)
-        for i, (a, r, s0, form) in enumerate(((-6, 176, 34, SLAB), (112, 156, 28, SHARD), (212, 170, 24, CORNER))):
-            bit(p, P(F[0][0] + a * m, r), s0, a + 1.4, form, WHT if i != 1 else INK, 4.8, 5 if i != 1 else 0, flip=m, thin=.66)
-        for a, r, s0 in ((-46, 182, 10), (74, 168, 9), (250, 160, 11)):
-            grit(p, P(F[0][0] + a * m, r), s0, a)
+    elif f <= 2:
+        # smoke that rolls out: dabs of a full brush, each turned over at its end, a heap of three with the fire in it on the big
+        # side, a small heap behind, paper between them; the middle is empty, too bright to see. Then the same, further out and dry
+        g, th, dr = ((1.0, 1.0, .16), (1.32, .74, .55))[f - 1]
+        A = F[0][0]
+        for a, r0, r1, w in ((-6, 16, 92, 46), (-40, 30, 78, 20), (150, 30, 84, 22)):
+            p.stroke([P(A + a * m, r0 * (1 + 1.3 * (f - 1))), P(A + (a + 3) * m, (r0 + r1) * .5 * g), P(A + (a + 2) * m, r1 * g)], w * th, COL, press=[(0, .2), (.4, 1), (.8, .8), (1, .3)], rough=.2, dry=.35 + .3 * (f - 1), tines=3)
+        for a, r, w, k, tone in ((-128, 118, 22, 1, INK), (186, 78, 30, 1, INK), (152, 112, 56, -1, COL), (-46, 104, 58, -1, COL), (-24, 70, 44, 1, INK), (34, 88, 50, 1, INK), (-6, 134, 92, 1, COL)):
+            r = min(r * g, 178 - w * th * .3)
+            q = [P(A + (a - 22 * k * 90 / r) * m, r * .74), P(A + (a - 7 * k) * m, r * 1.0), P(A + (a + 14 * k * 90 / r) * m, r * .98), P(A + (a + 27 * k * 90 / r) * m, r * .78)]
+            pr = [(0, .3), (.3, .9), (.62, 1), (.88, .6), (1, .12)]
+            p.stroke(q, w * th + 10, INK, press=pr, rough=.17, dry=dr, tines=3)
+            if tone is COL:
+                p.stroke([(x * .95 + c[0] * .05, y * .95 + c[1] * .05) for x, y in q], w * th * .66, COL, press=pr, rough=.18, dry=.2 + .25 * (f - 1), tines=2)
+            p.stroke([P(A + (a - 14 * k * 90 / r) * m, r * .82), P(A + a * m, r * .97), P(A + (a + 13 * k * 90 / r) * m, r * .9)], w * th * .2, WHT, .3, .6, .2, dry=.5, tines=1)
+        for i, (a, r, s0, form) in enumerate(((22, 172, 38, SLAB), (112, 146, 32, SHARD), (218, 160, 28, CORNER))):
+            bit(p, P(A + a * m, min(r + 12 * (f - 1), 180)), s0 - 5 * (f - 1), a + 1.4 * (f - 1), form, WHT if i != 1 else INK, 5, 7 if i != 1 else 0, flip=m, thin=.7)
+        for a, r, s0 in ((-76, 170, 12), (74, 156, 10), (250, 146, 13), (172, 168, 8)):
+            grit(p, P(A + a * m, min(r + 12 * (f - 1), 184)), s0 - (f - 1), a)
     elif f == 3:
         for i, (a, r, w) in enumerate(F):
             if i in (3, 6):
@@ -302,18 +298,19 @@ def pop_soft(f, v):
         for a, r0, r1, w in ((2.8, 70, 128, 17), (-2.66, 66, 104, 10), (3.36, 80, 134, 8)):
             p.dash(a * m, r0, r1, w, INK, head=.1, tail=.9, dry=.6)
     elif f == 1:
-        #   dragged off along the blow: torn ends, the colour in it, paper where the brush ran dry
-        M = []
-        for i, ((a, b, c), w, pr) in enumerate(W):
-            q = (1, .84, .92, .7, .96, .9)[i]
-            e = (b[0] + (c[0] - b[0]) * q, b[1] + (c[1] - b[1]) * q)
-            M.append((((a[0] + 14, a[1]), b, e), w * (1.02, 1.9, 1.9, 1.9, 2.1, 1.7)[i]))
-        fan(p, M[::-1], COL, 6.6, .3, .2)
-        (a, b, c) = W[0][0]
-        p.stroke([T(-18, -20), ((a[0] + 2 * b[0]) / 3, (a[1] + 2 * b[1]) / 3 - 20), ((b[0] + c[0]) / 2, (b[1] + c[1]) / 2 - 10)], 17, WHT, press=[(0, .3), (.2, 1), (.55, .5), (.7, .8), (1, .05)], rough=.2, dry=.5, tines=1)
-        for u, z, l, w in ((-6, 18, 92, 13), (30, 34, 58, 9), (14, -40, 54, 8)):
-            p.stroke([T(u, z), T(u + l * .5, z - 4), T(u + l, z - 1)], w, WHT, .3, .6, .2, dry=.7, tines=1)
-        for (q, _, _), g, l, w, col in ((W[0], 20, 34, 18, WHT), (W[1], 18, 28, 15, INK), (W[2], 16, 24, 13, WHT), (W[4], 22, 22, 12, INK)):
+        # it is torn off the paper in licks, every one thin behind and heavy in front, none beside the other: a big one that drags the
+        # rest along, two flung wide; what stays on the spot is dry
+        HEAVY = [(0, .1), (.2, .32), (.45, .6), (.74, .96), (.86, 1), (.94, .74), (1, .16)]
+        for u, z, l, w in ((-44, 0, 86, 34), (-30, -30, 60, 15), (-32, 28, 66, 17)):
+            p.stroke([T(u, z), T(u + l * .5, z * 1.12), T(u + l, z * 1.3)], w, INK, press=[(0, .3), (.25, 1), (.7, .7), (1, .06)], rough=.2, dry=.55, tines=3)
+        for i, u0, u1, w, fill in ((3, .1, .8, 1.5, INK), (4, .2, .8, 1.35, INK), (5, .1, .74, 1.3, WHT), (2, .08, .84, 1.3, WHT), (1, .08, .84, 1.12, COL), (0, .0, .86, .98, COL)):
+            c = curve(W[i][0], 60)[int(60 * u0):int(60 * u1) + 1]
+            sheet(p, [([tuple(q) for q in c[::6]], W[i][1] * w, HEAVY)], fill, 6.2 if i < 3 else 5, (.5, .9))
+            if i == 0:
+                p.stroke([tuple(q + (0, -13)) for q in c[16:44:6]], 16, WHT, .3, .5, .2, dry=.35, tines=1)
+            elif i == 1:
+                p.stroke([tuple(q + (-2, -5)) for q in c[22:44:6]], 8, WHT, .3, .5, .2, dry=.3)
+        for (q, _, _), g, l, w, col in ((W[0], 20, 32, 17, WHT), (W[1], 16, 26, 14, INK), (W[4], 20, 22, 12, INK)):
             c = q[2]
             t = math.atan2(c[1] - q[1][1], c[0] - q[1][0])
             glob(p, polar(c, t + R(-.25, .25), g), t, l, w, col, 4.8)
