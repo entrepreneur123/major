@@ -1,25 +1,55 @@
 class_name Enemy
 extends Actor
 ## Base class for every enemy. Subclasses (src/enemies/*.gd) override setup(), think() and
-## draw_body(); everything else (spawn-in, flinch, knockback, stacks, HP bar, death) is shared.
+## draw_body(); everything else (spawn-in, formation post, flinch, knockback, stacks, HP bar, death)
+## is shared.
 ##
 ## ---- Writing an enemy -----------------------------------------------------------------------------
 ##   func setup() -> void          set radius, body_h, any state. hp / dmg / speed are already
 ##                                 filled from EnemyDB and scaled for the stage.
-##   func think(dt) -> void        AI, called every frame while not spawning / staggered / stunned.
-##                                 Drive it with `state` + `st` (seconds in the state) and set_state().
+##   func think(dt) -> void        AI, called every frame while not spawning / holding its post /
+##                                 staggered / stunned. Drive it with `state` + `st` (seconds in the
+##                                 state) and set_state().
 ##   func draw_body() -> void      draw in FIGURE space (origin at the feet, +x = facing, y down).
 ##                                 Use tint() for the body colour so hit flashes work.
+##   func on_march(dt, px) -> void optional: animate the walk to its formation post (default: a hop).
 ##   Attacks MUST be telegraphed: warn_circle / warn_sector / warn_strip draw the true hit area on
 ##   the ground, damage the player if it is inside when the windup ends, then call `then`.
 ##   Regular enemies must hold an attack token before starting a windup: if want_token(): ...
 ##   (the base class releases it on flinch / death; call release_token() when the attack is over).
 ##   Minimum windup 0.45 s (bosses 0.55 s). Every attack must be escapable by walking.
 ##   Sequencing: after(sec, func) runs later on the world clock and is skipped if this enemy died.
-##   Body colours: Ink.INK_SOFT body (tint()), Ink.PAPER details, Ink.RED only for the dangerous bit.
+##   Body colours: Pal.ENEMY body (tint()), Pal.LIGHT details, Pal.DANGER only for the dangerous bit.
+##
+## ---- FORMATION POST (the Director's designed formations, src/stages/formations.gd) -------------------
+##   An enemy spawned with opts "post" HOLDS A POST. It arrives (pops in at the post, DROPS onto it
+##   or WALKS to it from outside the court), then stands there: `posted` is true, it can be targeted
+##   and hit, it faces the hero — but think() does not run. It is RELEASED (release()) when
+##     · its time comes: `release_at` (always finite — nothing waits forever),
+##     · it is hit or stunned,
+##     · the hero walks within `wake_r` of it,
+##     · a member of its `squad` was attacked or approached (World.alert_squad: row-mates first,
+##       the rest in a ripple), or the Director says so (World.release_posts).
+##   From then on think() runs exactly as for any enemy, so every kind works in a formation without
+##   knowing about it. A kind with a `leash` (EnemyDB: the ranged ones) keeps to its post after the
+##   release: keep_range() will not take it further away than leashed() allows.
+##   Nothing attacks from a post, from the air or from outside the court: tokens are refused there.
 
 const SPAWN_TIME := 0.6
 const FLINCH_TIME := 0.25
+const POP_TIME := 0.34               # a formation member's pop-in (the tail of the SPAWN_TIME animation)
+const DROP_WARN := 0.16              # a DROP arrival: its shadow shows on the post this long before the body ...
+const DROP_FALL := 0.26              # ... streaks down in this long (together = Formations.DROP_TIME)
+const DROP_ABOVE := 190.0            # it starts this far above the court's top line: above the top of the screen
+const HEAD_ROOM_MAX := 232.0         # head room: knockback never carries a body's head over the court's top line
+const HEAD_ROOM_PAD := 6.0           # (the tallest bodies are treated as this tall, see head_line())
+const MARCH_MUL := 1.4               # a WALK arrival marches this much faster than its normal walk
+const MARCH_MIN := 150.0             # ... and never slower than this (px/s, before MARCH_MUL)
+const RELEASE_GRACE := 0.35          # no attack token for this long after it leaves its post
+const LEASH_HOLD := 6.0              # a leash starts to lengthen this long after the release ...
+const LEASH_GROW := 30.0             # ... by this many px per second ...
+const LEASH_MAX := 3.0               # ... up to this many times its length: it keeps to its part of the court
+const SAFE_R := 120.0                # nothing arrives closer to the hero than this
 
 var kind: StringName = &""
 var title: String = ""
@@ -58,6 +88,27 @@ var spawn_delay: float = 0.0
 var off_screen_t: float = 0.0
 var orb_drop: bool = false
 var no_orbs: bool = false            # true = never drops a heal orb, not even the random one (분열 조각)
+
+# formation post (see the header and "# --- helpers for subclasses ---")
+var posted: bool = false             # true = holding its formation post: think() does not run yet
+var has_post: bool = false
+var post: Vector2 = Vector2.ZERO     # where it stands in the formation
+var arrival: StringName = &""        # how it gets there: &"" pop-in | &"drop" | &"walk"; &"" again once it stands
+var release_at: float = 0.0          # world time of the time-based release
+var squad: int = 0                   # formation wave id: an attack on one member alerts the others
+var row: int = 0                     # its row inside the wave (0 = nearest the hero's mark)
+var wake_r: float = 0.0              # the hero this close wakes it (0 = off)
+var wake_on: StringName = &""        # &"midline": the Director releases it when the hero crosses the midline
+var leash: float = 0.0               # > 0: after the release it keeps within this many px of `post`
+var is_champ: bool = false           # the big one of a boss-slot formation
+var _post_hp: float = 0.0
+var _post_face: int = 0              # != 0: fixed facing while it holds the post
+var _leash_t0: float = 0.0
+var _march_from: Vector2 = Vector2.ZERO
+var _march_phase: float = 0.0
+var _drop_h: float = 0.0             # DROP arrival: the height it falls from, and the seconds since it began
+var _drop_t: float = 0.0
+var _arrived: bool = false           # the spawn delay is over and the arrival has begun
 
 var _stacks: Dictionary = {}         # id -> {"n": int, "until": float, "max": int}
 var _vuln: Dictionary = {}           # id -> {"add": float, "until": float}
@@ -99,12 +150,24 @@ func on_death(_h: Hit) -> void:
 	pass
 
 
+## Animate the walk to the formation post (arrival &"walk"): called every tick it marches, with
+## the px it moved this tick. The base moves the body; this only poses it. Default: a marching hop
+## that squashes on every footfall and stretches at the top, which reads on every body shape.
+## Rigged kinds override it with their run cycle.
+func on_march(_dt: float, px: float) -> void:
+	_march_phase += px * 0.05
+	var k := absf(sin(_march_phase))
+	z = k * 12.0
+	vz = 0.0
+	squash = Vector2(1.1 - 0.17 * k, 0.9 + 0.21 * k)
+
+
 # --- helpers for subclasses ---------------------------------------------------------------------------
 
 func tint() -> Color:
 	if dying_t >= 0.0:
-		return Ink.INK
-	return Ink.RED if flash > 0.0 else body_col
+		return Pal.DARK
+	return Pal.DANGER if flash > 0.0 else body_col
 
 
 func set_state(s: StringName) -> void:
@@ -185,6 +248,7 @@ func circle_player(ring: float, dt: float, speed_mult: float = 0.6) -> void:
 ## side but ~600 up and ~500 down, so the goal point is squeezed to |dx| <= `max_dx` and the rest of
 ## the distance is taken vertically (above the hero by preference when already above, else below).
 ## Returns true while it is inside the band (a good moment to start aiming).
+## A leashed formation member (ranged kinds) takes the nearest point to that goal its leash allows.
 func keep_range(dt: float, d_min: float, d_max: float, speed_mult: float = 1.0, max_dx: float = 300.0) -> bool:
 	var pp := world.player.position
 	var v := position - pp
@@ -199,7 +263,7 @@ func keep_range(dt: float, d_min: float, d_max: float, speed_mult: float = 1.0, 
 		var dx := signf(goal.x - pp.x) * max_dx
 		var dy := sqrt(maxf(0.0, want * want - max_dx * max_dx))
 		goal = pp + Vector2(dx, dy if v.y >= 0.0 else -dy)
-	goal = Mx.clamp_to_rect(goal, Cfg.ARENA, Cfg.ARENA_PAD + 20.0)
+	goal = leashed(Mx.clamp_to_rect(goal, Cfg.ARENA, Cfg.ARENA_PAD + 20.0))
 	var off := goal - position
 	var inside := d >= d_min and d <= d_max and absf(v.x) <= max_dx + 30.0
 	if off.length() > 8.0:
@@ -213,6 +277,8 @@ func keep_range(dt: float, d_min: float, d_max: float, speed_mult: float = 1.0, 
 func want_token(ranged: bool = false, charge: bool = false) -> bool:
 	if token:
 		return true
+	if posted:
+		return false
 	return world.request_token(self, ranged, charge)
 
 
@@ -306,12 +372,81 @@ func cancel_telegraphs() -> void:
 func shoot(from: Vector2, dir: Vector2, proj_speed: float, proj_radius: float, amount: float, max_range: float, opts: Dictionary = {}) -> Projectile:
 	var spec := {
 		"team": 1, "pos": from, "vel": dir.normalized() * proj_speed, "radius": proj_radius, "amount": amount,
-		"range": max_range, "style": opts.get("style", &"stone"), "col": opts.get("col", Ink.INK),
+		"range": max_range, "style": opts.get("style", &"stone"), "col": opts.get("col", Pal.DARK),
 		"knock": opts.get("knock", 24.0), "height": opts.get("height", 40.0),
 	}
 	if opts.has("on_end"):
 		spec["on_end"] = opts.on_end
 	return world.shoot(spec)
+
+
+# formation post ..........................................................................................
+
+## Give this enemy a formation post. Called by World.spawn_enemy when its opts carry "post": true.
+##   o: "arrive" &"stand" (default) | &"drop" | &"left" | &"right" | &"top" | &"bottom"
+##      "release_in" seconds from now (spawn) until the time-based release
+##      "squad", "row", "wake_r", "wake" (&"midline" = the Director releases it), "face" (±1)
+func hold_post(at: Vector2, o: Dictionary) -> void:
+	has_post = true
+	posted = true
+	post = at
+	var how: StringName = o.get("arrive", &"stand")
+	if how == &"drop":
+		arrival = &"drop"
+	elif Formations.is_walk(how):
+		arrival = &"walk"
+		_march_from = Formations.entry(at, how)
+		position = _march_from
+	else:
+		arrival = &""
+	release_at = G.t + float(o.get("release_in", 3.0))
+	squad = int(o.get("squad", 0))
+	row = int(o.get("row", 0))
+	wake_r = float(o.get("wake_r", 0.0))
+	var wk: StringName = o.get("wake", &"")
+	wake_on = wk if wk == &"midline" else &""
+	leash = EnemyDB.leash(kind)
+	_post_face = int(o.get("face", 0))
+	if _post_face != 0:
+		facing = _post_face
+	_post_hp = hp
+
+
+## Leave the post: from now on think() runs. `alert` = it was attacked or approached, so the rest of
+## its formation wakes too (World.alert_squad). Safe to call on an enemy that holds no post.
+func release(alert: bool = false) -> void:
+	if not posted:
+		return
+	posted = false
+	arrival = &""
+	targetable = true
+	_leash_t0 = G.t
+	no_token_until = maxf(no_token_until, G.t + RELEASE_GRACE)
+	st = 0.0
+	if stagger_t <= 0.0 and stun_t <= 0.0:
+		pop_squash(0.88, 1.16)
+	if alert:
+		world.alert_squad(self)
+
+
+## Where a leashed formation member may go when it wants to be at `goal`: no further from its post
+## than its leash. LEASH_HOLD seconds after the release the leash starts to lengthen (so a kind whose
+## range band does not fit round its post can still find a firing spot), but never past LEASH_MAX
+## times its length: a caster holds its part of the court, it does not kite round the whole of it.
+func leashed(goal: Vector2) -> Vector2:
+	if leash <= 0.0 or not has_post:
+		return goal
+	var grown := minf(maxf(0.0, G.t - _leash_t0 - LEASH_HOLD) * LEASH_GROW, leash * (LEASH_MAX - 1.0))
+	return post + (goal - post).limit_length(leash + grown)
+
+
+func march_speed() -> float:
+	return maxf(speed, MARCH_MIN) * MARCH_MUL * speed_mul()
+
+
+## The highest its feet may stand for its whole body to be inside the court's top line.
+func head_line() -> float:
+	return Cfg.ARENA.position.y + minf(body_h * draw_scale, HEAD_ROOM_MAX) + HEAD_ROOM_PAD
 
 
 ## Damage the player directly (use telegraphs instead whenever possible).
@@ -443,7 +578,9 @@ func tick(dt: float) -> void:
 	if dying_t >= 0.0:
 		dying_t += dt
 		squash = Vector2(1.0 + dying_t * 1.2, 1.0 + dying_t * 1.2)
+		var from_y := position.y
 		tick_body_light(dt)
+		_keep_head_in(from_y)
 		queue_redraw()
 		return
 	st += dt
@@ -452,23 +589,146 @@ func tick(dt: float) -> void:
 			spawn_delay -= dt
 			st = 0.0
 			return
-		if st >= SPAWN_TIME:
+		if not _arrived:
+			_arrive_begin()
+		if state == &"spawn" and st >= SPAWN_TIME:
 			targetable = true
 			no_token_until = G.t + 0.8
 			set_state(&"idle")
 			pop_squash(0.8, 1.2)
-			Sfx.play(&"enemy_leap", 0.35, 0.7)
+			_post_hp = hp
+			if not has_post:
+				Sfx.play(&"enemy_leap", 0.35, 0.7)
+	elif posted:
+		_tick_post(dt)
 	elif stagger_t > 0.0:
 		stagger_t -= dt
 	elif stun_t > 0.0:
 		pass
 	else:
+		var y0 := position.y
 		think(dt)
+		_stay_under_top(y0)
 	off_screen_t = 0.0 if world.on_screen(position, 20.0) else off_screen_t + dt
+	var outside := posted and arrival == &"walk" and not targetable
+	var keep := position
 	tick_body(dt)
+	if outside:
+		position = keep              # still walking in from outside the court: not clamped to it yet
+	else:
+		_keep_head_in(keep.y)
+		if posted and arrival == &"" and state != &"spawn" and absf(squash.y - 1.0) < 0.07:
+			# standing at the post: breathe, each on its own beat (eased in, so a pop settles into it)
+			var b := sin(G.t * (2.3 + float(seed_id % 7) * 0.12) + float(seed_id % 628) * 0.01) * 0.05
+			squash = squash.lerp(Vector2(1.0 - b, 1.0 + b), 0.25)
 	if use_rig:
 		Rig.solve(pose, j, rig_scale)
 	queue_redraw()
+
+
+## The spawn delay is over: start the arrival. Nothing arrives on top of the hero.
+func _arrive_begin() -> void:
+	_arrived = true
+	if not has_post:
+		return
+	post = world.clear_of_hero(post, SAFE_R)
+	match arrival:
+		&"drop":
+			position = post
+			_drop_h = post.y - Cfg.ARENA.position.y + DROP_ABOVE
+			_drop_t = 0.0
+			z = _drop_h
+			vz = 0.0
+			targetable = false
+			set_state(&"idle")
+			face_player()
+		&"walk":
+			position = _march_from
+			targetable = false
+			set_state(&"idle")
+		_:
+			position = post
+			st = SPAWN_TIME - POP_TIME
+
+
+## Holding a formation post: finish the arrival, then stand, watch the hero and wait for a reason to
+## leave (see the header). think() does not run here.
+func _tick_post(dt: float) -> void:
+	if arrival == &"drop":
+		# its shadow stands on the post first; then the body streaks down from above the screen
+		_drop_t += dt
+		var u := clampf((_drop_t - DROP_WARN) / DROP_FALL, 0.0, 1.0)
+		if u < 1.0:
+			z = maxf(_drop_h * (1.0 - lerpf(u, u * u, 0.6)), 1.0)
+			vz = 0.0
+			if u > 0.0:
+				squash = Vector2(0.8, 1.28)
+			return
+		_land()
+	elif arrival == &"walk":
+		_march(dt)
+		if not targetable:
+			return                   # still outside the court
+	elif _post_face == 0:
+		face_player()
+	if hp < _post_hp - 0.001 or stun_t > 0.0:
+		release(true)
+	elif G.t >= release_at:
+		release(false)
+	elif wake_r > 0.0 and dist_to_player() <= wake_r + radius:
+		release(true)
+
+
+func _land() -> void:
+	arrival = &""
+	z = 0.0
+	vz = 0.0
+	targetable = true
+	_post_hp = hp
+	release_at = maxf(release_at, G.t + 0.2)
+	pop_squash(1.42, 0.6)
+	_fx_land()
+
+
+func _fx_land() -> void:
+	G.fx.dust(position, 5)
+	G.fx.shake(0.1, 0.35)
+	Sfx.play(&"jump_land", 0.45, 0.85 + float(seed_id % 5) * 0.06)
+
+
+func _march(dt: float) -> void:
+	var v := post - position
+	var d := v.length()
+	var px := minf(d, march_speed() * dt)
+	if d > 0.5:
+		position += v / d * px
+		if absf(v.x) > 6.0:
+			facing = 1 if v.x > 0.0 else -1
+	on_march(dt, px)
+	if not targetable and Cfg.ARENA.grow(-Cfg.ARENA_PAD).has_point(position) and position.y >= minf(head_line(), post.y) - 0.5:
+		targetable = true            # its whole body has stepped into the court: now it can be fought
+		_post_hp = hp
+	if d <= 1.0:
+		arrival = &""
+		z = 0.0
+		vz = 0.0
+		pop_squash(1.14, 0.88)
+
+
+## Knockback never carries a body up out of the top of the court: its feet stop where its head would
+## cross the top line. (A body that walked higher by itself is only kept from being pushed further.)
+func _keep_head_in(y_before: float) -> void:
+	if position.y < y_before:
+		position.y = maxf(position.y, minf(y_before, head_line()))
+
+
+## ... nor does it walk up there by itself — unless the hero stands that high too, so that no spot
+## of the court is ever out of an enemy's reach.
+func _stay_under_top(y_before: float) -> void:
+	if position.y < y_before:
+		var line := head_line()
+		if position.y < line and world.player.position.y > line:
+			position.y = minf(y_before, line)
 
 
 func tick_body_light(dt: float) -> void:

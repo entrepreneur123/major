@@ -3,11 +3,16 @@ extends Enemy
 ## Loop: approach to 60 px → windup (front fan) → slash → recover. Circles the player while it
 ## waits for an attack token.
 
+## ONE-SCREEN COURT: in a formation it holds its post (Enemy base), marches in on its own legs
+## (on_march) and, once released, closes in; the ones without an attack token keep a ring just
+## outside sword reach, so a rank of them wraps round the hero instead of queueing behind each other.
 const REACH := 74.0
 const HALF_DEG := 55.0
 const WINDUP := 0.55
 const RECOVER := 0.8
 const BLADE := 30.0
+const WAIT_RING := 128.0         # circles the hero at this distance while it waits its turn
+const CLOSE_IN := 150.0          # outside this it walks straight at the hero, turn or not
 
 static var STANCE: PackedFloat32Array = Rig.pose({
 	"torso": 10, "head": -4, "armF": 40, "elbowF": 70, "weaponF": -60, "armB": -10, "elbowB": 30, "legF": 16, "kneeF": 14, "legB": -14, "kneeB": 10,
@@ -35,7 +40,7 @@ func think(dt: float) -> void:
 	match state:
 		&"idle":
 			var d := dist_to_player()
-			if d > 64.0 and (token or d > 170.0):
+			if d > 64.0 and (token or d > CLOSE_IN):
 				walk_to(world.player.position, dt)
 				_run_phase += move_speed() * dt * 0.052
 				Rig.run(_target, STANCE, _run_phase)
@@ -48,7 +53,7 @@ func think(dt: float) -> void:
 				if want_token():
 					walk_to(world.player.position, dt)
 				else:
-					circle_player(150.0, dt)
+					circle_player(WAIT_RING + float(seed_id % 5) * 9.0, dt)
 				_run_phase += move_speed() * dt * 0.03
 				Rig.run(_target, STANCE, _run_phase)
 			Rig.blend(pose, pose, _target, clampf(dt * 18.0, 0.0, 1.0))
@@ -63,6 +68,13 @@ func think(dt: float) -> void:
 			if st >= RECOVER:
 				release_token()
 				set_state(&"idle")
+
+
+## Walking to its formation post: the run cycle instead of the base's hop.
+func on_march(_dt: float, px: float) -> void:
+	_run_phase += px * 0.052
+	Rig.run(_target, STANCE, _run_phase)
+	Rig.blend(pose, pose, _target, 0.35)
 
 
 func _slashed(_hit: bool) -> void:

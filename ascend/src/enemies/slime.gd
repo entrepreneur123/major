@@ -3,42 +3,53 @@ extends Enemy
 ## Loop: hop toward the player → squash (telegraph a circle on the player's position) → leap →
 ## land hit → rest flat.
 
+## ONE-SCREEN COURT: in a formation it waits at its post (Enemy base) and then comes on in hops. No
+## two slimes hop alike — pause and hop length are spread by seed, so a row breaks up into a rabble
+## as it advances instead of moving like one machine.
 const HOP_EVERY := 0.9
-const HOP_DIST := 110.0
-const ATTACK_RANGE := 150.0
+const HOP_DIST := 104.0
+const ATTACK_RANGE := 140.0
 const WINDUP := 0.5
 const LEAP_TIME := 0.4
 const HIT_R := 34.0
+const WAIT_RING := 96.0          # hops round the hero at about this distance while it waits its turn
 
 var _hop_from: Vector2
 var _hop_to: Vector2
 var _leap_to: Vector2
 var _tele: Telegraph
+var _pause: float = 0.25         # rest between two hops (by seed)
+var _reach: float = 1.0          # hop length multiplier (by seed)
 
 
 func setup() -> void:
 	radius = 20.0
 	body_h = 30.0
+	_pause = 0.16 + float(seed_id % 9) * 0.022
+	_reach = 0.86 + float(seed_id % 13) * 0.025
 
 
 func think(dt: float) -> void:
 	match state:
 		&"idle":
 			# small pause between hops
-			if st >= 0.25:
-				if dist_to_player() <= ATTACK_RANGE and want_token():
+			if st >= _pause:
+				var d := dist_to_player()
+				if d <= ATTACK_RANGE and want_token():
 					_leap_to = world.player.position
 					_tele = warn_circle(_leap_to, HIT_R, WINDUP, dmg, {"then": _landed})
 					set_state(&"windup")
 				else:
 					_hop_from = position
 					var v := to_player()
-					var step := minf(HOP_DIST, maxf(v.length() - 90.0, 30.0))
-					if not token and dist_to_player() < ATTACK_RANGE:
-						# waiting for a turn: hop sideways around the player
-						v = v.orthogonal() * (1.0 if seed_id % 2 == 0 else -1.0)
-						step = 70.0
-					_hop_to = position + v.normalized() * step
+					var step := minf(HOP_DIST * _reach, maxf(d - 90.0, 30.0))
+					if not token and d < ATTACK_RANGE:
+						# waiting for a turn: hop round the hero, drifting back out to the waiting ring
+						# so a crowd of them forms a loose circle instead of a pile on his feet
+						var side := v.orthogonal() * (1.0 if seed_id % 2 == 0 else -1.0)
+						v = side.normalized() - v.normalized() * clampf((WAIT_RING - d) / 60.0, -0.4, 0.8)
+						step = 64.0 * _reach
+					_hop_to = Mx.clamp_to_rect(position + v.normalized() * step, Cfg.ARENA, Cfg.ARENA_PAD)
 					face_player()
 					set_state(&"hop")
 		&"hop":
