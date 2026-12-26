@@ -2313,12 +2313,21 @@ func _draw_speed_lines(ci: CanvasItem, s: Shape, u: float) -> void:
 	if round:
 		base += float(sd % 628) / 100.0
 	var sh := _sheet()                   # the field as it stands on screen now, shake and punch included
+	var at := base
 	for i in s.n:
 		sd = _lcg(sd)
 		var slot := (float(i) + 0.5) / float(s.n) * 2.0 - 1.0
-		var ang := base + slot * s.arc + (float(sd % 100) / 100.0 - 0.5) * (0.3 if round else 0.16)
+		var ang := base + slot * s.arc + (float(sd % 100) / 100.0 - 0.5) * 0.16
+		var fat := 1.0
+		if round:
+			# all round they come in heaps of three off one brush, close together, then a wide gap: the first of a heap is the
+			# long fat one, the others are what ran beside it
+			var j := float(sd % 100) / 100.0
+			at += TAU / float(s.n) * (0.3 + 0.3 * j if i % 3 != 0 else 1.65 + 0.7 * j)
+			ang = at
+			fat = 1.75 if i % 3 == 0 else (0.95 if i % 3 == 1 else 0.6)
 		sd = _lcg(sd)
-		var ln := s.r * (1.25 + 1.05 * float(sd % 100) / 100.0) * (1.0 if round else 1.0 - 0.35 * absf(slot))
+		var ln := s.r * (1.25 + 1.05 * float(sd % 100) / 100.0) * ((1.15 if i % 3 == 0 else 0.7) if round else 1.0 - 0.35 * absf(slot))
 		sd = _lcg(sd)
 		var r0 := s.r * (0.55 + 0.35 * float(sd % 100) / 100.0)
 		var d := Mx.dir(ang)
@@ -2328,7 +2337,10 @@ func _draw_speed_lines(ci: CanvasItem, s: Shape, u: float) -> void:
 		var p1 := s.a + d * minf(r0 + ln * (1.0 + fly), far)
 		if p0.distance_squared_to(p1) < 36.0:
 			continue
-		Brush.line(ci, A_STREAK, sd % 3, 0, p0, p1, s.w * 1.6 * (1.0 - 0.15 * u), s.col, Brush.FLAT)
+		if round and i % 3 == 0:
+			Brush.line(ci, A_GUSH, sd % 3, 0, p1, p0, s.w * 4.2 * (1.0 - 0.15 * u), s.col, Brush.FLAT)      # wide where it leaves the edge, torn towards the blow
+		else:
+			Brush.line(ci, A_STREAK, sd % 3, 0, p0, p1, s.w * 1.6 * fat * (1.0 - 0.15 * u), s.col, Brush.FLAT)
 
 
 func _draw_bolt(ci: CanvasItem, s: Shape, u: float) -> void:
