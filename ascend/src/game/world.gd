@@ -118,6 +118,7 @@ const FEET_FULL := 0.05             # the hero keeps his full pace through the f
 const FEET_REST := 0.7              # ... and most of it through the rest of a long freeze
 
 var frozen: bool = false           # this frame is a hit-stop frame (the world did not move)
+var _cam_rest: bool = false        # the camera's own processing is off (a settled menu is up)
 var _stop_hard: bool = false       # the running freeze is a cinematic one (boss kill, death): nothing moves
 var _stop_age: float = 0.0
 
@@ -174,7 +175,15 @@ func _step(rdt: float) -> void:
 				e.blink_step(rdt)
 			e.queue_redraw()
 	fx.tick(fx_dt, rdt)
-	_tick_camera(rdt)
+	# Under a settled menu the camera rests too. A Camera2D that keeps processing pushes its transform
+	# to the viewport every frame, and that alone makes the engine draw a picture that has not changed
+	# (measure with --tool=drawn: a still screen should draw no frames).
+	var rest := paused and fx.still()
+	if rest != _cam_rest:
+		_cam_rest = rest
+		cam.process_mode = Node.PROCESS_MODE_DISABLED if rest else Node.PROCESS_MODE_INHERIT
+	if not rest:
+		_tick_camera(rdt)
 
 
 ## A freeze stops the WORLD, never the thumb: while the picture holds on a hit the hero still

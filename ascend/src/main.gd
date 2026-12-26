@@ -84,6 +84,9 @@ func _notification(what: int) -> void:
 				ui.on_back()
 			else:
 				get_tree().quit()
+		NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_APPLICATION_RESUMED:
+			if ui != null and ui.has_method("on_focus_gained"):
+				ui.on_focus_gained()
 		NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED:
 			Pad.reset()
 			# the app may never come back from the background: keep the run and the records

@@ -1460,6 +1460,11 @@ func tick(dt: float, rdt: float) -> void:
 		_freeze_bank = minf(_freeze_bank + rdt, FREEZE_BANK * 2.2)
 	_freeze_bank = maxf(0.0, _freeze_bank - FREEZE_PER_SEC * rdt)
 	_tick_impact_frame(rdt)
+	# Under a menu nothing here moves once the screen feel has settled: the layers stay as they were
+	# drawn, and a still picture lets the engine skip the frame (Ui._process: a paused game must
+	# not keep the phone busy).
+	if world.paused and dt <= 0.0 and still():
+		return
 	_ground.queue_redraw()
 	_back.queue_redraw()
 	_under.queue_redraw()
@@ -1467,6 +1472,13 @@ func tick(dt: float, rdt: float) -> void:
 		_top.queue_redraw()
 		_text.queue_redraw()
 	_screen.queue_redraw()
+
+
+## True when no real-time screen feel is running (shake, zoom punch, flash, edge, speed lines, the
+## impact frame).
+func still() -> bool:
+	return _cam == Vector2.ZERO and _cam_v == Vector2.ZERO and _punch == 0.0 and _flash_t <= 0.0 \
+		and _edge_t <= 0.0 and _speed_t <= 0.0 and _imp_t <= 0.0 and not _imp_on and _warm == null
 
 
 func _age(list: Array[Shape], dt: float, rdt: float) -> void:

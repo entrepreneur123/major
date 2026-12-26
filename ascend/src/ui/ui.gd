@@ -172,6 +172,7 @@ func open_title() -> void:
 	if s == null:
 		start_game()
 		return
+	G.world.paused = false               # the codex rests the world while it is up
 	# the title sits on the empty court with the bare figure idling: make sure the world is that
 	if G.dir != null and (G.dir.phase != Director.Phase.IDLE or G.player == null or G.player.job == null):
 		G.dir.to_title()
@@ -215,6 +216,8 @@ func open_codex(tab: int = 0) -> void:
 	var s := _open(CODEX)
 	if s == null:
 		return
+	# the codex covers the court whole: the figure idling under it rests (open_title wakes him)
+	G.world.paused = true
 	s.call("setup", tab)
 	show_screen(s)
 
@@ -338,6 +341,13 @@ func on_back() -> void:
 		open_pause()
 
 
+## Back from the background: the screen that was standing still is drawn again for a moment (its
+## surface may have been thrown away while the app was hidden).
+func on_focus_gained() -> void:
+	if screen != null:
+		screen.touch_anim(0.6)
+
+
 func on_focus_lost() -> void:
 	_release()
 	if screen != null:
@@ -347,6 +357,10 @@ func on_focus_lost() -> void:
 
 
 # --- frame ------------------------------------------------------------------------------------------------------
+
+## False in test runs that must not be slowed (headless, --fast): see _process.
+var _lazy_ok: bool = DisplayServer.get_name() != "headless" and G.fast <= 1
+
 
 func _process(delta: float) -> void:
 	# The UI runs on the game's real clock (G.rt: unscaled, keeps running while the world is paused),
@@ -370,6 +384,12 @@ func _process(delta: float) -> void:
 		_safe_poll = 0.5
 		if OS.has_feature("mobile") and DisplayServer.get_display_safe_area() != _safe_seen:
 			measure()
+	# A screen that stands still is not drawn again: the engine skips the frames in which nothing
+	# changed, so a paused game left on the table stops working the phone. Never during the fight
+	# (every frame changes there, and the mode's sleep between frames would only cost).
+	var still := screen != null and _lazy_ok
+	if OS.low_processor_usage_mode != still:
+		OS.low_processor_usage_mode = still
 	if Pad.take(&"pause", 0.3):
 		on_back()
 	var play_ui := hud != null and hud.visible

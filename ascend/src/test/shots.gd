@@ -43,6 +43,12 @@ func _ready() -> void:
 			_quit_at = maxf(_quit_at, _rec_end + 0.2)
 
 
+## A screen that stands still is not drawn (Ui._process): ask for the frame the shot waits for.
+func _poke() -> void:
+	if G.world != null:
+		G.world.queue_redraw()
+
+
 func _process(_delta: float) -> void:
 	if _busy:
 		return
@@ -50,12 +56,14 @@ func _process(_delta: float) -> void:
 		_rec_tick += 1
 		if (_rec_tick - 1) % _rec_every == 0:
 			_busy = true
+			_poke()
 			await RenderingServer.frame_post_draw
 			_rec_n += 1
 			get_viewport().get_texture().get_image().save_png("%s/f_%04d.png" % [_rec_dir, _rec_n])
 			_busy = false
 	if _dir != "" and _i < _times.size() and G.rt >= _times[_i]:
 		_busy = true
+		_poke()
 		await RenderingServer.frame_post_draw
 		var img := get_viewport().get_texture().get_image()
 		var path := "%s/%s_%d.png" % [_dir, _prefix, _i + 1]
