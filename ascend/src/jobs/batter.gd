@@ -553,7 +553,7 @@ func _shoot_ball(p: Player, from: Vector2, dir: Vector2, height: float, h: Hit, 
 
 func _ball_lands(e: Enemy, at: Vector2, pr: Projectile, jumps: int) -> void:
 	var p := pr.world.player
-	Sfx.play(&"hit_light", 0.6, 1.4)
+	Sfx.play(&"hit_batter", 0.6, 1.2)
 	if jumps > 0:
 		pr.world.defer(0.0, _ball_jumps.bind(p, at, e.radius, pr.hit, jumps - 1, pr.seen))
 	else:
@@ -1098,7 +1098,7 @@ func _fx_back(p: Player, at: Vector2, dir: Vector2) -> void:
 	fx.kick(dir, 5.0)
 	G.world.add_hitstop(0.06)
 	Sfx.play(&"keg_kick", 1.0, 1.7)
-	Sfx.play(&"hit_medium", 0.7, 1.4)
+	Sfx.play(&"heavy_batter", 0.8, 1.1)
 	G.haptic(1)
 
 

@@ -63,6 +63,7 @@ func _table() -> void:
 			good = good and float(r[c]) >= 0.4 and float(r[c]) <= 1.6
 		_ck("%s: whole, 0.4 .. 1.6" % id, good, r)
 		_ck("%s: way, shake" % id, r.way in WAYS and Enemy.SHAKES.has(r.shake), [r.way, r.shake])
+		_ck("%s: its sounds exist" % id, Sfx.has(r.sfx) and Sfx.has(r.heavy), [r.sfx, r.heavy])
 		_ck("%s: its own mark" % id, not marks.has(r.mark), marks.get(r.mark))
 		marks[r.mark] = id
 		_ck("%s: its mark is drawn" % id, Touch.art(r) != null and Touch.art(r).frames >= 5, r.mark)

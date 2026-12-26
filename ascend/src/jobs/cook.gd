@@ -406,7 +406,7 @@ func _win_toss(_p: Player) -> void:
 
 
 func _win_catch(_p: Player) -> void:
-	Sfx.play(&"hit_heavy", 0.22, 1.7)
+	Sfx.play(&"hit_cook", 0.4, 1.2)
 
 
 ## Now and then he gives the pan a little toss, as if something were in it.

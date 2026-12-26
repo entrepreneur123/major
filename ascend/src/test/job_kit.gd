@@ -393,6 +393,12 @@ func _begin(what: String) -> void:
 		auto()
 		if not p.sub_skill.is_empty():
 			Pad.press(&"sub")
+	elif what == "crowd":
+		# ten of them in a half circle round him, and he fights by himself: is the picture still readable?
+		for i in 10:
+			var e := w.spawn_enemy(&"grunt", p.position + Vector2(120.0 + 40.0 * float(i % 3), 0.0).rotated(float(i) * 0.33 - 1.5), {"instant": true, "stage": 5})
+			e.targetable = true
+		auto()
 	else:
 		begin_strip(what)
 

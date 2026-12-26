@@ -1,5 +1,5 @@
 class_name Prisms
-## The prism augments: thirty rule-changing cards, each at most once per run. Each entry of LIST:
+## The prism augments: thirty-six rule-changing cards, each at most once per run. Each entry of LIST:
 ##   { "id": StringName, "name": String, "group": "공" | "방", "glyph": String (one Hangul syllable),
 ##     "build": String (the build it feeds, same words as the stat cards; "" = any),
 ##     "chip": String (when it triggers, e.g. "평타"),
@@ -8,7 +8,8 @@ class_name Prisms
 ## apply(id, p) registers the prism's hooks on the player with owner id &"prism".
 ##
 ## Where things are: this file has LIST, apply() and the rules of the first sixteen; prisms_more.gd the
-## rules of the other fourteen; prisms_look.gd every drawing.
+## rules of the next fourteen, prisms_look.gd the drawings of those thirty; prisms_play.gd the rules of the
+## last six (폭탄 돌리기, 부메랑, 주사위, 돼지 저금통, 그대로 멈춰라, 박치기), prisms_play_look.gd their drawings.
 ##
 ## Names say what happens, in words a child uses (두 번 치기, 볼링, 고기 한 점). No coined hanja, no drama.
 ##
@@ -20,6 +21,7 @@ class_name Prisms
 ##   - Nothing here listens to &"proc" / &"summon" / echo hits in order to deal damage, so no prism
 ##     can chain into itself or into another prism. 집중 공격 and 마무리 react to ANY damage, but they
 ##     spawn none (a mark and a kill). 고기 한 점 listens to the repeated skill as well: it only heals.
+##     돼지 저금통 saves direct hits only, never what a prism or its own coins deal.
 ##   - Rolls and counters are evaluated once per swing (Hit.swing_id), never per target.
 ##   - Per-run state lives in the closures made by apply() and in p.vars; the Director clears both
 ##     (and the hooks) on every run start. Taking the card again rebuilds all of it: a resumed run is
@@ -27,27 +29,30 @@ class_name Prisms
 ##   - No prism takes anything away from the hero.
 ##
 ## One band: an offensive prism is worth about a third more damage in the fight it is built for and little
-## in the others; none is the answer to everything. Measured with test/prisms_bench.gd (bots, one prism on
-## top of four stat cards): +20 .. +45 % at best for most; 스킬 달인, 스킬 한 번 더 and 마무리 +15 .. +20 %,
-## because a bot aims its skills badly. A defensive one takes a third to all of the damage out of a round
+## in the others; none is the answer to everything. Measured with test/prisms_bench.gd (bots of three jobs, a
+## crowd and one big enemy, two seeds, one prism on top of four stat cards): +12 .. +24 % over all of it (회전
+## 칼날 +7 %), +20 .. +43 % in the job and fight that suit it best. A defensive
+## one takes a third to all of the damage out of a round
 ## that is played well, about 40-60 % of one that is played badly. The ones that ADD damage (칼바람, 벼락,
-## 회전 칼날, 터지는 치명타, 달리며 베기, 튕기는 평타, 작은 새, 볼링, 큰 망치, 주먹세례) fall behind as the hero's own
-## hits grow, unless the build feeds them; the ones that MULTIPLY (두 번 치기, 결정타, 집중 공격, 마무리, 스킬
-## 달인, 몰아치기, 스킬 한 번 더, 뿌리내리기, 시작이 반, 도움닫기) keep their share.
-## A crowd feeds 튕기는 평타, 볼링, 주먹세례, 터지는 치명타; one big enemy 집중 공격, 마무리, 큰 망치; keeping still
-## 뿌리내리기, running 도움닫기 and 달리며 베기.
+## 회전 칼날, 터지는 치명타, 달리며 베기, 튕기는 평타, 작은 새, 볼링, 큰 망치, 주먹세례, 폭탄 돌리기, 부메랑, 박치기) fall
+## behind as the hero's own hits grow, unless the build feeds them; the ones that MULTIPLY (두 번 치기, 결정타,
+## 집중 공격, 마무리, 스킬 달인, 몰아치기, 스킬 한 번 더, 뿌리내리기, 시작이 반, 도움닫기, 주사위, 돼지 저금통) keep
+## their share.
+## A crowd feeds 튕기는 평타, 볼링, 주먹세례, 터지는 치명타, 폭탄 돌리기, 박치기; one big enemy 집중 공격, 큰 망치,
+## 부메랑, 돼지 저금통; keeping still 뿌리내리기 and 부메랑, running 도움닫기 and 달리며 베기.
 ## A prism is the centre of a build because the STAT cards feed it:
 ##   특성 강화 (proc_dmg)  every proc and summon here and 달리며 베기 hit harder; each such card also adds a
 ##                         blade to 회전 칼날 (2 → 5) and a fork to 벼락 (3 → 6)
 ##   범위 확대 (area)      wider waves, blows, mallet and balls; from 범위 ×1.25 / ×1.55 칼바람 throws 2 / 3
-##   공격 속도 (aspd)      칼바람, 결정타, 두 번 치기, 튕기는 평타 and 스킬 충전 come round faster
+##   공격 속도 (aspd)      칼바람, 결정타, 두 번 치기, 튕기는 평타, 주사위 and 스킬 충전 come round faster
 ##   치명타 (crit)         집중 공격 finds its mark, 터지는 치명타 and 별 다섯 개 fire more often
-##   스킬 강화             스킬 달인, 벼락, 스킬 한 번 더, 고기 한 점 and 스킬 충전 turn skills into the main weapon
+##   스킬 강화             스킬 달인, 벼락, 스킬 한 번 더, 고기 한 점, 돼지 저금통, 그대로 멈춰라 and 스킬 충전 turn
+##                         skills into the main weapon
 ##   이동 속도             달리며 베기 and 도움닫기 are ready sooner
 ## Healing prisms carry their own limits (they do not touch Player.lifesteal): 빨대 1 % of maximum health a
 ## second, shield included; 고기 한 점 four pieces of 3 % per cast. (A round costs a player who plays badly about
 ## 30-50 % of his health and lasts about 25 s: each gives back a good part of that, never all of it.)
-## The shockwaves and 터지는 치명타 are explosions (Hit.explosion): a pirate's 화약 ignites on them.
+## The shockwaves, 폭탄 돌리기 and 터지는 치명타 are explosions (Hit.explosion): a pirate's 화약 ignites on them.
 ##
 ## HUD contract (optional; nothing here needs a HUD):
 ##   p.buffs chips, id &"prism_<id>" (a chip whose dur is HOLD is a state display, not a timer):
@@ -61,7 +66,10 @@ class_name Prisms
 ##     prism_roots      stacks = roots out (0 .. 5)              prism_hammer    dur 5 = until the next blow
 ##     prism_headstart  stacks 1: waiting (HOLD) or running (10)  prism_runup     stacks = bonus in percent
 ##     prism_stars      stacks = stars (0 .. 5)                   prism_guards    stacks = shields left (0 .. 3)
-##     prism_tab        dur 5 = something is still owed
+##     prism_tab        dur 5 = something is still owed           prism_bomb      stacks = hands (1 .. 5), there while it burns
+##     prism_boomerang  stacks = catches in a row (0 .. 5)        prism_dice      stacks = basics counted (0 .. 4)
+##     prism_piggy      stacks = how full it is in percent        prism_bonk      dur 6 = until the next one
+##     prism_statues    dur 4 = until the next one
 ##   p.vars[&"prism_pulse"][id] = G.rt of that prism's last trigger (pulse the chip when it changes)
 ##   p.vars[&"prism_count"][id] = how many times it triggered this run (tests / result screen)
 
@@ -75,8 +83,8 @@ const TWIN_DELAY := 0.12
 const TWIN_KNOCK := 4.0             # the repeat pins the target instead of pushing it out of reach
 const TWIN_REACH := 150.0           # a repeat whose target already died jumps to an enemy this close
 # 스킬 달인
-const OVERLOAD_CD := -0.30
-const OVERLOAD_DMG := 0.30
+const OVERLOAD_CD := -0.40
+const OVERLOAD_DMG := 0.60
 # 칼바람
 const WAVE_EVERY := 3
 const WAVE_MULT := 1.3
@@ -113,8 +121,8 @@ const FLASH_CD := 1.5               # seconds between two cuts
 const FLASH_AHEAD := 90.0            # ... and this long in front: whom he runs up to is cut as well
 const FLASH_STOP := 0.05
 # 마무리
-const EXEC_AT := 0.20
-const EXEC_BIG_AT := 0.40
+const EXEC_AT := 0.25
+const EXEC_BIG_AT := 0.50
 const EXEC_BIG_VULN := 0.50
 # 회전 칼날
 const ORBIT_BLADES := 2
@@ -167,8 +175,8 @@ const LIST: Array[Dictionary] = [
 		"text": "평타 5번 중 3번은 두 번 친다",
 		"detail": "맞힌 평타 5번 중 3번, 맞은 적 모두가 0.12초 뒤 같은 피해를 한 번 더 받는다. 치명타 여부도 같다. 그 적이 이미 쓰러졌으면 가까운 적이 대신 맞는다."},
 	{"id": &"overload", "name": "스킬 달인", "group": "공", "glyph": "달", "build": "스킬", "chip": "상시",
-		"text": "스킬 쿨타임 -30%\n스킬 피해 +30%",
-		"detail": "스킬과 유산 스킬의 쿨타임 -30%, 피해 +30%. 이 효과로는 쿨타임이 기본의 40%(최소 1.5초) 밑으로 줄지 않는다."},
+		"text": "스킬 쿨타임 -40%\n스킬 피해 +60%",
+		"detail": "스킬과 유산 스킬의 쿨타임 -40%, 피해 +60%. 이 효과로는 쿨타임이 기본의 40%(최소 1.5초) 밑으로 줄지 않는다."},
 	{"id": &"swordwave", "name": "칼바람", "group": "공", "glyph": "바", "build": "평타", "chip": "평타 3번째",
 		"text": "평타 3번마다 칼바람이 날아간다\n범위가 넓으면 여러 갈래로 난다",
 		"detail": "평타를 3번 휘두를 때마다(빗나가도) 공격력 130%의 칼바람이 520 거리까지 모든 적을 뚫고 간다. 범위 1.25배부터 2갈래, 1.55배부터 3갈래(곁가지는 50%)."},
@@ -184,9 +192,9 @@ const LIST: Array[Dictionary] = [
 	{"id": &"flash", "name": "달리며 베기", "group": "공", "glyph": "베", "build": "기동", "chip": "달리기",
 		"text": "달리면 가는 길의 적을 벤다",
 		"detail": "120 거리를 달리면 베기가 준비된다. 가는 길에 적이 있으면 지나온 120과 앞쪽 90 거리의 적을 모두 공격력 220%로 벤다. 1.5초에 한 번. 특성 강화 카드가 이 피해도 올린다."},
-	{"id": &"execute", "name": "마무리", "group": "공", "glyph": "마", "build": "", "chip": "체력 20% 이하",
-		"text": "체력 20% 이하의 적은 바로 쓰러진다\n보스는 40% 이하에서 피해 +50%",
-		"detail": "피해를 입고 체력이 20% 이하로 남은 적은 바로 쓰러진다. 보스와 정예는 쓰러지지 않고, 체력 40% 이하에서 받는 피해 +50%."},
+	{"id": &"execute", "name": "마무리", "group": "공", "glyph": "마", "build": "", "chip": "체력 25% 이하",
+		"text": "체력 25% 이하의 적은 바로 쓰러진다\n보스는 50% 이하에서 피해 +50%",
+		"detail": "피해를 입고 체력이 25% 이하로 남은 적은 바로 쓰러진다. 보스와 정예는 쓰러지지 않고, 체력 50% 이하에서 받는 피해 +50%."},
 	{"id": &"orbit", "name": "회전 칼날", "group": "공", "glyph": "칼", "build": "특성", "chip": "상시",
 		"text": "칼날 2개가 주위를 돌며 벤다\n특성 강화 카드마다 칼날 +1",
 		"detail": "칼날이 80 거리에서 1초에 한 바퀴 돈다. 닿은 적은 공격력 40% 피해, 적마다 0.5초에 한 번. 특성 강화 카드 1장마다 칼날 +1(최대 5), 공격 속도가 빠르면 더 빨리 돈다."},
@@ -203,8 +211,8 @@ const LIST: Array[Dictionary] = [
 		"text": "평타가 맞으면 스킬 쿨타임 -1초",
 		"detail": "평타 한 번이 맞을 때마다 스킬과 유산 스킬의 쿨타임이 1초 줄어든다. 쿨타임이 기본의 40%(최소 1.5초) 밑으로는 줄지 않는다."},
 	{"id": &"encore", "name": "스킬 한 번 더", "group": "공", "glyph": "번", "build": "스킬", "chip": "스킬 적중",
-		"text": "그림자가 스킬을 한 번 더 쓴다\n두 번째는 피해 80%",
-		"detail": "스킬과 유산 스킬에 맞은 적은 0.7초 뒤 같은 피해의 80%를 한 번 더 받는다. 치명타 여부도 같다. 그 적이 이미 쓰러졌으면 가까운 적이 대신 맞는다. 두 번째에는 기절이 없다."},
+		"text": "그림자가 스킬을 한 번 더 쓴다\n두 번째는 피해 150%",
+		"detail": "스킬과 유산 스킬에 맞은 적은 0.7초 뒤 그 피해의 150%를 한 번 더 받는다. 치명타 여부도 같다. 그 적이 이미 쓰러졌으면 가까운 적이 대신 맞는다. 두 번째에는 기절이 없다."},
 	{"id": &"bounce", "name": "튕기는 평타", "group": "공", "glyph": "튕", "build": "평타", "chip": "평타",
 		"text": "평타가 옆의 적 2명에게 튄다\n튄 피해는 50%",
 		"detail": "평타 한 번이 맞을 때마다 그 적에게서 230 거리 안의 적에게 두 번 이어서 튄다. 튈 때마다 그 평타 피해의 50%. 치명타 여부도 같다. 튀는 거리는 범위에 비례한다."},
@@ -228,10 +236,22 @@ const LIST: Array[Dictionary] = [
 		"detail": "120 거리 안에 적이 3명 이상이면 1초마다 150 범위의 모든 적에게 공격력 150% 피해를 주고 밀어낸다."},
 	{"id": &"runup", "name": "도움닫기", "group": "공", "glyph": "도", "build": "기동", "chip": "달리기",
 		"text": "달린 거리만큼 다음 평타가 세진다\n최대 2.5배",
-		"detail": "달린 거리 100마다 다음에 맞는 평타의 피해 +50%(300에서 최대 +150%). 평타가 맞으면 처음부터 다시 쌓인다."},
+		"detail": "달린 거리 80마다 다음에 맞는 평타의 피해 +50%(240에서 최대 +150%). 평타가 맞으면 처음부터 다시 쌓인다."},
 	{"id": &"stars", "name": "별 다섯 개", "group": "공", "glyph": "별", "build": "치명", "chip": "치명타 5번",
 		"text": "치명타 5번이면 스킬이 돌아온다\n치명타 확률 +15%",
 		"detail": "치명타 확률 +15%. 평타나 스킬이 치명타면 별 하나(0.2초에 하나). 별 5개가 모이면 스킬과 유산 스킬이 바로 준비된다. 쿨타임이 기본의 40%(최소 1.5초)를 넘긴 뒤에 쓰인다."},
+	{"id": &"bomb", "name": "폭탄 돌리기", "group": "공", "glyph": "폭", "build": "특성", "chip": "평타",
+		"text": "평타에 맞은 적에게 폭탄이 붙는다\n그 적이 쓰러지면 옆으로 옮겨 간다",
+		"detail": "폭탄은 3초 뒤 110 범위에 공격력 400% 피해로 터진다. 달고 있던 적이 먼저 쓰러지면 300 거리 안의 적에게 옮겨 붙고, 옮길 때마다 피해 +200%(4번까지). 터지고 3초 뒤부터 다시 붙는다. 폭발로 취급한다."},
+	{"id": &"boomerang", "name": "부메랑", "group": "공", "glyph": "부", "build": "특성", "chip": "상시",
+		"text": "부메랑이 던진 자리로 돌아온다\n그 자리에서 받으면 점점 세진다",
+		"detail": "400 거리 안의 적에게 던진다. 갈 때와 올 때 닿는 적마다 공격력 100% 피해. 던진 자리에서 80 거리 안에 있으면 받아서 바로 다시 던지고 피해 +15%(5번까지). 못 받으면 2.5초 뒤 처음부터 던진다."},
+	{"id": &"dice", "name": "주사위", "group": "공", "glyph": "주", "build": "평타", "chip": "평타 5번째",
+		"text": "평타 5번마다 주사위를 굴린다\n나온 수만큼 더 때린다",
+		"detail": "맞힌 평타 5번째마다 주사위를 굴린다. 나온 수만큼 그 평타 피해의 60%로 더 때린다. 치명타 여부도 같다. 6이 나오면 스킬과 유산 스킬도 준비된다. 쿨타임이 기본의 40%(최소 1.5초) 밑으로는 줄지 않는다."},
+	{"id": &"piggy", "name": "돼지 저금통", "group": "공", "glyph": "돼", "build": "스킬", "chip": "스킬 사용",
+		"text": "준 피해의 25%를 돼지가 모은다\n스킬을 쓰면 깨져서 적에게 쏟아진다",
+		"detail": "평타와 스킬로 준 피해의 25%를 모은다. 공격력 1000%만큼 모이면 가득 찬다. 스킬을 쓰면 모은 만큼 가까운 적 5명에게 나눠 준다(적이 적으면 몰아준다). 가득 찼을 때 깨면 2배."},
 	{"id": &"barrier", "name": "보호막", "group": "방", "glyph": "막", "build": "생존", "chip": "7초 무피격",
 		"text": "7초간 안 맞으면 보호막이 생긴다\n깨질 때 주변을 친다",
 		"detail": "라운드 시작과 7초 무피격 때 최대 체력 8% 보호막. 깨지면 150 범위에 공격력 200% 피해와 0.5초 기절(보스 제외)."},
@@ -253,6 +273,12 @@ const LIST: Array[Dictionary] = [
 	{"id": &"guards", "name": "방패 세 개", "group": "방", "glyph": "패", "build": "생존", "chip": "피격",
 		"text": "방패 하나가 공격 한 번을 막는다\n라운드마다 하나씩 다시 생긴다",
 		"detail": "방패 3개를 바로 받는다. 맞을 때마다 하나가 부서지며 그 피해를 모두 막는다. 라운드가 시작될 때마다 하나가 돌아온다(최대 3개)."},
+	{"id": &"statues", "name": "그대로 멈춰라", "group": "방", "glyph": "춰", "build": "스킬", "chip": "스킬 사용",
+		"text": "스킬을 쓰면 모든 적이 멈춘다\n멈춘 적에게 주는 피해 +30%",
+		"detail": "스킬이나 유산 스킬을 쓰면 모든 적이 1.5초 동안 멈추고, 하려던 공격도 끊긴다. 보스는 0.45초. 멈춘 적에게 주는 피해 +30%. 4초에 한 번."},
+	{"id": &"bonk", "name": "박치기", "group": "방", "glyph": "박", "build": "특성", "chip": "6초마다",
+		"text": "6초마다 적들을 한데 끌어모은다\n서로 머리를 박고 기절한다",
+		"detail": "6초에 한 번, 평타에 맞은 적에게로 240 거리 안의 적 5명까지 끌려와 머리를 박는다. 모두 공격력 200% 피해와 1초 기절(보스는 끌려오지 않고 기절 0.3초)."},
 ]
 
 
@@ -298,7 +324,7 @@ static func apply(id: StringName, p: Player) -> void:
 		&"retaliate":
 			_retaliate(p)
 		_:
-			if not PrismsMore.apply(id, p):
+			if not PrismsMore.apply(id, p) and not PrismsPlay.apply(id, p):
 				p.vars.erase(key)
 				push_warning("Prisms: unknown prism '%s'" % id)
 
@@ -816,13 +842,13 @@ static func _flash(p: Player) -> void:
 	p.on(&"update", on_update, &"prism")
 
 
-# --- 마무리: the last fifth of an enemy's health does not exist ---------------------------------------------------
+# --- 마무리: the last quarter of an enemy's health does not exist ---------------------------------------------------
 
 static func _execute(p: Player) -> void:
 	Enemy.STACK_STYLE[&"prism_execute"] = {"shape": "dot", "col": p.job_accent()}
 	var on_pre := func(_h: Hit, e: Enemy) -> void:
-		# bosses and elites at 40 % HP or less take +50 % (the shared "받는 피해 증가" bucket, cap +50 %)
-		if not (e.is_boss or e.is_elite) or e.hp > e.max_hp * EXEC_BIG_AT:
+		# bosses, elites and the leader of a boss round at 50 % HP or less take +50 % (the shared "받는 피해 증가" bucket, cap +50 %)
+		if not (e.is_boss or e.is_elite or e.is_champ) or e.hp > e.max_hp * EXEC_BIG_AT:
 			return
 		e.add_vuln(&"prism_execute", EXEC_BIG_VULN, 2.0)
 		if e.stack_n(&"prism_execute") == 0:
@@ -831,7 +857,7 @@ static func _execute(p: Player) -> void:
 			_pulse(p, &"execute")
 		e.add_stack(&"prism_execute", 1, 1, 4.0)
 	var on_hit := func(h: Hit, e: Enemy) -> void:
-		if e.dead or e.is_boss or e.is_elite or e.hp > e.max_hp * EXEC_AT:
+		if e.dead or e.is_boss or e.is_elite or e.is_champ or e.hp > e.max_hp * EXEC_AT:
 			return
 		# the kill is credited to this hit: the world counts it and fires the kill hooks right after
 		e.die(h)

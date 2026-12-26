@@ -603,7 +603,7 @@ func _kick_hit(p: Player) -> void:
 	_roll.on_hit = _roll_hit
 	_roll.start(p.position, at, d)
 	Sfx.play(&"swing_heavy", 0.8, 1.15)
-	Sfx.play(&"hit_heavy", 0.5, 1.3)
+	Sfx.play(&"hit_driver", 0.7, 1.1)
 	_fx_kick(at, d)
 
 

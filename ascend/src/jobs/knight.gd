@@ -970,7 +970,7 @@ func _fx_block(p: Player, to: Vector2) -> void:
 	fx.kick(-to, 6.0)
 	G.world.add_hitstop(0.07)
 	Sfx.play(&"shield_break", 0.6, 1.25)
-	Sfx.play(&"hit_blade", 0.9, 0.7)
+	Sfx.play(&"hit_knight", 0.9, 0.85)
 	G.haptic(1)
 
 
