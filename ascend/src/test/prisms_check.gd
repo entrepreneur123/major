@@ -1964,9 +1964,13 @@ func _t_rope() -> void:
 	_go(0.3)
 	var apart := a.position.distance_to(b.position)
 	_blow([weak])
-	_go(0.4)
-	print("ROPE the first fell: %.0f px apart -> %.0f" % [apart, a.position.distance_to(b.position)])
-	_ck("the first falls: the others are dragged together", 1.0 if a.position.distance_to(b.position) < apart * 0.5 else 0.0, 1.0)
+	# (the nearest they come: a pirate's powder blows them apart again right after it)
+	var near := apart
+	for i in 24:
+		_go(DT)
+		near = minf(near, a.position.distance_to(b.position))
+	print("ROPE the first fell: %.0f px apart -> %.0f, then %.0f" % [apart, near, a.position.distance_to(b.position)])
+	_ck("the first falls: the others are dragged together", 1.0 if near < apart * 0.5 else 0.0, 1.0)
 	_ck("... and bump", _n("tag", &"prism_rope_end"), 2)
 	# one alone, and the length of the rope
 	_with()

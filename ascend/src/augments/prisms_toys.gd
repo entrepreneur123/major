@@ -1510,7 +1510,6 @@ static func _top_falls(p: Player, k: Top) -> void:
 
 class PianoState:
 	var n: int = 0
-	var out: Array = []
 
 
 class Piano extends Node2D:
@@ -1915,7 +1914,11 @@ static func _rope(p: Player) -> void:
 		if _gone(own[0]) or not h.is_direct() or not (own[0] as Tie).holds(e):
 			return
 		var k: Tie = own[0]
-		var worth := h.amount * ROPE_SHARE
+		# (the share is of what was dealt; it goes through the damage multiplier again, and one of the big ones
+		# through 보스 사냥 again: take both out)
+		var worth := h.amount * ROPE_SHARE / maxf(p.stats.get_stat(&"dmg_mul"), 0.01)
+		if e.is_boss or e.is_elite:
+			worth /= maxf(p.stats.get_stat(&"big_dmg"), 0.01)
 		if worth <= 0.0:
 			return
 		k.jolt = 1.0

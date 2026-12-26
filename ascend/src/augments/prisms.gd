@@ -40,13 +40,16 @@ class_name Prisms
 ## (four jobs). 동그라미 그리기 is worth what one draws with it: +6 % to a player who never thinks of it (who steps on
 ## the line is pricked), +26 % to one who runs rings round them (three jobs; against the same rings without it).
 ## 우산 takes 45 % off what he loses (a third in a crowd, half against one big enemy; six jobs, four seeds) and adds +2 %.
+## (stage 9, six jobs, two or three seeds, 70 s, a player who does nothing special:) 징검다리 +15 %, 팽이 +21 %, 피아노 +16 %,
+## 불꽃놀이 +21 %, 한 줄로 묶기 +15 %. Who runs to the stones gets +32 % out of them and who chases the top +33 %
+## (against the same running about without them).
 ## The ones that ADD damage (칼바람, 벼락,
 ## 회전 칼날, 터지는 치명타, 달리며 베기, 튕기는 평타, 작은 새, 볼링, 큰 망치, 주먹세례, 폭탄 돌리기, 부메랑, 박치기,
-## 동그라미 그리기, 오리 가족) fall
+## 동그라미 그리기, 오리 가족, 징검다리, 팽이, 피아노, 불꽃놀이) fall
 ## behind as the hero's own hits grow, unless the build feeds them; the ones that MULTIPLY (두 번 치기, 결정타,
-## 집중 공격, 마무리, 스킬 달인, 몰아치기, 스킬 한 번 더, 뿌리내리기, 시작이 반, 도움닫기, 주사위, 돼지 저금통, 따라쟁이) keep
-## their share.
-## A crowd feeds 튕기는 평타, 볼링, 주먹세례, 터지는 치명타, 폭탄 돌리기, 박치기; one big enemy 집중 공격, 큰 망치,
+## 집중 공격, 마무리, 스킬 달인, 몰아치기, 스킬 한 번 더, 뿌리내리기, 시작이 반, 도움닫기, 주사위, 돼지 저금통, 따라쟁이,
+## 한 줄로 묶기) keep their share.
+## A crowd feeds 튕기는 평타, 볼링, 주먹세례, 터지는 치명타, 폭탄 돌리기, 박치기, 한 줄로 묶기; one big enemy 집중 공격, 큰 망치,
 ## 부메랑, 돼지 저금통; keeping still 뿌리내리기 and 부메랑, running 도움닫기 and 달리며 베기.
 ## A prism is the centre of a build because the STAT cards feed it:
 ##   특성 강화 (proc_dmg)  every proc and summon here and 달리며 베기 hit harder; each such card also adds a
@@ -54,7 +57,7 @@ class_name Prisms
 ##   범위 확대 (area)      wider waves, blows, mallet and balls; from 범위 ×1.25 / ×1.55 칼바람 throws 2 / 3
 ##   공격 속도 (aspd)      칼바람, 결정타, 두 번 치기, 튕기는 평타, 주사위 and 스킬 충전 come round faster
 ##   치명타 (crit)         집중 공격 finds its mark, 터지는 치명타 and 별 다섯 개 fire more often
-##   스킬 강화             스킬 달인, 벼락, 스킬 한 번 더, 고기 한 점, 돼지 저금통, 그대로 멈춰라 and 스킬 충전 turn
+##   스킬 강화             스킬 달인, 벼락, 스킬 한 번 더, 고기 한 점, 돼지 저금통, 그대로 멈춰라, 팽이, 피아노, 한 줄로 묶기 and 스킬 충전 turn
 ##                         skills into the main weapon
 ##   이동 속도             달리며 베기 and 도움닫기 are ready sooner
 ## Healing prisms carry their own limits (they do not touch Player.lifesteal): 빨대 1 % of maximum health a
@@ -79,6 +82,7 @@ class_name Prisms
 ##     prism_piggy      stacks = how full it is in percent        prism_bonk      dur 6 = until the next one
 ##     prism_statues    dur 4 = until the next one                prism_giant     dur 4 = how long he stays big
 ##     prism_ducks      stacks = ducklings in the line (0 .. 6)
+##     prism_piano      stacks = skills counted (0 .. 3)         prism_rocket    stacks = fallen enemies counted (0 .. 5)
 ##   p.vars[&"prism_pulse"][id] = G.rt of that prism's last trigger (pulse the chip when it changes)
 ##   p.vars[&"prism_count"][id] = how many times it triggered this run (tests / result screen)
 

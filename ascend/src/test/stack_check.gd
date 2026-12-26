@@ -4,7 +4,7 @@ extends Node
 ##   --headless -- --tool=stack_check --play --nosave --stage=5 --job=chain [--sc=repeat,casts,...]
 ## Prints CHECK ok|FAIL <group> <what> expected .. got ..  and CHECK_SUM ok=.. fail=..
 ## The world is stepped by hand (1/60 s): the same numbers every time, in a few seconds.
-##   repeat  a repeat of a blow (두 번 치기, 스킬 한 번 더, 튕기는 평타, 터지는 치명타, 치명타 덤) is its printed share of that
+##   repeat  a repeat of a blow (두 번 치기, 스킬 한 번 더, 튕기는 평타, 터지는 치명타, 치명타 덤, 한 줄로 묶기) is its printed share of that
 ##           blow, whatever raised the blow: a bonus is never counted a second time
 ##   casts   "스킬 한 번에 .." limits hold while two skills land in turns
 
@@ -124,7 +124,8 @@ const RAISES: Array[String] = ["stat:atk:2", "stat:near:2", "stat:run:2", "stat:
 
 func _g_repeat() -> void:
 	for r: Array in [["prism:twin", 1.0, false], ["prism:encore", PrismsMore.ENCORE_SHARE, false], ["prism:bounce", PrismsMore.BOUNCE_SHARE, false],
-			["prism:burst", Prisms.BURST_SHARE, true], ["stat:extra:2", 0.40, true]]:
+			["prism:burst", Prisms.BURST_SHARE, true], ["stat:extra:2", 0.40, true],
+			["prism:rope", PrismsToys.ROPE_SHARE, false]]:
 		for up in RAISES:
 			if String(r[0]) == "prism:encore" and up in ["stat:fifth:2", "stat:after:2", "stat:rest:2", "prism:runup", "prism:finisher"]:
 				continue                                         # (those raise the basic attack only)
@@ -153,6 +154,9 @@ func _repeat(id: String, up: String, crit: bool) -> float:
 	var list: Array[Enemy] = [a]
 	var share := -1.0
 	for i in 40:                                  # (as many blows as it takes: a 5th swing, 30 blows, a draw won)
+		if id == "prism:rope":                    # (they have to hang on it: a skill ties them)
+			_p.emit1(&"skill", &"skill")
+			_go(0.35)
 		_ready_up(up, [a, b, c])
 		_hits.clear()
 		_blow(list, src, crit)
@@ -169,7 +173,7 @@ func _repeat(id: String, up: String, crit: bool) -> float:
 			continue
 		var again := 0.0
 		for r in _hits.slice(1):
-			if r.echo or r.tag in [&"prism_bounce", &"prism_burst"]:
+			if r.echo or r.tag in [&"prism_bounce", &"prism_burst", &"prism_rope"]:
 				again = float(r.amt)
 				break
 		if again > 0.0:

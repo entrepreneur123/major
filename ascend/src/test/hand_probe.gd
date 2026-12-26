@@ -2,7 +2,7 @@ extends Node
 ## Dev tool (--tool=hand_probe): starts N runs in ONE app session, the way a player presses "again", and
 ## deals every augment round of each run up to --hp-to, taking a random card of every hand. It answers:
 ## does a new run deal new cards, how often is each card seen, when do prism rounds come up, and does a
-## saved and rebuilt deck deal the same. It expects FORTY-ONE prisms, every one of them dealt sooner or later (in
+## saved and rebuilt deck deal the same. It expects FORTY-SIX prisms, every one of them dealt sooner or later (in
 ## a few hundred runs), one or two 방 prisms in every prism hand, and card lines a phone can show. Usage:
 ##   --headless -- --tool=hand_probe --play --nosave [--hp-runs=8] [--hp-to=25] [--job=chain] [--hp-quiet]
 
