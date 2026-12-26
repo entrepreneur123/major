@@ -14,7 +14,7 @@ func job_id() -> StringName:
 func rows() -> Array:
 	return [["care", _care], ["basics", _basics], ["poison", _poison], ["bottle", _bottle], ["awakened", _awakened],
 		["more", _more], ["fast", _fast], ["shove", _shove], ["hurry", _hurry], ["spread", _spread], ["last", _last],
-		["taint", _taint], ["weak", _weak], ["leg_care", _leg_care], ["leg_poison", _leg_poison], ["leg_bottle", _leg_bottle]]
+		["taint", _taint], ["weak", _weak], ["leg_care", _leg_care], ["leg_poison", _leg_poison], ["leg_bottle", _leg_bottle], ["leg_far", _leg_far], ["all", _all]]
 
 
 func begin_strip(what: String) -> void:
@@ -180,6 +180,41 @@ func _poison() -> void:
 
 
 # --- 약병 던지기 --------------------------------------------------------------------------------------------------------------
+
+## Everything at once: his eight cards, awakened, two cards of other jobs, hands at their limit, a wide area, and
+## blows all the while. Afterwards he stands still, holds his needle and nothing of the fight is left on him.
+func _all() -> void:
+	var cards: Array = ["legacy:knight:block", "legacy:archer:pierce", "legacy:knight:cut"]
+	for t: Dictionary in JobDB.create(job_id()).traits():
+		cards.append(String(t.id))
+	fresh(cards, true)
+	p.stats.add(&"kit_fast", &"aspd", 0.9, "buff")          # (short of the limit: what 급한 손 adds shows)
+	p.stats.add(&"kit_wide", &"area", 0.6, "buff")
+	var hands := p.stats.get_stat(&"aspd")
+	for i in 9:
+		dummy(HOME + Vector2(90.0 + 25.0 * float(i % 3), 0.0).rotated(float(i) * TAU / 9.0), &"grunt", 0.0)
+	auto()
+	var to := G.t + 15.0
+	while G.t < to:
+		p.cd_skill.reset()
+		p.cd_sub.reset()
+		Pad.press(&"skill" if int(G.t * 2.0) % 2 == 0 else &"sub")
+		await run(0.05)
+		Pad.release(&"skill")
+		Pad.release(&"sub")
+		hurt(3.0)
+		p.hp = p.max_hp * 0.5
+		await run(0.21)
+	p.job.combo_len = 0
+	for e: Enemy in w.enemies.duplicate():
+		e.dead = true
+		e.queue_free()
+	w.enemies.clear()
+	await run(6.0)
+	yes("all", "%d hits, and he can act again" % hits.size(), hits.size() > 100 and not p.acting() and p.job.combo_len == 0)
+	check("all", "attack speed after the treatment", hands, p.stats.get_stat(&"aspd"))
+	yes("all", "nothing waits any more", p.job.get(&"_wait") == 0.0 and p.job.get(&"_lost") == 0.0)
+
 
 func _bottle() -> void:
 	fresh()
@@ -425,6 +460,27 @@ func _leg_poison() -> void:
 		if on:
 			check("leg_poison", "a tick", 0.10, dealt(POISON))
 			check("leg_poison", "speed", 0.75, e.speed_mul())
+
+
+## A shot is still on its way when the next one leaves: the fourth poisons all the same.
+func _leg_far() -> void:
+	for main: StringName in [&"archer", &"mage"]:
+		fresh(["legacy:medic:poison"], false, main)
+		hold_hero = true
+		p.stats.add(&"kit_fast", &"aspd", 1.2, "buff")
+		var e := post(HOME + Vector2(330.0, 0.0))
+		var seen := [0, 0]
+		p.on(&"basic_swing", func(_id: int, _tag: StringName) -> void: seen[0] += 1, &"kit_far")
+		p.on(&"basic_hit", func(_h: Hit, b: Enemy) -> void:
+			if b.stack_n(POISON) > 0:
+				seen[1] += 1
+				b.take_stack(POISON), &"kit_far")
+		auto()
+		await run(12.0)
+		p.job.combo_len = 0
+		await run(1.0)
+		check("leg_far", "%s: poisoned, of %d swings" % [main, seen[0]], floorf(seen[0] / 4.0), float(seen[1]))
+		p.stats.remove(&"kit_fast")
 
 
 func _leg_bottle() -> void:

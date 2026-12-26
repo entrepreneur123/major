@@ -349,7 +349,7 @@ func run_pose(_p: Player, out: PackedFloat32Array, phase: float) -> void:
 
 
 func card_lines() -> Array[String]:
-	return ["평타: 두 번 찌르고, 깊게 찔러 독을 넣는다", "특성 응급 치료: 4초 안 맞으면 잃은 체력 50% 회복", "스킬 약병 던지기: 터져서 240%, 맞은 적은 약해진다"]
+	return ["평타: 두 번 찌르고, 깊게 찔러 독을 넣는다", "특성 응급 치료: 4초 안 맞으면 받은 피해 50% 회복", "스킬 약병 던지기: 터져서 240%, 맞은 적은 약해진다"]
 
 
 func awaken_lines() -> Array[String]:
@@ -792,8 +792,8 @@ func traits() -> Array[Dictionary]:
 	return [
 		{
 			"id": &"more", "name": "꼼꼼한 치료", "group": "방", "build": "생존", "rarity": Rarity.RARE,
-			"desc": "잃은 체력을 50% 대신 70% 되찾는다",
-			"detail": "응급 치료가 되면 맞아서 잃은 체력의 50%가 아니라 70%가 돌아온다.",
+			"desc": "받은 피해를 50% 대신 70% 되찾는다",
+			"detail": "응급 치료가 되면 받은 피해의 50%가 아니라 70%가 체력으로 돌아온다.",
 		},
 		{
 			"id": &"fast", "name": "빠른 치료", "group": "방", "build": "특성", "rarity": Rarity.RARE,
@@ -818,7 +818,7 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"last", "name": "오래가는 독", "group": "공", "build": "평타", "rarity": Rarity.RARE,
 			"desc": "독이 4초 대신 6초 동안 간다",
-			"detail": "깊게 찔러 넣은 독의 피해와 느려짐이 4초가 아니라 6초 동안 이어진다.",
+			"detail": "독의 피해와 느려짐이 4초가 아니라 6초 동안 이어진다.",
 		},
 		{
 			"id": &"taint", "name": "독 탄 약병", "group": "공", "build": "스킬", "rarity": Rarity.RARE,
@@ -845,8 +845,8 @@ func on_trait(_p: Player, trait_id: StringName) -> void:
 func legacies() -> Array[Dictionary]:
 	return [
 		{
-			"id": &"care", "kind": "trait", "name": "응급 치료", "desc": "5초 안 맞으면 잃은 체력 25% 회복",
-			"detail": "맞은 뒤 5초 동안 더 맞지 않으면 그때 잃은 체력의 25%를 되찾는다.",
+			"id": &"care", "kind": "trait", "name": "응급 치료", "desc": "5초 안 맞으면 받은 피해 25% 회복",
+			"detail": "맞은 뒤 5초 동안 더 맞지 않으면 그때까지 받은 피해의 25%를 되찾는다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"care"),
 		},
 		{
@@ -908,10 +908,9 @@ func _leg_poison_update(dt: float) -> void:
 ## Every fourth swing is a poisoned one: whatever that swing hits.
 func _leg_swing(swing_id: int, _tag: StringName) -> void:
 	_leg_n += 1
-	_leg_swing_id = 0
 	if _leg_n >= LEG_POISON_EVERY:
 		_leg_n = 0
-		_leg_swing_id = swing_id
+		_leg_swing_id = swing_id             # kept until the next one: an arrow of it may still be on its way
 
 
 func _leg_hit(h: Hit, e: Enemy) -> void:
@@ -1027,13 +1026,25 @@ func _tip_at(p: Player) -> Vector2:
 	return p.to_world(h + d * Look.NEEDLE_END * p.j.s * (Look.AWAKE_K if _awake() else 1.0))
 
 
-## A straight streak along the needle: from `back` px behind its point to where the blow reaches.
-func _streak(p: Player, reach: float, back: float, w: float, life: float) -> Vector2:
-	var tip := _tip_at(p)
-	var far := maxf(reach - (tip - p.position).dot(p.aim), 22.0)
-	var end := tip + p.aim * far
-	G.fx.thrust(tip - p.aim * back, end, w, Pal.MEDIC, life)
-	return end
+## A straight streak along the needle: from `back` px behind its point to where the blow reaches, with a
+## splash of `drops` where it ends. It hangs on the needle as it is drawn: when the blow counts the pose is
+## still one step behind, and a streak laid down there would lie over his face.
+func _streak(p: Player, reach: float, back: float, w: float, life: float, drops: int = 0) -> void:
+	var d := p.aim
+	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
+		if not is_instance_valid(p):
+			return
+		var tip := _tip_at(p)
+		var a := tip - d * back
+		var b := tip + d * maxf(reach - (tip - p.position).dot(d), 22.0)
+		var head := a.lerp(b, lerpf(0.5, 1.0, minf(1.0, t / 0.2)))
+		var wide := w * (1.0 - 0.6 * t)
+		Ink.taper(ci, a.lerp(head, t * t), head, wide * 0.3, wide, Pal.MEDIC)
+		var k := 1.0 - (1.0 - t) * (1.0 - t)
+		for i in drops:
+			var s := float(i) - 0.5 * float(drops - 1)
+			var dv := (d + d.orthogonal() * s * 0.34).normalized()
+			Look.drop(ci, b + dv * (34.0 - 5.0 * absf(s)) * k, -dv, 5.4 * (1.0 - 0.75 * t)), life)
 
 
 ## 1. One flat streak past the needle.
@@ -1061,17 +1072,8 @@ func _fx_ready(p: Player) -> void:
 
 ## ... and the push: a long streak through the whole line, a splash of drops where it ends.
 func _fx_push(p: Player, reach: float) -> void:
-	var d := p.aim
-	var b := _streak(p, reach, 70.0, 34.0, 0.17)
-	var n := d.orthogonal()
-	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
-		var k := 1.0 - (1.0 - t) * (1.0 - t)
-		for i in 5:
-			var s := float(i) - 2.0
-			var far := 34.0 - 5.0 * absf(s)
-			var dv := (d + n * s * 0.34).normalized()
-			Look.drop(ci, b + dv * far * k, -dv, 5.4 * (1.0 - 0.75 * t)), 0.2)
-	G.fx.dust(p.position - d * 16.0, 4, 120.0)
+	_streak(p, reach, 40.0, 30.0, 0.18, 5)
+	G.fx.dust(p.position - p.aim * 16.0, 4, 120.0)
 
 
 ## Awakened: the medicine splashes round the one it went into, on the floor behind the bodies.
