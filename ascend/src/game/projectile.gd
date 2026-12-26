@@ -121,15 +121,11 @@ const KEY := 2.0               # white keyline around the head, so it stays read
 const SPOT := 0.4              # how red the ground mark under an enemy shot is (0 = white, 1 = the danger red)
 
 
-## The hero's colour for a shot the caller left at plain ink.
+## The hero's colour for a shot the caller left at plain ink: his job's (Player.job_accent()).
 func _hero_col() -> Color:
-	if col != Pal.DARK or world == null or world.player == null or world.player.job == null:
+	if col != Pal.DARK or world == null or world.player == null:
 		return col
-	match world.player.job.id:
-		&"chain": return Pal.CHAIN
-		&"ninja": return Pal.NINJA
-		&"pirate": return Pal.PIRATE
-	return col
+	return world.player.job_accent()
 
 
 func _draw() -> void:

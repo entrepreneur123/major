@@ -1369,6 +1369,9 @@ func _dead_figure() -> Rig.Joints:
 #   an enemy is coming up to the edge of the reach  ->  all of it ("one more step and I strike")
 #   he stands still with enemies on the field       ->  most of it
 #   he is swinging, or somebody is already in reach ->  nothing (no node is redrawn, it costs nothing)
+#   he swung a moment ago (REACH_CALM)              ->  nothing yet: between two swings of a fight the
+#                                                       next enemy is always "coming up to the edge", and
+#                                                       a ring that blinks for 0.1 s tells nobody anything
 # Its marks GROW out and run back in; nothing fades see-through.
 # All of it hangs off _draw(): a headless run never executes it, so it cannot touch a fight's outcome.
 
@@ -1378,6 +1381,7 @@ const REACH_STILL := 0.7       # how much of it is out while he just stands
 const REACH_IN := 5.0          # per second: out in 0.2 s ...
 const REACH_OUT := 9.0         # ... back in a little faster
 const REACH_TINT := 0.5        # the job colour laid over white (the jobless hero's ink: 0.3)
+const REACH_CALM := 0.5        # real seconds after his last swing / stun before the mark may come out again
 
 
 class ReachMark extends Node2D:
@@ -1392,21 +1396,30 @@ var _reach_node: ReachMark = null
 var _reach_k: float = 0.0        # how far the marks are out (0 = nothing is drawn)
 var _reach_rt: float = 0.0       # real time of the last update
 var _reach_r: float = 0.0        # the radius it was last drawn at
+var _reach_busy: float = -10.0   # real time he was last seen swinging or stunned
 
 
-## The colour of the hero's job (plain ink without one).
+## The colour of the hero's job (plain ink without one). A job script that is not one of the three
+## below says its own by declaring `var accent: Color` (read with get(): nothing else is needed).
 func job_accent() -> Color:
 	if job != null:
 		match job.id:
 			&"chain": return Pal.CHAIN
 			&"ninja": return Pal.NINJA
 			&"pirate": return Pal.PIRATE
+		var own: Variant = job.get(&"accent")
+		if own is Color:
+			var c: Color = own
+			return c
 	return Pal.HERO
 
 
 ## How much of the mark the moment calls for (0..1).
 func _reach_want() -> float:
-	if dead or cloaked or input_locked or job == null or world == null or acting() or stun_t > 0.0:
+	if acting() or stun_t > 0.0:
+		_reach_busy = G.rt
+		return 0.0
+	if dead or cloaked or input_locked or job == null or world == null or G.rt - _reach_busy < REACH_CALM:
 		return 0.0
 	var reach := engage_reach()
 	var best := INF
