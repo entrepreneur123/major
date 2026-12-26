@@ -24,7 +24,8 @@ const MARK_DUR := 5.0
 const POP_DELAY := 0.10
 const POP_MULT := 0.5
 const POP_R := 60.0
-const POP_R_AWAKE := 72.0
+const POP_R_AWAKE := 85.0
+const POP_NEAR := 0.6               # those standing round the marked one get this share of it
 const POP_LAUNCH := 90.0
 const LEG_POP_MULT := 0.4
 const LEG_POP_R := 55.0
@@ -444,7 +445,13 @@ func _mark_pop(p: Player, e: Enemy, at: Vector2, mult: float, r: float, refunds:
 	var rr := r * p.area()
 	var h := Hit.make(&"proc", mult, &"proc").with_knock(0.0, POP_LAUNCH).with_origin(c).with_tag(&"ninja_pop")
 	h.melee = false
-	var n := p.world.strike_circle(c, rr, h)
+	var near := p.world.enemies_in_circle(c, rr)
+	var n := 0
+	if near.has(e):
+		near.erase(e)
+		n = p.world.strike_list([e] as Array[Enemy], h)
+	h.mult *= POP_NEAR
+	n += p.world.strike_list(near, h)
 	Sfx.play(&"mark_pop", 0.8)
 	_fx_mark_pop(c, rr, n, e if (e != null and not e.dead) else null)
 	if n > 0 and has_trait(&"mend"):
@@ -1122,7 +1129,7 @@ func _cine_beat(p: Player, i: int) -> void:
 func legacies() -> Array[Dictionary]:
 	var out: Array[Dictionary] = [
 		{"id": &"mark", "kind": "trait", "name": "표식", "desc": "평타로 새긴 표식 3개면 터진다. 40%",
-			"detail": "평타로 맞힐 때마다 표식 1개, 치명타면 2개. 3개가 되면 터져서 둘레까지 공격력 40%.", "apply": func(p: Player) -> void: _legacy_mark(p)},
+			"detail": "평타로 맞힐 때마다 표식 1개, 치명타면 2개. 3개가 되면 터져서 공격력 40%, 둘레의 적은 24%.", "apply": func(p: Player) -> void: _legacy_mark(p)},
 		{"id": &"ambush", "kind": "basic", "name": "기습", "desc": "2.5초마다 다음 평타가 치명타. +30%",
 			"detail": "2.5초마다 다음 평타가 반드시 치명타이고 피해 +30%. 평타가 치명타면 0.4초 빨리 찬다.", "apply": func(p: Player) -> void: _legacy_ambush(p)},
 		{"id": &"slash", "kind": "skill", "name": "그림자 베기", "desc": "세 번 베고 터뜨린다. 쿨 12초",
