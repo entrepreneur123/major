@@ -46,7 +46,7 @@ func _look() -> Dictionary:
 		"stage": dir.stage, "wave": "%d/%d" % [dir.wave, dir.waves], "foes": foes, "t": "%.2f" % dir.stage_time, "age": "%.2f" % (G.t - dir._wave_at),
 		"mid": dir._midline_armed, "frenzy": G.world.frenzy, "at": "%.0f,%.0f" % [p.position.x, p.position.y],
 		"hp": "%.2f/%.2f" % [p.hp, p.max_hp], "shield": "%.2f" % p.shield, "cd": "%.2f" % p.cd_skill.left(), "cd2": "%.2f" % p.cd_sub.left(),
-		"spent": str(dir._spent()), "calm": "%.2f" % Prisms.barrier_calm(p), "digest": dir._digest(), "time": "%.2f" % dir.run_time,
+		"spent": str(dir._spent()), "keep": str(p.pack_keeps()), "calm": "%.2f" % Prisms.barrier_calm(p), "digest": dir._digest(), "time": "%.2f" % dir.run_time,
 	}
 
 

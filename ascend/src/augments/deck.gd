@@ -660,14 +660,18 @@ func _prism_hand(p: Player, skip: Array[StringName]) -> Array:
 			for d3 in left:
 				if d3.get("group", "공") == want:
 					cands.append(d3)
-			if not cands.is_empty():
+			for n in maxi(1, defs - 2):             # (one card too few, or every one over two)
+				if cands.is_empty():
+					break
 				var slot := 4
 				if want == "공":
 					for k in range(4, -1, -1):
 						if picks[k].get("group", "공") == "방":
 							slot = k
 							break
-				picks[slot] = cands[rng.randi() % cands.size()]
+				var take := rng.randi() % cands.size()
+				picks[slot] = cands[take]
+				cands.remove_at(take)
 	var out: Array = []
 	for d4 in picks:
 		out.append(_prism_card(d4, p))
@@ -700,8 +704,9 @@ func debug_card(card_id: String, p: Player) -> Dictionary:
 		return {}
 	match parts[0]:
 		"prism":
+			var pid := Prisms.current(StringName(parts[1]))      # (a run saved before a prism was replaced)
 			for d in Prisms.LIST:
-				if String(d.id) == parts[1]:
+				if d.id == pid:
 					return _prism_card(d, p)
 		"stat":
 			var c := _stat_def(StringName(parts[1]))

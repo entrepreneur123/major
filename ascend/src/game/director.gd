@@ -202,7 +202,8 @@ func resume_run() -> bool:
 	p.best_combo = maxi(0, int(d.get("combo", 0)))
 	p.hp = clampf(float(d.get("hp", 1.0)), 0.05, 1.0) * p.max_hp
 	_set_spent(d.get("spent", []))
-	_resume = {"hand": d.get("hand", []), "picked": bool(d.get("picked", false)), "fight": d.get("fight", {}), "spent": d.get("spent", [])}
+	p.unpack_keeps(d.get("keep", {}))
+	_resume = {"hand": d.get("hand", []), "picked": bool(d.get("picked", false)), "fight": d.get("fight", {}), "spent": d.get("spent", []), "keep": d.get("keep", {})}
 	if G.args.has("savetest"):
 		print("SAVETEST resume stage=%d picked=%s %s" % [to_stage, str(_resume.picked), _digest()])
 	if G.ui != null and G.ui.has_method("on_run_start"):
@@ -255,7 +256,7 @@ func _checkpoint(at_stage: int, picked: bool, hand: Array = []) -> void:
 		"mode": Mode.cur, "seed": G.seed_base, "stage": at_stage, "picks": both[0], "pick_stage": both[1],
 		"hand": hand_ids, "picked": picked, "rerolls": rerolls_left,
 		"hp": clampf(p.hp / maxf(p.max_hp, 1.0), 0.0, 1.0), "time": run_time, "kills": p.kills, "combo": p.best_combo,
-		"job": String(p.job.id), "fight": {}, "spent": _spent(),
+		"job": String(p.job.id), "fight": {}, "spent": _spent(), "keep": p.pack_keeps(),
 	})
 	if G.args.has("savetest"):
 		print("SAVETEST checkpoint stage=%d picked=%s %s" % [at_stage, str(picked), _digest()])
@@ -293,6 +294,8 @@ func save_on_leave() -> void:
 		"hp": minf(float(Save.run.get("hp", 1.0)), hp_now) if fight.is_empty() else hp_now, "fight": fight, "spent": _spent(),
 		"time": run_time, "kills": p.kills, "combo": p.best_combo,
 	})
+	if not fight.is_empty():             # (at the face-off the round's start has given its things already: it gives them again)
+		Save.patch_run({"keep": p.pack_keeps()})
 	if G.args.has("savetest"):
 		print("SAVETEST leave stage=%d foes=%d %s" % [stage, (fight.get("foes", []) as Array).size(), _digest()])
 
@@ -342,6 +345,7 @@ func _reset() -> void:
 	var p := world.player
 	p.dead = false
 	p._hooks.clear()
+	p._keeps.clear()
 	p.vars.clear()
 	p.buffs.clear()
 	p.stats = Stats.new()
@@ -431,10 +435,12 @@ func _begin_stage(n: int) -> void:
 		# into the middle of it, when that is where it was left
 		var fight: Dictionary = _resume.get("fight", {})
 		var spent: Variant = _resume.get("spent", [])
+		var kept: Variant = _resume.get("keep", {})
 		_resume = {}
 		_picked = true
 		if not fight.is_empty() and FightSave.unpack(self, fight):
 			_set_spent(spent)
+			world.player.unpack_keeps(kept)     # after the round's start, which gives some of them anew
 			if G.ui != null and G.ui.has_method("ease_in_world"):
 				G.ui.ease_in_world(FightSave.READY)
 			return
@@ -614,9 +620,7 @@ func _pick_beat(card: Dictionary) -> void:
 			fx.zoom_punch(0.06)
 			Sfx.play(&"ui_confirm")
 		"prism":
-			fx.ring(p.position, 0.0, 150.0, 0.26, Pal.PRISM[0], 6.0)
-			fx.ring(p.position, 0.0, 190.0, 0.32, Pal.PRISM[1], 5.0)
-			fx.ring(p.position, 0.0, 230.0, 0.38, Pal.PRISM[2], 4.0)
+			PrismLook.fx_pick(p)
 			Sfx.play(&"prism_get")
 		_:
 			fx.ring(p.position, 0.0, 140.0, 0.25, Pal.DARK, 5.0)

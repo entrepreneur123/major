@@ -69,6 +69,7 @@ var run_phase: float = 0.0
 var anim_time: float = 0.0
 
 var _hooks: Dictionary = {}
+var _keeps: Dictionary = {}          # keep(): card id -> [read, write]
 var _ev_i: int = 0
 var _act_serial: int = 0
 var _lunge_prev: float = 0.0
@@ -255,6 +256,27 @@ func on(ev: StringName, fn: Callable, owner_id: StringName = &"") -> void:
 	if not _hooks.has(ev):
 		_hooks[ev] = []
 	_hooks[ev].append([owner_id, fn])
+
+
+## What a card has used up or still owes and a resumed run must not get back (Save.run "keep"): `read`
+## returns it as a plain number, `write` puts that number back on the freshly rebuilt hero.
+func keep(id: StringName, read: Callable, write: Callable) -> void:
+	_keeps[id] = [read, write]
+
+
+func pack_keeps() -> Dictionary:
+	var out := {}
+	for id: StringName in _keeps:
+		out[String(id)] = float((_keeps[id][0] as Callable).call())
+	return out
+
+
+func unpack_keeps(d: Variant) -> void:
+	if not (d is Dictionary):
+		return
+	for id: StringName in _keeps:
+		if (d as Dictionary).has(String(id)):
+			(_keeps[id][1] as Callable).call(float((d as Dictionary)[String(id)]))
 
 
 func off_owner(owner_id: StringName) -> void:
