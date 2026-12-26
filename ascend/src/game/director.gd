@@ -51,9 +51,10 @@ extends RefCounted
 ##
 ## SAVE / RESUME (Save.run, see src/game/save.gd): the run is checkpointed whenever a round opens — its
 ## cards on the table (_open_round), its pick made (_on_pick), or a round without cards about to stand
-## (_begin_stage) — so it can be left at any moment and picked up at the START of that round:
-## resume_run() rebuilds the hero by taking the saved picks again, in order, and opens the saved round
-## (the same hand if its cards were on the table). The run's save is deleted when the hero falls.
+## (_begin_stage) — and the fight in progress is stored with it when the run is left and every AUTOSAVE
+## seconds (save_on_leave, FightSave). resume_run() rebuilds the hero by taking the saved picks again, in
+## order, and goes on where the run was left: in the middle of the fight, or at the same hand of cards.
+## The run's save is deleted when the hero falls.
 ##
 ## Test hooks (user args): --stage=N (earlier rounds are auto-picked), --only=kind,kind[,elite],
 ## --grant=..., --autopick=SEC, --stop-stage=N (bot), --noregroup, --noshow.
@@ -65,6 +66,7 @@ const WARMUP_MAX := 20.0
 const INTRO_TIME := 0.45             # banner → the stage clock starts (the hero is free the whole time)
 const CLEAR_TIME := 0.9              # last kill → the next stage begins (world seconds)
 const BOSS_CLEAR_TIME := 1.5
+const AUTOSAVE := 8.0                # seconds of a fight between two stores of it (Save.run "fight")
 const WAVE_MIN_GAP := 1.2            # never two waves closer together than this (unless the table chains them)
 const MIDLINE_Y := -10.0             # "the hero crossed the midline"
 const WARMUP_END := 0.95             # last warm-up blob down → the job cards (world seconds)
@@ -138,6 +140,7 @@ var _met: Dictionary = {}             # enemy kinds this run has already introdu
 var _kill_at: Vector2 = Vector2.ZERO  # where the round's last enemy fell
 var _lock_landing: bool = false       # the hero who leapt home stays on his mark until the next round opens
 var _resume: Dictionary = {}          # resume_run(): {"hand": Array[String], "picked": bool} for the round being reopened
+var _save_t: float = 0.0              # stage_time at which the fight is stored next (AUTOSAVE)
 var _picked: bool = false             # this round's pick is made (what a checkpoint records)
 
 
@@ -155,8 +158,10 @@ func start_run() -> void:
 
 # --- save / resume ---------------------------------------------------------------------------------------
 
-## Pick the saved run up at the start of its round. False (and nothing changed) when there is none
-## or it cannot be rebuilt (a card of it no longer exists): the caller starts a new run instead.
+## Pick the saved run up where it was left: in the middle of the fight when it was left there
+## (FightSave), else at the start of its round. A card the game no longer has is left out of the build
+## (an update must not cost anybody a run). False (and nothing changed) when there is no run, or not even
+## its job can be rebuilt: the caller must SAY so, never start over in silence.
 func resume_run() -> bool:
 	var d := Save.run
 	if d.is_empty():
@@ -183,9 +188,8 @@ func resume_run() -> bool:
 			continue
 		var card := deck.debug_card(cid, p)
 		if card.is_empty():
-			push_warning("resume: unknown card '%s'" % cid)
-			_reset()
-			return false
+			push_warning("resume: unknown card '%s' left out" % cid)
+			continue
 		_apply_card(card, int(at[i]))
 	if p.job == null or p.job.id == &"novice":
 		_reset()
@@ -197,11 +201,13 @@ func resume_run() -> bool:
 	p.kills = maxi(0, int(d.get("kills", 0)))
 	p.best_combo = maxi(0, int(d.get("combo", 0)))
 	p.hp = clampf(float(d.get("hp", 1.0)), 0.05, 1.0) * p.max_hp
-	_resume = {"hand": d.get("hand", []), "picked": bool(d.get("picked", false))}
+	_set_spent(d.get("spent", []))
+	_resume = {"hand": d.get("hand", []), "picked": bool(d.get("picked", false)), "fight": d.get("fight", {}), "spent": d.get("spent", [])}
 	if G.args.has("savetest"):
 		print("SAVETEST resume stage=%d picked=%s %s" % [to_stage, str(_resume.picked), _digest()])
 	if G.ui != null and G.ui.has_method("on_run_start"):
 		G.ui.on_run_start()
+	phase = Phase.INTRO               # a run is on again: _begin_stage may store its checkpoint (can_save)
 	_begin_stage(to_stage)
 	return true
 
@@ -249,15 +255,29 @@ func _checkpoint(at_stage: int, picked: bool, hand: Array = []) -> void:
 		"mode": Mode.cur, "seed": G.seed_base, "stage": at_stage, "picks": both[0], "pick_stage": both[1],
 		"hand": hand_ids, "picked": picked, "rerolls": rerolls_left,
 		"hp": clampf(p.hp / maxf(p.max_hp, 1.0), 0.0, 1.0), "time": run_time, "kills": p.kills, "combo": p.best_combo,
-		"job": String(p.job.id),
+		"job": String(p.job.id), "fight": {}, "spent": _spent(),
 	})
 	if G.args.has("savetest"):
 		print("SAVETEST checkpoint stage=%d picked=%s %s" % [at_stage, str(picked), _digest()])
 
 
-## The run is being left (저장하고 나가기, the app going to the background). The round will be fought
-## again from its start, so what is kept of the fight in progress is only what cannot be won back by
-## leaving: the hero comes back with the LOWER of the HP he had when the round opened and now.
+## One-time things of the build that are used up (불사). A rebuilt hero would have them back.
+func _spent() -> Array:
+	var once: Variant = world.player.vars.get(&"undying_once")
+	return ["undying"] if once != null and not once.armed else []
+
+
+func _set_spent(ids: Variant) -> void:
+	var once: Variant = world.player.vars.get(&"undying_once")
+	if once != null and ids is Array and "undying" in (ids as Array):
+		once.armed = false
+		world.player.set_buff(&"prism_undying", Prisms.glyph_of(&"undying"), Prisms.HOLD, 0)
+
+
+## The run is being left (저장하고 나가기, the app going to the background). In the middle of a fight the
+## fight itself is kept (FightSave) and the run goes on from there. Where there is none to keep (the
+## face-off, cards on the table) the round opens again from its start, and the hero comes back with the
+## LOWER of the HP he had when it opened and now, so leaving can win nothing back.
 func save_on_leave() -> void:
 	if not can_save():
 		return
@@ -265,11 +285,16 @@ func save_on_leave() -> void:
 	if phase == Phase.CLEAR:
 		_checkpoint(stage + 1, false)          # the round is won: come back at the next one
 		return
-	if not Save.has_run() or int(Save.run.get("stage", 0)) != stage:
+	if not Save.has_run() or int(Save.run.get("stage", 0)) != stage or bool(Save.run.get("picked", false)) != _picked:
 		_checkpoint(stage, _picked)
-		return
+	var fight := FightSave.pack(self)
 	var hp_now := clampf(p.hp / maxf(p.max_hp, 1.0), 0.0, 1.0)
-	Save.patch_run({"hp": minf(float(Save.run.get("hp", 1.0)), hp_now), "time": run_time, "kills": p.kills, "combo": p.best_combo})
+	Save.patch_run({
+		"hp": minf(float(Save.run.get("hp", 1.0)), hp_now) if fight.is_empty() else hp_now, "fight": fight, "spent": _spent(),
+		"time": run_time, "kills": p.kills, "combo": p.best_combo,
+	})
+	if G.args.has("savetest"):
+		print("SAVETEST leave stage=%d foes=%d %s" % [stage, (fight.get("foes", []) as Array).size(), _digest()])
 
 
 ## Back to the title: an empty arena with the bare figure idling.
@@ -393,6 +418,7 @@ func _begin_stage(n: int) -> void:
 	world.set_stage(n)
 	world.frenzy = false
 	stage_time = 0.0
+	_save_t = AUTOSAVE
 	is_boss_stage = Cfg.is_boss_stage(n)
 	_real_boss = false
 	_round = deck.round_kind(n)
@@ -401,14 +427,23 @@ func _begin_stage(n: int) -> void:
 		_begin_warmup()
 		return
 	if _resume.get("picked", false):
-		# a resumed run whose pick for this round is already among its picks: straight to the fight
+		# a resumed run whose pick for this round is already among its picks: straight to the fight —
+		# into the middle of it, when that is where it was left
+		var fight: Dictionary = _resume.get("fight", {})
+		var spent: Variant = _resume.get("spent", [])
 		_resume = {}
 		_picked = true
+		if not fight.is_empty() and FightSave.unpack(self, fight):
+			_set_spent(spent)
+			if G.ui != null and G.ui.has_method("ease_in_world"):
+				G.ui.ease_in_world(FightSave.READY)
+			return
 		_intro()
 		return
 	if _round != Cfg.Round.NONE:
 		_open_round()
 	else:
+		_resume = {}                      # cards saved for a round that deals none any more
 		_picked = true
 		_checkpoint(n, true)
 		_intro()
@@ -936,6 +971,9 @@ func tick(dt: float) -> void:
 		Phase.FIGHT:
 			stage_time += dt
 			_round_combo = maxi(_round_combo, world.player.combo_hits)
+			if stage_time >= _save_t:
+				_save_t = stage_time + AUTOSAVE
+				save_on_leave()
 			_tick_fight()
 		Phase.CLEAR:
 			if _phase_t >= _clear_at and not _leaping:

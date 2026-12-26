@@ -72,6 +72,7 @@ const FEINT_REACH := 24.0
 
 var kind: StringName = &""
 var title: String = ""
+var born: Dictionary = {}           # the opts World.spawn_enemy made it with (FightSave rebuilds it from them)
 var dmg: float = 5.0                 # stage-scaled attack damage
 var speed: float = 100.0
 var h_scale: float = 1.0             # stage HP multiplier (already applied to hp)

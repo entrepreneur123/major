@@ -1021,8 +1021,26 @@ class BarrierState:
 	var up_at: float = -9.0
 
 
+## Quiet seconds the 결정 방벽 has counted so far (FightSave: a broken shield must not come back because the
+## run was left and resumed).
+static func barrier_calm(p: Player) -> float:
+	var st: Variant = p.vars.get(&"barrier_state")
+	return clampf(G.t - (st as BarrierState).last_hurt, 0.0, BARRIER_WAIT) if st is BarrierState else 0.0
+
+
+static func set_barrier_calm(p: Player, calm: float) -> void:
+	var st: Variant = p.vars.get(&"barrier_state")
+	if not (st is BarrierState):
+		return
+	(st as BarrierState).last_hurt = G.t - calm
+	if p.shield <= 0.0:
+		(st as BarrierState).mine = false
+		p.set_buff(&"prism_barrier", glyph_of(&"barrier"), maxf(BARRIER_WAIT - calm, 0.0), 0)
+
+
 static func _barrier(p: Player) -> void:
 	var st := BarrierState.new()
+	p.vars[&"barrier_state"] = st
 	var g := glyph_of(&"barrier")
 	var raise_it := func() -> void:
 		if p.dead:
@@ -1073,6 +1091,7 @@ class OnceState:
 
 static func _undying(p: Player) -> void:
 	var st := OnceState.new()
+	p.vars[&"undying_once"] = st         # the Director stores whether it is spent (a resumed run must not get it back)
 	var g := glyph_of(&"undying")
 	p.set_buff(&"prism_undying", g, HOLD, 1)
 	var on_stage := func(stage: int) -> void:

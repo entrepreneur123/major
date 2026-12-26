@@ -10,7 +10,7 @@ extends UiScreen
 ##                  (the hero)
 ##
 ##            사슬꾼 · 라운드 7 · 하드                a saved run, when there is one
-##     (     이어하기 · 라운드 7     ) ( 새 게임 )    … continues it (the round opens again from its start);
+##     (     이어하기 · 라운드 7     ) ( 새 게임 )    … continues it, in the middle of the fight it was left in;
 ##     [ 기본 ][ 하드 ][ 챌린지 ]                    a new run asks once before it replaces a saved one
 ##     처음이라면 여기서. …                          the mode of the next new run, and one line on what it is
 ##
@@ -38,6 +38,7 @@ var _mode: StringName = &"home"      # &"home" | &"settings" | &"new"
 var _mode_t: float = 0.0
 var _col := Vector2(32.0, 656.0)
 var _saved: String = ""              # "사슬꾼 · 라운드 7 · 하드"
+var _note: String = ""               # one line that has to be said (say), until the next tap
 var _saved_at := Vector2.ZERO
 var _saved_fits: bool = true
 var _pitch_at := Vector2.ZERO
@@ -79,6 +80,12 @@ func setup() -> void:
 	_sync()
 
 
+## One line over the buttons, in the place of the saved run's (or of the mode's, on a short screen).
+func say(line: String) -> void:
+	_note = line
+	queue_redraw()
+
+
 func _has_run() -> bool:
 	return Save.has_run()
 
@@ -104,6 +111,7 @@ func _sync() -> void:
 	_b_haptic.set_toggle(Save.haptic)
 	_b_saver.set_toggle(Save.saver)
 	_saved = ""
+	_note = ""
 	if has:
 		var d := Save.run
 		_saved = "%s · %s %d" % [JobDB.name_of(StringName(String(d.get("job", "")))), UiKit.ROUND_WORD, int(d.get("stage", 1))]
@@ -264,9 +272,12 @@ func _draw() -> void:
 	if _best != "" and t >= 0.12:
 		UiKit.text(self, _name_at.x, _name_at.y + _name_fs + 20.0, _best, UiKit.T_CAP, UiKit.GREY, false, UiKit.C, _best_w)
 	if _mode == &"home":
-		if _saved != "" and _saved_fits and t >= _b_go.born:
-			UiKit.text(self, _saved_at.x, _saved_at.y, _saved, UiKit.T_CAP, UiKit.TEXT2, false, UiKit.C)
-		if t >= _b_modes[0].born:
+		var over := _note if _note != "" else _saved
+		if over != "" and _saved_fits and t >= _b_go.born:
+			UiKit.text(self, _saved_at.x, _saved_at.y, over, UiKit.T_CAP, UiKit.TEXT2, false, UiKit.C)
+		if _note != "" and not _saved_fits:
+			UiKit.text(self, _pitch_at.x, _pitch_at.y, _note, UiKit.T_CAP, UiKit.TEXT2, false, UiKit.C)
+		elif t >= _b_modes[0].born:
 			UiKit.text(self, _pitch_at.x, _pitch_at.y, Mode.PITCH[Save.mode], UiKit.T_CAP, UiKit.GREY, false, UiKit.C, _pitch_w)
 		draw_buttons()
 		return

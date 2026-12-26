@@ -11,12 +11,14 @@ extends Node
 ##   [codex]    enemies ({kind: true} every enemy met), jobs ({id: true} every job played)
 ##
 ## user://run.cfg — ONE run in progress (see `run` below). Written when a round opens (its cards on
-## the table, or its formation about to stand), so a run can be left at any moment — 저장하고 나가기,
-## the app swiped away, the battery dying — and picked up at the start of that round.
+## the table, or its formation about to stand), when it is left (저장하고 나가기, the app going to the
+## background) and every few seconds of a fight, so it is picked up where it was left: in the middle of
+## the fight, or at the cards that were on the table.
 ## It is deleted when the run ends (the hero falls) or a new run replaces it.
 ##
 ## `run` (Dictionary, {} = no run saved):
-##   v            format version (RUN_VERSION; another version is thrown away, never half-read)
+##   v            format version (RUN_VERSION). Older ones back to RUN_OLDEST are still read: fields they
+##                lack have defaults and cards the game no longer has are left out. A newer one is not.
 ##   mode         Mode the run was started in
 ##   seed         G.seed_base of the run (the deck and the formations continue the same sequence)
 ##   stage        the round to resume at
@@ -30,11 +32,14 @@ extends Node
 ##   hp           the hero's HP as a fraction of his maximum (0 .. 1)
 ##   time, kills, combo    run seconds, takedowns, best combo so far
 ##   job          the job's id (shown on the home screen's 이어하기)
+##   fight        the fight in progress ({} = none: the round opens from its start). See FightSave
+##   spent        Array[String] one-time things of the build that are used up ("undying")
 ##   at           unix time of the save
 
 const PATH := "user://ascend.cfg"
 const RUN_PATH := "user://run.cfg"
 const RUN_VERSION := 2
+const RUN_OLDEST := 1
 
 var sound: bool = true
 var haptic: bool = true
@@ -241,7 +246,8 @@ func _load_run() -> void:
 	if cf.load(RUN_PATH) != OK:
 		return
 	var d := _dict(cf.get_value("run", "data", {}))
-	if int(d.get("v", 0)) != RUN_VERSION or int(d.get("stage", 0)) < 1:
+	var v := int(d.get("v", 0))
+	if v < RUN_OLDEST or v > RUN_VERSION or int(d.get("stage", 0)) < 1:
 		return
 	if not (d.get("picks") is Array) or not (d.get("pick_stage") is Array) or not (d.get("hand") is Array):
 		return

@@ -290,6 +290,7 @@ func spawn_enemy(kind: StringName, at: Vector2, opts: Dictionary = {}) -> Enemy:
 	var s := int(opts.get("stage", stage))
 	e.world = self
 	e.kind = kind
+	e.born = opts
 	e.title = opts.get("title", d.name)
 	e.is_boss = d.get("boss", false)
 	e.h_scale = EnemyDB.hp_scale(s)
