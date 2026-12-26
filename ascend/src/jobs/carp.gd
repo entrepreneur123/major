@@ -787,7 +787,7 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"stun", "name": "더 긴 못", "group": "유", "build": "평타", "rarity": Rarity.RARE,
 			"desc": "못 박힌 적이 0.3초 더 기절한다",
-			"detail": "세 번째 평타의 기절이 0.4초에서 0.7초가 된다. 정예는 0.15초에서 0.3초.",
+			"detail": "세 번째 평타의 기절이 0.4초에서 0.7초가 된다. 정예는 0.15초에서 0.3초, 보스는 안 된다.",
 		},
 		{
 			"id": &"guard", "name": "짓는 동안 버티기", "group": "방", "build": "생존", "rarity": Rarity.RARE,

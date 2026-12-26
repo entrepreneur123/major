@@ -755,7 +755,7 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"stun", "name": "단단한 공", "group": "유", "build": "평타", "rarity": Rarity.RARE,
 			"desc": "공에 맞은 적이 0.4초 기절한다",
-			"detail": "날린 공이나 튕긴 공에 맞은 적이 0.4초 동안 기절한다.",
+			"detail": "날린 공이나 튕긴 공에 맞은 적이 0.4초 동안 기절한다. 보스는 더 짧다.",
 		},
 		{
 			"id": &"far", "name": "쭉 뻗는 공", "group": "공", "build": "평타", "rarity": Rarity.RARE,

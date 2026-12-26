@@ -874,7 +874,7 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"bonk", "name": "무거운 팬", "group": "유", "build": "평타", "rarity": Rarity.RARE,
 			"desc": "내려찍기에 맞으면 0.4초 더 기절한다",
-			"detail": "평타 세 번째 내려찍기의 기절이 0.4초에서 0.8초가 된다.",
+			"detail": "평타 세 번째 내려찍기의 기절이 0.4초에서 0.8초가 된다. 보스는 더 짧다.",
 		},
 		{
 			"id": &"guard", "name": "팬 뒤에 숨기", "group": "방", "build": "생존", "rarity": Rarity.RARE,
@@ -905,7 +905,7 @@ func legacies() -> Array[Dictionary]:
 		},
 		{
 			"id": &"smack", "kind": "basic", "name": "팬으로 치기", "desc": "평타 4번마다 팬으로 친다. 80%, 기절",
-			"detail": "네 번째 평타마다 팬이 앞의 적을 쳐서 피해 80%를 주고 0.4초 기절시킨다.",
+			"detail": "네 번째 평타마다 팬이 앞의 적을 쳐서 피해 80%를 주고 0.4초 기절시킨다. 보스는 더 짧다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"smack"),
 		},
 		{

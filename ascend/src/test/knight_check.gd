@@ -309,7 +309,7 @@ func _push() -> void:
 		var word := "with it" if on else "without it"
 		check("push", "%s: stun of the near ones (s)" % word, 1.0 if on else 0.0, minf(a.stun_t, b.stun_t))
 		check("push", "%s: stun of the far one" % word, 0.0, c.stun_t)
-		check("push", "%s: stun of a boss" % word, 0.0, boss.stun_t)
+		check("push", "%s: stun of a boss" % word, 0.3 if on else 0.0, boss.stun_t)
 		await run(0.4)
 		check("push", "%s: pushed away more than 40 px (1 = yes)" % word, 1.0 if on else 0.0, 1.0 if a.position.x - HOME.x > 120.0 and HOME.x - b.position.x > 130.0 else 0.0)
 	fresh(["push"])

@@ -131,8 +131,9 @@ func _faces() -> void:
 	hold_hero = true
 	var champ := post(HOME + AT)
 	champ.is_champ = true
+	champ.stun_t = 0.0
 	await one(Look.HEART)
-	check("faces", "heart: a leader stops for 0.16 s", 0.16, stop_of(&"magic_b1"))
+	check("faces", "heart: a leader stops for 0.12 s", 0.12, float(hits[0].stunned), 0.01)
 
 
 ## The deck: all four faces about as often, the fan tells the truth, the same run deals the same cards.

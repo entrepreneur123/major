@@ -1015,7 +1015,7 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"flop", "name": "힘센 물고기", "group": "유", "build": "특성", "rarity": Rarity.RARE,
 			"desc": "큰 물고기가 적을 밀치고 0.9초 기절",
-			"detail": "큰 물고기에 맞은 적이 밀려나고, 0.4초가 아니라 0.9초 동안 기절한다.",
+			"detail": "큰 물고기에 맞은 적이 밀려나고, 0.4초가 아니라 0.9초 동안 기절한다. 보스는 더 짧다.",
 		},
 	]
 
@@ -1026,7 +1026,7 @@ func legacies() -> Array[Dictionary]:
 	return [
 		{
 			"id": &"fish", "kind": "trait", "name": "큰 물고기", "desc": "평타 10번마다 물고기가 덮친다. 130%",
-			"detail": "열 번째 평타마다 큰 물고기가 적을 덮쳐 피해 130%를 주고 0.4초 기절시킨다.",
+			"detail": "열 번째 평타마다 큰 물고기가 적을 덮쳐 피해 130%를 주고 0.4초 기절시킨다. 보스는 더 짧다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"fish"),
 		},
 		{

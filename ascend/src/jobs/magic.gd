@@ -881,7 +881,7 @@ func traits() -> Array[Dictionary]:
 		{"id": &"club", "name": "커다란 클로버", "group": "공", "build": "특성", "rarity": Rarity.RARE,
 			"desc": "클로버가 절반 더 넓게 터진다", "detail": "클로버가 터지는 넓이가 1.5배가 된다. 피해는 45% 그대로다."},
 		{"id": &"heart", "name": "하트는 둘에게", "group": "방", "build": "생존", "rarity": Rarity.RARE,
-			"desc": "하트가 옆 적까지 0.6초 멈춘다", "detail": "하트에 맞은 적과 가장 가까운 적 하나가 0.4초가 아니라 0.6초 멈춘다."},
+			"desc": "하트가 옆 적까지 0.6초 멈춘다", "detail": "하트에 맞은 적과 가장 가까운 적 하나가 0.4초가 아니라 0.6초 멈춘다. 정예와 보스는 더 짧다."},
 		{"id": &"four", "name": "네 무늬 카드", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
 			"desc": "스킬 뒤 첫 카드는 네 효과를 다 낸다", "detail": "모자 마술 뒤 첫 카드는 모두 뚫고, 60% 세고, 멈추고, 처음 맞은 적에서 터진다."},
 		{"id": &"more", "name": "가득 찬 모자", "group": "공", "build": "스킬", "rarity": Rarity.RARE,
@@ -909,7 +909,7 @@ func legacies() -> Array[Dictionary]:
 		},
 		{
 			"id": &"rabbit", "kind": "skill", "name": "토끼 꺼내기", "desc": "큰 토끼가 적 위로 떨어진다. 260%",
-			"detail": "적이 가장 많은 곳에 떨어져 피해 260%를 주고 0.6초 멈춘다. 쿨 12초.",
+			"detail": "적이 가장 많은 곳에 떨어져 피해 260%를 주고 0.6초 멈춘다. 정예와 보스는 더 짧다. 쿨 12초.",
 			"apply": func(p: Player) -> void: _legacy(p, &"rabbit"),
 		},
 	]

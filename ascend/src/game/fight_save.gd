@@ -5,7 +5,8 @@ class_name FightSave
 ##
 ## Kept: every enemy still standing (kind, place, health, what makes it an elite or a champion, whether it
 ## still waits at its post), which wave is next and when, the round's clocks, the hero's place, shield and
-## cooldowns. NOT kept: attacks in the air (warnings, stones, craters) and half-finished swings. Everybody
+## cooldowns. NOT kept: attacks in the air (warnings, stones, craters), half-finished swings, and what wears off
+## a foe by itself within seconds (a poison, a slow, a virus, the weaker blows that go with it). Everybody
 ## comes back standing, and nobody may attack for READY seconds while the world eases in.
 ##
 ## Places are stored in authored court coordinates (Cfg.unplace_y), so a run saved on one screen fits

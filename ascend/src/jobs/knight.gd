@@ -619,10 +619,8 @@ func _block(p: Player, h: Hit) -> void:
 ## 전용 방패로 밀치기.
 func _push(p: Player) -> void:
 	for e: Enemy in p.world.enemies_in_circle(p.position, TR_PUSH_R * p.area()):
-		if e.is_boss:
-			continue
 		e.stun(TR_PUSH_STUN)
-		if not e.armored():
+		if not (e.is_boss or e.armored()):
 			e.knockback(e.position - p.position, TR_PUSH_KNOCK * (0.5 if e.big() else 1.0))
 	_fx_push(p, TR_PUSH_R * p.area())
 
@@ -820,12 +818,12 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"push", "name": "방패로 밀치기", "group": "유", "build": "특성", "rarity": Rarity.RARE,
 			"desc": "막으면 주변 적이 밀려나고 1초 기절한다",
-			"detail": "방패로 막는 순간 가까이 있던 적이 모두 밀려나고 1초 동안 기절한다.",
+			"detail": "방패로 막는 순간 가까이 있던 적이 모두 밀려나고 1초 동안 기절한다. 보스는 더 짧다.",
 		},
 		{
 			"id": &"bash", "name": "무거운 방패", "group": "공", "build": "평타", "rarity": Rarity.RARE,
 			"desc": "방패 치기 피해 +40%, 기절 +0.5초",
-			"detail": "평타 세 번째 방패 치기의 피해가 40% 늘고, 기절이 0.5초에서 1초가 된다.",
+			"detail": "평타 세 번째 방패 치기의 피해가 40% 늘고, 기절이 0.5초에서 1초가 된다. 보스는 더 짧다.",
 		},
 		{
 			"id": &"long", "name": "긴 칼", "group": "공", "build": "평타", "rarity": Rarity.RARE,
@@ -869,7 +867,7 @@ func legacies() -> Array[Dictionary]:
 		},
 		{
 			"id": &"bash", "kind": "basic", "name": "방패 치기", "desc": "평타 4번마다 방패로 친다. 80%, 기절",
-			"detail": "네 번째 평타마다 방패가 앞의 적을 쳐서 피해 80%를 주고 0.5초 기절시킨다.",
+			"detail": "네 번째 평타마다 방패가 앞의 적을 쳐서 피해 80%를 주고 0.5초 기절시킨다. 보스는 더 짧다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"bash"),
 		},
 		{

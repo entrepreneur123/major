@@ -939,7 +939,7 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"wide", "name": "넓게 내려찍기", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
 			"desc": "내려찍기가 20% 넓고 더 오래 기절",
-			"detail": "내려찍기가 닿는 넓이가 20% 늘고, 맞은 적이 0.6초 대신 1초 기절한다.",
+			"detail": "내려찍기가 닿는 넓이가 20% 늘고, 맞은 적이 0.6초 대신 1초 기절한다. 보스는 더 짧다.",
 		},
 		{
 			"id": &"guard", "name": "버티며 찍기", "group": "방", "build": "생존", "rarity": Rarity.RARE,

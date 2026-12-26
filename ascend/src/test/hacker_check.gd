@@ -138,7 +138,11 @@ func _skill() -> void:
 	await cast()
 	await finish()
 	check("skill", "a boss takes 320%", 3.2, dealt(&"hacker_quit"))
-	check("skill", "... and is not stopped", 0.0, boss.stun_t)
+	var held := 0.0
+	for h in hits:
+		if h.tag == &"hacker_quit":
+			held = maxf(held, h.stunned)
+	check("skill", "... and stands still for 0.3 of the time", 0.45, held, 0.02)
 	fresh()
 	await cast()
 	await run(0.3)
@@ -370,7 +374,11 @@ func _legs() -> void:
 	boss.stun_t = 0.0
 	await cast(&"sub")
 	await finish()
-	check("legs", "quit: a boss is not stopped", 0.0, boss.stun_t)
+	var held := 0.0
+	for h in hits:
+		if h.tag == &"hacker_sub_quit":
+			held = maxf(held, h.stunned)
+	check("legs", "quit: a boss stands still for 0.3 s", 0.3, held, 0.02)
 
 
 ## A repeat (쌍격, 여파 ...) brings the damage of the first blow as a flat amount: what the viruses add is in it already.
