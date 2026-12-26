@@ -1345,7 +1345,7 @@ static func _sweep_at(c: Vector2, mouth: Vector2, base: float, turn: float, far:
 
 ## The page is laid along that stream: its smooth edge outward, the torn one toward him.
 static func _draw_sweep(ci: CanvasItem, c: Vector2, mouth: Vector2, base: float, side: float, far: float, wide: float, t: float, run: float) -> void:
-	const N := 28
+	const N := 18
 	if _w.size() != N:
 		_w.resize(N)
 	var turn := side * deg_to_rad(B2_HALF)
