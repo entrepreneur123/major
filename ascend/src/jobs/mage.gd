@@ -222,7 +222,7 @@ func _build_actions() -> void:
 		var a := {
 			"id": B_TAG[i], "kind": &"basic", "dur": B_DUR[i], "aspd": true, "clip": clips[i], "move": 0.85,
 			"aim_range": RANGE, "aim_pose": 0.8, "aim_back": 0.5, "strike_t": B_REL[i], "cancel": B_CW[i], "blend": 0.034,
-			"events": [{"t": B_REL[i], "fn": _release.bind(i)}],
+			"on_update": _combo_hold, "events": [{"t": B_REL[i], "fn": _release.bind(i)}],
 		}
 		if i == 2:
 			a["on_update"] = _b3_update
@@ -438,6 +438,13 @@ func _release(p: Player, step: int) -> void:
 	if awakened and _form != null and _form.fx_cast(p, kind, top, dir):
 		return
 	_fx_cast(top, dir, kind)
+
+
+## The player drops the string 0.4 s after the PREVIOUS throw ended, measured while this one is still
+## swinging; at attack speed 1 the first throw reaches its cancel point 0.407 s in, so without this the
+## string started over every time and the second and third throws never came.
+func _combo_hold(p: Player, _f: float, _dt: float) -> void:
+	p.combo_reset_at = maxf(p.combo_reset_at, G.t + 0.4)
 
 
 func _b3_update(_p: Player, f: float, _dt: float) -> void:
