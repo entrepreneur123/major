@@ -305,6 +305,26 @@ static var C_CINE: Array = Rig.clip(STANCE_C, [
 	{"t": 1.00, "p": {"torso": -4, "spine": -6, "squash": 0.03, "head": -8}, "e": "in_out_quad"},
 ])
 
+## The win gesture (win_clip): the weight goes once round his hand, over the shoulder, and hangs at his back.
+const W_OVER := 0.38            # the turn round the hand is over: it is thrown over the shoulder ...
+const W_HANG := 0.48            # ... and thumps against his back
+const W_FREE := 0.80            # it slides off again, down behind him and through to the front
+const W_R := 25.0               # the turn's radius
+const W_BACK := Vector2(-25.0, -43.0)   # where it hangs (figure space)
+static var C_WIN: Array = Rig.clip(STANCE_C, [
+	{"t": 0.00, "p": {}},
+	# he lets it swing back, and goes down a little with it ...
+	{"t": 0.09, "p": {"torso": 9, "spine": 6, "squash": -0.06, "head": 4, "armF": 0, "elbowF": 38, "armB": -30, "elbowB": 66, "legF": 26, "kneeF": 18, "legB": -22, "kneeB": 10}, "e": "out_quad"},
+	# ... and up it comes round the raised hand, all wrist
+	{"t": 0.20, "p": {"torso": -1, "spine": 0, "squash": 0.02, "head": -4, "armF": 54, "elbowF": 36, "armB": -36, "elbowB": 74, "legF": 22, "kneeF": 8, "legB": -18, "kneeB": 4}, "e": "out_quad"},
+	{"t": W_OVER, "p": {"torso": -3, "spine": -2, "squash": 0.04, "head": -8, "armF": 72, "elbowF": 44, "armB": -42, "elbowB": 80, "legF": 20, "kneeF": 4, "legB": -16, "kneeB": 2}, "e": "in_out_quad"},
+	# over the shoulder: the fist follows it to the collar, and the thump rocks him
+	{"t": W_HANG, "p": {"torso": 5, "spine": 6, "squash": -0.07, "rootX": 3, "head": 4, "armF": 24, "elbowF": 134, "armB": -44, "elbowB": 84, "legF": 24, "kneeF": 14, "legB": -16, "kneeB": 8}, "e": "in_quad"},
+	{"t": 0.57, "p": {"torso": -11, "spine": -9, "twist": -2, "squash": 0.03, "rootX": -2, "head": -2, "armF": 30, "elbowF": 124, "armB": -47, "elbowB": 82, "legF": 22, "kneeF": 2, "legB": -15, "kneeB": 2}, "e": "out_back"},
+	{"t": W_FREE, "hold": true, "p": {"torso": -9, "head": 0}},
+	{"t": 1.00, "p": {}, "e": "in_out_quad"},
+], {"lag": {"head": 0.03}})
+
 ## One frame of chain, as drawn: links of both chains, their weights and smears, in figure space.
 ## The live frame is `_now`; with --tool (motion sheets) every frame is also kept in a ring so that
 ## a sheet can draw frame N's chain on frame N's figure.
@@ -394,6 +414,8 @@ var _fly_b: int = 0                   # second chain: 0 loose, 1 opposite the fi
 var _ph0: float = 0.0
 var _rh0: float = 0.2
 var _reach: float = R_BASIC
+var _win_a0: float = 90.0             # the win gesture: where the weight was round the hand (degrees) ...
+var _win_r0: float = 40.0             # ... and how far off
 var _slam_d: float = 0.8
 var _aim_a: float = 0.0
 var _aim_lock: float = 1.0            # fraction of the action after which the aim no longer turns the arc
@@ -855,6 +877,77 @@ func _sway(p: Player, t: float, out: PackedFloat32Array, amount: float) -> void:
 	out[Rig.ROOT_X] -= cx * amount * 0.5 * up
 	out[Rig.HIPS] += cx * amount * 0.22 * up
 	out[Rig.SQUASH] += sin(ang) * 0.04 * up
+
+
+# --- the win gesture ---------------------------------------------------------------------------------------
+
+func win_clip() -> Dictionary:
+	return win(&"chain_win", C_WIN, 0.76, [W_HANG, W_FREE], {"on_start": _win_start, "on_end": _release,
+		"events": [{"t": W_HANG, "fn": _win_thump}]})
+
+
+func _win_start(p: Player) -> void:
+	_flying = true
+	_fly_id = p.act.id
+	_fly_b = 0
+	_t_shown = 0.0
+	_touch = -1.0
+	var v := (_ca.tip() if _ca.live else p.hand_world(true) + Vector2(0.0, REST_LEN)) - p.hand_world(true)
+	v.x *= p.facing
+	_win_r0 = v.length()
+	_win_a0 = 90.0 + wrapf(rad_to_deg(v.angle()) - 90.0, -120.0, 240.0)
+
+
+func _win_thump(_p: Player) -> void:
+	Sfx.play(&"jump_land", 0.35, 1.3)
+
+
+## Where the weight is at fraction `t` of the gesture, screen space. Angles round the hand: 0 ahead of him,
+## 90 down, 180 behind him, 270 up.
+func _win_at(p: Player, t: float) -> Vector2:
+	var h := p.j.hand(true)
+	var q := W_BACK
+	if t < W_HANG:
+		var r := lerpf(_win_r0, W_R, smoothstep(0.0, 0.14, t))
+		var a := lerpf(_win_a0, 132.0, _ease(4, t / 0.09))
+		if t > 0.09:
+			a = lerpf(132.0, -398.0, _ease(6, minf((t - 0.09) / (W_OVER - 0.09), 1.0)))
+		var v := Vector2.from_angle(deg_to_rad(a)) * r
+		if v.x < 0.0 and t > 0.09:
+			v.x *= 0.6                    # on his side the turn is seen narrower: it never comes before his face
+		q = h + v
+		if t > W_OVER:
+			var u := (t - W_OVER) / (W_HANG - W_OVER)
+			q = q.lerp(Vector2(4.0, -138.0), u).lerp(Vector2(-22.0, -122.0).lerp(W_BACK, u), u)
+	elif t > W_FREE:
+		var u := (t - W_FREE) / (1.0 - W_FREE)
+		u *= lerpf(0.55, 1.0, u)
+		var end := Vector2(h.x + 3.0, minf(h.y + REST_LEN, -10.0))
+		q = W_BACK.lerp(Vector2(-13.0, 2.0), u).lerp(Vector2(-13.0, 2.0).lerp(end, u), u)
+	else:
+		# it knocks against him twice and is still
+		q.x -= 7.0 * absf(sin((t - W_HANG) * 26.0)) * exp(-(t - W_HANG) * 13.0)
+	return p.position + Vector2(q.x * float(p.facing), q.y - p.z)
+
+
+## While it hangs at his back the chain runs from the fist over the shoulder and down.
+func _win_drape(p: Player, t: float) -> void:
+	var k := smoothstep(W_OVER + 0.03, W_HANG, t) * (1.0 - smoothstep(W_FREE, W_FREE + 0.07, t))
+	if k <= 0.0 or _ca.lcount < 2:
+		return
+	var h := p.j.hand(true)
+	var top := p.j.p[Rig.J_SH] + Vector2(-2.0, -5.0)
+	var w := _ca.tip_at
+	var l0 := h.distance_to(top)
+	var l1 := top.distance_to(w)
+	var n := _ca.lcount
+	for i in n:
+		var s := (l0 + l1) * (float(i) + 1.0) / float(n + 1)       # from the weight up
+		var at := w.lerp(top, s / l1) if s < l1 else top.lerp(h, (s - l1) / l0)
+		var way := (w - top if s < l1 else top - h).normalized()
+		_ca.lk[i] = _ca.lk[i].lerp(at, k)
+		_ca.ld[i] = _ca.ld[i].lerp(way, k).normalized()
+	_ca.tip_dir = _ca.tip_dir.lerp((w - top).normalized(), k)
 
 
 # --- hits --------------------------------------------------------------------------------------------------
@@ -1483,6 +1576,7 @@ func _sync(p: Player, fig: Rig.Joints, anchor_a: Vector2, anchor_b: Vector2, fac
 				t = clampf(_touch, minf(_t_shown, t), t)
 		_t_shown = t
 	_touch = -1.0
+	var won := fly and not _acc_mode and _fly_id == &"chain_win"
 	var floor_y := p.position.y - 1.0
 	var twin := _twin() and not _acc_mode
 	_weight_shown = move_toward(_weight_shown, _weight_k(p), dt * 3.0) if dt > 0.0 else _weight_shown
@@ -1499,7 +1593,10 @@ func _sync(p: Player, fig: Rig.Joints, anchor_a: Vector2, anchor_b: Vector2, fac
 		var goal := _ca.tip()
 		# running, a little more chain is let out: the weight trails behind on the ground
 		var want := rest + RUN_LEN * clampf(p.vel.length() / 180.0, 0.0, 1.0)
-		if fly:
+		if won:
+			goal = _win_at(p, t)
+			want = anchor_a.distance_to(goal) * 1.03 + 2.0 + 14.0 * smoothstep(W_OVER, W_HANG, t) * (1.0 - smoothstep(W_FREE, W_FREE + 0.1, t))
+		elif fly:
 			goal = _tip_at(p, t)
 			want = _let_out(anchor_a, goal, _tip_at(p, minf(t + 0.05, 1.0)), _ca.goal, dt)
 		_ca.advance(anchor_a, dt, goal, _drive, want, floor_y)
@@ -1516,6 +1613,8 @@ func _sync(p: Player, fig: Rig.Joints, anchor_a: Vector2, anchor_b: Vector2, fac
 		_cb.follow(anchor_b)
 	_ca.layout(p.position, face, p.z)
 	_cb.layout(p.position, face, p.z)
+	if won:
+		_win_drape(p, t)
 	var s := _now
 	s.twin = _twin() and not _acc_mode
 	s.acc = _acc_mode
@@ -1541,7 +1640,7 @@ func _sync(p: Player, fig: Rig.Joints, anchor_a: Vector2, anchor_b: Vector2, fac
 	s.b_blur = 0
 	s.a_mv = Vector2.ZERO
 	s.b_mv = Vector2.ZERO
-	if fly and _drive > 0.6:
+	if fly and _drive > 0.6 and not won:
 		var wild := clampf(p.stats.get_stat(&"aspd") - 1.0, 0.0, 1.2)
 		var span := (0.05 + 0.012 * wild) / maxf(p.act_dur if not _acc_mode else _acc_dur, 0.05)
 		s.a_sw = _smear(p, t, span, 0.0, 1.0, s.a_sm, face)

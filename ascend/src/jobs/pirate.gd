@@ -226,6 +226,21 @@ static var CLIP_AWAKEN: Array = Rig.clip(STANCE_P, [
 	{"t": 1.0, "p": {}, "e": "in_out_quad"},
 ])
 
+## The win gesture: the pistol goes round his finger twice, into the belt, and he stands there with his hand on it.
+const W_SPIN0 := 0.12
+const W_SPIN1 := 0.44
+const W_BELT := 0.53
+static var C_WIN: Array = Rig.clip(STANCE_P, [
+	{"t": 0.0, "p": {}},
+	{"t": 0.09, "p": {"torso": 5, "head": -2, "armF": 36, "elbowF": 134, "armB": -36, "elbowB": 30, "legF": 18, "kneeF": 16, "legB": -14, "kneeB": 10, "squash": -0.04}, "e": "out_quad"},
+	{"t": 0.21, "p": {"torso": -6, "head": 4, "armF": 42, "elbowF": 128, "armB": 58, "elbowB": 44, "legF": 14, "kneeF": 4, "legB": -14, "kneeB": 2, "squash": 0.02}, "e": "out_back"},
+	{"t": W_SPIN1, "p": {"torso": -4, "head": 8, "armB": 50, "elbowB": 54, "armF": 42, "elbowF": 128, "legF": 14, "kneeF": 4, "legB": -14, "kneeB": 2}},
+	{"t": W_BELT, "p": {"torso": 3, "head": 8, "armF": 38, "elbowF": 132, "armB": -34, "elbowB": 80, "weaponB": -64, "legF": 22, "kneeF": 12, "legB": -14, "kneeB": 6, "squash": -0.05}, "e": "in_out_quad"},
+	{"t": 0.62, "p": {"torso": -15, "spine": -8, "head": -2, "armF": 50, "elbowF": 124, "weaponF": 90, "armB": -42, "elbowB": 86, "weaponB": -62, "legF": 30, "kneeF": 12, "legB": -10, "kneeB": 0, "rootX": -3, "squash": 0.03}, "e": "out_back"},
+	{"t": 0.86, "hold": true, "p": {"torso": -13, "head": 0, "squash": 0.0}},
+	{"t": 1.0, "p": {}, "e": "in_out_quad"},
+], {"lag": {"head": 0.03}})
+
 # ---- state ---------------------------------------------------------------------------------------------
 var _pl: Player = null
 var _legacy_mode: bool = false       # true = this instance only serves a legacy on another main job
@@ -394,6 +409,14 @@ func update(p: Player, dt: float) -> void:
 					_fx_powder_full(e)
 		if awakened:
 			_fx_awake_fog(p)
+
+
+func win_clip() -> Dictionary:
+	return win(&"pirate_win", C_WIN, 0.75, [0.57, 0.86], {"events": [{"t": W_BELT, "fn": _win_belt}]})
+
+
+func _win_belt(_p: Player) -> void:
+	Sfx.play(&"ui_tap", 0.5, 0.8)
 
 
 func idle_pose(_p: Player, out: PackedFloat32Array, time: float) -> void:
@@ -1481,6 +1504,10 @@ static func _blade_w(u: float) -> float:
 func _draw_gun(ci: CanvasItem, j: Rig.Joints, k: float) -> void:
 	var h := j.hand(false)
 	var d := j.weapon_dir(false)
+	var wf := win_frac(ci)
+	if wf > W_SPIN0 and wf < W_SPIN1:
+		# round his finger: fast at first, and it runs out
+		d = d.rotated(-TAU * 2.0 * Mx.ease(Mx.E.OUT_QUAD, (wf - W_SPIN0) / (W_SPIN1 - W_SPIN0)))
 	var n := Vector2(d.y, -d.x)
 	var s := j.s
 	var len := lerpf(GUN_LEN, GUN_LEN_AWAKE, k) * s

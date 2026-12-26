@@ -182,6 +182,18 @@ static var CLIP_SKILL: Array = Rig.clip(STANCE_M, [
 	{"t": 1.0, "p": {}, "e": "in_out_quad"},
 ], {"lag": {"head": 0.04}})
 
+## The win gesture: the staff's foot raps the ground beside him, and his element answers over the open hand.
+const W_TAP := 0.24
+const W_ANSWER := 0.34
+static var C_WIN: Array = Rig.clip(STANCE_M, [
+	{"t": 0.0, "p": {}},
+	Keys.k(0.12, [-10, 60, 178], [-20, 40, 0], {"torso": -5, "spine": -5, "head": 2, "squash": 0.05, "rootX": -2, "legF": 10, "kneeF": 2, "legB": -10, "kneeB": 2}, "out_quad"),
+	Keys.k(W_TAP, [-44, 26, 187], [4, 62, 0], {"torso": 6, "spine": 6, "head": 8, "squash": -0.07, "legF": 16, "kneeF": 16, "legB": -14, "kneeB": 14}, "in_quad"),
+	Keys.k(0.38, [-50, 32, 188], [40, 58, 0], {"torso": -4, "spine": -4, "head": 12, "squash": 0.03, "legF": 12, "kneeF": 2, "legB": -12, "kneeB": 2}, "out_back"),
+	Keys.k(0.84, [-49, 32, 188], [38, 60, 0], {"torso": -2, "spine": -2, "head": 16, "squash": 0.0, "legF": 12, "kneeF": 3, "legB": -12, "kneeB": 3}, "out_quad"),
+	{"t": 1.0, "p": {}, "e": "in_out_quad"},
+], {"lag": {"head": 0.03}})
+
 # ---- state ------------------------------------------------------------------------------------------------
 var _pl: Player = null
 var _legacy_mode: bool = false       # this instance only serves the 메아리 legacy on another main job
@@ -301,6 +313,28 @@ func update(p: Player, dt: float) -> void:
 		_push_check(p)
 	if not p.acting():
 		_charge = maxf(0.0, _charge - dt * 6.0)
+
+
+func win_clip() -> Dictionary:
+	return win(&"mage_win", C_WIN, 0.74, [0.38, 0.84], {"events": [{"t": W_TAP, "fn": _win_tap}]})
+
+
+func _win_tap(_p: Player) -> void:
+	Sfx.play(&"jump_land", 0.3, 1.7)
+
+
+## The answer: a flame, a flake, a spark — for a mage without an element the light of his own bolt. It jumps up
+## out of the palm, floats there, and goes out.
+func _draw_answer(ci: CanvasItem, j: Rig.Joints, f: float) -> void:
+	var k := Mx.ease(Mx.E.OUT_BACK, clampf((f - W_ANSWER) / 0.1, 0.0, 1.0)) * (1.0 - smoothstep(0.84, 0.92, f))
+	if k <= 0.05:
+		return
+	var at := j.hand(false) + Vector2(1.0, -7.0 - 5.0 * minf(k, 1.0) + sin(f * 16.0))
+	if _dressed() and _form.draw_palm(ci, at, k * j.s):
+		return
+	Ink.disc(ci, at, (5.2 * k + 1.9) * j.s, Pal.DARK)
+	Ink.disc(ci, at, 5.2 * k * j.s, Pal.MAGE)
+	Ink.disc(ci, at, 2.2 * k * j.s, Pal.LIGHT)
 
 
 func idle_pose(_p: Player, out: PackedFloat32Array, time: float) -> void:
@@ -854,13 +888,20 @@ func _tick_hat(p: Player, dt: float) -> void:
 	_tip_off = Vector2(off.x * face, off.y)
 
 
-func draw_back(_ci: CanvasItem, _j: Rig.Joints) -> void:
-	pass
+func draw_back(ci: CanvasItem, j: Rig.Joints) -> void:
+	if win_frac(ci) > 0.0:
+		# from his front to his back the staff passes behind him: nothing crosses his face
+		_draw_staff(ci, j)
+		Ink.disc(ci, j.p[Rig.J_HEAD], j.head_r - 1.0, Pal.LIGHT)
 
 
 func draw_front(ci: CanvasItem, j: Rig.Joints) -> void:
-	_draw_staff(ci, j)
+	var wf := win_frac(ci)
+	if wf <= 0.0:
+		_draw_staff(ci, j)
 	_draw_hat(ci, j)
+	if wf > W_ANSWER:
+		_draw_answer(ci, j, wf)
 
 
 ## On another main job: a short wand tucked in at the hip, its tip in the mage's colour.
@@ -916,6 +957,11 @@ func _draw_staff(ci: CanvasItem, j: Rig.Joints) -> void:
 	var h := j.hand(true)
 	var d := j.weapon_dir(true)
 	var n := Vector2(d.y, -d.x)
+	var wf := win_frac(ci)
+	if wf > 0.0:
+		# rapping the ground, the shaft slides through his hand until its foot stands on the floor
+		var foot := (h - d * (STAFF_DOWN * s)).y + 1.0
+		h -= d * (maxf(-foot, 0.0) / maxf(-d.y, 0.5) * smoothstep(0.12, W_TAP, wf) * (1.0 - smoothstep(0.84, 1.0, wf)))
 	var butt := h - d * (STAFF_DOWN * s)
 	var top := h + d * (Form.STAFF_UP * s)
 	Ink.stroke(ci, butt, top, 3.2 * s + 3.0, Pal.LIGHT)

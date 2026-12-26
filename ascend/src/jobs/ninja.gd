@@ -225,6 +225,25 @@ static var DASHCUT: Array = Rig.clip(ST, [
 static var SUB_POSE: PackedFloat32Array = Rig.pose({"torso": 30, "head": -12, "armF": 120, "elbowF": 0, "weaponF": 0, "armB": -50, "elbowB": 30,
 	"legF": 46, "kneeF": 50, "legB": -34, "kneeB": 2}, Rig.STANCE)
 
+# The win gesture: he stands up out of the crouch, the blade goes home over his shoulder without a hurry, his
+# head goes down with it — and clicks. The off hand never leaves its sign in front of the chest.
+const W_MOUTH := 0.22            # the point is at the sheath's mouth ...
+const W_CLICK := 0.49            # ... and the guard on it
+static var C_WIN: Array = Rig.clip(ST, [
+	{"t": 0.0, "p": {}},
+	{"t": 0.07, "p": {"torso": 19, "head": -10, "armF": 48, "elbowF": 64, "weaponF": 163, "armB": 14, "elbowB": 122, "legF": 38, "kneeF": 52, "legB": -24, "kneeB": 20}, "e": "out_quad"},
+	# (the blade lies back over his head while the hand goes up: it never crosses the face)
+	{"t": 0.145, "p": {"torso": 4, "spine": 0, "head": -6, "armF": 156, "elbowF": 8, "weaponF": 84, "armB": 18, "elbowB": 116, "legF": 20, "kneeF": 22, "legB": -14, "kneeB": 8}, "e": "in_quad"},
+	{"t": W_MOUTH, "p": {"torso": -3, "spine": -4, "head": -2, "armF": 212, "elbowF": 10, "weaponF": 118, "armB": 22, "elbowB": 112, "legF": 9, "kneeF": 4, "legB": -9, "kneeB": 3}, "e": "out_quad"},
+	{"t": 0.34, "p": {"torso": 1, "spine": 2, "head": 16, "armF": 206, "elbowF": 58, "weaponF": 104, "armB": 23, "elbowB": 112, "legF": 8, "kneeF": 3, "legB": -8, "kneeB": 3}, "e": "in_out_sine"},
+	{"t": W_CLICK - 0.035, "p": {"torso": 3, "spine": 5, "head": 25, "armF": 194, "elbowF": 126, "weaponF": 28, "armB": 24, "elbowB": 112, "legF": 7, "kneeF": 3, "legB": -8, "kneeB": 3}, "e": "out_quad"},
+	{"t": W_CLICK, "p": {"torso": 7, "spine": 8, "head": 31, "armF": 190, "elbowF": 146, "weaponF": 11, "armB": 26, "elbowB": 112, "legF": 7, "kneeF": 6, "legB": -8, "kneeB": 6, "squash": -0.04}, "e": "in_quad"},
+	{"t": 0.57, "p": {"torso": 4, "spine": 7, "head": 27, "armF": 192, "elbowF": 144, "weaponF": 11, "armB": 25, "elbowB": 112, "legF": 7, "kneeF": 3, "legB": -8, "kneeB": 3, "squash": 0.0}, "e": "out_quad"},
+	{"t": 0.80, "hold": true, "p": {"head": 29}},
+	{"t": 0.90, "p": {"torso": 6, "spine": 2, "head": 0, "armF": 164, "elbowF": 20, "weaponF": 60, "armB": 20, "elbowB": 116, "legF": 20, "kneeF": 20, "legB": -15, "kneeB": 8}, "e": "in_out_quad"},
+	{"t": 1.0, "p": {}, "e": "out_quad"},
+])
+
 # Awakening: kneel in the seal -> rise -> the shadow slams in -> blades crossed -> snapped apart.
 static var _KNEEL := {"torso": 26, "head": -16, "armF": 6, "elbowF": 40, "weaponF": 150, "armB": 46, "elbowB": 112, "legF": 80, "kneeF": 100, "legB": 10, "kneeB": 110}
 static var _CROSS := {"torso": 6, "head": -6, "armF": 58, "elbowF": 78, "weaponF": 36, "armB": 78, "elbowB": 66, "weaponB": 62, "legF": 24, "kneeF": 26, "legB": -20, "kneeB": 12}
@@ -321,6 +340,14 @@ func card_lines() -> Array[String]:
 
 func awaken_lines() -> Array[String]:
 	return ["평타마다 그림자가 한 번 더 벤다. 30%", "스킬이 아홉 번 베고, 끝나면 2초간 이동 +25%", "표식이 터질 때마다 스킬 쿨 -0.15초"]
+
+
+func win_clip() -> Dictionary:
+	return win(&"ninja_win", C_WIN, 0.76, [W_CLICK, 0.80], {"events": [{"t": W_CLICK, "fn": _win_click}]})
+
+
+func _win_click(_pl: Player) -> void:
+	Sfx.play(&"sheathe", 0.5, 1.15)
 
 
 func idle_pose(_pl: Player, out: PackedFloat32Array, time: float) -> void:
@@ -1380,8 +1407,10 @@ static func _draw_still_tail(ci: CanvasItem, from: Vector2, span: float, droop: 
 
 ## 닌자도: a short straight blade — a paper-white edge inside one ink contour, a small guard, a grip.
 func _draw_blade(ci: CanvasItem, j: Rig.Joints, front: bool, length: float, hot: bool) -> void:
-	var h := j.hand(front)
-	var d := j.weapon_dir(front)
+	_draw_blade_at(ci, j.hand(front), j.weapon_dir(front), length, hot)
+
+
+func _draw_blade_at(ci: CanvasItem, h: Vector2, d: Vector2, length: float, hot: bool) -> void:
 	var n := Vector2(-d.y, d.x)
 	Ink.stroke(ci, h - d * 7.0, h + d * 2.0, 4.6, Pal.DARK)                     # grip
 	Ink.stroke(ci, h + d * 2.4 - n * 4.2, h + d * 2.4 + n * 4.2, 2.8, Pal.DARK)   # guard
@@ -1431,6 +1460,14 @@ func draw_back(ci: CanvasItem, j: Rig.Joints) -> void:
 		_draw_blade(ci, j, false, BLADE_AWAKE if _look_awake else TR_LEFT_BLADE, false)
 	elif _look_awake:
 		_draw_blade(ci, j, false, BLADE_B, false)
+	var wf := win_frac(ci)
+	if _win_passes(wf):
+		var length := BLADE_AWAKE if _look_awake else BLADE
+		if wf > 0.5:
+			_draw_homing(ci, j, length, wf)
+		else:
+			_draw_blade(ci, j, true, length, false)
+		Ink.disc(ci, j.p[Rig.J_HEAD], j.head_r - 1.0, Pal.LIGHT)
 
 
 func draw_front(ci: CanvasItem, j: Rig.Joints) -> void:
@@ -1459,7 +1496,29 @@ func draw_front(ci: CanvasItem, j: Rig.Joints) -> void:
 		if p.act_t > SK_DUR - 0.06:
 			k2 = 0.0
 		length *= 1.0 - k2
-	_draw_blade(ci, j, true, length, armed)
+	var wf := win_frac(ci)
+	if not _win_passes(wf):
+		if wf > W_MOUTH - 0.05:
+			_draw_homing(ci, j, length, wf)
+		else:
+			_draw_blade(ci, j, true, length, armed)
+
+
+## The two moments of the win gesture in which the blade goes past his head: it passes behind it, the face is free.
+static func _win_passes(f: float) -> bool:
+	return (f > 0.07 and f < W_MOUTH - 0.05) or (f > 0.87 and f < 0.96)
+
+
+## The win gesture: the blade points at the sheath's mouth, and only what is still outside of it is drawn.
+func _draw_homing(ci: CanvasItem, j: Rig.Joints, length: float, f: float) -> void:
+	var h := j.hand(true)
+	var way := j.p[Rig.J_SH] + Vector2(-6.0, -4.0) - h
+	var out := smoothstep(0.85, 0.91, f)                # ... and he has it out again as he goes back into his crouch
+	var k := smoothstep(W_MOUTH - 0.05, W_MOUTH, f) * (1.0 - out)
+	var d := j.weapon_dir(true)
+	if way.length() > 7.0:
+		d = d.lerp(way.normalized(), k).normalized()
+	_draw_blade_at(ci, h, d, lerpf(length, minf(length, maxf(way.length() - 5.0, 0.0)), k), false)
 
 
 func draw_world(ci: CanvasItem, p: Player) -> void:

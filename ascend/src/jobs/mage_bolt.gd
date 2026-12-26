@@ -494,6 +494,18 @@ func draw_staff_head(ci: CanvasItem, at: Vector2, d: Vector2, s: float, charge: 
 	return true
 
 
+func draw_palm(ci: CanvasItem, at: Vector2, k: float) -> bool:
+	# a small bolt that jumps from side to side
+	var side := 1.0 if int(G.t * 12.0) % 2 == 0 else -1.0
+	_zz[0] = at + Vector2(2.0 * side, 8.0) * k
+	_zz[1] = at + Vector2(-5.0 * side, 1.0) * k
+	_zz[2] = at + Vector2(4.5 * side, -2.5) * k
+	_zz[3] = at + Vector2(-1.5 * side, -12.0) * k
+	Ink.path(ci, _zz, 6.2, INK, 3.4, 4)
+	Ink.path(ci, _zz, 3.0, Pal.MAGE_BOLT_B, 1.0, 4)
+	return true
+
+
 ## The one extra cue: the hat's tip ends in a short jagged spark (two drawings, changed every few frames).
 func draw_hat_cue(ci: CanvasItem, tip: Vector2, back: Vector2, s: float) -> void:
 	var n := Vector2(-back.y, back.x)

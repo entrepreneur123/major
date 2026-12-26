@@ -486,6 +486,19 @@ func draw_hat_cue(ci: CanvasItem, tip: Vector2, _back: Vector2, s: float) -> voi
 	_facet(ci, SHARD, SHARD_C, tip + Vector2(0.0, -1.6 * s), Vector2(4.0 * s, 0.0), Vector2(0.0, 7.6 * s), 1.7 * s)
 
 
+func draw_palm(ci: CanvasItem, at: Vector2, k: float) -> bool:
+	# a flake: three straight strokes through one point
+	for i in 3:
+		var a := deg_to_rad(90.0 + 60.0 * float(i))
+		var v := Vector2(cos(a), sin(a)) * (9.5 * k)
+		Ink.stroke(ci, at - v, at + v, 4.6, INK)
+	for i in 3:
+		var a := deg_to_rad(90.0 + 60.0 * float(i))
+		var v := Vector2(cos(a), sin(a)) * (9.0 * k)
+		Ink.stroke(ci, at - v, at + v, 1.8, Pal.MAGE_ICE_B)
+	return true
+
+
 # ---- effects: one function per moment ---------------------------------------------------------------------------------------
 
 ## A six-sided outline on the ground (ice never draws a round ring).
