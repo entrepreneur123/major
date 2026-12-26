@@ -5,8 +5,8 @@ extends RefCounted
 ## Every shape is authored once as a smooth outline in its own small space and placed on a basis of two
 ## axes, so nothing here allocates per frame. White, one grey, black iron and the job's brown; one line.
 ##
-## THE PAN TELLS HIS TRAIT. Cold: its inside is grey. Every blow warms it: a patch in the light brown
-## grows from the middle. Hot: the whole inside is light and a little steam comes off it.
+## THE PAN TELLS HIS TRAIT. Cold: its inside is grey. Every blow warms it: a brown patch grows from the
+## middle. Hot: the brown fills it, the metal round it turns pale, and steam comes off it.
 ##
 ## THE PAN TURNS. `roll` is how it is turned about its handle: 0 = he shows us its inside, round;
 ## 90 = we see it from the side, a narrow bowl with its opening to the left of the handle (= up when the
@@ -22,31 +22,31 @@ static var BAND_U: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
 ]), 3)
 ## The puff: a stem that opens into three soft lobes, the right one the heaviest.
 static var PUFF_U: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
-	Vector2(-11.0, 11.0), Vector2(-11.6, 17.0), Vector2(-17.6, 22.0), Vector2(-18.4, 30.0), Vector2(-12.4, 35.2),
-	Vector2(-7.2, 34.8), Vector2(-3.4, 39.6), Vector2(3.6, 40.4), Vector2(8.4, 35.8), Vector2(14.6, 36.2),
-	Vector2(20.0, 30.2), Vector2(18.4, 22.4), Vector2(12.0, 17.0), Vector2(11.4, 11.4), Vector2(0.2, 9.6),
+	Vector2(-11.0, 10.9), Vector2(-11.6, 15.8), Vector2(-17.6, 19.9), Vector2(-18.4, 26.5), Vector2(-12.4, 30.8),
+	Vector2(-7.2, 30.4), Vector2(-3.4, 34.4), Vector2(3.6, 35.0), Vector2(8.4, 31.3), Vector2(14.6, 31.6),
+	Vector2(20.0, 26.7), Vector2(18.4, 20.3), Vector2(12.0, 15.8), Vector2(11.4, 11.3), Vector2(0.2, 9.6),
 ]), 3)
 static var FOLD_A: PackedVector2Array = Ink.open_curve(PackedVector2Array([
-	Vector2(-7.0, 33.0), Vector2(-5.0, 28.6), Vector2(-5.2, 23.4),
+	Vector2(-7.0, 29.0), Vector2(-5.0, 25.4), Vector2(-5.2, 21.1),
 ]), 3)
 static var FOLD_B: PackedVector2Array = Ink.open_curve(PackedVector2Array([
-	Vector2(8.2, 34.0), Vector2(6.4, 29.4), Vector2(6.8, 25.0),
+	Vector2(8.2, 29.8), Vector2(6.4, 26.0), Vector2(6.8, 22.4),
 ]), 3)
 ## Awakened: the same hat, much taller; the stem stands in long folds.
 static var TALL_U: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
-	Vector2(-11.2, 11.0), Vector2(-12.2, 21.0), Vector2(-13.0, 31.0), Vector2(-20.0, 36.6), Vector2(-21.2, 46.0),
-	Vector2(-14.6, 51.8), Vector2(-8.4, 51.2), Vector2(-4.0, 57.0), Vector2(4.4, 57.8), Vector2(9.8, 52.4),
-	Vector2(17.0, 53.0), Vector2(23.0, 46.2), Vector2(21.0, 36.8), Vector2(13.8, 31.2), Vector2(12.6, 21.0),
-	Vector2(11.6, 11.4), Vector2(0.2, 9.6),
+	Vector2(-11.2, 10.9), Vector2(-12.2, 18.9), Vector2(-13.0, 26.9), Vector2(-19.4, 31.4), Vector2(-20.6, 38.9),
+	Vector2(-14.2, 43.6), Vector2(-8.4, 43.1), Vector2(-4.0, 47.7), Vector2(4.4, 48.4), Vector2(9.8, 44.0),
+	Vector2(16.5, 44.5), Vector2(22.3, 39.1), Vector2(20.4, 31.6), Vector2(13.4, 27.1), Vector2(12.6, 18.9),
+	Vector2(11.6, 11.2), Vector2(0.2, 9.6),
 ]), 3)
 static var TALL_A: PackedVector2Array = Ink.open_curve(PackedVector2Array([
-	Vector2(-8.0, 48.6), Vector2(-5.8, 41.0), Vector2(-5.2, 29.0), Vector2(-4.6, 18.6),
+	Vector2(-8.0, 41.0), Vector2(-5.8, 34.9), Vector2(-5.2, 25.3), Vector2(-4.6, 17.0),
 ]), 3)
 static var TALL_B: PackedVector2Array = Ink.open_curve(PackedVector2Array([
-	Vector2(9.4, 50.0), Vector2(6.6, 42.0), Vector2(5.8, 29.6), Vector2(5.0, 19.6),
+	Vector2(9.4, 42.1), Vector2(6.6, 35.7), Vector2(5.8, 25.8), Vector2(5.0, 17.8),
 ]), 3)
-const TOP := 40.0
-const TOP_TALL := 57.0
+const TOP := 35.0                 # (figure tiles have room for about 35 above a head, 48 when awakened)
+const TOP_TALL := 48.0
 
 # --- the pan: x = along the handle, y = across it, in parts of its radius -----------------------------------
 const R_PAN := 18.0
@@ -158,10 +158,10 @@ static func plate(ci: CanvasItem, butt: Vector2, c: Vector2, d: Vector2, r: floa
 	Ink.form(ci, RIM_U, c, along, across, Pal.DARK, Pal.DARK, 1.2)
 	if k > 0.16:
 		var at := c - u * deep * 0.12
-		Ink.form(ci, INSIDE_U, at, along, across, Pal.COOK_B if heat >= 1.0 else Pal.MID, Pal.DARK, 0.0)
-		if heat > 0.02 and heat < 1.0:
-			var g := 0.2 + 0.62 * heat
-			Ink.form(ci, INSIDE_U, at, along * g, across * g, Pal.COOK_B, Pal.DARK, 0.0)
+		Ink.form(ci, INSIDE_U, at, along * 1.05, across * 1.05, Pal.COOK_B if heat >= 1.0 else Pal.MID, Pal.DARK, 0.0)
+		if heat > 0.02:
+			var g := 0.2 + 0.56 * minf(heat, 1.0)
+			Ink.form(ci, INSIDE_U, at + along * 0.03 - across * 0.03, along * g, across * g, Pal.COOK, Pal.DARK, 0.0)
 
 
 ## Steam: `n` short waved strokes that climb from `at`, each on its own beat.

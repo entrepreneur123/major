@@ -5,10 +5,11 @@ extends Job
 ## the handle that brings the pan down on their heads (a short stun). Trait 달군 팬: every blow warms the
 ## pan; after six it is hot for four seconds: his blows are harder and what they touch burns. Skill 볶기:
 ## he shoves the pan under everyone in front of him, tosses them up like fried rice and catches them all
-## in one heap. Awakening 주방장: a much taller hat, a great wok, and they are tossed twice.
+## in one heap; until they are down nothing can hurt him. Awakening 주방장: a much taller hat, a great wok,
+## and they are tossed twice.
 ##
-## The drawings are in cook_look.gd. The state of the trait is IN the pan: grey = cold, a light patch that
-## grows = warming, all light and steaming = hot.
+## The drawings are in cook_look.gd. The state of the trait is IN the pan: grey = cold, a brown patch that
+## grows = warming, full of brown with a pale edge and steaming = hot.
 ##
 ## HOW THE MOVES ARE KEYED. Keys.k() takes the arms as [upper arm, elbow, held item], the item's angle
 ## ABSOLUTE (0 = down, 90 = forward, 180 = up). The front hand holds the pan. The other hand holds nothing,
@@ -29,17 +30,17 @@ const BURN_MULT := 0.075          # each: 45 % in 3 s
 # --- basics ---
 const DUR: Array[float] = [0.50, 0.48, 0.62]
 const STRIKE: Array[float] = [0.36, 0.35, 0.42]
-const REACH: Array[float] = [88.0, 84.0, 82.0]
-const HALF: Array[float] = [66.0, 60.0, 74.0]
-const MULT: Array[float] = [0.85, 0.85, 1.25]
+const REACH: Array[float] = [98.0, 94.0, 92.0]
+const HALF: Array[float] = [80.0, 74.0, 84.0]
+const MULT: Array[float] = [0.95, 0.95, 1.4]
 const BONK_STUN := 0.4
 const WOK_REACH := 0.12           # awakened: the wok is that much bigger ...
 const WOK_DMG := 0.3              # ... and heavier (basics)
 
 # --- skill ---
-const SK_DUR := 1.5
-const SK_T1 := 0.2                # the pan is under them: they fly
-const SK_T2 := 0.74               # they are back in it, all in one heap
+const SK_DUR := 1.36
+const SK_T1 := 0.206                # the pan is under them: they fly
+const SK_T2 := 0.77               # they are back in it, all in one heap
 const SK_REACH := 135.0
 const SK_HALF := 70.0
 const SK_MULT1 := 2.0
@@ -73,6 +74,7 @@ const TR_AIR := 0.2
 const TR_AIR_H := 62.0
 const TR_BONK := 0.4
 const TR_GUARD := 0.5
+const TR_GUARD_T := 3.0           # after the landing
 const TR_REACH := 0.15
 const TR_DRAG := 70.0
 
@@ -277,6 +279,7 @@ var _old_pan: bool = false        # ... and still holds the small pan
 # as a sub job: one instance keeps every legacy of the run (p.vars), the others only draw
 var _leg: bool = false
 var _leg_heat: bool = false
+var _guard_until: float = -1.0      # 전용 팬 뒤에 숨기
 var _leg_n: int = 0
 var _leg_clip: Array = []
 var _leg_clip_base: PackedFloat32Array = PackedFloat32Array()
@@ -289,13 +292,13 @@ func _init() -> void:
 	tags = "근접 / 모아 치기 / 쉬움"
 	tagline = "팬을 달궈 때리고, 적을 한꺼번에 던져 올린다."
 	glyph = "요"
-	base_stats = {"max_hp": 112.0, "atk": 10.0, "aspd": 0.95, "move": 248.0, "def": 0.08, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
+	base_stats = {"max_hp": 130.0, "atk": 10.0, "aspd": 0.97, "move": 250.0, "def": 0.18, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
 	skill_label = "볶기"
 	skill_icon = &"cook_toss"
 	skill_cd = 9.0
 	combo_len = 3
 	aim_range = 160.0
-	engage_range = 100.0
+	engage_range = 106.0
 	stance = STANCE_K
 	run_style = RUN_K
 	awaken_name = "주방장"
@@ -324,13 +327,13 @@ func _build_actions() -> void:
 	]
 	_act_toss = {
 		"id": &"cook_toss", "kind": &"skill", "dur": SK_DUR, "aspd": false, "clip": C_TOSS, "move": 0.0, "aim_range": 230.0, "aim_pose": 0.15, "aim_back": 1.0,
-		"armor": [0.0, 0.86], "cancel": 0.86, "blend": 0.034, "lunge": {"from": SK_T1 * 0.84, "to": SK_T1, "dist": 26.0, "stop": 44.0},
+		"iframes": [0.0, SK_T2], "armor": [0.0, 0.86], "cancel": 0.86, "blend": 0.034, "lunge": {"from": SK_T1 * 0.84, "to": SK_T1, "dist": 26.0, "stop": 44.0},
 		"on_start": _toss_start,
 		"events": [{"t": 0.05, "fn": _toss_drag}, {"t": SK_T1 - 0.03, "fn": _snd_shove}, {"t": SK_T1, "fn": _toss_up}, {"t": SK_T2, "fn": _toss_down}],
 	}
 	_act_toss2 = {
 		"id": &"cook_toss", "kind": &"skill", "dur": SK2_DUR, "aspd": false, "clip": C_TOSS2, "move": 0.0, "aim_range": 250.0, "aim_pose": 0.15, "aim_back": 1.0,
-		"armor": [0.0, 0.9], "cancel": 0.9, "blend": 0.034, "lunge": {"from": SK2_T1 * 0.84, "to": SK2_T1, "dist": 26.0, "stop": 44.0},
+		"iframes": [0.0, SK2_T3], "armor": [0.0, 0.9], "cancel": 0.9, "blend": 0.034, "lunge": {"from": SK2_T1 * 0.84, "to": SK2_T1, "dist": 26.0, "stop": 44.0},
 		"on_start": _toss_start,
 		"events": [{"t": 0.036, "fn": _toss_drag}, {"t": SK2_T1 - 0.022, "fn": _snd_shove}, {"t": SK2_T1, "fn": _toss_up}, {"t": SK2_T2, "fn": _toss_again},
 			{"t": SK2_T3, "fn": _toss_down}],
@@ -342,6 +345,7 @@ func _build_actions() -> void:
 func equip(p: Player) -> void:
 	_heat = 0
 	_hot_until = -1.0
+	_guard_until = -1.0
 	_burns.clear()
 	_fly.clear()
 	p.on(&"pre_hit", _on_pre_hit, &"job")
@@ -364,7 +368,7 @@ func update(p: Player, dt: float) -> void:
 	_tick_pan(p, dt)
 	_tick_fly(dt)
 	_tick_hat(p, dt)
-	engage_range = 100.0 * _reach_mul()
+	engage_range = 106.0 * _reach_mul()
 
 
 ## Now and then he gives the pan a little toss, as if something were in it.
@@ -544,26 +548,26 @@ func _mult(i: int) -> float:
 func _fore_hit(p: Player) -> void:
 	var r := REACH[0] * _reach_mul()
 	_fx_fore(p, r * p.area())
-	p.melee(Hit.make(&"basic", _mult(0), &"medium").with_tag(&"cook_1").with_knock(26.0), r, HALF[0])
+	p.melee(Hit.make(&"basic", _mult(0), &"medium").with_tag(&"cook_1").with_knock(32.0), r, HALF[0])
 
 
 func _back_hit(p: Player) -> void:
 	var r := REACH[1] * _reach_mul()
 	_fx_back(p, r * p.area())
-	p.melee(Hit.make(&"basic", _mult(1), &"medium").with_tag(&"cook_2").with_knock(14.0, TR_AIR_H if has_trait(&"air") else 24.0), r, HALF[1])
+	p.melee(Hit.make(&"basic", _mult(1), &"medium").with_tag(&"cook_2").with_knock(20.0, TR_AIR_H if has_trait(&"air") else 24.0), r, HALF[1])
 
 
 func _bonk_hit(p: Player) -> void:
 	var r := REACH[2] * _reach_mul()
 	_fx_bonk(p, r * p.area())
-	p.melee(Hit.make(&"basic", _mult(2), &"heavy").with_tag(&"cook_3").with_knock(18.0).with_stun(BONK_STUN + (TR_BONK if has_trait(&"bonk") else 0.0)), r, HALF[2])
+	p.melee(Hit.make(&"basic", _mult(2), &"heavy").with_tag(&"cook_3").with_knock(24.0).with_stun(BONK_STUN + (TR_BONK if has_trait(&"bonk") else 0.0)), r, HALF[2])
 
 
 # --- 볶기 -----------------------------------------------------------------------------------------------------
 
 func _on_pre_hurt(h: Hit) -> void:
 	var p := G.player
-	if has_trait(&"guard") and p != null and p.acting() and p.act.get("id", &"") == &"cook_toss":
+	if G.t < _guard_until:
 		h.amount *= 1.0 - TR_GUARD
 
 
@@ -597,6 +601,9 @@ func _toss_again(p: Player) -> void:
 
 func _toss_down(p: Player) -> void:
 	_drop(p, &"skill", SK2_MULT3 if awakened else SK_MULT2, &"cook_toss_down", 0.0)
+	if has_trait(&"guard"):
+		_guard_until = G.t + TR_GUARD_T
+		p.set_buff(&"cook_guard", "숨", TR_GUARD_T)
 
 
 func _air_time(_p: Player, leg: int) -> float:
@@ -834,8 +841,8 @@ func traits() -> Array[Dictionary]:
 		},
 		{
 			"id": &"guard", "name": "팬 뒤에 숨기", "group": "방", "build": "생존", "rarity": Rarity.RARE,
-			"desc": "볶는 동안 받는 피해가 절반이 된다",
-			"detail": "볶기를 쓰는 순간부터 끝날 때까지 적에게 받는 피해가 50% 줄어든다.",
+			"desc": "볶고 나서 3초간 받는 피해가 절반",
+			"detail": "볶기로 던진 적이 떨어진 순간부터 3초 동안 받는 피해가 50% 줄어든다.",
 		},
 		{
 			"id": &"reach", "name": "긴 손잡이", "group": "공", "build": "평타", "rarity": Rarity.RARE,
@@ -1102,7 +1109,7 @@ func draw_accessory(ci: CanvasItem, j: Rig.Joints) -> void:
 	var back := Vector2(-ax.y, ax.x)
 	var c := j.p[Rig.J_SH].lerp(j.p[Rig.J_HIP], 0.68) + back * 12.0 * j.s
 	var d := (ax - back * 0.3).normalized()
-	Look.plate(ci, c - d * 32.0 * j.s, c, d, 12.5 * j.s, 58.0, warm, false, 3.6 * j.s, 1.6 * j.s)
+	Look.plate(ci, c - d * 33.0 * j.s, c, d, 13.5 * j.s, 42.0, warm, false, 4.4 * j.s, 1.6 * j.s)
 	if warm >= 1.0:
 		Look.steam(ci, c + back * 4.0 * j.s, 2, 8.0, j.s * 0.8, G.t, Pal.COOK)
 
@@ -1299,7 +1306,7 @@ func _fx_cine_hat(p: Player) -> void:
 
 func _fx_cine_wok(p: Player) -> void:
 	var at := p.to_world(p.j.hand(true))
-	G.fx.ring(at + Vector2(-26.0 * p.facing, -8.0), 14.0, 58.0, 0.2, Pal.COOK, 7.0, 1.0)
+	G.fx.ring(at + Vector2(-34.0 * p.facing, -8.0), 14.0, 46.0, 0.16, Pal.COOK, 6.0, 1.0)
 
 
 func _fx_cine_slam(p: Player) -> void:

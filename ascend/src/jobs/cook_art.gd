@@ -71,7 +71,7 @@ static func cards() -> void:
 	# --- his own ---
 	# 빨리 달구기: four blows, and it is hot
 	CardArt._begin(&"trait:cook:quick")
-	_pan(-38.0, 1.0, 9, 13, ACP)
+	_pan(-38.0, 1.0, 9, 13, ACC)
 	CardArt._l([-33, -17, -25, -9], [], ACC, 1.6)
 	CardArt._l([-19, -35, -14, -24], [], ACC, 1.6)
 	CardArt._l([3, -43, 3, -31], [], ACC, 1.6)
@@ -135,7 +135,7 @@ static func cards() -> void:
 	# --- handed down ---
 	# 달군 팬
 	CardArt._begin(&"legacy:cook:heat")
-	_pan(-24.0, 1.02, 5, 19, ACP, 0.62)
+	_pan(-24.0, 1.02, 5, 19, ACC, 0.62)
 	_steam(-10, -2, 1.0)
 	_steam(6, -6, 1.16)
 	_steam(22, -8, 1.0)
@@ -163,6 +163,11 @@ static func _pan(deg: float, sc: float, x: float, y: float, inside: int, flat: f
 	CardArt._t(deg, sc, x, y)
 	CardArt._l([-19, 0, -32, 1.5, -46, 0], [], INK, 2.4)
 	CardArt._s([24, 0.6, 17.6, 17 * flat, 0.4, 24.6 * flat, -17, 17.2 * flat, -23.6, -0.4, -17.4, -16.6 * flat, 0, -23.4 * flat, 17.2, -17 * flat], INK, [], NO)
+	if inside == ACC:                      # hot: pale metal round the brown (see cook_look.gd)
+		CardArt._s([17.4, 0.4, 12.4, 12 * flat, 0.2, 17.2 * flat, -12.2, 12.2 * flat, -17.2, 0, -12.2, -12 * flat, 0, -16.8 * flat, 12.4, -12 * flat], ACP, [], NO)
+		CardArt._s([13, 0.4, 9.2, 8.6 * flat, 0.4, 12.4 * flat, -8.6, 8.8 * flat, -12, 0.4, -8.6, -8.4 * flat, 0.2, -12 * flat, 9.2, -8.6 * flat], ACC, [], NO)
+		CardArt._t()
+		return
 	CardArt._s([16, 0.4, 11.4, 11 * flat, 0.2, 15.8 * flat, -11.2, 11.2 * flat, -15.8, 0, -11.2, -11 * flat, 0, -15.4 * flat, 11.4, -11 * flat], inside, [], NO)
 	CardArt._t()
 

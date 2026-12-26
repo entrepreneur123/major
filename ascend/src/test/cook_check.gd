@@ -36,7 +36,9 @@ func begin_strip(what: String) -> void:
 		"drag":
 			Pad.press(&"skill")
 		"smack":
-			d._apply_card(d.deck.debug_card("legacy:cook:smack", p), 3)
+			fresh(["legacy:cook:smack"], false, StringName(host))
+			for i in 5:
+				dummy(HOME + Vector2([84.0, 118.0, 104.0, -96.0, 168.0][i], [8.0, -52.0, 62.0, 30.0, 4.0][i]))
 			(p.vars[&"cook_legacy"] as Object).set(&"_leg_n", 3)
 			p.start_action(p.job.basic(p, 0))
 
@@ -53,9 +55,9 @@ func _base() -> void:
 	var e := post(NEAR)
 	for i in 3:
 		await swing(i)
-	check("base", "smack 1", 0.85, dealt(&"cook_1"))
-	check("base", "smack 2", 0.85, dealt(&"cook_2"))
-	check("base", "the bonk", 1.25, dealt(&"cook_3"))
+	check("base", "smack 1", 0.95, dealt(&"cook_1"))
+	check("base", "smack 2", 0.95, dealt(&"cook_2"))
+	check("base", "the bonk", 1.4, dealt(&"cook_3"))
 	e.stun_t = 0.0
 	hits.clear()
 	await swing(2)
@@ -100,9 +102,9 @@ func _heat() -> void:
 	var e := post(NEAR)
 	p.job._set_heat(104.0)
 	await swing(0)
-	check("heat", "hot: smack 1 +15%", 0.85 * 1.15, dealt(&"cook_1"))
+	check("heat", "hot: smack 1 +15%", 0.95 * 1.15, dealt(&"cook_1"))
 	await swing(2)
-	check("heat", "hot: the bonk +15%", 1.25 * 1.15, dealt(&"cook_3"))
+	check("heat", "hot: the bonk +15%", 1.4 * 1.15, dealt(&"cook_3"))
 	var last := G.t - 0.0
 	while p.job._burning(e):
 		await run(0.016)
@@ -127,7 +129,7 @@ func _heat() -> void:
 	check("heat", "in six small ticks", 6.0, float(count(&"cook_burn")))
 	hits.clear()
 	await swing(0)
-	check("heat", "cold: plain again", 0.85, dealt(&"cook_1"))
+	check("heat", "cold: plain again", 0.95, dealt(&"cook_1"))
 	await run(1.0)
 	check("heat", "cold: nothing burns", 0.0, dealt(&"cook_burn", true))
 	fresh()
@@ -203,12 +205,12 @@ func _awakened() -> void:
 	post(NEAR)
 	for i in 3:
 		await swing(i)
-	check("awakened", "smack 1 +30%", 0.85 * 1.3, dealt(&"cook_1"))
-	check("awakened", "smack 2 +30%", 0.85 * 1.3, dealt(&"cook_2"))
-	check("awakened", "the bonk +30%", 1.25 * 1.3, dealt(&"cook_3"))
+	check("awakened", "smack 1 +30%", 0.95 * 1.3, dealt(&"cook_1"))
+	check("awakened", "smack 2 +30%", 0.95 * 1.3, dealt(&"cook_2"))
+	check("awakened", "the bonk +30%", 1.4 * 1.3, dealt(&"cook_3"))
 	yes("awakened", "hot for 5 s", absf(p.job.hot_time() - 5.0) < 0.001)
 	for i in 3:
-		await _far_edge(i, "awakened", "reach of basic %d +12%%" % (i + 1), [88.0, 84.0, 82.0][i] * 1.12)
+		await _far_edge(i, "awakened", "reach of basic %d +12%%" % (i + 1), [98.0, 94.0, 92.0][i] * 1.12)
 
 
 # --- the eight -----------------------------------------------------------------------------------------------------
@@ -268,12 +270,12 @@ func _air() -> void:
 		hold_hero = true
 		var e := post(NEAR)
 		await swing(0)
-		check("air", "%s: on the floor plain" % _word(on), 0.85, dealt(&"cook_1"))
+		check("air", "%s: on the floor plain" % _word(on), 0.95, dealt(&"cook_1"))
 		hits.clear()
 		e.z = 40.0
 		e.vz = 300.0
 		p.job._fore_hit(p)
-		check("air", "%s: in the air" % _word(on), 0.85 * (1.2 if on else 1.0), dealt(&"cook_1"))
+		check("air", "%s: in the air" % _word(on), 0.95 * (1.2 if on else 1.0), dealt(&"cook_1"))
 		await run(1.0)
 		p.start_action(p.job.basic(p, 1))
 		var top := 0.0
@@ -291,7 +293,7 @@ func _air() -> void:
 		for h in hits:
 			if h.tag == &"cook_3":
 				best = maxf(best, float(h.x))
-		check("air", "%s: in a real combo the bonk catches it up there" % _word(on), 1.25 * (1.2 if on else 1.0), best)
+		check("air", "%s: in a real combo the bonk catches it up there" % _word(on), 1.4 * (1.2 if on else 1.0), best)
 
 
 func _bonk() -> void:
@@ -308,25 +310,32 @@ func _guard() -> void:
 	for on: bool in [true, false]:
 		fresh(["guard"] if on else [])
 		var full := struck()
-		dummy(HOME + Vector2(90.0, 0.0))
-		for i in 2:
-			await cast()
-			await run([0.1, 1.0][i])
-			check("guard", "%s: a blow %s of the toss" % [_word(on), ["at the start", "near the end"][i]], full * (0.5 if on else 1.0), struck())
-			await finish()
-			p.cd_skill.reset()
 		p.start_action(p.job.basic(p, 0))
 		await run(0.1)
-		check("guard", "%s: during a basic in full" % _word(on), full, struck())
+		check("guard", "%s: before a toss in full" % _word(on), full, struck())
 		await finish()
-		check("guard", "%s: standing in full" % _word(on), full, struck())
+		dummy(p.position + Vector2(90.0, 0.0))
+		await cast()
+		await run(0.4)
+		check("guard", "%s: nothing touches him while they fly" % _word(on), 0.0, struck())
+		while count(&"cook_toss_down") == 0 and p.acting():
+			await run(0.016)
+		var t0 := G.t
+		await run(0.2)
+		check("guard", "%s: right after the landing" % _word(on), full * (0.5 if on else 1.0), struck())
+		while G.t - t0 < 2.8:
+			await run(0.016)
+		check("guard", "%s: 2.8 s later" % _word(on), full * (0.5 if on else 1.0), struck())
+		while G.t - t0 < 3.1:
+			await run(0.016)
+		check("guard", "%s: 3.1 s later in full" % _word(on), full, struck())
 
 
 ## The furthest edge blow `i` still touches, in 2 px steps.
 func _far_edge(i: int, id: String, what: String, want: float) -> void:
 	var e: Enemy = pins.keys()[0]
 	var far := 0.0
-	for gap in range(60, 130, 2):
+	for gap in range(66, 150, 2):
 		var at := HOME + Vector2(e.radius + float(gap), 0.0)
 		e.position = at
 		pins[e] = at
@@ -349,7 +358,7 @@ func _reach() -> void:
 			p.job._set_heat(160.0 if hot else 0.0)
 			for i in 3:
 				p.job._heat = 0
-				await _far_edge(i, "reach", "%s, %s: basic %d (px)" % [_word(on), "hot" if hot else "cold", i + 1], [88.0, 84.0, 82.0][i] * (1.15 if on and hot else 1.0))
+				await _far_edge(i, "reach", "%s, %s: basic %d (px)" % [_word(on), "hot" if hot else "cold", i + 1], [98.0, 94.0, 92.0][i] * (1.15 if on and hot else 1.0))
 				if not hot:
 					p.job._set_heat(0.0)
 
