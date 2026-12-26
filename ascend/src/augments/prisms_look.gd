@@ -159,16 +159,18 @@ static func fx_nova(p: Player, c: Vector2, r: float) -> void:
 ## The card itself is taken (Director._pick_beat): cut paper is thrown up round him and comes down.
 static func fx_pick(p: Player) -> void:
 	var acc := p.job_accent()
-	var at := p.position + Vector2(0, -56)
-	var sd := G.rng_fx.randf() * TAU
+	var at := p.position + Vector2(0, -44)
+	var odd := G.rng_fx.randi() % 12
 	G.fx.custom(func(ci: CanvasItem, u: float) -> void:
 		var t := u * 0.6
 		for i in 18:
-			var a := sd + TAU / 18.0 * i
-			var v := Vector2(cos(a) * 330.0, sin(a) * 210.0 - 190.0) * RAY_K[i % 12]
-			var q := at + Vector2(cos(a), sin(a)) * 40.0 + v * (1.0 - exp(-5.0 * t)) / 5.0 * 1.9 + Vector2(sin(t * 17.0 + i) * 5.0, 330.0 * t * t)
-			var k := minf(1.0, (1.0 - u) * 5.0) * (0.85 + 0.35 * RAY_K[(i * 5) % 12])
-			Brush.put(ci, A_CONF, int(t * 15.0 + i) % 2, i, q, Vector2.from_angle(i + t * (7.0 if i % 2 == 0 else -6.0)), 27.0 * k, acc), 0.6)
+			var side := 1.0 if i % 2 == 0 else -1.0
+			var far := RAY_K[(i * 5 + odd) % 12]                                  # some fly far, some hardly at all
+			var a := -PI * 0.5 + side * (0.2 + 0.075 * i + RAY_A[(i * 7 + odd) % 12] * 2.0)
+			var out := (1.0 - exp(-7.0 * t)) * (60.0 + 330.0 * (far - 0.5))
+			var q := at + Vector2(side * 24.0, 0.0) + Vector2(cos(a) * 0.86, sin(a)) * out + Vector2(sin(t * 15.0 + i * 2.0) * 7.0, 300.0 * t * t * (1.6 - far))
+			var k := minf(1.0, (1.0 - u) * 5.0) * (0.8 + 0.5 * RAY_K[(i * 5) % 12])
+			Brush.put(ci, A_CONF, int(t * 15.0 + i) % 2, i / 2, q, Vector2.from_angle(i + t * (7.0 if i % 4 < 2 else -6.0)), 31.0 * k, acc), 0.6)
 
 
 # --- 두 번 치기: 파리채 ---

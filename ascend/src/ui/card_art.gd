@@ -1082,7 +1082,7 @@ static func _build_prisms() -> void:
 	_foe(8, 28, 0.62)
 	_b(&"prisms", &"a_swat", 1, 0, 4, -8, 34, -34.0)
 
-	# 과부하 — skills come back sooner and hit harder
+	# 스킬 달인 — skills come back sooner and hit harder: a thumb up
 	_begin(&"prism:overload")
 	_b(&"prisms", &"a_thumb", 1, 0, 0, 38, 31, 8.0)
 
@@ -1106,7 +1106,7 @@ static func _build_prisms() -> void:
 
 	# 달리며 베기 — the way he ran is torn open like a zipper
 	_begin(&"prism:flash")
-	_bl(&"prisms", &"a_zip", 1, 0, [-46, 22, 46, -22], 52)
+	_bl(&"prisms", &"a_zip", 1, 0, [-45, 26, 0, 1, 45, -24], 68)
 
 	# 마무리 — snip
 	_begin(&"prism:execute")
@@ -1127,7 +1127,7 @@ static func _build_prisms() -> void:
 
 	# 터지는 치명타 — popcorn
 	_begin(&"prism:burst")
-	_b(&"prisms", &"a_pop", 1, 0, 0, 0, 33)
+	_b(&"prisms", &"a_pop", 1, 0, -1, 3, 35)
 
 	# 몰아치기 — kill after kill, faster and faster: a pinwheel
 	_begin(&"prism:frenzy")

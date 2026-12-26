@@ -653,7 +653,8 @@ def _puffed(p, q, a, s, fill, lw=7.0, kind=0):
     """one piece of popcorn: fat knobs of all sizes that have burst out of a bit of husk, with deep notches between them"""
     knobs = (((-16, -8, 19), (10, -14, 22), (20, 12, 16), (-4, 17, 20)),
              ((-14, 4, 23), (15, -9, 18), (8, 19, 17), (-6, -20, 13)),
-             ((0, -14, 21), (-19, 10, 16), (16, 12, 21)))[kind % 3]
+             ((0, -14, 21), (-19, 10, 16), (16, 12, 21)),
+             ((-26, -14, 17), (-3, -29, 18), (23, -19, 16), (29, 8, 15), (-29, 14, 14), (2, 20, 20)))[kind]
     ca, sa = math.cos(a) * s, math.sin(a) * s
     K_ = [(q[0] + x * ca - y * sa, q[1] + x * sa + y * ca, r * s * p.rng.uniform(.93, 1.07)) for x, y, r in knobs]
     m = (q[0], q[1])
@@ -681,8 +682,8 @@ def _puffed(p, q, a, s, fill, lw=7.0, kind=0):
 
 
 def pop(f, v):
-    """popcorn (the game turns its white into a crit's gold): the kernel splits · it jumps open, pieces fly to all sides · they are out at the rim · the last ones, small"""
-    p = Page(350, 350, 460 + f, (175, 175))
+    """popcorn (the game turns its white into a crit's gold): the kernel splits · it jumps open, huge, small ones with it · they fly apart, no two alike · the last ones, small"""
+    p = Page(364, 364, 460 + f, (180, 184))
     c = p.c
     R = p.rng.uniform
     if f == 0:
@@ -691,21 +692,27 @@ def pop(f, v):
         p.poly([at(-14, 40), at(-4, 14), at(-18, 2), at(2, -20), at(20, 4), at(12, 18), at(20, 34)], COL)
         for a, r in ((-2.5, 74), (-1.6, 80), (-.7, 74), (.5, 70), (2.6, 70)):
             p.dash(a, r - 16, r + 10, 15, INK, c, .2, .7)
-    elif f == 1:
-        _puffed(p, (c[0], c[1] - 2), .2, 1.55, COL, 8.5)
-        for i, (a, r, s) in enumerate(((-2.7, 88, .85), (-1.75, 96, 1.0), (-.75, 90, .9), (.25, 94, .8), (1.3, 84, .95), (2.3, 88, .8))):
-            q = polar(c, a, r)
-            _puffed(p, q, a * 1.7, s * 1.05, COL, 7, i)
-            p.dash(a, r - 50, r - 34, 11, INK, c, .5, .3)
+    elif f == 1:                                       # one big one, the others small and anywhere
+        for i, (a, r, s) in enumerate(((-2.45, 104, .62), (-1.25, 116, .8), (.12, 122, .5), (2.05, 100, .72))):
+            _puffed(p, polar(c, a, r), a * 1.7, s, COL, 7, i % 3)
+        q = (c[0] - 3, c[1] + 2)
+        _puffed(p, q, .1, 1.78, COL, 10, 3)
+        for t, r0, r1, bow in ((-2.55, 58, 20, .5), (-1.25, 60, 14, -.45), (-.1, 60, 26, .5), (2.75, 60, 24, -.4)):    # the folds between its knobs
+            p.stroke([polar(q, t, r0), polar(q, t + bow * .5, (r0 + r1) / 2), polar(q, t + bow, r1)], 9, INK, .05, .7, .05)
+        p.stroke([polar(q, .75, 34), polar(q, 1.35, 26), polar(q, 2.0, 36)], 8, WHT, .3, .3, .05)          # the kernel it came out of
+        for a, r in ((-.55, 104), (.95, 96), (-1.85, 100), (2.95, 98)):
+            p.dash(a, r - 8, r + 22, 13, INK, c, .3, .6)
     elif f == 2:
-        for i, (a, r, s) in enumerate(((-2.75, 122, .74), (-1.95, 128, .82), (-1.2, 118, .7), (-.45, 126, .8), (.35, 120, .7), (1.15, 126, .76), (1.95, 116, .7), (2.7, 128, .7))):
-            _puffed(p, polar(c, a, r), a * 2.3 + 1, s * 1.05, COL, 6, i + 1)
-            if i % 2:
-                p.dash(a, r - 52, r - 34, 9, INK, c, .5, .4)
-    else:
-        for i, (a, r) in enumerate(((-2.5, 136), (-1.5, 140), (-.6, 138), (.5, 134), (1.6, 138), (2.4, 136))):
+        for i, (a, r, s) in enumerate(((-2.3, 92, 1.32), (-.62, 116, 1.05), (.9, 84, .78), (2.45, 122, .62), (-1.42, 136, .5), (.22, 140, .42))):
             q = polar(c, a, r)
-            at = turned(q, a, .8)
+            for d in (-.16, .1):                       # where it came from
+                p.stroke([polar(c, a + d, r - 26 - 34 * s), polar(c, a + d * .9, r - 14 - 24 * s)], 9, INK, .6, .2, .05)
+            _puffed(p, q, a * 2.3 + 1, s, COL, 7 if s > .7 else 6, (i + 1) % 3)
+    else:
+        for i, (a, r, s) in enumerate(((-2.2, 122, .62), (-.5, 144, .46), (1.05, 118, .34))):
+            _puffed(p, polar(c, a, r), a * 2.9 + 2, s, COL, 5, i)
+        for i, (a, r) in enumerate(((-1.3, 150), (.3, 138), (2.6, 140))):
+            at = turned(polar(c, a, r), a, .7)
             p.poly([at(-12, -6), at(0, -12), at(13, -4), at(6, 9), at(-8, 8)], COL if i % 2 else INK)
     return p
 
@@ -776,38 +783,37 @@ def key(f, v):
 # --- 보호막: 비눗방울 -------------------------------------------------------------------------------------------
 
 def bubble(f, v):
-    """a soap bubble as tall as he is (its middle is the spot): a thin film that swims, thick and thin, open where the light
-    comes through; a shine and the colours that run in it (three drawings that take turns)"""
-    p = Page(270, 340, 520 + f, (135, 170))
+    """a soap bubble as tall as he is (its middle is the spot): its skin wobbles like jelly, a window of light bends over it,
+    and three small bubbles cling to it on the outside (three drawings that take turns)"""
+    p = Page(356, 396, 520 + f, (170, 196))
     x, y = p.c
-    R = p.rng.uniform
-    W_ = ((0, 5, -4, 3, -6, 4, 6, -3), (5, -3, 4, -5, 3, 6, -4, 2), (-4, 3, 6, 2, 5, -5, 2, 5))[f]
+    W_ = ((0, 8, -5, 4, -6, 5, 7, -5), (6, -5, 5, -4, 3, 7, -5, 3), (-5, 4, 7, 5, -3, -2, 3, 7))[f]
     pts = []
     for i in range(8):
         a = math.radians(-100 + 45 * i)
         pts.append((x + math.cos(a) * (112 + W_[i]), y + math.sin(a) * (146 + W_[(i + 3) % 8])))
     c = closed(pts)
     n = len(c)
-
-    def film(a, b, w, col, **kw):
-        i0, i1 = int(a * n), int(b * n)
-        q = np.array([c[i % n] for i in range(i0, i1, max(1, (i1 - i0) // 24))])
-        p.stroke(q, w, col, .35, .35, .05, **kw)
-    s = (0, .03, -.02)[f]
-    film(.02 + s, .20 + s, 7, INK)                    # thin at the top right, thick below left, and three gaps
-    film(.22 + s, .43 + s, 11, INK)
-    film(.45 + s, .80 + s, 14, INK)
-    film(.83 + s, .99 + s, 7, INK)
-    # the colour lies inside the film, on the lower left and up on the right
     m = np.array([x, y])
-    for a, b, w, k in ((.50, .74, 17, .90), (.10, .20, 13, .89), (.55, .68, 8, .78)):
-        q = np.array([c[int((a + s + (b - a) * t) * n) % n] for t in np.linspace(0, 1, 14)])
-        p.stroke(m + (q - m) * k, w, COL, .5, .5, .07, dry=.3)
-    # the shine: a bent window up on the left, a dot after it
-    q = np.array([c[int((.86 + s * .5 + .09 * t) * n) % n] for t in np.linspace(0, 1, 10)])
-    p.stroke(m + (q - m) * .80, 15, INK, .3, .3, .05)
-    p.stroke(m + (q - m) * .80, 7, WHT, .3, .3, .05)
-    p.blot((x - 87, y - 46 + f * 2), 6, INK, .1)
+
+    def skin(a, b, k=1.0, steps=24):
+        return m + (np.array([c[int((a + (b - a) * t) * n) % n] for t in np.linspace(0, 1, steps)]) - m) * k
+    p.stroke(skin(.90, 1.30, 1), 8, INK, .3, .3, .05)              # thin where the light falls through it ..
+    p.stroke(skin(.27, .93, 1, 40), 13, INK, .22, .22, .05)        # .. thick round the rest
+    # the colours that swim in it, one long and one short, and one up on the right
+    p.stroke(skin(.44, .66, .89), 12, COL, .4, .6, .06)
+    p.stroke(skin(.50, .60, .78), 8, COL, .4, .6, .06)
+    p.stroke(skin(.09, .20, .88), 13, COL, .5, .4, .06)
+    # the window: two bent panes and the bar between them
+    for a, b in ((.800, .850), (.862, .925)):
+        o, i = skin(a, b, .87, 8), skin(a, b, .70, 8)
+        p.poly_ink(np.vstack([o, i[::-1]]), OFF, 6)
+    # the small ones that cling to it
+    for t, r, k in ((.305, 30, 1.10), (.375, 19, 1.115), (.74, 21, 1.10)):
+        q = m + (np.array(c[int((t + (0, .006, -.006)[f]) * n) % n]) - m) * k
+        p.shape(closed([polar(q, u, r * (1 + .06 * math.sin(3 * u + f))) for u in np.linspace(0, TAU, 9)[:-1]]), WHT, 8)
+        p.stroke([polar(q, u, r * .66) for u in (.2, .8, 1.5)], r * .3, COL, .3, .3)
+        p.stroke([polar(q, u, r * .60) for u in (3.0, 3.5, 4.0, 4.5)], 4.5, INK, .3, .3)
     return p
 
 
@@ -1079,7 +1085,7 @@ BOOK = {
     "a_pop": (small(pop, .39), 4, 1, False),
     "a_wheel": (small(wheel, .39), 5, 1, False),
     "a_key": (small(key, .38), 4, 1, False),
-    "a_bubble": (small(bubble, .47), 3, 1, False),
+    "a_bubble": (small(bubble, .45), 3, 1, False),
     "a_bubpop": (small(bubpop, .38), 3, 1, False),
     "a_suds": (small(suds, .39), 3, 1, False),
     "a_doll": (small(doll, .39), 5, 1, False),
