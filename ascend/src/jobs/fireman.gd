@@ -1464,7 +1464,7 @@ func _fx_slam(e: Enemy, dir: Vector2, wall: bool) -> void:
 	var at := e.position + dir * e.radius * 0.9 + Vector2(0.0, -e.body_h * 0.42)
 	Sfx.play(&"hit_medium", 0.55, 0.8)
 	G.fx.kick(dir, 3.5 if wall else 2.0)
-	G.fx.play(A_SLAM, at, dir, 58.0 if wall else 42.0, 0.24, {"col": Pal.FIREMAN, "under": true})
+	G.fx.play(A_SLAM, at, dir, 58.0 if wall else 42.0, 0.24, {"col": Pal.FIREMAN, "under": true, "flip": dir.x < 0.0})
 	_fx_wet(e.position, 44.0 if wall else 32.0)
 
 
@@ -1477,7 +1477,7 @@ func _fx_wipe(at: Vector2) -> void:
 func _fx_cough(p: Player) -> void:
 	var a := _mouth(p)
 	var d := _nozzle_dir(p.j) * Vector2(float(p.facing), 1.0)
-	G.fx.play_line(A_SPURT, a - d * 4.0, a + d * 74.0, 44.0, 0.26, {"col": Pal.FIREMAN, "hand": 0, "under": true})
+	G.fx.play_line(A_SPURT, a - d * 4.0, a + d * 74.0, 44.0 if p.facing > 0 else -44.0, 0.26, {"col": Pal.FIREMAN, "hand": 0, "under": true})
 
 
 func _fx_cine_begin(p: Player) -> void:
@@ -1496,7 +1496,7 @@ func _fx_cine_plant(p: Player) -> void:
 func _fx_cine_grow(p: Player) -> void:
 	var a := _mouth(p)
 	var d := Vector2(float(p.facing), 0.0)
-	G.fx.play_line(A_SPURT, a - d * 4.0, a + d * 96.0, 46.0, 0.30, {"col": Pal.FIREMAN, "hand": 0, "under": true})
+	G.fx.play_line(A_SPURT, a - d * 4.0, a + d * 96.0, 46.0 if p.facing > 0 else -46.0, 0.30, {"col": Pal.FIREMAN, "hand": 0, "under": true})
 	G.fx.play(A_DROPS, p.to_world(p.j.p[Rig.J_HEAD]) + Vector2(0.0, -46.0), Vector2.UP, 22.0, 0.26, {"col": Pal.FIREMAN, "under": true})
 
 

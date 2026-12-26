@@ -386,25 +386,42 @@ def full(f, v):
     return p
 
 
-def patch(p, c, w, h, a, fill=COL, lw=6.0, thread=0):
-    """A piece of the skin of a glove: cut straight where the seam was, torn where it was not."""
-    R = p.rng.uniform
+def torn(p, c, k, a, front, lw=7.0):
+    """One half of a glove that was torn across: the front one is the knuckles and the thumb, the other one still has its
+    cuff. The torn side is a ragged line, and the padding hangs out of it."""
     ca, sa = math.cos(a), math.sin(a)
+    R = p.rng.uniform
 
-    def at(u, v):
-        return (c[0] + u * w * ca - v * h * sa, c[1] + u * w * sa + v * h * ca)
-    top = [at(-.5, -.42), at(-.1, -.56), at(.32, -.5), at(.52, -.36)]
-    rip = [at(.6, .06), at(.34, .14 + R(-.05, .05)), at(.2, .56), at(-.12, .3), at(-.42, .42), at(-.6, -.04)]
-    p.poly_ink(list(curve(top, 14)) + rip, fill, lw)
-    p.stroke([at(-.3, -.2), at(.0, -.3), at(.26, -.26)], h * .12, WHT if fill == COL else COL, .3, .6, n=20)
-    for i in range(thread):                                                     # what is left of the thread stands out of the holes
-        u = -.36 + .7 * i / max(1, thread - 1) + R(-.05, .05)
-        p.stroke([at(u, -.4), at(u + .04, -.66), at(u + .12, -.78 + R(-.08, .08))], 4.6, INK, .2, .5, n=16)
+    def at(*P):
+        return [(c[0] + (x * ca - y * sa) * k, c[1] + (x * sa + y * ca) * k) for x, y in ((x + R(-.02, .02), y + R(-.02, .02)) for x, y in P)]
+
+    def wad(*P):
+        p.shape(soft(at(*P)), WHT, lw * .75)
+    if front:
+        wad((-.02, -.5), (.24, -.66), (.42, -.36), (.3, -.02), (.42, .3), (.16, .62), (-.12, .44), (.0, .1), (-.2, -.16))
+        o = list(curve(at((.2, -.72), (.62, -.7), (.94, -.36), (1.04, .1), (.82, .58), (.26, .76)), 40)) + at((.42, .46), (.12, .3), (.36, .08), (.1, -.14), (.4, -.36))
+        p.shape(o, COL, lw)
+        p.shape(soft(at((.0, -.5), (.06, -.84), (.42, -.98), (.78, -.84), (.86, -.58), (.56, -.42), (.24, -.36))), COL, lw * .9)
+        p.stroke(at((.2, -.7), (.44, -.8), (.64, -.72)), lw * .9, WHT, .4, .5, n=20)
+        p.stroke(at((.76, -.26), (.86, .06), (.72, .36)), lw * 1.3, WHT, .4, .5, n=20)
+    else:
+        wad((-.2, -.5), (.1, -.6), (.34, -.34), (.2, -.06), (.4, .22), (.14, .56), (-.2, .5))
+        p.shape(at((-.5, -.42), (-1.12, -.5), (-1.2, .1), (-1.08, .5), (-.46, .44)), WHT, lw * .92)
+        p.stroke(at((-.84, -.4), (-.88, 0), (-.82, .42)), lw * .7, INK, .3, .4, n=24)
+        o = list(curve(at((.02, .72), (-.36, .66), (-.68, .28), (-.66, -.34), (-.24, -.74), (.1, -.76)), 40)) + at((-.06, -.48), (.2, -.3), (-.08, -.06), (.16, .16), (-.12, .4))
+        p.shape(o, COL, lw)
+        p.stroke(at((-.46, -.34), (-.28, -.54), (-.08, -.6)), lw * 1.2, WHT, .4, .5, n=20)
+
+
+def tuft(p, c, r, a, lw=5.0):
+    """A bit of the padding: pulled out, thin at one end."""
+    ca, sa = math.cos(a), math.sin(a)
+    p.shape(soft([(c[0] + (x * ca - y * sa) * r, c[1] + (x * sa + y * ca) * r) for x, y in ((-1.3, .24), (-.62, -.5), (-.1, -.3), (.36, -.76), (1.0, -.3), (.7, .1), (.86, .56), (.1, .5), (-.4, .72))]), WHT, lw)
 
 
 def burst(f, v):
-    """The old skin of the gloves cannot hold him any more: it bulges and the seam gapes · it is off, in four pieces ·
-    they turn over · scraps."""
+    """The old skin of the gloves cannot hold him any more: it bulges and the seam gapes · it is off, in two halves,
+    its padding with them · they turn over · scraps."""
     p = Page(300, 300, 2000 + f)
     x, y = p.c
     if f == 0:
@@ -416,18 +433,18 @@ def burst(f, v):
         shove(p, (x - 70, y + 40), (x - 104, y + 58), 14, INK, .3)
     elif f < 3:
         g = f - 1
-        k = 1 + .34 * g
-        patch(p, (x - 34 * k, y - 62 * k), 100 - 10 * g, 70 - 8 * g, -.5 - .9 * g, thread=2)
-        patch(p, (x + 66 * k, y - 22 * k), 66 - 6 * g, 52 - 8 * g, .8 + 1.2 * g, WHT, 5.6)
-        patch(p, (x + 22 * k, y + 66 * k), 76 - 8 * g, 50 - 6 * g, 2.6 + .8 * g)
-        patch(p, (x - 74 * k, y + 32 * k), 36 - 4 * g, 28 - 4 * g, 4.4 - 1.1 * g, COL, 5)
-        for a, r0, r1, w in ((-1.15, 58, 116, 20), (.35, 54, 104, 15), (2.0, 60, 98, 13)):
-            shove(p, polar((x, y), a, r0 + 30 * g), polar((x, y), a, r1 + 26 * g), w - 6 * g, INK, .4 + .5 * g)
+        torn(p, (x + 30 + 34 * g, y - 42 - 25 * g), 66 - 8 * g, -.62 - .85 * g, True, 7.5 - g)
+        torn(p, (x - 34 - 32 * g, y + 34 + 30 * g), 62 - 8 * g, -.2 - .8 * g, False, 7.5 - g)
+        tuft(p, (x - 48 - 26 * g, y - 62 - 18 * g), 17 - 2 * g, 3.7 + .8 * g)
+        tuft(p, (x + 62 + 30 * g, y + 46 + 22 * g), 20 - 3 * g, .5 + .9 * g)
+        for a, r0, r1, w in ((-1.75, 76, 122, 17), (.12, 84, 128, 14), (1.45, 72, 104, 12)):
+            shove(p, polar((x, y), a, r0 + 20 * g), polar((x, y), a, r1 + 14 * g), w - 5 * g, INK, .4 + .5 * g)
     else:
-        patch(p, (x - 66, y - 106), 34, 26, 1.2, COL, 4.6, 0)
-        patch(p, (x + 116, y - 30), 26, 20, .4, WHT, 4.4, 0)
-        patch(p, (x + 44, y + 112), 28, 22, 2.2, COL, 4.4, 0)
-        shove(p, polar((x, y), -1.15, 118), polar((x, y), -1.15, 142), 9, INK, .8)
+        torn(p, (x - 96, y + 92), 30, -1.9, False, 5)
+        tuft(p, (x + 108, y + 78), 12, 2.4, 4.6)
+        tuft(p, (x - 86, y - 84), 9, 5.0, 4.4)
+        dab(p, (x + 82, y - 96), (x + 98, y - 112), 13, COL, 4.6, 0, shine=False)
+        shove(p, polar((x, y), -1.75, 118), polar((x, y), -1.75, 138), 8, INK, .8)
     return p
 
 
