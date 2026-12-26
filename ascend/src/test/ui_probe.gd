@@ -72,7 +72,7 @@ func _process(_delta: float) -> void:
 
 func _open_hand(ui: Ui, n: int) -> void:
 	var pool: Array = []
-	for kind: int in [Cfg.Round.SUBJOB, Cfg.Round.STAT, Cfg.Round.PRISM]:
+	for kind: int in [Cfg.Round.SUBJOB, Cfg.Round.STAT, Cfg.Round.PRISM, Cfg.Round.TRAIT]:
 		pool.append_array(G.dir.deck.hand(kind, 10, G.player))
 	var open: Array = []
 	for c: Dictionary in pool:
@@ -96,7 +96,9 @@ func _all_cards() -> Array:
 		out.append_array(deck.call("_legacy_cards", p))
 	else:
 		out.append_array(deck.hand(Cfg.Round.SUBJOB, 4, p))
-	for c: Dictionary in Deck.STAT_CARDS:
+	if deck.has_method("_trait_cards"):
+		out.append_array(deck.call("_trait_cards", p))
+	for c: Dictionary in Deck.cards():
 		for tier in 3:
 			out.append(deck.debug_card("stat:%s:%d" % [c.id, tier], p))
 	for d: Dictionary in Prisms.LIST:

@@ -2,7 +2,7 @@ class_name Director
 extends RefCounted
 ## Run flow: stages, their DESIGNED FORMATIONS, boss slots, augment rounds, clear / death beats.
 ##
-## Stage N: [augment round if Cfg.round_for(N)] → the formation stands in the top half (stage banner)
+## Stage N: [augment round if Deck.round_kind(N)] → the formation stands in the top half (stage banner)
 ##          → it comes alive row by row → later waves of the same design walk / drop in → clear → N+1.
 ## Stage 1 opens with the founder's sketch: the bare figure at the bottom, four weak blobs in the top
 ## half (one on top, three in a row). Beat them bare-handed, THEN the job choice, then stage 1 proper.
@@ -362,7 +362,7 @@ func _reset() -> void:
 func _fast_forward(to_stage: int, _job_id: StringName) -> void:
 	var p := world.player
 	for s in range(1, to_stage):
-		var r := Cfg.round_for(s)
+		var r := deck.round_kind(s)
 		if r == Cfg.Round.NONE:
 			continue
 		if r == Cfg.Round.AWAKEN:
@@ -395,7 +395,7 @@ func _begin_stage(n: int) -> void:
 	stage_time = 0.0
 	is_boss_stage = Cfg.is_boss_stage(n)
 	_real_boss = false
-	_round = Cfg.round_for(n)
+	_round = deck.round_kind(n)
 	_picked = false
 	if n == 1 and world.player.job != null and world.player.job.id == &"novice":
 		_begin_warmup()
@@ -574,7 +574,7 @@ func _pick_beat(card: Dictionary) -> void:
 			fx.impact_frame(3)
 			Sfx.play(&"stage_clear")
 			G.haptic(3)
-		"legacy":
+		"legacy", "trait":
 			fx.ring(p.position, 0.0, 180.0, 0.28, Pal.DARK, 6.0)
 			fx.zoom_punch(0.06)
 			Sfx.play(&"ui_confirm")

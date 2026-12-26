@@ -34,7 +34,7 @@ extends Node
 
 const PATH := "user://ascend.cfg"
 const RUN_PATH := "user://run.cfg"
-const RUN_VERSION := 1
+const RUN_VERSION := 2
 
 var sound: bool = true
 var haptic: bool = true

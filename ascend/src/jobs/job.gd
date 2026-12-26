@@ -186,6 +186,36 @@ func awaken_lines() -> Array[String]:
 	return []
 
 
+## JOB-ONLY AUGMENTS (전용 증강), dealt in the TRAIT rounds (Cfg.round_for) while this is the MAIN job.
+## Each one changes how THIS job's own trait, basic or skill works. Each entry:
+##   { "id": StringName, "name": String (plain words), "desc": String (≤ 30자, one complete line),
+##     "detail": String (≤ 60자, the exact rule with its numbers), "rarity": int (Rarity.RARE default),
+##     "build": String (a Growth build word, "" = none), "group": "공" | "방" | "유" }
+## Taking one calls take_trait(). The job reads has_trait(&"id") where the rule applies, or registers
+## hooks in on_trait() (owner id &"trait"). It must keep working after the awakening. Taken once per run.
+func traits() -> Array[Dictionary]:
+	return []
+
+
+var traits_on: Array[StringName] = []
+
+
+func has_trait(trait_id: StringName) -> bool:
+	return trait_id in traits_on
+
+
+func take_trait(p: Player, trait_id: StringName) -> void:
+	if trait_id in traits_on:
+		return
+	traits_on.append(trait_id)
+	on_trait(p, trait_id)
+
+
+## Called once when a job-only augment is taken: hooks, base stats, state.
+func on_trait(_p: Player, _trait_id: StringName) -> void:
+	pass
+
+
 ## What another main job can inherit from this job as its sub-job. Each entry:
 ##   { "id": StringName, "kind": "trait" | "basic" | "skill", "name": String, "desc": String (≤ 30자),
 ##     "detail": String (≤ 60자), "apply": func(p: Player) -> void }
