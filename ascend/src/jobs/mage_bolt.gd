@@ -39,6 +39,7 @@ const CINE_T_BURST := 1.00
 const CINE_T_TITLE := 1.12
 const CINE_T_RAMP := 1.50
 
+const TR_SHOVE := 0.8                 # 가까운 적 밀치기: what the arc off a thrown body starts with (× ATK)
 const INK := Pal.DARK
 const SKY := 620.0                   # px above its target a 벼락 starts (off the top of the screen)
 
@@ -194,6 +195,20 @@ func bolt_hit(p: Player, kind: int, e: Enemy, at: Vector2, dir: Vector2, sid: in
 	return 1
 
 
+func shove(p: Player, list: Array[Enemy]) -> void:
+	_pl = p
+	for e in list:
+		if not e.dead:
+			chain(p, e, TR_SHOVE, JUMPS_ECHO)
+			return                     # one arc off the first of them
+
+
+func fx_shove(p: Player, r: float) -> bool:
+	G.fx.ring(p.position, r * 0.25, r, 0.18, INK, 4.0, 0.62)
+	_fx_forks(p.chest(), r * 0.8, 6)
+	return true
+
+
 func bolt_end(_kind: int, at: Vector2, _dir: Vector2) -> void:
 	_fx_forks(at + Vector2(0.0, -30.0), 20.0, 2)
 
@@ -248,7 +263,7 @@ func fx_cast(_p: Player, kind: int, at: Vector2, dir: Vector2) -> bool:
 
 func skill(_p: Player) -> Dictionary:
 	return {
-		"id": &"mage_bolt", "kind": &"skill", "dur": SK_DUR, "aspd": false, "clip": _clip_skill, "move": 0.0,
+		"id": &"mage_bolt", "kind": &"skill", "dur": SK_DUR, "aspd": false, "clip": _clip_skill, "move": walk, "legs": walk > 0.0,
 		"aim": "keep", "aim_pose": 0.0, "cancel": SK_T_FREE / SK_DUR,
 		"on_start": _sk_start,
 		"events": [{"t": SK_T_START / SK_DUR, "fn": _sk_begin}],
@@ -257,7 +272,8 @@ func skill(_p: Player) -> Dictionary:
 
 func _sk_start(p: Player) -> void:
 	_pl = p
-	p.vel = Vector2.ZERO
+	if walk <= 0.0:
+		p.vel = Vector2.ZERO
 	p.aim_target = null
 	Sfx.play(&"awaken_charge", 0.5, 1.9)
 	G.fx.ring(p.position, 110.0, 18.0, 0.24, INK, 3.0, 0.5)
@@ -266,7 +282,7 @@ func _sk_start(p: Player) -> void:
 
 ## The staff is up: the storm begins (it runs in tick() from here, with or without him standing still).
 func _sk_begin(p: Player) -> void:
-	_storm_t = STORM_DUR
+	_storm_t = STORM_DUR * (1.0 + again)   # 스킬 한 번 더: this skill goes on for that much longer
 	_storm_next = 0.0
 	_storm_cast = p.cast_id
 	_storm_dry = 0
@@ -337,8 +353,8 @@ func has_marks() -> bool:
 ## The storm's edge: one thin line round him for as long as it lasts (it trembles; it is never filled).
 func draw_marks(ci: CanvasItem) -> void:
 	var p := _pl
-	if _storm_t <= 0.0 or p == null or not is_instance_valid(p):
-		return
+	if _storm_t <= 0.0 or p == null or not is_instance_valid(p) or p.dead:
+		return                        # (a fallen hero's job is not ticked any more: the storm ends with him)
 	Fx.hoop(ci, p.position, STORM_R * p.area(), 2.5, Pal.MAGE_BOLT, 3 + (int(G.t * 12.0) & 1))
 
 

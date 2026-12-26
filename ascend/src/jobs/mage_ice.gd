@@ -195,7 +195,10 @@ func _shatter(at: Vector2, big: bool) -> void:
 
 
 func has_marks() -> bool:
-	return true
+	for e in G.world.enemies:
+		if not e.dead and (e.stack_n(CHILL) > 0 or frozen(e)):
+			return true
+	return false                      # nobody is cold: the bolt node keeps its last drawing
 
 
 ## What the cold leaves on a body: small shards of frost at its feet (one for each 서리), or — frozen —
@@ -256,6 +259,18 @@ func bolt_hit(p: Player, kind: int, e: Enemy, at: Vector2, dir: Vector2, sid: in
 	return 0 if big else 1            # the lance goes on through, like the plain big bolt
 
 
+func shove(p: Player, list: Array[Enemy]) -> void:
+	_pl = p
+	for e in list:
+		chill(e, 2)
+
+
+func fx_shove(p: Player, r: float) -> bool:
+	_fx_hex(p.position, r * 0.25, r, 0.2, 5.0)
+	_fx_pieces(p.position + Vector2(0.0, -20.0), r * 1.1, 8, 0.22, 8.0)
+	return true
+
+
 func bolt_end(_kind: int, at: Vector2, _dir: Vector2) -> void:
 	_fx_pieces(at + Vector2(0.0, -30.0), 22.0, 3, 0.12, 5.0)
 
@@ -291,7 +306,7 @@ func fx_cast(_p: Player, kind: int, at: Vector2, dir: Vector2) -> bool:
 
 func skill(_p: Player) -> Dictionary:
 	return {
-		"id": &"mage_ice", "kind": &"skill", "dur": SK_DUR, "aspd": false, "clip": _clip_skill, "move": 0.0,
+		"id": &"mage_ice", "kind": &"skill", "dur": SK_DUR, "aspd": false, "clip": _clip_skill, "move": walk, "legs": walk > 0.0,
 		"aim": "keep", "aim_pose": 0.0, "cancel": SK_T_FREE / SK_DUR,
 		"on_start": _sk_start,
 		"events": [{"t": SK_T_LAND / SK_DUR, "fn": _sk_land}],
@@ -306,27 +321,47 @@ func _sk_start(p: Player) -> void:
 	p.aim = v.normalized() if v.length() > 8.0 else Vector2(p.facing, 0.0)
 	p.face_dir(p.aim)
 	p.aim_target = null
-	p.vel = Vector2.ZERO
+	if walk <= 0.0:
+		p.vel = Vector2.ZERO
 	Sfx.play(&"awaken_charge", 0.5, 1.7)
 	_fx_sk_begin(p, _sk_to, _sk_r)
 
 
 func _sk_land(p: Player) -> void:
-	var c := _sk_to
+	var cast := p.cast_id
+	_sk_rise(_sk_to, 1.0, cast)
+	if again > 0.0:
+		G.world.defer(AGAIN_WAIT, func() -> void: _sk_second(p, cast))
+
+
+## 전용 증강 스킬 한 번 더: a second, weaker one where they are thickest once the first has struck.
+func _sk_second(p: Player, cast: int) -> void:
+	if p.dead:
+		return
+	var to := thickest(p, SK_RANGE, SK_CLUSTER, SK_AHEAD)
+	_fx_sk_begin(p, to, _sk_r)
+	G.world.defer(SK_T_LAND, func() -> void:
+		if not p.dead:
+			_sk_rise(to, again, cast))
+
+
+## The pillars come up at `c` with the share `k` of their damage and of their freeze.
+func _sk_rise(c: Vector2, k: float, cast: int) -> void:
 	var list := G.world.enemies_in_circle(c, _sk_r)
 	# frozen first: what the pillars strike is already ice (it takes the frozen body's extra, and what
-	# dies of it shatters)
+	# dies of it shatters). A weaker freeze never cuts a longer one short.
 	for e in list:
-		freeze(e, SK_FREEZE)
-	var h := Hit.make(&"skill", SK_MULT, &"blast").with_tag(&"mage_ice").with_knock(0.0, 0.0)
-	h.cast_id = p.cast_id
+		if k >= 1.0 or not frozen(e) or float(e.get_meta(M_FROZEN, 0.0)) - G.t < SK_FREEZE * k * (0.3 if e.is_boss else 1.0):
+			freeze(e, SK_FREEZE * k)
+	var h := Hit.make(&"skill", SK_MULT * k, &"blast").with_tag(&"mage_ice").with_knock(0.0, 0.0)
+	h.cast_id = cast
 	h.melee = false
 	h.origin = c
 	var n := G.world.strike_list(list, h)
 	Sfx.play(&"shield_break", 0.9, 0.8)
 	Sfx.play(&"hit_heavy", 0.7, 1.2)
 	G.haptic(3)
-	_fx_sk_land(c, _sk_r, n)
+	_fx_sk_land(c, _sk_r, n, k >= 1.0)
 
 
 # ---- the awakening -----------------------------------------------------------------------------------------------------
@@ -556,14 +591,16 @@ func _fx_sk_begin(p: Player, c: Vector2, r: float) -> void:
 
 
 ## Skill 0.45: the pillars come up at `c`, freezing `hits` enemies.
-func _fx_sk_land(c: Vector2, r: float, hits: int) -> void:
+func _fx_sk_land(c: Vector2, r: float, hits: int, full: bool = true) -> void:
 	var fx := G.fx
 	fx.burst(c, r * 0.9, INK, Pal.LIGHT, 0.14, 0.7)
 	_fx_hex(c, r * 0.5, r * 1.35, 0.26, 5.0)
 	_fx_pillars(c, r * 0.92, 7, 0.55, 0.5)
 	_fx_pieces(c + Vector2(0.0, -20.0), r * 1.2, 10, 0.3, 11.0)
 	fx.dust(c, 5, 170.0)
-	fx.shake(0.7)
+	fx.shake(0.7 if full else 0.4)
+	if not full:                       # the second one of 스킬 한 번 더: no black frame, no flash
+		return
 	fx.zoom_punch(0.05)
 	fx.impact_frame(2)
 	if hits > 0:

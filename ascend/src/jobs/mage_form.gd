@@ -32,6 +32,10 @@ var basic_tempo: float = 1.0          # × the length of the three throws (< 1 =
 
 # --- state mage.gd keeps for the form ---------------------------------------------------------------------
 var stance: PackedFloat32Array = Rig.STANCE   # the mage's stance (given by setup(): build clips on it)
+# 전용 증강 that reach into a form (mage.gd sets them; 0 / false without the card):
+const AGAIN_WAIT := 0.2               # ... its mark comes this long after the first blow: they are thrown by then
+var again: float = 0.0                # 스킬 한 번 더: the skill comes a second time with this share of itself
+var walk: float = 0.0                 # 걸으면서 스킬: the share of his speed he keeps while he casts
 var lit: float = 0.0                  # 0 → 1: the costume has changed (the cinematic sets it at its turn)
 
 
@@ -64,6 +68,16 @@ func bolt_hit(_p: Player, _kind: int, _e: Enemy, _at: Vector2, _dir: Vector2, _s
 ## 메아리 is due on `tgt` (`mult` × ATK, a &"proc"). True = the element delivered it its own way (it
 ## dealt the hit itself); false = mage.gd throws the echo bolt, which then comes to bolt_hit as K_ECHO.
 func echo(_p: Player, _tgt: Enemy, _mult: float) -> bool:
+	return false
+
+
+## 전용 증강 가까운 적 밀치기: `list` was just thrown back from him; what the element leaves on them.
+func shove(_p: Player, _list: Array[Enemy]) -> void:
+	pass
+
+
+## ... and what that looks like (`r` = how far it reached). False = mage.gd's own ring.
+func fx_shove(_p: Player, _r: float) -> bool:
 	return false
 
 
