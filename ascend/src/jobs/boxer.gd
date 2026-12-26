@@ -31,6 +31,7 @@ const HALF: Array[float] = [48.0, 86.0, 56.0]
 const MULT: Array[float] = [0.55, 1.0, 1.4]
 const UP_LAUNCH := 44.0
 const UP_STUN := 0.4              # he who comes down from it needs that long
+const UP_STUN_BIG := 0.15         # an elite, the leader of a boss round: he stays on his feet
 const WIDE_AWAKE := 0.12          # awakened: the bigger gloves reach that much further
 
 # --- skill ---
@@ -41,7 +42,7 @@ const RAIN_GAP_AWAKE := 0.076
 const RAIN_T0 := 0.16             # the first blow
 const RAIN_REST := 0.05           # ... and the breath after the last
 const RAIN_MULT := 0.32
-const RAIN_STUN := 0.25           # nobody strikes back between two blows
+const RAIN_STUN := 0.25           # nobody strikes back between two blows (the big ones do: _no_hold)
 const RAIN_REACH := 125.0
 const RAIN_HALF := 48.0
 const RAIN_DUR := 2.4             # never reached: the clock ends it
@@ -401,8 +402,7 @@ func _on_pre_hit(h: Hit, e: Enemy) -> void:
 	if h.echo or not h.is_direct():
 		return
 	var own := h.src == &"basic" or h.src == &"skill"
-	if h.tag == &"boxer_3" and (e.is_elite or e.is_champ or e.is_boss):
-		h.launch = 0.0
+	_no_hold(h, e)
 	if own and has_trait(&"third"):
 		var eid := e.get_instance_id()
 		var k := int(_third.get(eid, 0)) + 1
@@ -418,6 +418,17 @@ func _on_pre_hit(h: Hit, e: Enemy) -> void:
 		_counter_key = h.swing_id
 	if _counter_key != 0 and _counter_key == h.swing_id:
 		_harder(h, TR_COUNTER)
+
+
+## The big ones neither leave the ground nor stand still for him.
+static func _no_hold(h: Hit, e: Enemy) -> void:
+	if not (e.is_elite or e.is_champ or e.is_boss):
+		return
+	if h.tag == &"boxer_3":
+		h.launch = 0.0
+		h.stun = UP_STUN_BIG
+	elif h.tag == &"boxer_rain" or h.tag == &"boxer_sub_rain":
+		h.stun = 0.0
 
 
 static func _harder(h: Hit, by: float) -> void:
@@ -640,10 +651,10 @@ func awaken(p: Player) -> void:
 	awakened = true
 	_look_awake = true
 	var s := p.stats
-	s.add_base(&"max_hp", 70.0)
-	s.add_base(&"atk", float(s.base[&"atk"]) * 0.35)
+	s.add_base(&"max_hp", 88.0)
+	s.add_base(&"atk", float(s.base[&"atk"]) * 0.42)
 	s.add_base(&"aspd", 0.10)
-	s.add_base(&"def", 0.06)
+	s.add_base(&"def", 0.11)
 	p.refresh_stats()
 	p.heal(p.max_hp * 0.4, false)
 	p.cd_skill.reset()
@@ -775,7 +786,7 @@ func legacies() -> Array[Dictionary]:
 		},
 		{
 			"id": &"rain", "kind": "skill", "name": "주먹 소나기", "desc": "7번 치고 크게 한 방. 280%, 쿨 12초",
-			"detail": "앞의 적을 25%씩 일곱 번, 105%로 크게 한 번 친다. 맞는 동안 적은 움직이지 못한다.",
+			"detail": "앞의 적을 25%씩 일곱 번, 105%로 크게 한 번 친다. 맞는 동안 보통 적은 움직이지 못한다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"rain"),
 		},
 	]
@@ -806,6 +817,8 @@ func _legacy_on(p: Player, which: StringName) -> void:
 			p.off_owner(&"legacy_boxer_fly")
 			p.on(&"basic_swing", _leg_swing, &"legacy_boxer_fly")
 		&"rain":
+			p.off_owner(&"legacy_boxer_rain")
+			p.on(&"pre_hit", _no_hold, &"legacy_boxer_rain")
 			p.set_sub_skill("주먹 소나기", LEG_RAIN_CD, _leg_rain_cast, &"sub_rain")
 
 
@@ -930,7 +943,8 @@ func _great() -> float:
 
 func draw_front(ci: CanvasItem, j: Rig.Joints) -> void:
 	var hero := _is_hero(ci, j)
-	var ks := _size() * (1.0 + (0.3 * _pop * _pop if hero else 0.0)) * (1.2 if hero and _counter_until > G.t else 1.0)
+	var up := hero and not G.player.dead          # (his clock stands still when he falls: no swollen gloves on the floor)
+	var ks := _size() * (1.0 + (0.3 * _pop * _pop if up else 0.0)) * (1.2 if up and _counter_until > G.t else 1.0)
 	var fill := _fill if hero else 0.0
 	_draw_glove(ci, j, false, ks * (_great() if hero else 1.0), fill)
 	Look.headgear(ci, j, _awake())
@@ -1094,7 +1108,10 @@ func _fx_cine_begin(p: Player) -> void:
 	G.fx.dim(0.6)
 	G.fx.letterbox(true)
 	G.fx.base_zoom = 1.25
-	G.fx.ring(p.position, 160.0, 24.0, 0.25, Pal.BOXER, 5.0)
+	# (drawn here: the brush ring of G.fx breaks into splinters when it closes to a small one)
+	var at := p.position
+	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
+		Ink.ring(ci, at, lerpf(110.0, 26.0, 1.0 - (1.0 - t) * (1.0 - t)), 6.0 * (1.0 - t * t), Pal.BOXER, 0.62), 0.25, true)
 
 
 func _fx_cine_grow(p: Player) -> void:

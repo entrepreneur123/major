@@ -36,7 +36,7 @@ static func _arm_i(deg: float, far: float, sc: float) -> void:
 	var d := Vector2.from_angle(deg_to_rad(deg))
 	var n := d.orthogonal()
 	var h := o + d * (far - 0.02)
-	SkillIcons._blob(PackedVector2Array([o + d * 0.02, h + n * 0.13 * sc, h - n * 0.13 * sc]), SkillIcons.R_LIGHT, SkillIcons.R_INK, 0.8)
+	SkillIcons._blob(PackedVector2Array([o - n * 0.035, o + n * 0.035, h + n * 0.13 * sc, h - n * 0.13 * sc]), SkillIcons.R_LIGHT, SkillIcons.R_INK, 0.8)
 	_glove_i(deg, sc, o + d * (far + 0.3 * sc), SkillIcons.R_ACCENT)
 
 
@@ -151,6 +151,7 @@ static func _arm(deg: float, far: float, sc: float) -> void:
 	var d := Vector2.from_angle(deg_to_rad(deg))
 	var n := d.orthogonal() * 7.0 * sc
 	var h := o + d * (far - 12.0 * sc)
-	CardArt._s([o.x, o.y, h.x + n.x, h.y + n.y, h.x - n.x, h.y - n.y], CardArt.ACP, [0, 1, 2], CardArt.INK, 0.8)
+	var m := n * 0.3                       # (not down to a point: the line would grow a spike there)
+	CardArt._s([o.x - m.x, o.y - m.y, o.x + m.x, o.y + m.y, h.x + n.x, h.y + n.y, h.x - n.x, h.y - n.y], CardArt.ACP, [0, 1, 2, 3], CardArt.INK, 0.8)
 	var c := o + d * (far + 8.0 * sc)
 	_glove(deg, sc, c.x, c.y, CardArt.ACC)

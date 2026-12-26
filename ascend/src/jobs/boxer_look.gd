@@ -14,15 +14,15 @@ const LINE := 2.8
 # --- the headgear: x = forward, y = up, px from the centre of the head (radius 11) -------------------------------
 ## The whole of it: over the brow, over the crown, down the back of the head and forward again as the cheek pad.
 static var SHELL_U: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
-	Vector2(12.8, 4.2), Vector2(16.0, 7.4), Vector2(13.6, 12.0), Vector2(6.6, 15.2), Vector2(-2.6, 15.8), Vector2(-10.6, 12.2),
-	Vector2(-15.0, 4.6), Vector2(-14.8, -4.4), Vector2(-10.6, -11.2), Vector2(-4.6, -13.4), Vector2(0.2, -10.6), Vector2(0.4, -4.8),
-	Vector2(1.2, 1.4), Vector2(6.2, 4.2),
+	Vector2(12.6, 5.8), Vector2(15.8, 8.4), Vector2(13.6, 12.6), Vector2(6.6, 15.4), Vector2(-2.6, 15.8), Vector2(-10.6, 12.2),
+	Vector2(-15.0, 4.6), Vector2(-14.8, -4.4), Vector2(-11.4, -10.6), Vector2(-7.0, -12.8), Vector2(-3.2, -10.2), Vector2(-3.4, -4.6),
+	Vector2(-1.6, 2.6), Vector2(5.0, 5.8),
 ]), 3)
 ## The pad: a fat roll round the brow and down over the ear. What is left free above it is the white crown.
 static var PAD_U: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
-	Vector2(12.8, 4.2), Vector2(16.0, 7.4), Vector2(13.4, 11.8), Vector2(6.4, 11.6), Vector2(-1.6, 9.0), Vector2(-8.4, 5.0),
-	Vector2(-14.6, 0.2), Vector2(-14.4, -5.6), Vector2(-10.6, -11.2), Vector2(-4.6, -13.4), Vector2(0.2, -10.6), Vector2(0.4, -4.8),
-	Vector2(1.2, 1.4), Vector2(6.2, 4.2),
+	Vector2(12.6, 5.8), Vector2(15.8, 8.4), Vector2(13.4, 12.4), Vector2(6.4, 12.2), Vector2(-1.6, 9.8), Vector2(-8.4, 5.6),
+	Vector2(-14.6, 0.2), Vector2(-14.4, -5.6), Vector2(-11.4, -10.6), Vector2(-7.0, -12.8), Vector2(-3.2, -10.2), Vector2(-3.4, -4.6),
+	Vector2(-1.6, 2.6), Vector2(5.0, 5.8),
 ]), 3)
 
 # --- the glove: x = along the forearm from the wrist, y = toward the thumb; px ---------------------------------------
@@ -54,7 +54,7 @@ static func headgear(ci: CanvasItem, j: Rig.Joints, awake: bool) -> void:
 	var c := j.p[Rig.J_HEAD]
 	var w := (3.2 if awake else LINE) * j.s
 	Ink.form(ci, SHELL_U, c, fw, up, Pal.LIGHT, Pal.DARK, 0.0, Vector2(-4.0, 6.0))
-	Ink.form(ci, PAD_U, c, fw, up, Pal.BOXER, Pal.DARK, w * 0.9, Vector2(-4.0, 2.6))
+	Ink.form(ci, PAD_U, c, fw, up, Pal.BOXER, Pal.DARK, w * 0.9, Vector2(-5.6, 5.6))
 	Ink.form(ci, SHELL_U, c, fw, up, Color(0, 0, 0, 0), Pal.DARK, w)
 
 

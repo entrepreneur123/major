@@ -115,6 +115,8 @@ func _rain() -> void:
 		e.is_elite = what == "elite"
 		e.is_boss = what == "boss"
 		await cast()
+		await run(0.6)
+		yes("rain", "%s: %s" % [what, "held still" if what == "ordinary" else "not held"], (e.stun_t > 0.0) == (what == "ordinary"))
 		await finish()
 		await run(0.5)
 		var n := count(&"boxer_rain")
@@ -323,6 +325,15 @@ func _l_rain() -> void:
 	check("l_rain", "blows", 7.0, float(count(&"boxer_sub_rain")))
 	check("l_rain", "all of it", 2.8, dealt(&"boxer_sub_rain", true) + dealt(&"boxer_sub_last", true))
 	check("l_rain", "cooldown", 12.0, cd, 0.06)
+	for elite: bool in [false, true]:
+		fresh(["legacy:boxer:rain"], false, &"knight")
+		hold_hero = true
+		var e := dummy(HOME + Vector2(80.0, 0.0), &"grunt", 0.0)
+		e.is_elite = elite
+		await cast(&"sub")
+		await run(0.5)
+		yes("l_rain", "an elite is not held" if elite else "an ordinary one is held still", (e.stun_t > 0.0) != elite)
+		await finish()
 
 
 ## Nothing of a stage is left for the next one, nothing of a run for the next run.
