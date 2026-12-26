@@ -14,14 +14,15 @@ class_name Brush
 ##
 ## COST. The pictures are uniforms of the material every Ink node already carries, and which picture and
 ## which spot of it is said by the UVs: a stamp is one more quad of the running batch, never a draw call.
-## Four pictures are held at a time: slot 0 is the shared book, the others belong to the jobs on screen
-## (main job, sub job) and are handed over when another job's book is asked for.
+## Six pictures are held at a time: slot 0 is the shared book, the others are the main job, its awakened form,
+## the sub job, the playthings and the prisms; a place is handed over when another book is asked for. (Never
+## more than six in one fight: a picture that is handed over takes the drawings of this frame with it.)
 
 enum { PLAIN, GOLD, FLAT }
 
 const UVB := 40.0                    # brush quads carry UV.x + 40 + 2 x slot, UV.y + 2 x mode (see Ink.SHADER_BODY)
-const SLOTS := 4
-const PAGE_U: Array[StringName] = [&"fx_page0", &"fx_page1", &"fx_page2", &"fx_page3"]
+const SLOTS := 6
+const PAGE_U: Array[StringName] = [&"fx_page0", &"fx_page1", &"fx_page2", &"fx_page3", &"fx_page4", &"fx_page5"]
 
 
 ## One run of drawings of one book.
@@ -41,7 +42,7 @@ class Book:
 
 
 static var _books: Dictionary = {}       # id -> Book (null = this job has none)
-static var _held: Array = [null, null, null, null]
+static var _held: Array = [null, null, null, null, null, null]
 static var _mats: Array[ShaderMaterial] = []
 static var _tick: int = 1
 static var _p := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
