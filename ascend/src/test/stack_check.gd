@@ -118,6 +118,7 @@ func _blow(list: Array[Enemy], src: StringName = &"basic", crit: bool = false, c
 ## What raises a blow. "" = nothing; the conditions of all of them hold in _repeat() at once.
 const RAISES: Array[String] = ["stat:atk:2", "stat:near:2", "stat:run:2", "stat:opener:2", "stat:bunch:2", "stat:last:2", "stat:windup:2",
 	"stat:streak:2", "stat:long:2", "stat:revenge:2", "stat:fifth:2", "stat:after:2", "stat:rest:2", "stat:hunt:2", "stat:skill:2",
+	"stat:combo:2", "stat:dodge:2", "stat:halt:2",
 	"prism:headstart", "prism:roots", "prism:laststand", "prism:focus", "prism:runup", "prism:finisher", "legacy:chain:wonsim"]
 
 
@@ -127,6 +128,8 @@ func _g_repeat() -> void:
 		for up in RAISES:
 			if String(r[0]) == "prism:encore" and up in ["stat:fifth:2", "stat:after:2", "stat:rest:2", "prism:runup", "prism:finisher"]:
 				continue                                         # (those raise the basic attack only)
+			if up == "stat:combo:2" and String(r[0]) != "prism:encore":
+				continue                                         # (that one raises the skill only)
 			if _w.director.deck.debug_card(up, _p).is_empty():
 				continue                                         # (his own legacy)
 			_ck("%s with %s: the repeat is its share of the blow" % [r[0], up], _repeat(r[0], up, r[2]), r[1])
@@ -195,6 +198,22 @@ func _ready_up(up: String, list: Array) -> void:
 			_p.vel = Vector2(300, 0)
 		"stat:rest:2":
 			_go(2.1)
+		"stat:combo:2":
+			for e: Enemy in list:
+				e.set_meta(Perks.M_TAP, G.t + 1.0)
+		"stat:dodge:2":
+			var red := (list[0] as Enemy).warn_circle(_p.position, 30.0, 9.0, 1.0)
+			_p.emit1(&"update", DT)
+			_p.position += Vector2(90, 0)
+			_p.emit1(&"update", DT)
+			red.cancel()
+			_p.position -= Vector2(90, 0)
+		"stat:halt:2":
+			_p.vel = Vector2(300, 0)
+			for k in 62:
+				_p.emit1(&"update", DT)
+			_p.vel = Vector2.ZERO
+			_p.emit1(&"update", DT)
 
 
 # --- two skills in turns ------------------------------------------------------------------------------------------
