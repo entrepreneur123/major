@@ -64,7 +64,7 @@ def build(name):
                 cells.append((art, v * frames + f, im.crop(box), [(box[0] / K - p.c[0]) / p.r, (box[1] / K - p.c[1]) / p.r, (box[2] / K - p.c[0]) / p.r, (box[3] / K - p.c[1]) / p.r]))
     area = sum((c[2].width + GAP) * (c[2].height + GAP) for c in cells)
     best = None
-    for W in range(192, 2049, 64):
+    for W in range(192, 2049, 16):
         order = sorted(range(len(cells)), key=lambda i: (-cells[i][2].height, -cells[i][2].width))
         if max(c[2].width for c in cells) + GAP > W:
             continue
@@ -80,7 +80,8 @@ def build(name):
             row = max(row, h)
         H = y + row + GAP // 2
         P = (H + 3) // 4 * 4
-        if P <= 2048 and max(W, P) <= 2.5 * min(W, P) and (best is None or W * P < best[0] * best[1]):
+        # the smallest one, but one within 1024 x 1024 before any that is not
+        if P <= 2048 and max(W, P) <= 2.5 * min(W, P) and (best is None or (max(W, P) > 1024, W * P) < (max(best[0], best[1]) > 1024, best[0] * best[1])):
             best = (W, P, at)
     if best is None:
         sys.exit(f"{name}: does not fit 2048 x 2048")

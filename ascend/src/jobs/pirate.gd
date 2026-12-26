@@ -147,9 +147,9 @@ const META_IGN := &"pirate_ign_t"
 const META_POP := &"pirate_pop_i"
 
 # ---- poses and clips (built once) -----------------------------------------------------------------------
-## Idle: blade resting on the shoulder, pistol hanging in the back hand.
+## Idle: both arms hang, loose: the cutlass low in front of him, the pistol in the back hand. Nothing is across his face or his neck.
 static var STANCE_P: PackedFloat32Array = Rig.pose({
-	"torso": -4, "head": 2, "armF": 40, "elbowF": 130, "weaponF": 94, "armB": -12, "elbowB": 15,
+	"torso": -4, "head": 2, "armF": 20, "elbowF": 18, "weaponF": 22, "armB": -12, "elbowB": 15,
 	"legF": 14, "kneeF": 6, "legB": -12, "kneeB": 4,
 })
 static var RUN_P: Dictionary = Rig.run_style({"stride": 40.0, "lean": 4.0, "arm_swing": 18.0, "elbow": 32.0, "knee": 48.0, "bob": 2.6,
@@ -165,10 +165,10 @@ static var M_START: Array = Rig.clip(Player.ZERO, [
 ], {"lag": {"armF": 0.05, "weaponF": 0.1, "head": 0.05}})
 ## He stops and the deck goes on: back onto the heels, over onto the toes, back again, and still.
 static var M_STOP: Array = Rig.clip(Player.ZERO, [
-	{"t": 0.0, "p": {"torso": -22, "spine": -12, "head": 12, "armF": 22, "elbowF": -66, "weaponF": -56, "armB": -54, "elbowB": 20, "rootX": -11, "rootY": 5, "squash": -0.06, "twist": -5}},
-	{"t": 0.1, "p": {"torso": -25, "spine": -14, "head": 14, "armF": 28, "elbowF": -70, "weaponF": -52, "armB": -66, "elbowB": 24, "rootX": -12, "rootY": 4, "squash": -0.04, "twist": -5}, "e": "out_quad"},
-	{"t": 0.36, "p": {"torso": 21, "spine": 12, "head": -14, "armF": 4, "elbowF": -62, "weaponF": -58, "armB": 62, "elbowB": 22, "rootX": 9, "rootY": -2, "squash": 0.05, "twist": 5}, "e": "in_out_sine"},
-	{"t": 0.6, "p": {"torso": -11, "spine": -6, "head": 8, "armF": 9, "elbowF": -12, "weaponF": 6, "armB": -26, "rootX": -5, "rootY": 1, "squash": -0.02, "twist": -2}, "e": "in_out_sine"},
+	{"t": 0.0, "p": {"torso": -22, "spine": -12, "head": 12, "armF": 42, "elbowF": 46, "weaponF": 16, "armB": -54, "elbowB": 20, "rootX": -11, "rootY": 5, "squash": -0.06, "twist": -5}},
+	{"t": 0.1, "p": {"torso": -25, "spine": -14, "head": 14, "armF": 48, "elbowF": 42, "weaponF": 20, "armB": -66, "elbowB": 24, "rootX": -12, "rootY": 4, "squash": -0.04, "twist": -5}, "e": "out_quad"},
+	{"t": 0.36, "p": {"torso": 21, "spine": 12, "head": -14, "armF": 24, "elbowF": 50, "weaponF": 14, "armB": 62, "elbowB": 22, "rootX": 9, "rootY": -2, "squash": 0.05, "twist": 5}, "e": "in_out_sine"},
+	{"t": 0.6, "p": {"torso": -11, "spine": -6, "head": 8, "armF": 9, "elbowF": 8, "weaponF": -6, "armB": -26, "rootX": -5, "rootY": 1, "squash": -0.02, "twist": -2}, "e": "in_out_sine"},
 	{"t": 0.82, "p": {"torso": 4, "spine": 2, "head": -3, "armF": -2, "weaponF": 3, "armB": 9, "rootX": 2}, "e": "in_out_sine"},
 	{"t": 1.0, "p": {}, "e": "in_out_sine"},
 ], {"lag": {"armB": 0.05, "head": 0.04, "weaponF": 0.05}})
@@ -187,7 +187,7 @@ static var M_HURT_B: Array = Rig.clip(STANCE_P, [
 	{"t": 0.24, "hold": true, "p": {"torso": -33, "spine": -31, "head": -16, "armF": 124, "weaponF": 62, "legF": 58, "kneeF": 72, "rootX": -11, "squash": 0.03}},
 	{"t": 0.5, "p": {"torso": -14, "spine": -2, "head": 4, "armF": 58, "elbowF": 40, "weaponF": 78, "armB": 208, "elbowB": -72, "weaponB": 44,
 		"legF": -4, "kneeF": 30, "legB": -34, "kneeB": 22, "rootX": -9, "squash": -0.06, "twist": -2}, "e": "in_out_sine"},
-	{"t": 0.74, "p": {"torso": 17, "spine": 14, "head": 12, "armF": 26, "elbowF": 92, "weaponF": 70, "armB": 196, "elbowB": -78, "weaponB": 48,
+	{"t": 0.74, "p": {"torso": 17, "spine": 14, "head": 12, "armF": 26, "elbowF": 50, "weaponF": 40, "armB": 196, "elbowB": -78, "weaponB": 48,
 		"legF": 26, "kneeF": 34, "legB": -26, "kneeB": 24, "rootX": -2, "squash": -0.11, "headSq": -0.06}, "e": "in_quad"},
 	{"t": 1.0, "p": {"torso": -2, "spine": 1, "armB": 24, "elbowB": 30}, "e": "in_out_sine"},
 ], {"lag": {"head": 0.05, "weaponF": 0.05}})
@@ -197,19 +197,20 @@ static var M_HURT_F: Array = Rig.clip(STANCE_P, [
 	{"t": 0.24, "hold": true, "p": {"torso": 30, "spine": -33, "head": -30, "armF": 92, "weaponF": 34, "legB": -42, "rootX": 10, "squash": 0.03}},
 	{"t": 0.62, "p": {"torso": 35, "spine": 18, "head": 8, "armF": 46, "elbowF": 4, "weaponF": -14, "armB": 200, "elbowB": -70, "weaponB": 46,
 		"legF": 48, "kneeF": 56, "legB": -36, "kneeB": 8, "rootX": 6, "squash": -0.13, "headSq": -0.06}, "e": "in_quad"},
-	{"t": 1.0, "p": {"torso": 4, "spine": 3, "armF": 42, "elbowF": 112, "armB": 26, "elbowB": 30}, "e": "in_out_sine"},
+	{"t": 1.0, "p": {"torso": 4, "spine": 3, "armF": 26, "elbowF": 24, "armB": 26, "elbowB": 30}, "e": "in_out_sine"},
 ], {"lag": {"head": 0.05, "weaponF": 0.04}})
 
-## The opening: one foot up on a rail that is not there, he looks them over along his pistol as if it were a spyglass;
-## then the cutlass comes over his head and points: that way. And back onto the shoulder with it.
+## The opening: one foot up on a rail that is not there, he looks them over through his spyglass (it is pulled out in two
+## clicks and clapped shut again: _draw_glass); then the cutlass comes over his head and points: that way. And down it goes again.
+const OP_SHUT := 0.40
 const OP_CUT := 0.53
 const OP_REST := 0.87
 static var C_OPEN: Array = Rig.clip(STANCE_P, [
-	{"t": 0.0, "p": {"torso": 13, "spine": 9, "head": -8, "armF": -46, "elbowF": 98, "weaponF": -122, "armB": 100, "elbowB": 84, "weaponB": -92,
+	{"t": 0.0, "p": {"torso": 13, "spine": 9, "head": -8, "armF": -46, "elbowF": 98, "weaponF": -122, "armB": 90, "elbowB": 62, "weaponB": -60,
 		"legF": 44, "kneeF": 34, "legB": -22, "kneeB": 0, "rootX": 3, "twist": -3}},
-	{"t": 0.16, "p": {"torso": 16, "spine": 10, "head": -4, "armF": -46, "elbowF": 98, "weaponF": -120, "armB": 104, "elbowB": 82, "weaponB": -102,
+	{"t": 0.16, "p": {"torso": 16, "spine": 10, "head": -4, "armF": -46, "elbowF": 98, "weaponF": -120, "armB": 94, "elbowB": 58, "weaponB": -60,
 		"legF": 46, "kneeF": 38, "legB": -23, "kneeB": 0, "rootX": 5, "twist": -4}, "e": "in_out_sine"},
-	{"t": 0.32, "p": {"torso": 19, "spine": 12, "head": -10, "armF": -48, "elbowF": 98, "weaponF": -124, "armB": 102, "elbowB": 84, "weaponB": -82,
+	{"t": 0.32, "p": {"torso": 19, "spine": 12, "head": -10, "armF": -48, "elbowF": 98, "weaponF": -124, "armB": 92, "elbowB": 62, "weaponB": -60,
 		"legF": 48, "kneeF": 44, "legB": -24, "kneeB": 0, "rootX": 7, "twist": -4}, "e": "in_out_sine"},
 	{"t": 0.45, "p": {"torso": -18, "spine": -16, "head": 6, "armF": 168, "elbowF": 34, "weaponF": -2, "armB": 34, "elbowB": 66, "weaponB": 0,
 		"legF": 30, "kneeF": 10, "legB": -14, "kneeB": 14, "rootX": -5, "squash": 0.07, "twist": -6}, "e": "in_out_quad"},
@@ -218,7 +219,7 @@ static var C_OPEN: Array = Rig.clip(STANCE_P, [
 	{"t": 0.6, "p": {"torso": 17, "spine": 9, "head": -14, "armF": 98, "elbowF": 0, "weaponF": 4, "strAF": 0.03, "armB": -46, "elbowB": 34,
 		"legF": 50, "kneeF": 44, "legB": -38, "kneeB": 0, "rootX": 9, "squash": -0.05, "twist": 7}, "e": "out_back"},
 	{"t": 0.74, "hold": true, "p": {"torso": 14, "head": -10, "armF": 101}},
-	{"t": OP_REST, "p": {"torso": 3, "head": 6, "armF": 45, "elbowF": 138, "weaponF": 98, "armB": 6, "elbowB": 26, "legF": 22, "kneeF": 18, "legB": -18, "kneeB": 10, "squash": -0.05}, "e": "in_quad"},
+	{"t": OP_REST, "p": {"torso": 3, "head": 6, "armF": 12, "elbowF": 26, "weaponF": 12, "armB": 6, "elbowB": 26, "legF": 22, "kneeF": 18, "legB": -18, "kneeB": 10, "squash": -0.05}, "e": "in_quad"},
 	{"t": 1.0, "p": {}, "e": "in_out_sine"},
 ], {"lag": {"head": 0.03}})
 
@@ -268,10 +269,10 @@ static var CLIP_S4_TWO: Array = Rig.clip(STANCE_P, [
 ])
 ## 화약통 폭파: leg cocked back → kick → settle → pistol raised at the keg → shot and recoil.
 static var CLIP_KEG: Array = Rig.clip(STANCE_P, [
-	{"t": 0.0, "p": {"torso": 10, "head": -6, "armF": 60, "elbowF": 110, "armB": -34, "elbowB": 30, "legF": -30, "kneeF": 46, "legB": 6, "kneeB": 12}},
-	{"t": (KEG_T_KICK - 0.035) / KEG_DUR, "p": {"torso": 12, "head": -6, "armF": 60, "elbowF": 110, "armB": -38, "elbowB": 30, "legF": -34, "kneeF": 52, "legB": 6, "kneeB": 12}},
-	{"t": KEG_T_KICK / KEG_DUR, "p": {"torso": -16, "head": 8, "armF": 20, "elbowF": 100, "armB": 50, "elbowB": 40, "legF": 85, "kneeF": 0, "legB": -6, "kneeB": 10, "rootX": 4}, "e": "out_quad"},
-	{"t": 0.24 / KEG_DUR, "p": {"torso": -14, "head": 6, "armF": 20, "elbowF": 100, "armB": 46, "elbowB": 40, "legF": 80, "kneeF": 4, "legB": -6, "kneeB": 10, "rootX": 4}},
+	{"t": 0.0, "p": {"torso": 10, "head": -6, "armF": 44, "elbowF": 40, "weaponF": 40, "armB": -34, "elbowB": 30, "legF": -30, "kneeF": 46, "legB": 6, "kneeB": 12}},
+	{"t": (KEG_T_KICK - 0.035) / KEG_DUR, "p": {"torso": 12, "head": -6, "armF": 44, "elbowF": 40, "weaponF": 40, "armB": -38, "elbowB": 30, "legF": -34, "kneeF": 52, "legB": 6, "kneeB": 12}},
+	{"t": KEG_T_KICK / KEG_DUR, "p": {"torso": -16, "head": 8, "armF": 40, "elbowF": 60, "weaponF": 40, "armB": 50, "elbowB": 40, "legF": 85, "kneeF": 0, "legB": -6, "kneeB": 10, "rootX": 4}, "e": "out_quad"},
+	{"t": 0.24 / KEG_DUR, "p": {"torso": -14, "head": 6, "armF": 40, "elbowF": 60, "weaponF": 40, "armB": 46, "elbowB": 40, "legF": 80, "kneeF": 4, "legB": -6, "kneeB": 10, "rootX": 4}},
 	{"t": 0.40 / KEG_DUR, "p": {"torso": -2, "armF": -30, "elbowF": 40, "weaponF": 20, "armB": 60, "elbowB": 70, "legF": 20, "legB": -16}, "e": "in_out_quad"},
 	{"t": KEG_T_LAND / KEG_DUR, "p": {"torso": 4, "head": -4, "armF": -40, "elbowF": 34, "weaponF": 20, "armB": 92, "elbowB": 0, "legF": 22, "legB": -20, "rootX": 2}, "e": "out_quad"},
 	{"t": KEG_T_SHOT / KEG_DUR, "p": {"torso": 6, "head": -4, "armF": -42, "elbowF": 34, "weaponF": 20, "armB": 92, "elbowB": 0, "legF": 22, "legB": -20, "rootX": 3}},
@@ -300,11 +301,11 @@ const W_SPIN1 := 0.44
 const W_BELT := 0.53
 static var C_WIN: Array = Rig.clip(STANCE_P, [
 	{"t": 0.0, "p": {}},
-	{"t": 0.09, "p": {"torso": 5, "head": -2, "armF": 36, "elbowF": 134, "armB": -36, "elbowB": 30, "legF": 18, "kneeF": 16, "legB": -14, "kneeB": 10, "squash": -0.04}, "e": "out_quad"},
-	{"t": 0.21, "p": {"torso": -6, "head": 4, "armF": 42, "elbowF": 128, "armB": 58, "elbowB": 44, "legF": 14, "kneeF": 4, "legB": -14, "kneeB": 2, "squash": 0.02}, "e": "out_back"},
-	{"t": W_SPIN1, "p": {"torso": -4, "head": 8, "armB": 50, "elbowB": 54, "armF": 42, "elbowF": 128, "legF": 14, "kneeF": 4, "legB": -14, "kneeB": 2}},
-	{"t": W_BELT, "p": {"torso": 3, "head": 8, "armF": 38, "elbowF": 132, "armB": -34, "elbowB": 80, "weaponB": -64, "legF": 22, "kneeF": 12, "legB": -14, "kneeB": 6, "squash": -0.05}, "e": "in_out_quad"},
-	{"t": 0.62, "p": {"torso": -15, "spine": -8, "head": -2, "armF": 50, "elbowF": 124, "weaponF": 90, "armB": -42, "elbowB": 86, "weaponB": -62, "legF": 26, "kneeF": 11, "legB": -14, "kneeB": 4, "rootX": -3, "squash": 0.03}, "e": "out_back"},
+	{"t": 0.09, "p": {"torso": 5, "head": -2, "armF": 12, "elbowF": 22, "armB": -36, "elbowB": 30, "legF": 18, "kneeF": 16, "legB": -14, "kneeB": 10, "squash": -0.04}, "e": "out_quad"},
+	{"t": 0.21, "p": {"torso": -6, "head": 4, "armF": 24, "elbowF": 15, "armB": 58, "elbowB": 44, "legF": 14, "kneeF": 4, "legB": -14, "kneeB": 2, "squash": 0.02}, "e": "out_back"},
+	{"t": W_SPIN1, "p": {"torso": -4, "head": 8, "armB": 50, "elbowB": 54, "armF": 24, "elbowF": 15, "legF": 14, "kneeF": 4, "legB": -14, "kneeB": 2}},
+	{"t": W_BELT, "p": {"torso": 3, "head": 8, "armF": 10, "elbowF": 26, "armB": -34, "elbowB": 80, "weaponB": -64, "legF": 22, "kneeF": 12, "legB": -14, "kneeB": 6, "squash": -0.05}, "e": "in_out_quad"},
+	{"t": 0.62, "p": {"torso": -15, "spine": -8, "head": -2, "armF": 34, "elbowF": 8, "weaponF": 32, "armB": -42, "elbowB": 86, "weaponB": -62, "legF": 26, "kneeF": 11, "legB": -14, "kneeB": 4, "rootX": -3, "squash": 0.03}, "e": "out_back"},
 	{"t": 0.86, "hold": true, "p": {"torso": -13, "head": 0, "squash": 0.0}},
 	{"t": 1.0, "p": {}, "e": "in_out_quad"},
 ], {"lag": {"head": 0.03}})
@@ -502,9 +503,21 @@ static var SIGHT_K := PackedFloat32Array([0.0, -0.04, 1.0, 1.08, -0.05, 0.05, 0.
 static var SIGHT_A := PackedFloat32Array([0.0, 0.75, 1.0, 1.06, 0.9, 0.06, 0.0, 0.0])   # the arm goes out before the blade and comes home after it
 
 
+## How long he has been standing: a habit begins only when he has come to rest, never in the middle of a stop.
+var _rest_from := -9.0
+var _rest_last := -9.0
+func _rested(p: Player, time: float) -> float:
+	if p == null:
+		return time                 # a picture on a card
+	if p.stop_frac() >= 0.0 or absf(time - _rest_last) > 0.1:
+		_rest_from = time
+	_rest_last = time
+	return time - _rest_from
+
+
 ## The sea never leaves him: his weight goes over, slowly, from one foot to the other; what hangs hangs plumb. And now
-## and then he takes the blade off his shoulder, looks along it and lets it fall back: it bounces once.
-func idle_pose(_p: Player, out: PackedFloat32Array, time: float) -> void:
+## and then he takes the blade up to his eye, looks along it and lets it fall again: it bounces once.
+func idle_pose(p: Player, out: PackedFloat32Array, time: float) -> void:
 	Rig.idle(out, stance, time, 0.7)
 	var sea := sin(time * 1.9)
 	var late := sin(time * 1.9 - 0.8)
@@ -514,13 +527,13 @@ func idle_pose(_p: Player, out: PackedFloat32Array, time: float) -> void:
 	out[Rig.ARM_B] -= 14.0 * late
 	out[Rig.ELBOW_B] += 5.0 * late
 	out[Rig.WEAPON_F] += 5.0 * late
-	var u := fposmod(time + 2.6, 4.3) / 1.15
+	var u := fposmod(_rested(p, time) + 2.6, 4.3) / 1.15
 	if u < 1.0:
 		var k := Rig.keyed(SIGHT_U, SIGHT_K, u)
 		var a := Rig.keyed(SIGHT_U, SIGHT_A, u)
-		out[Rig.ARM_F] += 30.0 * a
-		out[Rig.ELBOW_F] -= 46.0 * a
-		out[Rig.WEAPON_F] -= 104.0 * k
+		out[Rig.ARM_F] += 50.0 * a
+		out[Rig.ELBOW_F] += 66.0 * a
+		out[Rig.WEAPON_F] -= 32.0 * k
 		out[Rig.HEAD] += 7.0 * k
 		out[Rig.TORSO] -= 3.0 * k
 
@@ -1513,6 +1526,7 @@ func draw_back(ci: CanvasItem, j: Rig.Joints) -> void:
 
 func draw_front(ci: CanvasItem, j: Rig.Joints) -> void:
 	var k := _woke()
+	_join_gun(ci, j, k)
 	_draw_cutlass(ci, j, k)
 	_draw_hat(ci, j, k)
 
@@ -1632,11 +1646,11 @@ static func _blade_w(u: float) -> float:
 ## between the legs whenever the body hid the barrel.
 func _draw_gun(ci: CanvasItem, j: Rig.Joints, k: float) -> void:
 	var h := j.hand(false)
-	var d := j.weapon_dir(false)
-	var wf := win_frac(ci)
-	if wf > W_SPIN0 and wf < W_SPIN1:
-		# round his finger: fast at first, and it runs out
-		d = d.rotated(-TAU * 2.0 * Mx.ease(Mx.E.OUT_QUAD, (wf - W_SPIN0) / (W_SPIN1 - W_SPIN0)))
+	var of := open_frac(ci)
+	if of >= 0.0 and of < OP_SHUT:
+		_draw_glass(ci, j, h, of)
+		return
+	var d := _gun_dir(ci, j)
 	var n := Vector2(d.y, -d.x)
 	var s := j.s
 	var len := lerpf(GUN_LEN, GUN_LEN_AWAKE, k) * s
@@ -1647,6 +1661,53 @@ func _draw_gun(ci: CanvasItem, j: Rig.Joints, k: float) -> void:
 	Ink.bow(ci, h + d * 2.0 * s, bend, butt, w + 3.4, Pal.LIGHT)
 	Ink.stroke(ci, h - d * 2.0 * s, h + d * len, w, Pal.DARK)
 	Ink.bow(ci, h + d * 2.0 * s, bend, butt, w + 0.4, Pal.DARK, w - 0.6)
+
+
+func _gun_dir(ci: CanvasItem, j: Rig.Joints) -> Vector2:
+	var d := j.weapon_dir(false)
+	var wf := win_frac(ci)
+	if wf > W_SPIN0 and wf < W_SPIN1:
+		# round his finger: fast at first, and it runs out
+		d = d.rotated(-TAU * 2.0 * Mx.ease(Mx.E.OUT_QUAD, (wf - W_SPIN0) / (W_SPIN1 - W_SPIN0)))
+	return d
+
+
+## The pistol lies behind him, and the white edge of his own fist would cut it into a barrel and a loose butt: the ink
+## between fist, barrel and butt goes over that edge again, so that he holds ONE thing.
+func _join_gun(ci: CanvasItem, j: Rig.Joints, k: float) -> void:
+	var of := open_frac(ci)
+	if of >= 0.0 and of < OP_SHUT:
+		return
+	var h := j.hand(false)
+	var d := _gun_dir(ci, j)
+	var n := Vector2(d.y, -d.x)
+	var s := j.s
+	var w := lerpf(4.4, 7.0, k) * s
+	Ink.stroke(ci, h, h + d * 9.0 * s, w, Pal.DARK)
+	Ink.stroke(ci, h - n * 0.5 * s - d * 2.0 * s, h - n * 6.5 * s - d * 3.0 * s, w, Pal.DARK)
+
+
+## His spyglass, only in the opening: three brass tubes (paper-white in one ink contour, a band of his colour at the end)
+## from his eye through his hand and out past the brim. `u` = where the opening is.
+func _draw_glass(ci: CanvasItem, j: Rig.Joints, h: Vector2, u: float) -> void:
+	var s := j.s
+	var eye := _head_pt(j, 6.5, 1.0, s)
+	var d := (h - eye).normalized() if h.distance_squared_to(eye) > 9.0 else j.weapon_dir(false)
+	# pulled out: click, click; shut in one go
+	var out := 0.34 * smoothstep(0.0, 0.03, u) + 0.33 * smoothstep(0.05, 0.075, u) + 0.33 * smoothstep(0.11, 0.135, u)
+	out *= 1.0 - smoothstep(OP_SHUT - 0.05, OP_SHUT, u)
+	var l := (12.0 + 38.0 * out) * s
+	eye += d * maxf(h.distance_to(eye) - 15.0 * s, 0.0)      # on its way up and down it is in his hand, not at his eye
+	var a := eye + d * (l * 0.36)
+	var b := eye + d * (l * 0.68)
+	var c := eye + d * l
+	Ink.seg(ci, eye - d * 2.0, a + d * 2.0, 5.0 * s + 4.0, Pal.DARK)
+	Ink.seg(ci, a - d * 2.0, b + d * 2.0, 7.2 * s + 4.0, Pal.DARK)
+	Ink.seg(ci, b - d * 2.0, c + d * 2.0, 9.6 * s + 4.0, Pal.DARK)
+	Ink.seg(ci, eye, a, 5.0 * s, Pal.LIGHT)
+	Ink.seg(ci, a + d * 1.6, b, 7.2 * s, Pal.LIGHT)
+	Ink.seg(ci, b + d * 1.6, c, 9.6 * s, Pal.LIGHT)
+	Ink.seg(ci, c - d * (6.0 * s), c - d * (1.6 * s), 9.6 * s, Pal.PIRATE)
 
 
 # ---- effects: one function per moment ----------------------------------------------------------------------
@@ -1661,9 +1722,10 @@ func _cut_thick() -> float:
 	return 27.0 * (1.3 if awakened else 1.0)
 
 
-## A splash of water kicked up at `at`, away from `dir`.
+## A wave kicked up at `at`, away from `dir`. It stands on the floor whichever way that is: turned a little, never on its end.
 func _splash(at: Vector2, dir: Vector2, r: float, life: float = 0.2) -> void:
-	G.fx.play(_art(&"start"), at, dir, r, life, {"under": true, "col": Pal.PIRATE, "flip": dir.x < 0.0})
+	var left := dir.x < -0.15 or (absf(dir.x) <= 0.15 and _pl != null and _pl.facing < 0)
+	G.fx.play(_art(&"start"), at, Vector2(-1.0 if left else 1.0, clampf(dir.y, -0.7, 0.7) * 0.6).normalized(), r, life, {"under": true, "col": Pal.PIRATE, "flip": left})
 
 
 ## The wave runs over the ground from `a` to `b`, `h` px high (it always stands the right way up).
@@ -1762,13 +1824,13 @@ func _fx_powder_add(e: Enemy, n: int) -> void:
 
 ## An enemy carrying the full five stacks: the powder on it spits (called every 0.14 s while it does).
 func _fx_powder_full(e: Enemy) -> void:
-	G.fx.play(_art(&"spark"), e.chest() + Vector2(0.0, -e.body_h * 0.36), Vector2.UP, 13.0, 0.15, {"col": Pal.PIRATE, "follow": e})
+	G.fx.play(_art(&"spark"), e.chest() + Vector2(0.0, -e.body_h * 0.36), Vector2.RIGHT, 13.0, 0.15, {"col": Pal.PIRATE, "follow": e})
 
 
 ## 점화 with 1–4 stacks: the powder on `e` flashes off.
 func _fx_ignite(e: Enemy, stacks: int) -> void:
 	var c := e.chest()
-	G.fx.play(_art(&"spark"), c, Vector2.UP, (20.0 + 6.0 * stacks) * (1.5 if pw_k > 1.0 else 1.0), 0.15, {"col": Pal.PIRATE})
+	G.fx.play(_art(&"spark"), c, Vector2.RIGHT, (20.0 + 6.0 * stacks) * (1.5 if pw_k > 1.0 else 1.0), 0.15, {"col": Pal.PIRATE})
 	G.fx.sparks(c, Vector2.ZERO, 2 * stacks, Pal.PIRATE, 300.0, 3.2, 0.2, 3.0)
 
 
@@ -1782,7 +1844,7 @@ func _fx_big_blast(c: Vector2, r: float, seq: int) -> void:
 
 ## 유폭 fuse: the corpse `e` spits sparks for 0.15 s before it goes off. `link` = chain depth.
 func _fx_yupok_fuse(e: Enemy, _link: int) -> void:
-	G.fx.play(_art(&"spark"), e.chest(), Vector2.UP, maxf(e.radius * 0.8, 15.0), YUPOK_DELAY, {"col": Pal.PIRATE, "grow": 0.5})
+	G.fx.play(_art(&"spark"), e.chest(), Vector2.RIGHT, maxf(e.radius * 0.8, 15.0), YUPOK_DELAY, {"col": Pal.PIRATE, "grow": 0.5})
 
 
 ## 유폭 explosion at `c`, radius `r`; `link` = chain depth (0 = the first kill), it grows with the chain.
@@ -1795,7 +1857,7 @@ func _fx_yupok(c: Vector2, r: float, link: int) -> void:
 
 ## Skill start: the keg appears at the front foot (`at`), its fuse already lit.
 func _fx_keg_begin(_p: Player, at: Vector2) -> void:
-	G.fx.play(_art(&"spark"), at + Vector2(7.0, -34.0), Vector2.UP, 17.0, 0.12, {"col": Pal.PIRATE})
+	G.fx.play(_art(&"spark"), at + Vector2(7.0, -34.0), Vector2.RIGHT, 17.0, 0.12, {"col": Pal.PIRATE})
 	G.fx.zoom_punch(0.03)
 	G.fx.dust(at, 3, 60.0)
 
@@ -1881,7 +1943,7 @@ func _fx_rush_run(p: Player) -> void:
 ## 버티며 쏘기: a blow glances off: sparks thrown back along the way it came.
 func _fx_steady(p: Player, h: Hit) -> void:
 	var back := (h.origin - p.position).normalized()
-	G.fx.play(_art(&"spark"), p.chest() + back * 20.0, back, 22.0, 0.13, {"col": Pal.PIRATE, "follow": p})
+	G.fx.play(_art(&"spark"), p.chest() + back * 20.0, Vector2.RIGHT, 22.0, 0.13, {"col": Pal.PIRATE, "follow": p})
 	G.fx.sparks(p.chest() + back * 18.0, back, 5, Pal.PIRATE, 420.0, 0.9, 0.18, 3.0)
 
 
@@ -2001,17 +2063,21 @@ func _fx_awaken_stab(p: Player, at: Vector2) -> void:
 	G.fx.shake(0.45)
 
 
-## Cinematic 0.25–0.90: ghost fire climbs the body (called every 0.05 s, `u` 0 → 1).
+## Cinematic 0.25–0.90: ghost fire climbs his back (called every 0.05 s, `u` 0 → 1), one small flame above the other, and
+## each lets go of a grain. It keeps behind him: his face stays free.
 func _fx_awaken_rise(p: Player, u: float) -> void:
-	var y := lerpf(0.0, -Rig.BODY_H, u)
-	G.fx.sparks(p.position + Vector2(G.rng_fx.randf_range(-22.0, 22.0), y), Vector2.UP, 2, Pal.PIRATE, 260.0, 0.5, 0.3, 3.0)
-	G.fx.sparks(p.position + Vector2(G.rng_fx.randf_range(-16.0, 16.0), y), Vector2.UP, 1, Pal.PIRATE, 320.0, 0.4, 0.26, 2.5)
+	# up the leg he kicks out behind him, then up his spine
+	var hip := p.j.p[Rig.J_HIP]
+	var on := p.j.p[Rig.J_FT_B].lerp(hip, u / 0.4) if u < 0.4 else hip.lerp(p.j.p[Rig.J_NECK], (u - 0.4) / 0.6)
+	var at := p.to_world(on) + Vector2(-p.facing * 5.0 + G.rng_fx.randf_range(-4.0, 4.0), -12.0)
+	G.fx.play(_art(&"spark"), at, Vector2(p.facing, 0.0), G.rng_fx.randf_range(18.0, 26.0) + 9.0 * u, 0.2, {"under": true, "col": Pal.PIRATE, "flip": p.facing < 0})
+	G.fx.sparks(at, Vector2(-0.5 * p.facing, -1.0), 1, Pal.PIRATE, 260.0, 0.5, 0.24, 3.0)
 
 
 ## Cinematic 0.90: the head snaps up, the eyepatch burns away, the eye ignites.
 func _fx_awaken_eye(p: Player) -> void:
 	var eye := p.to_world(p.j.p[Rig.J_HEAD]) + Vector2(p.facing * 5.0, 0.0)
-	G.fx.play(_art(&"spark"), eye + Vector2(p.facing * 10.0, 0.0), Vector2.UP, 38.0, 0.2, {"col": Pal.PIRATE})
+	G.fx.play(_art(&"spark"), eye + Vector2(p.facing * 10.0, 0.0), Vector2.RIGHT, 38.0, 0.2, {"col": Pal.PIRATE})
 	G.fx.sparks(eye, Vector2.ZERO, 8, Pal.PIRATE, 300.0, 3.2, 0.25, 3.0)
 	G.fx.impact_frame(2)
 

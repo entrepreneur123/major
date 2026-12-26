@@ -442,11 +442,24 @@ static func _between(out: PackedFloat32Array, k: float, dy: float = 0.0, turn: f
 	_hold(out, lerpf(GRIP0[0], CARRY[0], k), lerpf(GRIP0[1], CARRY[1], k) + dy, lerpf(GRIP0[2], CARRY[2], k) + turn, lerpf(GRIP0[3], CARRY[3], k))
 
 
+## How long he has been standing: a habit begins only when he has come to rest, never in the middle of a stop.
+var _rest_from := -9.0
+var _rest_last := -9.0
+func _rested(p: Player, time: float) -> float:
+	if p == null:
+		return time                 # a picture on a card
+	if p.stop_frac() >= 0.0 or absf(time - _rest_last) > 0.1:
+		_rest_from = time
+	_rest_last = time
+	return time - _rest_from
+
+
 ## He breathes behind the syringe. Now and then he tips the needle up, reads the glass and taps the plunger; every
 ## other time he goes up on his toes instead and looks round for whoever needs him.
 func idle_pose(p: Player, out: PackedFloat32Array, time: float) -> void:
 	Rig.idle(out, stance, time, 1.0)
 	var st := p.stop_frac() if p != null else -1.0
+	var rest := _rested(p, time)
 	if st >= 0.0:
 		# he has stopped: it comes down from his shoulder with the second step
 		_between(out, Rig.keyed(STOP_U, STOP_K, st))
@@ -457,7 +470,7 @@ func idle_pose(p: Player, out: PackedFloat32Array, time: float) -> void:
 	var y := GRIP0[1] - late * 1.4
 	var line := GRIP0[2] + late * 2.0 + sway * 2.0
 	var gap := GRIP0[3]
-	var turn := fposmod(time + 1.6, 8.4)
+	var turn := fposmod(rest + 1.6, 8.4)
 	var u := turn / 1.15
 	if u < 1.0:
 		var up := smoothstep(0.0, 0.26, u) * (1.0 - smoothstep(0.72, 1.0, u))
@@ -1308,8 +1321,7 @@ func _fx_burst(at: Vector2, r: float) -> void:
 	G.haptic(1)
 
 
-## The treatment works: a bandage flies in, goes round his body twice, is pulled tight and tied; a plus is painted over
-## him, and what it gave back.
+## The treatment works: a bandage flies in, goes round his body twice, is pulled tight and tied; and what it gave back.
 func _fx_treat(p: Player, got: float) -> void:
 	Sfx.play(&"heal", 0.8, 1.1)
 	var y := -p.body_h - 26.0
@@ -1319,9 +1331,8 @@ func _fx_treat(p: Player, got: float) -> void:
 		G.fx.custom(func(ci: CanvasItem, t: float) -> void:
 			if is_instance_valid(p):
 				_draw_wrap(ci, p, t, over, turn), 0.62, not over)
-	G.fx.play(_art(&"plus"), p.position + Vector2(0.0, y - 3.0), Vector2.RIGHT, 14.5, 0.46, {"col": Pal.MEDIC, "follow": p})
 	if got >= 1.0:
-		G.fx.text(p.position + Vector2(20.0, y), "+%d" % int(round(got)), Pal.MEDIC, 28, 0.7)
+		G.fx.text(p.position + Vector2(0.0, y), "+%d" % int(round(got)), Pal.MEDIC, 28, 0.7)
 
 
 const WRAP_HALVES := 5               # half turns round his body

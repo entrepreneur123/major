@@ -57,7 +57,7 @@ func _draw() -> void:
 	if dead:
 		return
 	var u := clampf(_t / _dur, 0.0, 1.0)
-	# where it comes down: a crooked ring of wet strokes that closes in, nothing filled
+	# where it comes down: its shadow, a few dry strokes that draw together the lower it gets
 	Brush.put(self, Brush.art(&"medic", &"spot"), int(_t * 11.0) % 3, 0, _to - position, Vector2.RIGHT, lerpf(60.0, 34.0, u), Pal.MEDIC)
 	# end over end, a little stretched along its way at both ends of the arc
 	var down := Vector2.DOWN.rotated(_way * (_t * 15.0 + 0.6))

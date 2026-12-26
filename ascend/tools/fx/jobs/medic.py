@@ -26,32 +26,52 @@ def fat(p, q, ang, r, ln, fill=COL, lw=5.0, light=True):
         p.stroke([e - d * r * .5, e + up * r * .16, e + d * r * .34], r * .3, WHT, .4, .6, n=30)
 
 
-def spill(p, c, r, arms, body, fill=COL, lw=6.0, sq=.86, light=True):
-    """Medicine thrown on the ground: a crooked puddle and the tongues that shot out of it, all run together in one contour.
-    arms = [(angle, reach 0..1, width px, bend)]: long ones are drawn out thin with a heavy end, short ones are fat."""
-    R = p.rng.uniform
-    parts = []
-    for a, l, w, b in arms:
-        P = [(c[0] + math.cos(a + b * k * k) * r * l * k, c[1] + math.sin(a + b * k * k) * r * l * k * sq) for k in np.linspace(.2, 1, 7)]
-        parts.append((P, w, R(.86, 1.12), R(.5, .72)))
-    st = p.rng.bit_generator.state
-    for g, col in ((lw, INK), (0, fill)):
-        p.rng.bit_generator.state = st
-        o = lw * .22 if col == INK else 0
-        p.blot((c[0] + o, c[1] + o), r * body + g, col, .2, sq, 0, 90)
-        for P, w, h, n in parts:
-            d = np.array(P[-1]) - np.array(P[-2])
-            d = d / max(np.hypot(*d), 1) * g * .8
-            Q = [(x + o, y + o) for x, y in P] + [(P[-1][0] + o + d[0], P[-1][1] + o + d[1])]
-            W = max(w * 1.9, 1)
-            q = [(0, 1), (.22, .74), (.48, n * .62), (.7, .5 * h), (.86, .62 * h), (.94, .54 * h), (.98, .3 * h), (1, .04)]
-            p.stroke(Q, W + 2 * g, col, press=[(u, min(1, (v * W + 2 * g) / (W + 2 * g)) if u < .97 else v) for u, v in q], rough=.05, n=70)
+def liquid(p, B, fill=COL, lw=6.0, k=7.0, light=True, hole=None, wob=2.2):
+    """Medicine in the air or on the floor. B = [(x, y, r), ...]: lumps of it that pull at each other, so that whatever comes
+    near its neighbour runs together with it over a neck, as wet things do. k = how far (px) they feel each other; hole =
+    lumps of paper that open it from inside. The contour is heavy below and thin above, and its edge is never even."""
+    H, W = p.h * SS, p.w * SS
+    st = 2                                   # half the resolution is enough for the field
+    yy, xx = np.mgrid[0:H:st, 0:W:st].astype(np.float32) / SS
+
+    def field(L):
+        F = np.zeros_like(xx)
+        for z in L:
+            z = z if isinstance(z, list) else [z]          # (a string is one body: only bodies pull at each other)
+            F += np.exp(np.clip(-np.minimum.reduce([np.hypot(xx - x, yy - y) - r for x, y, r in z]) / k, -30, 30))
+        return -k * np.log(np.maximum(F, 1e-12))
+    D = field(B)
+    n = Image.fromarray(np.float32(p.rng.uniform(-1, 1, (max(3, p.h // 17), max(3, p.w // 17))))).resize((xx.shape[1], xx.shape[0]), Image.BICUBIC)
+    N = np.asarray(n)
+    D = D + N * wob
+    if hole:
+        D = np.maximum(D, -(field(hole) + N[::-1] * wob * 1.4))
+    im = np.asarray(p.im).copy()
+    up = lambda m: np.kron(m, np.ones((st, st), bool))[:H, :W]
+    if lw > 0:
+        o = int(lw * .42 * SS / st)
+        G = D - lw * (.82 + .5 * N[:, ::-1])
+        im[up(G < 0)] = INK
+        im[up(np.roll(np.roll(G, o, 0), int(o * .7), 1) < 0)] = INK
+    im[up(D < 0)] = fill
     if light:
-        p.stroke(ring_pts((c[0], c[1]), r * body * .68, 200, 286, sq), r * .075, WHT, .4, .6)
-        for (P, w, h, n) in parts:
-            if w > 21:
-                e = P[-2]
-                p.stroke([(e[0] - w * .28, e[1] - w * .1), (e[0] - w * .12, e[1] - w * .3), (e[0] + w * .1, e[1] - w * .34)], w * .2, WHT, .4, .6, n=20)
+        # the light lies along its upper left edge, and only where there is enough of it
+        o = int(5.4 * SS / st)
+        far = np.roll(np.roll(D, -o, 0), int(-o * .5), 1)
+        L = (D < -5.0 - 1.2 * N) & (np.roll(np.roll(D, int(o * 1.15), 0), int(o * 1.0), 1) > -5.2 - 1.6 * N) & (far < -11)
+        im[up(L)] = WHT
+    p.im = Image.fromarray(im)
+    p.d = ImageDraw.Draw(p.im)
+
+
+def string(way, r):
+    """A run of it along `way`: lumps close together; r = [(where 0..1, radius)] thick and thin along it."""
+    n = int(max(30, sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(way[:-1], way[1:])) / 3))
+    c = curve(way, n)
+    u = np.linspace(0, 1, n)
+    q = np.interp(u, *zip(*r))
+    q = np.convolve(np.pad(q, 2, mode="edge"), (.1, .24, .32, .24, .1), "valid")
+    return [[(float(x), float(y), float(z)) for (x, y), z in zip(c, q)]]
 
 
 def shard(p, q, t, l, w, lw=4.0, fill=WHT):
@@ -68,35 +88,44 @@ def shard(p, q, t, l, w, lw=4.0, fill=WHT):
 # --- the needle goes in ------------------------------------------------------------------------------------
 
 def hit(f, v):
-    """a needle going in: the prick and the skin round it · one fat drop squeezed out · it stretches, three small ones ahead of it · it bursts · the last"""
+    """a needle going in: a black line through him, and it spits back past the needle · it swells out of the other side, still on a
+    neck · it tears off in one heavy lump and what hangs on it · lumps, no two alike · the last"""
     p = Page(410, 330, 40 * v + f, (164, 165))
     x, y = p.c
     R = p.rng.uniform
-    b = 7 if v else -6
+    s = -1 if v else 1
     if f == 0:
-        # it is flattened against him and spatters back past the needle: tongues, one long, no two alike
-        spill(p, (x + 14, y), 118, [(-1.95 + b * .02, 1.0, 21, -.3), (-1.2, .74, 25, .2), (-2.6, .62, 14, .2), (-.35, .52, 24, 0),
-                                    (.75, .62, 22, 0), (1.62, .9, 23, .25), (2.35 - b * .02, .78, 15, .2)], .43, COL, 7, 1.0)
-        p.stroke([(x - 136, y + 3), (x - 66, y + 1), (x + 8, y)], 14, INK, .5, .12, .05)
+        B = string([(x - 4, y), (x + 22, y - 3 * s), (x + 52, y + 2 * s)], [(0, 30), (.5, 41), (1, 24)])
+        B += string([(x - 8, y - 14 * s), (x - 46, y - 44 * s), (x - 70, y - 96 * s)], [(0, 17), (.55, 7), (.85, 11), (1, 9)])
+        B += string([(x + 4, y - 26 * s), (x + 4, y - 62 * s), (x + 22, y - 86 * s)], [(0, 14), (.6, 6), (1, 9)])
+        B += string([(x - 6, y + 20 * s), (x - 32, y + 50 * s), (x - 82, y + 66 * s)], [(0, 16), (.6, 6), (1, 8)])
+        B += string([(x + 20, y + 26 * s), (x + 34, y + 58 * s), (x + 30, y + 78 * s)], [(0, 15), (1, 8)])
+        B += [(x - 92, y - 112 * s, 8), (x - 112, y + 84 * s, 6)]
+        liquid(p, B, COL, 7, 6)
+        p.stroke([(x - 150, y + 3), (x - 66, y + 1), (x + 60, y)], 15, INK, .6, .12, .05)
     elif f == 1:
-        for a, l, r in ((-1.12, 74, 14), (.8, 92, 8)):
-            fat(p, polar((x, y), a + R(-.1, .1), l + 26), a, r + 3, 40, COL, 5)
-        fat(p, (x + 34, y + b * .4), .03, 66, 116, COL, 7.5)
-        p.stroke([(x - 126, y + 2), (x - 92, y + 1), (x - 58, y)], 8, INK, .5, .5)
+        B = string([(x - 40, y), (x + 6, y + 2 * s), (x + 48, y - 4 * s), (x + 88, y - 8 * s)], [(0, 7), (.22, 11), (.42, 30), (.66, 53), (1, 45)])
+        B += string([(x + 66, y + 34 * s), (x + 96, y + 60 * s), (x + 132, y + 68 * s)], [(0, 22), (.6, 8), (1, 13)])
+        B += string([(x + 50, y - 40 * s), (x + 74, y - 74 * s), (x + 74, y - 96 * s)], [(0, 18), (.6, 7), (1, 9)])
+        B += [(x + 146, y - 22 * s, 11), (x + 160, y + 82 * s, 6)]
+        liquid(p, B, COL, 7.5, 7)
+        p.stroke([(x - 134, y + 2), (x - 92, y + 1), (x - 44, y)], 9, INK, .5, .5)
     elif f == 2:
-        fat(p, (x + 72, y + b), .04, 50, 142, COL, 7)
-        for a, l, r in ((-.5, 150, 17), (.06, 188, 21), (.56, 144, 14)):
-            a += R(-.05, .05)
-            fat(p, polar((x, y), a, l), a, r, r * 2.2, COL if a > 0 else WHT, 5.4, r > 15)
+        B = string([(x - 6, y + 2 * s), (x + 44, y), (x + 84, y - 6 * s), (x + 116, y - 10 * s)], [(0, 4), (.36, 8), (.56, 18), (.78, 38), (1, 37)])
+        B += string([(x + 126, y + 20 * s), (x + 156, y + 48 * s), (x + 186, y + 58 * s)], [(0, 16), (.5, 7), (1, 14)])
+        B += string([(x + 96, y - 40 * s), (x + 108, y - 76 * s)], [(0, 14), (1, 11)])
+        B += [(x + 186, y - 30 * s, 15), (x + 206, y - 40 * s, 8), (x + 118, y - 108 * s, 7), (x + 62, y + 52 * s, 10)]
+        liquid(p, B, COL, 7, 7)
     elif f == 3:
-        for a, l, r, k in ((-.86, 116, 17, 2.4), (-.36, 176, 22, 2.0), (.08, 146, 30, 1.7), (.5, 184, 16, 2.4), (.98, 122, 13, 2.4)):
-            a += R(-.05, .05)
-            fat(p, polar((x, y), a, l), a, r, r * k, WHT if r < 15 else COL, 5.6, r > 15)
-        p.stroke(ring_pts((x + 30, y + 4), 42, 150, 290), 9, INK, .4, .6, dry=.5)
+        B = string([(x + 104, y - 8 * s), (x + 142, y - 16 * s), (x + 166, y - 16 * s)], [(0, 8), (.6, 22), (1, 25)])
+        B += string([(x + 150, y + 62 * s), (x + 182, y + 74 * s)], [(0, 6), (1, 14)])
+        B += [(x + 212, y - 44 * s, 11), (x + 112, y - 82 * s, 12), (x + 122, y - 94 * s, 7), (x + 74, y + 62 * s, 9), (x + 218, y + 26 * s, 6), (x + 30, y - 30 * s, 6)]
+        liquid(p, B, COL, 6, 6)
+        p.stroke([(x + 8, y + 8 * s), (x + 48, y + 12 * s), (x + 86, y + 4 * s)], 9, INK, .4, .6, dry=.6)
     else:
-        for a, l, r in ((-.7, 152, 9), (-.2, 200, 12), (.34, 192, 10), (.86, 142, 7)):
-            a += R(-.06, .06) + .05 * v
-            fat(p, polar((x, y), a, l), a + .3, r, r * 2.2, COL, 4.4, False)
+        B = string([(x + 176, y - 20 * s), (x + 206, y - 24 * s)], [(0, 5), (1, 11)])
+        B += [(x + 186, y + 72 * s, 8), (x + 122, y - 98 * s, 6), (x + 80, y + 76 * s, 5), (x + 226, y + 30 * s, 5)]
+        liquid(p, B, COL, 5, 5)
     return p
 
 
@@ -121,162 +150,167 @@ def jab(f, v):
     return p
 
 
+def within(B, m, h):
+    """The same lumps, none of them (with its ink) further than h from the middle line m: a strip has no room beyond its edge."""
+    far = max(abs(y - m) + r for z in B for x, y, r in (z if isinstance(z, list) else [z])) + 6
+    k = min(1.0, h / far)
+    go = lambda z: (z[0], m + (z[1] - m) * k, z[2] * (.5 + .5 * k))
+    return [[go(q) for q in z] if isinstance(z, list) else go(z) for z in B]
+
+
 def rise(f, v):
-    """the wet swing: liquid flung off the needle in one sheet · it hangs in drips · the drips come off · beads"""
+    """the wet swing: liquid flung off the needle, a ragged sheet with the weight of it in front · it is thin now, tears and hangs in
+    drips, no two alike · what was hanging lets go · beads"""
     p = Page(384, 100, 300 + 40 * v + f)
     L, m = 384, 46
-    R = p.rng.uniform
-    way = [(3, m), (L * .5, m - 2), (L - 3, m)]
     if f == 0:
-        pr = [(0, .02), (.2, .16), (.5, .5), (.78, 1), (.9, .86), (.97, .4), (1, .04)]
-        p.stroke(way, 66, INK, press=pr, rough=.04, one=.7)
-        p.stroke([(18, m), (L * .5, m - 2), (L - 14, m)], 48, COL, press=pr, rough=.04, one=.7)
-        p.stroke([(L * .36, m - 11), (L * .62, m - 15), (L * .88, m - 10)], 11, WHT, .5, .5)
+        B = string([(10, m + 2), (L * .3, m), (L * .6, m - 4), (L * .8, m), (L * .92, m + 2)], [(0, 0), (.3, 4), (.55, 12), (.8, 24), (1, 17)])
+        B += string([(L * .5, m + 6), (L * .43, m + 26), (L * .36, m + 34)], [(0, 9), (.6, 3.6), (1, 5)]) + string([(L * .72, m + 16), (L * .7, m + 32), (L * .665, m + 42)], [(0, 11), (.6, 4.6), (1, 6.5)])
+        B += string([(L * .66, m - 16), (L * .59, m - 31), (L * .53, m - 36)], [(0, 9), (.6, 3.6), (1, 4.6)]) + string([(L * .9, m - 8), (L * .955, m - 22)], [(0, 11), (1, 6)])
+        B += [(L * .3, m - 17, 4.4), (L * .27, m + 28, 3.4), (L * .97, m + 22, 5)]
+        liquid(p, within(B, m, 46), COL, 5, 5)
     elif f == 1:
-        T = [(L * .06, m - 8), (L * .3, m - 21), (L * .6, m - 27), (L * .86, m - 22), (L * .985, m - 8), (L * .93, m + 4)]
-        B = []
-        for x, d in ((.86, 34), (.74, 20), (.64, 42), (.52, 16), (.43, 30), (.32, 9)):
-            B += [(L * (x + .035), m - 2), (L * (x + .016), m + d * .8), (L * x, m + d), (L * (x - .016), m + d * .78), (L * (x - .034), m - 3)]
-        p.shape(curve(T + B + [(L * .06, m - 8)], 190), COL, 5)
-        p.stroke([(L * .34, m - 13), (L * .6, m - 18), (L * .84, m - 13)], 8, WHT, .5, .5)
+        B = string([(L * .12, m - 4), (L * .4, m - 13), (L * .7, m - 19), (L * .93, m - 10)], [(0, 1), (.25, 4), (.5, 9), (.75, 15), (1, 9)])
+        for x, d, r in ((.88, 27, 8), (.755, 10, 5), (.69, 42, 8.5), (.56, 19, 5), (.47, 30, 6.5)):
+            B += string([(L * x, m - 16), (L * (x - .008), m - 16 + (d + 14) * .5), (L * x, m + d)], [(0, 9), (.55, 3.8), (1, r)])
+        B += [(L * .34, m + 12, 4), (L * .8, m + 41, 5), (L * .24, m - 22, 3.4)]
+        liquid(p, within(B, m, 46), COL, 4.8, 4.6, hole=[(L * .815, m - 18, 7), (L * .6, m - 17, 4)])
     elif f == 2:
-        p.stroke([(L * .4, m - 22), (L * .68, m - 27), (L * .97, m - 14)], 12, INK, .7, .25, .08, dry=.4)
-        p.stroke([(L * .5, m - 8), (L * .7, m - 12), (L * .9, m - 5)], 8, COL, .7, .25, .08, dry=.4)
-        for x, y, r in ((.36, 14, 7), (.5, 28, 9), (.66, 18, 11), (.8, 34, 8), (.93, 14, 9)):
-            fat(p, (L * x, m + y), 1.57 + R(-.3, .3), r, r * 2.1, COL, 4, r > 8)
+        p.stroke([(L * .4, m - 22), (L * .68, m - 27), (L * .97, m - 14)], 10, INK, .7, .25, .08, dry=.5)
+        B = string([(L * .9, m - 6), (L * .885, m + 8), (L * .88, m + 24)], [(0, 3), (.5, 4.6), (1, 9)]) + string([(L * .7, m + 4), (L * .69, m + 20), (L * .7, m + 38)], [(0, 3), (.6, 5), (1, 9.5)])
+        B += string([(L * .5, m + 4), (L * .49, m + 24)], [(0, 3), (1, 7.5)]) + string([(L * .56, m - 16), (L * .64, m - 20), (L * .73, m - 14)], [(0, 3), (.5, 7), (1, 4)])
+        B += [(L * .785, m + 12, 5), (L * .37, m + 10, 4.6), (L * .6, m + 40, 4.4), (L * .97, m + 36, 4.4)]
+        liquid(p, within(B, m, 46), COL, 4.4, 4)
     else:
-        for x, y, r in ((.5, 22, 5), (.66, 40, 7), (.82, 28, 6), (.95, 38, 4)):
-            fat(p, (L * x, m + y), 1.57 + R(-.3, .3), r, r * 2, COL, 3.6, False)
+        liquid(p, within([(L * .5, m + 24, 4.6), (L * .69, m + 42, 6.5), (L * .67, m + 32, 3.6), (L * .87, m + 32, 6), (L * .95, m + 44, 3.4), (L * .6, m - 14, 3.6)], m, 46), COL, 3.6, 3.4, light=False)
     return p
 
 
 def push(f, v):
-    """the plunger goes home: a rope of medicine as thick as an arm · its head splits · it breaks up into drops · beads"""
+    """the plunger goes home: a rope of medicine as thick as an arm, more and more of it behind its head · the head has hit something
+    and splits, one half far bigger · it breaks up into lumps and strings · beads"""
     p = Page(400, 110, 500 + f)
     L, m = 400, 55
-    R = p.rng.uniform
     if f == 0:
-        T = curve([(8, m - 4), (L * .22, m - 12), (L * .44, m - 14), (L * .62, m - 24), (L * .82, m - 36), (L * .95, m - 22), (L * .985, m + 2), (L * .94, m + 24), (L * .8, m + 34),
-                   (L * .6, m + 20), (L * .4, m + 14), (L * .2, m + 11), (8, m + 5)], 120)
-        p.shape(T, COL, 6)
-        p.stroke([(L * .3, m - 3), (L * .62, m - 10), (L * .86, m - 20)], 11, WHT, .5, .5)
-        p.drop((L * .93, m - 42), -.7, 12, 8, INK)
+        B = string([(12, m + 1), (L * .26, m - 1), (L * .5, m + 3), (L * .72, m - 4), (L * .9, m - 2)], [(0, 3), (.2, 7), (.36, 12), (.5, 8.5), (.68, 19), (.85, 31), (1, 24)])
+        B += string([(L * .8, m - 22), (L * .76, m - 40), (L * .7, m - 45)], [(0, 13), (.6, 4), (1, 5.4)]) + string([(L * .7, m + 14), (L * .62, m + 32), (L * .55, m + 36)], [(0, 11), (.6, 4), (1, 5)])
+        B += string([(L * .92, m + 14), (L * .965, m + 30)], [(0, 12), (1, 7)])
+        B += [(L * .4, m - 24, 4.6), (L * .96, m - 38, 6), (L * .3, m + 20, 3.6)]
+        liquid(p, within(B, m, 53), COL, 5.6, 5.4)
     elif f == 1:
-        T = [(L * .1, m - 5), (L * .3, m - 13), (L * .5, m - 11), (L * .64, m - 20), (L * .76, m - 42), (L * .84, m - 46), (L * .88, m - 36), (L * .82, m - 20), (L * .86, m - 11), (L * .95, m - 8),
-             (L * .985, m + 3), (L * .94, m + 12), (L * .84, m + 13), (L * .8, m + 22), (L * .84, m + 38), (L * .78, m + 45), (L * .7, m + 37), (L * .6, m + 18), (L * .42, m + 11), (L * .26, m + 13), (L * .1, m + 5), (L * .1, m - 5)]
-        p.shape(curve(T, 200), COL, 5.6)
-        p.stroke([(L * .34, m - 3), (L * .56, m - 2), (L * .8, m - 2)], 9, WHT, .5, .5)
-        fat(p, (L * .955, m - 34), -.5, 9, 18, COL, 4, False)
+        B = string([(L * .1, m), (L * .3, m + 2), (L * .5, m - 3), (L * .68, m - 2)], [(0, 2), (.3, 8), (.55, 5.4), (.8, 13), (1, 19)])
+        B += string([(L * .68, m - 6), (L * .8, m - 28), (L * .915, m - 34)], [(0, 17), (.5, 11), (.85, 14), (1, 11)]) + string([(L * .7, m + 6), (L * .78, m + 24), (L * .8, m + 42)], [(0, 14), (.55, 6), (1, 8.5)])
+        B += string([(L * .74, m - 2), (L * .86, m + 2), (L * .94, m + 12)], [(0, 14), (.6, 6), (1, 9)])
+        B += [(L * .97, m - 14, 6), (L * .9, m + 34, 6.5), (L * .42, m + 24, 4.4), (L * .6, m - 34, 5)]
+        liquid(p, within(B, m, 53), COL, 5.4, 5)
     elif f == 2:
-        p.stroke([(L * .3, m - 6), (L * .46, m - 9), (L * .6, m - 5)], 9, INK, .4, .6, .1, dry=.5)
-        for x, y, r, a in ((.42, 8, 8, 0), (.56, -4, 12, .1), (.7, 18, 11, .4), (.74, -24, 13, -.4), (.88, 0, 17, 0), (.93, 34, 8, .5)):
-            fat(p, (L * x, m + y), a, r, r * 2.3, COL if r != 11 else WHT, 5, r > 9)
+        p.stroke([(L * .24, m - 6), (L * .4, m - 9), (L * .56, m - 5)], 9, INK, .4, .6, .1, dry=.6)
+        B = string([(L * .38, m + 6), (L * .46, m + 2), (L * .54, m + 6)], [(0, 3), (.6, 7), (1, 5)]) + string([(L * .62, m - 14), (L * .72, m - 26), (L * .82, m - 28)], [(0, 4), (.7, 11), (1, 9)])
+        B += string([(L * .66, m + 16), (L * .76, m + 24)], [(0, 5), (1, 11)]) + string([(L * .82, m + 4), (L * .9, m), (L * .955, m + 4)], [(0, 5), (.6, 13), (1, 10)])
+        B += [(L * .93, m - 38, 6), (L * .87, m + 38, 6.5), (L * .56, m + 28, 4.4)]
+        liquid(p, within(B, m, 53), COL, 5, 5)
     else:
-        for x, y, r, a in ((.62, 12, 5, .3), (.78, -26, 7, -.2), (.86, 24, 6, .5), (.955, 2, 8, .1)):
-            fat(p, (L * x, m + y), a, r, r * 2.1, COL, 4, False)
+        liquid(p, within([(L * .6, m + 14, 4.4), (L * .78, m - 28, 6.5), (L * .765, m - 36, 3.6), (L * .84, m + 26, 6), (L * .95, m + 1, 7.5), (L * .97, m + 8, 4)], m, 53), COL, 4, 4, light=False)
     return p
 
 
 # --- the bottle ----------------------------------------------------------------------------------------------
 
 def splat(f, v):
-    """the bottle bursts: a white-rimmed fist of medicine · the medicine shoots out, a long tongue here, a fat one there · it runs out thin and is open in the middle · drops · flecks"""
-    p = Page(380, 380, 700 + 40 * v + f, None, 160)
+    """the bottle bursts: one heavy lump of medicine, torn on one side, paper showing through · it is thrown out over the floor, far
+    to one side and hardly at all to another · it is thin in the middle and opens · what stays is in pieces · flecks"""
+    p = Page(430, 400, 700 + 40 * v + f, None, 160)
     c = p.c
     R = p.rng.uniform
     m = -1 if v else 1
-    A = [(-.18, 1.0, 19, .1), (.42, .66, 26, -.1), (.98, .98, 16, .16), (1.72, .7, 25, .1), (2.5, .93, 20, -.12), (3.1, .62, 22, .1), (3.72, 1.0, 17, .1), (4.42, .74, 27, -.14), (5.1, .96, 15, .12), (5.62, .6, 20, .1)]
-    if v:
-        A = [(math.pi - a + .3, l, w, -b) for a, l, w, b in A]
+    q = lambda x, y: (c[0] + m * x, c[1] + y)
+    # [the way of a tongue (x y x y x y), its thickness at the root, at the neck, at its end]: two long ones side by side, one far
+    # across the floor the other way, the rest hardly got out
+    T = [((44, -22, 92, -44, 158, -36), 25, 8, 17), ((36, -40, 70, -84, 126, -112), 20, 6, 11), ((-12, -46, -20, -72, -14, -92), 26, 15, 15), ((-52, -14, -84, -30, -104, -30), 26, 15, 17),
+         ((-44, 26, -100, 46, -150, 84), 27, 8, 16), ((-20, 46, -46, 86, -46, 118), 17, 6, 9), ((30, 44, 52, 76, 46, 104), 28, 13, 18), ((66, 16, 92, 26, 108, 24), 25, 17, 13)]
+
+    def arms(k, thin):
+        B = []
+        for i, (P, a, n, e) in enumerate(T):
+            P = np.array(P, float).reshape(3, 2) * (k * R(.9, 1.08))
+            B += string([q(*z) for z in P], [(0, a * thin), (.55, n * thin), (.9, e), (1, e * .8)])
+        return B
     if f == 0:
-        # still a fist of medicine, white where the glass gives way; the first tongues are only stubs
-        spill(p, c, 104, [(a, l * R(.62, 1.0), w * 1.5, b) for a, l, w, b in A[::2]], .62, WHT, 7, .92, False)
-        spill(p, (c[0] + 3 * m, c[1] + 4), 72, [(a + .1, l * .8, w * 1.1, b) for a, l, w, b in A[::2]], .56, COL, 0, .92, False)
-        for a, l in ((-1.05, 1.0), (.2, .8), (2.75, .9)):
+        B = [(*q(-6, 4), 50), (*q(34, -14), 34), (*q(-38, 20), 30), (*q(14, 34), 28)]
+        B += string([q(30, -30), q(62, -62), q(74, -96)], [(0, 24), (.6, 9), (1, 12)])
+        B += string([q(-44, 10), q(-86, 4), q(-112, 14)], [(0, 22), (.6, 10), (1, 13)])
+        B += string([q(16, 40), q(30, 72), q(56, 92)], [(0, 20), (.6, 9), (1, 11)])
+        liquid(p, B, COL, 7.5, 8, hole=[(*q(20, -18), 24), (*q(44, -34), 15), (*q(4, -2), 11)], light=False)
+        for a, l, w in ((-1.9, 52, 14), (.15, 40, 11), (2.6, 34, 10)):
             a = (math.pi - a) if v else a
-            p.stroke([polar(c, a, 122), polar(c, a, 122 + 46 * l)], 9, INK, .3, .6, .06)
+            p.stroke([polar(c, a, 118), polar(c, a, 118 + l)], w, INK, .3, .6, .06)
     elif f == 1:
-        spill(p, c, 150, [(a, l, w * 1.25, b) for a, l, w, b in A], .5, COL, 7)
+        liquid(p, [(*q(-8, 2), 56), (*q(30, -12), 42), (*q(-40, 14), 34), (*q(12, 30), 38)] + arms(.94, 1.1) +
+               [(*q(158, -84), 8), (*q(150, -124), 5), (*q(-78, -98), 9), (*q(-160, 40), 6), (*q(126, 82), 10), (*q(138, 72), 6)], COL, 7.5, 8)
     elif f == 2:
-        spill(p, c, 160, [(a, l, w * .86, b * 1.4) for a, l, w, b in A], .55, COL, 6.4, light=False)
-        for g, col in ((0, INK), (6, WHT)):
-            p.rng = np.random.default_rng(77 + v)
-            p.blot((c[0] - 4 * m, c[1] - 5), 66 - g, col, .24, .8, .2 * m, 90)
-        for i in range(4):
-            a = TAU * (i + R(-.25, .25)) / 4 + .9
-            fat(p, polar(c, a, R(160, 172)), a, 9, 16, COL, 4, False)
+        liquid(p, [(*q(-52, 6), 26), (*q(-20, -42), 26), (*q(38, -36), 26), (*q(62, 6), 24), (*q(30, 44), 28), (*q(-30, 42), 26)] + arms(1.03, .8) +
+               [(*q(172, -78), 9), (*q(152, -132), 6), (*q(-98, -120), 9), (*q(-88, -110), 5), (*q(-172, 60), 7), (*q(150, 94), 11), (*q(-58, 144), 7)], COL, 6.5, 7, light=False,
+               hole=[(*q(-4, 0), 33), (*q(24, -8), 26), (*q(-30, 10), 16)])
     elif f == 3:
-        for i in range(8):
-            a = .4 * v + TAU * (i + R(-.3, .3)) / 8
-            r = R(8, 19)
-            fat(p, polar(c, a, R(112, 160)), a, r, r * R(1.9, 2.8), COL if i % 4 else WHT, 5.4, r > 12)
-        for a0 in (20, 150, 265):
-            a0 += R(-16, 16)
-            p.stroke(ring_pts(c, R(74, 100), a0, a0 + R(34, 60), .84), 11, COL, .3, .6, .1, dry=.6)
+        B = string([q(-132, -30), q(-150, -8), q(-140, 18)], [(0, 8), (.6, 17), (1, 7)]) + string([q(120, -76), q(148, -60), q(162, -36)], [(0, 6), (.5, 15), (1, 9)])
+        B += string([q(-8, 128), q(22, 142), q(48, 134)], [(0, 9), (.5, 16), (1, 6)]) + string([q(58, -132), q(72, -146)], [(0, 7), (1, 11)])
+        B += [(*q(-84, -112), 12), (*q(-98, -122), 7), (*q(-98, 104), 11), (*q(132, 100), 13), (*q(146, 110), 7), (*q(84, 26), 6), (*q(-54, 60), 5)]
+        liquid(p, B, COL, 6, 6)
+        for x0, y0, x1, y1, x2, y2, w in ((-70, -14, -50, -46, -14, -58, 13), (34, 58, 62, 40, 72, 8, 10)):
+            p.stroke([q(x0, y0), q(x1, y1), q(x2, y2)], w, COL, .3, .6, .1, dry=.8)
     else:
-        for i in range(7):
-            a = .4 * v + .3 + TAU * (i + R(-.35, .35)) / 7
-            r = R(4.5, 9)
-            fat(p, polar(c, a, R(138, 174)), a, r, r * 1.9, COL, 4, False)
+        B = [(*q(-156, -4), 9), (*q(-164, 8), 5), (*q(160, -48), 8), (*q(36, 150), 9), (*q(-92, -128), 6), (*q(146, 116), 7), (*q(-106, 118), 5), (*q(76, -154), 5)]
+        liquid(p, B, COL, 5, 5, light=False)
     return p
 
 
 def glass(f, v):
-    """what is left of the bottle: its neck and its splinters jump up · turn over · the last of them"""
-    p = Page(320, 300, 900 + f, (160, 190), 90)
+    """what is left of the bottle: its whole neck goes one way, still corked, the thick curved bottom the other, and three slivers ·
+    they turn over · the slivers"""
+    p = Page(340, 340, 900 + f, (166, 226), 90)
     c = p.c
-    R = p.rng.uniform
-    r = (64, 100, 122)[f]
-    k = (1, .9, .62)[f]
-    for i, (a, l, w) in enumerate(((-2.8, 34, 17), (-2.25, 44, 22), (-1.1, 46, 20), (-.55, 34, 18), (-.1, 28, 14))):
-        if f == 2 and i in (0, 3):
-            continue
-        shard(p, polar(c, a, r * R(.86, 1.05)), a + (.4, 1.5, 2.7)[f] * (1 if i % 2 else -1), l * k, w * k, 4.2, WHT if i != 3 else COL)
+    k = (0, 1, 2)[f]
+
+    def bit(x, y, t, V, col=None, w=4.4):
+        """one piece: V = its corners, turned by t; col = the pieces of colour on it"""
+        ca, sa = math.cos(t), math.sin(t)
+        q = [(c[0] + x + a * ca - b * sa, c[1] + y + a * sa + b * ca) for a, b in V]
+        p.poly_ink(q, WHT, w)
+        if col:
+            p.poly([(c[0] + x + a * ca - b * sa, c[1] + y + a * sa + b * ca) for a, b in col], COL)
     if f < 2:
-        # the neck, still corked
-        q = polar(c, -1.66, r * 1.04)
-        t = -1.2 + 1.7 * f
-        d = np.array((math.cos(t), math.sin(t)))
-        n = np.array((-d[1], d[0]))
-        q = np.array(q)
-        p.poly_ink([q + n * 10 - d * 13, q + n * 9 + d * 10, q - n * 9 + d * 10, q - n * 10 - d * 11, q - n * 3 - d * 18, q + n * 4 - d * 12], WHT, 4.4)
-        p.stroke([q + d * 15 - n * 9, q + d * 15 + n * 9], 13, INK, .05, .05, n=20)
+        # the bottom: a bowl of thick glass with a rest of the medicine in it
+        x, y, t = ((62, -30, .5), (104, -44, 1.9))[f]
+        bit(x, y, t, [(-30, -12), (-17, -4), (-6, -17), (5, -3), (17, -10), (29, -20), (31, 4), (22, 19), (2, 25), (-20, 20), (-31, 5)], [(-26, 2), (-8, 5), (10, 3), (27, 0), (19, 15), (1, 20), (-18, 16)])
+        # the neck
+        x, y, t = ((-34, -74, -.5), (-52, -128, -1.7))[f]
+        bit(x, y, t, [(-8, -20), (8, -21), (9, 6), (19, 17), (9, 14), (3, 25), (-4, 13), (-17, 19), (-9, 6)], [(3, -14), (6, -14), (6, 6), (12, 12), (3, 10)])
+        ca, sa = math.cos(t), math.sin(t)
+        P = [(c[0] + x + a * ca - b * sa, c[1] + y + a * sa + b * ca) for a, b in ((-7, -18), (-9, -35), (9, -37), (7, -19))]
+        p.poly(P, INK)
+        p.stroke([P[0], P[1]], 5, INK, .1, .1)
+        p.stroke([P[2], P[3]], 5, INK, .1, .1)
+    for i, (x, y, t, l) in enumerate((((-72, -20, -2.7, 40), (8, -98, -1.3, 46), (30, -62, -.7, 22)), ((-116, -34, -1.2, 36), (18, -160, .4, 42), (54, -96, 1.2, 20)), ((-138, -28, .6, 24), (26, -184, 1.8, 28), (112, -78, .2, 14)))[k]):
+        bit(x, y, t, [(-l * .5, -l * .14), (-l * .1, -l * .24), (l * .6, -l * .02), (l * .1, l * .12), (-l * .34, l * .2)], [(-l * .3, l * .02), (l * .3, 0), (l * .02, l * .07)] if l > 22 else None, 4)
     return p
 
 
 def bubble(f, v):
-    """what the poison does: one soapy bubble swells out of him · a second one · the big one goes pop · its bits"""
+    """what the poison does: it comes up out of him in a hump · blows up into a lopsided blister on a neck, a small one beside it ·
+    it tears open at the top and spits · two flecks"""
     p = Page(130, 170, 1000 + 40 * v + f, (65, 120), 45)
     x, y = p.c
     s = -1 if v else 1
-    R = p.rng.uniform
-
-    def bub(q, r):
-        st = p.rng.bit_generator.state
-        k, t = R(.8, 1.12), R(-.5, .5)
-        for o, g, col in ((1.4, 5, INK), (0, 0, COL)):
-            p.rng.bit_generator.state = st
-            p.blot((q[0] + o, q[1] + o * 1.4), r + g, col, .13, k, t, 50)
-        p.stroke(ring_pts(q, r * .6, 185, 285), r * .3, WHT, .4, .6, n=30)
     if f == 0:
-        bub((x, y - 8), 15)
-        bub((x + 20 * s, y + 6), 6)
+        liquid(p, [(x - 16 * s, y + 4, 9), (x, y - 6, 14), (x + 15 * s, y + 3, 9), (x + 6 * s, y - 20, 8)], COL, 5, 4.5)
     elif f == 1:
-        bub((x + 24 * s, y - 14), 10)
-        bub((x - 4 * s, y - 34), 23)
-        bub((x - 24 * s, y - 2), 6)
+        liquid(p, [(x - 18 * s, y + 6, 9), (x, y + 2, 11), (x + 17 * s, y + 5, 8), (x - 3 * s, y - 14, 9), (x - 6 * s, y - 38, 20), (x + 3 * s, y - 44, 16), (x + 26 * s, y - 20, 9)], COL, 5, 4.5)
     elif f == 2:
-        bub((x + 25 * s, y - 40), 12)
-        q = (x - 6 * s, y - 62)
-        for i in range(6):
-            p.stroke(ring_pts(q, 27, 60 * i + R(-8, 8), 60 * i + R(26, 40)), 6.4, COL if i % 3 == 0 else INK, .3, .5, n=24)
-        for a in (-2.3, -1.4, -.5):
-            p.dash(a + R(-.1, .1), 34, 45, 5.5, INK, c=q, tail=.8)
+        B = [(x - 12 * s, y - 6, 8), (x - 2 * s, y - 14, 7)] + string([(x - 14 * s, y - 14), (x - 26 * s, y - 34), (x - 26 * s, y - 58)], [(0, 7), (.6, 6), (1, 4)])
+        B += string([(x + 2 * s, y - 16), (x + 16 * s, y - 36), (x + 12 * s, y - 64)], [(0, 7), (.6, 6.5), (1, 5)]) + [(x - 8 * s, y - 86, 7), (x + 30 * s, y - 66, 5), (x - 38 * s, y - 80, 4.5)]
+        liquid(p, B, COL, 4.8, 4.5)
     else:
-        q = (x - 6 * s, y - 70)
-        for a in (-2.9, -2.0, -1.1, -.1):
-            fat(p, polar(q, a, R(30, 38)), a, 4, 8, COL, 3.4, False)
-        p.stroke(ring_pts((x + 25 * s, y - 58), 12, 200, 330), 5, INK, .4, .6, n=30)
+        liquid(p, [(x - 14 * s, y - 98, 5.5), (x + 28 * s, y - 84, 4.5), (x + 32 * s, y - 78, 3.5), (x - 38 * s, y - 82, 3.5)], COL, 4, 3, light=False)
     return p
 
 
@@ -400,16 +434,17 @@ def plus(f, v):
 # --- the awakening ----------------------------------------------------------------------------------------------
 
 def spot(f, v):
-    """where the bottle will come down: a crooked ring of short wet strokes and a plus in it (three drawings that go round)"""
-    p = Page(230, 180, 1450 + f, None, 100)
+    """where the bottle will come down: its shadow on the floor, scrubbed in with a drying brush, thick in the middle, and the drops
+    that got there before it (three drawings that go round)"""
+    p = Page(270, 210, 1450 + f, None, 100)
     c = p.c
     R = p.rng.uniform
-    for a, ln, w in ((-20, 74, 10), (78, 40, 7), (140, 88, 11), (252, 58, 8.5)):
-        a += R(-6, 6) + 6 * f
-        p.stroke(ring_pts(c, R(92, 99), a, a + ln + R(-8, 8), .74), w, COL, .15, .6, .08, dry=.3)
-    for d in ((0, 1), (1, 0)):
-        l = R(17, 21)
-        p.stroke([(c[0] - d[0] * l, c[1] - d[1] * l * .8 + R(-2, 2)), (c[0] + d[0] * l, c[1] + d[1] * l * .8 + R(-2, 2))], 11, COL, .1, .15, .08, n=30)
+    for i, (y, x0, x1, w) in enumerate(((-58, -34, 40, 9), (-37, -70, 52, 13), (-14, -58, 94, 17), (9, -96, 78, 19), (31, -52, 84, 14), (52, -44, 22, 9))):
+        x0, x1 = x0 + R(-9, 9), x1 + R(-9, 9)
+        if (i + f) % 2:
+            x0, x1 = x1, x0
+        p.stroke([(c[0] + x0, c[1] + y + 5), (c[0] + (x0 + x1) / 2, c[1] + y - 2 + R(-3, 3)), (c[0] + x1, c[1] + y - 5)], w, COL, .2, .5, .1, dry=.45)
+    liquid(p, [(c[0] + x + R(-2, 2), c[1] + y + R(-2, 2), r) for x, y, r in ((-104, 34, 8), (-92, 46, 4.6), (84, -52, 5.4))], COL, 4, 3, light=False)
     return p
 
 
@@ -422,59 +457,52 @@ def drop(f, v):
 
 
 def fount(f, v):
-    """two needles shoot at the sky: two ropes of medicine go up · they lean apart, curl over and tear · it comes down round him in fat drops · the last"""
-    p = Page(420, 360, 1600 + f, (210, 320), 150)
+    """the needles shoot at the sky: two spurts, one far ahead of the other · the high one topples over and tears, the low one falls
+    in on itself · it comes down in lumps and strings · the last"""
+    p = Page(420, 384, 1600 + f, (210, 340), 150)
     x, y = p.c
-    R = p.rng.uniform
-
-    def rope(P, w, lw=5.6):
-        st = p.rng.bit_generator.state
-        for g, col in ((lw, INK), (0, COL)):
-            p.rng.bit_generator.state = st
-            o = lw * .25 if col == INK else 0
-            p.stroke([(a + o, b + o) for a, b in P], w + 2 * g, col, press=[(0, .3), (.3, .45), (.65, .8), (.88, 1)] + ROUND, rough=.05, n=120)
-        c = curve(P, 40)[9:33:4]
-        d = [(a - w * .12, b - w * .06) for a, b in c]
-        p.stroke(d, w * .2, WHT, .4, .5, .1, n=60)
     if f == 0:
-        rope([(x - 9, y), (x - 13, y - 90), (x - 24, y - 170), (x - 34, y - 236)], 34)
-        rope([(x + 9, y), (x + 11, y - 100), (x + 22, y - 196), (x + 26, y - 276)], 38)
+        B = string([(x, y - 4), (x + 4, y - 120), (x + 18, y - 206), (x + 22, y - 262)], [(0, 9), (.45, 11), (.72, 17), (.88, 30), (1, 20)])
+        B += string([(x + 30, y - 236), (x + 58, y - 262), (x + 66, y - 290)], [(0, 14), (.6, 6), (1, 9)]) + string([(x + 2, y - 214), (x - 34, y - 236), (x - 52, y - 222)], [(0, 13), (.6, 6), (1, 11)])
+        B += [(x + 10, y - 304, 9), (x - 66, y - 252, 6), (x - 26, y - 120, 7), (x + 34, y - 84, 6)]
+        liquid(p, B, COL, 6.5, 7)
     elif f == 1:
-        rope([(x - 9, y - 16), (x - 16, y - 120), (x - 42, y - 200), (x - 92, y - 218), (x - 130, y - 170), (x - 142, y - 110)], 32)
-        rope([(x + 9, y - 16), (x + 14, y - 140), (x + 38, y - 236), (x + 88, y - 262), (x + 132, y - 218), (x + 150, y - 140)], 37)
-        rope([(x + 1, y - 90), (x - 4, y - 190), (x + 2, y - 284)], 22)
-        for q, r, a in (((-66, -262), 12, -2.2), ((22, -284), 8, -1.4), ((-168, -196), 9, 2.4)):
-            fat(p, (x + q[0], y + q[1]), a, r, r * 2, COL, 4.6, False)
+        B = string([(x + 2, y - 14), (x + 4, y - 130), (x + 26, y - 230), (x + 82, y - 262), (x + 136, y - 220), (x + 158, y - 146)], [(0, 7), (.3, 9), (.5, 20), (.64, 24), (.76, 11), (.9, 27), (1, 14)])
+        B += string([(x + 20, y - 226), (x - 28, y - 262), (x - 84, y - 238), (x - 108, y - 176)], [(0, 18), (.4, 7), (.8, 19), (1, 10)]) + string([(x + 78, y - 250), (x + 86, y - 200), (x + 76, y - 168)], [(0, 14), (.5, 6), (1, 11)])
+        B += [(x + 168, y - 96, 12), (x - 114, y - 130, 10), (x - 128, y - 268, 7), (x + 36, y - 296, 9), (x + 180, y - 246, 8), (x - 40, y - 150, 8)]
+        liquid(p, B, COL, 6.5, 7)
     elif f == 2:
-        for q, r in (((-160, -92), 15), ((-122, -158), 19), ((-74, -120), 12), ((-40, -206), 17), ((10, -252), 13), ((40, -172), 20), ((92, -222), 14), ((100, -116), 11), ((136, -156), 19), ((164, -70), 13)):
-            fat(p, (x + q[0], y + q[1] + R(-10, 10)), 1.57 + q[0] * -.004, r, r * R(1.9, 2.8), COL if r != 14 else WHT, 5.4, r > 12)
+        B = string([(x - 124, y - 84), (x - 130, y - 40)], [(0, 6), (1, 17)]) + string([(x + 150, y - 150), (x + 168, y - 92), (x + 166, y - 56)], [(0, 6), (.6, 12), (1, 21)])
+        B += string([(x + 70, y - 220), (x + 88, y - 182), (x + 84, y - 150)], [(0, 7), (.5, 9), (1, 18)]) + string([(x + 8, y - 236), (x + 4, y - 196)], [(0, 7), (1, 16)])
+        B += [(x - 52, y - 122, 14), (x - 60, y - 140, 7), (x + 120, y - 96, 10), (x - 84, y - 170, 9), (x + 40, y - 96, 11), (x + 42, y - 112, 6), (x - 20, y - 60, 8)]
+        liquid(p, B, COL, 6, 6)
     else:
-        for q, r in (((-172, -26), 9), ((-116, -74), 11), ((-52, -44), 8), ((20, -84), 11), ((76, -30), 8), ((128, -66), 11), ((168, -18), 8)):
-            fat(p, (x + q[0], y + q[1] + R(-8, 8)), 1.57, r, r * 2.2, COL, 4.4, False)
+        B = [(x - 136, y - 12, 11), (x - 128, y - 24, 6), (x + 168, y - 14, 13), (x + 90, y - 74, 11), (x + 90, y - 90, 6), (x + 6, y - 100, 9), (x - 58, y - 44, 9), (x + 124, y - 30, 7), (x + 44, y - 24, 8)]
+        liquid(p, B, COL, 5, 5)
     return p
 
 
 # --- his feet -----------------------------------------------------------------------------------------------------
 
 def start(f, v):
-    """off on quick small feet: two short scuffs one behind the other · a little puff each · ticks"""
+    """off on quick small feet over a wet floor: two short scuffs one behind the other · each spits up a little · ticks"""
     p = Page(170, 90, 1700 + 40 * v + f, (136, 64), 50)
     x, y = p.c
     if f == 0:
         p.stroke([(x, y + 3), (x - 22, y + 1), (x - 42, y - 9)], 11, INK, .1, .8, .1, dry=.4)
         p.stroke([(x - 50, y + 3), (x - 66, y + 1), (x - 80, y - 6)], 7.5, INK, .1, .8, .1, dry=.4)
     elif f == 1:
-        p.cloud((x - 32, y - 5), 14, 5, WHT, 4, .8, False)
-        p.cloud((x - 74, y - 4), 9.5, 5, WHT, 3.6, .8, False)
+        B = string([(x - 14, y + 2), (x - 34, y), (x - 50, y - 16)], [(0, 3), (.5, 6), (1, 4)]) + string([(x - 66, y + 2), (x - 84, y - 6)], [(0, 3.4), (1, 4)]) + [(x - 62, y - 28, 5), (x - 100, y - 16, 3.4), (x - 38, y - 24, 3.4)]
+        liquid(p, B, COL, 4, 3.4, light=False)
     else:
-        p.stroke(ring_pts((x - 46, y - 10), 9, 160, 350), 4.6, INK, .4, .6, n=30)
-        p.stroke(ring_pts((x - 86, y - 7), 6, 170, 340), 4, INK, .4, .6, n=30)
+        p.stroke([(x - 34, y + 2), (x - 58, y)], 5, INK, .4, .6, .1, dry=.6)
+        liquid(p, [(x - 78, y - 26, 3.6), (x - 112, y - 12, 3), (x - 52, y - 24, 2.6)], COL, 3, 2, light=False)
     return p
 
 
 def stop(f, v):
-    """two little steps and he stands: a tick under each foot, the second one ahead · two small puffs · a curl"""
-    p = Page(170, 100, 1800 + 40 * v + f, (60, 74), 50)
+    """two little steps and he stands: a tick under each foot, the second one ahead · a little of it slops on ahead · a tick"""
+    p = Page(184, 100, 1800 + 40 * v + f, (60, 74), 50)
     x, y = p.c
     if f == 0:
         p.stroke([(x - 40, y + 3), (x - 18, y + 4), (x - 4, y)], 9, INK, .7, .2, .1)
@@ -482,11 +510,11 @@ def stop(f, v):
         for a in (-.35, -.8):
             p.dash(a, 14, 34, 7.5, INK, c=(x + 46, y), tail=.8)
     elif f == 1:
-        p.cloud((x + 6, y - 6), 11, 5, WHT, 3.8, .8, False)
-        p.cloud((x + 62, y - 9), 16, 5, WHT, 4.2, .82, False)
+        B = string([(x + 24, y + 2), (x + 54, y + 1), (x + 78, y - 18)], [(0, 3), (.6, 7), (1, 4)]) + [(x + 90, y - 32, 5), (x + 62, y - 26, 3.6), (x + 98, y - 10, 3.4), (x - 6, y - 4, 4), (x + 4, y, 4)]
+        liquid(p, B, COL, 4, 3.4, light=False)
     else:
-        p.stroke(ring_pts((x + 70, y - 14), 11, -200, 20), 5, INK, .4, .6, n=30)
-        p.stroke(ring_pts((x + 14, y - 8), 6, -190, 10), 4, INK, .4, .6, n=30)
+        p.stroke([(x + 40, y + 2), (x + 74, y)], 5.5, INK, .4, .6, .1, dry=.6)
+        liquid(p, [(x + 92, y - 20, 3.4), (x + 72, y - 34, 2.8)], COL, 3, 2, light=False)
     return p
 
 
