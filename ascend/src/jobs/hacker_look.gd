@@ -100,27 +100,37 @@ static func headphones(ci: CanvasItem, j: Rig.Joints, awake: float) -> void:
 	Ink.form(ci, CUP_U, c, fw, up, Pal.HACKER, Pal.DARK, LINE * j.s, Vector2(-4.8, -0.4))
 
 
-## The laptop in the back hand. `second` 0..1: how far the awakened second screen has swung out.
-static func laptop(ci: CanvasItem, j: Rig.Joints, second: float) -> void:
-	laptop_at(ci, j.hand(false), j.weapon_dir(false), j.weapon_dir(true), j.s, second)
+## The laptop in the back hand. `second` 0..1: how far the awakened second screen has swung out. `tuck` 0..1:
+## shut and flat under his arm, its lid toward us (the win gesture).
+static func laptop(ci: CanvasItem, j: Rig.Joints, second: float, tuck: float = 0.0) -> void:
+	laptop_at(ci, j.hand(false), j.weapon_dir(false), j.weapon_dir(true), j.s, second, tuck)
 
 
 ## `d` = along the keys toward the hinge, `lid` = from the hinge up the screen.
-static func laptop_at(ci: CanvasItem, hand: Vector2, d: Vector2, lid: Vector2, s: float, second: float) -> void:
+static func laptop_at(ci: CanvasItem, hand: Vector2, d: Vector2, lid: Vector2, s: float, second: float, tuck: float = 0.0) -> void:
 	var n := Vector2(d.y, -d.x)                      # up off the keys
 	var z := (d * DEPTH.x + n * DEPTH.y) * s
 	var a := hand + (d * -11.0 + n * 4.0) * s        # near edge, his side
 	var hinge := a + d * (BASE_L * s)
 	var up := lid * (LID_H * s)
+	if tuck > 0.0:
+		# from the way it lies in front of him to a flat board behind his body, the hand on its front corner
+		a = a.lerp(hand + Vector2(0.5, 6.0) * s, tuck)
+		hinge = hinge.lerp(hand + Vector2(-25.0, 3.5) * s, tuck)
+		z = z.lerp(Vector2(1.5, -19.0) * s, tuck)
+		up = up.lerp(a - hinge, tuck)
+		second = 0.0
 	if second > 0.01:
 		# the second screen: the two stand on one edge like the pages of a book, so it is the first one mirrored in
 		# that edge. It folds away with the lid.
 		var out := second * clampf((lid.dot(d) + 0.9) * 1.6, 0.0, 1.0)
 		if out > 0.01:
 			Ink.form(ci, PANEL_U, hinge, (lid * (2.0 * z.dot(lid)) - z) * out, up, Pal.HACKER_B, Pal.DARK, LINE * s, Vector2(0.5, 0.5), 1)
-	Ink.form(ci, PANEL_U, a, z, d * (BASE_L * s), Pal.LIGHT, Pal.DARK, LINE * s, Vector2(0.5, 0.5), 1)
+	# (tucked: its lower half shows under the lid as a white edge)
+	Ink.form(ci, PANEL_U, a + Vector2(0.0, 4.0 * s * tuck), z, hinge - a, Pal.LIGHT, Pal.DARK, LINE * s, Vector2(0.5, 0.5), 1)
 	# the keys: one grey patch
-	Ink.stroke(ci, a + z * 0.5 + d * (8.0 * s), a + z * 0.5 + d * (19.0 * s), 3.6 * s, Pal.MID)
+	if tuck <= 0.0:
+		Ink.stroke(ci, a + z * 0.5 + d * (8.0 * s), a + z * 0.5 + d * (19.0 * s), 3.6 * s, Pal.MID)
 	Ink.form(ci, PANEL_U, hinge, z, up, Pal.HACKER, Pal.DARK, LINE * s, Vector2(0.5, 0.5), 1)
 
 

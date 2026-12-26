@@ -1255,6 +1255,7 @@ func take_hit(h: Hit) -> bool:
 		return false
 	if is_invuln():
 		return false                    # (a skill's own cast, the beat after a hit, a cinematic: nothing is shown)
+	stop_win()                          # (even one that his shield will catch)
 	h.amount = h.amount * (1.0 - stats.get_stat(&"def")) * stats.get_stat(&"taken_mul")
 	emit1(&"pre_hurt", h)
 	if h.amount <= 0.0:

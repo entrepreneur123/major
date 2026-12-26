@@ -67,7 +67,7 @@ func _stick(v: Vector2) -> void:
 
 ## Roll until the next round begins (or `most` frames). Returns what was seen.
 func _roll(most: int = 200, each: Callable = Callable()) -> Dictionary:
-	var r := {"start": -1.0, "len": 0.0, "stood": 0.0, "end": -1.0, "next": -1.0, "leap": -1.0, "land": -1.0, "cut": "", "lock": false}
+	var r := {"start": -1.0, "len": 0.0, "stood": 0.0, "end": -1.0, "next": -1.0, "leap": -1.0, "land": -1.0, "cut": "", "lock": false, "lift": 0.0}
 	var t0 := G.t
 	var st := d.stage
 	var hold := Vector2.ZERO
@@ -81,6 +81,8 @@ func _roll(most: int = 200, each: Callable = Callable()) -> Dictionary:
 				hold = Vector2(float(p.act.hold[0]), float(p.act.hold[1]))
 			if p.act_frac() >= hold.x - 0.001 and p.act_frac() <= hold.y:
 				r.stood += G.dt
+				if p.act_frac() >= hold.x + 0.08:
+					r.lift = maxf(float(r.lift), absf(p.j.p[Rig.J_FT_F].y - p.j.p[Rig.J_FT_B].y))
 			if d._leaping or d.phase != Director.Phase.CLEAR:
 				r.lock = true                 # it plays where it must not
 		elif float(r.start) >= 0.0 and float(r.end) < 0.0:
@@ -141,7 +143,9 @@ func _main() -> void:
 		_check("%s: the next round begins when it did" % spot[0], absf(float(w.next) - float(o.next)) < 0.0005, "%.3f / %.3f" % [w.next, o.next])
 		_check("%s: he stands where he stood" % spot[0], (w.pos as Vector2).distance_to(o.pos) < 0.01 and bool(w.rng) == bool(o.rng))
 		_check("%s: never over the next round or in the leap" % spot[0], not w.lock)
-		if spot[1] != home:
+		if spot[1] == home:
+			_check("at home: both feet on the floor while the pose stands", float(w.lift) < 2.6, "%.1f px apart at most" % w.lift)
+		else:
 			_check("%s: he leaps and lands in time" % spot[0], float(w.leap) >= 0.0 and float(w.next) - float(w.land) > 0.04,
 				"leaps %.3f (without it %.3f), lands %.3f before the next round" % [w.leap, o.leap, float(w.next) - float(w.land)])
 

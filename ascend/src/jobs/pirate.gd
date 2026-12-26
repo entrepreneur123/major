@@ -236,7 +236,7 @@ static var C_WIN: Array = Rig.clip(STANCE_P, [
 	{"t": 0.21, "p": {"torso": -6, "head": 4, "armF": 42, "elbowF": 128, "armB": 58, "elbowB": 44, "legF": 14, "kneeF": 4, "legB": -14, "kneeB": 2, "squash": 0.02}, "e": "out_back"},
 	{"t": W_SPIN1, "p": {"torso": -4, "head": 8, "armB": 50, "elbowB": 54, "armF": 42, "elbowF": 128, "legF": 14, "kneeF": 4, "legB": -14, "kneeB": 2}},
 	{"t": W_BELT, "p": {"torso": 3, "head": 8, "armF": 38, "elbowF": 132, "armB": -34, "elbowB": 80, "weaponB": -64, "legF": 22, "kneeF": 12, "legB": -14, "kneeB": 6, "squash": -0.05}, "e": "in_out_quad"},
-	{"t": 0.62, "p": {"torso": -15, "spine": -8, "head": -2, "armF": 50, "elbowF": 124, "weaponF": 90, "armB": -42, "elbowB": 86, "weaponB": -62, "legF": 30, "kneeF": 12, "legB": -10, "kneeB": 0, "rootX": -3, "squash": 0.03}, "e": "out_back"},
+	{"t": 0.62, "p": {"torso": -15, "spine": -8, "head": -2, "armF": 50, "elbowF": 124, "weaponF": 90, "armB": -42, "elbowB": 86, "weaponB": -62, "legF": 26, "kneeF": 11, "legB": -14, "kneeB": 4, "rootX": -3, "squash": 0.03}, "e": "out_back"},
 	{"t": 0.86, "hold": true, "p": {"torso": -13, "head": 0, "squash": 0.0}},
 	{"t": 1.0, "p": {}, "e": "in_out_quad"},
 ], {"lag": {"head": 0.03}})

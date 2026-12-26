@@ -1460,14 +1460,6 @@ func draw_back(ci: CanvasItem, j: Rig.Joints) -> void:
 		_draw_blade(ci, j, false, BLADE_AWAKE if _look_awake else TR_LEFT_BLADE, false)
 	elif _look_awake:
 		_draw_blade(ci, j, false, BLADE_B, false)
-	var wf := win_frac(ci)
-	if _win_passes(wf):
-		var length := BLADE_AWAKE if _look_awake else BLADE
-		if wf > 0.5:
-			_draw_homing(ci, j, length, wf)
-		else:
-			_draw_blade(ci, j, true, length, false)
-		Ink.disc(ci, j.p[Rig.J_HEAD], j.head_r - 1.0, Pal.LIGHT)
 
 
 func draw_front(ci: CanvasItem, j: Rig.Joints) -> void:
@@ -1477,6 +1469,11 @@ func draw_front(ci: CanvasItem, j: Rig.Joints) -> void:
 	var hc := j.p[Rig.J_HEAD]
 	var hr := j.head_r
 	var armed := p != null and G.t < _ambush_until
+	var wf := win_frac(ci)
+	if _win_passes(wf):
+		_draw_sword(ci, j, p, wf, armed)
+		Ink.disc(ci, hc, hr, Pal.DARK)
+		Ink.disc(ci, hc, hr - Rig.LW, Pal.LIGHT)
 	# THE HEAD WRAP — what says "ninja": one ink band round the head, a slit to see through, a knot behind
 	var mid := hc + up * (hr * 0.2)
 	Ink.seg(ci, mid - fw * (hr * 0.9), mid + fw * (hr * 0.9), hr * 0.56, Pal.DARK)
@@ -1489,22 +1486,26 @@ func draw_front(ci: CanvasItem, j: Rig.Joints) -> void:
 	elif armed:
 		ec = Pal.NINJA_B
 	Ink.stroke(ci, eye - fw * el, eye + fw * el, 1.9 if not armed else 2.6, ec)
-	# 닌자도, reverse grip. It slides into the sheath during the sheathe.
+	if not _win_passes(wf):
+		_draw_sword(ci, j, p, wf, armed)
+
+
+## 닌자도, reverse grip. It slides into the sheath during the sheathe.
+func _draw_sword(ci: CanvasItem, j: Rig.Joints, p: Player, wf: float, armed: bool) -> void:
 	var length := BLADE_AWAKE if _look_awake else BLADE
 	if p != null and p.acting() and _act_id(p) == &"ninja_skill" and _sk_sheathed:
 		var k2 := clampf((p.act_t - SK_SHEATHE - 0.03) / (SK_BOOM - SK_SHEATHE - 0.05), 0.0, 1.0)
 		if p.act_t > SK_DUR - 0.06:
 			k2 = 0.0
 		length *= 1.0 - k2
-	var wf := win_frac(ci)
-	if not _win_passes(wf):
-		if wf > W_MOUTH - 0.05:
-			_draw_homing(ci, j, length, wf)
-		else:
-			_draw_blade(ci, j, true, length, armed)
+	if wf > W_MOUTH - 0.05:
+		_draw_homing(ci, j, length, wf)
+	else:
+		_draw_blade(ci, j, true, length, armed)
 
 
-## The two moments of the win gesture in which the blade goes past his head: it passes behind it, the face is free.
+## The two moments of the win gesture in which the blade goes past his head: it passes behind it (the head is
+## drawn again over it), the face is free.
 static func _win_passes(f: float) -> bool:
 	return (f > 0.07 and f < W_MOUTH - 0.05) or (f > 0.87 and f < 0.96)
 

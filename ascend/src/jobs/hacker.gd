@@ -195,6 +195,30 @@ static func _sk_clip(base: PackedFloat32Array) -> Array:
 
 static var C_QUIT: Array = _sk_clip(STANCE_H)
 
+## The win gesture: the lid is clapped shut, the laptop goes flat under his arm (_win_tuck), and with the other
+## hand on the headphones, its elbow out behind him, he nods to what he hears.
+const W_SHUT := 0.21
+const W_TUCK := 0.40
+static var C_WIN: Array = Rig.clip(STANCE_H, [
+	{"t": 0.0, "p": {}},
+	Keys.k(0.11, [98, 38, 156], [34, 50, 94], {"torso": -5, "spine": -5, "twist": -2, "squash": 0.04, "rootX": -2, "head": 2, "legF": 19, "kneeF": 3, "legB": -13, "kneeB": 5}, "out_quad"),
+	_keys(W_SHUT, Vector2(1.0, 8.0), 264.0, [12, 56, 84], {"torso": 16, "spine": 14, "twist": 3, "squash": -0.09, "head": 8, "legF": 28, "kneeF": 32, "legB": -20, "kneeB": 14}, "in_quad"),
+	_keys(0.255, Vector2(1.0, 8.0), 267.0, [14, 56, 85], {"torso": 14, "spine": 13, "twist": 3, "squash": -0.08, "head": 8, "legF": 27, "kneeF": 29, "legB": -19, "kneeB": 13}),
+	Keys.k(0.33, [-34, 150, 280], [-18, 78, 92], {"torso": 0, "spine": 10, "twist": 0, "squash": 0.02, "head": 4, "legF": 23, "kneeF": 12, "legB": -14, "kneeB": 7}, "in_quad"),
+	Keys.k(W_TUCK, [-92, 253, 282], [-46, 92, 100], {"torso": -10, "spine": 7, "twist": -1, "squash": 0.03, "head": -3, "legF": 18, "kneeF": 1, "legB": -13, "kneeB": 5}, "out_quad"),
+	Keys.k(0.50, [-115, 255, 282], [-46, 92, 100], {"torso": -5, "spine": 14, "twist": -1, "squash": -0.03, "head": 16, "legF": 19, "kneeF": 11, "legB": -13, "kneeB": 11}, "in_out_sine"),
+	Keys.k(0.595, [-97, 254, 282], [-46, 92, 100], {"torso": -8, "spine": 9, "twist": -1, "squash": 0.0, "head": 0, "legF": 18, "kneeF": 3, "legB": -13, "kneeB": 6}, "in_out_sine"),
+	Keys.k(0.69, [-115, 255, 282], [-46, 92, 100], {"torso": -5, "spine": 14, "twist": -1, "squash": -0.03, "head": 16, "legF": 19, "kneeF": 11, "legB": -13, "kneeB": 11}, "in_out_sine"),
+	Keys.k(0.785, [-97, 254, 282], [-46, 92, 100], {"torso": -8, "spine": 9, "twist": -1, "squash": 0.0, "head": 1, "legF": 18, "kneeF": 3, "legB": -13, "kneeB": 6}, "in_out_sine"),
+	Keys.k(0.89, [10, 90, 246], [4, 72, 92], {"torso": 0, "spine": 7, "twist": 0, "squash": -0.02, "head": 4, "legF": 17, "kneeF": 8, "legB": -12, "kneeB": 8}, "in_out_quad"),
+	{"t": 1.0, "p": {}, "e": "out_quad"},
+])
+
+
+## How far the shut laptop has gone flat under his arm at `f` of the gesture.
+static func _win_tuck(f: float) -> float:
+	return smoothstep(0.26, W_TUCK, f) * (1.0 - smoothstep(0.785, 0.88, f))
+
 # ---- the awakening (seconds) ----------------------------------------------------------------------------------------
 const CINE_DUR := 1.75
 const CINE_T_TAPS: Array[float] = [0.16, 0.26, 0.36, 0.45, 0.53]
@@ -330,6 +354,15 @@ func skill(p: Player) -> Dictionary:
 		Sfx.play(&"ui_deny", 0.7)
 		return {}
 	return _act_quit
+
+
+func win_clip() -> Dictionary:
+	return win(&"hacker_win", C_WIN, 0.78, [W_TUCK, 0.785], {"events": [{"t": W_SHUT, "fn": _win_shut_lid}]})
+
+
+func _win_shut_lid(_p: Player) -> void:
+	Sfx.play(&"ui_tap", 0.8, 0.7)
+	Sfx.play(&"ui_flip", 0.4, 0.8)
 
 
 func update(p: Player, _dt: float) -> void:
@@ -1021,7 +1054,7 @@ func _grown() -> float:
 
 
 func draw_back(ci: CanvasItem, j: Rig.Joints) -> void:
-	Look.laptop(ci, j, _grown() if _is_hero(ci, j) else (1.0 if _awake() else 0.0))
+	Look.laptop(ci, j, _grown() if _is_hero(ci, j) else (1.0 if _awake() else 0.0), _win_tuck(win_frac(ci)))
 
 
 func draw_front(ci: CanvasItem, j: Rig.Joints) -> void:

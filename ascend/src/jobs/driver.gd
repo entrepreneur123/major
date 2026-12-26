@@ -167,6 +167,30 @@ static var C_KICK: Array = Rig.clip(STANCE_D, [
 	_f(1.0, FREE_F, FREE_B, {"torso": 4, "rootX": 2, "legF": -14, "kneeF": 6, "legB": 20, "kneeB": 8}, "settle"),
 ], {"lag": {"head": 0.03}})
 
+## The win gesture: the tyre goes down on its edge behind him, he leans on it with one hand, the other thumb
+## goes up, and he rocks a little to it (_win_stood = the tyre, _draw_thumb).
+const W_DOWN := 0.25
+const W_THUMB := 0.42
+const W_TYRE := Vector2(-21.0, -39.2)    # where his palm lies on it, from his feet
+static var C_WIN: Array = Rig.clip(STANCE_D, [
+	{"t": 0.0, "p": {}},
+	_k(0.11, 12, 11, 74, 9, {"torso": 0, "spine": 0, "twist": 1, "squash": 0.04, "head": 2, "legF": 20, "kneeF": 4, "legB": -16, "kneeB": 3}, "out_quad"),
+	_f(W_DOWN, [-6, 52, 60], [-51, 23, -28], {"torso": -3, "spine": 4, "twist": -2, "squash": -0.08, "head": 6, "legF": 26, "kneeF": 22, "legB": -16, "kneeB": 18}, "in_out_quad"),
+	_f(0.33, [22, 104, 120], [-35, 9, -26], {"torso": -11, "spine": -2, "twist": -3, "squash": -0.02, "head": 6, "legF": 22, "kneeF": 11, "legB": -13, "kneeB": 12}, "in_out_quad"),
+	_f(W_THUMB, [74, 32, 100], [-29, 9, -20], {"torso": -17, "spine": -7, "twist": -2, "squash": 0.03, "head": 4, "legF": 20, "kneeF": 1, "legB": -13, "kneeB": 7}, "out_back"),
+	_f(0.53, [70, 42, 100], [-34, 9, -25], {"torso": -12, "spine": -2, "twist": -3, "squash": -0.03, "head": 9, "legF": 22, "kneeF": 10, "legB": -13, "kneeB": 11}, "in_out_sine"),
+	_f(0.64, [74, 34, 100], [-29, 9, -20], {"torso": -17, "spine": -7, "twist": -2, "squash": 0.02, "head": 3, "legF": 20, "kneeF": 1, "legB": -13, "kneeB": 7}, "in_out_sine"),
+	_f(0.75, [70, 42, 100], [-34, 9, -25], {"torso": -12, "spine": -2, "twist": -3, "squash": -0.03, "head": 9, "legF": 22, "kneeF": 10, "legB": -13, "kneeB": 11}, "in_out_sine"),
+	_f(0.84, [66, 38, 90], [-33, 10, -23], {"torso": -11, "spine": -3, "twist": -2, "squash": 0.0, "head": 5, "legF": 21, "kneeF": 6, "legB": -14, "kneeB": 8}, "in_out_sine"),
+	{"t": 1.0, "p": {}, "e": "in_out_quad"},
+], {"lag": {"head": 0.03}})
+
+
+## How far the tyre stands behind him at `f` of the gesture (0 = in his hands).
+static func _win_stood(f: float) -> float:
+	return smoothstep(0.08, W_DOWN, f) * (1.0 - smoothstep(0.82, 0.97, f))
+
+
 ## 자동차 돌진: into the car ...
 const WHEEL_F: Array[float] = [52.0, 34.0, 90.0]
 const WHEEL_B: Array[float] = [44.0, 46.0, 90.0]
@@ -364,6 +388,23 @@ func update(p: Player, dt: float) -> void:
 		_head_x = x
 		_wind_v += ((ahead - _wind) * 120.0 - _wind_v * 13.0) * dt
 		_wind = clampf(_wind + _wind_v * dt, -0.2, 1.2)
+
+
+func win_clip() -> Dictionary:
+	return win(&"driver_win", C_WIN, 0.76, [W_THUMB, 0.84], {"events": [{"t": W_DOWN, "fn": _win_down}, {"t": 0.38, "fn": _win_thumb}]})
+
+
+## (the tyre may still be rolling home)
+func win_ready() -> bool:
+	return not _away() and not _car
+
+
+func _win_down(_p: Player) -> void:
+	Sfx.play(&"jump_land", 0.4, 1.2)
+
+
+func _win_thumb(_p: Player) -> void:
+	Sfx.play(&"ui_flip", 0.35, 1.2)
 
 
 ## He holds the tyre like a steering wheel, and now and then he steers.
@@ -1140,8 +1181,20 @@ func draw_front(ci: CanvasItem, j: Rig.Joints) -> void:
 	if not hero or not _away():
 		_draw_tyre(ci, j, hero, false)
 	Look.cap(ci, j, _awake(), _wind if hero else 0.12, G.t * 15.0)
+	_draw_thumb(ci, j)
 	if hero and _car:
 		_draw_car_front(ci)
+
+
+## The thumb of the win gesture: one short stroke up from the fist.
+func _draw_thumb(ci: CanvasItem, j: Rig.Joints) -> void:
+	var f := win_frac(ci)
+	var k := smoothstep(0.32, W_THUMB, f) * (1.0 - smoothstep(0.84, 0.92, f))
+	if k <= 0.0:
+		return
+	var h := j.hand(true)
+	Ink.disc(ci, h, 3.4 * j.s, Pal.DARK)
+	Ink.stroke(ci, h, h + Vector2(-1.5, -9.0 * k) * j.s, 3.8 * j.s, Pal.DARK)
 
 
 ## In his hands, on the floor before the kick, or on the tail of the car. `behind`: only what lies behind him.
@@ -1168,6 +1221,14 @@ func _draw_tyre(ci: CanvasItem, j: Rig.Joints, hero: bool, behind: bool) -> void
 			spin -= _tail_k * 3.0
 		gear = float(_gear) / float(_top())
 		r *= 1.0 + 0.16 * _pop * _pop
+	var stood := _win_stood(win_frac(ci))
+	if stood > 0.0:
+		# its rim comes to lie under his palm: the bigger one stands a little further back
+		var up := W_TYRE.y * j.s + r
+		var x := W_TYRE.x * j.s - sqrt(maxf(r * r - up * up, 0.0))
+		c = Vector2(lerpf(c.x, x, stood), lerpf(c.y, -r, stood * stood))
+		back = c.x < j.p[Rig.J_SH].x - 5.0 * j.s
+		spin -= 1.6 * stood
 	if back == behind:
 		Look.tyre(ci, c, r, spin, awake, 1.0, 1.0, 1.0, 0.0, gear)
 

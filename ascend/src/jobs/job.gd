@@ -44,7 +44,7 @@ extends RefCounted
 ##     static var C_WIN: Array = Rig.clip(MY_STANCE, [ ...keys... ])
 ##     func win_clip() -> Dictionary:
 ##         return win(&"boxer_win", C_WIN, 0.68, [0.34, 0.72], {"events": [{"t": 0.34, "fn": _ev_win}]})
-##   the third number is its length (0.6 - 0.75 s), [from, to] the stretch in which THE pose stands.
+##   the third number is its length (0.6 - 0.8 s), [from, to] the stretch in which THE pose stands.
 ##   The keys: 0 .. about 0.2 anticipation (small, the other way) · the pose reached by about 0.35, with a
 ##   little overshoot · held to about 0.72, about 0.25 s, still drifting (a moving hold) · and back to the
 ##   stance, so that nothing snaps when it ends (the last key is the bare stance: {"t": 1.0, "p": {}}).
@@ -54,8 +54,11 @@ extends RefCounted
 ##   kit in the job's accent, at most one soft sound.
 ##   A prop that does something of its own (a lid that shuts, a pan in the air) is drawn from win_frac(ci),
 ##   never from a variable that somebody has to reset: when the gesture is cut the prop is simply back.
-##   Look at it:   S/fms.sh <worktree> <job> win    (motion_sheet --ms=win)   and   S/fstrip.sh .. win
-##   Check it:     --tool=win_check --play --nosave --fixed --job=<id>
+##   A prop that may be out of his hands when the round ends (a tyre that still rolls): win_ready().
+##   A clip whose arm goes round more than half a turn: take the turn out again (batter.gd _move_start/_end).
+##   Look at it:   motion_sheet --ms=win (every frame of it) and --ms=winreal (on the real screen);
+##                 again with --ms-awake: the awakened weapon is longer, or there are two of it.
+##   Check it:     --tool=win_check --play --nosave --fixed --seed=1 --stage=5 --autopick=0.05 --job=<id>
 ##   (None yet for: boxer, fireman, fisher, carp, magic, tamer. Without one the hero just stands there.)
 ##
 ## ---- Dealing damage --------------------------------------------------------------------------------
