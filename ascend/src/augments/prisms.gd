@@ -1017,8 +1017,11 @@ static func _burst(p: Player) -> void:
 		st.n += 1
 		var at := e.position
 		var key := e.get_instance_id()
-		# the share is of what was dealt; the burst goes through the damage multiplier again, so take it out
+		# the share is of what was dealt; the burst goes through the damage multiplier again, and an elite
+		# caught in it through 보스 사냥 again, so take both out
 		var amount := h.amount * BURST_SHARE / maxf(p.stats.get_stat(&"dmg_mul"), 0.01)
+		if e.is_boss or e.is_elite:
+			amount /= maxf(p.stats.get_stat(&"big_dmg"), 0.01)
 		p.world.defer(0.0, func() -> void: _burst_fire(p, key, at, amount))
 	p.on(&"crit", on_crit, &"prism")
 

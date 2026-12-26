@@ -191,10 +191,10 @@ static func start(id: StringName, p: Player) -> void:
 
 # --- shared ---------------------------------------------------------------------------------------------
 
-## Damage +k. A repeat that carries its damage as flat with mult 0 (두 번 치기, 치명타 덤) was already
-## scaled by the hit it repeats.
+## Damage +k. A hit with mult 0 carries what another hit was worth as flat damage (두 번 치기, 스킬 한 번 더,
+## 튕기는 평타, 터지는 치명타, 치명타 덤): the bonus is already in it and must not be counted a second time.
 static func _boost(h: Hit, k: float) -> void:
-	if h.echo and h.mult == 0.0:
+	if h.mult == 0.0:
 		return
 	h.mult *= 1.0 + k
 	h.flat *= 1.0 + k

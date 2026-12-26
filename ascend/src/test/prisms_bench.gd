@@ -8,7 +8,7 @@ extends Node
 ##   one    one big elite, and one small one
 ## A "round" (what 시작이 반 and 방패 세 개 count) lasts --pb-round seconds. Under 40 % health he is filled up again.
 ## Prints  PB mode=.. job=.. seed=.. id=.. dps=.. (damage that found health, per second) kills=.. lost=.. (health
-## it cost, in % of the maximum per minute, whatever he got back taken off) hits=.. fired=..
+## it cost, in % of the maximum per minute, whatever he got back taken off) hits=.. fired=.. casts=..
 
 const CROWD: Array[StringName] = [&"grunt", &"grunt", &"grunt", &"slime", &"slime", &"slinger", &"grunt"]
 
@@ -102,8 +102,8 @@ func step() -> void:
 			if c.begins_with("prism:"):
 				id = c.substr(6)
 		var n: Dictionary = p.vars.get(&"prism_count", {})
-		print("PB mode=%s job=%s seed=%s id=%s dps=%.2f kills=%d lost=%.1f hits=%d fired=%d" % [_mode, p.job.id, G.args.get("seed", "1"), id,
-			_dealt / _len, _kills, _filled / p.max_hp * 100.0 / _len * 60.0, _hits, int(n.get(StringName(id), 0))])
+		print("PB mode=%s job=%s seed=%s id=%s dps=%.2f kills=%d lost=%.1f hits=%d fired=%d casts=%d" % [_mode, p.job.id, G.args.get("seed", "1"), id,
+			_dealt / _len, _kills, _filled / p.max_hp * 100.0 / _len * 60.0, _hits, int(n.get(StringName(id), 0)), p.cast_id])
 		get_tree().quit()
 		_t0 = INF
 
