@@ -172,13 +172,14 @@ func resume_run() -> bool:
 	var p := world.player
 	for i in ids.size():
 		var cid := String(ids[i])
-		if cid == "awaken":
+		if cid == "awaken" or cid.begins_with("awaken:"):
 			if p.job == null or p.awakened:
 				continue
+			_set_form(p, cid.get_slice(":", 1) if cid.contains(":") else "")
 			p.job.awaken(p)
 			p.awakened = true
 			p.refresh_stats()
-			picks.append({"id": "awaken", "kind": "awaken", "name": p.job.awaken_name, "glyph": "각", "job_id": p.job.id, "stage": int(at[i])})
+			picks.append(_awaken_pick(p, int(at[i])))
 			continue
 		var card := deck.debug_card(cid, p)
 		if card.is_empty():
@@ -225,7 +226,9 @@ func _pick_ids() -> Array:
 	var ids: Array = []
 	var at: Array = []
 	for rec: Dictionary in picks:
-		var cid := "awaken" if String(rec.get("kind", "")) == "awaken" else String(rec.get("id", ""))
+		var cid := String(rec.get("id", ""))
+		if String(rec.get("kind", "")) == "awaken" and not cid.begins_with("awaken:"):
+			cid = "awaken"
 		if cid == "":
 			continue
 		ids.append(cid)
@@ -363,10 +366,11 @@ func _fast_forward(to_stage: int, _job_id: StringName) -> void:
 		if r == Cfg.Round.NONE:
 			continue
 		if r == Cfg.Round.AWAKEN:
+			_set_form(p, "")
 			p.job.awaken(p)
 			p.awakened = true
 			p.refresh_stats()
-			picks.append({"id": "awaken", "kind": "awaken", "name": p.job.awaken_name, "glyph": "각", "job_id": p.job.id, "stage": s})
+			picks.append(_awaken_pick(p, s))
 			continue
 		var card := _bot_choice(deck.hand(r, s, p))
 		if not card.is_empty():
@@ -435,6 +439,21 @@ func _open_round() -> void:
 		_resume = {}
 		_checkpoint(stage, false)
 		world.paused = true
+		var forms := _form_cards(p.job)
+		if not forms.is_empty():
+			# The awakening is a CHOICE (Job.awaken_forms): its forms are dealt as cards on the augment
+			# screen. No reroll for this hand; a run saved here comes back to the same cards.
+			_hand = forms
+			Pad.reset()
+			if G.ui != null and G.ui_rounds and G.ui.has_method("open_augment"):
+				G.ui.open_augment({
+					"stage": stage, "round": _round, "title": Cfg.ROUND_LABEL[_round], "sub": Cfg.ROUND_SUB[_round], "cards": _hand,
+					"rerolls_left": maxi(rerolls_left, 1), "can_reroll": false, "on_reroll": func() -> Array: return [],
+				}, _on_form_pick)
+				_auto_at = G.rt + float(G.args.get("autopick", "0")) if G.args.has("autopick") else -1.0
+			else:
+				_on_form_pick(_form_choice(forms))
+			return
 		if G.ui != null and G.ui_rounds and G.ui.has_method("open_awaken"):
 			G.ui.open_awaken(p.job, _on_awaken_confirmed)
 			_auto_at = G.rt + float(G.args.get("autopick", "0")) if G.args.has("autopick") else -1.0
@@ -572,6 +591,65 @@ func _pick_beat(card: Dictionary) -> void:
 		fx.text(p.chest() + Vector2(0, -60), label, Pal.DARK, 26, 1.1)
 
 
+# --- awakening forms (Job.awaken_forms) ---------------------------------------------------------------------
+
+## The cards of an awakening that is a choice ([] = the job has ONE awakening: the hold panel).
+func _form_cards(job: Job) -> Array:
+	var out: Array = []
+	if job == null:
+		return out
+	for f: Dictionary in job.awaken_forms():
+		var fid := String(f.get("id", ""))
+		var nm := String(f.get("name", job.awaken_name))
+		out.append({
+			"id": "awaken:%s" % fid, "kind": "awaken", "form": StringName(fid), "job_id": job.id, "name": nm, "glyph": "각",
+			"head": String(f.get("tags", "")), "tier": 0, "value": "", "rarity": JobDB.rarity(job.id),
+			"title": String(f.get("title", "")), "line": String(f.get("tagline", "")), "lines": f.get("lines", []), "delta": "",
+			"detail": String(f.get("tagline", "")), "group": "", "count": 0, "build": "", "fit": false, "float": nm,
+			"accent": f.get("accent", Pal.AWAKEN), "icon": f.get("icon", &""),
+		})
+	return out
+
+
+## The form card a test asks for (`--form=<id>`), else the first.
+func _form_choice(cards: Array) -> Dictionary:
+	var want := "awaken:%s" % String(G.args.get("form", ""))
+	for c: Dictionary in cards:
+		if String(c.get("id", "")) == want:
+			return c
+	return {} if cards.is_empty() else cards[0]
+
+
+## Before awaken(): a job with forms takes the form `fid` ("" or one it no longer has: --form, else the first).
+func _set_form(p: Player, fid: String) -> void:
+	var cards := _form_cards(p.job)
+	if cards.is_empty():
+		return
+	var pick: Dictionary = {}
+	for c: Dictionary in cards:
+		if String(c.form) == fid:
+			pick = c
+	if pick.is_empty():
+		pick = _form_choice(cards)
+	p.job.set_awaken_form(pick.form)
+
+
+## What an awakening leaves in the run's picks: id "awaken", or "awaken:<form>" for a job with forms.
+func _awaken_pick(p: Player, at_stage: int) -> Dictionary:
+	var rec := {"id": "awaken", "kind": "awaken", "name": p.job.awaken_name, "glyph": "각", "job_id": p.job.id, "stage": at_stage}
+	if p.job.awaken_form != &"":
+		rec["id"] = "awaken:%s" % p.job.awaken_form
+		rec["form"] = String(p.job.awaken_form)
+	return rec
+
+
+## A form card was taken: the job is told, and the awakening goes on as it always does.
+func _on_form_pick(card: Dictionary) -> void:
+	var p := world.player
+	_set_form(p, String(card.get("form", "")))
+	_on_awaken_confirmed()
+
+
 func _on_awaken_confirmed() -> void:
 	var p := world.player
 	world.paused = false
@@ -600,7 +678,7 @@ func _on_awaken_confirmed() -> void:
 		p.cd_dash.reset()
 		p.set_invuln(1.5)
 		world.fx.letterbox(false)
-		picks.append({"id": "awaken", "kind": "awaken", "name": p.job.awaken_name, "glyph": "각", "job_id": p.job.id, "stage": stage})
+		picks.append(_awaken_pick(p, stage))
 		_picked = true
 		_checkpoint(stage, true)
 		_intro())
@@ -808,7 +886,11 @@ func _auto_resolve() -> void:
 	if G.ui != null and G.ui.has_method("close_screen"):
 		G.ui.call("close_screen")
 	if _round == Cfg.Round.AWAKEN:
-		_on_awaken_confirmed()
+		var forms := _form_cards(world.player.job)
+		if forms.is_empty():
+			_on_awaken_confirmed()
+		else:
+			_on_form_pick(_form_choice(forms))
 	else:
 		_on_pick(_bot_choice(_hand))
 

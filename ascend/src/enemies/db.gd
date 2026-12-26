@@ -48,8 +48,6 @@ const AFFIXES: Array[StringName] = [&"swift", &"steel", &"split", &"volatile"]
 static var _cache: Dictionary = {}
 
 
-
-
 ## Stage scaling. Through the 18 designed stages HP grows slower than the hero's build does, so later
 ## stages are fought against MORE enemies rather than spongier ones (the formations ramp the
 ## head-count from 4 to ~27 at once). Past 18 the formation list loops and both curves steepen: that

@@ -45,6 +45,15 @@ extends Node
 ##   enemy projectiles. Every decision scores candidate moves against ALL of them at once, plus the
 ##   arena walls.
 ##
+## RANGED JOBS. A job whose auto-attack reaches further than RANGED_FROM px (Job.engage_range) is played
+## the way a person plays a ranged hero: hold near the far end of the reach and shoot from there, give
+## ground to whatever closes in (toward where the room is, never into a corner), step out of a warning
+## at once (he shoots on the walk: there is no swing to finish first), and spend the skill on the pack
+## around the target, never with something already on him. The sloppy moods (_mash) walk up, stand
+## and watch, and only back off from what is in their face.
+## Nothing in it names a job: it is driven by the job's ranges only, and a melee job never enters that
+## code (every new branch is behind `_ranged`, and none of them draws from the bot's dice).
+##
 ## The bot thinks once per WORLD STEP (not per rendered frame): it rides a tiny entry in
 ## `world.extras`, so `--fast=N` does not change how it plays.
 ##
@@ -78,6 +87,12 @@ const TH_GO := 1                         # ... in the air toward a button (the s
 const TH_BTN := 2                        # ... on the button ...
 const TH_BACK := 3                       # ... in the air back to the stick
 const WALL := 150.0                      # closer than this to a wall counts as "cornered"
+const RANGED_FROM := 250.0               # Job.engage_range from which a job is played as a RANGED one
+const RANGED_HOLD := 0.84                # ... it likes to stand at this share of its reach ...
+const RANGED_NEAR := 0.50                # ... and gives ground to anything nearer than this share
+const RANGED_PACK := 150.0               # enemies this near its target make a pack worth the skill
+const RANGED_STEP := 150.0               # how far ahead it looks for room when it gives ground
+const RANGED_PANIC := 0.30               # a sloppy player only backs off from what is nearer than this share
 const T_TELE := 0
 const T_RING := 1
 const T_PROJ := 2
@@ -180,6 +195,8 @@ var _target: Enemy = null
 var _retarget_at: float = 0.0
 var _stand: float = 84.0                 # learned: edge distance from which basic attacks connect
 var _job_id: StringName = &""
+var _ranged: bool = false                # the job shoots from afar (see RANGED JOBS above)
+var _t_keep: Vector2 = Vector2.ZERO       # the way a ranged hero last gave ground (it keeps to it)
 var _swing_est: float = 0.35
 var _prev_act_t: float = 0.0
 var _prev_act_id: StringName = &""
@@ -718,6 +735,9 @@ func _watch_self(p: Player) -> void:
 	if p.job.id != _job_id:
 		_job_id = p.job.id
 		_stand = clampf(p.job.aim_range * 0.42, 40.0, 320.0)
+		_ranged = p.job.engage_range >= RANGED_FROM
+	if _ranged:
+		_stand = p.engage_reach() * RANGED_HOLD     # nothing to learn: the reach is the job's own number
 	if p.acting():
 		var aid: StringName = p.act.get("id", &"")
 		if p.act_t < _prev_act_t or aid != _prev_act_id:
@@ -742,7 +762,7 @@ func _swing_done(p: Player) -> void:
 	if not _in_basic:
 		return
 	_in_basic = false
-	if _sw_edge < 0.0:
+	if _sw_edge < 0.0 or _ranged:
 		return
 	var hi := p.job.aim_range * 0.85
 	if p.connected_swing != _sw_conn:
@@ -886,7 +906,9 @@ func _tactic(w: World, p: Player) -> void:
 			_t_dir = -pp.normalized()
 			_t_mag = 0.7
 		return
-	if _mash:
+	if _ranged:
+		_tactic_ranged(w, p, n, edge)
+	elif _mash:
 		# the sloppy way: straight into the nearest one and stay in its face
 		_t_dir = n
 		_t_mag = 1.0 if edge > 26.0 else 0.6
@@ -941,7 +963,101 @@ func _tactic(w: World, p: Player) -> void:
 		_t_sub = _worth_casting(w, p, e, edge)
 
 
+## A RANGED job's footwork (see the header). `n` points at the target, `edge` is its distance.
+func _tactic_ranged(w: World, p: Player, n: Vector2, edge: float) -> void:
+	var reach := p.engage_reach()
+	var want := _stand * _space_k                    # the sloppy stand nearer than they should
+	_t_attack = edge <= reach
+	if _mash:
+		# the sloppy way: walk up until it fires, then stand there and watch. Only something right in
+		# his face moves him, and then straight back, wall or no wall.
+		if edge > reach * 0.7:
+			_t_dir = n
+			_t_mag = 1.0
+			return
+		var face: Enemy = null
+		var fd := reach * RANGED_PANIC
+		for o in w.enemies:
+			if o.dead or not o.targetable:
+				continue
+			var d := o.position.distance_to(p.position) - o.radius
+			if d < fd:
+				fd = d
+				face = o
+		if face != null and face.position.distance_to(p.position) > 1.0:
+			_t_dir = (p.position - face.position).normalized()
+			_t_mag = 1.0
+		return
+	# Where the room is: of the ways he could walk, the one that ends furthest from every enemy and
+	# off the walls (so he goes ROUND a pack along the open side, never into a corner).
+	var pp := p.position
+	var near := reach * RANGED_NEAR
+	var gap0 := _room_at(w, pp)
+	var best := Vector2.ZERO
+	var best_s := -INF
+	for i in NDIR:
+		var d := Vector2.RIGHT.rotated(TAU * float(i) / float(NDIR))
+		var q := pp + d * RANGED_STEP
+		var sc := minf(_room_at(w, q), _room_at(w, pp + d * (RANGED_STEP * 0.5)) + 40.0)
+		if _target_ok():
+			sc -= maxf(0.0, q.distance_to(_target.position) - _target.radius - reach)    # ... and still in reach
+		sc += d.dot(_t_keep) * 12.0                  # no dithering between two equal ways
+		if sc > best_s:
+			best_s = sc
+			best = d
+	if gap0 < near:
+		_t_dir = best                                # something is on him: go, now
+		_t_mag = 1.0
+		_t_keep = best
+	elif edge > reach - 14.0:
+		_t_dir = n                                   # walk it into reach
+		_t_mag = 1.0
+	elif gap0 < want and best_s > gap0 + 24.0:
+		_t_dir = best                                # nearer than he likes: drift to where there is room
+		_t_mag = 0.8
+		_t_keep = best
+	else:
+		_t_dir = n                                   # in the band: stand and shoot
+		_t_mag = 0.0
+
+
+## How much room a ranged hero has at `q`: the gap to the nearest enemy (capped at his reach), less
+## what the walls take (a spot outside the court is worth nothing).
+func _room_at(w: World, q: Vector2) -> float:
+	var a := Cfg.ARENA
+	var room := 420.0
+	for o in w.enemies:
+		if o.dead or not o.targetable:
+			continue
+		room = minf(room, q.distance_to(o.position) - o.radius)
+	var wall := minf(minf(q.x - a.position.x, a.end.x - q.x), minf(q.y - a.position.y, a.end.y - q.y))
+	if wall < Cfg.ARENA_PAD:
+		return -1000.0
+	if wall < WALL:
+		room -= (WALL - wall) * 0.9
+	return room
+
+
 func _worth_casting(w: World, p: Player, e: Enemy, edge: float) -> bool:
+	if _ranged:
+		# the blast lands on the pack round the target, not round the hero
+		var pack := 0
+		var close := 0
+		var near := p.engage_reach() * RANGED_NEAR
+		for o in w.enemies:
+			if o.dead or not o.targetable:
+				continue
+			if o.position.distance_to(e.position) - o.radius < RANGED_PACK:
+				pack += 1
+			if o.position.distance_to(p.position) - o.radius < near:
+				close += 1
+		if _mash:
+			return pack >= 1 and edge < p.engage_reach()
+		if close > 0:
+			return false                 # a cast roots him: never with something already on him
+		if pack >= 3 or e.is_boss or e.is_elite or e.kind in TOUGH:
+			return true
+		return pack >= 2 and e.hp > p.atk() * 1.5
 	if _mash:
 		return edge < 190.0
 	var near := 0
@@ -996,10 +1112,10 @@ func _safety(p: Player) -> void:
 	if _t_attack and _t_mag < 0.3:
 		# Standing in reach with the stick idle: every swing lunges at whatever the hero picked, so the
 		# spot is only safe with room to spare around it.
-		if _target_ok():
+		if _target_ok() and not _ranged:
 			var to := _target.position - p.position
 			shift = to.normalized() * clampf(to.length() - _target.radius - 36.0, 0.0, 54.0)
-		_m_pad = LUNGE_PAD
+		_m_pad = 0.0 if _ranged else LUNGE_PAD       # (a shot from afar carries nobody anywhere)
 		c0 = _eval(Vector2.ZERO, 0.0)
 		first0 = _e_first
 		_m_pad = 0.0
@@ -1016,7 +1132,8 @@ func _safety(p: Player) -> void:
 		return
 	if _mash and first0 > URGENT:
 		return                                       # keeps mashing until it is almost too late
-	if _t_attack and not _mash and first0 > _swing_est + 0.2:
+	if _t_attack and not _mash and not _ranged and first0 > _swing_est + 0.2:
+		# (a ranged hero shoots on the walk: he has nothing to wait for and leaves at once)
 		_out_skill = false                           # no long casts with something on the way
 		_out_sub = false
 		_best_walk(_swing_est + 0.08)
