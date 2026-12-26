@@ -1079,144 +1079,86 @@ static func _turn(cx: float, cy: float, r: float, a0: float, a1: float, role: in
 static func _build_prisms() -> void:
 	# 쌍격 — the blow lands twice
 	_begin(&"prism:twin")
-	_t(-18.0)
-	_cres(-12, 22, 40, -150, -30, 17, WHT)
-	_cres(6, 34, 40, -150, -30, 17, ACC)
-	_t()
+	_foe(8, 28, 0.62)
+	_b(&"prisms", &"a_swat", 1, 0, 4, -8, 34, -34.0)
 
 	# 과부하 — skills come back sooner and hit harder
 	_begin(&"prism:overload")
-	_oval(-2, 2, 31, 31, PAL)
-	_arc(-2, 2, 22, 22, 150, 250, INK, 0.6)
-	_bolt(8.0, 0.98, 2.0, 0.0, ACC)
+	_b(&"prisms", &"a_thumb", 1, 0, 0, 38, 31, 8.0)
 
-	# 검기 — every third swing throws a wave
+	# 칼바람 — every third swing lets a whirlwind go
 	_begin(&"prism:swordwave")
-	_cres(-34, 0, 60, -52, 52, 24, WHT)
-	_cres(-34, 0, 44, -38, 38, 11, ACC)
-	_l([-44, -22, -22, -21], [], INK, 0.9)
-	_l([-46, 0, -18, 1], [], INK, 0.9)
-	_l([-44, 22, -24, 21], [], INK, 0.9)
+	_b(&"prisms", &"a_gale", 0, 0, 0, 0, 33)
 
-	# 뇌정 — lightning on a skill hit
+	# 벼락 — lightning on a skill hit
 	_begin(&"prism:thunder")
-	_bolt(6.0, 0.6, 2.0, 18.0, ACC)
-	_s([-34, -8, -31, -24, -15, -27, -7, -39, 13, -37, 20, -25, 34, -21, 37, -6, 22, 0, -20, 1], PAL)
-	_l([-18, -14, -12, -19, -4, -19], [], INK, 0.6)
+	_b(&"prisms", &"a_bolt", 1, 0, 0, 42, 29)
 
-	# 필살 — the fourth blow is the big one
+	# 결정타 — the fourth blow is the big one: one stroke of a great brush
 	_begin(&"prism:finisher")
-	_burst(0, 28, 23, 11, 7, ACC, 9)
-	_sword(180.0, 0.82, 0.0, -9.0)
+	_bl(&"prisms", &"a_sweep", 1, 0, [-44, 26, -30, 8, -8, 2, 14, 12], 26)
+	_b(&"prisms", &"a_brush", 0, 0, 15, 14, 31, 0.0)
 
-	# 집중 공격 — one of them is locked on
+	# 집중 공격 — a toy dart sticks to the head of the one under fire
 	_begin(&"prism:focus")
-	_foe(-2, 3, 1.05)
-	_l([-38, -18, -38, -36, -20, -36], [1], ACC, 1.7)
-	_l([20, -36, 38, -36, 38, -18], [1], ACC, 1.7)
-	_l([38, 20, 38, 38, 20, 38], [1], ACC, 1.7)
-	_l([-20, 38, -38, 38, -38, 20], [1], ACC, 1.7)
+	_foe(-8, 28, 0.86)
+	_b(&"prisms", &"a_dart", 2, 0, -8, 10, 29)
 
-	# 섬광 질주 — a streak that cuts
+	# 달리며 베기 — the way he ran is torn open like a zipper
 	_begin(&"prism:flash")
-	_leaf(-44, 16, 40, -16, 15, -2, WHT)
-	_cres(6, 6, 30, -80, 30, 13, ACC)
-	_l([-40, -8, -20, -15], [], INK, 0.9)
-	_l([-30, 30, -8, 22], [], INK, 0.9)
+	_bl(&"prisms", &"a_zip", 1, 0, [-46, 22, 46, -22], 52)
 
-	# 처형 — the weak fall at once
+	# 마무리 — snip
 	_begin(&"prism:execute")
-	_t(-28.0, 1.0, 0.0, 0.0)
-	_s([-3.4, -36, 3.4, -36, 3.8, 42, -3.8, 42], MID, [0, 1, 2, 3])
-	_s([3, -34, 17, -40, 33, -27, 37, -8, 33, 11, 17, 1, 3, -6], WHT, [0, 2, 4, 6])
-	_l([27, -21, 30, -8, 27, 5], [], INK, 0.6)
-	_t(0.0, 0.3, 30.0, 27.0)
-	_s(DROP, ACC, [0])
-	_t()
+	_b(&"prisms", &"a_snip", 0, 0, 14, 0, 26, -24.0)
 
-	# 칼날 궤도 — blades circle the hero
+	# 회전 칼날 — the discs of a saw circle the hero
 	_begin(&"prism:orbit")
-	_arc(0, 0, 33, 31, 20, 95, MID, 0.7)
-	_arc(0, 0, 33, 31, 140, 215, MID, 0.7)
-	_arc(0, 0, 33, 31, 260, 335, MID, 0.7)
-	_oval(0, 0, 7.5, 7.5, WHT)
-	for i in 3:
-		var a := deg_to_rad(-62.0 + 120.0 * float(i))
-		_t(rad_to_deg(a) + 96.0, 1.0, cos(a) * 33.0, sin(a) * 31.0)
-		_leaf(-15, 0, 15, 0, 10, 2.5, ACC if i == 0 else WHT)
-	_t()
+	_b(&"prisms", &"a_saw", 0, 0, -17, -15, 31, 0.0)
+	_b(&"prisms", &"a_saw", 1, 0, 25, 24, 20, 20.0)
 
-	# 다칠수록 세게 — a patched-up heart that hits harder
+	# 다칠수록 세게 — horns grow out of his head
 	_begin(&"prism:laststand")
-	_heart(0.0, 0.94, -5.0, 6.0, WHT)
-	_t(-34.0, 0.94, -4.0, 6.0)
-	_s([-19, -7.5, 0, -8.5, 19, -7.5, 20.5, 0, 19, 7.5, 0, 8.5, -19, 7.5, -20.5, 0], PAL, [0, 2, 4, 6])
-	_l([-5, -8, -5, 8], [], INK, 0.55)
-	_l([5, -8, 5, 8], [], INK, 0.55)
-	_t()
-	_burst(29, -27, 19, 9, 7, ACC, 3)
+	_oval(0, 22, 21, 20, WHT)
+	_b(&"prisms", &"a_horn", 3, 0, 15, 8, 27)
+	_b(&"prisms", &"a_horn", 3, 1, -15, 8, 27, 0.0, true)
+	_l([-13, 15, -4, 20], [], INK, 1.0)
+	_l([13, 15, 4, 20], [], INK, 1.0)
 
-	# 파열 — crits burst outwards
+	# 터지는 치명타 — popcorn
 	_begin(&"prism:burst")
-	_burst(0, 0, 44, 21, 8, WHT, 2)
-	_burst(0, 0, 20, 9, 6, ACC, 5)
+	_b(&"prisms", &"a_pop", 1, 0, 0, 0, 33)
 
-	# 광란 — kill after kill, faster and faster
+	# 몰아치기 — kill after kill, faster and faster: a pinwheel
 	_begin(&"prism:frenzy")
-	_leaf(-32, -32, -12, 38, 13, 6, WHT)
-	_leaf(-9, -38, 12, 38, 14, 6, ACC)
-	_leaf(14, -32, 34, 34, 13, 6, WHT)
+	_b(&"prisms", &"a_wheel", 0, 0, 0, -11, 36, 10.0)
 
-	# 충전 — basic hits charge the skill
+	# 스킬 충전 — basic hits wind him up
 	_begin(&"prism:charge")
-	_t(-12.0)
-	_s([-34, -18, -4, -20, 26, -18, 28, 0, 26, 18, -4, 20, -34, 18, -36, 0], WHT, [0, 2, 4, 6])
-	_s([28, -8, 35, -8, 36.5, 0, 35, 8, 28, 8], PAL, [0, 1, 3, 4])
-	_s([-29, -13, -8, -14, -6, 0, -8, 14, -29, 13, -30, 0], ACC, [0, 1, 3, 4], NO)
-	_t()
-	_bolt(-4.0, 0.36, 11.0, -3.0, INK, NO)
+	_b(&"prisms", &"a_key", 0, 0, 32, 0, 44, -8.0)
 
-	# 결정 방벽 — a crystal shield
+	# 보호막 — a soap bubble
 	_begin(&"prism:barrier")
-	_s([0, -44, 21, -20, 22, 14, 0, 44, -21, 16, -22, -18], WHT, [0, 1, 2, 3, 4, 5], NO)
-	_s([0, -44, 21, -20, 22, 14, 0, 44, 2, 10, 1, -20], PAL, [0, 1, 2, 3, 4, 5], NO)
-	_s([0, -44, 21, -20, 22, 14, 0, 44, -21, 16, -22, -18], NO, [0, 1, 2, 3, 4, 5])
-	_l([0, -44, 1, -20, 2, 10, 0, 44], [1, 2], INK, 0.55)
-	_l([-22, -18, 1, -20, 21, -20], [1], INK, 0.55)
-	_l([-21, 16, 2, 10, 22, 14], [1], INK, 0.55)
-	_arc(0, 0, 40, 44, 150, 210, ACC, 1.3)
-	_arc(0, 0, 40, 44, -30, 30, ACC, 1.3)
+	_man(0, 1, 0.80)
+	_b(&"prisms", &"a_bubble", 0, 0, 0, 0, 31)
 
 	# 오뚝이 — the roly-poly toy: knocked over, it stands up again
 	_begin(&"prism:undying")
-	_t(15.0, 1.0, 1.0, 3.0)
-	_s([-28, 14, -23, -3, -12, -11, 12, -11, 23, -3, 28, 14, 18, 32, 0, 37, -18, 32], WHT)
-	_s([-27.6, 11, 0, 17, 27.6, 11, 27, 19, 18, 32, 0, 37, -18, 32, -27, 19], ACC, [0, 2])
-	_oval(0, -23, 17, 16, WHT)
-	_oval(-5, -23, 2.6, 3.2, INK, NO)
-	_oval(6, -23, 2.6, 3.2, INK, NO)
-	_l([-3.5, -16, 0.5, -14, 4.5, -16], [], INK, 0.7)
-	_oval(0, 2, 3.0, 3.0, INK, NO)
-	_t()
-	_l([-41, 2, -43, 16, -36, 29], [], INK, 1.0)
-	_l([-33, 8, -34, 17, -30, 25], [], INK, 1.0)
-	_l([39, 14, 38, 24, 31, 34], [], INK, 1.0)
+	_b(&"prisms", &"a_doll", 1, 0, -6, 41, 27)
 
-	# 응징 — what hits him is hit back
+	# 반격 — cactuses
 	_begin(&"prism:retaliate")
-	_t(-8.0, 0.78, -12.0, 2.0)
-	_s(SHIELD, WHT, [0, 2, 5])
-	_l([-16, -14, 0, -17, 16, -14], [], INK, 0.6)
-	_t()
-	_cres(-12, 2, 40, -38, 38, 10, ACC)
-	_cres(-12, 2, 55, -27, 27, 8, ACC)
+	_b(&"prisms", &"a_cactus", 2, 2, -22, 40, 26)
+	_b(&"prisms", &"a_cactus", 2, 0, 10, 42, 36)
 
-	# 스킬 한 번 더 — the shadow of the skill casts it again
+	# 스킬 한 번 더 — his shadow does it again
 	_begin(&"prism:encore")
-	_t(-9.0, 0.86, 12.0, 8.0)
-	_s([-23, -36, 0, -38, 26, -36, 30, -28, 24, 0, 23, 27, 30, 31, 26, 37, 0, 38, -26, 37], ACC, [0, 9])
-	_t()
-	_scroll(-10, -5, 0.86, -9.0, false)
+	_l([6, -13, 6, 4, 7, 12], [], ACC, 2.7)
+	_l([-10, 12, -3, -2, 6, -11, 17, -14, 30, -27], [], ACC, 2.3)
+	_l([-7, 40, 1, 27, 7, 12, 14, 27, 19, 41], [2], ACC, 2.4)
+	_oval(6, -26, 12.5, 12.5, ACC, NO)
+	_b(&"prisms", &"a_eyes", 0, 0, 9, -26, 21)
+	_man(-25, 13, 0.80)
 
 	# 튕기는 평타 — from one to the next
 	_begin(&"prism:bounce")

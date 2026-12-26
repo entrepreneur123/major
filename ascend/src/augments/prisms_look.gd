@@ -18,6 +18,38 @@ const BLADE_LIFT := 40.0            # the orbiting blade is drawn this high abov
 const BIRD_LIFT := 118.0            # so is the little bird
 const TAU5 := TAU / 5.0
 
+## The pages of the first half (tools/fx/prisms_a.py).
+static var A_THUMB := Brush.art(&"prisms", &"a_thumb")
+static var A_TICK := Brush.art(&"prisms", &"a_tick")
+static var A_SWAT := Brush.art(&"prisms", &"a_swat")
+static var A_GALE := Brush.art(&"prisms", &"a_gale")
+static var A_WHIFF := Brush.art(&"prisms", &"a_whiff")
+static var A_BOLT := Brush.art(&"prisms", &"a_bolt")
+static var A_FORK := Brush.art(&"prisms", &"a_fork")
+static var A_BRUSH := Brush.art(&"prisms", &"a_brush")
+static var A_SWEEP := Brush.art(&"prisms", &"a_sweep")
+static var A_BEAD := Brush.art(&"prisms", &"a_bead")
+static var A_DART := Brush.art(&"prisms", &"a_dart")
+static var A_SEAM := Brush.art(&"prisms", &"a_seam")
+static var A_ZIP := Brush.art(&"prisms", &"a_zip")
+static var A_SNIP := Brush.art(&"prisms", &"a_snip")
+static var A_SAW := Brush.art(&"prisms", &"a_saw")
+static var A_WHIR := Brush.art(&"prisms", &"a_whir")
+static var A_HORN := Brush.art(&"prisms", &"a_horn")
+static var A_POP := Brush.art(&"prisms", &"a_pop")
+static var A_WHEEL := Brush.art(&"prisms", &"a_wheel")
+static var A_KEY := Brush.art(&"prisms", &"a_key")
+static var A_BUBBLE := Brush.art(&"prisms", &"a_bubble")
+static var A_BUBPOP := Brush.art(&"prisms", &"a_bubpop")
+static var A_SUDS := Brush.art(&"prisms", &"a_suds")
+static var A_DOLL := Brush.art(&"prisms", &"a_doll")
+static var A_CACTUS := Brush.art(&"prisms", &"a_cactus")
+static var A_EYES := Brush.art(&"prisms", &"a_eyes")
+static var A_TAIL := Brush.art(&"prisms", &"a_tail")
+static var A_SCRIB := Brush.art(&"prisms", &"a_scrib")
+static var A_SHOVE := Brush.art(&"prisms", &"a_shove")
+static var A_CONF := Brush.art(&"prisms", &"a_conf")
+
 static var _frame: int = -1         # throttle for effects that can fire many times on one frame
 static var _frame_n: int = 0
 
@@ -124,64 +156,61 @@ static func fan(ci: CanvasItem, c: Vector2, dir: Vector2, half: float, r0: float
 		Ink.taper(ci, c + d * r0, c + d * lerpf(r0, r1, RAY_K[i % 12]), w, 1.0, col if i % 2 == 0 else col2)
 
 
-## The blow of a defensive prism leaving the hero, at the moment it hits: one hoop that stops where the
-## damage stops, and the strokes that pushed it out.
+## The blow of a defensive prism leaving the hero, at the moment it hits: a broad brush wipes the floor away from him
+## on all sides, as far as the damage goes.
 static func fx_nova(p: Player, c: Vector2, r: float) -> void:
 	var acc := p.job_accent()
-	var sd := G.frame
+	var turn := G.rng_fx.randf() * TAU
 	G.fx.custom(func(ci: CanvasItem, u: float) -> void:
-		var k := Mx.ease(Mx.E.OUT_CUBIC, minf(1.0, u / 0.6))
-		Fx.hoop(ci, c, lerpf(r * 0.5, r, k), lerpf(7.0, 1.6, u), Pal.DARK, sd)
-		rays(ci, c, r * lerpf(0.42, 0.86, k), r * lerpf(0.7, 0.97, k), 12, 8.0 * (1.0 - u), acc, 0.2), 0.2, true)
+		var f := 0 if u < 0.3 else (1 if u < 0.72 else 2)
+		var far := lerpf(0.62, 0.86, Mx.ease(Mx.E.OUT_CUBIC, u))
+		for i in 8:
+			var d := Vector2.from_angle(turn + TAU / 8.0 * i + 0.5 * (RAY_K[i] - 0.85))
+			Brush.put(ci, A_SHOVE, f, i, c + d * (r * far * (0.8 + 0.2 * RAY_K[i])), d, r * 0.27, acc, Brush.PLAIN, 1.0, i % 2 == 0), 0.2, true)
 	G.fx.shake(0.3)
 
 
-## The card itself is taken (Director._pick_beat): a crown of strokes in ink and the job's colour.
+## The card itself is taken (Director._pick_beat): cut paper is thrown up round him and comes down.
 static func fx_pick(p: Player) -> void:
 	var acc := p.job_accent()
+	var at := p.position + Vector2(0, -56)
+	var sd := G.rng_fx.randf() * TAU
 	G.fx.custom(func(ci: CanvasItem, u: float) -> void:
-		var c := p.position + Vector2(0, -52)
-		var k := Mx.ease(Mx.E.OUT_CUBIC, u)
-		rays(ci, c, lerpf(46.0, 150.0, k), lerpf(96.0, 196.0, k), 12, 13.0 * (1.0 - u), Pal.DARK, 0.1)
-		rays(ci, c, lerpf(40.0, 120.0, k), lerpf(74.0, 150.0, k), 12, 9.0 * (1.0 - u), acc, 0.36), 0.3)
+		var t := u * 0.6
+		for i in 18:
+			var a := sd + TAU / 18.0 * i
+			var v := Vector2(cos(a) * 330.0, sin(a) * 210.0 - 190.0) * RAY_K[i % 12]
+			var q := at + Vector2(cos(a), sin(a)) * 40.0 + v * (1.0 - exp(-5.0 * t)) / 5.0 * 1.9 + Vector2(sin(t * 17.0 + i) * 5.0, 330.0 * t * t)
+			var k := minf(1.0, (1.0 - u) * 5.0) * (0.85 + 0.35 * RAY_K[(i * 5) % 12])
+			Brush.put(ci, A_CONF, int(t * 15.0 + i) % 2, i, q, Vector2.from_angle(i + t * (7.0 if i % 2 == 0 else -6.0)), 27.0 * k, acc), 0.6)
 
 
-# --- 두 번 치기: 초승달 ---
+# --- 두 번 치기: 파리채 ---
 
-## The second blow lands on `e` (index = which target of this repeat, 0 first): one crescent the other way.
+## The second blow lands on `e` (index = which target of this repeat, 0 first): a fly swatter comes down on it,
+## its handle on the side the blow came from.
 static func fx_twin(p: Player, e: Enemy, dir: Vector2, index: int) -> void:
 	if index >= 4:
 		return
-	var d := dir.rotated(0.6) if dir != Vector2.ZERO else Vector2.RIGHT
-	var c := e.chest() - d * 44.0
-	var ang := d.angle()
-	var acc := p.job_accent()
-	G.fx.custom(func(ci: CanvasItem, u: float) -> void:
-		var head := Mx.ease(Mx.E.OUT_CUBIC, minf(1.0, u / 0.4))
-		var tail := Mx.ease(Mx.E.IN_QUAD, u)
-		moon(ci, c, 56.0, ang + 1.05 - 2.1 * tail, ang + 1.05 - 2.1 * head, 13.0 * (1.0 - 0.45 * u), acc), 0.13)
+	var d := dir if dir != Vector2.ZERO else Vector2.RIGHT
+	d = d.rotated((-0.3 if index % 2 == 0 else 0.22) * (1.0 if d.x >= 0.0 else -1.0))
+	G.fx.play(A_SWAT, e.chest(), d, 43.0, 0.2, {"col": p.job_accent(), "flip": d.x < 0.0})
 
 
-# --- 스킬 달인: 강조선 ---
+# --- 스킬 달인: 엄지 척 ---
 
-## A skill is cast: five short strokes over the hero.
+## A skill is cast: a thumb goes up behind his shoulder.
 static func fx_overload_cast(p: Player) -> void:
-	var c := p.chest() + Vector2(0, -20)
-	var acc := p.job_accent()
-	G.fx.custom(func(ci: CanvasItem, u: float) -> void:
-		var k := Mx.ease(Mx.E.OUT_CUBIC, minf(1.0, u / 0.5))
-		fan(ci, c, Vector2.UP, 1.15, 40.0 + 14.0 * k, 58.0 + 26.0 * k, 5, 9.0 * (1.0 - u * u), acc, Pal.DARK), 0.17)
+	var f := float(p.facing)
+	G.fx.play(A_THUMB, p.position + Vector2(-43.0 * f, -86.0), Vector2(f, 0.0), 24.0, 0.32, {"col": p.job_accent(), "flip": f < 0.0, "follow": p})
 
 
-## A skill is ready again: three small strokes at the hand that casts it.
+## A skill is ready again: a tick, drawn quickly at the hand that casts it.
 static func fx_ready(p: Player) -> void:
-	var c := p.hand_world(true)
-	var acc := p.job_accent()
-	G.fx.custom(func(ci: CanvasItem, u: float) -> void:
-		fan(ci, c, Vector2.UP, 0.75, 11.0 + 6.0 * u, 26.0 + 6.0 * u, 3, 6.0 * (1.0 - u * u), acc, acc), 0.15)
+	G.fx.play(A_TICK, p.hand_world(true) + Vector2(0.0, -14.0), Vector2.RIGHT, 17.0, 0.2, {"col": p.job_accent(), "follow": p})
 
 
-# --- 칼바람: 바람날 ---
+# --- 칼바람: 회오리 ---
 
 static func fx_wave_launch(p: Player, pr: Projectile) -> void:
 	var acc := p.job_accent()
@@ -189,45 +218,27 @@ static func fx_wave_launch(p: Player, pr: Projectile) -> void:
 	pr.col = acc
 
 
+## One curl of the wind stays on whoever it went through.
 static func fx_wave_hit(p: Player, target: Actor, dir: Vector2) -> void:
 	if budget(4):
-		G.fx.spark(target.chest(), dir, 20.0, p.job_accent())
+		G.fx.play(A_WHIFF, target.chest(), dir, 27.0, 0.15, {"col": p.job_accent(), "flip": dir.x < 0.0})
 
 
+## A whirlwind as wide as the circle that hits; it stands upright whichever way it goes, and leans into it.
 static func _draw_wave(pr: Projectile, acc: Color) -> void:
 	var d := pr.vel.normalized()
-	var n := d.orthogonal()
-	var c := Vector2(0.0, -pr.height)
-	var k := pr.radius / 44.0 * 1.15 * minf(1.0, 0.45 + pr.age / 0.07)      # as tall as the circle that hits
+	var k := pr.radius / 44.0 * 1.15 * minf(1.0, 0.45 + pr.age / 0.07)
 	var gone := clampf((pr.travelled - pr.max_range + 60.0) / 60.0, 0.0, 1.0)
 	k *= 1.0 - gone * 0.7
-	var back := minf(pr.travelled, 92.0)
-	for i in 3:                                      # the air it leaves behind, well clear of it
-		var x := (float(i) - 1.0) * 23.0 * k
-		var gap := 30.0 + (0.0 if i == 1 else 14.0) * k
-		if back > gap:
-			Ink.taper(pr, c - d * gap + n * x, c - d * (gap + (back - gap) * RAY_K[i]) + n * x, 3.6, 0.8, Pal.DARK)
-	Ink.form(pr, GUST, c, d * k, n * k, acc, Pal.DARK, W, Vector2(9, 0))
+	Brush.put(pr, A_GALE, int(pr.age * 20.0) % 3, 0, Vector2(0.0, -pr.height - 6.0), Vector2.from_angle(d.x * 0.22), 37.0 * k, acc)
 
 
 # --- 벼락: 번개 ---
 
 ## A bolt comes down on ground point `at` (first = the first of the cast).
 static func fx_bolt(p: Player, at: Vector2, first: bool) -> void:
-	var flip := 1.0 if G.rng_fx.randf() < 0.5 else -1.0
-	var k := 1.0 if first else 0.82
-	var pts := PackedVector2Array([at + Vector2(20.0 * flip, -262.0) * k, at + Vector2(-19.0 * flip, -152.0) * k,
-			at + Vector2(12.0 * flip, -140.0) * k, at + Vector2(-10.0 * flip, -58.0) * k, at + Vector2(9.0 * flip, -50.0) * k, at + Vector2(0.0, 2.0)])
-	var acc := p.job_accent()
-	G.fx.custom(func(ci: CanvasItem, u: float) -> void:
-		if u < 0.22:                                     # first drawing: solid ink
-			Ink.path(ci, pts, 27.0 * k, Pal.DARK, 5.0)
-			return
-		var th := 1.0 - 0.75 * clampf((u - 0.55) / 0.45, 0.0, 1.0)
-		Ink.path(ci, pts, (22.0 * k) * th + W * 2.0, Pal.DARK, 3.0 + W * th)
-		Ink.path(ci, pts, (22.0 * k) * th, acc if u < 0.7 else Pal.LIGHT, 1.6), 0.17)
-	G.fx.custom(func(ci: CanvasItem, u: float) -> void:
-		rays(ci, at, 14.0 + 22.0 * u, 34.0 + 34.0 * u, 7, 7.5 * (1.0 - u), Pal.DARK, 0.3, 0.5), 0.15, true)
+	var left := G.rng_fx.randf() < 0.5
+	G.fx.play(A_BOLT, at, Vector2.LEFT if left else Vector2.RIGHT, 85.0 if first else 70.0, 0.2, {"col": p.job_accent(), "flip": left})
 	G.fx.shake(0.4 if first else 0.2)
 	if first:
 		G.fx.impact_frame(2)
@@ -236,18 +247,19 @@ static func fx_bolt(p: Player, at: Vector2, first: bool) -> void:
 ## The bolt jumps from `at` to enemy `e`.
 static func fx_fork(p: Player, at: Vector2, e: Enemy) -> void:
 	var from := at + Vector2(0, -40)
-	G.fx.bolt(from, e.chest(), Pal.DARK, 6.5, 0.12)
-	G.fx.bolt(from, e.chest(), p.job_accent(), 3.2, 0.13)
+	var to := e.chest()
+	G.fx.play_line(A_FORK, from, to, clampf(from.distance_to(to) * 0.26, 20.0, 38.0), 0.16, {"col": p.job_accent()})
 
 
-# --- 결정타: 큰 베기 ---
+# --- 결정타: 큰 붓 ---
 
-## The third counted hit landed: the weapon hand flashes once.
+## The third counted hit landed: the brush is dipped (draw_finisher_glint: the drop that hangs there from now on).
 static func fx_finisher_armed(p: Player) -> void:
 	fx_ready(p)
 
 
-## The big one connects with its first target (the hitstop and haptics are in the rule): ONE cut.
+## The big one connects with its first target (the hitstop and haptics are in the rule): a paint brush as long as he
+## is paints ONE stroke through it.
 static func fx_finisher_hit(p: Player, e: Enemy, h: Hit) -> void:
 	var at := e.chest()
 	var d := h.dir if h.dir != Vector2.ZERO else (e.position - p.position).normalized()
@@ -257,271 +269,209 @@ static func fx_finisher_hit(p: Player, e: Enemy, h: Hit) -> void:
 	var s := 1.0 if d.x >= 0.0 else -1.0
 	var c := at - d * 96.0
 	var acc := p.job_accent()
+	var a0 := ang - 0.95 * s
 	G.fx.custom(func(ci: CanvasItem, u: float) -> void:
-		var head := Mx.ease(Mx.E.OUT_CUBIC, minf(1.0, u / 0.3))
-		var tail := Mx.ease(Mx.E.IN_CUBIC, u)
-		var a0 := ang - 1.25 * s
-		moon(ci, c, 128.0, a0 + 2.5 * s * tail, a0 + 2.5 * s * head, 34.0 * (1.0 - 0.5 * u), acc)
-		if u < 0.3:
-			Ink.crescent(ci, c, 121.0, a0 + 0.35 * s, a0 + 2.5 * s * head - 0.3 * s, 9.0, Pal.LIGHT, 0.6, 14), 0.2)
+		var head := Mx.ease(Mx.E.OUT_CUBIC, minf(1.0, u / 0.36))
+		var a1 := a0 + 2.1 * s * head
+		var f := 0 if u < 0.36 else (1 if u < 0.54 else (2 if u < 0.8 else 3))
+		Brush.arc(ci, A_SWEEP, f, 0, c, 112.0, a0, a1, 40.0, acc)
+		if u < 0.62:                                    # the brush is at the head of it, and is lifted off when it is done
+			var off := maxf(0.0, u - 0.36) * 90.0
+			var tip := c + Vector2.from_angle(a1) * (112.0 + off)
+			Brush.put(ci, A_BRUSH, 2 if u >= 0.36 else int(u / 0.12) % 2, 0, tip, Vector2.from_angle(a1 + PI * 0.5 * s), 54.0, acc, Brush.PLAIN, 1.0, s < 0.0), 0.24)
 	G.fx.impact_frame(2)
 	G.fx.zoom_punch(0.05)
 	G.fx.shake(0.4)
 
 
-## Armed: a small drawn glint sits on the weapon hand (figure space).
+## Armed: a fat drop of paint hangs from what he holds, trembles, and falls now and then (figure space).
 static func draw_finisher_glint(ci: CanvasItem, j: Rig.Joints, acc: Color) -> void:
-	var c := j.hand(true) + j.weapon_dir(true) * 10.0
-	var k := 1.0 if fmod(G.rt, 0.36) < 0.18 else 0.78
-	for i in 4:
-		var d := Vector2(0.16, -1.0).normalized().rotated(PI * 0.5 * i)
-		Ink.taper(ci, c, c + d * ((19.0 if i % 2 == 0 else 13.0) * k + 4.0), 9.5, 2.6, Pal.DARK)
-	for i in 4:
-		var d2 := Vector2(0.16, -1.0).normalized().rotated(PI * 0.5 * i)
-		Ink.taper(ci, c, c + d2 * (19.0 if i % 2 == 0 else 13.0) * k, 5.0, 0.8, acc)
+	var t := fmod(G.rt, 0.72)
+	var f := 2 if t > 0.6 else int(t / 0.12) % 2
+	Brush.put(ci, A_BEAD, f, 0, j.hand(true) + j.weapon_dir(true) * 12.0, Vector2.RIGHT, 13.0, acc)
 
 
-# --- 집중 공격: 화살표 ---
+# --- 집중 공격: 빨판 화살 ---
 
-## The one enemy under fire: a small pointer over its head (world space, on the mark's own node).
+const DART_STEP: Array[int] = [0, 1, 2, 1]       # to and fro
+
+
+## The one enemy under fire: a toy dart sticks to the top of its head by a rubber cup and trembles; every hit whips it
+## right over (world space, on the mark's own node).
 static func draw_focus(ci: CanvasItem, e: Enemy, age: float, hit_age: float, acc: Color) -> void:
-	var top := -e.body_h * e.draw_scale - e.z - 36.0
+	var top := -e.body_h * e.draw_scale - e.z - 2.0
 	var fall := 1.0 - Mx.ease(Mx.E.OUT_BACK, clampf(age / 0.16, 0.0, 1.0))
-	var bob := sin(G.t * 5.0) * 2.0
-	var k := 1.15 + 0.35 * maxf(0.0, 1.0 - hit_age / 0.12)
-	Ink.form(ci, POINTER, Vector2(0.0, top - 30.0 * fall + bob), Vector2(k, 0.0), Vector2(0.0, k), acc, Pal.DARK, 2.6)
+	var f := 3 if hit_age < 0.09 else DART_STEP[int(G.t * (24.0 if hit_age < 0.45 or age < 0.5 else 5.0)) % 4]
+	Brush.put(ci, A_DART, f, 0, Vector2(0.0, top - 40.0 * fall), Vector2.RIGHT, 22.0, acc)
 
 
-# --- 달리며 베기: 한 줄 ---
+# --- 달리며 베기: 지퍼 ---
 
-## The run was long enough: a thin line hangs over the stretch for a moment ...
+## The run was long enough: the teeth of a zipper lie over the stretch for a moment, still shut ...
 static func fx_flash_hang(from: Vector2, to: Vector2) -> void:
 	var up := Vector2(0, -46)
-	var mid := (from + to) * 0.5 + up + (to - from).normalized().orthogonal() * 7.0
 	G.fx.custom(func(ci: CanvasItem, u: float) -> void:
-		Ink.bow(ci, from + up, mid, from.lerp(to, minf(1.0, u / 0.35)) + up, 2.6, Pal.DARK, 2.6), 0.15)
+		Brush.line(ci, A_SEAM, 0, 0, from + up, from.lerp(to, minf(1.0, u / 0.35)) + up, 14.0, Pal.DARK), 0.15)
 
 
-## ... and opens into the cut.
+## ... and it is torn open.
 static func fx_flash_cut(p: Player, from: Vector2, to: Vector2, hit_any: bool) -> void:
 	var up := Vector2(0, -46)
 	var dir := (to - from).normalized()
-	var a := from - dir * 14.0 + up
-	var b := to + dir * 22.0 + up
-	var n := dir.orthogonal() * 7.0
-	var acc := p.job_accent()
-	var w := 20.0 if hit_any else 12.0
-	G.fx.custom(func(ci: CanvasItem, u: float) -> void:
-		var k := 1.0 - u * u
-		var a2 := a.lerp(b, 0.75 * Mx.ease(Mx.E.IN_QUAD, u))
-		var m := a2.lerp(b, 0.62) + n
-		Ink.taper(ci, a2, m, 1.0, w * k + W * 2.0, Pal.DARK)
-		Ink.taper(ci, m, b, w * k + W * 2.0, 1.0, Pal.DARK)
-		Ink.taper(ci, a2.lerp(m, 0.12), m, 0.8, w * k, acc)
-		Ink.taper(ci, m, b.lerp(m, 0.12), w * k, 0.8, acc), 0.17)
+	G.fx.play_line(A_ZIP, from - dir * 14.0 + up, to + dir * 22.0 + up, 50.0 if hit_any else 34.0, 0.22, {"col": p.job_accent(), "under": true})
 
 
-# --- 마무리: 가위표 ---
+# --- 마무리: 가위 ---
 
-## A boss or an elite is weak enough: a cross is struck over it, once.
+## A boss or an elite is weak enough: the scissors snap once in front of it.
 static func fx_execute_mark(p: Player, e: Enemy) -> void:
-	_cross(e.chest(), 34.0 * maxf(1.0, e.draw_scale), p.job_accent(), 0.24)
+	_snip(p, e, 34.0 * maxf(1.0, e.draw_scale), 0.26)
 
 
 ## Enemy `e` is finished off.
 static func fx_execute(p: Player, e: Enemy) -> void:
 	if budget(4):
-		_cross(e.chest(), 32.0, p.job_accent(), 0.17)
+		_snip(p, e, 34.0, 0.22)
 
 
-static func _cross(at: Vector2, r: float, acc: Color, life: float) -> void:
-	var a := at + Vector2(-0.95, -0.8) * r
-	var b := at + Vector2(1.0, 0.86) * r
-	var c := at + Vector2(0.86, -0.95) * r
-	var d := at + Vector2(-0.9, 0.98) * r
-	G.fx.custom(func(ci: CanvasItem, u: float) -> void:
-		var k := 1.0 - 0.75 * maxf(0.0, (u - 0.55) / 0.45)
-		var one := minf(1.0, u / 0.18)
-		var two := clampf((u - 0.16) / 0.18, 0.0, 1.0)
-		Ink.bow(ci, a, at + Vector2(0, -0.12) * r, a.lerp(b, one), 12.0 * k, Pal.DARK, 8.0 * k)
-		if two > 0.0:
-			Ink.bow(ci, c, at + Vector2(0.1, 0.06) * r, c.lerp(d, two), 12.0 * k, Pal.DARK, 8.0 * k)
-			Ink.bow(ci, c, at + Vector2(0.1, 0.06) * r, c.lerp(d, two), 5.4 * k, acc, 3.0 * k)
-		Ink.bow(ci, a, at + Vector2(0, -0.12) * r, a.lerp(b, one), 5.4 * k, acc, 3.0 * k), life)
+## They come in from the far side: nothing of them is over the hero.
+static func _snip(p: Player, e: Enemy, r: float, life: float) -> void:
+	var left := e.position.x >= p.position.x
+	G.fx.play(A_SNIP, e.chest(), Vector2(-0.96 if left else 0.96, 0.28), r, life, {"col": p.job_accent(), "flip": left})
 
 
-# --- 회전 칼날: 잎 모양 날 ---
+# --- 회전 칼날: 톱날 ---
 
 static func fx_orbit_hit(p: Player, e: Enemy, dir: Vector2) -> void:
 	if budget(3):
 		G.fx.sparks(e.chest(), dir, 4, p.job_accent(), 360.0, 0.6, 0.16, 3.0)
 
 
+## A saw's disc runs round him, spinning on itself.
 static func draw_blade(b: Prisms.OrbitBlade, acc: Color) -> void:
 	var up := Vector2(0.0, -BLADE_LIFT)
-	var centre := up - Vector2(cos(b.ang), sin(b.ang)) * b.orbit_r
 	Ink.ellipse(b, Vector2.ZERO, 11.0, 4.0, Pal.a(Pal.DARK, 0.14))
-	Ink.crescent(b, centre, b.orbit_r + 2.0, b.ang - 0.85, b.ang - 0.12, 4.5, acc, 0.94, 10)
-	var d := Vector2(-sin(b.ang), cos(b.ang))
-	Ink.form(b, LEAF, up, d, d.orthogonal(), Pal.LIGHT, Pal.DARK, W)
-	Ink.taper(b, up - d * 9.0, up + d * 13.0, 2.2, 1.0, acc)
+	Brush.arc(b, A_WHIR, int(G.t * 14.0) % 2, 0, up - Vector2(cos(b.ang), sin(b.ang)) * b.orbit_r, b.orbit_r + 1.0, b.ang - 0.78, b.ang - 0.14, 20.0, acc)
+	Brush.put(b, A_SAW, int(G.t * 24.0) % 3, 0, up, Vector2.from_angle(floorf(G.t * 8.0) * (TAU / 9.0)), 19.0, acc)
 
 
-# --- 다칠수록 세게: 불꽃 ---
+# --- 다칠수록 세게: 뿔 ---
 
 static func fx_laststand_beat(frac: float, below: float) -> void:
 	G.fx.vignette(0.2 + 0.18 * (1.0 - frac / below), 1.3)
 
 
-## Small flames climb off the hero's back, more and bigger the more he is hurt (figure space, behind him).
+## Horns grow out of his head, longer the more he is hurt (figure space, behind him).
 static func draw_laststand(ci: CanvasItem, k: float, acc: Color) -> void:
-	if k < 0.12:
+	if k < 0.12 or not ci is Player:
 		return
-	var n := 2 + int(k * 4.0)
-	for i in n:
-		var ph := fmod(G.t * (1.25 + 0.17 * i) + i * 0.41, 1.0)
-		var x := lerpf(-27.0, 19.0, float(i) / float(maxi(n - 1, 1))) + sin(G.t * 6.0 + i * 2.0) * 2.0
-		var y := -34.0 - 62.0 * ph - 7.0 * (i % 2)
-		var s := (0.75 + 0.65 * k) * (1.0 - ph * 0.65) * minf(1.0, ph * 6.0)
-		if s > 0.2:
-			Ink.form(ci, FLAME, Vector2(x, y), Vector2(s, 0.0), Vector2(0.0, s), acc if i % 2 == 0 else Pal.LIGHT, Pal.DARK, 2.8)
+	var j := (ci as Player).j
+	var f := clampi(int(k * 4.0), 0, 3)
+	var up := j.head_ax
+	var d := up.orthogonal() * -1.0
+	var shake := sin(G.t * 31.0) * 0.5 * k
+	for i in 2:
+		var s := 1.0 if i == 0 else -1.0
+		var at := j.p[Rig.J_HEAD] + d * (s * 8.5 + shake) + up * 6.5
+		Brush.put(ci, A_HORN, f, i, at, d * s, 15.5, acc, Brush.PLAIN, 1.0, s < 0.0)
 
 
-# --- 터지는 치명타: 펑 ---
+# --- 터지는 치명타: 팝콘 ---
 
-## A crit bursts at `at` as far as radius `r`.
+## A crit bursts at `at` as far as radius `r`: popcorn.
 static func fx_burst(at: Vector2, r: float) -> void:
-	if not budget(3):
-		return
-	var c := at + Vector2(0, -26)
-	var sd := G.frame
-	G.fx.custom(func(ci: CanvasItem, u: float) -> void:
-		if u < 0.2:
-			Fx.blob(ci, c, r * 0.62, Pal.DARK, 9, sd, 0.15, 0.9, 0.0)
-		elif u < 0.62:
-			Fx.blob(ci, c, r, Pal.LIGHT, 11, sd, 0.15, 0.9, W)
-			Fx.blob(ci, c, r * 0.52, Pal.CRIT, 9, sd + 1, 0.15, 0.9, 0.0)
-		else:
-			rays(ci, c, r * 0.72, r * 1.05, 10, 8.0 * (1.0 - u) * 2.2, Pal.DARK, 0.2, 0.9), 0.14, true)
+	if budget(3):
+		G.fx.play(A_POP, at + Vector2(0, -26), Vector2.from_angle(G.rng_fx.randf_range(-0.6, 0.6)), r * 0.76, 0.2,
+			{"col": Pal.LIGHT, "mode": Brush.GOLD, "flip": G.rng_fx.randf() < 0.5, "under": true})
 
 
-# --- 몰아치기: 바람 ---
+# --- 몰아치기: 바람개비 ---
 
-## Curled wind behind the hero, one line per stack, shorter as the time runs out (figure space).
+## A pinwheel stands on his back: bigger with every stack, and slower as the time runs out (figure space, behind him).
 static func draw_frenzy(ci: CanvasItem, n: int, left: float, acc: Color) -> void:
-	var far := (20.0 + 6.0 * n) * clampf(left * 1.5, 0.3, 1.0)
-	for i in n:
-		var y := -20.0 - 15.0 * i
-		var x0 := -17.0 - 5.0 * (i % 2)
-		var l := far * RAY_K[(i * 5) % 12] + 5.0 * sin(G.t * 16.0 + i * 1.9)
-		var tip := Vector2(x0 - l, y - 3.0)
-		Ink.bow(ci, Vector2(x0, y), Vector2(x0 - l * 0.5, y + 5.0), tip, 4.4, acc if i % 2 == 0 else Pal.DARK, 2.4)
-		Ink.bow(ci, tip, tip + Vector2(-7.0, -2.5), tip + Vector2(-2.0, -8.0), 2.4, acc if i % 2 == 0 else Pal.DARK, 1.4, 6)
+	var k := (0.74 + 0.075 * n) * clampf(left * 5.0, 0.3, 1.0)
+	var lean := Vector2.from_angle(-0.5 + sin(G.t * 11.0) * 0.04)
+	var step := int(G.t * (22.0 if left > 0.3 else 9.0))
+	var f := step % 3 if left <= 0.3 or n < 2 or step % 4 < 2 else 3 + step % 2      # too fast to see, every other moment
+	Brush.put(ci, A_WHEEL, f, 0, Vector2(-33.0, -80.0 - 3.0 * n), lean, 33.0 * k, acc)
 
 
-# --- 스킬 충전: 똑딱 ---
+# --- 스킬 충전: 태엽 열쇠 ---
 
-## A basic hit wound the skills back: a small stop-watch ticks on behind his shoulder.
-static func fx_charge_tick(p: Player, n: int) -> void:
+## A basic hit wound the skills back: the key in his back is turned once and clicks.
+static func fx_charge_tick(p: Player, _n: int) -> void:
 	if not budget(1):
 		return
-	var c := p.position + Vector2(-34.0 * p.facing, -112.0)
-	var a := -PI * 0.5 + (n % 8) * PI * 0.25
-	var acc := p.job_accent()
-	G.fx.custom(func(ci: CanvasItem, u: float) -> void:
-		var k := 1.0 - 0.85 * maxf(0.0, (u - 0.75) / 0.25)
-		var now := a - PI * 0.25 * (1.0 - Mx.ease(Mx.E.OUT_BACK, minf(1.0, u / 0.4)))
-		Fx.hoop(ci, c, 15.5 * k, 3.0, Pal.DARK, 5, 1.0, Pal.LIGHT)
-		Ink.stroke(ci, c + Vector2(-3.0, -20.0) * k, c + Vector2(3.0, -20.5) * k, 4.0 * k, Pal.DARK)
-		Ink.taper(ci, c, c + Vector2(cos(now), sin(now)) * 11.5 * k, 5.0 * k, 2.8 * k, acc)
-		Ink.disc(ci, c, 2.6 * k, Pal.DARK), 0.24)
+	var f := float(p.facing)
+	G.fx.play(A_KEY, p.position + Vector2(-9.0 * f, -60.0), Vector2(f, 0.12 * f), 25.0, 0.24, {"col": p.job_accent(), "flip": f < 0.0, "follow": p, "under": true})
 
 
 # --- 보호막: 비눗방울 ---
 
+## Small bubbles go up while the big one closes round him.
 static func fx_barrier_up(p: Player) -> void:
-	var c := p.chest() + Vector2(0, -34)
-	var acc := p.job_accent()
-	G.fx.custom(func(ci: CanvasItem, u: float) -> void:
-		fan(ci, c, Vector2.UP, 0.9, 32.0 + 10.0 * u, 50.0 + 12.0 * u, 3, 6.0 * (1.0 - u), acc, acc), 0.14)
+	G.fx.play(A_SUDS, p.position + Vector2(0.0, -56.0), Vector2.RIGHT, 52.0, 0.3, {"col": p.job_accent(), "follow": p})
 
 
-## The bubble bursts: its skin comes off in pieces (the blow that follows is fx_nova).
+## The bubble bursts: its skin runs back from the hole and flies off in curled rags (the blow that follows is fx_nova).
 static func fx_barrier_break(p: Player) -> void:
-	var c := p.position + Vector2(0.0, -55.0)
-	G.fx.custom(func(ci: CanvasItem, u: float) -> void:
-		var k := Mx.ease(Mx.E.OUT_CUBIC, u)
-		var n := BUBBLE.size()
-		for i in 6:
-			var at := (i * n) / 6
-			var m := BUBBLE[(at + 2) % n]
-			var o := c + m * (1.0 + 0.55 * k)
-			var t := (BUBBLE[(at + 4) % n] - BUBBLE[at]) * (0.5 - 0.3 * k)
-			Ink.bow(ci, o - t, o + m * 0.12, o + t, 5.0 * (1.0 - u) + 1.0, Pal.DARK), 0.2)
+	G.fx.play(A_BUBPOP, p.position + Vector2(0.0, -55.0), Vector2(p.facing, 0.0), 44.0, 0.22, {"col": p.job_accent(), "flip": p.facing < 0, "follow": p})
 	G.fx.shake(0.45)
 
 
-## The bubble round the hero while the shield holds; thinner as it is worn down (player-local space).
+## The bubble round the hero while the shield holds; worn down it trembles and gets smaller (player-local space).
 static func draw_barrier(ci: CanvasItem, frac: float, age: float, acc: Color) -> void:
-	var pop := 1.0 + 0.28 * maxf(0.0, 1.0 - age / 0.12)
-	var w := sin(G.t * 2.6) * 0.018
-	var c := Vector2(0.0, -53.0)
-	var bx := Vector2(pop * (1.0 + w), 0.0)
-	var by := Vector2(0.0, pop * (1.0 - w))
-	Ink.form(ci, BUBBLE, c, bx, by, Color(0, 0, 0, 0), Pal.DARK, lerpf(1.8, 3.4, clampf(frac, 0.0, 1.0)))
-	Ink.line_form(ci, BUBBLE_SHINE, c, bx, by, 5.0, acc)
-	if frac > 0.5:
-		Ink.line_form(ci, BUBBLE_SHINE2, c, bx, by, 4.0, acc)
+	var low := 1.0 - clampf(frac * 1.6, 0.0, 1.0)
+	var r := 42.5 * (1.0 + 0.28 * maxf(0.0, 1.0 - age / 0.12)) * (1.0 - 0.07 * low)
+	var c := Vector2(sin(G.t * 47.0) * 1.4 * low, -53.0 + sin(G.t * 2.6) * 1.2)
+	Brush.put(ci, A_BUBBLE, int(G.t * (5.0 + 5.0 * low)) % 3, 0, c, Vector2.RIGHT, r, acc)
 
 
-# --- 오뚝이: 흔들림 ---
+# --- 오뚝이 ---
 
-## The hero refuses to fall and rocks upright: the bent lines of a tumbler toy on both sides of him.
+## The hero refuses to fall: a tumbler doll, bigger than he is, is knocked over behind him and swings upright again.
 static func fx_undying(p: Player) -> void:
 	G.fx.impact_frame(3)
 	G.fx.zoom_punch(0.1)
 	G.fx.shake(0.7)
-	var acc := p.job_accent()
-	G.fx.custom(func(ci: CanvasItem, u: float) -> void:
-		var o := p.position + Vector2(0.0, -52.0)
-		var sway := sin(u * TAU * 2.0) * (1.0 - u)
-		var k := 1.0 - maxf(0.0, (u - 0.7) / 0.3)
-		for s in 2:
-			var x := -1.0 if s == 0 else 1.0
-			var near := 40.0 + 13.0 * sway * x
-			for q in 2:
-				var dx := x * (near + 13.0 * q)
-				var hh := 34.0 - 9.0 * q
-				Ink.bow(ci, o + Vector2(dx, -hh), o + Vector2(dx + x * 15.0, 0.0), o + Vector2(dx, hh), (6.4 - 1.6 * q) * k, acc if q == 0 else Pal.DARK, 2.4 * k), 0.75)
+	G.fx.play(A_DOLL, p.position + Vector2(0.0, 7.0), Vector2(p.facing, 0.0), 50.0, 0.75, {"col": p.job_accent(), "flip": p.facing < 0, "follow": p, "under": true})
 
 
-# --- 반격: 가시 ---
+# --- 반격: 선인장 ---
 
-## The hero was hit and answers: thick spikes all round him, out and gone (the blow is fx_nova).
+## The hero was hit and answers: cactuses shoot out of the floor all round him, behind every figure (the blow is fx_nova).
 static func fx_retaliate(p: Player, r: float) -> void:
 	var acc := p.job_accent()
+	var c := p.position
+	var turn := G.rng_fx.randf() * TAU
 	G.fx.custom(func(ci: CanvasItem, u: float) -> void:
-		var c := p.position + Vector2(0, -34)
-		var k := Mx.ease(Mx.E.OUT_CUBIC, minf(1.0, u / 0.35))
-		var r0 := lerpf(34.0, r * 0.62, maxf(0.0, (u - 0.4) / 0.6))
-		var r1 := lerpf(40.0, r * 0.98, k)
-		var w := 19.0 * (1.0 - 0.8 * maxf(0.0, (u - 0.5) / 0.5))
-		rays(ci, c, r0, r1 + 5.0, 9, w + W * 2.0, Pal.DARK, 0.17, 0.86)
-		rays(ci, c, r0 + 3.0, r1 - 4.0, 9, w, acc, 0.17, 0.86), 0.19, true)
+		for i in 8:
+			var a := turn + TAU / 8.0 * i
+			var t := u * 1.18 - 0.18 * RAY_K[(i * 7) % 12] + 0.1
+			if t < 0.0 or t >= 1.0:
+				continue
+			var f := 0 if t < 0.12 else (1 if t < 0.4 else (2 if t < 0.82 else 3))
+			var at := c + Vector2(cos(a), sin(a) * 0.86) * (r * (0.6 + 0.12 * (i % 2)))
+			Brush.put(ci, A_CACTUS, f, i, at, Vector2.LEFT if i % 2 == 0 else Vector2.RIGHT, 27.0 * RAY_K[(i * 5) % 12] * 1.1, acc, Brush.PLAIN, 1.0, i % 2 == 0), 0.28, true)
 
 
-# --- 스킬 한 번 더: 그림자 ---
+# --- 스킬 한 번 더: 낙서하는 그림자 ---
 
-## The thin copy of the hero that does the skill again (local space of the shade's node).
+## His shadow has stood up and does the skill again: all one colour, with eyes of its own, still scribbled on to the
+## floor behind its feet (local space of the shade's node).
 static func draw_shade(ci: CanvasItem, j: Rig.Joints, z: float, facing: int, acc: Color) -> void:
 	ci.draw_set_transform(Vector2(0.0, -z), 0.0, Vector2(facing, 1.0))
-	Rig.draw(ci, j, acc, Pal.LIGHT, 1.6, Pal.LIGHT, 2.7, Rig.HEAD_RING)
+	var foot := (j.p[Rig.J_FT_F] + j.p[Rig.J_FT_B]) * 0.5
+	Brush.line(ci, A_TAIL, int(G.t * 12.0) % 2, 0, foot + Vector2(-46.0, 5.0), foot + Vector2(4.0, 0.0), 13.0, acc)
+	Rig.draw(ci, j, acc, Pal.LIGHT, 2.0, Color(0, 0, 0, 0), Rig.LW * 1.55, Rig.HEAD_FILL)
+	Brush.put(ci, A_EYES, 1 if fmod(G.t, 0.5) < 0.12 else 0, 0, j.p[Rig.J_HEAD] + Vector2(2.5, -0.5), j.head_ax.orthogonal() * -1.0, 19.0, acc)
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
+## What it strikes is crossed out with a pencil.
 static func fx_encore_hit(p: Player, e: Enemy, index: int) -> void:
 	if index < 4:
-		G.fx.spark(e.chest(), (e.position - p.position).normalized(), 24.0, p.job_accent())
+		G.fx.play(A_SCRIB, e.chest(), Vector2.RIGHT, 31.0, 0.19, {"col": p.job_accent(), "flip": e.position.x < p.position.x})
 
 
 # --- 튕기는 평타: 공 ---
