@@ -239,7 +239,7 @@ func _init() -> void:
 	tags = "근접 / 폭발 / 맷집"
 	tagline = "칼로 묻히고, 총으로 터뜨린다."
 	glyph = "해"
-	base_stats = {"max_hp": 120.0, "atk": 10.0, "aspd": 0.9, "move": 235.0, "def": 0.08, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
+	base_stats = {"max_hp": 140.0, "atk": 10.0, "aspd": 0.9, "move": 245.0, "def": 0.22, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
 	skill_label = "화약통"
 	skill_icon = &"pirate_keg"
 	skill_cd = 9.0

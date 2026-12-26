@@ -236,6 +236,11 @@ var _dead_rt: float = -1.0
 
 func _ready() -> void:
 	_stop_stage = int(G.args.get("stop-stage", "0"))
+	if G.args.has("tune"):
+		# --tune=hp,dmg,tempo,speed,slots : the difficulty dials for a soak (see Tune)
+		var tv := String(G.args["tune"]).split(",")
+		if tv.size() == 5:
+			Tune.apply(float(tv[0]), float(tv[1]), float(tv[2]), float(tv[3]), int(tv[4]))
 	_no_dodge = G.args.has("nododge")
 	_idle = G.args.has("idle")
 	_debug = G.args.has("bot-debug")

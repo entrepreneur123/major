@@ -20,6 +20,7 @@ extends Node2D
 ##   request_token(e, ranged, charge) / release_token(e)
 
 const STOP_POOL := 0.3
+const HEAL_DROPS := false           # dead enemies drop no heal: health comes back only through a chosen augment or trait
 
 var player: Player
 var enemies: Array[Enemy] = []
@@ -650,7 +651,7 @@ func _resolve(e: Enemy, h: Hit, index: int) -> void:
 func on_enemy_dead(e: Enemy, h: Hit) -> void:
 	Feel.kill(e, h)
 	var miss := 1.0 - clampf(player.hp / maxf(player.max_hp, 1.0), 0.0, 1.0)
-	if not e.no_orbs and (e.orb_drop or (not e.is_boss and G.rng.randf() < 0.04 + 0.08 * miss)):
+	if HEAL_DROPS and not e.no_orbs and (e.orb_drop or (not e.is_boss and G.rng.randf() < 0.04 + 0.08 * miss)):
 		drop_orb(e.position)
 	director.on_enemy_dead(e)
 
@@ -783,16 +784,19 @@ func _tick_telegraphs(dt: float) -> void:
 ## which at most one "ranged" and one "charge", and every one of them is drawn on the ground first.
 ## A formation is dangerous because of WHO stands in it, not because everybody swings at once.
 func token_gap() -> float:
-	var g := Tune.tempo / minf(1.2, 0.30 + 0.03 * (stage - 1))
+	# round 1: 1.4 s between two wind-ups, round 5: 1.0 s, round 10: 0.75 s, from round 22: 0.47 s
+	var g := Tune.tempo / minf(2.13, 0.733 + 0.0667 * (stage - 1))
 	return g * 0.67 if frenzy else g
 
 
 func token_limit() -> int:
-	if stage <= 3:
+	if stage <= 1:
 		return 1 + Tune.slots
-	if stage <= 12:
+	if stage <= 3:
 		return 2 + Tune.slots
-	return (3 if stage <= 18 else 4) + Tune.slots       # past the designed stages the loop turns the screw
+	if stage <= 8:
+		return 3 + Tune.slots
+	return (4 if stage <= 14 else 5) + Tune.slots       # past the designed stages the loop turns the screw
 
 
 func request_token(e: Enemy, ranged: bool, charge: bool) -> bool:
