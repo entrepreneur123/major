@@ -815,7 +815,8 @@ func apply_hit(h: Hit) -> void:
 			flinch()
 		var k := h.knock if h.knock >= 0.0 else float(row.knock)
 		if not touch.is_empty():
-			k *= float(touch.knock)
+			# (a distance the job has written itself is never made shorter: a card may have promised it)
+			k *= float(touch.knock) if h.knock < 0.0 else maxf(1.0, float(touch.knock))
 		var lh := h.launch
 		if h.crit:
 			k *= 1.25

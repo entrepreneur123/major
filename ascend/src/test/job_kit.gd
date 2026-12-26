@@ -9,7 +9,7 @@ extends Node
 ##   ... --kit-only=dps     prints  KIT_DPS <job> one=.. five=.. awake_one=.. awake_five=..   (damage per second
 ##        against one body / five bodies in front of him, skill used whenever it is ready, no cards)
 ##   run.sh 110 gfx (the same) --kit-strips=basic0,basic1,basic2,skill,a-skill,cine,leg-<id>,<own name> --kit-out=DIR
-##        frames of the real screen round the hero, 8 to a row (a-.. = awakened)
+##        frames of the real screen round the hero, 8 to a row (a-.. = awakened)   [--kit-form=ice] which awakened form
 ##
 ## A job's own check:   extends "res://src/test/job_kit.gd"
 ##                      func job_id() -> StringName: return &"batter"
@@ -93,7 +93,7 @@ func fresh(cards: Array = [], awake: bool = false, main: StringName = &"") -> vo
 	if awake:
 		var forms := p.job.awaken_forms()
 		if not forms.is_empty():
-			p.job.set_awaken_form(StringName(String(forms[0].id)))
+			p.job.set_awaken_form(StringName(String(G.args.get("kit-form", forms[0].id))))
 		p.job.awaken(p)
 		p.awakened = true
 		p.refresh_stats()
