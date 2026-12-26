@@ -141,7 +141,8 @@ static func figure(ci: CanvasItem, job_id: StringName, at: Vector2, s: float, t:
 
 ## The cached job instance (and its pose buffers) the figure of `job_id` is drawn with.
 static func fig_of(job_id: StringName, awakened: bool = false) -> Fig:
-	# A job whose awakening is a choice (Job.awaken_forms) is shown in the form the hero took.
+	# A job whose awakening is a choice (Job.awaken_forms) is shown in the form the hero took, and in
+	# its first form where nobody has chosen (the codex).
 	var form := &""
 	if awakened and G.player != null and is_instance_valid(G.player) and G.player.job != null and G.player.job.id == job_id:
 		form = G.player.job.awaken_form
@@ -155,6 +156,10 @@ static func fig_of(job_id: StringName, awakened: bool = false) -> Fig:
 			f = Fig.new()
 			f.job = job
 			if awakened:
+				if form == &"":
+					var forms := job.awaken_forms()
+					if not forms.is_empty():
+						form = StringName(String(forms[0].get("id", "")))    # nobody chose: the first form
 				if form != &"":
 					job.set_awaken_form(form)
 				wake(job)
