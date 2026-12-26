@@ -1,0 +1,168 @@
+extends Enemy
+## 슬라임 — the simplest enemy and the REFERENCE for writing one.
+## Loop: hop toward the player → squash (telegraph a circle on the player's position) → leap →
+## land hit → rest flat.
+
+## ONE-SCREEN COURT: in a formation it waits at its post (Enemy base) and then comes on in hops. No
+## two slimes hop alike — pause and hop length are spread by seed, so a row breaks up into a rabble
+## as it advances instead of moving like one machine.
+const HOP_EVERY := 0.9
+const HOP_DIST := 104.0
+const ATTACK_RANGE := 140.0
+const WINDUP := 0.5
+const LEAP_TIME := 0.4
+const HIT_R := 34.0
+const WAIT_RING := 96.0          # hops round the hero at about this distance while it waits its turn
+
+var _hop_from: Vector2
+var _hop_to: Vector2
+var _leap_to: Vector2
+var _tele: Telegraph
+var _pause: float = 0.25         # rest between two hops (by seed)
+var _reach: float = 1.0          # hop length multiplier (by seed)
+
+
+func setup() -> void:
+	radius = 20.0
+	body_h = 30.0
+	_pause = 0.16 + float(seed_id % 9) * 0.022
+	_reach = 0.86 + float(seed_id % 13) * 0.025
+
+
+func think(dt: float) -> void:
+	match state:
+		&"idle":
+			# small pause between hops
+			if st >= _pause:
+				var d := dist_to_player()
+				if d <= ATTACK_RANGE and want_token():
+					_leap_to = world.player.position
+					_tele = warn_circle(_leap_to, HIT_R, WINDUP, dmg, {"then": _landed})
+					set_state(&"windup")
+				else:
+					_hop_from = position
+					var v := to_player()
+					var step := minf(HOP_DIST * _reach, maxf(d - 90.0, 30.0))
+					if not token and d < ATTACK_RANGE:
+						# waiting for a turn: hop round the hero, drifting back out to the waiting ring
+						# so a crowd of them forms a loose circle instead of a pile on his feet
+						var side := v.orthogonal() * (1.0 if seed_id % 2 == 0 else -1.0)
+						v = side.normalized() - v.normalized() * clampf((WAIT_RING - d) / 60.0, -0.4, 0.8)
+						step = 64.0 * _reach
+					_hop_to = Mx.clamp_to_rect(position + v.normalized() * step, Cfg.ARENA, Cfg.ARENA_PAD)
+					face_player()
+					set_state(&"hop")
+		&"hop":
+			var u := clampf(st / (HOP_EVERY * 0.55), 0.0, 1.0)
+			position = _hop_from.lerp(_hop_to, u)
+			z = sin(u * PI) * 26.0
+			if u >= 1.0:
+				z = 0.0
+				pop_squash(1.25, 0.75)
+				set_state(&"idle")
+			separate(dt)
+		&"windup":
+			# squash down while the circle fills, then spring
+			squash = Vector2(1.0 + 0.3 * minf(st / WINDUP, 1.0), 1.0 - 0.35 * minf(st / WINDUP, 1.0))
+			face_player()
+			if st >= WINDUP - LEAP_TIME * 0.5:
+				_hop_from = position
+				set_state(&"leap")
+		&"leap":
+			var u2 := clampf(st / (LEAP_TIME * 0.5), 0.0, 1.0)
+			position = _hop_from.lerp(_leap_to, u2)
+			z = sin(u2 * PI) * 46.0
+			squash = Vector2(0.85, 1.25)
+		&"rest":
+			if st >= 0.8:
+				set_state(&"idle")
+
+
+## Called by the telegraph when it fires (hit or miss).
+func _landed(_hit: bool) -> void:
+	z = 0.0
+	position = _leap_to
+	pop_squash(1.5, 0.5)
+	G.fx.dust(position, 5)
+	G.fx.ring(position, 10.0, HIT_R + 8.0, 0.18, Ink.INK, 4.0)
+	Sfx.play(&"jump_land", 0.6)
+	release_token()
+	set_state(&"rest")
+
+
+func on_flinch() -> void:
+	z = 0.0
+
+
+# ======== LOOK ========
+# A gumdrop with two eyes, drawn with the Kit. Its body says what it will do before it does it:
+#   idle     the quarter second between moves: rebounds out of the landing, then sinks (anticipation)
+#   hop      springs up long and thin, rounds off at the top, stretches again coming down — the top
+#            of the body trails behind the feet and tips forward as it lands
+#   windup   sinks low and wide over its warning circle, glaring, and shivers just before it goes
+#   leap     a long thin body leaning into the jump
+#   rest     pancaked with its eyes shut, then it reinflates with a wobble
+# All of it is a function of `state` and `st`, so it is exact under hitstop, slow motion and pause.
+
+const BODY_W := 25.0             # half width at rest (outer edge of the line; the hit radius is 20)
+const BODY_H := 36.0
+const IDLE_PAUSE := 0.25         # the pause think() takes before each move (see _look_pause)
+const HOP_TIME := HOP_EVERY * 0.55
+
+
+func draw_body() -> void:
+	Kit.begin(self)
+	var act := Kit.breathe()
+	var lean := 0.0
+	var shake := 0.0
+	var eye := Kit.AUTO
+	var acting := not preview and dying_t < 0.0 and stagger_t <= 0.0 and stun_t <= 0.0
+	if acting:
+		match state:
+			&"idle":
+				# the pause between moves: up out of the landing, then down into the next one. The
+				# crouch is timed against the pause the logic really takes, so it is deepest on the
+				# frame the hop starts however long this slime rests.
+				var pause := _look_pause()
+				act *= Kit.stretch(0.13 * sin(clampf((st - 0.03) / (pause * 0.5), 0.0, 1.0) * PI))
+				act *= Kit.crouch((st - pause * 0.55) / (pause * 0.45), 0.22)
+				# what is left of the last landing: the top tips on over the feet and swings back
+				lean = _travel_x(_hop_to - _hop_from) * 0.22 * Kit.spring(st, 3.4, 9.0)
+			&"hop":
+				var u := clampf(st / HOP_TIME, 0.0, 1.0)
+				var go := smoothstep(0.0, 0.045, st)          # two frames from the crouch into the spring
+				act *= Kit.crouch(1.0, 0.22).lerp(Kit.hop(u, 0.36), go)
+				lean = -_travel_x(_hop_to - _hop_from) * 0.26 * cos(u * PI) * go
+			&"windup":
+				var w := clampf(st / (WINDUP - LEAP_TIME * 0.5), 0.0, 1.0)
+				shake = sin(st * 75.0) * 1.5 * smoothstep(0.55, 1.0, w)
+			&"leap":
+				act *= Kit.stretch(0.14)
+				lean = _travel_x(_leap_to - _hop_from) * 0.34
+			&"rest":
+				# flat while the landing squash wears off, held there, then back up with a wobble
+				var flat := -0.3 * smoothstep(0.0, 0.12, st)
+				if st > 0.34:
+					flat = -0.3 * Kit.spring(st - 0.34, 2.5, 6.5)
+				act *= Kit.stretch(flat)
+				if st < 0.42:
+					eye = Kit.SHUT
+	elif stagger_t > 0.0 and dying_t < 0.0:
+		# struck: the top of the body is left behind by the knock-back
+		lean = clampf(-push.x * facing / 1100.0, -0.4, 0.4)
+	Kit.blob(self, Kit.DOME, Vector2(shake, 0.0), BODY_W, BODY_H, act, lean, lean * 9.0)
+	Kit.eyes(self, 0.34, -0.5, 0.46, 3.2, eye)
+
+
+## Seconds think() rests between two moves: the logic's own per-slime value when it has one
+## (`_pause`), else the fixed quarter second.
+func _look_pause() -> float:
+	var v: Variant = get(&"_pause")
+	return maxf(float(v), 0.08) if v != null else IDLE_PAUSE
+
+
+## How much of a ground move runs along the way the body faces (-1 backward … +1 forward).
+func _travel_x(v: Vector2) -> float:
+	if v.length_squared() < 1.0:
+		return 0.0
+	return v.normalized().x * facing

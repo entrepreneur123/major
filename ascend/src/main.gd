@@ -1,0 +1,80 @@
+extends Node
+## Entry point: builds the world and the UI, wires app lifecycle (back button, focus loss) and
+## the command-line test tools.
+##
+## User args (after "--"):
+##   --bot                 autopilot plays (also auto-picks augments)
+##   --play                skip the title screen
+##   --stage=N --job=id    start at stage N (earlier rounds are auto-picked; job = ninja | pirate)
+##   --seed=N              fixed RNG seed
+##   --fast=N --fixed      N world steps per frame at a fixed 1/60 dt (headless soak tests)
+##   --invincible          the player takes no damage
+##   --grant=ID,ID         give cards at run start (prism:<id>, stat:<id>:<tier 0-2>, legacy:<job>:<id>)
+##   --shots=DIR --shot-at=1.5,4,9   save PNG screenshots at those real times (seconds), then quit
+##   --quit-after=SEC      quit after SEC real seconds
+##   --stop-stage=N        (bot) quit once stage N is cleared
+##   --tool=name[,name]    add dev tools: res://src/test/<name>.gd (each a Node script)
+
+var world: World
+var ui: Node = null
+
+
+func _ready() -> void:
+	get_tree().set_auto_accept_quit(false)
+	RenderingServer.set_default_clear_color(Pal.LIGHT)
+	world = World.new()
+	world.name = "World"
+	add_child(world)
+	var d := world.director
+	d.start_stage = maxi(1, int(G.args.get("stage", "1")))
+	d.start_job = StringName(G.args.get("job", ""))
+	G.cheat_invincible = G.args.has("invincible")
+	if not G.args.has("noui") and ResourceLoader.exists("res://src/ui/ui.gd"):
+		var scr: GDScript = load("res://src/ui/ui.gd")
+		ui = scr.new()
+		ui.name = "UI"
+		add_child(ui)
+		G.ui = ui
+	if G.bot:
+		_add_tool("res://src/test/bot.gd")
+	if G.args.has("tap") or G.args.has("drag"):
+		_add_tool("res://src/test/uidrive.gd")
+	# --tool=name[,name]: load res://src/test/<name>.gd (sheets, probes and other dev tools).
+	for t: String in String(G.args.get("tool", "")).split(",", false):
+		_add_tool("res://src/test/%s.gd" % t)
+	if G.args.has("shots") or G.args.has("quit-after") or G.args.has("rec"):
+		_add_tool("res://src/test/shots.gd")
+	var skip_title: bool = G.bot or G.args.has("play") or G.args.has("stage") or G.args.has("job")
+	if skip_title or ui == null or not ui.has_method("open_title"):
+		start_run()
+	else:
+		world.player.input_locked = true
+		ui.open_title()
+
+
+func _add_tool(path: String) -> void:
+	if ResourceLoader.exists(path):
+		var scr: GDScript = load(path)
+		var n: Node = scr.new()
+		add_child(n)
+
+
+func start_run() -> void:
+	world.player.input_locked = false
+	world.director.start_run()
+
+
+func _notification(what: int) -> void:
+	match what:
+		NOTIFICATION_WM_CLOSE_REQUEST:
+			Save.write()
+			get_tree().quit()
+		NOTIFICATION_WM_GO_BACK_REQUEST:
+			if ui != null and ui.has_method("on_back"):
+				ui.on_back()
+			else:
+				get_tree().quit()
+		NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED:
+			Pad.reset()
+			if ui != null and ui.has_method("on_focus_lost") and not G.bot:
+				ui.on_focus_lost()

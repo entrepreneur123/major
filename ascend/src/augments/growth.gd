@@ -1,0 +1,421 @@
+class_name Growth
+## The growth layer between the stat sheet and the fight.
+##
+## What it does (all through the player's hooks, owner &"growth"):
+##   - applies the stats the hit pipeline does not read itself:
+##       proc_dmg   × damage of every &"proc" / &"summon" / &"dot" hit (traits, prisms, blades)
+##       big_dmg    × damage dealt to elites and bosses
+##       kill_heal  heal that fraction of max HP on every takedown (at most 5 % max HP per second)
+##       kill_cdr   give that many seconds of skill / sub-skill cooldown back on every takedown
+##   - emits &"takedown"(e: Enemy) on the player: a kill, or a boss losing another 8 % of its max HP.
+##     Everything "per kill" in the growth system listens to it, so it keeps working in boss fights.
+##   - keeps the run's damage meter (what the build really deals: basic / skill / proc / dash / crit),
+##     halved at every stage start so it follows the build as it changes. The Deck reads it through
+##     fit() to lean hands toward the build.
+##   - shows stat picks: each stat that cards have raised gets a small cue on the action it improves,
+##     in four steps (0 none, 1 from +10 %, 2 from +45 %, 3 from +95 %). See the LOOK section.
+##
+## attach(p) is idempotent and cheap; the Deck calls it before every hand and every pick. Job changes
+## keep the hooks; the Director's run reset clears them together with p.vars.
+##
+## Rules it relies on: a Hit passed to World.hit_one() is a fresh object (true for every caller today),
+## and a repeat that carries its damage as flat with mult 0 (쌍격) is not scaled for big enemies twice.
+
+const OWNER := &"growth"
+const BOSS_STEP := 0.08             # a boss losing this much of its max HP counts as one takedown
+const BOSS_STEPS_PER_HIT := 3       # one hit never counts as more than this many
+const HEAL_PER_SEC := 0.05          # kill_heal budget: fraction of max HP per second
+const DECAY := 0.5                  # the meter keeps this much of itself at every stage start
+const METER_MIN := 30.0             # damage (in ATK) the meter needs before it says anything
+const FIT_UNKNOWN := 0.3
+const FIT_MARK := 0.6               # a card whose fit is at least this fits the build
+
+## Build words used by cards ("build") and by fit().
+const BUILD_BASIC := "평타"
+const BUILD_CRIT := "치명"
+const BUILD_SKILL := "스킬"
+const BUILD_PROC := "특성"
+const BUILD_BIG := "강적"
+const BUILD_TANK := "생존"
+const BUILD_MOVE := "기동"
+
+
+class State:
+	var basic: float = 0.0
+	var skill: float = 0.0
+	var proc: float = 0.0
+	var dash: float = 0.0
+	var crit: float = 0.0
+	var big: float = 0.0
+	var total: float = 0.0
+	var takedowns: int = 0
+	var hurt: float = 0.0            # damage taken, in max-HP fractions (decays with the meter)
+	var boss_acc: Dictionary = {}    # boss instance id -> damage counted toward its next step
+	var heal_sec: int = -1
+	var heal_used: float = 0.0
+	var mods_n: int = -1             # stats.mods.size() the levels below were computed for
+	var lv_atk: int = 0
+	var lv_aspd: int = 0
+	var lv_crit: int = 0
+	var lv_area: int = 0
+	var lv_skill: int = 0
+	var lv_proc: int = 0
+	var lv_big: int = 0
+	var lv_def: int = 0
+	var lv_move: int = 0
+	var lv_heal: int = 0
+	var lv_chain: int = 0
+	var swings: int = 0
+	var cue_at: Dictionary = {}      # cue id -> world time it may show again
+	var fx_frame: int = -1
+	var fx_n: int = 0
+
+
+static func attach(p: Player) -> State:
+	var cur: Variant = p.vars.get(&"growth")
+	if cur is State:
+		return cur as State
+	var st := State.new()
+	p.vars[&"growth"] = st
+	var on_pre := func(h: Hit, e: Enemy) -> void:
+		_scale(p, h, e)
+	var on_hit := func(h: Hit, e: Enemy) -> void:
+		_on_hit(p, st, h, e)
+	var on_kill := func(_h: Hit, e: Enemy) -> void:
+		_takedown(p, st, e)
+	var on_crit := func(h: Hit, e: Enemy) -> void:
+		if st.lv_crit > 0 and h.is_direct() and _budget(st, 2):
+			_fx_keen(e, h, st.lv_crit)
+	var on_connect := func(h: Hit, e: Enemy) -> void:
+		_levels(p, st)
+		if st.lv_atk > 0:
+			_fx_heavy(e, h, st.lv_atk)
+		if st.lv_area > 0 and _cue(st, &"reach", 0.3):
+			_fx_reach(p, st.lv_area)
+	var on_swing := func(_swing_id: int, _tag: StringName) -> void:
+		_levels(p, st)
+		st.swings += 1
+		if st.lv_aspd >= 2 or (st.lv_aspd == 1 and st.swings % 2 == 0):
+			_fx_afterimage(p, st.lv_aspd)
+	var on_skill := func(_kind: StringName) -> void:
+		_levels(p, st)
+		if st.lv_skill > 0:
+			_fx_cast(p, st.lv_skill)
+	var on_dash := func(dir: Vector2) -> void:
+		_levels(p, st)
+		if st.lv_move > 0:
+			_fx_gale(p, dir, st.lv_move)
+	var on_hurt := func(h: Hit) -> void:
+		st.hurt += h.amount / maxf(p.max_hp, 1.0)
+		_levels(p, st)
+		if st.lv_def > 0:
+			_fx_deflect(p, h, st.lv_def)
+	var on_stage := func(_stage: int) -> void:
+		st.basic *= DECAY
+		st.skill *= DECAY
+		st.proc *= DECAY
+		st.dash *= DECAY
+		st.crit *= DECAY
+		st.big *= DECAY
+		st.total *= DECAY
+		st.hurt *= DECAY
+		st.boss_acc.clear()
+		st.cue_at.clear()
+	p.on(&"pre_hit", on_pre, OWNER)
+	p.on(&"hit", on_hit, OWNER)
+	p.on(&"kill", on_kill, OWNER)
+	p.on(&"crit", on_crit, OWNER)
+	p.on(&"basic_connect", on_connect, OWNER)
+	p.on(&"basic_swing", on_swing, OWNER)
+	p.on(&"skill", on_skill, OWNER)
+	p.on(&"dash_start", on_dash, OWNER)
+	p.on(&"hurt", on_hurt, OWNER)
+	p.on(&"stage_start", on_stage, OWNER)
+	return st
+
+
+## How many cards of one stat the player holds (prism riders do not count).
+static func card_count(p: Player, stat: StringName) -> int:
+	var n := 0
+	for m in p.stats.mods:
+		if m.stat == stat and m.kind == "card" and String(m.id).begins_with("card_"):
+			n += 1
+	return n
+
+
+## The pick itself, at the moment it is applied. kind: "stat" | "prism" | "legacy" | "job".
+static func picked(p: Player, kind: String, tier: int) -> void:
+	var st := attach(p)
+	st.mods_n = -1
+	_levels(p, st)
+	if G.fx != null and p.world != null:
+		_fx_pick(p, kind, tier)
+
+
+## 0 .. 1: how much the build named `build` is what this run is doing right now.
+static func fit(p: Player, build: String) -> float:
+	var st := attach(p)
+	if build == "":
+		return FIT_UNKNOWN
+	if build == BUILD_TANK:
+		return clampf((st.hurt - 0.25) / 0.9, 0.0, 1.0)
+	if build == BUILD_MOVE:
+		return 0.25
+	if st.total < METER_MIN * maxf(p.atk(), 1.0):
+		return FIT_UNKNOWN
+	match build:
+		BUILD_BASIC:
+			return clampf((st.basic / st.total - 0.3) / 0.4, 0.0, 1.0)
+		BUILD_CRIT:
+			return clampf((st.crit / st.total - 0.1) / 0.4, 0.0, 1.0)
+		BUILD_SKILL:
+			return clampf((st.skill / st.total - 0.1) / 0.3, 0.0, 1.0)
+		BUILD_PROC:
+			return clampf((st.proc / st.total - 0.15) / 0.35, 0.0, 1.0)
+		BUILD_BIG:
+			return clampf(st.big / st.total / 0.5, 0.2, 1.0)
+	return FIT_UNKNOWN
+
+
+## The meter as plain numbers (tests, the result screen): shares of the damage dealt, 0 .. 1.
+static func summary(p: Player) -> Dictionary:
+	var st := attach(p)
+	var t := maxf(st.total, 0.001)
+	return {
+		"basic": st.basic / t, "skill": st.skill / t, "proc": st.proc / t, "dash": st.dash / t, "crit": st.crit / t,
+		"big": st.big / t, "total": st.total, "takedowns": st.takedowns, "hurt": st.hurt,
+	}
+
+
+# --- rules ----------------------------------------------------------------------------------------------
+
+static func _scale(p: Player, h: Hit, e: Enemy) -> void:
+	if h.src == &"proc" or h.src == &"summon" or h.src == &"dot":
+		var k := p.stats.get_stat(&"proc_dmg")
+		if k != 1.0:
+			h.mult *= k
+			h.flat *= k
+	if (e.is_boss or e.is_elite) and not (h.echo and h.mult == 0.0):
+		var b := p.stats.get_stat(&"big_dmg")
+		if b != 1.0:
+			h.mult *= b
+			h.flat *= b
+
+
+static func _on_hit(p: Player, st: State, h: Hit, e: Enemy) -> void:
+	var a := h.amount
+	st.total += a
+	match h.src:
+		&"basic":
+			st.basic += a
+		&"skill", &"sub":
+			st.skill += a
+		&"dash":
+			st.dash += a
+		_:
+			st.proc += a
+	if h.crit:
+		st.crit += a
+	var big := e.is_boss or e.is_elite
+	if big:
+		st.big += a
+		if st.lv_big > 0 and h.is_direct() and _cue(st, &"hunt", 0.14):
+			_fx_hunt(p, e, h, st.lv_big)
+	elif st.lv_proc > 0 and not h.is_direct() and h.src != &"dot" and _budget(st, 3):
+		_fx_after(p, e, st.lv_proc)
+	if e.is_boss and not e.dead:
+		var key := e.get_instance_id()
+		var acc: float = float(st.boss_acc.get(key, 0.0)) + a
+		var chunk := maxf(e.max_hp * BOSS_STEP, 1.0)
+		var n := 0
+		while acc >= chunk and n < BOSS_STEPS_PER_HIT:
+			acc -= chunk
+			n += 1
+		st.boss_acc[key] = minf(acc, chunk)
+		for i in n:
+			_takedown(p, st, e)
+
+
+static func _takedown(p: Player, st: State, e: Enemy) -> void:
+	st.takedowns += 1
+	if p.dead:
+		return
+	var mend := p.stats.get_stat(&"kill_heal")
+	if mend > 0.0 and p.hp < p.max_hp:
+		var sec := int(G.t)
+		if sec != st.heal_sec:
+			st.heal_sec = sec
+			st.heal_used = 0.0
+		var room := p.max_hp * HEAL_PER_SEC - st.heal_used
+		if room > 0.0:
+			var got := p.heal(minf(p.max_hp * mend, room), false)
+			st.heal_used += got
+			if got > 0.0 and _cue(st, &"drain", 0.12):
+				_fx_drain(p, e, st.lv_heal)
+	var back := p.stats.get_stat(&"kill_cdr")
+	if back > 0.0:
+		var was := p.cd_skill.ready() and (p.sub_skill.is_empty() or p.cd_sub.ready())
+		if not was:
+			p.cd_skill.refund(back)
+			if not p.sub_skill.is_empty():
+				p.cd_sub.refund(back)
+			if _cue(st, &"chain", 0.12):
+				_fx_chain(p, e, st.lv_chain, p.cd_skill.ready())
+	p.emit1(&"takedown", e)
+
+
+static func _rank(gain: float) -> int:
+	if gain < 0.10:
+		return 0
+	if gain < 0.45:
+		return 1
+	return 2 if gain < 0.95 else 3
+
+
+## Cue levels follow what CARDS have added (not buffs, not the job).
+static func _levels(p: Player, st: State) -> void:
+	var s := p.stats
+	if st.mods_n == s.mods.size():
+		return
+	st.mods_n = s.mods.size()
+	st.lv_atk = _rank(s.card_gain(&"atk"))
+	st.lv_aspd = _rank(s.card_gain(&"aspd"))
+	st.lv_crit = _rank(s.card_gain(&"crit") * 2.0)
+	st.lv_area = _rank(s.card_gain(&"area"))
+	st.lv_skill = _rank(s.card_gain(&"skill_dmg") * 0.6)
+	st.lv_proc = _rank(s.card_gain(&"proc_dmg") * 0.6)
+	st.lv_big = _rank(s.card_gain(&"big_dmg") * 0.6)
+	st.lv_def = _rank(s.card_gain(&"def") * 1.5)
+	st.lv_move = _rank(s.card_gain(&"move") * 2.0)
+	st.lv_heal = _rank(s.card_gain(&"kill_heal") * 20.0)
+	st.lv_chain = _rank(s.card_gain(&"kill_cdr") * 0.35)
+
+
+## True at most once per `gap` world seconds for each cue id.
+static func _cue(st: State, id: StringName, gap: float) -> bool:
+	if G.t < float(st.cue_at.get(id, -1.0)):
+		return false
+	st.cue_at[id] = G.t + gap
+	return true
+
+
+## True for the first `cap` budgeted cues of a frame.
+static func _budget(st: State, cap: int) -> bool:
+	if st.fx_frame != G.frame:
+		st.fx_frame = G.frame
+		st.fx_n = 0
+	st.fx_n += 1
+	return st.fx_n <= cap
+
+
+# ======== LOOK ========
+# The visible side of stat picks. Everything below only calls the effects kit (G.fx.*) with Pal colours;
+# the art pass may restyle any of it without touching the rules above. Counts are bounded: one cue per
+# swing / cast / dash, and the per-hit ones go through _budget() or _cue().
+
+static func _job_col(p: Player) -> Color:
+	if p.job != null:
+		match p.job.id:
+			&"ninja":
+				return Pal.NINJA
+			&"pirate":
+				return Pal.PIRATE
+			&"chain":
+				return Pal.CHAIN
+	return Pal.HERO
+
+
+## A card was just taken (tier 0 일반 | 1 희귀 | 2 영웅; prisms / legacies / jobs pass 0).
+static func _fx_pick(p: Player, kind: String, tier: int) -> void:
+	if kind != "stat":
+		return
+	var col := Pal.DARK if tier == 0 else (_job_col(p) if tier == 1 else Pal.GOLD)
+	G.fx.ring(p.position, 24.0, 110.0 + 40.0 * tier, 0.3, col, 5.0 + 2.0 * tier, 0.5)
+	G.fx.sparks(p.chest(), Vector2.UP, 5 + 4 * tier, col, 420.0 + 80.0 * tier, 1.1, 0.3, 3.0)
+	if tier == 2:
+		G.fx.star(p.chest(), 90.0, 8, Pal.GOLD, 0.16)
+		G.fx.zoom_punch(0.05)
+
+
+## 강격: the first target of a basic swing takes a visibly heavier blow.
+static func _fx_heavy(e: Enemy, h: Hit, lv: int) -> void:
+	var at := e.chest()
+	var d := h.dir if h.dir != Vector2.ZERO else (e.position - h.origin).normalized()
+	G.fx.star(at, 30.0 + 16.0 * lv, 5 + lv, Pal.DARK, 0.1)
+	G.fx.sparks(at, d, 2 * lv, Pal.DARK, 520.0 + 60.0 * lv, 0.5, 0.2, 3.5)
+	G.fx.shake(0.04 * lv, 0.6)
+
+
+## 신속: swings leave an afterimage.
+static func _fx_afterimage(p: Player, lv: int) -> void:
+	G.fx.ghost(p, 0.12 + 0.04 * lv, _job_col(p), 0.16 + 0.05 * lv)
+
+
+## 예리: a crit leaves a gold cut through the body.
+static func _fx_keen(e: Enemy, h: Hit, lv: int) -> void:
+	var at := e.chest()
+	var d := h.dir if h.dir != Vector2.ZERO else (e.position - h.origin).normalized()
+	var n := d.orthogonal().rotated(0.5) * (34.0 + 14.0 * lv)
+	G.fx.line(at - n, at + n, Pal.CRIT, 3.0 + lv, 0.14)
+
+
+## 파동: a ripple shows how far the blows reach now.
+static func _fx_reach(p: Player, lv: int) -> void:
+	var r := 64.0 * p.area() * (1.0 + 0.12 * lv)
+	G.fx.ring(p.position, r * 0.45, r, 0.22, Pal.a(Pal.DARK, 0.5), 2.0 + lv, 0.5)
+
+
+## 비전: skills are cast with a bigger burst.
+static func _fx_cast(p: Player, lv: int) -> void:
+	var col := _job_col(p)
+	G.fx.ring(p.position, 20.0, 110.0 + 40.0 * lv, 0.26, col, 4.0 + 2.0 * lv, 0.5)
+	G.fx.star(p.chest(), 46.0 + 18.0 * lv, 6 + lv, col, 0.12)
+	if lv >= 2:
+		G.fx.zoom_punch(0.015 * lv)
+
+
+## 여파: trait and prism hits throw extra sparks.
+static func _fx_after(p: Player, e: Enemy, lv: int) -> void:
+	var col := _job_col(p)
+	G.fx.sparks(e.chest(), Vector2.ZERO, 2 + lv, col, 300.0 + 60.0 * lv, 3.2, 0.2, 3.0)
+	if lv >= 2:
+		G.fx.ring(e.position, 10.0, 30.0 + 10.0 * lv, 0.18, col, 3.0, 0.5)
+
+
+## 사냥: direct hits on elites and bosses bite deeper.
+static func _fx_hunt(p: Player, e: Enemy, h: Hit, lv: int) -> void:
+	var at := e.chest()
+	var d := h.dir if h.dir != Vector2.ZERO else (e.position - h.origin).normalized()
+	var n := d.orthogonal() * (26.0 + 10.0 * lv)
+	var col := _job_col(p)
+	G.fx.line(at - n - d * 10.0, at + n + d * 10.0, col, 3.0 + lv, 0.12)
+	G.fx.line(at + n - d * 10.0, at - n + d * 10.0, col, 3.0 + lv, 0.12)
+
+
+## 철갑: part of a blow glances off.
+static func _fx_deflect(p: Player, h: Hit, lv: int) -> void:
+	var d := (p.position - h.origin).normalized() if h.origin != Vector2.ZERO else Vector2.UP
+	G.fx.shards(p.chest(), 2 + 2 * lv, Pal.MID, 360.0, 8.0)
+	G.fx.sparks(p.chest(), -d, 3 + lv, Pal.LIGHT, 380.0, 1.2, 0.18, 3.0)
+
+
+## 흡혈: life runs from the fallen to the hero.
+static func _fx_drain(p: Player, e: Enemy, lv: int) -> void:
+	G.fx.thrust(e.chest(), p.chest(), 5.0 + 2.0 * lv, Pal.HEAL, 0.16)
+	G.fx.ring(p.position, 30.0, 12.0, 0.18, Pal.HEAL, 3.0, 0.5)
+
+
+## 순환: a takedown feeds the skill (ready = that brought it back).
+static func _fx_chain(p: Player, e: Enemy, lv: int, ready: bool) -> void:
+	var col := _job_col(p)
+	G.fx.line(e.chest(), p.chest(), col, 2.0 + lv, 0.12)
+	if ready:
+		G.fx.ring(p.position, 46.0, 14.0, 0.2, col, 4.0, 0.5)
+		Sfx.play(&"ui_ready", 0.5, 1.3)
+
+
+## 질풍: the dash tears a longer streak.
+static func _fx_gale(p: Player, dir: Vector2, lv: int) -> void:
+	var c := p.chest()
+	G.fx.thrust(c - dir * (70.0 + 30.0 * lv), c + dir * 20.0, 8.0 + 3.0 * lv, Pal.a(Pal.DARK, 0.45), 0.16)
+	G.fx.dust(p.position, 2 + 2 * lv)
