@@ -44,6 +44,7 @@ func _ready() -> void:
 	for c in Deck.STAT_CARDS:
 		if only.is_empty() or String(c.id) in only:
 			_plain(c)
+	_say(&"sound", "one nobody has: %s" % str(Sfx.missing_ids()), 0.0, Sfx.missing_ids().size())
 	print("CHECK_SUM job=%s tier=%d ok=%d fail=%d" % [_job, _tier, _ok, _fail])
 	get_tree().quit(1 if _fail > 0 else 0)
 

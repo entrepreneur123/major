@@ -975,7 +975,7 @@ static func _three(p: Player) -> void:
 			s.big = p.cast_id
 			s.mark = 0
 			G.fx.play(A_STAMP, p.position + Vector2(0.0, -158.0), Vector2.RIGHT, 34.0, 0.6, {"follow": p, "col": tone(p)})
-			PerksToys._sfx(&"heavy_1", 0.4, 1.3)
+			PerksToys._sfx(&"hit_heavy", 0.4, 1.3)
 		else:
 			PerksToys._sfx(&"ui_tap", 0.6, 0.9 + 0.2 * float(s.n))
 		G.fx.text(p.position + Vector2(0.0, -204.0 if third else -150.0), word, Pal.DARK, 34 if third else 24, 0.6), OWNER)
