@@ -74,7 +74,8 @@ func setup(tab: int = ENEMY) -> void:
 		var met := Save.enemy_seen(kind)
 		_seen.append(met)
 		_count_seen += 1 if met else 0
-		_max = Vector3(maxf(_max.x, float(d2.hp)), maxf(_max.y, float(d2.dmg)), maxf(_max.z, float(d2.speed)))
+		var at := _at_first(d2)
+		_max = Vector3(maxf(_max.x, at.x), maxf(_max.y, at.y), maxf(_max.z, float(d2.speed)))
 		var fig: Enemy = EnemyDB.make_preview(kind) if met else null
 		if fig != null:
 			fig.facing = 1
@@ -173,6 +174,16 @@ func _add(kind: String, y: float, data: Dictionary = {}) -> void:
 	_rows.append(data)
 
 
+## An enemy's health (x) and damage (y) on the round it first appears, in 기본: what the fight really
+## gives it there (EnemyDB's per-round scale), with the mode's dials taken back out. The table's raw
+## numbers are not what the player meets: the damage scale alone starts above 1.
+static func _at_first(d: Dictionary) -> Vector2:
+	var st := int(d.min_stage)
+	return Vector2(
+		float(d.hp) * EnemyDB.hp_scale(st) / maxf(Tune.hp, 0.001),
+		float(d.dmg) * EnemyDB.dmg_scale(st) / maxf(Tune.dmg, 0.001))
+
+
 func _add_lines(y: float, s: String, width: float, col: Color, x_off: float = 0.0) -> float:
 	for ln: String in UiKit.lines_of(s, UiKit.T_CAP, width - x_off, false, 3):
 		_add("text", y, {"s": ln, "col": col, "x": x_off})
@@ -192,14 +203,15 @@ func _lay_page(x: float, top: float, w: float, bottom: float) -> void:
 		y += UiKit.T_NAME + 12.0
 		_add("text", y, {"s": "%s %d부터 등장 · %s" % [UiKit.ROUND_WORD, int(d.min_stage), String(ROLE_NOTE.get(role, ""))], "col": UiKit.GREY, "x": 0.0})
 		y += LINE_H + 14.0
-		_add("bar", y, {"label": "체력", "v": float(d.hp), "max": _max.x})
+		var at := _at_first(d)
+		_add("bar", y, {"label": "체력", "v": at.x, "max": _max.x})
 		y += 38.0
-		_add("bar", y, {"label": "공격력", "v": float(d.dmg), "max": _max.y})
+		_add("bar", y, {"label": "공격력", "v": at.y, "max": _max.y})
 		y += 38.0
 		_add("bar", y, {"label": "이동 속도", "v": float(d.speed), "max": _max.z})
 		y += 38.0 + 6.0
-		_add("text", y, {"s": "라운드가 오를수록 체력과 공격력이 함께 오른다", "col": UiKit.GREY, "x": 0.0})
-		y += LINE_H + 16.0
+		y = _add_lines(y, "기본 모드, 처음 등장하는 라운드의 수치 · 라운드가 오를수록 오른다", inner, UiKit.GREY)
+		y += 16.0
 		_add("head", y, {"s": "상대하는 법"})
 		y += LINE_H + 2.0
 		for ln: String in UiKit.lines_of(String(d.get("hint", "")), UiKit.T_BODY, inner, false, 3):

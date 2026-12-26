@@ -16,13 +16,14 @@ class_name Mode
 ##
 ## 기본 is the game as the fight is tuned (every dial at its default): balance the base game there,
 ## and the two harder modes scale from it.
-## Measured on the bot with no round-clear heal, one seed a run, to round 22 (re-measure when the base
-## game is re-balanced; one seed is a reading, not a proof):
-##   기본     the four runs tried (chain 0.4 and 0.7, ninja 0.4, pirate 0.7) all clear, lowest HP
-##            27 % - 63 %: still too easy, which is the base game's to fix
-##   하드     0.7 clears with all three (lowest HP 24 % chain, 26 % pirate, 64 % ninja); 1.0 clears at 79 %
-##   챌린지   0.7 falls at round 12 with the chain; 1.0 falls at 18 with the chain and clears with the
-##            ninja (27 %) and the pirate (34 %)
+## Measured on the bot on the 0.4.0 base (weaker stat cards, no free healing, enemy damage ×1.8 and up),
+## ONE seed a run, to round 24 — a reading, not a proof; re-measure whenever the base game moves:
+##   기본     0.7: the chain and the pirate fall at round 18, the ninja reaches 25 (lowest HP 13 %)
+##   하드     0.7: falls at 9 (chain), 11 (ninja), 9 (pirate)
+##            0.95: the chain falls at 20, the pirate at 18, the ninja reaches 25 (lowest HP 34 %)
+##   챌린지   0.95: falls at 15 (chain), 9 (ninja, in two hits), 12 (pirate)
+## The two harder columns were set on the old, easier base and now stack on a harder one: they are due
+## a re-tune once the base game's balance has settled.
 ## All three can be chosen from the first launch (nothing is locked behind a clear), each keeps its own
 ## best record (Save.best_of), and a saved run remembers the mode it was started in.
 ## `Mode.cur` is what the run in progress uses: set it (set_cur) BEFORE Director.start_run / resume.
