@@ -218,6 +218,7 @@ static func _ensure() -> void:
 	_build_stats()
 	_build_prisms()
 	_build_legacies()
+	_build_traits()
 	_build_marks()
 	_cur = null
 
@@ -443,6 +444,113 @@ static func _weight(x: float, y: float, deg: float, sc: float = 1.0) -> void:
 	_t()
 
 
+## One of them: the slime of the first rounds as the fight draws it, feet on y = 20 at scale 1.
+static func _foe(x: float, y: float, sc: float = 1.0, fill_role: int = WHT, out_cold: bool = false) -> void:
+	_t(0.0, sc, x, y)
+	_s([-20, 19, -17.5, 5, -12, -9, 0, -13.5, 10, -10.5, 16, 3, 20.5, 19, 0, 21], fill_role, [0, 6])
+	if out_cold:
+		for ex: float in [-4.0, 8.0]:
+			_l([ex - 3.2, 0.8, ex + 3.2, 7.2], [], INK, 0.8)
+			_l([ex + 3.2, 0.8, ex - 3.2, 7.2], [], INK, 0.8)
+	else:
+		_oval(0, 3, 2.7, 3.3, INK, NO)
+		_oval(10, 3, 2.7, 3.3, INK, NO)
+		_l([-13, 8, -11, 0, -7, -5], [], INK, 0.55)
+	_t()
+
+
+## The hero, bare: head, body, arms and legs in single strokes, standing on y = 28 at scale 1.
+static func _man(x: float, y: float, sc: float = 1.0) -> void:
+	_t(0.0, sc, x, y)
+	_l([0, -9, 0.6, 2, 0, 10], [], INK, 1.15)
+	_l([-11, 8, -5, -1, 0, -5, 6, -1, 11, 7], [], INK, 1.0)
+	_l([-8, 28, -4, 18, 0, 10, 5, 18, 8, 28], [2], INK, 1.1)
+	_oval(0, -18, 8.6, 8.6, WHT)
+	_t()
+
+
+## A straight arrow head at (x, y), pointing along `deg`.
+static func _tip(x: float, y: float, deg: float, sc: float, role: int, line_role: int = INK) -> void:
+	_t(deg, sc, x, y)
+	_s([13, 0, -7, -10, -3, 0, -7, 10], role, [0, 1, 2, 3], line_role, 0.8)
+	_t()
+
+
+## The archer's arrow, `len` long, its middle at (x, y), flying along `deg`.
+static func _shaft(x: float, y: float, deg: float, len: float, sc: float = 1.0, role: int = ACC) -> void:
+	var h := len * 0.5
+	_t(deg, sc, x, y)
+	_l([-h, 0, h - 8.0, 0], [], INK, 1.25)
+	_s([-h - 4.0, -7.5, -h + 9.0, -7.0, -h + 13.0, 0, -h, 0], role, [0, 1, 2, 3], INK, 0.7)
+	_s([-h - 4.0, 7.5, -h + 9.0, 7.0, -h + 13.0, 0, -h, 0], role, [0, 1, 2, 3], INK, 0.7)
+	_s([h + 5.0, 0, h - 11.0, -8.5, -11.0 + h + 4.0, 0, h - 11.0, 8.5], WHT, [0, 1, 2, 3], INK, 0.9)
+	_t()
+
+
+## The archer's bow, drawn towards `deg`, its grip at (x, y).
+static func _bow(x: float, y: float, deg: float, sc: float = 1.0, pull: float = 0.0) -> void:
+	_t(deg, sc, x, y)
+	_l([-13, -35, -13.0 - pull, 0, -13, 35], [1], INK, 0.55)
+	_s([-15, -38, -4, -30, 5, -14, 6, 0, 5, 14, -4, 30, -15, 38, -9, 27, -1.5, 13, -1, 0, -1.5, -13, -9, -27], WHT, [0, 6], INK, 0.9)
+	_s([-2.5, -7.5, 7.5, -7.5, 7.5, 7.5, -2.5, 7.5], ACC, [0, 1, 2, 3], INK, 0.8)
+	_t()
+
+
+static func _shield(sc: float, x: float, y: float, dot: bool = true) -> void:
+	_t(0.0, sc, x, y)
+	_s(SHIELD, WHT, [0, 2, 5], NO)
+	_s([-30, -30, 0, -36, 0, 40, -21, 23, -31, -2], PAL, [0, 1, 2], NO)
+	_s(SHIELD, NO, [0, 2, 5])
+	if dot:
+		_oval(0, -4, 6.5, 6.5, ACC)
+	_t()
+
+
+## The scroll that stands for the skill (stat:skill), small: two rolled ends and the seal.
+static func _scroll(x: float, y: float, sc: float, deg: float = -9.0, seal: bool = true) -> void:
+	_t(deg, sc, x, y)
+	_s([-23, -27, 0, -29, 23, -27, 24, 0, 23, 27, 0, 29, -23, 27, -24, 0], WHT, [0, 2, 4, 6])
+	_s([-29, -36, 0, -38, 29, -36, 32.5, -31, 29, -26, 0, -27.5, -29, -26, -32.5, -31], PAL)
+	_s([-29, 26, 0, 27.5, 29, 26, 32.5, 31, 29, 36, 0, 38, -29, 36, -32.5, 31], PAL)
+	_l([-12, -13, 0, -14, 12, -13], [], INK, 0.6)
+	_l([-12, -2, -4, -3, 5, -2], [], INK, 0.6)
+	if seal:
+		_oval(6, 13, 7.5, 7.5, ACC)
+	_t()
+
+
+static func _drop(x: float, y: float, sc: float, role: int = ACC) -> void:
+	_t(0.0, sc, x, y)
+	_s(DROP, role, [0])
+	_t()
+
+
+## A walking boot seen from the side, its sole on y = 28 at scale 1.
+static func _boot(x: float, y: float, sc: float, deg: float = 0.0) -> void:
+	_t(deg, sc, x, y)
+	_s([-20, -40, -2, -41.5, 12, -40, 12, -14, 15, -3, 30, 3, 36, 12, 36, 21, 8, 22, -21, 21, -20, -4], WHT, [0, 2, 7, 9])
+	_s([-22, 21, 8, 22, 37, 21, 37, 28, 8, 29, -22, 28], INK, [0, 2, 3, 5])
+	_l([-19.5, -30, -4, -31, 12, -30], [], INK, 0.6)
+	_t()
+
+
+## A throwing star with a hole in its middle.
+static func _star(x: float, y: float, r: float, deg: float, role: int) -> void:
+	_t(deg, r / 36.0, x, y)
+	_s([0, -36, 8, -8, 36, 0, 8, 8, 0, 36, -8, 8, -36, 0, -8, -8], role, [0, 2, 4, 6])
+	_oval(0, 0, 5.5, 5.5, PAL)
+	_t()
+
+
+## A short straight blade with a wrapped grip (the ninja's), its middle at (x, y), pointing up at 0.
+static func _blade(x: float, y: float, deg: float, sc: float, role: int) -> void:
+	_t(deg, sc, x, y)
+	_s([-4.5, 12, -5, -30, 1, -43, 5, -34, 4.5, 12], role, [0, 1, 2, 4])
+	_s([-10, 11, 10, 11, 10, 16, -10, 16], INK, [0, 1, 2, 3], INK, 0.6)
+	_s([-3.8, 16, 3.8, 16, 3.8, 38, -3.8, 38], MID, [0, 1, 2, 3])
+	_t()
+
+
 # --- stats ---------------------------------------------------------------------------------------------
 
 static func _build_stats() -> void:
@@ -571,6 +679,214 @@ static func _build_rules() -> void:
 	_l([38, -22, 8, -23, -18, -20, -31, -4, -20, 13, 2, 17, 20, 16], [], INK, 1.5)
 	_s([42, 16, 20, 29, 20, 3], ACC, [0, 1, 2])
 	_burst(-27, -5, 15, 7, 6, ACC, 4)
+
+	# 스킬 흡혈 — the skill gives health back
+	_begin(&"stat:leech_skill")
+	_scroll(-9, -5, 0.86, -9.0, false)
+	_drop(20, 19, 0.52)
+
+	# 위급할 때 흡혈 — a heart that has run low
+	_begin(&"stat:leech_low")
+	_t(0.0, 0.9, -5.0, 6.0)
+	_s(HEART, WHT, [0, 5], NO)
+	_s([-22, 13, -10, 10, 3, 13, 22, 11, 13, 23, 0, 36, -14, 23], ACC, [0, 3, 5], NO)
+	_l([-22, 13, -10, 10, 3, 13, 22, 11], [], INK, 0.6)
+	_s(HEART, NO, [0, 5])
+	_t()
+	_drop(30, -27, 0.36)
+
+	# 보스 흡혈 — what the big ones lose
+	_begin(&"stat:leech_big")
+	_t(-6.0, 0.86, -3.0, -11.0)
+	_s([-30, 24, -35, -14, -17, 5, 0, -28, 17, 5, 35, -14, 30, 24, 0, 27], WHT, [0, 1, 3, 5, 6])
+	_l([-31, 13, 0, 16.5, 31, 13], [], INK, 0.7)
+	_oval(-35, -18, 4.6, 4.6, WHT)
+	_oval(35, -18, 4.6, 4.6, WHT)
+	_oval(0, -33, 5.4, 5.4, WHT)
+	_t()
+	_drop(0, 28, 0.42)
+
+	# 바짝 붙기 — toe to toe
+	_begin(&"stat:near")
+	_man(-22, 9, 1.12)
+	_foe(20, 18, 1.08)
+	_l([-3, -14, 3, -24], [], ACC, 1.15)
+	_l([5, -8, 15, -16], [], ACC, 1.15)
+	_l([-9, -20, -9, -31], [], ACC, 1.15)
+
+	# 거리 두기 — the gap between them
+	_begin(&"stat:far")
+	_man(-36, 2, 0.95)
+	_foe(35, 14, 0.74)
+	_l([-10, 10, 8, 10], [], ACC, 1.2)
+	_tip(10, 10, 0.0, 0.8, ACC, ACC)
+	_tip(-12, 10, 180.0, 0.8, ACC, ACC)
+
+	# 달리며 치기 — on the move
+	_begin(&"stat:run")
+	_boot(9, 0, 0.92, 16.0)
+	_l([-44, -18, -22, -18], [], ACC, 1.2)
+	_l([-38, 0, -18, 0], [], ACC, 1.2)
+	_l([-44, 18, -24, 18], [], ACC, 1.2)
+
+	# 제자리 공격 — planted, and swinging faster
+	_begin(&"stat:still")
+	_man(-19, 5, 1.12)
+	_l([-42, 38, -20, 37.5, 4, 38], [], INK, 1.25)
+	_cres(-16, 4, 26, -58, 48, 9, WHT)
+	_cres(-16, 4, 40, -52, 44, 9, WHT)
+	_cres(-16, 4, 54, -46, 40, 10, ACC)
+
+	# 약해진 적 — half its health is gone
+	_begin(&"stat:weak")
+	_foe(-3, 13, 1.35)
+	_s([-36, -33, 0, -34, 28, -33, 28, -18, 0, -17.5, -36, -18], WHT, [0, 2, 3, 5])
+	_s([-31.5, -29, -17, -29.4, -7, -29, -7, -22, -17, -21.6, -31.5, -22], ACC, [0, 2, 3, 5], NO)
+	_glint(33, 0, 13, ACC)
+
+	# 몰아 잡기 — a crowd
+	_begin(&"stat:bunch")
+	_foe(-17, -11, 0.72, PAL)
+	_foe(17, -11, 0.72, PAL)
+	_foe(-1, 9, 0.9)
+	_arc(0, 3, 43, 40, 198, 252, ACC, 1.3)
+	_arc(0, 3, 43, 40, 288, 342, ACC, 1.3)
+	_arc(0, 3, 43, 40, 20, 70, ACC, 1.3)
+	_arc(0, 3, 43, 40, 110, 160, ACC, 1.3)
+
+	# 마무리 — the last ones standing
+	_begin(&"stat:last")
+	_foe(-31, 21, 0.56, PAL, true)
+	_foe(31, 21, 0.56, PAL, true)
+	_foe(0, 9, 1.15)
+	_l([0, -44, 0, -30], [], ACC, 2.0)
+	_tip(0, -26, 90.0, 1.05, ACC, ACC)
+
+	# 먼저 때리기 — it is about to strike
+	_begin(&"stat:windup")
+	_foe(-9, 12, 1.32)
+	_s([19, -44, 28, -45, 37, -44, 32.5, -17, 28, -15, 23.5, -17], ACC, [0, 2])
+	_oval(28, -4, 5.4, 5.4, ACC)
+
+	# 특성 이어 치기 — hit by the trait, open to the next blow
+	_begin(&"stat:mark")
+	_foe(-1, 2, 0.98)
+	_arc(0, 4, 36, 35, 0, 360, ACC, 1.1)
+	_l([0, -44, 0, -25], [], ACC, 1.3)
+	_l([0, 33, 0, 47], [], ACC, 1.3)
+	_l([-45, 4, -28, 4], [], ACC, 1.3)
+	_l([28, 4, 45, 4], [], ACC, 1.3)
+
+	# 숨 고르기 — two seconds of rest, then the blow
+	_begin(&"stat:rest")
+	_t(0.0, 0.96, -2.0, 0.0)
+	_s([-22, -34, 22, -34, 19, -17, 4, 0, 19, 17, 22, 34, -22, 34, -19, 17, -4, 0, -19, -17], WHT, [0, 1, 5, 6])
+	_s([-13, -16, 0, -14, 13, -16, 2.5, -3, -2.5, -3], ACC, [0, 2], NO)
+	_s([-17, 32, -10, 22, 0, 18, 10, 22, 17, 32], ACC, [0, 4], NO)
+	_s([-28, -42, 0, -43, 28, -42, 28, -34, 0, -33, -28, -34], PAL, [0, 2, 3, 5])
+	_s([-28, 34, 0, 33, 28, 34, 28, 42, 0, 43, -28, 42], PAL, [0, 2, 3, 5])
+	_t()
+
+	# 다섯 번째 평타 — four, and the fifth
+	_begin(&"stat:fifth")
+	for i in 4:
+		var tx := -25.0 + 16.0 * float(i)
+		_l([tx + 1.5, -30, tx - 0.5, 0, tx + 0.5, 31], [], INK, 1.7)
+	_l([-41, 22, 0, 1, 41, -23], [], ACC, 2.4)
+
+	# 안 맞고 때리기 — hit after hit, higher and higher
+	_begin(&"stat:streak")
+	_burst(-29, 25, 12, 6, 6, WHT, 4)
+	_burst(-5, 7, 16, 8, 6, WHT, 2)
+	_burst(24, -18, 22, 11, 7, ACC, 6)
+
+	# 스킬 뒤 평타 — the swing that follows the skill
+	_begin(&"stat:after")
+	_scroll(-16, -3, 0.72, -9.0, false)
+	_cres(-14, 4, 42, -56, 58, 15, ACC)
+
+	# 오래 싸우기 — the round's clock
+	_begin(&"stat:long")
+	_oval(-2, 5, 33, 33, WHT)
+	_s([-2, 5, -2, -23, 13, -18, 23, -6, 26, 8], ACC, [0, 1, 4], NO)
+	_l([-2, -23, -2, 5, 26, 8], [1], INK, 0.9)
+	_oval(-2, 5, 33, 33, NO)
+	_s([-8, -42, 4, -42, 4, -33, -8, -33], PAL, [0, 1, 2, 3])
+	_l([27, -26, 33, -32], [], INK, 1.3)
+
+	# 치명타 덤 — the crit, and a little on top
+	_begin(&"stat:extra")
+	_glint(-9, -2, 39, WHT)
+	_burst(24, 23, 18, 9, 6, ACC, 5)
+
+	# 시작 보호막 — covered from the first moment
+	_begin(&"stat:shell")
+	_oval(0, 0, 40, 40, ACP, NO)
+	_man(0, 0, 1.0)
+	_arc(0, 0, 40, 40, 0, 360, ACC, 1.3)
+	_arc(0, 0, 32, 32, 200, 245, INK, 0.7)
+
+	# 원거리 방어 — it sticks in the shield
+	_begin(&"stat:shots")
+	_shield(0.92, 9, 2, false)
+	_shaft(-13, -4, 14.0, 46, 0.92)
+
+	# 큰 공격 방어 — the heavy blow
+	_begin(&"stat:heavy")
+	_shield(0.76, 0, 17, false)
+	_burst(0, -20, 26, 16, 9, MID, 3)
+	_l([-6, -27, -9, -21, -7, -16], [], WHT, 0.7)
+	_l([-39, -12, -31, -3], [], ACC, 1.3)
+	_l([39, -14, 31, -4], [], ACC, 1.3)
+	_l([-42, 8, -32, 10], [], ACC, 1.3)
+	_l([42, 6, 32, 9], [], ACC, 1.3)
+
+	# 스킬 방어 — behind the skill
+	_begin(&"stat:cover")
+	_scroll(-13, -8, 0.8, -9.0, false)
+	_shield(0.6, 17, 14)
+
+	# 밀어내기 — further away
+	_begin(&"stat:push")
+	_foe(22, 4, 1.05)
+	_arc(24, 6, 34, 32, 142, 218, INK, 0.9)
+	_l([-45, 7, -26, 7], [], ACC, 2.2)
+	_tip(-22, 7, 0.0, 1.05, ACC, ACC)
+
+	# 적중 충전 — every hit winds the skill back
+	_begin(&"stat:recast")
+	_scroll(0, 0, 0.5, -9.0)
+	_turn(0, 0, 37, 285, 510, ACC)
+	_oval(-27, -29, 4.6, 4.6, INK, NO)
+	_oval(-38, -14, 4.6, 4.6, INK, NO)
+	_oval(-13, -39, 4.6, 4.6, INK, NO)
+
+	# 잡고 달리기 — one down, and off
+	_begin(&"stat:killrun")
+	_foe(-21, 15, 0.98, PAL, true)
+	_boot(20, -8, 0.68, 14.0)
+	_l([-16, -20, -2, -20], [], ACC, 1.2)
+	_l([-22, -32, -2, -32], [], ACC, 1.2)
+
+	# 발목 잡기 — slow as a snail
+	_begin(&"stat:slow")
+	_s([-40, 28, -30, 22, -8, 23, 14, 18, 22, 2, 24, -12, 32, -17, 40, -10, 38, 6, 32, 20, 20, 30, -10, 31], WHT, [0])
+	_l([29, -16, 26, -30], [], INK, 0.9)
+	_l([36, -15, 39, -28], [], INK, 0.9)
+	_oval(26, -31, 2.8, 2.8, INK, NO)
+	_oval(39.5, -30, 2.8, 2.8, INK, NO)
+	_oval(-7, 1, 24, 23, ACC)
+	_l([-6, 12, -16, 6, -16, -6, -5, -11, 6, -4, 4, 6, -5, 4], [], WHT, 1.3)
+
+	# 덜 밀리기 — held by an anchor
+	_begin(&"stat:steady")
+	_l([0, -20, 0, 34], [], INK, 2.3)
+	_l([-17, -12, 17, -12], [], INK, 2.0)
+	_l([-31, 8, -26, 25, -12, 35, 0, 38, 12, 35, 26, 25, 31, 8], [], INK, 2.3)
+	_tip(-32, 7, -100.0, 0.82, INK)
+	_tip(32, 7, -80.0, 0.82, INK)
+	_oval(0, -30, 9.5, 9.5, ACC)
+	_oval(0, -30, 3.6, 3.6, WHT, INK, 0.7)
 
 
 ## A round arrow: part of a ring with a head at its end.
@@ -808,6 +1124,202 @@ static func _build_legacies() -> void:
 	_l([4, -29, 7, -38, 16, -42, 23, -38], [], INK, 0.9)
 	_t()
 	_burst(26, -36, 11, 5, 6, ACC, 4)
+
+
+	# 메아리 — every fifth hit sends a bolt after it
+	_begin(&"legacy:mage:echo")
+	_oval(24, -18, 15, 15, ACC)
+	_oval(19, -23, 3.6, 3.6, WHT, NO)
+	_arc(24, -18, 31, 31, 112, 190, INK, 1.0)
+	_arc(24, -18, 47, 47, 117, 184, INK, 0.85)
+	_arc(24, -18, 63, 63, 123, 176, INK, 0.7)
+
+	# 자리 잡기 — set, and shooting faster
+	_begin(&"legacy:archer:still")
+	_bow(6, -5, 0.0, 0.92, 15.0)
+	_shaft(4, -5, 0.0, 44, 0.8)
+	_l([-36, 39, 0, 38.5, 36, 39], [], ACC, 1.3)
+
+	# 화살 한 대 — one arrow among the blows
+	_begin(&"legacy:archer:shot")
+	_shaft(2, 0, -38.0, 78, 1.15)
+
+	# 꿰뚫는 화살 — through all of them
+	_begin(&"legacy:archer:pierce")
+	_foe(-20, -1, 0.86)
+	_foe(18, -1, 0.86)
+	_shaft(0, 10, 0.0, 88, 0.95)
+	_l([-34, -24, 6, -24], [], ACC, 1.1)
+	_l([-6, 30, 34, 30], [], ACC, 1.1)
+
+
+# --- job-only augments (Job.traits) ------------------------------------------------------------------------
+
+static func _build_traits() -> void:
+	# --- the chain
+	# 긴 사슬 — it reaches further
+	_begin(&"trait:chain:long")
+	for i in 6:
+		_link(-34.0 + 10.4 * float(i), 27.0 - 9.6 * float(i), -43.0 + (8.0 if (i & 1) == 0 else -8.0), 1.05)
+	_weight(26.0, -28.0, -43.0, 1.1)
+	_l([-6, 33, 14, 15], [], ACC, 1.3)
+	_tip(19, 10.5, -43.0, 0.85, ACC, ACC)
+
+	# 무거운 추 — a bigger weight
+	_begin(&"trait:chain:heavy")
+	_link(0, -38, 90.0, 1.25)
+	_link(0.6, -26, 84.0, 1.25)
+	_weight(0, 8, 90.0, 2.55)
+	_l([-38, 14, -42, 27], [], ACC, 1.3)
+	_l([38, 14, 42, 27], [], ACC, 1.3)
+	_l([-30, 41, 0, 42.5, 30, 41], [], ACC, 1.3)
+
+	# 발 묶기 — a chain round its feet
+	_begin(&"trait:chain:bind")
+	_foe(0, -9, 1.72)
+	for i in 6:
+		var bx := -30.0 + 12.0 * float(i)
+		_link(bx, 20.0 - 0.012 * bx * bx, (9.0 if (i & 1) == 0 else -9.0), 1.12)
+	_arc(0, 24, 42, 14, 25, 155, ACC, 1.3)
+
+	# 끌어모으기 — drawn to one spot
+	_begin(&"trait:chain:gather")
+	_foe(-1, -1, 0.88)
+	for i in 4:
+		var ga := deg_to_rad(45.0 + 90.0 * float(i))
+		_l([cos(ga) * 48.0, sin(ga) * 46.0, cos(ga) * 34.0, sin(ga) * 33.0], [], ACC, 1.5)
+		_tip(cos(ga) * 31.0, sin(ga) * 30.0, 225.0 + 90.0 * float(i), 0.92, ACC, ACC)
+
+	# 추 당겨 오기 — it hits again on its way back
+	_begin(&"trait:chain:haul")
+	for i in 4:
+		_link(-36.0 + 10.6 * float(i), 20.0 + (1.2 if (i & 1) == 0 else -1.2), (8.0 if (i & 1) == 0 else -8.0), 1.1)
+	_weight(22.0, 19.0, 0.0, 1.35)
+	_l([34, -4, 26, -22, 6, -29, -16, -25], [], ACC, 1.7)
+	_tip(-24, -20, 150.0, 1.1, ACC, ACC)
+
+	# 모아 찍기 — the more it caught, the harder it lands
+	_begin(&"trait:chain:pile")
+	_burst(0, 27, 34, 17, 8, ACC, 6)
+	_weight(0, 12, 90.0, 1.75)
+	_foe(-27, -34, 0.52)
+	_foe(0, -39, 0.52)
+	_foe(27, -34, 0.52)
+
+	# 돌면서 달리기 — at full speed while it whirls
+	_begin(&"trait:chain:roam")
+	_boot(-3, 2, 0.6, 10.0)
+	_cres(0, 0, 38, -40, 200, 9, ACC)
+	_weight(31.0, -25.0, -130.0, 1.0)
+
+	# --- the ninja
+	# 왼손 칼 — a second blade
+	_begin(&"trait:ninja:left")
+	_blade(3, 1, 38.0, 1.02, WHT)
+	_blade(-3, 1, -38.0, 1.02, ACC)
+
+	# 빠른 낙인 — two marks are enough
+	_begin(&"trait:ninja:quick")
+	_star(-6, 6, 33, 22.0, ACC)
+	_oval(23, -35, 5.4, 5.4, ACC)
+	_oval(37, -23, 5.4, 5.4, ACC)
+
+	# 난무 연장 — more cuts
+	_begin(&"trait:ninja:more")
+	for i in 3:
+		_leaf(-41.0 + 18.0 * float(i), 34, -9.0 + 18.0 * float(i), -38, 12, 3, WHT)
+	_l([19, 24, 41, 24], [], ACC, 1.9)
+	_l([30, 13, 30, 35], [], ACC, 1.9)
+
+	# 연속 일섬 — dash after dash
+	_begin(&"trait:ninja:relay")
+	_leaf(-42, 34, 14, 16, 11, 0, WHT)
+	_leaf(24, 15, -26, -8, 11, 0, WHT)
+	_leaf(-32, -12, 42, -36, 13, 0, ACC)
+
+	# 표창 — thrown where the blade does not reach
+	_begin(&"trait:ninja:star")
+	_star(10, -5, 32, 18.0, ACC)
+	_l([-42, 6, -26, 2], [], INK, 0.95)
+	_l([-40, 23, -18, 17], [], INK, 0.95)
+	_l([-30, 38, -8, 31], [], INK, 0.95)
+
+	# 난무 충전 — every kill winds it back
+	_begin(&"trait:ninja:recharge")
+	_leaf(-17, 15, 17, -15, 9, 0, WHT)
+	_leaf(-17, -15, 17, 15, 9, 0, ACC)
+	_turn(0, 0, 34, 198, 318, INK)
+	_turn(0, 0, 34, 18, 138, INK)
+
+	# 연막 — a cloud of smoke
+	_begin(&"trait:ninja:smoke")
+	_t(0.0, 0.86, 8.0, 6.0)
+	_s([-34, -8, -31, -24, -15, -27, -7, -39, 13, -37, 20, -25, 34, -21, 37, -6, 22, 0, -20, 1], PAL)
+	_t(0.0, 1.12, -4.0, 38.0)
+	_s([-34, -8, -31, -24, -15, -27, -7, -39, 13, -37, 20, -25, 34, -21, 37, -6, 22, 0, -20, 1], WHT)
+	_t()
+	_star(-2, 16, 15, 22.0, ACC)
+
+	# 낙인 회복 — the bursting mark heals
+	_begin(&"trait:ninja:mend")
+	_star(-10, -7, 32, 22.0, WHT)
+	_heart(0.0, 0.52, 23.0, 21.0, ACC)
+
+	# --- the archer
+	# 숨 고르기 — steady, and on the point
+	_begin(&"trait:archer:calm")
+	_shaft(-10, 10, -45.0, 62, 1.05)
+	_glint(24, -24, 18, ACC)
+
+	# 멀리 맞히기 — the far target
+	_begin(&"trait:archer:far")
+	_oval(17, -12, 26, 28, WHT)
+	_oval(17, -12, 16, 17.5, PAL)
+	_oval(17, -12, 6.5, 7.5, ACC)
+	_shaft(-13, 11, -37.0, 54, 0.92)
+
+	# 줄줄이 꿰기 — stronger with every one it goes through
+	_begin(&"trait:archer:thread")
+	_oval(-20, 0, 7.5, 14, WHT)
+	_oval(-1, 0, 9.5, 22, PAL)
+	_oval(20, 0, 11.5, 31, ACP)
+	_shaft(0, 0, 0.0, 86, 0.95)
+
+	# 한 대 더 — one more on the same line
+	_begin(&"trait:archer:twin")
+	_shaft(7, -13, -20.0, 68, 1.0, WHT)
+	_shaft(-6, 17, -20.0, 48, 0.86)
+
+	# 발목 맞히기 — low, at its feet
+	_begin(&"trait:archer:pin")
+	_foe(12, 6, 1.5)
+	_shaft(-15, 18, 24.0, 48, 0.92)
+	_l([-24, 42, 12, 41.5, 44, 42], [], ACC, 1.3)
+
+	# 밀어내는 화살 — it shoves
+	_begin(&"trait:archer:push")
+	_foe(23, 2, 1.0)
+	_shaft(-22, 9, 0.0, 42, 0.95)
+	_l([18, -27, 32, -27], [], ACC, 1.4)
+	_tip(36, -27, 0.0, 0.85, ACC, ACC)
+
+	# 걸으며 쏘기 — a step does not break the stance
+	_begin(&"trait:archer:walk")
+	_shaft(2, -20, -14.0, 66, 0.95)
+	_t(0.0, 1.0, -19.0, 19.0)
+	_s([-15, -3, -5, -7, 6, -8, 13, -3, 12, 4, 3, 7, -7, 4, -14, 4], INK, [], INK, 0.6)
+	_t(0.0, 1.0, 20.0, 34.0)
+	_s([-15, -3, -5, -7, 6, -8, 13, -3, 12, 4, 3, 7, -7, 4, -14, 4], ACC, [], ACC, 0.6)
+	_t()
+
+	# 한 줄에 셋 — three on one arrow
+	_begin(&"trait:archer:row")
+	_foe(-29, -7, 0.64)
+	_foe(-1, -7, 0.64)
+	_foe(27, -7, 0.64)
+	_shaft(0, 1, 0.0, 90, 0.84)
+	for i in 3:
+		_oval(-15.0 + 15.0 * float(i), 27, 4.8, 4.8, ACC)
 
 
 # --- small marks -----------------------------------------------------------------------------------------

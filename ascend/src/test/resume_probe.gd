@@ -46,8 +46,20 @@ func _look() -> Dictionary:
 		"stage": dir.stage, "wave": "%d/%d" % [dir.wave, dir.waves], "foes": foes, "t": "%.2f" % dir.stage_time, "age": "%.2f" % (G.t - dir._wave_at),
 		"mid": dir._midline_armed, "frenzy": G.world.frenzy, "at": "%.0f,%.0f" % [p.position.x, p.position.y],
 		"hp": "%.2f/%.2f" % [p.hp, p.max_hp], "shield": "%.2f" % p.shield, "cd": "%.2f" % p.cd_skill.left(), "cd2": "%.2f" % p.cd_sub.left(),
-		"spent": str(dir._spent()), "calm": "%.2f" % Prisms.barrier_calm(p), "digest": dir._digest(), "time": "%.2f" % dir.run_time,
+		"spent": str(dir._spent()), "calm": "%.2f" % Prisms.barrier_calm(p), "digest": _build(p), "time": "%.2f" % dir.run_time,
 	}
+
+
+## The hero's build without what comes and goes by itself (a buff for standing still, for a kill …): that is
+## earned again within a second and is not kept.
+func _build(p: Player) -> String:
+	var all := p.stats.mods
+	p.stats.mods = all.filter(func(m: Dictionary) -> bool: return m.kind != "buff")
+	p.stats._dirty = true
+	var out := G.dir._digest()
+	p.stats.mods = all
+	p.stats._dirty = true
+	return out
 
 
 func _leave_and_resume() -> void:
