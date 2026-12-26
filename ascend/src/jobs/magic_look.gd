@@ -62,7 +62,8 @@ static var SPADE_U: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
 	Vector2(0.2, 0.66), Vector2(0.4, 0.96), Vector2(0.0, 0.94), Vector2(-0.4, 0.98), Vector2(-0.2, 0.66), Vector2(-0.2, 0.44),
 	Vector2(-0.64, 0.52), Vector2(-0.88, 0.2), Vector2(-0.72, -0.22), Vector2(-0.28, -0.64),
 ]), 3)
-static var CLUB_U: PackedVector2Array = _club()
+static var CLUB_U: PackedVector2Array = _club(13)
+static var CLUB_BIG: PackedVector2Array = _club(30)      # for the burst: at that size a leaf of 13 points shows its corners
 static var DIAMOND_U: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
 	Vector2(0.0, -1.02), Vector2(0.1, -0.9), Vector2(0.36, -0.46), Vector2(0.7, -0.06), Vector2(0.7, 0.06), Vector2(0.36, 0.46), Vector2(0.09, 0.9), Vector2(0.0, 1.0),
 	Vector2(-0.1, 0.9), Vector2(-0.37, 0.45), Vector2(-0.7, 0.06), Vector2(-0.7, -0.06), Vector2(-0.35, -0.47), Vector2(-0.09, -0.9),
@@ -109,13 +110,13 @@ static var RAB_LEG: PackedVector2Array = Ink.open_curve(PackedVector2Array([
 
 static var _hat: PackedVector2Array = PackedVector2Array()
 static var _wing: PackedVector2Array = PackedVector2Array()
-const RIB_N := 27
+const RIB_N := 41
 static var _rib: PackedVector2Array = PackedVector2Array()
 static var _ear: PackedVector2Array = PackedVector2Array()
 
 
 ## Three round leaves (not quite the same size) on a stem.
-static func _club() -> PackedVector2Array:
+static func _club(n: int) -> PackedVector2Array:
 	var raw := PackedVector2Array([Vector2(0.17, 0.42), Vector2(0.2, 0.7), Vector2(0.4, 0.97), Vector2(0.0, 0.94), Vector2(-0.4, 0.98), Vector2(-0.2, 0.7), Vector2(-0.17, 0.42)])
 	var out := Ink.closed_curve(raw, 4)
 	out = out.slice(0, out.size() - 4)
@@ -123,8 +124,8 @@ static func _club() -> PackedVector2Array:
 		var c: Vector2 = leaf[0]
 		var a0: float = leaf[2]
 		var a1: float = leaf[3]
-		for i in 13:
-			var a := lerpf(a0, a1, float(i) / 12.0)
+		for i in n:
+			var a := lerpf(a0, a1, float(i) / float(n - 1))
 			out.append(c + Vector2(cos(a), sin(a)) * float(leaf[1]))
 	return out
 
@@ -177,7 +178,7 @@ static func suit(ci: CanvasItem, face: int, c: Vector2, up: Vector2, r: float, c
 
 ## ... only its line.
 static func suit_line(ci: CanvasItem, face: int, c: Vector2, up: Vector2, r: float, col: Color, w: float) -> void:
-	Ink.form(ci, outline(face), c, Vector2(-up.y, up.x) * r, -up * r, Color(0, 0, 0, 0), col, w)
+	Ink.form(ci, CLUB_BIG if face == CLUB else outline(face), c, Vector2(-up.y, up.x) * r, -up * r, Color(0, 0, 0, 0), col, w)
 
 
 static func suit_col(face: int) -> Color:

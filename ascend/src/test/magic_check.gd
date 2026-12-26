@@ -175,7 +175,9 @@ func _skill() -> void:
 		twice = twice or (not seen.is_empty() and seen[-1] == me()._last)
 		seen.append(me()._last)
 	yes("skill", "nine casts: never the same twice in a row", not twice)
-	yes("skill", "... and all three came: %s" % str(seen), seen.has(0) and seen.has(1) and seen.has(2))
+	for i in 40:                            # (nine alone leave one out in 1 of 130 runs)
+		seen.append(me()._pick_trick(p))
+	yes("skill", "... and all three come: %s" % str(seen.slice(0, 12)), seen.has(0) and seen.has(1) and seen.has(2))
 	p.cd_skill.reset()
 	await cast()
 	await run(0.05)
@@ -251,6 +253,37 @@ func _tricks() -> void:
 	await finish()
 	await run(0.3)
 	yes("tricks", "... they are pushed back (%d px)" % int(free.position.x - HOME.x - 150.0), free.position.x > HOME.x + 175.0)
+	# one just outside their ring does not call them: a trick is never wasted
+	fresh()
+	hold_hero = true
+	var rim := post(HOME)
+	rim.position.x = HOME.x + me()._paper_r(p) + rim.radius + 10.0
+	pins[rim] = rim.position
+	var wasted := 0
+	for i in 8:
+		p.cd_skill.reset()
+		hits.clear()
+		await cast()
+		await finish()
+		await run(0.8)
+		wasted += 1 if hits.is_empty() else 0
+	check("tricks", "one body 10 px outside the streamers: casts for nothing", 0.0, float(wasted))
+	# what lands late still belongs to its own cast, whatever he has cast since
+	fresh(["legacy:chain:storm"])
+	hold_hero = true
+	post(HOME + AT)
+	var ids := {}
+	p.on(&"hit", func(h: Hit, _e: Enemy) -> void:
+		if h.tag == &"magic_bird":
+			ids[h.cast_id] = true, &"kit")
+	trick(Magic.T_BIRDS)
+	var mine := p.cast_id + 1
+	await cast()
+	await run(0.62)
+	await cast(&"sub")
+	await finish()
+	await run(0.6)
+	yes("tricks", "six birds, another skill cast meanwhile: one cast (%s, cast %d)" % [str(ids.keys()), mine], ids.keys() == [mine] and p.cast_id > mine)
 
 
 ## The hat finds his head again by itself, whatever cuts the trick short.

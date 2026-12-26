@@ -231,9 +231,12 @@ var _q_two := PackedByteArray()      # ... 1 = it is the same face as the one be
 var _four: bool = false              # the next card has all four effects
 var _fx_step: int = -1                # the throw whose first card has not been seen yet
 var _thrown_t: float = -9.0          # when a card last left his hand
+var _club_t: float = -9.0            # the last clover line on the floor ...
+var _club_at: Vector2 = Vector2.ZERO # ... and where
 
 # the hat
 var _casts: int = 0
+var _cast_id: int = 0                # Player.cast_id of the trick (what comes out lands later, he may have cast again)
 var _last: int = -1                  # the last trick
 var _toss_t: float = -9.0            # it left his hand
 var _toss_at: Vector2 = Vector2.ZERO # ... here (figure space), its crown this way
@@ -596,7 +599,7 @@ func _hat_grab(p: Player) -> void:
 func _pick_trick(p: Player) -> int:
 	var a := -1
 	var b := -1
-	var close := p.world.nearest_enemy(p.position, _paper_r(p) + 20.0) != null
+	var close := p.world.nearest_enemy(p.position, _paper_r(p)) != null
 	for t in 3:
 		if t == _last or (t == T_PAPER and not close):
 			continue
@@ -612,6 +615,7 @@ func _pick_trick(p: Player) -> int:
 
 func _hat_tap(p: Player) -> void:
 	_jolt_t = G.t
+	_cast_id = p.cast_id
 	var mouth := _mouth(p)
 	_snd_tap()
 	_fx_tap(p, mouth)
@@ -654,7 +658,7 @@ func _bird_hit(e: Enemy, m: float, _at: Vector2, d: Vector2) -> void:
 	var h := Hit.make(&"skill", m, &"shot").with_tag(&"magic_bird").with_knock(8.0).with_dir(d).with_accent(Pal.MAGIC)
 	h.melee = false
 	h.origin = p.position
-	h.cast_id = p.cast_id
+	h.cast_id = _cast_id
 	_fx_bird(e, d)
 	G.world.hit_one(e, h)
 
@@ -699,7 +703,7 @@ func _rabbit_land(at: Vector2, m: float) -> void:
 	var h := Hit.make(&"sub" if _legacy_mode else &"skill", m, &"heavy").with_tag(&"magic_sub_rabbit" if _legacy_mode else &"magic_rabbit")
 	h.with_origin(at).with_knock(46.0).with_accent(Pal.MAGIC)
 	h.melee = false
-	h.cast_id = p.cast_id
+	h.cast_id = _cast_id
 	p.world.strike_list(list, h)
 	for e in list:
 		if is_instance_valid(e) and not e.dead:
@@ -718,7 +722,7 @@ func _paper(p: Player, from: Vector2) -> void:
 	Sfx.play(&"ui_confirm", 0.6, 1.2)
 	var h := Hit.make(&"skill", PAPER_MULT, &"medium").with_tag(&"magic_paper").with_origin(p.position).with_knock(PAPER_KNOCK, 18.0).with_accent(Pal.MAGIC)
 	h.melee = false
-	h.cast_id = p.cast_id
+	h.cast_id = _cast_id
 	p.world.strike_circle(p.position, r, h)
 
 
@@ -883,7 +887,7 @@ func traits() -> Array[Dictionary]:
 		{"id": &"more", "name": "가득 찬 모자", "group": "공", "build": "스킬", "rarity": Rarity.RARE,
 			"desc": "비둘기 +2마리, 토끼는 두 번 뛴다", "detail": "토끼가 두 번째 뛸 때 피해는 60%. 폭죽은 20% 더 넓게 터진다."},
 		{"id": &"hide", "name": "모자 밑에 숨기", "group": "방", "build": "생존", "rarity": Rarity.RARE,
-			"desc": "모자를 벗은 동안 받는 피해 -50%", "detail": "스킬을 쓰면 모자가 2초 더 머리 위에 떠 있다. 다시 쓸 때까지 피해를 절반만 받는다."},
+			"desc": "모자를 벗은 동안 받는 피해 -50%", "detail": "스킬을 쓰면 모자가 2초 더 머리 위에 떠 있다. 모자가 내려올 때까지 피해를 절반만 받는다."},
 		{"id": &"seven", "name": "일곱 번째 카드", "group": "공", "build": "평타", "rarity": Rarity.RARE,
 			"desc": "일곱 장마다 카드가 한 번 더 나간다", "detail": "일곱 번째로 던지는 카드는 0.1초 뒤에 같은 무늬로 한 장 더 나간다."},
 	]
@@ -1021,6 +1025,7 @@ func _leg_put(_p: Player) -> void:
 
 func _leg_pull(p: Player) -> void:
 	_jolt_t = G.t
+	_cast_id = p.cast_id
 	var at := p.to_world(LEG_HAT + Vector2(0.0, -30.0))
 	_snd_tap()
 	_fx_tap(p, at)
@@ -1295,9 +1300,13 @@ func _fx_club(at: Vector2, r: float) -> void:
 	var c := at + Vector2(0.0, -20.0)
 	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
 		Look.suit(ci, Look.CLUB, c, Vector2.UP, 17.0 + 13.0 * t * (2.0 - t)), 0.06)
-	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
-		var e := 1.0 - (1.0 - t) * (1.0 - t)
-		Look.suit_line(ci, Look.CLUB, c, Vector2.UP, r * (0.35 + 0.65 * e), Pal.DARK, 10.0 - 6.0 * t), 0.18, true)
+	# three of them at one spot (the fan) would lie over each other as one tangle: one line is enough there
+	if absf(G.t - _club_t) > 0.2 or at.distance_to(_club_at) > r * 1.4:
+		_club_t = G.t
+		_club_at = at
+		G.fx.custom(func(ci: CanvasItem, t: float) -> void:
+			var e := 1.0 - (1.0 - t) * (1.0 - t)
+			Look.suit_line(ci, Look.CLUB, c, Vector2.UP, r * (0.35 + 0.65 * e), Pal.DARK, 9.0 - 6.5 * t), 0.18, true)
 	Sfx.play(&"explosion_s", 0.35, 1.8)
 
 
@@ -1392,7 +1401,7 @@ func _fx_paper(at: Vector2, from: Vector2, r: float) -> void:
 			var a := TAU * (float(i) + 0.22 * sin(float(i) * 2.4)) / 14.0
 			var d := Vector2(cos(a), sin(a) * 0.88)
 			var tip := r * (1.04 if i % 2 == 0 else 0.84) * out * d.length()
-			var tail := maxf(0.0, tip - (118.0 if i % 2 == 0 else 86.0) * thin)
+			var tail := maxf(44.0, tip - (118.0 if i % 2 == 0 else 86.0) * thin)      # (never across him: his face stays free)
 			if tip - tail > 8.0:
 				Look.streamer(ci, root + d.normalized() * tail, d.normalized(), tip - tail, 9.5, float(i) * 1.7 + t * 9.0, 4.0 + 4.0 * thin,
 					PAPER_COL[i % 3])
