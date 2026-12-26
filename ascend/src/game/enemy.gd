@@ -800,6 +800,7 @@ func apply_hit(h: Hit) -> void:
 		var total := pw + Feel.bite(self, h) + (1.0 if h.crit else 0.0) + (1.0 if hp <= 0.0 and h.is_direct() else 0.0)
 		hurt_dir = d.normalized()
 		hurt_until = G.t + (0.07 if small else HURT_LOOK)
+		_solid_until = G.rt + 0.03 if radius * draw_scale >= BIG_BODY else -1.0
 		hit_blink(Pal.LIGHT if backed else Pal.DARK, Pal.DARK, 0.017 if total >= 1.6 else 0.0, 0.017 if small else 0.034)
 		var sq: float = float(row.squash) + (0.06 if h.crit else 0.0)
 		if touch.is_empty():
@@ -857,6 +858,20 @@ const HURT_LOOK := 0.11
 func tone_off() -> void:
 	_blink_on = false
 	tone_clear()
+
+
+## A body as big as a door is solid for two frames of real time only, frozen or not: held black through a whole
+## freeze it is a hole in the picture and hides the mark that lies on it.
+const BIG_BODY := 34.0
+var _solid_until: float = -1.0
+
+
+func blink_step(rdt: float) -> void:
+	super(rdt)
+	if _blink_on and _solid_until > 0.0 and G.rt >= _solid_until:
+		_solid_until = -1.0
+		tone_off()
+		queue_redraw()
 
 
 ## HOW A STRUCK BODY TREMBLES (Touch.shake says which), and for how many seconds of the moving world.

@@ -2393,22 +2393,25 @@ func _draw_impact_backdrop(ci: CanvasItem) -> void:
 	var sd := _imp_seed + _imp_n * 7919
 	var close := 1.0 - 0.2 * float(mini(_imp_n, 2))
 	_imp_n += 1
-	var n := 15
 	var lean := _imp_dir.angle() if _imp_dir != Vector2.ZERO else 0.0
-	for i in n:
+	var ang := float(_imp_seed % 628) / 100.0
+	var end := ang + TAU - 0.24
+	while ang < end:
+		# heaps of two or three off one brush, a wide one first, then a gap: they are torn, and none is as long as the next
 		sd = _lcg(sd)
-		var ang := TAU * (float(i) + float(sd % 100) / 100.0 * 0.6) / float(n)
+		for i in 1 + sd % 3:
+			sd = _lcg(sd)
+			var k := float(sd % 100) / 100.0
+			var near := (150.0 + 190.0 * k * k + 60.0 * float(i)) * close
+			if _imp_dir != Vector2.ZERO:
+				near *= 1.0 - 0.3 * maxf(0.0, cos(ang - lean))
+			var d := Mx.dir(ang)
+			var far := _ray_rect(c, d, sh)
+			if far > near + 40.0:
+				Brush.line(ci, A_GUSH, sd % 3, 0, c + d * far, c + d * near, (58.0 if i == 0 else 30.0) * (0.7 + 0.7 * k), _imp_col, Brush.FLAT)
+			ang += 0.12 + 0.12 * k
 		sd = _lcg(sd)
-		var near := (165.0 + float(sd % 100) * 1.7) * close
-		if _imp_dir != Vector2.ZERO:
-			near *= 1.0 - 0.3 * maxf(0.0, cos(ang - lean))
-		sd = _lcg(sd)
-		var w := 9.0 + float(sd % 100) * 0.15
-		var d := Mx.dir(ang)
-		var far := _ray_rect(c, d, sh) - w * 0.5 - 3.0
-		if far < near + 40.0:
-			continue
-		Brush.line(ci, A_STREAK, sd % 3, 0, c + d * near, c + d * far, w * 1.5, _imp_col, Brush.FLAT)
+		ang += 0.16 + 0.5 * float(sd % 100) / 100.0
 
 
 ## Short fat marks drawn in from the edge of the field, all round it, redrawn 20 times a second:

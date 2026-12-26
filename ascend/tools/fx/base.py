@@ -212,18 +212,6 @@ def _turn(c, a, m=1):
     return lambda x, y, r: (c[0] + x * ca - y * m * sa, c[1] + x * sa + y * m * ca, r)
 
 
-def billow(p, lumps, lw=6.0, curls=(), fill=WHT):
-    """Smoke: a few lumps of very different size run together in one contour, heavier below; curls = (lump, from, to)."""
-    for x, y, r in lumps:
-        p.blot((x + lw * .3, y + lw * .45), r + lw * .9, INK, .05, .94)
-        p.blot((x, y), r + lw * .9, INK, .05, .94)
-    for x, y, r in lumps:
-        p.blot((x, y), r, fill, .05, .94)
-    for i, a0, a1 in curls:
-        x, y, r = lumps[i]
-        p.stroke(ring_pts((x, y), r * .64, a0, a1, .94), lw, INK, .35, .7, n=40)
-
-
 def sheet(p, limbs, fill=WHT, lw=6.5, lean=(.3, .5)):
     """Something wet flung out: limbs = (way, width, pressure) that run together in ONE contour, heavier below."""
     for dx, dy in (lean, (0, 0)):
@@ -702,12 +690,31 @@ def pip(f, v):
     return p
 
 
+WAD = (     # dabs of a full brush set side by side to one mass, the way the wind goes: (way, width); one is half of it, none starts or ends with the next
+    (([(-66, 26), (-8, -2), (66, -30)], 80), ([(-46, -20), (-6, -44), (40, -62)], 46), ([(-20, 58), (24, 40), (62, 14)], 50)),
+    (([(-58, 40), (0, 26), (58, -2)], 70), ([(-66, -8), (-14, -26), (58, -46)], 60), ([(-6, -48), (20, -60), (44, -66)], 26)),
+    (([(-46, 62), (-6, 6), (22, -66)], 76), ([(4, 58), (40, 22), (60, -26)], 56), ([(-62, 14), (-44, -22), (-22, -50)], 42)),
+    (([(-68, -14), (-4, -20), (62, -44)], 62), ([(-40, 30), (12, 24), (70, 2)], 68), ([(-52, 58), (-14, 62), (28, 56)], 30)),
+)
+
+
 def lump(f, v):
-    """one roll of smoke in the colour it is given, for anything that puffs along (Fx.blob)"""
+    """one wad of smoke or fire in the colour it is given, for anything that puffs along (Fx.blob): three dabs of a full brush side by
+    side, one of them half of it, pressed flat in the middle and torn at both ends; it ran dry where two of them meet"""
     p = Page(260, 250, 7200 + 100 * v + f)
-    T = _turn(p.c, (-.2, 2.6, 1.1, 4.0)[v], (1, -1)[v % 2])
-    k = (1, .92, 1.06, .96)[v]
-    billow(p, [T(12 * k, -8, 62), T(-48, -20 * k, 40), T(-26, 44 * k, 42), T(50, 40, 30 * k), T(70 * k, -26, 22)], 7, ((0, -70, 50), (1, 150, 280), (2, 60, 180)), COL)
+    x, y = p.c
+    pr = [(0, .16), (.1, .62), (.3, 1), (.62, .96), (.86, .6), (1, .14)]
+    W = [([(x + a * 1.06, y + b * 1.06) for a, b in q], w * 1.04) for q, w in WAD[v]]
+    ink = [(0, .34), (.1, .7), (.3, 1), (.62, .97), (.86, .7), (1, .3)]
+    for q, w in W:
+        p.stroke([(a + 2, b + 3) for a, b in q], w + 21, INK, press=ink, rough=.1, dry=.08, tines=3, one=.3)
+    for q, w in W:
+        p.stroke(q, w, COL, press=pr, rough=.13, dry=.22, tines=3)
+    q, w = W[0]
+    d = math.atan2(q[2][1] - q[0][1], q[2][0] - q[0][0])
+    for o, l0, l1, w0 in ((.34, -.36, .3, 9), (-.12, .1, .46, 5)):
+        c = (q[1][0] - math.sin(d) * w * o, q[1][1] + math.cos(d) * w * o)
+        p.stroke([(c[0] + math.cos(d) * 130 * l0, c[1] + math.sin(d) * 130 * l0), (c[0], c[1] + 2), (c[0] + math.cos(d) * 130 * l1, c[1] + math.sin(d) * 130 * l1)], w0, INK, press=[(0, .1), (.4, 1), (1, .05)], rough=.2, dry=.7)
     return p
 
 
@@ -950,21 +957,26 @@ def shot(f, v):
 
 
 def daze(f, v):
-    """it does not know where it is: one scrawl of the brush over the head, loops of it, each of another size, and a crumb it shook loose"""
+    """it does not know where it is: a squiggle scribbled over the head without lifting the brush, wide at the top, to and fro and
+    narrower down to the skull, every sweep pressed differently, and a crumb it shook loose"""
     p = Page(164, 124, 6500 + f, (82, 70), 50)
     x, y = p.c
-    B = ((27, 16), (17, 28), (24, 21))[f]
+    SWEEP = ((-38, -27, 46, -34), (-30, -12, 36, -19), (-13, 2, 27, -5), (-9, 13, 10, 9)), ((-47, -31, 34, -26), (-37, -17, 28, -10), (-24, -3, 17, 3), (-6, 11, 12, 13)), ((-35, -35, 41, -27), (-41, -20, 30, -14), (-19, -4, 31, 0), (-12, 12, 6, 11))
     q = []
-    for i in range(2 * 16 + 7):
-        k = min(i // 16, 1)
-        t = i / 16
-        a = 2 * math.pi * t
-        q.append((x - 46 + 38 * t + B[k] * math.sin(a), y + 6 * math.sin(1.3 * t + f) - B[k] * (1 - math.cos(a)) * .78 + 15))
-    for i in range(0, len(q) - 5, 5):                                       # in short pulls, each pressed differently
-        e = q[i:i + 7]
-        w = (5, 10, 7, 11, 5, 8, 10, 5)[(i // 5 + f) % 8]
-        p.stroke(e, w, INK, press=[(0, .7), (.5, 1), (1, .55)] if i + 7 < len(q) else [(0, .8), (1, .05)], rough=.14, dry=.25, n=40)
-    for dx, dy, s0 in (((54, -24, 14), (-52, -14, 10)), ((-50, -26, 14), (56, 4, 10)), ((30, -38, 13), (-58, 2, 10)))[f]:
+    for a, b, c, d in SWEEP[f]:                                             # over to the right in a flat bow, back on a slant to where the next one starts
+        q += [(x + a, y + b), (x + a + (c - a) * .5, y + (b + d) * .5 - 5), (x + c, y + d)]
+    q.append((x + (3, -2, 5)[f], y + 24))
+    P = [q[0]]
+    for i in range(1, len(q) - 1):                                           # rounded at the turns
+        A, B, C = q[i - 1], q[i], q[i + 1]
+        k = .22 if i % 3 != 1 else .45
+        P += [(B[0] + (A[0] - B[0]) * k, B[1] + (A[1] - B[1]) * k), (B[0] * .88 + (A[0] + C[0]) * .06, B[1] * .88 + (A[1] + C[1]) * .06), (B[0] + (C[0] - B[0]) * k, B[1] + (C[1] - B[1]) * k)]
+    P.append(q[-1])
+    for i in range(0, len(P) - 3, 4):
+        e = P[i:i + 6]
+        w = (12, 6, 10, 5, 9, 4, 8, 6)[(i // 4 + 3 * f) % 8]
+        p.stroke(e, w, INK, press=[(0, .7), (.5, 1), (1, .6)] if i + 6 < len(P) else [(0, .8), (1, .05)], rough=.14, dry=.25, n=40)
+    for dx, dy, s0 in (((-56, -12, 13), (-46, 4, 8)), ((52, -12, 13), (44, 6, 8)), ((-58, -34, 10), (52, 2, 13)))[f]:
         grit(p, (x + dx, y + dy), s0, f, INK)
     return p
 
