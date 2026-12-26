@@ -9,6 +9,7 @@ extends Node
 ##                       luck: barrier, retaliate, undying). Several: T:HP;T:HP
 ##   --look-hp=0.4       holds the hero's health at this share       --look-max=40   give up after this long
 ##   --look-pic=460x420  half size of the picture in canvas px       --look-every=T  no trigger: a picture every T s
+##   --look-pick=T       the moment the card is taken is shown at T seconds and photographed
 
 const LEAD := 6
 
@@ -23,6 +24,7 @@ var _hurts: Array = []
 var _hp: float = -1.0
 var _half := Vector2(230, 220)
 var _every: float = -1.0
+var _pick: float = -1.0
 var _next_at: float = 0.0
 var _seen: int = 0
 var _at: int = -1
@@ -43,6 +45,7 @@ func _ready() -> void:
 	_max = float(G.args.get("look-max", "40"))
 	_hp = float(G.args.get("look-hp", "-1"))
 	_every = float(G.args.get("look-every", "-1"))
+	_pick = float(G.args.get("look-pick", "-1"))
 	_next_at = _from
 	var pic := String(G.args.get("look-pic", "230x220")).split("x")
 	_half = Vector2(float(pic[0]), float(pic[1]))
@@ -65,7 +68,13 @@ func _process(_dt: float) -> void:
 		G.world.hurt_player(p.max_hp * float(_hurts[0][1]), foe.position if foe != null else p.position + Vector2(40, -40))
 		G.cheat_invincible = was
 		_hurts.pop_front()
-	if _every > 0.0:
+	if _pick > 0.0:
+		if G.t >= _pick:
+			_pick = INF
+			_left = 1
+			_at = G.frame
+			PrismLook.fx_pick(p)
+	elif _every > 0.0:
 		if _at < 0 and G.t >= _next_at and G.world.alive_count() > 0:
 			_next_at = G.t + _every
 			_at = G.frame

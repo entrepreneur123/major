@@ -26,9 +26,11 @@ class_name Prisms
 ##     exactly that, and it starts at the top of a round.
 ##   - No prism takes anything away from the hero.
 ##
-## One band: taken alone, every offensive prism is worth roughly a fifth to two fifths more damage in the
-## fight it is built for (paired bot runs: about one to two 희귀 stat cards), every defensive one roughly a
-## fifth more staying power — none is the answer to everything. The ones that ADD damage (칼바람, 벼락,
+## One band: an offensive prism is worth about a third more damage in the fight it is built for and little
+## in the others; none is the answer to everything. Measured with test/prisms_bench.gd (bots, one prism on
+## top of four stat cards): +20 .. +45 % at best for most; 스킬 달인, 스킬 한 번 더 and 마무리 +15 .. +20 %,
+## because a bot aims its skills badly. A defensive one takes a third to all of the damage out of a round
+## that is played well, about 40-60 % of one that is played badly. The ones that ADD damage (칼바람, 벼락,
 ## 회전 칼날, 터지는 치명타, 달리며 베기, 튕기는 평타, 작은 새, 볼링, 큰 망치, 주먹세례) fall behind as the hero's own
 ## hits grow, unless the build feeds them; the ones that MULTIPLY (두 번 치기, 결정타, 집중 공격, 마무리, 스킬
 ## 달인, 몰아치기, 스킬 한 번 더, 뿌리내리기, 시작이 반, 도움닫기) keep their share.
