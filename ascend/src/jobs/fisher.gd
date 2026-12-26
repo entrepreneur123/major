@@ -1436,7 +1436,7 @@ func _fx_drop(at: Vector2, r: float) -> void:
 
 func _fx_fish_out(p: Player, at: Vector2) -> void:
 	Sfx.play(&"enemy_leap", 0.9, 0.7)
-	G.fx.play(A_SPOUT, at, Vector2.RIGHT, 66.0, 0.38, {"col": Pal.FISHER, "under": true, "flip": p.facing > 0})
+	G.fx.play(A_SPOUT, at, Vector2(-float(p.facing), 0.0), 66.0, 0.38, {"col": Pal.FISHER, "under": true, "flip": p.facing > 0})
 	G.fx.kick(-p.aim, 4.0)
 
 
@@ -1449,7 +1449,8 @@ func _fx_dive(at: Vector2) -> void:
 func _fx_fish_down(f: Node2D) -> void:
 	var at: Vector2 = f.position
 	var fx := G.fx
-	fx.play(A_SLAP, at + Vector2(0.0, 8.0), Vector2.RIGHT, f.r * 0.68, 0.36, {"col": Pal.FISHER, "under": true, "flip": G.rng_fx.randf() < 0.5})
+	var left := G.rng_fx.randf() < 0.5      # (turned round and mirrored: the water still stands up)
+	fx.play(A_SLAP, at + Vector2(0.0, 8.0), Vector2.LEFT if left else Vector2.RIGHT, f.r * 0.68, 0.36, {"col": Pal.FISHER, "under": true, "flip": left})
 	fx.kick(Vector2.DOWN, 10.0)
 	fx.shake(0.3)
 	Sfx.play(&"hit_heavy", 1.0, 0.8)
@@ -1492,7 +1493,7 @@ func _fx_cine_grow(p: Player, at: Vector2) -> void:
 func _fx_cine_out(at: Vector2) -> void:
 	Sfx.play(&"enemy_leap", 1.0, 0.5)
 	Sfx.play(&"ui_tap", 0.7, 0.7)
-	G.fx.play(A_SPOUT, at, Vector2.RIGHT, 136.0, 0.5, {"col": Pal.FISHER, "under": true, "flip": G.player.facing > 0})
+	G.fx.play(A_SPOUT, at, Vector2(-float(G.player.facing), 0.0), 136.0, 0.5, {"col": Pal.FISHER, "under": true, "flip": G.player.facing > 0})
 	G.fx.shake(0.5)
 
 
@@ -1502,9 +1503,9 @@ func _fx_cine_slap(f: Node2D) -> void:
 	var way := float(G.player.facing)
 	G.fx.base_zoom = 1.0
 	Sfx.play(&"boss_slam", 0.9, 1.0)
-	G.fx.play_line(A_WAVE, at + Vector2(90.0 * way, 0.0), at + Vector2(560.0 * way, 16.0), 190.0, 0.4, {"col": Pal.FISHER, "under": true, "flip": way < 0.0})
-	G.fx.play_line(A_WAVE, at + Vector2(-80.0 * way, 4.0), at + Vector2(-440.0 * way, -10.0), 132.0, 0.34, {"col": Pal.FISHER, "under": true, "flip": way > 0.0})
-	G.fx.play(A_SLAP, at + Vector2(0.0, 24.0), Vector2.RIGHT, 150.0, 0.42, {"col": Pal.FISHER, "under": true, "flip": way < 0.0})
+	G.fx.play_line(A_WAVE, at + Vector2(90.0 * way, 0.0), at + Vector2(560.0 * way, 16.0), 190.0 * way, 0.4, {"col": Pal.FISHER, "under": true})
+	G.fx.play_line(A_WAVE, at + Vector2(-80.0 * way, 4.0), at + Vector2(-440.0 * way, -10.0), -132.0 * way, 0.34, {"col": Pal.FISHER, "under": true})
+	G.fx.play(A_SLAP, at + Vector2(0.0, 24.0), Vector2(way, 0.0), 150.0, 0.42, {"col": Pal.FISHER, "under": true, "flip": way < 0.0})
 	G.fx.shake(0.9)
 	G.fx.flash(Pal.LIGHT, 0.4, 0.2)
 	G.fx.dim(0.0)

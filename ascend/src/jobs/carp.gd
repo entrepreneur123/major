@@ -28,6 +28,18 @@ const Look := preload("res://src/jobs/carp_look.gd")
 const Gun := preload("res://src/jobs/carp_gun.gd")
 const Nails := preload("res://src/jobs/carp_nails.gd")
 
+# his drawings (tools/fx/jobs/carp.py)
+static var A_DOWN := Brush.art(&"carp", &"down")
+static var A_SIDE := Brush.art(&"carp", &"side")
+static var A_DECK := Brush.art(&"carp", &"deck")
+static var A_FRAME := Brush.art(&"carp", &"frame")
+static var A_TAP := Brush.art(&"carp", &"tap")
+static var A_MUZZLE := Brush.art(&"carp", &"muzzle")
+static var A_WRECK := Brush.art(&"carp", &"wreck")
+static var A_PLANE := Brush.art(&"carp", &"plane")
+static var A_DECKRUN := Brush.art(&"carp", &"deckrun")
+static var A_BLOW := Brush.art(&"carp", &"blow")
+
 # --- basics ---
 const DUR: Array[float] = [0.46, 0.52, 0.66]
 const STRIKE: Array[float] = [0.36, 0.385, 0.44]
@@ -164,7 +176,7 @@ static func _clip(keys: Array, opts: Dictionary, awake: bool) -> Array:
 		var y: float = keys[i].ham[1]
 		var deg: float = keys[i].ham[2]
 		var back: Array = keys[i].back
-		var both := awake or back.is_empty()
+		var both: bool = back.is_empty() or (awake and not keys[i].has("one"))
 		if awake and i == c.size() - 1:
 			x = H1[0]
 			y = H1[1]
@@ -192,8 +204,116 @@ static func _stance(awake: bool) -> PackedFloat32Array:
 
 static var STANCE_A: PackedFloat32Array = _stance(false)
 static var STANCE_B: PackedFloat32Array = _stance(true)
-static var RUN_A: Dictionary = Rig.run_style({"lean": 15.0, "arm_swing": 34.0, "elbow": 62.0, "knee": 62.0, "bob": 4.0, "sink": 3.4,
-	"sq": 0.04, "cycle_px": TAU / Player.RUN_PHASE_PER_PX})
+## His run: always on the way to the next thing. Many short quick steps, and the hammer hangs from his hand and takes
+## its own step between the other two, like a third leg.
+const STEP_K := 1.46
+static var RUN_A: Dictionary = Rig.run_style({"lean": 13.0, "arm_swing": 40.0, "elbow": 74.0, "knee": 40.0, "bob": 2.6, "sink": 2.6,
+	"spine": 4.0, "sq": 0.05, "twist": 4.0, "cycle_px": TAU / (Player.RUN_PHASE_PER_PX * STEP_K)})
+
+# --- setting off, pulling up, turning, being struck -----------------------------------------------------------------
+# The hammer is posed by run_pose() / idle_pose(): the first three are only his body.
+
+static var M_START: Array = Rig.clip(Player.ZERO, [
+	{"t": 0.0, "p": {"torso": 6, "spine": 6, "head": -4, "rootY": 5, "squash": -0.14}},
+	{"t": 0.35, "p": {"torso": 13, "spine": 6, "head": -9, "rootY": 0, "squash": 0.05}, "e": "out_quad"},
+	{"t": 1.0, "p": {}, "e": "in_out_sine"},
+])
+## He stops with a hop: both feet leave the floor (idle_pose lifts him: HOP), he comes down on them, and the knees
+## take it.
+static var M_STOP: Array = Rig.clip(Player.ZERO, [
+	{"t": 0.0, "p": {"torso": -9, "spine": -5, "head": 6, "rootY": 7, "squash": -0.13}},
+	{"t": 0.14, "p": {"torso": -11, "spine": -7, "head": 6, "rootX": 1, "rootY": -1, "squash": 0.09}, "e": "out_quad"},
+	{"t": 0.32, "p": {"torso": -3, "spine": -2, "head": 0, "rootX": 3, "rootY": 8, "squash": -0.02}, "e": "out_quad"},
+	{"t": 0.50, "p": {"torso": 14, "spine": 9, "head": -8, "rootX": 3, "rootY": 8, "squash": -0.17}, "e": "in_quad"},
+	{"t": 0.72, "p": {"torso": -4, "spine": -3, "head": 3, "rootY": -1, "squash": 0.05}, "e": "in_out_sine"},
+	{"t": 1.0, "p": {}, "e": "in_out_sine"},
+])
+const HOP := 19.0                 # px, before the pose eases it
+static var M_TURN: Array = Rig.clip(Player.ZERO, [
+	{"t": 0.0, "p": {"torso": 10, "spine": 7, "head": -9, "rootY": 5, "squash": -0.13}},
+	{"t": 0.36, "p": {"torso": 7, "spine": 3, "head": -4, "rootY": -5, "squash": 0.07}, "e": "out_quad"},
+	{"t": 1.0, "p": {}, "e": "in_out_sine"},
+])
+## Struck: short and stiff, like everything of his. The hammer flies up and he holds on to the hat; then he is back.
+static var M_HURT_B: Array = _clip([
+	_k(0.0, [27, 9, 148], [-168, 52], {"torso": -20, "spine": -17, "head": -16, "rootX": -9, "legF": 42, "kneeF": 26, "legB": -20, "kneeB": 30, "squash": -0.05, "headSq": 0.08, "twist": -6}),
+	_k(0.24, [25, 3, 160], [-154, 46], {"torso": -24, "spine": -20, "head": -20, "rootX": -11, "legF": 56, "kneeF": 40, "legB": -17, "kneeB": 38, "squash": -0.03, "headSq": 0.05, "twist": -7}, "out_quad"),
+	_k(0.56, [23, 20, 84], [-166, 60], {"torso": 21, "spine": 13, "head": -4, "rootX": 3, "legF": 40, "kneeF": 52, "legB": -33, "kneeB": 20, "squash": -0.18}, "in_quad"),
+	_k(1.0, H0, B0, {"torso": 3}, "in_out_sine"),
+], {"lag": {"head": 0.04}}, false)
+static var M_HURT_F: Array = _clip([
+	_k(0.0, [27, 16, 66], [-66, 44], {"torso": 25, "spine": 14, "head": 15, "rootX": 9, "legF": 48, "kneeF": 38, "legB": -40, "kneeB": 12, "squash": -0.02, "headSq": 0.08, "twist": 6}),
+	_k(0.24, [27, 22, 48], [-92, 40], {"torso": 34, "spine": 21, "head": 12, "rootX": 12, "legF": 56, "kneeF": 58, "legB": -44, "kneeB": 8, "squash": -0.09, "headSq": 0.05, "twist": 7}, "out_quad"),
+	_k(0.56, [16, 10, 158], [-20, 90], {"torso": -7, "spine": -5, "head": 6, "rootX": -2, "legF": 28, "kneeF": 12, "legB": -19, "kneeB": 22, "squash": 0.05}, "in_out_quad"),
+	_k(1.0, H0, B0, {"torso": 2}, "in_out_sine"),
+], {"lag": {"head": 0.04}}, false)
+
+
+## A key of the opening or the win gesture: the back hand is free even when the hammer is the long one.
+static func _one(key: Dictionary) -> Dictionary:
+	key["one"] = true
+	return key
+
+
+## The opening: arm out, thumb up, head back: he measures them. Moves the thumb a little, looks again from nearer,
+## that will do: a nod, and the hammer comes up into his hand.
+const OP_NOD := 0.52
+const OP_UP := 0.74
+static func _open_keys(awake: bool) -> Array:
+	var hang: Array[float] = [6.0, 19.0, 36.0]
+	var hang2: Array[float] = [4.0, 17.0, 29.0]
+	if awake:
+		hang = [4.0, 20.0, 64.0]
+		hang2 = [2.0, 20.0, 60.0]
+	return _clip([
+		_one(_k(0.0, hang, [86, 6], {"torso": -7, "spine": -7, "head": -5, "rootX": -3, "legF": 24, "kneeF": 4, "legB": -17, "kneeB": 10, "squash": 0.02, "twist": 3})),
+		_one(_k(0.17, hang2, [91, 5], {"torso": -11, "spine": -9, "head": -9, "rootX": -5, "legF": 25, "kneeF": 3, "legB": -15, "kneeB": 15, "squash": 0.03, "twist": 3}, "in_out_sine")),
+		_one(_k(0.27, hang2, [93, 3], {"torso": -11, "spine": -9, "head": -10, "rootX": -5, "legF": 25, "kneeF": 3, "legB": -15, "kneeB": 15, "squash": 0.03, "twist": 3})),
+		_one(_k(0.37, hang, [80, 26], {"torso": 9, "spine": 7, "head": 3, "rootX": 4, "legF": 30, "kneeF": 24, "legB": -25, "kneeB": 3, "squash": -0.06, "twist": 4}, "in_out_quad")),
+		_one(_k(0.45, hang, [81, 25], {"torso": 10, "spine": 8, "head": 2, "rootX": 4, "legF": 30, "kneeF": 25, "legB": -25, "kneeB": 3, "squash": -0.06, "twist": 4})),
+		_one(_k(OP_NOD, hang, [58, 60], {"torso": 6, "spine": 9, "head": 19, "rootX": 2, "legF": 28, "kneeF": 22, "legB": -23, "kneeB": 6, "squash": -0.10}, "in_out_quad")),
+		_one(_k(0.62, [12, 20, 62], [4, 60], {"torso": 13, "spine": 9, "head": -3, "rootX": 1, "legF": 34, "kneeF": 40, "legB": -26, "kneeB": 20, "squash": -0.15}, "in_out_quad")),
+		_one(_k(OP_UP, [18, 4, 168], [-52, 60], {"torso": -7, "spine": -7, "head": 4, "rootX": -2, "legF": 22, "kneeF": 2, "legB": -20, "kneeB": 3, "squash": 0.09}, "in_quad", 1)),
+		_k(0.86, [22, 23, 106], B0, {"torso": 7, "spine": 7, "head": -1, "rootX": 1, "legF": 28, "kneeF": 26, "legB": -24, "kneeB": 13, "squash": -0.09}, "in_out_quad"),
+		_k(1.0, H0, B0, {}, "in_out_sine"),
+	], {"lag": {"head": 0.03}}, awake)
+
+
+static var C_OPEN: Array = _open_keys(false)
+static var C_OPEN_AW: Array = _open_keys(true)
+
+
+## The win gesture: he holds the hammer up to his mouth, breathes in, blows the sawdust off the head of it, and lets
+## it go round once in his hand.
+const W_BLOW := 0.42
+const W_SPIN := 0.64
+const W_ROUND := 0.86
+static func _win_keys(awake: bool) -> Array:
+	var up: Array[float] = [23.0, 24.0, 152.0]
+	var near: Array[float] = [20.0, 21.0, 152.0]
+	var off: Array[float] = [28.0, 25.0, 147.0]
+	if awake:
+		up = [15.0, 25.0, 140.0]
+		near = [12.0, 23.0, 141.0]
+		off = [19.0, 27.0, 136.0]
+	var hip := [-46, 98]
+	return _clip([
+		_one(_k(0.0, H1 if awake else H0, [-30, 70], {"torso": 3, "squash": -0.02})),
+		_one(_k(0.10, [18, 25, 132], [-34, 80], {"torso": 10, "spine": 8, "head": 5, "legF": 27, "kneeF": 24, "legB": -23, "kneeB": 13, "squash": -0.12}, "out_quad", 0, 60)),
+		_one(_k(0.24, up, hip, {"torso": -4, "spine": -4, "head": 2, "rootX": -2, "legF": 20, "kneeF": 3, "legB": -19, "kneeB": 5, "squash": 0.05}, "in_out_quad", 0, 180)),
+		_one(_k(0.36, near, hip, {"torso": -11, "spine": -11, "head": -7, "rootX": -4, "legF": 22, "kneeF": 2, "legB": -16, "kneeB": 9, "squash": 0.10, "headSq": -0.05}, "in_out_sine", 0, 180)),
+		_one(_k(W_BLOW + 0.02, off, hip, {"torso": 10, "spine": 12, "head": 6, "rootX": 2, "legF": 25, "kneeF": 12, "legB": -23, "kneeB": 5, "squash": -0.07, "headSq": 0.05}, "in_quad", 0, 180)),
+		_one(_k(0.58, off, hip, {"torso": 7, "spine": 9, "head": 4, "rootX": 1, "legF": 24, "kneeF": 9, "legB": -22, "kneeB": 5, "squash": -0.04}, "out_quad", 0, 180)),
+		_one(_k(W_SPIN, [24, 21, 142], hip, {"torso": 9, "spine": 7, "head": 1, "rootX": 1, "legF": 27, "kneeF": 20, "legB": -23, "kneeB": 8, "squash": -0.09}, "in_out_quad", 0, 180)),
+		_one(_k(W_ROUND, [28, 9, 494], hip, {"torso": -3, "spine": -4, "head": 3, "rootX": 0, "legF": 20, "kneeF": 2, "legB": -20, "kneeB": 3, "squash": 0.06}, "in_out_sine", 0, 0)),
+		_one(_k(W_ROUND + 0.00001, [28, 9, 134], hip, {"torso": -3, "spine": -4, "head": 3, "rootX": 0, "legF": 20, "kneeF": 2, "legB": -20, "kneeB": 3, "squash": 0.06})),
+		_k(0.93, [21, 21, 112], B0, {"torso": 4, "spine": 5, "head": 0, "legF": 23, "kneeF": 14, "legB": -22, "kneeB": 8, "squash": -0.05}, "in_out_quad"),
+		_k(1.0, H0, B0, {}, "in_out_sine"),
+	], {"lag": {"head": 0.03}}, awake)
+
+
+static var C_WIN: Array = _win_keys(false)
+static var C_WIN_AW: Array = _win_keys(true)
 
 ## 1. A short blow down: up beside the hat, and the weight of the body falls in after it.
 static var K_DOWN: Array = [
@@ -344,6 +464,8 @@ func _init() -> void:
 	engage_range = 108.0
 	stance = STANCE_A
 	run_style = RUN_A
+	moves = {&"start": [M_START, 0.18], &"stop": [M_STOP, 0.42], &"turn": [M_TURN, 0.24], &"hurt_b": M_HURT_B, &"hurt_f": M_HURT_F}
+	handling = {"kick": 0.75, "accel": 1.2, "stop": 1.2}
 	awaken_name = "목수 대장"
 	awaken_title = "목수 각성"
 	awaken_tagline = "망치가 길어지고, 발사대를 두 대까지 세운다."
@@ -402,33 +524,91 @@ func skill(_p: Player) -> Dictionary:
 	return _act_build_aw if awakened else _act_build
 
 
-## Where he carries it when he does nothing else. Now and then he lets it bounce once in his hand.
-func idle_pose(_p: Player, out: PackedFloat32Array, time: float) -> void:
+func win_clip() -> Dictionary:
+	return win(&"carp_win", C_WIN_AW if _awake() else C_WIN, 0.78, [0.34, 0.60], {"events": [{"t": W_BLOW, "fn": _win_blow}, {"t": W_SPIN + 0.04, "fn": _win_spin}]})
+
+
+func open_clip() -> Dictionary:
+	return open_move(&"carp_open", C_OPEN_AW if _awake() else C_OPEN, 0.95, {"events": [{"t": OP_UP - 0.08, "fn": _win_spin}]})
+
+
+func _win_spin(_p: Player) -> void:
+	Sfx.play(&"dash", 0.2, 1.3)
+
+
+# pulling up: the hammer goes on, up in front of him while he is in the air, and drops into its place with him
+static var STOP_U := PackedFloat32Array([0.0, 0.30, 0.52, 0.72, 1.0])
+static var STOP_X := PackedFloat32Array([12.0, 27.0, 22.0, 20.0, 20.0])
+static var STOP_Y := PackedFloat32Array([16.0, 3.0, 24.0, 19.0, 21.0])
+static var STOP_D := PackedFloat32Array([46.0, 152.0, 92.0, 128.0, 122.0])
+
+
+## Where he carries it when he does nothing else. Now and then he knocks on his hat, twice: it holds. (With the long
+## hammer he has no hand free for that: he lets it bounce once.)
+func idle_pose(p: Player, out: PackedFloat32Array, time: float) -> void:
 	var awake := _awake()
 	Rig.idle(out, STANCE_B if awake else stance, time, 1.0)
 	var h := H1 if awake else H0
+	var st := p.stop_frac() if p != null else -1.0
+	if st >= 0.0:
+		_hands(out, Rig.keyed(STOP_U, STOP_X, st) + h[0] - H0[0], Rig.keyed(STOP_U, STOP_Y, st) + h[1] - H0[1], Rig.keyed(STOP_U, STOP_D, st), 0.0, awake,
+			GRIP_AW, stance[Rig.ARM_F], stance[Rig.ARM_B])
+		out[Rig.ROOT_Y] -= HOP * maxf(0.0, sin(PI * clampf((st - 0.06) / 0.40, 0.0, 1.0)))
+		if not awake:
+			var away := 1.0 - st
+			out[Rig.ARM_B] = lerpf(out[Rig.ARM_B], -78.0, away * away)
+			out[Rig.ELBOW_B] = lerpf(out[Rig.ELBOW_B], 40.0, away * away)
+			out[Rig.WEAPON_B] = -out[Rig.ARM_B] - out[Rig.ELBOW_B]
+		return
 	var y := h[1] + 0.5 * sin(time * 2.1 + 0.6)
 	var deg := h[2] + 1.2 * sin(time * 2.1)
-	var u := fposmod(time + 2.2, 4.4) / 0.6
-	if u < 1.0:
-		var up := sin(u * PI) * (1.0 - 0.3 * u)
-		y -= 5.0 * up
-		deg += 12.0 * sin(u * TAU) * (1.0 - u)
-		out[Rig.TORSO] -= 2.0 * up
-		out[Rig.SQUASH] += 0.02 * sin(u * TAU)
+	var u := fposmod(time + 2.2, 4.4)
+	if awake:
+		u /= 0.6
+		if u < 1.0:
+			var up := sin(u * PI) * (1.0 - 0.3 * u)
+			y -= 5.0 * up
+			deg += 12.0 * sin(u * TAU) * (1.0 - u)
+			out[Rig.TORSO] -= 2.0 * up
+			out[Rig.SQUASH] += 0.02 * sin(u * TAU)
+	elif u < 0.9:
+		u /= 0.9
+		var there := smoothstep(0.0, 0.26, u) * (1.0 - smoothstep(0.74, 1.0, u))
+		var knock := maxf(0.0, sin((u - 0.26) / 0.48 * TAU * 2.0 - PI * 0.5)) if u > 0.26 and u < 0.74 else 0.0
+		out[Rig.ARM_B] = lerpf(out[Rig.ARM_B], -174.0 - 5.0 * knock, there)
+		out[Rig.ELBOW_B] = lerpf(out[Rig.ELBOW_B], 48.0 + 22.0 * knock, there)
+		out[Rig.HEAD] += there * 4.0 + 3.0 * knock
+		out[Rig.SPINE] -= 3.0 * there
+		out[Rig.SQUASH] -= 0.025 * knock
+		y += 2.0 * there
 	_hands(out, h[0], y, deg, 0.0, awake, GRIP_AW, stance[Rig.ARM_F], stance[Rig.ARM_B])
 
 
-## The hammer rides the steps in front of him, the free arm swings.
-func run_pose(_p: Player, out: PackedFloat32Array, phase: float) -> void:
-	Rig.run(out, stance, phase, run_style)
+## The hammer hangs from his hand and steps along: forward between the two feet, back between the two feet.
+func run_pose(p: Player, out: PackedFloat32Array, phase: float) -> void:
+	var ph := phase * STEP_K
+	Rig.run(out, stance, ph, run_style)
 	var awake := _awake()
-	var s1 := sin(phase)
-	var s2 := sin(phase * 2.0 - 0.7)
+	var s1 := sin(ph + 2.0)
+	var s2 := sin(ph + 1.4)                     # (its head comes after his fist)
+	var up := absf(cos(ph + 2.0))
+	var x := 12.0 + 8.0 * s1
+	var deg := 34.0 + 36.0 * s2
+	var y := 18.0 - 1.5 * up + 8.0 * (1.0 - cos(deg_to_rad(deg)))      # (upright its head just clears the floor)
 	if awake:
-		_hands(out, 21.0 + s1 * 2.0, 15.0 + s2 * 1.6, 118.0 + s2 * 4.0, 0.0, true, GRIP_AW, stance[Rig.ARM_F], 0.0)
-	else:
-		_hands(out, 19.0 + s1 * 4.0, 19.0 + s2 * 1.6, 112.0 + s2 * 5.0 + s1 * 6.0, 0.0, false, GRIP, stance[Rig.ARM_F], 0.0)
+		x = 16.0 + 5.0 * s1
+		y = 18.0 - 2.0 * up
+		deg = 72.0 + 17.0 * s2
+	if p != null:
+		# setting off, turning: he still has it up in front of him, and it falls into step
+		var u := maxf(p.start_frac(), p.turn_frac())
+		if u >= 0.0:
+			var h := H1 if awake else H0
+			var late := (1.0 - u) * (1.0 - u)
+			x = lerpf(x, h[0], late)
+			y = lerpf(y, h[1], late)
+			deg = lerpf(deg, h[2] + 24.0, late)
+	_hands(out, x, y, deg, 0.0, awake, GRIP_AW, stance[Rig.ARM_F], 0.0)
 
 
 func card_lines() -> Array[String]:
@@ -995,6 +1175,10 @@ func _grip_now(hero: bool) -> float:
 		match p.act.get("id", &""):
 			&"carp_awaken":
 				return smoothstep(CINE_T_CATCH - 0.05, CINE_T_CATCH, f)
+			&"carp_open":                 # (one hand measures, or is on his hip: see _open_keys, _win_keys)
+				return smoothstep(0.76, 0.86, f) if _awake() else 0.0
+			&"carp_win":
+				return maxf(1.0 - smoothstep(0.0, 0.07, f), smoothstep(0.88, 0.94, f)) if _awake() else 0.0
 			&"carp_3":
 				if not awakened:
 					return smoothstep(0.0, 0.1, f) * (1.0 - smoothstep(0.72, 0.84, f))
@@ -1071,6 +1255,12 @@ func draw_front(ci: CanvasItem, j: Rig.Joints) -> void:
 		j.p[Rig.J_HA_B] = _was_ha
 		j.bow[1] = _was_bow
 	Look.hat(ci, j, _awake())
+	var o := open_frac(ci)
+	if o >= 0.0 and o < OP_NOD:
+		# the thumb he measures with, against the way he looks
+		var hb := j.p[Rig.J_HA_B]
+		Ink.disc(ci, hb, 3.9 * j.s, Pal.DARK)
+		Ink.stroke(ci, hb, hb + Vector2(0.6, -9.6) * j.s, 4.2 * j.s, Pal.DARK)
 
 
 ## Up over him, turning over, and down into his hands.
@@ -1096,44 +1286,23 @@ func _draw_nail(ci: CanvasItem, i: int, at: Vector2) -> void:
 
 # --- effects (every G.fx call lives here) ---------------------------------------------------------------------------
 
+## The short blow down: his tape measure, still hooked to his belt, whips out behind the hammer.
 func _fx_down(p: Player, reach: float) -> void:
-	G.fx.slash(p.position + Vector2(0.0, -42.0), p.aim.angle() + 0.06 * float(p.facing), reach, 128.0,
-		{"col": Pal.CARP, "thick": 24.0, "life": 0.14, "sweep": float(p.facing), "squash": 0.9, "follow": p})
+	G.fx.slash(p.position + Vector2(0.0, -42.0 + 16.0 * minf(p.aim.y, 0.0)), p.aim.angle() + 0.06 * float(p.facing), reach, 128.0,
+		{"col": Pal.CARP, "thick": 42.0, "life": 0.15, "sweep": float(p.facing), "squash": 0.9, "follow": p, "art": A_DOWN})
 
 
+## The wide one: it takes one long shaving off everything in front of him.
 func _fx_side(p: Player, reach: float) -> void:
-	G.fx.slash(p.position + Vector2(0.0, -16.0), p.aim.angle(), reach, 200.0,
-		{"col": Pal.CARP, "thick": 19.0, "life": 0.16, "sweep": -float(p.facing), "squash": 0.36, "follow": p})
+	G.fx.slash(p.position + Vector2(0.0, -16.0 + 46.0 * minf(p.aim.y, 0.0)), p.aim.angle(), reach, 180.0,
+		{"col": Pal.CARP, "thick": 58.0, "life": 0.18, "sweep": -float(p.facing), "squash": 0.6, "follow": p, "art": A_SIDE})
 
 
-## The nail goes in: a small ring on the floor and short strokes thrown out of it.
+## The nail goes in, and the boards of the floor jump up round it.
 func _fx_nail_down(at: Vector2, r: float) -> void:
-	_wave(at, r * 0.35, r, 0.2, 8.0)
-	_strokes(at, r * 0.5, r * 1.02, 6, 0.2, 9.0)
-	G.fx.dust(at, 4, 130.0)
+	G.fx.play(A_DECK, at, Vector2(float(G.player.facing), 0.0), r * 0.62, 0.26, {"col": Pal.CARP, "under": true, "flip": G.player.facing < 0})
 	G.fx.kick(Vector2.DOWN, 5.0)
 	Sfx.play(&"keg_kick", 0.8, 0.8)
-
-
-## A ring that runs out over the ground, under everybody.
-func _wave(at: Vector2, r0: float, r1: float, life: float, w: float) -> void:
-	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
-		var k := 1.0 - pow(1.0 - minf(1.0, (t + 0.2) / 0.8), 2.4)
-		Ink.ring(ci, at, lerpf(r0, r1, k), w * (1.0 - t * t), Pal.CARP, 0.62), life, true)
-
-
-## Short strokes thrown out of the ground round `at`, lying on it, under everybody.
-func _strokes(at: Vector2, r0: float, r1: float, n: int, life: float, w: float) -> void:
-	var turn := fposmod(at.x * 0.13 + at.y * 0.07, 1.0)
-	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
-		var k := 1.0 - pow(1.0 - minf(1.0, (t + 0.25) / 0.75), 2.0)
-		for i in n:
-			var a := TAU * (float(i) + turn + 0.2 * sin(float(i) * 2.4)) / float(n)
-			var far := lerpf(r0, r1, k) * (0.86 + 0.14 * cos(float(i) * 1.9))
-			var near := lerpf(r0, far - 4.0, clampf((t - 0.12) / 0.7, 0.0, 1.0))
-			var d := Vector2(cos(a), sin(a) * 0.6)
-			var thick := w * (1.0 - t * t)
-			Ink.taper(ci, at + d * near, at + d * far, thick * 0.35, thick, Pal.CARP), life, true)
 
 
 ## Nailed to the floor: a nail stands in the top of him as long as he cannot move.
@@ -1153,104 +1322,78 @@ func _fx_blow(me: Node2D, i: int) -> void:
 	Sfx.play(&"keg_kick", 0.8, [1.0, 1.15, 0.85][i])
 	Sfx.play(&"hit_medium", 0.45, [1.2, 1.35, 1.0][i])
 	G.haptic(1)
-	var n := 3 if i < 2 else 5
-	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
-		var k := 1.0 - (1.0 - minf(1.0, t / 0.45)) * (1.0 - minf(1.0, t / 0.45))
-		for q in n:
-			var a := -PI * 0.5 + (float(q) - float(n - 1) * 0.5) * (0.72 if n == 3 else 0.56)
-			var d := Vector2.from_angle(a)
-			var far := lerpf(22.0, 44.0 + 6.0 * float(q % 2), k)
-			var near := lerpf(18.0, far - 3.0, clampf((t - 0.25) / 0.7, 0.0, 1.0))
-			Ink.taper(ci, at + d * near, at + d * far, 3.0, 5.4, Pal.CARP), 0.16)
+	G.fx.play(A_TAP, at, Vector2.RIGHT, [30.0, 27.0, 36.0][i], 0.18, {"col": Pal.CARP, "hand": i % 2})
 	if i == 2:
-		G.fx.dust(me.position, 5, 130.0)
+		G.fx.foot(&"stop", me.position, Vector2(G.player.facing, 0.0))
 		G.fx.kick(Vector2.DOWN, 4.0)
 
 
+## Awakened, the last blow is too much for a frame that lay there: it flies to pieces, as wide as it hurts.
 func _fx_wake(at: Vector2, r: float) -> void:
-	_wave(at, r * 0.3, r, 0.24, 12.0)
-	_strokes(at, r * 0.5, r * 1.05, 10, 0.26, 13.0)
-	G.fx.dust(at, 8, 190.0)
+	G.fx.play(A_FRAME, at, Vector2.RIGHT, r * 0.6, 0.28, {"col": Pal.CARP, "under": true, "squash": 0.8})
 	G.fx.shake(0.3)
 
 
-## A nail leaves: three short lines at the muzzle.
+## A nail leaves: the muzzle spits.
 func _fx_shot(me: Node2D, big: bool) -> void:
 	Sfx.play(&"gun_shot", 0.42 if big else 0.22, 1.25 if big else 1.9)
-	var d: Vector2 = me.face
-	var at: Vector2 = me.position + me.muzzle()
-	var k := 1.5 if big else 1.0
-	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
-		for q in 3:
-			var v := d.rotated((float(q) - 1.0) * 0.7)
-			Ink.stroke(ci, at + v * lerpf(5.0, 9.0, t) * k, at + v * lerpf(12.0, 14.0, t) * k, 3.0 * k * (1.0 - 0.5 * t), Pal.CARP), 0.08)
+	G.fx.play(A_MUZZLE, me.position + me.muzzle(), me.face, 25.0 if big else 16.0, 0.12 if big else 0.1, {"col": Pal.CARP})
 
 
-## It is knocked back into shape: it jumps (carp_gun.gd), and two short strokes leave its top.
+## It is knocked back into shape: it jumps (carp_gun.gd), and chips leave its top.
 func _fx_mend(me: Node2D) -> void:
 	Sfx.play(&"hit_shot", 0.3, 0.8)
-	var at := me.position + Vector2(0.0, -72.0)
-	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
-		for q in 2:
-			var v := Vector2.from_angle(-PI * 0.5 + (float(q) - 0.5) * 1.1)
-			Ink.stroke(ci, at + v * lerpf(4.0, 10.0, t), at + v * lerpf(12.0, 17.0, t), 3.2, Pal.CARP), 0.14)
+	G.fx.play(A_TAP, me.position + Vector2(0.0, -70.0), Vector2.RIGHT, 22.0, 0.15, {"col": Pal.CARP})
 
 
 func _fx_fall_apart(me: Node2D) -> void:
-	G.fx.dust(me.position, 4, 90.0)
+	G.fx.play(A_TAP, me.position, Vector2.RIGHT, 32.0, 0.22, {"col": Pal.CARP, "under": true})
 
 
-## Planks: it flies to pieces.
+## It flies to pieces: its own.
 func _fx_burst(at: Vector2, r: float) -> void:
 	Sfx.play(&"boss_slam", 0.6, 1.3)
-	_wave(at, r * 0.3, r, 0.2, 10.0)
-	G.fx.dust(at, 7, 190.0)
 	G.fx.kick(Vector2.DOWN, 6.0)
-	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
-		var k := 1.0 - pow(1.0 - t, 2.0)
-		for q in 7:
-			var a := TAU * (float(q) + 0.3 * sin(float(q) * 2.1)) / 7.0
-			var far := r * (0.72 + 0.2 * cos(float(q) * 1.7)) * k
-			var c := at + Vector2(cos(a) * far, sin(a) * far * 0.62 - 30.0 * (1.0 - t) - 60.0 * t * (1.0 - t))
-			var v := Vector2.from_angle(a * 1.7 + t * (5.0 if q % 2 == 0 else -5.0))
-			var len := (15.0 if q % 2 == 0 else 11.0) * (1.0 if t < 0.8 else 0.6)
-			Ink.stroke(ci, c - v * len, c + v * len, 9.6, Pal.DARK)
-			Ink.stroke(ci, c - v * (len - 1.0), c + v * (len - 1.0), 5.0, Pal.LIGHT if q % 3 != 0 else Pal.CARP), 0.34)
+	var left := G.rng_fx.randf() < 0.5      # (turned round and mirrored: it still stands upright)
+	G.fx.play(A_WRECK, at, Vector2.LEFT if left else Vector2.RIGHT, r * 0.68, 0.36, {"col": Pal.CARP, "flip": left})
 
 
 func _fx_cine_begin(p: Player) -> void:
 	G.fx.dim(0.6)
 	G.fx.letterbox(true)
 	G.fx.base_zoom = 1.2
-	_wave(p.position, 110.0, 26.0, 0.25, 6.0)
+	G.fx.foot(&"start", p.position, Vector2(-p.facing, 0.0))
 
 
 func _fx_cine_throw(p: Player) -> void:
-	G.fx.dust(p.position, 5, 120.0)
+	G.fx.foot(&"start", p.position, Vector2(p.facing, 0.0))
 
 
+## Up there it is planed into a longer one: the shavings come off all round it.
 func _fx_cine_grow(p: Player) -> void:
-	var at := p.position + Vector2(24.0 * float(p.facing), -262.0)
-	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
-		var k := 1.0 - pow(1.0 - minf(1.0, (t + 0.15) / 0.75), 2.0)
-		for i in 9:
-			var v := Vector2.from_angle(TAU * (float(i) + 0.5) / 9.0)
-			var far := lerpf(46.0, 92.0 + 12.0 * float(i % 2), k)
-			Ink.taper(ci, at + v * lerpf(40.0, far - 4.0, clampf((t - 0.2) / 0.7, 0.0, 1.0)), at + v * far, 3.0, 8.0 * (1.0 - t * t), Pal.CARP), 0.24)
+	G.fx.play(A_PLANE, p.position + Vector2(24.0 * float(p.facing), -262.0), Vector2(float(p.facing), 0.0), 58.0, 0.34, {"col": Pal.CARP, "flip": p.facing < 0})
 
 
 func _fx_cine_catch(p: Player) -> void:
-	G.fx.dust(p.position, 6, 150.0)
+	G.fx.foot(&"stop", p.position, Vector2(p.facing, 0.0))
 	G.fx.shake(0.3)
 
 
+## The whole floor goes: board after board stands up, away from the hammer, further on the side he looks to.
 func _fx_cine_slam(p: Player) -> void:
-	var at := p.position + Vector2(p.facing * 82.0, 0.0)
+	var way := float(p.facing)
+	var at := p.position + Vector2(way * 82.0, 0.0)
 	G.fx.base_zoom = 1.0
-	_wave(at, 30.0, 560.0, 0.34, 15.0)
-	_strokes(at, 60.0, 250.0, 12, 0.3, 15.0)
-	G.fx.dust(at, 12, 260.0)
+	G.fx.play_line(A_DECKRUN, at + Vector2(70.0 * way, 6.0), at + Vector2(500.0 * way, 14.0), 190.0 * way, 0.42, {"col": Pal.CARP, "under": true})
+	G.fx.play_line(A_DECKRUN, at + Vector2(-90.0 * way, 0.0), at + Vector2(-400.0 * way, -14.0), -128.0 * way, 0.36, {"col": Pal.CARP, "under": true})
+	G.fx.play(A_DECK, at, Vector2(way, 0.0), 92.0, 0.4, {"col": Pal.CARP, "under": true, "flip": way < 0.0})
 	G.fx.kick(Vector2.DOWN, 12.0)
 	G.fx.shake(0.9)
 	G.fx.flash(Pal.LIGHT, 0.4, 0.2)
 	G.fx.dim(0.0)
+
+
+## His win gesture: the breath, and what it takes off the head of the hammer.
+func _win_blow(p: Player) -> void:
+	Sfx.play(&"dash", 0.28, 0.7)
+	G.fx.play(A_BLOW, p.position + Vector2((42.0 if _awake() else 32.0) * float(p.facing), -84.0), Vector2(p.facing, 0.0), 27.0, 0.24, {"col": Pal.CARP, "flip": p.facing < 0})
