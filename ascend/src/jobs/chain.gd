@@ -1048,7 +1048,7 @@ func skill(_p: Player) -> Dictionary:
 	var ev: Array = [{"t": 0.0, "fn": _storm_cast}, {"t": 0.59, "fn": _snd_whirl}, {"t": SK_T_SLAM, "fn": _storm_slam}]
 	if has_trait(&"pile"):
 		for i in SK_TICKS.size():
-			ev.insert(1 + i, {"t": SK_TICKS[i], "fn": _pile_tick})     # events run in the order of this list
+			ev.append({"t": SK_TICKS[i], "fn": _pile_tick})
 	for t in SK_TICKS:
 		ev.append({"t": t, "fn": _storm_tick})
 	if awakened:

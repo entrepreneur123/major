@@ -1112,6 +1112,7 @@ func _legacy_common(p: Player) -> void:
 		p.off_owner(o)
 	if String(p.sub_skill.get("label", "")) == "베기":
 		p.sub_skill = {}
+	p.vars[&"ninja_legacy"] = self        # the hooks are plain method callables: something must own this object
 	_look_setup()
 	p.on(&"update", _leg_tick, &"legacy_ninja_look")
 

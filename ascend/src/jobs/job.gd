@@ -23,7 +23,7 @@ extends RefCounted
 ##                               between two fractions of the action; stops `stop` px short of the aim target.
 ##                               A BASIC attack's lunge is skipped while the player holds the stick
 ##                               (an auto-attack never drags the hero against the thumb).
-##   "events": Array             [{"t": 0.3, "fn": func(p: Player) -> void}]  fired once when time passes t (0..1)
+##   "events": Array             [{"t": 0.3, "fn": func(p: Player) -> void}]  fired once when time passes t (0..1), in order of t
 ##   "strike_t": float           fraction of the first strike (default: first event)
 ##   "cancel": float             from this fraction on, the next basic / skill may cancel (default 0.7)
 ##   "dash_cancel": bool         IGNORED (the dash is gone); old action tables may still carry it

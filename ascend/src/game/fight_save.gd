@@ -42,7 +42,8 @@ static func pack(dir: Director) -> Dictionary:
 		"wave": dir.wave, "age": G.t - dir._wave_at, "squad": dir._squad, "t": dir.stage_time, "combo": dir._round_combo,
 		"frenzy": w.frenzy, "mid": dir._midline_armed, "foes": foes,
 		"hero": {"x": p.position.x, "y": Cfg.unplace_y(p.position.y), "face": p.facing, "shield": p.shield,
-			"cd": _pack_cd(p.cd_skill), "cd2": _pack_cd(p.cd_sub), "calm": Prisms.barrier_calm(p)},
+			"cd": _pack_cd(p.cd_skill), "cd2": _pack_cd(p.cd_sub), "calm": Prisms.barrier_calm(p),
+			"leech": p.leeched()},
 	}
 
 
@@ -121,6 +122,7 @@ static func unpack(dir: Director, f: Dictionary) -> bool:
 	_unpack_cd(p.cd_skill, hero.get("cd", []))
 	_unpack_cd(p.cd_sub, hero.get("cd2", []))
 	Prisms.set_barrier_calm(p, float(hero.get("calm", 0.0)))
+	p.set_leeched(float(hero.get("leech", 0.0)))
 	p.set_invuln(READY)
 	p.input_locked = false
 	return true

@@ -1019,6 +1019,7 @@ func start_action(a: Dictionary) -> void:
 	var d := float(a.get("dur", 0.3))
 	act_dur = maxf(0.05, d / stats.get_stat(&"aspd")) if a.get("aspd", false) else d
 	var evs: Array = a.get("events", [])
+	_in_time_order(evs)
 	_strike_f = float(a.get("strike_t", float(evs[0].t) if not evs.is_empty() else 0.0))
 	_choose_aim(a)
 	# A basic keeps re-aiming at its target until the strike, so a swing started on the move still
@@ -1026,6 +1027,18 @@ func start_action(a: Dictionary) -> void:
 	_track = aim_target != null and a.get("kind", &"") == &"basic" and bool(a.get("aim_track", true))
 	if a.has("on_start"):
 		a.on_start.call(self)
+
+
+## The events of an action fire in the order of their list, so an entry behind a later one would wait for it:
+## put them in order of time (in place, equal times keep their order; nothing moves in a list that is in order).
+static func _in_time_order(evs: Array) -> void:
+	for i in range(1, evs.size()):
+		var j := i
+		while j > 0 and float(evs[j].t) < float(evs[j - 1].t):
+			var swap: Variant = evs[j]
+			evs[j] = evs[j - 1]
+			evs[j - 1] = swap
+			j -= 1
 
 
 func cancel_action() -> void:
@@ -1276,6 +1289,17 @@ func leech(n: float) -> float:
 	_ls_round += got
 	_ls_show += got
 	return got
+
+
+## What life steal gave back this round, as a share of max health (FightSave: leaving and resuming must not
+## fill the round's budget up again).
+func leeched() -> float:
+	return _ls_round / maxf(max_hp, 1.0) if int(vars.get(&"ls_stage", -1)) == world.stage else 0.0
+
+
+func set_leeched(share: float) -> void:
+	vars[&"ls_stage"] = world.stage
+	_ls_round = max_hp * clampf(share, 0.0, LS_ROUND)
 
 
 var _ls_round: float = 0.0        # healed by life steal this round

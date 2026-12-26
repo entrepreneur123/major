@@ -263,6 +263,7 @@ func _chain_long(awake: bool) -> void:
 		_dummy(p.position + Vector2(0.0, -100.0) - AT)
 		for i in 60:
 			bodies.append(_dummy(p.position - AT + Vector2.from_angle(deg_to_rad(-90.0 - 25.0 + 50.0 * float((i * 17) % 60) / 59.0)) * (210.0 + 4.0 * float(i))))
+			bodies[i].is_boss = true          # the whirl pulls everybody else in before the slam: these stay where they are
 		await _act(p.job.skill(p))
 		for h in _hits:
 			if h.tag == &"chain_storm":
