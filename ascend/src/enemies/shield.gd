@@ -244,7 +244,7 @@ func _fx_block(from: Vector2) -> void:
 ## The guard shatters (4th blocked hit or a skill): the big "now hit it" moment.
 func _fx_guard_break() -> void:
 	var at := chest() + _guard * 22.0
-	G.fx.text(chest() + Vector2(0.0, -64.0), "가드 붕괴", Pal.DARK, 24, 0.9)
+	G.fx.text(chest() + Vector2(0.0, -64.0), "방패 깨짐", Pal.DARK, 24, 0.9)
 	G.fx.shards(at, 9, Pal.DARK, 460.0, 10.0)
 	G.fx.star(at, 62.0, 7, Pal.DARK, 0.14)
 	G.fx.ring(position, 16.0, 92.0, 0.22, Pal.DARK, 5.0)

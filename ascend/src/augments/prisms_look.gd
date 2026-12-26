@@ -770,8 +770,9 @@ static func fx_stars_spent(p: Player) -> void:
 # --- 고기 한 점: 고기 ---
 
 ## A drumstick pops out of ground point `at` and flies to the hero, there after `sec` seconds.
+const MEAT_COL := Color("c3c5cb")        # grey: meat in the job's colour (blue, violet) reads as anything but meat
+
 static func fx_meat(p: Player, at: Vector2, lane: int, sec: float) -> void:
-	var acc := p.job_accent()
 	var from := at + Vector2(0, -34)
 	var side := ((lane % 4) - 1.5) * 26.0
 	G.fx.custom(func(ci: CanvasItem, u: float) -> void:
@@ -789,7 +790,7 @@ static func fx_meat(p: Player, at: Vector2, lane: int, sec: float) -> void:
 		Ink.stroke(ci, c + d * 8.0, c + d * 21.0, 4.4 * s, Pal.LIGHT)
 		Ink.disc(ci, c + d * 22.0 + n * 3.6, 3.0 * s, Pal.LIGHT)
 		Ink.disc(ci, c + d * 22.0 - n * 3.6, 3.0 * s, Pal.LIGHT)
-		Ink.form(ci, MEAT, c, d, n, acc, Pal.DARK, W)
+		Ink.form(ci, MEAT, c, d, n, MEAT_COL, Pal.DARK, W)
 		Ink.bow(ci, c - d * 7.0 - n * 3.0, c - d * 4.0 - n * 7.0, c + d * 2.0 - n * 7.0, 2.6 * s, Pal.LIGHT), sec)
 
 
