@@ -414,6 +414,37 @@ static func _build() -> void:
 	_spark(Vector2(0.31, -0.8).rotated(tr) * 0.74 + to + Vector2(0.08, -0.1), 0.2, 0.7)
 	_end(&"sub_keg", Pal.PIRATE)
 
+	# --- 마법사 · 마력 폭발: the staff, and its orb going off ------------------------------------------------
+	_begin()
+	var oc := Vector2(0.2, -0.26)
+	_swoosh(_arc(oc, 0.7, -128.0, -52.0, 12), R_ACCENT, 2.2)
+	_swoosh(_arc(oc, 0.7, -20.0, 52.0, 12), R_ACCENT, 2.2)
+	_swoosh(_arc(oc, 0.7, 158.0, 226.0, 12), R_ACCENT, 2.2)
+	_line(PackedVector2Array([Vector2(-0.7, 0.86), Vector2(-0.06, 0.04)]), R_INK, 1.7)
+	_blob(_squircle(oc, 0.36, 0.36, 2.0, 0.0, 28), R_ACCENT, R_INK, 1.0)
+	_dot(oc + Vector2(0.11, -0.12), 0.09, R_PAPER)
+	_end(&"mage_blast", Pal.MAGE)
+
+	# 불의 마법사 · 불덩이: a ball of fire coming down (its tongues trail up behind it)
+	_begin()
+	var f_up := Vector2(0.52, -0.854)                       # the way the tongues point: up and back
+	var f_ax := Vector2(-f_up.y, f_up.x)
+	var f_ctrl: Array = [
+		Vector2(0.0, -0.52), Vector2(0.48, -0.32), Vector2(0.66, 0.16), Vector2(0.52, 0.62), Vector2(0.62, 1.1), Vector2(0.26, 0.86),
+		Vector2(0.1, 1.72), Vector2(-0.14, 0.98), Vector2(-0.52, 1.34), Vector2(-0.5, 0.66), Vector2(-0.66, 0.16), Vector2(-0.48, -0.32),
+	]
+	var f_out := PackedVector2Array()
+	var f_in := PackedVector2Array()
+	var f_at := Vector2(-0.24, 0.3)
+	for q in _cr(f_ctrl, true, 4):
+		f_out.append(f_at + (f_ax * q.x + f_up * q.y) * 0.7)
+		f_in.append(f_at + (f_ax * q.x * 0.9 + f_up * (q.y * 0.62 - 0.06)) * 0.4)
+	_blob(f_out, R_ACCENT, R_INK, 1.0)
+	_blob(f_in, R_PAPER, R_NONE, 1.0)
+	_line(PackedVector2Array([Vector2(0.5, -0.1), Vector2(0.8, -0.6)]), R_INK, 0.9, 0.3)
+	_line(PackedVector2Array([Vector2(-0.3, -0.62), Vector2(-0.06, -0.98)]), R_INK, 0.9, 0.3)
+	_end(&"mage_fire", Pal.MAGE_FIRE)
+
 	# --- unknown skill: one cut and the flash where it lands (no id uses it today) -----------------------
 	_begin()
 	_swoosh(_arc(Vector2(0.5, 0.86), 1.16, 190.0, 268.0, 18), R_INK, 3.2)

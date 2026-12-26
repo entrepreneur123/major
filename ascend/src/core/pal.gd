@@ -39,6 +39,12 @@ const PIRATE := Color("f55d00")
 const PIRATE_B := Color("ff9a1f")
 const CHAIN := Color("1f5eff")          # 사슬꾼
 const CHAIN_B := Color("4da6ff")
+# 마법사: one arcane teal before the awakening, then the element's own pair (jobs/mage_form.gd has the
+# rules: never within 40 degrees of DANGER's hue, never GOLD; fire is a hot amber told by its SHAPES).
+const MAGE := Color("0e8f88")
+const MAGE_B := Color("3fd0c4")
+const MAGE_FIRE := Color("e09000")      # 불의 마법사 (hue 39, darker than GOLD: flat fills in an ink contour)
+const MAGE_FIRE_B := Color("ffd27a")
 const AWAKEN := Color("e012c6")         # awakening accents (on top of the job colours)
 
 const PRISM: Array[Color] = [Color("00b8e6"), Color("f02bd0"), Color("ffc400")]

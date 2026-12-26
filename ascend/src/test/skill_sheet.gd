@@ -12,8 +12,8 @@ extends Node
 const Pad_ := preload("res://src/ui/touch_pad.gd")
 
 const ROWS: Array[StringName] = [&"chain_storm", &"chain_storm_awake", &"ninja_flurry", &"ninja_flurry_awake",
-	&"pirate_keg", &"pirate_broadside", &"sub_storm", &"sub_slash", &"sub_keg", &"generic"]
-const AWAKE := {&"chain_storm_awake": true, &"ninja_flurry_awake": true, &"pirate_broadside": true}
+	&"pirate_keg", &"pirate_broadside", &"mage_blast", &"mage_fire", &"sub_storm", &"sub_slash", &"sub_keg", &"generic"]
+const AWAKE := {&"chain_storm_awake": true, &"ninja_flurry_awake": true, &"pirate_broadside": true, &"mage_fire": true}
 const COLS: Array[String] = ["ready", "just back", "pressed", "cooling", "cooling", "unavailable", "see-through"]
 
 var _layer: CanvasLayer
