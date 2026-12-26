@@ -344,16 +344,16 @@ static func _fx_pick(p: Player, kind: String, tier: int) -> void:
 	if kind != "stat":
 		return
 	var col := Pal.MID if tier == 0 else (_job_col(p) if tier == 1 else Pal.GOLD)
-	G.fx.play(B_RISE, p.position, Vector2.RIGHT, 36.0 + 8.0 * tier, 0.26, {"col": col, "follow": p})
+	G.fx.play(B_RISE, p.position, Vector2.RIGHT, 36.0 + 8.0 * tier, 0.26, {"col": col, "under": true, "follow": p})
 	if tier == 2:
-		G.fx.play(B_RISE, p.position, Vector2.RIGHT, 27.0, 0.32, {"col": col, "flip": false, "follow": p})
+		G.fx.play(B_RISE, p.position, Vector2.RIGHT, 27.0, 0.32, {"col": col, "flip": true, "under": true, "follow": p})
 		G.fx.zoom_punch(0.05)
 
 
 ## 강격: the first target of a basic swing takes a visibly heavier blow: the brush is pressed down on it.
 static func _fx_heavy(e: Enemy, h: Hit, lv: int) -> void:
 	var d := h.dir if h.dir != Vector2.ZERO else (e.position - h.origin).normalized()
-	G.fx.play(B_HEAVY, e.chest(), d, 15.0 + 6.0 * lv, 0.11, {"col": G.player.job_accent() if is_instance_valid(G.player) else Pal.MID})
+	G.fx.play(B_HEAVY, e.chest(), d, 14.0 + 5.0 * lv, 0.11, {"col": G.player.job_accent() if is_instance_valid(G.player) else Pal.MID})
 	G.fx.shake(0.04 * lv, 0.6)
 
 
@@ -367,7 +367,7 @@ static func _fx_keen(e: Enemy, h: Hit, lv: int) -> void:
 	var at := e.chest()
 	var d := h.dir if h.dir != Vector2.ZERO else (e.position - h.origin).normalized()
 	var n := d.orthogonal().rotated(0.5) * (34.0 + 14.0 * lv)
-	G.fx.play_line(B_CUT, at - n, at + n, 9.0 + 3.0 * lv, 0.14, {"col": Pal.CRIT})
+	G.fx.play_line(B_CUT, at - n, at + n, 5.0 + 1.5 * lv, 0.14, {"col": Pal.CRIT})
 
 
 ## 파동: the brush runs along the floor as far as the blows reach now.
@@ -410,7 +410,7 @@ static func _fx_drain(p: Player, e: Enemy, lv: int) -> void:
 static func _fx_chain(p: Player, e: Enemy, lv: int, ready: bool) -> void:
 	G.fx.play_line(B_CUT, e.chest(), p.chest(), 6.0 + 2.0 * lv, 0.12, {"col": _job_col(p)})
 	if ready:
-		G.fx.play(B_RISE, p.position, Vector2.RIGHT, 24.0, 0.2, {"col": _job_col(p), "follow": p})
+		G.fx.play(B_RISE, p.position, Vector2.RIGHT, 24.0, 0.2, {"col": _job_col(p), "under": true, "follow": p})
 		Sfx.play(&"ui_ready", 0.5, 1.3)
 
 

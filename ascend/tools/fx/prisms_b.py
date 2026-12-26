@@ -256,25 +256,34 @@ def sprout(f, v):
     return p
 
 
+def _bit(p, pts, w, hairs):
+    """a length of root: thick where it tore, wavy, with thin rootlets that leave it"""
+    q = curve(pts, 40)
+    for t, a, l in hairs:                              # (where along it, which way from its own way, how long)
+        i = int(t * (len(q) - 2))
+        d = math.atan2(q[i + 1][1] - q[i][1], q[i + 1][0] - q[i][0])
+        lined(p, [tuple(q[i]), polar(q[i], d + a, l * .55), polar(q[i], d + a * .45, l)], w * .5, WHT, 6, [(0, .9), (1, .1)], 24)
+    lined(p, pts, w, WHT, 7, [(0, 1), (.3, .85), (.65, .55), (1, .08)], 60)
+    g = math.atan2(q[0][1] - q[3][1], q[0][0] - q[3][0])
+    for k, l in ((-.5, .8), (.08, 1.15), (.55, .7)):   # it tore: fibres stand out of the end
+        p.stroke([polar(q[0], g + 2.2 * k, w * .3), polar(q[0], g + k, w * l + 7)], 6.5, INK if k else COL, .1, .6, n=20)
+
+
 def torn(f, v):
-    """he walks off and they tear: each springs up from its torn end, still in the ground with its tip · bits whirl in the air · crumbs"""
+    """he walks off and they tear: each whips up from its torn end, still in the ground with its tip · bits whirl in the air · crumbs"""
     p = Page(430, 250, 210 + f, (215, 170))
     R = p.rng.uniform
     x, y = p.c
     if f == 0:
-        for s, a, b, c, w in ((1, (44, -62), (64, -20), (136, 18), 27), (-1, (40, -54), (72, -30), (142, 14), 27), (1, (96, -52), (118, -22), (176, -6), 19), (-1, (18, -14), (34, 18), (82, 44), 22)):
-            q = [(x + s * a[0], y + a[1]), (x + s * b[0], y + b[1]), (x + s * (b[0] + c[0]) / 2, y + (b[1] + c[1]) / 2 + 6), (x + s * c[0], y + c[1])]
-            for k in (-.55, .05, .6):                  # the fibres of the torn end
-                g = -1.9 if s > 0 else -1.25
-                p.stroke([q[0], polar(q[0], g + k, R(19, 28))], 9, INK, .1, .6, n=24)
-            lined(p, q, w, WHT, 7.5, [(0, .8), (.12, 1), (.5, .7), (1, .1)], 60)
-            p.stroke([q[0], q[1]], w * .2, COL, .3, .6)
+        for z, w, h in (([(40, -96), (52, -58), (84, -30), (112, -14), (164, 14)], 19, ((.35, -1.0, 40), (.6, 1.0, 38))),
+                        ([(-28, -80), (-44, -44), (-74, -20), (-104, -4), (-150, 16)], 19, ((.34, 1.0, 38), (.62, -1.0, 38))),
+                        ([(104, -78), (120, -44), (152, -22), (192, -4)], 14, ((.45, -1.0, 30),)),
+                        ([(-98, -70), (-112, -38), (-146, -16), (-188, 0)], 14, ((.5, 1.0, 30),))):
+            _bit(p, [(x + a, y + b) for a, b in z], w, h)
     elif f == 1:
-        for s, bx, h, a, l in ((-1, 74, 84, .7, 1), (1, 70, 96, -.5, 1.1), (-1, 142, 44, -.9, .8), (1, 146, 52, .9, .8), (1, 6, 40, 2.6, .7)):
-            k = turned((x + s * bx, y - h), a)
-            for g in (-8, 1, 9):
-                p.stroke([k(-26 * l, g * .5), k(-44 * l, g * 1.5)], 8, INK, .1, .6, n=24)
-            lined(p, [k(-28 * l, -4), k(-6, 9), k(18 * l, 6), k(40 * l, -12)], 18 * l, WHT, 7, [(0, .85), (.3, 1), (1, .1)], 40)
+        for bx, h, a, l in ((-74, 88, .5, 1), (70, 100, -2.5, 1.05), (-146, 44, 2.2, .75), (146, 52, -.7, .78), (4, 38, 2.9, .72)):
+            k = turned((x + bx, y - h), a, l)
+            _bit(p, [k(-46, 10), k(-16, -4), k(14, 2), k(34, -8), k(60, 6)], 17 * l, ((.36, 1.0, 34 * l), (.6, -1.0, 32 * l)))
         for i in range(5):
             p.blot((x + (i - 2) * 58 + R(-12, 12), y - R(4, 34)), R(5, 8), INK if i % 3 else COL, .25)
     else:
@@ -1261,7 +1270,7 @@ def plinth(f, v):
 def bonk(f, v):
     """two heads that meet (they come along x): both are pressed flat, white between them · they stay pressed, it squirts out above and
     below · they spring back"""
-    p = Page(380, 370, 680 + f)
+    p = Page(380, 420, 680 + f)
     R = p.rng.uniform
     x, y = p.c
     c = p.c
@@ -1317,11 +1326,12 @@ def dizzy(f, v):
 # --- what a picked stat looks like (growth.gd): small, four steps, hardly noticed ----------------------------------------
 
 def heavy(f, v):
-    """강격, a blow that weighs more (along +x): the brush is pressed down flat and runs dry · what is left of it"""
+    """강격, a blow that weighs more (along +x): the brush is pressed down flat, in his colour, and runs dry · what is left of it"""
     p = Page(290, 190, 700 + f, (125, 95))
     c = p.c
-    p.stroke([(c[0] - 96, c[1] + 14), (c[0] - 20, c[1] - 6), (c[0] + 60, c[1] + 2), (c[0] + 138, c[1] - 10)], (74, 46)[f], INK, .1, .5, .1, dry=(.45, .75)[f], tines=5, n=110)
-    p.stroke([(c[0] - 74, c[1] + 8), (c[0] - 6, c[1] - 6), (c[0] + 74, c[1] - 1)], (22, 11)[f], COL, .3, .6, .1, dry=.4, n=70)
+    p.stroke([(c[0] - 96, c[1] + 14), (c[0] - 20, c[1] - 6), (c[0] + 60, c[1] + 2), (c[0] + 138, c[1] - 10)], (70, 44)[f], COL, .1, .5, .1, dry=(.45, .75)[f], tines=5, n=110)
+    p.stroke([(c[0] - 78, c[1] + 2), (c[0] - 10, c[1] - 14), (c[0] + 74, c[1] - 6)], (15, 8)[f], WHT, .3, .6, .1, dry=.4, n=70)
+    p.stroke([(c[0] - 98, c[1] + 34), (c[0] - 30, c[1] + 24), (c[0] + 62, c[1] + 24), (c[0] + 128, c[1] + 8)], (15, 9)[f], INK, .2, .7, .08, dry=.3, n=70)
     return p
 
 
