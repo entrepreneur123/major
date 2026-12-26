@@ -4,9 +4,9 @@ class_name Mode
 ## them, and the Director reads the rest (heals, rerolls, the frantic timer) straight from here.
 ##
 ##   what                         기본     하드     챌린지   goes to
-##   enemy HP                     ×1.00    ×1.45    ×1.85    Tune.hp
-##   enemy damage                 ×1.00    ×1.25    ×1.55    Tune.dmg
-##   time between two wind-ups    ×1.00    ×0.70    ×0.55    Tune.tempo   (the crowd swings more often)
+##   enemy HP                     ×1.00    ×1.60    ×2.10    Tune.hp
+##   enemy damage                 ×1.00    ×1.40    ×1.75    Tune.dmg
+##   time between two wind-ups    ×1.00    ×0.62    ×0.50    Tune.tempo   (the crowd swings more often)
 ##   wind-ups in the air at once  +0       +1       +2       Tune.slots
 ##   enemy walk speed             ×1.00    ×1.10    ×1.18    Tune.speed
 ##   heal after a round           15 %     9 %      5 %      Director._stage_clear
@@ -16,6 +16,10 @@ class_name Mode
 ##
 ## 기본 is the game as the fight is tuned (every dial at its default): balance the base game there,
 ## and the two harder modes scale from it.
+## Measured on the bot, one seed a run, to round 22 (re-measure when the base game is re-balanced):
+##   하드     a 0.4-skill bot falls at round 6; 0.7 clears with the chain and the ninja (lowest HP
+##            34 % / 64 %) and falls at 15 with the pirate; 1.0 clears without trouble
+##   챌린지   0.7 falls at 18 with the chain, scrapes through with the pirate (29 %); 1.0 clears
 ## All three can be chosen from the first launch (nothing is locked behind a clear), each keeps its own
 ## best record (Save.best_of), and a saved run remembers the mode it was started in.
 ## `Mode.cur` is what the run in progress uses: set it (set_cur) BEFORE Director.start_run / resume.
@@ -32,9 +36,9 @@ const PITCH: Array[String] = [
 ## The mode's one colour (a chip, the chosen row): ink, a warm amber, the danger red.
 const COL: Array[Color] = [Color("16181d"), Color("e07a00"), Color("e5283a")]
 
-const HP: Array[float] = [1.0, 1.45, 1.85]
-const DMG: Array[float] = [1.0, 1.25, 1.55]
-const TEMPO: Array[float] = [1.0, 0.7, 0.55]
+const HP: Array[float] = [1.0, 1.6, 2.1]
+const DMG: Array[float] = [1.0, 1.4, 1.75]
+const TEMPO: Array[float] = [1.0, 0.62, 0.5]
 const TOKENS: Array[int] = [0, 1, 2]
 const SPEED: Array[float] = [1.0, 1.1, 1.18]
 const CLEAR_HEAL: Array[float] = [0.15, 0.09, 0.05]
