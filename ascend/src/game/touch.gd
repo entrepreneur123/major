@@ -15,7 +15,8 @@ class_name Touch
 ##   size    x the size of that drawing (power, bite and heat set the size; this evens the shapes out)
 ##   plus    added to the power of the hit before its mark is drawn (the axe's blows are of the class
 ##           blade, for its own hand-made stops, and yet nothing lands heavier)
-##   stop kick knock squash   x the numbers of the hit's Feel class (0.4 .. 1.6)
+##   stop kick knock squash   x the numbers of the hit's Feel class (0.4 .. 1.6). A knock the job has
+##           written on the hit itself (Hit.with_knock) is only ever made longer: cards promise them
 ##   way     where the camera is knocked: &"along" the blow · &"back" against it · &"down" · &"side"
 ##           (left or right only) · &"none" not at all
 ##   zoom    false = no zoom punch, however heavy
