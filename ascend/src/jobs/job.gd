@@ -72,7 +72,10 @@ extends RefCounted
 ##     moves[&"stop"]   = [clip, seconds]   ADDITIVE over the idle: braking (plain: Player.SKID, 0.34 s)
 ##     moves[&"turn"]   = [clip, seconds]   ADDITIVE over the run: he has just flipped round (plain: TURN, 0.26 s)
 ##     moves[&"hurt_b"], moves[&"hurt_f"] = clip     WHOLE BODY over the length of the stun, struck from the
-##                                          front / from behind (plain: HURT_B, HURT_F)
+##                                          front / from behind (plain: HURT_B, HURT_F). Give both or none; yours also
+##                                          say where the weapon is (the plain ones leave it as in the stance)
+##   A weapon held in both hands is posed by the job, so it answers in run_pose() / idle_pose() instead:
+##   p.start_frac(), p.stop_frac(), p.turn_frac() say how far he is into it (0 .. 1, -1 = he is not).
 ##   Additive clips are built on Player.ZERO (offsets in degrees and px; rootX / rootY move the hips over the
 ##   planted feet), whole-body ones on the job's stance. They are pictures only: a stop clip never slides him.
 ##   `handling` = how he answers the thumb, small differences around 1: {"kick": share of the full speed on
@@ -198,6 +201,7 @@ static func win(aid: StringName, clip: Array, dur: float, hold: Array, more: Dic
 	return a
 
 
+var open_shown: float = -1.0           # (the same for the opening gesture)
 var win_shown: float = -1.0            # the motion sheet's: draw the props of the gesture as of this moment
 
 ## The OPENING gesture (see the header), {} = he just stands there. Built with open_move().
@@ -213,6 +217,8 @@ static func open_move(aid: StringName, clip: Array, dur: float, more: Dictionary
 
 ## For draw code: how far the hero drawn on `ci` is in his opening gesture (0 .. 1), or -1.
 func open_frac(ci: CanvasItem) -> float:
+	if open_shown >= 0.0:
+		return open_shown
 	var p := G.player
 	return p.act_frac() if p != null and ci == p and p.job == self and p.opening() else -1.0
 

@@ -177,8 +177,64 @@ static func _stance() -> PackedFloat32Array:
 
 
 static var STANCE_A: PackedFloat32Array = _stance()
-static var RUN_A: Dictionary = Rig.run_style({"lean": 17.0, "arm_swing": 10.0, "elbow": 40.0, "knee": 58.0, "bob": 4.2, "sink": 4.0,
-	"sq": 0.045, "cycle_px": TAU / Player.RUN_PHASE_PER_PX})
+## He does not run, he TRAMPS: fewer and longer steps than anybody, deep in the knees, and every one of them lands.
+const STEP_K := 0.80
+static var RUN_A: Dictionary = Rig.run_style({"lean": 12.0, "arm_swing": 10.0, "elbow": 40.0, "knee": 46.0, "bob": 5.6, "sink": 5.5,
+	"spine": 9.0, "sq": 0.07, "cycle_px": TAU / (Player.RUN_PHASE_PER_PX * STEP_K)})
+
+# HOW HE MOVES (Job.moves): the axe weighs as much as he does and is always a beat late. Setting off it stays
+# behind, braking it goes on without him and hauls him onto his front foot, turning it comes round last.
+static var M_START: Array = Rig.clip(Player.ZERO, [
+	{"t": 0.0, "p": {"torso": 20, "spine": 11, "head": -13, "rootY": 3, "squash": -0.09}},
+	{"t": 0.45, "p": {"torso": 14, "spine": 7, "head": -9, "rootY": 2, "squash": -0.04}, "e": "out_quad"},
+	{"t": 1.0, "p": {}, "e": "in_out_sine"},
+])
+static var M_STOP: Array = Rig.clip(Player.ZERO, [
+	{"t": 0.0, "p": {"torso": -17, "spine": -9, "head": 9, "rootX": -9, "rootY": 9, "squash": -0.13}},
+	{"t": 0.14, "p": {"torso": -12, "spine": -6, "head": 5, "rootX": -5, "rootY": 8, "squash": -0.11}, "e": "out_quad"},
+	{"t": 0.42, "p": {"torso": 25, "spine": 12, "head": -14, "rootX": 9, "rootY": 5, "squash": -0.08}, "e": "in_out_sine"},
+	{"t": 0.56, "hold": true, "p": {"torso": 23, "rootX": 9}},
+	{"t": 0.80, "p": {"torso": -5, "spine": -4, "head": 4, "rootX": -3, "rootY": 0, "squash": 0.03}, "e": "in_out_sine"},
+	{"t": 1.0, "p": {}, "e": "in_out_sine"},
+])
+static var M_TURN: Array = Rig.clip(Player.ZERO, [
+	{"t": 0.0, "p": {"torso": 16, "spine": 8, "head": -10, "rootY": 5, "squash": -0.12}},
+	{"t": 0.4, "p": {"torso": 13, "spine": 7, "head": -8, "rootY": 4, "squash": -0.09}, "e": "out_quad"},
+	{"t": 1.0, "p": {}, "e": "in_out_sine"},
+])
+## Struck: it takes more than that. He gives one step, sinks behind the axe and looks up from under the hood.
+static var M_HURT_B: Array = _clip([
+	_k(0.0, [14, 2, 214], {"torso": -20, "spine": -22, "head": -14, "rootX": -9, "legF": 40, "kneeF": 22, "legB": -26, "kneeB": 26, "squash": -0.03, "headSq": 0.08, "twist": -5}, "linear", 0, 180),
+	_k(0.24, [16, 0, 210], {"torso": -23, "spine": -24, "head": -18, "rootX": -11, "legF": 42, "kneeF": 22, "legB": -25, "kneeB": 30, "squash": -0.06, "headSq": 0.05, "twist": -6}, "linear", 0, 180),
+	_k(0.6, [15, 14, 232], {"torso": 24, "spine": 14, "head": -8, "rootX": 2, "legF": 48, "kneeF": 60, "legB": -34, "kneeB": 14, "squash": -0.17}, "in_quad", 0, 180),
+	_k(1.0, AX0, {"torso": 6, "spine": 5, "head": 0}, "in_out_sine", 0, 180),
+], {"lag": {"head": 0.05}})
+static var M_HURT_F: Array = _clip([
+	_k(0.0, [-2, 12, 262], {"torso": 20, "spine": -14, "head": -26, "rootX": 8, "legF": 44, "kneeF": 30, "legB": -36, "kneeB": 20, "squash": 0.02, "headSq": 0.08, "twist": 5}, "linear", 0, 180),
+	_k(0.24, [-3, 12, 266], {"torso": 24, "spine": -14, "head": -30, "rootX": 11, "legF": 50, "kneeF": 40, "legB": -40, "kneeB": 16, "squash": -0.03, "headSq": 0.05, "twist": 5}, "linear", 0, 180),
+	_k(0.6, [8, 16, 246], {"torso": 34, "spine": 16, "head": -12, "rootX": 8, "legF": 54, "kneeF": 66, "legB": -40, "kneeB": 6, "squash": -0.17}, "in_quad", 0, 180),
+	_k(1.0, AX0, {"torso": 7, "spine": 5, "head": 0}, "in_out_sine", 0, 180),
+], {"lag": {"head": 0.05}})
+
+## The opening: he stands with the axe on the floor in front of him and both hands on the end of it. Then he takes
+## a breath, hauls it off the floor in one swing and lets it drop where he carries it.
+const OP_UP := 0.50
+const OP_THUD := 0.72
+static func _open_keys(rest: Array[float]) -> Array:
+	return _clip([
+		_k(0.0, [15, 3, 14], {"torso": 15, "spine": 12, "head": -8, "rootX": 2, "legF": 25, "kneeF": 8, "legB": -23, "kneeB": 2, "squash": -0.02}),
+		_k(0.22, [15, 1, 14], {"torso": 12, "spine": 7, "head": -12, "rootX": 1, "legF": 25, "kneeF": 6, "legB": -23, "kneeB": 2, "squash": 0.02}, "in_out_sine"),
+		_k(0.40, [18, 0, 24], {"torso": 24, "spine": 14, "head": -14, "rootX": -5, "legF": 42, "kneeF": 48, "legB": -26, "kneeB": 30, "squash": -0.15}, "in_out_sine"),
+		_k(OP_UP, [30, 0, 92], {"torso": 6, "spine": 0, "head": -4, "rootX": -6, "legF": 36, "kneeF": 26, "legB": -24, "kneeB": 22, "squash": 0.04}, "in_quad", 1),
+		_k(0.60, [12, -20, 196], {"torso": -15, "spine": -13, "head": 7, "rootX": -5, "legF": 30, "kneeF": 6, "legB": -17, "kneeB": 8, "squash": 0.11}, "out_quad", 0, 90),
+		_k(OP_THUD, [rest[0] + 1.0, rest[1] - 1.0, rest[2] + 9.0], {"torso": 9, "spine": 9, "head": 3, "legF": 34, "kneeF": 36, "legB": -26, "kneeB": 18, "squash": -0.15}, "in_quad", 0, 180),
+		_k(0.86, rest, {"torso": -1, "spine": 2, "squash": 0.02}, "out_quad", 0, 180),
+		_k(1.0, rest, {}, "in_out_sine", 0, 180),
+	], {"lag": {"head": 0.03}})
+
+
+static var C_OPEN: Array = _open_keys(AX0)
+static var C_OPEN_AW: Array = _open_keys(AX1)
 
 ## 1. Down from the shoulder: the axe goes back over it, the weight on the back leg; he falls in after it.
 static var C_CHOP: Array = _clip([
@@ -385,6 +441,8 @@ func _init() -> void:
 	engage_range = 106.0
 	stance = STANCE_A
 	run_style = RUN_A
+	moves = {&"start": [M_START, 0.24], &"stop": [M_STOP, 0.52], &"turn": [M_TURN, 0.34], &"hurt_b": M_HURT_B, &"hurt_f": M_HURT_F}
+	handling = {"kick": 0.5, "accel": 0.75, "stop": 0.8}
 	awaken_name = "수석 집행자"
 	awaken_title = "집행자 각성"
 	awaken_tagline = "도끼날이 둘이 되고, 내려찍기를 세 번 한다."
@@ -474,6 +532,10 @@ func win_clip() -> Dictionary:
 	return win(&"axe_win", C_WIN_AW if _awake() else C_WIN, 0.75, [0.46, 0.83], {"events": [{"t": W_THUD, "fn": _win_thud}, {"t": W_PUFF, "fn": _win_puff}]})
 
 
+func open_clip() -> Dictionary:
+	return open_move(&"axe_open", C_OPEN_AW if _awake() else C_OPEN, 0.95, {"events": [{"t": OP_UP - 0.04, "fn": _snd_swing}, {"t": OP_THUD, "fn": _win_thud}]})
+
+
 func _win_thud(_p: Player) -> void:
 	Sfx.play(&"jump_land", 0.5, 0.75)
 
@@ -498,10 +560,20 @@ func _draw_puff(ci: CanvasItem, j: Rig.Joints, f: float) -> void:
 				Ink.disc(ci, at, r + 2.0 * j.s if ink == 0 else r, Pal.AXE if ink == 0 else Pal.LIGHT)
 
 
+static var STOP_U := PackedFloat32Array([0.0, 0.12, 0.42, 0.56, 0.84, 1.0])
+static var STOP_K := PackedFloat32Array([0.0, 0.12, 1.0, 0.94, -0.06, 0.0])
+
+
 ## Now and then he shrugs the axe back into place on his shoulder.
-func idle_pose(_p: Player, out: PackedFloat32Array, time: float) -> void:
+func idle_pose(p: Player, out: PackedFloat32Array, time: float) -> void:
 	Rig.idle(out, stance, time, 1.0)
 	var ax := _carry()
+	var st := p.stop_frac() if p != null else -1.0
+	if st >= 0.0:
+		# braking: the axe goes on over his shoulder, hangs in front of him, and he hauls it back
+		var go := Rig.keyed(STOP_U, STOP_K, st)
+		_hands(out, lerpf(ax[0], 25.0, go), lerpf(ax[1], -2.0, go), lerpf(ax[2], 128.0, go), 180.0 - 60.0 * go, stance[Rig.ARM_F], stance[Rig.ARM_B])
+		return
 	var turn := ax[2] + 1.2 * sin(time * 2.1)
 	var y := ax[1] + 0.5 * sin(time * 2.1 + 0.6)
 	var u := fposmod(time + 2.4, 4.6) / 0.62
@@ -515,12 +587,18 @@ func idle_pose(_p: Player, out: PackedFloat32Array, time: float) -> void:
 
 
 ## It lies where he carries it and rides the steps, a beat late.
-func run_pose(_p: Player, out: PackedFloat32Array, phase: float) -> void:
-	Rig.run(out, stance, phase, run_style)
-	var s2 := sin(phase * 2.0 - 0.7)
+func run_pose(p: Player, out: PackedFloat32Array, phase: float) -> void:
+	Rig.run(out, stance, phase * STEP_K, run_style)
+	var s2 := sin(phase * STEP_K * 2.0 - 0.9)
 	var ax := _carry()
-	var deg := 268.0 + s2 * 3.0 if _awake() else 246.0 + s2 * 5.0
-	_hands(out, ax[0] + 3.0, ax[1] - 1.0 + s2 * 1.6, deg, 180.0, stance[Rig.ARM_F], stance[Rig.ARM_B])
+	var deg := 268.0 + s2 * 4.0 if _awake() else 246.0 + s2 * 7.0
+	var back := 0.0
+	if p != null:
+		# setting off, turning: the axe stays where it was and is pulled after him
+		var u := maxf(p.start_frac(), p.turn_frac())
+		if u >= 0.0:
+			back = (1.0 - u) * (1.0 - u)
+	_hands(out, ax[0] + 3.0 - 7.0 * back, ax[1] - 1.0 + s2 * 2.4 + 3.0 * back, deg + 30.0 * back, 180.0, stance[Rig.ARM_F], stance[Rig.ARM_B])
 
 
 func card_lines() -> Array[String]:

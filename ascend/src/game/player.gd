@@ -562,7 +562,8 @@ func _tick_pose(dt: float) -> void:
 	# --- the primary pose ---
 	if stun_t > 0.0:
 		Rig.sample(_hurt_f if _hurt_fwd else _hurt_b, _hurt_t / _hurt_len, _target)
-		_keep_weapons()
+		if not _own_hurt:
+			_keep_weapons()
 	elif acting():
 		var f := act_frac()
 		if act.has("pose_fn"):
@@ -735,7 +736,8 @@ func _hurt_begin() -> void:
 	_hurt_fwd = push.x * facing > absf(push.y) * 0.5      # shoved the way it faces = struck from behind
 	_blend_t = 0.0
 	Rig.sample(_hurt_f if _hurt_fwd else _hurt_b, 0.0, _target)
-	_keep_weapons()
+	if not _own_hurt:
+		_keep_weapons()
 	Rig.copy(pose, _target)
 	Rig.follow(_mo, pose, _out, 0.0)
 	_plant_feet(_out, 0.0, true, true)    # the feet stay where they stood: only the body is thrown
@@ -768,9 +770,24 @@ var _turn_clip: Array = TURN
 var _turn_len: float = TURN_LEN
 var _hurt_b: Array = HURT_B
 var _hurt_f: Array = HURT_F
+var _own_hurt := false             # his own clips say where his weapon is; the plain ones know nothing of it
 var _kick: float = START_KICK
 var _accel: float = ACCEL
 var _decel: float = DECEL
+
+
+## For Job.run_pose / idle_pose: how far he is into setting off, braking, having turned round (0 .. 1), -1 when he is
+## not. A weapon held in both hands answers here (it is posed by the job, no additive clip can hold it together).
+func start_frac() -> float:
+	return _start_t / _start_len if _start_t < _start_len else -1.0
+
+
+func stop_frac() -> float:
+	return _skid_t / _stop_len if _skid_t < _stop_len else -1.0
+
+
+func turn_frac() -> float:
+	return _turn_t / _turn_len if _turn_t < _turn_len else -1.0
 
 
 func _read_moves() -> void:
@@ -783,6 +800,7 @@ func _read_moves() -> void:
 	_turn_len = m[&"turn"][1] if m.has(&"turn") else TURN_LEN
 	_hurt_b = m.get(&"hurt_b", HURT_B)
 	_hurt_f = m.get(&"hurt_f", HURT_F)
+	_own_hurt = m.has(&"hurt_b") and m.has(&"hurt_f")
 	# nobody is ever slow to obey: full speed (about 250) within 5 frames, standing within 6
 	_kick = clampf(float(job.handling.get("kick", START_KICK)), 0.45, 1.0)
 	_accel = ACCEL * clampf(float(job.handling.get("accel", 1.0)), 0.45, 2.0)

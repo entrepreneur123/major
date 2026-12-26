@@ -19,6 +19,7 @@ extends Node
 ##                      win   the job's win gesture (Job.win_clip) as the Director starts it: the contact sheet
 ##                        (what a prop does is drawn as of each frame; what is simulated — a chain, a cloth —
 ##                        and the effects are not on it: look at winreal for those)
+##                      open  the job's opening gesture (Job.open_clip), the same way; openreal[:box] on the real screen
 ##                      winreal[:box]  the same gesture on the REAL SCREEN, --ms-every=N (2): every Nth frame,
 ##                        a `box` px square that follows the hero (default 300) -> <job>_winreal.png
 ##                      skill   sub   clip:NAME[:seconds] (a `static var NAME` clip of the job script)
@@ -70,6 +71,7 @@ class Snap:
 	var red := false                 # drawn in the hit-flash colour
 	var gone := false                # cloaked (not drawn)
 	var win := -1.0                  # how far the win gesture is (Job.win_shown)
+	var open := -1.0                 # ... and the opening one
 	var tag := ""                    # what the hero was doing (action id / run / idle / hurt / dead)
 
 
@@ -163,7 +165,7 @@ func _main() -> void:
 		for mv in _moves:
 			_title = "%s  %s" % [p.job.id, mv]
 			await _perform(mv)
-			if not _play and not mv.begins_with("bench") and not mv.begins_with("game") and not mv.begins_with("winreal"):
+			if not _play and not mv.begins_with("bench") and not mv.begins_with("game") and not mv.begins_with("winreal") and not mv.begins_with("openreal"):
 				await _save_sheet("%s/%s_%s.png" % [_out_dir, p.job.id, mv.replace(":", "-")])
 		if not _play:
 			break
@@ -259,7 +261,8 @@ func _capture() -> void:
 	s.z = p.z
 	s.red = p.flash > 0.0
 	s.gone = p.cloaked
-	s.win = p.act_frac() if p.winning() else -1.0
+	s.win = p.act_frac() if p.winning() and not p.opening() else -1.0
+	s.open = p.act_frac() if p.opening() else -1.0
 	if p.dead:
 		s.tag = "dead"
 	elif p.stun_t > 0.0:
@@ -358,19 +361,19 @@ func _perform(mv: String) -> void:
 				while p.acting() and (i == p.job.combo_len - 1 or p.act_frac() < float(p.act.get("cancel", 0.7))):
 					await _roll(1)
 			await _roll(_post)
-		"win":
+		"win", "open":
 			await _reset_at(mid)
 			await _roll(3)
-			_start_win()
+			_start_win(kind == "open")
 			while p.acting():
 				await _roll(1)
 			await _roll(_post)
-		"winreal":
+		"winreal", "openreal":
 			await _reset_at(mid)
-			_start_win()
+			_start_win(kind == "openreal")
 			var every := maxi(1, int(G.args.get("ms-every", "2")))
 			await _game_strip(int(ceil((p.act_dur * 60.0 + _post) / float(every))), int(arg) if arg != "" else 300,
-				"%s/%s_winreal.png" % [_out_dir, p.job.id], every)
+				"%s/%s_%s.png" % [_out_dir, p.job.id, kind], every)
 			return
 		"skill", "sub":
 			await _reset_at(mid)
@@ -415,10 +418,10 @@ func _perform(mv: String) -> void:
 	_hold_stick(Vector2.ZERO)
 
 
-func _start_win() -> void:
-	var a := p.job.win_clip()
+func _start_win(open: bool = false) -> void:
+	var a := p.job.open_clip() if open else p.job.win_clip()
 	if a.is_empty():
-		push_warning("motion_sheet: %s has no win gesture" % p.job.id)
+		push_warning("motion_sheet: %s has no %s gesture" % [p.job.id, "opening" if open else "win"])
 	p.start_win(a)
 	_act_seen = p._act_serial
 	_ev_seen = 0
@@ -606,9 +609,11 @@ func _paint_sheet(ci: CanvasItem) -> void:
 		if s.ev:
 			Ink.disc(ci, o + Vector2(cell.x - 22.0, 20.0), 8.0, Pal.DANGER)
 		p.job.win_shown = s.win
+		p.job.open_shown = s.open
 		if not s.gone:
 			_fig(ci, s.j, feet + Vector2(0.0, -s.z * _k), _k, s.face, s.sq, Pal.HURT if s.red else Pal.DARK)
 	p.job.win_shown = -1.0
+	p.job.open_shown = -1.0
 	# onion strip: every frame at its true displacement, the last one solid; paths of head / hands / feet
 	var o2 := Vector2(0.0, head + cell.y * rows)
 	var h2 := cell.y * 1.25

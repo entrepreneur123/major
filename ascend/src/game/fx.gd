@@ -66,7 +66,7 @@ const KICK_MAX := 15.0
 const KICK_MAX_BIG := 24.0
 
 enum { P_FRAG }
-enum { S_SLASH, S_RING, S_THRUST, S_LINE, S_BOLT, S_STAR, S_CUT, S_LINES, S_RIBBON, S_CLOUD, S_WAKE, S_CUSTOM, S_MARK, S_FOOT }
+enum { S_SLASH, S_RING, S_THRUST, S_LINE, S_BOLT, S_STAR, S_CUT, S_LINES, S_RIBBON, S_CLOUD, S_WAKE, S_CUSTOM, S_MARK, S_FOOT, S_PLAY, S_PLAY_LINE, S_PLAY_ARC }
 ## How a two-tone star plays: M_RAYS a hit (punched out too big, settles, its points fly off),
 ## M_BLOOM a blast (grows from small through its solid beat and keeps growing, then its points fly
 ## off), M_SHUT the kill pop (three drawings: solid, white, white a size bigger — and gone).
@@ -556,6 +556,70 @@ func miss(pos: Vector2, dir: Vector2) -> void:
 	s.b = dir
 	s.r = 44.0
 	s.col = p.job_accent()
+
+
+# --- drawn runs: THE way a job shows anything of its own ---------------------------------------------------
+# A page of drawings (tools/fx/jobs/<job>.py) is played once, one drawing after the other, evenly over `life`
+# (5 drawings = 0.1 to 0.2 s). Pooled, no closure, no draw call.  opts:
+#   col (the job's accent)   mode (Brush.PLAIN / GOLD / FLAT)   hand (-1 = any)   flip (mirrored across its way)
+#   under (true = behind the bodies: anything big)   ground (true = on the floor, under everything)
+#   follow (Node2D it stays with)   squash (< 1 = lying on the floor)   grow (it ends this much bigger, 0)
+#   from (the first drawing, 0)
+
+## On a spot, turned to `dir`, `r` px in radius.
+func play(art: Brush.Art, pos: Vector2, dir: Vector2, r: float, life: float, opts: Dictionary = {}) -> void:
+	if art == null:
+		return
+	var s := _run(S_PLAY, art, life, opts)
+	s.a = pos
+	s.b = dir
+	s.r = r
+
+
+## A stroke page along the straight way from `a` to `b`, `width` px wide.
+func play_line(art: Brush.Art, a: Vector2, b: Vector2, width: float, life: float, opts: Dictionary = {}) -> void:
+	if art == null:
+		return
+	var s := _run(S_PLAY_LINE, art, life, opts)
+	s.a = a
+	s.b = b
+	s.w = width
+
+
+## A stroke page round `pos`, from the angle a0 to a1 (radians, whichever way), its middle `r` px out.
+func play_arc(art: Brush.Art, pos: Vector2, r: float, a0: float, a1: float, width: float, life: float, opts: Dictionary = {}) -> void:
+	if art == null:
+		return
+	var s := _run(S_PLAY_ARC, art, life, opts)
+	s.a = pos
+	s.r = r
+	s.ang = a0
+	s.arc = a1
+	s.w = width
+
+
+func _run(k: int, art: Brush.Art, life: float, opts: Dictionary) -> Shape:
+	var s: Shape
+	if opts.get("ground", false):
+		s = _shape(k, life, _ground_shapes, MAX_GROUND)
+	elif opts.get("under", false):
+		s = _shape(k, life, _under_shapes, MAX_UNDER)
+	else:
+		s = _shape(k, life, _shapes, MAX_SHAPES)
+	s.art = art
+	s.col = opts.get("col", world.player.job_accent())
+	s.mode = int(opts.get("mode", Brush.PLAIN))
+	var hand := int(opts.get("hand", -1))
+	if hand >= 0:
+		s.seed = hand
+	s.flip = 1 if opts.get("flip", false) else 0
+	s.squash = float(opts.get("squash", 1.0))
+	s.wild = float(opts.get("grow", 0.0))
+	s.n = int(opts.get("from", 0))
+	var f: Node2D = opts.get("follow", null)
+	s.follow = f
+	s.off = f.position if f != null else Vector2.ZERO        # where it was: the drawing moves by the difference
+	return s
 
 
 # --- shapes ---------------------------------------------------------------------------------------------
@@ -2028,6 +2092,16 @@ func _draw_shape(ci: CanvasItem, s: Shape) -> void:
 			_draw_speed_lines(ci, s, u)
 		S_CLOUD:
 			_draw_cloud(ci, s, u)
+		S_PLAY, S_PLAY_LINE, S_PLAY_ARC:
+			var fr := mini(s.n + int(u * float(s.art.frames - s.n)), s.art.frames - 1)
+			var big := 1.0 + s.wild * u
+			var by := s.follow.position - s.off if s.follow != null and is_instance_valid(s.follow) else Vector2.ZERO
+			if s.k == S_PLAY:
+				Brush.put(ci, s.art, fr, s.seed, s.a + by, s.b, s.r * big, s.col, s.mode, s.squash, s.flip == 1)
+			elif s.k == S_PLAY_LINE:
+				Brush.line(ci, s.art, fr, s.seed, s.a + by, s.b + by, s.w * big, s.col, s.mode)
+			else:
+				Brush.arc(ci, s.art, fr, s.seed, s.a + by, s.r * big, s.ang, s.arc, s.w, s.col, s.squash, s.mode)
 		S_FOOT:
 			if s.art != null:
 				Brush.put(ci, s.art, 0 if u < 0.28 else (1 if u < 0.68 else 2), s.seed, s.a, s.b, s.r, s.col, Brush.PLAIN, 1.0, s.b.x < 0.0)
