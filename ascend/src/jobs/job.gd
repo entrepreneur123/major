@@ -55,6 +55,9 @@ extends RefCounted
 ##   A prop that does something of its own (a lid that shuts, a pan in the air) is drawn from win_frac(ci),
 ##   never from a variable that somebody has to reset: when the gesture is cut the prop is simply back.
 ##   A prop that may be out of his hands when the round ends (a tyre that still rolls): win_ready().
+##   TIME IS SHORT for a hero who fights up close: he stands high, his last swing takes 0.2 - 0.35 s and his leap
+##   home the rest of the 0.9 s, so his gesture is played up to twice as fast or left out. The earlier the pose
+##   comes, the more often it is seen (one that comes after 0.5 s is never played before a long leap).
 ##   A clip whose arm goes round more than half a turn: take the turn out again (batter.gd _move_start/_end).
 ##   Look at it:   motion_sheet --ms=win (every frame of it) and --ms=winreal (on the real screen);
 ##                 again with --ms-awake: the awakened weapon is longer, or there are two of it.

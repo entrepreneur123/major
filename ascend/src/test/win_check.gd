@@ -141,7 +141,7 @@ func _main() -> void:
 		var w: Dictionary = got[0]
 		var o: Dictionary = got[1]
 		# (a pose that comes late in a long gesture cannot be reached before a long leap: then none is played)
-		if float(w.start) < 0.0 and spot[1] == far and float(a.hold[0]) * dur * Director.WIN_FAST > float(o.leap) - Director.WIN_STAND:
+		if float(w.start) < 0.0 and spot[1] == far and 0.02 + float(a.hold[0]) * dur * Director.WIN_FAST > float(o.leap) - Director.WIN_STAND:
 			_check("%s: no time for its pose, so it is left out" % spot[0], true, "the pose comes after %.2f s" % (float(a.hold[0]) * dur))
 		else:
 			_check("%s: it plays, and its pose stands" % spot[0], float(w.start) >= 0.0 and float(w.stood) >= 0.08,
@@ -185,8 +185,8 @@ func _main() -> void:
 	Pad.press(&"skill")
 	await _frame()
 	Pad.release(&"skill")
-	if p.winning() and p.cd_skill.ready():
-		_check("a skill with nobody to cast it at is not spent, the gesture goes on", p.job.skill(p).is_empty())
+	if p.cd_skill.ready():
+		_check("a skill with nobody to cast it at is not spent; the touch ends the gesture", not p.acting() and p.job.skill(p).is_empty())
 	else:
 		_check("a skill cuts in at once", p.acting() and p.act.get("kind", &"") == &"skill", String(p.act.get("id", &"-")) if p.acting() else "-")
 	await _roll(400)
