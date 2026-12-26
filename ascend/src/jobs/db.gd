@@ -1,6 +1,11 @@
 class_name JobDB
-## Job registry. Prototype: 사슬꾼 + 닌자 + 해적 (plus the bare starting figure). A job whose script is
-## missing is simply not offered.
+## Job registry. A job whose script is missing is simply not offered.
+##
+## ADDING A JOB takes its own files and one line in each table below, nothing else:
+##   src/jobs/<id>.gd       the rules (extends Job; `var accent: Color` says its colour)
+##   src/jobs/<id>_look.gd  what the figure wears and holds
+##   src/jobs/<id>_art.gd   its pictures: static func icons() adds the skill buttons to SkillIcons,
+##                          static func cards() the pictures of its augments to CardArt
 
 const PATHS := {
 	&"novice": "res://src/jobs/novice.gd",
@@ -10,9 +15,16 @@ const PATHS := {
 	&"mage": "res://src/jobs/mage.gd",
 	&"knight": "res://src/jobs/knight.gd",
 	&"archer": "res://src/jobs/archer.gd",
+	&"axe": "res://src/jobs/axe.gd",
+	&"medic": "res://src/jobs/medic.gd",
+	&"hacker": "res://src/jobs/hacker.gd",
+	&"driver": "res://src/jobs/driver.gd",
+	&"batter": "res://src/jobs/batter.gd",
+	&"cook": "res://src/jobs/cook.gd",
 }
 ## Jobs offered at the stage-1 choice, in card order.
-const PLAYABLE: Array[StringName] = [&"chain", &"ninja", &"pirate", &"mage", &"knight", &"archer"]
+const PLAYABLE: Array[StringName] = [&"chain", &"ninja", &"pirate", &"mage", &"knight", &"archer",
+	&"axe", &"medic", &"hacker", &"driver", &"batter", &"cook"]
 ## A job's grade (Rarity): how unusual it is. It colours the job's card and its codex page, and once
 ## there are more jobs than card slots it decides how often the card is dealt (Rarity.JOB_WEIGHT).
 ## An exotic weapon nobody else fights with is 프리즘; a plain soldier's trade is 일반.
@@ -24,18 +36,36 @@ const RARITY := {
 	&"mage": Rarity.EPIC,
 	&"knight": Rarity.COMMON,
 	&"archer": Rarity.RARE,
+	&"axe": Rarity.EPIC,
+	&"medic": Rarity.RARE,
+	&"hacker": Rarity.PRISM,
+	&"driver": Rarity.EPIC,
+	&"batter": Rarity.COMMON,
+	&"cook": Rarity.COMMON,
 }
 ## The game is planned for JOB_GOAL jobs. The codex shows the ones that exist and, as closed slots,
 ## the next ones in line (name and grade only: nothing here is playable or promised in detail).
 const JOB_GOAL := 60
 const UPCOMING: Array[Dictionary] = [
-	{"name": "집행자", "rarity": Rarity.EPIC},
-	{"name": "메딕", "rarity": Rarity.RARE},
+	{"name": "소방관", "rarity": Rarity.RARE},
+	{"name": "권투선수", "rarity": Rarity.COMMON},
 ]
 
 
 static func exists(id: StringName) -> bool:
 	return PATHS.has(id) and ResourceLoader.exists(PATHS[id])
+
+
+## The scripts that draw the jobs' own pictures (<id>_art.gd), for SkillIcons and CardArt.
+static func art_scripts() -> Array[GDScript]:
+	var out: Array[GDScript] = []
+	for id: StringName in PATHS:
+		var path := String(PATHS[id]).trim_suffix(".gd") + "_art.gd"
+		if ResourceLoader.exists(path):
+			var scr := load(path) as GDScript
+			if scr != null:
+				out.append(scr)
+	return out
 
 
 static func create(id: StringName) -> Job:

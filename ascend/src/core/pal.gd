@@ -72,6 +72,20 @@ const KNIGHT_B := Color("b9c4d6")
 # thin stroke or outline and never a filled patch on the ground; darker than HEAL by 16).
 const ARCHER := Color("0a7d3c")
 const ARCHER_B := Color("7fd6a0")
+# The next six (contrast on white / CIEDE2000 against DANGER for normal, deuteranopia, protanopia). Any
+# further job takes the free hues between them, by the same measure.
+const AXE := Color("3a2f6b")            # 집행자: night indigo (11.7 / 45 59 44)
+const AXE_B := Color("a79be0")
+const MEDIC := Color("0a93c9")          # 메딕: clean sky blue (3.5 / 57 52 46)
+const MEDIC_B := Color("9fdcf5")
+const HACKER := Color("00906b")         # 해커: terminal green, thin lines only like the archer's (4.0 / 68 21 16)
+const HACKER_B := Color("6fe3bf")
+const DRIVER := Color("4b5d00")         # 드라이버: dark olive, lines and outlines only (7.3 / 56 22 6)
+const DRIVER_B := Color("c6d66a")
+const BATTER := Color("1d4f91")         # 야구선수: team navy (8.1 / 48 59 44)
+const BATTER_B := Color("9cc0ee")
+const COOK := Color("5b3a29")           # 요리사: cast-iron brown (10.1 / 31 31 15)
+const COOK_B := Color("d9b49c")
 const AWAKEN := Color("e012c6")         # awakening accents (on top of the job colours)
 
 const PRISM: Array[Color] = [Color("00b8e6"), Color("f02bd0"), Color("ffc400")]

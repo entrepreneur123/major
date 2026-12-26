@@ -327,15 +327,7 @@ static func _budget(st: State, cap: int) -> bool:
 # swing / cast / run start, and the per-hit ones go through _budget() or _cue().
 
 static func _job_col(p: Player) -> Color:
-	if p.job != null:
-		match p.job.id:
-			&"ninja":
-				return Pal.NINJA
-			&"pirate":
-				return Pal.PIRATE
-			&"chain":
-				return Pal.CHAIN
-	return Pal.HERO
+	return p.job_accent()
 
 
 ## A card was just taken (tier 0 일반 | 1 희귀 | 2 영웅; prisms / legacies / jobs pass 0).
