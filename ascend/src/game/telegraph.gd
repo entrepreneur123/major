@@ -68,7 +68,9 @@ func tip() -> Vector2:
 #   HOT     the last 0.08 s: the whole area one strong red inside a heavier stroke — "now";
 #   FIRED   solid red for two frames.
 # What the edge says:  a HEAVY blow has a heavier stroke;  a lane that is still AIMING at the hero
-# has broken sides, which close the moment it locks.
+# has a THIN stroke, and the pen comes down on it (thick, then its own weight) the moment it locks.
+# The stroke is never broken: a closed contour round a fill is the enemy's, a broken outline with
+# nothing in it is the hero's (his reach ring, his keg's ring) — also with the colour taken away.
 # WHO it comes from is one small quiet mark inside the area, picked once from the shape and the
 # owner's kind (see _pick_mark): nothing that needs the enemies' own scripts.
 #
@@ -91,8 +93,7 @@ const FLASH_T := 0.03          # seconds the area stays solid once it fires: 2 f
 const STAMP_T := 0.10          # the stroke lands thick and settles: draws the eye, never lies about the size
 const SEG := 10.0              # px of curve per stroke segment (mitred: it reads as a curve)
 const CORNER := 7.0            # radius of a fan's two soft outer corners
-const DASH := 22.0             # a lane that is still aiming: dash / gap of its sides
-const DASH_GAP := 15.0
+const AIM_W := 2.0             # stroke weight of a lane that is still aiming (it locks to LINE_W)
 const PEN_START := -2.2        # where the pen starts a circle (radians; up and to the left)
 const UNDER := 1.3             # a fill's hard side lies this far inside the true edge, under the stroke
 
@@ -159,14 +160,18 @@ func paint(ci: CanvasItem) -> void:
 	var lw := LINE_W + (HEAVY_W if heavy else 0.0)
 	if dur - t <= HOT_T:
 		_area(ci, Pal.tint(red, HOT), 1.0, UNDER)
-		_stroke(ci, lw + 2.0, red, false)
+		_stroke(ci, lw + 2.0, red)
 		return
 	_area(ci, Pal.tint(red, WASH), 1.0, UNDER)
 	_area(ci, Pal.tint(red, CLOCK), frac(), UNDER)
 	if _mark > Mark.NONE:
 		_marks(ci, Pal.tint(red, MARK))
-	lw += 3.0 * (1.0 - Mx.ease(Mx.E.OUT_CUBIC, t / STAMP_T))
-	_stroke(ci, lw, red, track_mode != 0 and t < track_until)
+	if track_mode != 0 and t < track_until:
+		lw = AIM_W                                 # still aiming: the pen has not come down yet
+	else:
+		# the stroke lands thick and settles — when the warning appears, or when its aim locks
+		lw += 3.0 * (1.0 - Mx.ease(Mx.E.OUT_CUBIC, (t - (track_until if track_mode != 0 else 0.0)) / STAMP_T))
+	_stroke(ci, lw, red)
 
 
 func _round() -> bool:
@@ -235,9 +240,8 @@ static func _arc(ci: CanvasItem, c: Vector2, ro: float, a0: float, a1: float, w0
 
 
 ## THE EDGE: one pen stroke, `lw` wide on average, heavier where it starts, lighter where it ends.
-## Its outer side is the true edge everywhere. `aiming` = a lane that still follows the hero: its
-## sides are broken.
-func _stroke(ci: CanvasItem, lw: float, col: Color, aiming: bool) -> void:
+## Its outer side is the true edge everywhere, and it is always closed.
+func _stroke(ci: CanvasItem, lw: float, col: Color) -> void:
 	var w0 := lw * PEN_IN
 	var w1 := lw * PEN_OUT
 	if _round():
@@ -277,15 +281,6 @@ func _stroke(ci: CanvasItem, lw: float, col: Color, aiming: bool) -> void:
 		var ang2 := dir.angle()
 		var cap := clampi(int(hw * PI / 7.0), 5, 14)
 		_arc(ci, b, hw, ang2 - PI * 0.5, ang2 + PI * 0.5, lw, lw, col, cap)
-		if aiming:
-			# the far end stands; the two sides are dashes from the origin out
-			var s := DASH_GAP * 0.5
-			while s < length - 4.0:
-				var e := minf(s + DASH, length)
-				Ink.seg(ci, pos + dir * s + off, pos + dir * e + off, lw, col)
-				Ink.seg(ci, pos + dir * s - off, pos + dir * e - off, lw, col)
-				s += DASH + DASH_GAP
-			return
 		Ink.seg(ci, pos + off, b + off, lw, col)
 		Ink.seg(ci, pos - off, b - off, lw, col)
 		_arc(ci, pos, hw, ang2 + PI * 0.5, ang2 + PI * 1.5, lw, lw, col, cap)
