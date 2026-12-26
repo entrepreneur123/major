@@ -544,20 +544,17 @@ func _win_puff(_p: Player) -> void:
 	Sfx.play(&"dash", 0.16, 0.55)
 
 
-## The breath: three soft balls out of the hood, ahead of him and a little down, that grow and are gone.
+## The breath: three puffs out of the hood, ahead of him and a little down, that swell, tear and are gone.
 func _draw_puff(ci: CanvasItem, j: Rig.Joints, f: float) -> void:
 	var up := j.head_ax if j.head_ax.length_squared() > 0.5 else Vector2.UP
 	var mouth := j.p[Rig.J_HEAD] + (Vector2(-up.y, up.x) * 15.0 - up * 5.0) * j.s
-	for ink in 2:                      # all of the line first, so that the three are one little cloud
-		for i in 3:
-			var u := (f - W_PUFF - 0.035 * float(i)) / (0.36 - 0.03 * float(i))
-			if u <= 0.0 or u >= 1.0:
-				continue
-			var go := 1.0 - (1.0 - u) * (1.0 - u)
-			var at := mouth + Vector2(go * (30.0 - 8.5 * float(i)), go * (3.0 + 5.0 * float(i % 2)) - 7.0 * u * u) * j.s
-			var r := (7.4 - 1.2 * float(i)) * (0.35 + 0.65 * go) * (1.0 - smoothstep(0.66, 1.0, u)) * j.s
-			if r > 0.8:
-				Ink.disc(ci, at, r + 2.0 * j.s if ink == 0 else r, Pal.AXE if ink == 0 else Pal.LIGHT)
+	for i in 3:
+		var u := (f - W_PUFF - 0.035 * float(i)) / (0.36 - 0.03 * float(i))
+		if u <= 0.0 or u >= 1.0:
+			continue
+		var go := 1.0 - (1.0 - u) * (1.0 - u)
+		var at := mouth + Vector2(go * (30.0 - 8.5 * float(i)), go * (3.0 + 5.0 * float(i % 2)) - 7.0 * u * u) * j.s
+		Brush.put(ci, A_BREATH, 0 if u < 0.3 else (1 if u < 0.72 else 2), 0, at, Vector2.RIGHT.rotated(0.7 * float(i)), (9.6 - 1.5 * float(i)) * (0.5 + 0.5 * go) * j.s, Pal.AXE)
 
 
 static var STOP_U := PackedFloat32Array([0.0, 0.12, 0.42, 0.56, 0.84, 1.0])
@@ -1031,7 +1028,7 @@ func _leg_fall(p: Player, at: Vector2) -> void:
 	if not is_instance_valid(p) or p.dead:
 		return
 	var r := LEG_R * p.area()
-	_strokes(at, r * 0.4, r * 1.1, 7, Pal.AXE, 0.18, 9.0)
+	_break(at, Vector2.RIGHT, r * 1.05, 0.2)
 	Sfx.play(&"boss_slam", 0.45, 1.3)
 	p.world.strike_circle(at, r, Hit.make(&"proc", LEG_MULT, &"blade").with_tag(&"axe_leg_fall").with_origin(at).with_knock(24.0).with_accent(Pal.AXE))
 
@@ -1186,36 +1183,40 @@ func _hot_now() -> bool:
 
 # --- effects (every G.fx call lives here) ---------------------------------------------------------------------------
 
+# his drawings (tools/fx/jobs/axe.py): everything he hits is wood, and it splits
+static var A_SWING := Brush.art(&"axe", &"swing")
+static var A_SLAM := Brush.art(&"axe", &"slam")
+static var A_HEAVE := Brush.art(&"axe", &"heave")
+static var A_EXECUTE := Brush.art(&"axe", &"execute")
+static var A_WAKE := Brush.art(&"axe", &"wake")
+static var A_CHUNK := Brush.art(&"axe", &"chunk")
+static var A_BREATH := Brush.art(&"axe", &"breath")
+
+
 func _fx_chop(p: Player, reach: float) -> void:
 	G.fx.slash(p.position + Vector2(0.0, -40.0), p.aim.angle() + 0.1 * float(p.facing), reach, 140.0,
-		{"col": Pal.AXE, "thick": 34.0 if _hot else 26.0, "life": 0.16, "sweep": float(p.facing), "squash": 0.9, "follow": p})
+		{"col": Pal.AXE, "thick": 34.0 if _hot else 26.0, "life": 0.16, "sweep": float(p.facing), "squash": 0.9, "follow": p, "art": A_SWING})
 	G.fx.dust(p.position + p.aim * 40.0, 3, 100.0)
 
 
 func _fx_flat(p: Player, reach: float, way: float) -> void:
 	G.fx.slash(p.position + Vector2(0.0, -30.0), p.aim.angle(), reach, 220.0,
-		{"col": Pal.AXE, "thick": 31.0 if _hot else 23.0, "life": 0.17, "sweep": -float(p.facing) * way, "squash": 0.62, "follow": p})
+		{"col": Pal.AXE, "thick": 31.0 if _hot else 23.0, "life": 0.17, "sweep": -float(p.facing) * way, "squash": 0.62, "follow": p, "art": A_SWING})
 
 
 func _fx_slam(p: Player, at: Vector2, r: float) -> void:
-	_strokes(at, r * 0.3, r * 1.05, 8, Pal.AXE, 0.24, 17.0 if _hot else 14.0)
+	_break(at, p.aim, r * (1.08 if _hot else 1.0), 0.24)
 	G.fx.dust(at, 5, 150.0)
 	G.fx.kick(Vector2.DOWN, 6.0)
 	Sfx.play(&"boss_slam", 0.5, 1.25)
 
 
-## Short strokes thrown out of the ground round `at`, lying on it, under everybody: he stays in sight.
-func _strokes(at: Vector2, r0: float, r1: float, n: int, col: Color, life: float, w: float = 8.0) -> void:
-	var turn := fposmod(at.x * 0.13 + at.y * 0.07, 1.0)
-	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
-		var k := 1.0 - pow(1.0 - minf(1.0, (t + 0.25) / 0.75), 2.0)      # long at once: the hit holds the frame
-		for i in n:
-			var a := TAU * (float(i) + turn + 0.22 * sin(float(i) * 2.4)) / float(n)
-			var far := lerpf(r0, r1, k) * (0.86 + 0.14 * cos(float(i) * 1.9))
-			var near := lerpf(r0, far - 4.0, clampf((t - 0.12) / 0.7, 0.0, 1.0))
-			var d := Vector2(cos(a), sin(a) * 0.6)
-			var thick := w * (1.0 - t * t)
-			Brush.line(ci, Fx.A_STREAK, i % 3, 0, at + d * near, at + d * far, thick * 1.5, col, Brush.FLAT), life, true)
+## The floor breaks open under the axe (`r` = how far the boards jump), and what it throws up rolls away on both
+## sides: all of it lies on the floor or stands behind the bodies, so he stays in sight.
+func _break(at: Vector2, dir: Vector2, r: float, life: float) -> void:
+	var face := -1.0 if dir.x < 0.0 else 1.0
+	G.fx.play(A_SLAM, at, dir, r * 0.84, life, {"ground": true, "squash": 0.68, "flip": face < 0.0})
+	G.fx.play(A_HEAVE, at + Vector2(0.0, 4.0), Vector2(face, 0.0), r * 0.62, life * 0.9, {"under": true, "flip": face < 0.0})
 
 
 func _fx_raise(p: Player) -> void:
@@ -1227,7 +1228,7 @@ func _fx_leap(p: Player) -> void:
 
 
 func _fx_big(p: Player, at: Vector2, r: float) -> void:
-	_strokes(at, r * 0.34, r * 1.12, 12, Pal.AXE, 0.26, 16.0)
+	_break(at, Vector2(p.facing, 0.0), r * 1.06, 0.27)
 	G.fx.dust(at, 8, 190.0)
 	G.fx.kick(Vector2.DOWN, 9.0)
 	G.fx.shake(0.4)
@@ -1235,19 +1236,14 @@ func _fx_big(p: Player, at: Vector2, r: float) -> void:
 	p.pop_squash(1.2, 0.84)
 
 
-## Somebody falls: one stroke straight down through him.
+## Somebody falls: split from top to bottom.
 func _fx_execute(_p: Player, e: Enemy) -> void:
-	var at := e.chest()
 	Sfx.play(&"hit_blade", 0.8, 0.62)
-	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
-		var a := lerpf(-74.0, 46.0, clampf((t - 0.35) / 0.65, 0.0, 1.0))
-		var b := lerpf(-60.0, 50.0, minf(1.0, t / 0.3))
-		if b > a:
-			Brush.line(ci, Fx.A_CUT, 0 if t < 0.34 else (1 if t < 0.68 else 2), 0, at + Vector2(9.0, a), at + Vector2(-7.0, b), 26.0 * (1.0 - 0.4 * t), Pal.AXE), 0.17)
+	G.fx.play(A_EXECUTE, e.chest() + Vector2(0.0, -8.0), Vector2.RIGHT, 60.0, 0.18, {"under": true})
 
 
 func _fx_ring(at: Vector2, r: float) -> void:
-	G.fx.ring(at, r * 0.3, r, 0.18, Pal.AXE, 7.0, 0.62)
+	G.fx.play(A_SLAM, at, Vector2.RIGHT, r * 0.8, 0.18, {"ground": true, "squash": 0.62})
 
 
 ## The big axe of the legacies: it falls out of the air, stands in the ground for a moment and is gone.
@@ -1268,29 +1264,46 @@ func _fx_cine_begin(p: Player) -> void:
 	G.fx.dim(0.6)
 	G.fx.letterbox(true)
 	G.fx.base_zoom = 1.25
-	G.fx.ring(p.position, 160.0, 24.0, 0.25, Pal.AXE, 5.0)
+	# the splinters lying about come to him
+	G.fx.custom(_scatter.bind(p.position, 170.0, 26.0, 9, 6), 0.26, true)
 
 
 func _fx_cine_plant(p: Player) -> void:
 	var at := p.position + Vector2(p.facing * 26.0, 0.0)
-	G.fx.ring(at, 12.0, 120.0, 0.24, Pal.AXE, 7.0)
+	_break(at, Vector2(p.facing, 0.0), 104.0, 0.26)
 	G.fx.dust(at, 6, 150.0)
 	G.fx.shake(0.35)
 
 
 func _fx_cine_grow(p: Player) -> void:
 	var at := p.to_world(p.j.p[Rig.J_HA_F]) + Vector2(0.0, -Look.HEAD)
-	G.fx.burst(at, 58.0, Pal.AXE, Pal.LIGHT, 0.16)
-	G.fx.sparks(at, Vector2.UP, 8, Pal.AXE, 420.0, 1.6, 0.26, 4.0)
+	G.fx.play(A_WAKE, at + Vector2(0.0, 26.0), Vector2(float(p.facing), 0.0), 74.0, 0.24, {"under": true, "flip": p.facing < 0})
 
 
 func _fx_cine_slam(p: Player) -> void:
 	var at := p.position + Vector2(p.facing * 60.0, 0.0)
 	G.fx.base_zoom = 1.0
-	G.fx.ring(at, 30.0, 560.0, 0.34, Pal.AXE, 14.0, 0.8)
-	_strokes(at, 60.0, 260.0, 13, Pal.DARK, 0.3, 14.0)
+	_break(at, Vector2(p.facing, 0.0), 250.0, 0.32)
+	G.fx.custom(_scatter.bind(at, 60.0, 560.0, 21, 9), 0.38, true)
 	G.fx.dust(at, 12, 260.0)
 	G.fx.kick(Vector2.DOWN, 12.0)
 	G.fx.shake(0.9)
 	G.fx.flash(Pal.LIGHT, 0.4, 0.2)
 	G.fx.dim(0.0)
+
+
+## Broken wood over the whole floor: `n` pieces go from `r0` to `r1` px in `steps` hard steps, each its own way and pace,
+## turning over as they go.
+static func _scatter(ci: CanvasItem, t: float, c: Vector2, r0: float, r1: float, n: int, steps: int) -> void:
+	var k := int(t * float(steps))
+	var u := float(k + 1) / float(steps)
+	u = 1.0 - (1.0 - u) * (1.0 - u)
+	for i in n:
+		var h := fposmod(float(i) * 0.7548777 + 0.2, 1.0)
+		var h2 := fposmod(float(i) * 0.5698403, 1.0)
+		var a := (float(i) + (h - 0.5) * 1.1) * TAU / float(n)
+		var far := lerpf(r0, r1, u) * (0.5 + 0.55 * h2)
+		var hop := -46.0 * h * sin(u * PI)                         # it flies in a bow over the floor
+		var q := c + Vector2(cos(a) * far, sin(a) * far * 0.74 + hop)
+		var r := (11.0 + 15.0 * h2) * (1.0 if u < 0.8 else 0.7)
+		Brush.put(ci, A_CHUNK, i % 4, 0, q, Vector2.from_angle(h * TAU + float(k) * (0.6 if i % 2 == 0 else -0.8)), r, Pal.AXE)
