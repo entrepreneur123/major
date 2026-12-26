@@ -412,27 +412,27 @@ func run_pose(_p: Player, out: PackedFloat32Array, phase: float) -> void:
 
 
 func card_lines() -> Array[String]:
-	return ["평타: 칼 3연타 → 영거리 사격. 적중마다 화약 +1", "특성 유폭: 처치한 적이 폭발한다. 연쇄됨", "스킬 화약통 폭파: 광역 420% + 띄우기. 쿨 9초"]
+	return ["평타: 칼로 세 번 베고 총을 쏜다. 화약이 묻는다", "특성: 쓰러진 적이 터지고, 옆 적도 이어서 터진다", "스킬 화약통 폭파: 넓게 420%, 띄운다. 쿨 9초"]
 
 
 func awaken_lines() -> Array[String]:
-	return ["내려찍기 충격파, 사격 3갈래. 콤보마다 대폭발", "화약통 뒤 유령선 포격 5발", "유폭 강화. 폭발마다 스킬 쿨 -0.4초"]
+	return ["내려찍으면 땅이 울리고, 총알이 세 갈래로 나간다", "화약통이 터진 뒤 유령선이 대포 5발을 쏜다", "더 넓고 세게 터진다. 터질 때마다 스킬 쿨 -0.4초"]
 
 
 func legacies() -> Array[Dictionary]:
 	return [
 		{
-			"id": &"yupok", "kind": "trait", "name": "유폭", "desc": "처치한 적이 폭발한다. 공격력 50%, 연쇄됨.",
-			"detail": "처치 0.15초 뒤 폭발. 그 폭발에 죽은 적도 터진다. 보스·정예는 체력 25%마다 한 번.",
+			"id": &"yupok", "kind": "trait", "name": "터지는 적", "desc": "쓰러진 적이 터진다. 공격력 50%",
+			"detail": "쓰러지고 0.15초 뒤에 터진다. 그 폭발에 죽은 적도 터진다. 보스와 정예는 체력 25%마다 한 번.",
 			"apply": func(p: Player) -> void: _legacy_trait(p),
 		},
 		{
-			"id": &"powder", "kind": "basic", "name": "화약 묻히기", "desc": "평타가 맞을 때마다 화약이 쌓인다. 다섯 번 쌓이면 폭발 (공격력 100%).",
+			"id": &"powder", "kind": "basic", "name": "화약 묻히기", "desc": "평타가 다섯 번 맞은 적은 터진다. 100%",
 			"detail": "평타가 맞을 때마다 화약이 쌓인다(6초). 다섯 번째에 스스로 터져 주변을 띄운다.",
 			"apply": func(p: Player) -> void: _legacy_powder(p),
 		},
 		{
-			"id": &"keg", "kind": "skill", "name": "화약통", "desc": "화약통 투척. 광역 300% + 띄우기. 쿨 12초.",
+			"id": &"keg", "kind": "skill", "name": "화약통", "desc": "화약통을 던진다. 넓게 300%, 쿨 12초",
 			"detail": "가까운 적에게 화약통을 던진다. 0.4초 뒤 폭발해 넓게 띄우고 밀어낸다.",
 			"apply": func(p: Player) -> void: _legacy_keg(p),
 		},

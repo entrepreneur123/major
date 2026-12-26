@@ -317,7 +317,7 @@ func run_pose(_p: Player, out: PackedFloat32Array, phase: float) -> void:
 
 
 func card_lines() -> Array[String]:
-	return ["평타: 지팡이로 마력탄 3연사. 세 번째는 크고 꿰뚫는다", "특성 메아리: 네 번 맞힐 때마다 마력탄 한 발 더", "스킬 마력 폭발: 적이 몰린 곳에 광역 420%. 쿨 9초"]
+	return ["평타: 지팡이로 마력탄 3연사. 세 번째는 크고 꿰뚫는다", "특성 메아리: 네 번 맞힐 때마다 마력탄 한 발 더", "스킬 마력 폭발: 적이 몰린 곳에 넓게 420%. 쿨 9초"]
 
 
 func awaken_lines() -> Array[String]:
@@ -337,7 +337,7 @@ func awaken_lines() -> Array[String]:
 func legacies() -> Array[Dictionary]:
 	return [
 		{
-			"id": &"echo", "kind": "trait", "name": "메아리", "desc": "평타가 다섯 번 맞을 때마다 마력탄 한 발. 공격력 60%.",
+			"id": &"echo", "kind": "trait", "name": "메아리", "desc": "평타가 5번 맞을 때마다 마력탄 한 발. 60%",
 			"detail": "평타가 맞은 횟수를 센다. 다섯 번째마다 마력탄 하나가 그 적을 따라가 맞는다.",
 			"apply": func(p: Player) -> void: _legacy_echo(p),
 		},

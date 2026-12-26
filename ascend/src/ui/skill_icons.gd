@@ -568,6 +568,8 @@ static func _build() -> void:
 
 	_build_knight()
 	_build_archer()
+	for scr in JobDB.art_scripts():          # jobs that bring their own pictures
+		scr.call(&"icons")
 
 	# --- unknown skill: one cut and the flash where it lands (no id uses it today) -----------------------
 	_begin()

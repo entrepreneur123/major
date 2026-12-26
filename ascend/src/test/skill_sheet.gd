@@ -14,10 +14,10 @@ extends Node
 
 const Pad_ := preload("res://src/ui/touch_pad.gd")
 
-const ROWS: Array[StringName] = [&"chain_storm", &"chain_storm_awake", &"ninja_flurry", &"ninja_flurry_awake",
+static var ROWS: Array[StringName] = [&"chain_storm", &"chain_storm_awake", &"ninja_flurry", &"ninja_flurry_awake",
 	&"pirate_keg", &"pirate_broadside", &"mage_blast", &"mage_fire", &"mage_ice", &"mage_bolt",
 	&"archer_pierce", &"archer_pierce_awake", &"knight_cut", &"knight_cut_awake", &"sub_storm", &"sub_slash", &"sub_keg", &"sub_pierce", &"sub_cut", &"generic"]
-const AWAKE := {&"chain_storm_awake": true, &"ninja_flurry_awake": true, &"pirate_broadside": true, &"mage_fire": true, &"mage_ice": true,
+static var AWAKE: Dictionary = {&"chain_storm_awake": true, &"ninja_flurry_awake": true, &"pirate_broadside": true, &"mage_fire": true, &"mage_ice": true,
 	&"mage_bolt": true, &"archer_pierce_awake": true, &"knight_cut_awake": true}
 const COLS: Array[String] = ["ready", "just back", "pressed", "cooling", "cooling", "unavailable", "see-through"]
 
@@ -36,6 +36,10 @@ class Painter extends Node2D:
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_page = String(G.args.get("sheet", "states"))
+	for id: StringName in SkillIcons.ids():          # the pictures the jobs bring themselves (<id>_art.gd)
+		if not ROWS.has(id):
+			ROWS.append(id)
+			AWAKE[id] = String(id).ends_with("_awake")
 	_layer = CanvasLayer.new()
 	_layer.layer = 100
 	add_child(_layer)
