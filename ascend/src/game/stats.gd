@@ -211,7 +211,7 @@ static func fmt(stat: StringName, v: float) -> String:
 			return "×%.2f" % v
 		&"regen":
 			return "%.1f%%/초" % (v * 100.0)
-		&"kill_heal":
+		&"kill_heal", &"lifesteal":
 			return "%.1f%%" % (v * 100.0)
 		&"kill_cdr":
 			return "%.1f초" % v
