@@ -34,7 +34,7 @@ const TABLE := {
 	&"ninja": {"mark": [&"ninja", &"hit"], "under": false, "size": 1.0, "plus": 0.0, "stop": 0.45, "kick": 0.5, "knock": 0.85, "squash": 0.6,
 		"way": &"along", "zoom": false, "shake": &"none", "sfx": &"hit_ninja", "heavy": &"heavy_ninja", "buzz": [6]},
 	# powder: a shove of smoke forward, and the hand is thrown back
-	&"pirate": {"mark": [&"pirate", &"hit"], "under": true, "size": 1.0, "plus": 0.0, "stop": 1.0, "kick": 1.35, "knock": 1.1, "squash": 1.1,
+	&"pirate": {"mark": [&"pirate", &"hit"], "under": true, "size": 0.88, "plus": 0.0, "stop": 1.0, "kick": 1.35, "knock": 1.1, "squash": 1.1,
 		"way": &"back", "zoom": true, "shake": &"", "sfx": &"hit_pirate", "heavy": &"heavy_pirate", "buzz": [20]},
 	# plain magic, before he has chosen an element: light, round, turning
 	&"mage": {"mark": [&"mage", &"hit"], "under": false, "size": 1.0, "plus": 0.0, "stop": 0.8, "kick": 0.8, "knock": 1.0, "squash": 0.9,
@@ -58,7 +58,7 @@ const TABLE := {
 	&"axe": {"mark": [&"axe", &"hit"], "under": true, "size": 1.0, "plus": 1.0, "stop": 1.6, "kick": 1.6, "knock": 0.9, "squash": 1.35,
 		"way": &"down", "zoom": true, "shake": &"stamp", "sfx": &"hit_axe", "heavy": &"heavy_axe", "buzz": [26]},
 	# a needle going in: hardly a stop, the body gives deep and soft
-	&"medic": {"mark": [&"medic", &"hit"], "under": true, "size": 1.0, "plus": 0.0, "stop": 0.6, "kick": 0.5, "knock": 0.9, "squash": 1.6,
+	&"medic": {"mark": [&"medic", &"hit"], "under": true, "size": 0.86, "plus": 0.0, "stop": 0.6, "kick": 0.5, "knock": 0.9, "squash": 1.6,
 		"way": &"along", "zoom": false, "shake": &"none", "sfx": &"hit_medic", "heavy": &"heavy_medic", "buzz": [8]},
 	# a click: the picture does not move, the body skips sideways like a bad video
 	&"hacker": {"mark": [&"hacker", &"hit"], "under": false, "size": 1.0, "plus": 0.0, "stop": 0.8, "kick": 0.4, "knock": 0.8, "squash": 0.4,

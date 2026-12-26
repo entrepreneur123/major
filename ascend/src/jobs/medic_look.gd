@@ -1,6 +1,6 @@
 extends RefCounted
 ## 메딕 — his drawings (the cap, the big syringe, the bottle, the small bag of the sub job) and the marks
-## his effects are made of (a plus, a drop, a splash). All static: the job, its cards, the sub-job copy
+## his effects are made of (a plus, a drop). All static: the job, its cards, the sub-job copy
 ## and the effects draw the same things.
 ##
 ## Every shape is authored once as a smooth outline in its own small space and placed on a basis of two
@@ -63,33 +63,8 @@ static var BAG_U: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
 	Vector2(0.0, 9.4), Vector2(-9.4, 8.6), Vector2(-10.6, 0.4),
 ]), 3)
 
-# --- a drop and a splash (unit size) -----------------------------------------------------------------------------
-static var DROP_U: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
-	Vector2(0.06, -1.34), Vector2(0.44, -0.48), Vector2(0.74, 0.22), Vector2(0.46, 0.84), Vector2(-0.04, 1.0),
-	Vector2(-0.54, 0.8), Vector2(-0.74, 0.18), Vector2(-0.36, -0.52),
-]), 3)
-## The splash of a bottle from above: round tongues of different length and width, thin necks between them.
-static var SPLASH_U: PackedVector2Array = _tongues()
-
 static var _clip: PackedVector2Array = PackedVector2Array()
 static var _cloth: PackedVector2Array = PackedVector2Array()
-
-
-static func _tongues() -> PackedVector2Array:
-	# per tongue: where it points (degrees), how far it reaches, how wide it is (degrees)
-	var t: Array[Vector3] = [Vector3(4, 1.0, 15), Vector3(47, 0.84, 12), Vector3(88, 0.97, 16), Vector3(133, 0.80, 12),
-		Vector3(172, 1.0, 16), Vector3(219, 0.86, 13), Vector3(262, 0.95, 15), Vector3(311, 0.82, 14)]
-	var c := PackedVector2Array()
-	for i in t.size():
-		var v := t[i]
-		var next := t[(i + 1) % t.size()]
-		var to := next.x + (360.0 if i == t.size() - 1 else 0.0)
-		c.append(Vector2.from_angle(deg_to_rad(v.x - v.z)) * (v.y - 0.15))
-		c.append(Vector2.from_angle(deg_to_rad(v.x - v.z * 0.45)) * (v.y - 0.02))
-		c.append(Vector2.from_angle(deg_to_rad(v.x + v.z * 0.5)) * v.y)
-		c.append(Vector2.from_angle(deg_to_rad(v.x + v.z)) * (v.y - 0.14))
-		c.append(Vector2.from_angle(deg_to_rad((v.x + v.z + to - next.z) * 0.5)) * 0.58)
-	return Ink.closed_curve(c, 3)
 
 
 ## The cap with its plus. `fill` 1 = the plus is solid; below 1 it is an outline filling from below (the
@@ -211,14 +186,10 @@ static func bottle(ci: CanvasItem, c: Vector2, down: Vector2, k: float, lw: floa
 	Ink.stroke(ci, c - by * 14.6 - bx * 2.6, c - by * 14.6 + bx * 2.8, 5.0 * k, Pal.DARK)
 
 
-static func drop(ci: CanvasItem, c: Vector2, down: Vector2, r: float, fill: Color = Pal.MEDIC, line: float = 0.0) -> void:
-	Ink.form(ci, DROP_U, c, Vector2(down.y, -down.x) * r, down * r, fill, Pal.DARK if line > 0.0 else fill, line if line > 0.0 else 0.8, Vector2.ZERO, 1)
-
-
-## The outline of a splash, nothing inside it.
-static func splash(ci: CanvasItem, c: Vector2, r: float, turn: float, w: float, col: Color, squash: float = 1.0) -> void:
-	var a := Vector2.from_angle(turn)
-	Ink.form(ci, SPLASH_U, c, Vector2(a.x, a.y * squash) * r, Vector2(-a.y, a.x * squash) * r, Color(0, 0, 0, 0), col, w)
+## One drop, `r` px fat, flying (or falling) along `way`: three brush drawings that go round, so it trembles.
+static func drop(ci: CanvasItem, c: Vector2, way: Vector2, r: float) -> void:
+	if r > 0.4:
+		Brush.put(ci, Brush.art(&"medic", &"drop"), int(G.t * 12.0 + c.x * 0.1) % 3, 0, c, way.normalized(), r * 1.25, Pal.MEDIC)
 
 
 ## On another main job: a small white bag on the hip.

@@ -57,8 +57,8 @@ func _draw() -> void:
 	if dead:
 		return
 	var u := clampf(_t / _dur, 0.0, 1.0)
-	# where it comes down: a thin outline that closes in, nothing filled
-	Fx.hoop(self, _to - position, lerpf(54.0, 26.0, u), 3.0, Pal.MEDIC, 3, 0.55)
+	# where it comes down: a crooked ring of wet strokes that closes in, nothing filled
+	Brush.put(self, Brush.art(&"medic", &"spot"), int(_t * 11.0) % 3, 0, _to - position, Vector2.RIGHT, lerpf(60.0, 34.0, u), Pal.MEDIC)
 	# end over end, a little stretched along its way at both ends of the arc
 	var down := Vector2.DOWN.rotated(_way * (_t * 15.0 + 0.6))
 	Look.bottle(self, Vector2(0.0, -_h - 8.0), down, 1.12)

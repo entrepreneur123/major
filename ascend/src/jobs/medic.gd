@@ -128,8 +128,67 @@ static func _k(t: float, grip: Array[float], body: Dictionary, e: String = "line
 
 
 static var STANCE_M: PackedFloat32Array = Rig.pose(_with(GRIP0, BODY0))
-static var RUN_M: Dictionary = Rig.run_style({"lean": 13.0, "arm_swing": 12.0, "elbow": 40.0, "knee": 66.0, "bob": 3.4, "sink": 2.2,
-	"sq": 0.03, "cycle_px": TAU / Player.RUN_PHASE_PER_PX})
+## He hurries on quick short steps, bobbing over them.
+const STEP_K := 1.32
+static var RUN_M: Dictionary = Rig.run_style({"lean": 9.0, "arm_swing": 6.0, "elbow": 40.0, "knee": 38.0, "bob": 3.3, "sink": 1.6, "spine": 5.0,
+	"sq": 0.045, "cycle_px": TAU / (Player.RUN_PHASE_PER_PX * STEP_K)})
+## Where he carries it on the run: upright against his shoulder, both hands round it, out of harm's way.
+const CARRY: Array[float] = [24.0, 5.0, 160.0, 21.0]
+
+static var M_START: Array = Rig.clip(Player.ZERO, [
+	{"t": 0.0, "p": {"torso": 15, "spine": 9, "head": -9, "rootY": 2, "squash": -0.10}},
+	{"t": 0.4, "p": {"torso": 9, "spine": 5, "head": -5, "rootY": 1, "squash": 0.02}, "e": "out_quad"},
+	{"t": 1.0, "p": {}, "e": "in_out_sine"},
+])
+## He does not skid: two little steps, left and right, and he stands. The chest comes last.
+static var M_STOP: Array = Rig.clip(Player.ZERO, [
+	{"t": 0.0, "p": {"torso": -9, "spine": -5, "head": 3, "rootX": -7, "legF": 13, "kneeF": 6, "legB": -4, "kneeB": 26, "squash": -0.05}},
+	{"t": 0.16, "p": {"torso": -5, "spine": -3, "head": 2, "rootX": -5, "legF": 34, "kneeF": 80, "legB": -2, "kneeB": 4, "squash": 0.04}, "e": "out_quad"},
+	{"t": 0.34, "p": {"torso": 5, "spine": 2, "head": -2, "rootX": -1, "rootY": 1, "legF": 2, "kneeF": 4, "legB": 0, "kneeB": 6, "squash": -0.07}, "e": "in_quad"},
+	{"t": 0.50, "p": {"torso": 7, "spine": 4, "head": -4, "rootX": 1, "legF": -4, "kneeF": 2, "legB": 36, "kneeB": 80, "squash": 0.04}, "e": "out_quad"},
+	{"t": 0.68, "p": {"torso": 4, "spine": 5, "head": -3, "rootX": 1, "rootY": 1, "legF": 0, "kneeF": 5, "legB": 1, "kneeB": 5, "squash": -0.07}, "e": "in_quad"},
+	{"t": 0.84, "p": {"torso": -3, "spine": -2, "head": 3, "rootX": -1, "squash": 0.025}, "e": "out_quad"},
+	{"t": 1.0, "p": {}, "e": "in_out_sine"},
+])
+static var M_TURN: Array = Rig.clip(Player.ZERO, [
+	{"t": 0.0, "p": {"torso": -10, "spine": -7, "head": 8, "rootY": 2, "squash": 0.05}},
+	{"t": 0.35, "p": {"torso": 10, "spine": 6, "head": -7, "rootY": 3, "squash": -0.09}, "e": "out_quad"},
+	{"t": 1.0, "p": {}, "e": "in_out_sine"},
+])
+## Struck: first the glass. He is thrown back and holds it out of the way over his head, then counts its cracks.
+static var M_HURT_B: Array = Rig.clip(STANCE_M, [
+	_k(0.0, [20, -16, 172, 20], {"torso": -20, "spine": -17, "head": -15, "rootX": -8, "legF": 46, "kneeF": 26, "legB": -20, "kneeB": 24, "squash": 0.03, "headSq": 0.09}),
+	_k(0.20, [22, -20, 182, 20], {"torso": -25, "spine": -21, "head": -19, "rootX": -11, "legF": 54, "kneeF": 34, "legB": -17, "kneeB": 34, "squash": 0.0, "headSq": 0.05}, "out_quad"),
+	_k(0.52, [25, 9, 154, 20], {"torso": 15, "spine": 19, "head": 10, "rootX": -3, "legF": 40, "kneeF": 50, "legB": -31, "kneeB": 14, "squash": -0.15}, "in_quad"),
+	_k(0.74, [27, 7, 148, 21], {"torso": 9, "spine": 12, "head": 9, "rootX": -1, "legF": 32, "kneeF": 32, "legB": -25, "kneeB": 9, "squash": -0.06}, "in_out_sine"),
+	_k(1.0, GRIP0, {}, "in_out_sine"),
+], {"lag": {"head": 0.04}})
+## From behind: he runs into his own steps, the syringe stretched out ahead of him like a full cup.
+static var M_HURT_F: Array = Rig.clip(STANCE_M, [
+	_k(0.0, [36, 0, 128, 20], {"torso": 22, "spine": -12, "head": -22, "rootX": 7, "legF": 40, "kneeF": 34, "legB": -34, "kneeB": 16, "squash": 0.02, "headSq": 0.09}),
+	_k(0.20, [40, -6, 140, 20], {"torso": 30, "spine": -8, "head": -28, "rootX": 11, "legF": 56, "kneeF": 60, "legB": -42, "kneeB": 8, "squash": -0.02, "headSq": 0.05}, "out_quad"),
+	_k(0.46, [37, 2, 126, 20], {"torso": 32, "spine": 14, "head": -16, "rootX": 9, "legF": 52, "kneeF": 62, "legB": -38, "kneeB": 4, "squash": -0.16}, "in_quad"),
+	_k(0.72, [27, 4, 144, 21], {"torso": -4, "spine": -4, "head": 2, "rootX": 2, "legF": 26, "kneeF": 14, "legB": -22, "kneeB": 8, "squash": 0.04}, "out_quad"),
+	_k(1.0, GRIP0, {}, "in_out_sine"),
+], {"lag": {"head": 0.04}})
+
+## The opening: bent over it he looks along the barrel, like a man taking aim; snaps it upright and drives the air out
+## of it, one thin jet; and he is ready.
+const OP_UP := 0.36
+const OP_JET := 0.47
+const OP_SET := 0.80
+static var C_OPEN: Array = Rig.clip(STANCE_M, [
+	_k(0.0, [39, -3, 98, 25], {"torso": 13, "spine": 9, "head": 7, "rootX": -4, "legF": 40, "kneeF": 42, "legB": -30, "kneeB": 14, "squash": -0.09}),
+	_k(0.18, [37, -4, 97, 27], {"torso": 16, "spine": 11, "head": 9, "rootX": -5, "legF": 43, "kneeF": 48, "legB": -30, "kneeB": 18, "squash": -0.12}, "in_out_sine"),
+	_k(0.27, [30, 10, 84, 27], {"torso": 18, "spine": 13, "head": 3, "rootX": -4, "legF": 44, "kneeF": 52, "legB": -31, "kneeB": 20, "squash": -0.15}, "out_quad"),
+	_k(OP_UP, [30, -15, 166, 27], {"torso": -9, "spine": -10, "head": -7, "rootX": -1, "legF": 24, "kneeF": 2, "legB": -21, "kneeB": 2, "squash": 0.09}, "in_cubic", 1),
+	_k(OP_JET - 0.04, [30, -13, 170, 27], {"torso": -8, "spine": -9, "head": -8, "rootX": -1, "legF": 24, "kneeF": 3, "legB": -21, "kneeB": 3, "squash": 0.04}, "out_quad"),
+	_k(OP_JET, [30, -10, 170, 12], {"torso": -5, "spine": -8, "head": -9, "rootX": -1, "legF": 25, "kneeF": 7, "legB": -21, "kneeB": 5, "squash": -0.04}, "in_quad"),
+	_k(0.60, [30, -13, 168, 12], {"torso": -8, "spine": -9, "head": -13, "rootX": -1, "legF": 24, "kneeF": 3, "legB": -21, "kneeB": 3, "squash": 0.03}, "out_quad"),
+	_k(0.72, [28, 5, 118, 20], {"torso": 0, "spine": -1, "head": -2, "rootX": 1, "legF": 42, "kneeF": 46, "legB": -18, "kneeB": 4, "squash": 0.02}, "in_out_sine"),
+	_k(OP_SET, [31, 17, 88, 23], {"torso": 11, "spine": 8, "head": -2, "rootX": 2, "legF": 28, "kneeF": 22, "legB": -23, "kneeB": 12, "squash": -0.11}, "in_quad"),
+	_k(1.0, GRIP0, {}, "out_back"),
+], {"lag": {"head": 0.03}})
 
 ## 1. A quick jab from the hip: drawn back past his ribs, and out along one flat line.
 static var C_JAB: Array = Rig.clip(STANCE_M, [
@@ -242,6 +301,10 @@ var _wind: float = 0.0
 var _wind_v: float = 0.0
 var _head_x: float = 0.0
 
+# the loose bandage behind him while he waits for the treatment: 0 = hanging .. 1 = streaming back
+var _stream: float = 0.0
+var _tail_p: PackedVector2Array = PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
+
 # as a sub job: one instance keeps every legacy of the run (p.vars), the others only draw
 var _leg_care: bool = false
 var _leg_n: int = 0
@@ -266,6 +329,8 @@ func _init() -> void:
 	engage_range = 122.0
 	stance = STANCE_M
 	run_style = RUN_M
+	moves = {&"start": [M_START, 0.2], &"stop": [M_STOP, 0.46], &"turn": [M_TURN, 0.26], &"hurt_b": M_HURT_B, &"hurt_f": M_HURT_F}
+	handling = {"kick": 0.75, "accel": 1.2, "stop": 1.2}
 	awaken_name = "구급대장"
 	awaken_title = "메딕 각성"
 	awaken_tagline = "주사기가 두 개가 되고, 약병을 세 개 던진다."
@@ -326,6 +391,7 @@ func update(p: Player, dt: float) -> void:
 	_tick_care(p, dt)
 	_tick_poison(p, dt)
 	_tick_weak()
+	_stream = move_toward(_stream, clampf(p.vel.length() / 220.0, 0.0, 1.0), dt * 4.5)
 	if _awake() and dt > 0.0:
 		var x := p.position.x + p.j.p[Rig.J_HEAD].x * p.facing
 		var ahead := clampf(maxf((x - _head_x) * float(p.facing), absf(p.vel.y) * 0.7 * dt) / dt / 260.0, -0.5, 1.2)
@@ -336,6 +402,18 @@ func update(p: Player, dt: float) -> void:
 
 func win_clip() -> Dictionary:
 	return win(&"medic_win", C_WIN, 0.75, [W_FLICK + 0.03, 0.82], {"events": [{"t": W_FLICK, "fn": _win_flick}]})
+
+
+func open_clip() -> Dictionary:
+	return open_move(&"medic_open", C_OPEN, 0.95, {"events": [{"t": OP_JET - 0.02, "fn": _open_jet}, {"t": OP_SET, "fn": _open_set}]})
+
+
+func _open_jet(_p: Player) -> void:
+	Sfx.play(&"orb_pickup", 0.35, 1.5)
+
+
+func _open_set(_p: Player) -> void:
+	Sfx.play(&"ui_tap", 0.3, 0.9)
 
 
 func _win_flick(_p: Player) -> void:
@@ -355,33 +433,73 @@ func _draw_drop(ci: CanvasItem, j: Rig.Joints, f: float) -> void:
 	Look.drop(ci, at, way, 4.0 * j.s * minf(u * 8.0, 1.0) * (1.0 - smoothstep(0.8, 1.0, u)))
 
 
-## He breathes behind the syringe; now and then he tips the needle up and taps the plunger.
-func idle_pose(_p: Player, out: PackedFloat32Array, time: float) -> void:
+static var STOP_U := PackedFloat32Array([0.0, 0.18, 0.5, 0.7, 0.86, 1.0])
+static var STOP_K := PackedFloat32Array([1.0, 1.12, 0.6, -0.16, 0.05, 0.0])
+
+
+## The syringe between its two places: 0 = ready in front of him, 1 = carried upright.
+static func _between(out: PackedFloat32Array, k: float, dy: float = 0.0, turn: float = 0.0) -> void:
+	_hold(out, lerpf(GRIP0[0], CARRY[0], k), lerpf(GRIP0[1], CARRY[1], k) + dy, lerpf(GRIP0[2], CARRY[2], k) + turn, lerpf(GRIP0[3], CARRY[3], k))
+
+
+## He breathes behind the syringe. Now and then he tips the needle up, reads the glass and taps the plunger; every
+## other time he goes up on his toes instead and looks round for whoever needs him.
+func idle_pose(p: Player, out: PackedFloat32Array, time: float) -> void:
 	Rig.idle(out, stance, time, 1.0)
+	var st := p.stop_frac() if p != null else -1.0
+	if st >= 0.0:
+		# he has stopped: it comes down from his shoulder with the second step
+		_between(out, Rig.keyed(STOP_U, STOP_K, st))
+		return
 	var late := sin(time * 2.5 - 0.9)
 	var sway := sin(time * 0.83 + 0.4)
 	var x := GRIP0[0] + sway * 1.2
 	var y := GRIP0[1] - late * 1.4
 	var line := GRIP0[2] + late * 2.0 + sway * 2.0
 	var gap := GRIP0[3]
-	var u := fposmod(time + 1.6, 4.6) / 1.05
+	var turn := fposmod(time + 1.6, 8.4)
+	var u := turn / 1.15
 	if u < 1.0:
-		var up := smoothstep(0.0, 0.3, u) * (1.0 - smoothstep(0.68, 1.0, u))
+		var up := smoothstep(0.0, 0.26, u) * (1.0 - smoothstep(0.72, 1.0, u))
+		var tap := smoothstep(0.38, 0.44, u) - smoothstep(0.44, 0.52, u) + smoothstep(0.56, 0.62, u) - smoothstep(0.62, 0.70, u)
 		x += 5.0 * up
-		y -= 12.0 * up
-		line += 62.0 * up
-		gap -= 6.0 * up * smoothstep(0.36, 0.44, u)
-		out[Rig.TORSO] -= 5.0 * up
-		out[Rig.HEAD] -= 5.0 * up
+		y -= 14.0 * up - 2.5 * tap
+		line += 66.0 * up + 5.0 * tap
+		gap -= 8.0 * tap
+		out[Rig.TORSO] += 5.0 * up
+		out[Rig.SPINE] += 8.0 * up
+		out[Rig.HEAD] += 7.0 * up - 4.0 * tap
+	elif turn > 4.2 and turn < 5.5:
+		u = (turn - 4.2) / 1.3
+		var rise := smoothstep(0.0, 0.2, u) * (1.0 - smoothstep(0.76, 0.94, u))
+		var look := sin(clampf((u - 0.16) / 0.62, 0.0, 1.0) * TAU)
+		out[Rig.SQUASH] += 0.06 * rise - 0.05 * sin(PI * clampf((u - 0.82) / 0.18, 0.0, 1.0))
+		out[Rig.TORSO] -= 5.0 * rise - 6.0 * look
+		out[Rig.HEAD] -= 6.0 * rise - 9.0 * look
+		line += 22.0 * rise
+		y -= 4.0 * rise
 	_hold(out, x, y, line, gap)
 
 
-## Running he carries it across in front of him, low, and it rides the steps.
-func run_pose(_p: Player, out: PackedFloat32Array, phase: float) -> void:
-	Rig.run(out, stance, phase, run_style)
-	var s1 := sin(phase)
-	var s2 := sin(phase * 2.0 - 0.5)
-	_hold(out, GRIP0[0] - 1.0 + s1 * 2.4, GRIP0[1] + 1.0 + s2 * 2.4, 100.0 + s1 * 4.0 + s2 * 3.0, GRIP0[3])
+## A bag-carrier's trot: only the feet hurry. The syringe rides upright at his shoulder and stays level while he bobs.
+func run_pose(p: Player, out: PackedFloat32Array, phase: float) -> void:
+	var ph := phase * STEP_K
+	Rig.run(out, stance, ph, run_style)
+	# his shoulders waddle with every other step, his head stays behind them; the glass does neither
+	var wag := sin(ph + 0.4)
+	out[Rig.TORSO] += 4.5 * wag
+	out[Rig.HEAD] = lerpf(out[Rig.HEAD], -8.0, 0.6) - 5.5 * sin(ph - 0.5)
+	var up := 1.0
+	var swing := 0.0
+	if p != null:
+		var go := p.start_frac()
+		if go >= 0.0:
+			up = 1.0 - (1.0 - go) * (1.0 - go)
+			swing = 9.0 * sin(go * PI)
+		var tn := p.turn_frac()
+		if tn >= 0.0:
+			swing -= 34.0 * (1.0 - tn) * (1.0 - tn)
+	_between(out, up, -0.85 * (out[Rig.ROOT_Y] - run_style.sink), swing + sin(ph + 0.6) * 3.0 + sin(ph * 2.0 - 0.9) * 2.0)
 
 
 func card_lines() -> Array[String]:
@@ -1015,6 +1133,8 @@ func _is_hero(ci: CanvasItem, j: Rig.Joints) -> bool:
 func draw_front(ci: CanvasItem, j: Rig.Joints) -> void:
 	var hero := _is_hero(ci, j)
 	var f := win_frac(ci)
+	if hero and _wait > 0.0:
+		_draw_tail(ci, j)
 	Look.syringe(ci, j, _awake(), f > 0.1 and f < 0.92)
 	if hero and _in_hand:
 		_draw_in_hand(ci, j)
@@ -1022,6 +1142,36 @@ func draw_front(ci: CanvasItem, j: Rig.Joints) -> void:
 	Look.cap(ci, j, _awake(), fill, _wind + 0.06 * sin(G.t * 14.0) * absf(_wind) if hero else 0.0)
 	if f > W_FLICK:
 		_draw_drop(ci, j, f)
+	var o := open_frac(ci)
+	if o > OP_JET - 0.01 and o < OP_JET + 0.24:
+		_draw_squirt(ci, j, (o - OP_JET + 0.01) / 0.25)
+
+
+## The opening's jet: three drops out of the needle, one after the other, over in a little arc and gone.
+func _draw_squirt(ci: CanvasItem, j: Rig.Joints, u: float) -> void:
+	var d := j.weapon_dir(true)
+	var at := j.hand(true) + d * (Look.NEEDLE_END + 4.0) * j.s * (Look.AWAKE_K if _awake() else 1.0)
+	for i in 3:
+		var k := u * 1.5 - 0.22 * float(i)
+		if k <= 0.0 or k >= 1.0:
+			continue
+		var c := at + Vector2(30.0 * k, -40.0 * k + 74.0 * k * k) * j.s
+		Look.drop(ci, c, Vector2(30.0, -40.0 + 148.0 * k).normalized(), (4.6 - 0.9 * float(i)) * j.s * minf(k * 7.0, 1.0) * (1.0 - smoothstep(0.75, 1.0, k)))
+
+
+## While the treatment is on its way a bandage hangs loose from his arm: it drags behind him when he runs, hangs when he
+## stands, and flutters (three drawings that go round).
+func _draw_tail(ci: CanvasItem, j: Rig.Joints) -> void:
+	var a := j.p[Rig.J_SH].lerp(j.p[Rig.J_EL_B], 0.62)
+	var s := j.s
+	var w := clampf(_stream, 0.0, 1.0)
+	var f := int(G.t * lerpf(7.0, 12.0, w))
+	var lift := 5.0 * s * w * (1.0 if f % 2 == 0 else -1.0)
+	_tail_p[3] = a
+	_tail_p[2] = a + Vector2(lerpf(-9.0, -15.0, w), lerpf(9.0, -2.0, w)) * s
+	_tail_p[1] = a + Vector2(lerpf(-14.0, -31.0, w), lerpf(22.0, 3.0, w)) * s + Vector2(0.0, lift * 0.6)
+	_tail_p[0] = a + Vector2(lerpf(-15.0, -47.0, w), lerpf(36.0, 2.0, w)) * s - Vector2(0.0, lift)
+	Brush.lay(ci, _art(&"tail"), f % 3, 0, _tail_p, 19.0 * s, Pal.MEDIC)
 
 
 func draw_world(ci: CanvasItem, _p: Player) -> void:
@@ -1065,10 +1215,14 @@ func _tip_at(p: Player) -> Vector2:
 	return p.to_world(h + d * Look.NEEDLE_END * p.j.s * (Look.AWAKE_K if _awake() else 1.0))
 
 
-## A straight streak along the needle: from `back` px behind its point to where the blow reaches, with a
-## splash of `drops` where it ends. It hangs on the needle as it is drawn: when the blow counts the pose is
-## still one step behind, and a streak laid down there would lie over his face.
-func _streak(p: Player, reach: float, back: float, w: float, life: float, drops: int = 0) -> void:
+## A drawing of his own book (tools/fx/jobs/medic.py: medicine, glass and cloth).
+static func _art(name: StringName) -> Brush.Art:
+	return Brush.art(&"medic", name)
+
+
+## A drawing laid along the needle: from `back` px behind its point to where the blow reaches. It hangs on the needle as
+## it is drawn: when the blow counts the pose is still one step behind, and a stroke laid down there would lie over his face.
+func _streak(p: Player, art: Brush.Art, reach: float, back: float, w: float, life: float) -> void:
 	var d := p.aim
 	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
 		if not is_instance_valid(p):
@@ -1076,151 +1230,189 @@ func _streak(p: Player, reach: float, back: float, w: float, life: float, drops:
 		var tip := _tip_at(p)
 		var a := tip - d * back
 		var b := tip + d * maxf(reach - (tip - p.position).dot(d), 22.0)
-		var head := a.lerp(b, lerpf(0.5, 1.0, minf(1.0, t / 0.2)))
-		var wide := w * (1.0 - 0.6 * t)
-		Ink.taper(ci, a.lerp(head, t * t), head, wide * 0.3, wide, Pal.MEDIC)
-		var k := 1.0 - (1.0 - t) * (1.0 - t)
-		for i in drops:
-			var s := float(i) - 0.5 * float(drops - 1)
-			var dv := (d + d.orthogonal() * s * 0.34).normalized()
-			Look.drop(ci, b + dv * (34.0 - 5.0 * absf(s)) * k, -dv, 5.4 * (1.0 - 0.75 * t)), life)
+		Brush.line(ci, art, mini(int(t * float(art.frames)), art.frames - 1), 0, a, b, w if d.x >= 0.0 else -w, Pal.MEDIC), life)
 
 
-## 1. One flat streak past the needle.
+## 1. The needle's way: a black line in a wet sheath, and beads run off it.
 func _fx_jab(p: Player, reach: float) -> void:
-	_streak(p, reach, 46.0, 17.0, 0.13)
+	_streak(p, _art(&"jab"), reach, 50.0, 30.0, 0.15)
 
 
-## 2. A narrow crescent that goes up with the needle.
+## 2. Medicine flung off the needle on its way up: a sheet that hangs in the air and drips.
 func _fx_rise(p: Player, reach: float) -> void:
-	G.fx.slash(p.position + Vector2(0.0, -40.0), p.aim.angle() - 0.10 * float(p.facing), reach * 0.98, 152.0,
-		{"col": Pal.MEDIC, "thick": 17.0, "life": 0.15, "sweep": -float(p.facing), "squash": 0.9, "follow": p})
-	G.fx.dust(p.position, 3, 90.0)
+	G.fx.slash(p.position + Vector2(0.0, -40.0), p.aim.angle() - 0.10 * float(p.facing), reach * 0.98, 145.0,
+		{"art": _art(&"rise"), "col": Pal.MEDIC, "thick": 27.0, "life": 0.2, "sweep": -float(p.facing), "squash": 0.9, "follow": p})
 
 
-## 3. The beat before the push: three drops off the needle.
+## 3. The beat before the push: one fat drop leaps off the needle, and two that come after it as they can.
 func _fx_ready(p: Player) -> void:
 	var at := _tip_at(p)
 	var f := float(p.facing)
 	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
-		for i in 3:
-			var x := (float(i) - 0.7) * 9.0 * f
-			var c := at + Vector2(x * (0.4 + t), -26.0 * t * (1.0 - 0.2 * float(i)) + 34.0 * t * t)
-			Look.drop(ci, c, Vector2.DOWN, 4.4 * (1.0 - 0.6 * t)), 0.15)
+		_flung(ci, at, Vector2(7.0 * f, -40.0), t, 7.4)
+		if t > 0.2:
+			_flung(ci, at, Vector2(-13.0 * f, -23.0), t - 0.2, 4.2)
+		if t > 0.42:
+			_flung(ci, at, Vector2(20.0 * f, -12.0), t - 0.42, 3.0), 0.2)
 
 
-## ... and the push: a long streak through the whole line, a splash of drops where it ends.
+## One drop thrown from `at` with `v`, at `t` of its short life: it falls over, and its point is always behind it.
+static func _flung(ci: CanvasItem, at: Vector2, v: Vector2, t: float, r: float) -> void:
+	var g := 46.0
+	Look.drop(ci, at + v * t + Vector2(0.0, g * t * t), v + Vector2(0.0, 2.0 * g * t), r * (1.0 - 0.45 * t))
+
+
+## ... and the push: a rope of medicine through the whole line; its head splits and it breaks up into drops.
 func _fx_push(p: Player, reach: float) -> void:
-	_streak(p, reach, 40.0, 30.0, 0.18, 5)
-	G.fx.dust(p.position - p.aim * 16.0, 4, 120.0)
+	_streak(p, _art(&"push"), reach * 1.06, 34.0, 62.0 if not awakened else 76.0, 0.24)
+	G.fx.play(_art(&"start"), p.position - p.aim * 6.0, p.aim, 30.0, 0.18, {"under": true, "col": Pal.MEDIC, "flip": p.aim.x < 0.0})
 
 
 ## Awakened: the medicine splashes round the one it went into, on the floor behind the bodies.
 func _fx_cloud(at: Vector2, r: float) -> void:
-	var turn := at.x * 0.01
-	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
-		var k := 1.0 - pow(1.0 - minf(1.0, t / 0.6), 3.0)
-		Look.splash(ci, at, lerpf(r * 0.35, r, k), turn, 6.0 * (1.0 - smoothstep(0.6, 1.0, t)), Pal.MEDIC), 0.24, true)
+	G.fx.play(_art(&"splat"), at, Vector2.RIGHT, r * 0.96, 0.26, {"under": true, "col": Pal.MEDIC})
 
 
-## Poison has gone in: a drop over the body.
+## Poison has gone in: it froths up out of the body.
 func _fx_poison(e: Enemy) -> void:
-	G.fx.sparks(e.chest(), Vector2.UP, 3, Pal.MEDIC, 260.0, 1.2, 0.16, 3.2)
+	G.fx.play(_art(&"bubble"), e.chest() + Vector2(0.0, -4.0), Vector2.RIGHT, 19.0, 0.3, {"col": Pal.MEDIC, "follow": e})
 
 
-## Every tick lets one small drop go.
+## Every tick one bubble comes up and goes pop.
 func _fx_poison_tick(e: Enemy) -> void:
-	var at := e.chest() + Vector2(float((e.seed_id * 7 + int(G.t * 2.0) * 5) % 19) - 9.0, -8.0)
-	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
-		Look.drop(ci, at + Vector2(0.0, -16.0 * t), Vector2.DOWN, 4.6 * (1.0 - t * t)), 0.34)
+	var at := e.chest() + Vector2(float((e.seed_id * 7 + int(G.t * 2.0) * 5) % 19) - 9.0, -e.body_h * 0.18)
+	G.fx.play(_art(&"bubble"), at, Vector2.RIGHT, 15.0, 0.36, {"col": Pal.MEDIC, "follow": e})
 
 
-## It goes over: a short arc of drops from the dead one to the next.
+## It goes over: a spurt of it leaps from the dead one to the next.
 func _fx_spread(e: Enemy, to: Enemy) -> void:
 	var a := e.chest()
 	var b := to.chest()
+	var way := PackedVector2Array()
+	for i in 9:
+		var u := float(i) / 8.0
+		way.append(a.lerp(b, u) + Vector2(0.0, -46.0 * 4.0 * u * (1.0 - u)))
+	var art := _art(&"push")
 	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
-		for i in 3:
-			var u := clampf(t * 1.35 - 0.12 * float(i), 0.0, 1.0)
-			if u <= 0.0 or u >= 1.0:
-				continue
-			var c := a.lerp(b, u) + Vector2(0.0, -44.0 * 4.0 * u * (1.0 - u))
-			Look.drop(ci, c, (a - b).normalized(), 6.4 - 1.4 * float(i)), 0.26)
+		Brush.lay(ci, art, mini(int(t * 4.0), 3), 0, way, 40.0 if b.x >= a.x else -40.0, Pal.MEDIC, Brush.PLAIN, 0.0), 0.26)
 
 
-## The bottle bursts: the outline of the splash, drops thrown over its edge, the glass in two strokes.
+## The bottle bursts: the medicine shoots out over the floor under everyone's feet, the glass jumps up.
 func _fx_burst(at: Vector2, r: float) -> void:
-	var turn := at.x * 0.013
 	Sfx.play(&"shield_break", 0.8, 1.35)
 	Sfx.play(&"hit_heavy", 0.5, 1.3)
-	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
-		var k := 1.0 - pow(1.0 - minf(1.0, t / 0.45), 3.0)
-		var fade := 1.0 - smoothstep(0.62, 1.0, t)
-		Look.splash(ci, at, lerpf(r * 0.3, r, k), turn, 10.0 * fade, Pal.MEDIC), 0.3, true)
-	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
-		var k := 1.0 - (1.0 - t) * (1.0 - t)
-		for i in 7:
-			var dv := Vector2.from_angle(turn + float(i) * TAU / 7.0 + 0.2 * sin(float(i) * 2.4))
-			var far := r * (0.72 + 0.22 * sin(float(i) * 1.9))
-			var up := -46.0 * 4.0 * k * (1.0 - k) * (0.7 + 0.3 * sin(float(i)))
-			Look.drop(ci, at + dv * lerpf(r * 0.2, far, k) + Vector2(0.0, up - 12.0 * (1.0 - k)), -dv, 7.0 * (1.0 - 0.7 * t * t)), 0.32)
+	G.fx.play(_art(&"splat"), at, Vector2.RIGHT, r * 0.97, 0.34, {"under": true, "col": Pal.MEDIC})
+	G.fx.play(_art(&"glass"), at + Vector2(0.0, -16.0), Vector2.RIGHT, r * 0.62, 0.3, {"col": Pal.MEDIC, "grow": 0.15})
 	G.fx.kick(Vector2.DOWN, 5.0)
 	G.fx.shake(0.22)
 	G.haptic(1)
 
 
-## The treatment works: one plus that pops over him, and what it gave back.
+## The treatment works: a bandage flies in, goes round his body twice, is pulled tight and tied; a plus is painted over
+## him, and what it gave back.
 func _fx_treat(p: Player, got: float) -> void:
 	Sfx.play(&"heal", 0.8, 1.1)
 	var y := -p.body_h - 26.0
+	var turn := PackedVector2Array()
+	turn.resize(9)
+	for over: bool in [false, true]:
+		G.fx.custom(func(ci: CanvasItem, t: float) -> void:
+			if is_instance_valid(p):
+				_draw_wrap(ci, p, t, over, turn), 0.62, not over)
+	G.fx.play(_art(&"plus"), p.position + Vector2(0.0, y - 3.0), Vector2.RIGHT, 14.5, 0.46, {"col": Pal.MEDIC, "follow": p})
+	if got >= 1.0:
+		G.fx.text(p.position + Vector2(20.0, y), "+%d" % int(round(got)), Pal.MEDIC, 28, 0.7)
+
+
+const WRAP_HALVES := 5               # half turns round his body
+const WRAP_T := 0.62                 # by then they are on
+
+## The bandage round his body at `t` (0..1) of the treatment: the half turns behind him (`over` false) or in front of him,
+## the loose end that is still flying, and the knot at the end. `w` = the path it is laid along (nine points, reused).
+func _draw_wrap(ci: CanvasItem, p: Player, t: float, over: bool, w: PackedVector2Array) -> void:
+	var f := int(G.t * 12.0) % 3
+	var side := float(p.facing)
+	var hip := p.position + Vector2(p.j.p[Rig.J_HIP].x * side, p.j.p[Rig.J_HIP].y)
+	var sh := p.position + Vector2(p.j.p[Rig.J_SH].x * side, p.j.p[Rig.J_SH].y)
+	var on := minf(t / WRAP_T, 1.0) * float(WRAP_HALVES)
+	var tight := lerpf(1.0, 0.52, smoothstep(WRAP_T - 0.1, WRAP_T + 0.06, t))
+	var last := w.size() - 1
+	for h in WRAP_HALVES:
+		var k := on - float(h)
+		if k <= 0.0 or (h % 2 == 0) != over:
+			continue
+		# one half turn, its head at `k` of it; front ones hang low, the ones behind him run high
+		var end := minf(k, 1.0)
+		var bow := 7.0 if over else -5.0
+		for i in w.size():
+			var u := end * float(i) / float(last)
+			var a := (float(h) + u) / float(WRAP_HALVES)
+			var c := hip.lerp(sh, 0.12 + 0.66 * a)
+			var x := cos(u * PI) * (25.0 if over else -25.0) * side * tight
+			w[i] = c + Vector2(x, sin(u * PI) * bow)
+		Brush.lay(ci, _art(&"band"), (f + h) % 3, 0, w, 15.0 if (w[last] - w[0]).x >= 0.0 else -15.0, Pal.MEDIC)
+	if on < float(WRAP_HALVES):
+		# the end that is still in the air streams after its own head
+		var h := int(on)
+		if (h % 2 == 0) == over:
+			var u := on - float(h)
+			var c := hip.lerp(sh, 0.12 + 0.66 * on / float(WRAP_HALVES))
+			var s := (1.0 if over else -1.0) * side
+			var q := c + Vector2(cos(u * PI) * 25.0 * s, sin(u * PI) * (7.0 if over else -5.0))
+			for i in w.size():
+				var v := 1.0 - float(i) / float(last)
+				w[i] = q + Vector2(-s * 52.0 * v, (-14.0 - 12.0 * float(f % 2)) * v * v + 8.0 * sin(v * PI))
+			Brush.lay(ci, _art(&"tail"), f, 0, w, 19.0 if s < 0.0 else -19.0, Pal.MEDIC)
+	elif over and t < 0.97:
+		var u := (t - WRAP_T) / (1.0 - WRAP_T)
+		Brush.put(ci, _art(&"knot"), mini(int(u * 4.0), 2), 0, hip.lerp(sh, 0.72) + Vector2(4.0 * side, 0.0), Vector2.RIGHT, 21.0 * (1.2 - 0.2 * minf(u * 5.0, 1.0)), Pal.MEDIC)
+
+
+## 치료하고 밀치기: the bandage cracks round him like a whip and throws them back.
+func _fx_shove(p: Player, r: float) -> void:
+	var a0 := PI * (0.9 if p.facing > 0 else 0.1)
+	var s := float(p.facing)
+	var art := _art(&"whip")
 	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
 		if not is_instance_valid(p):
 			return
-		var k := 1.35 - 0.35 * minf(1.0, t / 0.25) if t < 0.7 else lerpf(1.0, 0.0, (t - 0.7) / 0.3)
-		Look.plus(ci, p.position + Vector2(-20.0, y - 14.0 * t), Vector2.RIGHT, 13.0 * k, 1.0, 2.6 if k > 0.4 else 0.0), 0.5)
-	if got >= 1.0:
-		G.fx.text(p.position + Vector2(16.0, y), "+%d" % int(round(got)), Pal.MEDIC, 28, 0.7)
-
-
-func _fx_shove(p: Player, r: float) -> void:
-	G.fx.ring(p.position, r * 0.3, r, 0.2, Pal.MEDIC, 8.0, 1.0)
-	G.fx.dust(p.position, 6, 170.0)
+		var k := 1.0 - pow(1.0 - minf(t / 0.6, 1.0), 3.0)
+		var head := a0 + s * TAU * 1.05 * k
+		var f := 2 if t > 0.76 else int(t * 9.0) % 2
+		Brush.arc(ci, art, f, 0, p.position + Vector2(0.0, -8.0), lerpf(r * 0.5, r * 0.9, k), head, head - s * minf(TAU * 0.8, TAU * 1.05 * k + 0.3), 40.0, Pal.MEDIC, 0.72), 0.3, true)
+	G.fx.dust(p.position, 5, 170.0)
 
 
 func _fx_cine_begin(p: Player) -> void:
 	G.fx.dim(0.6)
 	G.fx.letterbox(true)
 	G.fx.base_zoom = 1.25
-	G.fx.ring(p.position, 160.0, 24.0, 0.25, Pal.MEDIC, 5.0)
+	# a bandage draws in round him
+	var art := _art(&"whip")
+	var at := p.position
+	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
+		var head := -0.4 + 5.0 * t
+		Brush.arc(ci, art, int(t * 7.0) % 2, 0, at, lerpf(150.0, 26.0, t * t), head, head - 4.4 * (1.0 - 0.6 * t), 38.0, Pal.MEDIC, 0.45), 0.3, true)
 
 
 func _fx_cine_down(p: Player) -> void:
-	G.fx.ring(p.position, 12.0, 130.0, 0.26, Pal.MEDIC, 7.0, 0.3)   # flat: it stays under his face
+	G.fx.play(_art(&"splat"), p.position, Vector2.RIGHT, 118.0, 0.3, {"under": true, "col": Pal.MEDIC, "squash": 0.42})   # flat: it stays under his face
 	G.fx.dust(p.position, 6, 150.0)
 	G.fx.shake(0.35)
 
 
 func _fx_cine_grow(p: Player) -> void:
-	var at := p.to_world(p.j.p[Rig.J_HA_F]) + Vector2(0.0, -24.0)
-	G.fx.burst(at, 60.0, Pal.MEDIC, Pal.LIGHT, 0.16)
+	var at := p.to_world(p.j.p[Rig.J_HA_F]) + Vector2(0.0, -34.0)
+	G.fx.play(_art(&"plus"), at + Vector2(0.0, -74.0), Vector2.RIGHT, 44.0, 0.36, {"col": Pal.MEDIC})
 	G.fx.sparks(at, Vector2.UP, 8, Pal.MEDIC, 420.0, 1.6, 0.26, 4.0)
 
 
-## Up it goes: two jets of medicine shoot from the needles and fall round him.
+## Up it goes: medicine shoots out of the needles, leans over and comes down round him in drops.
 func _fx_cine_raise(p: Player) -> void:
 	var top := _tip_at(p)
 	G.fx.base_zoom = 1.0
-	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
-		for i in 11:
-			var s := (float(i) - 5.0) / 5.0
-			var u := clampf(t * 1.2 - 0.04 * float(i % 3), 0.0, 1.0)
-			if u <= 0.0 or u >= 1.0:
-				continue
-			var c := top + Vector2(s * 190.0 * u, -230.0 * u * (1.0 - 0.32 * absf(s)) + 300.0 * u * u)
-			var v := Vector2(s * 190.0, -230.0 * (1.0 - 0.32 * absf(s)) + 600.0 * u)
-			Look.drop(ci, c, v.normalized(), 9.0 * (1.0 - 0.6 * u), Pal.MEDIC, 2.4 if i % 2 == 0 else 0.0), 0.6)
-	G.fx.ring(p.position, 30.0, 560.0, 0.34, Pal.MEDIC, 12.0, 1.0)
-	G.fx.ring(p.position, 20.0, 380.0, 0.4, Pal.DARK, 6.0, 1.0)
+	G.fx.play(_art(&"fount"), top + Vector2(0.0, 6.0), Vector2.RIGHT, 176.0, 0.62, {"col": Pal.MEDIC})
+	G.fx.play(_art(&"splat"), p.position, Vector2.RIGHT, 300.0, 0.42, {"under": true, "col": Pal.MEDIC, "squash": 0.5})
 	G.fx.shake(0.9)
 	G.fx.flash(Pal.LIGHT, 0.4, 0.2)
 	G.fx.dim(0.0)
