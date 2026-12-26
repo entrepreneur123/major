@@ -75,7 +75,7 @@ func tick(dt: float) -> void:
 
 
 # ======== LOOK ========
-# Placeholder barrel: 22 × 26, two bands, a blinking fuse spark. Everything below is re-skinned.
+# The barrel: 22 × 26, two bands, and the fuse, which spits (the brush drawings of the pirate's book).
 
 func _draw() -> void:
 	var w := 11.0 * (1.2 if big else 1.0)
@@ -94,14 +94,11 @@ func _draw() -> void:
 	Ink.stroke(self, top, top + Vector2(4.0, -7.0), 2.5, Pal.DARK)
 	var rate := 14.0
 	if fuse_total > 0.0 and landed:
-		rate = lerpf(34.0, 14.0, clampf(fuse / fuse_total, 0.0, 1.0))
-	if int(age * rate) % 2 == 0:
-		Ink.disc(self, top + Vector2(4.0, -8.0), 4.0, Pal.PIRATE)
-		Ink.disc(self, top + Vector2(4.0, -8.0), 2.0, Pal.LIGHT)
+		rate = lerpf(30.0, 14.0, clampf(fuse / fuse_total, 0.0, 1.0))
+	Brush.put(self, Brush.art(&"pirate", &"spark"), int(age * rate) % 3, 0, top + Vector2(4.0, -9.0), Vector2.RIGHT, 12.0, Pal.PIRATE)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
-## The look has no glow (nothing soft, nothing see-through): the fuse spark is the flat blinking
-## dot drawn above. The hook stays so callers keep working.
+## The look has no glow (nothing soft, nothing see-through): the fuse spark is drawn above. The hook stays so callers keep working.
 func draw_glow(_ci: CanvasItem) -> void:
 	pass
