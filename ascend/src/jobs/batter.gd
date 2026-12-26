@@ -26,7 +26,9 @@ const BACK_SPEED := 900.0
 const BACK_RANGE := 640.0
 const BACK_WIDE := 22.0           # deg: the swing is this much wider for a shot than for a body
 const SHELL_H := 175.0            # a falling shell is in reach of the bat from this height down
+const SHELL_LATE := 0.105         # ... until this long before it lands: after that its blast comes anyway (Mortar._watch_shells)
 const SWAT_LEAD := 58.0           # he swings so that the bat meets the shot this far ahead of him
+const SHELL_AT := 74.0            # ... and a falling shell meets it here, near its end
 
 # --- basics ---
 const DUR: Array[float] = [0.46, 0.45, 0.58]
@@ -53,7 +55,7 @@ const HR_HALF := 88.0
 const HR_MULT := 4.0
 const HR_GUARD := 0.4             # part of a hit taken away while he winds up
 const FLY := 260.0                # px an ordinary body flies
-const FLY_ELITE := 1.0 / 3.0
+const FLY_ELITE := 1.0 / 3.0      # the big ones: this part of the way and of the time off their feet
 const FLY_MULT := 1.0             # what a flying body does to those it flies into
 const FLY_DEAD := 200.0           # ... one that the bat has killed flies this far
 const FLY_PAD := 6.0
@@ -388,9 +390,9 @@ func _open_back(p: Player, reach: float, half_deg: float) -> void:
 	_hit_back(p)
 
 
-## A shell that is still high up is nobody's: only its last stretch is in reach.
+## A shell that is still high up is nobody's, and one that is about to burst neither.
 static func _in_reach(pr: Projectile) -> bool:
-	return pr.team == 1 and not pr.dead and (not pr.lob or (pr.height <= SHELL_H and pr.age > pr.lob_dur * 0.5))
+	return pr.team == 1 and not pr.dead and (not pr.lob or (pr.height <= SHELL_H and pr.age > pr.lob_dur * 0.5 and pr.lob_dur - pr.age > SHELL_LATE))
 
 
 func _hit_back(p: Player) -> void:
@@ -402,15 +404,17 @@ func _hit_back(p: Player) -> void:
 
 
 func _send_back(p: Player, pr: Projectile) -> void:
-	var at := pr.position
+	# a shell comes down on him: it meets the bat in front of him, not over his head
+	var at := p.position + p.aim * SHELL_AT if pr.lob else pr.position
+	var up := minf(pr.height, 46.0)
 	pr.dead = true
 	var to := p.world.nearest_enemy(at)
 	var dir := (to.position - at).normalized() if to != null and to.position.distance_squared_to(at) > 1.0 else p.aim
 	var h := Hit.make(&"proc", _back_mult, &"shot").with_tag(&"batter_back").with_knock(26.0).with_accent(Pal.BATTER)
 	h.melee = false
 	p.world.shoot({"team": 0, "pos": at, "vel": dir * BACK_SPEED, "radius": 11.0, "range": BACK_RANGE, "hit": h,
-		"height": minf(pr.height, 64.0), "draw_fn": _draw_shot_back})
-	_fx_back(p, at + Vector2(0.0, -minf(pr.height, 90.0)), dir)
+		"height": up, "draw_fn": _draw_shot_back})
+	_fx_back(p, at + Vector2(0.0, -up), dir)
 
 
 ## Nobody in reach, but a shot is coming at him: he swings so that the bat meets it.
@@ -462,7 +466,7 @@ func _swing_hit(p: Player, step: int, feel: StringName, hop: float) -> Hit:
 
 ## p.melee(), with the end of the bat told apart (전용: 방망이 끝으로).
 func _strike(p: Player, h: Hit, reach: float, half: float, step: int) -> Hit:
-	if has_trait(&"tip") and not p.world.enemies_in_sector(p.position, reach * p.area(), p.aim, deg_to_rad(half)).is_empty():
+	if has_trait(&"tip"):
 		h.extra["tip"] = reach * p.area() * TR_TIP_FROM
 	if p.melee(h, reach, half) > 0 and step >= 0:
 		_note_landed(p, step)
@@ -604,8 +608,9 @@ func _homer(p: Player, h: Hit, reach: float, crash: float) -> void:
 			_fly.append({"e": null, "at": e.position, "dir": d, "v": sqrt(2.0 * Fx.CORPSE_DECEL * FLY_DEAD), "r": e.radius, "t": 0.0})
 		elif not e.armor:
 			# in the middle of its own blow or not: it is off its feet, and does nothing until it is down again
-			e.stun(FLY_STUN)
-			e.knockback(d, FLY * (FLY_ELITE if e.is_elite else 1.0), 26.0)
+			var k := FLY_ELITE if e.is_elite or e.is_champ else 1.0
+			e.stun(FLY_STUN * k)
+			e.knockback(d, FLY * k, 26.0)
 			_fly.append({"e": e, "at": e.position, "dir": d, "v": 0.0, "r": e.radius, "t": 0.0})
 
 
@@ -1002,9 +1007,9 @@ func draw_accessory(ci: CanvasItem, j: Rig.Joints) -> void:
 
 # --- effects (every G.fx call lives here) ---------------------------------------------------------------------------
 
-## Level round him: a long flat crescent.
+## Level in front of him: a long flat crescent whose upper end stays clear of his face.
 func _fx_flat(p: Player, r: float) -> void:
-	G.fx.slash(p.position + Vector2(0.0, -42.0), p.aim.angle() + 0.1 * float(p.facing), r * 1.06, 172.0,
+	G.fx.slash(p.position + Vector2(0.0, -42.0), p.aim.angle() + 0.24 * float(p.facing), r * 1.06, 138.0,
 		{"col": Pal.BATTER, "thick": 23.0, "life": 0.15, "sweep": -float(p.facing), "squash": 0.38, "follow": p})
 
 
@@ -1019,7 +1024,7 @@ func _fx_down(p: Player, r: float) -> void:
 func _fx_up(p: Player, r: float) -> void:
 	G.fx.slash(p.position + Vector2(0.0, -46.0), p.aim.angle() - 0.25 * float(p.facing), r * 1.05, 176.0,
 		{"col": Pal.BATTER, "thick": 27.0, "life": 0.16, "sweep": -float(p.facing), "squash": 0.78, "follow": p})
-	_fx_rays(p.position + p.aim * 66.0 + Vector2(0.0, -58.0), 12.0, 44.0, 6, p.aim.angle() + 0.3, TAU, 6.0, 0.14)
+	_fx_rays(p.position + p.aim * 66.0 + Vector2(0.0, -58.0), 12.0, 44.0, 6, p.aim.angle() + 0.3 * float(p.facing), 3.6, 6.0, 0.14)
 	G.fx.dust(p.position - p.aim * 12.0, 3, 100.0)
 
 
@@ -1046,11 +1051,11 @@ func _draw_ball_jump(pr: Projectile) -> void:
 	Look.ball(pr, c, Look.BALL_R, pr.age * 22.0)
 
 
-## Nobody left to jump to: it hops off the body and is gone.
+## Nobody left to jump to: it pops up off the body and is gone (not back over his own face).
 func _fx_ball_off(at: Vector2, vel: Vector2) -> void:
 	var side := -signf(vel.x) if absf(vel.x) > 1.0 else 1.0
 	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
-		Look.ball(ci, at + Vector2(side * 46.0 * t, -38.0 - 96.0 * t + 104.0 * t * t), Look.BALL_R * (1.0 - 0.35 * t * t), t * 9.0), 0.26)
+		Look.ball(ci, at + Vector2(side * 22.0 * t, -38.0 - 130.0 * t + 56.0 * t * t), Look.BALL_R * (1.0 - 0.35 * t * t), t * 9.0), 0.26)
 
 
 ## A shot that goes home: a dark core in his colour with a long tail.
@@ -1125,10 +1130,10 @@ func _fx_crash(at: Vector2, dir: Vector2) -> void:
 
 
 func _fx_leg_ball(p: Player) -> void:
-	_fx_rays(p.position + p.aim * 36.0 + Vector2(0.0, -48.0), 9.0, 34.0, 6, p.aim.angle() + 0.3, TAU, 5.0, 0.13)
+	_fx_rays(p.position + p.aim * 58.0 + Vector2(0.0, -48.0), 9.0, 34.0, 6, p.aim.angle(), 3.6, 5.0, 0.13)
 
 
-## Handed down: his bat comes round once, held by nobody.
+## Handed down: his bat comes round once in the fist of the other job.
 func _fx_leg_bat(p: Player, r: float) -> void:
 	var f := float(p.facing)
 	var c := p.position + Vector2(0.0, -46.0)
@@ -1162,7 +1167,8 @@ func _fx_cine_point(p: Player) -> void:
 
 func _fx_cine_grow(p: Player) -> void:
 	var tip := p.to_world(p.j.tip(Look.TIP * 0.8))
-	_fx_rays(tip, 34.0, 84.0, 10, 0.2, TAU, 8.0, 0.3)
+	# all round it but on the side of his face
+	_fx_rays(tip, 34.0, 84.0, 9, -PI * 0.5 + 0.8 * float(p.facing), 4.2, 8.0, 0.3)
 	G.fx.shake(0.3)
 
 
@@ -1171,7 +1177,7 @@ func _fx_cine_hit(p: Player) -> void:
 	var at := p.position + Vector2(float(p.facing) * 66.0, -62.0)
 	var d := Vector2(float(p.facing) * 0.62, -0.78)
 	G.fx.base_zoom = 1.0
-	_fx_rays(at, 24.0, 120.0, 10, d.angle(), TAU, 11.0, 0.24)
+	_fx_rays(at, 24.0, 120.0, 8, d.angle() + 0.4 * float(p.facing), 2.4, 11.0, 0.24)
 	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
 		var c := at + d * (1500.0 * t)
 		Ink.taper(ci, c - d * minf(1500.0 * t, 260.0), c, 1.0, 15.0, Pal.BATTER)
@@ -1179,7 +1185,7 @@ func _fx_cine_hit(p: Player) -> void:
 	G.fx.slash(p.position + Vector2(0.0, -46.0), -0.3 if p.facing > 0 else PI + 0.3, 130.0, 210.0,
 		{"col": Pal.BATTER, "thick": 48.0, "life": 0.2, "sweep": -float(p.facing), "squash": 0.8})
 	G.fx.ring(p.position, 30.0, 560.0, 0.34, Pal.BATTER, 12.0, 1.0)
-	G.fx.ring(p.position, 20.0, 380.0, 0.4, Pal.DARK, 6.0, 1.0)
+	G.fx.ring(p.position, 130.0, 420.0, 0.4, Pal.DARK, 6.0, 1.0)      # wider than he is tall from the start: not through his face
 	G.fx.shake(0.9)
 	G.fx.flash(Pal.LIGHT, 0.4, 0.2)
 	G.fx.dim(0.0)
