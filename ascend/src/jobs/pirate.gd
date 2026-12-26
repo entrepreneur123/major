@@ -11,7 +11,7 @@ extends Job
 ##
 ## Layout: rules, numbers, poses and timing sit above the LOOK banner. Every drawing call, every
 ## G.fx call and every screen effect sits below it, one `_fx_*` function per moment. Hitstop and
-## slow-mo are game time, so they stay with the logic (G.world.add_hitstop / add_slowmo); shake,
+## slow-mo are game time, so they stay with the logic (G.fx.hitstop — the kit's freeze budget, shared with every other blow — / add_slowmo); shake,
 ## zoom and flash amounts are the constants below, read by the `_fx_*` functions.
 
 const KegScript := preload("res://src/jobs/pirate_keg.gd")
@@ -241,6 +241,7 @@ func _init() -> void:
 	glyph = "해"
 	base_stats = {"max_hp": 120.0, "atk": 10.0, "aspd": 0.9, "move": 235.0, "def": 0.08, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
 	skill_label = "화약통"
+	skill_icon = &"pirate_keg"
 	skill_cd = 9.0
 	combo_len = 4
 	aim_range = 150.0
@@ -318,7 +319,6 @@ func equip(p: Player) -> void:
 	p.on(&"pre_hit", _on_pre_hit, &"job")
 	p.on(&"hit", _on_hit, &"job")
 	p.on(&"kill", _on_kill, &"job")
-	p.on(&"dash_start", _on_dash, &"job")
 
 
 func basic(_p: Player, idx: int) -> Dictionary:
@@ -460,7 +460,7 @@ func _big_blast(c: Vector2, seq: int) -> void:
 	_fx_big_blast(c, r, seq)
 	Sfx.play(&"explosion_l", 0.9, 1.0 + 0.05 * mini(seq, 6))
 	G.world.strike_circle(c, r, h)
-	G.world.add_hitstop(BIG_STOP)
+	G.fx.hitstop(BIG_STOP)
 	G.haptic(2)
 	_after_blast(p)
 
@@ -518,7 +518,7 @@ func _chain_feel(link: int) -> void:
 	Sfx.play(&"explosion_s", 0.75, pow(2.0, float(mini(link, 7)) / 12.0))
 	if G.rt - _chain_stop_rt >= CHAIN_STOP_GAP:
 		_chain_stop_rt = G.rt
-		G.world.add_hitstop(CHAIN_STOP)
+		G.fx.hitstop(CHAIN_STOP)
 	G.haptic(1)
 
 
@@ -564,7 +564,7 @@ func _combo_hold(p: Player, _f: float, _dt: float) -> void:
 
 
 func _stop_basic(p: Player, sec: float) -> void:
-	G.world.add_hitstop(sec * clampf(pow(p.stats.get_stat(&"aspd"), -0.5), 0.5, 1.0))
+	G.fx.hitstop(sec * clampf(pow(p.stats.get_stat(&"aspd"), -0.5), 0.5, 1.0))
 
 
 func _s1_swing(p: Player) -> void:
@@ -782,7 +782,7 @@ func _keg_kick(p: Player) -> void:
 	if _keg == null or not is_instance_valid(_keg):
 		return
 	Sfx.play(&"keg_kick", 1.0)
-	G.world.add_hitstop(KEG_KICK_STOP)
+	G.fx.hitstop(KEG_KICK_STOP)
 	_fx_keg_kick(p, _keg.position, _keg_to)
 	_keg.call(&"lob", _keg_to, KEG_FLY, KEG_APEX)
 
@@ -810,7 +810,7 @@ func _keg_shot(p: Player) -> void:
 	_fx_keg_shot(p, _muzzle(p, _keg_pose, KEG_T_SHOT / KEG_DUR), c)
 	var n := G.world.strike_circle(c, r, h)
 	_fx_keg_boom(c, r, n)
-	G.world.add_hitstop(KEG_STOP if n > 0 else KEG_STOP * 0.5)
+	G.fx.hitstop(KEG_STOP if n > 0 else KEG_STOP * 0.5)
 	if n > 0:
 		G.world.add_slowmo(KEG_SLOW, KEG_STOP + KEG_SLOW_SEC)
 	G.haptic(3)
@@ -865,7 +865,7 @@ func _shell_land(p: Player, c: Vector2, i: int, n: int, cast: int) -> void:
 	var hits := G.world.strike_circle(c, r, h)
 	_fx_shell_land(c, r, i, n, hits)
 	Sfx.play(&"explosion_s", 0.9, 0.8 + 0.04 * i)
-	G.world.add_hitstop(SHELL_STOP)
+	G.fx.hitstop(SHELL_STOP)
 	G.haptic(2)
 	if i == n - 1 and hits > 0:
 		G.world.add_slowmo(0.4, SHELL_STOP + 0.12)          # the last shell closes the salvo
@@ -886,6 +886,7 @@ func awaken(p: Player) -> void:
 	p.refresh_stats()
 	p.heal(p.max_hp * 0.30, false)
 	skill_label = "일제 포격"
+	skill_icon = &"pirate_broadside"
 	skill_cd = 8.0
 	p.cd_skill.reset()
 
@@ -974,10 +975,6 @@ func _cine_end(_p: Player, _interrupted: bool) -> void:
 	_fx_awaken_end()
 
 
-func _on_dash(_dir: Vector2) -> void:
-	if awakened and _pl != null:
-		_fx_awake_ghost(_pl)
-
 
 # ---- legacies (sub job) -----------------------------------------------------------------------------------
 
@@ -1032,7 +1029,7 @@ func _legacy_keg(p: Player) -> void:
 		"aim": "keep", "aim_pose": 0.0, "cancel": 0.85, "on_start": _sub_start, "on_end": _sub_end,
 		"events": [{"t": rel, "fn": _sub_release}],
 	}
-	p.set_sub_skill("화약통", 12.0, _sub_cast)
+	p.set_sub_skill("화약통", 12.0, _sub_cast, &"sub_keg")
 
 
 func _sub_cast(_p: Player) -> Dictionary:
@@ -1087,7 +1084,7 @@ func _sub_boom(c: Vector2, r: float, cast: int) -> void:
 	Sfx.play(&"explosion_l", 0.95, 1.05)
 	var n := G.world.strike_circle(c, r, h)
 	_fx_sub_keg_boom(c, r, n)
-	G.world.add_hitstop(SUB_STOP if n > 0 else SUB_STOP * 0.5)
+	G.fx.hitstop(SUB_STOP if n > 0 else SUB_STOP * 0.5)
 	G.haptic(3)
 
 
@@ -1109,54 +1106,36 @@ func _woke() -> float:
 	return maxf(_look, 1.0 if awakened else 0.0)
 
 
+## The one piece of cloth left on him: the awakened hat's plume (the coat and its tails are gone —
+## the job shows by its hat and its weapons only).
 func _tick_cloth(p: Player, dt: float) -> void:
-	var hip := p.position + Vector2(p.j.p[Rig.J_HIP].x * p.facing, p.j.p[Rig.J_HIP].y)
 	var wind := Vector2(-p.facing * 240.0, 0.0) - p.vel * 1.4
-	_tail.update(hip + Vector2(-p.facing * 4.0, 0.0), dt, wind)
 	if _woke() > 0.0:
-		_tail2.update(hip + Vector2(-p.facing * 7.0, -3.0), dt, wind * 1.3, 180.0)
 		var head := p.position + Vector2(p.j.p[Rig.J_HEAD].x * p.facing, p.j.p[Rig.J_HEAD].y)
 		_plume.update(head + Vector2(-p.facing * 4.0, -24.0), dt, wind * 0.8 + Vector2(0.0, -620.0), 0.0)
 
 
 func draw_back(ci: CanvasItem, j: Rig.Joints) -> void:
-	var p := j.p
-	var k := _woke()
-	# coat body behind the torso line
-	Ink.taper(ci, p[Rig.J_NECK].lerp(p[Rig.J_HIP], 0.1), p[Rig.J_HIP] + Vector2(-2.0, 4.0), 13.0, 17.0 + 3.0 * k, Pal.MID)
-	if not _tail.ready:
-		# card / menu previews never tick the cloth: a still tail
-		Ink.taper(ci, p[Rig.J_HIP] + Vector2(-4.0, 0.0), p[Rig.J_HIP] + Vector2(-16.0, 30.0), 12.0, 4.0, Pal.MID)
-	_draw_gun(ci, j, k)
+	_draw_gun(ci, j, _woke())
 
 
 func draw_front(ci: CanvasItem, j: Rig.Joints) -> void:
-	var p := j.p
 	var k := _woke()
-	# boots: the lower 45 % of each shin, thick
-	for leg in 2:
-		var kn := p[Rig.J_KN_F] if leg == 0 else p[Rig.J_KN_B]
-		var ft := p[Rig.J_FT_F] if leg == 0 else p[Rig.J_FT_B]
-		Ink.stroke(ci, kn.lerp(ft, 0.55), ft, 9.0 * j.s, Pal.DARK)
-		Ink.stroke(ci, ft, ft + Vector2(5.0 * j.s, 0.0), 6.0 * j.s, Pal.DARK)
-	_draw_sash(ci, j)
 	_draw_cutlass(ci, j, k)
 	_draw_hat(ci, j, k)
-	_draw_eye(ci, j, k)
 
 
 func draw_world(ci: CanvasItem, p: Player) -> void:
 	if p == null:
 		return
 	var k := _woke()
-	_tail.draw(ci, p.position, Pal.MID, 12.0, 4.0)
 	if k > 0.0:
-		_tail2.draw(ci, p.position, Pal.a(Pal.PIRATE, 0.85 * k), 10.0, 2.0)
-		_plume.draw(ci, p.position, Pal.a(Pal.PIRATE_B, k), 7.0, 1.5)
+		# awakened: a plume on the hat
+		_plume.draw(ci, p.position, Pal.a(Pal.PIRATE_B, k), 6.0, 1.4)
 
 
+## On another main job: the sash at the hip.
 func draw_accessory(ci: CanvasItem, j: Rig.Joints) -> void:
-	_draw_eye(ci, j, 0.0)
 	_draw_sash(ci, j)
 
 
@@ -1168,44 +1147,41 @@ func _head_pt(j: Rig.Joints, x: float, y: float, s: float) -> Vector2:
 	return hd + fw * (x * s) - up * (y * s)
 
 
+## The hat (x = forward, y = up, px from where it sits on the head): a black bicorne seen from the
+## side — a low boat with both ends turned up and a soft peak, the front end the longer one.
+static var HAT_U: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
+	Vector2(-21.0, 8.6), Vector2(-14.5, 1.6), Vector2(-2.0, -2.4), Vector2(12.0, -0.4), Vector2(24.5, 9.4),
+	Vector2(15.0, 8.6), Vector2(9.0, 13.2), Vector2(0.5, 15.4), Vector2(-7.5, 13.0), Vector2(-13.0, 8.2),
+]), 3)
+## ... and the marks on it: a paper-white trim along the turned-up brim.
+static var TRIM_U: PackedVector2Array = Ink.open_curve(PackedVector2Array([
+	Vector2(-14.5, 6.0), Vector2(-6.0, 2.6), Vector2(4.0, 2.4), Vector2(16.5, 6.4),
+]), 3)
+
+
 func _draw_hat(ci: CanvasItem, j: Rig.Joints, k: float) -> void:
-	var s := j.s * (1.0 + 0.2 * k)
-	var a := _head_pt(j, -17.0, -9.0, s)
-	var b := _head_pt(j, -9.0, -13.0, s)
-	var c := _head_pt(j, -2.0, -21.0, s)
-	var d := _head_pt(j, 7.0, -13.0, s)
-	var e := _head_pt(j, 22.0, -9.0, s)
-	var f := _head_pt(j, 12.0, -4.0, s)
-	var g := _head_pt(j, -10.0, -4.0, s)
-	Ink.quad(ci, a, e, f, g, Pal.DARK)
-	Ink.quad(ci, a, b, d, e, Pal.DARK)
-	Ink.tri(ci, b, c, d, Pal.DARK)
-	Ink.stroke(ci, a, e, 2.0, Pal.DARK)
-	Ink.stroke(ci, g, f, 2.0 * j.s, Pal.PIRATE_B)
+	var s := j.s * (1.0 + 0.12 * k)
+	var hd := j.p[Rig.J_HEAD]
+	var up := (hd - j.p[Rig.J_NECK]).normalized()
+	var fw := Vector2(-up.y, up.x)
+	var base := hd + up * (j.head_r * 0.7)
+	Ink.form(ci, HAT_U, base, fw * s, up * s, Pal.DARK, Pal.DARK, 2.0, Vector2(0.0, 6.5))
+	Ink.line_form(ci, TRIM_U, base, fw * s, up * s, 1.7, Pal.PIRATE_B if k > 0.5 else Pal.LIGHT)
+	Ink.disc(ci, base + (fw * 1.0 + up * 9.6) * s, 1.9 * s, Pal.PIRATE_B if k > 0.5 else Pal.LIGHT)
 	if k > 0.0 and not _plume.ready:
-		Ink.taper(ci, c, c + Vector2(-14.0, -16.0) * s, 7.0 * k, 1.0, Pal.PIRATE_B)
-
-
-func _draw_eye(ci: CanvasItem, j: Rig.Joints, k: float) -> void:
-	var s := j.s
-	var eye := _head_pt(j, 5.0, -1.0, s)
-	if k < 0.8:
-		Ink.stroke(ci, _head_pt(j, -10.0, -6.0, s), _head_pt(j, 10.0, 1.0, s), 2.0 * s, Pal.LIGHT)
-		Ink.ellipse(ci, eye, 3.6 * s, 3.0 * s, Pal.LIGHT)
-	if k > 0.0:
-		Ink.disc(ci, eye, 4.0 * s * k, Pal.PIRATE)
-		Ink.disc(ci, eye, 2.2 * s * k, Pal.PIRATE_B)
-		Ink.taper(ci, eye, eye + Vector2(-8.0, -2.0) * s, 3.0 * k, 0.6, Pal.PIRATE_B)
+		var c := base + up * (16.0 * s)
+		Ink.taper(ci, c, c + (-fw * 14.0 + up * 15.0) * s, 6.0 * k, 1.0, Pal.PIRATE_B)
 
 
 func _draw_sash(ci: CanvasItem, j: Rig.Joints) -> void:
 	var hip := j.p[Rig.J_HIP]
 	var s := j.s
-	Ink.stroke(ci, hip + Vector2(-7.0, -4.0) * s, hip + Vector2(7.0, -1.0) * s, 5.0 * s, Pal.PIRATE)
-	Ink.taper(ci, hip + Vector2(-6.0, -3.0) * s, hip + Vector2(-11.0, 8.0) * s, 4.0 * s, 1.5, Pal.PIRATE)
+	Ink.stroke(ci, hip + Vector2(-6.0, -4.0) * s, hip + Vector2(6.0, -1.5) * s, 4.4 * s, Pal.PIRATE)
+	Ink.taper(ci, hip + Vector2(-5.0, -3.0) * s, hip + Vector2(-10.0, 8.0) * s, 3.6 * s, 1.2, Pal.PIRATE)
 
 
-## Curved cutlass: a quadratic bow with a 7 px belly, width 6 → 2, brass guard at the hand.
+## Curved cutlass: a paper-white blade with a belly inside one ink contour, and a knuckle guard
+## in the job's colour at the hand.
 func _draw_cutlass(ci: CanvasItem, j: Rig.Joints, k: float) -> void:
 	var h := j.hand(true)
 	var d := j.weapon_dir(true)
@@ -1214,39 +1190,52 @@ func _draw_cutlass(ci: CanvasItem, j: Rig.Joints, k: float) -> void:
 	var len := BLADE_LEN * s
 	var ctrl := h + d * len * 0.5 + n * 7.0 * s
 	var tip := h + d * len
-	var edge := Pal.PIRATE if k > 0.5 else Pal.DARK
+	var edge := Pal.DARK                                    # awakened too: the blade keeps its ink contour, only its inside turns
 	var core := Pal.PIRATE_B if k > 0.5 else Pal.LIGHT
 	var prev := h
 	for i in range(1, 6):
 		var u := float(i) / 5.0
 		var q := h.lerp(ctrl, u).lerp(ctrl.lerp(tip, u), u)
-		var w0 := lerpf(6.0, 2.0, float(i - 1) / 5.0) * s
-		var w1 := lerpf(6.0, 2.0, u) * s
-		Ink.taper(ci, prev, q, w0 + 4.0 + 3.0 * k, w1 + 3.0 + 3.0 * k, edge)
+		var w0 := _blade_w(float(i - 1) / 5.0) * s
+		var w1 := _blade_w(u) * s
+		Ink.taper(ci, prev, q, w0 + 3.6 + 2.0 * k, w1 + 3.0 + 2.0 * k, edge)
 		prev = q
-	prev = h
+	prev = h + d * 2.0 * s
 	for i in range(1, 6):
 		var u2 := float(i) / 5.0
-		var q2 := h.lerp(ctrl, u2).lerp(ctrl.lerp(tip, u2), u2)
-		Ink.taper(ci, prev, q2, lerpf(6.0, 2.0, float(i - 1) / 5.0) * s, lerpf(6.0, 2.0, u2) * s, core)
+		var q2 := h.lerp(ctrl, u2).lerp(ctrl.lerp(tip, minf(u2, 0.97)), u2)
+		Ink.taper(ci, prev, q2, _blade_w(float(i - 1) / 5.0) * s, _blade_w(u2) * s, core)
 		prev = q2
-	Ink.stroke(ci, h - n * 6.0 * s, h + n * 6.0 * s, 3.0 * s, Pal.PIRATE_B)
-	Ink.stroke(ci, h - d * 5.0 * s, h, 4.0 * s, Pal.DARK)
+	# the knuckle guard: a small bow from the grip's end round the fist
+	var g0 := h - d * 4.5 * s
+	var g1 := h + d * 2.5 * s
+	var gm := h - n * 7.5 * s
+	Ink.bow(ci, g0, gm, g1, 2.6 * s, Pal.PIRATE)
+	Ink.stroke(ci, g0, h, 4.0 * s, Pal.DARK)
 
 
-## Flintlock in the back hand (awakened: a 24 × 8 hand cannon).
+## Width of the cutlass's paper-white inside along the blade: it swells toward the far third (the
+## belly) and comes to a point.
+static func _blade_w(u: float) -> float:
+	return 3.4 + 2.2 * sin(clampf(u * 1.25, 0.0, 1.0) * PI) - 4.4 * u * u * u
+
+
+## Flintlock in the back hand (awakened: a longer, heavier barrel): an ink barrel and a curved
+## grip, cut free of the body by a paper edge. All ink: a coloured mouth showed as a stray fleck
+## between the legs whenever the body hid the barrel.
 func _draw_gun(ci: CanvasItem, j: Rig.Joints, k: float) -> void:
 	var h := j.hand(false)
 	var d := j.weapon_dir(false)
 	var n := Vector2(d.y, -d.x)
 	var s := j.s
 	var len := lerpf(GUN_LEN, GUN_LEN_AWAKE, k) * s
-	var w := lerpf(5.0, 8.0, k) * s
-	Ink.stroke(ci, h - d * 2.0 * s, h + d * len, w + 4.0, Pal.LIGHT)
-	Ink.stroke(ci, h, h - n * 7.0 * s - d * 2.0 * s, w + 3.0, Pal.LIGHT)
+	var w := lerpf(4.4, 7.0, k) * s
+	var butt := h - n * 7.5 * s - d * 3.0 * s
+	var bend := h - n * 1.0 * s - d * 3.0 * s
+	Ink.stroke(ci, h - d * 2.0 * s, h + d * len, w + 3.6, Pal.LIGHT)
+	Ink.bow(ci, h + d * 2.0 * s, bend, butt, w + 3.4, Pal.LIGHT)
 	Ink.stroke(ci, h - d * 2.0 * s, h + d * len, w, Pal.DARK)
-	Ink.stroke(ci, h, h - n * 7.0 * s - d * 2.0 * s, w - 1.0, Pal.DARK)
-	Ink.disc(ci, h + d * len, w * 0.5 + 1.0, Pal.PIRATE_B)
+	Ink.bow(ci, h + d * 2.0 * s, bend, butt, w + 0.4, Pal.DARK, w - 0.6)
 
 
 # ---- effects: one function per moment ----------------------------------------------------------------------
@@ -1260,27 +1249,25 @@ func _cut_col() -> Color:
 	return Pal.PIRATE if awakened else Pal.DARK
 
 
-## Shared explosion look: light core → hot flash disc → job-colour ring → smoke. size 0 / 1 / 2.
+## Shared explosion look, in the kit's hand: ONE flat burst on the ground under the figures (a
+## blast never hides who it hit) — the job's orange inside the ink contour, white opening in its
+## middle, its lobes flying off as petals — two strokes whipped round it, and the smoke as a round
+## puff over the keg: solid for a beat, then white in its contour, then gone. Nothing see-through.
+## size 0 / 1 / 2.
 func _boom(c: Vector2, r: float, size: int) -> void:
 	var fx := G.fx
-	# the shockwave runs along the GROUND (under the figures): a blast must never hide who it hit
+	fx.burst(c, r * 0.92, Pal.PIRATE, Pal.LIGHT, 0.16 + 0.02 * size, 0.62)
+	fx.ring(c, r * 0.9, r * 1.5, 0.3 + 0.04 * size, Pal.DARK, 5.0 + 2.0 * size, 0.6)
+	var ball := c + Vector2(0.0, -r * 0.2)
+	var sid := (int(c.x) * 3 + int(c.y) * 7) & 0xfff
 	fx.custom(func(ci: CanvasItem, u: float) -> void:
-		var outer := r * Mx.ease(Mx.E.OUT_QUINT, minf(1.0, u * 1.6))
-		var w := maxf(2.0, r * 0.45 * (1.0 - u))
-		Ink.ring(ci, c, maxf(1.0, outer - w * 0.5), w, Pal.PIRATE_B, 0.6), 0.26 + 0.05 * size, true)
-	fx.ring(c, r * 0.9, r * 1.5, 0.3 + 0.04 * size, Pal.PIRATE, 5.0 + 2.0 * size, 0.6)
-	var ball := c + Vector2(0.0, -r * 0.16)
-	fx.custom(func(ci: CanvasItem, u: float) -> void:
-		var k := 1.0 - u
-		var rr := r * (0.34 + 0.3 * Mx.ease(Mx.E.OUT_CUBIC, u))
-		Ink.disc(ci, ball, rr, Pal.a(Pal.PIRATE, 0.9 * k))
-		Ink.disc(ci, ball + Vector2(0.0, -rr * 0.1), rr * 0.74 * sqrt(k), Pal.a(Pal.PIRATE_B, minf(1.0, k * 1.6)))
-		Ink.disc(ci, ball + Vector2(0.0, -rr * 0.16), rr * 0.46 * k, Pal.LIGHT), 0.17 + 0.03 * size)
-	fx.star(c + Vector2(0.0, -18.0), r * 0.9, 7 + size, Pal.PIRATE_B, 0.12)
-	fx.sparks(c + Vector2(0.0, -22.0), Vector2.ZERO, 8 + 4 * size, Pal.PIRATE_B, 520.0 + 90.0 * size, 3.2, 0.3, 3.5)
-	fx.sparks(c + Vector2(0.0, -22.0), Vector2.ZERO, 4 + 2 * size, Pal.PIRATE, 420.0, 3.2, 0.26, 3.0)
-	fx.dust(c + Vector2(0.0, -10.0), 5 + 3 * size, 120.0 + 40.0 * size)
-	fx.scorch(c, r * 0.6)
+		var rr := r * (0.26 + 0.14 * Mx.ease(Mx.E.OUT_CUBIC, u))
+		if u < 0.3:
+			Fx.blob(ci, ball, rr, Pal.DARK, 7, sid, 1.0, 1.0, 0.0)
+		else:
+			Fx.blob(ci, ball + Vector2(0.0, -rr * 0.3 * u), rr * (1.0 + 0.2 * u), Pal.LIGHT, 7, sid + 1, 1.0, 1.0, Fx.LINE, Pal.DARK, 0.3), 0.15 + 0.03 * size, true)
+	fx.sparks(c + Vector2(0.0, -22.0), Vector2.ZERO, 8 + 4 * size, Pal.PIRATE, 520.0 + 90.0 * size, 3.2, 0.3, 3.5)
+	fx.sparks(c + Vector2(0.0, -22.0), Vector2.ZERO, 4 + 2 * size, Pal.DARK, 420.0, 3.2, 0.26, 3.0)
 
 
 ## Run: a dust puff per footfall.
@@ -1340,29 +1327,29 @@ func _fx_s3_slam(_p: Player, at: Vector2, dir: Vector2, n: int) -> void:
 func _fx_s3_wave(_p: Player, from: Vector2, to: Vector2, half: float) -> void:
 	var fx := G.fx
 	fx.thrust(from, to, half * 1.5, Pal.PIRATE, 0.18)
-	fx.thrust(from, to, half * 0.6, Pal.PIRATE_B, 0.14)
+	fx.thrust(from, to, half * 0.6, Pal.PIRATE, 0.14)
 	var dir := (to - from).normalized()
 	for i in 3:
 		var q := from.lerp(to, 0.3 + 0.3 * i)
 		fx.crack(q, 26.0, 3, 2.0)
 		fx.dust(q, 2, 90.0)
-	fx.sparks(to, dir, 5, Pal.PIRATE_B, 360.0, 0.5, 0.2, 3.0)
+	fx.sparks(to, dir, 5, Pal.PIRATE, 360.0, 0.5, 0.2, 3.0)
 
 
 ## S4: the hammer clicks back (0.15): a glint on the pistol.
 func _fx_s4_cock(p: Player) -> void:
-	G.fx.star(p.hand_world(false), 12.0, 4, Pal.PIRATE_B, 0.08)
+	G.fx.star(p.hand_world(false), 12.0, 4, Pal.PIRATE, 0.08)
 
 
 ## S4 strike frame, bullet `i` of `n`: muzzle star at `muzzle`, tracer to `to`, powder smoke.
 func _fx_s4_shot(p: Player, muzzle: Vector2, to: Vector2, dir: Vector2, i: int, _n: int) -> void:
 	var fx := G.fx
-	fx.line(muzzle, to, Pal.PIRATE_B, 10.0, 0.11)
+	fx.line(muzzle, to, Pal.PIRATE, 10.0, 0.11)
 	fx.line(muzzle, to, Pal.LIGHT, 4.0, 0.08)
 	if i == 0:
-		fx.star(muzzle + dir * 6.0, 26.0 * (1.3 if awakened else 1.0), 4, Pal.PIRATE_B, 0.05)
+		fx.star(muzzle + dir * 6.0, 26.0 * (1.3 if awakened else 1.0), 4, Pal.PIRATE, 0.05)
 		fx.star(muzzle + dir * 6.0, 14.0, 4, Pal.LIGHT, 0.05)
-		fx.sparks(muzzle, dir, 6, Pal.PIRATE_B, 520.0, 0.35, 0.14, 3.0)
+		fx.sparks(muzzle, dir, 6, Pal.PIRATE, 520.0, 0.35, 0.14, 3.0)
 		fx.dust(muzzle + dir * 10.0, 3, 70.0)
 		fx.dust(p.position - dir * 6.0, 2, 80.0)           # recoil skid
 
@@ -1379,19 +1366,19 @@ func _fx_s4_blast(c: Vector2, r: float, i: int, hits: int) -> void:
 
 ## One 화약 stack landed on `e` (now `n` stacks).
 func _fx_powder_add(e: Enemy, n: int) -> void:
-	G.fx.sparks(e.chest(), Vector2.UP, 2 if n < POWDER_MAX else 6, Pal.PIRATE_B, 180.0, 1.2, 0.16, 2.5)
+	G.fx.sparks(e.chest(), Vector2.UP, 2 if n < POWDER_MAX else 6, Pal.PIRATE, 180.0, 1.2, 0.16, 2.5)
 
 
 ## An enemy carrying the full five stacks sparks and sizzles (called every 0.14 s while it does).
 func _fx_powder_full(e: Enemy) -> void:
-	G.fx.sparks(e.chest() + Vector2(0.0, -e.body_h * 0.3), Vector2.UP, 2, Pal.PIRATE_B, 220.0, 1.4, 0.2, 2.5)
+	G.fx.sparks(e.chest() + Vector2(0.0, -e.body_h * 0.3), Vector2.UP, 2, Pal.PIRATE, 220.0, 1.4, 0.2, 2.5)
 
 
 ## 점화 with 1–4 stacks: the powder on `e` flashes off.
 func _fx_ignite(e: Enemy, stacks: int) -> void:
 	var c := e.chest()
-	G.fx.star(c, 16.0 + 5.0 * stacks, 5, Pal.PIRATE_B, 0.1)
-	G.fx.sparks(c, Vector2.ZERO, 2 * stacks, Pal.PIRATE_B, 300.0, 3.2, 0.2, 3.0)
+	G.fx.star(c, 16.0 + 5.0 * stacks, 5, Pal.PIRATE, 0.1)
+	G.fx.sparks(c, Vector2.ZERO, 2 * stacks, Pal.PIRATE, 300.0, 3.2, 0.2, 3.0)
 
 
 ## 대폭발 at `c`, radius `r`. `seq` = its place in a chain of simultaneous big blasts (0 = first).
@@ -1406,15 +1393,15 @@ func _fx_big_blast(c: Vector2, r: float, seq: int) -> void:
 ## 유폭 fuse: the corpse `e` swells bright for 0.15 s before it goes off. `link` = chain depth.
 func _fx_yupok_fuse(e: Enemy, _link: int) -> void:
 	var c := e.chest()
-	G.fx.ring(c, e.radius * 1.3, e.radius * 0.5, YUPOK_DELAY, Pal.PIRATE_B, 5.0, 1.0)
-	G.fx.sparks(c, Vector2.UP, 3, Pal.PIRATE_B, 200.0, 1.5, 0.15, 2.5)
+	G.fx.ring(c, e.radius * 1.3, e.radius * 0.5, YUPOK_DELAY, Pal.PIRATE, 5.0, 1.0)
+	G.fx.sparks(c, Vector2.UP, 3, Pal.PIRATE, 200.0, 1.5, 0.15, 2.5)
 
 
 ## 유폭 explosion at `c`, radius `r`; `link` = chain depth (0 = the first kill), it grows with the chain.
 func _fx_yupok(c: Vector2, r: float, link: int) -> void:
 	_boom(c, r, 0)
 	if link > 0:
-		G.fx.ring(c, r * 0.5, r * (1.2 + 0.08 * mini(link, 6)), 0.2, Pal.PIRATE_B, 4.0, 0.6)
+		G.fx.ring(c, r * 0.5, r * (1.2 + 0.08 * mini(link, 6)), 0.2, Pal.PIRATE, 4.0, 0.6)
 	if link >= 2:
 		G.fx.text(c + Vector2(0.0, -60.0), "연쇄 ×%d" % (link + 1), Pal.PIRATE, 18 + 2 * mini(link, 6), 0.7)
 	G.fx.shake(CHAIN_SHAKE, 0.6)
@@ -1442,9 +1429,9 @@ func _fx_keg_kick(_p: Player, from: Vector2, to: Vector2) -> void:
 func _fx_keg_land(_p: Player, c: Vector2, r: float, muzzle: Vector2) -> void:
 	var fx := G.fx
 	fx.dust(c, 6, 140.0)
-	fx.ring(c, r * 0.2, r, 0.22, Pal.PIRATE_B, 4.0, 1.0)
-	fx.custom(func(ci: CanvasItem, u: float) -> void:
-		Ink.ring(ci, c, r, 2.5, Pal.a(Pal.PIRATE, 0.8 * (1.0 - u))), KEG_T_SHOT - KEG_T_LAND, true)
+	fx.ring(c, r * 0.2, r, 0.22, Pal.PIRATE, 4.0, 1.0)
+	fx.custom(func(ci: CanvasItem, _u: float) -> void:
+		Fx.hoop(ci, c, r, 2.5, Pal.PIRATE, int(c.x * 3.0 + c.y)), KEG_T_SHOT - KEG_T_LAND, true)
 	fx.line(muzzle, c + Vector2(0.0, -14.0), Pal.PIRATE, 2.0, KEG_T_SHOT - KEG_T_LAND)
 
 
@@ -1452,9 +1439,9 @@ func _fx_keg_land(_p: Player, c: Vector2, r: float, muzzle: Vector2) -> void:
 func _fx_keg_shot(_p: Player, muzzle: Vector2, c: Vector2) -> void:
 	var fx := G.fx
 	var to := c + Vector2(0.0, -14.0)
-	fx.line(muzzle, to, Pal.PIRATE_B, 8.0, 0.1)
+	fx.line(muzzle, to, Pal.PIRATE, 8.0, 0.1)
 	fx.line(muzzle, to, Pal.LIGHT, 3.0, 0.08)
-	fx.star(muzzle, 28.0, 4, Pal.PIRATE_B, 0.05)
+	fx.star(muzzle, 28.0, 4, Pal.PIRATE, 0.05)
 	fx.dust(muzzle, 3, 70.0)
 
 
@@ -1474,24 +1461,63 @@ func _fx_keg_boom(c: Vector2, r: float, hits: int) -> void:
 		fx.flash(Pal.LIGHT, 0.14, 0.08)
 
 
-## Awakened skill: the ghost ship crosses the backdrop above the keg point `c`, moving along `sweep` (±1).
+## Awakened skill: the ghost ship crosses the backdrop above the keg point `c`, moving along
+## `sweep` (±1). A flat LINE drawing in the job's orange on the ground layer, under every figure:
+## it is there, it sails across, it is gone. Nothing of it is filled or see-through, so it never
+## hides a body or an enemy's red warning.
 func _fx_ship(c: Vector2, sweep: float) -> void:
 	G.fx.custom(func(ci: CanvasItem, u: float) -> void:
-		var a := sin(u * PI) * 0.32
-		var o := c + Vector2((u - 0.5) * 520.0 * sweep, -300.0)
-		var col := Pal.a(Pal.PIRATE, a)
-		Ink.quad(ci, o + Vector2(-170.0, 0.0), o + Vector2(170.0, 0.0), o + Vector2(130.0, 44.0), o + Vector2(-130.0, 44.0), col)
-		for m in 3:
-			var x := -90.0 + 90.0 * m
-			Ink.stroke(ci, o + Vector2(x, 0.0), o + Vector2(x, -150.0), 6.0, col)
-			Ink.quad(ci, o + Vector2(x - 44.0, -140.0), o + Vector2(x + 44.0, -140.0), o + Vector2(x + 54.0, -30.0), o + Vector2(x - 54.0, -30.0), col), 1.1, true)
+		_draw_ship(ci, c + Vector2((u - 0.5) * 520.0 * sweep, -300.0 + 5.0 * sin(u * 9.0)), sweep), 1.1, true)
+
+
+static var _ship := PackedVector2Array()
+
+
+## The ship's outline: a hull that rises to its bow, three masts, three sails full of wind.
+static func _draw_ship(ci: CanvasItem, o: Vector2, sweep: float) -> void:
+	if _ship.size() < 16:
+		_ship.resize(16)
+	var col := Pal.PIRATE
+	# hull: the deck line (sagging, rising to the bow) and the keel back under it
+	for i in 8:
+		var t := float(i) / 7.0
+		var x := lerpf(-170.0, 178.0, t)
+		_ship[i] = o + Vector2(x * sweep, 6.0 - 26.0 * t * t * t - 10.0 * (1.0 - t) * (1.0 - t))
+	for i in 8:
+		var t2 := float(i) / 7.0
+		var x2 := lerpf(150.0, -140.0, t2)
+		_ship[8 + i] = o + Vector2(x2 * sweep, 44.0 - 16.0 * absf(t2 * 2.0 - 1.0) * absf(t2 * 2.0 - 1.0))
+	Ink.loop(ci, _ship, 4.5, col, 16)
+	for m in 3:
+		var mx := (-92.0 + 92.0 * float(m)) * sweep
+		var top := o + Vector2(mx, -158.0)
+		Ink.taper(ci, o + Vector2(mx, 0.0), top, 5.5, 3.5, col)
+		# the sail: square on its yard, its foot and its leech blown forward
+		for i in 16:
+			var q := float(i) / 4.0
+			var side := int(q)
+			var f := q - float(side)
+			var pt: Vector2
+			match side:
+				0:
+					pt = Vector2(lerpf(-42.0, 42.0, f), -140.0)
+				1:
+					pt = Vector2(42.0 + 22.0 * sin(f * PI), lerpf(-140.0, -34.0, f))
+				2:
+					pt = Vector2(lerpf(42.0, -42.0, f) + 10.0 * sin(f * PI), -34.0 + 9.0 * sin(f * PI))
+				_:
+					pt = Vector2(-42.0 + 20.0 * sin(f * PI), lerpf(-34.0, -140.0, f))
+			_ship[i] = o + Vector2(mx + pt.x * sweep, pt.y)
+		Ink.loop(ci, _ship, 4.0, col, 16)
 
 
 ## Awakened skill: ground marker of shell `i` of `n` at `c` (radius `r`), `lead` seconds before it lands.
 func _fx_shell_mark(c: Vector2, r: float, lead: float, _i: int, _n: int) -> void:
 	G.fx.custom(func(ci: CanvasItem, u: float) -> void:
-		Ink.disc(ci, c, r * u, Pal.a(Pal.PIRATE, 0.22))
-		Ink.ring(ci, c, r, 3.0, Pal.a(Pal.PIRATE, 0.9)), lead, true)
+		# the player's own marker: two thin orange rings (the inner one closes on the outer as the
+		# shell falls). Never a filled disc: it must not hide an enemy's red warning under it
+		Fx.hoop(ci, c, r, 3.0, Pal.PIRATE, int(c.x * 3.0 + c.y))
+		Fx.hoop(ci, c, maxf(r * u - 2.0, 1.0), 2.0, Pal.PIRATE, int(c.x * 3.0 + c.y)), lead, true)
 	G.fx.custom(func(ci: CanvasItem, u: float) -> void:
 		var top := c + Vector2(-120.0, -900.0) * (1.0 - u)
 		Ink.taper(ci, top + Vector2(-16.0, -120.0), top, 1.0, 10.0, Pal.PIRATE)
@@ -1517,8 +1543,8 @@ func _fx_sub_throw(p: Player, from: Vector2, _to: Vector2) -> void:
 func _fx_sub_keg_land(c: Vector2, r: float, fuse: float) -> void:
 	G.fx.dust(c, 4, 110.0)
 	G.fx.custom(func(ci: CanvasItem, u: float) -> void:
-		Ink.disc(ci, c, r * u, Pal.a(Pal.PIRATE, 0.2))
-		Ink.ring(ci, c, r, 3.0, Pal.a(Pal.PIRATE, 0.9)), fuse, true)
+		Fx.hoop(ci, c, r, 3.0, Pal.PIRATE, int(c.x * 3.0 + c.y))
+		Fx.hoop(ci, c, maxf(r * u - 2.0, 1.0), 2.0, Pal.PIRATE, int(c.x * 3.0 + c.y)), fuse, true)
 
 
 ## Legacy keg explodes at `c`, radius `r`, hitting `hits` enemies.
@@ -1533,14 +1559,14 @@ func _fx_sub_keg_boom(c: Vector2, r: float, hits: int) -> void:
 		fx.flash(Pal.LIGHT, 0.1, 0.07)
 
 
-## Awakened afterimage (S3, S4, dash).
+## Awakened afterimage (S3, S4).
 func _fx_awake_ghost(p: Player) -> void:
 	G.fx.ghost(p, 0.26, Pal.PIRATE, 0.5)
 
 
 ## Awakened: ghost fog underfoot (called every 0.14 s).
 func _fx_awake_fog(p: Player) -> void:
-	G.fx.ring(p.position, 26.0, 12.0, 0.4, Pal.a(Pal.PIRATE, 0.5), 3.0, 0.4)
+	G.fx.ring(p.position, 20.0, 34.0, 0.15, Pal.PIRATE, 3.0, 0.4)
 
 
 ## Cinematic 0.00: the world dims and the camera closes in.
@@ -1576,25 +1602,25 @@ func _fx_awaken_stab(_p: Player, at: Vector2) -> void:
 func _fx_awaken_rise(p: Player, u: float) -> void:
 	var y := lerpf(0.0, -Rig.BODY_H, u)
 	G.fx.sparks(p.position + Vector2(G.rng_fx.randf_range(-22.0, 22.0), y), Vector2.UP, 2, Pal.PIRATE, 260.0, 0.5, 0.3, 3.0)
-	G.fx.sparks(p.position + Vector2(G.rng_fx.randf_range(-16.0, 16.0), y), Vector2.UP, 1, Pal.PIRATE_B, 320.0, 0.4, 0.26, 2.5)
+	G.fx.sparks(p.position + Vector2(G.rng_fx.randf_range(-16.0, 16.0), y), Vector2.UP, 1, Pal.PIRATE, 320.0, 0.4, 0.26, 2.5)
 
 
 ## Cinematic 0.90: the head snaps up, the eyepatch burns away, the eye ignites.
 func _fx_awaken_eye(p: Player) -> void:
 	var eye := p.to_world(p.j.p[Rig.J_HEAD]) + Vector2(p.facing * 5.0, 0.0)
-	G.fx.star(eye, 44.0, 6, Pal.PIRATE_B, 0.14)
-	G.fx.sparks(eye, Vector2.ZERO, 8, Pal.PIRATE_B, 300.0, 3.2, 0.25, 3.0)
+	G.fx.star(eye, 44.0, 6, Pal.PIRATE, 0.14)
+	G.fx.sparks(eye, Vector2.ZERO, 8, Pal.PIRATE, 300.0, 3.2, 0.25, 3.0)
 	G.fx.impact_frame(2)
 
 
 ## Cinematic 1.00: the pistol fires at the sky from `muzzle`: ring 0 → 600 px, white flash, full trauma.
 func _fx_awaken_shot(p: Player, muzzle: Vector2) -> void:
 	var fx := G.fx
-	fx.star(muzzle, 60.0, 6, Pal.PIRATE_B, 0.1)
-	fx.line(muzzle, muzzle + Vector2(0.0, -500.0), Pal.PIRATE_B, 10.0, 0.16)
+	fx.star(muzzle, 60.0, 6, Pal.PIRATE, 0.1)
+	fx.line(muzzle, muzzle + Vector2(0.0, -500.0), Pal.PIRATE, 10.0, 0.16)
 	fx.ring(p.position, 0.0, 600.0, 0.35, Pal.PIRATE, 12.0, 1.0)
-	fx.ring(p.position, 0.0, 420.0, 0.42, Pal.PIRATE_B, 6.0, 1.0)
-	fx.sparks(p.chest(), Vector2.ZERO, 18, Pal.PIRATE_B, 640.0, 3.2, 0.4, 3.5)
+	fx.ring(p.position, 0.0, 420.0, 0.42, Pal.PIRATE, 6.0, 1.0)
+	fx.sparks(p.chest(), Vector2.ZERO, 18, Pal.PIRATE, 640.0, 3.2, 0.4, 3.5)
 	fx.shake(1.0)
 	fx.flash(Pal.LIGHT, 0.4, 0.2)
 	fx.dim(0.0)

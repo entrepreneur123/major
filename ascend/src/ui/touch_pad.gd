@@ -1,35 +1,42 @@
 extends Control
-## The controls, input AND drawing: a FLOATING STICK and up to three skill buttons. There is no
-## joystick widget and no attack button — the hero attacks by himself.
+## The controls, input AND drawing: a FLOATING STICK and at most two skill buttons. There is no
+## joystick widget, no attack button and NO DODGE — the hero attacks by himself, and moving is his
+## only defence, so the stick is the whole game under the thumb.
 ##
 ## STICK. A touch that goes down anywhere outside a button is the stick's origin; dragging gives the
 ## direction and the speed (tiny dead zone, full speed after Cfg.STICK_FULL px). Beyond Cfg.STICK_RIM
 ## the origin FOLLOWS the thumb, so turning round never needs more than one rim of travel. Lifting
-## the thumb stops the hero. Drawn only while touching: a thin ring around the origin — wider than the
-## thumb that covers its middle — and a knob that shows the stick's VALUE (centre = rest, at the ring =
-## full speed), so it peeks out from under the thumb in the direction of travel.
+## the thumb stops the hero. Nothing of it is fixed on the screen: while a thumb is down a thin ring
+## (the UI's line weight) marks the origin and a small nub shows the stick's VALUE (centre = rest, on
+## the ring = full speed), so it peeks out from under the thumb in the direction of travel. It is
+## there on the frame of the touch, quiets down while it is held and fades when the thumb lifts.
 ##
-## BUTTONS. They FLOAT over the playfield: one row, Cfg.CTRL_GAP above the bottom safe inset, centred, in
-## fixed slots that never move during a run:   [ 부 ]  [ 회피 ]  [ 스킬 ]
+## BUTTONS. Round, white, the UI's thin dark outline, and inside a PICTURE of what the skill does
+## (src/ui/skill_icons.gd) — never a word. They FLOAT over the playfield, Cfg.CTRL_GAP above the
+## bottom safe inset, inside the buttons' zone (Cfg.ctrl_zone):
+##   one skill   → one button, dead centre (the one spot either thumb finds without looking)
+##   two skills  → a centred pair: the job's skill on the right, the handed-down skill on the left
+##                 (`mirrored` swaps them: setting / --mirror)
+##   no skill    → NO button at all (the jobless hero): the whole screen is the stick.
 ##   Nothing is reserved for them — the hero may run underneath. The playfield only keeps what is
 ##   AUTHORED (formation posts, the hero's mark) above their zone (Cfg.FIELD / Cfg.pad_zone()), and a
 ##   button that has a body under it (the hero, an enemy) turns SEE-THROUGH for as long as it does:
-##   its disc thins out, the outline and the label stay. So nothing that matters is ever hidden.
-##   회피 (dash) sits dead centre: it is the reflex button, the middle of the bottom edge is the one
-##   spot either thumb finds without looking, and it is the only button that always exists.
-##   스킬 (job.skill_label) is the next slot on the right, 부 (the sub-job's legacy skill) the one on the
-##   left. A button whose skill does not exist is not drawn and its slot belongs to the stick again.
-##   `mirrored` swaps the two side slots (setting / --mirror).
+##   its disc thins out, the outline and the picture stay. So nothing that matters is ever hidden.
 ## A press is sent on touch-DOWN (Pad buffers it); a stick finger sliding over a button presses nothing
 ## and a finger that went down on a button never steers. A thumb that lands a little beside a button
-## still presses it (the nearest one; the dash is the most forgiving) instead of starting a stick.
-## Look: a white disc with a black outline and its label. Pressed = filled black. Cooling = the outline
-## draws itself round again clockwise; inside, the seconds left in grey (a cooldown too short to count,
-## like the dash's, just keeps its label in grey). Ready = one small bounce. Nothing else is drawn.
+## still presses it (the nearest one) instead of starting a stick. A second finger can press a button
+## while the first keeps steering.
+## States (draw_button() draws them, and the sheet tool src/test/skill_sheet.gd shows them all):
+##   ready        crisp: ink outline, the picture in ink with the job's colour on what moves.
+##                The moment a cooldown ends the button pops once and a thin ring leaves it.
+##   cooling      the picture and the outline in light grey, a flat grey wedge that is wiped away
+##                clockwise from twelve as the skill comes back, the seconds left as one numeral.
+##   pressed      squashed a little, the disc light grey.
+##   unavailable  (the hero is down, or a cinematic has the controls) all light grey, nothing else.
+##   awakened     one more thin ring round the button, in the job's colour.
 ##
-## Robustness: every finger is tracked by its touch index (a second finger can tap a skill while the
-## first keeps steering). The pad always knows which fingers are physically on the glass (it watches
-## every touch event, also the ones routed to an overlay), so:
+## Robustness: every finger is tracked by its touch index. The pad always knows which fingers are
+## physically on the glass (it watches every touch event, also the ones routed to an overlay), so:
 ##   - overlays, focus loss, app pause, rotation / resize and any Pad.reset() let go of everything; a
 ##     finger still resting on the glass afterwards becomes the stick again as soon as it moves;
 ##   - a finger whose lift was swallowed elsewhere (an overlay, the pause button) is let go, and a
@@ -42,29 +49,39 @@ extends Control
 ## For the HUD / other screens:
 ##   strip_rect()      the buttons' zone in canvas px (Cfg.ctrl_zone(scale) above the bottom inset)
 ##   buttons_rect()    box around the buttons that are shown right now (Rect2() if none)
-##   button_rect(id)   box of one button (&"dash" | &"skill" | &"sub"), Rect2() when it is not shown
-##   set_mirrored(on)  swap the side slots and remember it
+##   button_rect(id)   box of one button (&"skill" | &"sub"), Rect2() when it is not shown (&"dash"
+##                     always is: that button no longer exists)
+##   set_mirrored(on)  swap the two slots and remember it
+##   stick_latency()   frames between the last touch-down and the first frame the stick had a value
 
-const DASH_LABEL := "회피"
 const HINT := "화면을 누른 채 끌어서 이동"
 const HINT_ID := "move"
-const LINE := 4.0                       # outline width of a button (logical px at scale 1)
-const LABEL_K := 0.45                   # label size / button radius: ONE type size for every label of a button size
-const SLOP_DASH := 26.0                 # px beyond its rim a touch still presses the dash (the reflex button) ...
-const SLOP := 18.0                      # ... and the skill buttons
-const STICK_R := 84.0                   # radius of the drawn ring
-const KNOB_R := 22.0
-const PRESS_SC := -0.06                 # scale offset of a held button
+const SLOP := 18.0                      # px beyond its rim a touch still presses a button
+const ICON_K := 0.74                    # half the picture's box / button radius
+const NUM_K := 0.74                     # size of the seconds numeral / button radius
+const RING_R := 70.0                    # radius of the stick's ring (just outside Cfg.STICK_RIM) ...
+const LEASH := 8.0                      # px past full speed the thumb may go before the origin follows it
+const NUB_R := 9.0                      # ... and of the nub that shows the stick's value
+const RING_A := 0.5                     # the ring's ink on the frame of the touch ...
+const RING_REST := 0.26                 # ... and once the thumb has been down for RING_SETTLE seconds
+const RING_SETTLE := 0.3
+const RING_FADE := 0.12                 # seconds it takes to fade after the lift
+const PRESS_SC := -0.07                 # scale offset of a held button (the squash)
 const SPRING_K := 900.0                 # a released button springs back (about one small overshoot) ...
 const SPRING_C := 30.0
-const POP_V := 4.2                      # ... and the same spring gets this kick when a cooldown ends
+const POP_V := 4.6                      # ... and the same spring gets this kick when a cooldown ends
+const PULSE_T := 0.34                   # seconds the ring of a skill that has just come back takes to leave
+const SLIDE := 10.0                     # 1/s: how fast a button glides to a new slot (a second skill arrived)
 const COUNT_MIN := 4.0                  # cooldowns at least this long (s) show the seconds left
 const INV_MIN := 0.07                   # seconds the pressed look stays at least (a tap can be one frame)
 const SEE_FILL := 0.2                   # a button with a body under it: opacity of its disc ...
-const SEE_LABEL := 0.6                  # ... and of its label (the outline stays whole)
+const SEE_ICON := 0.45                  # ... and of the fills of its picture (its lines and the outline stay whole)
 const SEE_RATE := 9.0                   # how fast it thins out / fills in again (1/s)
 const BODY_W := 26.0                    # a body's half width and height above its feet (world px) for that test
 const BODY_H := 104.0
+const GREY := 0.24                      # ink in the light grey of a cooling / unavailable button
+const QUIET_NUM := 0.3                   # how much lighter still the picture is while a numeral stands on it
+const SUB_ICON := {&"chain": &"sub_storm", &"ninja": &"sub_slash", &"pirate": &"sub_keg"}
 
 const K_STICK := 0
 const K_BTN := 1
@@ -74,11 +91,14 @@ const K_WAIT := 3                       # on the court while another finger has 
 
 class Btn:
 	var id: StringName = &""
-	var slot: int = 0                   # -1 / 0 / +1 from the centre (before mirroring)
-	var label: String = ""
-	var lines: PackedStringArray = PackedStringArray()
+	var slot: int = 0                   # -1 = the left of a pair, +1 = the right (before mirroring)
+	var icon: StringName = &""          # the picture (SkillIcons id) and the colour that goes with it
+	var src: StringName = &""           # ... and what it was chosen from (so it is chosen once)
+	var tint: Color = Pal.DARK
+	var awake: bool = false
 	var shown: bool = false
-	var c: Vector2 = Vector2.ZERO
+	var c: Vector2 = Vector2.ZERO       # where it is drawn and pressed ...
+	var home: Vector2 = Vector2.ZERO    # ... and its slot (it glides there when the row changes)
 	var r: float = 60.0
 	var hit_r: float = 60.0
 	var finger: int = -1
@@ -87,11 +107,13 @@ class Btn:
 	var sc: float = 0.0                 # scale offset (0 = rest) and its speed: a spring
 	var sv: float = 0.0
 	var deny: float = 0.0               # 1 → 0 after a tap that cannot fire yet
+	var pulse: float = 0.0              # 1 → 0 after the cooldown ended: the ring that leaves the button
 	var num: int = -1                   # seconds shown while cooling, and their text (built when they change)
 	var num_s: String = ""
 	var was_ready: bool = true
 	var see: float = 0.0                # 0 = solid, 1 = see-through (a body is under it)
 	var covers: bool = false            # a body is under it this frame
+	var fresh: bool = false             # shown since this frame: it takes its slot without a glide
 
 	func ready_now() -> bool:
 		return cd == null or cd.ready()
@@ -102,9 +124,11 @@ var _dirty_layout: bool = true
 var mirrored: bool = false
 
 var _btns: Array[Btn] = []
-var _dash := Btn.new()
 var _skill := Btn.new()
 var _sub := Btn.new()
+var _off: bool = false                  # the controls are unavailable (hero down, cinematic)
+var _run_t: float = 0.0                 # G.t at the last tick (it only goes back when a new run starts)
+var _dirty_slots: bool = false
 
 var _fingers: Dictionary = {}           # touch index -> true: physically down (from _input, whoever got the event)
 var _kind: Dictionary = {}              # touch index -> K_*
@@ -126,25 +150,23 @@ var _hint_k: float = 0.0
 var _hint_y: float = 0.0
 var _moved: float = 0.0
 var _time: float = 0.0
-var _stick_in: float = 0.0              # 0 → 1 as the ring opens under a new touch
-var _stick_a: float = 0.0               # ring opacity (fades after the lift)
+var _stick_t: float = 0.0               # seconds the thumb has been down
+var _stick_a: float = 0.0               # the indicator's opacity (1 while down, fades after the lift)
 var _draw_origin: Vector2 = Vector2.ZERO
 var _draw_vec: Vector2 = Vector2.ZERO
 var _redraw: bool = true
+var _down_frame: int = -1               # frame of the last stick touch-down ...
+var _lat: int = -1                      # ... and frames from it to the first stick value (see stick_latency)
 
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	material = Ink.mat()
-	_dash.id = &"dash"
-	_dash.slot = 0
-	_dash.label = DASH_LABEL
-	_dash.lines = _split(DASH_LABEL)
 	_skill.id = &"skill"
 	_skill.slot = 1
 	_sub.id = &"sub"
 	_sub.slot = -1
-	_btns = [_sub, _dash, _skill]
+	_btns = [_sub, _skill]
 
 
 func _ready() -> void:
@@ -231,6 +253,12 @@ func stick_active() -> bool:
 	return _stick_id != -1
 
 
+## Frames from the last stick touch-down to the first frame the stick carried a value (-1: never).
+## 0 = the touch and the value are the same frame. (Measured with --tap-log / the uidrive probe.)
+func stick_latency() -> int:
+	return _lat
+
+
 func _layout() -> void:
 	_dirty_layout = false
 	var sz := _canvas_size()
@@ -238,22 +266,34 @@ func _layout() -> void:
 	_canvas = sz
 	_k = ui.ctrl_scale if ui != null else 1.0
 	mirrored = _read_mirrored()
-	var cx := sz.x * 0.5
-	var cy := sz.y - _inset_bottom() - Cfg.CTRL_GAP - Cfg.BTN_R * _k
-	var side := -1.0 if mirrored else 1.0
-	for b in _btns:
-		b.r = (Cfg.BTN_R if b != _sub else Cfg.BTN_R_SUB) * _k
-		# equal gaps between the rims: a smaller button sits a little closer
-		var pitch := (Cfg.BTN_PITCH - (Cfg.BTN_R * _k - b.r) / maxf(_k, 0.01)) * _k
-		b.c = Vector2(cx + side * float(b.slot) * pitch, cy)
-		# touch target: the disc plus a margin for a thumb that lands beside it (where two targets
-		# overlap the nearer button wins, see _btn_at). Everything else on the screen is the stick's.
-		b.hit_r = maxf(b.r + (SLOP_DASH if b == _dash else SLOP) * _k, Cfg.BTN_MIN_HIT * 0.5)
+	_place(true)
 	_redraw = true
 	if changed:
 		# rotation / resize: nothing is where the fingers think it is
 		Pad.reset()
 		release_all()
+
+
+## Slots: one button sits dead centre, two are a centred pair. `snap` = no glide.
+func _place(snap: bool) -> void:
+	var n := 0
+	for b in _btns:
+		if b.shown:
+			n += 1
+	var cx := _canvas.x * 0.5
+	var r := Cfg.BTN_R * _k
+	var cy := _canvas.y - _inset_bottom() - Cfg.CTRL_GAP - r
+	var side := -1.0 if mirrored else 1.0
+	for b in _btns:
+		b.r = r
+		var dx := side * float(b.slot) * Cfg.BTN_PITCH * _k * 0.5 if n >= 2 else 0.0
+		b.home = Vector2(cx + dx, cy)
+		if snap or not b.shown or b.fresh:
+			b.c = b.home                # (a button that has just appeared is simply there)
+			b.fresh = false
+		# touch target: the disc plus a margin for a thumb that lands beside it (where two targets
+		# overlap the nearer button wins, see _btn_at). Everything else on the screen is the stick's.
+		b.hit_r = maxf(b.r + SLOP * _k, Cfg.BTN_MIN_HIT * 0.5)
 
 
 # --- touches -----------------------------------------------------------------------------------------
@@ -342,7 +382,12 @@ func _begin_stick(index: int, pos: Vector2) -> void:
 	_origin = pos
 	_thumb = pos
 	_moving = false
-	_stick_in = 0.0
+	_stick_t = 0.0
+	_stick_a = 1.0                      # the ring is there on this very frame
+	_draw_origin = pos
+	_draw_vec = Vector2.ZERO
+	_down_frame = G.frame
+	_redraw = true
 	_apply_stick()
 
 
@@ -367,12 +412,17 @@ func _end_stick() -> void:
 	Pad.set_touch_stick(Vector2.ZERO, false)
 
 
-## Thumb offset → stick vector. Analog near the centre, saturated before the rim, and the origin
-## trails the thumb at the rim.
+## Thumb offset → stick vector.
+##   dead zone   Cfg.STICK_DEAD px round the origin do nothing (0.6 x of it once moving: no flicker)
+##   curve       from Cfg.STICK_MIN just outside it to 1 at Cfg.STICK_FULL px, eased OUT (most of the
+##               speed comes in the first half of the travel: a short swipe already runs)
+##   radius      the origin never lets the thumb get further away than the leash below: past it the
+##               origin FOLLOWS, so the stick's direction is always the thumb's last few tens of px
+##               and a reversal starts after one leash of travel wherever the thumb has wandered.
 func _apply_stick() -> void:
 	var v := _thumb - _origin
 	var d := v.length()
-	var rim := Cfg.STICK_RIM * _k
+	var rim := minf(Cfg.STICK_RIM, Cfg.STICK_FULL + LEASH) * _k
 	if d > rim:
 		_origin = _thumb - v * (rim / d)
 		v = _thumb - _origin
@@ -384,7 +434,11 @@ func _apply_stick() -> void:
 		_moving = d > dead
 	if _moving and d > 0.001:
 		var t := clampf((d - dead * 0.6) / maxf(Cfg.STICK_FULL * _k - dead * 0.6, 1.0), 0.0, 1.0)
+		t = 1.0 - (1.0 - t) * (1.0 - t)
 		_vec = v * (lerpf(Cfg.STICK_MIN, 1.0, t) / d)
+		if _down_frame >= 0:
+			_lat = G.frame - _down_frame
+			_down_frame = -1
 	else:
 		_vec = Vector2.ZERO
 	Pad.set_touch_stick(_vec, true)
@@ -416,6 +470,13 @@ func tick(dt: float) -> void:
 		_layout()
 	if Pad.epoch != _epoch:
 		release_all()                   # someone reset the Pad: these fingers are stale
+	if G.t < _run_t:
+		# The run clock went back: a NEW RUN. A cooldown the last run left running did not "come back":
+		# no pop, no ring and no sound on the first frame of the new one.
+		for b in _btns:
+			b.was_ready = true
+			b.pulse = 0.0
+	_run_t = G.t
 	_watch_fingers()
 	_sync_buttons()
 	_tick_see(dt)
@@ -423,6 +484,9 @@ func tick(dt: float) -> void:
 	for b in _btns:
 		if not b.shown:
 			continue
+		if b.c != b.home:
+			b.c = b.c.lerp(b.home, minf(1.0, SLIDE * dt)) if b.c.distance_squared_to(b.home) > 0.25 else b.home
+			_redraw = true
 		var held := b.finger != -1
 		if b.inv > 0.0:
 			b.inv = maxf(0.0, b.inv - dt)
@@ -440,25 +504,28 @@ func tick(dt: float) -> void:
 		if b.deny > 0.0:
 			b.deny = maxf(0.0, b.deny - dt / 0.22)
 			_redraw = true
+		if b.pulse > 0.0:
+			b.pulse = maxf(0.0, b.pulse - dt / PULSE_T)
+			_redraw = true
 		var now_ready := b.ready_now()
 		if not now_ready:
-			_redraw = true                  # the cooldown arc moves
+			_redraw = true                  # the wipe moves
 		if now_ready and not b.was_ready:
 			if not held:
 				b.sv += POP_V
-			if b != _dash:
-				Sfx.play(&"ui_ready", 0.3, 1.2)
+			b.pulse = 1.0
+			Sfx.play(&"ui_ready", 0.3, 1.2)
 			_redraw = true
 		b.was_ready = now_ready
-	# the ring: opens under a new touch, closes after the lift while the knob falls back to the middle
+	# the stick's mark: whole on the frame of the touch, quieter while held, gone soon after the lift
 	if _stick_id != -1:
-		_stick_in = minf(1.0, _stick_in + dt / 0.09)
+		_stick_t += dt
 		_stick_a = 1.0
 		_draw_origin = _origin
 		_draw_vec = _vec
 		_redraw = true
 	elif _stick_a > 0.0:
-		_stick_a = maxf(0.0, _stick_a - dt / 0.10)
+		_stick_a = maxf(0.0, _stick_a - dt / RING_FADE)
 		_draw_vec = _draw_vec.move_toward(Vector2.ZERO, dt * 14.0)
 		_redraw = true
 	_tick_hint(dt)
@@ -529,20 +596,45 @@ func _mark_covers(feet: Vector2) -> void:
 func _sync_buttons() -> void:
 	var p := G.player
 	var alive := p != null and is_instance_valid(p)
-	_set_btn(_dash, alive, DASH_LABEL, p.cd_dash if alive else null)
-	var has_skill := alive and p.job != null and p.job.skill_label != ""
-	_set_btn(_skill, has_skill, p.job.skill_label if has_skill else "", p.cd_skill if has_skill else null)
-	var has_sub := alive and not p.sub_skill.is_empty()
-	var sub_label: String = p.sub_skill.get("label", "") if has_sub else ""
-	_set_btn(_sub, has_sub, sub_label, p.cd_sub if has_sub else null)
-
-
-func _set_btn(b: Btn, shown: bool, label: String, cd: Cooldown) -> void:
-	if b.label != label:
-		b.label = label
-		b.lines = _split(label)
+	var off := alive and (p.dead or p.input_locked)
+	if off != _off:
+		_off = off
 		_redraw = true
-	b.cd = cd
+	# the job's skill: its picture, or the awakened one once the job has awakened
+	var has_skill := alive and p.job != null and p.job.skill_label != ""
+	if has_skill:
+		var woke: bool = p.job.awakened
+		if _skill.src != p.job.skill_icon or _skill.awake != woke or _skill.icon == &"":
+			_skill.src = p.job.skill_icon
+			_skill.awake = woke
+			_skill.icon = SkillIcons.awake_of(_skill.src) if woke else _skill.src
+			if not SkillIcons.has(_skill.icon):
+				_skill.icon = &"generic"
+			_skill.tint = SkillIcons.accent(_skill.icon)
+			_redraw = true
+	_set_btn(_skill, has_skill, p.cd_skill if has_skill else null)
+	# the skill handed down by the sub-job: the picture it names, else the one of the job it came from
+	var has_sub := alive and not p.sub_skill.is_empty()
+	if has_sub:
+		var want: StringName = p.sub_skill.get("icon", &"")
+		if want == &"" and p.sub_job != null:
+			want = SUB_ICON.get(p.sub_job.id, &"generic")
+		if _sub.src != want or _sub.icon == &"":
+			_sub.src = want
+			_sub.icon = want if SkillIcons.has(want) else &"generic"
+			_sub.tint = SkillIcons.accent(_sub.icon)
+			_redraw = true
+	_set_btn(_sub, has_sub, p.cd_sub if has_sub else null)
+	if _dirty_slots:
+		_dirty_slots = false
+		_place(false)                   # one button ↔ a pair: the row is centred again (it glides)
+
+
+func _set_btn(b: Btn, shown: bool, cd: Cooldown) -> void:
+	if b.cd != cd:
+		b.cd = cd
+		b.was_ready = true              # another hero's cooldown (a new run): nothing "came back"
+		b.pulse = 0.0
 	if b.shown == shown:
 		return
 	b.shown = shown
@@ -550,6 +642,12 @@ func _set_btn(b: Btn, shown: bool, label: String, cd: Cooldown) -> void:
 	b.sc = 0.0
 	b.sv = 0.0
 	b.inv = 0.0
+	b.pulse = 0.0
+	b.fresh = shown
+	if not shown:
+		b.icon = &""
+		b.src = &""
+	_dirty_slots = true
 	_redraw = true
 	if not shown and b.finger != -1:
 		# its skill is gone under the finger: let go, and that finger does nothing more
@@ -557,19 +655,6 @@ func _set_btn(b: Btn, shown: bool, label: String, cd: Cooldown) -> void:
 		_held.erase(b.finger)
 		b.finger = -1
 		Pad.release(b.id)
-
-
-## Up to three characters on one line, longer labels on two (at the space, else in the middle), so
-## every label can be set in the same size.
-static func _split(label: String) -> PackedStringArray:
-	var s := label.strip_edges()
-	var n := s.length()
-	if n <= 3:
-		return PackedStringArray([s])
-	var cut := s.find(" ")
-	if cut > 0:
-		return PackedStringArray([s.substr(0, cut), s.substr(cut + 1).strip_edges()])
-	return PackedStringArray([s.substr(0, (n + 1) / 2), s.substr((n + 1) / 2)])
 
 
 func _tick_hint(dt: float) -> void:
@@ -598,61 +683,78 @@ func _draw() -> void:
 	if _hint_k > 0.01:
 		var fs := int(round(22.0 * maxf(_k, 0.85)))
 		draw_string(G.font_bold, Vector2(0.0, _hint_y), HINT, HORIZONTAL_ALIGNMENT_CENTER, _canvas.x, fs, Pal.a(Pal.DARK, 0.5 * _hint_k))
+	var lw := maxf(2.0, UiKit.LINE * _k)
 	for b in _btns:
-		if b.shown:
-			_draw_btn(b)
-	if _stick_a > 0.004:
-		var open := 1.0 - (1.0 - _stick_in) * (1.0 - _stick_in)
-		var rr := STICK_R * _k * lerpf(0.8, 1.0, open) * lerpf(0.94, 1.0, _stick_a)
-		Ink.ring(self, _draw_origin, rr, maxf(2.0, 3.0 * _k), Pal.a(Pal.DARK, 0.22 * _stick_a), 1.0, 0.0, TAU, 48)
-		Ink.disc(self, _draw_origin + _draw_vec * (rr - (KNOB_R + 8.0) * _k), KNOB_R * _k, Pal.a(Pal.DARK, 0.26 * _stick_a))
-
-
-func _draw_btn(b: Btn) -> void:
-	var lw := maxf(3.0, LINE * _k)
-	var can := b.ready_now()
-	var inv := b.finger != -1 or b.inv > 0.0
-	var r := b.r * (1.0 + b.sc)
-	var c := b.c
-	if b.deny > 0.0:
-		c.x += sin(_time * 55.0) * 4.0 * _k * b.deny
-	var fill := Pal.DARK if inv else Pal.LIGHT
-	var ink := Pal.LIGHT if inv else Pal.DARK
-	if b.see > 0.0 and not inv:
-		fill = Pal.a(fill, lerpf(1.0, SEE_FILL, b.see))
-		ink = Pal.a(ink, lerpf(1.0, SEE_LABEL, b.see))
-	Ink.disc(self, c, r, fill)
-	var rim := r - lw * 0.5
-	if can or inv:
-		Ink.ring(self, c, rim, lw, Pal.DARK, 1.0, 0.0, TAU, 48)
-	else:
-		# cooling: a faint track, and the outline drawing itself round again clockwise from twelve
-		Ink.ring(self, c, rim, lw, Pal.a(Pal.DARK, 0.16), 1.0, 0.0, TAU, 48)
-		var done := 1.0 - b.cd.frac()
-		if done > 0.004:
-			Ink.ring(self, c, rim, lw, Pal.DARK, 1.0, -PI * 0.5, -PI * 0.5 + TAU * done, maxi(4, int(ceilf(48.0 * done))))
-	var fs := int(round(b.r * LABEL_K))
-	if not can:
-		ink = Pal.a(ink, 0.9 if inv else 0.4)
-		if b.cd.total >= COUNT_MIN:
+		if not b.shown:
+			continue
+		var c := b.c
+		if b.deny > 0.0:
+			c.x += sin(_time * 55.0) * 4.0 * _k * b.deny
+		var cooling := not b.ready_now()
+		var secs := ""
+		if cooling and b.cd.total >= COUNT_MIN:
 			var n := int(ceilf(b.cd.left()))
 			if n != b.num:
 				b.num = n
 				b.num_s = str(n)
-			_text(G.font_black, c, b.num_s, fs, ink)
-			return
-	if b.lines.size() == 1:
-		_text(G.font_black, c, b.lines[0], fs, ink)
-	elif b.lines.size() >= 2:
-		var gap := float(fs) * 0.56
-		_text(G.font_black, c + Vector2(0.0, -gap), b.lines[0], fs, ink)
-		_text(G.font_black, c + Vector2(0.0, gap), b.lines[1], fs, ink)
+			secs = b.num_s
+		draw_button(self, c, b.r, lw, b.icon, b.tint, b.awake, b.cd.frac() if cooling else 0.0, secs,
+			b.finger != -1 or b.inv > 0.0, _off, b.sc, b.see, b.pulse)
+	if _stick_a > 0.004:
+		draw_stick(self, _draw_origin, _draw_vec, _k, _stick_a * lerpf(RING_A, RING_REST, clampf(_stick_t / RING_SETTLE, 0.0, 1.0)))
 
 
-## One line of text centred on `c` (both axes).
-func _text(font: Font, c: Vector2, s: String, fs: int, col: Color) -> void:
-	if s == "" or fs < 6:
-		return
-	var w := 400.0
-	var base := c.y + (font.get_ascent(fs) - font.get_descent(fs)) * 0.5
-	draw_string(font, Vector2(c.x - w * 0.5, base), s, HORIZONTAL_ALIGNMENT_CENTER, w, fs, col)
+## The stick's mark: a thin ring round the origin (the UI's line weight) and a nub for the value.
+static func draw_stick(ci: CanvasItem, origin: Vector2, vec: Vector2, k: float, alpha: float) -> void:
+	var lw := maxf(2.0, UiKit.LINE * k)
+	var rr := RING_R * k
+	Ink.ring(ci, origin, rr, lw, Pal.a(Pal.DARK, alpha), 1.0, 0.0, TAU, 48)
+	Ink.disc(ci, origin + vec * (rr - (NUB_R + 7.0) * k), NUB_R * k, Pal.a(Pal.DARK, minf(1.0, alpha * 1.6)))
+
+
+## ONE skill button in one state (the pad draws its buttons with it; the sheet tool every state).
+##   c, r      centre and rest radius, canvas px          lw   outline weight (UiKit.LINE x control scale)
+##   icon      SkillIcons id                              tint the job's colour
+##   awake     the job has awakened: one more thin ring, in the job's colour
+##   cd        0 = ready .. 1 = just cast (the share of the cooldown that is left)
+##   secs      the seconds left as text ("" = no numeral)
+##   pressed   held, or tapped a moment ago               off  unavailable: all light grey
+##   sc        scale offset (the press squash, the ready pop)
+##   see       0 = solid .. 1 = see-through (a body stands under it)
+##   pulse     1 → 0: the ring that leaves a button whose skill has just come back
+static func draw_button(ci: CanvasItem, c: Vector2, r0: float, lw: float, icon: StringName, tint: Color, awake: bool,
+		cd: float, secs: String, pressed: bool, off: bool, sc: float = 0.0, see: float = 0.0, pulse: float = 0.0) -> void:
+	var r := r0 * (1.0 + sc)
+	var cooling := cd > 0.0
+	var grey := Pal.LIGHT.lerp(Pal.DARK, GREY)
+	var quiet := cooling or off
+	var body := 1.0 if pressed else lerpf(1.0, SEE_FILL, see)
+	var mark := 1.0 if pressed else lerpf(1.0, SEE_ICON, see)
+	# the ring that leaves it when the skill is back
+	if pulse > 0.0 and not quiet:
+		var u := 1.0 - pulse
+		Ink.ring(ci, c, r0 * (1.04 + 0.3 * (1.0 - (1.0 - u) * (1.0 - u))), lw * (1.0 - 0.6 * u), Pal.a(tint, pulse * 0.9), 1.0, 0.0, TAU, 48)
+	# awakened: the job's ring, outside the outline
+	if awake:
+		Ink.ring(ci, c, r + lw * 2.2, lw, Pal.a(tint, 0.4 if quiet else 1.0), 1.0, 0.0, TAU, 56)
+	Ink.disc(ci, c, r, Pal.a(Pal.TRACK if pressed and not quiet else Pal.LIGHT, body))
+	if cooling and not off:
+		# what is still to wait: a flat wedge, wiped away clockwise from twelve
+		Ink.pie(ci, c, r - lw * 0.5, -PI * 0.5 + TAU * (1.0 - cd), PI * 1.5, Pal.a(Pal.TRACK, body), maxi(3, int(ceilf(40.0 * cd))))
+	Ink.ring(ci, c, r - lw * 0.5, lw, grey if quiet else Pal.DARK, 1.0, 0.0, TAU, 56)
+	var half := r * ICON_K
+	var box := Rect2(c.x - half, c.y - half, half * 2.0, half * 2.0)
+	# The picture's ink is always OPAQUE: strokes that cross (the middle of a cut, the links of a chain)
+	# would show as darker dots under a see-through ink. A quieter picture is a LIGHTER ink, and over a
+	# body only its fills thin out.
+	if quiet:
+		var g := grey.lerp(Pal.LIGHT, QUIET_NUM) if secs != "" else grey
+		SkillIcons.draw(ci, icon, box, g, g, mark)
+	else:
+		SkillIcons.draw(ci, icon, box, Pal.DARK, tint, mark)
+	if secs != "" and cooling and not off:
+		var fs := int(round(r0 * NUM_K))
+		var font := G.font_black
+		var base := c.y + (font.get_ascent(fs) - font.get_descent(fs)) * 0.5
+		ci.draw_string_outline(font, Vector2(c.x - 200.0, base), secs, HORIZONTAL_ALIGNMENT_CENTER, 400.0, fs, maxi(4, int(lw * 2.0)), Pal.LIGHT)
+		ci.draw_string(font, Vector2(c.x - 200.0, base), secs, HORIZONTAL_ALIGNMENT_CENTER, 400.0, fs, Pal.DARK)

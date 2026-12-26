@@ -1,0 +1,449 @@
+class_name SkillIcons
+extends RefCounted
+## The PICTURES on the skill buttons. A button never carries a word: it shows what the skill does.
+##
+##   SkillIcons.draw(ci, id, rect, ink, accent, fill_a = 1.0)
+##       draws picture `id` inside `rect` (its middle is the picture's middle; the picture keeps
+##       inside the circle inscribed in `rect`). `ink` is the line colour, `accent` the one colour of
+##       the job — motion only (a swoosh, a slash, a spark). The greys are mixed from `ink`, so a
+##       caller greys the WHOLE picture by passing a grey for both (a cooling button does).
+##       `fill_a` thins the fills only; keep the two colours opaque (see draw()).
+##   SkillIcons.has(id) / ids()          what exists. An unknown id draws &"generic" (a cut and its flash).
+##   SkillIcons.awake_of(id)             "<id>_awake" when that picture exists, else `id`.
+##   SkillIcons.accent(id)               the job colour that belongs to a picture (ink for unknown ones).
+##
+## Ids: chain_storm, chain_storm_awake, ninja_flurry, ninja_flurry_awake, pirate_keg,
+##      pirate_broadside (also pirate_keg_awake), sub_slash, sub_keg, sub_storm, generic.
+##
+## LOOK (the V5 drawing): smooth outlines of one even weight with round ends, flat fills in white and
+## two greys, nothing built from circles and boxes. Every shape is authored once, in a unit square
+## (-1 .. 1, y down), as a smooth closed outline or an open stroke; drawing moves the points into one
+## shared scratch buffer and hands them to Ink — nothing is allocated per frame.
+
+const R_NONE := -1
+const R_PAPER := 0
+const R_LIGHT := 1
+const R_MID := 2
+const R_INK := 3
+const R_ACCENT := 4
+
+const K_BLOB := 0          # closed outline: a fan fill (star-convex around `c`) and an even line round it
+const K_LINE := 1          # open stroke with round ends, its width running from w0 to w1
+const K_DOT := 2
+
+const LINE_K := 0.072      # line weight / half the picture's box (3 px in a 120 px button: UiKit.LINE)
+const GREY_LIGHT := 0.13   # how much ink the two greys carry
+const GREY_MID := 0.34
+
+
+class Part:
+	var kind: int = 0
+	var pts: PackedVector2Array = PackedVector2Array()
+	var c: Vector2 = Vector2.ZERO
+	var fill: int = -1
+	var line: int = 3
+	var w0: float = 1.0
+	var w1: float = 1.0
+	var rad: float = 0.0
+
+
+static var _icons: Dictionary = {}                    # id -> Array[Part]
+static var _accent: Dictionary = {}                   # id -> Color
+static var _awake: Dictionary = {}                    # id -> id of its awakened picture
+static var _buf: PackedVector2Array = PackedVector2Array()
+static var _col: PackedColorArray = PackedColorArray()   # role -> colour of a line / a dot
+static var _fill: PackedColorArray = PackedColorArray()  # role -> colour of a fill
+static var _cur: Array = []                           # the picture being built
+static var _built: bool = false
+
+
+static func has(id: StringName) -> bool:
+	if not _built:
+		_build()
+	return _icons.has(id)
+
+
+static func ids() -> Array:
+	if not _built:
+		_build()
+	return _icons.keys()
+
+
+static func awake_of(id: StringName) -> StringName:
+	if not _built:
+		_build()
+	return _awake.get(id, id)
+
+
+static func accent(id: StringName) -> Color:
+	if not _built:
+		_build()
+	return _accent.get(id, Pal.DARK)
+
+
+## `fill_a` thins the FILLS only (a button with a body under it). Keep `ink` and `accent_col` opaque and
+## make a quieter picture with a lighter ink instead: strokes cross inside a picture (the middle of a
+## cut, the links of a chain), and under a see-through ink every crossing shows as a darker dot.
+static func draw(ci: CanvasItem, id: StringName, rect: Rect2, ink: Color, accent_col: Color, fill_a: float = 1.0) -> void:
+	if not _built:
+		_build()
+	var parts: Array = _icons.get(id, _icons[&"generic"])
+	var s := minf(rect.size.x, rect.size.y) * 0.5
+	if s < 4.0:
+		return
+	var o := rect.position + rect.size * 0.5
+	var lw := maxf(1.5, s * LINE_K)
+	var paper := Pal.a(Pal.LIGHT, ink.a)
+	_col[R_PAPER] = paper
+	_col[R_LIGHT] = paper.lerp(ink, GREY_LIGHT)
+	_col[R_MID] = paper.lerp(ink, GREY_MID)
+	_col[R_INK] = ink
+	_col[R_ACCENT] = accent_col
+	for i in 5:
+		_fill[i] = _col[i]
+		_fill[i].a *= fill_a
+	for i in parts.size():
+		var p: Part = parts[i]
+		if p.kind == K_DOT:
+			Ink.disc(ci, o + p.c * s, p.rad * s, _col[p.line])
+			continue
+		var n := p.pts.size()
+		for k in n:
+			_buf[k] = o + p.pts[k] * s
+		if p.kind == K_BLOB:
+			if p.fill != R_NONE:
+				Ink.poly(ci, _buf, o + p.c * s, _fill[p.fill], n)
+			if p.line != R_NONE:
+				Ink.loop(ci, _buf, lw * p.w0, _col[p.line], n)
+		else:
+			Ink.path(ci, _buf, lw * p.w0, _col[p.line], lw * p.w1, n)
+
+
+# --- authoring ---------------------------------------------------------------------------------------
+# Build time only (once, at the first draw): these may allocate.
+
+static func _begin() -> void:
+	_cur = []
+
+
+static func _end(id: StringName, tint: Color) -> void:
+	_icons[id] = _cur
+	_accent[id] = tint
+	for q in _cur:
+		var p: Part = q
+		if p.pts.size() > _buf.size():
+			_buf.resize(p.pts.size())
+	_cur = []
+
+
+static func _blob(pts: PackedVector2Array, fill: int, line: int = R_INK, w: float = 1.0) -> void:
+	var p := Part.new()
+	p.kind = K_BLOB
+	p.pts = pts
+	var sum := Vector2.ZERO
+	for q in pts:
+		sum += q
+	p.c = sum / float(maxi(pts.size(), 1))
+	p.fill = fill
+	p.line = line
+	p.w0 = w
+	_cur.append(p)
+
+
+static func _line(pts: PackedVector2Array, role: int = R_INK, w0: float = 1.0, w1: float = -1.0) -> void:
+	var p := Part.new()
+	p.kind = K_LINE
+	p.pts = pts
+	p.line = role
+	p.w0 = w0
+	p.w1 = w0 if w1 < 0.0 else w1
+	_cur.append(p)
+
+
+## A cut / a swing: fat in the middle, a point at each end (two tapered strokes from the middle).
+static func _swoosh(pts: PackedVector2Array, role: int, w: float, tip: float = 0.25) -> void:
+	var n := pts.size()
+	var m := n / 2
+	var a := PackedVector2Array()
+	for i in range(m, -1, -1):
+		a.append(pts[i])
+	_line(a, role, w, tip)
+	_line(pts.slice(m), role, w, tip)
+
+
+static func _dot(c: Vector2, rad: float, role: int = R_INK) -> void:
+	var p := Part.new()
+	p.kind = K_DOT
+	p.c = c
+	p.rad = rad
+	p.line = role
+	_cur.append(p)
+
+
+## A smooth curve through `ctrl` (Catmull-Rom), `per` points a span.
+static func _cr(ctrl: Array, closed: bool, per: int = 6) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var n := ctrl.size()
+	var spans := n if closed else n - 1
+	for i in spans:
+		var p0: Vector2 = ctrl[(i - 1 + n) % n] if closed else ctrl[maxi(i - 1, 0)]
+		var p1: Vector2 = ctrl[i]
+		var p2: Vector2 = ctrl[(i + 1) % n] if closed else ctrl[mini(i + 1, n - 1)]
+		var p3: Vector2 = ctrl[(i + 2) % n] if closed else ctrl[mini(i + 2, n - 1)]
+		for k in per:
+			var t := float(k) / float(per)
+			var t2 := t * t
+			var t3 := t2 * t
+			out.append(0.5 * ((2.0 * p1) + (p2 - p0) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 + (3.0 * p1 - p0 - 3.0 * p2 + p3) * t3))
+	if not closed:
+		out.append(ctrl[n - 1])
+	return out
+
+
+static func _arc(c: Vector2, r: float, a0: float, a1: float, n: int) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in n + 1:
+		var ang := deg_to_rad(lerpf(a0, a1, float(i) / float(n)))
+		out.append(c + Vector2(cos(ang), sin(ang)) * r)
+	return out
+
+
+## Rounded-square outline (a superellipse), `sq` = 2 a circle .. 5 nearly a box.
+static func _squircle(c: Vector2, rx: float, ry: float, sq: float, rot: float, n: int) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var e := 2.0 / sq
+	for i in n:
+		var ang := TAU * float(i) / float(n)
+		var cx := cos(ang)
+		var sy := sin(ang)
+		var v := Vector2(signf(cx) * pow(absf(cx), e) * rx, signf(sy) * pow(absf(sy), e) * ry)
+		out.append(c + v.rotated(rot))
+	return out
+
+
+## Soft star: `points` tips at `r1`, valleys at `r0`, rounded.
+static func _star(c: Vector2, r1: float, r0: float, points: int, rot: float, per: int = 3) -> PackedVector2Array:
+	var ctrl: Array = []
+	for i in points * 2:
+		var ang := rot + PI * float(i) / float(points)
+		ctrl.append(c + Vector2(cos(ang), sin(ang)) * (r1 if i % 2 == 0 else r0))
+	return _cr(ctrl, true, per)
+
+
+static func _xf(pts: PackedVector2Array, rot: float, sc: float, off: Vector2) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for q in pts:
+		out.append(q.rotated(rot) * sc + off)
+	return out
+
+
+## Point and direction at fraction `u` of a polyline's length.
+static func _at(pts: PackedVector2Array, u: float) -> Array:
+	var total := 0.0
+	for i in range(1, pts.size()):
+		total += pts[i].distance_to(pts[i - 1])
+	var want := total * clampf(u, 0.0, 1.0)
+	var run := 0.0
+	for i in range(1, pts.size()):
+		var d := pts[i].distance_to(pts[i - 1])
+		if run + d >= want or i == pts.size() - 1:
+			var t := clampf((want - run) / maxf(d, 0.0001), 0.0, 1.0)
+			return [pts[i - 1].lerp(pts[i], t), (pts[i] - pts[i - 1]).normalized()]
+		run += d
+	return [pts[0], Vector2.RIGHT]
+
+
+## A chain along `path`: `n` links, a ring seen flat and a ring seen edge-on in turn.
+static func _chain(path: PackedVector2Array, n: int, rx: float, ry: float) -> void:
+	for i in n:
+		var at: Array = _at(path, (float(i) + 0.5) / float(n))
+		var c: Vector2 = at[0]
+		var d: Vector2 = at[1]
+		if i % 2 == 0:
+			_blob(_squircle(c, rx, ry, 2.6, d.angle(), 12), R_PAPER, R_INK, 0.8)
+		else:
+			_line(PackedVector2Array([c - d * rx * 0.95, c + d * rx * 0.95]), R_INK, 1.1)
+
+
+## The chain's weight: a forged block with soft corners, turned along `dir`.
+static func _weight(c: Vector2, r: float, dir: Vector2) -> void:
+	_blob(_squircle(c, r, r * 0.92, 3.4, dir.angle(), 28), R_MID, R_INK, 1.0)
+	# the lug the chain is tied to, toward the hand
+	_blob(_squircle(c - dir * r * 1.02, r * 0.26, r * 0.3, 2.4, dir.angle(), 10), R_PAPER, R_INK, 0.8)
+
+
+## A short blade, authored along +x (pommel at -0.55, point at 0.98), then turned and placed.
+static func _blade(rot: float, sc: float, off: Vector2) -> void:
+	# grip
+	_blob(_xf(_squircle(Vector2(-0.34, 0.0), 0.22, 0.085, 3.2, 0.0, 16), rot, sc, off), R_MID, R_INK, 0.9)
+	# blade: a straight back, a belly that runs out into the point (the corner at the point stays sharp)
+	var edge := PackedVector2Array([Vector2(-0.10, -0.105), Vector2(0.30, -0.11), Vector2(0.66, -0.105), Vector2(0.98, -0.04)])
+	var belly := _cr([Vector2(0.98, -0.04), Vector2(0.80, 0.085), Vector2(0.50, 0.135), Vector2(0.18, 0.13), Vector2(-0.10, 0.115)], false, 4)
+	for i in range(1, belly.size()):
+		edge.append(belly[i])
+	_blob(_xf(edge, rot, sc, off), R_PAPER, R_INK, 1.0)
+	# guard
+	_line(_xf(PackedVector2Array([Vector2(-0.11, -0.2), Vector2(-0.11, 0.21)]), rot, sc, off), R_INK, 1.8)
+
+
+## A powder keg, authored upright around (0, 0) (0.5 wide at the belly, 0.56 to the lid), with its fuse.
+static func _keg(rot: float, sc: float, off: Vector2, fuse: bool) -> void:
+	var body := PackedVector2Array()
+	var right := _cr([Vector2(0.36, -0.54), Vector2(0.47, -0.3), Vector2(0.51, 0.0), Vector2(0.47, 0.3), Vector2(0.36, 0.54)], false, 4)
+	var lid := _cr([Vector2(-0.36, -0.54), Vector2(-0.12, -0.585), Vector2(0.12, -0.585), Vector2(0.36, -0.54)], false, 3)
+	for i in lid.size() - 1:
+		body.append(lid[i])
+	for q in right:
+		body.append(q)
+	var base := _cr([Vector2(0.36, 0.54), Vector2(0.12, 0.585), Vector2(-0.12, 0.585), Vector2(-0.36, 0.54)], false, 3)
+	for i in range(1, base.size() - 1):
+		body.append(base[i])
+	for i in range(right.size() - 1, -1, -1):
+		body.append(Vector2(-right[i].x, right[i].y))
+	_blob(_xf(body, rot, sc, off), R_LIGHT, R_INK, 1.0)
+	# two hoops, bowed like the lid
+	_line(_xf(_cr([Vector2(-0.46, -0.27), Vector2(-0.16, -0.225), Vector2(0.16, -0.225), Vector2(0.46, -0.27)], false, 4), rot, sc, off), R_INK, 0.9)
+	_line(_xf(_cr([Vector2(-0.47, 0.25), Vector2(-0.16, 0.3), Vector2(0.16, 0.3), Vector2(0.47, 0.25)], false, 4), rot, sc, off), R_INK, 0.9)
+	if fuse:
+		_line(_xf(_cr([Vector2(0.0, -0.585), Vector2(0.03, -0.76), Vector2(0.17, -0.86), Vector2(0.31, -0.8)], false, 5), rot, sc, off), R_INK, 0.9)
+
+
+## The lit end of a fuse / the flash at a muzzle: a small FLAME, drawn by hand — a round foot, a tall
+## tongue that leans and a short second lick. `rot` = 0 burns straight up; `r` is about its height / 2.
+## (Never a regular star: evenly spaced, equal points are the first thing that reads as machine-made.)
+static func _spark(c: Vector2, r: float, rot: float = 0.0) -> void:
+	var ctrl: Array = [
+		Vector2(0.02, 0.86), Vector2(-0.52, 0.62), Vector2(-0.74, 0.08), Vector2(-0.42, -0.42),
+		Vector2(-0.5, -1.18), Vector2(0.06, -0.52), Vector2(0.5, -0.86), Vector2(0.56, -0.2),
+		Vector2(0.72, 0.3), Vector2(0.44, 0.72),
+	]
+	var pts := _cr(ctrl, true, 3)
+	_blob(_xf(pts, rot, r, c), R_ACCENT, R_ACCENT, 0.6)
+
+
+static func _build() -> void:
+	_built = true
+	_col.resize(5)
+	_fill.resize(5)
+	_buf.resize(64)
+
+	# --- 사슬꾼 · 쇠사슬 폭풍: the weight whirled round on its chain -------------------------------------
+	_begin()
+	_storm(false)
+	_end(&"chain_storm", Pal.CHAIN)
+	_begin()
+	_storm(true)
+	_end(&"chain_storm_awake", Pal.CHAIN)
+	# handed down · 사슬 휩쓸기: one sweep, not the whirl
+	_begin()
+	_storm(false, 176.0)
+	_end(&"sub_storm", Pal.CHAIN)
+
+	# --- 닌자 · 난무: a blade and the cuts it has just made ---------------------------------------------
+	# The cuts sweep BESIDE the blade, never across it (cuts laid across a blade read as a fishbone).
+	_begin()
+	var rot := deg_to_rad(-45.0)
+	var sc := 1.08
+	var mid := Vector2(-0.13, -0.13)
+	var off := mid - Vector2(0.215, 0.0).rotated(rot) * sc
+	_swoosh(_arc(mid, 0.9, -24.0, 114.0, 20), R_ACCENT, 2.8)
+	_swoosh(_arc(mid + Vector2(0.03, 0.03), 0.56, -2.0, 92.0, 14), R_ACCENT, 2.0)
+	_blade(rot, sc, off)
+	_end(&"ninja_flurry", Pal.NINJA)
+
+	# 무영 난무: two blades crossed inside two sweeping cuts
+	_begin()
+	_swoosh(_arc(Vector2(0.0, 0.1), 0.86, 205.0, 335.0, 16), R_ACCENT, 2.6)
+	_swoosh(_arc(Vector2(0.0, -0.1), 0.86, 25.0, 155.0, 16), R_ACCENT, 2.6)
+	var rb := deg_to_rad(-135.0)
+	_blade(rb, 0.92, -Vector2(0.215, 0.0).rotated(rb) * 0.92)
+	var ra := deg_to_rad(-45.0)
+	_blade(ra, 0.92, -Vector2(0.215, 0.0).rotated(ra) * 0.92)
+	_end(&"ninja_flurry_awake", Pal.NINJA)
+
+	# handed down · 베기: one great cut and its two echoes
+	_begin()
+	var pv := Vector2(0.66, 0.9)
+	_swoosh(_arc(pv, 0.74, 184.0, 266.0, 14), R_INK, 1.6)
+	_swoosh(_arc(pv, 1.2, 188.0, 262.0, 18), R_ACCENT, 3.6)
+	_swoosh(_arc(pv, 1.64, 197.0, 253.0, 18), R_INK, 1.6)
+	_end(&"sub_slash", Pal.NINJA)
+
+	# --- 해적 · 화약통: the keg, its fuse lit ---------------------------------------------------------
+	_begin()
+	var kr := deg_to_rad(-9.0)
+	var ko := Vector2(-0.08, 0.2)
+	_keg(kr, 1.0, ko, true)
+	_spark(Vector2(0.31, -0.8).rotated(kr) + ko + Vector2(0.12, -0.1), 0.25, 0.5)
+	_end(&"pirate_keg", Pal.PIRATE)
+
+	# 일제 포격: the gun, firing
+	_begin()
+	var gr := deg_to_rad(-33.0)
+	var go := Vector2(-0.1, -0.02)
+	var tube := PackedVector2Array()
+	var top := _cr([Vector2(-0.62, 0.0), Vector2(-0.56, -0.2), Vector2(-0.36, -0.27), Vector2(0.1, -0.22), Vector2(0.5, -0.18), Vector2(0.52, -0.23), Vector2(0.66, -0.23)], false, 4)
+	for q in top:
+		tube.append(q)
+	for i in range(top.size() - 1, -1, -1):
+		tube.append(Vector2(top[i].x, -top[i].y))
+	_blob(_xf(tube, gr, 1.0, go), R_MID, R_INK, 1.0)
+	_line(_xf(PackedVector2Array([Vector2(-0.3, -0.26), Vector2(-0.3, 0.26)]), gr, 1.0, go), R_INK, 0.9)
+	_line(_xf(PackedVector2Array([Vector2(0.5, -0.2), Vector2(0.5, 0.2)]), gr, 1.0, go), R_INK, 0.9)
+	# the wheel, in front
+	var wc := Vector2(-0.22, 0.42)
+	_blob(_squircle(wc, 0.31, 0.31, 2.0, 0.0, 28), R_PAPER, R_INK, 1.0)
+	for i in 4:
+		var d := Vector2.RIGHT.rotated(deg_to_rad(20.0 + 45.0 * float(i)))
+		_line(PackedVector2Array([wc - d * 0.29, wc + d * 0.29]), R_INK, 0.6)
+	_dot(wc, 0.085, R_INK)
+	# the shot
+	var mz := Vector2(0.66, 0.0).rotated(gr) + go
+	var md := Vector2.RIGHT.rotated(gr)
+	_spark(mz + md * 0.2, 0.26, gr + PI * 0.5)
+	_end(&"pirate_broadside", Pal.PIRATE)
+	_icons[&"pirate_keg_awake"] = _icons[&"pirate_broadside"]
+	_accent[&"pirate_keg_awake"] = Pal.PIRATE
+
+	# handed down · 화약통: the keg thrown
+	_begin()
+	_swoosh(_cr([Vector2(-0.74, 0.34), Vector2(-0.64, -0.16), Vector2(-0.36, -0.54), Vector2(0.02, -0.66)], false, 6), R_ACCENT, 2.4)
+	var tr := deg_to_rad(24.0)
+	var to := Vector2(0.2, 0.2)
+	_keg(tr, 0.74, to, true)
+	_spark(Vector2(0.31, -0.8).rotated(tr) * 0.74 + to + Vector2(0.08, -0.1), 0.2, 0.7)
+	_end(&"sub_keg", Pal.PIRATE)
+
+	# --- unknown skill: one cut and the flash where it lands (no id uses it today) -----------------------
+	_begin()
+	_swoosh(_arc(Vector2(0.5, 0.86), 1.16, 190.0, 268.0, 18), R_INK, 3.2)
+	_spark(Vector2(0.36, 0.3), 0.36, 0.45)
+	_end(&"generic", Pal.DARK)
+
+	_awake[&"chain_storm"] = &"chain_storm_awake"
+	_awake[&"ninja_flurry"] = &"ninja_flurry_awake"
+	_awake[&"pirate_keg"] = &"pirate_broadside"
+
+
+## The whirl. One weight flying round the hand on its chain (and the trail it leaves), or — awakened —
+## a weight on each end of the chain, both flying.
+static func _storm(both: bool, trail: float = 262.0) -> void:
+	var c := Vector2.ZERO if both else Vector2(-0.04, 0.06)
+	var reach := 0.58 if both else 0.64
+	var wr := 0.225 if both else 0.25
+	var ends := 2 if both else 1
+	for e in ends:
+		# it swings anticlockwise, so the trail hangs behind it clockwise, fat at the weight
+		var base := -52.0 + 180.0 * float(e)
+		_line(_arc(c, reach + wr * 0.25, base + 18.0, base + 18.0 + (128.0 if both else trail), 30), R_ACCENT, 3.0, 0.3)
+	var d0 := Vector2.RIGHT.rotated(deg_to_rad(-52.0))
+	if both:
+		var path := PackedVector2Array([c - d0 * (reach - wr * 1.3), c + d0 * (reach - wr * 1.3)])
+		_chain(path, 5, 0.078, 0.052)
+		_weight(c + d0 * reach, wr, d0)
+		_weight(c - d0 * reach, wr, -d0)
+	else:
+		var path := PackedVector2Array([c + d0 * 0.03, c + d0 * (reach - wr * 1.3)])
+		_chain(path, 3, 0.078, 0.052)
+		_weight(c + d0 * reach, wr, d0)
+		_dot(c, 0.085, R_INK)

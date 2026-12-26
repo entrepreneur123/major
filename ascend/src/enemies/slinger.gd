@@ -198,6 +198,13 @@ const WHIRL_R := 24.0
 const HEM := 12.0               # the kite's lower point stands this high on the legs
 const BODY_HW := 21.0
 const BODY_TALL := 60.0         # hem to the top of the hood (hem + this = body_h)
+## The outline: a short cloak with the hood up — the hood's tip flops over backward, the cloak is
+## fullest low down and hangs to a round hem.
+static var CLOAK: PackedVector2Array = Kit.drawn(PackedVector2Array([
+	Vector2(0.96, -0.3), Vector2(0.68, -0.05), Vector2(0.0, 0.0), Vector2(-0.62, -0.05), Vector2(-0.98, -0.27),
+	Vector2(-0.84, -0.56), Vector2(-0.6, -0.78), Vector2(-0.42, -1.0), Vector2(-0.02, -0.86), Vector2(0.5, -0.74),
+	Vector2(0.84, -0.54),
+]))
 
 
 func _look_init() -> void:
@@ -251,12 +258,15 @@ func draw_body() -> void:
 			eye = Kit.SHUT
 	elif _moving and live:
 		lean += 0.07
-	# legs (the kite hides where they join)
-	Kit.stroke(self, Vector2(-6.0, -HEM - 8.0 + sink), Vector2(-8.0 + swing * 6.0, 0.0))
-	Kit.stroke(self, Vector2(6.0, -HEM - 8.0 + sink), Vector2(8.0 - swing * 6.0, 0.0))
-	# the kite: narrow hood, widest at the chest, a point at the hem
-	Kit.blob(self, Kit.KITE, Vector2(0.0, -HEM + sink), BODY_HW, BODY_TALL, act, lean)
-	Kit.eyes(self, 0.06, -0.57, 0.36, 2.5, eye)
+	# legs (the cloak hides where they join)
+	Kit.leg(self, Vector2(-6.0, -HEM - 8.0 + sink), Vector2(-8.0 + swing * 6.0, 0.0), 4.0, 1.0)
+	Kit.leg(self, Vector2(6.0, -HEM - 8.0 + sink), Vector2(8.0 - swing * 6.0, 0.0), 4.0, 1.0)
+	# the cloak: hood up, its tip flopped back; fullest low down
+	Kit.blob(self, CLOAK, Vector2(0.0, -HEM + sink), BODY_HW, BODY_TALL, act, lean)
+	# the face is a grey hollow in the hood, and one fold hangs from the shoulder
+	Ink.oval(self, Kit.at(0.12, -0.56), Vector2.RIGHT, 10.5 * Kit.sq.x, 7.6 * Kit.sq.y, Kit.shade)
+	Kit.tick(self, Kit.at(-0.56, -0.4), Kit.at(-0.3, -0.24), Kit.at(-0.34, -0.08))
+	Kit.eyes(self, 0.12, -0.57, 0.36, 2.5, eye)
 	# arm + sling; the stone is the dangerous bit once it whirls
 	var shoulder := Kit.at(0.66, -0.34)
 	var hot := Kit.line if Kit.solid else Pal.DANGER

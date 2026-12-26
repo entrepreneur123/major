@@ -406,6 +406,7 @@ func _init() -> void:
 	glyph = "사"
 	base_stats = {"max_hp": 105.0, "atk": 9.5, "aspd": 1.0, "move": 250.0, "def": 0.04, "crit": 0.08, "crit_dmg": 1.5}
 	skill_label = "쇠사슬 폭풍"
+	skill_icon = &"chain_storm"
 	skill_cd = 9.0
 	combo_len = 4
 	aim_range = 290.0
@@ -1116,7 +1117,7 @@ func _legacy_on(p: Player, which: StringName) -> void:
 			p.off_owner(&"legacy_chain_sweep")
 			p.on(&"basic_swing", _leg_on_swing, &"legacy_chain_sweep")
 		&"storm":
-			p.set_sub_skill("폭풍", LEG_STORM_CD, _leg_storm_cast)
+			p.set_sub_skill("폭풍", LEG_STORM_CD, _leg_storm_cast, &"sub_storm")
 
 
 ## 원심력 as a legacy: every direct hit winds the momentum up a notch; it runs down when he stops hitting.
@@ -1594,19 +1595,34 @@ func _paint_one(ci: CanvasItem, lk: PackedVector2Array, ld: PackedVector2Array, 
 			Links.block(ci, tip, tdir, weight, Pal.DARK, Pal.LIGHT)
 		else:
 			# the tail ends in a spike
-			var side := Vector2(-tdir.y, tdir.x) * 4.6
 			var root := tip - tdir * 4.5
-			Ink.tri(ci, root - side, root + side, root + tdir * 12.0, Pal.DARK)
+			Ink.taper(ci, root, root + tdir * 13.0, 8.4, 0.9, Pal.DARK)
 
 
 ## The coil the off hand keeps: two links held together.
 func _draw_coil(ci: CanvasItem, j: Rig.Joints) -> void:
 	var h := j.hand(false)
 	Links.link(ci, h + Vector2(-3.0, 3.0), Vector2(0.6, 0.8), Links.SIDE * 0.9, LW, Pal.DARK, Pal.LIGHT)
-	Links.link(ci, h + Vector2(3.0, 6.0), Vector2(-0.5, 0.866), Links.SIDE * 0.9, LW, Pal.DARK, Pal.LIGHT)
+	Links.link(ci, h + Vector2(3.0, 7.0), Vector2(-0.5, 0.866), Links.SIDE * 0.9, LW, Pal.DARK, Pal.LIGHT)
 
 
-## The hat of sketch 1: a wide flat brim and a low crown. It sits on the head a beat late — it
+## The hat's crown (x = forward, y = up, px above the brim line): low, soft-shouldered, a little
+## fuller toward the back, as a hand draws a felt hat.
+static var CROWN_U: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
+	Vector2(-11.4, 0.2), Vector2(-11.0, 7.2), Vector2(-8.2, 12.8), Vector2(-1.5, 14.6),
+	Vector2(6.4, 13.2), Vector2(9.6, 8.0), Vector2(10.6, 0.0), Vector2(0.0, -1.2),
+]), 3)
+## ... and its brim: one long stroke, a touch lower at both ends, the front end longer. It is drawn
+## in two halves that meet under the crown, so it swells toward the middle and thins to both tips.
+static var BRIM_BACK_U: PackedVector2Array = Ink.open_curve(PackedVector2Array([
+	Vector2(-28.5, -2.6), Vector2(-19.0, -0.4), Vector2(-9.0, 0.3), Vector2(0.0, 0.5),
+]), 3)
+static var BRIM_FRONT_U: PackedVector2Array = Ink.open_curve(PackedVector2Array([
+	Vector2(0.0, 0.5), Vector2(10.0, 0.3), Vector2(20.0, -0.2), Vector2(30.5, -2.8),
+]), 3)
+
+
+## The hat of sketch 1: a wide brim and a low crown. It sits on the head a beat late — it
 ## stays up when he drops and slides back when he lunges.
 func _draw_hat(ci: CanvasItem, j: Rig.Joints) -> void:
 	var hp := j.p[Rig.J_HEAD]
@@ -1621,34 +1637,32 @@ func _draw_hat(ci: CanvasItem, j: Rig.Joints) -> void:
 	if _is_hero(ci, j) and _hat_live and not G.player.dead:
 		lift = clampf(_hat_o.dot(ax), -1.5, 10.0)
 		slip = clampf(_hat_o.dot(side), -7.0, 7.0)
-	var base := hp + ax * (r * 0.6 + lift) + side * slip
+	var base := hp + ax * (r * 0.74 + lift) + side * slip
 	var tilt := side.rotated(clampf(slip * 0.045, -0.26, 0.26))
 	var up := Vector2(tilt.y, -tilt.x)
-	var c0 := base - tilt * 11.0
-	var c1 := base + tilt * 11.0
-	var c2 := base + tilt * 9.5 + up * 14.0
-	var c3 := base - tilt * 9.5 + up * 14.0
-	Ink.quad(ci, c0, c1, c2, c3, Pal.CHAIN if awakened else Pal.LIGHT)
-	Ink.seg(ci, c0, c3, 3.6, Pal.DARK)
-	Ink.seg(ci, c1, c2, 3.6, Pal.DARK)
-	Ink.stroke(ci, c3, c2, 3.6, Pal.DARK)
-	Ink.stroke(ci, base - tilt * 27.0, base + tilt * 29.0, 5.0, Pal.DARK)
+	Ink.form(ci, CROWN_U, base, tilt, up, Pal.CHAIN if awakened else Pal.LIGHT, Pal.DARK, 0.0, Vector2(0.0, 6.0))
+	# the band: the job's one colour, a thin strip round the foot of the crown
+	if not awakened:
+		Ink.seg(ci, base - tilt * 10.6 + up * 3.4, base + tilt * 10.2 + up * 3.4, 3.2, Pal.CHAIN)
+	Ink.form(ci, CROWN_U, base, tilt, up, Color(0, 0, 0, 0), Pal.DARK, Rig.LW, Vector2(0.0, 6.0))
+	Ink.line_form(ci, BRIM_BACK_U, base, tilt, up, 2.8, Pal.DARK, 5.6)
+	Ink.line_form(ci, BRIM_FRONT_U, base, tilt, up, 5.6, Pal.DARK, 2.8)
 
 
 # --- effects (every G.fx call lives here) ----------------------------------------------------------------------
 
-## The slam: the ring is the hit circle itself (it opens to `r` and stays there while it thins).
+## The slam, in the kit's hand: the hit circle itself in the job's blue (it opens to `r` in three
+## frames, stands at an even weight and is gone — it never thins away), two ink strokes whipped
+## round it, and the blue burst in its ink contour where the weight landed.
 func _fx_slam(at: Vector2, r: float, big: bool) -> void:
 	var col := Pal.CHAIN
 	var ring := func(ci: CanvasItem, t: float) -> void:
 		var open := 1.0 - pow(1.0 - clampf(t / 0.3, 0.0, 1.0), 3.0)
-		var w := lerpf(7.5, 0.0, clampf((t - 0.25) / 0.75, 0.0, 1.0))
-		Ink.ring(ci, at, r * lerpf(0.35, 1.0, open), w, col)
-		if t < 0.3:
-			Ink.ring(ci, at, r * 0.5 * open, 3.0, Pal.DARK)
+		Fx.hoop(ci, at, r * lerpf(0.35, 1.0, open), 4.0, col, int(at.x * 3.0 + at.y))
 		_cracks(ci, at, r * (1.0 if not big else 1.25), t, 7)
-	G.fx.custom(ring, 0.26, true)
-	G.fx.burst(at + Vector2(0.0, -6.0), 30.0 if not big else 44.0, Pal.DARK, Pal.LIGHT, 0.1)
+	G.fx.custom(ring, 0.2, true)
+	G.fx.ring(at, r * 0.4, r * 1.06, 0.2, Pal.DARK, 6.0, 1.0)
+	G.fx.burst(at + Vector2(0.0, -6.0), 34.0 if not big else 50.0, col, Pal.LIGHT, 0.1)
 	G.fx.dust(at, 6 if not big else 9, 150.0)
 	G.fx.shake(0.3 if not big else 0.5)
 	G.fx.kick(Vector2.DOWN, 5.0 if not big else 8.0)
@@ -1675,7 +1689,7 @@ func _fx_ground(at: Vector2, n: int) -> void:
 
 
 func _fx_pull(e: Enemy, dir: Vector2) -> void:
-	G.fx.trail(e.chest() - dir * 34.0, e.chest() - dir * 6.0, Pal.CHAIN_B, 4.0, 0.1)
+	G.fx.trail(e.chest() - dir * 34.0, e.chest() - dir * 6.0, Pal.CHAIN, 4.0, 0.1)
 
 
 ## The biggest moment on the screen: an impact frame, the ring of the whole reach, a hard shake.
@@ -1684,13 +1698,11 @@ func _fx_storm_slam(p: Player, at: Vector2, r: float) -> void:
 	G.fx.impact_frame(3, at, Vector2.DOWN)
 	var ring := func(ci: CanvasItem, t: float) -> void:
 		var open := 1.0 - pow(1.0 - clampf(t / 0.28, 0.0, 1.0), 3.0)
-		var w := lerpf(11.0, 0.0, clampf((t - 0.2) / 0.8, 0.0, 1.0))
-		Ink.ring(ci, c, r * lerpf(0.2, 1.0, open), w, Pal.CHAIN)
-		if t < 0.45:
-			Ink.ring(ci, c, r * 0.62 * open, 4.0, Pal.DARK)
+		Fx.hoop(ci, c, r * lerpf(0.2, 1.0, open), 6.0, Pal.CHAIN, int(at.x * 3.0 + at.y))
 		_cracks(ci, at, 112.0, t * 1.4, 9)
-	G.fx.custom(ring, 0.42, true)
-	G.fx.burst(at + Vector2(0.0, -8.0), 58.0, Pal.DARK, Pal.LIGHT, 0.14)
+	G.fx.custom(ring, 0.3, true)
+	G.fx.ring(c, r * 0.3, r * 1.05, 0.3, Pal.DARK, 9.0, 1.0)
+	G.fx.burst(at + Vector2(0.0, -8.0), 72.0, Pal.CHAIN, Pal.LIGHT, 0.14)
 	G.fx.dust(at, 12, 220.0)
 	G.fx.shake(0.85)
 	G.fx.kick(Vector2.DOWN, 14.0, true)
@@ -1727,8 +1739,8 @@ func _fx_cine_slam(p: Player, a: Vector2, b: Vector2) -> void:
 	var c := p.position
 	var ring := func(ci: CanvasItem, t: float) -> void:
 		var open := 1.0 - pow(1.0 - clampf(t / 0.4, 0.0, 1.0), 3.0)
-		Ink.ring(ci, c, 460.0 * open, lerpf(12.0, 0.0, t), Pal.AWAKEN)
-	G.fx.custom(ring, 0.5, true)
+		Fx.hoop(ci, c, 460.0 * open, 6.0, Pal.AWAKEN, int(c.x * 3.0 + c.y))
+	G.fx.custom(ring, 0.32, true)
 	G.fx.shake(1.0)
 	G.fx.zoom_punch(0.1)
 	G.fx.kick(Vector2.DOWN, 16.0, true)

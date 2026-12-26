@@ -12,13 +12,27 @@ extends RefCounted
 ## Past the last designed stage (18) the table loops from stage 7 on with more elites, and
 ## EnemyDB's HP / damage curves steepen: that is where a run is meant to end.
 ##
-## Between stages: the next formation pops in ≈ 1 s after the last kill and holds its posts for a
-## beat (Formations.BEAT) while the banner shows. The one thing the Director does to the hero is the
-## LEAP HOME: a hero who ended the stage up in the formation's half flips back to his mark during
-## the clear beat (crouch → tucked back-flip → three-point landing, ≤ 0.5 s, invulnerable), so the
-## kill gets its moment, he lands, and THEN the next formation (or the augment cards) appears: every
-## stage opens as the picture it was designed as (formation above, hero below) and nothing ever
-## pops in on top of him. A hero already in his own half is never touched. `--noregroup` turns it off.
+## HOW A ROUND STARTS AND ENDS (the picture and its clock are src/game/round_show.gd; the flow is here):
+##   THE FACE-OFF   the round opens with wave 1 standing at its posts in the top half and the hero on
+##                  his mark below, and it HOLDS while the start beat plays (≤ ~1.2 s, a touch skips it):
+##                  the hero's input is locked and he cannot be hurt, the standing enemies cannot be
+##                  hit, and neither their release clocks, nor the wave clock, nor the hero's cooldowns,
+##                  nor the run's and the stage's time run (_tick_hold). The posts still pop in and
+##                  everybody breathes: the world's clock is not stopped. On "go" the thumb has the game.
+##   THE CLEAR      the round's last kill gets the heaviest hit beat of the kit (_finisher), the clear
+##                  mark shows (the round's time and best combo), the hero leaps home, and the next
+##                  round — or its augment cards — opens ≈ 0.9 world seconds after the kill. A touch
+##                  cuts it short.
+##   DEATH          the field turns flat grey under the fallen hero and the picture holds (slow motion
+##                  until the result screen, which follows as before).
+## `--noshow` leaves all of it out (no hold, no type): the stage simply opens.
+##
+## The one thing the Director does to the hero is the LEAP HOME: a hero who ended the stage above
+## his mark flips back to it during the clear beat (crouch → tucked back-flip → three-point landing,
+## ≤ 0.5 s, invulnerable), so the kill gets its moment, he lands, and THEN the next formation (or the
+## augment cards) appears: every stage opens as the picture it was designed as (formation above, hero
+## below) and nothing ever pops in on top of him. A hero at his mark's height (or below it) is never
+## touched. `--noregroup` turns it off.
 ##
 ## UI contract (all optional — without a UI, or in bot mode, picks are automatic):
 ##   G.ui.open_augment(info: Dictionary, on_pick: Callable)   info: stage, round, title, sub, cards,
@@ -26,17 +40,14 @@ extends RefCounted
 ##        → call on_pick.call(card) once.
 ##   G.ui.open_awaken(job: Job, on_done: Callable)             hold-to-awaken panel → on_done.call()
 ##   G.ui.banner(kind: StringName, data: Dictionary)
-##        &"stage"     {stage, sub, idea, waves}     a normal stage opens (`idea` = its one-line design)
-##        &"boss"      {stage, name, sub[, kind]}    a boss-slot stage opens (the boss / the champion;
-##                                                  boss_ref / champ_ref is the body to hang a bar on)
-##        &"new_enemy" {kind, name, hint}            a kind the player has never met stands in this stage
 ##        &"wave"      {wave, waves}                 wave `wave` of `waves` arrives
-##        &"clear"     {stage, boss, heal}
 ##        &"frenzy"    {}
+##        (&"stage", &"boss", &"new_enemy" and &"clear" are no longer sent: RoundShow stages those.
+##         boss_ref / champ_ref is still the body to hang a boss bar on.)
 ##   G.ui.toast(text) / G.ui.open_result(stats: Dictionary) / G.ui.on_run_start()
 ##
 ## Test hooks (user args): --stage=N (earlier rounds are auto-picked), --only=kind,kind[,elite],
-## --grant=..., --autopick=SEC, --stop-stage=N (bot), --noregroup.
+## --grant=..., --autopick=SEC, --stop-stage=N (bot), --noregroup, --noshow.
 
 enum Phase { IDLE, WARMUP, AUGMENT, INTRO, FIGHT, CLEAR, DEAD }
 
@@ -51,7 +62,15 @@ const WAVE_MIN_GAP := 1.2            # never two waves closer together than this
 const MIDLINE_Y := -10.0             # "the hero crossed the midline"
 const WARMUP_END := 0.95             # last warm-up blob down → the job cards (world seconds)
 const HOME_BEFORE := 0.55            # the hero leaps home this long before a clear beat ends
-const REGROUP_Y := 70.0              # a hero above this line leaps back to his mark
+const REGROUP_Y := 70.0              # (the old rule: only a hero above this line leapt home — see HOME_SLACK)
+const HOME_SLACK := 40.0             # "on his mark": no more than this far above it. Higher up, he leaps home
+const BAND_FEET := 22.0              # the start beat's band begins this far under wave 1's lowest post ...
+const BAND_HEAD := 140.0             # ... and ends this far above the hero's feet (his hat, a raised weapon)
+const PICK_LEAD := 0.3               # after an augment pick the start beat waits for the pick's own flash
+const CLEAR_MARK := 0.95             # real seconds the clear mark's beat may last (it is gone before the next round opens)
+const SKIP_TAIL := 0.14              # a skipped clear beat still lasts this long (the mark's way out)
+const RESULT_AT := 1.8               # death → the result screen (real seconds)
+const DEAD_SLOW := 0.15              # the world's speed while the death beat holds (the death blow's own slow motion)
 const REGROUP_X := 200.0             # ... keeping his column, within ± this
 const LEAP_CROUCH := 0.07            # the leap home: anticipation ...
 const LEAP_LAND := 0.07              # ... and the landing crouch he holds (seconds)
@@ -87,6 +106,7 @@ var rng := RandomNumberGenerator.new()
 var start_stage: int = 1
 var start_job: StringName = &""
 var form: Dictionary = {}             # the resolved formation being fought (Formations.stage)
+var round_show: RoundShow = null      # the staging layer (null with --noshow): start / clear / death beats
 
 var _real_boss: bool = false          # this boss slot has a boss script
 var _squad: int = 0                   # formation wave id counter (Enemy.squad)
@@ -101,6 +121,15 @@ var _hand: Array = []
 var _round: int = Cfg.Round.NONE
 var _auto_at: float = -1.0
 var _dead_t: float = 0.0
+var _hold: bool = false               # the face-off holds: nobody moves, no clock runs (see _tick_hold)
+var _show_info: Dictionary = {}       # the start beat waits for the hero to land from his leap home
+var _after_pick: bool = false         # this stage opens straight out of an augment pick
+var _clear_at: float = CLEAR_TIME     # the phase time at which the clear beat ends
+var _round_combo: int = 0             # the best combo of this round
+var _fin_stage: int = -1              # the stage whose last kill already got its finisher
+var _met: Dictionary = {}             # enemy kinds this run has already introduced
+var _kill_at: Vector2 = Vector2.ZERO  # where the round's last enemy fell
+var _lock_landing: bool = false       # the hero who leapt home stays on his mark until the next round opens
 
 
 func start_run() -> void:
@@ -123,6 +152,20 @@ func to_title() -> void:
 
 func _reset() -> void:
 	world.player.cancel_action()      # let a running action clean up while its state still exists
+	if round_show == null and not G.args.has("noshow") and world.is_inside_tree():
+		round_show = RoundShow.new()
+		round_show.world = world
+		world.add_child(round_show)
+	if round_show != null:
+		round_show.reset()
+	_hold = false
+	_show_info = {}
+	_after_pick = false
+	_lock_landing = false
+	_clear_at = CLEAR_TIME
+	_round_combo = 0
+	_fin_stage = -1
+	_met.clear()
 	rng.seed = G.seed_base + 1001
 	G.rng.seed = G.seed_base + 7
 	G.t = 0.0
@@ -211,6 +254,8 @@ func _fast_forward(to_stage: int, _job_id: StringName) -> void:
 
 func _begin_stage(n: int) -> void:
 	_home_at = -1.0
+	if round_show != null:
+		round_show.cut()
 	stage = n
 	world.set_stage(n)
 	world.frenzy = false
@@ -236,10 +281,11 @@ func _begin_warmup() -> void:
 	form = Formations.warmup()
 	waves = (form.waves as Array).size()
 	wave = 0
-	if G.ui != null:
-		G.ui.banner(&"stage", {"stage": 1, "sub": "맨몸으로 버텨라", "idea": form.idea, "waves": waves})
+	_round_combo = 0
+	_fin_stage = -1
 	_leap_home()
 	_start_wave(0)
+	_face_off(&"warm")
 
 
 # --- augment rounds -------------------------------------------------------------------------------------
@@ -312,6 +358,7 @@ func _on_pick(card: Dictionary) -> void:
 	var p := world.player
 	p.set_invuln(1.0)
 	_pick_beat(card)
+	_after_pick = true
 	_intro()
 
 
@@ -392,8 +439,8 @@ func _on_awaken_confirmed() -> void:
 
 # --- stage flow --------------------------------------------------------------------------------------------
 
-## The stage opens: its formation appears at once (it holds its posts for a beat), the banner names
-## it, and the hero is in control the whole time.
+## The stage opens: its formation appears at once and the face-off holds while the start beat names
+## the round (RoundShow). With `--noshow` the hero is in control the whole time, as before.
 func _intro() -> void:
 	phase = Phase.INTRO
 	_phase_t = 0.0
@@ -403,26 +450,131 @@ func _intro() -> void:
 	_real_boss = is_boss_stage and EnemyDB.exists(EnemyDB.boss_for(stage))
 	form = _load_form()
 	waves = 1 if _real_boss else (form.waves as Array).size()
-	if G.ui != null:
-		if is_boss_stage:
-			G.ui.banner(&"boss", _boss_banner())
-		else:
-			var nr := Cfg.next_round_stage(stage)
-			G.ui.banner(&"stage", {
-				"stage": stage, "sub": "다음 증강 · %s (스테이지 %d)" % [Cfg.ROUND_LABEL[Cfg.round_for(nr)], nr],
-				"idea": form.idea, "waves": waves,
-			})
-		# a threat the player has never met: name it and say how to beat it
-		if not _real_boss and not G.args.has("only"):
-			for k: StringName in EnemyDB.introduced(stage):
-				var d: Dictionary = EnemyDB.DATA[k]
-				G.ui.banner(&"new_enemy", {"kind": k, "name": d.name, "hint": d.get("hint", "")})
+	_round_combo = 0
+	_fin_stage = -1
 	Sfx.play(&"boss_intro" if is_boss_stage else &"stage_start")
-	world.fx.zoom_punch(0.08)
+	if round_show == null:
+		world.fx.zoom_punch(0.08)
 	_leap_home()                # safety net: he walked back up after the clear-beat leap (or there was none)
 	if not _real_boss:
 		_start_wave(0)
+	_face_off(&"boss" if is_boss_stage else &"stage")
 	world.player.emit1(&"stage_start", stage)
+
+
+# --- the face-off ------------------------------------------------------------------------------------------
+
+## The round's first picture: formation above, hero below, and nobody moves until the start beat is
+## over. `kind`: &"stage" | &"boss" | &"warm" (the warm-up: no number, the face-off and "go" alone).
+func _face_off(kind: StringName) -> void:
+	var lead := PICK_LEAD if _after_pick else RoundShow.T_LEAD
+	_after_pick = false
+	_lock_landing = false
+	if round_show == null:
+		return
+	var p := world.player
+	var info := {"stage": stage, "kind": kind, "lead": lead}
+	if kind == &"boss":
+		info["name"] = _boss_banner().name
+	# a threat the player has never met: its figure, its name and how to beat it
+	if kind != &"warm" and not _real_boss and not G.args.has("only"):
+		var news: Array[StringName] = []
+		for k: StringName in EnemyDB.introduced(stage):
+			if not _met.has(k):
+				_met[k] = true
+				news.append(k)
+		info["new"] = news
+	_hold = true
+	_show_info = info
+	p.input_locked = true
+	p.vel = Vector2.ZERO
+	if not _leaping:
+		_start_show()
+
+
+func _start_show() -> void:
+	var p := world.player
+	var info := _show_info
+	_show_info = {}
+	info["band"] = _band()
+	# he looks at them
+	var cx := _formation_x()
+	if absf(cx - p.position.x) > 24.0:
+		p.facing = 1 if cx > p.position.x else -1
+	round_show.start(info)
+
+
+## The empty band between the two sides (world px): from under the lowest post of wave 1 to over the
+## hero's head. The start beat's type lives in it and nowhere else.
+func _band() -> Rect2:
+	var low := Cfg.place(Vector2(0.0, -260.0)).y           # a real boss stands there (_spawn_boss)
+	if not _real_boss and not form.is_empty():
+		low = -INF
+		var f_waves: Array = form.waves
+		var units: Array = (f_waves[0] as Dictionary).units
+		for u: Dictionary in units:
+			low = maxf(low, float(u.y))
+	var y0 := low + BAND_FEET
+	var y1 := world.player.position.y - BAND_HEAD
+	return Rect2(Cfg.VIEW.position.x, y0, Cfg.VIEW.size.x, maxf(y1 - y0, 0.0))
+
+
+func _formation_x() -> float:
+	if _real_boss or form.is_empty():
+		return 0.0
+	var f_waves: Array = form.waves
+	var units: Array = (f_waves[0] as Dictionary).units
+	if units.is_empty():
+		return 0.0
+	var sum := 0.0
+	for u: Dictionary in units:
+		sum += float(u.x)
+	return sum / float(units.size())
+
+
+## One world tick of the face-off. The world's clock runs (posts pop in, everybody breathes) but
+## nothing that decides the fight does: every clock a fight depends on is pushed back by `dt`.
+func _tick_hold(dt: float) -> void:
+	var p := world.player
+	if not _show_info.is_empty() and not _leaping:
+		_start_show()                 # he has landed: the start beat begins
+	if p.dead or round_show == null or (_show_info.is_empty() and not round_show.holding()):
+		_end_hold()
+		return
+	p.input_locked = true
+	p.invuln_until = maxf(p.invuln_until, G.t + 0.1)
+	_wave_at += dt
+	_hold_cd(p.cd_skill, dt)
+	_hold_cd(p.cd_sub, dt)
+	_hold_cd(p.cd_dash, dt)
+	for e in world.enemies:
+		if e.dead or not e.posted:
+			continue
+		e.release_at += dt
+		if e.arrival == &"" and e.state != &"spawn":
+			e.targetable = false
+
+
+static func _hold_cd(cd: Cooldown, dt: float) -> void:
+	if cd != null and cd.ready_at > G.t - dt:
+		cd.ready_at += dt
+		cd.min_ready_at += dt
+
+
+## "Go": the thumb has the game, the formation can be hit, the clocks run.
+func _end_hold() -> void:
+	if not _hold:
+		return
+	_hold = false
+	_show_info = {}
+	var p := world.player
+	if not p.dead and phase != Phase.IDLE:
+		p.input_locked = false
+	for e in world.enemies:
+		if not e.dead and e.posted and e.arrival == &"" and e.state != &"spawn":
+			e.targetable = true
+	if phase == Phase.INTRO:
+		_phase_t = maxf(_phase_t, INTRO_TIME)      # the fight's clock starts with the first free frame
 
 
 func _load_form() -> Dictionary:
@@ -492,18 +644,28 @@ func _auto_resolve() -> void:
 func tick_real(rdt: float) -> void:
 	if _auto_at >= 0.0 and G.rt >= _auto_at:
 		_auto_resolve()
+	if round_show != null and not world.paused:
+		round_show.tick(rdt)
+		if phase == Phase.CLEAR and round_show.take_skip():
+			_skip_clear()
 	if phase == Phase.DEAD:
 		_dead_t += rdt
-		if _dead_t >= 1.8 and _dead_t - rdt < 1.8:
+		if _dead_t >= RESULT_AT and _dead_t - rdt < RESULT_AT:
 			_show_result()
 
 
 func tick(dt: float) -> void:
+	if _hold:
+		_tick_hold(dt)
+		if _hold:
+			return
 	_phase_t += dt
 	if phase != Phase.DEAD and phase != Phase.IDLE:
 		run_time += dt
 	if _home_at >= 0.0 and _phase_t >= _home_at:
 		_home_at = -1.0
+		# he stays where he lands until the next round opens: its first picture has him on his mark
+		_lock_landing = round_show != null
 		_leap_home()
 	match phase:
 		Phase.WARMUP:
@@ -519,9 +681,10 @@ func tick(dt: float) -> void:
 						_spawn_boss()
 		Phase.FIGHT:
 			stage_time += dt
+			_round_combo = maxi(_round_combo, world.player.combo_hits)
 			_tick_fight()
 		Phase.CLEAR:
-			if _phase_t >= (BOSS_CLEAR_TIME if is_boss_stage else CLEAR_TIME):
+			if _phase_t >= _clear_at and not _leaping:
 				_begin_stage(stage + 1)
 
 
@@ -535,13 +698,16 @@ func _tick_warmup() -> void:
 			_open_round()
 		return
 	if (wave >= waves and _floor_empty()) or _phase_t >= WARMUP_MAX:
+		var soft := _fin_stage != stage
+		_fin_stage = stage                 # blobs swept away by the time limit get no finisher
 		for e in world.enemies:
 			if not e.dead:
 				e.die(null)
 		_warm_end_at = _phase_t + WARMUP_END
 		_home_at = _warm_end_at - HOME_BEFORE
-		world.fx.slowmo(0.3, 0.3)
-		world.fx.zoom_punch(0.06)
+		if soft:
+			world.fx.slowmo(0.3, 0.3)
+			world.fx.zoom_punch(0.06)
 
 
 ## Put wave `i` (0-based) of the current formation on the floor: every unit gets its post, the way it
@@ -636,6 +802,8 @@ func _spawn_boss() -> void:
 
 
 func on_enemy_dead(e: Enemy) -> void:
+	if _is_last_kill(e):
+		_finisher(e)
 	if e.is_boss:
 		# adds die with the boss, 60 ms apart; enemy shots vanish
 		world.clear_enemy_projectiles()
@@ -650,6 +818,45 @@ func on_enemy_dead(e: Enemy) -> void:
 		world.player.set_invuln(2.0)
 
 
+## Is `e`, who just died, the round's last enemy? (Nobody else stands, no wave is still to come, and
+## nothing is about to split.) True for the warm-up's last blob too.
+func _is_last_kill(e: Enemy) -> bool:
+	if (phase != Phase.FIGHT and phase != Phase.WARMUP and phase != Phase.INTRO) or _real_boss or form.is_empty():
+		return false
+	if wave < waves or _fin_stage == stage or e.kind == &"splitter" or e.affix == &"split":
+		return false
+	if phase == Phase.WARMUP and _warm_end_at >= 0.0:
+		return false
+	for o in world.enemies:
+		if o != e and (not o.dead or o.affix == &"split"):
+			return false
+	return true
+
+
+## The round's last kill: the heaviest hit beat the kit has. Fx.finisher(pos, dir) when the kit has
+## one; until then a hard freeze, one graphic frame, a kick along the blow and a breath of slow motion.
+func _finisher(e: Enemy) -> void:
+	_fin_stage = stage
+	_kill_at = e.position
+	var p := world.player
+	var fx := world.fx
+	var at := e.chest()
+	var dir := e.position - p.position
+	dir = dir.normalized() if dir.length_squared() > 1.0 else Vector2.UP
+	if round_show != null:
+		round_show.note("kill", stage)
+	if fx.has_method(&"finisher"):
+		fx.call(&"finisher", at, dir)
+		return
+	fx.hitstop(0.12, true)
+	fx.impact_frame(2, at, dir)
+	fx.kick(dir, 16.0, true)
+	fx.zoom_punch(0.1)
+	fx.slowmo(0.3, 0.3)
+	fx.ring(at, 20.0, 190.0, 0.26, Pal.DARK, 7.0)
+	G.haptic(3)
+
+
 func _stage_clear() -> void:
 	phase = Phase.CLEAR
 	_phase_t = 0.0
@@ -657,9 +864,11 @@ func _stage_clear() -> void:
 	champ_ref = null
 	var p := world.player
 	var was_boss := Cfg.is_boss_stage(stage)
-	_home_at = (BOSS_CLEAR_TIME if is_boss_stage else CLEAR_TIME) - HOME_BEFORE
-	if not _real_boss:
-		world.fx.slowmo(0.3, 0.35)
+	# a formation's clear beat is the same short beat on every stage; only a real boss's death takes longer
+	_clear_at = BOSS_CLEAR_TIME if _real_boss else CLEAR_TIME
+	_home_at = _clear_at - HOME_BEFORE
+	if not _real_boss and _fin_stage != stage:
+		world.fx.slowmo(0.3, 0.35)          # the round ended without a last blow (a burn, the frenzy): the old soft beat
 		world.fx.zoom_punch(0.08)
 	world.frenzy = false
 	_midline_armed = false
@@ -668,10 +877,28 @@ func _stage_clear() -> void:
 	var heal := p.max_hp * (BOSS_CLEAR_HEAL if was_boss else CLEAR_HEAL)
 	var got := p.heal(heal, false)
 	p.emit1(&"stage_clear", stage)
-	if G.ui != null:
-		G.ui.banner(&"clear", {"stage": stage, "boss": was_boss, "heal": int(round(got))})
+	if round_show != null:
+		var home := p.position
+		if _wants_home():
+			home = _home_spot()
+		round_show.clear({
+			"stage": stage, "boss": was_boss, "time": stage_time, "combo": _round_combo, "heal": int(round(got)),
+			"hero": p.position, "home": home, "kill": _kill_at if _fin_stage == stage else p.position, "life": CLEAR_MARK,
+		})
 	Sfx.play(&"stage_clear")
 	Save.note_progress(stage, run_time)
+
+
+## A touch during the clear beat: the mark leaves, the hero leaps home now (if he has to) and the next
+## round opens as soon as he has landed.
+func _skip_clear() -> void:
+	if phase != Phase.CLEAR:
+		return
+	if _home_at >= 0.0:
+		_home_at = _phase_t
+		_clear_at = minf(_clear_at, _phase_t + (HOME_BEFORE if _wants_home() else SKIP_TAIL))
+	else:
+		_clear_at = minf(_clear_at, _phase_t + SKIP_TAIL)
 
 
 # --- the leap home -----------------------------------------------------------------------------------------------
@@ -680,12 +907,22 @@ func _stage_clear() -> void:
 ## height). It is one authored Player action — anticipation crouch, tucked back-flip along an arc
 ## with a trail, three-point landing with dust and a thump — not a slide: 0.34–0.48 s, invulnerable,
 ## and the only moment the Director takes the stick. Returns true when he leaps.
+## Does the hero stand too far above his mark for the next round's opening picture?
+func _wants_home() -> bool:
+	var p := world.player
+	return not p.dead and not G.args.has("noregroup") and p.position.y < Cfg.PLAYER_START.y - HOME_SLACK
+
+
+func _home_spot() -> Vector2:
+	return Vector2(clampf(world.player.position.x, -REGROUP_X, REGROUP_X), Cfg.PLAYER_START.y)
+
+
 func _leap_home() -> bool:
 	var p := world.player
-	if _leaping or p.dead or G.args.has("noregroup") or p.position.y >= Cfg.place_y(REGROUP_Y):
+	if _leaping or not _wants_home():
 		return false
 	var from := p.position
-	var to := Vector2(clampf(from.x, -REGROUP_X, REGROUP_X), Cfg.PLAYER_START.y)
+	var to := _home_spot()
 	var dist := from.distance_to(to)
 	var fly := clampf(dist / LEAP_SPEED, LEAP_FLY_MIN, LEAP_FLY_MAX)
 	var dur := LEAP_CROUCH + fly + LEAP_LAND
@@ -744,7 +981,9 @@ func _leap_home() -> bool:
 		"on_end": func(q: Player, _interrupted: bool) -> void:
 			_leaping = false
 			q.z = 0.0
-			q.vz = 0.0,
+			q.vz = 0.0
+			if _lock_landing and not q.dead:
+				q.input_locked = true,
 	})
 	return true
 
@@ -752,12 +991,18 @@ func _leap_home() -> bool:
 # --- death / result ---------------------------------------------------------------------------------------------
 
 func on_player_dead() -> void:
+	_end_hold()
 	phase = Phase.DEAD
 	_dead_t = 0.0
 	_home_at = -1.0
 	_warm_end_at = -1.0
 	for e in world.enemies:
 		e.cancel_telegraphs()
+	if round_show != null:
+		# the picture HOLDS until the result screen is up: the blow's own slow motion would end 0.6 s
+		# before it and let the formation walk in over the fallen hero at full speed
+		world.fx.slowmo(DEAD_SLOW, RESULT_AT + 0.3)
+		round_show.death({"hero": world.player.position})
 
 
 func _show_result() -> void:
@@ -767,6 +1012,8 @@ func _show_result() -> void:
 		"job": p.job.name if p.job != null else "", "new_record": Save.note_progress(stage - 1, run_time),
 	}
 	G.last_result = res
+	if round_show != null:
+		round_show.death_done()
 	if G.ui != null and G.ui.has_method("open_result"):
 		G.ui.open_result(res)
 	elif G.bot:

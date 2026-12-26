@@ -212,6 +212,20 @@ const TUBE_LEN := 46.0
 const SHELL_APEX := 250.0                    # how high the picture of the shell climbs
 
 static var _shell_draw: Callable = Callable()
+## The outline: an iron pot — bellied, with a lip at each side of the saddle the tube lies in.
+static var POT: PackedVector2Array = Kit.drawn(PackedVector2Array([
+	Vector2(1.0, -0.5), Vector2(0.94, -0.16), Vector2(0.56, 0.0), Vector2(-0.56, 0.0), Vector2(-0.94, -0.16),
+	Vector2(-1.0, -0.52), Vector2(-0.9, -0.86), Vector2(-0.6, -1.0), Vector2(0.0, -0.92), Vector2(0.6, -1.0),
+	Vector2(0.9, -0.86),
+]))
+## The tube (x: 0 the breech .. 1 the lip; y: across, -1..1): a bottle of a barrel — a round breech, a
+## slight waist, and a lip that flares. One contour, not two capsules.
+static var TUBE: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
+	Vector2(-0.02, -0.46), Vector2(0.08, -0.8), Vector2(0.3, -0.76), Vector2(0.58, -0.68), Vector2(0.84, -0.76),
+	Vector2(0.97, -1.0), Vector2(1.02, -0.5), Vector2(1.02, 0.5), Vector2(0.97, 1.0), Vector2(0.84, 0.76),
+	Vector2(0.58, 0.68), Vector2(0.3, 0.76), Vector2(0.08, 0.8), Vector2(-0.02, 0.46),
+]), 2)
+const TUBE_HW := 11.5           # half width at the lip (drawing only)
 
 var _kick_at: float = -9.0
 
@@ -233,8 +247,8 @@ func draw_body() -> void:
 	var sw := sin(_step) * 5.0 * (1.0 - dep)
 	var rock := Kit.recoil(self, 0.2)
 	# stubby legs, planted wide when deployed, and two thin outriggers
-	Kit.stroke(self, Vector2(-14.0, -16.0 + sink), Vector2(-15.0 - 10.0 * dep + sw, 0.0))
-	Kit.stroke(self, Vector2(13.0, -16.0 + sink), Vector2(15.0 + 10.0 * dep - sw, 0.0))
+	Kit.leg(self, Vector2(-14.0, -16.0 + sink), Vector2(-15.0 - 10.0 * dep + sw, 0.0), 5.0, -1.0)
+	Kit.leg(self, Vector2(13.0, -16.0 + sink), Vector2(15.0 + 10.0 * dep - sw, 0.0), 5.0, 1.0)
 	if dep > 0.05:
 		Kit.stroke(self, Vector2(-25.0, -24.0 + sink), Vector2(-25.0 - 22.0 * dep, 0.0), Kit.lw * 0.6)
 		Kit.stroke(self, Vector2(25.0, -24.0 + sink), Vector2(25.0 + 22.0 * dep, 0.0), Kit.lw * 0.6)
@@ -242,22 +256,26 @@ func draw_body() -> void:
 	var kick := clampf(1.0 - (G.t - _kick_at) / 0.25, 0.0, 1.0)
 	var act := Kit.breathe(0.02, 2.4) * Kit.stretch(-0.12 * kick)
 	var head := Vector2(27.0, -50.0 + sink + 4.0 * kick)
-	Kit.ball(self, head, 9.5)
+	Kit.oval(self, head, Vector2.RIGHT, 10.4, 9.0)
 	Kit.eye_px(self, head + Vector2(3.0, -1.0), 2.3)
-	Kit.blob(self, Kit.BOX, Vector2(0.0, -12.0 + sink), 30.0, 35.0, act, rock)
+	Kit.blob(self, POT, Vector2(0.0, -12.0 + sink), 30.0, 35.0, act, rock)
+	# a band round the pot and its two rivets
+	Kit.tick(self, Kit.at(-0.86, -0.56), Kit.at(0.0, -0.44), Kit.at(0.86, -0.56))
+	Kit.dot(self, Kit.at(-0.5, -0.26), 1.9)
+	Kit.dot(self, Kit.at(0.5, -0.26), 1.9)
 	# the tube across its back: an outlined barrel with a flared mouth. The mouth is the dangerous
 	# bit: it shows red through a salvo.
 	var td := _tube_dir()
 	var base := Vector2(-6.0, -44.0 + sink) - td * (9.0 * kick)
 	var mouth := base + td * TUBE_LEN
-	Kit.tube_line(self, base - td * 8.0, mouth, 17.0)
-	Kit.tube_line(self, mouth - td * 7.0, mouth, 23.0)
-	Kit.tube_fill(self, base - td * 8.0, mouth, 17.0)
-	Kit.tube_fill(self, mouth - td * 7.0, mouth, 23.0)
+	var tn := Vector2(-td.y, td.x)
+	Kit.thing(self, TUBE, base - td * 8.0, td * (TUBE_LEN + 8.0), tn * TUBE_HW, Kit.shade, Vector2(0.5, 0.0))   # the grey of the look
+	# the band behind the lip, and the bore seen from the side
+	Kit.tick(self, mouth - td * 10.0 - tn * 6.6, mouth - td * 8.2, mouth - td * 10.0 + tn * 6.6)
 	if live and state == &"salvo" and not Kit.solid:
 		Ink.disc(self, mouth, 5.5, Pal.DANGER)
 	else:
-		Kit.dot(self, mouth, 4.0)
+		Ink.oval(self, mouth - td * 1.6, tn, 5.4, 2.7, Kit.mark)
 
 
 func _fx_deploy() -> void:

@@ -206,6 +206,11 @@ static var HURT: PackedFloat32Array = Rig.pose({
 static var RUN_STYLE: Dictionary = Rig.run_style({"stride": 30.0, "lean": 8.0, "arm_swing": 3.0, "arm_f": 64.0, "arm_b": 36.0, "elbow": 56.0, "knee": 46.0, "bob": 2.5})
 
 static var _mark_frame: int = -1  # the marks are drawn once per rendered frame, whoever draws them
+## The cap (px from the head's centre; x = forward, y = up): a soft hood whose tip stands up behind.
+static var CAP: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
+	Vector2(11.5, -2.0), Vector2(9.0, -9.5), Vector2(0.0, -11.6), Vector2(-9.0, -9.5), Vector2(-11.6, -1.0),
+	Vector2(-12.6, 8.0), Vector2(-15.5, 16.0), Vector2(-6.0, 12.6), Vector2(3.0, 12.2), Vector2(9.6, 7.0),
+]), 2)
 
 var _target := Rig.new_pose()
 var _run_phase: float = 0.0
@@ -256,16 +261,19 @@ func draw_body() -> void:
 	var d := j.weapon_dir(true)                 # unit vector up the pole
 	var top := hand + d * POLE_UP
 	var butt := hand - d * POLE_DOWN
-	# body: a stick figure in the enemy line, round filled head with a crest
-	Kit.figure(self, j)
-	var head := j.p[Rig.J_HEAD]
-	Ink.tri(self, head + Vector2(-9.0, -7.0), head + Vector2(3.0, -22.0), head + Vector2(8.0, -8.0), Kit.line)
-	Kit.eyes_px(self, head + Vector2(3.0, 0.0), 8.0, 2.2, Kit.AUTO, Pal.LIGHT)
-	# pole (light backing so it reads over anything) + spear tip
-	Ink.stroke(self, butt, top, 9.0, Pal.LIGHT)
-	Ink.stroke(self, butt, top, 5.0, Kit.line)
+	# pole (light backing so it reads over anything) + spear tip; the fist closes over it
+	Ink.stroke(self, butt, top, 8.4, Pal.LIGHT)
+	Ink.stroke(self, butt, top, 4.6, Kit.line)
 	Ink.taper(self, top, top + d * 20.0, 9.0, 0.8, Kit.line)
-	Ink.disc(self, butt, 4.5, Kit.line)
+	Ink.disc(self, butt, 4.2, Kit.line)
+	# body: a stick figure in the enemy line under a grey cap
+	Kit.figure(self, j, Rig.HEAD_NONE)
+	var head := j.p[Rig.J_HEAD]
+	var hup := (head - j.p[Rig.J_NECK]).normalized()
+	var hfw := Vector2(-hup.y, hup.x)
+	Ink.stroke(self, j.p[Rig.J_NECK], head - hup * 8.0, Kit.lw, Kit.line)
+	Kit.thing(self, CAP, head, hfw, hup, Kit.shade)
+	Kit.eyes_px(self, head + hfw * 3.0 - hup * 1.0, 8.0, 2.2)
 	# flag: an outlined white strip that trails behind the pole and waves (red is kept for attacks)
 	var back := Vector2(d.y, -d.x)              # away from the facing side when the pole is upright
 	var segs := 6
@@ -276,14 +284,14 @@ func draw_body() -> void:
 		var wave := d * (sin(tt * 6.0 - u * 5.0) * 9.0 * u) + Vector2(0.0, 16.0 * u * u)
 		var qa := top + back * (FLAG_LEN * u) + wave
 		var qb := qa - d * (FLAG_H * (1.0 - 0.3 * u))
-		Ink.quad(self, pa, qa, qb, pb, Kit.fill)
-		Ink.stroke(self, pa, qa, 4.0, Kit.line)
-		Ink.stroke(self, pb, qb, 4.0, Kit.line)
+		Ink.quad(self, pa, qa, qb, pb, Kit.shade)
+		Ink.stroke(self, pa, qa, Kit.lw, Kit.line)
+		Ink.stroke(self, pb, qb, Kit.lw, Kit.line)
 		if i == 3:
 			Ink.disc(self, (pa + qb) * 0.5, 7.0, Kit.mark)       # the emblem
 		pa = qa
 		pb = qb
-	Ink.stroke(self, pa, pb, 4.0, Kit.line)
+	Ink.stroke(self, pa, pb, Kit.lw, Kit.line)
 
 
 ## A soft light around the flag (additive layer; origin = the ground point, not mirrored).
@@ -341,9 +349,9 @@ func _draw_marks(ci: CanvasItem, _u: float) -> void:
 static func _draw_pennant(ci: CanvasItem, at: Vector2) -> void:
 	var top := at + Vector2(0.0, -18.0)
 	Ink.stroke(ci, at, top, 6.0, Pal.LIGHT)
-	Ink.tri(ci, top + Vector2(2.0, -4.0), top + Vector2(-17.0, 5.0), top + Vector2(2.0, 14.0), Pal.LIGHT)
-	Ink.stroke(ci, at, top, 2.5, Pal.DARK)
-	Ink.tri(ci, top + Vector2(0.0, -1.0), top + Vector2(-12.0, 5.0), top + Vector2(0.0, 11.0), Pal.DARK)
+	Ink.taper(ci, top + Vector2(0.0, 5.0), top + Vector2(-15.0, 5.6), 15.0, 2.4, Pal.LIGHT)
+	Ink.stroke(ci, at, top, 2.6, Pal.DARK)
+	Ink.taper(ci, top + Vector2(-1.0, 5.0), top + Vector2(-12.5, 5.6), 10.0, 0.8, Pal.DARK)
 
 
 func _fx_jab(_landed: bool) -> void:

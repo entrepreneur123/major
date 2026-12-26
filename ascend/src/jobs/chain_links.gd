@@ -277,39 +277,39 @@ func layout(origin: Vector2, face: float, zoff: float) -> void:
 
 # ======== LOOK ========
 
-## One link: a square of paper with an ink edge, turned to the chain.
+## One link seen face on: a drawn oval ring (paper inside an ink edge), its long side along the chain.
 static func link(ci: CanvasItem, c: Vector2, t: Vector2, half: float, lw: float, ink: Color, paper: Color) -> void:
+	var ra := half * 1.1
+	var rb := half * 0.8
+	Ink.oval(ci, c, t, ra, rb, ink)
+	if rb - lw > 0.5:
+		Ink.oval(ci, c, t, ra - lw, rb - lw, paper)
+
+
+## The weight's outline (x = along the chain, away from the fist; y = across): a small iron bell,
+## narrow where the chain holds it and round and heavy at the far end.
+static var WEIGHT_U: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
+	Vector2(-1.22, 0.0), Vector2(-1.02, -0.56), Vector2(-0.1, -0.9), Vector2(0.78, -0.96),
+	Vector2(1.24, -0.5), Vector2(1.3, 0.12), Vector2(1.02, 0.84), Vector2(0.2, 0.98),
+	Vector2(-0.84, 0.66),
+]), 3)
+## The one mark on it: a short curved glint.
+static var GLINT_U: PackedVector2Array = Ink.open_curve(PackedVector2Array([
+	Vector2(-0.1, -0.46), Vector2(0.42, -0.52), Vector2(0.78, -0.26),
+]), 3)
+
+
+## The weight: solid iron with one paper glint.
+static func block(ci: CanvasItem, c: Vector2, t: Vector2, half: float, ink: Color, paper: Color) -> void:
 	var u := t * half
 	var v := Vector2(-t.y, t.x) * half
-	var p0 := c - u - v
-	var p1 := c + u - v
-	var p2 := c + u + v
-	var p3 := c - u + v
-	Ink.quad(ci, p0, p1, p2, p3, paper)
-	var e := t * (lw * 0.5)
-	var f := Vector2(-t.y, t.x) * (lw * 0.5)
-	Ink.seg(ci, p0 - e, p1 + e, lw, ink)
-	Ink.seg(ci, p3 - e, p2 + e, lw, ink)
-	Ink.seg(ci, p0 - f, p3 + f, lw, ink)
-	Ink.seg(ci, p1 - f, p2 + f, lw, ink)
+	Ink.form(ci, WEIGHT_U, c, u, v, ink, ink, 2.0, Vector2.ZERO, 2)
+	Ink.line_form(ci, GLINT_U, c, u, v, 1.9, paper)
 
 
-## The weight: a solid block, a little longer than wide, with one paper notch so it reads as iron.
-static func block(ci: CanvasItem, c: Vector2, t: Vector2, half: float, ink: Color, paper: Color) -> void:
-	var u := t * (half * 1.12)
-	var v := Vector2(-t.y, t.x) * half
-	var lw := 3.0
-	Ink.quad(ci, c - u - v, c + u - v, c + u + v, c - u + v, ink)
-	Ink.seg(ci, c - u - v, c + u - v, lw, ink)
-	Ink.seg(ci, c - u + v, c + u + v, lw, ink)
-	Ink.seg(ci, c - u - v, c - u + v, lw, ink)
-	Ink.seg(ci, c + u - v, c + u + v, lw, ink)
-	Ink.seg(ci, c - u * 0.25 - v * 0.42, c - u * 0.25 + v * 0.42, 2.2, paper)
-
-
-## A link seen edge on: one ink stroke that reaches under the squares on either side of it.
+## A link seen edge on: one ink stroke that reaches into the rings on either side of it.
 static func bar(ci: CanvasItem, c: Vector2, t: Vector2, half: float, ink: Color) -> void:
-	Ink.seg(ci, c - t * half, c + t * half, BAR, ink)
+	Ink.stroke(ci, c - t * (half - BAR * 0.5), c + t * (half - BAR * 0.5), BAR, ink)
 
 
 ## A hanging row from `at` (cards, previews, a coil on a belt): `count` squares with the links

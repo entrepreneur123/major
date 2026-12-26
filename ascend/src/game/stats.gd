@@ -5,8 +5,10 @@ extends RefCounted
 ## Stats (StringName keys):
 ##   max_hp, atk, aspd, move, area      final = base * prod(1 + card) * (1 + sum(buff))
 ##                                      (every card multiplies: the third copy is worth as much as the first)
-##   crit, crit_dmg, lifesteal, haste, regen, dash_cdr, kill_heal, kill_cdr
+##   crit, crit_dmg, lifesteal, haste, regen, kill_heal, kill_cdr
 ##                                      final = base + sum(card) + sum(buff)
+##   (dash_cdr is still a key so old saves / callers read 0 instead of failing: nothing gives it and
+##   nothing reads it — the game has no dash)
 ##   def                                final = 1 - (1 - base) * prod(1 - card) * prod(1 - buff)
 ##   dmg_mul, taken_mul, cd_mul, skill_dmg, proc_dmg, big_dmg   final = base(1) * prod(1 + mod)
 ##                                      (multiplicative buckets; cd_mul scales skill cooldowns, skill_dmg scales
@@ -39,12 +41,12 @@ const CAPS := {
 const LABEL := {
 	&"max_hp": "최대 체력", &"atk": "공격력", &"aspd": "공격 속도", &"move": "이동 속도", &"def": "받는 피해 감소",
 	&"crit": "치명타 확률", &"crit_dmg": "치명타 피해", &"lifesteal": "흡혈", &"haste": "스킬 가속", &"area": "범위", &"regen": "재생",
-	&"dash_cdr": "대시 쿨타임 감소", &"skill_dmg": "스킬 피해", &"proc_dmg": "특성·프리즘 피해", &"big_dmg": "강적 피해",
+	&"skill_dmg": "스킬 피해", &"proc_dmg": "특성·프리즘 피해", &"big_dmg": "강적 피해",
 	&"kill_heal": "처치 회복", &"kill_cdr": "처치 충전",
 }
 const GLYPH := {
 	&"max_hp": "체", &"atk": "공", &"aspd": "속", &"move": "이", &"def": "방", &"crit": "치", &"crit_dmg": "폭",
-	&"lifesteal": "흡", &"haste": "가", &"area": "범", &"regen": "생", &"dash_cdr": "대", &"skill_dmg": "술", &"proc_dmg": "여",
+	&"lifesteal": "흡", &"haste": "가", &"area": "범", &"regen": "생", &"skill_dmg": "술", &"proc_dmg": "여",
 	&"big_dmg": "강", &"kill_heal": "흡", &"kill_cdr": "순",
 }
 

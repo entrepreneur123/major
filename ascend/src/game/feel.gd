@@ -59,6 +59,33 @@ static var _die_frame: int = -1
 static var _die_n: int = 0
 
 
+## THE HEAT OF THE RUN, 0..3: how long the hero's running combo is (the HUD's own counter:
+## 8 / 20 / 40 hits in a row). The kit reads it (Fx.impact, Fx.pop): the hotter the run, the bigger
+## the same hit is drawn, the more lobes its burst has and the further its petals fly; from 2 a
+## medium hit gets its strokes too, from 3 every kill puffs a size bigger. It costs no extra
+## freeze and nothing it adds is drawn over a figure — a late run looks wilder, never less clear.
+const HEAT_AT: Array[int] = [8, 20, 40]
+## ... and how far the run has come: a combo of 40 is reached in the first round, so the combo alone
+## would make round 1 as loud as round 15. Heat 2 opens at round 4, heat 3 at round 9.
+const HEAT_STAGE: Array[int] = [4, 9]
+
+
+static func tier() -> int:
+	var p := G.player
+	if p == null or p.dead:
+		return 0
+	var c := p.combo_hits
+	if c < HEAT_AT[0]:
+		return 0
+	var top := 3
+	var w := G.world
+	if w != null and w.stage < HEAT_STAGE[1]:
+		top = 1 if w.stage < HEAT_STAGE[0] else 2
+	if c < HEAT_AT[1]:
+		return 1
+	return mini(top, 2 if c < HEAT_AT[2] else 3)
+
+
 static func row(id: StringName) -> Dictionary:
 	return TABLE.get(id, TABLE[&"light"])
 
@@ -301,7 +328,9 @@ static func player_hurt(p: Player, h: Hit, big: bool) -> void:
 	var d := h.dir if h.dir != Vector2.ZERO else (p.position - h.origin)
 	d = d.normalized() if d.length_squared() > 0.0001 else Vector2.ZERO
 	var c := p.chest()
-	fx.hitstop(0.116 if big else 0.085)
+	# straight to the world: the kit's freeze bank (Fx.hitstop) is for the hero's own blows — in the
+	# thick of a fight it is full, and the one freeze that must never be refused is this one
+	G.world.add_hitstop(0.116 if big else 0.085)
 	fx.kick(d, 15.0 if big else 10.0, big)
 	fx.hurt_wash(big)
 	fx.impact(c, d, 2.6 if big else 1.6, Pal.HURT, Pal.LIGHT, p.body_h * 0.5)

@@ -81,7 +81,7 @@ func _draw() -> void:
 	var w := 11.0 * (1.2 if big else 1.0)
 	var h := 26.0 * (1.2 if big else 1.0)
 	var sh := clampf(1.0 - height / 200.0, 0.4, 1.0)
-	Ink.ellipse(self, Vector2.ZERO, 13.0 * sh, 5.0 * sh, Pal.a(Pal.DARK, 0.18))
+	Ink.ellipse(self, Vector2.ZERO, 13.0 * sh, 5.0 * sh, Pal.COURT_MID)
 	var sq := 1.0 + 0.22 * _bounce
 	draw_set_transform(Vector2(0.0, -height - h * 0.5 / sq), spin, Vector2(sq, 1.0 / sq))
 	var body := Pal.PIRATE if big else Pal.MID
@@ -96,12 +96,12 @@ func _draw() -> void:
 	if fuse_total > 0.0 and landed:
 		rate = lerpf(34.0, 14.0, clampf(fuse / fuse_total, 0.0, 1.0))
 	if int(age * rate) % 2 == 0:
-		Ink.disc(self, top + Vector2(4.0, -8.0), 4.0, Pal.PIRATE_B)
+		Ink.disc(self, top + Vector2(4.0, -8.0), 4.0, Pal.PIRATE)
 		Ink.disc(self, top + Vector2(4.0, -8.0), 2.0, Pal.LIGHT)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
-## Additive light of the fuse spark (Fx glow layer; origin = ground point).
-func draw_glow(ci: CanvasItem) -> void:
-	var a := 0.55 + 0.35 * sin(age * 40.0)
-	Ink.glow(ci, Vector2(6.0, -height - 34.0), 18.0, Pal.a(Pal.PIRATE_B, a))
+## The look has no glow (nothing soft, nothing see-through): the fuse spark is the flat blinking
+## dot drawn above. The hook stays so callers keep working.
+func draw_glow(_ci: CanvasItem) -> void:
+	pass

@@ -27,7 +27,7 @@ const SLAM_FAR := 400.0           # ... or is this close FAR_AFTER seconds after
 const FAR_AFTER := 3.0
 const SLAM_KNOCK := 110.0
 const RING_SPEED := 420.0
-const RING_MAX := 520.0
+const RING_MAX := 280.0      # was 520: without a dodge the ring has to be something a walk during the warning clears
 const RING_WIDTH := 34.0
 const RING_KNOCK := 70.0
 const RING_DMG := 10.0 / 16.0     # share of `dmg` (the spec's 16 / 10 / 14 at stage 1)
@@ -310,12 +310,14 @@ func draw_body() -> void:
 	# Every limb is an outlined tube. Parts that belong together are welded into ONE outline by
 	# drawing all their lines first and all their fills after.
 	# back arm and back leg (behind everything)
+	var fd_b := (ha_b - el_b).normalized()            # the fists are ovals lying along the forearm
+	var fd_f := (ha_f - el_f).normalized()
 	Kit.tube_line(self, sh_b, el_b, 30.0, 27.0)
 	Kit.tube_line(self, el_b, ha_b, 27.0, 34.0)
-	Kit.ball_line(self, ha_b, FIST_R - 2.0)
+	Kit.oval_line(self, ha_b, fd_b, FIST_R - 0.5, FIST_R - 3.5)
 	Kit.tube_fill(self, sh_b, el_b, 30.0, 27.0)
 	Kit.tube_fill(self, el_b, ha_b, 27.0, 34.0)
-	Kit.ball_fill(self, ha_b, FIST_R - 2.0)
+	Kit.oval_fill(self, ha_b, fd_b, FIST_R - 0.5, FIST_R - 3.5)
 	if ch > 0.0 and state == &"slam_wind":
 		Ink.disc(self, ha_b, (FIST_R - 2.0 - Kit.lw) * (0.3 + 0.7 * ch), heat)
 	Kit.tube_line(self, hip + Vector2(-12.0, 0.0), foot_b, 28.0, 20.0)
@@ -329,22 +331,27 @@ func draw_body() -> void:
 	Kit.tube_fill(self, foot_f, foot_f + Vector2(14.0, 0.0), 17.0)
 	# torso: a wedge that is all shoulders, with a tiny head sunk into it
 	var head := sh + up * 40.0 + fw * 26.0
-	Kit.ball_line(self, head, 12.5)
+	Kit.oval_line(self, head, fw, 13.6, 11.6)
 	Kit.tube_line(self, hip, sh, 61.0, 105.0)
-	Kit.ball_fill(self, head, 12.5)
+	Kit.oval_fill(self, head, fw, 13.6, 11.6)
 	Kit.tube_fill(self, hip, sh, 61.0, 105.0)
 	Kit.eye_px(self, head + fw * 4.0 + up * 1.0, 2.8)
+	# the sag of its belly
+	Kit.tick(self, hip + up * 30.0 - fw * 20.0, hip + up * 15.0 + fw * 2.0, hip + up * 31.0 + fw * 22.0)
 	# front arm: enormous, knuckles near the ground
 	Kit.tube_line(self, sh_f, el_f, 38.0, 34.0)
 	Kit.tube_line(self, el_f, ha_f, 34.0, 42.0)
-	Kit.ball_line(self, ha_f, FIST_R + 2.0)
+	Kit.oval_line(self, ha_f, fd_f, FIST_R + 3.5, FIST_R + 0.5)
 	Kit.tube_fill(self, sh_f, el_f, 38.0, 34.0)
 	Kit.tube_fill(self, el_f, ha_f, 34.0, 42.0)
-	Kit.ball_fill(self, ha_f, FIST_R + 2.0)
-	# a wrist band
-	var wrist := el_f.lerp(ha_f, 0.5)
-	var across := (ha_f - el_f).normalized().orthogonal() * 15.0
-	Ink.seg(self, wrist - across, wrist + across, 3.5, Kit.mark if not Kit.solid else Kit.fill)
+	Kit.oval_fill(self, ha_f, fd_f, FIST_R + 3.5, FIST_R + 0.5)
+	# a grey wrap round the wrist, and the knuckles
+	var wrist := el_f.lerp(ha_f, 0.52)
+	var across := fd_f.orthogonal() * 15.0
+	if not Kit.solid:
+		Ink.seg(self, wrist - across, wrist + across, 10.0, Kit.shade)
+		Kit.tick(self, wrist - across - fd_f * 5.0, wrist - fd_f * 3.0, wrist + across - fd_f * 5.0)
+		Kit.tick(self, wrist - across + fd_f * 5.0, wrist + fd_f * 7.0, wrist + across + fd_f * 5.0)
 	# the dangerous bit: the fists fill with red through a wind-up
 	if ch > 0.0:
 		Ink.disc(self, ha_f, (FIST_R + 2.0 - Kit.lw) * (0.3 + 0.7 * ch), heat)

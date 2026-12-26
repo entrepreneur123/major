@@ -101,10 +101,22 @@ static func attach(p: Player) -> State:
 		_levels(p, st)
 		if st.lv_skill > 0:
 			_fx_cast(p, st.lv_skill)
-	var on_dash := func(dir: Vector2) -> void:
-		_levels(p, st)
-		if st.lv_move > 0:
-			_fx_gale(p, dir, st.lv_move)
+	# 질풍 shows where it works (there is no dash): the first strides of a run, and of a reversal,
+	# tear a streak. `run` = [was at speed, the direction of that run].
+	var run := [false, Vector2.ZERO]
+	var on_run := func(_dt: float) -> void:
+		if st.lv_move <= 0:
+			return
+		var v := p.vel
+		var top := p.stats.get_stat(&"move")
+		var fast := v.length_squared() > top * top * 0.64
+		var was: bool = run[0]
+		var prev: Vector2 = run[1]
+		if fast and (not was or v.dot(prev) < 0.0) and _cue(st, &"gale", 0.6):
+			_fx_gale(p, v.normalized(), st.lv_move)
+		if fast:
+			run[1] = v
+		run[0] = fast
 	var on_hurt := func(h: Hit) -> void:
 		st.hurt += h.amount / maxf(p.max_hp, 1.0)
 		_levels(p, st)
@@ -128,7 +140,7 @@ static func attach(p: Player) -> State:
 	p.on(&"basic_connect", on_connect, OWNER)
 	p.on(&"basic_swing", on_swing, OWNER)
 	p.on(&"skill", on_skill, OWNER)
-	p.on(&"dash_start", on_dash, OWNER)
+	p.on(&"update", on_run, OWNER)
 	p.on(&"hurt", on_hurt, OWNER)
 	p.on(&"stage_start", on_stage, OWNER)
 	return st
@@ -311,7 +323,7 @@ static func _budget(st: State, cap: int) -> bool:
 # ======== LOOK ========
 # The visible side of stat picks. Everything below only calls the effects kit (G.fx.*) with Pal colours;
 # the art pass may restyle any of it without touching the rules above. Counts are bounded: one cue per
-# swing / cast / dash, and the per-hit ones go through _budget() or _cue().
+# swing / cast / run start, and the per-hit ones go through _budget() or _cue().
 
 static func _job_col(p: Player) -> Color:
 	if p.job != null:
@@ -414,7 +426,7 @@ static func _fx_chain(p: Player, e: Enemy, lv: int, ready: bool) -> void:
 		Sfx.play(&"ui_ready", 0.5, 1.3)
 
 
-## 질풍: the dash tears a longer streak.
+## 질풍: the first strides of a run tear a streak (longer with every card).
 static func _fx_gale(p: Player, dir: Vector2, lv: int) -> void:
 	var c := p.chest()
 	G.fx.thrust(c - dir * (70.0 + 30.0 * lv), c + dir * 20.0, 8.0 + 3.0 * lv, Pal.a(Pal.DARK, 0.45), 0.16)

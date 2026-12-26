@@ -62,7 +62,7 @@ const STAT_CARDS: Array[Dictionary] = [
 	{"id": &"ls", "name": "흡혈", "group": "방", "build": "생존", "weight": 10.0, "glyph": "흡",
 		"mods": [[&"kill_heal", 0.010, 0.015, 0.022]], "lines": ["처치할 때마다 체력 {0}% 회복"]},
 	{"id": &"move", "name": "질풍", "group": "유", "build": "기동", "weight": 7.0, "glyph": "풍",
-		"mods": [[&"move", 0.12, 0.17, 0.24], [&"dash_cdr", 0.12, 0.17, 0.24]], "lines": ["이동 속도 +{0}%", "대시 쿨타임 -{1}%"]},
+		"mods": [[&"move", 0.14, 0.20, 0.28]], "lines": ["이동 속도 +{0}%"]},
 	{"id": &"chain", "name": "순환", "group": "유", "build": "스킬", "weight": 8.0, "glyph": "순",
 		"mods": [[&"kill_cdr", 0.6, 0.9, 1.3]], "lines": ["처치할 때마다 스킬 쿨타임 -{0}초"]},
 ]
@@ -70,6 +70,7 @@ const STAT_CARDS: Array[Dictionary] = [
 ## Tiers dealt in a stat round, by stat round index (stage 7, 16, 19, 22, 25+): how many [일반, 희귀, 영웅].
 const TIER_MIX: Array = [[2, 2, 1], [1, 3, 1], [0, 3, 2], [0, 3, 2], [0, 2, 3]]
 const FILL_TIER := 1                # stat cards that fill a short sub-job hand
+const WILD_FILL := false            # 방랑 cards pad the job round up to five (off: real jobs only)
 const WILD_TIER := 1                # the stat card a 방랑 card carries
 const WILD_BOONS: Array[StringName] = [&"atk", &"hp", &"aspd"]
 const FIT_WEIGHT := 0.8             # a card that fully fits the build is this much more likely
@@ -177,8 +178,10 @@ func _job_hand() -> Array:
 		return []
 	while out.size() > Cfg.CARDS_PER_ROUND:
 		out.remove_at(rng.randi() % out.size())
+	# No 방랑 filler while fewer than five jobs exist: the job round shows the real jobs and nothing else
+	# (set WILD_FILL to bring the wild cards back).
 	var i := 0
-	while out.size() < Cfg.CARDS_PER_ROUND and i < WILD_BOONS.size():
+	while WILD_FILL and out.size() < Cfg.CARDS_PER_ROUND and i < WILD_BOONS.size():
 		var w := _wild_card(WILD_BOONS[i])
 		if not w.is_empty():
 			out.append(w)

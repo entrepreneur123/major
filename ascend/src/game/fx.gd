@@ -109,7 +109,13 @@ class Shape:
 	var two: bool
 	var bias: float
 	var fat: float
-	var flip: int                 # stars: which of its two drawings it shows (long and short points swapped)
+	var flip: int                 # (unused: a held burst no longer boils between two drawings)
+	var deep: float               # bursts: how far the valleys between the lobes go in (0 = a circle)
+	var soft: float               # bursts: 0 = softly pointed lobes (a hit), 1 = round lobes (a puff)
+	var heart: bool               # bursts: a second, smaller drawing opens inside the first ...
+	var hcol: Color               # ... in this colour
+	var wild: float               # bursts: how much further than usual its petals fly (escalation)
+	var clear: bool               # bursts: born on the hero — it has no solid ink drawing (he is ink himself)
 	var hold: bool                # born during a freeze: not drawn and not aged until the world moves
 	var rt: float                 # real seconds alive (the effect clock creeps through a freeze)
 	var solid: float              # stars: real seconds they stay one solid tone before they open
@@ -134,6 +140,7 @@ class Txt:
 	var crit: bool
 	var born: int
 	var tilt: float
+	var up: float              # numbers: how far above the hit its place in the fan is
 	var at: Vector2            # where the hit that made it landed (numbers on one spot add up)
 	var who: int               # numbers: the body it belongs to (instance id; 0 = none)
 	var lane: float            # numbers: its sideways place in a crowd
@@ -170,7 +177,12 @@ class Layer extends Node2D:
 	var fx: Fx
 	var kind: int = L_TOP
 	func _draw() -> void:
-		fx._draw_layer(self, kind)
+		if Fx.perf_on:
+			var t0 := Time.get_ticks_usec()
+			fx._draw_layer(self, kind)
+			Fx.perf_usec += Time.get_ticks_usec() - t0
+		else:
+			fx._draw_layer(self, kind)
 
 
 ## Two frames of one dot under the floor, drawn with the flat-tone material: the first hit of a run
@@ -185,6 +197,11 @@ class Screen extends Control:
 	func _draw() -> void:
 		fx._draw_screen(self)
 
+
+## Cost meter for the dev tools (off in the game): microseconds the effect layers spent drawing
+## since a tool last set it back to 0 (see src/test/fxprobe.gd --fx-budget).
+static var perf_on: bool = false
+static var perf_usec: int = 0
 
 var world: World
 var shake_offset: Vector2 = Vector2.ZERO
@@ -332,6 +349,7 @@ func clear() -> void:
 	_cam_v = Vector2.ZERO
 	_punch = 0.0
 	_ghost_last = null
+	_freeze_bank = 0.0
 
 
 func _free_shapes(list: Array[Shape]) -> void:
@@ -354,6 +372,42 @@ func _burst_ok() -> bool:
 		_burst_count = 0
 	_burst_count += 1
 	return _burst_count <= BURST_PER_FRAME
+
+
+## How close to the hero a filled drawing has to be born to go UNDER him instead of on top.
+const HERO_CLEAR := 64.0
+## Bursts closer together than this fraction of their sizes count as one pile.
+const PILE_NEAR := 0.55
+
+
+## A new filled drawing (spark, pop, one-tone burst) for the top layer — or for the layer under the
+## figures when it is born on the hero: the kit never covers the figure the player steers.
+func _shape_at(k: int, life: float, pos: Vector2, r: float) -> Shape:
+	if world != null and world.player != null and not world.player.dead:
+		var c := world.player.chest()
+		var reach := HERO_CLEAR + r * 0.6
+		if pos.distance_squared_to(c) < reach * reach:
+			var s := _shape(k, life, _under_shapes, MAX_UNDER)
+			s.clear = true
+			return s
+	return _shape(k, life, _shapes, MAX_SHAPES)
+
+
+## True when `cap` young bursts already stand on this spot: one more would only build a pile that
+## hides what is under it (a fast, many-armed build hits the same body many times a frame).
+func _crowded(pos: Vector2, r: float, cap: int) -> bool:
+	var cnt := 0
+	for s in _shapes:
+		if s.k == S_STAR and s.t < s.life * 0.6:
+			var lim := (r + s.r) * PILE_NEAR
+			if s.a.distance_squared_to(pos) < lim * lim:
+				cnt += 1
+	for s in _under_shapes:
+		if s.k == S_STAR and s.t < s.life * 0.6:
+			var lim2 := (r + s.r) * PILE_NEAR
+			if s.a.distance_squared_to(pos) < lim2 * lim2:
+				cnt += 1
+	return cnt >= cap
 
 
 # --- particles: splinters -------------------------------------------------------------------------------
@@ -467,6 +521,12 @@ func _shape(k: int, life: float, list: Array[Shape], cap: int) -> Shape:
 	s.bias = 0.0
 	s.fat = 1.0
 	s.flip = 0
+	s.deep = 0.46
+	s.soft = 0.0
+	s.heart = false
+	s.hcol = Pal.LIGHT
+	s.wild = 0.0
+	s.clear = false
 	s.hold = false
 	s.rt = 0.0
 	s.solid = 0.0
@@ -563,36 +623,44 @@ func bolt(a: Vector2, b: Vector2, col: Color = Pal.DARK, width: float = 5.0, lif
 	s.w = width
 
 
-## A drawn starburst on top of the figures: `n` points, long and short in turn (seeded, so it never
-## shimmers). It is born solid, holds for a moment and shrinks to nothing.
+## A small one-tone burst on top of the figures: `n` uneven lobes (seeded, so it never shimmers) —
+## solid ink, or the accent inside an ink contour. Born a size too big, held, drawn in and gone.
+## Close to the hero it is drawn UNDER him: nothing of the kit ever covers the figure you steer.
 func star(pos: Vector2, r: float, n: int = 6, col: Color = Pal.DARK, life: float = 0.12) -> void:
-	var s := _shape(S_STAR, life, _shapes, MAX_SHAPES)
+	if _crowded(pos, r, 3):
+		return
+	var s := _shape_at(S_STAR, life, pos, r)
 	s.a = pos
 	s.r = r
-	s.n = clampi(n, 5, 14)
-	s.col = col
+	s.n = clampi(n, 5, 10)
+	s.col = _op(col)
 	s.b = Vector2.ZERO
-	s.fat = 1.15
+	s.deep = 0.46
 
 
-## The small hit spark, drawn ON TOP of the figures where a quick blow landed: a dark star with a
-## white heart (the heart reads on a dark body, the star on the bare floor), held for a frame or
-## two, then its points fly off. `dir` leans it along the hit and throws three short lines.
+## The small hit spark, drawn ON TOP of the figures where a quick blow landed: one frame of a
+## small solid shape, then a white splash in its contour (the accent's colour for a job, gold for
+## a crit), then its lobes fly off as petals. `dir` leans it along the hit and throws three short
+## lines.
 func spark(pos: Vector2, dir: Vector2 = Vector2.ZERO, r: float = 22.0, col: Color = Pal.DARK, col2: Color = Pal.LIGHT) -> void:
 	var d := dir.normalized() if dir.length_squared() > 0.0001 else Vector2.ZERO
 	var full := _burst_ok()
 	_note_impact(pos)
-	var s := _shape(S_STAR, 0.07, _shapes, MAX_SHAPES)
+	if _crowded(pos, r, 3):
+		return
+	var s := _shape_at(S_STAR, 0.075, pos, r)
 	s.a = pos + d * r * 0.15
-	s.r = r
-	s.r2 = 4.0
-	s.n = 8 if full else 6
-	s.col = col
-	s.col2 = col2
+	s.r = r * 1.08
+	s.n = 7 if full else 5
+	s.col = _op(col)
+	s.col2 = _op(col2)
 	s.b = d
 	s.bias = 0.4 if d != Vector2.ZERO else 0.0
 	s.two = true
-	s.fat = 1.1
+	s.solid = 0.017
+	s.deep = 0.47
+	s.heart = not _is_ink(s.col) and r >= 26.0
+	s.hcol = s.col2
 	if full and d != Vector2.ZERO and _lines_ok():
 		var l := _shape(S_LINES, 0.075, _shapes, MAX_SHAPES)
 		l.a = pos
@@ -600,27 +668,30 @@ func spark(pos: Vector2, dir: Vector2 = Vector2.ZERO, r: float = 22.0, col: Colo
 		l.arc = 0.5
 		l.r = r * 1.25
 		l.n = 3
-		l.col = col
-		l.w = 4.4
+		l.col = Pal.DARK
+		l.w = 4.6
 
 
-## Flat two-tone comic burst UNDER the figures (area skills, shock waves): a spiky body in `col`
-## that is solid for two frames, opens into a bold spiky outline filled with `col2`, and then
-## breaks into its points, which fly off. squash < 1 lays it on the ground.
+## Flat cartoon burst UNDER the figures (area skills, shock waves, blasts): it starts small and
+## solid, blooms into its full shape — uneven lobes filled with `col` inside an ink contour, a
+## lighter drawing in `col2` opening in its middle — and breaks up into petals that fly off.
+## The default (ink, white) is a white burst in an ink contour. squash < 1 lays it on the ground.
 func burst(pos: Vector2, r: float, col: Color = Pal.DARK, col2: Color = Pal.LIGHT, life: float = 0.14, squash: float = 1.0) -> void:
 	var s := _shape(S_STAR, life, _under_shapes, MAX_UNDER)
 	s.a = pos
 	s.r = r
-	s.r2 = clampf(r * 0.085, 6.0, 12.0)
-	s.n = clampi(10 + 2 * int(r / 70.0), 10, 16)
-	s.col = col
-	s.col2 = col2
+	s.n = clampi(9 + int(r / 60.0), 9, 14)
+	s.col = _op(col)
+	s.col2 = _op(col2)
 	s.b = Vector2.ZERO
 	s.two = true
-	s.fat = 1.35
 	s.solid = 0.036
 	s.squash = squash
 	s.mode = M_BLOOM
+	s.deep = 0.44
+	s.soft = 0.2
+	s.heart = not _is_ink(s.col) or s.col2 != Pal.LIGHT
+	s.hcol = s.col2 if not _is_ink(s.col) else Pal.LIGHT
 
 
 ## True when one more set of speed lines may be born this frame (a strike into a crowd draws them
@@ -669,12 +740,17 @@ func explosion(pos: Vector2, r: float, big: bool = false, col: Color = Pal.DARK)
 
 # --- the hit language ------------------------------------------------------------------------------------
 
-## THE impact drawing. A quick blow (power < 0.8) is a small white spark on the body (see spark()).
-## From medium up it is a starburst BEHIND the victim, leaning along the hit: solid for a frame
-## or two (the body stands white on it), then a bold outline held through the freeze, then its
-## points fly off — plus straight speed lines along the hit and, from `power` 2, a broken ring.
-##   power  0 light · 1 medium · 2 heavy · 3 crit / kill · 4+ finishers (more points, bigger, a ring)
+## THE impact drawing. A quick blow (power < 0.8) is a small spark on the body (see spark()).
+## From medium up it is a burst BEHIND the victim, leaning along the hit, in three drawings:
+## a small solid one thrown forward (the body stands white on it), the full shape in its contour
+## held through the freeze, then its lobes fly off as petals — plus a few drawn speed lines along
+## the hit and, from `power` 2, two strokes whipped round it.
+##   power  0 light · 1 medium · 2 heavy · 3 crit / kill · 4+ finishers (more lobes, bigger, strokes)
+##   col    ink = a white burst in an ink contour · a job's accent = the accent inside the contour
+##   col2   what opens in its middle (white; Pal.CRIT for a crit — an ink burst turns gold)
 ##   min_r  the burst is at least this big (pass about half the victim's height so it backs the body)
+## The run's heat (Feel.tier(): how long the combo is) makes the same hit a size bigger, gives it
+## more lobes and throws its petals further.
 func impact(pos: Vector2, dir: Vector2, power: float = 1.0, col: Color = Pal.DARK, col2: Color = Pal.LIGHT, min_r: float = 0.0) -> void:
 	var d := dir.normalized() if dir.length_squared() > 0.0001 else Vector2.ZERO
 	var pw := clampf(power, 0.0, 5.0)
@@ -682,20 +758,25 @@ func impact(pos: Vector2, dir: Vector2, power: float = 1.0, col: Color = Pal.DAR
 		spark(pos, d, 27.0 + 11.0 * pw, col, col2)
 		return
 	var full := _burst_ok()
-	var r := maxf(40.0 + 17.0 * pw, min_r)
+	var heat := float(Feel.tier())
+	var r := maxf(40.0 + 17.0 * pw, min_r) * (1.0 + 0.04 * heat)
 	_note_impact(pos)
+	if _crowded(pos, r, 4):
+		return
 	var s := _shape(S_STAR, 0.085 + 0.01 * pw, _under_shapes, MAX_UNDER)
 	s.solid = 0.036 if pw >= 1.6 else 0.02
 	s.a = pos + d * r * 0.1
 	s.r = r
-	s.r2 = clampf(r * 0.095, 5.5, 10.0)
-	s.n = clampi(8 + 2 * int(pw * 0.8), 8, 14) if full else 6
-	s.col = col
-	s.col2 = col2
+	s.n = clampi(7 + int(pw) + int(heat * 0.67), 7, 13) if full else 6
+	s.col = _op(col)
+	s.col2 = _op(col2)
 	s.b = d
 	s.bias = 0.38 if d != Vector2.ZERO else 0.0
 	s.two = true
-	s.fat = 1.15
+	s.deep = 0.47
+	s.heart = full and (not _is_ink(s.col) or s.col2 != Pal.LIGHT)
+	s.hcol = s.col2 if not _is_ink(s.col) else Pal.LIGHT
+	s.wild = 0.08 * heat
 	if not full:
 		return
 	var lines := d != Vector2.ZERO and _lines_ok()
@@ -706,11 +787,11 @@ func impact(pos: Vector2, dir: Vector2, power: float = 1.0, col: Color = Pal.DAR
 		l.arc = 0.62
 		l.r = r
 		l.n = clampi(3 + int(pw), 3, 6)
-		l.col = col
-		l.w = 4.4 + 0.8 * pw
-	if pw >= 2.0 and _ring_frame != G.frame:
+		l.col = Pal.DARK
+		l.w = 4.6 + 0.8 * pw
+	if pw >= (1.5 if heat >= 2.0 else 2.0) and _ring_frame != G.frame:
 		_ring_frame = G.frame
-		var rg := _ring(pos, r * 0.75, r * (1.5 + 0.07 * pw), 0.085 + 0.008 * pw, col, 4.5 + 0.5 * pw, 1.0)
+		var rg := _ring(pos, r * 0.75, r * (1.5 + 0.07 * pw), 0.085 + 0.008 * pw, Pal.DARK, 4.5 + 0.5 * pw, 1.0)
 		rg.hold = true
 		rg.b = d
 
@@ -727,16 +808,15 @@ func cut(pos: Vector2, dir: Vector2, length: float = 70.0, col: Color = Pal.DARK
 	_note_impact(pos)
 
 
-## The kill POP at `pos` for a body of radius `r`, drawn in THREE drawings and gone: the body
-## bursts into one solid shape a size too big (it was a dark silhouette, so it reads as the body
-## itself going off), then a chunky white "pow" in a bold outline, then the same a size bigger —
-## while short thick lines are thrown out all round and a few splinters of the body tumble off and
-## fall. Round and fat where a hit's star is sharp and leans, dark-then-white where a hit's star
-## opens slowly: the two never read as the same drawing twice. Over in a tenth of a second.
-## level 0 small / cheap, 1 normal, 2 elite / many at once (bigger, plus brush strokes).
+## The kill PUFF at `pos` for a body of radius `r`, in THREE drawings and gone: the body goes off
+## as one solid round shape, then a white puff in an ink contour that swells for three frames, then
+## it has come apart into a few small puffs that drift out — while short drawn lines are thrown
+## out all round and a few splinters of the body tumble off. Round where a hit's burst is pointed
+## and leans: the two never read as the same drawing twice. Over in a tenth of a second.
+## level 0 small / cheap, 1 normal, 2 elite / many at once (bigger, plus two strokes round it).
 ## Several bodies popping together share the extras: the first two get lines and splinters, the
-## next few lines only, the rest just the shape. A body that flew into the court wall
-## (corpse_end) bursts AGAINST it: the pow leans back into the court and the lines spray off the wall.
+## next few lines only, the rest just the shape. A body that flew into the wall (corpse_end)
+## bursts AGAINST it: the puff leans back into the field and the lines spray off the wall.
 func pop(pos: Vector2, r: float, col: Color = Pal.DARK, level: int = 1) -> void:
 	if G.rt - _pop_rt > 0.1:
 		_pop_n = 0
@@ -746,35 +826,37 @@ func pop(pos: Vector2, r: float, col: Color = Pal.DARK, level: int = 1) -> void:
 	_pop_wall = Vector2.ZERO
 	var full := _burst_ok() and level > 0 and _pop_n <= 5
 	var rr := maxf(r, 14.0)
-	var pr := rr * (1.9 + 0.45 * float(level)) * (1.12 if wall != Vector2.ZERO else 1.0)
-	var s := _shape(S_STAR, 0.051, _shapes, MAX_SHAPES)
+	var pr := rr * (1.75 + 0.4 * float(level)) * (1.12 if wall != Vector2.ZERO else 1.0) * (1.0 + 0.05 * float(Feel.tier()))
+	if _crowded(pos, pr, 5):
+		return                       # (a kill keeps its puff in all but the thickest pile)
+	var s := _shape_at(S_STAR, 0.105, pos, pr)
 	s.a = pos
 	s.r = pr
-	s.r2 = 5.5 + 1.0 * float(level)
-	s.n = (8 + level) if full else 6
-	s.col = col
+	s.n = (7 + level) if full else 6
+	s.col = _op(col)
 	s.col2 = Pal.LIGHT
 	s.b = wall
-	s.bias = 0.55 if wall != Vector2.ZERO else 0.0
+	s.bias = 0.5 if wall != Vector2.ZERO else 0.0
 	s.two = true
-	s.fat = 1.5
+	s.deep = 0.3
+	s.soft = 1.0
 	s.mode = M_SHUT
 	if not full:
 		return
-	var l := _shape(S_LINES, 0.085, _shapes, MAX_SHAPES)
+	var l := _shape(S_LINES, 0.095, _shapes, MAX_SHAPES)
 	l.a = pos
 	l.b = wall if wall != Vector2.ZERO else Vector2.RIGHT
 	l.arc = 1.25 if wall != Vector2.ZERO else PI
-	l.r = pr * 0.66
-	l.n = (4 if wall != Vector2.ZERO else 6) + level
-	l.col = col
-	l.w = 7.0 + 1.2 * float(level)
+	l.r = pr * 0.78
+	l.n = (4 if wall != Vector2.ZERO else 5) + level
+	l.col = Pal.DARK
+	l.w = 6.0 + 1.0 * float(level)
 	if wall != Vector2.ZERO:
 		kick(-wall, 4.5)
 	if _pop_n > 2:
 		return
 	if level >= 2:
-		_ring(pos, pr * 0.7, pr * 1.5, 0.1, col, 5.0, 1.0)
+		_ring(pos, pr * 0.7, pr * 1.5, 0.1, Pal.DARK, 5.0, 1.0)
 	var g := G.rng_fx
 	var cnt := 4 if level >= 1 else 3
 	var phase := g.randf() * TAU
@@ -783,8 +865,8 @@ func pop(pos: Vector2, r: float, col: Color = Pal.DARK, level: int = 1) -> void:
 		var dv := Mx.dir(ang)
 		if wall != Vector2.ZERO and dv.dot(wall) < 0.0:
 			dv = dv.bounce(wall)        # nothing flies into the wall
-		var p := _part(P_FRAG, pos + dv * rr * 1.1, dv * (520.0 + 220.0 * g.randf() + 90.0 * float(level)) + Vector2(0.0, -170.0), 0.085 + 0.03 * g.randf(), Rig.LW * 1.2, col, 3.2, 1500.0)
-		p.len = rr * (0.85 + 0.5 * g.randf())
+		var p := _part(P_FRAG, pos + dv * rr * 1.1, dv * (520.0 + 220.0 * g.randf() + 90.0 * float(level)) + Vector2(0.0, -170.0), 0.085 + 0.03 * g.randf(), Rig.LW * 1.1, _op(col), 3.2, 1500.0)
+		p.len = rr * (0.7 + 0.4 * g.randf())
 		p.rot = ang + g.randf_range(-0.5, 0.5)
 		p.spin = (10.0 + 10.0 * g.randf()) * (1.0 if i % 2 == 0 else -1.0)
 
@@ -865,18 +947,21 @@ func wake(a: Actor, col: Color = Pal.DARK) -> void:
 
 
 ## The burst behind the OTHER bodies one strike hits (the first one gets the full impact()): one
-## solid shape leaning along the blow, a size too big for a frame, then it shrinks to nothing. No
-## outline, no lines, no ring — one swing, one big drawing, however many it hits.
+## small shape leaning along the blow — solid ink, or the accent in its contour — a size too big
+## for a frame, then drawn in and gone. No lines, no strokes: one swing, one big drawing, however
+## many it hits.
 func backing(pos: Vector2, dir: Vector2, r: float, col: Color = Pal.DARK) -> void:
 	var d := dir.normalized() if dir.length_squared() > 0.0001 else Vector2.ZERO
+	if _crowded(pos, r, 3):
+		return
 	var s := _shape(S_STAR, 0.075, _under_shapes, MAX_UNDER)
 	s.a = pos + d * r * 0.1
-	s.r = r
-	s.n = 8 if _burst_ok() else 6
-	s.col = col
+	s.r = r * 0.86
+	s.n = 7 if _burst_ok() else 5
+	s.col = _op(col)
 	s.b = d
 	s.bias = 0.38 if d != Vector2.ZERO else 0.0
-	s.fat = 1.15
+	s.deep = 0.46
 
 
 ## A power-up beat on a figure: a ring closes on it, lines rise, the body blinks once in `col`.
@@ -919,12 +1004,16 @@ func number(pos: Vector2, amount: float, crit: bool = false, col: Color = Pal.DA
 
 
 ## The same, for a hit on a BODY (`who` = its instance id): every body has ONE running number (and
-## one for its crits). A new hit within a third of a second is added to it — it jumps back to where
-## the body's head is now, pops again and counts up — so a fast or many-armed build shows one
-## number per enemy that keeps growing, not a column of small ones. Feel.hit uses this.
+## one for its crits). A new hit within a third of a second is added to it — it jumps back to its
+## place over the body, pops again and counts up — so a fast or many-armed build shows one number
+## per enemy that keeps growing, not a column of small ones. Feel.hit uses this.
+## The look: Pretendard Black, white inside a thin ink outline (a job's accent keeps its colour),
+## a crit gold and clearly bigger. Numbers born on one spot FAN OUT round it — straight up, then
+## 30°, 60°, 90° to either side, each a step further out — so a stack opens like a hand of cards.
 func number_on(who: int, pos: Vector2, amount: float, crit: bool = false, col: Color = Pal.DARK, size: int = 24) -> void:
 	var amt := maxf(1.0, amount)
-	var ink := Pal.CRIT if crit else col
+	var ink := Pal.CRIT if crit else (Pal.LIGHT if _is_ink(col) else _op(col))
+	var speed := 150.0 if crit else 120.0
 	# 1) add up: with the body's own running number, or with a young number on the same spot
 	for i in range(_texts.size() - 1, -1, -1):
 		var o := _texts[i]
@@ -937,9 +1026,9 @@ func number_on(who: int, pos: Vector2, amount: float, crit: bool = false, col: C
 		o.txt = str(int(round(o.amount)))
 		o.size = maxi(o.size, _num_size(o.amount, crit, size))
 		if o.t > 0.05:
-			# it has settled: it comes back to the body and pops again (a fresh one just counts up)
-			o.pos = Vector2(pos.x + o.lane, pos.y - (16.0 if crit else 0.0))
-			o.vel = Vector2(o.lane * 0.9, -150.0 if crit else -120.0)
+			# it has settled: it comes back to its place over the body and pops again
+			o.pos = Vector2(pos.x + o.lane, pos.y - o.up)
+			o.vel = Vector2(o.lane * 1.3, -speed)
 			o.t = 0.017
 		o.at = pos
 		o.life = maxf(o.life, o.t + (0.52 if crit else 0.4))
@@ -957,14 +1046,12 @@ func number_on(who: int, pos: Vector2, amount: float, crit: bool = false, col: C
 		_num_count += 1
 		if _num_count > NUM_PER_FRAME:
 			return
-	# 3) numbers born on top of young ones fan out to the sides instead of piling into one column
-	var crowd := 0
-	for o in _texts:
-		if o.num and o.t < 0.3 and o.at.distance_squared_to(pos) < 3600.0:
-			crowd += 1
-	var lane := 0.0
-	if crowd > 0:
-		lane = minf(floorf(float(crowd + 1) * 0.5) * 30.0, 90.0) * (1.0 if crowd % 2 == 1 else -1.0)
+	# 3) the fan: the first free place round the hit — straight up, then a step to either side,
+	#    then further out — where it stands on no number that is already there
+	var fsize := _num_size(amt, crit, size)
+	var off := _num_place(pos, float(str(int(round(amt))).length()) * float(fsize) * 0.6, float(fsize), crit)
+	var reach := off.length()
+	var dv := off / reach if reach > 0.5 else Vector2.UP
 	var t := _text_new()
 	t.num = true
 	t.who = who
@@ -972,36 +1059,103 @@ func number_on(who: int, pos: Vector2, amount: float, crit: bool = false, col: C
 	t.crit = crit
 	t.txt = str(int(round(amt)))
 	t.col = ink
-	t.out = Pal.DARK if crit else Pal.LIGHT
-	t.size = _num_size(amt, crit, size)
+	t.out = Pal.DARK
+	t.size = fsize
 	t.life = 0.54 if crit else 0.4
-	var jx := G.rng_fx.randf_range(-10.0, 10.0)
 	t.at = pos
-	t.lane = jx + lane
-	t.pos = pos + Vector2(jx + lane, -16.0 if crit else 0.0)
-	t.vel = Vector2(jx * 2.2 + lane * 0.9, -150.0 if crit else -120.0)
-	t.tilt = (-0.1 if jx + lane < 0.0 else 0.1) if crit else 0.0
+	t.lane = dv.x * reach
+	t.up = -dv.y * reach
+	t.pos = pos + dv * reach
+	t.vel = dv * speed
+	t.tilt = (-0.1 if dv.x < 0.0 else 0.1) if crit else dv.x * 0.12
 
 
-## Bigger damage reads bigger: growth shows in the numbers themselves.
+## Where a new number goes: the first of the fan's places (0°, ±32°, ±62°, ±88° from straight up,
+## then the same ring further out) whose box touches no young number's box. `w`, `h`: its size.
+func _num_place(pos: Vector2, w: float, h: float, crit: bool) -> Vector2:
+	var best := Vector2(0.0, -(18.0 if crit else 4.0))
+	for ring in 2:
+		for k in 7:
+			var slot := int(float(k + 1) * 0.5)
+			var ang := 0.54 * float(slot) * (1.0 if k % 2 == 1 else -1.0)
+			var reach := (18.0 if crit else 4.0) + (30.0 + h * 0.35) * float(slot) + (h * 1.25 + 20.0) * float(ring)
+			var c := Vector2(sin(ang), -cos(ang)) * reach
+			if ring == 0 and k == 0:
+				best = c
+			var free := true
+			for o in _texts:
+				if not o.num or o.t > 0.34:
+					continue
+				var ow := float(o.txt.length()) * float(o.size) * 0.6
+				var dx := absf(o.pos.x - (pos.x + c.x))
+				var dy := absf(o.pos.y - (pos.y + c.y))
+				if dx < (w + ow) * 0.5 and dy < (h + float(o.size)) * 0.42:
+					free = false
+					break
+			if free:
+				return c
+	return best
+
+
+## Bigger damage reads bigger: growth shows in the numbers themselves. A crit is two thirds bigger
+## again — told from a plain hit by its size alone, before its gold.
 func _num_size(amount: float, crit: bool, base: int) -> int:
 	var k := 0.86 + 0.2 * log(maxf(amount, 1.0)) / log(10.0)
-	return int(round(float(base) * clampf(k, 0.9, 1.6) * (1.45 if crit else 1.0)))
+	# sizes come in steps of four: every size is its own set of glyphs to rasterise, and a fight
+	# that asks for thirty of them hitches on each first use
+	return int(round(float(base) * clampf(k, 1.0, 1.6) * (1.68 if crit else 1.0) / 4.0)) * 4
 
 
-## Floating label (대폭발!, 처형, 회피 ...): bold, same pop, no plate behind it.
+## Floating label (대폭발!, 처형 ...): Pretendard Black, the same pop, solid ink (or its colour)
+## with a thin light edge, no plate behind it. A label born on a young one stands
+## clear above it instead of on top of it.
 func text(pos: Vector2, txt: String, col: Color = Pal.DARK, size: int = 22, life: float = 0.8) -> void:
+	# the same word said again on the same spot is the same word held a little longer — not a ladder of copies
+	var same: Txt = null
+	for o in _texts:
+		if not o.num and o.t < o.life - 0.08 and absf(o.pos.x - pos.x) < 120.0 and absf(o.pos.y - pos.y) < 200.0 and o.txt == txt:
+			same = o
+			break
+	var x := pos.x if same == null else same.pos.x
+	var y := pos.y if same == null else same.pos.y
+	var gap := float(size) * 1.25
+	# never on the hero's body: a word over him stands above his head ...
+	if world != null and world.player != null and not world.player.dead:
+		var hc := world.player.chest()
+		if absf(x - hc.x) < 84.0 and y > hc.y - 78.0 and y < hc.y + 56.0:
+			y = hc.y - 88.0
+	# ... and clear of the other young words and numbers: it stands above them
+	for o in _texts:
+		if o == same or o.t >= 0.45 or absf(o.pos.x - x) >= 120.0:
+			continue
+		var g := gap if not o.num else float(size + o.size) * 0.9
+		if absf(o.pos.y - y) < g:
+			y = o.pos.y - g
+	# under the HUD strip there is no room to stack upward: there the words stack downward
+	var top := Cfg.FIELD.position.y + float(size) * 1.3 + 6.0
+	if y < top:
+		y = maxf(pos.y, top)
+		for o in _texts:
+			if o != same and not o.num and o.t < 0.45 and absf(o.pos.x - x) < 120.0 and absf(maxf(o.pos.y, top) - y) < gap:
+				y = maxf(o.pos.y, top) + gap
+	if same != null:
+		same.t = minf(same.t, 0.14)      # past its pop: it is held, not popped again
+		same.vel = Vector2.ZERO
+		same.pos.y = y
+		return
 	var t := _text_new()
 	t.num = false
 	t.crit = false
 	t.txt = txt
-	t.col = col
+	t.col = _op(col)
 	t.out = Pal.LIGHT if col.get_luminance() < 0.6 else Pal.DARK
 	t.size = size
 	t.life = clampf(life, 0.3, 0.9)
-	t.pos = pos
-	t.at = pos
+	t.pos = Vector2(pos.x, y)
+	t.at = t.pos
 	t.vel = Vector2(0.0, -70.0)
+	if y < top + 96.0:
+		t.vel = Vector2.ZERO         # right under the HUD strip a word stands still: floating up, it would run into the others held at the line
 	t.tilt = 0.0
 
 
@@ -1016,6 +1170,7 @@ func _text_new() -> Txt:
 	t.born = G.frame
 	t.who = 0
 	t.lane = 0.0
+	t.up = 0.0
 	_texts.append(t)
 	return t
 
@@ -1104,8 +1259,76 @@ func shake(trauma: float, cap: float = 1.0) -> void:
 	kick(Vector2.ZERO, 20.0 * pow(tr, 1.25), tr >= 0.75)
 
 
+## THE BUDGET OF FROZEN TIME. A freeze is what makes one hit land — and what makes a crowd fight
+## feel like wading when every hit asks for one. So the kit keeps a bank: every frozen frame is
+## paid into it, and it drains at FREEZE_PER_SEC. While it stands above FREEZE_BANK a new freeze is
+## refused (a heavy one, >= 0.05 s, may overdraw to 1.6 x: light hits give way first). In a long
+## crowd fight the picture therefore stands still for about FREEZE_PER_SEC of the time — five
+## frames in sixty — while a single big hit after a quiet moment still gets every frame it asks
+## for. `bypass` (a boss's death, the finisher, the hero's own hurt) is never refused.
+const FREEZE_PER_SEC := 0.085
+const FREEZE_BANK := 0.1
+var _freeze_bank: float = 0.0
+
+
 func hitstop(sec: float, bypass: bool = false) -> void:
+	if not bypass:
+		var room := FREEZE_BANK * (1.6 if sec >= 0.05 else 1.0) - _freeze_bank
+		if room <= 0.0:
+			return
+		sec = minf(sec, room + 0.017)
 	world.add_hitstop(sec, bypass)
+
+
+## THE FINISHER — the heaviest beat of the kit, for the blow that ends a round (the round track
+## calls it for a round's last kill). Everything the kit has, once: a hard freeze outside the
+## budget, the graphic frame, slow motion out of it, the biggest burst there is (white in its
+## contour with a gold heart, thrown along `dir`), two strokes whipped round it, lines all round,
+## marks in from the edge of the field, the camera thrown and punched in.
+func finisher(pos: Vector2, dir: Vector2) -> void:
+	var d := dir.normalized() if dir.length_squared() > 0.0001 else Vector2.ZERO
+	# its heart stays inside the field: a last kill at the very edge is drawn a step inward
+	var fr := Cfg.FIELD.grow(-140.0)
+	if fr.size.x > 0.0 and fr.size.y > 0.0:
+		pos = Vector2(clampf(pos.x, fr.position.x, fr.end.x), clampf(pos.y, fr.position.y, fr.end.y))
+	_imp_last = -9.0                     # the finisher always gets its frame
+	impact_frame(3, pos, d)
+	hitstop(0.2, true)
+	slowmo(0.3, 0.34)
+	kick(d if d != Vector2.ZERO else Vector2.DOWN, 24.0, true)
+	zoom_punch(0.09)
+	_note_impact(pos)
+	var s := _shape(S_STAR, 0.17, _under_shapes, MAX_UNDER)
+	s.a = pos + d * 16.0
+	s.r = 168.0
+	s.n = 13
+	s.col = Pal.DARK
+	s.col2 = Pal.LIGHT
+	s.b = d
+	s.bias = 0.34 if d != Vector2.ZERO else 0.0
+	s.two = true
+	s.solid = 0.05
+	s.deep = 0.46
+	s.heart = true
+	s.hcol = Pal.CRIT
+	s.wild = 0.55
+	var rg := _ring(pos, 120.0, 285.0, 0.17, Pal.DARK, 9.0, 1.0)
+	rg.hold = true
+	rg.b = d
+	var l := _shape(S_LINES, 0.15, _shapes, MAX_SHAPES)
+	l.a = pos
+	l.b = d if d != Vector2.ZERO else Vector2.RIGHT
+	l.arc = PI
+	l.r = 176.0
+	l.n = 11
+	l.col = Pal.DARK
+	l.w = 9.0
+	_flash_col = Pal.DARK
+	_flash_a = 1.0
+	_flash_t = 3.0 / 60.0
+	shards(pos, 9, Pal.DARK, 620.0, 13.0)
+	Sfx.play(&"kill_big", 1.0, 0.86)
+	Feel.buzz(34, true)
 
 
 func slowmo(scale: float, real_sec: float) -> void:
@@ -1116,13 +1339,17 @@ func zoom_punch(amount: float = 0.04) -> void:
 	_punch = maxf(_punch, amount)
 
 
-## Full-screen flat flash: a HARD blink of 1–4 frames (no fade).
+## A hard one-beat accent for a big moment (1–4 frames, no fade): short fat marks drawn in from
+## the edge of the field in `col` (white reads as ink on the white field), and a small punch of the
+## camera. It used to be a see-through sheet over the whole picture; the kit draws nothing
+## see-through and nothing over the fight any more.
 func flash(col: Color = Pal.LIGHT, alpha: float = 0.6, dur: float = 0.1) -> void:
 	if Save.reduce_fx:
 		return
-	_flash_col = col
+	_flash_col = Pal.DARK if col.get_luminance() > 0.8 else _op(col)
 	_flash_a = clampf(alpha, 0.0, 1.0)
 	_flash_t = clampf(round(dur * 60.0 * 0.4), 1.0, 4.0) / 60.0
+	zoom_punch(0.012 + 0.02 * _flash_a)
 
 
 ## The hero was hurt: red TEETH bite in from all four edges of the screen on the frame of the
@@ -1229,6 +1456,9 @@ func tick(dt: float, rdt: float) -> void:
 		_edge_t -= rdt
 	if _speed_t > 0.0:
 		_speed_t -= rdt
+	if world.frozen:
+		_freeze_bank = minf(_freeze_bank + rdt, FREEZE_BANK * 2.2)
+	_freeze_bank = maxf(0.0, _freeze_bank - FREEZE_PER_SEC * rdt)
 	_tick_impact_frame(rdt)
 	_ground.queue_redraw()
 	_back.queue_redraw()
@@ -1282,11 +1512,20 @@ func _tick_parts(dt: float) -> void:
 
 
 func _tick_texts(dt: float) -> void:
+	var hx := 0.0
+	var hy := INF
+	if world != null and world.player != null and not world.player.dead:
+		var hc := world.player.chest()
+		hx = hc.x
+		hy = hc.y
 	for i in range(_texts.size() - 1, -1, -1):
 		var t := _texts[i]
 		t.t += dt
 		t.pos += t.vel * dt
 		t.vel *= maxf(0.0, 1.0 - 6.0 * dt)
+		# a word never rests on the hero: when he walks into one, it lifts clear above his head
+		if not t.num and absf(t.pos.x - hx) < 84.0 and t.pos.y > hy - 78.0 and t.pos.y < hy + 56.0:
+			t.pos.y = maxf(hy - 88.0, t.pos.y - 900.0 * dt)
 		if t.t >= t.life:
 			_texts.remove_at(i)
 
@@ -1382,20 +1621,22 @@ func _imp_begin() -> void:
 	_imp_paint()
 
 
-## Paint every body on the court for the graphic frame: white, and black for the ones in the first
-## beat of their hit blink (the struck ones, inside their white bursts).
+## Paint every body on the sheet for the graphic frame: white, and black for the ones in the first
+## beat of their hit blink (the struck ones, inside their white bursts). A body outside the sheet
+## (under the buttons) keeps its own colours: the field outside the sheet is still white.
 func _imp_paint() -> void:
 	if world == null or world.ents == null:
 		return
 	var white := Actor.flat_mat(Pal.LIGHT)
+	var sh := _sheet().grow(24.0)
 	for n in world.ents.get_children():
 		if n is Actor:
 			var a := n as Actor
-			if not a._force_on:
+			if not a._force_on and sh.has_point(a.position):
 				a.tone_force(true, Pal.DARK if a.struck() else Pal.LIGHT)
-		elif n is CanvasItem:
-			var ci := n as CanvasItem
-			if ci.material != white:
+		elif n is Node2D:
+			var ci := n as Node2D
+			if ci.material != white and sh.has_point(ci.position):
 				_imp_swapped.append([ci, ci.material])
 				ci.material = white
 
@@ -1449,10 +1690,16 @@ func _draw_top(ci: CanvasItem) -> void:
 	for p in _parts:
 		match p.kind:
 			P_FRAG:
-				# a splinter: pointed at both ends, fat off-centre. It keeps its size and its weight
+				# a splinter: round at both ends, fat off-centre. It keeps its size and its weight
 				# to its last frame — it is there, and then it is not
 				var hl := Mx.dir(p.rot) * p.len * 0.5
-				_needle(ci, p.pos - hl, p.pos + hl, p.size * 1.3, 0.36, p.col)
+				_needle(ci, p.pos - hl, p.pos + hl, p.size * 1.3, 0.36, _op(p.col))
+	if _speed_t > 0.0:
+		_draw_rush(ci, Pal.DARK, 96.0 * minf(1.0, _speed_t / _speed_dur * 3.0), 10.0)
+	if _flash_t > 0.0:
+		_draw_rush(ci, _flash_col, 60.0 + 70.0 * _flash_a, 13.0)
+	if _edge_t > 0.0:
+		_draw_bites(ci)
 
 
 ## The wake of a thrown body (see wake()).
@@ -1511,19 +1758,28 @@ func _draw_cloud(ci: CanvasItem, s: Shape, u: float) -> void:
 		_needle(ci, p0, p1, s.w, 0.7, s.col)
 
 
+## Numbers and labels are rasterised at TXT_K times their size and drawn back down: the camera
+## shows the field enlarged, and a glyph rasterised at its nominal size came out soft.
+const TXT_K := 2
+
+
 func _draw_texts(ci: CanvasItem) -> void:
 	var font := G.font_black
+	var f := Cfg.FIELD
+	var inv := 1.0 / float(TXT_K)
 	for t in _texts:
 		var pop := 0.55 + 0.75 * Mx.ease(Mx.E.OUT_CUBIC, minf(1.0, t.t / 0.05))
 		if t.t > 0.05:
 			pop = 1.3 - 0.3 * Mx.ease(Mx.E.OUT_CUBIC, minf(1.0, (t.t - 0.05) / 0.08))
 		var shut := clampf((t.life - t.t) / 0.07, 0.0, 1.0)
-		var w := font.get_string_size(t.txt, HORIZONTAL_ALIGNMENT_LEFT, -1, t.size).x
-		# numbers and labels stay under the HUD strip (the top line of the keep-clear field)
-		var at := Vector2(t.pos.x, maxf(t.pos.y, Cfg.FIELD.position.y + float(t.size) * 1.3 + 6.0))
-		ci.draw_set_transform(at, t.tilt, Vector2(pop * (0.6 + 0.4 * shut), pop * shut))
-		ci.draw_string_outline(font, Vector2(-w * 0.5, 0.0), t.txt, HORIZONTAL_ALIGNMENT_LEFT, -1, t.size, 8 if t.crit else 6, t.out)
-		ci.draw_string(font, Vector2(-w * 0.5, 0.0), t.txt, HORIZONTAL_ALIGNMENT_LEFT, -1, t.size, t.col)
+		var fs := t.size * TXT_K
+		var w := font.get_string_size(t.txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var half := w * inv * 0.5 + 8.0
+		# numbers and labels stay inside the keep-clear field: under the HUD strip, off the edges
+		var at := Vector2(clampf(t.pos.x, f.position.x + half, maxf(f.end.x - half, f.position.x + half)), maxf(t.pos.y, f.position.y + float(t.size) * 1.3 + 6.0))
+		ci.draw_set_transform(at, t.tilt, Vector2(pop * (0.6 + 0.4 * shut), pop * shut) * inv)
+		ci.draw_string_outline(font, Vector2(-w * 0.5, 0.0), t.txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, (7 if t.crit else 5) * TXT_K, t.out)
+		ci.draw_string(font, Vector2(-w * 0.5, 0.0), t.txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, t.col)
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
@@ -1531,6 +1787,8 @@ func _draw_shape(ci: CanvasItem, s: Shape) -> void:
 	if s.hold:
 		return
 	var u := clampf(s.t / s.life, 0.0, 1.0)
+	if s.col.a < 1.0:
+		s.col.a = 1.0            # the kit draws nothing see-through
 	match s.k:
 		S_SLASH:
 			var pos := s.a
@@ -1547,9 +1805,18 @@ func _draw_shape(ci: CanvasItem, s: Shape) -> void:
 			var punch := 1.0 - minf(1.0, u / 0.3)
 			var thick := s.w * (1.0 + 0.4 * punch - 0.22 * u * u)
 			var rad := s.r * (1.0 + 0.06 * punch)
-			_crescent(ci, pos, rad, from, to, thick, s.col, s.squash)
-			if s.two and thick > 7.0 and absf(to - from) * rad > thick * 4.0:
-				_crescent(ci, pos, rad - thick * 0.22, lerpf(from, to, 0.26), lerpf(from, to, 0.84), thick * 0.3, Pal.LIGHT, s.squash)
+			if _is_ink(s.col):
+				_crescent(ci, pos, rad, from, to, thick, s.col, s.squash)
+				if s.two and thick > 7.0 and absf(to - from) * rad > thick * 4.0:
+					_crescent(ci, pos, rad - thick * 0.22, lerpf(from, to, 0.26), lerpf(from, to, 0.84), thick * 0.3, Pal.LIGHT, s.squash)
+			else:
+				# an accent's swing is the accent INSIDE the ink contour, like every other drawing
+				var lw := minf(LINE * 0.8, thick * 0.3)
+				var pad := lw * 1.6 / maxf(rad, 1.0) * s.sweep
+				_crescent(ci, pos, rad + lw, from - pad, to + pad, thick + lw * 2.0, Pal.DARK, s.squash)
+				_crescent(ci, pos, rad, from, to, thick, s.col, s.squash)
+				if s.two and thick > 9.0 and absf(to - from) * rad > thick * 4.0:
+					_crescent(ci, pos, rad - thick * 0.24, lerpf(from, to, 0.3), lerpf(from, to, 0.84), thick * 0.26, Pal.LIGHT, s.squash)
 		S_RIBBON:
 			_draw_ribbon(ci, s, u)
 		S_RING:
@@ -1592,133 +1859,112 @@ func _draw_shape(ci: CanvasItem, s: Shape) -> void:
 				ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
-## Starburst. One tone (star()): born a size too big, snaps to size, then shrinks to nothing.
-## Two tones (impacts, bursts, sparks, pops) play three beats, and none of them is ever a thin line:
-##   SOLID    a frame or two of one flat shape a size too big (real time, on top of the life) — the
-##            frame the struck body stands white on;
-##   OPEN     the burst PUNCHES out past its size and settles while its light heart opens from the
-##            middle: a bold spiky outline in `col` round a growing `col2` — it keeps moving through
-##            a freeze (effects run slow there, bodies hold), so a held hit is never a dead still;
-##   END      M_RAYS: the outline is gone and its long points fly off as fat needles, thrown along
-##            the blow (the far side flies furthest, the near side is gone first);
-##            M_SHUT: the kill pop — one solid drawing, two white ones, gone (see pop()).
+## A burst — the kit's one impact drawing, in three DIFFERENT drawings and gone (never one shape
+## scaling). The contour is always ink; the inside is white, a crit's gold or the job's accent:
+##   CONTACT   a frame or two of one small, tight shape thrown forward (real time, on top of the
+##             life) — solid ink, or the accent inside its contour: the frame the struck body
+##             stands white on;
+##   FULL      the whole shape: uneven lobes inside an even contour, punched out a little too big
+##             and settling; an accent (or a crit) opens a second, lighter drawing in its middle.
+##             It keeps opening through a freeze — bodies hold, the drawing does not;
+##   BREAK-UP  the shape is gone and its long lobes leave as separate petals along the blow.
+## One-tone shapes (star(), backing()) are a single drawing: too big, to size, held, drawn in.
+## M_SHUT is the kill puff (see _draw_puff).
 func _draw_star(ci: CanvasItem, s: Shape, u: float) -> void:
+	var ink := Pal.DARK
+	var accent := not _is_ink(s.col)
+	var lw := LINE if s.r >= 30.0 else LINE * 0.85
 	if not s.two:
-		var k := 1.0 if u < 0.35 else 1.0 - Mx.ease(Mx.E.IN_QUAD, (u - 0.35) / 0.65)
+		var k := 1.0 if u < 0.4 else 1.0 - 0.5 * Mx.ease(Mx.E.IN_QUAD, (u - 0.4) / 0.6)
 		if u < 0.18:
-			k = 1.22 - 0.22 * (u / 0.18)
-		if k > 0.05:
-			_star_body(ci, s.a, s.r * k, s.n, s.seed, s.col, s.b, s.bias, s.fat, s.squash)
+			k = 1.2 - 0.2 * (u / 0.18)
+		if s.clear and not accent:
+			_blob(ci, s.a, s.r * k, s.n, s.seed, s.deep, s.soft, s.b, s.bias, s.squash, Pal.LIGHT, ink, lw)
+		else:
+			_blob(ci, s.a, s.r * k, s.n, s.seed, s.deep, s.soft, s.b, s.bias, s.squash, s.col, ink, lw if accent else 0.0)
+		return
+	if s.mode == M_SHUT:
+		_draw_puff(ci, s, lw)
 		return
 	var bloom := s.mode == M_BLOOM
-	if s.solid > 0.0 and s.rt <= s.solid:
-		var ks := lerpf(0.6, 1.0, s.rt / s.solid) if bloom else 1.22
-		_star_body(ci, s.a, s.r * ks, s.n, s.seed, s.col, s.b, s.bias, s.fat, s.squash)
+	if s.solid > 0.0 and s.rt <= s.solid and not (s.clear and not accent):
+		var ks := lerpf(0.42, 0.66, s.rt / s.solid) if bloom else 0.64
+		_blob(ci, s.a, s.r * ks, maxi(5, s.n - 3), s.seed + 17, 0.46, s.soft, s.b, s.bias * 1.5, s.squash, s.col, ink, lw if accent else 0.0)
 		return
-	var edge := s.r2 if s.r2 > 0.0 else 5.0
-	if s.mode == M_SHUT:
-		# the kill pop — three drawings, no in-betweens (see pop())
-		if s.t < 0.025:
-			_star_body(ci, s.a, s.r * 1.1, s.n, s.seed, s.col, s.b, s.bias, s.fat, s.squash)
-			return
-		var k2 := 1.0 if s.t < 0.042 else 1.16
-		_star_body(ci, s.a, s.r * k2, s.n, s.seed, s.col, s.b, s.bias, s.fat, s.squash)
-		_star_body(ci, s.a, s.r * k2, s.n, s.seed, s.col2, s.b, s.bias, s.fat, s.squash, edge)
-		return
+	var fill := s.col if accent else s.col2
 	var rel := minf(0.05, s.life * 0.45)
 	var left := s.life - s.t
 	if left < rel:
-		_star_rays(ci, s, clampf(1.0 - left / rel, 0.0, 1.0), 1.16 if bloom else 1.06)
+		_star_petals(ci, s, clampf(1.0 - left / rel, 0.0, 1.0), 1.14 if bloom else 1.05, fill, lw)
 		return
 	# the punch and the opening heart run on REAL time: they play at full speed through a freeze
-	# (four new drawings while the bodies are held), and a long hold ends on the open outline
 	var ot := maxf(s.rt - s.solid, 0.0)
-	var grow := 0.86 + 0.2 * Mx.ease(Mx.E.OUT_BACK, minf(1.0, ot / 0.06))
+	var grow := 0.88 + 0.17 * Mx.ease(Mx.E.OUT_BACK, minf(1.0, ot / 0.055))
 	if bloom:
-		grow = 1.0 + 0.16 * Mx.ease(Mx.E.OUT_CUBIC, minf(1.0, ot / 0.1))
-	var heart := Mx.ease(Mx.E.OUT_QUAD, minf(1.0, ot / 0.075))
-	# held open, it is drawn on threes like a cartoon impact: every third frame its long and short
-	# points change places, so a long hold flickers between two drawings and is never a still
-	s.flip = int(ot / STAR_BOIL) % 2
-	_star_body(ci, s.a, s.r * grow, s.n, s.seed, s.col, s.b, s.bias, s.fat, s.squash, 0.0, s.flip)
-	_star_body(ci, s.a, s.r * grow, s.n, s.seed, s.col2, s.b, s.bias, s.fat, s.squash, edge + s.r * 0.26 * (1.0 - heart), s.flip)
+		grow = 1.0 + 0.14 * Mx.ease(Mx.E.OUT_CUBIC, minf(1.0, ot / 0.1))
+	_blob(ci, s.a, s.r * grow, s.n, s.seed, s.deep, s.soft, s.b, s.bias, s.squash, fill, ink, lw)
+	if s.heart:
+		var hk := Mx.ease(Mx.E.OUT_QUAD, minf(1.0, ot / 0.07))
+		_blob(ci, s.a + s.b * (s.r * 0.07), s.r * grow * (0.3 + 0.22 * hk), maxi(5, s.n - 4), s.seed + 91, 0.42, s.soft, s.b, s.bias, s.squash, s.hcol, ink, lw * 0.8)
 
 
-## One flat comic burst: a zigzag polygon with `n` points, long and short in turn, each a little
-## off its slot and its length (all from `sd`, so the same star is drawn every frame).
-## `dir` + `bias` make the points on that side longer: the burst leans along the hit. `fat` is how
-## deep the valleys between the points are (1 = sharp star, 1.4 = a fat "pow" body).
-## `inset` > 0 draws the same star pulled in by that many px on every edge (the fill inside an
-## outline of even weight — scaling the star down would leave hairlines along its points).
-func _star_body(ci: CanvasItem, c: Vector2, r: float, n: int, sd: int, col: Color, dir: Vector2, bias: float, fat: float, sq: float, inset: float = 0.0, flip: int = 0) -> void:
-	var th0 := float(sd % 628) / 100.0
-	var dang := dir.angle() if dir != Vector2.ZERO else 0.0
-	var valley0 := r * clampf(0.36 * fat, 0.2, 0.66)
-	var valley := valley0
-	var sn := sin(PI / float(n))
-	var cs := cos(PI / float(n))
-	if inset > 0.0:
-		# a valley corner moves in along its radius by inset / sin(angle between edge and radius)
-		var rm := r * 0.84
-		valley = maxf(valley0 - inset / maxf(sin(atan2(rm * sn, rm * cs - valley0)), 0.2), valley0 * 0.3)
-	var first_tip := Vector2.ZERO
-	var first_th := 0.0
-	var prev_tip := Vector2.ZERO
-	var prev_th := 0.0
-	for i in n + 1:
-		var tip := first_tip
-		var th := first_th + TAU
-		if i < n:
-			sd = _lcg(sd)
-			var jit := (float(sd % 1000) / 1000.0 - 0.5) * 0.34
-			th = th0 + TAU * (float(i) + jit) / float(n)
-			sd = _lcg(sd)
-			var ln := (1.0 if (i + flip) % 2 == 0 else 0.68) * (0.88 + 0.24 * float(sd % 1000) / 1000.0)
-			if bias > 0.0:
-				var along := cos(th - dang)
-				ln *= 1.0 + bias * maxf(0.0, along) - 0.25 * bias * maxf(0.0, -along)
-			var tr := r * ln
-			if inset > 0.0:
-				# ... and a point by inset / sin(half its angle); a point thinner than the outline is all outline
-				tr = maxf(tr - inset / maxf(sin(atan2(valley0 * sn, tr - valley0 * cs)), 0.06), valley * 1.04)
-			tip = c + Vector2(cos(th), sin(th) * sq) * tr
-		if i == 0:
-			first_tip = tip
-			first_th = th
+## The kill puff, in three drawings and gone (see pop()): the body goes off as one solid round
+## shape; then the puff — white inside its contour, round-lobed, a size bigger every frame, two
+## short curved marks inside it; then it has come apart into a few small puffs that drift out.
+func _draw_puff(ci: CanvasItem, s: Shape, lw: float) -> void:
+	var ink := Pal.DARK
+	var t1 := s.life * 0.2
+	var t2 := s.life * 0.62
+	if s.t < t1:
+		if s.clear:
+			_blob(ci, s.a, s.r * 0.8, maxi(5, s.n - 2), s.seed + 17, 0.24, 1.0, s.b, s.bias, s.squash, s.col2, ink, lw)
 		else:
-			var mid := (prev_th + th) * 0.5
-			var v := c + Vector2(cos(mid), sin(mid) * sq) * valley
-			_wedge(ci, c, prev_tip, v, col)
-			_wedge(ci, c, v, tip, col)
-		prev_tip = tip
-		prev_th = th
-
-
-## The last beat of a star: the long points of _star_body (same seed, same angles and lengths) as
-## fat needles that leave along their own direction while their tails run up to their heads; the
-## short points are simply gone. With a hit direction the blow carries them: points on the far side
-## fly furthest and last longest, points on the near side are gone in half the time. q = 0..1.
-func _star_rays(ci: CanvasItem, s: Shape, q: float, size: float = 1.0) -> void:
+			_blob(ci, s.a, s.r * 0.8, maxi(5, s.n - 2), s.seed + 17, 0.24, 1.0, s.b, s.bias, s.squash, s.col, ink, 0.0)
+		return
+	if s.t < t2:
+		var k := (s.t - t1) / (t2 - t1)
+		var rr := s.r * (1.0 + 0.16 * k)
+		_blob(ci, s.a, rr, s.n, s.seed, s.deep, 1.0, s.b, s.bias, s.squash, s.col2, ink, lw)
+		var a0 := float(s.seed % 314) / 100.0
+		_arc(ci, s.a + Vector2(-rr * 0.1, rr * 0.06), rr * 0.4, a0, a0 + 1.0, lw, ink, s.squash)
+		_arc(ci, s.a + Vector2(rr * 0.12, -rr * 0.08), rr * 0.26, a0 + 3.0, a0 + 3.9, lw, ink, s.squash)
+		return
+	var q := (s.t - t2) / maxf(s.life - t2, 0.001)
 	var sd := s.seed
-	var n := s.n
-	var th0 := float(sd % 628) / 100.0
-	var dang := s.b.angle() if s.b != Vector2.ZERO else 0.0
+	var cnt := 5 if s.n >= 8 else 4
+	var ph := float(sd % 628) / 100.0
+	for i in cnt:
+		sd = _lcg(sd)
+		var ang := ph + TAU * (float(i) + (float(sd % 100) / 100.0 - 0.5) * 0.5) / float(cnt)
+		sd = _lcg(sd)
+		var k2 := 0.8 + 0.4 * float(sd % 100) / 100.0
+		var d := Vector2(cos(ang), sin(ang) * s.squash)
+		if s.b != Vector2.ZERO and d.dot(s.b) < -0.2:
+			continue                 # against a wall: nothing drifts into it
+		_blob(ci, s.a + d * (s.r * (0.72 + 0.5 * q) * k2), s.r * (0.3 - 0.11 * q) * k2, 4, sd, 0.22, 1.0, Vector2.ZERO, 0.0, 1.0, s.col2, ink, lw * 0.85)
+
+
+## Legacy name: one flat burst shape (kept for content that draws its own; `fat` > 1.3 = round lobes).
+func _star_body(ci: CanvasItem, c: Vector2, r: float, n: int, sd: int, col: Color, dir: Vector2, bias: float, fat: float, sq: float, _inset: float = 0.0, _flip: int = 0) -> void:
+	_blob(ci, c, r, n, sd, 0.5, 1.0 if fat > 1.3 else 0.0, dir, bias, sq, col, col, 0.0)
+
+
+## The last drawing of a burst: the shape is gone and its long lobes (same seed, same angles and
+## lengths) leave as separate petals, each along its own way — round heads inside their contour,
+## their tails running up to them. With a hit direction the blow carries them: the far side flies
+## furthest and lasts longest, the near side is gone at once. q = 0..1.
+func _star_petals(ci: CanvasItem, s: Shape, q: float, size: float, fill: Color, lw: float) -> void:
+	var n := clampi(s.n, 3, LOBES_MAX)
+	_lobe_plan(n, s.seed, s.deep, s.b, s.bias)
 	var rs := s.r * size
-	var valley := rs * clampf(0.36 * s.fat, 0.2, 0.66)
-	var w0 := clampf(2.0 * valley * sin(PI / float(n)) * 0.9, 5.0, 24.0)
+	var dang := s.b.angle() if s.b != Vector2.ZERO else 0.0
 	var thin := n > 6
+	var w0 := clampf(rs * sin(PI / float(n)) * 0.9, 7.0, 30.0)
 	for i in n:
-		sd = _lcg(sd)
-		var jit := (float(sd % 1000) / 1000.0 - 0.5) * 0.34
-		var th := th0 + TAU * (float(i) + jit) / float(n)
-		sd = _lcg(sd)
-		if thin and (i + s.flip) % 2 == 1:
+		if thin and i % 2 == 1:
 			continue
-		var ln := 0.88 + 0.24 * float(sd % 1000) / 1000.0
-		var along := 0.0
-		if s.bias > 0.0:
-			along = cos(th - dang)
-			ln *= 1.0 + s.bias * maxf(0.0, along) - 0.25 * s.bias * maxf(0.0, -along)
+		var th := _cang[i]
+		var along := cos(th - dang) if s.bias > 0.0 else 0.0
 		if along < -0.3:
 			continue                 # the near side has nothing to carry it: it is simply gone
 		var qq := minf(1.0, q * (1.0 + 0.7 * maxf(0.0, -along)))
@@ -1727,10 +1973,14 @@ func _star_rays(ci: CanvasItem, s: Shape, q: float, size: float = 1.0) -> void:
 		var out := Mx.ease(Mx.E.OUT_QUAD, qq)
 		var tail := Mx.ease(Mx.E.IN_QUAD, qq)
 		var d := Vector2(cos(th), sin(th) * s.squash)
-		var r1 := rs * ln * (1.02 + (0.5 + 0.6 * maxf(0.0, along)) * out)
-		var r0 := lerpf(valley * 0.9, r1, 0.16 + 0.84 * tail)
-		# a streak: fat at its head, a long thin tail — it shortens as it runs out, it never thins away
-		_needle(ci, s.a + d * r0, s.a + d * r1, minf(w0 * (1.0 - 0.35 * qq), (r1 - r0) * 0.3), 0.8, s.col)
+		var r1 := rs * _clen[i] * (1.0 + (0.42 + 0.55 * maxf(0.0, along) + s.wild) * out)
+		var r0 := lerpf(rs * _cval[i] * 0.9, r1, 0.2 + 0.8 * tail)
+		_petal(ci, s.a + d * r0, s.a + d * r1, minf(w0 * (1.0 - 0.3 * qq), (r1 - r0) * 0.55), fill, Pal.DARK, lw * 0.85)
+
+
+## Legacy name (see _star_petals).
+func _star_rays(ci: CanvasItem, s: Shape, q: float, size: float = 1.0) -> void:
+	_star_petals(ci, s, q, size, s.col if not _is_ink(s.col) else s.col2, LINE)
 
 
 ## Ring: never a ruled circle. Two or three BRUSH STROKES thrown round the centre — each one thin
@@ -1781,6 +2031,7 @@ func _draw_speed_lines(ci: CanvasItem, s: Shape, u: float) -> void:
 	var round := s.arc >= 3.0
 	if round:
 		base += float(sd % 628) / 100.0
+	var sh := _sheet()                   # the field as it stands on screen now, shake and punch included
 	for i in s.n:
 		sd = _lcg(sd)
 		var slot := (float(i) + 0.5) / float(s.n) * 2.0 - 1.0
@@ -1790,11 +2041,13 @@ func _draw_speed_lines(ci: CanvasItem, s: Shape, u: float) -> void:
 		sd = _lcg(sd)
 		var r0 := s.r * (0.55 + 0.35 * float(sd % 100) / 100.0)
 		var d := Mx.dir(ang)
-		var p0 := s.a + d * (r0 + ln * (tail * 0.92 + fly))
-		var p1 := s.a + d * (r0 + ln * (1.0 + fly))
+		# a line ends inside the field: it never runs under the HUD strip or onto the buttons
+		var far := _ray_rect(s.a, d, sh) - s.w * 0.5 - 2.0
+		var p0 := s.a + d * minf(r0 + ln * (tail * 0.92 + fly), far)
+		var p1 := s.a + d * minf(r0 + ln * (1.0 + fly), far)
 		if p0.distance_squared_to(p1) < 36.0:
 			continue
-		_needle(ci, p0, p1, s.w * (1.0 - 0.2 * u), 0.7, s.col)
+		_swish(ci, p0, p1, s.w * (1.0 - 0.2 * u), float(sd % 7 - 3) * 0.014, s.col)
 
 
 func _draw_bolt(ci: CanvasItem, s: Shape, u: float) -> void:
@@ -1803,29 +2056,48 @@ func _draw_bolt(ci: CanvasItem, s: Shape, u: float) -> void:
 	var sd := s.seed + (7 if u > 0.45 else 0)
 	# full weight to the end: in its last third the bolt is eaten from its start, link by link
 	var first := 0 if u < 0.66 else int(ceil((u - 0.66) / 0.34 * float(n)))
-	var w := s.w
-	var prev := s.a
+	# ONE drawn line, in the kit's hand: the colour inside an ink contour (an ink bolt is the line
+	# alone) — a single stroke with mitred corners, not a row of sticks with a white core
+	if _cp.size() < PTS_MAX:
+		_cp.resize(PTS_MAX)
+	var cnt := 0
+	if first == 0:
+		_cp[0] = s.a
+		cnt = 1
 	for i in range(1, n + 1):
 		var q := s.b
 		if i < n:
 			sd = _lcg(sd)
 			var side := 1.0 if i % 2 == 0 else -1.0
 			q = s.a.lerp(s.b, float(i) / float(n)) + nrm * side * (8.0 + float(sd % 100) / 100.0 * 14.0)
-		if i > first:
-			Ink.stroke(ci, prev, q, w + 3.0, s.col)
-			if w > 2.5:
-				Ink.stroke(ci, prev, q, w * 0.4, Pal.LIGHT)
-		prev = q
+		if i >= first and cnt < PTS_MAX:
+			_cp[cnt] = q
+			cnt += 1
+	if cnt < 2:
+		return
+	var w := s.w + 3.0
+	if _is_ink(s.col):
+		Ink.path(ci, _cp, w, s.col, w * 0.5, cnt)
+	else:
+		Ink.path(ci, _cp, w + LINE * 1.3, Pal.DARK, w * 0.5 + LINE * 1.3, cnt)
+		Ink.path(ci, _cp, w, _op(s.col), w * 0.5, cnt)
 
 
 ## Smear along a path: a strip that is thin at the first point and widest near the last one,
-## antialiased on both edges. Over its life the tail runs up to the head.
+## antialiased on both edges. Over its life the tail runs up to the head. An accent's smear is
+## the accent inside the ink contour.
 func _draw_ribbon(ci: CanvasItem, s: Shape, u: float) -> void:
+	var w := s.w * (1.0 - 0.5 * u)
+	if not _is_ink(s.col) and w > 9.0:
+		_ribbon_pass(ci, s, u, w * 0.5 + LINE * 0.75, Pal.DARK)
+	_ribbon_pass(ci, s, u, w * 0.5, s.col)
+
+
+func _ribbon_pass(ci: CanvasItem, s: Shape, u: float, hw: float, col: Color) -> void:
 	var n := s.pts.size()
 	var start := Mx.ease(Mx.E.IN_QUAD, u) * float(n - 1)
-	var w := s.w * (1.0 - 0.5 * u)
 	var first := true
-	_fill(s.col)
+	_fill(col)
 	for i in n:
 		var fi := float(i)
 		if fi < start - 1.0:
@@ -1844,93 +2116,132 @@ func _draw_ribbon(ci: CanvasItem, s: Shape, u: float) -> void:
 		if tg.length_squared() < 0.0001:
 			continue
 		var k := clampf((fi - start) / maxf(float(n - 1) - start, 0.001), 0.0, 1.0)
-		var shape := pow(k, 0.8) if k < 0.9 else pow(0.9, 0.8) * (1.0 - pow((k - 0.9) / 0.1, 2.0) * 0.75)
-		_strip(ci, p, tg.normalized().orthogonal(), w * 0.5 * shape, first)
+		var shape := pow(k, 0.8) if k < 0.86 else pow(0.86, 0.8) * pow(maxf(cos((k - 0.86) / 0.14 * PI * 0.5), 0.0), 0.6)
+		_strip(ci, p, tg.normalized().orthogonal(), hw * maxf(shape, 0.04), first)
 		first = false
 
 
-## The backdrop of an impact frame: the court (and everything around it) goes black and white
-## focus lines close in on the hit.
+## Where the SCREEN-sized drawings of the kit live (the impact frame's black sheet, rush lines,
+## the bites of a blow taken): the keep-clear field between the HUD strip and the skill buttons,
+## in WORLD space — and pinned to the screen, so a camera kick or a zoom punch does not slide it
+## over the HP bar or under a button. The kit draws nothing outside it and nothing in a screen
+## layer: the player's information is never covered, tinted or greyed.
+func _sheet() -> Rect2:
+	var a := _pin(Cfg.FIELD.position)
+	return Rect2(a, _pin(Cfg.FIELD.end) - a)
+
+
+## The world point that is on screen where `q` is when the camera is at rest.
+func _pin(q: Vector2) -> Vector2:
+	var c := world.cam_pos
+	return c + shake_offset + (q - c) / (1.0 + _punch)
+
+
+## How far the ray from `c` (inside `r`) along the unit `d` runs before it leaves `r`.
+static func _ray_rect(c: Vector2, d: Vector2, r: Rect2) -> float:
+	var far := 1.0e9
+	if d.x > 0.0001:
+		far = minf(far, (r.end.x - c.x) / d.x)
+	elif d.x < -0.0001:
+		far = minf(far, (r.position.x - c.x) / d.x)
+	if d.y > 0.0001:
+		far = minf(far, (r.end.y - c.y) / d.y)
+	elif d.y < -0.0001:
+		far = minf(far, (r.position.y - c.y) / d.y)
+	return maxf(far, 0.0)
+
+
+## The backdrop of an impact frame: the FIELD goes black — one flat sheet between the HUD strip and
+## the buttons, which stay exactly as they are — and a few bold drawn lines close in on the hit
+## from the sheet's edge. Each of its frames is its own drawing: the lines are redrawn and stand
+## closer every time.
 func _draw_impact_backdrop(ci: CanvasItem) -> void:
-	var half := world.view_half * 1.3 + Vector2(40.0, 40.0)
-	Ink.rect(ci, Rect2(world.cam_pos - half, half * 2.0), Pal.DARK)
-	var c := _imp_at
-	var far := half.length() * 2.0
+	var sh := _sheet()
+	Ink.rect(ci, sh, Pal.DARK)
+	var inset := Vector2(60.0, 60.0)
+	var c := _imp_at.clamp(sh.position + inset, sh.end - inset)
 	var sd := _imp_seed + _imp_n * 7919
-	var close := 1.0 - 0.22 * float(mini(_imp_n, 2))
+	var close := 1.0 - 0.2 * float(mini(_imp_n, 2))
 	_imp_n += 1
-	var n := 26
+	var n := 15
 	var lean := _imp_dir.angle() if _imp_dir != Vector2.ZERO else 0.0
 	for i in n:
 		sd = _lcg(sd)
-		var ang := TAU * (float(i) + float(sd % 100) / 100.0 * 0.7) / float(n)
+		var ang := TAU * (float(i) + float(sd % 100) / 100.0 * 0.6) / float(n)
 		sd = _lcg(sd)
-		var near := (150.0 + float(sd % 100) * 1.5) * close
+		var near := (165.0 + float(sd % 100) * 1.7) * close
 		if _imp_dir != Vector2.ZERO:
 			near *= 1.0 - 0.3 * maxf(0.0, cos(ang - lean))
 		sd = _lcg(sd)
-		var w := 10.0 + float(sd % 100) * 0.34
+		var w := 9.0 + float(sd % 100) * 0.15
 		var d := Mx.dir(ang)
-		_spike(ci, c + d * far, c + d * near, w * far / 420.0, _imp_col)
+		var far := _ray_rect(c, d, sh) - w * 0.5 - 3.0
+		if far < near + 40.0:
+			continue
+		_swish(ci, c + d * near, c + d * far, w, float(sd % 5 - 2) * 0.012, _imp_col)
 
 
-func _draw_screen(ci: Control) -> void:
-	var sz := ci.size
-	if _speed_t > 0.0:
-		var f := clampf(_speed_t / _speed_dur, 0.0, 1.0)
-		var c := sz * 0.5
-		var sd := int(G.rt * 20.0) * 7919 + 13
-		var reach := sz.length() * 0.5
-		for i in 20:
-			sd = _lcg(sd)
-			var ang := TAU * (float(i) + float(sd % 100) / 100.0 * 0.6) / 20.0
-			sd = _lcg(sd)
-			var d := Mx.dir(ang)
-			var near := reach * (0.74 + float(sd % 18) / 100.0)
-			_spike(ci, c + d * reach * 1.15, c + d * near, 20.0 * minf(1.0, f * 3.0), Pal.DARK)
-	if _edge_t > 0.0:
-		_draw_teeth(ci, sz)
-	if _flash_t > 0.0:
-		ci.draw_rect(Rect2(Vector2.ZERO, sz), Pal.a(_flash_col, _flash_a))
+## Short fat marks drawn in from the edge of the field, all round it, redrawn 20 times a second:
+## the rush lines of speed_lines() (ink) and the one-frame accent of flash() (its colour). Both
+## ends of every mark are inside the field.
+func _draw_rush(ci: CanvasItem, col: Color, reach: float, w: float) -> void:
+	var sh := _sheet()
+	var c := sh.get_center()
+	var sd := int(G.rt * 20.0) * 7919 + 13
+	for i in 18:
+		sd = _lcg(sd)
+		var d := Mx.dir(TAU * (float(i) + float(sd % 100) / 100.0 * 0.6) / 18.0)
+		sd = _lcg(sd)
+		var far := _ray_rect(c, d, sh) - w * 0.5 - 6.0
+		var ln := reach * (0.6 + 0.8 * float(sd % 100) / 100.0)
+		sd = _lcg(sd)
+		_swish(ci, c + d * (far - ln), c + d * far, w * (0.8 + 0.4 * float(sd % 100) / 100.0), 0.0, col)
 
 
-## The hurt frame: red teeth along all four screen edges, full depth while the blow is fresh, then
-## they pull back out (they get shorter, never thinner). Seeded per hit: no two hits bite alike.
-func _draw_teeth(ci: Control, sz: Vector2) -> void:
+## The hurt frame: flat red lobes bite into the field from its left and right edges on the frame
+## of the blow, hold, and pull back out (they get shorter, never thinner). Seeded per hit. Never
+## over the HUD strip, never over a button.
+func _draw_bites(ci: CanvasItem) -> void:
 	var left := clampf(_edge_t / _edge_dur, 0.0, 1.0)
 	var k := 1.0 if left > 0.62 else Mx.ease(Mx.E.OUT_QUAD, left / 0.62)
-	var deep := (132.0 if _edge_big else 84.0) * k
-	if deep < 3.0:
+	var deep := (64.0 if _edge_big else 40.0) * k
+	if deep < 4.0:
 		return
+	var sh := _sheet()
 	var sd := _edge_seed
-	var col := Pal.HURT
-	for side in 4:
-		var horiz := side < 2
-		var run := sz.x if horiz else sz.y
-		var cnt := maxi(3, int(round(run / 118.0)))
+	var cnt := maxi(3, int(round(sh.size.y / 230.0)))
+	var slot := sh.size.y / float(cnt)
+	var hx := 0.0
+	var hy := INF
+	if world != null and world.player != null:
+		var hc := world.player.chest()
+		hx = hc.x
+		hy = hc.y
+	for side in 2:
+		var sgn := 1.0 if side == 0 else -1.0
+		var x0 := (sh.position.x if side == 0 else sh.end.x) - sgn * 20.0
 		for i in cnt:
 			sd = _lcg(sd)
-			var at := run * (float(i) + 0.5 + (float(sd % 100) / 100.0 - 0.5) * 0.5) / float(cnt)
+			var wd := slot * (0.42 + 0.22 * float(sd % 100) / 100.0)
+			sd = _lcg(sd)
+			var y := sh.position.y + slot * (float(i) + 0.5 + (float(sd % 100) / 100.0 - 0.5) * 0.4)
+			y = clampf(y, sh.position.y + wd * 0.5 + 4.0, sh.end.y - wd * 0.5 - 4.0)
 			sd = _lcg(sd)
 			var dp := deep * (0.5 + 0.7 * float(sd % 100) / 100.0)
-			sd = _lcg(sd)
-			var wd := run / float(cnt) * (0.75 + 0.5 * float(sd % 100) / 100.0)
-			var base: Vector2
-			var tip: Vector2
-			match side:
-				0:
-					base = Vector2(at, -6.0)
-					tip = Vector2(at, dp)
-				1:
-					base = Vector2(at, sz.y + 6.0)
-					tip = Vector2(at, sz.y - dp)
-				2:
-					base = Vector2(-6.0, at)
-					tip = Vector2(dp * 0.8, at)
-				_:
-					base = Vector2(sz.x + 6.0, at)
-					tip = Vector2(sz.x - dp * 0.8, at)
-			_spike(ci, base, tip, wd, col)
+			if absf(y - hy) < wd * 0.5 + 70.0 and absf(hx - x0) < dp + 110.0:
+				continue                 # a bite never closes over the hero: the one beside him stays out
+			Ink.taper(ci, Vector2(x0, y), Vector2(x0 + sgn * (20.0 + dp), y + float(sd % 21 - 10)), wd, wd * 0.5, Pal.HURT)
+
+
+## The kit draws NOTHING in a screen layer any more: rush lines, the bites of a blow taken and
+## the accent of flash() are world drawings inside the field (see _draw_top / _sheet).
+func _draw_screen(_ci: Control) -> void:
+	pass
+
+
+## Legacy name (see _draw_bites).
+func _draw_teeth(_ci: Control, _sz: Vector2) -> void:
+	pass
 
 
 # --- flat primitives (Ink's edge encoding: UV - Ink.UVO, |uv.y| = 1 is the antialiased edge) -----------------
@@ -1986,20 +2297,188 @@ static func _spike(ci: CanvasItem, p0: Vector2, p1: Vector2, w0: float, col: Col
 	_wedge(ci, p0, p1, p0 + n, col)
 
 
-## A needle: pointed at both ends, `w` wide at `peak` (0..1 from p0 to p1).
+## A drawn stroke between p0 and p1, `w` wide where it is fattest (`peak`: 0 = at p0 … 1 = at p1)
+## and ROUND at both ends: speed lines, ticks, splinters, cut marks. Nothing here ends in a razor
+## point.
 static func _needle(ci: CanvasItem, p0: Vector2, p1: Vector2, w: float, peak: float, col: Color) -> void:
 	if w < 0.3:
 		return
+	var thin := maxf(w * 0.3, 1.6)
+	if peak >= 0.6:
+		Ink.taper(ci, p0, p1, thin, w, col)
+	elif peak <= 0.4:
+		Ink.taper(ci, p1, p0, thin, w, col)
+	else:
+		var m := p0.lerp(p1, peak)
+		Ink.taper(ci, p0, m, thin, w, col)
+		Ink.taper(ci, p1, m, thin, w, col)
+
+
+static var _sw := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
+
+
+## The same stroke with a slight bow, the way a hand draws a speed line: thin and round at p0, `w`
+## wide and round at p1; `bow` is how far its middle stands off the straight line, as a fraction of
+## its length (+ = to the left of p0 → p1).
+static func _swish(ci: CanvasItem, p0: Vector2, p1: Vector2, w: float, bow: float, col: Color) -> void:
 	var d := p1 - p0
-	var l := d.length()
-	if l < 0.01:
+	if d.length_squared() < 28900.0 or absf(bow) < 0.01:      # a short line is drawn straight: nobody sees a 2 px bow
+		Ink.taper(ci, p0, p1, maxf(w * 0.3, 1.6), w, col)
 		return
-	var m := p0.lerp(p1, peak)
-	var n := Vector2(-d.y, d.x) / l * (w * 0.5)
-	_wedge(ci, m, m - n, p0, col)
-	_wedge(ci, m, p0, m + n, col)
-	_wedge(ci, m, m - n, p1, col)
-	_wedge(ci, m, p1, m + n, col)
+	var nr := Vector2(-d.y, d.x) * bow
+	for i in 5:
+		var t := float(i) * 0.25
+		_sw[i] = p0 + d * t + nr * (4.0 * t * (1.0 - t))
+	Ink.path(ci, _sw, maxf(w * 0.3, 1.6), col, w, 5)
+
+
+# --- the cartoon contour -------------------------------------------------------------------------------------
+# Every burst, spark and puff is ONE closed curve round a centre: a handful of uneven lobes, each a
+# little off its slot and its own length, drawn as a flat fill inside a contour of even weight.
+# `soft` picks the hand: 0 = softly pointed lobes with hollow sides (a hit), 1 = round lobes pinched
+# between them (the puff of a kill). Nothing in it is straight and no two lobes are alike.
+
+const LINE := 4.6                  # weight of an effect's contour, world px (a body's line is Rig.LW)
+const PTS_MAX := 200
+const LOBES_MAX := 16
+
+static var _cp := PackedVector2Array()
+static var _cang := PackedFloat32Array()
+static var _clen := PackedFloat32Array()
+static var _cval := PackedFloat32Array()
+
+
+static func _is_ink(c: Color) -> bool:
+	return c.r + c.g + c.b < 0.36
+
+
+## Opaque: the kit draws nothing see-through (a colour that comes in with alpha is drawn solid).
+static func _op(c: Color) -> Color:
+	return c if c.a >= 1.0 else Color(c.r, c.g, c.b, 1.0)
+
+
+## Step 1 of a contour: where each of the `n` lobes points (_cang), how long it is (_clen, of r)
+## and how far out the valley after it stays (_cval, of r). All from `sd`: the same shape every
+## frame. `dir` + `bias` make the lobes on that side longer and the ones facing back shorter.
+static func _lobe_plan(n: int, sd: int, deep: float, dir: Vector2, bias: float) -> void:
+	if _cp.size() < PTS_MAX:
+		_cp.resize(PTS_MAX)
+	if _cang.size() < LOBES_MAX:
+		# sized on their own: a hoop or a bolt can size _cp before the first lobed shape is drawn
+		_cang.resize(LOBES_MAX)
+		_clen.resize(LOBES_MAX)
+		_cval.resize(LOBES_MAX)
+	var th0 := float(sd % 628) / 100.0
+	var dang := dir.angle() if dir != Vector2.ZERO else 0.0
+	for i in n:
+		sd = _lcg(sd)
+		var jit := (float(sd % 1000) / 1000.0 - 0.5) * 0.46
+		var th := th0 + TAU * (float(i) + jit) / float(n)
+		sd = _lcg(sd)
+		var ln := (1.0 if i % 2 == 0 else 0.72) * (0.86 + 0.28 * float(sd % 1000) / 1000.0)
+		if bias > 0.0:
+			var along := cos(th - dang)
+			ln *= 1.0 + bias * maxf(0.0, along) - 0.3 * bias * maxf(0.0, -along)
+		sd = _lcg(sd)
+		_cang[i] = th
+		_clen[i] = ln
+		_cval[i] = (1.0 - deep) * (0.88 + 0.24 * float(sd % 1000) / 1000.0)
+	for i in n:
+		# a valley never stands further out than the shorter of the two lobes it lies between
+		_cval[i] = minf(_cval[i], 0.78 * minf(_clen[i], _clen[(i + 1) % n]))
+
+
+## Step 2: the closed curve round `c` into the scratch buffer; returns how many points it has.
+## A lobe is sampled more densely near its tip, where the curve turns.
+static func _lobes(c: Vector2, r: float, n: int, sd: int, deep: float, soft: float, dir: Vector2, bias: float, sq: float) -> int:
+	n = clampi(n, 3, LOBES_MAX)
+	_lobe_plan(n, sd, deep, dir, bias)
+	# points per lobe: as few as the size lets the eye get away with (every point is a quad of the
+	# contour and half a quad of the fill); a round lobe needs two more than a pointed one
+	var m := 4 if r < 48.0 else (8 if r < 150.0 else 10)
+	if soft > 0.5:
+		m += 2
+	var cnt := 0
+	for i in n:
+		var a := _cang[i]
+		var lo := (_cang[(i + n - 1) % n] - (TAU if i == 0 else 0.0) + a) * 0.5
+		var hi := (a + _cang[(i + 1) % n] + (TAU if i == n - 1 else 0.0)) * 0.5
+		var v0 := _cval[(i + n - 1) % n]
+		var v1 := _cval[i]
+		var tip := _clen[i]
+		for k in m:
+			var q := float(k) / float(m) * 2.0 - 1.0
+			var t := absf(q)
+			# pointed: the points crowd at the tip · round: they are spread evenly along the bump, so
+			# its sides are as round as its top (no long straight chord down into the valley)
+			var u := t * sqrt(t)
+			if soft > 0.0:
+				u = lerpf(u, sin(t * (PI * 0.5)), soft)
+			var ang := lerpf(a, lo if q < 0.0 else hi, u)
+			var val := v0 if q < 0.0 else v1
+			# pointed: hollow sides running up to a soft tip · round: a bump pinched at its valleys
+			var f := pow(maxf(1.0 - (sqrt(u * u + 0.0676) - 0.26) * 1.2932, 0.0), 1.2)
+			if soft > 0.0:
+				f = lerpf(f, sqrt(maxf(1.0 - u * u, 0.0)), soft)
+			var rad := r * (val + (tip - val) * f)
+			_cp[cnt] = Vector2(c.x + cos(ang) * rad, c.y + sin(ang) * rad * sq)
+			cnt += 1
+	return cnt
+
+
+## One cartoon shape: flat `fill` inside a contour `line` that is `lw` px wide. lw = 0: one solid
+## shape in `fill` with a soft edge; lw < 0: the same without the edge pass (a drawing that stands
+## for a frame or two). See _lobes for the rest.
+static func _blob(ci: CanvasItem, c: Vector2, r: float, n: int, sd: int, deep: float, soft: float, dir: Vector2, bias: float, sq: float, fill: Color, line: Color, lw: float) -> void:
+	if r < 3.0:
+		return
+	var cnt := _lobes(c, r, n, sd, deep, soft, dir, bias, sq)
+	Ink.poly(ci, _cp, c, fill, cnt)
+	if lw > 0.0:
+		Ink.loop(ci, _cp, lw, line, cnt)
+	elif lw == 0.0:
+		Ink.loop(ci, _cp, 2.0, fill, cnt)
+
+
+## For a job's own effect code (inside G.fx.custom): one burst shape in the kit's hand — uneven
+## lobes, a flat fill, an even ink contour.
+##   soft    0 = softly pointed lobes (a hit, a blast) … 1 = round lobes (a puff, smoke)
+##   lw      contour weight (0 = one solid shape in `fill`)       deep  how far the valleys go in
+static func blob(ci: CanvasItem, c: Vector2, r: float, fill: Color, n: int = 8, seed_id: int = 1, soft: float = 0.0, squash: float = 1.0, lw: float = LINE, line: Color = Pal.DARK, deep: float = 0.5) -> void:
+	_blob(ci, c, r, n, seed_id * 7919 + 13, deep, soft, Vector2.ZERO, 0.0, squash, fill, line, lw)
+
+
+## For a job's own effect code (inside G.fx.custom): a HOOP in the kit's hand — one closed line of
+## even weight whose radius gives a little all the way round (seeded: it never shimmers), where a
+## compass would have ruled a perfect circle. `fill.a` > 0 fills it flat inside the same contour.
+static func hoop(ci: CanvasItem, c: Vector2, r: float, w: float, col: Color, seed_id: int = 1, squash: float = 1.0, fill: Color = Color(0, 0, 0, 0)) -> void:
+	if r < 2.0:
+		return
+	if _cp.size() < PTS_MAX:
+		_cp.resize(PTS_MAX)
+	var n := clampi(int(r * 0.2) + 14, 16, 64)
+	var ph := float((seed_id * 7919 + 13) % 628) / 100.0
+	var amp := clampf(4.0 / r + 0.012, 0.012, 0.05)
+	for i in n:
+		var a := TAU * float(i) / float(n)
+		var k := 1.0 + amp * (0.6 * sin(a * 2.0 + ph) + 0.45 * sin(a * 3.0 + ph * 2.3) + 0.25 * sin(a * 5.0 + ph * 1.7))
+		_cp[i] = Vector2(c.x + cos(a) * r * k, c.y + sin(a) * r * k * squash)
+	if fill.a > 0.0:
+		Ink.poly(ci, _cp, c, fill, n)
+	Ink.loop(ci, _cp, w, col, n)
+
+
+## A piece that has come off a burst: round and fat at its head, thinning to its tail, inside the
+## contour (lw <= 0: no contour).
+static func _petal(ci: CanvasItem, tail: Vector2, head: Vector2, w: float, fill: Color, line: Color, lw: float) -> void:
+	var d := head - tail
+	var l := d.length()
+	if l < 5.0 or w < 2.5:
+		return
+	if lw > 0.0:
+		d /= l
+		Ink.taper(ci, tail - d * (lw * 1.5), head, lw * 1.7, w + lw * 2.0, line)
+	Ink.taper(ci, tail, head, 1.2, w, fill)
 
 
 ## One station of an antialiased strip: fills the quad between the previous station (pl, pr) and
@@ -2028,23 +2507,25 @@ static var _strip_r := Vector2.ZERO
 static var _strip_k := 1.0
 
 
-## The slash crescent: outer edge on the arc of radius `r` from angle a0 (tail) to a1 (head); the
-## blade grows from nothing at the tail to `thick` near the head and closes to a point ON the outer
-## arc — a crisp leading tip. Both edges are antialiased.
+## The slash crescent: outer edge on the arc of radius `r` from angle a0 (tail) to a1 (head). One
+## smooth curve: the blade swells from nothing at the tail to `thick` two thirds of the way and
+## rounds off into its head — no corner anywhere along it. Both edges are antialiased.
 static func _crescent(ci: CanvasItem, c: Vector2, r: float, a0: float, a1: float, thick: float, col: Color, sq: float) -> void:
 	var span := absf(a1 - a0)
 	if span < 0.02 or thick <= 0.3:
 		return
-	var segs := clampi(int(span * r / 9.0), 8, 30)
+	var segs := clampi(int(span * r / 9.0), 8, 28)
 	_fill(col)
 	for i in segs + 1:
-		var u := float(i) / float(segs)
+		var t := float(i) / float(segs)
+		# stations stand closer together toward the head, where the outline turns fastest
+		var u := 1.0 - (1.0 - t) * (1.0 - t * 0.45)
 		var w: float
-		if u < 0.84:
-			w = pow(u / 0.84, 0.7)
+		if u < 0.68:
+			w = pow(u / 0.68, 0.8)
 		else:
-			w = 1.0 - pow((u - 0.84) / 0.16, 1.7)
-		w = maxf(w, 0.0) * thick
+			w = pow(maxf(cos((u - 0.68) / 0.32 * PI * 0.5), 0.0), 0.7)
+		w *= thick
 		var ang := lerpf(a0, a1, u)
 		var dv := Vector2(cos(ang), sin(ang) * sq)
 		_strip(ci, c + dv * (r - w * 0.5), dv.normalized(), w * 0.5, i == 0)

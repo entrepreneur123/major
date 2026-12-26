@@ -231,12 +231,16 @@ func on_flinch() -> void:
 
 
 # ======== LOOK ========
-# Line art from the Kit: a low, wide outlined wedge with two horns on stub legs. The body tilts to
+# Line art from the Kit: a low, wide beast that is all shoulder, with two horns, on short legs. The body tilts to
 # point down its lane (also straight up / down the screen), the horns turn red while it means
 # business, and it hangs its head with its eye squeezed shut while it skids.
 
-static var WEDGE: PackedVector2Array = Kit.rounded(PackedVector2Array([
-	Vector2(1.0, -0.3), Vector2(-0.8, -1.0), Vector2(-0.96, 0.0), Vector2(0.36, 0.0)]), 0.26)
+## The outline: a heavy hump behind, the back falling away to a low, square muzzle.
+static var WEDGE: PackedVector2Array = Kit.drawn(PackedVector2Array([
+	Vector2(1.0, -0.46), Vector2(0.98, -0.2), Vector2(0.72, -0.03), Vector2(0.3, 0.0), Vector2(-0.6, 0.0),
+	Vector2(-0.96, -0.14), Vector2(-1.0, -0.56), Vector2(-0.82, -0.9), Vector2(-0.5, -1.0), Vector2(-0.1, -0.85),
+	Vector2(0.3, -0.66), Vector2(0.72, -0.6),
+]), 26)
 
 var _fx_t: float = 0.0
 var _tilt: float = 0.0
@@ -287,8 +291,8 @@ func draw_body() -> void:
 	if not (live and state == &"charge"):
 		var hind := _bp(-22.0, 12.0)
 		var fore := _bp(12.0, 12.0)
-		Kit.stroke(self, hind, Vector2(hind.x - swing * 5.0, minf(0.0, -maxf(swing, 0.0) * 4.0)))
-		Kit.stroke(self, fore, Vector2(fore.x + swing * 5.0, minf(0.0, -maxf(-swing, 0.0) * 4.0)))
+		Kit.leg(self, hind, Vector2(hind.x - swing * 5.0, minf(0.0, -maxf(swing, 0.0) * 4.0)), 4.5, -1.5)
+		Kit.leg(self, fore, Vector2(fore.x + swing * 5.0, minf(0.0, -maxf(-swing, 0.0) * 4.0)), 4.5, 1.5)
 	# the horns are the dangerous bit: red while it means business
 	var horn := Pal.DANGER if hot and not Kit.solid else Kit.line
 	# both horns grow from behind the top edge (drawn first: the body's line covers their roots).
@@ -298,10 +302,13 @@ func draw_body() -> void:
 	var along := Vector2(_cs, _sn)
 	Ink.crescent(self, _bp(-0.08 * sx, 20.0 - 0.64 * sy) + along * 17.0, 17.0, PI + _tilt, PI * 1.62 + _tilt, 7.0, horn, 0.04, 10)
 	Ink.crescent(self, _bp(0.3 * sx, 20.0 - 0.5 * sy) + along * 22.0, 22.0, PI + _tilt, PI * 1.6 + _tilt, 10.0, horn, 0.04, 12)
-	# the wedge: a low outlined arrowhead, nose down, hump behind
+	# the body: nose down, hump behind
 	Kit.blob(self, WEDGE, _bp(0.0, 20.0), 40.0, 46.0, act, 0.0, 0.0, _tilt)
-	# one eye (side view)
-	Kit.eye_px(self, Kit.at(0.3, -0.3), 3.2, Kit.OUCH if dizzy else Kit.AUTO)
+	# the line of the haunch, the mouth, a nostril, and one eye (side view)
+	Kit.tick(self, Kit.at(-0.36, -0.74), Kit.at(-0.14, -0.46), Kit.at(-0.36, -0.2))
+	Kit.tick(self, Kit.at(0.97, -0.2), Kit.at(0.8, -0.17), Kit.at(0.66, -0.25))
+	Kit.dot(self, Kit.at(0.86, -0.4), 1.9)
+	Kit.eye_px(self, Kit.at(0.4, -0.42), 3.2, Kit.OUCH if dizzy else Kit.AUTO)
 
 
 func draw_glow(ci: CanvasItem) -> void:

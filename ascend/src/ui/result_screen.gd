@@ -1,114 +1,156 @@
 extends UiScreen
-## Result (death). Plain text, anchored to the bottom:
-##     스테이지
-##     9                      신기록
-##     06:41 · 처치 132
-##     ─────────────────────────────
-##     직업      닌자 · 무영 각성
-##     부 직업    해적 유산 · 유폭
-##     프리즘     쌍격
-##     능력치     강격 ×2, 신속, 철갑
-##     [ 타이틀 ] [        다시        ]
+## Result (death). One quiet page on white — no HUD, nothing of the fight behind it:
+##
+##              [ figure ]            the hero as he was: his job's hat and weapon (awakened if he was)
+##               닌자 · 무영           small, grey
+##                라운드               small, grey
+##                  9                 the round he reached, large          ◆ 신기록 (the one gold mark)
+##            06:41     132
+##             시간      처치           the run's two numbers
+##        [pic][pic][pic][pic] …      the build: the small pictures of what was picked, in order
+##
+##     ( 타이틀 ) (        다시        )
 ## 다시 is the obvious action: death → result → 다시 → fighting is two taps.
 
-const ROW_PITCH := 40.0
-const LABEL_W := 124.0
+const NUM_FS := 144                # the round
+const PICK := 68.0                 # a pick's tile
+const PICK_GAP := 10.0
+const PICK_ROWS := 2
+const FIG_GAP := 24.0              # feet → the job's name, per unit of the figure's scale (a chain's weight hangs under the feet)
 
 var _res: Dictionary = {}
 var _stage: String = "1"
-var _meta: String = ""
+var _stage_w: float = 0.0
+var _time: String = ""
+var _kills: String = ""
 var _record: bool = false
 var _record_w: float = 0.0
-var _rows: Array[Dictionary] = []      # {"label": String, "lines": PackedStringArray}
-var _x: float = 32.0
-var _w: float = 656.0
+var _word_w: float = 0.0
+var _job_id: StringName = &""
+var _awake: bool = false
+var _accent: Color = UiKit.INK
+var _who: String = ""
+var _who_w: float = 0.0
+var _picks: Array[StringName] = []     # CardArt ids of the build, in the order they were picked
+var _pick_acc: Array[Color] = []
+var _more: int = 0                     # picks that did not fit the rows
+var _more_text: String = ""            # "+5": written in the last tile when the build is longer than the rows
+var _more_w: float = 0.0
+var _per_row: int = 7
+var _cx: float = 360.0
 var _top: float = 0.0
-var _rows_y: float = 0.0
-var _stage_w: float = 0.0
+var _fig_s: float = 1.3
 var _b_retry: UiKit.Btn
 var _b_title: UiKit.Btn
+var _fig: FigPaint = null              # the breathing figure, on a layer of its own
+
+
+## The hero's figure. It is the one thing on the page that moves all the time, so it is drawn by a
+## child of its own and redrawn every frame; the page under it (the numbers, the pictures of the
+## build) is drawn once and then left alone.
+class FigPaint extends Control:
+	var page: Control = null
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		material = Ink.mat()
+
+	func _draw() -> void:
+		if page != null:
+			page.call(&"_draw_figure", self)
 
 
 func setup(res: Dictionary) -> void:
 	_res = res
+	_fig = FigPaint.new()
+	_fig.page = self
+	add_child(_fig)
+	_fig.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_stage = str(int(res.get("stage", 1)))
-	_meta = "%s · 처치 %d" % [Mx.fmt_time(float(res.get("time", 0.0))), int(res.get("kills", 0))]
+	_time = Mx.fmt_time(float(res.get("time", 0.0)))
+	_kills = str(int(res.get("kills", 0)))
 	_record = bool(res.get("new_record", false))
 	_b_title = add_button(&"title", "타이틀")
 	_b_retry = add_button(&"retry", "다시", UiKit.Btn.SOLID)
 	_b_title.born = 0.2
 	_b_retry.born = 0.2
+	_read_build()
 
 
-## The build as label → text, from the picks the Director recorded.
-func _build(value_w: float) -> void:
-	_rows.clear()
+## Who he was and what he picked, from the picks the Director recorded.
+func _read_build() -> void:
+	_who = String(_res.get("job", ""))
+	if G.player != null and G.player.job != null:
+		_job_id = G.player.job.id
+		_awake = G.player.job.awakened
+	_accent = CardArt.accent_of(_job_id)
+	_picks.clear()
+	_pick_acc.clear()
 	var picks: Array = _res.get("picks", [])
-	var job := String(_res.get("job", ""))
-	var sub := ""
-	var prisms := PackedStringArray()
-	var stat_names := PackedStringArray()
-	var stat_n: Dictionary = {}
 	for raw: Variant in picks:
 		if not (raw is Dictionary):
 			continue
 		var p: Dictionary = raw
-		var nm := String(p.get("name", ""))
-		match String(p.get("kind", "")):
-			"awaken":
-				job = "%s · %s 각성" % [job, nm] if job != "" else "%s 각성" % nm
-			"legacy":
-				var src := String(p.get("head", "")).get_slice(" · ", 0)
-				sub = "%s · %s" % [src, nm] if src != "" else nm
-			"prism":
-				prisms.append(nm)
-			"stat":
-				if not stat_n.has(nm):
-					stat_names.append(nm)
-				stat_n[nm] = int(stat_n.get(nm, 0)) + 1
-	var stats := PackedStringArray()
-	for nm2 in stat_names:
-		var k := int(stat_n[nm2])
-		stats.append("%s ×%d" % [nm2, k] if k > 1 else nm2)
-	_row("직업", job, value_w)
-	_row("부 직업", sub, value_w)
-	_row("프리즘", ", ".join(prisms), value_w)
-	_row("능력치", ", ".join(stats), value_w)
-
-
-func _row(label: String, value: String, value_w: float) -> void:
-	if value == "":
-		return
-	_rows.append({"label": label, "lines": UiKit.lines_of(value, UiKit.T_BODY, value_w, true, 3)})
+		var kind := String(p.get("kind", ""))
+		if kind == "awaken":
+			_awake = true
+			var nm := String(p.get("name", ""))
+			if nm != "":
+				_who = "%s · %s" % [_who, nm] if _who != "" else nm
+			continue
+		if kind == "job":
+			continue                   # the figure is the job
+		_picks.append(CardArt.id_of(p))
+		var src: StringName = p.get("job_id", &"")
+		_pick_acc.append(CardArt.accent_of(src) if kind == "legacy" and src != &"" else _accent)
 
 
 func layout() -> void:
 	var cv := canvas()
 	var col := UiKit.column(cv.x, maxf(UiKit.MARGIN, ui.inset_side + 12.0))
-	_x = col.x
-	_w = col.y
-	_build(_w - LABEL_W)
+	_cx = cv.x * 0.5
 	var h := UiKit.BTN_H
 	var by := cv.y - ui.inset_bottom - UiKit.MARGIN - h
-	_b_title.rect = Rect2(_x, by, 200.0, h)
-	_b_retry.rect = Rect2(_x + 212.0, by, _w - 212.0, h)
-	var n_lines := 0
-	for r in _rows:
-		var ls: PackedStringArray = r.lines
-		n_lines += ls.size()
-	var rows_h := n_lines * ROW_PITCH
-	# from the bottom up: buttons, the build, a rule, the small print, the number, its caption
-	_rows_y = by - 40.0 - rows_h
-	var head_h := UiKit.T_CAP + 4.0 + UiKit.T_HUGE + 8.0 + UiKit.T_BODY + 24.0 + (28.0 if rows_h > 0.0 else 0.0)
-	_top = maxf(ui.my + 16.0, _rows_y - head_h)
-	_stage_w = UiKit.tw(_stage, UiKit.T_HUGE, true)
-	_record_w = UiKit.tw("신기록", UiKit.T_NAME, true)
+	_b_title.rect = Rect2(col.x, by, 208.0, h)
+	_b_retry.rect = Rect2(col.x + 208.0 + 14.0, by, col.y - 208.0 - 14.0, h)
+	_stage_w = UiKit.tw(_stage, NUM_FS, false)
+	_record_w = UiKit.tw("신기록", UiKit.T_BODY, false)
+	_word_w = UiKit.tw(UiKit.ROUND_WORD, UiKit.T_CAP, false)
+	_who_w = UiKit.tw(_who, UiKit.T_BODY, false)
+	_per_row = maxi(1, int(floorf((col.y + PICK_GAP) / (PICK + PICK_GAP))))
+	_more = maxi(0, _picks.size() - _per_row * PICK_ROWS)
+	# a build longer than the rows: the last tile says how many more there are (itself included)
+	_more_text = "+%d" % (_more + 1) if _more > 0 else ""
+	_more_w = UiKit.tw(_more_text, UiKit.T_BODY, false)
+	var rows := mini(PICK_ROWS, int(ceilf(float(_picks.size()) / float(_per_row))))
+	# the block is centred in what is left above the buttons
+	_fig_s = clampf(cv.y / 760.0, 1.6, 2.0)
+	var block := _block_h(rows)
+	_top = maxf(ui.my + 24.0, (ui.my + by - 24.0 - block) * 0.5)
+
+
+func _block_h(rows: int) -> float:
+	var hh := 112.0 * _fig_s + FIG_GAP * _fig_s + UiKit.T_BODY + 44.0 + UiKit.T_CAP + 2.0 + NUM_FS + 26.0 + UiKit.T_NAME + 6.0 + UiKit.T_CAP
+	if rows > 0:
+		hh += 44.0 + rows * PICK + (rows - 1) * PICK_GAP
+	return hh
 
 
 func opened() -> void:
 	lock_until = 0.45                     # a thumb still mashing must not restart by accident
-	anim_until = 0.6
+	anim_until = 0.9                      # the last picture of a full build has landed by then
 	Sfx.play(&"ui_flip", 0.7)
+
+
+func tick(dt: float) -> void:
+	super.tick(dt)
+	if _fig != null:
+		_fig.queue_redraw()               # the figure breathes
+
+
+func _draw_figure(ci: CanvasItem) -> void:
+	if _job_id != &"" and t >= 0.05:
+		CardArt.figure(ci, _job_id, Vector2(_cx - 5.0 * _fig_s, _top + 112.0 * _fig_s), _fig_s, t, _awake)
 
 
 func pressed_button(id: StringName) -> void:
@@ -132,35 +174,55 @@ func back() -> bool:
 func _draw() -> void:
 	wash()
 	var y := _top
-	UiKit.text(self, _x, y, "스테이지", UiKit.T_CAP, UiKit.GREY, false)
-	y += UiKit.T_CAP + 4.0
-	# the number lands
+	# who he was
+	var fh := 112.0 * _fig_s              # the figure itself: _draw_figure, on its own layer
+	y += fh + FIG_GAP * _fig_s
+	UiKit.text(self, _cx, y, _who, UiKit.T_BODY, UiKit.GREY, false, UiKit.C, _who_w)
+	y += UiKit.T_BODY + 44.0
+	# the round he reached
+	UiKit.text(self, _cx, y, UiKit.ROUND_WORD, UiKit.T_CAP, UiKit.GREY, false, UiKit.C, _word_w)
+	y += UiKit.T_CAP + 2.0
 	if t >= 0.05:
-		var s := lerpf(1.35, 1.0, UiKit.pop(UiKit.prog(t, 0.05, UiKit.DUR_IN)))
-		draw_set_transform(Vector2(_x + _stage_w * 0.5, y + UiKit.T_HUGE * 0.5), 0.0, Vector2(s, s))
-		UiKit.text(self, -_stage_w * 0.5, -UiKit.T_HUGE * 0.5, _stage, UiKit.T_HUGE, UiKit.INK)
+		var s := lerpf(1.18, 1.0, UiKit.pop(UiKit.prog(t, 0.05, UiKit.DUR_IN)))
+		draw_set_transform(Vector2(_cx, y + NUM_FS * 0.5), 0.0, Vector2(s, s))
+		UiKit.text(self, 0.0, -NUM_FS * 0.5, _stage, NUM_FS, UiKit.INK, false, UiKit.C, _stage_w)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if _record and t >= 0.22:
-		# 신기록: the one gold mark of the screen
-		var rs := lerpf(1.4, 1.0, UiKit.pop(UiKit.prog(t, 0.22, UiKit.DUR_IN)))
-		var rc := Vector2(_x + _w - _record_w * 0.5, y + UiKit.T_HUGE - 46.0)
-		draw_set_transform(rc, 0.0, Vector2(rs, rs))
-		UiKit.fill(self, Rect2(-_record_w * 0.5, UiKit.T_NAME * 0.5 + 4.0, _record_w, 8.0), Pal.GOLD)
-		UiKit.text(self, -_record_w * 0.5, -UiKit.T_NAME * 0.5, "신기록", UiKit.T_NAME, UiKit.INK)
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	y += UiKit.T_HUGE + 8.0
+		# 신기록: the one gold mark of the page, beside the number
+		var rs := UiKit.pop(UiKit.prog(t, 0.22, UiKit.DUR_IN))
+		var rx := _cx + _stage_w * 0.5 + 30.0
+		var ry := y + NUM_FS * 0.5 - UiKit.T_BODY * 0.5
+		CardArt.paint(self, &"tier2", Vector2(rx + 10.0, ry + UiKit.T_BODY * 0.5), 28.0 * rs, UiKit.INK, 0.0, 2.0)
+		UiKit.text(self, rx + 30.0, ry, "신기록", UiKit.T_BODY, UiKit.a(UiKit.INK, rs), false)
+	y += NUM_FS + 26.0
 	if t < 0.12:
 		return
-	var e := UiKit.out(UiKit.prog(t, 0.12, 0.1))
-	var dx := -12.0 * (1.0 - e)
-	UiKit.text(self, _x + dx, y, _meta, UiKit.T_BODY, UiKit.a(UiKit.GREY, e), false)
-	if not _rows.is_empty():
-		UiKit.rule(self, _x, _x + _w * e, _rows_y - 28.0, UiKit.INK)
-	y = _rows_y
-	for r in _rows:
-		UiKit.text(self, _x + dx, y, r.label, UiKit.T_BODY, UiKit.a(UiKit.GREY, e), false)
-		var ls: PackedStringArray = r.lines
-		for ln in ls:
-			UiKit.text(self, _x + LABEL_W + dx, y, ln, UiKit.T_BODY, UiKit.a(UiKit.INK, e))
-			y += ROW_PITCH
+	var e := UiKit.out(UiKit.prog(t, 0.12, 0.12))
+	# the run's two numbers
+	_stat(_cx - 104.0, y, _time, "시간", e)
+	_stat(_cx + 104.0, y, _kills, "처치", e)
+	y += UiKit.T_NAME + 6.0 + UiKit.T_CAP + 44.0
+	# the build
+	var shown := mini(_picks.size(), _per_row * PICK_ROWS)
+	var i := 0
+	while i < shown:
+		var in_row := mini(_per_row, shown - i)
+		var x := _cx - (in_row * PICK + (in_row - 1) * PICK_GAP) * 0.5
+		for k in in_row:
+			var at := Rect2(x + (PICK + PICK_GAP) * k, y, PICK, PICK)
+			var born := 0.16 + 0.02 * (i + k)
+			if t >= born:
+				var pe := UiKit.pop(UiKit.prog(t, born, UiKit.DUR_IN))
+				UiKit.panel(self, at, UiKit.SOFT, Color(0, 0, 0, 0), 0.0, UiKit.RADIUS_S)
+				if _more > 0 and i + k == shown - 1:
+					UiKit.text(self, at.get_center().x, at.get_center().y - UiKit.T_BODY * 0.5, _more_text, UiKit.T_BODY, UiKit.a(UiKit.GREY, pe), false, UiKit.C, _more_w)
+				else:
+					CardArt.paint(self, _picks[i + k], at.get_center(), PICK * 0.8 * (0.8 + 0.2 * pe), _pick_acc[i + k], 0.0, 2.5)
+		i += in_row
+		y += PICK + PICK_GAP
 	draw_buttons()
+
+
+func _stat(x: float, y: float, value: String, label: String, e: float) -> void:
+	UiKit.text(self, x, y + 8.0 * (1.0 - e), value, UiKit.T_NAME, UiKit.a(UiKit.INK, e), false, UiKit.C)
+	UiKit.text(self, x, y + UiKit.T_NAME + 6.0, label, UiKit.T_CAP, UiKit.a(UiKit.GREY, e), false, UiKit.C)

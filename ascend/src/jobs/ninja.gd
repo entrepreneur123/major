@@ -6,7 +6,7 @@ extends Job
 ##
 ##   trait   낙인       basic hit +1 (crit +2), at 3: pop for ATK x0.5 around the enemy 0.10 s later (proc)
 ##   basic   4 steps    가로베기 / 올려베기 / 회전베기 x2 / 일섬 (teleport through the target)
-##   ability 기습       1.5 s after 일섬, a dash or the skill: the next basic strike that connects crits
+##   ability 기습       1.5 s after 일섬 or the skill: the next basic strike that connects crits
 ##   skill   그림자 난무  6 blink cuts (x0.6) -> sheathe in slow-mo -> x0.4 per cut + a forced 낙인 pop
 ##   awaken  무영       잔영 repeats every basic strike (30 %), 9 blinks, wider pops that refund the skill
 ##   legacy  mark / ambush / slash (see legacies())
@@ -28,10 +28,13 @@ const LEG_POP_MULT := 0.4
 const LEG_POP_R := 55.0
 
 const AMBUSH_DUR := 1.5
-const LEG_AMBUSH_DUR := 2.0
+const LEG_AMBUSH_HOLD := 600.0    # once armed the legacy stays armed until a basic spends it
 const LEG_AMBUSH_BONUS := 1.3
-const LEG_DASH_REFUND := 0.4
-const LEG_DASH_ICD := 0.5
+const LEG_AMBUSH_CD := 2.5        # the legacy arms itself this long after it was spent (there is no dash to arm it)
+const LEG_AMBUSH_REFUND := 0.4    # ... a basic crit takes this much off that wait
+const LEG_AMBUSH_ICD := 0.5       # ... at most this often
+const AWAKE_RUSH := 0.25          # 무영: move speed bonus after the skill ...
+const AWAKE_RUSH_TIME := 2.0      # ... for this long (it used to hand the dash back)
 
 const ECHO_DELAY := 0.15
 const ECHO_MULT := 0.3
@@ -62,6 +65,7 @@ const SK_CD_MISS := 4.0
 const SK_SLOW := 0.35
 const DASHCUT_DUR := 0.30
 const DASHCUT_DIST := 220.0
+const DASHCUT_AIM := 4000.0          # it aims at the nearest enemy anywhere on the court
 
 const SUB_DUR := 0.60
 const SUB_CD := 12.0
@@ -213,6 +217,7 @@ var _sub_face: int = 1
 var _leg_swing: int = -1
 var _leg_seen: Dictionary = {}
 var _leg_icd: float = 0.0
+var _leg_arm_at: float = -1.0     # world time the legacy 기습 arms itself again (< 0: armed, waiting to be spent)
 
 # awakening cinematic
 var _cine_t0: float = -1.0
@@ -228,6 +233,7 @@ func _init() -> void:
 	glyph = "닌"
 	base_stats = {"max_hp": 85.0, "atk": 8.5, "aspd": 1.15, "move": 280.0, "def": 0.0, "crit": 0.15, "crit_dmg": 1.5}
 	skill_label = "난무"
+	skill_icon = &"ninja_flurry"
 	skill_cd = 8.0
 	combo_len = 4
 	aim_range = ISSEN_RANGE
@@ -244,7 +250,6 @@ func equip(p: Player) -> void:
 	_look_setup()
 	p.on(&"pre_hit", _on_pre_hit, &"job")
 	p.on(&"basic_hit", _on_basic_hit, &"job")
-	p.on(&"dash", _on_dash, &"job")
 
 
 func card_lines() -> Array[String]:
@@ -252,7 +257,7 @@ func card_lines() -> Array[String]:
 
 
 func awaken_lines() -> Array[String]:
-	return ["모든 평타를 잔영이 다시 벤다 (30%)", "[무영 난무]: 9연 참격. 시전 시 대시 쿨 초기화", "낙인 폭발마다 스킬 쿨 −0.15초",
+	return ["모든 평타를 잔영이 다시 벤다 (30%)", "[무영 난무]: 9연 참격. 끝나면 2초간 이동 속도 +25%", "낙인 폭발마다 스킬 쿨 −0.15초",
 		"공격력 +20% · 공속 +0.10 · 치명 +10%p · 이속 +8% · 체력 +20"]
 
 
@@ -335,10 +340,6 @@ func _grant_ambush(p: Player) -> void:
 	_ambush_until = G.t + AMBUSH_DUR
 	p.set_buff(&"ambush", "습", AMBUSH_DUR)
 	_fx_ambush_ready(p)
-
-
-func _on_dash(_from: Vector2, _to: Vector2) -> void:
-	_grant_ambush(_p)
 
 
 ## The next basic strike that connects crits on every enemy it hits, then the buff is spent.
@@ -517,8 +518,6 @@ func skill(p: Player) -> Dictionary:
 	_sk_miss = _blink_pick(p) == null
 	if _sk_miss:
 		return _dash_cut()
-	if awakened:
-		p.cd_dash.reset()
 	_refund_left = REFUND_CAP
 	var n := SK_BLINKS_AWAKE if awakened else SK_BLINKS
 	var evs: Array = []
@@ -720,14 +719,20 @@ func _sk_end(p: Player, _interrupted: bool) -> void:
 	if float(_sk_pin.boom) < 0.0:
 		_sk_pin.boom = G.t
 	_grant_ambush(p)
+	if awakened:
+		# 무영: out of the flurry at a sprint (same id = it refreshes, never stacks)
+		p.stats.add(&"ninja_awake_rush", &"move", AWAKE_RUSH, "buff", G.t + AWAKE_RUSH_TIME)
 	_fx_skill_end(p)
 
 
-## Nobody in reach: a 220 px dashing cut instead, on a 4 s cooldown.
+## Nobody in reach of the flurry: a 220 px lunging cut TOWARD THE NEAREST ENEMY instead, on a 4 s cooldown.
+## It closes the gap and nothing else: it never goes where the stick points and the hero can be hit all
+## through it (there is no dodge in this game, and a skill must not be one by the back door).
 func _dash_cut() -> Dictionary:
 	return {
-		"id": &"ninja_skill_dash", "kind": &"skill", "dur": DASHCUT_DUR, "aspd": false, "move": 0.0, "aim": "stick", "aim_pose": 0.0,
-		"cancel": 0.85, "iframes": [0.0, 1.0], "clip": DASHCUT,
+		"id": &"ninja_skill_dash", "kind": &"skill", "dur": DASHCUT_DUR, "aspd": false, "move": 0.0,
+		"aim": "auto", "aim_range": DASHCUT_AIM, "aim_pose": 0.0,
+		"cancel": 0.85, "clip": DASHCUT,
 		"lunge": {"from": 0.08, "to": 0.62, "dist": DASHCUT_DIST, "stop": 0.0},
 		"on_start": _dash_cut_start, "events": [{"t": 0.34, "fn": _dash_cut_hit}], "on_end": _dash_cut_end,
 	}
@@ -830,8 +835,8 @@ func legacies() -> Array[Dictionary]:
 	var out: Array[Dictionary] = [
 		{"id": &"mark", "kind": "trait", "name": "낙인", "desc": "낙인 3중첩 시 폭발 (공격력 40%)",
 			"detail": "평타 적중 시 낙인. 3중첩 시 폭발: 공격력 40% 범위 피해. 치명타는 2중첩.", "apply": func(p: Player) -> void: _legacy_mark(p)},
-		{"id": &"ambush", "kind": "basic", "name": "기습", "desc": "대시 후 첫 평타 확정 치명타 +30%",
-			"detail": "대시 후 첫 평타 확정 치명타 +30%. 평타 치명타 시 대시 쿨 −0.4초.", "apply": func(p: Player) -> void: _legacy_ambush(p)},
+		{"id": &"ambush", "kind": "basic", "name": "기습", "desc": "2.5초마다 다음 평타 확정 치명타 +30%",
+			"detail": "2.5초마다 기습이 준비된다. 다음 평타는 확정 치명타 +30%. 평타 치명타마다 0.4초 빨라진다.", "apply": func(p: Player) -> void: _legacy_ambush(p)},
 		{"id": &"slash", "kind": "skill", "name": "그림자 베기", "desc": "3연 순간 참격 후 폭발. 쿨 12초",
 			"detail": "3연 순간 참격 후 폭발. 시전 중 무적, 제자리 복귀. 쿨 12초.", "apply": func(p: Player) -> void: _legacy_slash(p)},
 	]
@@ -875,19 +880,24 @@ func _leg_mark_hit(h: Hit, e: Enemy) -> void:
 	_mark_apply(_p, h, e, LEG_POP_MULT, LEG_POP_R, false)
 
 
-## [평타] 기습: a dash arms it for 2 s; the next basic strike / shot that connects is a sure crit at
-## +30 %. A basic crit takes 0.4 s off the dash (0.5 s internal cooldown).
+## [평타] 기습: it arms ITSELF (there is no dash): LEG_AMBUSH_CD seconds after it was spent it is ready
+## again and stays ready until the next basic strike / shot that connects — a sure crit at +30 %.
+## A basic crit takes 0.4 s off the wait (0.5 s internal cooldown).
 func _legacy_ambush(p: Player) -> void:
 	_legacy_common(p)
-	p.on(&"dash", _leg_on_dash, &"legacy_ninja")
+	_leg_arm_at = G.t + 0.5
+	p.on(&"update", _leg_arm_tick, &"legacy_ninja")
 	p.on(&"pre_hit", _leg_pre_hit, &"legacy_ninja")
 	p.on(&"crit", _leg_on_crit, &"legacy_ninja")
 	p.on(&"draw_front", _leg_draw_glint, &"legacy_ninja_look")
 
 
-func _leg_on_dash(_from: Vector2, _to: Vector2) -> void:
-	_ambush_until = G.t + LEG_AMBUSH_DUR
-	_p.set_buff(&"ambush", "습", LEG_AMBUSH_DUR)
+func _leg_arm_tick(_dt: float) -> void:
+	if _leg_arm_at < 0.0 or G.t < _leg_arm_at:
+		return
+	_leg_arm_at = -1.0                        # armed: nothing more to wait for until it is spent
+	_ambush_until = G.t + LEG_AMBUSH_HOLD
+	_p.set_buff(&"ambush", "습", LEG_AMBUSH_HOLD)
 	_fx_legacy_ambush_ready(_p)
 
 
@@ -897,6 +907,7 @@ func _leg_pre_hit(h: Hit, e: Enemy) -> void:
 	var use := false
 	if G.t < _ambush_until:
 		_ambush_until = 0.0
+		_leg_arm_at = G.t + LEG_AMBUSH_CD
 		_ambush_swing = h.swing_id if h.swing_id != 0 else -1
 		_p.clear_buff(&"ambush")
 		_fx_legacy_ambush_hit(e.chest())
@@ -909,17 +920,17 @@ func _leg_pre_hit(h: Hit, e: Enemy) -> void:
 
 
 func _leg_on_crit(h: Hit, _e: Enemy) -> void:
-	if h.src != &"basic" or G.t < _leg_icd or _p.cd_dash.ready():
+	if h.src != &"basic" or G.t < _leg_icd or _leg_arm_at < 0.0:
 		return
-	_leg_icd = G.t + LEG_DASH_ICD
-	_p.cd_dash.refund(LEG_DASH_REFUND)
+	_leg_icd = G.t + LEG_AMBUSH_ICD
+	_leg_arm_at -= LEG_AMBUSH_REFUND
 	_fx_refund(_p)
 
 
 ## [스킬] 그림자 베기 (SUB, 12 s): three blink cuts, back to where it was cast, then the detonation.
 func _legacy_slash(p: Player) -> void:
 	_legacy_common(p)
-	p.set_sub_skill("베기", SUB_CD, _sub_cast)
+	p.set_sub_skill("베기", SUB_CD, _sub_cast, &"sub_slash")
 
 
 func _sub_cast(p: Player) -> Dictionary:
@@ -1026,8 +1037,8 @@ func _look_init() -> void:
 	_scarf = Rig.Chain.new(7, 9.0)
 	_tail_a = Rig.Chain.new(10, 9.0)
 	_tail_b = Rig.Chain.new(10, 9.0)
-	_band_a = Rig.Chain.new(3, 7.0)
-	_band_b = Rig.Chain.new(3, 7.0)
+	_band_a = Rig.Chain.new(5, 8.0)       # the wrap's two tails: long enough to find him by in a crowd
+	_band_b = Rig.Chain.new(5, 6.5)
 	_eye.resize(EYE_TRAIL)
 
 
@@ -1048,11 +1059,9 @@ func _look_tick(p: Player, dt: float) -> void:
 	if _look_awake:
 		_tail_a.update(neck, dt, wind + Vector2(0.0, -90.0), 150.0)
 		_tail_b.update(neck + Vector2(0.0, 3.0), dt, wind * 0.8 + Vector2(0.0, 70.0), 170.0)
-	else:
-		_scarf.update(neck, dt, wind, 150.0)
 	var up := _head_up(j)
 	var fw := Vector2(-up.y, up.x)
-	var knot := p.to_world(j.p[Rig.J_HEAD] + up * (j.head_r * 0.38) - fw * j.head_r)
+	var knot := p.to_world(_knot_at(j, up, fw))            # the wrap's tails hang from the knot that is drawn
 	_band_a.update(knot, dt, wind * 1.2 + Vector2(0.0, -60.0), 120.0)
 	_band_b.update(knot, dt, wind + Vector2(0.0, 40.0), 200.0)
 	# a puff of dust on every footfall while running
@@ -1107,16 +1116,17 @@ static func _draw_still_tail(ci: CanvasItem, from: Vector2, span: float, droop: 
 	Ink.taper(ci, b, c, w0 * 0.7, 1.0, col)
 
 
+## 닌자도: a short straight blade — a paper-white edge inside one ink contour, a small guard, a grip.
 func _draw_blade(ci: CanvasItem, j: Rig.Joints, front: bool, length: float, hot: bool) -> void:
 	var h := j.hand(front)
 	var d := j.weapon_dir(front)
 	var n := Vector2(-d.y, d.x)
-	Ink.stroke(ci, h - d * 7.0, h + d * 2.0, 5.0, Pal.DARK)                     # grip
-	Ink.stroke(ci, h + d * 2.0 - n * 4.0, h + d * 2.0 + n * 4.0, 3.0, Pal.DARK)   # guard
+	Ink.stroke(ci, h - d * 7.0, h + d * 2.0, 4.6, Pal.DARK)                     # grip
+	Ink.stroke(ci, h + d * 2.4 - n * 4.2, h + d * 2.4 + n * 4.2, 2.8, Pal.DARK)   # guard
 	if length <= 1.0:
 		return
-	Ink.taper(ci, h + d * 2.0, h + d * (2.0 + length), 8.5, 2.4, Pal.DARK)
-	Ink.taper(ci, h + d * 3.0, h + d * (1.0 + length), 4.6, 1.0, Pal.LIGHT if hot else Pal.NINJA_B)
+	Ink.taper(ci, h + d * 2.0, h + d * (2.0 + length), 7.0, 2.2, Pal.DARK)
+	Ink.taper(ci, h + d * 4.0, h + d * (0.2 + length), 3.2, 0.5, Pal.NINJA_B if hot else Pal.LIGHT)
 	if hot:
 		# 기습 armed: a four-point glint riding the edge
 		var tip := h + d * (length * (0.55 + 0.35 * sin(G.t * 14.0)))
@@ -1125,35 +1135,35 @@ func _draw_blade(ci: CanvasItem, j: Rig.Joints, front: bool, length: float, hot:
 		Ink.taper(ci, tip - d * s, tip + d * s, 2.4, 0.4, Pal.NINJA_B)
 
 
+## Where the head wrap's knot sits: at the back of the head, on the band.
+static func _knot_at(j: Rig.Joints, up: Vector2, fw: Vector2) -> Vector2:
+	return j.p[Rig.J_HEAD] + up * (j.head_r * 0.2) - fw * (j.head_r * 0.96)
+
+
 func draw_back(ci: CanvasItem, j: Rig.Joints) -> void:
 	var p: Player = _p if (_p != null and ci == _p) else null
 	var up := _head_up(j)
 	var fw := Vector2(-up.y, up.x)
-	var hc := j.p[Rig.J_HEAD]
 	var neck := j.p[Rig.J_NECK] + Vector2(-4.0, 3.0)
-	var knot := hc + up * (j.head_r * 0.38) - fw * j.head_r
-	# cloth behind the body
+	var knot := _knot_at(j, up, fw)
+	# the wrap's two tails fly behind the head (the job's one colour); awakened, two long ones from the neck too
 	if p != null:
 		if _look_awake:
-			_draw_chain(ci, p, _tail_a, neck, Pal.NINJA_B, 9.0, 2.5)
-			_draw_chain(ci, p, _tail_a, neck, Pal.LIGHT, 3.0, 0.8)
-			_draw_chain(ci, p, _tail_b, neck + Vector2(0.0, 3.0), Pal.NINJA, 9.0, 2.5)
-		else:
-			_draw_chain(ci, p, _scarf, neck, Pal.NINJA_B, 9.0, 3.0)
-		_draw_chain(ci, p, _band_a, knot, Pal.NINJA, 4.0, 1.5)
-		_draw_chain(ci, p, _band_b, knot, Pal.NINJA, 4.0, 1.5)
+			_draw_chain(ci, p, _tail_a, neck, Pal.NINJA, 7.0, 1.6)
+			_draw_chain(ci, p, _tail_b, neck + Vector2(0.0, 3.0), Pal.NINJA_B, 6.0, 1.4)
+		_draw_chain(ci, p, _band_a, knot, Pal.NINJA, 5.6, 1.6)
+		_draw_chain(ci, p, _band_b, knot, Pal.NINJA, 5.0, 1.4)
 		# 그림자 난무: the body is an ink silhouette with a bright rim
 		if p.acting() and _act_id(p) == &"ninja_skill" and not _sk_sheathed:
 			Rig.draw_flat(ci, j, Pal.NINJA_B, Rig.LW + 10.0)
 	else:
-		_draw_still_tail(ci, neck, 44.0, 16.0, Pal.NINJA_B, 9.0)
-		_draw_still_tail(ci, knot, 18.0, 4.0, Pal.NINJA, 4.0)
-		_draw_still_tail(ci, knot, 16.0, 12.0, Pal.NINJA, 4.0)
-	# scabbard across the back
+		_draw_still_tail(ci, knot, 31.0, 5.0, Pal.NINJA, 5.6)
+		_draw_still_tail(ci, knot, 25.0, 15.0, Pal.NINJA, 5.0)
+	# the sheath across the back: grey inside the same ink contour
 	var s0 := j.p[Rig.J_SH] + Vector2(-6.0, -4.0)
 	var s1 := j.p[Rig.J_HIP] + Vector2(-13.0, 7.0)
-	Ink.stroke(ci, s0, s1, 6.5, Pal.DARK)
-	Ink.stroke(ci, s0, s1, 3.0, Pal.NINJA)
+	Ink.stroke(ci, s0, s1, 5.6, Pal.DARK)
+	Ink.stroke(ci, s0, s1, 2.2, Pal.MID)
 	# 무영: the short blade in the back hand
 	if _look_awake:
 		_draw_blade(ci, j, false, BLADE_B, false)
@@ -1166,29 +1176,19 @@ func draw_front(ci: CanvasItem, j: Rig.Joints) -> void:
 	var hc := j.p[Rig.J_HEAD]
 	var hr := j.head_r
 	var armed := p != null and G.t < _ambush_until
-	# mask over the lower face, headband, knot
-	Ink.stroke(ci, hc - up * (hr * 0.42) - fw * (hr * 0.5), hc - up * (hr * 0.42) + fw * (hr * 0.66), hr * 0.7, Pal.MID)
-	Ink.stroke(ci, hc + up * (hr * 0.38) - fw * (hr * 0.9), hc + up * (hr * 0.38) + fw * (hr * 0.9), 4.5, Pal.NINJA)
-	Ink.disc(ci, hc + up * (hr * 0.38) - fw * hr, 3.2, Pal.NINJA)
-	# eye slit
-	var eye := hc + up * (hr * 0.02) + fw * (hr * 0.45)
-	var ec := Pal.AWAKEN if _look_awake else Pal.NINJA_B
-	var el := 4.0 if not armed else 5.5 + 1.5 * sin(G.t * 20.0)
-	Ink.stroke(ci, eye - fw * el, eye + fw * el, 3.0 if not armed else 4.2, ec)
-	if armed or _look_awake:
-		Ink.stroke(ci, eye - fw * (el * 0.5), eye + fw * (el * 0.5), 1.2, Pal.LIGHT)
-	# scarf wrap
-	var nk := j.p[Rig.J_NECK]
-	Ink.stroke(ci, nk + Vector2(-6.0, 2.0), nk + Vector2(6.0, 3.0), 8.0, Pal.NINJA_B)
-	# two bands on the weapon forearm
-	var el_f := j.p[Rig.J_EL_F]
-	var ha_f := j.p[Rig.J_HA_F]
-	var fa := ha_f - el_f
-	if fa.length() > 1.0:
-		var fn := Vector2(-fa.y, fa.x).normalized() * 4.0
-		Ink.stroke(ci, el_f + fa * 0.42 - fn, el_f + fa * 0.42 + fn, 3.0, Pal.NINJA_B)
-		Ink.stroke(ci, el_f + fa * 0.7 - fn, el_f + fa * 0.7 + fn, 3.0, Pal.NINJA_B)
-	# 닌자도, reverse grip. It slides into the scabbard during the sheathe.
+	# THE HEAD WRAP — what says "ninja": one ink band round the head, a slit to see through, a knot behind
+	var mid := hc + up * (hr * 0.2)
+	Ink.seg(ci, mid - fw * (hr * 0.9), mid + fw * (hr * 0.9), hr * 0.56, Pal.DARK)
+	Ink.disc(ci, _knot_at(j, up, fw), 2.9, Pal.DARK)
+	var eye := mid + fw * (hr * 0.46)
+	var el := hr * 0.3 if not armed else hr * (0.42 + 0.1 * sin(G.t * 20.0))
+	var ec := Pal.LIGHT
+	if _look_awake:
+		ec = Pal.AWAKEN
+	elif armed:
+		ec = Pal.NINJA_B
+	Ink.stroke(ci, eye - fw * el, eye + fw * el, 1.9 if not armed else 2.6, ec)
+	# 닌자도, reverse grip. It slides into the sheath during the sheathe.
 	var length := BLADE_AWAKE if _look_awake else BLADE
 	if p != null and p.acting() and _act_id(p) == &"ninja_skill" and _sk_sheathed:
 		var k2 := clampf((p.act_t - SK_SHEATHE - 0.03) / (SK_BOOM - SK_SHEATHE - 0.05), 0.0, 1.0)
@@ -1209,7 +1209,7 @@ func draw_world(ci: CanvasItem, p: Player) -> void:
 		var q := _eye[(_eye_n - 1 - k) % EYE_TRAIL] - o
 		var f := 1.0 - float(k) / float(n)
 		if prev.distance_squared_to(q) < 90000.0:
-			Ink.taper(ci, prev, q, 3.2 * f, 2.4 * f, Pal.a(Pal.AWAKEN, 0.75 * f))
+			Ink.taper(ci, prev, q, 3.2 * f, 2.4 * f, Pal.AWAKEN)
 		prev = q
 
 
@@ -1236,7 +1236,9 @@ func _leg_draw_glint(ci: CanvasItem, j: Rig.Joints) -> void:
 
 # --- shared effect pieces ---------------------------------------------------------------------------------
 
-## Afterimage of a pose (`pose` empty = the player's current joints) left at a ground point.
+## Afterimage of a pose (`pose` empty = the player's current joints) left at a ground point: a clean
+## thin-line copy in grey (never ink: it must not read as one more body), held and then gone.
+## Nothing of it is see-through. `alpha` is read as how long of its life it is held (kept for callers).
 static func _ghost(p: Player, pose: PackedFloat32Array, at: Vector2, face: int, life: float, col: Color, alpha: float) -> void:
 	var jj := Rig.Joints.new()
 	if pose.size() == Rig.N:
@@ -1246,7 +1248,8 @@ static func _ghost(p: Player, pose: PackedFloat32Array, at: Vector2, face: int, 
 	var sx := float(face)
 	var paint := func(ci: CanvasItem, u: float) -> void:
 		ci.draw_set_transform(at, 0.0, Vector2(sx, 1.0))
-		Rig.draw_flat(ci, jj, Pal.a(col, alpha * (1.0 - u)))
+		if u < 0.5 + alpha:
+			Rig.draw_flat(ci, jj, Pal.MID if col == Pal.DARK else col, Rig.LW * 0.5)
 	G.fx.custom(paint, life)
 
 
@@ -1286,9 +1289,14 @@ static func _moon_cut(c: Vector2, ang_deg: float, dur: float) -> void:
 	var paint := func(ci: CanvasItem, u: float) -> void:
 		var gap := 3.0 * Mx.ease(Mx.E.OUT_CUBIC, minf(1.0, u * 2.5))
 		var a := 1.0 - Mx.ease(Mx.E.IN_QUAD, u)
-		Ink.sector(ci, c + n * gap, r, a0, a0 + PI, Pal.a(Pal.NINJA_B, 0.30 * a))
-		Ink.sector(ci, c - n * gap, r, a0 + PI, a0 + TAU, Pal.a(Pal.NINJA_B, 0.30 * a))
-		Ink.stroke(ci, c - d * (r + 70.0), c + d * (r + 70.0), 2.0 + 3.0 * a, Pal.a(Pal.DARK, a))
+		# the cut: one ink stroke through the place, and the accent's thin line on either side of it
+		# drawn apart as the cut opens. No filled halves, nothing see-through: it runs out, it does not fade
+		var reach := (r + 70.0) * (0.35 + 0.65 * a)
+		Ink.taper(ci, c, c - d * reach, 2.0 + 4.0 * a, 1.2, Pal.DARK)
+		Ink.taper(ci, c, c + d * reach, 2.0 + 4.0 * a, 1.2, Pal.DARK)
+		if a > 0.25:
+			Ink.taper(ci, c + n * (gap * 2.0 + 5.0) - d * r * a, c + n * (gap * 2.0 + 5.0) + d * r * a, 1.2, 2.6, Pal.NINJA)
+			Ink.taper(ci, c - n * (gap * 2.0 + 5.0) + d * r * a, c - n * (gap * 2.0 + 5.0) - d * r * a, 1.2, 2.6, Pal.NINJA)
 	G.fx.custom(paint, dur + 0.6, true)
 
 
@@ -1307,8 +1315,8 @@ func _fx_b1(p: Player, sh: Dictionary) -> void:
 	var sw: float = sh.sw
 	var ang := dir.angle()
 	G.fx.slash(c + MID, ang, r * 0.92, 150.0, {"col": Pal.NINJA, "thick": 20.0, "life": 0.11, "sweep": sw})
-	G.fx.slash(c + MID, ang, r * 0.92 - 5.0, 132.0, {"col": Pal.NINJA_B, "thick": 8.0, "life": 0.10, "sweep": sw, "core": false})
-	G.fx.sparks(c + MID + dir * r * 0.8, dir.rotated(sw * 1.1), 4, Pal.NINJA_B, 380.0, 0.5, 0.16, 2.5)
+	G.fx.slash(c + MID, ang, r * 0.92 - 5.0, 132.0, {"col": Pal.NINJA, "thick": 8.0, "life": 0.10, "sweep": sw, "core": false})
+	G.fx.sparks(c + MID + dir * r * 0.8, dir.rotated(sw * 1.1), 4, Pal.NINJA, 380.0, 0.5, 0.16, 2.5)
 	G.fx.dust(p.position, 2, 50.0)
 
 
@@ -1320,8 +1328,8 @@ func _fx_b2(p: Player, sh: Dictionary) -> void:
 	var sw: float = sh.sw
 	var ang := dir.angle()
 	G.fx.slash(c + MID, ang, r * 0.92, 120.0, {"col": Pal.NINJA, "thick": 22.0, "life": 0.12, "sweep": sw})
-	G.fx.slash(c + MID, ang, r * 0.92 - 5.0, 104.0, {"col": Pal.NINJA_B, "thick": 8.0, "life": 0.11, "sweep": sw, "core": false})
-	G.fx.thrust(c + MID + dir * r * 0.55 + Vector2(0.0, 20.0), c + MID + dir * r * 0.75 + Vector2(0.0, -60.0), 10.0, Pal.NINJA_B, 0.12)
+	G.fx.slash(c + MID, ang, r * 0.92 - 5.0, 104.0, {"col": Pal.NINJA, "thick": 8.0, "life": 0.11, "sweep": sw, "core": false})
+	G.fx.thrust(c + MID + dir * r * 0.55 + Vector2(0.0, 20.0), c + MID + dir * r * 0.75 + Vector2(0.0, -60.0), 10.0, Pal.NINJA, 0.12)
 	G.fx.dust(p.position + dir * 18.0, 4, 110.0)
 
 
@@ -1334,7 +1342,7 @@ func _fx_b3(p: Player, sh: Dictionary) -> void:
 	var k: int = sh.i
 	var ang := dir.angle() + (PI if k == 1 else 0.0)
 	G.fx.slash(c + MID, ang, r * 0.86, 215.0, {"col": Pal.NINJA, "thick": 18.0, "life": 0.13, "sweep": sw})
-	G.fx.slash(c + MID, ang, r * 0.86 - 4.0, 195.0, {"col": Pal.NINJA_B, "thick": 7.0, "life": 0.12, "sweep": sw, "core": false})
+	G.fx.slash(c + MID, ang, r * 0.86 - 4.0, 195.0, {"col": Pal.NINJA, "thick": 7.0, "life": 0.12, "sweep": sw, "core": false})
 	if k == 0:
 		G.fx.dust(p.position, 3, 80.0)
 
@@ -1349,7 +1357,7 @@ func _fx_b3_land(p: Player) -> void:
 ## 4타 일섬, the hand closes on the hilt: a glint just before the body vanishes.
 func _fx_b4_glint(p: Player) -> void:
 	var h := p.hand_world()
-	G.fx.star(h, 22.0, 4, Pal.NINJA_B, 0.10)
+	G.fx.star(h, 22.0, 4, Pal.NINJA, 0.10)
 	G.fx.sparks(h, Vector2(-p.facing, -0.4), 3, Pal.LIGHT, 260.0, 0.5, 0.12, 2.0)
 
 
@@ -1359,7 +1367,7 @@ func _fx_b4_streak(p: Player, from: Vector2, to: Vector2, stay: bool) -> void:
 	var up := Vector2(0.0, -44.0)
 	var d := (to - from).normalized()
 	G.fx.thrust(from + up - d * 20.0, to + up + d * 26.0, 30.0, Pal.NINJA, 0.13)
-	G.fx.thrust(from + up - d * 10.0, to + up + d * 20.0, 13.0, Pal.NINJA_B, 0.11)
+	G.fx.thrust(from + up - d * 10.0, to + up + d * 20.0, 13.0, Pal.NINJA, 0.11)
 	G.fx.line(from + up, to + up + d * 34.0, Pal.LIGHT, 4.0, 0.09)
 	G.fx.dust(from, 5, 120.0)
 	G.fx.shake(0.12, 0.5)
@@ -1368,7 +1376,7 @@ func _fx_b4_streak(p: Player, from: Vector2, to: Vector2, stay: bool) -> void:
 	for i in 3:
 		_ghost(p, B4_HOLD, from.lerp(to, (i + 0.4) / 3.0), p.facing, 0.20 + 0.07 * i, Pal.DARK, 0.18 + 0.12 * i)
 	G.fx.dust(to, 5, 120.0)
-	G.fx.sparks(to + up, d, 5, Pal.NINJA_B, 420.0, 0.4, 0.16, 2.5)
+	G.fx.sparks(to + up, d, 5, Pal.NINJA, 420.0, 0.4, 0.16, 2.5)
 
 
 ## 4타 일섬, 60 ms after the cut: the line opens on every enemy that was cut (pts = their chests).
@@ -1378,8 +1386,8 @@ func _fx_b4_cuts(pts: PackedVector2Array, dir: Vector2) -> void:
 		var b := c + dir * 52.0
 		G.fx.line(a, b, Pal.NINJA, 9.0, 0.16)
 		G.fx.line(a.lerp(c, 0.2), b.lerp(c, 0.2), Pal.LIGHT, 3.0, 0.14)
-		G.fx.sparks(c, dir, 5, Pal.NINJA_B, 520.0, 0.5, 0.18, 3.0)
-		G.fx.sparks(c, -dir, 3, Pal.NINJA_B, 380.0, 0.5, 0.16, 2.5)
+		G.fx.sparks(c, dir, 5, Pal.NINJA, 520.0, 0.5, 0.18, 3.0)
+		G.fx.sparks(c, -dir, 3, Pal.NINJA, 380.0, 0.5, 0.16, 2.5)
 
 
 ## 무영 잔영: the shadow repeats a basic strike — the same shape, drawn in ink.
@@ -1388,7 +1396,7 @@ func _fx_echo(sh: Dictionary) -> void:
 	var r: float = sh.r
 	var dir: Vector2 = sh.dir
 	var sw: float = sh.sw
-	var ink := Pal.a(Pal.DARK, 0.8)
+	var ink := Pal.MID               # the echo of a swing: the same drawing in grey, never see-through
 	match int(sh.k):
 		SECTOR:
 			var half: float = sh.half
@@ -1403,9 +1411,9 @@ func _fx_echo(sh: Dictionary) -> void:
 
 # --- fx hooks: 기습 / 낙인 ------------------------------------------------------------------------------------
 
-## 기습 armed (after 일섬, a dash, the skill): the blade and eye read it from then on.
+## 기습 armed (after 일섬 or the skill): the blade and eye read it from then on.
 func _fx_ambush_ready(p: Player) -> void:
-	G.fx.star(p.hand_world(), 18.0, 4, Pal.NINJA_B, 0.12)
+	G.fx.star(p.hand_world(), 18.0, 4, Pal.NINJA, 0.12)
 
 
 ## 기습 spent: the strike that connects, at the first enemy's chest.
@@ -1422,16 +1430,16 @@ func _fx_mark_pop(c: Vector2, r: float, hits: int, e: Enemy) -> void:
 	G.fx.line(m + Vector2(-s, s), m + Vector2(s, -s), Pal.NINJA, 8.0, 0.14)
 	G.fx.line(m + Vector2(-s, -s) * 0.7, m + Vector2(s, s) * 0.7, Pal.LIGHT, 3.0, 0.12)
 	G.fx.line(m + Vector2(-s, s) * 0.7, m + Vector2(s, -s) * 0.7, Pal.LIGHT, 3.0, 0.12)
-	G.fx.ring(c, r * 0.3, r, 0.18, Pal.NINJA_B, 4.0, 1.0)
-	G.fx.sparks(m, Vector2.ZERO, 6, Pal.NINJA_B, 420.0, 3.2, 0.18, 2.5)
+	G.fx.ring(c, r * 0.3, r, 0.18, Pal.NINJA, 4.0, 1.0)
+	G.fx.sparks(m, Vector2.ZERO, 6, Pal.NINJA, 420.0, 3.2, 0.18, 2.5)
 	if hits > 0:
 		G.fx.hitstop(0.02)
 		G.haptic(1)
 
 
-## A cooldown was cut (무영 낙인 → skill, legacy 기습 → dash).
+## A wait was cut (무영 낙인 → skill, legacy 기습 → its own timer).
 func _fx_refund(p: Player) -> void:
-	G.fx.sparks(p.chest() + Vector2(0.0, -30.0), Vector2.UP, 2, Pal.NINJA_B, 160.0, 0.4, 0.2, 2.0)
+	G.fx.sparks(p.chest() + Vector2(0.0, -30.0), Vector2.UP, 2, Pal.NINJA, 160.0, 0.4, 0.2, 2.0)
 
 
 # --- fx hooks: 그림자 난무 -----------------------------------------------------------------------------------
@@ -1439,7 +1447,7 @@ func _fx_refund(p: Player) -> void:
 ## Cast: the seal crouch. Smoke ring; the camera holds on the cast point; awakened dims the world.
 func _fx_skill_begin(p: Player) -> void:
 	G.fx.ring(p.position, 10.0, 76.0, 0.22, Pal.DARK, 6.0)
-	G.fx.ring(p.position, 4.0, 52.0, 0.18, Pal.NINJA_B, 3.0)
+	G.fx.ring(p.position, 4.0, 52.0, 0.18, Pal.NINJA, 3.0)
 	G.fx.dust(p.position, 7, 130.0)
 	p.world.cam_focus = p.position + Vector2(0.0, -30.0)
 	if awakened:
@@ -1454,9 +1462,9 @@ func _fx_skill_cut(p: Player, e: Enemy, from: Vector2, to: Vector2, i: int, _n: 
 	_ghost(p, PackedFloat32Array(), from, -p.facing if i > 0 else p.facing, 0.35, Pal.DARK, 0.45)
 	_pin_line(e, _sk_pin, ang, 80.0)
 	var c := e.chest()
-	G.fx.line(from + MID, to + MID, Pal.a(Pal.NINJA, 0.45), 4.0, 0.09)
-	G.fx.slash(to + MID, (c - (to + MID)).angle(), 50.0, 130.0, {"col": Pal.NINJA_B, "thick": 12.0, "life": 0.08, "sweep": float(p.facing)})
-	G.fx.sparks(c, Vector2(cos(ang), sin(ang)), 4, Pal.NINJA_B, 520.0, 0.5, 0.16, 2.5)
+	G.fx.line(from + MID, to + MID, Pal.NINJA, 3.0, 0.09)
+	G.fx.slash(to + MID, (c - (to + MID)).angle(), 50.0, 130.0, {"col": Pal.NINJA, "thick": 12.0, "life": 0.08, "sweep": float(p.facing)})
+	G.fx.sparks(c, Vector2(cos(ang), sin(ang)), 4, Pal.NINJA, 520.0, 0.5, 0.16, 2.5)
 	G.fx.hitstop(0.018)
 	G.fx.shake(0.08, 0.5)
 
@@ -1476,12 +1484,12 @@ func _fx_skill_finish(p: Player, spots: PackedVector2Array, r: float) -> void:
 	G.fx.zoom_punch(0.06)
 	G.fx.dim(0.0)
 	G.fx.flash(Pal.LIGHT, 0.3, 0.08)
-	G.fx.star(p.hand_world(), 20.0, 4, Pal.NINJA_B, 0.12)
+	G.fx.star(p.hand_world(), 20.0, 4, Pal.NINJA, 0.12)
 	var mid := Vector2.ZERO
 	for c in spots:
 		mid += c
 		G.fx.ring(c, 10.0, r * 1.7, 0.26, Pal.NINJA, 7.0, 1.0)
-		G.fx.star(c + MID, 74.0, 8, Pal.NINJA_B, 0.16)
+		G.fx.star(c + MID, 74.0, 8, Pal.NINJA, 0.16)
 		G.fx.ink_burst(c + MID, 6, Pal.DARK, 320.0, 5.0, 0.4)
 	if awakened and not spots.is_empty():
 		_moon_cut(mid / float(spots.size()) + Vector2(0.0, -200.0), -20.0, 0.4)
@@ -1503,7 +1511,7 @@ func _fx_dash_cut_begin(p: Player) -> void:
 func _fx_dash_cut(p: Player, from: Vector2, to: Vector2) -> void:
 	var up := Vector2(0.0, -40.0)
 	G.fx.thrust(from + up, to + up, 26.0, Pal.NINJA, 0.14)
-	G.fx.thrust(from + up, to + up, 11.0, Pal.NINJA_B, 0.12)
+	G.fx.thrust(from + up, to + up, 11.0, Pal.NINJA, 0.12)
 	_ghost(p, PackedFloat32Array(), from.lerp(p.position, 0.5), p.facing, 0.22, Pal.DARK, 0.3)
 	G.fx.shake(0.15, 0.5)
 
@@ -1531,26 +1539,26 @@ func _fx_sub_cut(p: Player, e: Enemy, from: Vector2, to: Vector2, i: int, _n: in
 		ang = PI - ang
 	_ghost(p, SUB_POSE, from, p.facing, 0.3, Pal.DARK, 0.4)
 	_pin_line(e, _sk_pin, ang, 70.0)
-	G.fx.line(from + MID, to + MID, Pal.a(Pal.NINJA, 0.45), 4.0, 0.09)
-	G.fx.sparks(e.chest(), Vector2(cos(ang), sin(ang)), 4, Pal.NINJA_B, 480.0, 0.5, 0.16, 2.5)
+	G.fx.line(from + MID, to + MID, Pal.NINJA, 3.0, 0.09)
+	G.fx.sparks(e.chest(), Vector2(cos(ang), sin(ang)), 4, Pal.NINJA, 480.0, 0.5, 0.16, 2.5)
 	G.fx.hitstop(0.018)
 	G.fx.shake(0.08, 0.5)
 
 
 func _fx_sub_return(p: Player, from: Vector2, to: Vector2) -> void:
 	_ghost(p, SUB_POSE, from, -p.facing, 0.3, Pal.DARK, 0.4)
-	G.fx.line(from + MID, to + MID, Pal.a(Pal.NINJA, 0.4), 4.0, 0.1)
+	G.fx.line(from + MID, to + MID, Pal.NINJA, 3.0, 0.1)
 	G.fx.ring(to, 40.0, 8.0, 0.12, Pal.DARK, 3.0)
 
 
 func _fx_sub_finish(_pl: Player, spots: PackedVector2Array) -> void:
 	for c in spots:
 		G.fx.ring(c, 8.0, 80.0, 0.22, Pal.NINJA, 6.0, 1.0)
-		G.fx.star(c + MID, 56.0, 7, Pal.NINJA_B, 0.14)
+		G.fx.star(c + MID, 56.0, 7, Pal.NINJA, 0.14)
 
 
 func _fx_legacy_ambush_ready(p: Player) -> void:
-	G.fx.star(p.hand_world(), 18.0, 4, Pal.NINJA_B, 0.12)
+	G.fx.star(p.hand_world(), 18.0, 4, Pal.NINJA, 0.12)
 
 
 func _fx_legacy_ambush_hit(at: Vector2) -> void:
@@ -1602,7 +1610,7 @@ func _fx_cine_kneel(p: Player, t0: float) -> void:
 			var back := Vector2(-sx * 34.0 * (1.0 - slam), -10.0 * (1.0 - slam))
 			var sc := lerpf(1.0, 0.77, slam)
 			ci.draw_set_transform(at + back + Vector2(0.0, 60.0 * (1.0 - rise)), 0.0, Vector2(sx * sc, sc * rise))
-			Rig.draw_flat(ci, jj, Pal.a(Pal.DARK, 0.9 * rise))
+			Rig.draw_flat(ci, jj, Pal.DARK)
 			ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	G.fx.custom(paint, 1.2, true)
 
@@ -1715,8 +1723,9 @@ class Shade extends Node2D:
 			return
 		var jj: Rig.Joints = _j[_show]
 		draw_set_transform(Vector2(0.0, -_z[_show]), 0.0, Vector2(float(_face[_show]), 1.0))
-		Rig.draw_flat(self, jj, Pal.a(Pal.NINJA_B, 0.35), Rig.LW + 4.0)
-		Rig.draw_flat(self, jj, Pal.a(Pal.DARK, 0.35))
-		Rig.draw_blade(self, jj, 40.0, 3.0, Pal.a(Pal.DARK, 0.4), true, 7.0, 0.8)
-		Rig.draw_blade(self, jj, 22.0, 3.0, Pal.a(Pal.DARK, 0.4), false, 7.0, 0.8)
+		# the shadow that follows: one clean thin-line copy in the job's accent (nothing see-through,
+		# no halo): it reads as his shadow, never as one more body and never as a pile on him
+		Rig.draw_flat(self, jj, Pal.NINJA, Rig.LW * 0.5)
+		Rig.draw_blade(self, jj, 40.0, 2.0, Pal.NINJA, true, 7.0, 0.8)
+		Rig.draw_blade(self, jj, 22.0, 2.0, Pal.NINJA, false, 7.0, 0.8)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

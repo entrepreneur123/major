@@ -223,6 +223,17 @@ const RIFLE_BACK := 18.0
 const CARRY := Vector2(-0.42, -0.91)     # rifle on the shoulder while it is not aiming (figure space)
 const LOWERED := Vector2(0.86, 0.5)      # ... and while it backs away from the hero
 const RAISE := 0.16                      # seconds the rifle takes to swing down onto the aim
+## The outline: a long narrow coat — small shoulders, and a hem that kicks out behind.
+static var COAT: PackedVector2Array = Kit.drawn(PackedVector2Array([
+	Vector2(0.62, -0.4), Vector2(0.88, -0.06), Vector2(0.4, 0.0), Vector2(-0.3, -0.05), Vector2(-1.0, 0.0),
+	Vector2(-0.86, -0.3), Vector2(-0.62, -0.62), Vector2(-0.46, -0.9), Vector2(0.0, -1.0), Vector2(0.42, -0.9),
+	Vector2(0.48, -0.66),
+]))
+## The hat (px from the head's centre; x = forward, y = DOWN): a low crown on a wide brim, all ink.
+static var HAT: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
+	Vector2(-16.0, -7.4), Vector2(-6.0, -6.0), Vector2(4.0, -5.6), Vector2(18.0, -6.4), Vector2(8.0, -10.0),
+	Vector2(6.4, -15.4), Vector2(0.0, -17.0), Vector2(-5.6, -15.6), Vector2(-6.8, -10.4),
+]), 2)
 
 
 ## Rifle direction in figure space (+x = the way the figure faces).
@@ -251,23 +262,24 @@ func draw_body() -> void:
 	# the whole figure rocks back with the shot and leans into the aim
 	var lean := Kit.recoil(self, 0.2) - 0.1 * kick * signf(rd.x) + (0.05 * signf(rd.x) if aiming else 0.0)
 	# long thin legs
-	Kit.stroke(self, Vector2(0.0, -62.0), Vector2(-6.0 + sw, 0.0))
-	Kit.stroke(self, Vector2(2.0, -62.0), Vector2(8.0 - sw, 0.0))
-	# a narrow coat: one tall outlined wedge from the hem up to the collar
-	Kit.blob(self, Kit.TRI, Vector2(-2.0, -46.0), 15.0, 66.0, Kit.breathe(0.012, 2.0), lean)
+	Kit.leg(self, Vector2(0.0, -62.0), Vector2(-6.0 + sw, 0.0), 5.0, 1.5)
+	Kit.leg(self, Vector2(2.0, -62.0), Vector2(8.0 - sw, 0.0), 5.0, 1.5)
+	# a narrow coat in the grey of the look, from the hem up to the collar, with one lapel line
+	Kit.part(self, COAT, Vector2(-2.0, -46.0), 16.0, 66.0, Kit.shade, Kit.breathe(0.012, 2.0), lean)
+	Kit.tick(self, Kit.at(0.2, -0.86), Kit.at(-0.14, -0.6), Kit.at(0.2, -0.3))
 	# small head under a wide brim, one eye
 	var head := Kit.at(0.0, -1.0) + Vector2(4.0, -5.0)
-	Kit.ball(self, head, 8.5)
-	Kit.stroke(self, head + Vector2(-14.0, -7.0), head + Vector2(16.0, -5.0), 4.5)
-	Kit.eye_px(self, head + Vector2(4.0, 1.0), 2.1)
+	Kit.oval(self, head, Vector2.RIGHT, 9.2, 8.2)
+	Kit.thing(self, HAT, head, Vector2.RIGHT, Vector2.DOWN, Kit.line, Vector2(0.0, -10.0))
+	Kit.eye_px(self, head + Vector2(3.6, 1.0), 2.1)
 	# the rifle: ONE very long line, with a stock and a scope
 	var base := SHOULDER + Vector2(-lean * 60.0, 0.0) - rd * (12.0 * kick)
 	var up := Vector2(rd.y, -rd.x)
 	if up.y > 0.0:
 		up = -up
-	Ink.stroke(self, base - rd * RIFLE_BACK, base + rd * RIFLE_LEN, 4.5, Kit.line)
-	Ink.stroke(self, base - rd * RIFLE_BACK, base - rd * 3.0, 8.0, Kit.line)
-	Ink.stroke(self, base + rd * 20.0 + up * 5.0, base + rd * 38.0 + up * 5.0, 4.0, Kit.line)
+	Ink.stroke(self, base - rd * 4.0, base + rd * RIFLE_LEN, Kit.lw, Kit.line)
+	Ink.taper(self, base - rd * RIFLE_BACK - up * 2.0, base + rd * 6.0, 9.0, 4.6, Kit.line)     # the stock
+	Ink.stroke(self, base + rd * 20.0 + up * 4.6, base + rd * 36.0 + up * 4.6, 3.4, Kit.line)   # the scope
 	if _locked and live and not Kit.solid:
 		Ink.disc(self, base + rd * RIFLE_LEN, 5.0, Pal.DANGER)
 	if aiming:

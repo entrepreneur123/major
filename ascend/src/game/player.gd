@@ -1,25 +1,22 @@
 class_name Player
 extends Actor
 ## The stick figure the player controls: stats, hooks, the action system (basic combo, skill,
-## sub skill, dash), damage intake and drawing. Job-specific behaviour lives in src/jobs/*.gd.
+## sub skill), damage intake and drawing. Job-specific behaviour lives in src/jobs/*.gd.
+##
+## THERE IS NO DODGE. Moving is the hero's only defence, so the stick is tuned to be exact: the first
+## frame of a push already moves (START_KICK), a reversal keeps nothing of the old direction, a
+## release stops within three frames. (`cd_dash` / `dash_cd()` are kept as inert names so older
+## callers still compile; no action of kind &"dash" exists any more.)
 
-const ACCEL := 3600.0             # px/s²: full speed two frames after the first-frame kick
+const ACCEL := 4200.0             # px/s²: full speed two frames after the first-frame kick
 const DECEL := 4400.0             # a stop takes about three frames: crisp, with a trace of weight
-const TURN_BOOST := 1.6           # × rate while the stick pulls against the current velocity
-const START_KICK := 0.5           # share of the wanted speed the hero already has on the first frame
+const TURN_BOOST := 1.6           # × rate while the stick pulls across the current velocity
+const START_KICK := 0.6           # share of the wanted speed the hero already has on the first frame
 const WALL_SLIDE := 0.6           # how much of a diagonal push into the border is kept along it
 const BODY_PUSH := 90.0           # px/s enemy bodies push the hero out of an overlap (far below his own speed)
 const BODY_SLOW := 0.55           # speed factor while wading into an enemy body: slowed, never locked
 const LUNGE_GUESS := 24.0         # lunge assumed for a combo step that has not been swung yet
-const ESCAPE_DIRS := 12           # directions an idle dash chooses between
-const ESCAPE_ROOM := 260.0        # ... more room than this around the landing spot is not worth more
 const MOVE_K_RATE := 2.5          # per second: how fast the run speed eases between "running" and "swinging on the run"
-const DASH_CARRY := 1.5           # x run speed: the most momentum a dash hands on when it ends or is cut short
-const DASH_SKID := 0.6            # x run speed: what is left of it when nobody steers (a short skid)
-const SKILL_DASH_WAIT := 1.0      # s a dash tapped during the hero's own skill waits for the skill to let go
-const DASH_DIST := 170.0
-const DASH_TIME := 0.16
-const DASH_IFRAMES := 0.22
 const BLEND_TIME := 0.06
 const RUN_PHASE_PER_PX := 0.052
 
@@ -51,13 +48,11 @@ var _strike_f: float = 0.0         # fraction of the running action at which its
 var _track: bool = false           # the running basic still re-aims at its target (until the strike)
 var _lunge_memo := PackedFloat32Array()   # per combo step: how far that swing lunges when the stick is idle
 var _move_k: float = 1.0           # movement multiplier in use (eased between a free run and a swing on the run)
-var _dash_f: float = 0.0           # how far the running dash has got (0..1)
-var _skill_rt: float = -1.0        # real time the skill that keeps the hero busy started (< 0: none)
 
 var cd_skill := Cooldown.new()
 var cd_sub := Cooldown.new()
-var cd_dash := Cooldown.new()
-var sub_skill: Dictionary = {}     # {"label": String, "cd": float, "cast": Callable(p) -> Dictionary}
+var cd_dash := Cooldown.new()      # INERT (there is no dash): never started, always ready. Kept for old callers.
+var sub_skill: Dictionary = {}     # {"label": String, "cd": float, "cast": Callable(p) -> Dictionary, "icon": StringName}
 
 var invuln_until: float = 0.0
 var mercy_until: float = 0.0
@@ -85,9 +80,6 @@ var _loco := Rig.new_pose()        # locomotion pose used for the free-legs laye
 var _loco_idle := Rig.new_pose()
 var _leg_run: float = 0.0          # 0 = standing legs, 1 = running legs (smoothed)
 var _blend_t: float = 0.0
-var _dash_from: Vector2
-var _dash_dir: Vector2
-var _ghost_t: float = 0.0
 var _ls_t: float = 0.0
 var _ls_healed: float = 0.0
 var _death_t: float = 0.0
@@ -95,10 +87,6 @@ var _regen_acc: float = 0.0
 
 static var HURT_POSE: PackedFloat32Array = Rig.pose({
 	"torso": -22, "spine": -20, "head": 14, "armF": 40, "elbowF": 44, "armB": 62, "elbowB": 40, "legF": 24, "kneeF": 20, "legB": -24, "kneeB": 26,
-})
-static var DASH_POSE: PackedFloat32Array = Rig.pose({
-	"torso": 64, "spine": -10, "head": -36, "armF": -70, "elbowF": 8, "armB": -94, "elbowB": 6, "strAB": 0.18,
-	"legF": 60, "kneeF": 92, "legB": -60, "kneeB": 4, "strLB": 0.26, "rootY": 10,
 })
 static var DOWN_POSE: PackedFloat32Array = Rig.pose({
 	"rot": -90, "torso": 9, "spine": 6, "head": 16, "armF": 174, "elbowF": 12, "armB": 14, "elbowB": 10,
@@ -108,7 +96,6 @@ static var DOWN_POSE: PackedFloat32Array = Rig.pose({
 # ---- body animation shared by every job (the figure faces right; see Rig for the channels) ----
 const DEATH_LEN := 0.9
 const SKID_LEN := 0.34
-const LAND_LEN := 0.38
 
 ## Struck from the front: the blow lifts the hero onto the back foot — chest and head thrown
 ## back in one bow, the front knee jerked up, one arm flung high and the other out behind. That
@@ -135,30 +122,6 @@ static var HURT_F: Array = Rig.clip(Rig.STANCE, [
 	{"t": 1.0, "p": {"torso": 10, "spine": 5, "head": 2, "armF": 22, "elbowF": 32, "armB": -8, "elbowB": 28,
 		"legF": 18, "kneeF": 16, "legB": -14, "kneeB": 12}, "e": "in_out_sine"},
 ], {"lag": {"head": 0.04, "armB": 0.03}})
-## Dash (ten frames): a DART — head first, the rear leg and both arms streaming out behind,
-## stretched — that barely changes while it flies, then a hard landing in a runner's lunge: the
-## lead knee folded under the chest, the rear leg long behind on its toe (never a knee or a shin
-## on the floor), one hand down ahead and the other arm still out behind. LAND takes over from there.
-static var DASH: Array = Rig.clip(Rig.STANCE, [
-	{"t": 0.0, "p": {"torso": 76, "spine": -8, "head": -48, "armF": -86, "elbowF": 4, "strAF": 0.26, "armB": -104, "elbowB": 4, "strAB": 0.32,
-		"legF": 62, "kneeF": 116, "legB": -74, "kneeB": 0, "strLB": 0.44, "rootY": 12, "twist": 3}},
-	{"t": 0.52, "p": {"torso": 70, "spine": -3, "head": -42, "armF": -94, "elbowF": 6, "strAF": 0.14, "armB": -110, "elbowB": 6, "strAB": 0.18,
-		"legF": 76, "kneeF": 100, "legB": -66, "kneeB": 8, "strLB": 0.24, "rootY": 12, "twist": 3}, "e": "out_quad"},
-	{"t": 0.8, "p": {"torso": 44, "spine": 14, "head": -34, "armF": 26, "elbowF": 14, "armB": -84, "elbowB": 16,
-		"legF": 69, "kneeF": 104, "legB": -39, "kneeB": 27, "squash": -0.16, "twist": 2}, "e": "in_quad"},
-	{"t": 1.0, "prev": true, "p": {"squash": -0.09, "torso": 38, "armF": 18, "armB": -70, "legF": 67, "kneeF": 95, "kneeB": 21}, "e": "out_quad"},
-])
-## Dashing up or down the screen there is no side to dive to: a PENCIL — tall and thin along the
-## line of travel, arms pinned, feet together — that lands in the same lunge.
-static var DASH_V: Array = Rig.clip(Rig.STANCE, [
-	{"t": 0.0, "p": {"torso": 12, "spine": 6, "head": -10, "armF": -16, "elbowF": 20, "armB": -34, "elbowB": 22,
-		"legF": 12, "kneeF": 26, "legB": -8, "kneeB": 40, "rootY": 2, "squash": 0.26, "headSq": 0.1}},
-	{"t": 0.52, "p": {"torso": 16, "spine": 8, "head": -12, "armF": -22, "elbowF": 26, "armB": -40, "elbowB": 26,
-		"legF": 18, "kneeF": 36, "legB": -6, "kneeB": 52, "rootY": 3, "squash": 0.16, "headSq": 0.06}, "e": "out_quad"},
-	{"t": 0.8, "p": {"torso": 44, "spine": 14, "head": -34, "armF": 26, "elbowF": 14, "armB": -84, "elbowB": 16,
-		"legF": 69, "kneeF": 104, "legB": -39, "kneeB": 27, "squash": -0.16, "twist": 2}, "e": "in_quad"},
-	{"t": 1.0, "prev": true, "p": {"squash": -0.09, "torso": 38, "armF": 18, "armB": -70, "legF": 67, "kneeF": 95, "kneeB": 21}, "e": "out_quad"},
-])
 ## Death: BLASTED off the feet. No two limbs ever do the same thing:
 ##   the BLOW   (the frame hitstop and the slow motion hold) the hips are punched away and
 ##              everything else is left behind: a "<" — chest, head, arms and legs all thrown
@@ -205,15 +168,6 @@ static var SKID: Array = Rig.clip(ZERO, [
 	{"t": 0.64, "p": {"torso": -4, "spine": -2.5, "head": 3, "armF": 9, "armB": 6, "rootX": -1.2, "rootY": 0.6, "squash": -0.015}, "e": "in_out_sine"},
 	{"t": 1.0, "p": {}, "e": "in_out_sine"},
 ], {"lag": {"armB": 0.04, "head": 0.03}})
-## Arriving from a dash: deep in the legs, folded forward, the arms still behind; it springs up
-## a little too far, drops back and is still.
-static var LAND: Array = Rig.clip(ZERO, [
-	{"t": 0.0, "p": {"squash": -0.14, "rootY": 12, "rootX": 4, "torso": 26, "spine": 12, "head": -20, "armF": -8, "elbowF": 10, "armB": -40, "elbowB": 10}},
-	{"t": 0.1, "hold": true, "p": {"rootY": 11, "squash": -0.12}},
-	{"t": 0.36, "p": {"squash": 0.07, "rootY": -2, "rootX": 0, "torso": -6, "spine": -4, "head": 6, "armF": -10, "armB": 12}, "e": "out_cubic"},
-	{"t": 0.66, "p": {"squash": -0.02, "rootY": 0.8, "torso": 1.5, "armF": 3, "armB": -3}, "e": "in_out_sine"},
-	{"t": 1.0, "p": {}, "e": "in_out_sine"},
-])
 ## Turning on the run: the feet are still sliding the old way, so the body drops a little and
 ## pitches into the new direction, arms wide; it drives up out of that. (The run's own start —
 ## low hips, chest down — is already under this layer: it only adds the turn's extra.)
@@ -263,8 +217,10 @@ func set_legacy(from_job: Job, entry: Dictionary) -> void:
 		fn.call(self)
 
 
-func set_sub_skill(label: String, cd: float, cast: Callable) -> void:
-	sub_skill = {"label": label, "cd": cd, "cast": cast}
+## `icon`: the id of the button's picture (src/ui/skill_icons.gd). &"" = the pad picks one from the
+## sub-job (and a plain burst when it knows none): a button never shows text.
+func set_sub_skill(label: String, cd: float, cast: Callable, icon: StringName = &"") -> void:
+	sub_skill = {"label": label, "cd": cd, "cast": cast, "icon": icon}
 
 
 ## Re-read max HP after stat changes. A higher max heals by the gain.
@@ -284,8 +240,9 @@ func area() -> float:
 	return stats.get_stat(&"area")
 
 
+## INERT: there is no dash. Kept (with `cd_dash`) so callers written before it was removed still compile.
 func dash_cd() -> float:
-	return maxf(Cfg.DASH_CD_FLOOR, Cfg.DASH_CD * (1.0 - stats.get_stat(&"dash_cdr")))
+	return 0.0
 
 
 func skill_cd_for(base_cd: float) -> float:
@@ -503,33 +460,38 @@ func _tick_move(dt: float) -> void:
 		var along := want.length()
 		if along > full * 0.25:
 			want *= lerpf(along, full, WALL_SLIDE) / along
-	var v2 := vel.length_squared()
 	var w2 := want.length_squared()
+	if w2 > 0.0 and vel.dot(want) < 0.0:
+		# REVERSAL: nothing of the old direction is kept. The part of the speed that runs against the
+		# thumb is dropped on this very frame (what is left is sideways, and the kick below takes over
+		# from a standstill) — the hero never slides on the way he was told to leave.
+		var wn := want / sqrt(w2)
+		vel -= wn * vel.dot(wn)
+	var v2 := vel.length_squared()
 	if w2 > 0.0 and v2 < top * top * 0.04 and w2 * START_KICK * START_KICK > v2:
 		vel = want * START_KICK             # from rest: the very first frame already moves
 		v2 = vel.length_squared()
 	var rate := ACCEL if w2 > v2 else DECEL
-	if want.dot(vel) < 0.0:
-		rate *= TURN_BOOST
+	if w2 > 0.0 and v2 > 0.0 and want.dot(vel) < 0.3 * sqrt(w2 * v2):
+		rate *= TURN_BOOST                  # a sharp turn (the sideways rest of a reversal too) is shed faster
 	vel = vel.move_toward(want, rate * dt)
 	# Enemy bodies: wading into one slows the hero, overlapping ones push him out gently.
 	var wade := 1.0
 	var shove := Vector2.ZERO
-	if not (acting() and act.get("kind", &"") == &"dash"):
-		for e: Enemy in world.enemies:
-			if e.dead or not e.targetable:
-				continue
-			var off := position - e.position
-			var lim := radius + e.radius
-			var d2 := off.length_squared()
-			if d2 >= lim * lim:
-				continue
-			var d := sqrt(d2)
-			var n := off / d if d > 0.5 else Vector2(-float(facing), 0.0)
-			var depth := 1.0 - d / lim              # 0 at the rim, 1 at the centre
-			shove += n * depth
-			if vel.dot(n) < 0.0:
-				wade = minf(wade, lerpf(1.0, BODY_SLOW, minf(depth * 3.0, 1.0)))
+	for e: Enemy in world.enemies:
+		if e.dead or not e.targetable:
+			continue
+		var off := position - e.position
+		var lim := radius + e.radius
+		var d2 := off.length_squared()
+		if d2 >= lim * lim:
+			continue
+		var d := sqrt(d2)
+		var n := off / d if d > 0.5 else Vector2(-float(facing), 0.0)
+		var depth := 1.0 - d / lim              # 0 at the rim, 1 at the centre
+		shove += n * depth
+		if vel.dot(n) < 0.0:
+			wade = minf(wade, lerpf(1.0, BODY_SLOW, minf(depth * 3.0, 1.0)))
 	position += vel * (dt * wade)
 	if shove != Vector2.ZERO:
 		position += shove.limit_length(1.0) * (BODY_PUSH * dt)
@@ -567,15 +529,7 @@ func _tick_pose(dt: float) -> void:
 		_keep_weapons()
 	elif acting():
 		var f := act_frac()
-		if kind == &"dash":
-			Rig.sample(DASH, f, _target)
-			var up := smoothstep(0.35, 0.9, absf(_dash_dir.y))
-			if up > 0.0:
-				Rig.sample(DASH_V, f, _loco)
-				Rig.blend(_target, _target, _loco, up)
-			_keep_weapons()
-			plant = false
-		elif act.has("pose_fn"):
+		if act.has("pose_fn"):
 			act.pose_fn.call(self, f, _target)
 		elif act.has("clip"):
 			# never step over a strike key: the tick that crosses it draws it (and a frozen tick keeps it)
@@ -596,9 +550,8 @@ func _tick_pose(dt: float) -> void:
 		if free_legs():
 			_overlay_legs(dt)
 			legs_run = _leg_run > 0.0
-		if kind != &"dash":
-			# basics step with their lunges; a skill keeps its authored glide unless it asks
-			plant = bool(act.get("plant", kind == &"basic"))
+		# basics step with their lunges; a skill keeps its authored glide unless it asks
+		plant = bool(act.get("plant", kind == &"basic"))
 	elif moving:
 		legs_run = true
 		var gait := _gait(sp)
@@ -636,8 +589,6 @@ func _tick_pose(dt: float) -> void:
 		job.idle_pose(self, _target, anim_time)
 		if _skid_t < SKID_LEN:
 			_add_layer(SKID, _skid_t / SKID_LEN, true)
-	if _land_t < LAND_LEN and stun_t <= 0.0 and kind != &"dash":
-		_add_layer(LAND, _land_t / LAND_LEN, not moving and not acting())
 
 	# --- into the pose: snap on a hit, a short cross-fade into / out of actions, else ease ---
 	if stun_t > 0.0:
@@ -678,16 +629,16 @@ func _tick_pose(dt: float) -> void:
 	Rig.follow(_mo, pose, _out, dt)
 	if legs_run and not acting():
 		_out[Rig.ROOT_Y] = pose[Rig.ROOT_Y]       # the cycle's own bounce keeps the planted foot ON the floor
-	if stun_t <= 0.0 and kind != &"dash":
+	if stun_t <= 0.0:
 		# Actor.squash (a pop on a landing, a recoil) bends the POSE, not the canvas: the line keeps
-		# its weight and the head stays a head. Hurt and dash bring their own squash in their clips.
+		# its weight and the head stays a head. A hurt brings its own squash in its clip.
 		_out[Rig.SQUASH] += squash.y - 1.0
-	_plant_feet(_out, dt, plant and not legs_run, stun_t > 0.0 or (acting() and kind != &"dash"))
+	_plant_feet(_out, dt, plant and not legs_run, stun_t > 0.0 or acting())
 	Rig.solve(_out, j, 1.0, dt)
 
 
-## Edge detection for the body animation: a new hit, starting / stopping, the end of a dash, a
-## turn, a respawn. Everything runs on the world dt (hitstop and slow motion included).
+## Edge detection for the body animation: a new hit, starting / stopping, a turn, a respawn.
+## Everything runs on the world dt (hitstop and slow motion included).
 func _note_events(dt: float, sp: float, moving: bool, kind: StringName) -> void:
 	if _death_t != _death_mark or _dead_open:
 		# back from the dead (tick() only advances _death_t while dead): start clean
@@ -698,7 +649,6 @@ func _note_events(dt: float, sp: float, moving: bool, kind: StringName) -> void:
 		_ft_clear()
 		_hurt_t = 9.0
 		_skid_t = 9.0
-		_land_t = 9.0
 		_turn_t = 9.0
 		_start_k = 0.0
 		_face_prev = facing
@@ -724,14 +674,6 @@ func _note_events(dt: float, sp: float, moving: bool, kind: StringName) -> void:
 	_speed_peak = maxf(sp, _speed_peak - 900.0 * dt)
 	_was_moving = moving
 	_start_k = maxf(0.0, _start_k - dt * 7.0)
-	if kind == &"dash":
-		_was_dash = true
-		_land_t = 9.0
-	elif _was_dash:
-		_was_dash = false
-		_land_t = 0.0
-	else:
-		_land_t += dt
 	_turn_t += dt
 	if facing != _face_prev:
 		_face_prev = facing
@@ -766,7 +708,7 @@ func _hurt_begin() -> void:
 	Rig.solve(_out, j, 1.0, 0.0)
 
 
-## Hurt / dash poses are job-agnostic: keep the way this job holds its weapons.
+## The hurt poses are job-agnostic: keep the way this job holds its weapons.
 func _keep_weapons() -> void:
 	_target[Rig.WEAPON_F] = job.stance[Rig.WEAPON_F]
 	_target[Rig.WEAPON_B] = job.stance[Rig.WEAPON_B]
@@ -978,22 +920,7 @@ func _try_start() -> void:
 	var f := act_frac()
 	var auto: bool = not no_act and act.get("kind", &"") == &"basic"
 	var chain_ok: bool = no_act or f >= float(act.get("cancel", 0.7))
-	# DASH, the reflex. It cuts an auto-attack at ANY moment (the player never chose that swing); it
-	# cuts a skill from its cancel point, or before its first strike when the skill allows that.
-	var dash_ok: bool = chain_ok or auto
-	if not dash_ok and act.get("dash_cancel", false):
-		dash_ok = f < float(act.get("strike_t", 0.0))
-	# A dash tapped while the hero is busy with his own skill is not lost (the tap used to expire
-	# long before the skill's cancel point): it comes out the moment the skill lets go.
-	var dash_buf := Cfg.DASH_BUFFER
-	if _skill_rt >= 0.0:
-		dash_buf = clampf(G.rt - _skill_rt, dash_buf, SKILL_DASH_WAIT)
-		if no_act:
-			_skill_rt = -1.0            # the skill is over: the press's last chance
-	if dash_ok and cd_dash.ready() and Pad.take(&"dash", dash_buf, Cfg.HOLD_BUFFER):
-		start_action(_dash_action())
-		return
-	# SKILLS, the player's own taps. They interrupt an auto-attack at once too — unless its hit lands
+	# SKILLS, the player's only buttons. They interrupt an auto-attack at once — unless its hit lands
 	# within the next few frames: then the hit lands first (never felt, and never a lost hit).
 	var cast_ok: bool = chain_ok
 	if auto and not cast_ok:
@@ -1030,7 +957,7 @@ func _try_start() -> void:
 	if auto_target(reach) == null and not (Pad.take(&"attack") or Pad.down(&"attack")):
 		# WALK-CANCEL. Past its cancel point an action is only recovery: the thumb pushing the stick
 		# ends it, so the hero never stands waiting for an animation to finish.
-		if not no_act and Pad.steering() and act.get("kind", &"") != &"dash" and float(act.get("move", 0.2)) < 1.0:
+		if not no_act and Pad.steering() and float(act.get("move", 0.2)) < 1.0:
 			cancel_action()
 		return
 	var b := job.basic(self, cs)
@@ -1082,10 +1009,6 @@ func start_action(a: Dictionary) -> void:
 	act = a
 	_act_serial += 1
 	act_t = 0.0
-	if a.get("kind", &"") != &"skill":
-		_skill_rt = -1.0
-	elif _skill_rt < 0.0:
-		_skill_rt = G.rt                # (a skill made of several actions counts from its first)
 	_ev_i = 0
 	_lunge_prev = 0.0
 	_clip_f = 0.0
@@ -1249,173 +1172,11 @@ func melee(h: Hit, reach: float, half_deg: float, forward: float = 0.0) -> int:
 ## captured at the press (a buffered tap keeps its direction however late it comes out), else the
 ## last push if it is still fresh. ZERO: nowhere.
 func _pushed_dir(kind: StringName) -> Vector2:
-	if kind == &"dash" or kind == &"skill" or kind == &"sub":
+	if kind == &"skill" or kind == &"sub":
 		var at_press := Pad.press_dir(kind)
 		if at_press != Vector2.ZERO:
 			return at_press
 	return Pad.recent_dir()
-
-
-func _dash_action() -> Dictionary:
-	return {
-		"id": &"dash", "kind": &"dash", "dur": DASH_TIME, "move": 0.0, "aim": "keep", "cancel": 0.75, "aim_pose": 0.0,
-		"pose_fn": func(_p: Player, _f: float, out: PackedFloat32Array) -> void: Rig.copy(out, DASH_POSE),
-		"on_start": _dash_start, "on_update": _dash_update, "on_end": _dash_end,
-	}
-
-
-func _dash_start(_p: Player) -> void:
-	# One thumb: the tap that dashes is the thumb LEAVING the stick. So: the stick if it is held,
-	# else where it was pushed a moment ago, else the way out of trouble.
-	var stick := Pad.stick
-	_dash_dir = stick.normalized() if stick.length() > 0.3 else _pushed_dir(&"dash")
-	if _dash_dir == Vector2.ZERO:
-		_dash_dir = _escape_dir()
-	_dash_from = position
-	_dash_f = 0.0
-	face_dir(_dash_dir)
-	vel = Vector2.ZERO
-	set_invuln(DASH_IFRAMES)
-	cd_dash.start(dash_cd(), Cfg.DASH_CD_FLOOR)
-	_ghost_t = 0.0
-	Sfx.play(&"dash")
-	G.fx.dust(position, 5)
-	G.fx.ghost(self, 0.24)
-	pop_squash(1.22, 0.82)
-	emit1(&"dash_start", _dash_dir)
-
-
-func _dash_update(_p: Player, f: float, dt: float) -> void:
-	# The burst is over once the dash is no faster than a run: a thumb that is steering takes over
-	# right there, so a dash flows into the run without the dip of its last frames.
-	if f > 0.5 and Pad.steering() and _dash_speed(f) <= stats.get_stat(&"move") * speed_mul():
-		_end_action(false)
-		return
-	_dash_f = f
-	var u := Mx.ease(Mx.E.OUT_QUAD, f)
-	position = Mx.clamp_to_rect(_dash_from + _dash_dir * DASH_DIST * u, Cfg.ARENA, Cfg.ARENA_PAD)
-	_ghost_t += dt
-	if _ghost_t >= 0.035:
-		_ghost_t = 0.0
-		G.fx.ghost(self, 0.22)
-
-
-## Speed of the dash (px/s) at fraction `f`: the slope of its ease-out curve.
-func _dash_speed(f: float) -> float:
-	return 2.0 * (1.0 - clampf(f, 0.0, 1.0)) * DASH_DIST / DASH_TIME
-
-
-## The dash hands its momentum on: it ends (or is cut by an attack) at the speed it has, never at a
-## dead stop followed by a restart. Steering: along the stick, at least at run speed. Nobody
-## steering: a short skid along the dash.
-func _dash_end(_p: Player, _interrupted: bool) -> void:
-	var top := stats.get_stat(&"move") * speed_mul()
-	var carry := minf(_dash_speed(_dash_f), top * DASH_CARRY)
-	if Pad.steering():
-		var sd := Pad.stick.normalized()
-		vel = sd * maxf(top, carry * maxf(0.0, sd.dot(_dash_dir)))
-	else:
-		vel = _dash_dir * minf(carry, top * DASH_SKID)
-	emit2(&"dash", _dash_from, position)
-
-
-## A dash tapped while standing (nothing held, nothing remembered) means "get me OUT":
-##   1. out of the warning the hero stands in, by the shortest way (the most urgent warning first);
-##   2. THROUGH a shockwave that is about to arrive (the i-frames carry him across its edge);
-##   3. to the most open spot a dash can reach: far from every enemy, not into another warning, not
-##      into the border — which, with a single enemy near, is simply "away from it";
-##   4. with nobody on the court: the way he faces.
-func _escape_dir() -> Vector2:
-	var out := Vector2.ZERO
-	var soonest := INF
-	for t: Telegraph in world.telegraphs:
-		if t.fired or t.cancelled:
-			continue
-		var left := t.dur - t.t
-		if left < soonest and t.contains(position, radius * 2.0 + 16.0):
-			soonest = left
-			out = _way_out(t)
-	if out != Vector2.ZERO:
-		return _open_dir(out)
-	for ring: Dictionary in world.rings:
-		if bool(ring.done):
-			continue
-		var c: Vector2 = ring.pos
-		var dist := position.distance_to(c)
-		var gap := dist - float(ring.r)
-		if gap > 0.0 and gap < float(ring.speed) * 0.35 and dist > 1.0:
-			return (c - position) / dist
-	var near := world.nearest_enemy(position)
-	if near == null:
-		return Vector2(facing, 0)
-	var away := position - near.position
-	away = away.normalized() if away.length_squared() > 1.0 else Vector2(-facing, 0)
-	var best := away
-	var best_score := -INF
-	for k in ESCAPE_DIRS:
-		var d := away.rotated(TAU * float(k) / float(ESCAPE_DIRS))
-		var land := Mx.clamp_to_rect(position + d * DASH_DIST, Cfg.ARENA, Cfg.ARENA_PAD)
-		var room := ESCAPE_ROOM                 # px to the nearest enemy from where the dash lands
-		for e: Enemy in world.enemies:
-			if not e.dead and e.targetable:
-				room = minf(room, land.distance_to(e.position) - e.radius)
-		var score := room + land.distance_to(position) * 0.5 + d.dot(away) * 24.0
-		for t: Telegraph in world.telegraphs:
-			if not t.fired and not t.cancelled and t.contains(land, radius * 2.0):
-				score -= 400.0
-		if score > best_score:
-			best_score = score
-			best = d
-	return best
-
-
-## Shortest way out of a warning shape for a body standing in it.
-func _way_out(t: Telegraph) -> Vector2:
-	var v := position - t.pos
-	var d := v.length()
-	match t.shape:
-		Telegraph.Shape.SECTOR:
-			if d < 6.0:
-				return -t.dir                      # at the apex: step behind the swing
-			var ang := t.dir.angle_to(v)
-			var side := t.half - absf(ang)
-			if t.half < PI * 0.5 - 0.05 and side >= 0.0 and d * sin(side) < t.r - d:
-				var sgn := 1.0 if ang >= 0.0 else -1.0
-				return t.dir.rotated(sgn * (t.half + PI * 0.5))    # across the nearer edge of the fan
-			return v / d
-		Telegraph.Shape.STRIP:
-			var along := v.dot(t.dir)
-			var lat := t.dir.cross(v)
-			if t.length - along < t.width * 0.5 - absf(lat):
-				return t.dir                       # the far end is the nearest edge
-			var nrm := t.dir.orthogonal()
-			if absf(lat) > 1.0:
-				return nrm * (-1.0 if lat > 0.0 else 1.0)
-			return nrm if (position + nrm * 100.0).length_squared() < (position - nrm * 100.0).length_squared() else -nrm
-	if d > 3.0:
-		return v / d
-	if t.owner != null and is_instance_valid(t.owner) and t.owner.position.distance_squared_to(position) > 9.0:
-		return (position - t.owner.position).normalized()
-	return Vector2(-facing, 0)
-
-
-## `d`, or a neighbouring direction when `d` would spend most of the dash against the border.
-func _open_dir(d: Vector2) -> Vector2:
-	var best := d
-	var best_run := _dash_run(d)
-	if best_run >= DASH_DIST * 0.6:
-		return d
-	for k: float in [0.5, -0.5, 1.0, -1.0]:
-		var c := d.rotated(k * PI * 0.5)
-		var run := _dash_run(c)
-		if run > best_run + 20.0:
-			best_run = run
-			best = c
-	return best
-
-
-func _dash_run(d: Vector2) -> float:
-	return Mx.clamp_to_rect(position + d * DASH_DIST, Cfg.ARENA, Cfg.ARENA_PAD).distance_to(position)
 
 
 # --- damage intake --------------------------------------------------------------------------------------
@@ -1425,11 +1186,7 @@ func take_hit(h: Hit) -> bool:
 	if dead or G.cheat_invincible:
 		return false
 	if is_invuln():
-		if acting() and act.get("kind", &"") == &"dash" or G.t < invuln_until and G.t >= mercy_until:
-			emit1(&"dodge", h)
-			G.fx.text(chest() + Vector2(0, -40), "회피", Pal.DARK, 22)
-			Sfx.play(&"ui_ready", 0.7, 1.5)
-		return false
+		return false                    # (a skill's own cast, the beat after a hit, a cinematic: nothing is shown)
 	h.amount = h.amount * (1.0 - stats.get_stat(&"def")) * stats.get_stat(&"taken_mul")
 	emit1(&"pre_hurt", h)
 	if h.amount <= 0.0:
@@ -1525,8 +1282,6 @@ var _was_moving: bool = false
 var _speed_peak: float = 0.0
 var _start_k: float = 0.0
 var _skid_t: float = 9.0
-var _was_dash: bool = false
-var _land_t: float = 9.0
 var _turn_t: float = 9.0
 var _face_prev: int = 1
 var _ph_legs: float = 0.0

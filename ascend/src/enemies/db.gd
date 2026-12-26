@@ -29,11 +29,11 @@ const DATA := {
 	&"splitter": {"name": "분열체", "hint": "죽으면 셋으로 갈라진다. 구석에서 터뜨리지 마라", "script": "res://src/enemies/splitter.gd", "hp": 50.0, "dmg": 8.0, "speed": 90.0, "min_stage": 10, "weight": 1.5, "cap": 2, "role": &"front"},
 	&"mite":     {"name": "분열 조각", "hint": "", "script": "res://src/enemies/mite.gd", "hp": 9.0, "dmg": 4.0, "speed": 200.0, "min_stage": 99, "weight": 0.0, "cap": 99, "role": &"front"},
 	&"shaman":   {"name": "주술사", "hint": "발밑에 원이 뜨면 멈추지 마라. 먼저 잡아라", "script": "res://src/enemies/shaman.gd", "hp": 32.0, "dmg": 8.0, "speed": 80.0, "min_stage": 11, "weight": 1.5, "cap": 2, "ranged": true, "role": &"ranged", "leash": 70.0},
-	&"sniper":   {"name": "저격수", "hint": "붉은 선이 멈추는 순간 회피", "script": "res://src/enemies/sniper.gd", "hp": 24.0, "dmg": 15.0, "speed": 95.0, "min_stage": 13, "weight": 1.2, "cap": 2, "ranged": true, "role": &"ranged", "leash": 90.0},
-	&"stalker":  {"name": "암살자", "hint": "사라지면 등 뒤다. 나타나는 순간 굴러라", "script": "res://src/enemies/stalker.gd", "hp": 36.0, "dmg": 9.0, "speed": 150.0, "min_stage": 14, "weight": 1.2, "cap": 2, "role": &"special"},
+	&"sniper":   {"name": "저격수", "hint": "붉은 선이 멈추면 옆으로 벗어나라", "script": "res://src/enemies/sniper.gd", "hp": 24.0, "dmg": 15.0, "speed": 95.0, "min_stage": 13, "weight": 1.2, "cap": 2, "ranged": true, "role": &"ranged", "leash": 90.0},
+	&"stalker":  {"name": "암살자", "hint": "사라지면 등 뒤다. 멈추지 말고 달려라", "script": "res://src/enemies/stalker.gd", "hp": 36.0, "dmg": 9.0, "speed": 150.0, "min_stage": 14, "weight": 1.2, "cap": 2, "role": &"special"},
 	&"mortar":   {"name": "포격수", "hint": "떨어지는 원 밖으로. 포대부터 부숴라", "script": "res://src/enemies/mortar.gd", "hp": 46.0, "dmg": 11.0, "speed": 60.0, "min_stage": 16, "weight": 1.0, "cap": 2, "ranged": true, "role": &"ranged", "leash": 50.0},
 	&"bannerman": {"name": "기수", "hint": "깃발 곁의 적은 빨라지고 버틴다. 기수부터", "script": "res://src/enemies/bannerman.gd", "hp": 58.0, "dmg": 8.0, "speed": 95.0, "min_stage": 17, "weight": 0.8, "cap": 1, "role": &"front"},
-	&"brute":    {"name": "거한", "hint": "충격파 고리는 회피로 뚫는다", "script": "res://src/enemies/brute.gd", "hp": 150.0, "dmg": 16.0, "speed": 70.0, "min_stage": 18, "weight": 0.6, "cap": 1, "role": &"front"},
+	&"brute":    {"name": "거한", "hint": "내려찍으면 멀리 달아나라. 충격파가 퍼진다", "script": "res://src/enemies/brute.gd", "hp": 150.0, "dmg": 16.0, "speed": 70.0, "min_stage": 18, "weight": 0.6, "cap": 1, "role": &"front"},
 	# bosses (hp = base × hp_scale; base 320 before stage 13, 385 from 13 — applied by the Director).
 	# Their scripts do not exist yet: until they do, a boss stage is a designed elite formation.
 	&"boss_ogre":   {"name": "두억시니", "sub": "철퇴 괴수", "script": "res://src/enemies/boss_ogre.gd", "hp": 320.0, "dmg": 12.0, "speed": 85.0, "boss": true, "min_stage": 3, "weight": 0.0, "cap": 1},

@@ -102,6 +102,18 @@ func on_death(h: Hit) -> void:
 # The body floats HOVER px above the ground (drawn only: `z` stays 0 so the shadow stays put).
 
 const HOVER := 16.0
+## The outline: a floating bell of a robe — the hood's point hooks forward, the sides flare, and the
+## hem hangs in three scallops.
+static var ROBE: PackedVector2Array = Kit.drawn(PackedVector2Array([
+	Vector2(0.72, -0.3), Vector2(1.0, -0.06), Vector2(0.66, 0.0), Vector2(0.33, -0.08), Vector2(0.0, 0.0),
+	Vector2(-0.33, -0.08), Vector2(-0.66, 0.0), Vector2(-1.0, -0.06), Vector2(-0.74, -0.3), Vector2(-0.46, -0.56),
+	Vector2(-0.2, -0.82), Vector2(0.26, -1.0), Vector2(0.3, -0.74), Vector2(0.48, -0.52),
+]), 30)
+## The talisman (x -1..1 across, y -1 top .. 1 foot): a paper tag with a swallow-tail foot.
+static var CHARM: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
+	Vector2(0.92, -0.2), Vector2(0.86, 0.9), Vector2(0.0, 0.62), Vector2(-0.86, 0.9), Vector2(-0.92, -0.2),
+	Vector2(-0.8, -0.96), Vector2(0.0, -0.86), Vector2(0.8, -0.96),
+]), 2)
 
 
 ## How high the robe floats right now (bob, rise while casting, sag when spent).
@@ -164,9 +176,12 @@ func draw_body() -> void:
 	for i in 3:
 		var x := lerpf(-15.0 - flare, 15.0 + flare, float(i) / 2.0) + sway
 		Kit.stroke(self, Vector2(x, -up - 4.0), Vector2(x - sway * 1.5, -up + 9.0))
-	# pointed hood + robe: one tall outlined triangle, wide at the hem, floating
-	Kit.blob(self, Kit.TRI, Vector2(sway, -up), 26.0 + flare, 74.0, act, lean)
-	Kit.eyes(self, 0.02, -0.42, 0.3, 2.5, Kit.SHUT if spent else Kit.AUTO)
+	# pointed hood + robe: one tall outlined bell, wide at the hem, floating
+	Kit.blob(self, ROBE, Vector2(sway, -up), 26.0 + flare, 74.0, act, lean)
+	# two folds of the robe, hanging from the shoulders
+	Kit.tick(self, Kit.at(-0.3, -0.34), Kit.at(-0.34, -0.2), Kit.at(-0.46, -0.1))
+	Kit.tick(self, Kit.at(0.36, -0.32), Kit.at(0.36, -0.2), Kit.at(0.46, -0.1))
+	Kit.eyes(self, 0.04, -0.46, 0.3, 2.5, Kit.SHUT if spent else Kit.AUTO)
 	if not live:
 		return
 	# the talisman: carried in front, thrust overhead while casting. Its face turns red for the cast.
@@ -179,10 +194,9 @@ func draw_body() -> void:
 	var grow := 1.0 + 0.25 * sin(clampf(st / 0.25, 0.0, 1.0) * PI) if casting else 1.0
 	var cw := 8.0 * grow
 	var ch := 12.0 * grow
-	Ink.rrect(self, Rect2(tp.x - cw, tp.y - ch, cw * 2.0, ch * 2.0), 2.5, Kit.line)
-	var face := Pal.DANGER if casting and not Kit.solid else Kit.fill
-	Ink.rrect(self, Rect2(tp.x - cw + 3.0, tp.y - ch + 3.0, cw * 2.0 - 6.0, ch * 2.0 - 6.0), 1.0, face)
-	Ink.stroke(self, tp + Vector2(0.0, -ch * 0.4), tp + Vector2(0.0, ch * 0.4), 2.2, Pal.LIGHT if casting else Kit.mark)
+	var face := Pal.DANGER if casting and not Kit.solid else Kit.shade
+	Kit.thing(self, CHARM, tp, Vector2(cw, 0.0), Vector2(0.0, ch), face)
+	Ink.stroke(self, tp + Vector2(0.0, -ch * 0.46), tp + Vector2(0.0, ch * 0.2), 2.2, Pal.LIGHT if casting else Kit.mark)
 
 
 func draw_glow(ci: CanvasItem) -> void:

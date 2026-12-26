@@ -9,7 +9,8 @@ class_name Prisms
 ##
 ## Rules every prism here follows (design/augments.md §0, BRIEF hard rule 7):
 ##   - Damage spawned from a hook never strikes inside the hook: it goes through world.defer().
-##     It is src &"proc", except 칼날 궤도 (&"summon"), 섬광 질주 (&"dash") and the 쌍격 repeat
+##     It is src &"proc", except 칼날 궤도 (&"summon"), 섬광 질주 (&"dash": the name of that hit
+##     class only — there is no dash in the game, the prism cuts the path the hero RAN) and the 쌍격 repeat
 ##     (&"basic" + echo), exactly as their rows in the spec say.
 ##   - Nothing here listens to &"proc" / &"summon" / echo hits in order to deal damage, so no prism
 ##     can chain into itself or into another prism. 균열 and 처형 react to ANY damage, but they
@@ -30,7 +31,7 @@ class_name Prisms
 ##   신속 (aspd)       검기, 필살, 쌍격 and 충전 come round faster; 칼날 궤도 spins faster
 ##   예리 (crit)       more 균열 and 파열; 필살 doubles a harder crit
 ##   비전 / 순환        과부하, 뇌정 and 충전 turn skills into the main weapon
-##   질풍              more 섬광 질주
+##   질풍              섬광 질주 comes round a little sooner (its run is covered faster)
 ## Shockwaves and 파열 are explosions (Hit.explosion): a pirate's 화약 ignites on them.
 ##
 ## HUD contract (optional; nothing here needs a HUD):
@@ -89,6 +90,8 @@ const FLASH_MULT := 2.2
 const FLASH_RADIUS := 34.0          # × area
 const FLASH_DELAY := 0.15
 const FLASH_REFUND := 0.30
+const FLASH_RUN := 170.0            # px of unbroken running that make one cut (what a dash used to cover)
+const FLASH_CD := 2.5               # seconds between two cuts (what the dash's cooldown used to be)
 const FLASH_STOP := 0.05
 # 처형
 const EXEC_AT := 0.20
@@ -159,9 +162,9 @@ const LIST: Array[Dictionary] = [
 	{"id": &"rift", "name": "균열", "group": "공", "glyph": "균", "build": "치명", "chip": "치명타",
 		"text": "치명타 맞은 적은 받는 피해 +30%\n치명타 확률 +15%",
 		"detail": "치명타 확률 +15%. 어떤 공격이든 치명타에 맞은 적은 3초간 받는 피해 +30%. 다시 맞으면 3초로 갱신."},
-	{"id": &"flash", "name": "섬광 질주", "group": "공", "glyph": "섬", "build": "기동", "chip": "대시",
-		"text": "대시로 베고 지나간다\n맞히면 대시 쿨타임 30% 환급",
-		"detail": "대시가 끝나고 0.15초 뒤, 지나온 길의 적을 공격력 220%로 벤다. 하나라도 맞으면 대시 쿨타임의 30%를 돌려받는다. 여파 카드가 이 피해도 올린다."},
+	{"id": &"flash", "name": "섬광 질주", "group": "공", "glyph": "섬", "build": "기동", "chip": "달리기",
+		"text": "달려 지나온 길을 벤다\n맞히면 다음 섬광이 30% 빨리 온다",
+		"detail": "멈추지 않고 170 거리를 달리면 0.15초 뒤 지나온 길의 적을 공격력 220%로 벤다. 2.5초에 한 번. 하나라도 맞으면 다음 섬광이 30% 빨리 준비된다. 여파 카드가 이 피해도 올린다."},
 	{"id": &"execute", "name": "처형", "group": "공", "glyph": "처", "build": "", "chip": "체력 20% 이하",
 		"text": "체력 20% 이하의 적은 즉사\n보스는 40% 이하에서 받는 피해 +50%",
 		"detail": "피해를 입고 체력이 20% 이하로 남은 적은 즉사한다. 보스와 정예는 즉사하지 않고, 체력 40% 이하에서 받는 피해 +50%."},
@@ -173,7 +176,7 @@ const LIST: Array[Dictionary] = [
 		"detail": "잃은 체력 1%마다 주는 모든 피해 +0.8%. 체력 37% 이하에서 최대 +50%."},
 	{"id": &"burst", "name": "파열", "group": "공", "glyph": "파", "build": "치명", "chip": "치명타",
 		"text": "치명타가 주변으로 터진다\n치명타 확률 +15%",
-		"detail": "치명타 확률 +15%. 평타·스킬·대시의 치명타가 맞은 적 주변 70 범위에 그 피해의 60%를 퍼뜨린다. 한 번에 3곳까지. 폭발로 취급한다."},
+		"detail": "치명타 확률 +15%. 평타·스킬·섬광 질주의 치명타가 맞은 적 주변 70 범위에 그 피해의 60%를 퍼뜨린다. 한 번에 3곳까지. 폭발로 취급한다."},
 	{"id": &"frenzy", "name": "광란", "group": "공", "glyph": "광", "build": "평타", "chip": "처치",
 		"text": "처치할 때마다 공격 속도 +10%\n5번까지 쌓이고 4초 유지",
 		"detail": "적을 처치할 때마다 공격 속도 +10%(최대 5번, +50%). 4초 안에 다시 처치하면 이어진다. 보스는 체력 8%마다 처치 1번으로 친다."},
@@ -182,7 +185,7 @@ const LIST: Array[Dictionary] = [
 		"detail": "평타 한 번이 맞을 때마다 스킬과 유산 스킬의 쿨타임이 1초 줄어든다. 쿨타임이 기본의 40%(최소 1.5초) 밑으로는 줄지 않는다."},
 	{"id": &"barrier", "name": "결정 방벽", "group": "방", "glyph": "결", "build": "생존", "chip": "7초 무피격",
 		"text": "7초간 안 맞으면 보호막\n깨질 때 터진다",
-		"detail": "스테이지 시작과 7초 무피격 때 최대 체력 18% 보호막. 깨지면 150 범위에 공격력 200% 피해와 0.5초 기절(보스 제외)."},
+		"detail": "라운드 시작과 7초 무피격 때 최대 체력 18% 보호막. 깨지면 150 범위에 공격력 200% 피해와 0.5초 기절(보스 제외)."},
 	{"id": &"undying", "name": "불사", "group": "방", "glyph": "불", "build": "생존", "chip": "치명상",
 		"text": "죽음을 한 번 버틴다\n보스를 넘으면 다시 준비된다",
 		"detail": "죽을 피해를 막고 체력 30%로 버틴다. 2초 무적, 160 범위에 공격력 300% 충격파가 적을 밀어낸다. 보스 스테이지를 넘길 때마다 다시 준비된다."},
@@ -698,37 +701,49 @@ static func _rift(p: Player) -> void:
 	p.on(&"crit", on_crit, &"prism")
 
 
-# --- 섬광 질주: the dash cuts everything it passed through ----------------------------------------------------
+# --- 섬광 질주: the path the hero RAN is cut ---------------------------------------------------------------------
+# There is no dash in the game. The prism keeps its rule with the thing the player does instead: an
+# unbroken run of FLASH_RUN px (what a dash used to cover) cuts everything on the stretch just run,
+# FLASH_DELAY later, at most once every FLASH_CD seconds (what the dash's cooldown used to be); a cut
+# that hits brings the next one FLASH_REFUND sooner.
 
 static func _flash(p: Player) -> void:
-	var on_start := func(_dir: Vector2) -> void:
-		# iridescent afterimages while the dash is moving
-		for k in 3:
-			p.world.defer(0.04 * (k + 1), func() -> void:
-				if not p.dead and p.acting() and p.act.get("kind", &"") == &"dash":
-					_fx_flash_ghost(p, k))
-	var on_dash := func(from: Vector2, to: Vector2) -> void:
-		if from.distance_to(to) < 12.0:
+	var st := {"from": p.position, "ready_at": 0.0}
+	var on_update := func(_dt: float) -> void:
+		if p.dead:
 			return
-		var dir := (to - from).normalized()
+		var top := p.stats.get_stat(&"move")
+		var from: Vector2 = st.from
+		var run := p.position - from
+		var ready_at: float = st.ready_at
+		if G.t < ready_at or p.vel.length_squared() < top * top * 0.25 or p.vel.dot(run) < 0.0:
+			st.from = p.position                      # not back yet, standing, or turned round: the run starts over here
+			return
+		var d := run.length()
+		if d < FLASH_RUN:
+			return
+		var to := p.position
+		var dir := run / d
+		st.from = to
+		st.ready_at = G.t + FLASH_CD
+		_fx_flash_ghost(p, 0)
 		_fx_flash_hang(from, to)                      # the cut hangs in the air first ...
-		var land := func() -> void:                   # ... and lands 0.15 s after the dash ended
+		var land := func() -> void:                   # ... and lands 0.15 s later
 			if p.dead:
 				return
-			# a prism's damage: 여파 raises it although it is a direct (dash) hit
+			# a prism's damage: 여파 raises it although it is a direct hit (hit class &"dash")
 			var h := Hit.make(&"dash", FLASH_MULT * p.stats.get_stat(&"proc_dmg"), &"blade").with_dir(dir).with_tag(&"prism_flash")
 			var n := p.world.strike_capsule(from, to, FLASH_RADIUS * p.area(), h)
 			Sfx.play(&"slash", 0.8, 1.2)
 			_fx_flash_cut(from, to, n > 0)
 			if n <= 0:
 				return
-			p.cd_dash.refund_frac(FLASH_REFUND)
+			st.ready_at = float(st.ready_at) - FLASH_CD * FLASH_REFUND
 			p.world.add_hitstop(FLASH_STOP)
 			_fx_flash_refund(p)
 			_pulse(p, &"flash")
 		p.world.defer(FLASH_DELAY, land)
-	p.on(&"dash_start", on_start, &"prism")
-	p.on(&"dash", on_dash, &"prism")
+	p.on(&"update", on_update, &"prism")
 
 
 # --- 처형: the last fifth of an enemy's health does not exist ---------------------------------------------------
@@ -1387,12 +1402,12 @@ static func _draw_rifts(m: RiftMarks) -> void:
 
 # --- 섬광 질주 ---
 
-## An iridescent afterimage during the dash (k = 0..2).
+## An iridescent afterimage where the run that makes the cut ends (k = 0..2).
 static func _fx_flash_ghost(p: Player, k: int) -> void:
 	G.fx.ghost(p, 0.3, _c(k), 0.6)
 
 
-## The dash just ended: the cut hangs in the air along the path for 0.15 s.
+## The run is long enough: the cut hangs in the air along the path for 0.15 s.
 static func _fx_flash_hang(from: Vector2, to: Vector2) -> void:
 	var up := Vector2(0, -46)
 	var n := (to - from).normalized().orthogonal()
@@ -1401,7 +1416,7 @@ static func _fx_flash_hang(from: Vector2, to: Vector2) -> void:
 		G.fx.line(from + up + o, to + up + o, _c(k), 3.5, 0.2)
 
 
-## The delayed cut lands along the dash path.
+## The delayed cut lands along the path that was run.
 static func _fx_flash_cut(from: Vector2, to: Vector2, hit_any: bool) -> void:
 	var up := Vector2(0, -46)
 	var dir := (to - from).normalized()
@@ -1413,7 +1428,7 @@ static func _fx_flash_cut(from: Vector2, to: Vector2, hit_any: bool) -> void:
 		_fx_sparks((from + to) * 0.5 + up, dir, 3, 560.0, 0.5)
 
 
-## The cut hit something: 30 % of the dash cooldown comes back.
+## The cut hit something: the next one comes 30 % sooner.
 static func _fx_flash_refund(p: Player) -> void:
 	_fx_ring(p.position, 34.0, 12.0, 0.2, 3.0, 0.5, true)
 

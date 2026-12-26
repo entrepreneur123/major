@@ -724,14 +724,14 @@ static func _build() -> Array:
 			W(SIDES, pair(CHARGER, 232, -40) + pair(SLINGER, 238, 140)),
 		], {"boss": true}),
 		# 13 — awakening stage, 저격수 debut: a real crowd for the new power, two red lines over it.
-		S("저격수 둘과 대군 — 붉은 선이 멈추는 순간 회피", [
+		S("저격수 둘과 대군 — 붉은 선이 멈추면 옆으로", [
 			W(STAND, pair(SNIPER, 240, -272) + block(SLIME, 4, 3, 0, -270, 100, 82) + row(GRUNT, 5, -85, 112), {"left": 5, "time": 22.0}),
 			W(SIDES, col(GRUNT, 3, -238, -150, 150) + col(GRUNT, 3, 238, -150, 150), {"time": 0.6}),
 			W(BOTTOM, at(SNIPER, 0, 425) + pair(BOMBER, 160, 420)),
 		]),
 		# 14 — 암살자 debut: two shadows in front of two ranks of blades and a row of throwers. Never
 		#      more than two shadows at once — only one of them may be "behind you" at a time.
-		S("암살자 둘 — 사라지면 등 뒤다, 나타나는 순간 굴러라", [
+		S("암살자 둘 — 사라지면 등 뒤다, 멈추지 마라", [
 			W(STAND, pair(STALKER, 220, -150) + block(GRUNT, 4, 2, 0, -280, 116, 84) + row(SLINGER, 3, -388, 190), {"left": 4, "time": 24.0}),
 			W(SIDES, pair(BOMBER, 235, -90) + pair(SLIME, 235, 60), {"time": 0.6}),
 			W(TOP, row(SHIELD, 2, -340, 240) + at(STALKER, 0, -300)),
@@ -760,7 +760,7 @@ static func _build() -> Array:
 		]),
 		# 18 — boss slot, 거한 debut: the wall in the middle of everything the run has shown. The one
 		#      mortar and the banner come last, from the top, when there is room to go and get them.
-		S("거한과 온 군세 — 충격파 고리는 회피로 뚫어라", [
+		S("거한과 온 군세 — 내려찍기 전에 멀리 달아나라", [
 			W(STAND, champ(BRUTE, 0, -258, &"", "거한", {"hp_mul": 1.7, "size": 1.12}) + pair(SLINGER, 105, -388) + pair(SHIELD, 100, -150)
 				+ block(GRUNT, 2, 3, -215, -270, 90, 84) + block(GRUNT, 2, 3, 215, -270, 90, 84) + row(BOMBER, 4, -55, 150) + row(SLIME, 5, 10, 120), {"left": 7, "time": 26.0}),
 			W(SIDES, pair(CHARGER, 232, 30) + at(STALKER, -235, 170) + at(GRUNT, 235, 170), {"time": 0.8}),

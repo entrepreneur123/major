@@ -57,16 +57,20 @@ func tip() -> Vector2:
 
 
 # --- drawing ------------------------------------------------------------------------------------------
-# The drawn shape IS the hit area, flat, in the one danger red:
-#   a light wash over the whole area from the first frame (where),
-#   a stronger fill that grows from the origin and reaches the edge exactly when it fires (when),
-#   a clean outline whose OUTER edge is the true edge,
-#   the whole shape solid for two frames when it fires.
+# DANGER IS RED AND ONLY RED. The drawn shape IS the hit area, in flat OPAQUE tints of the one
+# danger red — nothing see-through, so it reads the same on the white field and under any effect,
+# and nothing a player's own effect ever looks like (those are ink, white and the job's accent):
+#   WHERE   the whole area in a pale red from the first frame, inside a thin red outline whose
+#           OUTER edge is the true edge;
+#   WHEN    a stronger red that grows from the origin and reaches the edge exactly when it fires;
+#   HOT     the last 0.08 s: the whole area one strong red inside a heavier outline — "now";
+#   FIRED   solid red for two frames.
 
 const LINE_W := 3.0            # outline weight, world px
-const WASH := 0.10             # alpha of the whole-area wash
-const CLOCK := 0.24            # alpha of the growing fill (on top of the wash)
-const HOT := 0.34              # alpha of the full fill in the last 0.08 s
+const WASH := 0.13             # how red the whole-area tint is (0 = white, 1 = the danger red)
+const CLOCK := 0.4             # the growing fill
+const HOT := 0.72              # the whole area in its last 0.08 s
+const HOT_T := 0.08
 const FLASH_T := 0.03          # seconds the area stays solid once it fires: 2 frames (longer under hitstop)
 const STAMP_T := 0.10          # the outline lands thick and settles: draws the eye, never lies about the size
 
@@ -81,12 +85,13 @@ func paint(ci: CanvasItem) -> void:
 			_fill(ci, 1.0, red)
 		return
 	var f := frac()
-	var hot := dur - t <= 0.08
-	_fill(ci, 1.0, Pal.a(red, WASH))
+	var hot := dur - t <= HOT_T
 	if hot:
-		_fill(ci, 1.0, Pal.a(red, HOT))
-	else:
-		_fill(ci, f, Pal.a(red, CLOCK))
+		_fill(ci, 1.0, Pal.tint(red, HOT))
+		_outline(ci, LINE_W + 2.0, red)
+		return
+	_fill(ci, 1.0, Pal.tint(red, WASH))
+	_fill(ci, f, Pal.tint(red, CLOCK))
 	var lw := LINE_W + 3.0 * (1.0 - Mx.ease(Mx.E.OUT_CUBIC, t / STAMP_T))
 	_outline(ci, lw, red)
 

@@ -90,8 +90,8 @@ func on_flinch() -> void:
 
 
 # ======== LOOK ========
-# A stick body with a solid block of a head and a short blade: the same line as the hero, but only
-# the hero has a hollow round head. What is drawn is authored here from `state` + `st` (the poses
+# A stick body under a pot helmet, with a short blade: the same line as the hero, but only the hero
+# has a bare white head. What is drawn is authored here from `state` + `st` (the poses
 # above the banner still drive `pose` for the logic; the look does not read them), so every beat
 # is exact under hitstop and slow motion:
 #   move     a low hurried run, the blade cocked and bobbing
@@ -102,8 +102,15 @@ func on_flinch() -> void:
 #   recover  sags, spent, with the blade at the ground, then heaves itself back into its stance
 #   struck   folds around the blow, away from where it came from, head and arms trailing
 
-const HEAD_W := 13.0             # half width of the head block
+const HEAD_W := 13.0             # half width of the helmet
 const HEAD_H := 23.0
+## The helmet (px from the head's centre; x = forward, y = up): a pot with a peak over the eyes
+## and a guard down the back of the neck.
+static var HELM: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
+	Vector2(13.5, -3.0), Vector2(8.0, -10.5), Vector2(0.0, -12.0), Vector2(-9.0, -10.5), Vector2(-13.5, -7.0),
+	Vector2(-11.5, 2.0), Vector2(-9.5, 9.0), Vector2(-3.0, 12.6), Vector2(4.0, 12.0), Vector2(9.5, 7.6),
+	Vector2(10.8, 1.0),
+]), 2)
 const BLEND_IN := 0.07           # seconds a new state takes to take over from the last drawn pose
 const SMEAR_T := 0.05            # seconds the blade's smear lives (3 frames)
 const BLADE_L := 40.0            # drawn length of the blade from the fist
@@ -178,21 +185,27 @@ func draw_body() -> void:
 		var tip := _lj.tip(BLADE_L)
 		var a1 := (tip - sh).angle()
 		Ink.crescent(self, sh, sh.distance_to(tip) + 3.0, a1 - smear, a1 + 0.05, smear_w, c, 0.86, 22)
-	Kit.figure(self, _lj)
-	# the blade: the body's own line, tapering, with a short guard across the fist
+	Kit.figure(self, _lj, Rig.HEAD_NONE)
+	# the blade: a paper-white edge inside one ink contour, with a short guard across the fist
 	var grip := _lj.hand(true)
 	var along := _lj.weapon_dir(true)
 	var across := Vector2(-along.y, along.x)
-	Ink.taper(self, grip - along * 5.0, grip + along * BLADE_L, Kit.lw, 2.0, c)
-	Ink.stroke(self, grip + along * 3.0 - across * 6.5, grip + along * 3.0 + across * 6.5, 4.0, c)
-	Kit.solid_blob(self, Kit.BOX, hd - up * (HEAD_H * 0.5), HEAD_W, HEAD_H, Vector2.ONE, 0.0, 0.0, tilt)
+	Ink.taper(self, grip - along * 5.0, grip + along * BLADE_L, 8.2, 2.8, c)
+	if not Kit.solid:
+		Ink.taper(self, grip + along * 6.5, grip + along * (BLADE_L - 3.5), 3.4, 0.6, Kit.fill)
+	Ink.stroke(self, grip + along * 3.0 - across * 6.0, grip + along * 3.0 + across * 6.0, Kit.lw, c)
+	# the helmet: the grey of the look, one rim line over the eyes
+	var fw := Vector2(-up.y, up.x)
+	Ink.stroke(self, _lj.p[Rig.J_NECK], hd - up * 9.0, Kit.lw, c)
+	Kit.thing(self, HELM, hd, fw, up, Kit.shade)
+	Kit.tick(self, hd - fw * 10.6 + up * 4.6, hd + up * 6.6, hd + fw * 9.8 + up * 3.6)
 	var eye := Kit.AUTO
 	if not preview and dying_t < 0.0 and stagger_t <= 0.0 and stun_t <= 0.0:
 		if state == &"slash":
 			eye = Kit.ANGRY
 		elif state == &"recover" and st > 0.1 and st < 0.5:
 			eye = Kit.SHUT             # spent
-	Kit.eyes_px(self, hd + Vector2(3.5, -1.0).rotated(tilt), 9.0, 2.3, eye, Pal.LIGHT)
+	Kit.eyes_px(self, hd + Vector2(3.5, 1.5).rotated(tilt), 8.4, 2.3, eye)
 
 
 ## Fill _lp with the pose for this frame.

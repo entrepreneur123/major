@@ -4,7 +4,7 @@ extends RefCounted
 ##
 ## ---- ACTION dictionaries (what basic() / skill() / legacy casts return) --------------------------
 ##   "id": StringName            unique per move, e.g. &"ninja_b1"
-##   "kind": StringName          &"basic" | &"skill" | &"sub" | &"other"   (dash is built into Player)
+##   "kind": StringName          &"basic" | &"skill" | &"sub" | &"other"   (there is NO dodge: nothing else exists)
 ##   "dur": float                seconds (at attack speed 1 when "aspd" is true)
 ##   "aspd": bool                true = duration is divided by attack speed (basics). Skills: false.
 ##   "clip": Array               Rig.clip(...) sampled over the action's 0..1 time
@@ -24,10 +24,10 @@ extends RefCounted
 ##                               A BASIC attack's lunge is skipped while the player holds the stick
 ##                               (an auto-attack never drags the hero against the thumb).
 ##   "events": Array             [{"t": 0.3, "fn": func(p: Player) -> void}]  fired once when time passes t (0..1)
-##   "strike_t": float           fraction of the first strike. A dash may cancel BEFORE it (default: first event)
-##   "cancel": float             from this fraction on, the next basic / skill / dash may cancel (default 0.7)
-##   "dash_cancel": bool         allow the pre-strike dash cancel (default true for basics, false otherwise)
-##   "iframes": Array            [from, to] fractions: invulnerable
+##   "strike_t": float           fraction of the first strike (default: first event)
+##   "cancel": float             from this fraction on, the next basic / skill may cancel (default 0.7)
+##   "dash_cancel": bool         IGNORED (the dash is gone); old action tables may still carry it
+##   "iframes": Array            [from, to] fractions: invulnerable (a skill's own cast, never a dodge)
 ##   "armor": Array              [from, to] fractions: super armor (no flinch / knockback)
 ##   "hide": Array               [from, to] fractions: the body is not drawn (blinks)
 ##   "on_start": Callable        func(p: Player)
@@ -52,9 +52,8 @@ extends RefCounted
 ##   &"crit"         func(h: Hit, e: Enemy)
 ##   &"kill"         func(h: Hit, e: Enemy)
 ##   &"skill"        func(kind: StringName)     a skill (&"skill") or legacy skill (&"sub") was cast
-##   &"dash_start"   func(dir: Vector2)
-##   &"dash"         func(from: Vector2, to: Vector2)   dash finished
-##   &"dodge"        func(h: Hit)               an enemy hit was avoided by i-frames
+##   &"dash_start" / &"dash" / &"dodge"         NEVER FIRED any more (the dash is gone). Registering one is
+##                                              harmless; give the effect another trigger instead.
 ##   &"pre_hurt"     func(h: Hit)               before the player takes damage; may reduce h.amount
 ##   &"hurt"         func(h: Hit)               after the player took damage
 ##   &"fatal"        func(h: Hit) -> bool       return true to survive (the first hook that does consumes it)
@@ -79,7 +78,9 @@ var tags: String = ""            # e.g. "근접 / 암살 / 기동"
 var tagline: String = ""         # one-line pitch for the card
 var glyph: String = "직"         # one heavy Hangul syllable used as the icon
 var base_stats: Dictionary = {}  # overrides on Stats.DEFAULT_BASE
-var skill_label: String = ""     # text on the SKILL button ("" = no skill)
+var skill_label: String = ""     # the skill's NAME ("" = no skill, and then no button). Cards use it; the button shows no text
+var skill_icon: StringName = &"" # the picture on the SKILL button: an id of src/ui/skill_icons.gd. The awakened
+                                 # picture is looked up as "<id>_awake" (&"" or an unknown id draws a plain burst)
 var skill_cd: float = 8.0
 var combo_len: int = 3
 var aim_range: float = 230.0

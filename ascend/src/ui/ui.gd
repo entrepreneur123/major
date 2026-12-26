@@ -47,6 +47,7 @@ var _pending_at: float = -1.0
 var _last_rt: float = 0.0
 var _safe_seen := Rect2i()          # the display's safe area at the last measure() (mobile)
 var _safe_poll: float = 0.0
+var _run_best: int = -1             # Save.best_stage when this run started (the result page's 신기록)
 
 
 func _ready() -> void:
@@ -230,9 +231,14 @@ func open_result(res: Dictionary) -> void:
 	var s := _open(RESULT)
 	if s == null:
 		return
+	# The Director stores the record at every round's CLEAR, so its own "new_record" at the hero's
+	# death always finds the record already there. What the page wants to know is whether this run
+	# got further than the best one before it: compare with the record the run started from.
+	if _run_best >= 0 and int(res.get("stage", 1)) - 1 > _run_best:
+		res["new_record"] = true
 	s.call("setup", res)
-	if pad != null:
-		pad.visible = false
+	# the result is a page of its own: no HUD and no buttons over it (its white sheet covers the field)
+	_show_play_ui(false)
 	show_screen(s)
 
 
@@ -282,6 +288,7 @@ func toast(text: String) -> void:
 
 
 func on_run_start() -> void:
+	_run_best = Save.best_stage
 	close_screen()
 	_show_play_ui(true)
 	if hud != null:

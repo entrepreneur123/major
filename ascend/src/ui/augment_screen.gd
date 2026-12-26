@@ -1,38 +1,41 @@
 extends UiScreen
-## Augment round. The fight pauses, the court washes out to white, and the hand is laid out as a
-## plain vertical list anchored to the bottom of the screen (where the thumb is):
+## Augment round — the heart of the game: the fight pauses, the field washes out to white and the
+## hand is laid out as a quiet list anchored to the bottom of the screen (where the thumb is):
 ##
 ##     직업 선택
-##     ┌────────┬──────────────────────────────┐
-##     │ figure │ 근접 / 암살 / 기동             │   a card = an outlined rectangle: a drawing, a
-##     │        │ 닌자                          │   small caption, the name in heavy type and one
-##     │        │ 빠르게 베고, 낙인을 터뜨린다.    │   or two short lines of what it does
-##     └────────┴──────────────────────────────┘
-##     … up to six cards, five without any squeeze at 720 × 1280 …
-##     [ 새로고침 1 ]  [          선택          ]
+##     ╭──────────────────────────────────────╮
+##     │ ╭──────╮                      meta ◆ │   a card = one rounded panel with a thin outline:
+##     │ │ pic  │  이름                        │   a small PICTURE on a flat tile, the name large,
+##     │ ╰──────╯  효과 한 줄                   │   one short line of what it does (two at most),
+##     ╰──────────────────────────────────────╯   one small mark for the rarity (gold = the rarest)
+##     … five cards; the job round shows only the real jobs, as larger cards …
+##     ( 새로고침 1 ) (          선택          )
 ##
-## Tap a card = select: it inverts (black fill, white text). A job card keeps its figure on white and
-## the figure starts swinging its combo. A second tap on the card, or 선택, confirms — there is no
-## way to pick by accident. 새로고침 shows what is left and is dead after its one use per run; it
-## sweeps the old hand off to the left and the new one pops in.
-## Cards pop in staggered (< 0.3 s). The pick is a hit, 0.27 s in all: the chosen card kicks, speed
-## lines shoot from its edges and the other cards are blown off the screen (PICK_HIT); then it pulls
-## back a little and shoots into the hero as a streak while the wash clears (PICK_DIVE). The
-## Director's own beat takes over from there.
+## The picture (CardArt): a job card shows the hero in that job's hat and weapon — the game's own
+## figure, breathing, and swinging its combo once it is selected; an inherited trait, a stat and a
+## prism each have a drawing of their own.
+## Tap a card = select: it lifts, its outline goes thick, its tile takes the accent and a tick appears;
+## the others step back. A second tap on it, or 선택, confirms — there is no way to pick by accident.
+## 새로고침 shows what is left and is dead after its one use per run.
+## The pick is a hit, 0.27 s in all: the chosen card kicks, speed lines shoot from its edges and the
+## other cards are blown off the screen (PICK_HIT); then it shoots into the hero as a streak while the
+## wash clears (PICK_DIVE). The Director's own beat takes over from there.
 ##
 ## What a card dictionary needs (see Deck): "kind" ("job" | "legacy" | "stat" | "prism"), "name",
-## "head" (the small caption), its copy — "lines" (at most two short lines, each drawn on its own
-## line; a real job's card shows its one-line "detail" pitch instead), "glyph" (one syllable, the
-## drawing of a card without a figure), "tier" (stat cards: 0 / 1 / 2), "job_id" (job and legacy
-## cards: whose figure to draw). "locked" cards are not shown.
+## "head" (meta), its copy — "lines" (at most two short lines; a real job's card shows its one-line
+## "detail" pitch instead), "tier" (stat cards: 0 / 1 / 2), "job_id" (job and legacy cards), and the
+## ids CardArt reads ("stat_id", "prism_id", "id"). "locked" cards are not shown; neither, in the job
+## round (info.round == Cfg.Round.JOB), is a job card without a job ("방랑") while real jobs are dealt.
 
-const CARD_GAP := 12.0
-const CARD_H_FIG := 300.0          # tallest a figure card gets (a hand of three jobs)
-const CARD_H_TXT := 200.0          # tallest a glyph card gets
+const CARD_GAP := 14.0
+const CARD_H_JOB := 320.0          # tallest a job card gets (a hand of three jobs)
+const CARD_H := 196.0              # tallest any other card gets
 const CARD_H_MIN := 124.0
-const CELL_TXT := 140.0            # width of the drawing cell of a glyph card
-const TEXT_PAD := 24.0             # around the words in their half of the card
-const RR_W := 232.0                # 새로고침 button
+const PAD := 14.0                  # card edge → picture tile
+const TEXT_GAP := 26.0             # tile → words
+const TEXT_R := 24.0               # words → card edge
+const NAME_JOB := 48               # a job's name (a larger card)
+const RR_W := 224.0                # 새로고침 button
 const T_FIRST := 0.03              # first card's entrance; the rest follow within 0.12 s
 const SWAP_OUT := 0.12             # 새로고침: the old hand is swept away in this long
 const PICK_HIT := 0.1              # the chosen card lands its hit …
@@ -54,7 +57,10 @@ enum { IDLE, SWAP, PICK }
 
 class Card:
 	var data: Dictionary
-	var fig: bool = false                 # draws a job's figure (else one big syllable)
+	var kind: String = ""
+	var fig: bool = false                 # its picture is a job's figure (else a CardArt drawing)
+	var art: StringName = &""             # CardArt picture id
+	var accent: Color = UiKit.INK
 	var job: Job = null
 	var pose := Rig.new_pose()
 	var from := Rig.new_pose()
@@ -65,19 +71,53 @@ class Card:
 	var clip_t: float = 0.0
 	var blend: float = 0.0
 	var rect := Rect2()
-	var cell_w: float = 140.0
+	var side: float = 140.0               # the picture tile
 	var born: float = 0.0
 	var sel_t: float = -9.0               # screen time of its selection (pop)
 	var tier: int = 0
-	var cap: String = ""
+	var meta: String = ""
+	var meta_w: float = 0.0
+	var cap: String = ""                  # a job's tags, under its pitch
 	var title: String = ""
 	var title_fs: int = UiKit.T_NAME
 	var body := PackedStringArray()
 	var body_fs: int = UiKit.T_BODY
-	var glyph: String = ""
-	var glyph_fs: int = 88
-	var glyph_w: float = 0.0
 	var text_h: float = 0.0
+	# where it is this frame (worked out in tick, used by _draw and by the figure's clip cell)
+	var mid := Vector2.ZERO
+	var sc: float = 1.0
+	var rot: float = 0.0
+	var on: bool = false
+	var dim: float = 0.0
+	var cell: Control = null              # the clipped stage its figure is drawn on
+
+
+## The stage of a card's figure: a clipping box with one painter in it, so a swing that leaves the
+## tile is cut at its edge.
+class FigCell extends Control:
+	var paint := FigPaint.new()
+
+	func _init() -> void:
+		clip_contents = true
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		paint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		paint.material = Ink.mat()
+		add_child(paint)
+
+
+class FigPaint extends Control:
+	var card: Card = null
+	var fs: float = 1.0
+
+	func _draw() -> void:
+		if card == null or card.job == null:
+			return
+		var s := card.side
+		UiKit.figure(self, card.job, card.j, Vector2(s * 0.5 - 5.0 * fs, s * 0.87), fs)
+		# another card is chosen: this one steps back (a sheet over it — fading the figure itself would
+		# show every joint through its limbs)
+		if card.dim > 0.01:
+			Ink.rrect(self, Rect2(0.0, 0.0, s, s), UiKit.RADIUS_S, UiKit.a(UiKit.PAPER, 0.62 * card.dim))
 
 
 var _info: Dictionary = {}
@@ -94,6 +134,8 @@ var _btn_rr: UiKit.Btn
 var _dive_to := Vector2(360.0, 900.0)
 var _hand_t0: float = 0.0            # screen time at which the current hand started to enter
 var _done: bool = false
+var _hero_accent: Color = UiKit.INK
+var _any_fig: bool = false
 
 
 func setup(info: Dictionary, on_pick: Callable) -> void:
@@ -110,13 +152,24 @@ func setup(info: Dictionary, on_pick: Callable) -> void:
 	var can: bool = info.get("can_reroll", false)
 	_btn_rr.shown = can or _left <= 0
 	_btn_rr.enabled = can and _left > 0
+	if G.player != null and G.player.job != null:
+		_hero_accent = CardArt.accent_of(G.player.job.id)
 	_take_hand(info.get("cards", []))
 
 
 func _take_hand(hand: Array) -> void:
+	for old in _cards:
+		if old.cell != null:
+			old.cell.queue_free()
 	_cards.clear()
 	_sel = -1
-	live = false
+	_any_fig = false
+	# the job round shows the real jobs only: a job card without a job (방랑) is filler there
+	var real_jobs := false
+	if int(_info.get("round", Cfg.Round.NONE)) == Cfg.Round.JOB:
+		for raw: Variant in hand:
+			if raw is Dictionary and String((raw as Dictionary).get("kind", "")) == "job" and (raw as Dictionary).get("job_id", &"") != &"":
+				real_jobs = true
 	for raw: Variant in hand:
 		if not (raw is Dictionary):
 			continue
@@ -125,20 +178,40 @@ func _take_hand(hand: Array) -> void:
 			continue
 		var c := Card.new()
 		c.data = d
-		var kind := String(d.get("kind", ""))
-		c.title = String(d.get("name", ""))
-		c.cap = String(d.get("head", ""))
-		c.tier = int(d.get("tier", 0)) if kind == "stat" else 0
-		c.glyph = String(d.get("glyph", ""))
-		if c.glyph == "":
-			c.glyph = c.title.substr(0, 1)
+		c.kind = String(d.get("kind", ""))
 		var job_id: StringName = d.get("job_id", &"")
-		if (kind == "job" or kind == "legacy") and job_id != &"" and JobDB.exists(job_id):
-			c.job = JobDB.create(job_id)
-			c.fig = c.job != null
+		if real_jobs and c.kind == "job" and job_id == &"":
+			continue
+		c.title = String(d.get("name", ""))
+		c.tier = int(d.get("tier", 0)) if c.kind == "stat" else 0
+		c.accent = _hero_accent
+		c.art = CardArt.id_of(d)
+		var head := String(d.get("head", ""))
+		match c.kind:
+			"job":
+				if job_id != &"":
+					c.cap = head          # a job's tags, under its pitch
+				else:
+					c.meta = head
+			"stat":
+				c.meta = head if c.tier > 0 else ""
+			"prism":
+				c.meta = head.get_slice(" · ", 1) if head.contains(" · ") else ""
+			_:
+				c.meta = head
+		if (c.kind == "job" or c.kind == "legacy") and job_id != &"" and JobDB.exists(job_id):
+			c.accent = CardArt.accent_of(job_id)
+			if c.kind == "job" or c.art == &"generic":
+				c.job = JobDB.create(job_id)
+				c.fig = c.job != null
 		if c.fig:
 			Rig.copy(c.pose, c.job.stance)
-			live = true                  # figures breathe: redraw every frame
+			Rig.solve(c.pose, c.j)
+			c.cell = FigCell.new()
+			(c.cell as FigCell).paint.card = c
+			c.cell.visible = false
+			add_child(c.cell)
+			_any_fig = true
 		_cards.append(c)
 
 
@@ -147,7 +220,7 @@ func _take_hand(hand: Array) -> void:
 ## equipped; steps that are posed by a function of the live player are skipped.
 func _load_combo(c: Card) -> void:
 	c.combo_read = true
-	if G.player == null or String(c.data.get("kind", "")) != "job":
+	if G.player == null or c.kind != "job":
 		return
 	for hit_i in clampi(c.job.combo_len, 0, 6):
 		var act: Dictionary = c.job.basic(G.player, hit_i)
@@ -190,38 +263,44 @@ func layout() -> void:
 		_btn_ok.rect = Rect2(x0, btn_y, w, UiKit.BTN_H)
 	var n := maxi(1, _cards.size())
 	var cards_bottom := btn_y - 24.0
-	var head_h := float(UiKit.T_HEAD) + 24.0
+	var head_h := float(UiKit.T_TITLE) + 26.0
 	var avail := cards_bottom - (ui.my + 16.0 + head_h)
-	var any_fig := false
+	var jobs := n <= 3
 	for c in _cards:
-		any_fig = any_fig or c.fig
-	var h := clampf(floorf((avail - CARD_GAP * (n - 1)) / n), CARD_H_MIN, CARD_H_FIG if any_fig else CARD_H_TXT)
+		jobs = jobs and c.kind == "job"
+	var h := clampf(floorf((avail - CARD_GAP * (n - 1)) / n), CARD_H_MIN, CARD_H_JOB if jobs else CARD_H)
 	var top := cards_bottom - (h * n + CARD_GAP * (n - 1))
 	_title_at = Vector2(x0, top - head_h)
 	var gap_t := minf(UiKit.STAGGER, 0.12 / maxf(1.0, n - 1.0))
+	var pad := PAD if h < 240.0 else 18.0
 	for i in _cards.size():
 		var c := _cards[i]
 		c.rect = Rect2(x0, top + (h + CARD_GAP) * i, w, h)
 		c.born = _hand_t0 + T_FIRST + gap_t * i
-		# one drawing column for the whole hand, so every card's words start on the same line
-		c.cell_w = clampf(h * 0.8, CELL_TXT, 232.0) if any_fig else CELL_TXT
-		var tw_max := w - c.cell_w - TEXT_PAD * 2.0
-		c.title_fs = UiKit.fit(c.title, UiKit.T_NAME, tw_max, true, UiKit.T_BODY)
+		c.side = h - pad * 2.0
+		var tw_max := w - pad - c.side - TEXT_GAP - TEXT_R
+		c.meta_w = UiKit.tw(c.meta, UiKit.T_CAP, false)
+		c.title_fs = UiKit.fit(c.title, NAME_JOB if jobs else UiKit.T_NAME, tw_max, false, UiKit.T_BODY)
 		var line := _copy_of(c.data)
 		c.body_fs = UiKit.T_BODY
 		c.body = UiKit.lines_of(line, UiKit.T_BODY, tw_max, false, 3)
-		var room := h - 28.0 - (UiKit.T_CAP + 8.0 if c.cap != "" else 0.0) - c.title_fs - 10.0
+		var cap_h := (UiKit.T_CAP + 12.0) if c.cap != "" else 0.0
+		var room := h - 28.0 - cap_h - c.title_fs - 10.0
 		if c.body.size() > 2 or c.body.size() * 34.0 - 8.0 > room:
 			# too long for two lines at body size: one step down the scale instead of cutting copy
 			c.body_fs = UiKit.T_CAP
 			c.body = UiKit.lines_of(line, UiKit.T_CAP, tw_max, false, 3 if room >= 3.0 * 29.0 - 7.0 else 2)
 		var pitch := float(c.body_fs) * 1.3
-		c.text_h = (UiKit.T_CAP + 8.0 if c.cap != "" else 0.0) + c.title_fs
+		c.text_h = float(c.title_fs) + cap_h
 		if not c.body.is_empty():
 			c.text_h += 10.0 + pitch * c.body.size() - (pitch - c.body_fs)
-		c.glyph_fs = int(minf(96.0, h * 0.5))
-		c.glyph_w = UiKit.tw(c.glyph, c.glyph_fs, true)
+		if c.cell != null:
+			c.cell.size = Vector2(c.side, c.side)
+			var fp := (c.cell as FigCell).paint
+			fp.size = c.cell.size
+			fp.fs = c.side / 150.0
 	_aim_dive()
+	_place_cards()
 
 
 func opened() -> void:
@@ -301,7 +380,7 @@ func _confirm() -> void:
 	touch_anim(PICK_HIT + PICK_DIVE + 0.1)
 
 
-## Where the chosen card dives: the hero on the court.
+## Where the chosen card dives: the hero on the field.
 func _aim_dive() -> void:
 	if G.player != null and G.world != null:
 		var zoom: float = G.world.cam.zoom.x
@@ -370,6 +449,8 @@ func tick(dt: float) -> void:
 			veil = 1.0 - UiKit.prog(_state_t, PICK_HIT, PICK_DIVE * 0.6)
 			if _state_t >= PICK_HIT + PICK_DIVE:
 				_finish(_cards[_sel].data)
+				return
+	_place_cards()
 
 
 ## Idle breathing; the selected job card runs through its basic combo instead.
@@ -397,38 +478,71 @@ func _pose_card(c: Card, selected: bool, dt: float) -> void:
 	Rig.solve(c.pose, c.j)
 
 
+## Where every card is this frame: its centre, scale and tilt, whether it is drawn at all, and how far
+## it has stepped back behind the chosen one. The figures' clip cells follow.
+func _place_cards() -> void:
+	var picking := _state == PICK
+	for i in _cards.size():
+		var c := _cards[i]
+		c.on = t >= c.born
+		c.rot = 0.0
+		c.dim = 0.0
+		var enter := UiKit.pop(UiKit.prog(t, c.born, UiKit.DUR_IN))
+		c.sc = 0.94 + 0.06 * enter
+		c.mid = c.rect.get_center() + Vector2(0.0, 26.0 * (1.0 - enter))
+		if _state == SWAP:
+			# the old hand is swept off to the left, top card first
+			var gone := UiKit.prog(_state_t, 0.012 * i, SWAP_OUT - 0.012 * (_cards.size() - 1))
+			c.mid.x -= gone * gone * (c.rect.end.x + 24.0)
+		elif picking and i == _sel:
+			var home := c.rect.get_center()
+			if _state_t < PICK_HIT:
+				var hit := _state_t / PICK_HIT
+				c.mid = home
+				c.sc = 1.0 + 0.1 * sin(hit * PI * 1.5) * (1.0 - hit)
+			else:
+				var e := _shot(UiKit.prog(_state_t, PICK_HIT, PICK_DIVE))
+				c.mid = _dive_at(home, e)
+				c.sc = 1.0 + 0.66 * minf(e, 0.0)          # gathering: down to 0.92
+				c.on = e <= 0.1                           # then it is a dart (drawn by _draw_pick)
+		elif picking:
+			# Blown off the screen, away from the chosen card: a shove on the first frame, then faster
+			# and faster, tilting as it goes. The further cards go further, so none overlap.
+			var u := UiKit.prog(_state_t, 0.0, BLOWN)
+			c.on = c.on and u < 1.0
+			var side := -1.0 if i < _sel else 1.0
+			var far := 0.7 + 0.2 * absf(float(i - _sel))
+			c.mid.y += side * (0.22 * u + 0.78 * u * u) * canvas().y * far
+			c.rot = side * (0.05 if (i & 1) == 0 else -0.07) * u
+		elif i == _sel:
+			# chosen: it lifts a little and stays lifted
+			var up := UiKit.out(UiKit.prog(t, c.sel_t, 0.12))
+			c.sc *= 1.0 + 0.018 * up + 0.02 * sin(UiKit.prog(t, c.sel_t, 0.18) * PI)
+			c.mid.y -= 3.0 * up
+		elif _sel >= 0:
+			c.dim = UiKit.out(UiKit.prog(t, _cards[_sel].sel_t, 0.1))
+		if c.cell != null:
+			c.cell.visible = c.on
+			if c.on:
+				var pad := (c.rect.size.y - c.side) * 0.5
+				var tl := Vector2(-c.rect.size.x * 0.5 + pad, -c.rect.size.y * 0.5 + pad)
+				c.cell.position = c.mid + (tl * c.sc).rotated(c.rot)
+				c.cell.rotation = c.rot
+				c.cell.scale = Vector2(c.sc, c.sc)
+				(c.cell as FigCell).paint.queue_redraw()
+
+
 func _draw() -> void:
 	wash()
 	var picking := _state == PICK
 	if not picking:
 		var te := UiKit.out(UiKit.prog(t, 0.0, 0.12))
-		UiKit.text(self, _title_at.x - 18.0 * (1.0 - te), _title_at.y, _title, UiKit.T_HEAD, UiKit.a(UiKit.INK, te))
+		UiKit.text(self, _title_at.x - 14.0 * (1.0 - te), _title_at.y, _title, UiKit.T_TITLE, UiKit.a(UiKit.INK, te), false)
 		draw_buttons()
 	for i in _cards.size():
 		var c := _cards[i]
-		if t < c.born or (picking and i == _sel):
-			continue
-		var enter := UiKit.pop(UiKit.prog(t, c.born, UiKit.DUR_IN))
-		var sc := 0.94 + 0.06 * enter
-		var mid := c.rect.get_center() + Vector2(0.0, 26.0 * (1.0 - enter))
-		var rot := 0.0
-		if _state == SWAP:
-			# the old hand is swept off to the left, top card first
-			var gone := UiKit.prog(_state_t, 0.012 * i, SWAP_OUT - 0.012 * (_cards.size() - 1))
-			mid.x -= gone * gone * (c.rect.end.x + 24.0)
-		elif picking:
-			# Blown off the screen, away from the chosen card: a shove on the first frame, then faster
-			# and faster, tilting as it goes. The further cards go further, so none overlap.
-			var u := UiKit.prog(_state_t, 0.0, BLOWN)
-			if u >= 1.0:
-				continue
-			var side := -1.0 if i < _sel else 1.0
-			var far := 0.7 + 0.2 * absf(float(i - _sel))
-			mid.y += side * (0.22 * u + 0.78 * u * u) * canvas().y * far
-			rot = side * (0.05 if (i & 1) == 0 else -0.07) * u
-		elif i == _sel:
-			sc *= 1.0 + 0.025 * sin(UiKit.prog(t, c.sel_t, 0.16) * PI)
-		_draw_card(c, mid, sc, i == _sel, rot)
+		if c.on:
+			_draw_card(c, i == _sel)
 	if picking and _sel >= 0:
 		_draw_pick(_cards[_sel])
 
@@ -439,22 +553,19 @@ func _draw() -> void:
 func _draw_pick(c: Card) -> void:
 	var home := c.rect.get_center()
 	if _state_t < PICK_HIT:
-		var hit := _state_t / PICK_HIT
-		_draw_card(c, home, 1.0 + 0.1 * sin(hit * PI * 1.5) * (1.0 - hit), true)
-		_draw_burst(c, home, hit)
+		_draw_burst(c, home, _state_t / PICK_HIT)
 		return
 	var u := UiKit.prog(_state_t, PICK_HIT, PICK_DIVE)
 	var e := _shot(u)
-	var at := _dive_at(home, e)
 	if e <= 0.1:
-		_draw_card(c, at, 1.0 + 0.66 * minf(e, 0.0), true)      # gathering: down to 0.92
 		return
+	var at := _dive_at(home, e)
 	var half := _dart(c, e)
 	if half.x < half.y * 1.6:
 		# narrow enough to be a dart: a wedge of a tail back to where it was a frame and a half ago
 		var e0 := maxf(0.0, _shot(maxf(0.0, u - 0.026 / PICK_DIVE)))
 		Ink.taper(self, _dive_at(home, e0), at, minf(half.x, half.y) * 0.5, minf(half.x, half.y) * 2.0, UiKit.INK)
-	UiKit.fill(self, Rect2(at - half, half * 2.0), UiKit.INK)
+	Ink.rrect(self, Rect2(at - half, half * 2.0), minf(UiKit.RADIUS, minf(half.x, half.y)), UiKit.INK)
 
 
 ## Progress of the shot for 0 … 1 of PICK_DIVE: below zero while the card pulls back (to about
@@ -482,48 +593,49 @@ func _dive_at(home: Vector2, e: float) -> Vector2:
 	return home + to * e + bow * sin(e * PI)
 
 
-func _draw_card(c: Card, mid: Vector2, sc: float, selected: bool, rot: float = 0.0) -> void:
+func _draw_card(c: Card, selected: bool) -> void:
 	var half := c.rect.size * 0.5
-	draw_set_transform(mid, rot, Vector2(sc, sc))
 	var r := Rect2(-half, c.rect.size)
-	UiKit.fill(self, r, UiKit.PAPER)
-	var tx := -half.x + c.cell_w            # where the text half starts
-	if c.fig:
-		# A job's figure stands in its own white cell. Selected, the text half inverts and is laid
-		# over the drawing, so a swing that leaves the cell is cut at its edge like a comic frame.
-		var fs := clampf((c.rect.size.y - 52.0) / 140.0, 0.7, 1.75)
-		var feet := mid + (Vector2(-half.x + c.cell_w * 0.5 - 6.0 * fs, half.y - 20.0) * sc).rotated(rot)
-		UiKit.figure(self, c.job, c.j, feet, fs * sc)
-		draw_set_transform(mid, rot, Vector2(sc, sc))
+	var pad := (c.rect.size.y - c.side) * 0.5
+	var tile := Rect2(-half.x + pad, -half.y + pad, c.side, c.side)
+	draw_set_transform(c.mid, c.rot, Vector2(c.sc, c.sc))
+	# the panel: one thin outline; thick when it is the chosen one, pale when another is
+	var line := UiKit.INK.lerp(UiKit.FAINT, c.dim * 0.8)
+	UiKit.panel(self, r, UiKit.PAPER, line, UiKit.LINE_BOLD if selected else UiKit.LINE)
+	# the picture on its flat tile
+	UiKit.panel(self, tile, Pal.tint(c.accent, 0.13) if selected else UiKit.SOFT, Color(0, 0, 0, 0), 0.0, UiKit.RADIUS_S)
+	if not c.fig:
+		var k := c.sc
 		if selected:
-			UiKit.fill(self, Rect2(tx, -half.y, c.rect.size.x - c.cell_w, c.rect.size.y), UiKit.INK)
-	else:
-		# One big syllable. Selected, the whole card inverts and the syllable lands with a kick.
-		if selected:
-			UiKit.fill(self, r, UiKit.INK)
-		var gk := sc * (1.0 + 0.3 * (1.0 - UiKit.pop(UiKit.prog(t, c.sel_t, 0.16)))) if selected else sc
-		draw_set_transform(mid + (Vector2(-half.x + c.cell_w * 0.5, 0.0) * sc).rotated(rot), rot, Vector2(gk, gk))
-		UiKit.text(self, 0.0, -float(c.glyph_fs) * 0.5, c.glyph, c.glyph_fs, UiKit.PAPER if selected else UiKit.INK, true, UiKit.C, c.glyph_w)
-		draw_set_transform(mid, rot, Vector2(sc, sc))
-	UiKit.frame(self, r, UiKit.INK)
-	if c.tier >= 2:
-		UiKit.fill(self, Rect2(-half.x, -half.y, 9.0, c.rect.size.y), Pal.GOLD)
-	elif c.tier == 1 and not selected:
-		UiKit.fill(self, Rect2(-half.x, -half.y, 9.0, c.rect.size.y), UiKit.INK)
-	# the words
-	var ink := UiKit.PAPER if selected else UiKit.INK
-	var soft := UiKit.FAINT if selected else UiKit.GREY
-	var x := tx + TEXT_PAD
+			k *= 1.0 + 0.12 * (1.0 - UiKit.pop(UiKit.prog(t, c.sel_t, 0.16)))
+		CardArt.paint(self, c.art, c.mid + (tile.get_center() * c.sc).rotated(c.rot), c.side * 0.84 * k, c.accent, c.rot)
+		draw_set_transform(c.mid, c.rot, Vector2(c.sc, c.sc))
+	# the words: the name large, one or two short lines under it
+	var x := tile.end.x + TEXT_GAP
 	var y := -c.text_h * 0.5
-	if c.cap != "":
-		UiKit.text(self, x, y, c.cap, UiKit.T_CAP, ink if c.tier > 0 else soft, c.tier > 0)
-		y += UiKit.T_CAP + 8.0
-	UiKit.text(self, x, y, c.title, c.title_fs, ink)
+	UiKit.text(self, x, y, c.title, c.title_fs, UiKit.INK, false)
 	y += c.title_fs + 10.0
 	var pitch := float(c.body_fs) * 1.3
 	for ln in c.body:
-		UiKit.text(self, x, y, ln, c.body_fs, ink, false)
+		UiKit.text(self, x, y, ln, c.body_fs, UiKit.TEXT2, false)
 		y += pitch
+	if c.cap != "":
+		UiKit.text(self, x, y + 12.0 - (pitch - c.body_fs), c.cap, UiKit.T_CAP, UiKit.GREY, false)
+	# top right: the small print and the rarity mark — or, once chosen, the tick
+	var rx := half.x - TEXT_R
+	var ry := -half.y + 20.0
+	if selected:
+		UiKit.check(self, Vector2(rx - 14.0, ry + 16.0), 19.0, c.accent, UiKit.pop(UiKit.prog(t, c.sel_t, 0.16)))
+	else:
+		if c.tier > 0:
+			CardArt.paint(self, &"tier2" if c.tier >= 2 else &"tier1", c.mid + (Vector2(rx - 9.0, ry + 11.0) * c.sc).rotated(c.rot), 26.0 * c.sc, c.accent, c.rot, 2.0)
+			draw_set_transform(c.mid, c.rot, Vector2(c.sc, c.sc))
+			rx -= 28.0
+		if c.meta != "":
+			UiKit.text(self, rx, ry, c.meta, UiKit.T_CAP, UiKit.GREY, false, UiKit.R, c.meta_w)
+	# another card is chosen: this one steps back
+	if c.dim > 0.01:
+		UiKit.panel(self, r.grow(-UiKit.LINE), UiKit.a(UiKit.PAPER, 0.46 * c.dim), Color(0, 0, 0, 0), 0.0, UiKit.RADIUS - UiKit.LINE)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 

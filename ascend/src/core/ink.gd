@@ -23,6 +23,7 @@ class_name Ink
 ##   circles              ring (outline / arc), pie (filled sector with an AA arc edge), sector (hard edge)
 ##   boxes                rect, rrect, rrect_line (radius 0 = a crisp square-cornered frame), quad, tri
 ##   slashes              crescent
+##   DRAWN SHAPES         closed_curve / open_curve (build once) + form / line_form (place, fill, contour); oval
 
 # Legacy colour names (the first, ink-on-paper look). They resolve to today's palette so old code
 # is never beige; NEW CODE NAMES COLOURS THROUGH Pal.* ONLY.
@@ -590,7 +591,8 @@ static func loop(ci: CanvasItem, pts: PackedVector2Array, w: float, col: Color, 
 
 ## An open polyline stroke with round caps; the width runs from `w0` at the first point to `w1`
 ## at the last (w1 < 0 = constant). Curved limbs, tails, whiskers, cords, swooshes.
-static func path(ci: CanvasItem, pts: PackedVector2Array, w0: float, col: Color, w1: float = -1.0, n: int = -1) -> void:
+static func path(ci: CanvasItem, pts: PackedVector2Array, w0: float, col: Color, w1: float = -1.0, n: int = -1,
+		caps: bool = true) -> void:
 	if n < 0:
 		n = pts.size()
 	if n < 2 or w0 <= 0.05:
@@ -598,6 +600,8 @@ static func path(ci: CanvasItem, pts: PackedVector2Array, w0: float, col: Color,
 	if w1 < 0.0:
 		w1 = w0
 	_strip(ci, pts, n, false, w0, w1, col)
+	if not caps:
+		return                     # small marks and ends that something else covers: square ends
 	if w0 > 1.5:
 		disc(ci, pts[0], w0 * 0.5, col)
 	if w1 > 1.5:
@@ -655,6 +659,104 @@ static func _strip(ci: CanvasItem, pts: PackedVector2Array, n: int, closed: bool
 		prev_a = a
 		prev_b = b
 		prev_k = k
+
+
+# --- drawn shapes: contours designed once, placed anywhere ------------------------------------------
+# The game's drawing style is a CONTOUR with a flat fill, never a compass-and-ruler primitive.
+#   static var HAT: PackedVector2Array = Ink.closed_curve(PackedVector2Array([...]))     # ONCE
+#   Ink.form(ci, HAT, at, right, up, Pal.LIGHT, Pal.DARK, Rig.LW)                       # per frame
+# `closed_curve` / `open_curve` run a smooth curve THROUGH a few hand-placed points, so an outline
+# is a handful of numbers and still reads as drawn (bumps, a heavier side, a soft corner).
+
+static var _fb := PackedVector2Array()
+
+
+## A filled ellipse turned to `ax` (unit vector of the axis `r_along` lies on).
+static func oval(ci: CanvasItem, c: Vector2, ax: Vector2, r_along: float, r_across: float, col: Color) -> void:
+	if r_along < MIN_R or r_across < MIN_R:
+		return
+	var u := ax * (r_along + PAD)
+	var v := Vector2(-ax.y, ax.x) * (r_across + PAD)
+	var ku := (r_along + PAD) / r_along
+	var kv := (r_across + PAD) / r_across
+	_p[0] = c - v + u
+	_p[1] = c + v + u
+	_p[2] = c + v - u
+	_p[3] = c - v - u
+	_uv[0] = Vector2(UVO - kv, UVO - ku)
+	_uv[1] = Vector2(UVO + kv, UVO - ku)
+	_uv[2] = Vector2(UVO + kv, UVO + ku)
+	_uv[3] = Vector2(UVO - kv, UVO + ku)
+	_col(col)
+	ci.draw_primitive(_p, _c, _uv)
+
+
+static func _cr(p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2, t: float) -> Vector2:
+	var t2 := t * t
+	var t3 := t2 * t
+	return 0.5 * ((2.0 * p1) + (p2 - p0) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 + (3.0 * p1 - p0 - 3.0 * p2 + p3) * t3)
+
+
+## BUILD ONCE (static var): a smooth closed outline through `ctrl`, `per` points per control point.
+static func closed_curve(ctrl: PackedVector2Array, per: int = 4) -> PackedVector2Array:
+	var n := ctrl.size()
+	var out := PackedVector2Array()
+	for i in n:
+		for q in per:
+			out.append(_cr(ctrl[(i - 1 + n) % n], ctrl[i], ctrl[(i + 1) % n], ctrl[(i + 2) % n], float(q) / float(per)))
+	return out
+
+
+## BUILD ONCE: a smooth open curve through `ctrl` (it starts on the first point, ends on the last).
+static func open_curve(ctrl: PackedVector2Array, per: int = 4) -> PackedVector2Array:
+	var n := ctrl.size()
+	var out := PackedVector2Array()
+	for i in n - 1:
+		for q in per:
+			out.append(_cr(ctrl[maxi(i - 1, 0)], ctrl[i], ctrl[i + 1], ctrl[mini(i + 2, n - 1)], float(q) / float(per)))
+	out.append(ctrl[n - 1])
+	return out
+
+
+static func _place(pts: PackedVector2Array, o: Vector2, bx: Vector2, by: Vector2) -> int:
+	var n := pts.size()
+	if _fb.size() < n:
+		_fb.resize(n)
+	for i in n:
+		var u := pts[i]
+		_fb[i] = o + bx * u.x + by * u.y
+	return n
+
+
+## A designed closed outline at `o`, laid on the basis (bx, by): point = o + bx * x + by * y.
+## `fill` inside (alpha 0 = none), then the contour `w` wide in `line` (w <= 0 = none).
+## The outline must be star-convex around `centre` (given in the outline's own coords).
+static func form(ci: CanvasItem, pts: PackedVector2Array, o: Vector2, bx: Vector2, by: Vector2,
+		fill: Color, line: Color, w: float, centre: Vector2 = Vector2.ZERO, skip: int = 2) -> void:
+	var n := _place(pts, o, bx, by)
+	if fill.a > 0.0:
+		poly(ci, _fb, o + bx * centre.x + by * centre.y, fill, n, skip)
+	if w > 0.0:
+		loop(ci, _fb, w, line, n)
+
+
+## A designed open curve on the same kind of basis: a stroke with round ends, `w0` -> `w1` wide.
+static func line_form(ci: CanvasItem, pts: PackedVector2Array, o: Vector2, bx: Vector2, by: Vector2,
+		w0: float, col: Color, w1: float = -1.0) -> void:
+	var n := _place(pts, o, bx, by)
+	path(ci, _fb, w0, col, w1, n)
+
+
+## A curved stroke from `a` to `b` pulled toward `ctrl` (a grip, a guard, a cord, a tail), round
+## ends; `w1` >= 0 tapers it toward `b`.
+static func bow(ci: CanvasItem, a: Vector2, ctrl: Vector2, b: Vector2, w: float, col: Color, w1: float = -1.0,
+		n: int = 9) -> void:
+	if _fb.size() < n:
+		_fb.resize(n)
+	for i in n:
+		var u := float(i) / float(n - 1)
+		_fb[i] = a.lerp(ctrl, u).lerp(ctrl.lerp(b, u), u)
+	path(ci, _fb, w, col, w1, n)
 
 
 ## Regular-ish ink blot: an ellipse with a few satellite drops. Deterministic from `seed`.

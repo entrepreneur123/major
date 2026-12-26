@@ -1,19 +1,26 @@
 extends UiScreen
-## Pause. A short list anchored to the bottom of the screen:
-##     일시정지
-##     [ 소리        켜짐 ]
-##     [ 진동        켜짐 ]
-##     [ 다시 시작 ] [ 타이틀로 ]
-##     [        계속        ]
+## Pause. One plain panel resting at the bottom of the screen, where the thumb is:
+##     ╭──────────────────────────────╮
+##     │ 일시정지                       │
+##     │ 소리                      (●) │
+##     │ 진동                      (●) │
+##     │ ( 다시 시작 ) ( 타이틀로 )      │
+##     │ (          계속           )   │
+##     ╰──────────────────────────────╯
 ## 다시 시작 and 타이틀로 throw the run away, so each asks once before it does.
 ## Android back / Esc = 계속.
 
 const GAP := 12.0
+const PAD := 28.0                  # panel edge → its content
+const ROW_H := 76.0                # a setting's row
+const BTN := 88.0                  # buttons inside the panel
 
 var _mode: StringName = &"menu"        # &"menu" | &"restart" | &"title"
 var _mode_t: float = 0.0
 var _head: String = "일시정지"
 var _head_at := Vector2.ZERO
+var _panel := Rect2()
+var _rule_y: float = 0.0
 var _b_sound: UiKit.Btn
 var _b_haptic: UiKit.Btn
 var _b_restart: UiKit.Btn
@@ -24,8 +31,8 @@ var _b_yes: UiKit.Btn
 
 
 func setup() -> void:
-	_b_sound = add_button(&"sound", "소리")
-	_b_haptic = add_button(&"haptic", "진동")
+	_b_sound = add_button(&"sound", "소리", UiKit.Btn.ROW)
+	_b_haptic = add_button(&"haptic", "진동", UiKit.Btn.ROW)
 	_b_restart = add_button(&"restart", "다시 시작")
 	_b_title = add_button(&"title", "타이틀로")
 	_b_resume = add_button(&"resume", "계속", UiKit.Btn.SOLID)
@@ -35,8 +42,8 @@ func setup() -> void:
 
 
 func _sync() -> void:
-	_b_sound.set_value("켜짐" if Save.sound else "꺼짐", not Save.sound)
-	_b_haptic.set_value("켜짐" if Save.haptic else "꺼짐", not Save.haptic)
+	_b_sound.set_toggle(Save.sound)
+	_b_haptic.set_toggle(Save.haptic)
 	var menu := _mode == &"menu"
 	for b: UiKit.Btn in [_b_sound, _b_haptic, _b_restart, _b_title, _b_resume]:
 		b.shown = menu
@@ -55,34 +62,34 @@ func _sync() -> void:
 func layout() -> void:
 	var cv := canvas()
 	var col := UiKit.column(cv.x, maxf(UiKit.MARGIN, ui.inset_side + 12.0))
-	var x := col.x
-	var w := col.y
-	var h := UiKit.BTN_H
+	var x := col.x + PAD
+	var w := col.y - PAD * 2.0
 	var half := (w - GAP) * 0.5
-	var y := cv.y - ui.inset_bottom - UiKit.MARGIN - h
-	_b_resume.rect = Rect2(x, y, w, h)
-	_b_no.rect = Rect2(x, y, half, h)
-	_b_yes.rect = Rect2(x + half + GAP, y, half, h)
-	var menu_top := y
+	var bottom := cv.y - ui.inset_bottom - UiKit.MARGIN
+	var y := bottom - PAD - BTN
+	_b_resume.rect = Rect2(x, y, w, BTN)
+	_b_no.rect = Rect2(x, y, half, BTN)
+	_b_yes.rect = Rect2(x + half + GAP, y, half, BTN)
+	_rule_y = -1.0
 	if _mode == &"menu":
-		y -= h + GAP
-		_b_restart.rect = Rect2(x, y, half, h)
-		_b_title.rect = Rect2(x + half + GAP, y, half, h)
-		y -= h + UiKit.GAP * 2.0
-		_b_haptic.rect = Rect2(x, y, w, h)
-		y -= h + GAP
-		_b_sound.rect = Rect2(x, y, w, h)
-		menu_top = y
-	_head_at = Vector2(x, menu_top - 28.0 - UiKit.T_HEAD)
+		y -= BTN + GAP
+		_b_restart.rect = Rect2(x, y, half, BTN)
+		_b_title.rect = Rect2(x + half + GAP, y, half, BTN)
+		y -= ROW_H + 20.0
+		_b_haptic.rect = Rect2(x, y, w, ROW_H)
+		_rule_y = y
+		y -= ROW_H
+		_b_sound.rect = Rect2(x, y, w, ROW_H)
+	y -= 20.0 + UiKit.T_TITLE
+	_head_at = Vector2(x, y)
+	_panel = Rect2(col.x, y - PAD - 4.0, col.y, bottom - (y - PAD - 4.0))
 
 
 func opened() -> void:
 	lock_until = 0.12
 	anim_until = 0.4
-	var i := 0
 	for b in buttons:
-		b.born = 0.04 + 0.02 * i
-		i += 1
+		b.born = 0.0
 
 
 func pressed_button(id: StringName) -> void:
@@ -107,7 +114,7 @@ func pressed_button(id: StringName) -> void:
 				ui.restart()
 			else:
 				ui.go_title()
-	queue_redraw()
+	touch_anim(0.2)
 
 
 func _enter(mode: StringName) -> void:
@@ -115,8 +122,6 @@ func _enter(mode: StringName) -> void:
 	_mode_t = t
 	_sync()
 	layout()
-	for b in buttons:
-		b.born = t
 	touch_anim(0.3)
 
 
@@ -136,6 +141,9 @@ func back() -> bool:
 
 func _draw() -> void:
 	wash()
+	UiKit.panel(self, _panel)
 	var e := UiKit.out(UiKit.prog(t, _mode_t, 0.1))
-	UiKit.text(self, _head_at.x - 14.0 * (1.0 - e), _head_at.y, _head, UiKit.T_HEAD, UiKit.a(UiKit.INK, e))
+	UiKit.text(self, _head_at.x - 10.0 * (1.0 - e), _head_at.y, _head, UiKit.T_TITLE, UiKit.a(UiKit.INK, e), false)
+	if _rule_y > 0.0:
+		UiKit.rule(self, _b_sound.rect.position.x, _b_sound.rect.end.x, _rule_y, UiKit.FAINT, 2.0)
 	draw_buttons()
