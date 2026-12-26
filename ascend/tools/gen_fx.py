@@ -1,0 +1,115 @@
+#!/usr/bin/env python3
+"""gen_fx.py [book ...]     draws the effect books and packs each into one picture for the game.
+
+    tools/fx/base.py          the drawings every job shares                -> assets/fx/base.png + src/fx/base.gd
+    tools/fx/jobs/<job>.py    what only this job draws (its hit, its blade) -> assets/fx/<job>.png + src/fx/<job>.gd
+
+A book is a python file with BOOK = {"name": (drawing(frame, hand) -> Page, frames, hands, strip?)}.
+  frames  the drawings of one play-through, in order        hands  how many different versions there are
+  strip   False: a picture put on a spot (Brush.stamp)      True: a stroke laid along a path (Brush.lay / arc / line)
+Everything is seeded: the same source gives the same picture. Needs python3 with numpy and Pillow.
+After a run let Godot import the pictures once:  godot --headless --path . --import
+"""
+import importlib, math, os, sys
+import numpy as np
+from PIL import Image
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path[:0] = [os.path.join(HERE, "fx"), os.path.join(HERE, "fx", "jobs")]
+K = 0.75                                           # kept at this share of the size it is drawn at (the shader pulls the edge tight again)
+GAP = 6                                            # empty px round every drawing: the small mip levels must not mix neighbours
+IMPORT = """[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+
+[deps]
+
+source_file="res://assets/fx/%s.png"
+
+[params]
+
+compress/mode=0
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/normal_map=2
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=3
+process/fix_alpha_border=false
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/size_limit=0
+detect_3d/compress_to=0
+"""
+
+
+def build(name):
+    bk = importlib.import_module(name)
+    cells = []                                     # (art, index, picture, x0, y0, x1, y1 in radii)
+    for art, (fn, frames, hands, strip) in bk.BOOK.items():
+        for v in range(hands):
+            for f in range(frames):
+                p = fn(f, v)
+                im = p.done(K)
+                if strip:
+                    box = (0, 0, im.width, im.height)
+                else:
+                    box = im.getbbox() or (0, 0, 2, 2)
+                    box = (max(0, box[0] - 1), max(0, box[1] - 1), min(im.width, box[2] + 1), min(im.height, box[3] + 1))
+                    if box[0] == 0 or box[1] == 0 or box[2] == im.width or box[3] == im.height:
+                        print(f"  {name}/{art} frame {f} hand {v}: the drawing touches the edge of its page ({p.w}x{p.h})")
+                cells.append((art, v * frames + f, im.crop(box), [(box[0] / K - p.c[0]) / p.r, (box[1] / K - p.c[1]) / p.r, (box[2] / K - p.c[0]) / p.r, (box[3] / K - p.c[1]) / p.r]))
+    area = sum((c[2].width + GAP) * (c[2].height + GAP) for c in cells)
+    best = None
+    for W in range(192, 2049, 64):
+        order = sorted(range(len(cells)), key=lambda i: (-cells[i][2].height, -cells[i][2].width))
+        if max(c[2].width for c in cells) + GAP > W:
+            continue
+        x = y = GAP // 2
+        row = 0
+        at = {}
+        for i in order:
+            w, h = cells[i][2].size
+            if x + w + GAP // 2 > W:
+                x, y, row = GAP // 2, y + row + GAP, 0
+            at[i] = (x, y)
+            x += w + GAP
+            row = max(row, h)
+        H = y + row + GAP // 2
+        P = (H + 3) // 4 * 4
+        if P <= 2048 and max(W, P) <= 2.5 * min(W, P) and (best is None or W * P < best[0] * best[1]):
+            best = (W, P, at)
+    if best is None:
+        sys.exit(f"{name}: does not fit 2048 x 2048")
+    W, H, at = best
+    out = Image.new("RGB", (W, H))
+    arts = {a: [None] * (d[1] * d[2]) for a, d in bk.BOOK.items()}
+    for i, (art, k, im, r) in enumerate(cells):
+        x, y = at[i]
+        out.paste(im, (x, y))
+        arts[art][k] = [x / W, y / H, (x + im.width) / W, (y + im.height) / H] + r
+    png = os.path.join(ROOT, "assets", "fx", name + ".png")
+    os.makedirs(os.path.dirname(png), exist_ok=True)
+    out.save(png, optimize=True)
+    imp = png + ".import"
+    if not os.path.exists(imp):
+        open(imp, "w").write(IMPORT % name)
+    L = ["# made by tools/gen_fx.py from tools/fx/%s.py: do not edit" % (name if name == "base" else "jobs/" + name),
+         "# art: frames, hands, then u0 v0 u1 v1 (in the picture) x0 y0 x1 y1 (round the spot, 1 = the radius) per drawing",
+         "const ART := {"]
+    for art, (fn, frames, hands, strip) in bk.BOOK.items():
+        L.append('\t&"%s": [%d, %d, [%s]],' % (art, frames, hands, ", ".join("%.5g" % v for c in arts[art] for v in c)))
+    L.append("}")
+    gd = os.path.join(ROOT, "src", "fx", name + ".gd")
+    os.makedirs(os.path.dirname(gd), exist_ok=True)
+    open(gd, "w").write("\n".join(L) + "\n")
+    print(f"{name}: {len(cells)} drawings, {W} x {H}, {100 * area / (W * H):.0f} % used, {os.path.getsize(png) / 1024:.0f} KB")
+
+
+if __name__ == "__main__":
+    names = sys.argv[1:] or ["base"] + sorted(f[:-3] for f in os.listdir(os.path.join(HERE, "fx", "jobs")) if f.endswith(".py") and not f.startswith("_"))
+    for n in names:
+        build(n)

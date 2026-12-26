@@ -130,7 +130,7 @@ static func hit(e: Enemy, h: Hit, index: int) -> void:
 			var c := e.chest()
 			c.x += (e.position.y - c.y) * sin(e.skew)
 			c += way * e.radius * (-0.5 if mp < 0.8 else 0.3)
-			fx.mark(int(touch.mark), c, way, mark_size(mp, half, lead) * float(touch.size), Touch.colour(), mp >= 1.6, not lead, h.crit)
+			fx.mark(Touch.art(touch), bool(touch.under), c, way, mark_size(mp, half, lead) * float(touch.size), Touch.colour(), mp >= 1.6, not lead, h.crit)
 		elif style == &"cut" and h.melee:
 			# a blade: the cut mark crosses the body at right angles to the swing, a small burst behind
 			var across := dir.orthogonal() if dir != Vector2.ZERO else Vector2.RIGHT

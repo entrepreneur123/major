@@ -1073,7 +1073,7 @@ func _strokes(at: Vector2, r0: float, r1: float, n: int, col: Color, life: float
 			var near := lerpf(r0, far - 4.0, clampf((t - 0.12) / 0.7, 0.0, 1.0))
 			var d := Vector2(cos(a), sin(a) * 0.6)
 			var thick := w * (1.0 - t * t)
-			Ink.taper(ci, at + d * near, at + d * far, thick * 0.35, thick, col), life, true)
+			Brush.line(ci, Fx.A_STREAK, i % 3, 0, at + d * near, at + d * far, thick * 1.5, col, Brush.FLAT), life, true)
 
 
 func _fx_raise(p: Player) -> void:
@@ -1101,7 +1101,7 @@ func _fx_execute(_p: Player, e: Enemy) -> void:
 		var a := lerpf(-74.0, 46.0, clampf((t - 0.35) / 0.65, 0.0, 1.0))
 		var b := lerpf(-60.0, 50.0, minf(1.0, t / 0.3))
 		if b > a:
-			Ink.taper(ci, at + Vector2(7.0, a), at + Vector2(-5.0, b), 5.0, 15.0 * (1.0 - 0.6 * t), Pal.AXE), 0.17)
+			Brush.line(ci, Fx.A_CUT, 0 if t < 0.34 else (1 if t < 0.68 else 2), 0, at + Vector2(9.0, a), at + Vector2(-7.0, b), 26.0 * (1.0 - 0.4 * t), Pal.AXE), 0.17)
 
 
 func _fx_ring(at: Vector2, r: float) -> void:

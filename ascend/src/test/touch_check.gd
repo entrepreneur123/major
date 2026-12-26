@@ -7,7 +7,7 @@ extends Node
 const JOBS := [&"chain", &"ninja", &"pirate", &"mage", &"archer", &"knight", &"axe", &"medic", &"hacker", &"driver",
 	&"batter", &"cook", &"boxer", &"fireman", &"fisher", &"carp", &"magic", &"tamer"]
 const FORMS := [&"mage_fire", &"mage_ice", &"mage_bolt", &"dog"]
-const COLS := ["mark", "size", "plus", "stop", "kick", "knock", "squash", "way", "zoom", "shake", "sfx", "heavy", "buzz"]
+const COLS := ["mark", "under", "size", "plus", "stop", "kick", "knock", "squash", "way", "zoom", "shake", "sfx", "heavy", "buzz"]
 const WAYS := [&"along", &"back", &"down", &"side", &"none"]
 
 var _ok: int = 0
@@ -65,6 +65,7 @@ func _table() -> void:
 		_ck("%s: way, shake" % id, r.way in WAYS and Enemy.SHAKES.has(r.shake), [r.way, r.shake])
 		_ck("%s: its own mark" % id, not marks.has(r.mark), marks.get(r.mark))
 		marks[r.mark] = id
+		_ck("%s: its mark is drawn" % id, Touch.art(r) != null and Touch.art(r).frames >= 5, r.mark)
 
 
 ## Only the main job's own basics and skills are answered by the table.

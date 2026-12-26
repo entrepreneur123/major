@@ -30,6 +30,7 @@ func _ready() -> void:
 ## Stop every voice and drop the streams when the game closes: a sound still playing at exit keeps
 ## its stream alive and the engine reports it as leaked.
 func _exit_tree() -> void:
+	Brush.let_go()
 	for v in _voices:
 		v.stop()
 		v.stream = null

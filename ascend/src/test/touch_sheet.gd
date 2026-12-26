@@ -123,7 +123,7 @@ func _build_frames(ids: PackedStringArray) -> void:
 			var held := int(roundf(stop * 60.0))
 			_label(Vector2(LEFT * 0.5, y0 + 30.0 + CELL.y * (float(c) + 0.5)), "%s\n%d f" % [NAMES[c], held], 14, Pal.MID)
 			# the clocks of Fx._age, frame by frame
-			var life := 0.09 if pw >= 1.6 else 0.08
+			var life := 0.14 if pw >= 1.6 else 0.12
 			var solid := 0.036 if pw >= 1.6 else 0.02
 			var t := 0.0
 			for f in frames:
@@ -131,7 +131,7 @@ func _build_frames(ids: PackedStringArray) -> void:
 				if rt > solid:
 					t += (0.4 if f < held else 1.0) / 60.0
 					if f >= held and rt - solid > Fx.OPEN_MAX:
-						t = maxf(t, life - TouchLook.REL)
+						t = maxf(t, life - Fx.MARK_REL)
 				if t >= life:
 					break
 				_cell(id, c, Vector2(LEFT + w * (float(f) + 0.36), y0 + 30.0 + CELL.y * (float(c) + 0.79)), dir, c + 3, rt, t, solid)
@@ -154,8 +154,9 @@ func _cell(id: StringName, c: int, feet: Vector2, dir: Vector2, seed_id: int, rt
 	var pw: float = float(Feel.row(CLASS[c]).power) + (1.0 if c == 3 else 0.0) + float(row.plus)
 	var s := Fx.Shape.new()
 	s.k = Fx.S_MARK
-	s.n = int(row.mark)
-	s.life = 0.09 if pw >= 1.6 else 0.08
+	s.art = Touch.art(row) if Touch.art(row) != null else Fx.A_BURST
+	s.fat = 1.0 if bool(row.under) else 0.0
+	s.life = 0.14 if pw >= 1.6 else 0.12
 	s.solid = solid
 	s.rt = rt
 	s.t = t
@@ -176,8 +177,8 @@ func _label(at: Vector2, txt: String, size: int, col: Color) -> void:
 
 func _paint(ci: Painter, behind: bool) -> void:
 	for s: Fx.Shape in _marks:
-		if TouchLook.behind(s.n) == behind:
-			TouchLook.draw(ci, s)
+		if (s.fat > 0.5) == behind:
+			Fx.draw_mark(ci, s)
 	if behind:
 		return
 	var font := G.font_bold

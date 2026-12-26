@@ -789,7 +789,7 @@ func apply_hit(h: Hit) -> void:
 		var backed := (style == &"star" and pw >= 1.0) or (style == &"cut" and pw >= 1.6) or h.crit or h.explosion or hp <= 0.0
 		var touch := Touch.of(h)               # whose hand it was: how the body gives, slides and shakes
 		if not touch.is_empty():
-			backed = backed and TouchLook.behind(int(touch.mark))
+			backed = backed and bool(touch.under)
 		# the same sum Feel.hit sizes the starburst by: a big burst stays solid for two frames, and
 		# the body stays white on it for as long
 		var total := pw + Feel.bite(self, h) + (1.0 if h.crit else 0.0) + (1.0 if hp <= 0.0 and h.is_direct() else 0.0)

@@ -305,6 +305,7 @@ static func flat_mat(col: Color) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = _flat_shader
 	m.set_shader_parameter(&"tone", col)
+	Brush.join(m)
 	# a red tone (the hero's hurt blink) paints everything, reds included
 	m.set_shader_parameter(&"keep", 0.0 if col.r - maxf(col.g, col.b) >= 0.55 else 1.0)
 	_flat_cache[key] = m

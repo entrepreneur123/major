@@ -48,20 +48,57 @@ const MIN_R := 0.34                    # keeps |uv| <= 4 so the two UV ranges ca
 const UVG := 24.0                      # soft-glow quads carry UV + 24: |UV - 24| is 0 at the core, 1 at the rim
 
 const SHADER_BODY := "
+// the held effect pictures (Brush): three flat tones, one per channel: ink, the job's colour, white
+uniform sampler2D fx_page0 : hint_default_black, filter_linear_mipmap, repeat_disable;
+uniform sampler2D fx_page1 : hint_default_black, filter_linear_mipmap, repeat_disable;
+uniform sampler2D fx_page2 : hint_default_black, filter_linear_mipmap, repeat_disable;
+uniform sampler2D fx_page3 : hint_default_black, filter_linear_mipmap, repeat_disable;
+const vec3 FX_INK = vec3(0.0667, 0.0667, 0.0784);     // Pal.DARK
+const vec3 FX_GOLD = vec3(1.0, 0.7059, 0.0);          // Pal.CRIT
+
+// A drawing of the held pictures. UV.x = 40 + 2 x slot + u, UV.y = 2 x mode + v (mode 1: white is gold, 2: one tone).
+vec4 fx_drawing(vec2 at, vec2 dx, vec2 dy, vec3 dye) {
+	float slot = floor((at.x - 40.0) * 0.5);
+	float mode = floor(at.y * 0.5);
+	vec2 q = vec2(at.x - 40.0 - 2.0 * slot, at.y - 2.0 * mode);
+	vec3 t;
+	dx *= 0.55;                                       // a level sharper than usual: the edge is set below
+	dy *= 0.55;
+	if (slot < 0.5) { t = textureGrad(fx_page0, q, dx, dy).rgb; }
+	else if (slot < 1.5) { t = textureGrad(fx_page1, q, dx, dy).rgb; }
+	else if (slot < 2.5) { t = textureGrad(fx_page2, q, dx, dy).rgb; }
+	else { t = textureGrad(fx_page3, q, dx, dy).rgb; }
+	// whatever size it is drawn at, every edge is one screen pixel soft, like Ink's own
+	float c = t.r + t.g + t.b;
+	float a = clamp((c - 0.46) / max(fwidth(c), 0.04) + 0.5, 0.0, 1.0);
+	vec3 w = t / max(c, 1e-3);
+	w = clamp((w - 0.5) / max(fwidth(w), vec3(0.08)) + 0.5, 0.0, 1.0);
+	w /= max(w.r + w.g + w.b, 1e-3);
+	vec3 col = w.r * FX_INK + w.g * dye + w.b * (mode > 0.5 ? FX_GOLD : vec3(1.0));
+	return vec4(mode > 1.5 ? dye : col, a);
+}
+
 // Ink quads encode a signed distance in UV, shifted by +8: |UV - 8| == 1 is the shape edge.
 //   disc: (UV - 8) = local pos / radius;  stroke body / ribbon: (UV - 8) = (0, dist / half_width).
 // Glow quads are shifted by +24 instead: alpha falls off smoothly from the core to the rim.
 // Everything else on the node (draw_rect, draw_string, textures, lines: UV within 0..1) is left alone.
 void fragment() {
+	vec2 dx = dFdx(UV);
+	vec2 dy = dFdy(UV);
 	float glow = step(16.0, UV.x);
 	vec2 uv = UV - vec2(8.0 + 16.0 * glow);
 	float d = length(uv);
 	vec2 n = d > 1e-4 ? uv / d : vec2(0.0, 1.0);
-	float g = length(vec2(dot(dFdx(UV), n), dot(dFdy(UV), n)));
+	float g = length(vec2(dot(dx, n), dot(dy, n)));
 	float aa = clamp(0.5 + (1.0 - d) / max(g, 1e-6), 0.0, 1.0);
 	float soft = clamp(1.0 - d, 0.0, 1.0);
 	soft = soft * soft * (3.0 - 2.0 * soft);
-	COLOR.a *= mix(1.0, mix(aa, soft * soft, glow), step(3.0, UV.x));
+	if (UV.x > 39.0) {
+		vec4 drawn = fx_drawing(UV, dx, dy, COLOR.rgb);
+		COLOR = vec4(drawn.rgb, drawn.a * COLOR.a);
+	} else {
+		COLOR.a *= mix(1.0, mix(aa, soft * soft, glow), step(3.0, UV.x));
+	}
 }"
 const SHADER := "shader_type canvas_item;" + SHADER_BODY
 const SHADER_ADD := "shader_type canvas_item;\nrender_mode blend_add;" + SHADER_BODY
@@ -92,6 +129,7 @@ static func mat() -> ShaderMaterial:
 		sh.code = SHADER
 		_mat = ShaderMaterial.new()
 		_mat.shader = sh
+		Brush.join(_mat)
 	return _mat
 
 
@@ -103,6 +141,7 @@ static func add_mat() -> ShaderMaterial:
 		sh.code = SHADER_ADD
 		_mat_add = ShaderMaterial.new()
 		_mat_add.shader = sh
+		Brush.join(_mat_add)
 	return _mat_add
 
 

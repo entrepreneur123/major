@@ -70,7 +70,7 @@ enum { S_SLASH, S_RING, S_THRUST, S_LINE, S_BOLT, S_STAR, S_CUT, S_LINES, S_RIBB
 ## How a two-tone star plays: M_RAYS a hit (punched out too big, settles, its points fly off),
 ## M_BLOOM a blast (grows from small through its solid beat and keeps growing, then its points fly
 ## off), M_SHUT the kill pop (three drawings: solid, white, white a size bigger — and gone).
-enum { M_RAYS, M_BLOOM, M_SHUT }
+enum { M_RAYS, M_BLOOM, M_SHUT, M_BOOM }
 enum { L_GROUND, L_BACK, L_UNDER, L_TOP, L_TEXT }
 
 
@@ -87,6 +87,7 @@ class Part:
 	var grav: float
 	var rot: float
 	var spin: float
+	var no: int                   # which splinter drawing
 
 
 class Shape:
@@ -124,6 +125,7 @@ class Shape:
 	var off: Vector2
 	var fn: Callable
 	var pts: PackedVector2Array
+	var art: Brush.Art            # swings, trails, marks: whose drawings (null = the shared book's)
 
 
 class Txt:
@@ -292,6 +294,20 @@ static var _qc := PackedColorArray([Color.BLACK, Color.BLACK, Color.BLACK, Color
 static var _quv := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
 
 
+# the drawn effects (Brush): the shared book, looked up once
+static var A_BURST := Brush.art(&"base", &"burst")
+static var A_BLOOM := Brush.art(&"base", &"bloom")
+static var A_BOOM := Brush.art(&"base", &"boom")
+static var A_PUFF := Brush.art(&"base", &"puff")
+static var A_DUST := Brush.art(&"base", &"dust")
+static var A_CHIP := Brush.art(&"base", &"chip")
+static var A_SWING := Brush.art(&"base", &"swing")
+static var A_STREAK := Brush.art(&"base", &"streak")
+static var A_CUT := Brush.art(&"base", &"cut")
+static var A_LASH := Brush.art(&"base", &"lash")
+static var A_HOOP := Brush.art(&"base", &"hoop")
+
+
 func _ready() -> void:
 	_ground = _layer(L_GROUND, -5)
 	_back = _layer(L_BACK, -2)
@@ -446,6 +462,7 @@ func _part(kind: int, pos: Vector2, vel: Vector2, life: float, size: float, col:
 	p.grav = grav
 	p.rot = 0.0
 	p.spin = 0.0
+	p.no = G.rng_fx.randi() % 4
 	_parts.append(p)
 	_wake(_top)
 	return p
@@ -503,9 +520,9 @@ func dust(pos: Vector2, n: int = 4, speed: float = 90.0) -> void:
 		if G.rt - _dust_rt < 0.16:
 			return
 		_dust_rt = G.rt
-	if _shapes.size() > MAX_SHAPES - 20:
+	if _under_shapes.size() > MAX_UNDER - 8:
 		return                    # a full screen: dust is the first thing to go
-	var s := _shape(S_CLOUD, 0.085 if small else 0.105, _shapes, MAX_SHAPES)
+	var s := _shape(S_CLOUD, 0.16 if small else 0.22, _under_shapes, MAX_UNDER)      # it lies behind whoever kicked it up
 	s.a = pos + Vector2(0.0, -2.0)
 	s.r = (11.0 if small else 15.0) + minf(speed, 200.0) * 0.05
 	s.n = 2 if small else (3 if n <= 4 else 4)
@@ -540,6 +557,7 @@ func _shape(k: int, life: float, list: Array[Shape], cap: int) -> Shape:
 	s.heart = false
 	s.hcol = Pal.LIGHT
 	s.wild = 0.0
+	s.art = null
 	s.clear = false
 	s.hold = false
 	s.rt = 0.0
@@ -570,6 +588,7 @@ func slash(pos: Vector2, ang: float, r: float, arc_deg: float, opts: Dictionary 
 	s.sweep = float(opts.get("sweep", 1.0))
 	s.squash = float(opts.get("squash", 1.0))
 	s.two = bool(opts.get("core", true))
+	s.art = opts.get("art", null)
 	s.follow = follow
 	s.off = (pos - follow.position) if follow != null else Vector2.ZERO
 
@@ -735,7 +754,8 @@ func custom(fn: Callable, life: float, on_ground: bool = false) -> void:
 ## fragments and a camera kick. Nothing is left on the floor.
 func explosion(pos: Vector2, r: float, big: bool = false, col: Color = Pal.DARK) -> void:
 	var full := _burst_ok()
-	burst(pos + Vector2(0.0, -r * 0.08), r * 1.04, col, Pal.LIGHT, 0.16 if big else 0.13, 0.82)
+	burst(pos + Vector2(0.0, -r * 0.08), r * 1.04, col, Pal.LIGHT, 0.3 if big else 0.25, 0.82)
+	_under_shapes[-1].mode = M_BOOM
 	_ring(pos, r * 0.6, r * (1.38 if big else 1.24), 0.12 if big else 0.105, col, 7.0 if big else 5.5, 0.6).hold = true
 	if full:
 		var rr := G.rng_fx
@@ -811,33 +831,57 @@ func impact(pos: Vector2, dir: Vector2, power: float = 1.0, col: Color = Pal.DAR
 		rg.b = d
 
 
-## A JOB'S OWN MARK on the body it struck, instead of the burst (Touch: which job has which; TouchLook
-## draws it). Played like the burst, on real time through a freeze: a small solid shape for a frame or
-## two, the whole mark thrown open, and it comes apart when the world moves.
-##   id     TouchLook.LINK ...            dir     the way of the blow (never ZERO: the mark points along it)
-##   r      its radius (Feel works it out from the power of the hit)         heavy   two solid frames
-##   small  a further body of the same swing: a smaller drawing with fewer pieces
-##   crit   its gold heart opens in the middle
-func mark(id: int, pos: Vector2, dir: Vector2, r: float, col: Color, heavy: bool = false, small: bool = false, crit: bool = false) -> void:
+## A JOB'S OWN MARK on the body it struck, instead of the burst (Touch: which job has which). Played like
+## the burst, on real time through a freeze: the contact, the whole drawing thrown open and redrawn while
+## it is held, and it comes apart when the world moves.
+##   art    the drawings (null = the plain burst)      under   it stands behind the bodies
+##   dir    the way of the blow (never ZERO: the mark points along it)
+##   r      its radius (Feel works it out from the power of the hit)         heavy   two contact frames
+##   small  a further body of the same swing: it skips the contact and lets go sooner
+##   crit   what is white in it turns gold
+func mark(art: Brush.Art, under: bool, pos: Vector2, dir: Vector2, r: float, col: Color, heavy: bool = false, small: bool = false, crit: bool = false) -> void:
 	_note_impact(pos)
 	if _crowded(pos, r, 4):
 		return
-	var full := _burst_ok() and not small
-	var life := 0.09 if heavy else 0.08
+	var life := 0.1 if small else (0.14 if heavy else 0.12)
 	var s: Shape
-	if TouchLook.behind(id):
+	if under:
 		s = _shape(S_MARK, life, _under_shapes, MAX_UNDER)
 	else:
 		s = _shape_at(S_MARK, life, pos, r)
-	s.solid = 0.036 if heavy else 0.02
-	s.n = id
+	s.solid = 0.0 if small else (0.036 if heavy else 0.02)
+	s.art = art if art != null else A_BURST
 	s.a = pos
 	s.b = dir
 	s.r = r
 	s.col = _op(col)
-	s.two = full
+	s.two = not small
 	s.heart = crit
-	s.wild = 0.08 * float(Feel.tier())
+	s.wild = 0.05 * float(Feel.tier())
+
+
+const MARK_REL := 0.085            # the last seconds of a mark: it comes apart in the rest of its drawings
+
+
+## A job's mark: drawing 0 = contact, 1 and 2 = open (redrawn while it is held), the rest = it comes apart.
+static func draw_mark(ci: CanvasItem, s: Shape) -> void:
+	var art := s.art
+	var hand := s.seed % 7
+	var flip := s.seed % 2 == 0
+	var mode := Brush.GOLD if s.heart else Brush.PLAIN
+	if s.solid > 0.0 and s.rt <= s.solid:
+		Brush.put(ci, art, 0, hand, s.a, s.b, s.r, s.col, mode, 1.0, flip)
+		return
+	var rel := minf(MARK_REL, s.life * 0.7)
+	var left := s.life - s.t
+	if left < rel:
+		var q := clampf(1.0 - left / rel, 0.0, 0.999)
+		var n := art.frames - 3
+		Brush.put(ci, art, 3 + int(q * float(n)), hand, s.a + s.b * (s.r * 0.14 * q), s.b, s.r * (1.02 + 0.12 * q + s.wild), s.col, mode, 1.0, flip)
+		return
+	var ot := maxf(s.rt - s.solid, 0.0)
+	var grow := 0.88 + 0.16 * Mx.ease(Mx.E.OUT_BACK, minf(1.0, ot / 0.05))
+	Brush.put(ci, art, 1 + int(ot / STAR_BOIL) % 2, hand, s.a, s.b, s.r * grow, s.col, mode, 1.0, flip)
 
 
 ## A blade's cut mark: one sharp needle through `pos` along `dir` with a light core.
@@ -873,7 +917,7 @@ func pop(pos: Vector2, r: float, col: Color = Pal.DARK, level: int = 1) -> void:
 	var pr := rr * (1.75 + 0.4 * float(level)) * (1.12 if wall != Vector2.ZERO else 1.0) * (1.0 + 0.05 * float(Feel.tier()))
 	if _crowded(pos, pr, 5):
 		return                       # (a kill keeps its puff in all but the thickest pile)
-	var s := _shape_at(S_STAR, 0.105, pos, pr)
+	var s := _shape_at(S_STAR, 0.2, pos, pr)
 	s.a = pos
 	s.r = pr
 	s.n = (7 + level) if full else 6
@@ -1604,7 +1648,7 @@ func _age(list: Array[Shape], dt: float, rdt: float) -> void:
 		s.t += dt
 		if s.k == S_MARK:
 			if not frozen and s.rt - s.solid > OPEN_MAX:
-				s.t = maxf(s.t, s.life - TouchLook.REL)
+				s.t = maxf(s.t, s.life - MARK_REL)
 		elif s.k == S_STAR and s.two and s.mode != M_SHUT and not frozen and s.rt - s.solid > OPEN_MAX:
 			# a burst that has stood open long enough lets go as soon as the world moves: however
 			# long the hold was, the release comes with the first moving frame, never frames later
@@ -1825,8 +1869,7 @@ func _draw_top(ci: CanvasItem) -> void:
 			P_FRAG:
 				# a splinter: round at both ends, fat off-centre. It keeps its size and its weight
 				# to its last frame — it is there, and then it is not
-				var hl := Mx.dir(p.rot) * p.len * 0.5
-				_needle(ci, p.pos - hl, p.pos + hl, p.size * 1.3, 0.36, _op(p.col))
+				Brush.put(ci, A_CHIP, p.no, 0, p.pos, Mx.dir(p.rot), (p.len + p.size) * 0.5, _op(p.col), Brush.FLAT)
 	if _speed_t > 0.0:
 		_draw_rush(ci, Pal.DARK, 96.0 * minf(1.0, _speed_t / _speed_dur * 3.0), 10.0)
 	if _flash_t > 0.0:
@@ -1866,29 +1909,14 @@ func _draw_wake(ci: CanvasItem, s: Shape, u: float) -> void:
 		var p0 := (s.a + off - d * s.r2 * (1.2 if i == 1 else 0.3 + 0.6 * jit)).lerp(p1, tail)
 		if (p1 - p0).dot(d) < 12.0:
 			continue
-		_needle(ci, p0, p1, s.w * (1.0 if i == 1 else 0.78) * (1.0 - 0.25 * u), 0.82, s.col)
+		Brush.line(ci, A_STREAK, i, 0, p0, p1, s.w * (1.5 if i == 1 else 1.15) * (1.0 - 0.2 * u), s.col, Brush.FLAT)
 
 
-## Kicked-up dust: `n` short strokes fanned up and out from one spot on the floor (the outer ones
-## lower and longer). They are born already a little way out, shoot to their full length in two
-## frames and then their tails run up to their heads.
+## Kicked-up dust: a low puff on the floor, bigger and torn, then two curls that are gone.
 func _draw_cloud(ci: CanvasItem, s: Shape, u: float) -> void:
-	var out := Mx.ease(Mx.E.OUT_CUBIC, minf(1.0, u / 0.3))
-	var tail := clampf((u - 0.15) / 0.85, 0.0, 1.0)
-	var sd := s.seed
-	for i in s.n:
-		var side := (float(i) + 0.5) / float(s.n) * 2.0 - 1.0          # -1 .. 1 across the fan
-		sd = _lcg(sd)
-		var ang := -PI * 0.5 + side * 1.12 + (float(sd % 100) / 100.0 - 0.5) * 0.22
-		sd = _lcg(sd)
-		var ln := s.r * (1.5 + 0.9 * absf(side) + 0.5 * float(sd % 100) / 100.0)
-		var d := Vector2(cos(ang), sin(ang) * 0.8)
-		var r0 := s.r * 0.55
-		var p1 := s.a + d * (r0 + ln * (0.35 + 0.65 * out))
-		var p0 := (s.a + d * r0).lerp(p1, tail)
-		if p0.distance_squared_to(p1) < 81.0:
-			continue
-		_needle(ci, p0, p1, s.w, 0.7, s.col)
+	var f := 0 if u < 0.3 else (1 if u < 0.7 else 2)
+	var side := 1.0 if s.seed % 2 == 0 else -1.0
+	Brush.stamp(ci, A_DUST, f, s.seed % 5, s.a + Vector2(0.0, -s.r * (0.3 + 0.25 * u)), Vector2(side * s.r * 1.25, 0.0), Vector2(0.0, s.r * 1.25), Pal.LIGHT)
 
 
 ## Numbers and labels are rasterised at TXT_K times their size and drawn back down: the camera
@@ -1930,26 +1958,18 @@ func _draw_shape(ci: CanvasItem, s: Shape) -> void:
 			var head := Mx.ease(Mx.E.OUT_CUBIC, minf(1.0, (u + 0.1) / 0.42))
 			# the tail is eaten up to the head by 0.85 of the life: the last drawings are a short FAT
 			# piece at the head, never a long sliver along the whole path
-			var tail := pow(clampf((u - 0.25) / 0.6, 0.0, 1.0), 1.4)
+			var tail := 0.62 * pow(clampf((u - 0.3) / 0.7, 0.0, 1.0), 1.3)
 			var a0 := s.ang - s.arc * 0.5 * s.sweep
 			var from := a0 + s.arc * tail * s.sweep
 			var to := a0 + s.arc * head * s.sweep
-			# a size too fat and too wide on its first frames (the smear), then it settles and runs out
+			# four drawings: the loaded brush, its inside dry, split into hairs, wisps. A size too fat
+			# on its first frames (the smear), then it settles
 			var punch := 1.0 - minf(1.0, u / 0.3)
-			var thick := s.w * (1.0 + 0.4 * punch - 0.22 * u * u)
+			var thick := s.w * (1.0 + 0.4 * punch - 0.12 * u * u)
 			var rad := s.r * (1.0 + 0.06 * punch)
-			if _is_ink(s.col):
-				_crescent(ci, pos, rad, from, to, thick, s.col, s.squash)
-				if s.two and thick > 7.0 and absf(to - from) * rad > thick * 4.0:
-					_crescent(ci, pos, rad - thick * 0.22, lerpf(from, to, 0.26), lerpf(from, to, 0.84), thick * 0.3, Pal.LIGHT, s.squash)
-			else:
-				# an accent's swing is the accent INSIDE the ink contour, like every other drawing
-				var lw := minf(LINE * 0.8, thick * 0.3)
-				var pad := lw * 1.6 / maxf(rad, 1.0) * s.sweep
-				_crescent(ci, pos, rad + lw, from - pad, to + pad, thick + lw * 2.0, Pal.DARK, s.squash)
-				_crescent(ci, pos, rad, from, to, thick, s.col, s.squash)
-				if s.two and thick > 9.0 and absf(to - from) * rad > thick * 4.0:
-					_crescent(ci, pos, rad - thick * 0.24, lerpf(from, to, 0.3), lerpf(from, to, 0.84), thick * 0.26, Pal.LIGHT, s.squash)
+			var f := 0 if u < 0.3 else (1 if u < 0.55 else (2 if u < 0.8 else 3))
+			var over := thick * 1.22
+			Brush.arc(ci, s.art if s.art != null else A_SWING, f, s.seed % 5, pos, rad - thick * 0.44, from, to, over, s.col, s.squash)
 		S_RIBBON:
 			_draw_ribbon(ci, s, u)
 		S_RING:
@@ -1958,30 +1978,24 @@ func _draw_shape(ci: CanvasItem, s: Shape) -> void:
 			var grow := lerpf(0.5, 1.0, minf(1.0, u / 0.2))
 			var tip := s.a.lerp(s.b, grow)
 			var back := s.a.lerp(tip, Mx.ease(Mx.E.IN_QUAD, u))
-			_needle(ci, back, tip, maxf(s.w * (1.0 - 0.6 * u), minf(s.w, 2.6)), 0.72, s.col)
+			Brush.line(ci, s.art if s.art != null else A_LASH, 0 if u < 0.45 else 1, s.seed % 5, back, tip, s.w * 1.35 * (1.0 - 0.25 * u), s.col)
 		S_LINE:
 			# held, then the tail runs up to the head: it gets shorter, never thinner than a line
 			var k := 0.0 if u < 0.3 else Mx.ease(Mx.E.IN_QUAD, (u - 0.3) / 0.7)
-			_needle(ci, s.a.lerp(s.b, k), s.b, maxf(s.w * (1.0 - 0.3 * k), minf(s.w, 2.4)), 0.5, s.col)
+			Brush.line(ci, A_STREAK, s.seed % 3, 0, s.a.lerp(s.b, k), s.b, maxf(s.w * 1.5 * (1.0 - 0.3 * k), 3.4), s.col, Brush.FLAT)
 		S_CUT:
-			# the cut is THERE on its first frame, a size too long and too fat (the flash of the
-			# blade), settles, is held, then zips shut toward its far end
-			var flash_k := 1.0 - minf(1.0, u / 0.25)
-			var k2 := 0.0 if u < 0.45 else Mx.ease(Mx.E.IN_QUAD, (u - 0.45) / 0.55)
+			# the flash of the blade a size too long and too fat, the wound, then it closes
+			var flash_k := 1.0 - minf(1.0, u / 0.3)
 			var mid := s.a.lerp(s.b, 0.5)
 			var half := (s.b - s.a) * 0.5 * (1.0 + 0.3 * flash_k)
-			var c1 := mid + half
-			var c0 := (mid - half).lerp(c1, k2)
-			var cw := s.w * (1.0 + 0.5 * flash_k) * (1.0 - 0.25 * k2)
-			_needle(ci, c0, c1, cw, 0.5, s.col)
-			if s.two and k2 < 0.7:
-				_needle(ci, c0.lerp(c1, 0.1), c0.lerp(c1, 0.9), cw * 0.42, 0.5, s.col2)
+			var cw := maxf(s.w, 7.0) * (2.0 + 0.7 * flash_k)
+			Brush.line(ci, s.art if s.art != null else A_CUT, 0 if u < 0.34 else (1 if u < 0.68 else 2), s.seed % 5, mid - half, mid + half, cw, s.col)
 		S_BOLT:
 			_draw_bolt(ci, s, u)
 		S_STAR:
 			_draw_star(ci, s, u)
 		S_MARK:
-			TouchLook.draw(ci, s)
+			draw_mark(ci, s)
 		S_LINES:
 			_draw_speed_lines(ci, s, u)
 		S_CLOUD:
@@ -2008,114 +2022,77 @@ func _draw_shape(ci: CanvasItem, s: Shape) -> void:
 func _draw_star(ci: CanvasItem, s: Shape, u: float) -> void:
 	var ink := Pal.DARK
 	var accent := not _is_ink(s.col)
-	var lw := LINE if s.r >= 30.0 else LINE * 0.85
+	var way := s.b if s.b != Vector2.ZERO else Mx.dir(float(s.seed % 628) / 100.0)
+	var hand := s.seed % 7
+	var flip := s.seed % 2 == 0
 	if not s.two:
+		# one small tone: a size too big, held, drawn in
 		var k := 1.0 if u < 0.4 else 1.0 - 0.5 * Mx.ease(Mx.E.IN_QUAD, (u - 0.4) / 0.6)
 		if u < 0.18:
 			k = 1.2 - 0.2 * (u / 0.18)
+		var one := A_BURST
 		if s.clear and not accent:
-			_blob(ci, s.a, s.r * k, s.n, s.seed, s.deep, s.soft, s.b, s.bias, s.squash, Pal.LIGHT, ink, lw)
+			Brush.put(ci, one, 1, hand, s.a, way, s.r * 0.95 * k, Pal.LIGHT, Brush.PLAIN, s.squash, flip)
 		else:
-			_blob(ci, s.a, s.r * k, s.n, s.seed, s.deep, s.soft, s.b, s.bias, s.squash, s.col, ink, lw if accent else 0.0)
+			Brush.put(ci, one, 0, hand, s.a, way, s.r * 1.45 * k, s.col, Brush.PLAIN if accent else Brush.FLAT, s.squash, flip)
 		return
 	if s.mode == M_SHUT:
-		_draw_puff(ci, s, lw)
+		_draw_puff(ci, s)
+		return
+	if s.mode == M_BOOM:
+		_draw_boom(ci, s, u)
 		return
 	var bloom := s.mode == M_BLOOM
-	if s.solid > 0.0 and s.rt <= s.solid and not (s.clear and not accent):
-		var ks := lerpf(0.42, 0.66, s.rt / s.solid) if bloom else 0.64
-		_blob(ci, s.a, s.r * ks, maxi(5, s.n - 3), s.seed + 17, 0.46, s.soft, s.b, s.bias * 1.5, s.squash, s.col, ink, lw if accent else 0.0)
-		return
+	var art := A_BLOOM if bloom else A_BURST
 	var fill := s.col if accent else s.col2
-	var rel := minf(0.05, s.life * 0.45)
+	var mode := Brush.GOLD if s.hcol == Pal.CRIT else Brush.PLAIN
+	if s.solid > 0.0 and s.rt <= s.solid and not (s.clear and not accent):
+		Brush.put(ci, art, 0, hand, s.a, way, s.r * (1.0 if bloom else 1.12), s.col if accent else ink, Brush.PLAIN if accent else Brush.FLAT, s.squash, flip)
+		return
+	var rel := minf(0.066, s.life * 0.6)
 	var left := s.life - s.t
 	if left < rel:
-		_star_petals(ci, s, clampf(1.0 - left / rel, 0.0, 1.0), 1.14 if bloom else 1.05, fill, lw)
+		# it is gone; its points fly on along the blow, first as torn strokes, then as scraps
+		var q := clampf(1.0 - left / rel, 0.0, 1.0)
+		Brush.put(ci, art, 3 if q < 0.5 else 4, hand, s.a + s.b * (s.r * 0.16 * q), way, s.r * (1.02 + 0.16 * q + s.wild), fill if accent else ink, Brush.PLAIN, s.squash, flip)
 		return
-	# the punch and the opening heart run on REAL time: they play at full speed through a freeze
+	# the punch runs on REAL time: it plays at full speed through a freeze, and a burst that is held
+	# open is drawn anew every STAR_BOIL seconds
 	var ot := maxf(s.rt - s.solid, 0.0)
-	var grow := 0.88 + 0.17 * Mx.ease(Mx.E.OUT_BACK, minf(1.0, ot / 0.055))
-	if bloom:
-		grow = 1.0 + 0.14 * Mx.ease(Mx.E.OUT_CUBIC, minf(1.0, ot / 0.1))
-	_blob(ci, s.a, s.r * grow, s.n, s.seed, s.deep, s.soft, s.b, s.bias, s.squash, fill, ink, lw)
-	if s.heart:
-		var hk := Mx.ease(Mx.E.OUT_QUAD, minf(1.0, ot / 0.07))
-		_blob(ci, s.a + s.b * (s.r * 0.07), s.r * grow * (0.3 + 0.22 * hk), maxi(5, s.n - 4), s.seed + 91, 0.42, s.soft, s.b, s.bias, s.squash, s.hcol, ink, lw * 0.8)
+	var grow := 0.86 + 0.2 * Mx.ease(Mx.E.OUT_BACK, minf(1.0, ot / 0.05))
+	Brush.put(ci, art, 1 + int(ot / STAR_BOIL) % 2, hand, s.a, way, s.r * grow, fill, mode, s.squash, flip)
+
+
+## An explosion: flash, fire, smoke closing round the fire, the smoke parts, the last puffs.
+func _draw_boom(ci: CanvasItem, s: Shape, u: float) -> void:
+	var f := 0
+	if s.rt > s.solid:
+		f = 1 if s.rt < s.solid + 0.05 and u < 0.3 else (2 if u < 0.46 else (3 if u < 0.74 else 4))
+	var col := s.col if not _is_ink(s.col) else (Pal.DARK if f == 0 else Pal.LIGHT)
+	var k := (0.9 + 0.1 * minf(1.0, s.rt / 0.05)) * (1.0 + 0.1 * Mx.ease(Mx.E.OUT_QUAD, u))
+	Brush.put(ci, A_BOOM, f, s.seed % 7, s.a + Vector2(0.0, -s.r * 0.14 * u), Vector2.RIGHT, s.r * 0.86 * k, col, Brush.PLAIN, lerpf(1.0, s.squash, 0.6), false)
 
 
 ## The kill puff, in three drawings and gone (see pop()): the body goes off as one solid round
 ## shape; then the puff — white inside its contour, round-lobed, a size bigger every frame, two
 ## short curved marks inside it; then it has come apart into a few small puffs that drift out.
-func _draw_puff(ci: CanvasItem, s: Shape, lw: float) -> void:
-	var ink := Pal.DARK
-	var t1 := s.life * 0.2
-	var t2 := s.life * 0.62
-	if s.t < t1:
+func _draw_puff(ci: CanvasItem, s: Shape) -> void:
+	var u := s.t / maxf(s.life, 0.001)
+	var hand := s.seed % 7
+	var at := s.a + s.b * (s.r * 0.3 * u)          # against a wall it drifts back off it
+	if u < 0.13:
 		if s.clear:
-			_blob(ci, s.a, s.r * 0.8, maxi(5, s.n - 2), s.seed + 17, 0.24, 1.0, s.b, s.bias, s.squash, s.col2, ink, lw)
+			Brush.put(ci, A_PUFF, 1, hand, s.a, Vector2.RIGHT, s.r * 0.78, Pal.DARK)
 		else:
-			_blob(ci, s.a, s.r * 0.8, maxi(5, s.n - 2), s.seed + 17, 0.24, 1.0, s.b, s.bias, s.squash, s.col, ink, 0.0)
+			Brush.put(ci, A_PUFF, 0, hand, s.a, Vector2.RIGHT, s.r * 0.92, s.col, Brush.FLAT)
 		return
-	if s.t < t2:
-		var k := (s.t - t1) / (t2 - t1)
-		var rr := s.r * (1.0 + 0.16 * k)
-		_blob(ci, s.a, rr, s.n, s.seed, s.deep, 1.0, s.b, s.bias, s.squash, s.col2, ink, lw)
-		var a0 := float(s.seed % 314) / 100.0
-		_arc(ci, s.a + Vector2(-rr * 0.1, rr * 0.06), rr * 0.4, a0, a0 + 1.0, lw, ink, s.squash)
-		_arc(ci, s.a + Vector2(rr * 0.12, -rr * 0.08), rr * 0.26, a0 + 3.0, a0 + 3.9, lw, ink, s.squash)
-		return
-	var q := (s.t - t2) / maxf(s.life - t2, 0.001)
-	var sd := s.seed
-	var cnt := 5 if s.n >= 8 else 4
-	var ph := float(sd % 628) / 100.0
-	for i in cnt:
-		sd = _lcg(sd)
-		var ang := ph + TAU * (float(i) + (float(sd % 100) / 100.0 - 0.5) * 0.5) / float(cnt)
-		sd = _lcg(sd)
-		var k2 := 0.8 + 0.4 * float(sd % 100) / 100.0
-		var d := Vector2(cos(ang), sin(ang) * s.squash)
-		if s.b != Vector2.ZERO and d.dot(s.b) < -0.2:
-			continue                 # against a wall: nothing drifts into it
-		_blob(ci, s.a + d * (s.r * (0.72 + 0.5 * q) * k2), s.r * (0.3 - 0.11 * q) * k2, 4, sd, 0.22, 1.0, Vector2.ZERO, 0.0, 1.0, s.col2, ink, lw * 0.85)
+	var f := 1 if u < 0.42 else (2 if u < 0.7 else 3)
+	Brush.put(ci, A_PUFF, f, hand, at, Vector2.RIGHT, s.r * (0.94 + 0.22 * u), Pal.DARK)
 
 
 ## Legacy name: one flat burst shape (kept for content that draws its own; `fat` > 1.3 = round lobes).
 func _star_body(ci: CanvasItem, c: Vector2, r: float, n: int, sd: int, col: Color, dir: Vector2, bias: float, fat: float, sq: float, _inset: float = 0.0, _flip: int = 0) -> void:
 	_blob(ci, c, r, n, sd, 0.5, 1.0 if fat > 1.3 else 0.0, dir, bias, sq, col, col, 0.0)
-
-
-## The last drawing of a burst: the shape is gone and its long lobes (same seed, same angles and
-## lengths) leave as separate petals, each along its own way — round heads inside their contour,
-## their tails running up to them. With a hit direction the blow carries them: the far side flies
-## furthest and lasts longest, the near side is gone at once. q = 0..1.
-func _star_petals(ci: CanvasItem, s: Shape, q: float, size: float, fill: Color, lw: float) -> void:
-	var n := clampi(s.n, 3, LOBES_MAX)
-	_lobe_plan(n, s.seed, s.deep, s.b, s.bias)
-	var rs := s.r * size
-	var dang := s.b.angle() if s.b != Vector2.ZERO else 0.0
-	var thin := n > 6
-	var w0 := clampf(rs * sin(PI / float(n)) * 0.9, 7.0, 30.0)
-	for i in n:
-		if thin and i % 2 == 1:
-			continue
-		var th := _cang[i]
-		var along := cos(th - dang) if s.bias > 0.0 else 0.0
-		if along < -0.3:
-			continue                 # the near side has nothing to carry it: it is simply gone
-		var qq := minf(1.0, q * (1.0 + 0.7 * maxf(0.0, -along)))
-		if qq >= 1.0:
-			continue
-		var out := Mx.ease(Mx.E.OUT_QUAD, qq)
-		var tail := Mx.ease(Mx.E.IN_QUAD, qq)
-		var d := Vector2(cos(th), sin(th) * s.squash)
-		var r1 := rs * _clen[i] * (1.0 + (0.42 + 0.55 * maxf(0.0, along) + s.wild) * out)
-		var r0 := lerpf(rs * _cval[i] * 0.9, r1, 0.2 + 0.8 * tail)
-		_petal(ci, s.a + d * r0, s.a + d * r1, minf(w0 * (1.0 - 0.3 * qq), (r1 - r0) * 0.55), fill, Pal.DARK, lw * 0.85)
-
-
-## Legacy name (see _star_petals).
-func _star_rays(ci: CanvasItem, s: Shape, q: float, size: float = 1.0) -> void:
-	_star_petals(ci, s, q, size, s.col if not _is_ink(s.col) else s.col2, LINE)
 
 
 ## Ring: never a ruled circle. Two or three BRUSH STROKES thrown round the centre — each one thin
@@ -2150,10 +2127,10 @@ func _draw_ring(ci: CanvasItem, s: Shape, u: float) -> void:
 			var way := 1.0 if i == 0 else -1.0
 			var mid := dang - way * (1.12 + jit * 0.2)
 			var sp := minf(span * 1.25, 1.5)
-			_arc(ci, s.a, rr, mid - sp * 0.55 * way, mid + sp * 0.45 * way, w * (0.82 + 0.3 * f), s.col, s.squash, true)
+			Brush.arc(ci, A_HOOP, 0 if u < 0.5 else 1, 0, s.a, rr, mid - sp * 0.55 * way, mid + sp * 0.45 * way, w * (1.2 + 0.4 * f), s.col, s.squash, Brush.FLAT)
 		else:
 			var head := ph + TAU * (float(i) + 0.3 * jit) / float(n)
-			_arc(ci, s.a, rr, head - span, head, w * (0.82 + 0.3 * f), s.col, s.squash, true)
+			Brush.arc(ci, A_HOOP, 0 if u < 0.5 else 1, 0, s.a, rr, head - span, head, w * (1.2 + 0.4 * f), s.col, s.squash, Brush.FLAT)
 
 
 ## Straight speed lines thrown along a hit (s.arc = half spread; PI = all round): born full
@@ -2182,7 +2159,7 @@ func _draw_speed_lines(ci: CanvasItem, s: Shape, u: float) -> void:
 		var p1 := s.a + d * minf(r0 + ln * (1.0 + fly), far)
 		if p0.distance_squared_to(p1) < 36.0:
 			continue
-		_swish(ci, p0, p1, s.w * (1.0 - 0.2 * u), float(sd % 7 - 3) * 0.014, s.col)
+		Brush.line(ci, A_STREAK, sd % 3, 0, p0, p1, s.w * 1.6 * (1.0 - 0.15 * u), s.col, Brush.FLAT)
 
 
 func _draw_bolt(ci: CanvasItem, s: Shape, u: float) -> void:
@@ -2218,42 +2195,10 @@ func _draw_bolt(ci: CanvasItem, s: Shape, u: float) -> void:
 		Ink.path(ci, _cp, w, _op(s.col), w * 0.5, cnt)
 
 
-## Smear along a path: a strip that is thin at the first point and widest near the last one,
-## antialiased on both edges. Over its life the tail runs up to the head. An accent's smear is
-## the accent inside the ink contour.
+## Smear along a path: thin at the first point, widest near the last. Over its life the tail runs up
+## to the head and the brush runs dry.
 func _draw_ribbon(ci: CanvasItem, s: Shape, u: float) -> void:
-	var w := s.w * (1.0 - 0.5 * u)
-	if not _is_ink(s.col) and w > 9.0:
-		_ribbon_pass(ci, s, u, w * 0.5 + LINE * 0.75, Pal.DARK)
-	_ribbon_pass(ci, s, u, w * 0.5, s.col)
-
-
-func _ribbon_pass(ci: CanvasItem, s: Shape, u: float, hw: float, col: Color) -> void:
-	var n := s.pts.size()
-	var start := Mx.ease(Mx.E.IN_QUAD, u) * float(n - 1)
-	var first := true
-	_fill(col)
-	for i in n:
-		var fi := float(i)
-		if fi < start - 1.0:
-			continue
-		var p := s.pts[i]
-		if fi < start and i + 1 < n:
-			p = s.pts[i].lerp(s.pts[i + 1], start - fi)
-			fi = start
-		var tg: Vector2
-		if i == 0:
-			tg = s.pts[1] - s.pts[0]
-		elif i == n - 1:
-			tg = s.pts[n - 1] - s.pts[n - 2]
-		else:
-			tg = s.pts[i + 1] - s.pts[i - 1]
-		if tg.length_squared() < 0.0001:
-			continue
-		var k := clampf((fi - start) / maxf(float(n - 1) - start, 0.001), 0.0, 1.0)
-		var shape := pow(k, 0.8) if k < 0.86 else pow(0.86, 0.8) * pow(maxf(cos((k - 0.86) / 0.14 * PI * 0.5), 0.0), 0.6)
-		_strip(ci, p, tg.normalized().orthogonal(), hw * maxf(shape, 0.04), first)
-		first = false
+	Brush.lay(ci, s.art if s.art != null else A_LASH, 0 if u < 0.5 else 1, s.seed % 5, s.pts, s.w * 1.3 * (1.0 - 0.3 * u), s.col, Brush.PLAIN, Mx.ease(Mx.E.IN_QUAD, u))
 
 
 ## Where the SCREEN-sized drawings of the kit live (the impact frame's black sheet, rush lines,
@@ -2313,7 +2258,7 @@ func _draw_impact_backdrop(ci: CanvasItem) -> void:
 		var far := _ray_rect(c, d, sh) - w * 0.5 - 3.0
 		if far < near + 40.0:
 			continue
-		_swish(ci, c + d * near, c + d * far, w, float(sd % 5 - 2) * 0.012, _imp_col)
+		Brush.line(ci, A_STREAK, sd % 3, 0, c + d * near, c + d * far, w * 1.5, _imp_col, Brush.FLAT)
 
 
 ## Short fat marks drawn in from the edge of the field, all round it, redrawn 20 times a second:
@@ -2330,7 +2275,7 @@ func _draw_rush(ci: CanvasItem, col: Color, reach: float, w: float) -> void:
 		var far := _ray_rect(c, d, sh) - w * 0.5 - 6.0
 		var ln := reach * (0.6 + 0.8 * float(sd % 100) / 100.0)
 		sd = _lcg(sd)
-		_swish(ci, c + d * (far - ln), c + d * far, w * (0.8 + 0.4 * float(sd % 100) / 100.0), 0.0, col)
+		Brush.line(ci, A_STREAK, sd % 3, 0, c + d * (far - ln), c + d * far, w * (1.2 + 0.6 * float(sd % 100) / 100.0), col, Brush.FLAT)
 
 
 ## The hurt frame: flat red lobes bite into the field from its left and right edges on the frame
