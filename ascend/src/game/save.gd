@@ -34,6 +34,7 @@ extends Node
 ##   job          the job's id (shown on the home screen's 이어하기)
 ##   fight        the fight in progress ({} = none: the round opens from its start). See FightSave
 ##   spent        Array[String] one-time things of the build that are used up ("undying")
+##   keep         {card id: number} what a card has used up or still owes (Player.keep)
 ##   at           unix time of the save
 
 const PATH := "user://ascend.cfg"

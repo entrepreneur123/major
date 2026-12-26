@@ -2,8 +2,34 @@ extends Node
 ## Dev tool (--tool=hand_probe): starts N runs in ONE app session, the way a player presses "again", and
 ## deals every augment round of each run up to --hp-to, taking a random card of every hand. It answers:
 ## does a new run deal new cards, how often is each card seen, when do prism rounds come up, and does a
-## saved and rebuilt deck deal the same. Usage:
+## saved and rebuilt deck deal the same. It expects THIRTY prisms, every one of them dealt sooner or later (in
+## a few hundred runs), one or two 방 prisms in every prism hand, and card lines a phone can show. Usage:
 ##   --headless -- --tool=hand_probe --play --nosave [--hp-runs=8] [--hp-to=25] [--job=chain] [--hp-quiet]
+
+const PRISMS := 30
+const LINE_MAX := 30                  # letters in one line of a prism's card
+
+
+## The prism list by itself: how many, no id / name / letter twice, no line too long.
+func _check_list() -> int:
+	var bad := 0
+	var seen := {}
+	for d in Prisms.LIST:
+		for k: String in ["id", "name", "glyph"]:
+			var v := k + ":" + String(d[k])
+			if seen.has(v):
+				bad += 1
+				print("HAND_BAD two prisms share %s" % v)
+			seen[v] = true
+		for ln in String(d.text).split("\n"):
+			if ln.length() > LINE_MAX:
+				bad += 1
+				print("HAND_BAD prism %s: a line of %d letters" % [d.id, ln.length()])
+	if Prisms.LIST.size() != PRISMS:
+		bad += 1
+		print("HAND_BAD %d prisms, expected %d" % [Prisms.LIST.size(), PRISMS])
+	return bad
+
 
 func _ready() -> void:
 	await get_tree().process_frame
@@ -17,7 +43,7 @@ func _ready() -> void:
 	var prism_at := {}                # stage -> runs whose round there was a prism round
 	var prisms := {}                  # number of prism rounds in a run -> runs
 	var hands := {}
-	var bad := 0
+	var bad := _check_list()
 	var pick := RandomNumberGenerator.new()
 	pick.seed = 7
 	for i in runs:
@@ -58,6 +84,12 @@ func _ready() -> void:
 				n_prism += 1
 				prism_at[stage] = int(prism_at.get(stage, 0)) + 1
 				hands[",".join(ids)] = true
+				var guard := 0
+				for c3: Dictionary in hand:
+					guard += 1 if String(c3.group) == "방" else 0
+				if guard < 1 or guard > 2:
+					bad += 1
+					print("HAND_BAD stage %d: %d 방 prisms in the hand" % [stage, guard])
 			line += " %d:%s" % [stage, String(Cfg.ROUND_LABEL[kind])]
 			var card: Dictionary = hand[pick.randi() % hand.size()]
 			if kind == Cfg.Round.JOB and job != "":
@@ -73,5 +105,7 @@ func _ready() -> void:
 		var counts: Array = seen[k2].values()
 		counts.sort()
 		print("HAND_SUM %s: %d different cards dealt, each %d to %d times" % [k2, counts.size(), counts[0], counts[-1]])
+	if runs >= 200 and (seen.get("prism", {}) as Dictionary).size() != PRISMS:
+		print("HAND_BAD only %d prisms were ever dealt" % (seen.get("prism", {}) as Dictionary).size())
 	print("HAND_SUM pool: ordinary %d, prism %d" % [Deck.cards().size(), Prisms.LIST.size()])
 	get_tree().quit()

@@ -1,0 +1,984 @@
+extends Node
+## Dev tool (--tool=prisms_check): EVERY NUMBER ON A PRISM CARD AGAINST THE ENGINE. Takes each of the thirty
+## cards through Deck.debug_card(), stages the situation its text describes with real enemies and real hits
+## (World.strike_*, Player.take_hit, the hero's own swings and skill), and compares what happened with the
+## number written on the card: with the card, without it, and with its condition not met.
+##   PROJ=<proj> run.sh 100 --headless -- --tool=prisms_check --play --nosave --noui --stage=5 --job=chain
+##       [--pc=focus,twin]  only these       [--pc-log]  every hit that is measured
+## Prints "CHECK ok|FAIL <id> <what> expected .. got .." and at the end "CHECK_SUM job=.. ok=.. fail=..".
+## The world is stepped by hand (1/60 s), so a run is the same every time and takes a few seconds.
+
+const DT := 1.0 / 60.0
+
+var w: World
+var p: Player
+var job: StringName = &"chain"
+var ok: int = 0
+var bad: int = 0
+var log_: Array[Dictionary] = []
+var _homes: Dictionary = {}          # Enemy -> where it is held (absent = it may be pushed about)
+var _stay := Vector2.INF             # where the hero himself is held (some jobs leap at whom they hit)
+var _verbose: bool = false
+var _id: String = ""
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	await get_tree().process_frame
+	await get_tree().process_frame
+	w = G.world
+	p = w.player
+	w.set_process(false)
+	job = StringName(G.args.get("job", "chain"))
+	_verbose = G.args.has("pc-log")
+	var only := String(G.args.get("pc", "")).split(",", false)
+	var seen: Array[String] = []
+	for d in Prisms.LIST:
+		var id := String(d.id)
+		if not only.is_empty() and not id in only:
+			continue
+		_id = id
+		var before := ok + bad
+		if has_method("_t_" + id):
+			await call("_t_" + id)
+		if ok + bad == before:
+			_ck("has a check", 0, 1)
+		seen.append(id)
+	_id = "alias"
+	if only.is_empty():
+		_new([])
+		_ck("a saved prism:rift deals focus", 1.0 if String(w.director.deck.debug_card("prism:rift", p).get("id", "")) == "prism:focus" else 0.0, 1.0)
+	print("CHECK_SUM job=%s cards=%d ok=%d fail=%d" % [job, seen.size(), ok, bad])
+	get_tree().quit()
+
+
+# --- the bench ------------------------------------------------------------------------------------------------------
+
+func _ck(what: String, got: float, want: float, tol: float = -1.0) -> void:
+	var t := tol if tol >= 0.0 else maxf(0.011, absf(want) * 0.006)
+	var good := absf(got - want) <= t
+	if good:
+		ok += 1
+	else:
+		bad += 1
+	print("CHECK %s %s %s: expected %.3f got %.3f" % ["ok" if good else "FAIL", _id, what, want, got])
+
+
+## A fresh hero of the job with these cards, on an empty floor, no round running. His own crit chance
+## and his job's own damage reduction are 0.
+func _new(cards: Array[String]) -> void:
+	var d := w.director
+	d._reset()
+	d.phase = Director.Phase.IDLE
+	Pad.stick = Vector2.ZERO
+	d._apply_card(d.deck.debug_card("job:" + String(job), p), 1)
+	for c in cards:
+		var card := d.deck.debug_card(c, p)
+		if card.is_empty():
+			push_error("prisms_check: no card " + c)
+			continue
+		d._apply_card(card, 1)
+	p.stats.base[&"crit"] = 0.0
+	p.stats.base[&"def"] = 0.0               # (a job may be born with some)
+	p.stats._dirty = true
+	p.hp = p.max_hp
+	p.position = Cfg.ARENA.get_center()
+	p.input_locked = true                    # no swings of his own unless a check asks for them
+	G.cheat_invincible = false
+	_homes.clear()
+	_stay = Vector2.INF
+	log_.clear()
+	p.on(&"hit", _note, &"check")
+	w.set_stage(5)
+	p.emit1(&"stage_start", 5)
+	_go(2 * DT)
+
+
+func _with(id: String = "") -> void:
+	_new(["prism:" + (id if id != "" else _id)] as Array[String])
+
+
+func _note(h: Hit, e: Enemy) -> void:
+	log_.append({"t": G.t, "src": h.src, "tag": h.tag, "amt": h.amount, "crit": h.crit, "echo": h.echo, "e": e.get_instance_id(),
+		"stun": e.stun_t, "swing": h.swing_id, "cast": h.cast_id if h.cast_id != 0 else p.cast_id, "killed": h.killed})
+	if _verbose:
+		print("   HIT t=%.3f %s %s amt=%.2f crit=%s echo=%s swing=%d" % [G.t, h.src, h.tag, h.amount, h.crit, h.echo, h.swing_id])
+
+
+## An enemy held where it is put. `hp` in hero attacks (it does not matter how strong the stage makes it).
+func _foe(off: Vector2, hits: float = 4000.0, kind: StringName = &"grunt", opts: Dictionary = {}, boss: bool = false) -> Enemy:
+	var o := {"stage": 5, "instant": true}
+	o.merge(opts, true)
+	var e := w.spawn_enemy(kind, p.position + off, o)
+	e.max_hp = p.atk() * hits
+	e.hp = e.max_hp
+	e.speed = 0.0
+	e.position = p.position + off
+	_homes[e] = e.position
+	e.targetable = true
+	e.state = &"idle"
+	e.is_boss = boss                         # (the boss bodies are not in the project now: a big one stands in)
+	return e
+
+
+func _go(sec: float) -> void:
+	var end := G.t + sec - 0.0001
+	var guard := 0
+	while G.t < end and guard < 20000:
+		guard += 1
+		for e: Variant in _homes.keys():
+			if not is_instance_valid(e):
+				_homes.erase(e)
+				continue
+			var f := e as Enemy
+			f.no_token_until = G.t + 9.0
+			f.position = _homes[e]
+		if _stay != Vector2.INF:
+			p.position = _stay
+		w._step(DT)
+
+
+## One blow of the hero on these enemies, through the same door every job uses.
+func _blow(list: Array, mult: float = 1.0, src: StringName = &"basic", crit: bool = false) -> void:
+	var h := Hit.make(src, mult)
+	h.can_crit = false
+	h.force_crit = crit
+	h.origin = p.position
+	if src == &"basic":
+		h.swing_id = p.begin_swing(&"check")
+	else:
+		h.cast_id = p.cast_id
+	var es: Array[Enemy] = []
+	es.assign(list)
+	w.strike_list(es, h)
+
+
+func _cast() -> void:
+	p.cast_id += 1
+	p.emit1(&"skill", &"skill")
+
+
+func _sum(key: String, val: Variant, e: Enemy = null) -> float:
+	var s := 0.0
+	for r in log_:
+		if r[key] == val and (e == null or r.e == e.get_instance_id()):
+			s += float(r.amt)
+	return s
+
+
+func _n(key: String, val: Variant, e: Enemy = null) -> int:
+	var s := 0
+	for r in log_:
+		if r[key] == val and (e == null or r.e == e.get_instance_id()):
+			s += 1
+	return s
+
+
+func _last() -> Dictionary:
+	return log_.back() if not log_.is_empty() else {"amt": 0.0, "crit": false}
+
+
+## What one blow of `mult` deals to `e` right now.
+func _deal(e: Enemy, mult: float = 1.0, src: StringName = &"basic", crit: bool = false) -> float:
+	var from := log_.size()
+	_blow([e], mult, src, crit)
+	return float(log_[from].amt) if log_.size() > from else 0.0
+
+
+## The same blow on the same hero without the card, for "with / without".
+func _plain(mult: float = 1.0, src: StringName = &"basic", crit: bool = false, off: Vector2 = Vector2(0, -90)) -> float:
+	_new([])
+	var e := _foe(off)
+	_go(2 * DT)
+	return _deal(e, mult, src, crit)
+
+
+func _hurt(share: float, at: Vector2 = Vector2(0, -60)) -> float:
+	var was := p.hp + p.shield
+	p.invuln_until = 0.0
+	p.mercy_until = 0.0
+	var stood := p.position
+	w.hurt_player(p.max_hp * share, p.position + at)
+	p.position = stood
+	p.push = Vector2.ZERO
+	return (was - p.hp - p.shield) / p.max_hp
+
+
+## The hero himself, on real enemies, for `sec`: his own swings and (skill = true) his own skill.
+func _fight(sec: float, n: int, skill: bool, dist: float = 74.0, hits: float = 4000.0) -> Array[Enemy]:
+	var list: Array[Enemy] = []
+	for i in n:
+		list.append(_foe(Vector2.UP.rotated(TAU * i / n * (0.5 if n < 5 else 1.0) - (0.6 if n < 5 else 0.0)) * dist, hits))
+	G.cheat_invincible = true
+	p.input_locked = false
+	var end := G.t + sec
+	while G.t < end - 0.0001:
+		if skill and p.cd_skill.ready() and not p.acting():
+			Pad.press(&"skill")
+		_go(DT)
+		Pad.release(&"skill")
+	p.input_locked = true
+	Pad.reset()
+	return list
+
+
+func _walk(dir: Vector2, px: float) -> void:
+	var from := p.position
+	p.input_locked = false
+	G.cheat_invincible = true
+	var guard := 0
+	while p.position.distance_to(from) < px and guard < 900:
+		guard += 1
+		Pad.stick = dir
+		_go(DT)
+	Pad.stick = Vector2.ZERO
+	p.vel = Vector2.ZERO
+	p.input_locked = true
+	G.cheat_invincible = false
+
+
+func _at_wall(side: float = -1.0) -> void:
+	p.position = Vector2(Cfg.ARENA.get_center().x, (Cfg.ARENA.end.y - 60.0) if side < 0.0 else Cfg.ARENA.position.y + 60.0)
+
+
+# --- the sixteen ---------------------------------------------------------------------------------------------------
+
+func _t_twin() -> void:
+	_with()
+	_fight(14.0, 1, false)
+	var swings := {}
+	var order: Array[int] = []
+	var again := {}
+	for r in log_:
+		if r.src != &"basic":
+			continue
+		var s := int(r.swing)
+		if not swings.has(s):
+			swings[s] = 0.0
+			again[s] = 0.0
+			order.append(s)
+		if r.echo:
+			again[s] += float(r.amt)
+		else:
+			swings[s] += float(r.amt)
+	var k := (order.size() - 1) / 5 * 5
+	var twice := 0
+	var worst := 1.0
+	for i in k:
+		if float(again[order[i]]) > 0.0:
+			twice += 1
+			worst = minf(worst, float(again[order[i]]) / float(swings[order[i]]))
+	_ck("swings that hit twice, of %d real ones" % k, twice / maxf(k, 1.0), 0.6, 0.001)
+	_ck("the repeat is the whole blow", worst, 1.0)
+	_new([])
+	_fight(6.0, 1, false)
+	_ck("without the card nothing repeats", _n("echo", true), 0)
+
+
+func _t_overload() -> void:
+	var base := _plain(1.0, &"skill")
+	var cd := p.skill_cd_for(10.0)
+	_with()
+	var e := _foe(Vector2(0, -90))
+	_ck("skill damage", _deal(e, 1.0, &"skill") / base, 1.30)
+	_ck("basic damage is not touched", _deal(e, 1.0) / _plain(1.0), 1.0)
+	_with()
+	_ck("cooldown", p.skill_cd_for(10.0) / cd, 0.70)
+	_with()
+	_fight(1.2, 2, true)
+	_ck("a real cast: cooldown against the job's own", p.cd_skill.total / p.job.skill_cooldown(p), 0.70)
+
+
+func _t_swordwave() -> void:
+	_with()
+	_at_wall()
+	var a := _foe(Vector2(0, -90))
+	var far := _foe(Vector2(0, -500))
+	var out := _foe(Vector2(0, -640))
+	p.aim = Vector2.UP
+	p.aim_target = a
+	for i in 2:
+		_blow([a])
+		_go(0.3)
+	_go(1.0)
+	_ck("two swings: no wave", _n("tag", &"prism_swordwave"), 0)
+	_blow([a])
+	_go(1.2)
+	_ck("the third: wave damage in ATK", _sum("tag", &"prism_swordwave", a) / p.atk(), 1.30)
+	_ck("it goes through to 500", _sum("tag", &"prism_swordwave", far) / p.atk(), 1.30)
+	_ck("and not to 640", _n("tag", &"prism_swordwave", out), 0)
+	_new(["prism:swordwave"] as Array[String])
+	p.stats.base[&"area"] = 1.3
+	p.stats._dirty = true
+	_ck("area 1.3: waves", _waves(), 2)
+	p.stats.base[&"area"] = 1.6
+	p.stats._dirty = true
+	_ck("area 1.6: waves", _waves(), 3)
+
+
+func _waves() -> int:
+	for i in 3:
+		_blow([])
+	_go(0.05)
+	var n := w.projectiles.size()
+	_go(1.0)
+	return n
+
+
+func _t_thunder() -> void:
+	_with()
+	var es: Array = []
+	for i in 6:
+		es.append(_foe(Vector2(-150 + 60 * i, -100)))
+	_cast()
+	_blow([es[0]], 1.0, &"skill")
+	_go(DT)
+	_ck("bolt in ATK", _sum("tag", &"prism_thunder", es[0]) / p.atk(), 2.60)
+	_ck("stun", (es[0] as Enemy).stun_t, 0.5, 0.05)
+	_ck("forks", _n("tag", &"prism_thunder_fork"), 3)
+	_ck("a fork in ATK", _sum("tag", &"prism_thunder_fork") / p.atk() / 3.0, 0.60)
+	log_.clear()
+	_cast()
+	_blow(es, 1.0, &"skill")
+	_blow(es, 1.0, &"skill")
+	_go(0.6)
+	_ck("one cast on six: bolts", _n("tag", &"prism_thunder"), 3)
+	log_.clear()
+	_blow(es)
+	_go(0.3)
+	_ck("a basic calls none", _n("tag", &"prism_thunder"), 0)
+	_new(["prism:thunder", "stat:proc:0"] as Array[String])
+	for i in 6:
+		_foe(Vector2(-150 + 60 * i, -100))
+	_cast()
+	_blow([w.enemies[2]], 1.0, &"skill")
+	_go(DT)
+	_ck("one 특성 강화 card: forks", _n("tag", &"prism_thunder_fork"), 4)
+
+
+func _t_finisher() -> void:
+	var base := _plain()
+	var crit := _plain(1.0, &"basic", true)
+	_with()
+	var e := _foe(Vector2(0, -90))
+	for i in 3:
+		_ck("basic %d is an ordinary one" % (i + 1), _deal(e) / base, 1.0)
+		_go(0.3)
+	_ck("the fourth: 2.5 times a crit", _deal(e) / crit, 2.5)
+	_ck("and it is a crit", 1.0 if log_.back().crit else 0.0, 1.0)
+	_go(0.3)
+	_ck("the fifth is ordinary again", _deal(e) / base, 1.0)
+
+
+func _t_focus() -> void:
+	_with()
+	_ck("crit chance added", p.stats.get_stat(&"crit"), 0.15)
+	var a := _foe(Vector2(-60, -90))
+	var b := _foe(Vector2(60, -90))
+	var base := _deal(a)
+	_deal(a, 1.0, &"basic", true)
+	_go(0.1)
+	_ck("the one a crit marked", _deal(a) / base, 1.35)
+	_ck("the one beside it", _deal(b) / base, 1.0)
+	_ck("a skill on the marked one", _deal(a, 1.0, &"skill") / (_plain(1.0, &"skill")), 1.35)
+	_with()
+	a = _foe(Vector2(-60, -90))
+	b = _foe(Vector2(60, -90))
+	_deal(a, 1.0, &"basic", true)
+	_go(1.0)
+	_deal(b, 1.0, &"basic", true)
+	_ck("1 s later a crit on another does not move it", _deal(b) / base, 1.0)
+	_go(2.1)
+	_deal(b, 1.0, &"basic", true)
+	_ck("2 s without a blow: the next crit moves it", _deal(b) / base, 1.35)
+	_go(0.6)
+	_ck("and the first one is free of it", _deal(a) / base, 1.0)
+	b.die(null)
+	_go(0.1)
+	_deal(a, 1.0, &"basic", true)
+	_ck("it fell: the next crit marks at once", _deal(a) / base, 1.35)
+
+
+func _t_flash() -> void:
+	_with()
+	_at_wall()
+	var e := _foe(Vector2(30, -90))
+	_walk(Vector2.UP, 105.0)
+	_go(0.4)
+	_ck("105 px: no cut", _n("tag", &"prism_flash"), 0)
+	_with()
+	_at_wall()
+	e = _foe(Vector2(30, -60))
+	_walk(Vector2.UP, 140.0)
+	_go(0.4)
+	_ck("140 px: the cut in ATK", _sum("tag", &"prism_flash", e) / p.atk(), 2.20)
+	# to and fro beside him: the next cuts come as soon as they may
+	p.input_locked = false
+	G.cheat_invincible = true
+	_homes[e] = p.position + Vector2(20, -40)
+	var y := p.position.y
+	var up := true
+	while _n("tag", &"prism_flash") < 6 and G.t < 20.0:
+		if absf(p.position.y - y) > 70.0:
+			up = not up
+			y = p.position.y
+		Pad.stick = Vector2.UP if up else Vector2.DOWN
+		_go(DT)
+	Pad.stick = Vector2.ZERO
+	var at := PackedFloat32Array()
+	for r in log_:
+		if r.tag == &"prism_flash":
+			at.append(r.t)
+	var least := INF
+	for i in range(1, at.size()):
+		least = minf(least, at[i] - at[i - 1])
+	_ck("while he runs, one every", least, 1.5, 0.12)
+	_with()
+	_at_wall()
+	_foe(Vector2(200, -90))
+	_walk(Vector2.UP, 200.0)
+	_go(0.4)
+	_ck("nobody on the line: no cut", _n("tag", &"prism_flash"), 0)
+	_new([])
+	_at_wall()
+	_foe(Vector2(30, -90))
+	_walk(Vector2.UP, 200.0)
+	_go(0.4)
+	_ck("without the card", _n("tag", &"prism_flash"), 0)
+
+
+func _t_execute() -> void:
+	var base := _plain()
+	_with()
+	var a := _foe(Vector2(-60, -90))
+	var b := _foe(Vector2(60, -90))
+	a.max_hp = 1000.0 * base
+	b.max_hp = a.max_hp
+	a.hp = a.max_hp * 0.20 + base * 0.5
+	b.hp = a.max_hp * 0.20 + base * 1.5
+	_blow([a, b])
+	_ck("left with 20 % or less: down", 1.0 if a.dead else 0.0, 1.0)
+	_ck("left with a little more: still up", 1.0 if b.dead else 0.0, 0.0)
+	var boss := _foe(Vector2(0, -160), 4000.0, &"brute", {}, true)
+	boss.hp = boss.max_hp * 0.45
+	var full := _deal(boss)
+	boss.hp = boss.max_hp * 0.395
+	_ck("a boss under 40 %", _deal(boss) / full, 1.50)
+	boss.hp = boss.max_hp * 0.1
+	_blow([boss])
+	_ck("it is not struck down", 1.0 if boss.dead else 0.0, 0.0)
+	_new([])
+	a = _foe(Vector2(0, -90))
+	a.hp = a.max_hp * 0.1
+	_blow([a])
+	_ck("without the card", 1.0 if a.dead else 0.0, 0.0)
+
+
+func _t_orbit() -> void:
+	_with()
+	var e := _foe(Vector2(0, -80))
+	var out := _foe(Vector2(0, -180))
+	_go(0.2)
+	_ck("blades", _extras("OrbitBlade"), 2)
+	_go(9.8)
+	_ck("one touch in ATK", _sum("tag", &"prism_orbit", e) / maxf(_n("tag", &"prism_orbit", e), 1) / p.atk(), 0.40)
+	_ck("at most once in 0.5 s (10 s)", _n("tag", &"prism_orbit", e), 19, 1.6)
+	_ck("180 away: none", _n("tag", &"prism_orbit", out), 0)
+	_new(["prism:orbit", "stat:proc:0", "stat:proc:0"] as Array[String])
+	_go(0.2)
+	_ck("two 특성 강화 cards: blades", _extras("OrbitBlade"), 4)
+
+
+func _extras(what: String) -> int:
+	var n := 0
+	for x in w.extras:
+		if x is Prisms.OrbitBlade and what == "OrbitBlade" or x is PrismsMore.Bird and what == "Bird":
+			n += 1
+	return n
+
+
+func _t_laststand() -> void:
+	var base := _plain()
+	_with()
+	var e := _foe(Vector2(0, -90))
+	_ck("full health", _deal(e) / base, 1.0)
+	p.hp = p.max_hp * 0.75
+	_go(DT)
+	_ck("25 % lost", _deal(e) / base, 1.20)
+	p.hp = p.max_hp * 0.30
+	_go(DT)
+	_ck("70 % lost: the most", _deal(e) / base, 1.50)
+
+
+func _t_burst() -> void:
+	_with()
+	_ck("crit chance added", p.stats.get_stat(&"crit"), 0.15)
+	var a := _foe(Vector2(0, -90))
+	var b := _foe(Vector2(60, -90))
+	var c := _foe(Vector2(-150, -90))
+	var x := _deal(a, 2.0, &"basic", true)
+	_go(0.1)
+	_ck("share of the crit on the one beside it", _sum("tag", &"prism_burst", b) / x, 0.60)
+	_ck("the crit's own enemy is not struck again", _n("tag", &"prism_burst", a), 0)
+	_ck("150 away: none", _n("tag", &"prism_burst", c), 0)
+	log_.clear()
+	_deal(a, 2.0)
+	_go(0.1)
+	_ck("no crit, no burst", _n("tag", &"prism_burst"), 0)
+
+
+func _t_frenzy() -> void:
+	_new([])
+	var base := p.stats.get_stat(&"aspd")
+	_with()
+	for i in 6:
+		var e := _foe(Vector2(0, -90), 0.5)
+		_blow([e])
+		_go(0.1)
+		_ck("aspd after %d" % (i + 1), p.stats.get_stat(&"aspd") / base, 1.0 + 0.1 * mini(i + 1, 5))
+	_go(3.7)
+	_ck("3.8 s later", p.stats.get_stat(&"aspd") / base, 1.5)
+	_go(0.4)
+	_ck("4.2 s later", p.stats.get_stat(&"aspd") / base, 1.0)
+	var boss := _foe(Vector2(0, -160), 100.0, &"brute", {}, true)
+	_blow([boss], 8.2)
+	_ck("8 % of a boss counts as one", p.stats.get_stat(&"aspd") / base, 1.1)
+
+
+func _t_charge() -> void:
+	_with()
+	var e := _foe(Vector2(0, -90))
+	p.cd_skill.start(10.0, 4.0)
+	_blow([e, _foe(Vector2(40, -90))])
+	_ck("one basic that hit two", p.cd_skill.left(), 9.0)
+	_blow([])
+	_ck("a miss", p.cd_skill.left(), 9.0)
+	_blow([e], 1.0, &"skill")
+	_ck("a skill hit", p.cd_skill.left(), 9.0)
+	for i in 8:
+		_blow([e])
+	_ck("never under its floor (40 %)", p.cd_skill.left(), 4.0)
+	_new([])
+	e = _foe(Vector2(0, -90))
+	p.cd_skill.start(10.0, 4.0)
+	_blow([e])
+	_ck("without the card", p.cd_skill.left(), 10.0)
+
+
+func _t_barrier() -> void:
+	_with()
+	_ck("shield at the start of a round, of max health", p.shield / p.max_hp, 0.08)
+	var a := _foe(Vector2(0, -140))
+	var b := _foe(Vector2(0, -260))
+	_hurt(0.05)
+	_ck("it takes the blow", p.shield / p.max_hp, 0.03, 0.002)
+	_ck("health is whole", p.hp / p.max_hp, 1.0)
+	_hurt(0.05)
+	_go(2 * DT)
+	_ck("it broke: the blow in ATK", _sum("tag", &"prism_barrier", a) / p.atk(), 2.0)
+	_ck("stun", a.stun_t, 0.5, 0.05)
+	_ck("260 away: none", _n("tag", &"prism_barrier", b), 0)
+	_go(6.8)
+	_ck("6.8 s later", p.shield / p.max_hp, 0.0)
+	_go(0.3)
+	_ck("7.1 s later", p.shield / p.max_hp, 0.08)
+
+
+func _t_undying() -> void:
+	_with()
+	var a := _foe(Vector2(0, -150))
+	_hurt(3.0)
+	_ck("health after a blow that kills", p.hp / p.max_hp, 0.30)
+	_ck("alive", 1.0 if p.dead else 0.0, 0.0)
+	_go(2 * DT)
+	_ck("blow in ATK", _sum("tag", &"prism_undying", a) / p.atk(), 3.0)
+	var hp := p.hp
+	_go(1.0)
+	w.hurt_player(p.max_hp * 0.1, p.position + Vector2(0, 40))
+	_ck("1 s later he cannot be hit", p.hp, hp)
+	_go(1.1)
+	w.hurt_player(p.max_hp * 0.1, p.position + Vector2(0, 40))
+	_ck("2.1 s later he can", (hp - p.hp) / p.max_hp, 0.1)
+	p.emit1(&"stage_start", 6)
+	p.emit1(&"stage_start", 7)
+	var boss_at := 0
+	for s in range(1, 30):
+		if Cfg.is_boss_stage(s):
+			boss_at = s
+			break
+	p.emit1(&"stage_start", boss_at + 1)
+	_hurt(3.0)
+	_ck("after a boss it holds again", p.hp / p.max_hp, 0.30)
+	_hurt(3.0)
+	_ck("once", 1.0 if p.dead else 0.0, 1.0)
+
+
+func _t_retaliate() -> void:
+	_new([])
+	var base := _hurt(0.1)
+	_with()
+	var a := _foe(Vector2(0, -120))
+	var b := _foe(Vector2(0, -260))
+	_ck("damage taken", _hurt(0.1) / base, 0.80)
+	_go(2 * DT)
+	_ck("blow in ATK", _sum("tag", &"prism_retaliate", a) / p.atk(), 3.0)
+	_ck("stun", a.stun_t, 0.6, 0.05)
+	_ck("260 away: none", _n("tag", &"prism_retaliate", b), 0)
+	_go(1.0)
+	_hurt(0.1)
+	_go(0.1)
+	_ck("1 s later: not yet", _n("tag", &"prism_retaliate", a), 1)
+	_go(0.5)
+	_hurt(0.1)
+	_go(0.1)
+	_ck("1.6 s later: again", _n("tag", &"prism_retaliate", a), 2)
+
+
+# --- the fourteen --------------------------------------------------------------------------------------------------
+
+func _t_encore() -> void:
+	_with()
+	var a := _foe(Vector2(-40, -90))
+	var b := _foe(Vector2(40, -90))
+	_cast()
+	_blow([a, b], 2.0, &"skill", true)
+	var one := float(log_[0].amt)
+	_go(0.6)
+	_ck("0.6 s later: nothing yet", _n("echo", true), 0)
+	_go(0.15)
+	_ck("each is hit again", _n("echo", true), 2)
+	_ck("share", _sum("echo", true, a) / one, 0.80)
+	_go(1.5)
+	_ck("and not a third time", _n("echo", true), 2)
+	log_.clear()
+	_blow([a])
+	_go(1.0)
+	_ck("a basic is not repeated", _n("echo", true), 0)
+	_new(["prism:encore"] as Array[String])
+	_fight(1.0, 3, true)
+	_go(3.0)
+	var first := 0.0
+	var second := 0.0
+	for r in log_:
+		if r.src == &"skill":
+			if r.echo:
+				second += float(r.amt)
+			else:
+				first += float(r.amt)
+	_ck("the job's own skill, whole cast: share", second / maxf(first, 0.01), 0.80, 0.03)
+
+
+func _t_bounce() -> void:
+	_with()
+	var a := _foe(Vector2(0, -90))
+	var b := _foe(Vector2(120, -90))
+	var c := _foe(Vector2(240, -90))
+	var x := _deal(a, 1.0, &"basic", true)
+	_go(0.5)
+	_ck("first hop, share of the blow", _sum("tag", &"prism_bounce", b) / x, 0.50)
+	_ck("second hop", _sum("tag", &"prism_bounce", c) / x, 0.50)
+	_ck("nothing comes back to the first", _n("tag", &"prism_bounce", a), 0)
+	log_.clear()
+	_blow([a, b, c])
+	_go(0.5)
+	_ck("a swing that hits three: hops", _n("tag", &"prism_bounce"), 2)
+	_blow([a], 1.0, &"skill")
+	_go(0.5)
+	_ck("a skill does not hop", _n("tag", &"prism_bounce"), 2)
+	_with()
+	a = _foe(Vector2(0, -90))
+	_foe(Vector2(300, -90))
+	_blow([a])
+	_go(0.5)
+	_ck("300 apart: too far", _n("tag", &"prism_bounce"), 0)
+	_with()
+	_fight(6.0, 5, false)
+	_go(0.5)
+	var hit := {}
+	for r in log_:
+		if r.src == &"basic":
+			hit[r.swing] = true
+	_ck("the job's own swings: hops per swing that hit", _n("tag", &"prism_bounce") / maxf(hit.size(), 1.0), 2.0, 0.05)
+
+
+func _t_bird() -> void:
+	_with()
+	_go(0.2)
+	_ck("one bird", _extras("Bird"), 1)
+	var e := _foe(Vector2(0, -250))
+	_go(20.0)
+	_ck("a peck in ATK", _sum("tag", &"prism_bird", e) / maxf(_n("tag", &"prism_bird", e), 1) / p.atk(), 1.0)
+	_ck("pecks in 20 s", _n("tag", &"prism_bird", e), 20, 1.0)
+	_homes[e] = p.position + Vector2(0, -380)
+	_go(1.0)
+	log_.clear()
+	_go(4.0)
+	_ck("380 away: none", _n("tag", &"prism_bird", e), 0)
+	w.clear_all()
+	await get_tree().process_frame           # (what the world frees is gone at the end of the frame)
+	_go(0.2)
+	_ck("it is back in the next round", _extras("Bird"), 1)
+
+
+func _t_roots() -> void:
+	var base := _plain()
+	_with()
+	var e := _foe(Vector2(0, -90))
+	_ck("at once", _deal(e) / base, 1.0)
+	_go(1.0)
+	_ck("1 s of standing", _deal(e) / base, 1.20)
+	_go(1.55)
+	_ck("2.5 s", _deal(e) / base, 1.50)
+	_go(3.0)
+	_ck("the most", _deal(e) / base, 1.50)
+	_hurt(0.05)
+	_go(0.3)
+	_ck("knocked about: they hold", _deal(e) / base, 1.50)
+	_walk(Vector2.DOWN, 25.0)
+	_go(0.2)
+	_ck("a step of 25", _deal(e) / base, 1.50)
+	_walk(Vector2.DOWN, 48.0)
+	_ck("a walk of 48", _deal(e) / base, 1.0)
+
+
+func _t_bowling() -> void:
+	_with()
+	_at_wall()
+	var a := _foe(Vector2(0, -90), 0.5)
+	var b := _foe(Vector2(0, -230))
+	var c := _foe(Vector2(0, -360))
+	var far := _foe(Vector2(0, -620))
+	_blow([a])
+	_go(1.2)
+	_ck("the ball in ATK", _sum("tag", &"prism_bowling", b) / p.atk(), 2.0)
+	_ck("it rolls on through the next", _sum("tag", &"prism_bowling", c) / p.atk(), 2.0)
+	_ck("it stops after 430", _n("tag", &"prism_bowling", far), 0)
+	_with()
+	_at_wall()
+	a = _foe(Vector2(0, -90), 0.5)
+	b = _foe(Vector2(0, -150), 1.0)
+	c = _foe(Vector2(0, -400))
+	_blow([a])
+	var t0 := G.t
+	while G.t < t0 + 1.5 and _n("tag", &"prism_bowling", c) == 0:
+		_go(DT)
+	_ck("stun", c.stun_t, 0.4, 0.05)
+	_go(1.2)
+	_ck("whom a ball kills does not roll", _n("tag", &"prism_bowling", c), 1)
+	_with()
+	a = _foe(Vector2(0, -90))
+	_foe(Vector2(0, -200))
+	_blow([a])
+	_go(1.0)
+	_ck("nobody fell: no ball", _n("tag", &"prism_bowling"), 0)
+
+
+func _t_hammer() -> void:
+	_with()
+	var a := _foe(Vector2(0, -90))
+	var b := _foe(Vector2(70, -90))
+	var c := _foe(Vector2(190, -90))
+	_blow([a])
+	_go(0.4)
+	_ck("the mallet in ATK", _sum("tag", &"prism_hammer", a) / p.atk(), 7.0)
+	_ck("and on the one beside him", _sum("tag", &"prism_hammer", b) / p.atk(), 7.0)
+	_ck("190 away: none", _n("tag", &"prism_hammer", c), 0)
+	_ck("stun", float(log_.back().stun), 0.6, 0.02)
+	_go(4.3)
+	_blow([a])
+	_go(0.4)
+	_ck("4.7 s later: not yet", _n("tag", &"prism_hammer", a), 1)
+	_blow([a])
+	_go(0.4)
+	_ck("5.1 s later: again", _n("tag", &"prism_hammer", a), 2)
+
+
+func _t_headstart() -> void:
+	var base := _plain()
+	_with()
+	var e := _foe(Vector2(0, -90))
+	_go(4.0)
+	_ck("the first blow, after 4 s of waiting", _deal(e) / base, 1.60)
+	_go(9.8)
+	_ck("9.8 s later", _deal(e) / base, 1.60)
+	_go(0.4)
+	_ck("10.2 s later", _deal(e) / base, 1.0)
+	p.emit1(&"stage_start", 6)
+	_ck("the next round", _deal(e) / base, 1.60)
+
+
+func _t_fists() -> void:
+	_with()
+	_stay = p.position
+	p.input_locked = false
+	G.cheat_invincible = true
+	var a := _foe(Vector2(0, -90))
+	_foe(Vector2(80, 0))
+	_go(1.5)
+	_ck("two near: nothing", _n("tag", &"prism_fists"), 0)
+	var b := _foe(Vector2(-80, 0))
+	var c := _foe(Vector2(0, 145.0 * p.area()))
+	var d := _foe(Vector2(0, 240))
+	log_.clear()
+	_go(5.05)
+	_ck("three near: one blow in ATK", _sum("tag", &"prism_fists", a) / maxf(_n("tag", &"prism_fists", a), 1) / p.atk(), 1.50)
+	_ck("blows in 5 s", _n("tag", &"prism_fists", b), 5, 1.0)
+	_ck("145 away: hit too", 1.0 if _n("tag", &"prism_fists", c) > 0 else 0.0, 1.0)
+	_ck("240 away: not", _n("tag", &"prism_fists", d), 0)
+
+
+func _t_runup() -> void:
+	var base := _plain()
+	_with()
+	_at_wall()
+	_walk(Vector2.UP, 100.0)
+	_go(0.3)
+	var e := _foe(Vector2(0, -90))
+	var got := _deal(e) / base
+	_ck("100 px of running", got, 1.5, 0.12)
+	_ck("the next one is ordinary", _deal(e) / base, 1.0)
+	_with()
+	_at_wall()
+	_walk(Vector2.UP, 420.0)
+	e = _foe(Vector2(0, -90))
+	_go(0.2)
+	_ck("a skill does not use it", _deal(e, 1.0, &"skill") / _ref_skill, 1.0)
+	_ck("300 and more: 2.5 times", _deal(e) / base, 2.50)
+
+
+var _ref_skill: float:
+	get:
+		return p.atk() * p.stats.get_stat(&"skill_dmg")
+
+
+func _t_stars() -> void:
+	_with()
+	_ck("crit chance added", p.stats.get_stat(&"crit"), 0.15)
+	var e := _foe(Vector2(0, -90))
+	p.cd_skill.start(12.0, 1.5)
+	for i in 4:
+		_blow([e], 1.0, &"basic", true)
+		_go(0.3)
+	_go(0.6)
+	_ck("four crits: the cooldown runs on", p.cd_skill.left(), 12.0 - 1.8, 0.1)
+	_blow([e], 1.0, &"basic", true)
+	_go(0.3)
+	_ck("five: it is back", p.cd_skill.left(), 0.0)
+	p.cd_skill.start(12.0, 4.8)
+	for i in 5:
+		_blow([e], 1.0, &"basic", true)
+		_go(0.3)
+	_ck("not before its floor (40 %)", 1.0 if p.cd_skill.left() > 9.0 else 0.0, 1.0)
+	_go(3.6)
+	_ck("then at once", p.cd_skill.left(), 0.0)
+	p.cd_skill.start(12.0, 1.5)
+	for i in 8:
+		_blow([e])
+		_go(0.3)
+	_ck("no crits, no star", p.cd_skill.left(), 12.0 - 2.4, 0.1)
+
+
+func _t_feast() -> void:
+	_with()
+	p.hp = p.max_hp * 0.3
+	var es: Array = []
+	es.append(_foe(Vector2(0, -100), 0.5))
+	_cast()
+	_blow(es, 1.0, &"skill")
+	_go(0.7)
+	_ck("one fell to a skill", p.hp / p.max_hp, 0.33)
+	es.clear()
+	for i in 5:
+		es.append(_foe(Vector2(-150 + 60 * i, -100), 0.5))
+	_cast()
+	_blow(es, 1.0, &"skill")
+	_go(0.7)
+	_ck("five at once: four pieces", p.hp / p.max_hp, 0.45)
+	_blow([_foe(Vector2(0, -90), 0.5)])
+	_go(0.7)
+	_ck("a basic kill gives none", p.hp / p.max_hp, 0.45)
+	var boss := _foe(Vector2(0, -160), 100.0, &"brute", {}, true)
+	_cast()
+	_blow([boss], 8.2 / p.stats.get_stat(&"skill_dmg"), &"skill")
+	_go(0.7)
+	_ck("8 % of a boss", p.hp / p.max_hp, 0.48)
+	_new([])
+	p.hp = p.max_hp * 0.3
+	_cast()
+	_blow([_foe(Vector2(0, -90), 0.5)], 1.0, &"skill")
+	_go(0.7)
+	_ck("without the card", p.hp / p.max_hp, 0.30, 0.006)
+
+
+func _t_drain() -> void:
+	_with()
+	p.hp = p.max_hp * 0.5
+	var e := _foe(Vector2(0, -90))
+	_go(1.1)
+	var hp := p.hp
+	var x := _deal(e, 1.0)
+	_ck("share of a blow", (p.hp - hp) / x, 0.02, 0.0004)
+	_go(1.1)
+	hp = p.hp
+	_blow([e], 400.0)
+	_ck("one huge blow: at most, of max health", (p.hp - hp) / p.max_hp, 0.01, 0.0004)
+	hp = p.hp
+	for i in 60:
+		_blow([e], 40.0)
+		_go(DT)
+	_ck("a second of them", (p.hp - hp) / p.max_hp, 0.01, 0.0005)
+	p.hp = p.max_hp
+	p.shield = 0.0
+	e.hp = 1.0e9
+	for i in 60:
+		_blow([e], 400.0)
+		_go(0.2)
+	_ck("full: it becomes a shield, up to", p.shield / p.max_hp, 0.10)
+	_new([])
+	p.hp = p.max_hp * 0.5
+	e = _foe(Vector2(0, -90))
+	_blow([e], 400.0)
+	_ck("without the card", p.hp / p.max_hp, 0.50, 0.002)
+
+
+func _t_tab() -> void:
+	_new([])
+	var base := _hurt(0.2)
+	_with()
+	_ck("at once", _hurt(0.2) / base, 0.50)
+	_go(2.5)
+	_ck("2.5 s later", 1.0 - p.hp / p.max_hp, base * 0.75, 0.003)
+	_go(2.6)
+	_ck("5.1 s later: all of it", 1.0 - p.hp / p.max_hp, base, 0.002)
+	_with()
+	_hurt(0.2)
+	_blow([_foe(Vector2(0, -90), 0.5)])
+	_go(5.2)
+	_ck("one fell: half of the rest is struck off", 1.0 - p.hp / p.max_hp, base * 0.75, 0.003)
+	_with()
+	p.hp = p.max_hp * 0.12
+	_hurt(0.2)
+	_go(5.2)
+	_ck("the debt never kills", 1.0 if not p.dead and p.hp > 0.0 else 0.0, 1.0)
+
+
+func _t_guards() -> void:
+	_new([])
+	var base := _hurt(0.2)
+	_with()
+	for i in 3:
+		_ck("blow %d" % (i + 1), _hurt(0.2), 0.0)
+		w.hurt_player(p.max_hp * 0.2, p.position + Vector2(0, 40))
+		_ck("   and the pause after it is the usual one", p.hp / p.max_hp, 1.0)
+		_go(0.1)
+	_ck("the fourth", _hurt(0.2), base)
+	p.emit1(&"stage_start", 6)
+	_ck("the next round gives one", _hurt(0.2), 0.0)
+	_ck("and only one", _hurt(0.2), base)
+	for i in 5:
+		p.emit1(&"stage_start", 7 + i)
+	p.hp = p.max_hp
+	var held := 0
+	while held < 9 and _hurt(0.05) == 0.0:
+		held += 1
+	_ck("five quiet rounds: never more than", held, 3)

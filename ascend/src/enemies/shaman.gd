@@ -137,16 +137,16 @@ func on_death(h: Hit) -> void:
 
 # ======== LOOK ========
 # Everything below is presentation. Figure space: origin at the feet, +x = facing, y down.
-# Line art from the Kit: a tall outlined triangle (hood + robe) holding a talisman card.
+# Line art from the Kit: a floating robe with a round hood and two antlers, holding a talisman card.
 # The body floats HOVER px above the ground (drawn only: `z` stays 0 so the shadow stays put).
 
 const HOVER := 16.0
-## The outline: a floating bell of a robe — the hood's point hooks forward, the sides flare, and the
+## The outline: a floating bell of a robe — a round hood on top, the sides flare, and the
 ## hem hangs in three scallops.
 static var ROBE: PackedVector2Array = Kit.drawn(PackedVector2Array([
 	Vector2(0.72, -0.3), Vector2(1.0, -0.06), Vector2(0.66, 0.0), Vector2(0.33, -0.08), Vector2(0.0, 0.0),
-	Vector2(-0.33, -0.08), Vector2(-0.66, 0.0), Vector2(-1.0, -0.06), Vector2(-0.74, -0.3), Vector2(-0.46, -0.56),
-	Vector2(-0.2, -0.82), Vector2(0.26, -1.0), Vector2(0.3, -0.74), Vector2(0.48, -0.52),
+	Vector2(-0.33, -0.08), Vector2(-0.66, 0.0), Vector2(-1.0, -0.06), Vector2(-0.74, -0.3), Vector2(-0.52, -0.48),
+	Vector2(-0.54, -0.62), Vector2(-0.34, -0.73), Vector2(0.06, -0.76), Vector2(0.44, -0.71), Vector2(0.58, -0.58), Vector2(0.52, -0.46),
 ]), 30)
 ## The talisman (x -1..1 across, y -1 top .. 1 foot): a paper tag with a swallow-tail foot.
 static var CHARM: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
@@ -215,12 +215,20 @@ func draw_body() -> void:
 	for i in 3:
 		var x := lerpf(-15.0 - flare, 15.0 + flare, float(i) / 2.0) + sway
 		Kit.stroke(self, Vector2(x, -up - 4.0), Vector2(x - sway * 1.5, -up + 9.0))
-	# pointed hood + robe: one tall outlined bell, wide at the hem, floating
+	# round hood + robe: one outlined bell, wide at the hem, floating
 	Kit.blob(self, ROBE, Vector2(sway, -up), 26.0 + flare, 74.0, act, lean)
+	# the antlers it wears
+	for i in 2:
+		var sx := -1.0 if i == 0 else 1.0
+		var root := Kit.at(0.04 + 0.26 * sx, -0.76)
+		var fork := Kit.at(0.04 + 0.56 * sx, -0.9)
+		Kit.stroke(self, root, fork)
+		Kit.stroke(self, fork, Kit.at(0.04 + 0.5 * sx, -1.06))
+		Kit.stroke(self, fork, Kit.at(0.04 + 0.94 * sx, -0.99))
 	# two folds of the robe, hanging from the shoulders
 	Kit.tick(self, Kit.at(-0.3, -0.34), Kit.at(-0.34, -0.2), Kit.at(-0.46, -0.1))
 	Kit.tick(self, Kit.at(0.36, -0.32), Kit.at(0.36, -0.2), Kit.at(0.46, -0.1))
-	Kit.eyes(self, 0.04, -0.46, 0.3, 2.5, Kit.SHUT if spent else Kit.AUTO)
+	Kit.eyes(self, 0.12, -0.54, 0.3, 2.5, Kit.SHUT if spent else Kit.AUTO)
 	if not live:
 		return
 	# the talisman: carried in front, thrust overhead while casting. Its face turns red for the cast.

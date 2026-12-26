@@ -17,6 +17,7 @@ class_name CardArt
 ##                                                       &"legacy:ninja:mark", &"tier1", &"tier2", &"generic"
 ##   CardArt.id_of(card) -> StringName                   which picture a card gets (&"" = it shows a figure)
 ##   CardArt.has(id) -> bool
+##   CardArt.warm()                                      build all of them now (once, while the app starts)
 ##   CardArt.figure(ci, job_id, at, s, t, awakened)      the hero idling in that job's hat and weapon (cached job)
 ##   CardArt.accent_of(job_id) -> Color                  the job's one accent
 
@@ -57,6 +58,12 @@ static var _figs: Dictionary = {}          # "ninja" / "ninja+" -> Fig
 
 
 # === public ===========================================================================================
+
+## Build every picture now (the app calls it once while it starts, so that the first hand of cards opens
+## without a hitch).
+static func warm() -> void:
+	_ensure()
+
 
 static func has(id: StringName) -> bool:
 	_ensure()
@@ -542,6 +549,14 @@ static func _star(x: float, y: float, r: float, deg: float, role: int) -> void:
 	_t()
 
 
+## A five-pointed star.
+static func _five(x: float, y: float, r: float, deg: float) -> void:
+	_t(deg, r / 10.0, x, y)
+	_s([0, -10, 2.9, -3.8, 9.5, -3.1, 4.6, 1.5, 5.9, 8.1, 0, 4.8, -5.9, 8.1, -4.6, 1.5, -9.5, -3.1, -2.9, -3.8],
+		ACC, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], INK, 0.85)
+	_t()
+
+
 ## A short straight blade with a wrapped grip (the ninja's), its middle at (x, y), pointing up at 0.
 static func _blade(x: float, y: float, deg: float, sc: float, role: int) -> void:
 	_t(deg, sc, x, y)
@@ -937,13 +952,13 @@ static func _build_prisms() -> void:
 	_burst(0, 28, 23, 11, 7, ACC, 9)
 	_sword(180.0, 0.82, 0.0, -9.0)
 
-	# 균열 — a crit opens the target up
-	_begin(&"prism:rift")
-	_s([-30, -22, -8, -34, 22, -28, 34, -6, 28, 24, 4, 34, -24, 26, -36, 2], PAL)
-	_l([3, -31, -6, -17, 6, -5, -4, 8, 5, 21, -1, 33], [1, 2, 3, 4], INK, 2.3)
-	_l([3, -31, -6, -17, 6, -5, -4, 8, 5, 21, -1, 33], [1, 2, 3, 4], ACC, 0.9)
-	_l([6, -5, 20, -11], [], INK, 0.8)
-	_l([-4, 8, -18, 13], [], INK, 0.8)
+	# 집중 공격 — one of them is locked on
+	_begin(&"prism:focus")
+	_foe(-2, 3, 1.05)
+	_l([-38, -18, -38, -36, -20, -36], [1], ACC, 1.7)
+	_l([20, -36, 38, -36, 38, -18], [1], ACC, 1.7)
+	_l([38, 20, 38, 38, 20, 38], [1], ACC, 1.7)
+	_l([-20, 38, -38, 38, -38, 20], [1], ACC, 1.7)
 
 	# 섬광 질주 — a streak that cuts
 	_begin(&"prism:flash")
@@ -1027,6 +1042,139 @@ static func _build_prisms() -> void:
 	_t()
 	_cres(-12, 2, 40, -38, 38, 10, ACC)
 	_cres(-12, 2, 55, -27, 27, 8, ACC)
+
+	# 스킬 한 번 더 — the shadow of the skill casts it again
+	_begin(&"prism:encore")
+	_t(-9.0, 0.86, 12.0, 8.0)
+	_s([-23, -36, 0, -38, 26, -36, 30, -28, 24, 0, 23, 27, 30, 31, 26, 37, 0, 38, -26, 37], ACC, [0, 9])
+	_t()
+	_scroll(-10, -5, 0.86, -9.0, false)
+
+	# 튕기는 평타 — from one to the next
+	_begin(&"prism:bounce")
+	_foe(-21, 27, 0.66)
+	_foe(23, 27, 0.66)
+	_l([-44, -34, -21, 8, 1, -26, 16, -3], [1, 2], ACC, 1.7)
+	_tip(18, 0, 57.0, 1.0, ACC, ACC)
+
+	# 작은 새 — it pecks along
+	_begin(&"prism:bird")
+	_l([-6, 24, -8, 38], [], INK, 0.9)
+	_l([7, 24, 7, 38], [], INK, 0.9)
+	_s([20, -14, 40, -9, 21, -3], MID, [0, 1, 2])
+	_s([-42, 2, -29, 4, -22, -8, -8, -22, 6, -32, 20, -26, 25, -10, 21, 10, 8, 24, -10, 25, -25, 15], WHT, [0])
+	_s([-26, 1, -12, -6, 2, -4, 6, 5, -2, 15, -14, 15], ACC, [0])
+	_oval(12, -16, 2.9, 3.4, INK, NO)
+
+	# 뿌리내리기 — the longer he stands, the deeper
+	_begin(&"prism:roots")
+	_man(0, -19, 0.98)
+	_l([-34, 10, 0, 9, 34, 10], [], INK, 1.2)
+	_l([0, 11, 1, 24, -1, 43], [], ACC, 1.7)
+	_l([-1, 15, -12, 21, -17, 35], [], ACC, 1.5)
+	_l([1, 15, 13, 21, 17, 35], [], ACC, 1.5)
+	_l([-13, 22, -27, 25, -32, 33], [], ACC, 1.2)
+	_l([14, 22, 27, 25, 32, 33], [], ACC, 1.2)
+
+	# 볼링 — whoever falls rolls into the rest
+	_begin(&"prism:bowling")
+	_t(9.0, 1.0, 26.0, -6.0)
+	_s([0, -34, 7, -28, 5.5, -16, 11, 2, 9, 24, 0, 26, -9, 24, -11, 2, -5.5, -16, -7, -28], WHT)
+	_l([-5.4, -14, 0, -13, 5.4, -14], [], ACC, 1.1)
+	_t(-8.0, 1.0, 2.0, -9.0)
+	_s([0, -34, 7, -28, 5.5, -16, 11, 2, 9, 24, 0, 26, -9, 24, -11, 2, -5.5, -16, -7, -28], WHT)
+	_l([-5.4, -14, 0, -13, 5.4, -14], [], ACC, 1.1)
+	_t()
+	_oval(-13, 17, 23, 23, ACC)
+	_oval(-15, 7, 2.7, 2.7, INK, NO)
+	_oval(-6, 9, 2.7, 2.7, INK, NO)
+	_oval(-12, 15, 2.7, 2.7, INK, NO)
+
+	# 큰 망치 — it comes down every five seconds
+	_begin(&"prism:hammer")
+	_t(-38.0, 1.0, 2.0, 2.0)
+	_s([-4, -14, 4, -14, 4.6, 44, -4.6, 44], MID, [0, 1, 2, 3])
+	_s([-29, -40, 0, -41.5, 29, -40, 30.5, -26, 29, -11, 0, -9.5, -29, -11, -30.5, -26], WHT, [0, 2, 4, 6])
+	_s([-29, -40, -18, -40.6, -18, -10.4, -29, -11, -30.5, -26], ACC, [0, 1, 2, 3])
+	_t()
+	_l([-46, 10, -38, 20], [], ACC, 1.3)
+	_l([-31, 22, -31, 34], [], ACC, 1.3)
+	_l([-46, 34, -39, 31], [], ACC, 1.3)
+
+	# 시작이 반 — the first seconds off the line
+	_begin(&"prism:headstart")
+	_l([-18, -42, -18, 40], [], INK, 1.5)
+	_s([-16, -40, 0, -43, 16, -36, 38, -39, 36, -22, 38, -5, 18, -2, 0, -9, -16, -6], WHT, [0, 3, 5, 8], NO)
+	_s([-16, -40, 0, -43, 11, -38, 11, -5, 0, -9, -16, -6], ACC, [0, 2, 3, 5], NO)
+	_s([-16, -40, 0, -43, 16, -36, 38, -39, 36, -22, 38, -5, 18, -2, 0, -9, -16, -6], NO, [0, 3, 5, 8])
+	_l([-36, 41, 0, 40.5, 36, 41], [], INK, 1.2)
+
+	# 주먹세례 — out in every direction
+	_begin(&"prism:fists")
+	_s([-15, 14, 13, 14, 14, 37, -14, 37], PAL, [0, 1, 2, 3])
+	_s([-25, -14, 25, -14, 26, 8, 15, 20, -15, 20, -26, 8], WHT)
+	for i in 4:
+		var fx := -20.0 + 13.2 * float(i)
+		_s([fx - 6.4, -18, fx, -25, fx + 6.4, -18, fx + 6.4, -1, fx, 3, fx - 6.4, -1], WHT)
+	_s([-27, -1, -14, -4, 4, 0, 12, 6, 7, 13, -8, 12, -23, 13], ACC)
+	_l([-36, -22, -45, -28], [], ACC, 1.3)
+	_l([-23, -35, -28, -45], [], ACC, 1.3)
+	_l([1, -36, 1, -47], [], ACC, 1.3)
+	_l([24, -35, 29, -45], [], ACC, 1.3)
+	_l([36, -22, 45, -28], [], ACC, 1.3)
+
+	# 도움닫기 — the longer the run, the harder the blow
+	_begin(&"prism:runup")
+	_s([-46, 36, 38, 12, 40, 37], ACC, [0, 1, 2])
+	_l([8, -20, 1, -8, -6, 1], [], INK, 1.15)
+	_l([-6, 1, 8, 4, 10, 15], [1], INK, 1.1)
+	_l([-6, 1, -12, 11, -26, 9], [1], INK, 1.1)
+	_l([5, -15, 16, -8, 25, -14], [1], INK, 1.0)
+	_l([5, -15, -9, -18, -15, -8], [1], INK, 1.0)
+	_oval(14, -30, 8.6, 8.6, WHT)
+
+	# 별 다섯 개 — five of them bring the skill back
+	_begin(&"prism:stars")
+	_five(-37, 6, 10.5, -14.0)
+	_five(-21, -15, 11.5, -7.0)
+	_five(1, -24, 14.0, 0.0)
+	_five(23, -15, 11.5, 7.0)
+	_five(38, 6, 10.5, 14.0)
+	_bolt(6.0, 0.5, 0.0, 18.0, WHT)
+
+	# 고기 한 점 — a bite for every one the skill brings down
+	_begin(&"prism:feast")
+	_t(-34.0, 1.0, -3.0, 5.0)
+	_s([-27, -4, -36, -11, -43, -5, -40, 0, -43, 6, -36, 11, -27, 4, 27, 4, 36, 11, 43, 6, 40, 0, 43, -5, 36, -11, 27, -4], WHT)
+	_s([-24, 0, -17, -17, 0, -22, 18, -17, 25, 0, 18, 17, 0, 21, -17, 17], PAL)
+	_l([-13, -6, -5, -13, 6, -13], [], INK, 0.7)
+	_t()
+	_heart(0.0, 0.4, 29.0, 25.0, ACC)
+
+	# 빨대 — what he deals he drinks
+	_begin(&"prism:drain")
+	_s([-24, -14, 24, -14, 18, 38, 0, 40, -18, 38], WHT, [0, 1, 2, 4], NO)
+	_s([-21.8, 4, -8, 1, 6, 6, 21.8, 3, 18, 38, 0, 40, -18, 38], ACC, [0, 3, 4, 6], NO)
+	_l([-3, 30, 7, -30, 27, -39], [1], INK, 2.7)
+	_l([-3, 30, 7, -30, 27, -39], [1], WHT, 1.0)
+	_s([-24, -14, 24, -14, 18, 38, 0, 40, -18, 38], NO, [0, 1, 2, 4])
+
+	# 외상 — half of it is paid later
+	_begin(&"prism:tab")
+	_t(-5.0, 1.0, -6.0, 0.0)
+	_s([-24, -38, 0, -39, 24, -38, 24, 32, 16, 38, 8, 32, 0, 38, -8, 32, -16, 38, -24, 32], WHT, [0, 2, 3, 4, 5, 6, 7, 8, 9])
+	_l([-14, -24, 14, -24], [], INK, 0.8)
+	_l([-14, -11, 14, -11], [], INK, 0.8)
+	_l([-14, 2, 3, 2], [], INK, 0.8)
+	_t()
+	_oval(23, 21, 17, 17, ACC)
+	_l([23, 10, 23, 22, 31, 25], [1], WHT, 1.1)
+
+	# 방패 세 개 — each takes one blow
+	_begin(&"prism:guards")
+	_shield(0.58, -25, -8, false)
+	_shield(0.58, 25, -8, false)
+	_shield(0.78, 0, 8)
 
 
 # --- inherited traits (sub-job) ---------------------------------------------------------------------------

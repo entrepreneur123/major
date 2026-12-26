@@ -62,6 +62,7 @@ func _ready() -> void:
 			add_child(n)
 	measure()
 	get_viewport().size_changed.connect(measure)
+	CardArt.warm()
 
 
 ## Instantiate a UI script if it exists (parts of the UI can be absent in tests).

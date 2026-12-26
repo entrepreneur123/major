@@ -470,7 +470,7 @@ func _leech_caps(id: StringName) -> void:
 	_say(id, "a whole round of them", Player.LS_ROUND, (_p.hp - was) / _p.max_hp)
 	_w.set_stage(6)
 	_hit(e, &"skill", 400.0)
-	_run(1.02)
+	_run(1.25)                               # (more than a second: the hit's freeze stops his clock too)
 	was = _p.hp
 	_hit(e, &"skill", 400.0)
 	_say(id, "the next round pays again", Player.LS_SEC, (_p.hp - was) / _p.max_hp)
