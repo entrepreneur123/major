@@ -16,6 +16,7 @@ const BOMB_HANDS := 4               # ... this many times
 const BOMB_JUMP := 300.0            # whom it can go over to
 const BOMB_LEFT := 0.7              # it never goes off sooner than this after it changed hands
 const BOMB_FLY := 0.2
+const BOMB_WAIT := 1.5              # it waits this long at most for a bearer nobody can hit right now
 const BOMB_KNOCK := 70.0
 # 부메랑
 const BOOM_SEE := 400.0             # he throws at an enemy this close
@@ -58,6 +59,7 @@ const BONK_PULL := 0.2
 const BONK_MULT := 2.0
 const BONK_STUN := 1.0
 const M_DIZZY := &"prism_dizzy"     # enemy meta: it sees stars until this world time
+const LEADER := 0.3                 # what the leader of a boss round takes of a stop or a stun: as much as a boss (Enemy.stun)
 
 
 static func apply(id: StringName, p: Player) -> bool:
@@ -77,6 +79,11 @@ static func apply(id: StringName, p: Player) -> bool:
 		_:
 			return false
 	return true
+
+
+## The leader of a boss round is the boss the player knows: its health stands in the bar at the top.
+static func _leader(e: Enemy) -> bool:
+	return e.is_champ and not e.is_boss
 
 
 # --- 폭탄 돌리기: a bomb sticks to an enemy, and changes hands when that one falls -----------------------------------------
@@ -101,8 +108,9 @@ class Bomb extends Node2D:
 			return
 		age += dt
 		fuse -= dt
-		var e := Prisms._alive(bearer)
-		if e == null:
+		# (one that is only out of reach for a moment, a vanished 암살자 or a piece in the air, has not fallen)
+		var e := instance_from_id(bearer) as Enemy
+		if e == null or e.dead:
 			e = p.world.nearest_enemy(position, PrismsPlay.BOMB_JUMP)
 			if e == null:
 				_go_off()
@@ -124,7 +132,7 @@ class Bomb extends Node2D:
 			position = e.position
 			lift = high
 			stuck = true
-			if fuse <= 0.0:
+			if fuse <= 0.0 and (e.targetable or fuse <= -PrismsPlay.BOMB_WAIT):
 				_go_off()
 				return
 		queue_redraw()
@@ -525,7 +533,7 @@ static func _statues(p: Player) -> void:
 			for e: Enemy in p.world.enemies:
 				if e.dead or not e.targetable:
 					continue
-				e.stun(STATUES_TIME)
+				e.stun(STATUES_TIME * (LEADER if _leader(e) else 1.0))
 				var sec := minf(e.stun_t, STATUES_TIME)       # (a boss, and a brute, stand still for less)
 				if sec <= 0.0:
 					continue
@@ -591,7 +599,7 @@ static func _bonk_pull(p: Player, key: int, at: Vector2, dizzy: Array[Enemy]) ->
 	for e in heads:
 		var v := at - e.position
 		var way := v.length() - e.radius - (first.radius if first != null else 0.0)
-		if e == first or e.is_boss or way <= 4.0:
+		if e == first or e.is_boss or e.is_champ or way <= 4.0:
 			continue
 		e.knockback(v, way, 14.0)
 		PlayLook.fx_pull(p, e, v.normalized())
@@ -602,9 +610,12 @@ static func _bonk_heads(p: Player, heads: Array[Enemy], at: Vector2, dizzy: Arra
 	if p.dead:
 		return
 	var live: Array[Enemy] = []
+	var crowd: Array[Enemy] = []
+	var leaders: Array[Enemy] = []
 	for e: Variant in heads:
 		if is_instance_valid(e) and not (e as Enemy).dead and (e as Enemy).targetable:
 			live.append(e as Enemy)
+			(leaders if _leader(e as Enemy) else crowd).append(e as Enemy)
 	if live.is_empty():
 		return
 	var h := Hit.make(&"proc", BONK_MULT, &"proc").with_knock(8.0).with_stun(BONK_STUN).with_tag(&"prism_bonk")
@@ -614,7 +625,9 @@ static func _bonk_heads(p: Player, heads: Array[Enemy], at: Vector2, dizzy: Arra
 	p.world.add_hitstop(0.05)
 	G.haptic(2)
 	Prisms._sfx(p, &"hit_heavy", 0.9, 1.35, true)
-	p.world.strike_list(live, h)
+	p.world.strike_list(crowd, h)
+	if not leaders.is_empty():
+		p.world.strike_list(leaders, h.with_stun(BONK_STUN * LEADER))
 	for e in live:
 		if not e.dead:
 			e.set_meta(M_DIZZY, G.t + minf(e.stun_t, BONK_STUN))

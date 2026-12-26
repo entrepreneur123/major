@@ -168,6 +168,16 @@ func _hit(e: Enemy, src: StringName = &"basic", mult: float = 1.0, crit: bool = 
 	return h.amount
 
 
+## A hit as 주사위, 돼지 저금통, 튕기는 평타 and 터지는 치명타 deal it: its worth is flat, its mult is 0.
+func _coin(e: Enemy) -> float:
+	var h := Hit.make(&"proc", 0.0, &"light")
+	h.flat = 50.0
+	h.origin = _p.position
+	h.can_crit = false
+	_w.hit_one(e, h)
+	return h.amount
+
+
 ## Hurt the hero for `share` of his max health; returns the health he lost (his shield counts as health).
 func _hurt(share: float) -> float:
 	_p.invuln_until = 0.0
@@ -317,8 +327,8 @@ func _scenes(id: StringName) -> Array[String]:
 		&"ranged": return ["on slinger", "on shaman", "on sniper", "on mortar", "off grunt"]
 		&"wall": return ["on 80 px from the left", "on 80 px from the top", "off 100 px from the left"]
 		&"combo": return ["on just struck", "on after 2.9 s", "off never struck", "off after 3.1 s", "off another basic"]
-		&"follow": return ["on after 0.5 s", "on after 4.9 s", "off before any cast", "off after 5.1 s", "off own blow after 0.5 s"]
-		&"fresh": return ["on first", "on first of the next enemy", "off second", "off own blow"]
+		&"follow": return ["on after 0.5 s", "on after 4.9 s", "on a coin of the pig after 0.5 s", "off before any cast", "off after 5.1 s", "off own blow after 0.5 s"]
+		&"fresh": return ["on first", "on first of the next enemy", "on first, a coin of the pig", "off second", "off own blow"]
 		&"dodge": return ["on just out", "on after 2.9 s", "off after 3.1 s", "off never in one", "off it went off over him", "off its enemy fell"]
 		&"halt": return ["on just stopped", "on after 1.9 s", "off after 2.1 s", "off after a run of 0.8 s", "off still running"]
 		&"hold": return ["on ready", "off running"]
@@ -476,6 +486,8 @@ func _scene(id: StringName, n: int, scene: String) -> float:
 				assert(at >= 0.0)
 				while G.t - at < _after(scene):
 					_w._step(DT)
+			if scene.contains("coin"):
+				return _coin(e)
 			return _hit(e, &"basic" if scene.contains("own") else &"proc")
 		&"fresh":
 			var e := _dummy(here + step * 150.0)
@@ -483,6 +495,8 @@ func _scene(id: StringName, n: int, scene: String) -> float:
 				_hit(e, &"proc")
 			if scene.contains("next"):
 				e = _dummy(here + step * 150.0 + Vector2(60, 0))
+			if scene.contains("coin"):
+				return _coin(e)
 			return _hit(e, &"basic" if scene.contains("own") else &"proc")
 		&"dodge", &"escape":
 			var e := _dummy(here + step * 400.0)

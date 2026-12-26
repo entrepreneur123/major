@@ -36,7 +36,7 @@ const CAPS := {
 	&"fx_recast": 1.00, &"fx_killrun": 0.40, &"fx_slow": 0.50, &"fx_steady": 0.90,
 	&"fx_leech_skill": 0.09, &"fx_leech_low": 0.054, &"fx_leech_big": 0.135,
 	&"fx_crowd": 0.45, &"fx_brace": 0.50, &"fx_rare": 0.50, &"fx_hold": 0.40, &"fx_escape": 0.90,
-	&"fx_dodge": 0.35, &"fx_halt": 0.50, &"fx_combo": 1.40, &"fx_prompt": 6.00, &"fx_follow": 1.40, &"fx_fresh": 1.50,
+	&"fx_dodge": 0.35, &"fx_halt": 0.50, &"fx_combo": 1.40, &"fx_prompt": 5.00, &"fx_follow": 1.30, &"fx_fresh": 1.50,
 	&"fx_lone": 0.40, &"fx_ranged": 1.40, &"fx_wall": 0.60,
 }
 
@@ -77,7 +77,7 @@ const CARDS: Array[Dictionary] = [
 	{"id": &"ranged", "name": "원거리 적 잡기", "group": "공", "build": "", "weight": 7.0, "glyph": "원",
 		"mods": [[&"fx_ranged", 0.28, 0.40, 0.56]], "lines": ["멀리서 공격하는 적에게 피해 +{0}%"], "perk": &"ranged"},
 	{"id": &"wall", "name": "벽에 몰아 치기", "group": "공", "build": "", "weight": 8.0, "glyph": "벽",
-		"mods": [[&"fx_wall", 0.13, 0.19, 0.27]], "lines": ["벽 가까이 있는 적에게 피해 +{0}%"], "perk": &"wall"},
+		"mods": [[&"fx_wall", 0.13, 0.19, 0.27]], "lines": ["화면 끝 가까이 있는 적에게 피해 +{0}%"], "perk": &"wall"},
 	{"id": &"mark", "name": "특성 이어 치기", "group": "공", "build": "특성", "weight": 8.0, "glyph": "이", "needs": "proc",
 		"mods": [[&"fx_mark", 0.11, 0.16, 0.23]], "lines": ["특성에 맞은 적에게 3초 동안 피해 +{0}%"], "perk": &"mark"},
 	# --- when he hits ---
@@ -96,9 +96,9 @@ const CARDS: Array[Dictionary] = [
 	{"id": &"combo", "name": "평타 뒤 스킬", "group": "공", "build": "스킬", "weight": 8.0, "glyph": "콤", "needs": "skill",
 		"mods": [[&"fx_combo", 0.28, 0.40, 0.56]], "lines": ["3초 안에 평타로 때린 적에게 스킬 피해 +{0}%"], "perk": &"combo"},
 	{"id": &"follow", "name": "스킬 뒤 특성", "group": "공", "build": "특성", "weight": 8.0, "glyph": "따", "needs": "proc",
-		"mods": [[&"fx_follow", 0.24, 0.35, 0.50]], "lines": ["스킬을 쓰면 5초 동안 특성·프리즘 피해 +{0}%"], "perk": &"follow"},
+		"mods": [[&"fx_follow", 0.21, 0.31, 0.44]], "lines": ["스킬을 쓰면 5초 동안 특성·프리즘 피해 +{0}%"], "perk": &"follow"},
 	{"id": &"fresh", "name": "새 적에게 특성", "group": "공", "build": "특성", "weight": 8.0, "glyph": "맏", "needs": "proc",
-		"mods": [[&"fx_fresh", 0.35, 0.50, 0.75]], "lines": ["적마다 처음 맞는 특성·프리즘 피해 +{0}%"], "perk": &"fresh"},
+		"mods": [[&"fx_fresh", 0.25, 0.36, 0.54]], "lines": ["적마다 처음 맞는 특성·프리즘 피해 +{0}%"], "perk": &"fresh"},
 	{"id": &"dodge", "name": "피하고 때리기", "group": "공", "build": "기동", "weight": 8.0, "glyph": "피",
 		"mods": [[&"fx_dodge", 0.07, 0.10, 0.14]], "lines": ["빨간 자리에서 빠져나오면 3초 동안 피해 +{0}%"], "perk": &"dodge"},
 	{"id": &"halt", "name": "달리다 멈추기", "group": "공", "build": "기동", "weight": 8.0, "glyph": "멈",
@@ -121,7 +121,7 @@ const CARDS: Array[Dictionary] = [
 	{"id": &"brace", "name": "맞은 뒤 막기", "group": "방", "build": "생존", "weight": 8.0, "glyph": "또",
 		"mods": [[&"fx_brace", 0.11, 0.16, 0.23]], "lines": ["맞은 뒤 3초 동안 받는 피해 -{0}%"], "perk": &"brace"},
 	{"id": &"rare", "name": "한 대 덜 아프게", "group": "방", "build": "생존", "weight": 8.0, "glyph": "한",
-		"mods": [[&"fx_rare", 0.10, 0.15, 0.21]], "lines": ["10초 동안 안 맞으면 다음에 맞는 피해 -{0}%"], "perk": &"rare"},
+		"mods": [[&"fx_rare", 0.08, 0.12, 0.17]], "lines": ["10초 동안 안 맞으면 다음에 맞는 피해 -{0}%"], "perk": &"rare"},
 	{"id": &"push", "name": "밀어내기", "group": "방", "build": "평타", "weight": 7.0, "glyph": "밀",
 		"mods": [[&"fx_push", 0.40, 0.60, 0.90]], "lines": ["평타가 적을 {0}% 더 멀리 밀어낸다"], "perk": &"push"},
 	# --- moving and casting ---
@@ -134,7 +134,7 @@ const CARDS: Array[Dictionary] = [
 	{"id": &"escape", "name": "급히 피하기", "group": "유", "build": "기동", "weight": 8.0, "glyph": "급",
 		"mods": [[&"fx_escape", 0.15, 0.22, 0.32]], "lines": ["빨간 자리 안에서는 이동 속도 +{0}%"], "perk": &"escape"},
 	{"id": &"prompt", "name": "스킬 바로 쓰기", "group": "유", "build": "스킬", "weight": 8.0, "glyph": "바", "needs": "skill",
-		"mods": [[&"fx_prompt", 1.4, 2.0, 2.8]], "units": ["n"], "lines": ["스킬이 준비되고 1초 안에 쓰면 쿨타임 -{0}초"], "perk": &"prompt"},
+		"mods": [[&"fx_prompt", 1.3, 1.8, 2.3]], "units": ["n"], "lines": ["스킬이 준비되고 1초 안에 쓰면 쿨타임 -{0}초"], "perk": &"prompt"},
 	{"id": &"steady", "name": "덜 밀리기", "group": "유", "build": "생존", "weight": 7.0, "glyph": "덜",
 		"mods": [[&"fx_steady", 0.40, 0.60, 0.80]], "lines": ["맞았을 때 밀리고 멈추는 정도 -{0}%"], "perk": &"steady"},
 ]
@@ -530,7 +530,14 @@ static func _combo(p: Player) -> void:
 
 ## What 특성 강화 raises as well: everything that is not his own blow. (치명타 덤 is a share of such a blow.)
 static func _from_trait(h: Hit) -> bool:
-	return not h.is_direct() and h.tag != TAG
+	return not h.is_direct() and h.tag != TAG and (h.mult != 0.0 or h.flat != 0.0)
+
+
+## Damage +k on such a hit, as 특성 강화 gives it. 주사위, 돼지 저금통, 튕기는 평타 and 터지는 치명타 carry what an own
+## blow was worth (mult 0), and no bonus of this kind was ever in an own blow: nothing is counted twice.
+static func _boost_trait(h: Hit, k: float) -> void:
+	h.mult *= 1.0 + k
+	h.flat *= 1.0 + k
 
 
 static func _follow(p: Player) -> void:
@@ -538,14 +545,14 @@ static func _follow(p: Player) -> void:
 	p.on(&"skill", func(_kind: StringName) -> void: until[0] = G.t + FOLLOW_TIME, OWNER)
 	p.on(&"pre_hit", func(h: Hit, _e: Enemy) -> void:
 		if G.t < float(until[0]) and _from_trait(h):
-			_boost(h, p.stats.get_stat(&"fx_follow")), OWNER)
+			_boost_trait(h, p.stats.get_stat(&"fx_follow")), OWNER)
 
 
 static func _fresh(p: Player) -> void:
 	p.on(&"pre_hit", func(h: Hit, e: Enemy) -> void:
-		if h.mult != 0.0 and _from_trait(h) and not e.has_meta(M_FRESH):
+		if _from_trait(h) and not e.has_meta(M_FRESH):
 			e.set_meta(M_FRESH, true)
-			_boost(h, p.stats.get_stat(&"fx_fresh")), OWNER)
+			_boost_trait(h, p.stats.get_stat(&"fx_fresh")), OWNER)
 
 
 ## Out of a warning while it is still filling, on his own feet: one that went off over him, or whose enemy fell,

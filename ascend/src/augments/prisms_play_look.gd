@@ -235,9 +235,9 @@ static func fx_statues(p: Player) -> void:
 	G.fx.shake(0.25)
 
 
-## Two upright strokes over its head (and over the bar of its health), as on the button that stops a film (space of the hero's node).
+## Two upright strokes over its head (and over the bar of its health and an elite's diamond), as on the button that stops a film (space of the hero's node).
 static func draw_statue(ci: CanvasItem, p: Player, e: Enemy, left: float) -> void:
-	var o := e.position - p.position + Vector2(0.0, -e.body_h * e.draw_scale - e.z - 42.0)
+	var o := e.position - p.position + Vector2(0.0, -e.body_h * e.draw_scale - e.z - (62.0 if e.is_elite else 42.0))
 	var k := minf(1.0, left / 0.12)
 	for s: float in [-6.0, 6.0]:
 		Ink.stroke(ci, o + Vector2(s, -9.0 * k), o + Vector2(s, 8.0 * k), 7.6, Pal.DARK)
