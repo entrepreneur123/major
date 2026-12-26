@@ -17,8 +17,8 @@ extends RefCounted
 var src: StringName = &"basic"
 var mult: float = 1.0            # × attacker ATK
 var flat: float = 0.0            # + flat damage
-var feel: StringName = &"light"  # Feel.TABLE key: hitstop / shake / sparks / sfx / haptics
-var knock: float = -1.0          # knockback speed px/s (-1 = take from the feel table)
+var feel: StringName = &"light"  # Feel.TABLE key: the class of the hit (freeze, blink, burst, kick, sound)
+var knock: float = -1.0          # knockback slide in px (-1 = take from the feel table)
 var launch: float = 0.0          # apex height px for a pop-up (0 = none)
 var stun: float = 0.0            # seconds
 var dir: Vector2 = Vector2.ZERO  # knockback direction; ZERO = away from `origin`
@@ -34,6 +34,7 @@ var cast_id: int = 0             # same for every hit of one skill cast
 var no_flinch: bool = false
 var silent: bool = false         # no feel at all (ticks)
 var tag: StringName = &""        # free-form id (which move), for hooks that care
+var accent: Color = Color(0, 0, 0, 0)  # colour of the impact drawing (alpha 0 = the default dark)
 var extra: Dictionary = {}       # free-form payload for job code
 
 # --- results (filled by the world) ---
@@ -74,6 +75,7 @@ func clone() -> Hit:
 	h.no_flinch = no_flinch
 	h.silent = silent
 	h.tag = tag
+	h.accent = accent
 	h.extra = extra
 	return h
 
@@ -108,4 +110,9 @@ func with_tag(t: StringName) -> Hit:
 
 func with_stun(s: float) -> Hit:
 	stun = s
+	return self
+
+## Draw this hit's impact in a job accent (Pal.NINJA ...) instead of the default dark.
+func with_accent(c: Color) -> Hit:
+	accent = c
 	return self

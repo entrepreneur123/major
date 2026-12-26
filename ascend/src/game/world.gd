@@ -90,6 +90,24 @@ func _ready() -> void:
 
 # --- clock ---------------------------------------------------------------------------------------------
 
+## The freeze budget: every hit-stop is paid from a pool that holds STOP_BUDGET seconds and refills
+## at STOP_REFILL seconds per second, and one request may take at most STOP_SHARE of what is left.
+## So a long chain of hits gets shorter and shorter stops instead of locking the game, and in the
+## long run the world stands frozen for about an eighth of the time, however fast the hero attacks
+## (measure it in a real fight with --tool=feelprobe --probe-watch).
+const STOP_BUDGET := 0.24
+const STOP_REFILL := 0.13
+const STOP_SHARE := 0.62
+const STOP_MIN := 0.009            # a stop shorter than half a frame is not worth a hitch
+const STOP_FX := 0.4               # a freeze holds the BODIES; effects keep moving at this rate (a held hit is never a dead still)
+const FEET_FULL := 0.05             # the hero keeps his full pace through the first three frozen frames ...
+const FEET_REST := 0.7              # ... and most of it through the rest of a long freeze
+
+var frozen: bool = false           # this frame is a hit-stop frame (the world did not move)
+var _stop_hard: bool = false       # the running freeze is a cinematic one (boss kill, death): nothing moves
+var _stop_age: float = 0.0
+
+
 func _process(delta: float) -> void:
 	var rdt := minf(delta, 0.05)
 	if G.fixed_dt > 0.0:
@@ -101,15 +119,21 @@ func _process(delta: float) -> void:
 func _step(rdt: float) -> void:
 	G.rt += rdt
 	G.frame += 1
-	_stop_pool = minf(STOP_POOL, _stop_pool + rdt * 0.3)
+	_stop_pool = minf(STOP_BUDGET, _stop_pool + rdt * STOP_REFILL)
 	var dt := 0.0
 	var fx_dt := 0.0
+	frozen = false
 	if paused:
 		pass
-	elif hitstop > 0.0:
+	elif hitstop > rdt * 0.5:
+		# whole frames only: 0.034 s is two frozen frames at 60 fps, never three
 		hitstop -= rdt
-		fx_dt = rdt * 0.25
+		fx_dt = rdt * STOP_FX
+		frozen = true
 	else:
+		hitstop = 0.0
+		_stop_hard = false
+		_stop_age = 0.0
 		dt = rdt * time_scale * _slow_scale()
 		fx_dt = dt
 	G.dt = dt
@@ -126,11 +150,31 @@ func _step(rdt: float) -> void:
 		_tick_orbs(dt)
 		_tick_extras(dt)
 	elif not paused:
+		if frozen:
+			_free_feet(rdt)
+			player.blink_step(rdt)
+			player.modulate.a = 1.0     # a held frame shows the hero solid, whatever the mercy flicker was doing
 		player.queue_redraw()
 		for e in enemies:
+			if frozen:
+				e.blink_step(rdt)
 			e.queue_redraw()
 	fx.tick(fx_dt, rdt)
 	_tick_camera(rdt)
+
+
+## A freeze stops the WORLD, never the thumb: while the picture holds on a hit the hero still
+## answers the stick (full speed for the first two frames, then eased), so auto-attacking while
+## running never feels sticky. Not during cinematic freezes or while the hero is stunned.
+func _free_feet(rdt: float) -> void:
+	_stop_age += rdt
+	if _stop_hard or player.dead or player.stun_t > 0.0 or player.input_locked:
+		return
+	if not player.has_method(&"_tick_move"):
+		return
+	var k := 1.0 if _stop_age <= FEET_FULL + 0.001 else FEET_REST
+	player.call(&"_tick_move", rdt * time_scale * k)
+	player.position = Mx.clamp_to_rect(player.position, Cfg.ARENA, Cfg.ARENA_PAD)
 
 
 func _slow_scale() -> float:
@@ -143,14 +187,19 @@ func _slow_scale() -> float:
 	return s
 
 
-## Freeze the world for `sec` (real time). Clipped to a small refilling pool so stacked hits can
-## never lock the game; `bypass` is for boss kills / death / cinematics.
+## Freeze the world for `sec` (real time). The biggest request of a frame wins (they never add
+## up) and it is paid from the freeze budget above; `bypass` is for boss kills / death / cinematics
+## and also holds the hero still.
 func add_hitstop(sec: float, bypass: bool = false) -> void:
 	if sec <= hitstop:
 		return
 	var extra := sec - maxf(hitstop, 0.0)
-	if not bypass:
-		extra = minf(extra, _stop_pool)
+	if bypass:
+		_stop_hard = true
+	else:
+		extra = minf(extra, _stop_pool * STOP_SHARE)
+		if extra < STOP_MIN:
+			return
 		_stop_pool -= extra
 	hitstop = maxf(hitstop, 0.0) + extra
 
@@ -526,7 +575,7 @@ func explode(c: Vector2, r: float, tmpl: Hit, big: bool = false) -> int:
 	tmpl.explosion = true
 	tmpl.melee = false
 	tmpl.origin = c
-	fx.explosion(c, r, big)
+	fx.explosion(c, r, big, tmpl.accent if tmpl.accent.a > 0.0 else Pal.DARK)
 	return strike_circle(c, r, tmpl)
 
 
@@ -617,7 +666,7 @@ func hazard_circle(center: Vector2, r: float, windup: float, amount: float, opts
 	var quiet: bool = opts.get("quiet", false)
 	t.then = func(landed: bool) -> void:
 		if not quiet:
-			fx.explosion(t.pos, r, false)
+			fx.explosion(t.pos, r, false, Pal.DANGER)
 			Sfx.play(&"explosion_s", 0.8)
 		if user_then.is_valid():
 			user_then.call(landed)
