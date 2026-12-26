@@ -195,7 +195,10 @@ func _shatter(at: Vector2, big: bool) -> void:
 
 
 func has_marks() -> bool:
-	return true
+	for e in G.world.enemies:
+		if not e.dead and (e.stack_n(CHILL) > 0 or frozen(e)):
+			return true
+	return false                      # nobody is cold: the bolt node keeps its last drawing
 
 
 ## What the cold leaves on a body: small shards of frost at its feet (one for each 서리), or — frozen —

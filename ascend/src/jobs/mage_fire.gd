@@ -154,7 +154,10 @@ func tick(_p: Player, dt: float) -> void:
 
 
 func has_marks() -> bool:
-	return true
+	for e in G.world.enemies:
+		if not e.dead and e.stack_n(BURN) > 0:
+			return true
+	return false                      # nobody burns: the bolt node keeps its last drawing
 
 
 ## The flames on whoever burns: one tongue, a second from three stacks. They stand on the body, in
