@@ -19,7 +19,7 @@ enum { LINK, SLIT, POWDER, WHIRL, FIRE, ICE, BOLT, NEEDLE, PLATE, WEDGE, DROP, P
 
 ## The marks that are one broad filled shape stand BEHIND the struck body, like the starburst: the body
 ## shows on them, black on white. The others are strokes and small pieces and lie on top of it.
-const BEHIND := [POWDER, FIRE, ICE, PLATE, WEDGE, GLOVE, SPLAT, NAIL, CLOVER]
+const BEHIND := [POWDER, FIRE, ICE, PLATE, WEDGE, DROP, BALL, GLOVE, SPLAT, NAIL, CLOVER]
 
 const REL := 0.05                   # the last seconds of its life: it comes apart
 const OPEN_T := 0.05                # it has thrown itself open after this long
@@ -61,7 +61,7 @@ static func draw(ci: CanvasItem, s: Fx.Shape) -> void:
 		BITE: _bite(ci, s, solid, ot, q, lw)
 	if s.heart and not solid and q < 0.7:
 		# a crit opens its gold in the middle of whatever the job drew
-		Fx._blob(ci, s.a, s.r * (0.26 + 0.16 * o) * (1.0 - 0.6 * q), 7, s.seed + 91, 0.46, 0.0, s.b, 0.3, 1.0, Pal.CRIT, Pal.DARK, lw * 0.8)
+		Fx._blob(ci, s.a, s.r * (0.24 + 0.13 * o) * (1.0 - 0.6 * q), 7, s.seed + 91, 0.46, 0.0, s.b, 0.3, 1.0, Pal.CRIT, Pal.DARK, lw * 0.8)
 
 
 # --- tools ------------------------------------------------------------------------------------------------
@@ -81,6 +81,36 @@ static func _bar(ci: CanvasItem, a: Vector2, b: Vector2, w: float, fill: Color, 
 	Ink.stroke(ci, a, b, w, fill)
 
 
+const BAND := 13
+static var _bp := _band_buf()
+
+
+static func _band_buf() -> PackedVector2Array:
+	var p := PackedVector2Array()
+	p.resize(BAND)
+	return p
+
+
+## A curved stroke on the arc of radius `rad` round `c` from angle a0 to a1 (`u`, `v`: the directions
+## of 0 and of a quarter turn, so it can be flattened), `w0` -> `w1` wide inside, in its contour.
+## caps = round ends; without them the ends are cut off square. lw = 0: one tone.
+static func _band(ci: CanvasItem, c: Vector2, u: Vector2, v: Vector2, rad: float, a0: float, a1: float, w0: float, w1: float, fill: Color, lw: float, caps: bool = true) -> void:
+	if absf(a1 - a0) < 0.05 or rad < 4.0:
+		return
+	if lw > 0.0:
+		var more := 0.0 if caps else lw / rad * signf(a1 - a0)
+		_arc_pts(c, u * rad, v * rad, a0 - more, a1 + more)
+		Ink.path(ci, _bp, w0 + lw * 2.0, Pal.DARK, w1 + lw * 2.0, BAND, caps)
+	_arc_pts(c, u * rad, v * rad, a0, a1)
+	Ink.path(ci, _bp, w0, fill, w1, BAND, caps)
+
+
+static func _arc_pts(c: Vector2, u: Vector2, v: Vector2, a0: float, a1: float) -> void:
+	for i in BAND:
+		var a := lerpf(a0, a1, float(i) / float(BAND - 1))
+		_bp[i] = c + u * cos(a) + v * sin(a)
+
+
 static var _qp := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
 
 
@@ -98,49 +128,30 @@ static func _chip(ci: CanvasItem, c: Vector2, w: float, h: float, ang: float, fi
 
 # --- chain: an iron link snaps ----------------------------------------------------------------------------
 
-const _NO := Color(0, 0, 0, 0)
-static var HALF_MID := _half_mid()
-static var HALF_OUT := _half_out()
-
-
-static func _half_mid() -> PackedVector2Array:
-	var p := PackedVector2Array()
-	for i in 10:
-		var a := lerpf(0.14, PI - 0.2, float(i) / 9.0)
-		p.append(Vector2(cos(a), sin(a)) * 0.77)
-	return p
-
-
-static func _half_out() -> PackedVector2Array:
-	var p := PackedVector2Array()
-	for i in 12:
-		var a := lerpf(0.06, PI - 0.24, float(i) / 11.0)
-		p.append(Vector2(cos(a), sin(a)) * (1.0 + 0.03 * sin(a * 3.0)))
-	for i in 9:
-		var a := lerpf(PI - 0.12, 0.22, float(i) / 8.0)
-		p.append(Vector2(cos(a), sin(a)) * 0.54)
-	return p
-
-
 static func _link(ci: CanvasItem, s: Fx.Shape, solid: bool, o: float, q: float, lw: float) -> void:
 	var n := _across(s)
 	var spin := 1.0 if s.seed % 2 == 0 else -1.0
-	var size := s.r * (0.74 if solid else 0.9) * (1.0 - 0.3 * q)
-	var gap := 0.0 if solid else (0.24 * o + 0.5 * q) * s.r
-	var tilt := 0.0 if solid else (0.24 * o + 0.5 * q) * spin
+	var rad := s.r * (0.6 if solid else 0.68) * (1.0 - 0.25 * q)
+	var gap := 0.0 if solid else (0.2 * o + 0.5 * q) * s.r
+	var tilt := 0.0 if solid else (0.22 * o + 0.5 * q) * spin
 	for i in 2:
 		var w := 1.0 if i == 0 else -1.0
-		var bx := s.b.rotated(tilt * w + 0.16 * spin) * size
-		var by := n.rotated(tilt * w + 0.16 * spin) * (w * size * 0.8)
+		# the two halves turn away from each other: it was one ring, and it has snapped
+		var u := s.b.rotated(tilt * w + 0.16 * spin)
+		var v := n.rotated(tilt * w + 0.16 * spin) * (w * 0.88)
 		var c := s.a + n * (w * gap)
-		var k := Ink._place(HALF_MID, c, bx, by)
-		Ink.path(ci, Ink._fb, size * 0.42, Pal.DARK if solid else s.col, -1.0, k, false)
-		Ink.form(ci, HALF_OUT, c, bx, by, _NO, Pal.DARK, lw)
+		_band(ci, c, u, v, rad, 0.12, PI - 0.16, s.r * 0.32, s.r * 0.32, Pal.DARK if solid else s.col, lw, false)
+		if not solid:
+			for k in 2:
+				var a := 0.12 if k == 0 else PI - 0.16
+				var e := (u * cos(a) + v * sin(a)) * rad
+				var h := e * (s.r * 0.16 / rad)
+				Ink.stroke(ci, c + e - h, c + e + h, lw * 1.3, Pal.DARK)
 	if solid or not s.two:
 		return
 	for i in 2:
 		var w := 1.0 if i == 0 else -1.0
-		var out := 1.02 + 0.34 * o + (0.6 + s.wild) * q
+		var out := 0.98 + 0.3 * o + (0.6 + s.wild) * q
 		_chip(ci, _at(s, w * out, -0.22 * w * spin), s.r * 0.2 * (1.0 - 0.3 * q), s.r * 0.15, 0.7 * w + 2.0 * q, Pal.DARK, 0.0)
 
 
@@ -168,6 +179,25 @@ static func _slit(ci: CanvasItem, s: Fx.Shape, solid: bool, o: float, q: float, 
 
 # --- pirate: powder ------------------------------------------------------------------------------------------
 
+## A puff of smoke: the outline of a few round lumps of different size pushed together.
+static func _puff_u(lumps: Array, pts: int) -> PackedVector2Array:
+	var p := PackedVector2Array()
+	for i in pts:
+		var d := Mx.dir(TAU * float(i) / float(pts))
+		var far := 0.0
+		for l: Array in lumps:
+			var c := Mx.dir(float(l[0])) * float(l[1])
+			var b := d.dot(c)
+			var disc := b * b - c.length_squared() + float(l[2]) * float(l[2])
+			if disc >= 0.0:
+				far = maxf(far, b + sqrt(disc))
+		p.append(d * far)
+	return p
+
+
+static var PUFF_BIG := _puff_u([[0.2, 0.5, 0.52], [1.5, 0.56, 0.44], [2.5, 0.5, 0.5], [3.7, 0.54, 0.4], [4.6, 0.5, 0.5], [5.5, 0.6, 0.36]], 48)
+static var PUFF_SMALL := _puff_u([[0.6, 0.46, 0.56], [2.1, 0.5, 0.48], [3.6, 0.44, 0.54], [5.0, 0.52, 0.46]], 32)
+
 const PUFFS := [[1.2, 0.16, 0.34], [0.66, -0.14, 0.46], [-0.02, 0.04, 0.66]]     # x, y, radius: the near one lies on top
 
 
@@ -184,7 +214,8 @@ static func _powder(ci: CanvasItem, s: Fx.Shape, solid: bool, ot: float, q: floa
 		if rad < 4.0:
 			continue
 		var c := _at(s, float(f[0]) * (0.7 + 0.3 * g) + (0.12 + 0.2 * late + s.wild) * q, float(f[1]) * side)
-		Fx._blob(ci, c, rad, 6 if i > 0 else 5, s.seed + 31 * i, 0.26, 1.0, Vector2.ZERO, 0.0, 1.0, Pal.LIGHT if i != 1 else s.col, Pal.DARK, lw)
+		var turn := Mx.dir(float((s.seed / 7 + i * 3) % 6))
+		Ink.form(ci, PUFF_BIG if i == 2 else PUFF_SMALL, c, turn * rad, turn.orthogonal() * rad, Pal.LIGHT if i != 1 else s.col, Pal.DARK, lw, Vector2.ZERO, 1)
 	if s.two:
 		# grit
 		for i in 3:
@@ -200,14 +231,12 @@ static func _whirl(ci: CanvasItem, s: Fx.Shape, solid: bool, ot: float, o: float
 		Fx._blob(ci, s.a, s.r * 0.46, 6, s.seed + 17, 0.2, 1.0, Vector2.ZERO, 0.0, 1.0, s.col, Pal.DARK, lw)
 		return
 	var ph := float(s.seed % 628) / 100.0 + 9.0 * minf(ot, 0.12) + 1.1 * q
-	var rad := s.r * (0.66 * o + 0.42 * q)
-	var span := 1.62 * (1.0 - 0.72 * q)
-	var w := s.r * 0.36 * (1.0 - 0.25 * q)
+	var rad := s.r * (0.64 * o + 0.42 * q)
+	var span := 1.42 * (1.0 - 0.6 * q)
+	var w := s.r * 0.3 * (1.0 - 0.3 * q)
 	for i in 3:
 		var a := ph + TAU * float(i) / 3.0
-		var pad := lw * 0.9 / maxf(rad, 1.0)
-		Fx._arc(ci, s.a, rad, a - span - pad, a + pad, w + lw * 2.0, Pal.DARK, 1.0, true)
-		Fx._arc(ci, s.a, rad, a - span, a, w, s.col if i != 1 else Pal.LIGHT, 1.0, true)
+		_band(ci, s.a, Vector2.RIGHT, Vector2.DOWN, rad, a - span, a, w * 0.16, w, s.col if i != 1 else Pal.LIGHT, lw)
 
 
 # --- fire: three tongues --------------------------------------------------------------------------------------------
@@ -220,27 +249,39 @@ static var TONGUES: Array[PackedVector2Array] = [
 ]
 
 
+## The whole flame: a round foot and three tongues that lean over each other (x = the way it licks).
+static var FLAME_U: Array[PackedVector2Array] = [
+	Ink.closed_curve(PackedVector2Array([Vector2(-0.52, 0.02), Vector2(-0.36, -0.42), Vector2(0.06, -0.72), Vector2(0.52, -0.84), Vector2(1.02, -0.7), Vector2(0.62, -0.5), Vector2(0.5, -0.34),
+		Vector2(0.92, -0.26), Vector2(1.56, 0.08), Vector2(0.98, 0.16), Vector2(0.56, 0.32), Vector2(0.74, 0.62), Vector2(1.08, 0.98), Vector2(0.5, 0.84), Vector2(0.04, 0.68), Vector2(-0.36, 0.42)]), 3),
+	Ink.closed_curve(PackedVector2Array([Vector2(-0.52, -0.02), Vector2(-0.36, -0.44), Vector2(0.04, -0.7), Vector2(0.44, -0.86), Vector2(0.9, -1.02), Vector2(0.66, -0.62), Vector2(0.5, -0.34),
+		Vector2(0.98, -0.18), Vector2(1.5, -0.2), Vector2(1.0, 0.16), Vector2(0.54, 0.32), Vector2(0.7, 0.54), Vector2(1.22, 0.76), Vector2(0.58, 0.86), Vector2(0.06, 0.7), Vector2(-0.38, 0.4)]), 3),
+]
+
+
 static func _fire(ci: CanvasItem, s: Fx.Shape, solid: bool, ot: float, o: float, q: float, lw: float) -> void:
 	if solid:
 		Fx._blob(ci, s.a, s.r * 0.56, 5, s.seed + 17, 0.3, 0.6, s.b, 0.5, 1.0, Pal.MAGE_FIRE, Pal.DARK, lw)
 		return
 	# a flame goes the way it is blown, and up
-	var up := (s.b * 0.8 + Vector2(0.0, -0.62)).normalized()
-	var k := int(s.rt * 24.0) + s.seed
+	var up := (s.b * 0.72 + Vector2(0.0, -0.7)).normalized()
+	var k := (int(s.rt * 20.0) + s.seed) % 2
+	var n := up.orthogonal()
+	if q <= 0.0:
+		var sz := s.r * 0.98 * o
+		Ink.form(ci, FLAME_U[k], s.a - up * (s.r * 0.16), up * (sz * (1.0 + 0.06 * float(k))), n * sz, Pal.MAGE_FIRE, Pal.DARK, lw, Vector2(0.12, 0.0), 1)
+		Ink.form(ci, FLAME_U[1 - k], s.a - up * (s.r * 0.2), up * (sz * 0.5), n * (sz * 0.5), Pal.MAGE_FIRE_B, Pal.MAGE_FIRE_B, 2.0, Vector2(0.12, 0.0), 1)
+		return
 	for i in 3:
-		var lean := [-0.86, 0.82, 0.0][i] as float
-		var long := [0.84, 0.92, 1.2][i] as float
-		var d := up.rotated(lean + 0.1 * float((k + i) % 2))
-		var sz := s.r * long * o * (1.0 - 0.62 * q)
-		var from := s.a - up * (s.r * 0.3) + d * (s.r * (0.1 + (0.75 + s.wild) * q))
-		var w := d.orthogonal() * (sz * (1.0 if lean >= 0.0 else -1.0))
-		Ink.form(ci, TONGUES[(k + i) % 2], from, d * sz, w, Pal.MAGE_FIRE, Pal.DARK, lw, Vector2(0.4, 0.0), 1)
-		Ink.taper(ci, from + d * (sz * 0.26), from + d * (sz * 0.84), sz * 0.34, 1.6, Pal.MAGE_FIRE_B)
+		var lean := [-0.66, 0.7, 0.02][i] as float
+		var d := up.rotated(lean)
+		var sz := s.r * ([0.62, 0.7, 0.9][i] as float) * (1.0 - 0.6 * q)
+		var from := s.a + d * (s.r * (0.3 + (0.8 + s.wild) * q))
+		Ink.form(ci, TONGUES[(k + i) % 2], from, d * sz, d.orthogonal() * (sz * (1.0 if lean >= 0.0 else -1.0)), Pal.MAGE_FIRE, Pal.DARK, lw, Vector2(0.4, 0.0), 1)
 
 
 # --- ice: straight splinters ---------------------------------------------------------------------------------------
 
-const SPLINTERS := [[-1.02, 0.86, 0.3], [0.98, 0.94, 0.3], [-0.5, 1.12, 0.32], [0.46, 1.02, 0.28], [-0.04, 1.42, 0.36]]   # angle, length, width
+const SPLINTERS := [[-1.1, 0.98, 0.34], [1.04, 1.06, 0.34], [-0.52, 1.24, 0.36], [0.48, 1.12, 0.32], [-0.04, 1.56, 0.42]]   # angle, length, width
 static var _tp := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
 
 
@@ -255,7 +296,7 @@ static func _ice(ci: CanvasItem, s: Fx.Shape, solid: bool, o: float, q: float, l
 		var f: Array = SPLINTERS[i]
 		var d := s.b.rotated(float(f[0]) + turn)
 		var ln := s.r * float(f[1]) * (0.55 + 0.45 * o) * (1.0 - 0.42 * q)
-		_splinter(ci, s.a + d * (s.r * (-0.12 + (0.8 + s.wild) * q)), d, ln, s.r * float(f[2]) * (1.0 - 0.3 * q), Pal.MAGE_ICE_B, lw)
+		_splinter(ci, s.a + d * (s.r * (-0.12 + (0.8 + s.wild) * q)), d, ln, s.r * float(f[2]) * (1.0 - 0.3 * q), Pal.MAGE_ICE_B if i != 4 else Pal.MAGE_ICE, lw)
 
 
 static func _splinter(ci: CanvasItem, from: Vector2, d: Vector2, ln: float, w: float, fill: Color, lw: float) -> void:
@@ -290,8 +331,6 @@ static func _bolt(ci: CanvasItem, s: Fx.Shape, solid: bool, ot: float, q: float,
 	if q <= 0.0:
 		Ink.path(ci, _zp, w + lw * 1.5, Pal.MAGE_BOLT, w * 0.7 + lw, 6)
 		Ink.path(ci, _zp, w, Pal.MAGE_BOLT_B, w * 0.5, 6)
-		if s.two:
-			_fork(ci, s, pose, w, lw)
 		return
 	# broken: the pieces stay where they are and wink out one by one
 	for i in 5:
@@ -300,12 +339,6 @@ static func _bolt(ci: CanvasItem, s: Fx.Shape, solid: bool, ot: float, q: float,
 		var a := _zp[i].lerp(_zp[i + 1], 0.2)
 		var b := _zp[i].lerp(_zp[i + 1], 0.8)
 		Ink.stroke(ci, a, b, w + lw, Pal.MAGE_BOLT)
-
-
-static func _fork(ci: CanvasItem, s: Fx.Shape, pose: int, w: float, lw: float) -> void:
-	var m := -1.0 if pose == 0 else 1.0
-	Ink.stroke(ci, _at(s, -0.2, 0.42 * m), _at(s, -0.02, 0.86 * m), w * 0.5 + lw, Pal.MAGE_BOLT)
-	Ink.stroke(ci, _at(s, -0.02, 0.86 * m), _at(s, 0.36, 0.96 * m), w * 0.5 + lw, Pal.MAGE_BOLT)
 
 
 # --- archer: it comes out on the far side ----------------------------------------------------------------------------
@@ -331,8 +364,8 @@ static func _needle(ci: CanvasItem, s: Fx.Shape, solid: bool, o: float, q: float
 
 # --- knight: the edge of a plate -------------------------------------------------------------------------------------
 
-static var PLATE_U := Ink.closed_curve(PackedVector2Array([Vector2(-0.17, -0.94), Vector2(0.0, -1.06), Vector2(0.16, -0.92), Vector2(0.23, -0.5),
-	Vector2(0.25, 0.04), Vector2(0.22, 0.54), Vector2(0.14, 0.94), Vector2(-0.02, 1.05), Vector2(-0.18, 0.92), Vector2(-0.12, 0.48), Vector2(-0.1, 0.0), Vector2(-0.12, -0.5)]), 3)
+static var PLATE_U := Ink.closed_curve(PackedVector2Array([Vector2(-0.24, -0.88), Vector2(-0.15, -1.0), Vector2(0.12, -1.0), Vector2(0.24, -0.88), Vector2(0.33, -0.44),
+	Vector2(0.36, 0.0), Vector2(0.33, 0.44), Vector2(0.24, 0.88), Vector2(0.12, 1.0), Vector2(-0.15, 1.0), Vector2(-0.24, 0.88), Vector2(-0.17, 0.44), Vector2(-0.14, 0.0), Vector2(-0.17, -0.44)]), 3)
 
 
 static func _plate(ci: CanvasItem, s: Fx.Shape, solid: bool, o: float, q: float, lw: float) -> void:
@@ -359,13 +392,13 @@ static func _plate(ci: CanvasItem, s: Fx.Shape, solid: bool, o: float, q: float,
 
 ## The one light line along the plate.
 static func _shine(ci: CanvasItem, s: Fx.Shape, x: float, y: float, h: float, lw: float) -> void:
-	Ink.stroke(ci, _at(s, x + 0.07, y - h), _at(s, x + 0.09, y + h * 0.3), lw * 0.7, Pal.LIGHT)
+	Ink.stroke(ci, _at(s, x + 0.12, y - h), _at(s, x + 0.2, y + h * 0.3), lw * 0.8, Pal.LIGHT)
 
 
 # --- axe: a log splits -------------------------------------------------------------------------------------------------
 
-static var WEDGE_U := PackedVector2Array([Vector2(-0.8, 0.0), Vector2(-0.3, 0.2), Vector2(0.24, 0.45), Vector2(0.9, 0.74),
-	Vector2(0.72, 0.5), Vector2(1.02, 0.36), Vector2(0.78, 0.14), Vector2(1.1, 0.0)])     # one half: its straight side is the split
+static var WEDGE_U := PackedVector2Array([Vector2(-0.86, 0.0), Vector2(-0.34, 0.27), Vector2(0.26, 0.5), Vector2(0.92, 0.66),
+	Vector2(1.05, 0.34), Vector2(0.98, 0.0)])     # one half of the log: its straight side is the split
 
 
 static func _wedge(ci: CanvasItem, s: Fx.Shape, solid: bool, o: float, q: float, lw: float) -> void:
@@ -376,12 +409,11 @@ static func _wedge(ci: CanvasItem, s: Fx.Shape, solid: bool, o: float, q: float,
 		return
 	for i in 2:
 		var w := 1.0 if i == 0 else -1.0
-		# both halves turn about the point of the wedge: the split opens
-		var turn := (0.2 * o + 0.42 * q) * w
-		var c := _at(s, 0.02 + 0.06 * q, (0.03 + 0.34 * q) * w)
+		# both halves turn about the point of the wedge: the split opens toward the far side
+		var turn := (0.24 * o + 0.36 * q) * w
 		var bx := s.b.rotated(turn) * (s.r * (1.06 - 0.3 * q))
 		var by := n.rotated(turn) * (w * s.r * (1.02 - 0.34 * q))
-		c += s.b * (s.r * 0.8) - s.b.rotated(turn) * (s.r * 0.8) + s.b * (-0.06 * s.r)
+		var c := _at(s, -0.86 + 0.3 * q, (0.02 + 0.2 * q) * w) + bx * 0.86
 		Ink.form(ci, WEDGE_U, c, bx, by, s.col if i == 0 else Pal.LIGHT, Pal.DARK, lw * 1.12, Vector2(0.3, 0.16), 1)
 	# chips to both sides
 	for i in (4 if s.two else 2):
@@ -468,48 +500,43 @@ static func _bumper(ci: CanvasItem, s: Fx.Shape, solid: bool, o: float, q: float
 
 static func _ball(ci: CanvasItem, s: Fx.Shape, solid: bool, o: float, q: float, lw: float) -> void:
 	if solid:
-		Fx._blob(ci, s.a, s.r * 0.6, 8, s.seed + 17, 0.1, 1.0, Vector2.ZERO, 0.0, 1.0, Pal.DARK, Pal.DARK, 0.0)
+		Ink.disc(ci, s.a, s.r * 0.5, Pal.DARK)
 		return
-	# the line: it is out at once, and it runs off after the body
-	var far := (3.5 if s.two else 2.4) * (0.5 + 0.5 * o)
-	var tail := lerpf(0.5, far * 0.84, q)
-	_bar(ci, _at(s, tail, 0.0), _at(s, far + 0.5 * q, 0.0), s.r * 0.1 + 1.0, s.col, lw * 0.8)
-	# the flash: round, with a second round in it
-	var rad := s.r * (0.62 * o)
+	# the flash the bat leaves: round, pressed a little flat
+	var rad := s.r * (0.66 * o)
 	if q <= 0.0:
-		Fx.hoop(ci, s.a, rad, lw * 1.15, Pal.DARK, s.seed % 97, 1.0, Pal.LIGHT)
-		Fx.hoop(ci, s.a, rad * 0.52, lw * 0.8, Pal.DARK, s.seed % 89, 1.0, s.col)
-		return
-	var dang := s.b.angle()
-	for i in 2:
-		var w := 1.0 if i == 0 else -1.0
-		var mid := dang + w * (1.7 + 0.2 * q)
-		var sp := 1.0 * (1.0 - 0.6 * q)
-		Fx._arc(ci, s.a, rad * (1.1 + 0.4 * q), mid - sp, mid + sp, lw * 2.0, Pal.DARK, 1.0)
+		Fx.hoop(ci, s.a, rad, lw * 1.1, Pal.DARK, s.seed % 97, 1.0, Pal.LIGHT)
+	else:
+		for i in 2:
+			var w := 1.0 if i == 0 else -1.0
+			var sp := 0.8 * (1.0 - 0.6 * q)
+			_band(ci, s.a, s.b, _across(s) * w, rad * (1.08 + 0.4 * q), 1.9 - sp, 1.9 + sp, lw * 1.5, lw * 1.5, Pal.DARK, 0.0)
+	# the line: it is out at once, the ball at its head, and it runs off after the body
+	var far := (3.3 if s.two else 2.3) * (0.5 + 0.5 * o) + 0.6 * q
+	var tail := lerpf(0.2, far - 0.3, q)
+	_bar(ci, _at(s, tail, 0.0), _at(s, far, 0.0), s.r * 0.07 + 1.0, s.col, lw * 0.8)
+	var ball := s.r * 0.17 + 2.0
+	Ink.disc(ci, _at(s, far, 0.0), ball + lw, Pal.DARK)
+	Ink.disc(ci, _at(s, far, 0.0), ball, Pal.LIGHT)
 
 
 # --- cook: it rings on both sides -------------------------------------------------------------------------------------------
 
 static func _pan(ci: CanvasItem, s: Fx.Shape, solid: bool, ot: float, o: float, q: float, lw: float) -> void:
 	if solid:
-		Fx._blob(ci, s.a, s.r * 0.6, 8, s.seed + 17, 0.08, 1.0, Vector2.ZERO, 0.0, 0.8, Pal.DARK, Pal.DARK, 0.0)
+		Ink.oval(ci, s.a, Vector2.RIGHT, s.r * 0.6, s.r * 0.48, Pal.DARK)
 		return
 	# it always rings left and right of the body: that is where there is paper
 	var lean := clampf(s.b.x * s.b.y, -0.5, 0.5) * 0.7
-	var cnt := 3 if s.two else 2
 	for i in 2:
-		var side := 0.0 if i == 0 else PI
-		for k in cnt:
+		var side := (0.0 if i == 0 else PI) + lean
+		for k in (3 if s.two else 2):
 			var buzz := 0.05 * sin(ot * 190.0 + PI * float(k) + float(i))
-			var rad := s.r * (0.6 + 0.32 * float(k) * o + buzz + (0.3 + s.wild) * q)
-			var half := ([0.86, 0.66, 0.44][k] as float) * (1.0 - 0.6 * q) * (1.08 if (k + i) % 2 == 0 else 0.86)
-			var mid := side + lean + 0.1 * (float((s.seed / 7 + k * 3 + i) % 5) - 2.0) * 0.6
-			var w := lw * (1.9 - 0.25 * float(k)) + s.r * 0.05
-			if k == 0:
-				Fx._arc(ci, s.a, rad, mid - half - 0.1, mid + half + 0.1, w + lw * 2.4, Pal.DARK, 1.12)
-				Fx._arc(ci, s.a, rad, mid - half, mid + half, w, s.col, 1.12)
-			else:
-				Fx._arc(ci, s.a, rad, mid - half, mid + half, w, Pal.DARK, 1.12)
+			var rad := s.r * (0.6 + 0.34 * float(k) * o + buzz + (0.3 + s.wild) * q)
+			var half := ([0.8, 0.62, 0.4][k] as float) * (1.0 - 0.6 * q) * (1.1 if (k + i) % 2 == 0 else 0.84)
+			var mid := side + 0.07 * (float((s.seed / 7 + k * 3 + i) % 5) - 2.0)
+			var w := s.r * 0.06 + lw * (1.1 - 0.15 * float(k))
+			_band(ci, s.a, Vector2.RIGHT, Vector2(0.0, 1.12), rad, mid - half, mid + half, w * (1.5 if k == 0 else 1.0), w * (1.5 if k == 0 else 1.0), s.col if k == 0 else Pal.DARK, lw if k == 0 else 0.0)
 
 
 # --- boxer: a padded puff, flat in front ------------------------------------------------------------------------------------
@@ -527,7 +554,7 @@ static func _glove(ci: CanvasItem, s: Fx.Shape, solid: bool, o: float, q: float,
 	if solid:
 		return
 	if q <= 0.0:
-		Ink.bow(ci, _at(s, 0.14, -0.4) , _at(s, 0.24, 0.0), _at(s, 0.14, 0.42), lw * 1.5, s.col, -1.0, 5)
+		Ink.bow(ci, _at(s, 0.2, -0.44), _at(s, 0.34, 0.0), _at(s, 0.2, 0.46), s.r * 0.12 + 2.0, s.col, -1.0, 7)
 	for i in 3:
 		var y := (float(i) - 1.0) * 0.5
 		var x0 := 0.66 + 0.34 * q
@@ -550,11 +577,16 @@ static func _splash(ci: CanvasItem, s: Fx.Shape, solid: bool, o: float, q: float
 		var f: Array = CROWN[i]
 		var d := s.b.rotated(float(f[0]) * (0.7 + 0.3 * o))
 		var head := s.r * float(f[1]) * (0.45 + 0.55 * o) + s.r * (0.5 + s.wild) * q
-		var tail := lerpf(s.r * 0.24, head - s.r * 0.16, q)
-		Fx._petal(ci, s.a + d * tail, s.a + d * head, s.r * 0.27 * (1.0 - 0.4 * q), s.col if i % 2 == 0 else Pal.LIGHT, Pal.DARK, lw * 0.9)
+		var tail := lerpf(s.r * (0.3 + 0.16 * o), head - s.r * 0.18, q)
+		Fx._petal(ci, s.a + d * tail, s.a + d * head, s.r * 0.33 * (1.0 - 0.4 * q), s.col if i % 2 == 0 else Pal.LIGHT, Pal.DARK, lw * 0.9)
 
 
 # --- fisher: flat, wide and low -------------------------------------------------------------------------------------------------
+
+static var SPLAT_U := Ink.closed_curve(PackedVector2Array([Vector2(-1.42, 0.06), Vector2(-1.2, -0.2), Vector2(-0.82, -0.16), Vector2(-0.66, -0.4), Vector2(-0.24, -0.34),
+	Vector2(0.06, -0.52), Vector2(0.4, -0.34), Vector2(0.78, -0.4), Vector2(0.92, -0.16), Vector2(1.3, -0.16), Vector2(1.46, 0.08), Vector2(1.1, 0.26),
+	Vector2(0.62, 0.3), Vector2(0.24, 0.44), Vector2(-0.3, 0.34), Vector2(-0.72, 0.42), Vector2(-1.1, 0.24)]), 3)
+
 
 static func _splat(ci: CanvasItem, s: Fx.Shape, solid: bool, o: float, q: float, lw: float) -> void:
 	var c := s.a + Vector2(0.0, s.r * 0.14)
@@ -562,20 +594,22 @@ static func _splat(ci: CanvasItem, s: Fx.Shape, solid: bool, o: float, q: float,
 		Fx._blob(ci, c, s.r * 0.8, 6, s.seed + 17, 0.3, 1.0, Vector2.ZERO, 0.0, 0.4, Pal.DARK, Pal.DARK, 0.0)
 		return
 	if q < 0.5:
-		Fx._blob(ci, c, s.r * 1.34 * o * (1.0 - 0.3 * q), 9, s.seed, 0.36, 0.8, Vector2.ZERO, 0.0, 0.4 + 0.08 * (1.0 - o), Pal.LIGHT, Pal.DARK, lw)
-		Fx._blob(ci, c + s.b * (s.r * 0.1), s.r * 0.66 * o * (1.0 - 0.5 * q), 6, s.seed + 91, 0.3, 0.8, Vector2.ZERO, 0.0, 0.38, s.col, Pal.DARK, lw * 0.8)
+		var wide := s.r * 0.96 * o * (1.0 - 0.25 * q) * (1.0 if s.b.x >= 0.0 else -1.0)
+		var high := s.r * (1.5 - 0.5 * o) * (1.0 - 0.5 * q)          # it slaps flat: tall first, then wide
+		Ink.form(ci, SPLAT_U, c, Vector2(wide, 0.0), Vector2(0.0, high), Pal.LIGHT, Pal.DARK, lw, Vector2.ZERO, 1)
+		Ink.form(ci, SPLAT_U, c + Vector2(0.0, high * 0.03), Vector2(wide * -0.58, 0.0), Vector2(0.0, high * 0.5), s.col, s.col, 2.0, Vector2.ZERO, 1)
 	for i in (4 if s.two else 2):
 		var w := 1.0 if i % 2 == 0 else -1.0
 		var far := float(i / 2)
-		var from := c + Vector2(w * s.r * (0.86 + 0.4 * far), -s.r * (0.12 + 0.3 * far))
+		var from := c + Vector2(w * s.r * (1.02 - 0.5 * far), -s.r * (0.34 + 0.16 * far))
 		var d := Vector2(w * (1.0 - 0.45 * far), -0.62).normalized()
 		var head := from + d * (s.r * (0.36 * o + 0.55 * q))
-		Fx._petal(ci, head - d * (s.r * 0.26 * (1.0 - 0.5 * q)), head, s.r * 0.15, Pal.LIGHT, Pal.DARK, lw * 0.8)
+		Fx._petal(ci, head - d * (s.r * 0.26 * (1.0 - 0.5 * q)), head, s.r * 0.16, Pal.LIGHT if far > 0.0 else s.col, Pal.DARK, lw * 0.8)
 
 
 # --- carpenter: a nail --------------------------------------------------------------------------------------------------------------
 
-static var NAIL_U := PackedVector2Array([Vector2(1.16, 0.0), Vector2(0.26, 0.24), Vector2(0.0, 0.9), Vector2(-0.24, 0.24), Vector2(-0.94, 0.0), Vector2(-0.24, -0.24), Vector2(0.0, -0.9), Vector2(0.26, -0.24)])
+static var NAIL_U := PackedVector2Array([Vector2(1.16, 0.0), Vector2(0.3, 0.29), Vector2(0.0, 0.94), Vector2(-0.29, 0.29), Vector2(-0.96, 0.0), Vector2(-0.29, -0.29), Vector2(0.0, -0.94), Vector2(0.3, -0.29)])
 
 
 static func _nail(ci: CanvasItem, s: Fx.Shape, solid: bool, o: float, q: float, lw: float) -> void:
@@ -625,7 +659,7 @@ static func _clover(ci: CanvasItem, s: Fx.Shape, solid: bool, ot: float, q: floa
 	var by := Mx.dir(tilt + PI * 0.5) * k
 	Ink.form(ci, CLOVER_U, s.a + rise, bx * open, by, Pal.DARK if solid else Pal.LIGHT, Pal.DARK, lw, Vector2.ZERO, 1)
 	if not solid and open > 0.4:
-		Ink.form(ci, CLOVER_U, s.a + rise, bx * (open * 0.42), by * 0.42, s.col, Pal.DARK, 0.0, Vector2.ZERO, 1)
+		Ink.form(ci, CLOVER_U, s.a + rise, bx * (open * 0.42), by * 0.42, s.col, s.col, 2.0, Vector2.ZERO, 1)
 
 
 # --- trainer: a disc, and his dog ----------------------------------------------------------------------------------------------------------
@@ -635,8 +669,8 @@ static var DISC_U := _disc_u()
 
 static func _disc_u() -> PackedVector2Array:
 	var c := PackedVector2Array()
-	for i in 19:
-		var a := lerpf(0.42, TAU - 0.42, float(i) / 18.0)
+	for i in 31:
+		var a := lerpf(0.42, TAU - 0.42, float(i) / 30.0)
 		c.append(Mx.dir(a) * (1.0 + 0.03 * sin(a * 2.0 + 0.7)))
 	return c
 
@@ -656,15 +690,19 @@ static func _disc(ci: CanvasItem, s: Fx.Shape, solid: bool, ot: float, o: float,
 		Ink.line_form(ci, DISC_U, from, bx, by, w, s.col)
 
 
+static var TOOTH_U := Ink.closed_curve(PackedVector2Array([Vector2(1.0, 0.0), Vector2(0.5, 0.26), Vector2(0.06, 0.48), Vector2(-0.12, 0.3), Vector2(-0.14, -0.3), Vector2(0.06, -0.48), Vector2(0.5, -0.26)]), 3)
+
+
 static func _bite(ci: CanvasItem, s: Fx.Shape, solid: bool, ot: float, q: float, lw: float) -> void:
 	# open jaws on the first frame, shut on the third, and they let go
 	var shut := 0.0 if solid else minf(1.0, ot / 0.035)
-	var far := lerpf(0.86, 0.12, shut * shut) + 0.5 * q
+	var far := lerpf(0.8, 0.06, shut * shut) + 0.46 * q
 	for i in 2:
 		var w := 1.0 if i == 0 else -1.0
 		for k in 3:
-			var x := (float(k) - 1.0) * 0.44 + (0.12 if i == 0 else -0.1)
-			var ln := (0.62 if k == 1 else 0.5) * (1.0 - 0.45 * q)
-			var tip := _at(s, x, far * w)
-			var root := _at(s, x * 1.12, (far + ln) * w)
-			Fx._petal(ci, tip, root, s.r * 0.25 * (1.0 - 0.3 * q), Pal.LIGHT if k != 1 else s.col, Pal.DARK, lw * 0.85)
+			var mid := k == 1
+			var x := (float(k) - 1.0) * 0.52 + (0.13 if i == 0 else -0.13)
+			var ln := (0.74 if mid else 0.56) * (1.0 - 0.45 * q)
+			var gum := far + (0.7 if mid else 0.62)            # the row bends round the jaw
+			var way := _across(s) * -w
+			Ink.form(ci, TOOTH_U, _at(s, x, gum * w), way * (s.r * ln), s.b * (s.r * 0.5 * (1.0 - 0.3 * q)), s.col if mid else Pal.LIGHT, Pal.DARK, lw * 0.85, Vector2(0.2, 0.0), 1)

@@ -78,7 +78,7 @@ const TABLE := {
 	&"fisher": {"mark": TouchLook.SPLAT, "size": 1.0, "stop": 1.0, "kick": 1.1, "knock": 1.0, "squash": 1.5,
 		"way": &"side", "zoom": true, "shake": &"flop", "sfx": &"hit_fisher", "heavy": &"heavy_fisher", "buzz": [16]},
 	# a nail: one short hard knock, straight down
-	&"carp": {"mark": TouchLook.NAIL, "size": 0.95, "stop": 1.15, "kick": 1.2, "knock": 0.7, "squash": 0.8,
+	&"carp": {"mark": TouchLook.NAIL, "size": 0.82, "stop": 1.15, "kick": 1.2, "knock": 0.7, "squash": 0.8,
 		"way": &"down", "zoom": true, "shake": &"stamp", "sfx": &"hit_carp", "heavy": &"heavy_carp", "buzz": [9]},
 	# a playing card: airy, a flick, nobody is hurt by it (they are)
 	&"magic": {"mark": TouchLook.CLOVER, "size": 1.0, "stop": 0.45, "kick": 0.45, "knock": 0.9, "squash": 0.7,
