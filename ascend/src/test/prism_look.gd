@@ -99,7 +99,7 @@ func _process(_dt: float) -> void:
 	if RenderingServer.render_loop_enabled != want:
 		RenderingServer.render_loop_enabled = want
 	if _left <= 0 or G.t > _max or p.dead:
-		print("LOOK %s triggers=%d shots=%d t=%.1f" % [_id, _seen, _n, G.t])
+		print("LOOK %s triggers=%d shots=%d t=%.1f | cards %s" % [_id, _seen, _n, G.t, G.dir.picks.map(func(c: Dictionary) -> String: return String(c.get("id", "")))])
 		_left = 1 << 20
 		get_tree().quit()
 

@@ -12,8 +12,8 @@ extends Node
 ## "dealt" = amount without the part that went past zero health. Only rules that answered are listed.
 
 const HIT_RULES: Array[StringName] = [&"near", &"far", &"run", &"opener", &"bunch", &"last", &"windup", &"mark", &"rest", &"fifth", &"streak",
-	&"after", &"long", &"revenge"]
-const HURT_RULES: Array[StringName] = [&"stand", &"shots", &"heavy", &"cover"]
+	&"after", &"long", &"revenge", &"lone", &"ranged", &"wall", &"combo", &"follow", &"fresh", &"dodge", &"halt"]
+const HURT_RULES: Array[StringName] = [&"stand", &"shots", &"heavy", &"cover", &"hold", &"crowd", &"brace", &"rare"]
 
 var _pre: Dictionary = {}          # rule -> its pre_hit / pre_hurt closure
 var _said: PackedStringArray = PackedStringArray()
