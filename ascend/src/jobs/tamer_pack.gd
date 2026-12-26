@@ -16,6 +16,8 @@ const MAX := 9
 const RUN_IN := 420.0              # px it comes in from behind him, at most
 const LANE := 36.0                 # px a dog takes
 
+static var A_RUSH := Brush.art(&"tamer", &"rush")
+
 var dead: bool = false
 var on_hit: Callable = Callable()
 var on_step: Callable = Callable()
@@ -44,8 +46,23 @@ var _seen: Array[int] = []
 var _ps := PackedFloat32Array()
 
 
+## The dogs that run past behind him: they are drawn under everybody, or they would run over his face.
+class Back extends Node2D:
+	var pack: Node2D
+
+	func _draw() -> void:
+		pack.call(&"draw_row", self, true)
+
+
+var _back: Back = Back.new()
+
+
 func _init() -> void:
 	z_index = 3
+	_back.pack = self
+	_back.z_index = -4
+	_back.use_parent_material = true
+	add_child(_back)
 	_lane.resize(MAX)
 	_late.resize(MAX)
 	_ph.resize(MAX)
@@ -95,6 +112,7 @@ func tick(dt: float) -> void:
 	if dead:
 		return
 	queue_redraw()
+	_back.queue_redraw()
 	_age += dt
 	_s += SPEED * dt
 	for i in n:
@@ -128,6 +146,14 @@ func _place() -> void:
 	var side := dir.orthogonal()
 	for i in n:
 		_at[i] = _mid + dir * (_s - _late[i]) + side * _lane[i]
+	# the lower one stands in front
+	for a in range(1, n):
+		var b := a
+		while b > 0 and _at[_order[b]].y < _at[_order[b - 1]].y:
+			var k := _order[b]
+			_order[b] = _order[b - 1]
+			_order[b - 1] = k
+			b -= 1
 
 
 func _run_over() -> void:
@@ -153,23 +179,25 @@ func _run_over() -> void:
 
 
 func _draw() -> void:
+	draw_row(self, false)
+
+
+## back = only the ones whose paws are higher up the court than his feet; else the others.
+func draw_row(ci: CanvasItem, back: bool) -> void:
 	if dead:
 		return
-	# the lower one stands in front
-	for a in range(1, n):
-		var b := a
-		while b > 0 and _at[_order[b]].y < _at[_order[b - 1]].y:
-			var k := _order[b]
-			_order[b] = _order[b - 1]
-			_order[b - 1] = k
-			b -= 1
+	var line := G.world.player.position.y - 6.0 if G.world != null and G.world.player != null else -1.0e9
 	var g := size * clampf(_age / 0.07, 0.3, 1.0)
 	for q in n:
 		var i := _order[q]
+		if (_at[i].y < line) != back:
+			continue
 		var o := _at[i] - position
 		var w := o - dir * 30.0 - Vector2(0.0, 13.0)
-		Ink.taper(self, w - dir * (46.0 + 14.0 * float((i * 2) % 3)), w, 1.5, 6.0, Pal.TAMER)
+		Brush.line(ci, A_RUSH, (int(_age * 14.0) + i) % 3, 0, w - dir * (74.0 + 26.0 * float((i * 2) % 3)), w, 20.0, Pal.TAMER)
 	for q in n:
 		var i := _order[q]
+		if (_at[i].y < line) != back:
+			continue
 		Look.dog_run(_ps, _ph[i], 1.0)
-		Look.dog(self, _ps, _at[i] - position, Vector2(g * face, 0.0), Vector2(0.0, g), i % 3 == 2)
+		Look.dog(ci, _ps, _at[i] - position, Vector2(g * face, 0.0), Vector2(0.0, g), i % 3 == 2)

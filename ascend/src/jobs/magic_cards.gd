@@ -31,6 +31,7 @@ const Look := preload("res://src/jobs/magic_look.gd")
 const CAP := 32
 const SKIPS := 20                    # bodies one card remembers
 const CHEST := Vector2(0.0, -32.0)
+const FACE_R := 36.0                 # a bird keeps this far from his face
 const SINK_T := 0.16                 # seconds until a card is down at chest height
 const SPEED := 1180.0
 const CARD_R := 14.0
@@ -49,6 +50,7 @@ var leave: Callable = Callable()
 var on_bird: Callable = Callable()
 var on_land: Callable = Callable()
 var on_leap: Callable = Callable()
+var head_at: Callable = Callable()   # func() -> Vector2: where his face is; no bird is drawn over it
 
 var kind := PackedInt32Array()
 var face := PackedInt32Array()
@@ -417,11 +419,15 @@ func _draw() -> void:
 			if _live[i] != 0:
 				draw_card.call(self, i, seen(i))
 	if _bn > 0:
+		var head: Vector2 = head_at.call() if head_at.is_valid() else Vector2.INF
 		for i in BIRDS:
 			if _b_live[i] == 0 or _b_t[i] < 0.0:
 				continue
 			var u := clampf(_b_t[i] / BIRD_T, 0.0, 1.0)
 			var at := _bird_at(i, u)
+			var off := at - head
+			if off.length_squared() < FACE_R * FACE_R:      # (only the drawing: the flight itself is as it was)
+				at = head + (off.normalized() if off != Vector2.ZERO else Vector2.UP) * FACE_R
 			var d := (_bird_at(i, minf(u + 0.02, 1.0)) - _bird_at(i, maxf(u - 0.02, 0.0))).normalized()
 			# it beats its wings on the way up and folds them for the dive
 			var flap := sin(_b_t[i] * 52.0 + float(i)) if u < 0.62 else lerpf(0.2, 0.9, (u - 0.62) / 0.38)

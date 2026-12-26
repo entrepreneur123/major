@@ -9,6 +9,7 @@ extends Node2D
 ##
 ##   goal_fn  func(me: Node2D) -> Enemy                     null = back to him
 ##   on_bite  func(e: Enemy, hard: bool, me: Node2D) -> void   hard = the leap of guard()
+##   on_jump  func(me: Node2D) -> void                        it pushes off for a leap (looks only)
 
 const Look := preload("res://src/jobs/tamer_look.gd")
 
@@ -24,6 +25,7 @@ const SPOTS: Array[Vector2] = [Vector2(-36.0, 3.0), Vector2(-74.0, -8.0)]      #
 var dead: bool = false
 var goal_fn: Callable = Callable()
 var on_bite: Callable = Callable()
+var on_jump: Callable = Callable()
 var idx: int = 0                   # 0 = his dog, 1 = the second one (dark head)
 var every: float = 0.8
 var size: float = 1.0
@@ -56,6 +58,11 @@ func _init() -> void:
 func at_side(p: Player) -> Vector2:
 	var s := SPOTS[idx]
 	return Mx.clamp_to_rect(p.position + Vector2(s.x * float(p.facing), s.y), Cfg.ARENA, 14.0)
+
+
+## At his side and sitting.
+func sits() -> bool:
+	return mode == M.HOME and _still > 0.35
 
 
 ## It drops what it does and leaps at `e`, from wherever it is.
@@ -167,6 +174,8 @@ func _leap(e: Enemy, hard: bool) -> void:
 	_in = LEAP_IN if not hard else clampf(position.distance_to(e.position) / 1150.0, 0.12, 0.26)
 	_land = _from
 	_hang = 0.0
+	if on_jump.is_valid():
+		on_jump.call(self)
 
 
 func _tick_leap(dt: float) -> void:

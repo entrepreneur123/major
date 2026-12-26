@@ -63,7 +63,6 @@ static var SPADE_U: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
 	Vector2(-0.64, 0.52), Vector2(-0.88, 0.2), Vector2(-0.72, -0.22), Vector2(-0.28, -0.64),
 ]), 3)
 static var CLUB_U: PackedVector2Array = _club(13)
-static var CLUB_BIG: PackedVector2Array = _club(30)      # for the burst: at that size a leaf of 13 points shows its corners
 static var DIAMOND_U: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
 	Vector2(0.0, -1.02), Vector2(0.1, -0.9), Vector2(0.36, -0.46), Vector2(0.7, -0.06), Vector2(0.7, 0.06), Vector2(0.36, 0.46), Vector2(0.09, 0.9), Vector2(0.0, 1.0),
 	Vector2(-0.1, 0.9), Vector2(-0.37, 0.45), Vector2(-0.7, 0.06), Vector2(-0.7, -0.06), Vector2(-0.35, -0.47), Vector2(-0.09, -0.9),
@@ -110,8 +109,6 @@ static var RAB_LEG: PackedVector2Array = Ink.open_curve(PackedVector2Array([
 
 static var _hat: PackedVector2Array = PackedVector2Array()
 static var _wing: PackedVector2Array = PackedVector2Array()
-const RIB_N := 41
-static var _rib: PackedVector2Array = PackedVector2Array()
 static var _ear: PackedVector2Array = PackedVector2Array()
 
 
@@ -174,11 +171,6 @@ static func suit(ci: CanvasItem, face: int, c: Vector2, up: Vector2, r: float, c
 	if col.a <= 0.0:
 		col = suit_col(face)
 	Ink.form(ci, outline(face), c, bx, by, col, col, 0.5, Vector2(0.0, 0.1) if face <= CLUB else Vector2.ZERO)
-
-
-## ... only its line.
-static func suit_line(ci: CanvasItem, face: int, c: Vector2, up: Vector2, r: float, col: Color, w: float) -> void:
-	Ink.form(ci, CLUB_BIG if face == CLUB else outline(face), c, Vector2(-up.y, up.x) * r, -up * r, Color(0, 0, 0, 0), col, w)
 
 
 static func suit_col(face: int) -> Color:
@@ -273,23 +265,3 @@ static func _ears(ci: CanvasItem, src: PackedVector2Array, o: Vector2, bx: Vecto
 		var k := clampf((-112.0 - q.y) / 72.0, 0.0, 1.0)
 		_ear[i] = Vector2(q.x - lay * 58.0 * k * k, q.y + absf(lay) * 26.0 * k * k)
 	Ink.form(ci, _ear, o, bx, by, Pal.LIGHT, Pal.DARK, lw, Vector2(26.0 - lay * 10.0, -138.0))
-
-
-# --- a paper streamer ---------------------------------------------------------------------------------------------------------
-
-## A curly band from `a` along the unit vector `d`, `length` long: tight waves, the end rolled up a little.
-static func streamer(ci: CanvasItem, a: Vector2, d: Vector2, length: float, amp: float, phase: float, w: float, col: Color) -> void:
-	if _rib.size() != RIB_N:
-		_rib.resize(RIB_N)
-	var nr := Vector2(-d.y, d.x)
-	for i in RIB_N:
-		var u := float(i) / float(RIB_N - 1)
-		_rib[i] = a + d * (length * u + cos(phase + u * length * 0.16) * amp * 0.5) + nr * (sin(phase + u * length * 0.16) * amp)
-	Ink.path(ci, _rib, w, col, w * 0.8, RIB_N)
-
-
-## A scrap of paper.
-static func scrap(ci: CanvasItem, c: Vector2, rot: float, r: float, col: Color) -> void:
-	var u := Vector2(cos(rot), sin(rot)) * r
-	var v := Vector2(-u.y, u.x) * 0.62
-	Ink.quad(ci, c - u - v, c + u - v * 0.8, c + u * 0.9 + v, c - u + v * 0.9, col)

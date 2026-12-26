@@ -94,8 +94,97 @@ const HIP: Array[float] = [-68.0, 108.0, 60.0]
 static var STANCE_M: PackedFloat32Array = Rig.pose(Keys.arms(HIP, FAN, {
 	"torso": 1, "spine": 2, "head": 1, "legF": 14, "kneeF": 5, "legB": -13, "kneeB": 6, "twist": 1.0,
 }))
-static var RUN_M: Dictionary = Rig.run_style({"lean": 13.0, "arm_swing": 34.0, "elbow": 66.0, "knee": 64.0, "bob": 3.4, "sink": 2.0,
-	"cycle_px": TAU / Player.RUN_PHASE_PER_PX})
+
+# ---- how he moves -------------------------------------------------------------------------------------------------------------
+## He does not run, he crosses a stage: long steps on the tips of his toes. The foot is drawn up along the standing leg
+## to its knee, unfolds forward until the leg is one line, and is set down (_toe_leg). The chest is out, the arms are
+## one long line from the fan in front to the hand behind him, and they float a beat after the legs.
+const STEP_K := 0.80                 # his steps are that much longer than a plain run's
+const TOE := 0.36                    # the share of a cycle a foot is on the floor
+const TOE_AHEAD := 28.0              # px before the hip where it is set down
+static var RUN_M: Dictionary = Rig.run_style({"lean": 2.0, "arm_swing": 0.0, "bob": 2.4, "cycle_px": TAU / (Player.RUN_PHASE_PER_PX * STEP_K)})
+static var LG_U := PackedFloat32Array([0.0, 0.15, 0.40, 0.60, 0.80, 0.92, 1.0])
+static var LG_X := PackedFloat32Array([0.0, -5.0, 27.0, 50.0, 63.0, 59.5, 54.4])     # px on from where it left the floor
+static var LG_H := PackedFloat32Array([0.0, 6.0, 21.0, 19.5, 12.5, 4.0, 0.0])        # ... and over the floor
+
+## Off he goes: down into the knees and up out of them, the arms open like wings.
+static var M_START: Array = Rig.clip(Player.ZERO, [
+	{"t": 0.0, "p": {"torso": 12, "spine": 12, "head": -6, "armF": 34, "elbowF": 46, "armB": -18, "elbowB": 34, "rootY": 6, "squash": -0.09}},
+	{"t": 0.42, "p": {"torso": -6, "spine": -6, "head": -5, "armF": -16, "elbowF": -6, "armB": 12, "elbowB": -12, "rootY": -3, "squash": 0.07}, "e": "out_quad"},
+	{"t": 1.0, "p": {}, "e": "in_out_sine"},
+], {"lag": {"armF": 0.08, "armB": 0.05, "head": 0.05}})
+## He stops with a small bow: the front foot slides out, the arms stay spread, he goes down between them - and folds
+## them up again, the hand last of all on his hip.
+static var M_STOP: Array = Rig.clip(Player.ZERO, [
+	{"t": 0.0, "p": {"torso": -7, "spine": -8, "head": 3, "armF": 4, "elbowF": -86, "armB": 24, "elbowB": -38, "weaponB": 6, "legF": 13, "kneeF": -4, "legB": -5, "kneeB": 8, "rootX": -6, "rootY": 3, "squash": -0.03}},
+	{"t": 0.24, "p": {"torso": 35, "spine": 13, "head": -20, "armF": -36, "elbowF": -82, "armB": 40, "elbowB": -46, "weaponB": -20, "legF": 17, "kneeF": -5, "legB": -2, "kneeB": 15, "rootX": -7, "rootY": 6, "squash": -0.05}, "e": "in_out_quad"},
+	{"t": 0.50, "p": {"torso": 39, "spine": 14, "head": -25, "armF": -44, "elbowF": -76, "armB": 43, "elbowB": -43, "weaponB": -26, "legF": 17, "kneeF": -5, "legB": -2, "kneeB": 16, "rootX": -7, "rootY": 6.5, "squash": -0.05}, "e": "out_quad"},
+	{"t": 0.76, "p": {"torso": -6, "spine": -7, "head": 5, "armF": 10, "elbowF": -58, "armB": 10, "elbowB": -8, "legF": 7, "kneeF": -2, "kneeB": 3, "rootX": -1, "rootY": -1, "squash": 0.045}, "e": "in_out_quad"},
+	{"t": 1.0, "p": {}, "e": "in_out_sine"},
+], {"lag": {"armB": 0.04, "armF": 0.05, "head": 0.03}})
+## A turn on one toe: small and tall, everything drawn in, and open again.
+static var M_TURN: Array = Rig.clip(Player.ZERO, [
+	{"t": 0.0, "p": {"torso": 7, "spine": 9, "head": -4, "armF": 86, "elbowF": 60, "armB": -22, "elbowB": 42, "twist": 7, "rootY": 3, "squash": -0.06}},
+	{"t": 0.36, "p": {"torso": -3, "spine": -2, "head": -3, "armF": 74, "elbowF": 74, "armB": -16, "elbowB": 44, "twist": 3, "rootY": -3, "squash": 0.09}, "e": "out_quad"},
+	{"t": 0.74, "p": {"torso": 3, "spine": -3, "armF": -12, "elbowF": -10, "armB": 10, "elbowB": -10, "twist": -2, "rootY": 0.8, "squash": -0.02}, "e": "in_out_quad"},
+	{"t": 1.0, "p": {}, "e": "in_out_sine"},
+], {"lag": {"armF": 0.05}})
+
+## Struck from the front: he is thrown open, the hat jumps off his head (_hat_place); down he comes, and the free hand is
+## just there to clap it on again.
+static var M_HURT_B: Array = Rig.clip(STANCE_M, [
+	Keys.k(0.0, [116, 34, 170], [84, 22, 78], {"torso": -24, "spine": -36, "head": -18, "strAF": 0.1, "legF": 58, "kneeF": 84, "legB": -13, "kneeB": 7, "rootX": -6, "squash": 0.07, "headSq": 0.1, "twist": -4}),
+	Keys.k(0.24, [146, 20, 176], [100, 14, 64], {"torso": -30, "spine": -40, "head": -24, "legF": 68, "kneeF": 80, "legB": -13, "kneeB": 8, "rootX": -7, "squash": 0.05, "headSq": 0.05, "twist": -5}, "out_quad"),
+	Keys.k(0.56, [156, 52, 196], [34, 88, 150], {"torso": 18, "spine": 20, "head": 14, "legF": 30, "kneeF": 44, "legB": -26, "kneeB": 30, "rootX": -2, "squash": -0.13, "headSq": -0.08, "twist": 2}, "in_quad"),
+	Keys.k(0.74, [146, 52, 190], [36, 78, 152], {"torso": 8, "spine": 10, "head": 6, "legF": 24, "kneeF": 26, "legB": -19, "kneeB": 18, "rootX": -1, "squash": -0.03, "twist": 1}, "out_quad"),
+	Keys.k(0.88, [30, 96, 100], [42, 64, 152], {"torso": 1, "spine": 3, "head": 0, "legF": 17, "kneeF": 9, "legB": -14, "kneeB": 8}, "in_out_quad"),
+	{"t": 1.0, "p": {}, "e": "out_quad"},
+], {"lag": {"head": 0.04}})
+## Struck from behind: the chest is pushed through, the fan shoots out in front of him, the hat slides back; he trips after
+## his own cards on his toes and gathers them in.
+static var M_HURT_F: Array = Rig.clip(STANCE_M, [
+	Keys.k(0.0, [-104, 22, -60], [74, 12, 98], {"torso": 24, "spine": -34, "head": -30, "strAB": 0.12, "legF": 24, "kneeF": 26, "legB": -34, "kneeB": 84, "rootX": 6, "squash": 0.07, "headSq": 0.1, "twist": 5}),
+	Keys.k(0.24, [-122, 10, -90], [82, 4, 84], {"torso": 31, "spine": -38, "head": -36, "strAB": 0.1, "legF": 27, "kneeF": 24, "legB": -44, "kneeB": 78, "rootX": 7, "squash": 0.05, "twist": 6}, "out_quad"),
+	Keys.k(0.56, [84, 40, 150], [58, 40, 122], {"torso": 36, "spine": 20, "head": 6, "legF": 40, "kneeF": 52, "legB": -28, "kneeB": 14, "rootX": 3, "squash": -0.12, "headSq": -0.07, "twist": -2}, "in_quad"),
+	Keys.k(0.78, [20, 88, 90], [38, 70, 150], {"torso": 10, "spine": 8, "head": 2, "legF": 22, "kneeF": 20, "legB": -17, "kneeB": 12, "rootX": 1, "squash": 0.03}, "in_out_quad"),
+	{"t": 1.0, "p": {}, "e": "in_out_sine"},
+], {"lag": {"head": 0.04}})
+
+## The opening: the pack is on its way through the air already, card after card in one long bow from the high hand into
+## the low one (_draw_spring); the hands clap together on the last of them, and the fan snaps open at arm's length: now.
+const OP_LAST := 0.36
+const OP_CLAP := 0.45
+const OP_SNAP := 0.56
+static var C_HELLO: Array = Rig.clip(STANCE_M, [
+	Keys.k(0.0, [118, 26, 150], [-6, 74, 84], {"torso": -5, "spine": -6, "head": -9, "twist": 3, "squash": 0.02, "rootX": -2, "legF": 17, "kneeF": 4, "legB": -12, "kneeB": 8}),
+	Keys.k(0.17, [146, 14, 172], [-22, 78, 76], {"torso": -11, "spine": -12, "head": -14, "twist": 5, "squash": 0.07, "rootX": -4, "legF": 20, "kneeF": 2, "legB": -11, "kneeB": 6, "strAF": 0.08}, "in_out_sine"),
+	Keys.k(OP_LAST, [138, 18, 168], [-14, 78, 80], {"torso": -9, "spine": -10, "head": -10, "twist": 4, "squash": 0.04, "rootX": -3, "legF": 20, "kneeF": 5, "legB": -12, "kneeB": 9}, "in_out_sine"),
+	Keys.k(OP_CLAP, [34, 70, 120], [22, 84, 130], {"torso": 15, "spine": 15, "head": 2, "twist": -1, "squash": -0.14, "rootX": 1, "legF": 32, "kneeF": 38, "legB": -21, "kneeB": 14}, "in_quad"),
+	Keys.k(0.50, [26, 78, 118], [12, 92, 128], {"torso": 17, "spine": 17, "head": 3, "twist": -2, "squash": -0.16, "rootX": 0, "legF": 34, "kneeF": 42, "legB": -21, "kneeB": 16}),
+	Keys.k(OP_SNAP, [-84, 8, -60], [96, 0, 116], {"torso": -11, "spine": -14, "head": -2, "twist": 6, "squash": 0.09, "rootX": -3, "legF": 25, "kneeF": 0, "legB": -15, "kneeB": 13, "strAF": 0.1, "strAB": 0.16}, "in_quad"),
+	Keys.k(0.62, [-92, 12, -66], [102, 2, 128], {"torso": -13, "spine": -16, "head": -3, "twist": 6, "squash": 0.07, "rootX": -4, "legF": 26, "kneeF": 0, "legB": -15, "kneeB": 15, "strAB": 0.08}, "out_quad"),
+	Keys.k(0.80, [-88, 18, -58], [98, 6, 132], {"torso": -11, "spine": -14, "head": -2, "twist": 5, "squash": 0.04, "rootX": -3, "legF": 25, "kneeF": 1, "legB": -15, "kneeB": 13}, "linear"),
+	Keys.k(0.91, [-74, 78, 20], [58, 48, 148], {"torso": 3, "spine": 3, "head": 1, "twist": 2, "squash": -0.03, "rootX": 0, "legF": 17, "kneeF": 9, "legB": -14, "kneeB": 9}, "in_out_quad"),
+	{"t": 1.0, "p": {}, "e": "out_quad"},
+], {"lag": {"head": 0.03}})
+
+## The win gesture: the hat comes off, up it goes, and down in front of him in the deepest bow of the evening, bottom up,
+## the fan high behind; something jumps out of it. (Where the hat is: _hat_place, from the clock of the gesture.)
+const W_GRAB := 0.12
+const W_BOW := 0.36
+const W_UP := 0.74
+const W_ON := 0.87
+static var C_WIN: Array = Rig.clip(STANCE_M, [
+	{"t": 0.0, "p": {}},
+	Keys.k(W_GRAB, [130, 38, 184], [36, 66, 148], {"torso": 6, "spine": 7, "head": 6, "squash": -0.07, "rootX": 0, "legF": 22, "kneeF": 18, "legB": -17, "kneeB": 9}, "out_quad"),
+	Keys.k(0.22, [158, 2, 192], [4, 60, 80], {"torso": -12, "spine": -10, "head": -6, "twist": 4, "squash": 0.09, "rootX": -3, "legF": 18, "kneeF": 0, "legB": -16, "kneeB": 3, "strAF": 0.12}, "out_quad"),
+	Keys.k(W_BOW, [34, 6, 22], [-112, -8, -136], {"torso": 47, "spine": 20, "head": -28, "twist": -5, "hips": -2, "squash": -0.07, "rootX": -7, "legF": 41, "kneeF": 5, "legB": -7, "kneeB": 45, "strAF": 0.08, "strAB": 0.1}, "in_quad"),
+	Keys.k(0.44, [40, 8, 10], [-122, -8, -148], {"torso": 51, "spine": 21, "head": -32, "twist": -6, "hips": -2, "squash": -0.09, "rootX": -8, "legF": 42, "kneeF": 5, "legB": -7, "kneeB": 48, "strAB": 0.05}, "out_quad"),
+	Keys.k(W_UP, [36, 12, 4], [-116, -4, -140], {"torso": 46, "spine": 19, "head": -29, "twist": -5, "hips": -2, "squash": -0.07, "rootX": -7, "legF": 41, "kneeF": 5, "legB": -7, "kneeB": 45}, "in_out_sine"),
+	Keys.k(W_ON, [134, 34, 184], [20, 58, 130], {"torso": -4, "spine": -4, "head": 3, "twist": 2, "squash": 0.05, "rootX": -1, "legF": 17, "kneeF": 3, "legB": -15, "kneeB": 7}, "in_out_quad"),
+	Keys.k(0.93, [96, 60, 160], [36, 62, 148], {"torso": 5, "spine": 5, "head": 4, "twist": 1, "squash": -0.05, "legF": 18, "kneeF": 12, "legB": -15, "kneeB": 9}, "in_out_quad"),
+	{"t": 1.0, "p": {}, "e": "in_out_quad"},
+], {"lag": {"head": 0.02}})
 
 ## 1. A flick from the hip: the card is out of the fan at once, the arm drops far behind him, and the whole
 ## body lets it go.
@@ -278,6 +367,8 @@ func _init() -> void:
 	engage_range = RANGE
 	stance = STANCE_M
 	run_style = RUN_M
+	moves = {&"start": [M_START, 0.24], &"stop": [M_STOP, 0.62], &"turn": [M_TURN, 0.32], &"hurt_b": M_HURT_B, &"hurt_f": M_HURT_F}
+	handling = {"kick": 0.75, "accel": 1.2, "stop": 1.0}          # light on his feet: there at once, no weight in it
 	awaken_name = "대마술사"
 	awaken_title = "마술사 각성"
 	awaken_tagline = "모자가 훌쩍 높아지고, 마술이 둘씩 나온다."
@@ -352,20 +443,114 @@ func update(p: Player, dt: float) -> void:
 	_tick_hat(p, dt)
 
 
-func idle_pose(_p: Player, out: PackedFloat32Array, time: float) -> void:
+func open_clip() -> Dictionary:
+	return open_move(&"magic_open", C_HELLO, 0.95, {"events": [{"t": 0.02, "fn": _open_spring}, {"t": OP_CLAP, "fn": _open_clap}, {"t": OP_SNAP, "fn": _open_snap}]})
+
+
+func _open_spring(_p: Player) -> void:
+	Sfx.play(&"ui_flip", 0.35, 1.7)
+
+
+func _open_clap(_p: Player) -> void:
+	Sfx.play(&"ui_tap", 0.4, 1.2)
+
+
+func _open_snap(_p: Player) -> void:
+	Sfx.play(&"ui_flip", 0.6, 1.2)
+
+
+func win_clip() -> Dictionary:
+	return win(&"magic_win", C_WIN, 0.78, [W_BOW, W_UP], {"events": [{"t": W_BOW + 0.02, "fn": _win_bow}]})
+
+
+func _win_bow(p: Player) -> void:
+	Sfx.play(&"mark_pop", 0.4, 1.3)
+	G.fx.play(A_POOF, _mouth(p), Vector2(0.25 * float(p.facing), -1.0).normalized(), 30.0, 0.26, {"under": true})
+
+
+# what he does while he waits, over and over (seconds): he has a look at his cards, likes what he sees, and tips his hat
+const IDLE_T := 5.2
+static var ID_LOOK_U := PackedFloat32Array([0.9, 1.35, 2.0, 2.4, 2.8])
+static var ID_LOOK := PackedFloat32Array([0.0, 1.0, 1.0, -0.25, 0.0])
+static var ID_TIP_U := PackedFloat32Array([3.1, 3.45, 3.62, 3.82, 4.02, 4.45])
+static var ID_ARM := PackedFloat32Array([-68.0, 118.0, 132.0, 146.0, 131.0, -68.0])
+static var ID_ELB := PackedFloat32Array([108.0, 52.0, 36.0, 26.0, 38.0, 108.0])
+static var ID_NOD := PackedFloat32Array([0.0, -2.0, 4.0, 12.0, 2.0, 0.0])
+
+
+func idle_pose(p: Player, out: PackedFloat32Array, time: float) -> void:
 	Rig.idle(out, stance, time, 0.8)
-	out[Rig.WEAPON_B] = FAN[2] - out[Rig.ARM_B] - out[Rig.ELBOW_B] + sin(time * 1.9) * 3.0
+	var u := fposmod(time, IDLE_T)
+	var item := FAN[2] + sin(time * 1.9) * 3.0
+	if p != null and p.stop_frac() >= 0.0:
+		pass                                                      # first the bow
+	elif u > ID_LOOK_U[0] and u < 2.8:
+		var k := Rig.keyed(ID_LOOK_U, ID_LOOK, u)
+		out[Rig.ARM_B] -= 3.0 * k
+		out[Rig.ELBOW_B] += 5.0 * k
+		item += 7.0 * k + (sin((u - 1.35) * 19.0) * 5.0 if u > 1.35 and u < 2.0 else 0.0)
+		out[Rig.HEAD] += 9.0 * k
+		out[Rig.TORSO] -= 4.0 * k
+	elif u > ID_TIP_U[0] and u < 4.45:
+		var nod := Rig.keyed(ID_TIP_U, ID_NOD, u)
+		out[Rig.ARM_F] = Rig.keyed(ID_TIP_U, ID_ARM, u)
+		out[Rig.ELBOW_F] = Rig.keyed(ID_TIP_U, ID_ELB, u)
+		out[Rig.TORSO] += nod
+		out[Rig.HEAD] += nod * 0.4
+		out[Rig.ARM_B] -= nod * 1.4
+	out[Rig.WEAPON_B] = item - out[Rig.ARM_B] - out[Rig.ELBOW_B]
 
 
-func run_pose(_p: Player, out: PackedFloat32Array, phase: float) -> void:
-	Rig.run(out, stance, phase, run_style)
-	# the fan is carried in front of him and only rides the steps; the other hand pumps
-	var s2 := sin(phase * 2.0)
-	out[Rig.ARM_B] = 40.0 + s2 * 5.0
-	out[Rig.ELBOW_B] = 58.0 - s2 * 6.0
-	out[Rig.WEAPON_B] = 146.0 - out[Rig.ARM_B] - out[Rig.ELBOW_B]
-	out[Rig.ARM_F] = -14.0 + sin(phase) * 42.0
-	out[Rig.ELBOW_F] = 60.0 + sin(phase + 0.6) * 18.0
+func run_pose(p: Player, out: PackedFloat32Array, phase: float) -> void:
+	Rig.copy(out, stance)
+	var c := phase * STEP_K / TAU
+	var pf := c - floorf(c)
+	var pb := pf + 0.5 if pf < 0.5 else pf - 0.5
+	# he sinks a hair over the foot that has just come down and hangs longest when neither of them is on the floor
+	var beat := cos(2.0 * TAU * (pf - 0.14))
+	var late := cos(2.0 * TAU * (pf - 0.24))
+	var side := cos(TAU * pf)
+	var hip := 39.7 - 2.3 * beat
+	out[Rig.HIPS] = 2.0 * side
+	_toe_leg(out, true, pf, hip, 2.0 * side)
+	_toe_leg(out, false, pb, hip, -2.0 * side)
+	out[Rig.TORSO] = 3.0 + 2.6 * late
+	out[Rig.SPINE] = -9.0 + 5.0 * late
+	out[Rig.HEAD] = -1.0 - 2.6 * late
+	out[Rig.TWIST] = -3.4 * side
+	out[Rig.SQUASH] = -0.03 * cos(2.0 * TAU * (pf - 0.17))
+	out[Rig.ROOT_Y] = Rig.STAND_H - hip
+	out[Rig.AIR] = 1.0
+	# the long line of the arms: they rise as he sinks and the hands come after them
+	var wing := cos(2.0 * TAU * (pf - 0.30))
+	var hand := cos(2.0 * TAU * (pf - 0.42))
+	out[Rig.ARM_F] = -72.0 - 8.0 * wing - 7.0 * side
+	out[Rig.ELBOW_F] = 16.0 - 13.0 * hand
+	out[Rig.WEAPON_F] = 0.0
+	out[Rig.ARM_B] = 64.0 + 6.0 * wing - 5.0 * side
+	out[Rig.ELBOW_B] = 24.0 + 9.0 * hand
+	var item := 126.0 + 7.0 * hand
+	# every few steps the wrist goes round once: the fan is shown to that side of the house and to this one
+	var turn := fposmod(phase, 31.0)
+	if turn > 24.0:
+		item += 52.0 * sin((turn - 24.0) / 7.0 * PI) * sin((turn - 24.0) / 7.0 * TAU)
+	if p != null:
+		var u := maxf(p.start_frac(), p.turn_frac())
+		if u >= 0.0:
+			item -= 44.0 * (1.0 - u) * (1.0 - u) * cos(u * 5.0)       # the fan is the last to come along
+	out[Rig.WEAPON_B] = item - out[Rig.ARM_B] - out[Rig.ELBOW_B]
+
+
+## One leg of the step: on the floor it goes back exactly as fast as the ground; in the air LG_X / LG_H.
+static func _toe_leg(out: PackedFloat32Array, front: bool, ph: float, hip: float, hip_x: float) -> void:
+	var travel := float(RUN_M.cycle_px) * TOE
+	var x := TOE_AHEAD - travel * (ph / TOE)
+	var up := 0.0
+	if ph >= TOE:
+		var u := (ph - TOE) / (1.0 - TOE)
+		x = TOE_AHEAD - travel + Rig.keyed(LG_U, LG_X, u) * (travel / 54.4)
+		up = maxf(Rig.keyed(LG_U, LG_H, u), 0.0)
+	Rig.leg_ik(out, front, x - hip_x, hip - up)
 
 
 func card_lines() -> Array[String]:
@@ -428,10 +613,15 @@ func _node() -> Cards:
 		if not _legacy_mode:
 			_node_ref.leave = _leave
 		_node_ref.on_bird = _bird_hit
+		_node_ref.head_at = _face_at
 		_node_ref.on_leap = _fx_shadow
 		_node_ref.on_land = _rabbit_land
 		G.world.add_extra(_node_ref)
 	return _node_ref
+
+
+func _face_at() -> Vector2:
+	return _pl.to_world(_pl.j.p[Rig.J_HEAD]) if _pl != null and is_instance_valid(_pl) else Vector2.INF
 
 
 func _home() -> Vector2:
@@ -1102,10 +1292,22 @@ func _hat_seat(j: Rig.Joints) -> void:
 
 
 ## ... and where it is now, on the hero: out of the current move and the clock.
-func _hat_place(p: Player, j: Rig.Joints) -> void:
+func _hat_place(p: Player, j: Rig.Joints, bow: float = -1.0) -> void:
 	_hat_seat(j)
 	if p.dead:
 		return
+	if bow >= 0.0:
+		_hat_bow(j, bow)
+		return
+	if p.stun_t > 0.0:                    # a blow: it jumps, tips over backwards, and he claps it down again
+		var h := clampf(p._hurt_t / maxf(p._hurt_len, 0.01), 0.0, 1.0)
+		if h < 0.56:
+			var up := 4.0 * (h / 0.56) * (1.0 - h / 0.56)
+			_h_o += Vector2(-7.0 * up, -25.0 * up) * j.s
+			_h_up = _h_up.rotated(-0.55 * up)
+		return
+	if not p.acting():
+		_hat_tip(j)
 	var aid: StringName = p.act.get("id", &"") if p.acting() else &""
 	if aid == &"magic_hat" and _toss_t < G.t - p.act_t:
 		_hat_held(j, true, clampf((p.act_t - SK_GRAB * F) / LIFT_T, 0.0, 1.0))
@@ -1132,6 +1334,20 @@ func _hat_place(p: Player, j: Rig.Joints) -> void:
 		_h_up = Vector2(sin(a), cos(a))
 
 
+## A hand that comes near the brim takes it along (he tips his hat while he waits).
+func _hat_tip(j: Rig.Joints) -> void:
+	var by := j.hand(true) - (_h_o + _hat_fw(_h_up) * GRIP * j.s)
+	var k := 1.0 - smoothstep(6.0, 15.0, by.length() / j.s)
+	if k > 0.0:
+		_h_o += Vector2(by.x, maxf(by.y, 0.0)) * k       # (it is turned on his head, never lifted off it)
+		_h_up = _h_up.rotated(-0.16 * k)
+
+
+## The win gesture at `f`: off with the hand, and on again with it.
+func _hat_bow(j: Rig.Joints, f: float) -> void:
+	_hat_held(j, true, smoothstep(W_GRAB, W_GRAB + 0.05, f) * (1.0 - smoothstep(W_ON - 0.03, W_ON + 0.05, f)))
+
+
 ## In a hand: gripped by its brim, the crown along the hand's item angle. `k` 0 .. 1: from the head to the hand.
 func _hat_held(j: Rig.Joints, front: bool, k: float) -> void:
 	if k <= 0.0:
@@ -1140,6 +1356,37 @@ func _hat_held(j: Rig.Joints, front: bool, k: float) -> void:
 	var o := j.hand(front) - _hat_fw(up) * GRIP * j.s
 	_h_o = _h_o.lerp(o, k)
 	_h_up = _h_up.slerp(up, k) if k < 1.0 else up
+
+
+const SPRING_N := 9
+
+## The opening: the pack runs from the high hand into the low one in a bow, the cards so close that they are one band; the
+## last ones drop as the hand comes down.
+func _draw_spring(ci: CanvasItem, j: Rig.Joints, f: float) -> void:
+	if f < 0.0 or f >= OP_CLAP:
+		return
+	var a := j.hand(true)
+	var b := j.hand(false)
+	var out := Vector2(26.0 + 16.0 * sin(f * 9.0), 2.0) * j.s
+	var run := f * 13.0
+	run -= floorf(run)
+	var gone := maxf(f - 0.20, 0.0) / (OP_LAST - 0.20)                # the hand above is empty from here on
+	for i in SPRING_N:
+		var u := (float(i) + run) / float(SPRING_N)
+		if u < gone:
+			continue
+		var c := a.lerp(b, u) + out * (4.0 * u * (1.0 - u))
+		var way := (b - a) / float(SPRING_N) + out * ((4.0 - 8.0 * u) / float(SPRING_N))
+		var d := way.normalized()
+		Look.card(ci, c, d.orthogonal().rotated(0.5 * sin(float(i) * 2.2)), 0.86 * j.s, Look.BACK if i % 3 == 0 else (i % 4 if u > 0.3 and u < 0.8 else Look.NONE), false, false, 2.0 * j.s)
+	if gone < 0.9:
+		Look.card(ci, a + Vector2(3.0, 2.0) * j.s, Vector2.UP.rotated(1.2), 0.9 * j.s, Look.BACK, false, false, 2.2 * j.s)
+
+
+## The fan at `f` of the opening: one packet, and all at once open, wider than it is ever held.
+static func _fan_snap(f: float) -> float:
+	var x := clampf((f - OP_SNAP + 0.04) / 0.07, 0.0, 1.0)
+	return 0.04 + 0.96 * x + 0.42 * x * (1.0 - smoothstep(0.62, 0.9, f))
 
 
 ## 0 .. 1: how far the fan is open.
@@ -1180,24 +1427,32 @@ func draw_back(ci: CanvasItem, j: Rig.Joints) -> void:
 	var n := AW_N if _awake() else B3_N
 	var h := j.hand(false)
 	var d := j.weapon_dir(false)
+	var op := open_frac(ci)
 	if not hero:
-		Look.fan(ci, h, d, FAN_S * j.s, n, 1.0, Look.SPADE, false, false)
+		Look.fan(ci, h, d, FAN_S * j.s, n, _fan_snap(op) if op >= 0.0 else 1.0, Look.SPADE, false, false)
 		return
 	var p := G.player
 	if p.acting() and p.act.get("id", &"") == &"magic_awaken" and p.act_t > CINE_GRAB and p.act_t < CINE_OPEN:
 		return                                   # both hands are busy with the hat
 	var k := _picked(p)
-	Look.fan(ci, h, d, FAN_S * j.s, n, _fan_open(p), next_face(k), _next_two(k), _next_seven(k))
+	Look.fan(ci, h, d, FAN_S * j.s, n, _fan_snap(op) if op >= 0.0 else _fan_open(p), next_face(k), _next_two(k), _next_seven(k))
 
 
 func draw_front(ci: CanvasItem, j: Rig.Joints) -> void:
 	var awake := _awake()
 	if not _is_hero(ci, j):
 		_hat_seat(j)
+		var w := win_frac(ci)
+		if w >= 0.0:
+			_hat_bow(j, w)
+		else:
+			_hat_tip(j)
+		_draw_spring(ci, j, open_frac(ci))
 		Look.hat(ci, _h_o, _h_up, j.s, awake)
 		return
 	var p := G.player
-	_hat_place(p, j)
+	_hat_place(p, j, win_frac(ci))
+	_draw_spring(ci, j, open_frac(ci))
 	var jolt := (G.t - _jolt_t) / 0.16
 	var sq := _puff
 	if jolt >= 0.0 and jolt < 1.0:
@@ -1245,87 +1500,104 @@ func _draw_card(ci: CanvasItem, i: int, at: Vector2) -> void:
 	var d := node.dir[i]
 	var s := FLY_S * (0.86 if node.kind[i] >= K_B3 else 1.0)
 	var fl := node.flags[i]
-	# one stroke behind it, along the way it came
+	# a twist of ribbon behind it, along the way it came
 	var gone := node.flown(i)
 	if gone > 24.0:
-		var a := node.seen(i, minf(gone, 96.0))
-		var b := node.seen(i, minf(gone * 0.5, 46.0))
-		var c := at - d * 8.0
-		Ink.bow(ci, c, b * 2.0 - (a + c) * 0.5, a, 6.0 * s, Pal.DARK if f <= Look.CLUB else Pal.MAGIC, 1.2)
+		for k in 5:
+			_tail[k] = node.seen(i, minf(gone, 104.0) * (1.0 - float(k) * 0.23))
+		Brush.lay(ci, A_TAIL, (int(node.age[i] * 14.0) + i) % 3, 0, _tail, 17.0 * s, Pal.MAGIC)
 	# it spins off his hand and is steady (and readable) a moment later
 	var spin := pow(1.0 - clampf(node.age[i] / 0.13, 0.0, 1.0), 2.0) * TAU
 	var lean := d.x * 0.30 if (fl & Cards.F_HOME) == 0 else d.x * 0.30 - gone * 0.03
 	Look.card(ci, at, Vector2.UP.rotated(lean + spin * (1.0 if d.x >= 0.0 else -1.0)), s, f, (fl & Cards.F_TWICE) != 0, false, 2.8)
 
 
+# --- his own drawings (tools/fx/jobs/magic.py): everything about him is paper ---------------------------------------------------------
+static var A_SUITS := Brush.art(&"magic", &"suits")
+static var A_CLUB := Brush.art(&"magic", &"club")
+static var A_SWEEP := Brush.art(&"magic", &"sweep")
+static var A_SPREAD := Brush.art(&"magic", &"spread")
+static var A_TAIL := Brush.art(&"magic", &"tail")
+static var A_POOF := Brush.art(&"magic", &"poof")
+static var A_CURLS := Brush.art(&"magic", &"curls")
+static var A_BITS := Brush.art(&"magic", &"bits")
+static var A_FEATHER := Brush.art(&"magic", &"feather")
+static var A_THUMP := Brush.art(&"magic", &"thump")
+static var A_FLICK := Brush.art(&"magic", &"start")
+static var _tail: PackedVector2Array = PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
+
+
+## A number of its own for the i-th thing of a heap, 0 .. 1, the same every frame: nothing he throws lies evenly.
+static func _rag(i: int, k: float) -> float:
+	var x := sin(float(i) * 12.9898 + k * 78.233) * 43758.5453
+	return x - floorf(x)
+
+
 # --- effects (every G.fx call lives here) --------------------------------------------------------------------------------------------------------
 
+## The way his hand went, with the card in it seen at every moment: from below, forward or behind his back. The third
+## is the whole hand of cards, thrown open.
 func _fx_throw(p: Player, step: int, at: Vector2) -> void:
 	var d := p.aim
+	var side := 1.0 if d.x >= 0.0 else -1.0
+	var mid := p.to_world(p.j.p[Rig.J_SH])
+	var ang := (at - mid).angle()
+	var r := at.distance_to(mid)
+	var o := {"col": Pal.MAGIC, "follow": p, "under": true}
 	if step == K_B3:
-		G.fx.dust(p.position, 4, 120.0)
+		G.fx.play_arc(A_SPREAD, mid, r + 14.0, ang - side * 0.95, ang + side * 0.75, 46.0, 0.17, o)
+		_fx_flick(p.position, -d)
 		G.fx.shake(0.1)
 		return
-	# the way his hand went: from below, forward or behind his back
-	var side := 1.0 if d.x >= 0.0 else -1.0
 	var turn := -side if step == K_B1 else side
-	var mid := p.to_world(p.j.p[Rig.J_SH])
-	G.fx.slash(mid, (at - mid).angle() - turn * 0.5, at.distance_to(mid), 58.0, {"col": Pal.MAGIC, "thick": 5.0, "life": 0.09, "sweep": turn, "core": false, "follow": p})
+	G.fx.play_arc(A_SWEEP, mid, r, ang - turn * 1.5, ang + turn * 0.1, 34.0, 0.12, o)
 
 
-## What the card was, on the body it struck: a stroke through it, or its own suit, big, for a moment.
+## A scrap that lay on the floor is flicked away.
+func _fx_flick(at: Vector2, d: Vector2) -> void:
+	G.fx.play(A_FLICK, at, Vector2(1.0 if d.x <= 0.0 else -1.0, 0.0), 25.0, 0.2, {"col": Pal.MAGIC, "flip": d.x > 0.0, "under": true})
+
+
+## What the card was, on the body it struck: straight through it, or stuck on it for a moment, its suit to be seen.
 func _fx_card_hit(e: Enemy, d: Vector2, f: int, two: bool) -> void:
 	var at := e.position + Cards.CHEST
-	match f:
-		Look.SPADE, Look.FOUR:
-			G.fx.line(at - d * 34.0, at + d * 66.0, Pal.DARK, 7.0, 0.11)
-		Look.BACK:
-			G.fx.line(at - d * 20.0, at + d * 26.0, Pal.MAGIC, 5.0, 0.09)
+	if f == Look.SPADE or f == Look.FOUR:
+		G.fx.play_line(A_SWEEP, at - d * 40.0, at + d * 82.0, 42.0, 0.14, {"col": Pal.MAGIC})
 	if f == Look.DIAMOND or f == Look.FOUR:
-		_fx_suit(at, Look.DIAMOND, 46.0 if two else 34.0)
+		_fx_suit(at, 40.0 if two else 32.0)
 
 
-## A suit that jumps out of a spot: solid first, then only its line.
-func _fx_suit(at: Vector2, f: int, r: float) -> void:
-	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
-		var k := r * (0.55 + 0.75 * t * (2.0 - t))
-		if t < 0.4:
-			Look.suit(ci, f, at, Vector2.UP, k)
-		else:
-			Look.suit_line(ci, f, at, Vector2.UP, k, Look.suit_col(f), 7.0 - 3.6 * t), 0.12)
+## The diamond slaps flat on the body, face out, and drops off it.
+func _fx_suit(at: Vector2, r: float) -> void:
+	G.fx.play(A_SUITS, at, Vector2.RIGHT.rotated(G.rng_fx.randf_range(-0.2, 0.2)), r, 0.17, {"col": Pal.MAGIC, "hand": 0})
 
 
-## Club: a small one jumps out of the body, and under everybody's feet its outline opens to the edge of the burst.
+## Club: a house of cards that goes up under everybody's feet, to the edge of what it reaches.
 func _fx_club(at: Vector2, r: float) -> void:
-	var c := at + Vector2(0.0, -20.0)
-	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
-		Look.suit(ci, Look.CLUB, c, Vector2.UP, 17.0 + 13.0 * t * (2.0 - t)), 0.06)
-	# three of them at one spot (the fan) would lie over each other as one tangle: one line is enough there
+	# three of them at one spot (the fan) would lie over each other as one tangle: one is enough there
 	if absf(G.t - _club_t) > 0.2 or at.distance_to(_club_at) > r * 1.4:
 		_club_t = G.t
 		_club_at = at
-		G.fx.custom(func(ci: CanvasItem, t: float) -> void:
-			var e := 1.0 - (1.0 - t) * (1.0 - t)
-			Look.suit_line(ci, Look.CLUB, c, Vector2.UP, r * (0.35 + 0.65 * e), Pal.DARK, 9.0 - 6.5 * t), 0.18, true)
+		G.fx.play(A_CLUB, at + Vector2(0.0, -20.0), Vector2.RIGHT.rotated(G.rng_fx.randf_range(-0.25, 0.25)), r, 0.24, {"col": Pal.MAGIC, "under": true})
 	Sfx.play(&"explosion_s", 0.35, 1.8)
 
 
-## A heart over the head for as long as the body stands still.
+## The heart card hangs over the head for as long as the body stands still.
 func _hold(e: Enemy, sec: float) -> void:
 	if e.leads():
 		sec *= 0.3                           # (as long as Enemy.stun() holds him)
-	var up := e.body_h * e.draw_scale + 22.0
-	var id := e.get_instance_id()        # not the body itself: it can be gone before the heart is
+	var up := e.body_h * e.draw_scale + 20.0
+	var id := e.get_instance_id()        # not the body itself: it can be gone before the card is
 	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
 		var b := instance_from_id(id) as Enemy if is_instance_id_valid(id) else null
 		if b == null or b.dead:
 			return
 		var u := t * sec
-		var k := 1.0 + 0.5 * maxf(0.0, 1.0 - u / 0.09) + 0.08 * sin(u * 22.0)
+		var k := 1.0 + 0.3 * maxf(0.0, 1.0 - u / 0.09)
 		if t > 0.85:
 			k *= (1.0 - t) / 0.15
 		if k > 0.05:
-			Look.suit(ci, Look.HEART, b.position + Vector2(0.0, -up), Vector2.UP, 12.0 * k), sec)
+			Brush.put(ci, A_SUITS, int(u * 9.0) % 3, 1, b.position + Vector2(0.0, -up - 3.0 * sin(u * 7.0)), Vector2.RIGHT.rotated(0.12 * sin(u * 5.0)), 21.0 * k, Pal.MAGIC), sec)
 
 
 ## The legacy's face: a card stands over the enemy for a moment.
@@ -1336,51 +1608,49 @@ func _fx_face(e: Enemy, f: int) -> void:
 		if k > 0.05:
 			Look.card(ci, at + Vector2(0.0, -10.0 * t), Vector2.UP.rotated(0.12), 1.35 * k, f, false, false, 2.6), 0.32)
 	if f == Look.DIAMOND:
-		_fx_suit(e.position + Cards.CHEST, f, 34.0)
+		_fx_suit(e.position + Cards.CHEST, 32.0)
 	Sfx.play(&"ui_flip", 0.5, 1.4)
 
 
 func _fx_grab(p: Player) -> void:
-	G.fx.dust(p.position, 3, 80.0)
+	_fx_flick(p.position, Vector2(-float(p.facing), 0.0))
 
 
-## A knock on the hat: a few short strokes out of its mouth.
+## A knock on the hat: what is in it jumps out of its mouth.
 func _fx_tap(p: Player, at: Vector2) -> void:
-	for i in 5:
-		var d := Vector2.UP.rotated((float(i) - 2.0) * 0.42)
-		G.fx.line(at + d * 14.0, at + d * (50.0 if i % 2 == 0 else 38.0), Pal.MAGIC if i % 2 == 0 else Pal.DARK, 5.0, 0.12)
-	G.fx.dust(p.position, 4, 130.0)
+	G.fx.play(A_POOF, at, Vector2(0.18 * float(p.facing), -1.0).normalized(), 46.0, 0.26, {"col": Pal.MAGIC, "under": true})
+	_fx_flick(p.position, Vector2(-float(p.facing), 0.0))
 	G.fx.shake(0.18)
 	G.haptic(1)
 
 
+## Something in there does not want to come out: a feather or two is all he gets.
 func _fx_tug(p: Player) -> void:
-	var at := _mouth(p)
-	for i in 2:
-		var d := Vector2.UP.rotated(0.7 if i == 0 else -0.7)
-		G.fx.line(at + d * 20.0, at + d * 40.0, Pal.DARK, 4.0, 0.1)
-	G.fx.dust(p.position, 3, 100.0)
+	G.fx.play(A_FEATHER, _mouth(p), Vector2(0.4 * float(p.facing), -1.0).normalized(), 40.0, 0.3, {"col": Pal.MAGIC, "under": true})
+	_fx_flick(p.position, Vector2(-float(p.facing), 0.0))
 	G.fx.shake(0.15)
 
 
 func _fx_bird(e: Enemy, d: Vector2) -> void:
-	var at := e.position + Cards.CHEST
-	G.fx.line(at - d * 44.0, at + d * 8.0, Pal.MAGIC, 5.0, 0.09)
+	G.fx.play(A_FEATHER, e.position + Cards.CHEST, d, 50.0, 0.26, {"col": Pal.MAGIC})
 
 
-## Where the rabbit is about to land: a ring that closes on the spot.
+## Where the rabbit is about to land: it gets dark there, in a few hasty strokes.
 func _fx_shadow(at: Vector2) -> void:
 	var p := _pl
 	if p != null and is_instance_valid(p):
-		G.fx.ring(at, RAB_R * p.area(), 50.0, 0.2, Pal.MAGIC, 4.0, 0.5)
+		var r := RAB_R * p.area()
+		G.fx.custom(func(ci: CanvasItem, t: float) -> void:
+			var k := r * (0.62 + 0.38 * t)
+			var m := -1.0 if int(t * 5.0) % 2 == 1 else 1.0
+			Brush.stamp(ci, A_THUMP, 0, 0, at, Vector2(k * m, 0.0), Vector2(0.0, k), Pal.MAGIC), 0.2, true)
 	Sfx.play(&"swing_heavy", 0.6, 0.8)
 
 
+## ... and there it is: slap, onto a card as big as a room.
 func _fx_land(at: Vector2, r: float) -> void:
-	G.fx.ring(at, r * 0.35, r, 0.22, Pal.DARK, 11.0, 0.5)
-	G.fx.ring(at, r * 0.2, r * 0.72, 0.26, Pal.MAGIC, 7.0, 0.5)
-	G.fx.dust(at + Vector2(-r * 0.45, 0.0), 5, 220.0)
-	G.fx.dust(at + Vector2(r * 0.45, 0.0), 5, 220.0)
+	var left := G.rng_fx.randf() < 0.5      # (it lies on the floor: turned round AND mirrored, or it is upside down)
+	G.fx.play(A_THUMP, at, Vector2.LEFT if left else Vector2.RIGHT, r, 0.36, {"col": Pal.MAGIC, "under": true, "from": 1, "flip": left})
 	G.fx.kick(Vector2.DOWN, 9.0)
 	G.fx.shake(0.5)
 	G.world.add_hitstop(0.06)
@@ -1389,48 +1659,59 @@ func _fx_land(at: Vector2, r: float) -> void:
 	Sfx.play(&"hit_heavy", 0.9, 0.8)
 
 
-const PAPER_COL: Array[Color] = [Pal.MAGIC, Pal.DARK, Pal.MAGIC_B]
-
-## The streamers: curly paper bands jump out of the hat, let go of it at once and fly on as a ring, with a few
-## scraps of paper between them.
+## The streamers: everything the hat still had in it goes up at once - wound ribbons that shoot to the edge of what he
+## reaches, some far and some not, and between them bits of paper that turn over and sink.
 func _fx_paper(at: Vector2, from: Vector2, r: float) -> void:
-	var c := at + Vector2(0.0, -30.0)
-	var root := from.lerp(c, 0.5)
+	var root := from.lerp(at + Vector2(0.0, -30.0), 0.5)
 	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
-		var out := 1.0 - pow(1.0 - minf(t / 0.62, 1.0), 2.6)
-		var thin := 1.0 - maxf(0.0, t - 0.5) / 0.5
-		for i in 14:
-			var a := TAU * (float(i) + 0.22 * sin(float(i) * 2.4)) / 14.0
-			var d := Vector2(cos(a), sin(a) * 0.88)
-			var tip := r * (1.04 if i % 2 == 0 else 0.84) * out * d.length()
-			var tail := maxf(44.0, tip - (118.0 if i % 2 == 0 else 86.0) * thin)
-			if tip - tail > 8.0:
-				Look.streamer(ci, root + d.normalized() * tail, d.normalized(), tip - tail, 9.5, float(i) * 1.7 + t * 9.0, 4.0 + 4.0 * thin,
-					PAPER_COL[i % 3])
-			if i % 2 == 0:
-				var a2 := a + 0.21
-				var q := root + Vector2(cos(a2), sin(a2) * 0.88) * (r * (0.5 + 0.08 * float(i % 5)) * out)
-				Look.scrap(ci, q + Vector2(0.0, 40.0 * t * t), a * 3.0 + t * 7.0, 8.5 * thin, Pal.MAGIC if i % 4 == 0 else Pal.DARK)
-		, 0.40, true)      # (behind the figures: his face stays free)
-	G.fx.ring(at, r * 0.5, r, 0.16, Pal.MAGIC, 6.0, 0.88)
+		for i in 11:
+			var u := (t - 0.09 * _rag(i, 3.0)) / 0.88
+			if u <= 0.0 or u >= 1.0:
+				continue
+			var d := Vector2.from_angle(TAU * (float(i) + 0.75 * _rag(i, 1.0)) / 11.0)
+			d.y *= 0.88
+			var far := r * lerpf(0.70, 1.04, _rag(i, 2.0))
+			var head := far * (1.0 - pow(1.0 - u, 3.0))
+			var tail := maxf(30.0, far * (1.0 - pow(1.0 - maxf(u - 0.16, 0.0), 3.0)) - 84.0 * (1.0 - 0.6 * u))
+			if head - tail > 14.0:
+				var fall := Vector2(0.0, 34.0 * u * u)
+				Brush.line(ci, A_CURLS, mini(int(u * 3.2), 2), i, root + d * tail + fall * 0.4, root + d * head + fall, 44.0 - 12.0 * u, Pal.MAGIC)
+		for i in 12:
+			var a := TAU * (float(i) + 0.9 * _rag(i, 4.0)) / 12.0
+			var o := 1.0 - (1.0 - t) * (1.0 - t)
+			var q := root + Vector2(cos(a), sin(a) * 0.86) * (r * lerpf(0.34, 0.95, _rag(i, 5.0)) * o)
+			q.y += 70.0 * t * t - 46.0 * sin(t * PI) * _rag(i, 6.0)
+			var s := (17.0 + 9.0 * _rag(i, 7.0)) * minf(1.0, (1.0 - t) * 4.0)
+			Brush.put(ci, A_BITS, i % 6, 0, q, Vector2.from_angle(a * 3.0 + t * (5.0 if i % 2 == 0 else -4.0)), s, Pal.MAGIC)
+		, 0.46, true)      # (behind the figures: his face stays free)
 	G.fx.shake(0.35)
 	G.fx.kick(Vector2.UP, 5.0)
 	G.world.add_hitstop(0.05)
 	G.haptic(2)
 
 
+## A row of cards lies round his feet: drawn in (r1 < r0) or driven out.
+func _fx_floor(c: Vector2, r0: float, r1: float, life: float) -> void:
+	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
+		var e := 1.0 - (1.0 - t) * (1.0 - t)
+		var r := lerpf(r0, r1, e)
+		var f := mini(int(t * 3.0), 2) if r1 > r0 else 2 - mini(int(t * 3.0), 2)
+		Brush.arc(ci, A_SPREAD, f, 0, c, r, 0.3 + 1.2 * e, 2.7 + 1.0 * e, 40.0, Pal.MAGIC, 0.34)
+		Brush.arc(ci, A_SPREAD, f, 0, c, r * 0.9, 3.6 + 1.0 * e, 5.4 + 1.3 * e, 36.0, Pal.MAGIC, 0.34), life, true)
+
+
 func _fx_cine_begin(p: Player) -> void:
 	G.fx.dim(0.6)
 	G.fx.letterbox(true)
 	G.fx.base_zoom = 1.25
-	G.fx.ring(p.position, 150.0, 24.0, 0.22, Pal.MAGIC, 5.0, 0.24)
+	_fx_floor(p.position, 170.0, 40.0, 0.3)
 
 
 ## The tall hat is out; the small one is thrown away behind him.
 func _fx_cine_pop(p: Player) -> void:
 	var at := _mouth(p)
-	G.fx.burst(at, 60.0, Pal.MAGIC, Pal.LIGHT, 0.15)
-	G.fx.dust(p.position, 6, 150.0)
+	G.fx.play(A_POOF, at, Vector2(-0.3 * float(p.facing), -1.0).normalized(), 88.0, 0.32, {"col": Pal.MAGIC, "under": true})
+	_fx_flick(p.position, Vector2(-float(p.facing), 0.0))
 	G.fx.shake(0.4)
 	var side := float(p.facing)
 	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
@@ -1439,30 +1720,39 @@ func _fx_cine_pop(p: Player) -> void:
 			Look.hat(ci, o, Vector2.DOWN.rotated(-side * t * 11.0), 1.0 - 0.5 * t, false), 0.5)
 
 
+## On with it: ribbons shoot out from under the brim, and the cards at his feet are blown away.
 func _fx_cine_slam(p: Player) -> void:
 	var at := p.to_world(p.j.p[Rig.J_HEAD])
-	for i in 6:
-		var d := Vector2.from_angle(PI + PI * float(i) / 5.0)
-		G.fx.line(at + d * 34.0, at + d * 62.0, Pal.MAGIC if i % 2 == 0 else Pal.DARK, 5.0, 0.12)
-	G.fx.ring(p.position + Vector2(0.0, 6.0), 64.0, 170.0, 0.2, Pal.MAGIC, 7.0, 0.22)
-	G.fx.dust(p.position, 8, 220.0)
+	for i in 5:
+		var d := Vector2.from_angle(PI + PI * (float(i) + 0.8 * _rag(i, 8.0)) / 5.0)
+		G.fx.play_line(A_CURLS, at + d * 30.0, at + d * lerpf(84.0, 150.0, _rag(i, 9.0)), 34.0, 0.24, {"col": Pal.MAGIC, "hand": i, "under": true})
+	_fx_floor(p.position + Vector2(0.0, 6.0), 60.0, 190.0, 0.26)
 	G.fx.shake(0.5)
 	G.fx.kick(Vector2.DOWN, 8.0)
 
 
-## His whole pack flies out in a ring.
+## His whole pack is thrown open around him: rows of cards, one over the other, that fly apart into single ones.
 func _fx_cine_open(p: Player) -> void:
 	G.fx.base_zoom = 1.0
-	var at := p.position
+	var at := p.position + Vector2(0.0, -40.0)
 	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
 		var e := 1.0 - pow(1.0 - t, 2.2)
-		for i in 16:
-			var a := TAU * float(i) / 16.0
-			var d := Vector2(cos(a), sin(a))
-			var c := at + Vector2(0.0, -40.0) + d * lerpf(40.0, 470.0 if i % 2 == 0 else 380.0, e)
-			Look.card(ci, c, Vector2.UP.rotated(e * 7.0 + float(i)), 1.7 * (1.0 - maxf(0.0, t - 0.7) * 2.6), i % 4, false, false, 2.8), 0.5)
-	G.fx.ring(at, 30.0, 560.0, 0.34, Pal.MAGIC, 12.0, 1.0)
-	G.fx.ring(at, 20.0, 380.0, 0.4, Pal.DARK, 6.0, 1.0)
+		if t < 0.62:
+			var f := mini(int(t / 0.62 * 3.0), 2)
+			for i in 6:
+				var a := TAU * (float(i) + 0.5 * _rag(i, 10.0)) / 6.0 + 0.7 * e
+				var r := lerpf(50.0, 300.0 + 130.0 * _rag(i, 11.0), e)
+				Brush.arc(ci, A_SPREAD, f, 0, at, r, a, a + lerpf(0.75, 1.1, _rag(i, 12.0)), 70.0 + 50.0 * e, Pal.MAGIC)
+		for i in 15:
+			var a2 := TAU * (float(i) + 0.9 * _rag(i, 13.0)) / 15.0
+			var c := at + Vector2.from_angle(a2) * lerpf(40.0, lerpf(210.0, 520.0, _rag(i, 14.0)), e) + Vector2(0.0, 60.0 * t * t)
+			var s := 1.0 - maxf(0.0, t - 0.7) * 2.8
+			var turn := e * (7.0 if i % 2 == 0 else -5.0) + float(i)
+			if i % 3 == 0:
+				Look.card(ci, c, Vector2.UP.rotated(turn), (1.4 + 0.7 * _rag(i, 15.0)) * s, i % 4, false, false, 2.8)
+			else:
+				Brush.put(ci, A_BITS, i % 6, 0, c, Vector2.from_angle(turn), (26.0 + 18.0 * _rag(i, 16.0)) * s, Pal.MAGIC)
+		, 0.56, true)
 	G.fx.shake(0.9)
 	G.fx.flash(Pal.LIGHT, 0.4, 0.2)
 	G.fx.dim(0.0)
