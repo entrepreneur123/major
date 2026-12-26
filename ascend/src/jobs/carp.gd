@@ -272,7 +272,7 @@ static func _open_keys(awake: bool) -> Array:
 		_one(_k(0.37, hang, [80, 26], {"torso": 9, "spine": 7, "head": 3, "rootX": 4, "legF": 30, "kneeF": 24, "legB": -25, "kneeB": 3, "squash": -0.06, "twist": 4}, "in_out_quad")),
 		_one(_k(0.45, hang, [81, 25], {"torso": 10, "spine": 8, "head": 2, "rootX": 4, "legF": 30, "kneeF": 25, "legB": -25, "kneeB": 3, "squash": -0.06, "twist": 4})),
 		_one(_k(OP_NOD, hang, [58, 60], {"torso": 6, "spine": 9, "head": 19, "rootX": 2, "legF": 28, "kneeF": 22, "legB": -23, "kneeB": 6, "squash": -0.10}, "in_out_quad")),
-		_one(_k(0.62, [12, 20, 62], [4, 60], {"torso": 13, "spine": 9, "head": -3, "rootX": 1, "legF": 34, "kneeF": 40, "legB": -26, "kneeB": 20, "squash": -0.15}, "in_out_quad")),
+		_one(_k(0.62, [12, 15 if awake else 20, 62], [4, 60], {"torso": 13, "spine": 9, "head": -3, "rootX": 1, "legF": 34, "kneeF": 40, "legB": -26, "kneeB": 20, "squash": -0.15}, "in_out_quad")),
 		_one(_k(OP_UP, [18, 4, 168], [-52, 60], {"torso": -7, "spine": -7, "head": 4, "rootX": -2, "legF": 22, "kneeF": 2, "legB": -20, "kneeB": 3, "squash": 0.09}, "in_quad", 1)),
 		_k(0.86, [22, 23, 106], B0, {"torso": 7, "spine": 7, "head": -1, "rootX": 1, "legF": 28, "kneeF": 26, "legB": -24, "kneeB": 13, "squash": -0.09}, "in_out_quad"),
 		_k(1.0, H0, B0, {}, "in_out_sine"),
@@ -293,9 +293,9 @@ static func _win_keys(awake: bool) -> Array:
 	var near: Array[float] = [20.0, 21.0, 152.0]
 	var off: Array[float] = [28.0, 25.0, 147.0]
 	if awake:
-		up = [15.0, 25.0, 140.0]
-		near = [12.0, 23.0, 141.0]
-		off = [19.0, 27.0, 136.0]
+		up = [19.0, 28.0, 132.0]
+		near = [16.0, 27.0, 132.0]
+		off = [22.0, 29.0, 130.0]
 	var hip := [-46, 98]
 	return _clip([
 		_one(_k(0.0, H1 if awake else H0, [-30, 70], {"torso": 3, "squash": -0.02})),
@@ -597,8 +597,8 @@ func run_pose(p: Player, out: PackedFloat32Array, phase: float) -> void:
 	var y := 18.0 - 1.5 * up + 8.0 * (1.0 - cos(deg_to_rad(deg)))      # (upright its head just clears the floor)
 	if awake:
 		x = 16.0 + 5.0 * s1
-		y = 18.0 - 2.0 * up
-		deg = 72.0 + 17.0 * s2
+		y = 13.0 - 2.0 * up
+		deg = 75.0 + 15.0 * s2
 	if p != null:
 		# setting off, turning: he still has it up in front of him, and it falls into step
 		var u := maxf(p.start_frac(), p.turn_frac())
@@ -1169,6 +1169,9 @@ func _is_hero(j: Rig.Joints) -> bool:
 
 ## How far his back hand is on the handle: 0 = free .. 1 = there.
 func _grip_now(hero: bool) -> float:
+	var shown := open_shown if open_shown >= 0.0 else win_shown
+	if shown >= 0.0 and awakened:      # (a picture of a gesture: the same hand is free as on the screen)
+		return _grip_open(shown) if open_shown >= 0.0 else _grip_win(shown)
 	if hero and G.player.acting():
 		var p := G.player
 		var f := p.act_frac()
@@ -1176,9 +1179,9 @@ func _grip_now(hero: bool) -> float:
 			&"carp_awaken":
 				return smoothstep(CINE_T_CATCH - 0.05, CINE_T_CATCH, f)
 			&"carp_open":                 # (one hand measures, or is on his hip: see _open_keys, _win_keys)
-				return smoothstep(0.76, 0.86, f) if _awake() else 0.0
+				return _grip_open(f) if _awake() else 0.0
 			&"carp_win":
-				return maxf(1.0 - smoothstep(0.0, 0.07, f), smoothstep(0.88, 0.94, f)) if _awake() else 0.0
+				return _grip_win(f) if _awake() else 0.0
 			&"carp_3":
 				if not awakened:
 					return smoothstep(0.0, 0.1, f) * (1.0 - smoothstep(0.72, 0.84, f))
@@ -1186,6 +1189,14 @@ func _grip_now(hero: bool) -> float:
 				if not awakened:
 					return smoothstep(0.52, 0.60, f) * (1.0 - smoothstep(0.86, 0.93, f))
 	return 1.0 if awakened or (_look_awake and not hero) else 0.0
+
+
+static func _grip_open(f: float) -> float:
+	return smoothstep(0.76, 0.86, f)
+
+
+static func _grip_win(f: float) -> float:
+	return maxf(1.0 - smoothstep(0.0, 0.07, f), smoothstep(0.88, 0.94, f))
 
 
 ## The back hand on the handle, on the very frame that is drawn. It slides up the handle when the arm is too
