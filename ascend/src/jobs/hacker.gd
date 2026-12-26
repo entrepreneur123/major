@@ -1,0 +1,1190 @@
+extends Job
+## 해커 — a kid with big headphones and an open laptop on his arm. He types, and mouse cursors fly at them.
+##
+## Basic: one cursor over the top, one from below, and a DOUBLE CLICK: two cursors on the same spot, and the
+## second one opens a window there that strikes whoever stands beside it. Trait 바이러스: every cursor that
+## clicks on somebody leaves a virus; each virus makes that enemy take more from him, and when it falls its
+## viruses jump to the nearest ones. Skill 강제 종료: he slams the lid shut, and round every infected enemy a
+## window snaps shut with it: they stand still, and all their viruses go off at once.
+## So the thumb has one question: who is infected by now, and is it time to shut them all down.
+## Awakening 관리자: a second screen (one more cursor in the first two basics), windows that hold longer, and
+## who falls inside one bursts.
+##
+## The drawings are in hacker_look.gd, the cursors in the air in hacker_cursors.gd.
+##
+## HOW THE MOVES ARE KEYED. Three gestures, none of them a finger tapping: the whole arm is thrown at the
+## keys. The back arm is the desk ([upper arm, elbow, the way the keys lie]), the front one types. The front
+## hand holds nothing, so its "held item" is the LID (Look): an absolute angle, 160 = open, 270 = shut on
+## level keys. _keys() puts the typing hand ON the keys wherever the laptop is (`lift` px off them), so it
+## never strikes beside them.
+
+const Look := preload("res://src/jobs/hacker_look.gd")
+const Cursors := preload("res://src/jobs/hacker_cursors.gd")
+
+const VIRUS := &"hacker_virus"
+
+# what a cursor is (Cursors.kind)
+const K_B1 := 0
+const K_B2 := 1
+const K_B3A := 2                     # the first click of the double click
+const K_B3B := 3                     # ... and the second one
+const K_SIDE := 4                    # awakened: the one from the second screen
+const K_BOUNCE := 5
+const K_LEG := 6                     # the legacy's cursor (a &"proc")
+const K_HOP := 7                     # not a blow: viruses on their way to the next one
+
+# ---- numbers (the balance pass tunes these) -----------------------------------------------------------------------
+const RANGE := 330.0
+const F := 1.0 / 60.0
+const B_LEN: Array[float] = [28.0, 28.0, 40.0]             # frames
+const B_T: Array[float] = [10.0, 10.0, 12.0]
+const B3_T2 := 22.0
+const B_CW: Array[float] = [0.72, 0.72, 0.76]
+const B_MULT: Array[float] = [1.05, 1.05, 0.75, 1.0]
+const B_TAG: Array[StringName] = [&"hacker_b1", &"hacker_b2", &"hacker_b3", &"hacker_b3", &"hacker_side", &"hacker_bounce", &"hacker_leg", &"hacker_hop"]
+## Where the screen is on the frame of each click (the joints are still those of the frame before it).
+const B_FROM: Array[Vector2] = [Vector2(43.0, -54.0), Vector2(36.0, -72.0), Vector2(45.0, -52.0), Vector2(47.0, -40.0)]
+## How far (px) each bows over (+) or under (-) the straight way: the first over the top, the second from below,
+## the two of a double click almost straight.
+const B_BOW: Array[float] = [46.0, -62.0, 14.0, -14.0]
+const WIN_R := 120.0                 # the window a double click opens
+const WIN_MULT := 1.0
+const B3_KNOCK := 16.0
+# ---- trait: 바이러스 ------------------------------------------------------------------------------------------------
+const V_MAX := 5
+const V_DUR := 6.0
+const V_DMG := 0.04
+const V_JUMP := 2
+const V_JUMP_R := 330.0
+# ---- skill: 강제 종료 ------------------------------------------------------------------------------------------------
+const SK_LEN := 56.0                 # frames
+const SK_T := 26.0
+const SK_OPEN := 6.0
+const SK_MULT := 1.2
+const SK_PER := 0.4
+const SK_STOP := 1.5
+const SK_FEW := 3                    # with nobody infected: this many of the nearest
+# ---- awakened ------------------------------------------------------------------------------------------------------
+const AW_STOP := 2.2
+const AW_BURST := 0.9
+const AW_BURST_R := 92.0
+const AW_SIDE := 0.45
+const CINE_MULT := 3.0
+# ---- job-only augments ---------------------------------------------------------------------------------------------
+const TR_JUMP := 3
+const TR_MAX := 7
+const TR_STOP := 0.6
+const TR_DOUBLE := 2
+const TR_WEAK := 0.12
+const TR_CD := 0.3
+const TR_BOUNCE := 0.5
+const TR_BOUNCE_R := 220.0
+const TR_RUN := 0.20
+const TR_RUN_T := 2.0
+# ---- handed down to another job -------------------------------------------------------------------------------------
+const LEG_MAX := 3
+const LEG_DMG := 0.03
+const LEG_EVERY := 3
+const LEG_MULT := 0.6
+const LEG_RANGE := 460.0
+const LEG_SK_CD := 12.0
+const LEG_SK_MULT := 1.8
+const LEG_SK_STOP := 1.0
+const LEG_SK_N := 5
+const LEG_SK_LEN := 46.0
+const LEG_SK_T := 20.0
+
+# ---- the clips ----------------------------------------------------------------------------------------------------------
+## The desk of the stance: the back forearm held level in front of him.
+const DESK: Array[float] = [24.0, 50.0, 88.0]
+const LID := 160.0
+
+
+## Both arms: the back one as [upper arm, elbow, the way the keys lie], the front hand `lift` px off the
+## middle of the keys (x along them, y away from them), its elbow UP, so the forearm comes down on them.
+static func _on(lift: Vector2, lid: float, desk: Array[float], body: Dictionary) -> Dictionary:
+	var a := deg_to_rad(desk[0])
+	var b := a + deg_to_rad(desk[1])
+	var tw := float(body.get("twist", 0.0))
+	var a1 := deg_to_rad(float(body.get("torso", 0.0)) + 0.5 * float(body.get("spine", 0.0)))
+	var stb := 1.0 + float(body.get("strAB", 0.0))
+	var hand := Vector2(cos(a1), sin(a1)) * (-2.0 * tw) + (Vector2(sin(a), cos(a)) + Vector2(sin(b), cos(b))) * (Rig.L_UPPER * stb)
+	var w := deg_to_rad(desk[2])
+	var d := Vector2(sin(w), cos(w))
+	var n := Vector2(d.y, -d.x)
+	var to := hand + d * (-11.0 + 13.0 + Look.DEPTH.x * 0.5 + lift.x) + n * (4.0 + Look.DEPTH.y * 0.5 + 2.0 + lift.y)
+	var l := Rig.L_UPPER * (1.0 + float(body.get("strAF", 0.0)))
+	var r := clampf(to.length(), 5.0, 2.0 * l - 0.05)
+	var half := acos(clampf(r / (2.0 * l), -1.0, 1.0))
+	var dir := atan2(to.x, to.y)
+	return Keys.arms([rad_to_deg(dir + half), rad_to_deg(half * -2.0), lid], desk, body)
+
+
+static func _keys(t: float, lift: Vector2, lid: float, desk: Array[float], body: Dictionary, e: String = "linear", smear: int = 0) -> Dictionary:
+	return {"t": t, "p": _on(lift, lid, desk, body), "e": e, "smear": smear}
+
+
+static var STANCE_H: PackedFloat32Array = Rig.pose(_on(Vector2(0.0, 5.0), LID, DESK, {
+	"torso": 4, "spine": 6, "head": 4, "legF": 15, "kneeF": 8, "legB": -14, "kneeB": 8, "twist": 1.0,
+}))
+static var RUN_H: Dictionary = Rig.run_style({"lean": 12.0, "arm_swing": 10.0, "elbow": 60.0, "knee": 62.0, "bob": 3.2, "sink": 2.0,
+	"cycle_px": TAU / Player.RUN_PHASE_PER_PX})
+
+## 1. One key from high up: the arm goes straight up over his head, the laptop comes up to meet it, and the
+## whole body falls on the key.
+static var C_ONE: Array = Rig.clip(STANCE_H, [
+	Keys.k(0.0, [112, 10, 158], [28, 52, 92], {"torso": -3, "spine": -3, "twist": -2, "squash": -0.02, "rootX": -2, "head": 4, "legF": 22, "kneeF": 8, "legB": -14, "kneeB": 12}),
+	Keys.k(5.0 / 28.0, [116, 40, 154], [40, 50, 98], {"torso": -15, "spine": -11, "twist": -4, "hips": 2, "squash": -0.03, "rootX": -6, "head": 12, "legF": 33, "kneeF": 4, "legB": -12, "kneeB": 20, "strAF": 0.12}, "out_quad"),
+	Keys.k(8.0 / 28.0, [118, 46, 152], [43, 48, 101], {"torso": -19, "spine": -13, "twist": -5, "hips": 3, "squash": -0.05, "rootX": -8, "head": 15, "legF": 36, "kneeF": 4, "legB": -12, "kneeB": 25, "strAF": 0.14}),
+	Keys.k(9.0 / 28.0, [122, 4, 158], [28, 46, 90], {"torso": 4, "spine": -2, "twist": 0, "squash": -0.03, "rootX": 3, "head": 2, "legF": 42, "kneeF": 36, "legB": -24, "kneeB": 6, "strAF": 0.12}, "in_quad"),
+	_keys(10.0 / 28.0, Vector2(2.0, -1.0), 146.0, [6, 46, 76], {"torso": 29, "spine": 20, "twist": 5, "hips": -3, "squash": -0.10, "rootX": 8, "head": -8, "legF": 50, "kneeF": 42, "legB": -34, "kneeB": 0}, "in_quad", 1),
+	_keys(12.0 / 28.0, Vector2(2.0, -1.0), 143.0, [4, 46, 75], {"torso": 31, "spine": 21, "twist": 5, "hips": -3, "squash": -0.11, "rootX": 8, "head": -8, "legF": 50, "kneeF": 42, "legB": -34, "kneeB": 0}, "linear", 1),
+	_keys(17.0 / 28.0, Vector2(4.0, 11.0), 172.0, [20, 52, 95], {"torso": 7, "spine": 3, "twist": 2, "squash": 0.02, "rootX": 3, "head": 4, "legF": 34, "kneeF": 26, "legB": -26, "kneeB": 2}, "out_back"),
+	_keys(21.0 / 28.0, Vector2(0.0, 9.0), 163.0, [24, 51, 90], {"torso": 5, "spine": 5, "twist": 1, "rootX": 2, "head": 4, "legF": 28, "kneeF": 20, "legB": -22, "kneeB": 4}, "in_out_quad"),
+	{"t": 1.0, "p": {}, "e": "settle"},
+], {"lag": {"head": 0.05}})
+
+## 2. A swipe: he winds the arm down behind his hip, rakes it up across the keys and throws the cursor off
+## the far edge, up on his toes.
+static var C_SWIPE: Array = Rig.clip(STANCE_H, [
+	Keys.k(0.0, [-6, 40, 160], [30, 50, 90], {"torso": 12, "spine": 8, "twist": -3, "squash": -0.05, "rootX": -1, "head": 0, "legF": 30, "kneeF": 28, "legB": -20, "kneeB": 8}),
+	Keys.k(5.0 / 28.0, [-54, 22, 166], [44, 42, 90], {"torso": 24, "spine": 14, "twist": -6, "hips": -3, "squash": -0.13, "rootX": -2, "head": -6, "legF": 48, "kneeF": 58, "legB": -28, "kneeB": 6}, "out_quad"),
+	Keys.k(8.0 / 28.0, [-66, 20, 168], [46, 40, 90], {"torso": 28, "spine": 16, "twist": -7, "hips": -4, "squash": -0.16, "rootX": -2, "head": -8, "legF": 52, "kneeF": 66, "legB": -30, "kneeB": 6}),
+	Keys.k(9.0 / 28.0, [44, 14, 156], [36, 48, 92], {"torso": 10, "spine": 2, "twist": -1, "squash": -0.02, "rootX": 1, "head": -2, "legF": 34, "kneeF": 32, "legB": -24, "kneeB": 2}, "in_quad"),
+	Keys.k(10.0 / 28.0, [116, 2, 134], [28, 58, 104], {"torso": -14, "spine": -14, "twist": 7, "hips": 3, "squash": 0.10, "rootX": 5, "rootY": -3, "head": 6, "legF": 22, "kneeF": 2, "legB": -24, "kneeB": 4, "strAF": 0.26}, "in_quad"),
+	Keys.k(12.0 / 28.0, [124, 4, 132], [28, 58, 106], {"torso": -17, "spine": -16, "twist": 7, "hips": 3, "squash": 0.10, "rootX": 5, "rootY": -3, "head": 7, "legF": 22, "kneeF": 2, "legB": -24, "kneeB": 4, "strAF": 0.18}),
+	Keys.k(17.0 / 28.0, [116, 2, 164], [26, 54, 92], {"torso": -6, "spine": -5, "twist": 4, "squash": -0.02, "rootX": 3, "head": 4, "legF": 22, "kneeF": 12, "legB": -20, "kneeB": 6}, "out_back"),
+	_keys(22.0 / 28.0, Vector2(2.0, 10.0), 162.0, [25, 51, 90], {"torso": 2, "spine": 3, "twist": 2, "squash": -0.02, "rootX": 1, "head": 4, "legF": 20, "kneeF": 14, "legB": -18, "kneeB": 8}, "in_out_quad"),
+	{"t": 1.0, "p": {}, "e": "settle"},
+], {"lag": {"head": 0.05}})
+
+## 3. The double click: a short hard one out of a crouch, he bounces off it with a knee in the air, and lands
+## on the second with everything.
+static var C_DOUBLE: Array = Rig.clip(STANCE_H, [
+	Keys.k(0.0, [112, -6, 158], [22, 60, 92], {"torso": 10, "spine": 8, "squash": -0.05, "rootX": -1, "head": 2, "legF": 28, "kneeF": 28, "legB": -20, "kneeB": 10}),
+	Keys.k(6.0 / 40.0, [118, 14, 154], [18, 66, 96], {"torso": 2, "spine": 4, "twist": -3, "squash": -0.10, "rootX": -4, "head": 8, "legF": 40, "kneeF": 44, "legB": -18, "kneeB": 26}, "out_quad"),
+	Keys.k(10.0 / 40.0, [122, 16, 152], [16, 68, 97], {"torso": -1, "spine": 3, "twist": -4, "squash": -0.12, "rootX": -5, "head": 9, "legF": 42, "kneeF": 48, "legB": -18, "kneeB": 30}),
+	_keys(12.0 / 40.0, Vector2(2.0, -1.0), 148.0, [10, 50, 82], {"torso": 22, "spine": 16, "twist": 4, "squash": -0.10, "rootX": 3, "head": -4, "legF": 44, "kneeF": 46, "legB": -26, "kneeB": 8}, "in_cubic", 1),
+	_keys(13.0 / 40.0, Vector2(2.0, -1.0), 147.0, [10, 50, 82], {"torso": 23, "spine": 16, "twist": 4, "squash": -0.10, "rootX": 3, "head": -4, "legF": 44, "kneeF": 46, "legB": -26, "kneeB": 8}),
+	Keys.k(18.0 / 40.0, [116, 38, 160], [40, 50, 100], {"torso": -14, "spine": -11, "twist": -4, "squash": 0.12, "rootX": -2, "rootY": -13, "air": 1.0, "head": 10, "legF": 76, "kneeF": 96, "legB": -8, "kneeB": 10, "strAF": 0.12}, "out_quad"),
+	Keys.k(20.0 / 40.0, [118, 48, 160], [43, 48, 102], {"torso": -17, "spine": -13, "twist": -5, "squash": 0.12, "rootX": -2, "rootY": -14, "air": 1.0, "head": 13, "legF": 80, "kneeF": 100, "legB": -8, "kneeB": 14, "strAF": 0.14}),
+	_keys(22.0 / 40.0, Vector2(2.0, -1.0), 142.0, [5, 45, 70], {"torso": 38, "spine": 24, "twist": 6, "hips": -4, "squash": -0.16, "rootX": 12, "head": -12, "legF": 62, "kneeF": 70, "legB": -46, "kneeB": 0}, "in_cubic", 1),
+	_keys(25.0 / 40.0, Vector2(2.0, -1.0), 139.0, [3, 45, 69], {"torso": 40, "spine": 25, "twist": 6, "hips": -4, "squash": -0.17, "rootX": 12, "head": -12, "legF": 62, "kneeF": 70, "legB": -46, "kneeB": 0}, "linear", 1),
+	_keys(30.0 / 40.0, Vector2(4.0, 11.0), 172.0, [20, 52, 96], {"torso": 12, "spine": 7, "twist": 3, "squash": 0.0, "rootX": 6, "head": 2, "legF": 46, "kneeF": 46, "legB": -34, "kneeB": 0}, "out_back"),
+	_keys(34.0 / 40.0, Vector2(0.0, 9.0), 163.0, [23, 51, 90], {"torso": 8, "spine": 6, "twist": 2, "squash": -0.02, "rootX": 4, "head": 3, "legF": 34, "kneeF": 28, "legB": -26, "kneeB": 2}, "in_out_quad"),
+	{"t": 1.0, "p": {}, "e": "settle"},
+], {"lag": {"head": 0.04}})
+
+## 강제 종료: the laptop goes up in front of him, its mouth wide open, both arms long; then he bites it shut
+## against his belly with his whole weight.
+static func _sk_clip(base: PackedFloat32Array) -> Array:
+	return Rig.clip(base, [
+		_keys(0.0, Vector2(4.0, 6.0), 152.0, [22, 58, 90], {"torso": 12, "spine": 10, "squash": -0.08, "rootX": -1, "head": 4, "legF": 34, "kneeF": 38, "legB": -22, "kneeB": 10}),
+		Keys.k(9.0 / SK_LEN, [118, 14, 140], [66, 44, 108], {"torso": -10, "spine": -8, "twist": 3, "squash": 0.07, "rootX": -4, "rootY": -2, "head": 4, "legF": 26, "kneeF": 6, "legB": -22, "kneeB": 4, "strAF": 0.10}, "out_back"),
+		Keys.k(18.0 / SK_LEN, [126, 12, 130], [74, 40, 112], {"torso": -17, "spine": -13, "twist": 4, "hips": 3, "squash": 0.04, "rootX": -9, "head": 8, "legF": 36, "kneeF": 8, "legB": -20, "kneeB": 22, "strAF": 0.12}, "in_out_quad"),
+		Keys.k(23.0 / SK_LEN, [130, 12, 126], [77, 38, 114], {"torso": -21, "spine": -15, "twist": 4, "hips": 4, "squash": 0.0, "rootX": -11, "head": 10, "legF": 40, "kneeF": 8, "legB": -19, "kneeB": 32, "strAF": 0.12}),
+		Keys.k(25.0 / SK_LEN, [84, 40, 196], [50, 50, 100], {"torso": 8, "spine": 0, "twist": 4, "squash": -0.06, "rootX": 1, "head": 0, "legF": 46, "kneeF": 44, "legB": -26, "kneeB": 6}, "in_quad"),
+		_keys(SK_T / SK_LEN, Vector2(1.0, 8.0), 262.0, [-6, 58, 80], {"torso": 40, "spine": 30, "twist": 8, "hips": -4, "squash": -0.20, "rootX": 8, "head": -4, "legF": 60, "kneeF": 76, "legB": -40, "kneeB": 8}, "in_quad", 1),
+		_keys(33.0 / SK_LEN, Vector2(1.0, 8.0), 265.0, [-8, 58, 80], {"torso": 42, "spine": 31, "twist": 8, "hips": -4, "squash": -0.21, "rootX": 8, "head": -4, "legF": 60, "kneeF": 76, "legB": -40, "kneeB": 8}, "linear", 1),
+		_keys(39.0 / SK_LEN, Vector2(1.0, 11.0), 262.0, [20, 54, 92], {"torso": 14, "spine": 10, "twist": 3, "squash": 0.02, "rootX": 4, "head": 2, "legF": 40, "kneeF": 36, "legB": -30, "kneeB": 2}, "out_back"),
+		_keys(43.0 / SK_LEN, Vector2(1.0, 11.0), 260.0, [22, 54, 90], {"torso": 12, "spine": 9, "twist": 3, "squash": -0.02, "rootX": 3, "head": 2, "legF": 36, "kneeF": 32, "legB": -26, "kneeB": 4}),
+		_keys(48.0 / SK_LEN, Vector2(3.0, 14.0), 156.0, [25, 51, 92], {"torso": 5, "spine": 4, "twist": 1, "squash": 0.03, "rootX": 1, "head": 3, "legF": 22, "kneeF": 14, "legB": -18, "kneeB": 8}, "out_back"),
+		{"t": 1.0, "p": {}, "e": "in_out_quad"},
+	], {"lag": {"head": 0.03}})
+
+
+static var C_QUIT: Array = _sk_clip(STANCE_H)
+
+# ---- the awakening (seconds) ----------------------------------------------------------------------------------------
+const CINE_DUR := 1.75
+const CINE_T_TAPS: Array[float] = [0.16, 0.26, 0.36, 0.45, 0.53]
+const CINE_T_GROW := 0.80
+const CINE_T_SHUT := 1.22
+static var C_CINE: Array = _cine_clip()
+
+
+## Bent low over the keys, five quick ones; a hand high in the air, and the key that opens the second screen;
+## then the lid.
+static func _cine_clip() -> Array:
+	var low := {"torso": 26, "spine": 24, "twist": 5, "squash": -0.12, "rootX": 1, "head": 10, "legF": 50, "kneeF": 62, "legB": -32, "kneeB": 14}
+	var low2 := {"torso": 23, "spine": 22, "twist": 3, "squash": -0.09, "rootX": 1, "head": 6, "legF": 48, "kneeF": 58, "legB": -31, "kneeB": 14}
+	var keys: Array = [_keys(0.0, Vector2(0.0, 10.0), LID, DESK, {"torso": 6, "spine": 8, "head": 4, "legF": 22, "kneeF": 18, "legB": -18, "kneeB": 10}),
+		_keys(0.10 / CINE_DUR, Vector2(-2.0, 13.0), 156.0, [14, 58, 86], low2, "out_quad")]
+	for i in CINE_T_TAPS.size():
+		var x := 4.0 if i % 2 == 0 else -4.0
+		keys.append(_keys(CINE_T_TAPS[i] / CINE_DUR, Vector2(x, -1.0), 152.0, [10, 56, 82], low, "in_quad"))
+		keys.append(_keys((CINE_T_TAPS[i] + 0.045) / CINE_DUR, Vector2(-x, 11.0), 157.0, [14, 58, 86], low2, "out_quad"))
+	keys.append_array([
+		Keys.k(0.68 / CINE_DUR, [116, 40, 156], [40, 50, 98], {"torso": -17, "spine": -14, "twist": -7, "squash": 0.08, "rootX": -7, "head": 10, "legF": 34, "kneeF": 6, "legB": -14, "kneeB": 24}, "out_quad"),
+		Keys.k(0.76 / CINE_DUR, [118, 46, 154], [43, 48, 101], {"torso": -21, "spine": -16, "twist": -8, "squash": 0.06, "rootX": -9, "head": 12, "legF": 37, "kneeF": 6, "legB": -13, "kneeB": 32}),
+		_keys(CINE_T_GROW / CINE_DUR, Vector2(2.0, -1.0), 146.0, [6, 46, 76], {"torso": 30, "spine": 21, "twist": 5, "hips": -4, "squash": -0.14, "rootX": 9, "head": -10, "legF": 54, "kneeF": 52, "legB": -38, "kneeB": 0}, "in_cubic", 1),
+		_keys(0.88 / CINE_DUR, Vector2(2.0, -1.0), 144.0, [4, 46, 75], {"torso": 31, "spine": 22, "twist": 5, "hips": -4, "squash": -0.15, "rootX": 9, "head": -10, "legF": 54, "kneeF": 52, "legB": -38, "kneeB": 0}, "linear", 1),
+		Keys.k(1.02 / CINE_DUR, [120, 14, 138], [68, 44, 108], {"torso": -12, "spine": -10, "twist": 3, "squash": 0.10, "rootX": -4, "rootY": -3, "head": 2, "legF": 26, "kneeF": 4, "legB": -22, "kneeB": 4, "strAF": 0.10}, "out_back"),
+		Keys.k(1.17 / CINE_DUR, [128, 12, 128], [75, 40, 113], {"torso": -20, "spine": -15, "twist": 4, "squash": 0.04, "rootX": -10, "head": 8, "legF": 40, "kneeF": 8, "legB": -19, "kneeB": 30, "strAF": 0.12}),
+		_keys(CINE_T_SHUT / CINE_DUR, Vector2(1.0, 8.0), 262.0, [-6, 58, 80], {"torso": 40, "spine": 30, "twist": 8, "hips": -4, "squash": -0.20, "rootX": 8, "head": -4, "legF": 60, "kneeF": 76, "legB": -40, "kneeB": 8}, "in_cubic", 1),
+		_keys(1.36 / CINE_DUR, Vector2(1.0, 8.0), 265.0, [-8, 58, 80], {"torso": 42, "spine": 31, "twist": 8, "hips": -4, "squash": -0.21, "rootX": 8, "head": -4, "legF": 60, "kneeF": 76, "legB": -40, "kneeB": 8}, "linear", 1),
+		_keys(1.50 / CINE_DUR, Vector2(2.0, 14.0), 154.0, [27, 52, 94], {"torso": 0, "spine": 0, "twist": 1, "squash": 0.05, "rootX": 2, "head": 0, "legF": 26, "kneeF": 14, "legB": -22, "kneeB": 4}, "out_back"),
+		{"t": 1.0, "p": {}, "e": "in_out_quad"},
+	])
+	return Rig.clip(STANCE_H, keys)
+
+
+# ---- state ----------------------------------------------------------------------------------------------------------------
+## The colour of the reach ring (Player.job_accent) and of everything he sends.
+var accent: Color = Pal.HACKER
+
+var _pl: Player = null
+var _node_ref: Cursors = null
+var _acts: Array[Dictionary] = []
+var _act_quit: Dictionary = {}
+var _look_awake: bool = false
+var _grow_t: float = -9.0            # when the second screen began to swing out
+# the blow that is being dealt: how many viruses its target had before this click left its own
+var _pre_e: Enemy = null
+var _pre_n: int = 0
+# his windows: one record per enemy inside one
+const WINS := 28
+var _w_n: int = 0
+var _w_live := PackedByteArray()
+var _w_id := PackedInt64Array()
+var _w_at := PackedVector2Array()    # where it was last seen (feet)
+var _w_half := PackedVector2Array()
+var _w_t0 := PackedFloat32Array()    # it opened
+var _w_snap := PackedFloat32Array()  # it snapped shut on the body (INF = still open)
+var _w_end := PackedFloat32Array()   # it goes away
+var _w_hold := PackedByteArray()     # 1 = the body inside stands still because of it
+
+# as a sub job: one instance keeps every legacy of the run (p.vars), the others only draw
+var _legacy_mode: bool = false
+var _leg_n: int = 0
+var _leg_act: Dictionary = {}
+var _leg_base: PackedFloat32Array = PackedFloat32Array()
+
+
+func _init() -> void:
+	id = &"hacker"
+	name = "해커"
+	title = "컴퓨터 박사"
+	tags = "원거리 / 감염 / 여럿"
+	tagline = "바이러스를 옮기고, 한꺼번에 꺼 버린다."
+	glyph = "해"
+	base_stats = {"max_hp": 84.0, "atk": 9.5, "aspd": 1.0, "move": 250.0, "def": 0.0, "crit": 0.05, "crit_dmg": 1.5}
+	skill_label = "강제 종료"
+	skill_icon = &"hacker_quit"
+	skill_cd = 9.0
+	combo_len = 3
+	aim_range = 350.0
+	engage_range = RANGE
+	stance = STANCE_H
+	run_style = RUN_H
+	awaken_name = "관리자"
+	awaken_title = "해커 각성"
+	awaken_tagline = "화면이 하나 더 열리고, 갇힌 적은 터진다."
+	_w_live.resize(WINS)
+	_w_id.resize(WINS)
+	_w_at.resize(WINS)
+	_w_half.resize(WINS)
+	_w_t0.resize(WINS)
+	_w_snap.resize(WINS)
+	_w_end.resize(WINS)
+	_w_hold.resize(WINS)
+	Enemy.STACK_STYLE[VIRUS] = {"shape": "dot", "col": Pal.HACKER}
+	_build_actions()
+
+
+func _build_actions() -> void:
+	_acts = []
+	var clips: Array = [C_ONE, C_SWIPE, C_DOUBLE]
+	for i in 3:
+		var evs: Array = [{"t": B_T[i] / B_LEN[i], "fn": _click.bind(i)}]
+		if i == 2:
+			evs.append({"t": B3_T2 / B_LEN[2], "fn": _click.bind(3)})
+		_acts.append({
+			"id": B_TAG[i], "kind": &"basic", "dur": B_LEN[i] * F, "aspd": true, "clip": clips[i], "move": 0.85,
+			"aim_range": 350.0, "aim_pose": 0.3, "aim_back": 1.0, "strike_t": B_T[i] / B_LEN[i], "cancel": B_CW[i], "blend": 0.034, "events": evs,
+		})
+	_act_quit = {
+		"id": &"hacker_quit", "kind": &"skill", "dur": SK_LEN * F, "aspd": false, "clip": C_QUIT, "move": 0.0,
+		"aim_range": 700.0, "aim_pose": 0.0, "cancel": 0.72, "blend": 0.034, "armor": [0.0, 0.5], "plant": true,
+		"events": [{"t": SK_OPEN / SK_LEN, "fn": _quit_open}, {"t": SK_T / SK_LEN, "fn": _quit_shut}],
+	}
+
+
+# --- contract ---------------------------------------------------------------------------------------------------------------
+
+func equip(p: Player) -> void:
+	_pl = p
+	_legacy_mode = false
+	_wins_clear()
+	p.on(&"pre_hit", _on_pre_hit, &"job")
+	p.on(&"kill", _on_kill, &"job")
+	p.on(&"stage_start", _on_stage, &"job")
+
+
+func basic(_p: Player, step: int) -> Dictionary:
+	return _acts[clampi(step, 0, 2)]
+
+
+func skill(p: Player) -> Dictionary:
+	if _quit_list(p).is_empty():           # nobody in sight: it is not spent
+		Sfx.play(&"ui_deny", 0.7)
+		return {}
+	return _act_quit
+
+
+func update(p: Player, _dt: float) -> void:
+	_tick_wins(p)
+	if has_trait(&"weak"):
+		_tick_weak(p)
+
+
+## He keeps typing while he waits: two or three quick taps, a pause, again.
+func idle_pose(_p: Player, out: PackedFloat32Array, time: float) -> void:
+	Rig.idle(out, stance, time, 0.7)
+	var u := fposmod(time, 1.7)
+	if u < 0.72:
+		var tap := absf(sin(u / 0.72 * PI * 3.0))
+		out[Rig.ARM_F] += 10.0 * tap
+		out[Rig.ELBOW_F] += 22.0 * tap
+		out[Rig.HEAD] += 2.0 * tap
+	_level(out)
+
+
+func run_pose(_p: Player, out: PackedFloat32Array, phase: float) -> void:
+	Rig.run(out, stance, phase, run_style)
+	# the laptop is carried level in front of him and only rides the steps; the other hand pumps
+	var s2 := sin(phase * 2.0)
+	out[Rig.ARM_B] = 26.0 + s2 * 4.0
+	out[Rig.ELBOW_B] = 52.0 - s2 * 5.0
+	out[Rig.ARM_F] = -16.0 + sin(phase) * 40.0
+	out[Rig.ELBOW_F] = 58.0 + sin(phase + 0.6) * 18.0
+	_level(out)
+
+
+## The keys stay level and the lid open, whatever the arms do.
+static func _level(out: PackedFloat32Array) -> void:
+	out[Rig.WEAPON_B] = DESK[2] - out[Rig.ARM_B] - out[Rig.ELBOW_B]
+	out[Rig.WEAPON_F] = LID - out[Rig.ARM_F] - out[Rig.ELBOW_F]
+
+
+func card_lines() -> Array[String]:
+	return ["평타: 커서를 쏜다. 세 번째는 두 번 누르기", "특성 바이러스: 하나당 피해 +4%, 죽으면 옮는다", "스킬 강제 종료: 감염된 적을 모두 멈춘다"]
+
+
+func awaken_lines() -> Array[String]:
+	return ["화면이 둘: 커서가 하나씩 더 나간다", "강제 종료가 2.2초 동안 멈춰 세운다", "멈춘 채로 쓰러진 적은 터진다. 피해 90%"]
+
+
+# --- 바이러스 -----------------------------------------------------------------------------------------------------------------
+
+func virus_max() -> int:
+	if _legacy_mode:
+		return LEG_MAX
+	return TR_MAX if has_trait(&"more") else V_MAX
+
+
+## Every blow of his: the more viruses, the harder. A click counts the ones that were there before it. A repeat
+## (mult 0) brings a damage that has this in it already.
+func _on_pre_hit(h: Hit, e: Enemy) -> void:
+	if h.mult == 0.0:
+		return
+	if h.tag == &"hacker_quit":
+		h.mult += SK_PER * float(e.take_stack(VIRUS))
+		return
+	var n := _pre_n if e == _pre_e else e.stack_n(VIRUS)
+	if n > 0:
+		var k := 1.0 + V_DMG * float(n)
+		h.mult *= k
+		h.flat *= k
+
+
+func _infect(e: Enemy, n: int) -> void:
+	if n > 0 and not e.dead:
+		e.add_stack(VIRUS, n, virus_max(), V_DUR)
+
+
+func _on_kill(_h: Hit, e: Enemy) -> void:
+	var p := _pl
+	if p == null or not is_instance_valid(p) or p.dead:
+		return
+	if awakened and _held(e):
+		p.world.defer(0.05, _burst.bind(e.position))
+	var n := e.stack_n(VIRUS)
+	if n > 0:
+		_jump(e, n, TR_JUMP if has_trait(&"spread") else V_JUMP)
+
+
+## Its viruses go on to the nearest ones.
+func _jump(e: Enemy, n: int, bodies: int) -> void:
+	var world := G.world
+	var a: Enemy = null
+	var b: Enemy = null
+	for i in bodies:
+		var best: Enemy = null
+		var bd := V_JUMP_R
+		for o in world.enemies:
+			if o.dead or not o.targetable or o == e or o == a or o == b:
+				continue
+			var dist := o.position.distance_to(e.position) - o.radius
+			if dist < bd:
+				bd = dist
+				best = o
+		if best == null:
+			return
+		_node().send(e.position, Vector2(0.0, Cursors.CHEST), best, best.position, K_HOP, 0, 0.0, 34.0 * (1.0 if i % 2 == 0 else -1.0), n)
+		b = a
+		a = best
+
+
+# --- basics --------------------------------------------------------------------------------------------------------------------
+
+func _node() -> Cursors:
+	if _node_ref == null or not is_instance_valid(_node_ref) or _node_ref.is_queued_for_deletion():
+		_node_ref = Cursors.new()
+		_node_ref.on_hit = _cursor_hit
+		_node_ref.draw_fn = _draw_cursor
+		_node_ref.marks_fn = _draw_wins
+		G.world.add_extra(_node_ref)
+	return _node_ref
+
+
+var _swing: int = 0
+
+
+## A key goes down and a cursor leaves the screen. `k` = K_B1, K_B2, K_B3A or K_B3B.
+func _click(p: Player, k: int) -> void:
+	if k != K_B3B:
+		_swing = p.begin_swing(B_TAG[k])
+	var t := p.aim_target
+	if t == null or not is_instance_valid(t) or t.dead or not t.targetable:
+		t = p.auto_target()
+	_send(p, t, k, B_MULT[k], B_BOW[k], B_FROM[k])
+	if awakened and k <= K_B2:
+		var o := _other(p, t)
+		if o != null:
+			_send(p, o, K_SIDE, B_MULT[k] * AW_SIDE, B_BOW[k] * -0.7, B_FROM[k] + Vector2(12.0, -18.0))
+	_snd_key(k)
+	_fx_key(p, k)
+
+
+func _send(p: Player, t: Enemy, k: int, m: float, bow: float, from: Vector2) -> void:
+	var to := t.position if t != null else p.position + p.aim * 240.0
+	_node().send(p.position, p.to_world(from) - p.position, t, to, k, _swing, m, _bend(p, to - p.position, bow), _load_of(k))
+
+
+## `bow` px over (+) or under (-) the way `v`, for the cursors' node. Never across his own face: to somebody
+## high over him it swings out in front, to somebody behind him it goes low.
+func _bend(p: Player, v: Vector2, bow: float) -> float:
+	var side := signf(v.x) if v.x != 0.0 else float(p.facing)
+	if side != float(p.facing):
+		bow = -absf(bow)
+	elif bow > 0.0 and -v.y > absf(v.x):
+		bow = -bow
+	return -bow * side
+
+
+## How many viruses a cursor carries.
+func _load_of(k: int) -> int:
+	return TR_DOUBLE if (k == K_B3A or k == K_B3B) and has_trait(&"double") else 1
+
+
+## Awakened: the nearest one in reach that is not `t` (alone, he gets both).
+func _other(p: Player, t: Enemy) -> Enemy:
+	var e := p.world.nearest_enemy(p.position, p.engage_reach() + 30.0, t)
+	return e if e != null else t
+
+
+func _cursor_hit(i: int, e: Enemy, at: Vector2) -> void:
+	var p := _pl
+	if p == null or not is_instance_valid(p) or p.dead:
+		return
+	var node := _node_ref
+	var k := node.kind[i]
+	var d := node.dir[i]
+	var n := node.load_n[i]
+	if k == K_HOP:
+		_infect(e, n)
+		if has_trait(&"haste"):
+			p.cd_skill.refund(TR_CD)
+		_fx_infect(e)
+		return
+	var swing := node.sid[i]
+	var m := node.mult[i]
+	var h := Hit.make(&"proc" if k == K_LEG else &"basic", m, &"medium" if k == K_B3B else &"shot").with_tag(B_TAG[k]).with_accent(Pal.HACKER)
+	h.swing_id = swing
+	h.melee = false
+	h.dir = d
+	h.origin = p.position
+	if k == K_B3B:
+		h.knock = B3_KNOCK
+	else:
+		h.knock = 0.0                      # one click stops nobody
+		h.no_flinch = true
+	_strike(e, h, n)
+	_fx_click(e, d, k)
+	if k == K_B3B:
+		_open_window(p, e, at, swing, m)
+	elif k == K_B1 and has_trait(&"bounce"):
+		var o := p.world.nearest_enemy(at, TR_BOUNCE_R, e)
+		if o != null:
+			node.send(at, Vector2(0.0, Cursors.CHEST), o, o.position, K_BOUNCE, swing, m * TR_BOUNCE, 26.0, 1)
+
+
+## One blow of a cursor: its virus is in the body before it lands (one that falls to it passes it on), but
+## this blow itself is only as hard as the ones before it made it.
+func _strike(e: Enemy, h: Hit, n: int) -> void:
+	_pre_n = e.stack_n(VIRUS)
+	_pre_e = e
+	if not _legacy_mode:
+		_infect(e, n)
+	G.world.hit_one(e, h)
+	_pre_e = null
+
+
+## The second click of a double click opens a window: it strikes the ones round the body that was clicked on.
+func _open_window(p: Player, on: Enemy, at: Vector2, swing: int, m: float) -> void:
+	var r := WIN_R * p.area()
+	_fx_window(at, r)
+	var list := p.world.enemies_in_circle(at, r)
+	list.erase(on)
+	if list.is_empty():
+		return
+	for e: Enemy in list:
+		_infect(e, _load_of(K_B3B))
+	var h := Hit.make(&"basic", m / B_MULT[K_B3B] * WIN_MULT, &"light").with_tag(&"hacker_win").with_knock(10.0).with_origin(at).with_accent(Pal.HACKER)
+	h.swing_id = swing
+	h.melee = false
+	p.world.strike_list(list, h)
+
+
+# --- 강제 종료 ------------------------------------------------------------------------------------------------------------------
+
+func stop_time() -> float:
+	if _legacy_mode:
+		return LEG_SK_STOP
+	return (AW_STOP if awakened else SK_STOP) + (TR_STOP if has_trait(&"stop") else 0.0)
+
+
+## Whom it will catch: everybody infected in sight, or else the nearest few.
+func _quit_list(p: Player) -> Array[Enemy]:
+	var out: Array[Enemy] = []
+	if not _legacy_mode:
+		for e in p.world.enemies:
+			if not e.dead and e.targetable and e.stack_n(VIRUS) > 0 and p.world.on_screen(e.position):
+				out.append(e)
+		if not out.is_empty():
+			return out
+	var want := LEG_SK_N if _legacy_mode else SK_FEW
+	while out.size() < want:
+		var best: Enemy = null
+		var bd := INF
+		for e in p.world.enemies:
+			if e.dead or not e.targetable or out.has(e) or not p.world.on_screen(e.position):
+				continue
+			var dist := e.position.distance_squared_to(p.position)
+			if dist < bd:
+				bd = dist
+				best = e
+		if best == null:
+			break
+		out.append(best)
+	return out
+
+
+## The windows open round them while he lifts the laptop ...
+func _quit_open(p: Player) -> void:
+	Sfx.play(&"ui_flip", 0.8, 0.8)
+	Sfx.play(&"awaken_charge", 0.35, 1.9)
+	for e in _quit_list(p):
+		_win_open(e)
+	_fx_quit_open(p)
+
+
+## ... and shut with its lid.
+func _quit_shut(p: Player) -> void:
+	var list := _quit_list(p)
+	for i in WINS:                         # whoever has a window round him is in, whatever became of his viruses
+		if _w_live[i] != 0 and _w_snap[i] == INF:
+			var e := instance_from_id(_w_id[i]) as Enemy if is_instance_id_valid(_w_id[i]) else null
+			if e != null and not e.dead and e.targetable and not list.has(e):
+				list.append(e)
+	var sec := stop_time()
+	for e in list:
+		_win_shut(e, sec)
+		if not e.is_boss:
+			e.stun(sec)
+	_snd_shut()
+	_fx_quit_shut(p, list.size())
+	if not list.is_empty():
+		var h := Hit.make(&"sub" if _legacy_mode else &"skill", LEG_SK_MULT if _legacy_mode else SK_MULT, &"medium")
+		h.with_tag(&"hacker_sub_quit" if _legacy_mode else &"hacker_quit").with_knock(0.0).with_origin(p.position).with_accent(Pal.HACKER)
+		h.melee = false
+		h.cast_id = p.cast_id
+		p.world.strike_list(list, h)
+	if has_trait(&"run"):
+		p.stats.add(&"hacker_run", &"move", TR_RUN, "buff", G.t + TR_RUN_T)
+		p.set_buff(&"hacker_run", "속", TR_RUN_T)
+
+
+## Awakened: who falls inside his window bursts.
+func _burst(at: Vector2) -> void:
+	var p := _pl
+	if p == null or not is_instance_valid(p) or p.dead:
+		return
+	var r := AW_BURST_R * p.area()
+	_fx_burst(at, r)
+	p.world.strike_circle(at, r, Hit.make(&"proc", AW_BURST, &"medium").with_tag(&"hacker_burst").with_origin(at).with_knock(40.0).with_accent(Pal.HACKER))
+
+
+# --- the windows (records; drawn by _draw_wins) ------------------------------------------------------------------------------------
+
+func _wins_clear() -> void:
+	_w_live.fill(0)
+	_w_n = 0
+	if _node_ref != null and is_instance_valid(_node_ref):
+		_node_ref.marks_on = false
+
+
+func _win_of(e: Enemy) -> int:
+	var eid := e.get_instance_id()
+	for i in WINS:
+		if _w_live[i] != 0 and _w_id[i] == eid:
+			return i
+	return -1
+
+
+func _win_open(e: Enemy) -> int:
+	var i := _win_of(e)
+	if i < 0:
+		for q in WINS:
+			if _w_live[q] == 0:
+				i = q
+				break
+		if i < 0:
+			return -1
+		_w_live[i] = 1
+		_w_n += 1
+	_w_id[i] = e.get_instance_id()
+	_w_at[i] = e.position
+	var h := e.body_h * e.draw_scale
+	_w_half[i] = Vector2(maxf(e.radius * 1.25 + 9.0, h * 0.36), h * 0.5 + 12.0)
+	_w_t0[i] = G.t
+	_w_snap[i] = INF
+	_w_end[i] = G.t + 1.0
+	_w_hold[i] = 0
+	_node().marks_on = true
+	return i
+
+
+func _win_shut(e: Enemy, sec: float) -> void:
+	var i := _win_of(e)
+	if i < 0:
+		i = _win_open(e)
+		if i < 0:
+			return
+	_w_snap[i] = G.t
+	_w_end[i] = G.t + (0.3 if e.is_boss else sec)
+	_w_hold[i] = 0 if e.is_boss else 1
+
+
+## Is this body standing still in one of his windows (or was it, when it fell a moment ago)?
+func _held(e: Enemy) -> bool:
+	var i := _win_of(e)
+	return i >= 0 and _w_hold[i] == 1 and G.t <= _w_end[i]
+
+
+func _tick_wins(_p: Player) -> void:
+	if _w_n <= 0:
+		return
+	for i in WINS:
+		if _w_live[i] == 0:
+			continue
+		var e := instance_from_id(_w_id[i]) as Enemy if is_instance_id_valid(_w_id[i]) else null
+		if e != null and not e.dead:
+			_w_at[i] = e.position
+		elif _w_end[i] > G.t:
+			_w_end[i] = G.t                # he is gone: it goes too
+			_w_id[i] = 0
+		if G.t > _w_end[i] + WIN_OUT:
+			_w_live[i] = 0
+			_w_n -= 1
+	if _w_n <= 0 and _node_ref != null and is_instance_valid(_node_ref):
+		_node_ref.marks_on = false
+
+
+func _on_stage(_stage: int) -> void:
+	_wins_clear()
+
+
+# --- awakening ------------------------------------------------------------------------------------------------------------------------
+
+func awaken(p: Player) -> void:
+	if awakened:
+		return
+	awakened = true
+	_look_awake = true
+	var s := p.stats
+	s.add_base(&"max_hp", 20.0)
+	s.add_base(&"atk", float(s.base[&"atk"]) * 0.20)
+	s.add_base(&"aspd", 0.10)
+	p.refresh_stats()
+	p.heal(p.max_hp * 0.35, false)
+	p.cd_skill.reset()
+
+
+func awaken_cinematic(p: Player) -> float:
+	_look_awake = false
+	var evs: Array = []
+	for t in CINE_T_TAPS:
+		evs.append({"t": t / CINE_DUR, "fn": _cine_tap})
+	evs.append({"t": CINE_T_GROW / CINE_DUR, "fn": _cine_grow})
+	evs.append({"t": (CINE_T_GROW + 0.14) / CINE_DUR, "fn": _cine_open})
+	evs.append({"t": CINE_T_SHUT / CINE_DUR, "fn": _cine_shut})
+	evs.append({"t": (CINE_T_SHUT + 0.06) / CINE_DUR, "fn": _cine_title})
+	p.start_action({
+		"id": &"hacker_awaken", "kind": &"other", "dur": CINE_DUR, "aspd": false, "clip": C_CINE, "move": 0.0,
+		"aim": "keep", "aim_pose": 0.0, "iframes": [0.0, 1.0], "cancel": 2.0, "dash_cancel": false, "blend": 0.05,
+		"on_start": _cine_start, "on_end": _cine_end, "events": evs,
+	})
+	return CINE_DUR
+
+
+func _cine_start(p: Player) -> void:
+	p.aim = Vector2(p.facing, 0.0)
+	p.vel = Vector2.ZERO
+	Sfx.play(&"awaken_charge", 0.8)
+	_fx_cine_begin(p)
+
+
+func _cine_tap(p: Player) -> void:
+	Sfx.play(&"ui_tap", 0.9, 1.1)
+	_fx_cine_tap(p)
+
+
+## The key that opens the second screen; the microphone comes down.
+func _cine_grow(p: Player) -> void:
+	_look_awake = true
+	_grow_t = G.t
+	Sfx.play(&"hit_heavy", 0.8)
+	Sfx.play(&"shield_up", 0.8, 1.1)
+	G.haptic(2)
+	_fx_cine_grow(p)
+
+
+func _cine_open(p: Player) -> void:
+	for e in p.world.enemies:
+		if not e.dead and e.targetable and p.world.on_screen(e.position):
+			_win_open(e)
+	Sfx.play(&"ui_flip", 0.9, 0.8)
+
+
+func _cine_shut(p: Player) -> void:
+	Sfx.play(&"awaken_burst", 1.0)
+	_snd_shut()
+	G.haptic(3)
+	G.world.add_hitstop(0.10, true)
+	_fx_cine_shut(p)
+	var list: Array[Enemy] = []
+	for e in p.world.enemies:
+		if not e.dead and e.targetable and p.world.on_screen(e.position):
+			list.append(e)
+			_win_shut(e, 1.0)
+	if not list.is_empty():
+		var h := Hit.make(&"proc", CINE_MULT, &"skill").with_tag(&"hacker_awaken").with_knock(0.0).with_stun(1.0).with_accent(Pal.HACKER)
+		h.melee = false
+		h.origin = p.position
+		p.world.strike_list(list, h)
+
+
+func _cine_title(p: Player) -> void:
+	# without the awakening screen (bot / headless) the job floats the name itself
+	if G.ui == null or not G.ui_rounds or not G.ui.has_method("open_awaken"):
+		G.fx.text(p.chest() + Vector2(0.0, -110.0), "각성: 관리자", Pal.HACKER, 40, 0.8)
+
+
+func _cine_end(_p: Player, _interrupted: bool) -> void:
+	_look_awake = true
+	G.fx.base_zoom = 1.0
+	G.fx.dim(0.0)
+	G.fx.letterbox(false)
+
+
+# --- job-only augments ------------------------------------------------------------------------------------------------------------------
+
+func traits() -> Array[Dictionary]:
+	return [
+		{"id": &"spread", "name": "셋에게 옮기기", "group": "공", "build": "특성", "rarity": Rarity.RARE,
+			"desc": "바이러스가 적 3명에게 옮는다", "detail": "감염된 적이 쓰러지면 바이러스가 가까운 적 2명이 아니라 3명에게 옮는다."},
+		{"id": &"more", "name": "바이러스 일곱", "group": "공", "build": "특성", "rarity": Rarity.RARE,
+			"desc": "바이러스가 7개까지 쌓인다", "detail": "한 적에게 쌓이는 바이러스가 5개에서 7개로 늘어난다."},
+		{"id": &"stop", "name": "오래 멈추기", "group": "방", "build": "스킬", "rarity": Rarity.RARE,
+			"desc": "강제 종료가 0.6초 더 멈춰 세운다", "detail": "멈추는 시간이 1.5초에서 2.1초가 된다. 각성 뒤에는 2.8초."},
+		{"id": &"double", "name": "두 배로 심기", "group": "공", "build": "평타", "rarity": Rarity.RARE,
+			"desc": "두 번 누르기가 바이러스를 2개씩 심는다", "detail": "세 번째 평타의 커서 둘과 창이 바이러스를 하나가 아니라 2개씩 심는다."},
+		{"id": &"weak", "name": "힘 빠진 적", "group": "방", "build": "생존", "rarity": Rarity.RARE,
+			"desc": "감염된 적이 주는 피해가 12% 준다", "detail": "바이러스가 하나라도 있는 적은 공격할 때 피해를 12% 덜 준다."},
+		{"id": &"haste", "name": "옮을 때마다", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
+			"desc": "바이러스가 옮을 때마다 스킬 쿨 -0.3초", "detail": "쓰러진 적의 바이러스가 한 명에게 옮을 때마다 남은 쿨이 0.3초 준다."},
+		{"id": &"bounce", "name": "튕기는 커서", "group": "공", "build": "평타", "rarity": Rarity.RARE,
+			"desc": "첫 번째 커서가 옆 적에게 튕긴다", "detail": "첫 번째 평타의 커서가 가까운 적에게 한 번 더 간다. 피해는 절반이다."},
+		{"id": &"run", "name": "끄고 달리기", "group": "유", "build": "기동", "rarity": Rarity.RARE,
+			"desc": "강제 종료 뒤 2초 동안 20% 빨라진다", "detail": "강제 종료로 창을 닫는 순간부터 2초 동안 이동 속도가 20% 오른다."},
+	]
+
+
+## 힘 빠진 적: an infected body's own blows are weaker while the virus is in it, the ones it has already
+## announced too.
+func _tick_weak(p: Player) -> void:
+	for e in p.world.enemies:
+		if e.dead:
+			continue
+		var on := e.stack_n(VIRUS) > 0
+		if on == e.has_meta(&"hacker_weak"):
+			continue
+		var k := 1.0 - TR_WEAK if on else 1.0 / (1.0 - TR_WEAK)
+		e.dmg *= k
+		for t in e.telegraphs:
+			t.amount *= k
+		if on:
+			e.set_meta(&"hacker_weak", true)
+		else:
+			e.remove_meta(&"hacker_weak")
+
+
+# --- legacies (taken as a sub job) --------------------------------------------------------------------------------------------------------
+
+func legacies() -> Array[Dictionary]:
+	return [
+		{
+			"id": &"virus", "kind": "trait", "name": "바이러스", "desc": "평타가 바이러스를 심는다. 피해 +3%씩",
+			"detail": "3개까지 쌓이고 하나당 내 피해가 3% 는다. 죽으면 가까운 한 명에게 옮는다.",
+			"apply": func(p: Player) -> void: _legacy(p, &"virus"),
+		},
+		{
+			"id": &"cursor", "kind": "basic", "name": "커서 쏘기", "desc": "평타 3번마다 커서가 나간다. 60%",
+			"detail": "세 번째 평타마다 커서 하나가 가까운 적에게 날아가 피해 60%를 준다.",
+			"apply": func(p: Player) -> void: _legacy(p, &"cursor"),
+		},
+		{
+			"id": &"quit", "kind": "skill", "name": "강제 종료", "desc": "가까운 다섯을 1초 멈춘다. 180%",
+			"detail": "가까운 적 5명을 창에 가둬 피해 180%를 주고 1초 멈춘다. 쿨 12초.",
+			"apply": func(p: Player) -> void: _legacy(p, &"quit"),
+		},
+	]
+
+
+## Every legacy of a run lives on ONE instance (kept in p.vars): it owns the hooks, the cursors and the
+## windows. The sub-job instance the player holds only draws.
+func _legacy(p: Player, which: StringName) -> void:
+	var host: Object = p.vars.get(&"hacker_legacy", null)
+	if host == null or not is_instance_valid(host):
+		host = self
+		p.vars[&"hacker_legacy"] = self
+	host.call(&"_legacy_on", p, which)
+
+
+func _legacy_on(p: Player, which: StringName) -> void:
+	_pl = p
+	_legacy_mode = true
+	var own := StringName("legacy_hacker_%s" % which)
+	p.off_owner(own)
+	match which:
+		&"virus":
+			p.on(&"pre_hit", _leg_pre_hit, own)
+			p.on(&"kill", _leg_kill, own)
+		&"cursor":
+			_leg_n = 0
+			p.on(&"basic_swing", _leg_swing, own)
+		&"quit":
+			p.on(&"update", _leg_update, own)
+			p.on(&"stage_start", _on_stage, own)
+			p.set_sub_skill("강제 종료", LEG_SK_CD, _leg_cast, &"sub_quit")
+
+
+func _leg_pre_hit(h: Hit, e: Enemy) -> void:
+	var n := e.stack_n(VIRUS)
+	if n > 0 and h.mult != 0.0:
+		var k := 1.0 + LEG_DMG * float(n)
+		h.mult *= k
+		h.flat *= k
+	if h.src == &"basic" and not h.echo:
+		e.add_stack(VIRUS, 1, LEG_MAX, V_DUR)
+
+
+func _leg_kill(_h: Hit, e: Enemy) -> void:
+	var n := e.stack_n(VIRUS)
+	if n > 0:
+		_jump(e, n, 1)
+
+
+func _leg_swing(_swing_id: int, _tag: StringName) -> void:
+	_leg_n += 1
+	if _leg_n < LEG_EVERY:
+		return
+	_leg_n = 0
+	G.world.defer(0.1, _leg_shot)
+
+
+func _leg_shot() -> void:
+	var p := _pl
+	if p == null or not is_instance_valid(p) or p.dead:
+		return
+	var e := G.world.nearest_enemy(p.position, LEG_RANGE)
+	if e == null:
+		return
+	var from := Vector2(-6.0 * float(p.facing), -112.0)
+	_node().send(p.position, from, e, e.position, K_LEG, 0, LEG_MULT, 40.0 * (-1.0 if e.position.x >= p.position.x else 1.0), 0)
+	Sfx.play(&"ui_tap", 0.6, 1.2)
+
+
+func _leg_update(_dt: float) -> void:
+	_tick_wins(_pl)
+
+
+func _leg_cast(p: Player) -> Dictionary:
+	if _quit_list(p).is_empty():
+		Sfx.play(&"ui_deny", 0.7)
+		return {}
+	var base: PackedFloat32Array = p.job.stance if p.job != null else Rig.STANCE
+	if _leg_act.is_empty() or _leg_base != base:
+		_leg_base = base
+		_leg_act = {
+			"id": &"hacker_sub_quit", "kind": &"sub", "dur": LEG_SK_LEN * F, "aspd": false, "clip": _leg_clip(base), "move": 0.3, "legs": false,
+			"aim_range": 700.0, "aim_pose": 0.0, "cancel": 0.72, "plant": true,
+			"events": [{"t": 4.0 / LEG_SK_LEN, "fn": _quit_open}, {"t": LEG_SK_T / LEG_SK_LEN, "fn": _quit_shut}],
+		}
+	return _leg_act
+
+
+## The same bite with empty hands: both arms long and wide apart, then clapped together.
+static func _leg_clip(base: PackedFloat32Array) -> Array:
+	return Rig.clip(base, [
+		{"t": 0.0, "p": {"torso": 8, "squash": -0.08, "armF": 60, "elbowF": 60, "legF": 30, "kneeF": 32, "legB": -22, "kneeB": 8}},
+		{"t": 9.0 / LEG_SK_LEN, "p": {"torso": -14, "spine": -12, "twist": -4, "squash": 0.08, "rootX": -6, "head": 8, "armF": 158, "elbowF": 14, "legF": 32, "kneeF": 6,
+			"legB": -18, "kneeB": 16}, "e": "out_quad"},
+		{"t": 17.0 / LEG_SK_LEN, "p": {"torso": -19, "spine": -14, "twist": -5, "squash": 0.05, "rootX": -9, "head": 10, "armF": 166, "elbowF": 16, "legF": 36, "kneeF": 6,
+			"legB": -17, "kneeB": 26}},
+		{"t": LEG_SK_T / LEG_SK_LEN, "p": {"torso": 36, "spine": 22, "twist": 8, "squash": -0.16, "rootX": 9, "head": -10, "armF": 54, "elbowF": 12, "legF": 56, "kneeF": 64,
+			"legB": -40, "kneeB": 2, "strAF": 0.12}, "e": "in_cubic", "smear": 1},
+		{"t": 26.0 / LEG_SK_LEN, "hold": true, "p": {"torso": 38}},
+		{"t": 34.0 / LEG_SK_LEN, "p": {"torso": 14, "spine": 8, "rootX": 4, "armF": 40, "elbowF": 40, "legF": 38, "kneeF": 38, "legB": -28, "kneeB": 2}, "e": "out_back"},
+		{"t": 1.0, "p": {}, "e": "in_out_quad"},
+	])
+
+
+# --- sounds ----------------------------------------------------------------------------------------------------------------------------------
+
+func _snd_key(k: int) -> void:
+	match k:
+		K_B1:
+			Sfx.play(&"ui_tap", 1.0, 0.8)
+			Sfx.play(&"thrust", 0.4, 1.5)
+		K_B2:
+			Sfx.play(&"ui_tap", 0.8, 1.0)
+			Sfx.play(&"swing", 0.5, 1.4)
+		K_B3A:
+			Sfx.play(&"ui_tap", 1.0, 1.0)
+		_:
+			Sfx.play(&"ui_confirm", 0.6, 1.0)
+			Sfx.play(&"hit_heavy", 0.35, 1.5)
+
+
+func _snd_shut() -> void:
+	Sfx.play(&"shield_break", 0.7, 0.8)
+	Sfx.play(&"hit_heavy", 0.9, 0.9)
+
+
+# ================================================ LOOK ====================================================================================
+
+const WIN_OUT := 0.12                # seconds a window takes to go
+const TRAIL_N := 7
+static var _trail: PackedVector2Array = Ink.open_curve(PackedVector2Array([Vector2.ZERO, Vector2.ONE]), TRAIL_N - 1)
+
+
+func _awake() -> bool:
+	return awakened or _look_awake
+
+
+func _is_hero(ci: CanvasItem, j: Rig.Joints) -> bool:
+	var p := G.player
+	return p != null and ci == p and (p.dead or j == p.j)
+
+
+## 0..1: how far the second screen and the microphone are out (with a little overshoot when they come).
+func _grown() -> float:
+	if not _awake():
+		return 0.0
+	var u := (G.t - _grow_t) / 0.16
+	if u >= 1.0 or u < 0.0:
+		return 1.0
+	return u * (2.1 - 1.1 * u)
+
+
+func draw_back(ci: CanvasItem, j: Rig.Joints) -> void:
+	Look.laptop(ci, j, _grown() if _is_hero(ci, j) else (1.0 if _awake() else 0.0))
+
+
+func draw_front(ci: CanvasItem, j: Rig.Joints) -> void:
+	Look.headphones(ci, j, _grown() if _is_hero(ci, j) else (1.0 if _awake() else 0.0))
+
+
+## On another main job: the headphones hang round his neck.
+func draw_accessory(ci: CanvasItem, j: Rig.Joints) -> void:
+	Look.neck(ci, j)
+
+
+# --- cursors, windows ------------------------------------------------------------------------------------------------------------------------
+
+func _draw_cursor(ci: CanvasItem, i: int, at: Vector2) -> void:
+	var node := _node_ref
+	var k := node.kind[i]
+	var d := node.dir[i]
+	var u := node.part(i)
+	var size := 1.5
+	var fill := Pal.LIGHT
+	match k:
+		K_B3A, K_B3B: size = 1.65
+		K_SIDE, K_BOUNCE, K_LEG: size = 1.25
+		K_HOP:
+			size = 0.95
+			fill = Pal.HACKER
+	# the trail: the last stretch of the bow it flew, one stroke
+	if u > 0.06:
+		var from := maxf(u - 0.40, 0.0)
+		for q in TRAIL_N:
+			_trail[q] = node.seen_at(i, lerpf(u, from, float(q) / float(TRAIL_N - 1))) - d * (Look.CURSOR_L * 0.7 * size * (1.0 - float(q) / float(TRAIL_N - 1)))
+		Ink.path(ci, _trail, 4.2 * size, Pal.HACKER, 0.8)
+	Look.cursor(ci, at, d, size, fill, 2.6 if k != K_HOP else 2.0)
+
+
+## Every window he has on somebody: wide open while he lifts the laptop, snapped tight with its lid, and at
+## the end it folds into a line.
+func _draw_wins(ci: CanvasItem) -> void:
+	if _w_n <= 0:
+		return
+	for i in WINS:
+		if _w_live[i] == 0:
+			continue
+		var half := _w_half[i]
+		var c := _w_at[i] + Vector2(0.0, -half.y + 9.0)
+		var k := 1.0
+		var lw := 3.4
+		if _w_snap[i] == INF:
+			var u := clampf((G.t - _w_t0[i]) / 0.13, 0.0, 1.0)
+			k = 1.24 * (0.5 + 0.5 * (1.0 - (1.0 - u) * (1.0 - u))) - 0.06 * clampf((G.t - _w_t0[i] - 0.13) / 0.2, 0.0, 1.0)
+			lw = 3.0
+		else:
+			var u := clampf((G.t - _w_snap[i]) / 0.14, 0.0, 1.0)
+			k = 1.0 - 0.13 * sin(u * PI) * (1.0 - u * 0.4)
+		var sz := half * k
+		var out := (G.t - _w_end[i]) / WIN_OUT
+		if out > 0.0:
+			var v := clampf(1.0 - out, 0.0, 1.0)
+			sz = Vector2(half.x * (1.0 + 0.25 * (1.0 - v)), maxf(half.y * v * v, 3.0))
+		Look.window(ci, c, sz, 12.0, Pal.HACKER, lw)
+
+
+# --- effects (every G.fx call lives here) ------------------------------------------------------------------------------------------------------
+
+## A key went down: two short strokes jump off the laptop.
+func _fx_key(p: Player, k: int) -> void:
+	var at := p.to_world(B_FROM[k] + Vector2(-10.0, 4.0))
+	var n := 3 if k == K_B3B else 2
+	for i in n:
+		var d := Vector2(float(p.facing) * (0.2 + 0.4 * float(i)), -1.0).normalized()
+		G.fx.line(at + d * 26.0, at + d * (38.0 if k != K_B3B else 46.0), Pal.DARK, 3.2, 0.08)
+	if k == K_B3B:
+		G.fx.dust(p.position + Vector2(10.0 * float(p.facing), 0.0), 4, 130.0)
+		G.fx.shake(0.12)
+
+
+## The click itself: the pointer sits on the spot for a moment, pressed small, and three short strokes jump
+## off its tip.
+func _fx_click(e: Enemy, d: Vector2, k: int) -> void:
+	var at := e.position + Vector2(0.0, Cursors.CHEST)
+	var size := 1.65 if k == K_B3B else (1.5 if k <= K_B3A else 1.25)
+	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
+		var s := size * (0.74 + 0.36 * sin(minf(t * 1.6, 1.0) * PI * 0.5)) if t < 0.7 else size * (1.1 - (t - 0.7) * 2.2)
+		var q := minf(1.0, t / 0.45)
+		for i in 3:
+			var a := d.rotated((float(i) - 1.0) * 0.75)
+			Ink.taper(ci, at + a * lerpf(9.0, 20.0, t), at + a * lerpf(14.0, 34.0, q), 4.6 * (1.0 - t * 0.5), 2.4, Pal.HACKER)
+		Look.cursor(ci, at, d, maxf(s, 0.3), Pal.LIGHT, 2.6), 0.15)
+
+
+## The window of a double click: it jumps open from the spot that was clicked on and shuts. Behind the figures:
+## he often stands inside it.
+func _fx_window(at: Vector2, r: float) -> void:
+	var c := at + Vector2(0.0, Cursors.CHEST)
+	var half := Vector2(r * 0.9, r * 0.6)
+	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
+		var k := Vector2.ONE
+		if t < 0.34:
+			var u := t / 0.34
+			k = Vector2.ONE * (u * (2.24 - 1.24 * u))
+		elif t > 0.72:
+			var v := 1.0 - (t - 0.72) / 0.28
+			k = Vector2(1.0 + 0.1 * (1.0 - v), v * v)
+		Look.window(ci, c, Vector2(maxf(half.x * k.x, 5.0), maxf(half.y * k.y, 3.0)), 14.0, Pal.HACKER, 3.6), 0.24, true)
+
+
+## Viruses have arrived in the next one.
+func _fx_infect(e: Enemy) -> void:
+	var at := e.position + Vector2(0.0, Cursors.CHEST)
+	for i in 3:
+		var d := Vector2.from_angle(-PI * 0.5 + (float(i) - 1.0) * 0.8)
+		G.fx.line(at + d * 14.0, at + d * 26.0, Pal.HACKER, 3.4, 0.1)
+	Sfx.play(&"mark_pop", 0.3, 1.5)
+
+
+func _fx_quit_open(p: Player) -> void:
+	G.fx.dust(p.position, 3, 90.0)
+
+
+## The lid is down: a few hard strokes off both sides of it.
+func _fx_quit_shut(p: Player, n: int) -> void:
+	var fx := G.fx
+	var at := p.to_world(Vector2(22.0, -38.0))
+	for i in 4:
+		var d := Vector2(float(p.facing) * [1.0, 0.75, -0.55, -0.95][i], [-0.25, -0.9, -1.0, -0.4][i]).normalized()
+		fx.line(at + d * 30.0, at + d * [58.0, 50.0, 48.0, 56.0][i], Pal.HACKER if i % 2 == 0 else Pal.DARK, 5.0, 0.12)
+	fx.dust(p.position, 5, 150.0)
+	fx.shake(0.35 if n > 0 else 0.15)
+	fx.kick(Vector2.DOWN, 6.0)
+	if n > 0:
+		G.world.add_hitstop(0.06)
+		G.haptic(2)
+
+
+func _fx_burst(at: Vector2, r: float) -> void:
+	G.fx.burst(at + Vector2(0.0, -24.0), r * 0.62, Pal.HACKER, Pal.LIGHT, 0.14)
+	G.fx.ring(at, r * 0.4, r, 0.18, Pal.HACKER, 7.0, 0.8)
+	Sfx.play(&"explosion_s", 0.6, 1.4)
+
+
+func _fx_cine_begin(p: Player) -> void:
+	G.fx.dim(0.6)
+	G.fx.letterbox(true)
+	G.fx.base_zoom = 1.25
+	G.fx.ring(p.position, 150.0, 24.0, 0.22, Pal.HACKER, 5.0)
+
+
+func _fx_cine_tap(p: Player) -> void:
+	_fx_key(p, K_B1)
+
+
+func _fx_cine_grow(p: Player) -> void:
+	var at := p.to_world(Vector2(43.0, -50.0))
+	G.fx.burst(at, 56.0, Pal.HACKER, Pal.LIGHT, 0.15)
+	G.fx.sparks(at, Vector2.UP, 8, Pal.HACKER, 420.0, 1.6, 0.24, 4.0)
+	G.fx.dust(p.position, 6, 150.0)
+	G.fx.shake(0.4)
+
+
+func _fx_cine_shut(p: Player) -> void:
+	G.fx.base_zoom = 1.0
+	G.fx.ring(p.position, 30.0, 560.0, 0.34, Pal.HACKER, 12.0, 1.0)
+	G.fx.ring(p.position, 20.0, 380.0, 0.4, Pal.DARK, 6.0, 1.0)
+	G.fx.shake(0.9)
+	G.fx.flash(Pal.LIGHT, 0.4, 0.2)
+	G.fx.dim(0.0)
