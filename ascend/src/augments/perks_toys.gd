@@ -25,6 +25,7 @@ const SLIP_MORE := 2                # so many beside him he takes down with him
 const SLIP_BIG := 0.3               # elites, big ones and bosses only stumble
 const SLIP_SLIDE := 46.0
 const SLIP_GAP := 1.6               # nobody slips again sooner than this
+const BANANA := Color("ffe95c")    # a banana is yellow whoever eats it (lemon, well away from the gold of a reward)
 const M_SLIP := &"toy_slip"         # enemy meta: it does not slip again before this world time
 # 물풍선
 const SPLASH_SEE := 460.0
@@ -158,7 +159,7 @@ static func _out(p: Player, kind: Variant) -> Array[Toy]:
 
 ## Too big to be thrown about.
 static func _big(e: Enemy) -> bool:
-	return e.is_boss or e.is_elite or e.is_champ
+	return e.big()
 
 
 ## Is the round on: he is on his feet and may do things?
@@ -218,14 +219,14 @@ class Peel extends Toy:
 	func _draw() -> void:
 		shade(23.0, lift)
 		if age < FLY:
-			pic(PerksToys.A_PEEL, 0, Vector2(0.0, -lift - 8.0), PEEL_R, Vector2.ONE, age * -15.0 * side)
+			pic(PerksToys.A_PEEL, 0, Vector2(0.0, -lift - 8.0), PEEL_R, Vector2.ONE, age * -15.0 * side, PerksToys.BANANA)
 			return
 		var t := age - FLY
 		var f := 1 if t < 0.1 else 2 + boil(2, 5.0)
 		var sq := Vector2(1.0 + 0.16 * maxf(0.0, 1.0 - t / 0.2), 1.0 - 0.12 * maxf(0.0, 1.0 - t / 0.2))
 		if gone >= 0.0:
 			sq *= 1.0 - gone / 0.1
-		pic(PerksToys.A_PEEL, f, Vector2.ZERO, PEEL_R, sq)
+		pic(PerksToys.A_PEEL, f, Vector2.ZERO, PEEL_R, sq, 0.0, PerksToys.BANANA)
 
 
 ## Somebody is off his feet: they shoot out in front of him, he sits down hard, lies there with his feet up and
@@ -312,7 +313,7 @@ static func _fall(p: Player, e: Enemy, at: Vector2, more: int = SLIP_MORE) -> vo
 		return
 	G.fx.play_line(A_SKID, at - d * 16.0, at + d * (SLIP_SLIDE + 14.0), 13.0, 0.2, {"ground": true})
 	# the peel shoots out behind him
-	G.fx.custom(_peel_off.bind(at, -d, p.job_accent()), 0.3)
+	G.fx.custom(_peel_off.bind(at, -d, BANANA), 0.3)
 	_sfx(&"swing_2", 0.35, 1.7)
 
 
@@ -344,7 +345,7 @@ static func _slip(p: Player) -> void:
 		_put(p, t, t.from), OWNER)
 	p.on(&"draw_front", func(ci: CanvasItem, j: Rig.Joints) -> void:
 		if int(s.bite) >= 0 and not p.dead:
-			Brush.put(ci, A_BITE, int(s.bite), 0, j.p[Rig.J_HEAD] + Vector2(j.head_r * 0.8, j.head_r * 0.42), Vector2.RIGHT.rotated(0.08 * sin(G.t * 26.0)), 18.0, p.job_accent()), OWNER)
+			Brush.put(ci, A_BITE, int(s.bite), 0, j.p[Rig.J_HEAD] + Vector2(j.head_r * 0.8, j.head_r * 0.42), Vector2.RIGHT.rotated(0.08 * sin(G.t * 26.0)), 18.0, BANANA), OWNER)
 
 
 # --- 물풍선: every skill comes with a water balloon ----------------------------------------------------------------------

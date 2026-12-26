@@ -211,7 +211,7 @@ static func _balloon(p: Player) -> void:
 				var d := e.position - p.position
 				if d.length_squared() < 1.0:
 					d = Vector2(float(p.facing), 0.0)
-				if not e.is_boss:
+				if not e.leads():
 					e.knockback(d, AIR_PUSH * (0.4 if PerksToys._big(e) else 1.0), 18.0)
 				e.stun(AIR_STUN)), OWNER)
 
@@ -515,12 +515,12 @@ class Finger extends PerksToys.Toy:
 
 	func _flick(e: Enemy) -> void:
 		var big := PerksToys._big(e)
-		var t := sec * (PerksToysMore.FLICK_ELITE if big and not e.is_boss else 1.0)
+		var t := sec * (PerksToysMore.FLICK_ELITE if big and not e.leads() else 1.0)
 		e.stun(t)
 		e.hit_blink(Pal.LIGHT, Pal.DARK, 0.034)
 		e.hit_squash(way, 0.3)
 		e.hit_reel(way, 0.5)
-		if not e.is_boss:
+		if not e.leads():
 			e.knockback(way, 40.0 if big else 120.0, 24.0)
 		var d := PerksToysMore.Dizzy.new()
 		d.who = who

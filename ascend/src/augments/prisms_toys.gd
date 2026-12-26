@@ -477,7 +477,7 @@ static func _loop_strike(p: Player, inside: Array[Enemy], mid: Vector2) -> void:
 	G.haptic(2)
 	p.world.strike_list(live, h)
 	for e in live:
-		if e.dead or e.is_boss or e.armored():
+		if e.dead or e.leads() or e.armored():
 			continue
 		var v := mid - e.position
 		var way := minf(v.length() * LOOP_PULL, LOOP_PULL_MAX)
@@ -642,7 +642,7 @@ static func _copycat(p: Player) -> void:
 		if h.echo:
 			return
 		var worth := PrismsMore._worth(p, h)
-		if e.is_boss or e.is_elite:
+		if e.big():
 			worth /= maxf(p.stats.get_stat(&"big_dmg"), 0.01)      # every blow is weighed again by whom it hits
 		st.due.append([G.t + COPY_LATE, e.get_instance_id(), worth * COPY_SHARE, e.position - p.position, h.crit, h.swing_id]), PRISM)
 	p.on(&"stage_start", func(_stage: int) -> void:
@@ -1557,7 +1557,7 @@ static func _thickest(p: Player, last: Vector2) -> Vector2:
 		var n := 0.0
 		for o in p.world.enemies:
 			if not o.dead and o.targetable and o.position.distance_squared_to(e.position) < 150.0 * 150.0:
-				var w := 2.0 if o.is_boss or o.is_elite else 1.0
+				var w := 2.0 if o.big() else 1.0
 				mid += o.position * w
 				n += w
 		# (of two that are alike the nearer one)
@@ -1716,7 +1716,7 @@ static func _rocket(p: Player) -> void:
 	st.owed = 1                          # the first one stands there from the beginning
 	p.on(&"kill", func(_h: Hit, _e: Enemy) -> void: add.call(1), PRISM)
 	p.on(&"hit", func(h: Hit, e: Enemy) -> void:
-		if not (e.is_boss or e.is_elite) or h.killed or h.tag == &"prism_rocket":
+		if not e.big() or h.killed or h.tag == &"prism_rocket":
 			return
 		# the big ones do not fall that fast: every 8 % of their health counts as one
 		var key := e.get_instance_id()
@@ -1819,7 +1819,7 @@ class Tie extends Node2D:
 			tug += dt
 			for i in ids.size():
 				var e := Prisms._alive(ids[i])
-				if e != null and not e.is_boss and not e.armored():
+				if e != null and not e.leads() and not e.armored():
 					e.position = e.position.move_toward(goal, 900.0 * dt * smoothstep(0.0, 0.5, tug / ROPE_TUG)) if e.position.distance_to(goal) > e.radius + 8.0 else e.position
 			if tug >= ROPE_TUG:
 				dead = true
@@ -1842,8 +1842,8 @@ class Tie extends Node2D:
 			if over <= 0.0:
 				continue
 			var step := d.normalized() * minf(over, 260.0 * dt)
-			var fa := not a.is_boss and not a.armored()
-			var fb := not b.is_boss and not b.armored()
+			var fa := not a.leads() and not a.armored()
+			var fb := not b.leads() and not b.armored()
 			if fa:
 				a.position += step * (0.5 if fb else 1.0)
 			if fb:
@@ -1860,7 +1860,7 @@ class Tie extends Node2D:
 		goal = to
 		for id in ids:
 			var e := Prisms._alive(id)
-			if e != null and (e.is_boss or e.armored()):
+			if e != null and (e.leads() or e.armored()):
 				goal = e.position        # (that one does not move: the others go to it)
 
 	func _draw() -> void:
@@ -1869,7 +1869,7 @@ class Tie extends Node2D:
 
 
 static func _rope_trips(e: Enemy, d: Vector2) -> void:
-	if e.is_boss or e.armored():
+	if e.leads() or e.armored():
 		return
 	e.add_slow(0.45, 0.5)
 	e.pop_squash(1.3, 0.72)
@@ -1916,7 +1916,7 @@ static func _rope(p: Player) -> void:
 		# (the share is of what was dealt; it goes through the damage multiplier again, and one of the big ones
 		# through 보스 사냥 again: take both out)
 		var worth := h.amount * ROPE_SHARE / maxf(p.stats.get_stat(&"dmg_mul"), 0.01)
-		if e.is_boss or e.is_elite:
+		if e.big():
 			worth /= maxf(p.stats.get_stat(&"big_dmg"), 0.01)
 		if worth <= 0.0:
 			return
