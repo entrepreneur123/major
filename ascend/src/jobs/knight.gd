@@ -1155,7 +1155,6 @@ func _fx_cine_plant(p: Player) -> void:
 
 func _fx_cine_grow(p: Player) -> void:
 	_fx_ring_out(p, 62.0)
-	G.fx.play(A_READY, p.to_world(p.j.p[Rig.J_HEAD]), Vector2(float(p.facing), 0.0), 50.0, 0.2, {"col": Pal.KNIGHT, "flip": p.facing < 0})
 
 
 func _fx_cine_raise(p: Player) -> void:
