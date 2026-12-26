@@ -241,68 +241,67 @@ def hit(f, v):
 
 
 def suits(f, v):
-    """What was on the card. Hand 0: the diamond, put there with four quick strokes that miss each other's ends, a few
-    lines of plum in it: there · its sides fly off · the strokes alone. Hand 1: the card that holds somebody still hangs over him; three drawings
-    of it that take turns."""
+    """What was on the card. Hand 0: the diamond card slaps flat on the body · comes off by one corner · falls, on edge.
+    Hand 1: the card that holds somebody still hangs over him; three drawings of it that take turns."""
     p = Page(188, 194, 90 + 10 * v + f, (94, 97), 60)
     x, y = p.c
     if v == 0:
-        g = [0, 9, 20][f]
-        side = lambda a, b, dx, dy, w, c: p.stroke([(x + a[0] + dx * g, y + a[1] + dy * g), (x + (a[0] + b[0]) / 2 + dx * (g + 3), y + (a[1] + b[1]) / 2 + dy * (g + 3)), (x + b[0] + dx * g, y + b[1] + dy * g)], w, c, .1, [.35, .6, .8][f], .1)
-        if f < 2:
-            for i, (h, l) in enumerate(((-26, 15), (-8, 27), (10, 25), (28, 13))):
-                p.stroke([(x - l + 3 * g * .4, y + h + l * .55), (x, y + h), (x + l + g * .6, y + h - l * .6)], [13, 9][f], COL, .2, [.3, .7][f], .12, .2 * f)
-        side((3, -66), (-41, 5), -1, -.8, [12, 11, 8][f], INK)
-        side((-46, -6), (4, 62), -1, .8, [10, 9, 7][f], INK)
-        side((-5, 66), (43, -3), 1, .8, [13, 11, 8][f], INK)
-        side((46, 8), (-3, -60), 1, -.8, [10, 9, 7][f], INK)
+        if f == 0:
+            card(p, (x, y), 60, .16, 1.0, .05, 2, lw=6, pip_r=.74)
+            for a, r0, r1 in ((-2.5, 74, 92), (-.75, 72, 92), (.9, 74, 90), (2.35, 72, 88)):
+                p.dash(a, r0, r1, 8, INK, (x, y), .3, .6)
+        elif f == 1:
+            card(p, (x + 5, y - 6), 60, .34, .74, -.24, 2, lw=6, pip_r=.74, ear=.34)
+        else:
+            card(p, (x + 12, y + 14), 54, .95, .34, .42, 2, lw=5.6, pip_r=.74)
+            p.stroke([(x - 38, y - 58), (x - 24, y - 34), (x - 22, y - 12)], 7, INK, .6, .3, .1, .4)
     else:
         card(p, (x + [0, 2, -1][f], y + [0, -3, 1][f]), 62, [-.12, .1, .0][f], [.98, .9, .94][f], [.1, -.06, .03][f], 3, lw=6, pip_r=.66, ear=[0, .3, .16][f])
     return p
 
 
 def club(f, v):
-    """The clover bursts: three rough lumps of black paper on a stalk, wadded together · thrown apart, each torn off
-    its own way, white where it ripped · only the rags fly on · the last of them."""
+    """The clover card strikes and a whole house of cards goes up: a few of them still leaning on each other, hit from
+    below · thrown apart, every one turned another way, the clover printed on some, the plum back of others, one torn ·
+    further, thinner, on edge · scraps of them · the last. White paper; the only ink is what is printed on it."""
     p = Page(460, 420, 130 + f, (230, 216), 190)
     x, y = p.c
     R = p.rng.uniform
-
-    def lump(c, r, a, lw=7, k0=.3):
-        """A wad with a good piece ripped off; the rip looks along a: long uneven rags of white, a round back."""
-        ca, sa = math.cos(a), math.sin(a)
-        at = lambda u, z: (c[0] + (u * ca - z * sa) * r, c[1] + (u * sa + z * ca) * r)
-        back = [at(math.cos(b) * R(.95, 1.05), math.sin(b) * R(.95, 1.05)) for b in np.linspace(1.15, TAU - 1.15, 20)]
-        z = np.linspace(-.92, .92, 7)
-        o = [k0 + d * R(.8, 1.2) for d in (.02, .2, -.06, .3, .1, .26, .0)]
-        rag = [at(u, w) for u, w in zip(o, z)]
-        rag2 = [at(u + d, w * .9) for u, w, d in zip(o, z, (.02, .16, .3, .14, .26, .12, .02))]
-        p._fat(back + rag2, lw * .7, INK)
-        p.poly(back + rag2, WHT)
-        p.poly(back + rag, INK)
     if f == 0:
-        for c, r in (((x - 38, y + 14), 37), ((x + 3, y - 38), 40), ((x + 42, y + 12), 36)):
-            p.blot(c, r, INK, .09)
-        p.poly([(x - 14, y + 0), (x + 16, y + 0), (x + 16, y + 34), (x + 30, y + 80), (x + 6, y + 74), (x - 26, y + 84), (x - 12, y + 34)], INK)
-        for a, r0, r1 in ((-2.45, 86, 140), (-.55, 88, 150), (.62, 96, 142), (2.5, 94, 136)):
-            flick(p, a, r0, r1, 14, INK if r1 < 145 else COL)
-    elif f in (1, 2):
-        g = 1.0 if f == 1 else 1.44
-        s = 1.0 if f == 1 else .84
-        lump((x - 82 * g, y + 34 * g), 52 * s, -.5 + 1.1 * (f - 1))
-        lump((x + 6 * g, y - 84 * g), 55 * s, 1.75 - 1.3 * (f - 1))
-        lump((x + 92 * g, y + 22 * g), 48 * s, 3.5 + .9 * (f - 1))
-        p.poly_ink([(x - 8, y + 44 * g), (x + 2, y + 36 * g), (x + 9, y + 45 * g), (x + 24, y + 66 * g), (x + 34, y + 102 * g), (x + 4, y + 92 * g), (x - 28, y + 106 * g), (x - 14, y + 68 * g)], INK, 4)
-        for i, (a, r) in enumerate(((-2.35, 132), (-.62, 142), (.86, 136), (2.2, 130), (-1.2, 164))):
-            shred(p, polar((x, y), a, r * (1 + .2 * (f - 1))), 27 - 3 * f, a + i, COL if i % 2 == 0 else WHT, 5)
+        for a, r0, r1, w, c in ((-2.5, 92, 150, 13, INK), (-2.25, 100, 134, 9, COL), (-.42, 98, 160, 14, INK), (.5, 104, 148, 10, COL), (2.75, 96, 144, 12, INK)):
+            flick(p, a, r0, r1, w, c)
+        card(p, (x - 54, y + 26), 60, .42, .9, .06, None, COL, lw=7.5)
+        card(p, (x + 58, y + 30), 60, -.5, .86, -.08, 1, WHT, INK, 7.5, pip_r=.6)
+        card(p, (x + 4, y - 34), 66, .12, .96, .12, 1, WHT, INK, 8, pip_r=.62)
+    elif f == 1:
+        rp = _rip(R, .04, .2, 8, .1)
+        card(p, (x - 104, y + 62), 58, -.9, .9, .16, 1, WHT, INK, 7, pip_r=.6)
+        card(p, (x - 66, y - 76), 60, -.36, .8, -.2, None, COL, lw=7)
+        card(p, (x + 48, y - 104), 64, .5, .96, .14, 1, WHT, INK, 7.4, part=1, rip=rp, pip_r=.62)
+        card(p, (x + 78, y - 58), 64, .82, .92, .2, 1, WHT, INK, 7.4, part=-1, rip=rp, pip_r=.62)
+        card(p, (x + 116, y + 54), 56, 1.9, .84, .2, None, COL, lw=7)
+        card(p, (x + 6, y + 88), 54, 1.3, .62, -.3, 1, WHT, INK, 7, pip_r=.6)
+        for i, (a, r) in enumerate(((-2.7, 150), (-.3, 158), (.95, 150), (2.2, 156))):
+            shred(p, polar((x, y), a, r), 25, a + i, WHT if i % 2 else COL, 5)
+        flick(p, -1.55, 150, 196, 11, INK)
+        flick(p, 2.95, 158, 204, 10, INK)
+    elif f == 2:
+        card(p, (x - 148, y + 74), 54, -1.5, .6, .3, 1, WHT, INK, 6.6, pip_r=.6)
+        card(p, (x - 96, y - 112), 54, -.9, .34, -.36, None, COL, lw=6.6)
+        card(p, (x + 62, y - 142), 54, 1.0, .5, .3, None, WHT, lw=6.6)
+        card(p, (x + 142, y - 44), 56, 1.5, .8, .24, 1, WHT, INK, 6.8, ear=.3, pip_r=.6)
+        card(p, (x + 132, y + 92), 50, 2.6, .3, .4, None, COL, lw=6.4)
+        card(p, (x + 0, y + 138), 50, 1.9, .5, -.34, 1, WHT, INK, 6.4, pip_r=.6)
+        for i, (a, r) in enumerate(((-2.75, 172), (-.72, 180), (.2, 184), (1.1, 178), (2.35, 172))):
+            shred(p, polar((x, y), a, r), 22, a * 2 + i, WHT if i % 2 else COL, 4.8)
     elif f == 3:
-        for i, (a, r, k) in enumerate(((2.7, 158, 44), (-1.45, 160, 46), (.15, 164, 40))):
-            shred(p, polar((x, y), a, r), k, a * 2 + i, INK, 5, 8, .7)
-        for i, (a, r) in enumerate(((-2.4, 170), (-.7, 180), (.95, 168), (2.05, 162))):
-            shred(p, polar((x, y), a, r), 21, a * 3, COL if i % 2 else WHT, 4.8)
+        for i, (a, r, k) in enumerate(((2.7, 172, 40), (-1.5, 164, 38), (.12, 172, 38))):
+            shred(p, polar((x, y), a, r), k, a * 2 + i, COL if i == 1 else WHT, 5.4, 8, .6)
+        for i, (a, r) in enumerate(((-2.4, 178), (-.7, 180), (.95, 176), (2.05, 172))):
+            shred(p, polar((x, y), a, r), 23, a * 3, COL if i % 2 else WHT, 4.8)
     else:
-        for i, (a, r, k) in enumerate(((2.85, 178, 24), (-1.3, 180, 23), (.3, 184, 21), (-2.6, 180, 16), (1.3, 172, 16))):
-            shred(p, polar((x, y), a, r), k, a * 2 + i, INK if i < 2 else (COL if i % 2 else WHT), 4.4, 6, .5)
+        for i, (a, r, k) in enumerate(((2.85, 182, 24), (-1.3, 184, 23), (.3, 186, 21), (-2.6, 184, 16), (1.3, 178, 16))):
+            shred(p, polar((x, y), a, r), k, a * 2 + i, COL if i % 2 else WHT, 4.4, 6, .5)
     return p
 
 
@@ -619,7 +618,7 @@ def kept(k, fn):
 BOOK = {
     "hit": (kept(.7, hit), 5, 2, False),
     "suits": (kept(.8, suits), 3, 2, False),
-    "club": (kept(.5, club), 5, 1, False),
+    "club": (kept(.47, club), 5, 1, False),
     "sweep": (kept(.8, sweep), 3, 1, True),
     "spread": (kept(.8, spread), 3, 1, True),
     "tail": (tail, 3, 1, True),

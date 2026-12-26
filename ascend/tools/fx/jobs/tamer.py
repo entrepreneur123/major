@@ -1,8 +1,8 @@
 """조련사: a meadow, a throwing disc and a dog with nothing but nonsense in its head.
 
-Three hands draw here. The DISC leaves long loops, wound up and springy like a line somebody has scribbled without
-lifting the pen. The DOG is teeth, hair and paws. And whatever touches the floor touches GRASS: tufts, blades and
-clods of earth, that is his dust. No circle is closed, no ray is even, nothing glows.
+Three hands draw here. The DISC is a mower: its edge comes in flat, jumps off, and grass flies on from there. The DOG
+is teeth, hair and paws. And whatever touches the floor touches GRASS: tufts, blades and clods of earth, that is his
+dust. No circle is closed, no ray is even, nothing glows.
 """
 import math
 import numpy as np
@@ -22,15 +22,6 @@ def loop(c, r, a0, a1, sq=1.0, ang=0.0, slide=(0, 0), grow=0.0, n=30):
     x, y = np.cos(a) * rr + slide[0] * u, np.sin(a) * rr * sq + slide[1] * u
     ca, sa = math.cos(ang), math.sin(ang)
     return np.c_[c[0] + x * ca - y * sa, c[1] + x * sa + y * ca]
-
-
-def coil(p, pts, w, col=COL, lw=3.6, head=.14, tail=.5, dry=.0, press=None):
-    """The disc's line: a fat soft stroke in the job's colour, in ink on both sides, white paper left in its middle."""
-    p.stroke(pts, w, col, head, tail, .05, dry, line=INK, lw=lw, press=press)
-    q = curve(pts, 90)[14:62]
-    t = np.gradient(q, axis=0)
-    t /= np.maximum(np.hypot(t[:, 0], t[:, 1])[:, None], 1e-6)
-    p.stroke((q + np.c_[t[:, 1], -t[:, 0]] * w * .16)[::4], w * .24, WHT, .3, .5, .1)
 
 
 def blade(p, b, ang, ln, w, bend=.2, col=COL, lw=3.4, root=.34):
@@ -109,77 +100,49 @@ def paw(p, c, r, ang, col=INK, worn=0.0):
 
 # --- what lands ---------------------------------------------------------------------------------------------------------
 
-def spring(c, r, turns, pull, sq=.8, ang=0.0, start=2.6, m=1, n=64, grow=.0):
-    """A wound line pulled out along `ang`: as many turns as you like, one beside the other."""
-    u = np.linspace(0, 1, n)
-    a = (start - TAU * turns * u) * m
-    rr = r * (1 + grow * u)
-    x = np.cos(a) * rr * .62 + pull * (u - .5)
-    y = np.sin(a) * rr * sq
-    ca, sa = math.cos(ang), math.sin(ang)
-    return np.c_[c[0] + x * ca - y * sa, c[1] + x * sa + y * ca]
-
-
-def cord(p, pts, w, col=COL, lw=3.8, head=.15, tail=.4, hair=2):
-    """A line that lies over itself: drawn bit by bit, so that each turn runs on top of the last. hair = thin streaks of
-    paper towards its end, where the pen runs dry."""
-    n = 150
-    c = curve(pts, n)
-    u = np.linspace(0, 1, n)
-    d = np.gradient(c, axis=0)
-    nib = .52 + .68 * np.abs(np.sin(np.arctan2(d[:, 1], d[:, 0]) - .9)) ** 1.2          # a broad nib: thick this way, thin that way
-    k = np.minimum(np.clip(u / head, 0, 1) ** .7, np.clip((1 - u) / tail, 0, 1) ** .75) * nib * (1 + .12 * np.sin(u * 23 + p.rng.uniform(0, 6)))
-    step = 15
-    for i in range(0, n - 1, step):
-        a, b = i, min(n, i + step + 1)
-        back = max(0, a - 3)
-        if b - a < 4:
-            continue
-        for ww, cc, o in ((w, INK, a), (w, col, back)):
-            seg, q = c[o:b], k[o:b]
-            wd = q * ww + (2 * lw * (.45 + .6 * q) if cc is INK else 0)
-            p.stroke(seg, 1.0, cc, press=[(x, y) for x, y in zip(np.linspace(0, 1, len(q)), wd)], rough=.045, n=max(24, len(q) * 3))
-    for _ in range(hair):
-        i0 = int(n * p.rng.uniform(.30, .72))
-        i1 = min(n - 4, i0 + int(n * p.rng.uniform(.12, .24)))
-        t = np.gradient(c, axis=0)[i0:i1]
-        t /= np.maximum(np.hypot(t[:, 0], t[:, 1])[:, None], 1e-6)
-        o = p.rng.uniform(-.28, .28) * w
-        p.stroke((c[i0:i1] + np.c_[-t[:, 1], t[:, 0]] * o)[::3], max(2.0, w * .2), WHT, .3, .6, .1, n=40)
+def mown(p, b, ang, spread, rows, m):
+    """A handful of grass cut in one go and blown over: its blades start side by side, lie over one another and all bend
+    the same way, none as long as the next. rows = (where between the edges -1..1, length, width, bend, colour)"""
+    n = (-math.sin(ang), math.cos(ang))
+    for s, l, w, k, c in rows:
+        o = (b[0] + n[0] * s * 15, b[1] + n[1] * s * 15)
+        blade(p, o, ang + s * spread, l, w, k * m, c, 3.2, .3)
 
 
 def hit(f, v):
-    """The disc strikes and springs: its line lies wound tight on the body · is pulled out like a spring, one end lashing
-    · long and loose · in pieces that still turn · the last ends. (flies along +x)"""
-    p = Page(310, 250, 900 + 20 * v + f, (140, 125), 84)
+    """The disc mows: its edge comes in flat, jumps off the body, and the grass it carries along is thrown on · a big
+    handful of it, blown over, and a small one the other side · torn loose, turning over · a few blades · two that are
+    late. (flies along +x) Nothing in it runs round: the disc itself is seen in the air, this is what it does."""
+    p = Page(326, 256, 900 + 20 * v + f, (112, 128), 84)
     x, y = p.c
     m = -1 if v else 1
-    t = .16 * m
+    X = lambda a, b: (x + a, y + b * m)
     if f == 0:
-        cord(p, np.vstack([[(x - 66, y + 14 * m)], spring((x + 4, y), 52, 2.45, 62, .8, t, 3.0, m)]), 10, COL, 3.8, .1, .2, 2)
-        p.stroke([(x - 116, y + 10 * m), (x - 80, y + 4 * m), (x - 44, y)], 13, INK, .7, .12, .1, .3)
-        p.stroke([(x + 66, y - 36 * m), (x + 98, y - 54 * m)], 10, INK, .1, .8)
-        p.stroke([(x + 74, y + 26 * m), (x + 112, y + 30 * m)], 12, INK, .1, .8)
+        mown(p, X(20, 6), -.30 * m, .5, ((-.9, 62, 11, -.3, COL), (.8, 58, 10, .3, WHT), (.0, 84, 12, -.25, COL)), m)
+        p.stroke([X(-104, 34), X(-44, 26), X(4, 18), X(28, 2), X(36, -30), X(34, -58)], 25, INK, .75, .5, .1, .45)
+        p.stroke([X(-84, 26), X(-36, 19), X(4, 9), X(22, -8), X(28, -34)], 12, COL, .7, .5, .1, .2)
+        p.stroke([X(-96, 58), X(-40, 52), X(8, 46)], 8, INK, .7, .4, .1, .4)
     elif f == 1:
-        q = spring((x - 4, y), 78, 2.15, 132, .84, t, 2.9, m)
-        d = (q[-1] - q[-4]) / np.hypot(*(q[-1] - q[-4])) * 95
-        e, w = np.array([x + 150, y - 26 * m]), np.linspace(0, 1, 16)[1:, None]
-        lash = (1 - w) ** 3 * q[-1] + 3 * (1 - w) ** 2 * w * (q[-1] + d) + 3 * (1 - w) * w * w * (e + np.array([-16, 46 * m])) + w ** 3 * e
-        cord(p, np.vstack([q, lash]), 13, COL, 4.0, .1, .3, 5)
-        p.stroke(spring((x - 6, y + 4), 46, 1.2, 60, .84, t, 1.2, m), 6, INK, .1, .7, .1, .4)
-        p.stroke([(x - 96, y - 44 * m), (x - 124, y - 62 * m)], 9, INK, .1, .8)
+        mown(p, X(24, -8), -.42 * m, .52, ((-1.0, 76, 11, -.34, COL), (1.0, 92, 11, .10, WHT), (-.5, 108, 12, -.32, WHT), (.55, 128, 13, -.16, COL), (.05, 146, 14, -.28, COL)), m)
+        mown(p, X(14, 30), .72 * m, .42, ((-.7, 62, 10, .3, COL), (.8, 44, 9, .34, COL), (.1, 78, 11, .3, WHT)), m)
+        p.stroke([X(-66, 32), X(-22, 25), X(10, 14), X(28, -8), X(34, -46), X(26, -84)], 15, INK, .7, .6, .12, .6)
+        p.stroke([X(-34, 21), X(4, 11), X(20, -10), X(26, -44)], 7, COL, .6, .6, .1, .3)
+        clod(p, X(112, 46), 8)
+        clod(p, X(134, -74), 6)
     elif f == 2:
-        cord(p, spring((x + 8, y), 92, 1.15, 104, .86, t, 3.3, m, 40), 10.5, COL, 3.4, .2, .5, 6)
-        cord(p, spring((x + 62, y + 4 * m), 84, .72, 60, .86, t, 1.0, m, 30), 9, COL, 3.2, .2, .6, 4)
-        p.stroke(spring((x - 24, y - 6 * m), 58, .8, 40, .86, t, 5.0, m, 30), 5, INK, .2, .7, .1, .5)
+        p.stroke([X(18, 14), X(34, -12), X(38, -48), X(28, -82)], 7, INK, .5, .6, .1, .6)
+        tuft(p, X(92, -44), -.30 * m, 72, 4, 11, .42, 9)
+        tuft(p, X(72, 46), .85 * m, 50, 3, 10, .45, 8)
+        for a, b, g, l, w, k, c in ((78, 2, .12, 66, 12, .5, WHT), (150, 12, -.3, 40, 11, -.5, COL), (52, -84, -.9, 40, 11, .4, COL)):
+            straw(p, X(a, b), g * m, l, w, k * m, c, 3)
+        clod(p, X(126, 50), 5)
     elif f == 3:
-        cord(p, spring((x - 8, y - 70 * m), 27, 1.35, 44, .8, -.5 * m, 3.6, m, 40), 6.5, COL, 2.8, .25, .5, 1)
-        cord(p, spring((x + 92, y + 40 * m), 25, 1.2, 52, .8, .4 * m, 2.0, m, 40), 6.5, COL, 2.8, .25, .5, 1)
-        p.stroke(spring((x + 116, y - 44 * m), 17, .8, 34, .8, -.4 * m, 3.2, m, 24), 4.5, INK, .3, .6)
-        p.stroke(spring((x - 44, y + 70 * m), 14, .7, 26, .8, .6 * m, 2.6, m, 24), 4, INK, .3, .6)
+        for a, b, g, l, w, k, c in ((116, -60, -.5, 50, 12, .5, COL), (96, 56, .8, 42, 12, .4, COL), (146, -6, .2, 38, 11, -.6, WHT), (66, -86, -.5, 30, 10, .5, COL)):
+            straw(p, X(a, b), g * m, l, w, k * m, c, 2.8)
+        clod(p, X(140, 42), 5)
     else:
-        p.stroke(spring((x + 4, y - 92 * m), 15, .75, 30, .8, -.5 * m, 3.4, m, 24), 5, COL, .3, .6, line=INK, lw=2.4)
-        p.stroke(spring((x + 124, y + 62 * m), 13, .7, 28, .8, .5 * m, 2.4, m, 24), 4.5, INK, .3, .6)
+        straw(p, X(118, 64), 1.0 * m, 34, 11, .5 * m, COL, 2.6)
+        straw(p, X(146, -48), -.1 * m, 32, 10, -.5 * m, WHT, 2.6)
     return p
 
 

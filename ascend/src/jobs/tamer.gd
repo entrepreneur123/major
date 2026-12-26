@@ -177,9 +177,9 @@ static var C_WIN: Array = Rig.clip(STANCE_T, [
 	Keys.k(0.09, [22, 50, 74], [-24, 56, 40], {"torso": 12, "spine": 10, "head": 2, "squash": -0.12, "legF": 32, "kneeF": 36, "legB": -24, "kneeB": 18, "rootX": 1}, "out_quad"),
 	Keys.k(W_TOSS, [128, 12, 140], [-44, 40, 30], {"torso": -8, "spine": -8, "head": -12, "squash": 0.10, "legF": 16, "kneeF": 2, "legB": -16, "kneeB": 3, "rootX": -1, "strAF": 0.12}, "in_quad"),
 	Keys.k(0.25, [30, 20, -10], [62, 34, 26], {"torso": -4, "spine": -8, "head": -14, "twist": -3, "squash": 0.05, "legF": 20, "kneeF": 6, "legB": -18, "kneeB": 8, "rootX": -1}, "in_out_quad"),
-	Keys.k(W_CATCH, [-62, 26, -78], [128, 14, 60], {"torso": 11, "spine": -14, "head": -12, "twist": -7, "hips": 3, "squash": -0.08, "legF": 35, "kneeF": 2, "legB": -13, "kneeB": 35, "rootX": -7, "strAB": 0.16}, "in_quad"),
-	Keys.k(0.46, [-56, 34, -72], [134, 10, 60], {"torso": 5, "spine": -16, "head": -8, "twist": -8, "hips": 3, "squash": 0.04, "legF": 36, "kneeF": 1, "legB": -12, "kneeB": 36, "rootX": -7, "strAB": 0.08}, "out_back"),
-	Keys.k(W_OUT, [-58, 32, -74], [130, 13, 60], {"torso": 6, "spine": -15, "head": -9, "twist": -8, "hips": 3, "squash": 0.01, "legF": 36, "kneeF": 1, "legB": -12, "kneeB": 36, "rootX": -7, "strAB": 0.05}, "in_out_sine"),
+	Keys.k(W_CATCH, [-104, 16, -78], [128, 14, 60], {"torso": 11, "spine": -14, "head": -12, "twist": -7, "hips": 3, "squash": -0.08, "legF": 35, "kneeF": 2, "legB": -13, "kneeB": 35, "rootX": -7, "strAB": 0.16}, "in_quad"),
+	Keys.k(0.46, [-98, 22, -72], [134, 10, 60], {"torso": 5, "spine": -16, "head": -8, "twist": -8, "hips": 3, "squash": 0.04, "legF": 36, "kneeF": 1, "legB": -12, "kneeB": 36, "rootX": -7, "strAB": 0.08}, "out_back"),
+	Keys.k(W_OUT, [-100, 20, -74], [130, 13, 60], {"torso": 6, "spine": -15, "head": -9, "twist": -8, "hips": 3, "squash": 0.01, "legF": 36, "kneeF": 1, "legB": -12, "kneeB": 36, "rootX": -7, "strAB": 0.05}, "in_out_sine"),
 	Keys.k(0.88, [-6, 58, 30], [30, 60, 46], {"torso": 5, "spine": 2, "head": -2, "twist": -2, "squash": -0.04, "legF": 24, "kneeF": 12, "legB": -16, "kneeB": 12, "rootX": -2}, "in_out_quad"),
 	{"t": 1.0, "p": {}, "e": "out_quad"},
 ], {"lag": {"head": 0.03}})
@@ -1295,7 +1295,7 @@ func draw_accessory(ci: CanvasItem, j: Rig.Joints) -> void:
 	Look.disc(ci, c, 9.5 * j.s, ax, 0.62, 0.5)
 
 
-# --- his own drawings (tools/fx/jobs/tamer.py): grass, teeth and the disc's long loops ---------------------------------
+# --- his own drawings (tools/fx/jobs/tamer.py): grass, teeth and what the disc mows ----------------------------------
 static var A_HIT := Brush.art(&"tamer", &"hit")
 static var A_TRAIL := Brush.art(&"tamer", &"trail")
 static var A_FLING := Brush.art(&"tamer", &"fling")
@@ -1385,7 +1385,7 @@ func _fx_cine_begin(p: Player) -> void:
 	_fx_meadow(p.position, 190.0, 34.0, 13, 17.0, 0.36, 0.4)
 
 
-## The band's end springs out of the hat like a line that was wound up in it.
+## The band's end springs out of the hat, and the straw that was stuck in it flies off behind.
 func _fx_cine_band(p: Player) -> void:
 	var f := float(p.facing)
 	G.fx.play(A_HIT, p.to_world(p.j.p[Rig.J_HEAD]) + Vector2(-f * 26.0, -18.0), Vector2(-f, -0.45).normalized(), 34.0, 0.28, {"col": Pal.TAMER, "under": true, "hand": 1})

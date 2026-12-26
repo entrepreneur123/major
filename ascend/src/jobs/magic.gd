@@ -1558,21 +1558,21 @@ func _fx_flick(at: Vector2, d: Vector2) -> void:
 	G.fx.play(A_FLICK, at, Vector2(1.0 if d.x <= 0.0 else -1.0, 0.0), 25.0, 0.2, {"col": Pal.MAGIC, "flip": d.x > 0.0, "under": true})
 
 
-## What the card was, on the body it struck: straight through it, or its own suit, big, for a moment.
+## What the card was, on the body it struck: straight through it, or stuck on it for a moment, its suit to be seen.
 func _fx_card_hit(e: Enemy, d: Vector2, f: int, two: bool) -> void:
 	var at := e.position + Cards.CHEST
 	if f == Look.SPADE or f == Look.FOUR:
 		G.fx.play_line(A_SWEEP, at - d * 40.0, at + d * 82.0, 42.0, 0.14, {"col": Pal.MAGIC})
 	if f == Look.DIAMOND or f == Look.FOUR:
-		_fx_suit(at, 52.0 if two else 40.0)
+		_fx_suit(at, 40.0 if two else 32.0)
 
 
-## The diamond jumps out of a spot, as if cut out with scissors, and snaps.
+## The diamond slaps flat on the body, face out, and drops off it.
 func _fx_suit(at: Vector2, r: float) -> void:
 	G.fx.play(A_SUITS, at, Vector2.RIGHT.rotated(G.rng_fx.randf_range(-0.2, 0.2)), r, 0.17, {"col": Pal.MAGIC, "hand": 0})
 
 
-## Club: three lumps of black paper that burst, under everybody's feet, to the edge of what it reaches.
+## Club: a house of cards that goes up under everybody's feet, to the edge of what it reaches.
 func _fx_club(at: Vector2, r: float) -> void:
 	# three of them at one spot (the fan) would lie over each other as one tangle: one is enough there
 	if absf(G.t - _club_t) > 0.2 or at.distance_to(_club_at) > r * 1.4:
@@ -1584,18 +1584,18 @@ func _fx_club(at: Vector2, r: float) -> void:
 
 ## The heart card hangs over the head for as long as the body stands still.
 func _hold(e: Enemy, sec: float) -> void:
-	var up := e.body_h * e.draw_scale + 24.0
+	var up := e.body_h * e.draw_scale + 20.0
 	var id := e.get_instance_id()        # not the body itself: it can be gone before the card is
 	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
 		var b := instance_from_id(id) as Enemy if is_instance_id_valid(id) else null
 		if b == null or b.dead:
 			return
 		var u := t * sec
-		var k := 1.0 + 0.5 * maxf(0.0, 1.0 - u / 0.09)
+		var k := 1.0 + 0.3 * maxf(0.0, 1.0 - u / 0.09)
 		if t > 0.85:
 			k *= (1.0 - t) / 0.15
 		if k > 0.05:
-			Brush.put(ci, A_SUITS, int(u * 9.0) % 3, 1, b.position + Vector2(0.0, -up - 3.0 * sin(u * 7.0)), Vector2.RIGHT.rotated(0.12 * sin(u * 5.0)), 29.0 * k, Pal.MAGIC), sec)
+			Brush.put(ci, A_SUITS, int(u * 9.0) % 3, 1, b.position + Vector2(0.0, -up - 3.0 * sin(u * 7.0)), Vector2.RIGHT.rotated(0.12 * sin(u * 5.0)), 21.0 * k, Pal.MAGIC), sec)
 
 
 ## The legacy's face: a card stands over the enemy for a moment.
@@ -1606,7 +1606,7 @@ func _fx_face(e: Enemy, f: int) -> void:
 		if k > 0.05:
 			Look.card(ci, at + Vector2(0.0, -10.0 * t), Vector2.UP.rotated(0.12), 1.35 * k, f, false, false, 2.6), 0.32)
 	if f == Look.DIAMOND:
-		_fx_suit(e.position + Cards.CHEST, 40.0)
+		_fx_suit(e.position + Cards.CHEST, 32.0)
 	Sfx.play(&"ui_flip", 0.5, 1.4)
 
 
