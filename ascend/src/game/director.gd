@@ -579,9 +579,7 @@ func _pick_beat(card: Dictionary) -> void:
 			fx.zoom_punch(0.06)
 			Sfx.play(&"ui_confirm")
 		"prism":
-			fx.ring(p.position, 0.0, 150.0, 0.26, Pal.PRISM[0], 6.0)
-			fx.ring(p.position, 0.0, 190.0, 0.32, Pal.PRISM[1], 5.0)
-			fx.ring(p.position, 0.0, 230.0, 0.38, Pal.PRISM[2], 4.0)
+			PrismLook.fx_pick(p)
 			Sfx.play(&"prism_get")
 		_:
 			fx.ring(p.position, 0.0, 140.0, 0.25, Pal.DARK, 5.0)

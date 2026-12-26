@@ -700,8 +700,9 @@ func debug_card(card_id: String, p: Player) -> Dictionary:
 		return {}
 	match parts[0]:
 		"prism":
+			var pid := Prisms.current(StringName(parts[1]))      # (a run saved before a prism was replaced)
 			for d in Prisms.LIST:
-				if String(d.id) == parts[1]:
+				if d.id == pid:
 					return _prism_card(d, p)
 		"stat":
 			var c := _stat_def(StringName(parts[1]))
