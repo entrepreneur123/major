@@ -6,6 +6,8 @@ set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 OUT="$(mktemp -d)"
 export HERE OUT
+OLD="chain ninja pirate mage archer knight"
+NEW="axe medic hacker driver batter cook"     # a new job goes here; it brings src/test/<id>_check.gd
 one() {
   local name="$1"; shift
   local log="$OUT/$name.log"
@@ -23,7 +25,7 @@ export -f one
 {
   echo "parse --tool=parse_all"
   echo "hands --tool=hand_probe --hp-runs=300 --hp-quiet"
-  for j in chain ninja pirate mage archer knight; do
+  for j in $OLD $NEW; do
     echo "cards_$j --tool=cards_check --stage=5 --job=$j"
     echo "prisms_$j --tool=prisms_check --stage=5 --job=$j"
     echo "combo_$j --tool=jobs_check --fixed --seed=1 --stage=5 --job=$j --jc=combo --jc-jobs=$j"
@@ -34,8 +36,7 @@ export -f one
   echo "job_ninja --tool=traits_a_check --stage=5 --job=ninja"
   echo "job_pirate --tool=traits_b_check --fixed --stage=5 --job=pirate"
   for f in fire ice bolt; do echo "job_mage_$f --tool=traits_b_check --fixed --stage=5 --job=mage --form=$f"; done
-  echo "job_archer --tool=archer_check --fixed --seed=1 --stage=5 --job=archer"
-  echo "job_knight --tool=knight_check --fixed --seed=1 --stage=5 --job=knight"
+  for j in archer knight $NEW; do echo "job_$j --tool=${j}_check --fixed --seed=1 --stage=5 --job=$j"; done
 } | xargs -P 4 -L 1 bash -c 'one "$@"' _ | tee "$OUT/all.txt"
 bad="$(grep -c '^FAIL' "$OUT/all.txt")"
 echo "$(wc -l < "$OUT/all.txt") checks, $bad failed"
