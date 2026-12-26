@@ -95,6 +95,13 @@ func _base() -> void:
 	for h in hits:
 		ids[h.sid] = true
 	check("base", "they belong to one swing", 1.0, float(ids.size()))
+	for step in 3:
+		fresh()
+		var far := dummy(HOME, &"grunt")
+		pins[far] = HOME + Vector2(p.engage_reach() - 2.0 + far.radius, 0.0)
+		far.position = pins[far]
+		await swing(step)
+		check("base", "basic %d reaches whoever he starts on" % (step + 1), 1.0, float(hits.size()))
 	fresh()
 	for i in 4:
 		post(HOME + Vector2(80.0 + 65.0 * float(i), 0.0))
@@ -151,11 +158,17 @@ func _slam() -> void:
 	await run(0.4)
 	check("slam", "into the wall: 60 %", 0.6, dealt(&"fireman_slam", true))
 	check("slam", "once", 1.0, float(count(&"fireman_slam")))
-	var s := 0.0
-	for h in hits:
-		s = maxf(s, float(h.stun))
-	check("slam", "and stunned 0.5 s", 0.5, s)
+	check("slam", "and stunned 0.5 s", 0.5, _stun(&"fireman_slam"))
 	yes("slam", "as a proc", _src(&"fireman_slam") == &"proc" and e != null)
+	for champ: bool in [false, true]:
+		fresh()
+		p.position = Vector2(20.0, 120.0)
+		e = dummy(Vector2(230.0, 120.0), &"grunt", 0.0)
+		e.is_elite = not champ
+		e.is_champ = champ
+		await swing(2)
+		await run(0.4)
+		yes("slam", "%s is slammed but not stunned" % ("a champion" if champ else "an elite"), count(&"fireman_slam") == 1 and e.stun_t <= 0.0 and _stun(&"fireman_slam") == 0.0)
 	fresh()
 	post(HOME + Vector2(80.0, 0.0))
 	dummy(HOME + Vector2(130.0, 0.0), &"grunt", 0.0)
@@ -183,6 +196,14 @@ func _slam() -> void:
 	p.start_action(p.job.basic(p, 2))
 	await finish()
 	check("slam", "the lower wall counts", 1.0, float(count(&"fireman_slam")))
+
+
+func _stun(tag: StringName) -> float:
+	var s := 0.0
+	for h in hits:
+		if h.tag == tag:
+			s = maxf(s, float(h.stun))
+	return s
 
 
 func _src(tag: StringName) -> StringName:

@@ -4,7 +4,8 @@ extends Job
 ## Basic: a short hard burst into the first two, a sweep from side to side over everybody, and, leaning back
 ## against it, one thick jet through the whole line.
 ## Trait 밀어내기: his water pushes. Whoever is pushed into the edge of the court or into another enemy takes
-## 60 % (once per push) and is stunned for a moment. Whoever is hit is wet: 15 % slower for 4 seconds.
+## 60 % (once per push) and, unless it is an elite or a champion, is stunned for half a second. Whoever is hit
+## is wet: 15 % slower for 4 seconds.
 ## Skill 물대포: he braces and holds a long jet for 1.2 seconds. The stick turns it, slowly; with the thumb off
 ## the stick it drifts after the enemies by itself. Enemy shots that touch it are gone.
 ## Awakening 소방대장: two nozzles side by side and a tall plate on the helmet, everything he throws is wider,
@@ -36,7 +37,7 @@ const HOLD: Array[float] = [0.05, 0.03]      # the freeze when the first two lan
 const B1_LEN := 230.0
 const B1_R := 15.0
 const B1_MANY := 2
-const B2_LEN := 184.0
+const B2_LEN := 214.0             # a little past engage_range: whoever he starts on is in it
 const B2_HALF := 75.0             # degrees to each side
 const B2_END := 0.60              # the sweep runs from STRIKE[1] to here
 const B3_LEN := 290.0
@@ -220,9 +221,9 @@ static var C_CINE: Array = _clip([
 	_k(0.31, [18, 28, 36], {"torso": 21, "spine": 14, "squash": -0.17, "rootX": 1, "head": 18, "legF": 46, "kneeF": 52, "legB": -36, "kneeB": 28}, "in_out_sine"),
 	_k(CINE_T_GROW, [20, 21, 78], {"torso": -2, "spine": -2, "squash": 0.05, "head": -8, "legF": 34, "kneeF": 22, "legB": -30, "kneeB": 8}, "out_back"),
 	_k(0.46, [12, 27, 86], {"torso": 16, "spine": 10, "squash": -0.18, "head": -4, "legF": 48, "kneeF": 60, "legB": -36, "kneeB": 32}, "in_out_quad"),
-	_k(CINE_T_UP, [15, -26, 176], {"torso": -14, "spine": -14, "twist": -3, "squash": 0.15, "rootX": -3, "rootY": -4, "head": -14, "legF": 26, "kneeF": 4, "legB": -22, "kneeB": 4}, "in_cubic"),
-	_k(0.60, [14, -19, 178], {"torso": -12, "spine": -10, "twist": -3, "squash": -0.12, "rootX": -3, "head": -12, "legF": 44, "kneeF": 46, "legB": -36, "kneeB": 26}, "out_quad"),
-	_k(0.69, [14, -20, 176], {"torso": -13, "spine": -11, "twist": -3, "squash": -0.10, "rootX": -3, "head": -12, "legF": 43, "kneeF": 44, "legB": -36, "kneeB": 24}, "in_out_sine"),
+	_k(CINE_T_UP, [25, -25, 176], {"torso": -14, "spine": -14, "twist": -3, "squash": 0.15, "rootX": -3, "rootY": -4, "head": -14, "legF": 26, "kneeF": 4, "legB": -22, "kneeB": 4}, "in_cubic"),
+	_k(0.60, [24, -18, 178], {"torso": -12, "spine": -10, "twist": -3, "squash": -0.12, "rootX": -3, "head": -12, "legF": 44, "kneeF": 46, "legB": -36, "kneeB": 26}, "out_quad"),
+	_k(0.69, [24, -19, 176], {"torso": -13, "spine": -11, "twist": -3, "squash": -0.10, "rootX": -3, "head": -12, "legF": 43, "kneeF": 44, "legB": -36, "kneeB": 24}, "in_out_sine"),
 	_k(CINE_T_RING, [24, 10, 112], {"torso": 4, "spine": 2, "squash": -0.20, "rootX": 2, "head": -6, "legF": 56, "kneeF": 66, "legB": -44, "kneeB": 26}, "in_quad"),
 	_k(0.88, [23, 14, 104], {"torso": 2, "spine": 1, "squash": -0.10, "rootX": 1, "head": -6, "legF": 48, "kneeF": 48, "legB": -38, "kneeB": 18}, "out_quad"),
 	_k(1.0, N0, {}, "in_out_quad"),
@@ -286,7 +287,7 @@ func _init() -> void:
 	run_style = RUN_F
 	awaken_name = "소방대장"
 	awaken_title = "소방관 각성"
-	awaken_tagline = "노즐이 둘이 되어 물줄기가 굵어지고, 물대포 끝에 둘레로 물이 터진다."
+	awaken_tagline = "두 줄로 쏴서 물줄기가 굵어지고, 물대포 끝에 둘레로 물이 터진다."
 	_build_actions()
 
 
@@ -371,11 +372,11 @@ func run_pose(_p: Player, out: PackedFloat32Array, phase: float) -> void:
 
 
 func card_lines() -> Array[String]:
-	return ["평타: 짧게 쏘고, 넓게 뿌리고, 굵게 뚫는다", "특성 밀어내기: 벽이나 적에 부딪치면 피해 60%", "스킬 물대포: 돌릴 수 있는 1.2초 물줄기, 탄도 지운다"]
+	return ["평타: 짧게 쏘고, 넓게 뿌리고, 굵게 뚫는다", "특성 밀어내기: 벽·적에 부딪치면 60%, 0.5초 기절", "스킬 물대포: 1.2초 돌려 쏴 495%, 적의 탄도 지운다"]
 
 
 func awaken_lines() -> Array[String]:
-	return ["노즐이 둘이 되어 물줄기가 굵어진다", "물대포가 끝나면 둘레로 물이 터진다", "그 물은 피해 180%에 멀리 밀어낸다"]
+	return ["두 줄로 쏴서 물줄기가 35% 굵어진다", "물대포가 끝나면 둘레로 물이 터진다", "그 물은 피해 180%에 멀리 밀어낸다"]
 
 
 # --- 밀어내기 ----------------------------------------------------------------------------------------------------
@@ -466,7 +467,9 @@ func _slam(p: Player, e: Enemy, dir: Vector2, wall: bool) -> void:
 	e.push = Vector2.ZERO
 	_fx_slam(e, dir, wall)
 	var h := Hit.make(&"proc", TR_WALL if wall and has_trait(&"wall") else SLAM_MULT, &"dot").with_tag(&"fireman_slam")
-	h = h.with_knock(0.0).with_dir(dir).with_origin(e.position - dir * 20.0).with_stun(SLAM_STUN).with_accent(Pal.FIREMAN)
+	h = h.with_knock(0.0).with_dir(dir).with_origin(e.position - dir * 20.0).with_accent(Pal.FIREMAN)
+	if not (e.is_elite or e.is_champ):
+		h.stun = SLAM_STUN                  # (every basic slams at a wall: the strong ones would never act again)
 	h.melee = false
 	p.world.hit_one(e, h)
 	p.world.add_hitstop(0.045 if wall else 0.03)
