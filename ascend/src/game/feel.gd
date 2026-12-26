@@ -19,6 +19,10 @@ class_name Feel
 ## and skill finishers get more spikes, a ring, a stronger kick and — for the big ones — an impact
 ## frame. Nothing here needs job code.
 ##
+## WHOSE HAND IT WAS: the main job's own basics and skills are answered through its row in Touch —
+## its own mark instead of the burst, and its own share of the stop, the kick, the squash and the
+## slide below. Everything else in the game gets the plain answer of this table.
+##
 ## Budgets (so it never turns sticky or sick): the freeze is paid from a small refilling pool in
 ## World.add_hitstop and the biggest request of a frame wins; basic attacks freeze less the faster
 ## the hero attacks; the camera kick is budgeted in Fx.kick; impact frames, haptics and per-frame
@@ -115,8 +119,13 @@ static func hit(e: Enemy, h: Hit, index: int) -> void:
 		var col2 := Pal.CRIT if h.crit else Pal.LIGHT
 		var lead := index == 0 and not h.explosion
 		var half := e.body_h * e.draw_scale * 0.5
+		var touch := Touch.of(h)
 		if index >= 5:
 			fx.star(at, 20.0 + 6.0 * pw, 5, col, 0.08)
+		elif not touch.is_empty():
+			# the main job's own blow: its own mark, the size of the same burst
+			var way := dir if dir != Vector2.ZERO else Vector2(float(G.player.facing), 0.0)
+			fx.mark(int(touch.mark), e.chest() - way * e.radius * 0.35, way, mark_size(pw, half, lead) * float(touch.size), Touch.colour(), pw >= 1.6, not lead, h.crit)
 		elif style == &"cut" and h.melee:
 			# a blade: the cut mark crosses the body at right angles to the swing, a small burst behind
 			var across := dir.orthogonal() if dir != Vector2.ZERO else Vector2.RIGHT
@@ -154,6 +163,14 @@ static func hit(e: Enemy, h: Hit, index: int) -> void:
 		fx.text(head + Vector2(0.0, -26.0), "막힘", Pal.MID, 18, 0.5)
 
 
+## The radius of a job's mark for a hit of this power on a body `half` its height tall: a quick hit
+## is a small one ON the body, a medium one is as tall as the body, a heavy one stands out all round
+## it. The run's heat makes it a size bigger; a further body of the same swing gets a smaller one.
+static func mark_size(pw: float, half: float, lead: bool) -> float:
+	var r := 30.0 + 13.0 * pw if pw < 0.8 else maxf(38.0 + 18.0 * minf(pw, 4.0), minf(half, 96.0))
+	return r * (1.0 + 0.04 * float(tier())) * (1.0 if lead else 0.72)
+
+
 ## How big a bite this hit took out of its victim: 0 for a scratch, up to 1 for a one-shot. This is
 ## what makes a grown build LOOK grown — the same swing that used to chip now lands as a heavy hit.
 static func bite(e: Enemy, h: Hit) -> float:
@@ -177,6 +194,8 @@ static func strike(h: Hit, hits: int, any_crit: bool, any_kill: bool) -> void:
 		return
 	var fx := G.fx
 	var r := row(h.feel)
+	var touch := Touch.of(h)          # the main job's own blow: its own weight, way and sound (empty = plain)
+	var own := not touch.is_empty()
 	var basic := h.src == &"basic" or h.src == &"proc"
 	var direct := h.is_direct()
 	# --- freeze
@@ -185,8 +204,11 @@ static func strike(h: Hit, hits: int, any_crit: bool, any_kill: bool) -> void:
 		stop += MULTI_STOP * float(mini(hits - 1, 3))
 		if any_crit:
 			stop += CRIT_STOP
+		if own:
+			stop *= float(touch.stop)
 		if any_kill and direct:
-			stop = maxf(stop, KILL_STOP)
+			# (a job that hardly stops is held half as shy by a kill)
+			stop = maxf(stop, KILL_STOP * (0.5 + 0.5 * float(touch.stop) if own else 1.0))
 		if basic and G.player != null:
 			# fast attackers get shorter stops so the combo keeps flowing
 			stop *= clampf(pow(G.player.stats.get_stat(&"aspd"), -0.8), 0.4, 1.0)
@@ -199,13 +221,21 @@ static func strike(h: Hit, hits: int, any_crit: bool, any_kill: bool) -> void:
 			kick += 2.0
 		if any_kill and direct:
 			kick += 1.5 + 0.8 * float(mini(kills - 1, 4))
-		if basic:
-			kick = minf(kick, BASIC_KICK_CAP)
+		var most := BASIC_KICK_CAP
 		var d := dir.normalized() if dir.length() > 0.35 * float(hits) else Vector2.ZERO
-		fx.kick(d, kick, kick >= 14.0)
+		if own:
+			kick *= float(touch.kick)
+			most *= clampf(float(touch.kick), 0.5, 1.3)
+			d = Touch.kick_dir(touch, d)
+		if basic:
+			kick = minf(kick, most)
+		if not own or touch.way != &"none":
+			fx.kick(d, kick, kick >= 14.0)
 	var zoom: float = r.zoom
 	if any_crit:
 		zoom += 0.012
+	if own and not bool(touch.zoom):
+		zoom = 0.0
 	if kills >= 3:
 		zoom += 0.02
 	if zoom > 0.0:
@@ -221,11 +251,18 @@ static func strike(h: Hit, hits: int, any_crit: bool, any_kill: bool) -> void:
 	if any_crit:
 		ms = maxi(ms, 12)
 	if ms > 0:
-		buzz(ms)
+		if own and not (touch.buzz as Array).is_empty():
+			buzz_run(touch.buzz)
+		else:
+			buzz(ms)
 	if any_crit:
 		Sfx.play(&"hit_crit")
 	var sfx: StringName = r.sfx
 	if sfx != &"":
+		if own:
+			var mine: StringName = touch.heavy if float(r.power) >= 1.6 else touch.sfx
+			if Sfx.has(mine):
+				sfx = mine
 		Sfx.play(sfx, 1.0, 1.0 + minf(hits - 1, 4) * 0.03)
 
 
@@ -246,7 +283,37 @@ static func buzz(ms: int, strong: bool = false) -> void:
 	if G.rt - _buzz_rt < (0.1 if strong else BUZZ_GAP):
 		return
 	_buzz_rt = G.rt
+	_run = Touch.NO_BUZZ
 	Input.vibrate_handheld(ms)
+
+
+# A buzz with a rhythm (milliseconds on, off, on ...): the first beat goes out with the blow, the
+# others when their time has come (Fx.tick asks every frame). One run at a time, a new one ends it.
+static var _run: Array = Touch.NO_BUZZ
+static var _run_i: int = 0
+static var _run_at: float = 0.0
+
+
+static func buzz_run(beats: Array) -> void:
+	var was := _buzz_rt
+	buzz(int(beats[0]))
+	if _buzz_rt != was and beats.size() > 2:
+		_run = beats
+		_run_i = 2
+		_run_at = G.rt + 0.001 * float(int(beats[0]) + int(beats[1]))
+
+
+static func buzz_tick() -> void:
+	if _run.is_empty() or G.rt < _run_at:
+		return
+	var beats := _run
+	var i := _run_i
+	Input.vibrate_handheld(int(beats[i]))
+	if i + 2 < beats.size():
+		_run_i = i + 2
+		_run_at = G.rt + 0.001 * float(int(beats[i]) + int(beats[i + 1]))
+	else:
+		_run = Touch.NO_BUZZ
 
 
 ## Bodies killed by the same blow do not pop in the same frame: each next one pops a frame and a

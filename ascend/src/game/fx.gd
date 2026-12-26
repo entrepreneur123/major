@@ -66,7 +66,7 @@ const KICK_MAX := 15.0
 const KICK_MAX_BIG := 24.0
 
 enum { P_FRAG }
-enum { S_SLASH, S_RING, S_THRUST, S_LINE, S_BOLT, S_STAR, S_CUT, S_LINES, S_RIBBON, S_CLOUD, S_WAKE, S_CUSTOM }
+enum { S_SLASH, S_RING, S_THRUST, S_LINE, S_BOLT, S_STAR, S_CUT, S_LINES, S_RIBBON, S_CLOUD, S_WAKE, S_CUSTOM, S_MARK }
 ## How a two-tone star plays: M_RAYS a hit (punched out too big, settles, its points fly off),
 ## M_BLOOM a blast (grows from small through its solid beat and keeps growing, then its points fly
 ## off), M_SHUT the kill pop (three drawings: solid, white, white a size bigger — and gone).
@@ -411,12 +411,12 @@ func _shape_at(k: int, life: float, pos: Vector2, r: float) -> Shape:
 func _crowded(pos: Vector2, r: float, cap: int) -> bool:
 	var cnt := 0
 	for s in _shapes:
-		if s.k == S_STAR and s.t < s.life * 0.6:
+		if (s.k == S_STAR or s.k == S_MARK) and s.t < s.life * 0.6:
 			var lim := (r + s.r) * PILE_NEAR
 			if s.a.distance_squared_to(pos) < lim * lim:
 				cnt += 1
 	for s in _under_shapes:
-		if s.k == S_STAR and s.t < s.life * 0.6:
+		if (s.k == S_STAR or s.k == S_MARK) and s.t < s.life * 0.6:
 			var lim2 := (r + s.r) * PILE_NEAR
 			if s.a.distance_squared_to(pos) < lim2 * lim2:
 				cnt += 1
@@ -809,6 +809,35 @@ func impact(pos: Vector2, dir: Vector2, power: float = 1.0, col: Color = Pal.DAR
 		var rg := _ring(pos, r * 0.75, r * (1.5 + 0.07 * pw), 0.085 + 0.008 * pw, Pal.DARK, 4.5 + 0.5 * pw, 1.0)
 		rg.hold = true
 		rg.b = d
+
+
+## A JOB'S OWN MARK on the body it struck, instead of the burst (Touch: which job has which; TouchLook
+## draws it). Played like the burst, on real time through a freeze: a small solid shape for a frame or
+## two, the whole mark thrown open, and it comes apart when the world moves.
+##   id     TouchLook.LINK ...            dir     the way of the blow (never ZERO: the mark points along it)
+##   r      its radius (Feel works it out from the power of the hit)         heavy   two solid frames
+##   small  a further body of the same swing: a smaller drawing with fewer pieces
+##   crit   its gold heart opens in the middle
+func mark(id: int, pos: Vector2, dir: Vector2, r: float, col: Color, heavy: bool = false, small: bool = false, crit: bool = false) -> void:
+	_note_impact(pos)
+	if _crowded(pos, r, 4):
+		return
+	var full := _burst_ok() and not small
+	var life := 0.09 if heavy else 0.08
+	var s: Shape
+	if TouchLook.behind(id):
+		s = _shape(S_MARK, life, _under_shapes, MAX_UNDER)
+	else:
+		s = _shape_at(S_MARK, life, pos, r)
+	s.solid = 0.036 if heavy else 0.02
+	s.n = id
+	s.a = pos
+	s.b = dir
+	s.r = r
+	s.col = _op(col)
+	s.two = full
+	s.heart = crit
+	s.wild = 0.08 * float(Feel.tier())
 
 
 ## A blade's cut mark: one sharp needle through `pos` along `dir` with a light core.
@@ -1465,6 +1494,7 @@ func dim(_amount: float) -> void:
 # --- update --------------------------------------------------------------------------------------------
 
 func tick(dt: float, rdt: float) -> void:
+	Feel.buzz_tick()
 	if _warm != null:
 		_warm_n += 1
 		if _warm_n > 3:
@@ -1572,7 +1602,10 @@ func _age(list: Array[Shape], dt: float, rdt: float) -> void:
 		if s.solid > 0.0 and s.rt <= s.solid:
 			continue                  # the solid beat of a burst comes on top of its life
 		s.t += dt
-		if s.k == S_STAR and s.two and s.mode != M_SHUT and not frozen and s.rt - s.solid > OPEN_MAX:
+		if s.k == S_MARK:
+			if not frozen and s.rt - s.solid > OPEN_MAX:
+				s.t = maxf(s.t, s.life - TouchLook.REL)
+		elif s.k == S_STAR and s.two and s.mode != M_SHUT and not frozen and s.rt - s.solid > OPEN_MAX:
 			# a burst that has stood open long enough lets go as soon as the world moves: however
 			# long the hold was, the release comes with the first moving frame, never frames later
 			s.t = maxf(s.t, s.life - minf(0.05, s.life * 0.45))
@@ -1947,6 +1980,8 @@ func _draw_shape(ci: CanvasItem, s: Shape) -> void:
 			_draw_bolt(ci, s, u)
 		S_STAR:
 			_draw_star(ci, s, u)
+		S_MARK:
+			TouchLook.draw(ci, s)
 		S_LINES:
 			_draw_speed_lines(ci, s, u)
 		S_CLOUD:

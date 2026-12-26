@@ -70,6 +70,7 @@ const RING_EVERY := 4                # ring_move(): steps between two looks at t
 const FEINT_TIME := 0.34             # a feint: a quick half step at the hero and back
 const FEINT_REACH := 24.0
 
+var shake_kind: StringName = &""       # how it trembles under the last blow (SHAKES)
 var kind: StringName = &""
 var title: String = ""
 var born: Dictionary = {}           # the opts World.spawn_enemy made it with (FightSave rebuilds it from them)
@@ -786,12 +787,21 @@ func apply_hit(h: Hit) -> void:
 		var style: StringName = row.style
 		var pw: float = row.power
 		var backed := (style == &"star" and pw >= 1.0) or (style == &"cut" and pw >= 1.6) or h.crit or h.explosion or hp <= 0.0
+		var touch := Touch.of(h)               # whose hand it was: how the body gives, slides and shakes
+		if not touch.is_empty():
+			backed = backed and TouchLook.behind(int(touch.mark))
 		# the same sum Feel.hit sizes the starburst by: a big burst stays solid for two frames, and
 		# the body stays white on it for as long
 		var total := pw + Feel.bite(self, h) + (1.0 if h.crit else 0.0) + (1.0 if hp <= 0.0 and h.is_direct() else 0.0)
 		hit_blink(Pal.LIGHT if backed else Pal.DARK, Pal.DARK, 0.017 if total >= 1.6 else 0.0, 0.017 if small else 0.034)
-		jitter = 0.05
 		var sq: float = float(row.squash) + (0.06 if h.crit else 0.0)
+		if touch.is_empty():
+			shake_kind = &""
+			jitter = 0.05
+		else:
+			sq *= float(touch.squash)
+			shake_kind = touch.shake
+			jitter = float(SHAKES[shake_kind]) * (0.6 if small or pw < 1.0 else 1.0)
 		if is_boss:
 			sq *= 0.35
 		elif is_elite or armored():
@@ -803,6 +813,8 @@ func apply_hit(h: Hit) -> void:
 		if not h.no_flinch:
 			flinch()
 		var k := h.knock if h.knock >= 0.0 else float(row.knock)
+		if not touch.is_empty():
+			k *= float(touch.knock)
 		var lh := h.launch
 		if h.crit:
 			k *= 1.25
@@ -826,6 +838,31 @@ func apply_hit(h: Hit) -> void:
 			stun(h.stun)
 	if hp <= 0.0 and not dead:
 		die(h)
+
+
+## HOW A STRUCK BODY TREMBLES (Touch.shake says which), and for how many seconds of the moving world.
+## A freeze holds it at its widest: the shiver runs on real time.
+const SHAKES := {&"": 0.05, &"none": 0.05, &"ring": 0.26, &"steps": 0.17, &"stamp": 0.07, &"twitch": 0.15, &"flop": 0.24}
+
+
+static func shiver(kind: StringName, left: float, rt: float) -> Vector2:
+	match kind:
+		&"":
+			return Vector2(sin(rt * 90.0) * 3.0, 0.0)
+		&"ring":
+			# struck iron: fast, wide, dying away
+			return Vector2(sin(rt * 135.0) * 5.0 * minf(1.0, left / 0.2), 0.0)
+		&"steps":
+			# a bad picture: it stands three frames in one place, then in another
+			return Vector2([-7.0, 5.0, 0.0, 6.0, -4.0][int(rt * 20.0) % 5] as float, 0.0)
+		&"stamp":
+			# driven into the floor
+			return Vector2(0.0, absf(sin(rt * 70.0)) * 4.0)
+		&"twitch":
+			return Vector2(sin(rt * 151.0) * 5.0, sin(rt * 97.0) * 2.0)
+		&"flop":
+			return Vector2(sin(rt * 40.0) * 6.0 * minf(1.0, left / 0.2), 0.0)
+	return Vector2.ZERO
 
 
 ## Dead: the body is thrown along the killing blow as a flat silhouette (Fx tumbles it) and World
@@ -1114,8 +1151,9 @@ func _draw() -> void:
 		var v := Mx.ease(Mx.E.OUT_CUBIC, (f - POP_FROM) / (1.0 - POP_FROM))
 		draw_sq = Vector2(1.35, 0.06).lerp(Vector2(0.8, 1.2), v)
 	else:
-		var jx := sin(G.rt * 90.0) * 3.0 if jitter > 0.0 else 0.0
-		draw_at = Vector2(jx, -z)
+		draw_at = Vector2(0.0, -z)
+		if jitter > 0.0:
+			draw_at += shiver(shake_kind, jitter, G.rt)
 		draw_sq = squash
 	draw_set_transform(draw_at, 0.0, Vector2(facing * draw_sq.x * draw_scale, draw_sq.y * draw_scale))
 	draw_body()
