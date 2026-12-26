@@ -12,6 +12,14 @@ extends Node
 ## Deck.debug_card(), on a fresh job: the way a resumed run takes it again.
 
 const HOME := Vector2(0.0, 150.0)
+# What the job promises (the texts' numbers and the shots' strengths), written again here on purpose.
+const B1 := 1.05
+const B2 := 0.90
+const B3 := 2.10
+const SKILL := 4.2
+const AW_EACH := 0.45
+const AW_SKILL := 1.8
+const FAR_FROM := 200                 # half the reach
 
 var _w: World
 var _p: Player
@@ -194,7 +202,7 @@ func _base() -> void:
 	_ck("archer", "attack speed before standing", 1.0, _p.stats.get_stat(&"aspd"))
 	await _row(4, 130.0, 60.0)
 	await _wait(&"archer_b3", 4, 6.0)
-	for b: Array in [[&"archer_b1", 1.15], [&"archer_b2", 0.95], [&"archer_b3", 2.2]]:
+	for b: Array in [[&"archer_b1", B1], [&"archer_b2", B2], [&"archer_b3", B3]]:
 		for i in 4:
 			_ck("archer", "%s, body %d behind %d" % [b[0], i + 1, i], float(b[1]) * (1.0 + 0.2 * float(i)), _mult(b[0], i))
 	_ck("archer", "standing: attack speed", 1.35, _p.stats.get_stat(&"aspd"))
@@ -214,7 +222,7 @@ func _base() -> void:
 	_ck("archer", "skill cooldown", 9.0, _p.cd_skill.total)
 	await _wait(&"archer_pierce", 4, 2.0)
 	for i in 4:
-		_ck("archer", "skill, body %d" % (i + 1), 4.2 * (1.0 + 0.2 * float(i)), _mult(&"archer_pierce", i))
+		_ck("archer", "skill, body %d" % (i + 1), SKILL * (1.0 + 0.2 * float(i)), _mult(&"archer_pierce", i))
 	# auto-aim: three in a row on the left beat a nearer one on the right
 	await _fresh(&"archer")
 	await _row(1, 110.0, 60.0, Vector2(1.0, -0.2))
@@ -237,7 +245,7 @@ func _awake() -> void:
 	await _row(1, 150.0, 60.0)
 	await _wait(&"archer_b3", 3, 6.0)
 	await _sec(0.1)
-	for b: Array in [[&"archer_b1", 1.15 * 0.62, 2], [&"archer_b2", 0.95 * 0.62, 2], [&"archer_b3", 2.2 * 0.62, 3]]:
+	for b: Array in [[&"archer_b1", B1 * AW_EACH], [&"archer_b2", B2 * AW_EACH], [&"archer_b3", B3 * AW_EACH]]:
 		_ck("awaken", "%s, each arrow" % b[0], b[1], _mult(b[0], 0))
 	_clear_rec()
 	_p.combo_step = 0
@@ -247,7 +255,7 @@ func _awake() -> void:
 	_ck("awaken", "arrows of the first shot", 2.0, float(_of(&"archer_b1").size()))
 	_ck("awaken", "arrows of the second shot", 2.0, float(_of(&"archer_b2").size()))
 	_ck("awaken", "arrows of the third shot", 3.0, float(_of(&"archer_b3").size()))
-	_ck("awaken", "standing: attack speed (base 1.1)", 1.1 * 1.5, _p.stats.get_stat(&"aspd"))
+	_ck("awaken", "standing: attack speed (base 1.1)", 1.1 * 1.35, _p.stats.get_stat(&"aspd"))
 	_pin_hero = false
 	Pad.set_touch_stick(Vector2(1.0, 0.0), true)
 	await _sec(0.25)
@@ -262,7 +270,7 @@ func _awake() -> void:
 	await _wait(&"archer_pierce", 3, 3.0)
 	await _sec(0.4)
 	_ck("awaken", "great arrows of one cast", 3.0, float(_of(&"archer_pierce").size()))
-	_ck("awaken", "each at", 2.6, _mult(&"archer_pierce", 0))
+	_ck("awaken", "each at", AW_SKILL, _mult(&"archer_pierce", 0))
 
 
 ## Crit chance +15 % while standing. The chance is read, and then counted in real hits.
@@ -293,9 +301,10 @@ func _calm() -> void:
 	_ck(ID, "taken while standing", 0.15, _p.stats.get_stat(&"crit"))
 
 
-## +20 % beyond half the reach (220 px), basics and the skill.
+## +20 % beyond half the reach (FAR_FROM), basics and the skill.
 func _far() -> void:
 	const ID := "trait:archer:far"
+	_ck(ID, "half the reach", float(FAR_FROM), JobDB.create(&"archer").engage_range * 0.5)
 	for with: bool in [false, true]:
 		for far: bool in [false, true]:
 			await _fresh(&"archer")
@@ -305,11 +314,11 @@ func _far() -> void:
 			await _wait(&"archer_b3", 1, 6.0)
 			var k := 1.2 if with and far else 1.0
 			var what := "%s card, %s" % ["with" if with else "no", "250 px away" if far else "190 px away"]
-			_ck(ID, "%s: first shot" % what, 1.15 * k, _mult(&"archer_b1", 0))
-			_ck(ID, "%s: third shot" % what, 2.2 * k, _mult(&"archer_b3", 0))
+			_ck(ID, "%s: first shot" % what, B1 * k, _mult(&"archer_b1", 0))
+			_ck(ID, "%s: third shot" % what, B3 * k, _mult(&"archer_b3", 0))
 			await _press(&"skill")
 			await _wait(&"archer_pierce", 1, 2.0)
-			_ck(ID, "%s: skill" % what, 4.2 * k, _mult(&"archer_pierce", 0))
+			_ck(ID, "%s: skill" % what, SKILL * k, _mult(&"archer_pierce", 0))
 
 
 ## 20 % -> 35 % for every body behind it, five times at most.
@@ -323,7 +332,7 @@ func _thread() -> void:
 		await _wait(&"archer_b1", 7, 6.0)
 		var up := 0.35 if with else 0.20
 		for i in 7:
-			_ck(ID, "%s card: body with %d behind the arrow" % ["with" if with else "no", i], 1.15 * (1.0 + up * float(mini(i, 5))), _mult(&"archer_b1", i))
+			_ck(ID, "%s card: body with %d behind the arrow" % ["with" if with else "no", i], B1 * (1.0 + up * float(mini(i, 5))), _mult(&"archer_b1", i))
 
 
 ## The third arrow is followed by another, 0.1 s later, half as hard.
@@ -340,7 +349,7 @@ func _twin() -> void:
 		_ck(ID, "%s card: hits of one third shot" % ("with" if with else "no"), 2.0 if with else 1.0, float(l.size()))
 		_ck(ID, "%s card: first and second shots stay single" % ("with" if with else "no"), 2.0, float(_first_run(&"archer_b1") + _first_run(&"archer_b2")))
 		if with and l.size() >= 2:
-			_ck(ID, "the second one's damage", 2.2 * 0.5, float(l[1].amount) / _p.atk())
+			_ck(ID, "the second one's damage", B3 * 0.5, float(l[1].amount) / _p.atk())
 			_ck(ID, "seconds behind the first", 0.1, float(l[1].t) - float(l[0].t), 0.025)
 
 
@@ -380,7 +389,7 @@ func _pin() -> void:
 			_ck(ID, "seconds until it walks normally", 1.5, G.t - t0, 0.08)
 
 
-## A body within a third of the reach (147 px) is pushed by every basic; one further off is not.
+## A body within a third of the reach (133 px) is pushed by every basic; one further off is not.
 func _push() -> void:
 	const ID := "trait:archer:push"
 	for with: bool in [false, true]:

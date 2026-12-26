@@ -10,7 +10,6 @@ extends Node
 ##   --as-frames=96  --as-step=1  --as-cols=8     --as-wait=0.8  seconds before the first frame
 ##   --as-box=W,H (170,170)  --as-off=X,Y (0,-50)   the part of the world a cell shows, round the hero
 ##   --as-awake            the awakened hero             --as-name=NAME   the file's name
-##   --as-main=ID          another main job that carries an archer legacy (with --grant=legacy:archer:..)
 
 var _what: String = "basic"
 var _out: String = "user://sheets"

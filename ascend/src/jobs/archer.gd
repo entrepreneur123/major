@@ -32,7 +32,7 @@ const F_STEADY := 1                  # loosed while standing still (look only)
 const F_SIDE := 2                    # one of the awakened extra arrows
 
 # ---- numbers (the balance pass tunes these) ----------------------------------------------------------------
-const RANGE := 440.0
+const RANGE := 400.0
 const SPEED := 1500.0
 const ARROW_R := 8.0
 const PIERCE_UP := 0.20              # damage added for every body already behind the arrow
@@ -42,7 +42,7 @@ const B_GRAB: Array[float] = [4.0 / 36.0, 0.04, 6.0 / 48.0]
 const B_NOCK: Array[float] = [10.0 / 36.0, 4.0 / 25.0, 13.0 / 48.0]
 const B_REL: Array[float] = [21.0 / 36.0, 10.0 / 25.0, 27.0 / 48.0]
 const B_CW: Array[float] = [0.80, 0.74, 0.80]
-const B_MULT: Array[float] = [1.15, 0.95, 2.2]
+const B_MULT: Array[float] = [1.05, 0.9, 2.1]
 const B_TAG: Array[StringName] = [&"archer_b1", &"archer_b2", &"archer_b3"]
 const B3_KNOCK := 30.0
 # ---- trait: 자리 잡기 -------------------------------------------------------------------------------------------
@@ -63,13 +63,12 @@ const SK_KNOCK := 46.0
 # ---- awakened -------------------------------------------------------------------------------------------------
 const AW_HEAL := 0.35
 const AW_STEADY_T := 0.3
-const AW_STEADY_ASPD := 0.50
-const AW_ARROW := 0.62               # damage of each arrow when several leave together
+const AW_ARROW := 0.45               # damage of each arrow when several leave together
 const AW_GAP := 13.0                 # px between them
 const AW_SK_DUR := 82.0 / 60.0
 const AW_SK_REL: Array[float] = [34.0 / 60.0, 48.0 / 60.0, 62.0 / 60.0]
 const AW_SK_NOCK: Array[float] = [11.0 / 60.0, 40.0 / 60.0, 54.0 / 60.0]
-const AW_SK_MULT := 2.6
+const AW_SK_MULT := 1.8
 # ---- job-only augments ------------------------------------------------------------------------------------------
 const TR_CALM := 0.15
 const TR_FAR := 0.20
@@ -402,12 +401,12 @@ func run_pose(_p: Player, out: PackedFloat32Array, phase: float) -> void:
 
 
 func card_lines() -> Array[String]:
-	return ["평타: 곧은 화살 3연사. 적을 뚫을 때마다 20% 세진다", "특성 자리 잡기: 0.6초 멈춰 서면 공격 속도 +35%",
-		"스킬 꿰뚫는 화살: 적이 가장 많이 선 줄에 420%. 쿨 9초"]
+	return ["평타: 화살 3연사. 뚫을 때마다 20% 세진다", "특성 자리 잡기: 0.6초 서면 공격 속도 +35%",
+		"스킬 꿰뚫는 화살: 줄 선 적에게 420%. 쿨 9초"]
 
 
 func awaken_lines() -> Array[String]:
-	return ["화살이 두 대씩, 세 번째는 세 대씩 나간다", "0.3초만 멈춰 서도 자리를 잡고, 공격 속도 +50%", "스킬 꿰뚫는 화살 세 대: 쏠 때마다 줄을 새로 고른다"]
+	return ["화살이 두 대씩, 세 번째는 세 대씩 나간다", "0.3초만 멈춰 서도 자리를 잡는다. 공격력 +20%", "스킬 꿰뚫는 화살 세 대: 쏠 때마다 줄을 새로 고른다"]
 
 
 func awaken(p: Player) -> void:
@@ -423,8 +422,6 @@ func awaken(p: Player) -> void:
 	p.refresh_stats()
 	p.heal(p.max_hp * AW_HEAL, false)
 	skill_icon = &"archer_pierce_awake"
-	if _steady:
-		_steady_stats(p)                 # the bonus grows at once
 	p.cd_skill.reset()
 
 
@@ -458,8 +455,7 @@ func _tick_steady(p: Player, dt: float) -> void:
 
 ## The buff is re-made from what is owned right now, so a card taken while it runs counts at once.
 func _steady_stats(p: Player) -> void:
-	var v := AW_STEADY_ASPD if awakened else STEADY_ASPD
-	p.stats.add(&"archer_steady", &"aspd", LEG_ASPD if _legacy_mode else v, "buff")
+	p.stats.add(&"archer_steady", &"aspd", LEG_ASPD if _legacy_mode else STEADY_ASPD, "buff")
 	if has_trait(&"calm"):
 		p.stats.add(&"archer_steady", &"crit", TR_CALM, "buff")
 
@@ -730,7 +726,7 @@ func traits() -> Array[Dictionary]:
 	return [
 		{"id": &"calm", "name": "숨 고르기", "group": "공", "build": "치명", "rarity": Rarity.RARE,
 			"desc": "자리를 잡으면 치명타 확률 +15%", "detail": "멈춰 서서 자리를 잡은 동안 모든 공격의 치명타 확률이 15% 오른다."},
-		{"id": &"far", "name": "먼 과녁", "group": "공", "build": "평타", "rarity": Rarity.RARE,
+		{"id": &"far", "name": "멀리 맞히기", "group": "공", "build": "평타", "rarity": Rarity.RARE,
 			"desc": "멀리 있는 적에게 화살 피해 +20%", "detail": "사거리의 절반보다 멀리 있는 적에게. 평타와 스킬 모두."},
 		{"id": &"thread", "name": "줄줄이 꿰기", "group": "공", "build": "특성", "rarity": Rarity.RARE,
 			"desc": "화살이 뚫을 때마다 35% 세진다", "detail": "적을 하나 뚫을 때마다 늘던 피해가 20%에서 35%가 된다. 다섯 번까지."},
