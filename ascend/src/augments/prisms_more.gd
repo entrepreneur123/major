@@ -9,13 +9,13 @@ const HOLD := Prisms.HOLD
 
 # 스킬 한 번 더
 const ENCORE_DELAY := 0.7           # the shade is this far behind the hero
-const ENCORE_SHARE := 0.5
+const ENCORE_SHARE := 0.8
 const ENCORE_REACH := 150.0         # a repeated hit whose enemy is gone goes to one this close
 const ENCORE_KNOCK := 6.0
 const ENCORE_FRAMES := 150          # poses the shade remembers
 # 튕기는 평타
 const BOUNCE_HOPS := 2
-const BOUNCE_SHARE := 0.6
+const BOUNCE_SHARE := 0.5
 const BOUNCE_RANGE := 230.0         # × area
 const BOUNCE_TIME := 0.09
 # 작은 새
@@ -48,10 +48,10 @@ const HEAD_TIME := 10.0
 const HEAD_DMG := 0.60
 # 주먹세례
 const FISTS_NEED := 3
-const FISTS_NEAR := 95.0            # px from the hero to an enemy's edge
-const FISTS_R := 140.0              # × area
+const FISTS_NEAR := 120.0           # px from the hero to an enemy's edge
+const FISTS_R := 150.0              # × area
 const FISTS_EVERY := 1.0
-const FISTS_MULT := 1.2
+const FISTS_MULT := 1.5
 const FISTS_KNOCK := 26.0
 # 도움닫기
 const RUN_FULL := 300.0             # px of running for the whole bonus
@@ -62,19 +62,19 @@ const STARS_CRIT := 0.15
 const STARS_NEED := 5
 const STARS_GAP := 0.2
 # 고기 한 점
-const MEAT_HEAL := 0.05
+const MEAT_HEAL := 0.03
 const MEAT_PER_CAST := 4
 const MEAT_FLY := 0.55
 # 빨대
-const DRAIN_SHARE := 0.03
-const DRAIN_PER_SEC := 0.03         # of maximum health, healing and shield together
-const DRAIN_SHIELD := 0.20          # the shield it can build, of maximum health
+const DRAIN_SHARE := 0.02
+const DRAIN_PER_SEC := 0.01         # of maximum health, healing and shield together
+const DRAIN_SHIELD := 0.10          # the shield it can build, of maximum health
 # 외상
 const TAB_SHARE := 0.5
 const TAB_TIME := 5.0
 const TAB_OFF := 0.5                # a takedown strikes this share of the debt
 # 방패 세 개
-const GUARDS := 3
+const GUARDS := 3                   # held at once; one comes back every round
 
 
 static func apply(id: StringName, p: Player) -> bool:
@@ -117,7 +117,7 @@ static func _worth(p: Player, h: Hit) -> float:
 	return p.atk() * h.mult + h.flat
 
 
-# --- 스킬 한 번 더: a shade 0.7 s behind the hero does every skill again, half as hard ------------------------------
+# --- 스킬 한 번 더: a shade 0.7 s behind the hero does every skill again, a little weaker ------------------------------
 
 class EncoreState:
 	var batch: Array[Hit] = []       # the skill hits of one tick
@@ -199,7 +199,7 @@ static func _encore(p: Player) -> void:
 	p.on(&"update", on_update, PRISM)
 
 
-## Every hit of that tick again: same enemies, same crits, half the damage, no stun and hardly a push.
+## Every hit of that tick again: same enemies, same crits, ENCORE_SHARE of the damage, no stun and hardly a push.
 static func _encore_again(p: Player, list: Array[Hit]) -> void:
 	if p.dead:
 		return
@@ -803,7 +803,7 @@ static func _tab(p: Player) -> void:
 	p.on(&"draw_world", on_draw, PRISM)
 
 
-# --- 방패 세 개: three blows a round are simply stopped --------------------------------------------------------------------------------------------------
+# --- 방패 세 개: three blows are simply stopped, and every round gives one back --------------------------------------------------------------------------------------------------
 
 static func _guards(p: Player) -> void:
 	var g := Prisms.glyph_of(&"guards")
@@ -811,9 +811,9 @@ static func _guards(p: Player) -> void:
 	p.vars[&"prism_guards_left"] = GUARDS
 	p.set_buff(&"prism_guards", g, HOLD, GUARDS)
 	var on_stage := func(_stage: int) -> void:
-		left[0] = GUARDS
-		p.vars[&"prism_guards_left"] = GUARDS
-		p.set_buff(&"prism_guards", g, HOLD, GUARDS)
+		left[0] = mini(GUARDS, left[0] + 1)
+		p.vars[&"prism_guards_left"] = left[0]
+		p.set_buff(&"prism_guards", g, HOLD, left[0])
 	var on_pre := func(h: Hit) -> void:
 		if left[0] <= 0 or h.amount <= 0.0:
 			return

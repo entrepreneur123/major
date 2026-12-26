@@ -42,8 +42,9 @@ class_name Prisms
 ##   치명타 (crit)         집중 공격 finds its mark, 터지는 치명타 and 별 다섯 개 fire more often
 ##   스킬 강화             스킬 달인, 벼락, 스킬 한 번 더, 고기 한 점 and 스킬 충전 turn skills into the main weapon
 ##   이동 속도             달리며 베기 and 도움닫기 are ready sooner
-## Healing prisms carry their own limits (they do not touch Player.lifesteal): 빨대 3 % of maximum health a
-## second, shield included; 고기 한 점 four pieces of 5 % per cast.
+## Healing prisms carry their own limits (they do not touch Player.lifesteal): 빨대 1 % of maximum health a
+## second, shield included; 고기 한 점 four pieces of 3 % per cast. (A round costs a player who plays badly about
+## 30-50 % of his health and lasts about 25 s: each gives back a good part of that, never all of it.)
 ## The shockwaves and 터지는 치명타 are explosions (Hit.explosion): a pirate's 화약 ignites on them.
 ##
 ## HUD contract (optional; nothing here needs a HUD):
@@ -105,9 +106,9 @@ const FOCUS_HOLD := 2.0             # seconds without a blow of the hero's befor
 const FLASH_MULT := 2.2
 const FLASH_RADIUS := 34.0          # × area
 const FLASH_DELAY := 0.15
-const FLASH_REFUND := 0.30
-const FLASH_RUN := 170.0            # px of unbroken running that make one cut (what a dash used to cover)
-const FLASH_CD := 2.5               # seconds between two cuts (what the dash's cooldown used to be)
+const FLASH_RUN := 120.0            # px of running that make one cut; the cut is that long behind him ...
+const FLASH_CD := 1.5               # seconds between two cuts
+const FLASH_AHEAD := 90.0            # ... and this long in front: whom he runs up to is cut as well
 const FLASH_STOP := 0.05
 # 마무리
 const EXEC_AT := 0.20
@@ -179,8 +180,8 @@ const LIST: Array[Dictionary] = [
 		"text": "치명타로 찍은 적 하나에게 피해 +35%\n치명타 확률 +15%",
 		"detail": "치명타 확률 +15%. 치명타를 맞은 적 하나를 찍는다. 찍힌 적은 쓰러질 때까지 받는 피해 +35%. 2초 동안 그 적을 못 때리면 다음 치명타가 다른 적을 찍는다."},
 	{"id": &"flash", "name": "달리며 베기", "group": "공", "glyph": "베", "build": "기동", "chip": "달리기",
-		"text": "달려온 길 위의 적을 벤다\n맞히면 다음 베기가 30% 빨리 온다",
-		"detail": "멈추지 않고 170 거리를 달리면 0.15초 뒤 지나온 길의 적을 공격력 220%로 벤다. 2.5초에 한 번. 하나라도 맞으면 다음 베기가 30% 빨리 준비된다. 특성 강화 카드가 이 피해도 올린다."},
+		"text": "달리면 가는 길의 적을 벤다",
+		"detail": "120 거리를 달리면 베기가 준비된다. 가는 길에 적이 있으면 지나온 120과 앞쪽 90 거리의 적을 모두 공격력 220%로 벤다. 1.5초에 한 번. 특성 강화 카드가 이 피해도 올린다."},
 	{"id": &"execute", "name": "마무리", "group": "공", "glyph": "마", "build": "", "chip": "체력 20% 이하",
 		"text": "체력 20% 이하의 적은 바로 쓰러진다\n보스는 40% 이하에서 피해 +50%",
 		"detail": "피해를 입고 체력이 20% 이하로 남은 적은 바로 쓰러진다. 보스와 정예는 쓰러지지 않고, 체력 40% 이하에서 받는 피해 +50%."},
@@ -200,11 +201,11 @@ const LIST: Array[Dictionary] = [
 		"text": "평타가 맞으면 스킬 쿨타임 -1초",
 		"detail": "평타 한 번이 맞을 때마다 스킬과 유산 스킬의 쿨타임이 1초 줄어든다. 쿨타임이 기본의 40%(최소 1.5초) 밑으로는 줄지 않는다."},
 	{"id": &"encore", "name": "스킬 한 번 더", "group": "공", "glyph": "번", "build": "스킬", "chip": "스킬 적중",
-		"text": "그림자가 스킬을 한 번 더 쓴다\n두 번째는 피해 50%",
-		"detail": "스킬과 유산 스킬에 맞은 적은 0.7초 뒤 같은 피해의 50%를 한 번 더 받는다. 치명타 여부도 같다. 그 적이 이미 쓰러졌으면 가까운 적이 대신 맞는다. 두 번째에는 기절이 없다."},
+		"text": "그림자가 스킬을 한 번 더 쓴다\n두 번째는 피해 80%",
+		"detail": "스킬과 유산 스킬에 맞은 적은 0.7초 뒤 같은 피해의 80%를 한 번 더 받는다. 치명타 여부도 같다. 그 적이 이미 쓰러졌으면 가까운 적이 대신 맞는다. 두 번째에는 기절이 없다."},
 	{"id": &"bounce", "name": "튕기는 평타", "group": "공", "glyph": "튕", "build": "평타", "chip": "평타",
-		"text": "평타가 옆의 적 2명에게 튄다\n튄 피해는 60%",
-		"detail": "평타 한 번이 맞을 때마다 그 적에게서 230 거리 안의 적에게 두 번 이어서 튄다. 튈 때마다 그 평타 피해의 60%. 치명타 여부도 같다. 튀는 거리는 범위에 비례한다."},
+		"text": "평타가 옆의 적 2명에게 튄다\n튄 피해는 50%",
+		"detail": "평타 한 번이 맞을 때마다 그 적에게서 230 거리 안의 적에게 두 번 이어서 튄다. 튈 때마다 그 평타 피해의 50%. 치명타 여부도 같다. 튀는 거리는 범위에 비례한다."},
 	{"id": &"bird", "name": "작은 새", "group": "공", "glyph": "새", "build": "특성", "chip": "상시",
 		"text": "작은 새가 따라다니며 적을 쫀다",
 		"detail": "330 거리 안의 가장 가까운 적을 1초에 한 번 쪼아 공격력 100% 피해. 특성 강화 카드가 이 피해도 올린다."},
@@ -222,7 +223,7 @@ const LIST: Array[Dictionary] = [
 		"detail": "라운드마다 첫 타격이 들어간 순간부터 10초 동안 주는 모든 피해 +60%. 첫 타격에도 붙는다."},
 	{"id": &"fists", "name": "주먹세례", "group": "공", "glyph": "먹", "build": "특성", "chip": "적 3명",
 		"text": "적 셋에 둘러싸이면 사방을 친다",
-		"detail": "95 거리 안에 적이 3명 이상이면 1초마다 140 범위의 모든 적에게 공격력 120% 피해를 주고 밀어낸다."},
+		"detail": "120 거리 안에 적이 3명 이상이면 1초마다 150 범위의 모든 적에게 공격력 150% 피해를 주고 밀어낸다."},
 	{"id": &"runup", "name": "도움닫기", "group": "공", "glyph": "도", "build": "기동", "chip": "달리기",
 		"text": "달린 거리만큼 다음 평타가 세진다\n최대 2.5배",
 		"detail": "달린 거리 100마다 다음에 맞는 평타의 피해 +50%(300에서 최대 +150%). 평타가 맞으면 처음부터 다시 쌓인다."},
@@ -239,17 +240,17 @@ const LIST: Array[Dictionary] = [
 		"text": "받는 피해 -20%\n맞으면 주변을 되받아친다",
 		"detail": "받는 피해 -20%. 맞으면 130 범위에 공격력 300% 피해와 0.6초 기절(보스 제외). 1.5초에 한 번."},
 	{"id": &"feast", "name": "고기 한 점", "group": "방", "glyph": "고", "build": "생존", "chip": "스킬 처치",
-		"text": "스킬로 쓰러뜨리면 고기가 나온다\n하나에 체력 5% 회복",
-		"detail": "스킬이나 유산 스킬로 쓰러뜨린 적마다 고기 한 점이 날아와 최대 체력의 5%를 회복한다. 스킬 한 번에 4점까지. 보스는 스킬로 깎은 체력 8%마다 한 점."},
+		"text": "스킬로 쓰러뜨리면 고기가 나온다\n하나에 체력 3% 회복",
+		"detail": "스킬이나 유산 스킬로 쓰러뜨린 적마다 고기 한 점이 날아와 최대 체력의 3%를 회복한다. 스킬 한 번에 4점까지. 보스는 스킬로 깎은 체력 8%마다 한 점."},
 	{"id": &"drain", "name": "빨대", "group": "방", "glyph": "빨", "build": "생존", "chip": "적중",
-		"text": "준 피해의 3%만큼 체력을 얻는다\n넘치면 보호막이 된다",
-		"detail": "평타와 스킬로 준 피해의 3%만큼 회복한다. 체력이 가득하면 최대 체력 20%까지 보호막으로 쌓인다. 둘을 합쳐 1초에 최대 체력 3%까지."},
+		"text": "준 피해의 2%만큼 체력을 얻는다\n넘치면 보호막이 된다",
+		"detail": "평타와 스킬로 준 피해의 2%만큼 회복한다. 체력이 가득하면 최대 체력 10%까지 보호막으로 쌓인다. 둘을 합쳐 1초에 최대 체력 1%까지."},
 	{"id": &"tab", "name": "외상", "group": "방", "glyph": "외", "build": "생존", "chip": "피격",
 		"text": "받는 피해의 절반은 나중에 낸다\n적을 쓰러뜨리면 빚이 반으로 준다",
 		"detail": "받는 피해의 50%를 5초에 걸쳐 나눠 받는다. 적을 쓰러뜨릴 때마다 남은 몫이 절반이 된다(보스는 체력 8%마다). 나눠 받는 피해로는 쓰러지지 않는다."},
-	{"id": &"guards", "name": "방패 세 개", "group": "방", "glyph": "패", "build": "생존", "chip": "라운드 시작",
-		"text": "라운드마다 공격을 3번 막는다",
-		"detail": "라운드가 시작될 때 방패 3개를 든다. 맞을 때마다 하나가 부서지며 그 피해를 모두 막는다."},
+	{"id": &"guards", "name": "방패 세 개", "group": "방", "glyph": "패", "build": "생존", "chip": "피격",
+		"text": "방패 하나가 공격 한 번을 막는다\n라운드마다 하나씩 다시 생긴다",
+		"detail": "방패 3개를 바로 받는다. 맞을 때마다 하나가 부서지며 그 피해를 모두 막는다. 라운드가 시작될 때마다 하나가 돌아온다(최대 3개)."},
 ]
 
 
@@ -776,29 +777,36 @@ static func _focus(p: Player) -> void:
 
 
 # --- 달리며 베기: the path the hero RAN is cut ---------------------------------------------------------------------
-# There is no dash in the game. The prism keeps its rule with the thing the player does instead: an
-# unbroken run of FLASH_RUN px (what a dash used to cover) cuts everything on the stretch just run,
-# FLASH_DELAY later, at most once every FLASH_CD seconds (what the dash's cooldown used to be); a cut
-# that hits brings the next one FLASH_REFUND sooner.
+# There is no dash in the game: this is about running. Every FLASH_RUN px he runs (stops in between do not
+# matter) make a cut ready; it strikes along the line he is running as soon as somebody stands on it, at most
+# once every FLASH_CD seconds.
+
+## Is anybody on that line? (what World.strike_capsule would hit, without making a list every tick)
+static func _on_line(w: World, a: Vector2, b: Vector2, r: float) -> bool:
+	for e: Enemy in w.enemies:
+		if not e.dead and e.targetable and Mx.seg_dist(e.position, a, b) <= r + e.radius:
+			return true
+	return false
+
 
 static func _flash(p: Player) -> void:
-	var st := {"from": p.position, "ready_at": 0.0}
-	var on_update := func(_dt: float) -> void:
+	var st := {"px": 0.0, "ready_at": 0.0}
+	var on_update := func(dt: float) -> void:
 		if p.dead:
 			return
 		var top := p.stats.get_stat(&"move")
-		var from: Vector2 = st.from
-		var run := p.position - from
-		var ready_at: float = st.ready_at
-		if G.t < ready_at or p.vel.length_squared() < top * top * 0.25 or p.vel.dot(run) < 0.0:
-			st.from = p.position                      # not back yet, standing, or turned round: the run starts over here
+		var v := p.vel.length()
+		if v < top * 0.3:
+			return                                    # standing, or only shuffling
+		st.px = minf(FLASH_RUN, float(st.px) + v * dt)
+		if G.t < float(st.ready_at) or float(st.px) < FLASH_RUN:
 			return
-		var d := run.length()
-		if d < FLASH_RUN:
+		var dir := p.vel / v
+		var from := p.position - dir * FLASH_RUN
+		var to := p.position + dir * FLASH_AHEAD
+		if not _on_line(p.world, from, to, FLASH_RADIUS * p.area()):
 			return
-		var to := p.position
-		var dir := run / d
-		st.from = to
+		st.px = 0.0
 		st.ready_at = G.t + FLASH_CD
 		PrismLook.fx_flash_hang(from, to)                      # the cut hangs in the air first ...
 		var land := func() -> void:                   # ... and lands 0.15 s later
@@ -811,7 +819,6 @@ static func _flash(p: Player) -> void:
 			PrismLook.fx_flash_cut(p, from, to, n > 0)
 			if n <= 0:
 				return
-			st.ready_at = float(st.ready_at) - FLASH_CD * FLASH_REFUND
 			p.world.add_hitstop(FLASH_STOP)
 			_pulse(p, &"flash")
 		p.world.defer(FLASH_DELAY, land)
