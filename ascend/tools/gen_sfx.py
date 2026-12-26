@@ -7,7 +7,8 @@ usage:
     python3 gen_sfx.py <out_dir> --only hit_heavy,kill
     python3 gen_sfx.py <out_dir> --no-bgm
     python3 gen_sfx.py <out_dir> --manifest FILE.md # also write the manifest table (full set only)
-    python3 gen_sfx.py <out_dir> --check            # do not render, only verify what is on disk
+    python3 gen_sfx.py <out_dir> --check            # do not render, only verify what is on disk (every id
+                                                    # must be there, and nothing without a recipe)
 
 Output: <id>.wav, 44.1 kHz / 16-bit PCM / mono. bgm_loop.wav: 22.05 kHz mono, 882000-frame loop
 plus one guard frame (a copy of frame 0), loop points 0..882000 in a RIFF 'smpl' chunk.
@@ -1108,6 +1109,708 @@ def s_heartbeat(r):
     return mix((beat(66.0), 0, 1.0), (beat(74.0), 0.17, 0.72))
 
 
+# ------------------------------------------------------------------------------- job hits
+# One family of three sounds per job (mage: per element): hit_<job>_1 / _2 for the light and
+# medium blows, heard several times a second, and heavy_<job> for heavy blows and skills. Every
+# job is built from what its weapon IS (a ring, a plate, a pan, a log, a leather cushion, water,
+# a key switch ...), not from one recipe with other numbers. All hits share one loudness target
+# and all heavies another, so no job is louder than its neighbour.
+group("job")
+JOB_SETS = ("chain", "ninja", "pirate", "mage_fire", "mage_ice", "mage_bolt", "archer", "knight", "axe", "medic",
+            "hacker", "driver", "batter", "cook", "boxer", "fireman", "fisher", "carp", "magic", "tamer")
+JOB_IDS = [i for j in JOB_SETS for i in ("hit_%s_1" % j, "hit_%s_2" % j, "heavy_%s" % j)] + ["bite_tamer_1", "bite_tamer_2"]
+JOB_HIT_L, JOB_HEAVY_L = -21.0, -16.0
+JOB_HIT_MS, JOB_HEAVY_MS = (60.0, 160.0), (150.0, 450.0)
+JOB_MIN_HI = 0.35        # least share of the energy above 300 Hz: a phone speaker plays little below that
+
+
+def job_hit(name, desc, perc=True, fade=16.0):
+    return sfx(name, JOB_HIT_L, perc=perc, fade_out=fade, max_ms=JOB_HIT_MS[1] - 4.0, desc=desc)
+
+
+def job_heavy(name, desc, perc=True, fade=40.0):
+    return sfx(name, JOB_HEAVY_L, perc=perc, fade_out=fade, max_ms=JOB_HEAVY_MS[1] - 4.0, desc=desc)
+
+
+def low_body(dur, f0, f1, tau_p, tau_a, shape="sin", a=0.0003):
+    """thump() whose tail is faded instead of cut: a cut low note clicks."""
+    return fade_tail(thump(dur, f0, f1, tau_p, tau_a, shape, a), 400.0 * dur)
+
+
+# ---- chain: a closed iron link
+def iron_link(r, f, dur, tau, dull):
+    """bending modes of a ring (1 : 2.83 : 5.42 : 8.77), each split in two because the link is oval;
+    the neighbours hold it, so it dies quickly, and the slow contact keeps it dull."""
+    parts = []
+    for q, amp in ((1.0, 1.0), (2.83, 0.75), (5.42, 0.40), (8.77, 0.15)):
+        for s, g in ((1.0, 1.0), (0.925, 0.75)):
+            parts.append((f * q * s * (1 + r.uniform(-0.006, 0.006)), tau / q ** 0.5, amp * g, r.uniform(0, 6.283)))
+    return nrm(lp(modal(dur, parts, a=0.0007), dull))
+
+
+def clank(r, dur, links, tau, dull, thud):
+    """links = (Hz, start, gain): one blow, then the next links falling against it."""
+    parts = [(iron_link(r, f, dur - t0, tau, dull), t0, g) for f, t0, g in links]
+    parts += [(nburst(r, 0.02, 700, 2600, 0.0035), t0, 0.35 * g) for f, t0, g in links]
+    parts.append((low_body(min(dur, 0.2), thud * 1.7, thud, 0.010, 0.022), 0, 0.45))
+    return sat(nrm(mix(*parts)), 1.7)
+
+
+@job_hit("hit_chain_1", "iron link clank: split ring modes of 540 Hz, a second link 13 ms later")
+def s_hit_chain_1(r):
+    return clank(r, 0.15, ((540, 0, 1.0), (655, 0.013, 0.6)), 0.034, 3000, 170)
+
+
+@job_hit("hit_chain_2", "iron link clank, lower and looser: three links, 430 / 590 / 500 Hz")
+def s_hit_chain_2(r):
+    return clank(r, 0.15, ((430, 0, 1.0), (590, 0.009, 0.7), (500, 0.031, 0.5)), 0.030, 2500, 150)
+
+
+@job_heavy("heavy_chain", "big link clank (320 Hz ring) over a thud, five links rattling out")
+def s_heavy_chain(r):
+    links = ((320, 0, 1.0), (415, 0.018, 0.7), (520, 0.047, 0.5), (445, 0.088, 0.4), (610, 0.140, 0.26), (540, 0.205, 0.16))
+    x = clank(r, 0.42, links, 0.075, 2700, 95)
+    return sat(nrm(mix((x, 0, 1.0), (low_body(0.25, 180, 82, 0.014, 0.05), 0, 0.55))), 1.5)
+
+
+# ---- ninja: a razor, all air and edge, no body
+def razor(r, dur, f0, f1, cut, q=2.6):
+    """a thin band of air that swells for `cut` seconds and is chopped off by a dry tick."""
+    n = N(cut)
+    sw = nrm(sweep_noise(r, cut, [(0, f0), (1, f1)], q)) * np.linspace(0.12, 1.0, n) ** 1.6
+    edge = mix((nburst(r, 0.02, 2300, 4600, 0.0028), 0, 1.0), (click(r, 0.7, 6000, 15000), 0, 0.6))
+    air = nrm(hp(white(r, dur - cut), 5200, order=2)) * env_exp(dur - cut, 0.009, 0.0005)
+    return mix((fade_tail(sw, 1.2), 0, 0.9), (edge, cut - 0.001, 1.0), (air, cut, 0.4))
+
+
+def rip(r, dur, rate0, rate1, lo, hi):
+    """cloth giving way thread by thread: a quickening row of tiny snaps."""
+    x = np.zeros(N(dur))
+    t = 0.0
+    while t < dur - 0.004:
+        k = tick(r.uniform(lo, hi), 1.5)
+        i = int(t * SR)
+        k = k[:len(x) - i]
+        x[i:i + len(k)] += k * r.uniform(0.5, 1.0) * r.choice([-1.0, 1.0])
+        t += r.uniform(0.7, 1.3) / (rate0 * (rate1 / rate0) ** (t / dur))
+    return x
+
+
+@job_hit("hit_ninja_1", "dry 'swick': air band 3.4->7.6 kHz for 24 ms, cut off by a dry tick, nothing after it", fade=8.0)
+def s_hit_ninja_1(r):
+    return razor(r, 0.068, 3400, 7600, 0.024)
+
+
+@job_hit("hit_ninja_2", "dry 'shick': the same razor drawn the other way, 8.2->3 kHz, longer draw", fade=8.0)
+def s_hit_ninja_2(r):
+    return sat(nrm(razor(r, 0.080, 8200, 3000, 0.036, 2.0)), 2.2)
+
+
+@job_heavy("heavy_ninja", "long razor cut: swick, a quick thread-by-thread rip (260->900 snaps/s), one last tick", fade=12.0)
+def s_heavy_ninja(r):
+    a = razor(r, 0.09, 2600, 7000, 0.030, 2.2)
+    tear = nrm(rip(r, 0.125, 260, 900, 1700, 5200)) * env_pts(0.125, [(0, 0.5), (0.02, 1.0), (0.09, 0.75), (0.125, 0.3)])
+    b = razor(r, 0.05, 6000, 2800, 0.012, 1.8)
+    return sat(nrm(mix((a, 0, 1.0), (tear, 0.031, 0.75), (b, 0.146, 0.8), (nburst(r, 0.06, 420, 1300, 0.012), 0.029, 0.5))), 1.8)
+
+
+# ---- pirate: powder, short and dull, with grit in it
+def powder(r, dur, f0, f1, tau, top, grit_dur, grit, grain_hz):
+    """a dull report: noise whose top falls at once, a pushed-out body, then separate grains of grit
+    pattering down (few enough to be heard one by one)."""
+    blast = darken(nrm(band_noise(r, dur, 260, top) * env_exp(dur, tau, 0.0006)), top * 1.8, 620, tau * 0.7)
+    body = low_body(dur, f0, f1, 0.011, tau * 0.8, "tri")
+    grains = nrm(crackle(r, grit_dur, 700, 160, grain_hz, grain_hz * 2.6)) * env_exp(grit_dur, grit_dur * 0.5, 0.006)
+    x = sat(nrm(mix((nrm(blast), 0, 1.0), (body, 0, 0.45), (nburst(r, 0.012, 900, 5000, 0.0015), 0, 0.4))), 3.2)
+    return mix((x, 0, 1.0), (grains, 0.010, grit))
+
+
+@job_hit("hit_pirate_1", "short dull powder bang (2 kHz top falling to 620 Hz), then grit pattering down")
+def s_hit_pirate_1(r):
+    return powder(r, 0.14, 380, 165, 0.024, 2000, 0.135, 0.80, 1100)
+
+
+@job_hit("hit_pirate_2", "short dull powder bang, tighter and higher, coarser grit")
+def s_hit_pirate_2(r):
+    return powder(r, 0.12, 480, 210, 0.017, 2300, 0.120, 0.9, 1300)
+
+
+@job_heavy("heavy_pirate", "deep dull bang (220->80 Hz), a gravel tail and one low echo")
+def s_heavy_pirate(r):
+    x = powder(r, 0.40, 380, 130, 0.055, 2100, 0.39, 0.75, 1000)
+    return sat(nrm(mix((x, 0, 1.0), (low_body(0.3, 220, 80, 0.016, 0.055), 0, 0.55), (lp(x, 900)[:N(0.28)], 0.110, 0.30))), 1.8)
+
+
+# ---- mage: fire / ice / bolt
+def whoomp(r, dur, pts, flut, peak, crack):
+    """a flame catching: air with no click at all, a vowel band that opens and closes, fluttering."""
+    fc = fpts(dur, pts)
+    src = tilt_noise(r, dur, -3.0)
+    band = nrm(svf(src, fc, 2.4, "bp")) + 0.45 * nrm(svf(src, fc * 2.6, 2.0, "bp"))
+    fl = 1.0 - 0.5 * (0.5 + 0.5 * np.sin(phase(glide(dur, flut * 1.5, flut)) + 1.2 * nrm(band_noise(r, dur, 8, 30))))
+    hum = osc(fc * 0.42, "tri")
+    x = (band * fl + 0.40 * hum) * env_bell(dur, peak, 0.8, 1.2)
+    if crack > 0:
+        x = mix((x, 0, 1.0), (nrm(crackle(r, dur, 40, 130, 1500, 5000)) * env_bell(dur, 0.5), 0, crack))
+    return sat(nrm(x), 1.5)
+
+
+@job_hit("hit_mage_fire_1", "small 'whoomp': vowel band 380->820->420 Hz, no click, flutters", perc=False)
+def s_hit_mage_fire_1(r):
+    return whoomp(r, 0.156, [(0, 380), (0.32, 820), (1, 420)], 24.0, 0.24, 0.0)
+
+
+@job_hit("hit_mage_fire_2", "small 'fwoop': the band only climbs, 420->1150 Hz, quicker flutter", perc=False)
+def s_hit_mage_fire_2(r):
+    return whoomp(r, 0.145, [(0, 420), (0.7, 1050), (1, 1150)], 34.0, 0.36, 0.0)
+
+
+@job_heavy("heavy_mage_fire", "big 'whoomp': band 230->760->300 Hz, 15 Hz flutter, embers crackling in the tail", perc=False)
+def s_heavy_mage_fire(r):
+    x = whoomp(r, 0.445, [(0, 230), (0.22, 760), (0.5, 520), (1, 300)], 15.0, 0.20, 0.22)
+    return mix((x, 0, 1.0), (osc(fpts(0.3, [(0, 90), (0.3, 170), (1, 85)]), "sin") * env_bell(0.3, 0.25, 1.0, 1.4), 0, 0.35))
+
+
+def ice_crack(r, dur, chirp, tc, shards, lo, hi, tau, spread):
+    """ice splitting: the crack runs through the sheet and its highs arrive first (a very fast falling
+    chirp), then a few thin splinters ring on their own."""
+    f0, f1 = chirp
+    ch = osc(glide(0.05, f0, f1, tc), "sin") * env_exp(0.05, tc * 1.7, 0.0002)
+    parts = [(click(r, 0.9, 2500, 15000), 0, 0.8), (ch, 0, 1.0), (nburst(r, 0.03, 1100, 5200, 0.004), 0, 0.6)]
+    for i in range(shards):
+        t0 = 0.004 + spread * (i / max(1, shards)) ** 1.5 * r.uniform(0.8, 1.2)
+        f = lo * (hi / lo) ** r.random_sample()
+        s = modal(max(0.02, dur - t0), [(f, tau, 1.0), (f * r.uniform(1.52, 1.70), tau * 0.5, 0.45)], a=0.0002)
+        parts.append((s, t0, 0.55 * np.exp(-1.6 * i / max(1, shards)) * r.uniform(0.7, 1.0)))
+    return mix(*parts)
+
+
+@job_hit("hit_mage_ice_1", "ice crack: 7->1.5 kHz chirp in 4 ms, four thin splinters")
+def s_hit_mage_ice_1(r):
+    return ice_crack(r, 0.12, (7000, 1500), 0.0040, 4, 2700, 5200, 0.017, 0.040)
+
+
+@job_hit("hit_mage_ice_2", "ice crack in two steps: a small one, then the bigger 9 ms later, higher splinters")
+def s_hit_mage_ice_2(r):
+    return mix((ice_crack(r, 0.05, (8000, 2600), 0.0025, 1, 4200, 6000, 0.010, 0.01), 0, 0.6),
+               (ice_crack(r, 0.11, (6000, 1150), 0.0052, 5, 2800, 5800, 0.020, 0.050), 0.009, 1.0))
+
+
+@job_heavy("heavy_mage_ice", "ice block bursts: three running cracks, then a dozen splinters falling apart, small knock")
+def s_heavy_mage_ice(r):
+    x = mix((ice_crack(r, 0.40, (6500, 900), 0.0070, 13, 2100, 6400, 0.034, 0.27), 0, 1.0),
+            (ice_crack(r, 0.10, (7500, 1700), 0.0040, 2, 3000, 6000, 0.018, 0.02), 0.019, 0.7),
+            (ice_crack(r, 0.10, (5500, 1250), 0.0050, 2, 2500, 5000, 0.018, 0.02), 0.052, 0.5),
+            (low_body(0.12, 520, 210, 0.008, 0.024, "tri"), 0, 0.9), (nburst(r, 0.08, 500, 2200, 0.016), 0, 0.5))
+    return sat(nrm(x), 1.6)
+
+
+def spark(r, dur, hum, strikes, gap, q_f, amount=0.75):
+    """an electric snap: one hard spike, then the arc re-striking at the rate of its own buzz."""
+    n = N(dur)
+    ts = np.concatenate([[0.0], np.cumsum(r.exponential(gap, strikes) + 0.004)])
+    x = mix((click(r, 0.6, 1500, 16000), 0, 1.0), (tick(2600, 1.0), 0, 0.7),
+            *[(mix((click(r, 0.4, 1800, 12000), 0, 1.0), (tick(q_f, 1.2), 0, 0.6)), t0, 0.75 * np.exp(-1.8 * t0 / dur))
+              for t0 in ts[1:] if t0 < dur - 0.008])
+    buzz = np.sign(np.sin(phase(hum * (1 + 0.025 * nrm(band_noise(r, dur, 20, 90)))))) * (0.75 + 0.25 * r.random_sample(n))
+    buzz = nrm(bp(buzz, q_f * 0.62, 1.1)) * env_exp(dur, dur * 0.34, 0.001)
+    return mix((sat(nrm(x), 2.5), 0, 1.0), (buzz, 0, amount))
+
+
+@job_hit("hit_mage_bolt_1", "electric snap: hard spike, 190 Hz arc buzz, re-strikes")
+def s_hit_mage_bolt_1(r):
+    return sat(nrm(spark(r, 0.105, 190.0, 7, 0.009, 2300)), 2.8)
+
+
+@job_hit("hit_mage_bolt_2", "electric snap, shorter and brighter: 260 Hz buzz, two re-strikes")
+def s_hit_mage_bolt_2(r):
+    return sat(nrm(spark(r, 0.080, 260.0, 4, 0.009, 3200)), 2.8)
+
+
+@job_heavy("heavy_mage_bolt", "big snap, then the arc keeps biting: 120 Hz buzz torn into bursts, a crack at 60 ms")
+def s_heavy_mage_bolt(r):
+    dur = 0.36
+    gate = (nrm(band_noise(r, dur, 14, 55)) > -0.12).astype(float)
+    gate = np.convolve(gate, np.hanning(N(0.003)) / np.hanning(N(0.003)).sum(), "same")
+    gate[:N(0.03)] = 1.0
+    arc = spark(r, dur, 120.0, 12, 0.018, 1900, 1.25) * gate
+    x = mix((arc, 0, 1.0), (spark(r, 0.09, 170.0, 5, 0.007, 2500), 0.061, 0.8),
+            (low_body(0.12, 420, 130, 0.007, 0.022, "tri"), 0, 0.8), (nburst(r, 0.05, 700, 5000, 0.006), 0, 0.5))
+    return sat(nrm(x), 2.0)
+
+
+# ---- archer: the arrow goes in, the shaft trembles
+def arrow_in(r, dur, f, t_quiver, rate, amount):
+    """'tock': free-bar modes (1 : 2.76 : 5.40), short because the target holds the head; the shaft
+    behind it trembles, which is heard as the same note beating against the wood."""
+    tock = modal(dur, [(f, 0.0135, 1.0), (f * 2.756, 0.006, 0.42), (f * 5.404, 0.003, 0.16)], a=0.0005)
+    touch = nburst(r, 0.03, 700, 3000, 0.0050)
+    t = T(dur)
+    beat = (0.5 - 0.5 * np.cos(2 * np.pi * rate * t * (1 + 0.25 * t / dur))) ** 3
+    q = nrm(modal(dur, [(f * 0.79, 1.0, 1.0), (f * 1.58, 1.0, 0.5), (f * 2.37, 1.0, 0.28)])) * beat * np.exp(-t / t_quiver)
+    return mix((tock, 0, 1.0), (touch, 0, 0.85), (q, 0.004, amount))
+
+
+@job_hit("hit_archer_1", "woody 'tock': bar modes of 670 Hz, gone at once, two or three beats of shaft tremble")
+def s_hit_archer_1(r):
+    return sat(nrm(arrow_in(r, 0.120, 670, 0.034, 52.0, 0.62)), 1.5)
+
+
+@job_hit("hit_archer_2", "woody 'tock', lower (530 Hz), a feather hiss just before it")
+def s_hit_archer_2(r):
+    hiss = fade_tail(nrm(band_noise(r, 0.012, 2800, 6000)) * np.linspace(0.1, 1, N(0.012)), 1.0)
+    return mix((hiss, 0, 0.16), (sat(nrm(arrow_in(r, 0.120, 530, 0.036, 41.0, 0.70)), 1.5), 0.011, 1.0))
+
+
+@job_heavy("heavy_archer", "deep 'tock' (470 Hz) and the shaft goes on trembling at 36 Hz for a quarter second")
+def s_heavy_archer(r):
+    x = arrow_in(r, 0.36, 470, 0.095, 36.0, 1.0)
+    return sat(nrm(mix((x, 0, 1.0), (low_body(0.12, 260, 120, 0.010, 0.026), 0, 0.5), (nburst(r, 0.04, 400, 2000, 0.007), 0, 0.6))), 2.4)
+
+
+# ---- knight: a flat steel plate, many modes and no note
+def steel_plate(r, dur, f0, tau0, n_modes, bright):
+    """bending modes of a rectangular plate, f ~ (m/a)^2 + (n/b)^2, struck off centre: dense, no pitch."""
+    asp, sx, sy = 1.37, r.uniform(0.28, 0.40), r.uniform(0.22, 0.36)
+    k0 = 1.0 + 1.0 / asp ** 2
+    md = sorted((f0 * (m * m + (n / asp) ** 2) / k0, abs(np.sin(np.pi * m * sx) * np.sin(np.pi * n * sy)))
+                for m in range(1, 7) for n in range(1, 8))
+    parts = []
+    for f, amp in md[:n_modes]:
+        f *= 1 + r.uniform(-0.01, 0.01)
+        parts.append((f, tau0 / (f / f0) ** 0.42, (0.12 + amp) * (f / f0) ** bright, r.uniform(0, 6.283)))
+    return nrm(modal(dur, parts, a=0.0002))
+
+
+@job_hit("hit_knight_1", "steel plate clang: 24 plate modes from 390 Hz, held short", fade=30.0)
+def s_hit_knight_1(r):
+    x = mix((steel_plate(r, 0.156, 390, 0.054, 24, 0.22), 0, 1.0), (click(r, 1.0, 2500, 9000), 0, 0.5),
+            (low_body(0.08, 230, 130, 0.010, 0.022), 0, 0.35))
+    return sat(nrm(x), 1.5)
+
+
+@job_hit("hit_knight_2", "steel plate clang, smaller and brighter plate (540 Hz), scraped edge", fade=30.0)
+def s_hit_knight_2(r):
+    scrape = nrm(sweep_noise(r, 0.035, [(0, 2600), (1, 4600)], 3.0)) * env_bell(0.035, 0.3)
+    x = mix((steel_plate(r, 0.150, 540, 0.042, 22, 0.10), 0, 1.0), (click(r, 0.8, 3000, 10000), 0, 0.5), (scrape, 0.004, 0.3))
+    return sat(nrm(x), 1.5)
+
+
+@job_heavy("heavy_knight", "full steel clang: 34 plate modes from 210 Hz over a body blow, cut off by the arm behind it", fade=110.0)
+def s_heavy_knight(r):
+    x = mix((steel_plate(r, 0.44, 210, 0.150, 34, 0.12), 0, 1.0), (steel_plate(r, 0.30, 430, 0.080, 20, 0.05), 0.003, 0.5),
+            (click(r, 1.4, 2000, 10000), 0, 0.6), (low_body(0.2, 210, 90, 0.014, 0.040), 0, 0.45), (nburst(r, 0.06, 400, 2500, 0.010), 0, 0.5))
+    return sat(nrm(x), 1.8)
+
+
+# ---- axe: a log splitting
+def split_log(r, dur, f, snaps, span, dry):
+    """wood gives in fibres: a run of snaps with growing gaps, each kicking the log (wide, low-Q modes)."""
+    parts = []
+    for i in range(snaps):
+        u = i / max(1, snaps - 1)
+        t0 = span * u ** 1.6 + (r.uniform(-0.0012, 0.0012) if i else 0.0)
+        k = r.uniform(0.84, 1.22)
+        d = min(0.12, dur - t0)
+        s = mix((modal(d, [(f * k, 0.0120, 1.0), (f * k * 1.83, 0.0085, 0.9), (f * k * 3.1, 0.0050, 0.7), (f * k * 4.7, 0.0030, 0.45)]), 0, 1.0),
+                (nburst(r, 0.02, 900, 4600, 0.0020), 0, dry))
+        parts.append((sat(nrm(s), 1.8), max(0.0, t0), (1.0 if i == 0 else 0.95 * np.exp(-0.9 * u)) * r.uniform(0.8, 1.0)))
+    return mix(*parts)
+
+
+@job_hit("hit_axe_1", "wood crack: five fibre snaps in 38 ms on a 350 Hz log, thud under it")
+def s_hit_axe_1(r):
+    return weight(low_body(0.15, 230, 105, 0.013, 0.034), split_log(r, 0.150, 350, 5, 0.038, 1.2), 1.8, 2.0, 2.6, 1.4)
+
+
+@job_hit("hit_axe_2", "wood crack, drier: three wide snaps over 44 ms on a 430 Hz log")
+def s_hit_axe_2(r):
+    return weight(low_body(0.15, 260, 120, 0.013, 0.026), split_log(r, 0.150, 430, 3, 0.044, 1.4), 1.8, 2.0, 2.4, 1.4)
+
+
+@job_heavy("heavy_axe", "the log splits: deep crack (250 Hz log), a 65 Hz thud under it, then fibres letting go for 180 ms")
+def s_heavy_axe(r):
+    crack = mix((split_log(r, 0.20, 250, 5, 0.026, 1.0), 0, 1.0), (split_log(r, 0.30, 390, 9, 0.185, 1.3), 0.045, 0.60),
+                (nburst(r, 0.12, 300, 1500, 0.022), 0, 0.5))
+    low = mix((low_body(0.32, 150, 65, 0.016, 0.085), 0, 1.0), (low_body(0.2, 290, 160, 0.012, 0.045, "tri"), 0, 0.6))
+    return weight(low, crack, 2.4, 2.4, 1.7, 2.0)
+
+
+# ---- medic: a drop and a glass tick
+def pook(r, dur, f0, f1, tp, tau, glass, g_amp):
+    """a bubble opening at the surface (its note rises as it opens) behind soft lips; a needle's tick."""
+    t = T(dur)
+    f = f0 * (f1 / f0) ** np.clip(t / tp, 0, 1) ** 1.4
+    e = np.where(t < 0.005, np.sin(0.5 * np.pi * np.clip(t / 0.005, 0, 1)) ** 2, 1.0) * np.where(t < tp, 1.0, np.exp(-(t - tp) / tau))
+    bub = np.sin(phase(f)) + 0.18 * np.sin(2 * phase(f))
+    lips = nburst(r, 0.02, 260, 900, 0.004, a=0.001)
+    gl = modal(0.05, [(glass, 0.0075, 1.0), (glass * 1.62, 0.004, 0.4)], a=0.0002)
+    return mix((bub * e, 0, 1.0), (lips, 0, 0.4), (gl, 0, g_amp))
+
+
+@job_hit("hit_medic_1", "small wet 'pook': a bubble note 330->880 Hz in 30 ms, 4.9 kHz glass tick on top")
+def s_hit_medic_1(r):
+    return pook(r, 0.075, 330, 880, 0.030, 0.0085, 4900, 0.34)
+
+
+@job_hit("hit_medic_2", "small wet 'pook', lower (290->720 Hz), the tick comes after it with a droplet")
+def s_hit_medic_2(r):
+    return mix((pook(r, 0.085, 290, 720, 0.036, 0.010, 4900, 0.0), 0, 1.0),
+               (modal(0.03, [(5600, 0.006, 1.0), (9000, 0.003, 0.3)]), 0.034, 0.30), (droplet(900, 1500, 0.014), 0.046, 0.35))
+
+
+@job_heavy("heavy_medic", "big 'pook' 190->720 Hz, a squirt of liquid, three drops after it, glass tick")
+def s_heavy_medic(r):
+    sq = nrm(sweep_noise(r, 0.13, [(0, 900), (0.5, 2600), (1, 1500)], 3.0)) * env_bell(0.13, 0.35, 1.0, 1.4)
+    drops = [(droplet(620 + 210 * i, 1180 + 330 * i, 0.020), 0.125 + 0.042 * i, 0.50 - 0.11 * i) for i in range(3)]
+    x = mix((pook(r, 0.15, 190, 720, 0.058, 0.020, 4300, 0.42), 0, 1.0), (pook(r, 0.10, 310, 980, 0.034, 0.012, 6100, 0.3), 0.056, 0.55),
+            (sq, 0.030, 0.30), (low_body(0.12, 210, 110, 0.012, 0.030), 0, 0.5), *drops)
+    return sat(nrm(x), 1.4)
+
+
+# ---- hacker: a key and a blip, all steps and flat tops
+def key_press(r, f, travel):
+    """a key: the switch clicks, `travel` seconds later the cap lands on its plate."""
+    top = mix((click(r, 0.5, 2500, 9000), 0, 0.7), (modal(0.02, [(f, 0.0028, 1.0), (f * 1.71, 0.0018, 0.5)]), 0, 1.0))
+    land = mix((modal(0.04, [(f * 0.31, 0.0060, 1.0), (f * 0.52, 0.0040, 0.7)]), 0, 1.0), (nburst(r, 0.012, 900, 3500, 0.0018), 0, 0.6))
+    return mix((top, 0, 0.75), (land, travel, 1.0))
+
+
+def blip(f, dur, top=3600.0):
+    """one flat square-wave step (1 ms edges), rounded off above `top`."""
+    return nrm(lp(osc(float(f), "square", N(dur)), top)) * env_pts(dur, [(0, 0), (0.001, 1), (dur - 0.001, 1), (dur, 0)])
+
+
+@job_hit("hit_hacker_1", "key press, then a square blip in two steps, 740 -> 1110 Hz", fade=4.0)
+def s_hit_hacker_1(r):
+    return mix((key_press(r, 2100, 0.010), 0, 1.0), (blip(740, 0.020), 0.018, 0.34), (blip(1110, 0.026), 0.038, 0.34))
+
+
+@job_hit("hit_hacker_2", "key press, then one lower square blip, 554 Hz", fade=4.0)
+def s_hit_hacker_2(r):
+    return mix((key_press(r, 1750, 0.013), 0, 1.0), (blip(554, 0.044), 0.022, 0.36))
+
+
+@job_heavy("heavy_hacker", "the big key: thock, four square steps falling 988->370 Hz, a crushed noise burst between them", fade=6.0)
+def s_heavy_hacker(r):
+    held = np.repeat(r.uniform(-1, 1, 200), int(SR / 2600))[:N(0.035)]
+    steps = [(blip(f, 0.034, 3000), 0.030 + 0.044 * i, 0.50) for i, f in enumerate((988.0, 740.0, 494.0, 370.0))]
+    x = mix((key_press(r, 1500, 0.012), 0, 1.0), (low_body(0.07, 420, 190, 0.008, 0.016, "tri"), 0.012, 0.7),
+            (lp(held, 5000) * env_pts(0.035, [(0, 1), (0.034, 1), (0.035, 0)]), 0.116, 0.30), *steps)
+    return sat(nrm(x), 1.3)
+
+
+# ---- driver: rubber, then sheet metal
+def tyre(r, dur, f0, f1, rough):
+    """stick-slip of rubber: a saw-like squeal with an unsteady pitch, plus the air it scrubs."""
+    f = glide(dur, f0, f1) * (1 + rough * nrm(band_noise(r, dur, 30, 160)))
+    x = nrm(bp(osc(f, "saw"), 1.6 * f0, 0.8)) + 0.35 * nrm(band_noise(r, dur, f0 * 1.2, f0 * 3.0))
+    return fade_tail(x * env_bell(dur, 0.45, 0.8, 0.6), 2.0)
+
+
+def body_bump(r, dur, f, tau):
+    """a pressed car panel: low, close, heavily damped modes with a dent of noise, no ring."""
+    parts = [(f * q * (1 + r.uniform(-0.015, 0.015)), tau / q ** 0.6, a, r.uniform(0, 6.283))
+             for q, a in ((1.0, 0.7), (1.48, 0.8), (2.07, 1.0), (2.91, 0.9), (3.72, 0.7), (5.1, 0.5))]
+    return nrm(mix((nrm(modal(dur, parts, a=0.0012)), 0, 1.0), (nburst(r, min(dur, 0.09), 220, 1500, 0.012, a=0.0008), 0, 0.8),
+                   (low_body(min(dur, 0.12), f * 1.5, f * 0.75, 0.012, tau * 0.6), 0, 0.4)))
+
+
+@job_hit("hit_driver_1", "rubber chirp 1250->900 Hz for 29 ms into a dull panel bump (175 Hz)")
+def s_hit_driver_1(r):
+    return sat(nrm(mix((tyre(r, 0.029, 1250, 900, 0.03), 0, 0.85), (body_bump(r, 0.120, 175, 0.030), 0.025, 1.0))), 1.8)
+
+
+@job_hit("hit_driver_2", "shorter, higher chirp 1700->1350 Hz into a lighter bump (225 Hz)")
+def s_hit_driver_2(r):
+    return sat(nrm(mix((tyre(r, 0.021, 1700, 1350, 0.05), 0, 0.95), (body_bump(r, 0.11, 225, 0.024), 0.017, 1.0))), 1.8)
+
+
+@job_heavy("heavy_driver", "tyres bite (1200->780 Hz, 52 ms), then a big panel crunch (115 Hz) and a loose plate rattling")
+def s_heavy_driver(r):
+    rattle = [(body_bump(r, 0.05, 520 + 60 * (i % 2), 0.007), 0.108 + 0.036 * i * (1 + 0.10 * i), 0.34 * np.exp(-i / 2.6)) for i in range(5)]
+    crunch = nrm(crackle(r, 0.12, 900, 200, 500, 2600)) * env_exp(0.12, 0.035, 0.001)
+    x = mix((tyre(r, 0.052, 1200, 780, 0.035), 0, 0.75), (body_bump(r, 0.32, 115, 0.075), 0.044, 1.0),
+            (body_bump(r, 0.2, 290, 0.030), 0.046, 0.6), (crunch, 0.046, 0.4), *rattle)
+    return sat(nrm(x), 2.4)
+
+
+# ---- batter: a hard ball on seasoned wood
+def bat_crack(r, dur, f, flam, ring):
+    """'ttak': the ball flattens (a first, thinner touch), then the bat answers with its stiff modes;
+    contact is about a millisecond, so it is all bright and gone at once."""
+    bat = modal(dur, [(f, 0.0080 * ring, 1.0), (f * 1.52, 0.0060 * ring, 0.8), (f * 2.18, 0.0042 * ring, 0.55), (f * 3.1, 0.003 * ring, 0.3),
+                      (f * 0.42, 0.012 * ring, 0.55)], a=0.0002)
+    pop = nburst(r, 0.02, 900, 4500, 0.0022)
+    return mix((pop, 0, 0.55), (nrm(bat), flam, 1.0), (pop, flam, 0.9), (click(r, 0.6, 3000, 11000), flam, 0.45))
+
+
+@job_hit("hit_batter_1", "bright wooden 'ttak': two touches 5 ms apart, bat modes from 1.24 kHz")
+def s_hit_batter_1(r):
+    return sat(nrm(bat_crack(r, 0.085, 1240, 0.0050, 1.0)), 2.2)
+
+
+@job_hit("hit_batter_2", "bright wooden 'ttak', rounder: touches 7.5 ms apart, bat modes from 980 Hz")
+def s_hit_batter_2(r):
+    return sat(nrm(bat_crack(r, 0.090, 980, 0.0075, 1.15)), 2.2)
+
+
+@job_heavy("heavy_batter", "full-swing crack: ttak with a long bat ring (1.08 kHz) and one slap back from the stands at 95 ms")
+def s_heavy_batter(r):
+    c = sat(nrm(bat_crack(r, 0.15, 1080, 0.0060, 2.1)), 2.6)
+    back = lp(hp(c, 500), 2600)[:N(0.13)]
+    x = mix((c, 0, 1.0), (low_body(0.12, 330, 170, 0.008, 0.026, "tri"), 0.006, 0.55), (back, 0.095, 0.26), (back, 0.152, 0.10))
+    return sat(nrm(x), 2.2)
+
+
+# ---- cook: an iron pan, one clear note that sways
+def pan(r, dur, f, tau, bend, soft):
+    """a round plate with a rim: 1 : 1.73 : 2.33 : 3.91 : 4.11, the first far stronger than the rest, so it
+    has a note; each mode is a pair a few Hz apart (the sway), and the note settles from a little higher."""
+    t = T(dur)
+    ph = np.cumsum(1 + bend * np.exp(-t / 0.018)) / SR
+    y = np.zeros(len(t))
+    for q, amp, k in ((1.0, 1.0, 1.0), (1.73, 0.16, 0.6), (2.33, 0.40, 0.62), (3.91, 0.14, 0.34), (4.11, 0.20, 0.36), (6.30, 0.08, 0.2)):
+        p0 = r.uniform(0, 6.283)                                       # both halves start together: loud first, then the sway
+        for df, g in ((0.0, 1.0), (11.0, 0.55)):
+            y += amp * g * np.exp(-t / (tau * k)) * np.sin(2 * np.pi * (f * q + df) * ph + p0)
+    na = N(soft)
+    y[:na] *= 0.5 - 0.5 * np.cos(np.pi * np.arange(na) / na)
+    return nrm(y)
+
+
+@job_hit("hit_cook_1", "small pan 'daeng': clear 760 Hz note with a second at 1.77 kHz, stopped by the hand", fade=50.0)
+def s_hit_cook_1(r):
+    return mix((pan(r, 0.156, 760, 0.075, 0.05, 0.0009), 0, 1.0), (nburst(r, 0.02, 350, 1600, 0.004), 0, 0.4))
+
+
+@job_hit("hit_cook_2", "small pan 'dang': the rim side, 1010 Hz, stopped sooner", fade=40.0)
+def s_hit_cook_2(r):
+    return mix((pan(r, 0.140, 1010, 0.050, 0.03, 0.0006), 0, 1.0), (nburst(r, 0.02, 500, 2200, 0.0035), 0, 0.5))
+
+
+@job_heavy("heavy_cook", "big iron pan 'daeng': 520 Hz note swaying at 11 Hz, rings 0.3 s", fade=120.0)
+def s_heavy_cook(r):
+    x = mix((pan(r, 0.445, 520, 0.170, 0.07, 0.0012), 0, 1.0), (nburst(r, 0.05, 250, 1300, 0.008), 0, 0.55),
+            (low_body(0.12, 230, 110, 0.010, 0.030), 0, 0.5))
+    return sat(nrm(x), 1.3)
+
+
+# ---- boxer: a padded glove
+def leather(r, dur, f0, f1, tau, vowel, slap, t_back):
+    """'puk': the padding takes 4 ms to close, so there is no click; the air pushed out of it gives an
+    open vowel (two formants), the skin a short slap, and it lets go of the target again `t_back` later."""
+    body = low_body(dur, f0, f1, 0.014, tau, "sin", a=0.0040)
+    air = tilt_noise(r, dur, -3.0)
+    vow = nrm(nrm(bp(air, vowel, 3.0)) + 0.75 * nrm(bp(air, vowel * 1.75, 3.5))) * env_exp(dur, tau * 0.8, 0.004)
+    skin = nburst(r, 0.03, 900, 2000, 0.0035, a=0.0015)
+    return mix((body, 0, 0.75), (vow, 0, 1.0), (skin, 0.002, slap), (skin, t_back, slap * 0.45))
+
+
+@job_hit("hit_boxer_1", "leather 'puk': padded 560->300 Hz body, 700 Hz vowel, no click, the skin lets go after 30 ms")
+def s_hit_boxer_1(r):
+    return sat(nrm(leather(r, 0.095, 560, 300, 0.018, 700, 0.38, 0.030)), 2.0)
+
+
+@job_hit("hit_boxer_2", "leather 'pak': shorter, 640->340 Hz, more skin, lets go after 21 ms")
+def s_hit_boxer_2(r):
+    return sat(nrm(leather(r, 0.075, 640, 340, 0.013, 900, 0.60, 0.021)), 2.0)
+
+
+@job_heavy("heavy_boxer", "deep 'puk' (300->110 Hz), a second push 26 ms later, the padding breathing out")
+def s_heavy_boxer(r):
+    breath = nrm(sweep_noise(r, 0.13, [(0, 1700), (1, 800)], 1.6)) * env_bell(0.13, 0.2, 1.0, 1.6)
+    mid = mix((leather(r, 0.20, 440, 210, 0.040, 520, 0.5, 0.060), 0, 1.0), (leather(r, 0.13, 560, 280, 0.026, 760, 0.35, 0.040), 0.026, 0.8),
+              (breath, 0.034, 0.24))
+    return weight(low_body(0.2, 300, 110, 0.016, 0.042, a=0.003), mid, 2.0, 2.4, 2.3, 1.8)
+
+
+# ---- fireman: a slap of water, then spray
+def water_slap(r, dur, f_hi, f_lo, tau, spray, spray_tau, t_spray):
+    """a flat sheet of water: noise that starts wide and closes, then the spray hisses off."""
+    sl = nrm(sweep_noise(r, dur, [(0, f_hi), (0.25, f_lo * 1.6), (1, f_lo)], 1.0, "lp")) * env_exp(dur, tau, 0.0012)
+    hiss = nrm(band_noise(r, dur - t_spray, 4200, 9500)) * env_exp(dur - t_spray, spray_tau, 0.014)
+    grain = 0.55 + 0.45 * np.clip(nrm(band_noise(r, dur - t_spray, 60, 260)) * 1.6, -1, 1)
+    return mix((hp(sl, 260), 0, 1.0), (hiss * grain, t_spray, spray))
+
+
+@job_hit("hit_fireman_1", "wet slap (4.2 kHz closing to 700 Hz), then a short hiss of spray", fade=30.0)
+def s_hit_fireman_1(r):
+    return sat(nrm(water_slap(r, 0.150, 4200, 700, 0.017, 0.42, 0.040, 0.010)), 1.3)
+
+
+@job_hit("hit_fireman_2", "wet slap, lower and fuller (2.6 kHz closing to 520 Hz), the spray breaks off in drops", fade=30.0)
+def s_hit_fireman_2(r):
+    drops = [(droplet(1100 + 300 * i, 1900 + 420 * i, 0.012), 0.050 + 0.024 * i, 0.26 - 0.05 * i) for i in range(3)]
+    return sat(nrm(mix((water_slap(r, 0.140, 2600, 520, 0.023, 0.30, 0.026, 0.016), 0, 1.0), *drops)), 1.3)
+
+
+@job_heavy("heavy_fireman", "a hose full of water: slap, 160 ms of gushing with bubbles in it, long hiss", fade=90.0)
+def s_heavy_fireman(r):
+    gush = nrm(sweep_noise(r, 0.30, [(0, 600), (0.3, 1500), (1, 650)], 1.3)) * env_bell(0.30, 0.22, 1.0, 1.5)
+    gush *= 1 + 0.45 * nrm(band_noise(r, 0.30, 18, 60))
+    bub = [(droplet(r.uniform(420, 900), r.uniform(950, 1700), 0.022), 0.05 + 0.028 * i + r.uniform(0, 0.012), 0.22) for i in range(7)]
+    x = mix((water_slap(r, 0.42, 3800, 480, 0.032, 0.36, 0.115, 0.020), 0, 1.0), (gush, 0.008, 0.75),
+            (low_body(0.14, 300, 130, 0.012, 0.032), 0, 0.6), *bub)
+    return sat(nrm(x), 1.6)
+
+
+# ---- fisher: a wet fish, 'chal' then 'pak'
+def fish_slap(r, dur, gap, ch_f, pak_f, tau):
+    """the wet skin arrives first ('ch': a narrow splash), the fat body `gap` later ('pak': flat, no
+    note), and the film of water between them squelches: a formant that opens and shuts."""
+    d = dur - gap
+    ch = nrm(sweep_noise(r, gap + 0.012, [(0, ch_f), (1, ch_f * 0.62)], 2.6)) * env_bell(gap + 0.012, 0.22, 0.7, 0.9)
+    pak = mix((nrm(bp(tilt_noise(r, d, -3.0), pak_f, 1.5)) * env_exp(d, tau, 0.0015), 0, 1.0),
+              (low_body(d, pak_f * 0.75, pak_f * 0.40, 0.014, tau * 0.8, a=0.001), 0, 0.4),
+              (nburst(r, min(d, 0.06), 1900, 5600, 0.009, a=0.0008), 0, 0.70))
+    sq = nrm(sweep_noise(r, d, [(0, pak_f * 1.2), (0.25, pak_f * 2.6), (0.55, pak_f * 1.1), (1, pak_f * 2.9)], 5.5)) * env_exp(d, tau * 1.9, 0.010)
+    return mix((ch, 0, 0.75), (sat(nrm(pak), 2.0), gap, 1.0), (sq, gap + 0.004, 0.80))
+
+
+@job_hit("hit_fisher_1", "wet 'chal-pak': 3 kHz splash, 28 ms later a fat flat slap at 720 Hz that squelches")
+def s_hit_fisher_1(r):
+    return fish_slap(r, 0.150, 0.028, 3000, 720, 0.024)
+
+
+@job_hit("hit_fisher_2", "wet 'ch-puk': closer together (18 ms), the slap lower (560 Hz)")
+def s_hit_fisher_2(r):
+    return fish_slap(r, 0.140, 0.018, 2300, 560, 0.028)
+
+
+@job_heavy("heavy_fisher", "big wet flop: splash, fat slap (500 Hz) and the tail coming down 110 ms later, drops")
+def s_heavy_fisher(r):
+    drops = [(droplet(650 + 170 * i, 1300 + 300 * i, 0.018), 0.198 + 0.036 * i, 0.32 - 0.06 * i) for i in range(4)]
+    x = mix((fish_slap(r, 0.25, 0.034, 2700, 500, 0.040), 0, 1.0), (fish_slap(r, 0.17, 0.026, 3000, 680, 0.026), 0.118, 0.80),
+            (low_body(0.16, 230, 95, 0.016, 0.040), 0.034, 0.4), *drops)
+    return sat(nrm(x), 1.9)
+
+
+# ---- carp: a nail under the hammer
+def nail(r, dur, f, tau, board, b_amp):
+    """a thin steel rod in a board: one hard high note (bar modes 1 : 2.76, so nothing near it), a very
+    short contact, and the board's dry knock."""
+    rod = modal(dur, [(f, tau, 1.0), (f * 1.004, tau * 0.8, 0.35), (f * 2.756, tau * 0.35, 0.28), (f * 0.5, tau * 0.25, 0.25)], a=0.00015)
+    knock = modal(min(dur, 0.06), [(board, 0.0060, 1.0), (board * 2.1, 0.0035, 0.5)])
+    return mix((rod, 0, 1.0), (click(r, 0.5, 3000, 13000), 0, 0.8), (knock, 0, b_amp))
+
+
+@job_hit("hit_carp_1", "nail 'tang': one hard note at 2.2 kHz over a dry board knock")
+def s_hit_carp_1(r):
+    return sat(nrm(nail(r, 0.115, 2200, 0.022, 470, 0.75)), 1.4)
+
+
+@job_hit("hit_carp_2", "nail 'ting': the nail sits deeper, note up to 2.7 kHz and shorter, more board")
+def s_hit_carp_2(r):
+    return sat(nrm(nail(r, 0.095, 2700, 0.014, 560, 1.0)), 1.4)
+
+
+@job_heavy("heavy_carp", "big nail 'tang' (1.9 kHz, 45 ms), driven home 88 ms later: 'tok' of the board", fade=50.0)
+def s_heavy_carp(r):
+    home = mix((modal(0.12, [(290, 0.020, 1.0), (610, 0.011, 0.7), (1130, 0.006, 0.4)]), 0, 1.0), (nburst(r, 0.03, 600, 3000, 0.0035), 0, 0.6))
+    x = mix((nail(r, 0.25, 1900, 0.045, 330, 0.9), 0, 1.0), (nail(r, 0.10, 2350, 0.012, 330, 0.2), 0.088, 0.35), (nrm(home), 0.088, 0.75),
+            (low_body(0.12, 260, 110, 0.009, 0.028), 0, 0.6))
+    return sat(nrm(x), 1.7)
+
+
+# ---- magic: a card
+def card_flick(r, n, gap0, gap1, f, soft):
+    """a card's edge running over a finger: n paper ticks closing up."""
+    parts, t0 = [], 0.0
+    for i in range(n):
+        u = i / max(1, n - 1)
+        tk = nrm(bp(white(r, 0.014), f * (1 + 0.35 * u), 1.7) * env_exp(0.014, 0.0022, 0.0004))
+        parts.append((tk, t0, soft + (1 - soft) * u))
+        t0 += gap0 + (gap1 - gap0) * u
+    return mix(*parts), t0
+
+
+def soft_pop(f0, f1, dur, tau):
+    """a round pop: a puff-cheeked sine, no noise in it."""
+    f = glide(dur, f0, f1, 0.010)
+    return (np.sin(phase(f)) + 0.12 * np.sin(3 * phase(f))) * env_exp(dur, tau, 0.0025)
+
+
+@job_hit("hit_magic_1", "card flick (five paper ticks closing up), then a soft round pop at 1.05->0.7 kHz")
+def s_hit_magic_1(r):
+    fl, t0 = card_flick(r, 5, 0.0062, 0.0038, 2900, 0.40)
+    return mix((fl, 0, 0.60), (soft_pop(1050, 700, 0.075, 0.015), t0, 1.0))
+
+
+@job_hit("hit_magic_2", "card flick, three slower ticks, a higher pop at 1.4->0.95 kHz")
+def s_hit_magic_2(r):
+    fl, t0 = card_flick(r, 3, 0.0085, 0.0070, 3600, 0.55)
+    return mix((fl, 0, 0.60), (soft_pop(1400, 950, 0.065, 0.013), t0, 1.0))
+
+
+@job_heavy("heavy_magic", "a quick flick, a big soft pop, then the cards of the fan fluttering away, slower and slower, two little pops among them")
+def s_heavy_magic(r):
+    fl, t0 = card_flick(r, 5, 0.0062, 0.0040, 2500, 0.4)
+    fan, _ = card_flick(r, 13, 0.0075, 0.0230, 3300, 1.0)
+    fan *= env_exp(len(fan) / SR, 0.110)[:len(fan)]
+    puff = nrm(sweep_noise(r, 0.16, [(0, 1100), (1, 2600)], 1.1)) * env_bell(0.16, 0.15, 1.0, 2.0)
+    return mix((fl, 0, 0.60), (soft_pop(760, 430, 0.13, 0.030), t0, 1.0), (puff, t0, 0.17), (fan, t0 + 0.030, 0.50),
+               (soft_pop(1180, 820, 0.07, 0.014), t0 + 0.082, 0.42), (soft_pop(1560, 1100, 0.06, 0.012), t0 + 0.150, 0.28))
+
+
+# ---- tamer: a disc, and the dog's bite
+def pong(r, dur, f, fb, tau, bend):
+    """a hollow disc: a puff through a closed pipe (only odd harmonics, which is what sounds hollow),
+    the note springing up a little as the rim lets go."""
+    t = T(dur)
+    ph = np.cumsum(1 - bend * np.exp(-t / 0.014)) / SR * 2 * np.pi
+    y = sum(a * np.exp(-t / (tau / q ** 0.7)) * np.sin(q * f * ph) for q, a in ((1, 1.0), (3, 0.50), (5, 0.22)))
+    pipe = nrm(comb(nburst(r, dur, 250, 3000, 0.005), 500.0 / f, -fb))
+    y = nrm(y)
+    na = N(0.0018)
+    y[:na] *= 0.5 - 0.5 * np.cos(np.pi * np.arange(na) / na)
+    return mix((y, 0, 1.0), (pipe, 0, 0.55))
+
+
+@job_hit("hit_tamer_1", "hollow 'pong' of a disc: 490 Hz with odd harmonics only, springs up", fade=30.0)
+def s_hit_tamer_1(r):
+    return pong(r, 0.156, 490, 0.80, 0.046, 0.13)
+
+
+@job_hit("hit_tamer_2", "hollow 'pong', smaller and shorter, 625 Hz", fade=25.0)
+def s_hit_tamer_2(r):
+    return pong(r, 0.140, 625, 0.76, 0.036, 0.10)
+
+
+@job_heavy("heavy_tamer", "big disc 'pong' (430 Hz) that bounces twice more, quicker and smaller", fade=60.0)
+def s_heavy_tamer(r):
+    x = mix((pong(r, 0.25, 430, 0.84, 0.066, 0.15), 0, 1.0), (pong(r, 0.16, 505, 0.76, 0.040, 0.12), 0.118, 0.60),
+            (pong(r, 0.12, 590, 0.70, 0.028, 0.10), 0.203, 0.36), (low_body(0.12, 210, 120, 0.010, 0.030), 0, 0.4))
+    return sat(nrm(x), 1.4)
+
+
+def yip(r, dur, f_pts, formants, breath):
+    """a small dog's voice: a bright glottal saw through three formants, straight up and off."""
+    f = fpts(dur, f_pts) * (1 + 0.015 * nrm(band_noise(r, dur, 30, 120)))
+    src = nrm(osc(f, "saw")) + breath * tilt_noise(r, dur, -3.0)
+    y = sum(g * bp(src, fc, q) for fc, q, g in formants)
+    return nrm(y) * env_bell(dur, 0.35, 0.8, 0.9)
+
+
+def jaws(r, f):
+    """teeth meeting: two small bones 4 ms apart."""
+    k = [mix((modal(0.03, [(f * q, 0.0032, 1.0), (f * q * 1.58, 0.0020, 0.6), (f * q * 0.37, 0.0050, 0.5)]), 0, 1.0),
+             (click(r, 0.5, 2000, 9000), 0, 0.6)) for q in (1.0, 1.19)]
+    return mix((k[0], 0, 0.7), (k[1], 0.004, 1.0))
+
+
+@job_hit("bite_tamer_1", "dog snap: a quick 'yip' (520->980->700 Hz) shut by a clack of teeth", fade=6.0)
+def s_bite_tamer_1(r):
+    v = yip(r, 0.052, [(0, 520), (0.45, 980), (1, 700)], ((1050, 3.0, 1.0), (2300, 4.0, 0.7), (3500, 5.0, 0.3)), 0.12)
+    return mix((v, 0, 0.75), (jaws(r, 2000), 0.046, 1.0))
+
+
+@job_hit("bite_tamer_2", "dog snap, lower and gruffer: teeth first, then a short 'arf' (380->560->330 Hz)", fade=8.0)
+def s_bite_tamer_2(r):
+    v = yip(r, 0.078, [(0, 380), (0.3, 560), (1, 330)], ((760, 3.0, 1.0), (1500, 4.0, 0.7), (2900, 5.0, 0.3)), 0.30)
+    return mix((jaws(r, 1700), 0, 0.9), (v, 0.010, 0.85))
+
+
 # =============================================================================== mastering
 def _weight_curve(f, sr, kind):
     """magnitude response of the loudness weighting at frequencies f (Hz)."""
@@ -1309,7 +2012,8 @@ def analyze(path):
                 zcr=float(np.sum(nz[1:] * nz[:-1] < 0)) / (n / sr),
                 centroid=float(np.sum(f * mag) / (np.sum(mag) + 1e-20)),
                 centroid_p=float(np.sum(f * mag * mag) / (np.sum(mag * mag) + 1e-20)),
-                lk=loudness(x, sr, "K"), la=loudness(x, sr, "A"), bytes=os.path.getsize(path))
+                lk=loudness(x, sr, "K"), la=loudness(x, sr, "A"), bytes=os.path.getsize(path),
+                hi=float(np.sum(mag[f >= 300.0] ** 2) / (np.sum(mag * mag) + 1e-20)))   # share a phone speaker can play
 
 
 def check_sfx(a):
@@ -1330,6 +2034,20 @@ def check_sfx(a):
         bad.append("endpoint!=0")
     if a["ms"] > 1650.0:
         bad.append("too long")
+    return bad
+
+
+def check_job(name, a):
+    """extra rules for the job hits: the set is only worth having if no job is louder, longer or duller than agreed."""
+    heavy = name.startswith("heavy_")
+    lo, hi = JOB_HEAVY_MS if heavy else JOB_HIT_MS
+    bad = []
+    if not lo <= a["ms"] <= hi:
+        bad.append("length")
+    if abs(0.5 * (a["lk"] + a["la"]) - (JOB_HEAVY_L if heavy else JOB_HIT_L)) > 0.5:
+        bad.append("loudness")
+    if a["hi"] < JOB_MIN_HI:
+        bad.append("too little above 300Hz")
     return bad
 
 
@@ -1506,6 +2224,14 @@ def main(argv):
             write_wav(os.path.join(out_dir, "bgm_loop.wav"), np.concatenate([x16, x16[:1]]), BGM_SR,
                       loop=(0, len(x16)))
     stats, fails, sha = {}, 0, hashlib.sha256()
+    if only is None:                                                   # the set on disk and the recipes must agree
+        have = {f[:-4] for f in os.listdir(out_dir) if f.endswith(".wav")} - {"bgm_loop"}
+        for what, names in (("no recipe for the job sound", [i for i in JOB_IDS if i not in REG]),
+                            ("missing file", [i for i in ids if i not in have]), ("file without a recipe", sorted(have - set(REG)))):
+            if names:
+                fails += len(names)
+                print("FAIL %s: %s" % (what, ", ".join(names)))
+        ids = [i for i in ids if i in have]
     print("%-15s %5s %6s %6s %6s %6s %6s %7s %6s %6s %6s %5s %5s  %s" %
           ("id", "ms", "peak", "rms", "LK", "LA", "L", "trim", "zcr/s", "cen_p", "cen_m", "lead", "trail", "checks"))
     for i in ids:
@@ -1513,7 +2239,7 @@ def main(argv):
         a = stats[i] = analyze(p)
         with open(p, "rb") as f:
             sha.update(f.read())
-        bad = check_sfx(a)
+        bad = check_sfx(a) + (check_job(i, a) if i in JOB_IDS else [])
         fails += bool(bad)
         inf = infos.get(i)
         print("%-15s %5.0f %6.1f %6.1f %6.1f %6.1f %6.1f %7s %6.0f %6.0f %6.0f %5.2f %5.2f  %s" %
