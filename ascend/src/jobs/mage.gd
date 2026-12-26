@@ -99,7 +99,7 @@ const TR_ECHO_GAP := 0.09            # 메아리 세 발: seconds between them
 const TR_SPLIT := 0.5                # 세 갈래 마법: what each side bolt carries (× ATK, before the element's share) ...
 const TR_SPLIT_A := 0.38             # ... and how far to the side it leaves (radians)
 const TR_HOP_R := 260.0              # 이어서 맞히기: how far the next body may be from the one that fell
-const TR_AGAIN := 0.6                # 스킬 한 번 더: the share of itself the skill comes back with
+const TR_AGAIN := 0.6                # 마법 한 번 더: the share of itself the skill comes back with
 const TR_SHIELD := 0.04              # 메아리 보호막: share of max health a 메아리 gives ...
 const TR_SHIELD_MAX := 0.16          # ... up to this much
 const TR_PUSH_EVERY := 6.0           # 가까운 적 밀치기: seconds between two
@@ -692,7 +692,7 @@ func _sk_land(p: Player) -> void:
 		G.world.defer(Form.AGAIN_WAIT, func() -> void: _sk_second(p, cast))
 
 
-## 전용 증강 스킬 한 번 더: a second, weaker blast where they are thickest once the first has thrown them.
+## 전용 증강 마법 한 번 더: a second, weaker blast where they are thickest once the first has thrown them.
 func _sk_second(p: Player, cast: int) -> void:
 	if p.dead:
 		return
@@ -739,7 +739,7 @@ func traits() -> Array[Dictionary]:
 			"detail": "날아간 마법이 적을 쓰러뜨리면 사라지지 않고, 같은 피해로 가까운 적을 또 맞힌다.",
 		},
 		{
-			"id": &"again", "name": "스킬 한 번 더", "group": "공", "build": "스킬", "rarity": Rarity.EPIC,
+			"id": &"again", "name": "마법 한 번 더", "group": "공", "build": "스킬", "rarity": Rarity.EPIC,
 			"desc": "스킬이 60%의 힘으로 한 번 더 나간다",
 			"detail": "잠시 뒤 적이 가장 많은 곳에 또 떨어진다. 번개 폭풍은 60% 더 오래 이어진다.",
 		},
@@ -766,7 +766,7 @@ func traits() -> Array[Dictionary]:
 	]
 
 
-func on_trait(_p: Player, trait_id: StringName) -> void:
+func on_trait(p: Player, trait_id: StringName) -> void:
 	match trait_id:
 		&"echo_three":
 			_tr_echo3 = true
@@ -781,6 +781,8 @@ func on_trait(_p: Player, trait_id: StringName) -> void:
 			_tr_shield = true
 		&"push":
 			_tr_push = true
+			p.keep(&"mage_push", func() -> float: return maxf(_push_at - G.t, 0.0), func(left: float) -> void:
+				_push_at = G.t + clampf(left, 0.0, TR_PUSH_EVERY))
 		&"walk_cast":
 			_tr_walk = TR_WALK
 			_act_skill["move"] = TR_WALK
@@ -1019,7 +1021,7 @@ func _fx_sk_land(_p: Player, c: Vector2, r: float, hits: int, full: bool = true)
 	fx.ring(c, r * 0.45, r * 1.5, 0.3, Pal.DARK, 7.0, 0.7)
 	fx.sparks(c + Vector2(0.0, -18.0), Vector2.ZERO, 12, Pal.MAGE, 540.0, 3.2, 0.3, 3.5)
 	fx.shake(0.6 if full else 0.35)
-	if not full:                       # the second one of 스킬 한 번 더: no black frame, no flash
+	if not full:                       # the second one of 마법 한 번 더: no black frame, no flash
 		return
 	fx.zoom_punch(0.05)
 	fx.impact_frame(2)

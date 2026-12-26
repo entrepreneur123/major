@@ -334,7 +334,7 @@ func _sk_land(p: Player) -> void:
 		G.world.defer(AGAIN_WAIT, func() -> void: _sk_second(p, cast))
 
 
-## 전용 증강 스킬 한 번 더: a second, weaker one where they are thickest once the first has struck.
+## 전용 증강 마법 한 번 더: a second, weaker one where they are thickest once the first has struck.
 func _sk_second(p: Player, cast: int) -> void:
 	if p.dead:
 		return
@@ -599,7 +599,7 @@ func _fx_sk_land(c: Vector2, r: float, hits: int, full: bool = true) -> void:
 	_fx_pieces(c + Vector2(0.0, -20.0), r * 1.2, 10, 0.3, 11.0)
 	fx.dust(c, 5, 170.0)
 	fx.shake(0.7 if full else 0.4)
-	if not full:                       # the second one of 스킬 한 번 더: no black frame, no flash
+	if not full:                       # the second one of 마법 한 번 더: no black frame, no flash
 		return
 	fx.zoom_punch(0.05)
 	fx.impact_frame(2)

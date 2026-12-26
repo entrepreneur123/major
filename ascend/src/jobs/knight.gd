@@ -292,6 +292,7 @@ func equip(p: Player) -> void:
 	_bonus_until = -1.0
 	p.on(&"pre_hurt", _on_pre_hurt, &"job")
 	p.on(&"pre_hit", _on_pre_hit, &"job")
+	p.keep(&"knight_shield", _wait_left, _set_wait)
 
 
 func basic(_p: Player, step: int) -> Dictionary:
@@ -360,6 +361,17 @@ func block_cd() -> float:
 
 func block_ready() -> bool:
 	return G.t >= _block_at
+
+
+## Seconds until the shield stops a hit again: a run left and taken up again gets it back as it was.
+func _wait_left() -> float:
+	return maxf(_block_at - G.t, 0.0)
+
+
+func _set_wait(left: float) -> void:
+	_block_len = block_cd()
+	_block_at = G.t + clampf(left, 0.0, _block_len)
+	_was_ready = left <= 0.0
 
 
 ## 0 = just used .. 1 = ready.
@@ -698,6 +710,7 @@ func _legacy_on(p: Player, which: StringName) -> void:
 			p.off_owner(&"legacy_knight_block")
 			p.on(&"pre_hurt", _leg_pre_hurt, &"legacy_knight_block")
 			p.on(&"update", _leg_update, &"legacy_knight_block")
+			p.keep(&"knight_shield", _wait_left, _set_wait)
 		&"bash":
 			_leg_n = 0
 			p.off_owner(&"legacy_knight_bash")

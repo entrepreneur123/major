@@ -34,7 +34,7 @@ var basic_tempo: float = 1.0          # × the length of the three throws (< 1 =
 var stance: PackedFloat32Array = Rig.STANCE   # the mage's stance (given by setup(): build clips on it)
 # 전용 증강 that reach into a form (mage.gd sets them; 0 / false without the card):
 const AGAIN_WAIT := 0.2               # ... its mark comes this long after the first blow: they are thrown by then
-var again: float = 0.0                # 스킬 한 번 더: the skill comes a second time with this share of itself
+var again: float = 0.0                # 마법 한 번 더: the skill comes a second time with this share of itself
 var walk: float = 0.0                 # 걸으면서 스킬: the share of his speed he keeps while he casts
 var lit: float = 0.0                  # 0 → 1: the costume has changed (the cinematic sets it at its turn)
 
