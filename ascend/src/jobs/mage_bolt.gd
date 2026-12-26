@@ -165,8 +165,8 @@ func _fx_zap(a: Vector2, b: Vector2) -> void:
 
 
 ## It crackles round `at`, `r` px far.
-func _fx_spark(at: Vector2, r: float) -> void:
-	G.fx.play(A_SPARK, at, Vector2.from_angle(G.rng_fx.randf() * TAU), r, 0.11, {"col": Pal.MAGE_BOLT, "flip": G.rng_fx.randf() < 0.5})
+func _fx_spark(at: Vector2, r: float, behind := false) -> void:
+	G.fx.play(A_SPARK, at, Vector2.from_angle(G.rng_fx.randf() * TAU), r, 0.11, {"col": Pal.MAGE_BOLT, "flip": G.rng_fx.randf() < 0.5, "under": behind})
 
 
 ## Out of the sky on the point `to`, and off along the floor under it (`ground`) in roots.
@@ -291,7 +291,7 @@ func _sk_begin(p: Player) -> void:
 	_storm_dry = 0
 	var top := staff_top(p)
 	_fx_fall(top, p.position, -50.0 * float(p.facing), 210.0, 0.22, true)      # behind him: his face stays free
-	_fx_spark(top, 44.0)
+	_fx_spark(top + Vector2(0.0, -12.0), 40.0, true)
 	G.fx.shake(0.4)
 	G.fx.flash(Pal.LIGHT, 0.12, 0.07)
 	Sfx.play(&"thunder", 0.9, 1.0)
@@ -422,7 +422,7 @@ func _cine_hit(p: Player) -> void:
 	var top := staff_top(p)
 	_fx_fall(top, p.position, -90.0, 290.0, 0.26, true)
 	G.fx.play_line(A_SKY, top + Vector2(110.0, -SKY), top, 130.0, 0.17, {"col": Pal.MAGE_BOLT, "under": true})
-	_fx_spark(top, 62.0)
+	_fx_spark(top + Vector2(0.0, -12.0), 62.0, true)
 	G.fx.shake(0.6)
 	G.fx.flash(Pal.LIGHT, 0.3, 0.1)
 	G.fx.impact_frame(2)

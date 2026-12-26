@@ -66,17 +66,19 @@ def hit(f, v):
     at = lambda a, r: polar(c, a, r)
     if f == 0:
         p.blot(c, 60, WHT, .05)
-        rim(p, c, 62, 84 * s, 292 * s, 34)
-        rim(p, c, 60, -52 * s, 26 * s, 12)
-        rim(p, c, 55, 128 * s, 250 * s, 15, COL)
+        # flat against the wood: the edge is fat where the bat is, and already breaks open the way he will fly
+        rim(p, (c[0] + 8, c[1]), 66, 118 * s, 236 * s, 36)
+        rim(p, (c[0] + 8, c[1]), 60, 136 * s, 222 * s, 15, COL)
+        line_out(p, .05 * s, 8, 132, 50, 1)
+        clod(p, at(-.85 * s, 82), 8, 1)
     elif f == 1:
         line_out(p, .04 * s, 20, 292, 62, 1)
         p.blot((c[0] - 4, c[1]), 70, WHT, .06)
         p.stroke([at(.04 * s, 10), at(.04 * s, 50), at(.04 * s, 104)], 32, WHT, .3, .6, .06)
-        rim(p, (c[0] - 4, c[1]), 80, 116 * s, 238 * s, 42, INK, .2, 0)
+        rim(p, (c[0] + 6, c[1]), 88, 134 * s, 224 * s, 38, INK, .2, 0)
         rim(p, c, 84, -98 * s, -54 * s, 21, INK, .3)
         rim(p, c, 82, 58 * s, 92 * s, 15, INK, .3)
-        rim(p, (c[0] - 4, c[1]), 70, 134 * s, 226 * s, 19, COL, .2)
+        rim(p, (c[0] + 6, c[1]), 78, 148 * s, 214 * s, 16, COL, .2)
         splint(p, 1.8 * s, 104, 126, 12)
     elif f == 2:
         line_out(p, -.02 * s, 84, 282, 48, 2)
@@ -191,8 +193,13 @@ def crack(f, v):
     c = p.c
     s = -1 if v else 1
     if f == 0:
-        flash(p, (c[0] + 4, c[1]), 48, 25, 120 * s, 500 * s, 1.2)
-        splint(p, 2.7 * s, 66, 94, 14)
+        # a baseball, pressed flat: thin the way it goes, bulging out above and below, its seam bent
+        q = np.linspace(0, TAU, 20, endpoint=False)
+        P = np.c_[c[0] + np.cos(q) * 25 * (1 + .12 * np.cos(q)), c[1] + np.sin(q) * 46 * (1 + .05 * np.sin(3 * q))]
+        p.shape(P, WHT, 10)
+        p.stroke([(c[0] + 7, c[1] - 33), (c[0] - 4, c[1] - 12), (c[0] - 4, c[1] + 12), (c[0] + 8, c[1] + 33)], 9, COL, .5, .6, .05)
+        p.stroke([(c[0] - 20, c[1] - 62 * s), (c[0] - 4, c[1] - 84 * s), (c[0] - 12, c[1] - 104 * s)], 17, INK, .3, .5, .07, .3)
+        p.stroke([(c[0] - 18, c[1] + 60 * s), (c[0] - 8, c[1] + 80 * s)], 12, INK, .3, .5, .07, .3)
     elif f == 1:
         for a, r0, r1, w in ((.05, 56, 206, 42), (-.66, 54, 146, 34), (.86, 50, 112, 27)):
             splint(p, a * s, r0, r1, w, INK, .2)

@@ -123,9 +123,9 @@ static var M_START: Array = Rig.clip(Player.ZERO, [
 ## Stopping: he slides in. The front leg goes out stiff ahead of him, he sits back over the other, the free arm and the
 ## bat out behind for balance. Then he pops up over the foot, and the bat goes back to his shoulder last.
 static var M_STOP: Array = Rig.clip(Player.ZERO, [
-	{"t": 0.0, "p": {"torso": -6, "spine": -4, "head": 2, "rootX": -4, "rootY": 5, "squash": -0.05, "armF": 66, "elbowF": -84, "weaponF": 76, "armB": 96, "elbowB": 12, "weaponB": -20, "legF": 14, "kneeF": -6, "legB": 2, "kneeB": 18}},
-	{"t": 0.16, "p": {"torso": -33, "spine": -14, "head": 20, "rootX": -13, "rootY": 13, "squash": -0.10, "armF": 58, "elbowF": -86, "weaponF": 94, "armB": 142, "elbowB": -22, "weaponB": -30, "legF": 32, "kneeF": -13, "legB": 27, "kneeB": 60}, "e": "out_quad"},
-	{"t": 0.40, "p": {"torso": -30, "spine": -13, "head": 19, "rootX": -11, "rootY": 12, "squash": -0.09, "armF": 62, "elbowF": -84, "weaponF": 90, "armB": 134, "elbowB": -16, "weaponB": -28, "legF": 30, "kneeF": -13, "legB": 25, "kneeB": 56}},
+	{"t": 0.0, "p": {"torso": -6, "spine": -4, "head": 2, "rootX": -4, "rootY": 3.5, "squash": -0.05, "armF": 66, "elbowF": -84, "weaponF": 76, "armB": 96, "elbowB": 12, "weaponB": -20, "legF": 14, "kneeF": -6, "legB": 2, "kneeB": 18}},
+	{"t": 0.16, "p": {"torso": -33, "spine": -14, "head": 20, "rootX": -13, "rootY": 10, "squash": -0.10, "armF": 58, "elbowF": -86, "weaponF": 94, "armB": 142, "elbowB": -22, "weaponB": -30, "legF": 29, "kneeF": -13, "legB": 27, "kneeB": 60}, "e": "out_quad"},
+	{"t": 0.40, "p": {"torso": -30, "spine": -13, "head": 19, "rootX": -11, "rootY": 9.5, "squash": -0.09, "armF": 62, "elbowF": -84, "weaponF": 90, "armB": 134, "elbowB": -16, "weaponB": -28, "legF": 27.5, "kneeF": -13, "legB": 25, "kneeB": 56}},
 	{"t": 0.64, "p": {"torso": 13, "spine": 7, "head": -8, "rootX": 5, "rootY": 1, "squash": 0.06, "armF": 34, "elbowF": -40, "weaponF": 36, "armB": 60, "elbowB": 26, "weaponB": 4, "legF": 2, "kneeF": 8, "legB": -4, "kneeB": -2}, "e": "in_out_quad"},
 	{"t": 0.82, "p": {"torso": -5, "spine": -3, "head": 3, "rootX": -2, "rootY": 2, "squash": -0.04, "armF": -8, "elbowF": 9, "weaponF": -14, "armB": 0, "elbowB": 0, "weaponB": 0, "legF": 0, "kneeF": 0, "legB": 0, "kneeB": 0}, "e": "in_out_sine"},
 	{"t": 1.0, "p": {}, "e": "in_out_sine"},

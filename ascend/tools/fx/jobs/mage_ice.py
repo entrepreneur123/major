@@ -187,9 +187,9 @@ def frost(f, v):
         cut = [q for q in pts if math.hypot(q[0] - c[0], q[1] - c[1]) <= far + 1]
         if len(cut) > 1:
             zig(p, cut, (10, 7, 9, 6, 9, 7, 10, 6)[k], COL, .45)
-        near = [q for q in cut if math.hypot(q[0] - c[0], q[1] - c[1]) < (74, 0, 52, 0, 60, 0, 84, 0)[k]]
+        near = [q for q in cut if math.hypot(q[0] - c[0], q[1] - c[1]) < (50, 0, 36, 0, 40, 0, 56, 0)[k]]
         if len(near) > 1:
-            zig(p, near, (13, 0, 11, 0, 12, 0, 13, 0)[k], INK, .3)      # black where it is deepest, by the root only
+            zig(p, near, (10, 0, 9, 0, 9, 0, 10, 0)[k], INK, .3)      # black where it is deepest, by the root only
         for i, q in enumerate(cut[1:-1]):
             if p.rng.random() < .55:
                 b = a + (.75 if i % 2 else -.7)
