@@ -186,7 +186,7 @@ static func owned(picks: Array, p: Player) -> Array[Item]:
 				it.rarity = JobDB.rarity(p.job.id)
 				it.accent = job_accent
 				it.line = p.job.awaken_tagline
-			"legacy":
+			"legacy", "trait":
 				it.key = String(rec.get("id", it.name))
 				it.art = CardArt.id_of(rec)
 				it.rarity = Rarity.of_card(rec)
@@ -216,7 +216,18 @@ static func owned(picks: Array, p: Player) -> Array[Item]:
 						parts.append(_gain_text(p, m[0]))
 					it.line = " · ".join(parts)
 			_:
-				continue
+				# a kind of card this panel was never told about is still something the player took:
+				# it shows with its own picture (or its build's), its grade and its first line
+				it.key = String(rec.get("id", it.name))
+				if it.key == "":
+					continue
+				it.art = CardArt.id_of(rec)
+				it.rarity = Rarity.of_card(rec)
+				var src2: StringName = rec.get("job_id", &"")
+				if src2 != &"":
+					it.accent = CardArt.accent_of(src2)
+				else:
+					it.accent = Rarity.col(it.rarity) if it.rarity > Rarity.COMMON else Pal.MID
 		if by_key.has(it.key):
 			continue
 		by_key[it.key] = it

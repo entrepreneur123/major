@@ -25,6 +25,12 @@ enum { NO = -1, INK, WHT, PAL, MID, ACC, ACP, GLD }
 
 const PER := 6                       # samples per control segment
 const ACCENTS: Dictionary = {&"chain": Pal.CHAIN, &"ninja": Pal.NINJA, &"pirate": Pal.PIRATE}
+## A card with no picture of its own borrows the picture of the build it feeds (Deck's "build"), so a
+## new card is never a blank: it reads as "one of the 치명 cards" until its own picture is drawn.
+const BUILD_ART: Dictionary = {
+	"평타": &"stat:aspd", "치명": &"stat:crit", "스킬": &"stat:skill", "특성": &"stat:proc",
+	"강적": &"stat:hunt", "생존": &"stat:hp", "기동": &"stat:move",
+}
 
 
 class Pic:
@@ -66,7 +72,7 @@ static func id_of(card: Dictionary) -> StringName:
 			id = StringName("stat:%s" % String(card.get("stat_id", "")))
 		"prism":
 			id = StringName("prism:%s" % String(card.get("prism_id", "")))
-		"legacy":
+		"legacy", "trait":
 			id = StringName(String(card.get("id", "")))
 		"job", "awaken":
 			return &""
@@ -75,11 +81,23 @@ static func id_of(card: Dictionary) -> StringName:
 		var parts := String(card.get("id", "")).split(":")
 		if parts.size() >= 2:
 			id = StringName("%s:%s" % [parts[0], parts[1]])
-	return id if _pics.has(id) else &"generic"
+	if _pics.has(id):
+		return id
+	var by_build: StringName = BUILD_ART.get(String(card.get("build", "")), &"")
+	return by_build if _pics.has(by_build) else &"generic"
 
 
+## A job's one accent. A job outside the table says its own with `var accent: Color` on its script
+## (the same rule the fight reads: Player.job_accent).
 static func accent_of(job_id: StringName) -> Color:
-	return ACCENTS.get(job_id, Pal.DARK)
+	if ACCENTS.has(job_id):
+		return ACCENTS[job_id]
+	var job := JobDB.proto(job_id)
+	var own: Variant = job.get(&"accent") if job != null else null
+	if own is Color:
+		var c: Color = own
+		return c
+	return Pal.DARK
 
 
 ## The picture of a card, centred in `r` (a square reads best).
@@ -91,7 +109,7 @@ static func draw(ci: CanvasItem, r: Rect2, card: Dictionary, _selected: bool = f
 		var s := side / 150.0
 		figure(ci, job_id, Vector2(r.get_center().x - 4.0 * s, r.end.y - side * 0.12), s, t, kind == "awaken")
 		return
-	if kind == "legacy" and job_id != &"":
+	if (kind == "legacy" or kind == "trait") and job_id != &"":
 		accent = accent_of(job_id)
 	paint(ci, id_of(card), r.get_center(), side * 0.86, accent)
 

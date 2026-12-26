@@ -66,6 +66,8 @@ static func of_card(card: Dictionary) -> int:
 			return PRISM
 		"legacy":
 			return EPIC if String(card.get("head", "")).ends_with("스킬") else RARE
+		"trait":
+			return RARE                 # a job's own card that names no grade
 		"job", "awaken":
 			var jid: StringName = card.get("job_id", &"")
 			return JobDB.rarity(jid) if jid != &"" else COMMON

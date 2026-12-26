@@ -1,8 +1,9 @@
 extends UiScreen
-## 도감: the enemies the player has met and the jobs of the game, opened from the home screen.
+## 도감: the enemies the player has met, the jobs of the game and every augment card, opened from the
+## home screen.
 ##
 ##     도감
-##     [ 적 9/14 ][ 직업 3/60 ]
+##     [ 적 9/14 ][ 직업 3/60 ][ 증강 37 ]
 ##     ╭────╮╭────╮╭────╮╭────╮      a tile per enemy, in the order they first appear: the game's own
 ##     │ fig ││ fig ││ ?  ││ ?  │      figure and its name — or "?" and the round it is first met in
 ##     ╰────╯╰────╯╰────╯╰────╯      (an enemy enters the codex when it is met: Save.meet_enemy)
@@ -14,8 +15,14 @@ extends UiScreen
 ##   a job      the hero in that job (idling), its grade, numbers, what its attacks / trait / skill
 ##              do, what its awakening changes, and what it hands down as a second job
 ##
+##   a card     its picture, the grades it comes in with each grade's numbers, how it is met, and
+##              the long text when it has one. The cards can be narrowed by kind (능력치 / 프리즘 /
+##              유산 / 전용); a kind with no card yet has no chip.
+##
 ## The job tab also says how far the roster is: the jobs that exist, then the next one in line as a
 ## closed tile, then how many are still to come (JobDB.JOB_GOAL).
+## A list that does not fit one screen is PAGED: ‹ › stand beside 닫기 and "2 / 5" above them. The
+## same code holds 3 jobs or 60, 29 cards or 300.
 ## Android back: page → list → home.
 
 const GAP := 10.0
@@ -23,8 +30,16 @@ const TAB_H := 68.0
 const BTN := 88.0
 const E_COLS := 4
 const J_COLS := 3
+const A_COLS := 4
+const CHIP_H := 56.0               # the kind chips over the cards
+const PAGER_H := 42.0              # the "2 / 5" line of a paged list
 const PAGE_PAD := 24.0
 const LINE_H := 31.0               # a line of small print on a page
+## How tall an enemy's DRAWING stands, in body heights, when what it carries rises over its head
+## (Enemy.body_h is the body alone: what the fight measures). An enemy script can say its own with
+## `var codex_tall: float`. Without either the figure is fitted by its body, and its tile clips
+## whatever stands taller, so it never runs over its neighbours.
+const TALL := {&"bannerman": 2.2, &"sniper": 1.45}
 const ROLE := {&"front": "전열", &"ranged": "원거리", &"special": "특수"}
 const ROLE_NOTE := {
 	&"front": "진형 앞줄에서 먼저 다가온다",
@@ -32,7 +47,7 @@ const ROLE_NOTE := {
 	&"special": "늦게 움직이고 제 방식으로 덮친다",
 }
 
-enum { ENEMY, JOB }
+enum { ENEMY, JOB, AUG }
 
 ## One line of a page: {"k": "head" | "text" | "gap" | "kv" | "bar" | "icon", ...} placed at "y".
 var _tab: int = ENEMY
@@ -46,13 +61,26 @@ var _figs: Array[Enemy] = []           # a preview per kind (null while it is no
 var _jobs: Array[StringName] = []
 var _tiles: Array[Rect2] = []          # the list's tiles (enemy or job tab)
 var _tile_name_w: PackedFloat32Array = PackedFloat32Array()
+var _tile_fs := PackedInt32Array()     # card tiles: the size their name fits at
+var _tile_names := PackedStringArray() # ... and the name itself (cut with … when no size fits)
 var _extra: Array[Dictionary] = []     # job tab: the closed tiles after the jobs
 var _max: Vector3 = Vector3.ONE        # the roster's highest hp / dmg / speed (the bars' scale)
 var _rows: Array[Dictionary] = []      # the open page, laid out
+var _cut: int = 0                      # rows the open page had no room for (a probe reads it)
 var _stage_r := Rect2()                # the page's picture
 var _big: Enemy = null                 # the page's enemy figure
 var _legend_at := Vector2.ZERO
 var _count_seen: int = 0
+var _cards: Array[Dictionary] = []     # every augment card (CodexCards.all())
+var _shown: Array[int] = []            # the cards the kind chip lets through (indices into _cards)
+var _card_n := PackedInt32Array()      # how many cards each kind has
+var _filter: int = CodexCards.ALL
+var _lpage: Array[int] = [0, 0, 0]     # the list page each tab is on
+var _per: int = 1                      # tiles a list page holds
+var _first: int = 0                    # the entry the page's first tile shows
+var _pages: int = 1
+var _pager_at := Vector2.ZERO
+var _b_filters: Array[UiKit.Btn] = []
 var _b_tabs: Array[UiKit.Btn] = []
 var _b_close: UiKit.Btn
 var _b_prev: UiKit.Btn
@@ -61,7 +89,7 @@ var _b_list: UiKit.Btn
 
 
 func setup(tab: int = ENEMY) -> void:
-	_tab = clampi(tab, ENEMY, JOB)
+	_tab = clampi(tab, ENEMY, AUG)
 	for kind: StringName in EnemyDB.DATA:
 		var d: Dictionary = EnemyDB.DATA[kind]
 		if int(d.get("min_stage", 99)) >= 99 or not EnemyDB.exists(kind):
@@ -76,13 +104,7 @@ func setup(tab: int = ENEMY) -> void:
 		_count_seen += 1 if met else 0
 		var at := _at_first(d2)
 		_max = Vector3(maxf(_max.x, at.x), maxf(_max.y, at.y), maxf(_max.z, float(d2.speed)))
-		var fig: Enemy = EnemyDB.make_preview(kind) if met else null
-		if fig != null:
-			fig.facing = 1
-			fig.seed_id = 17 + _figs.size() * 31
-			fig.visible = false
-			add_child(fig)
-		_figs.append(fig)
+		_figs.append(_make_fig(kind, _figs.size()) if met else null)
 	_jobs = JobDB.playable()
 	for u: Dictionary in JobDB.UPCOMING:
 		_extra.append({"name": String(u.name), "rarity": int(u.rarity), "note": "준비 중"})
@@ -91,8 +113,16 @@ func setup(tab: int = ENEMY) -> void:
 		_extra.append({"name": "+%d" % rest, "rarity": -1, "note": "앞으로 추가"})
 	_b_tabs.append(add_button(&"tab0", "적 %d/%d" % [_count_seen, _kinds.size()]))
 	_b_tabs.append(add_button(&"tab1", "직업 %d/%d" % [_jobs.size(), JobDB.JOB_GOAL]))
+	_cards = CodexCards.all()
+	_card_n = CodexCards.counts(_cards)
+	_refilter()
+	_b_tabs.append(add_button(&"tab2", "증강 %d" % _cards.size()))
 	for b in _b_tabs:
-		b.fs = UiKit.T_BODY + 2
+		b.fs = UiKit.T_BODY
+	for f in CodexCards.FILTERS.size():
+		var fb := add_button(StringName("kind%d" % f), CodexCards.FILTERS[f])
+		fb.fs = UiKit.T_CAP + 2
+		_b_filters.append(fb)
 	_b_close = add_button(&"close", "닫기", UiKit.Btn.SOLID)
 	_b_prev = add_button(&"prev", "‹")
 	_b_list = add_button(&"list", "목록")
@@ -100,21 +130,77 @@ func setup(tab: int = ENEMY) -> void:
 	_sync()
 
 
+## An enemy's preview figure, inside a holder that clips it to the tile (or the page's picture) it
+## is shown in. The holder starts hidden; layout() places it.
+func _make_fig(kind: StringName, n: int) -> Enemy:
+	var fig: Enemy = EnemyDB.make_preview(kind)
+	if fig == null:
+		return null
+	fig.facing = 1
+	fig.seed_id = 17 + n * 31
+	var hold := Control.new()
+	hold.clip_contents = true
+	hold.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hold.visible = false
+	add_child(hold)
+	hold.add_child(fig)
+	return fig
+
+
+## Put a figure in `r` (canvas px): feet `foot` above the bottom edge, as large as `room` px of
+## height allow within `lo` .. `hi`.
+func _place_fig(fig: Enemy, kind: StringName, r: Rect2, foot: float, room: float, lo: float, hi: float) -> void:
+	var own: Variant = fig.get(&"codex_tall")
+	var tall := float(own) if (own is float or own is int) else float(TALL.get(kind, 1.0))
+	var s := clampf(room / (maxf(fig.body_h, 30.0) * maxf(tall, 1.0)), lo, hi)
+	var hold := fig.get_parent() as Control
+	var inner := r.grow(-3.0)               # inside the tile's rounded corners
+	hold.position = inner.position
+	hold.size = inner.size
+	fig.scale = Vector2(s, s)
+	fig.position = Vector2(inner.size.x * 0.5 - 4.0, inner.size.y + 3.0 - foot)
+
+
+## The entries a page can be opened for.
 func _count() -> int:
-	return _kinds.size() if _tab == ENEMY else _jobs.size()
+	match _tab:
+		ENEMY: return _kinds.size()
+		JOB: return _jobs.size()
+	return _shown.size()
 
 
+## The tiles of the tab's list (the job tab also shows the closed slots after the jobs).
+func _list_n() -> int:
+	match _tab:
+		ENEMY: return _kinds.size()
+		JOB: return _jobs.size() + _extra.size()
+	return _shown.size()
+
+
+func _refilter() -> void:
+	_shown.clear()
+	for i in _cards.size():
+		if _filter == CodexCards.ALL or int(_cards[i].kind) == _filter:
+			_shown.append(i)
+
+
+## What is on screen follows the tab, the open page and the list page (layout() ends with this).
 func _sync() -> void:
+	var list := _page < 0
 	for i in _b_tabs.size():
 		_b_tabs[i].look = UiKit.Btn.SOLID if i == _tab else UiKit.Btn.OUTLINE
-		_b_tabs[i].shown = _page < 0
-	_b_close.shown = _page < 0
-	for b: UiKit.Btn in [_b_prev, _b_list, _b_next]:
-		b.shown = _page >= 0
-	live = _page >= 0 and _tab == JOB          # the hero idles on a job's page
+		_b_tabs[i].shown = list
+	for f in _b_filters.size():
+		_b_filters[f].look = UiKit.Btn.SOLID if f == _filter else UiKit.Btn.OUTLINE
+		_b_filters[f].shown = list and _tab == AUG and _card_n[f] > 0
+	_b_close.shown = list
+	_b_list.shown = not list
+	_b_prev.shown = not list or _pages > 1
+	_b_next.shown = _b_prev.shown
+	live = not list and _tab == JOB            # the hero idles on a job's page
 	for i in _figs.size():
 		if _figs[i] != null:
-			_figs[i].visible = _page < 0 and _tab == ENEMY
+			(_figs[i].get_parent() as Control).visible = list and _tab == ENEMY and i >= _first and i < _first + _per
 
 
 func layout() -> void:
@@ -125,45 +211,81 @@ func layout() -> void:
 	var bottom := cv.y - ui.inset_bottom - UiKit.MARGIN
 	_head_at = Vector2(x, ui.my + 18.0)
 	var y := _head_at.y + UiKit.T_TITLE + 22.0
-	var half := (w - GAP) * 0.5
-	_b_tabs[0].rect = Rect2(x, y, half, TAB_H)
-	_b_tabs[1].rect = Rect2(x + half + GAP, y, half, TAB_H)
+	var third := (w - GAP * 2.0) / 3.0
+	for i in _b_tabs.size():
+		_b_tabs[i].rect = Rect2(x + (third + GAP) * float(i), y, third, TAB_H)
 	_grid_top = y + TAB_H + 20.0
-	_b_close.rect = Rect2(x, bottom - BTN, w, BTN)
-	_b_prev.rect = Rect2(x, bottom - BTN, 110.0, BTN)
-	_b_next.rect = Rect2(x + w - 110.0, bottom - BTN, 110.0, BTN)
-	_b_list.rect = Rect2(x + 110.0 + GAP, bottom - BTN, w - 220.0 - GAP * 2.0, BTN)
-	var room := bottom - BTN - 20.0 - _grid_top
+	var grid_bottom := bottom - BTN - 20.0
 	if _big != null:                    # the page's figure leaves with its page
-		_big.queue_free()
+		_big.get_parent().queue_free()
 		_big = null
 	_tiles.clear()
 	_tile_name_w.clear()
+	_tile_fs.clear()
+	_tile_names.clear()
+	_pages = 1
 	if _page >= 0:
-		_lay_page(x, _head_at.y + UiKit.T_TITLE + 22.0, w, bottom - BTN - 20.0)
+		_lay_page(x, _head_at.y + UiKit.T_TITLE + 22.0, w, grid_bottom)
 	elif _tab == ENEMY:
-		var rows := int(ceil(float(_kinds.size()) / float(E_COLS)))
-		var tw := (w - GAP * (E_COLS - 1)) / float(E_COLS)
-		var th := clampf((room - GAP * (rows - 1)) / float(maxi(rows, 1)), 120.0, 196.0)
-		for i in _kinds.size():
-			var r := Rect2(x + (tw + GAP) * float(i % E_COLS), _grid_top + (th + GAP) * float(i / E_COLS), tw, th)
-			_tiles.append(r)
-			_tile_name_w.append(UiKit.tw(String(EnemyDB.DATA[_kinds[i]].name), UiKit.T_CAP, false))
-			var fig := _figs[i]
+		_lay_grid(E_COLS, x, w, _grid_top, grid_bottom, 150.0, 196.0)
+		for i in _tiles.size():
+			var r := _tiles[i]
+			_tile_name_w.append(UiKit.tw(String(EnemyDB.DATA[_kinds[_first + i]].name), UiKit.T_CAP, false))
+			var fig := _figs[_first + i]
 			if fig != null:
-				var body := maxf(fig.body_h, 30.0)
-				var s := clampf((th - 84.0) / body, 0.6, 1.2)
-				fig.scale = Vector2(s, s)
-				fig.position = Vector2(r.get_center().x - 4.0, r.end.y - 56.0)
-	else:
+				_place_fig(fig, _kinds[_first + i], r, 56.0, r.size.y - 84.0, 0.5, 1.2)
+	elif _tab == JOB:
 		_legend_at = Vector2(x, _grid_top)
-		var top := _grid_top + 44.0
-		var n := _jobs.size() + _extra.size()
-		var rows2 := int(ceil(float(n) / float(J_COLS)))
-		var tw2 := (w - GAP * (J_COLS - 1)) / float(J_COLS)
-		var th2 := clampf((bottom - BTN - 20.0 - top - GAP * (rows2 - 1)) / float(maxi(rows2, 1)), 190.0, 270.0)
-		for i in n:
-			_tiles.append(Rect2(x + (tw2 + GAP) * float(i % J_COLS), top + (th2 + GAP) * float(i / J_COLS), tw2, th2))
+		_lay_grid(J_COLS, x, w, _grid_top + 44.0, grid_bottom, 200.0, 270.0)
+	else:
+		# the kinds that have a card, as one row of chips
+		var live_f: Array[UiKit.Btn] = []
+		for f in _b_filters.size():
+			if _card_n[f] > 0:
+				live_f.append(_b_filters[f])
+		var cw := (w - GAP * float(maxi(live_f.size() - 1, 0))) / float(maxi(live_f.size(), 1))
+		for i in live_f.size():
+			live_f[i].rect = Rect2(x + (cw + GAP) * float(i), _grid_top, cw, CHIP_H)
+		_lay_grid(A_COLS, x, w, _grid_top + CHIP_H + 16.0, grid_bottom, 176.0, 210.0)
+		for i in _tiles.size():
+			var nm := String(_cards[_shown[_first + i]].name)
+			var room_w := _tiles[i].size.x - 24.0
+			var fs := UiKit.fit(nm, UiKit.T_CAP, room_w, false, 17)
+			if UiKit.tw(nm, fs, false) > room_w:
+				nm = UiKit.lines_of(nm, fs, room_w, false, 1)[0]
+			_tile_fs.append(fs)
+			_tile_names.append(nm)
+	# the bottom bar: 닫기 alone, or ‹ 닫기 › when the list has more pages; ‹ 목록 › on a page
+	var side := 110.0
+	_b_prev.rect = Rect2(x, bottom - BTN, side, BTN)
+	_b_next.rect = Rect2(x + w - side, bottom - BTN, side, BTN)
+	_b_list.rect = Rect2(x + side + GAP, bottom - BTN, w - side * 2.0 - GAP * 2.0, BTN)
+	_b_close.rect = _b_list.rect if _pages > 1 else Rect2(x, bottom - BTN, w, BTN)
+	_pager_at = Vector2(x + w * 0.5, grid_bottom - PAGER_H + 14.0)
+	_sync()
+
+
+## The tiles of one list page: the tab's entries in `cols` columns between `top` and `bottom`, each
+## `lo` .. `hi` tall. When they do not all fit, the list is cut into pages of whole rows (and the
+## bottom of the grid gives a line to the page counter).
+func _lay_grid(cols: int, x: float, w: float, top: float, bottom: float, lo: float, hi: float) -> void:
+	var n := _list_n()
+	var room := bottom - top
+	var rows := int(ceil(float(n) / float(cols)))
+	var fit := maxi(1, int(floor((room + GAP) / (lo + GAP))))
+	if rows <= fit:
+		_per = maxi(n, 1)
+	else:
+		room -= PAGER_H
+		rows = maxi(1, int(floor((room + GAP) / (lo + GAP))))
+		_per = rows * cols
+		_pages = int(ceil(float(n) / float(_per)))
+	_lpage[_tab] = clampi(_lpage[_tab], 0, _pages - 1)
+	_first = _lpage[_tab] * _per
+	var tw := (w - GAP * float(cols - 1)) / float(cols)
+	var th := clampf((room - GAP * float(rows - 1)) / float(maxi(rows, 1)), lo, hi)
+	for i in mini(_per, n - _first):
+		_tiles.append(Rect2(x + (tw + GAP) * float(i % cols), top + (th + GAP) * float(i / cols), tw, th))
 
 
 # --- a page ------------------------------------------------------------------------------------------------
@@ -217,6 +339,28 @@ func _lay_page(x: float, top: float, w: float, bottom: float) -> void:
 		for ln: String in UiKit.lines_of(String(d.get("hint", "")), UiKit.T_BODY, inner, false, 3):
 			_add("body", y, {"s": ln})
 			y += 36.0
+	elif _tab == AUG:
+		var e: Dictionary = _cards[_shown[_page]]
+		var rows: Array = e.rows
+		_add("name", y, {"s": String(e.name), "fs": UiKit.fit(String(e.name), UiKit.T_NAME, inner, false, UiKit.T_BODY)})
+		y += UiKit.T_NAME + 12.0
+		y = _add_lines(y, String(e.where), inner, UiKit.GREY) + 14.0
+		# what it does, grade by grade (a stat card comes in three, the rest in one)
+		for row: Dictionary in rows:
+			var chip_w := Rarity.chip_w(int(row.grade), 20) + 14.0
+			_add("grade", y, {"g": int(row.grade)})
+			for ln: String in row.lines:
+				for cut: String in UiKit.lines_of(ln, UiKit.T_BODY, inner - chip_w, false, 2):
+					_add("body", y, {"s": cut, "x": chip_w})
+					y += 36.0
+			y += 8.0
+		if String(e.detail) != "":
+			y += 8.0
+			_add("head", y, {"s": "자세히"})
+			y += LINE_H + 2.0
+			for cut2: String in UiKit.lines_of(String(e.detail), UiKit.T_CAP, inner, false, 8):
+				_add("text", y, {"s": cut2, "col": UiKit.TEXT2, "x": 0.0})
+				y += LINE_H
 	else:
 		var jid := _jobs[_page]
 		var job := JobDB.proto(jid)
@@ -254,22 +398,19 @@ func _lay_page(x: float, top: float, w: float, bottom: float) -> void:
 				y = _add_lines(y, "%s: %s" % [String(e.get("name", "")), String(e.get("desc", ""))], inner, UiKit.TEXT2)
 	# the picture takes what the words leave (and the words lose their last blocks on a short screen)
 	var words := y
-	var pic := clampf(bottom - top - words - 26.0, 150.0, 400.0)
+	var pic := clampf(bottom - top - words - 26.0, 150.0, 300.0 if _tab == AUG else 400.0)
+	_cut = 0
 	while not _rows.is_empty() and top + pic + 26.0 + float(_rows[_rows.size() - 1].y) + LINE_H > bottom:
 		_rows.pop_back()
+		_cut += 1
 	_stage_r = Rect2(x, top, w, pic)
 	for row in _rows:
 		row.y = float(row.y) + top + pic + 26.0
 	if _tab == ENEMY:
-		_big = EnemyDB.make_preview(_kinds[_page])
+		_big = _make_fig(_kinds[_page], _page)
 		if _big != null:
-			var body := maxf(_big.body_h, 30.0)
-			var s3 := clampf((pic - 80.0) / body, 1.0, 3.2)
-			_big.facing = 1
-			_big.seed_id = 17 + _page * 31
-			_big.scale = Vector2(s3, s3)
-			_big.position = Vector2(_stage_r.get_center().x - 8.0, _stage_r.end.y - 44.0)
-			add_child(_big)
+			_place_fig(_big, _kinds[_page], _stage_r, 44.0, pic - 80.0, 1.0, 3.2)
+			(_big.get_parent() as Control).visible = true
 
 
 func opened() -> void:
@@ -280,8 +421,9 @@ func opened() -> void:
 
 
 func _open_page(i: int) -> void:
+	if i < 0 and _page >= 0:
+		_lpage[_tab] = _page / maxi(_per, 1)    # back on the list page that holds what was just read
 	_page = i
-	_sync()
 	layout()
 	touch_anim(0.3)
 
@@ -292,9 +434,10 @@ func tapped(pos: Vector2) -> void:
 	for i in _tiles.size():
 		if not _tiles[i].has_point(pos):
 			continue
-		if (_tab == ENEMY and _seen[i]) or (_tab == JOB and i < _jobs.size()):
+		var at := _first + i
+		if (_tab == ENEMY and _seen[at]) or (_tab == JOB and at < _jobs.size()) or _tab == AUG:
 			Sfx.play(&"ui_tap", 0.6)
-			_open_page(i)
+			_open_page(at)
 		else:
 			Sfx.play(&"ui_deny", 0.5)
 		return
@@ -305,31 +448,44 @@ func pressed_button(id: StringName) -> void:
 		&"close":
 			ui.open_title()
 			return
-		&"tab0", &"tab1":
-			_tab = ENEMY if id == &"tab0" else JOB
-			_sync()
+		&"tab0", &"tab1", &"tab2":
+			_tab = int(String(id).substr(3))
 			layout()
 		&"list":
 			_open_page(-1)
 		&"prev", &"next":
 			_step(-1 if id == &"prev" else 1)
+		_:
+			if String(id).begins_with("kind"):
+				_filter = int(String(id).substr(4))
+				_refilter()
+				_lpage[AUG] = 0
+				layout()
 	touch_anim(0.25)
 
 
-## The next entry that can be opened (an enemy not met yet is stepped over).
+## ‹ › : on a page, the next entry that can be opened (an enemy not met yet is stepped over); on a
+## list, its next page (round and round).
 func _step(dir: int) -> void:
+	if _page < 0:
+		_lpage[_tab] = posmod(_lpage[_tab] + dir, maxi(_pages, 1))
+		layout()
+		return
 	var n := _count()
+	if n <= 0:
+		return
 	var i := _page
 	for _k in n:
 		i = posmod(i + dir, n)
-		if _tab == JOB or _seen[i]:
+		if _tab != ENEMY or _seen[i]:
 			break
 	_open_page(i)
 
 
 func key(code: int) -> void:
-	if _page >= 0 and (code == KEY_LEFT or code == KEY_RIGHT):
+	if (code == KEY_LEFT or code == KEY_RIGHT) and (_page >= 0 or _pages > 1):
 		_step(-1 if code == KEY_LEFT else 1)
+		touch_anim(0.25)
 
 
 func back() -> bool:
@@ -350,16 +506,42 @@ func _draw() -> void:
 	elif _tab == ENEMY:
 		for i in _tiles.size():
 			var r := _tiles[i]
-			var d: Dictionary = EnemyDB.DATA[_kinds[i]]
+			var d: Dictionary = EnemyDB.DATA[_kinds[_first + i]]
 			Ink.rrect(self, r, UiKit.RADIUS_S, UiKit.SOFT)
-			if _seen[i]:
+			if _seen[_first + i]:
 				UiKit.text(self, r.get_center().x, r.end.y - 34.0, String(d.name), UiKit.T_CAP, UiKit.INK, false, UiKit.C, _tile_name_w[i])
 			else:
 				UiKit.text(self, r.get_center().x, r.get_center().y - 44.0, "?", 56, UiKit.FAINT, false, UiKit.C)
 				UiKit.text(self, r.get_center().x, r.end.y - 34.0, "%s %d" % [UiKit.ROUND_WORD, int(d.min_stage)], UiKit.T_CAP, UiKit.GREY, false, UiKit.C)
-	else:
+	elif _tab == JOB:
 		_draw_jobs()
+	else:
+		_draw_cards()
+	if _page < 0 and _pages > 1:
+		UiKit.text(self, _pager_at.x, _pager_at.y, "%d / %d" % [_lpage[_tab] + 1, _pages], UiKit.T_CAP, UiKit.GREY, false, UiKit.C)
 	draw_buttons()
+
+
+## A card's tile: its picture, its name, and its grade — the grade's frame when it has one grade, three
+## small marks when it comes in three.
+func _draw_cards() -> void:
+	for i in _tiles.size():
+		var r := _tiles[i]
+		var e: Dictionary = _cards[_shown[_first + i]]
+		var rows: Array = e.rows
+		var one := rows.size() == 1
+		var grade := int(rows[rows.size() - 1].grade)
+		Ink.rrect(self, r, UiKit.RADIUS_S, Rarity.tint(grade, 0.08) if one else UiKit.SOFT)
+		if one:
+			Rarity.frame(self, r, grade, UiKit.LINE + 0.5, UiKit.RADIUS_S)
+		var side := minf(r.size.x - 40.0, r.size.y - 78.0)
+		CardArt.draw(self, Rect2(r.get_center().x - side * 0.5, r.position.y + 12.0, side, side), e.card)
+		var fs := _tile_fs[i]
+		UiKit.text(self, r.get_center().x, r.end.y - 58.0 + float(UiKit.T_CAP - fs) * 0.5, _tile_names[i], fs, UiKit.INK, false, UiKit.C)
+		# the grades it comes in
+		var gx := r.get_center().x - 9.0 * float(rows.size() - 1)
+		for k in rows.size():
+			draw_circle(Vector2(gx + 18.0 * float(k), r.end.y - 18.0), 5.0, Rarity.col(int(rows[k].grade)))
 
 
 func _draw_jobs() -> void:
@@ -370,19 +552,21 @@ func _draw_jobs() -> void:
 		Rarity.chip(self, lx - 10.0, _legend_at.y, g, 20, true)
 	for i in _tiles.size():
 		var r := _tiles[i]
-		if i < _jobs.size():
-			var jid := _jobs[i]
+		var at := _first + i
+		if at < _jobs.size():
+			var jid := _jobs[at]
 			var grade := JobDB.rarity(jid)
 			Ink.rrect(self, r, UiKit.RADIUS_S, Rarity.tint(grade, 0.08))
 			Rarity.frame(self, r, grade, UiKit.LINE + 0.5, UiKit.RADIUS_S)
-			CardArt.figure(self, jid, Vector2(r.get_center().x, r.end.y - 106.0), clampf((r.size.y - 160.0) / 78.0, 0.85, 1.35), 0.0)
+			# the figure with its hat is about 116 px at scale 1; its feet stand 106 px above the tile's edge
+			CardArt.figure(self, jid, Vector2(r.get_center().x, r.end.y - 106.0), clampf((r.size.y - 114.0) / 116.0, 0.7, 1.35), 0.0)
 			UiKit.text(self, r.get_center().x, r.end.y - 72.0, JobDB.name_of(jid), UiKit.T_BODY, UiKit.INK, false, UiKit.C)
 			var cw := Rarity.chip_w(grade, 18)
 			Rarity.chip(self, r.get_center().x + cw * 0.5, r.end.y - 38.0, grade, 18, true)
 			if Save.job_seen(jid):
 				UiKit.check(self, Vector2(r.end.x - 24.0, r.position.y + 24.0), 11.0, UiKit.INK)
 		else:
-			var e: Dictionary = _extra[i - _jobs.size()]
+			var e: Dictionary = _extra[at - _jobs.size()]
 			Ink.rrect(self, r, UiKit.RADIUS_S, UiKit.SOFT)
 			var closed := int(e.rarity) >= 0
 			UiKit.text(self, r.get_center().x, r.get_center().y - 62.0, "?" if closed else String(e.name), 56 if closed else UiKit.T_NAME, UiKit.FAINT if closed else UiKit.GREY, false, UiKit.C)
@@ -396,12 +580,26 @@ func _draw_jobs() -> void:
 func _draw_page() -> void:
 	var x := _col.x + PAGE_PAD
 	var right := _col.x + _col.y - PAGE_PAD
-	var grade := JobDB.rarity(_jobs[_page]) if _tab == JOB else Rarity.COMMON
-	Ink.rrect(self, _stage_r, UiKit.RADIUS, UiKit.SOFT if _tab == ENEMY else Rarity.tint(grade, 0.08))
+	var grade := Rarity.COMMON
+	var card: Dictionary = {}
+	if _tab == JOB:
+		grade = JobDB.rarity(_jobs[_page])
+	elif _tab == AUG:
+		card = _cards[_shown[_page]]
+		var crow: Array = card.rows
+		grade = int(crow[crow.size() - 1].grade)
+	var framed := _tab == JOB or (_tab == AUG and (card.rows as Array).size() == 1)
+	Ink.rrect(self, _stage_r, UiKit.RADIUS, Rarity.tint(grade, 0.08) if framed else UiKit.SOFT)
+	if _tab == AUG:
+		if framed:
+			Rarity.frame(self, _stage_r, grade, UiKit.LINE + 0.5, UiKit.RADIUS)
+		var cs := minf(_stage_r.size.y - 36.0, 240.0)
+		CardArt.draw(self, Rect2(_stage_r.get_center() - Vector2(cs, cs) * 0.5, Vector2(cs, cs)), card.card)
 	if _tab == JOB:
 		Rarity.frame(self, _stage_r, grade, UiKit.LINE + 0.5, UiKit.RADIUS)
 		var jid := _jobs[_page]
-		var s := clampf((_stage_r.size.y - 130.0) / 78.0, 1.1, 2.4)
+		# awakened, with what it wears on its head, a figure is about 140 px at scale 1
+		var s := clampf((_stage_r.size.y - 84.0) / 140.0, 0.8, 2.4)
 		var feet := Vector2(_stage_r.get_center().x, _stage_r.end.y - 72.0)
 		var job := JobDB.proto(jid)
 		if job != null and job.awaken_name != "":
@@ -418,11 +616,12 @@ func _draw_page() -> void:
 		match String(row.k):
 			"name":
 				var s2 := String(row.s)
-				UiKit.text(self, x, y, s2, UiKit.T_NAME, UiKit.INK, false)
-				var nx := x + UiKit.tw(s2, UiKit.T_NAME, false) + 14.0
+				var nfs := int(row.get("fs", UiKit.T_NAME))
+				UiKit.text(self, x, y, s2, nfs, UiKit.INK, false)
+				var nx := x + UiKit.tw(s2, nfs, false) + 14.0
 				if row.has("rarity"):
 					Rarity.chip(self, nx, y + 6.0, int(row.rarity), 22)
-				else:
+				elif row.has("chip"):
 					var cs := String(row.chip)
 					var cw := UiKit.tw(cs, 22, false) + 24.0
 					Ink.rrect(self, Rect2(nx, y + 6.0, cw, 34.0), 17.0, UiKit.FAINT)
@@ -430,7 +629,9 @@ func _draw_page() -> void:
 			"text":
 				UiKit.text(self, x + float(row.x), y, String(row.s), UiKit.T_CAP, row.col, false)
 			"body":
-				UiKit.text(self, x, y, String(row.s), UiKit.T_BODY, UiKit.INK, false)
+				UiKit.text(self, x + float(row.get("x", 0.0)), y, String(row.s), UiKit.T_BODY, UiKit.INK, false)
+			"grade":
+				Rarity.chip(self, x, y + 3.0, int(row.g), 20)
 			"head":
 				UiKit.text(self, x, y, String(row.s), UiKit.T_CAP, UiKit.INK, true)
 				if row.has("icon") and StringName(row.icon) != &"":

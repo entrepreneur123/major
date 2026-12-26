@@ -25,7 +25,7 @@ extends UiScreen
 ## other cards are blown off the screen (PICK_HIT); then it shoots into the hero as a streak while the
 ## wash clears (PICK_DIVE). The Director's own beat takes over from there.
 ##
-## What a card dictionary needs (see Deck): "kind" ("job" | "legacy" | "stat" | "prism"), "name",
+## What a card dictionary needs (see Deck): "kind" ("job" | "legacy" | "trait" | "stat" | "prism"), "name",
 ## "head" (meta), its copy — "lines" (at most two short lines; a real job's card shows its one-line
 ## "detail" pitch instead), "tier" (stat cards: 0 / 1 / 2), "job_id" (job and legacy cards), and the
 ## ids CardArt reads ("stat_id", "prism_id", "id"). "locked" cards are not shown; neither, in the job
@@ -219,7 +219,7 @@ func _take_hand(hand: Array) -> void:
 				c.meta = head.get_slice(" · ", 1) if head.contains(" · ") else ""
 			_:
 				c.meta = head
-		if (c.kind == "job" or c.kind == "legacy") and job_id != &"" and JobDB.exists(job_id):
+		if (c.kind == "job" or c.kind == "legacy" or c.kind == "trait") and job_id != &"" and JobDB.exists(job_id):
 			c.accent = CardArt.accent_of(job_id)
 			if c.kind == "job" or c.art == &"generic":
 				c.job = JobDB.create(job_id)

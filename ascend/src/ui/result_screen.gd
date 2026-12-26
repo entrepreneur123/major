@@ -107,7 +107,7 @@ func _read_build() -> void:
 		var src: StringName = p.get("job_id", &"")
 		var grade := Rarity.of_card(p)
 		_pick_grade.append(grade)
-		if kind == "legacy" and src != &"":
+		if (kind == "legacy" or kind == "trait") and src != &"":
 			_pick_acc.append(CardArt.accent_of(src))
 		else:
 			_pick_acc.append(Rarity.col(grade) if grade > Rarity.COMMON else Pal.MID)
