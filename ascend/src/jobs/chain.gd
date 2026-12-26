@@ -1651,14 +1651,14 @@ func _draw_hat(ci: CanvasItem, j: Rig.Joints) -> void:
 
 # --- effects (every G.fx call lives here) ----------------------------------------------------------------------
 
-## The slam, in the kit's hand: the hit circle itself in the job's blue (it opens to `r` in three
-## frames, stands at an even weight and is gone — it never thins away), two ink strokes whipped
+## The slam, in the kit's hand: the hit circle itself in the job's blue, as a ring of links (it
+## opens to `r` in three frames, stands at an even weight and is gone — it never thins away), two ink strokes whipped
 ## round it, and the blue burst in its ink contour where the weight landed.
 func _fx_slam(at: Vector2, r: float, big: bool) -> void:
 	var col := Pal.CHAIN
 	var ring := func(ci: CanvasItem, t: float) -> void:
 		var open := 1.0 - pow(1.0 - clampf(t / 0.3, 0.0, 1.0), 3.0)
-		Fx.hoop(ci, at, r * lerpf(0.35, 1.0, open), 4.0, col, int(at.x * 3.0 + at.y))
+		_link_ring(ci, at, r * lerpf(0.35, 1.0, open), 4.0, col)
 		_cracks(ci, at, r * (1.0 if not big else 1.25), t, 7)
 	G.fx.custom(ring, 0.2, true)
 	G.fx.ring(at, r * 0.4, r * 1.06, 0.2, Pal.DARK, 6.0, 1.0)
@@ -1667,6 +1667,19 @@ func _fx_slam(at: Vector2, r: float, big: bool) -> void:
 	G.fx.shake(0.3 if not big else 0.5)
 	G.fx.kick(Vector2.DOWN, 5.0 if not big else 8.0)
 	Sfx.play(&"jump_land", 0.9, 0.72)
+
+
+## THE CHAIN'S AREA MARK: the hit circle as a chain laid round it — heavy links joined by a thin
+## run of line, in the job's colour (the hand of his reach ring, at full strength). A closed OUTLINE
+## `w` px heavy, drawn inside the true radius; never filled, never red.
+static func _link_ring(ci: CanvasItem, c: Vector2, r: float, w: float, col: Color) -> void:
+	var rr := maxf(r - w * 0.7, 3.0)
+	Ink.ring(ci, c, rr, w * 0.5, col, 1.0, 0.0, TAU, clampi(int(rr * 0.3), 12, 48))
+	var n := maxi(6, int(round(TAU * rr / 40.0)))
+	var half := 11.0 / rr
+	for i in n:
+		var a := TAU * (float(i) + 0.25) / float(n)
+		Ink.stroke(ci, c + Mx.dir(a - half) * rr, c + Mx.dir(a + half) * rr, w * 1.4, col)
 
 
 ## The ground gives under the weight: `n` ink strokes thrown out from the spot, long and short by
@@ -1698,7 +1711,7 @@ func _fx_storm_slam(p: Player, at: Vector2, r: float) -> void:
 	G.fx.impact_frame(3, at, Vector2.DOWN)
 	var ring := func(ci: CanvasItem, t: float) -> void:
 		var open := 1.0 - pow(1.0 - clampf(t / 0.28, 0.0, 1.0), 3.0)
-		Fx.hoop(ci, c, r * lerpf(0.2, 1.0, open), 6.0, Pal.CHAIN, int(at.x * 3.0 + at.y))
+		_link_ring(ci, c, r * lerpf(0.2, 1.0, open), 6.0, Pal.CHAIN)
 		_cracks(ci, at, 112.0, t * 1.4, 9)
 	G.fx.custom(ring, 0.3, true)
 	G.fx.ring(c, r * 0.3, r * 1.05, 0.3, Pal.DARK, 9.0, 1.0)

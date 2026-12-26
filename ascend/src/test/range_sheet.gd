@@ -5,6 +5,9 @@ extends Node
 ##                                      70 %, hot, fired. Run it at RES=1440x3200 (true proportions at
 ##                                      about the game's zoom on a 2x canvas).
 ##   --tool=range_sheet --sheet=lanes  the three lanes the same way (RES=1440x900).
+##   --tool=range_sheet --sheet=hero   the hero's side next to it: every job's reach ring (all of it
+##                                      out / as it stands while he waits), its area mark, and a hero
+##                                      shot beside an enemy shot (RES=1440x2200; needs --play).
 ##   --tool=range_sheet --sheet=cost   the same 16 warnings + 4 more = 20 on one canvas, painted REPS
 ##                                      times a frame inside one _draw and timed: prints
 ##                                      "RANGECOST warn20_us=<median microseconds for ONE pass of 20>
@@ -128,6 +131,9 @@ func _build() -> void:
 	# transform at about the game's zoom (1.15 on a 1440 px wide canvas = what a 720 px phone shows
 	# at 2x). --sheet=warn: the circles and the fans; --sheet=lanes: the three lanes.
 	var k := sz.x / 1440.0
+	if _page == "hero":
+		_build_hero(k)
+		return
 	var heads: Array[String] = ["lands", "30 %", "70 %", "hot (last 0.08 s)", "fired"]
 	if _page == "lanes":
 		var zl := 1.0 * k
@@ -211,6 +217,8 @@ func _paint_all(ci: CanvasItem) -> void:
 			_us.append(us)
 			_rus.append(rus)
 		return
+	if _page == "hero":
+		_paint_hero(ci)
 	for cell in _cells:
 		var zz: float = cell.z
 		ci.draw_set_transform(cell.at, 0.0, Vector2(zz, zz))
@@ -224,3 +232,71 @@ func _paint_all(ci: CanvasItem) -> void:
 		if not l.get("left", false):
 			at.x -= G.font_bold.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x * 0.5
 		ci.draw_string(G.font_bold, at, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Pal.MID if l.get("soft", false) else Pal.DARK)
+
+
+# --- the hero's side ------------------------------------------------------------------------------------
+
+const HERO_JOBS: Array[String] = ["chain", "ninja", "pirate", "novice"]
+const HERO_NOTE: Array[String] = ["links: a bar, a rivet", "thin leaning cuts", "short heavy stubs", "plain dots"]
+
+var _jobs: Array = []
+var _hz: float = 1.0
+
+
+func _build_hero(k: float) -> void:
+	_hz = 1.15 * k
+	for id in HERO_JOBS:
+		var sc: GDScript = load("res://src/jobs/%s.gd" % id)
+		_jobs.append(sc.new())
+	var heads: Array[String] = ["reach: an enemy comes up to its edge", "reach: he stands and waits", "an area of his own, before it lands"]
+	for c in 3:
+		_labels.append({"at": Vector2((250.0 + 470.0 * float(c)) * k, 44.0 * k), "txt": heads[c], "size": int(22.0 * k)})
+	for i in HERO_JOBS.size():
+		_labels.append({"at": Vector2(16.0 * k, (96.0 + 400.0 * float(i)) * k), "txt": "%s — %s" % [HERO_JOBS[i], HERO_NOTE[i]], "size": int(24.0 * k), "left": true})
+	_labels.append({"at": Vector2(16.0 * k, 1716.0 * k), "txt": "the same size on the enemy's side, and the two shots", "size": int(24.0 * k), "left": true})
+	_labels.append({"at": Vector2(250.0 * k, 2150.0 * k), "txt": "enemy: red, filled, a clock", "size": int(22.0 * k), "soft": true})
+	_labels.append({"at": Vector2(720.0 * k, 2150.0 * k), "txt": "enemy shot: solid, on its ground mark", "size": int(22.0 * k), "soft": true})
+	_labels.append({"at": Vector2(1190.0 * k, 2150.0 * k), "txt": "hero shot: hollow, job colour (both drawn 2x)", "size": int(22.0 * k), "soft": true})
+	var w := {"kind": &"bomber", "shape": 0, "r": 85.0, "dur": 0.9, "heavy": true}
+	_cells.append({"t": _make(w, Vector2.ZERO, Vector2.RIGHT, 0.6, 1.0), "at": Vector2(250.0 * k, 1930.0 * k), "z": _hz})
+	for team in 2:
+		var pr := Projectile.new()
+		pr.team = 1 - team
+		pr.vel = Vector2(520.0, 0.0)
+		pr.radius = 9.0
+		pr.height = 40.0
+		pr.travelled = 200.0
+		pr.style = &"stone"
+		pr.col = Pal.CHAIN
+		pr.material = Ink.mat()
+		pr.position = Vector2((720.0 + 470.0 * float(team)) * k, 1960.0 * k)
+		pr.scale = Vector2(_hz * 2.0, _hz * 2.0)
+		_layer.add_child(pr)
+
+
+func _paint_hero(ci: CanvasItem) -> void:
+	var p: Player = G.player
+	if p == null or not p.has_method(&"reach_paint"):
+		return
+	var k := _hz / 1.15
+	var keep: Job = p.job
+	var pirate: GDScript = load("res://src/jobs/pirate.gd")
+	var chain: GDScript = load("res://src/jobs/chain.gd")
+	for i in _jobs.size():
+		p.job = _jobs[i]
+		var y := (290.0 + 400.0 * float(i)) * k
+		ci.draw_set_transform(Vector2(250.0 * k, y), 0.0, Vector2(_hz, _hz))
+		p.call(&"reach_paint", ci, 1.0)
+		Ink.disc(ci, Vector2.ZERO, 3.0, Pal.DARK)
+		ci.draw_set_transform(Vector2(720.0 * k, y), 0.0, Vector2(_hz, _hz))
+		p.call(&"reach_paint", ci, 0.7)
+		Ink.disc(ci, Vector2.ZERO, 3.0, Pal.DARK)
+		ci.draw_set_transform(Vector2(1190.0 * k, y), 0.0, Vector2(_hz, _hz))
+		match HERO_JOBS[i]:
+			"chain":
+				chain.call(&"_link_ring", ci, Vector2.ZERO, 110.0, 4.0, Pal.CHAIN)
+			"pirate":
+				pirate.call(&"_spot", ci, Vector2.ZERO, 120.0, 3.2, 9.0)
+				Fx.hoop(ci, Vector2.ZERO, 120.0 * 0.55, 2.0, Pal.PIRATE, 7)
+	p.job = keep
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

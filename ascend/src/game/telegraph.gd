@@ -291,6 +291,29 @@ func _stroke(ci: CanvasItem, lw: float, col: Color, aiming: bool) -> void:
 		_arc(ci, pos, hw, ang2 + PI * 0.5, ang2 + PI * 1.5, lw, lw, col, cap)
 
 
+## A lane that is BEING RUN right now (a charge after its warning fired): what is still ahead of
+## the body, from `a` (left open: the body is there) to `b` (the round far end), `w` px wide, in the
+## look of a warning's last moment — flat and opaque like everything else in this file. For an
+## enemy script whose attack goes on after its warning: one call, so it stays in the one red hand.
+static func paint_run(ci: CanvasItem, a: Vector2, b: Vector2, w: float) -> void:
+	var d := b - a
+	var l := d.length()
+	if l < 1.0:
+		return
+	d /= l
+	var hw := w * 0.5
+	var red := Pal.DANGER
+	var fill := Pal.tint(red, HOT)
+	Ink.seg(ci, a, b, w, fill)
+	Ink.disc(ci, b, hw, fill)
+	var lw := LINE_W + HEAVY_W + 2.0
+	var off := d.orthogonal() * maxf(hw - lw * 0.5, 0.5)
+	Ink.seg(ci, a + off, b + off, lw, red)
+	Ink.seg(ci, a - off, b - off, lw, red)
+	var ang := d.angle()
+	_arc(ci, b, hw, ang - PI * 0.5, ang + PI * 0.5, lw, lw, red, clampi(int(hw * PI / 7.0), 5, 14))
+
+
 ## WHO: the small mark of the owner's kind (see _pick_mark). Thin, one tone, inside the area.
 func _marks(ci: CanvasItem, col: Color) -> void:
 	var w := MARK_W

@@ -363,12 +363,7 @@ func _fx_lane(ci: CanvasItem, _u: float) -> void:
 	var b := _from + _dir * _len
 	if a.distance_squared_to(b) < 9.0:
 		return
-	var nrm := _dir.orthogonal() * LANE_W * 0.5
-	Ink.quad(ci, a + nrm, b + nrm, b - nrm, a - nrm, Pal.a(Pal.DANGER, 0.45))
-	var edge := Pal.a(Pal.DANGER, 0.9)
-	Ink.stroke(ci, a + nrm, b + nrm, 3.0, edge)
-	Ink.stroke(ci, b + nrm, b - nrm, 3.0, edge)
-	Ink.stroke(ci, b - nrm, a - nrm, 3.0, edge)
+	Telegraph.paint_run(ci, a, b, LANE_W)          # v6/ranges: the one red hand (flat, round far end)
 
 
 ## The ram connected.

@@ -1250,7 +1250,7 @@ func _cut_col() -> Color:
 
 
 ## Shared explosion look, in the kit's hand: ONE flat burst on the ground under the figures (a
-## blast never hides who it hit) — the job's orange inside the ink contour, white opening in its
+## blast never hides who it hit) — the job's colour inside the ink contour, white opening in its
 ## middle, its lobes flying off as petals — two strokes whipped round it, and the smoke as a round
 ## puff over the keg: solid for a beat, then white in its contour, then gone. Nothing see-through.
 ## size 0 / 1 / 2.
@@ -1425,13 +1425,30 @@ func _fx_keg_kick(_p: Player, from: Vector2, to: Vector2) -> void:
 	fx.shake(KEG_KICK_SHAKE)
 
 
+## THE PIRATE'S AREA MARK, for a blast that has not gone off yet (a keg on the ground, a shell in
+## the air): the hit circle as a ring of SHORT HEAVY STUBS in the job's colour — the hand of his
+## reach ring, at full strength — and an X on the spot (`cross` px; 0 = none). An OUTLINE, drawn
+## inside the true radius: the hero's side never leaves a filled area waiting on the ground, and
+## never a red one. That is how it differs from an enemy's warning even with the colour taken away.
+static func _spot(ci: CanvasItem, c: Vector2, r: float, w: float, cross: float) -> void:
+	var rr := maxf(r - w * 0.5, 4.0)
+	var n := maxi(8, int(round(TAU * rr / 30.0)))
+	var half := 7.5 / rr
+	for i in n:
+		var a := TAU * (float(i) + 0.5) / float(n)
+		Ink.seg(ci, c + Mx.dir(a - half) * rr, c + Mx.dir(a + half) * rr, w, Pal.PIRATE)
+	if cross > 0.0:
+		Ink.stroke(ci, c + Vector2(-cross, -cross), c + Vector2(cross, cross), w, Pal.PIRATE)
+		Ink.stroke(ci, c + Vector2(-cross, cross), c + Vector2(cross, -cross), w, Pal.PIRATE)
+
+
 ## Skill 0.48: the keg lands at `c`; powder dusts everything within `r`; thin aim line muzzle → keg.
 func _fx_keg_land(_p: Player, c: Vector2, r: float, muzzle: Vector2) -> void:
 	var fx := G.fx
 	fx.dust(c, 6, 140.0)
 	fx.ring(c, r * 0.2, r, 0.22, Pal.PIRATE, 4.0, 1.0)
 	fx.custom(func(ci: CanvasItem, _u: float) -> void:
-		Fx.hoop(ci, c, r, 2.5, Pal.PIRATE, int(c.x * 3.0 + c.y)), KEG_T_SHOT - KEG_T_LAND, true)
+		_spot(ci, c, r, 3.2, 9.0), KEG_T_SHOT - KEG_T_LAND, true)
 	fx.line(muzzle, c + Vector2(0.0, -14.0), Pal.PIRATE, 2.0, KEG_T_SHOT - KEG_T_LAND)
 
 
@@ -1462,7 +1479,7 @@ func _fx_keg_boom(c: Vector2, r: float, hits: int) -> void:
 
 
 ## Awakened skill: the ghost ship crosses the backdrop above the keg point `c`, moving along
-## `sweep` (±1). A flat LINE drawing in the job's orange on the ground layer, under every figure:
+## `sweep` (±1). A flat LINE drawing in the job's colour on the ground layer, under every figure:
 ## it is there, it sails across, it is gone. Nothing of it is filled or see-through, so it never
 ## hides a body or an enemy's red warning.
 func _fx_ship(c: Vector2, sweep: float) -> void:
@@ -1514,10 +1531,11 @@ static func _draw_ship(ci: CanvasItem, o: Vector2, sweep: float) -> void:
 ## Awakened skill: ground marker of shell `i` of `n` at `c` (radius `r`), `lead` seconds before it lands.
 func _fx_shell_mark(c: Vector2, r: float, lead: float, _i: int, _n: int) -> void:
 	G.fx.custom(func(ci: CanvasItem, u: float) -> void:
-		# the player's own marker: two thin orange rings (the inner one closes on the outer as the
-		# shell falls). Never a filled disc: it must not hide an enemy's red warning under it
-		Fx.hoop(ci, c, r, 3.0, Pal.PIRATE, int(c.x * 3.0 + c.y))
-		Fx.hoop(ci, c, maxf(r * u - 2.0, 1.0), 2.0, Pal.PIRATE, int(c.x * 3.0 + c.y)), lead, true)
+		# the player's own marker: his broken ring with the X on the spot, and a thin ring inside
+		# that closes on it as the shell falls. Never filled, never red: it cannot be taken for an
+		# enemy's warning, and it never hides one under it
+		_spot(ci, c, r, 3.2, 8.0)
+		Fx.hoop(ci, c, maxf(r * u - 4.0, 1.0), 2.0, Pal.PIRATE, int(c.x * 3.0 + c.y)), lead, true)
 	G.fx.custom(func(ci: CanvasItem, u: float) -> void:
 		var top := c + Vector2(-120.0, -900.0) * (1.0 - u)
 		Ink.taper(ci, top + Vector2(-16.0, -120.0), top, 1.0, 10.0, Pal.PIRATE)
@@ -1543,8 +1561,8 @@ func _fx_sub_throw(p: Player, from: Vector2, _to: Vector2) -> void:
 func _fx_sub_keg_land(c: Vector2, r: float, fuse: float) -> void:
 	G.fx.dust(c, 4, 110.0)
 	G.fx.custom(func(ci: CanvasItem, u: float) -> void:
-		Fx.hoop(ci, c, r, 3.0, Pal.PIRATE, int(c.x * 3.0 + c.y))
-		Fx.hoop(ci, c, maxf(r * u - 2.0, 1.0), 2.0, Pal.PIRATE, int(c.x * 3.0 + c.y)), fuse, true)
+		_spot(ci, c, r, 3.2, 8.0)
+		Fx.hoop(ci, c, maxf(r * u - 4.0, 1.0), 2.0, Pal.PIRATE, int(c.x * 3.0 + c.y)), fuse, true)
 
 
 ## Legacy keg explodes at `c`, radius `r`, hitting `hits` enemies.
