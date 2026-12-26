@@ -85,7 +85,7 @@ const TABLE := {
 	&"carp": {"mark": [&"carp", &"hit"], "under": true, "size": 0.82, "plus": 0.0, "stop": 1.15, "kick": 1.2, "knock": 0.7, "squash": 0.8,
 		"way": &"down", "zoom": true, "shake": &"stamp", "sfx": &"hit_carp", "heavy": &"heavy_carp", "buzz": [9]},
 	# a playing card: airy, a flick, nobody is hurt by it (they are)
-	&"magic": {"mark": [&"magic", &"hit"], "under": true, "size": 1.0, "plus": 0.0, "stop": 0.45, "kick": 0.45, "knock": 0.9, "squash": 0.7,
+	&"magic": {"mark": [&"magic", &"hit"], "under": true, "size": 0.86, "plus": 0.0, "stop": 0.45, "kick": 0.45, "knock": 0.9, "squash": 0.7,
 		"way": &"along", "zoom": true, "shake": &"", "sfx": &"hit_magic", "heavy": &"heavy_magic", "buzz": [6]},
 	# a disc: it springs off again
 	&"tamer": {"mark": [&"tamer", &"hit"], "under": false, "size": 1.0, "plus": 0.0, "stop": 0.65, "kick": 0.8, "knock": 1.0, "squash": 1.2,
