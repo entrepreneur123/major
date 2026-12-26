@@ -27,7 +27,9 @@ enum { NO = -1, INK, WHT, PAL, MID, ACC, ACP, GLD }
 const PER := 6                       # samples per control segment
 const ACCENTS: Dictionary = {&"chain": Pal.CHAIN, &"ninja": Pal.NINJA, &"pirate": Pal.PIRATE, &"mage": Pal.MAGE,
 	&"knight": Pal.KNIGHT, &"archer": Pal.ARCHER, &"axe": Pal.AXE, &"medic": Pal.MEDIC, &"hacker": Pal.HACKER,
-	&"driver": Pal.DRIVER, &"batter": Pal.BATTER, &"cook": Pal.COOK}
+	&"driver": Pal.DRIVER, &"batter": Pal.BATTER, &"cook": Pal.COOK,
+	&"boxer": Pal.BOXER, &"fireman": Pal.FIREMAN, &"fisher": Pal.FISHER, &"carp": Pal.CARP, &"magic": Pal.MAGIC,
+	&"tamer": Pal.TAMER}
 ## A card with no picture of its own borrows the picture of the build it feeds (Deck's "build"), so a
 ## new card is never a blank: it reads as "one of the 치명 cards" until its own picture is drawn.
 const BUILD_ART: Dictionary = {
