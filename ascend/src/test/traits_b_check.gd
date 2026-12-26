@@ -11,6 +11,8 @@ extends Node
 ##        [--tb=power]             how strong is each card: a crowd that is filled up again, 40 s each, next
 ##                                 to ordinary cards and prisms ([--tb-only=] picks the cards)
 ##        [--tb=look]              (--gfx, --tb-shots=DIR) every drawn card staged, its moments saved
+##        [--tb-resume]            the same checks on a RESUMED run: every situation is rebuilt by
+##                                 Director.resume_run() from the picks a save holds
 ##        [--tb-only=id[,id]]      only these cards
 ##        [--tb-shots=DIR]         (--gfx) save the moment each drawn card shows
 ## Prints one line per check, then the sum:
@@ -73,6 +75,24 @@ func _main() -> void:
 ## A new run with nothing on the floor: the job, then `cards` (ids), then the awakening when this run is an
 ## awakened one. `late` = the cards come after the awakening (rounds 15 and 23) instead of before (round 7).
 func fresh(cards: Array = [], late: bool = false, no_awake: bool = false) -> void:
+	if G.args.has("tb-resume"):
+		_from_save(cards, late, no_awake)
+	else:
+		_live(cards, late, no_awake)
+	p.stats.add_base(&"crit", -1.0)      # the numbers are compared: no dice
+	p.hp = p.max_hp
+	p.position = Vector2(0.0, 200.0)
+	p.facing = 1
+	p.job.combo_len = 0                  # no auto-attack until a check asks for it (basics())
+	p.cd_skill.reset()
+	pins.clear()
+	hits.clear()
+	connects.clear()
+	p.on(&"hit", _on_hit, &"tb")
+	p.on(&"basic_connect", _on_connect, &"tb")
+
+
+func _live(cards: Array, late: bool, no_awake: bool) -> void:
 	d._reset()
 	d.phase = Director.Phase.IDLE        # nothing of the Director's runs: no waves, no clear, no saving
 	w.set_stage(5)
@@ -86,17 +106,35 @@ func fresh(cards: Array = [], late: bool = false, no_awake: bool = false) -> voi
 		p.refresh_stats()
 	if late:
 		_take(cards)
-	p.stats.add_base(&"crit", -1.0)      # the numbers are compared: no dice
-	p.hp = p.max_hp
-	p.position = Vector2(0.0, 200.0)
-	p.facing = 1
-	p.job.combo_len = 0                  # no auto-attack until a check asks for it (basics())
-	p.cd_skill.reset()
-	pins.clear()
-	hits.clear()
-	connects.clear()
-	p.on(&"hit", _on_hit, &"tb")
-	p.on(&"basic_connect", _on_connect, &"tb")
+
+
+## The same hero out of a save: its list of picks goes through Director.resume_run() (nothing is written).
+func _from_save(cards: Array, late: bool, no_awake: bool) -> void:
+	var ids: Array = ["job:%s" % job_id]
+	var at: Array = [1]
+	for cid: String in cards:
+		ids.append(cid if cid.contains(":") else "trait:%s:%s" % [job_id, cid])
+		at.append(15 if late else 7)
+	if awake and not no_awake:
+		var k := 1 if late else ids.size()
+		ids.insert(k, "awaken:%s" % form if form != "" else "awaken")
+		at.insert(k, 13)
+	Save.run = {"picks": ids, "pick_stage": at, "stage": 16, "seed": G.seed_base, "hp": 1.0, "picked": true}
+	if not d.resume_run():
+		check("resume", "the save came back (%s)" % str(ids), 1, 0)
+	Save.run = {}
+	if p.awakened != (awake and not no_awake) or p.job.traits_on.size() != cards.filter(func(c: String) -> bool: return not c.contains(":")).size():
+		check("resume", "awakening and cards came back (%s)" % str(ids), 1, 0)
+	d._end_hold()                        # the round's start beat holds him: let him go
+	d.phase = Director.Phase.IDLE        # and from here on as above: an empty floor
+	if d.round_show != null:
+		d.round_show.reset()
+	p.cancel_action()
+	p.input_locked = false
+	p.invuln_until = 0.0
+	w.clear_all()
+	w.fx.clear()
+	w.set_stage(5)
 
 
 func _take(cards: Array) -> void:
