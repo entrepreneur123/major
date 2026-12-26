@@ -24,7 +24,7 @@ const WET := &"fireman_wet"
 const WET_T := 4.0
 const WET_SLOW := 0.15
 const SLAM_MULT := 0.6
-const SLAM_STUN := 0.3
+const SLAM_STUN := 0.5
 const SLAM_FOR := 0.5             # seconds after a push in which it can end in a wall or in somebody
 
 # --- basics ---
@@ -275,7 +275,7 @@ func _init() -> void:
 	tags = "중거리 / 밀기 / 여럿"
 	tagline = "물줄기로 적을 밀어내고, 벽과 다른 적에 부딪치게 한다."
 	glyph = "소"
-	base_stats = {"max_hp": 142.0, "atk": 9.5, "aspd": 1.0, "move": 250.0, "def": 0.20, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
+	base_stats = {"max_hp": 144.0, "atk": 9.5, "aspd": 1.0, "move": 250.0, "def": 0.26, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
 	skill_label = "물대포"
 	skill_icon = &"fireman_jet"
 	skill_cd = SK_CD
@@ -711,9 +711,9 @@ func awaken(p: Player) -> void:
 	awakened = true
 	_look_awake = true
 	var s := p.stats
-	s.add_base(&"max_hp", 50.0)
-	s.add_base(&"atk", float(s.base[&"atk"]) * 0.30)
-	s.add_base(&"aspd", 0.12)
+	s.add_base(&"max_hp", 60.0)
+	s.add_base(&"atk", float(s.base[&"atk"]) * 0.33)
+	s.add_base(&"aspd", 0.14)
 	p.refresh_stats()
 	p.heal(p.max_hp * 0.4, false)
 	p.cd_skill.reset()

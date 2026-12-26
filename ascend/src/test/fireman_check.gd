@@ -154,7 +154,7 @@ func _slam() -> void:
 	var s := 0.0
 	for h in hits:
 		s = maxf(s, float(h.stun))
-	check("slam", "and stunned 0.3 s", 0.3, s)
+	check("slam", "and stunned 0.5 s", 0.5, s)
 	yes("slam", "as a proc", _src(&"fireman_slam") == &"proc" and e != null)
 	fresh()
 	post(HOME + Vector2(80.0, 0.0))
@@ -443,8 +443,8 @@ func _other() -> void:
 	hold_hero = true
 	post(HOME + Vector2(80.0, 0.0))
 	await cast()
-	await run(0.6)
-	Pad.press(&"sub")                          # held down, as a player does while the jet still runs
+	await run(0.95)
+	Pad.press(&"sub")                          # held down while the jet still runs (a held press lives for Cfg.HOLD_BUFFER)
 	await run(1.4)
 	Pad.release(&"sub")
 	await run(1.4)
