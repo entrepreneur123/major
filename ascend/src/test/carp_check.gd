@@ -93,7 +93,7 @@ func _base() -> void:
 		await swing(i)
 		check("base", "basic %d" % (i + 1), [1.0, 1.0, 1.35][i], dealt(StringName("carp_%d" % (i + 1))), 0.02)
 		yes("base", "basic %d hits once" % (i + 1), hits.size() == 1)
-	for row: Array in [["plain", 0.4], ["elite", 0.15], ["champ", 0.15], ["boss", 0.0]]:
+	for row: Array in [["plain", 0.4], ["elite", 0.15], ["champ", 0.0], ["boss", 0.0]]:
 		fresh()
 		check("base", "the nail holds: %s" % row[0], float(row[1]), await _nailed(row[0]), 0.02)
 	for i in 2:
@@ -264,7 +264,7 @@ func _near() -> void:
 
 
 func _stun() -> void:
-	for row: Array in [["plain", 0.7], ["elite", 0.3], ["champ", 0.3], ["boss", 0.0]]:
+	for row: Array in [["plain", 0.7], ["elite", 0.3], ["champ", 0.0], ["boss", 0.0]]:
 		fresh(["stun"])
 		check("stun", String(row[0]), float(row[1]), await _nailed(row[0]), 0.02)
 
@@ -395,7 +395,7 @@ func _leg_nail() -> void:
 		check("leg_nail", "swing %d" % (i + 1), want, e.stun_t, 0.01)
 		await run(0.05)
 	_other("nail")
-	for row: Array in [["elite", 0.1], ["champ", 0.1], ["boss", 0.0]]:
+	for row: Array in [["elite", 0.1], ["champ", 0.0], ["boss", 0.0]]:
 		_other("nail")
 		e = post(HOME + AT)
 		e.is_elite = row[0] == "elite"

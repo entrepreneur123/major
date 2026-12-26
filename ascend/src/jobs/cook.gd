@@ -387,7 +387,7 @@ func _init() -> void:
 	tags = "근접 / 모아 치기 / 쉬움"
 	tagline = "팬을 달궈 때리고, 적을 한꺼번에 던져 올린다."
 	glyph = "요"
-	base_stats = {"max_hp": 150.0, "atk": 10.0, "aspd": 0.97, "move": 250.0, "def": 0.25, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
+	base_stats = {"max_hp": 150.0, "atk": 10.6, "aspd": 0.97, "move": 250.0, "def": 0.25, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
 	skill_label = "볶기"
 	skill_icon = &"cook_toss"
 	skill_cd = 9.0
@@ -986,7 +986,7 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"bonk", "name": "무거운 팬", "group": "유", "build": "평타", "rarity": Rarity.RARE,
 			"desc": "내려찍기에 맞으면 0.4초 더 기절한다",
-			"detail": "평타 세 번째 내려찍기의 기절이 0.4초에서 0.8초가 된다.",
+			"detail": "평타 세 번째 내려찍기의 기절이 0.4초에서 0.8초가 된다. 보스는 더 짧다.",
 		},
 		{
 			"id": &"guard", "name": "팬 뒤에 숨기", "group": "방", "build": "생존", "rarity": Rarity.RARE,
@@ -1017,7 +1017,7 @@ func legacies() -> Array[Dictionary]:
 		},
 		{
 			"id": &"smack", "kind": "basic", "name": "팬으로 치기", "desc": "평타 4번마다 팬으로 친다. 80%, 기절",
-			"detail": "네 번째 평타마다 팬이 앞의 적을 쳐서 피해 80%를 주고 0.4초 기절시킨다.",
+			"detail": "네 번째 평타마다 팬이 앞의 적을 쳐서 피해 80%를 주고 0.4초 기절시킨다. 보스는 더 짧다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"smack"),
 		},
 		{

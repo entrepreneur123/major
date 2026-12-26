@@ -114,7 +114,7 @@ func fresh(cards: Array = [], awake: bool = false, main: StringName = &"") -> vo
 
 
 func _on_hit(h: Hit, e: Enemy) -> void:
-	hits.append({"t": G.t, "tag": h.tag, "src": h.src, "x": h.amount / p.atk(), "stun": h.stun, "stunned": e.stun_t, "e": e, "sid": h.swing_id})
+	hits.append({"t": G.t, "tag": h.tag, "src": h.src, "sure": h.force_crit, "x": h.amount / p.atk(), "stun": h.stun, "stunned": e.stun_t, "e": e, "sid": h.swing_id})
 
 
 ## The auto-attack runs again, as in a fight.
@@ -226,12 +226,17 @@ func _texts() -> void:
 	check("texts", "legacies", 3.0, float(j.legacies().size()))
 	var seen := {}
 	var latin := RegEx.create_from_string("[A-Za-z]")
+	var own_augs := j.traits().size()
+	var nth := 0
 	for t: Dictionary in j.traits() + j.legacies():
+		# (an augment and a legacy may share a word: everywhere else they are told apart as "trait:<job>:" / "legacy:<job>:")
+		var own := ("trait:" if nth < own_augs else "legacy:") + String(t.id)
+		nth += 1
 		var a := String(t.desc).length()
 		var b := String(t.detail).length()
 		yes("texts", "%s: line %d of 30, detail %d of 60 letters" % [t.name, a, b], a <= 30 and b <= 60 and String(t.name).length() <= 9)
-		yes("texts", "%s: own id, plain Korean" % t.name, not seen.has(t.id) and latin.search(String(t.name) + String(t.desc) + String(t.detail)) == null)
-		seen[t.id] = true
+		yes("texts", "%s: own id, plain Korean" % t.name, not seen.has(own) and latin.search(String(t.name) + String(t.desc) + String(t.detail)) == null)
+		seen[own] = true
 	for l: String in j.card_lines() + j.awaken_lines():
 		yes("texts", "line of %d letters: %s" % [l.length(), l], l.length() <= 34 and latin.search(l) == null)
 	yes("texts", "says its colour", CardArt.accent_of(job_id()) != Pal.DARK)
@@ -320,9 +325,9 @@ func _legacies() -> void:
 		if not p.sub_skill.is_empty():
 			await cast(&"sub")
 		await run(6.0)
-		var mine := 0
+		var mine := 0                     # (a sure critical is his too: 기습 sharpens the hero's own basics)
 		for h in hits:
-			mine += 1 if h.src in [&"sub", &"proc", &"summon"] or String(h.tag).begins_with(String(job_id())) else 0
+			mine += 1 if h.src in [&"sub", &"proc", &"summon"] or String(h.tag).begins_with(String(job_id())) or h.sure else 0
 		print("KIT legacy %s:%s on %s: %d hits beside his own basics and skill" % [job_id(), l.id, host, mine])
 		if String(l.kind) == "skill":
 			yes("legacies", "%s: a second skill with its own picture" % l.name, not p.sub_skill.is_empty() and SkillIcons.has(StringName(p.sub_skill.get("icon", &""))))
@@ -348,9 +353,14 @@ func _dps() -> void:
 					Pad.release(&"skill")
 				await run(0.05)
 			var sum := 0.0
+			var by := {}
 			for h in hits:
 				sum += float(h.x)
+				by[h.tag] = float(by.get(h.tag, 0.0)) + float(h.x)
 			got.append(sum * p.atk() / (G.t - t0))
+			if G.args.has("kit-tags"):
+				for tag: StringName in by:
+					print("KIT_TAG %s awake=%d bodies=%d %-18s %5.1f a second  %2d %%" % [job_id(), int(awake), n, tag, float(by[tag]) * p.atk() / (G.t - t0), roundi(float(by[tag]) / maxf(sum, 0.001) * 100.0)])
 	fresh()
 	print("KIT_DPS %-8s one=%.1f five=%.1f awake_one=%.1f awake_five=%.1f  hp=%d takes=%.2f move=%d reach=%d" % [job_id(), got[0], got[1], got[2], got[3],
 		int(p.max_hp), struck(20.0) / 20.0, int(p.stats.get_stat(&"move")), int(p.engage_reach())])

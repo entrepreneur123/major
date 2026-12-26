@@ -60,12 +60,12 @@ const RARITY := {
 ## the next ones in line (name and grade only: nothing here is playable or promised in detail).
 const JOB_GOAL := 60
 const UPCOMING: Array[Dictionary] = [
-	{"name": "권투선수", "rarity": Rarity.COMMON},
-	{"name": "소방관", "rarity": Rarity.RARE},
-	{"name": "낚시꾼", "rarity": Rarity.RARE},
-	{"name": "목수", "rarity": Rarity.EPIC},
-	{"name": "마술사", "rarity": Rarity.PRISM},
-	{"name": "조련사", "rarity": Rarity.EPIC},
+	{"name": "광부", "rarity": Rarity.COMMON},
+	{"name": "우체부", "rarity": Rarity.RARE},
+	{"name": "축구선수", "rarity": Rarity.COMMON},
+	{"name": "농부", "rarity": Rarity.RARE},
+	{"name": "검객", "rarity": Rarity.EPIC},
+	{"name": "화가", "rarity": Rarity.PRISM},
 ]
 
 

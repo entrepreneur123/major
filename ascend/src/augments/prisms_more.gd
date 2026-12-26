@@ -239,7 +239,7 @@ static func _bounce(p: Player) -> void:
 	var on_connect := func(h: Hit, e: Enemy) -> void:
 		# once per swing that hits, from the first enemy it hit
 		var worth := _worth(p, h)
-		if e.is_boss or e.is_elite:
+		if e.big():
 			worth /= maxf(p.stats.get_stat(&"big_dmg"), 0.01)      # the one it hops to is weighed again by itself
 		var key := e.get_instance_id()
 		var at := e.position
@@ -694,7 +694,7 @@ static func _feast(p: Player) -> void:
 		if h.src != &"skill" and h.src != &"sub":
 			return
 		var pieces := 1 if h.killed else 0
-		if e.is_boss and not h.killed:
+		if e.leads() and not h.killed:
 			# a boss does not fall: every 8 % of its health a skill takes counts as one
 			if e.get_instance_id() != st.who:
 				st.who = e.get_instance_id()

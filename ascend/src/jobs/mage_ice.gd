@@ -158,7 +158,7 @@ func chill(e: Enemy, n: int) -> void:
 func freeze(e: Enemy, sec: float) -> void:
 	if e == null or e.dead:
 		return
-	var t := sec * (0.3 if e.is_boss else 1.0)
+	var t := sec * (0.3 if e.leads() else 1.0)
 	e.take_stack(CHILL)
 	e.stun(sec)
 	e.set_meta(M_FROZEN, G.t + t)
@@ -351,7 +351,7 @@ func _sk_rise(c: Vector2, k: float, cast: int) -> void:
 	# frozen first: what the pillars strike is already ice (it takes the frozen body's extra, and what
 	# dies of it shatters). A weaker freeze never cuts a longer one short.
 	for e in list:
-		if k >= 1.0 or not frozen(e) or float(e.get_meta(M_FROZEN, 0.0)) - G.t < SK_FREEZE * k * (0.3 if e.is_boss else 1.0):
+		if k >= 1.0 or not frozen(e) or float(e.get_meta(M_FROZEN, 0.0)) - G.t < SK_FREEZE * k * (0.3 if e.leads() else 1.0):
 			freeze(e, SK_FREEZE * k)
 	var h := Hit.make(&"skill", SK_MULT * k, &"blast").with_tag(&"mage_ice").with_knock(0.0, 0.0)
 	h.cast_id = cast

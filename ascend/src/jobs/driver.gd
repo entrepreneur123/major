@@ -410,7 +410,7 @@ func _init() -> void:
 	tags = "근접 / 기동 / 돌진"
 	tagline = "달릴수록 빨라지고, 빠를수록 세진다."
 	glyph = "드"
-	base_stats = {"max_hp": 120.0, "atk": 10.0, "aspd": 0.95, "move": 262.0, "def": 0.13, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
+	base_stats = {"max_hp": 120.0, "atk": 10.5, "aspd": 0.95, "move": 262.0, "def": 0.13, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
 	skill_label = "자동차 돌진"
 	skill_icon = &"driver_car"
 	skill_cd = 10.0
@@ -871,7 +871,7 @@ func _on_line(from: Vector2, d: Vector2, length: float, r: float) -> float:
 		var rel := o.position - from
 		var along := rel.dot(d)
 		if along >= -10.0 and along <= far and absf(rel.cross(d)) <= (r + o.radius) * 0.92:
-			sum += 3.0 if o.is_boss else (2.0 if o.is_elite else 1.0)
+			sum += 3.0 if o.leads() else (2.0 if o.is_elite else 1.0)
 	return sum
 
 
@@ -1007,7 +1007,7 @@ func _ram(p: Player, a: Vector2, b: Vector2, way: Vector2) -> void:
 		h.melee = true
 		_fx_ram(e, h.dir)
 		if has_trait(&"slow"):
-			e.add_slow(1.0 - (TR_SLOW_BOSS if e.is_boss else TR_SLOW), TR_SLOW_T)
+			e.add_slow(1.0 - (TR_SLOW_BOSS if e.leads() else TR_SLOW), TR_SLOW_T)
 		p.world.hit_one(e, h)
 		if has_trait(&"refund"):
 			_run_over += 1

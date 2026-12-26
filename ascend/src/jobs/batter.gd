@@ -247,7 +247,7 @@ func _init() -> void:
 	tags = "근접 / 반격 / 쉬움"
 	tagline = "날아오는 건 다 방망이로 받아친다."
 	glyph = "야"
-	base_stats = {"max_hp": 140.0, "atk": 10.0, "aspd": 1.0, "move": 256.0, "def": 0.3, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
+	base_stats = {"max_hp": 140.0, "atk": 10.6, "aspd": 1.0, "move": 256.0, "def": 0.3, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
 	skill_label = "홈런"
 	skill_icon = &"batter_homer"
 	skill_cd = 9.0
@@ -630,7 +630,7 @@ func _homer(p: Player, h: Hit, reach: float, crash: float) -> void:
 		elif not e.armor:
 			# in the middle of its own blow or not: it is off its feet, and does nothing until it is down again
 			e.stun(FLY_STUN)
-			e.knockback(d, FLY * (FLY_ELITE if e.is_elite else 1.0), 26.0)
+			e.knockback(d, FLY * (FLY_ELITE if e.big() else 1.0), 26.0)
 			_fly.append({"e": e, "at": e.position, "dir": d, "v": 0.0, "r": e.radius, "t": 0.0})
 
 
@@ -755,7 +755,7 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"stun", "name": "단단한 공", "group": "유", "build": "평타", "rarity": Rarity.RARE,
 			"desc": "공에 맞은 적이 0.4초 기절한다",
-			"detail": "날린 공이나 튕긴 공에 맞은 적이 0.4초 동안 기절한다.",
+			"detail": "날린 공이나 튕긴 공에 맞은 적이 0.4초 동안 기절한다. 보스는 더 짧다.",
 		},
 		{
 			"id": &"far", "name": "쭉 뻗는 공", "group": "공", "build": "평타", "rarity": Rarity.RARE,

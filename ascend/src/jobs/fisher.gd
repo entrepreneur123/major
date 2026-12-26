@@ -494,7 +494,7 @@ func _prey(p: Player) -> Enemy:
 
 ## Toward him, never into him. Too heavy ones hardly come, a boss not at all.
 func _pull(e: Enemy, to: Vector2, px: float, keep: float) -> void:
-	if not is_instance_valid(e) or e.dead or e.is_boss or e.is_champ or e.armored():
+	if not is_instance_valid(e) or e.dead or e.leads() or e.armored():
 		return
 	var v := to - e.position
 	var d := v.length()
@@ -593,7 +593,7 @@ func _lift_up(p: Player) -> void:
 	_up_to = e.position
 	_up_h = 0.0
 	_fx_heave(p, e)
-	if e.is_boss or e.is_champ or e.armored():
+	if e.leads() or e.armored():
 		return
 	_up_h = LIFT_H * (0.4 if e.is_elite else 1.0)
 	if not e.is_elite:
@@ -745,7 +745,7 @@ func _net_down(c: Node2D) -> void:
 	var mid := _beside(p, at)
 	var n := 0
 	for e in list:
-		if not is_instance_valid(e) or e.dead or e.is_boss or e.is_champ:
+		if not is_instance_valid(e) or e.dead or e.leads():
 			continue
 		# a loose heap: the first one in the middle, the others round it
 		var ring := 0.0 if n == 0 else 13.0 + 7.0 * sqrt(float(n))
@@ -1015,7 +1015,7 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"flop", "name": "힘센 물고기", "group": "유", "build": "특성", "rarity": Rarity.RARE,
 			"desc": "큰 물고기가 적을 밀치고 0.9초 기절",
-			"detail": "큰 물고기에 맞은 적이 밀려나고, 0.4초가 아니라 0.9초 동안 기절한다.",
+			"detail": "큰 물고기에 맞은 적이 밀려나고, 0.4초가 아니라 0.9초 동안 기절한다. 보스는 더 짧다.",
 		},
 	]
 
@@ -1026,7 +1026,7 @@ func legacies() -> Array[Dictionary]:
 	return [
 		{
 			"id": &"fish", "kind": "trait", "name": "큰 물고기", "desc": "평타 10번마다 물고기가 덮친다. 130%",
-			"detail": "열 번째 평타마다 큰 물고기가 적을 덮쳐 피해 130%를 주고 0.4초 기절시킨다.",
+			"detail": "열 번째 평타마다 큰 물고기가 적을 덮쳐 피해 130%를 주고 0.4초 기절시킨다. 보스는 더 짧다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"fish"),
 		},
 		{

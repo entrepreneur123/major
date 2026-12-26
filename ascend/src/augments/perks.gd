@@ -333,7 +333,7 @@ static func _leech_low(p: Player) -> void:
 
 static func _leech_big(p: Player) -> void:
 	p.on(&"hit", func(h: Hit, e: Enemy) -> void:
-		if h.is_direct() and (e.is_boss or e.is_elite or e.is_champ):
+		if h.is_direct() and e.big():
 			p.leech(h.amount * p.stats.get_stat(&"fx_leech_big")), OWNER)
 
 
@@ -726,7 +726,14 @@ static func _rare(p: Player) -> void:
 static func _push(p: Player) -> void:
 	p.on(&"pre_hit", func(h: Hit, _e: Enemy) -> void:
 		if h.src == &"basic":
-			var k := h.knock if h.knock >= 0.0 else float(Feel.row(h.feel).knock)
+			var k := h.knock
+			if k < 0.0:
+				# the blow left it to the table: a job whose hand pushes LESS keeps that share (Enemy.apply_hit
+				# only lengthens a distance that is written down, so it has to be in it already)
+				k = float(Feel.row(h.feel).knock)
+				var touch := Touch.of(h)
+				if not touch.is_empty():
+					k *= minf(1.0, float(touch.knock))
 			h.knock = k * (1.0 + p.stats.get_stat(&"fx_push")), OWNER)
 
 

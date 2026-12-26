@@ -208,7 +208,7 @@ static func _scale(p: Player, h: Hit, e: Enemy) -> void:
 		if k != 1.0:
 			h.mult *= k
 			h.flat *= k
-	if (e.is_boss or e.is_elite) and not (h.echo and h.mult == 0.0):
+	if e.big() and not (h.echo and h.mult == 0.0):
 		var b := p.stats.get_stat(&"big_dmg")
 		if b != 1.0:
 			h.mult *= b
@@ -229,14 +229,14 @@ static func _on_hit(p: Player, st: State, h: Hit, e: Enemy) -> void:
 			st.proc += a
 	if h.crit:
 		st.crit += a
-	var big := e.is_boss or e.is_elite
+	var big := e.big()
 	if big:
 		st.big += a
 		if st.lv_big > 0 and h.is_direct() and _cue(st, &"hunt", 0.14):
 			_fx_hunt(p, e, h, st.lv_big)
 	elif st.lv_proc > 0 and not h.is_direct() and h.src != &"dot" and _budget(st, 3):
 		_fx_after(p, e, st.lv_proc)
-	if e.is_boss and not e.dead:
+	if e.leads() and not e.dead:
 		var key := e.get_instance_id()
 		var acc: float = float(st.boss_acc.get(key, 0.0)) + a
 		var chunk := maxf(e.max_hp * BOSS_STEP, 1.0)

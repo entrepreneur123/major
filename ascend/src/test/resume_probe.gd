@@ -44,7 +44,7 @@ func _look() -> Dictionary:
 			continue
 		# a foe on its way in is compared by its post: it comes in again
 		var at := e.post if e.posted else e.position
-		foes.append("%s %.0f,%.0f hp%.2f/%.0f dmg%.2f %s%s%s pl%d r%.1f sq%d %s" % [e.kind, at.x, at.y, e.hp, e.max_hp, e.dmg,
+		foes.append("%s %.0f,%.0f hp%.2f/%.0f dmg%.2f %s%s%s pl%d r%.1f sq%d %s" % [e.kind, at.x, at.y, e.hp, e.max_hp, _own_dmg(e),
 			"E" if e.is_elite else "-", "C" if e.is_champ else "-", String(e.affix), e.plating, e.radius, e.squad, "post" if e.posted else "free"])
 	foes.sort()
 	return {
@@ -53,6 +53,19 @@ func _look() -> Dictionary:
 		"hp": "%.2f/%.2f" % [p.hp, p.max_hp], "shield": "%.2f" % p.shield, "cd": "%.2f" % p.cd_skill.left(), "cd2": "%.2f" % p.cd_sub.left(),
 		"spent": str(dir._spent()), "keep": _keeps(p), "calm": "%.2f" % Prisms.barrier_calm(p), "digest": _build(p), "time": "%.2f" % dir.run_time,
 	}
+
+
+## What it hits for by itself: a job's own passing weakness (medic, tamer, hacker) wears off within seconds and is
+## not saved (FightSave), so it is taken out of the comparison.
+func _own_dmg(e: Enemy) -> float:
+	var j: Object = G.player.job
+	if j == null:
+		return e.dmg
+	var weak: Variant = j.get("_weak")
+	if e.has_meta(&"hacker_weak") or (weak is Array and e in (weak as Array)):
+		var c: Dictionary = (j.get_script() as GDScript).get_script_constant_map()
+		return e.dmg / (1.0 - float(c.get("TR_WEAK", 0.0)))
+	return e.dmg
 
 
 func _keeps(p: Player) -> String:

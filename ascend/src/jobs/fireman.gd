@@ -438,7 +438,7 @@ func _look_after(p: Player) -> void:
 		if o != null:
 			s.done = true
 			_slam(p, s.e, s.dir, false)
-			if is_instance_valid(o) and not o.dead and not (o.is_boss or o.is_elite or o.is_champ or o.armored()):
+			if is_instance_valid(o) and not o.dead and not (o.big() or o.armored()):
 				o.knockback(s.dir, 16.0)
 
 
@@ -468,7 +468,7 @@ func _slam(p: Player, e: Enemy, dir: Vector2, wall: bool) -> void:
 	_fx_slam(e, dir, wall)
 	var h := Hit.make(&"proc", TR_WALL if wall and has_trait(&"wall") else SLAM_MULT, &"dot").with_tag(&"fireman_slam")
 	h = h.with_knock(0.0).with_dir(dir).with_origin(e.position - dir * 20.0).with_accent(Pal.FIREMAN)
-	if not (e.is_elite or e.is_champ):
+	if not e.big():
 		h.stun = SLAM_STUN                  # (every basic slams at a wall: the strong ones would never act again)
 	h.melee = false
 	p.world.hit_one(e, h)
@@ -630,7 +630,7 @@ func _best_line(p: Player, far: float, r: float) -> Vector2:
 		var n := -l * 0.0008
 		for o: Enemy in p.world.enemies:
 			if not o.dead and o.targetable and Mx.seg_dist(o.position, p.position, p.position + v / l * far) <= r + o.radius:
-				n += 3.0 if o.is_boss else (2.0 if o.is_elite else 1.0)
+				n += 3.0 if o.leads() else (2.0 if o.is_elite else 1.0)
 		if n > most:
 			most = n
 			best = v / l

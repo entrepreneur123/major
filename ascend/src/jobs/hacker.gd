@@ -791,8 +791,7 @@ func _quit_shut(p: Player) -> void:
 	var sec := stop_time()
 	for e in list:
 		_win_shut(e, sec)
-		if not e.is_boss:
-			e.stun(sec)
+		e.stun(sec)
 	_snd_shut()
 	_fx_quit_shut(p, list.size())
 	if not list.is_empty():
@@ -863,8 +862,8 @@ func _win_shut(e: Enemy, sec: float) -> void:
 		if i < 0:
 			return
 	_w_snap[i] = G.t
-	_w_end[i] = G.t + (0.3 if e.is_boss else sec)
-	_w_hold[i] = 0 if e.is_boss else 1
+	_w_end[i] = G.t + sec * (0.3 if e.leads() else 1.0)
+	_w_hold[i] = 1
 
 
 ## Is this body standing still in one of his windows (or was it, when it fell a moment ago)?
@@ -998,7 +997,7 @@ func traits() -> Array[Dictionary]:
 		{"id": &"more", "name": "바이러스 일곱", "group": "공", "build": "특성", "rarity": Rarity.RARE,
 			"desc": "바이러스가 7개까지 쌓인다", "detail": "한 적에게 쌓이는 바이러스가 5개에서 7개로 늘어난다."},
 		{"id": &"stop", "name": "오래 멈추기", "group": "방", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "강제 종료가 0.6초 더 멈춰 세운다", "detail": "멈추는 시간이 1.5초에서 2.1초가 된다. 각성 뒤에는 2.8초."},
+			"desc": "강제 종료가 0.6초 더 멈춰 세운다", "detail": "멈추는 시간이 1.5초에서 2.1초가 된다. 각성 뒤에는 2.8초. 보스는 더 짧다."},
 		{"id": &"double", "name": "두 배로 심기", "group": "공", "build": "평타", "rarity": Rarity.RARE,
 			"desc": "두 번 누르기가 바이러스를 2개씩 심는다", "detail": "세 번째 평타의 커서 둘과 창이 바이러스를 하나가 아니라 2개씩 심는다."},
 		{"id": &"weak", "name": "힘 빠진 적", "group": "방", "build": "생존", "rarity": Rarity.RARE,
@@ -1047,7 +1046,7 @@ func legacies() -> Array[Dictionary]:
 		},
 		{
 			"id": &"quit", "kind": "skill", "name": "강제 종료", "desc": "가까운 다섯을 1초 멈춘다. 180%",
-			"detail": "가까운 적 5명을 창에 가둬 피해 180%를 주고 1초 멈춘다. 쿨 12초.",
+			"detail": "가까운 적 5명을 창에 가둬 피해 180%를 주고 1초 멈춘다. 보스는 더 짧다. 쿨 12초.",
 			"apply": func(p: Player) -> void: _legacy(p, &"quit"),
 		},
 	]

@@ -198,9 +198,9 @@ func _elite() -> void:
 	fresh(["elite"])
 	yes("elite", "a boss at 3 % stands", not await falls(0.03, true, true))
 	fresh(["elite"])
-	yes("elite", "the leader of a boss round at 8.05 % falls", await falls(0.0805, false, false, 0, true))
+	yes("elite", "the leader of a boss round at 8.05 % stands", not await falls(0.0805, false, false, 0, true))
 	fresh(["elite"])
-	yes("elite", "and at 9 % stands", not await falls(0.09, false, false, 0, true))
+	yes("elite", "and at 3 % too", not await falls(0.03, false, false, 0, true))
 	fresh(["elite"])
 	yes("elite", "the others still at 15 %", await falls(0.1505))
 

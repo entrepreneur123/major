@@ -476,7 +476,7 @@ func _set_hurry(p: Player, on: bool) -> void:
 func _shove(p: Player) -> void:
 	var r := TR_PUSH_R * p.area()
 	for e: Enemy in p.world.enemies_in_circle(p.position, r):
-		if e.is_boss or e.armored():
+		if e.leads() or e.armored():
 			continue
 		e.knockback(e.position - p.position, TR_PUSH_KNOCK * (0.5 if e.is_elite else 1.0))
 	_fx_shove(p, r)

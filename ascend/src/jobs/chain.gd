@@ -1250,7 +1250,7 @@ func _hit_haul(p: Player) -> void:
 
 ## Drag one body `px` toward `to`, never closer to it than `keep`. Elites half, bosses and armoured not at all.
 func _drag(e: Enemy, to: Vector2, px: float, keep: float) -> void:
-	if not is_instance_valid(e) or e.dead or e.is_boss or e.armored():
+	if not is_instance_valid(e) or e.dead or e.leads() or e.armored():
 		return
 	var v := to - e.position
 	var d := v.length()
@@ -1283,7 +1283,7 @@ func _bind(p: Player) -> void:
 	for e in _hit_b:
 		if not is_instance_valid(e) or e.dead:
 			continue
-		e.add_slow(1.0 - (TR_BIND_BOSS if e.is_boss else TR_BIND), TR_BIND_T)
+		e.add_slow(1.0 - (TR_BIND_BOSS if e.leads() else TR_BIND), TR_BIND_T)
 		e.set_meta(BIND, G.t + TR_BIND_T)
 	if not is_instance_valid(_bind_node):
 		_bind_node = Bound.new()
@@ -1657,7 +1657,7 @@ func _leg_storm_tick(p: Player) -> void:
 		var v := p.position - e.position
 		var d := v.length()
 		if d > SK_KEEP + 4.0:
-			e.knockback(v / d, minf(SK_PULL, d - SK_KEEP) * (0.5 if e.is_elite else 1.0))
+			e.knockback(v / d, minf(SK_PULL, d - SK_KEEP) * (0.5 if e.big() else 1.0))
 			_fx_pull(e, v / d)
 
 
