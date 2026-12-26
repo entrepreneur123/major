@@ -796,37 +796,48 @@ static func fx_meat(p: Player, at: Vector2, lane: int, sec: float) -> void:
 
 # --- 빨대: 빨대 ---
 
-## A bendy straw stands between the struck enemy and the hero's mouth for a moment, and it runs up through
-## it: the job's colour = health, grey = it goes into the shield.
+## A short bendy straw is stuck into the struck enemy, its drink runs up to the bend, and three drops hop over
+## to the hero's chest. (It once reached from the enemy to his lips: a long white pipe across his face.)
 static func fx_straw(p: Player, from: Vector2, to_shield: bool) -> void:
 	var fill := Pal.MID if to_shield else p.job_accent()
+	var side := 1.0 if p.position.x >= from.x else -1.0
 	var pts := PackedVector2Array()
-	pts.resize(13)
+	pts.resize(7)
 	var run := PackedVector2Array()
-	run.resize(5)
+	run.resize(4)
 	G.fx.custom(func(ci: CanvasItem, u: float) -> void:
-		var mouth := p.position + Vector2(7.0 * p.facing, -88.0 - p.z)
-		var d := from - mouth
-		var knee := mouth + Vector2(24.0 * (1.0 if d.x >= 0.0 else -1.0), -7.0)          # the bend, just off his lips
-		var out := Mx.ease(Mx.E.OUT_CUBIC, minf(1.0, u / 0.22))
-		var end := knee.lerp(from, out)
-		for i in 13:
-			var v := float(i) / 12.0
-			if v < 0.25:
-				pts[i] = mouth.lerp(knee, v * 4.0)
-			else:
-				pts[i] = knee.lerp(end, (v - 0.25) / 0.75) + Vector2(0.0, -7.0 * sin((v - 0.25) / 0.75 * PI))
-		var k := 1.0 - 0.8 * maxf(0.0, (u - 0.85) / 0.15)
-		Ink.path(ci, pts, 11.0 * k, Pal.DARK)
-		Ink.path(ci, pts, 5.4 * k, Pal.LIGHT)
-		var top := clampf(1.25 - 1.5 * maxf(0.0, u - 0.16) / 0.7, -0.4, 1.0)              # the drink comes up it
-		if u > 0.16 and top < 1.0:
+		if u < 0.72:
+			# in with a stab, a little too deep, and up again; at the end it is pulled out
+			var sink := lerpf(-34.0, 5.0, minf(1.0, u / 0.10)) if u < 0.10 else 5.0 * maxf(0.0, 1.0 - (u - 0.10) / 0.10)
+			var away := maxf(0.0, (u - 0.58) / 0.14)
+			var foot := from + Vector2(-5.0 * side, -8.0 + sink - 26.0 * away * away)
+			var bend := foot + Vector2(-3.0 * side, -34.0)
+			var tip := bend + Vector2(19.0 * side, -9.0)
 			for i in 5:
-				var q := clampf(top + 0.4 * float(i) / 4.0, 0.0, 1.0) * 12.0
-				var lo := mini(int(q), 11)
-				run[i] = pts[lo].lerp(pts[lo + 1], q - lo)
-			if top > -0.38:
-				Ink.path(ci, run, 5.4 * k, fill), 0.34)
+				pts[i] = foot.lerp(bend, float(i) / 4.0)
+			pts[5] = bend + Vector2(5.0 * side, -6.0)
+			pts[6] = tip
+			var k := 1.0 - 0.75 * away
+			Ink.path(ci, pts, 10.0 * k, Pal.DARK)
+			Ink.path(ci, pts, 5.0 * k, Pal.LIGHT)
+			var top := clampf((u - 0.12) / 0.26, 0.0, 1.0) * 6.0
+			if top > 0.2:
+				for i in 4:
+					var q := top * float(i) / 3.0
+					var lo := mini(int(q), 5)
+					run[i] = pts[lo].lerp(pts[lo + 1], q - lo)
+				Ink.path(ci, run, 5.0 * k, fill)
+		if u > 0.34:
+			var a := from + Vector2(13.0 * side, -50.0)
+			var to := p.position + Vector2(0.0, -46.0 - p.z)
+			for i in 3:
+				var v := (u - 0.34 - 0.09 * float(i)) / 0.46
+				if v <= 0.0 or v >= 1.0:
+					continue
+				var at := a.lerp(to, v * v * (3.0 - 2.0 * v)) + Vector2(0.0, -30.0 * sin(v * PI) * (1.0 + 0.25 * float(i % 2)))
+				var r := (7.0 - 1.4 * float(i)) * (1.0 - 0.35 * v)
+				Ink.disc(ci, at, r + 2.6, Pal.DARK)
+				Ink.disc(ci, at, r, fill), 0.46)
 
 
 # --- 외상: 작대기 ---
