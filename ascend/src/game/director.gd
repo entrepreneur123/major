@@ -574,7 +574,8 @@ func _pick_beat(card: Dictionary) -> void:
 func _on_awaken_confirmed() -> void:
 	var p := world.player
 	world.paused = false
-	p.hp = p.max_hp
+	# No free full heal here (the founder's rule): what an awakening gives back is the job's own number,
+	# inside its awaken() (a part of max health, once).
 	p.set_invuln(3.0)
 	p.input_locked = true
 	var dur := p.job.awaken_cinematic(p)
@@ -592,7 +593,7 @@ func _on_awaken_confirmed() -> void:
 		p.job.awaken(p)
 		p.awakened = true
 		p.refresh_stats()
-		p.hp = p.max_hp
+		p.hp = minf(p.hp, p.max_hp)
 		p.input_locked = false
 		p.cd_skill.reset()
 		p.cd_dash.reset()
