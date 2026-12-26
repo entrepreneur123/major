@@ -693,7 +693,8 @@ func _reach(step: int) -> float:
 func _weigh(p: Player, sec: float, hits: int) -> void:
 	if hits > 0:
 		p.world.add_hitstop(sec)
-		Sfx.play(&"hit_heavy", 0.7, 0.9)
+		if sec >= 0.09:
+			Sfx.play(&"heavy_axe", 0.8)          # the slam: a basic, but it falls like a skill
 		G.haptic(12)
 
 
@@ -1238,7 +1239,7 @@ func _fx_big(p: Player, at: Vector2, r: float) -> void:
 ## Somebody falls: one stroke straight down through him.
 func _fx_execute(_p: Player, e: Enemy) -> void:
 	var at := e.chest()
-	Sfx.play(&"hit_blade", 0.8, 0.62)
+	Sfx.play(&"hit_axe", 0.9, 0.8)
 	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
 		var a := lerpf(-74.0, 46.0, clampf((t - 0.35) / 0.65, 0.0, 1.0))
 		var b := lerpf(-60.0, 50.0, minf(1.0, t / 0.3))

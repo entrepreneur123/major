@@ -359,7 +359,7 @@ func _sk_rise(c: Vector2, k: float, cast: int) -> void:
 	h.origin = c
 	var n := G.world.strike_list(list, h)
 	Sfx.play(&"shield_break", 0.9, 0.8)
-	Sfx.play(&"hit_heavy", 0.7, 1.2)
+	Sfx.play(&"heavy_mage_ice", 0.7)
 	G.haptic(3)
 	_fx_sk_land(c, _sk_r, n, k >= 1.0)
 

@@ -1019,12 +1019,12 @@ func _snd_key(k: int) -> void:
 			Sfx.play(&"ui_tap", 1.0, 1.0)
 		_:
 			Sfx.play(&"ui_confirm", 0.6, 1.0)
-			Sfx.play(&"hit_heavy", 0.35, 1.5)
+			Sfx.play(&"hit_hacker", 0.4, 0.8)
 
 
 func _snd_shut() -> void:
 	Sfx.play(&"shield_break", 0.7, 0.8)
-	Sfx.play(&"hit_heavy", 0.9, 0.9)
+	Sfx.play(&"heavy_hacker", 0.9)
 
 
 # ================================================ LOOK ====================================================================================

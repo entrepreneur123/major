@@ -310,7 +310,7 @@ const W_OVER := 0.38            # the turn round the hand is over: it is thrown 
 const W_HANG := 0.48            # ... and thumps against his back
 const W_FREE := 0.80            # it slides off again, down behind him and through to the front
 const W_R := 25.0               # the turn's radius
-const W_BACK := Vector2(-25.0, -43.0)   # where it hangs (figure space)
+const W_BACK := Vector2(-32.0, -45.0)   # where it hangs (figure space)
 static var C_WIN: Array = Rig.clip(STANCE_C, [
 	{"t": 0.00, "p": {}},
 	# he lets it swing back, and goes down a little with it ...
@@ -319,8 +319,8 @@ static var C_WIN: Array = Rig.clip(STANCE_C, [
 	{"t": 0.20, "p": {"torso": -1, "spine": 0, "squash": 0.02, "head": -4, "armF": 54, "elbowF": 36, "armB": -36, "elbowB": 74, "legF": 22, "kneeF": 8, "legB": -18, "kneeB": 4}, "e": "out_quad"},
 	{"t": W_OVER, "p": {"torso": -3, "spine": -2, "squash": 0.04, "head": -8, "armF": 72, "elbowF": 44, "armB": -42, "elbowB": 80, "legF": 20, "kneeF": 4, "legB": -16, "kneeB": 2}, "e": "in_out_quad"},
 	# over the shoulder: the fist follows it to the collar, and the thump rocks him
-	{"t": W_HANG, "p": {"torso": 5, "spine": 6, "squash": -0.07, "rootX": 3, "head": 4, "armF": 24, "elbowF": 134, "armB": -44, "elbowB": 84, "legF": 24, "kneeF": 14, "legB": -16, "kneeB": 8}, "e": "in_quad"},
-	{"t": 0.57, "p": {"torso": -11, "spine": -9, "twist": -2, "squash": 0.03, "rootX": -2, "head": -2, "armF": 30, "elbowF": 124, "armB": -47, "elbowB": 82, "legF": 22, "kneeF": 2, "legB": -15, "kneeB": 2}, "e": "out_back"},
+	{"t": W_HANG, "p": {"torso": 5, "spine": 6, "squash": -0.07, "rootX": 3, "head": 4, "armF": 12, "elbowF": 152, "armB": -44, "elbowB": 84, "legF": 24, "kneeF": 14, "legB": -16, "kneeB": 8}, "e": "in_quad"},
+	{"t": 0.57, "p": {"torso": -11, "spine": -9, "twist": -2, "squash": 0.03, "rootX": -2, "head": -2, "armF": 20, "elbowF": 152, "armB": -47, "elbowB": 82, "legF": 22, "kneeF": 2, "legB": -15, "kneeB": 2}, "e": "out_back"},
 	{"t": W_FREE, "hold": true, "p": {"torso": -9, "head": 0}},
 	{"t": 1.00, "p": {}, "e": "in_out_quad"},
 ], {"lag": {"head": 0.03}})
@@ -936,7 +936,7 @@ func _win_drape(p: Player, t: float) -> void:
 	if k <= 0.0 or _ca.lcount < 2:
 		return
 	var h := p.j.hand(true)
-	var top := p.j.p[Rig.J_SH] + Vector2(-2.0, -5.0)
+	var top := p.j.p[Rig.J_SH] + Vector2(-5.0, -6.0)
 	var w := _ca.tip_at
 	var l0 := h.distance_to(top)
 	var l1 := top.distance_to(w)
