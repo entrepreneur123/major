@@ -226,12 +226,17 @@ func _texts() -> void:
 	check("texts", "legacies", 3.0, float(j.legacies().size()))
 	var seen := {}
 	var latin := RegEx.create_from_string("[A-Za-z]")
+	var own_augs := j.traits().size()
+	var nth := 0
 	for t: Dictionary in j.traits() + j.legacies():
+		# (an augment and a legacy may share a word: everywhere else they are told apart as "trait:<job>:" / "legacy:<job>:")
+		var own := ("trait:" if nth < own_augs else "legacy:") + String(t.id)
+		nth += 1
 		var a := String(t.desc).length()
 		var b := String(t.detail).length()
 		yes("texts", "%s: line %d of 30, detail %d of 60 letters" % [t.name, a, b], a <= 30 and b <= 60 and String(t.name).length() <= 9)
-		yes("texts", "%s: own id, plain Korean" % t.name, not seen.has(t.id) and latin.search(String(t.name) + String(t.desc) + String(t.detail)) == null)
-		seen[t.id] = true
+		yes("texts", "%s: own id, plain Korean" % t.name, not seen.has(own) and latin.search(String(t.name) + String(t.desc) + String(t.detail)) == null)
+		seen[own] = true
 	for l: String in j.card_lines() + j.awaken_lines():
 		yes("texts", "line of %d letters: %s" % [l.length(), l], l.length() <= 34 and latin.search(l) == null)
 	yes("texts", "says its colour", CardArt.accent_of(job_id()) != Pal.DARK)
