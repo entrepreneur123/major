@@ -1401,7 +1401,7 @@ func _fx_paper(at: Vector2, from: Vector2, r: float) -> void:
 			var a := TAU * (float(i) + 0.22 * sin(float(i) * 2.4)) / 14.0
 			var d := Vector2(cos(a), sin(a) * 0.88)
 			var tip := r * (1.04 if i % 2 == 0 else 0.84) * out * d.length()
-			var tail := maxf(44.0, tip - (118.0 if i % 2 == 0 else 86.0) * thin)      # (never across him: his face stays free)
+			var tail := maxf(44.0, tip - (118.0 if i % 2 == 0 else 86.0) * thin)
 			if tip - tail > 8.0:
 				Look.streamer(ci, root + d.normalized() * tail, d.normalized(), tip - tail, 9.5, float(i) * 1.7 + t * 9.0, 4.0 + 4.0 * thin,
 					PAPER_COL[i % 3])
@@ -1409,7 +1409,7 @@ func _fx_paper(at: Vector2, from: Vector2, r: float) -> void:
 				var a2 := a + 0.21
 				var q := root + Vector2(cos(a2), sin(a2) * 0.88) * (r * (0.5 + 0.08 * float(i % 5)) * out)
 				Look.scrap(ci, q + Vector2(0.0, 40.0 * t * t), a * 3.0 + t * 7.0, 8.5 * thin, Pal.MAGIC if i % 4 == 0 else Pal.DARK)
-		, 0.40)
+		, 0.40, true)      # (behind the figures: his face stays free)
 	G.fx.ring(at, r * 0.5, r, 0.16, Pal.MAGIC, 6.0, 0.88)
 	G.fx.shake(0.35)
 	G.fx.kick(Vector2.UP, 5.0)
