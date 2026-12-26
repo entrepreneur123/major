@@ -558,8 +558,9 @@ func _draw_jobs() -> void:
 			var grade := JobDB.rarity(jid)
 			Ink.rrect(self, r, UiKit.RADIUS_S, Rarity.tint(grade, 0.08))
 			Rarity.frame(self, r, grade, UiKit.LINE + 0.5, UiKit.RADIUS_S)
-			# the figure with its hat is about 116 px at scale 1; its feet stand 106 px above the tile's edge
-			CardArt.figure(self, jid, Vector2(r.get_center().x, r.end.y - 106.0), clampf((r.size.y - 114.0) / 116.0, 0.7, 1.35), 0.0)
+			# the tallest figure (the cook in his hat) is about 126 px at scale 1; the feet stand 100 px above
+			# the tile's edge
+			CardArt.figure(self, jid, Vector2(r.get_center().x, r.end.y - 100.0), clampf((r.size.y - 108.0) / 126.0, 0.7, 1.35), 0.0)
 			UiKit.text(self, r.get_center().x, r.end.y - 72.0, JobDB.name_of(jid), UiKit.T_BODY, UiKit.INK, false, UiKit.C)
 			var cw := Rarity.chip_w(grade, 18)
 			Rarity.chip(self, r.get_center().x + cw * 0.5, r.end.y - 38.0, grade, 18, true)

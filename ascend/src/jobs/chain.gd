@@ -443,7 +443,7 @@ func _init() -> void:
 	id = &"chain"
 	name = "사슬꾼"
 	title = "쇠사슬 싸움꾼"
-	tags = "중거리 / 광역 / 제압"
+	tags = "중거리 / 넓게 / 끌어오기"
 	tagline = "멀리서 크게 휘둘러 쓸어버린다."
 	glyph = "사"
 	base_stats = {"max_hp": 96.0, "atk": 9.5, "aspd": 1.0, "move": 250.0, "def": 0.04, "crit": 0.08, "crit_dmg": 1.5}
@@ -458,7 +458,7 @@ func _init() -> void:
 	_sm_d.resize(SM_N)
 	run_style = Rig.run_style({"lean": 15.0, "arm_swing": 30.0, "arm_f": 10.0, "arm_b": -4.0, "elbow": 58.0, "knee": 64.0, "bob": 3.4,
 		"cycle_px": TAU / Player.RUN_PHASE_PER_PX})
-	awaken_name = "유성추"
+	awaken_name = "쇠사슬 대장"
 	awaken_title = "사슬꾼 각성"
 	awaken_tagline = "반대쪽 끝에도 추가 달린다. 양 끝이 함께 난다."
 

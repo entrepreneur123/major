@@ -117,8 +117,9 @@ func _draw() -> void:
 		return                        # the words and the figure are gone at once; only the sheet clears
 	# whose awakening
 	var le := UiKit.out(UiKit.prog(t, 0.06, 0.14))
-	var fig_h := 120.0 * _fig_s
-	UiKit.text(self, _cx, _fig_y - fig_h - 40.0 - UiKit.T_BODY + 8.0 * (1.0 - le), _label, UiKit.T_BODY, UiKit.a(UiKit.GREY, le), false, UiKit.C, _label_w)
+	# the tallest awakened figure (the head cook under his hat) is about 140 px at scale 1
+	var fig_h := 140.0 * _fig_s
+	UiKit.text(self, _cx, _fig_y - fig_h - 24.0 - UiKit.T_BODY + 8.0 * (1.0 - le), _label, UiKit.T_BODY, UiKit.a(UiKit.GREY, le), false, UiKit.C, _label_w)
 	# the awakened hero
 	if t >= 0.08 and _job_id != &"":
 		var fe := UiKit.pop(UiKit.prog(t, 0.08, 0.16))

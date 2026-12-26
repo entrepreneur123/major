@@ -1228,7 +1228,7 @@ static func _build_legacies() -> void:
 		_link(9.0 + 7.5 * float(i), -3.0 - 10.5 * float(i), -54.0 + (8.0 if (i & 1) == 0 else -8.0))
 	_weight(-5.0, 16.0, 124.0, 1.35)
 
-	# 낙인 — three marks, then it bursts
+	# 표식 — three marks, then it bursts
 	_begin(&"legacy:ninja:mark")
 	_t(22.0, 1.0, -5.0, 5.0)
 	_s([0, -36, 8, -8, 36, 0, 8, 8, 0, 36, -8, 8, -36, 0, -8, -8], WHT, [0, 2, 4, 6])
@@ -1380,20 +1380,20 @@ static func _build_traits() -> void:
 	_blade(3, 1, 38.0, 1.02, WHT)
 	_blade(-3, 1, -38.0, 1.02, ACC)
 
-	# 빠른 낙인 — two marks are enough
+	# 빠른 표식 — two marks are enough
 	_begin(&"trait:ninja:quick")
 	_star(-6, 6, 33, 22.0, ACC)
 	_oval(23, -35, 5.4, 5.4, ACC)
 	_oval(37, -23, 5.4, 5.4, ACC)
 
-	# 난무 연장 — more cuts
+	# 세 번 더 베기 — more cuts
 	_begin(&"trait:ninja:more")
 	for i in 3:
 		_leaf(-41.0 + 18.0 * float(i), 34, -9.0 + 18.0 * float(i), -38, 12, 3, WHT)
 	_l([19, 24, 41, 24], [], ACC, 1.9)
 	_l([30, 13, 30, 35], [], ACC, 1.9)
 
-	# 연속 일섬 — dash after dash
+	# 뚫고 또 뚫기 — dash after dash
 	_begin(&"trait:ninja:relay")
 	_leaf(-42, 34, 14, 16, 11, 0, WHT)
 	_leaf(24, 15, -26, -8, 11, 0, WHT)
@@ -1406,7 +1406,7 @@ static func _build_traits() -> void:
 	_l([-40, 23, -18, 17], [], INK, 0.95)
 	_l([-30, 38, -8, 31], [], INK, 0.95)
 
-	# 난무 충전 — every kill winds it back
+	# 베고 바로 채우기 — every kill winds it back
 	_begin(&"trait:ninja:recharge")
 	_leaf(-17, 15, 17, -15, 9, 0, WHT)
 	_leaf(-17, -15, 17, 15, 9, 0, ACC)
@@ -1422,7 +1422,7 @@ static func _build_traits() -> void:
 	_t()
 	_star(-2, 16, 15, 22.0, ACC)
 
-	# 낙인 회복 — the bursting mark heals
+	# 표식 회복 — the bursting mark heals
 	_begin(&"trait:ninja:mend")
 	_star(-10, -7, 32, 22.0, WHT)
 	_heart(0.0, 0.52, 23.0, 21.0, ACC)

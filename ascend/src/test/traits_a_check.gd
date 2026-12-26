@@ -512,7 +512,7 @@ func _ninja_relay(awake: bool) -> void:
 				break
 			run += 1
 		print("  note relay %s%s: %s at %s, kills %d, engage %.0f" % ["with" if on else "without", _tag(awake), ids, at, p.kills, p.job.engage_range])
-		_check("일섬 in a row, %s" % ("with" if on else "without") + _tag(awake), 3.0 if on else 1.0, float(run), 0.0)
+		_check("dash cuts in a row, %s" % ("with" if on else "without") + _tag(awake), 3.0 if on else 1.0, float(run), 0.0)
 		await _wait(1.0)
 		_check("engage range is back" + _tag(awake), 110.0, p.job.engage_range, 0.01)
 		G.cheat_invincible = false

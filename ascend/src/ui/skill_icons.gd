@@ -440,7 +440,7 @@ static func _build() -> void:
 	_storm(false, 176.0)
 	_end(&"sub_storm", Pal.CHAIN)
 
-	# --- 닌자 · 난무: a blade and the cuts it has just made ---------------------------------------------
+	# --- 닌자 · 그림자 베기: a blade and the cuts it has just made ---------------------------------------------
 	# The cuts sweep BESIDE the blade, never across it (cuts laid across a blade read as a fishbone).
 	_begin()
 	var rot := deg_to_rad(-45.0)
@@ -452,7 +452,7 @@ static func _build() -> void:
 	_blade(rot, sc, off)
 	_end(&"ninja_flurry", Pal.NINJA)
 
-	# 무영 난무: two blades crossed inside two sweeping cuts
+	# 그림자 베기 (awakened): two blades crossed inside two sweeping cuts
 	_begin()
 	_swoosh(_arc(Vector2(0.0, 0.1), 0.86, 205.0, 335.0, 16), R_ACCENT, 2.6)
 	_swoosh(_arc(Vector2(0.0, -0.1), 0.86, 25.0, 155.0, 16), R_ACCENT, 2.6)

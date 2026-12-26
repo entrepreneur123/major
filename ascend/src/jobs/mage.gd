@@ -224,7 +224,7 @@ func _init() -> void:
 	id = &"mage"
 	name = "마법사"
 	title = "지팡이 마법사"
-	tags = "원거리 / 광역 / 허약"
+	tags = "원거리 / 넓게 / 약한 몸"
 	tagline = "멀리서 쏜다. 붙으면 약하다."
 	glyph = "마"
 	base_stats = {"max_hp": 84.0, "atk": 10.0, "aspd": 1.0, "move": 250.0, "def": 0.0, "crit": 0.05, "crit_dmg": 1.5}

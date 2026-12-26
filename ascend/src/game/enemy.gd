@@ -678,7 +678,7 @@ func hurt_player(amount: float, knock: float = 36.0, heavy: bool = false) -> boo
 	return world.hurt_player(amount, position, knock, heavy)
 
 
-# --- stacks & statuses (낙인, 화약, 균열 ...) -------------------------------------------------------------
+# --- stacks & statuses (표식, 화약, 균열 ...) -------------------------------------------------------------
 
 ## Add `n` stacks of a status. Returns the new count (clamped to max_n).
 func add_stack(id: StringName, n: int, max_n: int, dur: float) -> int:
@@ -1152,7 +1152,7 @@ func _elite_mark(c: Vector2) -> void:
 	Ink.loop(self, _mark_pts, 2.5, Pal.DARK)
 
 
-## Status pips (낙인, 화약 …): a short row of dots or ticks in the status's own colour.
+## Status pips (표식, 화약 …): a short row of dots or ticks in the status's own colour.
 func _draw_stacks(top: float) -> void:
 	var row := 0
 	for id in _stacks:

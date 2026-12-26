@@ -1,13 +1,13 @@
 extends Job
 ## 닌자 — 그림자 암살자 (근접 / 암살 / 기동). design/job_ninja.md
 ##
-## The fastest melee job. Weak hits stack 낙인 on enemies and detonate it at three; the fourth basic
+## The fastest melee job. Weak hits stack 표식 on enemies and detonate it at three; the fourth basic
 ## (일섬) cuts THROUGH the target; the skill (그림자 난무) is cut → silence → one detonation.
 ##
-##   trait   낙인       basic hit +1 (crit +2), at 3: pop for ATK x0.5 around the enemy 0.10 s later (proc)
+##   trait   표식       basic hit +1 (crit +2), at 3: pop for ATK x0.5 around the enemy 0.10 s later (proc)
 ##   basic   4 steps    가로베기 / 올려베기 / 회전베기 x2 / 일섬 (teleport through the target)
 ##   ability 기습       1.5 s after 일섬 or the skill: the next basic strike that connects crits
-##   skill   그림자 난무  6 blink cuts (x0.6) -> sheathe in slow-mo -> x0.4 per cut + a forced 낙인 pop
+##   skill   그림자 난무  6 blink cuts (x0.6) -> sheathe in slow-mo -> x0.4 per cut + a forced 표식 pop
 ##   awaken  무영       잔영 repeats every basic strike (30 %), 9 blinks, wider pops that refund the skill
 ##   legacy  mark / ambush / slash (see legacies())
 ##   traits  job-only augments (see traits()): left, quick, more, relay, star, recharge, smoke, mend. Without
@@ -35,7 +35,7 @@ const LEG_AMBUSH_BONUS := 1.3
 const LEG_AMBUSH_CD := 2.5        # the legacy arms itself this long after it was spent (there is no dash to arm it)
 const LEG_AMBUSH_REFUND := 0.4    # ... a basic crit takes this much off that wait
 const LEG_AMBUSH_ICD := 0.5       # ... at most this often
-const AWAKE_RUSH := 0.25          # 무영: move speed bonus after the skill ...
+const AWAKE_RUSH := 0.25          # awakened: move speed bonus after the skill ...
 const AWAKE_RUSH_TIME := 2.0      # ... for this long (it used to hand the dash back)
 
 const ECHO_DELAY := 0.15
@@ -83,21 +83,21 @@ const TR_LEFT_R := 78.0
 const TR_LEFT_HOLD := 10.0        # ... whose first cut no longer knocks the body out of the second one's reach
 const TR_LEFT_T := 0.42           # ... at this fraction of the step
 const TR_LEFT_BLADE := 30.0       # the second blade is as long as the first
-const TR_QUICK := 2               # 빠른 낙인: marks a pop needs (instead of MARK_NEED)
-const TR_MORE := 3                # 난무 연장: blink cuts on top
+const TR_QUICK := 2               # 빠른 표식: marks a pop needs (instead of MARK_NEED)
+const TR_MORE := 3                # 세 번 더 베기: blink cuts on top
 const TR_MORE_SPAN := 0.60        # ... all of them inside the same stretch of the cast (s)
-const TR_RELAY_REACH := 200.0     # 연속 일섬: how far the next one looks for a target
+const TR_RELAY_REACH := 200.0     # 뚫고 또 뚫기: how far the next one looks for a target
 const TR_RELAY_TIME := 0.9        # ... and how long it waits for one
 const TR_RELAY_CANCEL := 0.44     # ... the fraction of the running one after which it may start
 const TR_STAR := 0.50             # 표창: damage
 const TR_STAR_GAP := 0.50         # ... seconds between two
 const TR_STAR_REACH := 380.0
 const TR_STAR_SPEED := 860.0
-const TR_RECHARGE := 3.0          # 난무 충전: seconds per kill
+const TR_RECHARGE := 3.0          # 베고 바로 채우기: seconds per kill
 const TR_SMOKE_R := 120.0         # 연막
 const TR_SMOKE_STUN := 1.0
 const TR_SMOKE_CD := 5.0
-const TR_MEND := 0.005            # 낙인 회복: share of max HP per pop ...
+const TR_MEND := 0.005            # 표식 회복: share of max HP per pop ...
 const TR_MEND_SEC := 0.02         # ... and at most this much in one second
 const STAR_POSE := 0.16           # the off hand's throw
 
@@ -268,12 +268,12 @@ var _dc_from: Vector2 = Vector2.ZERO
 var _sub_face: int = 1
 
 # job-only augments
-var _relay_until: float = -1.0        # 연속 일섬: the next basic is one more 일섬 until this time
+var _relay_until: float = -1.0        # 뚫고 또 뚫기: the next basic is one more dash cut until this time
 var _engage0: float = 0.0             # ... and the engage range to go back to
 var _star_at: float = 0.0             # 표창: world time of the next one
 var _star_t: float = -9.0             # ... and of the last one (the hand)
 var _smoke_at: float = 0.0            # 연막: world time it is ready again
-var _mend_sec: int = -1               # 낙인 회복: the second being counted ...
+var _mend_sec: int = -1               # 표식 회복: the second being counted ...
 var _mend_n: float = 0.0              # ... and what it has given back (share of max HP)
 
 # legacy
@@ -290,21 +290,21 @@ var _cine_i: int = 0
 func _init() -> void:
 	id = &"ninja"
 	name = "닌자"
-	title = "그림자 암살자"
-	tags = "근접 / 암살 / 기동"
-	tagline = "빠르게 베고, 낙인을 터뜨린다."
+	title = "날쌘 칼잡이"
+	tags = "근접 / 빠름 / 치명타"
+	tagline = "빠르게 베고, 표식을 터뜨린다."
 	glyph = "닌"
 	base_stats = {"max_hp": 88.0, "atk": 8.5, "aspd": 1.15, "move": 280.0, "def": 0.0, "crit": 0.15, "crit_dmg": 1.5}
-	skill_label = "난무"
+	skill_label = "그림자 베기"
 	skill_icon = &"ninja_flurry"
 	skill_cd = 8.0
 	combo_len = 4
 	aim_range = ISSEN_RANGE
 	stance = ST
 	run_style = Rig.run_style({"stride": 50.0, "lean": 45.0, "arm_swing": 7.0, "arm_f": -70.0, "arm_b": -80.0, "elbow": 8.0, "knee": 62.0, "bob": 3.0})
-	awaken_name = "무영"
+	awaken_name = "그림자 닌자"
 	awaken_title = "닌자 각성"
-	awaken_tagline = "쌍검을 든다. 그림자가 한 번 더 벤다."
+	awaken_tagline = "칼을 두 자루 든다. 그림자가 한 번 더 벤다."
 	_look_init()
 
 
@@ -316,12 +316,11 @@ func equip(p: Player) -> void:
 
 
 func card_lines() -> Array[String]:
-	return ["낙인 3중첩 시 폭발. 치명타는 2중첩", "4타 [일섬]: 적을 뚫고 지나간다. 다음 평타 확정 치명타", "스킬 [그림자 난무]: 6연 참격 후 일괄 폭발. 시전 중 무적"]
+	return ["표식 3개면 터진다. 치명타는 2개씩 새긴다", "네 번째 평타는 뚫고 지나가고 다음은 치명타", "스킬 그림자 베기: 여섯 번 베고 모두 터뜨린다"]
 
 
 func awaken_lines() -> Array[String]:
-	return ["모든 평타를 잔영이 다시 벤다 (30%)", "[무영 난무]: 9연 참격. 끝나면 2초간 이동 속도 +25%", "낙인 폭발마다 스킬 쿨 −0.15초",
-		"공격력 +20% · 공속 +0.10 · 치명 +10%p · 이속 +8% · 체력 +20"]
+	return ["평타마다 그림자가 한 번 더 벤다. 30%", "스킬이 아홉 번 베고, 끝나면 2초간 이동 +25%", "표식이 터질 때마다 스킬 쿨 -0.15초"]
 
 
 func idle_pose(_pl: Player, out: PackedFloat32Array, time: float) -> void:
@@ -386,13 +385,13 @@ static func _act_id(p: Player) -> StringName:
 	return aid
 
 
-# --- 낙인 ------------------------------------------------------------------------------------------------
+# --- 표식 ------------------------------------------------------------------------------------------------
 
 func _on_basic_hit(h: Hit, e: Enemy) -> void:
 	_mark_apply(_p, h, e, POP_MULT, POP_R_AWAKE if awakened else POP_R, true)
 
 
-## One 낙인 application: +1 (crit +2). At three: take three, pop 0.10 s later where the enemy is then.
+## One 표식 application: +1 (crit +2). At three: take three, pop 0.10 s later where the enemy is then.
 func _mark_apply(p: Player, h: Hit, e: Enemy, mult: float, r: float, refunds: bool) -> void:
 	_mark_add(p, e, 2 if h.crit else 1, mult, r, refunds)
 
@@ -408,7 +407,7 @@ func _mark_add(p: Player, e: Enemy, by: int, mult: float, r: float, refunds: boo
 	p.world.defer(POP_DELAY, func() -> void: _mark_pop(p, _enemy(eid), at, mult, r, refunds))
 
 
-## 낙인 폭발: a proc — it fires "hit" only, never applies 낙인, never triggers itself.
+## 표식 폭발: a proc — it fires "hit" only, never applies 표식, never triggers itself.
 func _mark_pop(p: Player, e: Enemy, at: Vector2, mult: float, r: float, refunds: bool) -> void:
 	if p.dead:
 		return
@@ -423,7 +422,7 @@ func _mark_pop(p: Player, e: Enemy, at: Vector2, mult: float, r: float, refunds:
 	_fx_mark_pop(c, rr, n, e if (e != null and not e.dead) else null)
 	if n > 0 and has_trait(&"mend"):
 		_mend(p)
-	# 무영: a pop caused by a basic or 잔영 hit takes 0.15 s off the skill, at most 4 s per cast
+	# awakened: a pop caused by a basic or 잔영 hit takes 0.15 s off the skill, at most 4 s per cast
 	if refunds and awakened and _refund_left > 0.0 and not p.cd_skill.ready():
 		var cut := minf(REFUND_STEP, _refund_left)
 		_refund_left -= cut
@@ -431,7 +430,7 @@ func _mark_pop(p: Player, e: Enemy, at: Vector2, mult: float, r: float, refunds:
 		_fx_refund(p)
 
 
-## 낙인 회복: a pop that struck somebody gives a little health back, up to a cap per second.
+## 표식 회복: a pop that struck somebody gives a little health back, up to a cap per second.
 func _mend(p: Player) -> void:
 	var sec := int(G.t)
 	if sec != _mend_sec:
@@ -628,7 +627,7 @@ func _b4_strike(p: Player) -> void:
 	_grant_ambush(p)
 
 
-## 연속 일섬: the cut has felled somebody, so the next basic is a 일섬 again, at once, and it may look as far
+## 뚫고 또 뚫기: the cut has felled somebody, so the next basic is a 일섬 again, at once, and it may look as far
 ## for its target as it can travel.
 func _relay_on(p: Player) -> void:
 	p.combo_step = 3
@@ -814,7 +813,7 @@ func _sk_sheathe(p: Player) -> void:
 	_fx_skill_sheathe(p, from, p.position, SK_BOOM - SK_SHEATHE)
 
 
-## "착": every cut enemy takes ATK x0.4 per cut as ONE hit, then a forced 낙인 폭발 (stacks untouched).
+## "착": every cut enemy takes ATK x0.4 per cut as ONE hit, then a forced 표식 폭발 (stacks untouched).
 func _sk_detonate(p: Player) -> void:
 	var spots := _blink_spots()
 	_sk_pin.boom = G.t
@@ -867,7 +866,7 @@ func _sk_end(p: Player, _interrupted: bool) -> void:
 		_sk_pin.boom = G.t
 	_grant_ambush(p)
 	if awakened:
-		# 무영: out of the flurry at a sprint (same id = it refreshes, never stacks)
+		# awakened: out of the flurry at a sprint (same id = it refreshes, never stacks)
 		p.stats.add(&"ninja_awake_rush", &"move", AWAKE_RUSH, "buff", G.t + AWAKE_RUSH_TIME)
 	_fx_skill_end(p)
 
@@ -910,33 +909,33 @@ func traits() -> Array[Dictionary]:
 	return [
 		{
 			"id": &"left", "name": "왼손 칼", "group": "공", "build": "평타", "rarity": Rarity.EPIC,
-			"desc": "1타와 2타를 왼손으로 한 번 더 벤다",
-			"detail": "왼손에도 칼을 든다. 1타와 2타마다 공격력 45%로 한 번 더 베고 낙인도 쌓는다.",
+			"desc": "첫째, 둘째 평타를 왼손으로 또 벤다",
+			"detail": "왼손에도 칼을 든다. 첫째와 둘째 평타마다 공격력 45%로 또 베고 표식도 새긴다.",
 		},
 		{
-			"id": &"quick", "name": "빠른 낙인", "group": "공", "build": "특성", "rarity": Rarity.EPIC,
-			"desc": "낙인이 2개만 쌓여도 터진다",
-			"detail": "낙인이 터지는 데 필요한 수가 3개에서 2개로 준다. 치명타 한 번이면 바로 터진다.",
+			"id": &"quick", "name": "빠른 표식", "group": "공", "build": "특성", "rarity": Rarity.EPIC,
+			"desc": "표식이 2개만 쌓여도 터진다",
+			"detail": "표식이 3개가 아니라 2개면 터진다. 치명타 한 번이면 바로 터진다.",
 		},
 		{
-			"id": &"more", "name": "난무 연장", "group": "공", "build": "스킬", "rarity": Rarity.EPIC,
-			"desc": "그림자 난무가 3번 더 벤다",
+			"id": &"more", "name": "세 번 더 베기", "group": "공", "build": "스킬", "rarity": Rarity.EPIC,
+			"desc": "그림자 베기가 3번 더 벤다",
 			"detail": "6번에서 9번, 각성하면 9번에서 12번 벤다. 마지막 폭발도 벤 만큼 세진다.",
 		},
 		{
-			"id": &"relay", "name": "연속 일섬", "group": "유", "build": "평타", "rarity": Rarity.EPIC,
-			"desc": "일섬으로 처치하면 바로 또 일섬",
-			"detail": "일섬으로 적을 쓰러뜨리면 다음 평타도 일섬이다. 200 거리 안의 적까지 이어 간다.",
+			"id": &"relay", "name": "뚫고 또 뚫기", "group": "유", "build": "평타", "rarity": Rarity.EPIC,
+			"desc": "뚫어서 쓰러뜨리면 바로 또 뚫는다",
+			"detail": "네 번째 평타로 적을 쓰러뜨리면 다음 평타도 뚫고 지나간다. 200 거리 안의 적까지.",
 		},
 		{
 			"id": &"star", "name": "표창", "group": "공", "build": "기동", "rarity": Rarity.RARE,
 			"desc": "칼이 안 닿는 적에게 표창을 던진다",
-			"detail": "칼이 안 닿을 때 0.5초마다 380 거리 안의 적에게 공격력 50%. 낙인도 1개 쌓인다.",
+			"detail": "칼이 안 닿을 때 0.5초마다 380 거리 안의 적에게 공격력 50%. 표식도 1개 새긴다.",
 		},
 		{
-			"id": &"recharge", "name": "난무 충전", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "난무로 처치할 때마다 쿨타임 -3초",
-			"detail": "난무로 적을 쓰러뜨릴 때마다 난무 쿨타임 -3초. 원래의 40% 밑으로는 줄지 않는다.",
+			"id": &"recharge", "name": "베고 바로 채우기", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
+			"desc": "스킬로 쓰러뜨릴 때마다 스킬 쿨 -3초",
+			"detail": "그림자 베기로 적을 쓰러뜨릴 때마다 쿨 -3초. 원래의 40% 밑으로는 줄지 않는다.",
 		},
 		{
 			"id": &"smoke", "name": "연막", "group": "방", "build": "생존", "rarity": Rarity.RARE,
@@ -944,9 +943,9 @@ func traits() -> Array[Dictionary]:
 			"detail": "120 거리 안의 적이 1초(보스 0.3초) 기절, 1.5초 안의 다음 평타는 치명타. 5초에 한 번.",
 		},
 		{
-			"id": &"mend", "name": "낙인 회복", "group": "방", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "낙인이 터질 때마다 체력 0.5% 회복",
-			"detail": "터진 낙인이 적을 맞히면 최대 체력의 0.5%를 회복한다. 1초에 2%까지.",
+			"id": &"mend", "name": "표식 회복", "group": "방", "build": "특성", "rarity": Rarity.RARE,
+			"desc": "표식이 터질 때마다 체력 0.5% 회복",
+			"detail": "터진 표식이 적을 맞히면 최대 체력의 0.5%를 회복한다. 1초에 2%까지.",
 		},
 	]
 
@@ -961,7 +960,7 @@ func on_trait(p: Player, trait_id: StringName) -> void:
 			_star_at = G.t + TR_STAR_GAP
 
 
-## 난무 충전: felled by a cut of the flurry or by its last blast (not by the marks that pop after it).
+## 베고 바로 채우기: felled by a cut of the flurry or by its last blast (not by the marks that pop after it).
 func _on_flurry_kill(h: Hit, _e: Enemy) -> void:
 	if h.src != &"skill" or _p.cd_skill.ready():
 		return
@@ -1095,12 +1094,12 @@ func _cine_beat(p: Player, i: int) -> void:
 ## as long as the player keeps the entry; its hooks carry the legacy's state.
 func legacies() -> Array[Dictionary]:
 	var out: Array[Dictionary] = [
-		{"id": &"mark", "kind": "trait", "name": "낙인", "desc": "낙인 3중첩 시 폭발 (공격력 40%)",
-			"detail": "평타 적중 시 낙인. 3중첩 시 폭발: 공격력 40% 범위 피해. 치명타는 2중첩.", "apply": func(p: Player) -> void: _legacy_mark(p)},
-		{"id": &"ambush", "kind": "basic", "name": "기습", "desc": "2.5초마다 다음 평타 확정 치명타 +30%",
-			"detail": "2.5초마다 기습이 준비된다. 다음 평타는 확정 치명타 +30%. 평타 치명타마다 0.4초 빨라진다.", "apply": func(p: Player) -> void: _legacy_ambush(p)},
-		{"id": &"slash", "kind": "skill", "name": "그림자 베기", "desc": "3연 순간 참격 후 폭발. 쿨 12초",
-			"detail": "3연 순간 참격 후 폭발. 시전 중 무적, 제자리 복귀. 쿨 12초.", "apply": func(p: Player) -> void: _legacy_slash(p)},
+		{"id": &"mark", "kind": "trait", "name": "표식", "desc": "평타로 새긴 표식 3개면 터진다. 40%",
+			"detail": "평타로 맞힐 때마다 표식 1개, 치명타면 2개. 3개가 되면 터져서 둘레까지 공격력 40%.", "apply": func(p: Player) -> void: _legacy_mark(p)},
+		{"id": &"ambush", "kind": "basic", "name": "기습", "desc": "2.5초마다 다음 평타가 치명타. +30%",
+			"detail": "2.5초마다 다음 평타가 반드시 치명타이고 피해 +30%. 평타가 치명타면 0.4초 빨리 찬다.", "apply": func(p: Player) -> void: _legacy_ambush(p)},
+		{"id": &"slash", "kind": "skill", "name": "그림자 베기", "desc": "세 번 베고 터뜨린다. 쿨 12초",
+			"detail": "순식간에 세 번 베고 터뜨린다. 그동안 무적이고 제자리로 돌아온다. 쿨 12초.", "apply": func(p: Player) -> void: _legacy_slash(p)},
 	]
 	return out
 
@@ -1124,7 +1123,7 @@ func _leg_tick(dt: float) -> void:
 	_look_tick_accessory(p, dt)
 
 
-## [특성] 낙인: the same stacking; pop ATK x0.4, radius 55. One application per enemy per swing.
+## [특성] 표식: the same stacking; pop ATK x0.4, radius 55. One application per enemy per swing.
 func _legacy_mark(p: Player) -> void:
 	_legacy_common(p)
 	p.on(&"basic_hit", _leg_mark_hit, &"legacy_ninja")
@@ -1427,7 +1426,7 @@ func draw_back(ci: CanvasItem, j: Rig.Joints) -> void:
 	var s1 := j.p[Rig.J_HIP] + Vector2(-13.0, 7.0)
 	Ink.stroke(ci, s0, s1, 5.6, Pal.DARK)
 	Ink.stroke(ci, s0, s1, 2.2, Pal.MID)
-	# 무영: the short blade in the back hand (왼손 칼: a full one, from the day it is taken)
+	# awakened: the short blade in the back hand (왼손 칼: a full one, from the day it is taken)
 	if has_trait(&"left"):
 		_draw_blade(ci, j, false, BLADE_AWAKE if _look_awake else TR_LEFT_BLADE, false)
 	elif _look_awake:
@@ -1688,13 +1687,13 @@ func _fx_echo(sh: Dictionary) -> void:
 
 # --- fx hooks: job-only augments ----------------------------------------------------------------------------
 
-## 연속 일섬: the hand is already back on the hilt.
+## 뚫고 또 뚫기: the hand is already back on the hilt.
 func _fx_relay(p: Player) -> void:
 	G.fx.star(p.hand_world(), 26.0, 4, Pal.NINJA, 0.12)
 	G.fx.ring(p.position, 12.0, 58.0, 0.16, Pal.NINJA, 4.0, 1.0)
 
 
-## 낙인 회복: two short strokes rise off him.
+## 표식 회복: two short strokes rise off him.
 func _fx_mend(p: Player) -> void:
 	G.fx.sparks(p.chest() + Vector2(0.0, -18.0), Vector2.UP, 2, Pal.HEAL, 190.0, 0.5, 0.24, 3.0)
 
@@ -1727,7 +1726,7 @@ static func _draw_star(ci: Projectile) -> void:
 	Ink.disc(ci, c, 2.0, Pal.NINJA)
 
 
-# --- fx hooks: 기습 / 낙인 ------------------------------------------------------------------------------------
+# --- fx hooks: 기습 / 표식 ------------------------------------------------------------------------------------
 
 ## 기습 armed (after 일섬 or the skill): the blade and eye read it from then on.
 func _fx_ambush_ready(p: Player) -> void:
@@ -1740,7 +1739,7 @@ func _fx_ambush_hit(at: Vector2) -> void:
 	G.fx.text(at + Vector2(0.0, -52.0), "기습", Pal.CRIT, 22, 0.55)
 
 
-## 낙인 폭발 at ground point c, true radius r, `hits` enemies caught. e = the marked enemy if alive.
+## 표식 폭발 at ground point c, true radius r, `hits` enemies caught. e = the marked enemy if alive.
 func _fx_mark_pop(c: Vector2, r: float, hits: int, e: Enemy) -> void:
 	var m := (e.chest() if e != null else c + MID)
 	var s := 26.0
@@ -1755,7 +1754,7 @@ func _fx_mark_pop(c: Vector2, r: float, hits: int, e: Enemy) -> void:
 		G.haptic(1)
 
 
-## A wait was cut (무영 낙인 → skill, legacy 기습 → its own timer).
+## A wait was cut (무영 표식 → skill, legacy 기습 → its own timer).
 func _fx_refund(p: Player) -> void:
 	G.fx.sparks(p.chest() + Vector2(0.0, -30.0), Vector2.UP, 2, Pal.NINJA, 160.0, 0.4, 0.2, 2.0)
 
@@ -1966,7 +1965,7 @@ func _fx_cine_cross(p: Player) -> void:
 	G.fx.shake(0.45)
 	G.fx.sparks(c, d, 8, Pal.AWAKEN, 700.0, 0.3, 0.25, 3.0)
 	G.fx.sparks(c, -d, 8, Pal.AWAKEN, 700.0, 0.3, 0.25, 3.0)
-	G.fx.text(c + Vector2(0.0, -150.0), "「무영」", Pal.AWAKEN, 58, 1.4)
+	G.fx.text(c + Vector2(0.0, -150.0), awaken_name, Pal.AWAKEN, 58, 1.4)
 	G.fx.text(c + Vector2(0.0, -100.0), "닌자 각성", Pal.DARK, 26, 1.4)
 
 
