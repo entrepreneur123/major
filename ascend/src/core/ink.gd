@@ -53,6 +53,8 @@ uniform sampler2D fx_page0 : hint_default_black, filter_linear_mipmap, repeat_di
 uniform sampler2D fx_page1 : hint_default_black, filter_linear_mipmap, repeat_disable;
 uniform sampler2D fx_page2 : hint_default_black, filter_linear_mipmap, repeat_disable;
 uniform sampler2D fx_page3 : hint_default_black, filter_linear_mipmap, repeat_disable;
+uniform sampler2D fx_page4 : hint_default_black, filter_linear_mipmap, repeat_disable;
+uniform sampler2D fx_page5 : hint_default_black, filter_linear_mipmap, repeat_disable;
 const vec3 FX_INK = vec3(0.0667, 0.0667, 0.0784);     // Pal.DARK
 const vec3 FX_GOLD = vec3(1.0, 0.7059, 0.0);          // Pal.CRIT
 
@@ -67,7 +69,9 @@ vec4 fx_drawing(vec2 at, vec2 dx, vec2 dy, vec3 dye) {
 	if (slot < 0.5) { t = textureGrad(fx_page0, q, dx, dy).rgb; }
 	else if (slot < 1.5) { t = textureGrad(fx_page1, q, dx, dy).rgb; }
 	else if (slot < 2.5) { t = textureGrad(fx_page2, q, dx, dy).rgb; }
-	else { t = textureGrad(fx_page3, q, dx, dy).rgb; }
+	else if (slot < 3.5) { t = textureGrad(fx_page3, q, dx, dy).rgb; }
+	else if (slot < 4.5) { t = textureGrad(fx_page4, q, dx, dy).rgb; }
+	else { t = textureGrad(fx_page5, q, dx, dy).rgb; }
 	// whatever size it is drawn at, every edge is one screen pixel soft, like Ink's own
 	float c = t.r + t.g + t.b;
 	float a = clamp((c - 0.46) / max(fwidth(c), 0.04) + 0.5, 0.0, 1.0);
