@@ -1152,7 +1152,7 @@ func _fx_spread(e: Enemy, to: Enemy) -> void:
 func _fx_burst(at: Vector2, r: float) -> void:
 	var turn := at.x * 0.013
 	Sfx.play(&"shield_break", 0.8, 1.35)
-	Sfx.play(&"hit_heavy", 0.5, 1.3)
+	Sfx.play(&"heavy_medic", 0.6)
 	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
 		var k := 1.0 - pow(1.0 - minf(1.0, t / 0.45), 3.0)
 		var fade := 1.0 - smoothstep(0.62, 1.0, t)

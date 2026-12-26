@@ -786,8 +786,11 @@ func apply_hit(h: Hit) -> void:
 		# go straight to black.
 		var style: StringName = row.style
 		var pw: float = row.power
-		var backed := (style == &"star" and pw >= 1.0) or (style == &"cut" and pw >= 1.6) or h.crit or h.explosion or hp <= 0.0
 		var touch := Touch.of(h)               # whose hand it was: how the body gives, slides and shakes
+		if not touch.is_empty():
+			pw += float(touch.plus)            # his mark is drawn that much bigger: the body answers the same size
+		var full := 1.6 if style == &"cut" and touch.is_empty() else 1.0
+		var backed := (pw >= full and style != &"none") or h.crit or h.explosion or hp <= 0.0
 		if not touch.is_empty():
 			backed = backed and TouchLook.behind(int(touch.mark))
 		# the same sum Feel.hit sizes the starburst by: a big burst stays solid for two frames, and

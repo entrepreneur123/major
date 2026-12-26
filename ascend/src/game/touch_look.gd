@@ -19,8 +19,13 @@ enum { LINK, SLIT, POWDER, WHIRL, FIRE, ICE, BOLT, NEEDLE, PLATE, WEDGE, DROP, P
 	GLOVE, SPLASH, SPLAT, NAIL, CLOVER, DISC, BITE }
 
 ## The marks that are one broad filled shape stand BEHIND the struck body, like the starburst: the body
-## shows on them, black on white. The others are strokes and small pieces and lie on top of it.
-const BEHIND := [POWDER, FIRE, ICE, PLATE, WEDGE, DROP, BALL, GLOVE, SPLAT, NAIL, CLOVER]
+## shows on them, black on white. The others are strokes and small pieces and lie on top of it: their
+## contact frame is in the job's colour, because a black shape on a black body is no shape at all.
+const BEHIND := [POWDER, FIRE, ICE, PLATE, WEDGE, DROP, BUMPER, BALL, PAN, GLOVE, SPLASH, SPLAT, NAIL, CLOVER]
+
+## The struck body is WHITE on the contact frames of a mark that stands behind it (Enemy.apply_hit), so the
+## contact shape has to be as tall as the body, or the body vanishes on the paper: x its size, first body only.
+const PAD := {POWDER: 1.5, FIRE: 1.7, BALL: 1.3, PAN: 1.8, GLOVE: 1.6, SPLAT: 1.2, NAIL: 1.2}
 
 const REL := 0.05                   # the last seconds of its life: it comes apart
 const OPEN_T := 0.05                # it has thrown itself open after this long
@@ -37,6 +42,9 @@ static func draw(ci: CanvasItem, s: Fx.Shape) -> void:
 	var rel := minf(REL, s.life * 0.55)
 	var q := clampf(1.0 - (s.life - s.t) / rel, 0.0, 1.0)
 	var lw := Fx.LINE if s.r >= 46.0 else Fx.LINE * 0.78
+	var full := s.r
+	if solid and s.two and full >= 46.0:
+		s.r = full * float(PAD.get(s.n, 1.0))
 	match s.n:
 		LINK: _link(ci, s, solid, o, q, lw)
 		SLIT: _slit(ci, s, solid, o, q, lw)
@@ -60,9 +68,12 @@ static func draw(ci: CanvasItem, s: Fx.Shape) -> void:
 		CLOVER: _clover(ci, s, solid, ot, q, lw)
 		DISC: _disc(ci, s, solid, ot, o, q, lw)
 		BITE: _bite(ci, s, q, lw)
+	s.r = full
 	if s.heart and not solid and q < 0.7:
-		# a crit opens its gold in the middle of whatever the job drew
-		Fx._blob(ci, s.a, s.r * (0.24 + 0.13 * o) * (1.0 - 0.6 * q), 7, s.seed + 91, 0.46, 0.0, s.b, 0.3, 1.0, Pal.CRIT, Pal.DARK, lw * 0.8)
+		# a crit opens its gold in the middle of whatever the job drew; a mark that lies ON the body has
+		# it on the far side, or it would hide who was hit
+		var at := s.a if behind(s.n) else s.a + s.b * (s.r * 0.8)
+		Fx._blob(ci, at, s.r * (0.24 + 0.13 * o) * (1.0 - 0.6 * q), 7, s.seed + 91, 0.46, 0.0, s.b, 0.3, 1.0, Pal.CRIT, Pal.DARK, lw * 0.8)
 
 
 # --- tools ------------------------------------------------------------------------------------------------
@@ -135,18 +146,18 @@ static func _link(ci: CanvasItem, s: Fx.Shape, solid: bool, o: float, q: float, 
 	var rad := s.r * (0.6 if solid else 0.68) * (1.0 - 0.25 * q)
 	var gap := 0.0 if solid else (0.2 * o + 0.5 * q) * s.r
 	var tilt := 0.0 if solid else (0.22 * o + 0.5 * q) * spin
-	for i in 2:
+	for i in (2 if s.two else 1):                   # (a further body gets one half: two would be a scribble)
 		var w := 1.0 if i == 0 else -1.0
 		# the two halves turn away from each other: it was one ring, and it has snapped
-		var u := s.b.rotated(tilt * w + 0.16 * spin)
-		var v := n.rotated(tilt * w + 0.16 * spin) * (w * 0.88)
+		var u := s.b.rotated(tilt * w + 0.22 * spin) * 1.2                  # (long along the pull, like a real link)
+		var v := n.rotated(tilt * w + 0.22 * spin) * (w * 0.7)
 		var c := s.a + n * (w * gap)
-		_band(ci, c, u, v, rad, 0.12, PI - 0.16, s.r * 0.27, s.r * 0.27, Pal.DARK if solid else s.col, lw, false)
+		_band(ci, c, u, v, rad, 0.12, PI - 0.16, s.r * 0.22, s.r * 0.22, s.col, lw, false)
 		if not solid:
 			for k in 2:
 				var a := 0.12 if k == 0 else PI - 0.16
 				var e := (u * cos(a) + v * sin(a)) * rad
-				var h := e * (s.r * 0.135 / rad)
+				var h := e * (s.r * 0.11 / rad)
 				Ink.stroke(ci, c + e - h, c + e + h, lw * 1.3, Pal.DARK)
 	if solid or not s.two:
 		return
@@ -331,7 +342,7 @@ static func _bolt(ci: CanvasItem, s: Fx.Shape, solid: bool, ot: float, q: float,
 		_zp[i] = _at(s, float(z[i * 2]), float(z[i * 2 + 1]) * (1.0 if not solid else 0.6))
 	var w := s.r * 0.13 + 2.4
 	if solid:
-		Ink.path(ci, _zp, w + lw * 2.0, Pal.DARK, w, 6)
+		Ink.path(ci, _zp, w + lw * 2.0, Pal.MAGE_BOLT, w, 6)
 		return
 	if q <= 0.0:
 		Ink.path(ci, _zp, w + lw * 1.5, Pal.MAGE_BOLT, w * 0.7 + lw, 6)
@@ -376,7 +387,8 @@ static var PLATE_U := Ink.closed_curve(PackedVector2Array([Vector2(-0.24, -0.88)
 static func _plate(ci: CanvasItem, s: Fx.Shape, solid: bool, o: float, q: float, lw: float) -> void:
 	var n := _across(s)
 	if solid:
-		Ink.form(ci, PLATE_U, s.a, s.b * s.r, n * (s.r * 0.7), Pal.DARK, Pal.DARK, 2.0)
+		# (broad: the body is bent over the plate, white, and has to have it behind it from hip to head)
+		Ink.form(ci, PLATE_U, _at(s, 0.3, 0.0), s.b * (s.r * (2.4 if s.two else 1.0)), n * (s.r * 0.8), Pal.DARK, Pal.DARK, 2.0)
 		return
 	var x := -0.34 + 0.22 * o
 	if q <= 0.0:
@@ -410,7 +422,7 @@ static func _wedge(ci: CanvasItem, s: Fx.Shape, solid: bool, o: float, q: float,
 	var n := _across(s)
 	if solid:
 		for i in 2:
-			Ink.form(ci, WEDGE_U, s.a, s.b * (s.r * 0.9), n * (s.r * (0.6 if i == 0 else -0.6)), Pal.DARK, Pal.DARK, 2.0, Vector2(0.3, 0.12), 1)
+			Ink.form(ci, WEDGE_U, _at(s, 0.1, 0.0), s.b * (s.r * 0.78), n * (s.r * (1.1 if i == 0 else -1.1)), Pal.DARK, Pal.DARK, 2.0, Vector2(0.3, 0.12), 1)
 		return
 	for i in 2:
 		var w := 1.0 if i == 0 else -1.0
@@ -441,7 +453,7 @@ const DROPS := [0.2, -0.24, 0.1]
 static func _drop(ci: CanvasItem, s: Fx.Shape, solid: bool, o: float, q: float, lw: float) -> void:
 	var n := _across(s)
 	if solid:
-		Ink.form(ci, DROP_U, s.a, s.b * (s.r * 0.36), n * (s.r * 0.3), Pal.DARK, Pal.DARK, 2.0)
+		Ink.form(ci, DROP_U, _at(s, 0.1, 0.0), s.b * (s.r * 0.56), n * (s.r * 0.86), Pal.DARK, Pal.DARK, 2.0)
 		return
 	var big := s.r * (0.3 + 0.24 * o) * (1.0 - 0.7 * q)
 	# (white round its colour: it lands in the middle of the job's own jet, which has the same colour)
@@ -464,7 +476,7 @@ const CELLS := [[-0.5, -0.42, 0.34], [0.52, -0.7, 0.42], [-0.62, 0.5, 0.26], [0.
 static func _pixel(ci: CanvasItem, s: Fx.Shape, solid: bool, ot: float, q: float, lw: float) -> void:
 	var u := maxf(roundf(s.r * 0.12), 3.0)                  # everything sits on this grid
 	if solid:
-		_square(ci, s.a, u * 6.0, Pal.DARK, 0.0)
+		_square(ci, s.a, u * 6.0, s.col, lw)
 		return
 	var step := int(ot * 30.0)                              # a new place every two frames, nothing in between
 	var cnt := 7 if s.two else 4
@@ -496,26 +508,33 @@ static func _bumper(ci: CanvasItem, s: Fx.Shape, solid: bool, o: float, q: float
 	var n := _across(s)
 	var x := 0.34 + 0.4 * o + (0.6 + s.wild) * q
 	if solid:
-		x = 0.2
+		# the bow alone is too thin for a white body to stand on: the first frame is a full pad
+		Ink.form(ci, GLOVE_U, _at(s, 0.1, 0.0), s.b * (s.r * 0.8), n * (s.r * 0.86), Pal.DARK, Pal.DARK, 2.0, Vector2(-0.1, 0.0), 1)
+		return
 	for i in range(0, 3, 1 if s.two else 2):
 		var y := (float(i) - 1.0) * 0.44
-		var ln := (1.9 if i == 1 else (1.55 if i == 0 else 1.3)) * (0.7 if not s.two else 1.0) * (0.7 if solid else 1.0) * (1.0 - 0.85 * q)
+		var ln := (1.9 if i == 1 else (1.55 if i == 0 else 1.3)) * (0.7 if not s.two else 1.0) * (1.0 - 0.85 * q)
 		var a := x - 0.32 - (0.0 if i == 1 else 0.08)
 		Ink.taper(ci, _at(s, a, y), _at(s, a - ln, y), lw * 1.7, lw * 1.2, Pal.DARK)
-	Ink.form(ci, BOW_U, _at(s, x, 0.0), s.b * (s.r * 1.1 * (1.0 - 0.3 * q)), n * (s.r * (0.72 if solid else 0.84) * (1.0 - 0.45 * q)),
-		Pal.DARK if solid else s.col, Pal.DARK, lw, Vector2(0.05, 0.0), 1)
+	Ink.form(ci, BOW_U, _at(s, x, 0.0), s.b * (s.r * 1.1 * (1.0 - 0.3 * q)), n * (s.r * 0.84 * (1.0 - 0.45 * q)),
+		s.col, Pal.DARK, lw, Vector2(0.05, 0.0), 1)
 
 
 # --- batter: a flash, and then one long line --------------------------------------------------------------------------------
 
+## A ball in the moment it is hit: flat where the bat stands, bulging away from it.
+static var BALL_U := Ink.closed_curve(PackedVector2Array([Vector2(-0.7, 0.04), Vector2(-0.66, -0.58), Vector2(-0.22, -1.0), Vector2(0.44, -0.9),
+	Vector2(0.98, -0.36), Vector2(1.04, 0.24), Vector2(0.6, 0.82), Vector2(-0.12, 1.04), Vector2(-0.62, 0.68)]), 3)
+
+
 static func _ball(ci: CanvasItem, s: Fx.Shape, solid: bool, o: float, q: float, lw: float) -> void:
 	if solid:
-		Ink.disc(ci, s.a, s.r * 0.5, Pal.DARK)
+		Ink.form(ci, BALL_U, _at(s, 0.2, 0.0), s.b * (s.r * 0.56), _across(s) * (s.r * 0.56), Pal.DARK, Pal.DARK, 2.0)
 		return
-	# the flash the bat leaves: round, pressed a little flat
+	# the flash the bat leaves
 	var rad := s.r * (0.66 * o)
 	if q <= 0.0:
-		Fx.hoop(ci, s.a, rad, lw * 1.1, Pal.DARK, s.seed % 97, 1.0, Pal.LIGHT)
+		Ink.form(ci, BALL_U, s.a, s.b * rad, _across(s) * (rad if s.seed % 2 == 0 else -rad), Pal.LIGHT, Pal.DARK, lw * 1.1)
 	else:
 		for i in 2:
 			var w := 1.0 if i == 0 else -1.0
@@ -545,13 +564,20 @@ static func _pan(ci: CanvasItem, s: Fx.Shape, solid: bool, ot: float, o: float, 
 		var side := (0.0 if i == 0 else PI) + lean
 		# the side he stands on: fewer and closer, nothing rings over the cook himself
 		var near := (s.b.x > 0.0) == (i == 1)
+		if near and not s.two:
+			continue
 		for k in ((2 if near else 3) if s.two else 1):
 			var buzz := 0.05 * sin(ot * 190.0 + PI * float(k) + float(i))
-			var rad := s.r * (0.6 + 0.3 * float(k) * o + buzz + (0.3 + s.wild) * q) * (0.82 if near else 1.0)
-			var half := float(RINGS[k]) * (1.0 - 0.6 * q) * (1.1 if (k + i) % 2 == 0 else 0.84)
+			var rad := s.r * (0.62 + 0.32 * float(k) * o + buzz + (0.3 + s.wild) * q) * (0.82 if near else 1.0)
+			var half := (float(RINGS[k]) + 0.12) * (1.0 - 0.6 * q) * (1.1 if (k + i) % 2 == 0 else 0.84)
 			var mid := side + 0.07 * (float((s.seed / 7 + k * 3 + i) % 5) - 2.0)
-			var w := s.r * 0.05 + lw * (1.15 - 0.15 * float(k))
-			_band(ci, s.a, Vector2.RIGHT, Vector2(0.0, 1.12), rad, mid - half, mid + half, w, w, s.col if k == 0 else Pal.DARK, lw * 0.8 if k == 0 else 0.0)
+			# fat in the middle, run out to points: strokes of a pen, not pipes
+			var w := (s.r * 0.13 + lw) * (1.0 - 0.22 * float(k)) * (1.0 - 0.5 * q)
+			if k == 0:
+				Ink.crescent(ci, s.a, rad + lw, mid - half - 0.12, mid + half + 0.12, w + lw * 2.0, Pal.DARK, 0.5, 14, 1.12)
+				Ink.crescent(ci, s.a, rad, mid - half, mid + half, w, s.col, 0.5, 14, 1.12)
+			else:
+				Ink.crescent(ci, s.a, rad, mid - half, mid + half, w, Pal.DARK, 0.5, 14, 1.12)
 
 
 # --- boxer: a padded puff, flat in front ------------------------------------------------------------------------------------
@@ -584,7 +610,7 @@ const CROWN := [[-1.0, 0.86], [-0.5, 1.2], [0.0, 1.46], [0.48, 1.16], [1.02, 0.9
 
 static func _splash(ci: CanvasItem, s: Fx.Shape, solid: bool, o: float, q: float, lw: float) -> void:
 	if solid:
-		Ink.form(ci, DROP_U, s.a, s.b * (s.r * 0.5), _across(s) * (s.r * 0.5), s.col, Pal.DARK, lw)
+		Ink.form(ci, DROP_U, _at(s, 0.1, 0.0), s.b * (s.r * 0.58), _across(s) * (s.r * 0.88), s.col, Pal.DARK, lw)
 		return
 	for i in 5:
 		if not s.two and (i == 1 or i == 3):
@@ -692,7 +718,8 @@ static func _disc_u() -> PackedVector2Array:
 
 static func _disc(ci: CanvasItem, s: Fx.Shape, solid: bool, ot: float, o: float, q: float, lw: float) -> void:
 	if solid:
-		Ink.oval(ci, s.a, _across(s), s.r * 0.6, s.r * 0.22, Pal.DARK)
+		Ink.oval(ci, s.a, _across(s), s.r * 0.6 + lw, s.r * 0.22 + lw, Pal.DARK)
+		Ink.oval(ci, s.a, _across(s), s.r * 0.6, s.r * 0.22, s.col)
 		return
 	var turn := s.b.angle() + PI + 7.0 * minf(ot, 0.12) + 1.2 * q
 	var k := s.r * (0.72 * o + 0.34 * q)

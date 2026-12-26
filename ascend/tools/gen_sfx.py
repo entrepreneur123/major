@@ -1110,13 +1110,13 @@ def s_heartbeat(r):
 
 
 # ------------------------------------------------------------------------------- job hits
-# One family of three sounds per job (mage: per element): hit_<job>_1 / _2 for the light and
+# One family of three sounds per job (mage: one before he has an element, then one per element): hit_<job>_1 / _2 for the light and
 # medium blows, heard several times a second, and heavy_<job> for heavy blows and skills. Every
 # job is built from what its weapon IS (a ring, a plate, a pan, a log, a leather cushion, water,
 # a key switch ...), not from one recipe with other numbers. All hits share one loudness target
 # and all heavies another, so no job is louder than its neighbour.
 group("job")
-JOB_SETS = ("chain", "ninja", "pirate", "mage_fire", "mage_ice", "mage_bolt", "archer", "knight", "axe", "medic",
+JOB_SETS = ("chain", "ninja", "pirate", "mage", "mage_fire", "mage_ice", "mage_bolt", "archer", "knight", "axe", "medic",
             "hacker", "driver", "batter", "cook", "boxer", "fireman", "fisher", "carp", "magic", "tamer")
 JOB_IDS = [i for j in JOB_SETS for i in ("hit_%s_1" % j, "hit_%s_2" % j, "heavy_%s" % j)] + ["bite_tamer_1", "bite_tamer_2"]
 JOB_HIT_L, JOB_HEAVY_L = -21.0, -16.0
@@ -1239,6 +1239,40 @@ def s_hit_pirate_2(r):
 def s_heavy_pirate(r):
     x = powder(r, 0.40, 380, 130, 0.055, 2100, 0.39, 0.75, 1000)
     return sat(nrm(mix((x, 0, 1.0), (low_body(0.3, 220, 80, 0.016, 0.055), 0, 0.55), (lp(x, 900)[:N(0.28)], 0.110, 0.30))), 1.8)
+
+
+# ---- mage before the choice: three light strokes of air that turn round the body
+def whirl(r, dur, notes, gap, tau, bend, air):
+    """'fwi-ri-rip': no metal, no wood, nothing struck. A few soft notes, each bent upward and laid over the
+    end of the one before, and a thin breath that follows their pitch."""
+    parts = []
+    for i, f in enumerate(notes):
+        d = max(0.03, dur - gap * i)
+        fc = f * (1.0 + bend * (1.0 - np.exp(-T(d) / (tau * 0.7))))
+        e = env_exp(d, tau, 0.004)
+        note = (osc(fc, "sin") + 0.30 * osc(fc * 2.0, "sin", ph0=0.7) + 0.10 * osc(fc * 3.0, "sin")) * e
+        breath = nrm(svf(tilt_noise(r, d, -1.5), fc * 2.4, 3.0, "bp")) * e
+        parts.append((note + air * breath, gap * i, 0.82 ** (len(notes) - 1 - i)))
+    return mix(*parts)
+
+
+@job_hit("hit_mage_1", "three soft bent notes climbing, 620 / 830 / 1110 Hz 21 ms apart, a breath with them", perc=False)
+def s_hit_mage_1(r):
+    return whirl(r, 0.135, (620, 830, 1110), 0.021, 0.026, 0.16, 0.55)
+
+
+@job_hit("hit_mage_2", "the same turn the other way: 1180 / 880 / 990 Hz, quicker", perc=False)
+def s_hit_mage_2(r):
+    return whirl(r, 0.115, (1180, 880, 990), 0.017, 0.022, 0.20, 0.65)
+
+
+@job_heavy("heavy_mage", "a wide turn: six notes run round and up over a soft round push, the breath swirls out behind", perc=False)
+def s_heavy_mage(r):
+    dur = 0.40
+    run = whirl(r, 0.30, (440, 590, 520, 700, 880, 1180), 0.030, 0.045, 0.12, 0.5)
+    fc = fpts(dur, [(0, 500), (0.25, 1500), (0.6, 900), (1, 2300)])
+    swirl = nrm(svf(tilt_noise(r, dur, -2.0), fc, 3.5, "bp")) * env_bell(dur, 0.30, 1.0, 1.3) * (0.62 + 0.38 * np.sin(phase(glide(dur, 11.0, 22.0))))
+    return sat(nrm(mix((run, 0, 1.0), (swirl, 0.01, 0.55), (low_body(0.2, 330, 150, 0.030, 0.060, a=0.003), 0, 0.75))), 1.5)
 
 
 # ---- mage: fire / ice / bolt

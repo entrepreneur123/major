@@ -120,6 +120,10 @@ static func hit(e: Enemy, h: Hit, index: int) -> void:
 		var lead := index == 0 and not h.explosion
 		var half := e.body_h * e.draw_scale * 0.5
 		var touch := Touch.of(h)
+		if not lead and not touch.is_empty():
+			# white needs a drawing as big as the body behind it, and only the first body gets one: a further
+			# one goes straight to black, or it would vanish on the paper for the frame it is hit
+			e.hit_blink(Pal.DARK, Pal.DARK)
 		if index >= (5 if touch.is_empty() else 4):
 			fx.star(at, 20.0 + 6.0 * pw, 5, col, 0.08)
 		elif not touch.is_empty():
@@ -300,9 +304,13 @@ static var _run_i: int = 0
 static var _run_at: float = 0.0
 
 
+## The shortest beat worth sending: a phone's motor hardly moves for less.
+const BUZZ_MIN := 10
+
+
 static func buzz_run(beats: Array) -> void:
 	var was := _buzz_rt
-	buzz(int(beats[0]))
+	buzz(maxi(int(beats[0]), BUZZ_MIN))
 	if _buzz_rt != was and beats.size() > 2:
 		_run = beats
 		_run_i = 2
@@ -312,9 +320,12 @@ static func buzz_run(beats: Array) -> void:
 static func buzz_tick() -> void:
 	if _run.is_empty() or G.rt < _run_at:
 		return
+	if not Save.haptic:
+		_run = Touch.NO_BUZZ               # (switched off in the middle of one)
+		return
 	var beats := _run
 	var i := _run_i
-	Input.vibrate_handheld(int(beats[i]))
+	Input.vibrate_handheld(maxi(int(beats[i]), BUZZ_MIN))
 	if i + 2 < beats.size():
 		_run_i = i + 2
 		_run_at = G.rt + 0.001 * float(int(beats[i]) + int(beats[i + 1]))
