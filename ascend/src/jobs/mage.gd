@@ -460,13 +460,15 @@ func _bolt_hit(kind: int, e: Enemy, at: Vector2, dir: Vector2, sid: int) -> bool
 	if p == null or not is_instance_valid(p):
 		return true
 	var echo := kind == K_ECHO
-	var mult := echo_mult if echo else B_MULT[kind]
+	# the throw this bolt came from, for the two tables that are kept per THROW (`kind` is not its index)
+	var step := 2 if kind == K_BIG else 0
+	var mult := echo_mult if echo else B_MULT[step]
 	var src: StringName = &"proc" if echo else &"basic"
 	if awakened and _form != null and not _legacy_mode:
 		var res := _form.bolt_hit(p, kind, e, at, dir, sid, mult, src)
 		if res >= 0:
 			return res == 1
-	var h := Hit.make(src, mult, &"medium" if kind == K_BIG else &"shot").with_tag(&"mage_echo" if echo else B_TAG[kind]).with_accent(Pal.MAGE)
+	var h := Hit.make(src, mult, &"medium" if kind == K_BIG else &"shot").with_tag(&"mage_echo" if echo else B_TAG[step]).with_accent(Pal.MAGE)
 	h.swing_id = sid
 	h.melee = false
 	h.dir = dir
