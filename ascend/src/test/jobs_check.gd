@@ -1,5 +1,5 @@
 extends Node
-## Dev tool: what the six jobs must do whatever their attack speed and the frame time, and what a card handed
+## Dev tool: what every job must do whatever their attack speed and the frame time, and what a card handed
 ## down from another job must do on every body. Real enemies, real swings; one line per check, then the sum:
 ##   JOBS ok|FAIL <case> ...      JOBS_SUM ok=.. fail=..
 ##
@@ -8,7 +8,6 @@ extends Node
 ##     --jc-jobs=a,b   only these jobs
 
 const HOME := Vector2(0.0, 150.0)
-const JOBS: Array[StringName] = [&"chain", &"ninja", &"pirate", &"mage", &"archer", &"knight"]
 
 var _w: World
 var _p: Player
@@ -132,9 +131,11 @@ func _main() -> void:
 	await _sec(0.5)
 	var only := String(G.args.get("jc-jobs", "")).split(",", false)
 	for part in String(G.args.get("jc", "combo")).split(",", false):
-		for j in JOBS:
+		for j in JobDB.playable():
 			if only.is_empty() or String(j) in only:
 				await call("_%s" % part, j)
+	if _ok + _fail == 0:
+		_ck(false, "nothing was checked: --jc-jobs=%s is no job of the list" % String(G.args.get("jc-jobs", "")))
 	print("JOBS_SUM ok=%d fail=%d" % [_ok, _fail])
 	get_tree().quit()
 
