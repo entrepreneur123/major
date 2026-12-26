@@ -1156,7 +1156,7 @@ func _fx_cine_begin(p: Player) -> void:
 
 
 func _fx_cine_down(p: Player) -> void:
-	G.fx.ring(p.position, 12.0, 130.0, 0.26, Pal.MEDIC, 7.0)
+	G.fx.ring(p.position, 12.0, 130.0, 0.26, Pal.MEDIC, 7.0, 0.3)   # flat: it stays under his face
 	G.fx.dust(p.position, 6, 150.0)
 	G.fx.shake(0.35)
 
