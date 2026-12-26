@@ -1,5 +1,5 @@
 extends Node
-## Dev tool (--tool=prisms_check): EVERY NUMBER ON A PRISM CARD AGAINST THE ENGINE. Takes each of the thirty-six
+## Dev tool (--tool=prisms_check): EVERY NUMBER ON A PRISM CARD AGAINST THE ENGINE. Takes each of the forty-one
 ## cards through Deck.debug_card(), stages the situation its text describes with real enemies and real hits
 ## (World.strike_*, Player.take_hit, the hero's own swings and skill), and compares what happened with the
 ## number written on the card: with the card, without it, and with its condition not met.
@@ -805,7 +805,7 @@ func _t_hammer() -> void:
 	_ck("and on the one beside him", _sum("tag", &"prism_hammer", b) / p.atk(), 7.0)
 	_ck("190 away: none", _n("tag", &"prism_hammer", c), 0)
 	_ck("stun", float(log_.back().stun), 0.6, 0.02)
-	_go(4.3)
+	_go(4.1)
 	_blow([a])
 	_go(0.4)
 	_ck("4.7 s later: not yet", _n("tag", &"prism_hammer", a), 1)
@@ -1011,7 +1011,8 @@ func _count(tag: StringName) -> int:
 	var n := 0
 	for x in w.extras:
 		if not x.dead and (x is PrismsPlay.Bomb and tag == &"bomb" or x is PrismsPlay.Pig and tag == &"pig"
-				or x is PrismsPlay.Boomer and tag == &"boomerang"):
+				or x is PrismsPlay.Boomer and tag == &"boomerang" or x is PrismsToys.Chalk and tag == &"chalk"
+				or x is PrismsToys.Crayon and tag == &"crayon" or x is PrismsToys.Copy and tag == &"copy"):
 			n += 1
 	return n
 
@@ -1317,3 +1318,331 @@ func _t_bonk() -> void:
 	_blow([a])
 	_go(0.5)
 	_ck("without the card", log_.size(), 1)
+
+
+# --- the toys (prisms_toys.gd) -----------------------------------------------------------------------------------------
+
+func _pulses(id: StringName = &"") -> int:
+	var n: Dictionary = p.vars.get(&"prism_count", {})
+	return int(n.get(StringName(_id) if id == &"" else id, 0))
+
+
+## A scripted thumb runs round a circle of `r` about `mid` (push = how far the stick is pushed; clumsy = only
+## in steps of 45 degrees and never quite round) until a loop shuts or `most` seconds are over: seconds it took, -1 = never.
+func _circle(mid: Vector2, r: float, push: float = 1.0, most: float = 5.0, clumsy: bool = false) -> float:
+	p.position = mid + Vector2(0, r)
+	p.vel = Vector2.ZERO
+	p.input_locked = false
+	G.cheat_invincible = true
+	var had := _pulses()
+	var from := G.t
+	while G.t - from < most and _pulses() == had:
+		var out := p.position - mid
+		var want := r * (1.0 + (0.22 * sin(out.angle() * 2.0 + 1.0) if clumsy else 0.0))
+		var dir := out.orthogonal().normalized() + out.normalized() * clampf((want - out.length()) / 30.0, -1.0, 1.0)
+		if clumsy:
+			dir = Vector2.from_angle(snappedf(dir.angle(), PI * 0.25))
+		Pad.stick = dir.normalized() * push
+		_go(DT)
+	var took := G.t - from if _pulses() > had else -1.0
+	Pad.stick = Vector2.ZERO
+	p.vel = Vector2.ZERO
+	p.input_locked = true
+	_go(0.4)
+	G.cheat_invincible = false
+	return took
+
+
+func _t_loop() -> void:
+	var mid := Cfg.ARENA.get_center()
+	_with()
+	_go(0.1)
+	_ck("one line", _count(&"chalk"), 1)
+	_ck("one crayon", _count(&"crayon"), 1)
+	p.position = mid
+	var a := _foe(Vector2(0, 0))
+	var out := _foe(Vector2(260, -300))
+	var took := _circle(mid, 90.0)
+	print("LOOP r=90 shut after %.2f s, move %.0f" % [took, p.stats.get_stat(&"move")])
+	_ck("a circle of 90 shuts", 1.0 if took > 0.0 else 0.0, 1.0)
+	_ck("inside: ATK x", _sum("tag", &"prism_loop", a) / p.atk(), 3.0)
+	_ck("outside: nothing", _n("tag", &"prism_loop", out), 0)
+	_ck("one blow each", _n("tag", &"prism_loop", a), 1)
+	for r: float in [55.0, 70.0, 110.0, 125.0]:
+		took = _circle(mid, r)
+		print("LOOP r=%.0f shut after %.2f s" % [r, took])
+		_ck("a circle of %.0f shuts" % r, 1.0 if took > 0.0 else 0.0, 1.0)
+	took = _circle(mid, 85.0, 0.6)
+	print("LOOP r=85 stick at 0.6 shut after %.2f s" % took)
+	took = _circle(mid, 80.0, 1.0, 5.0, true)
+	print("LOOP r=80 clumsy shut after %.2f s" % took)
+	_ck("a clumsy circle shuts", 1.0 if took > 0.0 else 0.0, 1.0)
+	_ck("a tiny one does not", 1.0 if _circle(mid, 26.0, 1.0, 4.0) > 0.0 else 0.0, 0.0)
+	# there and back again: no loop
+	var had := _pulses()
+	p.position = mid + Vector2(-90, 60)
+	_go(0.1)
+	_chalk().wipe()
+	for i in 4:
+		_walk(Vector2(1.0 if i % 2 == 0 else -1.0, 0.12), 170.0)
+	_ck("there and back is no loop", _pulses() - had, 0)
+	# they are pulled together, a boss is not
+	_with()
+	var free := _foe(Vector2(60, 0))
+	var free2 := _foe(Vector2(-60, 0))
+	var boss := _foe(Vector2(0, 40), 4000.0, &"grunt", {}, true)
+	_homes.erase(free)
+	_homes.erase(free2)
+	_homes.erase(boss)
+	G.cheat_invincible = true
+	p.position = mid + Vector2(0, 95)
+	_go(DT)
+	var apart := 0.0
+	for i in 40:
+		if _n("tag", &"prism_loop") > 0:
+			break
+		apart = free.position.distance_to(free2.position)
+		if _pulses() == 0:
+			p.position = mid + Vector2(0, 95).rotated(TAU * (i + 1) / 40.0)
+		_go(DT)
+	_go(0.25)
+	G.cheat_invincible = false
+	print("LOOP two of them %.0f px apart -> %.0f, the boss went %.0f" % [apart, free.position.distance_to(free2.position), boss.position.distance_to(mid + Vector2(0, 40))])
+	_ck("they are dragged together", 1.0 if free.position.distance_to(free2.position) < apart * 0.7 else 0.0, 1.0)
+	_ck("a boss: the same blow", _sum("tag", &"prism_loop", boss) / p.atk(), 3.0)
+	# nobody inside: it stays open, and shuts the moment somebody is
+	_with()
+	_foe(Vector2(260, -300))
+	_ck("an empty loop stays open", 1.0 if _circle(mid, 90.0, 1.0, 3.0) > 0.0 else 0.0, 0.0)
+	_ck("it strikes nobody", _n("tag", &"prism_loop"), 0)
+	# it wears off, a new round begins with none, and it comes back after the floor was swept
+	_walk(Vector2.LEFT, 120.0)
+	_go(PrismsToys.LOOP_LIFE / PrismsToys.LOOP_REST + 0.1)
+	_ck("gone after 4 s", _chalk().n, 1 if _chalk().n == 1 else 0)
+	_walk(Vector2.RIGHT, 120.0)
+	p.emit1(&"stage_start", 6)
+	_ck("a new round: no line", _chalk().n, 0)
+	w.clear_all()
+	_go(0.1)
+	_ck("after the sweep: one line", _count(&"chalk"), 1)
+	_ck("after the sweep: one crayon", _count(&"crayon"), 1)
+
+
+func _t_copycat() -> void:
+	_with()
+	var a := _foe(Vector2(0, -90))
+	_go(1.2)
+	_ck("one of him", _count(&"copy"), 1)
+	var x := _deal(a)
+	_go(0.9)
+	_ck("0.9 s later: not yet", _n("tag", &"prism_copycat"), 0)
+	_go(0.2)
+	_ck("1.1 s: the share", _sum("tag", &"prism_copycat", a) / x, 0.35)
+	_go(2.5)
+	_ck("he does not copy himself", _n("tag", &"prism_copycat"), 1)
+	x = _deal(a, 1.0, &"basic", true)
+	_go(1.1)
+	_ck("a critical one: the same share", _last_of(&"prism_copycat").amt / x, 0.35)
+	_blow([a], 1.0, &"skill")
+	_go(1.2)
+	_ck("a skill is not copied", _n("tag", &"prism_copycat"), 2)
+	var b := _foe(Vector2(0, -260))
+	x = _deal(b)
+	_go(1.5)
+	_ck("from afar he throws: the share", _sum("tag", &"prism_copycat", b) / x, 0.35)
+	# the one he wants is gone: the next best, and nobody when nobody is there
+	_with()
+	a = _foe(Vector2(0, -90), 0.5)
+	b = _foe(Vector2(50, -90))
+	_go(1.2)
+	_blow([a])
+	_go(1.1)
+	_ck("the first fell: he hits the one beside it", _n("tag", &"prism_copycat", b), 1)
+	_with()
+	a = _foe(Vector2(0, -90))
+	_go(1.2)
+	_blow([a])
+	_homes[a] = p.position + Vector2(0, -420)
+	_go(1.6)
+	_ck("nobody left in reach: none", _n("tag", &"prism_copycat"), 0)
+	_with()
+	a = _foe(Vector2(0, -90))
+	_go(1.2)
+	_blow([a])
+	p.emit1(&"stage_start", 6)
+	_go(1.6)
+	_ck("a new round owes nothing", _n("tag", &"prism_copycat"), 0)
+	w.clear_all()
+	_go(0.1)
+	_ck("after the sweep: one again", _count(&"copy"), 1)
+	_with()
+	_fight(8.0, 3, false)
+	_go(1.5)
+	var own := 0.0
+	for r in log_:
+		if r.src == &"basic":
+			own += float(r.amt)
+	_ck("the job's own swings: the share", _sum("tag", &"prism_copycat") / maxf(own, 0.01), 0.35, 0.02)
+
+
+func _t_giant() -> void:
+	_with()
+	var area := p.area()
+	var near := _foe(Vector2(0, -90))
+	var far := _foe(Vector2(0, -200))
+	p.emit1(&"skill", &"skill")
+	_go(0.2)
+	_ck("still growing: no step yet", _n("tag", &"prism_giant"), 0)
+	_go(0.3)
+	_ck("he comes down: ATK x", _sum("tag", &"prism_giant", near) / p.atk(), 2.0)
+	_ck("200 away: nothing", _n("tag", &"prism_giant", far), 0)
+	_ck("twice his size", p.big, 2.0, 0.12)
+	_ck("his blows reach further", p.area() / area, 1.4)
+	_ck("the place he can be hit at", p.radius, Cfg.PLAYER_RADIUS)
+	_go(1.0)
+	_ck("standing still he steps on nobody", _n("tag", &"prism_giant"), 1)
+	_foe(Vector2(90, 6))
+	_foe(Vector2(170, 6))
+	log_.clear()
+	_walk(Vector2.RIGHT, 240.0)
+	print("GIANT 240 px: %d steps on somebody" % _n("tag", &"prism_giant"))
+	_ck("a step: ATK x", _sum("tag", &"prism_giant") / maxf(_n("tag", &"prism_giant"), 1) / p.atk(), 1.0)
+	_ck("both were stepped on", 1.0 if _n("tag", &"prism_giant") >= 2 else 0.0, 1.0)
+	_go(2.0)
+	_ck("4 s later he is small", p.big, 1.0)
+	_ck("and reaches as before", p.area() / area, 1.0)
+	log_.clear()
+	_walk(Vector2.LEFT, 240.0)
+	_ck("small: he steps on nobody", _n("tag", &"prism_giant"), 0)
+	p.emit1(&"skill", &"skill")
+	_go(1.0)
+	p.emit1(&"stage_start", 6)
+	_ck("a new round begins small", p.big * p.wide, 1.0)
+	p.emit1(&"skill", &"skill")
+	_go(1.0)
+	_new([])
+	_ck("a new run begins small", p.big * p.wide, 1.0)
+
+
+func _ducks_out() -> int:
+	var n := 0
+	for x in w.extras:
+		if x is PrismsToys.Duck and not x.dead and (x as PrismsToys.Duck).mode != PrismsToys.Duck.FLEE:
+			n += 1
+	return n
+
+
+func _duck_at() -> Vector2:
+	for x in w.extras:
+		if x is PrismsToys.Duck and not x.dead:
+			return (x as Node2D).position
+	return p.position
+
+
+func _fell(n: int) -> void:
+	for i in n:
+		_blow([_foe(Vector2(0, -160), 0.5)])
+		_go(DT)
+
+
+func _t_ducks() -> void:
+	_with()
+	_go(0.1)
+	_ck("one is there at once", _ducks_out(), 1)
+	_go(1.0)
+	var e := _foe(_duck_at() + Vector2(0, -26) - p.position)
+	log_.clear()
+	_go(14.0)
+	_ck("a peck in ATK", _sum("tag", &"prism_ducks", e) / maxf(_n("tag", &"prism_ducks", e), 1) / p.atk(), 0.3)
+	_ck("pecks of one in 14 s", _n("tag", &"prism_ducks", e), 10, 1.5)
+	_with()
+	_go(0.1)
+	_fell(3)
+	_ck("three fell: no other", _ducks_out(), 1)
+	_fell(1)
+	_ck("the fourth: an egg", _ducks_out(), 2)
+	_fell(4 * 7)
+	_ck("six at most", _ducks_out(), 6)
+	var keep := p.pack_keeps()
+	_hurt(0.05)
+	_ck("he is hit: one runs away", _ducks_out(), 5)
+	_go(1.4)
+	_ck("and only one", _ducks_out(), 5)
+	w.clear_all()
+	p.emit1(&"stage_start", 6)
+	_go(0.1)
+	_ck("the next round has all five", _ducks_out(), 5)
+	_with()
+	p.unpack_keeps(keep)
+	_go(0.1)
+	_ck("a run that goes on has its six", _ducks_out(), 6)
+	_with()
+	_fell(6)
+	keep = p.pack_keeps()
+	_with()
+	p.unpack_keeps(keep)
+	_go(0.1)
+	_fell(2)
+	_ck("and the two that fell since the last", _ducks_out(), 3)
+	_with()
+	_go(1.0)
+	_hurt(0.05)
+	_ck("the only one is gone", _ducks_out(), 0)
+	keep = p.pack_keeps()
+	_with()
+	p.unpack_keeps(keep)
+	_go(0.1)
+	_ck("also in a run that goes on", _ducks_out(), 0)
+	p.emit1(&"stage_start", 6)
+	_go(0.1)
+	_ck("a new round: it is back", _ducks_out(), 1)
+
+
+## An enemy's shot from `from` (seen from him) that flies at him.
+func _shot(from: Vector2) -> float:
+	var was := p.hp
+	p.invuln_until = 0.0
+	p.mercy_until = 0.0
+	p.facing = 1
+	w.shoot({"team": 1, "pos": p.position + from, "vel": -from.normalized() * 400.0, "radius": 8.0, "amount": p.max_hp * 0.1, "range": 700.0})
+	_go(1.4)
+	p.push = Vector2.ZERO
+	p.position = Cfg.ARENA.get_center()
+	return (was - p.hp) / p.max_hp
+
+
+func _t_umbrella() -> void:
+	var base := _hurt_plain()
+	_with()
+	var back := _foe(Vector2(-240, 0))
+	_ck("from behind: nothing", _shot(Vector2(-200, 0)), 0.0)
+	_ck("it flies home: ATK x", _sum("tag", &"prism_umbrella", back) / p.atk(), 1.5)
+	_ck("from the side: nothing", _shot(Vector2(0, -200)) + _shot(Vector2(40, 200)), 0.0)
+	_ck("from the front: it hits", _shot(Vector2(200, 30)) / base, 1.0)
+	p.facing = 1
+	_ck("a blow by hand from behind: half", _hurt(0.1, Vector2(-50, 0)) / base, 0.5)
+	_ck("... from the front: all of it", _hurt(0.1, Vector2(50, 0)) / base, 1.0)
+	# the long straight one of a sharpshooter
+	for side: float in [-1.0, 1.0]:
+		_with()
+		p.facing = 1
+		var far := _foe(Vector2(300 * side, 0))
+		var was := p.hp
+		far.warn_strip(far.position, Vector2(-side, 0), 600.0, 26.0, 0.2, p.max_hp * 0.1)
+		p.invuln_until = 0.0
+		_go(1.2)
+		p.position = Cfg.ARENA.get_center()
+		_ck("a long straight shot from %s" % ("behind: nothing" if side < 0.0 else "the front: it hits"), (was - p.hp) / p.max_hp / base, 0.0 if side < 0.0 else 1.0)
+		_ck("... flies home", _n("tag", &"prism_umbrella", far), 1 if side < 0.0 else 0)
+
+
+func _hurt_plain() -> float:
+	_new([])
+	return _hurt(0.1)
+
+
+func _chalk() -> PrismsToys.Chalk:
+	for x in w.extras:
+		if x is PrismsToys.Chalk and not x.dead:
+			return x as PrismsToys.Chalk
+	return null

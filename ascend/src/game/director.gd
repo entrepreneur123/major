@@ -358,6 +358,9 @@ func _reset() -> void:
 	p._keeps.clear()
 	p.vars.clear()
 	p.buffs.clear()
+	p.big = 1.0
+	p.wide = 1.0
+	p.body_h = Rig.BODY_H
 	p.stats = Stats.new()
 	p.sub_job = null
 	p.legacy = {}

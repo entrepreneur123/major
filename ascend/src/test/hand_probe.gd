@@ -6,7 +6,7 @@ extends Node
 ## a few hundred runs), one or two 방 prisms in every prism hand, and card lines a phone can show. Usage:
 ##   --headless -- --tool=hand_probe --play --nosave [--hp-runs=8] [--hp-to=25] [--job=chain] [--hp-quiet]
 
-const PRISMS := 36
+const PRISMS := 41
 const LINE_MAX := 30                  # letters in one line of a prism's card
 
 

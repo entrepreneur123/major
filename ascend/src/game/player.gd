@@ -66,6 +66,8 @@ var buffs: Array[Dictionary] = []  # HUD chips: {"id", "glyph", "until", "dur", 
 var pose := Rig.new_pose()
 var j := Rig.Joints.new()
 var run_phase: float = 0.0
+var big: float = 1.0              # how large he is drawn (거인): his hands and his chest grow along, the place where he can be hit does not
+var wide: float = 1.0             # ... and how much wider his blows are (area())
 var anim_time: float = 0.0
 
 var _hooks: Dictionary = {}
@@ -247,7 +249,7 @@ func atk() -> float:
 
 
 func area() -> float:
-	return stats.get_stat(&"area")
+	return stats.get_stat(&"area") * wide
 
 
 ## INERT: there is no dash. Kept (with `cd_dash`) so callers written before it was removed still compile.
@@ -385,7 +387,7 @@ func set_invuln(sec: float) -> void:
 
 ## Local figure-space point -> world space (accounts for facing and height).
 func to_world(local: Vector2) -> Vector2:
-	return position + Vector2(local.x * facing, local.y - z)
+	return position + Vector2(local.x * facing * big, local.y * big - z)
 
 
 func hand_world(front: bool = true) -> Vector2:
@@ -542,7 +544,7 @@ func _tick_move(dt: float) -> void:
 	if sp > 8.0:
 		# An attack keeps the figure turned to its target: running the other way is a backpedal.
 		var back: bool = acting() and vel.x * float(facing) < -0.35 * sp
-		run_phase += sp * dt * RUN_PHASE_PER_PX * (-1.0 if back else 1.0)
+		run_phase += sp * dt * RUN_PHASE_PER_PX / big * (-1.0 if back else 1.0)
 		if not acting() and absf(vel.x) > sp * 0.3:
 			face_dir(vel)                   # (a near-vertical run keeps the facing: no left/right flicker)
 
@@ -830,7 +832,7 @@ func _legs_phase(dt: float) -> float:
 	var sgn := -1.0 if vel.x * facing < -0.35 * maxf(sp, 1.0) else 1.0
 	var g := _gait(sp)
 	if sp > 8.0:
-		_ph_legs += sgn * sp * dt * RUN_PHASE_PER_PX / maxf(g, 0.4)
+		_ph_legs += sgn * sp * dt * RUN_PHASE_PER_PX / (maxf(g, 0.4) * big)
 	if sgn > 0.0 and g >= 1.0:
 		# at full stride drift back in step with run_phase (footfall effects key on it)
 		var off := _ph_legs - run_phase
@@ -858,7 +860,7 @@ const STEP_LIFT := 10.0      # px the stepping foot comes off the floor at most
 
 func _plant_feet(ps: PackedFloat32Array, dt: float, active: bool, hip_shift: bool = false) -> void:
 	var face := float(facing)
-	var moved := position - _ft_body
+	var moved := (position - _ft_body) / big              # (in the figure's own px)
 	_ft_body = position
 	if hip_shift:
 		moved.x += face * (ps[Rig.ROOT_X] - _ft_rx)       # the clip leans the hips over the feet
@@ -1489,7 +1491,8 @@ func _draw() -> void:
 	var fig := _dead_figure() if dead else j
 	var face := draw_face()
 	var jx := sin(G.rt * 90.0) * 3.0 if jitter > 0.0 else 0.0
-	draw_set_transform(Vector2(jx, -z), 0.0, Vector2(face, 1.0))      # squash lives in the pose (see _tick_pose)
+	var size := 1.0 if dead else big
+	draw_set_transform(Vector2(jx, -z), 0.0, Vector2(face * size, size))      # squash lives in the pose (see _tick_pose)
 	var col := flash_col if flash > 0.0 else Pal.DARK
 	if job != null:
 		job.draw_back(self, fig)

@@ -43,6 +43,7 @@ class Pic:
 	var lines := PackedInt32Array()
 	var ws := PackedFloat32Array()
 	var shut := PackedByteArray()
+	var brush: Dictionary = {}           # layer -> [Brush.Art, frame, hand, at, ax, ay] or [Art, frame, hand, points, width]: see _b, _bl
 
 
 class Fig:
@@ -136,6 +137,13 @@ static func paint(ci: CanvasItem, id: StringName, at: Vector2, size: float, acce
 	var w := (lw if lw > 0.0 else clampf(size * 0.03, 2.5, 5.0)) / s
 	ci.draw_set_transform(at, rot, Vector2(s, s))
 	for i in pic.pts.size():
+		if pic.brush.has(i):
+			var b: Array = pic.brush[i]
+			if b.size() == 5:
+				Brush.lay(ci, b[0], b[1], b[2], b[3], b[4], accent)
+			else:
+				Brush.stamp(ci, b[0], b[1], b[2], b[3], b[4], b[5], accent)
+			continue
 		var pts := pic.pts[i]
 		var f := pic.fills[i]
 		if f != NO:
@@ -272,6 +280,27 @@ static func _add(src: PackedVector2Array, fill_role: int, line_role: int, w: flo
 	_cur.lines.append(line_role)
 	_cur.ws.append(w)
 	_cur.shut.append(1 if closed else 0)
+
+
+## A drawing of the brush books (tools/fx), so that the card shows the very thing the fight does: its spot at
+## (x, y), `r` = its radius 1, turned by `deg`; flip mirrors it, sq presses it flat.
+static func _b(book: StringName, art: StringName, frame: int, hand: int, x: float, y: float, r: float, deg: float = 0.0, flip: bool = false, sq: float = 1.0) -> void:
+	var a := Brush.art(book, art)
+	if a == null:
+		return
+	var ax := _m.basis_xform(Vector2.from_angle(deg_to_rad(deg)) * (-r if flip else r))
+	var ay := _m.basis_xform(Vector2.from_angle(deg_to_rad(deg) + PI * 0.5) * r * sq)
+	_cur.brush[_cur.pts.size()] = [a, frame, hand, _m * Vector2(x, y), ax, ay]
+	_add(PackedVector2Array(), NO, NO, 0.0, false)
+
+
+## A stroke of the brush books along a smooth way through the points, tail first, `w` wide.
+static func _bl(book: StringName, art: StringName, frame: int, hand: int, xy: Array, w: float, closed: bool = false) -> void:
+	var a := Brush.art(book, art)
+	if a == null:
+		return
+	_cur.brush[_cur.pts.size()] = [a, frame, hand, _m * _spline(_pv(xy), closed, []), w]
+	_add(PackedVector2Array(), NO, NO, 0.0, false)
 
 
 ## Catmull-Rom through the control points; a point listed in `sharp` is a hard corner.
@@ -1380,6 +1409,42 @@ static func _build_prisms() -> void:
 	_l([-15, -4, -9, 1, -15, 6], [1], INK, 0.8)
 	_l([2, -4, -4, 1, 2, 6], [1], INK, 0.8)
 	_t()
+
+	# 동그라미 그리기 — a crayon draws a loop round them
+	_begin(&"prism:loop")
+	_foe(-15, 8, 0.6, WHT)
+	_foe(13, 13, 0.6, WHT)
+	_foe(1, -12, 0.6, WHT)
+	_bl(&"toys", &"chalk", 0, 0, [30, -14, 14, -37, -10, -38, -33, -24], 17.0)
+	_bl(&"toys", &"chalk", 0, 1, [-33, -24, -43, -4, -38, 19, -22, 34], 17.0)
+	_bl(&"toys", &"chalk", 0, 2, [-22, 34, 0, 40, 22, 36, 37, 20], 17.0)
+	_b(&"toys", &"crayon", 0, 0, 36, 20, 25.0, 24.0)
+
+	# 따라쟁이 — a big cheeky face behind him, tongue out
+	_begin(&"prism:copycat")
+	_s([-33, -6, -29, -30, -9, -41, 14, -39, 32, -24, 36, 1, 28, 25, 8, 37, -14, 35, -29, 19], WHT, [], ACC, 1.5)
+	_b(&"toys", &"mock", 0, 0, 0, 0, 38.0)
+	_l([-44, -20, -40, -32], [], ACC, 1.0)
+	_l([-46, 0, -47, -8], [], ACC, 1.0)
+
+	# 거인 — a foot as big as a house comes down on them
+	_begin(&"prism:giant")
+	_foe(-29, 24, 0.44, WHT, true)
+	_foe(33, 25, 0.40, WHT, true)
+	_s([-12, -44, 12, -44, 13, -8, 34, 6, 37, 20, -14, 20, -15, -8], INK, [0, 1, 4, 5])
+	_b(&"toys", &"stomp", 0, 0, 7, 25, 33.0)
+
+	# 오리 가족 — two of them in a line, one still in its egg
+	_begin(&"prism:ducks")
+	_b(&"toys", &"egg", 2, 0, -31, 33, 27.0)
+	_b(&"toys", &"duck", 2, 0, -4, 33, 22.0)
+	_b(&"toys", &"duck", 0, 0, 26, 33, 26.0)
+
+	# 우산 — a shot bounces off it
+	_begin(&"prism:umbrella")
+	_b(&"toys", &"brolly", 0, 0, 19, 24, 38.0, 218.0)
+	_b(&"toys", &"wad", 0, 0, -36, 33, 10.0)
+	_l([-22, 6, -40, 12, -38, 22], [1], ACC, 1.2)
 
 
 # --- inherited traits (sub-job) ---------------------------------------------------------------------------
