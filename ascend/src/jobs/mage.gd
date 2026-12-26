@@ -109,6 +109,12 @@ const TR_PUSH_KNOCK := 190.0
 const TR_PUSH_MULT := 0.8
 const TR_WALK := 0.65                # 걸으면서 스킬: the share of his speed he keeps while he casts
 const TR_CD := 1.0                   # 메아리 충전: seconds a 메아리 takes off the skill's cooldown
+# ---- handed down (sub job) ----------------------------------------------------------------------------------
+const LEG_FAN_EVERY := 4             # 마력탄 세 발: every 4th swing ...
+const LEG_FAN_MULT := 0.3            # ... three bolts of this much, each to its own body
+const LEG_FAN_SPREAD := 0.62         # how far apart they leave (radians); they bend home from there
+const LEG_SK_CD := 12.0
+const LEG_SK_MULT := 2.8
 # ---- look ---------------------------------------------------------------------------------------------------
 const STAFF_DOWN := 36.0             # px of shaft below the hand
 const ORB_R := 5.0
@@ -129,13 +135,13 @@ static var STANCE_M: PackedFloat32Array = Rig.pose({
 	"torso": -2, "head": 2, "armF": 36, "elbowF": 44, "weaponF": 84, "armB": -10, "elbowB": 16,
 	"legF": 10, "kneeF": 4, "legB": -10, "kneeB": 6,
 })
-## THE GLIDE: very short, soft, quick steps under a body that stays upright and hardly bobs; the staff and the
-## sleeve arm are towed behind him. The elements walk a little differently: fire hurries and leans into it, ice
+## THE GLIDE: short, soft, quick steps under a body that rides on one long wave, up over two steps and down over the
+## next two, tipping back on the crest; the staff and the sleeve arm are towed behind him and swing with it. The elements walk a little differently: fire hurries and leans into it, ice
 ## holds itself like a post, lightning cannot carry its staff still.
 ## [steps for every one of the plain run, style, staff behind him (absolute), its sway, sleeve arm, its sway]
 static func _gait(k: float, o: Dictionary) -> Dictionary:
-	var d := {"stride": 20.0, "lean": 3.0, "arm_swing": 6.0, "elbow": 12.0, "knee": 9.0, "bob": 0.7, "twist": 0.6, "spine": 2.0, "sq": 0.012,
-		"sink": 1.0, "cycle_px": TAU / (Player.RUN_PHASE_PER_PX * k), "steps": k, "staff": 244.0, "sway": 5.0, "sleeve": -34.0}
+	var d := {"stride": 20.0, "lean": 7.0, "arm_swing": 6.0, "elbow": 12.0, "knee": 13.0, "bob": 1.2, "twist": 0.6, "spine": 3.0, "sq": 0.02,
+		"sink": 4.4, "cycle_px": TAU / (Player.RUN_PHASE_PER_PX * k), "steps": k, "staff": 244.0, "sway": 11.0, "sleeve": -40.0, "wave": 1.0}
 	d.merge(o, true)
 	return Rig.run_style(d)
 
@@ -143,7 +149,7 @@ static func _gait(k: float, o: Dictionary) -> Dictionary:
 static var RUN_M: Dictionary = _gait(1.5, {})
 static var RUN_OF: Dictionary = {
 	&"fire": _gait(1.72, {"lean": 10.0, "knee": 18.0, "bob": 1.3, "staff": 252.0, "sway": 8.0, "sleeve": -44.0, "spine": 4.0}),
-	&"ice": _gait(1.32, {"lean": -1.0, "knee": 3.0, "bob": 0.2, "staff": 236.0, "sway": 1.0, "sleeve": -20.0, "spine": 0.0, "sq": 0.0}),
+	&"ice": _gait(1.32, {"lean": -1.0, "knee": 3.0, "bob": 0.2, "staff": 236.0, "sway": 1.0, "sleeve": -20.0, "spine": 0.0, "sq": 0.0, "sink": 1.0, "wave": 0.0}),
 	&"bolt": _gait(1.6, {"lean": 5.0, "knee": 14.0, "bob": 1.0, "staff": 246.0, "sway": 3.0, "sleeve": -38.0}),
 }
 
@@ -304,6 +310,8 @@ var _tr_cd: bool = false
 var _charge: float = 0.0             # 0..1: the orb swelling before a big throw / the blast
 var _sk_to: Vector2 = Vector2.ZERO
 var _sk_done: bool = false
+var _leg_n: int = 0                  # 마력탄 세 발: swings since the last three
+var _act_sub: Dictionary = {}
 var _lean: float = 0.0               # 0..1: he leans on the staff (idle_pose), its foot is on the floor ...
 var _lean_at: float = -1.0           # ... and when that was last so
 var _look: float = 0.0               # CardArt.wake() sets it to 1: draw the awakened costume
@@ -472,6 +480,13 @@ func run_pose(p: Player, out: PackedFloat32Array, phase: float) -> void:
 	var o: Dictionary = RUN_OF.get(awaken_form, RUN_M) if awakened else RUN_M
 	var ph := phase * float(o.steps)
 	Rig.run(out, stance, ph, o)
+	# the long wave: the hips ride it (the legs follow), the chest tips against it, the head stays on the mark
+	var wave := float(o.wave)
+	var crest := sin(ph * 0.5) * wave
+	Rig.plant(out, out, 0.0, -3.4 * crest)
+	out[Rig.ROOT_Y] -= 3.4 * crest
+	out[Rig.TORSO] -= 5.5 * sin(ph * 0.5 + 0.5) * wave
+	out[Rig.HEAD] += 3.0 * sin(ph * 0.5 + 0.2) * wave
 	# what he tows rides on the steps a beat late: the staff out behind him, the sleeve arm under it
 	var w := sin(ph - 0.8)
 	var sway := float(o.sway)
@@ -513,7 +528,17 @@ func legacies() -> Array[Dictionary]:
 		{
 			"id": &"echo", "kind": "trait", "name": "메아리", "desc": "평타가 5번 맞을 때마다 마력탄 한 발. 60%",
 			"detail": "평타가 맞은 횟수를 센다. 다섯 번째마다 마력탄 하나가 그 적을 따라가 맞는다.",
-			"apply": func(p: Player) -> void: _legacy_echo(p),
+			"apply": func(p: Player) -> void: _legacy(p, &"echo"),
+		},
+		{
+			"id": &"fan", "kind": "basic", "name": "마력탄 세 발", "desc": "평타 4번마다 마력탄 세 발. 30%씩",
+			"detail": "세 발이 가까운 적을 하나씩 따라가 맞힌다. 적이 하나뿐이면 세 발 모두 그 적을 맞힌다.",
+			"apply": func(p: Player) -> void: _legacy(p, &"fan"),
+		},
+		{
+			"id": &"blast", "kind": "skill", "name": "마력 폭발", "desc": "적이 몰린 곳에 떨어진다. 280%, 쿨 12초",
+			"detail": "한 손을 들어 마력을 모았다가, 적이 가장 많이 모인 곳에 떨어뜨려 넓게 터뜨린다.",
+			"apply": func(p: Player) -> void: _legacy(p, &"blast"),
 		},
 	]
 
@@ -826,17 +851,85 @@ func _split(p: Player, from: Vector2, lift: float, dir: Vector2, sid: int, tgt: 
 	_node().shoot(from, lift, dir.rotated(TR_SPLIT_A), K_SMALL, sid, b, sp, reach, BOLT_R[K_SMALL], maxf(turn * 2.0, 9.0), TR_SPLIT)
 
 
-func _legacy_echo(p: Player) -> void:
+## The Deck applies an entry from a throw-away instance: p.vars keeps it (and its hooks) alive for the run.
+func _legacy(p: Player, which: StringName) -> void:
 	_pl = p
 	_legacy_mode = true
-	# The hooks are plain method callables: something must own this instance for the rest of the run.
 	var keep: Array = p.vars.get(&"mage_legacy", [])
 	keep.append(self)
 	p.vars[&"mage_legacy"] = keep
-	echo_every = 5
-	echo_mult = 0.6
-	_echo_n = 0
-	p.on(&"basic_connect", _on_connect, &"legacy")
+	match which:
+		&"echo":
+			echo_every = 5
+			echo_mult = 0.6
+			_echo_n = 0
+			p.on(&"basic_connect", _on_connect, &"legacy")
+		&"fan":
+			echo_mult = LEG_FAN_MULT
+			_leg_n = 0
+			p.on(&"basic_swing", _leg_swing, &"legacy")
+		&"blast":
+			_leg_build(p)
+			p.on(&"draw_front", _leg_draw_orb, &"legacy")
+			p.set_sub_skill("마력 폭발", LEG_SK_CD, func(_who: Player) -> Dictionary: return _act_sub, &"sub_mage_blast")
+
+
+func _leg_swing(_swing_id: int, _tag: StringName) -> void:
+	_leg_n += 1
+	if _leg_n < LEG_FAN_EVERY:
+		return
+	_leg_n = 0
+	G.world.defer(0.1, _leg_fan)
+
+
+## Three small bolts out of his chest: the middle one to the nearest body, the outer ones to the two beside it.
+func _leg_fan() -> void:
+	var p := _pl
+	if p == null or not is_instance_valid(p) or p.dead:
+		return
+	var tgt := G.world.nearest_enemy(p.position, RANGE * 1.2)
+	if tgt == null:
+		return
+	var top := p.chest()
+	var to := tgt.position - p.position
+	var dir := to.normalized() if to.length() > 4.0 else p.aim
+	for i in 3:
+		var e := tgt if i == 0 else _beside(tgt, i)
+		var side := 0.0 if i == 0 else (LEG_FAN_SPREAD if i == 1 else -LEG_FAN_SPREAD)
+		_node().shoot(p.position, p.position.y - top.y, dir.rotated(side), K_ECHO, 0, e, ECHO_SPEED, RANGE * 1.6, BOLT_R[K_ECHO], ECHO_TURN)
+	Sfx.play(&"thrust", 0.4, 1.8)
+	_fx_cast(top + dir * 16.0, dir, K_SMALL)
+
+
+## The blast on another job's feet: no staff, so the orb grows over his raised off hand and is thrown down.
+func _leg_build(p: Player) -> void:
+	var base: PackedFloat32Array = p.job.stance if p.job != null else Rig.STANCE
+	var rel := SK_T_LAND / SK_DUR
+	_act_sub = {
+		"id": &"mage_sub", "kind": &"sub", "dur": SK_DUR, "aspd": false, "move": 0.5, "aim": "keep", "aim_pose": 0.0, "cancel": SK_T_FREE / SK_DUR,
+		"clip": Rig.clip(base, [
+			{"t": 0.0, "p": {}},
+			{"t": 0.12, "p": {"torso": 8, "spine": 6, "head": 4, "armB": 30, "elbowB": 60, "rootY": 5}, "e": "out_quad"},
+			{"t": 0.32, "p": {"torso": -12, "spine": -6, "head": -12, "armB": 176, "elbowB": 8, "rootY": -2, "squash": -0.05}, "e": "out_back"},
+			{"t": rel - 0.1, "hold": true, "p": {"torso": -16, "armB": 188, "elbowB": 14, "rootX": -4}, "e": "in_out_sine"},
+			{"t": rel, "p": {"torso": 24, "spine": 12, "head": 6, "armB": 66, "elbowB": 6, "rootX": 9, "rootY": 5, "squash": 0.06}, "e": "in_quad", "smear": 1},
+			{"t": rel + 0.12, "hold": true, "p": {"armB": 52, "torso": 26}, "e": "out_quad"},
+			{"t": 1.0, "p": {}, "e": "in_out_quad"},
+		]),
+		"on_start": _sk_start, "on_update": _sk_update, "on_end": _sk_end,
+		"events": [{"t": rel, "fn": _leg_land}],
+	}
+
+
+func _leg_land(p: Player) -> void:
+	_sk_done = true
+	_sk_fall(p, _sk_to, 1.0, p.cast_id)
+
+
+func _leg_draw_orb(ci: CanvasItem, j: Rig.Joints) -> void:
+	if _charge <= 0.0 or not _pl.acting() or _pl.act.get("id", &"") != &"mage_sub":
+		return
+	Brush.put(ci, A_ORB, int(G.t * 16.0) % 3, 0, j.hand(false) + Vector2(0.0, -14.0 * j.s), Vector2.UP, lerpf(5.0, 19.0, _charge) * j.s, Pal.MAGE)
 
 
 # ---- skill: 마력 폭발 -------------------------------------------------------------------------------------------
@@ -881,7 +974,7 @@ func _sk_second(p: Player, cast: int) -> void:
 ## The blast comes down on `c` with the share `k` of its damage.
 func _sk_fall(p: Player, c: Vector2, k: float, cast: int) -> void:
 	var r := SK_R * p.area()
-	var h := Hit.make(&"skill", SK_MULT * k, &"skill").with_tag(&"mage_blast").with_knock(SK_KNOCK, SK_LAUNCH).with_accent(Pal.MAGE).as_explosion()
+	var h := Hit.make(&"sub" if _legacy_mode else &"skill", (LEG_SK_MULT if _legacy_mode else SK_MULT) * k, &"skill").with_tag(&"mage_blast").with_knock(SK_KNOCK, SK_LAUNCH).with_accent(Pal.MAGE).as_explosion()
 	h.cast_id = cast
 	h.origin = c
 	var n := G.world.strike_circle(c, r, h)

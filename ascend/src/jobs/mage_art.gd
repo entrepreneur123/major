@@ -1,12 +1,20 @@
 extends RefCounted
 ## 마법사 — the pictures on the cards of his eight augments (CardArt calls cards() once, while it builds).
-## His skill buttons and the card he hands down are drawn with the first jobs', in skill_icons.gd and
-## card_art.gd. A bolt is what it is in the fight: a round head with a waving tail; an echo is rings.
+## His own skill buttons and the first card he hands down are drawn with the first jobs', in skill_icons.gd and
+## card_art.gd; the blast he hands down is here. A bolt is what it is in the fight: a round head with a waving tail; an echo is rings.
 ## The hand and the roles are CardArt's.
 
 
 static func icons() -> void:
-	pass
+	# 마력 폭발, handed down: no staff here, so it is the hand that has let go of it, and the orb going down
+	SkillIcons._begin()
+	for q: Array in [[-0.52, -0.92, -0.3, -0.5], [-0.1, -0.98, -0.04, -0.6], [0.32, -0.9, 0.22, -0.52]]:
+		SkillIcons._line(PackedVector2Array([Vector2(q[0], q[1]), Vector2(q[2], q[3])]), SkillIcons.R_ACCENT, 1.9, 0.5)
+	SkillIcons._blob(SkillIcons._squircle(Vector2(0.0, 0.02), 0.44, 0.44, 2.0, 0.0, 28), SkillIcons.R_ACCENT, SkillIcons.R_INK, 1.0)
+	SkillIcons._dot(Vector2(0.14, -0.14), 0.11, SkillIcons.R_PAPER)
+	for q: Array in [[-0.3, 0.66, -0.84, 0.5], [-0.14, 0.78, -0.5, 0.94], [0.3, 0.66, 0.84, 0.5], [0.14, 0.78, 0.5, 0.94]]:
+		SkillIcons._line(PackedVector2Array([Vector2(q[0], q[1]), Vector2(q[2], q[3])]), SkillIcons.R_INK, 1.6, 3.0)
+	SkillIcons._end(&"sub_mage_blast", Pal.MAGE)
 
 
 ## A bolt flying along `deg`: its head at (x, y) with radius `r`, white in the middle, its tail `tail` long.
@@ -42,6 +50,20 @@ static func _foe(x: float, y: float, sc: float, deg: float) -> void:
 
 
 static func cards() -> void:
+	# 마력탄 세 발 — three of them, each its own way
+	CardArt._begin(&"legacy:mage:fan")
+	_bolt(18, -30, -30.0, 11.0, 44.0)
+	_bolt(31, 0, 0.0, 11.0, 48.0)
+	_bolt(18, 30, 30.0, 11.0, 44.0)
+
+	# 마력 폭발 — it comes down in the middle of them
+	CardArt._begin(&"legacy:mage:blast")
+	_foe(-33, 22, 0.62, -26.0)
+	_foe(33, 22, 0.62, 26.0)
+	CardArt._l([-12, -44, -7, -29], [], CardArt.INK, 1.1)
+	CardArt._l([12, -45, 8, -29], [], CardArt.INK, 1.1)
+	_orb(0, 4, 20.0)
+
 	# 메아리 세 발 — the rings send out three
 	CardArt._begin(&"trait:mage:echo_three")
 	CardArt._arc(-40, 40, 20, 20, -88, -2, CardArt.INK, 0.8)
