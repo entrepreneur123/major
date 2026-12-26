@@ -37,6 +37,8 @@ const MULT: Array[float] = [1.4, 1.4, 1.7]
 const BACK := 0.5                 # the rolling tyre on its way back
 const AWAKE_REACH := 1.12
 const T_SET := 0.20               # third basic: it stands on the floor from here on
+const T_LEG := 0.31               # ... and, on the run, the kick has his legs from here
+const T_LEG_BACK := 0.53          # ... to here
 const SET_AT := Vector2(44.0, 0.0)
 const ROLL_LEN := 230.0
 const ROLL_R := 28.0
@@ -62,6 +64,7 @@ const CINE_T_UP := 0.62
 const TR_START := 3
 const TR_ROLL := 0.3
 const TR_SLOW := 0.4
+const TR_SLOW_BOSS := 0.2
 const TR_SLOW_T := 2.0
 const TR_WIDE := 0.15
 const TR_EVERY := 4
@@ -233,6 +236,7 @@ var _down_t: float = 0.0
 # the tyre
 var _roll: Roll = null
 var _set_k: float = 0.0           # 0 = in his hands .. 1 = on the floor in front of him (third basic)
+var _set_spin: float = 0.0        # ... and how far it turned there (rad)
 var _tail_k: float = 0.0          # 0 = in his hands .. 1 = on the tail of the car
 var _catch: float = 0.0           # 1 → 0 after it came back into his hands
 var _pop: float = 0.0             # 1 → 0: drawn a size larger
@@ -298,7 +302,7 @@ func _build_actions() -> void:
 			"events": [{"t": STRIKE[1] - 0.06, "fn": _snd_low}, {"t": STRIKE[1], "fn": _low_hit}],
 		},
 		{
-			"id": &"driver_3", "kind": &"basic", "dur": DUR[2], "aspd": true, "clip": C_KICK, "move": 0.5, "legs": false, "cancel": 0.66, "blend": 0.034,
+			"id": &"driver_3", "kind": &"basic", "dur": DUR[2], "aspd": true, "clip": C_KICK, "move": 0.5, "cancel": 0.66, "blend": 0.034,
 			"aim_pose": 0.0, "strike_t": STRIKE[2], "on_update": _kick_update, "on_end": _kick_end,
 			"events": [{"t": T_SET, "fn": _kick_set}, {"t": STRIKE[2], "fn": _kick_hit}],
 		},
@@ -446,6 +450,11 @@ func _set_gear_back(v: float) -> void:
 
 
 func _tick_gear(p: Player, dt: float) -> void:
+	if p.input_locked:
+		# the face-off before a round: he may not move, so it costs him no gear
+		_still_t = 0.0
+		_down_t = 0.0
+		return
 	if _riding or p.vel.length() > GEAR_V:
 		_still_t = 0.0
 		_down_t = 0.0
@@ -525,8 +534,12 @@ func _set_off(p: Player) -> Vector2:
 	return v
 
 
-func _kick_update(p: Player, f: float, _dt: float) -> void:
+func _kick_update(p: Player, f: float, dt: float) -> void:
 	_set_k = smoothstep(T_SET - 0.07, T_SET, f) if f < STRIKE[2] else 0.0
+	_set_spin = _set_spin + p.vel.x * float(p.facing) * dt / Look.tyre_r(_awake()) if _set_k > 0.0 else 0.0
+	# on the run he rolls it along in front of him and his legs run on: only the kick itself takes them
+	if f > T_LEG and f < T_LEG_BACK:
+		p._leg_run = minf(p._leg_run, clampf(1.0 - (f - T_LEG) / 0.06, 0.0, 1.0))
 
 
 func _kick_set(p: Player) -> void:
@@ -791,7 +804,7 @@ func _ram(p: Player, a: Vector2, b: Vector2, way: Vector2) -> void:
 		h.melee = true
 		_fx_ram(e, h.dir)
 		if has_trait(&"slow"):
-			e.add_slow(1.0 - TR_SLOW, TR_SLOW_T)
+			e.add_slow(1.0 - (TR_SLOW_BOSS if e.is_boss else TR_SLOW), TR_SLOW_T)
 		p.world.hit_one(e, h)
 		if has_trait(&"refund"):
 			_run_over += 1
@@ -973,7 +986,7 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"slow", "name": "느림보 만들기", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
 			"desc": "차에 치인 적은 2초 동안 느려진다",
-			"detail": "자동차 돌진에 치인 적은 2초 동안 40% 느리게 움직인다.",
+			"detail": "자동차 돌진에 치인 적은 2초 동안 이동 속도 -40%. 보스는 -20%.",
 		},
 		{
 			"id": &"wide", "name": "힘껏 휘두르기", "group": "공", "build": "평타", "rarity": Rarity.RARE,
@@ -1145,6 +1158,7 @@ func _draw_tyre(ci: CanvasItem, j: Rig.Joints, hero: bool, behind: bool) -> void
 			var o := _set_off(p)
 			c = c.lerp(Vector2(o.x * float(p.facing), o.y - r), _set_k)
 			back = o.y < -2.0
+			spin += _set_spin
 		elif _tail_k > 0.0:
 			# between his hands and the tail it goes low behind his back, never past his face
 			var tail := _car_basis() * (Look.RACER_TAIL if awake else Look.CAR_TAIL)

@@ -147,6 +147,23 @@ func _basics() -> void:
 	yes("basics", "the one he aimed at is one of them", not hits.filter(func(h: Dictionary) -> bool: return h.e == first).is_empty())
 	# how far
 	check("basics", "it rolls this far", D.ROLL_LEN, await _roll_far([]), 0.03)
+	# kicked on the run his legs run on (he may not glide along in a lunge), but for the kick itself
+	fresh()
+	p.position.x = -200.0
+	Pad.set_touch_stick(Vector2.RIGHT, true)
+	await run(0.3)
+	p.start_action(p.job.basic(p, 2))
+	var down := 0.0
+	while p.act_frac() < D.T_LEG:
+		await run(0.016)
+		down = p._leg_run if p.act_frac() < D.T_LEG else down
+	while p.act_frac() < D.STRIKE[2]:
+		await run(0.016)
+	var kick: float = p._leg_run
+	await finish()
+	Pad.set_touch_stick(Vector2.ZERO, false)
+	check("basics", "on the run, the tyre on the floor: running legs", 1.0, down)
+	check("basics", "at the kick", 0.0, kick, 0.2)
 
 
 func _roll_far(cards: Array) -> float:
@@ -309,6 +326,15 @@ func _start() -> void:
 	geared(5)
 	p.emit1(&"stage_start", 7)
 	check("start", "already in fifth: he keeps it", 5.0, float(gear()))
+	# the opening of a round holds him still: it may not cost him the gear he starts it with
+	fresh(["start"])
+	p.input_locked = true
+	p.emit1(&"stage_start", 6)
+	await run(2.5)
+	p.input_locked = false
+	await run(0.05)
+	check("start", "gear when he may move, 2.5 s later", 3.0, float(gear()))
+	check("start", "standing on: seconds to the first one lost", D.GEAR_HOLD + D.GEAR_DOWN, 0.05 + await until_shift(4.0), 0.12)
 
 
 func _keep() -> void:
@@ -361,6 +387,13 @@ func _slow() -> void:
 			check("slow", "1.85 s later", 0.6, e.speed_mul())
 			await run(0.3)
 			check("slow", "2.15 s later", 1.0, e.speed_mul())
+	fresh(["slow"])
+	var boss := post(HOME + Vector2(110.0, 0.0))
+	boss.is_boss = true
+	await cast()
+	while count(&"driver_car") == 0 and p.acting():
+		await run(0.016)
+	check("slow", "speed of a boss run over, x", 0.8, boss.speed_mul())
 	fresh(["slow"])
 	var f := post(HOME + Vector2(80.0, 0.0))
 	await swing(0)

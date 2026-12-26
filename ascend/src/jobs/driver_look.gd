@@ -40,8 +40,8 @@ const R_AWAKE := 23.0
 const GRIP := 0.80                 # where the hands hold it, × the radius
 const HOLE := 0.50
 static var TREAD_U: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
-	Vector2(1.01, 0.04), Vector2(0.86, 0.53), Vector2(0.49, 0.88), Vector2(-0.03, 1.02), Vector2(-0.53, 0.86), Vector2(-0.88, 0.50),
-	Vector2(-1.00, -0.02), Vector2(-0.86, -0.52), Vector2(-0.48, -0.89), Vector2(0.02, -0.99), Vector2(0.52, -0.87), Vector2(0.88, -0.49),
+	Vector2(1.004, 0.000), Vector2(0.864, 0.499), Vector2(0.503, 0.870), Vector2(0.000, 1.000), Vector2(-0.498, 0.863), Vector2(-0.869, 0.501),
+	Vector2(-1.000, 0.000), Vector2(-0.863, -0.499), Vector2(-0.502, -0.869), Vector2(0.000, -0.998), Vector2(0.501, -0.868), Vector2(0.863, -0.499),
 ]), 4)
 static var HOLE_U: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
 	Vector2(0.50, 0.03), Vector2(0.36, 0.36), Vector2(-0.02, 0.51), Vector2(-0.37, 0.34), Vector2(-0.49, -0.03), Vector2(-0.34, -0.36),
