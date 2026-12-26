@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- API 29+: the game has its own colours; never let "force dark" invert them. -->
-    <style name="Theme.JigsawJoy" parent="Base.Theme.JigsawJoy">
-        <item name="android:forceDarkAllowed">false</item>
-    </style>
-</resources>

@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="app_name">Jigsaw Joy</string>
-    <string name="no_browser">No browser app found to open this link.</string>
-    <string name="no_photo_app">No app available to pick a photo.</string>
-    <string name="photo_failed">Couldn\'t get that photo. Please try again.</string>
-    <string name="webview_missing">Android System WebView is missing or updating. Please try again in a moment.</string>
-</resources>
