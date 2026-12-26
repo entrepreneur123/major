@@ -23,6 +23,7 @@ const SPRING_HIGH := 74.0
 const SPRING_GAP := 0.35            # s on his feet before the next one
 const SPRING_TIME := 1.0            # quicker and tougher so long after he landed (and in the air)
 const SPRING_WORD := "띠용!"
+const FEET: Array[int] = [Rig.J_FT_B, Rig.J_FT_F]
 # 별 줍기
 const STAR_AT := 3.0                # s of the round before it falls
 const STAR_LIFE := 8.0
@@ -278,7 +279,7 @@ static func _spring(p: Player) -> void:
 		if p.dead:
 			return
 		var col := tone(p)
-		for k: int in [Rig.J_FT_B, Rig.J_FT_F]:
+		for k in FEET:
 			var ft := j.p[k]
 			var f := 0 if ft.y < -5.0 else 1               # (the one he stands on is pressed together)
 			var r := 7.5
@@ -612,6 +613,7 @@ static func _flick(p: Player) -> void:
 
 class Stone extends PerksToys.Toy:
 	const HOP: Array[float] = [0.2, 0.32, 0.46]
+	const UP: Array[float] = [6.0, 52.0, 74.0]
 	var who: int = 0
 	var from := Vector2.ZERO
 	var to := Vector2.ZERO
@@ -633,7 +635,7 @@ class Stone extends PerksToys.Toy:
 			h1 = -PerksToysMore._brow(e).y + 6.0
 		var u := minf(t / HOP[leg], 1.0)
 		position = from.lerp(to, u)
-		lift = lerpf(h0, h1, u) + PerksToys._arc(u, [6.0, 52.0, 74.0][leg])
+		lift = lerpf(h0, h1, u) + PerksToys._arc(u, UP[leg])
 		_spin += dt * (17.0 if leg < 2 else 11.0)
 		if u < 1.0:
 			return
@@ -835,8 +837,10 @@ static func _giftbox(p: Player) -> void:
 		off.call()
 		s.spent = false
 		s.stage = stage
+		for old in PerksToys._out(p, Parcel):
+			old.dead = true                              # (the one the last round left behind)
 		p.world.defer(0.15, func() -> void:
-			if p.dead or s.spent or not PerksToys._out(p, Parcel).is_empty():
+			if p.dead or s.spent or int(s.stage) != stage:
 				return
 			var t := Parcel.new()
 			t.opened = opened
@@ -946,10 +950,12 @@ static func _ouch(p: Player) -> void:
 		for c: int in to:
 			out[c] = lerpf(out[c], float(to[c]), k)
 		return true, OWNER)
-	p.on(&"draw_front", func(ci: CanvasItem, j: Rig.Joints) -> void:
+	# (they blink grey together with him while nothing can hurt him: single drops, or the blot looks like ears)
+	p.on(&"draw_world", func(ci: CanvasItem) -> void:
 		if float(s.t) < 0.0 or p.dead:
 			return
-		Brush.put(ci, A_TEARS, int(G.t * 13.0) % 3, 0, j.p[Rig.J_HEAD], Vector2.RIGHT, 27.0, tone(p)), OWNER)
+		var h := p.j.p[Rig.J_HEAD]
+		Brush.put(ci, A_TEARS, int(G.t * 13.0) % 3, 0, Vector2(h.x * float(p.facing), h.y), Vector2.RIGHT, 27.0, tone(p)), OWNER)
 
 
 # --- 하나 둘 셋: he counts his skills ------------------------------------------------------------------------------------------

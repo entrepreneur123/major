@@ -968,15 +968,14 @@ def conf(f, v):
 # --- 엄살 --------------------------------------------------------------------------------------------------
 
 def tears(f, v):
-    """He bawls: it squirts out of his eyes to both sides (the middle = his head)."""
-    p = Page(250, 170, 3 * v + f + 2, (125, 104), 50)
+    """He bawls: it flies out of his eyes to both sides (the middle = his head; nothing touches it, or it is ears)."""
+    p = Page(250, 170, 3 * v + f + 2, (125, 84), 50)
     for s in (-1, 1):
-        T = [(.5, -1.15, 9), (1.0, -.62, 11), (1.55, .1, 9)]
-        for i, (x, y, r) in enumerate(T):
-            u = (i + f / 3) / 3
-            px, py = s * (26 + 74 * u), -14 - 170 * u * (1 - u) + 44 * u * u
-            dx, dy = s * 74, -170 * (1 - 2 * u) + 88 * u
-            tear(p, px, py, math.atan2(dy, dx), 6.5 + 5 * u, 15 + 6 * u, lw=6)
+        for i in range(2):
+            u = (i + (f + (s > 0)) % 3 / 3) / 2
+            x, y = 34 + 74 * u, -8 - 100 * u * (1 - u) + 44 * u * u
+            dx, dy = 74, -100 * (1 - 2 * u) + 88 * u
+            tear(p, s * x, y, math.atan2(dy, s * dx), 5.4 + 3.4 * u, 13 + 6 * u, lw=5)
     return p
 
 

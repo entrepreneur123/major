@@ -1172,7 +1172,7 @@ func _check_toy_more(id: StringName, x: float, x2: float) -> void:
 					e.is_boss = kind == "a boss"
 					e.position = _p.position + Vector2(40, -170)
 					var one := _hit(e, &"proc", 1.0)
-					var sure := 2.2 if _tier == 1 else (1.5 if _tier == 0 else 3.2)
+					var sure := float(Perks.CARDS.filter(func(c: Dictionary) -> bool: return c.id == id)[0].mods[1][1 + _tier])
 					_p.stats.base[&"aspd"] = 0.01                # (his own blows would throw them about)
 					_p.stats._dirty = true
 					_p.input_locked = false
@@ -1281,6 +1281,14 @@ func _check_toy_more(id: StringName, x: float, x2: float) -> void:
 						_p.unpack_keeps(kept)
 						_wait(PerksToysMore.BOX_WAIT + 2.0)
 						_say(id, "resumed after it: no second box", 0.0, _toys(PerksToysMore.Parcel) + float(_p.stats.has(&"perk_gift")))
+						_p.emit1(&"stage_clear", stages[k])
+						_wait(1.0)
+						_say(id, "the last one of a round leaves a box behind", 1.0, _toys(PerksToysMore.Parcel))
+						_wait(PerksToysMore.BOX_WAIT + 1.0)
+						_say(id, "it stays shut", 0.0, float(_p.stats.has(&"perk_gift")))
+						_p.emit1(&"stage_start", stages[0])
+						_wait(PerksToysMore.BOX_WAIT + 1.4)
+						_say(id, "and the next round has one that opens", 1.0, float(_p.stats.has(&"perk_gift")))
 		&"ouch":
 			for n: int in [1, 2]:
 				_toys_fresh(id, n)

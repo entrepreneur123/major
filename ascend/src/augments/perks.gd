@@ -42,7 +42,7 @@ const CAPS := {
 	# the playthings (PerksToys)
 	&"fx_slip": 0.50, &"fx_splash": 3.80, &"fx_snow": 4.00, &"fx_coins": 0.50, &"fx_rps": 0.50, &"fx_scare": 4.00,
 	&"fx_plane": 0.60, &"fx_close": 3.50, &"fx_balloon": 0.90,
-	&"fx_spring": 0.80, &"fx_star": 0.60, &"fx_flick": 5.00, &"fx_pebble": 3.00, &"fx_flick_dmg": 8.00, &"fx_giftbox": 0.80, &"fx_ouch": 3.00,
+	&"fx_spring": 0.80, &"fx_star": 0.60, &"fx_flick": 5.00, &"fx_pebble": 3.00, &"fx_flick_dmg": 12.00, &"fx_giftbox": 0.80, &"fx_ouch": 3.00,
 	&"fx_three": 2.50,
 }
 
@@ -167,7 +167,7 @@ const CARDS: Array[Dictionary] = [
 	{"id": &"star", "name": "별 줍기", "group": "공", "build": "", "weight": 8.0, "glyph": "별",
 		"mods": [[&"fx_star", 0.08, 0.12, 0.17]], "lines": ["라운드마다 별이 하나 떨어진다. 8초 안에 주우면 라운드 끝까지 피해 +{0}%"], "perk": &"star"},
 	{"id": &"flick", "name": "딱밤", "group": "방", "build": "생존", "weight": 8.0, "glyph": "딱",
-		"mods": [[&"fx_flick", 2.0, 2.5, 3.0], [&"fx_flick_dmg", 1.5, 2.2, 3.2]], "units": ["n", ""],
+		"mods": [[&"fx_flick", 2.0, 2.5, 3.0], [&"fx_flick_dmg", 2.5, 3.5, 5.0]], "units": ["n", ""],
 		"lines": ["라운드가 시작되면 맨 앞 적에게 딱밤! {0}초 동안 어질어질, 피해 {1}%"], "perk": &"flick"},
 	{"id": &"pebble", "name": "돌멩이 줍기", "group": "공", "build": "평타", "weight": 8.0, "glyph": "돌",
 		"mods": [[&"fx_pebble", 0.40, 0.55, 0.80]], "lines": ["평타와 함께 돌멩이를 던져 두 번 맞힌다. 피해 {0}%씩. 주우면 바로 또 던진다"], "perk": &"pebble"},
