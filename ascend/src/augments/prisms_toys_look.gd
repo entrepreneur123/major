@@ -24,6 +24,12 @@ static var A_FEATHER := Brush.art(&"toys", &"feather")
 static var A_BROLLY := Brush.art(&"toys", &"brolly")
 static var A_PING := Brush.art(&"toys", &"ping")
 static var A_DUST := Brush.art(&"base", &"dust")
+static var A_STREAK := Brush.art(&"base", &"streak")
+static var A_STONE := Brush.art(&"toys", &"stone")
+static var A_TALLY := Brush.art(&"toys", &"tally")
+static var A_TOP := Brush.art(&"toys", &"top")
+static var A_LASH := Brush.art(&"base", &"lash")
+static var A_BURST := Brush.art(&"base", &"burst")
 
 
 # --- 동그라미 그리기 ---
@@ -368,3 +374,132 @@ static func draw_returned(pr: Projectile) -> void:
 	Ink.ellipse(pr, Vector2.ZERO, 8.0, 3.0, Pal.a(Pal.DARK, 0.14))
 	Brush.line(pr, A_DAB, 0, int(pr.age * 20.0) % 3, c - d * minf(46.0, pr.travelled), c, 15.0, acc)
 	Brush.put(pr, A_WAD, int(pr.age * 24.0) % 3, 0, c, Vector2.from_angle(pr.age * 16.0), 10.0, acc)
+
+
+# --- 징검다리 ---
+
+const STONE_SIZE := 29.0
+
+## How large a thing is `u` (0..1) of the way out of the floor: past its size, and settled.
+static func _pop(u: float) -> float:
+	return Mx.ease(Mx.E.OUT_BACK, clampf(u, 0.0, 1.0))
+
+
+static func draw_steps(s: PrismsToys.Steps, acc: Color) -> void:
+	for i in PrismsToys.STONE_N:
+		var u := (s.t - s.up[i]) / PrismsToys.STONE_RISE
+		var at := s.at[i]
+		var k := _pop(u)
+		if u <= 0.0:
+			# it goes under at the old spot
+			k = (s.up[i] - s.t) / PrismsToys.STONE_SINK if s.was[i] != Vector2.ZERO else 0.0
+			at = s.was[i]
+			if k <= 0.0:
+				continue
+		var down := s.on[i] >= 0.0
+		var sq := 1.0
+		if down:
+			# it gives under his foot, and comes back once
+			var v := s.t - s.on[i]
+			sq = 1.0 - 0.3 * exp(-v * 9.0) * cos(v * 26.0)
+		elif s.n_on == PrismsToys.STONE_N - 1:
+			# the last one cannot wait
+			var hop := absf(sin(s.t * 6.5))
+			at.y -= hop * 7.0
+			sq = 1.0 + 0.1 * hop
+		var r := STONE_SIZE * k
+		_stone(s, i, 1 if down else 0, at, Vector2(r, 0.0), Vector2(0.0, r * sq), acc)
+
+
+static func _stone(ci: CanvasItem, no: int, f: int, at: Vector2, ax: Vector2, ay: Vector2, acc: Color) -> void:
+	Brush.stamp(ci, A_STONE, f, no % 2, at, -ax if no >= 2 else ax, ay, acc)
+	Brush.stamp(ci, A_TALLY, no, 0, at + ay * (0.12 if f == 1 else 0.0), ax * 1.0, ay * 0.86, Pal.LIGHT if f == 1 else Pal.DARK, Brush.FLAT)
+
+
+static func fx_stone_step(p: Player, at: Vector2) -> void:
+	G.fx.play(A_DUST, at + Vector2(0, 8), Vector2.RIGHT, 34.0, 0.2, {"col": p.job_accent(), "under": true})
+
+
+static func draw_rock(k: PrismsToys.Rock, acc: Color) -> void:
+	var r := STONE_SIZE
+	if k.t <= 0.0:
+		_stone(k, k.no, 1, Vector2(sin(G.t * 90.0) * 2.0, 0.0), Vector2(r, 0.0), Vector2(0.0, r), acc)
+		return
+	var u := minf(k.t / PrismsToys.STONE_FLY, 1.0)
+	Ink.ellipse(k, Vector2.ZERO, 26.0 * (0.45 + 0.55 * u), 9.0 * (0.45 + 0.55 * u), Pal.a(Pal.DARK, 0.18))
+	var c := Vector2(0.0, -k.z - 8.0)
+	# what it leaves in the air: up it goes with a stroke under it, down with one over it
+	if u < 0.34:
+		Brush.line(k, A_STREAK, 1, k.no, Vector2(0.0, 0.0), c + Vector2(0.0, 6.0), 17.0, Pal.DARK)
+	elif u > 0.78:
+		Brush.line(k, A_STREAK, 0, k.no, c + Vector2(0.0, -96.0), c, 24.0, acc)
+	var turn := (1.0 if k.no % 2 == 0 else -1.0) * (1.0 - smoothstep(0.1, 0.78, u)) * 5.6
+	var d := Vector2.from_angle(turn) * r
+	_stone(k, k.no, 1, c, d, d.orthogonal() * -1.0 * (1.0 if u < 0.78 else 1.12), acc)
+
+
+## It lands on a head: the floor jumps, the stone hops off to the side and is dust.
+static func fx_stone_land(p: Player, at: Vector2, no: int) -> void:
+	var acc := p.job_accent()
+	fx_stomp(at, 62.0)
+	G.fx.shake(0.2)
+	var top := at + Vector2(0.0, -34.0)
+	var way := 1.0 if no % 2 == 0 else -1.0
+	G.fx.play(A_PING, top, Vector2.UP, 26.0, 0.16, {"col": acc})
+	G.fx.custom(func(ci: CanvasItem, u: float) -> void:
+		if u >= 0.92:
+			return
+		var q := top + Vector2(way * 54.0 * u, -52.0 * sin(minf(u * 1.25, 1.0) * PI) + 34.0 * u)
+		var d := Vector2.from_angle(way * u * 5.0) * STONE_SIZE * (0.92 - 0.3 * u)
+		_stone(ci, no, 1, q, d, d.orthogonal() * -1.0, acc), 0.34)
+	p.world.defer(0.32, func() -> void: G.fx.play(A_PUFF, at + Vector2(way * 54.0, -6.0), Vector2.RIGHT, 15.0, 0.18, {"col": Pal.DARK, "from": 1}))
+
+
+# --- 팽이 ---
+
+static func _top_size(level: int) -> float:
+	return 24.0 * (1.0 + 0.13 * level)
+
+
+static func draw_top(k: PrismsToys.Top, acc: Color) -> void:
+	var r := _top_size(k.level)
+	if k.fall >= 0.0:
+		# it lies on its side, rocks, and is gone
+		var u := 1.0 - k.fall / 0.9
+		var side := 1.0 if k.vel.x >= 0.0 else -1.0
+		var tip := side * (PI * 0.56 + 0.22 * sin(u * 20.0) * (1.0 - u)) * Mx.ease(Mx.E.OUT_BACK, clampf(u * 4.0, 0.0, 1.0))
+		var s := r * (1.0 - smoothstep(0.82, 1.0, u))
+		Ink.ellipse(k, Vector2(side * r * 0.9, 1.0), s * 1.1, s * 0.32, Pal.a(Pal.DARK, 0.16))
+		var lie := Vector2.from_angle(tip) * s
+		Brush.stamp(k, A_TOP, 3, 0, Vector2(0.0, -s * 0.45 * absf(sin(tip))), lie, -lie.orthogonal(), acc)
+		return
+	var slow := 1.0 - clampf(k.left / PrismsToys.TOP_LIFE, 0.0, 1.0)
+	var up := 22.0 * sin(k.hop * PI * 0.5)
+	# the slower it turns, the wider it staggers
+	var a := k.lean + sin(k.t * lerpf(9.0, 6.0, slow)) * lerpf(0.05, 0.52, slow * slow)
+	Ink.ellipse(k, Vector2(0.0, 1.0), r * 0.72, r * 0.24, Pal.a(Pal.DARK, 0.18))
+	if k.since < 0.5:
+		var back := -k.vel.normalized()
+		Brush.line(k, A_STREAK, 0, 0, back * (r * (2.6 - k.since * 3.0)) + Vector2(0.0, -r), Vector2(0.0, -r), r * 0.9, Pal.DARK)
+	var d := Vector2.from_angle(a) * r
+	Brush.stamp(k, A_TOP, int(k.turn) % 3, 0, Vector2(0.0, -up), d, -d.orthogonal() * (1.0 + 0.12 * k.hop), acc)
+
+
+static func fx_top_whip(p: Player, k: PrismsToys.Top) -> void:
+	var acc := p.job_accent()
+	var way := k.vel.normalized()
+	var hand := p.position + Vector2(8.0 * signf(way.x), -36.0)
+	var tip := k.position + Vector2(0.0, -_top_size(k.level))
+	# the whip: a long stroke that runs from his hand to the top and rolls off it
+	G.fx.play_line(A_LASH, hand, tip + way * 26.0, 26.0 + 4.0 * k.level, 0.17, {"col": acc})
+	G.fx.play(A_BURST, tip - way * 6.0, -way, 26.0 + 5.0 * k.level, 0.14, {"col": acc})
+	G.fx.dust(k.position, 4)
+
+
+static func fx_top_wall(_p: Player, at: Vector2) -> void:
+	G.fx.play(A_DUST, at, Vector2.RIGHT, 24.0, 0.16, {"col": Pal.DARK, "under": true})
+
+
+static func fx_top_hit(p: Player, k: PrismsToys.Top, e: Enemy, n: Vector2) -> void:
+	var at := e.position + n * e.radius + Vector2(0.0, -_top_size(k.level))
+	G.fx.play(A_BURST, at, n, 20.0 + 5.0 * k.level, 0.14, {"col": p.job_accent()})

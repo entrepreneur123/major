@@ -13,6 +13,7 @@ extends Node
 ##       turn:L          there and back again on nearly the same way      eight:R    a figure of eight
 ##       herd:R          round the middle of the enemies, wherever they are     flee   away from the nearest one
 ##       near:D          keeps D px from the nearest enemy                stand      nothing
+##       toy:D           runs to the toy that wants him (the next stone, the top), without one like near:D
 ##       bot             the bot of the game plays (needs --bot --botui)
 ##     from    seconds after the hero has the round until the first picture; len = seconds; every = frames between two
 ##     keys    crop=640x700 (px of the 720 x 1280 screen round him)  k=0.55  cols=6  mid=1 (round the middle of the
@@ -253,15 +254,32 @@ func _steer(p: Player, dt: float) -> void:
 				var out := p.position - c / n
 				var side := -out.orthogonal().normalized()
 				stick = (side + out.normalized() * clampf((v - out.length()) / 40.0, -1.0, 1.0)).normalized()
-		"near", "flee":
+		"near", "flee", "toy":
 			var e := G.world.nearest_enemy(p.position)
-			if e != null:
+			var want := wish(p) if q[0] == "toy" else Vector2.INF
+			if want != Vector2.INF:
+				stick = (want - p.position).normalized()
+			elif e != null:
 				var off := p.position - e.position
 				if q[0] == "flee":
 					stick = (off.normalized() - p.position.normalized() * clampf((p.position.length() - 150.0) / 100.0, 0.0, 1.5)).normalized()
 				elif absf(off.length() - v) > 8.0:
 					stick = off.normalized() * signf(v - off.length())
 	Pad.set_touch_stick(stick, true)
+
+
+## Where a player who plays with his toys runs to (INF = none of them wants him).
+static func wish(p: Player) -> Vector2:
+	var best := Vector2.INF
+	for x in p.world.extras:
+		if x is PrismsToys.Steps:
+			var s := x as PrismsToys.Steps
+			for i in s.at.size():
+				if s.on[i] < 0.0 and p.position.distance_squared_to(s.at[i]) < p.position.distance_squared_to(best):
+					best = s.at[i]
+		elif x is PrismsToys.Top and (x as PrismsToys.Top).fall < 0.0 and (x as PrismsToys.Top).since > 0.9:
+			best = (x as Node2D).position
+	return best
 
 
 func _count(p: Player) -> int:

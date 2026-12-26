@@ -10,10 +10,12 @@ extends Node
 ##   --pb-list=mode:job:seed:prism[:thumb],...   many fights in one start of the game (prism `none` = without one), each
 ##       with the cards of --grant; --pb-mode, --job, --seed and the prism of --grant are then not read
 ##       thumb = who steers: `bot` (default), or `ring`: a player who runs round and round the ones near him and
-##       presses the skill whenever it is ready (what 동그라미 그리기 asks for)
+##       presses the skill whenever it is ready (what 동그라미 그리기 asks for), or `toy`: the same player, but he runs to
+##       the stones and to the top (toys_play.wish)
 ## Prints  PB mode=.. job=.. seed=.. id=.. dps=.. (damage that found health, per second) kills=.. lost=.. (health
 ## it cost, in % of the maximum per minute, whatever he got back taken off) hits=.. fired=.. casts=..
 
+const Toys := preload("res://src/test/toys_play.gd")
 const RING := 95.0                 # px: how far from their middle that player runs
 const CROWD: Array[StringName] = [&"grunt", &"grunt", &"grunt", &"slime", &"slime", &"slinger", &"grunt"]
 
@@ -115,12 +117,16 @@ func _process(_dt: float) -> void:
 func _steer(p: Player) -> void:
 	G.bot_node.process_mode = Node.PROCESS_MODE_INHERIT if _thumb == "bot" else Node.PROCESS_MODE_DISABLED
 	G.bot = _thumb == "bot"
-	if _thumb != "ring":
+	if _thumb == "bot":
 		return
 	if p.cd_skill.ready() and Engine.get_process_frames() % 8 < 4:
 		Pad.press(&"skill")
 	else:
 		Pad.release(&"skill")
+	var want: Vector2 = Toys.wish(p) if _thumb == "toy" else Vector2.INF
+	if want != Vector2.INF:
+		Pad.set_touch_stick((want - p.position).normalized(), true)
+		return
 	var c := Vector2.ZERO
 	var n := 0
 	for e in p.world.enemies:

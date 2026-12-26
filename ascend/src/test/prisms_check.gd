@@ -1012,7 +1012,8 @@ func _count(tag: StringName) -> int:
 	for x in w.extras:
 		if not x.dead and (x is PrismsPlay.Bomb and tag == &"bomb" or x is PrismsPlay.Pig and tag == &"pig"
 				or x is PrismsPlay.Boomer and tag == &"boomerang" or x is PrismsToys.Chalk and tag == &"chalk"
-				or x is PrismsToys.Crayon and tag == &"crayon" or x is PrismsToys.Copy and tag == &"copy"):
+				or x is PrismsToys.Crayon and tag == &"crayon" or x is PrismsToys.Copy and tag == &"copy"
+				or x is PrismsToys.Steps and tag == &"steps" or x is PrismsToys.Rock and tag == &"rock"):
 			n += 1
 	return n
 
@@ -1655,6 +1656,86 @@ func _t_umbrella() -> void:
 		p.position = Cfg.ARENA.get_center()
 		_ck("a long straight shot from %s" % ("behind: nothing" if side < 0.0 else "the front: it hits"), (was - p.hp) / p.max_hp / base, 0.0 if side < 0.0 else 1.0)
 		_ck("... flies home", _n("tag", &"prism_umbrella", far), 1 if side < 0.0 else 0)
+
+
+func _steps() -> PrismsToys.Steps:
+	for x in w.extras:
+		if x is PrismsToys.Steps and not x.dead:
+			return x as PrismsToys.Steps
+	return null
+
+
+## He stands on these stones, one after the other.
+func _hop(which: Array) -> void:
+	for i: int in which:
+		var s := _steps()
+		if s == null:
+			return
+		p.position = s.at[i]
+		_go(0.05)
+	p.position = Cfg.ARENA.get_center()
+
+
+func _t_stones() -> void:
+	_with()
+	_go(1.0)
+	_ck("nobody to hit: no stones", _count(&"steps"), 0)
+	var a := _foe(Vector2(0, -200))
+	_go(0.6)
+	_ck("four stones come up", _count(&"steps"), 1)
+	var s := _steps()
+	var near := INF
+	for i in 4:
+		for o in i:
+			near = minf(near, s.at[i].distance_to(s.at[o]))
+	_ck("no two on one spot", 1.0 if near >= 60.0 else 0.0, 1.0)
+	_hop([2, 0])
+	_ck("he hops", 1.0 if p.z > 1.0 else 0.0, 1.0)
+	_go(0.5)
+	_hop([3, 3, 0])
+	_ck("three of them, in any order: nothing yet", _n("tag", &"prism_stones") + _pulses(), 0)
+	_hop([1])
+	_ck("the fourth: up they go", _pulses(), 1)
+	_go(1.2)
+	_ck("one enemy: all four on it", _n("tag", &"prism_stones", a), 4)
+	_ck("each: ATK x", _sum("tag", &"prism_stones", a) / 4.0 / p.atk(), PrismsToys.STONE_MULT)
+	_ck("it is dizzy", 1.0 if a.stun_t > 0.0 else 0.0, 1.0)
+	_ck("no new ones yet", _count(&"steps"), 0)
+	_go(PrismsToys.STONE_WAIT - 1.2 + 0.1)
+	_ck("the next four come up", _count(&"steps"), 1)
+	# four enemies: one each, a fifth none
+	_with()
+	var all: Array[Enemy] = []
+	for q: Vector2 in [Vector2(0, -150), Vector2(170, 0), Vector2(-170, 0), Vector2(0, 170), Vector2(0, 330)]:
+		all.append(_foe(q))
+	_go(0.9)
+	_hop([0, 1, 2, 3])
+	_go(1.2)
+	var got := []
+	for e in all:
+		got.append(_n("tag", &"prism_stones", e))
+	print("STONES five of them got %s" % [got])
+	_ck("four enemies: one stone each", 1.0 if got == [1, 1, 1, 1, 0] else 0.0, 1.0)
+	# the ones he runs away from follow him
+	_with()
+	_foe(Vector2(0, -200))
+	_go(0.9)
+	s = _steps()
+	var from := s.at.duplicate()
+	_walk(Vector2(0.2, 1.0), 260.0)
+	var moved := 0
+	for i in 4:
+		moved += 1 if s.at[i] != from[i] and s.at[i].distance_to(p.position) < 260.0 else 0
+	print("STONES %d of 4 followed him" % moved)
+	_ck("the ones he leaves behind follow", 1.0 if moved >= 1 else 0.0, 1.0)
+	# a new round, a sweep, his end
+	_hop([0, 1])
+	w.clear_all()
+	p.emit1(&"stage_start", 6)
+	_ck("the sweep takes them", _count(&"steps") + _count(&"rock"), 0)
+	_foe(Vector2(0, -200))
+	_go(0.9)
+	_ck("a new round: four new ones", 1.0 if _steps() != null and _steps().n_on == 0 else 0.0, 1.0)
 
 
 func _hurt_plain() -> float:

@@ -78,6 +78,40 @@ const BROLLY_SPEED := 640.0
 const BROLLY_AIM := 0.6             # it bends toward somebody within this angle of its way back
 const BROLLY_TURN := 0.45           # seconds it stays turned to where the last shot came from
 
+# 징검다리
+const STONE_N := 4
+const STONE_WAIT := 5.0             # seconds from the burst to the next four
+const STONE_FIRST := 78.0           # the first one lies this far from him, toward the nearest enemy ...
+const STONE_GAP := 88.0             # ... and every other one this far from the one before
+const STONE_WIDE := 44.0            # he is on it within this ellipse ...
+const STONE_DEEP := 35.0
+const STONE_RISE := 0.24            # seconds one needs to come out of the floor
+const STONE_HOP := 235.0            # px/s: he hops off every stone (14 px high)
+const STONE_LOST := 92.0            # one he has not stood on and that he leaves this far behind ...
+const STONE_PATIENCE := 0.55        # ... for so long goes under and comes up again on his way ...
+const STONE_AHEAD := 92.0           # ... this far in front of him
+const STONE_SINK := 0.16
+const STONE_FLY := 0.52             # seconds from the floor onto a head
+const STONE_NEXT := 0.09            # ... one after the other
+const STONE_HIGH := 250.0
+const STONE_MULT := 2.2
+const STONE_BLAST := 50.0           # x area
+const STONE_STUN := 0.5
+
+# 팽이
+const TOP_FAST := 470.0             # px/s when it has just been whipped ...
+const TOP_SLOW := 150.0             # ... and before it falls over
+const TOP_LIFE := 7.0               # seconds after a whip
+const TOP_MULT := 0.7
+const TOP_MORE := 0.2               # ... and this share more for every whip that kept it alive
+const TOP_MAX := 5
+const TOP_R := 30.0                 # how near an enemy has to be (+ its own size)
+const TOP_GAP := 0.45               # seconds between two blows on the same one
+const TOP_WHIP_R := 42.0            # he is this near to it: he whips it
+const TOP_WHIP_GAP := 0.55
+const TOP_LEAN := 1.7               # rad/s: it leans towards the nearest one
+const TOP_NEXT := 280.0             # off an enemy it jumps to another one this near
+
 
 static func apply(id: StringName, p: Player) -> bool:
 	match id:
@@ -91,6 +125,10 @@ static func apply(id: StringName, p: Player) -> bool:
 			_ducks(p)
 		&"umbrella":
 			_umbrella(p)
+		&"stones":
+			_stones(p)
+		&"top":
+			_top(p)
 		_:
 			return false
 	return true
@@ -1070,3 +1108,356 @@ static func _brolly_back(p: Player, st: BrollyState, v: Vector2, back: Vector2) 
 		h.melee = false
 		p.world.shoot({"team": 0, "pos": at, "vel": dir * BROLLY_SPEED, "radius": 11.0, "hit": h, "range": 760.0, "height": 44.0,
 			"draw_fn": ToysLook.draw_returned}))
+
+
+# --- 징검다리: four flat stones come up; when he has stood on all of them they fly up and land on heads -----------------------
+
+class StoneState:
+	var next: float = 0.0            # when the next four come up
+	var path: Steps = null
+
+
+## The four stones on the floor.
+class Steps extends Node2D:
+	var dead: bool = false
+	var p: Player
+	var st: StoneState
+	var at := PackedVector2Array()
+	var on := PackedFloat32Array()   # when he stood on it (-1 = not yet)
+	var was := PackedVector2Array()  # where it lay before it went under ...
+	var up := PackedFloat32Array()   # ... and when it comes up at `at`
+	var lost := PackedFloat32Array() # how long he has been running away from it
+	var n_on: int = 0
+	var t: float = 0.0
+
+	func _init() -> void:
+		z_index = -1
+		on.resize(STONE_N)
+		on.fill(-1.0)
+		was.resize(STONE_N)
+		lost.resize(STONE_N)
+		for i in STONE_N:
+			up.append(0.07 * i)
+
+	func tick(dt: float) -> void:
+		t += dt
+		if not is_instance_valid(p) or p.dead:
+			dead = true
+			return
+		queue_redraw()
+		for i in STONE_N:
+			if on[i] >= 0.0 or t < up[i] + STONE_RISE:
+				continue
+			var d := p.position - at[i]
+			if Vector2(d.x / STONE_WIDE, d.y / STONE_DEEP).length_squared() < 1.0:
+				on[i] = t
+				n_on += 1
+				PrismsToys._stone_step(p, st, self, i)
+				if dead:
+					return
+			elif d.length() > STONE_LOST and p.vel.length() > 60.0 and p.vel.dot(d) > 0.0:
+				lost[i] += dt
+				if lost[i] > STONE_PATIENCE:
+					_follow(i)
+			elif p.vel.dot(d) < 0.0:
+				lost[i] = 0.0
+
+	## It goes under and comes up again where he is running to, the others leave room.
+	func _follow(i: int) -> void:
+		lost[i] = 0.0
+		was[i] = at[i]
+		up[i] = t + STONE_SINK
+		var room := Cfg.ARENA.grow(-52.0)
+		var way := p.vel.angle()
+		for k in 7:
+			var q := p.position + Vector2.from_angle(way + ceilf(k * 0.5) * 0.5 * (1.0 if k % 2 == 0 else -1.0)) * STONE_AHEAD
+			at[i] = q.clamp(room.position, room.end)
+			var free := at[i].distance_to(p.position) > 60.0
+			for o in STONE_N:
+				free = free and (o == i or at[o].distance_to(at[i]) > 74.0)
+			if free:
+				return
+
+	func _draw() -> void:
+		if is_instance_valid(p):
+			ToysLook.draw_steps(self, p.job_accent())
+
+
+## One stone in the air, on its way to a head.
+class Rock extends Node2D:
+	var dead: bool = false
+	var p: Player
+	var from := Vector2.ZERO
+	var to := Vector2.ZERO
+	var who: int = 0
+	var no: int = 0
+	var t: float = 0.0               # (starts below zero: one after the other)
+	var z: float = 0.0
+
+	func tick(dt: float) -> void:
+		t += dt
+		if not is_instance_valid(p) or p.dead:
+			dead = true
+			return
+		queue_redraw()
+		if t <= 0.0:
+			return
+		var u := minf(t / STONE_FLY, 1.0)
+		if u < 0.8:
+			var e := Prisms._alive(who)
+			if e == null:
+				e = Prisms._nearest(p, to, [], 420.0)
+				who = e.get_instance_id() if e != null else 0
+			if e != null:
+				to = e.position + Vector2(0.0, 3.0)
+		position = from.lerp(to, smoothstep(0.05, 0.85, u))
+		# up like a cork, it hangs over the head, and down it comes
+		z = STONE_HIGH * (1.0 - pow(1.0 - u / 0.55, 2.6) if u < 0.55 else 1.0 - pow((u - 0.55) / 0.45, 2.4))
+		if u >= 1.0:
+			dead = true
+			PrismsToys._stone_land(p, to, no)
+
+	func _draw() -> void:
+		if is_instance_valid(p):
+			ToysLook.draw_rock(self, p.job_accent())
+
+
+static func _stones(p: Player) -> void:
+	var st := StoneState.new()
+	p.on(&"update", func(_dt: float) -> void:
+		if not _gone(st.path) or G.t < st.next:
+			return
+		var e := p.world.nearest_enemy(p.position)
+		if e == null:
+			return
+		var s := Steps.new()
+		s.p = p
+		s.st = st
+		s.at = _stone_path(p.position, e.position)
+		st.path = s
+		p.world.add_extra(s), PRISM)
+	p.on(&"stage_start", func(_stage: int) -> void: st.next = G.t + 0.4, PRISM)
+
+
+## Four spots from him toward the enemy in a zigzag, none at the wall and no two close together.
+static func _stone_path(from: Vector2, foe: Vector2) -> PackedVector2Array:
+	var room := Cfg.ARENA.grow(-52.0)
+	var out := PackedVector2Array()
+	var way := (foe - from).angle() if foe != from else -PI * 0.5
+	var side := 1.0 if G.rng.randf() < 0.5 else -1.0
+	var last := from
+	for i in STONE_N:
+		var best := last
+		var worth := -INF
+		for k in 9:
+			# (the turn it would like best first; every other one is worse, one out of the field worst of all)
+			var turn := side * 0.62 + (0.0 if k == 0 else ceilf(k * 0.5) * 0.7 * (1.0 if k % 2 == 0 else -1.0))
+			var q := last + Vector2.from_angle(way + turn) * (STONE_FIRST if i == 0 else STONE_GAP)
+			var v := -absf(turn - side * 0.62) - q.distance_to(q.clamp(room.position, room.end)) * 0.2
+			for o in out:
+				v -= maxf(0.0, 80.0 - q.distance_to(o)) * 0.1
+			if v > worth:
+				worth = v
+				best = q
+		best = best.clamp(room.position, room.end)
+		if i > 0:
+			way = lerp_angle(way, (best - last).angle(), 0.5)
+		out.append(best)
+		last = best
+		side = -side
+	return out
+
+
+static func _stone_step(p: Player, st: StoneState, s: Steps, i: int) -> void:
+	p.vz = maxf(p.vz, STONE_HOP)
+	p.z = maxf(p.z, 0.6)
+	ToysLook.fx_stone_step(p, s.at[i])
+	Prisms._sfx(p, &"level_tick", 0.75, [1.0, 1.122, 1.26, 1.498][s.n_on - 1], true)
+	if s.n_on < STONE_N:
+		return
+	s.dead = true
+	st.next = G.t + STONE_WAIT
+	Prisms._pulse(p, &"stones")
+	G.haptic(2)
+	G.fx.shake(0.22)
+	# each to another one of the nearest; when there are fewer, some get two
+	var heads: Array[Enemy] = []
+	while heads.size() < STONE_N:
+		var e := Prisms._nearest(p, p.position, heads, INF)
+		if e == null:
+			break
+		heads.append(e)
+	for k in STONE_N:
+		var q := Rock.new()
+		q.p = p
+		q.no = k
+		q.t = -0.03 - STONE_NEXT * k
+		q.from = s.at[k]
+		q.position = q.from
+		q.to = q.from
+		if not heads.is_empty():
+			q.who = heads[k % heads.size()].get_instance_id()
+			q.to = heads[k % heads.size()].position
+		p.world.add_extra(q)
+
+
+static func _stone_land(p: Player, at: Vector2, no: int) -> void:
+	ToysLook.fx_stone_land(p, at, no)
+	Prisms._sfx(p, &"hit_heavy", 0.5, 1.5 + 0.08 * no, true)
+	p.world.defer(0.0, func() -> void:
+		if p.dead:
+			return
+		var h := Hit.make(&"proc", STONE_MULT, &"proc").with_knock(0.0).with_stun(STONE_STUN).with_tag(&"prism_stones")
+		h.melee = false
+		h.origin = at
+		for e in p.world.enemies_in_circle(at, STONE_BLAST * p.area()):
+			p.world.hit_one(e, h.clone())
+			if not e.dead and not e.is_boss:
+				e.pop_squash(1.5, 0.55))
+
+
+# --- 팽이: a skill throws a spinning top on the floor; it bounces about until it falls over, unless he whips it up again ------
+
+class Top extends Node2D:
+	var dead: bool = false
+	var p: Player
+	var vel := Vector2.ZERO
+	var left: float = TOP_LIFE       # seconds it goes on turning
+	var level: int = 0
+	var turn: float = 0.0            # how far it has turned (its drawings)
+	var t: float = 0.0
+	var since: float = 0.0           # since the last whip
+	var fall: float = -1.0           # > 0: it lies on its side
+	var hop: float = 0.0             # it jumps when it strikes
+	var lean: float = 0.0
+	var hit_at: Dictionary = {}      # enemy id -> when
+
+	func tick(dt: float) -> void:
+		t += dt
+		since += dt
+		if not is_instance_valid(p) or p.dead:
+			dead = true
+			return
+		queue_redraw()
+		if fall >= 0.0:
+			fall -= dt
+			vel = vel.move_toward(Vector2.ZERO, 420.0 * dt)
+			position = Mx.clamp_to_rect(position + vel * dt, Cfg.ARENA, 30.0)
+			if fall <= 0.0:
+				dead = true
+			return
+		left -= dt
+		if left <= 0.0:
+			PrismsToys._top_falls(p, self)
+			return
+		hop = maxf(0.0, hop - dt * 5.0)
+		var pace := lerpf(TOP_SLOW, TOP_FAST, clampf(left / TOP_LIFE, 0.0, 1.0))
+		turn += dt * lerpf(8.0, 26.0, clampf(left / TOP_LIFE, 0.0, 1.0))
+		# it runs in a bow, towards the nearest one
+		var e := PrismsToys._top_wants(self, position, 420.0)
+		var way := vel.normalized()
+		if e != null:
+			way = way.rotated(clampf(way.angle_to(e.position - position), -TOP_LEAN * dt, TOP_LEAN * dt))
+		vel = way * pace
+		lean = lerpf(lean, vel.x / TOP_FAST * 0.3, minf(1.0, dt * 6.0))
+		position += vel * dt
+		var a := Cfg.ARENA.grow(-30.0)
+		if not a.has_point(position):
+			if position.x < a.position.x or position.x > a.end.x:
+				vel.x = -vel.x
+			if position.y < a.position.y or position.y > a.end.y:
+				vel.y = -vel.y
+			position = position.clamp(a.position, a.end)
+			hop = 0.5
+			ToysLook.fx_top_wall(p, position)
+		for q in p.world.enemies:
+			if q.dead or not q.targetable or q.position.distance_to(position) > TOP_R + q.radius:
+				continue
+			if G.t - float(hit_at.get(q.get_instance_id(), -9.0)) < TOP_GAP:
+				continue
+			PrismsToys._top_hits(p, self, q)
+			break
+		if since > TOP_WHIP_GAP and p.position.distance_to(position) < TOP_WHIP_R and not p.input_locked:
+			PrismsToys._top_whip(p, self)
+
+	func _draw() -> void:
+		if is_instance_valid(p):
+			ToysLook.draw_top(self, p.job_accent())
+
+
+## The nearest one the top has not just struck.
+static func _top_wants(k: Top, at: Vector2, reach: float) -> Enemy:
+	var best: Enemy = null
+	var bd := reach
+	for e in k.p.world.enemies:
+		if e.dead or not e.targetable or G.t - float(k.hit_at.get(e.get_instance_id(), -9.0)) < TOP_GAP * 1.4:
+			continue
+		var d := e.position.distance_to(at)
+		if d < bd:
+			bd = d
+			best = e
+	return best
+
+
+static func _top(p: Player) -> void:
+	var own: Array = [null]
+	p.on(&"skill", func(_kind: StringName) -> void:
+		Prisms._pulse(p, &"top")
+		if not _gone(own[0]) and (own[0] as Top).fall < 0.0:
+			_top_whip(p, own[0])
+			return
+		var k := Top.new()
+		k.p = p
+		k.position = Mx.clamp_to_rect(p.position + Vector2(24.0 * p.facing, 8.0), Cfg.ARENA, 30.0)
+		var e := p.world.nearest_enemy(p.position)
+		k.vel = ((e.position - k.position).normalized() if e != null else Vector2(p.facing, 0.0)) * TOP_FAST
+		own[0] = k
+		p.world.add_extra(k)
+		ToysLook.fx_top_whip(p, k)
+		Prisms._sfx(p, &"swing_3", 0.6, 1.5, true), PRISM)
+
+
+## He cracks the whip: it is as fast as new, it hits harder, and it goes for the nearest enemy.
+static func _top_whip(p: Player, k: Top) -> void:
+	k.level = mini(k.level + 1, TOP_MAX)
+	k.left = TOP_LIFE
+	k.since = 0.0
+	k.hop = 1.0
+	var e := p.world.nearest_enemy(k.position)
+	var way := e.position - k.position if e != null else k.position - p.position
+	if way == Vector2.ZERO:
+		way = Vector2(p.facing, 0.0)
+	k.vel = way.normalized() * TOP_FAST
+	ToysLook.fx_top_whip(p, k)
+	G.haptic(1)
+	Prisms._sfx(p, &"swing_3", 0.6, 1.5 + 0.12 * k.level, true)
+
+
+static func _top_hits(p: Player, k: Top, e: Enemy) -> void:
+	k.hit_at[e.get_instance_id()] = G.t
+	k.hop = 0.7
+	var n := (k.position - e.position).normalized()
+	if n == Vector2.ZERO:
+		n = -k.vel.normalized()
+	# off to the next one near, or back the way a ball would go
+	var next := _top_wants(k, k.position, TOP_NEXT)
+	k.vel = ((next.position - k.position).normalized() if next != null else k.vel.bounce(n).normalized().lerp(n, 0.3).normalized()) * k.vel.length()
+	var key := e.get_instance_id()
+	var mult := TOP_MULT * (1.0 + TOP_MORE * k.level)
+	var from := k.position
+	ToysLook.fx_top_hit(p, k, e, n)
+	Prisms._sfx(p, &"hit_light_2", 0.4, 1.15 + 0.06 * k.level)
+	p.world.defer(0.0, func() -> void:
+		var q := Prisms._alive(key)
+		if q == null or p.dead:
+			return
+		var h := Hit.make(&"proc", mult, &"proc").with_knock(60.0).with_tag(&"prism_top")
+		h.melee = false
+		h.origin = from
+		p.world.hit_one(q, h))
+
+
+static func _top_falls(p: Player, k: Top) -> void:
+	k.fall = 0.9
+	k.vel = k.vel.normalized() * 110.0
+	Prisms._sfx(p, &"keg_kick", 0.35, 1.5)
