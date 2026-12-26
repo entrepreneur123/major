@@ -70,7 +70,7 @@ const TABLE := {
 	&"batter": {"mark": [&"batter", &"hit"], "under": true, "size": 1.0, "plus": 0.0, "stop": 1.4, "kick": 1.3, "knock": 1.3, "squash": 1.2,
 		"way": &"along", "zoom": true, "shake": &"none", "sfx": &"hit_batter", "heavy": &"heavy_batter", "buzz": [14]},
 	# an iron pan: down on the head, and everything rings
-	&"cook": {"mark": [&"cook", &"hit"], "under": true, "size": 0.9, "plus": 0.0, "stop": 1.1, "kick": 1.2, "knock": 1.0, "squash": 1.2,
+	&"cook": {"mark": [&"cook", &"hit"], "under": true, "size": 0.8, "plus": 0.0, "stop": 1.1, "kick": 1.2, "knock": 1.0, "squash": 1.2,
 		"way": &"down", "zoom": true, "shake": &"ring", "sfx": &"hit_cook", "heavy": &"heavy_cook", "buzz": [12, 20, 8]},
 	# a padded fist: short, soft, and there is already the next one
 	&"boxer": {"mark": [&"boxer", &"hit"], "under": true, "size": 1.0, "plus": 0.0, "stop": 0.55, "kick": 0.8, "knock": 0.9, "squash": 1.35,

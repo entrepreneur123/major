@@ -100,8 +100,10 @@ const LEFT0: Array[float] = [-58.0, 104.0, 57.0]
 static var STANCE_K: PackedFloat32Array = Rig.pose(Keys.arms(PAN0, LEFT0, {
 	"torso": -2, "spine": 2, "head": 0, "legF": 18, "kneeF": 4, "legB": -19, "kneeB": 5, "twist": 1.0,
 }))
-static var RUN_K: Dictionary = Rig.run_style({"lean": 13.0, "arm_swing": 26.0, "elbow": 52.0, "knee": 66.0, "bob": 3.6, "sink": 3.0,
-	"sq": 0.03, "cycle_px": TAU / Player.RUN_PHASE_PER_PX})
+## He waddles: short round hops, the belly first, the weight thrown from one leg to the other.
+const RUN_RATE := 1.5
+static var RUN_K: Dictionary = Rig.run_style({"lean": -9.0, "arm_swing": 13.0, "arm_b": -58.0, "elbow": 34.0, "knee": 84.0, "bob": 7.5, "sink": 7.0,
+	"sq": 0.085, "twist": 5.0, "spine": -16.0, "cycle_px": TAU / (Player.RUN_PHASE_PER_PX * RUN_RATE)})
 
 static var _kj := Rig.Joints.new()
 
@@ -121,6 +123,72 @@ static func _two(t: float, pan: Array[float], roll: float, body: Dictionary, e: 
 		b["strAB"] = minf(far - 1.0, 0.3)
 	# one count for all keys, or the arm would go round the long way between two of them
 	return Keys.k(t, pan, [wrapf(rad_to_deg(atan2(v.x, v.y) - bend * 0.5), -110.0, 250.0), rad_to_deg(bend), roll], b, e, smear)
+
+
+## (Keys laid OVER another pose, Job.moves: what the arms are turned by; the third numbers = how much the pan itself
+## tips, and turns about its handle. So it stays level whatever the arms do.)
+## Setting off: he sits back against the pan's weight, then it goes and he goes after it.
+static var M_START: Array = Rig.clip(Player.ZERO, [
+	Keys.k(0.0, [-34, 24, -14], [22, 14, 8], {"torso": -9, "spine": -7, "head": 7, "rootY": 7, "squash": -0.13}),
+	Keys.k(0.3, [-26, 16, -20], [30, 10, 10], {"torso": -11, "spine": -4, "head": 8, "rootY": 3, "squash": 0.03}, "out_quad"),
+	Keys.k(0.62, [20, -22, 12], [-22, -8, -8], {"torso": 12, "spine": 7, "head": -8, "rootY": -3, "squash": 0.09}, "in_out_quad"),
+	{"t": 1.0, "p": {}, "e": "in_out_sine"},
+], {"lag": {"armF": 0.05}})
+## Stopping: his heels are in, but the pan is not done yet. It goes on, pulls him up on his toes after it, and
+## is hauled back against his belly.
+static var M_STOP: Array = Rig.clip(Player.ZERO, [
+	Keys.k(0.0, [22, -34, 4], [34, -20, 0], {"torso": -15, "spine": -8, "head": 6, "rootX": -11, "rootY": 9, "squash": -0.14}),
+	Keys.k(0.16, [58, -66, 10], [-20, -30, 6], {"torso": -4, "spine": 2, "head": 2, "rootX": -4, "rootY": 5, "squash": -0.06}, "out_quad"),
+	Keys.k(0.36, [66, -72, 22], [-52, -40, 14], {"torso": 21, "spine": 12, "head": -14, "rootX": 11, "rootY": 0, "squash": 0.05}, "in_out_quad"),
+	Keys.k(0.62, [-32, 34, -16], [14, 6, -8], {"torso": -11, "spine": -9, "head": 9, "rootX": -6, "rootY": 5, "squash": -0.09}, "in_out_quad"),
+	Keys.k(0.82, [9, -8, 6], [-5, 0, 0], {"torso": 4, "spine": 3, "head": -3, "rootX": 2, "rootY": 0, "squash": 0.02}, "in_out_sine"),
+	{"t": 1.0, "p": {}, "e": "in_out_sine"},
+], {"lag": {"head": 0.03}})
+## Turning: the belly is round first; the pan is still where he came from and comes about in a big low curve.
+static var M_TURN: Array = Rig.clip(Player.ZERO, [
+	Keys.k(0.0, [-124, -30, -212], [96, -10, 0], {"torso": -18, "spine": -12, "head": 16, "twist": -8, "rootY": 6, "squash": -0.09}),
+	Keys.k(0.16, [-116, 26, -176], [78, -4, 0], {"torso": -14, "spine": -4, "head": 12, "twist": -6, "rootY": 5, "squash": -0.06}, "out_quad"),
+	Keys.k(0.36, [-112, 74, -98], [40, 0, 0], {"torso": 2, "spine": 8, "head": -2, "twist": -1, "rootY": -12, "squash": 0.08}, "in_out_sine"),
+	Keys.k(0.62, [26, -38, 18], [-30, 8, 4], {"torso": 14, "spine": 8, "head": -10, "twist": 6, "rootY": 0, "squash": 0.06}, "in_out_quad"),
+	Keys.k(0.8, [10, -10, 4], [-10, 2, 0], {"torso": -3, "spine": -2, "head": 3, "twist": 2, "rootY": 2, "squash": -0.02}, "in_out_sine"),
+	{"t": 1.0, "p": {}, "e": "in_out_sine"},
+], {"lag": {"armF": 0.03}})
+## Hit from in front: he is folded over it and rocks back on his heels, the pan flying up before him; then his weight
+## comes down and he sits into it.
+static var M_HURT_B: Array = Rig.clip(STANCE_K, [
+	Keys.k(0.0, [62, 30, 126], [66, 34, 40], {"torso": -14, "spine": 34, "head": 22, "squash": -0.12, "rootX": -8, "legF": 36, "kneeF": 4, "legB": -10, "kneeB": 24}),
+	Keys.k(0.24, [104, 18, 158], [92, 22, 26], {"torso": -29, "spine": 8, "head": 14, "twist": -4, "squash": 0.05, "rootX": -15, "legF": 50, "kneeF": 2, "legB": -4, "kneeB": 38}, "out_quad"),
+	Keys.k(0.52, [22, 52, 78], [-34, 60, 50], {"torso": 13, "spine": 12, "head": -4, "squash": -0.17, "rootX": -7, "legF": 42, "kneeF": 48, "legB": -34, "kneeB": 14}, "in_out_quad"),
+	Keys.k(0.76, [0, 86, 100], [-62, 108, 57], {"torso": -6, "spine": -3, "head": 3, "squash": 0.04, "rootX": -2, "legF": 20, "kneeF": 6, "legB": -19, "kneeB": 4}, "out_quad"),
+	{"t": 1.0, "p": {}, "e": "in_out_sine"},
+], {"lag": {"head": 0.04}})
+## Hit from behind: the belly goes, the pan runs away with him and he has to run after it.
+static var M_HURT_F: Array = Rig.clip(STANCE_K, [
+	Keys.k(0.0, [-6, 70, 74], [-84, 40, 60], {"torso": 16, "spine": -36, "head": -24, "squash": -0.10, "rootX": 8, "legF": 30, "kneeF": 40, "legB": -34, "kneeB": 6}),
+	Keys.k(0.26, [84, 4, 98], [-112, 24, 70], {"torso": 40, "spine": 10, "head": -18, "twist": 5, "squash": 0.03, "rootX": 16, "legF": 62, "kneeF": 58, "legB": -48, "kneeB": 6}, "out_quad"),
+	Keys.k(0.52, [66, 26, 110], [-88, 50, 60], {"torso": 24, "spine": 14, "head": -12, "squash": -0.15, "rootX": 13, "legF": 54, "kneeF": 62, "legB": -42, "kneeB": 4}, "in_out_quad"),
+	Keys.k(0.78, [-8, 92, 92], [-50, 106, 57], {"torso": -9, "spine": -5, "head": 5, "squash": 0.04, "rootX": 1, "legF": 18, "kneeF": 6, "legB": -21, "kneeB": 6}, "in_out_quad"),
+	{"t": 1.0, "p": {}, "e": "in_out_sine"},
+], {"lag": {"head": 0.04}})
+
+
+## The opening: he is down over the pan already, gives it one good heave, and the egg goes up over his hat, turning.
+## He leans back and watches it, takes a small step under it, and it lands: the pan goes down with it to his knee.
+const O_TOSS := 0.2
+const O_CATCH := 0.68
+const O_HIGH := 104.0                # how far it flies over the pan
+static var C_OPEN: Array = Rig.clip(STANCE_K, [
+	Keys.k(0.0, [-20, 62, 76], [-34, 76, 60], {"torso": 21, "spine": 14, "head": -4, "squash": -0.17, "rootX": -1, "legF": 40, "kneeF": 54, "legB": -32, "kneeB": 16}),
+	Keys.k(0.08, [-28, 60, 70], [-38, 74, 60], {"torso": 24, "spine": 15, "head": -5, "squash": -0.2, "rootX": -2, "legF": 42, "kneeF": 60, "legB": -33, "kneeB": 18}, "out_quad"),
+	Keys.k(O_TOSS, [68, 52, 128], [-84, 60, 52], {"torso": -13, "spine": -12, "head": -8, "squash": 0.15, "rootX": 1, "rootY": -5, "legF": 18, "kneeF": 0, "legB": -20, "kneeB": 2}, "in_cubic", 1),
+	Keys.k(0.3, [76, 46, 124], [-92, 54, 50], {"torso": -17, "spine": -14, "head": -16, "squash": 0.09, "rootX": -1, "rootY": -3, "legF": 20, "kneeF": 0, "legB": -19, "kneeB": 4}, "out_quad"),
+	Keys.k(0.46, [58, 48, 106], [-66, 70, 54], {"torso": -14, "spine": -11, "head": -20, "squash": -0.04, "rootX": 3, "legF": 27, "kneeF": 26, "legB": -20, "kneeB": 6}, "in_out_sine"),
+	Keys.k(0.6, [62, 44, 106], [-72, 66, 54], {"torso": -9, "spine": -8, "head": -14, "squash": 0.04, "rootX": 5, "legF": 23, "kneeF": 8, "legB": -23, "kneeB": 2}, "in_out_sine"),
+	Keys.k(O_CATCH, [50, 46, 98], [-60, 74, 56], {"torso": 0, "spine": 0, "head": -4, "squash": -0.02, "rootX": 5, "legF": 26, "kneeF": 14, "legB": -23, "kneeB": 2}, "in_quad"),
+	Keys.k(0.76, [6, 52, 78], [-42, 88, 58], {"torso": 17, "spine": 12, "head": -2, "squash": -0.16, "rootX": 4, "legF": 38, "kneeF": 48, "legB": -31, "kneeB": 12}, "out_quad"),
+	Keys.k(0.88, [16, 78, 106], [-62, 106, 57], {"torso": -7, "spine": -4, "head": 2, "squash": 0.05, "rootX": 1, "legF": 18, "kneeF": 2, "legB": -19, "kneeB": 3}, "in_out_quad"),
+	{"t": 1.0, "p": {}, "e": "in_out_sine"},
+], {"lag": {"head": 0.03}})
 
 
 ## 1. A flat smack: the pan goes back at the height of his shoulder, the weight on the back leg; he falls
@@ -297,6 +365,9 @@ var _sway_v: float = 0.0
 var _puff: float = 0.0
 var _puff_v: float = 0.0
 var _head_was: Vector2 = Vector2.ZERO
+# what is in the pan (an egg): px over the pan, and how far it has turned over
+var _hop: float = 0.0
+var _flip: float = 0.0
 var _pull: float = 0.0            # the awakening: he pulls it longer ...
 var _old_pan: bool = false        # ... and still holds the small pan
 
@@ -325,6 +396,8 @@ func _init() -> void:
 	engage_range = 106.0
 	stance = STANCE_K
 	run_style = RUN_K
+	moves = {&"start": [M_START, 0.24], &"stop": [M_STOP, 0.56], &"turn": [M_TURN, 0.34], &"hurt_b": M_HURT_B, &"hurt_f": M_HURT_F}
+	handling = {"kick": 0.65, "accel": 1.0, "stop": 0.95}
 	awaken_name = "주방장"
 	awaken_title = "요리사 각성"
 	awaken_tagline = "모자가 높아지고, 큰 팬으로 두 번 볶는다."
@@ -395,6 +468,21 @@ func update(p: Player, dt: float) -> void:
 	if absf(G.t - _big_seen) > 0.15:
 		_big_f = 0.0                     # nobody draws the great pan any more: he holds his own
 	engage_range = 106.0 * _reach_mul()
+	if p.acting():
+		_hop = move_toward(_hop, 0.0, 320.0 * dt)
+		_flip = 0.0
+
+
+func open_clip() -> Dictionary:
+	return open_move(&"cook_open", C_OPEN, 0.96, {"events": [{"t": O_TOSS - 0.03, "fn": _open_toss}, {"t": O_CATCH, "fn": _open_catch}]})
+
+
+func _open_toss(_p: Player) -> void:
+	Sfx.play(&"swing_1", 0.26, 1.2)
+
+
+func _open_catch(_p: Player) -> void:
+	Sfx.play(&"jump_land", 0.4, 1.5)
 
 
 func win_clip() -> Dictionary:
@@ -409,29 +497,53 @@ func _win_catch(_p: Player) -> void:
 	Sfx.play(&"hit_heavy", 0.22, 1.7)
 
 
-## Now and then he gives the pan a little toss, as if something were in it.
-func idle_pose(_p: Player, out: PackedFloat32Array, time: float) -> void:
+## Every few seconds he gives the pan a toss: the egg goes up, turns over and slaps down again.
+func idle_pose(p: Player, out: PackedFloat32Array, time: float) -> void:
 	Rig.idle(out, stance, time, 1.0)
-	var u := fposmod(time + 2.2, 3.7) / 0.62
+	_hop = 0.0
+	_flip = 0.0
+	var u := fposmod(time + 2.2, 3.7) / 0.86
 	if u < 1.0:
-		var dip := sin(clampf(u / 0.35, 0.0, 1.0) * PI) * 9.0
-		var up := sin(clampf((u - 0.3) / 0.7, 0.0, 1.0) * PI)
-		out[Rig.ARM_F] += -dip + up * 15.0
-		out[Rig.ELBOW_F] += up * 7.0
-		out[Rig.TORSO] -= 2.0 * up
-		out[Rig.WEAPON_F] += up * 12.0 - dip
+		var dip := sin(clampf(u / 0.24, 0.0, 1.0) * PI)
+		var up := sin(clampf((u - 0.18) / 0.34, 0.0, 1.0) * PI)
+		var give := sin(clampf((u - 0.7) / 0.3, 0.0, 1.0) * PI)
+		out[Rig.ARM_F] += -16.0 * dip + 26.0 * up - 13.0 * give
+		out[Rig.ELBOW_F] += 9.0 * up
+		out[Rig.WEAPON_F] += 9.0 * up + 6.0 * dip + 4.0 * give
+		out[Rig.TORSO] += 5.0 * dip - 5.0 * up + 3.0 * give
+		out[Rig.SQUASH] += -0.06 * dip + 0.05 * up - 0.05 * give
+		out[Rig.HEAD] -= 9.0 * sin(clampf((u - 0.25) / 0.5, 0.0, 1.0) * PI)
+		var fly := clampf((u - 0.3) / 0.42, 0.0, 1.0)
+		_hop = 36.0 * 4.0 * fly * (1.0 - fly)
+		_flip = fly
+	var st := p.stop_frac() if p != null else -1.0
+	if st >= 0.0:
+		# (it leaves the pan when that is hauled back, and drops into it again)
+		var fly := clampf((st - 0.4) / 0.44, 0.0, 1.0)
+		_hop = 24.0 * 4.0 * fly * (1.0 - fly)
+		_flip = 0.0
 	_level(out, 0.0)
 
 
-## He runs with it held out level, like something he must not spill.
+## Round hops, his weight over the left leg, over the right: his belly leads, his hat nods, and the pan is held out in
+## front of it all like something he must not spill. The egg in it is always a moment behind.
 func run_pose(_p: Player, out: PackedFloat32Array, phase: float) -> void:
-	Rig.run(out, stance, phase, run_style)
-	var s1 := sin(phase)
-	var s2 := sin(phase * 2.0)
-	out[Rig.ARM_F] = 22.0 + s1 * 6.0
-	out[Rig.ELBOW_F] = 70.0 + s2 * 6.0
-	out[Rig.WEAPON_F] = 100.0 + s2 * 5.0 - out[Rig.ARM_F] - out[Rig.ELBOW_F]
-	_level(out, 4.0 * s2)
+	var ph := phase * RUN_RATE
+	Rig.run(out, stance, ph, run_style)
+	var s1 := sin(ph + 0.5)
+	var s2 := sin(ph * 2.0 - 0.6)
+	out[Rig.TORSO] += 11.0 * s1
+	out[Rig.SPINE] -= 7.0 * s1
+	out[Rig.HEAD] -= 11.0 * sin(ph - 0.1)
+	out[Rig.HIPS] += 3.0 * s1
+	out[Rig.ARM_F] = 26.0 + 7.0 * s1 + 5.0 * s2
+	out[Rig.ELBOW_F] = 60.0 + 9.0 * s2
+	out[Rig.WEAPON_F] = 101.0 + 7.0 * s2 - out[Rig.ARM_F] - out[Rig.ELBOW_F]
+	var u := fposmod(ph / PI + 0.62, 1.0)                 # one hop of it for every one of his: a high one, a low one
+	var tall := 13.0 if fposmod(ph / PI + 0.62, 2.0) < 1.0 else 7.0
+	_hop = tall * maxf(0.0, 4.0 * u * (1.0 - u) - 0.12)
+	_flip = 0.0
+	_level(out, 5.0 * s2)
 
 
 ## The pan's turn about its handle stays what it is whatever the empty hand does.
@@ -1095,8 +1207,14 @@ func draw_front(ci: CanvasItem, j: Rig.Joints) -> void:
 			d = d.rotated(-TAU * air)
 			h = c - (Look.centre(h, d, j.s, wok, longer) - h)
 		Look.pan(ci, h, d, rad_to_deg(j.w_b), j.s, warm, wok, longer)
+		var of := open_frac(ci)
+		if hero or of >= 0.0:
+			# the egg: at home in the pan, or over it
+			var u := clampf((of - O_TOSS) / (O_CATCH - O_TOSS), 0.0, 1.0)
+			var hop := O_HIGH * 4.0 * u * (1.0 - u) if of >= 0.0 else _hop
+			Look.egg(ci, h, d, rad_to_deg(j.w_b), j.s, wok, longer, hop, 2.0 * u if of >= 0.0 else _flip)
 		if warm >= 1.0:
-			Look.steam(ci, Look.centre(h, d, j.s, wok, longer), 3, 9.0 if not wok else 12.0, j.s, G.t, Pal.COOK)
+			Look.steam(ci, Look.centre(h, d, j.s, wok, longer), 26.0 if not wok else 32.0, j.s, G.t, 0.0)
 	Look.hat(ci, j, awake, _sway if hero else 0.0, _puff - 0.45 * _pull if hero else 0.0)
 
 
@@ -1131,7 +1249,7 @@ func draw_world(ci: CanvasItem, p: Player) -> void:
 	for b in _burns:
 		if is_instance_valid(b.e) and not b.e.dead:
 			var at := b.e.position - p.position + Vector2(0.0, p.z - b.e.z - b.e.body_h * b.e.draw_scale + 6.0)
-			Look.steam(ci, at, 2, 11.0, 1.0, G.t + float(b.e.seed_id % 7) * 0.3, Pal.COOK)
+			Look.steam(ci, at, 21.0, 1.0, G.t, float(b.e.seed_id % 7))
 
 
 func _leg_draw_world(ci: CanvasItem) -> void:
@@ -1152,32 +1270,34 @@ func draw_accessory(ci: CanvasItem, j: Rig.Joints) -> void:
 	var d := (ax - back * 0.3).normalized()
 	Look.plate(ci, c - d * 33.0 * j.s, c, d, 13.5 * j.s, 42.0, warm, false, 4.4 * j.s, 1.6 * j.s)
 	if warm >= 1.0:
-		Look.steam(ci, c + back * 4.0 * j.s, 2, 8.0, j.s * 0.8, G.t, Pal.COOK)
+		Look.steam(ci, c + back * 4.0 * j.s, 17.0, j.s, G.t, 0.0)
 
 
 # --- effects (every G.fx call lives here) ---------------------------------------------------------------------------
+# His book (tools/fx/jobs/cook.py). The "hit" page is played by Touch, "start" / "stop" / "miss" by the player and Feel.
+static var A_SWING := Brush.art(&"cook", &"swing")
+static var A_CLANG := Brush.art(&"cook", &"clang")
+static var A_SPLASH := Brush.art(&"cook", &"splash")
+static var A_HISS := Brush.art(&"cook", &"hiss")
+static var A_LIFT := Brush.art(&"cook", &"lift")
 
-## A round flat ring on the floor, under everybody: there on the first frame, then it runs out.
-func _flat_ring(at: Vector2, r0: float, r1: float, w: float, life: float) -> void:
-	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
-		var k := 1.0 - pow(1.0 - t, 2.4)
-		var thick := w * (1.0 - t * t)
-		Ink.ring(ci, at, lerpf(r0, r1, k), thick + 4.0, Pal.DARK, 0.46)
-		Ink.ring(ci, at, lerpf(r0, r1, k), thick, Pal.COOK, 0.46), life, true)
+## Iron came down on the floor there: it rings, `r` px round.
+func _clang(at: Vector2, r: float, life: float) -> void:
+	G.fx.play(A_CLANG, at, Vector2.RIGHT, r, life, {"col": Pal.COOK, "under": true})
 
 
 ## 1. A flat crescent round the front, as wide as it is low. (Hot: a fatter one.)
 func _fx_fore(p: Player, reach: float) -> void:
 	_snd_clang(0.55, 1.15)
 	G.fx.slash(p.position + Vector2(0.0, -40.0), p.aim.angle() + 0.25 * float(p.facing), reach, 160.0,
-		{"col": Pal.COOK, "thick": 30.0 if hot() else 20.0, "life": 0.15, "sweep": -float(p.facing), "squash": 0.62, "follow": p})
+		{"col": Pal.COOK, "thick": 46.0 if hot() else 36.0, "life": 0.15, "sweep": -float(p.facing), "squash": 0.62, "follow": p, "art": A_SWING})
 
 
 ## 2. ... and one thrown up from the floor.
 func _fx_back(p: Player, reach: float) -> void:
 	_snd_clang(0.55, 1.3)
 	G.fx.slash(p.position + Vector2(0.0, -40.0), p.aim.angle() - 0.2 * float(p.facing), reach, 136.0,
-		{"col": Pal.COOK, "thick": 30.0 if hot() else 20.0, "life": 0.15, "sweep": -float(p.facing), "squash": 0.92, "follow": p})
+		{"col": Pal.COOK, "thick": 46.0 if hot() else 36.0, "life": 0.15, "sweep": -float(p.facing), "squash": 0.92, "follow": p, "art": A_SWING})
 	G.fx.dust(p.position + p.aim * 20.0, 3, 90.0)
 
 
@@ -1185,42 +1305,32 @@ func _fx_back(p: Player, reach: float) -> void:
 func _fx_bonk(p: Player, reach: float) -> void:
 	_snd_clang(1.0, 0.85)
 	var at := p.position + p.aim * reach * 0.8
-	_flat_ring(at, reach * 0.62, reach * 1.0, 17.0 if hot() else 13.0, 0.26)
+	_clang(at, reach * 0.8, 0.24)
+	if hot():
+		G.fx.play(A_HISS, at, Vector2.RIGHT, reach * 0.62, 0.3, {"col": Pal.COOK, "under": true})
 	G.fx.dust(at, 4, 130.0)
 	G.fx.kick(Vector2.DOWN, 5.0)
 
 
-## The pan is hot: three strokes of steam go up from it, larger than the ones that stay.
+## The pan is hot: it hisses, once, all round.
 func _fx_hot(p: Player) -> void:
 	Sfx.play(&"fuse", 0.55, 1.3)
 	if _leg:
 		return
-	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
-		if is_instance_valid(p) and not p.dead:
-			var c := p.to_world(Look.centre(p.j.hand(true), p.j.weapon_dir(true), 1.0, _wok()))
-			var k := 1.0 - pow(1.0 - minf(1.0, t / 0.5), 2.0)
-			for i in 3:
-				var x := (float(i) - 1.0) * 15.0
-				var y := -10.0 - 26.0 * k - (6.0 if i == 1 else 0.0)
-				var w := 5.0 if t < 0.7 else 5.0 * (1.0 - t) / 0.3
-				Ink.bow(ci, c + Vector2(x, y), c + Vector2(x * 1.4 + 9.0, y - 11.0), c + Vector2(x * 1.3 - 1.0, y - 22.0), w, Pal.COOK, w * 0.6), 0.32)
+	var c := p.to_world(Look.centre(p.j.hand(true), p.j.weapon_dir(true), 1.0, _wok()))
+	G.fx.play(A_HISS, c, Vector2.RIGHT, 46.0, 0.34, {"col": Pal.COOK, "follow": p})
 
 
-## 옮겨붙는 불: a stroke from the one that died to each it sets on fire.
+## 옮겨붙는 불: it spits from the one that died to each it sets on fire.
 func _fx_jump(from: Enemy, to: Enemy) -> void:
 	var a := from.chest()
 	var b := to.chest()
-	var top := a.lerp(b, 0.5) + Vector2(0.0, -44.0)
-	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
-		var u1 := minf(1.0, t / 0.55)
-		var u0 := clampf((t - 0.35) / 0.65, 0.0, 1.0)
-		var p0 := a.lerp(top, u0).lerp(top.lerp(b, u0), u0)
-		var p1 := a.lerp(top, u1).lerp(top.lerp(b, u1), u1)
-		Ink.bow(ci, p0, p0.lerp(p1, 0.5) + Vector2(0.0, -20.0 * (u1 - u0)), p1, 3.0, Pal.COOK, 7.0), 0.26)
+	G.fx.play_line(A_SWING, a, b, 26.0, 0.22, {"col": Pal.COOK})
+	G.fx.play(A_HISS, b, Vector2.RIGHT, 34.0, 0.26, {"col": Pal.COOK, "under": true})
 
 
 func _fx_drag(e: Enemy, dir: Vector2, far: float) -> void:
-	G.fx.thrust(e.chest() - dir * 26.0, e.chest() + dir * far * 0.6, 9.0, Pal.COOK, 0.12)
+	G.fx.play_line(A_SWING, e.chest() - dir * 26.0, e.chest() + dir * far * 0.6, 20.0, 0.14, {"col": Pal.COOK, "under": true})
 
 
 ## The great pan. It grows out of the one in his hands in three frames, lies under them when the blow lands,
@@ -1275,36 +1385,36 @@ func _paint_big(ci: CanvasItem, p: Player, u: float, i: int, toss: bool) -> void
 		lerpf(4.4, 9.0, k), 2.0)
 
 
-## The shove: the great pan is the picture; round it a flat ring, and a stroke under each body that shoots up.
+## The shove: the great pan is the picture and they are what flies out of it; the air goes up under each body.
 func _fx_scoop(p: Player, r: float) -> void:
 	_snd_clang(1.0, 0.8)
 	var fx := G.fx
-	_flat_ring(_big_at(p), r * 0.44, r * 0.62, 12.0, 0.24)
+	_clang(_big_at(p), r * 0.6, 0.22)
 	fx.dust(p.position + p.aim * 40.0, 6, 160.0)
 	fx.kick(Vector2.UP, 8.0)
 	fx.shake(0.25)
-	_fx_rise()
+	G.world.defer(0.02, _fx_rise)
 
 
 func _fx_rise() -> void:
-	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
-		for f in _fly:
-			if f.spin == 0.0 or not is_instance_valid(f.e) or f.e.dead or f.t > 0.3:
-				continue
-			var foot := f.e.position + Vector2(0.0, -f.e.z + 4.0)
-			var low := f.e.z * lerpf(0.85, 0.2, minf(1.0, t * 1.4))
-			for q in 2:
-				var x := (float(q) - 0.5) * f.e.radius * 1.1
-				Ink.taper(ci, foot + Vector2(x, low), foot + Vector2(x, 0.0), 1.6, 5.0, Pal.COOK), 0.26)
+	var i := 0
+	for f in _fly:
+		if f.spin == 0.0 or not is_instance_valid(f.e) or f.e.dead or f.t > 0.3:
+			continue
+		G.fx.play(A_LIFT, f.e.position + Vector2(0.0, 2.0), Vector2.RIGHT, 40.0 + f.e.radius * 0.8, 0.22, {"col": Pal.COOK, "under": true, "hand": i % 2})
+		i += 1
 
 
-## They are back in the pan: a flat ring, a burst under the heap.
+## They are back in the pan: it rings all round, and what they lie in goes up at the sides.
 func _fx_drop(p: Player, at: Vector2, again: bool) -> void:
 	_snd_clang(1.2, 0.7 if not again else 0.9)
 	Sfx.play(&"boss_slam", 0.35 if again else 0.55, 1.5)
 	var fx := G.fx
 	var r := HEAP_R * p.area()
-	_flat_ring(_big_at(p), r * 1.0, r * (1.7 if not again else 1.35), 16.0 if not again else 11.0, 0.3)
+	_clang(_big_at(p), r * (1.65 if not again else 1.3), 0.28)
+	fx.play(A_SPLASH, _big_at(p) - Vector2(0.0, 4.0), Vector2(-p.facing, 0.0), r * (0.95 if not again else 0.75), 0.3, {"col": Pal.COOK, "under": true, "flip": p.facing > 0, "hand": 0})
+	if hot() and not again:
+		fx.play(A_HISS, _big_at(p), Vector2.RIGHT, r * 1.3, 0.34, {"col": Pal.COOK, "under": true})
 	fx.dust(at + Vector2(0.0, 8.0), 6, 190.0)
 	fx.kick(Vector2.UP if again else Vector2.DOWN, 9.0)
 	fx.shake(0.2 if again else 0.4)
@@ -1329,34 +1439,33 @@ func _fx_leg_smack(p: Player) -> void:
 		var s := 1.35 if t < 0.82 else 1.35 * (1.0 - (t - 0.82) / 0.3)
 		Look.plate(ci, butt, butt + dir * (far * 0.62 + 14.0), dir, 20.0 * s, lerpf(12.0, 64.0, u) * side, 0.0, false, 5.4 * s, 2.0)
 		if t > 0.34 and t < 0.62:
-			Ink.crescent(ci, c, far * 1.55, d.angle() - 1.5 * side, d.angle() + 0.1 * side, 13.0 * (1.0 - (t - 0.34) / 0.4), Pal.COOK), 0.28)
+			Brush.arc(ci, A_SWING, clampi(int((t - 0.34) / 0.07), 0, 3), 0, c, far * 1.42, d.angle() - 1.6 * side, d.angle() + 0.12 * side, 34.0, Pal.COOK), 0.28)
 
 
 func _fx_cine_begin(p: Player) -> void:
 	G.fx.dim(0.6)
 	G.fx.letterbox(true)
 	G.fx.base_zoom = 1.25
-	G.fx.ring(p.position, 160.0, 24.0, 0.25, Pal.COOK, 5.0)
+	G.fx.dust(p.position, 4, 90.0)
 
 
 func _fx_cine_hat(p: Player) -> void:
 	var at := p.to_world(p.j.p[Rig.J_HEAD]) + Vector2(0.0, -42.0)
-	G.fx.burst(at, 66.0, Pal.COOK, Pal.LIGHT, 0.16)
-	G.fx.sparks(at, Vector2.UP, 8, Pal.COOK, 420.0, 1.6, 0.26, 4.0)
+	G.fx.play(A_HISS, at + Vector2(0.0, 10.0), Vector2.RIGHT, 58.0, 0.32, {"col": Pal.COOK, "under": true})      # (behind the hat, never over his face)
 	G.fx.shake(0.3)
 
 
 func _fx_cine_wok(p: Player) -> void:
 	var at := p.to_world(p.j.hand(true))
-	G.fx.ring(at + Vector2(-34.0 * p.facing, -8.0), 14.0, 46.0, 0.16, Pal.COOK, 6.0, 1.0)
+	G.fx.play_arc(A_SWING, at + Vector2(-20.0 * p.facing, -8.0), 40.0, -2.6 if p.facing > 0 else -0.54, 1.2 if p.facing > 0 else -4.34, 26.0, 0.16, {"col": Pal.COOK, "under": true})
 
 
 func _fx_cine_slam(p: Player) -> void:
 	var at := p.position + Vector2(p.facing * 74.0, -6.0)
 	G.fx.base_zoom = 1.0
-	G.fx.burst(at, 70.0, Pal.COOK, Pal.LIGHT, 0.16, 0.6)
-	G.fx.ring(p.position, 30.0, 560.0, 0.34, Pal.COOK, 12.0, 1.0)
-	G.fx.ring(p.position, 20.0, 380.0, 0.4, Pal.DARK, 6.0, 1.0)
+	_clang(at, 250.0, 0.4)
+	G.fx.play(A_SPLASH, at, Vector2(p.facing, 0.0), 118.0, 0.34, {"col": Pal.COOK, "under": true, "flip": p.facing < 0, "hand": 0})
+	G.fx.play(A_HISS, at, Vector2.RIGHT, 170.0, 0.46, {"col": Pal.COOK, "under": true})
 	G.fx.dust(at, 8, 200.0)
 	G.fx.shake(0.9)
 	G.fx.flash(Pal.LIGHT, 0.4, 0.2)

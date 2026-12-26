@@ -77,7 +77,16 @@ static var SIDE_WOK: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
 ]), 3)
 
 static var _hat: PackedVector2Array = PackedVector2Array()
-static var _st: PackedVector2Array = PackedVector2Array()
+
+static var A_STEAM := Brush.art(&"cook", &"steam")
+## The egg, seen from above, in parts of its size: it ran a little before it set.
+static var EGG_U: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
+	Vector2(1.2, -0.1), Vector2(0.82, 0.42), Vector2(0.3, 0.74), Vector2(-0.3, 1.06), Vector2(-0.86, 0.72), Vector2(-0.94, 0.02),
+	Vector2(-0.66, -0.66), Vector2(-0.12, -0.74), Vector2(0.38, -1.06), Vector2(0.9, -0.76),
+]), 2)
+static var YOLK_U: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
+	Vector2(1.0, 0.0), Vector2(0.62, 0.8), Vector2(-0.2, 0.98), Vector2(-0.92, 0.5), Vector2(-0.94, -0.4), Vector2(-0.3, -0.98), Vector2(0.6, -0.8),
+]), 2)
 
 
 ## `sway` bends the hat: its top trails behind (-) or runs ahead (+) of the head, in parts of its height.
@@ -166,17 +175,27 @@ static func plate(ci: CanvasItem, butt: Vector2, c: Vector2, d: Vector2, r: floa
 			Ink.form(ci, INSIDE_U, at + along * 0.03 - across * 0.03, along * g, across * g, Pal.COOK, Pal.COOK, r * 0.07)
 
 
-## Steam: `n` short waved strokes that climb from `at`, each on its own beat.
-static func steam(ci: CanvasItem, at: Vector2, n: int, wide: float, s: float, t: float, col: Color) -> void:
-	if _st.size() != 7:
-		_st.resize(7)
-	for i in n:
-		var u := fposmod(t * 1.15 + float(i) * 0.37, 1.0)
-		var x := (float(i) - float(n - 1) * 0.5) * wide
-		var y0 := -4.0 - 12.0 * u
-		var tall := 13.0 * minf(1.0, u * 4.0)
-		for q in 7:
-			var v := float(q) / 6.0
-			_st[q] = at + Vector2(x + sin(v * 5.2 + u * 3.0 + float(i)) * 2.6, y0 - tall * v) * s
-		var w := 2.8 * s * (1.0 if u < 0.7 else (1.0 - u) / 0.3)
-		Ink.path(ci, _st, w, col, w * 0.7, 7, true)
+## Steam over something hot at `at`, about 2 * `r` high: his book's page, on and on. `beat` = another start for each.
+static func steam(ci: CanvasItem, at: Vector2, r: float, s: float, t: float, beat: float) -> void:
+	Brush.put(ci, A_STEAM, int(t * 9.0 + beat) % 4, 0, at, Vector2.RIGHT, r * s, Pal.COOK)
+
+
+## What is in the pan he holds (see pan()): an egg. `hop` px over the pan; `flip` = how often it has turned over.
+static func egg(ci: CanvasItem, h: Vector2, d: Vector2, roll: float, s: float, awake: bool, longer: float, hop: float, flip: float) -> void:
+	var a := deg_to_rad(clampf(roll, -88.0, 88.0))
+	var k := maxf(cos(a), 0.1)
+	if k < 0.2 and hop < 1.0:
+		return                              # (he shows us the side of the pan)
+	var u := Vector2(d.y, -d.x)
+	var r := (R_WOK if awake else R_PAN) * s
+	var c := centre(h, d, s, awake, longer) - u * (DEEP_WOK if awake else DEEP_PAN) * s * sin(a) * 0.12 + d * r * 0.16
+	c.y -= hop * s
+	var turn := cos(flip * TAU)
+	# on its way it leaves the pan's plane and comes back to it
+	var air := smoothstep(0.0, 14.0, hop)
+	var across := lerpf(k, maxf(absf(turn), 0.3) * 0.62, air) * 0.5 * r
+	var along := d.lerp(Vector2(signf(d.x) if absf(d.x) > 0.1 else 1.0, 0.0), air).normalized()
+	var by := Vector2(along.y, -along.x) * across
+	Ink.form(ci, EGG_U, c, along * r * 0.56, by, Pal.LIGHT, Pal.DARK, 2.4 * s)
+	if turn > 0.25:
+		Ink.form(ci, YOLK_U, c - along * r * 0.13 + by * 0.2, along * r * 0.27, by * 0.5, Pal.COOK, Pal.COOK, 1.0)

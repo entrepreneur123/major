@@ -2029,11 +2029,11 @@ func _fx_cine_kneel(p: Player, t0: float) -> void:
 		var beat := maxf(0.0, 1.0 - absf(t - 0.66) / 0.09) + 1.3 * maxf(0.0, 1.0 - absf(t - 0.84) / 0.09)        # the two heartbeats go through it
 		var rx := 120.0 * grow * (1.0 - 0.45 * rise) * (1.0 + 0.2 * beat)
 		if rx > 8.0:
-			Brush.put(ci, A_POOL, 1 + int(t * 9.0) % 2, 0, at, Vector2.RIGHT, rx * 0.66, Pal.NINJA)
+			Brush.put(ci, A_POOL, 1 + int(t * 9.0) % 2, 0, at, Vector2.RIGHT, rx * 0.54, Pal.NINJA)
 		if rise > 0.0:
 			var back := Vector2(-sx * 34.0 * (1.0 - slam), -10.0 * (1.0 - slam))
 			var sc := lerpf(1.0, 0.77, slam)
-			ci.draw_set_transform(at + back + Vector2(0.0, 60.0 * (1.0 - rise)), 0.0, Vector2(sx * sc, sc * rise))
+			ci.draw_set_transform(at + back + Vector2(0.0, 8.0 * (1.0 - rise)), 0.0, Vector2(sx * sc * lerpf(0.45, 1.0, rise), sc * rise))      # (drawn up out of it, narrow at first: no feet below the pool)
 			Rig.draw_flat(ci, jj, Pal.DARK)
 			ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	G.fx.custom(paint, 1.2, true)
