@@ -16,7 +16,7 @@ extends RefCounted
 ## Use:  advance() once per shown frame, then layout(); the job draws lk / ld with link() / block().
 ## No allocations after _init.
 
-const MAX_N := 52
+const MAX_N := 64              # links: 긴 사슬 at the area cap, awakened, still reaches
 const LINK := 10.5            # px between link centres
 const SIDE := 7.0             # half side of a link square (every second link: the ones seen face on)
 const BAR := 3.6              # ink width of the links between them (seen edge on)
@@ -253,6 +253,9 @@ func _sub(a: Vector2, g: Vector2, drive: float, fast: float, h: float, floor_y: 
 
 ## The links as they are drawn, in figure space (`origin` = the hero's feet on screen, x mirrored
 ## by `face`, `zoff` = his height off the ground). Each link is turned along its two neighbours.
+## A chain in full flight is measured from the weight inward, and what does not come out even used to show
+## as a hole between the fist and the first link (up to 20 px, more on a long chain): here it is shared out
+## over all the links, about a pixel each. Only the picture moves; the simulation keeps its own points.
 func layout(origin: Vector2, face: float, zoff: float) -> void:
 	lcount = 0
 	if m < 2:
@@ -263,8 +266,12 @@ func layout(origin: Vector2, face: float, zoff: float) -> void:
 	if td.length_squared() > 0.0001:
 		td = td.normalized()
 		tip_dir = Vector2(td.x * face, td.y)
+	var gap := hand - pts[m - 1]
+	var far := gap.length()
+	gap = gap * ((far - rem) / far) if far > rem + 0.5 else Vector2.ZERO
+	var share := gap / float(m - 1)
 	for i in range(1, m):
-		var w := pts[i]
+		var w := pts[i] + share * float(i)
 		var t := pts[i - 1] - (pts[i + 1] if i < m - 1 else hand)
 		if t.length_squared() < 0.0001:
 			t = pts[i - 1] - w

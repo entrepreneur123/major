@@ -18,6 +18,10 @@ extends Job
 ## heavier hit, drawn in the job colour.
 ## Awakening 유성추: the tail end gets its own weight. Both ends fly: every sweep is answered by
 ## the other end on the far side, the whirl hits all round twice, the slam lands twice.
+##
+## JOB-ONLY AUGMENTS (traits()): brace, long, heavy, bind, gather, haul, pile, roam. Each is read where its
+## rule applies (has_trait) and shows on the chain itself: a longer chain, a bigger weight, links round a
+## foot. Without one of them every number below is the one the job always had.
 
 const Links := preload("res://src/jobs/chain_links.gd")
 
@@ -55,7 +59,27 @@ const T_WHIRL_B := 0.52
 const T_SLAM := 0.44
 const T_SLAM2 := 0.53
 
-const TR_BRACE := 0.50           # 전용 회전 방어: damage cut while the storm winds up
+# job-only augments (전용 증강)
+const TR_BRACE := 0.50           # 회전 방어: damage cut while the storm winds up
+const TR_LONG := 1.25            # 긴 사슬: reach of the basics and of the storm
+const TR_LONG_REST := 17.0       # ... and this much more chain hangs from his fist at rest
+const TR_HEAVY := 2.0            # 무거운 추: what a TIP hit is worth (instead of TIP_MULT)
+const TR_HEAVY_K := 1.45         # ... and the size the weight is drawn at
+const TR_BIND := 0.40            # 발 묶기: a TIP hit takes this much off the walk ...
+const TR_BIND_BOSS := 0.20       # ... of a boss: this much
+const TR_BIND_T := 1.5
+const TR_GATHER := 80.0          # 끌어모으기: px the whirl drags a body toward the aimed one
+const TR_GATHER_GAP := 30.0      # ... it stops this far (edge to edge) from it
+const TR_HAUL := 0.70            # 추 당겨 오기: the slammed weight on its way back
+const TR_HAUL_R := 30.0          # half width of that way
+const TR_HAUL_PULL := 40.0
+const TR_HAUL_KNOCK := 12.0      # ... so the slam itself no longer throws them out of its way
+const T_HAUL := 0.745
+const TR_PILE := 0.20            # 모아 찍기: the storm's slam, per enemy the whirl has passed over ...
+const TR_PILE_MAX := 1.00        # ... at most
+const TR_ROAM_MOVE := 1.0        # 돌면서 달리기: the storm's movement multiplier until the slam
+const SK_MOVE := 0.4             # ... which is this without it, and after the slam
+const BIND := &"chain_bind"      # meta on an enemy: until when its feet are bound
 const SK_DUR := 1.7
 const SK_T_SLAM := 0.643
 const SK_TICKS: Array[float] = [0.13, 0.19, 0.25, 0.31, 0.37, 0.43, 0.49]
@@ -128,6 +152,18 @@ static var P_SLAM: PackedFloat32Array = PackedFloat32Array([
 	0.57, -718.0, -0.95, E_DROP, 0.12,       # ... and lies
 	0.68, -718.0, -0.95, E_LIN, 0.12,
 	0.80, -716.0, -0.55, E_IN, 0.55,         # snatched back off the ground
+	1.00, -700.0, 0.30, E_OUT, 0.45,
+])
+## The slam of 추 당겨 오기: the same, but the weight is hauled ALL the way back to him.
+static var P_SLAM_HAUL: PackedFloat32Array = PackedFloat32Array([
+	0.00, 0.0, 0.0, E_LIN, 3.8,
+	0.12, -180.0, 0.50, E_LIN, 3.8,
+	0.32, -550.0, 0.44, E_SPIN, 4.1,
+	0.44, -720.0, -1.0, E_SLAM, 0.12,
+	0.50, -719.0, -0.97, E_OUT, 0.8,
+	0.57, -718.0, -0.95, E_DROP, 0.12,
+	0.66, -718.0, -0.95, E_LIN, 0.12,
+	0.80, -717.0, -0.20, E_IN, 0.45,         # torn off the ground and home, along the ground
 	1.00, -700.0, 0.30, E_OUT, 0.45,
 ])
 static var P_STORM: PackedFloat32Array = PackedFloat32Array([
@@ -300,6 +336,7 @@ class Shot:
 	var b_mv := Vector2.ZERO
 	var twin: bool = false        # the second chain carries a weight
 	var acc: bool = false         # a legacy chain on another job: no tail, no hat
+	var wk: float = 1.0           # size of the weights (무거운 추, 모아 찍기)
 
 	func _init() -> void:
 		a_lk.resize(Links.MAX_N)
@@ -341,6 +378,7 @@ class Shot:
 			b_sm[i] = o.b_sm[i]
 		twin = o.twin
 		acc = o.acc
+		wk = o.wk
 
 
 var _ca: Links = Links.new()          # the chain: fist → weight
@@ -396,6 +434,9 @@ var _hat_seen := Vector2.ZERO
 var _hat_live: bool = false
 var _sm_t := PackedFloat32Array()     # smear scratch: time and distance flown at each coarse sample
 var _sm_d := PackedFloat32Array()
+var _pile: Dictionary = {}            # 모아 찍기: instance ids the running storm has passed over
+var _weight_shown: float = 1.0        # the weight's size, eased
+var _bind_node: Node2D = null         # 발 묶기: draws the links round bound feet
 
 
 func _init() -> void:
@@ -634,11 +675,20 @@ func _twin() -> bool:
 
 # --- actions -----------------------------------------------------------------------------------------------
 
+## How far the chain reaches, as a multiple of its plain length: the area stat, and 긴 사슬.
+func _span(p: Player) -> float:
+	return p.area() * TR_LONG if has_trait(&"long") else p.area()
+
+
+func _tip_mult() -> float:
+	return TR_HEAVY if has_trait(&"heavy") else TIP_MULT
+
+
 func basic(_p: Player, idx: int) -> Dictionary:
 	var i := clampi(idx, 0, 3)
 	var a := {
 		"id": [&"chain_sweep", &"chain_back", &"chain_whirl", &"chain_slam"][i], "kind": &"basic", "dur": S_DUR[i], "aspd": true,
-		"move": 0.86, "aim_pose": 0.0, "aim_range": R_BASIC * 1.5, "strike_t": S_AIM[i], "cancel": S_CANCEL[i], "blend": 0.034,
+		"move": 0.86, "aim_pose": 0.0, "aim_range": R_BASIC * 1.5 * (TR_LONG if has_trait(&"long") else 1.0), "strike_t": S_AIM[i], "cancel": S_CANCEL[i], "blend": 0.034,
 		"on_end": _release,
 	}
 	match i:
@@ -661,31 +711,33 @@ func basic(_p: Player, idx: int) -> Dictionary:
 			a["events"] = [{"t": 0.33, "fn": _snd_whirl}, {"t": T_SLAM, "fn": _hit_slam}]
 			if awakened:
 				a["events"].append({"t": T_SLAM2, "fn": _hit_slam2})
+			if has_trait(&"haul"):
+				a["events"].append({"t": T_HAUL, "fn": _hit_haul})
 	return a
 
 
 func _start_sweep(p: Player) -> void:
-	_begin(p, P_SWEEP, R_BASIC * p.area(), S_AIM[0], S_LEAD[0], 1, 1.0)
+	_begin(p, P_SWEEP, R_BASIC * _span(p), S_AIM[0], S_LEAD[0], 1, 1.0)
 
 
 func _start_back(p: Player) -> void:
-	_begin(p, P_BACK, R_BASIC * p.area(), S_AIM[1], S_LEAD[1], 1, 1.0)
+	_begin(p, P_BACK, R_BASIC * _span(p), S_AIM[1], S_LEAD[1], 1, 1.0)
 	_raise0 = 0.36                  # the lash goes on round over his head: the hand goes up with it
 
 
 func _start_whirl(p: Player) -> void:
-	_begin(p, P_WHIRL, R_BASIC * p.area(), S_AIM[2], S_LEAD[2], 1, -2.0)
+	_begin(p, P_WHIRL, R_BASIC * _span(p), S_AIM[2], S_LEAD[2], 1, -2.0)
 	_raise0 = -0.2
 	_raise1 = 0.9
 
 
 func _start_slam(p: Player) -> void:
-	var reach := R_BASIC * p.area()
+	var reach := R_BASIC * _span(p)
 	_slam_d = 0.84
 	var e := p.aim_target
 	if is_instance_valid(e) and not e.dead:
 		_slam_d = clampf(p.position.distance_to(e.position) / reach, 0.5, 0.94)
-	_begin(p, P_SLAM, reach, S_AIM[3], S_LEAD[3], 2, -2.0)
+	_begin(p, P_SLAM_HAUL if has_trait(&"haul") else P_SLAM, reach, S_AIM[3], S_LEAD[3], 2, -2.0)
 	_raise0 = -0.2
 	_raise1 = 0.34
 	_raise_fall = 0.09
@@ -833,9 +885,11 @@ func _strike_arc(p: Player, reach: float, mid: float, half: float, mult: float, 
 		h.swing_id = _swing
 		n += p.world.strike_list(_hit_a, h)
 	if not _hit_b.is_empty():
-		var ht := Hit.make(&"basic", mult * TIP_MULT, feel_tip).with_tag(tag).with_origin(org).with_knock(knock).with_accent(Pal.CHAIN)
+		var ht := Hit.make(&"basic", mult * _tip_mult(), feel_tip).with_tag(tag).with_origin(org).with_knock(knock).with_accent(Pal.CHAIN)
 		ht.swing_id = _swing
 		n += p.world.strike_list(_hit_b, ht)
+		if has_trait(&"bind"):
+			_bind(p)
 	return n
 
 
@@ -871,7 +925,7 @@ func _land(p: Player, n: int) -> void:
 
 func _hit_sweep(p: Player) -> void:
 	_swing = p.begin_swing(&"chain_sweep")
-	var reach := R_BASIC * p.area()
+	var reach := R_BASIC * _span(p)
 	_land(p, _strike_arc(p, reach, _aim_a, deg_to_rad(115.0), 0.55, &"chain_sweep", &"light", &"medium", 40.0, _hs))
 	if awakened:
 		_strike_arc(p, reach * 0.94, _aim_a + PI, deg_to_rad(76.0), 0.4, &"chain_sweep_b", &"light", &"medium", 30.0, _hs)
@@ -879,7 +933,7 @@ func _hit_sweep(p: Player) -> void:
 
 func _hit_back(p: Player) -> void:
 	_swing = p.begin_swing(&"chain_back")
-	var reach := R_BASIC * p.area()
+	var reach := R_BASIC * _span(p)
 	_land(p, _strike_arc(p, reach, _aim_a, deg_to_rad(115.0), 0.55, &"chain_back", &"light", &"medium", 40.0, -_hs))
 	if awakened:
 		_strike_arc(p, reach * 0.94, _aim_a + PI, deg_to_rad(72.0), 0.4, &"chain_back_b", &"light", &"medium", 30.0, -_hs)
@@ -887,62 +941,129 @@ func _hit_back(p: Player) -> void:
 
 func _hit_whirl_a(p: Player) -> void:
 	_swing = p.begin_swing(&"chain_whirl")
-	var reach := R_BASIC * p.area()
+	var reach := R_BASIC * _span(p)
 	if awakened:
 		_land(p, _strike_arc(p, reach, _aim_a, PI, 0.5, &"chain_whirl", &"light", &"medium", 46.0, -_hs))
 	else:
 		_land(p, _strike_arc(p, reach, _aim_a, PI * 0.5, 0.7, &"chain_whirl", &"light", &"medium", 46.0, -_hs))
+	if has_trait(&"gather"):
+		_gather(p, reach)
 
 
 func _hit_whirl_b(p: Player) -> void:
-	var reach := R_BASIC * p.area()
+	var reach := R_BASIC * _span(p)
 	if awakened:
 		_land(p, _strike_arc(p, reach, _aim_a + PI, PI, 0.5, &"chain_whirl_b", &"light", &"medium", 46.0, -_hs))
 	else:
 		_land(p, _strike_arc(p, reach, _aim_a + PI, PI * 0.5, 0.7, &"chain_whirl", &"light", &"medium", 46.0, -_hs))
+	if has_trait(&"gather"):
+		_gather(p, reach)
 
 
 func _hit_slam(p: Player) -> void:
 	_swing = p.begin_swing(&"chain_slam")
-	var reach := R_BASIC * p.area()
+	var reach := R_BASIC * _span(p)
 	_slam_at = p.position + Vector2(cos(_aim_a), sin(_aim_a)) * (_slam_d * reach)
 	var r := R_SLAM * sqrt(p.area())
 	_fx_slam(_slam_at, r, false)
 	var h := Hit.make(&"basic", 1.5, &"heavy").with_tag(&"chain_slam").with_origin(_slam_at - Vector2(cos(_aim_a), sin(_aim_a)) * 30.0)
-	h.with_knock(78.0, 24.0).with_accent(Pal.CHAIN)
+	h.with_knock(TR_HAUL_KNOCK if has_trait(&"haul") else 78.0, 24.0).with_accent(Pal.CHAIN)
 	h.swing_id = _swing
 	p.world.strike_circle(_slam_at, r, h)
 
 
 func _hit_slam2(p: Player) -> void:
-	var reach := R_BASIC * p.area()
+	var reach := R_BASIC * _span(p)
 	var ang := _aim_a + deg_to_rad(26.0) * _hs
 	var at := p.position + Vector2(cos(ang), sin(ang)) * (minf(_slam_d + 0.08, 1.0) * reach)
 	var r := R_SLAM * sqrt(p.area())
 	_fx_slam(at, r, false)
 	var h := Hit.make(&"basic", 0.8, &"medium").with_tag(&"chain_slam_b").with_origin(at - Vector2(cos(ang), sin(ang)) * 30.0)
-	h.with_knock(60.0, 20.0).with_accent(Pal.CHAIN)
+	h.with_knock(TR_HAUL_KNOCK if has_trait(&"haul") else 60.0, 20.0).with_accent(Pal.CHAIN)
 	h.swing_id = _swing
 	p.world.strike_circle(at, r, h)
+
+
+## 추 당겨 오기: the weight is torn off the ground and hauled home; what lies on its way is struck once
+## more and comes along a little. The way is the line from the spot it landed on to where he is NOW.
+func _hit_haul(p: Player) -> void:
+	var to := p.position
+	Sfx.play(&"swing_heavy", 0.7, 1.15)
+	_fx_haul(p, _slam_at)
+	var list := p.world.enemies_in_capsule(_slam_at, to, TR_HAUL_R * sqrt(p.area()))
+	if list.is_empty():
+		return
+	var h := Hit.make(&"basic", TR_HAUL, &"medium").with_tag(&"chain_haul").with_origin(_slam_at).with_knock(0.0).with_accent(Pal.CHAIN)
+	h.swing_id = _swing
+	p.world.strike_list(list, h)
+	for e in list:
+		_drag(e, to, TR_HAUL_PULL, SK_KEEP)
+
+
+## Drag one body `px` toward `to`, never closer to it than `keep`. Elites half, bosses and armoured not at all.
+func _drag(e: Enemy, to: Vector2, px: float, keep: float) -> void:
+	if not is_instance_valid(e) or e.dead or e.is_boss or e.armored():
+		return
+	var v := to - e.position
+	var d := v.length()
+	if d <= keep + 4.0:
+		return
+	e.knockback(v / d, minf(px, d - keep) * (0.5 if e.is_elite else 1.0))
+	_fx_pull(e, v / d)
+
+
+## 끌어모으기: the bodies the whirl has just struck come together beside the one it is aimed at (where the
+## slam that follows will land). Nobody is dragged across the hero. Awakened, the whirl passes everybody
+## twice: half the way each time.
+func _gather(p: Player, reach: float) -> void:
+	var px := TR_GATHER * (0.5 if awakened else 1.0)
+	var at := p.position + Vector2(cos(_aim_a), sin(_aim_a)) * (reach * 0.8)
+	var mid: Enemy = p.aim_target if is_instance_valid(p.aim_target) and not p.aim_target.dead else null
+	if mid != null:
+		at = mid.position
+	for list: Array[Enemy] in [_hit_a, _hit_b]:
+		for e in list:
+			if not is_instance_valid(e) or e == mid:
+				continue
+			if Mx.seg_dist(p.position, e.position, e.position.move_toward(at, px)) < SK_KEEP * 0.75:
+				continue
+			_drag(e, at, px, TR_GATHER_GAP + e.radius + (mid.radius if mid != null else 0.0))
+
+
+## 발 묶기: the ones the TIP has just struck walk slower for a while, a turn of chain round their feet.
+func _bind(p: Player) -> void:
+	for e in _hit_b:
+		if not is_instance_valid(e) or e.dead:
+			continue
+		e.add_slow(1.0 - (TR_BIND_BOSS if e.is_boss else TR_BIND), TR_BIND_T)
+		e.set_meta(BIND, G.t + TR_BIND_T)
+	if not is_instance_valid(_bind_node):
+		_bind_node = Bound.new()
+		p.world.add_extra(_bind_node)
 
 
 # --- 쇠사슬 폭풍 ---------------------------------------------------------------------------------------------
 
 func skill(_p: Player) -> Dictionary:
 	var ev: Array = [{"t": 0.0, "fn": _storm_cast}, {"t": 0.59, "fn": _snd_whirl}, {"t": SK_T_SLAM, "fn": _storm_slam}]
+	if has_trait(&"pile"):
+		for i in SK_TICKS.size():
+			ev.insert(1 + i, {"t": SK_TICKS[i], "fn": _pile_tick})     # events run in the order of this list
 	for t in SK_TICKS:
 		ev.append({"t": t, "fn": _storm_tick})
 	if awakened:
 		ev.append({"t": SK_T_SLAM + 0.075, "fn": _storm_slam2})
 	return {
-		"id": &"chain_storm", "kind": &"skill", "dur": SK_DUR, "aspd": false, "pose_fn": _pose_storm, "move": 0.4,
-		"aim_pose": 0.0, "aim_range": R_STORM * 1.4, "strike_t": 0.6, "cancel": 0.8, "dash_cancel": false, "blend": 0.05,
+		"id": &"chain_storm", "kind": &"skill", "dur": SK_DUR, "aspd": false, "pose_fn": _pose_storm,
+		"move": TR_ROAM_MOVE if has_trait(&"roam") else SK_MOVE,
+		"aim_pose": 0.0, "aim_range": R_STORM * 1.4 * (TR_LONG if has_trait(&"long") else 1.0), "strike_t": 0.6, "cancel": 0.8, "dash_cancel": false, "blend": 0.05,
 		"armor": [0.0, 0.7], "on_start": _start_storm, "on_end": _release, "events": ev,
 	}
 
 
 func _start_storm(p: Player) -> void:
 	_slam_d = 0.46
+	_pile.clear()
 	_begin(p, P_STORM, _storm_reach(p), 0.6, 0.02, 1)
 	_raise0 = 0.03
 	_raise1 = 0.60
@@ -950,7 +1071,7 @@ func _start_storm(p: Player) -> void:
 
 
 func _storm_reach(p: Player) -> float:
-	return R_STORM * p.area() * (1.12 if awakened else 1.0)
+	return R_STORM * _span(p) * (1.12 if awakened else 1.0)
 
 
 func _storm_cast(p: Player) -> void:
@@ -971,21 +1092,30 @@ func _storm_tick(p: Player) -> void:
 	h.origin = p.position
 	p.world.strike_list(list, h)
 	for e in list:
-		if not is_instance_valid(e) or e.dead or e.is_boss or e.armored():
-			continue
-		var v := p.position - e.position
-		var d := v.length()
-		if d > SK_KEEP + 4.0:
-			e.knockback(v / d, minf(SK_PULL, d - SK_KEEP) * (0.5 if e.is_elite else 1.0))
-			_fx_pull(e, v / d)
+		_drag(e, p.position, SK_PULL, SK_KEEP)
+
+
+## 모아 찍기: whoever the whirling chain has passed over so far counts for the slam, once each.
+func _pile_tick(p: Player) -> void:
+	for e: Enemy in p.world.enemies_in_circle(p.position, _path(p.act_frac()).y * _reach + 18.0):
+		if e.targetable:
+			_pile[e.get_instance_id()] = true
+
+
+## ... and what that slam is worth (1 without the augment).
+func _pile_mult() -> float:
+	return 1.0 + minf(TR_PILE * float(_pile.size()), TR_PILE_MAX) if has_trait(&"pile") else 1.0
 
 
 func _storm_slam(p: Player) -> void:
+	if has_trait(&"roam") and p.acting():
+		p.act["move"] = SK_MOVE          # the run ends where the weight comes down (skill() made this table)
+		p.act["legs"] = false
 	var r := _storm_reach(p)
 	var dirv := Vector2(cos(_aim_a), sin(_aim_a))
 	var at := p.position + dirv * (_slam_d * _reach)
 	_fx_storm_slam(p, at, r)
-	var h := Hit.make(&"skill", SK_SLAM_MULT, &"blast").with_tag(&"chain_storm").with_knock(150.0, 96.0).with_accent(Pal.CHAIN)
+	var h := Hit.make(&"skill", SK_SLAM_MULT * _pile_mult(), &"blast").with_tag(&"chain_storm").with_knock(150.0, 96.0).with_accent(Pal.CHAIN)
 	h.cast_id = p.cast_id
 	h.origin = p.position
 	p.world.strike_circle(p.position, r, h)
@@ -996,7 +1126,7 @@ func _storm_slam2(p: Player) -> void:
 	var ang := _aim_a + PI
 	var at := p.position + Vector2(cos(ang), sin(ang)) * (_slam_d * _reach)
 	_fx_slam(at, R_SLAM * 1.5 * sqrt(p.area()), true)
-	var h := Hit.make(&"skill", 1.2, &"skill").with_tag(&"chain_storm_b").with_knock(60.0, 40.0).with_accent(Pal.CHAIN)
+	var h := Hit.make(&"skill", 1.2 * _pile_mult(), &"skill").with_tag(&"chain_storm_b").with_knock(60.0, 40.0).with_accent(Pal.CHAIN)
 	h.cast_id = p.cast_id
 	h.origin = p.position
 	p.world.strike_circle(p.position, r, h)
@@ -1071,7 +1201,7 @@ func _cine_end(_p: Player, _interrupted: bool) -> void:
 	_fly_b = 0
 
 
-# --- legacies (taken as a sub job) -----------------------------------------------------------------------------
+# --- job-only augments (전용 증강) ----------------------------------------------------------------------------------
 
 func traits() -> Array[Dictionary]:
 	return [
@@ -1080,16 +1210,56 @@ func traits() -> Array[Dictionary]:
 			"desc": "폭풍을 돌리는 동안 받는 피해 -50%",
 			"detail": "쇠사슬 폭풍을 쓰고 내려찍기 전까지 받는 피해가 절반이 된다.",
 		},
+		{
+			"id": &"long", "name": "긴 사슬", "group": "유", "build": "평타", "rarity": Rarity.EPIC,
+			"desc": "평타와 폭풍이 25% 더 멀리 닿는다",
+			"detail": "사슬이 길어진다. 평타와 쇠사슬 폭풍이 닿는 거리 +25%.",
+		},
+		{
+			"id": &"heavy", "name": "무거운 추", "group": "공", "build": "평타", "rarity": Rarity.EPIC,
+			"desc": "사슬 끝에 맞으면 피해 2배 (원래 1.5배)",
+			"detail": "평타를 사슬 끝으로 맞히면 피해가 1.5배에서 2배가 된다. 추가 커진다.",
+		},
+		{
+			"id": &"bind", "name": "발 묶기", "group": "방", "build": "생존", "rarity": Rarity.RARE,
+			"desc": "사슬 끝에 맞은 적이 40% 느려진다",
+			"detail": "평타를 사슬 끝으로 맞히면 1.5초 동안 이동 속도 -40%. 보스는 -20%.",
+		},
+		{
+			"id": &"gather", "name": "끌어모으기", "group": "유", "build": "평타", "rarity": Rarity.RARE,
+			"desc": "회전 평타가 적을 한곳으로 모은다",
+			"detail": "세 번째 평타에 맞은 적을 노린 적 곁으로 80만큼 끌어온다. 정예는 절반, 보스는 제외.",
+		},
+		{
+			"id": &"haul", "name": "추 당겨 오기", "group": "공", "build": "평타", "rarity": Rarity.RARE,
+			"desc": "내려찍은 추를 당겨 오며 또 때린다",
+			"detail": "네 번째 평타 뒤 추가 돌아오며 길 위의 적을 공격력 70%로 치고 40만큼 끌어온다.",
+		},
+		{
+			"id": &"pile", "name": "모아 찍기", "group": "공", "build": "스킬", "rarity": Rarity.EPIC,
+			"desc": "폭풍에 휘말린 적마다 내려찍기 +20%",
+			"detail": "폭풍을 돌리는 동안 사슬이 지나간 적 1명마다 내려찍기 피해 +20%. 최대 +100%.",
+		},
+		{
+			"id": &"roam", "name": "돌면서 달리기", "group": "유", "build": "기동", "rarity": Rarity.RARE,
+			"desc": "폭풍을 돌리면서도 그대로 달린다",
+			"detail": "폭풍을 돌리는 동안 이동 속도가 줄지 않는다(원래는 40%만 남는다). 내려찍으면 끝난다.",
+		},
 	]
 
 
 func on_trait(p: Player, trait_id: StringName) -> void:
 	match trait_id:
+		&"long":
+			engage_range *= TR_LONG         # he starts to swing from as far as he now reaches
+			aim_range *= TR_LONG
 		&"brace":
 			p.on(&"pre_hurt", func(h: Hit) -> void:
 				if p.acting() and p.act.get("id", &"") == &"chain_storm" and p.act_frac() < SK_T_SLAM:
 					h.amount *= 1.0 - TR_BRACE, &"trait")
 
+
+# --- legacies (taken as a sub job) -----------------------------------------------------------------------------
 
 func legacies() -> Array[Dictionary]:
 	return [
@@ -1315,17 +1485,20 @@ func _sync(p: Player, fig: Rig.Joints, anchor_a: Vector2, anchor_b: Vector2, fac
 	_touch = -1.0
 	var floor_y := p.position.y - 1.0
 	var twin := _twin() and not _acc_mode
-	_ca.head = HEAD_W
-	_cb.head = HEAD_W if twin else HEAD_T
+	_weight_shown = move_toward(_weight_shown, _weight_k(p), dt * 3.0) if dt > 0.0 else _weight_shown
+	var grown := WEIGHT * (_weight_shown - 1.0)
+	_ca.head = HEAD_W + grown
+	_cb.head = HEAD_W + grown if twin else HEAD_T
+	var rest := REST_LEN + (TR_LONG_REST if has_trait(&"long") else 0.0) + grown
 	if not _ca.live:
-		_ca.lay(anchor_a, REST_LEN)
+		_ca.lay(anchor_a, rest)
 	if not _cb.live:
-		_cb.lay(anchor_b, REST_LEN if twin else TAIL_LEN)
+		_cb.lay(anchor_b, rest if twin else TAIL_LEN)
 	if dt > 0.0:
 		_drive = move_toward(_drive, 1.0 if fly else 0.0, dt / (0.05 if fly else 0.16))
 		var goal := _ca.tip()
 		# running, a little more chain is let out: the weight trails behind on the ground
-		var want := REST_LEN + RUN_LEN * clampf(p.vel.length() / 180.0, 0.0, 1.0)
+		var want := rest + RUN_LEN * clampf(p.vel.length() / 180.0, 0.0, 1.0)
 		if fly:
 			goal = _tip_at(p, t)
 			want = _let_out(anchor_a, goal, _tip_at(p, minf(t + 0.05, 1.0)), _ca.goal, dt)
@@ -1333,7 +1506,7 @@ func _sync(p: Player, fig: Rig.Joints, anchor_a: Vector2, anchor_b: Vector2, fac
 		var fly_b := fly and _fly_b > 0
 		_drive_b = move_toward(_drive_b, 1.0 if fly_b else 0.0, dt / (0.07 if fly_b else 0.16))
 		var goal_b := _cb.tip()
-		var want_b := REST_LEN if twin else TAIL_LEN
+		var want_b := rest if twin else TAIL_LEN
 		if fly_b:
 			goal_b = _tip_b(p, t)
 			want_b = _let_out(anchor_b, goal_b, _tip_b(p, minf(t + 0.05, 1.0)), _cb.goal, dt)
@@ -1346,6 +1519,7 @@ func _sync(p: Player, fig: Rig.Joints, anchor_a: Vector2, anchor_b: Vector2, fac
 	var s := _now
 	s.twin = _twin() and not _acc_mode
 	s.acc = _acc_mode
+	s.wk = _weight_shown
 	s.a_n = _ca.lcount
 	for i in s.a_n:
 		s.a_lk[i] = _ca.lk[i]
@@ -1385,6 +1559,14 @@ func _sync(p: Player, fig: Rig.Joints, anchor_a: Vector2, anchor_b: Vector2, fac
 				s.b_mv = _streak(s.b_sm, s.b_sw)
 	if G.args.has("tool"):
 		_keep(fig)
+
+
+## How big the weight is: 무거운 추, and with 모아 찍기 it swells with every body the storm picks up.
+func _weight_k(p: Player) -> float:
+	var k := TR_HEAVY_K if has_trait(&"heavy") else 1.0
+	if not _pile.is_empty() and p.acting() and p.act.get("id", &"") == &"chain_storm":
+		k *= 1.0 + 0.14 * float(mini(_pile.size(), 5))
+	return minf(k, 2.0)
 
 
 ## How much chain the fist lets out for a weight flying to `goal` (and to `ahead` a moment later):
@@ -1452,7 +1634,7 @@ func _smear(p: Player, t: float, span: float, turn: float, scale_r: float, into:
 		_sm_d[k] = run
 	if run < SMEAR_MIN:
 		return 0.0
-	var wide := clampf(run * 0.085, 9.0, SMEAR_WIDE) * sqrt(p.area()) * (0.55 + 0.45 * fade)
+	var wide := clampf(run * 0.085, 9.0, SMEAR_WIDE) * sqrt(p.area()) * (0.55 + 0.45 * fade) * (0.5 + 0.5 * _weight_shown)
 	if wide < SMEAR_THIN:
 		return 0.0                   # a smear is a shape: it is cut before it becomes a hairline
 	# fine pass, even along the ARC (on a lash the time samples crowd at the tail and would leave the
@@ -1543,13 +1725,67 @@ func draw_front(ci: CanvasItem, j: Rig.Joints) -> void:
 	var s := _shot_for(ci, j)
 	if s == null:
 		# a card or a preview: the chain hangs from the fist, the tail from the off hand
-		Links.draw_hanging(ci, j.hand(true), 2, 0.0, LW, Pal.DARK, Pal.LIGHT, WEIGHT)
+		Links.draw_hanging(ci, j.hand(true), 3 if has_trait(&"long") else 2, 0.0, LW, Pal.DARK, Pal.LIGHT, WEIGHT * (TR_HEAVY_K if has_trait(&"heavy") else 1.0))
 		Links.draw_hanging(ci, j.hand(false), 1, 0.0, LW, Pal.DARK, Pal.LIGHT, WEIGHT if awakened else 0.0)
 	else:
 		_paint_chain(ci, s, false)
 		if not s.twin:
 			_draw_coil(ci, j)
 	_draw_hat(ci, j)
+
+
+## 회전 방어: while the storm winds up a ring of links stands close round him.
+func draw_world(ci: CanvasItem, p: Player) -> void:
+	if ci != p or not has_trait(&"brace") or not p.acting() or p.act.get("id", &"") != &"chain_storm":
+		return
+	var f := p.act_frac()
+	if f >= SK_T_SLAM:
+		return
+	_link_ring(ci, Vector2(0.0, -4.0 + p.z), 52.0 * smoothstep(0.0, 0.05, f), 2.6, Pal.CHAIN)
+
+
+## 발 묶기: a turn of chain lies round the feet of every body it holds. A world extra under the bodies
+## (freed by World.clear_all with everything else, made again by the next tip hit).
+class Bound extends Node2D:
+	var dead: bool = false
+	var _on: bool = false
+
+	func _init() -> void:
+		z_index = -1
+
+	func tick(_dt: float) -> void:
+		var any := false
+		for e: Enemy in G.world.enemies:
+			if not e.dead and G.t < float(e.get_meta(BIND, -1.0)):
+				any = true
+				break
+		if any or _on:
+			queue_redraw()
+		_on = any
+
+	func _draw() -> void:
+		for e: Enemy in G.world.enemies:
+			if e.dead:
+				continue
+			var left := float(e.get_meta(BIND, -1.0)) - G.t
+			if left <= 0.0:
+				continue
+			# the job's own link ring, lying flat round the feet; it falls open at the very end
+			var rx := (e.radius + 6.0) * (1.0 + 0.4 * (1.0 - smoothstep(0.0, 0.12, left)))
+			var c := e.position + Vector2(0.0, -2.0)
+			for i in 6:
+				var a := TAU * (float(i) + 0.5) / 6.0
+				_arc(c, rx, a - 0.24, a + 0.24, 5.4)
+				_arc(c, rx, a + 0.24, a + 0.81, 2.0)
+
+	## A stretch of the flat ring.
+	func _arc(c: Vector2, rx: float, a0: float, a1: float, w: float) -> void:
+		var am := (a0 + a1) * 0.5
+		var p0 := c + Vector2(cos(a0) * rx, sin(a0) * rx * 0.4)
+		var p1 := c + Vector2(cos(am) * rx, sin(am) * rx * 0.4)
+		var p2 := c + Vector2(cos(a1) * rx, sin(a1) * rx * 0.4)
+		Ink.stroke(self, p0, p1, w, Pal.CHAIN)
+		Ink.stroke(self, p1, p2, w, Pal.CHAIN)
 
 
 ## A legacy on another job: a chain at the belt. Drawn by the sub-job instance the player holds;
@@ -1586,9 +1822,9 @@ func _paint_chain(ci: CanvasItem, s: Shot, back: bool) -> void:
 			Ink.path(ci, s.a_sm, 1.2, Pal.CHAIN, s.a_sw, s.a_sn)
 		if s.b_sn > 0:
 			Ink.path(ci, s.b_sm, 1.2, Pal.CHAIN_B, s.b_sw, s.b_sn)
-	_paint_one(ci, s.a_lk, s.a_ld, s.a_n, s.a_blur, s.a_tip, s.a_dir, WEIGHT, back, s.a_k, s.a_mv)
+	_paint_one(ci, s.a_lk, s.a_ld, s.a_n, s.a_blur, s.a_tip, s.a_dir, WEIGHT * s.wk, back, s.a_k, s.a_mv)
 	if s.b_n > 0:
-		_paint_one(ci, s.b_lk, s.b_ld, s.b_n, s.b_blur, s.b_tip, s.b_dir, WEIGHT if s.twin else -1.0, back, s.b_k, s.b_mv)
+		_paint_one(ci, s.b_lk, s.b_ld, s.b_n, s.b_blur, s.b_tip, s.b_dir, WEIGHT * s.wk if s.twin else -1.0, back, s.b_k, s.b_mv)
 
 
 func _paint_one(ci: CanvasItem, lk: PackedVector2Array, ld: PackedVector2Array, n: int, blur: int, tip: Vector2, tdir: Vector2, weight: float,
@@ -1718,6 +1954,15 @@ static func _cracks(ci: CanvasItem, at: Vector2, far: float, t: float, n: int) -
 ## A little dust where the weight meets the ground or is torn off it.
 func _fx_ground(at: Vector2, n: int) -> void:
 	G.fx.dust(at, n, 110.0)
+
+
+## 추 당겨 오기: the furrow the weight tears on its way home, from the spot it lay on to his feet.
+func _fx_haul(p: Player, from: Vector2) -> void:
+	var to := p.position
+	var d := (to - from).normalized()
+	G.fx.thrust(from + d * 8.0, to - d * 26.0, 17.0, Pal.CHAIN, 0.14)
+	G.fx.dust(from, 4, 130.0)
+	G.fx.kick(d, 4.0)
 
 
 func _fx_pull(e: Enemy, dir: Vector2) -> void:
