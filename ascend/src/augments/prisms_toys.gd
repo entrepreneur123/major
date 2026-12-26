@@ -961,8 +961,7 @@ static func _ducks(p: Player) -> void:
 		var last := st.at[(st.head - 1) % DUCK_TRAIL]
 		var d := last.distance_to(p.position)
 		if d > LOOP_JUMP:
-			st.reset(p)
-			st.line.clear()
+			st.reset(p)                  # (he blinked away: the same ones run after him)
 		elif d >= DUCK_DROP:
 			for i in int(d / DUCK_DROP):
 				st.add(last + (p.position - last) / d * DUCK_DROP * (i + 1))

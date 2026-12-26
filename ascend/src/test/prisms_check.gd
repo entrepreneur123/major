@@ -49,6 +49,8 @@ func _ready() -> void:
 	if only.is_empty():
 		_new([])
 		_ck("a saved prism:rift deals focus", 1.0 if String(w.director.deck.debug_card("prism:rift", p).get("id", "")) == "prism:focus" else 0.0, 1.0)
+	_id = "sound"
+	_ck("one nobody has: %s" % str(Sfx.missing_ids()), Sfx.missing_ids().size(), 0)
 	print("CHECK_SUM job=%s cards=%d ok=%d fail=%d" % [job, seen.size(), ok, bad])
 	get_tree().quit()
 
@@ -1589,6 +1591,13 @@ func _t_ducks() -> void:
 	p.emit1(&"stage_start", 6)
 	_go(0.1)
 	_ck("the next round has all five", _ducks_out(), 5)
+	for i in 4:
+		p.position = Cfg.ARENA.get_center() + Vector2(0.0, 240.0 if i % 2 == 0 else -240.0)      # (as the ninja does)
+		_go(0.1)
+	_ck("he blinks across the court: still five", _ducks_out(), 5)
+	_go(1.0)
+	_ck("... and they caught up with him", float(_duck_at().distance_to(p.position) < 90.0), 1.0)
+	p.position = Cfg.ARENA.get_center()
 	_with()
 	p.unpack_keeps(keep)
 	_go(0.1)
