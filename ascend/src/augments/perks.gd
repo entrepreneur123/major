@@ -1,7 +1,7 @@
 class_name Perks
 ## RULE CARDS: ordinary augments that say WHEN they help, next to the plain stats of Deck.STAT_CARDS.
 ## Weak on purpose (only a prism may change a run by itself): each is worth about one plain stat card of
-## the same tier IF the player plays to it, less if not.
+## the same tier IF the player plays to it, less if not. (Measured shares: --tool=cards_meter.)
 ##
 ## A card of CARDS has the shape of a STAT_CARDS entry (id, name, group, build, weight, glyph, mods, lines)
 ## plus:
@@ -9,8 +9,9 @@ class_name Perks
 ##            (Stats: FX KEYS): it starts at 0 and adds up with every copy of the card, up to CAPS. A normal
 ##            stat may stand here too (흡혈).
 ##   "units"  one per mod: "" = a percentage (default), "n" = a plain number (seconds, hits, blades)
-##   "perk"   the id of the rule in _start() that reads those keys ("" / missing = the stat sheet does it all)
+##   "perk"   the id of the rule in start() that reads those keys ("" / missing = the stat sheet does it all)
 ##   "needs"  "skill" = only dealt while the hero has a skill button
+##            "proc"  = only dealt while his trait / prisms really do damage (Growth's meter)
 ##
 ## HOW A RULE IS WRITTEN. start(id, p) runs once per run, when the first copy is taken. It registers hooks
 ## with owner &"perk" and reads its strength from the sheet EVERY time (p.stats.get_stat(&"fx_…")): then a
@@ -18,27 +19,122 @@ class_name Perks
 ## or in p.vars; the Director clears hooks and vars on every new run.
 ##   - Damage a hook spawns goes through world.defer(), is src &"proc", and no rule listens to &"proc" /
 ##     &"summon" / echo hits to deal damage.
-##   - Nothing here gives health back except the life-steal cards.
-##   - A rule that is ON shows it with one small quiet cue in the job's colour, never on every enemy.
+##   - "피해 +x%" goes through _boost(), so a hit that carries flat damage is scaled as well.
+##   - Nothing here gives health back except the life-steal cards, and those only through Player.leech(),
+##     which holds the one budget they all share.
+##   - A rule that is ON shows it with one small quiet cue in the job's colour (_cue), never on every enemy.
+##     Most need none: where the blow lands, the HP bar or the button already tells.
+##   - What a rule leaves on an enemy is kept as meta (M_*), not as a stack: stacks draw pips over the body.
 
+## The most a rule can add up to, however many copies are taken (about three 영웅 copies).
 const CAPS := {
 	&"fx_opener": 0.80, &"fx_stand": 0.30, &"fx_revenge": 0.60,
+	&"fx_near": 0.40, &"fx_far": 0.40, &"fx_rest": 3.50, &"fx_run": 0.35, &"fx_still": 0.50, &"fx_bunch": 0.60, &"fx_last": 1.20,
+	&"fx_streak": 0.45, &"fx_fifth": 2.10, &"fx_after": 0.90, &"fx_long": 0.12, &"fx_weak": 0.60, &"fx_extra": 0.90, &"fx_windup": 1.40,
+	&"fx_mark": 0.55,
+	&"fx_shell": 0.15, &"fx_shots": 0.60, &"fx_heavy": 0.40, &"fx_push": 2.00, &"fx_cover": 0.45,
+	&"fx_recast": 1.00, &"fx_killrun": 0.40, &"fx_slow": 0.50, &"fx_steady": 0.90,
+	&"fx_leech_skill": 0.10, &"fx_leech_low": 0.06, &"fx_leech_big": 0.135,
 }
 
 const CARDS: Array[Dictionary] = [
+	# --- 흡혈: the only ordinary cards that give health back (Player.leech holds their shared budget) ---
 	{"id": &"leech", "name": "흡혈", "group": "방", "build": "생존", "weight": 8.0, "glyph": "흡",
-		"mods": [[&"lifesteal", 0.006, 0.009, 0.013]], "lines": ["준 피해의 {0}%만큼 체력 회복"]},
-	{"id": &"opener", "name": "첫 타격", "group": "공", "build": "", "weight": 8.0, "glyph": "첫",
-		"mods": [[&"fx_opener", 0.14, 0.20, 0.30]], "lines": ["체력이 가득 찬 적에게 피해 +{0}%"], "perk": &"opener"},
+		"mods": [[&"lifesteal", 0.005, 0.007, 0.01]], "lines": ["준 피해의 {0}%만큼 체력 회복"]},
+	{"id": &"leech_skill", "name": "스킬 흡혈", "group": "방", "build": "스킬", "weight": 7.0, "glyph": "술", "needs": "skill",
+		"mods": [[&"fx_leech_skill", 0.015, 0.022, 0.033]], "lines": ["스킬로 준 피해의 {0}%만큼 체력 회복"], "perk": &"leech_skill"},
+	{"id": &"leech_low", "name": "위급할 때 흡혈", "group": "방", "build": "생존", "weight": 7.0, "glyph": "위",
+		"mods": [[&"fx_leech_low", 0.01, 0.014, 0.02]], "lines": ["체력이 절반 아래면 준 피해의 {0}%만큼 회복"], "perk": &"leech_low"},
+	{"id": &"leech_big", "name": "보스 흡혈", "group": "방", "build": "강적", "weight": 7.0, "glyph": "큰",
+		"mods": [[&"fx_leech_big", 0.02, 0.03, 0.045]], "lines": ["정예·보스에게 준 피해의 {0}%만큼 체력 회복"], "perk": &"leech_big"},
+	# --- where the hero stands ---
+	{"id": &"near", "name": "바짝 붙기", "group": "공", "build": "", "weight": 8.0, "glyph": "붙",
+		"mods": [[&"fx_near", 0.08, 0.12, 0.17]], "lines": ["바로 앞의 적에게 피해 +{0}%"], "perk": &"near"},
+	{"id": &"far", "name": "거리 두기", "group": "공", "build": "", "weight": 8.0, "glyph": "멀",
+		"mods": [[&"fx_far", 0.08, 0.12, 0.17]], "lines": ["멀리 떨어진 적에게 피해 +{0}%"], "perk": &"far"},
+	{"id": &"run", "name": "달리며 치기", "group": "공", "build": "기동", "weight": 8.0, "glyph": "달",
+		"mods": [[&"fx_run", 0.07, 0.10, 0.14]], "lines": ["움직이는 동안 주는 피해 +{0}%"], "perk": &"run"},
+	{"id": &"still", "name": "제자리 공격", "group": "공", "build": "평타", "weight": 8.0, "glyph": "섬",
+		"mods": [[&"fx_still", 0.11, 0.16, 0.23]], "lines": ["멈춰 서 있는 동안 공격 속도 +{0}%"], "perk": &"still"},
 	{"id": &"stand", "name": "버티기", "group": "방", "build": "생존", "weight": 8.0, "glyph": "버",
 		"mods": [[&"fx_stand", 0.08, 0.12, 0.17]], "lines": ["멈춰 서 있는 동안 받는 피해 -{0}%"], "perk": &"stand"},
+	# --- whom he hits ---
+	{"id": &"opener", "name": "첫 타격", "group": "공", "build": "", "weight": 8.0, "glyph": "첫",
+		"mods": [[&"fx_opener", 0.14, 0.20, 0.30]], "lines": ["체력이 가득 찬 적에게 피해 +{0}%"], "perk": &"opener"},
+	{"id": &"weak", "name": "약해진 적", "group": "공", "build": "치명", "weight": 8.0, "glyph": "약",
+		"mods": [[&"fx_weak", 0.17, 0.25, 0.35]], "lines": ["체력이 절반 아래인 적에게 치명타 확률 +{0}%"], "perk": &"weak"},
+	{"id": &"bunch", "name": "몰아 잡기", "group": "공", "build": "", "weight": 8.0, "glyph": "몰",
+		"mods": [[&"fx_bunch", 0.12, 0.18, 0.26]], "lines": ["셋 이상 모여 있는 적에게 피해 +{0}%"], "perk": &"bunch"},
+	{"id": &"last", "name": "마무리", "group": "공", "build": "강적", "weight": 8.0, "glyph": "끝",
+		"mods": [[&"fx_last", 0.24, 0.35, 0.50]], "lines": ["적이 셋 이하로 남으면 피해 +{0}%"], "perk": &"last"},
+	{"id": &"windup", "name": "먼저 때리기", "group": "공", "build": "", "weight": 8.0, "glyph": "먼",
+		"mods": [[&"fx_windup", 0.28, 0.40, 0.60]], "lines": ["공격하려는 적에게 피해 +{0}%"], "perk": &"windup"},
+	{"id": &"mark", "name": "특성 이어 치기", "group": "공", "build": "특성", "weight": 8.0, "glyph": "이", "needs": "proc",
+		"mods": [[&"fx_mark", 0.11, 0.16, 0.23]], "lines": ["특성에 맞은 적에게 3초 동안 피해 +{0}%"], "perk": &"mark"},
+	# --- when he hits ---
+	{"id": &"rest", "name": "숨 고르기", "group": "공", "build": "평타", "weight": 8.0, "glyph": "숨",
+		"mods": [[&"fx_rest", 0.70, 1.00, 1.50]], "lines": ["2초 쉰 뒤 첫 평타 피해 +{0}%"], "perk": &"rest"},
+	{"id": &"fifth", "name": "다섯 번째 평타", "group": "공", "build": "평타", "weight": 8.0, "glyph": "오",
+		"mods": [[&"fx_fifth", 0.40, 0.60, 0.90]], "lines": ["평타 5번째마다 피해 +{0}%"], "perk": &"fifth"},
+	{"id": &"streak", "name": "안 맞고 때리기", "group": "공", "build": "평타", "weight": 8.0, "glyph": "연",
+		"mods": [[&"fx_streak", 0.08, 0.12, 0.18]], "lines": ["안 맞고 30번 때리면 맞을 때까지 피해 +{0}%"], "perk": &"streak"},
+	{"id": &"after", "name": "스킬 뒤 평타", "group": "공", "build": "스킬", "weight": 8.0, "glyph": "뒤", "needs": "skill",
+		"mods": [[&"fx_after", 0.19, 0.28, 0.40]], "lines": ["스킬이 끝난 뒤 3초 동안 평타 피해 +{0}%"], "perk": &"after"},
+	{"id": &"long", "name": "오래 싸우기", "group": "공", "build": "강적", "weight": 8.0, "glyph": "긴",
+		"mods": [[&"fx_long", 0.02, 0.03, 0.045]], "lines": ["라운드 5초마다 피해 +{0}%, 5번까지"], "perk": &"long"},
+	{"id": &"extra", "name": "치명타 덤", "group": "공", "build": "치명", "weight": 8.0, "glyph": "덤",
+		"mods": [[&"fx_extra", 0.20, 0.28, 0.40]], "lines": ["치명타가 나면 그 피해의 {0}%를 한 번 더 준다"], "perk": &"extra"},
 	{"id": &"revenge", "name": "되갚기", "group": "공", "build": "생존", "weight": 8.0, "glyph": "갚",
 		"mods": [[&"fx_revenge", 0.12, 0.18, 0.26]], "lines": ["맞은 뒤 4초 동안 피해 +{0}%"], "perk": &"revenge"},
+	# --- what hits him ---
+	{"id": &"shell", "name": "시작 보호막", "group": "방", "build": "생존", "weight": 8.0, "glyph": "막",
+		"mods": [[&"fx_shell", 0.03, 0.04, 0.06]], "lines": ["라운드 시작 때 체력의 {0}%만큼 보호막"], "perk": &"shell"},
+	{"id": &"shots", "name": "원거리 방어", "group": "방", "build": "생존", "weight": 7.0, "glyph": "화",
+		"mods": [[&"fx_shots", 0.20, 0.30, 0.42]], "lines": ["멀리서 온 공격에 받는 피해 -{0}%"], "perk": &"shots"},
+	{"id": &"heavy", "name": "큰 공격 방어", "group": "방", "build": "생존", "weight": 8.0, "glyph": "대",
+		"mods": [[&"fx_heavy", 0.08, 0.12, 0.17]], "lines": ["체력을 10% 넘게 깎는 공격의 피해 -{0}%"], "perk": &"heavy"},
+	{"id": &"cover", "name": "스킬 방어", "group": "방", "build": "스킬", "weight": 8.0, "glyph": "덮", "needs": "skill",
+		"mods": [[&"fx_cover", 0.10, 0.15, 0.21]], "lines": ["스킬을 쓰면 3초 동안 받는 피해 -{0}%"], "perk": &"cover"},
+	{"id": &"push", "name": "밀어내기", "group": "방", "build": "평타", "weight": 7.0, "glyph": "밀",
+		"mods": [[&"fx_push", 0.40, 0.60, 0.90]], "lines": ["평타가 적을 {0}% 더 멀리 밀어낸다"], "perk": &"push"},
+	# --- moving and casting ---
+	{"id": &"recast", "name": "적중 충전", "group": "유", "build": "스킬", "weight": 8.0, "glyph": "충", "needs": "skill",
+		"mods": [[&"fx_recast", 0.20, 0.30, 0.45]], "units": ["n"], "lines": ["스킬에 맞은 적마다 쿨타임 -{0}초, 5명까지"], "perk": &"recast"},
+	{"id": &"killrun", "name": "잡고 달리기", "group": "유", "build": "기동", "weight": 8.0, "glyph": "잡",
+		"mods": [[&"fx_killrun", 0.09, 0.13, 0.18]], "lines": ["처치하면 2초 동안 이동 속도 +{0}%"], "perk": &"killrun"},
+	{"id": &"slow", "name": "발목 잡기", "group": "유", "build": "기동", "weight": 8.0, "glyph": "발",
+		"mods": [[&"fx_slow", 0.14, 0.20, 0.28]], "lines": ["때린 적이 2초 동안 {0}% 느려진다"], "perk": &"slow"},
+	{"id": &"steady", "name": "덜 밀리기", "group": "유", "build": "생존", "weight": 7.0, "glyph": "덜",
+		"mods": [[&"fx_steady", 0.40, 0.60, 0.80]], "lines": ["맞았을 때 밀리고 멈추는 정도 -{0}%"], "perk": &"steady"},
 ]
 
 const OWNER := &"perk"
-const REVENGE_TIME := 4.0
+const TAG := &"perk_extra"          # the small extra hit of 치명타 덤
 const STAND_SPEED := 20.0           # px/s: slower than this counts as standing
+const RUN_SPEED := 60.0             # ... and faster than this as moving
+const NEAR := 60.0                  # px from the hero to the enemy's edge that count as "바로 앞"
+const FAR_SHARE := 0.7              # "멀리": beyond this share of the reach of his own basic attack
+const HALF := 0.5                   # "절반 아래" (his own health, an enemy's health)
+const LAST_N := 3                   # "셋 이하로 남으면": bodies on the field, waiting ones included
+const BUNCH_N := 3                  # this many bodies ...
+const BUNCH_R := 95.0               # ... within this many px of the one that is hit
+const REST_TIME := 2.0              # seconds without a swing
+const FIFTH := 5
+const STREAK_HITS := 30
+const AFTER_TIME := 3.0
+const COVER_TIME := 3.0
+const REVENGE_TIME := 4.0
+const MARK_TIME := 3.0
+const LONG_STEP := 5.0              # seconds of the round per step
+const LONG_MAX := 5
+const EXTRA_DELAY := 0.07
+const HEAVY_FROM := 0.10            # share of max health (after armour) that makes it a big attack
+const RECAST_MAX := 5               # enemies per cast that count
+const KILLRUN_TIME := 2.0
+const SLOW_TIME := 2.0
+const PROC_SHARE := 0.04            # share of his damage that must come from procs for a "proc" card
+const CUE_GAP := 0.6                # seconds between two cues, whichever rules they belong to
+const M_MARK := &"perk_mark"        # enemy meta: marked by the trait until this world time
 
 
 ## May this card be dealt to this hero now?
@@ -46,6 +142,9 @@ static func allowed(c: Dictionary, p: Player) -> bool:
 	match String(c.get("needs", "")):
 		"skill":
 			return p.job != null and p.job.skill_label != ""
+		"proc":
+			var st := Growth.attach(p)
+			return st.total <= 0.0 or st.proc >= st.total * PROC_SHARE
 	return true
 
 
@@ -56,19 +155,391 @@ static func start(id: StringName, p: Player) -> void:
 		return
 	on[id] = true
 	match id:
-		&"opener":
-			p.on(&"pre_hit", func(h: Hit, e: Enemy) -> void:
-				if h.is_direct() and e.hp >= e.max_hp - 0.01:
-					h.mult *= 1.0 + p.stats.get_stat(&"fx_opener"), OWNER)
-		&"stand":
-			p.on(&"pre_hurt", func(h: Hit) -> void:
-				if p.vel.length_squared() < STAND_SPEED * STAND_SPEED:
-					h.amount *= 1.0 - p.stats.get_stat(&"fx_stand"), OWNER)
-		&"revenge":
-			var until := [-1.0]
-			p.on(&"hurt", func(_h: Hit) -> void: until[0] = G.t + REVENGE_TIME, OWNER)
-			p.on(&"pre_hit", func(h: Hit, _e: Enemy) -> void:
-				if G.t < until[0]:
-					h.mult *= 1.0 + p.stats.get_stat(&"fx_revenge"), OWNER)
+		&"leech_skill": _leech_skill(p)
+		&"leech_low": _leech_low(p)
+		&"leech_big": _leech_big(p)
+		&"near": _near(p)
+		&"far": _far(p)
+		&"run": _run(p)
+		&"still": _still(p)
+		&"stand": _stand(p)
+		&"opener": _opener(p)
+		&"weak": _weak(p)
+		&"bunch": _bunch(p)
+		&"last": _last(p)
+		&"windup": _windup(p)
+		&"mark": _mark(p)
+		&"rest": _rest(p)
+		&"fifth": _fifth(p)
+		&"streak": _streak(p)
+		&"after": _after(p)
+		&"long": _long(p)
+		&"extra": _extra(p)
+		&"revenge": _revenge(p)
+		&"shell": _shell(p)
+		&"shots": _shots(p)
+		&"heavy": _heavy(p)
+		&"cover": _cover(p)
+		&"push": _push(p)
+		&"recast": _recast(p)
+		&"killrun": _killrun(p)
+		&"slow": _slow(p)
+		&"steady": _steady(p)
 		_:
 			push_error("Perks: no rule '%s'" % id)
+
+
+# --- shared ---------------------------------------------------------------------------------------------
+
+## Damage +k. A repeat that carries its damage as flat with mult 0 (두 번 치기, 치명타 덤) was already
+## scaled by the hit it repeats.
+static func _boost(h: Hit, k: float) -> void:
+	if h.echo and h.mult == 0.0:
+		return
+	h.mult *= 1.0 + k
+	h.flat *= 1.0 + k
+
+
+## px from the hero to the edge of an enemy's body.
+static func gap(p: Player, e: Enemy) -> float:
+	return p.position.distance_to(e.position) - e.radius
+
+
+static func far_from(p: Player) -> float:
+	return p.engage_reach() * FAR_SHARE
+
+
+## Is the hero in a skill's own action right now?
+static func _casting(p: Player) -> bool:
+	if not p.acting():
+		return false
+	var k: StringName = p.act.get("kind", &"")
+	return k == &"skill" or k == &"sub"
+
+
+## THE cue of this file: one thin ring closing on his feet, in the job's colour. "It is ready."
+static func _cue(p: Player) -> void:
+	if G.fx == null or G.t < float(p.vars.get(&"perk_cue", -1.0)):
+		return
+	p.vars[&"perk_cue"] = G.t + CUE_GAP
+	G.fx.ring(p.position, 44.0, 17.0, 0.22, p.job_accent(), 3.0, 0.5)
+
+
+# --- 흡혈 -------------------------------------------------------------------------------------------------
+
+static func _leech_skill(p: Player) -> void:
+	p.on(&"hit", func(h: Hit, _e: Enemy) -> void:
+		if h.src == &"skill" or h.src == &"sub":
+			p.leech(h.amount * p.stats.get_stat(&"fx_leech_skill")), OWNER)
+
+
+static func _leech_low(p: Player) -> void:
+	p.on(&"hit", func(h: Hit, _e: Enemy) -> void:
+		if h.is_direct() and p.hp < p.max_hp * HALF:
+			p.leech(h.amount * p.stats.get_stat(&"fx_leech_low")), OWNER)
+
+
+static func _leech_big(p: Player) -> void:
+	p.on(&"hit", func(h: Hit, e: Enemy) -> void:
+		if h.is_direct() and (e.is_boss or e.is_elite or e.is_champ):
+			p.leech(h.amount * p.stats.get_stat(&"fx_leech_big")), OWNER)
+
+
+# --- where the hero stands -------------------------------------------------------------------------------
+
+static func _near(p: Player) -> void:
+	p.on(&"pre_hit", func(h: Hit, e: Enemy) -> void:
+		if gap(p, e) <= NEAR:
+			_boost(h, p.stats.get_stat(&"fx_near")), OWNER)
+
+
+static func _far(p: Player) -> void:
+	p.on(&"pre_hit", func(h: Hit, e: Enemy) -> void:
+		if gap(p, e) > far_from(p):
+			_boost(h, p.stats.get_stat(&"fx_far")), OWNER)
+
+
+static func _run(p: Player) -> void:
+	p.on(&"pre_hit", func(h: Hit, _e: Enemy) -> void:
+		if p.vel.length_squared() > RUN_SPEED * RUN_SPEED:
+			_boost(h, p.stats.get_stat(&"fx_run")), OWNER)
+
+
+## A buff on the stat sheet, touched only when he stops, starts, or takes another copy.
+static func _still(p: Player) -> void:
+	var cur := [0.0]
+	p.on(&"update", func(_dt: float) -> void:
+		var want := p.stats.get_stat(&"fx_still") if p.vel.length_squared() < STAND_SPEED * STAND_SPEED else 0.0
+		if want == cur[0]:
+			return
+		cur[0] = want
+		if want > 0.0:
+			p.stats.add(&"perk_still", &"aspd", want, "buff")
+		else:
+			p.stats.remove(&"perk_still"), OWNER)
+
+
+static func _stand(p: Player) -> void:
+	p.on(&"pre_hurt", func(h: Hit) -> void:
+		if p.vel.length_squared() < STAND_SPEED * STAND_SPEED:
+			h.amount *= 1.0 - p.stats.get_stat(&"fx_stand"), OWNER)
+
+
+# --- whom he hits ----------------------------------------------------------------------------------------
+
+static func _opener(p: Player) -> void:
+	p.on(&"pre_hit", func(h: Hit, e: Enemy) -> void:
+		if h.is_direct() and e.hp >= e.max_hp - 0.01:
+			_boost(h, p.stats.get_stat(&"fx_opener")), OWNER)
+
+
+## The crit roll itself is the world's: this one comes before it and is sized so that both together give
+## exactly his crit chance + x.
+static func _weak(p: Player) -> void:
+	p.on(&"pre_hit", func(h: Hit, e: Enemy) -> void:
+		if not h.can_crit or h.force_crit or e.hp >= e.max_hp * HALF:
+			return
+		var rest := 1.0 - p.stats.get_stat(&"crit")
+		if rest <= 0.0 or G.rng.randf() < p.stats.get_stat(&"fx_weak") / rest:
+			h.force_crit = true, OWNER)
+
+
+static func _bunch(p: Player) -> void:
+	p.on(&"pre_hit", func(h: Hit, e: Enemy) -> void:
+		if bunched(p, e):
+			_boost(h, p.stats.get_stat(&"fx_bunch")), OWNER)
+
+
+static func bunched(p: Player, e: Enemy) -> bool:
+	var n := 0
+	for o: Enemy in p.world.enemies:
+		if not o.dead and o.position.distance_squared_to(e.position) <= BUNCH_R * BUNCH_R:
+			n += 1
+			if n >= BUNCH_N:
+				return true
+	return false
+
+
+static func _last(p: Player) -> void:
+	p.on(&"pre_hit", func(h: Hit, _e: Enemy) -> void:
+		if p.world.alive_count() <= LAST_N:
+			_boost(h, p.stats.get_stat(&"fx_last")), OWNER)
+
+
+## "공격하려는 적": its red warning is on the ground right now.
+static func _windup(p: Player) -> void:
+	p.on(&"pre_hit", func(h: Hit, e: Enemy) -> void:
+		if not e.telegraphs.is_empty():
+			_boost(h, p.stats.get_stat(&"fx_windup")), OWNER)
+
+
+static func _mark(p: Player) -> void:
+	p.on(&"hit", func(h: Hit, e: Enemy) -> void:
+		if not h.is_direct() and h.tag != TAG and not e.dead:
+			e.set_meta(M_MARK, G.t + MARK_TIME), OWNER)
+	p.on(&"pre_hit", func(h: Hit, e: Enemy) -> void:
+		if h.is_direct() and G.t < float(e.get_meta(M_MARK, -1.0)):
+			_boost(h, p.stats.get_stat(&"fx_mark")), OWNER)
+
+
+# --- when he hits ----------------------------------------------------------------------------------------
+
+## The whole swing counts, whoever it hits. The ring shows once that the next swing is the strong one.
+static func _rest(p: Player) -> void:
+	var st := [-REST_TIME, -1, false]              # last swing at, the charged swing's id, ring shown
+	p.on(&"basic_swing", func(swing: int, _tag: StringName) -> void:
+		if G.t - float(st[0]) >= REST_TIME:
+			st[1] = swing
+		st[0] = G.t
+		st[2] = false, OWNER)
+	p.on(&"pre_hit", func(h: Hit, _e: Enemy) -> void:
+		if h.src == &"basic" and h.swing_id == st[1]:
+			_boost(h, p.stats.get_stat(&"fx_rest")), OWNER)
+	p.on(&"update", func(_dt: float) -> void:
+		if not st[2] and G.t - float(st[0]) >= REST_TIME and p.world.alive_count() > 0:
+			st[2] = true
+			_cue(p), OWNER)
+
+
+static func _fifth(p: Player) -> void:
+	var st := [0, -1]                              # swings, the strong swing's id
+	p.on(&"basic_swing", func(swing: int, _tag: StringName) -> void:
+		st[0] += 1
+		if st[0] % FIFTH == 0:
+			st[1] = swing, OWNER)
+	p.on(&"pre_hit", func(h: Hit, _e: Enemy) -> void:
+		if h.src == &"basic" and h.swing_id == st[1]:
+			_boost(h, p.stats.get_stat(&"fx_fifth")), OWNER)
+
+
+static func _streak(p: Player) -> void:
+	var n := [0]
+	p.on(&"hit", func(h: Hit, _e: Enemy) -> void:
+		if h.is_direct():
+			n[0] += 1
+			if n[0] == STREAK_HITS:
+				_cue(p), OWNER)
+	p.on(&"hurt", func(_h: Hit) -> void: n[0] = 0, OWNER)
+	p.on(&"pre_hit", func(h: Hit, _e: Enemy) -> void:
+		if n[0] >= STREAK_HITS:
+			_boost(h, p.stats.get_stat(&"fx_streak")), OWNER)
+
+
+static func _after(p: Player) -> void:
+	var st := [-1.0, false]                        # until, was casting
+	p.on(&"update", func(_dt: float) -> void:
+		var now := _casting(p)
+		if st[1] and not now:
+			st[0] = G.t + AFTER_TIME
+		st[1] = now, OWNER)
+	p.on(&"pre_hit", func(h: Hit, _e: Enemy) -> void:
+		if h.src == &"basic" and G.t < float(st[0]):
+			_boost(h, p.stats.get_stat(&"fx_after")), OWNER)
+
+
+static func _long(p: Player) -> void:
+	p.on(&"pre_hit", func(h: Hit, _e: Enemy) -> void:
+		var n := mini(int(p.world.director.stage_time / LONG_STEP), LONG_MAX)
+		if n > 0:
+			_boost(h, p.stats.get_stat(&"fx_long") * n), OWNER)
+
+
+## The share is of the damage that was dealt. The small hit goes through the damage buckets again, so
+## they are taken out of it first; it cannot crit and nothing listens to it.
+static func _extra(p: Player) -> void:
+	p.on(&"crit", func(h: Hit, e: Enemy) -> void:
+		if h.echo or not h.is_direct() or e.dead:
+			return
+		var key := e.get_instance_id()
+		var amount := h.amount * p.stats.get_stat(&"fx_extra")
+		p.world.defer(EXTRA_DELAY, func() -> void: _extra_hit(p, key, amount)), OWNER)
+
+
+static func _extra_hit(p: Player, enemy_id: int, amount: float) -> void:
+	var e := instance_from_id(enemy_id) as Enemy
+	if e == null or e.dead or not e.targetable or p.dead:
+		return
+	var t := Hit.make(&"proc", 0.0, &"proc").with_knock(0.0).with_tag(TAG).with_accent(p.job_accent())
+	t.flat = amount / maxf(p.stats.get_stat(&"dmg_mul") * p.stats.get_stat(&"proc_dmg") * e.vuln_mul(), 0.01)
+	t.echo = true
+	t.can_crit = false
+	t.no_flinch = true
+	p.world.hit_one(e, t)
+
+
+static func _revenge(p: Player) -> void:
+	var until := [-1.0]
+	p.on(&"hurt", func(_h: Hit) -> void: until[0] = G.t + REVENGE_TIME, OWNER)
+	p.on(&"pre_hit", func(h: Hit, _e: Enemy) -> void:
+		if G.t < float(until[0]):
+			_boost(h, p.stats.get_stat(&"fx_revenge")), OWNER)
+
+
+# --- what hits him ---------------------------------------------------------------------------------------
+
+## What is left of last round's shield is replaced, not added to. One step late on purpose: a prism that
+## raises its own shield at the round start does it first, and this one goes on top.
+static func _shell(p: Player) -> void:
+	var mine := [0.0]
+	p.on(&"stage_start", func(_stage: int) -> void:
+		p.world.defer(0.0, func() -> void:
+			if p.dead:
+				return
+			var n := p.max_hp * p.stats.get_stat(&"fx_shell")
+			p.shield = maxf(p.shield - float(mine[0]), 0.0) + n
+			mine[0] = n), OWNER)
+	p.on(&"hurt", func(_h: Hit) -> void: mine[0] = minf(float(mine[0]), p.shield), OWNER)
+
+
+static func _shots(p: Player) -> void:
+	p.on(&"pre_hurt", func(h: Hit) -> void:
+		if from_afar(p, h):
+			h.amount *= 1.0 - p.stats.get_stat(&"fx_shots"), OWNER)
+
+
+## Did this blow come from one of the enemies that attack from a distance (투석꾼 · 주술사 · 저격수 · 포격수)?
+## A stone brings its own direction (Projectile.tick). The others are warnings going off at this very step:
+## the shooter's own line or circle, or a circle with a mortar's shell in the air above it.
+static func from_afar(p: Player, h: Hit) -> bool:
+	if h.dir != Vector2.ZERO:
+		return true
+	for t: Telegraph in p.world.telegraphs:
+		if not t.fired or t.after_t > 0.0 or not t.contains(p.position, Cfg.PLAYER_RADIUS):
+			continue
+		if t.owner != null and is_instance_valid(t.owner):
+			if EnemyDB.DATA[t.owner.kind].get("ranged", false):
+				return true
+			continue
+		for e: Enemy in p.world.enemies:
+			if e.kind == &"mortar":
+				for shell: Array in (e.get(&"_air") as Array):         # [its circle, the shell's picture]
+					if shell[0] == t:
+						return true
+	return false
+
+
+static func _heavy(p: Player) -> void:
+	p.on(&"pre_hurt", func(h: Hit) -> void:
+		if h.amount > p.max_hp * HEAVY_FROM:
+			h.amount *= 1.0 - p.stats.get_stat(&"fx_heavy"), OWNER)
+
+
+static func _cover(p: Player) -> void:
+	var until := [-1.0]
+	p.on(&"skill", func(_kind: StringName) -> void: until[0] = G.t + COVER_TIME, OWNER)
+	p.on(&"pre_hurt", func(h: Hit) -> void:
+		if G.t < float(until[0]):
+			h.amount *= 1.0 - p.stats.get_stat(&"fx_cover"), OWNER)
+
+
+static func _push(p: Player) -> void:
+	p.on(&"pre_hit", func(h: Hit, _e: Enemy) -> void:
+		if h.src == &"basic":
+			var k := h.knock if h.knock >= 0.0 else float(Feel.row(h.feel).knock)
+			h.knock = k * (1.0 + p.stats.get_stat(&"fx_push")), OWNER)
+
+
+## Both halves of a blow: the stun and the slide (its length goes with the square of the push).
+static func _steady(p: Player) -> void:
+	p.on(&"hurt", func(_h: Hit) -> void:
+		var keep := 1.0 - p.stats.get_stat(&"fx_steady")
+		p.stun_t *= keep
+		p.push *= sqrt(keep), OWNER)
+
+
+# --- moving and casting ----------------------------------------------------------------------------------
+
+## Each enemy pays once per cast, however often the skill hits it. The skill and the inherited skill keep
+## their own count: one may still be landing while the other is cast.
+static func _recast(p: Player) -> void:
+	var paid := {&"skill": {}, &"sub": {}}
+	var cast := {&"skill": -1, &"sub": -1}
+	p.on(&"hit", func(h: Hit, e: Enemy) -> void:
+		if h.src != &"skill" and h.src != &"sub":
+			return
+		var seen: Dictionary = paid[h.src]
+		var id := h.cast_id if h.cast_id != 0 else p.cast_id
+		if id != cast[h.src]:
+			cast[h.src] = id
+			seen.clear()
+		var key := e.get_instance_id()
+		if seen.size() >= RECAST_MAX or seen.has(key):
+			return
+		seen[key] = true
+		var back := p.stats.get_stat(&"fx_recast")
+		p.cd_skill.refund(back)
+		if not p.sub_skill.is_empty():
+			p.cd_sub.refund(back), OWNER)
+
+
+## &"takedown" is Growth's: a kill, or a boss losing another step of its health.
+static func _killrun(p: Player) -> void:
+	Growth.attach(p)
+	p.on(&"takedown", func(_e: Enemy) -> void:
+		p.stats.add(&"perk_killrun", &"move", p.stats.get_stat(&"fx_killrun"), "buff", G.t + KILLRUN_TIME), OWNER)
+
+
+static func _slow(p: Player) -> void:
+	p.on(&"hit", func(h: Hit, e: Enemy) -> void:
+		if h.is_direct() and not e.dead:
+			e.add_slow(1.0 - p.stats.get_stat(&"fx_slow"), SLOW_TIME), OWNER)
