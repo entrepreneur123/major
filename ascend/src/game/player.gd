@@ -180,6 +180,13 @@ static var TURN: Array = Rig.clip(ZERO, [
 	{"t": 1.0, "p": {}, "e": "in_out_sine"},
 ])
 const TURN_LEN := 0.26
+## The first steps from standing: the body THROWS itself into them — chest down, arms pumping wide.
+static var START: Array = Rig.clip(ZERO, [
+	{"t": 0.0, "p": {"torso": 21, "spine": 12, "head": -11, "armF": 14, "armB": -14, "squash": -0.08}},
+	{"t": 0.36, "p": {"torso": 9, "spine": 5, "head": -4.5, "armF": 6, "armB": -6, "squash": -0.03}, "e": "out_quad"},
+	{"t": 1.0, "p": {}, "e": "out_quad"},
+])
+const START_LEN := 0.143
 const START_PHASE := 0.2 * TAU      # where in the run cycle a start from standing begins
 
 
@@ -207,6 +214,7 @@ func set_job(new_job: Job) -> void:
 	_track = false
 	_lunge_memo.resize(maxi(new_job.combo_len, 0))
 	_lunge_memo.fill(LUNGE_GUESS)
+	_read_moves()
 	new_job.equip(self)
 	Rig.copy(pose, new_job.stance)
 
@@ -421,7 +429,7 @@ func tick(dt: float) -> void:
 		if buffs[i].until <= G.t:
 			buffs.remove_at(i)
 
-	if winning() and (Pad.steering() or input_locked or stun_t > 0.0 or vel.length_squared() > 900.0):
+	if winning() and (Pad.steering() or (input_locked and not opening()) or stun_t > 0.0 or vel.length_squared() > 900.0):
 		cancel_action()                # the thumb, a hit, a cut scene: a gesture never stands in their way
 	if stun_t <= 0.0 and not input_locked:
 		_try_start()
@@ -496,10 +504,10 @@ func _tick_move(dt: float) -> void:
 		var wn := want / sqrt(w2)
 		vel -= wn * vel.dot(wn)
 	var v2 := vel.length_squared()
-	if w2 > 0.0 and v2 < top * top * 0.04 and w2 * START_KICK * START_KICK > v2:
-		vel = want * START_KICK             # from rest: the very first frame already moves
+	if w2 > 0.0 and v2 < top * top * 0.04 and w2 * _kick * _kick > v2:
+		vel = want * _kick                  # from rest: the very first frame already moves
 		v2 = vel.length_squared()
-	var rate := ACCEL if w2 > v2 else DECEL
+	var rate := _accel if w2 > v2 else _decel
 	if w2 > 0.0 and v2 > 0.0 and want.dot(vel) < 0.3 * sqrt(w2 * v2):
 		rate *= TURN_BOOST                  # a sharp turn (the sideways rest of a reversal too) is shed faster
 	vel = vel.move_toward(want, rate * dt)
@@ -553,7 +561,7 @@ func _tick_pose(dt: float) -> void:
 
 	# --- the primary pose ---
 	if stun_t > 0.0:
-		Rig.sample(HURT_F if _hurt_fwd else HURT_B, _hurt_t / _hurt_len, _target)
+		Rig.sample(_hurt_f if _hurt_fwd else _hurt_b, _hurt_t / _hurt_len, _target)
 		_keep_weapons()
 	elif acting():
 		var f := act_frac()
@@ -595,28 +603,14 @@ func _tick_pose(dt: float) -> void:
 				_loco[Rig.SPINE] += 8.0 * low
 				_loco[Rig.HEAD] -= 6.0 * low
 			Rig.blend(_target, _loco, _target, gait)
-		if _start_k > 0.0:
-			# the body THROWS itself into the first steps: chest down, arms pumping wide
-			var e := _start_k * _start_k
-			_target[Rig.TORSO] += 21.0 * e
-			_target[Rig.SPINE] += 12.0 * e
-			_target[Rig.HEAD] -= 11.0 * e
-			_target[Rig.SQUASH] -= 0.08 * e
-			_target[Rig.ARM_F] *= 1.0 + 0.3 * e
-			_target[Rig.ARM_B] *= 1.0 + 0.3 * e
-		if _turn_t < TURN_LEN:
-			Rig.sample(TURN, _turn_t / TURN_LEN, _add)
-			for ch in Rig.N:
-				if ch != Rig.ROOT_X and ch != Rig.ROOT_Y and ch != Rig.SMEAR:
-					_target[ch] += _add[ch]
-			# the run cycle keeps its feet on the floor (it is posed in the air, hip by hip): sink
-			# the hips over them
-			Rig.plant(_target, _target, 0.0, _add[Rig.ROOT_Y])
-			_target[Rig.ROOT_Y] += _add[Rig.ROOT_Y]
+		if _start_t < _start_len:
+			_add_run_layer(_start_clip, _start_t / _start_len)
+		if _turn_t < _turn_len:
+			_add_run_layer(_turn_clip, _turn_t / _turn_len)
 	else:
 		job.idle_pose(self, _target, anim_time)
-		if _skid_t < SKID_LEN:
-			_add_layer(SKID, _skid_t / SKID_LEN, true)
+		if _skid_t < _stop_len:
+			_add_layer(_stop_clip, _skid_t / _stop_len, true)
 
 	# --- into the pose: snap on a hit, a short cross-fade into / out of actions, else ease ---
 	if stun_t > 0.0:
@@ -678,7 +672,7 @@ func _note_events(dt: float, sp: float, moving: bool, kind: StringName) -> void:
 		_hurt_t = 9.0
 		_skid_t = 9.0
 		_turn_t = 9.0
-		_start_k = 0.0
+		_start_t = 9.0
 		_face_prev = facing
 	if stun_t > _stun_prev + 0.0001:
 		_hurt_begin()
@@ -686,28 +680,39 @@ func _note_events(dt: float, sp: float, moving: bool, kind: StringName) -> void:
 		_hurt_t += dt
 	_stun_prev = stun_t
 	if moving and not _was_moving and kind == &"" and stun_t <= 0.0:
-		_start_k = 1.0
+		_start_t = 0.0
 		_skid_t = 9.0
 		# From a standstill the first stride is always the same drawing: the lead foot is under
 		# the body and PUSHES, the rear heel comes up and its knee drives through. (The cycle
 		# used to start wherever the last run had left it: sometimes mid-air, sometimes a knot.)
 		run_phase = START_PHASE
 		_ph_legs = START_PHASE
+		if G.rt - _foot_rt > 0.35 and sp > 60.0:
+			_foot_rt = G.rt
+			G.fx.foot(&"start", position - vel / sp * 9.0, vel / sp)
 	elif not moving and _was_moving and _speed_peak > 170.0 and kind == &"" and stun_t <= 0.0:
 		_skid_t = 0.0
+		if G.rt - _foot_rt > 0.35:
+			_foot_rt = G.rt
+			G.fx.foot(&"stop", position + _go * 10.0, _go)
 		Rig.copy(_blend_from, pose)       # 3 frames from the last stride into the braced pose
 		_blend_t = BLEND_TIME * 0.6
 		_blend_len = BLEND_TIME
 	else:
 		_skid_t += dt
 	_speed_peak = maxf(sp, _speed_peak - 900.0 * dt)
+	if sp > 60.0:
+		_go = vel / sp
 	_was_moving = moving
-	_start_k = maxf(0.0, _start_k - dt * 7.0)
+	_start_t += dt
 	_turn_t += dt
 	if facing != _face_prev:
 		_face_prev = facing
 		if kind == &"" and stun_t <= 0.0 and moving and _speed_peak > 170.0:
 			_turn_t = 0.0
+			if G.rt - _foot_rt > 0.35 and sp > 60.0:
+				_foot_rt = G.rt
+				G.fx.foot(&"start", position - vel / sp * 9.0, vel / sp)
 			# the new direction starts like any start: off the lead foot (the drawing has just
 			# been mirrored, so nothing is seen to jump)
 			run_phase = START_PHASE
@@ -729,7 +734,7 @@ func _hurt_begin() -> void:
 	_hurt_t = 0.0
 	_hurt_fwd = push.x * facing > absf(push.y) * 0.5      # shoved the way it faces = struck from behind
 	_blend_t = 0.0
-	Rig.sample(HURT_F if _hurt_fwd else HURT_B, 0.0, _target)
+	Rig.sample(_hurt_f if _hurt_fwd else _hurt_b, 0.0, _target)
 	_keep_weapons()
 	Rig.copy(pose, _target)
 	Rig.follow(_mo, pose, _out, 0.0)
@@ -741,6 +746,47 @@ func _hurt_begin() -> void:
 func _keep_weapons() -> void:
 	_target[Rig.WEAPON_F] = job.stance[Rig.WEAPON_F]
 	_target[Rig.WEAPON_B] = job.stance[Rig.WEAPON_B]
+
+
+## An ADDITIVE clip over the run cycle. The cycle keeps its feet on the floor (it is posed in the air, hip by
+## hip), so the layer's rootY sinks the hips over them; its rootX is nothing here.
+func _add_run_layer(c: Array, t01: float) -> void:
+	Rig.sample(c, t01, _add)
+	for ch in Rig.N:
+		if ch != Rig.ROOT_X and ch != Rig.ROOT_Y and ch != Rig.SMEAR:
+			_target[ch] += _add[ch]
+	Rig.plant(_target, _target, 0.0, _add[Rig.ROOT_Y])
+	_target[Rig.ROOT_Y] += _add[Rig.ROOT_Y]
+
+
+# How the hero of this job moves (Job.moves / Job.handling), read once when he takes it.
+var _start_clip: Array = START
+var _start_len: float = START_LEN
+var _stop_clip: Array = SKID
+var _stop_len: float = SKID_LEN
+var _turn_clip: Array = TURN
+var _turn_len: float = TURN_LEN
+var _hurt_b: Array = HURT_B
+var _hurt_f: Array = HURT_F
+var _kick: float = START_KICK
+var _accel: float = ACCEL
+var _decel: float = DECEL
+
+
+func _read_moves() -> void:
+	var m := job.moves
+	_start_clip = m[&"start"][0] if m.has(&"start") else START
+	_start_len = m[&"start"][1] if m.has(&"start") else START_LEN
+	_stop_clip = m[&"stop"][0] if m.has(&"stop") else SKID
+	_stop_len = m[&"stop"][1] if m.has(&"stop") else SKID_LEN
+	_turn_clip = m[&"turn"][0] if m.has(&"turn") else TURN
+	_turn_len = m[&"turn"][1] if m.has(&"turn") else TURN_LEN
+	_hurt_b = m.get(&"hurt_b", HURT_B)
+	_hurt_f = m.get(&"hurt_f", HURT_F)
+	# nobody is ever slow to obey: full speed (about 250) within 5 frames, standing within 6
+	_kick = clampf(float(job.handling.get("kick", START_KICK)), 0.45, 1.0)
+	_accel = ACCEL * clampf(float(job.handling.get("accel", 1.0)), 0.45, 2.0)
+	_decel = DECEL * clampf(float(job.handling.get("stop", 1.0)), 0.6, 2.0)
 
 
 ## Add an ADDITIVE clip to the target pose. `planted`: its rootX / rootY move the hip over the
@@ -1078,6 +1124,11 @@ func winning() -> bool:
 	return acting() and act.get("kind", &"") == &"win"
 
 
+## ... or the one he opens a round with (Job.open_clip): the same thing, but it is played while the input is locked.
+func opening() -> bool:
+	return acting() and act.get("beat", &"") == &"open"
+
+
 ## Start the gesture `a` (a table made by Job.win(), one per call), `k` times as long as it was authored.
 func start_win(a: Dictionary, k: float = 1.0) -> void:
 	if a.is_empty() or dead:
@@ -1382,7 +1433,9 @@ var _hurt_fwd: bool = false
 var _stun_prev: float = 0.0
 var _was_moving: bool = false
 var _speed_peak: float = 0.0
-var _start_k: float = 0.0
+var _start_t: float = 9.0
+var _foot_rt: float = -9.0         # when a foot last scuffed the floor (Fx.foot)
+var _go := Vector2.RIGHT           # the way he last ran
 var _skid_t: float = 9.0
 var _turn_t: float = 9.0
 var _face_prev: int = 1

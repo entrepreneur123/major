@@ -25,6 +25,7 @@ var seen: Dictionary = {}
 var dead: bool = false
 var age: float = 0.0
 var hit_any: bool = false
+var _shaved := false            # it has gone by the hero closely, once is enough
 var spin: float = 0.0
 # lobbed arc (ignores collisions until it lands)
 var lob: bool = false
@@ -89,6 +90,9 @@ func tick(dt: float) -> void:
 			if landed or not p.is_invuln():
 				_end()
 				return
+		elif not _shaved and p.position.distance_to(position) <= radius + Cfg.PLAYER_RADIUS + World.GRAZE_PX and vel.dot(p.position - position) < 0.0:
+			_shaved = true                 # it is past him, and it was close
+			world.graze(vel)
 	if travelled >= max_range or not Cfg.VIEW.grow(60.0).has_point(position):
 		_end()
 		return

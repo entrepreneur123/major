@@ -756,6 +756,23 @@ func _tick_rings(dt: float) -> void:
 			rings.remove_at(i)
 
 
+## A CLOSE SHAVE: he stood in a red area up to GRAZE_TIME before it went off and is out of it now, or a shot has
+## passed him by less than GRAZE_PX. Not a skill and no bonus in itself: the walk that saved him gets its own beat
+## (Feel.graze) and an event, &"graze", that augments may listen to. `along` = the way the thing went.
+const GRAZE_TIME := 0.2
+const GRAZE_PX := 15.0
+const GRAZE_GAP := 0.6
+var _graze_at: float = -9.0
+
+
+func graze(along: Vector2) -> void:
+	if player.dead or player.is_invuln() or G.t - _graze_at < GRAZE_GAP or player.vel.length_squared() < 1600.0:
+		return
+	_graze_at = G.t
+	Feel.graze(player, along)
+	player.emit1(&"graze", along)
+
+
 func _tick_telegraphs(dt: float) -> void:
 	for i in range(telegraphs.size() - 1, -1, -1):
 		var t := telegraphs[i]
@@ -781,8 +798,12 @@ func _tick_telegraphs(dt: float) -> void:
 			t.ticked = true
 			if not t.silent:
 				Sfx.play(&"telegraph_tick", 0.8, 1.25)
+		if t.dur - t.t < GRAZE_TIME + 0.05 and t.contains(player.position, Cfg.PLAYER_RADIUS):
+			t.hero_in = G.t
 		if t.t >= t.dur:
 			t.fired = true
+			if t.hero_in >= G.t - GRAZE_TIME and t.hero_in < G.t:
+				graze(t.dir if t.shape == Telegraph.Shape.STRIP else player.position - t.pos)
 			if t.owner != null and is_instance_valid(t.owner):
 				t.owner.telegraphs.erase(t)
 				if t.owner.telegraphs.is_empty():

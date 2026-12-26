@@ -66,7 +66,7 @@ const KICK_MAX := 15.0
 const KICK_MAX_BIG := 24.0
 
 enum { P_FRAG }
-enum { S_SLASH, S_RING, S_THRUST, S_LINE, S_BOLT, S_STAR, S_CUT, S_LINES, S_RIBBON, S_CLOUD, S_WAKE, S_CUSTOM, S_MARK }
+enum { S_SLASH, S_RING, S_THRUST, S_LINE, S_BOLT, S_STAR, S_CUT, S_LINES, S_RIBBON, S_CLOUD, S_WAKE, S_CUSTOM, S_MARK, S_FOOT }
 ## How a two-tone star plays: M_RAYS a hit (punched out too big, settles, its points fly off),
 ## M_BLOOM a blast (grows from small through its solid beat and keeps growing, then its points fly
 ## off), M_SHUT the kill pop (three drawings: solid, white, white a size bigger — and gone).
@@ -528,6 +528,34 @@ func dust(pos: Vector2, n: int = 4, speed: float = 90.0) -> void:
 	s.n = 2 if small else (3 if n <= 4 else 4)
 	s.w = 4.2 if small else 5.2
 	s.col = Pal.DARK
+
+
+## What his feet do to the floor: `name` &"start" (he sets off towards `dir`) or &"stop" (he digs in, still
+## pushed towards `dir`). The job's own drawing if its book has one, else the shared one. Three drawings, 0.15 s.
+func foot(name: StringName, pos: Vector2, dir: Vector2) -> void:
+	var p := world.player
+	var art := Brush.own(p.job.id if p.job != null else &"", name)
+	if art == null or _under_shapes.size() > MAX_UNDER - 8:
+		return
+	var s := _shape(S_FOOT, 0.15 if name == &"start" else 0.18, _under_shapes, MAX_UNDER)
+	s.art = art
+	s.a = pos
+	# the drawing lies on the floor: it is turned a little towards the way he goes, never stood on its end
+	var side := -1.0 if dir.x < -0.15 or (absf(dir.x) <= 0.15 and p.facing < 0) else 1.0
+	s.b = Vector2(side, clampf(dir.y, -0.7, 0.7) * 0.6).normalized()
+	s.r = 27.0
+	s.col = p.job_accent()
+
+
+## Something missed him by a hair (Feel.graze): the strokes part round his body, along `dir`, the way it went.
+func miss(pos: Vector2, dir: Vector2) -> void:
+	var p := world.player
+	var s := _shape(S_FOOT, 0.17, _under_shapes, MAX_UNDER)
+	s.art = Brush.own(p.job.id if p.job != null else &"", &"miss")
+	s.a = pos
+	s.b = dir
+	s.r = 44.0
+	s.col = p.job_accent()
 
 
 # --- shapes ---------------------------------------------------------------------------------------------
@@ -2000,6 +2028,9 @@ func _draw_shape(ci: CanvasItem, s: Shape) -> void:
 			_draw_speed_lines(ci, s, u)
 		S_CLOUD:
 			_draw_cloud(ci, s, u)
+		S_FOOT:
+			if s.art != null:
+				Brush.put(ci, s.art, 0 if u < 0.28 else (1 if u < 0.68 else 2), s.seed, s.a, s.b, s.r, s.col, Brush.PLAIN, 1.0, s.b.x < 0.0)
 		S_WAKE:
 			_draw_wake(ci, s, u)
 		S_CUSTOM:

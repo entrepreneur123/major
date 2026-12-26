@@ -35,6 +35,9 @@ func cancel() -> void:
 	cancelled = true
 
 
+var hero_in: float = -9.0          # when the hero last stood in it (World.graze)
+
+
 func frac() -> float:
 	return clampf(t / dur, 0.0, 1.0) if dur > 0.0 else 1.0
 

@@ -87,6 +87,7 @@ const LEAP_FLY_MIN := 0.2            # flight time of a short hop ...
 const LEAP_FLY_MAX := 0.34           # ... and of a leap across the whole court
 const LEAP_SPEED := 1500.0           # px/s between those
 const LEAP_FLIP_FROM := 150.0        # a leap at least this long is a back-flip, a shorter one a tucked hop
+const WIN_ROOM := 0.3                # s the clear beat is longer for a hero who must leap home (a touch still skips it)
 const WIN_STILL := 40.0              # the win gesture (Job.win_clip) waits until he is slower than this (px/s)
 const WIN_FAST := 0.5                # ... may be played this much shorter than it was drawn, never more
 const WIN_STAND := 0.1               # ... and is left out when its pose could not stand this long before he leaps
@@ -803,6 +804,7 @@ func _start_show() -> void:
 	if absf(cx - p.position.x) > 24.0:
 		p.facing = 1 if cx > p.position.x else -1
 	round_show.start(info)
+	p.start_win(p.job.open_clip())        # his own way of taking his place (Job.open_clip; {} = he just stands there)
 
 
 ## The empty band between the two sides (world px): from under the lowest post of wave 1 to over the
@@ -1177,6 +1179,8 @@ func _stage_clear() -> void:
 	var was_boss := Cfg.is_boss_stage(stage)
 	# a formation's clear beat is the same short beat on every stage; only a real boss's death takes longer
 	_clear_at = BOSS_CLEAR_TIME if _real_boss else CLEAR_TIME
+	if not _real_boss and _wants_home():
+		_clear_at += WIN_ROOM             # he fought high up and has to leap home first: his gesture needs the time
 	_home_at = _clear_at - HOME_BEFORE
 	_won = G.args.has("nowin")
 	if not _real_boss and _fin_stage != stage:

@@ -144,6 +144,66 @@ def dust(f, v):
     return p
 
 
+def start(f, v):
+    """the scuff a foot leaves when he sets off to +x: thrown back · torn · specks (drawn on the ground, by the back foot)"""
+    p = Page(200, 136, 2200 + 100 * v + f, (156, 96), 50)
+    c = p.c
+    if f == 0:
+        p.stroke([(c[0], c[1] + 4), (c[0] - 40, c[1] + 2), (c[0] - 84, c[1] - 12)], 17, INK, .1, .8, .1, dry=.6)
+        p.dash(math.pi + .62, 10, 52, 10, INK, tail=.85)
+    elif f == 1:
+        p.cloud((c[0] - 40, c[1] - 6), 23, 5, WHT, 4.4, .82)
+        p.cloud((c[0] - 78, c[1] - 14), 14, 5, WHT, 4.0, .85, False)
+        for a, r0, r1 in ((.2, 82, 118), (.5, 66, 98), (.84, 46, 70)):
+            p.dash(math.pi + a + p.rng.uniform(-.05, .05), r0, r1, 6.5, INK, tail=.8)
+    else:
+        p.stroke(ring_pts((c[0] - 66, c[1] - 20), 17, 160, 380), 6, INK, .4, .6, dry=.5)
+        for i in range(4):
+            a = math.pi + p.rng.uniform(.1, .8)
+            p.drop(polar(c, a, p.rng.uniform(86, 128)), a, 9, 5, INK)
+    return p
+
+
+def stop(f, v):
+    """he digs his heel in, still pushed to +x: two drag lines and what they plough up · it billows · a curl"""
+    p = Page(216, 150, 2400 + 100 * v + f, (96, 102), 50)
+    c = p.c
+    if f == 0:
+        p.stroke([(c[0] - 86, c[1] + 2), (c[0] - 30, c[1] + 4), (c[0] + 16, c[1] + 1)], 12, INK, .8, .12, .1)
+        p.stroke([(c[0] - 60, c[1] + 15), (c[0] - 10, c[1] + 16), (c[0] + 26, c[1] + 11)], 8, INK, .8, .12, .1)
+        p.dash(-.5, 24, 62, 12, INK, tail=.8)
+        p.dash(-.12, 30, 76, 10, INK, tail=.8)
+        p.dash(-.95, 22, 50, 9, INK, tail=.8)
+    elif f == 1:
+        p.stroke([(c[0] - 74, c[1] + 3), (c[0] - 20, c[1] + 4)], 6, INK, .6, .3, .12, dry=.6)
+        p.cloud((c[0] + 34, c[1] - 6), 27, 6, WHT, 4.6, .84)
+        p.cloud((c[0] + 72, c[1] - 14), 15, 5, WHT, 4.0, .85, False)
+        for i in range(3):
+            a = -.25 - .3 * i
+            p.drop(polar(c, a, p.rng.uniform(86, 104)), a, 10, 6, INK)
+    else:
+        p.stroke(ring_pts((c[0] + 52, c[1] - 14), 20, -200, 40), 6.5, INK, .4, .6, dry=.5)
+        p.stroke(ring_pts((c[0] + 84, c[1] - 24), 9, -190, 20), 5, INK, .4, .6)
+    return p
+
+
+def miss(f, v):
+    """something missed him by a hair: the way it went, two torn strokes that part round him · hairs · specks"""
+    p = Page(260, 200, 2600 + 100 * v + f, None, 80)
+    c = p.c
+    if f == 0:
+        p.stroke([(c[0] - 116, c[1] - 26), (c[0] - 10, c[1] - 62), (c[0] + 116, c[1] - 44)], 20, INK, .7, .3, .08, dry=.4)
+        p.stroke([(c[0] - 104, c[1] + 34), (c[0], c[1] + 66), (c[0] + 104, c[1] + 48)], 14, INK, .7, .3, .08, dry=.4)
+        p.stroke([(c[0] - 60, c[1] - 46), (c[0] + 20, c[1] - 62), (c[0] + 96, c[1] - 48)], 7, COL, .6, .4, .06)
+    elif f == 1:
+        for y, x0, x1, w in ((-66, -40, 120, 9), (-50, -96, 60, 6), (56, -20, 112, 8), (70, -70, 40, 5)):
+            p.stroke([(c[0] + x0, c[1] + y * .7), (c[0] + (x0 + x1) / 2, c[1] + y), (c[0] + x1, c[1] + y * .8)], w, INK if w != 6 else COL, .7, .3, .1, dry=.5)
+    else:
+        for y, x0, x1, w in ((-62, 60, 124, 6), (54, 50, 112, 5)):
+            p.stroke([(c[0] + x0, c[1] + y), (c[0] + x1, c[1] + y * .84)], w, INK, .7, .3, .1)
+    return p
+
+
 def chip(f, v):
     """splinters of what was hit"""
     p = Page(72, 72, 1100 + f, None, 24)
@@ -251,6 +311,9 @@ BOOK = {                                             # name: (drawing, frames, h
     "boom": (boom, 5, 2, False),
     "puff": (puff, 4, 3, False),
     "dust": (dust, 3, 2, False),
+    "start": (start, 3, 2, False),
+    "stop": (stop, 3, 2, False),
+    "miss": (miss, 3, 2, False),
     "chip": (chip, 4, 1, False),
     "swing": (swing, 4, 2, True),
     "streak": (streak, 3, 1, True),

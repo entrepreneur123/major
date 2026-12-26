@@ -64,6 +64,29 @@ extends RefCounted
 ##   Check it:     --tool=win_check --play --nosave --fixed --seed=1 --stage=5 --autopick=0.05 --job=<id>
 ##   (None yet for: boxer, fireman, fisher, carp, magic, tamer. Without one the hero just stands there.)
 ##
+## ---- HOW HE MOVES -----------------------------------------------------------------------------------
+##   Nobody walks like anybody else. idle_pose() and run_pose() are the job's own, and so is everything
+##   between them: put your clips into `moves` in _init(). A missing key = the plain clip of player.gd.
+##     moves[&"start"]  = [clip, seconds]   ADDITIVE over the run: the first steps from standing (plain: he
+##                                          throws himself forward, 0.14 s)
+##     moves[&"stop"]   = [clip, seconds]   ADDITIVE over the idle: braking (plain: Player.SKID, 0.34 s)
+##     moves[&"turn"]   = [clip, seconds]   ADDITIVE over the run: he has just flipped round (plain: TURN, 0.26 s)
+##     moves[&"hurt_b"], moves[&"hurt_f"] = clip     WHOLE BODY over the length of the stun, struck from the
+##                                          front / from behind (plain: HURT_B, HURT_F)
+##   Additive clips are built on Player.ZERO (offsets in degrees and px; rootX / rootY move the hips over the
+##   planted feet), whole-body ones on the job's stance. They are pictures only: a stop clip never slides him.
+##   `handling` = how he answers the thumb, small differences around 1: {"kick": share of the full speed on
+##   the very first frame (0.6), "accel": x, "stop": x}. (How far he leans into the run is run_style.lean.)
+##     A heavy man gathers way and needs a step to stop, a light one is simply there. Player clamps them:
+##     nobody is ever slow to obey (full speed within 5 frames, standing within 6).
+##   HIS FEET. The floor answers them: a drawing &"start" (3 frames: thrown back when he sets off to +x) and
+##   &"stop" (3 frames: ploughed up in front when he digs in, still pushed to +x) in the job's own book
+##   (tools/fx/jobs/<job>.py) replace the plain scuff and dust of the shared one; &"miss" the strokes of a near miss.
+##   THE OPENING (open_clip): every round begins with him standing on his mark, facing the formation, for more
+##   than a second. A gesture of his own goes there: made like a win gesture (open_move(), 0.7 - 1.0 s, ending
+##   in the bare stance), played once per round from the first frame of that picture, over at once when the
+##   fight begins. The same rules of the drawing; props are drawn from open_frac(ci).
+##
 ## ---- Dealing damage --------------------------------------------------------------------------------
 ##   Inside an event: build a Hit template and strike a shape.
 ##     var h := Hit.make(&"basic", 0.8, &"blade")          # src, ×ATK, Feel class
@@ -89,6 +112,8 @@ extends RefCounted
 ##   &"fatal"        func(h: Hit) -> bool       return true to survive (the first hook that does consumes it)
 ##   &"stage_start"  func(stage: int)
 ##   &"stage_clear"  func(stage: int)
+##   &"graze"        func(along: Vector2)       a close shave: he walked out of a red area at the last moment, or a
+##                                              shot passed him by a hair (World.graze; at most one per 0.6 s)
 ##   &"update"       func(dt: float)
 ##   &"draw_back" / &"draw_front"  func(ci: CanvasItem, j: Rig.Joints)   figure space (already mirrored)
 ##   &"draw_world"   func(ci: CanvasItem)       player-local space, NOT mirrored (orbiting blades, shields)
@@ -119,6 +144,8 @@ var aim_range: float = 230.0
 var engage_range: float = 110.0
 var stance: PackedFloat32Array = Rig.STANCE
 var run_style: Dictionary = Rig.RUN_DEFAULT
+var moves: Dictionary = {}       # HOW HE MOVES (see the header): start, stop, turn, hurt_b, hurt_f
+var handling: Dictionary = {}    # ... and how he answers the thumb: kick, accel, stop
 var awaken_name: String = ""     # e.g. "기사단장"
 var awaken_title: String = ""    # e.g. "닌자 각성"
 var awaken_tagline: String = ""
@@ -173,13 +200,30 @@ static func win(aid: StringName, clip: Array, dur: float, hold: Array, more: Dic
 
 var win_shown: float = -1.0            # the motion sheet's: draw the props of the gesture as of this moment
 
+## The OPENING gesture (see the header), {} = he just stands there. Built with open_move().
+func open_clip() -> Dictionary:
+	return {}
+
+
+static func open_move(aid: StringName, clip: Array, dur: float, more: Dictionary = {}) -> Dictionary:
+	var a := win(aid, clip, dur, [0.0, 1.0], more)
+	a["beat"] = &"open"
+	return a
+
+
+## For draw code: how far the hero drawn on `ci` is in his opening gesture (0 .. 1), or -1.
+func open_frac(ci: CanvasItem) -> float:
+	var p := G.player
+	return p.act_frac() if p != null and ci == p and p.job == self and p.opening() else -1.0
+
+
 ## For draw code: how far the hero drawn on `ci` is in his win gesture (0 .. 1), or -1 when he is not making it
 ## (an afterimage, a picture on a card, any other moment).
 func win_frac(ci: CanvasItem) -> float:
 	if win_shown >= 0.0:
 		return win_shown
 	var p := G.player
-	return p.act_frac() if p != null and ci == p and p.job == self and p.winning() else -1.0
+	return p.act_frac() if p != null and ci == p and p.job == self and p.winning() and not p.opening() else -1.0
 
 
 func idle_pose(_p: Player, out: PackedFloat32Array, time: float) -> void:

@@ -632,6 +632,14 @@ def s_dash(r):
     return mix((main, 0, 1.0), (whip, 0, 0.45), (tone, 0, 0.12))
 
 
+@sfx("graze", -26.0, desc="something shot past the ear: a thin band that drops in pitch as it goes by, no body")
+def s_graze(r):
+    dur = 0.19
+    main = nrm(sweep_noise(r, dur, [(0, 3400), (0.34, 5200), (0.55, 2600), (1, 1100)], 1.8)) * env_bell(dur, 0.34, 2.0, 1.8)
+    air = nrm(hp(white(r, dur), 7000, order=2)) * env_bell(dur, 0.32, 3.5, 3.0)
+    return mix((main, 0, 1.0), (air, 0, 0.3))
+
+
 @sfx("jump_land", -22.5, perc=True, desc="soft foot thud + dusty scuff")
 def s_jump_land(r):
     th = thump(0.16, 125, 58, 0.016, 0.04)
