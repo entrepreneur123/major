@@ -129,7 +129,56 @@ static func _build_knight() -> void:
 
 ## 궁수: &"archer_<skill>" and its awakened picture.
 static func _build_archer() -> void:
-	pass
+	# --- 궁수 · 꿰뚫는 화살: the bow at full draw, the arrow on its string ------------------------------------
+	_begin()
+	var r := deg_to_rad(-42.0)
+	var o := Vector2(-0.06, 0.05)
+	var nock := Vector2(-0.74, 0.0)
+	for q: float in [-1.0, 1.0]:
+		_line(_xf(PackedVector2Array([nock, Vector2(-0.24, 0.8 * q)]), r, 1.0, o), R_INK, 0.6)
+	for q: float in [-1.0, 1.0]:
+		_line(_xf(_cr([Vector2(0.4, 0.0), Vector2(0.34, 0.3 * q), Vector2(0.08, 0.64 * q), Vector2(-0.26, 0.82 * q), Vector2(-0.3, 0.94 * q)], false, 6), r, 1.0, o), R_INK, 2.0, 0.9)
+	_line(_xf(PackedVector2Array([Vector2(0.4, -0.13), Vector2(0.4, 0.13)]), r, 1.0, o), R_INK, 3.0)
+	_line(_xf(PackedVector2Array([Vector2(0.4, -0.1), Vector2(0.4, 0.1)]), r, 1.0, o), R_ACCENT, 1.4)
+	_shaft(r, 1.0, o, -0.74, 1.06, 1.0)
+	_end(&"archer_pierce", Pal.ARCHER)
+
+	# 명사수: three great arrows, one after the other
+	_begin()
+	for k in 3:
+		var side := float(k) - 1.0
+		var at := Vector2(-0.16 * absf(side), 0.54 * side)
+		_shaft(r, 0.92, at.rotated(r) * 0.92, -0.82, 0.98, 1.12)
+	_end(&"archer_pierce_awake", Pal.ARCHER)
+
+	# handed down · 꿰뚫는 화살: one arrow through two at once
+	_begin()
+	for x: float in [-0.3, 0.3]:
+		_blob(_xf(_squircle(Vector2.ZERO, 0.17, 0.46, 2.0, 0.0, 24), r, 1.0, Vector2(x, 0.0).rotated(r)), R_LIGHT, R_INK, 1.0)
+	_shaft(r, 1.0, Vector2.ZERO, -0.92, 1.06, 1.12)
+	# the near rim of each closes over the shaft again: it went THROUGH
+	for x: float in [-0.3, 0.3]:
+		_line(_xf(_arc_e(0.17, 0.46, 92.0, 268.0, 12), r, 1.0, Vector2(x, 0.0).rotated(r)), R_INK, 1.0)
+	_end(&"sub_pierce", Pal.ARCHER)
+	_awake[&"archer_pierce"] = &"archer_pierce_awake"
+
+
+## 궁수: an arrow along +x of the frame (rot, sc, off), from its nock `x0` to its point `x1`; `k` = how fat.
+static func _shaft(rot: float, sc: float, off: Vector2, x0: float, x1: float, k: float) -> void:
+	_line(_xf(PackedVector2Array([Vector2(x0, 0.0), Vector2(x1 - 0.3 * k, 0.0)]), rot, sc, off), R_INK, 1.35 * k)
+	for q: float in [-1.0, 1.0]:
+		_line(_xf(PackedVector2Array([Vector2(x0 + 0.26 * k, 0.0), Vector2(x0 + 0.02, 0.19 * q * k)]), rot, sc, off), R_ACCENT, 1.5 * k, 2.1 * k)
+	var hd := _cr([Vector2(x1, 0.0), Vector2(x1 - 0.16 * k, -0.13 * k), Vector2(x1 - 0.34 * k, -0.17 * k), Vector2(x1 - 0.42 * k, 0.0),
+		Vector2(x1 - 0.34 * k, 0.17 * k), Vector2(x1 - 0.16 * k, 0.13 * k)], true, 5)
+	_blob(_xf(hd, rot, sc, off), R_ACCENT, R_INK, 1.0)
+
+
+static func _arc_e(rx: float, ry: float, a0: float, a1: float, n: int) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in n + 1:
+		var a := deg_to_rad(lerpf(a0, a1, float(i) / float(n)))
+		out.append(Vector2(cos(a) * rx, sin(a) * ry))
+	return out
 
 
 static func _begin() -> void:
