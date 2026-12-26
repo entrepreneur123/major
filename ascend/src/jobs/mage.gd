@@ -63,7 +63,7 @@ const BOLT_R: Array[float] = [9.0, 13.0, 8.0]
 const B_DUR: Array[float] = [0.55, 0.45, 0.65]             # 33 / 27 / 39 frames
 const B_REL: Array[float] = [14.0 / 33.0, 9.0 / 27.0, 19.0 / 39.0]
 const B_CW: Array[float] = [0.74, 0.72, 0.78]
-const B_MULT: Array[float] = [0.85, 0.85, 1.6]
+const B_MULT: Array[float] = [1.0, 1.0, 1.9]
 const B_TAG: Array[StringName] = [&"mage_b1", &"mage_b2", &"mage_b3"]
 const ECHO_EVERY := 4
 const ECHO_MULT := 0.8
@@ -92,7 +92,7 @@ const TIP_MAX := 17.0
 # ---- poses and clips (built once; keys on 60 fps frames) ---------------------------------------------------------
 ## Idle: upright, the staff held like a walking stick a little ahead of him, the off hand loose.
 static var STANCE_M: PackedFloat32Array = Rig.pose({
-	"torso": -2, "head": 2, "armF": 26, "elbowF": 54, "weaponF": 98, "armB": -10, "elbowB": 16,
+	"torso": -2, "head": 2, "armF": 36, "elbowF": 44, "weaponF": 84, "armB": -10, "elbowB": 16,
 	"legF": 10, "kneeF": 4, "legB": -10, "kneeB": 6,
 })
 static var RUN_M: Dictionary = Rig.run_style({"stride": 31.0, "lean": 7.0, "arm_swing": 18.0, "elbow": 38.0, "knee": 31.0, "bob": 3.4})
@@ -183,7 +183,7 @@ func _init() -> void:
 	tags = "원거리 / 광역 / 허약"
 	tagline = "멀리서 쏜다. 붙으면 약하다."
 	glyph = "마"
-	base_stats = {"max_hp": 76.0, "atk": 10.0, "aspd": 1.0, "move": 250.0, "def": 0.0, "crit": 0.05, "crit_dmg": 1.5}
+	base_stats = {"max_hp": 84.0, "atk": 10.0, "aspd": 1.0, "move": 250.0, "def": 0.0, "crit": 0.05, "crit_dmg": 1.5}
 	skill_label = "마력 폭발"
 	skill_icon = &"mage_blast"
 	skill_cd = 9.0

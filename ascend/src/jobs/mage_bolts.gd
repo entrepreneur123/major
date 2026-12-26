@@ -19,6 +19,7 @@ extends Node2D
 
 const CAP := 28
 const CHEST := 30.0                  # px above the ground a bolt settles at
+const SKIPS := 6                     # bodies a bolt remembers having gone through
 
 var dead: bool = false
 var on_hit: Callable = Callable()
@@ -42,7 +43,8 @@ var _kind := PackedInt32Array()
 var _sid := PackedInt32Array()
 var _id := PackedInt32Array()
 var _tgt := PackedInt64Array()       # instance id of the enemy it was thrown at (0 = none)
-var _skip := PackedInt64Array()      # ... of the body it has already gone through
+var _skip := PackedInt64Array()      # ... of the bodies it has already gone through (SKIPS a bolt)
+var _skips := PackedInt32Array()     # how many of them
 
 
 func _init() -> void:
@@ -59,7 +61,8 @@ func _init() -> void:
 	_sid.resize(CAP)
 	_id.resize(CAP)
 	_tgt.resize(CAP)
-	_skip.resize(CAP)
+	_skip.resize(CAP * SKIPS)
+	_skips.resize(CAP)
 	z_index = 4                      # over the figures, under the effect kit's top layer
 
 
@@ -87,7 +90,7 @@ func shoot(from: Vector2, lift: float, dir: Vector2, kind: int, sid: int, target
 		_serial += 1
 		_id[i] = _serial
 		_tgt[i] = target.get_instance_id() if target != null else 0
-		_skip[i] = 0
+		_skips[i] = 0
 		_n += 1
 		return true
 	return false
@@ -133,7 +136,7 @@ func tick(dt: float) -> void:
 		var hit: Enemy = null
 		var best := INF
 		var rr := _r[i]
-		var skip := _skip[i]
+		var nskip := mini(_skips[i], SKIPS)
 		for e in enemies:
 			if e.dead or not e.targetable:
 				continue
@@ -141,8 +144,15 @@ func tick(dt: float) -> void:
 			var d := e.position.distance_squared_to(pos)
 			if d > lim2 * lim2 or d >= best:
 				continue
-			if skip != 0 and e.get_instance_id() == skip:
-				continue
+			if nskip > 0:
+				var eid := e.get_instance_id()
+				var seen := false
+				for k in nskip:
+					if _skip[i * SKIPS + k] == eid:
+						seen = true
+						break
+				if seen:
+					continue
 			best = d
 			hit = e
 		if hit != null:
@@ -153,7 +163,8 @@ func tick(dt: float) -> void:
 				_live[i] = 0
 				_n -= 1
 			else:
-				_skip[i] = hit.get_instance_id()
+				_skip[i * SKIPS + (_skips[i] % SKIPS)] = hit.get_instance_id()
+				_skips[i] += 1
 				_tgt[i] = 0
 			continue
 		if _left[i] <= 0.0 or pos.x < view.position.x - 40.0 or pos.x > view.end.x + 40.0 or pos.y < view.position.y - 40.0 or pos.y > view.end.y + 40.0:
