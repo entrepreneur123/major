@@ -28,9 +28,9 @@ static var BRIM_AW: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
 	Vector2(-17.4, 3.0), Vector2(-15.0, 6.0), Vector2(-5.0, 6.4), Vector2(6.0, 7.6), Vector2(16.0, 8.2), Vector2(24.6, 7.0), Vector2(27.2, 4.0),
 	Vector2(22.8, 2.2), Vector2(13.0, 2.8), Vector2(4.0, 2.2), Vector2(-6.0, 1.4), Vector2(-15.4, 0.8),
 ]), 3)
-## ... and the band that holds it on: down behind the cheek and under the chin, along the edge of the face.
+## ... and the strap that holds it on: a thin one, down the cheek to the chin. (The face and its line stay free.)
 static var BAND_U: PackedVector2Array = Ink.open_curve(PackedVector2Array([
-	Vector2(-11.0, 1.4), Vector2(-10.2, -4.6), Vector2(-6.8, -8.8), Vector2(-2.4, -11.0), Vector2(2.6, -11.0),
+	Vector2(-7.6, 2.0), Vector2(-7.2, -3.4), Vector2(-4.8, -7.4), Vector2(-1.2, -10.0),
 ]), 3)
 
 # --- the hammer: x = along the handle from the leading fist, y = toward the striking face ----------------------------
@@ -81,8 +81,8 @@ static func _handle(butt: float, top: float, w: float) -> PackedVector2Array:
 
 static func _grip(butt: float, w: float) -> PackedVector2Array:
 	return Ink.open_curve(PackedVector2Array([
-		Vector2(3.0, -2.8 * w), Vector2(butt + 7.0, -3.3 * w), Vector2(butt + 1.2, -2.6 * w), Vector2(butt, 0.0), Vector2(butt + 1.2, 2.4 * w),
-		Vector2(butt + 7.0, 3.3 * w), Vector2(3.0, 2.9 * w),
+		Vector2(9.0, -2.4 * w), Vector2(3.0, -2.8 * w), Vector2(butt + 7.0, -3.3 * w), Vector2(butt + 1.2, -2.6 * w), Vector2(butt, 0.0), Vector2(butt + 1.2, 2.4 * w),
+		Vector2(butt + 7.0, 3.3 * w), Vector2(3.0, 2.9 * w), Vector2(9.0, 2.6 * w),
 	]), 3)
 
 
@@ -112,7 +112,7 @@ static func hat(ci: CanvasItem, j: Rig.Joints, awake: bool) -> void:
 	var fw := Vector2(-ax.y, ax.x) * j.s
 	var c := j.p[Rig.J_HEAD]
 	if awake:
-		Ink.line_form(ci, BAND_U, c, fw, up, 4.4 * j.s, Pal.CARP, 4.4 * j.s)
+		Ink.line_form(ci, BAND_U, c, fw, up, 2.6 * j.s, Pal.CARP, 2.6 * j.s)
 	Ink.form(ci, SHELL_U, c, fw, up, Pal.CARP, Pal.DARK, LINE * j.s, Vector2(0.0, 10.0))
 	Ink.form(ci, RIB_U, c, fw, up, Pal.CARP, Pal.DARK, 2.4 * j.s, Vector2(0.4, 18.6), 1)
 	Ink.form(ci, BRIM_AW if awake else BRIM_U, c, fw, up, Pal.CARP, Pal.DARK, LINE * j.s, Vector2(3.0, 4.4), 1)

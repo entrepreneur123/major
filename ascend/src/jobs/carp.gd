@@ -8,7 +8,7 @@ extends Job
 ## until its hopper is empty, then it falls apart. Nobody can hit it, everybody walks past it.
 ## Trait 고쳐 쓰기: a basic that lands while he is close to the launcher knocks it back into shape: it stands
 ## longer and shoots faster for a moment. So he wants to fight beside it.
-## Awakening 목수 대장: a long hammer for two hands, a band on the hat, two launchers at once, and the third blow
+## Awakening 목수 대장: a long hammer for two hands, a strap under the chin, two launchers at once, and the third blow
 ## of the building strikes everybody around.
 ##
 ## The drawings are in carp_look.gd, the launcher in carp_gun.gd, the nails in the air in carp_nails.gd. The state
@@ -256,7 +256,7 @@ static var K_BUILD: Array = [
 
 const DOWN_ALL := {"torso": 45, "spine": 25, "twist": 9, "hips": -6, "squash": -0.12, "rootX": 14, "head": -22, "legF": 55, "kneeF": 60, "legB": -43, "kneeB": 0}
 
-## The awakening: he throws the hammer up, looks after it while the hat gets its band, catches a longer one with
+## The awakening: he throws the hammer up, looks after it while the hat gets its strap, catches a longer one with
 ## both hands, is pulled down by its weight, and brings it down.
 static var K_CINE: Array = [
 	_k(0.0, [15, 12, 120], [20, 40], {"torso": 8, "spine": 6, "squash": -0.06, "head": 2, "legF": 32, "kneeF": 30, "legB": -26, "kneeB": 12}),
@@ -688,8 +688,8 @@ func awaken(p: Player) -> void:
 	_look_awake = true
 	stance = STANCE_B
 	var s := p.stats
-	s.add_base(&"max_hp", 50.0)
-	s.add_base(&"atk", float(s.base[&"atk"]) * 0.42)
+	s.add_base(&"max_hp", 62.0)
+	s.add_base(&"atk", float(s.base[&"atk"]) * 0.5)
 	s.add_base(&"aspd", 0.10)
 	p.refresh_stats()
 	p.heal(p.max_hp * 0.4, false)
@@ -827,7 +827,7 @@ func _keep_guns(p: Player) -> void:
 
 func _gun_read(i: int, what: int) -> float:
 	var g := gun(i)
-	if g == null or not g.stands():
+	if g == null or not g.alive():         # (one that is still being put together is kept too: it comes back finished)
 		return 0.0
 	match what:
 		0: return g.position.x
@@ -1063,7 +1063,7 @@ func draw_front(ci: CanvasItem, j: Rig.Joints) -> void:
 		_draw_thrown(ci, j, u)
 	elif not _behind():
 		Look.hammer(ci, j.hand(true), _bx, _by, j.s, _awake())
-	elif _grip_now(_is_hero(j)) > 0.9:
+	elif _held:                       # (from the moment the back hand reaches for it: no hand closes on nothing)
 		Look.grip(ci, j.hand(true), _bx, j.s, _awake())
 	if _held:
 		_held = false
