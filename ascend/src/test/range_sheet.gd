@@ -223,6 +223,14 @@ func _mean(a: PackedFloat32Array) -> float:
 	return sum / maxf(float(a.size()), 1.0)
 
 
+## Does this job still draw that mark itself? (Most were handed over to the brush books.)
+static func _has(sc: GDScript, fn: String) -> bool:
+	for m: Dictionary in sc.get_script_method_list():
+		if m.name == fn:
+			return true
+	return false
+
+
 func _paint_all(ci: CanvasItem) -> void:
 	if _page == "cost":
 		var t0 := Time.get_ticks_usec()
@@ -249,10 +257,7 @@ func _paint_all(ci: CanvasItem) -> void:
 		var lus := 0.0
 		var sus := 0.0
 		if _mark_gd.is_empty():
-			_mark_gd = [load("res://src/jobs/chain.gd"), load("res://src/jobs/pirate.gd"), false]
-			for m: Dictionary in (_mark_gd[1] as GDScript).get_script_method_list():
-				if m.name == "_spot":
-					_mark_gd[2] = true
+			_mark_gd = [load("res://src/jobs/chain.gd"), load("res://src/jobs/pirate.gd"), _has(load("res://src/jobs/chain.gd"), "_link_ring") and _has(load("res://src/jobs/pirate.gd"), "_spot")]
 		if _mark_gd[2]:
 			var chain: GDScript = _mark_gd[0]
 			var pirate: GDScript = _mark_gd[1]
@@ -375,9 +380,11 @@ func _paint_hero(ci: CanvasItem) -> void:
 		ci.draw_set_transform(Vector2(1190.0 * k, y), 0.0, Vector2(_hz, _hz))
 		match HERO_JOBS[i]:
 			"chain":
-				chain.call(&"_link_ring", ci, Vector2.ZERO, 110.0, 4.0, Pal.CHAIN)
+				if _has(chain, "_link_ring"):
+					chain.call(&"_link_ring", ci, Vector2.ZERO, 110.0, 4.0, Pal.CHAIN)
 			"pirate":
-				pirate.call(&"_spot", ci, Vector2.ZERO, 120.0, 3.2, 9.0)
+				if _has(pirate, "_spot"):
+					pirate.call(&"_spot", ci, Vector2.ZERO, 120.0, 3.2, 9.0)
 				Fx.hoop(ci, Vector2.ZERO, 120.0 * 0.55, 2.0, Pal.PIRATE, 7)
 	p.job = keep
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
