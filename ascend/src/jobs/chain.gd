@@ -1311,8 +1311,8 @@ func _legacy_on(p: Player, which: StringName) -> void:
 
 ## 원심력 as a legacy: every direct hit winds the momentum up a notch; it runs down when he stops hitting.
 func _leg_pre_hit(h: Hit, _e: Enemy) -> void:
-	if not h.is_direct():
-		return
+	if not h.is_direct() or h.mult == 0.0:
+		return                       # (mult 0: the repeat of a hit that already had the bonus, see Perks._boost)
 	if G.t - _leg_last > LEG_MOM_KEEP:
 		_leg_stack = 0
 	var k := 1.0 + LEG_MOM_STEP * float(_leg_stack)

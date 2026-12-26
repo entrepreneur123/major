@@ -683,8 +683,7 @@ static func _stars(p: Player) -> void:
 # --- 고기 한 점: who falls to a skill leaves a bite -------------------------------------------------------------------------------------------
 
 class MeatState:
-	var cast: int = -1
-	var n: int = 0
+	var casts := Perks.Casts.new()   # per cast: "n" = pieces so far
 	var acc: float = 0.0             # skill damage on a boss toward its next 8 %
 	var who: int = 0
 
@@ -707,15 +706,13 @@ static func _feast(p: Player) -> void:
 				pieces += 1
 		if pieces <= 0:
 			return
-		var cast := h.cast_id if h.cast_id != 0 else p.cast_id
-		if cast != st.cast:
-			st.cast = cast
-			st.n = 0
+		var had := st.casts.of(h, p)
 		for i in pieces:
-			if st.n >= MEAT_PER_CAST:
+			var n := int(had.get(&"n", 0)) + 1
+			if n > MEAT_PER_CAST:
 				return
-			st.n += 1
-			PrismLook.fx_meat(p, e.position, st.n, MEAT_FLY)
+			had[&"n"] = n
+			PrismLook.fx_meat(p, e.position, n, MEAT_FLY)
 			p.world.defer(MEAT_FLY, func() -> void:
 				if p.dead:
 					return

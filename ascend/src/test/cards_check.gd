@@ -78,6 +78,7 @@ func _fresh(id: StringName, n: int) -> void:
 		(c.apply as Callable).call(_p)
 	_p.refresh_stats()
 	_p.hp = _p.max_hp
+	quiet_job(_p)
 	_p.on(&"basic_hit", _note_basic, &"check")
 	_p.on(&"hit", _note_skill, &"check")
 	_basics.clear()
@@ -86,6 +87,17 @@ func _fresh(id: StringName, n: int) -> void:
 	_extra = 0.0
 	_run(0.5)
 	_p.input_locked = true                  # he stands still and swings only where a scene lets him
+
+## What a job does by itself would be read into the card's number: the knight's shield (it stops a blow every
+## few seconds, and his next one is harder) and the archer's standing speed are switched off.
+static func quiet_job(p: Player) -> void:
+	var knight := p.job.id == &"knight"
+	p.on(&"update", func(_dt: float) -> void:
+		p.stats.remove(&"archer_steady")
+		if knight:
+			p.job.set(&"_block_at", G.t + 99.0), &"check")
+	if knight:
+		p.job.set(&"_block_at", G.t + 99.0)
 
 
 func _note_basic(h: Hit, _e: Enemy) -> void:
@@ -295,7 +307,6 @@ func _scene(id: StringName, n: int, scene: String) -> float:
 			return _hit(e)
 		&"still":
 			_walk(scene == "off")
-			_p.stats.remove(&"archer_steady")      # the archer's own standing bonus adds up with the card's: read the card's alone
 			return _p.stats.get_stat(&"aspd")
 		&"stand":
 			_walk(scene == "off")

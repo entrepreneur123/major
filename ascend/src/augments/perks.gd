@@ -191,10 +191,35 @@ static func start(id: StringName, p: Player) -> void:
 
 # --- shared ---------------------------------------------------------------------------------------------
 
-## Damage +k. A repeat that carries its damage as flat with mult 0 (두 번 치기, 치명타 덤) was already
-## scaled by the hit it repeats.
+## What each cast has used up of a "스킬 한 번에 .." limit. The hits of two skills, or of a skill and the repeat of the
+## one before, can land in turns, so the last few casts are kept side by side.
+class Casts:
+	const KEEP := 4
+	var _ids := PackedInt32Array()
+	var _used: Array[Dictionary] = []
+	var _at := 0
+
+	func _init() -> void:
+		_ids.resize(KEEP)
+		_ids.fill(-1)
+		for i in KEEP:
+			_used.append({})
+
+	## The record of the cast this hit belongs to (empty when it is a new cast).
+	func of(h: Hit, p: Player) -> Dictionary:
+		var id := h.cast_id if h.cast_id != 0 else p.cast_id
+		var i := _ids.find(id)
+		if i < 0:
+			_at = (_at + 1) % KEEP
+			i = _at
+			_ids[i] = id
+			_used[i].clear()
+		return _used[i]
+
+## Damage +k. A hit with mult 0 carries what another hit was worth as flat damage (두 번 치기, 스킬 한 번 더,
+## 튕기는 평타, 터지는 치명타, 치명타 덤): the bonus is already in it and must not be counted a second time.
 static func _boost(h: Hit, k: float) -> void:
-	if h.echo and h.mult == 0.0:
+	if h.mult == 0.0:
 		return
 	h.mult *= 1.0 + k
 	h.flat *= 1.0 + k
@@ -509,19 +534,13 @@ static func _steady(p: Player) -> void:
 
 # --- moving and casting ----------------------------------------------------------------------------------
 
-## Each enemy pays once per cast, however often the skill hits it. The skill and the inherited skill keep
-## their own count: one may still be landing while the other is cast.
+## Each enemy pays once per cast, however often the skill hits it.
 static func _recast(p: Player) -> void:
-	var paid := {&"skill": {}, &"sub": {}}
-	var cast := {&"skill": -1, &"sub": -1}
+	var casts := Casts.new()
 	p.on(&"hit", func(h: Hit, e: Enemy) -> void:
 		if h.src != &"skill" and h.src != &"sub":
 			return
-		var seen: Dictionary = paid[h.src]
-		var id := h.cast_id if h.cast_id != 0 else p.cast_id
-		if id != cast[h.src]:
-			cast[h.src] = id
-			seen.clear()
+		var seen := casts.of(h, p)
 		var key := e.get_instance_id()
 		if seen.size() >= RECAST_MAX or seen.has(key):
 			return

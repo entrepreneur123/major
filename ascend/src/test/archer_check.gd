@@ -112,6 +112,10 @@ func _row(n: int, from: float, gap: float, dir: Vector2 = Vector2.UP) -> void:
 		_held.append(e)
 		_at.append(at)
 	await _sec(1.0)
+	# he has been shooting for that second: what is measured starts with his first shot, not in the middle of the combo
+	_p.cancel_action()
+	_p.combo_step = 0
+	await _sec(0.1)
 	_clear_rec()
 
 
@@ -417,9 +421,10 @@ func _walk() -> void:
 		_pin_hero = false
 		Pad.set_touch_stick(Vector2(1.0, 0.0), true)
 		var t := 0.0
+		var from := G.t                      # the game's clock: a hit's short freeze stops it for the card as well
 		while _p.stats.get_stat(&"aspd") > 1.2 and t < 3.0:
 			await _frames(1)
-			t += 1.0 / 60.0
+			t = G.t - from
 			if _p.position.x > 150.0:
 				Pad.set_touch_stick(Vector2(-1.0, 0.0), true)
 		_ck(ID, "%s card: seconds of walking it lasts" % ("with" if with else "no"), 1.0 if with else 0.03, t, 0.05)
