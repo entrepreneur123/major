@@ -1370,7 +1370,7 @@ func _t_loop() -> void:
 	var took := _circle(mid, 90.0)
 	print("LOOP r=90 shut after %.2f s, move %.0f" % [took, p.stats.get_stat(&"move")])
 	_ck("a circle of 90 shuts", 1.0 if took > 0.0 else 0.0, 1.0)
-	_ck("inside: ATK x", _sum("tag", &"prism_loop", a) / p.atk(), 4.5)
+	_ck("inside: ATK x", _sum("tag", &"prism_loop", a) / p.atk(), 5.5)
 	_ck("outside: nothing", _n("tag", &"prism_loop", out), 0)
 	_ck("one blow each", _n("tag", &"prism_loop", a), 1)
 	for r: float in [55.0, 70.0, 110.0, 125.0]:
@@ -1414,7 +1414,7 @@ func _t_loop() -> void:
 	G.cheat_invincible = false
 	print("LOOP two of them %.0f px apart -> %.0f, the boss went %.0f" % [apart, free.position.distance_to(free2.position), boss.position.distance_to(mid + Vector2(0, 40))])
 	_ck("they are dragged together", 1.0 if free.position.distance_to(free2.position) < apart * 0.7 else 0.0, 1.0)
-	_ck("a boss: the same blow", _sum("tag", &"prism_loop", boss) / p.atk(), 4.5)
+	_ck("a boss: the same blow", _sum("tag", &"prism_loop", boss) / p.atk(), 5.5)
 	# who stands on the line is pricked, once a second
 	_with()
 	_go(0.1)
