@@ -2681,12 +2681,8 @@ static func blob(ci: CanvasItem, c: Vector2, r: float, fill: Color, n: int = 8, 
 	if r < 1.5:
 		return
 	if line == Pal.DARK or lw <= 0.0:
-		# drawn: a roll of smoke (soft), or a splat with one side torn; no contour = one flat tone
-		var mode := Brush.PLAIN if lw > 0.0 else Brush.FLAT
-		if soft >= 0.5:
-			Brush.put(ci, A_LUMP, 0, seed_id, c, Vector2.RIGHT, r * 1.02, fill, mode, squash)
-		else:
-			Brush.put(ci, A_PIP, 1, seed_id, c, Mx.dir(float(posmod(seed_id * 37, 628)) / 100.0), r * 0.96, fill, mode, squash)
+		# drawn: a roll of smoke or fire; no contour = one flat tone
+		Brush.put(ci, A_LUMP, 0, seed_id, c, Vector2.RIGHT, r * 1.02, fill, Brush.PLAIN if lw > 0.0 else Brush.FLAT, squash)
 		return
 	_blob(ci, c, r, n, seed_id * 7919 + 13, deep, soft, Vector2.ZERO, 0.0, squash, fill, line, lw)
 

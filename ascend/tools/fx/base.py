@@ -313,34 +313,48 @@ def small(p, q):
     return p
 
 
+PIP = (     # a small knock: (which way it goes, the stroke across it: angle, how far off the middle, length)
+    (-.3, 1.15, 26, 74),
+    (.35, -1.3, 20, 82),
+    (-.05, -.95, -14, 70),
+)
+
+
 def pip(f, v):
-    """a small knock, one tone (no splash of light in it): a dab, thrown to one side · it bites open, long thorns
-    ahead, next to nothing behind, a piece torn out of it · dragged apart · crumbs"""
+    """A small knock, one tone (no light in it): a short slap of a ragged brush · it is pulled out, a second one
+    across it, off the middle · only the hairs of it · crumbs. Never a star."""
     p = Page(370, 330, 4600 + 100 * v + f, (155, 165))
     c = p.c
-    R = p.rng.uniform
-    t = (0, .5, -.45)[v]
-    m = (1, -1, 1)[v]
+    t, a2, off, l2 = PIP[v]
+
+    def slap(u0, u1, w, dry=0.0, core=1.0, hairs=((-.3, .08, -.1, .5), (.32, -.1, -.22, .46), (.02, 0, 0, .62))):
+        """hairs that do not begin or end together, and the colour that lies on them"""
+        def at(u, z):
+            return (c[0] + math.cos(t) * u - math.sin(t) * z, c[1] + math.sin(t) * u + math.cos(t) * z)
+        n = u1 - u0
+        for z, b, e, k in hairs:
+            p.stroke([at(u0 + b * n, 6 + z * w), at((u0 + u1) / 2, z * w - 4), at(u1 + e * n, z * w * .8)], w * k, INK,
+                     press=[(0, .12), (.18, .7), (.45, 1), (.82, .96), (1, .5)], rough=.13, dry=dry, tines=2)
+        if core > 0:
+            p.stroke([at(u0 + .24 * n, 0), at((u0 + u1) / 2, -4), at(u1 - .1 * n, 0)], w * .62 * core, COL,
+                     press=[(0, .1), (.3, .7), (.6, 1), (.92, .9), (1, .55)], rough=.13, dry=dry)
+
+    def across(w, dry, k=1.0):
+        q = (c[0] + math.cos(t) * off, c[1] + math.sin(t) * off)
+        p.stroke([polar(q, t + a2 + math.pi, l2 * .72 * k), q, polar(q, t + a2, l2 * k)], w, INK, press=[(0, .1), (.3, .8), (.55, 1), (.8, .6), (1, .06)], rough=.1, dry=dry, tines=2)
     if f == 0:
-        p.flare(c, 66, 5, COL, .62, 8, lean=.4, rough=.5, bend=.2, rot=t)
-        p.dash(t + .5 * m, 44, 96, 26, INK, tail=.9)
-        p.dash(t + 2.7 * m, 48, 84, 20, INK, tail=.9)
+        slap(-62, 70, 66)
     elif f == 1:
-        p.flare(c, 98, 7, COL, .46, 8, lean=.5, rough=.42, bend=.3, rot=t)
-        q = polar(c, t + 2.5 * m, 62)
-        p.stroke([polar(q, t + 2.5 * m, 34), q, polar(q, t + 2.9 * m, -40)], 25, INK, .2, .8, .1)
-        p.stroke([polar(q, t + 2.5 * m, 40), q, polar(q, t + 2.9 * m, -26)], 11, WHT, .1, .8, .1)
-        for a in (-.5, .35):
-            p.dash(t + a, 118, 146, 11, INK, tail=.9)
+        across(27, .3, 1.15)
+        slap(-82, 128, 62, .15)
+        for a, r in ((.62, 112), (-.8, 104)):
+            _drip(p, polar(c, t + a, r), t + a, 22, 14)
     elif f == 2:
-        for a, r0, r1, w, k in ((-.5, 54, 128, 28, 1), (.3, 66, 146, 33, 1), (1.35, 52, 100, 20, 0), (2.5, 56, 92, 16, 0), (-1.7, 58, 104, 19, 1)):
-            a = t + a * m
-            p.dash(a, r0, r1, w, INK, head=.2, tail=.8, dry=.4, bend=R(-.2, .2))
-            if k:
-                p.dash(a, r0 + 9, r1 - 18, w * .45, COL, head=.2, tail=.8)
+        slap(24, 146, 48, .8, .5, ((-.42, 0, -.06, .3), (.38, -.12, -.2, .26)))
+        across(13, .8, 1.35)
     else:
-        for a, r0, r1, w in ((-.4, 124, 146, 12), (.34, 140, 158, 14), (1.5, 98, 112, 9), (-1.7, 104, 118, 9)):
-            p.dash(t + a * m, r0, r1, w, INK, head=.2, tail=.8)
+        for i, (a, r) in enumerate(((-.12, 150), (.6, 128), (-.9, 122), (2.8, 88))):
+            _drip(p, polar(c, t + a, r), t + a + p.rng.uniform(-.8, .8), 24 - 4 * i, 14 - 2 * i)
     return p
 
 
