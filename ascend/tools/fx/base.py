@@ -401,16 +401,35 @@ def pop_hard(f, v):
     return p
 
 
+LUMP = ((-.5, .08), (-.46, -.2), (-.18, -.32), (-.06, -.22), (.2, -.36), (.5, -.22), (.42, .02), (.22, .07), (.27, .27), (-.06, .35), (-.2, .23), (-.42, .29))
+HEEL = ((-.5, -.18), (-.12, -.27), (.05, -.13), (.46, -.25), (.5, .03), (.18, .1), (.1, .31), (-.2, .19), (-.44, .15))
+
+
 def rock(p, q, s, a, m, form, fill=WHT, lw=7.5, deep=24, face=COL):
-    """A heavy lump of him: its broken face to us, a dark flank as thick as a fist, a second face where it broke"""
-    bit(p, q, s, a, form, fill, lw, deep, INK, None, True, m)
+    """A heavy lump of him, torn out and not cut: a ragged edge, its shadow side laid on with one dry pull of the brush,
+    colour dragged into the place where it broke"""
+    R = p.rng.uniform
     ca, sa = math.cos(a), math.sin(a)
-    P = [(q[0] + (u * ca - z * m * sa) * s, q[1] + (u * sa + z * m * ca) * s) for u, z in form]
-    n = len(P)
-    i = n // 2 - 1
-    c = (q[0] * .55 + P[i][0] * .45, q[1] * .55 + P[i][1] * .45)
-    p.poly([P[i - 1], P[i], P[i + 1], c], face)
-    p.stroke([P[i - 1], c, P[i + 1]], lw * .8, INK, .2, .3, .14, n=30)
+
+    def at(u, z):
+        return (q[0] + (u * ca - z * m * sa) * s, q[1] + (u * sa + z * m * ca) * s)
+    n = len(form)
+    o = []
+    for i in range(n):
+        (u0, z0), (u1, z1) = form[i], form[(i + 1) % n]
+        o.append(at(u0 + R(-.02, .02), z0 + R(-.02, .02)))
+        k, e = R(.35, .65), .022
+        o.append(at(u0 + (u1 - u0) * k + R(-e, e), z0 + (z1 - z0) * k + R(-e, e)))
+    # the side that looks down lies in shadow: from one end of it to the other, heavy in the middle, torn at the end
+    low = sorted(range(len(o)), key=lambda i: o[i][0])
+    under = [o[i] for i in low if o[i][1] > q[1] - s * .04]
+    if len(under) > 2:
+        way = [(x, y + deep * .22) for x, y in under[::2] + [under[-1]]]
+        p.stroke(way[::1 if m > 0 else -1], deep * 1.7, INK, press=[(0, .3), (.35, 1), (.7, .8), (1, .1)], rough=.22, dry=.5)
+    p.poly_ink(o, fill, lw)
+    g = R(-.5, .1)
+    for z, l, w, col in ((-.13, .46, .13, face), (.02, .38, .1, face), (-.03, .5, .045, INK)):
+        p.stroke([at(.36, z), at(.36 - l * .5, z + .05 + g * .06), at(.36 - l, z + .13 + g * .1)], w * s, col, press=[(0, .7), (.3, 1), (.7, .6), (1, .04)], rough=.18, dry=.45, n=40)
 
 
 def pop_big(f, v):
@@ -426,17 +445,17 @@ def pop_big(f, v):
             p.dash(a * m, r0, r1, w, INK, head=.12, tail=.85, dry=.3)
     elif f == 1:
         p.stroke([T(-74, 4), T(0, 0), T(90, -8)], 54, INK, press=[(0, .04), (.4, .8), (.8, 1), (1, .3)], rough=.2, dry=.8, tines=3)
-        rock(p, T(78, -58), 152, (-.16 - .3 * k) * m, m, SLAB)
-        rock(p, T(56, 66), 108, (.5 + .4 * k) * m, m, CORNER, WHT, 7, 20, WHT)
-        rock(p, T(164, 24), 66, (-.4 + .3 * k) * m, m, SLAB, COL, 6.5, 13, WHT)
+        rock(p, T(78, -58), 152, (-.16 - .3 * k) * m, m, LUMP)
+        rock(p, T(56, 66), 108, (.5 + .4 * k) * m, m, HEEL, WHT, 7, 20, WHT)
+        rock(p, T(164, 24), 66, (-.4 + .3 * k) * m, m, LUMP, COL, 6.5, 13, WHT)
         bit(p, T(-52, -54), 56, -.9 * m, SHARD, WHT, 6, 9, flip=m)
         bit(p, T(196, -58), 60, -.2 * m, SPLINT, INK, 2, flip=m)
         bit(p, T(-46, 62), 42, 2.4 * m, SHARD, INK, 2, flip=m)
         bit(p, T(142, 104), 40, .6 * m, SHARD, INK, 2, flip=m)
     elif f == 2:
-        rock(p, T(128, -82), 132, (.36 - .3 * k) * m, m, SLAB, WHT, 7.2, 22)
-        rock(p, T(100, 88), 94, (1.5 + .4 * k) * m, m, CORNER, WHT, 6.6, 17, WHT)
-        rock(p, T(220, 26), 58, (.5 + .3 * k) * m, m, SLAB, COL, 6, 12, WHT)
+        rock(p, T(128, -82), 132, (.36 - .3 * k) * m, m, LUMP, WHT, 7.2, 22)
+        rock(p, T(100, 88), 94, (1.5 + .4 * k) * m, m, HEEL, WHT, 6.6, 17, WHT)
+        rock(p, T(220, 26), 58, (.5 + .3 * k) * m, m, LUMP, COL, 6, 12, WHT)
         bit(p, T(-64, -92), 46, .5 * m, SHARD, WHT, 5.6, 7, flip=m)
         bit(p, T(240, -74), 50, .4 * m, SPLINT, INK, 2, flip=m)
         bit(p, T(-66, 90), 36, 3.2 * m, SHARD, INK, 2, flip=m)
@@ -444,9 +463,9 @@ def pop_big(f, v):
         for way, w in (([T(-20, 6), T(40, 0), T(110, 2)], 16), ([T(20, 20), T(70, 26), T(120, 22)], 9)):
             p.stroke(way, w, INK, .7, .3, .18, dry=.9)
     elif f == 3:
-        rock(p, T(152, -108), 82, (1.0 - .3 * k) * m, m, CORNER, WHT, 6.4, 14)
-        rock(p, T(222, -66), 54, 2.2 * m, m, SLAB, WHT, 5.8, 11, INK)
-        rock(p, T(134, 110), 68, (2.5 + .3 * k) * m, m, SLAB, WHT, 6, 12, WHT)
+        rock(p, T(152, -108), 82, (1.0 - .3 * k) * m, m, HEEL, WHT, 6.4, 14)
+        rock(p, T(222, -66), 54, 2.2 * m, m, LUMP, WHT, 5.8, 11, INK)
+        rock(p, T(134, 110), 68, (2.5 + .3 * k) * m, m, LUMP, WHT, 6, 12, WHT)
         bit(p, T(254, 52), 42, 1.1 * m, SHARD, COL, 5, 7, flip=m)
         bit(p, T(-66, -122), 34, 1.6 * m, SHARD, INK, 2, flip=m)
         bit(p, T(216, 128), 32, 2.5 * m, SHARD, INK, 2, flip=m)
