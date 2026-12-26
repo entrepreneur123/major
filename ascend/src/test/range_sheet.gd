@@ -8,6 +8,10 @@ extends Node
 ##   --tool=range_sheet --sheet=hero   the hero's side next to it: every job's reach ring (all of it
 ##                                      out / as it stands while he waits), its area mark, and a hero
 ##                                      shot beside an enemy shot (RES=1440x2200; needs --play).
+##   --tool=range_sheet --sheet=crowd  the REAL game (nothing frozen, nobody at the stick): at 0.5 s
+##                                      (--crowd-at=T) twenty enemies sprout in a ring round the hero and walk in. For
+##                                      looking at the reach mark while he waits, as they reach its
+##                                      edge, and in the thick of twenty (--play --invincible --rec=..).
 ##   --tool=range_sheet --sheet=cost   the same 16 warnings + 4 more = 20 on one canvas, painted REPS
 ##                                      times a frame inside one _draw and timed: prints
 ##                                      "RANGECOST warn20_us=<median microseconds for ONE pass of 20>
@@ -63,6 +67,8 @@ class Painter extends Node2D:
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_page = String(G.args.get("sheet", "warn"))
+	if _page == "crowd":
+		return                      # the game itself runs: this page only adds the crowd
 	_layer = CanvasLayer.new()
 	_layer.layer = 100
 	add_child(_layer)
@@ -173,6 +179,9 @@ func _build() -> void:
 
 
 func _process(delta: float) -> void:
+	if _page == "crowd":
+		_crowd_tick()
+		return
 	# the world is frozen: this tool drives the clocks (the shot / quit tool reads G.rt)
 	var dt := G.fixed_dt if G.fixed_dt > 0.0 else minf(delta, 0.05)
 	G.rt += dt
@@ -300,3 +309,23 @@ func _paint_hero(ci: CanvasItem) -> void:
 				Fx.hoop(ci, Vector2.ZERO, 120.0 * 0.55, 2.0, Pal.PIRATE, 7)
 	p.job = keep
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+# --- a crowd of twenty round the hero (the real game) -------------------------------------------------------
+
+const CROWD: Array[StringName] = [&"grunt", &"grunt", &"slime", &"grunt", &"shield", &"grunt", &"slime", &"grunt", &"mite", &"grunt"]
+
+var _crowded: bool = false
+
+
+func _crowd_tick() -> void:
+	var w := G.world
+	var p := G.player
+	if _crowded or w == null or p == null or G.rt < float(G.args.get("crowd-at", "0.5")):
+		return
+	_crowded = true
+	for i in 20:
+		var a := TAU * (float(i) + 0.35) / 20.0
+		var at := p.position + Vector2.from_angle(a) * (285.0 + 45.0 * float(i % 3))
+		w.spawn_enemy(CROWD[i % CROWD.size()], Mx.clamp_to_rect(at, Cfg.ARENA, 40.0))
+	print("RANGECROWD spawned=20 enemies=%d" % w.enemies.size())
