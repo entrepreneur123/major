@@ -352,10 +352,11 @@ static func fx_feather(p: Player, at: Vector2, n: int) -> void:
 
 # --- 우산 ---
 
-const BROLLY_REST := Vector2(-0.72, -0.69)
-const BROLLY_SIZE := 34.0
+const BROLLY_REST := Vector2(-0.6, -0.8)
+const BROLLY_SIZE := 35.0
+const BROLLY_OUT := 19.0            # so far from his chest its hook begins: without a stick in sight it is a parachute
 
-## On his back, behind him: it bobs as he runs, and turns to where the last shot came from.
+## Over his shoulder, behind him: it bobs as he runs, and turns to where the last shot came from.
 static func draw_brolly(ci: CanvasItem, fig: Rig.Joints, st: PrismsToys.BrollyState, acc: Color) -> void:
 	var age := G.t - st.at
 	var f := int(G.t * 5.0) % 3
@@ -368,7 +369,7 @@ static func draw_brolly(ci: CanvasItem, fig: Rig.Joints, st: PrismsToys.BrollySt
 		k = 1.1
 	elif age < 0.26:
 		k = 1.0 + 0.1 * sin((age - 0.13) * 48.0) * (1.0 - (age - 0.13) / 0.13)
-	Brush.put(ci, A_BROLLY, f, 0, fig.p[Rig.J_HIP].lerp(fig.p[Rig.J_SH], 0.2), st.dir, BROLLY_SIZE * k, acc)
+	Brush.put(ci, A_BROLLY, f, 0, fig.p[Rig.J_HIP].lerp(fig.p[Rig.J_SH], 0.45) + st.dir * BROLLY_OUT, st.dir, BROLLY_SIZE * k, acc)
 
 
 static func fx_brolly(p: Player, at: Vector2, d: Vector2) -> void:
