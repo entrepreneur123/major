@@ -97,6 +97,7 @@ static var _buf: PackedVector2Array = PackedVector2Array()
 static var _torn: PackedVector2Array = PackedVector2Array()       # the outline of a struck body, thrown out and torn
 static var _hdir: Vector2 = Vector2.RIGHT      # the way of the last blow, in figure space
 static var _hseed: int = 0                     # its tears: another drawing every 1/16 s
+static var _tear: bool = false                 # still to be torn: only the first big form of a body is, never its hat and its arms too
 # the last blob's mapping (for at())
 static var _mb: Vector2 = Vector2.ZERO
 static var _mw: float = 1.0
@@ -132,6 +133,7 @@ static func begin(e: Enemy, in_transform: bool = false) -> Vector2:
 	var tell := e.flash > TELL_REST and not struck and not dying
 	solid = struck or tell
 	hurt = dying or G.t < e.hurt_until
+	_tear = hurt
 	if hurt:
 		lw *= 1.25
 		_hdir = Vector2(e.hurt_dir.x * e.facing, e.hurt_dir.y).rotated(-e.rotation * e.facing) if e.hurt_dir != Vector2.ZERO else Vector2.RIGHT
@@ -219,7 +221,8 @@ static func _blob(ci: CanvasItem, shape: PackedVector2Array, base: Vector2, half
 			var x := u.x * mw - lean * yy + bend * u.y * u.y
 			var y := my + yy
 			_buf[i] = Vector2(bx + x * mc - y * ms, b0 + x * ms + y * mc)
-	if hurt:
+	if _tear and mw * mh > 150.0:
+		_tear = false
 		_ragged(ci, n, line_c)
 	Ink.poly(ci, _buf, at(0.0, -0.5), fill_c, n, FILL_SKIP)
 	Ink.loop(ci, _buf, lw, line_c, n)
@@ -232,13 +235,19 @@ static func _ragged(ci: CanvasItem, n: int, col: Color) -> void:
 		_torn.resize(n)
 	var c := at(0.0, -0.5)
 	var h := _hseed
+	var hd := _hdir
+	var w := lw
 	for i in n:
 		h = (h * 1103515245 + 12345) & 0x7fffffff
-		var v := _buf[i] - c
-		var l := maxf(v.length(), 1.0)
-		var k := maxf(0.0, (v.x * _hdir.x + v.y * _hdir.y) / l)
+		var q := _buf[i]
+		var v := q - c
+		var k := v.dot(hd)
+		if k <= 0.0:
+			_torn[i] = q             # the near side: its own line covers it
+			continue
+		var l := v.length_squared()
 		var tear := float((h >> 8) % 100) * 0.01
-		_torn[i] = _buf[i] + v * (lw * (0.2 + 0.7 * k + 1.7 * k * tear * tear) / l)
+		_torn[i] = q + v * (k * w * (0.9 + 1.7 * tear * tear) / l)
 	Ink.poly(ci, _torn, c, col, n)
 
 
