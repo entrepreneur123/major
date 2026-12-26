@@ -1,0 +1,398 @@
+"""사슬꾼: iron. A heavy link bursts on the body: two thick halves of it snap apart across the way of the blow. His swings leave the
+print of the chain itself, and where the weight comes down the floor breaks up into slabs."""
+from brush import *
+
+TINT = (31, 94, 255)
+
+
+def kept(fn, k):
+    """The same drawings, kept k times as large in the picture (for what the game never shows big)."""
+    def g(f, v):
+        p = fn(f, v)
+        d = p.done
+        p.done = lambda q=1.0: d(q * k)
+        p.c, p.r = (p.c[0] * k, p.c[1] * k), p.r * k
+        return p
+    return g
+
+
+def turn(pts, c, a):
+    ca, sa = math.cos(a), math.sin(a)
+    return [(c[0] + x * ca - y * sa, c[1] + x * sa + y * ca) for x, y in pts]
+
+
+def oval(p, a, b, n=26, wob=.05, flat=.72):
+    """A link's outline round (0, 0), long along x: straight-ish sides, round ends, not one like the other."""
+    k = p.rng.uniform(1 - wob, 1 + wob, 4)
+    out = []
+    for t in np.linspace(0, TAU, n, endpoint=False):
+        x, y = math.cos(t), math.sin(t)
+        x, y = math.copysign(abs(x) ** flat, x), math.copysign(abs(y) ** flat, y)
+        q = k[0] if x > 0 else k[1]
+        r = k[2] if y > 0 else k[3]
+        out.append((x * a * q, y * b * r))
+    return out
+
+
+def link(p, c, ang, a, b, w, fill=COL, lw=5.0, glint=True):
+    """A whole link: two half axes, w = how thick its iron is."""
+    p.shape(turn(oval(p, a, b), c, ang), fill, lw)
+    p.shape(turn(oval(p, a - w, max(b - w, 2.0)), c, ang), OFF, lw * .8, INK, (-.3, -.4))
+    if glint:
+        p.stroke(turn([(-a * .5, -b + w * .42), (0, -b + w * .36), (a * .34, -b + w * .44)], c, ang), w * .34, WHT, .4, .6, n=30)
+
+
+def half(p, c, ang, a, b, w, fill=COL, lw=6.0, glint=True, open_=8):
+    """Half a link, burst open: a bow of iron, its two ends torn off in teeth. The bow bulges towards -y."""
+    R = p.rng.uniform
+    t0, t1 = math.radians(180 + open_ + R(-6, 6)), math.radians(360 - open_ + R(-6, 6))
+    T = np.linspace(t0, t1, 22)
+
+    def at(t, d):
+        x, y = math.cos(t), math.sin(t)
+        return (math.copysign(abs(x) ** .74, x) * (a - d), math.copysign(abs(y) ** .8, y) * (b - d))
+    outer = [at(t, 0) for t in T]
+    inner = [at(t, w * (1 + .14 * math.sin(3 * t))) for t in T[::-1]]
+    # the breaks: two teeth each
+    e, i = outer[-1], inner[0]
+    br1 = [(e[0] - w * .1, e[1] + w * .55), ((e[0] * .62 + i[0] * .38), e[1] + w * .1), ((e[0] * .3 + i[0] * .7), i[1] + w * .5)]
+    e, i = outer[0], inner[-1]
+    br0 = [((e[0] * .35 + i[0] * .65), i[1] + w * .36), ((e[0] * .6 + i[0] * .4), e[1] + w * .02), (e[0] + w * .06, e[1] + w * .5)]
+    p.poly_ink(turn(outer + br1 + inner + br0, c, ang), fill, lw)
+    if glint:
+        p.stroke(turn([at(t, w * .36) for t in np.linspace(t0 + .5, t0 + 1.75, 7)], c, ang), w * .3, WHT, .3, .7, n=30)
+
+
+def chip(p, q, a, k, fill, lw=4.0):
+    """A splinter of iron: short, square on one side."""
+    P = [(-.6, -.42), (.18, -.55), (.9, -.05), (.3, .46), (-.5, .3), (-.28, -.05)]
+    p.poly_ink(turn([(x * k, y * k) for x, y in P], q, a), fill, lw)
+
+
+def hit(f, v):
+    """the link takes it · it bursts · the halves fly up and down · they tumble · crumbs"""
+    p = Page(340, 372, 40 * v + f, (150, 186))
+    x, y = p.c
+    s = -1 if v else 1
+    if f == 0:
+        # the link bites and cracks: still one piece, black, a white tear going through it
+        p.shape(turn(oval(p, 92, 40, wob=.1, flat=.86), (x, y), 1.57 + .16 * s), INK, 3)
+        p.stroke(turn([(-60, -25), (-20, -31), (26, -27)], (x, y), 1.57 + .16 * s), 13, WHT, .4, .6)
+        p.poly_ink([(x - 74, y + 9 * s), (x - 24, y - 9 * s), (x - 6, y + 5 * s), (x + 34, y - 13 * s), (x + 96, y - 8 * s), (x + 42, y + 6 * s), (x + 14, y + 19 * s), (x - 16, y + 9 * s)], WHT, 5)
+    elif f in (1, 2):
+        g = f - 1
+        d = 34 + 24 * g
+        # what it burst with: a white tear between the halves, thrown forward
+        p.stroke([(x - 62 + 20 * g, y + 6 * s), (x + 10, y - 3 * s), (x + 104 + 26 * g, y - 12 * s)], 40 - 14 * g, INK, .3, .7, .1, dry=.3 + .4 * g, tines=3)
+        if g == 0:
+            p.stroke([(x - 40, y + 4 * s), (x + 12, y - 2 * s), (x + 78, y - 8 * s)], 18, WHT, .3, .7)
+        half(p, (x + 6 + 8 * g, y - d), (-.1 + .24 * g) * s + .06, 66, 60, 25 - 2 * g, COL, 7)
+        half(p, (x + 2 + 14 * g, y + d + 4), math.pi + (.16 - .4 * g) * s, 60, 62, 25 - 2 * g, COL, 7, False)
+        for a, r, k in ((-.34 * s, 118 + 26 * g, 15), (.5 * s, 94 + 26 * g, 11)):
+            chip(p, polar((x, y), a, r), a + 1.2 * g + .4, k, INK if k > 12 else WHT)
+    elif f == 3:
+        half(p, (x + 34, y - 92), .72 * s, 50, 46, 17, COL, 5.5)
+        half(p, (x + 40, y + 98), math.pi - .95 * s, 46, 46, 16, COL, 5.5, False)
+        p.stroke([(x + 24, y + 8 * s), (x + 70, y - 2 * s), (x + 138, y - 14 * s)], 11, INK, .4, .7, dry=.9)
+        chip(p, (x + 142, y - 52 * s), 1.9, 12, INK)
+        chip(p, (x + 118, y + 54 * s), 2.7, 9, WHT)
+    else:
+        p.stroke(ring_pts((x + 56, y - 122), 24, -200 + 40 * v, -30), 11, INK, .3, .5, dry=.5)
+        p.stroke(ring_pts((x + 62, y + 130), 22, 10, 170), 9, INK, .3, .5, dry=.5)
+        chip(p, (x + 158, y - 66 * s), .7, 7, INK, 3)
+        chip(p, (x + 134, y + 70 * s), 2.1, 6, INK, 3)
+    return p
+
+
+def print_(p, x, y, k, t=0.0, w=4.0):
+    """The mark a length of chain leaves in wet paint: a link seen face on, one seen edge on, by turns, from x to the left."""
+    for i in range(4):
+        r = k * (1 - .17 * i)
+        if i % 2 == 0:
+            p.shape(turn(oval(p, r, r * .64, wob=.1), (x - r, y), t), OFF, w, INK)
+            x -= r * 1.72
+        else:
+            p.stroke([(x + r * .2, y), (x - r * 1.5, y + 1)], r * .5, OFF, .15, .15, .05, n=30)
+            x -= r * 1.3
+        t = -t
+
+
+def swing(f, v):
+    """the smear of the weight: a loaded band the chain has been pressed into · dry, torn along the print · the links are left, and hairs"""
+    p = Page(384, 88, 500 + 100 * v + f)
+    R = p.rng.uniform
+    m = 45
+    if f == 0:
+        p.stroke([(2, m - 4), (120, m), (250, m), (376, m - 2)], 80, INK, press=[(0, .05), (.22, .4), (.6, .86), (.88, 1), (.97, .84), (1, .3)], rough=.05, dry=.18, one=1)
+        p.stroke([(46, m - 9), (180, m - 6), (300, m - 5), (366, m - 6)], 52, COL, press=[(0, .05), (.3, .5), (.75, .95), (.95, .85), (1, .2)], rough=.06, dry=.2, one=1)
+        print_(p, 304, m - 2, 25, .06)
+        p.stroke([(312, m - 23), (338, m - 22), (360, m - 13)], 8, WHT, .4, .6)
+    elif f == 1:
+        p.stroke([(6, m - 8), (150, m - 6), (290, m - 4), (376, m - 4)], 68, INK, press=[(0, .03), (.3, .34), (.72, .84), (.92, 1), (1, .3)], rough=.09, dry=.7, one=1)
+        p.stroke([(110, m - 16), (220, m - 15), (350, m - 12)], 26, COL, press=[(0, .05), (.5, .8), (.9, 1), (1, .2)], rough=.1, dry=.5, one=1)
+        print_(p, 330, m + 1, 25, -.09)
+        for i in range(6):
+            x0, yy = R(20, 170), m + R(-22, 18)
+            p.stroke([(x0, yy), (x0 + R(60, 130), yy)], R(2.5, 5), OFF, .4, .5, n=30)
+    else:
+        for x, a, b_, t in ((330, 25, 15.5, .1), (240, 20, 12.5, -.18), (164, 15, 9, .24)):
+            link(p, (x, m - 2), t, a, b_, 8, COL, 3.8, False)
+        for x, a in ((286, 22), (204, 17)):
+            p.stroke([(x - a, m + 1), (x + a, m - 3)], 9, INK, .2, .2, .06)
+        p.stroke([(120, m - 31), (240, m - 29), (350, m - 25)], 7, INK, .5, .4, dry=.7)
+        p.stroke([(40, m + 8), (110, m + 12), (190, m + 16)], 6, INK, .5, .5, dry=.7)
+    return p
+
+
+def slab(p, q, a, l, w, fill=WHT, lw=5.0, up=.7):
+    """A piece of the floor broken loose and tipped up: its top, and under it the thick broken edge, black."""
+    R = p.rng.uniform
+    P = [(-1, .12 + R(-.12, .12)), (-.62, -.74 + R(-.1, .1)), (.3, -.96 + R(-.1, .1)), (1, -.3 + R(-.14, .14)), (.72, .5), (-.3, .74 + R(-.1, .1))]
+    top = turn([(x * l, y * w) for x, y in P], q, a)
+    h = w * up
+    p.poly_ink([top[0], top[3], (top[3][0] - 1, top[3][1] + h), (top[4][0], top[4][1] + h * 1.25), (top[5][0], top[5][1] + h * 1.1), (top[0][0] + 1, top[0][1] + h * .8)], COL if fill == WHT and l > 20 else INK, lw * .7)
+    p.poly_ink(top, fill, lw)
+
+
+SLAM_A = ((-2.86, 1.0), (-2.2, .74), (-1.45, .92), (-.72, .7), (-.12, 1.05), (.5, .8), (1.2, 1.0), (1.9, .72), (2.62, .95))
+
+
+def crack(p, c, a, r0, r1, w, col=INK, sq=.82, fork=True):
+    """A crack that runs out over the floor in straight breaks: wide where it starts, a point where it ends, one splinter off it."""
+    R = p.rng.uniform
+    U = [0, R(.22, .32), R(.45, .56), R(.7, .8), 1]
+    s_ = 1 if R(0, 1) > .5 else -1
+    O = [0, s_ * R(.09, .17), -s_ * R(.03, .12), s_ * R(.03, .1), 0]
+    C = [(c[0] + math.cos(a + o) * (r0 + (r1 - r0) * u), c[1] + math.sin(a + o) * (r0 + (r1 - r0) * u) * sq) for u, o in zip(U, O)]
+    n = (-math.sin(a), math.cos(a) * sq)
+    W = [w * .5 * k * R(.85, 1.15) for k in (1, .86, .55, .4, 0)]
+    p.poly([(x + n[0] * k, y + n[1] * k) for (x, y), k in zip(C, W)] + [(x - n[0] * k, y - n[1] * k) for (x, y), k in list(zip(C, W))[::-1]], col)
+    if fork:
+        x, y = C[2]
+        b = a - s_ * R(.5, .8)
+        l = (r1 - r0) * R(.22, .34)
+        p.poly([(x - n[0] * w * .24, y - n[1] * w * .24), (x + math.cos(b) * l, y + math.sin(b) * l * sq), (x + n[0] * w * .24, y + n[1] * w * .24)], col)
+
+
+def slam(f, v):
+    """the weight on the floor: struck · the floor gives, slabs stand up round it · they fall outward · dust lines · grit"""
+    p = Page(348, 326, 700 + 100 * v + f, (174, 172))
+    c = p.c
+    R = p.rng.uniform
+    tw = (.34 if v else 0)
+    A = [(a + tw + R(-.08, .08), k) for a, k in SLAM_A]
+    if f == 0:
+        p.flare(c, 92, 9, INK, .5, 0, None, .1, .3, .3 + v, sq=.8)
+        p.flare((c[0], c[1] - 3), 58, 8, WHT, .5, 0, None, .1, .3, .9 + v, sq=.8)
+    elif f == 1:
+        for a, k in A:
+            crack(p, c, a, 20, 140 * k, 24)
+        for i, (a, k) in enumerate(A):
+            if i in (0, 2, 3, 5, 7):
+                b = a + .34
+                slab(p, (c[0] + math.cos(b) * 84 * k, c[1] + math.sin(b) * 66 * k - 6), math.cos(b) * .5 + R(-.2, .2), 28 * k + 5, 15 * k + 3, WHT, 5, 1.0)
+        p.flare(c, 58, 10, INK, .74, 0, None, 0, .22, .3 + v, sq=.78)
+        p.stroke(ring_pts((c[0], c[1] - 2), 29, 165 + 30 * v, 275 + 30 * v, .76), 10, WHT, .3, .7)
+    elif f == 2:
+        for i, (a, k) in enumerate(A):
+            crack(p, c, a, 48, 154 * k, 17, fork=i % 2 == 0)
+        for i, (a, k) in enumerate(A):
+            b = a + .3
+            if i in (0, 2, 3, 5, 7):
+                slab(p, (c[0] + math.cos(b) * 108 * k, c[1] + math.sin(b) * 88 * k - 16), math.cos(b) * .9 + R(-.4, .4), 22 * k + 4, 12 * k + 3, WHT, 4.6)
+        p.stroke(ring_pts(c, 40, 150 + 60 * v, 410 + 60 * v, .74), 17, INK, .2, .6, dry=.7)
+        p.stroke(ring_pts((c[0], c[1] + 1), 40, 170 + 60 * v, 330 + 60 * v, .74), 6, COL, .3, .6)
+    elif f == 3:
+        for a, k in A[::2] + A[1:2]:
+            crack(p, c, a, 92, 156 * k, 10, fork=False)
+        for i, (a, k) in enumerate(A):
+            b = a + .26
+            if i % 3 == 0:
+                slab(p, (c[0] + math.cos(b) * 122 * k, c[1] + math.sin(b) * 104 * k - 4), b + R(-.8, .8), 16 * k, 9 * k, WHT, 4, .5)
+        p.stroke(ring_pts((c[0] - 6, c[1]), 60, 200, 300, .74), 9, INK, .3, .6, dry=.9)
+        p.stroke(ring_pts((c[0] + 4, c[1]), 66, 20, 96, .74), 7, INK, .3, .6, dry=.9)
+    else:
+        for i, (a, k) in enumerate(A):
+            if i % 2:
+                chip(p, (c[0] + math.cos(a) * 134 * k, c[1] + math.sin(a) * 112 * k), a + R(-1, 1), 8, INK, 2.6)
+        crack(p, c, A[0][0], 104, 146, 6, fork=False)
+        crack(p, c, A[4][0], 108, 150, 6, fork=False)
+    return p
+
+
+def crash(f, v):
+    """the storm comes down: a black hole with the floor thrown up round it · the chain's links burst out over it · they fly · they tumble · lines · grit"""
+    p = Page(430, 420, 900 + f, (215, 226))
+    c = p.c
+    R = p.rng.uniform
+    L = ((-2.72, 1.0, .5), (-1.98, .84, -.7), (-1.18, 1.04, .2), (-.42, .88, 1.1), (.28, 1.02, -.2), (1.02, .8, .8), (1.86, .95, .1), (2.66, .78, -.5))
+    if f == 0:
+        p.flare(c, 128, 11, INK, .52, 0, None, .1, .34, .4, sq=.84)
+        p.flare((c[0], c[1] - 4), 84, 9, WHT, .55, 0, None, .1, .3, 1.1, sq=.8)
+    elif f in (1, 2):
+        g = f - 1
+        for i, (a, k, t) in enumerate(L):
+            crack(p, c, a + .36, 40 + 26 * g, (172 + 18 * g) * k, 34 - 11 * g)
+        if g == 0:
+            for a, k in ((-2.3, .9), (-.8, 1.0), (.62, .92), (2.2, .86)):
+                slab(p, (c[0] + math.cos(a) * 96 * k, c[1] + math.sin(a) * 78 * k), math.cos(a) * .6, 38 * k, 20 * k, WHT, 5.4, 1.0)
+            p.flare(c, 86, 11, INK, .76, 0, None, 0, .22, .5, sq=.8)
+            p.stroke(ring_pts((c[0], c[1] - 2), 46, 160, 290, .76), 15, WHT, .3, .7)
+            p.stroke(ring_pts((c[0], c[1] - 2), 44, 10, 70, .76), 9, WHT, .3, .7)
+        else:
+            p.stroke(ring_pts(c, 62, 170, 330, .78), 26, INK, .2, .6, dry=.6, tines=3)
+            p.stroke(ring_pts(c, 58, -6, 128, .8), 19, INK, .2, .7, dry=.7, tines=3)
+        for i, (a, k, t) in enumerate(L):
+            q = (c[0] + math.cos(a) * (118 + 40 * g) * k, c[1] + math.sin(a) * (100 + 34 * g) * k)
+            sz = (30, 21, 33, 23, 29, 19, 25, 17)[i]
+            if i in (1, 5):
+                half(p, q, a + t + .7 * g, sz + 2, sz, sz * .4, COL if g == 0 else WHT, 5, False)
+            else:
+                link(p, q, a + t + .6 * g, sz * 1.2, sz * .76, sz * .36, COL if i % 3 != 2 else WHT, 5.4)
+    elif f == 3:
+        for i, (a, k, t) in enumerate(L):
+            if i % 3 != 1:
+                crack(p, c, a + .36, 108, 188 * k, 13, fork=False)
+            q = (c[0] + math.cos(a) * 176 * k, c[1] + math.sin(a) * 152 * k)
+            sz = (22, 15, 25, 16, 22, 13, 18, 12)[i]
+            if i % 2:
+                half(p, q, a + t + 1.9, sz + 2, sz, sz * .4, COL, 4.4, False)
+            else:
+                link(p, q, a + t + 1.5, sz * 1.15, sz * (.5 if i % 4 else .74), sz * .3, WHT if i % 4 else COL, 4.4, False)
+        p.stroke(ring_pts((c[0] - 8, c[1]), 84, 196, 292, .78), 14, INK, .3, .7, dry=.9)
+        p.stroke(ring_pts((c[0] + 6, c[1]), 92, 24, 104, .78), 10, INK, .3, .7, dry=.9)
+    elif f == 4:
+        for i, (a, k, t) in enumerate(L):
+            q = (c[0] + math.cos(a) * 190 * k, c[1] + math.sin(a) * 164 * k)
+            if i % 2:
+                chip(p, q, a + t, 11, INK, 3)
+            else:
+                p.stroke(ring_pts(q, 13, 60 * i, 60 * i + 190), 7, INK, .3, .5)
+        crack(p, c, -2.4, 144, 190, 7, fork=False)
+        crack(p, c, .62, 140, 186, 7, fork=False)
+    else:
+        for i in (0, 2, 4, 6):
+            a, k, t = L[i]
+            chip(p, (c[0] + math.cos(a) * 196 * k, c[1] + math.sin(a) * 170 * k), a + 2, 7, INK, 2.4)
+    return p
+
+
+def furrow(f, v):
+    """the weight torn home over the floor: a gash with clods thrown up on both sides · the clods fall · a dry line"""
+    p = Page(384, 88, 1200 + f)
+    R = p.rng.uniform
+    m = 46
+    if f == 0:
+        p.stroke([(4, m + 2), (90, m - 4), (200, m + 5), (300, m - 2), (374, m)], 40, INK, press=[(0, .14), (.12, .5), (.4, .62), (.8, 1), (.95, .9), (1, .2)], rough=.18)
+        p.stroke([(60, m), (180, m + 4), (290, m - 1), (356, m)], 17, COL, press=[(0, .1), (.5, .6), (.9, 1), (1, .2)], rough=.16)
+        for x, y, a, k in ((76, m - 25, -2.3, 11), (136, m + 27, 2.4, 9), (196, m - 25, -2.5, 14), (262, m + 28, 2.6, 13), (322, m - 27, -2.4, 12)):
+            chip(p, (x, y), a, k, WHT, 3.8)
+    elif f == 1:
+        p.stroke([(20, m + 2), (110, m - 4), (210, m + 5), (310, m - 1), (366, m)], 25, INK, press=[(0, .1), (.3, .6), (.8, 1), (1, .2)], rough=.2, dry=.6)
+        for x, y, a, k in ((60, m - 33, -1.3, 9), (122, m + 34, 1.4, 7), (178, m - 33, -1.0, 11), (246, m + 33, 1.6, 10), (306, m - 33, -1.6, 9)):
+            chip(p, (x, y), a, k, WHT if k > 8 else INK, 3.4)
+    else:
+        p.stroke([(120, m), (210, m + 4), (330, m)], 9, INK, .4, .6, .2, dry=.9)
+        for x, y in ((90, m - 30), (200, m + 30), (290, m - 28)):
+            chip(p, (x, y), x, 6, INK, 2.4)
+    return p
+
+
+def tug(f, v):
+    """something is dragged along by the chain: three links pulled straight, the last one bites · they slacken"""
+    p = Page(384, 88, 1300 + f)
+    m = 44
+    if f == 0:
+        p.stroke([(6, m + 3), (90, m), (170, m)], 15, INK, .5, .3, dry=.6)
+        for x, a in ((196, 32), (258, 36)):
+            link(p, (x, m), .04, a, 15, 8.5, COL, 4.4, False)
+            p.stroke([(x - a - 16, m), (x - a + 14, m)], 8, INK, .2, .2)
+        p.stroke([(284, m), (322, m - 2)], 10, INK, .2, .2)
+        p.stroke([(316, m - 3), (340, m - 22), (366, m - 8), (358, m + 20), (328, m + 24)], 17, INK, .3, .62)
+        p.poly([(322, m + 33), (326, m + 14), (344, m + 24)], INK)
+    else:
+        p.stroke([(40, m + 2), (120, m), (190, m + 3)], 8, INK, .5, .4, dry=.9)
+        link(p, (240, m - 3), .22, 27, 13, 7, COL, 4, False)
+        p.stroke(ring_pts((326, m), 20, 170, 330), 11, INK, .3, .6, dry=.5)
+    return p
+
+
+def links(f, v):
+    """a length of chain flung out over the floor: pulled tight · it bounces · it comes apart"""
+    p = Page(384, 88, 1350 + 100 * v + f)
+    R = p.rng.uniform
+    m = 45
+    n = 4
+    X = [54 + 92 * i + (8 if v and i % 2 else 0) for i in range(n)]
+    Y = [m + (0, 1.6, 9)[f] * s_ + (0, 0, 5 * (-1) ** (i + v))[f] for i, s_ in enumerate((1, -1.4, 1.2, -.6) if v else (-1, 1.2, -1.4, .8))]
+    T = [((.04, .1, .34)[f]) * (-1) ** (i + v) for i in range(n)]
+    if f < 2:
+        for i in range(n - 1):
+            p.stroke([(X[i] + 14, Y[i]), ((X[i] + X[i + 1]) / 2, (Y[i] + Y[i + 1]) / 2), (X[i + 1] - 14, Y[i + 1])], 12, INK, .1, .1, .06)
+        p.stroke([(X[0] - 46, Y[0]), (X[0] - 14, Y[0])], 11, INK, .5, .1)
+        p.stroke([(X[-1] + 14, Y[-1]), (X[-1] + 46, Y[-1])], 11, INK, .1, .5)
+    else:
+        for i in range(n - 1):
+            q = ((X[i] + X[i + 1]) / 2, m - 18 * (-1) ** (i + v))
+            p.stroke(turn([(-15, 0), (0, 2), (14, 0)], q, .7 * (-1) ** i), 9, INK, .2, .3)
+    for i in range(n):
+        if f == 2 and i == 2 - v:
+            half(p, (X[i], Y[i] + 6), .5, 27, 24, 10, COL, 4.2, False)
+        else:
+            link(p, (X[i], Y[i]), T[i], 33 - 3 * f, 19 - 2 * f, 9.5 - f, COL, 4.6, f == 0)
+    return p
+
+
+def brace(f, v):
+    """the chain stands round him, turning (a held ring, three drawings of it): big links in front, thin ones behind"""
+    p = Page(344, 194, 1400 + f, (172, 94))
+    c = p.c
+    n = 12
+    for i in range(n):
+        a = TAU * (i + f / 3 + (.12 if i % 3 == 0 else 0)) / n
+        d = math.sin(a)
+        q = (c[0] + math.cos(a) * 130, c[1] + d * 58)
+        t = math.atan2(math.cos(a) * 58, -math.sin(a) * 130)
+        sz = 1.0 + .34 * d
+        if i % 2:
+            p.stroke(turn([(-34 * sz, 0), (0, 1.5), (34 * sz, 0)], q, t), 10 * sz, INK, .12, .12, .06)
+    for i in range(n):
+        a = TAU * (i + f / 3 + (.12 if i % 3 == 0 else 0)) / n
+        d = math.sin(a)
+        q = (c[0] + math.cos(a) * 130, c[1] + d * 58)
+        t = math.atan2(math.cos(a) * 58, -math.sin(a) * 130)
+        sz = 1.0 + .34 * d
+        if i % 2 == 0:
+            link(p, q, t, 29 * sz, 14 * sz, 7.4 * sz, COL, 4.2 * sz, False)
+    return p
+
+
+def stop(f, v):
+    """the weight comes to rest: it has ploughed up the floor in front of him · chips · grit"""
+    p = Page(236, 130, 1500 + 100 * v + f, (92, 92), 50)
+    x, y = p.c
+    if f == 0:
+        p.stroke([(x - 78, y + 4), (x - 10, y + 8), (x + 46, y + 2)], 15, INK, .75, .14, .14, dry=.2)
+        for a, r0, r1, w in ((-.2, 52, 104, 13), (-.62, 46, 84, 11), (-1.15, 40, 62, 9)):
+            p.dash(a + .05 * v, r0, r1, w, INK, tail=.85)
+    elif f == 1:
+        p.stroke([(x - 60, y + 5), (x + 4, y + 8), (x + 40, y + 4)], 8, INK, .5, .3, .16, dry=.7)
+        for q, a, k in (((x + 62, y - 10), .3, 15), ((x + 92, y - 32), 1.4, 10), ((x + 44, y - 40), 2.2, 9), ((x + 112, y - 4), .8, 8)):
+            chip(p, q, a + v, k, WHT if k > 9 else INK, 3.6)
+    else:
+        for q, a, k in (((x + 74, y + 2), 1.3, 9), ((x + 112, y - 14), .4, 6), ((x + 54, y - 20), 2.9, 5)):
+            chip(p, q, a + v, k, INK, 2.4)
+    return p
+
+
+BOOK = {
+    "hit": (kept(hit, 0.72), 5, 2, False),
+    "swing": (kept(swing, 0.75), 3, 1, True),
+    "slam": (kept(slam, 0.68), 5, 2, False),
+    "crash": (kept(crash, 0.62), 6, 1, False),
+    "furrow": (kept(furrow, 0.75), 3, 1, True),
+    "tug": (kept(tug, 0.55), 2, 1, True),
+    "links": (kept(links, 0.7), 3, 2, True),
+    "brace": (kept(brace, 0.62), 3, 1, False),
+    "stop": (stop, 3, 2, False),
+}

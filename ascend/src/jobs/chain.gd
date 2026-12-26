@@ -25,6 +25,14 @@ extends Job
 
 const Links := preload("res://src/jobs/chain_links.gd")
 
+static var A_SWING := Brush.art(&"chain", &"swing")      # his drawings (tools/fx/jobs/chain.py)
+static var A_SLAM := Brush.art(&"chain", &"slam")
+static var A_CRASH := Brush.art(&"chain", &"crash")
+static var A_FURROW := Brush.art(&"chain", &"furrow")
+static var A_TUG := Brush.art(&"chain", &"tug")
+static var A_LINKS := Brush.art(&"chain", &"links")
+static var A_BRACE := Brush.art(&"chain", &"brace")
+
 const R_BASIC := 158.0         # reach of the basic chain (px at area 1)
 const R_STORM := 232.0         # reach of 쇠사슬 폭풍
 const R_SLAM := 64.0           # radius of the slam's ring (the ring drawn IS this circle)
@@ -325,6 +333,79 @@ static var C_WIN: Array = Rig.clip(STANCE_C, [
 	{"t": 1.00, "p": {}, "e": "in_out_quad"},
 ], {"lag": {"head": 0.03}})
 
+# HOW HE MOVES (Job.moves). A swagger: long lazy steps on deep knees, the chest out, and on every second step the
+# shoulder dips and he heaves the weight along behind him. What he drags is never in step with him: it stays
+# behind when he sets off, goes past him when he stops and has to be hauled in again.
+const STEP_K := 0.86
+static var M_START: Array = Rig.clip(Player.ZERO, [
+	{"t": 0.0, "p": {"torso": 15, "spine": 10, "head": -14, "armF": -26, "elbowF": -4, "strAF": 0.12, "armB": 46, "elbowB": 22, "rootY": 3, "squash": -0.09, "twist": -7}},
+	{"t": 0.34, "p": {"torso": 16, "spine": 9, "head": -13, "armF": -32, "elbowF": -6, "strAF": 0.14, "armB": 30, "elbowB": 14, "rootY": 3, "squash": -0.05, "twist": -6}, "e": "out_quad"},
+	{"t": 0.70, "p": {"torso": -5, "spine": -4, "head": 3, "armF": 16, "elbowF": 22, "armB": -8, "rootY": -1, "squash": 0.04, "twist": -3}, "e": "in_out_sine"},
+	{"t": 1.0, "p": {}, "e": "in_out_sine"},
+], {"lag": {"armF": 0.05}})
+static var M_STOP: Array = Rig.clip(Player.ZERO, [
+	# he sits back against it ...
+	{"t": 0.0, "p": {"torso": -19, "spine": -11, "head": 11, "armF": -8, "elbowF": -6, "armB": 34, "elbowB": 20, "rootX": -9, "rootY": 9, "squash": -0.12, "twist": -5}},
+	{"t": 0.12, "p": {"torso": -14, "spine": -8, "head": 7, "armF": 6, "elbowF": -14, "armB": 26, "elbowB": 14, "rootX": -6, "rootY": 8, "squash": -0.10, "twist": -4}, "e": "out_quad"},
+	# ... the weight comes past him and takes his arm and half of him along ...
+	{"t": 0.38, "p": {"torso": 25, "spine": 13, "head": -15, "armF": 56, "elbowF": -30, "strAF": 0.12, "armB": -46, "elbowB": -24, "rootX": 10, "rootY": 5, "squash": -0.07, "twist": 7}, "e": "in_out_sine"},
+	{"t": 0.50, "hold": true, "p": {"torso": 23, "armF": 52}},
+	# ... and with a roll of the shoulder he fetches it home
+	{"t": 0.72, "p": {"torso": -11, "spine": -8, "head": 6, "armF": -24, "elbowF": 44, "armB": 10, "elbowB": 8, "rootX": -5, "rootY": 1, "squash": 0.04, "twist": -6}, "e": "in_out_quad"},
+	{"t": 0.87, "p": {"torso": 3, "spine": 2, "head": -2, "armF": 5, "elbowF": -6, "rootX": 1, "rootY": 1, "squash": -0.02, "twist": 1}, "e": "in_out_sine"},
+	{"t": 1.0, "p": {}, "e": "in_out_sine"},
+], {"lag": {"head": 0.03, "armF": 0.03}})
+## Turned round he runs past his own weight: the arm points at it, then it is behind him again.
+static var M_TURN: Array = Rig.clip(Player.ZERO, [
+	{"t": 0.0, "p": {"torso": 12, "spine": 8, "head": -10, "armF": 70, "elbowF": -6, "armB": -34, "elbowB": 18, "rootY": 4, "squash": -0.12, "twist": 7}},
+	{"t": 0.30, "p": {"torso": 15, "spine": 8, "head": -11, "armF": 54, "elbowF": 2, "armB": -40, "elbowB": 10, "rootY": 5, "squash": -0.09, "twist": 7}, "e": "out_quad"},
+	{"t": 0.68, "p": {"torso": -4, "spine": -4, "head": 3, "armF": -12, "elbowF": -4, "armB": 14, "rootY": 0, "squash": 0.04, "twist": -4}, "e": "in_out_sine"},
+	{"t": 1.0, "p": {}, "e": "in_out_sine"},
+], {"lag": {"head": 0.03}})
+## Struck: he is driven back behind his shoulder, the fist with the chain thrown down behind him; then he
+## hangs over his knees for a moment and looks up from under the brim.
+static var M_HURT_B: Array = Rig.clip(STANCE_C, [
+	{"t": 0.0, "p": {"torso": -24, "spine": -22, "head": -26, "armF": -66, "elbowF": 10, "strAF": 0.1, "armB": 84, "elbowB": 62, "legF": 46, "kneeF": 22, "legB": -28, "kneeB": 28,
+		"rootX": -9, "squash": 0.02, "headSq": 0.09, "twist": -9}},
+	{"t": 0.24, "hold": true, "p": {"torso": -28, "spine": -25, "head": -32, "armF": -74, "armB": 94, "elbowB": 54, "legF": 50, "kneeB": 34, "rootX": -11, "squash": -0.03}},
+	{"t": 0.6, "p": {"torso": 32, "spine": 20, "head": -16, "armF": 4, "elbowF": 16, "armB": 34, "elbowB": 30, "legF": 50, "kneeF": 62, "legB": -36, "kneeB": 14, "rootX": 2, "squash": -0.17,
+		"headSq": -0.05, "twist": 6}, "e": "in_quad"},
+	{"t": 1.0, "p": {"torso": 8, "spine": 6, "head": 0, "armF": 18}, "e": "in_out_sine"},
+], {"lag": {"head": 0.05, "armB": 0.03}})
+static var M_HURT_F: Array = Rig.clip(STANCE_C, [
+	{"t": 0.0, "p": {"torso": 24, "spine": -24, "head": -30, "armF": -96, "elbowF": 10, "strAF": 0.1, "armB": 44, "elbowB": 66, "legF": 48, "kneeF": 34, "legB": -38, "kneeB": 26,
+		"rootX": 8, "squash": 0.03, "headSq": 0.09, "twist": -5}},
+	{"t": 0.24, "hold": true, "p": {"torso": 29, "spine": -26, "head": -36, "armF": -108, "armB": 54, "legF": 54, "kneeF": 44, "legB": -42, "kneeB": 18, "rootX": 11, "squash": -0.02}},
+	{"t": 0.6, "p": {"torso": 42, "spine": 24, "head": -22, "armF": 26, "elbowF": 10, "armB": 2, "elbowB": 44, "legF": 58, "kneeF": 72, "legB": -42, "kneeB": 4, "rootX": 8, "squash": -0.18,
+		"headSq": -0.05, "twist": 4}, "e": "in_quad"},
+	{"t": 1.0, "p": {"torso": 10, "spine": 6, "head": 0, "armF": 18}, "e": "in_out_sine"},
+], {"lag": {"head": 0.05, "armB": 0.03}})
+
+## The opening (open_clip): a fist on the hip, the weight hanging. One slow turn of it over his head, and it drops
+## into the other hand; he weighs it, looks at them, and lets it fall.
+const OP_UP := 0.30             # it is over his head ...
+const OP_DOWN := 0.70           # ... goes once round, and comes down ...
+const OP_CATCH := 0.80          # ... into the off hand
+const OP_DROP := 0.92           # he opens the hand
+const OP_AT := Vector2(4.0, -134.0)     # the middle of the turn (figure space): clear of the hat
+const OP_R := Vector2(60.0, 13.0)
+static var C_OPEN: Array = Rig.clip(STANCE_C, [
+	{"t": 0.0, "p": {"torso": -5, "spine": -7, "head": 5, "rootX": -3, "armF": 12, "elbowF": 22, "armB": -44, "elbowB": 104, "legF": 24, "kneeF": 4, "legB": -14, "kneeB": 12, "twist": -2}},
+	# he goes down after it as it swings back ...
+	{"t": 0.13, "p": {"torso": 20, "spine": 12, "head": -10, "rootX": -4, "armF": -34, "elbowF": 16, "armB": 6, "elbowB": 66, "legF": 40, "kneeF": 44, "legB": -28, "kneeB": 24, "squash": -0.13, "twist": -6}, "e": "in_out_sine"},
+	# ... and throws it up with his legs
+	{"t": OP_UP, "p": {"torso": -9, "spine": -10, "head": -8, "rootX": 3, "armF": 132, "elbowF": 16, "strAF": 0.12, "armB": -36, "elbowB": 40, "legF": 20, "kneeF": 2, "legB": -20, "kneeB": 2, "squash": 0.10, "twist": 7}, "e": "in_out_quad"},
+	# the turn: his hips go round under it, always on the other side
+	{"t": 0.42, "p": {"torso": -14, "spine": -10, "head": -10, "rootX": -6, "armF": 138, "elbowF": 24, "armB": -50, "elbowB": 34, "legF": 32, "kneeF": 16, "legB": -16, "kneeB": 14, "squash": -0.01, "twist": 3}, "e": "in_out_sine"},
+	{"t": 0.56, "p": {"torso": 6, "spine": -4, "head": -20, "rootX": 6, "armF": 156, "elbowF": 6, "armB": -30, "elbowB": 50, "legF": 26, "kneeF": 24, "legB": -28, "kneeB": 4, "squash": -0.06, "twist": 4}, "e": "in_out_sine"},
+	{"t": OP_DOWN, "p": {"torso": -12, "spine": -10, "head": -10, "rootX": -4, "armF": 126, "elbowF": 24, "armB": 58, "elbowB": 36, "legF": 26, "kneeF": 6, "legB": -16, "kneeB": 10, "squash": 0.06, "twist": 3}, "e": "in_out_sine"},
+	# caught: it is heavy
+	{"t": OP_CATCH, "p": {"torso": 19, "spine": 14, "head": 6, "rootX": 4, "armF": 40, "elbowF": 44, "armB": 42, "elbowB": 34, "legF": 40, "kneeF": 42, "legB": -30, "kneeB": 18, "squash": -0.15, "twist": -5}, "e": "in_quad"},
+	{"t": 0.86, "p": {"torso": -3, "spine": -2, "head": -4, "rootX": -1, "armF": 34, "elbowF": 46, "armB": 34, "elbowB": 62, "legF": 24, "kneeF": 10, "legB": -20, "kneeB": 8, "squash": 0.05, "twist": -4}, "e": "out_quad"},
+	{"t": OP_DROP, "p": {"torso": 1, "spine": 1, "head": 9, "armF": 30, "elbowF": 42, "armB": 36, "elbowB": 56, "legF": 22, "kneeF": 8, "legB": -20, "kneeB": 7, "twist": -3}, "e": "in_out_sine"},
+	{"t": 1.0, "p": {}, "e": "in_out_quad"},
+], {"lag": {"head": 0.02}})
+
 ## One frame of chain, as drawn: links of both chains, their weights and smears, in figure space.
 ## The live frame is `_now`; with --tool (motion sheets) every frame is also kept in a ring so that
 ## a sheet can draw frame N's chain on frame N's figure.
@@ -352,6 +433,8 @@ class Shot:
 	var b_sn: int = 0
 	var a_sw: float = 0.0
 	var b_sw: float = 0.0
+	var a_sf: int = 0             # ... and which drawing of it
+	var b_sf: int = 0
 	var a_mv := Vector2.ZERO      # the weight is a streak this far back along its way (fastest frames)
 	var b_mv := Vector2.ZERO
 	var twin: bool = false        # the second chain carries a weight
@@ -390,6 +473,8 @@ class Shot:
 		b_sn = o.b_sn
 		a_sw = o.a_sw
 		b_sw = o.b_sw
+		a_sf = o.a_sf
+		b_sf = o.b_sf
 		a_mv = o.a_mv
 		b_mv = o.b_mv
 		for i in a_sn:
@@ -456,6 +541,7 @@ var _hat_seen := Vector2.ZERO
 var _hat_live: bool = false
 var _sm_t := PackedFloat32Array()     # smear scratch: time and distance flown at each coarse sample
 var _sm_d := PackedFloat32Array()
+var _sm_frame: int = 0                # ... and the drawing the last smear is shown with
 var _pile: Dictionary = {}            # 모아 찍기: instance ids the running storm has passed over
 var _weight_shown: float = 1.0        # the weight's size, eased
 var _bind_node: Node2D = null         # 발 묶기: draws the links round bound feet
@@ -478,8 +564,10 @@ func _init() -> void:
 	stance = STANCE_C
 	_sm_t.resize(SM_N)
 	_sm_d.resize(SM_N)
-	run_style = Rig.run_style({"lean": 15.0, "arm_swing": 30.0, "arm_f": 10.0, "arm_b": -4.0, "elbow": 58.0, "knee": 64.0, "bob": 3.4,
-		"cycle_px": TAU / Player.RUN_PHASE_PER_PX})
+	run_style = Rig.run_style({"lean": 9.0, "arm_swing": 38.0, "arm_b": 6.0, "elbow": 46.0, "knee": 54.0, "bob": 4.8, "sink": 4.0, "spine": 3.0,
+		"sq": 0.055, "twist": 8.0, "cycle_px": TAU / (Player.RUN_PHASE_PER_PX * STEP_K)})
+	moves = {&"start": [M_START, 0.25], &"stop": [M_STOP, 0.58], &"turn": [M_TURN, 0.34], &"hurt_b": M_HURT_B, &"hurt_f": M_HURT_F}
+	handling = {"kick": 0.55, "accel": 0.85, "stop": 0.9}
 	awaken_name = "쇠사슬 대장"
 	awaken_title = "사슬꾼 각성"
 	awaken_tagline = "반대쪽 끝에도 추가 달린다. 양 끝이 함께 난다."
@@ -503,22 +591,52 @@ func equip(p: Player) -> void:
 	_carry_live = false
 
 
-## On the run the chain hand stays low behind him: the weight is dragged and skips along the ground
-## instead of flapping about his waist with every pump of the arm.
+## On the run the chain hand stays low behind him and the weight skips along the ground. Once in two steps he
+## heaves at it: the shoulder goes down, the elbow comes in; on the other step he is upright, chest out.
 func run_pose(p: Player, out: PackedFloat32Array, phase: float) -> void:
-	Rig.run(out, stance, phase, run_style)
-	out[Rig.ARM_F] = -44.0 + sin(phase * 2.0) * 5.0
-	out[Rig.ELBOW_F] = 18.0 + sin(phase * 2.0 + 0.8) * 4.0
+	var ph := phase * STEP_K
+	Rig.run(out, stance, ph, run_style)
+	var roll := sin(ph - 0.7)
+	var late := sin(ph - 1.2)
+	out[Rig.TORSO] += 2.0 + 8.0 * roll
+	out[Rig.SPINE] += 7.0 * late
+	out[Rig.HEAD] += 2.0 - 9.0 * late
+	out[Rig.TWIST] += 2.5 * sin(ph)
+	var heave := pow(maxf(sin(ph - 1.0), 0.0), 1.6)
+	out[Rig.ARM_F] = -64.0 + 36.0 * heave
+	out[Rig.ELBOW_F] = 6.0 + 36.0 * pow(maxf(sin(ph - 1.4), 0.0), 1.6)
 	if awakened:
-		# two weights to drag: the off hand stays down as well, a little out of step
-		out[Rig.ARM_B] = -24.0 + sin(phase * 2.0 + 1.9) * 6.0
-		out[Rig.ELBOW_B] = 30.0 + sin(phase * 2.0 + 2.6) * 5.0
-	_carry(p, out, 11.0)
+		# two weights to drag: a heave with the one hand, a heave with the other
+		heave = pow(maxf(-sin(ph - 1.0), 0.0), 1.6)
+		out[Rig.ARM_B] = -58.0 + 34.0 * heave
+		out[Rig.ELBOW_B] = 10.0 + 34.0 * pow(maxf(-sin(ph - 1.4), 0.0), 1.6)
+	_carry(p, out, 20.0)
 
 
+const IDLE_EACH := 4.8          # seconds from one swing of the weight to the next
+const IDLE_SWING := 0.94        # ... the time a weight on that much chain takes there and back
+const IDLE_LEN := 2.5
+
+
+## Now and then he lets the weight swing: twice there and back at the end of his arm, the hips going the other
+## way, and then a jerk of the wrist makes it hop, and it hangs still.
 func idle_pose(p: Player, out: PackedFloat32Array, time: float) -> void:
 	Rig.idle(out, stance, time)
-	_carry(p, out, 8.0)
+	var u := fposmod(time + 3.2, IDLE_EACH)
+	if u < IDLE_LEN and (p == null or p.stop_frac() < 0.0):
+		var go := smoothstep(0.0, 0.5, u) * (1.0 - smoothstep(1.75, 1.95, u))
+		var w := sin(u / IDLE_SWING * TAU) * go
+		var tug := sin(clampf((u - 1.8) / 0.5, 0.0, 1.0) * PI)
+		tug *= tug
+		out[Rig.ARM_F] += 30.0 * w - 4.0 * go + 16.0 * tug
+		out[Rig.ELBOW_F] += 22.0 * go - 8.0 * w + 34.0 * tug
+		out[Rig.TORSO] -= 5.0 * w + 6.0 * tug
+		out[Rig.SPINE] -= 4.0 * w + 5.0 * tug
+		out[Rig.HEAD] += 9.0 * go + 4.0 * w - 6.0 * tug
+		out[Rig.TWIST] += 3.0 * w - 4.0 * tug
+		out[Rig.SQUASH] += 0.03 * tug
+		Rig.plant(out, out, -3.6 * w, 1.2 * go)
+	_carry(p, out, 8.0 if u < 1.7 else 16.0)
 
 
 ## The chain hand never jerks between standing and running (a jerk of the fist throws the weight
@@ -896,6 +1014,43 @@ func _win_start(p: Player) -> void:
 	v.x *= p.facing
 	_win_r0 = v.length()
 	_win_a0 = 90.0 + wrapf(rad_to_deg(v.angle()) - 90.0, -120.0, 240.0)
+
+
+func open_clip() -> Dictionary:
+	return open_move(&"chain_open", C_OPEN, 0.95, {"on_start": _win_start, "on_end": _release,
+		"events": [{"t": 0.24, "fn": _open_whirl}, {"t": OP_CATCH, "fn": _open_catch}]})
+
+
+func _open_whirl(_p: Player) -> void:
+	Sfx.play(&"swing", 0.4, 0.7)
+
+
+func _open_catch(_p: Player) -> void:
+	Sfx.play(&"jump_land", 0.4, 1.15)
+
+
+## Where the weight is at fraction `t` of the opening, screen space.
+func _open_at(p: Player, t: float) -> Vector2:
+	var h := p.j.hand(true)
+	var q := Vector2.ZERO
+	var side := OP_AT + Vector2(OP_R.x, 0.0)
+	if t < 0.13:
+		var u := smoothstep(0.0, 0.13, t)
+		q = (h + Vector2.from_angle(deg_to_rad(_win_a0)) * _win_r0).lerp(Vector2(-30.0, -15.0), u)
+	elif t < OP_UP:
+		var u := (t - 0.13) / (OP_UP - 0.13)
+		u *= 0.4 + 0.6 * u
+		q = Vector2(-30.0, -15.0).bezier_interpolate(Vector2(34.0, 12.0), Vector2(78.0, -70.0), side, u)
+	elif t < OP_DOWN:
+		# away from him first: it goes round behind his head and comes back in front of the hat's brim
+		var a := -TAU * (t - OP_UP) / (OP_DOWN - OP_UP)
+		q = OP_AT + Vector2(cos(a) * OP_R.x, sin(a) * OP_R.y)
+	else:
+		var u := minf((t - OP_DOWN) / (OP_CATCH - OP_DOWN), 1.0)
+		u *= 0.55 + 0.45 * u
+		var hold := p.j.hand(false) + Vector2(4.0, -5.0)
+		q = side.lerp(Vector2(74.0, -84.0), u).lerp(Vector2(74.0, -84.0).lerp(hold, u), u)
+	return p.position + Vector2(q.x * float(p.facing), q.y - p.z)
 
 
 func _win_thump(_p: Player) -> void:
@@ -1577,6 +1732,10 @@ func _sync(p: Player, fig: Rig.Joints, anchor_a: Vector2, anchor_b: Vector2, fac
 		_t_shown = t
 	_touch = -1.0
 	var won := fly and not _acc_mode and _fly_id == &"chain_win"
+	var opens := fly and not _acc_mode and _fly_id == &"chain_open"
+	if opens and t >= OP_DROP:
+		opens = false                 # he opened the hand: it falls by itself
+		fly = false
 	var floor_y := p.position.y - 1.0
 	var twin := _twin() and not _acc_mode
 	_weight_shown = move_toward(_weight_shown, _weight_k(p), dt * 3.0) if dt > 0.0 else _weight_shown
@@ -1596,6 +1755,9 @@ func _sync(p: Player, fig: Rig.Joints, anchor_a: Vector2, anchor_b: Vector2, fac
 		if won:
 			goal = _win_at(p, t)
 			want = anchor_a.distance_to(goal) * 1.03 + 2.0 + 14.0 * smoothstep(W_OVER, W_HANG, t) * (1.0 - smoothstep(W_FREE, W_FREE + 0.1, t))
+		elif opens:
+			goal = _open_at(p, t)
+			want = anchor_a.distance_to(goal) * 1.05 + 4.0
 		elif fly:
 			goal = _tip_at(p, t)
 			want = _let_out(anchor_a, goal, _tip_at(p, minf(t + 0.05, 1.0)), _ca.goal, dt)
@@ -1640,11 +1802,12 @@ func _sync(p: Player, fig: Rig.Joints, anchor_a: Vector2, anchor_b: Vector2, fac
 	s.b_blur = 0
 	s.a_mv = Vector2.ZERO
 	s.b_mv = Vector2.ZERO
-	if fly and _drive > 0.6 and not won:
+	if fly and _drive > 0.6 and not won and not opens:
 		var wild := clampf(p.stats.get_stat(&"aspd") - 1.0, 0.0, 1.2)
 		var span := (0.05 + 0.012 * wild) / maxf(p.act_dur if not _acc_mode else _acc_dur, 0.05)
 		s.a_sw = _smear(p, t, span, 0.0, 1.0, s.a_sm, face)
 		s.a_sn = SM_N if s.a_sw > 0.0 else 0
+		s.a_sf = _sm_frame
 		s.a_blur = int(float(s.a_n) * 0.5 * clampf(s.a_sw / 16.0, 0.0, 1.0)) if s.a_sn > 0 else 0
 		if s.a_sn > 0:
 			s.a_mv = _streak(s.a_sm, s.a_sw)
@@ -1653,6 +1816,7 @@ func _sync(p: Player, fig: Rig.Joints, anchor_a: Vector2, anchor_b: Vector2, fac
 			var tb := maxf(t - 0.09, 0.0) if _fly_b == 2 else t
 			s.b_sw = _smear(p, tb, span, turn, 1.0 if _fly_b == 2 else 0.94, s.b_sm, face)
 			s.b_sn = SM_N if s.b_sw > 0.0 else 0
+			s.b_sf = _sm_frame
 			s.b_blur = int(float(s.b_n) * 0.5 * clampf(s.b_sw / 16.0, 0.0, 1.0)) if s.b_sn > 0 else 0
 			if s.b_sn > 0:
 				s.b_mv = _streak(s.b_sm, s.b_sw)
@@ -1736,6 +1900,7 @@ func _smear(p: Player, t: float, span: float, turn: float, scale_r: float, into:
 	var wide := clampf(run * 0.085, 9.0, SMEAR_WIDE) * sqrt(p.area()) * (0.55 + 0.45 * fade) * (0.5 + 0.5 * _weight_shown)
 	if wide < SMEAR_THIN:
 		return 0.0                   # a smear is a shape: it is cut before it becomes a hairline
+	_sm_frame = 2 if fade < 0.8 else int(G.t * 13.0) % 2
 	# fine pass, even along the ARC (on a lash the time samples crowd at the tail and would leave the
 	# fast end in corners). The outer edge keeps to the arc: every point moves in by half its width.
 	var c := p.position + Vector2(0.0, -CEN_H * _path(t).z - p.z)
@@ -1840,7 +2005,8 @@ func draw_world(ci: CanvasItem, p: Player) -> void:
 	var f := p.act_frac()
 	if f >= SK_T_SLAM:
 		return
-	_link_ring(ci, Vector2(0.0, -4.0 + p.z), 52.0 * smoothstep(0.0, 0.05, f), 2.6, Pal.CHAIN)
+	var r := 42.0 * smoothstep(0.0, 0.05, f)
+	Brush.stamp(ci, A_BRACE, int(G.t * 11.0) % 3, 0, Vector2(0.0, -4.0 + p.z), Vector2(r, 0.0), Vector2(0.0, r), Pal.CHAIN)
 
 
 ## 발 묶기: a turn of chain lies round the feet of every body it holds. A world extra under the bodies
@@ -1918,12 +2084,19 @@ func _paint_chain(ci: CanvasItem, s: Shot, back: bool) -> void:
 	if back:
 		# smears lie under everything: the arc the weight has just flown, in the job colour
 		if s.a_sn > 0:
-			Ink.path(ci, s.a_sm, 1.2, Pal.CHAIN, s.a_sw, s.a_sn)
+			_smudge(ci, s.a_sm, s.a_sw, s.a_sf, Pal.CHAIN)
 		if s.b_sn > 0:
-			Ink.path(ci, s.b_sm, 1.2, Pal.CHAIN_B, s.b_sw, s.b_sn)
+			_smudge(ci, s.b_sm, s.b_sw, s.b_sf, Pal.CHAIN_B)
 	_paint_one(ci, s.a_lk, s.a_ld, s.a_n, s.a_blur, s.a_tip, s.a_dir, WEIGHT * s.wk, back, s.a_k, s.a_mv)
 	if s.b_n > 0:
 		_paint_one(ci, s.b_lk, s.b_ld, s.b_n, s.b_blur, s.b_tip, s.b_dir, WEIGHT * s.wk if s.twin else -1.0, back, s.b_k, s.b_mv)
+
+
+## A smear with the chain's print in it; the clean edge of the drawing lies outward, whichever way round it goes.
+static func _smudge(ci: CanvasItem, pts: PackedVector2Array, w: float, frame: int, col: Color) -> void:
+	var mid := pts[SM_N / 2]
+	var round_ := (mid - pts[0]).cross(pts[SM_N - 1] - mid)
+	Brush.lay(ci, A_SWING, frame, 0, pts, (w * 1.3 + 4.0) * (1.0 if round_ >= 0.0 else -1.0), col)
 
 
 func _paint_one(ci: CanvasItem, lk: PackedVector2Array, ld: PackedVector2Array, n: int, blur: int, tip: Vector2, tdir: Vector2, weight: float,
@@ -2005,49 +2178,24 @@ func _draw_hat(ci: CanvasItem, j: Rig.Joints) -> void:
 
 # --- effects (every G.fx call lives here) ----------------------------------------------------------------------
 
-## The slam, in the kit's hand: the hit circle itself in the job's blue, as a ring of links (it
-## opens to `r` in three frames, stands at an even weight and is gone — it never thins away), two ink strokes whipped
-## round it, and the blue burst in its ink contour where the weight landed.
+## The slam: where the weight comes down the floor breaks up, as wide as the hit circle.
 func _fx_slam(at: Vector2, r: float, big: bool) -> void:
-	var col := Pal.CHAIN
-	var ring := func(ci: CanvasItem, t: float) -> void:
-		var open := 1.0 - pow(1.0 - clampf(t / 0.3, 0.0, 1.0), 3.0)
-		_link_ring(ci, at, r * lerpf(0.35, 1.0, open), 4.0, col)
-		_cracks(ci, at, r * (1.0 if not big else 1.25), t, 7)
-	G.fx.custom(ring, 0.2, true)
-	G.fx.ring(at, r * 0.4, r * 1.06, 0.2, Pal.DARK, 6.0, 1.0)
-	G.fx.burst(at + Vector2(0.0, -6.0), 34.0 if not big else 50.0, col, Pal.LIGHT, 0.1)
+	G.fx.play(A_SLAM, at, Vector2(1.0, 0.0), r * (0.92 if not big else 1.0), 0.24 if not big else 0.28, {"under": true, "col": Pal.CHAIN, "flip": at.x < G.player.position.x})
 	G.fx.dust(at, 6 if not big else 9, 150.0)
 	G.fx.shake(0.3 if not big else 0.5)
 	G.fx.kick(Vector2.DOWN, 5.0 if not big else 8.0)
 	Sfx.play(&"jump_land", 0.9, 0.72)
 
 
-## THE CHAIN'S AREA MARK: the hit circle as a chain laid round it — heavy links joined by a thin
-## run of line, in the job's colour (the hand of his reach ring, at full strength). A closed OUTLINE
-## `w` px heavy, drawn inside the true radius; never filled, never red.
-static func _link_ring(ci: CanvasItem, c: Vector2, r: float, w: float, col: Color) -> void:
-	var rr := maxf(r - w * 0.7, 3.0)
-	Ink.ring(ci, c, rr, w * 0.5, col, 1.0, 0.0, TAU, clampi(int(rr * 0.3), 12, 48))
-	var n := maxi(6, int(round(TAU * rr / 40.0)))
-	var half := 11.0 / rr
+## THE CHAIN'S AREA MARK: lengths of chain flung out along the circle he struck, `n` of them, no two gaps alike.
+## They bounce and come apart. `grow`: they go on outward (below 0: they close in).
+static func _flung(c: Vector2, r: float, n: int, w: float, life: float, col: Color, grow: float = 0.0) -> void:
+	var opts := {"under": true, "col": col, "grow": grow}
+	var a := G.rng_fx.randf() * TAU
 	for i in n:
-		var a := TAU * (float(i) + 0.25) / float(n)
-		Ink.stroke(ci, c + Mx.dir(a - half) * rr, c + Mx.dir(a + half) * rr, w * 1.4, col)
-
-
-## The ground gives under the weight: `n` ink strokes thrown out from the spot, long and short by
-## turns. They are out in two frames and thinned away to nothing a few frames later.
-static func _cracks(ci: CanvasItem, at: Vector2, far: float, t: float, n: int) -> void:
-	if t >= 0.5:
-		return
-	var k := clampf(t / 0.1, 0.0, 1.0)
-	var out := 1.0 - (1.0 - k) * (1.0 - k)
-	var thick := 6.5 * (1.0 - clampf((t - 0.1) / 0.4, 0.0, 1.0))
-	for i in n:
-		var d := Vector2.from_angle(TAU * (float(i) + 0.31) / float(n))
-		var l := far * (0.92 if i % 2 == 0 else 0.6) * out
-		Ink.taper(ci, at + d * (far * 0.3), at + d * maxf(l, far * 0.32), thick, 1.0, Pal.DARK)
+		var span := w * (3.4 if i % 2 == 0 else 2.5) / maxf(r, 1.0)
+		G.fx.play_arc(A_LINKS, c, r - w * 0.4, a, a + span, w, life, opts)
+		a += TAU / float(n) + (0.16 if i % 3 == 0 else -0.08) * TAU / float(n)
 
 
 ## A little dust where the weight meets the ground or is torn off it.
@@ -2059,26 +2207,21 @@ func _fx_ground(at: Vector2, n: int) -> void:
 func _fx_haul(p: Player, from: Vector2) -> void:
 	var to := p.position
 	var d := (to - from).normalized()
-	G.fx.thrust(from + d * 8.0, to - d * 26.0, 17.0, Pal.CHAIN, 0.14)
+	G.fx.play_line(A_FURROW, from - d * 6.0, to - d * 22.0, 40.0, 0.2, {"under": true, "col": Pal.CHAIN})
 	G.fx.dust(from, 4, 130.0)
 	G.fx.kick(d, 4.0)
 
 
 func _fx_pull(e: Enemy, dir: Vector2) -> void:
-	G.fx.trail(e.chest() - dir * 34.0, e.chest() - dir * 6.0, Pal.CHAIN, 4.0, 0.1)
+	G.fx.play_line(A_TUG, e.chest() + dir * 66.0, e.chest() - dir * 2.0, 17.0, 0.12, {"under": true, "col": Pal.CHAIN})
 
 
 ## The biggest moment on the screen: an impact frame, the ring of the whole reach, a hard shake.
 func _fx_storm_slam(p: Player, at: Vector2, r: float) -> void:
 	var c := p.position
 	G.fx.impact_frame(3, at, Vector2.DOWN)
-	var ring := func(ci: CanvasItem, t: float) -> void:
-		var open := 1.0 - pow(1.0 - clampf(t / 0.28, 0.0, 1.0), 3.0)
-		_link_ring(ci, c, r * lerpf(0.2, 1.0, open), 6.0, Pal.CHAIN)
-		_cracks(ci, at, 112.0, t * 1.4, 9)
-	G.fx.custom(ring, 0.3, true)
-	G.fx.ring(c, r * 0.3, r * 1.05, 0.3, Pal.DARK, 9.0, 1.0)
-	G.fx.burst(at + Vector2(0.0, -8.0), 72.0, Pal.CHAIN, Pal.LIGHT, 0.14)
+	G.fx.play(A_CRASH, at, Vector2(1.0, 0.0), 92.0, 0.34, {"under": true, "col": Pal.CHAIN, "flip": at.x < c.x})
+	_flung(c, r * 0.94, 7, 36.0, 0.26, Pal.CHAIN, 0.06)
 	G.fx.dust(at, 12, 220.0)
 	G.fx.shake(0.85)
 	G.fx.kick(Vector2.DOWN, 14.0, true)
@@ -2094,17 +2237,17 @@ func _fx_leg_full() -> void:
 	var p := G.player
 	if p == null or p.dead:
 		return
-	G.fx.ring(p.position + Vector2(0.0, -30.0), 74.0, 26.0, 0.2, Pal.CHAIN, 5.0, 1.0)
+	G.fx.play(A_BRACE, p.position + Vector2(0.0, -30.0), Vector2(1.0, 0.0), 54.0, 0.2, {"col": Pal.CHAIN, "follow": p, "grow": -0.6})
 	Sfx.play(&"mark_pop", 0.7, 1.25)
 
 
 func _fx_leg_sweep(p: Player, reach: float) -> void:
-	G.fx.ring(p.position + Vector2(0.0, -30.0), reach * 0.5, reach, 0.16, Pal.CHAIN, 5.0, 1.0)
+	_flung(p.position + Vector2(0.0, -30.0), reach * 0.86, 5, 26.0, 0.17, Pal.CHAIN, 0.14)
 
 
 func _fx_cine_begin(p: Player) -> void:
 	G.fx.zoom_punch(0.08)
-	G.fx.ring(p.position, 220.0, 30.0, 0.5, Pal.AWAKEN, 5.0, 1.0)
+	_flung(p.position, 210.0, 7, 34.0, 0.5, Pal.AWAKEN, -0.75)
 	G.fx.speed_lines(0.6)
 
 
@@ -2112,11 +2255,8 @@ func _fx_cine_slam(p: Player, a: Vector2, b: Vector2) -> void:
 	G.fx.impact_frame(3, p.chest(), Vector2.DOWN)
 	_fx_slam(a, R_SLAM * 1.3, true)
 	_fx_slam(b, R_SLAM * 1.3, true)
-	var c := p.position
-	var ring := func(ci: CanvasItem, t: float) -> void:
-		var open := 1.0 - pow(1.0 - clampf(t / 0.4, 0.0, 1.0), 3.0)
-		Fx.hoop(ci, c, 460.0 * open, 6.0, Pal.AWAKEN, int(c.x * 3.0 + c.y))
-	G.fx.custom(ring, 0.32, true)
+	G.fx.play(A_CRASH, p.position, Vector2(1.0, 0.0), 120.0, 0.36, {"under": true, "col": Pal.AWAKEN})
+	_flung(p.position, 250.0, 9, 46.0, 0.34, Pal.AWAKEN, 0.7)
 	G.fx.shake(1.0)
 	G.fx.zoom_punch(0.1)
 	G.fx.kick(Vector2.DOWN, 16.0, true)
