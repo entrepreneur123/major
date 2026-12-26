@@ -543,6 +543,12 @@ static var B_BAND := Brush.art(&"prisms", &"b_band")
 static var B_FIST := Brush.art(&"prisms", &"b_fist")
 static var B_LEGS := Brush.art(&"prisms", &"b_legs")
 static var B_SOLE := Brush.art(&"prisms", &"b_sole")
+static var B_STAR := Brush.art(&"prisms", &"b_star")
+static var B_MEAT := Brush.art(&"prisms", &"b_meat")
+static var B_SLIP := Brush.art(&"prisms", &"b_slip")
+static var B_TALLY := Brush.art(&"prisms", &"b_tally")
+static var B_PAID := Brush.art(&"prisms", &"b_paid")
+static var B_SHIELD := Brush.art(&"prisms", &"b_shield")
 static var B_STREAK := Brush.art(&"base", &"streak")
 
 
@@ -729,56 +735,55 @@ static func fx_runup_hit(p: Player, e: Enemy, dir: Vector2, k: float) -> void:
 
 # --- 별 다섯 개: 별 ---
 
-## The stars collected so far stand in a low arch over the hero's head (player-local space).
+## The stars collected so far stand in a low arch over the hero's head, each drawn in one go of the brush; the last
+## one is just being drawn (player-local space).
 static func draw_stars(ci: CanvasItem, n: int, age: float) -> void:
 	for i in n:
-		var x := (i - 2) * 18.0
+		var no := 2 + i % 3
 		var y := -131.0 + absf(i - 2) * 3.5
-		var k := 0.8
-		if i == n - 1:
-			k *= Mx.ease(Mx.E.OUT_BACK, clampf(age / 0.18, 0.05, 1.0))
 		if n >= 5:
+			no = 2 + (int(G.t * 8.0) + i) % 3
 			y += sin(G.t * 9.0 + i * 0.9) * 2.5
-		Ink.form(ci, STAR, Vector2(x, y), Vector2(k, 0.0), Vector2(0.0, k), Pal.GOLD, Pal.DARK, 2.5)
+		elif i == n - 1 and age < 0.12:
+			no = 0 if age < 0.06 else 1
+		Brush.stamp(ci, B_STAR, no, 0, Vector2((i - 2) * 18.0, y), Vector2(10.5, 0.0), Vector2(0.0, 10.5), Pal.GOLD)
 
 
-## Five are together: they run into the hero and the skill is back.
+## Five are together: they run into the hero, tails behind them, and the skill is back.
 static func fx_stars_spent(p: Player) -> void:
 	G.fx.custom(func(ci: CanvasItem, u: float) -> void:
-		var o := p.position
+		var to := p.position + Vector2(0, -56)
 		var k := Mx.ease(Mx.E.IN_CUBIC, u)
 		for i in 5:
-			var from := o + Vector2((i - 2) * 18.0, -131.0 + absf(i - 2) * 3.5)
-			var s := 0.85 * (1.0 - 0.5 * k)
-			Ink.form(ci, STAR, from.lerp(o + Vector2(0, -56), k), Vector2(s, 0.0).rotated(2.5 * k), Vector2(0.0, s).rotated(2.5 * k), Pal.GOLD, Pal.DARK, 2.5), 0.16)
+			var from := p.position + Vector2((i - 2) * 18.0, -131.0 + absf(i - 2) * 3.5)
+			Brush.put(ci, B_STAR, 5, 0, from.lerp(to, k), (to - from).normalized(), 11.0 * (1.0 - 0.4 * k), Pal.GOLD), 0.16)
 	fx_overload_cast(p)
 
 
 # --- 고기 한 점: 고기 ---
 
-## A drumstick pops out of ground point `at` and flies to the hero, there after `sec` seconds.
 const MEAT_COL := Color("c3c5cb")        # grey: meat in the job's colour (blue, violet) reads as anything but meat
+const BONE := 0.12                       # seconds the bone still flies when he has eaten it
 
+## A drumstick jumps out of ground point `at` and flies to the hero, there after `sec` seconds: he takes one bite of
+## it as it arrives, and the bone goes over his shoulder.
 static func fx_meat(p: Player, at: Vector2, lane: int, sec: float) -> void:
 	var from := at + Vector2(0, -34)
 	var side := ((lane % 4) - 1.5) * 26.0
-	G.fx.custom(func(ci: CanvasItem, u: float) -> void:
-		var c: Vector2
+	var life := sec + BONE
+	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
+		var u := t * life / sec
+		var mouth := p.position + Vector2(0, -60)
+		if u >= 1.0:
+			var v := (u - 1.0) * sec / BONE
+			var away := -float(p.facing)
+			Brush.put(ci, B_MEAT, 3, 0, mouth + Vector2(away * (14.0 + 44.0 * v), -30.0 * sin(v * 2.4)), Vector2.from_angle(away * v * 5.0), 16.0 * (1.0 - 0.5 * v * v), MEAT_COL)
+			return
 		var rise := minf(1.0, u / 0.5)
-		var hang := from + Vector2(side * rise, -46.0 * sin(rise * PI * 0.62))
 		var fly := Mx.ease(Mx.E.IN_QUAD, clampf((u - 0.5) / 0.5, 0.0, 1.0))
-		c = hang.lerp(p.position + Vector2(0, -60), fly)
-		var s := 1.12 * minf(1.0, 0.4 + u * 6.0) * (1.0 - 0.35 * fly)
-		var d := Vector2.RIGHT.rotated(-0.6 + 0.5 * sin(u * 9.0 + lane)) * s
-		var n := d.orthogonal()
-		Ink.stroke(ci, c + d * 8.0, c + d * 21.0, 7.6 * s + W, Pal.DARK)
-		Ink.disc(ci, c + d * 22.0 + n * 3.6, 5.6 * s, Pal.DARK)
-		Ink.disc(ci, c + d * 22.0 - n * 3.6, 5.6 * s, Pal.DARK)
-		Ink.stroke(ci, c + d * 8.0, c + d * 21.0, 4.4 * s, Pal.LIGHT)
-		Ink.disc(ci, c + d * 22.0 + n * 3.6, 3.0 * s, Pal.LIGHT)
-		Ink.disc(ci, c + d * 22.0 - n * 3.6, 3.0 * s, Pal.LIGHT)
-		Ink.form(ci, MEAT, c, d, n, MEAT_COL, Pal.DARK, W)
-		Ink.bow(ci, c - d * 7.0 - n * 3.0, c - d * 4.0 - n * 7.0, c + d * 2.0 - n * 7.0, 2.6 * s, Pal.LIGHT), sec)
+		var c := (from + Vector2(side * rise, -46.0 * sin(rise * PI * 0.62))).lerp(mouth, fly)
+		var no := 2 if fly > 0.72 else int(t * life * 12.0) % 2
+		Brush.put(ci, B_MEAT, no, 0, c, Vector2.from_angle(-0.6 + 0.5 * sin(u * 9.0 + lane)), 19.0 * minf(1.0, 0.4 + u * 6.0) * (1.0 - 0.35 * fly), MEAT_COL), life)
 
 
 # --- 빨대: 빨대 ---
@@ -816,59 +821,45 @@ static func fx_straw(p: Player, from: Vector2, to_shield: bool) -> void:
 				Ink.path(ci, run, 5.4 * k, fill), 0.34)
 
 
-# --- 외상: 작대기 ---
+# --- 외상: 쪽지 ---
 
-## What is still owed, as the tally on a shopkeeper's slate over the hero's head (player-local space).
+## What is still owed: a slip off the shopkeeper's roll over the hero's head, longer for every five strokes on it
+## (player-local space).
 static func draw_tab(ci: CanvasItem, n: int) -> void:
-	var full := (n + 4) / 5
-	var w := full * 26.0
+	var full := mini((n + 4) / 5, 3)
+	if full < 1:
+		return
+	var acc := (ci as Player).job_accent() if ci is Player else Pal.MID
+	Brush.stamp(ci, B_SLIP, full - 1, 0, Vector2(0.0, -130.0), Vector2(50.0, 0.0), Vector2(0.0, 50.0), acc)
 	for g in full:
-		var x0 := -w * 0.5 + g * 26.0 + 4.0
-		var here := mini(5, n - g * 5)
-		for i in mini(here, 4):
-			var x := x0 + i * 5.2
-			Ink.bow(ci, Vector2(x + 0.8, -137.0 + RAY_A[i] * 20.0), Vector2(x - 0.8, -130.0), Vector2(x + 0.3, -122.0), 3.0, Pal.DARK)
-		if here >= 5:
-			Ink.bow(ci, Vector2(x0 - 4.0, -124.0), Vector2(x0 + 8.0, -131.0), Vector2(x0 + 20.0, -135.0), 3.0, Pal.DARK)
+		Brush.stamp(ci, B_TALLY, clampi(n - g * 5, 1, 5) - 1, g % 2, Vector2((g - full * 0.5 + 0.5) * 26.0 + 2.0, -130.0), Vector2(46.0, 0.0), Vector2(0.0, 44.0), acc)
 
 
-## An enemy falls and part of the debt is struck off.
+## An enemy falls and part of the debt is struck out, the strip that is paid comes off.
 static func fx_tab_off(p: Player) -> void:
-	var acc := p.job_accent()
-	G.fx.custom(func(ci: CanvasItem, u: float) -> void:
-		var o := p.position + Vector2(0, -130)
-		Ink.bow(ci, o + Vector2(-22, 6), o + Vector2(0, -1), o + Vector2(-22, 6).lerp(Vector2(23, -7), minf(1.0, u / 0.4)), 6.0 * (1.0 - u * u), acc, 3.0), 0.2)
+	G.fx.play(B_PAID, p.position + Vector2(0, -130), Vector2.RIGHT, 22.0, 0.24, {"col": p.job_accent(), "follow": p})
 
 
 # --- 방패 세 개: 방패 ---
 
-## The shields that are left, hung on the hero's back (figure space, behind him).
+## The shields that are left, no two alike, hung on the hero's back (figure space, behind him).
 static func draw_guards(ci: CanvasItem, n: int, acc: Color) -> void:
-	for i in n:
-		var y := -84.0 + 25.0 * i + sin(G.t * 3.0 + i) * 1.2
-		var x := -31.0 - (5.0 if i == 1 else 0.0)
-		var o := Vector2(x, y)
-		Ink.form(ci, SHIELD, o, Vector2(0.98, 0.1), Vector2(-0.1, 0.98), Pal.LIGHT, Pal.DARK, 2.8)
-		Ink.taper(ci, o + Vector2(0.6, -8.0), o + Vector2(-0.4, 8.0), 4.4, 2.0, acc)
+	for i in mini(n, 3):
+		var o := Vector2(-31.0 - (5.0 if i == 1 else 0.0), -84.0 + 25.0 * i + sin(G.t * 3.0 + i) * 1.2)
+		Brush.stamp(ci, B_SHIELD, 0, i, o, Vector2(13.6, 1.4), Vector2(-1.4, 13.6), acc)
 
 
-## One of them takes the blow that came from `from`: it is there, it splits, it is gone.
+## One of them takes the blow that came from `from`: it jumps in between, it is bent, it is in halves, it is gone.
 static func fx_guard(p: Player, from: Vector2) -> void:
 	var d := (from - p.position)
 	d = d.normalized() if d.length_squared() > 1.0 else Vector2(p.facing, 0.0)
 	var acc := p.job_accent()
+	var which := clampi(int(p.vars.get(&"prism_guards_left", 0)), 0, 2)
+	var f := 1.0 if d.x >= 0.0 else -1.0
+	var ax := Vector2.from_angle(clampf(atan2(d.y, absf(d.x)), -0.9, 0.9) * 0.7)
 	G.fx.custom(func(ci: CanvasItem, u: float) -> void:
-		var c := p.position + Vector2(0, -54) + d * 40.0
-		var k := 2.35 * Mx.ease(Mx.E.OUT_BACK, minf(1.0, 0.4 + u / 0.2))
-		if u < 0.5:
-			Ink.form(ci, SHIELD, c, Vector2(k, 0.0), Vector2(0.0, k), Pal.LIGHT, Pal.DARK, W + 0.6)
-			Ink.taper(ci, c + Vector2(1.0, -8.5) * k, c + Vector2(-0.6, 8.5) * k, 4.4 * k, 2.0 * k, acc)
-			fan(ci, c, d, 0.9, 40.0 + 20.0 * u, 58.0 + 26.0 * u, 5, 7.0, Pal.DARK, acc)
-			return
-		var v := (u - 0.5) / 0.5
-		for s in 2:
-			var x := -1.0 if s == 0 else 1.0
-			var o := c + Vector2(x * (9.0 + 22.0 * v), 26.0 * v * v)
-			var bx := Vector2(k * 0.56, 0.0).rotated(x * 0.7 * v) * (1.0 - 0.45 * v)
-			Ink.form(ci, SHIELD, o, bx, bx.orthogonal() * (1.75 if bx.x > 0.0 else -1.75), Pal.LIGHT, Pal.DARK, W), 0.26)
+		var k := 29.0 * Mx.ease(Mx.E.OUT_BACK, minf(1.0, 0.5 + u / 0.16))
+		var no := 0 if u < 0.1 else (1 if u < 0.5 else (2 if u < 0.78 else 3))
+		var c := p.position + Vector2(0, -54) + d * (40.0 - (5.0 if no == 1 else 0.0)) + Vector2(0.0, 20.0 * maxf(0.0, u - 0.5))
+		Brush.stamp(ci, B_SHIELD, no, which, c, Vector2(ax.x * f, ax.y) * k, Vector2(-ax.y * f, ax.x) * k, acc), 0.26)
 	G.fx.shake(0.25)

@@ -326,28 +326,34 @@ static func _budget(st: State, cap: int) -> bool:
 # the art pass may restyle any of it without touching the rules above. Counts are bounded: one cue per
 # swing / cast / run start, and the per-hit ones go through _budget() or _cue().
 
+static var B_RISE := Brush.art(&"prisms", &"b_rise")
+static var B_HEAVY := Brush.art(&"prisms", &"b_heavy")
+static var B_BITE := Brush.art(&"prisms", &"b_bite")
+static var B_STREAK := Brush.art(&"base", &"streak")
+static var B_CUT := Brush.art(&"base", &"cut")
+static var B_CHIP := Brush.art(&"base", &"chip")
+static var B_MISS := Brush.art(&"base", &"miss")
+
+
 static func _job_col(p: Player) -> Color:
 	return p.job_accent()
 
 
-## A card was just taken (tier 0 일반 | 1 희귀 | 2 영웅; prisms / legacies / jobs pass 0).
+## A card was just taken (tier 0 일반 | 1 희귀 | 2 영웅; prisms / legacies / jobs pass 0): strokes go up round him.
 static func _fx_pick(p: Player, kind: String, tier: int) -> void:
 	if kind != "stat":
 		return
-	var col := Pal.DARK if tier == 0 else (_job_col(p) if tier == 1 else Pal.GOLD)
-	G.fx.ring(p.position, 24.0, 110.0 + 40.0 * tier, 0.3, col, 5.0 + 2.0 * tier, 0.5)
-	G.fx.sparks(p.chest(), Vector2.UP, 5 + 4 * tier, col, 420.0 + 80.0 * tier, 1.1, 0.3, 3.0)
+	var col := Pal.MID if tier == 0 else (_job_col(p) if tier == 1 else Pal.GOLD)
+	G.fx.play(B_RISE, p.position, Vector2.RIGHT, 36.0 + 8.0 * tier, 0.26, {"col": col, "follow": p})
 	if tier == 2:
-		G.fx.star(p.chest(), 90.0, 8, Pal.GOLD, 0.16)
+		G.fx.play(B_RISE, p.position, Vector2.RIGHT, 27.0, 0.32, {"col": col, "flip": false, "follow": p})
 		G.fx.zoom_punch(0.05)
 
 
-## 강격: the first target of a basic swing takes a visibly heavier blow.
+## 강격: the first target of a basic swing takes a visibly heavier blow: the brush is pressed down on it.
 static func _fx_heavy(e: Enemy, h: Hit, lv: int) -> void:
-	var at := e.chest()
 	var d := h.dir if h.dir != Vector2.ZERO else (e.position - h.origin).normalized()
-	G.fx.star(at, 30.0 + 16.0 * lv, 5 + lv, Pal.DARK, 0.1)
-	G.fx.sparks(at, d, 2 * lv, Pal.DARK, 520.0 + 60.0 * lv, 0.5, 0.2, 3.5)
+	G.fx.play(B_HEAVY, e.chest(), d, 15.0 + 6.0 * lv, 0.11, {"col": G.player.job_accent() if is_instance_valid(G.player) else Pal.MID})
 	G.fx.shake(0.04 * lv, 0.6)
 
 
@@ -361,66 +367,55 @@ static func _fx_keen(e: Enemy, h: Hit, lv: int) -> void:
 	var at := e.chest()
 	var d := h.dir if h.dir != Vector2.ZERO else (e.position - h.origin).normalized()
 	var n := d.orthogonal().rotated(0.5) * (34.0 + 14.0 * lv)
-	G.fx.line(at - n, at + n, Pal.CRIT, 3.0 + lv, 0.14)
+	G.fx.play_line(B_CUT, at - n, at + n, 9.0 + 3.0 * lv, 0.14, {"col": Pal.CRIT})
 
 
-## 파동: a ripple shows how far the blows reach now.
+## 파동: the brush runs along the floor as far as the blows reach now.
 static func _fx_reach(p: Player, lv: int) -> void:
 	var r := 64.0 * p.area() * (1.0 + 0.12 * lv)
-	G.fx.ring(p.position, r * 0.45, r, 0.22, Pal.a(Pal.DARK, 0.5), 2.0 + lv, 0.5)
+	var f := float(p.facing)
+	G.fx.play_arc(B_STREAK, p.position, r, PI * 0.5 + 1.5 * f, PI * 0.5 - 1.3 * f, 7.0 + 2.0 * lv, 0.2, {"col": _job_col(p), "squash": 0.5, "ground": true})
 
 
-## 비전: skills are cast with a bigger burst.
+## 비전: skills are cast with a bigger lift.
 static func _fx_cast(p: Player, lv: int) -> void:
-	var col := _job_col(p)
-	G.fx.ring(p.position, 20.0, 110.0 + 40.0 * lv, 0.26, col, 4.0 + 2.0 * lv, 0.5)
-	G.fx.star(p.chest(), 46.0 + 18.0 * lv, 6 + lv, col, 0.12)
+	G.fx.play(B_RISE, p.position, Vector2.RIGHT, 30.0 + 7.0 * lv, 0.2, {"col": _job_col(p), "under": true, "follow": p})
 	if lv >= 2:
 		G.fx.zoom_punch(0.015 * lv)
 
 
-## 여파: trait and prism hits throw extra sparks.
+## 여파: trait and prism hits throw extra chips.
 static func _fx_after(p: Player, e: Enemy, lv: int) -> void:
-	var col := _job_col(p)
-	G.fx.sparks(e.chest(), Vector2.ZERO, 2 + lv, col, 300.0 + 60.0 * lv, 3.2, 0.2, 3.0)
-	if lv >= 2:
-		G.fx.ring(e.position, 10.0, 30.0 + 10.0 * lv, 0.18, col, 3.0, 0.5)
+	G.fx.play(B_CHIP, e.chest(), Vector2.from_angle(G.rng_fx.randf() * TAU), 15.0 + 5.0 * lv, 0.18, {"col": _job_col(p)})
 
 
 ## 사냥: direct hits on elites and bosses bite deeper.
 static func _fx_hunt(p: Player, e: Enemy, h: Hit, lv: int) -> void:
-	var at := e.chest()
 	var d := h.dir if h.dir != Vector2.ZERO else (e.position - h.origin).normalized()
-	var n := d.orthogonal() * (26.0 + 10.0 * lv)
-	var col := _job_col(p)
-	G.fx.line(at - n - d * 10.0, at + n + d * 10.0, col, 3.0 + lv, 0.12)
-	G.fx.line(at + n - d * 10.0, at - n + d * 10.0, col, 3.0 + lv, 0.12)
+	G.fx.play(B_BITE, e.chest(), Vector2(1.0, clampf(d.y, -0.6, 0.6)).normalized(), 19.0 + 6.0 * lv, 0.15, {"col": _job_col(p)})
 
 
 ## 철갑: part of a blow glances off.
 static func _fx_deflect(p: Player, h: Hit, lv: int) -> void:
-	var d := (p.position - h.origin).normalized() if h.origin != Vector2.ZERO else Vector2.UP
-	G.fx.shards(p.chest(), 2 + 2 * lv, Pal.MID, 360.0, 8.0)
-	G.fx.sparks(p.chest(), -d, 3 + lv, Pal.LIGHT, 380.0, 1.2, 0.18, 3.0)
+	var d := (h.origin - p.position).normalized() if h.origin != Vector2.ZERO else Vector2.UP
+	G.fx.play(B_MISS, p.chest() + d * 20.0, d, 17.0 + 5.0 * lv, 0.16, {"col": Pal.MID})
 
 
 ## 흡혈: life runs from the fallen to the hero.
 static func _fx_drain(p: Player, e: Enemy, lv: int) -> void:
-	G.fx.thrust(e.chest(), p.chest(), 5.0 + 2.0 * lv, Pal.HEAL, 0.16)
-	G.fx.ring(p.position, 30.0, 12.0, 0.18, Pal.HEAL, 3.0, 0.5)
+	G.fx.play_line(B_STREAK, e.chest(), p.chest(), 11.0 + 3.0 * lv, 0.16, {"col": Pal.HEAL})
 
 
 ## 순환: a takedown feeds the skill (ready = that brought it back).
 static func _fx_chain(p: Player, e: Enemy, lv: int, ready: bool) -> void:
-	var col := _job_col(p)
-	G.fx.line(e.chest(), p.chest(), col, 2.0 + lv, 0.12)
+	G.fx.play_line(B_CUT, e.chest(), p.chest(), 6.0 + 2.0 * lv, 0.12, {"col": _job_col(p)})
 	if ready:
-		G.fx.ring(p.position, 46.0, 14.0, 0.2, col, 4.0, 0.5)
+		G.fx.play(B_RISE, p.position, Vector2.RIGHT, 24.0, 0.2, {"col": _job_col(p), "follow": p})
 		Sfx.play(&"ui_ready", 0.5, 1.3)
 
 
 ## 질풍: the first strides of a run tear a streak (longer with every card).
 static func _fx_gale(p: Player, dir: Vector2, lv: int) -> void:
 	var c := p.chest()
-	G.fx.thrust(c - dir * (70.0 + 30.0 * lv), c + dir * 20.0, 8.0 + 3.0 * lv, Pal.a(Pal.DARK, 0.45), 0.16)
+	G.fx.play_line(B_STREAK, c - dir * (70.0 + 30.0 * lv), c + dir * 14.0, 13.0 + 4.0 * lv, 0.16, {"col": _job_col(p), "under": true})
 	G.fx.dust(p.position, 2 + 2 * lv)
