@@ -298,19 +298,27 @@ func walk_to(target: Vector2, dt: float, speed_mult: float = 1.0) -> float:
 	return d
 
 
-## Keep a comfortable distance from other enemies (no stacking on one spot).
+static var sep_y: float = 0.62  # how much an up-and-down distance counts here
+
+## Keep a comfortable distance from other enemies (no stacking on one spot). A figure is about twice as tall
+## as it is wide, so the room it needs is an upright oval (SEP_Y): two side by side stand `min_gap` apart, two
+## one above the other a good half further — or the lower one would hide the upper one from the chest down.
 func separate(dt: float, min_gap: float = 40.0) -> void:
 	for o: Enemy in world.enemies:
 		if o == self or o.dead:
 			continue
-		var v := position - o.position
 		var want := maxf(min_gap, radius + o.radius)
-		var d := v.length()
-		if d < want:
-			if d < 0.01:
-				v = Vector2(1, 0).rotated(float(seed_id % 628) / 100.0)
-				d = 1.0
-			position += v / d * (want - d) * minf(1.0, 6.0 * dt)
+		var dx := position.x - o.position.x
+		var dy := (position.y - o.position.y) * sep_y
+		var d2 := dx * dx + dy * dy
+		if d2 >= want * want:
+			continue
+		var d := sqrt(d2)
+		if d < 0.01:
+			dx = cos(float(seed_id % 628) / 100.0)
+			dy = sin(float(seed_id % 628) / 100.0)
+			d = 1.0
+		position += Vector2(dx, dy / sep_y) * ((want - d) / d * minf(1.0, 6.0 * dt))
 
 
 ## Strafe around the player at `ring` px while waiting for an attack token.
