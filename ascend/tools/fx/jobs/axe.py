@@ -32,13 +32,13 @@ def hit(f, v):
         p.stroke([(x - 10, y - 104), (x + 12 + b, y - 20), (x + 2, y + 78)], 36, WHT, .3, .5, .05)
     elif f in (1, 2):
         g = f - 1
-        p.stroke([(x - 22, y - 134), (x + 20 + b, y - 26), (x - 8, y + 124 + 8 * g)], 70 - 12 * g, INK, .22, .72, .07, dry=.35 + .3 * g, tines=5)
-        p.stroke([(x - 10, y - 108), (x + 16 + b, y - 22), (x + 2, y + 76)], 36 - 14 * g, COL, .35, .65, .07, dry=.2)
+        p.stroke([(x - 22, y - 134), (x + 20 + b, y - 26), (x - 8, y + 124 + 8 * g)], 60 - 12 * g, INK, .22, .72, .07, dry=.35 + .3 * g, tines=5)
+        p.stroke([(x - 10, y - 108), (x + 16 + b, y - 22), (x + 2, y + 84)], 42 - 14 * g, COL, .35, .65, .07, dry=.2)
         if g == 0:
             p.stroke([(x - 2, y - 78), (x + 17 + b, y - 18), (x + 8, y + 40)], 13, WHT, .4, .6)
         for i, (a, l) in enumerate(((-.62, 98), (-.05, 122), (.5, 92), (2.55, 70), (3.6, 78))):
             a += p.rng.uniform(-.1, .1)
-            p.dash(a, 26 + 26 * g, l + 14 * g, 24 - 5 * g, INK, head=.1, tail=.9, dry=.3 * g)
+            p.dash(a, 26 + 26 * g, l + 14 * g, 19 - 4 * g, INK, head=.1, tail=.9, dry=.3 * g)
             if i < 3:
                 p.dash(a, 40 + 26 * g, l - 14 + 14 * g, 9, COL, head=.2, tail=.8)
     elif f == 3:

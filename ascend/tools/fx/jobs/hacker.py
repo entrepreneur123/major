@@ -299,35 +299,48 @@ def win(f, v):
 
 
 def corner(f, v):
-    """The upper corner of a window that is held round somebody (its point up and left): it never lies still, three
-    drawings take turns. The second hand is the lower corner, and has no strip."""
-    p = Page(166, 150, 720 + 100 * v + f, (40, 42), 90)
+    """One corner of a window that is held round somebody, always drawn with its point up and left. The four are four
+    different pieces: the bar with its long tear · the bar with the little box to shut it · the lower edge, long · the
+    lower edge with the grip one pulls it wider by, tall. None lies still: three drawings take turns."""
+    p = Page(166, 172, 720 + 100 * v + f, (40, 42), 90)
     x, y = p.c
     R = p.rng.uniform
     a = [.0, .05, -.045][f]
+    k = [1.0, .93, 1.05][f]
+    ca, sa = math.cos(a), math.sin(a)
+
+    def at(u, z):
+        return (x + u * ca - z * sa, y + u * sa + z * ca)
+
+    def piece(q, lw):
+        q = [at(*b) for b in q]
+        p._fat(q, lw, INK)
+        p._fat([(b + 2.2, c + 3.2) for b, c in q], lw, INK)
+        p.poly(q, WHT)
     if v == 0:
-        L, H = [92, 84, 97][f], [76, 82, 70][f]
-        w = 27
-        ca, sa = math.cos(a), math.sin(a)
-
-        def at(u, z):
-            return (x + u * ca - z * sa, y + u * sa + z * ca)
-        q = [at(4, 0), at(L, R(-3, 3)), at(L + 4, 13), at(L - 12, w - 6), at(L - 11, w + 9), at(L - 34, w + 3), at(L - 40, w + 19), at(31, w + 8), at(26, H - 16), at(15, H - 24), at(9, H), at(-1, H - 8), at(0, 6)]
-        p._fat(q, 7.5, INK)
-        p._fat([(b + 2.2, c + 3.2) for b, c in q], 7.5, INK)
-        p.poly(q, WHT)
-        p.poly([at(4, 0), at(L, R(-3, 3)), at(L + 3, 12), at(L - 9, w - 4), at(2, w - 1), at(0, 6)], COL)
-        p.stroke([at(1, w), at(L * .5, w - 2), at(L - 10, w - 3)], 7, INK, .1, .1, .08)
+        L, H = 92 * k, 78 / k
+        piece([(4, 0), (L, R(-3, 3)), (L + 5, 14), (L - 13, 22), (L - 9, 37), (L - 40, 31), (38, 40), (33, 58), (18, 50), (13, H), (-1, H - 9), (0, 6)], 7.5)
+        p.poly([at(4, 0), at(L, 0), at(L + 4, 13), at(L - 12, 22), at(2, 26), at(0, 6)], COL)
+        p.stroke([at(1, 27), at(L * .5, 25), at(L - 12, 23)], 7, INK, .1, .1, .08)
+    elif v == 1:
+        L, H = 68 * k, 98 / k
+        piece([(4, 0), (L - 6, R(-3, 3)), (L, 17), (L - 9, 27), (L - 26, 29), (30, 47), (35, 60), (20, 66), (17, H - 10), (6, H), (-2, H - 14), (0, 6)], 7.5)
+        p.poly([at(4, 0), at(L - 6, 0), at(L - 1, 16), at(L - 9, 26), at(2, 27), at(0, 6)], COL)
+        p.stroke([at(1, 28), at(L * .5, 27), at(L - 12, 26)], 7, INK, .1, .1, .08)
+        p.poly_ink([at(12, 7), at(26, 6), at(27, 19), at(12, 20)], WHT, 4)
+    elif v == 2:
+        L, H = 90 * k, 58 / k                                    # a torn-off sheet with its edge, not a bracket
+        piece([(3, 0), (L, R(-2, 2)), (L + 3, 11), (L - 15, 17), (L - 13, 27), (L - 36, 26), (L - 43, 43), (30, 38), (22, H), (9, H - 8), (-1, H + 3), (0, 5)], 7)
+        p.poly([at(3, 0), at(L, 0), at(L + 1, 10), at(12, 11), at(11, H - 8), at(-1, H), at(0, 5)], COL)
+        p.stroke([at(12, H - 9), at(12, 14), at(16, 12), at(L * .5, 11), at(L - 6, 11)], 5.5, INK, .06, .08, .06)
     else:
-        L, H = [66, 60, 72][f], [58, 64, 54][f]
-        ca, sa = math.cos(a), math.sin(a)
-
-        def at(u, z):
-            return (x + u * ca - z * sa, y + u * sa + z * ca)
-        q = [at(3, 0), at(L, 1), at(L - 4, 13), at(L - 22, 9), at(L - 24, 25), at(27, 17), at(22, H - 18), at(12, H - 26), at(8, H), at(-1, H - 7), at(0, 5)]
-        p._fat(q, 7, INK)
-        p._fat([(b + 2, c + 3) for b, c in q], 7, INK)
-        p.poly(q, WHT)
+        L, H = 60 * k, 86 / k
+        piece([(3, 0), (L, 1), (L + 3, 15), (L - 12, 22), (L - 10, 37), (L - 25, 40), (31, 60), (18, 57), (15, H), (5, H - 7), (-1, H), (0, 5)], 7)
+        p.poly([at(3, 0), at(L, 1), at(L + 1, 10), at(12, 11), at(11, H - 10), at(-1, H - 4), at(0, 5)], COL)
+        p.stroke([at(12, H - 12), at(12, 14), at(16, 12), at(L * .5, 11), at(L - 5, 11)], 5.5, INK, .06, .08, .06)
+        # what one takes hold of to pull the window wider
+        p.stroke([at(18, 34), at(35, 18)], 4.6, INK, .15, .3)
+        p.stroke([at(19, 22), at(24, 17)], 4.6, INK, .15, .3)
     return p
 
 
@@ -465,7 +478,7 @@ BOOK = {                                             # name: (drawing, frames, h
     "bit": (bit, 4, 1, False),
     "click": (lambda f, v: small(click(f, v), .78), 3, 2, False),
     "win": (lambda f, v: small(win(f, v), .58), 5, 1, False),
-    "corner": (lambda f, v: small(corner(f, v), .9), 3, 2, False),
+    "corner": (lambda f, v: small(corner(f, v), .9), 3, 4, False),
     "shut": (lambda f, v: small(shut(f, v), .58), 4, 2, False),
     "burst": (lambda f, v: small(burst(f, v), .64), 5, 1, False),
     "start": (lambda f, v: small(start(f, v), .85), 3, 1, False),

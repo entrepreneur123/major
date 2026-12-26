@@ -1266,7 +1266,7 @@ static func _corners(ci: CanvasItem, c: Vector2, half: Vector2, k: float, turn: 
 		var a := turn * sx * sy * (1.0 + 0.35 * float(q % 3))
 		var ax := Vector2(-sx * r, 0.0).rotated(a)
 		var ay := Vector2(0.0, -sy * r).rotated(a)
-		Brush.stamp(ci, A_CORNER, (step + q * 2) % 3, 0 if q < 2 else 1, c + Vector2(half.x * sx, half.y * sy) * k, ax, ay, Pal.HACKER)
+		Brush.stamp(ci, A_CORNER, (step + q * 2) % 3, q, c + Vector2(half.x * sx, half.y * sy) * k, ax, ay, Pal.HACKER)
 
 
 ## Every window he has on somebody: its corners are thrown wide round them while he lifts the laptop, bite tight with
@@ -1398,6 +1398,6 @@ static func _storm(ci: CanvasItem, t: float, c: Vector2) -> void:
 		var lie := Vector2.from_angle(h * TAU + float(n) * (0.7 if i % 2 == 0 else -0.9))
 		var r := (12.0 + 16.0 * h2) * (1.0 if n < 6 else 1.0 - 0.22 * float(n - 5))
 		if i % 3 == 0:
-			Brush.put(ci, A_CORNER, n % 3, i % 2, q, lie, r * 1.9, Pal.HACKER)
+			Brush.put(ci, A_CORNER, n % 3, i % 4, q, lie, r * 1.9, Pal.HACKER)
 		else:
 			Brush.put(ci, A_BIT, (i + n / 3) % 4, 0, q, lie, r, Pal.HACKER)
