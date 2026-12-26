@@ -330,12 +330,19 @@ func _sk_start(p: Player) -> void:
 func _sk_land(p: Player) -> void:
 	var cast := p.cast_id
 	_sk_rise(_sk_to, 1.0, cast)
-	if again > 0.0:                    # 스킬 한 번 더: a second, weaker one where they are thickest now
-		var to := thickest(p, SK_RANGE, SK_CLUSTER, SK_AHEAD)
-		_fx_sk_begin(p, to, _sk_r)
-		G.world.defer(SK_T_LAND, func() -> void:
-			if not p.dead:
-				_sk_rise(to, again, cast))
+	if again > 0.0:
+		G.world.defer(AGAIN_WAIT, func() -> void: _sk_second(p, cast))
+
+
+## 전용 증강 스킬 한 번 더: a second, weaker one where they are thickest once the first has struck.
+func _sk_second(p: Player, cast: int) -> void:
+	if p.dead:
+		return
+	var to := thickest(p, SK_RANGE, SK_CLUSTER, SK_AHEAD)
+	_fx_sk_begin(p, to, _sk_r)
+	G.world.defer(SK_T_LAND, func() -> void:
+		if not p.dead:
+			_sk_rise(to, again, cast))
 
 
 ## The pillars come up at `c` with the share `k` of their damage and of their freeze.
@@ -354,7 +361,7 @@ func _sk_rise(c: Vector2, k: float, cast: int) -> void:
 	Sfx.play(&"shield_break", 0.9, 0.8)
 	Sfx.play(&"hit_heavy", 0.7, 1.2)
 	G.haptic(3)
-	_fx_sk_land(c, _sk_r, n)
+	_fx_sk_land(c, _sk_r, n, k >= 1.0)
 
 
 # ---- the awakening -----------------------------------------------------------------------------------------------------
@@ -584,14 +591,16 @@ func _fx_sk_begin(p: Player, c: Vector2, r: float) -> void:
 
 
 ## Skill 0.45: the pillars come up at `c`, freezing `hits` enemies.
-func _fx_sk_land(c: Vector2, r: float, hits: int) -> void:
+func _fx_sk_land(c: Vector2, r: float, hits: int, full: bool = true) -> void:
 	var fx := G.fx
 	fx.burst(c, r * 0.9, INK, Pal.LIGHT, 0.14, 0.7)
 	_fx_hex(c, r * 0.5, r * 1.35, 0.26, 5.0)
 	_fx_pillars(c, r * 0.92, 7, 0.55, 0.5)
 	_fx_pieces(c + Vector2(0.0, -20.0), r * 1.2, 10, 0.3, 11.0)
 	fx.dust(c, 5, 170.0)
-	fx.shake(0.7)
+	fx.shake(0.7 if full else 0.4)
+	if not full:                       # the second one of 스킬 한 번 더: no black frame, no flash
+		return
 	fx.zoom_punch(0.05)
 	fx.impact_frame(2)
 	if hits > 0:

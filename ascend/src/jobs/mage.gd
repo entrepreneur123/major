@@ -99,7 +99,7 @@ const TR_ECHO_GAP := 0.09            # 메아리 세 발: seconds between them
 const TR_SPLIT := 0.5                # 세 갈래 마법: what each side bolt carries (× ATK, before the element's share) ...
 const TR_SPLIT_A := 0.38             # ... and how far to the side it leaves (radians)
 const TR_HOP_R := 260.0              # 이어서 맞히기: how far the next body may be from the one that fell
-const TR_AGAIN := 0.7                # 스킬 한 번 더: the share of itself the skill comes back with
+const TR_AGAIN := 0.6                # 스킬 한 번 더: the share of itself the skill comes back with
 const TR_SHIELD := 0.04              # 메아리 보호막: share of max health a 메아리 gives ...
 const TR_SHIELD_MAX := 0.16          # ... up to this much
 const TR_PUSH_EVERY := 6.0           # 가까운 적 밀치기: seconds between two
@@ -688,12 +688,19 @@ func _sk_land(p: Player) -> void:
 	_sk_done = true
 	var cast := p.cast_id
 	_sk_fall(p, _sk_to, 1.0, cast)
-	if _tr_again > 0.0:                # 스킬 한 번 더: a second, weaker one where they are thickest now
-		var to := Form.thickest(p, SK_RANGE, SK_CLUSTER, SK_AHEAD)
-		_fx_sk_begin(p, to, SK_R * p.area())
-		G.world.defer(SK_T_LAND, func() -> void:
-			if not p.dead:
-				_sk_fall(p, to, _tr_again, cast))
+	if _tr_again > 0.0:
+		G.world.defer(Form.AGAIN_WAIT, func() -> void: _sk_second(p, cast))
+
+
+## 전용 증강 스킬 한 번 더: a second, weaker blast where they are thickest once the first has thrown them.
+func _sk_second(p: Player, cast: int) -> void:
+	if p.dead:
+		return
+	var to := Form.thickest(p, SK_RANGE, SK_CLUSTER, SK_AHEAD)
+	_fx_sk_begin(p, to, SK_R * p.area())
+	G.world.defer(SK_T_LAND, func() -> void:
+		if not p.dead:
+			_sk_fall(p, to, _tr_again, cast))
 
 
 ## The blast comes down on `c` with the share `k` of its damage.
@@ -705,7 +712,7 @@ func _sk_fall(p: Player, c: Vector2, k: float, cast: int) -> void:
 	var n := G.world.strike_circle(c, r, h)
 	Sfx.play(&"explosion_l", 0.9, 1.15)
 	G.haptic(2)
-	_fx_sk_land(p, c, r, n)
+	_fx_sk_land(p, c, r, n, k >= 1.0)
 
 
 func _sk_end(_p: Player, _interrupted: bool) -> void:
@@ -733,8 +740,8 @@ func traits() -> Array[Dictionary]:
 		},
 		{
 			"id": &"again", "name": "스킬 한 번 더", "group": "공", "build": "스킬", "rarity": Rarity.EPIC,
-			"desc": "스킬이 70%의 힘으로 한 번 더 나간다",
-			"detail": "0.5초 뒤 적이 가장 많은 곳에 또 떨어진다. 번개 폭풍은 70% 더 오래 이어진다.",
+			"desc": "스킬이 60%의 힘으로 한 번 더 나간다",
+			"detail": "잠시 뒤 적이 가장 많은 곳에 또 떨어진다. 번개 폭풍은 60% 더 오래 이어진다.",
 		},
 		{
 			"id": &"echo_shield", "name": "메아리 보호막", "group": "방", "build": "생존", "rarity": Rarity.RARE,
@@ -1004,14 +1011,16 @@ func _fx_sk_begin(p: Player, c: Vector2, r: float) -> void:
 
 
 ## Skill 0.45: the blast lands on `c`, hitting `hits` enemies.
-func _fx_sk_land(_p: Player, c: Vector2, r: float, hits: int) -> void:
+func _fx_sk_land(_p: Player, c: Vector2, r: float, hits: int, full: bool = true) -> void:
 	var fx := G.fx
 	fx.thrust(c + Vector2(0.0, -560.0), c + Vector2(0.0, -8.0), 30.0, Pal.MAGE, 0.1)
 	fx.thrust(c + Vector2(0.0, -560.0), c + Vector2(0.0, -8.0), 11.0, Pal.LIGHT, 0.08)
 	fx.burst(c, r * 0.96, Pal.MAGE, Pal.LIGHT, 0.17, 0.86)
 	fx.ring(c, r * 0.45, r * 1.5, 0.3, Pal.DARK, 7.0, 0.7)
 	fx.sparks(c + Vector2(0.0, -18.0), Vector2.ZERO, 12, Pal.MAGE, 540.0, 3.2, 0.3, 3.5)
-	fx.shake(0.6)
+	fx.shake(0.6 if full else 0.35)
+	if not full:                       # the second one of 스킬 한 번 더: no black frame, no flash
+		return
 	fx.zoom_punch(0.05)
 	fx.impact_frame(2)
 	if hits > 0:

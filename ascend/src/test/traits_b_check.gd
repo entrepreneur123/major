@@ -720,7 +720,72 @@ func _look_pirate() -> void:
 
 
 func _look_mage() -> void:
-	pass
+	if want("echo_three"):
+		fresh(["echo_three"], awake)
+		var a := dummy(p.position + Vector2(0.0, -260.0))
+		dummy(p.position + Vector2(160.0, -200.0), FAR, &"slime")
+		dummy(p.position + Vector2(-160.0, -200.0), FAR, &"charger")
+		p.job.call(&"_on_connect", null, a)
+		p.job.call(&"_on_connect", null, a)
+		p.job.call(&"_on_connect", null, a)
+		p.job.call(&"_on_connect", null, a)
+		await film("echo_three", [0.12, 0.22, 0.32, 0.42])
+	if want("split"):
+		fresh(["split"], awake)
+		dummy(p.position + Vector2(0.0, -300.0))
+		dummy(p.position + Vector2(170.0, -240.0), FAR, &"slime")
+		dummy(p.position + Vector2(-170.0, -240.0), FAR, &"charger")
+		var dur := float(p.job.basic(p, 2).dur) / p.stats.get_stat(&"aspd")
+		p.start_action(p.job.basic(p, 2))
+		var at := dur * 19.0 / 39.0
+		await film("split", [at + 0.02, at + 0.07, at + 0.13, at + 0.22, at + 0.32])
+	if want("hop"):
+		fresh(["hop"], awake)
+		dummy(p.position + Vector2(-60.0, -170.0), 0.2)
+		dummy(p.position + Vector2(130.0, -240.0), 0.2)
+		dummy(p.position + Vector2(-40.0, -390.0), FAR, &"charger")
+		var dur := float(p.job.basic(p, 0).dur) / p.stats.get_stat(&"aspd")
+		p.start_action(p.job.basic(p, 0))
+		var at := dur * 14.0 / 33.0
+		await film("hop", [at + 0.05, at + 0.17, at + 0.25, at + 0.33, at + 0.43, at + 0.55])
+	if want("again"):
+		fresh(["again"], awake)
+		crowd(p.position + Vector2(110.0, -170.0), 4, 60.0)
+		crowd(p.position + Vector2(-140.0, -330.0), 5, 60.0)
+		await cast()
+		await film("again", [0.30, 0.52, 0.75, 1.00, 1.14, 1.20] if form != "bolt" else [0.30, 1.0, 2.0, 3.5, 4.3])
+	if want("echo_shield"):
+		fresh(["echo_shield"], awake)
+		dummy(p.position + Vector2(0.0, -260.0))
+		await throws(4)
+		await film("echo_shield", [0.0, 0.04, 0.08])
+		fresh(["echo_shield"], awake)
+		var a := dummy(p.position + Vector2(0.0, -260.0))
+		p.job.call(&"_echo", a.get_instance_id())
+		await film("echo_shield_b", [0.02, 0.07, 0.12])
+	if want("push"):
+		fresh(["push"], awake)
+		dummy(p.position + Vector2(70.0, 10.0))
+		dummy(p.position + Vector2(-50.0, 60.0), FAR, &"slime")
+		dummy(p.position + Vector2(-60.0, -60.0))
+		await film("push", [0.03, 0.06, 0.10, 0.16, 0.24])
+	if want("walk_cast"):
+		fresh(["walk_cast"], awake)
+		G.bot = true
+		dummy(p.position + Vector2(120.0, -240.0))
+		p.position = Vector2(150.0, 200.0)
+		Pad.bot_stick = Vector2(-1.0, 0.0)
+		await cast()
+		await film("walk_cast", [0.10, 0.18, 0.26, 0.34, 0.42, 0.50])
+		Pad.bot_stick = Vector2.ZERO
+		G.bot = false
+	if want("echo_cd"):
+		fresh(["echo_cd"], awake)
+		var a := dummy(p.position + Vector2(0.0, -260.0))
+		await cast()
+		await run(1.2)
+		p.job.call(&"_echo", a.get_instance_id())
+		await film("echo_cd", [0.02, 0.06, 0.10])
 
 
 # ---- 마법사 --------------------------------------------------------------------------------------------------
@@ -846,16 +911,16 @@ func _m_again(late: bool) -> void:
 				if h.tag == tag:
 					from = minf(from, float(h.t))
 					to = maxf(to, float(h.t))
-			check("again", "%s: strikes of the storm" % on, 22 if on else 13, count(tag), 1.0)
-			check("again", "%s: seconds from the first strike to the last" % on, 4.3 if on else 2.5, to - from, 0.11)
+			check("again", "%s: strikes of the storm" % on, 21 if on else 13, count(tag), 1.0)
+			check("again", "%s: seconds from the first strike to the last" % on, 4.1 if on else 2.5, to - from, 0.11)
 			continue
 		await run(1.5)
 		check("again", "%s: blasts on the body" % on, 2 if on else 1, count(tag))
 		check("again", "%s: ... the first" % on, full, mult_of(tag, 0))
-		check("again", "%s: ... the second" % on, full * 0.7 if on else 0.0, mult_of(tag, 1))
+		check("again", "%s: ... the second" % on, full * 0.6 if on else 0.0, mult_of(tag, 1))
 		if on:
 			var ts: Array = hits.filter(func(h: Dictionary) -> bool: return h.tag == tag)
-			check("again", "seconds between the two", 0.5 if form == "fire" else 0.45, float(ts[1].t) - float(ts[0].t), 0.03)
+			check("again", "seconds between the two", 0.7 if form == "fire" else 0.65, float(ts[1].t) - float(ts[0].t), 0.03)
 	if form == "fire":
 		fresh(["again"], late)
 		dummy(p.position + Vector2(0.0, -220.0))
@@ -863,7 +928,7 @@ func _m_again(late: bool) -> void:
 		await run(0.6)
 		for e: Enemy in w.enemies:
 			e.take_stack(&"mage_burn")
-		await run(0.5)
+		await run(0.75)
 		check("again", "fire: the second leaves this many burns", 2, w.enemies[0].stack_n(&"mage_burn"))
 	elif form == "ice":
 		fresh(["again"], late)
@@ -872,9 +937,9 @@ func _m_again(late: bool) -> void:
 		await run(0.60)
 		var until := float(e.get_meta(&"mage_frozen", 0.0))
 		var late_one := dummy(p.position + Vector2(40.0, -220.0))
-		await run(0.35)
+		await run(0.55)
 		check("again", "ice: a body the first froze stays frozen as long", until, float(e.get_meta(&"mage_frozen", 0.0)))
-		check("again", "ice: one that came later is frozen for 70 % of the time", 1.54, float(late_one.get_meta(&"mage_frozen", 0.0)) - G.t, 0.1)
+		check("again", "ice: one that came later is frozen for 60 % of the time", 1.32, float(late_one.get_meta(&"mage_frozen", 0.0)) - G.t, 0.1)
 	fresh(["again"], late)
 	await cast()
 	await run(1.5)

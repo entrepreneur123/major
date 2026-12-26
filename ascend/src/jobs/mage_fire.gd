@@ -285,12 +285,19 @@ func _sk_start(p: Player) -> void:
 func _sk_land(p: Player) -> void:
 	var cast := p.cast_id
 	_sk_fall(_sk_to, 1.0, cast)
-	if again > 0.0:                    # 스킬 한 번 더: a second, weaker one where they are thickest now
-		var to := thickest(p, SK_RANGE, SK_CLUSTER, SK_AHEAD)
-		_fx_sk_begin(p, to, _sk_r)
-		G.world.defer(SK_T_LAND, func() -> void:
-			if not p.dead:
-				_sk_fall(to, again, cast))
+	if again > 0.0:
+		G.world.defer(AGAIN_WAIT, func() -> void: _sk_second(p, cast))
+
+
+## 전용 증강 스킬 한 번 더: a second, weaker one where they are thickest once the first has struck.
+func _sk_second(p: Player, cast: int) -> void:
+	if p.dead:
+		return
+	var to := thickest(p, SK_RANGE, SK_CLUSTER, SK_AHEAD)
+	_fx_sk_begin(p, to, _sk_r)
+	G.world.defer(SK_T_LAND, func() -> void:
+		if not p.dead:
+			_sk_fall(to, again, cast))
 
 
 ## The ball comes down on `c` with the share `k` of its damage and of its fire.
@@ -305,7 +312,7 @@ func _sk_fall(c: Vector2, k: float, cast: int) -> void:
 		burn(e, roundi(SK_BURN * k))
 	Sfx.play(&"explosion_l", 1.0, 0.9)
 	G.haptic(3)
-	_fx_sk_land(c, _sk_r, n)
+	_fx_sk_land(c, _sk_r, n, k >= 1.0)
 
 
 # ---- the awakening ---------------------------------------------------------------------------------------------------
@@ -516,7 +523,7 @@ func _fx_sk_begin(p: Player, c: Vector2, r: float) -> void:
 
 
 ## Skill 0.50: it lands on `c`, hitting `hits` enemies.
-func _fx_sk_land(c: Vector2, r: float, hits: int) -> void:
+func _fx_sk_land(c: Vector2, r: float, hits: int, full: bool = true) -> void:
 	var fx := G.fx
 	fx.burst(c, r * 0.96, SOOT, Pal.LIGHT, 0.17, 0.7)
 	fx.ring(c, r * 0.4, r * 1.45, 0.3, SOOT, 7.0, 0.7)
@@ -524,7 +531,9 @@ func _fx_sk_land(c: Vector2, r: float, hits: int) -> void:
 	_fx_tongues(c, r * 1.15, 10, 0.34)
 	fx.sparks(c + Vector2(0.0, -18.0), Vector2.UP, 10, Pal.MAGE_FIRE, 520.0, 1.8, 0.34, 3.5)
 	fx.dust(c, 6, 190.0)
-	fx.shake(0.75)
+	fx.shake(0.75 if full else 0.4)
+	if not full:                       # the second one of 스킬 한 번 더: no black frame, no flash
+		return
 	fx.zoom_punch(0.06)
 	fx.impact_frame(2)
 	if hits > 0:
