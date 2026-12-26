@@ -119,7 +119,7 @@ func setup(base_stance: PackedFloat32Array) -> void:
 
 func awaken_stats(p: Player) -> void:
 	var s := p.stats
-	s.add_base(&"max_hp", 20.0)
+	s.add_base(&"max_hp", 10.0)
 	s.add_base(&"atk", float(s.base[&"atk"]) * 0.20)
 	s.add_base(&"aspd", 0.05)
 	s.add_base(&"area", 0.15)
