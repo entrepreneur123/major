@@ -94,12 +94,13 @@ func _init() -> void:
 
 func setup(base_stance: PackedFloat32Array) -> void:
 	stance = base_stance
-	# 얼음 기둥 (51 f): the staff goes up in both hands, hangs there, and its butt is driven into the floor.
+	# 얼음 기둥 (51 f): the staff goes up in both hands, UPRIGHT and high above the hat, hangs there, and
+	# its butt is driven into the floor (weaponF keeps it upright: armF + elbowF + weaponF stays near 180).
 	_clip_skill = Rig.clip(stance, [
 		{"t": 0.0, "p": {"armF": 40, "elbowF": 54, "weaponF": 84}},
-		{"t": 10.0 / 51.0, "p": {"armF": 150, "elbowF": 34, "weaponF": 78, "armB": 138, "elbowB": 44, "torso": -10, "spine": -10, "head": -10,
+		{"t": 10.0 / 51.0, "p": {"armF": 164, "elbowF": 14, "weaponF": 4, "armB": 150, "elbowB": 30, "torso": -10, "spine": -10, "head": -10,
 			"rootY": -6, "squash": 0.05, "legF": 8, "kneeF": 2, "legB": -8, "kneeB": 2}, "e": "out_back"},
-		{"t": 23.0 / 51.0, "hold": true, "p": {"rootY": -7, "torso": -12, "armF": 156}},
+		{"t": 23.0 / 51.0, "hold": true, "p": {"rootY": -7, "torso": -12, "armF": 170, "weaponF": -2}},
 		{"t": 27.0 / 51.0, "p": {"armF": 44, "elbowF": 60, "weaponF": 86, "strAF": 0.16, "armB": 62, "elbowB": 62, "torso": 18, "spine": 13, "head": 16,
 			"rootY": 9, "squash": -0.06, "legF": 26, "kneeF": 36, "legB": -22, "kneeB": 30}, "e": "in_quad", "smear": 1},
 		{"t": 28.0 / 51.0, "hold": true, "p": {}},
@@ -112,11 +113,11 @@ func setup(base_stance: PackedFloat32Array) -> void:
 	_clip_cine = Rig.clip(stance, [
 		{"t": 0.0, "p": {}},
 		{"t": CINE_T_RAISE / CINE_DUR, "p": {"armF": 96, "elbowF": 10, "weaponF": 84, "armB": -22, "elbowB": 26, "torso": -4, "head": -6, "rootY": -2}, "e": "out_cubic"},
-		{"t": 0.75 / CINE_DUR, "p": {"armF": 128, "elbowF": 14, "weaponF": 82, "armB": -30, "elbowB": 20, "torso": -8, "spine": -6, "head": -16, "rootY": -5,
+		{"t": 0.75 / CINE_DUR, "p": {"armF": 128, "elbowF": 14, "weaponF": 40, "armB": -30, "elbowB": 20, "torso": -8, "spine": -6, "head": -16, "rootY": -5,
 			"legF": 6, "kneeF": 2, "legB": -6, "kneeB": 2}},
-		{"t": CINE_T_TURN / CINE_DUR, "p": {"armF": 158, "elbowF": 30, "weaponF": 80, "armB": 142, "elbowB": 42, "torso": -12, "spine": -11, "head": -20,
+		{"t": CINE_T_TURN / CINE_DUR, "p": {"armF": 166, "elbowF": 14, "weaponF": 2, "armB": 150, "elbowB": 30, "torso": -12, "spine": -11, "head": -20,
 			"rootY": -7, "squash": 0.05}, "e": "out_expo"},
-		{"t": (CINE_T_SLAM - 0.03) / CINE_DUR, "p": {"armF": 150, "elbowF": 36, "weaponF": 82, "armB": 134, "elbowB": 46, "torso": -10, "rootY": -6}, "e": "in_quad"},
+		{"t": (CINE_T_SLAM - 0.03) / CINE_DUR, "p": {"armF": 160, "elbowF": 18, "weaponF": 2, "armB": 144, "elbowB": 34, "torso": -10, "rootY": -6}, "e": "in_quad"},
 		{"t": CINE_T_SLAM / CINE_DUR, "p": {"armF": 42, "elbowF": 62, "weaponF": 86, "strAF": 0.18, "armB": 60, "elbowB": 64, "torso": 20, "spine": 14, "head": 18,
 			"rootY": 10, "squash": -0.07, "legF": 28, "kneeF": 38, "legB": -24, "kneeB": 32}, "e": "out_quad", "smear": 1},
 		{"t": 1.5 / CINE_DUR, "p": {"armF": 46, "elbowF": 58, "weaponF": 84, "armB": 58, "elbowB": 60, "torso": 13, "spine": 8, "head": 6, "rootY": 6,
