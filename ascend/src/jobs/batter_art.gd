@@ -28,9 +28,9 @@ static func icons() -> void:
 
 	# handed down: the bat and its cut
 	SkillIcons._begin()
-	SkillIcons._line(SkillIcons._arc(Vector2(-0.72, 0.62), 1.62, -24.0, 13.0, 18), SkillIcons.R_ACCENT, 3.4, 0.4)
-	SkillIcons._line(SkillIcons._arc(Vector2(-0.72, 0.62), 1.2, -19.0, 13.0, 16), SkillIcons.R_ACCENT, 2.6, 0.4)
-	_bat_i(deg_to_rad(-47.0), 1.0, Vector2(-0.1, 0.0), SkillIcons.R_PAPER)
+	SkillIcons._line(SkillIcons._arc(Vector2(-0.78, 0.6), 1.46, -27.0, 6.0, 18), SkillIcons.R_ACCENT, 3.4, 0.4)
+	SkillIcons._line(SkillIcons._arc(Vector2(-0.78, 0.6), 1.1, -21.0, 7.0, 16), SkillIcons.R_ACCENT, 2.6, 0.4)
+	_bat_i(deg_to_rad(-47.0), 1.0, Vector2(-0.14, 0.0), SkillIcons.R_PAPER)
 	SkillIcons._end(&"sub_homer", Pal.BATTER)
 
 

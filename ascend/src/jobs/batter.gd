@@ -148,11 +148,13 @@ static var C_BALL: Array = Rig.clip(STANCE_B, [
 	Keys.k(0.57, [108, 4, 128], ON, {"torso": 16, "spine": 2, "twist": 12, "hips": -6, "squash": 0.0, "rootX": 15, "head": -7, "legF": 45, "kneeF": 13, "legB": -45, "kneeB": 14, "strAF": 0.08}, "linear", 1),
 	Keys.k(0.68, [170, 48, 244], ON, {"torso": -8, "spine": -14, "twist": 9, "hips": -4, "squash": 0.09, "rootX": 11, "head": 2, "legF": 26, "kneeF": 2, "legB": -34, "kneeB": 26}, "out_back"),
 	Keys.k(0.80, [176, 54, 250], ON, {"torso": -9, "spine": -13, "twist": 8, "hips": -3, "squash": 0.06, "rootX": 9, "head": 3, "legF": 26, "kneeF": 4, "legB": -31, "kneeB": 24}),
-	Keys.k(0.90, [206, 40, 226], ON, {"torso": -3, "spine": -5, "twist": 3, "squash": 0.02, "rootX": 5, "head": 3, "legF": 26, "kneeF": 12, "legB": -26, "kneeB": 20}, "in_out_sine"),
+	Keys.k(0.87, [190, 10, 226], ON, {"torso": -5, "spine": -7, "twist": 4, "squash": 0.05, "rootX": 6, "head": 3, "legF": 26, "kneeF": 9, "legB": -28, "kneeB": 22}, "in_out_sine"),
+	Keys.k(0.935, [216, 44, 216], ON, {"torso": 0, "spine": -2, "twist": 1, "squash": 0.01, "rootX": 3, "head": 2, "legF": 26, "kneeF": 15, "legB": -23, "kneeB": 17}, "in_out_sine"),
 	Keys.k(1.0, BT1, ON, {"torso": 4, "rootX": 1}, "in_out_quad"),
 ], {"lag": {"head": 0.03}})
 
 ## 홈런: the knee comes up to his chest, he leans away from it on one leg, waits, and lets all of it go.
+## (No limb smear on the big swings: the arm travels so far that it would hang under his hands like a fang.)
 static var C_HR: Array = Rig.clip(STANCE_B, [
 	Keys.k(0.0, [-116, 98, -148], ON, {"torso": 10, "spine": 8, "squash": -0.12, "head": -2, "legF": 34, "kneeF": 38, "legB": -28, "kneeB": 26}),
 	Keys.k(0.06, [-120, 106, -164], ON, {"torso": -2, "spine": -2, "squash": 0.08, "rootX": -1, "head": 4, "legF": 34, "kneeF": 32, "legB": -14, "kneeB": 6}, "out_quad"),
@@ -160,11 +162,12 @@ static var C_HR: Array = Rig.clip(STANCE_B, [
 	Keys.k(0.36, [-105, 56, -108], ON, {"torso": -24, "spine": -20, "twist": -10, "hips": 6, "squash": -0.06, "rootX": -15, "head": 17, "legF": 98, "kneeF": 120, "legB": -9, "kneeB": 26}, "in_out_sine"),
 	Keys.k(0.385, [-103, 52, -102], ON, {"torso": -26, "spine": -21, "twist": -10, "hips": 6, "squash": -0.09, "rootX": -16, "head": 18, "legF": 98, "kneeF": 120, "legB": -9, "kneeB": 30}),
 	Keys.k(0.405, [-60, 66, -98], ON, {"torso": 4, "spine": -10, "twist": 0, "squash": -0.10, "rootX": 8, "head": 6, "legF": 62, "kneeF": 26, "legB": -32, "kneeB": 12}, "in_quad"),
-	Keys.k(HR_T, [88, 0, 94], ON, {"torso": 32, "spine": 14, "twist": 14, "hips": -7, "squash": -0.11, "rootX": 22, "head": -17, "legF": 62, "kneeF": 40, "legB": -52, "kneeB": 0, "strAF": 0.2}, "in_cubic", 1),
-	Keys.k(0.52, [104, 2, 118], ON, {"torso": 29, "spine": 11, "twist": 14, "hips": -7, "squash": -0.10, "rootX": 22, "head": -15, "legF": 62, "kneeF": 40, "legB": -52, "kneeB": 0, "strAF": 0.12}, "linear", 1),
+	Keys.k(HR_T, [88, 0, 94], ON, {"torso": 32, "spine": 14, "twist": 14, "hips": -7, "squash": -0.11, "rootX": 22, "head": -17, "legF": 62, "kneeF": 40, "legB": -52, "kneeB": 0, "strAF": 0.2}, "in_cubic"),
+	Keys.k(0.52, [104, 2, 118], ON, {"torso": 29, "spine": 11, "twist": 14, "hips": -7, "squash": -0.10, "rootX": 22, "head": -15, "legF": 62, "kneeF": 40, "legB": -52, "kneeB": 0, "strAF": 0.12}, "linear"),
 	Keys.k(0.63, [174, 50, 250], ON, {"torso": -12, "spine": -18, "twist": 10, "hips": -4, "squash": 0.12, "rootX": 15, "head": 3, "legF": 30, "kneeF": 2, "legB": -38, "kneeB": 28}, "out_back"),
 	Keys.k(0.82, [182, 58, 258], ON, {"torso": -13, "spine": -17, "twist": 9, "hips": -3, "squash": 0.08, "rootX": 13, "head": 5, "legF": 30, "kneeF": 4, "legB": -35, "kneeB": 26}),
-	Keys.k(0.91, [208, 44, 230], ON, {"torso": -5, "spine": -7, "twist": 4, "squash": 0.03, "rootX": 7, "head": 4, "legF": 28, "kneeF": 12, "legB": -28, "kneeB": 20}, "in_out_sine"),
+	Keys.k(0.885, [192, 10, 228], ON, {"torso": -7, "spine": -9, "twist": 5, "squash": 0.06, "rootX": 8, "head": 4, "legF": 28, "kneeF": 9, "legB": -30, "kneeB": 22}, "in_out_sine"),
+	Keys.k(0.945, [217, 46, 216], ON, {"torso": 0, "spine": -3, "twist": 2, "squash": 0.01, "rootX": 4, "head": 3, "legF": 27, "kneeF": 15, "legB": -25, "kneeB": 17}, "in_out_sine"),
 	Keys.k(1.0, BT1, ON, {"torso": 4, "rootX": 1}, "in_out_quad"),
 ], {"lag": {"head": 0.02}})
 
@@ -180,11 +183,12 @@ static var C_CINE: Array = Rig.clip(STANCE_B, [
 	Keys.k(0.58, [247, 76, 230], ON, {"torso": -14, "spine": -13, "twist": -8, "hips": 5, "squash": 0.04, "rootX": -9, "head": 11, "legF": 90, "kneeF": 114, "legB": -5, "kneeB": 8}, "out_back"),
 	Keys.k(0.665, [255, 56, 252], ON, {"torso": -24, "spine": -20, "twist": -10, "hips": 6, "squash": -0.06, "rootX": -15, "head": 17, "legF": 98, "kneeF": 120, "legB": -9, "kneeB": 26}, "in_out_sine"),
 	Keys.k(0.683, [298, 46, 266], ON, {"torso": 4, "spine": -10, "twist": 0, "squash": -0.10, "rootX": 8, "head": 6, "legF": 62, "kneeF": 26, "legB": -32, "kneeB": 12}, "in_quad"),
-	Keys.k(CINE_T_HIT, [452, 0, 464], ON, {"torso": 24, "spine": 8, "twist": 14, "hips": -7, "squash": -0.06, "rootX": 20, "head": -12, "legF": 56, "kneeF": 30, "legB": -50, "kneeB": 4, "strAF": 0.2}, "in_cubic", 1),
-	Keys.k(0.755, [470, 2, 490], ON, {"torso": 20, "spine": 4, "twist": 14, "hips": -7, "squash": -0.04, "rootX": 20, "head": -11, "legF": 56, "kneeF": 30, "legB": -50, "kneeB": 6, "strAF": 0.12}, "linear", 1),
+	Keys.k(CINE_T_HIT, [452, 0, 464], ON, {"torso": 24, "spine": 8, "twist": 14, "hips": -7, "squash": -0.06, "rootX": 20, "head": -12, "legF": 56, "kneeF": 30, "legB": -50, "kneeB": 4, "strAF": 0.2}, "in_cubic"),
+	Keys.k(0.755, [470, 2, 490], ON, {"torso": 20, "spine": 4, "twist": 14, "hips": -7, "squash": -0.04, "rootX": 20, "head": -11, "legF": 56, "kneeF": 30, "legB": -50, "kneeB": 6, "strAF": 0.12}, "linear"),
 	Keys.k(0.82, [536, 52, 612], ON, {"torso": -12, "spine": -18, "twist": 10, "hips": -4, "squash": 0.12, "rootX": 15, "head": 2, "legF": 30, "kneeF": 2, "legB": -38, "kneeB": 28}, "out_back"),
 	Keys.k(0.90, [540, 56, 616], ON, {"torso": -12, "spine": -17, "twist": 9, "hips": -3, "squash": 0.08, "rootX": 13, "head": 4, "legF": 30, "kneeF": 4, "legB": -35, "kneeB": 26}),
-	Keys.k(0.95, [568, 44, 590], ON, {"torso": -4, "spine": -6, "twist": 4, "squash": 0.03, "rootX": 6, "head": 3, "legF": 28, "kneeF": 12, "legB": -28, "kneeB": 20}, "in_out_sine"),
+	Keys.k(0.935, [552, 10, 588], ON, {"torso": -6, "spine": -8, "twist": 5, "squash": 0.06, "rootX": 8, "head": 3, "legF": 28, "kneeF": 9, "legB": -30, "kneeB": 22}, "in_out_sine"),
+	Keys.k(0.968, [577, 46, 576], ON, {"torso": 0, "spine": -3, "twist": 2, "squash": 0.01, "rootX": 4, "head": 2, "legF": 27, "kneeF": 15, "legB": -25, "kneeB": 17}, "in_out_sine"),
 	Keys.k(1.0, [601, 101, 568], ON, {}, "in_out_quad"),
 ])
 
@@ -213,6 +217,9 @@ var _grow: float = 0.0            # 1 -> 0 while the bat pops to its new size
 
 # as a sub job: one instance keeps every legacy of the run (p.vars), the others only draw
 var _leg_n: int = 0
+## Last frame the big bat of the handed-down home run was drawn. Static: the small bat on the back is drawn by
+## another instance of this job.
+static var _leg_bat_frame := -10
 var _leg_clip: Array = []
 var _leg_clip_base: PackedFloat32Array = PackedFloat32Array()
 
@@ -224,7 +231,7 @@ func _init() -> void:
 	tags = "근접 / 반격 / 쉬움"
 	tagline = "날아오는 건 다 방망이로 받아친다."
 	glyph = "야"
-	base_stats = {"max_hp": 138.0, "atk": 10.0, "aspd": 1.0, "move": 256.0, "def": 0.25, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
+	base_stats = {"max_hp": 140.0, "atk": 10.0, "aspd": 1.0, "move": 256.0, "def": 0.3, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
 	skill_label = "홈런"
 	skill_icon = &"batter_homer"
 	skill_cd = 9.0
@@ -984,6 +991,8 @@ func _draw_toss(ci: CanvasItem, j: Rig.Joints) -> void:
 
 ## On another main job: a small bat across the back.
 func draw_accessory(ci: CanvasItem, j: Rig.Joints) -> void:
+	if _is_hero(ci, j) and Engine.get_process_frames() - _leg_bat_frame <= 1:
+		return  # it is in his hand just now
 	var s := j.s
 	var ax := (j.p[Rig.J_HIP] - j.p[Rig.J_SH]).normalized()
 	var back := Vector2(-ax.y, ax.x)
@@ -1057,7 +1066,10 @@ func _draw_shot_back(pr: Projectile) -> void:
 func _fx_back(p: Player, at: Vector2, dir: Vector2) -> void:
 	var fx := G.fx
 	_fx_rays(at, 14.0, 58.0, 8, dir.angle(), TAU, 7.0, 0.16)
-	fx.text(p.position + Vector2(0.0, -p.body_h - 40.0), "깡!", Pal.BATTER, 28, 0.5)
+	var say := p.position + Vector2(0.0, -p.body_h - 40.0)
+	if say.distance_to(at) < 100.0:
+		say.x = at.x - 96.0 * (signf(dir.x) if absf(dir.x) > 0.1 else float(p.facing))  # clear of the strokes
+	fx.text(say, "깡!", Pal.BATTER, 28, 0.5)
 	fx.kick(dir, 5.0)
 	G.world.add_hitstop(0.06)
 	Sfx.play(&"keg_kick", 1.0, 1.7)
@@ -1121,13 +1133,18 @@ func _fx_leg_bat(p: Player, r: float) -> void:
 	var f := float(p.facing)
 	var c := p.position + Vector2(0.0, -46.0)
 	var a0 := p.aim.angle()
+	var big := r / (Look.TIP * 1.5)
 	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
+		if not is_instance_valid(p):
+			return
+		_leg_bat_frame = Engine.get_process_frames()
 		var k := 1.0 - pow(1.0 - minf(1.0, t / 0.5), 3.0)
 		var a := a0 + f * lerpf(1.2, -0.7, k)
-		var d := Vector2(cos(a), sin(a) * 0.72)
-		var kl := d.length()
-		var big := r / (Look.TIP * 1.5) * (1.0 if t < 0.8 else lerpf(1.0, 0.7, (t - 0.8) / 0.2))
-		Look.bat(ci, c + d * (r * 0.36), d / kl, big, false, 3.6, kl), 0.24)
+		# from his fist to the point the end of the bat has reached
+		var fist := p.to_world(p.j.hand(true))
+		var d := c + Vector2(cos(a), sin(a) * 0.72) * r - fist
+		var size := big * (1.0 if t < 0.8 else lerpf(1.0, 0.7, (t - 0.8) / 0.2))
+		Look.bat(ci, fist, d.normalized(), size, false, 3.6, clampf(d.length() / (Look.TIP * big), 0.6, 1.1)), 0.19)
 
 
 func _fx_cine_begin(p: Player) -> void:
