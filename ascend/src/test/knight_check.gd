@@ -187,7 +187,7 @@ func wait_of_shield() -> float:
 
 func _base() -> void:
 	fresh()
-	var full := 40.0 * (1.0 - 0.24)
+	var full := 40.0 * (1.0 - 0.2)
 	check("base", "a ready shield stops the whole blow (lost hp)", 0.0, struck())
 	check("base", "the next blow lands in full", full, struck())
 	fresh()
@@ -226,18 +226,18 @@ func _awake() -> void:
 	var near := HOME + Vector2(80.0, 0.0)
 	pins[dummy(near)] = near
 	await swing(2)
-	check("awake", "the bash and what runs on from it", 1.3 + 0.6, dealt(&"knight_3") + dealt(&"knight_wave"))
+	check("awake", "the bash and what runs on from it", 1.3 + 0.5, dealt(&"knight_3") + dealt(&"knight_wave"))
 	fresh([], true)
 	hold_hero = true
 	var far := HOME + Vector2(170.0, 0.0)
 	pins[dummy(far)] = far
 	await swing(2)
-	check("awake", "at 170 px only the running one", 0.6, dealt(&"knight_3") + dealt(&"knight_wave"))
+	check("awake", "at 170 px only the running one", 0.5, dealt(&"knight_3") + dealt(&"knight_wave"))
 	hits.clear()
 	await cast()
 	await finish()
 	check("awake", "the skill cuts twice", 2.0, float(count(&"knight_big")))
-	check("awake", "2 x 280%", 5.6, dealt(&"knight_big", true))
+	check("awake", "2 x 240%", 4.8, dealt(&"knight_big", true))
 	fresh([], true)
 	var free := dummy(HOME + Vector2(100.0, 0.0), &"grunt", 0.0)
 	await cast()
@@ -251,7 +251,7 @@ func _awake() -> void:
 	struck()
 	await run(0.2)
 	check("awake", "a stopped hit strikes everyone close (2 of 3)", 2.0, float(count(&"knight_shock")))
-	check("awake", "for 100%", 1.0, dealt(&"knight_shock"))
+	check("awake", "for 80%", 0.8, dealt(&"knight_shock"))
 
 
 # ---- the eight job-only augments --------------------------------------------------------------------------------------
@@ -367,7 +367,7 @@ func _ready_card() -> void:
 		dummy(HOME + Vector2(90.0, 0.0))
 		await cast()
 		await run(0.1)
-		check("ready", "%s: a blow right after the button (lost hp)" % word, 0.0 if on else 40.0 * 0.76 * 0.5, struck())
+		check("ready", "%s: a blow right after the button (lost hp)" % word, 0.0 if on else 40.0 * 0.8 * 0.5, struck())
 		check("ready", "%s: only one blow is stopped (1 = the next one hurts)" % word, 1.0, 1.0 if struck() > 0.0 else 0.0)
 
 
@@ -474,9 +474,9 @@ func _strips() -> void:
 			fresh(["legacy:knight:%s" % what.trim_prefix("leg-")], false, host)
 		else:
 			fresh(["push"] if what == "push" else [], awake)
-		if what == "used":
+		if what == "used":               # the shield filling again (3 s of 6 have gone by)
 			struck()
-		var step := -1
+			await run(2.5)
 		if what == "cine":
 			fresh()
 		else:

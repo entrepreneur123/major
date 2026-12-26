@@ -26,7 +26,7 @@ const BLOCK_GRACE := 0.3          # the beat after a stopped hit (half of what a
 const BONUS := 0.5                # the first blow after a stopped hit
 const BONUS_KEEP := 4.0
 const SHOCK_R := 115.0            # awakened: a stopped hit is answered around him
-const SHOCK_MULT := 1.0
+const SHOCK_MULT := 0.8
 const SHOCK_KNOCK := 70.0
 
 # --- basics ---
@@ -39,7 +39,7 @@ const BASH_KNOCK := 90.0
 const BASH_STUN := 0.5
 const WAVE_LEN := 165.0           # awakened: the bash runs on
 const WAVE_HALF := 34.0
-const WAVE_MULT := 0.6
+const WAVE_MULT := 0.5
 
 # --- skill ---
 const SK_DUR := 0.98
@@ -52,7 +52,7 @@ const SK2_DUR := 1.24
 const SK2_T1 := 0.40
 const SK2_T2 := 0.68
 const SK2_REACH := 175.0
-const SK2_MULT := 2.8
+const SK2_MULT := 2.4
 
 const CINE_DUR := 1.6
 const CINE_T_PLANT := 0.16
@@ -238,7 +238,7 @@ func _init() -> void:
 	tags = "근접 / 방어 / 쉬움"
 	tagline = "방패로 막고, 더 세게 되받아친다."
 	glyph = "기"
-	base_stats = {"max_hp": 140.0, "atk": 9.5, "aspd": 0.95, "move": 245.0, "def": 0.24, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
+	base_stats = {"max_hp": 120.0, "atk": 10.0, "aspd": 1.0, "move": 245.0, "def": 0.2, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
 	skill_label = "크게 베기"
 	skill_icon = &"knight_cut"
 	skill_cd = 9.0
@@ -532,7 +532,7 @@ func awaken(p: Player) -> void:
 	awakened = true
 	_look_awake = true
 	var s := p.stats
-	s.add_base(&"max_hp", 50.0)
+	s.add_base(&"max_hp", 35.0)
 	s.add_base(&"atk", float(s.base[&"atk"]) * 0.20)
 	s.add_base(&"aspd", 0.10)
 	p.refresh_stats()
