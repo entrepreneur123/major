@@ -7,64 +7,119 @@ STRIP_L, STRIP_H = 384, 88                          # a stroke page: the way run
 
 # --- a blow lands -----------------------------------------------------------------------------------------
 
-def burst(f, v):
-    """contact · open · open again (redrawn) · it flies apart · the last of it"""
-    p = Page(320, 300, 100 * v + f, (146, 150))
-    c = p.c
-    if f == 0:
-        p.flare((c[0] + 6, c[1]), 62, 6, COL, .56, 6, lean=.35)
-    elif f in (1, 2):
-        rot = v * 1.3 + (0 if f == 1 else .34)
-        n = 9 if f == 1 else 10
-        p.flare(c, 98, n, COL, .5, 6, lean=.34, rot=rot)
-        p.flare((c[0] + 7, c[1]), 50, 7, WHT, .56, 0, None, lean=.3)
-        for k in range(3):
-            a = p.rng.uniform(-.7, .7)
-            p.dash(a, 116, 140, 9, INK, tail=.9)
-    elif f == 3:
-        n = 9
-        for i in range(n):
-            a = v * 1.3 + TAU * (i + p.rng.uniform(-.2, .2)) / n
-            k = 1 + .32 * max(0, math.cos(a)) - .2 * max(0, -math.cos(a))
-            r0, r1 = p.rng.uniform(52, 66) * k, p.rng.uniform(98, 120) * k
-            col = COL if i % 3 == 1 else INK
-            p.dash(a, r0, r1, p.rng.uniform(15, 23), col, head=.3, tail=.75, dry=.5, bend=p.rng.uniform(-.12, .12))
-        for i in range(4):
-            a = p.rng.uniform(-.9, .9)
-            p.drop(polar(c, a, p.rng.uniform(124, 140)), a, 12, 7, INK)
+def _drip(p, q, a, l, w, col=INK, lw=4.4):
+    """a chip on its way along a: blunt in front, torn to a point behind"""
+    n, d = (-math.sin(a), math.cos(a)), (math.cos(a), math.sin(a))
+    o = [(q[0] + d[0] * l * t + n[0] * w * h, q[1] + d[1] * l * t + n[1] * w * h)
+         for t, h in ((-.6, .06), (-.12, .4), (.3, .5), (.48, .1), (.36, -.42), (-.06, -.36))]
+    if col == INK:
+        p.poly(o, INK)
     else:
-        n = 7
-        for i in range(n):
-            a = v * 1.3 + .2 + TAU * (i + p.rng.uniform(-.25, .25)) / n
-            k = 1 + .3 * max(0, math.cos(a)) - .25 * max(0, -math.cos(a))
-            r1 = p.rng.uniform(106, 122) * k
-            p.dash(a, r1 - p.rng.uniform(16, 30), r1, p.rng.uniform(7, 11), COL if i % 3 == 1 else INK, head=.3, tail=.8)
+        p.poly_ink(o, col, lw)
+
+
+SMACK = (   # the strokes of a blow going to +x: (angle, where it crosses, behind, beyond, width), the heavy one last
+    ((-1.02, (10, 4), 74, 100, 25), (.62, (2, 12), 46, 88, 17), (-.1, (0, 0), 98, 154, 56)),
+    ((1.12, (12, -2), 78, 92, 26), (-.52, (0, -10), 50, 104, 18), (.14, (0, 2), 94, 152, 53)),
+    ((-1.34, (16, 0), 84, 82, 23), (.36, (-4, 14), 40, 112, 18), (-.3, (0, 0), 96, 152, 56)),
+)
+
+
+def burst(f, v):
+    """A blow lands, going to +x: a slap of the brush · one heavy stroke drives through, two lighter ones cross it off
+    the middle · the same strokes drawn anew, thinner, drier, further on · they tear off from behind · chips.
+    Never a star: three strokes of very different weight that do not share a middle."""
+    p = Page(320, 300, 100 * v + f, (146, 150))
+    x, y = p.c
+    R = p.rng.uniform
+
+    def way(k, u, z=0.0, n=0.0):
+        """a point on stroke k: u = -1 behind .. 1 beyond, z = across it"""
+        a, o, r0, r1, _ = SMACK[v][k]
+        a += n
+        r = u * (r1 if u > 0 else r0)
+        return (x + o[0] + math.cos(a) * r - math.sin(a) * z, y + o[1] + math.sin(a) * r + math.cos(a) * z)
+    if f == 0:
+        pr = [(0, .06), (.3, .5), (.6, 1), (.92, .95), (1, .6)]
+        for z, u0, u1, t in ((-17, -.62, .46, 25), (16, -.86, .38, 24), (0, -.74, .58, 32)):
+            p.stroke([way(2, u0, z + 5), way(2, 0, z - 3), way(2, u1, z * .8)], t, INK, press=pr, rough=.12)
+        p.stroke([way(2, -.4, 2), way(2, 0, -3), way(2, .46)], 32, COL, press=pr, rough=.12)
+        p.stroke([way(0, .28), way(0, .62)], 13, INK, .2, .8, .1)
+    elif f in (1, 2):
+        g = f - 1
+        n = .05 * g
+        for k in (0, 1):
+            w = SMACK[v][k][4] - 5 * g
+            p.stroke([way(k, -1, 0, n), way(k, 0, 6 - 9 * k, n), way(k, 1 + .05 * g, 0, n)], w, INK, press=[(0, .3), (.12, .8), (.5, 1), (.8, .7), (1, .2)], rough=.1, dry=.45 + .3 * g, tines=2 + g)
+        w = SMACK[v][2][4] - 9 * g
+        # three hairs of the brush run ahead of each other: the front is ragged, the tail is split
+        for z, u0, u1, t, dry in ((-.3, -.74, .9, .5, .2), (.32, -.98, .8, .46, .55), (.02, -.86, 1.02, .62, .1)):
+            p.stroke([way(2, u0 + .16 * g, 5 + z * w, n), way(2, 0, -4 + z * w, n), way(2, u1 + .04 * g, 2 + z * w * .8, n)], w * t, INK, press=[(0, .1), (.16, .6), (.42, .95), (.8, 1), (.96, .86), (1, .5)], rough=.11, dry=dry + .25 * g, tines=2)
+        p.stroke([way(2, -.42 + .16 * g, -1, n), way(2, .1, -5, n), way(2, .82, 0, n)], w * (.58 - .06 * g), COL, press=[(0, .06), (.3, .6), (.6, 1), (.92, .92), (1, .6)], rough=.12, dry=.15 + .3 * g)
+        p.stroke([way(2, -.02 + .1 * g, -.22 * w, n), way(2, .36, -.24 * w, n), way(2, .72, -.16 * w, n)], w * .15, WHT, .6, .3, .1)
+        for i, (a, r) in enumerate(((.42, 118), (-.62, 126), (2.6, 84), (-2.5, 76))[:4 - g]):
+            a += SMACK[v][2][0] + R(-.1, .1)
+            _drip(p, polar((x, y), a, r + 8 * g), a, 22 - 3 * i, 13 - 2 * i, COL if i == 1 else INK)
+    elif f == 3:
+        p.stroke([way(2, .34, -12), way(2, .7, -13), way(2, 1.0, -8)], 15, COL, .2, .7, .1, dry=.9, tines=3)
+        p.stroke([way(2, .4, 8), way(2, .74, 7), way(2, 1.06, 8)], 13, INK, .2, .75, .1, dry=.9, tines=2)
+        p.stroke([way(0, .46), way(0, 1.1)], 14, INK, .25, .75, .1, dry=.8, tines=2)
+        p.stroke([way(0, -.55), way(0, -1.06)], 12, INK, .25, .75, .1, dry=.8, tines=2)
+        p.stroke([way(1, .56), way(1, 1.12)], 11, INK, .25, .75, .1, dry=.8)
+        for i, (a, r) in enumerate(((.46, 134), (-.7, 138), (2.7, 98))):
+            a += SMACK[v][2][0]
+            _drip(p, polar((x, y), a, r), a + R(-.6, .6), 17 - 3 * i, 11 - 2 * i, COL if i == 1 else INK)
+    else:
+        q0, q1 = way(2, .82), way(2, 1.06)
+        p.stroke([q0, q1], 9, INK, .3, .7, dry=.7)
+        for i, (a, r) in enumerate(((.5, 144), (-.76, 144), (2.75, 108), (-.2, 126))):
+            a += SMACK[v][2][0]
+            _drip(p, polar((x, y), a, r), a + R(-1.2, 1.2), 12 - 1.6 * i, 8 - i, COL if i == 1 else INK, 3.6)
     return p
 
 
+COMMAS = (   # an area: (begins at, sweep, radius there, radius at its end, width, second colour?)
+    ((-30, 118, 74, 124, 42, 1), (98, 66, 86, 122, 23, 0), (176, 104, 78, 126, 34, 1), (290, 40, 92, 116, 17, 0)),
+    ((150, 122, 74, 124, 42, 1), (284, 50, 90, 118, 19, 0), (346, 96, 80, 126, 32, 1), (92, 46, 86, 120, 24, 0)),
+)
+
+
 def bloom(f, v):
-    """an area goes off: a wide soft splash · it opens · torn open in the middle · scraps"""
+    """An area goes off, seen from above: two fat turns of the brush · thrown open: four commas of unequal weight, thick
+    where they begin, torn where they fly out · wider, thinner, drawn anew · only their tails · chips."""
     p = Page(320, 320, 300 + 100 * v + f)
     c = p.c
+    R = p.rng.uniform
+
+    def comma(a0, sw, r0, r1, w, col, dry, line=True):
+        q = [polar(c, math.radians(a0 + sw * i / 6), r0 + (r1 - r0) * (i / 6) ** 1.5) for i in range(7)]
+        p.stroke(q, w, col, press=[(0, .3), (.12, .86), (.3, 1), (.58, .66), (.82, .3), (1, .03)], rough=.055, dry=dry, tines=0 if dry < .3 else 3, line=INK if line and col == COL else None, lw=6)
+    ways = COMMAS[v]
     if f == 0:
-        p.flare(c, 74, 9, COL, .74, 7, rough=.12, bend=.05)
-        p.flare(c, 44, 7, WHT, .7, 0, None, rough=.14)
+        a = ways[0][0]
+        comma(a + 176, 130, 40, 62, 27, INK, 0)
+        comma(a, 168, 36, 66, 42, COL, 0)
     elif f in (1, 2):
-        p.flare(c, 112, 13 if f == 1 else 14, COL, .72, 7, rough=.13, bend=.06)
-        p.flare(c, 76 if f == 1 else 88, 11, WHT, .74, 5, rough=.12, bend=.06)
+        g = f - 1
+        for a, sw, r0, r1, w, two in ways[::-1]:
+            comma(a + 9 * g, sw, r0 + 13 * g, r1 + 12 * g, w * (1 - .27 * g), COL if two else INK, (.12 if two else .4) + .2 * g)
+            if two:
+                comma(a + 9 * g + 9, sw * .5, r0 + 13 * g - 4, r0 + 13 * g + 8, w * (.27 - .06 * g), WHT, 0, False)
+        for i, k in enumerate((0, 2, 1)):
+            a, sw, _, r1, _, _ = ways[k]
+            a = math.radians(a + sw + 9 * g + 14)
+            _drip(p, polar(c, a, r1 + 14 + 6 * g), a + 1.1, 24 - 5 * i, 14 - 3 * i, COL if i == 1 else INK)
     elif f == 3:
-        for i in range(8):
-            a0 = i * 45 + p.rng.uniform(-10, 10) + v * 20
-            r = p.rng.uniform(104, 120)
-            p.stroke(ring_pts(c, r, a0, a0 + p.rng.uniform(24, 38)), p.rng.uniform(16, 26), COL if i % 2 else INK, .25, .7, dry=.6)
-        for i in range(7):
-            a = TAU * (i + p.rng.uniform(-.3, .3)) / 7
-            p.dash(a, 128, p.rng.uniform(142, 154), 10, INK, tail=.9)
+        for a, sw, r0, r1, w, two in ways:
+            comma(a + sw * .5 + 16, sw * .56, (r0 + r1) / 2 + 18, r1 + 20, w * .46, COL if two else INK, .6)
+            t = math.radians(a + sw + 34)
+            _drip(p, polar(c, t, r1 + 16), t + R(.6, 1.4), 8 + w * .3, 5 + w * .2, INK)
     else:
-        for i in range(6):
-            a0 = i * 60 + p.rng.uniform(-14, 14) + v * 20
-            r = p.rng.uniform(116, 128)
-            p.stroke(ring_pts(c, r, a0, a0 + p.rng.uniform(10, 20)), p.rng.uniform(8, 12), COL if i % 2 else INK, .3, .7, dry=.5)
+        for i, (a, sw, r0, r1, w, two) in enumerate(ways):
+            if i % 2 == 0:
+                comma(a + sw + 10, 17, 132, 142, 9, INK, .6)
+            t = math.radians(a + sw + 44)
+            _drip(p, polar(c, t, r1 + 20), t + R(0, 3), 6 + w * .2, 4 + w * .14, COL if i == 2 else INK, 3.6)
     return p
 
 
@@ -72,17 +127,28 @@ def boom(f, v):
     """an explosion: flash · fire · smoke round the fire · the smoke parts · last puffs"""
     p = Page(340, 340, 500 + 100 * v + f)
     c = p.c
+    T = _turn(c, (.2, -.7)[v % 2], 1 if v % 2 == 0 else -1)
+
+    def thrown(rays, dry):
+        for a, r0, r1, w in rays:
+            q = [T(math.cos(a + b) * k, math.sin(a + b) * k, 0)[:2] for b, k in ((0, r0), (.08, (r0 + r1) / 2), (.03, r1))]
+            p.stroke(q, w, INK, press=[(0, .8), (.35, 1), (.7, .5), (1, .05)], rough=.1, dry=dry)
     if f == 0:
-        p.flare(c, 104, 11, WHT, .6, 7, rough=.2)
-        p.flare(c, 60, 9, COL, .62, 0, None, rough=.2)
+        thrown(((-.5, 40, 158, 40), (-.95, 40, 122, 22), (2.75, 40, 128, 27), (.95, 40, 92, 15)), .3)
+        billow(p, [T(-4, -8, 62), T(46, 26, 31), T(-52, 30, 24), T(40, -44, 17)], 7, (), COL)
+        p.stroke([T(-30, 14, 0)[:2], T(-20, -26, 0)[:2], T(18, -36, 0)[:2]], 21, WHT, .2, .7, .08)
     elif f == 1:
-        p.flare(c, 122, 13, COL, .7, 7, rough=.2)
-        p.flare(c, 74, 10, WHT, .66, 5, rough=.2)
+        thrown(((-.42, 90, 168, 25), (-.72, 90, 148, 14), (2.9, 90, 150, 17), (1.75, 80, 132, 12)), .5)
+        billow(p, [T(-8, -22, 78), T(62, 28, 47), T(-66, 44, 38), T(84, -34, 25), T(-10, 82, 27), T(-96, 10, 16)], 7, ((0, 170, 300), (1, -40, 90), (2, 80, 210)), COL)
+        # the middle is too bright to see
+        for x, y, r in ((0, -8, 40), (34, 14, 24), (-26, 22, 19)):
+            p.blot(T(x, y, 0)[:2], r, WHT, .07)
     elif f == 2:
         T = _turn(c, (.3, -.9)[v % 2], 1 if v % 2 == 0 else -1)
         billow(p, [T(34, -26, 76), T(-44, -34, 58), T(-58, 36, 48), T(20, 56, 54), T(82, 32, 38), T(108, -46, 24)], 7, ((0, -60, 70), (1, 150, 290), (3, 30, 150), (2, 110, 240)))
-        p.flare((c[0] + 4, c[1] + 4), 62, 8, COL, .6, 6, lean=.3, rough=.4)
-        p.flare((c[0] + 8, c[1] + 2), 27, 6, WHT, .62, 0, None, rough=.4)
+        # what still burns inside
+        billow(p, [T(2, -4, 33), T(32, 16, 19), T(-24, 22, 14)], 5.5, (), COL)
+        p.stroke([T(-14, 6, 0)[:2], T(-8, -16, 0)[:2], T(12, -20, 0)[:2]], 10, WHT, .2, .7, .08)
         for a, r0, r1, w in ((-.75, 132, 164, 14), (-.42, 138, 156, 9), (1.5, 124, 152, 12), (2.7, 126, 148, 11), (3.5, 122, 138, 8)):
             p.dash(a + v, r0, r1, w, INK, tail=.9)
     elif f == 3:
