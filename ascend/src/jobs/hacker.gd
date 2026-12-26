@@ -96,7 +96,7 @@ const LEG_SK_T := 20.0
 
 # ---- the clips ----------------------------------------------------------------------------------------------------------
 ## The desk of the stance: the back forearm held level in front of him.
-const DESK: Array[float] = [24.0, 50.0, 88.0]
+const DESK: Array[float] = [31.0, 58.0, 88.0]
 const LID := 160.0
 
 
@@ -125,10 +125,8 @@ static func _keys(t: float, lift: Vector2, lid: float, desk: Array[float], body:
 
 
 static var STANCE_H: PackedFloat32Array = Rig.pose(_on(Vector2(0.0, 5.0), LID, DESK, {
-	"torso": 4, "spine": 6, "head": 4, "legF": 15, "kneeF": 8, "legB": -14, "kneeB": 8, "twist": 1.0,
+	"torso": 9, "spine": 17, "head": 11, "legF": 16, "kneeF": 14, "legB": -12, "kneeB": 13, "twist": 1.0,
 }))
-static var RUN_H: Dictionary = Rig.run_style({"lean": 12.0, "arm_swing": 10.0, "elbow": 60.0, "knee": 62.0, "bob": 3.2, "sink": 2.0,
-	"cycle_px": TAU / Player.RUN_PHASE_PER_PX})
 
 ## 1. One key from high up: the arm goes straight up over his head, the laptop comes up to meet it, and the
 ## whole body falls on the key.
@@ -219,6 +217,87 @@ static var C_WIN: Array = Rig.clip(STANCE_H, [
 static func _win_tuck(f: float) -> float:
 	return smoothstep(0.26, W_TUCK, f) * (1.0 - smoothstep(0.785, 0.88, f))
 
+
+# ---- how he moves -------------------------------------------------------------------------------------------------------
+## He walks the way one walks with a screen in front of one's nose: bent over it, small quick steps on flat soles
+## that never leave the floor, the hand on the keys all the way. Now and then a glance over the lid.
+const STEP_K := 1.55                 # his steps are that much shorter and quicker than a plain run
+static var RUN_H: Dictionary = Rig.run_style({"lean": 15.0, "arm_swing": 0.0, "elbow": 60.0, "knee": -9.0, "bob": 0.8, "sink": 5.0,
+	"spine": 24.0, "twist": 0.4, "sq": 0.012, "cycle_px": TAU / (Player.RUN_PHASE_PER_PX * STEP_K)})
+
+## Setting off: the feet go first, he is left sitting behind them; then he tips over the laptop and is off.
+static var M_START: Array = Rig.clip(Player.ZERO, [
+	{"t": 0.0, "p": {"torso": -19, "spine": -7, "head": 10, "rootX": -5, "rootY": 5, "squash": -0.05}},
+	{"t": 0.34, "p": {"torso": -11, "spine": -4, "head": 7, "rootX": -3, "rootY": 3, "squash": -0.02}, "e": "out_quad"},
+	{"t": 0.68, "p": {"torso": 7, "spine": 4, "head": -5, "rootX": 2, "squash": 0.02}, "e": "in_out_sine"},
+	{"t": 1.0, "p": {}, "e": "in_out_sine"},
+], {"lag": {"head": 0.06}})
+## He has not seen that he is there: he slides on, tips over the laptop, catches himself - and only then his head
+## comes up. A look round, and down to the screen again.
+static var M_STOP: Array = Rig.clip(Player.ZERO, [
+	{"t": 0.0, "p": {"torso": 8, "spine": 6, "head": 4, "rootX": -8, "rootY": 5, "squash": -0.05}},
+	{"t": 0.17, "p": {"torso": 21, "spine": 12, "head": 8, "rootX": 4, "rootY": 6, "squash": -0.09}, "e": "out_quad"},
+	{"t": 0.36, "p": {"torso": -15, "spine": -17, "head": -21, "rootX": -4, "rootY": -1, "squash": 0.06}, "e": "in_out_quad"},
+	{"t": 0.46, "p": {"torso": -11, "spine": -14, "head": -27, "rootX": -3, "squash": 0.03}, "e": "out_quad"},
+	{"t": 0.74, "p": {"torso": -9, "spine": -12, "head": -23, "rootX": -2, "squash": 0.02}},
+	{"t": 0.89, "p": {"torso": 3, "spine": 2, "head": 5, "squash": -0.015}, "e": "in_out_quad"},
+	{"t": 1.0, "p": {}, "e": "out_quad"},
+])
+## Turning: he swings round under the screen, his head never leaves it.
+static var M_TURN: Array = Rig.clip(Player.ZERO, [
+	{"t": 0.0, "p": {"torso": -13, "spine": -6, "head": 13, "rootX": -4, "rootY": 5, "squash": -0.06}},
+	{"t": 0.32, "p": {"torso": -7, "spine": -3, "head": 8, "rootX": -2, "rootY": 5, "squash": -0.05}, "e": "out_quad"},
+	{"t": 0.7, "p": {"torso": 8, "spine": 4, "head": -6, "rootX": 1.5, "rootY": -1, "squash": 0.03}, "e": "in_out_sine"},
+	{"t": 1.0, "p": {}, "e": "in_out_sine"},
+])
+
+## Struck from the front: the laptop flies up at his nose and the lid claps shut on it; he hugs it shut, both arms round
+## it, and opens it again.
+static var M_HURT_B: Array = Rig.clip(STANCE_H, [
+	Keys.k(0.0, [122, 40, 148], [58, 62, 116], {"torso": -24, "spine": -34, "head": -22, "strAF": 0.1, "legF": 54, "kneeF": 80, "legB": -13, "kneeB": 7, "rootX": -6, "squash": 0.07, "headSq": 0.1, "twist": -4}),
+	Keys.k(0.12, [134, 42, 292], [70, 66, 126], {"torso": -28, "spine": -38, "head": -28, "strAF": 0.06, "legF": 60, "kneeF": 84, "legB": -13, "kneeB": 7, "rootX": -7, "squash": 0.05, "headSq": 0.08, "twist": -4}, "in_quad"),
+	Keys.k(0.26, [140, 44, 298], [72, 66, 128], {"torso": -30, "spine": -39, "head": -30, "legF": 63, "kneeF": 84, "legB": -13, "kneeB": 8, "rootX": -7, "squash": 0.04, "headSq": 0.05, "twist": -4}),
+	Keys.k(0.58, [38, 92, 272], [14, 96, 98], {"torso": 17, "spine": 27, "head": 22, "legF": 28, "kneeF": 40, "legB": -24, "kneeB": 28, "rootX": -2, "squash": -0.12, "headSq": -0.07, "twist": 3}, "in_quad"),
+	Keys.k(0.74, [36, 90, 268], [16, 90, 94], {"torso": 12, "spine": 23, "head": 17, "legF": 24, "kneeF": 30, "legB": -20, "kneeB": 24, "rootX": -1, "squash": -0.06, "twist": 2}, "out_quad"),
+	_keys(0.88, Vector2(4.0, 13.0), 146.0, [30, 58, 90], {"torso": 6, "spine": 13, "head": 6, "legF": 18, "kneeF": 16, "legB": -14, "kneeB": 15}, "out_back"),
+	{"t": 1.0, "p": {}, "e": "in_out_sine"},
+], {"lag": {"head": 0.04}})
+## Struck from behind: the laptop shoots out of his arms in front of him, the lid falls flat open, and he runs after it
+## with the other hand until he has it again.
+static var M_HURT_F: Array = Rig.clip(STANCE_H, [
+	Keys.k(0.0, [-34, 66, 118], [66, 14, 74], {"torso": 24, "spine": -32, "head": -28, "strAB": 0.12, "legF": 24, "kneeF": 26, "legB": -34, "kneeB": 84, "rootX": 6, "squash": 0.07, "headSq": 0.1, "twist": -4}),
+	Keys.k(0.24, [-46, 56, 92], [62, 8, 56], {"torso": 30, "spine": -36, "head": -34, "strAB": 0.1, "legF": 26, "kneeF": 28, "legB": -40, "kneeB": 86, "rootX": 7, "squash": 0.04, "twist": -5}, "out_quad"),
+	Keys.k(0.42, [84, 12, 112], [52, 30, 70], {"torso": 38, "spine": 2, "head": -4, "strAF": 0.1, "legF": 44, "kneeF": 48, "legB": -34, "kneeB": 36, "rootX": 5, "squash": -0.05, "twist": 3}, "in_quad"),
+	_keys(0.62, Vector2(6.0, 1.0), 150.0, [34, 62, 100], {"torso": 34, "spine": 24, "head": 18, "legF": 40, "kneeF": 52, "legB": -28, "kneeB": 16, "rootX": 3, "squash": -0.12, "headSq": -0.07, "twist": 3}, "in_out_quad"),
+	_keys(0.82, Vector2(2.0, 8.0), 166.0, [32, 58, 92], {"torso": 12, "spine": 16, "head": 8, "legF": 24, "kneeF": 22, "legB": -18, "kneeB": 14, "rootX": 1, "squash": 0.02, "twist": 1}, "out_quad"),
+	{"t": 1.0, "p": {}, "e": "in_out_sine"},
+], {"lag": {"head": 0.04}})
+
+## The opening: he stands up straight for once, the shut laptop clamped under his arm (_open_tuck). Fingers together,
+## pushed out in front of him: crack. A roll of the neck. Then the laptop comes round, the lid flies up, and he is gone
+## behind it.
+const OP_CRACK := 0.27
+const OP_LIFT := 0.50
+const OP_FLIP := 0.70
+static var C_OPEN: Array = Rig.clip(STANCE_H, [
+	Keys.k(0.0, [16, 92, 266], [6, 98, 92], {"torso": 0, "spine": 6, "head": 4, "squash": -0.01, "legF": 14, "kneeF": 4, "legB": -14, "kneeB": 5}),
+	Keys.k(0.15, [8, 118, 266], [-4, 122, 92], {"torso": -5, "spine": 8, "head": 11, "twist": -1, "squash": -0.03, "rootX": -2, "legF": 17, "kneeF": 9, "legB": -13, "kneeB": 11}, "in_out_sine"),
+	Keys.k(OP_CRACK, [40, 46, 266], [24, 60, 92], {"torso": 5, "spine": 13, "head": -4, "twist": 2, "squash": 0.02, "rootX": 1, "legF": 15, "kneeF": 3, "legB": -15, "kneeB": 3, "strAF": 0.08, "strAB": 0.06}, "in_quad"),
+	Keys.k(0.33, [43, 42, 266], [26, 56, 92], {"torso": 6, "spine": 15, "head": -7, "twist": 2, "squash": 0.03, "rootX": 1, "legF": 15, "kneeF": 2, "legB": -15, "kneeB": 3, "strAF": 0.1, "strAB": 0.08}),
+	Keys.k(0.43, [18, 82, 266], [6, 88, 92], {"torso": -4, "spine": 3, "head": -15, "twist": 0, "squash": 0.01, "legF": 15, "kneeF": 6, "legB": -13, "kneeB": 8}, "in_out_quad"),
+	Keys.k(OP_LIFT, [8, 74, 266], [-30, 84, 98], {"torso": -4, "spine": 7, "head": 3, "twist": -3, "squash": -0.02, "legF": 18, "kneeF": 12, "legB": -13, "kneeB": 12}, "in_out_quad"),
+	_keys(0.63, Vector2(9.0, 7.0), 268.0, [36, 60, 96], {"torso": 1, "spine": 8, "head": 7, "twist": 2, "squash": 0.02, "legF": 17, "kneeF": 10, "legB": -14, "kneeB": 9}, "out_back"),
+	Keys.k(OP_FLIP, [92, 26, 176], [36, 56, 90], {"torso": -6, "spine": 2, "head": 4, "twist": 3, "squash": 0.05, "rootX": -1, "legF": 14, "kneeF": 2, "legB": -14, "kneeB": 4, "strAF": 0.08}, "in_quad"),
+	Keys.k(0.77, [104, 22, 142], [35, 56, 88], {"torso": -8, "spine": 0, "head": 5, "twist": 3, "squash": 0.05, "rootX": -2, "legF": 15, "kneeF": 3, "legB": -14, "kneeB": 6}, "out_quad"),
+	_keys(0.88, Vector2(3.0, -1.0), 163.0, [29, 58, 86], {"torso": 14, "spine": 22, "head": 15, "twist": 2, "squash": -0.05, "rootX": 1, "legF": 20, "kneeF": 21, "legB": -14, "kneeB": 15}, "in_out_quad"),
+	{"t": 1.0, "p": {}, "e": "out_quad"},
+], {"lag": {"head": 0.03}})
+
+
+## How far the laptop is still clamped under his arm at `f` of the opening (it leaves it with the hand that takes it).
+static func _open_tuck(f: float) -> float:
+	return 1.0 - smoothstep(OP_LIFT, 0.61, f)
+
 # ---- the awakening (seconds) ----------------------------------------------------------------------------------------
 const CINE_DUR := 1.75
 const CINE_T_TAPS: Array[float] = [0.16, 0.26, 0.36, 0.45, 0.53]
@@ -301,6 +380,8 @@ func _init() -> void:
 	engage_range = RANGE
 	stance = STANCE_H
 	run_style = RUN_H
+	moves = {&"start": [M_START, 0.22], &"stop": [M_STOP, 0.62], &"turn": [M_TURN, 0.30], &"hurt_b": M_HURT_B, &"hurt_f": M_HURT_F}
+	handling = {"kick": 0.6, "accel": 1.0, "stop": 1.0}
 	awaken_name = "관리자"
 	awaken_title = "해커 각성"
 	awaken_tagline = "화면이 하나 더 열리고, 갇힌 적은 터진다."
@@ -371,26 +452,92 @@ func update(p: Player, _dt: float) -> void:
 		_tick_weak(p)
 
 
-## He keeps typing while he waits: two or three quick taps, a pause, again.
-func idle_pose(_p: Player, out: PackedFloat32Array, time: float) -> void:
+func open_clip() -> Dictionary:
+	return open_move(&"hacker_open", C_OPEN, 0.95, {"events": [{"t": OP_CRACK, "fn": _open_crack}, {"t": OP_FLIP, "fn": _open_flip}]})
+
+
+func _open_crack(_p: Player) -> void:
+	Sfx.play(&"ui_tap", 0.45, 0.55)
+
+
+func _open_flip(_p: Player) -> void:
+	Sfx.play(&"ui_flip", 0.5, 1.0)
+
+
+# what he does in one round of waiting (seconds): a burst of typing, a shorter one; then he leans in, reads, and
+# presses ONE key with the whole arm
+const IDLE_T := 4.6
+static var ID_U := PackedFloat32Array([2.5, 2.95, 3.4, 3.52, 3.66, 3.86, 4.3])
+static var ID_BODY := PackedFloat32Array([0.0, 8.0, 10.0, 15.0, 13.0, -5.0, 0.0])
+static var ID_HAND := PackedFloat32Array([5.0, 13.0, 27.0, -1.0, -1.0, 15.0, 5.0])
+
+
+func idle_pose(p: Player, out: PackedFloat32Array, time: float) -> void:
 	Rig.idle(out, stance, time, 0.7)
-	var u := fposmod(time, 1.7)
-	if u < 0.72:
-		var tap := absf(sin(u / 0.72 * PI * 3.0))
-		out[Rig.ARM_F] += 10.0 * tap
-		out[Rig.ELBOW_F] += 22.0 * tap
-		out[Rig.HEAD] += 2.0 * tap
-	_level(out)
+	var u := fposmod(time, IDLE_T)
+	var up := 5.0
+	var x := 0.0
+	if u < 1.1:
+		up = 9.0 * absf(sin(u / 1.1 * PI * 5.0))
+		x = 5.0 * sin(u * 7.0)
+	elif u > 1.45 and u < 2.1:
+		up = 5.0 + 5.0 * sin((u - 1.45) / 0.65 * TAU * 1.5)
+		x = -4.0
+	elif u > ID_U[0]:
+		var b := Rig.keyed(ID_U, ID_BODY, u)
+		up = Rig.keyed(ID_U, ID_HAND, u)
+		x = 4.0
+		out[Rig.TORSO] += b
+		out[Rig.SPINE] += b * 0.7
+		out[Rig.HEAD] += b * 0.5
+	var stop := p.stop_frac() if p != null else -1.0
+	if stop >= 0.0:
+		# he has only just stopped: the hand hangs in the air over the keys until he looks down again
+		var k := 1.0 - smoothstep(0.66, 0.95, stop)
+		up = lerpf(up, 17.0, k)
+		out[Rig.ARM_B] += 9.0 * k * smoothstep(0.1, 0.4, stop)
+		out[Rig.ELBOW_B] -= 13.0 * k
+	_at_keys(out, x, up)
 
 
-func run_pose(_p: Player, out: PackedFloat32Array, phase: float) -> void:
-	Rig.run(out, stance, phase, run_style)
-	# the laptop is carried level in front of him and only rides the steps; the other hand pumps
-	var s2 := sin(phase * 2.0)
-	out[Rig.ARM_B] = 26.0 + s2 * 4.0
-	out[Rig.ELBOW_B] = 52.0 - s2 * 5.0
-	out[Rig.ARM_F] = -16.0 + sin(phase) * 40.0
-	out[Rig.ELBOW_F] = 58.0 + sin(phase + 0.6) * 18.0
+func run_pose(p: Player, out: PackedFloat32Array, phase: float) -> void:
+	var w := phase * STEP_K
+	Rig.run(out, stance, w, run_style)
+	var beat := sin(w * 2.0 - 1.1)
+	# once in a while his eyes come up over the lid, and the hand waits
+	var g := fposmod(phase, 36.0)
+	g = smoothstep(17.0, 18.4, g) * (1.0 - smoothstep(22.0, 24.0, g))
+	out[Rig.HEAD] = 9.0 + beat * 3.2 - 34.0 * g
+	out[Rig.TORSO] -= 5.0 * g
+	out[Rig.ARM_B] = 33.0 + beat * 1.6
+	out[Rig.ELBOW_B] = 58.0 - beat * 2.2
+	var up := 10.0 * absf(sin(phase * 1.7)) if sin(phase * 0.42) > -0.45 else 6.0
+	if p != null:
+		# setting off, turning: the laptop stays behind him for a moment and swings after him
+		var u := maxf(p.start_frac(), p.turn_frac())
+		if u >= 0.0:
+			var back := (1.0 - u) * (1.0 - u)
+			out[Rig.ARM_B] += 15.0 * back
+			out[Rig.ELBOW_B] += 20.0 * back - 26.0 * (1.0 - u) * u
+			up += 8.0 * back
+	_at_keys(out, 4.0 * sin(phase * 0.9), lerpf(up, 13.0, g))
+
+
+## The front hand over the keys, wherever the laptop is: `x` px along them, `up` px off them (see _on, which
+## does the same for the keys of a clip).
+static func _at_keys(out: PackedFloat32Array, x: float, up: float) -> void:
+	var a := deg_to_rad(out[Rig.ARM_B])
+	var b := a + deg_to_rad(out[Rig.ELBOW_B])
+	var a1 := deg_to_rad(out[Rig.TORSO] + 0.5 * out[Rig.SPINE])
+	var hand := Vector2(cos(a1), sin(a1)) * (-2.0 * out[Rig.TWIST]) + (Vector2(sin(a), cos(a)) + Vector2(sin(b), cos(b))) * (Rig.L_UPPER * (1.0 + out[Rig.STR_AB]))
+	var w := deg_to_rad(DESK[2])
+	var d := Vector2(sin(w), cos(w))
+	var to := hand + d * (2.0 + Look.DEPTH.x * 0.5 + x) + Vector2(d.y, -d.x) * (6.0 + Look.DEPTH.y * 0.5 + up)
+	var r := clampf(to.length(), 5.0, 2.0 * Rig.L_UPPER - 0.05)
+	var half := acos(r / (2.0 * Rig.L_UPPER))
+	var dir := atan2(to.x, to.y)
+	out[Rig.ARM_F] = rad_to_deg(dir + half)
+	out[Rig.ELBOW_F] = rad_to_deg(half * -2.0)
 	_level(out)
 
 
@@ -1030,8 +1177,16 @@ func _snd_shut() -> void:
 # ================================================ LOOK ====================================================================================
 
 const WIN_OUT := 0.12                # seconds a window takes to go
-const TRAIL_N := 7
-static var _trail: PackedVector2Array = Ink.open_curve(PackedVector2Array([Vector2.ZERO, Vector2.ONE]), TRAIL_N - 1)
+# his drawings (tools/fx/jobs/hacker.py): keys off the board, and windows that are paper and get torn
+static var A_PRESS := Brush.art(&"hacker", &"press")
+static var A_ARROW := Brush.art(&"hacker", &"arrow")
+static var A_BIT := Brush.art(&"hacker", &"bit")
+static var A_CLICK := Brush.art(&"hacker", &"click")
+static var A_WIN := Brush.art(&"hacker", &"win")
+static var A_CORNER := Brush.art(&"hacker", &"corner")
+static var A_SHUT := Brush.art(&"hacker", &"shut")
+static var A_BURST := Brush.art(&"hacker", &"burst")
+static var A_STREAK := Brush.art(&"base", &"streak")
 
 
 func _awake() -> bool:
@@ -1054,6 +1209,12 @@ func _grown() -> float:
 
 
 func draw_back(ci: CanvasItem, j: Rig.Joints) -> void:
+	var o := open_frac(ci)
+	if o >= 0.0:
+		# from under his arm into his hand
+		var t := _open_tuck(o)
+		Look.laptop_at(ci, j.hand(false).lerp(j.p[Rig.J_SH] + Vector2(-4.0, 23.0) * j.s, t), j.weapon_dir(false), j.weapon_dir(true), j.s, 1.0 - t if _awake() else 0.0, t)
+		return
 	Look.laptop(ci, j, _grown() if _is_hero(ci, j) else (1.0 if _awake() else 0.0), _win_tuck(win_frac(ci)))
 
 
@@ -1074,24 +1235,42 @@ func _draw_cursor(ci: CanvasItem, i: int, at: Vector2) -> void:
 	var d := node.dir[i]
 	var u := node.part(i)
 	var size := 1.5
-	var fill := Pal.LIGHT
 	match k:
 		K_B3A, K_B3B: size = 1.65
 		K_SIDE, K_BOUNCE, K_LEG: size = 1.25
-		K_HOP:
-			size = 0.95
-			fill = Pal.HACKER
-	# the trail: the last stretch of the bow it flew, one stroke
-	if u > 0.06:
-		var from := maxf(u - 0.40, 0.0)
-		for q in TRAIL_N:
-			_trail[q] = node.seen_at(i, lerpf(u, from, float(q) / float(TRAIL_N - 1))) - d * (Look.CURSOR_L * 0.7 * size * (1.0 - float(q) / float(TRAIL_N - 1)))
-		Ink.path(ci, _trail, 4.2 * size, Pal.HACKER, 0.8)
-	Look.cursor(ci, at, d, size, fill, 2.6 if k != K_HOP else 2.0)
+		K_HOP: size = 0.95
+	# what falls off it stays where it fell, a hard turn further on every drawing, until the pointer is far away
+	var step := int(G.t * 14.0)
+	for q in 6:
+		var v := 0.07 + 0.16 * float(q)
+		var far := u - v
+		if far < 0.09 or far > 0.44:
+			continue
+		var lie := Vector2.from_angle(float((q * 5 + i * 3 + step) % 7) * 0.9)
+		Brush.put(ci, A_BIT, (q + i) % 4, 0, node.seen_at(i, v) - d * (18.0 * size), lie, size * (6.6 - 9.0 * far), Pal.HACKER)
+	if k == K_HOP:
+		# viruses on their way: one key, head over heels
+		Brush.put(ci, A_BIT, 2 if (step + i) % 2 == 0 else 0, 0, at, Vector2.from_angle(float((step + i) % 8) * 0.8), 13.0, Pal.HACKER)
+		return
+	if u > 0.1:
+		Brush.line(ci, A_STREAK, (step + i) % 3, 0, node.seen_at(i, maxf(u - 0.24, 0.0)) - d * (16.0 * size), at - d * (15.0 * size), 5.0 * size, Pal.HACKER, Brush.FLAT)
+	Brush.put(ci, A_ARROW, (step + i) % 3, 0, at, d, 12.4 * size, Pal.HACKER)
 
 
-## Every window he has on somebody: wide open while he lifts the laptop, snapped tight with its lid, and at
-## the end it folds into a line.
+## A window held round somebody is nothing but its four corners, torn off: `k` = how far out they stand (1 = tight),
+## `turn` = how far they have let go (radians), `step` = which drawing.
+static func _corners(ci: CanvasItem, c: Vector2, half: Vector2, k: float, turn: float, r: float, step: int) -> void:
+	for q in 4:
+		var sx := -1.0 if q % 2 == 0 else 1.0
+		var sy := -1.0 if q < 2 else 1.0
+		var a := turn * sx * sy * (1.0 + 0.35 * float(q % 3))
+		var ax := Vector2(-sx * r, 0.0).rotated(a)
+		var ay := Vector2(0.0, -sy * r).rotated(a)
+		Brush.stamp(ci, A_CORNER, (step + q * 2) % 3, q, c + Vector2(half.x * sx, half.y * sy) * k, ax, ay, Pal.HACKER)
+
+
+## Every window he has on somebody: its corners are thrown wide round them while he lifts the laptop, bite tight with
+## its lid, and at the end let go and tumble off.
 func _draw_wins(ci: CanvasItem) -> void:
 	if _w_n <= 0:
 		return
@@ -1101,87 +1280,64 @@ func _draw_wins(ci: CanvasItem) -> void:
 		var half := _w_half[i]
 		var c := _w_at[i] + Vector2(0.0, -half.y + 9.0)
 		var k := 1.0
-		var lw := 3.4
+		var turn := 0.0
+		var r := clampf(half.x * 0.86, 20.0, 40.0)
 		if _w_snap[i] == INF:
-			var u := clampf((G.t - _w_t0[i]) / 0.13, 0.0, 1.0)
-			k = 1.24 * (0.5 + 0.5 * (1.0 - (1.0 - u) * (1.0 - u))) - 0.06 * clampf((G.t - _w_t0[i] - 0.13) / 0.2, 0.0, 1.0)
-			lw = 3.0
+			var n := int((G.t - _w_t0[i]) * 25.0)          # steps, not a glide
+			k = 1.62 if n <= 0 else (1.14 if n == 1 else (1.30 if n == 2 else 1.22))
+			turn = 0.5 if n <= 0 else (-0.12 if n == 1 else 0.05)
 		else:
-			var u := clampf((G.t - _w_snap[i]) / 0.14, 0.0, 1.0)
-			k = 1.0 - 0.13 * sin(u * PI) * (1.0 - u * 0.4)
-		var sz := half * k
+			var n := int((G.t - _w_snap[i]) * 28.0)
+			k = 0.84 if n <= 0 else (1.07 if n == 1 else 1.0)
+			turn = 0.16 if n <= 0 else (-0.08 if n == 1 else 0.0)
 		var out := (G.t - _w_end[i]) / WIN_OUT
 		if out > 0.0:
-			var v := clampf(1.0 - out, 0.0, 1.0)
-			sz = Vector2(half.x * (1.0 + 0.25 * (1.0 - v)), maxf(half.y * v * v, 3.0))
-		Look.window(ci, c, sz, 12.0, Pal.HACKER, lw)
+			var n := mini(int(out * 3.0), 2)
+			k = 1.12 + 0.17 * float(n)
+			turn = 0.35 + 0.65 * float(n)
+			r *= 0.92 - 0.24 * float(n)
+		_corners(ci, c, half, k, turn, r, int(G.t * 11.0) + i)
 
 
 # --- effects (every G.fx call lives here) ------------------------------------------------------------------------------------------------------
 
-## A key went down: two short strokes jump off the laptop.
+## A key went down: the ones beside it jump off the board.
 func _fx_key(p: Player, k: int) -> void:
-	var at := p.to_world(B_FROM[k] + Vector2(-10.0, 4.0))
-	var n := 3 if k == K_B3B else 2
-	for i in n:
-		var d := Vector2(float(p.facing) * (0.2 + 0.4 * float(i)), -1.0).normalized()
-		G.fx.line(at + d * 26.0, at + d * (38.0 if k != K_B3B else 46.0), Pal.DARK, 3.2, 0.08)
+	var at := p.to_world(B_FROM[k] + Vector2(-8.0, 2.0))
+	# behind him: he is bent over the board, and nothing may cover his face
+	G.fx.play(A_PRESS, at, Vector2(0.62 * float(p.facing), -1.0).normalized(), 27.0 if k != K_B3B else 34.0, 0.14, {"under": true})
 	if k == K_B3B:
-		G.fx.dust(p.position + Vector2(10.0 * float(p.facing), 0.0), 4, 130.0)
+		G.fx.foot(&"stop", p.position, Vector2(float(p.facing), 0.0))
 		G.fx.shake(0.12)
 
 
-## The click itself: the pointer sits on the spot for a moment, pressed small, and three short strokes jump
-## off its tip.
+## The click itself: the pointer sits on the spot for a moment, pressed small, and the spot gives way round it.
 func _fx_click(e: Enemy, d: Vector2, k: int) -> void:
-	var at := e.position + Vector2(0.0, Cursors.CHEST)
 	var size := 1.65 if k == K_B3B else (1.5 if k <= K_B3A else 1.25)
-	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
-		var s := size * (0.74 + 0.36 * sin(minf(t * 1.6, 1.0) * PI * 0.5)) if t < 0.7 else size * (1.1 - (t - 0.7) * 2.2)
-		var q := minf(1.0, t / 0.45)
-		for i in 3:
-			var a := d.rotated((float(i) - 1.0) * 0.75)
-			Ink.taper(ci, at + a * lerpf(9.0, 20.0, t), at + a * lerpf(14.0, 34.0, q), 4.6 * (1.0 - t * 0.5), 2.4, Pal.HACKER)
-		Look.cursor(ci, at, d, maxf(s, 0.3), Pal.LIGHT, 2.6), 0.15)
+	G.fx.play(A_CLICK, e.position + Vector2(0.0, Cursors.CHEST), d, 14.0 * size, 0.15)
 
 
-## The window of a double click: it jumps open from the spot that was clicked on and shuts. Behind the figures:
-## he often stands inside it.
+## The window of a double click: thrown open under them, ripped, gone. Behind the figures: he often stands inside it.
 func _fx_window(at: Vector2, r: float) -> void:
-	var c := at + Vector2(0.0, Cursors.CHEST)
-	var half := Vector2(r * 0.9, r * 0.6)
-	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
-		var k := Vector2.ONE
-		if t < 0.34:
-			var u := t / 0.34
-			k = Vector2.ONE * (u * (2.24 - 1.24 * u))
-		elif t > 0.72:
-			var v := 1.0 - (t - 0.72) / 0.28
-			k = Vector2(1.0 + 0.1 * (1.0 - v), v * v)
-		Look.window(ci, c, Vector2(maxf(half.x * k.x, 5.0), maxf(half.y * k.y, 3.0)), 14.0, Pal.HACKER, 3.6), 0.24, true)
+	G.fx.play(A_WIN, at + Vector2(0.0, Cursors.CHEST), Vector2.RIGHT, r, 0.24, {"ground": true})
 
 
 ## Viruses have arrived in the next one.
 func _fx_infect(e: Enemy) -> void:
-	var at := e.position + Vector2(0.0, Cursors.CHEST)
-	for i in 3:
-		var d := Vector2.from_angle(-PI * 0.5 + (float(i) - 1.0) * 0.8)
-		G.fx.line(at + d * 14.0, at + d * 26.0, Pal.HACKER, 3.4, 0.1)
+	G.fx.play(A_PRESS, e.position + Vector2(0.0, Cursors.CHEST - 6.0), Vector2.UP, 19.0, 0.12)
 	Sfx.play(&"mark_pop", 0.3, 1.5)
 
 
 func _fx_quit_open(p: Player) -> void:
-	G.fx.dust(p.position, 3, 90.0)
+	G.fx.foot(&"start", p.position, Vector2(float(p.facing), 0.0))
 
 
-## The lid is down: a few hard strokes off both sides of it.
+## The lid is down: what was on the board is spat out on both sides of it.
 func _fx_quit_shut(p: Player, n: int) -> void:
 	var fx := G.fx
 	var at := p.to_world(Vector2(22.0, -38.0))
-	for i in 4:
-		var d := Vector2(float(p.facing) * [1.0, 0.75, -0.55, -0.95][i], [-0.25, -0.9, -1.0, -0.4][i]).normalized()
-		fx.line(at + d * 30.0, at + d * [58.0, 50.0, 48.0, 56.0][i], Pal.HACKER if i % 2 == 0 else Pal.DARK, 5.0, 0.12)
-	fx.dust(p.position, 5, 150.0)
+	fx.play(A_SHUT, at, Vector2(float(p.facing), 0.0), 56.0, 0.17, {"under": true, "flip": p.facing < 0})
+	fx.foot(&"stop", p.position, Vector2(float(p.facing), 0.0))
 	fx.shake(0.35 if n > 0 else 0.15)
 	fx.kick(Vector2.DOWN, 6.0)
 	if n > 0:
@@ -1190,16 +1346,19 @@ func _fx_quit_shut(p: Player, n: int) -> void:
 
 
 func _fx_burst(at: Vector2, r: float) -> void:
-	G.fx.burst(at + Vector2(0.0, -24.0), r * 0.62, Pal.HACKER, Pal.LIGHT, 0.14)
-	G.fx.ring(at, r * 0.4, r, 0.18, Pal.HACKER, 7.0, 0.8)
+	G.fx.play(A_BURST, at + Vector2(0.0, -28.0), Vector2.RIGHT, r * 0.86, 0.2, {"under": true, "flip": G.rng_fx.randf() < 0.5})
 	Sfx.play(&"explosion_s", 0.6, 1.4)
 
 
+## A window of his own closes in on him, in four hard steps.
 func _fx_cine_begin(p: Player) -> void:
 	G.fx.dim(0.6)
 	G.fx.letterbox(true)
 	G.fx.base_zoom = 1.25
-	G.fx.ring(p.position, 150.0, 24.0, 0.22, Pal.HACKER, 5.0)
+	var c := p.position + Vector2(0.0, -46.0)
+	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
+		var n := mini(int(t * 4.0), 3)
+		_corners(ci, c, Vector2(50.0, 58.0), 2.7 - 0.52 * float(n), 0.42 - 0.14 * float(n), 40.0, n), 0.24)
 
 
 func _fx_cine_tap(p: Player) -> void:
@@ -1208,16 +1367,37 @@ func _fx_cine_tap(p: Player) -> void:
 
 func _fx_cine_grow(p: Player) -> void:
 	var at := p.to_world(Vector2(43.0, -50.0))
-	G.fx.burst(at, 56.0, Pal.HACKER, Pal.LIGHT, 0.15)
-	G.fx.sparks(at, Vector2.UP, 8, Pal.HACKER, 420.0, 1.6, 0.24, 4.0)
-	G.fx.dust(p.position, 6, 150.0)
+	G.fx.play(A_BURST, at, Vector2(float(p.facing), 0.0), 62.0, 0.2, {"under": true, "flip": p.facing < 0})
+	G.fx.play(A_PRESS, at, Vector2(0.4 * float(p.facing), -1.0).normalized(), 44.0, 0.2, {"under": true})
+	G.fx.foot(&"stop", p.position, Vector2(float(p.facing), 0.0))
 	G.fx.shake(0.4)
 
 
+## Every window there was is torn up at once: keys and corners fly over the whole court, tumbling.
+const STORM_N := 19
+
 func _fx_cine_shut(p: Player) -> void:
 	G.fx.base_zoom = 1.0
-	G.fx.ring(p.position, 30.0, 560.0, 0.34, Pal.HACKER, 12.0, 1.0)
-	G.fx.ring(p.position, 20.0, 380.0, 0.4, Pal.DARK, 6.0, 1.0)
+	var at := p.to_world(Vector2(22.0, -38.0))
+	G.fx.play(A_SHUT, at, Vector2(float(p.facing), 0.0), 150.0, 0.24, {"under": true, "flip": p.facing < 0})
+	G.fx.custom(_storm.bind(p.position + Vector2(0.0, -30.0)), 0.4)
 	G.fx.shake(0.9)
 	G.fx.flash(Pal.LIGHT, 0.4, 0.2)
 	G.fx.dim(0.0)
+
+
+static func _storm(ci: CanvasItem, t: float, c: Vector2) -> void:
+	var n := int(t * 9.0)                              # nine drawings, each a hard step on
+	var u := float(n + 1) / 9.0
+	u = 1.0 - (1.0 - u) * (1.0 - u)
+	for i in STORM_N:
+		var h := fposmod(float(i) * 0.7548777, 1.0)
+		var h2 := fposmod(float(i) * 0.5698403 + 0.31, 1.0)
+		var a := (float(i) + (h2 - 0.5) * 0.9) * TAU / float(STORM_N)
+		var q := c + Vector2.from_angle(a) * (30.0 + (250.0 + 350.0 * h) * u) + Vector2(0.0, 60.0 * u * u * h2)
+		var lie := Vector2.from_angle(h * TAU + float(n) * (0.7 if i % 2 == 0 else -0.9))
+		var r := (12.0 + 16.0 * h2) * (1.0 if n < 6 else 1.0 - 0.22 * float(n - 5))
+		if i % 3 == 0:
+			Brush.put(ci, A_CORNER, n % 3, i % 4, q, lie, r * 1.9, Pal.HACKER)
+		else:
+			Brush.put(ci, A_BIT, (i + n / 3) % 4, 0, q, lie, r, Pal.HACKER)
