@@ -1092,7 +1092,7 @@ static func _build_prisms() -> void:
 
 	# 벼락 — lightning on a skill hit
 	_begin(&"prism:thunder")
-	_b(&"prisms", &"a_bolt", 1, 0, 0, 42, 29)
+	_b(&"prisms", &"a_bolt", 1, 0, 0, 43, 30)
 
 	# 결정타 — the fourth blow is the big one: one stroke of a great brush
 	_begin(&"prism:finisher")
@@ -1129,9 +1129,14 @@ static func _build_prisms() -> void:
 	_begin(&"prism:burst")
 	_b(&"prisms", &"a_pop", 1, 0, -1, 3, 35)
 
-	# 몰아치기 — kill after kill, faster and faster: a pinwheel
+	# 몰아치기 — kill after kill: a paper kite, one bow more on its tail for each
 	_begin(&"prism:frenzy")
-	_b(&"prisms", &"a_wheel", 0, 0, 0, -11, 36, 10.0)
+	_bl(&"prisms", &"a_twine", 0, 0, [34, 42, 24, 14, 6, -14], 6)
+	_bl(&"prisms", &"a_ktail", 0, 0, [-1, 7, -14, 17, -10, 29, -24, 43], 10)
+	_b(&"prisms", &"a_bow", 1, 0, -11, 16, 15, 24.0)
+	_b(&"prisms", &"a_bow", 2, 0, -12, 29, 14, -14.0)
+	_b(&"prisms", &"a_bow", 1, 0, -23, 41, 13, 20.0)
+	_b(&"prisms", &"a_kite", 0, 0, 5, -16, 28, 13.0)
 
 	# 스킬 충전 — basic hits wind him up
 	_begin(&"prism:charge")
@@ -1210,11 +1215,11 @@ static func _build_prisms() -> void:
 
 	# 별 다섯 개 — five of them bring the skill back
 	_begin(&"prism:stars")
-	_b(&"prisms", &"b_star", 2, 0, -36, 6, 11.5, -14.0)
-	_b(&"prisms", &"b_star", 3, 0, -20, -16, 12.5, -7.0)
-	_b(&"prisms", &"b_star", 4, 0, 1, -25, 15.0)
-	_b(&"prisms", &"b_star", 2, 0, 22, -16, 12.5, 7.0)
-	_b(&"prisms", &"b_star", 3, 0, 37, 6, 11.5, 14.0)
+	_b(&"prisms", &"b_star", 1, 0, -36, 6, 12.0, -14.0)
+	_b(&"prisms", &"b_star", 1, 1, -20, -16, 13.0, -7.0)
+	_b(&"prisms", &"b_star", 2, 2, 1, -26, 16.0)
+	_b(&"prisms", &"b_star", 1, 3, 22, -16, 13.0, 7.0)
+	_b(&"prisms", &"b_star", 1, 4, 37, 6, 12.0, 14.0)
 	_bolt(6.0, 0.5, 0.0, 18.0, WHT)
 
 	# 고기 한 점 — a bite for every one the skill brings down
@@ -1225,15 +1230,14 @@ static func _build_prisms() -> void:
 	_begin(&"prism:drain")
 	_s([-24, -14, 24, -14, 18, 38, 0, 40, -18, 38], WHT, [0, 1, 2, 4], NO)
 	_s([-21.8, 4, -8, 1, 6, 6, 21.8, 3, 18, 38, 0, 40, -18, 38], ACC, [0, 3, 4, 6], NO)
-	_l([-3, 30, 7, -30, 27, -39], [1], INK, 2.7)
-	_l([-3, 30, 7, -30, 27, -39], [1], WHT, 1.0)
+	_bl(&"prisms", &"b_straw", 0, 0, [31, -41, 18, -37, 9, -29, 4, -6, -3, 30], 11)
 	_s([-24, -14, 24, -14, 18, 38, 0, 40, -18, 38], NO, [0, 1, 2, 4])
 
-	# 외상 — half of it is paid later: chalked up
+	# 외상 — half of it is paid later: a long till receipt
 	_begin(&"prism:tab")
-	_b(&"prisms", &"b_slip", 1, 0, 1, 0, 54.0, -7.0)
-	_b(&"prisms", &"b_tally", 4, 0, -10, 1, 50.0, -7.0)
-	_b(&"prisms", &"b_tally", 1, 1, 24, -3, 50.0, -7.0)
+	_bl(&"prisms", &"b_bill", 0, 0, [5, -48, -2, -22, 0, 6, 6, 28, -1, 48], 66)
+	_b(&"prisms", &"b_tally", 4, 0, -1, -9, 56.0, -4.0)
+	_b(&"prisms", &"b_tally", 2, 1, 4, 20, 56.0, -4.0)
 
 	# 방패 세 개 — each takes one blow
 	_begin(&"prism:guards")
@@ -1264,7 +1268,7 @@ static func _build_prisms() -> void:
 	_b(&"prisms", &"b_plinth", 0, 0, 24, 30, 17.0)
 	_foe(24, 18, 0.62, WHT)
 
-	# 박치기 — two heads, and what they see
+	# 박치기 — two heads, and a tooth
 	_begin(&"prism:bonk")
 	_t(20.0, 1.0, -23.0, 14.0)
 	_s([-18, 22, -17, 2, -11, -14, 2, -19, 14, -13, 18, 3, 17, 21, 0, 23], WHT, [0, 6])
@@ -1275,9 +1279,7 @@ static func _build_prisms() -> void:
 	_l([-15, -4, -9, 1, -15, 6], [1], INK, 0.8)
 	_l([2, -4, -4, 1, 2, 6], [1], INK, 0.8)
 	_t()
-	_b(&"prisms", &"b_bonk", 0, 0, 0, 14, 21.0)
-	_b(&"prisms", &"b_dizzy", 1, 0, -25, -20, 17.0)
-	_b(&"prisms", &"b_dizzy", 2, 0, 25, -20, 17.0)
+	_b(&"prisms", &"b_bonk", 0, 0, 0, 14, 20.0)
 
 	# 동그라미 그리기 — a crayon draws a loop round them
 	_begin(&"prism:loop")

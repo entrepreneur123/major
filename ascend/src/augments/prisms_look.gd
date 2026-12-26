@@ -7,18 +7,16 @@ class_name PrismLook
 ## has ONE idea that can be named in a word, a clean contour with a flat fill, a few frames, gone:
 ##   두 번 치기 파리채   스킬 달인 엄지 척   칼바람 회오리   벼락 번개   결정타 큰 붓   집중 공격 빨판 화살
 ##   달리며 베기 지퍼   마무리 가위        회전 칼날 톱날   다칠수록 세게 뿔            터지는 치명타 팝콘
-##   몰아치기 바람개비   스킬 충전 태엽 열쇠   보호막 비눗방울   오뚝이 오뚝이            반격 선인장
+##   몰아치기 가오리연   스킬 충전 태엽 열쇠   보호막 비눗방울   오뚝이 오뚝이            반격 선인장
 ##   스킬 한 번 더 낙서하는 그림자   튕기는 평타 공   작은 새 새   뿌리내리기 뿌리   볼링 볼링공   큰 망치 망치
-##   시작이 반 머리띠   주먹세례 주먹   도움닫기 먼지   별 다섯 개 별   고기 한 점 고기   빨대 빨대
-##   외상 작대기   방패 세 개 방패
+##   시작이 반 머리띠   주먹세례 주먹   도움닫기 바퀴 다리   별 다섯 개 별   고기 한 점 고기   빨대 빨대
+##   외상 신발에 붙은 영수증   방패 세 개 방패
 ## The first half of them (down to 스킬 한 번 더) is drawn by hand, several drawings per play-through, in the book
 ## "prisms" (tools/fx/prisms_a.py); this file only puts the pages where they belong.
 ## Shapes are designed once (static var) and placed per frame; nothing here allocates in a draw path.
 
-const W := 3.2                      # contour of an effect, world px (the figures use Rig.LW = 3.8)
 const BLADE_LIFT := 40.0            # the orbiting blade is drawn this high above its ground point
 const BIRD_LIFT := 118.0            # so is the little bird
-const TAU5 := TAU / 5.0
 
 ## The pages of the first half (tools/fx/prisms_a.py).
 static var A_THUMB := Brush.art(&"prisms", &"a_thumb")
@@ -39,7 +37,10 @@ static var A_SAW := Brush.art(&"prisms", &"a_saw")
 static var A_WHIR := Brush.art(&"prisms", &"a_whir")
 static var A_HORN := Brush.art(&"prisms", &"a_horn")
 static var A_POP := Brush.art(&"prisms", &"a_pop")
-static var A_WHEEL := Brush.art(&"prisms", &"a_wheel")
+static var A_KITE := Brush.art(&"prisms", &"a_kite")
+static var A_KTAIL := Brush.art(&"prisms", &"a_ktail")
+static var A_BOW := Brush.art(&"prisms", &"a_bow")
+static var A_TWINE := Brush.art(&"prisms", &"a_twine")
 static var A_KEY := Brush.art(&"prisms", &"a_key")
 static var A_BUBBLE := Brush.art(&"prisms", &"a_bubble")
 static var A_BUBPOP := Brush.art(&"prisms", &"a_bubpop")
@@ -50,56 +51,17 @@ static var A_EYES := Brush.art(&"prisms", &"a_eyes")
 static var A_TAIL := Brush.art(&"prisms", &"a_tail")
 static var A_SCRIB := Brush.art(&"prisms", &"a_scrib")
 static var A_SHOVE := Brush.art(&"prisms", &"a_shove")
+static var A_SPLAT := Brush.art(&"prisms", &"a_splat")
+static var A_THORN := Brush.art(&"prisms", &"a_thorn")
 static var A_CONF := Brush.art(&"prisms", &"a_conf")
 
+static var _six := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])      # a line being laid (nothing is made while drawing)
 static var _frame: int = -1         # throttle for effects that can fire many times on one frame
 static var _frame_n: int = 0
 
 ## Uneven lengths / turns for a crown of strokes: the hand, not the compass.
 const RAY_K: Array[float] = [1.0, 0.7, 0.9, 0.62, 0.97, 0.74, 0.86, 0.66, 0.94, 0.72, 0.88, 0.6]
 const RAY_A: Array[float] = [0.0, 0.07, -0.06, 0.05, -0.03, 0.08, -0.05, 0.02, 0.06, -0.07, 0.04, -0.02]
-
-static var LEAF: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
-	Vector2(25, 0), Vector2(13, 6.5), Vector2(-4, 8.5), Vector2(-15, 3), Vector2(-17, -1), Vector2(-9, -5), Vector2(6, -6)]), 4)
-static var STAR: PackedVector2Array = _star_shape()
-static var MITT: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
-	Vector2(-9, -8), Vector2(-1, -11), Vector2(8, -9.5), Vector2(13, -3), Vector2(12.5, 5), Vector2(6, 10), Vector2(-3, 9.6),
-	Vector2(-9.5, 6)]), 3)
-static var HAMMER: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
-	Vector2(-45, -22), Vector2(-22, -26.5), Vector2(2, -25), Vector2(26, -27), Vector2(46, -21), Vector2(48.5, 1), Vector2(45, 23),
-	Vector2(22, 27), Vector2(-2, 25.4), Vector2(-26, 27), Vector2(-46, 21), Vector2(-48, -2)]), 3)
-static var SHIELD: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
-	Vector2(0.5, -13), Vector2(6, -11.8), Vector2(11, -11), Vector2(11, -2), Vector2(7.5, 6.5), Vector2(0, 13.5), Vector2(-7, 7),
-	Vector2(-11, -1.5), Vector2(-11, -10.6), Vector2(-5, -11.4)]), 3)
-static var BIRD: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
-	Vector2(-23, -12), Vector2(-14, -7), Vector2(-7, -11), Vector2(2, -15.5), Vector2(11, -13.5), Vector2(15, -6), Vector2(13, 4),
-	Vector2(5, 11.5), Vector2(-5, 11), Vector2(-13, 4), Vector2(-20, -3)]), 3)
-static var WING: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
-	Vector2(5, 1), Vector2(3, -10), Vector2(-4, -21), Vector2(-15, -29), Vector2(-17, -18), Vector2(-13, -6), Vector2(-5, 3)]), 3)
-static var MEAT: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
-	Vector2(-13, -3), Vector2(-9, -10.5), Vector2(1, -12), Vector2(9, -7), Vector2(13, -1), Vector2(9, 5), Vector2(0, 10.5),
-	Vector2(-9, 8)]), 3)
-static var BALL: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
-	Vector2(1, -30), Vector2(22, -21), Vector2(30.5, 1), Vector2(21, 22), Vector2(-1, 30), Vector2(-22, 20), Vector2(-30, -2),
-	Vector2(-20, -22)]), 3)
-## 뿌리내리기: five roots over the ground from between the feet, in the order they come out.
-static var ROOTS: Array[PackedVector2Array] = [
-	Ink.open_curve(PackedVector2Array([Vector2(6, 1), Vector2(19, 3), Vector2(29, 10), Vector2(43, 11)]), 4),
-	Ink.open_curve(PackedVector2Array([Vector2(-6, 1), Vector2(-18, 5), Vector2(-31, 4), Vector2(-45, 9)]), 4),
-	Ink.open_curve(PackedVector2Array([Vector2(1, 3), Vector2(6, 11), Vector2(3, 18), Vector2(12, 26)]), 4),
-	Ink.open_curve(PackedVector2Array([Vector2(7, -1), Vector2(22, -5), Vector2(33, -3), Vector2(48, -8)]), 4),
-	Ink.open_curve(PackedVector2Array([Vector2(-3, 3), Vector2(-12, 11), Vector2(-22, 15), Vector2(-26, 23)]), 4),
-]
-
-
-static func _star_shape() -> PackedVector2Array:
-	var out := PackedVector2Array()
-	var long: Array[float] = [10.4, 9.6, 10.0, 10.6, 9.7]
-	for i in 5:
-		var a := -PI * 0.5 + TAU5 * i + (0.05 if i % 2 == 0 else -0.04)
-		out.append(Vector2(cos(a), sin(a)) * long[i])
-		out.append(Vector2(cos(a + TAU5 * 0.5), sin(a + TAU5 * 0.5)) * 4.9)
-	return out
 
 
 ## True for the first `cap` calls on a frame: keeps mass procs (an AoE that finishes ten enemies) cheap.
@@ -111,48 +73,28 @@ static func budget(cap: int) -> bool:
 	return _frame_n <= cap
 
 
-# --- the kit ---------------------------------------------------------------------------------------------
+# --- what several of them use ----------------------------------------------------------------------------
 
-## A crescent with a flat fill inside an ink contour.
-static func moon(ci: CanvasItem, c: Vector2, r: float, a0: float, a1: float, thick: float, fill: Color, squash: float = 1.0) -> void:
-	if absf(a1 - a0) < 0.06 or thick <= 1.0:
-		return
-	var e := signf(a1 - a0) * 4.0 / maxf(r, 20.0)
-	Ink.crescent(ci, c, r + W, a0 - e, a1 + e, thick + W * 2.0, Pal.DARK, 0.58, 14, squash)
-	Ink.crescent(ci, c, r, a0, a1, thick, fill, 0.58, 14, squash)
-
-
-## A crown of `n` pointed strokes between r0 and r1, uneven like a hand leaves them.
-static func rays(ci: CanvasItem, c: Vector2, r0: float, r1: float, n: int, w: float, col: Color, turn: float = 0.0, squash: float = 1.0) -> void:
-	if w < 0.6 or r1 - r0 < 2.0:
-		return
-	for i in n:
-		var a := turn + TAU * float(i) / float(n) + RAY_A[i % 12]
-		var d := Vector2(cos(a), sin(a) * squash)
-		Ink.taper(ci, c + d * r0, c + d * lerpf(r0, r1, RAY_K[i % 12]), w, 0.8, col)
-
-
-## Short strokes fanned round `dir`: "look here".
-static func fan(ci: CanvasItem, c: Vector2, dir: Vector2, half: float, r0: float, r1: float, n: int, w: float, col: Color, col2: Color) -> void:
-	if w < 0.6:
-		return
-	for i in n:
-		var a := lerpf(-half, half, float(i) / float(maxi(n - 1, 1))) + RAY_A[i % 12]
-		var d := dir.rotated(a)
-		Ink.taper(ci, c + d * r0, c + d * lerpf(r0, r1, RAY_K[i % 12]), w, 1.0, col if i % 2 == 0 else col2)
-
-
-## The blow of a defensive prism leaving the hero, at the moment it hits: a broad brush wipes the floor away from him
-## on all sides, as far as the damage goes.
-static func fx_nova(p: Player, c: Vector2, r: float) -> void:
+## The blow that goes out all round him when a prism hits back, each with what it throws: the burst bubble soapy water that
+## slaps on to the floor, the cactuses their thorns, the doll a shove of air. Never an even ring: some fly far, some do not.
+static func fx_nova(p: Player, c: Vector2, r: float, tag: StringName = &"") -> void:
 	var acc := p.job_accent()
 	var turn := G.rng_fx.randf() * TAU
+	var what := 1 if tag == &"prism_barrier" else (2 if tag == &"prism_retaliate" else 0)
+	var n: int = [7, 8, 10][what]
 	G.fx.custom(func(ci: CanvasItem, u: float) -> void:
-		var f := 0 if u < 0.3 else (1 if u < 0.72 else 2)
-		var far := lerpf(0.62, 0.86, Mx.ease(Mx.E.OUT_CUBIC, u))
-		for i in 8:
-			var d := Vector2.from_angle(turn + TAU / 8.0 * i + 0.5 * (RAY_K[i] - 0.85))
-			Brush.put(ci, A_SHOVE, f, i, c + d * (r * far * (0.8 + 0.2 * RAY_K[i])), d, r * 0.27, acc, Brush.PLAIN, 1.0, i % 2 == 0), 0.2, true)
+		var out := Mx.ease(Mx.E.OUT_CUBIC, minf(1.0, u / 0.6))
+		for i in n:
+			var d := Vector2.from_angle(turn + TAU / n * i + 1.6 * (RAY_K[i] - 0.8))
+			var far := r * (0.5 + 0.42 * RAY_K[(i * 5) % 12])
+			var left := d.x < 0.0
+			var flat := Vector2.LEFT if left else Vector2.RIGHT
+			if what == 0:
+				Brush.put(ci, A_SHOVE, 0 if u < 0.3 else (1 if u < 0.72 else 2), i, c + d * far * (0.72 + 0.28 * out), d, r * (0.17 + 0.13 * RAY_K[(i * 7) % 12]), acc, Brush.PLAIN, 1.0, i % 2 == 0)
+			elif u < 0.42:
+				Brush.put(ci, A_SPLAT if what == 1 else A_THORN, 0, i, c + d * far * out + Vector2(0.0, -30.0 * (1.0 - out)), d, 27.0 if what == 1 else 24.0, acc, Brush.PLAIN, 1.0, left)
+			else:
+				Brush.put(ci, A_SPLAT if what == 1 else A_THORN, 1 if u < 0.8 else 2, i, c + d * far, flat, 25.0 * (0.75 + 0.35 * RAY_K[(i * 7) % 12]) if what == 1 else 24.0, acc, Brush.PLAIN, 1.0, left), 0.2 if what == 0 else 0.3, true)
 	G.fx.shake(0.3)
 
 
@@ -257,16 +199,16 @@ static func fx_finisher_hit(p: Player, e: Enemy, h: Hit) -> void:
 	var s := 1.0 if d.x >= 0.0 else -1.0
 	var c := at - d * 150.0                              # nearly straight: it does not bend back over him
 	var acc := p.job_accent()
-	var a0 := ang - 0.64 * s
+	var a0 := ang - 0.5 * s
 	G.fx.custom(func(ci: CanvasItem, u: float) -> void:
 		var head := Mx.ease(Mx.E.OUT_CUBIC, minf(1.0, u / 0.36))
-		var a1 := a0 + 1.4 * s * head
+		var a1 := a0 + 1.05 * s * head
 		var f := 0 if u < 0.36 else (1 if u < 0.54 else (2 if u < 0.8 else 3))
-		Brush.arc(ci, A_SWEEP, f, 0, c, 164.0, a0, a1, 40.0, acc)
-		if u < 0.62:                                    # the brush is at the head of it, and is lifted off when it is done
+		Brush.arc(ci, A_SWEEP, f, 0, c, 164.0, a0, a1, 34.0, acc)
+		if u < 0.54:                                    # the brush is at the head of it, and is lifted off when it is done
 			var off := maxf(0.0, u - 0.36) * 90.0
 			var tip := c + Vector2.from_angle(a1) * (164.0 + off)
-			Brush.put(ci, A_BRUSH, 2 if u >= 0.36 else int(u / 0.12) % 2, 0, tip, Vector2.from_angle(a1 + PI * 0.5 * s), 45.0, acc, Brush.PLAIN, 1.0, s < 0.0), 0.24)
+			Brush.put(ci, A_BRUSH, 2 if u >= 0.36 else int(u / 0.12) % 2, 0, tip, Vector2.from_angle(a1 + PI * 0.5 * s), 36.0, acc, Brush.PLAIN, 1.0, s < 0.0), 0.24)
 	G.fx.impact_frame(2)
 	G.fx.zoom_punch(0.05)
 	G.fx.shake(0.4)
@@ -375,13 +317,22 @@ static func fx_burst(at: Vector2, r: float) -> void:
 
 # --- 몰아치기: 바람개비 ---
 
-## A pinwheel stands on his back: bigger with every stack, and slower as the time runs out (figure space, behind him).
+## A paper kite flies on a string behind him (figure space): one bow more on its tail for each that fell, so the tail
+## says how many; the kite goes higher with them. The time runs out: the wind is gone and it comes down.
 static func draw_frenzy(ci: CanvasItem, n: int, left: float, acc: Color) -> void:
-	var k := (0.74 + 0.075 * n) * clampf(left * 5.0, 0.3, 1.0)
-	var lean := Vector2.from_angle(-0.5 + sin(G.t * 11.0) * 0.04)
-	var step := int(G.t * (22.0 if left > 0.3 else 9.0))
-	var f := step % 3 if left <= 0.3 or n < 2 or step % 4 < 2 else 3 + step % 2      # too fast to see, every other moment
-	Brush.put(ci, A_WHEEL, f, 0, Vector2(-33.0, -80.0 - 3.0 * n), lean, 33.0 * k, acc)
+	var up := clampf(left / 0.45, 0.0, 1.0)
+	var hand := Vector2(-9.0, -66.0)
+	var at := Vector2(-45.0 + 3.0 * sin(G.t * 2.3), lerpf(-74.0, -112.0 - 2.5 * n, up) + 4.0 * sin(G.t * 3.7))
+	Brush.line(ci, A_TWINE, 0, 0, hand, at, 3.4, acc)
+	for i in 6:                                         # the tail hangs, and the wind takes it back
+		var v := i / 5.0
+		_six[i] = at + Vector2(-(3.0 + 15.0 * up) * v * v + 4.0 * v * sin(G.t * 6.0 - v * 4.5), 17.0 + (9.0 + 9.5 * n) * v)
+	Brush.lay(ci, A_KTAIL, int(G.t * 7.0) % 2, 0, _six, 5.5, acc)
+	for i in n:
+		var v := (i + 1.0) / (n + 0.4) * 5.0
+		var k := mini(int(v), 4)
+		Brush.put(ci, A_BOW, 1 + (i + int(G.t * 7.0)) % 2, 0, _six[k].lerp(_six[k + 1], v - k), Vector2.from_angle(0.35 * sin(G.t * 6.0 - i)), 9.5, acc)
+	Brush.put(ci, A_KITE, 0 if up < 1.0 else int(G.t * 5.0) % 3, 0, at, Vector2.from_angle(-0.32 + 0.12 * sin(G.t * 3.1) + 0.5 * (1.0 - up)), 17.0, acc)
 
 
 # --- 스킬 충전: 태엽 열쇠 ---
@@ -482,8 +433,10 @@ static var B_FIST := Brush.art(&"prisms", &"b_fist")
 static var B_LEGS := Brush.art(&"prisms", &"b_legs")
 static var B_SOLE := Brush.art(&"prisms", &"b_sole")
 static var B_STAR := Brush.art(&"prisms", &"b_star")
+static var B_COMET := Brush.art(&"prisms", &"b_comet")
 static var B_MEAT := Brush.art(&"prisms", &"b_meat")
-static var B_SLIP := Brush.art(&"prisms", &"b_slip")
+static var B_STRAW := Brush.art(&"prisms", &"b_straw")
+static var B_BILL := Brush.art(&"prisms", &"b_bill")
 static var B_TALLY := Brush.art(&"prisms", &"b_tally")
 static var B_PAID := Brush.art(&"prisms", &"b_paid")
 static var B_SHIELD := Brush.art(&"prisms", &"b_shield")
@@ -634,7 +587,7 @@ static func draw_headband(ci: CanvasItem, j: Rig.Joints, left: float, speed: flo
 		fwd = -fwd
 	var no := int(G.t * 13.0) % 4
 	if speed < 0.3:
-		no = 4 + [0, 1, 2, 1][int(G.t * 4.0) % 4]
+		no = 4 + DART_STEP[int(G.t * 4.0) % 4]
 	Brush.stamp(ci, B_BAND, no, 0, j.p[Rig.J_HEAD], fwd * j.head_r, -up * j.head_r * (0.8 + 0.2 * clampf(left / 2.0, 0.0, 1.0)), acc)
 
 
@@ -677,19 +630,19 @@ const STAR_R := 12.0
 const STAR_GAP := 23.0
 
 
-## The stars collected so far stand in a low arch over the hero's head, each drawn in one go of the brush; the last
-## one is just being drawn (player-local space).
+## The stars collected so far are stuck up over the hero's head, cut out of gold paper, no two alike; the last one has just
+## been pressed on, all five together laugh (player-local space).
 static func draw_stars(ci: CanvasItem, n: int, age: float) -> void:
 	for i in n:
-		var no := 2 + i % 3
-		var y := -133.0 + (i - 2) * (i - 2) * 2.6
+		var y := -133.0 + (i - 2) * (i - 2) * 2.6 + (3.0 if i == 1 else 0.0)
+		var f := 1
 		if n >= 5:
-			no = 2 + (int(G.t * 8.0) + i) % 3
+			f = 2
 			y += sin(G.t * 9.0 + i * 0.9) * 2.5
 		elif i == n - 1 and age < 0.12:
-			no = 0 if age < 0.06 else 1
+			f = 0
 		var lean := Vector2.from_angle((i - 2) * 0.16) * STAR_R
-		Brush.stamp(ci, B_STAR, no, 0, Vector2((i - 2) * STAR_GAP, y), lean, lean.orthogonal() * -1.0, Pal.GOLD)
+		Brush.stamp(ci, B_STAR, f, i, Vector2((i - 2) * STAR_GAP, y), lean, lean.orthogonal() * -1.0, Pal.GOLD)
 
 
 ## Five are together: they run into the hero, tails behind them, and the skill is back.
@@ -700,7 +653,7 @@ static func fx_stars_spent(p: Player) -> void:
 		for i in 5:
 			var from := p.position + Vector2((i - 2) * STAR_GAP, -133.0 + (i - 2) * (i - 2) * 2.6)
 			var flies := k > 0.12
-			Brush.put(ci, B_STAR, 5 if flies else 2 + i % 3, 0, from.lerp(to, k), (to - from).normalized() if flies else Vector2.from_angle((i - 2) * 0.16), STAR_R * (1.0 - 0.35 * k), Pal.GOLD), 0.16)
+			Brush.put(ci, B_COMET if flies else B_STAR, i % 2 if flies else 2, 0 if flies else i, from.lerp(to, k), (to - from).normalized() if flies else Vector2.from_angle((i - 2) * 0.16), STAR_R * (1.0 - 0.35 * k), Pal.GOLD), 0.16)
 	fx_overload_cast(p)
 
 
@@ -732,56 +685,51 @@ static func fx_meat(p: Player, at: Vector2, lane: int, sec: float) -> void:
 
 # --- 빨대: 빨대 ---
 
-## A bendy straw stands between the struck enemy and the hero's mouth for a moment, and it runs up through
-## it: the job's colour = health, grey = it goes into the shield.
+## A bendy straw, striped like at the fair, is stuck into whom he struck, and the stripes run up it to his mouth: grey when it
+## fills his shield, his own colour when it is health.
 static func fx_straw(p: Player, from: Vector2, to_shield: bool) -> void:
 	var fill := Pal.MID if to_shield else p.job_accent()
 	var pts := PackedVector2Array()
-	pts.resize(13)
-	var run := PackedVector2Array()
-	run.resize(5)
+	pts.resize(9)
 	G.fx.custom(func(ci: CanvasItem, u: float) -> void:
 		var mouth := p.position + Vector2(7.0 * p.facing, -88.0 - p.z)
 		var d := from - mouth
 		var knee := mouth + Vector2(24.0 * (1.0 if d.x >= 0.0 else -1.0), -7.0)          # the bend, just off his lips
-		var out := Mx.ease(Mx.E.OUT_CUBIC, minf(1.0, u / 0.22))
-		var end := knee.lerp(from, out)
-		for i in 13:
-			var v := float(i) / 12.0
-			if v < 0.25:
-				pts[i] = mouth.lerp(knee, v * 4.0)
-			else:
-				pts[i] = knee.lerp(end, (v - 0.25) / 0.75) + Vector2(0.0, -7.0 * sin((v - 0.25) / 0.75 * PI))
-		var k := 1.0 - 0.8 * maxf(0.0, (u - 0.85) / 0.15)
-		Ink.path(ci, pts, 11.0 * k, Pal.DARK)
-		Ink.path(ci, pts, 5.4 * k, Pal.LIGHT)
-		var top := clampf(1.25 - 1.5 * maxf(0.0, u - 0.16) / 0.7, -0.4, 1.0)              # the drink comes up it
-		if u > 0.16 and top < 1.0:
-			for i in 5:
-				var q := clampf(top + 0.4 * float(i) / 4.0, 0.0, 1.0) * 12.0
-				var lo := mini(int(q), 11)
-				run[i] = pts[lo].lerp(pts[lo + 1], q - lo)
-			if top > -0.38:
-				Ink.path(ci, run, 5.4 * k, fill), 0.34)
+		var end := knee.lerp(from, Mx.ease(Mx.E.OUT_CUBIC, minf(1.0, u / 0.22)))
+		pts[0] = mouth
+		pts[1] = mouth.lerp(knee, 0.6) + Vector2(0.0, -1.5)
+		for i in 7:
+			var v := i / 6.0
+			pts[i + 2] = knee.lerp(end, v) + Vector2(0.0, -7.0 * sin(v * PI))
+		Brush.lay(ci, B_STRAW, int(u * 8.0) % 3, 0, pts, 15.0 * (1.0 - 0.8 * maxf(0.0, (u - 0.85) / 0.15)), fill), 0.34)
 
 
-# --- 외상: 쪽지 ---
+# --- 외상: 영수증 ---
 
-## What is still owed: a slip off the shopkeeper's roll over the hero's head, longer for every five strokes on it
-## (player-local space).
+## What is still owed: a till receipt has stuck to his heel and is dragged along the floor behind him, longer for every five
+## strokes on it (player-local space).
 static func draw_tab(ci: CanvasItem, n: int) -> void:
+	var p := ci as Player
 	var full := mini((n + 4) / 5, 3)
-	if full < 1:
+	if full < 1 or p == null:
 		return
-	var acc := (ci as Player).job_accent() if ci is Player else Pal.MID
-	Brush.stamp(ci, B_SLIP, full - 1, 0, Vector2(0.0, -130.0), Vector2(50.0, 0.0), Vector2(0.0, 50.0), acc)
+	var acc := p.job_accent()
+	var s := -float(p.facing)
+	var run := clampf(p.vel.length() / 260.0, 0.0, 1.0)
+	var l := 17.0 + 21.0 * full
+	for i in 6:                                         # it flutters when he runs, and lies when he stands
+		var v := i / 5.0
+		_six[i] = Vector2(s * (7.0 + l * v), 1.0 - 9.0 * run * v + (2.5 + 4.5 * run) * v * sin(G.t * (3.0 + 15.0 * run) - v * 5.0))
+	Brush.lay(ci, B_BILL, int(G.t * 10.0) % 2 if run > 0.2 else 0, 0, _six, 24.0, acc)
 	for g in full:
-		Brush.stamp(ci, B_TALLY, clampi(n - g * 5, 1, 5) - 1, g % 2, Vector2((g - full * 0.5 + 0.5) * 26.0 + 2.0, -130.0), Vector2(46.0, 0.0), Vector2(0.0, 44.0), acc)
+		var v := (15.0 + 21.0 * g + 9.0) / l * 5.0
+		var k := mini(int(v), 4)
+		Brush.put(ci, B_TALLY, clampi(n - g * 5, 1, 5) - 1, g % 2, _six[k].lerp(_six[k + 1], minf(1.0, v - k)), Vector2.RIGHT, 25.0, acc)
 
 
-## An enemy falls and part of the debt is struck out, the strip that is paid comes off.
+## An enemy falls and part of the debt is paid: that piece is torn off with a tick on it and jumps away behind him.
 static func fx_tab_off(p: Player) -> void:
-	G.fx.play(B_PAID, p.position + Vector2(0, -130), Vector2.RIGHT, 22.0, 0.24, {"col": p.job_accent(), "follow": p})
+	G.fx.play(B_PAID, p.position + Vector2(-46.0 * p.facing, -22.0), Vector2(p.facing, 0.0), 23.0, 0.26, {"col": p.job_accent(), "flip": p.facing < 0})
 
 
 # --- 방패 세 개: 방패 ---

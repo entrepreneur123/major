@@ -20,7 +20,7 @@ static var B_COIN := Brush.art(&"prisms", &"b_coin")
 static var B_PALM := Brush.art(&"prisms", &"b_palm")
 static var B_PLINTH := Brush.art(&"prisms", &"b_plinth")
 static var B_BONK := Brush.art(&"prisms", &"b_bonk")
-static var B_DIZZY := Brush.art(&"prisms", &"b_dizzy")
+static var B_ICEBAG := Brush.art(&"prisms", &"b_icebag")
 
 ## Where the string of the bomb burns in each of its drawings (radius 1 = 100, y down).
 const BOMB_TIP: Array[Vector2] = [Vector2(0.62, -1.5), Vector2(0.5, -1.28), Vector2(0.34, -1.08), Vector2(0.22, -0.94)]
@@ -187,15 +187,16 @@ static func fx_pull(p: Player, e: Enemy, dir: Vector2) -> void:
 		G.fx.play_line(PrismLook.B_STREAK, c - dir * 62.0, c, 15.0, 0.13, {"col": p.job_accent(), "under": true})
 
 
-## The heads meet: both foreheads are pressed flat and it squirts out between them.
+## The heads meet: what was between them is squashed flat and squirts out above and below, a tooth with it.
 static func fx_bonk(p: Player, at: Vector2, e: Enemy) -> void:
 	var d := e.position - at
 	d = Vector2(1.0, clampf(d.y / absf(d.x), -0.5, 0.5)).normalized() if absf(d.x) > 1.0 else Vector2.RIGHT
-	G.fx.play(B_BONK, at + Vector2(0.0, -e.body_h * 0.85), d, 36.0, 0.2, {"col": p.job_accent()})
+	var left := e.position.x < at.x
+	G.fx.play(B_BONK, at + Vector2(0.0, -e.body_h * 0.85), Vector2(-d.x, d.y) if left else d, 33.0, 0.24, {"col": p.job_accent(), "flip": left})
 	G.fx.shake(0.4)
 
 
-## A scribble turns over its head (space of the hero's node).
+## It wears a bag of ice on its head until it is itself again; the bag wobbles (space of the hero's node).
 static func draw_dizzy(ci: CanvasItem, p: Player, e: Enemy) -> void:
-	var o := e.position - p.position + Vector2(0.0, -e.body_h * e.draw_scale - e.z - 12.0)
-	Brush.stamp(ci, B_DIZZY, int(G.t * 9.0) % 4, 0, o, Vector2(23.0, 0.0), Vector2(0.0, 23.0), p.job_accent())
+	var o := e.position - p.position + Vector2(0.0, -e.body_h * e.draw_scale - e.z - 1.0)
+	Brush.put(ci, B_ICEBAG, PrismLook.DART_STEP[int(G.t * 7.0) % 4], 0, o, Vector2.RIGHT, 21.0, p.job_accent())

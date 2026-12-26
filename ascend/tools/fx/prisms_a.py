@@ -1,9 +1,10 @@
 """The prisms of src/augments/prisms_look.gd, first half (스킬 달인 to 스킬 한 번 더). Each of them is ONE thing anybody can
 name, and no two are alike: a thumb that goes up, a fly swatter, a whirlwind, lightning, a paint brush, a toy dart,
-a zipper, a pair of scissors, a saw, horns, popcorn, a pinwheel, a wind-up key, a soap bubble, a tumbler doll, cactuses, a
+a zipper, a pair of scissors, a saw, horns, popcorn, a paper kite, a wind-up key, a soap bubble, a tumbler doll, cactuses, a
 shadow that scribbles. White paper and the hero's colour before black."""
 from brush import *
 from toys_prisms import small, closed, turned
+
 
 OUT = 9.0                                          # the contour of a thing that is kept at .5 of its size
 
@@ -113,14 +114,15 @@ def swat(f, v):
     p = Page(366, 262, 140 + f, (216, 126))
     x, y = p.c
     R = p.rng.uniform
-    if f == 3:                                     # what stays: the holes of the grid, printed
+    if f == 3:                                     # what stays: the grid printed on whom it hit, half of the ink has not taken
         for i in range(4):
-            for j in range(4):
-                if (i, j) in ((0, 0), (3, 1), (1, 3), (2, 2)):
-                    continue
-                q = (x - 46 + 30 * i + R(-3, 3), y - 44 + 29 * j + R(-3, 3) + i * 2)
-                s = R(6, 9)
-                p.poly([(q[0] - s, q[1] - s), (q[0] + s, q[1] - s + R(-2, 2)), (q[0] + s * R(.7, 1), q[1] + s), (q[0] - s, q[1] + s * R(.6, 1))], COL if (i + j) % 3 else INK)
+            t = -42 + 28 * i
+            for a, b in ((-58, -12), (4, 54)):
+                c = COL if (i + (a > 0)) % 3 else INK
+                if (i, a) not in ((0, 4), (2, -58)):
+                    p.stroke([(x + t + R(-4, 4), y + a + R(-7, 7)), (x + t + R(-3, 3), y + (a + b) / 2), (x + t + R(-4, 4), y + b + R(-7, 7))], 9, c, .3, .5, .1, dry=.45, n=40)
+                if (i, a) not in ((1, 4), (3, -58)):
+                    p.stroke([(x + a + R(-7, 7), y + t + R(-4, 4)), (x + (a + b) / 2, y + t + R(-3, 3)), (x + b + R(-7, 7), y + t + R(-4, 4))], 9, COL if c == INK else c, .3, .5, .1, dry=.45, n=40)
         return p
     # where the head is, how far it is tipped back, how the handle bends
     turn, face, off, grip = ((-.42, .42, (-22, -34), (-176, 96)), (.02, 1.0, (0, 0), (-196, 26)), (-.24, .74, (-10, -16), (-188, 72)))[f]
@@ -223,95 +225,98 @@ def whiff(f, v):
     return p
 
 
-# --- 벼락 -------------------------------------------------------------------------------------------------------
-
-def _zig(pts, w, lie=0.0):
-    """a bolt round the corners pts, as wide as w says there: its two sides are the same line moved apart sideways (lie = 1:
-    up and down), so that it thins where it turns, like a folded blade"""
-    c, s = math.cos(lie * math.pi / 2), math.sin(lie * math.pi / 2)
-    l = [(x - a / 2 * c - a * .1 * s, y - a / 2 * s - a * .1 * c) for (x, y), a in zip(pts, w)]
-    r = [(x + a / 2 * c + a * .1 * s, y + a / 2 * s + a * .1 * c) for (x, y), a in zip(pts, w)]
-    return l + r[::-1]
-
-
-def _sliver(p, q0, q1, w, col, lw=0.0, at=.35):
-    """a splinter of light from q0 to q1: fat at one place, pointed at both ends, one side straighter than the other"""
-    a, b = np.array(q0, float), np.array(q1, float)
-    d = b - a
-    n = np.array([-d[1], d[0]]) / max(np.hypot(*d), 1e-6)
-    pts = [a, a + d * at + n * w * .62, a + d * (at + .3) + n * w * .3, b, a + d * (at + .12) - n * w * .38]
-    if lw:
-        sharp(p, pts, col, lw)
-    else:
-        p.poly(pts, col)
-
-
 def bolt(f, v):
-    """lightning comes down on the spot: a black crack in the paper · it is there, folded and forked, and the floor spits · it
-    comes apart in long splinters · the last of them"""
-    p = Page(290, 390, 200 + f, (138, 332))
+    """lightning strikes the spot, written with the brush in one breath: a hair of a crack in the paper · slashed down over it, thick on the
+    way down, thin where the hand jerks back, every slash runs out past its corner · dry, only the hairs of the brush · crumbs"""
+    p = Page(300, 390, 200 + f, (138, 332))
     x, y = p.c
-    P = [(x + 44, y - 306), (x - 14, y - 196), (x + 34, y - 184), (x - 24, y - 92), (x + 20, y - 80), (x - 2, y + 2)]
+    R = p.rng.uniform
+    P = [(x + 92, y - 306), (x - 40, y - 182), (x + 52, y - 204), (x - 56, y - 76), (x + 40, y - 102), (x + 0, y + 6)]
     if f == 0:
-        p.poly(_zig(P, (8, 14, 11, 16, 13, 1)), INK)
-        _sliver(p, (x + 30, y - 180), (x + 88, y - 104), 13, INK, at=.2)
-        _sliver(p, (x - 20, y - 88), (x - 72, y - 44), 11, INK, at=.2)
-        for a, l in ((-.45, 66), (-2.6, 60)):
-            p.dash(a, 12, l, 20, INK, (x, y), .1, .85)
-    elif f == 1:
-        arm = [(x + 30, y - 176), (x + 74, y - 136), (x + 62, y - 128), (x + 116, y - 62)]
-        sharp(p, _zig(arm, (22, 24, 17, 1)), COL, 7)
-        arm = [(x - 26, y - 88), (x - 62, y - 62), (x - 54, y - 56), (x - 98, y - 16)]
-        sharp(p, _zig(arm, (17, 18, 13, 1)), COL, 6)
-        sharp(p, _zig(P, (34, 60, 48, 58, 42, 1)), COL, 9)
-        q = [(a - 7, b) for a, b in P]                 # the white of it lies to one side, broken at the folds
-        p.poly(_zig([q[0], q[1]], (10, 27)), WHT)
-        p.poly(_zig([(q[2][0], q[2][1] + 4), q[3]], (17, 26)), WHT)
-        p.poly(_zig([(q[4][0] + 3, q[4][1] + 6), (x - 3, y - 26)], (17, 4)), WHT)
-        for a, l, k, c in ((-.10, 116, 17, INK), (-.44, 98, 19, COL), (-2.72, 96, 19, COL), (-3.05, 118, 17, INK)):
-            p.dash(a, 34, l, k, c, (x, y + 10), .12, .85, bend=.06)
+        way = [(x + 70, y - 300), (x + 22, y - 236), (x + 32, y - 230), (x - 20, y - 176), (x + 28, y - 186), (x + 4, y - 132), (x + 12, y - 126), (x - 30, y - 74), (x + 18, y - 88), (x + 2, y - 34), (x, y)]
+        for a, b, w in zip(way, way[1:], (7, 9, 8, 11, 7, 12, 8, 12, 8, 13)):
+            p.stroke([a, ((a[0] + b[0]) / 2 + R(-3, 3), (a[1] + b[1]) / 2 + R(-3, 3)), b], w, INK, .1, .25, .12, n=24)
+        for z in ([(x + 28, y - 186), (x + 56, y - 160), (x + 62, y - 124)], [(x - 30, y - 74), (x - 58, y - 56), (x - 64, y - 28)]):
+            p.stroke(z, 8, INK, .1, .8, .1, n=30)
+        for a, l in ((-.45, 60), (-2.62, 54)):
+            p.dash(a, 12, l, 18, INK, (x, y), .1, .85)
+        return p
+    slash = [(0, .05), (.16, .5), (.45, 1), (.72, .85), (.9, .34), (1, .03)]
+    last = [(0, .1), (.2, .9), (.5, 1), (.8, .5), (1, .03)]
+    jerk = [(0, .2), (.35, 1), (.7, .8), (1, .2)]
+    z = []
+    for i in range(5):
+        a, b = np.array(P[i], float), np.array(P[i + 1], float)
+        d = (b - a) / np.hypot(*(b - a))
+        n = np.array([-d[1], d[0]])
+        s = i % 2 == 0
+        a2, b2 = a - d * (18 if s and i else 0), b + d * ((26, 0, 26, 0, 0)[i])
+        z.append(([tuple(a2), tuple((a2 + b2) / 2 + n * (7, 3, -6, 3, 4)[i]), tuple(b2)], (35, 16, 38, 16, 32)[i], s, last if i == 4 else slash if s else jerk))
+    twig = [([(x + 38, y - 196), (x + 74, y - 158), (x + 94, y - 104)], 15), ([(x + 80, y - 146), (x + 106, y - 142), (x + 128, y - 118)], 9), ([(x - 46, y - 84), (x - 78, y - 62), (x - 104, y - 14)], 15), ([(x - 82, y - 56), (x - 106, y - 58), (x - 124, y - 40)], 9)]
+    if f == 1:
+        for q, w in twig:
+            p.stroke(q, w, INK, .1, .8, .08, n=50)
+        for q, w, s, pr in z:
+            p.stroke([(a + 2, b + 3) for a, b in q], w + 13, INK, press=[(t, min(1, k + .16)) for t, k in pr], rough=.05, n=80)
+        for q, w, s, pr in z[1::2] + z[::2]:
+            p.stroke(q, w, COL, press=pr, rough=.07, n=80, tines=3 if s else 0)
+        for q, w, s, pr in z[::2]:                     # white where it is hottest: one side of every slash
+            u = [np.array(q[0]) * (1 - t) ** 2 + 2 * t * (1 - t) * np.array(q[1]) + t * t * np.array(q[2]) for t in (.2, .45, .72)]
+            p.stroke([(a - w * .14, b - 3) for a, b in u], w * .34, WHT, press=[(0, .1), (.3, 1), (.7, .8), (1, .1)], rough=.12, dry=.35, n=50)
+        for a, l, k, c in ((-.06, 118, 17, INK), (-.50, 92, 18, COL), (-2.66, 90, 18, COL), (-3.08, 114, 16, INK)):   # the floor spits
+            p.dash(a, 34, l, k, c, (x, y + 10), .12, .85, bend=.07)
     elif f == 2:
-        _sliver(p, (x + 46, y - 304), (x - 4, y - 200), 19, COL, 6, .56)
-        _sliver(p, (x + 38, y - 214), (x - 30, y - 96), 23, WHT, 6, .24)
-        _sliver(p, (x + 24, y - 112), (x - 4, y - 6), 16, COL, 5.5, .2)
-        _sliver(p, (x + 58, y - 262), (x + 40, y - 214), 9, INK, at=.5)
-        _sliver(p, (x + 58, y - 168), (x + 108, y - 92), 15, INK, at=.4)
-        _sliver(p, (x - 34, y - 88), (x - 84, y - 34), 13, INK, at=.4)
-        _sliver(p, (x - 22, y - 230), (x - 40, y - 170), 11, INK, at=.4)
-        for a, l, k, c in ((-.2, 122, 14, INK), (-.72, 96, 13, COL), (-2.4, 98, 13, COL), (-2.94, 124, 14, INK)):
-            p.dash(a, l * .56, l, k, c, (x, y + 8), .3, .7)
+        for q, w, s, pr in z[::2]:
+            d0, d1 = np.array(q[0]), np.array(q[2])
+            n = np.array([-(d1 - d0)[1], (d1 - d0)[0]]) / np.hypot(*(d1 - d0)) * w
+            for t, k, c in ((-.45, .26, INK), (-.12, .34, COL), (.2, .30, COL), (.46, .24, INK)):
+                a, b = R(.05, .3), R(.72, 1.0)
+                p.stroke([tuple(d0 + (d1 - d0) * u + n * t * (1 - .5 * u)) for u in (a, (a + b) / 2, b)], w * k + 2, c, .3, .6, .1, dry=.5, n=60)
+        for q, w in twig[::2]:
+            p.stroke(q[1:] if q[1][0] > x else q[1:], 8, INK, .4, .6, .1, dry=.4, n=40)
+        for a, l, k, c in ((-.16, 126, 13, INK), (-.7, 94, 12, COL), (-2.42, 96, 12, COL), (-2.98, 124, 13, INK)):
+            p.dash(a, l * .6, l, k, c, (x, y + 8), .3, .7)
     else:
-        for a, b, c, d, w, col in ((44, -286, 30, -246, 11, INK), (8, -178, -14, -142, 13, COL), (92, -112, 110, -80, 9, INK), (14, -76, 4, -42, 10, COL), (-74, -44, -90, -22, 8, INK)):
-            _sliver(p, (x + a, y + b), (x + c, y + d), w, col, at=.45)
-        for a in (-.16, -2.98):
-            p.dash(a, 100, 126, 10, INK, (x, y + 6), .4, .6)
+        for a, b, l, t, c in ((40, -262, 26, 2.2, INK), (2, -170, 30, 2.1, COL), (90, -100, 20, 1.1, INK), (12, -66, 26, 1.9, COL), (-78, -34, 18, 2.4, INK)):
+            p.dash(t, 0, l, 9, c, (x + a, y + b), .4, .6, bend=.3)
+        for a in (-.14, -3.0):
+            p.dash(a, 106, 130, 9, INK, (x, y + 6), .4, .6)
     return p
 
 
 def fork(f, v):
-    """it jumps on to the next one (the thin end): a folded blade of light · torn at every fold · splinters (a strip)"""
+    """it jumps on to the next one (the thin end): three quick slashes and the jerks between them · dry hairs · crumbs (a strip)"""
     L, H = 300, 84
     p = Page(L, H, 220 + 10 * v + f)
     m = H / 2
     R = p.rng.uniform
-    X = ((0, 62, 74, 146, 156, 232, 238, 298), (0, 44, 58, 118, 132, 198, 206, 298))[v]
-    Y = ((2, -17, 13, -20, 16, -14, 12, 0), (-4, 16, -16, 18, -18, 13, -12, 0))[v]
-    pts = [(a + 1, m + b) for a, b in zip(X, Y)]
-    w = (17, 21, 21, 19, 17, 14, 12, 2)
+    P = (((4, -10), (96, 14), (88, -15), (186, 12), (180, -11), (296, 2)), ((4, 9), (80, -15), (74, 14), (164, -13), (158, 12), (296, -1)))[v]
+    P = [(a, m + b) for a, b in P]
+    W = (17, 8, 16, 7, 13)
+    slash = [(0, .1), (.16, .6), (.45, 1), (.75, .7), (1, .04)]
+    jerk = [(0, .1), (.3, .9), (.7, .8), (1, .1)]
+    z = []
+    for i in range(5):
+        a, b = np.array(P[i]), np.array(P[i + 1])
+        d = (b - a) / np.hypot(*(b - a))
+        s = i % 2 == 0
+        b2 = b + d * (20 if s and i < 4 else 0)
+        z.append(([tuple(a), ((a[0] + b2[0]) / 2, (a[1] + b2[1]) / 2 + (4 if i % 4 else -4)), (min(b2[0], L - 2), b2[1])], W[i], s))
     if f == 0:
-        sharp(p, _zig(pts, w, 1.0), COL, 6)
-        for i in (0, 2, 4):
-            a, b = pts[i], pts[i + 1]
-            p.poly(_zig([(a[0] + 6, a[1] - 1), (b[0] - 4, b[1] - 2)], (w[i] * .45, w[i] * .3), 1.0), WHT)
+        for q, w, s in z:
+            p.stroke([(a + 1, b + 2.5) for a, b in q], w + 13, INK, press=slash if s else jerk, rough=.06, n=60)
+        for q, w, s in z:
+            p.stroke(q, w, COL, press=slash if s else jerk, rough=.08, n=60)
+        for q, w, s in z[::2]:
+            p.stroke([(q[0][0] + 10, q[0][1] - 1), (q[1][0], q[1][1] - 2), (q[1][0] * .4 + q[2][0] * .6, q[1][1] * .4 + q[2][1] * .6 - 1)], w * .36, WHT, .3, .5, .1, n=40)
     elif f == 1:
-        for i in range(0, 7, 2):
-            a, b = pts[i], pts[i + 1]
-            _sliver(p, (a[0] - 2, a[1] + R(-3, 3)), (b[0] + 2, b[1] + R(-3, 3)), w[i] * .62, COL if i % 4 == 0 else WHT, 5, (.2, .3, .5, .35)[i // 2])
+        for i, (q, w, s) in enumerate(z[::2]):
+            for t, c in ((-5, INK), (1, COL), (6, COL if i % 2 else INK)):
+                p.stroke([(q[0][0] + R(4, 26), q[0][1] + t), (q[1][0], q[1][1] + t), (q[2][0] - R(0, 24), q[2][1] + t * .6)], R(6, 9), c, .4, .5, .1, dry=.6, n=44)
     else:
-        for i in range(0, 7, 2):
-            a, b = pts[i], pts[i + 1]
-            t = R(.3, .5)
-            _sliver(p, (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t + R(-6, 6)), (b[0] - 4, b[1] + R(-6, 6)), 8, INK if i % 4 else COL)
+        for i in range(5):
+            a = 26 + 58 * i + R(-8, 8)
+            p.stroke([(a, m + R(-12, 12)), (a + R(8, 14), m + R(-12, 12)), (a + R(20, 30), m + R(-10, 10))], 8, INK if i % 2 else COL, .4, .5, .1, n=24)
     return p
 
 
@@ -567,45 +572,45 @@ def snip(f, v):
     return p
 
 
-# --- 회전 칼날: 톱날 -------------------------------------------------------------------------------------------
+# --- 회전 칼날 ---------------------------------------------------------------------------------------------------
 
 def saw(f, v):
-    """the disc of a saw: hooked teeth, no two of a size, one of them broken; the hub in the colour (three drawings, each a
-    little further round)"""
+    """the disc of a saw, steel in the colour: six big hooked teeth, ground white, no two of a size, one broken off; a bolt through its
+    middle (three drawings, each a little further round)"""
     p = Page(260, 260, 420 + f, (130, 130))
     c = p.c
     R = p.rng.uniform
-    n = 9
+    n = 7
     a0 = TAU / n * f / 3
-    size = (1.0, .92, 1.06, .97, .70, 1.03, .94, 1.08, .96)
-    pts = []
+    size = (1.0, .84, 1.08, .92, .5, 1.04, .9)
+    disc, teeth = [], []
     for i in range(n):
         a = a0 + TAU * i / n
         s = size[i]
-        # a tooth: a long slow back, a tip that hangs over, a deep throat
-        pts += [polar(c, a + .02, 60), polar(c, a + .20, 70 + 4 * s), polar(c, a + .44, 78 + 14 * s), polar(c, a + .66, 78 + 22 * s if s > .8 else 84)]
-        if s < .8:
-            pts += [polar(c, a + .60, 77)]
-        else:
-            pts += [polar(c, a + .61, 82), polar(c, a + .64, 68)]
-    o = []
-    for q in pts:
-        o.append((q[0] + R(-1, 1), q[1] + R(-1, 1)))
-    o = np.array(o)
-    g = np.array(grown(o, 8.0, 1.7))
+        # a tooth: a long back that climbs, a tip that hangs over the way it runs, a deep round throat before the next
+        back = [polar(c, a + .02, 66), polar(c, a + .26, 74), polar(c, a + .50, 78 + 16 * s), polar(c, a + .72, 78 + 32 * s)]
+        throat = [polar(c, a + .70, 80), polar(c, a + .74, 66), polar(c, a + .84, 62)] if s > .6 else [polar(c, a + .62, 86), polar(c, a + .66, 74), polar(c, a + .84, 63)]
+        disc += back + throat
+        teeth.append([polar(c, a + .34, 72), polar(c, a + .50, 78 + 16 * s), polar(c, a + .72, 78 + 32 * s), polar(c, a + .69, 80), polar(c, a + .66, 66), polar(c, a + .5, 64)] if s > .6 else None)
+    o = np.array([(x + R(-1, 1), y + R(-1, 1)) for x, y in disc])
+    g = np.array(grown(o, 8.5, 1.7))
     for t in (0, .5, 1):
-        p.poly(g + (2.5 * t, 4 * t), INK)
-    p.poly(ring_pts(c, 78, 0, 360), INK)
-    p.poly(o, WHT)
-    # slots cut into the blade, and a gleam
+        p.poly(g + (3 * t, 4.5 * t), INK)
+    p.poly(ring_pts(c, 72, 0, 360, n=40), INK)
+    p.poly(o, COL)
+    p.poly(ring_pts(c, 66, 0, 360, n=40), COL)
+    for q in teeth:
+        if q:
+            p.poly(q, WHT)
+    # the light on the steel stays where the light is; scratches go round with it
+    p.stroke(ring_pts(c, 47, 188, 268), 13, WHT, .5, .5, .1, dry=.3)
     for i in range(3):
-        a = a0 + TAU * i / 3 + .5
-        p.stroke([polar(c, a, 40), polar(c, a + .12, 50), polar(c, a + .34, 58)], 8, INK, .3, .5, .06)
-    p.stroke(ring_pts(c, 62, 205, 262), 7, COL, .5, .5, .08)
-    p.blot(c, 30, INK, .05)
-    p.blot((c[0] - 1, c[1] - 1), 22, COL, .06)
-    q = turned(c, -a0 - .3, 1.0)
-    p.poly([q(-8, -8), q(9, -7), q(8, 9), q(-7, 8)], INK)
+        a = a0 + TAU * i / 3 + .4
+        p.stroke(ring_pts(c, 38 + 7 * i, math.degrees(a), math.degrees(a) + 40), 5.5, INK, .4, .6, .06)
+    p.blot(c, 21, INK, .07)
+    p.blot((c[0] - 1, c[1] - 1), 13, WHT, .08)
+    at = turned(c, -a0 - .5, 1.0)
+    p.stroke([at(-10, 0), at(10, 1)], 6, INK, .05, .05)
     return p
 
 
@@ -722,37 +727,70 @@ def pop(f, v):
     return p
 
 
-# --- 몰아치기: 바람개비 ------------------------------------------------------------------------------------------
+# --- 몰아치기: 가오리연 -------------------------------------------------------------------------------------------
 
-def wheel(f, v):
-    """a pinwheel on its stick (the pin is the spot): four folded sails of paper, two in the colour, further round each time
-    (three) · spinning too fast to see: every sail is smeared out behind its tip (two)"""
-    p = Page(300, 344, 480 + f, (150, 152))
-    c = p.c
-    R = p.rng.uniform
-    p.stroke([(c[0] + 3, c[1] + 6), (c[0] + 6, c[1] + 84), (c[0] + 2, c[1] + 170)], 14, INK, .03, .05, .03)
-    p.stroke([(c[0] + 2, c[1] + 40), (c[0] + 4, c[1] + 90), (c[0] + 1, c[1] + 160)], 5, WHT, .1, .1, .03)
-    if f < 3:
-        a0 = f * (TAU / 4) / 3 + .1
-        for i in range(4):
-            a = a0 + TAU / 4 * i
-            at = turned(c, -a, (1.0, .93, 1.04, .97)[i])
-            sail = [at(2, 4), at(10, 52), at(40, 84), at(92, 78), at(78, 42), at(46, 14)]
-            p.poly_ink(np.vstack([curve(sail[:4], 16), curve(sail[3:] + [sail[0]], 16)[1:-1]]), COL if i % 2 else WHT, 8)
-            p.poly_ink([at(2, 4), at(38, 40), at(92, 78), at(78, 42), at(46, 14)], WHT if i % 2 else COL, 5)  # the side that is folded over
-    else:                                              # each sail is drawn out behind its tip, in a bend, down to bristles
-        a0 = (f - 3) * TAU / 8 + .35
-        for i in range(4):
-            a = a0 + TAU / 4 * i
-            at = turned(c, -a, (1.0, .95, 1.03, .98)[i])
-            back = [at(98 * math.cos(t), 98 * math.sin(t)) for t in (.62, .30, -.02, -.34, -.62)]
-            deep = [at(q * math.cos(t), q * math.sin(t)) for q, t in ((76, -.50), (62, -.24), (48, -.02), (30, .10))]
-            p.poly_ink(np.vstack([curve([at(3, 3), at(24, 40), back[0]], 12), curve(back, 20)[1:], curve(deep, 14), [at(3, 3)]]), COL if i % 2 else WHT, 8)
-            for q in (90, 77, 65):                     # the wind of it
-                k = (q - 60) / 30
-                p.stroke([at(q * math.cos(t), q * math.sin(t)) for t in (.42 - .1 * k, .1, -.22, -.5 - .25 * k)], 7, WHT if i % 2 else INK, .2, .7, .05, dry=.5)
-    p.blot(c, 14, INK, .06)
-    p.blot((c[0] - 1, c[1] - 1), 7, WHT, .06)
+def kite(f, v):
+    """a paper kite in the shape of a ray (the knot of its string is the spot, its nose points up): it stands in the wind · it is blown
+    crooked · to the other side"""
+    p = Page(330, 300, 480 + f, (165, 150))
+    J = lambda k=2: p.rng.uniform(-k, k)
+    a, sl, sr = ((.03, 1.0, 1.0), (-.10, .86, 1.07), (.13, 1.08, .84))[f]          # how it hangs, how wide each wing
+    at0 = turned(p.c, a)
+    at = lambda x, y: at0(x * (sl if x < 0 else sr), y)
+    # nose, right wing, its belly, tail root, left: the edges hollow, as paper is when the wind leans on it
+    edge = np.vstack([curve([at(0, 104), at(34, 66 + J()), at(78, 34), at(130, 12 + J())], 24), curve([at(130, 12), at(92, -12), at(48, -50 + J()), at(10, -92)], 24)[1:],
+                      curve([at(-8, -92), at(-46, -48 + J()), at(-90, -10), at(-132, 14)], 24), curve([at(-132, 14), at(-80, 36), at(-36, 68 + J()), at(0, 104)], 24)[1:-1]])
+    # paper tassels at the tips of its wings
+    for s in (-1, 1):
+        for d, w in ((0, 13), (11, 10)):
+            q = [at(s * 126, 12 - d * .4), at(s * (140 + d), -14 + (6, 16, -4)[f] * s), at(s * (134 + d * 1.4), -44 - d)]
+            p.stroke(q, w + 10, INK, .1, .3, .06)
+            p.stroke(q[:2] + [((q[1][0] + 3 * q[2][0]) / 4, (q[1][1] + 3 * q[2][1]) / 4)], w - 1, COL if d == 0 else WHT, .1, .3, .06)
+    p.shape(edge, WHT, 9)
+    # its back in the colour, the belly paper-white, and two eyes on it
+    p.poly(np.vstack([curve([at(0, 100), at(34, 63), at(76, 31), at(122, 11)], 24), curve([at(122, 11), at(66, 14 + J()), at(26, 6), at(0, -8), at(-26, 6), at(-66, 14 + J()), at(-124, 13)], 40), curve([at(-124, 13), at(-78, 33), at(-36, 65), at(0, 100)], 24)]), COL)
+    p.stroke([at(118, 12), at(66, 15), at(26, 7), at(0, -7), at(-26, 7), at(-66, 15), at(-120, 13)], 7, INK, .3, .3, .06)
+    p.stroke([at(0, 96), at(3, 50), at(0, 6), at(2, -44), at(0, -86)], 6, INK, .1, .2, .06)                        # the bamboo behind the paper
+    for s in (-1, 1):
+        q = at(s * 27, 40 + J(1))
+        p.blot(q, 14, WHT, .07)
+        p.blot((q[0] + 3, q[1] + 1), 7, INK, .1)
+    p.stroke([at(-16, -28), at(-2, -36), at(15, -27)], 7, INK, .3, .3)
+    return p
+
+
+def ktail(f, v):
+    """the tail of it, cut from one long strip of paper (a strip, the kite at its start): it snakes, its end is torn. two drawings"""
+    L, H = 300, 46
+    p = Page(L, H, 486 + f)
+    m = H / 2
+    way = [(2, m), (60, m - 4 + 8 * f), (130, m + 5 - 9 * f), (210, m - 5 + 9 * f), (296, m)]
+    p.stroke(way, 25, INK, press=[(0, .7), (.1, .9), (.85, 1), (.97, .8), (1, .2)], rough=.06, n=120)
+    p.stroke([(5, m)] + way[1:-1] + [(287, m)], 12, WHT, press=[(0, .8), (.1, .9), (.85, 1), (.97, .8), (1, .3)], rough=.08, n=120)
+    return p
+
+
+def bow(f, v):
+    """a bow tied into the tail, one for each that fell: tied, too big · it hangs (two)"""
+    p = Page(170, 150, 490 + f, (85, 75))
+    x, y = p.c
+    k = (1.22, 1.0, 1.0)[f]
+    a = (0, .12, -.12)[f]
+    at = turned(p.c, a, k)
+    J = lambda q=2: p.rng.uniform(-q, q)
+    for s in (-1, 1):
+        p.stroke([at(s * 4, -4), at(s * 14, -26 + J()), at(s * (24 + J()), -46)], 17, INK, .1, .1)
+        p.stroke([at(s * 4, -4), at(s * 14, -26), at(s * 23, -42)], 7, COL, .1, .1)
+        p.shape(closed([at(s * 3, 5), at(s * 30, 31 + J()), at(s * 58, 25), at(s * 60, -10 + J()), at(s * 32, -19), at(s * 3, -5)]), COL, 8)
+        p.stroke([at(s * 16, 2), at(s * 34, 8)], 6, INK, .1, .6)
+    p.shape(closed([at(-11, 9), at(0, 13), at(11, 9), at(12, -8), at(0, -12), at(-12, -8)]), WHT, 7)
+    return p
+
+
+def twine(f, v):
+    """a string (a strip)"""
+    p = Page(200, 16, 494)
+    p.stroke([(0, 7), (60, 9.5), (130, 7), (200, 8)], 5.5, INK, .01, .01, .12, n=80)
     return p
 
 
@@ -803,12 +841,15 @@ def bubble(f, v):
 
     def skin(a, b, k=1.0, steps=24):
         return m + (np.array([c[int((a + (b - a) * t) * n) % n] for t in np.linspace(0, 1, steps)]) - m) * k
-    p.stroke(skin(.90, 1.30, 1), 8, INK, .3, .3, .05)              # thin where the light falls through it ..
-    p.stroke(skin(.27, .93, 1, 40), 13, INK, .22, .22, .05)        # .. thick round the rest
+    # the skin is colour and not ink, it swells and thins and is open where the light falls through it: he stands in a bubble, not in
+    # a ring; ink only where it is in the shade
+    p.stroke(skin(.955, 1.27, 1, 30), 7, COL, .5, .3, .06)
+    p.stroke(skin(.25, .60, 1, 34), 13, COL, .3, .3, .06)
+    p.stroke(skin(.57, .915, 1, 34), 10, COL, .3, .5, .06)
+    p.stroke(skin(.33 + .02 * f, .53 - .02 * f, 1.035, 24), 7, INK, .5, .5, .06)
     # the colours that swim in it, one long and one short, and one up on the right
-    p.stroke(skin(.44, .66, .89), 12, COL, .4, .6, .06)
-    p.stroke(skin(.50, .60, .78), 8, COL, .4, .6, .06)
-    p.stroke(skin(.09, .20, .88), 13, COL, .5, .4, .06)
+    p.stroke(skin(.46, .64, .90), 9, COL, .4, .6, .06)
+    p.stroke(skin(.10, .19, .89), 11, COL, .5, .4, .06)
     # the window: two bent panes and the bar between them
     for a, b in ((.800, .850), (.862, .925)):
         o, i = skin(a, b, .87, 8), skin(a, b, .70, 8)
@@ -865,11 +906,15 @@ def suds(f, v):
             for a in (-2.6, -1.6, -.6, .5, 1.6, 2.7):
                 p.dash(a, 14, 27, 9, INK, q, .3, .6)
             continue
-        p.blot(q, r, INK, .05)
-        p.blot(q, r - 7, WHT, .05)
+        # each hangs a little differently in the air: drawn out, its skin in the colour, open at the top left
+        q0, k = np.array(q), 1 + (.10, -.08, .06, -.05)[i]
+        o = np.array(ring_pts((0, 0), r - 3, 0, 360, n=40)) * (k, 2 - k)
+        p.poly(o + q0, WHT)
+        o = np.array(ring_pts((0, 0), r - 3, -72, 214, n=50)) * (k, 2 - k)
+        p.stroke([tuple(z) for z in (o + q0)[::3]], 6.5 if r > 20 else 5, COL, .3, .3, .06)
         if r > 20:
-            p.stroke(ring_pts(q, r - 11, 20, 120), 7, COL, .5, .5)
-            p.stroke(ring_pts(q, r - 13, 200, 262), 5, INK, .4, .4)
+            p.stroke(ring_pts(q, r - 11, 20, 100), 6, INK, .5, .5)
+            p.stroke(ring_pts(q, r - 11, 205, 255), 6, COL, .4, .4)
     return p
 
 
@@ -1050,22 +1095,106 @@ def shove(f, v):
     return p
 
 
-def conf(f, v):
-    """a piece of cut paper, falling: the one side · on its edge. v: a square, a ribbon, a triangle, a curl"""
-    p = Page(110, 110, 710 + 10 * v + f, (55, 55))
-    c = p.c
-    at = turned(c, (.3, -.5, .15, .6)[v] + f * .5, 1.0, (1.0, .42)[f])
-    col = (COL, WHT, COL, INK)[v]
-    if v == 0:
-        p.poly_ink(jag(p, [at(-17, -15), at(16, -18), at(19, 14), at(-14, 18)], 1.5), col if f == 0 else WHT, 6)
-    elif v == 1:
-        p.poly_ink(jag(p, [at(-28, -8), at(-4, -13), at(24, -6), at(27, 9), at(2, 5), at(-26, 10)], 1.2), col if f == 0 else COL, 6)
-    elif v == 2:
-        p.poly_ink(jag(p, [at(-19, -14), at(20, -10), at(-2, 20)], 1.5), col, 6)
+# --- what is thrown off when a defence hits back ---------------------------------------------------------------------
+
+def splat(f, v):
+    """a drop of soapy water flies off (+x is outwards): drawn out long · it slaps on to the floor · what is left of it"""
+    p = Page(250, 170, 720 + 10 * v + f, (120, 90))
+    x, y = p.c
+    R = p.rng.uniform
+    if f == 0:
+        l = (118, 86, 100)[v]
+        p.drop((x + 44, y - 4), .04 * (v - 1), l, (38, 30, 44)[v], WHT, INK, 8)
+        p.stroke([(x + 26, y + 4), (x + 44, y + 8), (x + 56, y - 2)], 9, COL, .3, .3)
+        p.blot((x - 74, y + (16, -14, 10)[v]), 7, COL, .15)
+    elif f == 1:
+        k = (1.0, .84, 1.1)[v]                         # it slaps down: a crooked wet blot, long fingers forwards, short ones back
+        q = []
+        for i, (a, l) in enumerate(((.12, 78), (-.40, 96), (-.92, 72), (-1.5, 54), (-2.2, 62), (-2.85, 46), (2.6, 40), (1.6, 34), (.8, 52))):
+            a += (0, .1, -.1)[v] * (1 if i % 2 else -1)
+            for d, m in ((.17, .62), (.09, .94), (-.09, .94), (-.17, .62)):
+                q.append((x + math.cos(a + d) * l * k * m, y + 10 + math.sin(a + d) * l * k * m * .8))
+            q.append((x + math.cos(a - .28) * 30 * k, y + 10 + math.sin(a - .28) * 26 * k))
+        p.shape(closed(q, 260), WHT, 8)
+        p.stroke([(x - 24, y + 16), (x + 4, y + 24), (x + 34, y + 12)], 10, COL, .3, .3)
+        for a, l, r in ((-.62, 116, 9), (-1.2, 94, 7), (-2.5, 84, 6)):
+            p.blot(polar((x, y + 8), a, l * k), r, COL, .2)
     else:
-        w = [at(-26, 4), at(-12, 18), at(0, 2), at(10, -16), at(25, -4)]
-        p.stroke(w, 15, INK, .15, .15, .05)
-        p.stroke(w, 6, COL if f else WHT, .15, .15, .05)
+        for i in range(4):
+            a = -.2 - .8 * i + R(-.2, .2)
+            p.blot(polar((x + 14, y + 6), a, R(70, 98)), R(5, 9), COL if i % 2 else INK, .2)
+        p.stroke([(x - 30, y + 34), (x + 6, y + 38), (x + 46, y + 33)], 8, COL, .4, .4, .08, dry=.5)
+    return p
+
+
+def thorn(f, v):
+    """a thorn of the cactus is shot off (+x is outwards), long and a little hooked: it flies, the air torn behind it · it sticks in the
+    floor and trembles · it lies there, soon gone"""
+    p = Page(270, 130, 750 + 10 * v + f, (160, 66))
+    x, y = p.c
+    R = p.rng.uniform
+    h = (7, -8, 5)[v]
+    if f == 0:
+        l = (112, 92, 104)[v]
+        z = [(x - l * .55, y + h * .4), (x - 6, y - h), (x + 70, y + h * 1.5)]
+        pr = [(0, .55), (.1, 1), (.5, .7), (1, .05)]
+        for b, a0 in ((-10, 40), (12, 58)):
+            p.stroke([(x - 66 - a0, y + b + R(-3, 3)), (x - l * .5, y + b * .5)], 9, INK if b > 0 else COL, .8, .15, .06, dry=.4)
+        p.stroke([(a + 1, b + 2) for a, b in z], 31, INK, press=pr, rough=.05, n=60)
+        p.stroke([(a, b) for a, b in z[:2]] + [(x + 56, y + h * 1.1)], 17, COL, press=pr, rough=.05, n=60)
+        p.stroke([(x - l * .42, y - 2), (x - 4, y - h - 3)], 5, WHT, .2, .5, n=20)
+    elif f == 1:
+        l = (86, 70, 80)[v]
+        at = turned((x + 40, y + 34), -.66 - .14 * (v - 1), 1.0)
+        z = [at(h, l), at(-h * .8, l * .5), at(0, -2)]
+        pr = [(0, .55), (.1, 1), (.5, .7), (1, .08)]
+        p.stroke(z, 30, INK, press=pr, rough=.05, n=60)
+        p.stroke(z[:2] + [at(0, 12)], 16, COL, press=pr, rough=.05, n=60)
+        for d in (-26, 26):
+            p.stroke([at(d, l * .56), at(d * 1.1, l * .92)], 8, INK, .4, .5, n=20)
+        for s in (-1, 1):
+            p.stroke([(x + 40 + s * 10, y + 37), (x + 40 + s * 36, y + 31)], 9, INK, .2, .7, n=20)
+    else:
+        z = [(x + 4, y + 26), (x + 30, y + 22), (x + 58, y + 30)]
+        p.stroke(z, 17, INK, press=[(0, .5), (.2, 1), (1, .05)], n=40)
+        p.stroke(z[:2] + [(x + 46, y + 26)], 7, COL, press=[(0, .5), (.2, 1), (1, .05)], n=40)
+    return p
+
+
+# --- the card is taken: paper streamers ----------------------------------------------------------------------------
+
+def conf(f, v):
+    """a bit of coloured paper that comes down: the one side · turned over. v: a long curl off the roll · a wave · a scrap torn out of a
+    page, its corner bent · a small curl"""
+    p = Page(176, 160, 710 + 10 * v + f, (88, 80))
+    c = p.c
+    at = turned(c, (.4, -.4, .2, 1.0)[v] + f * .7, 1.0, (1.0, .8)[f])
+    R = p.rng.uniform
+    if v == 0:                                         # wound like a spring: the near side in the colour, the inside white
+        n = 3
+        for i in range(n):
+            u = -44 + i * 32
+            p.stroke([at(u - 2, 18), at(u + 12, 26), at(u + 24, 6), at(u + 16, -20)], 19, INK, .08, .08, .05, n=40)
+            p.stroke([at(u - 1, 18), at(u + 12, 24), at(u + 23, 6), at(u + 16, -17)], 8, WHT, .08, .08, .05, n=40)
+        for i in range(n + 1):
+            u = -60 + i * 32
+            q = [at(u + 14, -20), at(u + 2, -24), at(u + 4, -2), at(u + 16, 20)] if i else [at(u - 4, 8), at(u + 2, 14), at(u + 14, 18)]
+            p.stroke(q, 23, INK, .08, .08, .05, n=40)
+            p.stroke(q, 11, COL, .08, .08, .05, n=40)
+    elif v == 1:
+        w = [at(-52, -6), at(-34, 14), at(-12, 6), at(4, -14), at(26, -10), at(40, 10), at(54, 4)]
+        p.stroke(w, 24, INK, .04, .04, .05)
+        p.stroke(w, 12, WHT if f else COL, .05, .05, .06)
+        if f:
+            p.stroke(w[2:5], 7, COL, .3, .3)
+    elif v == 2:
+        q = [at(-26, 18), at(-8, 24 + R(-2, 2)), at(4, 16), at(20, 21), at(27, 4), at(18, -8), at(22, -20), at(2, -24), at(-10, -16), at(-28, -20), at(-23, -2)]
+        p.poly_ink(jag(p, q, 2), COL if f else WHT, 6.5)
+        p.poly_ink([at(-28, -20), at(-23, -2), at(-8, -6), at(-10, -16)], WHT if f else COL, 4.5)
+    else:
+        w = [at(-26, 8), at(-14, 20), at(2, 10), at(-2, -8), at(-16, -6), at(-8, 8), at(14, 4), at(30, -12)]
+        p.stroke(w, 17, INK, .1, .1, .05)
+        p.stroke(w, 7, COL if f == 0 else WHT, .12, .12, .05)
     return p
 
 
@@ -1088,7 +1217,10 @@ BOOK = {
     "a_whir": (small(whir, .44), 2, 1, True),
     "a_horn": (small(horn, .32), 4, 2, False),
     "a_pop": (small(pop, .39), 4, 1, False),
-    "a_wheel": (small(wheel, .39), 5, 1, False),
+    "a_kite": (small(kite, .24), 3, 1, False),
+    "a_ktail": (small(ktail, .3), 2, 1, True),
+    "a_bow": (small(bow, .2), 3, 1, False),
+    "a_twine": (small(twine, .4), 1, 1, True),
     "a_key": (small(key, .38), 4, 1, False),
     "a_bubble": (small(bubble, .45), 3, 1, False),
     "a_bubpop": (small(bubpop, .38), 3, 1, False),
@@ -1099,5 +1231,7 @@ BOOK = {
     "a_tail": (small(tail, .38), 2, 1, True),
     "a_scrib": (small(scrib, .39), 3, 2, False),
     "a_shove": (small(shove, .38), 3, 3, False),
+    "a_splat": (small(splat, .3), 3, 3, False),
+    "a_thorn": (small(thorn, .32), 3, 3, False),
     "a_conf": (small(conf, .42), 2, 4, False),
 }
