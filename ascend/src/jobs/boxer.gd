@@ -1318,25 +1318,45 @@ func _fx_cine_begin(p: Player) -> void:
 	G.fx.dim(0.6)
 	G.fx.letterbox(true)
 	G.fx.base_zoom = 1.25
-	_fx_rope(p.position, 150.0, 30.0, 0.26)
+	_fx_rope(p.position, 164.0, 70.0, 0.24)
 
 
-## The rope of the ring, laid round him on the floor: it closes in on him (r1 < r0), or he throws it off.
+## The ropes of the ring, two of them one above the other, square round him: they close in on him (r1 < r0), or he
+## throws them off and they burst.
 func _fx_rope(at: Vector2, r0: float, r1: float, sec: float) -> void:
 	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
 		var out := r1 > r0
 		var r := lerpf(r0, r1, 1.0 - (1.0 - t) * (1.0 - t))
 		var f := (0 if t < 0.2 else (1 if t < 0.55 else (2 if t < 0.8 else 3))) if out else (1 if t < 0.5 else 0)
-		var w := lerpf(26.0, 46.0, clampf(r / 420.0, 0.0, 1.0))
-		var n := clampi(int(TAU * r / (w * 7.4)), 1, 7)                        # as many lengths of it as go round
-		for i in n:
-			var a := -PI * 0.5 + TAU * float(i) / float(n)
-			Brush.arc(ci, A_ROPE, f, 0, at, r, a, a + TAU / float(n), w, Pal.BOXER, 0.62), sec, true)
+		var w := lerpf(11.0, 21.0, clampf(r / 420.0, 0.0, 1.0))
+		for row in 2:
+			var up := Vector2(0.0, -8.0 - (9.0 + r * 0.07) * float(row))
+			for side in 4:
+				_draw_rope(ci, f, at + _corner(side) * r + up, at + _corner(side + 1) * r + up, w, r * 0.05), sec, true)
+
+
+static func _corner(i: int) -> Vector2:
+	match i & 3:
+		0: return Vector2(-1.05, 0.52)
+		1: return Vector2(0.94, 0.6)
+		2: return Vector2(1.0, -0.5)
+	return Vector2(-0.96, -0.56)
+
+
+## One rope from post to post, as many lengths of it as fit; it hangs through a little.
+static func _draw_rope(ci: CanvasItem, f: int, a: Vector2, b: Vector2, w: float, sag: float) -> void:
+	var n := clampi(roundi(a.distance_to(b) / (w * 7.8)), 1, 6)
+	var last := a
+	for i in n:
+		var u := float(i + 1) / float(n)
+		var q := a.lerp(b, u) + Vector2(0.0, sag * 4.0 * u * (1.0 - u))
+		Brush.line(ci, A_ROPE, f, 0, last, q, w, Pal.BOXER)
+		last = q
 
 
 func _fx_cine_grow(p: Player) -> void:
 	var at := p.to_world(p.j.hand(true) + p.j.weapon_dir(true) * 8.0)
-	G.fx.play(A_BURST, at, Vector2.RIGHT, 58.0, 0.3, {"col": Pal.BOXER})
+	G.fx.play(A_BURST, at, Vector2.RIGHT, 58.0, 0.3, {"col": Pal.BOXER, "under": true})
 	G.fx.shake(0.4)
 
 
