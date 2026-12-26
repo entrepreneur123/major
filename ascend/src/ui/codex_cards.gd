@@ -1,15 +1,15 @@
 class_name CodexCards
 ## Every augment card of the game as ONE flat list, for the codex (도감 · 증강).
 ##
-## The cards live where the game deals them from — Deck.STAT_CARDS, Prisms.LIST, each job's legacies()
-## and (once jobs have them) traits(). This file only READS those tables and turns each card into an
-## ENTRY the codex can show without knowing where it came from:
+## The cards live where the game deals them from — Deck.cards() (the plain stats and the rule cards),
+## Prisms.LIST, each job's legacies() and traits(). This file only READS those tables and turns each
+## card into an ENTRY the codex can show without knowing where it came from:
 ##   "id": String        "stat:atk" | "prism:twin" | "legacy:pirate:keg" | "trait:chain:<id>"
 ##   "kind": int         STAT | PRISM | LEGACY | TRAIT (the codex's filter)
 ##   "name": String
 ##   "rows": Array       [{"grade": int, "lines": Array[String]}, …] — what it does, one row per grade
 ##                       it can come in (a stat card: 일반 / 희귀 / 영웅 with that grade's numbers)
-##   "where": String     one line on how it is met ("능력치 강화 라운드", "닌자의 유산 · 스킬", "사슬꾼 전용")
+##   "where": String     one line on how it is met ("증강 라운드", "닌자의 유산 · 스킬", "사슬꾼 전용")
 ##   "detail": String    the longer text ("" when the card has none)
 ##   "job_id": StringName   the job it belongs to (&"" for stat cards and prisms)
 ##   "card": Dictionary  the least a card needs for CardArt.draw (kind, ids, build)
@@ -17,13 +17,13 @@ class_name CodexCards
 
 enum { ALL, STAT, PRISM, LEGACY, TRAIT }
 
-const FILTERS: Array[String] = ["전체", "능력치", "프리즘", "유산", "전용"]
+const FILTERS: Array[String] = ["전체", "강화", "프리즘", "유산", "전용"]
 const LEGACY_KIND := {"trait": "특성", "basic": "평타", "skill": "스킬"}
 
 
 static func all() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	for c: Dictionary in Deck.STAT_CARDS:
+	for c: Dictionary in Deck.cards():
 		var e := _stat(c)
 		if not e.is_empty():
 			out.append(e)
@@ -33,10 +33,8 @@ static func all() -> Array[Dictionary]:
 		var job := JobDB.proto(jid)
 		if job == null:
 			continue
-		if job.has_method(&"traits"):
-			for t: Variant in job.call(&"traits"):
-				if t is Dictionary:
-					out.append(_trait(jid, job, t))
+		for t: Dictionary in job.traits():
+			out.append(_trait(jid, job, t))
 		for l: Dictionary in job.legacies():
 			out.append(_legacy(jid, job, l))
 	return out

@@ -141,6 +141,9 @@ func pop_squash(x: float, y: float) -> void:
 	squash = Vector2(x, y)
 	_sq_vel = Vector2.ZERO
 	_sq_seen = squash
+	# shown on THIS frame: a blow can land after the body's own tick (a shot, a blast, a timer), and
+	# a body is not always drawn again by its tick (Enemy: THE DRAW BUDGET)
+	queue_redraw()
 
 
 ## Squash the body ALONG a hit: a sideways hit flattens it sideways (thin and tall), a hit up or
@@ -185,9 +188,14 @@ func _tick_reel(dt: float) -> void:
 		return
 	if _reel_vel == 0.0 and push.length_squared() > REEL_CARRY * REEL_CARRY:
 		return                    # thrown: it travels in the pose the blow gave it
-	var h := minf(dt, 0.02)
-	_reel_vel += (-REEL_K * _reel - REEL_C * _reel_vel) * h
-	_reel += _reel_vel * h
+	# A step longer than 0.02 s (a 30 fps frame) is taken in equal parts, so the spring keeps its pace
+	# in seconds at any frame rate (it used to run at 60 % of it there: the step was cut to 0.02 s).
+	# At 60 fps this is the one step it always was.
+	var parts := 1 if dt <= 0.02 else ceili(dt / 0.02)
+	var h := dt / float(parts)
+	for i in parts:
+		_reel_vel += (-REEL_K * _reel - REEL_C * _reel_vel) * h
+		_reel += _reel_vel * h
 	if absf(_reel) < 0.004 and absf(_reel_vel) < 0.08:
 		_reel = 0.0
 		_reel_vel = 0.0
@@ -208,6 +216,7 @@ func hit_blink(first: Color = Pal.LIGHT, second: Color = Pal.DARK, t_first: floa
 	_blink_b = t_second
 	_blink_col_b = second
 	_tone_refresh()
+	queue_redraw()                # the struck pose with it, whatever the draw budget had decided this frame
 
 
 ## World calls this instead of tick_body on frozen frames (real time).
@@ -376,10 +385,14 @@ func _tick_squash(dt: float) -> void:
 		squash = Vector2.ONE
 		_sq_vel = Vector2.ZERO
 	else:
-		var h := minf(dt, 0.02)
-		_sq_vel += (d * -SQUASH_K - _sq_vel * SQUASH_C) * h
-		squash += _sq_vel * h
-		squash = Vector2(clampf(squash.x, 0.4, 1.8), clampf(squash.y, 0.4, 1.8))
+		# in equal parts of at most 0.02 s (see _tick_reel): one step at 60 fps, two at 30
+		var parts := 1 if dt <= 0.02 else ceili(dt / 0.02)
+		var h := dt / float(parts)
+		for i in parts:
+			_sq_vel += (d * -SQUASH_K - _sq_vel * SQUASH_C) * h
+			squash += _sq_vel * h
+			squash = Vector2(clampf(squash.x, 0.4, 1.8), clampf(squash.y, 0.4, 1.8))
+			d = squash - Vector2.ONE
 	_sq_seen = squash
 
 

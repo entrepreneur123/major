@@ -239,7 +239,7 @@ static func owned(picks: Array, p: Player) -> Array[Item]:
 
 
 static func _stat_def(sid: String) -> Dictionary:
-	for c: Dictionary in Deck.STAT_CARDS:
+	for c: Dictionary in Deck.cards():
 		if String(c.id) == sid:
 			return c
 	return {}

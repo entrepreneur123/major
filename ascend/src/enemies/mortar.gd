@@ -8,6 +8,8 @@ extends Enemy
 ##           hero's movement (a random spread when they stand still). The arcing shell is a picture.
 ## It cannot defend itself: with the hero inside 170 px it stops firing, PACKS UP (0.8 s) and walks
 ## away. That is the punish window. Its blasts hurt nobody but the hero.
+## Every shell asks the director's law before it is fired (World.fair_circle): one that would close the
+## hero's last way out is put somewhere else, or not fired at all.
 
 const R_MIN := 380.0
 const R_MAX := 560.0
@@ -16,7 +18,7 @@ const LOST_R := 700.0            # the hero got this far from a deployed mortar:
 const DEPLOY := 0.6
 const PACK := 0.8
 const FIRST_SALVO := 0.35        # after the deploy finishes
-const SALVO_EVERY := 3.4
+const SALVO_EVERY := 3.4         # x Tune.tempo
 const SHELLS := 3
 const SHELL_GAP := 0.35
 const SHELL_R := 62.0
@@ -112,7 +114,7 @@ func _think_deployed(dt: float, d: float) -> void:
 		return
 	if G.t >= _next_salvo and want_token(true):
 		_shot = 0
-		_next_salvo = G.t + SALVO_EVERY
+		_next_salvo = G.t + tempo(SALVO_EVERY)
 		# poise: like any specialist's wind-up, a salvo cannot be flinched away from range
 		armor_until = maxf(armor_until, G.t + SHELL_GAP * float(SHELLS - 1) + 0.05)
 		set_state(&"salvo")
@@ -150,9 +152,35 @@ func _fire_shell(i: int) -> void:
 			dir = Mx.dir(_spread)
 		at += dir * G.rng.randf_range(LEAD_MIN, LEAD_MAX)
 	at = Mx.clamp_to_rect(at, Cfg.ARENA, Cfg.ARENA_PAD)
+	if i > 0 and not world.fair_circle(at, SHELL_R, SHELL_FALL):
+		# it would close his last way out: try other spots round him, else this shell stays in the tube
+		var found := false
+		for k in 3:
+			_spread += 2.1
+			var alt := Mx.clamp_to_rect(p.position + Mx.dir(_spread) * LEAD_MAX, Cfg.ARENA, Cfg.ARENA_PAD)
+			if world.fair_circle(alt, SHELL_R, SHELL_FALL):
+				at = alt
+				found = true
+				break
+		if not found:
+			return
 	var tele := world.hazard_circle(at, SHELL_R, SHELL_FALL, dmg, {"heavy": true, "knock": SHELL_KNOCK})
 	Sfx.play(&"keg_kick", 0.9, 0.7)
 	_air.append([tele, _fx_launch(at)])
+
+
+## Dug in, it cannot do anything else while it waits: among the shooters its salvo goes first.
+func bid_bonus() -> float:
+	return 2.0
+
+
+## The first shell of a salvo: on the hero.
+func plan(c: Telegraph) -> bool:
+	c.pos = world.player.position
+	c.r = SHELL_R
+	c.dur = SHELL_FALL
+	c.owner = null
+	return true
 
 
 func tick(dt: float) -> void:

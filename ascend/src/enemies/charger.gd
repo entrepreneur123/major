@@ -5,7 +5,10 @@ extends Enemy
 ## 480 × 44 lane toward the hero fills (locked at the start, cannot be flinched: `poise`) → charge
 ## down the lane at 690 px/s with armor: the BODY is the hit, once, knockback 160; the part of the
 ## lane still ahead of it stays lit → skid 1.2 s stunned, taking +30 % damage (the punish window)
-## → 4 s cooldown. Takes the "charge" attack-token slot: one charge at a time.
+## → 4 s cooldown. Takes a "charge" attack slot (World.charge_limit: one charge at a time, two late).
+## The lane is laid a little AHEAD of a hero who is walking (LEAD x the paw time x Enemy.smart(), never
+## more than LEAD_MAX px): it crosses where he is going, so "keep walking" is not the answer.
+## Loaded and not its turn, it paces along its run-up band to line up another lane instead of standing.
 ## Portrait: the lane starts on screen and is cut at the arena wall and at the edge of what the
 ## player can see (never shorter than "through the hero"), so the whole warning is visible when it
 ## appears, also when the charge runs along the long vertical axis.
@@ -22,7 +25,10 @@ const CHARGE_SPEED := 690.0
 const KNOCK := 160.0
 const SKID_TIME := 1.2
 const SKID_VULN := 0.3
-const COOLDOWN := 4.0
+const COOLDOWN := 4.0          # x Tune.tempo
+const LEAD := 0.7              # share of the paw time the lane is laid ahead of a walking hero (x smart())
+const LEAD_MAX := 110.0
+const PACE := 0.45             # speed share while it paces for another lane
 const NOSE := 30.0             # the hit leads the body centre by this much
 const VIEW_MARGIN := 30.0      # it only starts to paw this far inside the visible area
 
@@ -36,6 +42,9 @@ var _tele: Telegraph = null
 var _cd_until: float = 0.0
 var _close_t: float = 0.0
 var _moving: bool = false
+var _plan_dir: Vector2 = Vector2.RIGHT
+var _plan_len: float = 0.0
+var _pace_dir: float = 0.0     # +1 / -1: which way it paces round the hero while it waits its turn
 
 
 func setup() -> void:
@@ -77,11 +86,46 @@ func _think_idle(dt: float) -> void:
 		_close_t = _close_t + dt if d < RUN_MIN else maxf(0.0, _close_t - dt)
 		var near := RUN_MIN if _close_t < IMPATIENT else 0.0
 		if d >= near and d <= RUN_MAX and _view(VIEW_MARGIN).has_point(position):
+			# the lane crosses where he is going
+			var ahead := pl.position + (pl.vel * (PAW_TIME * LEAD * smart())).limit_length(LEAD_MAX)
+			var av := ahead - position
+			if av.length() > 40.0:
+				n = av.normalized()
 			var lane := _lane(n, d)
+			_plan_dir = n
+			_plan_len = lane
 			if lane >= minf(LANE_MIN, d) and want_token(false, true):
 				_start_paw(n, lane)
 				return
+			# not its turn: pace along the run-up band for another lane
+			_pace(dt, v, d)
 	_hold(dt, 1.0 if loaded else 0.6)
+	if _moving:
+		intent = &"lane"
+
+
+func _pace(dt: float, v: Vector2, d: float) -> void:
+	if d < 1.0:
+		return
+	if _pace_dir == 0.0:
+		_pace_dir = 1.0 if seed_id % 2 == 0 else -1.0
+	var tang := Vector2(-v.y, v.x) / d * _pace_dir
+	var to := Mx.clamp_to_rect(position + tang * move_speed() * PACE * dt, Cfg.ARENA, Cfg.ARENA_PAD + 20.0)
+	if not _view(VIEW_MARGIN).has_point(to) or to.distance_to(position) < move_speed() * PACE * dt * 0.5:
+		_pace_dir = -_pace_dir       # the wall, or out of the player's sight: turn round
+		return
+	position = to
+	_moving = true
+
+
+func plan(c: Telegraph) -> bool:
+	c.shape = Telegraph.Shape.STRIP
+	c.pos = position
+	c.dir = _plan_dir
+	c.length = _plan_len
+	c.width = LANE_W
+	c.dur = PAW_TIME * windup_mul()
+	return true
 
 
 ## keep_range() with the run-up band cut to what the player can really see (under the HUD and above
@@ -159,6 +203,12 @@ func _launch(t: Telegraph) -> void:
 	armor = true
 	push = Vector2.ZERO
 	_face(_dir)
+	lane_on = true
+	lane_from = _from
+	lane_dir = _dir
+	lane_len = _len
+	lane_w = LANE_W
+	lane_t0 = G.t
 	set_state(&"charge")
 	Sfx.play(&"charger_rush", 0.9)
 	_fx_launch()
@@ -194,8 +244,9 @@ func _ram(pl: Player) -> void:
 
 func _end_charge() -> void:
 	armor = false
+	lane_on = false
 	release_token()
-	_cd_until = G.t + SKID_TIME + COOLDOWN * (0.7 if affix == &"swift" else 1.0)
+	_cd_until = G.t + SKID_TIME + tempo(COOLDOWN) * (0.7 if affix == &"swift" else 1.0)
 	add_vuln(&"skid", SKID_VULN, SKID_TIME)
 	stun_t = maxf(stun_t, SKID_TIME)        # set directly: stun() would throw the skid state away
 	set_state(&"skid")
@@ -221,13 +272,19 @@ func stun(sec: float) -> void:
 		if was == &"charge" or was == &"paw":
 			_cd_until = maxf(_cd_until, G.t + 1.5)
 		armor = false
+		lane_on = false
 		_tele = null
 
 
 func on_flinch() -> void:
 	_tele = null
 	armor = false
+	lane_on = false
 	_moving = false
+
+
+func lane_speed() -> float:
+	return CHARGE_SPEED
 
 
 # ======== LOOK ========

@@ -7,9 +7,12 @@ const PATHS := {
 	&"chain": "res://src/jobs/chain.gd",
 	&"ninja": "res://src/jobs/ninja.gd",
 	&"pirate": "res://src/jobs/pirate.gd",
+	&"mage": "res://src/jobs/mage.gd",
+	&"knight": "res://src/jobs/knight.gd",
+	&"archer": "res://src/jobs/archer.gd",
 }
 ## Jobs offered at the stage-1 choice, in card order.
-const PLAYABLE: Array[StringName] = [&"chain", &"ninja", &"pirate"]
+const PLAYABLE: Array[StringName] = [&"chain", &"ninja", &"pirate", &"mage", &"knight", &"archer"]
 ## A job's grade (Rarity): how unusual it is. It colours the job's card and its codex page, and once
 ## there are more jobs than card slots it decides how often the card is dealt (Rarity.JOB_WEIGHT).
 ## An exotic weapon nobody else fights with is 프리즘; a plain soldier's trade is 일반.
@@ -18,12 +21,16 @@ const RARITY := {
 	&"chain": Rarity.PRISM,
 	&"ninja": Rarity.EPIC,
 	&"pirate": Rarity.RARE,
+	&"mage": Rarity.EPIC,
+	&"knight": Rarity.COMMON,
+	&"archer": Rarity.RARE,
 }
 ## The game is planned for JOB_GOAL jobs. The codex shows the ones that exist and, as closed slots,
 ## the next ones in line (name and grade only: nothing here is playable or promised in detail).
 const JOB_GOAL := 60
 const UPCOMING: Array[Dictionary] = [
-	{"name": "기사", "rarity": Rarity.COMMON},
+	{"name": "집행자", "rarity": Rarity.EPIC},
+	{"name": "메딕", "rarity": Rarity.RARE},
 ]
 
 

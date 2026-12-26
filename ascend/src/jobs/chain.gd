@@ -55,6 +55,7 @@ const T_WHIRL_B := 0.52
 const T_SLAM := 0.44
 const T_SLAM2 := 0.53
 
+const TR_BRACE := 0.50           # 전용 회전 방어: damage cut while the storm winds up
 const SK_DUR := 1.7
 const SK_T_SLAM := 0.643
 const SK_TICKS: Array[float] = [0.13, 0.19, 0.25, 0.31, 0.37, 0.43, 0.49]
@@ -404,7 +405,7 @@ func _init() -> void:
 	tags = "중거리 / 광역 / 제압"
 	tagline = "멀리서 크게 휘둘러 쓸어버린다."
 	glyph = "사"
-	base_stats = {"max_hp": 105.0, "atk": 9.5, "aspd": 1.0, "move": 250.0, "def": 0.04, "crit": 0.08, "crit_dmg": 1.5}
+	base_stats = {"max_hp": 96.0, "atk": 9.5, "aspd": 1.0, "move": 250.0, "def": 0.04, "crit": 0.08, "crit_dmg": 1.5}
 	skill_label = "쇠사슬 폭풍"
 	skill_icon = &"chain_storm"
 	skill_cd = 9.0
@@ -1008,7 +1009,7 @@ func awaken(p: Player) -> void:
 		return
 	awakened = true
 	var s := p.stats
-	s.add_base(&"max_hp", 20.0)
+	s.add_base(&"max_hp", 90.0)
 	s.add_base(&"atk", float(s.base[&"atk"]) * 0.20)
 	s.add_base(&"aspd", 0.10)
 	s.add_base(&"area", 0.15)
@@ -1071,6 +1072,24 @@ func _cine_end(_p: Player, _interrupted: bool) -> void:
 
 
 # --- legacies (taken as a sub job) -----------------------------------------------------------------------------
+
+func traits() -> Array[Dictionary]:
+	return [
+		{
+			"id": &"brace", "name": "회전 방어", "group": "방", "build": "생존", "rarity": Rarity.RARE,
+			"desc": "폭풍을 돌리는 동안 받는 피해 -50%",
+			"detail": "쇠사슬 폭풍을 쓰고 내려찍기 전까지 받는 피해가 절반이 된다.",
+		},
+	]
+
+
+func on_trait(p: Player, trait_id: StringName) -> void:
+	match trait_id:
+		&"brace":
+			p.on(&"pre_hurt", func(h: Hit) -> void:
+				if p.acting() and p.act.get("id", &"") == &"chain_storm" and p.act_frac() < SK_T_SLAM:
+					h.amount *= 1.0 - TR_BRACE, &"trait")
+
 
 func legacies() -> Array[Dictionary]:
 	return [

@@ -158,6 +158,24 @@ func awaken_cinematic(_p: Player) -> float:
 	return 0.0
 
 
+## Awakening FORMS. A job whose awakening is a choice returns one entry per form ([] = one awakening):
+##   {"id": StringName, "name": String, "title": String, "tagline": String, "lines": Array[String],
+##    "icon": StringName (SkillIcons id), "accent": Color}
+## The Director deals them as cards on the augment screen (no reroll for that hand), calls
+## set_awaken_form() with the chosen id and then goes on as with any awakening: awaken_cinematic(),
+## awaken(). The pick is recorded and saved as "awaken:<id>". `--form=<id>` chooses it in tests.
+func awaken_forms() -> Array[Dictionary]:
+	return []
+
+
+var awaken_form: StringName = &""
+
+
+## Called BEFORE awaken_cinematic() / awaken() (and before a picture of the awakened hero is drawn).
+func set_awaken_form(id: StringName) -> void:
+	awaken_form = id
+
+
 ## Three short bullets for the job card.
 func card_lines() -> Array[String]:
 	return []
@@ -166,6 +184,36 @@ func card_lines() -> Array[String]:
 ## Bullets for the awakening panel.
 func awaken_lines() -> Array[String]:
 	return []
+
+
+## JOB-ONLY AUGMENTS (전용 증강), dealt in the TRAIT rounds (Cfg.round_for) while this is the MAIN job.
+## Each one changes how THIS job's own trait, basic or skill works. Each entry:
+##   { "id": StringName, "name": String (plain words), "desc": String (≤ 30자, one complete line),
+##     "detail": String (≤ 60자, the exact rule with its numbers), "rarity": int (Rarity.RARE default),
+##     "build": String (a Growth build word, "" = none), "group": "공" | "방" | "유" }
+## Taking one calls take_trait(). The job reads has_trait(&"id") where the rule applies, or registers
+## hooks in on_trait() (owner id &"trait"). It must keep working after the awakening. Taken once per run.
+func traits() -> Array[Dictionary]:
+	return []
+
+
+var traits_on: Array[StringName] = []
+
+
+func has_trait(trait_id: StringName) -> bool:
+	return trait_id in traits_on
+
+
+func take_trait(p: Player, trait_id: StringName) -> void:
+	if trait_id in traits_on:
+		return
+	traits_on.append(trait_id)
+	on_trait(p, trait_id)
+
+
+## Called once when a job-only augment is taken: hooks, base stats, state.
+func on_trait(_p: Player, _trait_id: StringName) -> void:
+	pass
 
 
 ## What another main job can inherit from this job as its sub-job. Each entry:

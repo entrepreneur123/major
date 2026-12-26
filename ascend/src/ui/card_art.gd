@@ -24,7 +24,8 @@ class_name CardArt
 enum { NO = -1, INK, WHT, PAL, MID, ACC, ACP, GLD }
 
 const PER := 6                       # samples per control segment
-const ACCENTS: Dictionary = {&"chain": Pal.CHAIN, &"ninja": Pal.NINJA, &"pirate": Pal.PIRATE}
+const ACCENTS: Dictionary = {&"chain": Pal.CHAIN, &"ninja": Pal.NINJA, &"pirate": Pal.PIRATE, &"mage": Pal.MAGE,
+	&"knight": Pal.KNIGHT, &"archer": Pal.ARCHER}
 ## A card with no picture of its own borrows the picture of the build it feeds (Deck's "build"), so a
 ## new card is never a blank: it reads as "one of the 치명 cards" until its own picture is drawn.
 const BUILD_ART: Dictionary = {
@@ -159,7 +160,12 @@ static func figure(ci: CanvasItem, job_id: StringName, at: Vector2, s: float, t:
 
 ## The cached job instance (and its pose buffers) the figure of `job_id` is drawn with.
 static func fig_of(job_id: StringName, awakened: bool = false) -> Fig:
-	var key := String(job_id) + ("+" if awakened else "")
+	# A job whose awakening is a choice (Job.awaken_forms) is shown in the form the hero took, and in
+	# its first form where nobody has chosen (the codex).
+	var form := &""
+	if awakened and G.player != null and is_instance_valid(G.player) and G.player.job != null and G.player.job.id == job_id:
+		form = G.player.job.awaken_form
+	var key := String(job_id) + ("+" + String(form) if awakened else "")
 	if _figs.has(key):
 		return _figs[key]
 	var f: Fig = null
@@ -169,6 +175,12 @@ static func fig_of(job_id: StringName, awakened: bool = false) -> Fig:
 			f = Fig.new()
 			f.job = job
 			if awakened:
+				if form == &"":
+					var forms := job.awaken_forms()
+					if not forms.is_empty():
+						form = StringName(String(forms[0].get("id", "")))    # nobody chose: the first form
+				if form != &"":
+					job.set_awaken_form(form)
 				wake(job)
 			Rig.copy(f.pose, job.stance)
 			Rig.solve(f.pose, f.j)

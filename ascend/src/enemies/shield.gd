@@ -11,6 +11,9 @@ extends Enemy
 ## Loop: advance shield-first → hero inside BASH_RANGE and in front: wind up BASH_WINDUP (sector,
 ## super armor, shield direction locked) → bash (knockback 120) → shield lowered for DOWN_TIME
 ## (the punish window: no guard at all).
+## It walks IN FRONT OF A RANGED FRIEND: if one fights nearby (WARD_R of the hero), the shield comes at the
+## hero along the line from that friend, so it stands between the two all the way in and its guarded arc
+## covers the shooter. No ranged friend: straight at the hero, as before.
 
 const FRONT_HALF_DEG := 70.0     # guarded arc: ± this around the shield direction
 const BLOCK_MULT := 0.3          # a blocked hit deals 30 % (−70 %)
@@ -28,6 +31,8 @@ const BASH_WINDUP := 0.65
 const BASH_KNOCK := 120.0
 const BASH_TIME := 0.14          # the shove itself (after the strike frame)
 const DOWN_TIME := 1.0           # shield lowered after a bash
+const WARD_R := 560.0            # a ranged friend this close to the hero is one to walk in front of
+const COVER := 120.0             # the point on the hero → friend line it makes for first (px from the hero)
 
 var _guard: Vector2 = Vector2(0.8, 0.6)   # WORLD direction the shield points (unit)
 var _aim: Vector2 = Vector2.RIGHT         # locked bash direction
@@ -87,14 +92,51 @@ func _think_idle(dt: float) -> void:
 	if G.t < _down_until:
 		return                      # shield lowered after the bash: stands open, does not turn
 	_turn(v, dt)
+	var ward := _ward() if smart() > 0.0 else null
 	if d > BASH_RANGE - 6.0:
-		walk_to(world.player.position, dt)
+		var goal := world.player.position
+		intent = &"close"
+		if ward != null and d > COVER + 20.0:
+			# make for the line between the hero and the friend it covers, then come in along it
+			var w := ward.position - goal
+			var cover := goal + w.normalized() * minf(COVER, w.length() * 0.5)
+			if cover.distance_to(position) > 26.0:
+				goal = cover
+				intent = &"guard"
+		walk_to(goal, dt)
 		_walk += move_speed() * dt
 	else:
 		separate(dt)
 		face_player()
 		if absf(_guard.angle_to(v)) <= deg_to_rad(ALIGN_DEG) and want_token():
 			_start_bash()
+		elif ward != null and (ward.position - position).dot(v) < 0.0:
+			intent = &"guard"       # no turn yet: it holds the line in front of its shooter
+
+
+## The ranged friend to walk in front of: the nearest one to the hero that is in the fight.
+func _ward() -> Enemy:
+	var pp := world.player.position
+	var best: Enemy = null
+	var best_d := WARD_R * WARD_R
+	for o: Enemy in world.enemies:
+		if o.dead or o.posted or EnemyDB.role(o.kind) != &"ranged":
+			continue
+		var d2 := o.position.distance_squared_to(pp)
+		if d2 < best_d:
+			best_d = d2
+			best = o
+	return best
+
+
+func plan(c: Telegraph) -> bool:
+	c.shape = Telegraph.Shape.SECTOR
+	c.pos = position
+	c.r = BASH_REACH
+	c.dir = _guard
+	c.half = deg_to_rad(BASH_HALF_DEG)
+	c.dur = BASH_WINDUP * windup_mul()
+	return true
 
 
 func _turn(v: Vector2, dt: float) -> void:

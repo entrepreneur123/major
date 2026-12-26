@@ -3,7 +3,7 @@ extends UiScreen
 ## home screen.
 ##
 ##     도감
-##     [ 적 9/14 ][ 직업 3/60 ][ 증강 37 ]
+##     [ 적 9/14 ][ 직업 4/60 ][ 증강 43 ]
 ##     ╭────╮╭────╮╭────╮╭────╮      a tile per enemy, in the order they first appear: the game's own
 ##     │ fig ││ fig ││ ?  ││ ?  │      figure and its name — or "?" and the round it is first met in
 ##     ╰────╯╰────╯╰────╯╰────╯      (an enemy enters the codex when it is met: Save.meet_enemy)
@@ -16,7 +16,7 @@ extends UiScreen
 ##              do, what its awakening changes, and what it hands down as a second job
 ##
 ##   a card     its picture, the grades it comes in with each grade's numbers, how it is met, and
-##              the long text when it has one. The cards can be narrowed by kind (능력치 / 프리즘 /
+##              the long text when it has one. The cards can be narrowed by kind (강화 / 프리즘 /
 ##              유산 / 전용); a kind with no card yet has no chip.
 ##
 ## The job tab also says how far the roster is: the jobs that exist, then the next one in line as a

@@ -2,6 +2,10 @@ extends Enemy
 ## 슬라임 — the simplest enemy and the REFERENCE for writing one.
 ## Loop: hop toward the player → squash (telegraph a circle on the player's position) → leap →
 ## land hit → rest flat.
+## Without a turn it does not hop round and round: it hops to ITS OWN place in the ring round the hero
+## (Enemy.ring_move), so a rabble of them comes at him from all sides, each ready to leap from there.
+## From round 4 the leap is thrown a little ahead of a hero who is walking (never more than LEAD_MAX px:
+## the circle on the ground is where it lands, as always).
 
 ## ONE-SCREEN COURT: in a formation it waits at its post (Enemy base) and then comes on in hops. No
 ## two slimes hop alike — pause and hop length are spread by seed, so a row breaks up into a rabble
@@ -12,7 +16,9 @@ const ATTACK_RANGE := 140.0
 const WINDUP := 0.5
 const LEAP_TIME := 0.4
 const HIT_R := 34.0
-const WAIT_RING := 96.0          # hops round the hero at about this distance while it waits its turn
+const WAIT_RING := 96.0          # its place in the ring round the hero is about this far from him
+const LEAD := 0.6                # share of the wind-up the leap is thrown ahead of a walking hero (x smart())
+const LEAD_MAX := 48.0
 
 var _hop_from: Vector2
 var _hop_to: Vector2
@@ -20,6 +26,7 @@ var _leap_to: Vector2
 var _tele: Telegraph
 var _pause: float = 0.25         # rest between two hops (by seed)
 var _reach: float = 1.0          # hop length multiplier (by seed)
+var _hop_why: StringName = &""   # what the running hop is for (Enemy.intent)
 
 
 func setup() -> void:
@@ -32,27 +39,35 @@ func setup() -> void:
 func think(dt: float) -> void:
 	match state:
 		&"idle":
+			intent = _hop_why
 			# small pause between hops
 			if st >= _pause:
 				var d := dist_to_player()
+				_leap_to = _leap_point()
 				if d <= ATTACK_RANGE and want_token():
-					_leap_to = world.player.position
 					_tele = warn_circle(_leap_to, HIT_R, WINDUP, dmg, {"then": _landed})
 					set_state(&"windup")
 				else:
 					_hop_from = position
 					var v := to_player()
 					var step := minf(HOP_DIST * _reach, maxf(d - 90.0, 30.0))
-					if not token and d < ATTACK_RANGE:
-						# waiting for a turn: hop round the hero, drifting back out to the waiting ring
-						# so a crowd of them forms a loose circle instead of a pile on his feet
-						var side := v.orthogonal() * (1.0 if seed_id % 2 == 0 else -1.0)
-						v = side.normalized() - v.normalized() * clampf((WAIT_RING - d) / 60.0, -0.4, 0.8)
-						step = 64.0 * _reach
-					_hop_to = Mx.clamp_to_rect(position + v.normalized() * step, Cfg.ARENA, Cfg.ARENA_PAD)
+					_hop_why = &"close"
+					if d < ATTACK_RANGE:
+						# no turn yet: hop to its own place round the hero — the others take theirs, so
+						# they come at him from all sides — and be ready to leap from there
+						v = ring_move(WAIT_RING, smart())
+						step = 64.0 * _reach * v.length()
+						_hop_why = &"flank"
 					face_player()
-					set_state(&"hop")
+					if step > 8.0:
+						_hop_to = Mx.clamp_to_rect(position + v.normalized() * step, Cfg.ARENA, Cfg.ARENA_PAD)
+						set_state(&"hop")
+					else:
+						# on its place: it stays crouched there and asks again every step
+						_hop_why = &"wait"
+						squash = Vector2(1.0 + 0.06 * sin(G.t * 9.0 + float(seed_id % 7)), 1.0 - 0.06 * sin(G.t * 9.0 + float(seed_id % 7)))
 		&"hop":
+			intent = _hop_why
 			var u := clampf(st / (HOP_EVERY * 0.55), 0.0, 1.0)
 			position = _hop_from.lerp(_hop_to, u)
 			z = sin(u * PI) * 26.0
@@ -76,6 +91,23 @@ func think(dt: float) -> void:
 		&"rest":
 			if st >= 0.8:
 				set_state(&"idle")
+
+
+## Where the leap lands: on the hero; from round 4 a little ahead of where he is walking.
+func _leap_point() -> Vector2:
+	var p := world.player
+	var at := p.position
+	var k := smart()
+	if k > 0.0:
+		at += (p.vel * (WINDUP * LEAD * k)).limit_length(LEAD_MAX)
+	return Mx.clamp_to_rect(at, Cfg.ARENA, Cfg.ARENA_PAD)
+
+
+func plan(c: Telegraph) -> bool:
+	c.pos = _leap_to
+	c.r = HIT_R
+	c.dur = WINDUP
+	return true
 
 
 ## Called by the telegraph when it fires (hit or miss).

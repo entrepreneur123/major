@@ -8,7 +8,10 @@ extends Enemy
 ##   SLASH,
 ##   EXPOSED  1.1 s: stunned pose, takes +25 % damage. This is the punish window,
 ##   then it hops back and prowls again. At least 3 s between two attacks.
-## Only ONE stalker may be between vanish and slash: it holds the "charge" attack token for that time.
+## Between vanish and slash it holds a "charge" attack slot (World.charge_limit: one at a time, two late).
+## It picks its moment: its turn comes sooner while someone else is winding up (the hero is busy). And it
+## never appears where the hero could not walk out any more: it asks the director's law at the moment it
+## comes out (World.fair_sector), takes the other side if that one is fair, and else stays its hand.
 ## It is untargetable ONLY while vanished.
 
 const RING_MIN := 260.0
@@ -26,7 +29,8 @@ const SLASH_KNOCK := 48.0
 const SLASH_T := 0.14            # follow-through before it slumps
 const EXPOSED := 1.1
 const EXPOSED_MULT := 1.25
-const COOLDOWN := 3.0
+const COOLDOWN := 3.0            # x Tune.tempo
+const BUSY_BID := 1.5            # seconds of waiting it is worth that somebody else is winding up (x smart())
 const HOP_DIST := 150.0
 const HOP_TIME := 0.32
 const HOP_H := 34.0
@@ -105,6 +109,7 @@ func _think_prowl(dt: float) -> void:
 	var before := position
 	circle_player(_ring, dt, PROWL_SPEED)
 	_step += position.distance_to(before) * 0.09
+	intent = &"prowl"
 	if dist_to_player() <= RING_MAX + 60.0:
 		_prowl_t += dt
 	if _prowl_t >= _prowl_need and G.t >= _next_at and want_token(false, true):
@@ -123,7 +128,7 @@ func _vanish() -> void:
 	targetable = false
 	_from = position
 	_side = -float(world.player.facing)
-	_next_at = G.t + COOLDOWN
+	_next_at = G.t + tempo(COOLDOWN)
 	z = 0.0
 	vz = 0.0
 	push = Vector2.ZERO
@@ -144,7 +149,24 @@ func _think_vanish() -> void:
 	var dest := _behind(p)
 	position = _from.lerp(dest, Mx.ease(Mx.E.IN_OUT_QUAD, clampf(st / VANISH, 0.0, 1.0)))
 	if st >= VANISH:
-		_appear(dest)
+		var aim := p.position - dest
+		if world.fair_sector(dest, REACH, aim, HALF_DEG, WINDUP, self):
+			_appear(dest)
+			return
+		_side = -_side
+		var other := _behind(p)
+		if other.distance_to(dest) > 20.0 and world.fair_sector(other, REACH, p.position - other, HALF_DEG, WINDUP, self):
+			_appear(other)
+			return
+		# no fair place to strike from: it comes out where it is, without the blow, and prowls on
+		position = dest
+		_show()
+		release_token()
+		_next_at = G.t + 1.2
+		_rolled = false
+		set_state(&"idle")
+		Sfx.play(&"blink", 0.6, 0.9)
+		_fx_appear()
 
 
 ## The point 70 px behind the hero (in front of them when their back is against the wall).
@@ -176,7 +198,7 @@ func _appear(at: Vector2) -> void:
 func _slashed(landed: bool) -> void:
 	_tele = null
 	release_token()
-	_next_at = G.t + COOLDOWN
+	_next_at = G.t + tempo(COOLDOWN)
 	_exposed_from = G.t + SLASH_T
 	_exposed_until = _exposed_from + EXPOSED
 	_hop_due = true
@@ -195,6 +217,25 @@ func _start_hop() -> void:
 	set_state(&"hop")
 	Sfx.play(&"enemy_leap", 0.5, 1.3)
 	_fx_hop()
+
+
+## The fan it will swing after the vanish, from behind the hero as he stands now.
+func plan(c: Telegraph) -> bool:
+	var p := world.player
+	_side = -float(p.facing)
+	var at := _behind(p)
+	var v := p.position - at
+	c.shape = Telegraph.Shape.SECTOR
+	c.pos = at
+	c.r = REACH
+	c.dir = v.normalized() if v.length() > 2.0 else Vector2(-_side, 0.0)
+	c.half = deg_to_rad(HALF_DEG)
+	c.dur = VANISH + WINDUP
+	return true
+
+
+func bid_bonus() -> float:
+	return BUSY_BID * smart() if world.winding() > 0 else 0.0
 
 
 func exposed() -> bool:

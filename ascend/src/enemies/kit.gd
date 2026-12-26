@@ -190,16 +190,24 @@ static func _blob(ci: CanvasItem, shape: PackedVector2Array, base: Vector2, half
 	_ms = sin(rot)
 	var bx := base.x
 	var by := base.y + _my
-	var plain := rot == 0.0
-	for i in n:
-		var u := shape[i]
-		var yy := u.y * _mh
-		var x := u.x * _mw - lean * yy + bend * u.y * u.y
-		if plain:
-			_buf[i] = Vector2(bx + x, by + yy)
-		else:
-			var y := _my + yy
-			_buf[i] = Vector2(bx + x * _mc - y * _ms, base.y + x * _ms + y * _mc)
+	var mw := _mw                # locals: the loop below reads them once per point
+	var mh := _mh
+	if rot == 0.0:
+		for i in n:
+			var u := shape[i]
+			var yy := u.y * mh
+			_buf[i] = Vector2(bx + (u.x * mw - lean * yy + bend * u.y * u.y), by + yy)
+	else:
+		var mc := _mc
+		var ms := _ms
+		var my := _my
+		var b0 := base.y
+		for i in n:
+			var u := shape[i]
+			var yy := u.y * mh
+			var x := u.x * mw - lean * yy + bend * u.y * u.y
+			var y := my + yy
+			_buf[i] = Vector2(bx + x * mc - y * ms, b0 + x * ms + y * mc)
 	Ink.poly(ci, _buf, at(0.0, -0.5), fill_c, n, FILL_SKIP)
 	Ink.loop(ci, _buf, lw, line_c, n)
 

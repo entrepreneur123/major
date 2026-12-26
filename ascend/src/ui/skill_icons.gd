@@ -122,6 +122,16 @@ static func draw(ci: CanvasItem, id: StringName, rect: Rect2, ink: Color, accent
 # --- authoring ---------------------------------------------------------------------------------------
 # Build time only (once, at the first draw): these may allocate.
 
+## 기사: &"knight_<skill>" and its awakened picture (none yet: the button falls back to &"generic").
+static func _build_knight() -> void:
+	pass
+
+
+## 궁수: &"archer_<skill>" and its awakened picture.
+static func _build_archer() -> void:
+	pass
+
+
 static func _begin() -> void:
 	_cur = []
 
@@ -413,6 +423,60 @@ static func _build() -> void:
 	_keg(tr, 0.74, to, true)
 	_spark(Vector2(0.31, -0.8).rotated(tr) * 0.74 + to + Vector2(0.08, -0.1), 0.2, 0.7)
 	_end(&"sub_keg", Pal.PIRATE)
+
+	# --- 마법사 · 마력 폭발: the staff, and its orb going off ------------------------------------------------
+	_begin()
+	var oc := Vector2(0.2, -0.26)
+	_swoosh(_arc(oc, 0.7, -128.0, -52.0, 12), R_ACCENT, 2.2)
+	_swoosh(_arc(oc, 0.7, -20.0, 52.0, 12), R_ACCENT, 2.2)
+	_swoosh(_arc(oc, 0.7, 158.0, 226.0, 12), R_ACCENT, 2.2)
+	_line(PackedVector2Array([Vector2(-0.7, 0.86), Vector2(-0.06, 0.04)]), R_INK, 1.7)
+	_blob(_squircle(oc, 0.36, 0.36, 2.0, 0.0, 28), R_ACCENT, R_INK, 1.0)
+	_dot(oc + Vector2(0.11, -0.12), 0.09, R_PAPER)
+	_end(&"mage_blast", Pal.MAGE)
+
+	# 불의 마법사 · 불덩이: a ball of fire coming down (its tongues trail up behind it)
+	_begin()
+	var f_up := Vector2(0.52, -0.854)                       # the way the tongues point: up and back
+	var f_ax := Vector2(-f_up.y, f_up.x)
+	var f_ctrl: Array = [
+		Vector2(0.0, -0.52), Vector2(0.48, -0.32), Vector2(0.66, 0.16), Vector2(0.52, 0.62), Vector2(0.62, 1.1), Vector2(0.26, 0.86),
+		Vector2(0.1, 1.72), Vector2(-0.14, 0.98), Vector2(-0.52, 1.34), Vector2(-0.5, 0.66), Vector2(-0.66, 0.16), Vector2(-0.48, -0.32),
+	]
+	var f_out := PackedVector2Array()
+	var f_in := PackedVector2Array()
+	var f_at := Vector2(-0.24, 0.3)
+	for q in _cr(f_ctrl, true, 4):
+		f_out.append(f_at + (f_ax * q.x + f_up * q.y) * 0.7)
+		f_in.append(f_at + (f_ax * q.x * 0.9 + f_up * (q.y * 0.62 - 0.06)) * 0.4)
+	_blob(f_out, R_ACCENT, R_INK, 1.0)
+	_blob(f_in, R_PAPER, R_NONE, 1.0)
+	_line(PackedVector2Array([Vector2(0.5, -0.1), Vector2(0.8, -0.6)]), R_INK, 0.9, 0.3)
+	_line(PackedVector2Array([Vector2(-0.3, -0.62), Vector2(-0.06, -0.98)]), R_INK, 0.9, 0.3)
+	_end(&"mage_fire", Pal.MAGE_FIRE)
+
+	# 얼음의 마법사 · 얼음 기둥: three pillars of ice standing out of the floor (straight edges only)
+	_begin()
+	_blob(PackedVector2Array([Vector2(-0.74, 0.8), Vector2(-0.36, 0.8), Vector2(-0.4, 0.14), Vector2(-0.7, -0.34), Vector2(-0.9, 0.2)]), R_ACCENT, R_INK, 1.0)
+	_blob(PackedVector2Array([Vector2(0.4, 0.8), Vector2(0.78, 0.8), Vector2(0.92, 0.3), Vector2(0.74, -0.18), Vector2(0.44, 0.22)]), R_ACCENT, R_INK, 1.0)
+	_blob(PackedVector2Array([Vector2(-0.24, 0.8), Vector2(0.26, 0.8), Vector2(0.34, -0.3), Vector2(0.04, -0.94), Vector2(-0.32, -0.36)]), R_ACCENT, R_INK, 1.0)
+	_line(PackedVector2Array([Vector2(-0.08, -0.52), Vector2(-0.1, 0.44)]), R_PAPER, 0.8)
+	_line(PackedVector2Array([Vector2(-0.68, -0.02), Vector2(-0.64, 0.46)]), R_PAPER, 0.6)
+	_line(PackedVector2Array([Vector2(0.7, 0.12), Vector2(0.62, 0.52)]), R_PAPER, 0.6)
+	_line(PackedVector2Array([Vector2(-0.96, 0.82), Vector2(0.96, 0.82)]), R_INK, 1.0)
+	_end(&"mage_ice", Pal.MAGE_ICE)
+
+	# 번개의 마법사 · 번개 폭풍: one bolt coming down, two more beside it (jagged lines only)
+	_begin()
+	_line(PackedVector2Array([Vector2(-0.6, -0.9), Vector2(-0.84, -0.38), Vector2(-0.58, -0.4), Vector2(-0.8, 0.12)]), R_INK, 1.0, 0.5)
+	_line(PackedVector2Array([Vector2(0.86, -0.5), Vector2(0.66, 0.02), Vector2(0.9, 0.0), Vector2(0.7, 0.56)]), R_INK, 1.0, 0.5)
+	_blob(PackedVector2Array([Vector2(0.06, -0.96), Vector2(0.54, -0.96), Vector2(0.16, -0.14), Vector2(0.5, -0.14), Vector2(-0.3, 0.96),
+		Vector2(-0.08, 0.1), Vector2(-0.46, 0.1)]), R_ACCENT, R_INK, 1.0)
+	_line(PackedVector2Array([Vector2(0.24, -0.78), Vector2(-0.1, -0.08)]), R_PAPER, 0.6)
+	_end(&"mage_bolt", Pal.MAGE_BOLT)
+
+	_build_knight()
+	_build_archer()
 
 	# --- unknown skill: one cut and the flash where it lands (no id uses it today) -----------------------
 	_begin()

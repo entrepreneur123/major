@@ -26,6 +26,17 @@ extends Node
 ##   --stop-stage=N          quit once stage N is cleared
 ##   --bot-debug             draw what the bot believes (aware threats, plan, target) for screenshots
 ##   --bot-log               print one "BOTHIT ..." line per damage instance
+##   --tune=HP,DMG,TEMPO,SPEED,SLOTS   set the five difficulty dials (Tune.apply) for a soak of a mode
+##   --bot-nopick=N          the card screen of round N is closed without a card (for "what is one pick
+##                           worth" runs: --stage=N --grant=ID --bot-nopick=N against the same without --grant)
+##   --bot-undying           a damage PROFILE run: whenever the hero is under half health he is filled up
+##                           again (counted in "refills"), so one run shows what every round costs in
+##                           health, whatever the build. Not a balance result: nobody dies in it.
+##   --bot-picks=human|random   who chooses the augment cards on the card screens (needs --botui):
+##       human (default)  the bot, the way a person would: see _pick_card() — a higher tier, a card
+##                        that fits the build and, when hurt, a defensive card are more likely; the
+##                        better the player (--bot-skill) the more deliberate the choice
+##       random           the Director's own test choice: any card of the hand with the same odds
 ##
 ## What it understands (everything the game can show on the ground):
 ##   Telegraph circles / sectors / strips, strips and circles that TRACK and lock late, telegraphs
@@ -34,6 +45,15 @@ extends Node
 ##   enemy projectiles. Every decision scores candidate moves against ALL of them at once, plus the
 ##   arena walls.
 ##
+## RANGED JOBS. A job whose auto-attack reaches further than RANGED_FROM px (Job.engage_range) is played
+## the way a person plays a ranged hero: hold near the far end of the reach and shoot from there, give
+## ground to whatever closes in (toward where the room is, never into a corner), step out of a warning
+## at once (he shoots on the walk: there is no swing to finish first), and spend the skill on the pack
+## around the target, never with something already on him. The sloppy moods (_mash) walk up, stand
+## and watch, and only back off from what is in their face.
+## Nothing in it names a job: it is driven by the job's ranges only, and a melee job never enters that
+## code (every new branch is behind `_ranged`, and none of them draws from the bot's dice).
+##
 ## The bot thinks once per WORLD STEP (not per rendered frame): it rides a tiny entry in
 ## `world.extras`, so `--fast=N` does not change how it plays.
 ##
@@ -41,9 +61,13 @@ extends Node
 ##   end stage time kills best_combo hp max_hp dmg_taken job awakened picks stage_times frames seed
 ##   missing_sfx  +  skill dodges hp_min hp_min_pct hits iframe_dodges dmg_by_stage [[stage, dmg]..]
 ##   (dodges and iframe_dodges are always 0 now: kept so older result tables still parse)
+##   dmg_by_stage_kind {"stage": {kind: dmg}}   (what dealt the damage of each round)
 ##   dmg_by_kind {kind: dmg} (kind = EnemyDB kind of the attacker, "volatile" = elite death blast,
 ##   "hazard" = ownerless circle of unknown origin, "unknown" = could not tell)  threats
 ##   {seen, reacted, blind}
+##   hp_by_stage [[stage, share of max health when the round opened]..]   killer (the kind that dealt
+##   the last blow of a run that ended in death, "" otherwise)   tune [hp, dmg, tempo, speed, slots]
+##   healed (health given back during the run, in points)   picker ("human" | "random")
 
 const PLAN_DT := 0.05                    # world seconds between two full plans
 const TRAJ_DT := 0.04                    # candidate moves are predicted on this grid ...
@@ -63,6 +87,12 @@ const TH_GO := 1                         # ... in the air toward a button (the s
 const TH_BTN := 2                        # ... on the button ...
 const TH_BACK := 3                       # ... in the air back to the stick
 const WALL := 150.0                      # closer than this to a wall counts as "cornered"
+const RANGED_FROM := 250.0               # Job.engage_range from which a job is played as a RANGED one
+const RANGED_HOLD := 0.84                # ... it likes to stand at this share of its reach ...
+const RANGED_NEAR := 0.50                # ... and gives ground to anything nearer than this share
+const RANGED_PACK := 150.0               # enemies this near its target make a pack worth the skill
+const RANGED_STEP := 150.0               # how far ahead it looks for room when it gives ground
+const RANGED_PANIC := 0.30               # a sloppy player only backs off from what is nearer than this share
 const T_TELE := 0
 const T_RING := 1
 const T_PROJ := 2
@@ -165,6 +195,8 @@ var _target: Enemy = null
 var _retarget_at: float = 0.0
 var _stand: float = 84.0                 # learned: edge distance from which basic attacks connect
 var _job_id: StringName = &""
+var _ranged: bool = false                # the job shoots from afar (see RANGED JOBS above)
+var _t_keep: Vector2 = Vector2.ZERO       # the way a ranged hero last gave ground (it keeps to it)
 var _swing_est: float = 0.35
 var _prev_act_t: float = 0.0
 var _prev_act_id: StringName = &""
@@ -218,6 +250,7 @@ var _hooked: bool = false
 var _dmg_taken: float = 0.0
 var _stage_dmg: float = 0.0
 var _last_hp: float = -1.0
+var _last_max: float = -1.0
 var _last_shield: float = 0.0
 var _hp_min: float = INF
 var _hp_min_pct: float = 1.0
@@ -229,18 +262,33 @@ var _n_reacted: int = 0
 var _n_blind: int = 0
 var _by_kind: Dictionary = {}
 var _dmg_by_stage: Array = []
+var _dmg_stage_kind: Dictionary = {}   # "stage" -> {kind: damage}: what dealt the damage of each round
+var last_hurt_kind: StringName = &""   # who dealt the last hit (read by test/aiprobe.gd)
 var _stage_times: Array = []
 var _stage_start_rt: float = 0.0
 var _dead_rt: float = -1.0
+var _hp_by_stage: Array = []           # [[stage, hp / max_hp when the round opened]..]
+var _healed: float = 0.0               # health that came back during the run (points)
+var _picker_human: bool = true         # --bot-picks: the bot chooses its cards itself
+var _tune := PackedFloat32Array()      # --tune: the five dials of this run (empty: whatever the game set)
+var _undying: bool = false             # --bot-undying
+var _nopick: int = -1                  # --bot-nopick
+var _refills: int = 0
+var _pick_rng := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
 	_stop_stage = int(G.args.get("stop-stage", "0"))
 	if G.args.has("tune"):
-		# --tune=hp,dmg,tempo,speed,slots : the difficulty dials for a soak (see Tune)
 		var tv := String(G.args["tune"]).split(",")
 		if tv.size() == 5:
-			Tune.apply(float(tv[0]), float(tv[1]), float(tv[2]), float(tv[3]), int(tv[4]))
+			_tune = PackedFloat32Array([float(tv[0]), float(tv[1]), float(tv[2]), float(tv[3]), float(int(tv[4]))])
+			_apply_tune()
+		else:
+			push_warning("--tune wants five numbers: hp,dmg,tempo,speed,slots")
+	_picker_human = String(G.args.get("bot-picks", "human")) != "random"
+	_undying = G.args.has("bot-undying")
+	_nopick = int(G.args.get("bot-nopick", "-1"))
 	_no_dodge = G.args.has("nododge")
 	_idle = G.args.has("idle")
 	_debug = G.args.has("bot-debug")
@@ -267,9 +315,17 @@ func _init_skill() -> void:
 	_thumb_travel = 0.07 + 0.11 * minf(k / 0.8, 1.0)
 	_prio_p = pow(skill_lv, 0.7)
 	_rng.seed = G.seed_base * 2 + 31337
+	_pick_rng.seed = G.seed_base * 3 + 777
+
+
+## --tune wins over whatever a mode set when the run started (asked every frame: five assignments).
+func _apply_tune() -> void:
+	if _tune.size() == 5:
+		Tune.apply(_tune[0], _tune[1], _tune[2], _tune[3], int(_tune[4]))
 
 
 func _process(_delta: float) -> void:
+	_apply_tune()
 	var w := G.world
 	if w == null or _done:
 		return
@@ -281,6 +337,8 @@ func _process(_delta: float) -> void:
 			_ticker.draw_fn = draw_debug
 		w.add_extra(_ticker)
 	var p := w.player
+	if _picker_human and w.paused and not p.dead:
+		_card_screen(w, p)
 	if p.dead:
 		_neutral()
 		# with a UI the Director shows the result screen instead of calling G.bot_run_over()
@@ -339,12 +397,19 @@ func _book(w: World, p: Player) -> void:
 		_stage_dmg = 0.0
 		_stage_start_rt = d.run_time
 		_last_stage = d.stage
+		_hp_by_stage.append([d.stage, snappedf(p.hp / maxf(p.max_hp, 1.0), 0.001)])
 		if _stop_stage > 0 and d.stage > _stop_stage:
 			finish("stop-stage")
 			return
-	if _last_hp >= 0.0 and p.hp < _last_hp - 0.0001:
-		_count_damage(_last_hp - p.hp, &"other")      # hp lost outside take_hit()
+	if _last_hp >= 0.0 and p.hp < _last_hp - 0.0001 and is_equal_approx(p.max_hp, _last_max):
+		_count_damage(_last_hp - p.hp, &"other")      # hp lost outside take_hit() (not: a job with less health was put on)
+	elif _last_hp >= 0.0 and p.hp > _last_hp + 0.0001 and d.stage > 0:
+		_healed += p.hp - _last_hp
+	if _undying and not p.dead and p.hp < p.max_hp * 0.5:
+		p.hp = p.max_hp
+		_refills += 1
 	_last_hp = p.hp
+	_last_max = p.max_hp
 	_last_shield = p.shield
 	if d.stage > 0:
 		_hp_min = minf(_hp_min, p.hp)
@@ -357,6 +422,11 @@ func _count_damage(amount: float, kind: StringName) -> void:
 	_dmg_taken += amount
 	_stage_dmg += amount
 	_by_kind[kind] = float(_by_kind.get(kind, 0.0)) + amount
+	var sk := str(maxi(_last_stage, 0))
+	if not _dmg_stage_kind.has(sk):
+		_dmg_stage_kind[sk] = {}
+	var row: Dictionary = _dmg_stage_kind[sk]
+	row[String(kind)] = snappedf(float(row.get(String(kind), 0.0)) + amount, 0.1)
 
 
 ## Player hook "hurt": runs inside take_hit(), i.e. while the world is still resolving the attack.
@@ -369,6 +439,7 @@ func _on_hurt(h: Hit) -> void:
 	_last_shield = p.shield
 	_hits += 1
 	var kind := _attribute(w, p, h)
+	last_hurt_kind = kind
 	_count_damage(lost, kind)
 	if _log:
 		print("BOTHIT t=%.2f stage=%d by=%s dmg=%.1f hp=%.1f | %s" % [G.t, w.director.stage, kind, lost, p.hp, _why(w, p)])
@@ -664,6 +735,9 @@ func _watch_self(p: Player) -> void:
 	if p.job.id != _job_id:
 		_job_id = p.job.id
 		_stand = clampf(p.job.aim_range * 0.42, 40.0, 320.0)
+		_ranged = p.job.engage_range >= RANGED_FROM
+	if _ranged:
+		_stand = p.engage_reach() * RANGED_HOLD     # nothing to learn: the reach is the job's own number
 	if p.acting():
 		var aid: StringName = p.act.get("id", &"")
 		if p.act_t < _prev_act_t or aid != _prev_act_id:
@@ -688,7 +762,7 @@ func _swing_done(p: Player) -> void:
 	if not _in_basic:
 		return
 	_in_basic = false
-	if _sw_edge < 0.0:
+	if _sw_edge < 0.0 or _ranged:
 		return
 	var hi := p.job.aim_range * 0.85
 	if p.connected_swing != _sw_conn:
@@ -832,7 +906,9 @@ func _tactic(w: World, p: Player) -> void:
 			_t_dir = -pp.normalized()
 			_t_mag = 0.7
 		return
-	if _mash:
+	if _ranged:
+		_tactic_ranged(w, p, n, edge)
+	elif _mash:
 		# the sloppy way: straight into the nearest one and stay in its face
 		_t_dir = n
 		_t_mag = 1.0 if edge > 26.0 else 0.6
@@ -887,7 +963,101 @@ func _tactic(w: World, p: Player) -> void:
 		_t_sub = _worth_casting(w, p, e, edge)
 
 
+## A RANGED job's footwork (see the header). `n` points at the target, `edge` is its distance.
+func _tactic_ranged(w: World, p: Player, n: Vector2, edge: float) -> void:
+	var reach := p.engage_reach()
+	var want := _stand * _space_k                    # the sloppy stand nearer than they should
+	_t_attack = edge <= reach
+	if _mash:
+		# the sloppy way: walk up until it fires, then stand there and watch. Only something right in
+		# his face moves him, and then straight back, wall or no wall.
+		if edge > reach * 0.7:
+			_t_dir = n
+			_t_mag = 1.0
+			return
+		var face: Enemy = null
+		var fd := reach * RANGED_PANIC
+		for o in w.enemies:
+			if o.dead or not o.targetable:
+				continue
+			var d := o.position.distance_to(p.position) - o.radius
+			if d < fd:
+				fd = d
+				face = o
+		if face != null and face.position.distance_to(p.position) > 1.0:
+			_t_dir = (p.position - face.position).normalized()
+			_t_mag = 1.0
+		return
+	# Where the room is: of the ways he could walk, the one that ends furthest from every enemy and
+	# off the walls (so he goes ROUND a pack along the open side, never into a corner).
+	var pp := p.position
+	var near := reach * RANGED_NEAR
+	var gap0 := _room_at(w, pp)
+	var best := Vector2.ZERO
+	var best_s := -INF
+	for i in NDIR:
+		var d := Vector2.RIGHT.rotated(TAU * float(i) / float(NDIR))
+		var q := pp + d * RANGED_STEP
+		var sc := minf(_room_at(w, q), _room_at(w, pp + d * (RANGED_STEP * 0.5)) + 40.0)
+		if _target_ok():
+			sc -= maxf(0.0, q.distance_to(_target.position) - _target.radius - reach)    # ... and still in reach
+		sc += d.dot(_t_keep) * 12.0                  # no dithering between two equal ways
+		if sc > best_s:
+			best_s = sc
+			best = d
+	if gap0 < near:
+		_t_dir = best                                # something is on him: go, now
+		_t_mag = 1.0
+		_t_keep = best
+	elif edge > reach - 14.0:
+		_t_dir = n                                   # walk it into reach
+		_t_mag = 1.0
+	elif gap0 < want and best_s > gap0 + 24.0:
+		_t_dir = best                                # nearer than he likes: drift to where there is room
+		_t_mag = 0.8
+		_t_keep = best
+	else:
+		_t_dir = n                                   # in the band: stand and shoot
+		_t_mag = 0.0
+
+
+## How much room a ranged hero has at `q`: the gap to the nearest enemy (capped at his reach), less
+## what the walls take (a spot outside the court is worth nothing).
+func _room_at(w: World, q: Vector2) -> float:
+	var a := Cfg.ARENA
+	var room := 420.0
+	for o in w.enemies:
+		if o.dead or not o.targetable:
+			continue
+		room = minf(room, q.distance_to(o.position) - o.radius)
+	var wall := minf(minf(q.x - a.position.x, a.end.x - q.x), minf(q.y - a.position.y, a.end.y - q.y))
+	if wall < Cfg.ARENA_PAD:
+		return -1000.0
+	if wall < WALL:
+		room -= (WALL - wall) * 0.9
+	return room
+
+
 func _worth_casting(w: World, p: Player, e: Enemy, edge: float) -> bool:
+	if _ranged:
+		# the blast lands on the pack round the target, not round the hero
+		var pack := 0
+		var close := 0
+		var near := p.engage_reach() * RANGED_NEAR
+		for o in w.enemies:
+			if o.dead or not o.targetable:
+				continue
+			if o.position.distance_to(e.position) - o.radius < RANGED_PACK:
+				pack += 1
+			if o.position.distance_to(p.position) - o.radius < near:
+				close += 1
+		if _mash:
+			return pack >= 1 and edge < p.engage_reach()
+		if close > 0:
+			return false                 # a cast roots him: never with something already on him
+		if pack >= 3 or e.is_boss or e.is_elite or e.kind in TOUGH:
+			return true
+		return pack >= 2 and e.hp > p.atk() * 1.5
 	if _mash:
 		return edge < 190.0
 	var near := 0
@@ -942,10 +1112,10 @@ func _safety(p: Player) -> void:
 	if _t_attack and _t_mag < 0.3:
 		# Standing in reach with the stick idle: every swing lunges at whatever the hero picked, so the
 		# spot is only safe with room to spare around it.
-		if _target_ok():
+		if _target_ok() and not _ranged:
 			var to := _target.position - p.position
 			shift = to.normalized() * clampf(to.length() - _target.radius - 36.0, 0.0, 54.0)
-		_m_pad = LUNGE_PAD
+		_m_pad = 0.0 if _ranged else LUNGE_PAD       # (a shot from afar carries nobody anywhere)
 		c0 = _eval(Vector2.ZERO, 0.0)
 		first0 = _e_first
 		_m_pad = 0.0
@@ -962,7 +1132,8 @@ func _safety(p: Player) -> void:
 		return
 	if _mash and first0 > URGENT:
 		return                                       # keeps mashing until it is almost too late
-	if _t_attack and not _mash and first0 > _swing_est + 0.2:
+	if _t_attack and not _mash and not _ranged and first0 > _swing_est + 0.2:
+		# (a ranged hero shoots on the walk: he has nothing to wait for and leaves at once)
 		_out_skill = false                           # no long casts with something on the way
 		_out_sub = false
 		_best_walk(_swing_est + 0.08)
@@ -1137,7 +1308,13 @@ func _cost_tele(rec: Threat) -> float:
 		pad += 6.0 + rec.f_vel.length() * tf * 0.3
 	if t.track_mode != 0 and t.t < t.track_until:
 		# still re-aiming at the hero: it will lock onto wherever this candidate is by then
-		var pl := _traj_at(minf(t.track_until - t.t, tf))
+		var t_lock := minf(t.track_until - t.t, tf)
+		var pl := _traj_at(t_lock)
+		if t.owner != null and is_instance_valid(t.owner) and t.owner is Enemy:
+			# a shooter that leads its target (Enemy.aim_lead): the line is thrown ahead of this walk
+			var lead: float = (t.owner as Enemy).aim_lead()
+			if lead > 0.0:
+				pl += (_traj_at(t_lock + TRAJ_DT) - pl) * (lead / TRAJ_DT)
 		if t.track_mode == 1:
 			pos = pl
 		else:
@@ -1295,6 +1472,67 @@ func _act(_p: Player) -> void:
 	Pad.stick = stick
 
 
+# --- the card screens --------------------------------------------------------------------------------------------------
+
+## A card screen is open (--botui): the bot chooses just before the Director's own --autopick would
+## choose at random. The job round and the awakening stay the Director's (--job decides the job).
+func _card_screen(w: World, p: Player) -> void:
+	var d := w.director
+	if d.phase != Director.Phase.AUGMENT or d._round == Cfg.Round.AWAKEN or d._round == Cfg.Round.JOB:
+		return
+	if d._auto_at < 0.0 or G.rt < d._auto_at - 0.1 or d._hand.is_empty():
+		return
+	var card := {} if d.stage == _nopick else _pick_card(d._hand, p)
+	if card.is_empty() and d.stage != _nopick:
+		return
+	d._auto_at = -1.0
+	if G.ui != null and G.ui.has_method("close_screen"):
+		G.ui.call("close_screen")
+	d._on_pick(card)
+
+
+## The model of a person choosing one card of a hand. Nobody picks blind: a rarer card looks better, a
+## card marked as fitting the build looks better, a new tool (a legacy) beats a filler stat card, and a
+## hero who is hurt looks at the defensive cards. How strictly that is followed grows with the skill:
+## a careless player (0.35) is close to random, an expert (0.95) nearly always takes the best-looking
+## card. The roll uses its own seeded generator, so a `--seed` run repeats.
+func _pick_card(hand: Array, p: Player) -> Dictionary:
+	var hurt := 1.0 - clampf(p.hp / maxf(p.max_hp, 1.0), 0.0, 1.0)
+	var sharp := lerpf(0.25, 1.7, clampf((skill_lv - 0.2) / 0.75, 0.0, 1.0))
+	var weights: Array[float] = []
+	var total := 0.0
+	for c: Dictionary in hand:
+		var wt := 0.0
+		if not c.get("locked", false):
+			wt = 1.0
+			var kind := String(c.get("kind", ""))
+			var group := String(c.get("group", ""))
+			if kind == "legacy":
+				wt = 3.0
+			elif kind == "stat":
+				wt = [1.0, 1.7, 3.0][clampi(int(c.get("tier", 0)), 0, 2)]
+			if bool(c.get("fit", false)):
+				wt *= 1.5
+			if group == "방":
+				wt *= 0.55 + 1.9 * hurt
+			elif group == "유":
+				wt *= 0.75
+			wt = pow(wt, sharp)
+		weights.append(wt)
+		total += wt
+	if total <= 0.0:
+		return {}
+	var roll := _pick_rng.randf() * total
+	for i in hand.size():
+		roll -= weights[i]
+		if roll <= 0.0 and weights[i] > 0.0:
+			return hand[i]
+	for i2 in range(hand.size() - 1, -1, -1):
+		if weights[i2] > 0.0:
+			return hand[i2]
+	return {}
+
+
 # --- the end ---------------------------------------------------------------------------------------------------------------
 
 func _on_over(res: Dictionary) -> void:
@@ -1323,8 +1561,11 @@ func finish(why: String, _res: Dictionary = {}) -> void:
 		"frames": G.frame, "seed": G.seed_base, "missing_sfx": Sfx.missing_ids(),
 		"skill": snappedf(skill_lv, 0.01), "dodges": _dodges, "hp_min": snappedf(_hp_min if _hp_min < INF else p.hp, 0.1),
 		"hp_min_pct": snappedf(_hp_min_pct, 0.001), "hits": _hits, "iframe_dodges": _iframe_dodges,
-		"dmg_by_stage": by_stage, "dmg_by_kind": by_kind,
+		"dmg_by_stage": by_stage, "dmg_by_kind": by_kind, "dmg_by_stage_kind": _dmg_stage_kind,
 		"threats": {"seen": _n_seen, "reacted": _n_reacted, "blind": _n_blind},
+		"hp_by_stage": _hp_by_stage, "killer": String(last_hurt_kind) if p.dead else "", "healed": snappedf(_healed, 0.1),
+		"tune": [Tune.hp, Tune.dmg, Tune.tempo, Tune.speed, Tune.slots], "picker": "human" if _picker_human else "random",
+		"refills": _refills,
 	}
 	print("BOT ", JSON.stringify(out))
 	if not G.args.has("shots") and why != "quit":

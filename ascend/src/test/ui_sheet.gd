@@ -106,7 +106,7 @@ func _open_sheet() -> void:
 			for entry: Dictionary in j2.legacies():
 				_cells.append({"card": {"kind": "legacy", "id": "legacy:%s:%s" % [jid, entry.id], "job_id": jid, "name": entry.name}, "name": String(entry.name)})
 	if want == "all" or want == "stat":
-		for c: Dictionary in Deck.STAT_CARDS:
+		for c: Dictionary in Deck.cards():
 			_add(deck.debug_card("stat:%s:%d" % [c.id, 0], p))
 	if want == "all" or want == "prism":
 		for d: Dictionary in Prisms.LIST:
