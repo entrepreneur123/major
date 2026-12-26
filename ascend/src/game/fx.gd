@@ -176,6 +176,7 @@ class Corpse:
 class Layer extends Node2D:
 	var fx: Fx
 	var kind: int = L_TOP
+	var drew: bool = false        # the drawing it holds shows something (so one more _draw must wipe it)
 	func _draw() -> void:
 		if Fx.perf_on:
 			var t0 := Time.get_ticks_usec()
@@ -218,6 +219,11 @@ var _shape_pool: Array[Shape] = []
 var _texts: Array[Txt] = []
 var _ghosts: Array[Ghost] = []
 var _corpses: Array[Corpse] = []
+# What a hit, a dash and a death leave behind is handed back here when it is over and taken again
+# for the next one (like _part_pool / _shape_pool): a fight makes no new objects for them.
+var _text_pool: Array[Txt] = []
+var _ghost_pool: Array[Ghost] = []
+var _corpse_pool: Array[Corpse] = []
 var _ground: Layer
 var _back: Layer
 var _under: Layer
@@ -225,6 +231,8 @@ var _top: Layer
 var _text: Layer
 var _screen_layer: CanvasLayer
 var _screen: Screen
+var _ground_sig: int = -1         # how many marks the ground layer showed at its last drawing (see _queue_layers)
+var _top_marks: bool = false      # the top layer's last drawing showed a real-time mark (flash, bites, rush lines)
 var _seed: int = 1
 
 # camera
@@ -330,7 +338,9 @@ func clear() -> void:
 	_free_shapes(_shapes)
 	_free_shapes(_under_shapes)
 	_free_shapes(_ground_shapes)
+	_text_pool.append_array(_texts)
 	_texts.clear()
+	_ghost_pool.append_array(_ghosts)
 	_ghosts.clear()
 	for c in _corpses:
 		if is_instance_valid(c.e):
@@ -338,6 +348,8 @@ func clear() -> void:
 			if c.t > 0.0:
 				c.e.position = c.gpos
 				c.e.radius = c.rad
+		c.e = null
+		_corpse_pool.append(c)
 	_corpses.clear()
 	_imp_t = 0.0
 	if _imp_on:
@@ -350,6 +362,7 @@ func clear() -> void:
 	_punch = 0.0
 	_ghost_last = null
 	_freeze_bank = 0.0
+	_wake_all()
 
 
 func _free_shapes(list: Array[Shape]) -> void:
@@ -434,6 +447,7 @@ func _part(kind: int, pos: Vector2, vel: Vector2, life: float, size: float, col:
 	p.rot = 0.0
 	p.spin = 0.0
 	_parts.append(p)
+	_wake(_top)
 	return p
 
 
@@ -536,6 +550,7 @@ func _shape(k: int, life: float, list: Array[Shape], cap: int) -> Shape:
 	_seed += 1
 	s.seed = _seed * 7919
 	list.append(s)
+	_wake(_top if is_same(list, _shapes) else (_under if is_same(list, _under_shapes) else _ground))
 	return s
 
 
@@ -881,7 +896,7 @@ func pop(pos: Vector2, r: float, col: Color = Pal.DARK, level: int = 1) -> void:
 func corpse(e: Enemy, dir: Vector2) -> void:
 	if _corpses.size() >= MAX_CORPSES:
 		return
-	var c := Corpse.new()
+	var c: Corpse = Corpse.new() if _corpse_pool.is_empty() else _corpse_pool.pop_back()
 	var g := G.rng_fx
 	c.e = e
 	c.t = 0.0
@@ -912,6 +927,8 @@ func corpse_end(e: Enemy) -> Vector2:
 		if c.e != e:
 			continue
 		_corpses.remove_at(i)
+		c.e = null
+		_corpse_pool.append(c)      # read to the end of this call; nobody takes it before the next death
 		if c.t <= 0.0:
 			break                   # never flew (popped inside the freeze): it is where it stood
 		e.rotation = 0.0
@@ -1164,14 +1181,30 @@ func _text_new() -> Txt:
 	if _texts.size() >= MAX_TEXTS:
 		t = _texts[0]
 		_texts.remove_at(0)
-	else:
+	elif _text_pool.is_empty():
 		t = Txt.new()
+	else:
+		# as blank as a new one: whoever asked for it sets only what it needs
+		t = _text_pool.pop_back()
+		t.pos = Vector2.ZERO
+		t.vel = Vector2.ZERO
+		t.txt = ""
+		t.col = Color()
+		t.out = Color()
+		t.size = 0
+		t.life = 0.0
+		t.num = false
+		t.amount = 0.0
+		t.crit = false
+		t.tilt = 0.0
+		t.at = Vector2.ZERO
 	t.t = 0.0
 	t.born = G.frame
 	t.who = 0
 	t.lane = 0.0
 	t.up = 0.0
 	_texts.append(t)
+	_wake(_text)
 	return t
 
 
@@ -1193,6 +1226,8 @@ func ghost(a: Actor, life: float = 0.22, col: Color = Pal.DARK, alpha: float = 0
 	if _ghosts.size() >= MAX_GHOSTS:
 		g = _ghosts[0]
 		_ghosts.remove_at(0)
+	elif not _ghost_pool.is_empty():
+		g = _ghost_pool.pop_back()
 	else:
 		g = Ghost.new()
 		g.j = Rig.Joints.new()
@@ -1205,6 +1240,7 @@ func ghost(a: Actor, life: float = 0.22, col: Color = Pal.DARK, alpha: float = 0
 	g.col = Color(col.r, col.g, col.b, 1.0)
 	g.weight = clampf(0.5 + alpha * 0.5, 0.62, 0.85)
 	_ghosts.append(g)
+	_wake(_top)
 	if a == _ghost_last and G.rt - _ghost_rt < 0.09:
 		var mv := a.position - _ghost_pos
 		if mv.length() > 14.0:
@@ -1326,6 +1362,7 @@ func finisher(pos: Vector2, dir: Vector2) -> void:
 	_flash_col = Pal.DARK
 	_flash_a = 1.0
 	_flash_t = 3.0 / 60.0
+	_wake(_top)
 	shards(pos, 9, Pal.DARK, 620.0, 13.0)
 	Sfx.play(&"kill_big", 1.0, 0.86)
 	Feel.buzz(34, true)
@@ -1349,6 +1386,7 @@ func flash(col: Color = Pal.LIGHT, alpha: float = 0.6, dur: float = 0.1) -> void
 	_flash_col = Pal.DARK if col.get_luminance() > 0.8 else _op(col)
 	_flash_a = clampf(alpha, 0.0, 1.0)
 	_flash_t = clampf(round(dur * 60.0 * 0.4), 1.0, 4.0) / 60.0
+	_wake(_top)
 	zoom_punch(0.012 + 0.02 * _flash_a)
 
 
@@ -1359,6 +1397,7 @@ func hurt_wash(big: bool = false) -> void:
 	_edge_big = big
 	_edge_dur = 0.22 if big else 0.16
 	_edge_t = _edge_dur
+	_wake(_top)
 	_seed += 1
 	_edge_seed = _seed * 7919
 
@@ -1407,6 +1446,7 @@ func _note_impact(pos: Vector2) -> void:
 func speed_lines(dur: float = 0.22) -> void:
 	_speed_t = dur
 	_speed_dur = maxf(dur, 0.01)
+	_wake(_top)
 
 
 ## Kept so old content keeps running: the look has no vignette, no letterbox bars and no dim haze.
@@ -1441,6 +1481,7 @@ func tick(dt: float, rdt: float) -> void:
 			g.t += dt
 			if g.t >= g.life:
 				_ghosts.remove_at(i)
+				_ghost_pool.append(g)
 		_tick_corpses(dt, rdt)
 	# screen feel runs on real time
 	_cam_step(rdt)
@@ -1460,18 +1501,56 @@ func tick(dt: float, rdt: float) -> void:
 		_freeze_bank = minf(_freeze_bank + rdt, FREEZE_BANK * 2.2)
 	_freeze_bank = maxf(0.0, _freeze_bank - FREEZE_PER_SEC * rdt)
 	_tick_impact_frame(rdt)
-	# Under a menu nothing here moves once the screen feel has settled: the layers stay as they were
-	# drawn, and a still picture lets the engine skip the frame (Ui._process: a paused game must
-	# not keep the phone busy).
-	if world.paused and dt <= 0.0 and still():
+	_queue_layers()
+
+
+## WHICH LAYERS NEED A NEW DRAWING. A layer keeps its last drawing for free, so it is drawn again
+## only when what it shows can have changed:
+##   live      the world is not paused (pause menu, cards), or one of the real-time marks is up
+##             (flash, bites, rush lines, impact frame). On a paused sheet nothing moves, so nothing
+##             is drawn again.
+##   content   a live layer with nothing on it is not drawn either — after one last drawing that
+##             wipes what it showed (Layer.drew).
+## The ground layer also shows the world's own marks (warnings, shockwaves, pickups, the marks under
+## airborne and arriving bodies): it is drawn on every live frame, and when their number changed.
+## Whatever adds to a layer outside this tick (an emitter called by the UI, clear()) wakes it itself:
+## see _wake().
+func _queue_layers() -> void:
+	var mark := _flash_t > 0.0 or _edge_t > 0.0 or _speed_t > 0.0
+	var live := not world.paused or mark or _imp_on
+	var gsig := world.telegraphs.size() + 31 * world.rings.size() + 977 * world.orbs.size() \
+		+ 7919 * _ground_shapes.size() + 104729 * world.enemies.size()
+	if live or gsig != _ground_sig:
+		_ground.queue_redraw()
+	_ground_sig = gsig
+	if _imp_on or _back.drew:
+		_back.queue_redraw()
+	if live and (_under.drew or not _under_shapes.is_empty()):
+		_under.queue_redraw()
+	if _top == null:
 		return
-	_ground.queue_redraw()
-	_back.queue_redraw()
-	_under.queue_redraw()
-	if _top != null:
+	if live and (_top.drew or mark or not (_shapes.is_empty() and _parts.is_empty() and _ghosts.is_empty())):
 		_top.queue_redraw()
+	elif _top_marks:
+		# paused, and the flash / bites / rush lines of its last drawing have run out since (their
+		# clocks are real time): one more drawing takes them off the held picture
+		_top.queue_redraw()
+	if live and (_text.drew or not _texts.is_empty()):
 		_text.queue_redraw()
-	_screen.queue_redraw()
+
+
+## Something was put on (or taken off) a layer outside tick(): draw it this frame.
+func _wake(l: Layer) -> void:
+	if l != null:
+		l.queue_redraw()
+
+
+func _wake_all() -> void:
+	_wake(_ground)
+	_wake(_back)
+	_wake(_under)
+	_wake(_top)
+	_wake(_text)
 
 
 ## True when no real-time screen feel is running (shake, zoom punch, flash, edge, speed lines, the
@@ -1540,6 +1619,7 @@ func _tick_texts(dt: float) -> void:
 			t.pos.y = maxf(hy - 88.0, t.pos.y - 900.0 * dt)
 		if t.t >= t.life:
 			_texts.remove_at(i)
+			_text_pool.append(t)
 
 
 func _tick_corpses(dt: float, rdt: float) -> void:
@@ -1547,6 +1627,8 @@ func _tick_corpses(dt: float, rdt: float) -> void:
 		var c := _corpses[i]
 		if not is_instance_valid(c.e) or c.e.is_queued_for_deletion():
 			_corpses.remove_at(i)
+			c.e = null
+			_corpse_pool.append(c)
 			continue
 		if not c.live:
 			c.live = true
@@ -1625,6 +1707,7 @@ func _tick_impact_frame(rdt: float) -> void:
 
 func _imp_begin() -> void:
 	_imp_on = true
+	_wake(_back)
 	_imp_swapped.clear()
 	var white := Actor.flat_mat(Pal.LIGHT)
 	_under.material = white
@@ -1680,14 +1763,19 @@ func _draw_layer(ci: CanvasItem, kind: int) -> void:
 			for s in _ground_shapes:
 				_draw_shape(ci, s)
 		L_BACK:
+			_back.drew = _imp_on
 			if _imp_on:
 				_draw_impact_backdrop(ci)
 		L_UNDER:
+			_under.drew = not _under_shapes.is_empty()
 			for s in _under_shapes:
 				_draw_shape(ci, s)
 		L_TOP:
+			_top_marks = _flash_t > 0.0 or _edge_t > 0.0 or _speed_t > 0.0
+			_top.drew = _top_marks or not (_shapes.is_empty() and _parts.is_empty() and _ghosts.is_empty())
 			_draw_top(ci)
 		L_TEXT:
+			_text.drew = not _texts.is_empty()
 			_draw_texts(ci)
 
 
@@ -2400,41 +2488,91 @@ static func _lobe_plan(n: int, sd: int, deep: float, dir: Vector2, bias: float) 
 		_cval[i] = minf(_cval[i], 0.78 * minf(_clen[i], _clen[(i + 1) % n]))
 
 
+# THE OUTLINE OF A BURST IS WORKED OUT ONCE. While a burst lives only its size and its place change
+# (it punches a size bigger, a lane squashes it): the angle of every point of its outline and how
+# far out it stands, as a share of the radius, follow from its plan alone (lobes, seed, depth,
+# roundness, lean, points per lobe). They used to be worked out again for every drawing of every
+# burst (per point: a pow, two sqrt, a sin, a cos, three lerps); now a burst's first drawing keeps
+# them (cos, sin, share: in doubles, so a later drawing multiplies the very same numbers in the very
+# same order and lands on the very same pixels) and every later drawing only scales them.
+# LOBE_SLOTS plans are kept, found by the seed (every shape has its own); a new plan takes the slot
+# of an older one.
+const LOBE_SLOTS := 64
+const _LOBE_PTS := 192                          # LOBES_MAX lobes x 12 points at most
+static var _lk_sd := PackedInt64Array()         # per slot: the plan it holds ...
+static var _lk_n := PackedInt32Array()
+static var _lk_m := PackedInt32Array()
+static var _lk_par := PackedFloat64Array()      # ... deep, soft, bias, dir.x, dir.y (5 per slot)
+static var _lk_cs := PackedFloat64Array()       # per slot, per point: cos of its angle ...
+static var _lk_sn := PackedFloat64Array()       # ... sin ...
+static var _lk_k := PackedFloat64Array()        # ... and how far out it stands (x the radius)
+static var lobe_cache: bool = true              # false = work every outline out again (the probe's A/B switch)
+
+
 ## Step 2: the closed curve round `c` into the scratch buffer; returns how many points it has.
 ## A lobe is sampled more densely near its tip, where the curve turns.
 static func _lobes(c: Vector2, r: float, n: int, sd: int, deep: float, soft: float, dir: Vector2, bias: float, sq: float) -> int:
 	n = clampi(n, 3, LOBES_MAX)
-	_lobe_plan(n, sd, deep, dir, bias)
 	# points per lobe: as few as the size lets the eye get away with (every point is a quad of the
 	# contour and half a quad of the fill); a round lobe needs two more than a pointed one
 	var m := 4 if r < 48.0 else (8 if r < 150.0 else 10)
 	if soft > 0.5:
 		m += 2
-	var cnt := 0
-	for i in n:
-		var a := _cang[i]
-		var lo := (_cang[(i + n - 1) % n] - (TAU if i == 0 else 0.0) + a) * 0.5
-		var hi := (a + _cang[(i + 1) % n] + (TAU if i == n - 1 else 0.0)) * 0.5
-		var v0 := _cval[(i + n - 1) % n]
-		var v1 := _cval[i]
-		var tip := _clen[i]
-		for k in m:
-			var q := float(k) / float(m) * 2.0 - 1.0
-			var t := absf(q)
-			# pointed: the points crowd at the tip · round: they are spread evenly along the bump, so
-			# its sides are as round as its top (no long straight chord down into the valley)
-			var u := t * sqrt(t)
-			if soft > 0.0:
-				u = lerpf(u, sin(t * (PI * 0.5)), soft)
-			var ang := lerpf(a, lo if q < 0.0 else hi, u)
-			var val := v0 if q < 0.0 else v1
-			# pointed: hollow sides running up to a soft tip · round: a bump pinched at its valleys
-			var f := pow(maxf(1.0 - (sqrt(u * u + 0.0676) - 0.26) * 1.2932, 0.0), 1.2)
-			if soft > 0.0:
-				f = lerpf(f, sqrt(maxf(1.0 - u * u, 0.0)), soft)
-			var rad := r * (val + (tip - val) * f)
-			_cp[cnt] = Vector2(c.x + cos(ang) * rad, c.y + sin(ang) * rad * sq)
-			cnt += 1
+	var cnt := n * m
+	if _lk_sd.is_empty():
+		_lk_sd.resize(LOBE_SLOTS)
+		_lk_sd.fill(-1)
+		_lk_n.resize(LOBE_SLOTS)
+		_lk_m.resize(LOBE_SLOTS)
+		_lk_par.resize(LOBE_SLOTS * 5)
+		_lk_cs.resize(LOBE_SLOTS * _LOBE_PTS)
+		_lk_sn.resize(LOBE_SLOTS * _LOBE_PTS)
+		_lk_k.resize(LOBE_SLOTS * _LOBE_PTS)
+	var slot := (sd ^ (sd >> 7) ^ (n * 31 + m)) & (LOBE_SLOTS - 1)
+	var o := slot * _LOBE_PTS
+	var q5 := slot * 5
+	if not (lobe_cache and _lk_sd[slot] == sd and _lk_n[slot] == n and _lk_m[slot] == m and _lk_par[q5] == deep
+			and _lk_par[q5 + 1] == soft and _lk_par[q5 + 2] == bias and _lk_par[q5 + 3] == dir.x and _lk_par[q5 + 4] == dir.y):
+		_lobe_plan(n, sd, deep, dir, bias)
+		_lk_sd[slot] = sd
+		_lk_n[slot] = n
+		_lk_m[slot] = m
+		_lk_par[q5] = deep
+		_lk_par[q5 + 1] = soft
+		_lk_par[q5 + 2] = bias
+		_lk_par[q5 + 3] = dir.x
+		_lk_par[q5 + 4] = dir.y
+		var w := o
+		for i in n:
+			var a := _cang[i]
+			var lo := (_cang[(i + n - 1) % n] - (TAU if i == 0 else 0.0) + a) * 0.5
+			var hi := (a + _cang[(i + 1) % n] + (TAU if i == n - 1 else 0.0)) * 0.5
+			var v0 := _cval[(i + n - 1) % n]
+			var v1 := _cval[i]
+			var tip := _clen[i]
+			for k in m:
+				var q := float(k) / float(m) * 2.0 - 1.0
+				var t := absf(q)
+				# pointed: the points crowd at the tip · round: they are spread evenly along the bump, so
+				# its sides are as round as its top (no long straight chord down into the valley)
+				var u := t * sqrt(t)
+				if soft > 0.0:
+					u = lerpf(u, sin(t * (PI * 0.5)), soft)
+				var ang := lerpf(a, lo if q < 0.0 else hi, u)
+				var val := v0 if q < 0.0 else v1
+				# pointed: hollow sides running up to a soft tip · round: a bump pinched at its valleys
+				var f := pow(maxf(1.0 - (sqrt(u * u + 0.0676) - 0.26) * 1.2932, 0.0), 1.2)
+				if soft > 0.0:
+					f = lerpf(f, sqrt(maxf(1.0 - u * u, 0.0)), soft)
+				_lk_cs[w] = cos(ang)
+				_lk_sn[w] = sin(ang)
+				_lk_k[w] = val + (tip - val) * f
+				w += 1
+	var cx := c.x
+	var cy := c.y
+	for i in cnt:
+		var rad := r * _lk_k[o + i]
+		_cp[i] = Vector2(cx + _lk_cs[o + i] * rad, cy + _lk_sn[o + i] * rad * sq)
 	return cnt
 
 

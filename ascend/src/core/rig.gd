@@ -1060,6 +1060,8 @@ static var _cnt := PackedInt32Array([0, 0, 0, 0, 0])
 static var _hw := _fbuf(_MAXP + 2)      # half widths along a strip
 static var _qp := _vbuf(4)
 static var _quv := _vbuf(4)
+static var _luv := _vbuf(4)             # a limb stroke's UVs ...
+static var _lhw := -1.0                 # ... for this half width (see _ink)
 static var _qc := PackedColorArray([Color.BLACK, Color.BLACK, Color.BLACK, Color.BLACK])
 
 # --- the drawn figure: the cartoon's proportions, px at scale 1 --------------------------------------
@@ -1079,7 +1081,12 @@ static var _tc := _vbuf(4)
 static var _tx := _vbuf(4)
 
 
+## The four corners' colour: written only when it changes (a figure is one colour, halo aside).
+static var _qcc := Color(-1.0, -1.0, -1.0, -1.0)
 static func _col(c: Color) -> void:
+	if c == _qcc:
+		return
+	_qcc = c
 	_qc[0] = c
 	_qc[1] = c
 	_qc[2] = c
@@ -1173,24 +1180,28 @@ static func _spine(part: int, j: Joints) -> void:
 
 ## Quad strip along sampled points with the half widths in _hw (antialiased on both sides).
 static func _strip(ci: CanvasItem, pts: PackedVector2Array, nrm: PackedVector2Array, off: int, n: int) -> void:
+	var hws := _hw               # by local name: a local is read far faster than a static
+	var qp := _qp
+	var qc := _qc
+	var qu := _quv
 	for i in n - 1:
-		var ha := maxf(_hw[i], 0.36)
-		var hb := maxf(_hw[i + 1], 0.36)
+		var ha := maxf(hws[i], 0.36)
+		var hb := maxf(hws[i + 1], 0.36)
 		var a := pts[off + i]
 		var b := pts[off + i + 1]
 		var na := nrm[off + i] * (ha + _PAD)
 		var nb := nrm[off + i + 1] * (hb + _PAD)
 		var ka := (ha + _PAD) / ha
 		var kb := (hb + _PAD) / hb
-		_qp[0] = a - na
-		_qp[1] = b - nb
-		_qp[2] = b + nb
-		_qp[3] = a + na
-		_quv[0] = Vector2(_UVO, _UVO - ka)
-		_quv[1] = Vector2(_UVO, _UVO - kb)
-		_quv[2] = Vector2(_UVO, _UVO + kb)
-		_quv[3] = Vector2(_UVO, _UVO + ka)
-		ci.draw_primitive(_qp, _qc, _quv)
+		qp[0] = a - na
+		qp[1] = b - nb
+		qp[2] = b + nb
+		qp[3] = a + na
+		qu[0] = Vector2(_UVO, _UVO - ka)
+		qu[1] = Vector2(_UVO, _UVO - kb)
+		qu[2] = Vector2(_UVO, _UVO + kb)
+		qu[3] = Vector2(_UVO, _UVO + ka)
+		ci.draw_primitive(qp, qc, qu)
 
 
 const _SWELL_ST := 0.16     # a limb smears only when its strike key stretches it more than this (leg_ik stretches up to 0.14)
@@ -1286,27 +1297,39 @@ static func _smear(ci: CanvasItem, j: Joints, k: int, hw: float, col: Color) -> 
 static func _ink(ci: CanvasItem, part: int, hw: float, col: Color, coarse: bool = false) -> void:
 	var off := part * _MAXP
 	var n: int = _cnt[part]
-	_col(col)
-	var k := (hw + _PAD) / hw
-	_quv[0] = Vector2(_UVO, _UVO - k)
-	_quv[1] = Vector2(_UVO, _UVO - k)
-	_quv[2] = Vector2(_UVO, _UVO + k)
-	_quv[3] = Vector2(_UVO, _UVO + k)
-	var a := _cp[off]
-	var na := _cn[off] * (hw + _PAD)
+	if col != _qcc:
+		_col(col)
+	if hw != _lhw:
+		# the four limbs of a figure share one pen: its UVs are written once, not per limb
+		_lhw = hw
+		var k := (hw + _PAD) / hw
+		_luv[0] = Vector2(_UVO, _UVO - k)
+		_luv[1] = Vector2(_UVO, _UVO - k)
+		_luv[2] = Vector2(_UVO, _UVO + k)
+		_luv[3] = Vector2(_UVO, _UVO + k)
+	var h := hw + _PAD
+	var cp := _cp                # by local name: a local is read far faster than a static
+	var cn := _cn
+	var qp := _qp
+	var qc := _qc
+	var qu := _luv
+	var a := cp[off]
+	var na := cn[off] * h
 	var i := 1
 	var last := n - 1
 	var step := 2 if coarse and n > 3 else 1
 	if step == 2:
 		i = 2 if last % 2 == 0 else 1
+	i += off
+	last += off
 	while i <= last:
-		var b := _cp[off + i]
-		var nb := _cn[off + i] * (hw + _PAD)
-		_qp[0] = a - na
-		_qp[1] = b - nb
-		_qp[2] = b + nb
-		_qp[3] = a + na
-		ci.draw_primitive(_qp, _qc, _quv)
+		var b := cp[i]
+		var nb := cn[i] * h
+		qp[0] = a - na
+		qp[1] = b - nb
+		qp[2] = b + nb
+		qp[3] = a + na
+		ci.draw_primitive(qp, qc, qu)
 		a = b
 		na = nb
 		i += step

@@ -664,6 +664,13 @@ func tick(dt: float) -> void:
 			squash = squash.lerp(Vector2(1.0 - b, 1.0 + b), 0.25)
 	if use_rig:
 		Rig.solve(pose, j, rig_scale)
+	# THE DRAW BUDGET (see the note at draw_reach), written out here: it runs for every body, every tick.
+	var at := position
+	var reach := DRAW_REACH * maxf(draw_scale, 1.0)
+	if at.x < sheet_x0 - reach or at.x > sheet_x1 + reach or at.y < sheet_y0 - reach or at.y > sheet_y1 + reach:
+		return
+	if on_twos and ((G.frame + seed_id) & 1) == 1 and calm():
+		return
 	queue_redraw()
 
 
@@ -799,7 +806,45 @@ const BAR_H := 4.0
 var draw_sq: Vector2 = Vector2.ONE
 var draw_at: Vector2 = Vector2.ZERO
 
+# ---- THE DRAW BUDGET -----------------------------------------------------------------------------
+# A body's _draw is the most expensive thing an enemy does (0.03 - 0.16 ms of script each), and a
+# canvas item KEEPS its last drawing: when _draw is not run again the engine shows that drawing at
+# the node's new position for free. So tick() ends by asking whether a new drawing is due:
+#   off the sheet   a body further than DRAW_REACH outside the view (plus the bleed a camera kick can
+#                   show) is not drawn at all; it is drawn again a long way before it can be seen
+#   on twos         OFF as shipped (twos_from = 9999). When on: from `twos_from` bodies on the sheet, a
+#                   body that only walks or stands (calm()) gets a new drawing every SECOND frame;
+#                   its position still moves every frame. Anything that is a reaction or an action
+#                   is drawn at once and every frame: struck, shaking, flashing, squashed, staggered,
+#                   stunned, in the air, knocked back, warning, attacking, arriving, dying, bosses,
+#                   and the first 0.12 s of idle.
+#                   Why off: it SHOWS. Held against the every-frame drawing, frame by frame, a late
+#                   round differs in up to 1.8 % of its pixels (a walking body's drawing lags the
+#                   ground it slides over; a standing one eases its pose at half the rate), and it
+#                   halves whatever a new enemy does in its idle state. It buys 10 to 16 % of the
+#                   script time in a crowd of 13+ and nothing below 10 bodies. `twos_from = 10`
+#                   turns it on (numbers and pictures: OUT/final/PICTURES.md, REVIEW.md).
+# (A hit-stop frame redraws only the bodies that shiver: see World._step.)
+# World.draw_budget() fills the statics below once a frame, before the bodies tick.
+const DRAW_REACH := 200.0
+const TWOS_MAX_STEP := 0.0225    # on twos only when the frame's real step is shorter than this (45 frames a second or more)
+static var twos_from: int = 9999 # 9999 = never (as shipped); 10 = the crowd rule described above
+static var hold_frozen: bool = true      # false = every body is drawn again on a hit-stop frame (the probe's A/B switch)
+static var on_twos: bool = false
+static var sheet_x0: float = -1.0e9
+static var sheet_x1: float = 1.0e9
+static var sheet_y0: float = -1.0e9
+static var sheet_y1: float = 1.0e9
+
 static var _mark_pts: PackedVector2Array = PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
+
+
+## Only walking or standing: nothing about it is an answer to a blow or the start of one.
+func calm() -> bool:
+	return state == &"idle" and st > 0.12 and not is_boss and not preview and telegraphs.is_empty() \
+		and stagger_t <= 0.0 and stun_t <= 0.0 and flash <= 0.0 and jitter <= 0.0 \
+		and z <= 0.0 and push == Vector2.ZERO \
+		and absf(squash.x - 1.0) < 0.02 and absf(squash.y - 1.0) < 0.02
 
 
 ## How high above the ground the body is DRAWN (a launch, a hop); 0 = standing.

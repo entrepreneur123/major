@@ -159,6 +159,7 @@ func _step(rdt: float) -> void:
 		director.tick(dt)
 		_run_timers()
 		player.tick(dt)
+		draw_budget(rdt)
 		_tick_enemies(dt)
 		_tick_projectiles(dt)
 		_tick_telegraphs(dt)
@@ -171,10 +172,14 @@ func _step(rdt: float) -> void:
 			player.blink_step(rdt)
 			player.modulate.a = 1.0     # a held frame shows the hero solid, whatever the mercy flicker was doing
 		player.queue_redraw()
+		# A held frame holds the bodies' PICTURES too: nothing an enemy draws from moved (its clock,
+		# its state, its squash), so the drawing it already has stays. Only a body that shivers under
+		# a blow is drawn again: its jitter runs on real time.
 		for e in enemies:
 			if frozen:
 				e.blink_step(rdt)
-			e.queue_redraw()
+			if e.jitter > 0.0 or not Enemy.hold_frozen:
+				e.queue_redraw()
 	fx.tick(fx_dt, rdt)
 	# Under a settled menu the camera rests too. A Camera2D that keeps processing pushes its transform
 	# to the viewport every frame, and that alone makes the engine draw a picture that has not changed
@@ -185,6 +190,19 @@ func _step(rdt: float) -> void:
 		cam.process_mode = Node.PROCESS_MODE_DISABLED if rest else Node.PROCESS_MODE_INHERIT
 	if not rest:
 		_tick_camera(rdt)
+
+
+## What the bodies' draw budget reads this frame (Enemy: THE DRAW BUDGET): the sheet a camera kick
+## can show, and whether the crowd is big enough for its calm bodies to be drawn on twos.
+## On twos only while the game really runs at about 60 frames a second (`rdt` = this frame's real
+## step): at the power-saving 30 a calm body would get 15 drawings a second, which shows as a stutter.
+func draw_budget(rdt: float = 1.0 / 60.0) -> void:
+	var v := Cfg.VIEW
+	Enemy.sheet_x0 = v.position.x - Cfg.VIEW_BLEED
+	Enemy.sheet_x1 = v.end.x + Cfg.VIEW_BLEED
+	Enemy.sheet_y0 = v.position.y - Cfg.VIEW_BLEED
+	Enemy.sheet_y1 = v.end.y + Cfg.VIEW_BLEED
+	Enemy.on_twos = enemies.size() >= Enemy.twos_from and rdt <= Enemy.TWOS_MAX_STEP
 
 
 ## A freeze stops the WORLD, never the thumb: while the picture holds on a hit the hero still
@@ -982,10 +1000,17 @@ func _tick_camera(_rdt: float) -> void:
 	var zoom := fit_zoom() * fx.zoom
 	view_half = Cfg.VIEW.size * 0.5 / fx.zoom
 	cam_pos = Cfg.VIEW.get_center()
-	cam.position = cam_pos
-	cam.offset = fx.shake_offset
-	cam.rotation = fx.shake_rot
-	cam.zoom = Vector2(zoom, zoom)
+	# The camera is written only when a value changed: every write is a command to the renderer,
+	# and one command is enough to make the engine draw a whole new frame.
+	if cam.position != cam_pos:
+		cam.position = cam_pos
+	if cam.offset != fx.shake_offset:
+		cam.offset = fx.shake_offset
+	if cam.rotation != fx.shake_rot:
+		cam.rotation = fx.shake_rot
+	var z := Vector2(zoom, zoom)
+	if cam.zoom != z:
+		cam.zoom = z
 
 
 func snap_camera() -> void:
