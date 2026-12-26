@@ -847,6 +847,11 @@ func _check_toy(id: StringName, x: float, x2: float) -> void:
 				_say(id, "balloons per cast", 1.0, thrown)
 				_say(id, "both are hit, once", 2.0, _toy_dealt.size())
 				if n == 1:
+					_toys_fresh(id, 1)                 # (without his own skill: some of them slow by themselves)
+					e = _dummy(_p.position + Vector2(0, -160))
+					e2 = _dummy(_p.position + Vector2(40, -170))
+					_p.emit1(&"skill", &"skill")
+					_run(1.0)
 					_say(id, "wet: speed", PerksToys.SPLASH_SLOW, minf(e.slow_mul, e2.slow_mul))
 					var left := 0.0
 					while minf(e.speed_mul(), e2.speed_mul()) < 1.0 and left < 5.0:
@@ -910,13 +915,14 @@ func _check_toy(id: StringName, x: float, x2: float) -> void:
 					e = _dummy(_p.position + Vector2(0, -90))
 					_say(id, "resumed: the next basic is a sure crit", 1.0, float(_crit_now(e)))
 				else:
+					var hot := 1.3 if _p.job.id == &"axe" else 1.0      # (his own trait: the swing after a kill)
 					var full := e.hp
 					_say(id, "the next basic is a sure crit", 1.0, float(_crit_now(e)))
 					full -= e.hp
 					var plain := e.hp
 					_crit_now(e)
 					plain -= e.hp
-					_say(id, "... and worth so many plain ones", _p.stats.get_stat(&"crit_dmg") * (1.0 + PerksToys.COIN_MORE), full / plain, 0.02)
+					_say(id, "... and worth so many plain ones", _p.stats.get_stat(&"crit_dmg") * (1.0 + PerksToys.COIN_MORE) * hot, full / plain, 0.02)
 				_say(id, "the one after it is not", 0.0, float(_crit_now(e)))
 			_toys_fresh(id, 1)
 			var foe := _dummy(_p.position + Vector2(0, -250), {"hp": 0.1})
@@ -929,7 +935,7 @@ func _check_toy(id: StringName, x: float, x2: float) -> void:
 				_dummy(_p.position + Vector2(-160 + 40 * i, -250), {"hp": 0.1})
 			for e3: Enemy in _w.enemies.duplicate():
 				_hit(e3, &"skill", 1.0)
-			_run(0.1)
+			_run(0.5)                             # (a heavy hitter stops the world for a moment)
 			_say(id, "at most so many lie about", PerksToys.COIN_MAX, _toys(PerksToys.Coin))
 		&"rps":
 			var stages := [-1, -1, -1]
@@ -956,13 +962,15 @@ func _check_toy(id: StringName, x: float, x2: float) -> void:
 		&"scare":
 			for n: int in [1, 2]:
 				_toys_fresh(id, n)
+				_dummy(_p.position + Vector2(0, -170))    # (one of them does not cast with nobody in sight)
 				_cast()
 				var t := 0.0
 				var stood := 0.0
 				while t < 6.0:
+					var before := G.t
 					_w._step(DT)
 					t += DT
-					stood += DT * float(_w.lure != null)
+					stood += (G.t - before) * float(_w.lure != null)      # (the world's clock: it stops for a heavy blow)
 				_say(id, "seconds it stands x%d" % n, x if n == 1 else x2, stood, 0.1)
 			_toys_fresh(id, 2)
 			var foes: Array[Enemy] = []
@@ -993,6 +1001,8 @@ func _check_toy(id: StringName, x: float, x2: float) -> void:
 				_toys_fresh(id, n)
 				var near_one := _dummy(_p.position + Vector2(0, -80))
 				var far_one := _dummy(_p.position + Vector2(100, -330))
+				var near_at := near_one.position
+				var far_at := far_one.position
 				var one := _hit(near_one, &"proc", 1.0)
 				_p.input_locked = false
 				_p.stats.base[&"aspd"] = 0.01
@@ -1000,6 +1010,8 @@ func _check_toy(id: StringName, x: float, x2: float) -> void:
 				var t0 := G.t
 				while at.size() < 3 and G.t - t0 < 30.0:
 					var had := _toy_dealt.size()
+					near_one.position = near_at            # (his own blows push them about)
+					far_one.position = far_at
 					_w._step(DT)
 					if _toy_dealt.size() > had:
 						at.append(G.t)
