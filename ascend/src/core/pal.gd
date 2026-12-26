@@ -39,12 +39,24 @@ const PIRATE := Color("f55d00")
 const PIRATE_B := Color("ff9a1f")
 const CHAIN := Color("1f5eff")          # 사슬꾼
 const CHAIN_B := Color("4da6ff")
-# 마법사: one arcane teal before the awakening, then the element's own pair (jobs/mage_form.gd has the
-# rules: never within 40 degrees of DANGER's hue, never GOLD; fire is a hot amber told by its SHAPES).
-const MAGE := Color("0e8f88")
-const MAGE_B := Color("3fd0c4")
-const MAGE_FIRE := Color("e09000")      # 불의 마법사 (hue 39, darker than GOLD: flat fills in an ink contour)
-const MAGE_FIRE_B := Color("ffd27a")
+# 마법사: one arcane fuchsia before the awakening, then the element's own pair (jobs/mage_form.gd has the
+# rules). Measured like the other accents (CIEDE2000 against DANGER; normal / deuteranopia / protanopia,
+# Machado 2009) — MAGE 38 / 55 / 50 · FIRE 34 / 12 / 25 · ICE 53 / 53 / 48 · BOLT 49 / 71 / 56.
+#   MAGE   hue 295: the free place between NINJA (263) and AWAKEN (308); teal is the pirate's and the shield's.
+#   FIRE   sits at GOLD's hue on purpose (the lead's ruling: fire cannot be another colour). It is told from
+#          the reward language by FORM alone: a flame is a shape with an ink contour and a pale core. So this
+#          colour is NEVER a number, a text, a pip or a ring on an enemy, a plain disc or a star.
+#   ICE    paler and bluer than the pirate's light teal; hard straight-edged shapes.
+#   BOLT   a deep electric blue line with a white-blue body: every yellow-green that reads on white is DANGER's
+#          twin to a red-green colour-blind eye (5c9c00: 1), every indigo is the ninja's (4338ff: 6).
+const MAGE := Color("a21caf")
+const MAGE_B := Color("e879f9")
+const MAGE_FIRE := Color("eb9500")      # 불의 마법사 (flat fills in an ink contour, embers)
+const MAGE_FIRE_B := Color("ffd426")    # the pale core of a flame (never alone on white)
+const MAGE_ICE := Color("3d9bd9")       # 얼음의 마법사 (thin lines: contrast 3.0)
+const MAGE_ICE_B := Color("c4e8fb")     # the flat face of a crystal, inside its contour
+const MAGE_BOLT := Color("1d1acc")      # 번개의 마법사 (the line of a bolt: contrast 10)
+const MAGE_BOLT_B := Color("c9d4ff")    # its white-blue body
 const AWAKEN := Color("e012c6")         # awakening accents (on top of the job colours)
 
 const PRISM: Array[Color] = [Color("00b8e6"), Color("f02bd0"), Color("ffc400")]

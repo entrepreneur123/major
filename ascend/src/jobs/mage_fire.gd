@@ -10,7 +10,10 @@ extends "res://src/jobs/mage_form.gd"
 ##           leaves everything it touched burning at three stacks.
 ##
 ## Fire is told by its SHAPES, not by red: licking tongues (three drawings of one flame, changed
-## every few frames), soot-ink contours, a pale core. The colour is a hot amber (Pal.MAGE_FIRE).
+## every few frames), soot-ink contours, a pale core. The colour is a hot amber (Pal.MAGE_FIRE) that
+## sits at GOLD's hue, so it is ONLY EVER A FLAME (a tongue in an ink contour) or an ember line, plus
+## the one thin hoop where the skill will land: never a number, a text, a pip, a disc or a star.
+## Blasts and impacts are soot (ink) and paper; the flames stand on them.
 
 const BURN := &"mage_burn"
 const BURN_MAX := 5
@@ -77,7 +80,7 @@ func _init() -> void:
 	skill_cd = 8.0
 	heal = 0.35
 	bolt_speed = 0.92                 # the slowest hitter of the three: heavy flames, a late blast
-	Enemy.STACK_STYLE[BURN] = {"shape": "tick", "col": Pal.MAGE_FIRE}
+	Enemy.STACK_STYLE[BURN] = {"shape": "tick", "col": SOOT}
 
 
 func setup(base_stance: PackedFloat32Array) -> void:
@@ -142,7 +145,7 @@ func tick(_p: Player, dt: float) -> void:
 	for e in _scratch:
 		if e.dead:
 			continue
-		var h := Hit.make(&"dot", BURN_MULT * float(e.stack_n(BURN)), &"dot").with_tag(BURN).with_accent(accent)
+		var h := Hit.make(&"dot", BURN_MULT * float(e.stack_n(BURN)), &"dot").with_tag(BURN)
 		h.can_crit = false
 		h.melee = false
 		h.origin = e.position
@@ -186,7 +189,7 @@ func bolt_hit(p: Player, kind: int, e: Enemy, at: Vector2, dir: Vector2, sid: in
 	var big := kind == K_BIG
 	var c := e.position
 	var r := (BURST_R_BIG if big else BURST_R) * p.area()
-	var h := Hit.make(src, mult, &"medium" if big else &"shot").with_tag(&"mage_fire_bolt").with_accent(accent)
+	var h := Hit.make(src, mult, &"medium" if big else &"shot").with_tag(&"mage_fire_bolt")
 	h.swing_id = sid
 	h.melee = false
 	h.dir = dir
@@ -202,7 +205,7 @@ func bolt_hit(p: Player, kind: int, e: Enemy, at: Vector2, dir: Vector2, sid: in
 	var list := G.world.enemies_in_circle(c, r)
 	list.erase(e)
 	if not list.is_empty():
-		var s := Hit.make(&"proc", mult * SPLASH, &"proc").with_tag(&"mage_fire_burst").with_accent(accent)
+		var s := Hit.make(&"proc", mult * SPLASH, &"proc").with_tag(&"mage_fire_burst")
 		s.melee = false
 		s.origin = c
 		s.knock = 0.0
@@ -229,13 +232,13 @@ func draw_bolt(ci: CanvasItem, kind: int, at: Vector2, dir: Vector2, age: float,
 
 
 func fx_cast(_p: Player, kind: int, at: Vector2, dir: Vector2) -> bool:
+	# the flame leaves the fork: a soot puff and embers (the flame itself is the bolt)
 	var fx := G.fx
 	if kind == K_BIG:
-		fx.star(at, 30.0, 5, Pal.MAGE_FIRE, 0.07)
 		fx.ring(at, 6.0, 34.0, 0.12, SOOT, 3.5, 1.0)
 		fx.sparks(at, Vector2.UP, 3, Pal.MAGE_FIRE, 300.0, 0.7, 0.2, 3.0)
 	else:
-		fx.star(at, 15.0 if kind == K_ECHO else 19.0, 5, Pal.MAGE_FIRE, 0.05)
+		fx.ring(at, 3.0, 15.0 if kind == K_ECHO else 19.0, 0.08, SOOT, 2.5, 1.0)
 		fx.sparks(at, dir, 1, Pal.MAGE_FIRE, 260.0, 0.9, 0.14, 2.5)
 	return true
 
@@ -267,7 +270,7 @@ func _sk_start(p: Player) -> void:
 func _sk_land(p: Player) -> void:
 	var c := _sk_to
 	var list := G.world.enemies_in_circle(c, _sk_r)
-	var h := Hit.make(&"skill", SK_MULT, &"blast").with_tag(&"mage_fire").with_knock(SK_KNOCK, SK_LAUNCH).with_accent(accent).as_explosion()
+	var h := Hit.make(&"skill", SK_MULT, &"blast").with_tag(&"mage_fire").with_knock(SK_KNOCK, SK_LAUNCH).as_explosion()
 	h.cast_id = p.cast_id
 	h.melee = false
 	h.origin = c
@@ -305,7 +308,7 @@ func _cine_start(p: Player) -> void:
 	Sfx.play(&"awaken_charge", 1.0)
 	G.fx.dim(0.6)
 	G.fx.letterbox(true)
-	G.fx.ring(p.position, 160.0, 20.0, 0.25, Pal.MAGE_FIRE, 4.0)
+	G.fx.ring(p.position, 160.0, 20.0, 0.25, SOOT, 4.0)
 
 
 func _cine_update(p: Player, f: float, dt: float) -> void:
@@ -334,7 +337,8 @@ func _cine_plant(p: Player) -> void:
 	Sfx.play(&"fuse", 0.9, 0.7)
 	G.haptic(2)
 	var at := p.position + Vector2(p.facing * 26.0, 0.0)
-	G.fx.ring(at, 10.0, 150.0, 0.3, Pal.MAGE_FIRE, 6.0)
+	G.fx.ring(at, 10.0, 150.0, 0.3, SOOT, 6.0)
+	_fx_tongues(at, 60.0, 5, 0.3)
 	G.fx.dust(at, 6, 150.0)
 	G.fx.shake(0.45)
 
@@ -343,7 +347,7 @@ func _cine_light(p: Player) -> void:
 	lit = 1.0                         # the costume turns: the band, the staff's head, the flame on the hat
 	Sfx.play(&"blink", 0.9, 0.8)
 	var top := staff_top(p)
-	G.fx.star(top, 46.0, 6, Pal.MAGE_FIRE, 0.14)
+	_fx_tongues(top + Vector2(0.0, 14.0), 44.0, 5, 0.22)
 	G.fx.sparks(top, Vector2.UP, 8, Pal.MAGE_FIRE, 320.0, 1.6, 0.28, 3.0)
 	G.fx.impact_frame(2)
 
@@ -355,10 +359,12 @@ func _cine_burst(p: Player) -> void:
 	G.world.add_hitstop(0.10, true)
 	var fx := G.fx
 	var top := staff_top(p)
-	fx.star(top, 64.0, 6, Pal.MAGE_FIRE, 0.1)
-	fx.ring(p.position, 0.0, 600.0, 0.35, Pal.MAGE_FIRE, 12.0, 1.0)
+	fx.burst(p.position, 150.0, SOOT, Pal.LIGHT, 0.16, 0.7)
+	fx.ring(p.position, 0.0, 600.0, 0.35, SOOT, 9.0, 1.0)
 	fx.ring(p.position, 0.0, 420.0, 0.42, SOOT, 5.0, 1.0)
+	_fx_tongues(top + Vector2(0.0, 14.0), 50.0, 5, 0.2)
 	_fx_tongues(p.position, 170.0, 9, 0.3)
+	_fx_tongues(p.position, 330.0, 12, 0.36)
 	fx.sparks(p.chest(), Vector2.UP, 16, Pal.MAGE_FIRE, 620.0, 3.2, 0.4, 3.5)
 	fx.shake(1.0)
 	fx.flash(Pal.LIGHT, 0.4, 0.2)
@@ -368,7 +374,7 @@ func _cine_burst(p: Player) -> void:
 		if not e.dead and e.targetable and G.world.on_screen(e.position):
 			list.append(e)
 	if not list.is_empty():
-		var h := Hit.make(&"proc", 3.0, &"skill").with_tag(&"mage_awaken").with_knock(300.0).with_stun(1.0).with_accent(accent)
+		var h := Hit.make(&"proc", 3.0, &"skill").with_tag(&"mage_awaken").with_knock(300.0).with_stun(1.0)
 		h.origin = p.position
 		G.world.strike_list(list, h)
 		for e in list:
@@ -378,7 +384,7 @@ func _cine_burst(p: Player) -> void:
 func _cine_title(p: Player) -> void:
 	# The HUD shows the title when the UI ran the round; without it (bot / headless) the beat is drawn here.
 	if G.ui == null or not G.ui_rounds:
-		G.fx.text(p.chest() + Vector2(0.0, -110.0), "각성 — 불의 마법사", Pal.MAGE_FIRE, 40, 0.7)
+		G.fx.text(p.chest() + Vector2(0.0, -110.0), "각성 — 불의 마법사", Pal.DARK, 40, 0.7)
 		G.fx.text(p.chest() + Vector2(0.0, -76.0), "닿는 것마다 타오른다.", Pal.DARK, 20, 0.7)
 
 
@@ -437,10 +443,11 @@ func _fx_tongues(c: Vector2, r: float, n: int, life: float) -> void:
 			_flame(ci, absi(k0 + i) % 3, o, Vector2(sz * flip, 0.0), Vector2(sz * 0.16 * flip, -sz), 2.2), life, false)
 
 
-## A flame burst at ground point `c` (radius `r`): a flat scorch flash under the feet, soot ring, tongues.
+## A flame burst at ground point `c` (radius `r`): a paper flash in a soot contour under the feet, a
+## soot ring, and the tongues that leap out of it (the only amber in it).
 func _fx_burst(c: Vector2, r: float, big: bool) -> void:
 	var fx := G.fx
-	fx.burst(c, r * 0.9, Pal.MAGE_FIRE, Pal.MAGE_FIRE_B, 0.1, 0.62)
+	fx.burst(c, r * 0.9, SOOT, Pal.LIGHT, 0.1, 0.62)
 	fx.ring(c, r * 0.45, r * 1.05, 0.16, SOOT, 3.5 if big else 2.5, 0.62)
 	_fx_tongues(c, r * (1.25 if big else 1.1), 5 if big else 3, 0.16 if big else 0.13)
 	if big:
@@ -471,16 +478,17 @@ func _fx_sk_begin(p: Player, c: Vector2, r: float) -> void:
 		var nn := Vector2(-dir.y, dir.x)
 		var sz := lerpf(20.0, 34.0, u)
 		_flame(ci, int(u * 9.0) % 3, at + dir * (sz * 0.5), nn * sz, dir * (-sz * 2.1), 2.6), SK_T_LAND, false)
-	fx.ring(p.position, 96.0, 16.0, 0.3, Pal.MAGE_FIRE, 3.0, 0.5)
+	fx.ring(p.position, 96.0, 16.0, 0.3, SOOT, 3.0, 0.5)
 	fx.zoom_punch(0.02)
 
 
 ## Skill 0.50: it lands on `c`, hitting `hits` enemies.
 func _fx_sk_land(c: Vector2, r: float, hits: int) -> void:
 	var fx := G.fx
-	fx.burst(c, r * 0.96, Pal.MAGE_FIRE, Pal.MAGE_FIRE_B, 0.17, 0.7)
+	fx.burst(c, r * 0.96, SOOT, Pal.LIGHT, 0.17, 0.7)
 	fx.ring(c, r * 0.4, r * 1.45, 0.3, SOOT, 7.0, 0.7)
-	_fx_tongues(c, r * 1.15, 9, 0.34)
+	_fx_tongues(c, r * 0.55, 6, 0.3)
+	_fx_tongues(c, r * 1.15, 10, 0.34)
 	fx.sparks(c + Vector2(0.0, -18.0), Vector2.UP, 10, Pal.MAGE_FIRE, 520.0, 1.8, 0.34, 3.5)
 	fx.dust(c, 6, 190.0)
 	fx.shake(0.75)
