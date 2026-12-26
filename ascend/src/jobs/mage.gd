@@ -182,6 +182,8 @@ var echo_every: int = ECHO_EVERY
 var echo_mult: float = ECHO_MULT
 var _echo_n: int = 0
 var _echo_side: float = 1.0          # the echo leaves to one side, then the other
+var _landed := PackedInt32Array([0, 0, 0, 0])   # the last throws that have connected (_bolt_hit)
+var _landed_i: int = 0
 var _charge: float = 0.0             # 0..1: the orb swelling before a big throw / the blast
 var _sk_to: Vector2 = Vector2.ZERO
 var _sk_done: bool = false
@@ -242,6 +244,7 @@ func equip(p: Player) -> void:
 	_pl = p
 	_legacy_mode = false
 	_echo_n = 0
+	_landed.fill(0)
 	echo_every = ECHO_EVERY
 	echo_mult = ECHO_MULT
 	_tip_live = false
@@ -455,10 +458,27 @@ func _b3_end(_p: Player, _interrupted: bool) -> void:
 	_charge = 0.0
 
 
+## A bolt touched `e`. One throw is ONE connect: the big bolt can still be flying through bodies when the
+## next throw has landed, and the world only remembers the last throw that connected.
 func _bolt_hit(kind: int, e: Enemy, at: Vector2, dir: Vector2, sid: int) -> bool:
 	var p := _pl
 	if p == null or not is_instance_valid(p):
 		return true
+	if kind == K_ECHO:
+		return _bolt_strike(p, kind, e, at, dir, sid)
+	if not _landed.has(sid):
+		_landed[_landed_i] = sid
+		_landed_i = (_landed_i + 1) % _landed.size()
+		return _bolt_strike(p, kind, e, at, dir, sid)
+	var last := p.connected_swing
+	p.connected_swing = sid
+	var spent := _bolt_strike(p, kind, e, at, dir, sid)
+	p.connected_swing = last
+	return spent
+
+
+## ... and what it does to it. True = the bolt is spent.
+func _bolt_strike(p: Player, kind: int, e: Enemy, at: Vector2, dir: Vector2, sid: int) -> bool:
 	var echo := kind == K_ECHO
 	# the throw this bolt came from, for the two tables that are kept per THROW (`kind` is not its index)
 	var step := 2 if kind == K_BIG else 0
