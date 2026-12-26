@@ -193,8 +193,15 @@ def burst(f, v):
     p = Page(452, 392, 500 + f, (100, 196))
     x, y = p.c
     if f == 0:
-        p.poly_ink([(x - 12, y - 21), (x + 38, y - 33), (x + 92, y - 96), (x + 84, y - 40), (x + 186, y - 44), (x + 100, y - 10), (x + 236, y + 5), (x + 96, y + 20), (x + 148, y + 62), (x + 62, y + 38), (x + 46, y + 84), (x + 16, y + 34), (x - 20, y + 25), (x - 4, y + 3)], INK, 3)
-        p.poly_ink([(x + 18, y - 9), (x + 66, y - 20), (x + 122, y - 27), (x + 78, y - 6), (x + 152, y + 5), (x + 70, y + 12), (x + 20, y + 14), (x + 34, y + 3)], WHT, 0)
+        # five loads of ink thrown forward out of one spot, none as long as the next, all of them torn at the end
+        p.stroke([(x - 2, y - 8), (x + 52, y - 34), (x + 90, y - 72), (x + 104, y - 118)], 46, INK, press=[(0, .3), (.3, 1), (.7, .6), (1, .05)], rough=.09, dry=.45, tines=3)
+        p.stroke([(x + 2, y + 10), (x + 42, y + 34), (x + 62, y + 64), (x + 58, y + 98)], 37, INK, press=[(0, .3), (.35, 1), (.7, .55), (1, .05)], rough=.09, dry=.45, tines=2)
+        p.stroke([(x + 24, y - 14), (x + 110, y - 38), (x + 202, y - 50)], 34, INK, press=[(0, .4), (.3, 1), (.7, .6), (1, 0)], rough=.09, dry=.35, tines=3)
+        p.stroke([(x + 26, y + 16), (x + 92, y + 42), (x + 166, y + 58)], 28, INK, press=[(0, .4), (.3, 1), (.7, .6), (1, 0)], rough=.09, dry=.6, tines=2)
+        p.stroke([(x - 30, y + 2), (x + 70, y - 4), (x + 160, y + 3), (x + 268, y + 7)], 70, INK, press=[(0, .1), (.18, .85), (.4, 1), (.7, .5), (1, 0)], rough=.07, dry=.5, tines=4)
+        p.stroke([(x + 2, y + 1), (x + 74, y - 5), (x + 158, y + 1)], 27, WHT, press=[(0, .1), (.3, 1), (.65, .6), (1, 0)], rough=.1, dry=.3, tines=2)
+        p.stroke([(x - 8, y - 24), (x - 30, y - 52)], 12, INK, .3, .6)
+        p.stroke([(x - 16, y + 20), (x - 44, y + 34)], 10, INK, .3, .6)
     elif f == 1:
         p.stroke([(x + 4, y - 14), (x + 66, y - 42), (x + 128, y - 98), (x + 214, y - 120), (x + 286, y - 98)], 48, INK, press=[(0, .1), (.25, .6), (.6, 1), (.85, .6), (1, 0)], rough=.06, dry=.35, tines=3)
         p.stroke([(x + 60, y - 48), (x + 124, y - 98), (x + 206, y - 117)], 17, COL, press=[(0, 0), (.5, 1), (1, .1)], rough=.08)
@@ -282,8 +289,10 @@ def land(f, v):
     x, y = p.c
     s = -1 if v else 1
     if f == 0:
-        p.flare((x, y), 66, 8, INK, .46, 0, None, .1, .3, .4 + v, sq=.62)
-        p.flare((x, y - 2), 36, 7, WHT, .5, 0, None, .1, .3, 1.2 + v, sq=.6)
+        p.blot((x, y + 3), 30, INK, .16, .5)
+        for a, r, w in ((-1.95, 74, 22), (-1.2, 50, 16), (-.5, 66, 15), (-2.75, 58, 14)):
+            p.dash(a if s > 0 else -math.pi - a, 6, r, w, INK, (x, y), .2, .75)
+        p.stroke([(x - 12 * s, y + 3), (x + 14 * s, y + 1)], 11, WHT, .3, .5, n=30)
     elif f == 1:
         for a, r, w, k in ((-2.78, 84, 19, 1), (-2.0, 120, 33, 0), (-1.3, 66, 15, 1), (-.72, 138, 26, 0)):
             b = a if s > 0 else -math.pi - a

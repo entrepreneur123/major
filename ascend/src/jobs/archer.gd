@@ -549,20 +549,25 @@ func idle_pose(p: Player, out: PackedFloat32Array, time: float) -> void:
 func run_pose(_p: Player, out: PackedFloat32Array, phase: float) -> void:
 	Rig.run(out, stance, phase, RUN_A)
 	var pf := fposmod(phase / TAU, 1.0)
-	# the skip: every second step the knee comes up high and he sails a little longer over it
-	var skip := sin(clampf((pf - 0.52) / 0.36, 0.0, 1.0) * PI)
+	# the skip: every second step the knee comes up to his belt, he straightens over it and sails
+	var skip := sin(clampf((pf - 0.5) / 0.44, 0.0, 1.0) * PI)
 	skip *= skip
-	out[Rig.LEG_F] += 38.0 * skip
-	out[Rig.KNEE_F] += 44.0 * skip
-	out[Rig.ROOT_Y] -= 7.5 * sin(clampf((pf - 0.76) / 0.24, 0.0, 1.0) * PI)
-	# the bow stays on the mark whatever the legs do; the other arm swings long and loose behind him
+	var fly := sin(clampf((pf - 0.7) / 0.3, 0.0, 1.0) * PI)
+	out[Rig.LEG_F] += 60.0 * skip
+	out[Rig.KNEE_F] += 58.0 * skip
+	out[Rig.ROOT_Y] -= 16.0 * fly
+	out[Rig.TORSO] -= 9.0 * skip
+	out[Rig.SPINE] -= 6.0 * skip
+	out[Rig.HEAD] += 8.0 * skip - 2.0
+	out[Rig.SQUASH] += 0.05 * fly
+	# the bow stays on the mark whatever the legs do; the other arm sails out behind him, straight, and comes home late
 	var late := cos(2.0 * TAU * (pf - 0.24))
-	out[Rig.ARM_F] = 50.0 + 5.0 * sin(phase) + 4.0 * late
-	out[Rig.ELBOW_F] = 38.0 - 5.0 * late + 4.0 * sin(phase + 0.7)
-	out[Rig.WEAPON_F] = -4.0 - 3.0 * late
-	out[Rig.ARM_B] = -34.0 - 44.0 * cos(phase - 0.2)
-	out[Rig.ELBOW_B] = 84.0 + 30.0 * cos(phase + 0.6)
-	out[Rig.HEAD] -= 2.0
+	var sail := cos(phase - 1.25)
+	out[Rig.ARM_F] = 54.0 + 4.0 * sin(phase) + 4.0 * late + 8.0 * skip
+	out[Rig.ELBOW_F] = 30.0 - 4.0 * late
+	out[Rig.WEAPON_F] = -4.0 - 3.0 * late - 8.0 * skip
+	out[Rig.ARM_B] = -42.0 - 46.0 * sail
+	out[Rig.ELBOW_B] = 44.0 - 30.0 * sail
 
 
 func card_lines() -> Array[String]:
@@ -1111,7 +1116,7 @@ func _cine_loose(p: Player) -> void:
 	var tip := p.hand_world(true)
 	fx.play_line(A_WAKE, tip + Vector2(0.0, -20.0), tip + Vector2(12.0 * p.facing, -900.0), 132.0, 0.2, {"col": Pal.ARCHER})
 	fx.play(A_BURST, tip + Vector2(0.0, -26.0), Vector2.UP, 96.0, 0.32, {"col": Pal.ARCHER, "flip": p.facing < 0})
-	fx.play(A_GUST, p.position, Vector2(1.0, 0.0), 168.0, 0.4, {"under": true, "col": Pal.ARCHER, "flip": p.facing < 0})
+	fx.play(A_GUST, p.position, Vector2(1.0, 0.0), 132.0, 0.36, {"under": true, "col": Pal.ARCHER, "flip": p.facing < 0, "from": 1, "grow": 0.25})
 	fx.shake(0.9)
 	fx.flash(Pal.LIGHT, 0.35, 0.18)
 	fx.dim(0.0)

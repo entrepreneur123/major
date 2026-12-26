@@ -629,7 +629,7 @@ func idle_pose(p: Player, out: PackedFloat32Array, time: float) -> void:
 		var tug := sin(clampf((u - 1.8) / 0.5, 0.0, 1.0) * PI)
 		tug *= tug
 		out[Rig.ARM_F] += 30.0 * w - 4.0 * go + 16.0 * tug
-		out[Rig.ELBOW_F] += 22.0 * go - 8.0 * w + 34.0 * tug
+		out[Rig.ELBOW_F] += 26.0 * go - 20.0 * w + 34.0 * tug
 		out[Rig.TORSO] -= 5.0 * w + 6.0 * tug
 		out[Rig.SPINE] -= 4.0 * w + 5.0 * tug
 		out[Rig.HEAD] += 9.0 * go + 4.0 * w - 6.0 * tug
@@ -2187,21 +2187,18 @@ func _fx_slam(at: Vector2, r: float, big: bool) -> void:
 	Sfx.play(&"jump_land", 0.9, 0.72)
 
 
-## THE CHAIN'S AREA MARK: lengths of chain lash out from `c` as far as he struck, `n` of them, long and short, none
-## straight out and no two gaps alike; they bounce and come apart. `inward`: they are pulled in to him instead.
-static func _flung(c: Vector2, r: float, n: int, w: float, life: float, col: Color, inward: bool = false) -> void:
+## THE CHAIN'S AREA MARK: `n` lengths of chain whip out from `c`, all bent the way he swung and their ends as far out as he
+## struck, long and short, no two gaps alike; they bounce and come apart. `turn` -1 = he swung the other way round.
+static func _flung(c: Vector2, r: float, n: int, w: float, life: float, col: Color, turn: float = 1.0) -> void:
 	var opts := {"under": true, "col": col}
 	var rng := G.rng_fx
 	var a := rng.randf() * TAU
 	for i in n:
-		var d := Vector2.from_angle(a + rng.randf_range(-0.2, 0.2))
-		var wide := w * (1.2 if i % 3 == 0 else (0.72 if i % 3 == 1 else 0.92))
-		var far := c + d * (r * (1.0 if i % 3 == 0 else rng.randf_range(0.84, 0.97)))
-		var near := far - d.rotated(rng.randf_range(0.18, 0.5) * (1.0 if i % 2 == 0 else -1.0)) * (wide * 4.4)
-		if inward:
-			G.fx.play_line(A_LINKS, far, near, wide, life, opts)
-		else:
-			G.fx.play_line(A_LINKS, near, far, wide, life, opts)
+		var u := a + rng.randf_range(-0.24, 0.24)
+		var wide := w * (1.0 if i % 3 == 0 else (0.66 if i % 3 == 1 else 0.82))
+		# a half circle from him to the edge of his reach; the chain lies on its outer part
+		var h := (r * (1.0 if i % 3 == 0 else rng.randf_range(0.84, 0.97)) - wide * 0.3) * 0.5
+		G.fx.play_arc(A_LINKS, c + Vector2.from_angle(u) * h, h, u - turn * minf(wide * 4.4 / h, 1.75), u, wide, life, opts)
 		a += TAU / float(n)
 
 
@@ -2228,7 +2225,7 @@ func _fx_storm_slam(p: Player, at: Vector2, r: float) -> void:
 	var c := p.position
 	G.fx.impact_frame(3, at, Vector2.DOWN)
 	G.fx.play(A_CRASH, at, Vector2(1.0, 0.0), 92.0, 0.34, {"under": true, "col": Pal.CHAIN, "flip": at.x < c.x})
-	_flung(c, r, 6, 34.0, 0.26, Pal.CHAIN)
+	_flung(c, r, 5, 34.0, 0.26, Pal.CHAIN)
 	G.fx.dust(at, 12, 220.0)
 	G.fx.shake(0.85)
 	G.fx.kick(Vector2.DOWN, 14.0, true)
@@ -2254,7 +2251,7 @@ func _fx_leg_sweep(p: Player, reach: float) -> void:
 
 func _fx_cine_begin(p: Player) -> void:
 	G.fx.zoom_punch(0.08)
-	_flung(p.position, 230.0, 6, 36.0, 0.3, Pal.CHAIN_B, true)
+	_flung(p.position, 210.0, 5, 32.0, 0.3, Pal.CHAIN_B, -1.0)
 	G.fx.speed_lines(0.6)
 
 
@@ -2263,9 +2260,9 @@ func _fx_cine_slam(p: Player, a: Vector2, b: Vector2) -> void:
 	G.fx.dust(a, 9, 150.0)
 	G.fx.dust(b, 9, 150.0)
 	Sfx.play(&"jump_land", 0.9, 0.72)
-	G.fx.play(A_CRASH, a, Vector2(1.0, 0.0), 104.0, 0.36, {"under": true, "col": Pal.CHAIN})
-	G.fx.play(A_CRASH, b, Vector2(1.0, 0.0), 104.0, 0.36, {"under": true, "col": Pal.CHAIN_B, "flip": true, "from": 1})
-	_flung(p.position, 330.0, 8, 50.0, 0.34, Pal.CHAIN)
+	G.fx.play(A_CRASH, a, Vector2(1.0, 0.0), 86.0, 0.36, {"under": true, "col": Pal.CHAIN})
+	G.fx.play(A_CRASH, b, Vector2(1.0, 0.0), 86.0, 0.36, {"under": true, "col": Pal.CHAIN_B, "flip": true, "from": 1})
+	_flung(p.position, 350.0, 5, 46.0, 0.34, Pal.CHAIN)
 	G.fx.shake(1.0)
 	G.fx.zoom_punch(0.1)
 	G.fx.kick(Vector2.DOWN, 16.0, true)
