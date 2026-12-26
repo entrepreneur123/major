@@ -27,6 +27,26 @@ const INPUT_BUFFER := 0.22
 const DASH_CD := 2.5
 const DASH_CD_FLOOR := 1.25
 
+## CONTROLS (one thumb). Sizes are logical canvas px at control scale 1 (the touch pad multiplies
+## them by Ui.ctrl_scale); times are real seconds.
+const STICK_DEAD := 6.0          # thumb travel around the origin that does nothing
+const STICK_FULL := 36.0         # travel that gives full speed. Short on purpose: on glass nobody can hold
+                                 # "70 %", so a real push is full speed; the band below it is for small steps
+const STICK_RIM := 56.0          # beyond this the origin follows the thumb: a full reversal is 92 px of thumb
+const STICK_MIN := 0.35          # stick magnitude just outside the dead zone (no creeping; above Pad.STEER)
+const BTN_R := 60.0              # radius of the dash / skill buttons (the sub skill is BTN_R_SUB)
+const BTN_R_SUB := 50.0
+const BTN_PITCH := 152.0         # centre-to-centre distance between neighbouring buttons
+const BTN_MIN_HIT := 88.0        # smallest touch target (diameter)
+const SKILL_BUFFER := 0.30       # a skill tapped this early still fires when it becomes possible
+const DASH_BUFFER := 0.25        # the same for the dash (shorter: a late dash is a wrong dash)
+const HOLD_BUFFER := 0.80        # ... and for this long while the button is still held down
+const DASH_DIR_MEMORY := 0.50    # a dash tapped this soon after the thumb left the stick keeps its direction
+                                 # (a real thumb needs 0.2-0.4 s from the stick to a button)
+const BASIC_MOVE_MIN := 0.75     # an auto-attack never slows the hero below this while the thumb steers
+const STRIKE_GRACE := 0.05       # a skill tapped this close before an auto-attack lands lets the hit land first
+const TARGET_STICKY := 24.0      # px another enemy must be closer by before the auto-attack switches to it
+
 enum Round { NONE, JOB, SUBJOB, STAT, PRISM, AWAKEN }
 
 const ROUND_LABEL := {
