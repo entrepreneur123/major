@@ -1646,33 +1646,4 @@ func reach_paint(ci: CanvasItem, k: float) -> void:
 	var r := engage_reach()
 	var ink := job_accent()
 	var col := Pal.tint(ink, 0.3 if ink == Pal.HERO else REACH_TINT)
-	var grow := Mx.ease(Mx.E.OUT_CUBIC, k)
-	match job.id:
-		&"chain":
-			# links: a bar along the ring, a rivet between two bars
-			var n := maxi(8, int(round(TAU * r / 46.0)))
-			var half := 12.5 * grow / r
-			for i in n:
-				var a := TAU * float(i) / float(n)
-				Ink.stroke(ci, Mx.dir(a - half) * r, Mx.dir(a + half) * r, 2.2, col)
-				if k > 0.5:
-					Ink.disc(ci, Mx.dir(a + PI / float(n)) * r, 1.9, col)
-		&"ninja":
-			# thin cuts across the ring, all leaning the same way
-			var n2 := maxi(8, int(round(TAU * r / 34.0)))
-			for i in n2:
-				var a2 := TAU * float(i) / float(n2)
-				var at := Mx.dir(a2) * r
-				var lean := Mx.dir(a2 + 1.05) * (8.0 * grow)
-				Ink.taper(ci, at - lean, at + lean, 2.4, 0.6, col)
-		&"pirate":
-			# short heavy stubs
-			var n3 := maxi(8, int(round(TAU * r / 30.0)))
-			var half3 := 6.5 * grow / r
-			for i in n3:
-				var a3 := TAU * float(i) / float(n3)
-				Ink.seg(ci, Mx.dir(a3 - half3) * r, Mx.dir(a3 + half3) * r, 3.2, col)
-		_:
-			var n4 := maxi(8, int(round(TAU * r / 24.0)))
-			for i in n4:
-				Ink.disc(ci, Mx.dir(TAU * float(i) / float(n4)) * r, 2.1 * grow, col)
+	Reach.paint(ci, job.id, r, Mx.ease(Mx.E.OUT_CUBIC, k), col)

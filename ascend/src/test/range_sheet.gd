@@ -8,6 +8,8 @@ extends Node
 ##   --tool=range_sheet --sheet=hero   the hero's side next to it: every job's reach ring (all of it
 ##                                      out / as it stands while he waits), its area mark, and a hero
 ##                                      shot beside an enemy shot (RES=1440x2200; needs --play).
+##   --tool=range_sheet --sheet=rings  the edge of the reach of every job (src/game/reach.gd), all at one size,
+##                                      with the hero's height beside it (RES=1440x2560; needs --play).
 ##   --tool=range_sheet --sheet=crowd  the REAL game (nothing frozen, nobody at the stick): at 0.5 s
 ##                                      (--crowd-at=T) twenty enemies sprout in a ring round the hero and walk in. For
 ##                                      looking at the reach mark while he waits, as they reach its
@@ -142,6 +144,9 @@ func _build() -> void:
 	if _page == "hero":
 		_build_hero(k)
 		return
+	if _page == "rings":
+		_build_rings(k)
+		return
 	var heads: Array[String] = ["lands", "30 %", "70 %", "hot (last 0.08 s)", "fired"]
 	if _page == "lanes":
 		var zl := 1.0 * k
@@ -266,6 +271,8 @@ func _paint_all(ci: CanvasItem) -> void:
 			_lus.append(lus)
 			_sus.append(sus)
 		return
+	if _page == "rings":
+		_paint_rings(ci)
 	if _page == "hero":
 		_paint_hero(ci)
 	for cell in _cells:
@@ -290,6 +297,31 @@ const HERO_NOTE: Array[String] = ["links: a bar, a rivet", "thin leaning cuts", 
 
 var _jobs: Array = []
 var _hz: float = 1.0
+
+
+func _build_rings(k: float) -> void:
+	_hz = k
+	var i := 0
+	for id: StringName in Reach.ROWS:
+		_labels.append({"at": Vector2((180.0 + 360.0 * float(i % 4)) * k, (24.0 + 372.0 * float(i / 4)) * k), "txt": String(id), "size": int(24.0 * k)})
+		i += 1
+
+
+func _paint_rings(ci: CanvasItem) -> void:
+	var p: Player = G.player
+	if p == null:
+		return
+	var keep: Job = p.job
+	var i := 0
+	for id: StringName in Reach.ROWS:
+		var j: Job = (load("res://src/jobs/%s.gd" % id) as GDScript).new()
+		p.job = j
+		var col := Pal.tint(p.job_accent(), 0.3 if p.job_accent() == Pal.HERO else Player.REACH_TINT)
+		ci.draw_set_transform(Vector2(180.0 + 360.0 * float(i % 4), 215.0 + 372.0 * float(i / 4)) * _hz, 0.0, Vector2(_hz, _hz))
+		Reach.paint(ci, id, 150.0, 1.0, col)
+		Ink.stroke(ci, Vector2(0.0, 0.0), Vector2(0.0, -76.0), 4.0, Pal.DARK)
+		i += 1
+	p.job = keep
 
 
 func _build_hero(k: float) -> void:
