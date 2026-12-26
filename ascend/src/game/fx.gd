@@ -306,6 +306,12 @@ static var A_STREAK := Brush.art(&"base", &"streak")
 static var A_CUT := Brush.art(&"base", &"cut")
 static var A_LASH := Brush.art(&"base", &"lash")
 static var A_HOOP := Brush.art(&"base", &"hoop")
+static var A_PIP := Brush.art(&"base", &"pip")
+static var A_LUMP := Brush.art(&"base", &"lump")
+static var A_BITE := Brush.art(&"base", &"bite")
+static var A_THRUST := Brush.art(&"base", &"thrust")
+static var A_BOLT := Brush.art(&"base", &"bolt")
+static var A_WAVE := Brush.art(&"base", &"wave")
 
 
 func _ready() -> void:
@@ -2070,7 +2076,11 @@ func _draw_shape(ci: CanvasItem, s: Shape) -> void:
 			var grow := lerpf(0.5, 1.0, minf(1.0, u / 0.2))
 			var tip := s.a.lerp(s.b, grow)
 			var back := s.a.lerp(tip, Mx.ease(Mx.E.IN_QUAD, u))
-			Brush.line(ci, s.art if s.art != null else A_LASH, 0 if u < 0.45 else 1, s.seed % 5, back, tip, s.w * 1.35 * (1.0 - 0.25 * u), s.col)
+			if s.art != null:
+				Brush.line(ci, s.art, 0 if u < 0.45 else 1, s.seed % 5, back, tip, s.w * 1.35 * (1.0 - 0.25 * u), s.col)
+			else:
+				# four drawings: the wedge, split down its middle, torn lengths, the point flies on
+				Brush.line(ci, A_THRUST, 0 if u < 0.42 else (1 if u < 0.64 else (2 if u < 0.84 else 3)), s.seed % 5, s.a.lerp(back, 0.7), tip, s.w * 1.7, s.col)
 		S_LINE:
 			# held, then the tail runs up to the head: it gets shorter, never thinner than a line
 			var k := 0.0 if u < 0.3 else Mx.ease(Mx.E.IN_QUAD, (u - 0.3) / 0.7)
@@ -2135,11 +2145,10 @@ func _draw_star(ci: CanvasItem, s: Shape, u: float) -> void:
 		var k := 1.0 if u < 0.4 else 1.0 - 0.5 * Mx.ease(Mx.E.IN_QUAD, (u - 0.4) / 0.6)
 		if u < 0.18:
 			k = 1.2 - 0.2 * (u / 0.18)
-		var one := A_BURST
-		if s.clear and not accent:
-			Brush.put(ci, one, 1, hand, s.a, way, s.r * 0.95 * k, Pal.LIGHT, Brush.PLAIN, s.squash, flip)
-		else:
-			Brush.put(ci, one, 0, hand, s.a, way, s.r * 1.45 * k, s.col, Brush.PLAIN if accent else Brush.FLAT, s.squash, flip)
+		# four drawings: a dab, it bites open, it is dragged apart, crumbs (a white one keeps its ink contour)
+		var fr := 0 if u < 0.2 else (1 if u < 0.58 else (2 if u < 0.82 else 3))
+		var pale := s.clear and not accent
+		Brush.put(ci, A_PIP, fr, hand, s.a, way, s.r * 0.92 * lerpf(1.0, k, 0.5), Pal.LIGHT if pale else s.col, Brush.PLAIN if accent or pale else Brush.FLAT, s.squash, flip)
 		return
 	if s.mode == M_SHUT:
 		_draw_puff(ci, s)
@@ -2209,19 +2218,24 @@ func _draw_ring(ci: CanvasItem, s: Shape, u: float) -> void:
 	var rr := lerpf(s.r, s.r2, e)
 	if rr < 1.5:
 		return
-	var n := 2 if maxf(s.r, s.r2) < 60.0 else 3
-	var w := maxf(s.w, 3.6) * 2.3 * (1.0 - 0.3 * u)
+	# the bigger it gets the more pieces it breaks into, none as long as the next: a wave that runs out over the
+	# floor, four drawings of it, and never a circle
+	var big := maxf(s.r, s.r2)
+	var n := 2 if big < 60.0 else (3 if big < 170.0 else (4 if big < 320.0 else 6))
+	var w := maxf(s.w, 3.6) * 2.9 * (1.0 - 0.25 * u)
+	var fr := 0 if u < 0.34 else (1 if u < 0.62 else (2 if u < 0.84 else 3))
 	var run := clampf((u - 0.12) / 0.88, 0.0, 1.0)
+	var mode := Brush.FLAT if _is_ink(s.col) else Brush.PLAIN
 	var sd := s.seed
 	var ph := float(sd % 628) / 100.0 + 0.8 * e
 	var lean := s.b != Vector2.ZERO
 	var dang := s.b.angle() if lean else 0.0
 	for i in n:
 		sd = _lcg(sd)
-		var f := 0.66 + 0.6 * float(sd % 100) / 100.0
+		var f := 0.5 + 0.9 * float(sd % 100) / 100.0
 		sd = _lcg(sd)
 		var jit := float(sd % 100) / 100.0 - 0.5
-		var span := TAU / float(n) * 0.64 * f * (1.0 - run)
+		var span := TAU / float(n) * 0.66 * f * (1.0 - 0.72 * run)
 		if span * rr < 7.0:
 			continue
 		if lean:
@@ -2232,10 +2246,11 @@ func _draw_ring(ci: CanvasItem, s: Shape, u: float) -> void:
 			var way := 1.0 if i == 0 else -1.0
 			var mid := dang - way * (1.12 + jit * 0.2)
 			var sp := minf(span * 1.25, 1.5)
-			Brush.arc(ci, A_HOOP, 0 if u < 0.5 else 1, 0, s.a, rr, mid - sp * 0.55 * way, mid + sp * 0.45 * way, w * (1.2 + 0.4 * f), s.col, s.squash, Brush.FLAT)
+			Brush.arc(ci, A_WAVE, fr, sd % 3, s.a, rr, mid - sp * 0.55 * way, mid + sp * 0.45 * way, w * (1.0 + 0.4 * f), s.col, s.squash, mode)
 		else:
-			var head := ph + TAU * (float(i) + 0.3 * jit) / float(n)
-			Brush.arc(ci, A_HOOP, 0 if u < 0.5 else 1, 0, s.a, rr, head - span, head, w * (1.2 + 0.4 * f), s.col, s.squash, Brush.FLAT)
+			var head := ph + TAU * (float(i) + 0.55 * jit) / float(n)
+			# not all of it is equally far
+			Brush.arc(ci, A_WAVE, fr, sd % 3, s.a, rr * (1.0 + 0.06 * jit), head - span, head, w * (1.0 + 0.4 * f), s.col, s.squash, mode)
 
 
 ## Straight speed lines thrown along a hit (s.arc = half spread; PI = all round): born full
@@ -2268,36 +2283,17 @@ func _draw_speed_lines(ci: CanvasItem, s: Shape, u: float) -> void:
 
 
 func _draw_bolt(ci: CanvasItem, s: Shape, u: float) -> void:
-	var n := maxi(3, int(s.a.distance_to(s.b) / 34.0))
-	var nrm := (s.b - s.a).normalized().orthogonal()
-	var sd := s.seed + (7 if u > 0.45 else 0)
-	# full weight to the end: in its last third the bolt is eaten from its start, link by link
-	var first := 0 if u < 0.66 else int(ceil((u - 0.66) / 0.34 * float(n)))
-	# ONE drawn line, in the kit's hand: the colour inside an ink contour (an ink bolt is the line
-	# alone) — a single stroke with mitred corners, not a row of sticks with a white core
-	if _cp.size() < PTS_MAX:
-		_cp.resize(PTS_MAX)
-	var cnt := 0
-	if first == 0:
-		_cp[0] = s.a
-		cnt = 1
-	for i in range(1, n + 1):
-		var q := s.b
-		if i < n:
-			sd = _lcg(sd)
-			var side := 1.0 if i % 2 == 0 else -1.0
-			q = s.a.lerp(s.b, float(i) / float(n)) + nrm * side * (8.0 + float(sd % 100) / 100.0 * 14.0)
-		if i >= first and cnt < PTS_MAX:
-			_cp[cnt] = q
-			cnt += 1
-	if cnt < 2:
-		return
-	var w := s.w + 3.0
-	if _is_ink(s.col):
-		Ink.path(ci, _cp, w, s.col, w * 0.5, cnt)
-	else:
-		Ink.path(ci, _cp, w + LINE * 1.3, Pal.DARK, w * 0.5 + LINE * 1.3, cnt)
-		Ink.path(ci, _cp, w, _op(s.col), w * 0.5, cnt)
+	# links of drawn lightning laid end to end, every one another hand; a second way through the same air
+	# halfway, then it breaks up, first where it began
+	var w := (s.w + 3.0) * 5.6
+	var n := maxi(1, int(round(s.a.distance_to(s.b) / maxf(w * 2.4, 60.0))))
+	var mode := Brush.FLAT if _is_ink(s.col) else Brush.PLAIN
+	for i in n:
+		var f := 0 if u < 0.36 else 1
+		var gone := (u - 0.6) / 0.4 - 0.4 * float(i) / float(n)
+		if gone > 0.0:
+			f = 2 if gone < 0.36 else 3
+		Brush.line(ci, A_BOLT, f, s.seed % 97 + i * 2, s.a.lerp(s.b, float(i) / float(n)), s.a.lerp(s.b, float(i + 1) / float(n)), w, s.col, mode)
 
 
 ## Smear along a path: thin at the first point, widest near the last. Over its life the tail runs up
@@ -2415,7 +2411,9 @@ func _draw_bites(ci: CanvasItem) -> void:
 			var dp := deep * (0.5 + 0.7 * float(sd % 100) / 100.0)
 			if absf(y - hy) < wd * 0.5 + 70.0 and absf(hx - x0) < dp + 110.0:
 				continue                 # a bite never closes over the hero: the one beside him stays out
-			Ink.taper(ci, Vector2(x0, y), Vector2(x0 + sgn * (20.0 + dp), y + float(sd % 21 - 10)), wd, wd * 0.5, Pal.HURT)
+			var tilt := float(sd % 21 - 10) / maxf(20.0 + dp, 1.0)
+			var ax := Vector2(sgn, tilt) * ((20.0 + dp) / 1.28)
+			Brush.stamp(ci, A_BITE, 0 if left > 0.5 else (1 if left > 0.2 else 2), sd % 2, Vector2(x0, y), ax, Vector2(0.0, wd / 0.92), Pal.HURT, Brush.FLAT)
 
 
 ## The kit draws NOTHING in a screen layer any more: rush lines, the bites of a blow taken and
@@ -2680,27 +2678,42 @@ static func _blob(ci: CanvasItem, c: Vector2, r: float, n: int, sd: int, deep: f
 ##   soft    0 = softly pointed lobes (a hit, a blast) … 1 = round lobes (a puff, smoke)
 ##   lw      contour weight (0 = one solid shape in `fill`)       deep  how far the valleys go in
 static func blob(ci: CanvasItem, c: Vector2, r: float, fill: Color, n: int = 8, seed_id: int = 1, soft: float = 0.0, squash: float = 1.0, lw: float = LINE, line: Color = Pal.DARK, deep: float = 0.5) -> void:
+	if r < 1.5:
+		return
+	if line == Pal.DARK or lw <= 0.0:
+		# drawn: a roll of smoke or fire; no contour = one flat tone
+		Brush.put(ci, A_LUMP, 0, seed_id, c, Vector2.RIGHT, r * 1.02, fill, Brush.PLAIN if lw > 0.0 else Brush.FLAT, squash)
+		return
 	_blob(ci, c, r, n, seed_id * 7919 + 13, deep, soft, Vector2.ZERO, 0.0, squash, fill, line, lw)
 
 
-## For a job's own effect code (inside G.fx.custom): a HOOP in the kit's hand — one closed line of
-## even weight whose radius gives a little all the way round (seeded: it never shimmers), where a
-## compass would have ruled a perfect circle. `fill.a` > 0 fills it flat inside the same contour.
+## For a job's own effect code (inside G.fx.custom): a HOOP in the kit's hand — three pulls of the brush
+## that do not quite meet (seeded: it never shimmers), where a compass would have ruled a perfect circle.
+## `fill.a` > 0: one closed line round a flat fill.
 static func hoop(ci: CanvasItem, c: Vector2, r: float, w: float, col: Color, seed_id: int = 1, squash: float = 1.0, fill: Color = Color(0, 0, 0, 0)) -> void:
 	if r < 2.0:
 		return
-	if _cp.size() < PTS_MAX:
-		_cp.resize(PTS_MAX)
-	var n := clampi(int(r * 0.2) + 14, 16, 64)
 	var ph := float((seed_id * 7919 + 13) % 628) / 100.0
-	var amp := clampf(4.0 / r + 0.012, 0.012, 0.05)
-	for i in n:
-		var a := TAU * float(i) / float(n)
-		var k := 1.0 + amp * (0.6 * sin(a * 2.0 + ph) + 0.45 * sin(a * 3.0 + ph * 2.3) + 0.25 * sin(a * 5.0 + ph * 1.7))
-		_cp[i] = Vector2(c.x + cos(a) * r * k, c.y + sin(a) * r * k * squash)
 	if fill.a > 0.0:
+		if _cp.size() < PTS_MAX:
+			_cp.resize(PTS_MAX)
+		var n := clampi(int(r * 0.2) + 14, 16, 64)
+		var amp := clampf(4.0 / r + 0.012, 0.012, 0.05)
+		for i in n:
+			var a := TAU * float(i) / float(n)
+			var k := 1.0 + amp * (0.6 * sin(a * 2.0 + ph) + 0.45 * sin(a * 3.0 + ph * 2.3) + 0.25 * sin(a * 5.0 + ph * 1.7))
+			_cp[i] = Vector2(c.x + cos(a) * r * k, c.y + sin(a) * r * k * squash)
 		Ink.poly(ci, _cp, c, fill, n)
-	Ink.loop(ci, _cp, w, col, n)
+		Ink.loop(ci, _cp, w, col, n)
+		return
+	# drawn round in three pulls of the brush, none as long as the next; where one ends the next has already begun,
+	# a little further in or out
+	var a0 := ph
+	for i in 3:
+		var span := TAU * (0.43 if i == 0 else (0.25 if i == 1 else 0.36))
+		var off := (0.6 if i == 0 else (-1.1 if i == 1 else 0.3)) * minf(w, r * 0.12)
+		Brush.arc(ci, A_HOOP, 0, 0, c, r + off, a0, a0 + span, w * (2.2 if i != 1 else 1.7), col, squash, Brush.FLAT)
+		a0 += span - 0.05
 
 
 ## A piece that has come off a burst: round and fat at its head, thinning to its tail, inside the

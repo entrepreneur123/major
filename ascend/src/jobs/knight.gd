@@ -106,8 +106,69 @@ static func _k(t: float, sw: Array[float], sh: Array[float], body: Dictionary, e
 static var STANCE_K: PackedFloat32Array = Rig.pose(_arms(SW0, SH0, {
 	"torso": 3, "spine": 3, "head": 0, "legF": 20, "kneeF": 6, "legB": -20, "kneeB": 6, "twist": -1.5,
 }))
-static var RUN_K: Dictionary = Rig.run_style({"lean": 14.0, "arm_swing": 14.0, "elbow": 40.0, "knee": 66.0, "bob": 3.6, "sink": 3.0,
-	"sq": 0.03, "cycle_px": TAU / Player.RUN_PHASE_PER_PX})
+## He MARCHES: bolt upright behind the shield, the knees up square in front of him, every boot set down flat. The
+## sword arm goes with it, straight as a rod.
+const STEP_K := 0.94
+static var RUN_K: Dictionary = Rig.run_style({"lean": 3.0, "arm_swing": 14.0, "elbow": 40.0, "knee": 104.0, "bob": 4.6, "sink": 0.5,
+	"spine": -3.0, "sq": 0.055, "twist": 1.0, "cycle_px": TAU / (Player.RUN_PHASE_PER_PX * STEP_K)})
+
+
+# The marching leg, from the push to the boot's next contact (see Rig._run_leg): the knee comes straight up in front of
+# him, the shin hangs plumb under it, and the boot is stamped down flat from there. No heel flies up behind.
+static var MARCH_U := PackedFloat32Array([0.0, 0.15, 0.34, 0.54, 0.74, 0.9, 1.0])
+static var MARCH_X := PackedFloat32Array([0.0, 0.1, 0.42, 0.78, 0.97, 1.03, 1.0])
+static var MARCH_H := PackedFloat32Array([0.0, 0.62, 1.05, 1.12, 1.08, 0.52, 0.0])
+const MARCH_TRAVEL := TAU / (Player.RUN_PHASE_PER_PX * STEP_K) * Rig._RUN_FS      # px a boot stands on the ground for
+const MARCH_LIFT := 20.0
+
+
+## The leg in the air marches; the one on the ground is the run's own (it does not slide).
+func _march(out: PackedFloat32Array, ph: float) -> void:
+	var pf := fposmod(ph / TAU, 1.0)
+	var hip_h := Rig.STAND_H - (out[Rig.ROOT_Y] - stance[Rig.ROOT_Y])
+	var hip_x := 2.2 * cos(TAU * pf)
+	for i in 2:
+		var u := (fposmod(pf + 0.5 * float(i), 1.0) - Rig._RUN_FS) / (1.0 - Rig._RUN_FS)
+		if u <= 0.0:
+			continue
+		Rig.leg_ik(out, i == 0, MARCH_TRAVEL * (Rig.keyed(MARCH_U, MARCH_X, u) - 0.5) - (hip_x if i == 0 else -hip_x),
+			hip_h - MARCH_LIFT * maxf(Rig.keyed(MARCH_U, MARCH_H, u), 0.0))
+
+
+## A key of an ADDITIVE clip (Job.moves). The shield keeps its line: what the arm turns, the shield turns back.
+static func _a(t: float, sw: Array[float], sh: Array[float], body: Dictionary, e: String = "linear") -> Dictionary:
+	var p := body.duplicate()
+	p["armF"] = sw[0]
+	p["elbowF"] = sw[1]
+	p["weaponF"] = sw[2] - sw[0] - sw[1]
+	p["armB"] = sh[0]
+	p["elbowB"] = sh[1]
+	p["weaponB"] = sh[2] - sh[0] - sh[1]
+	return {"t": t, "p": p, "e": e}
+
+
+# HOW HE MOVES (Job.moves): the shield goes first and he goes after it. Setting off he ducks behind it, braking he
+# stamps and it comes down on the floor in front of him, turning it is round before he is.
+static var M_START: Array = Rig.clip(Player.ZERO, [
+	_a(0.0, [-16, 6, -10], [34, -8, 0], {"torso": 15, "spine": 9, "head": 3, "rootY": 7, "squash": -0.12}),
+	_a(0.5, [-8, 2, -6], [16, -2, 0], {"torso": 8, "spine": 4, "head": 0, "rootY": 3, "squash": -0.05}, "out_quad"),
+	_a(1.0, [0, 0, 0], [0, 0, 0], {}, "in_out_sine"),
+])
+static var M_STOP: Array = Rig.clip(Player.ZERO, [
+	_a(0.0, [-20, 0, -26], [36, -14, 0], {"torso": -17, "spine": -7, "head": 6, "rootX": -7, "rootY": 3, "squash": 0.04}),
+	_a(0.13, [-26, 0, -34], [44, -18, 0], {"torso": -19, "spine": -8, "head": 8, "rootX": -8, "rootY": 3, "squash": 0.07}, "out_quad"),
+	_a(0.30, [-16, 6, -34], [-34, -44, 0], {"torso": 31, "spine": 17, "head": -24, "rootX": 5, "rootY": 16, "squash": -0.16}, "in_cubic"),
+	_a(0.36, [-13, 8, -28], [-29, -40, 0], {"torso": 27, "spine": 15, "head": -20, "rootX": 4, "rootY": 14, "squash": -0.10}, "out_quad"),
+	_a(0.56, [-15, 6, -32], [-33, -43, 0], {"torso": 29, "spine": 16, "head": -22, "rootX": 5, "rootY": 15, "squash": -0.14}, "in_out_sine"),
+	_a(0.84, [5, -2, 4], [7, 3, 0], {"torso": -4, "spine": -3, "head": 3, "rootX": -1, "rootY": 0, "squash": 0.03}, "in_out_sine"),
+	_a(1.0, [0, 0, 0], [0, 0, 0], {}, "in_out_sine"),
+])
+static var M_TURN: Array = Rig.clip(Player.ZERO, [
+	_a(0.0, [20, 14, 30], [44, -26, -14], {"torso": -4, "spine": -4, "head": 5, "twist": -3, "rootY": 5, "squash": -0.10}),
+	_a(0.4, [6, 8, 10], [20, -10, -6], {"torso": 5, "spine": 3, "head": 0, "twist": -1.5, "rootY": 3, "squash": -0.06}, "out_quad"),
+	_a(0.75, [-5, 0, -6], [-8, 4, 3], {"torso": -2, "twist": 1}, "in_out_sine"),
+	_a(1.0, [0, 0, 0], [0, 0, 0], {}, "in_out_sine"),
+])
 
 ## 1. Down from the shoulder: the sword goes up and lies back over him, the weight on the back leg; he
 ## falls forward under it.
@@ -149,6 +210,42 @@ static var C_BASH: Array = Rig.clip(STANCE_K, [
 	_k(0.78, [-54, 26, -66], [44, 48, 4], {"torso": 12, "spine": 5, "twist": -3, "squash": -0.03, "rootX": 5, "head": -1, "legF": 40, "kneeF": 35, "legB": -28, "kneeB": 0}, "in_out_quad"),
 	_k(1.0, SW0, SH0, {"torso": 4, "rootX": 1}, "settle"),
 ], {"lag": {"head": 0.025}})
+
+## Struck: he has the shield there. It is driven back against him, his boots plough a foot of ground, he leans into it
+## and sets it out in front again. From behind it goes to the floor and he holds himself up on it.
+static var M_HURT_B: Array = Rig.clip(STANCE_K, [
+	_k(0.0, [-66, 12, -96], [30, 104, 14], {"torso": -15, "spine": 14, "head": 8, "rootX": -11, "legF": 50, "kneeF": 22, "legB": -22, "kneeB": 34, "squash": -0.11, "headSq": 0.05, "twist": 5}),
+	_k(0.24, [-72, 10, -104], [24, 114, 18], {"torso": -19, "spine": 16, "head": 11, "rootX": -14, "legF": 54, "kneeF": 24, "legB": -20, "kneeB": 44, "squash": -0.15, "headSq": 0.03, "twist": 6}),
+	_k(0.52, [-44, 22, -66], [54, 36, 0], {"torso": 21, "spine": 9, "head": -7, "rootX": 3, "legF": 46, "kneeF": 46, "legB": -38, "kneeB": 2, "squash": -0.12, "twist": -4}, "in_quad"),
+	_k(0.72, [-38, 24, -58], [38, 48, 2], {"torso": 12, "spine": 6, "head": -3, "rootX": 2, "legF": 34, "kneeF": 26, "legB": -30, "kneeB": 2, "squash": -0.03, "twist": -2}, "out_quad"),
+	_k(1.0, SW0, SH0, {}, "in_out_sine"),
+], {"lag": {"head": 0.04}})
+static var M_HURT_F: Array = Rig.clip(STANCE_K, [
+	_k(0.0, [-70, 34, -100], [54, 30, 16], {"torso": 20, "spine": -20, "head": -24, "rootX": 8, "legF": 40, "kneeF": 26, "legB": -36, "kneeB": 40, "squash": 0.05, "headSq": 0.08, "twist": 4}),
+	_k(0.22, [-78, 36, -110], [50, 24, 12], {"torso": 26, "spine": -20, "head": -28, "rootX": 11, "legF": 48, "kneeF": 38, "legB": -40, "kneeB": 30, "squash": 0.0, "headSq": 0.05, "twist": 4}),
+	_k(0.46, [-58, 24, -84], [26, 16, 6], {"torso": 36, "spine": 16, "head": -18, "rootX": 11, "legF": 52, "kneeF": 64, "legB": -35, "kneeB": 6, "squash": -0.18}, "in_quad"),
+	_k(0.62, [-54, 24, -80], [28, 18, 6], {"torso": 33, "spine": 15, "head": -15, "rootX": 10, "legF": 51, "kneeF": 62, "legB": -35, "kneeB": 6, "squash": -0.15}, "out_quad"),
+	_k(1.0, SW0, SH0, {}, "in_out_sine"),
+], {"lag": {"head": 0.04}})
+
+## The opening: heels together behind the shield, and he raps the flat of the sword on its rim, once, and once more
+## and harder; then one heavy step into his stance.
+const OP_RAP1 := 0.27
+const OP_RAP2 := 0.52
+const OP_STEP := 0.76
+static var C_OPEN: Array = Rig.clip(STANCE_K, [
+	_k(0.0, [70, 62, 168], [40, 58, 2], {"torso": -3, "spine": -4, "head": -5, "legF": 7, "kneeF": 0, "legB": -7, "kneeB": 0, "squash": 0.02}),
+	_k(0.14, [82, 58, 170], [32, 62, 2], {"torso": -7, "spine": -6, "head": -2, "twist": -3, "legF": 8, "kneeF": 2, "legB": -7, "kneeB": 0, "squash": 0.05}, "out_quad"),
+	_k(OP_RAP1, [62, 44, 98], [50, 48, 7], {"torso": 6, "spine": 5, "head": 5, "twist": 3, "legF": 10, "kneeF": 9, "legB": -9, "kneeB": 8, "squash": -0.07}, "in_cubic", 1),
+	_k(0.33, [70, 56, 118], [38, 56, -2], {"torso": 2, "spine": 1, "head": 1, "twist": 1, "legF": 8, "kneeF": 3, "legB": -8, "kneeB": 2, "squash": 0.0}, "out_quad"),
+	_k(0.43, [86, 58, 177], [30, 62, 0], {"torso": -11, "spine": -9, "head": 1, "twist": -5, "rootX": -2, "legF": 10, "kneeF": 2, "legB": -7, "kneeB": 0, "squash": 0.08}, "in_out_sine"),
+	_k(OP_RAP2, [60, 40, 92], [56, 44, 10], {"torso": 11, "spine": 9, "head": 7, "twist": 5, "rootX": 1, "legF": 13, "kneeF": 16, "legB": -12, "kneeB": 14, "squash": -0.12}, "in_cubic", 1),
+	_k(0.60, [66, 54, 112], [38, 56, -3], {"torso": 3, "spine": 1, "head": 0, "twist": 1, "legF": 11, "kneeF": 6, "legB": -10, "kneeB": 6, "squash": 0.02}, "out_quad"),
+	_k(0.69, [-30, 70, -30], [46, 46, 2], {"torso": -8, "spine": -5, "head": 3, "rootX": -4, "legF": 52, "kneeF": 66, "legB": -8, "kneeB": 4, "squash": 0.05}, "in_out_sine"),
+	_k(OP_STEP, [-28, 24, -52], [22, 62, 4], {"torso": 11, "spine": 7, "head": -2, "rootX": 3, "legF": 34, "kneeF": 32, "legB": -27, "kneeB": 6, "squash": -0.15}, "in_cubic"),
+	_k(0.88, [-37, 24, -56], [29, 57, 4], {"torso": 1, "spine": 1, "head": 1, "legF": 21, "kneeF": 6, "legB": -21, "kneeB": 5, "squash": 0.02}, "out_quad"),
+	_k(1.0, SW0, SH0, {}, "in_out_sine"),
+], {"lag": {"head": 0.03}})
 
 ## 크게 베기: the shield goes up in front of the face, he sinks behind it while the sword winds back,
 ## and everything unwinds in one cut.
@@ -247,6 +344,8 @@ var _head_x: float = 0.0
 
 # as a sub job: one instance keeps every legacy of the run (p.vars), the others only draw
 var _leg_block: bool = false
+var _took: float = 1.0             # 0 .. 1 since the shield last stopped a blow (_take), 1 = over it
+var _took_back: bool = false      # ... it came from behind him
 var _leg_n: int = 0
 var _leg_clip: Array = []
 var _leg_clip_base: PackedFloat32Array = PackedFloat32Array()
@@ -268,6 +367,8 @@ func _init() -> void:
 	engage_range = 100.0
 	stance = STANCE_K
 	run_style = RUN_K
+	moves = {&"start": [M_START, 0.2], &"stop": [M_STOP, 0.46], &"turn": [M_TURN, 0.3], &"hurt_b": M_HURT_B, &"hurt_f": M_HURT_F}
+	handling = {"kick": 0.5, "accel": 0.75, "stop": 1.1}
 	awaken_name = "기사단장"
 	awaken_title = "기사 각성"
 	awaken_tagline = "방패가 더 자주 막고, 크게 베기가 두 번 나간다."
@@ -326,6 +427,7 @@ func skill(_p: Player) -> Dictionary:
 
 func update(p: Player, dt: float) -> void:
 	_tick_shield(p, dt)
+	_took = minf(_took + dt / TOOK_LEN, 1.0)
 	if _awake() and dt > 0.0:
 		var x := p.position.x + p.j.p[Rig.J_HEAD].x * p.facing
 		var ahead := clampf(maxf((x - _head_x) * float(p.facing), absf(p.vel.y) * 0.7 * dt) / dt / 260.0, -0.6, 1.25)
@@ -342,28 +444,76 @@ func _win_plant(_p: Player) -> void:
 	Sfx.play(&"jump_land", 0.45, 0.9)
 
 
+func open_clip() -> Dictionary:
+	return open_move(&"knight_open", C_OPEN, 0.95, {"events": [{"t": OP_RAP1, "fn": _open_rap.bind(0.22, 1.5)}, {"t": OP_RAP2, "fn": _open_rap.bind(0.34, 1.3)}]})
+
+
+func _open_rap(_p: Player, vol: float, pitch: float) -> void:
+	Sfx.play(&"hit_blade", vol, pitch)
+	_pop = maxf(_pop, vol)
+
+
 ## He shifts his weight now and then and settles the shield on his arm again.
 func idle_pose(_p: Player, out: PackedFloat32Array, time: float) -> void:
 	Rig.idle(out, stance, time, 1.0)
-	var u := fposmod(time + 2.0, 4.1) / 0.7
+	var u := fposmod(time + 2.0, 4.1) / 0.72
 	if u < 1.0:
-		var up := sin(u * PI) * (1.0 - 0.35 * u)
-		out[Rig.ARM_B] += 16.0 * up
-		out[Rig.TORSO] -= 3.0 * up
-		out[Rig.SQUASH] += 0.02 * sin(u * TAU)
+		# he hitches it up with the whole shoulder and lets it drop: it lands, he gives a little
+		var up := Rig.keyed(HITCH_U, HITCH_K, u)
+		out[Rig.ARM_B] += 24.0 * up
+		out[Rig.ELBOW_B] += 10.0 * up
+		out[Rig.TORSO] -= 5.0 * up
+		out[Rig.HEAD] += 4.0 * up
+		out[Rig.ARM_F] -= 6.0 * up
+		out[Rig.SQUASH] += 0.05 * up
+	if _took < 1.0:
+		_take(out)
+		_shove(out)
 	_level(out)
 
 
+## A blow stopped by the shield goes INTO him: it drives the shield against his chest and flings the sword arm back, he is
+## bent over it, and then he shoves it out again.
+func _take(out: PackedFloat32Array) -> void:
+	var k := Rig.keyed(TOOK_U, TOOK_K, _took)
+	var w := -1.0 if _took_back else 1.0
+	out[Rig.ARM_B] -= 30.0 * k
+	out[Rig.ELBOW_B] += 38.0 * k
+	out[Rig.ARM_F] -= 26.0 * k
+	out[Rig.WEAPON_F] -= 14.0 * k
+	out[Rig.TORSO] -= 13.0 * k * w
+	out[Rig.SPINE] += 17.0 * k
+	out[Rig.HEAD] += 6.0 * k * w
+	out[Rig.SQUASH] -= 0.09 * k
+
+
+## ... and a foot back, over the feet that hold.
+func _shove(out: PackedFloat32Array) -> void:
+	var k := Rig.keyed(TOOK_U, TOOK_K, _took)
+	Rig.plant(out, out, (6.0 if _took_back else -9.0) * k, 7.0 * maxf(k, 0.0))
+
+
+const TOOK_LEN := 0.4
+static var TOOK_U := PackedFloat32Array([0.0, 0.12, 0.3, 0.55, 0.78, 1.0])
+static var TOOK_K := PackedFloat32Array([0.9, 1.12, 0.86, -0.38, 0.1, 0.0])
+static var HITCH_U := PackedFloat32Array([0.0, 0.16, 0.44, 0.62, 0.8, 1.0])
+static var HITCH_K := PackedFloat32Array([0.0, -0.28, 1.0, -0.5, 0.14, 0.0])
+
+
 func run_pose(_p: Player, out: PackedFloat32Array, phase: float) -> void:
-	Rig.run(out, stance, phase, run_style)
-	# the shield stays in front of him, the sword is carried low behind: they only ride the steps
-	var s1 := sin(phase)
-	var s2 := sin(phase * 2.0)
-	out[Rig.ARM_F] = -46.0 + s1 * 9.0
-	out[Rig.ELBOW_F] = 26.0
-	out[Rig.WEAPON_F] = -48.0 + s2 * 4.0
-	out[Rig.ARM_B] = 30.0 - s1 * 7.0 + s2 * 3.0
-	out[Rig.ELBOW_B] = 60.0 + s2 * 4.0
+	var ph := phase * STEP_K
+	Rig.run(out, stance, ph, run_style)
+	_march(out, ph)
+	var s1 := cos(ph + 0.2)                         # +1 = the front leg is forward: the sword arm is back
+	var clank := cos(2.0 * (ph - 1.25))             # the plates and the shield come down a beat after the boot
+	var sw := signf(s1) * pow(absf(s1), 0.7)
+	out[Rig.ARM_F] = -34.0 - sw * 27.0
+	out[Rig.ELBOW_F] = 12.0 - sw * 5.0
+	out[Rig.WEAPON_F] = -72.0 - cos(ph - 0.25) * 9.0 - out[Rig.ARM_F] - out[Rig.ELBOW_F]
+	out[Rig.ARM_B] = 33.0 - clank * 5.5
+	out[Rig.ELBOW_B] = 58.0 - clank * 4.0
+	if _took < 1.0:
+		_take(out)
 	_level(out)
 
 
@@ -442,6 +592,15 @@ func _block(p: Player, h: Hit) -> void:
 	p.set_invuln(BLOCK_GRACE)
 	var d := h.dir if h.dir != Vector2.ZERO else (p.position - h.origin)
 	d = d.normalized() if d.length_squared() > 0.01 else Vector2(float(-p.facing), 0.0)
+	_took = 0.0
+	_took_back = d.x * float(p.facing) > 0.1
+	if not _leg_block and not p.acting() and p.stun_t <= 0.0:
+		# the world stops with this hit: the frame it stops on is already the one where he takes it
+		_take(p.pose)
+		if p.vel.length_squared() < 900.0:
+			_shove(p.pose)
+		_level(p.pose)
+		Rig.solve(p.pose, p.j, 1.0, 0.0)
 	if not p.is_armored():
 		p.knockback(d, 12.0)
 	_fx_block(p, -d)
@@ -889,84 +1048,85 @@ func draw_accessory(ci: CanvasItem, j: Rig.Joints) -> void:
 	Look.shield(ci, c, ax, 0.62, 0.74 * j.s * (1.0 + 0.4 * pop), fill, false, 2.4 * j.s)
 
 
-# --- effects (every G.fx call lives here) ---------------------------------------------------------------------------
+# --- effects (every G.fx call lives here; the drawings are his own book, tools/fx/jobs/knight.py) -------------------
 
-## The two cuts: one fat crescent each, the first thrown down across the front, the second up.
+static var A_CUT := Brush.art(&"knight", &"cut")
+static var A_BIG := Brush.art(&"knight", &"big")
+static var A_WAVE := Brush.art(&"knight", &"wave")
+static var A_BLOCK := Brush.art(&"knight", &"block")
+static var A_SHOCK := Brush.art(&"knight", &"shock")
+static var A_STAMP := Brush.art(&"knight", &"stop")
+static var A_READY := Brush.art(&"knight", &"ready")
+static var A_RAISED := Brush.art(&"knight", &"raised")
+
+## A swing along his own page. `slash` lies over the bodies; thrown up the screen that would be over his face, so there the
+## same stroke goes under them.
+static func _swing(p: Player, c: Vector2, ang: float, r: float, deg: float, thick: float, life: float, sweep: float, sq: float, art: Brush.Art) -> void:
+	if p.aim.y > -0.3:
+		G.fx.slash(c, ang, r, deg, {"col": Pal.KNIGHT, "thick": thick, "life": life, "sweep": sweep, "squash": sq, "follow": p, "art": art})
+		return
+	var half := deg_to_rad(deg) * 0.5 * sweep
+	G.fx.play_arc(art, c, r - thick * 0.44, ang - half, ang + half, thick * 1.22, life, {"col": Pal.KNIGHT, "squash": sq, "follow": p, "under": true, "hand": 0})
+
+
+## A foot set down like a post: what it knocks out of the floor, always lying flat, whichever way he strikes.
+static func _stamp(p: Player, at: Vector2, r: float) -> void:
+	var f := float(p.facing) if p != null else 1.0
+	G.fx.play(A_STAMP, at, Vector2(f, 0.0), r, 0.18, {"col": Pal.KNIGHT, "under": true, "flip": f < 0.0})
+
+
+## The two cuts: one broad pull of a flat brush each, the first thrown down across the front, the second up.
 func _fx_cut(p: Player, reach: float, way: float) -> void:
-	var sw := float(p.facing) * way
 	var c := p.position + Vector2(0.0, -40.0)
-	var hot := _bonus_until > G.t
-	var col := Pal.KNIGHT if hot or awakened else Pal.DARK
-	G.fx.slash(c, p.aim.angle() + (0.12 if way > 0.0 else -0.2) * float(p.facing), reach, 136.0,
-		{"col": col, "thick": 25.0 if hot or awakened else 21.0, "life": 0.15, "sweep": sw, "squash": 0.86, "follow": p})
+	var hot := _bonus_until > G.t or awakened
+	_swing(p, c, p.aim.angle() + (0.12 if way > 0.0 else -0.2) * float(p.facing), reach, 136.0, 32.0 if hot else 26.0, 0.16, float(p.facing) * way, 0.86, A_CUT)
 	if way < 0.0:
-		G.fx.dust(p.position + p.aim * 24.0, 3, 90.0)
+		_stamp(p, p.position + p.aim * 24.0, 24.0)
 
 
-## The bash: the shield itself is the drawing. Three short strokes fly off its face.
-func _fx_bash(p: Player, _r: float) -> void:
+## The bash: the air in front of the shield goes with it, a short way.
+func _fx_bash(p: Player, r: float) -> void:
 	_pop = maxf(_pop, 0.5)
-	var at := p.to_world(p.j.p[Rig.J_HA_B]) + p.aim * 18.0
-	var d := p.aim
-	var n := d.orthogonal()
-	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
-		var k := 1.0 - (1.0 - minf(1.0, t / 0.4)) * (1.0 - minf(1.0, t / 0.4))
-		for i in 3:
-			var a := (float(i) - 1.0) * 0.62
-			var dv := d * cos(a) + n * sin(a)
-			var near := lerpf(12.0, 26.0 if i == 1 else 22.0, clampf((t - 0.3) / 0.6, 0.0, 1.0))
-			var far := lerpf(16.0, 38.0 if i == 1 else 30.0, k)
-			Ink.taper(ci, at + dv * near, at + dv * maxf(far, near + 3.0), 5.4, 3.0, Pal.DARK), 0.13)
-	G.fx.dust(p.position - p.aim * 14.0, 3, 110.0)
+	var at := p.to_world(p.j.p[Rig.J_HA_B])
+	G.fx.play_line(A_WAVE, at - p.aim * r * 0.55, at + p.aim * r * 0.62, r * 0.78, 0.15, {"col": Pal.KNIGHT, "under": true, "from": 1})
+	_stamp(p, p.position - p.aim * 14.0, 27.0)
 
 
-## Awakened: the shield's outline runs ahead, three drawings of it.
+## Awakened: it runs on along the ground, a wall of it as wide as it strikes.
 func _fx_wave(a: Vector2, b: Vector2, dir: Vector2) -> void:
-	var down := Vector2.DOWN
-	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
-		var k := 1.0 - pow(1.0 - t, 2.0)
-		var c := a.lerp(b, k) + Vector2(0.0, -34.0)
-		var ks := lerpf(1.5, 2.3, minf(1.0, t * 2.5)) * (1.0 if t < 0.8 else 0.8)
-		for i in 3:
-			var y := (float(i) - 1.0) * 17.0
-			var tail := c + Vector2(0.0, y) - dir * (30.0 + 8.0 * float(i % 2))
-			Ink.taper(ci, tail - dir * (44.0 * (1.0 - t) + 6.0), tail, 3.0, 5.0, Pal.KNIGHT)
-		Look.shield(ci, c, down, 0.86, ks, 1.0, true, 3.4), 0.2)
+	var up := Vector2(0.0, -30.0)
+	var l := a.distance_to(b)
+	G.fx.play_line(A_WAVE, a + up - dir * 26.0, b + up + dir * 14.0, clampf(l * 0.95, 96.0, 170.0), 0.24, {"col": Pal.KNIGHT, "under": true})
+	_stamp(G.player, b, 34.0)
 
 
-## The shield goes up: a short bright beat on it, and dust where he plants his feet.
+## The shield goes up: it rings once, and dust where he plants his feet.
 func _fx_raise(p: Player) -> void:
-	G.fx.dust(p.position, 4, 100.0)
-	G.fx.ring(p.position, 58.0, 26.0, 0.16, Pal.KNIGHT, 5.0, 0.5)
+	_stamp(p, p.position, 30.0)
+	_fx_ring_out(p, 34.0)
+
+
+func _fx_ring_out(p: Player, r: float) -> void:
+	var at := p.to_world(p.j.p[Rig.J_HA_B]) + Vector2(4.0 * float(p.facing), -6.0)
+	G.fx.play(A_READY, at, Vector2(float(p.facing), 0.0), r, 0.17, {"col": Pal.KNIGHT, "follow": p, "flip": p.facing < 0})
 
 
 ## The big one. `way` +1 = round across the front, -1 = the second one, back the other way.
 func _fx_big(p: Player, r: float, way: float) -> void:
 	var fx := G.fx
-	var sw := float(p.facing) * way
 	var c := p.position + Vector2(0.0, -26.0)
-	var a := p.aim.angle()
-	fx.slash(c, a, r, 200.0, {"col": Pal.KNIGHT, "thick": 46.0, "life": 0.2, "sweep": sw, "follow": p})
-	# two strokes thrown out ahead of its edge
-	fx.slash(c, a + 0.16 * sw, r * 1.13, 74.0, {"col": Pal.DARK, "thick": 7.0, "life": 0.16, "sweep": sw, "core": false})
-	fx.slash(c, a - 0.5 * sw, r * 0.62, 88.0, {"col": Pal.DARK, "thick": 7.0, "life": 0.14, "sweep": sw, "core": false})
-	fx.dust(p.position + p.aim * 30.0, 6, 150.0)
+	fx.slash(c, p.aim.angle(), r * 1.04, 200.0, {"col": Pal.KNIGHT, "thick": 58.0, "life": 0.23, "sweep": float(p.facing) * way, "follow": p, "art": A_BIG})
+	_stamp(p, p.position + p.aim * 20.0, 40.0)
 	fx.kick(p.aim, 7.0)
 	fx.shake(0.3)
 
 
-## A stopped hit. `to` points at whoever struck: a big shield stands there for a moment, the blow bursts
-## on its far side.
+## A stopped hit. `to` points at whoever struck: the blow runs apart along the shield and curls back at him.
 func _fx_block(p: Player, to: Vector2) -> void:
 	var fx := G.fx
-	var c := p.chest() + Vector2(to.x * 30.0, to.y * 24.0)
-	var kx := lerpf(1.0, 0.7, absf(to.x))
-	fx.burst(c + to * 12.0, 40.0, Pal.DARK, Pal.LIGHT, 0.12)
-	fx.custom(func(ci: CanvasItem, t: float) -> void:
-		var ks := 1.9 * (1.18 - 0.18 * minf(1.0, t / 0.2)) if t < 0.72 else 1.9 * lerpf(1.0, 0.6, (t - 0.72) / 0.28)
-		Look.shield(ci, c + to * (6.0 * (1.0 - minf(1.0, t / 0.3))), Vector2.DOWN, kx, ks, 1.0, false, 3.6), 0.26)
+	var c := p.chest() + Vector2(to.x * 24.0, to.y * 20.0)
+	fx.play(A_BLOCK, c, to, 66.0, 0.24, {"col": Pal.KNIGHT})
 	fx.text(p.position + Vector2(0.0, -p.body_h - 40.0), "막음", Pal.KNIGHT, 26, 0.6)
-	fx.sparks(c + to * 10.0, to, 5, Pal.DARK, 380.0, 1.0, 0.18, 3.4)
 	fx.kick(-to, 6.0)
 	G.world.add_hitstop(0.07)
 	Sfx.play(&"shield_break", 0.6, 1.25)
@@ -974,71 +1134,57 @@ func _fx_block(p: Player, to: Vector2) -> void:
 	G.haptic(1)
 
 
-## Ready again: the shield is a size larger for a moment (_pop) and two short strokes leave it.
+## Ready again: the shield is a size larger for a moment (_pop) and it rings.
 func _fx_shield_back(p: Player) -> void:
 	Sfx.play(&"shield_up", 0.45, 1.3)
-	if _leg_block:
-		return
-	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
-		if not is_instance_valid(p) or p.dead:
-			return
-		var c := p.to_world(p.j.p[Rig.J_HA_B])
-		for i in 3:
-			var d := Vector2.from_angle(-PI * 0.5 + (float(i) - 1.0) * 0.7)
-			var k := minf(1.0, t / 0.4)
-			Ink.stroke(ci, c + d * lerpf(20.0, 25.0, t), c + d * lerpf(23.0, 32.0, k), 3.4, Pal.KNIGHT), 0.16)
+	if not _leg_block:
+		_fx_ring_out(p, 40.0)
 
 
 func _fx_push(p: Player, r: float) -> void:
-	G.fx.ring(p.position, r * 0.4, r, 0.2, Pal.DARK, 7.0, 1.0)
-	G.fx.dust(p.position, 6, 170.0)
+	G.fx.play(A_SHOCK, p.position + Vector2(0.0, -8.0), Vector2(float(p.facing), 0.0), r * 0.84, 0.2, {"col": Pal.KNIGHT, "under": true, "squash": 0.8, "hand": 0})
 
 
 func _fx_shock(p: Player, r: float) -> void:
-	G.fx.ring(p.position, r * 0.35, r, 0.2, Pal.KNIGHT, 10.0, 1.0)
+	G.fx.play(A_SHOCK, p.position + Vector2(0.0, -8.0), Vector2(float(p.facing), 0.0), r * 0.92, 0.24, {"col": Pal.KNIGHT, "under": true, "squash": 0.8, "hand": 0})
 
 
-## Handed down: a big shield swings out in front of him and strikes.
+## Handed down: a big shield swings out in front of him and strikes, the air going with it.
 func _fx_leg_bash(p: Player) -> void:
 	var d := p.aim
 	var c := p.position + Vector2(0.0, -36.0)
 	var far := LEG_BASH_R * 0.62 * p.area()
-	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
-		var k := 1.0 - pow(1.0 - minf(1.0, t / 0.35), 2.0)
-		var at := c + d * lerpf(20.0, far, k)
-		if t < 0.5:
-			for i in 3:
-				var tail := at - d * 24.0 + Vector2(0.0, (float(i) - 1.0) * 15.0)
-				Ink.taper(ci, tail - d * 24.0 * (1.0 - t), tail, 3.0, 4.6, Pal.DARK)
-		Look.shield(ci, at, Vector2.DOWN, 0.8, 1.7 if t < 0.8 else 1.3, 1.0, false, 3.4), 0.2)
-	G.fx.dust(p.position + d * far, 3, 100.0)
+	G.fx.play_line(A_WAVE, c - d * 14.0, c + d * (far + 34.0), 84.0, 0.2, {"col": Pal.KNIGHT, "under": true})
+	G.fx.custom(_draw_leg_shield.bind(c + d * 20.0, c + d * far), 0.2)
+	_stamp(p, p.position + d * far, 26.0)
 
 
-func _fx_cine_begin(p: Player) -> void:
+static func _draw_leg_shield(ci: CanvasItem, t: float, a: Vector2, b: Vector2) -> void:
+	var k := 1.0 - pow(1.0 - minf(1.0, t / 0.35), 2.0)
+	Look.shield(ci, a.lerp(b, k), Vector2.DOWN, 0.8, 1.7 if t < 0.8 else 1.3, 1.0, false, 3.4)
+
+
+func _fx_cine_begin(_p: Player) -> void:
 	G.fx.dim(0.6)
 	G.fx.letterbox(true)
 	G.fx.base_zoom = 1.25
-	G.fx.ring(p.position, 160.0, 24.0, 0.25, Pal.KNIGHT, 5.0)
 
 
 func _fx_cine_plant(p: Player) -> void:
 	var at := p.position + Vector2(p.facing * 30.0, 0.0)
-	G.fx.ring(at, 12.0, 130.0, 0.26, Pal.KNIGHT, 7.0)
-	G.fx.dust(at, 6, 150.0)
+	G.fx.play(A_SHOCK, at, Vector2(float(p.facing), 0.0), 104.0, 0.26, {"col": Pal.KNIGHT, "ground": true, "squash": 0.5, "hand": 0})
 	G.fx.shake(0.4)
 
 
 func _fx_cine_grow(p: Player) -> void:
-	G.fx.burst(p.to_world(p.j.p[Rig.J_HEAD]), 62.0, Pal.KNIGHT, Pal.LIGHT, 0.16)
-	G.fx.sparks(p.to_world(p.j.p[Rig.J_HEAD]), Vector2.UP, 8, Pal.KNIGHT, 420.0, 1.6, 0.26, 4.0)
+	_fx_ring_out(p, 62.0)
 
 
 func _fx_cine_raise(p: Player) -> void:
 	var top := p.to_world(p.j.p[Rig.J_HA_F]) + Vector2(0.0, -Look.BLADE_AWAKE)
 	G.fx.base_zoom = 1.0
-	G.fx.burst(top, 54.0, Pal.KNIGHT, Pal.LIGHT, 0.16)
-	G.fx.ring(p.position, 30.0, 560.0, 0.34, Pal.KNIGHT, 12.0, 1.0)
-	G.fx.ring(p.position, 20.0, 380.0, 0.4, Pal.DARK, 6.0, 1.0)
+	G.fx.play_line(A_RAISED, Vector2(top.x, p.position.y - 30.0), Vector2(top.x, p.position.y - 470.0), 190.0, 0.42, {"col": Pal.KNIGHT, "under": true})
+	G.fx.play(A_SHOCK, p.position, Vector2(float(p.facing), 0.0), 300.0, 0.34, {"col": Pal.KNIGHT, "ground": true, "squash": 0.62, "hand": 0})
 	G.fx.shake(0.9)
 	G.fx.flash(Pal.LIGHT, 0.4, 0.2)
 	G.fx.dim(0.0)
