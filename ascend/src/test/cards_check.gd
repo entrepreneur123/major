@@ -295,6 +295,7 @@ func _scene(id: StringName, n: int, scene: String) -> float:
 			return _hit(e)
 		&"still":
 			_walk(scene == "off")
+			_p.stats.remove(&"archer_steady")      # the archer's own standing bonus adds up with the card's: read the card's alone
 			return _p.stats.get_stat(&"aspd")
 		&"stand":
 			_walk(scene == "off")
