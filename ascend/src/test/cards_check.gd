@@ -1151,7 +1151,8 @@ func _check_toy_more(id: StringName, x: float, x2: float) -> void:
 			_wait(PerksToysMore.STAR_AT + 1.0)
 			_p.stats.base[&"move"] = 0.0
 			_p.stats._dirty = true
-			_p.position = PerksToys._out(_p, PerksToysMore.Fallen)[0].position + Vector2(0, 0 if _toys(PerksToysMore.Fallen) == 0 else 200)
+			var lies := PerksToys._out(_p, PerksToysMore.Fallen)[0].position        # (200 px away, on the side with room)
+			_p.position = lies + Vector2(0, 200.0 if lies.y < Cfg.ARENA.get_center().y else -200.0)
 			_wait(6.6)
 			_say(id, "it lies there for eight seconds", 1.0, _toys(PerksToysMore.Fallen))
 			_wait(1.4)
@@ -1271,7 +1272,10 @@ func _check_toy_more(id: StringName, x: float, x2: float) -> void:
 						_wait(PerksToysMore.BOX_WAIT - 2.2)
 					var now := _gift_value(k, e)
 					var gain := _p.stats.get_stat(&"aspd") / was2 - 1.0 if k == 1 else (1.0 - now / was if k == 3 else now / was - 1.0)
-					_say(id, "%s x%d" % [["quicker", "strikes more often", "strikes harder", "takes less"][k], n], x if n == 1 else x2, gain, 0.01)
+					var due := x if n == 1 else x2
+					if k == 0:
+						due = minf(due, Stats.CAPS[&"move"] / was - 1.0)
+					_say(id, "%s x%d" % [["quicker", "strikes more often", "strikes harder", "takes less"][k], n], due, gain, 0.01)
 					_say(id, "... and only that", 1.0, float(is_equal_approx(_p.stats.get_stat(&"move"), _p.stats.base[&"move"])) if k != 0 else 1.0)
 					var kept := _p.pack_keeps()
 					_wait(PerksToysMore.BOX_TIME + 0.2)
