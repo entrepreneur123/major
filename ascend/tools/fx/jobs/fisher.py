@@ -1,7 +1,7 @@
 """낚시꾼: something big and wet. His blow is the TAIL OF A FISH slapped on: it lands, folds over, throws a low wide splat to
 both sides, and what stays in the air is its scales. Water of his is a thick sheet with a torn rim and fat fingers, never a
 ring; and the hook is a hook."""
-from brush import *
+from water import *
 
 TINT = (124, 111, 58)
 
@@ -27,9 +27,9 @@ def scale(p, c, r, a, fill=COL, lw=5.0, turned=1.0, shade=INK):
 
 
 def bead(p, c, a, l, w, fill=WHT, lw=5.0):
-    """A fat drop on its way along a: heavy in front, a short bent tail."""
+    """A fat drop on its way along a: heavy in front, a blunt behind."""
     b = p.rng.uniform(-.3, .3)
-    o = [(-1, b), (-.5, -.16 + b * .5), (.1, -.44), (.62, -.48), (.98, -.1), (.86, .36), (.4, .52), (-.1, .36), (-.55, .12 + b * .5)]
+    o = [(-.82, b * .8), (-.56, -.26 + b * .5), (.0, -.46), (.6, -.5), (.98, -.1), (.86, .36), (.4, .52), (-.1, .44), (-.6, .24 + b * .5)]
     q = curve([_rot((x * l * .5, y * w), a, c) for x, y in o + o[:1]], 50)[:-1]
     if fill == INK:
         p.poly(q, INK)
@@ -37,46 +37,20 @@ def bead(p, c, a, l, w, fill=WHT, lw=5.0):
         p.shape(q, fill, lw)
 
 
-def _limb(pts, w, end, n=70, grow=0.0):
-    """The outline of a tongue of water: broad at its foot, then either torn off to a point (end 0) or thin in the neck with
-    a heavy round head (end > 1)."""
-    c = curve(pts, n)
-    d = np.gradient(c, axis=0)
-    L = np.hypot(d[:, 0], d[:, 1])[:, None] + 1e-6
-    nrm = np.stack([-d[:, 1], d[:, 0]], 1) / L
-    u = np.linspace(0, 1, n)
-    if end <= 0:
-        k = np.interp(u, [0, .2, .45, .7, .9, 1], [1, .8, .58, .36, .15, .02]) * w * .5 + grow * np.interp(u, [0, .6, 1], [1, 1, .35])
-    else:
-        k = np.interp(u, [0, .22, .5, .72, .9, 1], [1, .66, .4, .36, .36 * end, .4 * end]) * w * .5 + grow
-    e = c[-1]
-    r = k[-1]
-    a = math.atan2(d[-1, 1], d[-1, 0])
-    cap = np.array([(e[0] + math.cos(a + t) * r * (1.0 + .5 * math.cos(t)), e[1] + math.sin(a + t) * r) for t in np.linspace(-1.5, 1.5, 12)])
-    return np.vstack([c - nrm * k[:, None], cap, (c + nrm * k[:, None])[::-1]])
-
-
 def wet(p, body, limbs, fill=WHT, lw=7.0, shade=COL, lean=(.32, .5)):
     """Water thrown up in one piece: a body (points of a closed rim) and the ropes that leave it (points, width, how
-    heavy the end). One line round all of it; the shadow lies inside the lower edge of every part."""
-    parts = [np.asarray(curve(list(body) + [body[0]], 90)[:-1])] + [_limb(q, w, e) for q, w, e in limbs]
-    fat = [curve(list(body) + [body[0]], 90)[:-1]] + [_limb(q, w, e, grow=lw) for q, w, e in limbs]
-    for i, o in enumerate(fat):
-        for k in (0, 1):
-            d = np.array(lean) * lw * k
-            if i == 0:
-                p._fat(o + d, lw, INK)
-            else:
-                p.poly(o + d, INK)
-    for o in parts:
-        p.poly(o, shade)
-    # the light side: the same parts, a little smaller, pushed up and away from the shadow
-    b = parts[0]
-    m = b.mean(0)
-    p.poly(m + (b - m) * .84 - np.array(lean) * lw * 1.1, fill)
-    for q, w, e in limbs:
-        o = _limb(q, w, e, grow=-w * .07)
-        p.poly(o - np.array(lean) * w * .13, fill)
+    heavy the end). They run into one, heavy and blunt; one line round all of it, the shadow along its lower side."""
+    w = Water(p, lw * .8, line=INK, shade=shade, lit=fill)
+    w.sheet(*body)
+    for i, (q, k, e) in enumerate(limbs):
+        # a rope of it is never of one kind: every other one has its drop at the end already
+        w.arm(q, k * 1.05, k * .66, k * .46, max(9.0, k * .34), bead=max(6.7, k * .25) if e > 1 or i % 2 == 0 else 0)
+    w.ink(6.0, 6.0 + lw, (-lean[0], -lean[1] * 1.7), .8)
+
+
+def pour(p, lw=7.0):
+    """The same water, to be put together by hand (water.py)."""
+    return Water(p, lw * .8, line=INK)
 
 
 def sheet(p, runs, lean=(.32, .5), lw=7.0, fill=WHT, shade=COL):
@@ -346,7 +320,7 @@ def sink(f, v):
     """The near rim of the net comes down, seen as the net is, standing: four leads hit the floor, one after the other
     and none as hard as its neighbour; the water is squeezed out low, away from the net · the leads hop, the water is
     in the air · the last drops. 180 px = the net's radius."""
-    p = Page(500, 170, 1300 + 20 * v + f, (250, 78), 180)
+    p = Page(520, 190, 1300 + 20 * v + f, (260, 88), 180)
     x, y = p.c
 
     def q(*pts):
@@ -462,18 +436,23 @@ def slap(f, v):
         p.stroke(q((-70, 6), (0, 9), (78, 4)), 15, INK, .5, .5, .1)
         _float(p, q((-70, 28), (0, 34), (70, 26)), 22)
     elif f == 1:
-        wet(p, q((-46, 12), (-72, -22), (-100, -46), (-134, -44), (-150, -12), (-130, 18), (-84, 26)),
-            [(q((-92, -26), (-106, -74), (-138, -124)), 44, 0), (q((-108, -26), (-142, -64), (-184, -84)), 40, 0), (q((-122, -10), (-160, -26), (-192, -20)), 34, 0), (q((-74, -12), (-74, -44), (-90, -72)), 26, 0)], WHT, 7, COL)
-        wet(p, q((44, 14), (72, -12), (104, -26), (136, -12), (124, 16), (80, 26)),
-            [(q((92, -12), (112, -48), (150, -78)), 38, 0), (q((112, -6), (152, -22), (192, -36)), 34, 0), (q((112, 8), (146, 10), (174, 4)), 20, 0)], WHT, 7, COL)
+        # not hands: one broad sheet each, that stands up, bends over outward and drips off its lip
+        w = pour(p, 7)
+        w.arm(q((-46, 8), (-84, -8), (-116, -66), (-158, -112), (-200, -96)), 30, 60, 52, 30, 15, bead=14)
+        w.arm(q((-92, -40), (-82, -92), (-56, -116)), 40, 20, 12, bead=11).arm(q((-146, -100), (-150, -60), (-166, -40)), 26, 14, 11, bead=9).arm(q((-80, 12), (-136, 8), (-182, 18)), 34, 24, 11)
+        w.ink(7, 14, (-.32, -.85), .8)
+        w = pour(p, 7)
+        w.arm(q((44, 10), (84, 0), (120, -40), (166, -58), (188, -38)), 26, 46, 38, 20, 12, bead=11)
+        w.arm(q((104, -20), (106, -58)), 26, 13, bead=9).arm(q((80, 12), (128, 14), (168, 6)), 30, 20, 11)
+        w.ink(7, 13, (-.32, -.85), .8)
         _float(p, q((-136, 26), (-90, 34), (-44, 22)), 24)
         _float(p, q((46, 26), (90, 34), (134, 20)), 22)
         p.stroke(q((-34, 18), (4, 22), (36, 18)), 10, INK, .5, .5, .1, dry=.3)
         bead(p, q((-172, -122))[0], -2.4, 30, 15, COL, 5)
         bead(p, q((178, -78))[0], -.6, 28, 14, WHT, 5)
     elif f == 2:
-        wet(p, q((-120, 14), (-112, -14), (-134, -44), (-150, -26), (-148, 6)), [(q((-126, -30), (-136, -70), (-162, -102)), 32, 0), (q((-140, -14), (-168, -30), (-194, -28)), 28, 0)], WHT, 6.5, COL)
-        wet(p, q((112, 12), (118, -8), (144, -22), (154, -6), (140, 12)), [(q((136, -10), (164, -34), (190, -36)), 28, 0)], WHT, 6.5, COL)
+        pour(p, 6.5).arm(q((-124, 14), (-132, -24), (-158, -74), (-196, -86)), 26, 36, 24, 12, bead=12).arm(q((-146, -52), (-170, -34)), 22, 12, bead=9).ink(6, 12, (-.32, -.85), .8)
+        pour(p, 6.5).arm(q((114, 14), (134, -10), (168, -34), (194, -24)), 22, 30, 16, 11, bead=10).ink(6, 12, (-.32, -.85), .8)
         _float(p, q((-150, 12), (-130, 22), (-112, 14)), 18)
         _float(p, q((112, 12), (128, 20), (146, 10)), 16)
         scale(p, q((-62, -62))[0], 17, .8, WHT, 5.5, 1, COL)
@@ -513,12 +492,17 @@ def splat(f, v):
     def way(a):
         return a if m > 0 else math.pi - a
     if f == 0:
-        wet(p, q((-76, -6), (-40, -26), (22, -24), (74, -12), (82, 12), (40, 30), (-24, 32), (-72, 16)),
-            [(q((-56, 2), (-96, 6), (-124, 22)), 34, 0), (q((62, 0), (102, -4), (134, -20)), 32, 0), (q((-14, 20), (-26, 48), (-52, 64)), 32, 0), (q((40, 16), (62, 40), (68, 62)), 28, 0)], WHT, 7, COL)
-        p.stroke(q((-50, 2), (-6, -6), (52, 0)), 26, INK, .5, .5, .12)
+        w = pour(p, 7)
+        w.sheet(*q((-78, -4), (-34, -27), (30, -21), (86, -10), (78, 14), (22, 33), (-42, 28)))
+        w.arm(q((-50, 2), (-104, 2), (-144, 20)), 42, 24, 12, bead=11).arm(q((56, 2), (108, -10)), 42, 26).arm(q((4, 20), (26, 50), (10, 76)), 42, 20, 12, bead=11).arm(q((60, 12), (92, 32)), 26, 13)
+        w.lane(q((-52, 0), (-10, -8), (48, -2)), 17).ink(7, 13, (-.32, -.85), .8)
     elif f == 1:
-        wet(p, q((-92, -2), (-60, -16), (-52, 4), (-26, 14), (18, 16), (54, 2), (72, -14), (96, 0), (72, 26), (14, 38), (-54, 28)),
-            [(q((-76, 2), (-116, -4), (-154, 10)), 36, 0), (q((80, 0), (120, 2), (156, -14)), 34, 0), (q((-40, 20), (-64, 48), (-104, 66)), 34, 0), (q((8, 26), (6, 58), (-14, 88)), 34, 0), (q((56, 16), (88, 42), (124, 54)), 32, 0)], WHT, 7, COL)
+        # it has torn where it was pressed thinnest: three pieces, each on its own way over the floor
+        w = pour(p, 7)
+        w.arm(q((-54, 8), (-102, -4), (-158, 8)), 16, 40, 14, bead=12).arm(q((-104, 2), (-128, 32)), 26, 12, bead=9)
+        w.arm(q((-36, 36), (4, 50), (14, 92)), 14, 36, 13, bead=12).arm(q((12, 46), (62, 52), (84, 66)), 28, 14, 11)
+        w.arm(q((44, 6), (94, 0), (152, -18)), 14, 38, 14, bead=12).arm(q((100, 2), (130, 28)), 24, 12, bead=8)
+        w.ink(6.5, 12, (-.32, -.85), .8)
         for c, a, l, w, fl in (((-116, -34), -2.6, 28, 14, WHT), ((36, 76), 1.3, 26, 13, COL), ((104, -42), -.6, 26, 13, COL)):
             bead(p, q(c)[0], way(a), l, w, fl, 5)
     elif f == 2:
@@ -541,14 +525,20 @@ def wave(f, v):
     def q(*pts):
         return [(a, y + b) for a, b in pts]
     if f == 0:
-        wet(p, q((10, 6), (90, -8), (180, -24), (250, -58), (306, -84), (336, -66), (324, -34), (344, 2), (330, 14), (180, 16)),
-            [(q((300, -66), (338, -92), (384, -76)), 44, 0), (q((316, -46), (356, -56), (392, -34)), 32, 0), (q((262, -52), (268, -90), (300, -118)), 38, 0), (q((190, -18), (184, -46), (206, -70)), 30, 0), (q((320, -10), (352, -14), (376, 4)), 22, 0)], WHT, 7.5, COL)
+        w = pour(p, 7.5)
+        w.sheet(*q((120, 14), (210, -20), (280, -58), (316, -40), (322, -4), (338, 15), (220, 17)))
+        w.arm(q((12, 6), (120, -4), (220, -34), (290, -74), (348, -80), (380, -48)), 9, 24, 46, 58, 36, 18, bead=13)
+        w.arm(q((334, -78), (346, -40)), 26, 12, bead=9).arm(q((246, -52), (238, -88), (262, -112)), 34, 16, 11, bead=10).arm(q((316, 4), (366, 8)), 24, 11)
+        w.ink(7, 15, (-.32, -.85), .8)
         p.stroke(q((130, 2), (220, -12), (290, -44)), 11, INK, .5, .6, .1)
         p.stroke(q((216, 6), (268, -4), (302, -20)), 7, INK, .5, .6, .1)
         _float(p, q((20, 16), (150, 24), (330, 20)), 24)
     elif f == 1:
-        wet(p, q((90, 8), (160, -4), (236, -20), (300, -52), (344, -52), (342, -22), (356, 4), (340, 14), (210, 16)),
-            [(q((324, -40), (360, -60), (394, -48)), 34, 0), (q((334, -20), (366, -26), (394, -4)), 24, 0), (q((290, -36), (300, -72), (330, -94)), 32, 0)], WHT, 7, COL)
+        w = pour(p, 7)
+        w.sheet(*q((160, 14), (250, -10), (316, -28), (334, 0), (342, 15), (240, 17)))
+        w.arm(q((84, 9), (180, -4), (262, -26), (324, -48), (372, -40), (392, -12)), 8, 20, 36, 40, 24, 13, bead=11)
+        w.arm(q((296, -40), (306, -78), (332, -94)), 28, 14, 11, bead=9)
+        w.ink(6.5, 13, (-.32, -.85), .8)
         p.stroke(q((200, 2), (270, -10), (316, -30)), 9, INK, .5, .6, .1)
         _float(p, q((100, 16), (220, 24), (344, 18)), 24)
         for c, a, l, w, fl in (((250, -72), -1.8, 28, 14, WHT), ((190, -46), -2.1, 22, 11, COL), ((376, -92), -.6, 28, 14, WHT)):

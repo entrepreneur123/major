@@ -72,6 +72,25 @@ def board(p, c, L, W, a, lw=6.0, fill=WHT, side=COL, thick=.34, holes=1, chip=1,
         p.poly([_rot((l * .74 + math.cos(k) * lw * .62, -h * .1 + math.sin(k) * lw * .62), a, c) for k in np.linspace(0, 5.3, 6)], INK)
 
 
+def snapped(p, c, L, W, a, lw=7.0, fill=WHT, side=COL, m=1, thick=.32):
+    """What is left of a board that was broken over something: sawn square at the far end, torn along the grain where it
+    broke (at -x): long teeth and short ones."""
+    R = p.rng.uniform
+    l, h = L * .5, W * .5
+    o = [(-l * .7, -h), (l * .1, -h * .94), (l - W * .22, -h), (l, -h + W * .24), (l * R(.97, 1.03), h), (-l * .1, h * R(.94, 1.04)), (-l * .92, h * .98),
+         (-l * .56, h * .42), (-l * 1.22, h * .2), (-l * .6, -h * .2), (-l * .98, -h * .5)]
+    o = [_rot((x, y * m), a, c) for x, y in o]
+    s = 1 if math.cos(a) >= 0 else -1
+    e = [_rot(k, a, c) for k in ((-l * (.92 if s * m > 0 else .7), h * s), (l * .99, h * s), (l * .97, (h + W * thick) * s), (-l * .62, (h + W * thick) * s))]
+    p._fat(e, lw, INK)
+    p._fat(o, lw, INK)
+    p.poly(e, side)
+    p.poly(o, fill)
+    p.stroke([_rot((-l * .7, h * s), a, c), _rot((l, h * s), a, c)], lw * .7, INK, .1, .06, n=26)
+    for x0, x1, y in ((-.5, .3, -.36), (-.36, .66, .3)):
+        p.stroke([_rot((l * x0, h * y), a, c), _rot((l * (x0 + x1) * .5, h * (y + .1)), a, c), _rot((l * x1, h * y), a, c)], lw * .6, INK if fill == WHT else WHT, .5, .5, n=20)
+
+
 def chip(p, c, r, a, fill=WHT, lw=5.0):
     """A square-cut chip: a block sawn off the end of something, seen on its corner: never a true square."""
     R = p.rng.uniform
@@ -132,8 +151,9 @@ def split(p, c, a, r0, r1, w, bend=0.0, col=INK):
 # --- the blow -------------------------------------------------------------------------------------------------------------
 
 def hit(f, v):
-    """TOK. The nail stands on it · it is in up to the head, what it is driven into splits four ways, two curls and
-    square chips jump off · the nail has buckled and comes back out · it tumbles away · bits."""
+    """TOK. The nail stands on it · it is in up to the head and the board behind it has snapped over it, the long half
+    thrown open, the short one hanging · the halves turn away from each other, the nail comes back out buckled · they
+    tumble, one curl after them · bits."""
     p = Page(420, 380, 40 * v + f, (200, 190), 112)
     x, y = p.c
     m = -1 if v else 1
@@ -142,36 +162,32 @@ def hit(f, v):
         return (x + a, y + b * m)
     if f == 0:
         nail(p, q(-22, 0), 96, .06 * m, 21, 7.5, 0, 2.7)
-        for a, r0, r1, w in ((.55, 40, 84, 21), (-.7, 40, 74, 17), (1.5, 34, 66, 15)):
+        for a, r0, r1, w in ((-1.3, 26, 84, 20), (1.75, 24, 58, 16), (.3, 44, 70, 13)):
             split(p, (x + 12, y), a * m, r0, r1, w)
     elif f == 1:
-        for a, r1, w, fl in ((-.62, 152, 40, WHT), (.92, 104, 32, COL), (2.5, 130, 36, WHT), (-2.05, 84, 27, COL)):
-            sliver(p, (x + 6, y), a * m, 14, r1, w, fl)
-        shaving(p, q(20, -70), 25, -.35 * m, 14, m, 1.25, 1.5, 6)
-        shaving(p, q(-34, 66), 20, 2.5 * m, 12, -m, 1.15, 1.2, 5.5)
-        nail(p, q(16, 2), 92, .06 * m, 24, 8, 0, 2.9)
-        chip(p, q(112, 10), 15, .5 * m, WHT, 5.5)
-        chip(p, q(-94, -26), 11, 1.0, COL, 5)
-        chip(p, q(62, 92), 10, .2, INK)
+        snapped(p, q(58, -74), 142, 43, -.98 * m, 7.5, WHT, COL, m)
+        snapped(p, q(24, 66), 92, 42, 1.36 * m, 7.5, COL, INK, -m)
+        nail(p, q(-16, -2), 104, .08 * m, 24, 8, 0, 2.9)
+        shaving(p, q(-62, 66), 21, 2.3 * m, 12, -m, 1.15, 1.2, 5.5)
+        chip(p, q(98, 22), 16, .5 * m, WHT, 5.5)
+        chip(p, q(-48, -70), 12, 1.0, COL, 5)
+        chip(p, q(82, 84), 9, .2, INK)
     elif f == 2:
-        for a, r0, r1, w, fl in ((-.62, 92, 162, 21, WHT), (.86, 78, 128, 17, COL), (2.42, 84, 140, 19, WHT)):
-            sliver(p, (x + 6, y), a * m, r0, r1, w, fl)
-        nail(p, q(-6, -4), 112, -.34 * m, 23, 7.5, .95 * m, 2.7)
-        shaving(p, q(52, -98), 24, -.9 * m, 13, m, 1.0, 1.8, 6)
-        shaving(p, q(-70, 80), 18, 2.0 * m, 11, -m, .95, 1.5, 5.5)
-        chip(p, q(136, 26), 16, 1.3 * m, WHT, 5.5)
-        chip(p, q(-122, -44), 12, 2.0, COL, 5)
-        chip(p, q(88, 106), 11, .9, WHT, 5)
-        chip(p, q(-14, -130), 8, .4, INK)
+        snapped(p, q(104, -96), 124, 38, -.42 * m, 7, WHT, COL, m)
+        snapped(p, q(48, 104), 82, 38, 2.2 * m, 7, COL, INK, -m)
+        nail(p, q(-34, -14), 100, -.42 * m, 22, 7.5, .95 * m, 2.7)
+        shaving(p, q(-92, 84), 19, 2.0 * m, 11, -m, .95, 1.5, 5.5)
+        chip(p, q(136, 24), 15, 1.3 * m, WHT, 5.5)
+        chip(p, q(-92, -80), 11, 2.0, COL, 5)
+        chip(p, q(18, -128), 9, .4, INK)
     elif f == 3:
-        nail(p, q(-44, -86), 74, -1.9 * m, 16, 6, 1.0 * m, 2.7)
-        shaving(p, q(98, -100), 18, -1.7 * m, 10, m, .9, 1.6, 5)
-        shaving(p, q(-92, 100), 14, 1.2 * m, 9, -m, .9, 1.4, 4.8)
-        for c, r, a, fl in (((154, 50), 14, 2.2, WHT), ((108, 124), 11, 1.7, COL), ((-146, -20), 11, 2.9, WHT), ((28, 124), 8, .3, INK)):
+        snapped(p, q(136, -92), 74, 28, .5 * m, 5.6, WHT, COL, m)
+        nail(p, q(-70, -86), 68, -1.9 * m, 15, 5.8, 1.0 * m, 2.7)
+        shaving(p, q(-108, 98), 14, 1.2 * m, 9, -m, .9, 1.4, 4.8)
+        for c, r, a, fl in (((152, 44), 12, 2.2, WHT), ((66, 128), 15, 2.9, COL), ((-10, -128), 8, .3, INK)):
             chip(p, q(*c), r, a * m, fl, 5)
     else:
-        shaving(p, q(118, -76), 11, -2.6 * m, 7, m, .8, 1.5, 4.2)
-        for c, r, a, fl in (((160, 84), 10, 3.0, WHT), ((-104, 118), 9, 1.7, COL), ((-152, 14), 7, .9, INK), ((-60, -118), 9, .6, WHT)):
+        for c, r, a, fl in (((164, -56), 13, 1.2, WHT), ((156, 82), 9, 3.0, WHT), ((78, 138), 10, 1.7, COL), ((-116, 118), 8, .9, INK), ((-92, -104), 9, .6, WHT)):
             chip(p, q(*c), r, a * m, fl, 4.5)
     return p
 
