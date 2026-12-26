@@ -24,7 +24,8 @@ class_name CardArt
 enum { NO = -1, INK, WHT, PAL, MID, ACC, ACP, GLD }
 
 const PER := 6                       # samples per control segment
-const ACCENTS: Dictionary = {&"chain": Pal.CHAIN, &"ninja": Pal.NINJA, &"pirate": Pal.PIRATE, &"mage": Pal.MAGE}
+const ACCENTS: Dictionary = {&"chain": Pal.CHAIN, &"ninja": Pal.NINJA, &"pirate": Pal.PIRATE, &"mage": Pal.MAGE,
+	&"knight": Pal.KNIGHT, &"archer": Pal.ARCHER}
 
 
 class Pic:

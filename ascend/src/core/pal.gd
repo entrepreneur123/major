@@ -65,6 +65,13 @@ const MAGE_ICE := Color("3d9bd9")       # 얼음의 마법사 (thin lines: contr
 const MAGE_ICE_B := Color("c4e8fb")     # the flat face of a crystal, inside its contour
 const MAGE_BOLT := Color("1d1acc")      # 번개의 마법사 (the line of a bolt: contrast 10)
 const MAGE_BOLT_B := Color("c9d4ff")    # its white-blue body
+# 기사: tempered steel, a grey-blue (danger 40 / 42 / 33 in CIEDE2000 for normal, deuteranopia, protanopia).
+const KNIGHT := Color("5b6b84")
+const KNIGHT_B := Color("b9c4d6")
+# 궁수: a deep forest green (danger 70 / 18 / 6: like every green it is told from the enemy's red by FORM, a
+# thin stroke or outline and never a filled patch on the ground; darker than HEAL by 16).
+const ARCHER := Color("0a7d3c")
+const ARCHER_B := Color("7fd6a0")
 const AWAKEN := Color("e012c6")         # awakening accents (on top of the job colours)
 
 const PRISM: Array[Color] = [Color("00b8e6"), Color("f02bd0"), Color("ffc400")]

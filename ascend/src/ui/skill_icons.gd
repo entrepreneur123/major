@@ -122,6 +122,16 @@ static func draw(ci: CanvasItem, id: StringName, rect: Rect2, ink: Color, accent
 # --- authoring ---------------------------------------------------------------------------------------
 # Build time only (once, at the first draw): these may allocate.
 
+## 기사: &"knight_<skill>" and its awakened picture (none yet: the button falls back to &"generic").
+static func _build_knight() -> void:
+	pass
+
+
+## 궁수: &"archer_<skill>" and its awakened picture.
+static func _build_archer() -> void:
+	pass
+
+
 static func _begin() -> void:
 	_cur = []
 
@@ -464,6 +474,9 @@ static func _build() -> void:
 		Vector2(-0.08, 0.1), Vector2(-0.46, 0.1)]), R_ACCENT, R_INK, 1.0)
 	_line(PackedVector2Array([Vector2(0.24, -0.78), Vector2(-0.1, -0.08)]), R_PAPER, 0.6)
 	_end(&"mage_bolt", Pal.MAGE_BOLT)
+
+	_build_knight()
+	_build_archer()
 
 	# --- unknown skill: one cut and the flash where it lands (no id uses it today) -----------------------
 	_begin()
