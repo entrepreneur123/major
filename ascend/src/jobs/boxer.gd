@@ -258,17 +258,17 @@ static var C_OPEN: Array = Rig.clip(STANCE_K, [
 	{"t": 1.0, "p": {}, "e": "in_out_quad"},
 ], {"lag": {"head": 0.03}})
 
-## The win gesture: he folds up over his gloves and goes off like a spring, both of them over his head and wide apart,
-## the back foot up on its toe.
+## The win gesture: he folds up over his gloves and goes off like a spring, chest out, both of them over his head and wide
+## apart; he sinks once on his knees and throws them up again.
 const W_UP := 0.33
 static var C_WIN: Array = Rig.clip(STANCE_K, [
 	{"t": 0.0, "p": {}},
 	Keys.k(0.17, [44, 74, 112], [6, 92, 90], {"torso": 30, "spine": 28, "head": -4, "squash": -0.22, "rootX": 1, "legF": 52, "kneeF": 78, "legB": -10, "kneeB": 62}, "out_quad"),
 	Keys.k(0.26, [104, 34, 130], [-62, 10, -60], {"torso": 6, "spine": 4, "head": -2, "squash": 0.04, "rootX": 4, "legF": 24, "kneeF": 26, "legB": -20, "kneeB": 16}, "in_quad"),
-	Keys.k(W_UP, [146, 4, 156], [-116, -34, -152], {"torso": -5, "spine": -16, "head": 9, "squash": 0.15, "rootX": 5, "strAF": 0.16, "strAB": 0.16, "legF": 9, "kneeF": 2, "legB": -14, "kneeB": 13, "strLB": 0.05}, "out_quad"),
-	Keys.k(0.42, [134, 20, 152], [-108, -42, -148], {"torso": -4, "spine": -12, "head": 10, "squash": 0.04, "rootX": 5, "legF": 11, "kneeF": 9, "legB": -15, "kneeB": 10, "strLB": 0.045}, "in_out_sine"),
-	Keys.k(0.57, [144, 10, 156], [-118, -34, -154], {"torso": -6, "spine": -15, "head": 7, "squash": 0.1, "rootX": 5, "strAF": 0.05, "strAB": 0.05, "legF": 9, "kneeF": 2, "legB": -14, "kneeB": 13, "strLB": 0.05}, "in_out_sine"),
-	Keys.k(0.73, [138, 16, 154], [-111, -40, -150], {"torso": -4, "spine": -13, "head": 9, "squash": 0.05, "rootX": 5, "legF": 10, "kneeF": 7, "legB": -15, "kneeB": 10, "strLB": 0.045}, "in_out_sine"),
+	Keys.k(W_UP, [150, 6, 160], [-122, -26, -150], {"torso": -11, "spine": -24, "head": 4, "squash": 0.13, "rootX": 6, "strAF": 0.16, "strAB": 0.16, "legF": 20, "kneeF": 9, "legB": -18, "kneeB": 6}, "out_quad"),
+	Keys.k(0.43, [118, 54, 160], [-86, -78, -152], {"torso": -5, "spine": -16, "head": 6, "squash": -0.05, "rootX": 5, "legF": 34, "kneeF": 37, "legB": -15, "kneeB": 24}, "in_out_sine"),
+	Keys.k(0.55, [150, 8, 160], [-120, -28, -150], {"torso": -12, "spine": -25, "head": 2, "squash": 0.1, "rootX": 6, "strAF": 0.1, "strAB": 0.1, "legF": 21, "kneeF": 11, "legB": -18, "kneeB": 7}, "out_quad"),
+	Keys.k(0.74, [142, 18, 158], [-112, -38, -150], {"torso": -10, "spine": -21, "head": 5, "squash": 0.04, "rootX": 6, "legF": 24, "kneeF": 17, "legB": -18, "kneeB": 9}, "in_out_sine"),
 	Keys.k(0.88, [66, 66, 128], [-18, 96, 84], {"torso": 12, "spine": 14, "head": -8, "squash": -0.09, "rootX": 1, "legF": 38, "kneeF": 42, "legB": -18, "kneeB": 30}, "in_out_quad"),
 	{"t": 1.0, "p": {}, "e": "out_quad"},
 ], {"lag": {"armB": 0.02}})

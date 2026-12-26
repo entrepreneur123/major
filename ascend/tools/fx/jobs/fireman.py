@@ -1,10 +1,9 @@
-"""소방관: water, and nothing but water. White where the light is in it, the job's colour where it is deep, one wet
-contour round all of it; it is thrown in sheets, the sheets run out into fingers and the fingers into drops. Nothing in it
-has a corner."""
-from brush import *
+"""소방관: water, and nothing but water. It is heavy and it holds together: whatever is put into one body of it runs into one,
+its joints are webbed and its ends are round, for that is what the skin of water does. The job's colour is what it is made of,
+white is where the light falls on it, ink lies only along the side it leans on. No two ends of it are alike."""
+from water import *
 
 TINT = (14, 116, 144)
-EVEN = [(0, 1), (1, 1)]
 
 
 def small(p, q):
@@ -16,558 +15,409 @@ def small(p, q):
     return p
 
 
-def soft(pts, n=120):
-    """A closed line through the points without a corner in it."""
-    P = np.asarray(pts, float)
-    k = len(P)
-    o = []
-    for i in range(k):
-        a, b, c, d = P[i - 1], P[i], P[(i + 1) % k], P[(i + 2) % k]
-        t = np.linspace(0, 1, max(4, n // k), endpoint=False)[:, None]
-        o.append(.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t ** 2 + (3 * b - a - 3 * c + d) * t ** 3))
-    return np.vstack(o)
-
-
-class Wet:
-    """A body of water: whatever is put together here runs into one, and one contour goes round the whole of it."""
-
-    def __init__(s, p, lw=6.0, fill=WHT):
-        s.p, s.lw, s.fill, s.parts = p, lw, fill, []
-
-    def sheet(s, *pts):
-        s.parts.append(("o", soft(pts)))
-        return s
-
-    def run(s, pts, w0, w1, knob=0.0, mid=None):
-        """A finger of it along pts, w0 broad where it comes out and w1 at its end; knob = the drop that forms there."""
-        s.parts.append(("s", pts, w0, w1, mid if mid is not None else min(w0, w1) * .8))
-        if knob:
-            s.parts.append(("b", pts[-1], knob))
-        return s
-
-    def lick(s, a, b, tip, hang=.35):
-        """A tongue that lifts off it between a and b (its broad foot) and ends in a point at `tip`; hang = how hollow it is
-        on the side it leans over (b's)."""
-        a, b, t = (np.array(q, float) for q in (a, b, tip))
-        m = (a + b) / 2
-        o = []
-        for e, h in ((a, hang * -.45), (b, hang)):
-            c = (e + t) / 2 + (m - (e + t) / 2) * h
-            u = np.linspace(0, 1, 16)[:, None]
-            o.append((1 - u) ** 2 * e + 2 * u * (1 - u) * c + u * u * t)
-        n = a - b
-        d = m - t
-        d = d / max(1e-6, np.hypot(*d)) * np.hypot(*n) * .16                       # its foot goes down into the water
-        s.parts.append(("o", np.vstack([o[0], o[1][::-1], [b + d], [a + d]])))
-        return s
-
-    def strand(s, pts, w, at=.66, end=.1):
-        """A length of it that has come loose: thin as a hair where it tears off, heaviest at `at`, drawn out again."""
-        s.parts.append(("r", pts, w, at, end))
-        return s
-
-    def crest(s, x, y, wd, h, k):
-        """A wave about to break: a long hollow back up to its lip, the lip hangs over (k = to which side), hollow under it."""
-        u = np.linspace(0, 1, 18)[:, None]
-        def way(*q):
-            a, c, b = (np.array((x + k * wd * px, y - h * py)) for px, py in q)
-            return (1 - u) ** 2 * a + 2 * u * (1 - u) * c + u * u * b
-        s.parts.append(("o", np.vstack([way((-.8, -.12), (.12, .02), (.5, .98)), way((.5, .98), (.68, 1.04), (.7, .74)), way((.7, .74), (.26, .72), (.42, -.12))])))
-        return s
-
-    def drop(s, q, a, ln, w):
-        """On its own: round in front, its tail behind it."""
-        s.parts.append(("d", q, a, ln, w))
-        return s
-
-    def _lay(s, g, off, col):
-        p = s.p
-        for t in s.parts:
-            if t[0] == "o":
-                q = t[1] + np.array(off)
-                p._fat(q, g, col) if g > 0 else p.poly(q, col)
-            elif t[0] == "s":
-                _, pts, a, b, m = t
-                w = max(a, b)
-                k = 2 * g
-                p.stroke([(x + off[0], y + off[1]) for x, y in pts], w + k, col, press=[(0, (a + k) / (w + k)), (.5, (m + k) / (w + k)), (1, (b + k) / (w + k))], rough=.03, n=50)
-                for q, r in ((pts[0], a / 2), (pts[-1], b / 2)):
-                    p.blot((q[0] + off[0], q[1] + off[1]), r + g, col, .03, n=30)
-            elif t[0] == "r":
-                _, pts, a, at, e = t
-                p.stroke([(x + off[0], y + off[1]) for x, y in pts], a + 2 * g, col, press=[(0, .03), (at * .5, .5), (at, 1), (at + (1 - at) * .6, .66), (1, e)], rough=.04, n=56)
-            elif t[0] == "b":
-                p.blot((t[1][0] + off[0], t[1][1] + off[1]), t[2] + g, col, .06, n=40)
-            else:
-                _, q, a, ln, w = t
-                d = (math.cos(a), math.sin(a))
-                q = (q[0] + off[0], q[1] + off[1])
-                r = w / 2 + g
-                p.stroke([(q[0] - d[0] * (ln + g * 1.6), q[1] - d[1] * (ln + g * 1.6)), (q[0] - d[0] * ln * .4, q[1] - d[1] * ln * .4), q], 2 * r, col, press=[(0, .02), (.6, .62), (1, 1)], rough=.03, n=36)
-                p.blot(q, r, col, .05, n=36)
-
-    def ink(s):
-        # its contour is its own colour; ink lies only where it is heavy: below, and on the side it runs to
-        lw = s.lw
-        s._lay(lw * 1.02, (lw * .5, lw * .72), INK)
-        s._lay(lw, (0, 0), COL)
-        s._lay(0, (0, 0), s.fill)
-        return s
-
-
-def deep(p, pts, w, col=COL, head=.25, tail=.6, press=None):
-    """Where it is deep: a stroke of the job's colour that follows the way it runs."""
-    p.stroke(pts, w, col, head, tail, .06, press=press, n=60)
-
-
 # --- it lands -----------------------------------------------------------------------------------------------------
 
 def hit(f, v):
-    """Water on a body: it is flat against him · it stands up all round in a crown that leans the way it was going, five
-    drops go first · the crown is thin and runs out into its fingers · it has come apart · drops."""
-    p = Page(382, 372, 40 * v + f, (154, 186))
-    x, y = p.c
-    s = -1 if v else 1
-
-    def q(a, b):
-        return (x + a, y + b * s)
-
-    def P(*k):
-        return [q(*i) for i in k]
-    if f == 0:
-        w = Wet(p, 7.5)
-        w.sheet(*P((-14, -34), (2, -70), (26, -78), (32, -40), (26, 0), (36, 30), (32, 54), (10, 52), (-12, 26), (-34, 6), (-34, -14)))
-        w.lick(*P((24, -70), (0, -60), (-34, -100)), 0.5)
-        w.lick(*P((30, 44), (8, 44), (-12, 88)), -0.4)
-        w.lick(*P((34, -66), (20, -74), (34, -112)), 0.2)
-        w.ink()
-        p.stroke(P((16, -58), (14, -14), (20, 34)), 25, COL, press=[(0, .3), (.4, 1), (1, .3)], rough=.08, n=50)
-        for b0, l, k in ((-16, 78, 13), (2, 104, 18), (18, 66, 10)):
-            p.stroke(P((-l, b0 * 1.2), (-l * .5, b0), (-14, b0 * .9)), k, COL if k != 13 else INK, press=[(0, .1), (.6, .9), (1, 1)], rough=.08, n=40)
-    elif f == 1:
-        w = Wet(p, 7)
-        w.sheet(*P((-50, 6), (-40, -26), (-10, -56), (18, -96), (44, -118), (64, -104), (66, -58), (56, -14), (64, 26), (62, 58), (44, 74), (10, 58), (-26, 34)))
-        w.lick(*P((46, -112), (16, -92), (-12, -150)), 0.6)
-        w.lick(*P((40, -108), (64, -92), (128, -142)), 0.5)
-        w.lick(*P((60, -46), (56, 8), (138, -14)), 0.35)
-        w.lick(*P((64, 28), (48, 66), (112, 104)), 0.45)
-        w.lick(*P((40, 68), (6, 54), (-20, 108)), -0.5)
-        w.lick(*P((58, -112), (42, -112), (58, -158)), 0.2)
-        w.ink()
-        # we look into it: its far wall is deep, the light runs down the near one
-        p.poly(soft(P((44, -104), (56, -88), (54, -48), (44, -12), (52, 24), (50, 52), (32, 48), (20, 14), (20, -34), (28, -80))), COL)
-        p.stroke(P((40, -78), (32, -32), (36, 18)), 10, WHT, .4, .6, .1, n=40)
-        for q0, q1, q2, k in (((-32, -8), (-8, -40), (16, -80), 11), ((-20, 2), (0, -14), (10, -40), 7), ((-30, 18), (-8, 34), (14, 44), 8)):
-            deep(p, P(q0, q1, q2), k)
-        Wet(p, 5.4).drop(q(158, -92), -.5 * s, 38, 22).drop(q(172, -34), -.12 * s, 30, 16).drop(q(160, 34), .24 * s, 46, 25).drop(q(134, 112), .7 * s, 24, 14).drop(q(66, -164), -1.0 * s, 20, 13).ink()
-    elif f == 2:
-        w = Wet(p, 6)
-        w.sheet(*P((-20, -4), (-2, -42), (26, -94), (52, -132), (76, -136), (84, -104), (70, -66), (62, -34), (78, -14), (86, 6), (72, 24), (60, 34), (70, 62), (66, 86), (46, 84), (20, 60), (-8, 28)))
-        w.lick(*P((68, -132), (42, -114), (8, -160)), 0.6)
-        w.lick(*P((66, -128), (82, -106), (152, -154)), 0.5)
-        w.lick(*P((74, -26), (72, 22), (154, 2)), 0.4)
-        w.lick(*P((70, 58), (52, 82), (104, 132)), 0.45)
-        w.lick(*P((50, 78), (26, 60), (14, 112)), -0.5)
-        w.ink()
-        p.poly(soft(P((66, -124), (72, -104), (58, -64), (50, -32), (66, -8), (68, 4), (48, 32), (54, 60), (48, 70), (30, 48), (22, 4), (28, -46), (46, -98))), COL)
-        p.stroke(P((50, -84), (38, -36), (40, 8)), 9, WHT, .4, .6, .1, n=40)
-        deep(p, P((-6, -8), (8, -36), (26, -74)), 9)
-        Wet(p, 5).drop(q(182, -112), -.4 * s, 32, 17).drop(q(192, -44), -.05 * s, 24, 12).drop(q(184, 42), .3 * s, 40, 19).drop(q(150, 134), .8 * s, 20, 12).ink()
-    elif f == 3:
-        Wet(p, 5.4).strand(P((22, -124), (56, -148), (108, -134)), 21).strand(P((80, -64), (97, -20), (80, 24)), 18, .5).strand(P((54, 68), (78, 90), (74, 122)), 15).ink()
-        deep(p, P((54, -141), (76, -144), (96, -136)), 7)
-        deep(p, P((90, -40), (92, -14), (84, 8)), 6)
-        Wet(p, 4.8).drop(q(158, -140), -.6 * s, 26, 15).drop(q(188, -76), -.25 * s, 22, 11).drop(q(190, 44), .4 * s, 30, 15).drop(q(140, 116), .9 * s, 20, 11).drop(q(28, -166), -2.4 * s, 14, 10).ink()
+    """Water on a body: it is flat against him, and what comes behind pushes it out sideways · it stands open like a cloth
+    that was thrown, its rim heavy and run out into arms · it has torn, the arms carry on by themselves · lengths with a drop
+    at each end · drops, falling."""
+    p = Page(396, 396, 40 * v + f, (154, 200))
+    w = Water(p, 5.2, p.c)
+    e = Water(p, 4.4, p.c)
+    if v == 0:
+        if f == 0:
+            w.sheet((-20, -44), (4, -66), (26, -58), (30, -20), (26, 14), (34, 44), (18, 66), (-6, 50), (-22, 16)).melt(8)
+            w.arm([(-92, 6), (-50, -2), (0, 2)], 24, 36, 52)
+            w.arm([(16, -48), (22, -84), (4, -112)], 34, 24, 15, bead=11)
+            w.arm([(16, 50), (12, 76), (-14, 92)], 30, 20, 13, bead=9)
+            w.arm([(22, -50), (44, -78)], 28, 15)
+            w.lane([(-80, 8), (-30, 8), (12, 10)], 12).ink(6)
+            e.bead((38, -114), 8, 1.4, -1.0).bead((32, 94), 7, 1.3, 1.2).ink(2, 5)
+        elif f == 1:
+            w.sheet((-44, 10), (-34, -20), (-2, -48), (30, -92), (56, -114), (78, -100), (82, -62), (74, -28), (84, 8), (82, 40), (68, 68), (46, 82), (18, 58), (-16, 36)).melt(10)
+            w.arm([(54, -96), (80, -132), (124, -152)], 42, 22, 13, 14, bead=13)
+            w.arm([(46, -96), (42, -134), (18, -156)], 32, 16, 12, bead=9)
+            w.arm([(72, -60), (108, -80)], 36, 19, bead=10)
+            w.arm([(74, -20), (120, -30), (166, -14)], 46, 22, 13, 13, bead=15)
+            w.arm([(76, 30), (106, 40)], 34, 18)
+            w.arm([(62, 56), (100, 84), (120, 124)], 42, 21, 13, 13, bead=13)
+            w.arm([(34, 66), (22, 98)], 32, 15, bead=9)
+            w.arm([(-30, 20), (-58, 40)], 26, 13)
+            w.lane([(-26, 2), (12, -30), (36, -80)], 9).lane([(-16, 14), (24, 2), (66, -10)], 8).lane([(0, 30), (30, 40), (54, 58)], 7).ink(6, 16)
+            e.bead((162, -136), 9, 1.5, -.4).bead((200, -44), 8, 1.7, -.1).bead((160, 54), 10, 1.4, .3).bead((148, 148), 6, 1.2, .8).bead((72, -168), 6, 1.4, -1.1).ink(2, 6)
+        elif f == 2:
+            w.arm([(20, -72), (58, -124), (102, -152), (142, -156)], 13, 36, 22, 12, bead=13).arm([(64, -124), (66, -152), (46, -172)], 22, 13, 11)
+            w.arm([(66, -112), (96, -92), (104, -62)], 26, 14, 12, bead=9)
+            w.arm([(60, -34), (86, -4), (134, -18), (180, 0)], 12, 34, 17, 12, bead=14).arm([(88, 0), (100, 32), (86, 58)], 26, 13, 11)
+            w.arm([(18, 44), (60, 82), (104, 104), (132, 140)], 11, 30, 16, 12, bead=12).arm([(54, 80), (30, 106)], 24, 12, bead=8)
+            w.lane([(50, -114), (92, -144), (130, -152)], 7).lane([(80, -4), (124, -12), (166, -2)], 6).ink(6, 11)
+            e.bead((184, -134), 9, 1.6, -.2).bead((206, -30), 7, 1.7, .1).bead((176, 72), 10, 1.4, .4).bead((168, 156), 6, 1.3, .9).bead((-10, -96), 6, 1.2, 2.2).ink(2, 6)
+        elif f == 3:
+            w.bead((104, -150), 13, 1.3, -.3).arm([(104, -150), (134, -158), (164, -152)], 14, 9, 12, bead=9).bead((62, -132), 8, 1.5, 2.4)
+            w.bead((150, -8), 14, 1.2, .1).arm([(116, -6), (150, -8)], 9, 13).bead((104, 34), 8, 1.4, 1.3)
+            w.bead((112, 112), 12, 1.3, .7).arm([(112, 112), (138, 142)], 13, 9, bead=8).ink(4, 8)
+            e.bead((200, -108), 8, 1.5, .2).bead((202, 24), 6, 1.4, .5).bead((26, 112), 6, 1.3, 1.6).ink(2, 5)
+        else:
+            e.bead((126, -140), 9, 1.4, .4).bead((184, -122), 6, 1.3, .6).bead((178, 22), 9, 1.4, .8).bead((138, 48), 5).bead((146, 140), 7, 1.4, 1.2).bead((56, 128), 5, 1.4, 1.5).ink(2.5, 6)
     else:
-        w = Wet(p, 4.6)
-        for a, b, t, l, k in ((112, -142, .1, 14, 12), (172, -118, .3, 12, 9), (188, 10, .7, 18, 12), (150, 106, 1.1, 14, 10), (74, 124, 1.4, 11, 9)):
-            w.drop(q(a, b), t * s, l, k)
-        w.ink()
+        if f == 0:
+            w.sheet((-22, -34), (-4, -58), (18, -50), (28, -18), (24, 20), (32, 52), (22, 80), (0, 74), (-20, 26)).melt(8)
+            w.arm([(-96, -14), (-46, -4), (0, 0)], 22, 36, 50)
+            w.arm([(14, 60), (26, 96), (12, 124)], 34, 22, 14, bead=11)
+            w.arm([(8, -46), (4, -76), (-24, -96)], 32, 20, 13, bead=9)
+            w.arm([(20, 62), (50, 84)], 26, 14)
+            w.lane([(-84, -6), (-30, 4), (12, 8)], 12).ink(6)
+            e.bead((-44, -112), 7, 1.4, -2.4).bead((46, 118), 8, 1.3, 1.0).bead((40, -64), 6, 1.3, -.8).ink(2, 5)
+        elif f == 1:
+            w.sheet((-46, -10), (-20, -40), (10, -62), (36, -78), (64, -70), (72, -40), (80, -4), (70, 26), (78, 66), (80, 100), (60, 118), (34, 98), (4, 62), (-24, 24)).melt(10)
+            w.arm([(56, 92), (90, 126), (136, 138)], 42, 24, 13, 13, bead=13)
+            w.arm([(44, 96), (44, 130), (24, 154)], 30, 15, 12, bead=9)
+            w.arm([(70, 44), (108, 56), (134, 48)], 36, 18, 12, bead=11)
+            w.arm([(72, -6), (104, -8)], 36, 19, bead=9)
+            w.arm([(62, -46), (108, -62), (156, -96)], 44, 23, 13, 13, bead=15)
+            w.arm([(46, -66), (60, -106), (52, -138)], 34, 18, 12, bead=10)
+            w.lane([(-28, -4), (16, -24), (58, -52)], 9).lane([(-16, 6), (26, 12), (64, 12)], 7).lane([(-6, 24), (22, 54), (46, 94)], 9).ink(6, 16)
+            e.bead((190, -112), 9, 1.6, -.5).bead((90, -142), 7, 1.4, -.9).bead((166, -12), 9, 1.6, 0).bead((174, 112), 7, 1.3, .5).bead((60, 168), 6, 1.3, 1.2).ink(2, 6)
+        elif f == 2:
+            w.arm([(16, 62), (52, 108), (96, 134), (150, 142)], 12, 36, 20, 12, bead=12).arm([(58, 112), (54, 142), (34, 164)], 22, 13, 11)
+            w.arm([(60, 26), (82, 48), (126, 60), (160, 48)], 11, 30, 16, 12, bead=11)
+            w.arm([(28, -50), (70, -62), (120, -86), (172, -116)], 12, 36, 20, 12, bead=14).arm([(72, -66), (76, -108), (66, -144)], 26, 14, 11, bead=9)
+            w.arm([(78, -56), (102, -22), (96, 0)], 24, 13, 11)
+            w.lane([(50, 104), (92, 128), (136, 138)], 7).lane([(66, -58), (116, -80), (158, -106)], 7).ink(6, 11)
+            e.bead((200, -128), 9, 1.5, -.3).bead((112, -148), 6, 1.4, -.7).bead((196, -18), 9, 1.6, .1).bead((192, 122), 7, 1.4, .6).bead((-8, 92), 6, 1.2, 2.2).ink(2, 6)
+        elif f == 3:
+            w.bead((110, 134), 13, 1.3, .3).arm([(110, 134), (140, 144), (168, 138)], 13, 9, 11, bead=8).bead((60, 128), 7, 1.5, 1.0)
+            w.bead((140, 58), 11, 1.3, 0).bead((150, -100), 14, 1.2, -.5).arm([(112, -82), (150, -100)], 9, 13).bead((84, -124), 9, 1.5, -1.3).ink(4, 8)
+            e.bead((206, -98), 8, 1.5, .1).bead((190, 10), 7, 1.4, .5).bead((26, 138), 6, 1.3, 1.6).ink(2, 5)
+        else:
+            e.bead((168, -78), 9, 1.4, .6).bead((112, -98), 6, 1.3, .9).bead((168, 78), 8, 1.4, .9).bead((190, 36), 5).bead((132, 160), 7, 1.4, 1.2).bead((70, 160), 5, 1.4, 1.5).ink(2.5, 6)
     return p
 
 
 # --- the stream -----------------------------------------------------------------------------------------------------
 
-def body(p, X, up, dn, lw=6.0, licks=(), deeps=(), inks=()):
-    """A length of running water: X = where, up / dn = its edges there, licks = the tongues that lift off it (they lean back,
-    the way they came), then the deep lanes in it and a few pulls of ink where it is heaviest."""
-    P = list(curve(list(zip(X, up)), 120)) + list(curve(list(zip(X, dn)), 120))[::-1]
-    w = Wet(p, lw)
-    w.parts.append(("o", np.array(P)))
-    for k in licks:
-        w.lick(*k)
-    w.ink()
-    for q, k in deeps:
-        p.stroke(q, k, COL, .3, .55, .1, n=70)
-    for q, k in inks:
-        p.stroke(q, k, INK, .3, .5, .1, n=50)
-
-
 def jet(f, v):
-    """The held jet, the same one three times over: it is never the same water. Tight at the nozzle, broad at its end, its
-    skin torn and thrown back, the deep lanes in it have moved on in the next drawing."""
+    """The held jet, the same one three times over: it is never the same water. Tight at the nozzle, broad at its end; lumps
+    of it roll along its skin and lag behind, and where they were a step ago is not where they are now."""
     p = Page(440, 104, 100 + f)
     L, m = 440, 52
-    X = [-6, 60, 130, 200, 270, 340, 400, L + 6]
-    up = [[-6, -10, -17, -26, -21, -29, -25, -30], [-6, -9, -20, -20, -28, -23, -30, -26], [-6, -11, -16, -27, -23, -26, -22, -31]][f]
-    dn = [[6, 10, 19, 19, 27, 23, 30, 26], [6, 11, 16, 26, 21, 29, 24, 30], [6, 9, 20, 21, 25, 22, 31, 25]][f]
-    s = (0, 66, 131)[f]
-    th = []
-    for x0, z, k, h in ((30, -1, 44, 11), (118, 1, 62, 15), (196, -1, 70, 17), (284, 1, 58, 16), (356, -1, 60, 14)):
-        x = 84 + (x0 + s) % 344
-        e = np.interp(x, X, up if z < 0 else dn)
-        th.append(((x + k * .5, m + e), (x - k * .4, m + np.interp(x - k * .4, X, up if z < 0 else dn)), (x - k * .95, m + e + z * h)))
-    li = []
-    for x0, z, ln, k in ((0, -.5, 190, 13), (90, .34, 180, 15), (230, -.06, 190, 17), (300, .7, 120, 8), (170, -.74, 100, 7)):
-        x = -50 + (x0 + s * 1.35) % 440
-        q = [(x + ln * u, m + z * np.interp(x + ln * u, X, dn) * (.9 + .2 * math.sin(u * 5 + f * 2))) for u in (0, .35, .7, 1)]
-        li.append((q, k * (.5 + .5 * min(1, max(0, x + ln * .5) / 180))))
-    ik = []
-    for x0, z, ln in ((70, .62, 80), (250, .1, 90), (350, .6, 70)):
-        x = 10 + (x0 + s * 1.35) % 380
-        ik.append(([(x + ln * u, m + z * np.interp(x + ln * u, X, dn)) for u in (0, .5, 1)], 5.5))
-    body(p, X, [m + a for a in up], [m + a for a in dn], 5.4, th, li, ik)
+    w = Water(p, 4.4)
+    s = f / 3.0
+    X = np.linspace(-40, L + 40, 60)
+    u = np.clip(X / L, 0, 1.1)
+    r = 6 + 14 * u ** .7
+    a, b = 61.0, 1.7
+    y = m + 2.2 * np.sin(X / 47.0 - s * TAU) * u
+    for x0, y0, q in zip(X, y, r):
+        w.bead((x0, y0), q)
+    for i, (x0, z, h, ln) in enumerate(((58, -1, 7, 34), (150, 1, 10, 50), (214, -1, 12, 52), (300, 1, 7, 34), (352, -1, 9, 46), (408, 1, 12, 50))):
+        x = (x0 + s * 118) % 420 + 14
+        k = np.interp(x, X, r)
+        q = min(1.0, .35 + x / 200)
+        # it lifts off the skin and hangs back
+        w.arm([(x + ln * .8, m + z * (k - 9)), (x + ln * .1, m + z * (k + h * q * .5)), (x - ln * .7 * q, m + z * (k + h * q))], 20 * q, 13 * q, 9 * q, bead=6.7 * q if h > 7 else 0)
+    for x0, z, ln, k in ((0, -.42, 170, 8), (120, .1, 150, 7), (250, -.3, 160, 9), (330, .2, 110, 6)):
+        x = -40 + (x0 + s * 146) % 420
+        w.lane([(x + ln * t, m + z * np.interp(x + ln * t, X, r) + 2 * math.sin(t * 5 + f)) for t in (0, .35, .7, 1)], k * min(1, .4 + max(0, x) / 200))
+    w.ink(4.6, 11, (0, -1), .8)
     return p
 
 
 def end(f, v):
-    """The end of the jet, in the air: it cannot hold together, opens and lets go of drops; three drawings that take turns."""
+    """The end of the jet, in the air: it cannot hold together, rolls open and lets go of drops; three drawings that take turns."""
     p = Page(252, 242, 200 + f, (80, 121), 60)
-    x, y = p.c
-    T = (((-34, -44, (72, -66)), (-12, -20, (98, -22)), (14, -4, (76, 30)), (36, 22, (50, 72))),
-         ((-32, -44, (58, -78)), (-14, -24, (88, -44)), (8, -10, (102, 8)), (34, 16, (64, 58))),
-         ((-36, -42, (46, -60)), (-10, -26, (90, -60)), (12, -6, (94, -2)), (32, 18, (78, 50))))[f]
-    w = Wet(p, 5.4)
-    w.sheet((x - 60, y - 26), (x - 20, y - 30), (x + 16, y - 40), (x + 34, y - 18), (x + 36, y + 14), (x + 18, y + 36), (x - 20, y + 30), (x - 60, y + 26))
-    for b0, b1, t in T:
-        w.lick((x + 14, y + b0 + 14), (x + 26, y + b1 - 4), (x + t[0], y + t[1]), .5)
-    w.ink()
-    p.poly([(x - 80, y - 60), (x - 34, y - 60), (x - 34, y + 60), (x - 80, y + 60)], OFF)
-    for i, (b0, b1, t) in enumerate(T[:3]):
-        p.stroke([(x - 40, y - 14 + 14 * i), (x + 10, y - 16 + 15 * i), (x + t[0] * .74, y + t[1] * .74)], (12, 15, 9)[i], COL, .3, .6, .1, n=50)
-    w = Wet(p, 4.4)
-    for a, r, ln, k in (((-.55, 116, 20, 13), (.02, 126, 24, 15), (.72, 104, 16, 10)), ((-.4, 122, 24, 15), (.3, 118, 18, 11), (-1.05, 100, 14, 9)), ((-.9, 100, 18, 11), (-.24, 126, 22, 14), (.44, 114, 20, 12)))[f]:
-        w.drop(polar((x, y), a, r), a, ln, k)
-    w.ink()
+    w = Water(p, 4.6, p.c)
+    w.sheet((-76, -23), (-30, -26), (6, -40), (30, -30), (38, 0), (28, 28), (0, 38), (-34, 26), (-76, 23)).melt(5)
+    if f == 0:
+        w.arm([(4, -20), (36, -44), (72, -56), (84, -76)], 40, 30, 15, 12, bead=11).arm([(24, 4), (62, 2), (92, 14)], 44, 26, 14, bead=11).arm([(0, 24), (22, 46), (14, 68)], 30, 15, 12, bead=8).arm([(30, 14), (52, 34)], 24, 13)
+    elif f == 1:
+        w.arm([(6, -24), (30, -52), (18, -78)], 34, 17, 12, bead=9).arm([(20, -10), (60, -24), (98, -52)], 46, 30, 14, bead=12).arm([(14, 14), (56, 26), (76, 20)], 40, 20, 13, bead=9).arm([(4, 24), (22, 54), (46, 68)], 28, 14, 11, bead=8)
+    else:
+        w.arm([(10, -22), (44, -40), (62, -34)], 36, 20, 13, bead=9).arm([(-2, -26), (12, -56), (34, -74)], 28, 14, 11, bead=8).arm([(26, 4), (68, 12), (106, 6)], 46, 27, 14, bead=12).arm([(6, 24), (40, 48), (44, 76)], 34, 18, 12, bead=10)
+    w.lane([(-70, -8), (-16, -12), (24, -26)], 8).lane([(-60, 6), (0, 4), (48, 2)], 8)
+    w.ink(5, 11, (-.2, -1), .8)
+    p.poly([(p.c[0] - 90, p.c[1] - 60), (p.c[0] - 34, p.c[1] - 60), (p.c[0] - 34, p.c[1] + 60), (p.c[0] - 90, p.c[1] + 60)], OFF)
+    e = Water(p, 4, p.c)
+    for q, a, k in (((116, -84), -.6, 7), ((124, -22), -.1, 9), ((74, 66), .8, 6)) if f == 0 else (((52, -92), -.9, 6), ((134, -66), -.3, 8), ((112, 34), .3, 9)) if f == 1 else (((92, -58), -.4, 8), ((144, 22), .2, 7), ((82, 70), .8, 6)):
+        e.bead(q, k, 1.5, a)
+    e.ink(2, 6)
     return p
 
 
 def spurt(f, v):
-    """One spurt (0) and the big one (1), laid along what is in the air of it: one length, broad and torn in front · it has
-    left the nozzle, its skin thrown back · it breaks into lengths · drops."""
+    """One spurt (0) and the big one (1), laid along what is in the air of it: a slug of water, its head rolled open, two or
+    three arms of it left hanging back · it has left the nozzle and is drawn out thin between its lumps · the lumps go on by
+    themselves · drops."""
     p = Page(344, 108, 300 + 50 * v + f)
-    L, m = 344, 53
-    k = 1.0 if v == 0 else 1.2
-    if f < 2:
-        X = [6, 60, 130, 200, 250, 286, 300]
+    m = 53
+    w = Water(p, 4.8)
+    e = Water(p, 4.2)
+    if v == 0:
         if f == 0:
-            up, dn = [-5, -10, -15, -20, -24, -22, -10], [5, 9, 15, 19, 24, 20, 10]
+            w.arm([(6, m), (100, m - 1), (200, m + 1), (274, m - 1)], 10, 20, 34, 42)
+            w.arm([(250, m - 4), (300, m - 12), (326, m - 5)], 38, 24, 13, bead=10).arm([(240, m + 8), (282, m + 18), (300, m + 31)], 28, 15, 11, bead=8)
+            w.arm([(258, m - 8), (208, m - 29), (150, m - 32)], 26, 12, 8, bead=7)
+            w.lane([(40, m - 1), (140, m - 4), (240, m - 6)], 8).lane([(150, m + 5), (220, m + 5), (290, m + 3)], 8)
+        elif f == 1:
+            w.arm([(84, m + 1), (122, m - 2), (162, m + 2), (212, m - 2), (262, m)], 8, 19, 11, 26, 36)
+            w.arm([(240, m + 1), (292, m + 9), (326, m + 1)], 36, 22, 12, bead=10).arm([(254, m - 4), (276, m - 26), (304, m - 32)], 26, 13, 10, bead=8)
+            w.arm([(262, m + 10), (214, m + 30), (170, m + 31)], 24, 12, 8, bead=7)
+            w.lane([(180, m - 2), (226, m - 5), (274, m - 5)], 8)
+            e.bead((54, m - 3), 6, 2.0).bead((126, m - 24), 5, 1.6, .2)
+        elif f == 2:
+            w.arm([(250, m + 1), (284, m - 5), (320, m - 14)], 8, 30, 13, bead=9).arm([(282, m), (304, m + 24)], 20, 11, bead=7)
+            w.arm([(178, m + 5), (206, m - 3), (240, m)], 8, 20, 9)
+            e.bead((140, m - 6), 8, 1.7, .1).bead((176, m + 28), 6, 1.4, .3).bead((236, m - 28), 7, 1.5, .2).bead((102, m + 6), 5, 1.5)
         else:
-            up, dn = [-2, -4, -11, -16, -24, -22, -10], [2, 6, 9, 18, 22, 22, 10]
-        th = [((288, m - 24 * k), (292, m - 4 * k), (326, m - 26 * k), .5), ((292, m - 8 * k), (292, m + 10 * k), (330, m + 1 * k), .2), ((290, m + 4 * k), (282, m + 22 * k), (318, m + 25 * k), -.3)]
-        if f == 0:
-            th += [((226, m - 20 * k), (176, m - 16 * k), (142, m - 31 * k)), ((276, m + 21 * k), (226, m + 19 * k), (184, m + 34 * k))]
-            li = [([(24, m), (110, m - 5 * k), (220, m - 9 * k), (284, m - 15 * k)], 12 * k), ([(130, m + 7 * k), (210, m + 8 * k), (296, m + 4 * k)], 15 * k)]
-            ik = [([(110, m + 9 * k), (170, m + 14 * k), (220, m + 16 * k)], 5.5)]
-        else:
-            th += [((250, m - 22 * k), (188, m - 12 * k), (140, m - 34 * k)), ((206, m + 16 * k), (150, m + 9 * k), (104, m + 26 * k)), ((276, m + 22 * k), (236, m + 20 * k), (206, m + 38 * k))]
-            li = [([(90, m), (180, m - 6 * k), (270, m - 14 * k)], 10 * k), ([(170, m + 8 * k), (230, m + 9 * k), (290, m + 3 * k)], 13 * k)]
-            ik = [([(210, m + 14 * k), (240, m + 16 * k), (268, m + 14 * k)], 5)]
-        body(p, X, [m + a * k for a in up], [m + a * k for a in dn], 5.6, th, li, ik)
-        if f:
-            Wet(p, 4.4).drop((56, m - 14 * k), 0, 24, 9).ink()
-    elif f == 2:
-        w = Wet(p, 5)
-        w.strand([(176, m - 15 * k), (246, m - 19 * k), (322, m - 5 * k)], 25 * k, .68)
-        w.strand([(194, m + 26 * k), (240, m + 16 * k), (282, m + 14 * k)], 17 * k, .64)
-        w.strand([(84, m + 5 * k), (134, m - 4 * k), (180, m + 1 * k)], 16)
-        w.ink()
-        deep(p, [(236, m - 15 * k), (270, m - 13 * k), (308, m - 5 * k)], 9 * k)
-        deep(p, [(132, m), (152, m - 1), (170, m + 2)], 5)
-        Wet(p, 4.4).drop((92, m - 18 * k), 0, 22, 9).drop((324, m + 18 * k), .2, 18, 10).ink()
+            e.bead((310, m - 12), 10, 1.4, .2).bead((284, m + 20), 6, 1.4, .4).bead((232, m - 6), 8, 1.6, .1).bead((190, m + 14), 5, 1.4, .3).bead((328, m + 22), 4).bead((262, m - 26), 4)
     else:
-        w = Wet(p, 4.6)
-        for x, y, a, l, r in ((310, -14, -.2, 26, 14), (290, 18, .3, 18, 11), (244, -2, 0, 22, 12), (186, 14, .1, 16, 8)):
-            w.drop((x, m + y * k), a, l, r * (1.1 if v else 1))
-        w.ink()
+        if f == 0:
+            w.arm([(6, m), (80, m + 1), (180, m - 1), (262, m)], 12, 27, 44, 54)
+            w.arm([(244, m + 2), (298, m + 12), (324, m + 4)], 48, 30, 15, bead=12).arm([(240, m - 10), (280, m - 27), (310, m - 27)], 36, 18, 12, bead=10)
+            w.arm([(250, m + 14), (196, m + 35), (136, m + 38)], 32, 14, 9, bead=8).arm([(204, m - 10), (160, m - 32), (112, m - 35)], 32, 14, 9, bead=8)
+            w.lane([(36, m - 2), (130, m - 6), (244, m - 9)], 10).lane([(110, m + 6), (190, m + 7), (286, m + 6)], 10)
+        elif f == 1:
+            w.arm([(66, m - 1), (106, m + 3), (152, m - 2), (204, m + 2), (262, m)], 9, 25, 14, 36, 50)
+            w.arm([(238, m - 3), (290, m - 14), (322, m - 6)], 42, 27, 14, bead=12).arm([(236, m + 10), (272, m + 24), (292, m + 38)], 32, 16, 11, bead=8)
+            w.arm([(256, m - 12), (202, m - 36), (146, m - 38)], 28, 13, 9, bead=8).arm([(216, m + 8), (180, m + 33)], 24, 11, bead=7)
+            w.lane([(170, m), (216, m - 5), (270, m - 6)], 9)
+            e.bead((38, m + 2), 7, 1.9).bead((104, m - 26), 6, 1.6, .2)
+        elif f == 2:
+            w.arm([(240, m + 3), (280, m - 6), (320, m - 20)], 10, 38, 15, bead=10).arm([(276, m), (304, m + 31)], 26, 13, bead=8)
+            w.arm([(150, m + 8), (190, m - 3), (232, m + 2)], 9, 26, 10).arm([(196, m), (210, m + 32)], 18, 10, bead=7)
+            e.bead((112, m - 8), 9, 1.8, .1).bead((160, m - 30), 6, 1.4, .3).bead((230, m - 34), 7, 1.5, .2).bead((74, m + 6), 5, 1.6)
+        else:
+            e.bead((304, m - 14), 12, 1.4, .2).bead((278, m + 24), 7, 1.4, .4).bead((224, m - 6), 10, 1.6, .1).bead((178, m + 18), 6, 1.4, .3).bead((328, m + 24), 5).bead((250, m - 34), 5)
+    if w.used:
+        w.ink(4.8, 10 + 2 * v, (0, -1), .8)
+    if e.used:
+        e.ink(2, 6, (0, -1))
     return p
 
 
 def sweep(f, v):
-    """The stream swung round: a long bent sheet, its outer edge (up) smooth and heavy, the inner one torn into tongues that
-    cannot keep up · torn right through · strings · drops."""
+    """The stream swung round: a long bent sheet, its outer edge (up) smooth and heavy; what cannot keep up hangs off its inner
+    side in arms that trail, each with its drop · torn open, holes in it · lengths · drops."""
     p = Page(450, 130, 400 + f)
-    L, m = 450, 40
-    if f < 2:
-        X = [-4, 70, 150, 230, 310, 370, 412]
-        up = [[-6, -13, -18, -21, -22, -19, -8], [-1, -6, -14, -20, -22, -19, -8]][f]
-        dn = [[6, 12, 18, 23, 26, 22, 10], [1, 4, 9, 13, 17, 16, 8]][f]
-        F = ((92, 60, 24), (170, 84, 36), (262, 74, 32), (346, 92, 44)) if f == 0 else ((120, 66, 34), (206, 92, 54), (282, 62, 38), (356, 86, 60))
-        th = [((x + w0 * .5, m + np.interp(x + w0 * .5, X, dn) - 2), (x - w0 * .42, m + np.interp(x - w0 * .42, X, dn) - 2), (x - w0 * .8, m + np.interp(x, X, dn) + h), .5) for x, w0, h in F]
-        th += [((404, m - 12), (408, m + 6), (438, m - 8), .4), ((402, m + 2), (388, m + 20), (430, m + 24), -.3)]
-        li = [([(40, m), (170, m - 8), (300, m - 10), (404, m - 6)], 13 - 3 * f), ([(150, m + 10), (260, m + 11), (366, m + 8)], 14 - 5 * f)]
-        li += [([(x + w0 * .2, m + 14 - 4 * f), (x - w0 * .2, m + 20), (x - w0 * .55, m + 18 + h * .6)], 8 - f) for x, w0, h in F[1:]]
-        body(p, X, [m + a for a in up], [m + a for a in dn], 5.6 - .4 * f, th, li, [([(110, m + 6), (190, m + 14), (240, m + 15)], 5)] if f == 0 else ())
-        if f:
-            Wet(p, 4.4).drop((148, m + 66), 2.3, 18, 9).drop((262, m + 74), 2.3, 20, 9).ink()
+    m = 40
+    w = Water(p, 4.8)
+    e = Water(p, 4.2)
+    if f == 0:
+        w.arm([(-20, m + 2), (90, m), (210, m - 1), (320, m), (404, m)], 8, 26, 42, 50, 44).melt(5)
+        w.arm([(150, m + 10), (112, m + 26), (72, m + 32)], 34, 18, 10, bead=8)
+        w.arm([(236, m + 14), (204, m + 40), (160, m + 56)], 44, 22, 12, 11, bead=11)
+        w.arm([(300, m + 18), (284, m + 42)], 36, 16, bead=8)
+        w.arm([(376, m + 12), (342, m + 42), (292, m + 64)], 48, 25, 13, 12, bead=11)
+        w.arm([(398, m - 4), (430, m - 10)], 34, 18, bead=9).arm([(396, m + 10), (420, m + 30)], 28, 14, bead=8)
+        w.lane([(60, m - 2), (180, m - 8), (300, m - 10), (392, m - 8)], 9).lane([(180, m + 6), (260, m + 6), (350, m + 4)], 8).lane([(236, m + 14), (212, m + 34), (180, m + 48)], 6).lane([(372, m + 16), (344, m + 42), (308, m + 62)], 6)
+    elif f == 1:
+        w.arm([(26, m), (110, m + 1), (210, m - 3), (320, m - 2), (404, m)], 8, 17, 28, 32, 30).melt(5)
+        w.arm([(142, m + 6), (104, m + 28), (66, m + 42)], 28, 14, 10, bead=8)
+        w.arm([(244, m + 8), (204, m + 40), (150, m + 62)], 36, 17, 11, 10, bead=10)
+        w.arm([(304, m + 12), (278, m + 50)], 30, 13, bead=9)
+        w.arm([(384, m + 8), (350, m + 44), (302, m + 68)], 38, 19, 11, 10, bead=10)
+        w.arm([(396, m - 4), (430, m - 14)], 30, 15, bead=8).arm([(396, m + 8), (426, m + 26)], 26, 13, bead=8)
+        w.lane([(90, m), (180, m - 8), (300, m - 11), (390, m - 9)], 7)
+        e.bead((112, m + 70), 6, 1.5, 2.6).bead((254, m + 72), 5, 1.4, 2.5)
     elif f == 2:
-        w = Wet(p, 5)
-        w.strand([(180, m - 8), (280, m - 18), (352, m - 16), (420, m - 4)], 19, .7)
-        w.strand([(338, m + 8), (292, m + 24), (252, m + 60)], 15, .4)
-        w.strand([(412, m + 14), (374, m + 34), (330, m + 70)], 16, .36)
-        w.strand([(104, m - 2), (140, m - 7), (176, m - 4)], 10)
-        w.ink()
-        deep(p, [(270, m - 17), (340, m - 16), (402, m - 8)], 7)
-        Wet(p, 4.4).drop((206, m + 50), 2.3, 22, 10).drop((300, m + 74), 2.3, 16, 9).ink()
+        w.arm([(212, m - 4), (280, m - 12), (350, m - 12), (418, m - 2)], 9, 24, 22, 11, bead=10).arm([(330, m - 6), (302, m + 22), (270, m + 40)], 24, 12, 10, bead=9)
+        w.arm([(404, m), (384, m + 36), (344, m + 60)], 20, 12, 10, bead=10).arm([(118, m), (150, m - 5), (182, m)], 8, 15, 9)
+        w.lane([(260, m - 13), (330, m - 15), (396, m - 8)], 6)
+        e.bead((206, m + 42), 8, 1.6, 2.6).bead((160, m + 60), 6, 1.4, 2.4).bead((304, m + 74), 6, 1.4, 2.4).bead((70, m + 6), 5, 1.7)
     else:
-        w = Wet(p, 4.6)
-        for x, y, a, l, r in ((408, -8, 0, 30, 13), (346, 24, 1.9, 20, 10), (300, -6, .1, 18, 9), (258, 56, 2.2, 20, 11), (196, 34, 2.1, 14, 8)):
-            w.drop((x, m + y), a, l, r)
-        w.ink()
+        e.bead((404, m - 6), 10, 1.5, .1).bead((352, m + 28), 8, 1.4, 1.9).bead((300, m - 4), 7, 1.5, .1).bead((262, m + 58), 8, 1.4, 2.2).bead((198, m + 36), 6, 1.4, 2.1).bead((330, m + 74), 5)
+    if w.used:
+        w.ink(5, 11, (0, -1), .8)
+    if e.used:
+        e.ink(2, 6)
     return p
 
 
 # --- where it goes ----------------------------------------------------------------------------------------------------
 
 def slam(f, v):
-    """Against something that stands: the water comes to +x, there is nowhere to go, and it climbs up and down along it and
-    curls back over itself · higher, thinner, torn · it falls away · drops."""
-    p = Page(322, 392, 600 + f, (204, 198))
-    x, y = p.c
-
-    def P(*k):
-        return [(x + a, y + b) for a, b in k]
+    """Against something that stands: the water comes to +x, there is nowhere to go, and it climbs, more of it up than down,
+    and rolls back over itself · higher, thinner, torn · it falls away · drops."""
+    p = Page(336, 416, 600 + f, (218, 214))
+    w = Water(p, 5.4, p.c)
+    e = Water(p, 4.6, p.c)
     if f == 0:
-        w = Wet(p, 6.4)
-        w.sheet(*P((26, -76), (36, -20), (34, 38), (26, 72), (4, 74), (-22, 44), (-52, 14), (-54, -12), (-26, -40), (0, -74)))
-        w.lick(*P((30, -60), (-6, -66), (-58, -124)), .55).lick(*P((34, -70), (12, -78), (14, -146)), .3)
-        w.lick(*P((30, 60), (0, 62), (-46, 104)), -.5).lick(*P((30, 66), (14, 72), (8, 118)), .2)
-        w.ink()
-        p.stroke(P((22, -70), (27, 0), (20, 66)), 17, COL, press=[(0, .4), (.4, 1), (1, .3)], rough=.08, n=60)
-        deep(p, P((-46, 2), (-14, -30), (4, -76), (-28, -108)), 13)
-        deep(p, P((-38, 12), (-8, 36), (2, 66), (-20, 86)), 10)
-        p.stroke(P((-6, -8), (4, 8), (0, 30)), 6, INK, .4, .5, .1, n=30)
-        Wet(p, 4.8).drop(P((-88, -96))[0], 2.4, 22, 14).drop(P((-74, 88))[0], 3.4, 18, 11).ink()
+        w.sheet((22, -92), (38, -52), (30, -14), (42, 22), (30, 66), (6, 66), (-20, 36), (-62, 16), (-64, -14), (-28, -34), (0, -78)).melt(8)
+        w.arm([(18, -70), (10, -118), (-26, -146), (-58, -138)], 40, 32, 20, 13, bead=12).arm([(22, -96), (32, -136)], 26, 14, bead=9)
+        w.arm([(-10, -46), (-50, -72), (-84, -66)], 34, 18, 12, bead=10)
+        w.arm([(14, 52), (8, 92), (-26, 110)], 34, 22, 13, bead=11).arm([(24, 62), (30, 96)], 20, 12)
+        w.lane([(-52, 0), (-14, -20), (8, -70), (0, -112)], 11).lane([(-40, 8), (-6, 26), (12, 66)], 9).ink(6, 15)
+        e.bead((-90, -120), 9, 1.4, 2.4).bead((-58, 104), 7, 1.4, 2.8).ink(2, 6)
     elif f == 1:
-        w = Wet(p, 5.6)
-        w.sheet(*P((28, -112), (36, -40), (36, 40), (28, 96), (12, 92), (4, 46), (-10, 8), (-6, -26), (6, -66), (10, -110)))
-        w.lick(*P((32, -90), (2, -84), (-88, -136)), .7).lick(*P((34, -100), (14, -116), (4, -168)), .4).lick(*P((16, -20), (2, 20), (-48, 2)), .3)
-        w.lick(*P((32, 74), (6, 76), (-66, 126)), -.6).lick(*P((32, 88), (16, 96), (2, 150)), .3)
-        w.ink()
-        p.stroke(P((24, -106), (28, -10), (22, 88)), 12, COL, press=[(0, .3), (.5, 1), (1, .3)], rough=.1, dry=.3, n=60)
-        deep(p, P((14, -80), (-10, -106), (-52, -122)), 9)
-        deep(p, P((14, 80), (-8, 98), (-38, 112)), 7)
-        w = Wet(p, 4.8)
-        for a, b, t, l, k in ((-116, -104, 2.1, 24, 14), (-70, -164, 2.9, 18, 11), (-96, 108, 3.6, 20, 12), (-70, 6, 3.1, 20, 11)):
-            w.drop(P((a, b))[0], t, l, k)
-        w.ink()
+        w.arm([(20, 70), (32, 14), (18, -40), (24, -92), (2, -140), (-40, -164), (-84, -150)], 18, 34, 26, 38, 32, 20, 13, bead=13).melt(5)
+        w.arm([(18, -110), (30, -156)], 28, 15, bead=9).arm([(6, -92), (-44, -96), (-76, -70)], 34, 18, 12, bead=11)
+        w.arm([(16, 4), (-30, 6), (-52, 26)], 30, 15, 12, bead=9)
+        w.arm([(22, 60), (10, 106), (-34, 130)], 30, 22, 13, bead=11).arm([(24, 86), (32, 128)], 22, 12, bead=8)
+        w.lane([(14, 20), (14, -60), (-2, -122), (-40, -152)], 9).ink(6, 13)
+        e.bead((-118, -128), 9, 1.5, 2.4).bead((-6, -180), 6, 1.4, -1.9).bead((-104, -40), 7, 1.4, 2.1).bead((-70, 128), 8, 1.4, 2.8).ink(2, 6)
     elif f == 2:
-        w = Wet(p, 5)
-        w.strand(P((24, -118), (14, -154), (-16, -162), (-60, -144)), 19, .42)
-        w.strand(P((27, -88), (32, -40), (24, 2)), 16, .6)
-        w.strand(P((22, 74), (12, 118), (-28, 134)), 16, .45)
-        w.drop(P((-114, -62))[0], 1.9, 26, 14).drop(P((-90, -128))[0], 2.6, 18, 11).drop(P((-96, 112))[0], 2.8, 18, 11).drop(P((-56, 14))[0], 2.4, 18, 10)
-        w.ink()
-        deep(p, P((18, -138), (4, -155), (-26, -156)), 6)
+        w.arm([(26, -96), (12, -142), (-30, -162), (-74, -140)], 11, 24, 18, 11, bead=12).arm([(-8, -152), (-22, -112)], 20, 11, bead=8)
+        w.arm([(28, -40), (22, 0), (28, 36)], 10, 18, 10).arm([(24, 88), (6, 124), (-32, 130)], 10, 19, 11, bead=10)
+        w.lane([(18, -126), (-10, -152), (-46, -150)], 6).ink(5, 10)
+        e.bead((-112, -76), 10, 1.4, 1.9).bead((-84, -20), 7, 1.4, 1.9).bead((-90, 104), 8, 1.4, 2.4).bead((-34, 50), 6, 1.3, 1.9).ink(2, 6)
     else:
-        w = Wet(p, 4.6)
-        for a, b, t, l, k in ((-118, -18, 1.7, 22, 12), (-70, -112, 1.9, 16, 10), (18, -96, 1.6, 20, 11), (-90, 134, 2.2, 14, 9), (20, 60, 1.6, 18, 10)):
-            w.drop(P((a, b))[0], t, l, k)
-        w.ink()
+        e.bead((-104, -24), 10, 1.5, 1.7).bead((-60, -110), 8, 1.5, 1.8).bead((10, -92), 9, 1.5, 1.6).bead((-82, 132), 7, 1.3, 1.9).bead((22, 62), 8, 1.4, 1.6).bead((-22, -40), 5).ink(2.5, 6)
     return p
 
 
 def part(f, v):
-    """The skill's water on a body: it cannot go through, so it goes round, over him and under him, and does not meet again
-    behind him · longer, off him already · strings of it."""
-    p = Page(362, 312, 700 + f, (142, 158))
-    x, y = p.c
-
-    def P(*k):
-        return [(x + a, y + b) for a, b in k]
+    """The skill's water on a body: it cannot go through him, so most of it goes over him and a little under, and it is off
+    again behind him · longer, off him already · lengths of it."""
+    p = Page(372, 332, 700 + f, (142, 170))
+    w = Water(p, 5.4, p.c)
+    e = Water(p, 4.6, p.c)
     if f == 0:
-        w = Wet(p, 6)
-        w.sheet(*P((-78, 0), (-66, -40), (-28, -76), (22, -92), (58, -86), (34, -72), (0, -62), (-30, -36), (-40, 0), (-28, 34), (4, 54), (36, 58), (14, 74), (-26, 66), (-62, 36)))
-        w.lick(*P((40, -90), (24, -72), (118, -96)), .3).lick(*P((-10, -86), (-34, -70), (4, -122)), -.3).lick(*P((22, 72), (26, 56), (96, 70)), -.3)
-        w.ink()
-        deep(p, P((-60, 0), (-46, -40), (-6, -72), (56, -86)), 13)
-        deep(p, P((-56, 14), (-34, 46), (8, 64)), 9)
-        Wet(p, 4.8).drop(P((146, -78))[0], .1, 26, 15).drop(P((124, 88))[0], .35, 20, 12).drop(P((52, -118))[0], -.4, 16, 10).ink()
+        w.arm([(-104, 22), (-70, -20), (-22, -68), (40, -92), (108, -88)], 9, 34, 47, 32, 15, bead=13).melt(5)
+        w.arm([(-20, -78), (6, -112), (42, -132)], 34, 18, 12, bead=10).arm([(34, -88), (72, -58), (88, -28)], 30, 15, 12, bead=9)
+        w.arm([(-52, 44), (-8, 70), (46, 70), (92, 92)], 12, 32, 20, 12, bead=11).arm([(0, 68), (4, 100)], 22, 11, bead=8)
+        w.lane([(-80, -2), (-40, -46), (8, -78), (74, -88)], 10).lane([(-28, 58), (12, 70), (56, 74)], 7).ink(6, 14)
+        e.bead((146, -80), 9, 1.6, .1).bead((76, -142), 7, 1.4, -.4).bead((130, 104), 7, 1.4, .4).bead((-92, -34), 6, 1.4, 2.4).ink(2, 6)
     elif f == 1:
-        w = Wet(p, 5.2)
-        w.strand(P((-52, -20), (-20, -74), (38, -102), (134, -98)), 29, .5, .05)
-        w.strand(P((-44, 20), (-12, 64), (36, 82), (114, 82)), 23, .5, .05)
-        w.lick(*P((26, -106), (-4, -92), (34, -132)), -.3).lick(*P((40, 86), (14, 80), (52, 108)), .3)
-        w.ink()
-        deep(p, P((-22, -66), (20, -94), (88, -98)), 9)
-        deep(p, P((-14, 60), (24, 78), (74, 81)), 7)
-        Wet(p, 4.8).drop(P((168, -92))[0], .1, 26, 14).drop(P((146, 102))[0], .4, 20, 11).drop(P((86, -128))[0], -.4, 16, 9).ink()
+        w.arm([(-52, -44), (-8, -92), (58, -108), (142, -92)], 11, 36, 26, 13, bead=13).arm([(4, -96), (34, -132), (72, -142)], 28, 15, 11, bead=9).arm([(60, -102), (98, -66), (106, -34)], 26, 14, 11, bead=9)
+        w.arm([(-20, 66), (28, 86), (82, 84), (126, 108)], 10, 26, 16, 11, bead=10)
+        w.lane([(-20, -80), (30, -104), (100, -100)], 8).ink(6, 12)
+        e.bead((184, -84), 9, 1.6, .2).bead((116, -142), 7, 1.4, -.1).bead((160, 122), 7, 1.4, .5).bead((66, 118), 6, 1.3, .9).bead((-84, -30), 6, 1.4, 2.0).ink(2, 6)
     else:
-        w = Wet(p, 4.8)
-        w.strand(P((14, -100), (62, -112), (118, -98)), 15)
-        w.strand(P((18, 84), (56, 95), (102, 86)), 13)
-        w.drop(P((176, -84))[0], .3, 22, 12).drop(P((150, 112))[0], .7, 18, 10).ink()
+        w.bead((70, -110), 11, 1.4, 0).arm([(70, -110), (112, -106)], 13, 9, bead=9).bead((118, -46), 8, 1.4, 1.0).bead((76, 96), 9, 1.5, .3).ink(4, 8)
+        e.bead((176, -76), 8, 1.5, .5).bead((144, 118), 7, 1.4, .8).bead((-2, -92), 5, 1.4, .3).ink(2, 5)
     return p
 
 
 def wave(f, v):
-    """Thrown out along the floor, all round him (up = away from him): a wall of water, its lip torn and going over · thin,
-    all tongues · foam · drops."""
+    """Thrown out along the floor, all round him (up = away from him): a bank of water that rolls, its lip run out into arms ·
+    thin, all arms · the arms by themselves · drops."""
     p = Page(430, 112, 800 + f)
-    L, m = 430, 78
+    L, m = 430, 84
+    a = TAU / L
+    w = Water(p, 4.8)
+    e = Water(p, 4.2)
     if f < 2:
-        X = np.linspace(-4, L + 4, 14)
-        a = 2 * math.pi / L
         # (its two ends are the same height: lengths of it are laid one after the other)
-        h0 = (24, 17)[f]
-        top = [m - h0 - 7 * math.sin(a * t + 1.1 + f) - 4 * math.sin(a * t * 2 + f * 2) for t in X]
-        bot = [m + 12 - 4 * f + 4 * math.sin(a * t * 3) for t in X]
-        # what is thrown up off it: no two alike, and they do not all lean the same way
-        C = ((50, 112, 44, 1), (140, 46, 20, -1), (270, 124, 36, -1), (336, 40, 16, 1), (392, 66, 30, 1)) if f == 0 else ((26, 54, 32, -1), (150, 96, 50, 1), (214, 36, 18, 1), (326, 84, 42, -1), (402, 46, 24, 1))
-        w = Wet(p, 5.8 - .6 * f)
-        w.parts.append(("o", np.array(list(curve(list(zip(X, top)), 120)) + list(curve(list(zip(X, bot)), 120))[::-1])))
-        for u, w0, h, k in C:
-            w.crest(u, m - h0 + 3, w0, h, k)
-        w.ink()
-        for u, w0, h, k in C:
-            y = m - h0
-            deep(p, [(u - k * w0 * .4, y + 6), (u + k * w0 * .06, y - h * .12), (u + k * w0 * .42, y - h * .74)], (13, 9)[f] * min(1, w0 / 84))
-        for u in (8, 176, 318):
-            deep(p, [(u, m + 3), (u + 40, m - 2), (u + 96, m + 4)], (10, 7)[f])
-        for u in (90, 268):
-            deep(p, [(u, m + 10 - 4 * f), (u + 40, m + 7 - 4 * f), (u + 84, m + 10 - 4 * f)], 5, INK)
-        w = Wet(p, 4.6)
-        for u, h, l, k in (((166, 64, 14, 9), (332, 60, 12, 8)) if f == 0 else ((82, 60, 14, 9), (244, 64, 12, 8), (372, 58, 14, 9))):
-            w.drop((u, m - h), -1.4, l, k)
-        w.ink()
+        h = lambda x: (24, 17)[f] + 6 * math.sin(a * x + 1.1 + f) + 4 * math.sin(a * x * 2 + f * 2)
+        for x in range(-40, L + 41, 6):
+            w.arm([(x, m - h(x)), (x + .1, m + 3 + 5 * math.sin(a * x * 3 + 1.3 * f) + 2.5 * math.sin(a * x * 5))], 14, 14)
+        A = ((-26, 20, 28, 9), (56, 34, 38, 11), (108, 12, 18, 8), (180, -20, 26, 9), (232, 38, 42, 12), (300, 12, 18, 8), (352, 26, 30, 10), (404, 20, 28, 9)) if f == 0 else ((-6, -20, 38, 9), (66, 26, 28, 8), (122, 44, 50, 11), (190, 8, 20, 7), (248, -28, 38, 9), (306, 34, 50, 11), (370, 12, 20, 7), (424, -20, 38, 9))
+        for x, dx, up, r in A:
+            y = m - h(x) + 4
+            w.arm([(x, y), (x + dx * .35, y - up * .55), (x + dx, y - up)], (50, 36)[f], (22, 16)[f], (13, 11)[f], bead=r - 1)
+        for x, ln, y in ((20, 120, -6), (190, 110, -10), (320, 100, -4)):
+            w.lane([(x, m + y), (x + ln * .5, m + y - 5), (x + ln, m + y)], (9, 7)[f])
+        for x, dx, up, r in A[1::2]:
+            y = m - h(x) + 4
+            w.lane([(x - 12, y + 12), (x + dx * .2, y - up * .3), (x + dx * .7, y - up * .75)], 6)
+        w.ink(5.4, (14, 10)[f], (-.3, -.95), .8)
+        for x, y, r, t in ((138, 56, 5, -1.2), (302, 60, 7, -1.1), (404, 64, 5, -1.4)) if f == 0 else ((40, 58, 6, -1.3), (204, 56, 7, -1.2), (386, 54, 5, -1.0)):
+            e.bead((x, m - y), r, 1.4, t)
+        e.ink(2, 5)
     elif f == 2:
-        w = Wet(p, 5)
-        for u, l, d, k in ((8, 66, -6, 15), (104, 40, 5, 11), (170, 84, -10, 17), (286, 50, 2, 12), (358, 52, -7, 14)):
-            w.strand([(u - 6, m - 12 - d), (u + l * .5, m - 27 - d), (u + l + 6, m - 12 - d)], k * 1.25, .6)
-        for u, h in ((88, 62), (268, 70), (344, 56)):
-            w.drop((u, m - h), -1.2, 16, 10)
-        w.ink()
-        for u, d in ((34, -6), (206, -10), (380, -7)):
-            deep(p, [(u, m - 22 - d), (u + 14, m - 24 - d), (u + 30, m - 18 - d)], 6)
+        for x, dx, r in ((30, 14, 11), (112, -10, 9), (190, 20, 13), (282, -14, 10), (366, 12, 12)):
+            w.bead((x, m - 24), r, 1.3, -.7).arm([(x, m - 24), (x + dx, m - 48)], r, r * .8, bead=r * .7).arm([(x - r, m - 14), (x + r * 2.4, m - 10)], 9, 8)
+        w.ink(4.4, 8)
+        for x, y, r in ((74, 56, 6), (152, 40, 5), (240, 62, 7), (324, 48, 6), (408, 50, 5)):
+            e.bead((x, m - y), r, 1.4, -1.2)
+        e.ink(2, 5)
     else:
-        w = Wet(p, 4.6)
-        for u, h, l, k in ((34, 30, 14, 11), (122, 46, 16, 9), (214, 26, 14, 12), (300, 50, 16, 9), (386, 34, 14, 11)):
-            w.drop((u, m - h), 1.3, l, k)
-        w.ink()
+        for x, y, r in ((34, 34, 9), (84, 22, 5), (128, 48, 7), (212, 28, 10), (262, 44, 5), (304, 52, 8), (384, 34, 9)):
+            e.bead((x, m - y), r, 1.4, 1.3)
+        e.ink(2.4, 6)
     return p
 
 
 def drops(f, v):
-    """A handful of it, from anything small that is wet: a wiped shot, the last drop out of the nozzle, a helmet."""
+    """A handful of it, from anything small that is wet: a wiped shot, a wet head, a helmet."""
     p = Page(172, 172, 900 + f, (78, 86), 44)
-    x, y = p.c
-    w = Wet(p, 4.6)
+    w = Water(p, 4.6, p.c)
     if f == 0:
-        w.sheet((x - 24, y + 14), (x - 16, y - 4), (x + 4, y - 10), (x + 22, y - 3), (x + 26, y + 12), (x + 2, y + 20))
-        w.lick((x - 20, y + 6), (x - 6, y - 5), (x - 40, y - 28), .4).lick((x - 5, y - 6), (x + 10, y - 7), (x + 16, y - 50), .3).lick((x + 14, y - 5), (x + 25, y + 8), (x + 56, y - 12), .4)
-        w.drop((x + 40, y - 40), -.8, 16, 9).ink()
-        deep(p, [(x - 14, y + 10), (x + 6, y + 2), (x + 12, y - 24)], 9)
+        w.sheet((-26, 14), (-14, -6), (8, -10), (26, 2), (22, 18), (-2, 22)).melt(4)
+        w.arm([(-10, 2), (-30, -14), (-34, -34)], 22, 13, 11, bead=8).arm([(8, -2), (24, -26), (46, -36)], 26, 14, 11, bead=9).arm([(18, 8), (46, 10)], 20, 12)
+        w.lane([(-12, 10), (4, 2), (20, -18)], 6).ink(4.6, 9)
+        Water(p, 4.2, p.c).bead((6, -48), 6, 1.4, -1.4).ink(2, 5)
     elif f == 1:
-        w.drop((x + 48, y - 34), -.6, 26, 14).drop((x + 44, y + 8), .1, 18, 11).drop((x - 14, y + 40), 1.9, 20, 12).drop((x - 8, y - 38), -1.8, 14, 9).ink()
+        w.bead((44, -34), 9, 1.4, -.6).arm([(20, -16), (44, -34)], 9, 11).bead((46, 14), 7, 1.5, .2).bead((-18, 38), 8, 1.4, 2.0).bead((-24, -38), 6, 1.4, -2.2).ink(3, 6)
     else:
-        w.drop((x + 58, y - 28), 0, 14, 9).drop((x + 50, y + 26), .8, 12, 8).drop((x - 22, y + 50), 1.7, 14, 9).ink()
+        w.bead((58, -26), 6, 1.4, .3).bead((52, 30), 5, 1.4, .9).bead((-24, 50), 6, 1.4, 1.7).ink(2.4, 5)
     return p
 
 
 def drop(f, v):
     """The last one out of the nozzle, seen on its way down · where it lands: a crown the size of a coin."""
     p = Page(110, 104, 950 + f, (55, 52), 30)
-    x, y = p.c
-    w = Wet(p, 4.6)
+    w = Water(p, 4.6, p.c)
     if f == 0:
-        w.drop((x + 1, y + 10), 1.62, 36, 19).ink()
-        p.stroke([(x - 5, y + 8), (x - 4, y + 15), (x + 1, y + 18)], 5, COL, .4, .5, n=20)
+        w.arm([(-2, -26), (1, -10), (0, 8)], 7, 12, 22, bead=12).ink(2.4, 7)
     else:
-        w.sheet((x - 24, y + 21), (x - 8, y + 11), (x + 5, y + 14), (x + 17, y + 9), (x + 30, y + 22), (x + 3, y + 24))
-        w.drop((x - 30, y - 3), -2.7, 9, 8).drop((x + 7, y - 21), -1.3, 14, 9).drop((x + 29, y - 7), -.5, 7, 7).ink()
+        w.arm([(-26, 20), (0, 18), (28, 20)], 9, 16, 9).arm([(-12, 16), (-26, -4)], 14, 8, bead=6).arm([(4, 14), (8, -10)], 15, 9).arm([(16, 16), (30, 4)], 12, 7).ink(3.4, 7)
+        Water(p, 4.2, p.c).bead((8, -28), 6, 1.2, 1.5).ink(2, 5)
     return p
 
 
 def wet(f, v):
-    """Where it came down the floor is wet, and that is only a line: never closed, a ripple in it · smaller pieces of it."""
+    """Where it came down the floor is wet, and that is only the light on it: a few flat ripples, never a rim · fewer · two."""
     p = Page(332, 162, 1000 + f, (166, 81), 110)
     x, y = p.c
-    E = lambda a, r, q: (x + math.cos(math.radians(a)) * r, y + math.sin(math.radians(a)) * r * q)
-    if f == 0:
-        p.stroke([E(a, 96 + 9 * math.sin(a * .09), .36) for a in range(20, 200, 20)], 8, INK, .3, .5, .1, n=70)
-        p.stroke([E(a, 100 + 9 * math.sin(a * .08), .36) for a in range(228, 356, 18)], 7, COL, .3, .5, .1, n=60)
-        p.stroke([E(a, 48, .3) for a in range(200, 330, 18)], 6, COL, .3, .5, .1, n=40)
-    elif f == 1:
-        p.stroke([E(a, 116 + 7 * math.sin(a * .1), .36) for a in range(36, 120, 14)], 7, INK, .3, .5, .1, n=50)
-        p.stroke([E(a, 118, .36) for a in range(150, 214, 12)], 6, COL, .3, .5, .1, n=40)
-        p.stroke([E(a, 116, .36) for a in range(268, 340, 12)], 6, COL, .3, .5, .1, n=40)
-    else:
-        p.stroke([E(a, 122, .37) for a in range(52, 88, 9)], 6, INK, .3, .5, .1, n=30)
-        p.stroke([E(a, 122, .37) for a in range(286, 318, 9)], 5, COL, .3, .5, .1, n=30)
+    for a, b, ln, k, c in (((-64, 22, 118, 8, COL), (-4, 40, 74, 7, INK), (30, 8, 92, 8, COL), (-28, -8, 62, 6, COL), (-104, 2, 40, 6, COL), (52, -24, 46, 6, COL)),
+                           ((-78, 22, 84, 7, COL), (6, 42, 48, 6, INK), (58, 10, 60, 7, COL), (-34, -12, 44, 5, COL)),
+                           ((-70, 24, 46, 6, COL), (62, 14, 36, 5, COL)))[f]:
+        z = p.rng.uniform(3, 6) * (1 if a < 20 else -1)
+        p.stroke([(x + a - ln / 2, y + b + z * .4), (x + a - ln * .2, y + b - z), (x + a + ln * .15, y + b + z * .5), (x + a + ln / 2, y + b - z * .5)], k, c, .3, .5, .08, n=60)
     return p
 
 
 # --- his boots -------------------------------------------------------------------------------------------------------
 
 def start(f, v):
-    """Heavy boots in a puddle: it is kicked out behind him, a low flat sheet and three drops after it."""
+    """Heavy boots in a puddle: it is kicked out behind him, low and flat, and three drops after it."""
     p = Page(252, 172, 1100 + 50 * v + f, (164, 114), 68)
-    x, y = p.c
-    k = 1 if v == 0 else .82
-    if f < 2:
-        g = f
-        w = Wet(p, 5 - .4 * g)
-        w.sheet((x + 14 - 22 * g, y + 5), (x - 14 - 18 * g, y - 9), (x - 46 - 20 * g, y - 13 * k), (x - 60 - 22 * g, y - 5), (x - 28 - 18 * g, y + 7))
-        w.lick((x - 58 - 20 * g, y - 3), (x - 44 - 18 * g, y - 12), (x - 104 - 20 * g, y - 26 * k - 4 * g), .3)
-        w.lick((x - 42 - 18 * g, y - 8), (x - 24 - 16 * g, y - 9), (x - 76 - 24 * g, y - 52 * k - 6 * g), .4)
-        w.lick((x - 22 - 16 * g, y - 7), (x - 8 - 14 * g, y - 5), (x - 34 - 20 * g, y - 46 * k - 14 * g), .35)
-        if g:
-            w.drop((x - 84, y - 62 * k), -2.2, 14, 9).drop((x - 118, y - 26), 3.4, 14, 8)
-        w.ink()
-        deep(p, [(x - 6 - 18 * g, y + 1), (x - 32 - 16 * g, y - 4), (x - 58 - 18 * g, y - 16 * k - 4 * g)], 6)
+    w = Water(p, 5, p.c)
+    if f == 0:
+        w.arm([(12, 2), (-24, -4), (-58, -8)], 12, 24, 22).melt(4)
+        w.arm([(-46, -8), (-78, -20), (-104, -22)], 24, 14, 11, bead=8).arm([(-34, -10), (-58, -36), (-66, -58)], 24, 14, 11, bead=9).arm([(-14, -6), (-26, -32)], 18, 11)
+        w.lane([(-4, -2), (-34, -8), (-54, -26)], 6).ink(4.6, 9)
+    elif f == 1:
+        w.arm([(-16, 2), (-46, -4), (-80, -10)], 9, 20, 18).melt(4)
+        w.arm([(-68, -10), (-104, -24), (-126, -22)], 20, 12, 10, bead=8).arm([(-54, -10), (-82, -42), (-94, -68)], 20, 12, 10, bead=9).arm([(-34, -6), (-46, -36), (-44, -50)], 16, 10, 9)
+        w.ink(4.6, 8)
+        Water(p, 4.4, p.c).bead((-124, -50), 6, 1.4, 2.8).bead((-66, -80), 6, 1.3, -1.8).ink(2, 5)
     else:
-        Wet(p, 4.2).drop((x - 92, y - 58 * k), 2.6, 14, 9).drop((x - 120, y - 24), 2.4, 14, 9).drop((x - 62, y - 14), 2.6, 12, 7).ink()
+        w.bead((-96, -56), 8, 1.4, 2.4).bead((-124, -20), 7, 1.4, 2.6).bead((-62, -12), 6, 1.6, 2.8).bead((-58, -44), 5, 1.3, 1.9).ink(2.4, 6)
     return p
 
 
 def stop(f, v):
     """The boots dug in: they push a bow wave up in front of them; it stands, tips over and is gone."""
     p = Page(262, 186, 1200 + 50 * v + f, (100, 126), 68)
-    x, y = p.c
-    k = 1 if v == 0 else 1.18
-    if f < 2:
-        g = f
-        w = Wet(p, 5.4 - .5 * g)
-        w.run([(x - 40 + 28 * g, y + 1), (x + 4 + 14 * g, y), (x + 34 + 10 * g, y - 8), (x + 52 + 12 * g, y - 34 * k), (x + 78 + 18 * g, y - 44 * k + 6 * g)], 8, 5, 0, 20 - 4 * g)
-        w.run([(x + 40 + 12 * g, y - 4), (x + 68 + 14 * g, y - 12), (x + 88 + 16 * g, y - 8)], 15 - 3 * g, 4)
-        w.run([(x + 46 + 10 * g, y - 26 * k), (x + 46 + 12 * g, y - 50 * k), (x + 34 + 10 * g, y - 62 * k)], 11, 3)
-        if g:
-            w.drop((x + 118, y - 40 * k), .4, 16, 10).drop((x + 60, y - 84 * k), -1.2, 14, 9)
-        w.ink()
-        deep(p, [(x - 6 + 20 * g, y + 1), (x + 32 + 8 * g, y - 4), (x + 48 + 12 * g, y - 26 * k)], 7)
-        p.stroke([(x - 46 + 26 * g, y + 10), (x - 14 + 24 * g, y + 11), (x + 20 + 20 * g, y + 9)], 6, INK, .2, .6, .1, dry=.5, n=40)
+    w = Water(p, 5, p.c)
+    if f == 0:
+        w.arm([(-40, 2), (0, 0), (34, -8), (54, -34), (66, -60)], 9, 20, 30, 24, 14, bead=11).melt(4)
+        w.arm([(40, -6), (70, -14), (92, -10)], 24, 14, 10).arm([(48, -30), (80, -42)], 22, 12, bead=8).arm([(40, -20), (30, -46)], 18, 11)
+        w.lane([(-10, 0), (28, -8), (50, -36)], 7).ink(4.6, 9)
+    elif f == 1:
+        w.arm([(-6, 2), (26, -2), (52, -16), (66, -46), (90, -66), (112, -58)], 8, 17, 24, 20, 13, 10, bead=9).melt(4)
+        w.arm([(52, -8), (86, -14), (112, -4)], 20, 12, 10, bead=8).arm([(62, -40), (50, -70)], 16, 10, bead=8)
+        w.lane([(20, -2), (48, -16), (66, -46)], 6).ink(4.6, 8)
+        Water(p, 4.4, p.c).bead((132, -34), 6, 1.4, .5).bead((74, -90), 6, 1.4, -1.2).ink(2, 5)
     else:
-        Wet(p, 4.2).drop((x + 124, y - 18), 1.0, 14, 9).drop((x + 66, y - 74 * k), 1.6, 12, 8).drop((x + 94, y - 44 * k), 1.3, 14, 9).ink()
-        p.stroke([(x + 20, y + 9), (x + 50, y + 8)], 6, COL, .3, .6, n=24)
+        w.bead((122, -22), 7, 1.4, 1.0).bead((70, -72), 6, 1.4, 1.5).bead((98, -44), 8, 1.4, 1.2).bead((40, 0), 6, 2.0).ink(2.4, 6)
     return p
 
 
 def miss(f, v):
-    """It went by him: the water that is always on his coat is torn off along with it, in two ribbons."""
+    """It went by him: the water that is always on his coat is torn off along with it, two lengths of it."""
     p = Page(302, 222, 1300 + 50 * v + f, (144, 114), 78)
-    x, y = p.c
-    s = 1 if v == 0 else -1
-
-    def P(*k):
-        return [(x + a, y + b * s) for a, b in k]
+    w = Water(p, 4.8, p.c)
     if f == 0:
-        Wet(p, 5).strand(P((-108, -12), (-44, -44), (12, -52), (62, -36)), 20).strand(P((-78, 28), (-24, 46), (34, 40)), 14).ink()
-        deep(p, P((-40, -44), (6, -51), (44, -42)), 6)
+        w.arm([(-104, -10), (-50, -42), (10, -50), (56, -36)], 8, 17, 18, 10, bead=9).arm([(-70, 32), (-24, 44), (30, 38)], 8, 15, 9).ink(4, 9)
     elif f == 1:
-        Wet(p, 4.8).strand(P((-50, -44), (14, -62), (62, -50), (104, -16)), 18).strand(P((-12, 50), (40, 46), (84, 22)), 13).drop(P((-60, -34))[0], math.pi, 18, 8).ink()
-        deep(p, P((16, -61), (58, -51), (86, -32)), 5.5)
+        w.arm([(-34, -50), (22, -62), (70, -44), (102, -12)], 8, 16, 14, 9, bead=9).arm([(4, 50), (44, 48), (84, 26)], 8, 13, 9, bead=7)
+        w.ink(4, 8)
+        Water(p, 4.4, p.c).bead((-66, -34), 6, 1.8, -.3).bead((-36, 48), 5, 1.6, .1).ink(2, 5)
     else:
-        Wet(p, 4.4).strand(P((56, -52), (92, -28), (112, 6)), 13).drop(P((112, 18))[0], .9 * s, 16, 9).drop(P((66, 40))[0], .2 * s, 18, 8).ink()
+        w.bead((74, -46), 8, 1.6, .6).bead((108, -8), 8, 1.4, 1.0).bead((70, 40), 6, 1.6, -.2).bead((24, -62), 5, 1.6, .1).ink(2.4, 6)
     return p
 
 

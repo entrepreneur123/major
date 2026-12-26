@@ -110,9 +110,44 @@ def dab(p, a, b, w, fill=COL, lw=7.0, deep=0.0, n=4, bow=0.0, shine=True, thin=.
 
 # --- a blow lands ------------------------------------------------------------------------------------------------
 
+def flat(p, c, k, sq, m, fill=COL, cuff=WHT, lw=7.5, a=0.0):
+    """A glove that has just run into something, looking to +x: its front is a wall, what was in it wells out over the edge
+    above and below, the wrist is pushed into it. k = half its height, sq = how deep it still is, m = -1: thumb below."""
+    ca, sa = math.cos(a), math.sin(a)
+    R = p.rng.uniform
+
+    def at(*P):
+        o = []
+        for x, y in P:
+            x, y = (x * sq + R(-.012, .012)) * k, (y + R(-.012, .012)) * m * k
+            o.append((c[0] + x * ca - y * sa, c[1] + x * sa + y * ca))
+        return o
+    p.shape(at((-1.0, -.38), (-1.52, -.46), (-1.62, .04), (-1.5, .43), (-.96, .4)), cuff, lw * .9)
+    p.stroke(at((-1.3, -.38), (-1.38, .02), (-1.28, .38)), lw * .7, INK, .3, .4, n=24)
+    # the body of it: two unequal bulges, dead straight in front
+    top = curve(at((-1.12, -.1), (-1.06, -.44), (-.62, -.82), (.1, -1.0), (.72, -.94), (.98, -.72)), 40)
+    front = curve(at((.98, -.72), (1.0, -.3), (.97, .3), (1.0, .66)), 14)
+    low = curve(at((1.0, .66), (.82, .92), (.24, .96), (-.5, .76), (-1.02, .42), (-1.12, -.1)), 40)
+    o = np.vstack([top, front, low])
+    p._fat(o + np.array([lw * .5, lw * .5]), lw, INK)
+    p.shape(o, fill, lw)
+    if fill == WHT:                                    # its shade: one broad band that follows the lower bulge up to the wall
+        p.stroke(at((-.96, .1), (-.66, .46), (.04, .74), (.72, .72), (.86, .4)), k * .3, COL, press=[(0, .3), (.4, .9), (.75, 1), (1, .35)], rough=.1, n=60)
+    # the thumb lies across it, squeezed as flat as the rest
+    p.shape(soft(at((-.56, -.5), (-.34, -.86), (.3, -1.06), (.8, -.94), (.88, -.7), (.5, -.54), (.0, -.5))), fill, lw * .9)
+    lit, dark = (WHT, INK) if fill == COL else (COL, INK)
+    p.stroke(at((-.22, -.76), (.16, -.88), (.52, -.86)), lw * 1.2, lit, .4, .5, n=20)
+    if fill == COL:
+        p.stroke(at((-.7, .34), (-.3, .6), (.2, .72)), lw * 1.6, lit, .4, .5, n=20)
+    # folds where it is pressed together
+    for y, x0, x1 in ((-.24, .12, .8), (.1, -.2, .82), (.44, .3, .82)):
+        p.stroke(at((x0, y), ((x0 + x1) / 2, y + .05), (x1, y)), lw * .95, dark, .7, .15, n=24)
+
+
 def hit(f, v):
-    """The print of a padded fist: four fat dabs, one under the other, all stopped by the same flat front. Set down as one ·
-    pressed apart, three shoves run on between them · further, drier · their rags · scraps."""
+    """The padded fist itself, as large as it feels: it runs into him and is squashed flat · as flat as it gets, leather
+    welling out above and below, three short shoves driven on past it · it springs back round, the shoves go on, drier ·
+    their rags · scraps."""
     p = Page(330, 320, 40 * v + f, (150, 160))
     x, y = p.c
     s = -1 if v else 1
@@ -123,24 +158,23 @@ def hit(f, v):
     def P(*k):
         return [q(*i) for i in k]
     if f == 0:
-        pr = [(0, .3), (.2, .7), (.5, .94), (.95, 1), (1, .92)]
-        p.stroke(P((-84, 12), (-20, 2), (44, -2)), 124, INK, press=pr, rough=.05, n=60)
-        p.stroke(P((-50, 6), (-8, 2), (31, -2)), 100, COL, press=pr, rough=.06, n=60)
-        tear(p, q(-80, 10), math.pi, 66, 46)
-        for b, l in ((-22, 44), (6, 58), (30, 36)):
-            p.stroke(P((30 - l, b + 3), (31, b)), 8, INK, .5, .2, .08, n=30)
-        p.stroke(P((-16, -36), (12, -38)), 10, WHT, .3, .5, n=24)
-    elif f in (1, 2):
-        g = f - 1
-        way = (   # behind, there, its front, there, how broad, which colour
-            (-54, -56, 50, -88, 46, COL), (-88, -14, 60, -34, 54, COL), (-66, 26, 62, 22, 47, WHT), (-34, 56, 46, 72, 37, COL))
-        for i in (3, 0, 2, 1):
-            a0, b0, a1, b1, w, col = way[i]
-            k = 1 + .2 * g
-            t = g * (.6, 1.3, .8, 1.5)[i]
-            dab(p, q(a0 + 38 * t, b0 * k), q(a1 + 13 * t, b1 * k * 1.02), w - 11 * g, col, 7.5 - g, 26 + 26 * g, bow=(.05 if b1 < 0 else -.05) * s, fat=.1 - .1 * g, shine=(i != 3), hair=2 + 2 * g)
-        for (a0, b0, a1, b1, w) in ((86, -68, 128, -86, 21), (92, -8, 156, -10, 31), (84, 50, 116, 64, 17)):
-            shove(p, q(a0 + 14 * g, b0 * (1 + .16 * g)), q(a1 + 14 * g, b1 * (1 + .18 * g)), w - 7 * g, INK, .3 + .6 * g)
+        for b, l, w in ((-34, 52, 13), (6, 66, 18), (40, 38, 11)):
+            shove(p, q(-62 - l, b * .8), q(-56, b), w, INK, .8)
+        flat(p, q(2, 0), 62, .76, s, WHT, COL, a=-.05 * s)
+    elif f == 1:
+        for (a0, b0, a1, b1, w) in ((66, -78, 116, -118, 23), (76, -16, 146, -26, 30), (66, 78, 88, 104, 15)):
+            shove(p, q(a0, b0), q(a1, b1), w, INK, .35)
+        dab(p, q(16, -108), q(34, -140), 17, WHT, 5.4, 0, shine=False)
+        dab(p, q(8, 112), q(18, 136), 14, COL, 5, 0, shine=False)
+        flat(p, q(-6, 0), 88, .6, s, WHT, COL, a=-.03 * s)
+    elif f == 2:
+        for (a0, b0, a1, b1, w) in ((88, -96, 136, -132, 15), (92, -20, 164, -32, 20), (82, 92, 102, 116, 10)):
+            shove(p, q(a0, b0), q(a1, b1), w, INK, 1.0)
+        dab(p, q(22, -116), q(38, -140), 14, WHT, 5, 8, shine=False)
+        dab(p, q(16, 118), q(26, 138), 11, COL, 4.6, 0, shine=False)
+        _glove(p, q(-34, 2), 58, .1 * s, WHT, COL, 6.6, squash=1.12, down=v == 1)
+        for b, l, w in ((-20, 40, 12), (20, 52, 14)):
+            shove(p, q(34 + l, b * 1.5), q(34, b * 1.3), w, INK, 1.0)
     elif f == 3:
         dab(p, q(34, -112), q(74, -134), 21, COL, 5.5, 14, shine=False)
         dab(p, q(66, -40), q(118, -48), 25, COL, 5.5, 20, shine=False)

@@ -492,7 +492,7 @@ static func _boot(out: PackedFloat32Array, front: bool, u: float, mid: float, hi
 	if u > BOOT_ON:
 		var q := (u - BOOT_ON) / (1.0 - BOOT_ON)
 		x = -0.5 + smoothstep(0.0, 0.86, q) * 1.13 - 0.13 * smoothstep(0.84, 1.0, q)
-		up = 17.0 * sin(pow(q, 1.15) * PI) + 2.4 * sin(q * TAU)
+		up = 22.0 * sin(pow(q, 1.15) * PI) + 3.0 * sin(q * TAU)
 	else:
 		up = 2.6 * smoothstep(BOOT_ON * 0.72, BOOT_ON, u) * (1.0 - smoothstep(BOOT_ON * 0.98, BOOT_ON, u))
 	Rig.leg_ik(out, front, mid + way * x + (-out[Rig.HIPS] if front else out[Rig.HIPS]), hip - maxf(up, 0.0))
@@ -508,17 +508,17 @@ func run_pose(_p: Player, out: PackedFloat32Array, phase: float) -> void:
 	var high := -cos((w - 0.30) * TAU)                            # -1 the knees take him, +1 he is off the floor
 	var roll := sin((u - 0.05) * TAU)                             # over the one side, over the other
 	var tug := sin((w - 0.12) * TAU)
-	var hip := 36.2 + 3.9 * high
-	out[Rig.HIPS] = 3.0 * roll
+	var hip := 34.4 + 5.6 * high
+	out[Rig.HIPS] = 4.0 * roll
 	_boot(out, true, u, 2.5, hip)
 	_boot(out, false, fposmod(c + 0.5, 1.0), 2.5, hip)
 	out[Rig.ROOT_Y] = Rig.STAND_H - hip
 	out[Rig.AIR] = 1.0
-	out[Rig.TORSO] = 24.0 - 4.4 * high + 3.4 * roll
-	out[Rig.SPINE] = 10.0 - 4.6 * tug
-	out[Rig.HEAD] = -20.0 + 4.6 * sin((w - 0.42) * TAU) - 2.4 * roll
-	out[Rig.TWIST] = 6.0 * roll
-	out[Rig.SQUASH] = 0.03 * high - 0.02
+	out[Rig.TORSO] = 27.0 - 7.0 * high + 4.4 * roll
+	out[Rig.SPINE] = 11.0 - 6.4 * tug
+	out[Rig.HEAD] = -24.0 + 7.0 * sin((w - 0.42) * TAU) - 3.0 * roll
+	out[Rig.TWIST] = 8.0 * roll
+	out[Rig.SQUASH] = 0.045 * high - 0.025
 	_step = 4.5 * high
 	_hands(out, N_RUN[0] - 1.6 * tug + 1.6 * roll, N_RUN[1] + 2.4 * sin((w - 0.46) * TAU), N_RUN[2] + 7.0 * sin((w - 0.55) * TAU) + 4.0 * roll)
 
@@ -1271,6 +1271,7 @@ static var A_DROP := Brush.art(&"fireman", &"drop")
 static var A_WET := Brush.art(&"fireman", &"wet")
 
 static var _w := PackedVector2Array()
+static var _len := PackedFloat32Array()
 
 
 ## The mouth of the nozzle in the world, as it is drawn on this frame.
@@ -1343,19 +1344,40 @@ static func _sweep_at(c: Vector2, mouth: Vector2, base: float, turn: float, far:
 	return mouth.lerp(c + Vector2(cos(a), sin(a)) * far, q)
 
 
-## The page is laid along that stream: its smooth edge outward, the torn one toward him.
+## The page is laid along that stream: its smooth edge outward, the torn one toward him. It bends hard in one place
+## and hardly at all in another, so a rough walk along it first measures its OUTER edge: the points of the real one lie
+## evenly on that (evenly in time they would leave long straight facets just where it bends).
 static func _draw_sweep(ci: CanvasItem, c: Vector2, mouth: Vector2, base: float, side: float, far: float, wide: float, t: float, run: float) -> void:
-	const N := 18
+	const N := 32
+	const ROUGH := 14
 	if _w.size() != N:
 		_w.resize(N)
+	if _len.size() != ROUGH:
+		_len.resize(ROUGH)
 	var turn := side * deg_to_rad(B2_HALF)
 	var now := t + 0.14                       # on its first frame it is out of the nozzle already
 	var young := maxf(0.0, now - run)
 	var old := minf(now, SWEEP_FLY + SWEEP_HANG)
 	if old - young < 0.02:
 		return
+	var a := Vector2.ZERO
+	var way := Vector2.ZERO
+	var all := 0.0
+	for i in ROUGH:
+		var b := _sweep_at(c, mouth, base, turn, far * 0.96, now, run, lerpf(old, young, float(i) / float(ROUGH - 1)))
+		if i > 0:
+			var d := b - a
+			all += d.length() + (absf(way.angle_to(d)) * 60.0 * wide if i > 1 else 0.0)
+			way = d
+		_len[i] = all
+		a = b
+	var k := 0
 	for i in N:
-		_w[i] = _sweep_at(c, mouth, base, turn, far * 0.96, now, run, lerpf(old, young, float(i) / float(N - 1)))
+		var l := all * float(i) / float(N - 1)
+		while k < ROUGH - 2 and _len[k + 1] < l:
+			k += 1
+		var u := (float(k) + clampf((l - _len[k]) / maxf(_len[k + 1] - _len[k], 0.01), 0.0, 1.0)) / float(ROUGH - 1)
+		_w[i] = _sweep_at(c, mouth, base, turn, far * 0.96, now, run, lerpf(old, young, u))
 	var f := 0 if t < 0.34 else (1 if t < 0.6 else (2 if t < 0.82 else 3))
 	Brush.lay(ci, A_SWEEP, f, 0, _w, 86.0 * wide * side, Pal.FIREMAN)
 
