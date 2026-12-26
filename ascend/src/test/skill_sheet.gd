@@ -1,24 +1,29 @@
 extends Node
 ## SKILL BUTTON SHEET — dev tool for art reviews. The game is stopped and covered by a white sheet
 ## that shows the skill buttons exactly as the touch pad draws them (TouchPad.draw_button).
-##   --tool=skill_sheet [--sheet=states|big|small]
+##   --tool=skill_sheet [--sheet=states|big|small|forms]
 ##     states  (default) every picture (rows) in every state (columns): ready, just back (the pop and
 ##             the ring that leaves), pressed, cooling early, cooling late, unavailable, see-through.
 ##             Awakened pictures carry the awakened ring. Real size: run it with RES=1920x3200 for 2x.
 ##     big     every picture alone, three times the real size (for judging the drawing itself)
 ##     small   every picture ready, real size, on one line each job (what a phone shows)
+##     forms   the 마법사 before his awakening and in each of its forms, side by side: the figure (hat,
+##             staff head), the skill button, the small and the big bolt as they fly. Turn the PNG
+##             grey to check the rule: the forms must still be told apart, by shape alone.
 ##   Add --shots=DIR --shot-at=1 to save a PNG.
 
 const Pad_ := preload("res://src/ui/touch_pad.gd")
 
 const ROWS: Array[StringName] = [&"chain_storm", &"chain_storm_awake", &"ninja_flurry", &"ninja_flurry_awake",
-	&"pirate_keg", &"pirate_broadside", &"mage_blast", &"mage_fire", &"sub_storm", &"sub_slash", &"sub_keg", &"generic"]
-const AWAKE := {&"chain_storm_awake": true, &"ninja_flurry_awake": true, &"pirate_broadside": true, &"mage_fire": true}
+	&"pirate_keg", &"pirate_broadside", &"mage_blast", &"mage_fire", &"mage_ice", &"mage_bolt", &"sub_storm", &"sub_slash", &"sub_keg", &"generic"]
+const AWAKE := {&"chain_storm_awake": true, &"ninja_flurry_awake": true, &"pirate_broadside": true, &"mage_fire": true, &"mage_ice": true,
+	&"mage_bolt": true}
 const COLS: Array[String] = ["ready", "just back", "pressed", "cooling", "cooling", "unavailable", "see-through"]
 
 var _layer: CanvasLayer
 var _paint: Painter
 var _page: String = "states"
+var _forms: Array[Dictionary] = []   # the forms page: one row for the plain mage, one for each form
 
 
 class Painter extends Node2D:
@@ -68,6 +73,8 @@ func _paint_sheet(ci: CanvasItem) -> void:
 	var lw := UiKit.LINE
 	var r := Cfg.BTN_R
 	match _page:
+		"forms":
+			_paint_forms(ci, sz)
 		"big":
 			var cols := 2
 			var cw := sz.x / float(cols)
@@ -112,3 +119,40 @@ func _paint_sheet(ci: CanvasItem) -> void:
 
 func _text(ci: CanvasItem, at: Vector2, s: String, fs: int) -> void:
 	ci.draw_string(G.font_bold, Vector2(at.x - 200.0, at.y), s, HORIZONTAL_ALIGNMENT_CENTER, 400.0, fs, Pal.a(Pal.DARK, 0.7))
+
+
+## The forms page: one column for the mage before his awakening and one for each form.
+func _paint_forms(ci: CanvasItem, sz: Vector2) -> void:
+	if _forms.is_empty():
+		var plain := JobDB.create(&"mage")
+		_forms.append({"job": plain, "name": plain.name, "icon": plain.skill_icon, "skill": plain.skill_label, "awake": false,
+			"pose": Rig.new_pose(), "j": Rig.Joints.new()})
+		for f in plain.awaken_forms():
+			var job := JobDB.create(&"mage")
+			job.set_awaken_form(StringName(String(f.id)))
+			CardArt.wake(job)
+			var form: Object = job.get(&"_form")
+			_forms.append({"job": job, "name": String(f.name), "icon": StringName(String(f.icon)), "skill": String(form.get(&"skill_label")),
+				"awake": true, "pose": Rig.new_pose(), "j": Rig.Joints.new()})
+	var n := _forms.size()
+	var cw := sz.x / float(n)
+	var fs := minf(2.3, cw / 80.0)
+	var y_fig := sz.y * 0.36
+	for i in n:
+		var row := _forms[i]
+		var job: Job = row.job
+		var x := cw * (float(i) + 0.5)
+		_text(ci, Vector2(x, sz.y * 0.07), String(row.name), 22)
+		var pose: PackedFloat32Array = row.pose
+		var j: Rig.Joints = row.j
+		Rig.idle(pose, job.stance, G.t + float(i) * 0.7)
+		Rig.solve(pose, j)
+		UiKit.figure(ci, job, j, Vector2(x - 6.0 * fs, y_fig), fs)
+		# the two bolts as they fly (age: well out of the staff)
+		var age := 0.3 + fmod(G.t, 0.2)
+		job.call(&"_draw_bolt", ci, 0, Vector2(x + 24.0, sz.y * 0.46), Vector2.RIGHT, age, 1)
+		job.call(&"_draw_bolt", ci, 1, Vector2(x + 34.0, sz.y * 0.53), Vector2.RIGHT, age, 2)
+		var r := minf(Cfg.BTN_R, cw * 0.3)
+		var icon: StringName = row.icon
+		Pad_.draw_button(ci, Vector2(x, sz.y * 0.69), r, UiKit.LINE * r / Cfg.BTN_R, icon, SkillIcons.accent(icon), bool(row.awake), 0.0, "", false, false)
+		_text(ci, Vector2(x, sz.y * 0.69 + r + 34.0), String(row.skill), 18)

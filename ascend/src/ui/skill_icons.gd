@@ -445,6 +445,26 @@ static func _build() -> void:
 	_line(PackedVector2Array([Vector2(-0.3, -0.62), Vector2(-0.06, -0.98)]), R_INK, 0.9, 0.3)
 	_end(&"mage_fire", Pal.MAGE_FIRE)
 
+	# 얼음의 마법사 · 얼음 기둥: three pillars of ice standing out of the floor (straight edges only)
+	_begin()
+	_blob(PackedVector2Array([Vector2(-0.74, 0.8), Vector2(-0.36, 0.8), Vector2(-0.4, 0.14), Vector2(-0.7, -0.34), Vector2(-0.9, 0.2)]), R_ACCENT, R_INK, 1.0)
+	_blob(PackedVector2Array([Vector2(0.4, 0.8), Vector2(0.78, 0.8), Vector2(0.92, 0.3), Vector2(0.74, -0.18), Vector2(0.44, 0.22)]), R_ACCENT, R_INK, 1.0)
+	_blob(PackedVector2Array([Vector2(-0.24, 0.8), Vector2(0.26, 0.8), Vector2(0.34, -0.3), Vector2(0.04, -0.94), Vector2(-0.32, -0.36)]), R_ACCENT, R_INK, 1.0)
+	_line(PackedVector2Array([Vector2(-0.08, -0.52), Vector2(-0.1, 0.44)]), R_PAPER, 0.8)
+	_line(PackedVector2Array([Vector2(-0.68, -0.02), Vector2(-0.64, 0.46)]), R_PAPER, 0.6)
+	_line(PackedVector2Array([Vector2(0.7, 0.12), Vector2(0.62, 0.52)]), R_PAPER, 0.6)
+	_line(PackedVector2Array([Vector2(-0.96, 0.82), Vector2(0.96, 0.82)]), R_INK, 1.0)
+	_end(&"mage_ice", Pal.MAGE_ICE)
+
+	# 번개의 마법사 · 번개 폭풍: one bolt coming down, two more beside it (jagged lines only)
+	_begin()
+	_line(PackedVector2Array([Vector2(-0.6, -0.9), Vector2(-0.84, -0.38), Vector2(-0.58, -0.4), Vector2(-0.8, 0.12)]), R_INK, 1.0, 0.5)
+	_line(PackedVector2Array([Vector2(0.86, -0.5), Vector2(0.66, 0.02), Vector2(0.9, 0.0), Vector2(0.7, 0.56)]), R_INK, 1.0, 0.5)
+	_blob(PackedVector2Array([Vector2(0.06, -0.96), Vector2(0.54, -0.96), Vector2(0.16, -0.14), Vector2(0.5, -0.14), Vector2(-0.3, 0.96),
+		Vector2(-0.08, 0.1), Vector2(-0.46, 0.1)]), R_ACCENT, R_INK, 1.0)
+	_line(PackedVector2Array([Vector2(0.24, -0.78), Vector2(-0.1, -0.08)]), R_PAPER, 0.6)
+	_end(&"mage_bolt", Pal.MAGE_BOLT)
+
 	# --- unknown skill: one cut and the flash where it lands (no id uses it today) -----------------------
 	_begin()
 	_swoosh(_arc(Vector2(0.5, 0.86), 1.16, 190.0, 268.0, 18), R_INK, 3.2)

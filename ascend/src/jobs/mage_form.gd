@@ -5,9 +5,13 @@ extends RefCounted
 ## answer has a default, so a new element overrides what it changes and nothing else.
 ## Load with preload / load — no class_name. The whole recipe for a new element is at the top of mage.gd.
 ##
-## Colour rules a form must keep (BRIEF_MAGE §3): its accent is never within 40° of Pal.DANGER's hue
-## (nothing between hue 317 and 37), never Pal.GOLD or next to it; nothing FILLED waits on the ground
-## (a mark that waits is a thin outline in the accent: Fx.hoop inside G.fx.custom(fn, life, true)).
+## Colour rules a form must keep (BRIEF_MAGE §3 and its addendum): its accent is never within 40° of
+## Pal.DANGER's hue (nothing between hue 317 and 37) and is measured against DANGER for colour-blind
+## sight too (core/pal.gd has the numbers); nothing FILLED waits on the ground (a mark that waits is a
+## thin outline in the accent, drawn inside G.fx.custom(fn, life, true)). Only fire may sit at GOLD's
+## hue, and it pays for it: its colour is never a number, a text, a pip on an enemy, a disc or a star.
+## THE ELEMENTS ARE TOLD APART BY SHAPE (a grey screenshot must be enough): fire = licking tongues,
+## ice = hard straight-edged facets, lightning = thin jagged lines that are gone at once.
 
 ## What a bolt is (the `kind` of mage_bolts.gd).
 const K_SMALL := 0                   # the first two throws of the combo
@@ -55,6 +59,12 @@ func tick(_p: Player, _dt: float) -> void:
 ## element leaves this bolt alone (mage.gd then deals the plain one).
 func bolt_hit(_p: Player, _kind: int, _e: Enemy, _at: Vector2, _dir: Vector2, _sid: int, _mult: float, _src: StringName) -> int:
 	return -1                         # -1 = not handled: mage.gd deals the plain bolt
+
+
+## 메아리 is due on `tgt` (`mult` × ATK, a &"proc"). True = the element delivered it its own way (it
+## dealt the hit itself); false = mage.gd throws the echo bolt, which then comes to bolt_hit as K_ECHO.
+func echo(_p: Player, _tgt: Enemy, _mult: float) -> bool:
+	return false
 
 
 ## A bolt ran out of reach at `at` without touching anybody (a puff, nothing else).

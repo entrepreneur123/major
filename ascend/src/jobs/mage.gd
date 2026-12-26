@@ -9,7 +9,7 @@ extends Job
 ##   skill   마력 폭발: a committed cast (rooted, no armour); the blast lands where enemies are thickest.
 ##
 ## THE JOB SHOWS BY TWO THINGS: a soft pointed hat (its tip trails the head on a spring and swings
-## through; the brim gives) and a staff with an orb. One arcane teal (Pal.MAGE) until he awakens.
+## through; the brim gives) and a staff with an orb. One arcane fuchsia (Pal.MAGE) until he awakens.
 ##
 ## ================================ AWAKENING FORMS =====================================================
 ## The forms are the rows of FORMS; each row names one script that extends mage_form.gd.
@@ -28,6 +28,7 @@ extends Job
 ##   bolt_hit(p, kind, e, at, dir, sid, mult, src) -> int   what a bolt does to a body: 1 spent, 0 flies
 ##                                         on, -1 not handled. kind K_SMALL / K_BIG / K_ECHO: the echo
 ##                                         is the TRAIT, so this is also where the trait changes
+##   echo(p, tgt, mult) -> bool            메아리 delivered the element's own way (true) instead of a bolt
 ##   bolt_end(kind, at, dir)               a bolt that found nobody
 ##   draw_bolt(ci, kind, at, dir, age, id) -> bool          the bolt in flight
 ##   has_marks() / draw_marks(ci)          what it leaves on enemies (read Enemy.stack_n, keep no list)
@@ -47,7 +48,19 @@ const FORMS: Array[Dictionary] = [
 		"id": &"fire", "name": "불의 마법사", "title": "불", "script": "res://src/jobs/mage_fire.gd",
 		"tagline": "마법이 터지며 번지고, 맞은 적은 계속 탄다.",
 		"lines": ["평타가 터지며 주변까지 태운다", "화상: 5번까지 쌓이는 지속 피해", "스킬 불덩이: 더 넓게 떨어지고 불을 붙인다"],
-		"icon": &"mage_fire", "accent": Pal.MAGE_FIRE,
+		"icon": &"mage_fire", "accent": Pal.MAGE_FIRE, "tags": "광역 / 지속 피해",
+	},
+	{
+		"id": &"ice", "name": "얼음의 마법사", "title": "얼음", "script": "res://src/jobs/mage_ice.gd",
+		"tagline": "맞을수록 느려지다 얼어붙고, 언 적은 깨진다.",
+		"lines": ["평타가 서리를 쌓는다. 쌓일수록 느려진다", "서리 4번이면 얼어붙는다. 언 적은 더 아프게 맞고, 죽으면 깨져 주변을 친다", "스킬 얼음 기둥: 범위 안을 전부 얼린다"],
+		"icon": &"mage_ice", "accent": Pal.MAGE_ICE, "tags": "제어 / 안전",
+	},
+	{
+		"id": &"bolt", "name": "번개의 마법사", "title": "번개", "script": "res://src/jobs/mage_bolt.gd",
+		"tagline": "빠르게 쏘고, 번개가 옆의 적으로 튄다.",
+		"lines": ["평타가 빨라지고 가까운 적 셋에게 튄다. 튈 때마다 약해진다", "메아리는 하늘에서 벼락으로 떨어진다", "스킬 번개 폭풍: 잠시 동안 주변 적에게 벼락이 쏟아진다"],
+		"icon": &"mage_bolt", "accent": Pal.MAGE_BOLT, "tags": "속사 / 연쇄",
 	},
 ]
 
@@ -302,7 +315,8 @@ func legacies() -> Array[Dictionary]:
 func awaken_forms() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for f in FORMS:
-		out.append({"id": f.id, "name": f.name, "title": f.title, "tagline": f.tagline, "lines": f.lines, "icon": f.icon, "accent": f.accent})
+		out.append({"id": f.id, "name": f.name, "title": f.title, "tagline": f.tagline, "lines": f.lines, "icon": f.icon, "accent": f.accent,
+			"tags": f.get("tags", "")})
 	return out
 
 
@@ -488,6 +502,8 @@ func _echo(eid: int) -> void:
 		tgt = G.world.nearest_enemy(p.position, RANGE * 1.2)
 	if tgt == null:
 		return
+	if awakened and _form != null and not _legacy_mode and _form.echo(p, tgt, echo_mult):
+		return
 	var top := p.chest() if _legacy_mode else p.to_world(_shaft_top(p.j) + p.j.weapon_dir(true) * (ORB_R + 2.5))
 	var from := Vector2(top.x, p.position.y)
 	var to := tgt.position - from
@@ -656,7 +672,7 @@ func _draw_staff(ci: CanvasItem, j: Rig.Joints) -> void:
 func _draw_bolt(ci: CanvasItem, kind: int, at: Vector2, dir: Vector2, age: float, bid: int) -> void:
 	if awakened and _form != null and not _legacy_mode and _form.draw_bolt(ci, kind, at, dir, age, bid):
 		return
-	# a round head in an ink contour and a teal tail that waves: two drawings, changed every third frame
+	# a round head in an ink contour and a tail in the accent that waves: two drawings, changed every third frame
 	var r := 8.0 if kind == K_BIG else (4.2 if kind == K_ECHO else 5.4)
 	var tail := 44.0 if kind == K_BIG else (22.0 if kind == K_ECHO else 30.0)
 	tail *= minf(1.0, age * 14.0 + 0.25)
@@ -695,7 +711,7 @@ func _fx_pierce(at: Vector2, dir: Vector2) -> void:
 	G.fx.thrust(at - dir * 26.0, at + dir * 34.0, 10.0, Pal.MAGE, 0.08)
 
 
-## Skill 0.00: the blast is called down on `c` (radius `r`). The mark that waits is a thin teal hoop
+## Skill 0.00: the blast is called down on `c` (radius `r`). The mark that waits is a thin hoop in the accent
 ## and a second one closing on it — never a filled disc (it must not hide an enemy's red warning).
 func _fx_sk_begin(p: Player, c: Vector2, r: float) -> void:
 	var fx := G.fx
