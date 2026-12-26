@@ -185,6 +185,7 @@ static func _arc(u: float, h: float) -> float:
 
 class Peel extends Toy:
 	const FLY := 0.34
+	const PEEL_R := 20.0                # of its picture: a banana from across the court, not a dead leaf
 	var from: Vector2
 	var to: Vector2
 	var gone: float = -1.0
@@ -215,16 +216,16 @@ class Peel extends Toy:
 		gone = maxf(gone, 0.0)
 
 	func _draw() -> void:
-		shade(20.0, lift)
+		shade(23.0, lift)
 		if age < FLY:
-			pic(PerksToys.A_PEEL, 0, Vector2(0.0, -lift - 8.0), 17.0, Vector2.ONE, age * -15.0 * side)
+			pic(PerksToys.A_PEEL, 0, Vector2(0.0, -lift - 8.0), PEEL_R, Vector2.ONE, age * -15.0 * side)
 			return
 		var t := age - FLY
 		var f := 1 if t < 0.1 else 2 + boil(2, 5.0)
 		var sq := Vector2(1.0 + 0.16 * maxf(0.0, 1.0 - t / 0.2), 1.0 - 0.12 * maxf(0.0, 1.0 - t / 0.2))
 		if gone >= 0.0:
 			sq *= 1.0 - gone / 0.1
-		pic(PerksToys.A_PEEL, f, Vector2.ZERO, 17.0, sq)
+		pic(PerksToys.A_PEEL, f, Vector2.ZERO, PEEL_R, sq)
 
 
 ## Somebody is off his feet: they shoot out in front of him, he sits down hard, lies there with his feet up and
@@ -1008,11 +1009,11 @@ static func _close(p: Player) -> void:
 		p.cd_skill.refund(p.stats.get_stat(&"fx_close"))
 		var hd := p.j.p[Rig.J_HEAD]
 		var at := p.position + Vector2(hd.x * float(p.facing), hd.y - p.z)
-		G.fx.play(A_SWEAT, at, Vector2.RIGHT, 24.0, 0.42, {"follow": p})
-		p.world.defer(0.34, func() -> void:
+		G.fx.play(A_SWEAT, at, Vector2.RIGHT, 29.0, 0.52, {"follow": p})
+		p.world.defer(0.42, func() -> void:
 			if p.dead:
 				return
 			var h2 := p.j.p[Rig.J_HEAD]
 			var d := Vector2(float(p.facing), 0.0)
-			G.fx.play(A_PHEW, p.position + Vector2(h2.x * d.x, h2.y + 5.0 - p.z) + d * 9.0, d, 22.0, 0.4, {"follow": p, "flip": d.x < 0.0})
-			G.fx.text(p.position + Vector2(0.0, -132.0), CLOSE_WORD, Pal.DARK, 22, 0.6)), OWNER)
+			G.fx.play(A_PHEW, p.position + Vector2(h2.x * d.x, h2.y + 5.0 - p.z) + d * 9.0, d, 27.0, 0.5, {"follow": p, "flip": d.x < 0.0})
+			G.fx.text(p.position + Vector2(0.0, -136.0), CLOSE_WORD, Pal.DARK, 24, 0.7)), OWNER)

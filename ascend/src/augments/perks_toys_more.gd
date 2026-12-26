@@ -672,7 +672,7 @@ class Stone extends PerksToys.Toy:
 		p.world.hit_one(e, h)
 		PerksToys._sfx(&"hit_light_2", 0.5, 1.35 if leg == 0 else 1.7)
 		if not e.dead:
-			G.fx.play(PerksToysMore.A_LUMP, e.position + Vector2(0.0, -e.body_h * e.draw_scale - e.z + 3.0), Vector2.RIGHT, 13.0, 0.7, {"follow": e, "col": PerksToysMore.tone(p)})
+			G.fx.play(PerksToysMore.A_LUMP, e.position + Vector2(0.0, -e.body_h * e.draw_scale - e.z + 3.0), Vector2.RIGHT, 17.0, 0.7, {"follow": e, "col": PerksToysMore.tone(p)})
 
 	func _lie(dt: float) -> void:
 		lift = PerksToys._arc(t / 0.2, 11.0) if t < 0.2 else 0.0
@@ -998,8 +998,8 @@ static func _three(p: Player) -> void:
 		for i in n:
 			var k := 1.0
 			if i == n - 1 and t < 0.16:
-				k = 1.0 + 1.4 * (1.0 - t / 0.16)
-			var at := Vector2(24.0 + 8.0 * float(i), -120.0)
+				k = 1.0 + 1.1 * (1.0 - t / 0.16)
+			var at := Vector2(26.0 + 11.0 * float(i), -122.0)
 			if n == 2:
 				at += Vector2(sin(G.t * 31.0 + float(i) * 2.0), cos(G.t * 27.0)) * 0.7      # the next one is it
-			Brush.put(ci, A_TALLY, i, int(G.t * 4.0) % 2, at, Vector2.RIGHT, 12.0 * k, tone(p)), OWNER)
+			Brush.put(ci, A_TALLY, i, int(G.t * 4.0) % 2, at, Vector2.RIGHT, 16.0 * k, tone(p)), OWNER)

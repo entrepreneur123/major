@@ -37,6 +37,16 @@ def tear(p, x, y, ang, r, ln, fill=COL, lw=3.6):
         p.stroke(at(p, [(r * .1, -r * .5), (r * .5, -r * .34)], x, y, math.degrees(ang)), r * .3, WHT, .3, .4, n=14)
 
 
+def drop(p, x, y, ang, r, ln, lw=5):
+    """A drop of sweat or a tear: clear water, only its shadow is COL. Nobody's tears are brown."""
+    o = [(-ln, 0), (-ln * .45, -r * .42), (r * -.1, -r * .92), (r * .78, -r * .55), (r, r * .06), (r * .7, r * .66), (r * -.12, r * .94), (-ln * .45, r * .36)]
+    d = math.degrees(ang)
+    p.shape(sm(at(p, o, x, y, d), 8, (0,)), WHT, lw)
+    s = 1 if math.cos(ang) >= 0 else -1                 # its shadow lies on the side of the floor
+    q = [(-ln * .5, r * .3), (r * -.12, r * .92), (r * .7, r * .64), (r * .98, r * .02), (r * .5, r * .22), (r * -.05, r * .34)]
+    p.poly(sm(at(p, [(a, b * s) for a, b in q], x, y, d), 8, (0, 3)), COL)
+
+
 def union(p, parts, fill, lw):
     """Several fat strokes run together inside ONE contour. parts = [(points, width, press), ...], round at their ends."""
     for g, col in ((lw, INK), (0, fill)):
@@ -85,17 +95,17 @@ def peel(f, v):
     lw = 8.5
     if f == 0:
         # turning in the air: the strips stream up behind it
-        _flap(p, [(3, 2), (12, -30), (6, -62), (22, -96)], 30, lw, .2, 1)
-        _flap(p, [(-4, 4), (-36, -12), (-44, -48), (-76, -72)], 32, lw, .5, 1, ((.3, -.2),))
-        _flap(p, [(6, 4), (38, -10), (54, -42), (88, -58)], 32, lw, .5, -1, ((.36, -.2),))
+        _flap(p, [(3, 2), (12, -30), (6, -62), (22, -96)], 34, lw, .2, 1)
+        _flap(p, [(-4, 4), (-36, -12), (-44, -48), (-76, -72)], 37, lw, .36, 1)
+        _flap(p, [(6, 4), (38, -10), (54, -42), (88, -58)], 37, lw, .36, -1)
         p.stroke(at(p, [(1, -8), (1, 14), (-5, 40)]), 23, COL, line=INK, lw=lw, press=[(0, 1), (.5, .72), (1, .55)])
         p.stroke(at(p, [(-4, 34), (-7, 44)]), 15, INK, .1, .1, .03)
         return p
     s, top, d = (1.16, -22, 0) if f == 1 else ((1.0, -42, 0) if f == 2 else (1.03, -40, 3))
-    _flap(p, [(6, top + 4), (30, top - 5), (50 * s, top + 8), (76 * s, top + 1 - d)], 25, lw, .3, 1)
-    _flap(p, [(-3, top + 4), (-38, top + 1), (-62 * s, top + 34), (-100 * s, -5 - d)], 33, lw, .56, -1, ((.26, 0), (.4, -.12)))
-    _flap(p, [(6, top + 6), (40, top + 8), (60 * s, 4), (98 * s, 6 + d)], 33, lw, .56, 1, ((.3, -.05),))
-    _flap(p, [(1, top + 6), (-2, -14), (-9 * s, 12), (-34 * s, 36 + d)], 34, lw, .5, 1, ((.3, -.1),))
+    _flap(p, [(6, top + 4), (30, top - 5), (50 * s, top + 8), (78 * s, top + 1 - d)], 28, lw, .24, 1)
+    _flap(p, [(-3, top + 4), (-38, top + 1), (-62 * s, top + 34), (-100 * s, -5 - d)], 38, lw, .4, -1, ((.24, 0),))
+    _flap(p, [(6, top + 6), (40, top + 8), (60 * s, 4), (98 * s, 6 + d)], 38, lw, .4, 1)
+    _flap(p, [(1, top + 6), (-2, -14), (-9 * s, 12), (-34 * s, 38 + d)], 40, lw, .36, 1)
     # the stalk they all hang from
     p.stroke(at(p, [(1, top + 16), (2, top - 2), (11 - d, top - 30)]), 25, COL, line=INK, lw=lw, press=[(0, 1), (.45, .7), (1, .5)])
     p.stroke(at(p, [(9 - d, top - 25), (13 - d, top - 35)]), 16, INK, .1, .1, .03)
@@ -564,20 +574,20 @@ def sweat(f, v):
     D = [(-2.35, 1.0, 10), (-1.62, 1.08, 13), (-.85, .96, 11)]
     if f == 0:
         for a, k, r in D:
-            tear(p, *polar((0, 0), a, 46 * k), a, r * .75, 14, WHT, 6)
+            drop(p, *polar((0, 0), a, 46 * k), a, r * .75, 14, 6)
     elif f == 1:
         for a, k, r in D:
-            tear(p, *polar((0, 0), a, 82 * k), a, r, 28, lw=6.5)
+            drop(p, *polar((0, 0), a, 82 * k), a, r, 28, lw=6.5)
         for a in (-2.85, -.3):
             p.dash(a, 48, 68, 9, INK, tail=.6)
     elif f == 2:
         for a, k, r in D:
             x, y = polar((0, 0), a, 94 * k)
-            tear(p, x * 1.14, y + 6, 1.57 + (.8 if x < -9 else -.8 if x > 9 else 0), r * 1.08, 17, lw=6.5)
+            drop(p, x * 1.14, y + 6, 1.57 + (.8 if x < -9 else -.8 if x > 9 else 0), r * 1.08, 17, lw=6.5)
     else:
         for a, k, r in D[::2]:
             x, y = polar((0, 0), a, 88 * k)
-            tear(p, x * 1.4, y + 44, 1.57, r * .85, 20, lw=6.5)
+            drop(p, x * 1.4, y + 44, 1.57, r * .85, 20, lw=6.5)
     return p
 
 
@@ -805,7 +815,7 @@ def flick(f, v):
 
 def daze(f, v):
     """Somebody's head goes round: a scribble that turns over it, two little stars in it."""
-    p = Page(180, 110, 5 * v + f + 1, (90, 57), 50)
+    p = Page(190, 122, 5 * v + f + 1, (95, 63), 50)
     ph = TAU * f / 3
     th = np.linspace(ph, ph + TAU * 2.6, 46)
     k = np.linspace(1.04, .34, 46)
@@ -844,20 +854,23 @@ def stone(f, v):
 
 
 def lump(f, v):
-    """A bump grows on the head it fell on (the middle of the page = the top of that head). It is open below: it
-    grows out of the head."""
-    p = Page(170, 160, 3 * v + f + 2, (85, 118), 50)
-    lw = 7.6
-    h, w = ((26, 24), (66, 27), (56, 30), (32, 27))[f]
-    o = [(-w * 1.25, 10), (-w * .98, -h * .1), (-w * .96, -h * .5), (-w * .7, -h * .88), (0, -h), (w * .72, -h * .86), (w * .98, -h * .46), (w * 1.0, -h * .08), (w * 1.28, 10)]
+    """A bump grows on the head it fell on, with a plaster across it (the middle of the page = the top of that
+    head). It is open below: it grows out of the head."""
+    p = Page(170, 140, 3 * v + f + 2, (85, 98), 50)
+    lw = 6
+    h, w = ((18, 24), (47, 37), (41, 40), (24, 36))[f]
+    o = [(-w * 1.3, 8), (-w * 1.02, -h * .12), (-w * .92, -h * .55), (-w * .6, -h * .9), (0, -h), (w * .62, -h * .88), (w * .95, -h * .5), (w * 1.04, -h * .1), (w * 1.32, 8)]
     p.shape(sm(at(p, o), 10, (0, 8)), WHT, lw)
-    p.poly(at(p, [(-w * 1.2, 6), (w * 1.22, 6), (w * 1.7, 20), (-w * 1.7, 20)]), OFF)
-    p.poly(sm(at(p, [(w * .3, 5), (w * .66, -h * .3), (w * .5, -h * .78), (w * .8, -h * .6), (w * .94, -h * .2), (w * 1.1, 6)]), 8, (0, 5)), COL)
-    p.stroke(at(p, [(-w * .55, -h * .34), (-w * .46, -h * .66), (-w * .14, -h * .8)]), 5.5, INK, .4, .5, n=24)
+    p.poly(at(p, [(-w * 1.24, 5), (w * 1.27, 5), (w * 1.7, 20), (-w * 1.7, 20)]), OFF)
+    if f:
+        # the plaster: two strips, not quite square to each other
+        for a in (38, -44):
+            p.poly_ink(at(p, [(-19, -6), (19, -7), (20, 6), (-19, 7)], 1, -h * .5, a, .62 + h * .008), COL, 3.6)
+        p.poly(at(p, [(-5, -5), (5, -6), (6, 5), (-5, 5)], 1, -h * .5, 0, .8), COL)
     if f in (1, 2):
-        for a, r in ((-2.75, 0), (-2.05, 8), (-1.1, 8), (-.4, 0)):
-            q = (math.cos(a) * 44, -h * .62 + math.sin(a) * 42)
-            p.stroke(at(p, [q, (q[0] + math.cos(a) * (13 + r), q[1] + math.sin(a) * (13 + r))]), 7.5, INK, .25, .7, n=20)
+        for a, r in ((-2.8, 0), (-2.1, 6), (-1.05, 6), (-.36, 0)):
+            q = (math.cos(a) * 58, -h * .4 + math.sin(a) * 44)
+            p.stroke(at(p, [q, (q[0] + math.cos(a) * (12 + r), q[1] + math.sin(a) * (12 + r))]), 7.5, INK, .25, .7, n=20)
     return p
 
 
@@ -902,7 +915,7 @@ def box(f, v):
 
 def lid(f, v):
     """Its lid, on its own way."""
-    p = Page(130, 90, 3, (65, 52), 50)
+    p = Page(134, 98, 3, (67, 58), 50)
     p.poly_ink(at(p, [(-43, 2), (42, 0), (43, 19), (-42, 21)], 0, 0, -5), WHT, 6)
     p.poly(at(p, [(-9, 2), (10, 1), (10, 19), (-9, 20)], 0, 0, -5), COL)
     _bow(p, 1, -3, -5, 1.0, 5)
@@ -910,7 +923,7 @@ def lid(f, v):
 
 
 def goods(f, v):
-    """What was in it: 0 a running shoe, 1 a can that fizzes, 2 a boxing glove, 3 the lid of a pot."""
+    """What was in it: 0 a running shoe, 1 a can that fizzes, 2 a boxing glove, 3 a shield."""
     p = Page(170, 160, 5 * v + f + 1, (85, 82), 50)
     lw = 7
     if f == 0:
@@ -931,17 +944,21 @@ def goods(f, v):
         for a in (-2.4, -.7):
             p.dash(a, 60, 74, 7, INK, tail=.6)
     elif f == 2:
-        p.stroke(at(p, [(-34, 34), (-22, 22)]), 34, WHT, .02, .02, .02, line=INK, lw=lw, n=24)
-        p.shape(sm(at(p, [(-24, 22), (-34, 2), (-30, -26), (-6, -42), (24, -38), (42, -18), (40, 8), (20, 24), (0, 27), (-10, 34)]), 10), COL, lw)
-        p.stroke(at(p, [(-20, -12), (-2, -10), (12, 0), (4, 13), (-10, 8)]), 6, INK, .15, .4, n=44)
-        p.stroke(at(p, [(2, -31), (18, -29), (30, -18)]), 8.5, WHT, .35, .5, .05, n=30)
-        p.stroke(at(p, [(-43, 22), (-24, 41)]), 5, INK, .3, .3, n=16)
+        # standing on its white cuff, the thumb laid over the fist
+        p.shape(sm(at(p, [(-25, 12), (-36, -8), (-35, -30), (-14, -45), (14, -46), (36, -32), (41, -8), (28, 14)]), 10), COL, lw)
+        p.poly_ink(at(p, [(-25, 13), (28, 12), (31, 38), (-27, 40)]), WHT, lw)
+        p.stroke(at(p, [(-22, 25), (2, 27), (27, 24)]), 5, INK, .15, .3, n=24)
+        p.shape(sm(at(p, [(-27, 9), (-49, 0), (-53, -16), (-42, -26), (-29, -19), (-20, -7), (-3, -7), (5, 1), (-5, 11)]), 9), COL, lw * .8)
+        p.stroke(at(p, [(-44, -13), (-35, -5), (-23, 1)]), 7.5, WHT, .3, .5, .05, n=24)
+        p.stroke(at(p, [(-14, -33), (6, -37), (25, -25), (29, -9)]), 11, WHT, .3, .55, .05, n=40)
     else:
-        p.shape(sm(at(p, [(math.cos(a) * r, math.sin(a) * r * .98) for a, r in zip(np.linspace(0, TAU, 12, endpoint=False), (45, 46, 44, 45, 47, 45, 44, 46, 45, 47, 45, 44))]), 8), COL, lw)
-        p.stroke(at(p, [(math.cos(a) * 33, math.sin(a) * 32) for a in np.linspace(-.5, 5.2, 16)]), 5, INK, .06, .2, .05, n=90)
-        p.stroke(at(p, [(-22, -13), (-12, -22), (0, -25)]), 8, WHT, .3, .5, .05, n=30)
-        p.shape(sm(at(p, [(-13, 1), (-9, -9), (3, -12), (13, -5), (13, 6), (3, 12), (-8, 10)])), WHT, 6)
-        p.stroke(at(p, [(-3, -2), (4, -4)]), 5, INK, .3, .3, n=12)
+        # a shield like in a school play: one half of it white, a nail in each corner
+        o = [(-38, -33), (-20, -38), (0, -46), (20, -39), (39, -34), (39, -8), (30, 18), (2, 46), (-28, 20), (-38, -8)]
+        p.shape(sm(at(p, o), 8, (0, 2, 4, 7)), COL, lw)
+        p.poly(sm(at(p, [(-33, -28), (-18, -33), (-2, -39), (-1, 0), (0, 38), (-24, 16), (-33, -8)]), 8, (0, 2, 4)), WHT)
+        p.stroke(at(p, [(0, -42), (-1, 0), (1, 42)]), 5, INK, .1, .1, .05, n=40)
+        p.stroke(at(p, [(-37, -10), (0, -13), (38, -11)]), 5, INK, .1, .1, .05, n=40)
+        p.stroke(at(p, [(13, -28), (28, -25)]), 7, WHT, .3, .5, n=16)
     return p
 
 
@@ -975,13 +992,13 @@ def tears(f, v):
             u = (i + (f + (s > 0)) % 3 / 3) / 2
             x, y = 34 + 74 * u, -8 - 100 * u * (1 - u) + 44 * u * u
             dx, dy = 74, -100 * (1 - 2 * u) + 88 * u
-            tear(p, s * x, y, math.atan2(dy, s * dx), 5.4 + 3.4 * u, 13 + 6 * u, lw=5)
+            drop(p, s * x, y, math.atan2(dy, s * dx), 6.6 + 3.6 * u, 14 + 6 * u, 4.6)
     return p
 
 
 def huh(f, v):
     """What is the matter with him?"""
-    p = Page(110, 130, 3 * v + f + 1, (55, 66), 44)
+    p = Page(114, 138, 3 * v + f + 1, (57, 70), 44)
     j = (0, 2)[f]
     q = [(-20 - j, -22), (-12, -42), (10, -45 + j), (22, -28), (12, -10), (-1, 0), (-2, 13 + j)]
     p.stroke(at(p, q), 14, INK, .12, .1, .05, line=WHT, lw=6)
@@ -999,8 +1016,8 @@ def tally(f, v):
     a, b, c = [((3, -46), (-2, 0), (1, 46)), ((-3, -47), (2, -4), (4, 44)), ((4, -43), (1, 2), (-4, 48))][f]
     j = (0, 2)[v]
     q = at(p, [(a[0] + j, a[1]), b, (c[0] - j, c[1])])
-    p.stroke(q, 17, INK, .08, .3, .06, .35, line=WHT, lw=5)
-    p.stroke(q, 17, INK, .08, .3, .06, .35)
+    p.stroke(q, 22, INK, .08, .26, .06, .3, line=WHT, lw=5)
+    p.stroke(q, 22, INK, .08, .26, .06, .3)
     p.stroke(at(p, [(a[0] - 5 + j, a[1] + 1), (a[0] + 6 + j, a[1] + 5)]), 9, INK, .2, .4, n=16)
     return p
 
@@ -1063,6 +1080,6 @@ BOOK = {
     "flick": (tex(flick, 1.0), 4, 1, False), "daze": (tex(daze, .72), 3, 1, False),
     "stone": (tex(stone, .7, (0,), .9), 3, 1, False), "lump": (tex(lump, .7, (1,), .9), 4, 1, False),
     "box": (tex(box, .86), 3, 1, False), "lid": (tex(lid, .8), 1, 1, False), "goods": (tex(goods, .8), 4, 1, False), "conf": (tex(conf, .7), 4, 1, False),
-    "tears": (tex(tears, .74), 3, 1, False), "huh": (tex(huh, .7), 2, 1, False),
-    "tally": (tex(tally, .8), 3, 2, False), "stamp": (tex(stamp, .8, (1,), 1.0), 4, 1, False),
+    "tears": (tex(tears, .8), 3, 1, False), "huh": (tex(huh, .7), 2, 1, False),
+    "tally": (tex(tally, .9), 3, 2, False), "stamp": (tex(stamp, .8, (1,), 1.0), 4, 1, False),
 }
