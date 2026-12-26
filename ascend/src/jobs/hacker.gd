@@ -1345,7 +1345,8 @@ func _fx_quit_shut(p: Player, n: int) -> void:
 
 
 func _fx_burst(at: Vector2, r: float) -> void:
-	G.fx.play(A_BURST, at + Vector2(0.0, -28.0), Vector2.RIGHT, r * 0.86, 0.2, {"under": true, "flip": G.rng_fx.randf() < 0.5})
+	var left := G.rng_fx.randf() < 0.5
+	G.fx.play(A_BURST, at + Vector2(0.0, -28.0), Vector2(-1.0 if left else 1.0, 0.0), r * 0.86, 0.2, {"under": true, "flip": left})
 	Sfx.play(&"explosion_s", 0.6, 1.4)
 
 

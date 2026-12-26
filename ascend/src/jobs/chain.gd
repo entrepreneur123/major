@@ -2180,7 +2180,7 @@ func _draw_hat(ci: CanvasItem, j: Rig.Joints) -> void:
 
 ## The slam: where the weight comes down the floor breaks up, as wide as the hit circle.
 func _fx_slam(at: Vector2, r: float, big: bool) -> void:
-	G.fx.play(A_SLAM, at, Vector2(1.0, 0.0), r * (0.92 if not big else 1.0), 0.24 if not big else 0.28, {"under": true, "col": Pal.CHAIN, "flip": at.x < G.player.position.x})
+	G.fx.play(A_SLAM, at, Vector2(-1.0 if at.x < G.player.position.x else 1.0, 0.0), r * (0.92 if not big else 1.0), 0.24 if not big else 0.28, {"under": true, "col": Pal.CHAIN, "flip": at.x < G.player.position.x})
 	G.fx.dust(at, 6 if not big else 9, 150.0)
 	G.fx.shake(0.3 if not big else 0.5)
 	G.fx.kick(Vector2.DOWN, 5.0 if not big else 8.0)
@@ -2224,7 +2224,7 @@ func _fx_pull(e: Enemy, dir: Vector2) -> void:
 func _fx_storm_slam(p: Player, at: Vector2, r: float) -> void:
 	var c := p.position
 	G.fx.impact_frame(3, at, Vector2.DOWN)
-	G.fx.play(A_CRASH, at, Vector2(1.0, 0.0), 92.0, 0.34, {"under": true, "col": Pal.CHAIN, "flip": at.x < c.x})
+	G.fx.play(A_CRASH, at, Vector2(-1.0 if at.x < c.x else 1.0, 0.0), 92.0, 0.34, {"under": true, "col": Pal.CHAIN, "flip": at.x < c.x})
 	_flung(c, r, 5, 34.0, 0.26, Pal.CHAIN)
 	G.fx.dust(at, 12, 220.0)
 	G.fx.shake(0.85)
@@ -2261,7 +2261,7 @@ func _fx_cine_slam(p: Player, a: Vector2, b: Vector2) -> void:
 	G.fx.dust(b, 9, 150.0)
 	Sfx.play(&"jump_land", 0.9, 0.72)
 	G.fx.play(A_CRASH, a, Vector2(1.0, 0.0), 86.0, 0.36, {"under": true, "col": Pal.CHAIN})
-	G.fx.play(A_CRASH, b, Vector2(1.0, 0.0), 86.0, 0.36, {"under": true, "col": Pal.CHAIN_B, "flip": true, "from": 1})
+	G.fx.play(A_CRASH, b, Vector2(-1.0, 0.0), 86.0, 0.36, {"under": true, "col": Pal.CHAIN_B, "flip": true, "from": 1})
 	_flung(p.position, 350.0, 5, 46.0, 0.34, Pal.CHAIN)
 	G.fx.shake(1.0)
 	G.fx.zoom_punch(0.1)

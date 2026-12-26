@@ -782,7 +782,7 @@ func _arrow_hit(i: int, e: Enemy, at: Vector2) -> void:
 	if k == K_SKILL and n + 1 >= TR_ROW_N and not _sk_paid and has_trait(&"row"):
 		_sk_paid = true                # once a cast, however many arrows it has
 		p.cd_skill.refund(TR_ROW_CD)
-		G.fx.play(A_GATHER, p.position, Vector2(1.0, 0.0), 44.0, 0.24, {"under": true, "col": Pal.ARCHER})
+		G.fx.play(A_GATHER, p.position, Vector2(p.facing, 0.0), 44.0, 0.24, {"under": true, "col": Pal.ARCHER, "flip": p.facing < 0})
 		Sfx.play(&"ui_ready", 0.5, 1.2)
 
 
@@ -796,7 +796,7 @@ func _trait_hit(p: Player, e: Enemy, h: Hit, k: int) -> void:
 		h.mult *= 1.0 + TR_FAR
 	if k == K_B3 and has_trait(&"pin"):
 		e.add_slow(TR_PIN_SLOW, TR_PIN_T)
-		G.fx.play(A_LAND, e.position, Vector2(1.0, 0.0), e.radius + 10.0, 0.2, {"under": true, "col": Pal.ARCHER, "flip": h.dir.x < 0.0})
+		G.fx.play(A_LAND, e.position, Vector2(-1.0 if h.dir.x < 0.0 else 1.0, 0.0), e.radius + 10.0, 0.2, {"under": true, "col": Pal.ARCHER, "flip": h.dir.x < 0.0})
 	if k < K_SKILL and has_trait(&"push") and gap - e.radius <= reach * TR_PUSH_FROM:
 		h.knock = maxf(h.knock, 0.0) + TR_PUSH
 
@@ -842,7 +842,7 @@ func _sk_start(p: Player) -> void:
 	_sk_next = 0.1
 	_sk_paid = false
 	Sfx.play(&"awaken_charge", 0.5, 1.7)
-	G.fx.play(A_GATHER, p.position, Vector2(1.0, 0.0), 60.0, 0.28, {"under": true, "col": Pal.ARCHER, "flip": p.facing < 0})
+	G.fx.play(A_GATHER, p.position, Vector2(p.facing, 0.0), 60.0, 0.28, {"under": true, "col": Pal.ARCHER, "flip": p.facing < 0})
 
 
 func _sk_update(p: Player, f: float, dt: float) -> void:
@@ -1065,7 +1065,7 @@ func _cine_start(p: Player) -> void:
 	Sfx.play(&"awaken_charge", 1.0)
 	G.fx.dim(0.6)
 	G.fx.letterbox(true)
-	G.fx.play(A_GATHER, p.position, Vector2(1.0, 0.0), 88.0, 0.3, {"under": true, "col": Pal.ARCHER, "flip": p.facing < 0})
+	G.fx.play(A_GATHER, p.position, Vector2(p.facing, 0.0), 88.0, 0.3, {"under": true, "col": Pal.ARCHER, "flip": p.facing < 0})
 
 
 func _cine_update(p: Player, f: float, dt: float) -> void:
@@ -1093,7 +1093,7 @@ func _cine_update(p: Player, f: float, dt: float) -> void:
 func _cine_kneel(p: Player) -> void:
 	Sfx.play(&"hit_heavy", 0.7)
 	G.haptic(2)
-	G.fx.play(A_GUST, p.position, Vector2(1.0, 0.0), 74.0, 0.3, {"under": true, "col": Pal.ARCHER})
+	G.fx.play(A_GUST, p.position, Vector2(p.facing, 0.0), 74.0, 0.3, {"under": true, "col": Pal.ARCHER, "flip": p.facing < 0})
 	G.fx.dust(p.position, 6, 150.0)
 	G.fx.shake(0.35)
 
@@ -1117,7 +1117,7 @@ func _cine_loose(p: Player) -> void:
 	var tip := p.hand_world(true)
 	fx.play_line(A_WAKE, tip + Vector2(0.0, -20.0), tip + Vector2(12.0 * p.facing, -900.0), 132.0, 0.2, {"col": Pal.ARCHER})
 	fx.play(A_BURST, tip + Vector2(0.0, -26.0), Vector2.UP, 96.0, 0.32, {"col": Pal.ARCHER, "flip": p.facing < 0})
-	fx.play(A_GUST, p.position, Vector2(1.0, 0.0), 132.0, 0.36, {"under": true, "col": Pal.ARCHER, "flip": p.facing < 0, "from": 1, "grow": 0.25})
+	fx.play(A_GUST, p.position, Vector2(p.facing, 0.0), 132.0, 0.36, {"under": true, "col": Pal.ARCHER, "flip": p.facing < 0, "from": 1, "grow": 0.25})
 	fx.shake(0.9)
 	fx.flash(Pal.LIGHT, 0.35, 0.18)
 	fx.dim(0.0)
@@ -1136,7 +1136,7 @@ func _cine_rain(p: Player) -> void:
 			shown += 1
 			var c := e.position + Vector2(0.0, -6.0)
 			fx.play_line(A_WAKE, c + Vector2(-34.0, -350.0), c, 40.0, 0.14, {"col": Pal.ARCHER})
-			fx.play(A_LAND, c, Vector2(1.0, 0.0), 40.0, 0.28, {"under": true, "col": Pal.ARCHER, "flip": shown % 2 == 0})
+			fx.play(A_LAND, c, Vector2(-1.0 if shown % 2 == 0 else 1.0, 0.0), 40.0, 0.28, {"under": true, "col": Pal.ARCHER, "flip": shown % 2 == 0})
 	Sfx.play(&"explosion_l", 0.8, 1.3)
 	fx.shake(0.6)
 	if list.is_empty():

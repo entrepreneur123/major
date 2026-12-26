@@ -567,7 +567,8 @@ func miss(pos: Vector2, dir: Vector2) -> void:
 # --- drawn runs: THE way a job shows anything of its own ---------------------------------------------------
 # A page of drawings (tools/fx/jobs/<job>.py) is played once, one drawing after the other, evenly over `life`
 # (5 drawings = 0.1 to 0.2 s). Pooled, no closure, no draw call.  opts:
-#   col (the job's accent)   mode (Brush.PLAIN / GOLD / FLAT)   hand (-1 = any)   flip (mirrored across its way)
+#   col (the job's accent)   mode (Brush.PLAIN / GOLD / FLAT)   hand (-1 = any)   flip (mirrored ACROSS its way: a picture that
+#   stands on the floor needs the way (-1, 0) AND flip to face left; flip alone puts it on its head)
 #   under (true = behind the bodies: anything big)   ground (true = on the floor, under everything)
 #   follow (Node2D it stays with)   squash (< 1 = lying on the floor)   grow (it ends this much bigger, 0)
 #   from (the first drawing, 0)
