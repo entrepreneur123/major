@@ -244,7 +244,7 @@ def suits(f, v):
     """What was on the card. Hand 0: the diamond, put there with four quick strokes that miss each other's ends, a few
     lines of plum in it: there · its sides fly off · the strokes alone. Hand 1: the card that holds somebody still hangs over him; three drawings
     of it that take turns."""
-    p = Page(170, 176, 90 + 10 * v + f, (85, 88), 60)
+    p = Page(188, 194, 90 + 10 * v + f, (94, 97), 60)
     x, y = p.c
     if v == 0:
         g = [0, 9, 20][f]
@@ -619,15 +619,15 @@ def kept(k, fn):
 BOOK = {
     "hit": (kept(.7, hit), 5, 2, False),
     "suits": (kept(.8, suits), 3, 2, False),
-    "club": (kept(.52, club), 5, 1, False),
+    "club": (kept(.5, club), 5, 1, False),
     "sweep": (kept(.8, sweep), 3, 1, True),
     "spread": (kept(.8, spread), 3, 1, True),
     "tail": (tail, 3, 1, True),
-    "poof": (kept(.66, poof), 4, 2, False),
+    "poof": (kept(.62, poof), 4, 2, False),
     "curls": (kept(.86, curls), 3, 3, True),
     "bits": (bits, 6, 1, False),
     "feather": (kept(.74, feather), 4, 1, False),
-    "thump": (kept(.5, thump), 5, 1, False),
+    "thump": (kept(.47, thump), 5, 1, False),
     "start": (kept(.85, start), 3, 2, False),
     "stop": (kept(.85, stop), 3, 1, False),
     "miss": (kept(.8, miss), 3, 1, False),

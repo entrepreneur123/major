@@ -89,8 +89,112 @@ const LEG_SK_CD := 13.0
 
 static var STANCE_T: PackedFloat32Array = Rig.pose(Keys.arms([10, 66, 100], [-42, 74, 52],
 	{"torso": 2, "spine": 1, "head": 0, "legF": 17, "kneeF": 7, "legB": -16, "kneeB": 7}))
-static var RUN_T: Dictionary = Rig.run_style({"lean": 13.0, "arm_swing": 48.0, "elbow": 66.0, "knee": 66.0, "bob": 3.2, "sink": 2.0,
-	"sq": 0.03, "cycle_px": TAU / Player.RUN_PHASE_PER_PX})
+
+# --- how he moves ---------------------------------------------------------------------------------------------------
+## A morning in the park: he SKIPS. Step and hop on one foot, the other knee swinging up, then the other way round
+## (_skip_leg); the disc turns on the tip of his finger, the free arm swings far and loose, the head goes from side to
+## side as if to a tune.
+const STEP_K := 0.80               # his cycle is that much longer than a plain run's: two steps and two hops
+const HOP_A := 0.16                # one foot, in shares of a cycle: it stands until here ...
+const HOP_B := 0.34                # ... hops, and is down again here ...
+const HOP_C := 0.54                # ... and stands until here; then it swings through, the knee up
+const SKIP_X1 := 21.0              # px before the hip where the step lands
+const SKIP_X2 := 17.0              # ... and the hop
+static var RUN_T: Dictionary = Rig.run_style({"lean": 4.0, "arm_swing": 48.0, "elbow": 40.0, "bob": 3.2, "cycle_px": TAU / (Player.RUN_PHASE_PER_PX * STEP_K)})
+static var HIP_U := PackedFloat32Array([0.0, 0.12, 0.32, 0.50, 0.70, 0.82, 1.0])
+static var HIP_H := PackedFloat32Array([38.6, 38.2, 40.6, 45.0, 39.4, 37.2, 38.6])
+static var SW_U := PackedFloat32Array([0.0, 0.16, 0.34, 0.52, 0.70, 0.86, 1.0])
+static var SW_X := PackedFloat32Array([0.0, -4.0, 12.0, 25.0, 30.0, 36.0, 34.6])    # px on from where it left the floor
+static var SW_H := PackedFloat32Array([0.0, 11.0, 22.0, 28.0, 25.0, 9.0, 0.0])
+
+## Off: a dip, and the free arm calls the dog along.
+static var M_START: Array = Rig.clip(Player.ZERO, [
+	{"t": 0.0, "p": {"torso": 15, "spine": 9, "head": -9, "armF": -16, "elbowF": -14, "weaponF": 30, "armB": -34, "elbowB": 34, "rootY": 6, "squash": -0.11}},
+	{"t": 0.40, "p": {"torso": 5, "spine": -7, "head": -7, "armF": 6, "elbowF": 2, "weaponF": -8, "armB": 54, "elbowB": 40, "weaponB": -94, "rootY": -5, "squash": 0.08}, "e": "out_quad"},
+	{"t": 1.0, "p": {}, "e": "in_out_sine"},
+], {"lag": {"head": 0.05}})
+## Stop: his heels go in and he sits back against it; then the knee comes up, the hand comes down on it from far behind -
+## slap! - and he stays bent over it for a moment, looking where that dog is.
+static var M_STOP: Array = Rig.clip(Player.ZERO, [
+	{"t": 0.0, "p": {"torso": -19, "spine": -9, "head": 15, "armF": 22, "elbowF": -20, "armB": -26, "elbowB": -30, "legF": 25, "kneeF": -5, "legB": 14, "kneeB": 22, "rootX": -11, "rootY": 5, "squash": -0.05}},
+	{"t": 0.24, "p": {"torso": -12, "spine": -5, "head": 8, "armF": 14, "elbowF": -8, "armB": -62, "elbowB": -22, "legF": 24, "kneeF": 2, "legB": 6, "kneeB": 14, "rootX": -7, "rootY": 3, "squash": 0.03}, "e": "out_quad"},
+	{"t": 0.40, "p": {"torso": 27, "spine": 15, "head": -20, "armF": -10, "elbowF": 8, "armB": 62, "elbowB": -76, "legF": 40, "kneeF": 42, "legB": -5, "kneeB": 34, "rootX": -3, "rootY": 5, "squash": -0.14}, "e": "in_quad"},
+	{"t": 0.50, "p": {"torso": 21, "spine": 11, "head": -22, "armF": -6, "elbowF": 6, "armB": 80, "elbowB": -58, "legF": 34, "kneeF": 32, "legB": -4, "kneeB": 28, "rootX": -3, "rootY": 2, "squash": -0.02}, "e": "out_quad"},
+	{"t": 0.60, "p": {"torso": 25, "spine": 14, "head": -22, "armF": -8, "elbowF": 7, "armB": 61, "elbowB": -75, "legF": 38, "kneeF": 40, "legB": -5, "kneeB": 33, "rootX": -3, "rootY": 4, "squash": -0.09}, "e": "in_quad"},
+	{"t": 1.0, "p": {}, "e": "in_out_quad"},
+], {"lag": {"head": 0.03}})
+## Round on his heel, the free arm flying out like a rope.
+static var M_TURN: Array = Rig.clip(Player.ZERO, [
+	{"t": 0.0, "p": {"torso": -12, "spine": -7, "head": 9, "armF": 26, "elbowF": -34, "weaponF": 8, "armB": -58, "elbowB": -34, "weaponB": 92, "twist": -7, "rootY": 5, "squash": -0.08}},
+	{"t": 0.40, "p": {"torso": 7, "spine": 6, "head": -7, "armF": 6, "elbowF": 0, "weaponF": -6, "armB": 44, "elbowB": -20, "weaponB": -24, "twist": 6, "rootY": -3, "squash": 0.06}, "e": "out_quad"},
+	{"t": 1.0, "p": {}, "e": "in_out_sine"},
+], {"lag": {"head": 0.04}})
+
+## Struck from the front: he sits down on nothing, one leg up, the disc over his head like a waiter's tray; he hops back
+## on the other one until it is all under him again.
+static var M_HURT_B: Array = Rig.clip(STANCE_T, [
+	Keys.k(0.0, [92, 70, 168], [-96, 24, 40], {"torso": -30, "spine": -10, "head": -20, "legF": 74, "kneeF": 38, "legB": 6, "kneeB": 30, "rootX": -8, "squash": -0.06, "headSq": 0.1, "twist": -5, "strAB": 0.08}),
+	Keys.k(0.24, [108, 60, 172], [-118, 18, 40], {"torso": -36, "spine": -12, "head": -26, "legF": 88, "kneeF": 30, "legB": 10, "kneeB": 38, "rootX": -10, "squash": -0.09, "headSq": 0.05, "twist": -6}, "out_quad"),
+	Keys.k(0.54, [64, 74, 128], [48, 30, 46], {"torso": 24, "spine": 16, "head": 10, "legF": 44, "kneeF": 66, "legB": -20, "kneeB": 34, "rootX": -3, "squash": -0.12, "headSq": -0.08, "twist": 3}, "in_quad"),
+	Keys.k(0.76, [26, 70, 110], [-10, 50, 50], {"torso": -3, "spine": 0, "head": -3, "legF": 26, "kneeF": 22, "legB": -18, "kneeB": 14, "rootX": 0, "squash": 0.04, "twist": 0}, "out_quad"),
+	{"t": 1.0, "p": {}, "e": "in_out_sine"},
+], {"lag": {"head": 0.05, "armB": 0.04}})
+## Struck from behind: he flies after the disc he holds, flat, one leg out behind him, runs two steps to catch up with his
+## own head, and hugs it.
+static var M_HURT_F: Array = Rig.clip(STANCE_T, [
+	Keys.k(0.0, [104, 10, 104], [-88, 30, 60], {"torso": 30, "spine": -14, "head": -34, "legF": 22, "kneeF": 30, "legB": -66, "kneeB": 26, "rootX": 6, "squash": 0.06, "headSq": 0.1, "twist": 6, "strAF": 0.1}),
+	Keys.k(0.24, [112, 4, 100], [-112, 22, 66], {"torso": 42, "spine": -12, "head": -44, "legF": 28, "kneeF": 30, "legB": -76, "kneeB": 18, "rootX": 9, "squash": 0.03, "twist": 7, "strAF": 0.06}, "out_quad"),
+	Keys.k(0.54, [52, 92, 118], [40, 78, 40], {"torso": 32, "spine": 26, "head": -4, "legF": 56, "kneeF": 62, "legB": -26, "kneeB": 20, "rootX": 6, "squash": -0.13, "headSq": -0.07, "twist": -2}, "in_quad"),
+	Keys.k(0.78, [30, 78, 108], [2, 70, 48], {"torso": 10, "spine": 8, "head": 0, "legF": 26, "kneeF": 20, "legB": -20, "kneeB": 10, "rootX": 2, "squash": 0.02}, "in_out_quad"),
+	{"t": 1.0, "p": {}, "e": "in_out_sine"},
+], {"lag": {"head": 0.05}})
+
+## The opening: the disc is already up there and he is looking after it. It comes down onto his finger, his knees take
+## it, it spins; then he has it by the rim and shows the dog who: that one! (An item of 0 in the free hand = the disc
+## stands on his finger, see _on_finger.)
+const OP_LAND := 0.30
+const OP_GRAB := 0.62
+static var C_HELLO: Array = Rig.clip(STANCE_T, [
+	Keys.k(0.0, [132, 14, 150], [-54, 20, 0], {"torso": -11, "spine": -13, "head": -20, "squash": 0.07, "legF": 14, "kneeF": 2, "legB": -15, "kneeB": 3, "rootX": -2}),
+	Keys.k(0.20, [126, 26, 160], [-62, 18, 0], {"torso": -12, "spine": -14, "head": -22, "squash": 0.09, "legF": 14, "kneeF": 0, "legB": -15, "kneeB": 1, "rootX": -2, "strAF": 0.08}, "in_out_sine"),
+	Keys.k(OP_LAND, [92, 62, 178], [-40, 30, 0], {"torso": 0, "spine": -2, "head": -12, "squash": 0.0, "legF": 22, "kneeF": 12, "legB": -18, "kneeB": 13}, "in_quad"),
+	Keys.k(0.37, [62, 56, 178], [-22, 44, 0], {"torso": 9, "spine": 8, "head": -7, "squash": -0.14, "legF": 36, "kneeF": 46, "legB": -25, "kneeB": 23}, "out_quad"),
+	Keys.k(0.48, [70, 40, 178], [-46, 84, 0], {"torso": -5, "spine": -5, "head": -4, "squash": 0.05, "legF": 17, "kneeF": 3, "legB": -16, "kneeB": 6, "rootX": -1}, "out_quad"),
+	Keys.k(0.56, [58, 58, 176], [-44, 86, 4], {"torso": -9, "spine": -8, "head": -2, "twist": -4, "squash": -0.05, "legF": 26, "kneeF": 8, "legB": -16, "kneeB": 24, "rootX": -6}, "in_out_sine"),
+	Keys.k(OP_GRAB, [60, 60, 120], [-40, 60, 40], {"torso": 4, "spine": 0, "head": -4, "twist": 0, "squash": -0.06, "legF": 40, "kneeF": 26, "legB": -22, "kneeB": 20, "rootX": 1}, "in_quad"),
+	Keys.k(0.68, [90, 2, 92], [-72, 30, 34], {"torso": 21, "spine": 9, "head": -17, "twist": 7, "hips": -3, "squash": 0.02, "legF": 48, "kneeF": 38, "legB": -38, "kneeB": 0, "rootX": 9, "strAF": 0.2}, "in_quad"),
+	Keys.k(0.82, [94, 4, 98], [-78, 32, 34], {"torso": 22, "spine": 9, "head": -18, "twist": 7, "hips": -3, "squash": -0.01, "legF": 48, "kneeF": 38, "legB": -38, "kneeB": 0, "rootX": 9, "strAF": 0.1}, "linear"),
+	{"t": 1.0, "p": {}, "e": "in_out_quad"},
+], {"lag": {"head": 0.03}})
+
+## The win gesture: up it goes, over his head, and he catches it behind his back without looking, the other arm thrown up,
+## one leg out: ta-dah. (The dog sits down by itself, and wags.)
+const W_TOSS := 0.15
+const W_CATCH := 0.37
+const W_OUT := 0.74
+static var C_WIN: Array = Rig.clip(STANCE_T, [
+	{"t": 0.0, "p": {}},
+	Keys.k(0.09, [22, 50, 74], [-24, 56, 40], {"torso": 12, "spine": 10, "head": 2, "squash": -0.12, "legF": 32, "kneeF": 36, "legB": -24, "kneeB": 18, "rootX": 1}, "out_quad"),
+	Keys.k(W_TOSS, [128, 12, 140], [-44, 40, 30], {"torso": -8, "spine": -8, "head": -12, "squash": 0.10, "legF": 16, "kneeF": 2, "legB": -16, "kneeB": 3, "rootX": -1, "strAF": 0.12}, "in_quad"),
+	Keys.k(0.25, [30, 20, -10], [62, 34, 26], {"torso": -4, "spine": -8, "head": -14, "twist": -3, "squash": 0.05, "legF": 20, "kneeF": 6, "legB": -18, "kneeB": 8, "rootX": -1}, "in_out_quad"),
+	Keys.k(W_CATCH, [-62, 26, -78], [128, 14, 60], {"torso": 11, "spine": -14, "head": -12, "twist": -7, "hips": 3, "squash": -0.08, "legF": 35, "kneeF": 2, "legB": -13, "kneeB": 35, "rootX": -7, "strAB": 0.16}, "in_quad"),
+	Keys.k(0.46, [-56, 34, -72], [134, 10, 60], {"torso": 5, "spine": -16, "head": -8, "twist": -8, "hips": 3, "squash": 0.04, "legF": 36, "kneeF": 1, "legB": -12, "kneeB": 36, "rootX": -7, "strAB": 0.08}, "out_back"),
+	Keys.k(W_OUT, [-58, 32, -74], [130, 13, 60], {"torso": 6, "spine": -15, "head": -9, "twist": -8, "hips": 3, "squash": 0.01, "legF": 36, "kneeF": 1, "legB": -12, "kneeB": 36, "rootX": -7, "strAB": 0.05}, "in_out_sine"),
+	Keys.k(0.88, [-6, 58, 30], [30, 60, 46], {"torso": 5, "spine": 2, "head": -2, "twist": -2, "squash": -0.04, "legF": 24, "kneeF": 12, "legB": -16, "kneeB": 12, "rootX": -2}, "in_out_quad"),
+	{"t": 1.0, "p": {}, "e": "out_quad"},
+], {"lag": {"head": 0.03}})
+# where the disc leaves his hand and comes back into it, from the clips themselves (scale 1, he looks along +x)
+static var AT_LAND: Vector2 = _hand_in(C_HELLO, OP_LAND) + Vector2(0.0, -3.4)
+static var AT_TOSS: Vector2 = _hand_in(C_WIN, W_TOSS)
+static var AT_CATCH: Vector2 = _hand_in(C_WIN, W_CATCH)
+
+
+static func _hand_in(clip: Array, t: float) -> Vector2:
+	var ps := Rig.new_pose()
+	var j := Rig.Joints.new()
+	Rig.sample(clip, t, ps)
+	Rig.solve(ps, j, 1.0)
+	return j.hand(true)
 
 ## 1. Forehand: the arm goes far back behind him, the weight with it; it comes through low and flicks out level.
 static var C_FORE: Array = Rig.clip(STANCE_T, [
@@ -191,6 +295,7 @@ var _weak_t: PackedFloat64Array = []   # ... and until when
 # the pack
 var _way: Vector2 = Vector2.UP    # where this whistle sends it
 var _paid: float = 0.0            # (전용) seconds this cast has given back
+var _steps: int = 0               # its paws, counted: which print is next (looks only)
 
 # the tail of the band: 0 = hanging .. 1 = blown back, on a loose spring behind the speed of his head
 var _wind: float = 0.0
@@ -218,6 +323,8 @@ func _init() -> void:
 	engage_range = 235.0
 	stance = STANCE_T
 	run_style = RUN_T
+	moves = {&"start": [M_START, 0.24], &"stop": [M_STOP, 0.66], &"turn": [M_TURN, 0.28], &"hurt_b": M_HURT_B, &"hurt_f": M_HURT_F}
+	handling = {"kick": 0.70, "accel": 1.1, "stop": 1.0}          # in no hurry, but never standing still
 	awaken_name = "훈련 대장"
 	awaken_title = "조련사 각성"
 	awaken_tagline = "강아지가 둘이 되고, 강아지 떼가 갔다가 돌아온다."
@@ -305,30 +412,143 @@ func update(p: Player, dt: float) -> void:
 		_wind = clampf(_wind + _wind_v * dt, -0.2, 1.2)
 
 
+func win_ready() -> bool:
+	return not _away()                       # first it has to come back
+
+
+func open_clip() -> Dictionary:
+	return open_move(&"tamer_open", C_HELLO, 0.95, {"events": [{"t": OP_LAND, "fn": _open_land}, {"t": 0.66, "fn": _open_point}]})
+
+
+func _open_land(_p: Player) -> void:
+	Sfx.play(&"ui_flip", 0.5, 1.5)
+
+
+func _open_point(p: Player) -> void:
+	Sfx.play(&"swing", 0.4, 1.3)
+	_fx_scratch(p.position + Vector2(-16.0 * float(p.facing), 2.0), float(p.facing), 26.0)
+
+
+func win_clip() -> Dictionary:
+	return win(&"tamer_win", C_WIN, 0.76, [W_CATCH, W_OUT], {"events": [{"t": W_TOSS, "fn": _win_toss}, {"t": W_CATCH, "fn": _win_catch}]})
+
+
+func _win_toss(_p: Player) -> void:
+	Sfx.play(&"swing", 0.35, 1.6)
+
+
+func _win_catch(p: Player) -> void:
+	Sfx.play(&"shield_up", 0.4, 1.7)
+	_fx_scratch(p.position + Vector2(20.0 * float(p.facing), 2.0), -float(p.facing), 24.0)
+
+
+# what he does while he waits, over and over (seconds): the disc goes round on his finger, and the dog gets its due
+const IDLE_T := 6.4
+static var ID_SPIN_U := PackedFloat32Array([0.9, 1.15, 1.45, 2.6, 2.95])
+static var ID_SPIN := PackedFloat32Array([0.0, -0.22, 1.0, 1.0, 0.0])
+static var ID_PAT_U := PackedFloat32Array([3.9, 4.35, 5.5, 5.95])
+static var ID_PAT := PackedFloat32Array([0.0, 1.0, 1.0, 0.0])
+
+
 func idle_pose(p: Player, out: PackedFloat32Array, time: float) -> void:
 	Rig.idle(out, stance, time, 1.0)
+	var u := fposmod(time, IDLE_T)
+	if p != null and (p.stop_frac() >= 0.0 or _away()):
+		pass
+	elif u > ID_SPIN_U[0] and u < 2.95:
+		var k := Rig.keyed(ID_SPIN_U, ID_SPIN, u)
+		out[Rig.ARM_F] = lerpf(stance[Rig.ARM_F], 64.0, k) + 3.0 * sin(u * 7.0) * maxf(k, 0.0)
+		out[Rig.ELBOW_F] = lerpf(stance[Rig.ELBOW_F], 40.0, k)
+		out[Rig.WEAPON_F] = lerpf(stance[Rig.WEAPON_F], 176.0 - 104.0, k)
+		out[Rig.HEAD] -= 7.0 * k
+		out[Rig.TORSO] -= 4.0 * k
+		out[Rig.WEAPON_B] = lerpf(52.0, 0.0, clampf(k * 1.3, 0.0, 1.0)) - out[Rig.ARM_B] - out[Rig.ELBOW_B]
+	elif u > ID_PAT_U[0] and u < 5.95 and _dog_there(p):
+		var k := smoothstep(0.0, 1.0, Rig.keyed(ID_PAT_U, ID_PAT, u))
+		Rig.plant(out, stance, -3.0 * k, 5.0 * k)
+		out[Rig.TORSO] = lerpf(out[Rig.TORSO], -7.0, k)
+		out[Rig.SPINE] = lerpf(out[Rig.SPINE], 9.0, k)
+		out[Rig.HEAD] = lerpf(out[Rig.HEAD], 13.0, k)
+		out[Rig.ARM_B] = lerpf(out[Rig.ARM_B], -33.0 + 6.5 * sin(u * 13.0), k)
+		out[Rig.ELBOW_B] = lerpf(out[Rig.ELBOW_B], 7.0 - 5.0 * sin(u * 13.0 - 0.8), k)
+		out[Rig.WEAPON_B] = 52.0 - out[Rig.ARM_B] - out[Rig.ELBOW_B]
 	if p != null:
 		_free_hand(out)
+
+
+## The dog sits beside him (in a picture of him it always does).
+func _dog_there(p: Player) -> bool:
+	if p == null:
+		return true
+	return not _dogs.is_empty() and is_instance_valid(_dogs[0]) and _dogs[0].sits()
 
 
 func run_pose(p: Player, out: PackedFloat32Array, phase: float) -> void:
-	Rig.run(out, stance, phase, run_style)
-	# the disc stays in front of him, the free arm swings
-	var s1 := sin(phase)
-	out[Rig.ARM_F] = stance[Rig.ARM_F] + 13.0 * s1
-	out[Rig.ELBOW_F] = stance[Rig.ELBOW_F] + 5.0 * s1
-	out[Rig.WEAPON_F] = stance[Rig.WEAPON_F] - 12.0 * s1
-	out[Rig.WEAPON_B] = 52.0 - out[Rig.ARM_B] - out[Rig.ELBOW_B]
+	Rig.copy(out, stance)
+	var c := phase * STEP_K / TAU
+	var pf := c - floorf(c)
+	var pb := pf + 0.5 if pf < 0.5 else pf - 0.5
+	var two := pf * 2.0 - floorf(pf * 2.0)                    # one step and its hop
+	var hip := Rig.keyed(HIP_U, HIP_H, two)
+	var side := cos(TAU * (pf - 0.08))
+	out[Rig.HIPS] = 2.4 * side
+	_skip_leg(out, true, pf, hip, 2.4 * side)
+	_skip_leg(out, false, pb, hip, -2.4 * side)
+	var up := cos(TAU * (two - 0.50))                          # 1 = at the top of the hop
+	var late := cos(TAU * (two - 0.62))
+	out[Rig.ROOT_Y] = Rig.STAND_H - hip
+	out[Rig.AIR] = 1.0
+	out[Rig.SQUASH] = 0.05 * cos(TAU * (two - 0.42))
+	out[Rig.TORSO] = 6.0 - 5.0 * up
+	out[Rig.SPINE] = 3.0 - 5.0 * late
+	out[Rig.TWIST] = -5.0 * side
+	out[Rig.HEAD] = -3.0 + 7.0 * cos(TAU * (pf - 0.20))        # to the tune
+	# the free arm: against the leg of its side, loose in the elbow, its hand last
+	out[Rig.ARM_B] = -6.0 + 56.0 * cos(TAU * (pf - 0.04))
+	out[Rig.ELBOW_B] = 26.0 + 24.0 * cos(TAU * (pf - 0.16))
+	if p != null and _away():
+		# both arms swing: there is nothing to carry
+		out[Rig.ARM_F] = 4.0 - 46.0 * cos(TAU * (pf - 0.04))
+		out[Rig.ELBOW_F] = 30.0 - 22.0 * cos(TAU * (pf - 0.16))
+		out[Rig.WEAPON_F] = 0.0
+		out[Rig.WEAPON_B] = 52.0 - out[Rig.ARM_B] - out[Rig.ELBOW_B]
+	else:
+		# the finger stays where it is while he goes up and down under it
+		out[Rig.ARM_F] = 62.0 + 7.0 * late - 0.4 * out[Rig.TORSO]      # (before his chest: his face stays free)
+		out[Rig.ELBOW_F] = 40.0 - 9.0 * late
+		out[Rig.WEAPON_F] = 176.0 - out[Rig.ARM_F] - out[Rig.ELBOW_F]
+		out[Rig.WEAPON_B] = -out[Rig.ARM_B] - out[Rig.ELBOW_B]
 	if p != null:
 		_free_hand(out)
+
+
+## One leg of the skip: step, hop on the same foot, and through with the knee up. On the floor it goes back exactly as
+## fast as the ground.
+static func _skip_leg(out: PackedFloat32Array, front: bool, ph: float, hip: float, hip_x: float) -> void:
+	var cyc: float = RUN_T.cycle_px
+	var x := SKIP_X1 - cyc * ph
+	var h := 0.0
+	if ph >= HOP_C:
+		var u := (ph - HOP_C) / (1.0 - HOP_C)
+		var off := SKIP_X2 - cyc * (HOP_C - HOP_B)
+		x = off + Rig.keyed(SW_U, SW_X, u) * ((SKIP_X1 - off) / 34.6)
+		h = maxf(Rig.keyed(SW_U, SW_H, u), 0.0)
+	elif ph >= HOP_B:
+		x = SKIP_X2 - cyc * (ph - HOP_B)
+	elif ph >= HOP_A:
+		var u := (ph - HOP_A) / (HOP_B - HOP_A)
+		x = lerpf(SKIP_X1 - cyc * HOP_A, SKIP_X2, smoothstep(0.0, 1.0, u))
+		h = 40.0 * u * (1.0 - u)
+	Rig.leg_ik(out, front, x - hip_x, hip - h)
 
 
 ## His throwing arm while the disc is out, reaching for it as it comes in, and giving under it as he has it.
 func _free_hand(out: PackedFloat32Array) -> void:
 	if _away():
 		var k := smoothstep(0.0, 1.0, _reach_k)
-		out[Rig.ARM_F] = lerpf(28.0, 74.0, k)
-		out[Rig.ELBOW_F] = lerpf(50.0, 12.0, k)
+		var run := out[Rig.AIR] > 0.5
+		out[Rig.ARM_F] = lerpf(out[Rig.ARM_F] if run else 28.0, 74.0, k)
+		out[Rig.ELBOW_F] = lerpf(out[Rig.ELBOW_F] if run else 50.0, 12.0, k)
 		out[Rig.WEAPON_F] = lerpf(16.0, 0.0, k)
 		out[Rig.TORSO] += 7.0 * k
 		out[Rig.TWIST] += 4.0 * k
@@ -391,6 +611,7 @@ func _throw_fore(p: Player) -> void:
 	_disc.hops = 0
 	_disc.length = _length(p)
 	_throw(p, p.aim)
+	_fx_fling(p, 2.3, 40.0)
 
 
 ## In a bow: it leaves beside the line to his target and crosses it there.
@@ -407,6 +628,7 @@ func _throw_back(p: Player) -> void:
 		var u := clampf(p.position.distance_to(t.position) / _disc.length, 0.12, 1.0)
 		d = d.rotated(atan2(_disc.bend * 4.0 * u * (1.0 - u), u * _disc.length))
 	_throw(p, d)
+	_fx_fling(p, -1.9, 44.0)
 
 
 func _throw(p: Player, d: Vector2) -> void:
@@ -436,6 +658,7 @@ func _throw_down(p: Player) -> void:
 	_disc.throw_down(p.position, _hand_at(), t, to)
 	Sfx.play(&"swing_heavy", 0.9, 1.2)
 	G.fx.kick(to - p.position, 2.4)
+	_fx_fling(p, -2.5, 48.0)
 
 
 func _disc_home() -> Vector2:
@@ -494,6 +717,7 @@ func _add_dog(p: Player, idx: int) -> Dog:
 	n.every = LEG_BITE_EVERY if _legacy_mode else BITE_EVERY
 	n.goal_fn = _dog_goal
 	n.on_bite = _dog_bite
+	n.on_jump = _fx_jump
 	n.position = n.at_side(p)
 	n.face = float(p.facing)
 	p.world.add_extra(n)
@@ -1000,22 +1224,53 @@ func _draw_held(ci: CanvasItem, j: Rig.Joints, behind: bool) -> void:
 	if hero and _away():
 		return
 	var r := Look.disc_r(_awake()) * j.s
+	var wf := win_frac(ci)
+	if _draw_toss(ci, j, r, wf, open_frac(ci), behind):
+		return
 	var d := j.weapon_dir(true)
 	var at := j.hand(true)
 	var k := clampf(rad_to_deg(absf(j.w_b)) / 90.0, 0.26, 1.0)
 	var c := at + d * r * Look.GRIP
 	var spin := atan2(d.y, d.x)
+	var fing := maxf(_fing if hero else 0.0, _on_finger(j))
+	if fing > 0.0:
+		# flat on the tip of his finger, wobbling a little
+		c = c.lerp(at + Vector2(0.0, -3.4 * j.s), fing)
+		d = d.lerp(Vector2(1.0, 0.07 * sin(G.t * 21.0)), fing)
+		d = d.normalized() if d.length_squared() > 0.01 else Vector2.RIGHT
+		k = lerpf(k, 0.27, fing)
+		spin += G.t * 26.0 * fing
 	if hero:
-		if _fing > 0.0:
-			# flat on the tip of his finger, wobbling a little
-			c = c.lerp(at + Vector2(0.0, -3.4 * j.s), _fing)
-			d = d.lerp(Vector2(1.0, 0.07 * sin(G.t * 21.0)), _fing).normalized()
-			k = lerpf(k, 0.27, _fing)
-			spin += G.t * 26.0 * _fing
 		r *= 1.0 + 0.2 * _pop * _pop
 	var head := j.p[Rig.J_HEAD]
-	if (c.y < head.y + 12.0 * j.s and c.x < head.x + 24.0 * j.s) == behind:
+	var back := c.y < head.y + 12.0 * j.s and c.x < head.x + (24.0 - 14.0 * fing) * j.s
+	if wf > W_CATCH:
+		back = c.x < j.p[Rig.J_HIP].x
+	if back == behind:
 		Look.disc(ci, c, r, d, k, spin)
+
+
+## 0 .. 1: how far the disc stands on his finger: said by the pose, the free hand's item turned down to 0.
+static func _on_finger(j: Rig.Joints) -> float:
+	return 1.0 - smoothstep(3.0, 17.0, rad_to_deg(absf(j.w_b)))
+
+
+## The disc on its way through the air above him in the opening (`op`) and the win gesture (`w`). true = it is up there.
+func _draw_toss(ci: CanvasItem, j: Rig.Joints, r: float, w: float, op: float, behind: bool) -> bool:
+	var c: Vector2
+	var u: float
+	if op >= 0.0 and op < OP_LAND:
+		u = op / OP_LAND
+		c = AT_LAND + Vector2(12.0 * (1.0 - u), -104.0 * (1.0 - u * u))
+	elif w > W_TOSS and w < W_CATCH:
+		u = (w - W_TOSS) / (W_CATCH - W_TOSS)
+		var o := 1.0 - u
+		c = AT_TOSS * (o * o) + Vector2(-12.0, -196.0) * (2.0 * o * u) + (AT_CATCH + Vector2(-8.0, 0.0)) * (u * u)
+	else:
+		return false
+	if behind:
+		Look.disc(ci, c * j.s, r, Vector2(1.0, 0.16 * sin(u * 9.0)).normalized(), 0.40 + 0.22 * sin(u * PI), u * 15.0)
+	return true
 
 
 ## In the air: flat, turning, its path behind it.
@@ -1023,14 +1278,12 @@ func _draw_disc(ci: CanvasItem, me: Node2D) -> void:
 	var n: Disc = me
 	var r := Look.disc_r(_awake() and not _legacy_mode)
 	var here := Vector2(n.off, -n.lift)
-	var tail := n.tail
-	var w := r * (0.8 if n.hops > 0 else 0.56)
 	var last := Disc.TAIL - 1
 	for i in last:
-		var a := tail[i] - n.position
-		var b := (tail[i + 1] - n.position) if i + 1 < last else here
-		if a.distance_squared_to(b) > 1.0:
-			Ink.taper(ci, a, b, w * float(i) / float(last), w * float(i + 1) / float(last), Pal.TAMER)
+		_tail[i] = n.tail[i] - n.position
+	_tail[last] = here
+	if _tail[0].distance_squared_to(here) > 900.0:
+		Brush.lay(ci, A_TRAIL, int(n.age * 13.0) % 3, 0, _tail, r * (2.5 if n.hops > 0 else 2.0), Pal.TAMER)
 	var tilt := Vector2(1.0, clampf(n.dir.y * signf(n.dir.x + 0.001) * 0.3, -0.3, 0.3)).normalized()
 	Look.disc(ci, here, r, tilt, 0.42, n.age * 30.0)
 
@@ -1042,53 +1295,118 @@ func draw_accessory(ci: CanvasItem, j: Rig.Joints) -> void:
 	Look.disc(ci, c, 9.5 * j.s, ax, 0.62, 0.5)
 
 
+# --- his own drawings (tools/fx/jobs/tamer.py): grass, teeth and the disc's long loops ---------------------------------
+static var A_HIT := Brush.art(&"tamer", &"hit")
+static var A_TRAIL := Brush.art(&"tamer", &"trail")
+static var A_FLING := Brush.art(&"tamer", &"fling")
+static var A_TURF := Brush.art(&"tamer", &"turf")
+static var A_SCRATCH := Brush.art(&"tamer", &"scratch")
+static var A_BITS := Brush.art(&"tamer", &"bits")
+static var A_TRACK := Brush.art(&"tamer", &"track")
+static var A_CALL := Brush.art(&"tamer", &"call")
+static var _tail: PackedVector2Array = _nine()
+
+
+static func _nine() -> PackedVector2Array:
+	var out := PackedVector2Array()
+	out.resize(Disc.TAIL)
+	return out
+
+
+## A number of its own for the i-th thing of a heap, 0 .. 1, the same every frame.
+static func _rag(i: int, k: float) -> float:
+	var x := sin(float(i) * 12.9898 + k * 78.233) * 43758.5453
+	return x - floorf(x)
+
+
 # --- effects (every G.fx call lives here) ---------------------------------------------------------------------------
 
-## Thrown down: a flat ring where it strikes the floor.
+## A foot or a paw pushes off to the side `way`: grass flies the other way.
+func _fx_scratch(at: Vector2, way: float, r: float) -> void:
+	G.fx.play(A_SCRATCH, at, Vector2(1.0 if way >= 0.0 else -1.0, 0.0), r, 0.2, {"col": Pal.TAMER, "flip": way < 0.0, "under": true})
+
+
+## The pull of his arm as he lets go: `from` = how far round it came (rad, + = from below).
+func _fx_fling(p: Player, from: float, r: float) -> void:
+	var side := 1.0 if p.aim.x >= 0.0 else -1.0
+	var ang := p.aim.angle()
+	G.fx.play_arc(A_FLING, p.to_world(p.j.p[Rig.J_SH]), r, ang + side * from, ang - side * signf(from) * 0.12, 40.0, 0.15,
+		{"col": Pal.TAMER, "follow": p, "under": true})
+	_fx_scratch(p.position - Vector2(12.0 * side, -2.0), side, 24.0)
+
+
+## Thrown down: the turf jumps up where it strikes the floor.
 func _fx_land(leg: int, me: Node2D) -> void:
-	var at := me.position
-	if leg == 0:
-		G.fx.ring(at, 14.0, 60.0, 0.18, Pal.TAMER, 6.0, 0.5)
-		G.fx.dust(at, 5, 150.0)
-	else:
-		G.fx.dust(at, 3, 110.0)
+	G.fx.play(A_TURF, me.position + Vector2(0.0, 6.0), Vector2.RIGHT, 62.0 if leg == 0 else 40.0, 0.3 if leg == 0 else 0.24, {"col": Pal.TAMER, "under": true})
 
 
-## The whistle: three strokes off his mouth.
+## The whistle: it shrills away from his mouth.
 func _fx_whistle(p: Player) -> void:
 	var f := float(p.facing)
+	G.fx.play(A_CALL, p.to_world(p.j.p[Rig.J_HEAD]) + Vector2(f * 17.0, 2.0), Vector2(f, -0.12).normalized(), 40.0, 0.28, {"col": Pal.TAMER, "flip": f < 0.0})
+
+
+## The pack: a paw's print stays for a moment where one of them trod, and grass flies up behind it.
+func _fx_step(at: Vector2, me: Node2D) -> void:
+	var n: Pack = me
+	_steps += 1
+	G.fx.play(A_TRACK, at, n.dir, 19.0, 0.42, {"col": Pal.TAMER, "ground": true, "hand": _steps % 2})
+	if _steps % 2 == 0:
+		_fx_scratch(at - n.dir * 16.0, n.face, 30.0)
+
+
+func _fx_run_over(e: Enemy, _d: Vector2) -> void:
+	G.fx.play(A_TURF, e.position + Vector2(0.0, 5.0), Vector2.RIGHT, 44.0, 0.28, {"col": Pal.TAMER, "under": true})
+
+
+## The dog pushes off for a leap.
+func _fx_jump(me: Node2D) -> void:
+	var n: Dog = me
+	_fx_scratch(n.position + Vector2(-10.0 * n.face, 0.0), n.face, 24.0)
+
+
+## Grass in the wind round `c`: blown in (r1 < r0) or away, every blade on a way of its own.
+func _fx_meadow(c: Vector2, r0: float, r1: float, n: int, size: float, life: float, sq: float) -> void:
 	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
-		var o := p.to_world(p.j.p[Rig.J_HEAD]) + Vector2(f * 16.0, 1.0)
-		var k := 1.0 - (1.0 - t) * (1.0 - t)
-		for i in 3:
-			var v := Vector2(f, 0.0).rotated((float(i) - 1.0) * 0.62)
-			Ink.taper(ci, o + v * lerpf(8.0, 26.0, t), o + v * lerpf(14.0, 42.0, k), 3.0, 5.4, Pal.TAMER), 0.2)
-
-
-func _fx_step(at: Vector2, _me: Node2D) -> void:
-	G.fx.dust(at, 2, 70.0)
-
-
-func _fx_run_over(e: Enemy, d: Vector2) -> void:
-	G.fx.sparks(e.chest(), d, 4, Pal.DARK, 420.0, 0.9, 0.2, 3.4)
+		var e := 1.0 - (1.0 - t) * (1.0 - t)
+		for i in n:
+			var a := TAU * (float(i) + 0.9 * _rag(i, 1.0)) / float(n) + e * (1.1 + 0.9 * _rag(i, 2.0))
+			var r := lerpf(r0, r1, e) * lerpf(0.55, 1.05, _rag(i, 3.0))
+			var q := c + Vector2(cos(a) * r, sin(a) * r * sq - 46.0 * sin(t * PI) * _rag(i, 4.0))
+			var s := size * lerpf(0.7, 1.2, _rag(i, 5.0)) * minf(1.0, minf(t * 8.0, (1.0 - t) * 5.0))
+			Brush.put(ci, A_BITS, i % 6, 0, q, Vector2.from_angle(a + t * (6.0 if i % 2 == 0 else -5.0)), s, Pal.TAMER)
+		, life, true)
 
 
 func _fx_cine_begin(p: Player) -> void:
 	G.fx.dim(0.6)
 	G.fx.letterbox(true)
 	G.fx.base_zoom = 1.25
-	G.fx.ring(p.position, 160.0, 24.0, 0.25, Pal.TAMER, 5.0)
+	_fx_meadow(p.position, 190.0, 34.0, 13, 17.0, 0.36, 0.4)
 
 
+## The band's end springs out of the hat like a line that was wound up in it.
 func _fx_cine_band(p: Player) -> void:
-	G.fx.burst(p.to_world(p.j.p[Rig.J_HEAD]), 44.0, Pal.TAMER, Pal.LIGHT, 0.16)
-	G.fx.sparks(p.to_world(p.j.p[Rig.J_HEAD]), Vector2(-float(p.facing), -0.4), 7, Pal.TAMER, 420.0, 1.4, 0.26, 4.0)
+	var f := float(p.facing)
+	G.fx.play(A_HIT, p.to_world(p.j.p[Rig.J_HEAD]) + Vector2(-f * 26.0, -18.0), Vector2(-f, -0.45).normalized(), 34.0, 0.28, {"col": Pal.TAMER, "under": true, "hand": 1})
 
 
+## Up with the disc: the wind goes round him, wider and wider, and takes the meadow with it.
 func _fx_cine_up(p: Player) -> void:
 	G.fx.base_zoom = 1.0
-	G.fx.ring(p.position, 30.0, 560.0, 0.34, Pal.TAMER, 12.0, 1.0)
-	G.fx.ring(p.position, 20.0, 380.0, 0.4, Pal.DARK, 6.0, 1.0)
+	var at := p.position + Vector2(0.0, -30.0)
+	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
+		var e := 1.0 - pow(1.0 - t, 2.2)
+		for i in 5:
+			var u := clampf((t - 0.05 * float(i)) / 0.8, 0.0, 1.0)
+			if u <= 0.0 or u >= 1.0:
+				continue
+			var a := TAU * (float(i) / 5.0 + 0.09 * _rag(i, 6.0)) + 2.6 * e
+			var r := lerpf(46.0, 330.0 + 170.0 * _rag(i, 7.0), 1.0 - pow(1.0 - u, 2.2))
+			Brush.arc(ci, A_TRAIL, int(t * 9.0 + float(i)) % 3, 0, at, r, a - lerpf(1.5, 0.7, u), a, 62.0 * (1.0 - 0.45 * u), Pal.TAMER)
+		, 0.5, true)
+	_fx_meadow(at, 40.0, 470.0, 24, 30.0, 0.62, 0.95)
+	G.fx.play(A_TURF, p.position + Vector2(0.0, 5.0), Vector2.RIGHT, 84.0, 0.34, {"col": Pal.TAMER, "under": true})
 	G.fx.shake(0.9)
 	G.fx.flash(Pal.LIGHT, 0.4, 0.2)
 	G.fx.dim(0.0)

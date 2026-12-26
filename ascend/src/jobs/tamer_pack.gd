@@ -16,6 +16,8 @@ const MAX := 9
 const RUN_IN := 420.0              # px it comes in from behind him, at most
 const LANE := 36.0                 # px a dog takes
 
+static var A_RUSH := Brush.art(&"tamer", &"rush")
+
 var dead: bool = false
 var on_hit: Callable = Callable()
 var on_step: Callable = Callable()
@@ -168,7 +170,7 @@ func _draw() -> void:
 		var i := _order[q]
 		var o := _at[i] - position
 		var w := o - dir * 30.0 - Vector2(0.0, 13.0)
-		Ink.taper(self, w - dir * (46.0 + 14.0 * float((i * 2) % 3)), w, 1.5, 6.0, Pal.TAMER)
+		Brush.line(self, A_RUSH, (int(_age * 14.0) + i) % 3, 0, w - dir * (74.0 + 26.0 * float((i * 2) % 3)), w, 20.0, Pal.TAMER)
 	for q in n:
 		var i := _order[q]
 		Look.dog_run(_ps, _ph[i], 1.0)

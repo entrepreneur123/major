@@ -88,10 +88,10 @@ const TABLE := {
 	&"magic": {"mark": [&"magic", &"hit"], "under": true, "size": 0.86, "plus": 0.0, "stop": 0.45, "kick": 0.45, "knock": 0.9, "squash": 0.7,
 		"way": &"along", "zoom": true, "shake": &"", "sfx": &"hit_magic", "heavy": &"heavy_magic", "buzz": [6]},
 	# a disc: it springs off again
-	&"tamer": {"mark": [&"tamer", &"hit"], "under": false, "size": 1.0, "plus": 0.0, "stop": 0.65, "kick": 0.8, "knock": 1.0, "squash": 1.2,
+	&"tamer": {"mark": [&"tamer", &"hit"], "under": false, "size": 0.84, "plus": 0.0, "stop": 0.65, "kick": 0.8, "knock": 1.0, "squash": 1.2,
 		"way": &"along", "zoom": true, "shake": &"", "sfx": &"hit_tamer", "heavy": &"heavy_tamer", "buzz": [10]},
 	# ... and his dog: snap, and it lets go
-	&"dog": {"mark": [&"tamer", &"bite"], "under": false, "size": 1.0, "plus": 0.0, "stop": 0.55, "kick": 0.5, "knock": 0.9, "squash": 0.8,
+	&"dog": {"mark": [&"tamer", &"bite"], "under": false, "size": 0.72, "plus": 0.0, "stop": 0.55, "kick": 0.5, "knock": 0.9, "squash": 0.8,
 		"way": &"along", "zoom": false, "shake": &"twitch", "sfx": &"bite_tamer", "heavy": &"bite_tamer", "buzz": [6]},
 }
 
