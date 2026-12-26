@@ -1307,7 +1307,7 @@ func _fx_key(p: Player, k: int) -> void:
 	# behind him: he is bent over the board, and nothing may cover his face
 	G.fx.play(A_PRESS, at, Vector2(0.62 * float(p.facing), -1.0).normalized(), 27.0 if k != K_B3B else 34.0, 0.14, {"under": true})
 	if k == K_B3B:
-		G.fx.dust(p.position + Vector2(10.0 * float(p.facing), 0.0), 4, 130.0)
+		G.fx.foot(&"stop", p.position, Vector2(float(p.facing), 0.0))
 		G.fx.shake(0.12)
 
 
@@ -1329,7 +1329,7 @@ func _fx_infect(e: Enemy) -> void:
 
 
 func _fx_quit_open(p: Player) -> void:
-	G.fx.dust(p.position, 3, 90.0)
+	G.fx.foot(&"start", p.position, Vector2(float(p.facing), 0.0))
 
 
 ## The lid is down: what was on the board is spat out on both sides of it.
@@ -1337,7 +1337,7 @@ func _fx_quit_shut(p: Player, n: int) -> void:
 	var fx := G.fx
 	var at := p.to_world(Vector2(22.0, -38.0))
 	fx.play(A_SHUT, at, Vector2(float(p.facing), 0.0), 56.0, 0.17, {"under": true, "flip": p.facing < 0})
-	fx.dust(p.position, 5, 150.0)
+	fx.foot(&"stop", p.position, Vector2(float(p.facing), 0.0))
 	fx.shake(0.35 if n > 0 else 0.15)
 	fx.kick(Vector2.DOWN, 6.0)
 	if n > 0:
@@ -1369,7 +1369,7 @@ func _fx_cine_grow(p: Player) -> void:
 	var at := p.to_world(Vector2(43.0, -50.0))
 	G.fx.play(A_BURST, at, Vector2(float(p.facing), 0.0), 62.0, 0.2, {"under": true, "flip": p.facing < 0})
 	G.fx.play(A_PRESS, at, Vector2(0.4 * float(p.facing), -1.0).normalized(), 44.0, 0.2, {"under": true})
-	G.fx.dust(p.position, 6, 150.0)
+	G.fx.foot(&"stop", p.position, Vector2(float(p.facing), 0.0))
 	G.fx.shake(0.4)
 
 

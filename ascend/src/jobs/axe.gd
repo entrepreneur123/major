@@ -1191,12 +1191,13 @@ static var A_EXECUTE := Brush.art(&"axe", &"execute")
 static var A_WAKE := Brush.art(&"axe", &"wake")
 static var A_CHUNK := Brush.art(&"axe", &"chunk")
 static var A_BREATH := Brush.art(&"axe", &"breath")
+static var A_CLODS := Brush.art(&"axe", &"start")
 
 
 func _fx_chop(p: Player, reach: float) -> void:
 	G.fx.slash(p.position + Vector2(0.0, -40.0), p.aim.angle() + 0.1 * float(p.facing), reach, 140.0,
 		{"col": Pal.AXE, "thick": 34.0 if _hot else 26.0, "life": 0.16, "sweep": float(p.facing), "squash": 0.9, "follow": p, "art": A_SWING})
-	G.fx.dust(p.position + p.aim * 40.0, 3, 100.0)
+	_clods(p.position + p.aim * 40.0, -p.aim.x, 26.0)
 
 
 func _fx_flat(p: Player, reach: float, way: float) -> void:
@@ -1206,7 +1207,6 @@ func _fx_flat(p: Player, reach: float, way: float) -> void:
 
 func _fx_slam(p: Player, at: Vector2, r: float) -> void:
 	_break(at, p.aim, r * (1.08 if _hot else 1.0), 0.24)
-	G.fx.dust(at, 5, 150.0)
 	G.fx.kick(Vector2.DOWN, 6.0)
 	Sfx.play(&"boss_slam", 0.5, 1.25)
 
@@ -1219,17 +1219,21 @@ func _break(at: Vector2, dir: Vector2, r: float, life: float) -> void:
 	G.fx.play(A_HEAVE, at + Vector2(0.0, 4.0), Vector2(face, 0.0), r * 0.62, life * 0.9, {"under": true, "flip": face < 0.0})
 
 
+## A piece of the floor his heel or his axe tears out, thrown back from the side `f` (never the round cloud everybody has).
+func _clods(at: Vector2, f: float, r: float) -> void:
+	G.fx.play(A_CLODS, at, Vector2(-1.0 if f < 0.0 else 1.0, 0.0), r, 0.18, {"under": true, "flip": f < 0.0})
+
+
 func _fx_raise(p: Player) -> void:
-	G.fx.dust(p.position, 4, 90.0)
+	_clods(p.position, float(p.facing), 30.0)
 
 
 func _fx_leap(p: Player) -> void:
-	G.fx.dust(p.position, 6, 150.0)
+	_clods(p.position + Vector2(-6.0 * float(p.facing), 0.0), float(p.facing), 42.0)
 
 
 func _fx_big(p: Player, at: Vector2, r: float) -> void:
 	_break(at, Vector2(p.facing, 0.0), r * 1.06, 0.27)
-	G.fx.dust(at, 8, 190.0)
 	G.fx.kick(Vector2.DOWN, 9.0)
 	G.fx.shake(0.4)
 	Sfx.play(&"boss_slam", 0.9, 1.0)
@@ -1271,7 +1275,6 @@ func _fx_cine_begin(p: Player) -> void:
 func _fx_cine_plant(p: Player) -> void:
 	var at := p.position + Vector2(p.facing * 26.0, 0.0)
 	_break(at, Vector2(p.facing, 0.0), 104.0, 0.26)
-	G.fx.dust(at, 6, 150.0)
 	G.fx.shake(0.35)
 
 
@@ -1285,7 +1288,6 @@ func _fx_cine_slam(p: Player) -> void:
 	G.fx.base_zoom = 1.0
 	_break(at, Vector2(p.facing, 0.0), 250.0, 0.32)
 	G.fx.custom(_scatter.bind(at, 60.0, 560.0, 21, 9), 0.38, true)
-	G.fx.dust(at, 12, 260.0)
 	G.fx.kick(Vector2.DOWN, 12.0)
 	G.fx.shake(0.9)
 	G.fx.flash(Pal.LIGHT, 0.4, 0.2)

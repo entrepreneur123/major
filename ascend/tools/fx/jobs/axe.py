@@ -23,49 +23,70 @@ def sliver(p, q, t, l, w, fill, lw=4.4):
     p.poly_ink([(q[0] + d[0] * l * a + n[0] * w * b, q[1] + d[1] * l * a + n[1] * w * b) for a, b in P], fill, lw)
 
 
+def billet(p, o, ang, side, l, w, lw=6.0, bark=COL, grain=True):
+    """One half of a log that has just been split, lying along `ang` from its narrow end o: bark on its outer side, white
+    torn wood on the inner one, its far end pulled out in splinters. side = -1 the upper half, 1 the lower one."""
+    R = p.rng.uniform
+    d = (math.cos(ang), math.sin(ang))
+    n = (-d[1] * side, d[0] * side)
+
+    def at(u, z):
+        return (o[0] + d[0] * l * u + n[0] * w * z, o[1] + d[1] * l * u + n[1] * w * z)
+    # the tear runs with the grain: long and straight, then a deep step, one long splinter that stands out
+    tear = [(-.02, .1), (.16, .02), (.2, .24), (.44, .12), (.5, -.2 + R(-.08, .08)), (.56, .2), (.8, .06), (.84, .22)]
+    end = [(1.0 + R(.0, .08), .04), (.9, .3), (1.05 + R(.0, .1), .46), (.92, .6), (.98 + R(-.03, .06), .84)]
+    out = [(.8, 1.0), (.45, 1.04), (.16, .84), (-.03, .5)]
+    p.poly_ink([at(*k) for k in tear + end + out], WHT, lw)
+    p.poly([at(.02, .46), at(.2, .66 + R(-.04, .04)), at(.42, .72), at(.6, .62), at(.9, .74), at(.97, .84)] + [at(*k) for k in out], bark)
+    if grain:
+        p.stroke([at(.1, .34), at(.34, .4)], lw * .8, INK, .4, .6, .12, n=24)
+        p.stroke([at(.62, .34), at(.86, .42)], lw * .7, INK, .5, .5, .12, n=24)
+
+
 def hit(f, v):
-    p = Page(370, 350, 40 * v + f, (146, 175))
+    """a log splits (the blow goes along +x): the wedge of the head is in · the wood opens before it, a long half and a
+    short one, whoever is hit stands in the gap · wider, chips to both sides · the halves tumble · splinters"""
+    p = Page(400, 420, 40 * v + f, (160, 210))
     x, y = p.c
-    b = 8 if v else 0
+    m = -1 if v else 1
+    R = p.rng.uniform
     if f == 0:
-        p.stroke([(x - 16, y - 124), (x + 16 + b, y - 24), (x - 2, y + 104)], 72, INK, .25, .5, .05)
-        p.stroke([(x - 10, y - 104), (x + 12 + b, y - 20), (x + 2, y + 78)], 36, WHT, .3, .5, .05)
+        p.stroke([(x - 104, y + 4 * m), (x - 20, y), (x + 78, y - 3 * m)], 96, INK, press=[(0, .7), (.12, 1), (.45, .7), (.8, .3), (1, .04)], rough=.07)
+        p.stroke([(x - 88, y + 4 * m), (x - 20, y), (x + 40, y - 2 * m)], 56, WHT, press=[(0, .6), (.14, 1), (.5, .7), (.85, .25), (1, .03)], rough=.08)
+        for a, r0, r1, w in ((-1.15, 58, 104, 21), (1.3, 56, 88, 15)):
+            p.dash(a * m, r0, r1, w, INK, head=.1, tail=.88)
     elif f in (1, 2):
         g = f - 1
-        p.stroke([(x - 22, y - 134), (x + 20 + b, y - 26), (x - 8, y + 124 + 8 * g)], 60 - 12 * g, INK, .22, .72, .07, dry=.35 + .3 * g, tines=5)
-        p.stroke([(x - 10, y - 108), (x + 16 + b, y - 22), (x + 2, y + 84)], 42 - 14 * g, COL, .35, .65, .07, dry=.2)
-        if g == 0:
-            p.stroke([(x - 2, y - 78), (x + 17 + b, y - 18), (x + 8, y + 40)], 13, WHT, .4, .6)
-        for i, (a, l) in enumerate(((-.62, 98), (-.05, 122), (.5, 92), (2.55, 70), (3.6, 78))):
-            a += p.rng.uniform(-.1, .1)
-            p.dash(a, 26 + 26 * g, l + 14 * g, 19 - 4 * g, INK, head=.1, tail=.9, dry=.3 * g)
-            if i < 3:
-                p.dash(a, 40 + 26 * g, l - 14 + 14 * g, 9, COL, head=.2, tail=.8)
+        t = .24 + .2 * g
+        billet(p, (x - 78 + 4 * g, y - (15 + 9 * g) * m), -t * m, -m, 214, 58 - 5 * g, 7, COL)
+        billet(p, (x - 60 + 4 * g, y + (17 + 10 * g) * m), (t + .1) * m, m, 158, 52 - 5 * g, 7, INK)
+        #     what the wedge throws out to both sides, never two alike
+        for i, (a, r, l, w, c) in enumerate(((-1.62, 138, 46, 16, WHT), (1.2, 142, 36, 13, COL), (-2.25, 130, 28, 11, INK), (2.4, 116, 24, 10, WHT))):
+            if g or i < 3:
+                sliver(p, polar((x, y), a * m, r + 22 * g), a * m + R(-.35, .35) + .5 * g, l, w, c, 4.6)
+        p.dash(.02 * m, 86 + 26 * g, 160 + 24 * g, 17 - 6 * g, INK, head=.12, tail=.85, dry=.3 + .5 * g)
     elif f == 3:
-        p.stroke([(x - 24, y - 134), (x + 22, y - 86), (x + 34, y - 26)], 32, INK, .3, .8, dry=.9, tines=4)
-        p.stroke([(x + 8, y + 24), (x - 2, y + 76), (x - 22, y + 122)], 28, INK, .2, .8, dry=.8, tines=3)
-        for i, (a, l, k) in enumerate(((-.74, 116, 40), (-.12, 140, 50), (.42, 116, 33), (.86, 100, 25), (2.5, 90, 28), (3.65, 96, 36))):
-            a += p.rng.uniform(-.09, .09)
-            sliver(p, polar((x, y), a, l), a + p.rng.uniform(-.55, .55), k, k * .3 + 4, COL if i % 2 else WHT)
+        billet(p, (x + 40, y - 78 * m), -.85 * m, -m, 108, 40, 6, COL)
+        billet(p, (x + 64, y + 62 * m), 1.05 * m, m, 84, 36, 6, INK, False)
+        for a, r, l, w, c in ((-.2, 160, 44, 15, WHT), (.3, 186, 30, 11, INK), (-1.9, 142, 40, 14, COL), (2.0, 132, 32, 12, WHT), (2.9, 118, 22, 9, INK)):
+            sliver(p, polar((x, y), a * m, r), a * m + R(-1, 1), l, w, c, 4.4)
     else:
-        p.stroke([(x - 8, y - 136), (x + 22, y - 112), (x + 36, y - 80)], 11, INK, .3, .8, dry=.9)
-        for i, (a, l, k) in enumerate(((-.78, 138, 24), (-.14, 164, 30), (.46, 134, 20), (2.45, 108, 17), (3.7, 114, 22))):
-            a += p.rng.uniform(-.09, .09)
-            sliver(p, polar((x, y), a, l), a + p.rng.uniform(-1.2, 1.2), k, k * .26 + 2, WHT if i % 2 else INK, 3.4)
+        for a, r, l, w, c in ((-.98, 172, 44, 15, COL), (.9, 158, 34, 13, WHT), (-.18, 200, 26, 9, WHT), (-1.95, 162, 24, 9, INK), (2.1, 150, 20, 8, WHT)):
+            sliver(p, polar((x, y), a * m, r), a * m + R(-1.3, 1.3), l, w, c, 3.8)
     return p
 
 
-
 def heap(p, blobs, lw=6.0, curls=()):
-    """Dust that rolls: a few lumps of very different size run together, flat where they sit on the floor."""
+    """Dust that rolls: one pull of a wide brush over every lump, thick where it sets off from the floor, torn where it
+    runs out; the paper is the dust. Never a closed bubble."""
     for x, y, r in blobs:
-        p.blot((x + lw * .3, y + lw * .4), r + lw, INK, .06, .88)
-        p.blot((x, y), r + lw * .9, INK, .06, .88)
-    for x, y, r in blobs:
-        p.blot((x, y), r, WHT, .06, .88)
+        k = p.rng.uniform(.9, 1.1)
+        way = [(x - r * 1.05, y + r * .62), (x - r * .86 * k, y - r * .3), (x - r * .1, y - r * .86 * k), (x + r * .78, y - r * .46), (x + r * 1.12, y + r * .3)]
+        p.poly([tuple(q) for q in curve(way, 24)] + [(x + r * .8, y + r * .62)], WHT)
+        p.stroke(way, lw * 2.3, INK, press=[(0, .25), (.14, .9), (.42, 1), (.72, .6), (1, .1)], rough=.16, dry=.6, tines=2, tail=.5, n=50)
     for i, a0, a1 in curls:
         x, y, r = blobs[i]
-        p.stroke(ring_pts((x, y), r * .62, a0, a1, .88), lw, INK, .3, .75, n=40)
+        p.stroke([(x - r * .4, y + r * .3), (x - r * .1, y - r * .22), (x + r * .42, y - r * .1)], lw * 1.1, INK, .3, .6, .12, dry=.5, n=30)
 
 
 # --- the blade's way ------------------------------------------------------------------------------------------
@@ -196,23 +217,31 @@ def heave(f, v):
         p.dash(3.38, 38, 96, 12, WHT, head=.25, tail=.75)
         p.dash(-.66, 40, 100, 10, COL, head=.25, tail=.75)
     elif f == 1:
-        heap(p, ((x + 46, y - 20, 24), (x + 92, y - 48, 46), (x + 142, y - 26, 30), (x + 178, y - 10, 13)), 6, ((1, 190, 400), (2, 250, 420)))
-        heap(p, ((x - 60, y - 16, 20), (x - 92, y - 26, 27), (x - 124, y - 9, 11)), 5.6, ((1, 150, 330),))
-        bit((x + 26, y - 112), 15, COL)
-        bit((x - 30, y - 80), 9, INK)
-        bit((x + 66, y - 136), 8, INK)
+        # earth and splinters stand up like a fountain that leans ahead: heavy near the blade, no two alike
+        for a, r0, r1, w, c in ((-.3, 58, 196, 40, INK), (-.62, 48, 176, 27, INK), (-1.0, 40, 138, 33, INK), (-1.5, 34, 92, 17, INK), (3.32, 46, 140, 29, INK), (3.84, 40, 104, 19, INK)):
+            p.dash(a, r0, r1, w, c, head=.3, tail=.7, dry=.5, bend=.09 if a > -1.6 and a < 1 else -.09)
+        for a, r0, r1, w in ((-.31, 84, 160, 20), (-1.0, 58, 108, 15), (3.33, 62, 112, 13)):
+            p.dash(a, r0, r1, w, WHT, head=.3, tail=.7, dry=.3, bend=.09 if a < 1 else -.09)
+        p.dash(-.63, 68, 138, 12, COL, head=.3, tail=.7, bend=.09)
+        sliver(p, (x + 84, y - 132), -1.0, 46, 17, WHT, 4.6)
+        bit((x + 26, y - 120), 14, COL)
+        bit((x - 62, y - 92), 9, INK)
     elif f == 2:
-        heap(p, ((x + 118, y - 66, 36), (x + 158, y - 44, 26), (x + 196, y - 18, 14)), 5.6, ((0, 150, 390), (1, 260, 430)))
-        heap(p, ((x - 112, y - 32, 19), (x - 136, y - 18, 11)), 5, ((0, 140, 340),))
-        p.stroke(ring_pts((x + 62, y - 26), 24, 150, 400), 8, INK, .4, .6, dry=.4)
-        p.stroke(ring_pts((x - 66, y - 16), 13, 170, 400), 6, INK, .4, .6, dry=.4)
-        bit((x + 30, y - 140), 10, COL)
-        bit((x - 50, y - 96), 7, INK)
+        # it hangs, dry, and the clods come down first
+        for a, r0, r1, w in ((-.34, 132, 212, 25), (-.7, 122, 186, 17), (-1.12, 100, 146, 19), (3.36, 98, 154, 18), (3.9, 84, 116, 11)):
+            p.dash(a, r0, r1, w, INK, head=.4, tail=.6, dry=1, bend=.14 if a < 1 else -.14)
+        sliver(p, (x + 118, y - 126), .2, 40, 15, WHT, 4.4)
+        sliver(p, (x - 84, y - 76), 2.2, 28, 11, COL, 4.2)
+        bit((x + 52, y - 148), 12, COL)
+        bit((x + 150, y - 34), 11, INK)
+        bit((x - 40, y - 112), 7, INK)
     else:
-        p.stroke(ring_pts((x + 150, y - 78), 24, 170, 410), 7.5, INK, .4, .6, dry=.6)
-        p.stroke(ring_pts((x + 206, y - 34), 13, 180, 420), 6, INK, .4, .6, dry=.4)
-        p.stroke(ring_pts((x - 134, y - 40), 14, 130, 360), 6, INK, .4, .6, dry=.5)
-        heap(p, ((x + 96, y - 24, 9), (x + 108, y - 18, 6)), 4.4)
+        for a, r0, r1, w in ((-.3, 196, 232, 11), (-.8, 172, 200, 8), (3.4, 150, 176, 8)):
+            p.dash(a, r0, r1, w, INK, head=.4, tail=.6, dry=1, bend=.14 if a < 1 else -.14)
+        sliver(p, (x + 142, y - 92), 1.1, 28, 11, WHT, 4)
+        bit((x + 70, y - 92), 9, COL)
+        bit((x + 166, y - 12), 8, INK)
+        bit((x - 100, y - 20), 7, INK)
     return p
 
 
@@ -274,11 +303,14 @@ def wake(f, v):
         p.stroke([(c[0] - 6, c[1] + 6), (c[0] + 7, c[1] - 30), (c[0] - 3, c[1] - 84)], 15, WHT, .3, .7, .2)
     elif f in (1, 2):
         g = f - 1
-        for a, r, l, w, col in B:
-            a += (.1 if a > -1.5 else -.12) * g
-            sliver(p, polar(c, a, r * (.62 + .36 * g)), a + g * R(-.2, .2), l * (1 - .24 * g), w * (1 - .12 * g), col, 6)
-        g2 = 1 - .4 * g
-        p.poly_ink([(c[0] - 40 * g2, c[1] + 22), (c[0] - 34 * g2, c[1] - 14), (c[0] - 15, c[1] + 1), (c[0] - 4, c[1] - 26 * g2), (c[0] + 11, c[1] - 1), (c[0] + 30 * g2, c[1] - 17), (c[0] + 42 * g2, c[1] + 20)], COL, 6)
+        #     boards out of the split trunk, their broken ends up: long ones and stumps, one over the other
+        for a, r0, l, w, col, side in ((-2.5, 30, 104, 40, INK, -1), (-.3, 44, 104, 40, COL, 1), (-.74, 34, 164, 50, INK, 1), (-1.84, 26, 140, 54, COL, -1), (-1.3, 22, 224, 64, COL, 1)):
+            a += (.13 if a > -1.5 else -.15) * g
+            billet(p, polar(c, a, r0 + 30 * g), a, side, l * (1 - .14 * g), w * (1 - .1 * g), 6.4, col, l > 130)
+        # the trunk it came out of: a low black tear across the foot of them
+        p.stroke([(c[0] - 92 + 24 * g, c[1] + 20), (c[0] - 20, c[1] + 6), (c[0] + 46, c[1] + 14), (c[0] + 104 - 26 * g, c[1] + 4)], 38 - 18 * g, INK, .3, .5, .2, dry=.4 + .5 * g, tines=3)
+        if not g:
+            p.stroke([(c[0] - 34, c[1] + 12), (c[0] + 22, c[1] + 8)], 8, COL, .4, .5, .2)
         if g:
             for a, r0, r1 in ((-1.62, 66, 104), (-.5, 60, 92), (-2.5, 60, 88)):
                 p.dash(a, r0, r1, 13, INK, tail=.85, dry=.5)
@@ -333,11 +365,11 @@ def start(f, v):
         p.stroke([(x - 6, y + 7), (x - 48, y + 5)], 13, INK, .2, .7, .2, dry=.7)
         rock((x - 100, y - 32), 15, 1.4, WHT)
         rock((x - 66, y - 44), 8, .2, COL)
-        heap(p, ((x - 34, y - 12, 15), (x - 18, y - 4, 10), (x - 54, y - 5, 9)), 4.6, ((0, 170, 330),))
+        heap(p, ((x - 36, y - 11, 16), (x - 14, y - 4, 10)), 4.6)
     else:
         rock((x - 128, y - 4), 12, 2.3, WHT)
         rock((x - 98, y - 4), 6, .4, INK)
-        p.stroke(ring_pts((x - 60, y - 14), 12, 150, 380), 5, INK, .4, .6, dry=.5)
+        p.stroke([(x - 78, y - 1), (x - 58, y - 9), (x - 34, y - 2)], 8, INK, .3, .7, .16, dry=.8, tines=2)
     return p
 
 
@@ -363,7 +395,7 @@ def stop(f, v):
     elif f == 1:
         p.stroke([(x - 88, y + 2), (x + 8, y + 2)], 13, INK, .7, .1, .2, dry=.7)
         p.stroke([(x - 50, y + 26), (x + 22, y + 25)], 10, INK, .7, .1, .2, dry=.7)
-        heap(p, ((x + 32, y - 18, 24), (x + 6, y - 6, 15), (x + 58, y - 6, 13)), 5, ((0, 180, 360),))
+        heap(p, ((x + 30, y - 17, 25), (x + 2, y - 6, 14)), 5)
         rock((x + 74, y - 40), 17, 1.2, WHT)
         rock((x + 98, y - 4), 14, .3, COL)
         rock((x + 108, y - 50), 7, .3, INK)
@@ -371,7 +403,7 @@ def stop(f, v):
         p.stroke([(x - 48, y + 2), (x - 2, y + 2)], 6, INK, .7, .1, .2, dry=.8)
         rock((x + 112, y - 8), 12, 2.2, WHT)
         rock((x + 134, y + 10), 9, .3, COL)
-        p.stroke(ring_pts((x + 62, y - 16), 17, 150, 390), 6, INK, .4, .6, dry=.5)
+        p.stroke([(x + 40, y - 2), (x + 66, y - 13), (x + 96, y - 3)], 9, INK, .3, .7, .16, dry=.8, tines=2)
     return p
 
 
