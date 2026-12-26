@@ -48,21 +48,19 @@ const AFFIXES: Array[StringName] = [&"swift", &"steel", &"split", &"volatile"]
 static var _cache: Dictionary = {}
 
 
+
+
 ## Stage scaling. Through the 18 designed stages HP grows slower than the hero's build does, so later
 ## stages are fought against MORE enemies rather than spongier ones (the formations ramp the
 ## head-count from 4 to ~27 at once). Past 18 the formation list loops and both curves steepen: that
-## is where a run is meant to end.
-## Every enemy hit is this much harder than the stage-1 numbers in DATA say. Health is not given back
-## between rounds any more, so this is the dial that decides how long a run lasts.
-const BASE_DMG := 1.8
-
-
+## is where a run is meant to end. Health is not given back between rounds, so dmg_scale is the dial
+## that decides how long a run lasts.
 static func hp_scale(stage: int) -> float:
-	return pow(1.07, mini(stage, 18) - 1) * pow(1.08, maxi(0, stage - 18)) * Tune.hp
+	return pow(1.07, mini(stage, 18) - 1) * pow(1.06, maxi(0, stage - 18)) * Tune.hp
 
 
 static func dmg_scale(stage: int) -> float:
-	return BASE_DMG * (1.0 + 0.075 * (mini(stage, 18) - 1) + 0.10 * maxi(0, stage - 18)) * Tune.dmg
+	return (0.70 + 0.07 * (mini(stage, 18) - 1) + 0.12 * maxi(0, stage - 18)) * Tune.dmg
 
 
 ## Formation role of a kind (see the header): &"front" | &"ranged" | &"special".

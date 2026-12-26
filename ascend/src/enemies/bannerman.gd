@@ -23,7 +23,7 @@ const JAB_RANGE := 96.0           # the hero this close ...
 const JAB_PRESS := 0.35           # ... for this long = cornered
 const JAB_STRIKE := 0.16
 const JAB_RECOVER := 1.0          # punish window: stuck in the lunge
-const JAB_CD := 2.4
+const JAB_CD := 2.4               # x Tune.tempo
 const JAB_KNOCK := 60.0
 
 var _aim: Vector2 = Vector2.RIGHT
@@ -65,6 +65,8 @@ func think(dt: float) -> void:
 	match state:
 		&"idle":
 			_reposition(dt)
+			if _moving:
+				intent = &"form"        # keeping behind the line it leads
 			if dist_to_player() <= JAB_RANGE:
 				_press_t = minf(_press_t + dt, 1.0)
 			else:
@@ -82,7 +84,7 @@ func think(dt: float) -> void:
 		&"recover":
 			if st >= JAB_RECOVER:
 				release_token()
-				_jab_ready = G.t + JAB_CD
+				_jab_ready = G.t + tempo(JAB_CD)
 				set_state(&"idle")
 
 
@@ -143,6 +145,17 @@ func _reposition(dt: float) -> void:
 		face_player()
 	elif absf(mv.x) > 0.2:
 		facing = 1 if mv.x > 0.0 else -1
+
+
+func plan(c: Telegraph) -> bool:
+	var v := to_player()
+	c.shape = Telegraph.Shape.SECTOR
+	c.pos = position
+	c.r = JAB_R
+	c.dir = v.normalized() if v.length() > 2.0 else Vector2(facing, 0.0)
+	c.half = deg_to_rad(JAB_HALF)
+	c.dur = JAB_WINDUP * windup_mul()
+	return true
 
 
 func _start_jab() -> void:

@@ -8,6 +8,9 @@ extends Enemy
 ##   RELOAD  2.2 s: it only drifts slowly to a new angle. This is the punish window.
 ## The aim cannot be flinched away (poise); killing or stunning the sniper cancels the shot.
 ## With the hero inside 160 px it never aims: it backs away at 120 px/s, so reaching it shuts it down.
+## Loaded and not its turn, it keeps sliding round the hero for an angle of its own (never on a friend's
+## line of fire: Enemy.spread_lane). From round 4 the line LEADS a walking hero when it locks (aim_lead,
+## at most LEAD x the 0.35 s lock): the cue means "change direction", not "keep going".
 
 const R_MIN := 420.0
 const R_MAX := 620.0
@@ -20,7 +23,8 @@ const TRACK := 0.9
 const LOCK := 0.35
 const STRIP_W := 26.0
 const SHOT_KNOCK := 90.0
-const RELOAD := 2.2
+const RELOAD := 2.2              # x Tune.tempo
+const LEAD := 0.9               # share of the lock the line is thrown ahead of a walking hero (x smart())
 const RELOAD_WALK := 0.55        # speed multiplier while reloading ("repositions slowly")
 const RECOIL := 0.3              # rooted after the shot
 const BEEPS := 3
@@ -71,6 +75,9 @@ func _think_idle(dt: float) -> void:
 		return
 	else:
 		_reposition(dt, RELOAD_WALK if G.t < _ready_at else 1.0)
+		spread_lane(dt)
+		if position.distance_squared_to(before) > 0.01:
+			intent = &"lane"
 	_step += position.distance_to(before) * 0.07
 
 
@@ -116,6 +123,14 @@ func _think_aim() -> void:
 	if left <= LOCK:
 		if not _locked:
 			_locked = true
+			var lead := aim_lead()
+			if lead > 0.0:
+				var av := world.player.position + world.player.vel * lead - t.pos
+				if av.length() > 1.0:
+					t.dir = av.normalized()
+					_aim = t.dir
+					_aim_len = _edge_len(t.pos, t.dir)
+					t.length = _aim_len
 			_fx_lock()
 		# rising tone: three beeps climbing in pitch across the lock
 		if _beeps < BEEPS and LOCK - left >= float(_beeps) * LOCK / float(BEEPS):
@@ -130,7 +145,7 @@ func _fired(landed: bool) -> void:
 	_tele = null
 	_locked = false
 	release_token()
-	_ready_at = G.t + RELOAD
+	_ready_at = G.t + tempo(RELOAD)
 	_drift = 1.0 if G.rng.randf() < 0.5 else -1.0
 	knockback(-_aim, 12.0)
 	set_state(&"recoil")
@@ -176,14 +191,31 @@ func _reposition(dt: float, mult: float) -> void:
 		return
 	# above the hero the camera shows less: hold a shorter range there
 	var inside := keep_range(dt, R_MIN, R_MAX if v.y > 0.0 else R_MAX_UP, mult, MAX_DX)
-	if inside and G.t < _ready_at and d > 1.0:
-		# reloading on a good spot: slide round the hero to a new angle
+	if inside and d > 1.0:
+		# on a good spot, reloading or waiting for its turn: slide round the hero to a new angle
 		var tang := v.orthogonal() / d * _drift
 		var nx := v.x + tang.x * 40.0
 		if absf(nx) > MAX_DX - 20.0 and absf(nx) > absf(v.x):
 			_drift = -_drift             # stay inside the hero's column
 			tang = -tang
 		position = Mx.clamp_to_rect(position + tang * move_speed() * mult * dt, Cfg.ARENA, Cfg.ARENA_PAD)
+
+
+func aim_lead() -> float:
+	return LOCK * LEAD * smart()
+
+
+func plan(c: Telegraph) -> bool:
+	var v := to_player()
+	c.shape = Telegraph.Shape.STRIP
+	c.pos = position
+	c.dir = v.normalized() if v.length() > 1.0 else Vector2(facing, 0.0)
+	c.length = _edge_len(position, c.dir)
+	c.width = STRIP_W
+	c.dur = maxf((TRACK + LOCK) * windup_mul(), 0.45)
+	c.track_mode = 2
+	c.track_until = maxf(c.dur - LOCK, 0.0)
+	return true
 
 
 ## Is it squeezed between the hero and the top / bottom wall while the other side has room?

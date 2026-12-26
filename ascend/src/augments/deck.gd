@@ -63,7 +63,7 @@ const STAT_CARDS: Array[Dictionary] = [
 	{"id": &"def", "name": "방어 강화", "group": "방", "build": "생존", "weight": 10.0, "glyph": "철",
 		"mods": [[&"def", 0.05, 0.08, 0.11]], "lines": ["받는 피해 -{0}%"]},
 	{"id": &"ls", "name": "처치 회복", "group": "방", "build": "생존", "weight": 10.0, "glyph": "흡",
-		"mods": [[&"kill_heal", 0.005, 0.008, 0.012]], "lines": ["처치할 때마다 체력 {0}% 회복"]},
+		"mods": [[&"kill_heal", 0.0006, 0.0009, 0.0013]], "lines": ["처치할 때마다 체력 {0}% 회복"]},
 	{"id": &"move", "name": "이동 속도 강화", "group": "유", "build": "기동", "weight": 7.0, "glyph": "풍",
 		"mods": [[&"move", 0.05, 0.07, 0.10]], "lines": ["이동 속도 +{0}%"]},
 	{"id": &"chain", "name": "처치 충전", "group": "유", "build": "스킬", "weight": 8.0, "glyph": "순",

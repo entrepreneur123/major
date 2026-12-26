@@ -38,7 +38,8 @@ const SWEEP_RANGE := 145.0
 const SWEEP_KNOCK := 180.0
 const SWEEP_DMG := 14.0 / 16.0
 const RECOVER := 1.4              # punish window after each attack
-const BETWEEN := 1.6              # end of a recovery → earliest next wind-up
+const BETWEEN := 1.6              # end of a recovery → earliest next wind-up (x Tune.tempo)
+const BID := 2.0                  # the wall goes first: seconds of waiting its size is worth to the director
 const STUN_MUL := 0.5
 const STOP_DIST := 76.0           # how close it walks (centre to centre)
 const STEP_LEN := 54.0            # px per footfall
@@ -52,6 +53,7 @@ var _aim: Vector2 = Vector2.RIGHT
 var _moving: bool = false
 var _walked: float = 0.0          # px walked in total (drives the walk cycle)
 var _stride: float = 0.0
+var _plan_turn: int = SLAM        # the attack it is asking the director for
 
 
 func setup() -> void:
@@ -94,6 +96,9 @@ func think(dt: float) -> void:
 				if _hover_t >= HOVER or (_wait_t > FAR_AFTER and d <= SLAM_FAR):
 					turn = SLAM
 					in_reach = true
+			_plan_turn = turn
+			if _moving:
+				intent = &"close"
 			if in_reach and want_token():
 				_hover_t = 0.0
 				if turn == SLAM:
@@ -110,8 +115,27 @@ func think(dt: float) -> void:
 			if st >= RECOVER:
 				release_token()
 				_wait_t = 0.0
-				_next_at = G.t + BETWEEN
+				_next_at = G.t + tempo(BETWEEN)
 				set_state(&"idle")
+
+
+func plan(c: Telegraph) -> bool:
+	c.pos = position
+	if _plan_turn == SLAM:
+		c.r = SLAM_R
+		c.dur = SLAM_WINDUP
+	else:
+		var v := to_player()
+		c.shape = Telegraph.Shape.SECTOR
+		c.r = SWEEP_R
+		c.dir = v.normalized() if v.length() > 2.0 else Vector2(facing, 0.0)
+		c.half = deg_to_rad(SWEEP_HALF)
+		c.dur = SWEEP_WINDUP
+	return true
+
+
+func bid_bonus() -> float:
+	return BID
 
 
 ## Walk straight at the hero. No separate(): the wall does not step aside, the others do.
@@ -178,6 +202,10 @@ func stun(sec: float) -> void:
 func on_death(_h: Hit) -> void:
 	Sfx.play(&"kill_big", 0.8, 0.8)
 	_fx_death()
+
+
+func ring_after() -> Vector2:
+	return Vector2(RING_SPEED, RING_MAX)
 
 
 # ======== LOOK ========

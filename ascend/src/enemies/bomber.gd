@@ -8,6 +8,9 @@ extends Enemy
 ## Counter-play: killed during the fuse = dud (no blast at all). A lit fuse cannot be flinched or
 ## stunned away (`poise`), but hits still SHOVE the bomb — fuse burning, circle and all — so it can
 ## be knocked out of reach or into a pack. Before it lights it is fragile and flinches like fodder.
+## It comes from the side the hero is NOT looking at: it runs a bow round to his back (FLANK px wide,
+## x Enemy.smart()) and goes straight in from there; close and not its turn, it keeps to his back
+## (Enemy.surround) instead of orbiting.
 
 const LIGHT_RANGE := 70.0
 const FUSE_TIME := 0.9
@@ -15,7 +18,9 @@ const BLAST_R := 85.0
 const ENEMY_DMG := 45.0        # stage-1 damage to other enemies (× h_scale)
 const PLAYER_KNOCK := 140.0
 const ENEMY_KNOCK := 120.0
-const ORBIT := 58.0            # ring it keeps while it waits for an attack token
+const ORBIT := 58.0            # how close it keeps (at his back) while it waits its turn
+const FLANK := 120.0           # the bow it runs round to his back is this wide (x smart())
+const FLANK_FROM := 130.0      # nearer than this it goes straight in
 
 var _tele: Telegraph = null
 var _beep_t: float = 0.0
@@ -55,11 +60,23 @@ func _think_idle(dt: float) -> void:
 		_light()
 		return
 	_moving = true
+	var k := smart()
 	if d > LIGHT_RANGE + 20.0:
-		walk_to(pl.position, dt)
+		var goal := pl.position
+		intent = &"close"
+		if k > 0.0 and d > FLANK_FROM and not behind_hero():
+			# in his sight: run the bow round to his back
+			var up := signf(position.y - pl.position.y)
+			if up == 0.0:
+				up = 1.0 if seed_id % 2 == 0 else -1.0
+			goal = Mx.clamp_to_rect(pl.position + Vector2(-float(pl.facing) * 70.0, up * FLANK) * k, Cfg.ARENA, Cfg.ARENA_PAD)
+			intent = &"flank"
+		walk_to(goal, dt)
 	else:
-		# close enough but not its turn: orbit just inside lighting range
-		circle_player(ORBIT, dt, 0.8)
+		# close enough but not its turn: stay at his back, a step inside lighting range
+		_moving = surround(dt, ORBIT, 0.8, 1.0 if k > 0.0 else 0.0) > 0.0
+		if _moving:
+			intent = &"flank"
 
 
 func _light() -> void:
@@ -72,6 +89,14 @@ func _light() -> void:
 	set_state(&"fuse")
 	Sfx.play(&"fuse", 0.8)
 	_fx_light()
+
+
+func plan(c: Telegraph) -> bool:
+	c.pos = position
+	c.r = BLAST_R
+	c.dur = FUSE_TIME * windup_mul()
+	c.follow = self
+	return true
 
 
 ## The fuse ran out (the warning circle already dealt with the hero): everything else inside

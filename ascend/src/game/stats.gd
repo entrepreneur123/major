@@ -35,7 +35,7 @@ const DEFAULT_BASE := {
 ## buckets stop at ×6 so that a deep run cannot turn one of them into the whole game (atk has no cap).
 const CAPS := {
 	&"aspd": 2.2, &"move": 400.0, &"def": 0.60, &"crit": 0.75, &"crit_dmg": 3.0, &"haste": 1.0,
-	&"lifesteal": 0.12, &"area": 1.8, &"regen": 0.02, &"dash_cdr": 0.5, &"kill_heal": 0.05, &"kill_cdr": 3.0,
+	&"lifesteal": 0.12, &"area": 1.8, &"regen": 0.02, &"dash_cdr": 0.5, &"kill_heal": 0.003, &"kill_cdr": 1.5,
 	&"skill_dmg": 6.0, &"proc_dmg": 6.0, &"big_dmg": 6.0,
 }
 const LABEL := {

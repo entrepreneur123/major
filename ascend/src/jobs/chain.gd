@@ -404,7 +404,7 @@ func _init() -> void:
 	tags = "중거리 / 광역 / 제압"
 	tagline = "멀리서 크게 휘둘러 쓸어버린다."
 	glyph = "사"
-	base_stats = {"max_hp": 105.0, "atk": 9.5, "aspd": 1.0, "move": 250.0, "def": 0.04, "crit": 0.08, "crit_dmg": 1.5}
+	base_stats = {"max_hp": 96.0, "atk": 9.5, "aspd": 1.0, "move": 250.0, "def": 0.04, "crit": 0.08, "crit_dmg": 1.5}
 	skill_label = "쇠사슬 폭풍"
 	skill_icon = &"chain_storm"
 	skill_cd = 9.0
@@ -1008,7 +1008,7 @@ func awaken(p: Player) -> void:
 		return
 	awakened = true
 	var s := p.stats
-	s.add_base(&"max_hp", 20.0)
+	s.add_base(&"max_hp", 90.0)
 	s.add_base(&"atk", float(s.base[&"atk"]) * 0.20)
 	s.add_base(&"aspd", 0.10)
 	s.add_base(&"area", 0.15)

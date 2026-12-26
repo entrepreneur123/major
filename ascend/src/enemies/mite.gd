@@ -6,6 +6,8 @@ extends Enemy
 ##
 ## Loop: swarm round the hero → with an attack token: dart in → bite (BITE_WINDUP warning circle
 ## BITE_R on ITSELF) → hop back HOP_BACK px → short rest → repeat.
+## Without a turn each takes its own place in a tight ring round him (Enemy.surround; from round 4 drawn
+## toward his back) instead of all running the same way round.
 ## Thrown state (right after the split): flies in an arc for the given air time and cannot be hit
 ## until it lands.
 
@@ -64,8 +66,9 @@ func think(dt: float) -> void:
 				set_state(&"dart")
 			elif d > SWARM_RING + 24.0:
 				walk_to(world.player.position, dt)
-			else:
-				circle_player(SWARM_RING, dt, 0.7)
+				intent = &"close"
+			elif surround(dt, SWARM_RING, 0.9, smart()) > 0.0:
+				intent = &"flank"
 		&"dart":
 			var left := walk_to(world.player.position, dt)
 			if left <= BITE_RANGE:
@@ -95,6 +98,14 @@ func think(dt: float) -> void:
 			if st >= REST:
 				set_state(&"idle")
 	_anim(dt)
+
+
+## The bite circle, where the dart will have taken it.
+func plan(c: Telegraph) -> bool:
+	c.pos = world.player.position
+	c.r = BITE_R
+	c.dur = BITE_WINDUP + minf(dist_to_player() / maxf(move_speed(), 1.0), DART_MAX)
+	return true
 
 
 func _land() -> void:

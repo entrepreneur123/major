@@ -39,7 +39,7 @@ const AWAKE_RUSH_TIME := 2.0      # ... for this long (it used to hand the dash 
 const ECHO_DELAY := 0.15
 const ECHO_MULT := 0.3
 const REFUND_STEP := 0.15
-const REFUND_CAP := 4.0
+const REFUND_CAP := 2.5
 
 const ISSEN_RANGE := 200.0        # target search
 const ISSEN_CAP := 200.0          # travel cap
@@ -231,7 +231,7 @@ func _init() -> void:
 	tags = "근접 / 암살 / 기동"
 	tagline = "빠르게 베고, 낙인을 터뜨린다."
 	glyph = "닌"
-	base_stats = {"max_hp": 85.0, "atk": 8.5, "aspd": 1.15, "move": 280.0, "def": 0.0, "crit": 0.15, "crit_dmg": 1.5}
+	base_stats = {"max_hp": 88.0, "atk": 8.5, "aspd": 1.15, "move": 280.0, "def": 0.0, "crit": 0.15, "crit_dmg": 1.5}
 	skill_label = "난무"
 	skill_icon = &"ninja_flurry"
 	skill_cd = 8.0

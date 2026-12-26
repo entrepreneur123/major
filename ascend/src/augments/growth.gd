@@ -5,7 +5,7 @@ class_name Growth
 ##   - applies the stats the hit pipeline does not read itself:
 ##       proc_dmg   × damage of every &"proc" / &"summon" / &"dot" hit (traits, prisms, blades)
 ##       big_dmg    × damage dealt to elites and bosses
-##       kill_heal  heal that fraction of max HP on every takedown (at most 5 % max HP per second)
+##       kill_heal  heal that fraction of max HP on every takedown (at most 1 % max HP per second)
 ##       kill_cdr   give that many seconds of skill / sub-skill cooldown back on every takedown
 ##   - emits &"takedown"(e: Enemy) on the player: a kill, or a boss losing another 8 % of its max HP.
 ##     Everything "per kill" in the growth system listens to it, so it keeps working in boss fights.
@@ -13,7 +13,8 @@ class_name Growth
 ##     halved at every stage start so it follows the build as it changes. The Deck reads it through
 ##     fit() to lean hands toward the build.
 ##   - shows stat picks: each stat that cards have raised gets a small cue on the action it improves,
-##     in four steps (0 none, 1 from +10 %, 2 from +45 %, 3 from +95 %). See the LOOK section.
+##     in four steps (0 none, 1 from the first card, 2 from about two 희귀 cards, 3 from about four:
+##     +4 % / +18 % / +38 % of an attack-sized stat, see _rank and _levels). See the LOOK section.
 ##
 ## attach(p) is idempotent and cheap; the Deck calls it before every hand and every pick. Job changes
 ## keep the hooks; the Director's run reset clears them together with p.vars.
@@ -24,7 +25,7 @@ class_name Growth
 const OWNER := &"growth"
 const BOSS_STEP := 0.08             # a boss losing this much of its max HP counts as one takedown
 const BOSS_STEPS_PER_HIT := 3       # one hit never counts as more than this many
-const HEAL_PER_SEC := 0.05          # kill_heal budget: fraction of max HP per second
+const HEAL_PER_SEC := 0.01          # kill_heal budget: fraction of max HP per second
 const DECAY := 0.5                  # the meter keeps this much of itself at every stage start
 const METER_MIN := 30.0             # damage (in ATK) the meter needs before it says anything
 const FIT_UNKNOWN := 0.3
@@ -277,11 +278,11 @@ static func _takedown(p: Player, st: State, e: Enemy) -> void:
 
 
 static func _rank(gain: float) -> int:
-	if gain < 0.10:
+	if gain < 0.04:
 		return 0
-	if gain < 0.45:
+	if gain < 0.18:
 		return 1
-	return 2 if gain < 0.95 else 3
+	return 2 if gain < 0.38 else 3
 
 
 ## Cue levels follow what CARDS have added (not buffs, not the job).
@@ -292,15 +293,15 @@ static func _levels(p: Player, st: State) -> void:
 	st.mods_n = s.mods.size()
 	st.lv_atk = _rank(s.card_gain(&"atk"))
 	st.lv_aspd = _rank(s.card_gain(&"aspd"))
-	st.lv_crit = _rank(s.card_gain(&"crit") * 2.0)
+	st.lv_crit = _rank(s.card_gain(&"crit") * 1.1)
 	st.lv_area = _rank(s.card_gain(&"area"))
-	st.lv_skill = _rank(s.card_gain(&"skill_dmg") * 0.6)
-	st.lv_proc = _rank(s.card_gain(&"proc_dmg") * 0.6)
-	st.lv_big = _rank(s.card_gain(&"big_dmg") * 0.6)
-	st.lv_def = _rank(s.card_gain(&"def") * 1.5)
-	st.lv_move = _rank(s.card_gain(&"move") * 2.0)
-	st.lv_heal = _rank(s.card_gain(&"kill_heal") * 20.0)
-	st.lv_chain = _rank(s.card_gain(&"kill_cdr") * 0.35)
+	st.lv_skill = _rank(s.card_gain(&"skill_dmg") * 0.45)
+	st.lv_proc = _rank(s.card_gain(&"proc_dmg") * 0.45)
+	st.lv_big = _rank(s.card_gain(&"big_dmg") * 0.45)
+	st.lv_def = _rank(s.card_gain(&"def") * 1.1)
+	st.lv_move = _rank(s.card_gain(&"move") * 1.3)
+	st.lv_heal = _rank(s.card_gain(&"kill_heal") * 75.0)
+	st.lv_chain = _rank(s.card_gain(&"kill_cdr") * 0.22)
 
 
 ## True at most once per `gap` world seconds for each cue id.

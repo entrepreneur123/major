@@ -122,7 +122,7 @@ const FRENZY_TIME := 4.0
 const CHARGE_REFUND := 1.0
 # 결정 방벽
 const BARRIER_WAIT := 7.0
-const BARRIER_FRAC := 0.18
+const BARRIER_FRAC := 0.08
 const BARRIER_R := 150.0            # × area
 const BARRIER_MULT := 2.0
 const BARRIER_STUN := 0.5

@@ -17,6 +17,10 @@ extends Actor
 ##   the ground, damage the player if it is inside when the windup ends, then call `then`.
 ##   Regular enemies must hold an attack token before starting a windup: if want_token(): ...
 ##   (the base class releases it on flinch / death; call release_token() when the attack is over).
+##   Describe the attack you are about to ask for in plan(): the director only lets it through if the
+##   hero can still walk out of it together with everything already on the ground (World: "the law").
+##   WAITING IS FIGHTING: an enemy that may not attack yet takes a place (surround), steps off a
+##   friend's line of fire (spread_lane), feints (feint_step) — and says so in `intent`.
 ##   Minimum windup 0.45 s (bosses 0.55 s). Every attack must be escapable by walking.
 ##   Sequencing: after(sec, func) runs later on the world clock and is skipped if this enemy died.
 ##   Body colours: Pal.ENEMY body (tint()), Pal.LIGHT details, Pal.DANGER only for the dangerous bit.
@@ -50,6 +54,21 @@ const LEASH_HOLD := 6.0              # a leash starts to lengthen this long afte
 const LEASH_GROW := 30.0             # ... by this many px per second ...
 const LEASH_MAX := 3.0               # ... up to this many times its length: it keeps to its part of the court
 const SAFE_R := 120.0                # nothing arrives closer to the hero than this
+const SMART_FROM := 4                # rounds 1-3 teach: no kind shows any of its cleverness before this round
+const SMART_FULL := 14               # ... and all of it from this one (smart() grows evenly in between)
+const FLINCH_LOCK := 0.6             # rounds 1-3: a hit buys this many seconds without an attack from that body
+const FLINCH_LOCK_LATE := 0.45       # ... SMART_FROM: this, shrinking by 0.02 a round ...
+const FLINCH_LOCK_MIN := 0.25        # ... down to the flinch itself
+const GRIT_HITS := 3                 # juggled this many times in a row, it grits its teeth: for GRIT_TIME no hit keeps
+const GRIT_HITS_LATE := 2            #   it from asking for its turn (2 hits from round 9); from SMART_FROM on that
+                                     #   attack cannot be knocked out of its hands either (committed())
+const GRIT_WINDOW := 1.6             # hits further apart than this are not "in a row"
+const GRIT_TIME := 2.0               # how long the grit lasts if it finds no opening
+const BUSY_AFTER := 1.1              # not hit for this long = the hero is busy with someone else (round 4; less later)
+const BUSY_AFTER_EARLY := 1.6        # ... the same in rounds 1-3
+const RING_EVERY := 4                # ring_move(): steps between two looks at the neighbours
+const FEINT_TIME := 0.34             # a feint: a quick half step at the hero and back
+const FEINT_REACH := 24.0
 
 var kind: StringName = &""
 var title: String = ""
@@ -74,7 +93,21 @@ var st: float = 0.0
 var token: bool = false
 var token_ranged: bool = false
 var token_charge: bool = false
+var token_spent: bool = false        # its warning has fired: it still holds the turn (its attack is running) but no wind-up slot
+var token_at: float = 0.0            # when the turn was given
+var last_atk_at: float = 0.0         # when it last started an attack (the director gives the turn to who waited longest)
 var no_token_until: float = 0.0
+var intent: StringName = &""         # what it is doing while it is NOT attacking: &"close" closing in, &"flank" taking
+                                     # its place round the hero, &"feint", &"lane" opening / holding a line of fire,
+                                     # &"guard" covering a friend, &"form" back to the line, &"prowl" — or &"" / &"wait":
+                                     # nothing on purpose. Reset every tick; think() sets it. Read by test/aiprobe.gd.
+var grit_until: float = 0.0          # > G.t: it has been juggled enough (see GRIT_HITS)
+var _flinches: int = 0
+var _flinch_at: float = -99.0
+var _feint_t: float = -1.0
+var _feint_next: float = 0.0
+var _slide: float = 0.0
+var _slide_frame: int = -99
 var stagger_t: float = 0.0
 var hp_bar_until: float = 0.0
 var dying_t: float = -1.0            # >= 0: dying (swells, then bursts)
@@ -109,6 +142,15 @@ var _march_phase: float = 0.0
 var _drop_h: float = 0.0             # DROP arrival: the height it falls from, and the seconds since it began
 var _drop_t: float = 0.0
 var _arrived: bool = false           # the spawn delay is over and the arrival has begun
+
+# What comes AFTER a warning, for whoever has to judge whether the hero can still walk out (Escape,
+# the bot, the probes). A kind that has such a thing overrides the three accessors below / sets lane_*.
+var lane_on: bool = false            # true while this body itself is rushing down a lane (a charge in flight)
+var lane_from: Vector2 = Vector2.ZERO
+var lane_dir: Vector2 = Vector2.RIGHT
+var lane_len: float = 0.0
+var lane_w: float = 0.0
+var lane_t0: float = 0.0             # world time it left lane_from
 
 var _stacks: Dictionary = {}         # id -> {"n": int, "until": float, "max": int}
 var _vuln: Dictionary = {}           # id -> {"add": float, "until": float}
@@ -160,6 +202,46 @@ func on_march(_dt: float, px: float) -> void:
 	z = k * 12.0
 	vz = 0.0
 	squash = Vector2(1.1 - 0.17 * k, 0.9 + 0.21 * k)
+
+
+## px/s of whatever travels down this kind's STRIP once the warning has fired (its own body, a stone).
+## 0 = nothing does: the strip itself is the hit, at the moment it fires.
+func lane_speed() -> float:
+	return 0.0
+
+
+## (speed px/s, r_max px) of the shockwave this kind's CIRCLE throws when it fires; ZERO = none.
+func ring_after() -> Vector2:
+	return Vector2.ZERO
+
+
+## px/s it keeps closing on the hero while a warning that FOLLOWS it winds up (0 = it stands).
+func creep_speed() -> float:
+	return 0.0
+
+
+## Seconds of the hero's own movement a tracking aim line is thrown AHEAD by when it locks (0 = it locks
+## on him). Whoever predicts a lock (Escape, the bot) reads it here.
+func aim_lead() -> float:
+	return 0.0
+
+
+## The attack this enemy would start if the director gave it the turn NOW: fill `c` (shape, pos, r / dir,
+## half / length, width, dur, and track_mode + track_until or follow where the real warning has them) and
+## return true. The director asks this inside want_token() and refuses the turn if the hero could not walk
+## out of it. false = nothing to describe (then only what is already on the ground is judged).
+func plan(_c: Telegraph) -> bool:
+	return false
+
+
+## Whose turn is it? The highest bid among those who ask gets the next wind-up: who has waited longest,
+## plus bid_bonus() of the kind.
+func bid() -> float:
+	return minf(G.t - last_atk_at, 6.0) + float(seed_id % 9) * 0.04 + bid_bonus()
+
+
+func bid_bonus() -> float:
+	return 0.0
 
 
 # --- helpers for subclasses ---------------------------------------------------------------------------
@@ -273,6 +355,145 @@ func keep_range(dt: float, d_min: float, d_max: float, speed_mult: float = 1.0, 
 	return inside
 
 
+## How much of its cleverness a kind shows: 0 in rounds 1-3 (they teach), growing to 1 at round SMART_FULL.
+func smart() -> float:
+	return clampf(float(world.stage - SMART_FROM + 1) / float(SMART_FULL - SMART_FROM + 1), 0.0, 1.0)
+
+
+## One of the kind's own cooldowns, on the difficulty's tempo dial (Tune.tempo; wind-ups never shrink).
+func tempo(sec: float) -> float:
+	return sec * Tune.tempo
+
+
+## True when the hero's back is turned to this body (he looks left or right; the back is the other side).
+func behind_hero() -> bool:
+	return (position.x - world.player.position.x) * float(world.player.facing) < -8.0
+
+
+## The step that takes this body to ITS PLACE in the ring round the hero (unit length at most; ZERO = it
+## stands on it): `ring` px from him, and along the ring away from the others that crowd it, so a pack
+## wraps the hero instead of queueing behind each other. `back` (0..1) draws the place toward his back.
+func ring_move(ring: float, back: float = 0.0) -> Vector2:
+	var pp := world.player.position
+	var v := position - pp
+	var d := v.length()
+	if d < 1.0:
+		v = Vector2.RIGHT.rotated(float(seed_id % 628) * 0.01)
+		d = 1.0
+	var n := v / d
+	# who stands on its side of the hero is looked up every RING_EVERY-th step only (each body on a step of
+	# its own), so a waiting crowd costs a fraction of one separate() pass
+	if (G.frame + seed_id) % RING_EVERY == 0 or G.frame - _slide_frame > RING_EVERY:
+		_slide_frame = G.frame
+		_slide = 0.0
+		for o: Enemy in world.enemies:
+			if o == self or o.dead or o.posted:
+				continue
+			var ov := o.position - pp
+			var od := ov.length()
+			if od > ring + 90.0 or od < 1.0:
+				continue
+			var along := n.dot(ov) / od
+			if along > 0.5:
+				var side := n.x * ov.y - n.y * ov.x
+				if absf(side) < 0.5:
+					side = 1.0 if seed_id < o.seed_id else -1.0
+				_slide -= signf(side) * (along - 0.5) * 2.0
+	var slide := _slide
+	if back > 0.0:
+		var bx := -float(world.player.facing)
+		slide += back * 0.7 * signf(-n.y * bx) * (1.0 - n.x * bx) * 0.5
+	slide = clampf(slide, -1.0, 1.0)
+	var radial := clampf((ring - d) / 36.0, -1.0, 1.0)
+	if absf(radial) < 0.2 and absf(slide) < 0.22:
+		return Vector2.ZERO
+	return (n * radial + Vector2(-n.y, n.x) * slide).limit_length(1.0)
+
+
+## Waiting without a turn, the melee way: walk to its place round the hero (ring_move). Returns the px moved.
+func surround(dt: float, ring: float, speed_mult: float = 0.8, back: float = 0.0) -> float:
+	var mv := ring_move(ring, back)
+	face_player()
+	if mv == Vector2.ZERO:
+		separate(dt)
+		return 0.0
+	var from := position
+	position += mv * move_speed() * speed_mult * dt
+	separate(dt)
+	return position.distance_to(from)
+
+
+## On its place and still no turn: every second or two a quick half step at the hero and back. It hurts
+## nobody (no warning = no attack); it keeps the ring alive and the hero honest. true while one runs.
+func feint_step(dt: float) -> bool:
+	if _feint_t < 0.0:
+		if G.t < _feint_next:
+			return false
+		_feint_t = 0.0
+	var v := to_player()
+	var d := v.length()
+	var go := 1.0 if _feint_t < FEINT_TIME * 0.5 else -1.0
+	if d > 1.0 and (go < 0.0 or d > radius + Cfg.PLAYER_RADIUS + 10.0):
+		position += v / d * go * (FEINT_REACH / (FEINT_TIME * 0.5)) * dt
+	_feint_t += dt
+	if _feint_t >= FEINT_TIME:
+		_feint_t = -1.0
+		_feint_next = G.t + 1.0 + float((seed_id + int(G.t * 7.0)) % 11) * 0.12
+	return true
+
+
+## Waiting without a turn, the ranged way: if a friend that also fights from range stands on nearly the
+## same line to the hero, step sideways off it, so two lines of fire never lie on top of each other and
+## the hero has to read each. Returns true while it moves.
+func spread_lane(dt: float, min_deg: float = 28.0, speed_mult: float = 0.7) -> bool:
+	var pp := world.player.position
+	var v := position - pp
+	var d := v.length()
+	if d < 40.0:
+		return false
+	var n := v / d
+	var lim := cos(deg_to_rad(min_deg))
+	var slide := 0.0
+	for o: Enemy in world.enemies:
+		if o == self or o.dead or o.posted or EnemyDB.role(o.kind) != &"ranged":
+			continue
+		var ov := o.position - pp
+		var od := ov.length()
+		if od < 40.0:
+			continue
+		if n.dot(ov) / od > lim:
+			var side := n.x * ov.y - n.y * ov.x
+			if absf(side) < 0.5:
+				side = 1.0 if seed_id < o.seed_id else -1.0
+			slide -= signf(side)
+	if slide == 0.0:
+		return false
+	var to := leashed(Mx.clamp_to_rect(position + Vector2(-n.y, n.x) * signf(slide) * move_speed() * speed_mult * dt, Cfg.ARENA, Cfg.ARENA_PAD + 20.0))
+	if to.distance_squared_to(position) < 0.01:
+		return false
+	position = to
+	face_player()
+	return true
+
+
+## Seconds after a flinch before it may ask for a turn again.
+func flinch_lock() -> float:
+	if world.stage < SMART_FROM:
+		return FLINCH_LOCK
+	return maxf(FLINCH_LOCK_MIN, (FLINCH_LOCK_LATE - 0.02 * float(world.stage - SMART_FROM)) * Tune.tempo)
+
+
+## Will the wind-up it starts now be carried through, whatever hits it? In rounds 1-3 never (a hit always
+## stops fodder). Later: when it has been juggled enough (grit), or when the hero has not touched it for a
+## while — he is busy with someone else, and that is when it commits.
+func committed() -> bool:
+	if G.t < grit_until:
+		return true
+	if world.stage < SMART_FROM:
+		return G.t - _flinch_at > BUSY_AFTER_EARLY
+	return G.t - _flinch_at > maxf(0.35, BUSY_AFTER - 0.08 * float(world.stage - SMART_FROM))
+
+
 ## Ask the attack director for a token. Bosses always get one.
 func want_token(ranged: bool = false, charge: bool = false) -> bool:
 	if token:
@@ -323,8 +544,10 @@ func _make_tele(windup: float, amount: float, opts: Dictionary) -> Telegraph:
 	t.silent = opts.get("silent", false)
 	telegraphs.append(t)
 	world.add_telegraph(t)
-	if is_elite or poise or world.stage >= 12 or banner_buffed():
+	last_atk_at = G.t
+	if is_elite or poise or world.stage >= 12 or banner_buffed() or committed():
 		armor_until = maxf(armor_until, G.t + t.dur)
+	grit_until = 0.0
 	flash = 0.08
 	pop_squash(0.9, 1.1)
 	return t
@@ -515,10 +738,21 @@ func stun(sec: float) -> void:
 func flinch(dur: float = FLINCH_TIME) -> void:
 	if armored() or no_flinch or is_boss:
 		return
+	if token:
+		world.token_wasted(self)         # the turn it held came to nothing: the crowd gets (part of) it back
 	cancel_telegraphs()
 	release_token()
 	stagger_t = maxf(stagger_t, dur)
-	no_token_until = G.t + 0.8
+	var lock := flinch_lock()
+	_flinches = _flinches + 1 if G.t - _flinch_at <= GRIT_WINDOW else 1
+	if _flinches >= (GRIT_HITS if world.stage < 9 else GRIT_HITS_LATE):
+		_flinches = 0
+		grit_until = G.t + GRIT_TIME
+	if G.t < grit_until:
+		lock = dur                       # juggled enough: it answers as soon as it has its feet back
+	_flinch_at = G.t
+	_feint_t = -1.0
+	no_token_until = G.t + lock
 	set_state(&"idle")
 	on_flinch()
 
@@ -648,6 +882,7 @@ func tick(dt: float) -> void:
 		pass
 	else:
 		var y0 := position.y
+		intent = &""
 		think(dt)
 		_stay_under_top(y0)
 	off_screen_t = 0.0 if world.on_screen(position, 20.0) else off_screen_t + dt

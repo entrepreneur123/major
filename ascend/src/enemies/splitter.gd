@@ -5,6 +5,8 @@ extends Enemy
 ## Loop: creeps at the hero → hero within SWELL_RANGE: swells for SWELL_TIME (circle SLAM_R around
 ## ITSELF, super armor, still oozing forward slowly so a hero who stands still IS inside) → slams
 ## flat inside the circle → lies flat for FLAT_TIME (the punish window).
+## Close and not its turn, it does not stand: it oozes on round the hero to a place of its own (from round
+## 4 toward his back), a body in the way of his retreat.
 ## Death: throws up to MITES mites THROW_MIN–THROW_MAX px outward; they are airborne and cannot be
 ## hit for THROW_TIME. Never more than MITE_CAP mites alive in total (a splitter dying over the cap
 ## spawns fewer). A splitter removed by the director (die(null): stage skipped, boss killed) does
@@ -44,11 +46,11 @@ func think(dt: float) -> void:
 				_tele = warn_circle(position, SLAM_R, SWELL_TIME, dmg, {"follow": self, "then": _slammed, "knock": SLAM_KNOCK})
 				set_state(&"swell")
 				_fx_swell()
-			elif d > STOP_DIST:
+			elif d > STOP_DIST + 30.0:
 				walk_to(world.player.position, dt)
-			else:
-				separate(dt)
-				face_player()
+				intent = &"close"
+			elif surround(dt, STOP_DIST + 12.0, 0.7, smart()) > 0.0:
+				intent = &"flank"
 		&"swell":
 			if _tele == null or _tele.cancelled:
 				# the warning was taken away (the hero died): stand down
@@ -74,6 +76,18 @@ func _slammed(landed: bool) -> void:
 
 func on_flinch() -> void:
 	_tele = null
+
+
+func creep_speed() -> float:
+	return move_speed() * SWELL_CREEP
+
+
+func plan(c: Telegraph) -> bool:
+	c.pos = position
+	c.r = SLAM_R
+	c.dur = SWELL_TIME * windup_mul()
+	c.follow = self
+	return true
 
 
 func stun(sec: float) -> void:
