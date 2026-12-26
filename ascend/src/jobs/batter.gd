@@ -108,6 +108,22 @@ static var STANCE_B: PackedFloat32Array = Rig.pose(Keys.arms(BT0, ON, {
 static var RUN_B: Dictionary = Rig.run_style({"lean": 14.0, "arm_swing": 40.0, "elbow": 60.0, "knee": 64.0, "bob": 3.4, "sink": 2.4,
 	"sq": 0.03, "cycle_px": TAU / Player.RUN_PHASE_PER_PX})
 
+## The win gesture: the bat falls off his shoulder, comes up at the end of a long arm and points at the far wall:
+## that is where the next one goes. It falls back onto the shoulder the way it came: never past his face.
+const W_POINT := 0.38
+static var C_WIN: Array = Rig.clip(STANCE_B, [
+	{"t": 0.0, "p": {}},
+	Keys.k(0.11, [-122, 92, -160], ON, {"torso": 0, "spine": -2, "twist": -4, "squash": -0.05, "rootX": -2, "head": 5, "legF": 26, "kneeF": 18, "legB": -19, "kneeB": 20}, "out_quad"),
+	Keys.k(0.23, [-58, 54, -56], [-60, 60, 60], {"torso": 5, "spine": 4, "twist": -1, "squash": -0.03, "rootX": 0, "head": 2, "legF": 27, "kneeF": 18, "legB": -20, "kneeB": 12}, "in_quad"),
+	Keys.k(0.30, [26, 20, 24], [-60, 84, 90], {"torso": 3, "spine": 0, "twist": 3, "squash": 0.0, "rootX": 1, "head": 0, "legF": 26, "kneeF": 10, "legB": -19, "kneeB": 6}, "linear"),
+	Keys.k(W_POINT, [96, 4, 118], [-58, 110, 90], {"torso": -9, "spine": -8, "twist": 5, "squash": 0.05, "rootX": 0, "head": -4, "legF": 22, "kneeF": 2, "legB": -19, "kneeB": 3}, "out_quad"),
+	Keys.k(0.47, [91, 5, 108], [-58, 112, 90], {"torso": -6, "spine": -5, "twist": 5, "squash": 0.0, "rootX": 0, "head": -6, "legF": 23, "kneeF": 4, "legB": -19, "kneeB": 3}, "in_out_sine"),
+	Keys.k(0.76, [92, 5, 110], [-58, 112, 90], {"torso": -7, "spine": -5, "twist": 5, "squash": 0.0, "rootX": 0, "head": -8, "legF": 23, "kneeF": 4, "legB": -19, "kneeB": 3}),
+	Keys.k(0.84, [44, 14, 46], [-60, 92, 90], {"torso": -1, "spine": -1, "twist": 3, "squash": 0.0, "rootX": 0, "head": -2, "legF": 25, "kneeF": 8, "legB": -19, "kneeB": 4}, "in_quad"),
+	Keys.k(0.905, [-38, 40, -42], [-60, 66, 40], {"torso": 3, "spine": 2, "twist": 0, "squash": -0.03, "rootX": 0, "head": 0, "legF": 25, "kneeF": 16, "legB": -20, "kneeB": 11}, "linear"),
+	{"t": 1.0, "p": {}, "e": "out_quad"},
+], {"lag": {"head": 0.03}})
+
 ## 1. The flat swing: the weight goes back, the hips go first, the bat comes round level.
 static var C_FLAT: Array = Rig.clip(STANCE_B, [
 	Keys.k(0.0, [-114, 88, -140], ON, {"torso": -5, "spine": -5, "twist": -4, "squash": -0.05, "rootX": -4, "head": 4, "legF": 31, "kneeF": 8, "legB": -18, "kneeB": 24}),
@@ -314,6 +330,15 @@ func _tick_job(p: Player, dt: float) -> void:
 func _on_stage(_stage: int) -> void:
 	_fly.clear()
 	_back_until = -1.0
+
+
+func win_clip() -> Dictionary:
+	return win(&"batter_win", C_WIN, 0.75, [W_POINT, 0.76], {
+		"on_start": _move_start, "on_end": _move_end, "events": [{"t": 0.27, "fn": _win_point}]})
+
+
+func _win_point(_p: Player) -> void:
+	Sfx.play(&"swing_2", 0.35, 1.1)
 
 
 ## He weighs the bat in his hands: now and then its end draws two small circles behind him, and the heel of

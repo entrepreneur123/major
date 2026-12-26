@@ -233,6 +233,30 @@ static var C_CINE: Array = Rig.clip(STANCE_K, [
 ])
 
 
+## The win gesture: the empty pan is tossed up, turns over once and lands in his fist again (_win_air); he goes
+## down a little under it, and then he is proud of it.
+const W_TOSS := 0.23
+const W_CATCH := 0.52
+const W_HIGH := 46.0                 # how far it flies over his hand
+static var C_WIN: Array = Rig.clip(STANCE_K, [
+	{"t": 0.0, "p": {}},
+	Keys.k(0.13, [-16, 74, 78], LEFT0, {"torso": 9, "spine": 7, "squash": -0.10, "head": 3, "legF": 26, "kneeF": 28, "legB": -23, "kneeB": 16}, "out_quad"),
+	Keys.k(W_TOSS, [36, 66, 112], LEFT0, {"torso": -7, "spine": -6, "squash": 0.08, "head": -4, "legF": 16, "kneeF": 0, "legB": -16, "kneeB": 0}, "in_quad"),
+	Keys.k(0.31, [44, 74, 112], LEFT0, {"torso": -9, "spine": -8, "squash": 0.05, "head": -8, "legF": 17, "kneeF": 1, "legB": -16, "kneeB": 0}, "out_quad"),
+	Keys.k(W_CATCH - 0.05, [34, 70, 106], LEFT0, {"torso": -6, "spine": -5, "squash": 0.02, "head": -6, "legF": 18, "kneeF": 4, "legB": -17, "kneeB": 2}, "in_out_sine"),
+	Keys.k(W_CATCH, [30, 68, 102], LEFT0, {"torso": -2, "spine": -2, "squash": -0.01, "head": -2, "legF": 20, "kneeF": 8, "legB": -18, "kneeB": 5}, "in_quad"),
+	Keys.k(0.59, [2, 70, 86], LEFT0, {"torso": 7, "spine": 5, "squash": -0.10, "head": 6, "legF": 27, "kneeF": 30, "legB": -22, "kneeB": 16}, "out_quad"),
+	Keys.k(0.68, [30, 74, 108], [-58, 106, 57], {"torso": -10, "spine": -8, "twist": 1, "squash": 0.04, "head": -2, "legF": 19, "kneeF": 0, "legB": -16, "kneeB": 0}, "out_back"),
+	Keys.k(0.87, [28, 74, 106], [-58, 106, 57], {"torso": -9, "spine": -7, "twist": 1, "squash": 0.01, "head": -2, "legF": 19, "kneeF": 2, "legB": -16, "kneeB": 2}, "in_out_sine"),
+	{"t": 1.0, "p": {}, "e": "in_out_quad"},
+], {"lag": {"head": 0.03}})
+
+
+## 0 .. 1 while the pan is in the air at `f` of the gesture, else -1.
+static func _win_air(f: float) -> float:
+	return (f - W_TOSS) / (W_CATCH - W_TOSS) if f > W_TOSS and f < W_CATCH else -1.0
+
+
 ## One body in the air (볶기).
 class Fly:
 	var e: Enemy
@@ -371,6 +395,18 @@ func update(p: Player, dt: float) -> void:
 	if absf(G.t - _big_seen) > 0.15:
 		_big_f = 0.0                     # nobody draws the great pan any more: he holds his own
 	engage_range = 106.0 * _reach_mul()
+
+
+func win_clip() -> Dictionary:
+	return win(&"cook_win", C_WIN, 0.80, [0.62, 0.87], {"events": [{"t": W_TOSS, "fn": _win_toss}, {"t": W_CATCH, "fn": _win_catch}]})
+
+
+func _win_toss(_p: Player) -> void:
+	Sfx.play(&"swing_1", 0.3, 1.3)
+
+
+func _win_catch(_p: Player) -> void:
+	Sfx.play(&"hit_heavy", 0.22, 1.7)
 
 
 ## Now and then he gives the pan a little toss, as if something were in it.
@@ -1052,6 +1088,12 @@ func draw_front(ci: CanvasItem, j: Rig.Joints) -> void:
 		var warm := _warm if hero else 0.0
 		var longer := LONG_GRIP if hero and has_trait(&"reach") and hot() else 0.0
 		longer = Look.clear_floor(h, d, rad_to_deg(j.w_b), j.s, wok, longer, 3.0)
+		var air := _win_air(win_frac(ci))
+		if air >= 0.0:
+			# out of his hand: its middle goes up and comes down over the hand, and it turns over once on the way
+			var c := Look.centre(h, d, j.s, wok, longer) + Vector2(4.0 * air, -W_HIGH * 4.0 * air * (1.0 - air)) * j.s
+			d = d.rotated(-TAU * air)
+			h = c - (Look.centre(h, d, j.s, wok, longer) - h)
 		Look.pan(ci, h, d, rad_to_deg(j.w_b), j.s, warm, wok, longer)
 		if warm >= 1.0:
 			Look.steam(ci, Look.centre(h, d, j.s, wok, longer), 3, 9.0 if not wok else 12.0, j.s, G.t, Pal.COOK)

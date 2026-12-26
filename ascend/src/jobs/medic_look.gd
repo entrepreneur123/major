@@ -133,8 +133,9 @@ static func plus(ci: CanvasItem, c: Vector2, fw: Vector2, r: float, fill: float 
 
 
 ## The syringe in his hands. When both hands are on it the line from one to the other IS the syringe; with one
-## hand busy it stays in the front fist along the pose's own weapon angle and the plunger rests.
-static func syringe(ci: CanvasItem, j: Rig.Joints, awake: bool) -> void:
+## hand busy it stays in the front fist along the pose's own weapon angle and the plunger rests (`one_hand`: also
+## while the busy hand happens to pass along it).
+static func syringe(ci: CanvasItem, j: Rig.Joints, awake: bool, one_hand: bool = false) -> void:
 	var s := j.s
 	var h := j.hand(true)
 	var b := j.p[Rig.J_HA_B]
@@ -142,7 +143,7 @@ static func syringe(ci: CanvasItem, j: Rig.Joints, awake: bool) -> void:
 	var v := h - b
 	var gap := GAP_IDLE
 	var along := v.dot(d) / s
-	if along > 3.0 and along < 44.0:
+	if along > 3.0 and along < 44.0 and not one_hand:
 		var off := absf(v.x * d.y - v.y * d.x) / s
 		var k := (1.0 - smoothstep(5.0, 12.0, off)) * smoothstep(3.0, 9.0, along)
 		if k > 0.0:

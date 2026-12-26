@@ -187,6 +187,21 @@ static var C_THROW: Array = Rig.clip(STANCE_M, [
 	_k(1.0, GRIP0, {"rootX": 1}, "in_out_quad"),
 ], {"lag": {"head": 0.02}})
 
+## The win gesture: the syringe upright before him, a finger flicks it, one drop jumps out of the needle.
+const W_FLICK := 0.40
+static var C_WIN: Array = Rig.clip(STANCE_M, [
+	{"t": 0.0, "p": {}},
+	_k(0.10, [22, 20, 92, 20], {"torso": 8, "spine": 6, "squash": -0.05, "head": 3, "legF": 23, "kneeF": 16, "legB": -20, "kneeB": 10}, "out_quad"),
+	Keys.k(0.25, [60, 37, 177], [40, 118, 0], {"torso": -5, "spine": -6, "twist": -1, "squash": 0.04, "head": -4, "legF": 17, "kneeF": 2, "legB": -15, "kneeB": 3}, "out_quad"),
+	Keys.k(W_FLICK - 0.04, [61, 35, 176], [56, 134, 0], {"torso": -5, "spine": -6, "twist": -1, "squash": 0.0, "head": -5, "legF": 17, "kneeF": 3, "legB": -15, "kneeB": 4}, "in_out_sine"),
+	Keys.k(W_FLICK, [62, 36, 187], [79, 82, 0], {"torso": -3, "spine": -4, "twist": -1, "squash": 0.0, "head": -5, "legF": 17, "kneeF": 3, "legB": -15, "kneeB": 4}, "in_quad"),
+	Keys.k(0.47, [61, 35, 170], [58, 124, 0], {"torso": -6, "spine": -6, "twist": -1, "squash": 0.02, "head": -10, "legF": 17, "kneeF": 2, "legB": -15, "kneeB": 3}, "out_quad"),
+	Keys.k(0.56, [61, 35, 179], [56, 126, 0], {"torso": -6, "spine": -6, "twist": -1, "squash": 0.0, "head": -10, "legF": 17, "kneeF": 2, "legB": -15, "kneeB": 3}, "in_out_sine"),
+	Keys.k(0.82, [60, 36, 177], [54, 128, 0], {"torso": -5, "spine": -5, "twist": -1, "head": -8, "legF": 17, "kneeF": 3, "legB": -15, "kneeB": 4}),
+	{"t": 1.0, "p": {}, "e": "in_out_quad"},
+], {"lag": {"head": 0.03}})
+
+
 ## The awakening: down on one knee over the upright syringe, it swells, and up it goes with both arms.
 static var C_CINE: Array = Rig.clip(STANCE_M, [
 	_k(0.0, [22, 8, 120, 24], {"torso": -4, "spine": -4, "squash": 0.04, "legF": 24, "kneeF": 8, "legB": -22, "kneeB": 4}),
@@ -317,6 +332,27 @@ func update(p: Player, dt: float) -> void:
 		_head_x = x
 		_wind_v += ((ahead - _wind) * 110.0 - _wind_v * 12.0) * dt
 		_wind = clampf(_wind + _wind_v * dt, -0.3, 1.25)
+
+
+func win_clip() -> Dictionary:
+	return win(&"medic_win", C_WIN, 0.75, [W_FLICK + 0.03, 0.82], {"events": [{"t": W_FLICK, "fn": _win_flick}]})
+
+
+func _win_flick(_p: Player) -> void:
+	Sfx.play(&"ui_tap", 0.45, 1.7)
+
+
+## The drop: up out of the needle and down again ahead of him; it is gone before it reaches the ground.
+func _draw_drop(ci: CanvasItem, j: Rig.Joints, f: float) -> void:
+	var u := (f - W_FLICK) / 0.44
+	if u <= 0.0 or u >= 1.0:
+		return
+	var d := j.weapon_dir(true)
+	var k := j.s * (Look.AWAKE_K if _awake() else 1.0)
+	var at := j.hand(true) + d * (Look.NEEDLE_END + 5.0) * k + Vector2(d.y, -d.x) * (-6.4 * k if _awake() else 0.0)
+	at += Vector2(19.0 * u, -44.0 * u + 118.0 * u * u) * j.s
+	var way := Vector2(19.0, -44.0 + 236.0 * u).normalized()
+	Look.drop(ci, at, way, 4.0 * j.s * minf(u * 8.0, 1.0) * (1.0 - smoothstep(0.8, 1.0, u)))
 
 
 ## He breathes behind the syringe; now and then he tips the needle up and taps the plunger.
@@ -978,11 +1014,14 @@ func _is_hero(ci: CanvasItem, j: Rig.Joints) -> bool:
 
 func draw_front(ci: CanvasItem, j: Rig.Joints) -> void:
 	var hero := _is_hero(ci, j)
-	Look.syringe(ci, j, _awake())
+	var f := win_frac(ci)
+	Look.syringe(ci, j, _awake(), f > 0.1 and f < 0.92)
 	if hero and _in_hand:
 		_draw_in_hand(ci, j)
 	var fill := _care_fill() if hero else 1.0
 	Look.cap(ci, j, _awake(), fill, _wind + 0.06 * sin(G.t * 14.0) * absf(_wind) if hero else 0.0)
+	if f > W_FLICK:
+		_draw_drop(ci, j, f)
 
 
 func draw_world(ci: CanvasItem, _p: Player) -> void:

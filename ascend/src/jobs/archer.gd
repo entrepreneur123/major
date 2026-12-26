@@ -245,6 +245,20 @@ static var CLIP_CINE: Array = Rig.clip(STANCE_A, [
 	{"t": 1.0, "p": {}, "e": "in_out_quad"},
 ], {"lag": {"head": 0.03}})
 
+## The win gesture: the bow sinks, two fingers run along the brim of the cap and off its tip.
+const W_BRIM := 0.24
+const W_OFF := 0.45
+static var C_WIN: Array = Rig.clip(STANCE_A, [
+	{"t": 0.0, "p": {}},
+	Keys.k(0.10, [30, 30, 58], [38, 96, 0], {"torso": 5, "spine": 4, "head": 5, "squash": -0.04, "legF": 14, "kneeF": 12, "legB": -13, "kneeB": 12}, "out_quad"),
+	Keys.k(W_BRIM, [16, 16, 60], [115, 72, 0], {"torso": 1, "spine": 0, "head": 8, "squash": 0.0, "legF": 13, "kneeF": 6, "legB": -11, "kneeB": 3}, "in_out_quad"),
+	Keys.k(0.39, [12, 16, 58], [130, 18, 0], {"torso": -2, "spine": -2, "head": 13, "squash": 0.0, "legF": 14, "kneeF": 7, "legB": -9, "kneeB": 0}, "in_out_sine"),
+	Keys.k(W_OFF, [10, 18, 58], [119, 5, 0], {"torso": -6, "spine": -4, "head": 11, "squash": 0.02, "rootX": -2, "legF": 17, "kneeF": 10, "legB": -8, "kneeB": 0}, "out_quad"),
+	Keys.k(0.54, [11, 18, 59], [115, 10, 0], {"torso": -5, "spine": -4, "head": 8, "squash": 0.0, "rootX": -2, "legF": 17, "kneeF": 10, "legB": -8, "kneeB": 0}, "in_out_sine"),
+	Keys.k(0.82, [11, 18, 60], [113, 13, 0], {"torso": -4, "spine": -3, "head": 6, "rootX": -2, "legF": 17, "kneeF": 10, "legB": -8, "kneeB": 0}),
+	{"t": 1.0, "p": {}, "e": "in_out_quad"},
+], {"lag": {"head": 0.03}})
+
 # ---- drawn once -------------------------------------------------------------------------------------------------------
 ## The cap, seen from the side (x = the way he looks, y = up the head's axis): a long soft peak, a crown
 ## that leans back, the brim turned up behind.
@@ -373,6 +387,10 @@ func update(p: Player, dt: float) -> void:
 	_tick_feather(p, dt)
 	_tick_lead(p, dt)
 	_twang = maxf(0.0, _twang - dt)
+	if p.winning():                      # the fingers leave the string, and come back to it at the end
+		_carry = false
+		_str = move_toward(_str, _win_str(p.act_frac()), dt * 14.0)
+		_arrow = _str > 0.8              # the arrow is there again only when the hand is on the string
 	if p.acting():
 		return
 	# nothing going on: standing, the hand rests on the string; walking, the bow is only carried
@@ -381,6 +399,18 @@ func update(p: Player, dt: float) -> void:
 	var rest := p.stun_t <= 0.0 and p.vel.length_squared() < STILL_V2 and not Pad.steering()
 	_str = move_toward(_str, 1.0 if rest else 0.0, dt * (9.0 if rest else 14.0))
 	_arrow = _str > 0.55
+
+
+func win_clip() -> Dictionary:
+	return win(&"archer_win", C_WIN, 0.72, [W_OFF, 0.82], {"events": [{"t": 0.38, "fn": _win_flick}]})
+
+
+func _win_flick(_p: Player) -> void:
+	Sfx.play(&"ui_flip", 0.35, 1.3)
+
+
+static func _win_str(f: float) -> float:
+	return 1.0 if f < 0.02 else smoothstep(0.93, 0.99, f)
 
 
 func idle_pose(_p: Player, out: PackedFloat32Array, time: float) -> void:
@@ -1065,16 +1095,17 @@ func _draw_bow(ci: CanvasItem, j: Rig.Joints, cap_over: bool = false) -> void:
 	var g := j.hand(true)
 	var d := j.weapon_dir(true)
 	var hb := j.hand(false)
-	if _str > 0.0:
+	var held := _str if win_shown < 0.0 else _win_str(win_shown)
+	if held > 0.0:
 		# with the string in the hand the bow turns to face the hand that draws it
 		var pull := g - hb
 		var pl := pull.length()
 		if pl > 1.0:
-			d = d.lerp(pull / pl, _str * clampf((pl - 8.0 * s) / (12.0 * s), 0.0, 1.0)).normalized()
+			d = d.lerp(pull / pl, held * clampf((pl - 8.0 * s) / (12.0 * s), 0.0, 1.0)).normalized()
 	var n := Vector2(d.y, -d.x)                      # up the stave
 	var rest := g - d * (BRACE * s)
-	var nock := rest.lerp(hb, _str)
-	if _twang > 0.0 and _str <= 0.0:
+	var nock := rest.lerp(hb, held)
+	if _twang > 0.0 and held <= 0.0:
 		nock = rest + d * (sin(_twang * 150.0) * 34.0 * _twang * _twang * 10.0 * s * 0.3)
 	var b := clampf(((g - nock).dot(d) / s - BRACE) / 36.0, -0.15, 1.2)
 	var big := _dressed()
@@ -1096,9 +1127,9 @@ func _draw_bow(ci: CanvasItem, j: Rig.Joints, cap_over: bool = false) -> void:
 	Ink.seg(ci, nock, dn, 1.5 * s, Pal.DARK)
 	if cap_over:
 		_draw_cap(ci, j)
-	if _arrow:
+	if _arrow and (win_shown < 0.0 or held > 0.8):
 		var al := (g - nock)
-		var ad := al.normalized() if _str > 0.3 and al.length() > 9.0 * s else d
+		var ad := al.normalized() if held > 0.3 and al.length() > 9.0 * s else d
 		_draw_arrow(ci, nock, ad, (ARROW_L + 10.0 * _gather) * s, s * (1.0 + 0.3 * _gather), _steady or _gather > 0.4 or _pl == null)
 
 

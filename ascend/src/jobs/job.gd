@@ -4,7 +4,7 @@ extends RefCounted
 ##
 ## ---- ACTION dictionaries (what basic() / skill() / legacy casts return) --------------------------
 ##   "id": StringName            unique per move, e.g. &"ninja_b1"
-##   "kind": StringName          &"basic" | &"skill" | &"sub" | &"other"   (there is NO dodge: nothing else exists)
+##   "kind": StringName          &"basic" | &"skill" | &"sub" | &"other" | &"win" (win_clip() only; there is NO dodge)
 ##   "dur": float                seconds (at attack speed 1 when "aspd" is true)
 ##   "aspd": bool                true = duration is divided by attack speed (basics). Skills: false.
 ##   "clip": Array               Rig.clip(...) sampled over the action's 0..1 time
@@ -33,6 +33,36 @@ extends RefCounted
 ##   "on_start": Callable        func(p: Player)
 ##   "on_update": Callable       func(p: Player, t01: float, dt: float)
 ##   "on_end": Callable          func(p: Player, interrupted: bool)
+##
+## ---- THE WIN GESTURE (win_clip) ---------------------------------------------------------------------
+##   Half a second of character when a round is cleared: something only this job's hero would do with what
+##   he holds. The Director plays it in the clear beat (Director._tick_win), once the hero's last swing is
+##   over and only while he stands still with time to spare. It is a picture and nothing else: it deals
+##   nothing, gives nothing, is not saved, and it never delays the next round. The stick, a skill, a hit, the
+##   leap home and a skipped clear beat end it on the spot; Player.start_win() sees to all of that.
+##   HOW TO GIVE A JOB ONE. A clip like any other and one line:
+##     static var C_WIN: Array = Rig.clip(MY_STANCE, [ ...keys... ])
+##     func win_clip() -> Dictionary:
+##         return win(&"boxer_win", C_WIN, 0.68, [0.34, 0.72], {"events": [{"t": 0.34, "fn": _ev_win}]})
+##   the third number is its length (0.6 - 0.8 s), [from, to] the stretch in which THE pose stands.
+##   The keys: 0 .. about 0.2 anticipation (small, the other way) · the pose reached by about 0.35, with a
+##   little overshoot · held to about 0.72, about 0.25 s, still drifting (a moving hold) · and back to the
+##   stance, so that nothing snaps when it ends (the last key is the bare stance: {"t": 1.0, "p": {}}).
+##   Rules of the drawing: it must be told from every other job's by its outline alone; both feet stay on
+##   the floor (`"plant"` is on: move the hips with rootX and the feet stay put); the weapon stays in the
+##   hand unless putting it away is the point; nothing crosses the face; at most ONE small effect of the
+##   kit in the job's accent, at most one soft sound.
+##   A prop that does something of its own (a lid that shuts, a pan in the air) is drawn from win_frac(ci),
+##   never from a variable that somebody has to reset: when the gesture is cut the prop is simply back.
+##   A prop that may be out of his hands when the round ends (a tyre that still rolls): win_ready().
+##   TIME IS SHORT for a hero who fights up close: he stands high, his last swing takes 0.2 - 0.35 s and his leap
+##   home the rest of the 0.9 s, so his gesture is played up to twice as fast or left out. The earlier the pose
+##   comes, the more often it is seen (one that comes after 0.5 s is never played before a long leap).
+##   A clip whose arm goes round more than half a turn: take the turn out again (batter.gd _move_start/_end).
+##   Look at it:   motion_sheet --ms=win (every frame of it) and --ms=winreal (on the real screen);
+##                 again with --ms-awake: the awakened weapon is longer, or there are two of it.
+##   Check it:     --tool=win_check --play --nosave --fixed --seed=1 --stage=5 --autopick=0.05 --job=<id>
+##   (None yet for: boxer, fireman, fisher, carp, magic, tamer. Without one the hero just stands there.)
 ##
 ## ---- Dealing damage --------------------------------------------------------------------------------
 ##   Inside an event: build a Hit template and strike a shape.
@@ -117,6 +147,39 @@ func skill_cooldown(_p: Player) -> float:
 
 func update(_p: Player, _dt: float) -> void:
 	pass
+
+
+## The WIN GESTURE of this job (see the header), {} = none. Built with win(). Asked for once per cleared round.
+func win_clip() -> Dictionary:
+	return {}
+
+
+## false = not yet: what the gesture is made with is not in his hands (a tyre that still rolls). Asked every
+## frame of the clear beat until it is true; the gesture is simply left out when it comes too late.
+func win_ready() -> bool:
+	return true
+
+
+## A win gesture's action: `clip` over `dur` seconds, its pose standing between the fractions `hold`.
+## `more` = any other key of an action ("events", "pose_fn", "on_end" ...).
+static func win(aid: StringName, clip: Array, dur: float, hold: Array, more: Dictionary = {}) -> Dictionary:
+	var a := {
+		"id": aid, "kind": &"win", "dur": dur, "aspd": false, "clip": clip, "hold": hold, "move": 1.0, "legs": true, "plant": true,
+		"aim": "keep", "aim_pose": 0.0, "cancel": 0.0, "blend": 0.1, "events": [],
+	}
+	a.merge(more, true)
+	return a
+
+
+var win_shown: float = -1.0            # the motion sheet's: draw the props of the gesture as of this moment
+
+## For draw code: how far the hero drawn on `ci` is in his win gesture (0 .. 1), or -1 when he is not making it
+## (an afterimage, a picture on a card, any other moment).
+func win_frac(ci: CanvasItem) -> float:
+	if win_shown >= 0.0:
+		return win_shown
+	var p := G.player
+	return p.act_frac() if p != null and ci == p and p.job == self and p.winning() else -1.0
 
 
 func idle_pose(_p: Player, out: PackedFloat32Array, time: float) -> void:
