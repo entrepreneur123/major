@@ -4,6 +4,8 @@ extends Node
 ## the card through Deck.debug_card(), real bodies on the court, the job's own action. Usage:
 ##   --headless -- --tool=traits_a_check --play --nosave --noui --fixed --fast=4 --job=chain|ninja [--tc-only=heavy,long]
 ## Prints "CHECK ok|FAIL <id> <what>: expected .. got .." and at the end "CHECK_SUM ok=.. fail=..".
+## With --gfx and --tc-strip=DIR [--tc-awake] it checks nothing and draws: one PNG per card, the same moments of
+## the same action without the card (upper row) and with it (lower row).
 
 const AT := Vector2(0.0, 200.0)       # where the hero stands
 
@@ -23,6 +25,14 @@ func _ready() -> void:
 	var only := String(G.args.get("tc-only", "")).split(",", false)
 	var job := JobDB.create(_job)
 	var all := job.traits()
+	if G.args.has("tc-strip"):
+		CELL = Vector2i.ONE * int(G.args.get("tc-cell", "430"))
+		for t: Dictionary in all:
+			_id = String(t.id)
+			if only.is_empty() or _id in only:
+				await _strip(String(G.args["tc-strip"]), G.args.has("tc-awake"))
+		get_tree().quit()
+		return
 	_texts(all)
 	for t: Dictionary in all:
 		_id = String(t.id)
@@ -567,3 +577,179 @@ func _marks(e: Enemy, n: int) -> void:
 		var h := Hit.make(&"basic", 0.01, &"light")
 		h.echo = true
 		G.world.hit_one(e, h)
+
+
+# --- pictures -----------------------------------------------------------------------------------------------
+
+static var CELL := Vector2i(430, 430)      # --tc-cell=N
+
+var _cells: Array[Image] = []
+
+
+## The picture of this frame, cut out round where the hero started.
+func _snap(about: Vector2 = AT) -> void:
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	img.convert(Image.FORMAT_RGBA8)
+	var c := Vector2i(get_viewport().get_canvas_transform() * (about + Vector2(0.0, -40.0)))
+	_cells.append(img.get_region(Rect2i(c - CELL / 2, CELL)))
+
+
+func _snaps(fracs: Array, about: Vector2 = AT) -> void:
+	for f: float in fracs:
+		await _until(f)
+		await _snap(about)
+
+
+func _strip(dir: String, awake: bool) -> void:
+	var rows: Array = []
+	for on: bool in [false, true]:
+		_cells = []
+		await _scene(_fresh(on, awake), awake)
+		rows.append(_cells)
+	var cols := maxi(rows[0].size(), rows[1].size())
+	if cols == 0:
+		return
+	var out := Image.create(cols * CELL.x, 2 * CELL.y + 6, false, Image.FORMAT_RGBA8)
+	out.fill(Color.WHITE)
+	for r in 2:
+		for i in rows[r].size():
+			out.blit_rect(rows[r][i], Rect2i(Vector2i.ZERO, CELL), Vector2i(i * CELL.x, r * (CELL.y + 6)))
+	for x in out.get_width():
+		for y in 3:
+			out.set_pixel(x, CELL.y + 1 + y, Color.BLACK)
+	DirAccess.make_dir_recursive_absolute(dir)
+	var path := "%s/%s_%s%s.png" % [dir, _job, _id, "_awake" if awake else ""]
+	out.save_png(path)
+	print("STRIP ", path)
+
+
+func _scene(p: Player, _awake: bool) -> void:
+	await _wait(0.4)
+	match String("%s_%s" % [_job, _id]):
+		"chain_brace":
+			_dummy(Vector2(120.0, 0.0))
+			p.start_action(p.job.skill(p))
+			await _snaps([0.06, 0.2, 0.35, 0.5, 0.62, 0.7])
+		"chain_long":
+			_dummy(Vector2(160.0, 0.0))
+			await _snap()
+			p.start_action(p.job.basic(p, 0))
+			await _snaps([0.3, 0.37, 0.43])
+			await _wait(0.6)
+			p.start_action(p.job.skill(p))
+			await _snaps([0.45, 0.66])
+		"chain_heavy":
+			_dummy(Vector2(150.0, 0.0))
+			await _snap()
+			p.start_action(p.job.basic(p, 0))
+			await _snaps([0.33, 0.38, 0.45])
+			await _wait(0.6)
+			p.start_action(p.job.basic(p, 3))
+			await _snaps([0.42, 0.55])
+		"chain_bind":
+			_dummy(Vector2(150.0, 0.0))
+			_dummy(Vector2(130.0, 70.0))
+			_dummy(Vector2(60.0, 40.0))
+			p.start_action(p.job.basic(p, 0))
+			await _snaps([0.38, 0.45, 0.9])
+			await _wait(0.6)
+			await _snap()
+			await _wait(0.45)
+			await _snap()
+			await _wait(0.4)
+			await _snap()
+		"chain_gather":
+			_dummy(Vector2(110.0, 0.0))
+			_dummy(Vector2(0.0, 140.0))
+			_dummy(Vector2(10.0, -140.0))
+			_dummy(Vector2(90.0, 110.0))
+			await _snap()
+			p.start_action(p.job.basic(p, 2))
+			await _snaps([0.36, 0.45, 0.53, 0.7, 0.95])
+		"chain_haul":
+			_dummy(Vector2(140.0, 0.0))
+			_dummy(Vector2(150.0, 40.0))
+			p.start_action(p.job.basic(p, 3))
+			await _snaps([0.44, 0.65, 0.72, 0.75, 0.78, 0.84])
+		"chain_pile":
+			for i in 5:
+				_dummy(Vector2.from_angle(TAU * float(i) / 5.0 + 0.3) * 135.0)
+			p.start_action(p.job.skill(p))
+			await _snaps([0.12, 0.3, 0.5, 0.62, 0.66, 0.7])
+		"chain_roam":
+			p.input_locked = false
+			Pad.keyboard_enabled = false
+			p.position = AT - Vector2(90.0, 0.0)
+			Pad.set_touch_stick(Vector2.RIGHT, true)
+			p.start_action(p.job.skill(p))
+			await _snaps([0.1, 0.22, 0.3, 0.4, 0.5, 0.66])
+			Pad.set_touch_stick(Vector2.ZERO, false)
+		"ninja_left":
+			p.input_locked = false
+			Pad.keyboard_enabled = false
+			p.position = AT - Vector2(110.0, 0.0)
+			Pad.set_touch_stick(Vector2.RIGHT, true)
+			await _wait(0.3)
+			await _snap()
+			await _wait(0.12)
+			await _snap()
+			Pad.set_touch_stick(Vector2.ZERO, false)
+			p.input_locked = true
+			p.position = AT
+			await _wait(0.8)
+			await _snap()
+			_dummy(Vector2(72.0, 0.0))
+			p.start_action(p.job.basic(p, 0))
+			await _snaps([0.2, 0.32, 0.42, 0.52])
+			await _wait(0.4)
+			p.start_action(p.job.basic(p, 1))
+			await _snaps([0.22, 0.42, 0.52])
+		"ninja_more":
+			_dummy(Vector2(80.0, 0.0))
+			p.start_action(p.job.skill(p))
+			await _snaps([0.12, 0.3, 0.5, 0.62, 0.72, 0.93])
+		"ninja_relay":
+			_dummy(Vector2(60.0, 0.0), 1.0)
+			_dummy(Vector2(-60.0, 110.0), 1.0)
+			p.input_locked = false
+			p.combo_step = 3
+			p.combo_reset_at = G.t + 0.5
+			for i in 7:
+				await _wait(0.1)
+				await _snap()
+		"ninja_star":
+			p.position = AT - Vector2(170.0, 0.0)
+			_dummy(Vector2(170.0, 0.0))
+			p.input_locked = false
+			await _wait(0.45)
+			for i in 7:
+				await _wait(0.05)
+				await _snap()
+		"ninja_smoke":
+			_dummy(Vector2(80.0, 0.0)).stun_t = 0.3
+			_dummy(Vector2(-60.0, 70.0)).stun_t = 0.3
+			_dummy(Vector2(-150.0, -60.0)).stun_t = 0.3
+			_hurt(8.0)
+			for i in 7:
+				await _snap()
+				await _wait(0.07)
+		"ninja_mend":
+			var e := _dummy(Vector2(70.0, 0.0))
+			p.hp = p.max_hp * 0.4
+			_marks(e, 3)
+			for i in 7:
+				await _wait(0.04)
+				await _snap()
+		"ninja_quick", "ninja_recharge":
+			_dummy(Vector2(70.0, 0.0), 1.0 if _id == "recharge" else 900000.0)
+			_dummy(Vector2(90.0, 40.0))
+			if _id == "recharge":
+				p.cd_skill.start(8.0, 3.2)
+				p.start_action(p.job.skill(p))
+				await _snaps([0.12, 0.2, 0.3, 0.6, 0.93])
+			else:
+				p.start_action(p.job.basic(p, 0))
+				await _snaps([0.22, 0.6, 0.98])
+				p.start_action(p.job.basic(p, 1))
+				await _snaps([0.24, 0.5, 0.7, 0.9])

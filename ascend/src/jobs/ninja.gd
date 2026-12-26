@@ -329,12 +329,23 @@ func idle_pose(_pl: Player, out: PackedFloat32Array, time: float) -> void:
 		Rig.sample(CINE, (G.t - _cine_t0) / CINE_DUR, out)
 		return
 	Rig.idle(out, stance, time)
+	_left_hand(out, 88.0)
 	_star_hand(out)
 
 
 func run_pose(_pl: Player, out: PackedFloat32Array, phase: float) -> void:
 	Rig.run(out, stance, phase * RUN_RATE, run_style)
+	_left_hand(out, 0.0)       # (running, the arm is back there already)
 	_star_hand(out)
+
+
+## 왼손 칼: the back arm hangs open behind him, its blade clear of the body — two blades, also at rest.
+func _left_hand(out: PackedFloat32Array, back: float) -> void:
+	if not has_trait(&"left"):
+		return
+	out[Rig.ARM_B] -= back
+	out[Rig.ELBOW_B] = maxf(out[Rig.ELBOW_B] - 100.0, 10.0)
+	out[Rig.WEAPON_B] = 6.0
 
 
 ## 표창: the off hand flicks forward as a star leaves it, and falls back.
@@ -1696,7 +1707,7 @@ func _fx_smoke(at: Vector2, r: float) -> void:
 			var a := TAU * (float(i) + 0.3 * float(i % 2)) / 9.0
 			var far := r * (0.72 if i % 2 == 0 else 0.46) * open
 			var size := r * (0.30 if i % 2 == 0 else 0.36) * (0.45 + 0.55 * open) * (1.0 - gone)
-			if size > 4.0:
+			if size > r * 0.12:                # smaller than that it is all outline: it is gone
 				Fx.blob(ci, at + Vector2(cos(a) * far, sin(a) * far * 0.8 - 10.0 * t), size, Pal.TRACK if i % 2 == 0 else Pal.LIGHT, 7, i + 1, 1.0, 0.9, 2.6, Pal.MID, 0.32)
 	G.fx.custom(paint, 0.5, true)
 	G.fx.ring(at, r * 0.3, r, 0.22, Pal.NINJA, 4.0, 1.0)

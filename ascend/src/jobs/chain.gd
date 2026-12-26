@@ -1770,17 +1770,22 @@ class Bound extends Node2D:
 			var left := float(e.get_meta(BIND, -1.0)) - G.t
 			if left <= 0.0:
 				continue
-			# five links on the near half of a flat ring round the feet; they fall open at the very end
-			var rx := (e.radius + 7.0) * (1.0 + 0.35 * (1.0 - smoothstep(0.0, 0.12, left)))
-			var c := e.position + Vector2(0.0, 1.0)
-			for i in 5:
-				var a := PI * (0.02 + 0.24 * float(i))
-				var at := c + Vector2(cos(a) * rx, sin(a) * rx * 0.42)
-				var t := Vector2(-sin(a), cos(a) * 0.42).normalized()
-				if i % 2 == 0:
-					Links.link(self, at, t, Links.SIDE, LW, Pal.CHAIN, Pal.LIGHT)
-				else:
-					Links.bar(self, at, t, Links.LINK * 0.5 + 2.0, Pal.CHAIN)
+			# the job's own link ring, lying flat round the feet; it falls open at the very end
+			var rx := (e.radius + 6.0) * (1.0 + 0.4 * (1.0 - smoothstep(0.0, 0.12, left)))
+			var c := e.position + Vector2(0.0, -2.0)
+			for i in 6:
+				var a := TAU * (float(i) + 0.5) / 6.0
+				_arc(c, rx, a - 0.24, a + 0.24, 5.4)
+				_arc(c, rx, a + 0.24, a + 0.81, 2.0)
+
+	## A stretch of the flat ring.
+	func _arc(c: Vector2, rx: float, a0: float, a1: float, w: float) -> void:
+		var am := (a0 + a1) * 0.5
+		var p0 := c + Vector2(cos(a0) * rx, sin(a0) * rx * 0.4)
+		var p1 := c + Vector2(cos(am) * rx, sin(am) * rx * 0.4)
+		var p2 := c + Vector2(cos(a1) * rx, sin(a1) * rx * 0.4)
+		Ink.stroke(self, p0, p1, w, Pal.CHAIN)
+		Ink.stroke(self, p1, p2, w, Pal.CHAIN)
 
 
 ## A legacy on another job: a chain at the belt. Drawn by the sub-job instance the player holds;
