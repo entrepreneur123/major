@@ -17,23 +17,37 @@ def _slit(p, at, x0, x1, bow, w, col=INK, dry=0.0, press=NEEDLE, y=0.0):
     p.stroke([at(x0, y + bow * .3), at(x0 + (x1 - x0) * .5, y - bow), at(x1, y + bow * .3)], w, col, press=press, rough=.05, dry=dry)
 
 
+def _rip(p, at, x0, x1, w, side=1, k=(1, 1, 1), lead=.72, bend=1.0):
+    """A cut torn open: a bent line that gathers its weight late, all of it hanging to one side, and flicks off; the colour and the
+    white lie off its middle. k = how much of (ink, colour, white)"""
+    pr = [(0, 0), (lead * .2, .2), (lead * .62, .5), (lead, 1), (lead + (1 - lead) * .5, .7), (lead + (1 - lead) * .84, .16), (1, 0)]
+
+    def q(a, b, o):
+        f = lambda u: at(x0 + (x1 - x0) * (a + (b - a) * u), side * (o + w * .3 * bend * math.cos(4.4 * (a + (b - a) * u))))
+        return [f(0), f(.34), f(.7), f(1)]
+    if k[0]:
+        p.stroke(q(0, 1, 0), w * k[0], INK, press=pr, rough=.08, dry=.35)
+    if k[1]:
+        p.stroke(q(.2, .96, -w * .1), w * .56 * k[1], COL, press=pr, rough=.07, dry=.15)
+    if k[2]:
+        p.stroke(q(.5, .92, -w * .14), w * .27 * k[2], WHT, press=NEEDLE, rough=.08)
+
+
 def hit(f, v):
     p = Page(350, 350, 40 * v + f, (175, 175))
     at = _way(p.c, -.86 + (.2 if v else 0))         # the cut lies aslant across the way of the blow
-    if f == 0:                                      # the blade is still in it: one thin hot line
-        _slit(p, at, -106, 112, 4, 25)
-        _slit(p, at, -88, 92, 4, 11, WHT)
-    elif f == 1:                                    # it opens, longer than the body is tall
-        _slit(p, at, -140, 154, 6, 34, dry=.12)
-        _slit(p, at, -112, 122, 6, 21, COL)
-        _slit(p, at, -84, 90, 6, 9.5, WHT)
-        for x, y, k in ((60, -26, -1.1), (-40, 24, 2.0)):
-            _slit(p, _way(at(x, y), -.86 + k * .5), -13, 15, 0, 6.5, INK, press=THORN)
+    s = -1 if v else 1
+    if f == 0:                                      # the blade is still in it: one hot line, thrown
+        _rip(p, at, -112, 118, 27, s, (1, 0, 2.2), .66)
+        _slit(p, _way(at(-30, 15 * s), -.86 - .3 * s), -24, 26, 0, 6, INK, .3, THORN)
+    elif f == 1:                                    # it opens, longer than the body is tall; the skin of it curls away
+        _rip(p, at, -146, 160, 44, s)
+        _slit(p, _way(at(38, 25 * s), -.86 + .34 * s), -40, 34, 5, 12, INK, .3, THORN)
+        _slit(p, _way(at(-52, -13 * s), -.86 + .42 * s), -30, 26, -3, 9, INK, .3, THORN)
+        _slit(p, _way(at(-6, 30 * s), -.86 + .7 * s), -10, 14, 0, 6.5, COL, press=THORN)
     elif f == 2:                                    # and comes in two: the halves start to slip along each other
-        _slit(p, at, -118, 168, 6, 19, INK, .35, y=-8.5)
-        _slit(p, at, -166, 112, -4, 18, INK, .3, y=8)
-        _slit(p, at, -84, 120, 5, 7.5, COL, y=-7)
-        _slit(p, at, -128, 60, -3, 6, COL, y=8)
+        _rip(p, _way(at(26, -15), -.86), -128, 146, 25, s, (1, .9, 0), .78, .6)
+        _rip(p, _way(at(-26, 15), -.86), 118, -146, 23, s, (1, .7, 0), .7, .6)
     elif f == 3:
         _slit(p, at, -56, 186, 6, 14, INK, .8, y=-19)
         _slit(p, at, -186, 44, -4, 12, COL, .5, y=18)
@@ -82,22 +96,33 @@ def issen(f, v):
     p = Page(L, H, 400 + 40 * v + f)
     m = H / 2
     if f == 0:
-        b = 3 if v else -2
-        pr = [(0, 0), (.05, .1), (.3, .34), (.58 + .06 * v, .8), (.76, 1), (.9, .62), (1, 0)]      # thrown: it gathers towards where he went
-        p.stroke([(2, m + b), (L * .5, m - b), (L - 2, m + b)], 50, INK, press=pr, rough=.05, dry=.1)
-        p.stroke([(L * .1, m + b), (L * .5, m - b), (L * .95, m + b)], 31, COL, press=pr, rough=.05)
-        p.stroke([(L * .3, m + b), (L * .6, m - b), (L * .9, m + b)], 13, WHT, press=pr, rough=.05)
-        for x0, x1, y, w in ((.0, .34, -13 + 3 * v, 6), (.1, .5, 15, 7), (.02, .2, 22, 4.5)):
-            p.stroke([(L * x0 + 3, m + y), (L * (x0 + x1) / 2, m + y - 1), (L * x1, m + y * .8)], w, INK, press=NEEDLE)
+        # the hand that threw it: it leans in, gathers its weight late and flicks off; all the ink hangs on its one side
+        s = -1 if v else 1
+        pr = [(0, 0), (.08, .16), (.3, .3), (.52 + .08 * v, .62), (.76, 1), (.88, .74), (.96, .2), (1, 0)]
+        q = lambda x0, x1, o: [(L * x0 + 2, m + s * (12 + o)), (L * (x0 + .34 * (x1 - x0)), m + s * (4 + o)), (L * (x0 + .7 * (x1 - x0)), m + s * (-7 + o)), (L * x1 - 2, m + s * (-3 + o))]
+        p.stroke(q(0, 1, 0), 45, INK, press=pr, rough=.08, dry=.4)
+        p.stroke(q(.22, .97, -4), 25, COL, press=pr, rough=.07, dry=.2)
+        p.stroke(q(.56, .93, -6), 11, WHT, press=NEEDLE, rough=.08)
+        # what the edge tore off beside it: never along it
+        for x0, y0, x1, y1, w in ((.12, 23, .44, 15, 8), (.3, -4, .52, -21, 7), (.02, -2, .16, -9, 5)):
+            p.stroke([(L * x0 + 3, m + s * y0), (L * (x0 + x1) / 2, m + s * ((y0 + y1) / 2 + 2)), (L * x1, m + s * y1)], w, INK, press=NEEDLE, rough=.1, dry=.3)
     elif f == 1:
-        p.stroke([(L * .1, m - 11), (L * .55, m - 14), (L - 2, m - 9)], 24, INK, press=NEEDLE, dry=.3)
-        p.stroke([(2, m + 12), (L * .4, m + 14), (L * .88, m + 10)], 22, INK, press=NEEDLE, dry=.3)
-        p.stroke([(L * .24, m - 9), (L * .55, m - 11), (L * .86, m - 8)], 9, COL, press=NEEDLE)
-        p.stroke([(L * .1, m + 10), (L * .36, m + 12), (L * .66, m + 9)], 7, WHT if v else COL, press=NEEDLE)
+        # two halves, and they are not alike: one runs on ahead and lifts its end, one stays behind and hangs
+        s = -1 if v else 1
+        up = [(0, 0), (.3, .24), (.62, .7), (.8, 1), (.92, .5), (1, 0)]
+        dn = [(0, 0), (.1, .7), (.26, 1), (.5, .6), (.78, .2), (1, 0)]
+        q = lambda *k: [(L * x, m + s * y) for x, y in k]
+        p.stroke(q((.12, -3), (.4, -9), (.72, -11), (.995, -24)), 25, INK, press=up, rough=.09, dry=.5)
+        p.stroke(q((.36, -8), (.66, -12), (.93, -20)), 10, COL, press=up, rough=.08)
+        p.stroke(q((.005, 20), (.24, 14), (.5, 9), (.86, 12)), 23, INK, press=dn, rough=.09, dry=.5)
+        p.stroke(q((.06, 17), (.26, 12), (.56, 9)), 9, WHT if v else COL, press=dn, rough=.08)
+        p.stroke(q((.44, 2), (.52, -2), (.62, 0)), 6, INK, press=NEEDLE, rough=.1)
     elif f == 2:
-        p.stroke([(L * .36, m - 22), (L * .7, m - 25), (L - 2, m - 19)], 15, INK, press=NEEDLE, dry=.8)
-        p.stroke([(2, m + 22), (L * .3, m + 25), (L * .6, m + 20)], 14, COL if v else INK, press=NEEDLE, dry=.6)
-        p.stroke([(L * .44, m + 2), (L * .5, m), (L * .6, m + 2)], 6, COL, press=NEEDLE)
+        s = -1 if v else 1
+        q = lambda *k: [(L * x, m + s * y) for x, y in k]
+        p.stroke(q((.42, -17), (.68, -21), (.995, -31)), 15, INK, press=[(0, 0), (.4, .4), (.8, 1), (1, 0)], rough=.1, dry=.9)
+        p.stroke(q((.005, 29), (.26, 23), (.6, 18)), 14, COL if v else INK, press=[(0, 0), (.2, 1), (.6, .4), (1, 0)], rough=.1, dry=.7)
+        p.stroke(q((.44, 4), (.52, -2), (.62, 1)), 6, COL, press=NEEDLE, rough=.1)
     else:
         p.stroke([(L * .66, m - 27), (L * .84, m - 28), (L - 3, m - 25)], 8, INK, press=NEEDLE, dry=.4)
         p.stroke([(4, m + 27), (L * .14, m + 28), (L * .3, m + 26)], 7, COL, press=NEEDLE)
@@ -117,13 +142,10 @@ def pop(f, v):
         a = a if s > 0 else math.pi - a
         q = _way((c[0] + o * s, c[1] + (6, 0, -10)[i]), a)
         if f == 0:
-            _slit(p, q, -l0 * .5, l1 * .5, 0, w * .9)
-            _slit(p, q, -l0 * .34, l1 * .34, 0, w * .4, WHT)
+            _rip(p, q, -l0 * .56, l1 * .5, w * 1.1, s, (1, 0, 1.8), .4)
         elif f == 1:
-            pr = [(0, 0), (.12, .7), (.3, 1), (.6, .8), (.86, .34), (1, 0)]
-            _slit(p, q, -l0, l1, 3 * s, w + 9, INK, .2, pr)
-            _slit(p, q, -l0 * .82, l1 * .8, 3 * s, w - 1, COL, 0, pr)
-            _slit(p, q, -l0 * .6, l1 * .42, 3 * s, w * .4, WHT, 0, pr)
+            # a claw: it bites in at the top and is drawn out thin below
+            _rip(p, q, -l0, l1, (w + 12) * (1 if i == 1 else .9), s, (1, 1.05, 1.1), (.34, .3, .4)[i], 1.5)
         elif f == 2:
             _slit(p, q, -l0 * 1.08, l1 * .1, 0, w * .8, INK, .4, y=-6)
             _slit(p, q, -l0 * .1, l1 * 1.1, 0, w * .85, COL if i == 1 else INK, .4, y=7)
@@ -140,25 +162,25 @@ def pop(f, v):
 
 
 def bloom(f, v):
-    """착: every cut he made opens at once. The place is hatched through from all sides, blade over blade, and falls to splinters"""
+    """착: every cut he made opens at once. The place is hatched through from all sides, the same hand, the same way, two cuts across, and falls to splinters"""
     p = Page(360, 340, 600 + 40 * v + f)
     c = p.c
     s = -1 if v else 1
     # (angle, how far past the middle on either side, how far beside the middle, width): the short ones first, the long one last
-    K = ((1.32, 88, 74, 44, 17), (-.1, 108, 66, -46, 18), (.62, 72, 122, 38, 20), (-1.02, 126, 84, 34, 22), (.2, 138, 112, 6, 25), (-.62, 118, 164, -10, 31))
+    # Four go one way, beside each other like hatching, two across them: never all through one point (that is a star).
+    K = ((-.8, 76, 94, 66, 16), (.5, 96, 70, 38, 17), (-.46, 104, 70, -62, 19), (-.94, 104, 66, -26, 20), (.24, 92, 134, -30, 22), (-.64, 142, 166, 14, 33))
     if f < 2:
         g = .6 if f == 0 else 1.0
         for i, (a, l0, l1, off, w) in enumerate(K):
             if f == 0 and i in (0, 2, 3):
                 continue
             q = _way(c, a * s)
-            _slit(p, q, -l0 * g, l1 * g, 3, w + (2 if f else -4), INK, .12, y=off * g * s)
+            at = lambda x, y=0.0, q=q, off=off * g * s: q(x, y + off)
+            lead = (.7, .34, .62, .3, .66, .74)[i]
             if f:
-                _slit(p, q, -l0 * .84, l1 * .84, 3, w - 9, COL if i % 2 else WHT, y=off * s)
-                if w > 24:
-                    _slit(p, q, -l0 * .6, l1 * .6, 3, w - 20, WHT if i % 2 else COL, y=off * s)
+                _rip(p, at, -l0, l1, w * 1.35, s if i % 2 else -s, (1, 1 if i % 2 else 0, 1.1 if i % 2 else 1.7), lead)
             else:
-                _slit(p, q, -l0 * .44, l1 * .44, 3, w - 15, WHT, y=off * g * s)
+                _rip(p, at, -l0 * g, l1 * g, w, s if i % 2 else -s, (1, 0, 1.6), lead)
     elif f == 2:
         for i, (a, l0, l1, off, w) in enumerate(K):
             q = _way(c, a * s)
@@ -209,7 +231,7 @@ def gone(f, v):
 
 def smoke(f, v):
     """연막: ink, not a cloud. it spits out low both ways, stands as a few wet swabs that waver over each other, thins as it climbs"""
-    p = Page(350, 240, 800 + f, (175, 140))
+    p = Page(362, 246, 800 + f, (181, 143))
     x, y = p.c
 
     def drift(x0, x1, h, wave, w, tip=0.0, dry=.55, col=INK, ph=0.0):
@@ -360,10 +382,10 @@ BOOK = {
     "hit": (kept(hit, 0.6), 5, 2, False),
     "swing": (kept(swing, 0.78), 4, 2, True),
     "issen": (kept(issen, 0.78), 4, 2, True),
-    "pop": (kept(pop, 0.66), 5, 2, False),
-    "bloom": (kept(bloom, 0.62), 5, 2, False),
+    "pop": (kept(pop, 0.64), 5, 2, False),
+    "bloom": (kept(bloom, 0.55), 5, 2, False),
     "gone": (gone, 4, 2, False),
-    "smoke": (kept(smoke, 0.72), 5, 1, False),
+    "smoke": (kept(smoke, 0.68), 5, 1, False),
     "pool": (kept(pool, 0.75), 4, 1, False),
     "glint": (glint, 3, 1, False),
     "start": (start, 3, 2, False),

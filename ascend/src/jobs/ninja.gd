@@ -273,7 +273,7 @@ static var M_TURN: Array = Rig.clip(Player.ZERO, [
 	{"t": 1.0, "p": {}, "e": "out_quad"},
 ], {"lag": {"head": 0.03}})
 # (light: a blow throws him, he folds round it and comes down on hand and toes, ready)
-static var _DOWN := {"torso": 63, "spine": 22, "head": -42, "armF": -112, "elbowF": 18, "weaponF": 372, "armB": 6, "elbowB": 8, "weaponB": 150,
+static var _DOWN := {"torso": 63, "spine": 22, "head": -42, "armF": -112, "elbowF": 18, "weaponF": 372, "armB": -34, "elbowB": 78, "weaponB": 120,
 	"legF": 78, "kneeF": 116, "legB": -52, "kneeB": 22}
 static var M_HURT_B: Array = Rig.clip(ST, [
 	{"t": 0.0, "p": {"torso": -24, "spine": 34, "head": 26, "armF": 96, "elbowF": 20, "weaponF": 60, "armB": 78, "elbowB": 14, "legF": 58, "kneeF": 30, "legB": -8, "kneeB": 26, "rootX": -7, "squash": -0.08}},
@@ -293,13 +293,13 @@ static var M_HURT_F: Array = Rig.clip(ST, [
 # The opening: he is already there, flat on the floor in his own shadow, the blade out behind him. His head comes up, he
 # sinks once more — and stands, cutting the air from his hip to over his eyes; the blade turns over in his fingers.
 const OP_CUT := 0.45
-static var _LAIR := {"torso": 67, "spine": 22, "head": -12, "armF": -122, "elbowF": 14, "weaponF": 374, "armB": 6, "elbowB": -4, "legF": 80, "kneeF": 110, "legB": -58, "kneeB": 8}
+static var _LAIR := {"torso": 67, "spine": 22, "head": -12, "armF": -122, "elbowF": 14, "weaponF": 374, "armB": -36, "elbowB": 80, "legF": 80, "kneeF": 110, "legB": -58, "kneeB": 8}
 static var C_OPEN: Array = Rig.clip(ST, [
 	{"t": 0.0, "p": _LAIR},
 	{"t": 0.1, "p": _LAIR.merged({"torso": 66}, true)},
 	{"t": 0.22, "p": _LAIR.merged({"torso": 61, "spine": 10, "head": -44}, true), "e": "in_out_sine"},
 	{"t": 0.3, "hold": true, "p": {"head": -46}},
-	{"t": 0.38, "p": _LAIR.merged({"torso": 70, "spine": 26, "head": -42, "armF": -142, "elbowF": 6, "armB": -14, "elbowB": 30, "kneeF": 118, "squash": -0.05}, true), "e": "in_out_quad"},
+	{"t": 0.38, "p": _LAIR.merged({"torso": 70, "spine": 26, "head": -42, "armF": -142, "elbowF": 6, "armB": -46, "elbowB": 100, "kneeF": 118, "squash": -0.05}, true), "e": "in_out_quad"},
 	{"t": 0.42, "p": {"torso": 34, "spine": 10, "head": -20, "armF": -48, "elbowF": 104, "weaponF": 306, "armB": -20, "elbowB": 30, "legF": 60, "kneeF": 66, "legB": -46, "kneeB": 4, "rootX": 5}, "e": "in_quad"},
 	{"t": OP_CUT, "p": {"torso": -2, "spine": -10, "head": 2, "armF": 112, "elbowF": 6, "weaponF": 372, "armB": -64, "elbowB": 26, "legF": 40, "kneeF": 30, "legB": -36, "kneeB": 4, "rootX": 6, "squash": 0.08, "strAF": 0.12}, "smear": 1},
 	{"t": 0.52, "p": {"torso": -7, "spine": -12, "head": 6, "armF": 138, "elbowF": 10, "weaponF": 396, "armB": -76, "elbowB": 22, "legF": 40, "kneeF": 32, "legB": -36, "kneeB": 4, "rootX": 6, "squash": 0.02}, "e": "out_quad"},
@@ -1554,6 +1554,9 @@ func draw_back(ci: CanvasItem, j: Rig.Joints) -> void:
 	# the sheath across the back: grey inside the same ink contour
 	var s0 := j.p[Rig.J_SH] + Vector2(-6.0, -4.0)
 	var s1 := j.p[Rig.J_HIP] + Vector2(-13.0, 7.0)
+	# bent low the arm lies along it: its mouth slips down behind the arm, or a crumb of it would stick out over the shoulder
+	var back := j.p[Rig.J_SH] - j.p[Rig.J_HIP]
+	s0 = s0.lerp(s1, 0.36 * smoothstep(0.45, 0.8, absf(back.x) / maxf(back.length(), 1.0)))
 	Ink.stroke(ci, s0, s1, 5.6, Pal.DARK)
 	Ink.stroke(ci, s0, s1, 2.2, Pal.MID)
 	# awakened: the short blade in the back hand (왼손 칼: a full one, from the day it is taken)

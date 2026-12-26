@@ -1,49 +1,69 @@
-"""요리사: cast iron. It lands flat and it RINGS: the air on both sides of the blow shivers in short fat bent strokes.
-And what comes out of the pan: sauce that slaps up in tongues, steam that curls."""
+"""요리사: cast iron, and what is in it. A flat thing lands: everything under it is squeezed out at the rims, sauce that
+slaps out in tongues and bends over, licks that run along the floor, steam that stands up like a wave and turns over."""
 from brush import *
 
 TINT = (91, 58, 41)
 
 
-def _shiver(p, c, r, a0, a1, w, col=INK, amp=3.0, waves=3.0, sq=1.0, dry=0.0, head=.3, tail=.55, ph=0.0, lean=0.0):
-    """a piece of ringing: a bent stroke that trembles along its length"""
-    pts = []
-    for i in range(22):
-        k = i / 21.0
-        a = math.radians(a0 + (a1 - a0) * k)
-        rr = r * (1 + lean * (k - .5)) + amp * math.sin(ph + k * waves * TAU) * math.sin(k * math.pi)
-        pts.append((c[0] + math.cos(a) * rr, c[1] + math.sin(a) * rr * sq))
-    p.stroke(pts, w, col, head, tail, .06, dry, n=110)
+def _gush(p, x, y, pts, w, fill=COL, lw=5.5, glint=False, dry=0.0):
+    """sauce thrown out of the pan in one go: heavy where it leaves, thin where it is torn off, bent over by its own weight"""
+    q = [(x + a, y + b) for a, b in pts]
+    pr = [(0, 0), (.07, .62), (.2, 1), (.42, .76), (.7, .42), (.9, .2), (1, 0)]
+    p.stroke(q, w + 2 * lw, INK, press=pr, rough=.05, dry=dry)
+    if fill != INK:
+        c = curve(q, 60)[2:50]
+        p.stroke([tuple(k) for k in c[::6]], w, fill, press=[(0, 0), (.08, .6), (.2, 1), (.42, .76), (.7, .46), (1, 0)], rough=.05)
+    if glint:
+        c = curve(q, 60)
+        n = np.gradient(c, axis=0)
+        n = np.c_[n[:, 1], -n[:, 0]] / np.maximum(np.hypot(n[:, 0], n[:, 1])[:, None], 1e-6)
+        g = c[9:36] + n[9:36] * w * .2
+        p.stroke([tuple(k) for k in g[::5]], max(5.0, w * .2), WHT, .4, .6)
+
+
+def _drip(p, x, y, a, w, col=COL):
+    """a drop on its way: a heavy round end and a thin tail"""
+    d = (math.cos(a), math.sin(a))
+    def one(g, c):
+        p.stroke([(x - d[0] * (w * 2.6 + g), y - d[1] * (w * 2.6 + g)), (x - d[0] * w, y - d[1] * w), (x + d[0] * g * .3, y + d[1] * g * .3)], w + 2 * g, c, press=[(0, 0), (.35, .3), (.7, .95), (.88, 1), (1, .5)], rough=.03, n=50)
+    if col != INK:
+        one(4, INK)
+    one(0, col)
 
 
 def hit(f, v):
-    p = Page(360, 310, 40 * v + f, (170, 155))
-    c = p.c
-    x, y = c
-    t = 10 if v else -8                             # the pan never comes in quite straight
-    if f == 0:                                      # flat on: two fat strokes back to back, nothing between them
-        _shiver(p, (x + 46, y), 40, 118 + t, 244 + t, 27, INK, 0, 1, head=.4, tail=.5)
-        _shiver(p, (x - 34, y), 40, -74 + t, 66 + t, 38, INK, 0, 1, head=.4, tail=.5)
-        _shiver(p, (x - 34, y), 41, -40 + t, 40 + t, 13, COL, 0, 1, head=.4, tail=.5)
-    elif f == 1:                                    # it rings: near ones long and fat, far ones short, never the same on both sides
-        _shiver(p, (x - 24, y), 88, -62 + t, 54 + t, 34, INK, 2.6, 3)
-        _shiver(p, (x - 24, y), 88, -40 + t, 36 + t, 15, COL, 2.6, 2)
-        _shiver(p, (x - 24, y), 136, -34 + t, 42 + t, 23, INK, 2.6, 3, ph=2)
-        _shiver(p, (x - 24, y), 178, -22 + t, 10 + t, 13, INK, 2, 1)
-        _shiver(p, (x + 26, y), 84, 130 + t, 238 + t, 28, INK, 2.6, 3, ph=1)
-        _shiver(p, (x + 26, y), 132, 158 + t, 212 + t, 18, INK, 2.6, 2, ph=2)
-    elif f == 2:                                    # the same iron a moment later: thinner, wider, still trembling
-        _shiver(p, (x - 24, y), 100, -48 + t, 66 + t, 23, INK, 4.5, 4, ph=2, dry=.4)
-        _shiver(p, (x - 24, y), 150, -40 + t, 26 + t, 17, COL, 4, 3, ph=1, dry=.3)
-        _shiver(p, (x - 24, y), 190, -8 + t, 20 + t, 10, INK, 2, 1)
-        _shiver(p, (x + 26, y), 96, 122 + t, 224 + t, 20, INK, 4.5, 4, ph=3, dry=.4)
-        _shiver(p, (x + 26, y), 146, 164 + t, 200 + t, 12, INK, 3, 2, dry=.3)
+    """something flat smacks something round: all that was between them is squeezed out at the rims, a fat tongue of sauce to
+    the one side and a short one to the other, both bent over the way the blow goes · torn off · it rains · last drops"""
+    p = Page(370, 344, 40 * v + f, (150, 172))
+    x, y = p.c
+    s = -1 if v else 1                              # (the long tongue goes up or down)
+    m = lambda q: [(a, b * s) for a, b in q]
+    way = lambda a: a * s
+    if f == 0:                                      # the rim, seen from the edge: one fat slap of ink, and it already spits
+        p.stroke([(x - 6, y - 84 * s), (x + 20, y - 34 * s), (x + 20, y + 26 * s), (x + 2, y + 66 * s)], 36, INK, press=[(0, .1), (.16, .8), (.45, 1), (.8, .7), (1, .1)], rough=.1, dry=.25)
+        p.stroke([(x + 14, y - 46 * s), (x + 27, y - 10 * s), (x + 22, y + 30 * s)], 12, COL, .3, .5, .1)
+        _drip(p, x + 14, y - 118 * s, way(-1.2), 11)
+        _drip(p, x + 28, y + 92 * s, way(1.1), 8, INK)
+    elif f == 1:
+        _gush(p, x, y, m([(-4, -40), (-8, -88), (24, -132), (86, -136)]), 34, glint=True)
+        _gush(p, x, y, m([(4, 40), (2, 76), (30, 98), (66, 92)]), 23)
+        p.stroke([(x + 58, y - 34 * s), (x + 108, y - 48 * s), (x + 164, y - 50 * s)], 15, INK, .16, .8, .1, dry=.6)
+        p.stroke([(x + 66, y + 6 * s), (x + 104, y + 8 * s), (x + 132, y + 14 * s)], 10, INK, .16, .8, .1, dry=.5)
+        _drip(p, x + 122, y - 128 * s, way(.15), 11)
+        _drip(p, x + 96, y + 76 * s, way(.5), 8, INK)
+        _drip(p, x - 42, y - 96 * s, way(-2.3), 8, INK)
+    elif f == 2:
+        _gush(p, x, y, m([(6, -112), (32, -146), (78, -148), (112, -122)]), 21, dry=.4)
+        _gush(p, x, y, m([(40, 104), (68, 112), (96, 98)]), 13, INK, dry=.4)
+        for dx, dy, w, col, a in ((150, -106, 12, COL, .6), (134, 66, 9, COL, .3), (-62, -118, 8, INK, -2.2), (176, -40, 8, INK, .1), (-12, 104, 7, INK, 1.9)):
+            _drip(p, x + dx, y + dy * s, way(a), w, col)
+        p.stroke([(x + 130, y - 52 * s), (x + 178, y - 56 * s)], 6, INK, .3, .6, .1, dry=.5)
     elif f == 3:
-        for ox, r, a0, a1, w, col in ((-24, 116, -56, -14, 14, INK), (-24, 114, 16, 50, 12, INK), (-24, 172, -24, 8, 11, COL), (26, 112, 140, 172, 13, INK), (26, 108, 196, 226, 11, INK)):
-            _shiver(p, (x + ox, y), r, a0 + t, a1 + t, w, col, 3, 1.5, dry=.5)
+        for dx, dy, w, col, a in ((88, -140, 10, COL, .8), (166, -82, 10, COL, 1.1), (148, 84, 7, INK, .7), (-74, -104, 7, INK, 2.6), (56, 128, 8, COL, 1.0)):
+            _drip(p, x + dx, y + dy * s, way(a), w, col)
     else:
-        for ox, r, a0, a1, w, col in ((-24, 134, -46, -28, 8, INK), (-24, 188, 6, 18, 7, COL), (26, 128, 152, 168, 7, INK)):
-            _shiver(p, (x + ox, y), r, a0 + t, a1 + t, w, col, 1, 1)
+        for dx, dy, w, a in ((112, -112, 6.5, 1.2), (180, -52, 6, 1.4), (66, 136, 5.5, 1.3)):
+            _drip(p, x + dx, y + dy * s, way(a), w, INK)
     return p
 
 
@@ -78,71 +98,50 @@ def swing(f, v):
 # --- on a spot -------------------------------------------------------------------------------------------
 
 def clang(f, v):
-    """the pan goes down flat on the floor (drawn flat): iron rings out to its two sides, more to the one than to the other,
-    the front stays open · near ones fat, far ones short · thinner, trembling · rags"""
-    p = Page(380, 210, 400 + 40 * v + f, (190, 106))
-    c = p.c
-    q = .5
+    """the pan goes down flat on the floor: what lay under it is driven out along the floor and turns up at its ends, one great
+    lip to the one side, a low one to the other, small ones to us, none behind · torn · rags · crumbs"""
+    p = Page(400, 240, 400 + 40 * v + f, (200, 142))
+    x, y = p.c
     s = -1 if v else 1
-    # (where on the round, how long, how far out, width): 0 = to the side it rang the most
-    def ring(at, span, r, w, col=INK, amp=0.0, waves=2.0, dry=0.0, lean=0.0):
-        a = at if s > 0 else 180 - at
-        _shiver(p, c, r, a - span / 2, a + span / 2, w, col, amp, waves, q, dry, .35, .5, lean=lean * s)
+    m = lambda q: [(a * s, b) for a, b in q]
+    side = lambda a: a if s > 0 else math.pi - a
+    LIP = [(0, 0), (.3, .7), (.52, 1), (.76, .6), (1, 0)]
+
+    def lip(q, w, col=INK, dry=.4):
+        p.stroke([(x + a, y + b) for a, b in m(q)], w, col, press=LIP, rough=.09, dry=dry)
     if f == 0:
-        ring(12, 138, 62, 25, lean=.1)
-        ring(8, 84, 62, 9, COL, lean=.07)
-        ring(193, 108, 60, 17, dry=.3)
-        ring(100, 22, 78, 9)
+        _gush(p, x, y, m([(34, 14), (72, 18), (104, 4), (118, -20)]), 21)
+        lip([(-30, 12), (-66, 14), (-98, 0)], 22)
+        lip([(-12, 34), (26, 42), (62, 36)], 15)
+        _drip(p, x + 128 * s, y - 40, side(-1.0), 8, INK)
     elif f == 1:
-        ring(10, 136, 100, 23, amp=1.6, waves=3, dry=.4, lean=.2)
-        ring(10, 88, 100, 10, COL, 1.6, 2, .4, lean=.14)
-        ring(-2, 74, 140, 13, amp=1.6, dry=.3, lean=.06)
-        ring(14, 26, 172, 8)
-        ring(196, 108, 98, 16, amp=1.6, waves=3, dry=.5, lean=.1)
-        ring(183, 50, 138, 10, amp=1.4)
-        ring(116, 16, 116, 7)
+        _gush(p, x, y, m([(40, 20), (98, 24), (146, 0), (156, -48), (138, -66)]), 27, glint=True)
+        _gush(p, x, y, m([(-42, 16), (-92, 18), (-132, -2), (-140, -28)]), 16)
+        lip([(-34, 46), (22, 57), (84, 48), (112, 34)], 17, dry=.7)
+        lip([(52, -14), (92, -24), (116, -46)], 13, dry=.6)
+        lip([(-88, 38), (-118, 34), (-142, 22)], 9)
+        _drip(p, x + 118 * s, y - 84, side(-2.0), 10)
+        _drip(p, x + 176 * s, y - 72, side(-.9), 8, INK)
+        _drip(p, x - 152 * s, y - 54, side(-2.0), 8, INK)
     elif f == 2:
-        ring(18, 112, 120, 13, amp=3, waves=4, dry=.7, lean=.2)
-        ring(-4, 58, 158, 10, COL, 2.6, 3, .5, lean=.05)
-        ring(14, 14, 180, 6)
-        ring(200, 84, 118, 11, amp=3, waves=3, dry=.7, lean=.1)
-        ring(180, 26, 154, 7, amp=1.5)
+        _gush(p, x, y, m([(132, 14), (168, -8), (174, -48), (152, -66)]), 16, dry=.5)
+        lip([(-118, 12), (-152, -4), (-158, -32)], 12, dry=.7)
+        lip([(-10, 62), (46, 64), (104, 52)], 10, dry=.8)
+        lip([(112, 40), (148, 32), (166, 22)], 7, COL, .6)
+        _drip(p, x + 128 * s, y - 98, side(2.6), 9)
+        _drip(p, x + 186 * s, y - 84, side(.3), 7, INK)
+        _drip(p, x - 166 * s, y - 56, side(2.4), 7, COL)
+        _drip(p, x + 62 * s, y - 62, side(-.8), 6, INK)
     elif f == 3:
-        ring(30, 26, 134, 10, amp=3, waves=1.5, dry=.5)
-        ring(-24, 24, 138, 9, amp=3, waves=1.5, dry=.5)
-        ring(2, 18, 170, 8, COL, 2, 1)
-        ring(202, 26, 132, 9, amp=3, waves=1.5, dry=.5)
+        lip([(158, -22), (178, -44), (170, -66)], 8, dry=.5)
+        lip([(-148, 4), (-170, -10), (-174, -26)], 7, dry=.5)
+        lip([(30, 70), (70, 68), (106, 60)], 6, dry=.5)
+        _drip(p, x + 112 * s, y - 76, side(1.9), 8, COL)
+        _drip(p, x + 184 * s, y - 16, side(1.3), 6, INK)
     else:
-        ring(26, 10, 152, 6)
-        ring(-20, 8, 158, 5.5)
-        ring(204, 9, 150, 5.5)
+        for dx, dy, w in ((172, 6, 6), (98, 30, 5), (-164, 10, 5.5)):
+            _drip(p, x + dx * s, y + dy, side(.5 if dx > 0 else 2.6), w, INK)
     return p
-
-
-def _gush(p, x, y, pts, w, fill=COL, lw=5.5, glint=False, dry=0.0):
-    """sauce thrown out of the pan in one go: heavy where it leaves, thin where it is torn off, bent over by its own weight"""
-    q = [(x + a, y + b) for a, b in pts]
-    pr = [(0, 0), (.07, .62), (.2, 1), (.42, .76), (.7, .42), (.9, .2), (1, 0)]
-    p.stroke(q, w + 2 * lw, INK, press=pr, rough=.05, dry=dry)
-    if fill != INK:
-        c = curve(q, 60)[2:50]
-        p.stroke([tuple(k) for k in c[::6]], w, fill, press=[(0, 0), (.08, .6), (.2, 1), (.42, .76), (.7, .46), (1, 0)], rough=.05)
-    if glint:
-        c = curve(q, 60)
-        n = np.gradient(c, axis=0)
-        n = np.c_[n[:, 1], -n[:, 0]] / np.maximum(np.hypot(n[:, 0], n[:, 1])[:, None], 1e-6)
-        g = c[9:36] + n[9:36] * w * .2
-        p.stroke([tuple(k) for k in g[::5]], max(5.0, w * .2), WHT, .4, .6)
-
-
-def _drip(p, x, y, a, w, col=COL):
-    """a drop on its way: a heavy round end and a thin tail"""
-    d = (math.cos(a), math.sin(a))
-    def one(g, c):
-        p.stroke([(x - d[0] * (w * 2.6 + g), y - d[1] * (w * 2.6 + g)), (x - d[0] * w, y - d[1] * w), (x + d[0] * g * .3, y + d[1] * g * .3)], w + 2 * g, c, press=[(0, 0), (.35, .3), (.7, .95), (.88, 1), (1, .5)], rough=.03, n=50)
-    if col != INK:
-        one(4, INK)
-    one(0, col)
 
 
 def splash(f, v):
@@ -196,54 +195,42 @@ def steam(f, v):
 
 
 def hiss(f, v):
-    """cold iron on the fire: steam bursts out from under it to both sides, low and long, and rises off in rags"""
-    p = Page(380, 250, 700 + 40 * v + f, (190, 172))
+    """cold iron on the fire: steam bursts out from under it to both sides, runs low along the floor, stands up and turns
+    over like a wave, and rises off in commas"""
+    p = Page(380, 260, 700 + 40 * v + f, (190, 182))
     x, y = p.c
     s = -1 if v else 1
-
-    def curl(cx, cy, r, a0, a1, w, roll=.3, k=.86, white=True):
-        """one roll of steam: paper white, and only the way the brush went round it: thick on the shoulder, open below"""
-        if white:
-            p.blot((x + cx * s, y + cy), r, WHT, .08, k)
-        b0, b1 = (a0, a1) if s > 0 else (180 - a0, 180 - a1)
-        pts = []
-        for i in range(26):
-            u = i / 25.0
-            a = math.radians(b0 + (b1 - b0) * u)
-            rr = r * (1.06 - roll * u ** 1.5)                   # (it rolls in)
-            pts.append((x + cx * s + math.cos(a) * rr, y + cy + math.sin(a) * rr * k))
-        p.stroke(pts, w, INK, press=[(0, .08), (.3, 1), (.62, .6), (1, 0)], rough=.12, dry=.4)
-
+    m = lambda q: [(x + a * s, y + b) for a, b in q]
+    WAVE = [(0, .05), (.2, .6), (.52, 1), (.78, .62), (1, 0)]
     if f == 0:
         # fat spits it out low, far to one side and a little to the other
         for x0, h0, x1, h1, w in ((26, 2, 146, -10, 20), (34, -14, 104, -34, 12), (-22, 3, -92, -2, 17), (-30, -10, -58, -24, 9)):
-            p.stroke([(x + x0 * s, y + h0), (x + (x0 + x1) / 2 * s, y + (h0 + h1) / 2 - 7), (x + x1 * s, y + h1)], w, INK, .2, .75, .12, dry=.7)
-        p.stroke([(x + 44 * s, y + 9), (x + 82 * s, y + 9), (x + 118 * s, y + 4)], 8, COL, .3, .7, .1, dry=.5)
+            p.stroke(m([(x0, h0), ((x0 + x1) / 2, (h0 + h1) / 2 - 7), (x1, h1)]), w, INK, .2, .75, .12, dry=.7)
+        p.stroke(m([(44, 9), (82, 9), (118, 4)]), 8, COL, .3, .7, .1, dry=.5)
         _drip(p, x + 122 * s, y - 52, -.8 if s > 0 else math.pi + .8, 7, INK)
         _wisp(p, x + 4 * s, y - 14, 40, 10, 7 * s, INK, 1.0)
     elif f == 1:
-        # it rolls away along the floor: one great roll and a small one to the one side, one flat one to the other
-        curl(58, -14, 24, 196, 352, 9)
-        curl(112, -30, 41, 158, 512, 15, .62)
-        # (the other side runs flat and low: two licks over each other, not a second wheel)
-        p.stroke([(x - 40 * s, y - 2), (x - 74 * s, y - 27), (x - 118 * s, y - 25), (x - 158 * s, y - 4)], 15, INK, .3, 1, .12, dry=.5)
-        p.stroke([(x - 62 * s, y + 7), (x - 98 * s, y - 6), (x - 132 * s, y + 5)], 8, INK, .3, .8, .12, dry=.6)
-        p.stroke([(x + 96 * s, y + 10), (x + 134 * s, y + 7), (x + 172 * s, y + 9)], 8, COL, .3, .6, .12, dry=.6)
-        for x0, h, a, w in ((-4, -26, 70, 14), (24, -44, 40, 9)):
-            _wisp(p, x + x0 * s, y + h, a, w, 9 * s, INK, 1.0)
+        # two waves: the great one stands up and leans over, the small one still runs
+        p.stroke(m([(22, 6), (72, 9), (120, 0), (150, -30), (138, -70), (100, -78), (84, -58)]), 21, INK, press=WAVE, rough=.09, dry=.45)
+        p.stroke(m([(66, -8), (104, -14), (120, -36), (108, -50)]), 9, COL, press=WAVE, rough=.1, dry=.4)
+        p.stroke(m([(-26, 6), (-70, 10), (-122, 5), (-168, -12)]), 17, INK, .4, .55, .12, dry=.8)
+        p.stroke(m([(-40, -12), (-72, -22), (-112, -20)]), 9, INK, .3, .6, .1, dry=.6)
+        _wisp(p, x + 2 * s, y - 30, 82, 14, 11 * s, INK, 1.0)
+        _wisp(p, x + 34 * s, y - 50, 44, 8, -7 * s, COL, .4)
     elif f == 2:
-        curl(128, -54, 32, 176, 500, 11, .66)
-        p.stroke([(x - 78 * s, y - 28), (x - 112 * s, y - 50), (x - 156 * s, y - 38)], 10, INK, .3, 1, .12, dry=.6)
-        p.stroke([(x + 128 * s, y - 8), (x + 160 * s, y - 10), (x + 180 * s, y - 8)], 6, COL, .3, .6, .12, dry=.6)
-        _wisp(p, x + 6 * s, y - 60, 84, 12, -10 * s, INK, .4)
-        _wisp(p, x - 40 * s, y - 40, 52, 8, 8 * s, COL, 2.0)
+        p.stroke(m([(120, -22), (158, -40), (160, -82), (126, -98), (106, -80)]), 14, INK, press=WAVE, rough=.1, dry=.6)
+        p.stroke(m([(-92, -6), (-134, -14), (-172, -36)]), 10, INK, .4, .55, .12, dry=.8)
+        p.stroke(m([(96, 4), (136, 2), (166, -6)]), 6, COL, .3, .6, .12, dry=.6)
+        _wisp(p, x + 6 * s, y - 72, 88, 12, -10 * s, INK, .4)
+        _wisp(p, x - 44 * s, y - 44, 56, 8, 8 * s, COL, 2.0)
     elif f == 3:
-        curl(124, -92, 18, 196, 380, 7)
-        curl(-130, -82, 15, -10, -190, 6)
-        _wisp(p, x - 2 * s, y - 98, 46, 8, 7 * s, INK, 1.2)
+        p.stroke(m([(136, -84), (158, -100), (148, -124), (128, -122)]), 8, INK, press=WAVE, rough=.1, dry=.4)
+        p.stroke(m([(-128, -34), (-156, -48), (-174, -68)]), 6.5, INK, .4, .5, .1)
+        _wisp(p, x - 2 * s, y - 112, 48, 8, 7 * s, INK, 1.2)
+        _wisp(p, x + 62 * s, y - 88, 30, 6, -5 * s, COL, .2)
     else:
-        curl(130, -118, 11, 200, 340, 5, white=False)
-        curl(-136, -100, 8, -20, -160, 4.5, white=False)
+        p.stroke(m([(146, -128), (156, -142), (146, -152)]), 5.5, INK, press=WAVE, rough=.1)
+        _wisp(p, x - 122 * s, y - 118, 24, 5, 4 * s, INK, 1.2)
     return p
 
 
@@ -325,19 +312,21 @@ def stop(f, v):
 
 
 def miss(f, v):
-    """he rolled out of the way of it: a fat bent band of air on one side · rag · ends"""
-    p = Page(310, 236, 2600 + 100 * v + f, None, 80)
+    """he rolled out of the way of it: the pan's draught goes over him, one fat stroke with its tail torn, a second one after it · rags"""
+    p = Page(330, 236, 2600 + 100 * v + f, None, 80)
     x, y = p.c
-    a = 180 if v else 0
+    s = -1 if v else 1
+    m = lambda q: [(x + a, y + b * s) for a, b in q]
     if f == 0:
-        p.stroke(ring_pts((x, y + 10), 100, -142 + a, -34 + a, .74), 29, INK, .6, .3, .07, dry=.4)
-        p.stroke(ring_pts((x, y + 10), 100, -118 + a, -50 + a, .74), 12, WHT, .5, .4, .07)
+        p.stroke(m([(-118, 10), (-84, -44), (-20, -74), (52, -72), (112, -40)]), 30, INK, press=[(0, 0), (.3, .3), (.66, 1), (.84, .8), (1, .1)], rough=.09, dry=.7)
+        p.stroke(m([(-56, -26), (-6, -42), (48, -40)]), 10, COL, .6, .3, .1, dry=.5)
     elif f == 1:
-        p.stroke(ring_pts((x, y + 8), 114, -116 + a, -28 + a, .72), 14, INK, .6, .3, .1, dry=.7)
-        p.stroke(ring_pts((x, y + 10), 92, -140 + a, -84 + a, .74), 9, COL, .6, .3, .1, dry=.4)
+        p.stroke(m([(-54, -74), (18, -90), (84, -74), (130, -34)]), 15, INK, .7, .2, .12, dry=.8)
+        p.stroke(m([(-30, -44), (24, -54), (70, -44)]), 7, COL, .6, .3, .1, dry=.5)
+        _drip(p, x + 138, y - 4 * s, 1.1 * s, 8, INK)
     else:
-        p.stroke(ring_pts((x, y + 6), 122, -64 + a, -26 + a, .7), 7, INK, .6, .3, .1)
-        p.stroke(ring_pts((x, y + 10), 96, -120 + a, -98 + a, .74), 5.5, COL, .6, .3, .1)
+        p.stroke(m([(52, -92), (98, -76), (128, -50)]), 7, INK, .6, .3, .1, dry=.4)
+        _drip(p, x + 144, y + 26 * s, 1.4 * s, 6, COL)
     return p
 
 
@@ -355,12 +344,12 @@ def kept(fn, k):
 
 
 BOOK = {
-    "hit": (kept(hit, 0.7), 5, 2, False),
+    "hit": (kept(hit, 0.62), 5, 2, False),
     "swing": (kept(swing, 0.85), 4, 2, True),
-    "clang": (kept(clang, 0.8), 5, 2, False),
-    "splash": (kept(splash, 0.75), 5, 2, False),
+    "clang": (kept(clang, 0.7), 5, 2, False),
+    "splash": (kept(splash, 0.66), 5, 2, False),
     "steam": (steam, 4, 1, False),
-    "hiss": (kept(hiss, 0.75), 5, 2, False),
+    "hiss": (kept(hiss, 0.66), 5, 2, False),
     "lift": (kept(lift, 0.8), 3, 2, False),
     "start": (start, 3, 2, False),
     "stop": (stop, 3, 2, False),
