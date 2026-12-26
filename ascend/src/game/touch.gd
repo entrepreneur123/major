@@ -79,7 +79,7 @@ const TABLE := {
 	&"fireman": {"mark": [&"fireman", &"hit"], "under": true, "size": 1.0, "plus": 0.0, "stop": 0.4, "kick": 0.9, "knock": 1.15, "squash": 0.8,
 		"way": &"along", "zoom": false, "shake": &"none", "sfx": &"hit_fireman", "heavy": &"heavy_fireman", "buzz": [12]},
 	# a wet fish: it slaps sideways and everything wobbles
-	&"fisher": {"mark": [&"fisher", &"hit"], "under": true, "size": 1.0, "plus": 0.0, "stop": 1.0, "kick": 1.1, "knock": 1.0, "squash": 1.5,
+	&"fisher": {"mark": [&"fisher", &"hit"], "under": true, "size": 0.84, "plus": 0.0, "stop": 1.0, "kick": 1.1, "knock": 1.0, "squash": 1.5,
 		"way": &"side", "zoom": true, "shake": &"flop", "sfx": &"hit_fisher", "heavy": &"heavy_fisher", "buzz": [16]},
 	# a nail: one short hard knock, straight down
 	&"carp": {"mark": [&"carp", &"hit"], "under": true, "size": 0.82, "plus": 0.0, "stop": 1.15, "kick": 1.2, "knock": 0.7, "squash": 0.8,
