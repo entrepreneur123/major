@@ -1,0 +1,1368 @@
+extends Job
+## 드라이버 — a car driver with one tyre: he is as strong as he is fast.
+##
+## Trait 속도 붙이기: every 0.6 s on the move he shifts up a gear (0..5), each is worth a little speed and
+## damage; standing still he loses them, a hit costs one. Basic: the tyre swung across, slammed down and
+## back low, then stood on its edge and kicked: it rolls out through everyone and comes back to his hands.
+## Until it is back they are empty and nothing is swung. Skill 자동차 돌진: he jumps into a small car and
+## drives through them; he gets out in top gear.
+## Awakening 레이서: a wider tyre that hits as hard on its way back, and a low racer that drives there and back.
+##
+## The drawings are in driver_look.gd, the rolling tyre is a node of its own (driver_tyre.gd). The state of
+## the trait is ON the tyre: the line on its wall closes to a ring with the gears.
+##
+## HOW THE MOVES ARE KEYED. He holds one thing in both hands, so a key does not name two arms but where
+## the hands are: _k(t, [x, y], item, half, ...) = the middle between them (px from the shoulder), the way
+## from there to the middle of the tyre (0 = down, 90 = forward), half the gap between them (below 0: over his head). The arms are
+## solved from that (_hold), and _held() puts the tyre back into the hands of ANY pose: on its rim, always.
+
+const Look := preload("res://src/jobs/driver_look.gd")
+const Roll := preload("res://src/jobs/driver_tyre.gd")
+
+# --- the gears (trait) ---
+const GEAR_TOP := 5
+const GEAR_UP := 0.6              # seconds on the move for the next one
+const GEAR_MOVE := 0.03
+const GEAR_DMG := 0.05
+const GEAR_HOLD := 1.0            # standing still this long costs nothing
+const GEAR_DOWN := 0.5            # ... then one every so often
+const GEAR_V := 60.0              # px/s that count as moving
+
+# --- basics ---
+const DUR: Array[float] = [0.52, 0.54, 0.72]
+const STRIKE: Array[float] = [0.36, 0.36, 0.42]
+const REACH: Array[float] = [102.0, 98.0]
+const HALF: Array[float] = [76.0, 82.0]
+const MULT: Array[float] = [1.4, 1.4, 1.7]
+const BACK := 0.5                 # the rolling tyre on its way back
+const AWAKE_REACH := 1.12
+const T_SET := 0.20               # third basic: it stands on the floor from here on
+const T_LEG := 0.31               # ... and, on the run, the kick has his legs from here
+const T_LEG_BACK := 0.53          # ... to here
+const SET_AT := Vector2(44.0, 0.0)
+const ROLL_LEN := 230.0
+const ROLL_R := 28.0
+const ROLL_R_AWAKE := 36.0
+
+# --- skill (seconds) ---
+const SK_MULT := 3.0
+const SK2_MULT := 2.6             # awakened: each way
+const SK_LEN := 430.0
+const SK_R := 46.0
+const SK_KNOCK := 150.0
+const T_CAR := 0.10               # the car is there
+const T_GO := 0.28
+const T_RIDE := 0.44
+const T_TURN := 0.18
+const T_OUT := 0.36               # braking and getting out
+
+const CINE_DUR := 1.7
+const CINE_T_GROW := 0.42
+const CINE_T_UP := 0.62
+
+# --- job-only augments ---
+const TR_START := 3
+const TR_ROLL := 0.3
+const TR_SLOW := 0.4
+const TR_SLOW_BOSS := 0.2
+const TR_SLOW_T := 2.0
+const TR_WIDE := 0.15
+const TR_EVERY := 4
+const TR_REFUND := 1.0
+
+# --- handed down to another job ---
+const LEG_TOP := 3
+const LEG_EVERY := 5
+const LEG_ROLL_MULT := 0.9
+const LEG_SK_MULT := 2.2
+const LEG_SK_CD := 13.0
+
+const BODY0 := {"torso": 4.0, "spine": 3.0, "head": 0.0, "legF": 20.0, "kneeF": 6.0, "legB": -19.0, "kneeB": 6.0, "twist": 0.0}
+
+
+## The two arms that put the hands round `m` (px from the shoulder), `half` a gap each way, square to `item`.
+static func _hold(m: Vector2, item: float, half: float, body: Dictionary) -> Array:
+	var u := deg_to_rad(item)
+	var n := Vector2(cos(u), -sin(u)) * half
+	var top := deg_to_rad(float(body.get("torso", BODY0.torso)) + float(body.get("spine", BODY0.spine)) * 0.5)
+	var tw := Vector2(cos(top), sin(top)) * float(body.get("twist", 0.0))
+	var out: Array = []
+	for front: bool in [true, false]:
+		var v := (m + n - tw) if front else (m - n + tw)
+		var l := 17.0 * (1.0 + float(body.get("strAF" if front else "strAB", 0.0)))
+		var a := rad_to_deg(atan2(v.x, v.y))
+		if a < -125.0:
+			a += 360.0                        # up over the front, never round the back
+		var b := rad_to_deg(acos(clampf(v.length() / (2.0 * l), 0.05, 0.999)))
+		if half < 0.0 and not front:
+			b = -b                            # held up over his head: an elbow out to either side of it
+		var arm: Array[float] = [a - b, 2.0 * b, item]
+		out.append(arm)
+	return out
+
+
+static func _k(t: float, mx: float, my: float, item: float, half: float, body: Dictionary, e: String = "linear", smear: int = 0) -> Dictionary:
+	var h := _hold(Vector2(mx, my), item, half, body)
+	return Keys.k(t, h[0], h[1], body, e, smear)
+
+
+## A key with free hands.
+static func _f(t: float, front: Array[float], back: Array[float], body: Dictionary, e: String = "linear", smear: int = 0) -> Dictionary:
+	return Keys.k(t, front, back, body, e, smear)
+
+
+static func _stance() -> PackedFloat32Array:
+	var h := _hold(Vector2(13.0, 17.0), 66.0, 9.0, BODY0)
+	return Rig.pose(Keys.arms(h[0], h[1], BODY0))
+
+
+static var STANCE_D: PackedFloat32Array = _stance()
+static var RUN_D: Dictionary = Rig.run_style({"lean": 12.0, "arm_swing": 50.0, "elbow": 82.0, "knee": 72.0, "bob": 3.4, "sink": 2.5,
+	"sq": 0.03, "cycle_px": TAU / Player.RUN_PHASE_PER_PX})
+
+## 1. Swung across: the tyre goes far back past the hip, the weight with it, and comes round at arm's length.
+static var C_ACROSS: Array = Rig.clip(STANCE_D, [
+	_k(0.0, -8, 22, -20, 7, {"torso": -4, "spine": -4, "twist": -3, "squash": -0.07, "rootX": -3, "head": 4, "legF": 30, "kneeF": 6, "legB": -18, "kneeB": 22}),
+	_k(0.15, -23, 12, -66, 6, {"torso": -14, "spine": -10, "twist": -6, "hips": 3, "squash": -0.12, "rootX": -9, "head": 12, "legF": 39, "kneeF": 4, "legB": -14, "kneeB": 38}, "out_quad"),
+	_k(0.275, -26, 8, -78, 6, {"torso": -18, "spine": -12, "twist": -7, "hips": 4, "squash": -0.14, "rootX": -12, "head": 15, "legF": 41, "kneeF": 4, "legB": -14, "kneeB": 42}),
+	_k(0.31, -16, 24, -34, 6, {"torso": 6, "spine": 0, "twist": 1, "squash": -0.08, "rootX": 5, "head": 2, "legF": 64, "kneeF": 62, "legB": -26, "kneeB": 10}, "in_quad"),
+	_k(0.36, 31, 10, 82, 6, {"torso": 34, "spine": 18, "twist": 7, "hips": -5, "squash": -0.06, "rootX": 14, "head": -30, "legF": 60, "kneeF": 44, "legB": -46, "kneeB": 0, "strAF": 0.14, "strAB": 0.14}, "in_cubic", 1),
+	_k(0.45, 32, 7, 90, 6, {"torso": 36, "spine": 19, "twist": 8, "hips": -5, "squash": -0.07, "rootX": 14, "head": -31, "legF": 60, "kneeF": 44, "legB": -46, "kneeB": 0, "strAF": 0.1, "strAB": 0.1}, "linear", 1),
+	_k(0.60, 25, 11, 80, 7, {"torso": 20, "spine": 8, "twist": 4, "hips": -2, "squash": -0.02, "rootX": 9, "head": -14, "legF": 50, "kneeF": 44, "legB": -36, "kneeB": 0}, "out_back"),
+	_k(0.80, 16, 16, 68, 8, {"torso": 10, "spine": 5, "twist": 1, "squash": -0.02, "rootX": 4, "head": 0, "legF": 38, "kneeF": 32, "legB": -28, "kneeB": 0}, "in_out_quad"),
+	_k(1.0, 13, 17, 66, 9, {"torso": 5, "rootX": 2, "legF": 24, "kneeF": 10, "legB": -21, "kneeB": 5}, "settle"),
+], {"lag": {"head": 0.03}})
+
+## 2. Swung back low: held out high in front, up on his toes — then down onto the floor in front of him and
+## back past his shins.
+static var C_LOW: Array = Rig.clip(STANCE_D, [
+	_k(0.0, 24, 2, 92, 7, {"torso": -6, "spine": -5, "twist": 3, "squash": 0.02, "rootX": -2, "head": 4, "legF": 24, "kneeF": 4, "legB": -20, "kneeB": 14}),
+	_k(0.15, 27, -10, 116, 6, {"torso": -17, "spine": -12, "twist": 4, "hips": 3, "squash": 0.09, "rootX": -7, "rootY": -3, "head": 8, "legF": 26, "kneeF": 2, "legB": -16, "kneeB": 20, "strAF": 0.06, "strAB": 0.06}, "out_quad"),
+	_k(0.275, 27, -13, 121, 6, {"torso": -20, "spine": -14, "twist": 4, "hips": 4, "squash": 0.11, "rootX": -9, "rootY": -4, "head": 9, "legF": 27, "kneeF": 2, "legB": -15, "kneeB": 24, "strAF": 0.06, "strAB": 0.06}),
+	_k(0.31, 31, 0, 96, 6, {"torso": 14, "spine": 4, "twist": 2, "squash": 0.0, "rootX": 5, "head": -4, "legF": 60, "kneeF": 60, "legB": -30, "kneeB": 6}, "in_quad"),
+	_k(0.36, 18, 22.5, 36, 6, {"torso": 48, "spine": 26, "twist": -3, "hips": -4, "squash": -0.12, "rootX": 12, "head": -26, "legF": 66, "kneeF": 84, "legB": -46, "kneeB": 6, "strAF": 0.08, "strAB": 0.08}, "in_cubic", 1),
+	_k(0.43, 2, 24, 4, 6, {"torso": 46, "spine": 26, "twist": -5, "hips": -2, "squash": -0.12, "rootX": 8, "head": -24, "legF": 62, "kneeF": 74, "legB": -44, "kneeB": 4}, "linear", 1),
+	_k(0.51, -17, 21, -44, 6, {"torso": 40, "spine": 22, "twist": -6, "hips": 0, "squash": -0.10, "rootX": 5, "head": -20, "legF": 56, "kneeF": 62, "legB": -40, "kneeB": 4}, "out_quad"),
+	_k(0.62, -18, 19, -48, 6, {"torso": 34, "spine": 18, "twist": -6, "hips": 0, "squash": -0.07, "rootX": 5, "head": -15, "legF": 52, "kneeF": 56, "legB": -38, "kneeB": 4}),
+	_k(0.80, 2, 24, 10, 7, {"torso": 18, "spine": 9, "twist": -3, "squash": -0.02, "rootX": 3, "head": -6, "legF": 38, "kneeF": 32, "legB": -28, "kneeB": 2}, "in_out_quad"),
+	_k(1.0, 13, 17, 66, 9, {"torso": 5, "rootX": 1, "legF": 24, "kneeF": 10, "legB": -21, "kneeB": 5}, "settle"),
+], {"lag": {"head": 0.03}})
+
+## The open hands while the tyre is away.
+const FREE_F: Array[float] = [20.0, 46.0, 66.0]
+const FREE_B: Array[float] = [-10.0, 40.0, 30.0]
+
+## 3. Set down on its edge, a step back, and kicked with the whole leg.
+static var C_KICK: Array = Rig.clip(STANCE_D, [
+	_k(0.0, 12, 22, 40, 7, {"torso": 18, "spine": 8, "squash": -0.05, "rootX": 3, "head": -4, "legF": 34, "kneeF": 28, "legB": -26, "kneeB": 0}),
+	_k(0.12, 14, 25, 34, 7, {"torso": 34, "spine": 18, "squash": -0.10, "rootX": 6, "head": -16, "legF": 52, "kneeF": 60, "legB": -38, "kneeB": 2}, "out_quad"),
+	_k(T_SET, 15, 25, 32, 7, {"torso": 38, "spine": 20, "squash": -0.11, "rootX": 7, "head": -18, "legF": 54, "kneeF": 64, "legB": -40, "kneeB": 2}),
+	_f(0.30, [-26, 30, 0], [62, 26, 60], {"torso": 12, "spine": 4, "twist": -4, "squash": 0.0, "rootX": -6, "head": -4, "legF": 12, "kneeF": 14, "legB": -52, "kneeB": 58}, "out_quad"),
+	_f(0.37, [-48, 26, 0], [84, 18, 60], {"torso": 16, "spine": 6, "twist": -6, "squash": -0.04, "rootX": -7, "head": -8, "legF": 14, "kneeF": 20, "legB": -66, "kneeB": 78}, "in_out_sine"),
+	_f(0.395, [-10, 40, 0], [40, 34, 60], {"torso": 0, "spine": 0, "twist": 0, "squash": 0.0, "rootX": 0, "head": 0, "legF": 0, "kneeF": 14, "legB": 10, "kneeB": 74}, "in_quad"),
+	_f(0.42, [66, 18, 60], [-74, 20, -40], {"torso": -22, "spine": -12, "twist": 7, "squash": 0.06, "rootX": 6, "head": 12, "legF": -10, "kneeF": 2, "legB": 60, "kneeB": 0, "strLB": 0.14}, "in_cubic", 1),
+	_f(0.50, [72, 18, 60], [-82, 20, -40], {"torso": -25, "spine": -13, "twist": 8, "squash": 0.06, "rootX": 6, "head": 13, "legF": -11, "kneeF": 2, "legB": 74, "kneeB": 0, "strLB": 0.08}, "linear", 1),
+	_f(0.62, [40, 36, 60], [-40, 30, -20], {"torso": -8, "spine": -4, "twist": 4, "squash": 0.0, "rootX": 5, "head": 6, "legF": -4, "kneeF": 6, "legB": 50, "kneeB": 46}, "out_quad"),
+	_f(0.78, [24, 46, 60], [-12, 40, 20], {"torso": 8, "spine": 4, "twist": 0, "squash": -0.05, "rootX": 6, "head": 0, "legF": -20, "kneeF": 6, "legB": 28, "kneeB": 22}, "in_quad"),
+	_f(1.0, FREE_F, FREE_B, {"torso": 4, "rootX": 2, "legF": -14, "kneeF": 6, "legB": 20, "kneeB": 8}, "settle"),
+], {"lag": {"head": 0.03}})
+
+## 자동차 돌진: into the car ...
+const WHEEL_F: Array[float] = [52.0, 34.0, 90.0]
+const WHEEL_B: Array[float] = [44.0, 46.0, 90.0]
+const SIT := {"legF": 84.0, "kneeF": 14.0, "legB": 78.0, "kneeB": 8.0, "air": 1.0}
+
+
+static func _sit(o: Dictionary) -> Dictionary:
+	var d := SIT.duplicate()
+	d["rootX"] = Look.CAR_SEAT.x
+	d["rootY"] = Rig.STAND_H + Look.CAR_SEAT.y
+	d.merge(o, true)
+	return d
+
+
+static var C_IN: Array = Rig.clip(STANCE_D, [
+	_k(0.0, 12, 20, 50, 8, {"torso": 20, "spine": 10, "squash": -0.12, "head": -4, "legF": 46, "kneeF": 54, "legB": -34, "kneeB": 6}),
+	_k(0.30, 6, 23, 30, 8, {"torso": 28, "spine": 15, "squash": -0.18, "rootX": -2, "head": -8, "legF": 54, "kneeF": 72, "legB": -36, "kneeB": 12}, "out_quad"),
+	_f(0.52, [128, 24, 150], [116, 26, 150], {"torso": 4, "spine": 0, "squash": 0.10, "rootX": -6, "rootY": -34, "air": 1.0, "head": 2, "legF": 80, "kneeF": 84, "legB": 44, "kneeB": 92}, "out_quad"),
+	_f(0.74, WHEEL_F, WHEEL_B, _sit({"torso": 12, "spine": 10, "squash": -0.10, "head": -4}), "in_quad"),
+	_f(1.0, WHEEL_F, WHEEL_B, _sit({"torso": 6, "spine": 6, "head": -2}), "out_back"),
+])
+## ... thrown back by the start, then over the wheel ...
+static var C_RIDE: Array = Rig.clip(STANCE_D, [
+	_f(0.0, WHEEL_F, WHEEL_B, _sit({"torso": 4, "spine": 4, "head": -2})),
+	_f(0.12, [62, 22, 90], [54, 32, 90], _sit({"torso": -20, "spine": -10, "head": -10}), "out_quad"),
+	_f(0.42, [58, 28, 90], [50, 38, 90], _sit({"torso": -8, "spine": -4, "head": -2}), "in_out_sine"),
+	_f(0.75, WHEEL_F, WHEEL_B, _sit({"torso": 12, "spine": 10, "head": -8}), "in_out_sine"),
+	_f(1.0, WHEEL_F, WHEEL_B, _sit({"torso": 10, "spine": 8, "head": -8})),
+])
+## ... and out of it again.
+static var C_OUT: Array = Rig.clip(STANCE_D, [
+	_f(0.0, WHEEL_F, WHEEL_B, _sit({"torso": 12, "spine": 10, "head": -8})),
+	_f(0.18, [40, 60, 90], [32, 70, 90], _sit({"torso": 34, "spine": 18, "head": -26}), "out_quad"),
+	_k(0.46, 21, 4, 90, 8, {"torso": -8, "spine": -6, "squash": 0.08, "rootX": 0, "rootY": -30, "air": 1.0, "head": 4, "legF": 44, "kneeF": 56, "legB": -14, "kneeB": 72}, "out_quad"),
+	_k(0.68, 13, 23, 50, 8, {"torso": 22, "spine": 12, "squash": -0.15, "rootX": 1, "head": -8, "legF": 50, "kneeF": 62, "legB": -38, "kneeB": 6}, "in_quad"),
+	_k(1.0, 13, 17, 66, 9, {"torso": 5, "legF": 24, "kneeF": 12, "legB": -22, "kneeB": 5}, "settle"),
+])
+
+## The awakening: bent over the tyre; the scarf bursts out of the cap; up on his toes with the tyre over
+## his head like the winner he is, while the racer goes through behind him.
+static var C_CINE: Array = Rig.clip(STANCE_D, [
+	_k(0.0, 14, 18, 60, 8, {"torso": 8, "spine": 5, "head": 2, "legF": 26, "kneeF": 12, "legB": -24, "kneeB": 4}),
+	_k(0.16, 10, 23, 40, 8, {"torso": 26, "spine": 16, "squash": -0.10, "head": 14, "legF": 46, "kneeF": 52, "legB": -34, "kneeB": 4}, "out_quad"),
+	_k(0.38, 8, 24, 34, 8, {"torso": 30, "spine": 19, "squash": -0.15, "head": 18, "legF": 52, "kneeF": 64, "legB": -37, "kneeB": 6}, "in_out_sine"),
+	_k(CINE_T_GROW, 15, 17, 60, 8, {"torso": 10, "spine": 6, "squash": 0.02, "head": -8, "legF": 34, "kneeF": 28, "legB": -28, "kneeB": 2}, "out_back"),
+	_k(0.56, 9, 23, 38, 8, {"torso": 26, "spine": 15, "squash": -0.15, "rootX": -2, "head": -4, "legF": 50, "kneeF": 62, "legB": -36, "kneeB": 6}, "in_out_quad"),
+	_k(CINE_T_UP, 11, -48, 168, -9, {"torso": -7, "spine": -8, "squash": 0.13, "rootY": -5, "head": -2, "legF": 20, "kneeF": 2, "legB": -21, "kneeB": 2, "strAF": 0.46, "strAB": 0.46}, "in_cubic", 1),
+	_k(0.70, 11, -47, 168, -9, {"torso": -8, "spine": -8, "squash": 0.10, "rootY": -4, "head": -2, "legF": 20, "kneeF": 2, "legB": -21, "kneeB": 2, "strAF": 0.44, "strAB": 0.44}),
+	_k(0.86, 11, -47, 168, -9, {"torso": -5, "spine": -5, "squash": 0.0, "head": -4, "legF": 22, "kneeF": 8, "legB": -21, "kneeB": 6, "strAF": 0.45, "strAB": 0.45}, "out_back"),
+	_k(1.0, 13, 17, 66, 9, {}, "in_out_quad"),
+])
+
+## The colour of his reach ring and hits (Player.job_accent).
+var accent: Color = Pal.DRIVER
+
+var _acts: Array[Dictionary] = []
+var _act_car: Dictionary = {}
+var _act_car2: Dictionary = {}
+var _look_awake: bool = false
+
+# the gears
+var _gear: int = 0
+var _up_t: float = 0.0
+var _still_t: float = 0.0
+var _down_t: float = 0.0
+
+# the tyre
+var _roll: Roll = null
+var _set_k: float = 0.0           # 0 = in his hands .. 1 = on the floor in front of him (third basic)
+var _set_spin: float = 0.0        # ... and how far it turned there (rad)
+var _tail_k: float = 0.0          # 0 = in his hands .. 1 = on the tail of the car
+var _catch: float = 0.0           # 1 → 0 after it came back into his hands
+var _pop: float = 0.0             # 1 → 0: drawn a size larger
+
+# the car
+var _car: bool = false
+var _car_grow: float = 0.0
+var _car_sq: float = 0.0
+var _car_tilt: float = 0.0
+var _car_kx: float = 1.0
+var _car_spin: float = 0.0
+var _riding: bool = false
+var _dir: Vector2 = Vector2.RIGHT
+var _from: Vector2 = Vector2.ZERO
+var _to: Vector2 = Vector2.ZERO
+var _hits: Array[int] = []
+var _leg: int = 0                 # 0 = there, 1 = back
+var _run_over: int = 0            # (전용) how many so far, for the refund
+
+# the scarf: 0 = hanging .. 1 = blown back, on a loose spring behind the speed of his head
+var _wind: float = 0.0
+var _wind_v: float = 0.0
+var _head_x: float = 0.0
+
+# as a sub job: one instance keeps every legacy of the run (p.vars), the others only draw
+var _legacy_mode: bool = false
+var _leg_n: int = 0
+var _leg_gear: bool = false       # it was given 속도 붙이기
+
+
+func _init() -> void:
+	id = &"driver"
+	name = "드라이버"
+	title = "달리는 싸움꾼"
+	tags = "근접 / 기동 / 돌진"
+	tagline = "달릴수록 빨라지고, 빠를수록 세진다."
+	glyph = "드"
+	base_stats = {"max_hp": 120.0, "atk": 10.0, "aspd": 0.95, "move": 262.0, "def": 0.13, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
+	skill_label = "자동차 돌진"
+	skill_icon = &"driver_car"
+	skill_cd = 10.0
+	combo_len = 3
+	aim_range = 170.0
+	engage_range = 110.0
+	stance = STANCE_D
+	run_style = RUN_D
+	awaken_name = "레이서"
+	awaken_title = "드라이버 각성"
+	awaken_tagline = "타이어가 커지고, 경주용 차로 갔다가 돌아온다."
+	_build_actions()
+
+
+func _build_actions() -> void:
+	_acts = [
+		{
+			"id": &"driver_1", "kind": &"basic", "dur": DUR[0], "aspd": true, "clip": C_ACROSS, "move": 0.75, "cancel": 0.68, "blend": 0.034,
+			"aim_pose": 0.45, "aim_back": 1.0, "strike_t": STRIKE[0], "lunge": {"from": 0.285, "to": STRIKE[0] - 0.01, "dist": 34.0, "stop": 40.0},
+			"events": [{"t": STRIKE[0] - 0.06, "fn": _snd_swing}, {"t": STRIKE[0], "fn": _across_hit}],
+		},
+		{
+			"id": &"driver_2", "kind": &"basic", "dur": DUR[1], "aspd": true, "clip": C_LOW, "move": 0.75, "cancel": 0.70, "blend": 0.034,
+			"aim_pose": 0.25, "aim_back": 1.0, "strike_t": STRIKE[1], "lunge": {"from": 0.285, "to": STRIKE[1] - 0.01, "dist": 28.0, "stop": 40.0},
+			"events": [{"t": STRIKE[1] - 0.06, "fn": _snd_low}, {"t": STRIKE[1], "fn": _low_hit}],
+		},
+		{
+			"id": &"driver_3", "kind": &"basic", "dur": DUR[2], "aspd": true, "clip": C_KICK, "move": 0.5, "cancel": 0.66, "blend": 0.034,
+			"aim_pose": 0.0, "strike_t": STRIKE[2], "on_update": _kick_update, "on_end": _kick_end,
+			"events": [{"t": T_SET, "fn": _kick_set}, {"t": STRIKE[2], "fn": _kick_hit}],
+		},
+	]
+	_act_car = _car_action(&"driver_car", 1)
+	_act_car2 = _car_action(&"driver_car", 2)
+
+
+## The drive: getting in, `legs` stretches with a turn between them, getting out.
+func _car_action(act_id: StringName, legs: int) -> Dictionary:
+	var stop := T_GO + T_RIDE * float(legs) + T_TURN * float(legs - 1)
+	var dur := stop + T_OUT
+	return {
+		"id": act_id, "kind": &"skill", "dur": dur, "aspd": false, "pose_fn": _car_pose, "move": 0.0, "legs": false, "plant": false,
+		"aim": "keep", "aim_pose": 0.0, "blend": 0.034, "cancel": 0.9, "legs_n": legs,
+		"iframes": [T_CAR / dur, (stop + T_OUT * 0.5) / dur], "armor": [0.0, 1.0],
+		"on_start": _car_start, "on_update": _car_update, "on_end": _car_end,
+		"events": [
+			{"t": T_CAR / dur, "fn": _car_in}, {"t": T_GO / dur, "fn": _car_go},
+			{"t": stop / dur, "fn": _car_brake}, {"t": (stop + T_OUT * 0.40) / dur, "fn": _car_leave},
+		],
+	}
+
+
+# --- contract ------------------------------------------------------------------------------------------------
+
+func equip(p: Player) -> void:
+	_gear = 0
+	_up_t = 0.0
+	_still_t = 0.0
+	_down_t = 0.0
+	_roll = null
+	_car = false
+	_riding = false
+	p.on(&"hurt", _on_hurt, &"job")
+	p.on(&"stage_start", _on_stage, &"job")
+	p.keep(&"driver_gear", _gear_left, _set_gear_back)
+
+
+func basic(_p: Player, step: int) -> Dictionary:
+	if _away():
+		return {}                              # his hands are empty: the next one waits for the tyre
+	return _acts[clampi(step, 0, 2)]
+
+
+func skill(_p: Player) -> Dictionary:
+	return _act_car2 if awakened else _act_car
+
+
+func update(p: Player, dt: float) -> void:
+	_tick_gear(p, dt)
+	_catch = maxf(0.0, _catch - dt / 0.22)
+	_pop = maxf(0.0, _pop - dt / 0.2)
+	if _awake() and dt > 0.0:
+		var x := p.position.x + p.j.p[Rig.J_HEAD].x * p.facing
+		var ahead := clampf(maxf((x - _head_x) * float(p.facing), absf(p.vel.y) * 0.7 * dt) / dt / 250.0, -0.3, 1.15)
+		if _riding:
+			ahead = 1.15
+		_head_x = x
+		_wind_v += ((ahead - _wind) * 120.0 - _wind_v * 13.0) * dt
+		_wind = clampf(_wind + _wind_v * dt, -0.2, 1.2)
+
+
+## He holds the tyre like a steering wheel, and now and then he steers.
+func idle_pose(p: Player, out: PackedFloat32Array, time: float) -> void:
+	Rig.idle(out, stance, time, 1.0)
+	if p != null and _away():
+		_free_arms(out, sin(time * 5.0) * 4.0)
+		return
+	var u := fposmod(time + 2.4, 4.6) / 1.1
+	if u < 1.0:
+		var s := sin(u * TAU) * (1.0 - 0.3 * u)
+		out[Rig.ARM_F] += 13.0 * s
+		out[Rig.ARM_B] -= 13.0 * s
+		out[Rig.TORSO] += 3.0 * s
+		out[Rig.HEAD] -= 3.0 * s
+	if p != null and _catch > 0.0:
+		_take(out)
+
+
+func run_pose(p: Player, out: PackedFloat32Array, phase: float) -> void:
+	Rig.run(out, stance, phase, run_style)
+	if p != null:
+		# the faster he is, the further he leans into it
+		out[Rig.TORSO] += 2.2 * float(_gear)
+		out[Rig.HEAD] -= 1.5 * float(_gear)
+		if _away():
+			out[Rig.WEAPON_F] = 0.0
+			out[Rig.WEAPON_B] = 0.0
+			return
+	var s1 := sin(phase)
+	var s2 := sin(phase * 2.0)
+	var a := 5.0 * s2
+	out[Rig.ARM_F] = stance[Rig.ARM_F] + 9.0 * s1 + a
+	out[Rig.ELBOW_F] = stance[Rig.ELBOW_F]
+	out[Rig.WEAPON_F] = stance[Rig.WEAPON_F] - 9.0 * s1 - a
+	out[Rig.ARM_B] = stance[Rig.ARM_B] - 9.0 * s1 + a
+	out[Rig.ELBOW_B] = stance[Rig.ELBOW_B]
+	out[Rig.WEAPON_B] = stance[Rig.WEAPON_B] + 9.0 * s1 - a
+	if p != null and _catch > 0.0:
+		_take(out)
+
+
+static func _free_arms(out: PackedFloat32Array, d: float) -> void:
+	out[Rig.ARM_F] = FREE_F[0] + d
+	out[Rig.ELBOW_F] = FREE_F[1]
+	out[Rig.WEAPON_F] = 0.0
+	out[Rig.ARM_B] = FREE_B[0] - d
+	out[Rig.ELBOW_B] = FREE_B[1]
+	out[Rig.WEAPON_B] = 0.0
+
+
+## The tyre jumps back into his hands: he gives a little under it.
+func _take(out: PackedFloat32Array) -> void:
+	var k := sin(_catch * PI) if _catch < 0.5 else 1.0
+	out[Rig.ARM_F] -= 26.0 * k
+	out[Rig.ARM_B] -= 26.0 * k
+	out[Rig.TORSO] -= 7.0 * k
+	out[Rig.SQUASH] -= 0.07 * k
+
+
+func card_lines() -> Array[String]:
+	return ["평타: 타이어로 두 번 치고 한 번 굴린다", "특성 속도 붙이기: 달릴수록 빠르고 세진다", "스킬 자동차 돌진: 차로 들이받아 300%"]
+
+
+func awaken_lines() -> Array[String]:
+	return ["타이어가 커져서 더 넓게 맞힌다", "굴린 타이어가 돌아올 때도 똑같이 세다", "차가 갔다가 돌아온다. 갈 때마다 260%"]
+
+
+# --- 속도 붙이기 ------------------------------------------------------------------------------------------------
+
+func _top() -> int:
+	if _legacy_mode:
+		return LEG_TOP
+	return GEAR_TOP + (1 if has_trait(&"six") else 0)
+
+
+func _gear_left() -> float:
+	return float(_gear)
+
+
+func _set_gear_back(v: float) -> void:
+	if G.player != null:
+		_shift(G.player, int(v), true)
+
+
+func _tick_gear(p: Player, dt: float) -> void:
+	if p.input_locked:
+		# the face-off before a round: he may not move, so it costs him no gear
+		_still_t = 0.0
+		_down_t = 0.0
+		return
+	if _riding or p.vel.length() > GEAR_V:
+		_still_t = 0.0
+		_down_t = 0.0
+		if _gear < _top():
+			_up_t += dt
+			if _up_t >= GEAR_UP:
+				_up_t -= GEAR_UP
+				_shift(p, _gear + 1)
+		return
+	_up_t = 0.0
+	_still_t += dt
+	if _gear <= 0 or _still_t < GEAR_HOLD:
+		return
+	_down_t += dt
+	var wait := GEAR_DOWN * (2.0 if has_trait(&"keep") else 1.0)
+	if _down_t >= wait:
+		_down_t -= wait
+		_shift(p, _gear - 1)
+
+
+func _shift(p: Player, to: int, quiet: bool = false) -> void:
+	to = clampi(to, 0, _top())
+	if to == _gear:
+		return
+	var up := to > _gear
+	_gear = to
+	_up_t = 0.0
+	if _gear > 0:
+		p.stats.add(&"driver_gear", &"move", GEAR_MOVE * float(_gear), "buff")
+		p.stats.add(&"driver_gear", &"dmg_mul", GEAR_DMG * float(_gear), "buff")
+		p.set_buff(&"driver_gear", "단", 1.0e6, _gear)
+	else:
+		p.stats.remove(&"driver_gear")
+		p.clear_buff(&"driver_gear")
+	if quiet:
+		return
+	if up:
+		_pop = maxf(_pop, 0.5)
+		if _gear == _top():
+			_fx_top(p)
+		else:
+			Sfx.play(&"level_tick", 0.3, 0.8 + 0.09 * float(_gear))
+
+
+func _on_hurt(_h: Hit) -> void:
+	if G.player != null and not has_trait(&"firm"):
+		_shift(G.player, _gear - 1)
+
+
+func _on_stage(_stage: int) -> void:
+	if G.player != null and has_trait(&"start"):
+		_shift(G.player, maxi(_gear, TR_START), true)
+
+
+# --- basics ---------------------------------------------------------------------------------------------------
+
+func _reach(step: int) -> float:
+	return REACH[step] * (1.0 + (TR_WIDE if has_trait(&"wide") and _gear >= _top() else 0.0)) * (AWAKE_REACH if awakened else 1.0)
+
+
+func _across_hit(p: Player) -> void:
+	_fx_across(p, _reach(0) * p.area())
+	p.melee(Hit.make(&"basic", MULT[0], &"medium").with_tag(&"driver_1").with_knock(66.0), _reach(0), HALF[0])
+
+
+func _low_hit(p: Player) -> void:
+	_fx_low(p, _reach(1) * p.area())
+	p.melee(Hit.make(&"basic", MULT[1], &"medium").with_tag(&"driver_2").with_knock(52.0, 20.0), _reach(1), HALF[1])
+
+
+## Where the tyre stands on the floor before the kick, from his feet (world px, not mirrored).
+func _set_off(p: Player) -> Vector2:
+	var v := p.aim * SET_AT.x
+	v.y *= 0.7
+	if absf(v.x) < 16.0:
+		v.x = 16.0 * float(p.facing)
+	return v
+
+
+func _kick_update(p: Player, f: float, dt: float) -> void:
+	_set_k = smoothstep(T_SET - 0.07, T_SET, f) if f < STRIKE[2] else 0.0
+	_set_spin = _set_spin + p.vel.x * float(p.facing) * dt / Look.tyre_r(_awake()) if _set_k > 0.0 else 0.0
+	# on the run he rolls it along in front of him and his legs run on: only the kick itself takes them
+	if f > T_LEG and f < T_LEG_BACK:
+		p._leg_run = minf(p._leg_run, clampf(1.0 - (f - T_LEG) / 0.06, 0.0, 1.0))
+
+
+func _kick_set(p: Player) -> void:
+	Sfx.play(&"hit_heavy", 0.3, 1.5)
+	G.fx.dust(p.position + _set_off(p), 2, 60.0)
+
+
+func _kick_end(_p: Player, _interrupted: bool) -> void:
+	_set_k = 0.0
+
+
+func _kick_hit(p: Player) -> void:
+	_set_k = 0.0
+	var at := Mx.clamp_to_rect(p.position + _set_off(p), Cfg.ARENA, Cfg.ARENA_PAD * 0.7)
+	var d := _helped(p.position, p.aim, ROLL_LEN, ROLL_R * p.area())
+	_roll = _new_roll(p, ROLL_LEN * (1.0 + (TR_ROLL if has_trait(&"roll") else 0.0)), (ROLL_R_AWAKE if awakened else ROLL_R) * p.area())
+	_roll.sid = p.begin_swing(&"driver_3")
+	_roll.home = _roll_home
+	_roll.on_home = _roll_back
+	_roll.on_hit = _roll_hit
+	_roll.start(p.position, at, d)
+	Sfx.play(&"swing_heavy", 0.8, 1.15)
+	Sfx.play(&"hit_heavy", 0.5, 1.3)
+	_fx_kick(at, d)
+
+
+func _new_roll(p: Player, length: float, r: float) -> Roll:
+	var n: Roll = Roll.new()
+	n.length = length
+	n.r = r
+	n.wheel = Look.tyre_r(_awake())
+	n.pace = clampf(p.stats.get_stat(&"aspd") / 0.95, 0.8, 2.0)
+	n.draw_fn = _draw_roll
+	p.world.add_extra(n)
+	return n
+
+
+func _away() -> bool:
+	return _roll != null and is_instance_valid(_roll) and not _roll.dead and not _roll.is_queued_for_deletion()
+
+
+func _roll_home() -> Vector2:
+	var p := G.player
+	return p.position + Vector2(18.0 * float(p.facing), 0.0) if p != null else Vector2.ZERO
+
+
+func _roll_hit(e: Enemy, back: bool, me: Node2D) -> void:
+	var n: Roll = me
+	var k := 1.0 if not back or awakened else BACK
+	var h := Hit.make(&"basic", MULT[2] * k, &"medium" if back else &"heavy").with_tag(&"driver_back" if back else &"driver_3")
+	# on its way back it bumps them to the side, never on towards him
+	var d := n.dir
+	if back:
+		var side := n.dir.orthogonal()
+		d = (side * (1.0 if (e.position - n.position).dot(side) >= 0.0 else -1.0) - n.dir * 0.4).normalized()
+	h = h.with_knock(34.0 if back else 58.0).with_origin(n.position).with_dir(d)
+	h.swing_id = n.sid
+	h.melee = false
+	G.world.hit_one(e, h)
+
+
+func _roll_back(_me: Node2D) -> void:
+	_roll = null
+	_catch = 1.0
+	var p := G.player
+	if p != null and not p.dead:
+		Sfx.play(&"shield_up", 0.45, 1.2)
+
+
+# --- 자동차 돌진 -----------------------------------------------------------------------------------------------
+
+func _car_start(p: Player) -> void:
+	p.vel = Vector2.ZERO
+	p.aim_target = null
+	_hits.clear()
+	_leg = 0
+	_riding = false
+	_set_k = 0.0
+	_dir = _way(p)
+	p.aim = _dir
+	p.face_dir(_dir)
+	Sfx.play(&"blink", 0.5, 0.8)
+
+
+## Where he drives: the stick (or where it was pushed when the button was pressed), else through the
+## thickest group in reach. Never into a wall he already stands at: then along it.
+func _way(p: Player) -> Vector2:
+	var d := Vector2.ZERO
+	if Pad.stick.length() > 0.5:
+		d = Pad.stick.normalized()
+	else:
+		d = p._pushed_dir(&"sub" if _legacy_mode else &"skill")
+	if d != Vector2.ZERO:
+		d = _helped(p.position, d, SK_LEN, SK_R * p.area())
+	else:
+		d = _best_line(p.position, Vector2(float(p.facing), 0.0))
+	if _room(p.position, d) >= 150.0:
+		return d
+	for deg: float in [25.0, 50.0, 75.0, 100.0, 130.0, 180.0]:
+		var a := d.rotated(deg_to_rad(deg))
+		var b := d.rotated(-deg_to_rad(deg))
+		var ra := _room(p.position, a)
+		var rb := _room(p.position, b)
+		if maxf(ra, rb) >= 200.0:
+			return a if ra >= rb else b
+	return d
+
+
+## A thumb is not exact, nor is a kick: up to 20 degrees beside `d`, if more of them stand there.
+func _helped(from: Vector2, d: Vector2, length: float, r: float) -> Vector2:
+	var best := d
+	var most := _on_line(from, d, length, r)
+	for deg: float in [10.0, -10.0, 20.0, -20.0]:
+		var a := d.rotated(deg_to_rad(deg))
+		var n := _on_line(from, a, length, r)
+		if n > most + 0.5:
+			most = n
+			best = a
+	return best
+
+
+## How much stands on the way of something `r` wide that goes `length` px from `from` along `d` (an elite
+## counts for two, a boss for three).
+func _on_line(from: Vector2, d: Vector2, length: float, r: float) -> float:
+	var far := minf(_room(from, d), length) + 40.0
+	var sum := 0.0
+	for o: Enemy in G.world.enemies:
+		if o.dead or not o.targetable:
+			continue
+		var rel := o.position - from
+		var along := rel.dot(d)
+		if along >= -10.0 and along <= far and absf(rel.cross(d)) <= (r + o.radius) * 0.92:
+			sum += 3.0 if o.is_boss else (2.0 if o.is_elite else 1.0)
+	return sum
+
+
+func _room(from: Vector2, d: Vector2) -> float:
+	return from.distance_to(_stop_at(from, d))
+
+
+## The far end of a drive: inside the court, on the line.
+func _stop_at(from: Vector2, d: Vector2) -> Vector2:
+	var k := SK_LEN
+	var lo := Cfg.ARENA.position + Vector2.ONE * (Cfg.ARENA_PAD + 14.0)
+	var hi := Cfg.ARENA.end - Vector2.ONE * (Cfg.ARENA_PAD + 14.0)
+	if absf(d.x) > 0.001:
+		k = minf(k, maxf(((hi.x if d.x > 0.0 else lo.x) - from.x) / d.x, 0.0))
+	if absf(d.y) > 0.001:
+		k = minf(k, maxf(((hi.y if d.y > 0.0 else lo.y) - from.y) / d.y, 0.0))
+	return from + d * k
+
+
+func _best_line(from: Vector2, none: Vector2) -> Vector2:
+	var best := none
+	var best_s := 0.0
+	for e: Enemy in G.world.enemies:
+		if e.dead or not e.targetable:
+			continue
+		var v := e.position - from
+		var l := v.length()
+		if l < 2.0 or l > SK_LEN + 60.0:
+			continue
+		var sc := _on_line(from, v / l, SK_LEN, SK_R * G.player.area()) - l * 0.0004
+		if sc > best_s:
+			best_s = sc
+			best = v / l
+	return best
+
+
+func _car_in(p: Player) -> void:
+	_car = true
+	_car_spin = 0.0
+	_from = p.position
+	_to = _stop_at(p.position, _dir)
+	Sfx.play(&"hit_heavy", 0.6, 0.8)
+	G.fx.dust(p.position, 4, 110.0)
+
+
+func _car_go(p: Player) -> void:
+	_riding = true
+	Sfx.play(&"cannon_far", 0.8, 1.5)
+	Sfx.play(&"swing_heavy", 0.9, 0.7)
+	G.haptic(2)
+	_fx_go(p, _dir)
+
+
+## `t` seconds into the drive: which stretch (0 / 1), how far along it, and what the car itself does.
+func _car_update(p: Player, f: float, dt: float) -> void:
+	var t := f * p.act_dur
+	var legs := int(p.act.get("legs_n", 1))
+	var stop := T_GO + T_RIDE * float(legs) + T_TURN * float(legs - 1)
+	_tail_k = smoothstep(T_CAR, T_CAR + 0.10, t) * (1.0 - smoothstep(stop + T_OUT * 0.2, stop + T_OUT * 0.42, t))
+	_car_grow = clampf((t - T_CAR) / 0.07, 0.0, 1.0)
+	_car_sq = 0.0
+	_car_kx = lerpf(1.0, 0.74, absf(_dir.y))
+	if t < T_GO:
+		# it drops onto its wheels, dips as he falls into the seat, crouches before the start
+		_car_sq = 0.16 * sin(clampf((t - T_CAR) / 0.09, 0.0, 1.0) * PI) - 0.20 * sin(clampf((t - 0.19) / 0.09, 0.0, 1.0) * PI)
+		_car_tilt = 0.0
+		return
+	var u0 := (t - T_GO) / T_RIDE
+	var way := 1.0
+	if u0 <= 1.0:
+		_leg = 0
+		_drive(p, _from, _to, u0, dt)
+	elif legs > 1 and t < T_GO + T_RIDE + T_TURN:
+		# the turn: he throws it round, seen from the side it is narrow for a moment
+		var k := (t - T_GO - T_RIDE) / T_TURN
+		if _leg == 0:
+			_leg = 1
+			_hits.clear()
+			_fx_turn(p, _dir)
+			Sfx.play(&"slash", 0.8, 0.6)
+		p.position = _to
+		_car_kx *= maxf(absf(cos(k * PI)), 0.2)
+		if k >= 0.5:
+			p.aim = -_dir
+			p.face_dir(p.aim)
+	elif legs > 1 and t < stop:
+		_leg = 1
+		way = -1.0
+		_drive(p, _to, _from, (t - T_GO - T_RIDE - T_TURN) / T_RIDE, dt)
+	else:
+		way = -1.0 if legs > 1 else 1.0
+		p.position = _from if legs > 1 else _to
+		_riding = false
+		_car_sq = -0.10 * sin(clampf((t - stop) / 0.12, 0.0, 1.0) * PI)
+	var rush := clampf(u0 / 0.12, 0.0, 1.0) * (1.0 - clampf((t - stop) / 0.08, 0.0, 1.0))
+	_car_tilt = _dir.y * way * 0.34 * rush
+	if t < stop:
+		_car_sq += 0.03 * sin(t * 70.0)
+
+
+func _drive(p: Player, a: Vector2, b: Vector2, u: float, dt: float) -> void:
+	var was := p.position
+	var e := lerpf(u, u * u * (3.0 - 2.0 * u), 0.6)
+	p.position = Mx.clamp_to_rect(a.lerp(b, clampf(e, 0.0, 1.0)), Cfg.ARENA, Cfg.ARENA_PAD)
+	var way := (b - a).normalized() if a.distance_squared_to(b) > 1.0 else _dir
+	_car_spin += was.distance_to(p.position) / Look.CAR_WHEEL_R
+	_ram(p, was, p.position + way * 26.0, way)
+	if dt > 0.0 and int(p.act_t * 60.0) % 5 == 0:
+		_fx_trail(p, way)
+
+
+## Everyone the car touches, once each way: struck and thrown to the side he stands on.
+func _ram(p: Player, a: Vector2, b: Vector2, way: Vector2) -> void:
+	var sub := _legacy_mode
+	for e: Enemy in p.world.enemies_in_capsule(a, b, SK_R * p.area()):
+		var eid := e.get_instance_id()
+		if _hits.has(eid):
+			continue
+		_hits.append(eid)
+		var n := way.orthogonal()
+		var side := signf((e.position - a).dot(n))
+		if side == 0.0:
+			side = 1.0 if (_hits.size() % 2) == 0 else -1.0
+		var h := Hit.make(&"sub" if sub else &"skill", LEG_SK_MULT if sub else (SK2_MULT if awakened else SK_MULT), &"heavy" if _hits.size() == 1 else &"medium")
+		h = h.with_tag(&"driver_sub_car" if sub else &"driver_car").with_dir((n * side + way * 0.45).normalized())
+		h = h.with_knock(SK_KNOCK * (0.5 if awakened and _leg == 0 else 1.0), 46.0).with_accent(Pal.DRIVER)
+		h.origin = p.position
+		h.cast_id = p.cast_id
+		h.melee = true
+		_fx_ram(e, h.dir)
+		if has_trait(&"slow"):
+			e.add_slow(1.0 - (TR_SLOW_BOSS if e.is_boss else TR_SLOW), TR_SLOW_T)
+		p.world.hit_one(e, h)
+		if has_trait(&"refund"):
+			_run_over += 1
+			if _run_over >= TR_EVERY:
+				_run_over = 0
+				p.cd_skill.refund(TR_REFUND)
+
+
+func _car_brake(p: Player) -> void:
+	_riding = false
+	if not _legacy_mode or _leg_gear:
+		_shift(p, _top())
+	Sfx.play(&"slash", 0.6, 0.55)
+	_fx_brake(p, p.aim)
+
+
+func _car_leave(p: Player) -> void:
+	_car = false
+	_fx_gone(p)
+
+
+func _car_end(p: Player, _interrupted: bool) -> void:
+	if _car:
+		_fx_gone(p)
+	_car = false
+	_riding = false
+	_tail_k = 0.0
+
+
+func _seat() -> Vector2:
+	return Look.RACER_SEAT if _awake() and not _legacy_mode else Look.CAR_SEAT
+
+
+func _car_basis() -> Transform2D:
+	var g := _car_grow
+	var k := lerpf(0.35, 1.0, 1.0 - (1.0 - g) * (1.0 - g))
+	var sy := 1.0 + _car_sq
+	var c := cos(_car_tilt)
+	var s := sin(_car_tilt)
+	return Transform2D(Vector2(c, s) * k * _car_kx / sqrt(sy), Vector2(-s, c) * k * sy, Vector2.ZERO)
+
+
+func _car_pose(p: Player, f: float, out: PackedFloat32Array) -> void:
+	var t := f * p.act_dur
+	var legs := int(p.act.get("legs_n", 1))
+	var stop := T_GO + T_RIDE * float(legs) + T_TURN * float(legs - 1)
+	if t < T_GO:
+		Rig.sample(C_IN, t / T_GO, out)
+	elif t < stop:
+		var u := (t - T_GO) / T_RIDE
+		if u > 1.0:
+			u = clampf(1.0 - (u - 1.0) * T_RIDE / T_TURN, 0.0, 1.0) if t < T_GO + T_RIDE + T_TURN else (t - T_GO - T_RIDE - T_TURN) / T_RIDE
+		Rig.sample(C_RIDE, u, out)
+	else:
+		Rig.sample(C_OUT, (t - stop) / T_OUT, out)
+	# he sits in the car wherever that leans
+	if _car and t > T_CAR + 0.09 and t < stop + T_OUT * 0.18:
+		var s := _car_basis() * _seat()
+		out[Rig.ROOT_X] = s.x
+		out[Rig.ROOT_Y] = Rig.STAND_H + s.y
+		out[Rig.ROT] = rad_to_deg(_car_tilt)
+	if _legacy_mode and p.job != null:
+		out[Rig.WEAPON_F] = p.job.stance[Rig.WEAPON_F]
+		out[Rig.WEAPON_B] = p.job.stance[Rig.WEAPON_B]
+		var k := smoothstep(stop + T_OUT * 0.45, stop + T_OUT, t)
+		if k > 0.0:
+			Rig.blend(out, out, p.job.stance, k)
+
+
+# --- awakening -------------------------------------------------------------------------------------------------
+
+func awaken(p: Player) -> void:
+	if awakened:
+		return
+	awakened = true
+	_look_awake = true
+	var s := p.stats
+	s.add_base(&"max_hp", 60.0)
+	s.add_base(&"atk", float(s.base[&"atk"]) * 0.33)
+	s.add_base(&"aspd", 0.14)
+	p.refresh_stats()
+	p.heal(p.max_hp * 0.4, false)
+	p.cd_skill.reset()
+
+
+func awaken_cinematic(p: Player) -> float:
+	p.start_action({
+		"id": &"driver_awaken", "kind": &"other", "dur": CINE_DUR, "aspd": false, "clip": C_CINE, "move": 0.0,
+		"aim": "keep", "aim_pose": 0.0, "iframes": [0.0, 1.0], "cancel": 2.0, "dash_cancel": false, "blend": 0.05,
+		"on_start": _cine_start, "on_end": _cine_end,
+		"events": [
+			{"t": CINE_T_GROW - 0.02, "fn": _cine_grow}, {"t": CINE_T_UP - 0.06, "fn": _cine_car},
+			{"t": CINE_T_UP, "fn": _cine_up}, {"t": CINE_T_UP + 0.03, "fn": _cine_title},
+		],
+	})
+	return CINE_DUR
+
+
+func _cine_start(p: Player) -> void:
+	if _away():
+		_roll.dead = true
+		_roll = null
+	p.aim = Vector2(p.facing, 0.0)
+	p.vel = Vector2.ZERO
+	Sfx.play(&"awaken_charge", 1.0)
+	_fx_cine_begin(p)
+
+
+func _cine_grow(p: Player) -> void:
+	_look_awake = true
+	_wind_v = 12.0
+	_pop = 1.0
+	Sfx.play(&"shield_up", 1.0, 0.8)
+	G.haptic(2)
+	_fx_cine_grow(p)
+
+
+func _cine_car(p: Player) -> void:
+	Sfx.play(&"cannon_far", 1.0, 1.4)
+	_fx_cine_car(p)
+
+
+func _cine_up(p: Player) -> void:
+	Sfx.play(&"awaken_burst", 1.0)
+	G.haptic(3)
+	G.world.add_hitstop(0.10, true)
+	_fx_cine_up(p)
+	var list: Array[Enemy] = []
+	for e: Enemy in G.world.enemies:
+		if not e.dead and e.targetable and G.world.on_screen(e.position):
+			list.append(e)
+	if not list.is_empty():
+		var h := Hit.make(&"proc", 3.0, &"skill").with_tag(&"driver_awaken").with_knock(300.0).with_stun(1.0).with_accent(Pal.DRIVER)
+		h.origin = p.position
+		G.world.strike_list(list, h)
+
+
+func _cine_title(p: Player) -> void:
+	# without the awakening screen (bot / headless) the job floats the name itself
+	if G.ui == null or not G.ui_rounds or not G.ui.has_method("open_awaken"):
+		G.fx.text(p.chest() + Vector2(0.0, -110.0), "각성: 레이서", Pal.DRIVER, 40, 0.8)
+
+
+func _cine_end(_p: Player, _interrupted: bool) -> void:
+	G.fx.base_zoom = 1.0
+	G.fx.dim(0.0)
+	G.fx.letterbox(false)
+
+
+# --- job-only augments -------------------------------------------------------------------------------------------
+
+func traits() -> Array[Dictionary]:
+	return [
+		{
+			"id": &"start", "name": "3단 출발", "group": "유", "build": "특성", "rarity": Rarity.RARE,
+			"desc": "라운드를 기어 3단으로 시작한다",
+			"detail": "라운드가 시작될 때 기어가 3단보다 낮으면 바로 3단이 된다.",
+		},
+		{
+			"id": &"keep", "name": "천천히 멈추기", "group": "유", "build": "특성", "rarity": Rarity.RARE,
+			"desc": "멈춰도 기어가 절반 속도로 내려간다",
+			"detail": "멈춰 서서 1초가 지나면 0.5초마다 내려가던 기어가 1초마다 내려간다.",
+		},
+		{
+			"id": &"firm", "name": "맞아도 달리기", "group": "방", "build": "생존", "rarity": Rarity.RARE,
+			"desc": "적에게 맞아도 기어가 내려가지 않는다",
+			"detail": "맞을 때마다 1단씩 내려가던 기어가 이제 그대로 있다.",
+		},
+		{
+			"id": &"six", "name": "6단 기어", "group": "공", "build": "특성", "rarity": Rarity.RARE,
+			"desc": "기어가 6단까지 올라간다",
+			"detail": "가장 높은 기어가 5단에서 6단이 된다. 6단이면 이동 +18%, 피해 +30%.",
+		},
+		{
+			"id": &"roll", "name": "멀리 굴리기", "group": "공", "build": "평타", "rarity": Rarity.RARE,
+			"desc": "굴린 타이어가 30% 더 멀리 간다",
+			"detail": "평타 세 번째에 차서 굴린 타이어가 30% 더 멀리 갔다가 돌아온다.",
+		},
+		{
+			"id": &"slow", "name": "느림보 만들기", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
+			"desc": "차에 치인 적은 2초 동안 느려진다",
+			"detail": "자동차 돌진에 치인 적은 2초 동안 이동 속도 -40%. 보스는 -20%.",
+		},
+		{
+			"id": &"wide", "name": "힘껏 휘두르기", "group": "공", "build": "평타", "rarity": Rarity.RARE,
+			"desc": "기어가 끝까지 차면 15% 멀리 휘두른다",
+			"detail": "가장 높은 기어일 때 타이어를 휘두르는 평타 두 번이 15% 더 멀리 닿는다.",
+		},
+		{
+			"id": &"refund", "name": "많이 치기", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
+			"desc": "차로 4명을 칠 때마다 스킬 쿨 -1초",
+			"detail": "자동차 돌진으로 적을 4명 칠 때마다 남은 쿨타임이 1초 줄어든다.",
+		},
+	]
+
+
+# --- legacies (taken as a sub job) ----------------------------------------------------------------------------------
+
+func legacies() -> Array[Dictionary]:
+	return [
+		{
+			"id": &"gear", "kind": "trait", "name": "속도 붙이기", "desc": "달릴수록 빠르고 세진다. 3단까지",
+			"detail": "0.6초 달릴 때마다 1단. 1단마다 이동 +3%, 피해 +5%. 멈추거나 맞으면 준다.",
+			"apply": func(p: Player) -> void: _legacy(p, &"gear"),
+		},
+		{
+			"id": &"tyre", "kind": "basic", "name": "타이어 굴리기", "desc": "평타 5번마다 타이어를 굴린다. 90%",
+			"detail": "다섯 번째 평타마다 타이어가 앞으로 굴러가며 지나는 적 모두에게 피해 90%.",
+			"apply": func(p: Player) -> void: _legacy(p, &"tyre"),
+		},
+		{
+			"id": &"car", "kind": "skill", "name": "자동차 돌진", "desc": "차를 타고 들이받는다. 220%, 쿨 13초",
+			"detail": "차를 타고 곧게 달리며 닿는 적 모두에게 피해 220%를 주고 옆으로 날린다.",
+			"apply": func(p: Player) -> void: _legacy(p, &"car"),
+		},
+	]
+
+
+func _legacy(p: Player, which: StringName) -> void:
+	var host: Object = p.vars.get(&"driver_legacy", null)
+	if host == null or not is_instance_valid(host):
+		host = self
+		p.vars[&"driver_legacy"] = self
+	host.call(&"_legacy_on", p, which)
+
+
+func _legacy_on(p: Player, which: StringName) -> void:
+	_legacy_mode = true
+	match which:
+		&"gear":
+			_gear = 0
+			_leg_gear = true
+			p.off_owner(&"legacy_driver_gear")
+			p.on(&"update", _leg_update, &"legacy_driver_gear")
+			p.on(&"hurt", _on_hurt, &"legacy_driver_gear")
+			p.on(&"draw_back", _draw_speed, &"legacy_driver_gear")
+			p.keep(&"driver_gear", _gear_left, _set_gear_back)
+		&"tyre":
+			_leg_n = 0
+			p.off_owner(&"legacy_driver_roll")
+			p.on(&"basic_swing", _leg_swing, &"legacy_driver_roll")
+		&"car":
+			p.off_owner(&"legacy_driver_car")
+			p.on(&"draw_back", _leg_car_back, &"legacy_driver_car")
+			p.on(&"draw_front", _leg_car_front, &"legacy_driver_car")
+			p.set_sub_skill("자동차 돌진", LEG_SK_CD, _leg_car_cast, &"sub_car")
+
+
+func _leg_update(dt: float) -> void:
+	if G.player != null:
+		_tick_gear(G.player, dt)
+
+
+func _leg_swing(_swing_id: int, _tag: StringName) -> void:
+	_leg_n += 1
+	if _leg_n < LEG_EVERY:
+		return
+	_leg_n = 0
+	var p := G.player
+	if p != null and not p.dead:
+		p.world.defer(0.1, _leg_roll.bind(p))
+
+
+func _leg_roll(p: Player) -> void:
+	if not is_instance_valid(p) or p.dead:
+		return
+	var n := _new_roll(p, ROLL_LEN, ROLL_R * p.area())
+	n.pace = 1.0
+	n.on_hit = _leg_roll_hit
+	n.on_home = _fx_roll_end
+	n.start(p.position, Mx.clamp_to_rect(p.position + p.aim * 26.0, Cfg.ARENA, Cfg.ARENA_PAD * 0.7), p.aim)
+	Sfx.play(&"swing_heavy", 0.5, 1.3)
+	G.fx.dust(p.position + p.aim * 20.0, 3, 90.0)
+
+
+func _leg_roll_hit(e: Enemy, _back: bool, me: Node2D) -> void:
+	var n: Roll = me
+	G.world.hit_one(e, Hit.make(&"proc", LEG_ROLL_MULT, &"medium").with_tag(&"driver_leg_roll").with_knock(40.0).with_origin(n.position).with_dir(n.dir).with_accent(Pal.DRIVER))
+
+
+func _leg_car_cast(p: Player) -> Dictionary:
+	if p.world.nearest_enemy(p.position, SK_LEN + 60.0) == null:
+		Sfx.play(&"ui_deny", 0.7)
+		return {}
+	var a := _car_action(&"driver_sub_car", 1)
+	a["kind"] = &"sub"
+	return a
+
+
+# --- sounds -------------------------------------------------------------------------------------------------------
+
+func _snd_swing(_p: Player) -> void:
+	Sfx.play(&"swing_heavy", 0.75, 1.0)
+
+
+func _snd_low(_p: Player) -> void:
+	Sfx.play(&"swing_heavy", 0.8, 0.86)
+
+
+# ======== LOOK ========
+
+func _awake() -> bool:
+	return awakened or _look_awake
+
+
+func _is_hero(ci: CanvasItem, j: Rig.Joints) -> bool:
+	var p := G.player
+	return p != null and ci == p and (p.dead or j == p.j)
+
+
+## The middle of the tyre held in both hands: on the side the hands point to, so far that both are on its
+## rim, however far apart the pose has them.
+static func _held(j: Rig.Joints, r: float) -> Vector2:
+	var f := j.hand(true)
+	var b := j.hand(false)
+	var g := r * Look.GRIP * j.s
+	var d := f.distance_to(b) * 0.5
+	return (f + b) * 0.5 + j.weapon_dir(true) * sqrt(maxf(g * g - d * d, 0.0))
+
+
+func draw_back(ci: CanvasItem, j: Rig.Joints) -> void:
+	var hero := _is_hero(ci, j)
+	if hero:
+		_draw_speed(ci, j)
+	if not hero or not _away():
+		_draw_tyre(ci, j, hero, true)
+	if hero and _car:
+		_draw_car_back(ci)
+
+
+func draw_front(ci: CanvasItem, j: Rig.Joints) -> void:
+	var hero := _is_hero(ci, j)
+	if not hero or not _away():
+		_draw_tyre(ci, j, hero, false)
+	Look.cap(ci, j, _awake(), _wind if hero else 0.12, G.t * 15.0)
+	if hero and _car:
+		_draw_car_front(ci)
+
+
+## In his hands, on the floor before the kick, or on the tail of the car. `behind`: only what lies behind him.
+func _draw_tyre(ci: CanvasItem, j: Rig.Joints, hero: bool, behind: bool) -> void:
+	var awake := _awake()
+	var r := Look.tyre_r(awake) * j.s
+	var c := _held(j, Look.tyre_r(awake))
+	var back := c.x < j.p[Rig.J_SH].x - 5.0 * j.s
+	var spin := atan2(j.weapon_dir(true).y, j.weapon_dir(true).x)
+	var gear := 0.0
+	if hero:
+		var p := G.player
+		if _set_k > 0.0:
+			var o := _set_off(p)
+			c = c.lerp(Vector2(o.x * float(p.facing), o.y - r), _set_k)
+			back = o.y < -2.0
+			spin += _set_spin
+		elif _tail_k > 0.0:
+			# between his hands and the tail it goes low behind his back, never past his face
+			var tail := _car_basis() * (Look.RACER_TAIL if awake else Look.CAR_TAIL)
+			var low := tail.lerp(Vector2(30.0, -48.0), 1.0 - _tail_k)
+			c = low.lerp(c, smoothstep(0.65, 1.0, 1.0 - _tail_k))
+			back = c.x < 6.0
+			spin -= _tail_k * 3.0
+		gear = float(_gear) / float(_top())
+		r *= 1.0 + 0.16 * _pop * _pop
+	if back == behind:
+		Look.tyre(ci, c, r, spin, awake, 1.0, 1.0, 1.0, 0.0, gear)
+
+
+func _draw_roll(ci: CanvasItem, me: Node2D) -> void:
+	var n: Roll = me
+	var awake := _awake() and not _legacy_mode
+	var r := Look.tyre_r(awake)
+	var c := Vector2(0.0, -r - n.hop)
+	if n.back and n.left < 90.0:
+		c.y -= 30.0 * (1.0 - n.left / 90.0)        # it jumps up to his hands
+	var d := n.dir
+	var fast := clampf(n.speed / 700.0, 0.0, 1.0)
+	if fast > 0.2:
+		for i in 3:
+			var y := (float(i) - 1.0) * r * 0.62
+			var q := c - d * (r + 7.0) + d.orthogonal() * y
+			Ink.taper(ci, q - d * (12.0 + 26.0 * fast) * (1.0 if i == 1 else 0.6), q, 2.4, 4.2, Pal.DARK)
+	Look.tyre(ci, c, r, n.spin, awake, lerpf(0.5, 1.0, minf(absf(d.x) * 1.25, 1.0)), -signf(d.x + 0.001),
+		1.0, 0.0, 0.0 if _legacy_mode else float(_gear) / float(_top()))
+
+
+## A few short strokes behind him from the fourth gear on (as a sub job: in the top one).
+func _draw_speed(ci: CanvasItem, _j: Rig.Joints) -> void:
+	var p := G.player
+	if p == null or ci != p or _car or _gear < mini(4, _top()) or p.vel.length() < GEAR_V:
+		return
+	var top := _gear >= _top()
+	var n := 3 if top else 2
+	var beat := int(G.t * 20.0)
+	for i in n:
+		var h := (beat * 7 + i * 5) % 11
+		var y := -26.0 - 24.0 * float(i) - float(h)
+		var x := -26.0 - float((beat * 3 + i * 4) % 7) * 2.0
+		var l := 16.0 + float((beat + i * 3) % 4) * 5.0
+		Ink.taper(ci, Vector2(x - l, y), Vector2(x, y), 2.0, 4.0, Pal.DRIVER if top else Pal.DARK)
+
+
+func _draw_car_back(ci: CanvasItem) -> void:
+	var t := _car_basis()
+	Look.car_back(ci, _awake() and not _legacy_mode, t.origin, t.x, t.y)
+	if _riding:
+		for i in 3:
+			var y := -14.0 - 15.0 * float(i)
+			var l := 40.0 + 22.0 * float((int(G.t * 30.0) + i * 2) % 3)
+			var a := t * Vector2((-104.0 if _awake() and not _legacy_mode else -86.0) + 6.0 * float(i % 2), y)
+			Ink.taper(ci, a - t.x * l, a, 2.0, 5.0, Pal.DARK)
+
+
+func _draw_car_front(ci: CanvasItem) -> void:
+	var t := _car_basis()
+	Look.car_front(ci, _awake() and not _legacy_mode, t.origin, t.x, t.y, _car_spin)
+
+
+func _leg_car_back(ci: CanvasItem, _j: Rig.Joints) -> void:
+	if _car:
+		_draw_car_back(ci)
+
+
+func _leg_car_front(ci: CanvasItem, _j: Rig.Joints) -> void:
+	if _car:
+		_draw_car_front(ci)
+
+
+## On another main job: a small tyre slung on the back.
+func draw_accessory(ci: CanvasItem, j: Rig.Joints) -> void:
+	var ax := (j.p[Rig.J_HIP] - j.p[Rig.J_SH]).normalized()
+	var c := j.p[Rig.J_SH].lerp(j.p[Rig.J_HIP], 0.5) + Vector2(ax.y, -ax.x) * -11.0 * j.s
+	Look.tyre(ci, c, 10.5 * j.s, 0.4, false)
+
+
+# --- effects (every G.fx call lives here) ---------------------------------------------------------------------------
+
+func _fx_across(p: Player, reach: float) -> void:
+	var sw := float(p.facing)
+	G.fx.slash(p.position + Vector2(0.0, -44.0), p.aim.angle() + 0.1 * sw, reach, 150.0,
+		{"col": Pal.DRIVER, "thick": 27.0 if awakened else 20.0, "life": 0.15, "sweep": -sw, "squash": 0.72, "follow": p})
+
+
+## Down onto the floor: a flat stroke round his feet, and the dust it throws up.
+func _fx_low(p: Player, reach: float) -> void:
+	var sw := float(p.facing)
+	G.fx.slash(p.position + Vector2(0.0, -14.0), p.aim.angle() + 0.1 * sw, reach, 162.0,
+		{"col": Pal.DRIVER, "thick": 24.0 if awakened else 18.0, "life": 0.16, "sweep": sw, "squash": 0.5, "follow": p})
+	G.fx.dust(p.position + p.aim * 34.0, 4, 130.0)
+
+
+func _fx_kick(at: Vector2, d: Vector2) -> void:
+	var c := at + Vector2(0.0, -Look.tyre_r(_awake()))
+	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
+		var k := 1.0 - (1.0 - minf(1.0, t / 0.5)) * (1.0 - minf(1.0, t / 0.5))
+		for i in 3:
+			var dv := (-d).rotated((float(i) - 1.0) * 0.75)
+			Ink.taper(ci, c + dv * lerpf(14.0, 30.0, t), c + dv * lerpf(20.0, 42.0, k), 5.4, 2.6, Pal.DARK), 0.14)
+	G.fx.dust(at - d * 6.0, 4, 130.0)
+	G.fx.kick(d, 3.0)
+
+
+func _fx_roll_end(me: Node2D) -> void:
+	G.fx.dust(me.position, 4, 120.0)
+
+
+## Top gear: said once, when he gets there.
+func _fx_top(p: Player) -> void:
+	Sfx.play(&"ui_ready", 0.45, 1.1)
+	# (after a ride he still hops down from the car: the word stands clear of his cap)
+	var lift := 74.0 if p.act.get("kind", &"") in [&"skill", &"sub"] else 34.0
+	G.fx.text(p.position + Vector2(0.0, -p.body_h - lift), "%d단!" % _gear, Pal.DRIVER, 24, 0.55)
+	G.fx.dust(p.position - Vector2(12.0 * float(p.facing), 0.0), 3, 100.0)
+
+
+func _fx_go(p: Player, d: Vector2) -> void:
+	G.fx.dust(p.position - d * 44.0, 6, 190.0)
+	G.fx.kick(d, 6.0)
+	G.fx.shake(0.2)
+
+
+func _fx_trail(p: Player, d: Vector2) -> void:
+	G.fx.dust(p.position - d * 58.0, 3, 80.0)
+
+
+func _fx_ram(e: Enemy, d: Vector2) -> void:
+	G.fx.sparks(e.chest(), d, 4, Pal.DARK, 420.0, 0.9, 0.2, 3.4)
+
+
+## The turn: the two lines its wheels leave, thrown round in a bow.
+func _fx_turn(p: Player, d: Vector2) -> void:
+	_skid(p.position, d, 74.0, 0.9)
+	G.fx.dust(p.position + d * 30.0, 6, 200.0)
+	G.fx.shake(0.25)
+
+
+func _fx_brake(p: Player, d: Vector2) -> void:
+	_skid(p.position - d * 20.0, d, 56.0, 0.0)
+	G.fx.dust(p.position + d * 36.0, 5, 150.0)
+
+
+static func _skid(at: Vector2, d: Vector2, l: float, bend: float) -> void:
+	var n := d.orthogonal()
+	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
+		var a := smoothstep(0.35, 1.0, t)
+		for i in 2:
+			var o := at + n * (float(i) * 22.0 - 11.0) - d * l * 0.5
+			var e := o + d * l + n * l * bend * (0.5 if i == 0 else 0.7)
+			var s := o.lerp(e, a)
+			Ink.bow(ci, s, s.lerp(e, 0.5) + d * l * 0.3 * bend, e, 4.6 * (1.0 - a) + 0.6, Pal.DARK), 0.32, true)
+
+
+## He is out: the car drives off on its own and is gone in its own dust.
+func _fx_gone(p: Player) -> void:
+	var awake := _awake() and not _legacy_mode
+	var at := p.position
+	var f := float(p.facing)
+	var spin := _car_spin
+	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
+		var k := 1.0 - t * t
+		if k < 0.5:
+			return                       # (smaller than this its stripe would be all that is left of it)
+		var o := at + Vector2(f * 110.0 * t, -4.0 * sin(t * PI))
+		Look.car_back(ci, awake, o, Vector2(f * k, 0.0), Vector2(0.0, k))
+		Look.car_front(ci, awake, o, Vector2(f * k, 0.0), Vector2(0.0, k), spin + t * 9.0), 0.2, true)
+	G.fx.dust(at + Vector2(f * 70.0, 0.0), 5, 140.0)
+
+
+func _fx_cine_begin(p: Player) -> void:
+	G.fx.dim(0.6)
+	G.fx.letterbox(true)
+	G.fx.base_zoom = 1.25
+	G.fx.ring(p.position, 160.0, 24.0, 0.25, Pal.DRIVER, 5.0)
+
+
+func _fx_cine_grow(p: Player) -> void:
+	G.fx.burst(p.to_world(p.j.p[Rig.J_HEAD]), 58.0, Pal.DRIVER, Pal.LIGHT, 0.16)
+	G.fx.sparks(p.to_world(p.j.p[Rig.J_HEAD]), Vector2(-float(p.facing), -0.4), 7, Pal.DRIVER, 420.0, 1.4, 0.26, 4.0)
+
+
+## The racer goes through behind him, once across the whole picture.
+func _fx_cine_car(p: Player) -> void:
+	var at := p.position + Vector2(0.0, -16.0)
+	var f := float(p.facing)
+	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
+		var o := at + Vector2(f * lerpf(-560.0, 620.0, t), 0.0)
+		var bx := Vector2(f * 1.7, 0.0)
+		var by := Vector2(0.0, 1.5)
+		for i in 4:
+			var q := o + Vector2(-f * (150.0 + 20.0 * float(i % 2)), -10.0 - 17.0 * float(i))
+			Ink.taper(ci, q - Vector2(f * (150.0 + 60.0 * float((i * 2) % 3)), 0.0), q, 3.0, 7.0, Pal.DRIVER)
+		Look.car_back(ci, true, o, bx, by)
+		Look.car_front(ci, true, o, bx, by, t * 40.0), 0.42, true)
+
+
+func _fx_cine_up(p: Player) -> void:
+	G.fx.base_zoom = 1.0
+	G.fx.ring(p.position, 30.0, 560.0, 0.34, Pal.DRIVER, 12.0, 1.0)
+	G.fx.ring(p.position, 20.0, 380.0, 0.4, Pal.DARK, 6.0, 1.0)
+	G.fx.shake(0.9)
+	G.fx.flash(Pal.LIGHT, 0.4, 0.2)
+	G.fx.dim(0.0)
