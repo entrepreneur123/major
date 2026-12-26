@@ -28,7 +28,7 @@ const SK_T_FREE := 0.42
 const STORM_R := 440.0               # the storm's edge round the hero (× area): what he can throw at, it can strike
 const STORM_DUR := 2.6
 const STORM_GAP := 0.2               # one 벼락 every ...
-const STORM_MULT := 0.9
+const STORM_MULT := 0.8
 const STORM_JUMPS := 2               # every 벼락 of the storm runs on to two more bodies
 const STORM_AGAIN := 0.62            # the same body is not struck again sooner than this
 # ---- cinematic -------------------------------------------------------------------------------------------------

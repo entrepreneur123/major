@@ -23,9 +23,9 @@ const CHILL_SLOW := 0.12             # each 서리 takes this much of the body's
 const FREEZE_T := 1.2                # seconds a full stack freezes (a boss: 0.3 of it, Enemy.stun)
 const FREEZE_VULN := 0.25            # a frozen body takes this much more
 const THAW_GRACE := 1.2              # seconds after the thaw before frost takes again
-const BOLT_MULT := 0.9               # × the throw: the lowest damage of the three
+const BOLT_MULT := 0.8               # × the throw: the lowest damage of the three
 const SHATTER_R := 80.0              # (× area)
-const SHATTER_MULT := 1.0
+const SHATTER_MULT := 0.8
 const SHATTER_DELAY := 0.07          # one shatter sets off the next a beat later: a chain you can see
 # ---- skill: 얼음 기둥 -------------------------------------------------------------------------------------------
 const SK_DUR := 0.85                 # 51 frames
@@ -35,7 +35,7 @@ const SK_RANGE := 440.0
 const SK_CLUSTER := 160.0
 const SK_AHEAD := 240.0
 const SK_R := 160.0
-const SK_MULT := 2.6
+const SK_MULT := 2.2
 const SK_FREEZE := 2.2
 # ---- cinematic -------------------------------------------------------------------------------------------------
 const CINE_DUR := 1.80
@@ -77,6 +77,8 @@ var _clip_cine: Array = []
 var _sk_to: Vector2 = Vector2.ZERO
 var _sk_r: float = SK_R
 var _cine_t: float = 0.0
+var _sh_t: float = -1.0              # a chain of shatters: when its current beat began, and how many
+var _sh_n: int = 0                   # pieces of it were already drawn in full
 
 
 func _init() -> void:
@@ -525,6 +527,15 @@ func _fx_freeze(e: Enemy) -> void:
 ## A frozen body broke at `at`: its pieces fly `r` px.
 func _fx_shatter(at: Vector2, r: float) -> void:
 	var fx := G.fx
+	# A whole block going off is one event to the eye: the first three of a beat are drawn in full,
+	# the rest of that beat only run their ring (and the frame stays cheap).
+	if G.t - _sh_t > 0.12:
+		_sh_t = G.t
+		_sh_n = 0
+	_sh_n += 1
+	if _sh_n > 3:
+		_fx_hex(at, r * 0.3, r, 0.14, 3.0)
+		return
 	fx.burst(at, r * 0.8, INK, Pal.LIGHT, 0.1, 0.62)
 	_fx_hex(at, r * 0.3, r, 0.14, 3.0)
 	_fx_pieces(at + Vector2(0.0, -26.0), r * 1.05, 8, 0.24, 10.0)

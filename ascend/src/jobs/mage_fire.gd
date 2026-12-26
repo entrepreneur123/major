@@ -78,7 +78,7 @@ func _init() -> void:
 	skill_label = "불덩이"
 	skill_icon = &"mage_fire"
 	skill_cd = 8.0
-	heal = 0.35
+	heal = 0.30                       # the hardest hitter of the three gives back the least
 	bolt_speed = 0.92                 # the slowest hitter of the three: heavy flames, a late blast
 	Enemy.STACK_STYLE[BURN] = {"shape": "tick", "col": SOOT}
 
