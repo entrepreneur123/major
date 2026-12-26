@@ -509,23 +509,55 @@ def wreck(f, v):
     return p
 
 
+def ribbon(p, pts, w, lw=5.6, shade=((.0, .3),), twist=(.4,), fill=WHT):
+    """A long shaving that is still on its way: one width, cut square at both ends, narrow where it turns over (twist);
+    where it has its back to the light (shade = shares of its length) it is blue."""
+    c = curve(pts, 150)
+    L = float(np.hypot(*np.diff(c, axis=0).T).sum())
+    k = max(1, round(150 * lw * .8 / L))
+    q = [tuple(a) for a in c]
+    u = np.linspace(0, 1, 31)
+    m = 1 - sum(.62 * np.exp(-((u - t) / .055) ** 2) for t in twist)
+    ink = [(float(a), float((w * b + 2 * lw) / (w + 2 * lw))) for a, b in zip(u, m)]
+    inn = [(float(a), float(b)) for a, b in zip(u, m)]
+    d = lw * .3
+    p.stroke([(x + d, y + d * 1.5) for x, y in q], w + 2 * lw, INK, press=ink, rough=.02, n=150)
+    p.stroke(q, w + 2 * lw, INK, press=ink, rough=.02, n=150)
+    p.stroke(q[k:-k], w, fill, press=inn, rough=.03, n=150)
+    for a, b in shade:
+        i0, i1 = max(k, int(a * 150)), min(150 - k, int(b * 150))
+        p.stroke(q[i0:i1:3], w * .62, COL, .25, .4, .08, n=70)
+
+
 def plane(f, v):
-    """The hammer grows as if it were carved out of the air: long shavings come off all round it."""
-    p = Page(400, 380, 1900 + f, (200, 190))
+    """The hammer grows as if it were carved out of the air: one long shaving runs off it, all the way round, and rolls
+    up at its end · it tears in two · a last curl. The middle stays free: the hammer is there."""
+    p = Page(420, 380, 1900 + f, (205, 190))
     x, y = p.c
 
-    def q(a, b):
-        return (x + a, y + b)
-    S = ((-.5, 92, 26, 1, 1.3), (.75, 96, 20, -1, 1.1), (2.0, 86, 24, 1, 1.2), (3.25, 98, 19, -1, 1.0), (4.2, 84, 27, 1, 1.35))
-    for i, (a, d, r, m, t) in enumerate(S):
-        k = (.66, 1.0, 1.28, 1.52)[f]
-        s = (.8, 1.0, .9, .6)[f]
-        if f == 3 and i in (1, 3):
-            continue
-        c = polar((x, y), a + .16 * f, d * k)
-        shaving(p, c, r * s, a + 1.9 * m + .5 * f, (13 if r > 22 else 10) * (s * .5 + .5), m, t - .15 * f, 1.5 + .15 * f, 5.6 - .5 * f)
-        if f in (1, 2):
-            chip(p, polar((x, y), a + .7, (d + 18 + 14 * (i % 2)) * k), 9 - f, a, (COL, WHT, INK)[i % 3], 4.6)
+    def q(*pts):
+        return [(x + a, y + b) for a, b in pts]
+    if f == 0:
+        ribbon(p, q((-6, -84), (52, -70), (84, -18), (66, 44), (12, 74), (-40, 58), (-52, 18), (-26, -6), (0, 12)), 17, 5.6, ((.46, .96),), (.4,))
+        chip(p, q((-62, -58))[0], 12, .5, COL, 5)
+        chip(p, q((104, -66))[0], 9, 1.1, INK)
+    elif f == 1:
+        ribbon(p, q((-70, -132), (12, -146), (98, -104), (134, -14), (98, 82), (6, 124), (-92, 108), (-142, 46), (-120, -14), (-74, -10), (-72, 30), (-104, 36)), 22, 6, ((.27, .5), (.76, .95)), (.22, .56))
+        chip(p, q((-128, -98))[0], 14, .4, COL, 5)
+        chip(p, q((160, -96))[0], 12, 1.2, WHT, 5)
+        chip(p, q((150, 92))[0], 10, .7, INK)
+        chip(p, q((-52, 160))[0], 11, .2, WHT, 5)
+    elif f == 2:
+        ribbon(p, q((18, -168), (96, -146), (150, -82), (164, -6), (138, 34), (104, 14), (116, -16)), 20, 5.6, ((.52, .95),), (.42,))
+        ribbon(p, q((52, 152), (-34, 160), (-118, 130), (-164, 68), (-150, 22), (-112, 34), (-122, 64)), 18, 5.4, ((.03, .26), (.66, .95)), (.34,))
+        chip(p, q((-160, -110))[0], 13, .9, COL, 5)
+        chip(p, q((-52, -152))[0], 9, .3, INK)
+        chip(p, q((150, 118))[0], 12, .2, WHT, 5)
+    else:
+        shaving(p, q((158, -92))[0], 19, .6, 11, 1, 1.2, 1.5, 4.8)
+        chip(p, q((-172, 96))[0], 11, .5, WHT, 4.6)
+        chip(p, q((-150, -136))[0], 9, 1.2, COL, 4.6)
+        chip(p, q((92, 162))[0], 8, .9, INK)
     return p
 
 
