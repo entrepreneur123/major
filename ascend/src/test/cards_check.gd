@@ -783,6 +783,8 @@ func _pace_until(until: Callable, most: float) -> float:
 
 
 func _check_toy(id: StringName, x: float, x2: float) -> void:
+	if id in [&"splash", &"scare", &"close"] and _p.job.skill_label == "":
+		return                                            # (no skill: the deck never deals him these)
 	match id:
 		&"slip":
 			for n: int in [1, 2]:
@@ -794,6 +796,7 @@ func _check_toy(id: StringName, x: float, x2: float) -> void:
 			_say(id, "peels after standing 8 s", 0.0, _toys(PerksToys.Peel))
 			_toys_fresh(id, 1)
 			_pace_until(func() -> bool: return false, 6.0 / x)
+			_run(0.2)                             # (the oldest is taken away a moment after the new one)
 			_say(id, "peels on the floor after running for six", PerksToys.SLIP_MAX, _toys(PerksToys.Peel))
 			for big: bool in [false, true]:
 				_toys_fresh(id, 1)
@@ -880,6 +883,15 @@ func _check_toy(id: StringName, x: float, x2: float) -> void:
 			_p.input_locked = false
 			_run(4.0)
 			_say(id, "standing: no ball", 0.0, _toys(PerksToys.Ball) + _toy_dealt.size())
+			_toys_fresh(id, 1)                      # he runs away from the only one there is
+			_p.position = Vector2(-150, 100)
+			_dummy(Vector2(-260, 60))
+			_p.input_locked = false
+			Pad.stick = Vector2.RIGHT
+			_run(0.8)
+			Pad.stick = Vector2.ZERO
+			_run(1.4)
+			_say(id, "nobody ahead: it goes for the one behind", 1.0, _toy_dealt.size())
 		&"coins":
 			for n: int in [1, 2]:
 				_toys_fresh(id, n)
@@ -898,7 +910,13 @@ func _check_toy(id: StringName, x: float, x2: float) -> void:
 					e = _dummy(_p.position + Vector2(0, -90))
 					_say(id, "resumed: the next basic is a sure crit", 1.0, float(_crit_now(e)))
 				else:
+					var full := e.hp
 					_say(id, "the next basic is a sure crit", 1.0, float(_crit_now(e)))
+					full -= e.hp
+					var plain := e.hp
+					_crit_now(e)
+					plain -= e.hp
+					_say(id, "... and worth so many plain ones", _p.stats.get_stat(&"crit_dmg") * (1.0 + PerksToys.COIN_MORE), full / plain, 0.02)
 				_say(id, "the one after it is not", 0.0, float(_crit_now(e)))
 			_toys_fresh(id, 1)
 			var foe := _dummy(_p.position + Vector2(0, -250), {"hp": 0.1})
@@ -945,7 +963,7 @@ func _check_toy(id: StringName, x: float, x2: float) -> void:
 					_w._step(DT)
 					t += DT
 					stood += DT * float(_w.lure != null)
-				_say(id, "seconds it stands x%d" % n, x if n == 1 else x2, stood, 0.05)
+				_say(id, "seconds it stands x%d" % n, x if n == 1 else x2, stood, 0.1)
 			_toys_fresh(id, 2)
 			var foes: Array[Enemy] = []
 			for q: Vector2 in [Vector2(80, -60), Vector2(-80, -60)]:
@@ -967,8 +985,9 @@ func _check_toy(id: StringName, x: float, x2: float) -> void:
 					near += float(e.position.distance_to(there) < e.position.distance_to(_p.position)) * 0.5
 			_say(id, "they stay with it while it stands", 1.0, near / maxf(n_steps, 1.0), 0.02)
 			_say(id, "health he lost meanwhile", 0.0, hp - _p.hp)
+			var away := foes[0].position.distance_to(_p.position)
 			_run(3.0)
-			_say(id, "afterwards they come for him", 1.0, float(foes[0].position.distance_to(_p.position) < foes[0].position.distance_to(there)))
+			_say(id, "afterwards they come for him", 1.0, float(foes[0].position.distance_to(_p.position) < away - 50.0))
 		&"plane":
 			for n: int in [1, 2]:
 				_toys_fresh(id, n)

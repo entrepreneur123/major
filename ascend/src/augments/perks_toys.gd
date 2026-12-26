@@ -27,11 +27,12 @@ const SLIP_GAP := 1.6               # nobody slips again sooner than this
 const M_SLIP := &"toy_slip"         # enemy meta: it does not slip again before this world time
 # 물풍선
 const SPLASH_SEE := 460.0
-const SPLASH_NEAR := 85.0           # bodies this close to each other are one group
-const SPLASH_R := 72.0              # × area
+const SPLASH_NEAR := 100.0          # bodies this close to each other are one group
+const SPLASH_R := 88.0              # × area
 const SPLASH_FLY := 0.46
 const SPLASH_SLOW := 0.65           # × speed
 const SPLASH_WET := 2.0
+const SPLASH_KEEP := 1.5            # s he waits for somebody to throw it at
 const WET_MAX := 6                  # so many of them are SEEN dripping
 # 눈덩이
 const SNOW_FULL := 1.5              # seconds of running for a full one
@@ -43,10 +44,12 @@ const SNOW_RANGE := 440.0
 const SNOW_HITS := 3
 const SNOW_KNOCK := 60.0
 # 동전 줍기
-const COIN_LIFE := 4.0
+const COIN_LIFE := 5.0
 const COIN_MAX := 6
 const COIN_TAKE := 34.0
-const COIN_PULL := 74.0
+const COIN_PULL := 105.0
+const COIN_TOSS := 95.0             # it is tossed so far towards him, at most
+const COIN_MORE := 1.0              # the blow they buy: a sure crit, and + this (printed on the card)
 # 가위바위보
 const RPS_SHOW := 1.75              # seconds the hand is up
 const RPS_OPEN := 0.72              # ... and when it opens
@@ -58,7 +61,7 @@ const SCARE_HAND := Vector2(0.66, -0.74)
 # 종이비행기
 const PLANE_FLY := 0.95
 const PLANE_MULT := 2.0             # (printed on the card)
-const PLANE_BEND := 120.0
+const PLANE_BEND := 105.0
 # 아슬아슬
 const CLOSE_WORD := "휴!"
 
@@ -224,7 +227,7 @@ class Peel extends Toy:
 
 
 ## Somebody is off his feet: they shoot out in front of him, he sits down hard, lies there with his feet up and
-## jumps up again. Whoever he slides into goes down with him. Only his picture is turned; the body the rules know stays where it is.
+## jumps up again. Whoever he slides into, or runs into him while he lies there, goes down too. Only his picture is turned; the body the rules know stays where it is.
 class Fall extends Toy:
 	const DROP := 0.24                  # he is on the floor after this
 	const UP := 0.2                     # ... and up again within this
@@ -245,7 +248,7 @@ class Fall extends Toy:
 			return
 		e.hp_bar_until = 0.0
 		position = e.position
-		if more > 0 and age < DROP + 0.12:
+		if more > 0 and age > 0.08 and age < dur - UP:         # (one after the other)
 			for o: Enemy in p.world.enemies:
 				if o != e and PerksToys._may_slip(o) and not PerksToys._big(o) and o.position.distance_to(e.position) <= e.radius + o.radius + 8.0:
 					more -= 1
@@ -351,10 +354,14 @@ class Balloon extends Toy:
 	var who: int = 0                 # the middle one of the group: it comes down where he is by then
 	var _way := Vector2.RIGHT
 
-	func run(_dt: float) -> void:
+	func run(dt: float) -> void:
 		var e := instance_from_id(who) as Enemy
-		if e != null and not e.dead:
-			to = e.position
+		if e == null or e.dead:
+			# the skill was quicker: whoever is next to him gets it
+			e = p.world.nearest_enemy(to, 280.0)
+			who = e.get_instance_id() if e != null else 0
+		if e != null:
+			to = to.move_toward(e.position, 700.0 * dt)
 		var u := minf(age / PerksToys.SPLASH_FLY, 1.0)
 		var was := position + Vector2(0.0, -lift)
 		position = from.lerp(to, u)
@@ -434,21 +441,29 @@ static func _thick(p: Player, see: float, near: float) -> Enemy:
 	return best
 
 
+## Nobody there yet: he keeps it in his hand a moment.
 static func _splash(p: Player) -> void:
-	p.on(&"skill", func(_kind: StringName) -> void:
-		p.world.defer(0.12, func() -> void:
-			if p.dead:
-				return
-			var e := _thick(p, SPLASH_SEE, SPLASH_NEAR)
-			if e == null:
-				return
-			var b := Balloon.new()
-			b.from = p.position
-			b.to = e.position
-			b.who = e.get_instance_id()
-			b.high = 74.0 + p.z
-			_put(p, b, p.position)
-			_sfx(&"swing_1", 0.4, 0.8)), OWNER)
+	var s := {"wait": INF}
+	p.on(&"skill", func(_kind: StringName) -> void: s.wait = 0.12, OWNER)
+	p.on(&"update", func(dt: float) -> void:
+		if is_inf(s.wait):
+			return
+		s.wait = float(s.wait) - dt
+		if float(s.wait) > 0.0:
+			return
+		var e := _thick(p, SPLASH_SEE, SPLASH_NEAR)
+		if e == null or p.dead:
+			if float(s.wait) < -SPLASH_KEEP or p.dead:
+				s.wait = INF
+			return
+		s.wait = INF
+		var b := Balloon.new()
+		b.from = p.position
+		b.to = e.position
+		b.who = e.get_instance_id()
+		b.high = 74.0 + p.z
+		_put(p, b, p.position)
+		_sfx(&"swing_1", 0.4, 0.8), OWNER)
 
 
 # --- 눈덩이: it grows while he runs and goes on without him ----------------------------------------------------------------
@@ -549,10 +564,11 @@ static func _snow(p: Player) -> void:
 		s.g = 0.0, OWNER)
 
 
-## It goes on the way he was running, a little towards whoever stands there.
+## It goes on the way he was running, to whoever stands there. Nobody there: he kicks it at the nearest one.
 static func _roll(p: Player, b: Ball) -> void:
 	b.free = true
-	var best := 0.45
+	var best := -INF
+	var way := b.way
 	for e: Enemy in p.world.enemies:
 		if e.dead or not e.targetable:
 			continue
@@ -560,7 +576,7 @@ static func _roll(p: Player, b: Ball) -> void:
 		var l := v.length()
 		if l > SNOW_RANGE or l < 1.0:
 			continue
-		var k := b.way.dot(v / l) - 0.25 * l / SNOW_RANGE
+		var k := way.dot(v / l) - 0.55 * l / SNOW_RANGE
 		if k > best:
 			best = k
 			b.way = v / l
@@ -599,7 +615,7 @@ class Coin extends Toy:
 			got.call(position + Vector2(0.0, -16.0))
 			return
 		if l <= PerksToys.COIN_PULL:
-			position += v / l * minf(l, 330.0 * (1.15 - l / PerksToys.COIN_PULL) * dt)
+			position += v / l * minf(l, 380.0 * (1.15 - l / PerksToys.COIN_PULL) * dt)
 			to = position
 		if age >= PerksToys.COIN_LIFE:
 			dead = true
@@ -638,7 +654,8 @@ static func _coins(p: Player) -> void:
 				return
 			var c := Coin.new()
 			c.from = at
-			c.to = Mx.clamp_to_rect(at + Vector2(34.0, 0.0).rotated(G.rng_fx.randf() * TAU) * Vector2(1.0, 0.6), Cfg.ARENA, Cfg.ARENA_PAD)
+			var off := Vector2(30.0, 0.0).rotated(G.rng_fx.randf() * TAU) * Vector2(1.0, 0.6)
+			c.to = Mx.clamp_to_rect(at.move_toward(p.position, minf(COIN_TOSS, at.distance_to(p.position) * 0.4)) + off, Cfg.ARENA, Cfg.ARENA_PAD)
 			c.seed_t = G.rng_fx.randf()
 			c.got = got
 			_put(p, c, at)), OWNER)
@@ -650,9 +667,11 @@ static func _coins(p: Player) -> void:
 			s.swing = h.swing_id
 			h.force_crit = true
 			h.extra[&"coin"] = true
+			Perks._boost(h, COIN_MORE)
 		elif h.swing_id != 0 and h.swing_id == int(s.swing):
 			h.force_crit = true                # (all of one swing; the glint is on the first)
-			h.extra[&"coin"] = false, OWNER)
+			h.extra[&"coin"] = false
+			Perks._boost(h, COIN_MORE), OWNER)
 	p.on(&"crit", func(h: Hit, e: Enemy) -> void:
 		if h.extra.get(&"coin", false):
 			G.fx.play(A_GLINT, e.chest(), Vector2.UP, 34.0, 0.22, {"mode": Brush.GOLD}), OWNER)
@@ -682,7 +701,7 @@ class Hand extends Toy:
 		if age >= PerksToys.RPS_OPEN and not _open:
 			_open = true
 			opened.call()
-			G.fx.play(PerksToys.A_RAYS, position + Vector2(0.0, -168.0), Vector2.RIGHT, 40.0, 0.24)
+			G.fx.play(PerksToys.A_RAYS, position + Vector2(0.0, -176.0), Vector2.RIGHT, 40.0, 0.24)
 			PerksToys._sfx(&"ui_ready", 0.7)
 		var b := int(age / 0.24)
 		if b != _beat and age < PerksToys.RPS_OPEN - 0.05:
@@ -693,7 +712,7 @@ class Hand extends Toy:
 
 	func _draw() -> void:
 		var r := 34.0
-		var at := Vector2(0.0, -158.0)
+		var at := Vector2(0.0, -166.0)            # (clear of the cook's hat)
 		var turn := 0.0
 		var sq := Vector2.ONE
 		var f := 0
@@ -742,7 +761,7 @@ static func _rps(p: Player) -> void:
 				match h.kind:
 					1: p.stats.add(&"perk_rps", &"aspd", v, "buff")
 					2: p.stats.add(&"perk_rps", &"haste", v, "buff")
-				G.fx.text(p.position + Vector2(0.0, -226.0), RPS_WORD[h.kind], Pal.DARK, 24, 0.9)
+				G.fx.text(p.position + Vector2(0.0, -234.0), RPS_WORD[h.kind], Pal.DARK, 24, 0.9)
 			_put(p, h, p.position)), OWNER)
 	p.on(&"stage_clear", func(_stage: int) -> void: off.call(), OWNER)
 	p.on(&"pre_hurt", func(h: Hit) -> void:
@@ -898,7 +917,7 @@ class Dart extends Toy:
 		var u := minf(age / PerksToys.PLANE_FLY, 1.0)
 		u = lerpf(u, u * u, 0.35)
 		var was := position + Vector2(0.0, -lift)
-		position = from.lerp(to, u) + bend * sin(u * PI) + bend.orthogonal() * 0.22 * sin(u * TAU)
+		position = from.lerp(to, u) + bend * sin(u * PI) + bend.orthogonal() * 0.12 * sin(u * TAU)
 		lift = high + 26.0 * sin(u * PI) + 7.0 * sin(age * 9.0)
 		var now := position + Vector2(0.0, -lift)
 		if age <= 0.03:

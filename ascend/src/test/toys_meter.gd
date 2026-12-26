@@ -42,7 +42,8 @@ func _on_hit(h: Hit, _e: Enemy) -> void:
 	if tag.begins_with("toy_"):
 		_add(tag.trim_prefix("toy_"), h.amount)
 	elif h.extra.has(&"coin") and h.crit:
-		_add("coins", h.amount * (1.0 - 1.0 / _p.stats.get_stat(&"crit_dmg")) * (1.0 - _p.stats.get_stat(&"crit")))
+		var cd := _p.stats.get_stat(&"crit_dmg")
+		_add("coins", h.amount * (1.0 - (1.0 + _p.stats.get_stat(&"crit") * (cd - 1.0)) / (cd * (1.0 + PerksToys.COIN_MORE))))
 		_add("spent", float(h.extra[&"coin"]))
 
 
