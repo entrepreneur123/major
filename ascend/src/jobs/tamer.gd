@@ -345,7 +345,7 @@ func card_lines() -> Array[String]:
 
 
 func awaken_lines() -> Array[String]:
-	return ["원반이 커져서 더 넓게 맞힌다", "머리가 까만 강아지가 하나 더 생긴다", "강아지 떼가 갔다가 돌아온다. 갈 때마다 200%"]
+	return ["원반이 커져서 더 넓게 맞힌다", "머리가 까만 강아지가 하나 더 생긴다", "강아지 떼가 갔다가 돌아온다. 지나갈 때마다 200%"]
 
 
 func _on_stage(_stage: int) -> void:
@@ -381,14 +381,15 @@ func _new_disc(p: Player, swing: int) -> Disc:
 	return n
 
 
-func _length() -> float:
-	return LENGTH * (1.0 + (TR_FAR if has_trait(&"far") else 0.0))
+## How far it flies out: past the farthest one he throws at, however far his reach has grown.
+func _length(p: Player) -> float:
+	return maxf(LENGTH * (1.0 + (TR_FAR if has_trait(&"far") else 0.0)), p.engage_reach() + 15.0)
 
 
 func _throw_fore(p: Player) -> void:
 	_disc = _new_disc(p, p.begin_swing(&"tamer_1"))
 	_disc.hops = 0
-	_disc.length = _length()
+	_disc.length = _length(p)
 	_throw(p, p.aim)
 
 
@@ -396,7 +397,7 @@ func _throw_fore(p: Player) -> void:
 func _throw_back(p: Player) -> void:
 	_disc = _new_disc(p, p.begin_swing(&"tamer_2"))
 	_disc.hops = 0
-	_disc.length = _length()
+	_disc.length = _length(p)
 	var side := 1.0 if p.facing > 0 else -1.0
 	_disc.bend = BEND * side
 	var d := p.aim

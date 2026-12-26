@@ -14,7 +14,7 @@ func job_id() -> StringName:
 
 
 func rows() -> Array:
-	return [["dog", _dog], ["throw", _throw], ["down", _down], ["wait", _wait], ["sub", _sub], ["pack", _pack], ["court", _court], ["master", _master],
+	return [["dog", _dog], ["throw", _throw], ["down", _down], ["wide", _wide], ["wait", _wait], ["sub", _sub], ["pack", _pack], ["court", _court], ["master", _master],
 		["same", _same], ["hold", _hold], ["far", _far], ["joy", _joy], ["guard", _guard], ["more", _more], ["refund", _refund], ["weak", _weak],
 		["leg_dog", _leg_dog], ["leg_disc", _leg_disc], ["leg_pack", _leg_pack], ["texts2", _numbers]]
 
@@ -211,6 +211,26 @@ func _down() -> void:
 	post(HOME + Vector2(150.0, 0.0))
 	await throws(2)
 	check("down", "alone: struck once, no bounce", 1.0, float(hits.size()))
+
+
+## Whoever is near enough for him to throw at is hit, however far his reach has grown.
+func _wide() -> void:
+	for area: float in [1.0, 1.3, 1.6, 1.8]:
+		for cards: Array in [[], ["far"]]:
+			for step in 3:
+				fresh(cards)
+				leash()
+				p.stats.add(&"kit_wide", &"area", area - 1.0, "buff")
+				var e := post(HOME)
+				p.position = HOME + Vector2(-260.0, 0.0)
+				e.position = p.position + Vector2(p.engage_reach() + e.radius - 4.0, 0.0)
+				pins[e] = e.position
+				await run(0.05)
+				p.cancel_action()
+				p.start_action(p.job.basic(p, step))
+				while p.acting() or away():
+					await run(0.016)
+				yes("wide", "area x%.1f%s, basic %d: the one %d px off is hit" % [p.area(), " far" if not cards.is_empty() else "", step + 1, int(p.engage_reach())], hits.any(func(h: Dictionary) -> bool: return h.e == e))
 
 
 ## While it is away nothing is thrown; then the next one follows, and the hand is full again whatever happens.
@@ -572,7 +592,7 @@ func _numbers() -> void:
 	for l: String in j.card_lines() + j.awaken_lines():
 		all += l + "\n"
 	for say: String in ["%s초마다 %d%%" % [String.num(D.BITE_EVERY), roundi(D.BITE * 100.0)], "물린 적 %d%% 느려짐" % roundi(D.BITE_SLOW * 100.0), "%d%%" % roundi(D.SK_MULT * 100.0),
-			"갈 때마다 %d%%" % roundi(D.SK2_MULT * 100.0), "%d%% 세게" % roundi(D.TR_SAME * 100.0), "원반이 %d%% 더" % roundi(D.TR_FAR * 100.0),
+			"지나갈 때마다 %d%%" % roundi(D.SK2_MULT * 100.0), "%d%% 세게" % roundi(D.TR_SAME * 100.0), "원반이 %d%% 더" % roundi(D.TR_FAR * 100.0),
 			"%d%% 빨리" % roundi(D.TR_JOY * 100.0), "피해 %d%%. 5초에" % roundi(D.TR_GUARD * 100.0), "%d에서 %d으로" % [int(D.SK_WIDE), int(D.TR_MORE_WIDE)],
 			"%d%% 덜" % roundi(D.TR_WEAK * 100.0), "피해 %d%%를 준다" % roundi(D.LEG_BITE * 100.0), "피해 %d%%, 돌아오며 %d%%" % [roundi(D.LEG_DISC * 100.0), roundi(D.LEG_DISC_BACK * 100.0)],
 			"피해 %d%%, 0.6초" % roundi(D.LEG_SK_MULT * 100.0), "쿨 %d초" % int(D.LEG_SK_CD)]:

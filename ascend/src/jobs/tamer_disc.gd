@@ -23,6 +23,7 @@ const OUT_T := 0.24
 const BACK_V := 380.0
 const BACK_ACC := 5000.0
 const BACK_MAX := 1250.0
+const NEAR := 250.0                # a throw longer than this comes home faster: it is away no longer
 const TURN := 24.0                 # rad/s it can turn on its way back (in a bow it comes round, not back on its line)
 const CATCH := 24.0
 const LIFE := 3.5
@@ -44,7 +45,7 @@ var draw_fn: Callable = Callable()
 
 var mode: int = M.OUT
 var dir: Vector2 = Vector2.RIGHT   # the way it is flying now
-var length: float = 250.0
+var length: float = NEAR
 var bend: float = 0.0
 var r: float = 24.0                # what it touches
 var hops: int = 2
@@ -64,6 +65,7 @@ var _off0: float = 0.0
 var _t: float = 0.0
 var _s: float = 0.0
 var _speed: float = 0.0
+var _fast: float = 1.0
 var _hop: int = 0
 var _dur: float = 0.1
 var _aim: Enemy = null
@@ -195,7 +197,8 @@ func _next() -> Enemy:
 
 func _turn_back() -> void:
 	mode = M.BACK
-	_speed = BACK_V
+	_fast = maxf(length / NEAR, 1.0)
+	_speed = BACK_V * _fast
 	_via = bend != 0.0 and is_instance_valid(mark) and not mark.dead
 	_seen.clear()
 
@@ -213,7 +216,7 @@ func _tick_back(dt: float) -> void:
 		else:
 			dir = dir.rotated(clampf(dir.angle_to(w), -TURN * dt, TURN * dt)).normalized()
 		# it comes round first, then it gathers speed
-		_speed = minf(_speed + BACK_ACC * dt * clampf(dir.dot(w), 0.1, 1.0), BACK_MAX)
+		_speed = minf(_speed + BACK_ACC * _fast * dt * clampf(dir.dot(w), 0.1, 1.0), BACK_MAX * _fast)
 	var b := Mx.clamp_to_rect(a + dir * minf(_speed * dt, left), Cfg.ARENA, Cfg.ARENA_PAD * 0.6)
 	position = b
 	lift = lerpf(HAND, lift + (CHEST - lift) * minf(dt * 12.0, 1.0), clampf(left / 110.0, 0.0, 1.0))
