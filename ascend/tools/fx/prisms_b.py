@@ -456,10 +456,10 @@ def thump(f, v):
     x, y = p.c
     if f < 2:
         for s in (-1, 1):
-            for b, a, l, w in ((-44, 96, 78, 17), (-8, 112, 104, 25), (34, 104, 92, 20), (66, 70, 60, 14)):
-                a += 34 * f
-                l *= (1, .62)[f]
-                p.stroke([(x + s * a, y + b), (x + s * (a + l * .5), y + b * 1.12 - 5), (x + s * (a + l), y + b * 1.2 - 2)], w * (1, .6)[f], INK if b != -8 else COL, .1, .7, .06, dry=.2 * f)
+            for b, a, l, w in ((-26, 112, 100, 13), (12, 122, 122, 17), (50, 100, 84, 12)):
+                a += 38 * f
+                l *= (1, .6)[f]
+                p.stroke([(x + s * a, y + b), (x + s * (a + l * .5), y + b * 1.12 - 5), (x + s * (a + l), y + b * 1.2 - 2)], w * (1, .7)[f], INK if b != 12 else COL, .1, .7, .06, dry=.25 + .2 * f)
     #        where on the floor, how high, how big, how round it is (paper for the three big ones)
     lumps = ((-158, -8, 58, 1.35, 1), (-112, -50, 104, .6, 0), (-46, -60, 128, 1.05, 1), (52, -64, 84, .5, 0), (92, -46, 122, .72, 0), (150, -22, 72, 1.5, 1), (126, 44, 34, .55, 0), (-96, 48, 40, .7, 0))
     if f == 3:
@@ -474,9 +474,7 @@ def thump(f, v):
             p.shape([at(-20 + J(), -4), at(-15, 9 + J()), at(1, 13 + J()), at(19 + J(), 7), at(22, -3), at(11, -9 + J()), at(5, -5), at(-3, -15 + J()), at(-9, -8)], WHT, 7)
             p.stroke([at(-13, 4), at(2, 7), at(15, 2)], 9 * k, COL, .2, .4, .06, n=30)
         else:
-            p.stroke([at(-17, -3 + J()), at(0, 3), at(17, -2 + J())], 21 * k, COL if i % 3 == 1 else INK, .35, .5, .12, n=24)
-        if f == 0:                                     # the way up
-            p.stroke([(q[0] - 3, q[1] + 26), (q[0] - 1, q[1] + 34 + h * .22)], 10, INK, .1, .7, n=24)
+            p.stroke([at(-15, -3 + J()), at(0, 3), at(15, -2 + J())], 17 * k, COL if i != 4 else INK, .35, .5, .12, n=24)
     return p
 
 
@@ -595,21 +593,19 @@ def legs(f, v):
 
 
 def sole(f, v):
-    """the sole of a shoe, toe to +x: it comes down (only its edge) · its whole print · the print goes on without him, in stripes · scraps"""
+    """the sole of a shoe, toe to +x: it comes down · its whole print · the print goes on without him, in stripes · scraps"""
     p = Page(420, 230, 390 + f, (200, 115))
     R = p.rng.uniform
     J = lambda k=2: R(-k, k)
     x, y = p.c
     at = turned(p.c, 0.0)
     if f == 0:
-        p.shape(closed([at(-60, 34), at(-20, 40), at(40, 52), at(84, 40), at(96, 0), at(82, -40), at(36, -46), at(-24, -34), at(-62, -30), at(-74, 2)]), INK, 7)
-        p.stroke([at(-44, 8), at(10, 6), at(60, 14)], 26, WHT, .4, .4, .08)
-        for b, l in ((66, 66), (-62, 72)):
-            p.stroke([at(-40, b), at(10, b * 1.12), at(10 + l, b * 1.1)], 13, INK, .4, .5)
-        return p
+        at = turned(p.c, 0.0, .8)
+        for b in (-1, 1):
+            p.stroke([(x - 70, y + 74 * b), (x + 6, y + 80 * b), (x + 92, y + 74 * b)], 12, COL, .5, .4)
     def bar(u, h, w, col, dry=0.0):                    # one rib of the tread: a wavy bar right across
         p.stroke([at(u - 7, h), at(u + 5, h * .4), at(u - 5, -h * .4), at(u + 6, -h)], w, col, .06, .1, .06, dry=dry, n=50)
-    if f == 1:
+    if f < 2:
         # the ball of the foot, and the heel for itself
         ball = [at(-44, 30), at(-6, 42), at(46, 60 + J()), at(96, 58), at(134, 30), at(140, -10), at(114, -44), at(66, -56 + J()), at(14, -46), at(-34, -34), at(-50, -2)]
         heel = [at(-146, 30), at(-122, 47 + J()), at(-88, 42), at(-72, 24), at(-74, -18), at(-92, -42), at(-128, -44), at(-150, -14)]
@@ -642,15 +638,15 @@ def star(f, v):
     v5 = [polar(p.c, -math.pi / 2 + rot + TAU * i / 5, r * R(.94, 1.05)) for i in range(5)]
     way = [v5[3], v5[0], v5[2], v5[4], v5[1], v5[3]]   # bottom left, top, bottom right, left, right, back
     if f == 5:
-        for b, l, w in ((-26, 120, 20), (6, 150, 30), (36, 110, 18)):
-            p.stroke([(p.c[0] - 60 - l, p.c[1] + b * .5), (p.c[0] - 40, p.c[1] + b)], w, COL if b == 6 else INK, .8, .1, .06, dry=.3)
+        for b, l, w in ((-20, 62, 17), (22, 84, 21)):
+            p.stroke([(p.c[0] - 66 - l, p.c[1] + b * .7), (p.c[0] - 56, p.c[1] + b)], w, COL, .8, .1, .06, dry=.3)
     if f >= 2:
         q = []
         for i in range(5):
             a, b = v5[i], v5[(i + 1) % 5]
             m = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
-            q += [a, (p.c[0] + (m[0] - p.c[0]) * .62, p.c[1] + (m[1] - p.c[1]) * .62)]
-        p.shape(q, COL, 7)
+            q += [a, (p.c[0] + (m[0] - p.c[0]) * .56, p.c[1] + (m[1] - p.c[1]) * .56)]
+        p.poly(q, COL)
     n = (2, 4, 5, 5, 5, 5)[f]
     for i in range(n):
         a, b = way[i], way[i + 1]

@@ -730,23 +730,28 @@ static func draw_runup(ci: CanvasItem, k: float, speed: float) -> void:
 
 ## The run goes into the blow: the whole sole of his shoe, printed on whom he ran into; its tread flies on.
 static func fx_runup_hit(p: Player, e: Enemy, dir: Vector2, k: float) -> void:
-	G.fx.play(B_SOLE, e.chest() + dir * 6.0, dir, 30.0 + 18.0 * k, 0.21, {"col": p.job_accent(), "under": k < 0.5})
+	G.fx.play(B_SOLE, e.chest() + dir * (10.0 + 15.0 * k), dir, 23.0 + 9.0 * k, 0.21, {"col": p.job_accent(), "under": k < 0.5})
 
 
 # --- 별 다섯 개: 별 ---
+
+const STAR_R := 12.0
+const STAR_GAP := 23.0
+
 
 ## The stars collected so far stand in a low arch over the hero's head, each drawn in one go of the brush; the last
 ## one is just being drawn (player-local space).
 static func draw_stars(ci: CanvasItem, n: int, age: float) -> void:
 	for i in n:
 		var no := 2 + i % 3
-		var y := -131.0 + absf(i - 2) * 3.5
+		var y := -133.0 + (i - 2) * (i - 2) * 2.6
 		if n >= 5:
 			no = 2 + (int(G.t * 8.0) + i) % 3
 			y += sin(G.t * 9.0 + i * 0.9) * 2.5
 		elif i == n - 1 and age < 0.12:
 			no = 0 if age < 0.06 else 1
-		Brush.stamp(ci, B_STAR, no, 0, Vector2((i - 2) * 18.0, y), Vector2(10.5, 0.0), Vector2(0.0, 10.5), Pal.GOLD)
+		var lean := Vector2.from_angle((i - 2) * 0.16) * STAR_R
+		Brush.stamp(ci, B_STAR, no, 0, Vector2((i - 2) * STAR_GAP, y), lean, lean.orthogonal() * -1.0, Pal.GOLD)
 
 
 ## Five are together: they run into the hero, tails behind them, and the skill is back.
@@ -755,8 +760,9 @@ static func fx_stars_spent(p: Player) -> void:
 		var to := p.position + Vector2(0, -56)
 		var k := Mx.ease(Mx.E.IN_CUBIC, u)
 		for i in 5:
-			var from := p.position + Vector2((i - 2) * 18.0, -131.0 + absf(i - 2) * 3.5)
-			Brush.put(ci, B_STAR, 5, 0, from.lerp(to, k), (to - from).normalized(), 11.0 * (1.0 - 0.4 * k), Pal.GOLD), 0.16)
+			var from := p.position + Vector2((i - 2) * STAR_GAP, -133.0 + (i - 2) * (i - 2) * 2.6)
+			var flies := k > 0.12
+			Brush.put(ci, B_STAR, 5 if flies else 2 + i % 3, 0, from.lerp(to, k), (to - from).normalized() if flies else Vector2.from_angle((i - 2) * 0.16), STAR_R * (1.0 - 0.35 * k), Pal.GOLD), 0.16)
 	fx_overload_cast(p)
 
 
