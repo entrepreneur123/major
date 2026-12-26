@@ -361,6 +361,8 @@ func _process(_delta: float) -> void:
 
 ## One world step (called by the Ticker, after the player, enemies, telegraphs and rings moved).
 func bot_tick(dt: float) -> void:
+	if not can_process():
+		return                          # a tool steers (it switched the bot off): two thumbs on one stick is one too many
 	var w := G.world
 	if w == null or _done:
 		return

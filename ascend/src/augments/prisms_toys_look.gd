@@ -114,6 +114,11 @@ static func _draw_hint(c: PrismsToys.Chalk, acc: Color) -> void:
 		i += 1
 
 
+## Crumbs of crayon where somebody stepped on the line.
+static func fx_prick(p: Player, at: Vector2) -> void:
+	G.fx.play(A_PING, at + Vector2(0, -2), Vector2(0.0, -1.0), 15.0, 0.18, {"col": p.job_accent()})
+
+
 ## `m` points at even distances round the closed loop.
 static func even(loop: PackedVector2Array, m: int) -> PackedVector2Array:
 	var out := PackedVector2Array()

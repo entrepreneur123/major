@@ -19,7 +19,7 @@ extends Node
 ##             court, not him)  skill=T (pressed every T seconds)  hurt=T:SHARE (struck at T)  mortal=1  seed=N
 ##             only=KIND (see --only)  sub=job  vars=1 (prints p.buffs)
 ## Every scene: DIR/<name>.png, one sheet; prints "TP <name> <move> loops=.. hits=.. t=.." (loops = triggers of prisms,
-## hits = blows of prisms) after every move.
+## hits = blows of prisms: only of those the scene names) after every move.
 
 var _scenes: Array[PackedStringArray] = []
 var _out: String = ""
@@ -37,6 +37,7 @@ var _home := Vector2.ZERO
 var _next_skill: float = 0.0
 var _hurt_at: float = -1.0
 var _hits: int = 0
+var _mine: PackedStringArray       # tags of the prisms of this scene (the game deals him others as well)
 var _worth: float = 0.0
 var _n0: int = 0
 var _frame: int = 0
@@ -76,6 +77,9 @@ func _next() -> void:
 		_key[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	G.args["grant"] = "" if q[2] == "-" else q[2]
 	G.args["seed"] = String(_key.get("seed", "4"))
+	_mine.clear()
+	for c: String in q[2].split(",", false):
+		_mine.append(c.replace("prism:", "prism_"))
 	G.args.erase("only")
 	if _key.has("only"):
 		G.args["only"] = _key["only"]
@@ -97,7 +101,7 @@ func _next() -> void:
 	_hurt_at = float(String(_key.get("hurt", "-1:0")).split(":")[0])
 	var p := G.player
 	p.on(&"hit", func(h: Hit, _e: Enemy) -> void:
-		if String(h.tag).begins_with("prism_"):
+		if String(h.tag).trim_suffix("_line") in _mine:
 			_hits += 1
 			_worth += h.amount / p.atk(), &"toys_play")
 
@@ -264,7 +268,8 @@ func _count(p: Player) -> int:
 	var all: Dictionary = p.vars.get(&"prism_count", {})
 	var n := 0
 	for k: StringName in all:
-		n += int(all[k])
+		if "prism_" + String(k) in _mine:
+			n += int(all[k])
 	return n
 
 

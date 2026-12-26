@@ -6,23 +6,25 @@ class_name PrismsToys
 const PRISM := &"prism"
 
 # 동그라미 그리기
-const LOOP_LIFE := 4.2              # seconds of running the line stays behind him ...
+const LOOP_LIFE := 5.0              # seconds of running the line stays behind him ...
 const LOOP_REST := 0.45             # ... and it fades at this pace while he stands and strikes: his drawing waits for him
-const LOOP_LEN := 900.0             # ... and never longer than this
-const LOOP_STEP := 9.0              # px between two points of it
-const LOOP_MAX := 224               # points at most (a very fast hero loses the oldest ones a little sooner)
+const LOOP_LEN := 1000.0            # ... and never longer than this
+const LOOP_STEP := 13.0             # px between two points of it
+const LOOP_MAX := 160               # points at most (a very fast hero loses the oldest ones a little sooner)
 const LOOP_JUMP := 330.0            # he was put somewhere else: that is no way he ran
-const LOOP_GAP := 64.0              # the ends snap together from this far apart ...
+const LOOP_GAP := 76.0              # the ends snap together from this far apart ...
 const LOOP_REACH := 150.0           # ... and show from here that they want to
-const LOOP_RUN := 230.0             # a loop is at least this long round ...
-const LOOP_AREA := 6400.0           # ... and at least this big (px²: a circle of 45) ...
+const LOOP_RUN := 210.0             # a loop is at least this long round ...
+const LOOP_AREA := 6000.0           # ... and at least this big (px²: a circle of 44) ...
 const LOOP_ROUND := 0.042           # ... and no flat one: area / way² (a circle 0.080, a square 0.063, 1 : 4 0.040)
-const LOOP_MULT := 3.0
+const LOOP_MULT := 4.5
 const LOOP_EDGE := 18.0             # who stands on the line is inside as well
 const LOOP_PULL := 0.8              # share of the way to the middle they are dragged ...
 const LOOP_PULL_MAX := 110.0        # ... at most this far
 const LOOP_STOP := 0.09             # the world holds its breath when it shuts
 const LOOP_TIGHT := 0.07            # seconds until it is tight: then it strikes
+const LOOP_PRICK := 0.25            # who steps on the line is pricked ...
+const LOOP_AGAIN := 1.0             # ... and not again sooner than this
 const LOOP_TAIL := 27.0             # the crayon runs this far behind him
 
 # 따라쟁이
@@ -42,11 +44,12 @@ const GIANT_DOWN := 0.26            # ... and to shrink
 const GIANT_WIDE := 1.4             # his blows reach this much further
 const GIANT_STEP := 80.0            # px a step of his takes
 const GIANT_R := 64.0               # who is this near to his foot is stepped on
-const GIANT_MULT := 1.0
+const GIANT_HARD := 1.25            # ... and land harder
+const GIANT_MULT := 0.8
 const GIANT_KNOCK := 44.0
 const GIANT_AGAIN := 0.45           # the same one is not stepped on again sooner
 const GIANT_LAND_R := 120.0         # when he comes down full size: one big step
-const GIANT_LAND := 2.0
+const GIANT_LAND := 1.5
 const GIANT_SHAKE_R := 230.0        # they all bounce a little this near
 
 # 오리 가족
@@ -57,8 +60,8 @@ const DUCK_GAP := 30.0              # ... and every other one this far behind th
 const DUCK_HATCH := 0.8             # seconds an egg takes
 const DUCK_REACH := 150.0           # somebody this near to its place in the line is worth the run
 const DUCK_RUN := 440.0             # px/s
-const DUCK_MULT := 0.3
-const DUCK_EVERY := 1.4             # seconds between two pecks of one duckling
+const DUCK_MULT := 0.5
+const DUCK_EVERY := 1.2             # seconds between two pecks of one duckling
 const DUCK_FLEE := 1.1              # seconds until the one that ran away is gone
 const DUCK_TRAIL := 64              # points of his way they follow, one every 6 px
 const DUCK_DROP := 6.0
@@ -116,6 +119,8 @@ class Chalk extends Node2D:
 	var tip := Vector2.ZERO          # where the crayon draws right now ...
 	var tip_run: float = 0.0         # ... and how far along the way that is
 	var age: float = 0.0             # the clock of the line (`when` is on it)
+	var turn: int = 0                # whose feet are looked at this frame (see _feet)
+	var trod: Dictionary = {}        # enemy id -> when the line pricked him
 
 	func _init() -> void:
 		at.resize(LOOP_MAX)
@@ -171,7 +176,28 @@ class Chalk extends Node2D:
 				if near >= 0 and (PrismsToys._loop_shut(self, near) or (old != near and PrismsToys._loop_shut(self, old))):
 					_put(to, 0.0)
 		_follow()
+		_feet()
 		queue_redraw()
+
+	## Who stands on the line? Each of them is looked at every sixth frame.
+	func _feet() -> void:
+		turn += 1
+		var i := turn
+		for e: Enemy in p.world.enemies:
+			i += 1
+			if i % 6 != 0 or n < 3 or e.dead or not e.targetable:
+				continue
+			var id := e.get_instance_id()
+			if G.t - float(trod.get(id, -9.0)) < PrismsToys.LOOP_AGAIN:
+				continue
+			var r := e.radius * 0.6 + 9.0
+			for k in range(first, first + n):
+				if run[k % LOOP_MAX] > tip_run:
+					break
+				if e.position.distance_squared_to(at[k % LOOP_MAX]) < r * r:
+					trod[id] = G.t
+					PrismsToys._loop_prick(p, id, at[k % LOOP_MAX])
+					break
 
 	func _draw() -> void:
 		ToysLook.draw_chalk(self, p.job_accent())
@@ -297,7 +323,22 @@ static func _loop(p: Player) -> void:
 			p.world.add_extra(c.pen), PRISM)
 	p.on(&"stage_start", func(_stage: int) -> void:
 		if is_instance_valid(own[0]):
+			own[0].trod.clear()
 			own[0].wipe(), PRISM)
+
+
+static func _loop_prick(p: Player, id: int, at: Vector2) -> void:
+	p.world.defer(0.0, func() -> void:
+		var e := Prisms._alive(id)
+		if e == null or p.dead:
+			return
+		ToysLook.fx_prick(p, at)
+		if not e.is_boss:
+			e.pop_squash(0.88, 1.14)
+		var h := Hit.make(&"proc", LOOP_PRICK, &"proc").with_knock(0.0).with_tag(&"prism_loop_line")
+		h.melee = false
+		h.origin = at
+		p.world.hit_one(e, h))
 
 
 ## Shut the loop that begins at point `from` of the line. false = nobody is inside: it stays open and the line stays.
@@ -410,6 +451,7 @@ class Copy extends Node2D:
 	var off := Vector2.ZERO          # how far he steps aside so that both can be seen
 	var hop: float = 1.0             # 0..1 of the hop he lands with
 	var face: int = 1
+	var beat: bool = false
 	var inks: Array[CopyInk] = []    # the outline, the white of him, his face: one on top of the other
 
 	func _init() -> void:
@@ -474,8 +516,10 @@ class Copy extends Node2D:
 		hop = minf(1.0, hop + dt / 0.22)
 		position = Mx.clamp_to_rect(at + off, Cfg.ARENA, Cfg.ARENA_PAD)
 		queue_redraw()
-		for k in inks:
-			k.queue_redraw()
+		beat = not beat
+		if beat:                         # (his limbs are drawn on every second frame: a whole figure twice over is not cheap)
+			for k in inks:
+				k.queue_redraw()
 
 	func _draw() -> void:
 		ToysLook.draw_copy_floor(self)
@@ -629,6 +673,10 @@ static func _giant(p: Player) -> void:
 	p.on(&"stage_start", func(_stage: int) -> void:
 		if st.on:
 			_giant_off(p, st), PRISM)
+	p.on(&"pre_hit", func(h: Hit, _e: Enemy) -> void:
+		if st.on and h.src == &"basic":
+			h.mult *= GIANT_HARD
+			h.flat *= GIANT_HARD, PRISM)
 
 
 static func _giant_off(p: Player, st: GiantState) -> void:
