@@ -45,13 +45,14 @@ func worn(share: float, at: Vector2 = HOME + Vector2(74.0, 0.0), kind: StringNam
 
 
 ## Is it down after the first chop?
-func falls(share: float, elite: bool = false, boss: bool = false, main_step: int = 0) -> bool:
+func falls(share: float, elite: bool = false, boss: bool = false, main_step: int = 0, champ: bool = false) -> bool:
 	for e: Enemy in w.enemies.duplicate():
 		e.position = Vector2(-300.0, 500.0)
 	pins.clear()
 	var e := worn(share)
 	e.is_elite = elite
 	e.is_boss = boss
+	e.is_champ = champ
 	await swing(main_step)
 	return down(e)
 
@@ -86,6 +87,8 @@ func _line() -> void:
 	yes("line", "an elite at 3 % stands", not await falls(0.03, true))
 	fresh()
 	yes("line", "a boss at 3 % stands", not await falls(0.03, false, true))
+	fresh()
+	yes("line", "the leader of a boss round at 3 % stands", not await falls(0.03, false, false, 0, true))
 	fresh()
 	var kills: Array[int] = [0]
 	p.on(&"kill", func(_a: Variant = null, _b: Variant = null) -> void: kills[0] += 1, &"kit")
@@ -194,6 +197,10 @@ func _elite() -> void:
 	yes("elite", "an elite at 9 % stands", not await falls(0.09, true))
 	fresh(["elite"])
 	yes("elite", "a boss at 3 % stands", not await falls(0.03, true, true))
+	fresh(["elite"])
+	yes("elite", "the leader of a boss round at 8.05 % falls", await falls(0.0805, false, false, 0, true))
+	fresh(["elite"])
+	yes("elite", "and at 9 % stands", not await falls(0.09, false, false, 0, true))
 	fresh(["elite"])
 	yes("elite", "the others still at 15 %", await falls(0.1505))
 
@@ -313,6 +320,11 @@ func _leg_line() -> void:
 	var e2 := worn(0.0803)
 	await _poke(e2)
 	yes("leg_line", "without it 8 % stands", not down(e2))
+	fresh(["legacy:axe:line"], false, StringName(host))
+	var e3 := worn(0.03)
+	e3.is_champ = true
+	await _poke(e3)
+	yes("leg_line", "3.0 % leader of a boss round stands", not down(e3))
 
 
 func _leg_fall() -> void:

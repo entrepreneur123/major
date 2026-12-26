@@ -3,7 +3,7 @@ extends Job
 ##
 ## Basic: a chop down from the shoulder, a wide flat swing back, and the axe brought down on the ground.
 ## Trait 처형: whoever is left with 15 % of his life or less after one of his own blows falls at once (no
-## elites, no bosses). A blow that kills outright counts too: the enemy is below the line and falls. Every
+## elites, no bosses, no leader of a boss round). A blow that kills outright counts too: the enemy is below the line and falls. Every
 ## one of them makes his next basic swing 30 % harder: the blade turns indigo until it has landed.
 ## Skill 내려찍기: the axe goes over his head, he hops onto the thickest group close by and brings it down.
 ## If that executes anyone the button is back 4 s sooner. The hop is no way out: he can be hit all along.
@@ -91,8 +91,9 @@ const LEG_SK_MULT := 2.8
 
 const GRIP := 16.0                # px between his two hands on the handle
 
-## The axe of the stance: over the shoulder.
+## The axe of the stance: over the shoulder. With two blades it hangs behind his hip, clear of the hood.
 const AX0: Array[float] = [3.0, 17.0, 238.0]
+const AX1: Array[float] = [1.0, 20.0, 278.0]
 
 
 ## One key (see the header).
@@ -100,21 +101,24 @@ static func _k(t: float, axe: Array[float], body: Dictionary, e: String = "linea
 	return {"t": t, "p": body, "e": e, "smear": smear, "axe": axe, "turn": turn}
 
 
-## How the axe lies on the screen: [along the handle, toward the edge], both of length 1 or less.
-static func _lie(ang: float, turn: float) -> Array[Vector2]:
-	var d := Vector2(sin(ang), cos(ang))
-	var side := 1.0
-	var flat := 0.0
-	if turn >= 180.0:
-		side = -1.0
-		flat = minf((turn - 180.0) / 180.0, 1.0)
-	elif turn > 0.0:
+## How far the axe lies flat over the ground: 0 upright .. 1 flat.
+static func _flat(turn: float) -> float:
+	return clampf(turn / 180.0 - 1.0 if turn >= 180.0 else -turn / 180.0, 0.0, 1.0)
+
+
+## How the axe lies on the screen, along the handle: length 1 or less.
+static func _lie(ang: float, turn: float) -> Vector2:
+	return Vector2(sin(ang), cos(ang) * lerpf(1.0, 0.36, _flat(turn)))
+
+
+## The same from the handle toward the edge.
+static func _lie_edge(ang: float, turn: float) -> Vector2:
+	var side := -1.0 if turn >= 180.0 else 1.0
+	if turn > 0.0 and turn < 180.0:
 		side = cos(deg_to_rad(turn))
 		if absf(side) < 0.14:
 			side = 0.14 if side >= 0.0 else -0.14
-	else:
-		flat = minf(-turn / 180.0, 1.0)
-	return [Vector2(d.x, d.y * lerpf(1.0, 0.36, flat)), Vector2(-d.y, d.x * lerpf(1.0, 0.72, flat)) * side]
+	return Vector2(-cos(ang), sin(ang) * lerpf(1.0, 0.72, _flat(turn))) * side
 
 
 static var _gj := Rig.Joints.new()
@@ -130,7 +134,7 @@ static func _hands(ps: PackedFloat32Array, x: float, y: float, deg: float, turn:
 	var fist := _gj.p[Rig.J_SH] + Vector2(x, y)
 	_arm(ps, fist - _gj.p[Rig.J_SH_F], Rig.ARM_F, Rig.ELBOW_F, Rig.STR_AF, near_f)
 	ps[Rig.WEAPON_F] = deg - ps[Rig.ARM_F] - ps[Rig.ELBOW_F]
-	_arm(ps, fist - _lie(deg_to_rad(deg), turn)[0] * GRIP - _gj.p[Rig.J_SH_B], Rig.ARM_B, Rig.ELBOW_B, Rig.STR_AB, near_b)
+	_arm(ps, fist - _lie(deg_to_rad(deg), turn) * GRIP - _gj.p[Rig.J_SH_B], Rig.ARM_B, Rig.ELBOW_B, Rig.STR_AB, near_b)
 	ps[Rig.WEAPON_B] = turn - ps[Rig.ARM_B] - ps[Rig.ELBOW_B]
 
 
@@ -179,7 +183,8 @@ static var C_CHOP: Array = _clip([
 	_k(0.40, [32, 6, 62], {"torso": 40, "spine": 22, "twist": 9, "hips": -5, "squash": -0.09, "rootX": 14, "head": -18, "legF": 60, "kneeF": 46, "legB": -46, "kneeB": 0}, "in_cubic", 1),
 	_k(0.50, [27, 15, 66], {"torso": 45, "spine": 24, "twist": 10, "hips": -5, "squash": -0.12, "rootX": 14, "head": -20, "legF": 60, "kneeF": 48, "legB": -46, "kneeB": 0}, "out_quad", 1),
 	_k(0.64, [24, 14, 68], {"torso": 30, "spine": 13, "twist": 6, "hips": -2, "squash": -0.04, "rootX": 10, "head": -10, "legF": 52, "kneeF": 46, "legB": -38, "kneeB": 0}, "out_back"),
-	_k(0.82, [19, 9, 132], {"torso": 12, "spine": 6, "twist": 2, "squash": 0.0, "rootX": 5, "head": -2, "legF": 40, "kneeF": 34, "legB": -29, "kneeB": 0}, "in_out_quad", 0, 90),
+	_k(0.78, [19, 9, 128], {"torso": 12, "spine": 6, "twist": 2, "squash": 0.0, "rootX": 5, "head": -2, "legF": 40, "kneeF": 34, "legB": -29, "kneeB": 0}, "in_quad", 0, 90),
+	_k(0.88, [14, 10, 194], {"torso": 6, "spine": 3, "squash": 0.02, "rootX": 3, "head": 1, "legF": 31, "kneeF": 20, "legB": -25, "kneeB": 3}, "linear", 0, 150),
 	_k(1.0, AX0, {"torso": 5, "rootX": 2, "legF": 24, "kneeF": 10, "legB": -22, "kneeB": 5}, "settle", 0, 180),
 ], {"lag": {"head": 0.03}})
 
@@ -206,7 +211,8 @@ static var C_SLAM: Array = _clip([
 	_k(0.44, [31, 12, 68], {"torso": 46, "spine": 24, "twist": 9, "hips": -6, "squash": -0.20, "rootX": 17, "head": -22, "legF": 60, "kneeF": 76, "legB": -49, "kneeB": 0}, "in_cubic", 1),
 	_k(0.55, [29, 11, 97], {"torso": 47, "spine": 25, "twist": 9, "hips": -6, "squash": -0.22, "rootX": 17, "head": -23, "legF": 60, "kneeF": 78, "legB": -49, "kneeB": 0}, "out_quad", 1),
 	_k(0.68, [25, 15, 92], {"torso": 34, "spine": 15, "twist": 6, "squash": -0.05, "rootX": 12, "head": -12, "legF": 52, "kneeF": 60, "legB": -41, "kneeB": 0}, "out_back"),
-	_k(0.84, [19, 9, 150], {"torso": 12, "spine": 5, "twist": 2, "squash": 0.0, "rootX": 6, "head": 0, "legF": 40, "kneeF": 36, "legB": -31, "kneeB": 1}, "in_out_quad", 0, 90),
+	_k(0.79, [19, 9, 128], {"torso": 12, "spine": 5, "twist": 2, "squash": 0.0, "rootX": 6, "head": 0, "legF": 40, "kneeF": 36, "legB": -31, "kneeB": 1}, "in_quad", 0, 90),
+	_k(0.88, [14, 10, 194], {"torso": 7, "spine": 3, "squash": 0.02, "rootX": 3, "head": 1, "legF": 31, "kneeF": 20, "legB": -26, "kneeB": 3}, "linear", 0, 150),
 	_k(1.0, AX0, {"torso": 4, "rootX": 1}, "settle", 0, 180),
 ], {"lag": {"head": 0.025}})
 
@@ -221,8 +227,9 @@ static var C_LEAP: Array = _clip([
 	_k(0.505, [18, -32, 210], {"torso": 6, "spine": -8, "squash": 0.12, "head": 4, "legF": 54, "kneeF": 50, "legB": -20, "kneeB": 50}, "in_quad"),
 	_k(SK_T, [31, 14, 82], {"torso": 50, "spine": 26, "twist": 10, "hips": -6, "squash": -0.28, "rootX": 12, "head": -24, "legF": 62, "kneeF": 88, "legB": -50, "kneeB": 2}, "in_cubic", 1),
 	_k(0.68, [29, 12, 98], {"torso": 50, "spine": 26, "twist": 10, "hips": -6, "squash": -0.24, "rootX": 12, "head": -24, "legF": 62, "kneeF": 86, "legB": -50, "kneeB": 2}, "out_quad", 1),
-	_k(0.80, [25, 16, 92], {"torso": 34, "spine": 15, "twist": 6, "squash": -0.05, "rootX": 9, "head": -12, "legF": 52, "kneeF": 62, "legB": -41, "kneeB": 0}, "out_back"),
-	_k(0.91, [19, 9, 156], {"torso": 12, "spine": 5, "twist": 2, "squash": 0.0, "rootX": 5, "legF": 38, "kneeF": 34, "legB": -31, "kneeB": 1}, "in_out_quad", 0, 90),
+	_k(0.78, [25, 16, 92], {"torso": 34, "spine": 15, "twist": 6, "squash": -0.05, "rootX": 9, "head": -12, "legF": 52, "kneeF": 62, "legB": -41, "kneeB": 0}, "out_back"),
+	_k(0.87, [19, 9, 128], {"torso": 12, "spine": 5, "twist": 2, "squash": 0.0, "rootX": 5, "legF": 38, "kneeF": 34, "legB": -31, "kneeB": 1}, "in_quad", 0, 90),
+	_k(0.93, [14, 10, 194], {"torso": 7, "spine": 3, "squash": 0.02, "rootX": 3, "legF": 31, "kneeF": 20, "legB": -26, "kneeB": 3}, "linear", 0, 150),
 	_k(1.0, AX0, {"torso": 4, "rootX": 1}, "settle", 0, 180),
 ], {"lag": {"head": 0.02}})
 
@@ -241,7 +248,7 @@ static var C_FLAT2: Array = _clip([
 	_k(0.66, [2, 21, -66], {"torso": 24, "spine": 11, "twist": 11, "hips": 4, "squash": -0.16, "rootX": 8, "head": -9, "legF": 60, "kneeF": 64, "legB": -44, "kneeB": 4}, "out_quad", 1, 360),
 	_k(0.77, [-5, 19, -84], {"torso": 16, "spine": 8, "twist": 8, "squash": -0.06, "rootX": 4, "head": -4, "legF": 48, "kneeF": 48, "legB": -36, "kneeB": 4}, "out_back", 0, 360),
 	_k(0.77001, [-5, 19, 276], {"torso": 16, "spine": 8, "twist": 8, "squash": -0.06, "rootX": 4, "head": -4, "legF": 48, "kneeF": 48, "legB": -36, "kneeB": 4}, "linear", 0, 360),
-	_k(1.0, AX0, {"torso": 3}, "in_out_quad", 0, 180),
+	_k(1.0, AX1, {"torso": 3}, "in_out_quad", 0, 180),
 ], {"lag": {"head": 0.03}})
 
 const DOWN_F := {"torso": 50, "spine": 26, "twist": 10, "hips": -6, "squash": -0.26, "rootX": 12, "head": -24, "legF": 62, "kneeF": 88, "legB": -50, "kneeB": 2}
@@ -268,8 +275,9 @@ static var C_LEAP3: Array = _clip([
 	_k(SK3_T[2], [31, 15, 82], DOWN_F, "in_cubic", 1),
 	_k(0.83, [29, 13, 98], DOWN_F, "out_quad", 1),
 	_k(0.89, [25, 16, 92], {"torso": 34, "spine": 15, "twist": 6, "squash": -0.05, "rootX": 9, "head": -12, "legF": 52, "kneeF": 62, "legB": -41, "kneeB": 0}, "out_back"),
-	_k(0.95, [19, 9, 156], {"torso": 12, "spine": 5, "twist": 2, "squash": 0.0, "rootX": 5, "legF": 38, "kneeF": 34, "legB": -31, "kneeB": 1}, "in_out_quad", 0, 90),
-	_k(1.0, AX0, {"torso": 4, "rootX": 1}, "settle", 0, 180),
+	_k(0.93, [18, 8, 140], {"torso": 12, "spine": 5, "twist": 2, "squash": 0.0, "rootX": 5, "legF": 38, "kneeF": 34, "legB": -31, "kneeB": 1}, "in_quad", 0, 90),
+	_k(0.965, [12, 11, 212], {"torso": 7, "spine": 3, "squash": 0.02, "rootX": 3, "legF": 31, "kneeF": 20, "legB": -26, "kneeB": 3}, "linear", 0, 160),
+	_k(1.0, AX1, {"torso": 4, "rootX": 1}, "out_quad", 0, 180),
 ], {"lag": {"head": 0.012}})
 
 ## The awakening: the axe stood on its end in front of him, head bowed; it grows its second blade and he his
@@ -287,8 +295,9 @@ static var C_CINE: Array = _clip([
 	_k(CINE_T_SLAM, [31, 13, 82], DOWN_F, "in_cubic", 1),
 	_k(0.83, [29, 12, 97], DOWN_F, "out_quad", 1),
 	_k(0.90, [25, 15, 92], {"torso": 34, "spine": 15, "twist": 6, "squash": -0.05, "rootX": 12, "head": -12, "legF": 52, "kneeF": 60, "legB": -41, "kneeB": 0}, "out_back"),
-	_k(0.955, [19, 9, 150], {"torso": 12, "spine": 5, "twist": 2, "squash": 0.0, "rootX": 6, "head": 0, "legF": 40, "kneeF": 36, "legB": -31, "kneeB": 1}, "in_out_quad", 0, 90),
-	_k(1.0, AX0, {"torso": 4, "rootX": 1}, "settle", 0, 180),
+	_k(0.94, [18, 8, 140], {"torso": 12, "spine": 5, "twist": 2, "squash": 0.0, "rootX": 6, "head": 0, "legF": 40, "kneeF": 36, "legB": -31, "kneeB": 1}, "in_quad", 0, 90),
+	_k(0.97, [12, 11, 212], {"torso": 7, "spine": 3, "squash": 0.02, "rootX": 3, "legF": 31, "kneeF": 20, "legB": -26, "kneeB": 3}, "linear", 0, 160),
+	_k(1.0, AX1, {"torso": 4, "rootX": 1}, "out_quad", 0, 180),
 ])
 
 ## The colour of his reach ring and hits (Player.job_accent).
@@ -424,16 +433,17 @@ func update(p: Player, dt: float) -> void:
 		_wind = clampf(_wind + _wind_v * dt, -0.35, 1.3)
 
 
-## Where the axe points over his shoulder: with two blades it lies a little flatter, clear of his hood.
-func _carry() -> float:
-	return AX0[2] + (13.0 if _awake() else 0.0)
+## Where he carries it when he does nothing else.
+func _carry() -> Array[float]:
+	return AX1 if _awake() else AX0
 
 
 ## Now and then he shrugs the axe back into place on his shoulder.
 func idle_pose(_p: Player, out: PackedFloat32Array, time: float) -> void:
 	Rig.idle(out, stance, time, 1.0)
-	var turn := _carry() + 1.2 * sin(time * 2.1)
-	var y := AX0[1] + 0.5 * sin(time * 2.1 + 0.6)
+	var ax := _carry()
+	var turn := ax[2] + 1.2 * sin(time * 2.1)
+	var y := ax[1] + 0.5 * sin(time * 2.1 + 0.6)
 	var u := fposmod(time + 2.4, 4.6) / 0.62
 	if u < 1.0:
 		var up := sin(u * PI) * (1.0 - 0.3 * u)
@@ -441,14 +451,16 @@ func idle_pose(_p: Player, out: PackedFloat32Array, time: float) -> void:
 		out[Rig.TORSO] -= 3.0 * up
 		out[Rig.SQUASH] += 0.025 * sin(u * TAU)
 		turn -= 9.0 * sin(u * TAU) * (1.0 - u)
-	_hands(out, AX0[0], y, turn, 180.0, stance[Rig.ARM_F], stance[Rig.ARM_B])
+	_hands(out, ax[0], y, turn, 180.0, stance[Rig.ARM_F], stance[Rig.ARM_B])
 
 
-## It lies on his shoulder and rides the steps, a beat late.
+## It lies where he carries it and rides the steps, a beat late.
 func run_pose(_p: Player, out: PackedFloat32Array, phase: float) -> void:
 	Rig.run(out, stance, phase, run_style)
 	var s2 := sin(phase * 2.0 - 0.7)
-	_hands(out, AX0[0] + 3.0, AX0[1] - 1.0 + s2 * 1.6, maxf(_carry(), AX0[2] + 8.0) + s2 * 5.0, 180.0, stance[Rig.ARM_F], stance[Rig.ARM_B])
+	var ax := _carry()
+	var deg := 268.0 + s2 * 3.0 if _awake() else 246.0 + s2 * 5.0
+	_hands(out, ax[0] + 3.0, ax[1] - 1.0 + s2 * 1.6, deg, 180.0, stance[Rig.ARM_F], stance[Rig.ARM_B])
 
 
 func card_lines() -> Array[String]:
@@ -465,7 +477,7 @@ func awaken_lines() -> Array[String]:
 func line_for(e: Enemy) -> float:
 	if e.is_boss:
 		return 0.0
-	if e.is_elite:
+	if e.is_elite or e.is_champ:
 		return TR_ELITE if has_trait(&"elite") else 0.0
 	return (LINE_AWAKE if awakened else LINE_AT) + (TR_EARLY if has_trait(&"early") else 0.0)
 
@@ -852,7 +864,7 @@ func _legacy_on(p: Player, which: StringName) -> void:
 
 
 func _leg_line(h: Hit, e: Enemy) -> void:
-	if h.echo or not h.is_direct() or e.dead or e.is_boss or e.is_elite or e.hp > e.max_hp * LEG_LINE:
+	if h.echo or not h.is_direct() or e.dead or e.is_boss or e.is_elite or e.is_champ or e.hp > e.max_hp * LEG_LINE:
 		return
 	e.die(h)
 	h.killed = true
@@ -907,7 +919,7 @@ func _leg_cast(p: Player) -> Dictionary:
 		])
 	return {
 		"id": &"axe_sub_slam", "kind": &"sub", "dur": SK_DUR, "aspd": false, "clip": _leg_clip, "move": 0.0, "legs": false,
-		"aim_range": 260.0, "aim_pose": 0.0, "cancel": 0.78, "blend": 0.05,
+		"aim_range": 260.0, "aim_pose": 0.0, "armor": [0.0, 0.72], "cancel": 0.78, "blend": 0.05,
 		"on_start": _leap_start, "on_update": _leap_move, "on_end": _leap_end,
 		"events": [{"t": SK_UP, "fn": _leap_off}, {"t": SK_T - 0.13, "fn": _leg_drop}, {"t": SK_T - 0.06, "fn": _snd_big}, {"t": SK_T, "fn": _leg_hit}],
 	}
@@ -959,9 +971,8 @@ func _hold(j: Rig.Joints) -> void:
 	var turn := rad_to_deg(j.w_b)
 	if _is_hero(j) and (G.player.stun_t > 0.0 or G.player.dead):
 		turn = 180.0
-	var lie := _lie(j.w_f, turn)
-	_bx = lie[0]
-	_by = lie[1]
+	_bx = _lie(j.w_f, turn)
+	_by = _lie_edge(j.w_f, turn)
 	var sh := j.p[Rig.J_SH_B]
 	var h := j.p[Rig.J_HA_F]
 	var l := (sh.distance_to(_was_el) + _was_el.distance_to(_was_ha)) * 0.5
@@ -1051,7 +1062,7 @@ func _fx_slam(p: Player, at: Vector2, r: float) -> void:
 	Sfx.play(&"boss_slam", 0.5, 1.25)
 
 
-## Short strokes thrown out of the ground round `at`, lying on it.
+## Short strokes thrown out of the ground round `at`, lying on it, under everybody: he stays in sight.
 func _strokes(at: Vector2, r0: float, r1: float, n: int, col: Color, life: float, w: float = 8.0) -> void:
 	var turn := fposmod(at.x * 0.13 + at.y * 0.07, 1.0)
 	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
@@ -1061,7 +1072,8 @@ func _strokes(at: Vector2, r0: float, r1: float, n: int, col: Color, life: float
 			var far := lerpf(r0, r1, k) * (0.86 + 0.14 * cos(float(i) * 1.9))
 			var near := lerpf(r0, far - 4.0, clampf((t - 0.12) / 0.7, 0.0, 1.0))
 			var d := Vector2(cos(a), sin(a) * 0.6)
-			Ink.taper(ci, at + d * near, at + d * far, w * 0.35, w * (1.0 - 0.5 * t), col), life)
+			var thick := w * (1.0 - t * t)
+			Ink.taper(ci, at + d * near, at + d * far, thick * 0.35, thick, col), life, true)
 
 
 func _fx_raise(p: Player) -> void:
