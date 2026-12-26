@@ -594,31 +594,20 @@ static func _wave_fire(p: Player, dir: Vector2, mult: float) -> void:
 
 # --- 벼락: skill hits call lightning down --------------------------------------------------------------------
 
-class BoltState:
-	var cast: int = -1
-	var n: int = 0
-	var seen: Dictionary = {}    # enemy instance id -> true, for the current cast
-
-
 static func _thunder(p: Player) -> void:
-	var st := BoltState.new()
+	var casts := Perks.Casts.new()               # per cast: enemy instance id -> true
 	var on_hit := func(h: Hit, e: Enemy) -> void:
 		# a target the skill itself killed still calls its bolt: it lands where the body fell and forks
 		if h.echo or (h.src != &"skill" and h.src != &"sub"):
 			return
-		var cast := h.cast_id if h.cast_id != 0 else p.cast_id
-		if cast != st.cast:
-			st.cast = cast
-			st.n = 0
-			st.seen.clear()
+		var seen := casts.of(h, p)
 		var key := e.get_instance_id()
-		if st.n >= BOLT_PER_CAST or st.seen.has(key):
+		if seen.size() >= BOLT_PER_CAST or seen.has(key):
 			return
-		st.seen[key] = true
-		st.n += 1
-		var first := st.n == 1
+		seen[key] = true
+		var first := seen.size() == 1
 		var at := e.position
-		p.world.defer(BOLT_GAP * (st.n - 1), func() -> void: _bolt(p, key, at, first))
+		p.world.defer(BOLT_GAP * (seen.size() - 1), func() -> void: _bolt(p, key, at, first))
 	p.on(&"hit", on_hit, &"prism")
 
 
