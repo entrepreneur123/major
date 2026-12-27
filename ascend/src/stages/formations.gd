@@ -627,6 +627,8 @@ static func export_data(land: int = Land.cur) -> Dictionary:
 				if u.get("champ", false):
 					e["champ"] = true
 					e["title"] = String(u.get("title", ""))
+				if u.has("hp_mul"):
+					e["hp_mul"] = float(u.hp_mul)
 				units.append(e)
 			waves.append({"arrive": String(w.arrive), "left": int(w.left), "time": float(w.time), "units": units})
 		stages.append({

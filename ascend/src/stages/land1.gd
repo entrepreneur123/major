@@ -55,7 +55,7 @@ static func stages() -> Array:
 		#     one wall before both have closed.
 		S("좁은 골목 — 양쪽 벽이 닫히기 전에 한쪽부터", [
 			W(STAND, col(GRUNT, 3, -135, -320, 110) + col(GRUNT, 3, 135, -320, 110) + at(SLINGER, 0, -385), {"left": 3, "time": 18.0}),
-			W(SIDES, pair(SLIME, 235, -90) + pair(SLIME, 235, 50), {"left": 2, "time": 12.0}),
+			W(LEFT, row(SLIME, 4, -110, 120), {"left": 2, "time": 12.0}),
 			W(TOP, pair(SLINGER, 200, -330) + row(GRUNT, 2, -210, 130), {"left": 2, "time": 14.0}),
 			W(DROP, ring(SLIME, 6, 0, -110, 165), {"left": 2, "time": 12.0}),
 			W(SIDES, pair(GRUNT, 235, -120)),
@@ -64,25 +64,25 @@ static func stages() -> Array:
 		#     hit him, then step away.
 		S("압력밥솥 — 맨 앞이 대장이다, 쓰러지면 터지니 떨어져라", [
 			W(STAND, champ(GRUNT, 0, -70, &"volatile", "압력밥솥", {"hp_mul": 3.2}) + pair(GRUNT, 105, -165) + pair(GRUNT, 180, -262) + pair(SLINGER, 240, -365), {"left": 3, "time": 22.0}),
-			W(DROP, ring(SLIME, 6, 0, -130, 175), {"left": 3, "time": 12.0}),
+			W(DROP, wedge(SLIME, 2, -150, -80, 96, 84) + wedge(SLIME, 2, 150, -80, 96, 84), {"left": 3, "time": 12.0}),
 			W(SIDES, pair(GRUNT, 235, -120) + pair(SLIME, 235, 40)),
 		]),
 		# 6 — 조마조마 debut: three fuses in front, the powder store behind them. Then the lesson again with a bigger prize:
-		#     four fuses round a knot of blades. Lead one into it.
+		#     three fuses round a knot of blades. Lead one into it.
 		S("화약고 앞 조마조마 — 심지가 타면 물러나라, 폭발은 적도 삼킨다", [
 			W(STAND, row(BOMBER, 3, -70, 160) + block(SLIME, 3, 2, 0, -290, 84, 78), {"left": 3, "time": 16.0}),
 			W(SIDES, pair(GRUNT, 235, -150) + pair(GRUNT, 235, 20), {"left": 2, "time": 14.0}),
-			W(TOP, ring(BOMBER, 4, 0, -230, 145, -45) + block(GRUNT, 2, 2, 0, -230, 84, 84), {"left": 2, "time": 16.0}),
+			W(TOP, ring(BOMBER, 3, 0, -230, 150, 90) + block(GRUNT, 2, 2, 0, -245, 84, 84), {"left": 2, "time": 16.0}),
 			W(SIDES, pair(SLINGER, 238, -280), {"time": 0.8}),
-			W(TOP, row(GRUNT, 3, -180, 140)),
+			W(TOP, row(GRUNT, 3, -180, 140) + pair(SLIME, 215, -260)),
 		]),
 		# 7 — 코찔찔이 debut in the queue outside the chemist's: one single file, he stands at the head of it and again in the
 		#     middle. Step round him while he breathes in.
 		S("약국 앞 한 줄 — 코찔찔이가 숨을 들이마시면 뒤로 돌아가라", [
 			W(STAND, at(SNEEZER, 0, -50) + col(SLIME, 2, 0, -192, 70) + at(SNEEZER, 0, -262) + col(SLIME, 2, 0, -404, 70), {"left": 2, "time": 18.0}),
-			W(SIDES, pair(GRUNT, 235, -180) + pair(GRUNT, 235, 0), {"left": 2, "time": 14.0}),
+			W(TOP, _slant(GRUNT, 4, 0, -215, 135, 38), {"left": 2, "time": 14.0}),
 			W(TOP, at(SNEEZER, 0, -230) + pair(SLINGER, 190, -340), {"left": 2, "time": 14.0}),
-			W(DROP, row(BOMBER, 3, -130, 170), {"left": 2, "time": 10.0}),
+			W(TOP, row(BOMBER, 3, -250, 170), {"left": 2, "time": 10.0}),
 			W(LEFT, col(SLIME, 4, -235, -220, 90), {"time": 0.8}),
 			W(RIGHT, col(GRUNT, 3, 235, -200, 110), {"left": 2, "time": 14.0}),
 			W(TOP, pair(SNEEZER, 110, -240)),
@@ -92,16 +92,16 @@ static func stages() -> Array:
 		S("대문 — 정면은 막힌다, 담을 넘어 등 뒤로", [
 			W(STAND, pair(SHIELD, 60, -130) + pair(SLIME, 155, -130) + pair(SLIME, 232, -130) + at(SLINGER, 0, -330), {"left": 2, "time": 20.0}),
 			W(TOP, row(GRUNT, 4, -270, 130), {"left": 2, "time": 14.0}),
-			W(SIDES, pair(BOMBER, 235, -60) + pair(BOMBER, 235, 90), {"time": 0.8}),
+			W(SIDES, pair(BOMBER, 235, -60) + pair(SLIME, 235, 40), {"time": 0.8}),
 			W(TOP, at(SHIELD, 0, -170) + pair(SLINGER, 170, -340), {"left": 2, "time": 16.0}),
 			W(DROP, block(SLIME, 4, 2, 0, -140, 112, 90), {"left": 3, "time": 12.0}),
 			W(SIDES, pair(SNEEZER, 235, -60)),
 		]),
-		# 9 — four corners: a thrower in every one of them and the first elite, a quick one, in the middle of it. Do not
-		#     fight in the middle: clear a corner and fight from there.
-		S("네 귀퉁이의 돌팔이 — 한가운데 서지 말고 귀퉁이 하나를 뺏어라", [
-			W(STAND, pair(SLINGER, 235, -380) + pair(SLINGER, 235, -60) + at(GRUNT, 0, -220, {"elite": &"swift"}) + ring(SLIME, 4, 0, -220, 100, -45), {"left": 3, "time": 18.0}),
-			W(DROP, row(BOMBER, 4, -150, 140), {"left": 2, "time": 10.0}),
+		# 9 — three corners taken by throwers, the fourth one free, and the first elite, a quick one, in the middle of it. Do not
+		#     fight in the middle: the free corner is the place from which they can be had one by one.
+		S("귀퉁이마다 돌팔이, 하나만 비었다 — 빈 귀퉁이에서 하나씩 잡아라", [
+			W(STAND, pair(SLINGER, 235, -380) + at(SLINGER, 235, -60) + at(GRUNT, 0, -220, {"elite": &"swift"}) + ring(SLIME, 4, 0, -220, 100, -45), {"left": 3, "time": 18.0}),
+			W(TOP, at(BOMBER, 0, -170) + pair(BOMBER, 150, -250) + pair(SLIME, 75, -330), {"left": 2, "time": 12.0}),
 			W(TOP, row(GRUNT, 3, -330, 120) + row(SLIME, 4, -230, 120), {"left": 3, "time": 14.0}),
 			W(SIDES, pair(SHIELD, 235, -160) + pair(SNEEZER, 235, 10), {"left": 2, "time": 16.0}),
 			W(LEFT, col(GRUNT, 3, -235, -230, 115), {"time": 0.8}),
@@ -112,44 +112,42 @@ static func stages() -> Array:
 		S("절대 안 열어 — 현관은 철벽이다, 집을 빙 돌아 등을 쳐라", [
 			W(STAND, champ(SHIELD, 0, -120, &"split", "절대 안 열어", {"hp_mul": 2.2}) + col(GRUNT, 2, -190, -240, 90) + col(GRUNT, 2, 190, -240, 90) + pair(SLINGER, 88, -255)
 				+ at(SLIME, 0, -405) + pair(SLIME, 95, -363) + pair(SLIME, 190, -321), {"left": 3, "time": 24.0}),
-			W(DROP, row(BOMBER, 3, -180, 170), {"left": 2, "time": 12.0}),
-			W(SIDES, pair(GRUNT, 235, -160) + pair(GRUNT, 235, 10), {"left": 2, "time": 14.0}),
+			W(SIDES, at(BOMBER, -235, -210) + at(BOMBER, 235, -110) + at(BOMBER, -235, -10), {"left": 2, "time": 12.0}),
+			W(SIDES, pair(GRUNT, 235, -100) + pair(GRUNT, 130, -200), {"left": 2, "time": 14.0}),
 			W(TOP, pair(SNEEZER, 120, -260) + at(SLINGER, 0, -385) + pair(SLIME, 200, -170)),
 		]),
 		# 11 — 중얼중얼 debut: one in the middle of a circle of blobs sitting round him. Keep walking, break the circle, get him.
 		#      Then two in the back corners with one door between them.
 		S("둘러앉아 중얼중얼 — 발밑에 원이 뜨면 멈추지 말고 먼저 잡아라", [
 			W(STAND, at(SHAMAN, 0, -260) + ring(SLIME, 8, 0, -260, 130), {"left": 3, "time": 16.0}),
-			W(SIDES, pair(GRUNT, 235, -200) + pair(GRUNT, 235, -30), {"left": 2, "time": 14.0}),
+			W(RIGHT, row(GRUNT, 4, -110, 125), {"left": 2, "time": 14.0}),
 			W(TOP, pair(SHAMAN, 205, -390) + at(SHIELD, 0, -200), {"left": 2, "time": 16.0}),
 			W(SIDES, pair(SNEEZER, 235, -80) + pair(BOMBER, 235, 90), {"left": 2, "time": 14.0}),
 			W(TOP, at(GRUNT, 0, -330, {"elite": &"steel"}) + row(GRUNT, 4, -220, 120), {"left": 3, "time": 16.0}),
 			W(DROP, pair(SLINGER, 200, -330) + row(SLIME, 4, -130, 120)),
 		]),
-		# 12 — 좀도둑 debut on market day: two stalls of blobs and him coming down the aisle. Nobody shoots while he is about,
-		#      so he can be chased. Later two at once, with bombs in the way.
+		# 12 — a breather before the awakening. 좀도둑 debut on market day: two stalls of blobs and him coming down the aisle. Nobody
+		#      shoots while he is about, so he can be chased. Later two at once, with bombs in the way.
 		S("시장통 좀도둑 — 스킬을 훔쳐 달아난다, 쫓아가 잡아라", [
 			W(STAND, at(THIEF, 0, -270) + block(SLIME, 2, 3, -180, -230, 84, 92) + block(SLIME, 2, 3, 180, -230, 84, 92), {"left": 3, "time": 16.0}),
-			W(LEFT, row(GRUNT, 5, -150, 110), {"left": 2, "time": 14.0}),
+			W(LEFT, _slant(GRUNT, 5, 0, -190, 105, -34), {"left": 2, "time": 14.0}),
 			W(SIDES, pair(THIEF, 235, -170) + pair(BOMBER, 235, 20), {"left": 2, "time": 14.0}),
-			W(DROP, at(SHAMAN, 0, -385, {"elite": &"steel"}) + pair(SNEEZER, 140, -200), {"left": 2, "time": 16.0}),
-			W(SIDES, pair(SHIELD, 235, -110), {"time": 0.8}),
-			W(TOP, row(GRUNT, 3, -260, 140)),
+			W(TOP, at(SHAMAN, 0, -385, {"elite": &"steel"}) + pair(SNEEZER, 140, -200)),
 		]),
 		# 13 — the group photo, taken for the awakening (and the first fight of whoever starts here): the short ones in front, the
 		#      tall ones behind, a door at either end, the elite in the middle. Big, but everything in it is known.
-		S("골목 단체 사진 — 다 모였다, 각성한 힘으로 쓸어 버려라", [
+		S("골목 단체 사진 — 다 모였으니 각성한 힘을 보여 줘라", [
 			W(STAND, row(SLIME, 6, -115, 90) + at(GRUNT, 0, -205, {"elite": &"split"}) + pair(GRUNT, 110, -205) + pair(SHIELD, 225, -205)
 				+ row(GRUNT, 6, -298, 92) + pair(SLINGER, 130, -388) + at(SHAMAN, 0, -388), {"left": 4, "time": 22.0}),
-			W(SIDES, pair(BOMBER, 235, -160) + pair(SLIME, 235, -40) + pair(SLIME, 235, 80), {"left": 3, "time": 12.0}),
-			W(TOP, row(GRUNT, 4, -250, 130), {"left": 2, "time": 14.0}),
-			W(SIDES, pair(SNEEZER, 235, -120) + pair(BOMBER, 235, 50)),
+			W(RIGHT, row(SLIME, 4, -70, 115) + row(BOMBER, 2, -165, 190), {"left": 3, "time": 12.0}),
+			W(TOP, pair(GRUNT, 60, -180) + pair(GRUNT, 175, -290), {"left": 2, "time": 14.0}),
+			W(SIDES, pair(SNEEZER, 235, -90) + pair(BOMBER, 85, -270, {"arrive": TOP})),
 		]),
-		# 14 — 세쌍둥이 debut: three big ones in a triangle and two blades far behind. Every one of them becomes three: choose
-		#      where. Bombs next, for whoever kept his triplets together.
-		S("세쌍둥이 삼각 — 죽으면 셋이 된다, 터뜨릴 자리를 골라라", [
-			W(STAND, at(SPLITTER, 0, -120) + pair(SPLITTER, 165, -270) + pair(GRUNT, 70, -388), {"left": 3, "time": 20.0}),
-			W(SIDES, pair(BOMBER, 235, -170) + pair(BOMBER, 235, 0), {"left": 3, "time": 10.0}),
+		# 14 — 세쌍둥이 debut on a seesaw: a big one on either end, one end down, one end up, small ones along the plank. Each of the
+		#      two becomes three: choose where. Bombs next, for whoever kept his triplets together.
+		S("세쌍둥이 시소 — 죽으면 셋이 된다, 터뜨릴 자리를 골라라", [
+			W(STAND, at(SPLITTER, -210, -148) + _slant(SLIME, 5, 0, -230, 62, -24) + at(SPLITTER, 210, -312) + at(GRUNT, 0, -150), {"left": 3, "time": 20.0}),
+			W(SIDES, at(BOMBER, -235, -190) + at(GRUNT, 235, -190) + at(GRUNT, -235, -40) + at(BOMBER, 235, -40), {"left": 3, "time": 12.0}),
 			W(TOP, at(SHAMAN, 0, -390) + row(GRUNT, 6, -250, 96), {"left": 3, "time": 16.0}),
 			W(LEFT, col(SLIME, 4, -235, -230, 90), {"time": 0.8}),
 			W(RIGHT, at(SPLITTER, 228, -100, {"elite": &"swift"}), {"left": 3, "time": 16.0}),
@@ -161,14 +159,14 @@ static func stages() -> Array:
 			W(STAND, champ(SHAMAN, 0, -335, &"swift", "잔소리 한 바가지", {"hp_mul": 4.7}) + arc(GRUNT, 5, 0, -335, 150, 15, 165) + arc(SLIME, 6, 0, -335, 245, 20, 160), {"left": 3, "time": 24.0}),
 			W(SIDES, pair(SHIELD, 235, -170) + pair(BOMBER, 235, 0), {"left": 3, "time": 14.0}),
 			W(TOP, pair(SPLITTER, 130, -230) + pair(SLINGER, 235, -330), {"left": 3, "time": 16.0}),
-			W(SIDES, pair(GRUNT, 235, -190) + pair(GRUNT, 235, -20)),
+			W(TOP, ring(GRUNT, 4, 0, -210, 115, -90)),
 		]),
 		# 16 — 꺽다리 debut: one on the roof on either side of the street, blobs coming down the middle of it. The red line is all
 		#      there is to watch. Which roof first?
 		S("옥상의 꺽다리 둘 — 붉은 선이 멈추면 선 밖으로", [
 			W(STAND, pair(SNIPER, 235, -272) + block(SLIME, 2, 4, 0, -235, 92, 84), {"left": 2, "time": 18.0}),
 			W(SIDES, pair(GRUNT, 235, -90) + pair(GRUNT, 235, 70) + pair(SLIME, 235, -10) + pair(SLIME, 160, -50), {"left": 3, "time": 14.0}),
-			W(DROP, at(SPLITTER, 0, -190) + ring(BOMBER, 4, 0, -190, 150, -45), {"left": 3, "time": 14.0}),
+			W(TOP, at(SPLITTER, 0, -230) + ring(BOMBER, 3, 0, -230, 150, 90), {"left": 3, "time": 14.0}),
 			W(TOP, at(GRUNT, 0, -330, {"elite": &"steel"}) + row(GRUNT, 4, -225, 125) + pair(SLINGER, 235, -330), {"left": 3, "time": 16.0}),
 			W(LEFT, at(SHIELD, -235, -140) + at(SNEEZER, -235, 20), {"time": 0.8}),
 			W(RIGHT, at(SHIELD, 235, -140) + at(SNEEZER, 235, 20), {"left": 2, "time": 16.0}),
@@ -178,10 +176,9 @@ static func stages() -> Array:
 		#      hero to himself: out, and straight back in. Two of them later.
 		S("삼층집 맨 위 윗집쿵쾅이 — 한 번 울리면 나갔다가 바로 안으로", [
 			W(STAND, at(DRUMMER, 0, -360) + row(GRUNT, 5, -240, 112) + row(SLIME, 6, -120, 92), {"left": 3, "time": 18.0}),
-			W(SIDES, pair(BOMBER, 235, -150) + pair(SLIME, 235, -65) + pair(SLIME, 170, -110) + pair(BOMBER, 235, 20), {"left": 3, "time": 12.0}),
+			W(TOP, row(BOMBER, 3, -270, 150) + row(SLIME, 5, -175, 105), {"left": 3, "time": 12.0}),
 			W(TOP, pair(DRUMMER, 140, -280) + row(SLIME, 3, -170, 130), {"left": 2, "time": 18.0}),
-			W(LEFT, at(SPLITTER, -228, -150, {"elite": &"volatile"}), {"time": 0.8}),
-			W(RIGHT, col(GRUNT, 3, 235, -210, 115), {"left": 3, "time": 16.0}),
+			W(TOP, at(SPLITTER, 0, -320, {"elite": &"volatile"}) + arc(GRUNT, 3, 0, -320, 150, 30, 150), {"left": 2, "time": 16.0}),
 			W(TOP, pair(SHAMAN, 195, -385) + row(GRUNT, 4, -240, 120)),
 		]),
 		# 18 — a breather with a pretty picture: blobs in a snail's shell with triplets at its heart. Walk the spiral in, or let it
@@ -197,9 +194,9 @@ static func stages() -> Array:
 		#      midline (or gets bored). Deal with the knives before going over there.
 		S("텅 빈 길의 뒤통수 둘 — 사라지면 등 뒤다, 멈추지 마라", [
 			W(STAND, pair(STALKER, 215, -90, {"hold": 0.7}) + block(GRUNT, 3, 2, 0, -345, 104, 84, {"wake": MIDLINE, "hold": 7.0}), {"left": 3, "time": 20.0}),
-			W(TOP, row(SHIELD, 3, -200, 170) + row(SLIME, 4, -300, 120), {"left": 3, "time": 16.0}),
+			W(TOP, pair(SHIELD, 135, -200) + at(SNEEZER, 0, -215) + row(SLIME, 4, -300, 120), {"left": 3, "time": 16.0}),
 			W(SIDES, pair(SLIME, 235, -150) + pair(SLIME, 170, -95) + pair(BOMBER, 235, -40) + pair(SLIME, 235, 70), {"left": 3, "time": 12.0}),
-			W(TOP, at(DRUMMER, 0, -260) + pair(SHAMAN, 205, -385), {"left": 2, "time": 16.0}),
+			W(TOP, at(DRUMMER, 0, -260) + at(SHAMAN, -205, -385) + at(SLINGER, 205, -330), {"left": 2, "time": 16.0}),
 			W(LEFT, at(STALKER, -235, -120, {"elite": &"steel"}), {"time": 0.8}),
 			W(RIGHT, col(GRUNT, 3, 235, -220, 115), {"left": 2, "time": 16.0}),
 			W(DROP, ring(SLIME, 8, 0, -130, 185)),
@@ -209,16 +206,16 @@ static func stages() -> Array:
 		S("새벽 세 시 윗집 — 네 방이 다 깼다, 방 하나를 비우고 박자를 타라", [
 			W(STAND, champ(DRUMMER, 0, -205, &"steel", "새벽 세 시 윗집", {"hp_mul": 2.7}) + block(GRUNT, 2, 1, -190, -365, 88, 0) + block(GRUNT, 2, 1, 190, -365, 88, 0)
 				+ block(SLIME, 2, 2, -190, -65, 88, 80) + block(SLIME, 2, 2, 190, -65, 88, 80), {"left": 3, "time": 24.0}),
-			W(SIDES, pair(SHIELD, 235, -190) + pair(BOMBER, 235, -20), {"left": 3, "time": 14.0}),
+			W(LEFT, col(SHIELD, 2, -115, -190, 130) + col(BOMBER, 2, -232, -190, 130), {"left": 3, "time": 14.0}),
 			W(TOP, pair(SPLITTER, 150, -280) + at(SHAMAN, 0, -385), {"left": 2, "time": 16.0}),
 			W(DROP, at(GRUNT, 0, -230, {"elite": &"volatile"}) + pair(GRUNT, 130, -160), {"left": 2, "time": 14.0}),
 			W(SIDES, pair(STALKER, 235, -120) + row(SLIME, 4, -120, 90, {"arrive": TOP})),
 		]),
-		# 21 — 칠전팔기 debut: four of them in a bow that bends round the hero, all equally far, so they arrive together. Knock one
+		# 21 — 칠전팔기 debut: three of them in a bow that bends round the hero, all equally far, so they arrive together. Knock one
 		#      down, finish it while it lies, walk out through the hole.
 		S("둘러선 칠전팔기 — 누웠을 때 끝내고 그 틈으로 빠져나가라", [
-			W(STAND, arc(ROLY, 4, 0, 270, 400, 236, 304) + arc(SLIME, 6, 0, 270, 530, 243, 297) + pair(SLINGER, 235, -340), {"left": 3, "time": 22.0}),
-			W(SIDES, pair(BOMBER, 235, -150) + pair(SLIME, 235, -70) + pair(SLIME, 170, -110) + pair(GRUNT, 235, 10), {"left": 3, "time": 12.0}),
+			W(STAND, arc(ROLY, 3, 0, 270, 400, 242, 298) + arc(SLIME, 6, 0, 270, 530, 243, 297) + pair(SLINGER, 235, -340), {"left": 3, "time": 22.0}),
+			W(SIDES, pair(BOMBER, 235, -190) + pair(SLIME, 235, -95) + pair(GRUNT, 235, 0), {"left": 3, "time": 12.0}),
 			W(TOP, pair(SNIPER, 200, -272) + row(GRUNT, 4, -170, 120), {"left": 2, "time": 16.0}),
 			W(DROP, at(SPLITTER, 0, -170, {"elite": &"split"}) + pair(SNEEZER, 170, -130), {"left": 2, "time": 16.0}),
 			W(LEFT, at(ROLY, -230, -120) + at(BOMBER, -235, 20), {"time": 0.8}),
@@ -228,34 +225,34 @@ static func stages() -> Array:
 		# 22 — 깜빡전구 debut: street lamps left and right of a winding road, and blobs walking home along it. Watch the floor, not the lamp:
 		#      out of the light, back when it has burnt out.
 		S("가로등 길의 깜빡전구 — 불이 켜지면 떨어지고, 꺼지면 친다", [
-			W(STAND, at(BULB, -185, -70) + at(BULB, 185, -165) + at(BULB, -185, -260) + at(BULB, 185, -355)
-				+ at(SLIME, 70, -60) + at(SLIME, 15, -110) + at(SLIME, -60, -155) + at(SLIME, -15, -208) + at(SLIME, 60, -252) + at(SLIME, 15, -304) + at(SLIME, -60, -350) + at(SLIME, -10, -400), {"left": 3, "time": 20.0}),
+			W(STAND, at(BULB, -185, -70) + at(BULB, 185, -210) + at(BULB, -185, -350)
+				+ at(SLIME, 59, -50) + at(SLIME, 45, -106) + at(SLIME, -31, -162) + at(SLIME, -64, -218) + at(SLIME, -9, -274) + at(SLIME, 58, -330) + at(SLIME, 45, -387), {"left": 3, "time": 20.0}),
 			W(TOP, wedge(GRUNT, 3, 0, -170, 110, 85), {"left": 3, "time": 14.0}),
 			W(SIDES, pair(SLINGER, 238, -290) + pair(SPLITTER, 228, -80), {"left": 3, "time": 16.0}),
-			W(DROP, at(SHIELD, 0, -150, {"elite": &"steel"}) + pair(BOMBER, 180, -90) + at(BOMBER, 0, -290), {"left": 2, "time": 16.0}),
+			W(TOP, at(SHIELD, 0, -150, {"elite": &"steel"}) + pair(BOMBER, 180, -130) + at(BOMBER, 0, -290), {"left": 2, "time": 16.0}),
 			W(TOP, at(DRUMMER, 0, -270) + pair(BULB, 190, -300) + row(SLIME, 4, -160, 115), {"left": 3, "time": 16.0}),
 			W(LEFT, col(ROLY, 2, -230, -180, 140), {"time": 0.8}),
 			W(RIGHT, at(GRUNT, 235, -200, {"elite": &"volatile"}) + col(GRUNT, 2, 235, -90, 115)),
 		]),
-		# 23 — a nest: four doors stood in a square round an elite mutterer, blobs in front as a fence. His circles come from the
-		#      first second; the way in is between two doors, or with the bombs that follow.
-		S("문짝 둥지 속 중얼중얼 — 문 사이로 파고들거나 폭탄을 끌고 가라", [
-			W(STAND, at(SHAMAN, 0, -265, {"elite": &"steel"}) + ring(SHIELD, 4, 0, -265, 150, -45) + row(SLIME, 5, -50, 115), {"left": 3, "time": 22.0}),
-			W(SIDES, pair(BOMBER, 235, -250) + pair(BOMBER, 235, -90), {"left": 3, "time": 12.0}),
+		# 23 — a phone booth, a door on either side and a little roof, an elite mutterer inside who will not hang up, and a queue that
+		#      winds away from it. His circles come from the first second: through the queue, in between the two doors.
+		S("공중전화 부스 — 통화가 안 끝난다, 줄을 헤치고 들어가 끊어라", [
+			W(STAND, at(SHAMAN, -90, -265, {"elite": &"steel"}) + at(SHIELD, -178, -262) + at(SHIELD, -2, -262) + row(SLIME, 3, -345, 86, {}, -90)
+				+ at(GRUNT, -90, -165) + at(GRUNT, -20, -110) + at(GRUNT, 68, -88) + at(GRUNT, 152, -112) + at(GRUNT, 215, -172) + row(SLIME, 2, -320, 84, {}, 190), {"left": 3, "time": 22.0}),
+			W(SIDES, at(GRUNT, -235, -210) + at(BOMBER, 235, -210) + at(BOMBER, -235, -70) + at(GRUNT, 235, -70), {"left": 3, "time": 12.0}),
 			W(RIGHT, row(GRUNT, 5, -230, 112) + row(SLIME, 5, -130, 112), {"left": 2, "time": 18.0}),
 			W(BOTTOM, row(SLIME, 4, 420, 130), {"left": 2, "time": 10.0}),
 			W(SIDES, pair(THIEF, 235, -190) + pair(SNEEZER, 235, -20), {"left": 2, "time": 16.0}),
 			W(TOP, at(ROLY, 0, -200, {"elite": &"swift"}) + pair(STALKER, 180, -320) + row(SLIME, 4, -110, 120)),
 		]),
-		# 24 — 응원단장 debut: a parade coming down the street at a slant, two files of blades and the flag carried between them. Everybody round the flag is quick
-		#      and tough: cut into the side of the parade and take the flag first.
+		# 24 — a breather, with music. 응원단장 debut: a parade coming down the street at a slant, two files of blades and the flag
+		#      carried between them. Everybody round the flag is quick and tough: cut into its side and take the flag first.
 		S("깃발 행진 — 옆구리를 뚫고 응원단장부터", [
 			W(STAND, at(BANNER, 0, -210) + _slant(GRUNT, 5, -38, -151, 95, 55) + _slant(GRUNT, 5, 38, -269, 95, 55), {"left": 4, "time": 24.0}),
-			W(SIDES, pair(BOMBER, 235, -160) + pair(SLIME, 235, -40) + pair(SLIME, 235, 80), {"left": 3, "time": 12.0}),
+			W(LEFT, row(SLIME, 4, -60, 105) + row(BOMBER, 2, -150, 190), {"left": 3, "time": 12.0}),
 			W(DROP, ring(BULB, 3, 0, -170, 150) + ring(SLIME, 4, 0, -170, 70, -45), {"left": 3, "time": 16.0}),
 			W(TOP, at(SNIPER, 0, -275) + pair(ROLY, 160, -200), {"left": 2, "time": 16.0}),
-			W(SIDES, pair(GRUNT, 235, -110) + pair(SLIME, 235, 10) + pair(SHAMAN, 215, -380), {"left": 2, "time": 14.0}),
-			W(TOP, at(SPLITTER, 0, -200, {"elite": &"split"}) + at(GRUNT, -140, -300, {"elite": &"swift"}) + row(GRUNT, 2, -300, 110, {}, 110)),
+			W(TOP, at(SPLITTER, 0, -190, {"elite": &"split"}) + pair(GRUNT, 120, -290)),
 		]),
 		# 25 — boss: the axe you trusted. He stands right in front of the hero, alone; his friends and their flag look on from the
 		#      far end until the midline is crossed. A duel first, on this side of the line.
@@ -279,8 +276,8 @@ static func stages() -> Array:
 		#      them. Asks: leave the other two alone and get him first. He is back in the last wave with patients worth mending.
 		S("약장수 야바위 — 엎어 놓은 셋 중에 약장수부터 찾아 잡아라", [
 			W(STAND, arc(GRUNT, 3, -190, -245, 72, -170, -10) + arc(GRUNT, 3, 0, -140, 72, -170, -10) + arc(GRUNT, 3, 190, -245, 72, -170, -10) + at(HEALER, 190, -225), {"left": 2, "time": 18.0}),
-			W(SIDES, pair(ROLY, 232, -130) + pair(GRUNT, 235, 0) + pair(BOMBER, 235, 110), {"left": 3, "time": 14.0}),
-			W(TOP, row(SHIELD, 3, -200, 170) + pair(SHAMAN, 130, -385) + row(SLIME, 2, -290, 170), {"left": 3, "time": 16.0}),
+			W(RIGHT, col(ROLY, 2, 95, -200, 140) + col(GRUNT, 2, 235, -200, 140) + col(BOMBER, 2, 165, -130, 130), {"left": 3, "time": 14.0}),
+			W(TOP, pair(SHIELD, 90, -200) + pair(GRUNT, 205, -220) + pair(SHAMAN, 130, -385) + row(SLIME, 2, -290, 170), {"left": 3, "time": 16.0}),
 			W(SIDES, pair(SLINGER, 240, -290) + pair(BULB, 232, -150) + pair(SLIME, 235, -30) + pair(SLIME, 235, 70), {"left": 3, "time": 14.0}),
 			W(TOP, at(HEALER, 0, -395) + pair(ROLY, 120, -290, {"elite": &"steel"}) + row(GRUNT, 3, -180, 130)),
 		]),
@@ -289,18 +286,18 @@ static func stages() -> Array:
 		S("바람개비 — 십자에서 비켜서고, 엇십자에서 또 비켜서라", [
 			W(STAND, at(PINWHEEL, 0, -215) + col(SLIME, 2, 0, -400, 90) + col(SLIME, 2, 0, -120, 90) + pair(SLIME, 95, -215) + pair(SLIME, 190, -215)
 				+ pair(GRUNT, 140, -340) + pair(GRUNT, 140, -90), {"left": 3, "time": 20.0}),
-			W(SIDES, pair(GRUNT, 235, -170) + pair(STALKER, 235, -40) + pair(SLIME, 235, 90), {"left": 2, "time": 12.0}),
+			W(SIDES, pair(SNEEZER, 235, -170) + pair(STALKER, 235, -40) + pair(SLIME, 235, 60), {"left": 2, "time": 12.0}),
 			W(TOP, pair(PINWHEEL, 140, -310) + row(ROLY, 3, -190, 150), {"left": 3, "time": 18.0}),
 			W(LEFT, col(SHIELD, 2, -115, -190, 140) + col(GRUNT, 2, -230, -190, 140, {"elite": &"swift"}), {"left": 3, "time": 14.0}),
-			W(TOP, row(SLINGER, 4, -385, 150) + row(GRUNT, 5, -275, 115) + at(DRUMMER, 0, -170)),
+			W(TOP, row(SLINGER, 3, -385, 180) + row(GRUNT, 5, -275, 115) + at(DRUMMER, 0, -170) + pair(THIEF, 180, -180)),
 		]),
-		# 29 — the gate of the big brother's street: two sentry boxes, a long rifle in each with a door before him and a door at
-		#      his side; a sergeant and his patrol between them. Asks: walk round the doors, one box at a time.
+		# 29 — the gate of the big brother's street: two sentry boxes, a long one in each with a door before him and a guard at
+		#      his side; a sergeant and his patrol between them. Asks: walk round the door, one box at a time.
 		S("골목 어귀 초소 둘 — 문짝은 돌아가고, 한 칸씩 비워라", [
-			W(STAND, pair(SNIPER, 215, -270) + pair(SHIELD, 215, -165) + pair(SHIELD, 118, -290) + at(DRUMMER, 0, -380) + row(GRUNT, 3, -80, 115), {"left": 3, "time": 24.0}),
-			W(SIDES, pair(BULB, 232, -60) + pair(BOMBER, 235, 70) + pair(SLIME, 235, -180), {"left": 2, "time": 12.0}),
+			W(STAND, pair(SNIPER, 215, -270) + pair(SHIELD, 215, -165) + pair(GRUNT, 118, -290) + at(DRUMMER, 0, -380) + row(GRUNT, 3, -80, 115), {"left": 3, "time": 24.0}),
+			W(TOP, pair(BULB, 170, -230) + pair(BOMBER, 65, -310) + pair(SLIME, 65, -150), {"left": 2, "time": 12.0}),
 			W(TOP, at(HEALER, 0, -395) + at(DRUMMER, 0, -200, {"elite": &"swift"}) + pair(GRUNT, 115, -290) + pair(GRUNT, 220, -230), {"left": 3, "time": 16.0}),
-			W(SIDES, pair(PINWHEEL, 228, -150) + pair(GRUNT, 235, 40), {"left": 3, "time": 14.0}),
+			W(SIDES, pair(PINWHEEL, 228, -150) + pair(SNEEZER, 235, 40), {"left": 3, "time": 14.0}),
 			W(TOP, pair(SLINGER, 235, -385, {"elite": &"swift"}) + pair(SPLITTER, 110, -310) + row(GRUNT, 4, -190, 120)),
 		]),
 		# 30 — boss stage, 큰형님 debut: his little brothers stand in two lines that open towards the hero, and bow; he comes
@@ -314,91 +311,93 @@ static func stages() -> Array:
 			W(TOP, row(GRUNT, 5, -310, 115) + at(DRUMMER, 0, -200, {"elite": &"steel"})),
 		]),
 		# 31 — a breather after the big brother: three families out for a walk, a fat one in front and four small ones in tow, one
-		#      family to the left, one to the right, one to the left. Asks only where to burst them: never with the back to a wall.
+		#      from the left, one from the right (they all have the same cold), one from the left. Asks only where to burst them:
+		#      never with the back to a wall.
 		S("대가족 나들이 — 벽을 등지고 터뜨리지 마라", [
-			W(STAND, at(SPLITTER, -205, -115) + row(SLIME, 4, -115, 78, {}, -5) + at(SPLITTER, 205, -230) + row(SLIME, 4, -230, 78, {}, 5)
+			W(STAND, at(SPLITTER, -205, -115) + row(SLIME, 4, -115, 78, {}, -5) + at(SNEEZER, 205, -230) + row(SLIME, 4, -230, 78, {}, 5)
 				+ at(SPLITTER, -205, -345) + row(SLIME, 4, -345, 78, {}, -5), {"left": 3, "time": 18.0}),
-			W(SIDES, pair(SLIME, 235, -190) + pair(SLIME, 235, -90) + pair(SLIME, 235, 10) + pair(GRUNT, 235, 110), {"left": 3, "time": 12.0}),
+			W(LEFT, row(SLIME, 6, -60, 82, {}, 45) + at(THIEF, -235, -130) + at(THIEF, -235, 20), {"left": 3, "time": 12.0}),
 			W(TOP, at(PINWHEEL, 0, -320) + row(SLIME, 5, -200, 110) + pair(SLINGER, 215, -385), {"left": 3, "time": 14.0}),
 			W(DROP, pair(SPLITTER, 130, -240, {"elite": &"split"}) + row(SLIME, 3, -100, 130), {"left": 3, "time": 16.0}),
 			W(RIGHT, row(GRUNT, 5, -140, 110)),
 		]),
 		# 32 — 기차놀이 debut: the train stands in the station, four wait for it on the platform. Asks: off the track, and into the
-		#      heap when it has run out. Then the crossing with its barriers, and more trains, one at a time.
+		#      heap when it has run out. Then the crossing with its barriers, and more trains, one at a time; at the end the man
+		#      with the signal flag.
 		S("기차놀이 — 맨 앞이 가는 길에서 비키고, 뒤엉키면 쳐라", [
 			W(STAND, row(TRAIN, 5, -170, 86) + row(GRUNT, 4, -340, 130), {"left": 3, "time": 18.0}),
-			W(SIDES, pair(SHIELD, 225, -110) + pair(BOMBER, 235, -230) + pair(BOMBER, 235, 20), {"left": 2, "time": 14.0}),
+			W(SIDES, pair(SHIELD, 225, -110) + pair(BOMBER, 235, 20) + pair(SLIME, 235, -230), {"left": 2, "time": 14.0}),
 			W(TOP, row(TRAIN, 5, -330, 100) + at(DRUMMER, 0, -200, {"elite": &"volatile"}) + pair(SLINGER, 235, -240), {"left": 3, "time": 16.0}),
 			W(LEFT, col(GRUNT, 4, -115, -260, 88) + col(ROLY, 2, -228, -215, 170), {"left": 3, "time": 14.0}),
-			W(DROP, block(SLIME, 5, 2, 0, -170, 105, 92), {"time": 0.8}),
-			W(RIGHT, col(TRAIN, 5, 235, -340, 86), {"left": 3, "time": 14.0}),
-			W(TOP, row(GRUNT, 5, -310, 115) + at(SPLITTER, 0, -200, {"elite": &"swift"})),
+			W(RIGHT, col(TRAIN, 5, 235, -340, 86) + row(SLIME, 4, -160, 105, {"arrive": TOP}, -50), {"left": 3, "time": 14.0}),
+			W(TOP, row(GRUNT, 4, -325, 115) + at(BANNER, 0, -270) + at(SPLITTER, 0, -170, {"elite": &"swift"})),
 		]),
-		# 33 — the ladder game drawn on the ground: three lines with a rung here and there, and a stamper at the end of every
-		#      line. Asks: choose a line, go up it, then out on the first stamp and in on the second. The landlord follows.
-		S("사다리 타기 — 줄을 골라라, 끝마다 쿵쾅이가 기다린다", [
-			W(STAND, row(DRUMMER, 3, -375, 190) + row(GRUNT, 3, -285, 190) + row(SLIME, 3, -195, 190) + row(SLIME, 3, -105, 190) + at(SLIME, -95, -240) + at(SLIME, 95, -150), {"left": 3, "time": 22.0}),
-			W(SIDES, pair(SHAMAN, 230, -340) + pair(STALKER, 235, -90) + pair(GRUNT, 235, 20) + pair(SLIME, 235, 110), {"left": 2, "time": 14.0}),
+		# 33 — the ladder game drawn on the ground: three lines with a rung here and there, a stamper at the end of two of them and
+		#      a blank, somebody with a cold, at the end of the third. Asks: choose a line, go up it, then out on the first stamp
+		#      and in on the second. The landlord follows.
+		S("사다리 타기 — 줄 하나만 골라라, 둘은 쿵쾅이고 하나는 꽝이다", [
+			W(STAND, pair(DRUMMER, 190, -375) + at(SNEEZER, 0, -375) + row(GRUNT, 3, -285, 190) + row(SLIME, 3, -195, 190) + row(SLIME, 3, -105, 190) + at(SLIME, -95, -240) + at(SLIME, 95, -150), {"left": 3, "time": 22.0}),
+			W(TOP, pair(SHAMAN, 120, -385) + pair(GRUNT, 60, -240) + pair(SLIME, 165, -240) + pair(STALKER, 235, -90, {"arrive": SIDES}), {"left": 2, "time": 14.0}),
 			W(TOP, at(BRUTE, 0, -262) + row(SLIME, 6, -150, 95), {"left": 3, "time": 20.0}),
 			W(SIDES, pair(GRUNT, 235, -60, {"elite": &"volatile"}) + pair(BOMBER, 235, -190) + pair(GRUNT, 235, 70), {"left": 3, "time": 14.0}),
-			W(TOP, at(HEALER, 0, -395) + pair(DRUMMER, 140, -300) + at(DRUMMER, 0, -190, {"elite": &"steel"})),
+			W(TOP, at(HEALER, 0, -395) + pair(ROLY, 140, -290) + at(DRUMMER, 0, -190, {"elite": &"steel"})),
 		]),
 		# 34 — 뭘봐 debut: the whole crowd is one big eye, lids of blobs and three lashes, with the real one for a pupil. Asks:
-		#      into the slice its look has just left. Another one later, on the left this time, with
-		#      throwers on the right.
-		S("뭘 보는 눈 — 눈길이 지나간 자리로 들어가라", [
+		#      into the slice its look has just left. Another one later, on the left this time, with throwers on the right.
+		S("뭘 그렇게 봐 — 눈길이 지나간 자리로 들어가라", [
 			W(STAND, at(EYE, 0, -235) + arc(SLIME, 6, 0, -65, 270, -141, -39) + arc(SLIME, 4, 0, -405, 270, 59, 121) + pair(GRUNT, 112, -392) + at(GRUNT, 0, -392), {"left": 3, "time": 20.0}),
-			W(SIDES, pair(SHIELD, 228, -140) + pair(GRUNT, 235, 0) + pair(SLIME, 235, 100), {"left": 2, "time": 14.0}),
+			W(LEFT, col(SHIELD, 2, -90, -180, 135) + col(GRUNT, 2, -172, -180, 135) + col(SLIME, 2, -245, -180, 135), {"left": 2, "time": 14.0}),
 			W(TOP, row(TRAIN, 5, -330, 100) + at(ROLY, 0, -210, {"elite": &"steel"}) + pair(BULB, 180, -210), {"left": 3, "time": 16.0}),
 			W(TOP, at(EYE, -170, -340) + col(SLINGER, 2, 200, -380, 100) + row(GRUNT, 5, -200, 112), {"left": 3, "time": 18.0}),
 			W(SIDES, at(STALKER, -235, -40, {"elite": &"swift"}) + at(STALKER, 235, -40) + pair(SPLITTER, 228, -170) + pair(BOMBER, 235, 80), {"left": 3, "time": 14.0}),
 			W(TOP, row(SLINGER, 3, -385, 180) + row(GRUNT, 5, -280, 115)),
 		]),
-		# 35 — boss stage, 씨름꾼 debut: the ring is drawn, the village sits round it, he stands in the middle. Asks: never right in
-		#      front of him, round and round. Whatever comes later comes from far away and leaves him his room.
+		# 35 — boss stage, 씨름꾼 debut: the village sits two deep on three sides of the ring, the side towards the hero is open and he
+		#      waits inside. Asks: never right in front of him, round and round. Whatever comes later comes from far away and leaves
+		#      him his room.
 		S("천하장사의 씨름판 — 코앞에 서지 말고 돌면서 쳐라", [
-			W(STAND, champ(SUMO, 0, -222, &"", "천하장사", {"hp_mul": 4.6}) + ring(GRUNT, 5, 0, -222, 168, -90) + ring(SLIME, 5, 0, -222, 168, -54), {"left": 3, "time": 26.0}),
+			W(STAND, champ(SUMO, 0, -150, &"", "천하장사", {"hp_mul": 4.2}) + arc(SLIME, 5, 0, -150, 165, -180, 0) + arc(GRUNT, 5, 0, -150, 238, -165, -15), {"left": 3, "time": 26.0}),
 			W(TOP, at(BANNER, 0, -270) + row(GRUNT, 4, -180, 120), {"left": 3, "time": 14.0}),
 			W(SIDES, pair(SNIPER, 238, -190) + pair(BOMBER, 235, 40) + pair(SLIME, 235, -70), {"left": 3, "time": 14.0}),
 			W(TOP, at(EYE, 0, -340) + pair(SHIELD, 110, -220) + pair(SLIME, 215, -330), {"left": 3, "time": 14.0}),
 			W(SIDES, pair(ROLY, 232, -150, {"elite": &"swift"}) + pair(GRUNT, 235, 20)),
 		]),
-		# 36 — a barricade of doors thrown slantwise across the street, everybody who throws, aims or mutters behind it. One end is
+		# 36 — a barricade of doors and barrels thrown slantwise across the street, everybody who throws, aims or mutters behind it. One end is
 		#      open and three blades stand there. Asks: not over the doors; round by the open end, into the back of them all, before
 		#      the next ones come in by it.
 		S("비스듬한 바리케이드 — 문짝은 두고, 열린 쪽으로 돌아 들어가라", [
-			W(STAND, at(SHIELD, -215, -85) + at(SHIELD, -105, -140) + at(SHIELD, 5, -195) + at(SHIELD, 115, -250) + pair(SLINGER, 45, -385) + at(SLINGER, -145, -385) + at(SHAMAN, 145, -390)
+			W(STAND, at(SHIELD, -215, -85) + at(ROLY, -105, -140) + at(SHIELD, 5, -195) + at(ROLY, 115, -250) + pair(SLINGER, 45, -385) + at(SLINGER, -145, -385) + at(SHAMAN, 145, -390)
 				+ at(SNIPER, -235, -272) + at(SNIPER, -115, -272) + at(GRUNT, 235, -270) + at(GRUNT, 235, -170) + at(GRUNT, 165, -100), {"left": 3, "time": 24.0}),
 			W(RIGHT, col(SLIME, 4, 125, -190, 82) + col(SPLITTER, 2, 228, -150, 130), {"left": 3, "time": 14.0}),
 			W(TOP, at(SUMO, 0, -340) + row(GRUNT, 4, -210, 130), {"left": 3, "time": 20.0}),
-			W(SIDES, pair(SLINGER, 240, -340, {"elite": &"steel"}) + pair(GRUNT, 235, -210) + pair(ROLY, 232, -80), {"left": 3, "time": 14.0}),
+			W(SIDES, pair(SLINGER, 240, -340, {"elite": &"steel"}) + pair(THIEF, 235, -210) + pair(ROLY, 232, -80), {"left": 3, "time": 14.0}),
 			W(DROP, block(SLIME, 4, 2, 0, -150, 112, 95), {"time": 0.8}),
 			W(SIDES, pair(PINWHEEL, 228, -200) + at(DRUMMER, 0, -340, {"arrive": TOP, "elite": &"steel"})),
 		]),
-		# 37 — 고무줄남매 debut: brother and sister hold the elastic, four blobs jump over it, three look on. Asks: never between
+		# 37 — 고무줄남매 debut: brother and sister hold the elastic, four blobs jump over it, two up, two down, three look on. Asks: never between
 		#      the two; one down and the band is cut. A pair comes again with lamps, and again at the very end.
 		S("고무줄남매 — 둘 사이에서 나와라, 하나만 잡으면 끊어진다", [
-			W(STAND, pair(BAND, 225, -180) + row(SLIME, 4, -180, 90) + row(GRUNT, 3, -330, 130), {"left": 2, "time": 18.0}),
-			W(TOP, row(SHIELD, 3, -210, 170) + pair(SHAMAN, 215, -390), {"left": 3, "time": 16.0}),
+			W(STAND, pair(BAND, 232, -180) + at(SLIME, -132, -135) + at(SLIME, -44, -225) + at(SLIME, 44, -135) + at(SLIME, 132, -225) + pair(GRUNT, 70, -350) + at(GRUNT, 0, -310), {"left": 2, "time": 18.0}),
+			W(TOP, pair(SHIELD, 115, -210) + at(SNEEZER, 0, -230) + pair(SHAMAN, 215, -390), {"left": 3, "time": 16.0}),
 			W(SIDES, pair(BAND, 235, -60) + pair(BULB, 232, -230), {"left": 2, "time": 16.0}),
 			W(TOP, at(EYE, 0, -345) + row(GRUNT, 5, -240, 115) + pair(ROLY, 110, -130), {"left": 3, "time": 16.0}),
 			W(SIDES, pair(STALKER, 235, -120, {"elite": &"swift"}) + pair(BOMBER, 235, 50) + pair(SLIME, 235, -10), {"left": 2, "time": 12.0}),
 			W(TOP, at(SPLITTER, 0, -330, {"elite": &"steel"}) + pair(BAND, 200, -330) + row(GRUNT, 4, -200, 130)),
 		]),
-		# 38 — a breather: fireworks. A rocket of blobs with a tail of bombs, then crowds with a bomb in their midst. Asks: let
-		#      them light the fuse next to their friends, and step away.
+		# 38 — a breather: fireworks. A rocket of blobs with a tail of bombs, two crackers of blades with a bomb in each, and a volley
+		#      at the end. Asks: let them light the fuse next to their friends, and step away.
 		S("불꽃놀이 — 심지에 불을 붙여 무리 속에서 터뜨려라", [
 			W(STAND, at(SPLITTER, 0, -300) + ring(SLIME, 8, 0, -300, 108) + col(BOMBER, 3, 0, -130, 62) + pair(GRUNT, 205, -300), {"left": 3, "time": 16.0}),
-			W(SIDES, pair(GRUNT, 235, -200) + pair(GRUNT, 235, -100) + pair(BOMBER, 235, 10), {"left": 3, "time": 12.0}),
-			W(DROP, ring(GRUNT, 5, -150, -250, 90) + at(BOMBER, -150, -250) + ring(GRUNT, 5, 150, -250, 90) + at(BOMBER, 150, -250), {"left": 3, "time": 16.0}),
-			W(TOP, row(BOMBER, 3, -330, 170) + pair(GRUNT, 85, -330, {"elite": &"volatile"}) + row(SLIME, 5, -210, 110), {"left": 3, "time": 14.0}),
-			W(SIDES, pair(BAND, 235, -150) + pair(BOMBER, 235, 20) + at(DRUMMER, 0, -330, {"arrive": TOP})),
+			W(RIGHT, row(GRUNT, 4, -150, 120) + row(SLIME, 2, -60, 120), {"left": 3, "time": 12.0}),
+			W(TOP, ring(GRUNT, 5, -150, -250, 90) + at(BOMBER, -150, -250) + ring(GRUNT, 5, 150, -250, 90) + at(BOMBER, 150, -250), {"left": 3, "time": 16.0}),
+			W(SIDES, pair(BAND, 235, -150) + at(DRUMMER, 0, -330, {"arrive": TOP}), {"left": 2, "time": 14.0}),
+			W(TOP, row(BOMBER, 3, -330, 170) + pair(GRUNT, 85, -330, {"elite": &"volatile"}) + row(SLIME, 5, -210, 110)),
 		]),
 		# 39 — moving day: one column down the middle, two carry the doors, the big one carries the rest, the noisy ones behind,
 		#      the old man last; boxes lie at the roadside. Asks: not from the front. Go round and strike the column's side.
 		S("이삿날 — 문짝 든 앞줄 말고 옆구리부터 쳐라", [
 			W(STAND, pair(SHIELD, 52, -80) + at(BRUTE, 0, -190) + pair(DRUMMER, 58, -295) + at(HEALER, 0, -395) + pair(SLIME, 215, -350) + pair(SLIME, 170, -240) + pair(SLIME, 215, -130), {"left": 3, "time": 24.0}),
-			W(SIDES, pair(SLINGER, 240, -290) + pair(GRUNT, 235, -160) + pair(GRUNT, 235, -40), {"left": 3, "time": 14.0}),
+			W(SIDES, pair(SLINGER, 240, -290) + pair(GRUNT, 235, -160) + pair(SNEEZER, 235, -40), {"left": 3, "time": 14.0}),
 			W(TOP, pair(PINWHEEL, 150, -320) + row(BULB, 3, -200, 160), {"left": 3, "time": 18.0}),
 			W(RIGHT, at(SHIELD, 110, -170, {"elite": &"steel"}) + at(SHIELD, 110, -40) + col(BOMBER, 2, 230, -170, 130), {"left": 3, "time": 14.0}),
 			W(TOP, at(DRUMMER, 0, -330, {"elite": &"swift"}) + row(GRUNT, 5, -210, 112), {"left": 3, "time": 14.0}),
@@ -413,53 +412,54 @@ static func stages() -> Array:
 			W(SIDES, at(STALKER, -235, -150, {"elite": &"swift"}) + at(STALKER, 235, -150) + pair(GRUNT, 235, 20), {"left": 3, "time": 14.0}),
 			W(TOP, at(HEALER, 0, -395) + pair(SPLITTER, 130, -290, {"elite": &"split"}) + row(SLIME, 4, -170, 120)),
 		]),
-		# 41 — the interchange: two trains, one above the other, pointing opposite ways, a station master at the end of each.
-		#      Asks: read both tracks and stand between them.
-		S("갈아타는 곳 — 두 줄이 엇갈린다, 그 사이에 서라", [
-			W(STAND, row(TRAIN, 5, -335, 86, {}, -60) + at(DRUMMER, 215, -335, {"elite": &"steel"}), {"time": 0.8}),
-			W(DROP, row(TRAIN, 5, -170, 86, {}, 60) + at(DRUMMER, -215, -170), {"left": 4, "time": 22.0}),
-			W(SIDES, pair(SLINGER, 240, -300) + pair(SHIELD, 225, -140) + pair(GRUNT, 235, -10) + pair(GRUNT, 235, 90), {"left": 4, "time": 14.0}),
-			W(TOP, pair(SNIPER, 215, -272) + at(ROLY, 0, -190, {"elite": &"swift"}) + pair(ROLY, 140, -170) + row(GRUNT, 3, -330, 120), {"left": 4, "time": 16.0}),
-			W(LEFT, col(GRUNT, 2, -115, -190, 130, {"elite": &"volatile"}) + col(BOMBER, 2, -230, -190, 130) + col(BULB, 2, 232, -190, 130, {"arrive": RIGHT}), {"left": 4, "time": 14.0}),
+		# 41 — the interchange: a platform with people on it and a train on either side, short ones, pointing opposite ways, a
+		#      station master at the end of each. Asks: read both tracks and stand between them. A long one leaves last.
+		S("갈아타는 곳 — 위아래로 기차가 엇갈린다, 그 사이에 서라", [
+			W(STAND, row(TRAIN, 3, -350, 86, {}, -115) + at(DRUMMER, 85, -350, {"elite": &"steel"}) + row(GRUNT, 4, -258, 135), {"time": 0.8}),
+			W(DROP, row(TRAIN, 2, -165, 86, {}, 125) + at(DRUMMER, -40, -165), {"left": 4, "time": 22.0}),
+			W(SIDES, pair(SLINGER, 240, -300) + pair(SHIELD, 225, -140) + pair(GRUNT, 235, -10) + pair(GRUNT, 235, 80), {"left": 4, "time": 14.0}),
+			W(TOP, pair(SNIPER, 215, -272) + at(ROLY, 0, -190) + pair(ROLY, 140, -170) + row(GRUNT, 3, -330, 120), {"left": 4, "time": 16.0}),
+			W(LEFT, at(GRUNT, -115, -190, {"elite": &"volatile"}) + at(GRUNT, -115, -60) + col(BOMBER, 2, -230, -190, 130) + col(BULB, 2, 232, -190, 130, {"arrive": RIGHT}), {"left": 4, "time": 14.0}),
 			W(TOP, row(TRAIN, 5, -335, 100) + pair(SPLITTER, 130, -210, {"elite": &"steel"})),
 		]),
-		# 42 — a match of teams: a wrestler for the left and one for the right, each with his captain and his bench, a mutterer for
-		#      a referee. Asks: one belt at a time, and never with the other one at your back.
-		S("씨름 단체전 — 두 장사를 한쪽으로 몰아 놓고 싸워라", [
-			W(STAND, pair(SUMO, 105, -225) + at(SHAMAN, 0, -385) + pair(GRUNT, 240, -330) + pair(GRUNT, 240, -230) + pair(GRUNT, 215, -125, {"elite": &"swift"}), {"left": 3, "time": 26.0}),
-			W(TOP, row(BULB, 3, -330, 170) + row(SLIME, 5, -210, 110), {"left": 3, "time": 14.0}),
+		# 42 — a match of teams, one bout after the other: the first wrestler faces the triplets, a bench on either hand, a mutterer
+		#      for a referee; the squad cheers, and when he is down the next one comes on with his seconds. Asks: draw him out to
+		#      the side, away from the benches, and keep some breath for the second bout.
+		S("씨름 단체전 — 하나 눕히면 다음 장사가 나온다, 기운을 아껴라", [
+			W(STAND, at(SUMO, -80, -225) + at(SPLITTER, 85, -225) + at(SHAMAN, 0, -385) + pair(GRUNT, 240, -330) + pair(GRUNT, 240, -230) + pair(GRUNT, 215, -125, {"elite": &"swift"}), {"left": 2, "time": 26.0}),
+			W(TOP, at(BANNER, 0, -270) + pair(GRUNT, 130, -320) + row(SLIME, 5, -180, 110), {"left": 3, "time": 14.0}),
 			W(SIDES, pair(SLINGER, 240, -340) + pair(SPLITTER, 228, -150) + pair(BOMBER, 235, 20), {"left": 3, "time": 14.0}),
-			W(TOP, pair(ROLY, 130, -290, {"elite": &"steel"}) + row(GRUNT, 3, -180, 140), {"left": 3, "time": 16.0}),
-			W(SIDES, pair(PINWHEEL, 228, -140) + pair(GRUNT, 235, 10) + pair(GRUNT, 235, 100), {"left": 3, "time": 14.0}),
-			W(TOP, at(HEALER, 0, -395) + pair(SHIELD, 110, -220) + pair(STALKER, 220, -330) + pair(SLIME, 220, -200)),
+			W(TOP, at(SUMO, 0, -340) + at(ROLY, -130, -240, {"elite": &"steel"}) + at(ROLY, 130, -240) + pair(SLIME, 215, -170), {"left": 2, "time": 22.0}),
+			W(RIGHT, at(SPLITTER, 30, -130) + at(GRUNT, 110, -200, {"elite": &"swift"}) + at(GRUNT, 110, -60) + at(GRUNT, 190, -270) + at(GRUNT, 190, 10) + at(PINWHEEL, 215, -130), {"left": 3, "time": 14.0}),
+			W(TOP, at(HEALER, 0, -395) + pair(GRUNT, 110, -230) + pair(STALKER, 220, -330) + pair(SLIME, 220, -200)),
 		]),
 		# 43 — red light, green light: the one who is "it" looks over a yard of children frozen in mid-run, each on a spot of its
 		#      own; the two quick ones are in front. Asks: move with the look, not away from it.
-		S("무궁화 꽃이 피었습니다 — 눈길이 지나간 뒤에 움직여라", [
+		S("무궁화 꽃이 피었습니다 — 술래가 딴 데 볼 때 움직여라", [
 			W(STAND, at(EYE, 25, -400) + at(GRUNT, -205, -345) + at(GRUNT, -95, -290) + at(GRUNT, 115, -320) + at(GRUNT, 225, -260) + at(GRUNT, 15, -230) + at(GRUNT, -190, -200)
 				+ at(GRUNT, 135, -170) + at(GRUNT, -45, -140) + at(GRUNT, -160, -65, {"elite": &"swift"}) + at(GRUNT, 85, -60, {"elite": &"swift"}), {"left": 4, "time": 22.0}),
-			W(SIDES, at(STALKER, -235, -160) + at(STALKER, 235, -160, {"elite": &"swift"}) + pair(BULB, 232, -30) + pair(GRUNT, 235, 80), {"left": 4, "time": 14.0}),
+			W(SIDES, at(STALKER, -235, -160) + at(STALKER, 235, -160, {"elite": &"swift"}) + pair(THIEF, 235, -30) + pair(GRUNT, 235, 70), {"left": 4, "time": 14.0}),
 			W(TOP, at(EYE, 0, -345) + row(ROLY, 3, -220, 160) + pair(GRUNT, 215, -330), {"left": 4, "time": 16.0}),
 			W(DROP, block(GRUNT, 4, 2, 0, -190, 116, 95), {"time": 0.8}),
-			W(SIDES, pair(BOMBER, 235, -60) + pair(BOMBER, 235, 60), {"left": 4, "time": 16.0}),
+			W(SIDES, pair(BOMBER, 235, -60) + pair(SNEEZER, 235, 60), {"left": 4, "time": 16.0}),
 			W(TOP, pair(SHIELD, 130, -210, {"elite": &"steel"}) + pair(SHAMAN, 215, -390) + row(GRUNT, 5, -315, 112)),
 		]),
-		# 44 — a stall at the night market: six roly-polies stacked like cans, a table of blobs before them, a post at either side.
+		# 44 — a stall at the night market: a pyramid of pots with three roly-polies on top, a table of blobs before it, a post at either side.
 		#      Asks: a can that lies is not a can that is gone. Then the peddler comes to set them up again.
 		S("야시장 오뚝이 탑 — 넘어뜨렸으면 일어나기 전에 끝내라", [
-			W(STAND, row(SLIME, 6, -50, 82) + row(ROLY, 3, -145, 124) + row(ROLY, 2, -240, 124) + at(ROLY, 0, -335, {"elite": &"steel"}) + col(GRUNT, 3, -242, -340, 98) + col(GRUNT, 3, 242, -340, 98), {"left": 4, "time": 24.0}),
-			W(SIDES, pair(SLINGER, 240, -300) + pair(BOMBER, 235, -60) + pair(GRUNT, 235, 60), {"left": 2, "time": 12.0}),
+			W(STAND, row(SLIME, 6, -50, 82) + row(GRUNT, 3, -145, 124) + row(ROLY, 2, -240, 124) + at(ROLY, 0, -335, {"elite": &"steel"}) + col(GRUNT, 2, -242, -340, 104) + col(GRUNT, 2, 242, -340, 104), {"left": 4, "time": 24.0}),
+			W(LEFT, col(SLINGER, 2, -240, -320, 110) + col(GRUNT, 2, -150, -170, 120) + col(BOMBER, 2, -235, -110, 110), {"left": 2, "time": 12.0}),
 			W(TOP, at(HEALER, 0, -395) + pair(ROLY, 130, -300, {"elite": &"swift"}) + row(SLIME, 5, -190, 110), {"left": 4, "time": 18.0}),
 			W(SIDES, pair(BAND, 235, -130) + pair(BULB, 232, 60) + pair(GRUNT, 235, -230), {"left": 2, "time": 16.0}),
-			W(TOP, row(SPLITTER, 3, -320, 170) + row(GRUNT, 4, -205, 125), {"left": 4, "time": 16.0}),
+			W(TOP, pair(SPLITTER, 160, -320) + at(SNEEZER, 0, -330) + row(GRUNT, 4, -205, 125), {"left": 4, "time": 16.0}),
 			W(RIGHT, col(GRUNT, 2, 115, -200, 130, {"elite": &"volatile"}) + col(ROLY, 2, 228, -200, 130)),
 		]),
-		# 45 — boss stage: a standing fan, drawn with bodies: the wheel in its cage of blobs, a neck, a foot of three doors, and it runs
+		# 45 — boss stage: a standing fan, drawn with bodies: the wheel in its cage of blobs, a neck, a foot of two doors with a cold in between, and it runs
 		#      on the highest step. Asks: gap to gap, faster than ever. Lamps, because it is a summer night.
 		S("선풍기 3단 — 십자, 엇십자, 날개가 빠지면 몰아쳐라", [
-			W(STAND, champ(PINWHEEL, 0, -285, &"swift", "선풍기 3단", {"hp_mul": 5.6}) + ring(SLIME, 8, 0, -285, 114) + at(GRUNT, 0, -108) + row(SHIELD, 3, -36, 112), {"left": 4, "time": 24.0}),
+			W(STAND, champ(PINWHEEL, 0, -285, &"swift", "선풍기 3단", {"hp_mul": 5.0}) + ring(SLIME, 8, 0, -285, 114) + at(GRUNT, 0, -108) + pair(SHIELD, 112, -36) + at(SNEEZER, 0, -36), {"left": 4, "time": 24.0}),
 			W(SIDES, pair(BULB, 232, -160) + row(GRUNT, 4, -20, 105, {"arrive": LEFT}, -75), {"left": 3, "time": 14.0}),
-			W(TOP, pair(SLINGER, 215, -385) + pair(SPLITTER, 105, -290) + row(SLIME, 4, -180, 120), {"left": 3, "time": 14.0}),
+			W(TOP, pair(SLINGER, 215, -385) + at(SPLITTER, 0, -300) + row(SLIME, 4, -180, 120), {"left": 3, "time": 14.0}),
 			W(SIDES, pair(ROLY, 232, -120, {"elite": &"steel"}) + pair(GRUNT, 235, 10), {"left": 2, "time": 14.0}),
 			W(TOP, row(TRAIN, 5, -335, 100) + at(DRUMMER, 0, -210, {"elite": &"swift"})),
 		]),
@@ -469,7 +469,7 @@ static func stages() -> Array:
 			W(STAND, pair(SLIME, 50, -85) + pair(SLIME, 150, -135) + pair(SLIME, 250, -85) + pair(SLIME, 50, -200) + pair(SLIME, 150, -250) + pair(SLIME, 250, -200)
 				+ pair(SLIME, 50, -315) + pair(SLIME, 150, -365) + pair(SLIME, 250, -315), {"left": 4, "time": 16.0}),
 			W(SIDES, pair(SLIME, 235, -230) + pair(SLIME, 235, -140) + pair(SLIME, 235, 40) + pair(GRUNT, 235, -50, {"elite": &"split"}), {"left": 4, "time": 12.0}),
-			W(TOP, row(SPLITTER, 3, -320, 180) + row(SLIME, 6, -200, 95), {"left": 3, "time": 14.0}),
+			W(TOP, pair(SPLITTER, 150, -320) + at(SNEEZER, 0, -320) + row(SLIME, 6, -200, 95), {"left": 3, "time": 14.0}),
 			W(BOTTOM, row(SLIME, 5, 420, 105), {"left": 3, "time": 10.0}),
 			W(DROP, ring(SLIME, 10, 0, -170, 205) + pair(SPLITTER, 70, -170, {"elite": &"split"})),
 		]),
@@ -478,10 +478,10 @@ static func stages() -> Array:
 		#      do you get to the flag?
 		S("응원전 — 깃발은 셋, 올 때마다 단장부터 찾아라", [
 			W(STAND, col(GRUNT, 4, -150, -385, 95) + at(GRUNT, -150, -5, {"elite": &"steel"}) + row(GRUNT, 3, -385, 95, {}, 40) + at(GRUNT, -55, -270) + at(BANNER, 40, -270) + at(GRUNT, 135, -270)
-				+ row(GRUNT, 3, -170, 95, {}, 40), {"left": 4, "time": 20.0}),
+				+ row(GRUNT, 3, -170, 95, {}, 40), {"left": 3, "time": 22.0}),
 			W(SIDES, pair(SNIPER, 238, -210) + pair(BOMBER, 235, 20) + pair(GRUNT, 235, 110), {"left": 2, "time": 12.0}),
 			W(RIGHT, at(BANNER, 225, -200) + at(DRUMMER, 120, -270, {"elite": &"swift"}) + at(DRUMMER, 120, -130) + col(GRUNT, 3, 20, -310, 110), {"left": 4, "time": 18.0}),
-			W(SIDES, pair(BAND, 235, -60) + pair(GRUNT, 235, -190) + pair(GRUNT, 235, 60), {"left": 2, "time": 14.0}),
+			W(SIDES, pair(BAND, 235, -60) + pair(GRUNT, 235, -190) + pair(SNEEZER, 235, 60), {"left": 2, "time": 14.0}),
 			W(LEFT, at(BANNER, -225, -200) + col(SHIELD, 2, -120, -270, 140, {"elite": &"steel"}) + col(GRUNT, 3, -20, -310, 110), {"left": 4, "time": 20.0}),
 			W(TOP, row(GRUNT, 5, -320, 112) + at(DRUMMER, 0, -200, {"elite": &"volatile"}) + pair(SPLITTER, 180, -200)),
 		]),
@@ -489,7 +489,7 @@ static func stages() -> Array:
 		#      one at each corner. Asks: come in under one eye, so that the other has to look over the nose. Then two elastic
 		#      bands at once.
 		S("벽에 그린 얼굴 — 두 눈 앞에 서지 말고 한쪽 눈 밑으로 파고들어라", [
-			W(STAND, row(SLIME, 5, -415, 95) + pair(EYE, 108, -320) + at(ROLY, 0, -245) + pair(BOMBER, 215, -245) + arc(GRUNT, 5, 0, -255, 170, 50, 130) + pair(GRUNT, 172, -165, {"elite": &"swift"}), {"left": 4, "time": 24.0}),
+			W(STAND, row(SLIME, 5, -415, 95) + pair(EYE, 108, -320) + at(ROLY, 0, -245) + pair(BOMBER, 215, -245) + arc(GRUNT, 5, 0, -255, 170, 50, 130) + pair(GRUNT, 172, -165, {"elite": &"swift"}), {"left": 2, "time": 26.0}),
 			W(SIDES, pair(BAND, 235, -210) + pair(BAND, 235, 20) + pair(GRUNT, 235, -95), {"left": 2, "time": 16.0}),
 			W(TOP, pair(PINWHEEL, 150, -300) + at(SPLITTER, 0, -330, {"elite": &"swift"}) + row(GRUNT, 4, -190, 120), {"left": 4, "time": 18.0}),
 			W(SIDES, pair(STALKER, 235, -130, {"elite": &"swift"}) + pair(BOMBER, 235, 0) + pair(GRUNT, 235, 100), {"left": 2, "time": 14.0}),
@@ -502,19 +502,20 @@ static func stages() -> Array:
 			W(STAND, at(SHAMAN, -220, -385) + at(DRUMMER, 220, -375, {"elite": &"steel"}) + at(SHIELD, -220, -70) + at(ROLY, 220, -70, {"elite": &"swift"}) + at(SUMO, 0, -225)
 				+ row(SLIME, 2, -385, 146) + row(SLIME, 2, -70, 146) + pair(SLIME, 220, -278) + pair(SLIME, 220, -170) + pair(GRUNT, 110, -305) + pair(GRUNT, 110, -145), {"left": 4, "time": 26.0}),
 			W(SIDES, pair(SLINGER, 240, -340) + pair(BOMBER, 235, -70) + pair(BULB, 232, 30) + pair(GRUNT, 235, -200), {"left": 4, "time": 14.0}),
-			W(TOP, row(TRAIN, 5, -335, 100) + pair(ROLY, 170, -210) + at(DRUMMER, 0, -210), {"left": 4, "time": 18.0}),
-			W(SIDES, pair(SNIPER, 238, -240) + pair(GRUNT, 235, -110) + pair(GRUNT, 235, -10) + pair(GRUNT, 235, 80), {"left": 4, "time": 14.0}),
-			W(TOP, at(HEALER, 0, -395) + at(SHIELD, 0, -190, {"elite": &"steel"}) + pair(SPLITTER, 130, -290) + pair(GRUNT, 220, -200), {"left": 4, "time": 16.0}),
+			W(TOP, row(TRAIN, 5, -335, 100) + pair(SLIME, 170, -210) + at(DRUMMER, 0, -210), {"left": 4, "time": 18.0}),
+			W(SIDES, pair(SNIPER, 238, -240) + pair(GRUNT, 235, -90) + pair(THIEF, 235, 50), {"left": 4, "time": 14.0}),
+			W(TOP, at(HEALER, 0, -395) + at(SHIELD, 0, -190, {"elite": &"steel"}) + pair(SPLITTER, 130, -290), {"left": 2, "time": 16.0}),
 			W(SIDES, pair(BAND, 235, -160) + pair(GRUNT, 235, 20, {"elite": &"swift"})),
 		]),
-		# 50 — boss stage, the end of the alley: a crown of bodies, four high points, two stones, a band of blobs along the bottom, and
-		#      in the middle of it the big brother's big brother. Then the whole street in its turn, a wrestler and a train among them.
+		# 50 — boss stage, the end of the alley: a crown of bodies with three points, two stones, a band of blobs along the bottom, and
+		#      under it the big brother's big brother. Then the whole street in its turn, a wrestler and a train among
+		#      them, and at the very end three of the first blades he ever met, grown up.
 		S("큰형님의 큰형님 — 온 골목이 모였다, 한 놈씩 끝까지", [
-			W(STAND, champ(BRUTE, 0, -225, &"", "큰형님의 큰형님", {"hp_mul": 6.2, "size": 1.3}) + pair(ROLY, 235, -385) + pair(ROLY, 82, -400) + pair(GRUNT, 158, -305) + pair(DRUMMER, 225, -195) + row(SLIME, 6, -75, 90), {"left": 4, "time": 26.0}),
+			W(STAND, champ(BRUTE, 0, -225, &"", "큰형님의 큰형님", {"hp_mul": 4.8, "size": 1.3}) + pair(GRUNT, 235, -385) + at(ROLY, 0, -410) + pair(GRUNT, 118, -305) + pair(SLIME, 60, -358) + pair(DRUMMER, 225, -195) + row(SLIME, 5, -75, 105), {"left": 4, "time": 26.0}),
 			W(SIDES, pair(BAND, 235, -60) + pair(SLINGER, 240, -340), {"left": 3, "time": 16.0}),
-			W(TOP, at(HEALER, 0, -395) + at(BANNER, 0, -270) + row(GRUNT, 4, -180, 92) + pair(GRUNT, 230, -180, {"elite": &"swift"}), {"left": 4, "time": 18.0}),
+			W(TOP, at(HEALER, 0, -395) + at(BANNER, 0, -270) + row(GRUNT, 3, -180, 130), {"left": 3, "time": 16.0}),
 			W(SIDES, at(STALKER, -235, -150, {"elite": &"swift"}) + at(STALKER, 235, -150) + pair(BOMBER, 235, 30), {"left": 3, "time": 14.0}),
-			W(TOP, at(SUMO, 0, -340) + row(TRAIN, 5, -210, 92), {"left": 3, "time": 20.0}),
-			W(SIDES, pair(PINWHEEL, 228, -200) + pair(ROLY, 232, -50, {"elite": &"steel"})),
+			W(TOP, at(SUMO, 0, -340) + row(TRAIN, 4, -210, 92), {"left": 3, "time": 20.0}),
+			W(TOP, at(GRUNT, 0, -230, {"elite": &"steel"}) + at(GRUNT, -120, -310, {"elite": &"swift"}) + at(GRUNT, 120, -310, {"elite": &"volatile"})),
 		]),
 	]
