@@ -134,7 +134,7 @@ class Toy extends Node2D:
 	## The soft mark it makes on the floor, smaller the higher it is.
 	func shade(rx: float, high: float = 0.0) -> void:
 		var k := 1.0 - 0.45 * clampf(high / 120.0, 0.0, 1.0)
-		Ink.ellipse(self, Vector2.ZERO, rx * k, rx * 0.32 * k, Pal.a(Pal.DARK, 0.14))
+		Brush.shade(self, Vector2.ZERO, rx * k, rx * 0.32 * k, Pal.a(Pal.DARK, 0.14))
 
 	## A drawing standing up, squashed by `sq` (x wide, y tall) about the point it stands on.
 	func pic(art: Brush.Art, frame: int, at: Vector2, r: float, sq: Vector2 = Vector2.ONE, turn: float = 0.0, col: Color = Color(0, 0, 0, 0), mode: int = Brush.PLAIN) -> void:

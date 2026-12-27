@@ -99,7 +99,7 @@ static func draw_chalk(c: PrismsToys.Chalk, acc: Color) -> void:
 
 static func draw_crayon(c: PrismsToys.Crayon, acc: Color) -> void:
 	var f := int(G.t * 11.0) % 3 if c.busy > 0.2 else int(G.t * 3.0) % 3
-	Ink.ellipse(c, Vector2(0.0, 0.0), 9.0, 3.0, Pal.a(Pal.DARK, 0.14))
+	Brush.shade(c, Vector2(0.0, 0.0), 9.0, 3.0, Pal.a(Pal.DARK, 0.14))
 	var shake := sin(G.t * 38.0) * 2.4 * c.busy
 	var up := Vector2(shake, -c.z)
 	if c.z > 0.0:
@@ -232,7 +232,7 @@ static func _figure(ci: CanvasItem, job: Job, fig: Rig.Joints) -> void:
 ## Under the two of them: his shadow. Over them comes the face (see draw_copy_face).
 static func draw_copy_floor(c: PrismsToys.Copy) -> void:
 	if c.show_i >= 0:
-		Ink.ellipse(c, Vector2.ZERO, 15.0, 5.0, Pal.a(Pal.DARK, 0.14))
+		Brush.shade(c, Vector2.ZERO, 15.0, 5.0, Pal.a(Pal.DARK, 0.14))
 
 
 static func draw_copy_face(ci: CanvasItem, c: PrismsToys.Copy) -> void:
@@ -310,7 +310,7 @@ const DUCK_SIZE := 18.0
 
 static func draw_duck(k: PrismsToys.Duck, acc: Color) -> void:
 	var r := DUCK_SIZE * k.size
-	Ink.ellipse(k, Vector2.ZERO, r * 0.62, r * 0.2, Pal.a(Pal.DARK, 0.14))
+	Brush.shade(k, Vector2.ZERO, r * 0.62, r * 0.2, Pal.a(Pal.DARK, 0.14))
 	var up := Vector2(0.0, -k.z)
 	if k.mode == PrismsToys.Duck.EGG:
 		var u := k.t / PrismsToys.DUCK_HATCH
@@ -386,7 +386,7 @@ static func draw_returned(pr: Projectile) -> void:
 	var c := Vector2(0.0, -pr.height)
 	var d := pr.vel.normalized()
 	var acc := pr.world.player.job_accent()
-	Ink.ellipse(pr, Vector2.ZERO, 8.0, 3.0, Pal.a(Pal.DARK, 0.14))
+	Brush.shade(pr, Vector2.ZERO, 8.0, 3.0, Pal.a(Pal.DARK, 0.14))
 	Brush.line(pr, A_DAB, 0, int(pr.age * 20.0) % 3, c - d * minf(46.0, pr.travelled), c, 15.0, acc)
 	Brush.put(pr, A_WAD, int(pr.age * 24.0) % 3, 0, c, Vector2.from_angle(pr.age * 16.0), 10.0, acc)
 
@@ -441,7 +441,7 @@ static func draw_rock(k: PrismsToys.Rock, acc: Color) -> void:
 		_stone(k, k.no, 1, Vector2(sin(G.t * 90.0) * 2.0, 0.0), Vector2(r, 0.0), Vector2(0.0, r), acc)
 		return
 	var u := minf(k.t / PrismsToys.STONE_FLY, 1.0)
-	Ink.ellipse(k, Vector2.ZERO, 26.0 * (0.45 + 0.55 * u), 9.0 * (0.45 + 0.55 * u), Pal.a(Pal.DARK, 0.18))
+	Brush.shade(k, Vector2.ZERO, 26.0 * (0.45 + 0.55 * u), 9.0 * (0.45 + 0.55 * u), Pal.a(Pal.DARK, 0.18))
 	var c := Vector2(0.0, -k.z - 8.0)
 	# what it leaves in the air: up it goes with a stroke under it, down with one over it
 	if u < 0.34:
@@ -484,7 +484,7 @@ static func draw_top(k: PrismsToys.Top, acc: Color) -> void:
 		var side := 1.0 if k.vel.x >= 0.0 else -1.0
 		var tip := side * (PI * 0.56 + 0.22 * sin(u * 20.0) * (1.0 - u)) * Mx.ease(Mx.E.OUT_BACK, clampf(u * 4.0, 0.0, 1.0))
 		var s := r * (1.0 - smoothstep(0.82, 1.0, u))
-		Ink.ellipse(k, Vector2(side * r * 0.9, 1.0), s * 1.1, s * 0.32, Pal.a(Pal.DARK, 0.16))
+		Brush.shade(k, Vector2(side * r * 0.9, 1.0), s * 1.1, s * 0.32, Pal.a(Pal.DARK, 0.16))
 		var lie := Vector2.from_angle(tip) * s
 		Brush.stamp(k, A_TOP, 3, 0, Vector2(0.0, -s * 0.45 * absf(sin(tip))), lie, -lie.orthogonal(), acc)
 		return
@@ -492,7 +492,7 @@ static func draw_top(k: PrismsToys.Top, acc: Color) -> void:
 	var up := 22.0 * sin(k.hop * PI * 0.5)
 	# the slower it turns, the wider it staggers
 	var a := k.lean + sin(k.t * lerpf(9.0, 6.0, slow)) * lerpf(0.05, 0.52, slow * slow)
-	Ink.ellipse(k, Vector2(0.0, 1.0), r * 0.72, r * 0.24, Pal.a(Pal.DARK, 0.18))
+	Brush.shade(k, Vector2(0.0, 1.0), r * 0.72, r * 0.24, Pal.a(Pal.DARK, 0.18))
 	if k.since < 0.5:
 		var back := -k.vel.normalized()
 		Brush.line(k, A_STREAK, 0, 0, back * (r * (2.6 - k.since * 3.0)) + Vector2(0.0, -r), Vector2(0.0, -r), r * 0.9, Pal.DARK)
@@ -649,13 +649,13 @@ static func draw_rocket(k: PrismsToys.Firework, acc: Color) -> void:
 		var u := _pop(k.t / 0.16)
 		var burn := clampf(k.lit / PrismsToys.ROCKET_FUSE, 0.0, 1.0)
 		var shake := sin(G.t * 70.0) * 0.06 * burn
-		Ink.ellipse(k, Vector2.ZERO, 11.0, 4.0, Pal.a(Pal.DARK, 0.2))
+		Brush.shade(k, Vector2.ZERO, 11.0, 4.0, Pal.a(Pal.DARK, 0.2))
 		var d := Vector2.from_angle(shake) * r
 		Brush.stamp(k, A_ROCKET, int(G.t * 14.0) % 2 if burn > 0.0 else 4, 0, Vector2(0.0, 3.0), d, -d.orthogonal() * u, acc)
 		return
 	var up := Vector2.from_angle(k.way)
 	var nose := Vector2(0.0, -k.z)
-	Ink.ellipse(k, Vector2.ZERO, 12.0, 4.5, Pal.a(Pal.DARK, 0.18))
+	Brush.shade(k, Vector2.ZERO, 12.0, 4.5, Pal.a(Pal.DARK, 0.18))
 	var back := up.orthogonal() * -1.0
 	Brush.line(k, A_STREAK, 0, int(G.t * 20.0), nose + back * (40.0 + 110.0 * minf(k.up * 5.0, 1.0)), nose - back * 30.0, 20.0, Pal.DARK)
 	Brush.stamp(k, A_ROCKET, 2 + int(G.t * 18.0) % 2, 0, nose, up * r, back * r, acc)

@@ -343,6 +343,47 @@ def kept(fn, k):
     return lambda f, v: Kept(fn(f, v), k)
 
 
+
+# --- the great pan ---------------------------------------------------------------------------------------------------------------
+from toys_cards import sm, at
+
+
+def bigpan(f, v):
+    """The great pan of the toss lies on the floor in front of him, 1 = half its width: lying · it rings from the blow. 0 the pan, 1 the
+    wok of the awakened. Its floor stays light, because they lie in it in ink. (col = iron, or what glows)"""
+    p = Page(290, 210, 700 + 4 * v + f, (138, 84), 100)
+    T = lambda q: at(p, q, 0, 0)
+    b = (0, 5)[f]                                       # how far its rim is bent
+    d = (34, 58)[v]
+    if v:                                               # (the second ear of the wok)
+        p.stroke(T([(88, -14), (118, -26), (132, -8), (120, 10), (92, 12)]), 9, INK, press=[(0, 1), (1, 1)], n=60)
+    side = [(-100, 0 + b), (-90, 14 + d * .5), (-62, 28 + d * .86), (0, 36 + d), (62, 28 + d * .86), (90, 14 + d * .5), (100, 0 - b), (0, 20)]
+    p.shape(sm(T(side), 10, (0, 6)), COL, 8)
+    p.poly(sm(T([(-93, 14), (-60, 34 + d * .3), (0, 42 + d * .36), (60, 34 + d * .3), (93, 14), (50, 34), (0, 40), (-50, 34)]), 9, (0, 4)), INK)
+    p.stroke(T([(-70, 30 + d * .55), (-46, 34 + d * .74), (-18, 37 + d * .84)]), 7.5, WHT, .3, .5, n=40)
+    rim = [(-101, 0 + b), (-76, -29), (0, -45 - b), (76, -29), (101, 0 - b), (76, 30), (0, 45 + b), (-76, 30)]
+    p.shape(sm(T(rim), 11), WHT, 8.5)
+    p.shape(sm(T([(x * .86, y * .8 + 1) for x, y in rim]), 11), COL, 5)
+    p.stroke(T([(-62, -4), (-48, -19), (-18, -27)]), 8.5, WHT, .3, .5, n=40)
+    p.stroke(T([(56, 14), (40, 21), (22, 24)]), 4.5, INK, .3, .5, n=24)
+    if f:                                               # what the iron does then
+        for x, y, u, w in ((-116, -22, -132, -34), (-104, -36, -114, -52), (106, -34, 118, -50), (0, -54, 1, -72)):
+            p.stroke(T([(x, y), (u, w)]), 8, INK, press=[(0, 1), (1, .5)], n=14)
+        p.stroke(T([(-22, 6), (-6, 0), (8, 8), (26, 1)]), 5, INK, .2, .3, n=30)
+    else:
+        p.stroke(T([(-14, 8), (4, 11), (20, 8)]), 4, INK, .3, .5, n=24)
+    return p
+
+
+def bighandle(f, v):
+    """Its handle, from the fist to the rim."""
+    p = Page(210, 44, 720)
+    p.stroke([(8, 22), (60, 21), (130, 23), (206, 22)], 31, INK, press=[(0, .9), (.1, 1), (.5, .74), (1, .92)], rough=.02, n=90)
+    p.stroke([(62, 18), (100, 18.5), (150, 20)], 5, WHT, .3, .5, n=40)
+    p.blot((24, 22), 6, WHT, .06)
+    return p
+
+
 BOOK = {
     "hit": (kept(hit, 0.62), 5, 2, False),
     "swing": (kept(swing, 0.85), 4, 2, True),
@@ -354,4 +395,6 @@ BOOK = {
     "start": (start, 3, 2, False),
     "stop": (stop, 3, 2, False),
     "miss": (miss, 3, 2, False),
+    "bigpan": (bigpan, 2, 2, False),
+    "bighandle": (bighandle, 1, 1, True),
 }

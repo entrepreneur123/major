@@ -378,6 +378,31 @@ def kept(fn, k):
     return lambda f, v: Kept(fn(f, v), k)
 
 
+
+# --- what he throws ----------------------------------------------------------------------------------------------------------------
+from toys_cards import sm, at
+
+
+def throwstar(f, v):
+    """The throwing star, 1 = from its middle to a point: four hooked blades round a hole, ink all round."""
+    p = Page(104, 104, 700, None, 36)
+    def way(g):
+        o = []
+        for i in range(4):
+            for a, u, w in ((0, 1, 1.6), (.2, .66, 1.1), (.62, .42, 1), (1.12, .44, 1), (1.42, .68, 1.1)):
+                q = TAU * i / 4 + a
+                o.append((math.cos(q) * (36 * u + g * w), math.sin(q) * (36 * u + g * w)))
+        return sm(at(p, o), 7, (0, 5, 10, 15))
+    p.poly(way(5.4), INK)
+    p.poly(way(0), COL)
+    for i in range(4):                                  # the light on its edges
+        a = TAU * i / 4
+        p.stroke([(p.c[0] + math.cos(a + .1) * 27, p.c[1] + math.sin(a + .1) * 27), (p.c[0] + math.cos(a + .5) * 16, p.c[1] + math.sin(a + .5) * 16)], 4, WHT, .3, .5, n=14)
+    p.blot(p.c, 8.4, INK, .05)
+    p.blot(p.c, 5, WHT, .06)
+    return p
+
+
 BOOK = {
     "hit": (kept(hit, 0.6), 5, 2, False),
     "swing": (kept(swing, 0.78), 4, 2, True),
@@ -391,4 +416,5 @@ BOOK = {
     "start": (start, 3, 2, False),
     "stop": (kept(stop, .85), 3, 2, False),
     "miss": (kept(miss, .8), 3, 2, False),
+    "throwstar": (throwstar, 1, 1, False),
 }

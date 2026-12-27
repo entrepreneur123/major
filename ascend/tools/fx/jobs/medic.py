@@ -532,6 +532,42 @@ def at(q, fn):
     return lambda f, v: Kept(fn(f, v), q)
 
 
+
+# --- the bottle he throws ----------------------------------------------------------------------------------------------------------
+from toys_cards import sm, at as put
+from cards_b import _within
+
+BU = 2.6
+
+
+def flask(f, v):
+    """A bottle of his, half full, its bottom down, in the game's own px (BU of them here): the medicine swings to one side · to the
+    other. 0 round, 1 a slim one with a label, 2 pointed: another one each time."""
+    p = Page(110, 140, 800 + 4 * v + f, (55, 74), BU)
+    T = lambda q: put(p, q, 0, 0, 0, BU)
+    s = (-1, 1)[f]
+    o = (((-3.2, -13), (-3.2, -6.6), (-8, -3), (-10.4, 3), (-9, 9), (-4, 12.6), (4, 12.6), (9, 9), (10.4, 3), (8, -3), (3.2, -6.6), (3.2, -13)),
+         ((-3, -13), (-3, -8.6), (-6.8, -6), (-7.4, 0), (-7.2, 12.6), (7.2, 12.8), (7.4, 0), (6.8, -6), (3, -8.6), (3, -13)),
+         ((-3, -13), (-3, -6), (-6.4, 2), (-11.4, 10), (-9.6, 13), (9.6, 13), (11.4, 10), (6.4, 2), (3, -6), (3, -13)))[v]
+    o = sm(T(o), 8, ((0, 11), (0, 4, 5, 9), (0, 9))[v])
+    p.shape(o, WHT, 6.2)
+
+    def fill():
+        y = (1.4, -2.6, 3.6)[v]
+        p.poly(sm(T([(-16, 26), (-16, y - 4.4 * s), (-5, y - 1.8 * s), (4, y + 1.8 * s), (16, y + 4.4 * s), (16, 26)]), 7, (0, 1, 4, 5)), COL)
+        p.blot(T([(3 * s, y + 5.4)])[0], 2.6, WHT, .1)
+        p.blot(T([(-1.6 * s, y + 8.4)])[0], 2.0, WHT, .1)
+    _within(p, o, fill)
+    if v == 1:                                          # (a cross on it: to be taken as needed)
+        p.shape(sm(T([(-7.4, 2.4), (7.4, 2), (7.4, 9.4), (-7.4, 9.8)]), 6, (0, 1, 2, 3)), WHT, 4)
+        p.stroke(T([(0, 3.6), (0, 8.2)]), 4.6, INK, press=[(0, 1), (1, 1)], n=12)
+        p.stroke(T([(-2.6, 5.9), (2.6, 5.9)]), 4.6, INK, press=[(0, 1), (1, 1)], n=12)
+    else:
+        p.stroke(T([(-5.8, 3.4), (-4.6, -.6)] if v == 0 else [(-6.4, 8), (-3.6, 2.4)]), 4.4, WHT, .3, .5, n=14)
+    p.shape(sm(T([(-3.8, -12.4), (3.8, -12.4), (4.4, -17), (-4.4, -17)]), 6, (0, 1, 2, 3)), INK, 4)
+    return p
+
+
 BOOK = {
     "hit": (at(0.8, hit), 5, 2, False),
     "jab": (at(0.75, jab), 3, 1, True),
@@ -550,4 +586,5 @@ BOOK = {
     "fount": (at(0.56, fount), 4, 1, False),
     "start": (at(0.72, start), 3, 1, False),
     "stop": (at(0.7, stop), 3, 1, False),
+    "flask": (flask, 2, 3, False),
 }

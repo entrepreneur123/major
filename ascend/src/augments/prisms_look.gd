@@ -280,7 +280,7 @@ static func fx_orbit_hit(p: Player, e: Enemy, dir: Vector2) -> void:
 ## A saw's disc runs round him, spinning on itself.
 static func draw_blade(b: Prisms.OrbitBlade, acc: Color) -> void:
 	var up := Vector2(0.0, -BLADE_LIFT)
-	Ink.ellipse(b, Vector2.ZERO, 11.0, 4.0, Pal.a(Pal.DARK, 0.14))
+	Brush.shade(b, Vector2.ZERO, 11.0, 4.0, Pal.a(Pal.DARK, 0.14))
 	Brush.arc(b, A_WHIR, int(G.t * 14.0) % 2, 0, up - Vector2(cos(b.ang), sin(b.ang)) * b.orbit_r, b.orbit_r + 1.0, b.ang - 0.78, b.ang - 0.14, 20.0, acc)
 	Brush.put(b, A_SAW, int(G.t * 24.0) % 3, 0, up, Vector2.from_angle(floorf(G.t * 8.0) * (TAU / 9.0)), 19.0, acc)
 
@@ -472,7 +472,7 @@ static func fx_bounce(p: Player, from: Vector2, to: Vector2, sec: float) -> void
 # --- 작은 새: 새 ---
 
 static func draw_bird(b: PrismsMore.Bird, acc: Color) -> void:
-	Ink.ellipse(b, Vector2.ZERO, 10.0, 3.4, Pal.a(Pal.DARK, 0.13))
+	Brush.shade(b, Vector2.ZERO, 10.0, 3.4, Pal.a(Pal.DARK, 0.13))
 	var f := float(b.facing)
 	var no := int(b.wing / (PI * 0.5)) % 4
 	if b.diving:
@@ -515,7 +515,7 @@ static func draw_bowl(pr: Projectile, acc: Color) -> void:
 	k *= 1.0 - 0.75 * clampf((pr.travelled - pr.max_range + 34.0) / 34.0, 0.0, 1.0)
 	var c := Vector2(0.0, -30.0 * k - 3.0 * absf(sin(pr.age * 13.0)))
 	var back := minf(pr.travelled, 74.0)
-	Ink.ellipse(pr, Vector2.ZERO, 26.0 * k, 7.0 * k, Pal.a(Pal.DARK, 0.16))
+	Brush.shade(pr, Vector2.ZERO, 26.0 * k, 7.0 * k, Pal.a(Pal.DARK, 0.16))
 	if back > 8.0:
 		Brush.line(pr, B_STREAK, 0, 0, c - d * (34.0 * k + back) + Vector2(0, -12), c - d * 26.0 * k + Vector2(0, -12), 13.0, Pal.DARK)
 		Brush.line(pr, B_STREAK, 1, 0, c - d * (34.0 * k + back * 0.7) + Vector2(0, 9), c - d * 26.0 * k + Vector2(0, 9), 11.0, acc)

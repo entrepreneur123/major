@@ -11,6 +11,7 @@ const FOLLOW := 260.0                # px a second the spot may move after its b
 
 var dead: bool = false
 var start_h: float = 60.0            # height of the hand it leaves
+var kind: int = 0                    # which bottle it is (Look.bottle)
 var on_land: Callable = Callable()
 
 var _from: Vector2 = Vector2.ZERO
@@ -61,4 +62,4 @@ func _draw() -> void:
 	Brush.put(self, Brush.art(&"medic", &"spot"), int(_t * 11.0) % 3, 0, _to - position, Vector2.RIGHT, lerpf(60.0, 34.0, u), Pal.MEDIC)
 	# end over end, a little stretched along its way at both ends of the arc
 	var down := Vector2.DOWN.rotated(_way * (_t * 15.0 + 0.6))
-	Look.bottle(self, Vector2(0.0, -_h - 8.0), down, 1.12)
+	Look.bottle(self, Vector2(0.0, -_h - 8.0), down, 1.12, kind)

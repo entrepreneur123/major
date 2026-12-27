@@ -636,6 +636,176 @@ def blow(f, v):
     return p
 
 
+# --- the launcher ------------------------------------------------------------------------------------------------------------
+# What stands beside him and barks: out of what lay about, another one each time (hand: 0 a crate, 1 a bucket, 2 a piece of
+# stove pipe). In parts, because they jump, turn and fall one by one (carp_gun.gd). Drawn in the game's own px: 1 = one px of
+# the world, U of them here (so it lies on the axes of the game as it is).
+from toys_cards import sm, at
+from cards_a import _eye
+
+U = 2.25
+GLW = 6.4
+
+
+def _part(w, h, seed, c):
+    p = Page(w, h, seed, c, U)
+    return p, lambda q: at(p, q, 0, 0, 0, U)
+
+
+def _look(p, T, x, y, r, mood):
+    """Its one eye, and what it thinks of you."""
+    q = T([(x, y)])[0]
+    e = (q[0] - p.c[0], q[1] - p.c[1])
+    if mood == 1:                                       # it has just fired
+        _eye(p, e[0], e[1], r * U * .95, "squint", 1)
+    elif mood == 3:                                     # its time is up
+        _eye(p, e[0], e[1], r * U * .8, "out")
+    else:
+        _eye(p, e[0], e[1], r * U * (1.12 if mood == 2 else 1), "wide", .5 if mood == 0 else .2, .1)
+    if mood < 2:                                        # the brow of a dog that has not been fed
+        d = 2.2 if mood else 0
+        p.stroke(T([(x - r * 1.5, y - r * 1.75 + d), (x + r * .2, y - r * 1.2 + d), (x + r * 1.7, y - r * .5 + d)]), 3.2 * U, INK, .25, .3, n=26)
+
+
+def gun_head(f, v):
+    """The part that aims, along +x, the pin it turns on in the middle, the muzzle 38 px ahead: at rest · it has just spat, all of
+    it pushed together · it stretches again · done for."""
+    p, T = _part(230, 150, 2200 + 10 * v + f, (96, 80))
+    m = (38, 30, 41, 37)[f]                             # where the muzzle ends
+    b = (0, -2.5, 1.5, 0)[f]                            # how far the body gives
+    fat = (0, 1.6, -.8, .6)[f]
+    if v == 0:                                          # a crate: a pipe through it, two battens, the lid does not shut
+        p.shape(sm(T([(10, -5.4), (m - 7, -5), (m - 7, 5), (10, 5.4)]), 6, (0, 1, 2, 3)), WHT, GLW)
+        p.shape(sm(T([(m - 7.5, -8.4 - fat), (m - 1, -8.8 - fat), (m, 0), (m - .8, 8.8 + fat), (m - 7.5, 8.4 + fat), (m - 8.6, 0)]), 8, (0, 1, 3, 4)), COL, GLW)
+        x0, x1, h = -21 + b * .6, 16 + b, 11.4 + fat
+        p.poly_ink(T([(x0, -h + .6), (x1 - 2, -h - 1), (x1, h - 1), (x0 + 1, h + .4)]), WHT, GLW)
+        for y in (-3.4, 4.4):
+            p.stroke(T([(x0 + 7, y + .5), (-2, y), (x1 - 7, y - .4)]), 1.7 * U, INK, .2, .3, n=30)
+        for x in (x0 + 3.6, x1 - 4.6):
+            p.poly_ink(T([(x - 3.2, -h - .6), (x + 2.8, -h - 1), (x + 3.4, h), (x - 2.6, h + .6)]), COL, GLW * .72)
+            for y in (-h + 4, h - 3.6):
+                p.blot(T([(x, y)])[0], 1.1 * U, WHT, .1)
+        if f == 3:
+            p.poly_ink(T([(-15, -14), (12, -21), (13, -17), (-14, -10)]), WHT, GLW * .8)
+        _look(p, T, -.6 + b, -1.2, 5.0, f)
+    elif v == 1:                                        # a bucket on its side: what comes out of it comes out of its mouth
+        w = 13.4 + fat
+        s = (0, 5, -3, 4)[f]                            # (its handle swings after it)
+        p.stroke(T([(10 + b, 5), (2 + s, w + 10), (-7 + s, w + 8), (-9 + b, 7)]), 1.9 * U, INK, press=[(0, 1), (1, 1)], n=60)
+        p.shape(sm(T([(-20 + b * .4, -8.4), (-22 + b * .4, 0), (-20 + b * .4, 8.6), (-4 + b, 11), (13 + b, w), (15 + b, 0), (13 + b, -w), (-4 + b, -10.8)]), 8, (0, 2, 4, 6)), COL, GLW)
+        p.shape(sm(T([(11 + b, -w - 1), (16.6 + b, -w), (18.4 + b, 0), (16.6 + b, w), (11 + b, w + 1), (13 + b, 0)]), 8, (0, 4)), WHT, GLW * .85)
+        p.shape(sm(T([(15 + b, -5), (m - 5, -4.6), (m - 5, 4.6), (15 + b, 5)]), 6, (0, 1, 2, 3)), WHT, GLW * .9)
+        p.shape(sm(T([(m - 6.4, -7), (m - .6, -7.4), (m, 0), (m - .6, 7.4), (m - 6.4, 7), (m - 7.4, 0)]), 8, (0, 1, 3, 4)), INK, GLW * .5)
+        p.stroke(T([(-15, -5.4), (-9, -7.2)]), 2.4 * U, WHT, .3, .5, n=16)
+        _look(p, T, 1 + b, -1.4, 5.2, f)
+    else:                                               # a stove pipe: its elbow still on, a funnel for a muzzle
+        k = (0, 2.5, -1.5, 5)[f]
+        p.shape(sm(T([(-8, 6.6), (-19, 6.4), (-27, 0), (-28 - k * .5, -12), (-28.6 - k, -18), (-15.6 - k, -19), (-15 - k * .4, -11), (-13, -7), (-7, -6.8)]), 7, (4, 5)), WHT, GLW)
+        p.shape(sm(T([(-31 - k, -22), (-13.6 - k, -23), (-13.4 - k, -18), (-31 - k, -17)]), 6, (0, 1, 2, 3)), COL, GLW * .8)
+        p.shape(sm(T([(-12, -7.4 - fat), (24 + b, -7.4 - fat), (24 + b, 7.4 + fat), (-12, 7.4 + fat)]), 6, (0, 1, 2, 3)), WHT, GLW)
+        for x in (-9, 17 + b):
+            p.shape(sm(T([(x - 2.4, -9 - fat), (x + 2.2, -9.2 - fat), (x + 2.8, 0), (x + 2.4, 9.2 + fat), (x - 2.2, 9 + fat), (x - 3, 0)]), 7, (0, 1, 3, 4)), COL, GLW * .75)
+        p.shape(sm(T([(22 + b, -5.6), (m - 5, -9.4), (m, -13.4), (m + 1.4, 0), (m, 13.6), (m - 5, 9.4), (22 + b, 5.6)]), 8, (0, 2, 4, 6)), COL, GLW)
+        p.stroke(T([(m - 2.6, -8), (m - 1.4, 0), (m - 2.6, 7.6)]), 2.2 * U, WHT, .3, .3, n=26)
+        _look(p, T, 4 + b, -.6, 4.8, f)
+    return p
+
+
+def _held(p, T, x, y, lean, l):
+    """A nail that sticks out of something: its foot at (x, y), its head up. All ink: so small, a contour would make a mushroom of it."""
+    a = math.radians(lean)
+    d, n = (math.sin(a), -math.cos(a)), (math.cos(a), math.sin(a))
+    g = lambda u, w: (x + d[0] * u + n[0] * w, y + d[1] * u + n[1] * w)
+    p.stroke(T([g(0, 0), g(l, 0)]), 2.9 * U, INK, press=[(0, .8), (1, 1)], n=20)
+    p.stroke(T([g(l + 1, -4.6), g(l + 1.6, 0), g(l + .8, 4.6)]), 3.5 * U, INK, press=[(0, .8), (.5, 1), (1, .8)], n=24)
+
+
+# which nails are left, full first: (x, how far it leans, how far it looks out)
+LEFT = (((-8, -27, 11), (-3, -8, 16), (3, 12, 11.5), (7.6, 31, 14.5)), ((-6, -18, 11), (1.4, 5, 14), (7.4, 29, 9.5)), ((2.6, 17, 10),), ())
+
+
+def gun_hopper(f, v):
+    """What the nails are in, its foot in the middle of the page: full · two thirds · one third · empty. 0 a wooden funnel, 1 an old
+    boot (it stands as long as there is something in it), 2 a jam jar."""
+    p, T = _part(150, 170, 2240 + 10 * v + f, (70, 130))
+    lv = (1.0, .66, .33, 0)[f]
+    if v == 0:
+        for x, a, l in LEFT[f]:
+            _held(p, T, x * .95, -13, a, l)
+        o = [(-13.4, -17.4), (13, -16.6), (8.6, 1), (-8.8, 1)]
+        p.poly_ink(T(o), WHT, GLW)
+        if lv:
+            y = -16.4 * lv
+            w = 8.8 + 4.4 * lv
+            p.poly(T([(-w, y - .6), (w - .4, y + .4), (8.6, 1), (-8.8, 1)]), COL)
+            p.stroke(T([(-w + .4, y), (0, y + .8), (w - .6, y + .3)]), 1.5 * U, INK, .1, .1, n=30)
+        p.stroke(T([(-13.6, -16.8), (0, -17.4), (13.2, -16.4)]), 3.0 * U, INK, press=[(0, .9), (1, 1)], n=30)
+    elif v == 1:
+        sag = (0, .22, .5, 1.0)[f]
+        x, y = -4 - 11 * sag, -21 + 6.5 * sag           # where its top has got to
+        for q, a, l in LEFT[f]:
+            _held(p, T, x + q * .62, y + 3, a * .8 - 20 * sag, l * .95)
+        p.shape(sm(T([(-11, -1), (-11.4 - 2 * sag, -9), (x - 7.6, y + 1.6), (x + 6.6, y - .8 - 2 * sag), (3.4 - 2 * sag, -11.6), (9, -9), (15.4, -6.4), (17, -1)]), 8, (0, 2, 3, 7)), COL, GLW)
+        p.shape(sm(T([(x - 9, y + 2.6), (x + 7, y - 2.2 - 2 * sag), (x + 8.2, y + 1.6 - 1.6 * sag), (x - 7.6, y + 6.4)]), 6, (0, 1, 2, 3)), WHT, GLW * .8)
+        p.shape(sm(T([(-12.4, -2), (3, -1.4), (17.6, -2.4), (17.4, 2.4), (4, 2), (2, 1), (-2, 3), (-12.2, 3)]), 6, (0, 2, 3, 4, 7)), INK, GLW * .4)
+        for i in (0, 1):
+            p.stroke(T([(3.4 - 2.4 * sag + i * 3.6, -12.6 + i * 2.8), (-.6 - 2.4 * sag + i * 3.6, -9.4 + i * 2.6)]), 2.0 * U, WHT, .2, .3, n=14)
+    else:
+        for x, a, l in LEFT[f]:
+            _held(p, T, x * .8, -18, a * .8, l * .92)
+        p.shape(sm(T([(-9, -19), (9, -19), (9.4, -15.6), (12.4, -12), (12, -1.4), (8, 1.6), (-8, 1.6), (-12, -1.4), (-12.6, -12), (-9.4, -15.6)]), 7, (0, 1)), WHT, GLW)
+        if lv:
+            y = 1 - 15.4 * lv
+            p.poly(sm(T([(-11.6, y), (-3, y + 1.8), (5, y - .8), (11.4, y + 1), (11.6, -1.6), (7.8, 1.4), (-7.8, 1.4), (-11.6, -1.6)]), 6, (0, 3)), COL)
+            for i in range(int(round(5 * lv))):         # (they lie in it any way they like)
+                a = (18, -30, 62, -8, 40)[i]
+                c = ((-4, -2.4), (4.6, -4.4), (-5.4, -7.4), (3.4, -9.4), (-1, -12.4))[i]
+                g = (math.cos(math.radians(a)) * 4, math.sin(math.radians(a)) * 4)
+                p.stroke(T([(c[0] - g[0], c[1] - g[1]), (c[0] + g[0], c[1] + g[1])]), 1.6 * U, INK, press=[(0, 1), (1, .5)], n=14)
+        p.shape(sm(T([(-10.6, -21.4), (10.4, -21.8), (10.8, -17.6), (-10.8, -17.2)]), 6, (0, 1, 2, 3)), WHT, GLW * .8)
+        p.stroke(T([(7.8, -10), (8.6, -5.6)]), 2.0 * U, WHT, .3, .4, n=14)
+    return p
+
+
+def gun_leg(f, v):
+    """One leg, from the pin it hangs on along +x to its foot 42 px on: a slat · a broom, its bristles down · the leg of a chair."""
+    p, T = _part(150, 70, 2280 + v, (20, 35))
+    if v == 0:
+        p.poly_ink(T([(-3, -2.9), (41, -3.5), (42.6, 3.1), (-3, 2.6)]), WHT, GLW * .9)
+        p.stroke(T([(9, -.6), (20, .7), (31, -.2)]), 1.7 * U, INK, .3, .5, n=30)
+        p.blot(T([(37.4, .2)])[0], 1.2 * U, INK, .1)
+    elif v == 1:
+        p.poly_ink(T([(-3, -1.7), (31, -1.7), (31, 1.7), (-3, 1.7)]), WHT, GLW * .85)
+        p.shape(sm(T([(30, -3.4), (35, -4.8), (43, -8), (41.6, -3), (43.4, 0), (41.6, 3.4), (42.6, 7.6), (35, 4.8), (30, 3.4)]), 6, (0, 2, 3, 4, 5, 6, 8)), COL, GLW * .8)
+        p.poly_ink(T([(28, -3.7), (31.6, -3.9), (31.6, 3.9), (28, 3.7)]), WHT, GLW * .6)
+    else:
+        p.shape(sm(T([(-3, -2.9), (8, -3.8), (12, -2.2), (20, -3.7), (32, -2.0), (34.6, -4.2), (38.6, -4), (40, -1.9), (43, -3), (43, 3), (40, 1.9), (38.6, 4), (34.6, 4.2), (32, 2.0), (20, 3.7), (12, 2.2), (8, 3.8), (-3, 2.9)]), 6, (0, 17)), WHT, GLW * .9)
+        p.poly(sm(T([(34.8, -3.8), (38.4, -3.7), (38.4, 3.7), (34.8, 3.8)]), 6), COL)
+        p.stroke(T([(12, -2), (12.6, 0), (12, 2.2)]), 1.6 * U, INK, .2, .2, n=14)
+    return p
+
+
+def gun_bit(f, v):
+    """What else comes off when it goes: the end of a slat · a spring · a nail that has had it · a nut."""
+    p, T = _part(110, 90, 2300 + f, (55, 45))
+    if f == 0:
+        snapped(p, p.c, 21 * U, 8 * U, .1, GLW * .8, WHT, COL)
+    elif f == 1:
+        q = [(-13, 1)]
+        for i in range(5):
+            q += [(-10 + 5 * i, -6), (-7.4 + 5 * i, 6)]
+        q += [(14, -5)]
+        p.stroke(T(q), 2.3 * U, INK, press=[(0, 1), (1, 1)], n=170)
+    elif f == 2:
+        nail(p, p.c, 21 * U, .2, 3.6 * U, GLW * .75, .9, 2.8)
+    else:
+        a = np.linspace(0, TAU, 7)[:-1] + .2
+        p.poly_ink(T([(math.cos(t) * 7.4, math.sin(t) * 6.6) for t in a]), COL, GLW * .8)
+        p.blot((p.c[0] + 1, p.c[1] + 1), 3.6 * U, INK, .08)
+        p.blot(p.c, 2.4 * U, WHT, .08)
+    return p
+
+
 BOOK = {
     "hit": (_kept(.64, hit), 5, 2, False),
     "start": (_kept(.6, start), 3, 2, False),
@@ -651,4 +821,8 @@ BOOK = {
     "plane": (_kept(.6, plane), 4, 1, False),
     "blow": (_kept(.5, blow), 3, 1, False),
     "deckrun": (_kept(.7, deckrun), 4, 1, True),
+    "gun_head": (gun_head, 4, 3, False),
+    "gun_hopper": (gun_hopper, 4, 3, False),
+    "gun_leg": (gun_leg, 1, 3, False),
+    "gun_bit": (gun_bit, 4, 1, False),
 }

@@ -50,13 +50,6 @@ static var BARREL_U: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
 	Vector2(31.8, 0.0), Vector2(31.2, 4.8), Vector2(28.8, 7.1), Vector2(22.0, 7.7), Vector2(9.0, 7.9), Vector2(-1.0, 7.8), Vector2(-6.4, 7.1), Vector2(-8.6, 4.8),
 ]), 2)
 
-# --- the bottle: x = across, y = down, px from its middle -----------------------------------------------------
-static var BOTTLE_U: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
-	Vector2(-3.6, -12.6), Vector2(3.8, -12.8), Vector2(3.6, -6.6), Vector2(9.0, -1.4), Vector2(10.0, 6.0),
-	Vector2(6.4, 11.6), Vector2(0.2, 12.8), Vector2(-6.2, 11.8), Vector2(-10.2, 6.2), Vector2(-8.8, -1.6), Vector2(-3.4, -6.4),
-]), 3)
-const BOTTLE_LEVEL := 0.6
-
 # --- the bag of the sub job: x = across, y = down ---------------------------------------------------------------
 static var BAG_U: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
 	Vector2(-9.4, -7.0), Vector2(0.0, -8.0), Vector2(9.2, -7.2), Vector2(10.4, 0.6), Vector2(9.2, 8.4),
@@ -171,19 +164,11 @@ static func _barrel(ci: CanvasItem, o: Vector2, d: Vector2, n: Vector2, s: float
 	Ink.form(ci, BARREL_U, o, bx, by, Color(0, 0, 0, 0), Pal.DARK, LINE * s, Vector2(11.0, 0.0))
 
 
-## A round bottle, half full. `down` is the way its bottom points.
-static func bottle(ci: CanvasItem, c: Vector2, down: Vector2, k: float, lw: float = LINE) -> void:
-	var by := down * k
-	var bx := Vector2(down.y, -down.x) * k
-	Ink.form(ci, BOTTLE_U, c, bx, by, Pal.LIGHT, Pal.DARK, 0.0, Vector2(0.0, 1.0), 1)
-	var n := BOTTLE_U.size()
-	if _clip.size() != n:
-		_clip.resize(n)
-	for i in n:
-		_clip[i] = Vector2(BOTTLE_U[i].x, maxf(BOTTLE_U[i].y, BOTTLE_LEVEL))
-	Ink.form(ci, _clip, c, bx, by, Pal.MEDIC, Pal.DARK, 0.0, Vector2(0.0, 6.0), 1)
-	Ink.form(ci, BOTTLE_U, c, bx, by, Color(0, 0, 0, 0), Pal.DARK, lw, Vector2(0.0, 1.0))
-	Ink.stroke(ci, c - by * 14.6 - bx * 2.6, c - by * 14.6 + bx * 2.8, 5.0 * k, Pal.DARK)
+static var A_FLASK := Brush.art(&"medic", &"flask")
+
+## A bottle, half full, and what is in it swings. `down` is the way its bottom points, `kind` which of the three it is (it wraps).
+static func bottle(ci: CanvasItem, c: Vector2, down: Vector2, k: float, kind: int) -> void:
+	Brush.stamp(ci, A_FLASK, int(G.t * 9.0) % 2, kind, c, Vector2(down.y, -down.x) * k, down * k, Pal.MEDIC)
 
 
 ## One drop, `r` px fat, flying (or falling) along `way`: three brush drawings that go round, so it trembles.

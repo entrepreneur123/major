@@ -106,7 +106,7 @@ const TIP := [
 func _draw() -> void:
 	var s := 1.32 if big else 1.0
 	var sh := clampf(1.0 - height / 200.0, 0.4, 1.0) * s
-	Ink.ellipse(self, Vector2.ZERO, 14.0 * sh, 5.0 * sh, Pal.COURT_MID)
+	Brush.shade(self, Vector2.ZERO, 14.0 * sh, 5.0 * sh, Pal.COURT_MID)
 	# the fuse: it blinks faster as it runs down, and the thing swells and shivers just before it goes
 	var rate := 14.0
 	var late := 0.0

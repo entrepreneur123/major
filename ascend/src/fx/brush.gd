@@ -388,3 +388,12 @@ static func arc(ci: CanvasItem, a: Art, frame: int, hand: int, c: Vector2, r: fl
 		var dv := Vector2(cos(ang), sin(ang) * sq)
 		_to(ci, c + dv * ro, c + dv * ri, dt * float(i), i == 0)
 		ang += (a1 - a0) * dt
+
+
+static var _shade: Art = null
+
+## The shadow under something that is off the floor: one dry smudge round `c`, `rx` / `ry` its half axes.
+static func shade(ci: CanvasItem, c: Vector2, rx: float, ry: float, col: Color) -> void:
+	if _shade == null:
+		_shade = art(&"base", &"shade")
+	stamp(ci, _shade, 0, 0, c, Vector2(rx, 0.0), Vector2(0.0, ry * 3.2), col, FLAT)

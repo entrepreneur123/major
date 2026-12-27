@@ -376,7 +376,14 @@ var _car_grow: float = 0.0
 var _car_sq: float = 0.0
 var _car_tilt: float = 0.0
 var _car_kx: float = 1.0
-var _car_spin: float = 0.0
+var _car_spin: float = 0.0            # px its wheels have rolled
+var _rides: int = 0                   # how often he has driven: each time in something else (looks only)
+var _kind: int = 0
+var _paint: Color = Pal.DRIVER
+var _bob: float = 0.0                 # its body on its springs: px down, and how far its nose hangs (rad)
+var _bob_v: float = 0.0
+var _nose: float = 0.0
+var _nose_v: float = 0.0
 var _riding: bool = false
 var _dir: Vector2 = Vector2.RIGHT
 var _way_now: Vector2 = Vector2.ZERO  # looks only: the way the car runs right now (zero = it turns or stands: no wind)
@@ -911,6 +918,13 @@ func _best_line(from: Vector2, none: Vector2) -> Vector2:
 func _car_in(p: Player) -> void:
 	_car = true
 	_car_spin = 0.0
+	_kind = Look.RACER if _awake() and not _legacy_mode else _rides % Look.KINDS
+	_paint = Look.CAR_COLS[_rides % Look.CAR_COLS.size()]
+	_rides += 1
+	_bob = -5.0
+	_bob_v = 0.0
+	_nose = 0.0
+	_nose_v = 1.6
 	_from = p.position
 	_to = _stop_at(p.position, _dir)
 	Sfx.play(&"hit_heavy", 0.6, 0.8)
@@ -919,6 +933,7 @@ func _car_in(p: Player) -> void:
 
 func _car_go(p: Player) -> void:
 	_riding = true
+	_nose_v -= 2.6
 	Sfx.play(&"cannon_far", 0.8, 1.5)
 	Sfx.play(&"swing_heavy", 0.9, 0.7)
 	G.haptic(2)
@@ -931,13 +946,15 @@ func _car_update(p: Player, f: float, dt: float) -> void:
 	var legs := int(p.act.get("legs_n", 1))
 	var stop := T_GO + T_RIDE * float(legs) + T_TURN * float(legs - 1)
 	_tail_k = smoothstep(T_CAR, T_CAR + 0.10, t) * (1.0 - smoothstep(stop + T_OUT * 0.2, stop + T_OUT * 0.42, t))
-	_car_grow = clampf((t - T_CAR) / 0.07, 0.0, 1.0)
+	_car_grow = clampf((t - T_CAR) / 0.09, 0.0, 1.0)
 	_car_sq = 0.0
+	_springs(minf(dt, 0.034))
 	_car_kx = lerpf(1.0, 0.74, absf(_dir.y))
 	if t < T_GO:
-		# it drops onto its wheels, dips as he falls into the seat, crouches before the start
+		# it comes rolling in under him, dips as he falls into the seat, crouches before the start
 		_car_sq = 0.16 * sin(clampf((t - T_CAR) / 0.09, 0.0, 1.0) * PI) - 0.20 * sin(clampf((t - 0.19) / 0.09, 0.0, 1.0) * PI)
 		_car_tilt = 0.0
+		_car_spin = -80.0 * (1.0 - _car_grow) * (1.0 - _car_grow)
 		return
 	var u0 := (t - T_GO) / T_RIDE
 	var way := 1.0
@@ -976,12 +993,20 @@ func _car_update(p: Player, f: float, dt: float) -> void:
 		_car_sq += 0.03 * sin(t * 70.0)
 
 
+## The body gives and swings back: at the start its nose comes up, at the brake it goes down (looks only).
+func _springs(dt: float) -> void:
+	_bob_v -= (_bob * 900.0 + _bob_v * 15.0) * dt
+	_bob += _bob_v * dt
+	_nose_v -= ((_nose + (0.035 if _riding else 0.0)) * 420.0 + _nose_v * 11.0) * dt
+	_nose = clampf(_nose + _nose_v * dt, -0.11, 0.11)
+
+
 func _drive(p: Player, a: Vector2, b: Vector2, u: float, dt: float) -> void:
 	var was := p.position
 	var e := lerpf(u, u * u * (3.0 - 2.0 * u), 0.6)
 	p.position = Mx.clamp_to_rect(a.lerp(b, clampf(e, 0.0, 1.0)), Cfg.ARENA, Cfg.ARENA_PAD)
 	var way := (b - a).normalized() if a.distance_squared_to(b) > 1.0 else _dir
-	_car_spin += was.distance_to(p.position) / Look.CAR_WHEEL_R
+	_car_spin += was.distance_to(p.position)
 	_ram(p, was, p.position + way * 26.0, way)
 	if dt > 0.0 and int(p.act_t * 60.0) % 5 == 0:
 		_fx_trail(p, way)
@@ -1018,6 +1043,8 @@ func _ram(p: Player, a: Vector2, b: Vector2, way: Vector2) -> void:
 
 func _car_brake(p: Player) -> void:
 	_riding = false
+	_nose_v += 3.0
+	_bob_v += 60.0
 	if not _legacy_mode or _leg_gear:
 		_shift(p, _top())
 	Sfx.play(&"slash", 0.6, 0.55)
@@ -1041,13 +1068,19 @@ func _seat() -> Vector2:
 	return Look.RACER_SEAT if _awake() and not _legacy_mode else Look.CAR_SEAT
 
 
-func _car_basis() -> Transform2D:
-	var g := _car_grow
-	var k := lerpf(0.35, 1.0, 1.0 - (1.0 - g) * (1.0 - g))
-	var sy := 1.0 + _car_sq
+## The road under it: where its wheels are.
+func _car_road() -> Transform2D:
+	var g := 1.0 - (1.0 - _car_grow) * (1.0 - _car_grow)
+	var k := lerpf(0.5, 1.0, g)
 	var c := cos(_car_tilt)
 	var s := sin(_car_tilt)
-	return Transform2D(Vector2(c, s) * k * _car_kx / sqrt(sy), Vector2(-s, c) * k * sy, Vector2.ZERO)
+	return Transform2D(Vector2(c, s) * k * _car_kx, Vector2(-s, c) * k, Vector2(-80.0 * (1.0 - g), 0.0))
+
+
+## Its body, and he with it.
+func _car_basis() -> Transform2D:
+	var sy := 1.0 + _car_sq
+	return _car_road() * Transform2D(Vector2(1.0, _nose) / sqrt(sy), Vector2(-_nose, 1.0) * sy, Vector2(0.0, _bob))
 
 
 func _car_pose(p: Player, f: float, out: PackedFloat32Array) -> void:
@@ -1068,7 +1101,7 @@ func _car_pose(p: Player, f: float, out: PackedFloat32Array) -> void:
 		var s := _car_basis() * _seat()
 		out[Rig.ROOT_X] = s.x
 		out[Rig.ROOT_Y] = Rig.STAND_H + s.y
-		out[Rig.ROT] = rad_to_deg(_car_tilt)
+		out[Rig.ROT] = rad_to_deg(_car_tilt + _nose)
 	if _legacy_mode and p.job != null:
 		out[Rig.WEAPON_F] = p.job.stance[Rig.WEAPON_F]
 		out[Rig.WEAPON_B] = p.job.stance[Rig.WEAPON_B]
@@ -1220,7 +1253,7 @@ func legacies() -> Array[Dictionary]:
 		},
 		{
 			"id": &"car", "kind": "skill", "name": "자동차 돌진", "desc": "차를 타고 들이받는다. 220%, 쿨 13초",
-			"detail": "화면 폭의 4/5쯤 안에 적이 있어야 쓴다. 미는 쪽으로, 안 밀면 적이 많은 쪽으로 화면 폭의 7/10쯤 달린다. 차 안에서는 맞지 않는다.",
+			"detail": "화면 폭의 4/5쯤 안에 적이 있어야 쓴다. 미는 쪽으로, 안 밀면 적이 많은 쪽으로 화면 폭의 7/10쯤까지 달리고, 벽 앞에서 멈춘다. 차 안에서는 맞지 않는다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"car"),
 		},
 	]
@@ -1394,7 +1427,7 @@ func _draw_tyre(ci: CanvasItem, j: Rig.Joints, hero: bool, behind: bool) -> void
 			spin += _set_spin
 		elif _tail_k > 0.0:
 			# between his hands and the tail it goes low behind his back, never past his face
-			var tail := _car_basis() * (Look.RACER_TAIL if awake else Look.CAR_TAIL)
+			var tail := _car_basis() * Look.CAR_TAIL[_kind]
 			var low := tail.lerp(Vector2(30.0, -48.0), 1.0 - _tail_k)
 			c = low.lerp(c, smoothstep(0.65, 1.0, 1.0 - _tail_k))
 			back = c.x < 6.0
@@ -1444,19 +1477,19 @@ func _draw_speed(ci: CanvasItem, _j: Rig.Joints) -> void:
 
 func _draw_car_back(ci: CanvasItem) -> void:
 	var t := _car_basis()
-	var racer := _awake() and not _legacy_mode
+	var racer := _kind == Look.RACER
 	var p := G.player
 	# (up or down the court it would lie along the tyre mark like a second one: there the mark alone tells it)
 	if _riding and p != null and absf(_way_now.x) > 0.4:
 		var d := Vector2(_way_now.x * float(p.facing), _way_now.y)
 		var b := t * Vector2(0.0, -32.0) - d * lerpf(26.0, 92.0 if racer else 76.0, absf(d.x))
 		Brush.line(ci, A_WIND, int(G.t * 15.0) % 3, 0, b - d * 150.0, b, 74.0, Pal.DRIVER)
-	Look.car_back(ci, racer, t.origin, t.x, t.y)
+	Look.car_back(ci, _kind, _paint, t)
 
 
 func _draw_car_front(ci: CanvasItem) -> void:
-	var t := _car_basis()
-	Look.car_front(ci, _awake() and not _legacy_mode, t.origin, t.x, t.y, _car_spin)
+	var bump := _bob > 1.6 or (_riding and int(G.t * 13.0) % 3 == 0)
+	Look.car_front(ci, _kind, _paint, _car_basis(), _car_road(), bump, _car_spin, _riding)
 
 
 func _leg_car_back(ci: CanvasItem, _j: Rig.Joints) -> void:
@@ -1579,6 +1612,8 @@ func _fx_trail(p: Player, d: Vector2) -> void:
 
 ## (the bumper itself is his hit mark: this is only what it does to the floor)
 func _fx_ram(e: Enemy, d: Vector2) -> void:
+	_bob_v -= 110.0
+	_nose_v -= 1.5
 	_scuff(e.position, 1.0 if d.x >= 0.0 else -1.0, 34.0)
 
 
@@ -1611,20 +1646,20 @@ func _fx_brake(p: Player, d: Vector2) -> void:
 
 ## He is out: the car drives off on its own and is gone in its own smoke.
 func _fx_gone(p: Player) -> void:
-	var awake := _awake() and not _legacy_mode
 	var at := p.position
 	var f := float(p.facing)
 	_smoke(at + Vector2(-f * 44.0, -10.0), -f, 56.0, 0.34)
-	G.fx.custom(_draw_gone.bind(awake, at, f, _car_spin), 0.2, true)
+	G.fx.custom(_draw_gone.bind(_kind, _paint, at, f, _car_spin), 0.32, true)
 
 
-static func _draw_gone(ci: CanvasItem, t: float, awake: bool, at: Vector2, f: float, spin: float) -> void:
-	var k := 1.0 - t * t
-	if k < 0.5:
-		return                       # (smaller than this its stripe would be all that is left of it)
-	var o := at + Vector2(f * 110.0 * t, -4.0 * sin(t * PI))
-	Look.car_back(ci, awake, o, Vector2(f * k, 0.0), Vector2(0.0, k))
-	Look.car_front(ci, awake, o, Vector2(f * k, 0.0), Vector2(0.0, k), spin + t * 9.0)
+static func _draw_gone(ci: CanvasItem, t: float, kind: int, col: Color, at: Vector2, f: float, spin: float) -> void:
+	var x := 230.0 * t * (0.3 + 0.7 * t)
+	var k := 1.0 - t * t * t
+	var road := Transform2D(Vector2(f * k, 0.0), Vector2(0.0, k), at + Vector2(f * x, 0.0))
+	var nose := -0.10 * sin(minf(t * 1.5, 1.0) * PI)
+	var body := road * Transform2D(Vector2(1.0, nose), Vector2(-nose, 1.0), Vector2(0.0, -1.5 * sin(t * 24.0)))
+	Look.car_back(ci, kind, col, body)
+	Look.car_front(ci, kind, col, body, road, int(t * 9.0) % 3 == 1, spin + x, true)
 
 
 func _fx_cine_begin(_p: Player) -> void:
@@ -1652,11 +1687,11 @@ func _fx_cine_car(p: Player) -> void:
 
 static func _draw_through(ci: CanvasItem, t: float, at: Vector2, f: float) -> void:
 	var o := at + Vector2(f * lerpf(-560.0, 620.0, t), 0.0)
-	var bx := Vector2(f * 1.7, 0.0)
-	var by := Vector2(0.0, 1.5)
+	var road := Transform2D(Vector2(f * 1.7, 0.0), Vector2(0.0, 1.5), o)
+	var body := road * Transform2D(Vector2.RIGHT, Vector2.DOWN, Vector2(0.0, 1.6 * sin(t * 50.0)))
 	Brush.line(ci, A_WIND, int(t * 8.0) % 3, 0, o + Vector2(-f * 430.0, -52.0), o + Vector2(-f * 118.0, -48.0), 128.0, Pal.DRIVER)
-	Look.car_back(ci, true, o, bx, by)
-	Look.car_front(ci, true, o, bx, by, t * 40.0)
+	Look.car_back(ci, Look.RACER, Pal.DRIVER, body)
+	Look.car_front(ci, Look.RACER, Pal.DRIVER, body, road, int(t * 12.0) % 3 == 1, t * 690.0, true)
 
 
 ## A doughnut round the winner: three marks of three sizes that do not close.

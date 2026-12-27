@@ -302,6 +302,196 @@ def kept(k, fn):
     return small
 
 
+# --- what he drives ------------------------------------------------------------------------------------------------------------
+# Another one each time (hand: 0 his small car, 1 a van, 2 a scooter, 3 the racer of the awakened), in two layers with him
+# between them; the wheels are pictures of their own, because they stay on the ground and turn. Drawn in the game's own px:
+# x forward, y down from the ground under the middle (driver_look.gd has the wheels, the seat, the tail), U of them here.
+from toys_cards import sm, at
+from cards_a import _eye
+
+U = 2.25
+CLW = 6.6
+
+
+def _bay(w, h, seed, c):
+    p = Page(w, h, seed, c, U)
+    return p, lambda q: at(p, q, 0, 0, 0, U)
+
+
+def _lamp(p, T, x, y, r, f, dx=.5, dy=.1):
+    """Its lamp is its eye: open, and pressed shut where it bumps."""
+    q = T([(x, y)])[0]
+    e = (q[0] - p.c[0], q[1] - p.c[1])
+    p.blot((q[0], q[1]), r * U + 4.4, INK, .05)
+    p.blot(q, r * U, WHT, .05)
+    _eye(p, e[0], e[1], r * U * .92, "squint" if f else "wide", 1 if f else dx, dy)
+
+
+def _arch(p, T, x, y, r):
+    """The dark over a wheel, that the body can rise from."""
+    p.poly(sm(T([(x - r, -7.6), (x - r * .86, y - r * .55), (x, y - r), (x + r * .86, y - r * .55), (x + r, -7.6)]), 7, (0, 4)), INK)
+
+
+def car(f, v):
+    """The front layer: driving · it bumps (all of it pushed together, the lamp shut)."""
+    p, T = _bay(460, 270, 900 + 10 * v + f, (222, 240))
+    d = 2.6 * f                                         # how far the top gives
+    if v == 0:                                          # round everywhere: a bath with a bonnet
+        p.shape(sm(T([(-71, -17), (-76, -19), (-75, -10), (-62, -8), (-60, -14)]), 6), WHT, CLW * .8)
+        o = T([(-60, -9), (-69, -24 + d), (-62, -40 + d), (-44, -47 + d), (-28, -44 + d), (-19, -35 + d), (2, -33 + d), (12, -41 + d), (36, -42 + d), (58, -35 + d), (70, -21), (64, -9)])
+        p.shape(sm(o, 8, (0, 11)), COL, CLW)
+        p.poly(sm(T([(-65, -21 + d), (-20, -18 + d), (20, -19 + d), (66, -20 + d), (62, -10.4), (-59, -10.4)]), 8, (0, 3, 4, 5)), WHT)
+        p.stroke(T([(-65, -21.4 + d), (-20, -18.4 + d), (20, -19.4 + d), (66, -20.4 + d)]), 1.9 * U, INK, .1, .1, n=70)
+        p.stroke(T([(-19, -33 + d), (-21, -20 + d), (-18, -10)]), 1.7 * U, INK, .1, .3, n=30)            # the door
+        p.stroke(T([(3, -31.6 + d), (6, -20 + d), (3, -10)]), 1.7 * U, INK, .1, .3, n=30)
+        p.stroke(T([(-14, -26 + d), (-8, -26.4 + d)]), 2.4 * U, WHT, .2, .2, n=14)
+        p.stroke(T([(-57, -32 + d), (-50, -39 + d), (-42, -41 + d)]), 3.0 * U, WHT, .3, .5, n=24)
+        p.stroke(T([(20, -36.6 + d), (32, -36.6 + d)]), 2.8 * U, WHT, .3, .5, n=20)
+        _arch(p, T, -39, -13, 16.8)
+        _arch(p, T, 41, -13, 16.8)
+        p.shape(sm(T([(62, -13), (74, -14.6 + f), (77, -10 + f), (73, -6 + f), (60, -6)]), 6), WHT, CLW * .8)
+        _lamp(p, T, 60, -31 + d, 6.4, f)
+    elif v == 1:                                        # a loaf on wheels, and somebody has already bitten a corner off
+        o = T([(-64, -8), (-67, -50), (-63 + d, -88 + d), (-52, -99 + d), (-10, -101 + d), (18, -98 + d), (30, -88 + d), (43, -60 + d), (62, -53 + d), (70, -40 + d), (71, -8)])
+        p.shape(sm(o, 8, (0, 10)), WHT, CLW)
+        p.poly(sm(T([(-65, -43 + d), (-20, -41 + d), (30, -42 + d), (68, -43 + d), (69, -9.6), (-62, -9.6)]), 8, (0, 3, 4, 5)), COL)
+        p.stroke(T([(-66, -43.4 + d), (-20, -41.4 + d), (30, -42.4 + d), (69, -43 + d)]), 1.9 * U, INK, .1, .1, n=70)
+        p.stroke(T([(-57, -90 + d), (-20, -93 + d), (14, -91 + d)]), 2.2 * U, COL, .2, .3, n=50)
+        win = sm(T([(-31, -86 + d), (10, -87 + d), (21, -83 + d), (32, -58 + d), (28, -51 + d), (-30, -50 + d)]), 7, (0, 3, 4, 5))
+        p.poly_ink(win, OFF, CLW * .9)
+        p.stroke(T([(-34, -46 + d), (-35, -28 + d), (-33, -11)]), 1.7 * U, INK, .1, .3, n=30)              # the door
+        p.stroke(T([(-27, -36 + d), (-19, -36.4 + d)]), 2.6 * U, WHT, .2, .2, n=14)
+        p.shape(sm(T([(-58, -84 + d), (-41, -86 + d), (-40, -56 + d), (-58, -55 + d)]), 6, (0, 1, 2, 3)), INK, 2)
+        p.stroke(T([(-54, -64 + d), (-46, -76 + d)]), 2.6 * U, WHT, .3, .3, n=16)
+        _arch(p, T, -40, -12.5, 16)
+        _arch(p, T, 42, -12.5, 16)
+        p.shape(sm(T([(60, -14), (76, -15.6 + f), (79, -10.4 + f), (75, -5.6 + f), (58, -6)]), 6), WHT, CLW * .8)
+        _lamp(p, T, 62, -34 + d, 6.6, f, .3, .35)
+        p.stroke(T([(53.6, -40.6 + d), (63, -42.4 + d), (71, -38 + d)]), 3.0 * U, INK, .2, .2, n=20)      # it would rather sleep
+    elif v == 2:                                        # a scooter: he sits on it as in an armchair
+        p.stroke(T([(-34, -40 + d), (-54, -43 + d), (-70, -41 + d)]), 3.4 * U, INK, .2, .1, n=30)        # the rack
+        p.stroke(T([(46, -46 + d), (53, -26), (57, -11)]), 4.4 * U, INK, press=[(0, 1), (1, 1)], n=30)
+        o = T([(-2, -11), (-20, -8.6), (-55, -9), (-63, -22 + d), (-56, -36 + d), (-38, -36 + d), (-20, -25 + d), (-4, -21 + d), (4, -15)])
+        p.shape(sm(o, 8, (0,)), COL, CLW)
+        p.stroke(T([(-53, -29 + d), (-42, -31 + d), (-32, -27 + d)]), 2.8 * U, WHT, .3, .5, n=24)
+        p.shape(sm(T([(-46, -36 + d), (-38, -40 + d), (-20, -30 + d), (0, -26 + d), (5, -21 + d), (-4, -18.6 + d), (-22, -22 + d)]), 7), WHT, CLW * .85)
+        p.shape(sm(T([(-10, -13), (32, -12.6), (32, -7), (-10, -6.6)]), 6, (0, 1, 2, 3)), INK, 2)
+        p.shape(sm(T([(29, -7), (31, -28 + d * .5), (38, -47 + d), (45, -51 + d), (48, -45 + d), (43, -26 + d * .5), (39, -7)]), 8, (0, 6)), COL, CLW)
+        p.stroke(T([(36, -30 + d * .5), (40, -42 + d)]), 2.6 * U, WHT, .3, .5, n=18)
+        p.shape(sm(T([(42, -20), (50, -27), (63, -25), (72, -13), (66, -14), (57, -20)]), 7, (0, 3)), COL, CLW * .85)
+        p.stroke(T([(46, -50 + d), (34, -55 + d), (22, -53 + d)]), 3.6 * U, INK, press=[(0, .8), (.6, 1), (1, 1.2)], n=30)
+        p.stroke(T([(41, -53 + d), (38, -66 + d), (43, -73 + d)]), 1.8 * U, INK, .1, .1, n=26)            # (its mirror)
+        p.shape(sm(T([(38, -72 + d), (47, -78 + d), (50, -73 + d), (43, -69 + d)]), 6), WHT, CLW * .7)
+        _lamp(p, T, 52, -47 + d, 6.2, f)
+        p.stroke(T([(-52, -12), (-66, -8), (-76, -11 + f)]), 3.6 * U, INK, press=[(0, .7), (1, 1)], n=30)
+    else:                                               # the racer: all nose, and what it thinks of the others painted on it
+        d *= .7
+        p.stroke(T([(-66, -34 + d), (-62, -20)]), 4.4 * U, INK, 0, 0, n=14)
+        p.shape(sm(T([(-88, -49 + d), (-55, -51 + d), (-52, -44 + d), (-86, -40 + d)]), 7, (0, 1, 2, 3)), COL, CLW)
+        p.shape(sm(T([(-91, -56 + d), (-83, -57 + d), (-80, -36 + d), (-90, -34 + d)]), 6, (0, 1, 2, 3)), WHT, CLW * .8)
+        o = T([(-70, -7), (-77, -22), (-70, -31 + d), (-46, -34 + d), (-28, -29 + d), (0, -28 + d), (14, -34 + d), (46, -30 + d), (78, -21), (95, -11), (92, -6), (0, -4.6)])
+        p.shape(sm(o, 8, (0, 10)), WHT, CLW)
+        p.poly(sm(T([(-73, -19), (-36, -17 + d), (6, -20 + d), (40, -21 + d), (52, -18), (44, -12), (0, -11), (-70, -11)]), 8, (0, 7)), COL)
+        for i in range(4):                              # its pipes
+            x = -4 + i * 8.4
+            p.stroke(T([(x + 3, -24 + d), (x - 1, -17 + d), (x - 6, -14 + d + f)]), 3.0 * U, INK, press=[(0, .8), (1, 1.1)], n=18)
+        g = 3.4 if f else 0
+        p.poly_ink(T([(68, -9.0), (93.6, -10.4), (90, -4.6 + g), (69, -4.2 + g)]), INK, 3)                # teeth
+        for x in (73, 79.6, 86):
+            p.poly(T([(x - 3, -9.6), (x + 3.4, -9.8), (x + .4, -5.0)]), WHT)
+        q = T([(69, -16.6)])[0]
+        _eye(p, q[0] - p.c[0], q[1] - p.c[1], 4.4 * U, "squint" if f else "wide", 1 if f else .6, .1)
+        p.stroke(T([(60, -25.4), (69, -22.6), (77, -17.6)]), 3.0 * U, INK, .2, .3, n=24)
+        _arch(p, T, -50, -16, 20)
+        _arch(p, T, 43, -14, 17.4)
+    return p
+
+
+def car_in(f, v):
+    """The back layer: what is behind him."""
+    p, T = _bay(300, 250, 950 + v, (140, 235))
+    if v == 0:                                          # the screen, his seat
+        p.shape(sm(T([(8, -38), (3.6, -52), (5, -59), (10.6, -58), (21, -47), (24, -38)]), 7, (0, 5)), WHT, CLW * .85)
+        p.shape(sm(T([(-36, -36), (-38, -54), (-32, -60), (-25, -57), (-21, -36)]), 7, (0, 4)), COL, CLW * .85)
+        p.stroke(T([(2, -43), (7.6, -51.6)]), 3.0 * U, INK, .1, .1, n=16)
+    elif v == 1:                                        # the room behind the window (white: he has to be seen in it)
+        p.poly(T([(-34, -90), (24, -90), (38, -58), (32, -44), (-34, -44)]), WHT)
+        p.shape(sm(T([(-28, -44), (-29, -72), (-22, -76), (-16, -72), (-14, -44)]), 7, (0, 4)), COL, CLW * .8)
+        p.stroke(T([(13, -46), (17, -54)]), 3.0 * U, INK, .1, .1, n=16)
+    elif v == 2:
+        p.stroke(T([(-18, -30), (-26, -44), (-24, -56)]), 3.2 * U, INK, .1, .1, n=30)                    # (what his back leans on)
+        p.shape(sm(T([(-29, -58), (-22, -61), (-18, -48), (-24, -44)]), 6), COL, CLW * .8)
+    else:
+        p.shape(sm(T([(10, -30), (6, -40), (8, -46), (19, -42), (30, -30)]), 7, (0, 4)), WHT, CLW * .85)
+        p.shape(sm(T([(-48, -30), (-42, -46), (-34, -52), (-28, -46), (-27, -28)]), 7, (0, 4)), COL, CLW * .85)
+        p.stroke(T([(0, -37), (6, -45)]), 3.0 * U, INK, .1, .1, n=16)
+    return p
+
+
+def _round(p, k, a, b, w, col, dry=.3, tail=.4):
+    """A stroke round the middle, k radii out, from a to b degrees."""
+    p.stroke([(p.c[0] + math.cos(math.radians(a + (b - a) * i / 8)) * k * p.r, p.c[1] + math.sin(math.radians(a + (b - a) * i / 8)) * k * p.r) for i in range(9)], w, col, dry=dry, tail=tail, n=40)
+
+
+def _tread(p, r, n, deep, k=1.0):
+    """The outline of a tyre: fat blocks, no two the same."""
+    q = []
+    for i in range(n):
+        a = TAU * (i + p.rng.uniform(-.1, .1)) / n
+        w = TAU / n
+        o = r * p.rng.uniform(.985, 1.02)
+        q += [(a - w * .33, o * .99), (a + w * .25, o), (a + w * .34, r * deep), (a + w * .58, r * deep)]
+    return [(p.c[0] + math.cos(a) * d * k, p.c[1] + math.sin(a) * d * k) for a, d in q]
+
+
+def tyre_pic(f, v):
+    """The tyre, 1 = its outer radius, from the side: with the light on its wall · with a bare wall (the line of his gears is laid
+    on it) · what is seen of it behind that when it does not lie flat to us: the grooves of its tread. v = the awakened one."""
+    r = (52, 62)[v]
+    p = Page(2 * r + 24, 2 * r + 24, 980 + 4 * v + f, None, r)
+    n = (12, 11)[v]
+    p.poly(_tread(p, r, n, (.93, .88)[v]), INK)
+    if f == 2:
+        for i in range(n * 2):
+            a = TAU * (i + .5) / (n * 2) + p.rng.uniform(-.04, .04)
+            c, s = math.cos(a), math.sin(a)
+            p.stroke([(p.c[0] + (c * u - s * w) * r, p.c[1] + (s * u + c * w) * r) for u, w in ((.7, -.05), (.84, .03), (.97, 0))], r * .085, WHT, .1, .4, n=14)
+        return p
+    if f == 0:
+        for a, b in ((14, 112), (198, 286)):
+            _round(p, .73, a, b, r * (.11 if v == 0 else .13), WHT, .3, .4)
+    p.blot(p.c, r * .5, WHT, .05)
+    if v:                                               # (hers has a star in it)
+        for i in range(5):
+            a = TAU * i / 5 + .3
+            p.stroke([(p.c[0] + math.cos(a) * r * .1, p.c[1] + math.sin(a) * r * .1), (p.c[0] + math.cos(a) * r * .52, p.c[1] + math.sin(a) * r * .52)], r * .13, INK, press=[(0, .6), (1, 1.2)], n=14)
+        p.blot(p.c, r * .15, INK, .06)
+    else:                                               # (something of it has to show how it turns)
+        p.stroke([(p.c[0] - r * .5, p.c[1] + r * .06), (p.c[0], p.c[1] - r * .02), (p.c[0] + r * .5, p.c[1] + r * .03)], r * .12, INK, press=[(0, 1.2), (.5, .8), (1, 1.2)], n=20)
+        p.blot(p.c, r * .16, INK, .06)
+    return p
+
+
+def wheel(f, v):
+    """A wheel of the cars, 1 = its radius: rolling · so fast that its spokes have run together. v = the racer's fat one."""
+    r = (32, 40)[v]
+    p = Page(2 * r + 20, 2 * r + 20, 1000 + 4 * v + f, None, r)
+    p.poly(_tread(p, r, 10, .92 if f == 0 else .97), INK)
+    p.blot(p.c, r * .6, COL if v else WHT, .05)
+    if f == 0:
+        for i in range((3, 5)[v]):
+            a = TAU * i / (3, 5)[v] + .4
+            p.stroke([(p.c[0], p.c[1]), (p.c[0] + math.cos(a) * r * .58, p.c[1] + math.sin(a) * r * .58)], r * .17, INK, press=[(0, .8), (1, 1.1)], n=14)
+        _round(p, .79, 30, 100, r * .09, WHT, .3, .4)
+    else:
+        for a, b, k in ((10, 120, .36), (160, 300, .42), (200, 270, .24)):
+            _round(p, k, a, b, r * .11, INK, .4, .6)
+        _round(p, .79, 20, 160, r * .08, WHT, .4, .6)
+        _round(p, .79, 200, 330, r * .08, WHT, .4, .6)
+    p.blot(p.c, r * .15, INK, .06)
+    return p
+
+
 BOOK = {
     "hit": (kept(.8, hit), 5, 2, False),
     "swing": (kept(.9, swing), 4, 1, True),
@@ -311,4 +501,8 @@ BOOK = {
     "boot": (kept(.8, boot), 4, 1, False),
     "start": (start, 3, 2, False),
     "stop": (stop, 3, 2, False),
+    "car": (kept(.85, car), 2, 4, False),
+    "car_in": (kept(.85, car_in), 1, 4, False),
+    "wheel": (wheel, 2, 2, False),
+    "tyre": (tyre_pic, 3, 2, False),
 }

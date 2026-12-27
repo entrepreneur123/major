@@ -408,7 +408,7 @@ func card_lines() -> Array[String]:
 
 
 func awaken_lines() -> Array[String]:
-	return ["평타마다 그림자가 한 번 더 벤다. 30%", "스킬이 아홉 번 베고, 끝나면 2초간 이동 +25%", "표식이 터질 때마다 스킬 쿨 -0.15초(최대 -2.5초)"]
+	return ["평타마다 그림자가 한 번 더 벤다. 30%", "스킬이 아홉 번 베고, 끝나면 2초간 이동 +25%", "평타로 터진 표식마다 스킬 쿨 -0.15초(최대 -2.5초)"]
 
 
 func win_clip() -> Dictionary:
@@ -1421,6 +1421,7 @@ static var A_GONE := Brush.art(&"ninja", &"gone")
 static var A_SMOKE := Brush.art(&"ninja", &"smoke")
 static var A_POOL := Brush.art(&"ninja", &"pool")
 static var A_GLINT := Brush.art(&"ninja", &"glint")
+static var A_STAR := Brush.art(&"ninja", &"throwstar")
 
 var _look_awake: bool = false         # second blade, split scarf, red eye (from the slam of the cinematic on)
 var _scarf: Rig.Chain
@@ -1896,17 +1897,10 @@ func _fx_smoke(at: Vector2, r: float) -> void:
 	G.fx.play(A_SMOKE, at + Vector2(0.0, -4.0), Vector2.RIGHT, r * 0.74, 0.44, {"col": Pal.NINJA, "under": true})
 
 
-## 표창 in flight: a four-pointed star, hollow in the job's colour, turning.
+## 표창 in flight: a four-pointed star with a hole, turning.
 static func _draw_star(ci: Projectile) -> void:
 	var c := Vector2(0.0, -ci.height)
-	var turn := ci.age * 26.0
-	for k in 4:
-		var d := Vector2.from_angle(turn + PI * 0.5 * float(k))
-		Ink.taper(ci, c, c + d * 14.0, 11.0, 1.4, Pal.NINJA)
-	for k in 4:
-		var d2 := Vector2.from_angle(turn + PI * 0.5 * float(k))
-		Ink.taper(ci, c, c + d2 * 8.0, 5.0, 0.6, Pal.LIGHT)
-	Ink.disc(ci, c, 2.0, Pal.NINJA)
+	Brush.put(ci, A_STAR, 0, 0, c, Vector2.from_angle(ci.age * 26.0), 14.0, Pal.NINJA)
 
 
 # --- fx hooks: 기습 / 표식 ------------------------------------------------------------------------------------

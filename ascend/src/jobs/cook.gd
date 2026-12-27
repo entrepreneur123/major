@@ -986,7 +986,7 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"air", "name": "띄워서 치기", "group": "공", "build": "평타", "rarity": Rarity.RARE,
 			"desc": "두 번째 평타가 띄운다. 뜬 적 피해 +20%",
-			"detail": "0.5초쯤 뜬다. 뜬 적은 평타, 스킬, 유산 스킬에 20% 더 아프게 맞는다(떨어지며 팬에 맞는 것도). 정예도 뜨지만, 갑옷 적과 버티며 공격하는 적은 뜨지 않는다.",
+			"detail": "0.5초쯤 뜬다. 뜬 적은 평타, 스킬, 유산 스킬에 20% 더 아프게 맞는다(떨어지며 팬에 맞는 것도). 정예도 뜨지만, 버티는 적과 버티며 공격하는 적은 뜨지 않는다.",
 		},
 		{
 			"id": &"bonk", "name": "무거운 팬", "group": "유", "build": "평타", "rarity": Rarity.RARE,
@@ -1006,7 +1006,7 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"drag", "name": "끌어 담기", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
 			"desc": "볶기가 멀리 있는 적까지 끌어온다",
-			"detail": "앞쪽 화면 폭의 1/3쯤 안의 적을 화면 폭의 1/9쯤 끌어온 뒤 던져 올린다. 정예와 보스는 절반만 끌린다. 갑옷 적과 버티며 공격하는 적은 안 끌린다.",
+			"detail": "앞쪽 화면 폭의 1/3쯤 안의 적을 화면 폭의 1/9쯤 끌어온 뒤 던져 올린다. 정예와 보스는 절반만 끌린다. 버티는 적과 버티며 공격하는 적은 안 끌린다.",
 		},
 	]
 
@@ -1027,7 +1027,7 @@ func legacies() -> Array[Dictionary]:
 		},
 		{
 			"id": &"toss", "kind": "skill", "name": "볶기", "desc": "앞의 적을 던져 올린다. 280%, 쿨 12초",
-			"detail": "화면 폭의 1/3쯤 안에 적이 있어야 쓴다. 올릴 때 공격력 150%, 떨어질 때 130% 피해를 준다. 정예, 보스, 갑옷 적은 조금만 뜨고 바로 내려온다.",
+			"detail": "화면 폭의 1/3쯤 안에 적이 있어야 쓰고, 팬은 1/4쯤까지만 닿는다. 올릴 때 공격력 150%, 떨어질 때 130% 피해를 준다. 정예, 보스, 버티는 적은 조금만 뜨고 바로 내려온다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"toss"),
 		},
 	]
@@ -1283,6 +1283,8 @@ func draw_accessory(ci: CanvasItem, j: Rig.Joints) -> void:
 static var A_SWING := Brush.art(&"cook", &"swing")
 static var A_CLANG := Brush.art(&"cook", &"clang")
 static var A_SPLASH := Brush.art(&"cook", &"splash")
+static var A_BIG := Brush.art(&"cook", &"bigpan")
+static var A_HANDLE := Brush.art(&"cook", &"bighandle")
 static var A_HISS := Brush.art(&"cook", &"hiss")
 static var A_LIFT := Brush.art(&"cook", &"lift")
 
@@ -1385,9 +1387,16 @@ func _paint_big(ci: CanvasItem, p: Player, u: float, i: int, toss: bool) -> void
 	var small := Look.centre(h, d, 1.0, awake)
 	var big := _big_at(p) - Vector2(0.0, lift)
 	var r := lerpf(Look.R_WOK if awake else Look.R_PAN, (BIG_R_AWAKE if awake else BIG_R) * minf(p.area(), 1.4), k)
-	var level := Vector2(float(p.facing), 0.0)
-	Look.plate(ci, h - d * 6.0, small.lerp(big, k), level, r * (1.0 + (0.07 if u >= 0.0 and u < 2.0 else 0.0)), 63.0 * float(p.facing), 1.0 if _warm >= 1.0 else 0.0, awake,
-		lerpf(4.4, 9.0, k), 2.0)
+	# the blow goes through the iron: it is pressed flat, springs back and rocks itself out
+	var ring := exp(-maxf(u, 0.0) * 0.34) if u >= 0.0 else 0.0
+	r *= 1.0 + 0.09 * ring * cos(u * 1.5)
+	var c := small.lerp(big, k)
+	var ax := Vector2.from_angle(0.09 * ring * sin(u * 1.5)) * r
+	var ay := Vector2(-ax.y, ax.x) * (1.0 - 0.16 * ring * cos(u * 1.5))
+	ax *= float(p.facing)
+	var col := Pal.COOK_B if _warm >= 1.0 else Pal.MID
+	Brush.line(ci, A_HANDLE, 0, 0, h - d * 6.0, c - ax * 0.93, lerpf(8.0, 15.0, k), col)
+	Brush.stamp(ci, A_BIG, 1 if u >= 0.0 and u < 3.0 else 0, 1 if awake else 0, c, ax, ay, col)
 
 
 ## The shove: the great pan is the picture and they are what flies out of it; the air goes up under each body.
