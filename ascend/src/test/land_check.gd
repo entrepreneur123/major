@@ -213,13 +213,20 @@ func _save() -> void:
 			and s.land_done(1) and not s.land_done(2) and s.enemy_seen(&"slime") and is_equal_approx(s.btn_scale, 1.0))
 		s.free()
 	# the account and the run of 0.9 / 0.10
-	_put(Save.PATH, "[settings]\n\nsound=false\nmode=1\n\n[best]\n\nstage={\"0\": 44, \"1\": 12}\n\n[codex]\n\nenemies={\"slime\": true}\n")
+	_put(Save.PATH, "[settings]\n\nsound=false\nmode=1\n\n[best]\n\nstage=0\ntime=0.0\nstage1=12\ntime1=235.5\nstage2=0\ntime2=0.0\n\n[codex]\n\nenemies={\"slime\": true}\n")
 	_put(Save.RUN_PATH, "[run]\n\ndata={\"v\": 2, \"mode\": 1, \"seed\": 5, \"stage\": 64, \"picks\": [\"job:chain\"], \"pick_stage\": [1], \"hand\": [], \"picked\": true, \"rerolls\": 0, \"hp\": 0.5, \"time\": 9.0, \"kills\": 3, \"combo\": 4, \"job\": \"chain\", \"fight\": {\"foes\": [1, 2]}}\n")
 	s = _again()
 	_yes("save", "an account from before: settings and codex kept, land 1 open and nothing done", not s.sound and s.enemy_seen(&"slime") and s.reached(1) == 0 and s.land == 1)
+	_yes("save", "... and the home screen has two things to say: the fight begins anew, the old best is gone %s" % [s.news], s.news.size() == 2 and s.news[1] == Save.BEST_GONE)
 	_yes("save", "a run from before goes on in land 1, at a stage it has, without the old fight", s.has_run() and int(s.run.land) == 1 and int(s.run.stage) == Land.STAGES and (s.run.fight as Dictionary).is_empty())
 	Save.run = s.run
 	s.free()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Save.RUN_PATH))
+	for old: Array in [["[best]\n\nstage=9\n", true], ["[best]\n\nstage=0\ntime=0.0\nstage1=0\nstage2=0\n", false], ["", false]]:
+		_put(Save.PATH, "[settings]\n\nsound=true\n\n" + String(old[0]))
+		s = _again()
+		_yes("save", "an account with \"%s\": %s" % [String(old[0]).replace("\n", " "), s.news], s.news == ([Save.BEST_GONE] if old[1] else []))
+		s.free()
 	_title()
 	_yes("save", "... and really does", _d.resume_run() and _d.stage == 50 and _p.job.id == &"chain" and Land.cur == 1 and _d.from_stage == 1)
 	await _fight()

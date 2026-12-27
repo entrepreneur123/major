@@ -125,6 +125,12 @@ func _before_lands(d: Dictionary) -> void:
 	_yes("... that the old records are gone is still to be said, also after the next write", _best_in_file() and Save.news == ([Save.BEST_GONE] as Array[String]))
 	G.ui.go_title()
 	_yes("... it is, once: \"%s\"" % G.ui.screen._note, G.ui.screen._note == Save.BEST_GONE and Save.news.is_empty() and not _best_in_file())
+	Save.news.assign([Save.BEST_GONE])
+	Save.run_stored = false
+	G.ui.go_title()
+	_yes("no room for the run: that comes first, the news waits: \"%s\"" % G.ui.screen._note, G.ui.screen._note == Ui.NO_ROOM and Save.news.size() == 1)
+	Save.run_stored = true
+	Save.news.clear()
 
 
 func _main() -> void:

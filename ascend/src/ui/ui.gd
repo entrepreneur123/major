@@ -49,6 +49,7 @@ var _pending_banner: Dictionary = {}
 var _pending_at: float = -1.0
 var _last_rt: float = 0.0
 const RUN_LOST := "저장된 진행을 불러오지 못했습니다"
+const NO_ROOM := "저장 공간이 부족해 진행을 저장하지 못했습니다"
 var _safe_seen := Rect2i()          # the display's safe area at the last measure() (mobile)
 var _safe_poll: float = 0.0
 
@@ -222,6 +223,8 @@ func open_title() -> void:
 	if Save.run_lost:
 		Save.run_lost = false
 		s.call("say", RUN_LOST)
+	elif not Save.run_stored and Save.has_run():
+		s.call("say", NO_ROOM)
 	elif not Save.news.is_empty():
 		s.call("say", Save.next_news())
 
@@ -258,9 +261,7 @@ func resume_game() -> void:
 func save_and_quit() -> void:
 	if G.dir != null:
 		G.dir.save_on_leave()
-	go_title()
-	if not Save.run_stored and Save.has_run() and screen != null:
-		screen.call("say", "저장 공간이 부족해 진행을 저장하지 못했습니다")
+	go_title()                           # (it says so if there was no room for it)
 
 
 func open_codex(tab: int = 0) -> void:
