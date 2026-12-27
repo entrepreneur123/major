@@ -1272,6 +1272,7 @@ static var A_WET := Brush.art(&"fireman", &"wet")
 
 static var _w := PackedVector2Array()
 static var _len := PackedFloat32Array()
+static var _in := PackedFloat32Array()
 
 
 ## The mouth of the nozzle in the world, as it is drawn on this frame.
@@ -1348,7 +1349,7 @@ static func _sweep_at(c: Vector2, mouth: Vector2, base: float, turn: float, far:
 ## and hardly at all in another, so a rough walk along it first measures its OUTER edge: the points of the real one lie
 ## evenly on that (evenly in time they would leave long straight facets just where it bends).
 static func _draw_sweep(ci: CanvasItem, c: Vector2, mouth: Vector2, base: float, side: float, far: float, wide: float, t: float, run: float) -> void:
-	const N := 32
+	const N := 40
 	const ROUGH := 14
 	if _w.size() != N:
 		_w.resize(N)
@@ -1379,7 +1380,28 @@ static func _draw_sweep(ci: CanvasItem, c: Vector2, mouth: Vector2, base: float,
 		var u := (float(k) + clampf((l - _len[k]) / maxf(_len[k + 1] - _len[k], 0.01), 0.0, 1.0)) / float(ROUGH - 1)
 		_w[i] = _sweep_at(c, mouth, base, turn, far * 0.96, now, run, lerpf(old, young, u))
 	var f := 0 if t < 0.34 else (1 if t < 0.6 else (2 if t < 0.82 else 3))
-	Brush.lay(ci, A_SWEEP, f, 0, _w, 86.0 * wide * side, Pal.FIREMAN)
+	# laid by hand: where it bends tighter than it is wide, its inner edge would run backwards and tear into teeth. Water in a
+	# bend is thin on the inside: there the inner edge comes in close, and it opens again slowly on both sides of it.
+	var half := 43.0 * wide
+	if _in.size() != N:
+		_in.resize(N)
+	for i in N:
+		_in[i] = half
+		if i > 0 and i < N - 1:
+			var d0 := _w[i] - _w[i - 1]
+			var d1 := _w[i + 1] - _w[i]
+			var bend := d0.angle_to(d1) * side
+			if bend > 0.02:
+				_in[i] = minf(half, 0.42 * (d0.length() + d1.length()) * 0.5 / bend)
+	for i in range(1, N):
+		_in[i] = minf(_in[i], _in[i - 1] + 0.42 * _w[i].distance_to(_w[i - 1]))
+	for i in range(N - 2, -1, -1):
+		_in[i] = minf(_in[i], _in[i + 1] + 0.42 * _w[i].distance_to(_w[i + 1]))
+	Brush._open(A_SWEEP, f, 0, Pal.FIREMAN, Brush.PLAIN)
+	for i in N:
+		var tg := (_w[mini(i + 1, N - 1)] - _w[maxi(i - 1, 0)]).normalized()
+		var nr := Vector2(tg.y, -tg.x) * side
+		Brush._to(ci, _w[i] + nr * half, _w[i] - nr * _in[i], float(i) / float(N - 1), i == 0)
 
 
 ## The held jet. It asks the hero on every drawing whether it still runs, so it cannot outlive him. Three drawings of the
