@@ -36,10 +36,6 @@ var _ready_at: float = 0.0
 var _side: float = 1.0
 var _bound: float = 0.0         # the phase of his bounding
 var _moving: bool = false
-var _near: Vector2 = Vector2(34.0, -26.0)     # where his hands are on the way to where the pose wants them (looks only)
-var _far: Vector2 = Vector2(22.0, -7.0)
-var _drawn: float = -1.0
-var _map: Transform2D = Transform2D.IDENTITY      # his drawing's own px on the screen, for the arms
 
 
 func setup() -> void:
@@ -51,6 +47,8 @@ func setup() -> void:
 
 
 func think(dt: float) -> void:
+	if not _moving:
+		_bound = 0.0                   # (a bound begins with his feet on the floor)
 	_moving = false
 	match state:
 		&"idle":
@@ -104,13 +102,12 @@ func _think_idle(dt: float) -> void:
 	if position.distance_squared_to(from) < 0.01 and not _resting():
 		if not spread_lane(dt, 28.0, PACE * beat):
 			_pace(dt, d, beat)
-	if position.distance_squared_to(from) > 0.001:
+	if position.distance_squared_to(from) > 0.001 or not _resting():
 		_moving = true
 		_bound += dt * BOUND
 	else:
 		_bound = 0.0
-		if _resting():
-			intent = &"wait"
+		intent = &"wait"
 
 
 ## Every few seconds he stays where he is for a moment: to scratch himself.
@@ -122,11 +119,12 @@ func _pace(dt: float, d: float, beat: float) -> void:
 	if d < 1.0:
 		return
 	var v := to_player() / d
-	var px := move_speed() * PACE * beat * dt
-	var to := leashed(Mx.clamp_to_rect(position + Vector2(-v.y, v.x) * _side * px, Cfg.ARENA, Cfg.ARENA_PAD + 20.0))
-	if to.distance_to(position) < px * 0.4:
-		_side = -_side
-		return
+	var pace := move_speed() * PACE * beat
+	var way := Vector2(-v.y, v.x) * _side
+	go(way * pace, dt)
+	var to := leashed(Mx.clamp_to_rect(position, Cfg.ARENA, Cfg.ARENA_PAD + 20.0))
+	if to.distance_to(position) > pace * dt * 0.5 and _own_v.dot(way) > 0.0:
+		_side = -_side                # the wall, or the end of his leash
 	position = to
 	separate(dt)
 
@@ -399,150 +397,373 @@ class Banana extends Projectile:
 
 
 # ======== LOOK ========
-# Three drawings of him (standing, the wind-up on one leg, hanging over after the throw); his long arms are the game's, so
-# the banana is always really in a hand.
+# Six drawings of him; his long arms and his tail are the game's, so the banana is always really in a hand.
+#   bounds    he sinks, pushes off, sets one long arm on the floor like a crutch and swings through beside it, feet first; the other hand
+#             carries the banana like a waiter. While his feet are down they stay where they are, and he goes over them
+#   waits     tosses the banana and does not look; or squats down and has a good scratch, in two goes
+#   wind-up   hands together, up over the cap, he rocks back, one knee under his chin, the arm further and further behind him; he tips,
+#             the body goes first, and the arm comes over last of all
+#   thrown    hangs over the front leg, hops back on both feet, looks after it from under his hand, waves it home
+#   catches   it tears his hand back over his shoulder, and he goes with it; none there: he rummages behind his back
+# The hands and the tail hang on springs (_hang): they come late and swing on.
 
 static var A_BODY := Brush.art(&"foes", &"monkey")
+static var A_ACT := Brush.art(&"foes", &"monkey_act")
+enum { STAND, WIND, THROWN, LEAP, REACH, SQUAT }         # A_BODY, then the drawings of A_ACT
 
-const SHOULDER: Array[Vector2] = [Vector2(1.0, -37.0), Vector2(-8.0, -39.0), Vector2(7.0, -36.0)]
-const EYES: Array[Vector2] = [Vector2(6.5, -57.0), Vector2(-3.0, -60.0), Vector2(19.0, -49.5)]
+const SHOULDER: Array[Vector2] = [Vector2(1.0, -37.0), Vector2(-8.0, -39.0), Vector2(7.0, -36.0), Vector2(5.0, -37.0), Vector2(-4.0, -37.0), Vector2(2.0, -27.0)]
+const EYES: Array[Vector2] = [Vector2(6.5, -57.0), Vector2(-3.0, -60.0), Vector2(19.0, -49.5), Vector2(21.2, -51.9), Vector2(1.8, -57.8), Vector2(8.8, -46.7)]
+const SEAT: Array[Vector2] = [Vector2(-8.0, -19.0), Vector2(-15.0, -21.0), Vector2(-14.0, -26.0), Vector2(-14.0, -25.0), Vector2(-13.0, -21.0), Vector2(-10.0, -9.0)]
+const TAIL_AT := [2.7, 2.8, 3.3, 3.45, 2.9, 3.0]         # which way it leaves him, for each pose ...
+const TAIL_CURL := [1.0, 0.92, 1.05, 0.66, 0.85, 1.0]    # ... and how much it is rolled up
+const TAIL_N := 11
+const TAIL_W := 3.8
 const ARM_W := 4.4
+# a bound, 0 … 1 from one coming down to the next
+const PUSH := 0.14              # until here his feet stand ...
+const DOWN := 0.88              # ... and from here on again
+const HOP_H := 13.0
+const TREAD := 4.5              # px: his feet come down this far ahead of him
+
+enum { NEAR_X, NEAR_Y, FAR_X, FAR_Y, TAIL, TIP, GIVE, LEAN, TURN, SPRINGS }
+static var _tl := PackedVector2Array()
+var _late := PackedFloat32Array()
+var _late_at: float = -9.0
+var _late_dt: float = -1.0
+var _map: Transform2D = Transform2D.IDENTITY      # his drawing's own px on the screen, for the arms
+var _p: float = -1.0            # where he is in his bound; < 0 = he stands
+var _down: bool = true
+var _touch: Vector2             # where his feet are down (world)
+var _feet: Vector2              # ... and as px from where he is
+var _left: Vector2
+var _palm: Vector2              # where the crutch stands (world)
+var _high: float = 0.0
+var _fist: int = 0              # which hand had the banana last
+var _was: StringName = &""      # the state he was last drawn in ...
+var _threw: bool = false        # ... and whether he waits because he has just thrown (not because a blow made him look away)
 
 
 func draw_body() -> void:
 	Kit.begin(self)
+	_late_dt = G.t - _late_at if not preview else -1.0
+	if _late_dt > 0.25 or _late.is_empty():
+		_late.resize(SPRINGS * 2)
+		_late_dt = -1.0
+		_p = -1.0
+	_late_at = G.t
 	var live := dying_t < 0.0 and not preview
+	if state != _was:
+		_threw = _was == &"wind"
+		_was = state
 	var acting := live and stun_t <= 0.0 and stagger_t <= 0.0
-	var pose := 0
-	var act := Kit.breathe(0.03, 3.4)
+	var pose := STAND
+	var act := Kit.breathe(0.02, 2.6)
 	var lean := 0.0
 	var turn := 0.0
-	var up := Vector2.ZERO
+	var give := 0.0
+	var tail := 0.0
+	var curl := 0.0
 	# the hands: far, near, and what the near one does with the banana
 	var far := Vector2(22.0, -7.0)
 	var near := Vector2(34.0, -26.0)
 	var bend := Vector2(-2.0, 13.0)            # which way the near elbow sticks out
 	var fend := Vector2(6.0, 4.0)
-	var ban := Vector2.INF
+	var quick := 460.0
+	var ban := 0                               # 0 in no hand, 1 in the near one, 2 in the far one, 3 in the air over the near one
 	var ban_way := 0.35
-	var eye := Kit.AUTO
+	var ban_up := 0.0
+	var crutch := false
+	var shut := false
 	if _has:
-		ban = near
+		ban = 1
+	var p := _bounding() if live else -1.0
+	var up := Vector2(_feet.x * Kit.side, _feet.y) / draw_scale - Vector2(0.0, _high)
+	lean -= up.x / 44.0                        # (his feet stay behind, his head goes on)
 	if not live:
 		pass
 	elif acting:
 		match state:
 			&"wind":
 				var w := clampf(st / (WINDUP * windup_mul()), 0.0, 1.0)
-				if w < 0.26:
-					# he looks over his shoulder and brings both hands together
-					var u := smoothstep(0.0, 0.2, w)
-					near = near.lerp(Vector2(24.0, -35.0), u)
-					far = far.lerp(Vector2(25.0, -32.0), u)
-					lean = -0.1 * u
-				else:
-					# up on one leg, the banana far behind his head; he hangs there, and tips
-					pose = 1
-					var u := smoothstep(0.26, 0.45, w)
-					var tip := smoothstep(0.82, 1.0, w)
-					near = Vector2(-2.0, -84.0).lerp(Vector2(-45.0, -60.0), u)
-					bend = Vector2(-10.0, -12.0)
-					far = Vector2(34.0, -52.0)
-					fend = Vector2(2.0, 8.0)
-					lean = -0.1 * u + 0.34 * tip
-					turn = sin(Kit.t * 26.0) * 0.012 * (1.0 - tip)
-					act *= Kit.stretch(0.07 * u)
-				ban = near
 				ban_way = -0.7
+				if w < 0.13:
+					# both hands to the chest, and down a little
+					near = Vector2(23.0, -36.0)
+					far = Vector2(25.0, -32.0)
+					give = -0.1
+				elif w < 0.27:
+					# up over the cap, and back
+					near = Vector2(5.0, -84.0)
+					far = Vector2(15.0, -80.0)
+					bend = Vector2(9.0, 4.0)
+					fend = Vector2(12.0, 6.0)
+					give = 0.07
+					lean -= 0.13
+				elif w < 0.93:
+					# on one leg, all his weight behind it; the arm goes on creeping back until he tips
+					pose = WIND
+					var u := smoothstep(0.27, 0.8, w)
+					var tip := smoothstep(0.8, 0.93, w)
+					near = Vector2(-44.0, -64.0).lerp(Vector2(-50.0, -46.0), u)
+					bend = Vector2(-10.0, -12.0)
+					far = Vector2(33.0, -50.0).lerp(Vector2(38.0, -60.0), u)
+					fend = Vector2(2.0, 8.0)
+					turn = -0.09 - 0.12 * u + sin(st * 11.0) * 0.03 * u * (1.0 - tip) + 0.44 * tip * tip
+					give = 0.05 + 0.05 * u
+					tail = 0.25 * u - 0.5 * tip
+				else:
+					# over: the arm is the last to come, and the fastest
+					pose = THROWN
+					var u := (w - 0.93) / 0.07
+					near = Vector2(-26.0, -78.0).lerp(Vector2(46.0, -62.0), u) + Vector2(0.0, -26.0) * _bump(u, 0.0, 1.0)
+					bend = Vector2(4.0, -8.0)
+					far = Vector2(4.0, -20.0)
+					quick = 9000.0
+					turn = -0.03
+					lean -= 0.08
 			&"wait":
 				if _out():
 					var v := (_ban.position - position).limit_length(1.0)
-					Kit.look = Vector2(v.x * float(facing), v.y)
-				if st < 0.26:
-					pose = 2
-					near = Vector2(42.0, -20.0).lerp(Vector2(33.0, -6.0), st / 0.26)
-					bend = Vector2(8.0, -8.0)
-					far = Vector2(-14.0, -42.0)
+					Kit.look = Vector2(v.x * Kit.side, v.y)
+				if _threw and st < 0.3:
+					# the arm swings through, past his knee
+					pose = THROWN
+					var u := st / 0.3
+					near = Vector2(46.0, -18.0) if st < 0.05 else Vector2(38.0, -4.0).lerp(Vector2(4.0, -10.0), smoothstep(0.1, 0.8, u))
+					bend = Vector2(8.0, 2.0)
+					far = Vector2(-20.0, -48.0).lerp(Vector2(-14.0, -38.0), u)
 					fend = Vector2(-4.0, 6.0)
+					quick = 2600.0
+					turn = 0.1 * (1.0 - u)
+					tail = 0.4 * (1.0 - u)
+				elif _threw and st < 0.46:
+					# back on both feet
+					var u := (st - 0.3) / 0.16
+					pose = REACH if u < 0.7 else SQUAT
+					up.y -= 6.0 * _bump(u, 0.0, 1.0)
+					near = Vector2(26.0, -30.0)
+					far = Vector2(14.0, -34.0)
+				elif _out() and not _ban.back:
+					# where is it going? from under his hand
+					far = Vector2(25.0, -61.0)
+					fend = Vector2(8.0, 9.0)
+					near = Vector2(26.0, -14.0)
+					lean += 0.11
+					give = 0.04
 				else:
-					# an empty hand held out after it, up on his toes: it must come back, it always does
-					near = Vector2(42.0, -42.0 + sin(Kit.t * 9.0) * 3.0)
-					bend = Vector2(-2.0, 7.0)
-					far = Vector2(-4.0, -6.0)
-					fend = Vector2(-10.0, 0.0)
-					lean = 0.14
-					up.y = -absf(sin(Kit.t * 6.5)) * 3.0
+					# come back! an empty hand waves it home; the nearer it is, the higher he stands for it
+					var u := smoothstep(0.0, 1.0, 1.0 - _ban.at / maxf(_ban.len, 1.0)) if _out() else 0.0
+					var wave := sin(st * 15.0)
+					var joy := _bump(_ban.age, 0.02, 0.24) if _out() else 0.0      # there it comes!
+					up.y -= 7.0 * joy
+					if joy > 0.4:
+						pose = SQUAT
+						up.y -= 5.0 * joy
+					near = Vector2(36.0 + 7.0 * u, -42.0 - 8.0 * u + wave * 7.0 * (1.0 - u))
+					bend = Vector2(-2.0, 8.0)
+					far = Vector2(20.0, -30.0 - 8.0 * u)
+					lean += 0.06 + 0.05 * wave * (1.0 - u) + 0.05 * u
+					give = 0.03 + 0.06 * u + 0.05 * absf(wave) * (1.0 - u)
+					tail = 0.4 * joy
 			&"catch":
-				var u := smoothstep(0.0, 0.1, st)
-				near = Vector2(40.0, -60.0).lerp(Vector2(34.0, -26.0), smoothstep(0.12, CATCH_TIME, st))
-				bend = Vector2(4.0, 12.0)
-				lean = -0.12 * u * (1.0 - smoothstep(0.15, CATCH_TIME, st))
-				ban = near
-			&"pull":
-				# round behind his back, a moment of digging, and there is another
-				near = Vector2(-20.0, -22.0 + sin(Kit.t * 24.0) * 2.0) if st < PULL_TIME * 0.7 else Vector2(34.0, -58.0)
-				bend = Vector2(-12.0, 4.0) if st < PULL_TIME * 0.7 else Vector2(4.0, 12.0)
-				if st >= PULL_TIME * 0.7:
-					ban = near
-				lean = 0.08
-			_:
-				if _moving:
-					# bounding: up on both feet, the long arms swing to the floor
-					var k := absf(sin(_bound))
-					up.y = -k * 9.0
-					act *= Kit.stretch(0.16 * (k - 0.45))
-					far = Vector2(14.0 + 12.0 * k, -4.0 - 14.0 * k)
-					near = Vector2(27.0 + 9.0 * k, -14.0 - 24.0 * k)
-					lean = 0.1 * cos(_bound)
-					ban = near
-				elif _resting():
-					# a good long scratch behind the ear
-					near = Vector2(-20.0 + sin(Kit.t * 30.0) * 3.5, -62.0 + cos(Kit.t * 30.0) * 2.5)
-					bend = Vector2(-22.0, 2.0)
-					far = Vector2(31.0, -20.0)
-					ban = far
-					lean = -0.07
-					eye = Kit.SHUT
+				# it tears the hand back over his shoulder, and him with it
+				if st < 0.09:
+					near = Vector2(-6.0, -70.0)
+					quick = 2600.0
+					lean -= 0.2
 				else:
-					# he throws it up and catches it, and does not even look
+					near = Vector2(34.0, -30.0)
+				bend = Vector2(4.0, 12.0)
+				far = Vector2(28.0, -34.0)
+				ban_way = -0.5
+			&"pull":
+				if st < 0.13:
+					# nothing in it
+					near = Vector2(24.0, -40.0)
+					bend = Vector2(4.0, 14.0)
+					Kit.look = Vector2(0.9, 0.6)
+				elif st < PULL_TIME * 0.7:
+					# round behind his back, and a dig, and another
+					var u := (st - 0.13) / (PULL_TIME * 0.7 - 0.13)
+					var dig := absf(sin(u * PI * 3.0))
+					near = Vector2(-19.0 - 5.0 * dig, -14.0 - 13.0 * dig)
+					bend = Vector2(-12.0, 4.0)
+					far = Vector2(26.0, -20.0)
+					lean += 0.1 + 0.07 * dig
+					give = -0.05 - 0.05 * dig
+					Kit.look = Vector2(-0.3, -1.0)
+				else:
+					near = Vector2(31.0, -62.0)
+					bend = Vector2(4.0, 12.0)
+					ban = 1
+					give = 0.08
+					quick = 1500.0
+			_:
+				if p >= 0.0:
+					# the crutch and the waiter
+					var fw := clampf(mo.dir.x * Kit.side * 1.6, -1.0, 1.0)
+					near = Vector2(29.0, -34.0)
+					bend = Vector2(0.0, 14.0)
+					ban_way = 0.2
+					if p < PUSH or p > DOWN:
+						var c := (p - DOWN if p > DOWN else p + 1.0 - DOWN) / (PUSH + 1.0 - DOWN)
+						pose = SQUAT if c > 0.12 and c < 0.7 else STAND
+						give = -0.07 if c < 0.5 else 0.1
+						far = Vector2(-14.0, -16.0).lerp(Vector2(26.0, -24.0), smoothstep(0.0, 1.0, c))
+						if fw < 0.0:
+							far.x = 8.0 - far.x
+						lean += 0.1 * fw * c
+					else:
+						var q := (p - PUSH) / (DOWN - PUSH)
+						if fw > 0.35:
+							pose = LEAP if q < 0.52 else REACH
+							near.x += 13.0 if q < 0.45 else 0.0       # (clear of his face)
+						elif fw < -0.35:
+							pose = REACH if q < 0.68 else STAND
+						elif q > 0.2 and q < 0.8:
+							pose = SQUAT              # (towards us or away: knees up)
+							up.y -= 8.0
+						give = 0.1 - 0.1 * q
+						crutch = q > 0.06 and q < 0.8
+						far = Vector2(20.0 * fw, -10.0) if q < 0.5 else Vector2(-14.0 * fw, -14.0)
+						fend = Vector2(-5.0 * fw, 2.0)
+						lean += (0.09 - 0.13 * q) * fw
+				elif _resting():
+					# down on his haunches; behind the ear, there, and once more
+					var u := fposmod(G.t + float(seed_id % 17) * 0.31, 3.6)
+					pose = SQUAT if u > 0.05 and u < 0.8 else STAND
+					var go_ := maxf(_bump(u, 0.12, 0.44), _bump(u, 0.46, 0.76))
+					near = Vector2(-18.0, -50.0) + Vector2(sin(Kit.t * 46.0) * 4.5, cos(Kit.t * 46.0) * 3.0) * minf(go_ * 1.6, 1.0)
+					bend = Vector2(-20.0, 4.0)
+					quick = 1400.0
+					far = Vector2(31.0, -13.0)
+					fend = Vector2(4.0, 6.0)
+					ban = 2
+					turn = -0.09 * go_
+					tail = -0.25 * go_
+					shut = go_ > 0.15
+				else:
+					# he throws it up and catches it, and does not even look; and shifts from one foot to the other
 					var u := fposmod(Kit.t * 1.55 + Kit.phase, 1.0)
 					var h := 4.0 * u * (1.0 - u)
-					near.y += (1.0 - h) * 5.0
-					ban = near + Vector2(0.0, -5.0 - h * 38.0)
+					near.y += 6.0 * _bump(u, 0.82, 1.25) + 6.0 * _bump(u, -0.18, 0.25) - 3.0 * _bump(u, 0.05, 0.4)
+					ban = 3
+					ban_up = 5.0 + h * 38.0
 					ban_way = 0.35 + u * TAU
+					give = -0.05 * (_bump(u, 0.85, 1.2) + _bump(u, -0.15, 0.2))
+					turn = clampf(sin(Kit.t * 1.2 + Kit.phase * 3.0) * 2.4, -1.0, 1.0) * 0.035
 	elif stagger_t > 0.0:
-		lean = Kit.recoil(self)
+		pose = REACH if z > 2.0 else STAND
+		lean += Kit.recoil(self)
 		near = Vector2(32.0, -56.0)
 		far = Vector2(-28.0, -50.0)
-		ban = near if _has else Vector2.INF
+		quick = 2600.0
+		tail = 0.6
 	else:
-		lean = sin(Kit.t * 6.0) * 0.12
-		near = Vector2(24.0, -7.0)
-		far = Vector2(-6.0, -6.0)
-		ban = near if _has else Vector2.INF
-	# the hands glide to where the pose wants them; what they hold goes with them
-	var k := 1.0 - exp(-maxf(Kit.t - _drawn, 0.0) * 26.0) if _drawn >= 0.0 and live else 1.0
-	_drawn = Kit.t
-	_near = _near.lerp(near, k)
-	_far = _far.lerp(far, k)
-	var in_far := ban == far
-	if ban != Vector2.INF:
-		ban += _far - far if in_far else _near - near
-	# where the picture is going to be: the far arm hangs on it before it is drawn
-	var q := Kit.sq * act
-	_map = Transform2D(Vector2(q.x, 0.0).rotated(turn), Vector2(-lean * q.y, q.y).rotated(turn), up)
+		# he sits, his hands on the floor, and his head goes round
+		pose = SQUAT
+		var a := Kit.t * 5.4
+		lean += sin(a) * 0.17
+		give = cos(a * 2.0) * 0.03
+		near = Vector2(25.0, -5.0)
+		far = Vector2(-20.0, -5.0)
+		curl = -0.3
+	# ---- what comes late
+	near = Vector2(_hang(NEAR_X, near.x, quick, sqrt(quick) * 1.35), _hang(NEAR_Y, near.y, quick, sqrt(quick) * 1.35))
+	far = Vector2(_hang(FAR_X, far.x, quick, sqrt(quick) * 1.35), _hang(FAR_Y, far.y, quick, sqrt(quick) * 1.35))
+	if _fist == 2 and ban != 2 and ban != 0 and state == &"idle" and near.distance_squared_to(far) > 26.0 * 26.0:
+		ban = 2                        # (it goes from hand to hand when they meet)
+	_fist = ban
+	give = _hang(GIVE, give, 900.0, 32.0)
+	lean = _hang(LEAN, lean, 700.0, 36.0)
+	turn = _hang(TURN, turn, 520.0, 27.0)
+	act *= Kit.stretch(give)
+	var ds := _hang(TAIL, tail - turn * 1.5 + clampf(mo.vel.x * Kit.side * 0.0022, -0.3, 0.3) + (0.0 if p < 0.0 else 0.5 * cos(p * TAU - 0.9)), 210.0, 12.0)
+	var tip := _hang(TIP, ds * 1.7, 160.0, 9.0)
+	# ---- where the picture is going to be: the far arm hangs on it before it is drawn
+	var q2 := Kit.sq * act
+	var ln_ := lean + Kit.tilt
+	_map = Transform2D(Vector2(q2.x, 0.0).rotated(turn), Vector2(-ln_ * q2.y, q2.y).rotated(turn), up)
+	if crutch:
+		# (a hand that stands on the floor stands on the floor)
+		var v := (_palm - position) / draw_scale
+		far = _map.affine_inverse() * Vector2(v.x * Kit.side, v.y - 4.0)
+		_late[FAR_X * 2] = far.x
+		_late[FAR_Y * 2] = far.y
 	var sh := SHOULDER[pose]
-	_arm(sh + Vector2(-2.0, 1.0), _far, fend)
-	if in_far:
-		_hold(ban, ban_way)
-	Kit.pic(self, A_BODY, pose, Kit.boil(2), up, act, lean, turn)
-	if eye == Kit.SHUT:
-		Kit.eyes_on(self, EYES[pose].x, EYES[pose].y, 8.6, 4.4, Kit.Eye.DOT, eye)
+	_draw_tail(SEAT[pose], float(TAIL_AT[pose]), float(TAIL_CURL[pose]) + curl, ds, tip)
+	_arm(sh + Vector2(-2.0, 1.0), far, fend)
+	if ban == 2:
+		_hold(far, ban_way)
+	Kit.pic(self, A_BODY if pose == STAND else A_ACT, maxi(pose - 1, 0), Kit.boil(2) if pose == STAND else 0, up, act, lean, turn)
+	_map = Transform2D(Kit._pax, Kit._pay, Kit._po)
+	if shut:
+		Kit.eyes_on(self, EYES[pose].x, EYES[pose].y, 8.6, 4.4, Kit.Eye.DOT, Kit.SHUT)
 	else:
 		Kit.eyes_on(self, EYES[pose].x, EYES[pose].y, 8.6, 4.4, Kit.Eye.BALL)
-	if ban != Vector2.INF and not in_far:
-		_hold(ban, ban_way)
-	_arm(sh, _near, bend)
+	if ban == 1 or ban == 3:
+		_hold(near - Vector2(0.0, ban_up), ban_way)
+	_arm(sh, near, bend)
+
+
+## His bound, as far as his feet and the crutch go. Taken from the pace he really makes; stopped in the air he comes down first.
+func _bounding() -> float:
+	var dt := maxf(_late_dt, 0.0)
+	var pace := fposmod(_bound / PI, 1.0)
+	if _moving and (absf(wrapf(pace - _p, -0.5, 0.5)) < 0.12 or _p < PUSH and pace < PUSH):
+		_p = pace
+	elif _moving and _p < PUSH:
+		_p = 0.02                # (his feet are down: he waits for the next push)
+	elif _p >= PUSH:
+		_p += dt * BOUND / PI    # (it was stopped, or thrown out of step, in the air: he comes down first)
+		if _p >= 1.0:
+			_p = -1.0
+	else:
+		_p = -1.0
+	_high = 0.0
+	if _p < 0.0:
+		_feet *= exp(-14.0 * dt)
+		_touch = position + _feet
+		_down = true
+	elif _p < PUSH or _p > DOWN:
+		if not _down:
+			_down = true
+			_touch = position + _feet
+			_late[GIVE * 2 + 1] -= 3.4                     # his weight comes down on them
+		_feet = (_touch - position).limit_length(12.0 * draw_scale)
+	else:
+		var q := (_p - PUSH) / (DOWN - PUSH)
+		if _down:
+			_down = false
+			_left = _feet
+			_palm = position + (mo.dir * 18.0 + Vector2(4.0 * Kit.side, -2.0)) * draw_scale
+		_feet = _left.lerp(mo.dir * TREAD * draw_scale, smoothstep(0.0, 1.0, q))
+		_high = HOP_H * 4.0 * q * (1.0 - q)
+	return _p
+
+
+## Up and down again between a and b (0 outside).
+static func _bump(x: float, a: float, b: float) -> float:
+	return sin(clampf((x - a) / (b - a), 0.0, 1.0) * PI)
+
+
+## Part `i` of what comes late: pulled to `to` by a spring (`k` stiff, `c` damped). The world's clock.
+func _hang(i: int, to: float, k: float, c: float) -> float:
+	var a := i * 2
+	if _late_dt < 0.0:
+		_late[a] = to
+		_late[a + 1] = 0.0
+		return to
+	var x := _late[a]
+	var v := _late[a + 1]
+	var n := maxi(1, ceili(_late_dt * maxf(55.0, sqrt(k) * 1.1)))
+	var h := _late_dt / float(n)
+	for q in n:
+		v += ((to - x) * k - v * c) * h
+		x += v * h
+	_late[a] = x
+	_late[a + 1] = v
+	return x
 
 
 ## A long arm from the body's point `a` to `b`, its elbow pushed out by `bend`; a fist at its end.
@@ -552,8 +773,25 @@ func _arm(a: Vector2, b: Vector2, bend: Vector2) -> void:
 	Kit.ball(self, _map * b, 5.6)
 
 
+## The tail: it leaves him at `root` going `way` and rolls up towards its end; `swing` lifts it, `tip` its end, a moment later.
+func _draw_tail(root: Vector2, way: float, curl: float, swing: float, tip: float) -> void:
+	if _tl.size() < TAIL_N:
+		_tl.resize(TAIL_N)
+	var at := root
+	var idle := sin(Kit.t * 2.1 + Kit.phase * 4.0) * 0.16
+	for i in TAIL_N:
+		_tl[i] = _map * at
+		var s := (float(i) + 0.5) / float(TAIL_N - 1)
+		var a := way + (3.0 * s + 4.7 * s * s * s) * curl + lerpf(swing, tip, s) + idle * s
+		var l := 7.6 - 3.2 * s
+		at += Vector2(cos(a) * l, sin(a) * l)
+	Ink.path(self, _tl, TAIL_W, Kit.line, -1.0, TAIL_N)
+
+
 func _hold(at: Vector2, way: float) -> void:
+	Kit.free = true
 	Kit.prop(self, Banana.A_BANANA, 0, 0, _map * Vector2(at.x + 3.0, at.y - 4.0), Vector2.RIGHT.rotated(way), 0.74, false, Kit.fill)
+	Kit.free = false
 
 
 ## The lane while the banana is under way: the part it flies over next as it is in the last moment of a warning; the part it

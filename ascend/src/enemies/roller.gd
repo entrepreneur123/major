@@ -43,9 +43,23 @@ var _goal: Vector2 = Vector2.ZERO
 var _walk_until: float = 0.0
 var _stop_until: float = 0.0
 var _way_round: float = 1.0
-var _walked: float = 0.0         # px walked in all: moves the feet
 var _fx_t: float = 0.0
-var _still: float = 1.0          # 0..1 how far it has stopped to feel about
+# looks only, in figure space (px of the drawing, x forward): its head and the tips of its feelers are on springs
+var _head: Vector2 = Vector2.ZERO    # how far its head is from where it hangs, and how fast it goes
+var _head_v: Vector2 = Vector2.ZERO
+var _tip: PackedVector2Array = PackedVector2Array([Vector2(56, -8), Vector2(50, -30)])
+var _tip_v: PackedVector2Array = PackedVector2Array([Vector2.ZERO, Vector2.ZERO])
+var _struck: float = -9.0        # when it was last struck; when it last got back on its feet; when it was last drawn, where, in which state
+var _up_at: float = -9.0
+var _seen: float = -9.0
+var _seen_at: Vector2 = Vector2.ZERO
+var _was: StringName = &""
+var _hop: float = 0.0            # px it is off the floor besides z
+var _knock: float = 0.0          # on its back: how far a blow has set it rocking
+var _knock_v: float = 0.0
+var _mo: Vector2 = Vector2.ZERO      # the drawing's mapping for what is drawn before the shell (_at)
+var _mx: Vector2 = Vector2.RIGHT
+var _my: Vector2 = Vector2.DOWN
 
 
 func setup() -> void:
@@ -108,16 +122,13 @@ func _think_idle(dt: float) -> void:
 			_start()
 			return
 	intent = &"prowl"
-	_still = move_toward(_still, 1.0 if G.t < _stop_until else 0.0, dt * 5.0)
 	if G.t < _stop_until:
 		face_player()                       # it stands there and feels the floor
 		separate(dt)
 		return
 	if G.t >= _walk_until:
 		_pick_goal(d)
-	var before := position
 	var left := walk_to(_goal, dt, 1.0 if d < FAR else 1.5)
-	_walked += position.distance_to(before)
 	if left < 10.0:
 		_walk_until = G.t
 	if G.t >= _walk_until and d < FAR:
@@ -141,8 +152,8 @@ func _pick_goal(d: float) -> void:
 
 
 ## A walk-in to its post: on its feet, no hopping.
-func on_march(_dt: float, px: float) -> void:
-	_walked += px
+func on_march(_dt: float, _px: float) -> void:
+	pass
 
 
 # --- the way ------------------------------------------------------------------------------------------------
@@ -340,87 +351,308 @@ func on_flinch() -> void:
 
 
 # ======== LOOK ========
-# A low back of five plates that hardly moves over a row of feet that never stop, one eye, two feelers that are
-# always somewhere else than the head. Curled up it is another drawing: a striped ball, turned by the px it has rolled.
-#   idle    walking: the feet run by the px walked; stopped: the head comes up, the feelers sweep the floor
-#   curl    it shrinks into the ball with a hop of a squash, then spins on the spot, faster and faster
-#   roll    the ball
-#   belly   on its back, all feet in the air, rocking on the round of it
-#   flip    a hop, as a ball, and it stands
+# A low back of plates that glides; under its hem a row of feet runs in a wave, moved by the ground it covers (mo.px: four beats of six a
+# foot stands and goes back with the floor); in front a head that comes out from under the first plate and goes back in, and two feelers
+# whose tips are always somewhere else than the head (_springs).
+#   idle    walking: the head goes ahead of it, nose low, the feelers tap the floor by turns. Stopped: the head comes out and up and looks
+#           here and there, the feelers after it. Turning: half-way round it looks at us. Struck: the head goes in, and comes out again when
+#           it thinks it is safe
+#   curl    it starts, bends, shuts with a hop: a ball. The ball rolls back a little way from its lane, digs in and spins up until
+#           its plates are only streaks
+#   roll    the ball, jumping a little on the floor, and further off a wall
+#   belly   it falls open on its back; all its legs shoot out stiff. They kick; it looks at them; they kick for all they are worth, it rocks,
+#           further and further, and
+#   flip    over, rolled up in the air, and down on its feet. It shakes itself
 
-static var A_WALK := Brush.art(&"foes", &"roller")
+static var A_BODY := Brush.art(&"foes", &"roller")
+static var A_HEAD := Brush.art(&"foes", &"roller_head")
+static var A_FEET := Brush.art(&"foes", &"roller_feet")
+static var A_FRONT := Brush.art(&"foes", &"roller_front")
+static var A_CURL := Brush.art(&"foes", &"roller_curl")
 static var A_BALL := Brush.art(&"foes", &"roller_ball")
 static var A_BELLY := Brush.art(&"foes", &"roller_belly")
+static var A_LINE := Brush.art(&"foes", &"roller_line")
+
+const BEAT := 1.78               # px of the floor under one beat of its feet (as they are drawn)
+const NECK := Vector2(28.0, -20.0)
+const START := 0.06              # curl: it starts at the thought ...
+const BEND := 0.12               # ... bends until this, and is shut at CURL
+const DRAW_BACK := 14.0          # px the ball rolls back before it goes
+const OPEN := 0.13               # belly: it has fallen open
+const ROCK := 13.0
+
+# where its head and its feelers go while it stands and feels about, one after the other in no order anybody would see
+const PEER: PackedVector2Array = [Vector2(4, -6), Vector2(6, -1), Vector2(2, -8), Vector2(5, 3), Vector2(3, -5)]
+const FEEL: PackedVector2Array = [Vector2(60, -4), Vector2(49, -2), Vector2(64, -24), Vector2(54, -47), Vector2(41, -55), Vector2(62, -37), Vector2(56, -3)]
+const HIPS: PackedFloat32Array = [-25.0, -15.5, -6.0, 3.5, 13.0, 21.5]
+
+
+## The world puts its flat mark on the floor under a hop.
+func air_h() -> float:
+	return maxf(z, _hop * draw_scale)
 
 
 func draw_body() -> void:
 	Kit.begin(self)
-	var live := not preview and dying_t < 0.0
-	if live and (state == &"roll" or state == &"flip" or (state == &"curl" and st >= CURL)):
-		_draw_ball()
+	_hop = 0.0
+	if dying_t >= 0.0:
+		_turned(A_CURL, 1, 0, 0.0, Vector2(0.0, -BALL_R), Kit.sq)        # it dies as it lived: rolled up
 		return
-	if live and state == &"belly":
-		_draw_belly()
-		return
-	var stopped := preview or posted or G.t < _stop_until
-	var up := 0.0                          # the head comes up to feel about
+	var dt := clampf(Kit.t - _seen, 0.0, 0.05)
+	if Kit.t - _seen > 0.25:
+		_was = state
+		_seen_at = position
+	_seen = Kit.t
+	if not preview:
+		if just_struck():
+			_struck = G.t
+			_knock_v += 3.4 * (hurt_dir.x * float(facing) if absf(hurt_dir.x) > 0.3 else 1.0)
+		if state != _was:
+			if state == &"idle":
+				# out of the ball: the head comes out last
+				_up_at = G.t
+				_head = Vector2(-13.0, 3.0)
+				_tip[0] = Vector2(16.0, -46.0)
+				_tip[1] = Vector2(8.0, -44.0)
+			elif state == &"belly":
+				_knock = 0.0
+				_knock_v = 0.0
+				_head = Vector2(-9.0, 0.0)
+				_tip[0] = Vector2(30.0, -24.0)
+				_tip[1] = Vector2(30.0, -20.0)
+			_was = state
+		match state:
+			&"curl":
+				if st >= START:
+					_draw_curl()
+					return
+			&"roll":
+				_draw_roll()
+				return
+			&"belly":
+				_draw_belly(dt)
+				return
+			&"flip":
+				# from its back over its nose: open, shut, open
+				var q := clampf(st / FLIP, 0.0, 1.0)
+				_turned(A_CURL, 1 if q > 0.24 and q < 0.72 else 0, 0, lerpf(PI - 0.26, TAU, Mx.ease(Mx.E.IN_OUT_QUAD, q)), Vector2(0.0, -21.0), Kit.sq)
+				return
+	_draw_walk(dt)
+
+
+func _draw_walk(dt: float) -> void:
+	var live := not preview
+	var going := mo.gait if live else 0.0
+	var px := mo.px / draw_scale if live else 0.0
 	var act := Vector2.ONE
-	if live and state == &"curl":
-		var u := clampf(st / CURL, 0.0, 1.0)
-		act = Vector2(1.0 - 0.42 * u * u, 1.0 + 0.16 * sin(u * PI))
-		stopped = false
+	var lean := 0.0
+	var rot := 0.0
+	var head := Vector2.ZERO
+	var t0 := Vector2.ZERO
+	var t1 := Vector2.ZERO
+	var alarm := live and state == &"curl"
+	var hurt := clampf((0.62 - (G.t - _struck)) / 0.34, 0.0, 1.0) if live else 0.0
+	if Kit.mood == Kit.SHUT:
+		# out of its wits: flat on the floor, chin and feelers too
+		act = Vector2(1.07, 0.86 + 0.03 * sin(G.t * 6.5 + 1.0))
+		head = Vector2(2.0 + 2.5 * sin(G.t * 6.5 - 1.0), 7.0)
+		t0 = Vector2(57.0, -1.0)
+		t1 = Vector2(50.0, -1.0)
+		rot = 0.05 * sin(G.t * 6.5)
+	elif alarm:
+		act = Vector2(1.1, 0.84)
+		head = Vector2(-5.0, 1.0)
+		t0 = Vector2(38.0, -64.0)
+		t1 = Vector2(26.0, -62.0)
+	elif hurt > 0.0:
+		# the head goes in, the back up; the feelers lie down along it
+		act = Vector2(1.0 - 0.13 * hurt, 1.0 + 0.1 * hurt)
+		head = Vector2(-12.0 * hurt + 2.0, 2.0)
+		t0 = Vector2(18.0, -47.0)
+		t1 = Vector2(10.0, -45.0)
+	elif going > 0.3:
+		# the head goes first, the back is drawn after it; one feeler is on the floor while the other one goes forward
+		var a := px * 0.17
+		head = Vector2(3.0 + 2.2 * sin(a), 1.6 + 1.2 * cos(a))
+		act = Vector2(1.0 + 0.035 * sin(a - 1.1), 1.0 - 0.03 * sin(a - 1.1))
+		var b := px * 0.105
+		t0 = Vector2(57.0 + 7.0 * sin(b), -2.0 - 22.0 * maxf(0.0, cos(b)))
+		t1 = Vector2(53.0 - 7.0 * sin(b), -2.0 - 22.0 * maxf(0.0, -cos(b)))
 	else:
-		var still := 1.0 if preview or posted else _still
-		act = Kit.breathe(0.03 * still, 3.4)
-		up = still * (0.5 + 0.5 * sin(Kit.t * 2.1 + Kit.phase))
-	var step := int(_walked / 5.0) if not stopped else int(Kit.t * 2.0 + Kit.phase)
-	Kit.pic(self, A_WALK, step % 3, 0, Vector2(-7.0, 0.0), act, Kit.recoil(self), -0.05 * up)
-	_feeler(0.0, -1.0, up)
-	_feeler(-6.0, 1.0, up)
-	Kit.eyes_on(self, 32.0, -20.5, 0.0, 5.6, Kit.Eye.BALL)
-
-
-## One feeler: rooted on the head, its tip wandering over the floor in front by a path of its own.
-func _feeler(x: float, side: float, up: float) -> void:
-	if Kit.solid:
+		var now := Kit.t + Kit.phase * 2.0
+		var slow := 1.15 if not live or posted else 0.42
+		var n := int(now / slow) + seed_id
+		head = PEER[(n * 3) % 5]
+		t0 = FEEL[(int(now / (slow * 0.71)) * 4 + seed_id) % 7]
+		t1 = FEEL[(int(now / (slow * 0.93)) * 5 + seed_id + 3) % 7] - Vector2(5.0, 0.0)
+		act = Kit.breathe(0.028, 3.4)
+	var shook := G.t - _up_at
+	if live and shook < 0.5:
+		lean = 0.2 * sin(shook * 38.0) * exp(-7.0 * shook) * smoothstep(0.03, 0.1, shook)
+	if dt > 0.0:
+		_springs(head, t0, t1, dt)
+	rot -= 0.006 * clampf(-_head.y, 0.0, 8.0)
+	var w := absf(mo.face) if live else 1.0
+	if w < 0.62:
+		# half-way round it looks at us. (The world makes it narrow: this drawing is as wide as it is)
+		Kit.free = true
+		Kit.pic(self, A_FRONT, 0, 0, Vector2.ZERO, act * Vector2(1.0 / maxf(w, 0.1), 1.0))
+		Kit.free = false
 		return
-	var a := Kit.t * (5.0 - side) + Kit.phase * 3.0 + side * 1.3
-	var tip := Vector2(56.0 + x + 5.0 * sin(a), -30.0 - 10.0 * up - side * 5.0 + 7.0 * cos(a * 0.8))
-	if Kit.mood >= Kit.SHUT:
-		tip = Vector2(52.0 + x, -14.0 - side * 5.0)
-	var root := Kit.on(35.0 + x * 0.8, -28.0)
-	Kit.curve(self, root, Kit.on(43.0 + x, -44.0), Kit.on(tip.x, tip.y), Kit.lw * 0.8, Kit.lw * 0.55)
+	var base := Vector2(-7.0, 0.0)
+	_map(base, act, lean + Kit.tilt, rot)
+	Brush.stamp(self, A_FEET, posmod(int(px / BEAT), 6), 0, base, Vector2(_mx.x * Kit.PIC, 0.0), Vector2(0.0, Kit.PIC * Kit.sq.y), Kit.line, Brush.FLAT)
+	_draw_head(1.0)
+	Kit.pic(self, A_BODY, 0, 0, base, act, lean, rot)
+	if _head.x > -4.0:
+		Kit.eyes_on(self, 32.0 + _head.x, -20.5 + _head.y, 0.0, 5.6, Kit.Eye.BALL)
 
 
-func _draw_ball() -> void:
-	var ang := 0.0
-	if state == &"roll":
-		ang = _spun / BALL_R
-	elif state == &"curl":
-		var s := st - CURL
-		ang = s * 9.0 + s * s * 34.0
-	else:
-		ang = -TAU * clampf(st / FLIP, 0.0, 1.0)
-	var c := Vector2(0.0, -BALL_R - 1.5)
-	if state == &"curl":
-		c.x = sin(st * 80.0) * 1.2
+## Head and feelers, behind the shell. `side` 1 = on its feet, -1 = on its back.
+func _draw_head(side: float) -> void:
+	if not Kit.solid:
+		var root := _at(34.0 + _head.x, (-29.0 if side > 0.0 else -8.0) + _head.y)
+		if side > 0.0:
+			_line(root - Vector2(4.0, 0.0), _at(_tip[1].x, _tip[1].y), 1, 15.0)      # (on its back it lies on this one)
+		_line(root, _at(_tip[0].x, _tip[0].y), 1, 15.0)
+	Kit.free = true
+	Kit.prop(self, A_HEAD, 0, 0, _at(NECK.x + _head.x, (NECK.y if side > 0.0 else -15.0) + _head.y), _mx.rotated(_head.y * 0.03).normalized(), 1.0, side < 0.0)
+	Kit.free = false
+
+
+func _map(base: Vector2, act: Vector2, lean: float, rot: float) -> void:
+	var s := Kit.sq * act
+	_mo = base
+	_mx = Vector2(s.x, 0.0).rotated(rot)
+	_my = Vector2(-lean * s.y, s.y).rotated(rot)
+
+
+func _at(x: float, y: float) -> Vector2:
+	return _mo + _mx * x + _my * y
+
+
+## A leg (0) or a feeler (1) from one point to another: `half` is half of what its drawing is long. It stays as thick as it is.
+func _line(from: Vector2, to: Vector2, f: int, half: float) -> void:
+	var d := to - from
+	var up := d.orthogonal().normalized() * Kit.PIC
+	if up.y < 0.0:
+		up = -up
+	Brush.stamp(self, A_LINE, f, 0, from + d * 0.5, d * (Kit.PIC * 0.5 / half), up, Kit.line, Brush.FLAT)
+
+
+## The head and the two tips go where they are wanted, each like the thing it is: the head soft, the feelers like wires that whip.
+func _springs(head: Vector2, t0: Vector2, t1: Vector2, dt: float) -> void:
+	var d := (position - _seen_at) / draw_scale
+	_seen_at = position
+	d.x *= float(facing)
+	if d.length_squared() > 900.0:
+		d = Vector2.ZERO
+	_tip[0] -= d * 0.7
+	_tip[1] -= d * 0.7
+	_head_v += ((head - _head) * 300.0 - _head_v * 21.0) * dt
+	_head += _head_v * dt
+	_tip_v[0] += ((t0 - _tip[0]) * 380.0 - _tip_v[0] * 17.0) * dt
+	_tip[0] += _tip_v[0] * dt
+	_tip_v[1] += ((t1 - _tip[1]) * 300.0 - _tip_v[1] * 15.0) * dt
+	_tip[1] += _tip_v[1] * dt
+
+
+## A round drawing turned by `ang` about its middle `c`. The squash is the body's, not the drawing's: it is laid on after the turn.
+func _turned(a: Brush.Art, frame: int, hand: int, ang: float, c: Vector2, s2: Vector2) -> void:
+	var sx := s2.x / (maxf(absf(mo.face), 0.2) if not preview else 1.0)      # (a ball does not get narrow when it turns)
 	var ax := Vector2(cos(ang), sin(ang)) * Kit.PIC
-	var ay := Vector2(-ax.y, ax.x)
-	# the squash is the ball's, not the drawing's: it is laid on after the turn
-	var s2 := Kit.sq
 	c.y *= s2.y
-	var hand := Kit.boil(3, 12.0)
-	Brush.stamp(self, A_BALL, 0, hand, c, Vector2(ax.x * s2.x, ax.y * s2.y), Vector2(ay.x * s2.x, ay.y * s2.y),
+	Brush.stamp(self, a, frame, hand, c, Vector2(ax.x * sx, ax.y * s2.y), Vector2(-ax.y * sx, ax.x * s2.y),
 			Kit.line if Kit.solid else Kit.shade, Brush.FLAT if Kit.solid else Brush.PLAIN)
 
 
-func _draw_belly() -> void:
-	var rock := sin(st * 8.0) * 0.13 * (1.0 if stun_t <= 0.0 else 0.4)
-	# it rocks on the round of its back
-	Kit.pic(self, A_BELLY, int(st * 11.0) % 2, Kit.boil(2), Vector2(rock * 26.0, -absf(rock) * 9.0), Vector2.ONE, 0.0, rock)
-	if not Kit.solid:
-		Kit.curve(self, Kit.on(40.0, -21.0), Kit.on(50.0, -27.0), Kit.on(53.0, -8.0 - 5.0 * sin(st * 9.0)), Kit.lw * 0.8, Kit.lw * 0.55)
-	Kit.eyes_on(self, 32.5, -14.5, 0.0, 5.4, Kit.Eye.BALL, Kit.OUCH if Kit.mood == Kit.OUCH or stun_t <= 0.0 else Kit.SHUT)
+func _draw_curl() -> void:
+	var full := WINDUP * windup_mul()
+	var c := Vector2(0.0, -BALL_R - 1.5)
+	_hop = 11.0 * sin(clampf((st - START) / 0.17, 0.0, 1.0) * PI)
+	c.y -= _hop
+	if st < CURL:
+		var u := (st - START) / (CURL - START)
+		_turned(A_CURL, 0 if st < BEND else 1, 0, 0.5 * u * u, c, Kit.sq * Kit.stretch(0.08 * sin(u * PI)))
+		return
+	# down it comes; back from the lane; and there it spins, digging in, until it is let go
+	var land := st - START - 0.17
+	var s2 := Kit.sq
+	if land > 0.0:
+		s2 *= Kit.stretch(-0.2 * exp(-13.0 * land) * cos(land * 30.0))
+	var back := DRAW_BACK * (smoothstep(CURL + 0.05, CURL + 0.26, st) - smoothstep(full - 0.07, full, st))
+	var s := maxf(st - CURL - 0.2, 0.0)
+	var ang := 0.5 - back / BALL_R + s * 3.0 + s * s * 46.0
+	var hard := clampf(s / 0.35, 0.0, 1.0)
+	s2 *= Kit.stretch(-0.07 * hard + 0.03 * sin(st * 71.0) * hard)
+	c += Vector2(_dir[0].x * float(facing), _dir[0].y) * (-back / draw_scale)
+	c.x += sin(st * 83.0) * 1.3 * hard
+	var fast := s * 92.0 > 13.0
+	_turned(A_BALL, 1 if fast else 0, int(st * 22.0) % 2 if fast else 0, ang, c, s2)
+
+
+func _draw_roll() -> void:
+	# it jumps on every knot of the floor, and off a wall in one bound
+	_hop = 4.0 * absf(sin(_spun / 47.0))
+	if _leg > 0:
+		_hop = maxf(_hop, 14.0 * sin(clampf(_run / 85.0, 0.0, 1.0) * PI))
+	var d := _dir[_leg] if _leg >= 0 else Vector2.RIGHT
+	var along := absf(d.x) - absf(d.y)
+	_turned(A_BALL, 1, int(_spun / 34.0) % 2, _spun / BALL_R, Vector2(0.0, -BALL_R - 1.5 - _hop), Kit.sq * Kit.stretch(-0.05 * along))
+
+
+func _draw_belly(dt: float) -> void:
+	if st < OPEN:
+		# the ball falls open on its back
+		var u := st / OPEN
+		_turned(A_CURL, 1 if u < 0.5 else 0, 0, lerpf(PI - 1.5, PI, 1.0 - (1.0 - u) * (1.0 - u)), Vector2(0.0, -21.0), Kit.sq)
+		_seen_at = position
+		return
+	var limp := stun_t > 0.0
+	# they kick, it stops to look, they kick again, and it goes further over each time; the last time back is where it takes off from
+	var one := smoothstep(0.3, 0.38, st) * (1.0 - smoothstep(0.6, 0.68, st))
+	var two := smoothstep(0.82, 0.9, st)
+	var kick := 0.0 if limp else maxf(maxf(one, two), clampf((0.4 - (G.t - _struck)) * 5.0, 0.0, 1.0))
+	var rock := 0.0 if limp else -cos((st - BELLY) * ROCK) * (0.15 * one + 0.26 * two * smoothstep(0.8, 1.15, st))
+	if not limp:
+		rock += 0.1 * sin((st - OPEN) * 20.0) * exp(-9.0 * (st - OPEN))
+	if dt > 0.0:
+		_knock_v += (-90.0 * _knock - 3.5 * _knock_v) * dt
+		_knock = clampf(_knock + _knock_v * dt, -0.4, 0.4)
+	else:
+		rock += 0.07 * sin(G.t * 6.0)
+	rock += _knock
+	var out := 1.0 - exp(-24.0 * (st - OPEN)) * cos((st - OPEN) * 34.0)      # how far its legs are out: they shoot out, too far, back
+	var rest := smoothstep(0.24, 0.32, st) * (1.0 - kick)                      # they have had enough for the moment
+	if limp:
+		rest = 1.0
+	var head := Vector2(2.5 * sin(st * 31.0) * kick, 1.0) if not limp else Vector2(2.0, 5.0)
+	if rest > 0.6 and not limp:
+		head = Vector2(3.0, -7.0)                # it lifts its head and looks along itself
+	_springs(head, Vector2(58.0, -3.0 - 16.0 * absf(sin(st * 15.0)) * kick), Vector2(53.0, -2.0 - 13.0 * absf(cos(st * 13.0)) * kick), dt)
+	var base := Vector2(rock * 26.0, -absf(rock) * 9.0)
+	_map(base, Vector2.ONE, Kit.tilt, rock)
+	# the legs, each on its own beat
+	for i in 6:
+		var x := HIPS[i]
+		var a := st * 27.0 + float(i) * 2.2
+		var lean := (float(i) - 2.5) * (0.13 + 0.12 * rest) + 0.7 * sin(a) * kick
+		var l := (16.5 - 6.5 * rest + 3.5 * sin(a + 1.4) * kick) * out
+		if rest > 0.9 and not limp and i == (seed_id + 2) % 6:
+			lean += 0.4 * sin(st * 40.0) * maxf(0.0, sin(st * 11.0))      # (one of them still twitches)
+		# (from its hip to its foot, its knee to the outside)
+		var leg := _mx * (sin(lean) * l) - _my * (cos(lean) * l)
+		Brush.stamp(self, A_LINE, 0, 0, _mo + _mx * x - _my * 19.0 + leg * 0.5, leg * (Kit.PIC / 14.0),
+				leg.orthogonal() * ((-Kit.PIC if i > 2 else Kit.PIC) / maxf(absf(l), 1.0)), Kit.line, Brush.FLAT)
+	_draw_head(-1.0)
+	Kit.pic(self, A_BELLY, 0, 0, base, Vector2.ONE, 0.0, rock)
+	var m := Kit.OUCH
+	if limp:
+		m = Kit.SHUT
+	elif rest > 0.6 and Kit.mood != Kit.OUCH:
+		m = Kit.AUTO
+	if _head.x > -4.0:
+		Kit.eyes_on(self, 32.5 + _head.x, -14.5 + _head.y, 0.0, 5.4, Kit.Eye.BALL, m)
 
 
 ## On the floor while it rolls: what is left of the piece it is on (the pieces to come are warnings of their own).

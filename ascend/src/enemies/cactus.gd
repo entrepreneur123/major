@@ -215,13 +215,18 @@ func take_back(d: Dictionary) -> void:
 
 
 # ======== LOOK ========
-# The pot is heavy, the plant in it is soft: when the pot hops, the plant comes after it.
-#   each blow   a little fatter, a little angrier — whoever looks at it can count
-#   swell       a ball with all its needles up, cheeks full, trembling, eyes wide open
-#   bald        no needle left but one, all grey gone out of it, hanging over the rim, eyes shut
-#   again       pop: the needles are back
+# Two things that could not be less alike: a pot, heavy and hard, which only tips over on its rim and rocks until it stands; and a plant, soft and
+# heavy at the top, which swings in it. The pot has no legs: the PLANT does the hopping. It leans away, makes itself short, throws itself forward
+# and pulls the pot after it; the pot comes down on its edge, and the plant goes on over the rim and back.
+#   each blow   the plant is knocked over the rim, the pot rocks, and it is a gulp fatter — whoever looks at it can count
+#   full        it holds its breath, the pot rattles
+#   swell       it sucks itself thin, and then in three gulps it is a ball with all its needles up, eyes wide open
+#   bald        no needle left but one, all grey gone out of it: it flops over the rim, shivers, looks who has seen it
+#   again       it squeezes ... pop: the needles are back
+#   alone       now and then it bristles, for no reason
 
 static var A_BODY := Brush.art(&"foes", &"cactus")
+static var A_POT := Brush.art(&"foes", &"cactus_pot")
 static var A_BALL := Brush.art(&"foes", &"cactus_ball")
 static var A_BALD := Brush.art(&"foes", &"cactus_bald")
 static var A_NEEDLE := Brush.art(&"foes", &"cactus_needle")
@@ -234,44 +239,176 @@ static func _draw_needle(pr: Projectile) -> void:
 	Brush.put(pr, A_NEEDLE, int(G.rt * 12.0) % 2, 0, Vector2(0.0, -pr.height), pr.vel.normalized(), Kit.PIC * 1.15, Pal.DANGER, Brush.FLAT)
 
 
+const ROOT := 22.0               # px over the floor: where the plant sits in the pot
+const RIM := 9.5                 # half of the pot's foot: the corner it tips over
+
+# (each: x = where it is, y = how fast it goes; _swing)
+var _lean := Vector2.ZERO        # the plant's top over its root, px per px
+var _tall := Vector2.ZERO        # how much longer than itself it is
+var _tip := Vector2.ZERO         # the pot, radians
+var _fat := Vector2.ZERO         # what the blows have done to it
+var _hurt_seen: float = -9.0
+var _was: StringName = &""       # the state it was drawn in last
+
+
+## A thing that hangs on something and comes after it. s.x = where it is, s.y = its speed; k = how hard it is pulled to `to`, c = how soon it is still.
+static func _swing(s: Vector2, to: float, k: float, c: float, dt: float) -> Vector2:
+	var n := 1 if dt <= 0.017 else ceili(dt / 0.017)
+	var h := dt / float(n)
+	for i in n:
+		s.y += ((to - s.x) * k - s.y * c) * h
+		s.x += s.y * h
+	return s
+
+
 func draw_body() -> void:
 	Kit.begin(self)
-	var live := not preview and dying_t < 0.0 and stun_t <= 0.0
-	var fat := 1.0 + 0.045 * float(mini(_blows, 5)) if not preview else 1.0
-	if live and state == &"swell":
-		var w := _tele.frac() if _tele != null else 1.0
-		# it blows itself up in three breaths, and trembles on the last one
-		var k := lerpf(0.72, 1.06, Mx.ease(Mx.E.OUT_QUAD, w)) + 0.05 * sin(w * TAU * 2.5)
-		var shake := sin(st * 78.0) * (0.6 + 1.6 * smoothstep(0.5, 1.0, w))
-		Kit.pic(self, A_BALL, 0, Kit.boil(2, 9.0), Vector2(shake, 0.0), Vector2(k, k))
-		Kit.eyes_on(self, 6.5, -62.0, 15.0, 5.6, Kit.Eye.WIDE, Kit.CALM)
-		return
-	if not preview and G.t < rest_until:           # (stunned or dying as well: the needles are gone)
-		var hang := Kit.recoil(self, 0.25) + sin(G.t * 3.0) * 0.03
-		Kit.pic(self, A_BALD, 0, 0, Vector2(sin(G.t * 40.0) * 0.5, 0.0), Kit.breathe(0.03, 5.0), hang, 0.0, Pal.LIGHT)
-		Kit.eyes_on(self, 8.5, -47.5, 11.0, 4.4, Kit.Eye.BALL, Kit.SHUT if fposmod(st, 0.9) < 0.55 else Kit.CALM)
-		return
-	var act := Kit.breathe(0.02, 2.4) * Vector2(fat, 1.0 + (fat - 1.0) * 0.4)
-	var lean := 0.0
+	var dt := Kit.mo._dt if Kit.mo != null else 0.0
+	var alive := not preview and dying_t < 0.0
+	var live := alive and stun_t <= 0.0 and stagger_t <= 0.0
+	var bare := not preview and G.t < rest_until           # (stunned or dying as well: the needles are gone)
+	var ball := false
+	var lean := 0.0                  # what the plant and the pot want to do
+	var tall := 0.0
+	var tip := 0.0
+	var k_l := 170.0                 # the plant: how stiff it is, and how soon it is still
+	var c_l := 8.0
+	var k_t := 420.0
 	var at := Vector2.ZERO
-	if live and stagger_t <= 0.0:
-		var way := signf(_hop_to.x - _hop_from.x) * float(facing) if _hop_to != _hop_from else 0.0
-		match state:
-			&"hop":
-				var u := clampf(st / HOP_AIR, 0.0, 1.0)
-				act *= Kit.hop(u, 0.16)
-				lean = -way * 0.16 * cos(u * PI)
-			_:
-				if posted and arrival == &"walk":
-					act *= Kit.hop(clampf(z / 15.0, 0.0, 1.0) * 0.5, 0.12)
-				else:
-					lean = way * 0.16 * Kit.spring(st, 3.0, 7.0)
-					act *= Kit.crouch((st - HOP_REST * 0.6) / (HOP_REST * 0.4), 0.1)
-				if _full():
-					at.x = sin(G.t * 60.0) * 1.0      # holding its breath
-		if _grown_t < 0.4:
-			act *= Kit.stretch(0.16 * Kit.spring(_grown_t, 3.5, 8.0))
+	var act := Kit.breathe(0.022, 2.2)
+	var eye := Kit.AUTO
+	var way := 0.0
+	if _hop_to != _hop_from:
+		way = (_hop_to.x - _hop_from.x) / _hop_from.distance_to(_hop_to) * Kit.side
+	var up := z > 1.0
+	if bare:
+		var t := BALD - (rest_until - G.t)
+		var left := rest_until - G.t
+		# it hangs over its rim, and once in a while a shiver runs through it
+		lean = 0.13
+		k_l = 95.0
+		c_l = 4.6
+		var cold := fposmod(t - 0.5, 0.62)
+		if t > 0.5 and cold < 0.24:
+			at.x = sin(t * 55.0) * 0.9
+		act = Kit.breathe(0.03, 5.0)
+		eye = Kit.CALM if (t > 0.62 and t < 0.86) or (t > 1.06 and t < 1.2) else Kit.SHUT
+		if left < 0.2 and live:
+			var q := 1.0 - left / 0.2
+			tall = -0.2 * q
+			lean = 0.02
+			k_l = 260.0
+			at.x = sin(t * 80.0) * 1.3 * q
+			eye = Kit.SHUT
+	elif live and state == &"swell":
+		var w := _tele.frac() if _tele != null else 1.0
+		c_l = 14.0
+		if w < 0.13:
+			tall = 0.16                                    # in goes the air ...
+			act *= Vector2(1.0 - 0.9 * w, 1.0)
+		else:
+			ball = true
+			# ... three gulps, each one a jump and a wobble
+			var g := (w - 0.13) / 0.24
+			var n := minf(floorf(g), 2.0)
+			var k := 0.5 + 0.18 * n + 0.18 * (1.0 - Kit.spring((g - n) * 0.24 * SWELL, 7.0, 17.0))
+			k *= 1.0 - 0.07 * smoothstep(0.93, 1.0, w)
+			var full := smoothstep(0.45, 1.0, w)
+			at.x = sin(st * 78.0) * (0.4 + 1.8 * full)
+			tip = 0.055 * sin(st * 41.0) * (0.3 + full)
+			act = Vector2(k * (1.0 + 0.03 * sin(st * 47.0) * full), k * 1.0)
+	elif live and (state == &"hop" or (posted and arrival == &"walk")):
+		var u := clampf(st / HOP_AIR, 0.0, 1.0)
+		if state != &"hop":
+			u = 1.0 - fposmod((post - position).length() / 40.0, 1.0)
+			way = Kit.mo.dir.x * Kit.side
+		# the plant first, the pot after it; then the pot swings through under it and comes down first
+		lean = way * lerpf(0.42, -0.24, smoothstep(0.16, 0.7, u))
+		tall = 0.2 * (1.0 - smoothstep(0.1, 0.5, u)) + 0.07 * smoothstep(0.55, 0.9, u)
+		tip = way * 0.3 * cos(minf(u * 1.15, 1.0) * PI)
+		k_l = 420.0
+		c_l = 22.0
+	elif live:
+		if _full():
+			# holding its breath
+			at.x = sin(G.t * 60.0) * 1.0
+			tip = 0.03 * sin(G.t * 37.0)
+			tall = 0.05
+		elif posted:
+			# it sulks: a look, a sway; every so often it turns up its nose at him, stays like that, and comes swinging back
+			lean = 0.06 * sin(G.t * 1.5 + Kit.phase * 2.0)
+			var pout := fposmod(G.t + Kit.phase * 3.1, 3.6 + float(seed_id % 5) * 0.5)
+			if pout > 0.6 and pout < 1.5:
+				lean = -0.2 * (Kit.look.x if absf(Kit.look.x) > 0.2 else 1.0)
+				tall = 0.06
+				k_l = 90.0
+			var c := fposmod(G.t + Kit.phase * 2.3, 4.4 + float(seed_id % 7) * 0.4)
+			if c < 0.3:
+				at.x = sin(c * 74.0) * 1.2                 # it bristles
+				tall = 0.07
+		else:
+			# away from where it is going to hop, and down
+			if _hop_why != &"flank":
+				way = Kit.look.x
+			var q := smoothstep(HOP_REST * 0.42, HOP_REST, st)
+			lean = -way * 0.3 * q
+			tall = -0.17 * q
+			if q > 0.0:
+				k_l = 330.0
+				c_l = 20.0
+	elif alive and stun_t > 0.0:
+		# round and round, the pot from one edge of its foot to the other
+		var a := G.t * 3.6 + Kit.phase
+		lean = 0.34 * sin(a - 0.7)
+		tip = 0.1 * sin(a)
+		tall = -0.05
+	elif alive:
+		lean = Kit.recoil(self, 0.2)
+	if dt > 0.0:
+		if state != _was:
+			if _was == &"hop" and not up:
+				# down: the pot stops dead, the plant does not
+				_lean.y += way * 3.4
+				_tall.y -= 2.2
+				_tip.y += way * 2.0
+			elif state == &"bald" and _was == &"swell":
+				_lean = Vector2(-0.1, 6.5)
+				_tip.y -= 3.6
+			_was = state
+		if G.t < hurt_until and hurt_until != _hurt_seen and dying_t < 0.0:
+			_hurt_seen = hurt_until
+			var d := clampf(hurt_dir.x * Kit.side * 1.4, -1.0, 1.0)
+			_lean.y += 5.5 * d
+			_tip.y += 3.4 * d
+			_tall.y -= 1.6
+		_lean = _swing(_lean, lean, k_l, c_l, dt)
+		_tall = _swing(_tall, tall, k_t, 17.0, dt)
+		_tip = _swing(_tip, tip, 520.0, 13.0 if not up else 24.0, dt)
+		_fat = _swing(_fat, 0.05 * float(mini(_blows, 5)) if not bare else 0.0, 260.0, 10.0, dt)
+		_lean.x = clampf(_lean.x, -0.6, 0.6)
+		_tip.x = clampf(_tip.x, -0.34, 0.34)
+	if not ball:
+		act *= Kit.stretch(_tall.x) * Vector2(1.0 + _fat.x, 1.0 + _fat.x * 0.4)
+		if _grown_t < 0.5 and not bare:
+			act *= Kit.stretch(0.2 * Kit.spring(_grown_t, 4.0, 8.0))
+	# the pot stands on its foot, or tips over the corner of it; turning round it gives a little jump
+	var r := _tip.x
+	if not up:
+		var corner := Vector2(RIM if r > 0.0 else -RIM, 0.0)
+		at += corner - corner.rotated(r)
+		if Kit.mo != null and Kit.mo._turn < Kit.mo._turn_t:
+			at.y -= 5.0 * sin(Kit.mo._turn / Kit.mo._turn_t * PI)
+	var root := at + Vector2(0.0, -ROOT).rotated(r)
+	if ball:
+		Kit.pic(self, A_BALL, 0, Kit.boil(2, 9.0), root, act, _lean.x * 0.5, r * 0.5)
+		Kit.eyes_on(self, 6.5, -40.0, 15.0, 5.6, Kit.Eye.WIDE, Kit.CALM)
+	elif bare:
+		Kit.pic(self, A_BALD, 0, 0, root, act, _lean.x, r * 0.6, Pal.LIGHT)
+		Kit.eyes_on(self, 8.5, -25.5, 11.0, 4.4, Kit.Eye.BALL, eye if Kit.mood < Kit.SHUT else Kit.mood)
 	else:
-		lean = Kit.recoil(self, 0.3)
-	Kit.pic(self, A_BODY, 0, Kit.boil(3), at, act, lean)
-	Kit.eyes_on(self, 4.6, -55.5, 11.0, 4.6, Kit.Eye.BALL, Kit.AUTO if Kit.mood > Kit.ANGRY else (Kit.ANGRY if _blows > 0 or preview or state != &"idle" or fposmod(G.t + Kit.phase, 5.0) > 1.4 else Kit.CALM))
+		Kit.pic(self, A_BODY, 0, Kit.boil(3), root, act, _lean.x, r * 0.6)
+		var cross := _blows > 0 or preview or state != &"idle" or fposmod(G.t + Kit.phase, 5.0) > 1.4
+		Kit.eyes_on(self, 4.6, -33.5, 11.0, 4.6, Kit.Eye.WIDE if state == &"swell" else Kit.Eye.BALL, Kit.AUTO if Kit.mood > Kit.ANGRY else (Kit.ANGRY if cross and state != &"swell" else Kit.CALM))
+	Kit.free = true
+	Kit.prop(self, A_POT, 0, 0, at, Vector2.RIGHT.rotated(r))
+	Kit.free = false
