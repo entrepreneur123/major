@@ -273,7 +273,12 @@ func _drop() -> void:
 # ======== LOOK ========
 # Three pictures (tools/fx/foes/f_pinwheel.py): the wheel, the face on its pin, and the wind. The stick is one bent line of the
 # game's. The wheel has four drawings a quarter vane apart, so its heavy side stays below however far it has turned; run up it is
-# a blur, two drawings in turns. Loose, it is a thing of its own: it goes up, turns over slowly and comes down on the pin.
+# a blur, two drawings in turns. Loose, it is a thing of its own.
+# It is a weight on the end of a springy rod, and moves like one: hub, height and wheel are each on a spring (Man.Lag).
+#   hops      down first, then off the ground with its head in front; the foot swings through under it, and the head nods on after it
+#   blow      + it winds its wheel back, draws in gulps of air and stretches up and back with them, fuller and fuller; then it is all mouth
+#             x the other way: it is pressed down, screwed round and leaning over ...
+#   loose     ... and that throws the wheel off. The bare rod whips; it looks after it, runs under it with its head, up on its toe, clack
 
 static var A_WHEEL := Brush.art(&"foes", &"pinwheel")
 static var A_FACE := Brush.art(&"foes", &"pinwheel_face")
@@ -281,65 +286,204 @@ static var A_GUST := Brush.art(&"foes", &"pinwheel_gust")
 const HUB := -41.0
 const SIZE := 0.92
 const BLUR := 13.0               # rad / s: from here on nobody sees a vane any more
+const UP := 0.36                 # the loose wheel: this share of its time it goes up, ...
+const GULPS := 3                 # it draws breath so often
+const BLOWN := 0.15              # seconds its mouth stays open after a cross
+
+var _l_x := Man.Lag.new(3.3, 0.2)        # how far the hub hangs forward, px
+var _l_y := Man.Lag.new(4.6, 0.26)       # ... and down
+var _l_turn := Man.Lag.new(2.4, 0.3)     # the wheel, ahead of or behind its own turning
+var _l_face := Man.Lag.new(7.0, 0.3)     # how big its face is
+var _was: Vector2
+var _went: float = 0.0           # px / s its foot goes sideways
+var _air: bool = false
+var _hit_seen: float = -9.0
+var _puffed: int = -1
+
+
+## Up and down again between a and b (0 outside).
+static func _bump(x: float, a: float, b: float) -> float:
+	return sin(clampf((x - a) / (b - a), 0.0, 1.0) * PI)
 
 
 func draw_body() -> void:
 	Kit.begin(self)
-	var acting := not preview and dying_t < 0.0 and stagger_t <= 0.0 and stun_t <= 0.0
-	var off := not preview and dying_t < 0.0 and G.t < rest_until
-	var act := Kit.breathe(0.03, 4.0)
-	var bend := Kit.recoil(self, 0.5) * 30.0 + 2.2 * sin(G.t * 2.6 + Kit.phase)      # how far the hub hangs forward
+	var live := not preview and dying_t < 0.0
+	var dt := Kit.mo._dt if Kit.mo != null else 0.0
+	var acting := live and stagger_t <= 0.0 and stun_t <= 0.0
+	var off := live and G.t < rest_until
+	# ---- what the ground does to the weight up there
+	if live and dt > 0.0:
+		var vx := clampf((position.x - _was.x) / dt, -400.0, 400.0) if _was != Vector2.ZERO else 0.0
+		if stagger_t <= 0.0:
+			_l_x.v -= (vx - _went) * Kit.side * 0.75       # (shoved, its head goes first, not its foot)
+		_went = vx
+		if _air and z <= 0.0:
+			_l_y.v += 170.0                      # down again: it nods, and the wheel is jerked on
+			_l_turn.v += 5.0
+		elif not _air and z > 0.0:
+			_l_y.v += 60.0
+		_air = z > 0.0
+	_was = position
+	if hurt_until != _hit_seen:
+		_hit_seen = hurt_until
+		_l_x.v += 330.0 * hurt_dir.x * float(facing)
+		_l_turn.v -= 9.0
+	var g := Kit.breathe(0.02, 3.0)
+	var x := 1.6 * sin(G.t * 1.9 + Kit.phase)
+	var y := 0.0
+	var turn := 0.0
+	var foot := Vector2.ZERO
+	var tilt := 0.0                          # the foot's
 	var f := 0
+	var grow := 1.0
+	var shake := 0.0
 	var eye := Kit.AUTO
-	var lift := 0.0
 	if acting and state == &"hop":
 		var u := clampf(st / HOP_TIME, 0.0, 1.0)
-		var way := signf(_hop_to.x - _hop_from.x) * facing if absf(_hop_to.x - _hop_from.x) > 8.0 else 0.0
-		bend = way * lerpf(-9.0, 9.0, u)
-		act = Kit.hop(u, 0.24)
+		var way := clampf((_hop_to.x - _hop_from.x) / 40.0, -1.0, 1.0) * Kit.side
+		x = way * lerpf(11.0, -3.0, u)
+		y = lerpf(-4.0, 3.0, u)
+		foot.x = way * lerpf(-7.0, 8.0, smoothstep(0.1, 0.85, u)) * _bump(u, -0.25, 1.12)
+		foot.y = -3.0 * _bump(u, 0.05, 0.9)      # (it pulls its foot up under it)
+		tilt = way * lerpf(0.5, -0.4, u) * _bump(u, 0.0, 1.0)
 	elif acting and state == &"blow":
-		# it draws breath: up on its toe, leaning back, shaking harder and harder
-		var sec := (FIRST if _turn == 0 else SECOND) * windup_mul()
-		var w := clampf(st / maxf(sec, 0.45), 0.0, 1.0)
-		f = 1
-		bend = -7.0 * Mx.ease(Mx.E.OUT_QUAD, w) + sin(st * 66.0) * 1.8 * w
-		act = Kit.stretch(0.08 * w)
-	elif off:
-		# bare: the stick sags, and the face goes to and fro under its wheel
-		f = 2
-		bend = 7.0 + 5.0 * sin(G.t * 6.0)
-		act = Kit.stretch(-0.08)
-		eye = Kit.CALM
+		var sec := maxf((FIRST if _turn == 0 else SECOND) * windup_mul(), 0.45)
+		var w := clampf(st / sec, 0.0, 1.0)
+		if _turn == 1 and st < BLOWN:
+			f = 3
+			eye = Kit.OUCH
+			x = 15.0
+			y = 5.0
+			grow = 1.12
+			_puffed = -1
+		else:
+			f = 1
+			# gulp by gulp: a dip, and up fuller than before
+			var n := mini(int(w * float(GULPS) / 0.8), GULPS)
+			var part := clampf(w * float(GULPS) / 0.8 - float(n), 0.0, 1.0) if n < GULPS else 1.0
+			var full := (float(n) + smoothstep(0.35, 0.8, part)) / float(GULPS) if n < GULPS else 1.0
+			grow = 0.96 + 0.34 * full
+			shake = 2.2 * w * w * (1.0 - smoothstep(0.93, 0.97, w))
+			if n != _puffed:
+				_puffed = n
+				_l_face.v += 1.6
+			if _turn == 0:
+				x = -11.0 * full + 5.0 * _bump(part, 0.0, 0.5) * (1.0 - full)
+				y = -5.5 * full + 4.0 * _bump(part, 0.0, 0.5)
+				turn = -1.1 * (1.0 - smoothstep(0.1, 0.3, w))
+			else:
+				x = 9.0 + 5.0 * full
+				y = 5.0 + 6.0 * full
+				turn = -0.5 * full
+				tilt = 0.18 * full
 	elif acting and state == &"ask":
 		f = 1
-	if stun_t > 0.0:
+		grow = 1.15
+	elif off:
+		# bare
 		f = 2
-	var s := Kit.sq * act
-	var hub := Vector2(bend * s.x, HUB * s.y - lift)
-	Kit.curve(self, Vector2(0.0, 0.0), Vector2(-bend * 0.35, HUB * 0.55 * s.y), hub)
-	Kit.stroke(self, Vector2(-3.2, 0.0), Vector2(3.6, 0.0), Kit.lw * 1.15)
+		eye = Kit.CALM
+	elif acting and state == &"idle" and not world.player.dead:
+		if st < _pause and st > _pause - 0.1:
+			y = 7.0                              # down before it goes up
+			x = -2.0
+		elif st > 0.9:
+			# on its place: now and then it gives its own wheel a puff, and watches
+			var every := 1.7 + 0.2 * float(seed_id % 5)
+			var h := fposmod(G.t + Kit.phase * 4.0, every)
+			if h < 0.3:
+				f = 1
+				grow = 1.0 + 0.16 * _bump(h, 0.0, 0.3)
+				x = -5.0
+			elif h < 0.42:
+				f = 3
+				x = 6.0
+				if h - dt < 0.3:
+					_l_turn.v += 13.0
+			elif h < 0.95:
+				Kit.look = Vector2(cos(_ang), sin(_ang))
+				tilt = 0.0
+	var at := Vector2.ZERO
+	var u := 0.0
+	if off:
+		u = clampf(1.0 - (rest_until - G.t) / LOOSE, 0.0, 1.0)
+		at = _flight(u)
+		if st < BLOWN and state == &"loose":
+			f = 3
+			eye = Kit.OUCH
+			y = -9.0
+			x = -4.0
+		elif acting:
+			# where is it? it goes under it with its head, and stretches for it at the end
+			var near := smoothstep(0.5, 0.86, u)
+			x = lerpf(-5.0, clampf(at.x, -12.0, 12.0), near)
+			y = lerpf(5.0, -6.0, near) - 3.0 * _bump(u, 0.12, 0.45)
+			Kit.look = (Vector2(at.x - _l_x.x, at.y + 6.0)).normalized()
+			shake = 0.7 * near
+	if stun_t > 0.0 and live:
+		# its head goes round, and the wheel rocks to and fro on its heavy side
+		var w := G.t * 5.2 + Kit.phase
+		f = 2
+		x = 12.0 * cos(w)
+		y = 5.0 + 3.0 * sin(w)
+		turn = 0.7 * sin(G.t * 3.1 + Kit.phase)
+	elif live and stagger_t > 0.0 and not off:
+		f = 2
+	# ---- what comes late
+	x = _l_x.to(x, dt)
+	y = _l_y.to(y, dt)
+	turn = _l_turn.to(turn, dt)
+	grow = _l_face.to(grow, dt)
+	var s := Kit.sq * g
+	var hub := Vector2((foot.x + x) * s.x + sin(st * 68.0) * shake, HUB * s.y + y + minf(x * x * 0.011, 6.0))
+	var up := Mx.dir(tilt)
+	# the rod stands upright in its foot and bends on the way up
+	Kit.curve(self, foot, foot + Vector2(-up.y, up.x) * (HUB * 0.62) + Vector2(-x * 0.12, 0.0), hub)
+	Kit.stroke(self, foot - up * 3.4, foot + up * 3.4, Kit.lw * 1.15)
 	Kit.free = true                      # (the wheel turns on by itself: nothing to smooth)
-	_draw_wheel(hub, _loft() if off else 0.0, off)
+	if off:
+		_loose_wheel(hub, at, u)
+	else:
+		_draw_wheel(hub, turn)
 	Kit.free = false
-	Kit.pic(self, A_FACE, f, Kit.boil(2), hub, Vector2(SIZE, SIZE) / Kit.sq)
-	Kit.eyes_on(self, 2.4, -2.6, 8.4, 3.4, Kit.Eye.WIDE if f == 2 else Kit.Eye.BALL, eye)
+	Kit.pic(self, A_FACE, f, Kit.boil(2), hub, Vector2(SIZE, SIZE) * grow / Kit.sq, 0.0, clampf(x * 0.012, -0.25, 0.25))
+	Kit.eyes_on(self, 2.4, -2.6 if f != 3 else -4.4, 8.4, 3.4, Kit.Eye.WIDE if f == 2 else Kit.Eye.BALL, eye)
 
 
-## How high the loose wheel is right now.
-func _loft() -> float:
-	var u := clampf(1.0 - (rest_until - G.t) / LOOSE, 0.0, 1.0)
-	return 4.0 * FLY_H * u * (1.0 - u)
+## The loose wheel, as far from the hub as it is at `u` of its time: thrown up, it hangs, and comes down like a leaf, from side to side.
+func _flight(u: float) -> Vector2:
+	if u < UP:
+		var a := 1.0 - u / UP
+		return Vector2(10.0 * (1.0 - a * a), -FLY_H * (1.0 - a * a * a))
+	var d := (u - UP) / (1.0 - UP)
+	return Vector2(10.0 * cos(d * TAU * 1.25) * (1.0 - d * d) + 14.0 * sin(d * TAU * 1.25) * (1.0 - d * d), -FLY_H * (1.0 - lerpf(d * d, d, 0.35)))
 
 
-func _draw_wheel(hub: Vector2, up: float, loose: bool) -> void:
-	var at := hub + Vector2(sin(G.t * 5.0) * minf(up, 14.0) if loose else 0.0, -up)
-	if _spin >= BLUR and not loose:
-		Kit.prop(self, A_WHEEL, 4 + int(G.t * 24.0) % 2, 0, at, Vector2.RIGHT, SIZE)
+func _draw_wheel(hub: Vector2, turn: float) -> void:
+	if _spin >= BLUR:
+		Kit.prop(self, A_WHEEL, 4 + int(G.t * 24.0) % 2, 0, hub, Vector2.RIGHT, SIZE)
 		return
-	var a := _ang if facing > 0 else TAU - _ang          # (it turns the same way whichever way it looks)
+	var a := fposmod((_ang + turn) if facing > 0 else -(_ang + turn), TAU)          # (it turns the same way whichever way it looks)
 	var q := int(a / (PI * 0.125)) % 4
 	var rest := fposmod(a, PI * 0.5) - float(q) * PI * 0.125
-	Kit.prop(self, A_WHEEL, q, 0, at, Mx.dir(rest), SIZE)
+	Kit.prop(self, A_WHEEL, q, 0, hub, Mx.dir(rest), SIZE)
+
+
+## ... and in the air: it lies over to the side it slips to, and is seen thin and wide as it turns over.
+func _loose_wheel(hub: Vector2, at: Vector2, u: float) -> void:
+	var d := maxf(u - UP, 0.0) / (1.0 - UP)
+	var a := fposmod(_ang if facing > 0 else -_ang, TAU)
+	var q := int(a / (PI * 0.125)) % 4
+	var rest := fposmod(a, PI * 0.5) - float(q) * PI * 0.125
+	var lie := 0.55 * cos(d * TAU * 1.25) * (1.0 - d) * minf(u * 6.0, 1.0)
+	var thin := lerpf(1.0, 0.42 + 0.3 * absf(sin(u * 11.0)), _bump(u, 0.02, 0.98))
+	var r := Kit.PIC * SIZE
+	# (turned in its own plane first, then laid over)
+	var e := Mx.dir(rest)
+	var ax := Vector2(e.x, e.y * thin).rotated(lie) * r
+	var ay := Vector2(-e.y, e.x * thin).rotated(lie) * r
+	Brush.stamp(self, A_WHEEL, q, 0, hub + at, ax, ay, Kit.line if Kit.solid else Kit.shade, Brush.FLAT if Kit.solid else Brush.PLAIN)
 
 
 # ---- a run left and taken up again (Enemy.keep) ----

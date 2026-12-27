@@ -5,6 +5,9 @@ extends Node
 ##   hole    a ring-shaped warning: safe in its middle, deadly between, safe outside; the law counts the way in as a way out
 ##   pool    a puddle: no bite at once, then one every POOL_BITE however many lie there; no push, no stun, no shield; it dries up
 ##   rest    an attack of several shapes is judged as a whole, its later parts for themselves
+##   stun    who is hard to stun: a leader for .3 of the time, the big ones for their own share, never both shares at once
+##   warn    who throws what falls on his circle is "attacking" until it is down (Enemy.warning)
+##   share   a share of a blow already dealt is not weighed again by plates and guards (Hit.settled)
 ##   db      every kind on the list has its script, its name (its own, in Korean), its hint and its picture
 
 var _w: World
@@ -60,6 +63,9 @@ func _main() -> void:
 	_hole()
 	await _pool()
 	_rest()
+	await _stun()
+	await _warn()
+	await _share()
 	_db()
 	print("CHECK_SUM foe_rules ok=%d fail=%d" % [_ok, _fail])
 	get_tree().quit()
@@ -143,6 +149,61 @@ func _rest() -> void:
 func _alone(e: Twin, both: bool) -> bool:
 	e.both = both
 	return _w._fair(_w._planned(e))
+
+
+func _one(kind: StringName, opts: Dictionary = {}) -> Enemy:
+	_w.clear_all()
+	_at(0.0, 220.0)
+	var o := {"hp": 1.0e6, "instant": true}
+	o.merge(opts, true)
+	var e := _w.spawn_enemy(kind, Vector2(0.0, -120.0), o)
+	for i in 12:
+		await get_tree().process_frame
+	return e
+
+
+func _stun() -> void:
+	for row: Array in [[&"grunt", 1.0, 0.3], [&"brute", 0.5, 0.3], [&"sumo", 0.6, 0.3]]:
+		for boss: bool in [false, true]:
+			var e: Enemy = await _one(row[0], {"champ": true} if boss else {})
+			e.stun_t = 0.0
+			e.stun(1.0)
+			var want: float = row[2] if boss else row[1]
+			_yes("stun", "%s%s 1 s -> %.2f, wanted %.2f" % [row[0], " (leader)" if boss else "", e.stun_t, want], absf(e.stun_t - want) < 0.03 and e.leads() == boss)
+
+
+## Somebody who throws: from the first red circle until the last thing is down he is attacking, without a gap, and then no more.
+func _warn() -> void:
+	for kind: StringName in [&"mortar", &"squid"]:
+		var e: Enemy = await _one(kind)
+		var seen := false
+		var gap := 0
+		var left := 60.0 * 20.0
+		while left > 0.0:
+			await get_tree().process_frame
+			left -= 1.0
+			_p.hp = _p.max_hp
+			var red := _w.telegraphs.any(func(t: Telegraph) -> bool: return not t.fired and not t.cancelled)
+			seen = seen or red
+			gap += 1 if red and not e.warning() else 0
+			if seen and not red and not e.warning():
+				break
+		_yes("warn", "%s: threw, %d frames of a red circle without him being taken for one who attacks" % [kind, gap], seen and gap == 0 and left > 0.0)
+
+
+func _share() -> void:
+	var got := []
+	for settled: bool in [false, true]:
+		var e: Enemy = await _one(&"grunt", {"elite": &"steel"})
+		var before := e.hp
+		var h := Hit.make(&"proc", 1.0, &"light")
+		h.settled = settled
+		_w.hit_one(e, h)
+		await get_tree().process_frame
+		got.append([before - e.hp, e.plating])
+	_yes("share", "steel plates: a blow %.2f (plates %d), the share of a blow %.2f (plates %d)" % [got[0][0], got[0][1], got[1][0], got[1][1]],
+		got[1][0] > got[0][0] + 0.01 and got[1][1] == 6 and got[0][1] == 5)
+	_w.clear_all()
 
 
 func _db() -> void:

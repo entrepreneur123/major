@@ -589,11 +589,16 @@ func _numbers() -> void:
 	var all := ""
 	for t: Dictionary in j.traits() + j.legacies():
 		all += "%s | %s | %s\n" % [t.name, t.desc, t.detail]
+	for k: String in CardLimits.TEXT:
+		if k.contains("tamer"):
+			all += "\n".join(CardLimits.of(k)) + "\n"
 	for l: String in j.card_lines() + j.awaken_lines():
 		all += l + "\n"
 	for say: String in ["%s초마다 %d%%" % [String.num(D.BITE_EVERY), roundi(D.BITE * 100.0)], "물린 적 %d%% 느려짐" % roundi(D.BITE_SLOW * 100.0), "%d%%" % roundi(D.SK_MULT * 100.0),
 			"지나갈 때마다 %d%%" % roundi(D.SK2_MULT * 100.0), "%d%% 세게" % roundi(D.TR_SAME * 100.0), "원반이 %d%% 더" % roundi(D.TR_FAR * 100.0),
-			"%d%% 빨리" % roundi(D.TR_JOY * 100.0), "피해 %d%%. 5초에" % roundi(D.TR_GUARD * 100.0), "%d에서 %d으로" % [int(D.SK_WIDE), int(D.TR_MORE_WIDE)],
-			"%d%% 덜" % roundi(D.TR_WEAK * 100.0), "피해 %d%%를 준다" % roundi(D.LEG_BITE * 100.0), "피해 %d%%, 돌아오며 %d%%" % [roundi(D.LEG_DISC * 100.0), roundi(D.LEG_DISC_BACK * 100.0)],
-			"피해 %d%%, 0.6초" % roundi(D.LEG_SK_MULT * 100.0), "쿨 %d초" % int(D.LEG_SK_CD)]:
+			"%d%% 빨리" % roundi(D.TR_JOY * 100.0), "바로 달려든다. %d%%" % roundi(D.TR_GUARD * 100.0), "5초에 한 번",
+			"주는 피해가 %d%% 준다" % roundi(D.TR_WEAK * 100.0), "적을 문다. %d%%" % roundi(D.LEG_BITE * 100.0), "원반을 던진다. %d%%" % roundi(D.LEG_DISC * 100.0), "올 때는 공격력 %d%%" % roundi(D.LEG_DISC_BACK * 100.0),
+			"지나간다. %d%%" % roundi(D.LEG_SK_MULT * 100.0), "0.6초 기절", "쿨 %d초" % int(D.LEG_SK_CD)]:
 		yes("texts2", "the texts say '%s'" % say, say in all)
+	# (the widths of the pack's road, told as shares of the screen: 600 px of floor)
+	yes("texts2", "a third of the screen, half of it", "화면 폭의 1/3쯤에서 절반쯤으로" in all and absf(D.SK_WIDE / 600.0 - 1.0 / 3.0) < 0.06 and absf(D.TR_MORE_WIDE / 600.0 - 0.5) < 0.06)

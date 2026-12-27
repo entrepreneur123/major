@@ -80,6 +80,8 @@ const ALLOW: Array[Array] = [
 	["keep\\.coins(_out(#+)?(\\.#)?)?", "a coin that rolls to him is there a step sooner or later", "12"],
 	["keep\\.tamer_\\w*dogs?#+", "a dog that was running sets out anew", "12"],
 	["keep\\.magic_trick", "his trick is drawn when it is shown: the cast that begins anew shows it later", "1"],
+	["keep\\.splash", "(물풍선) the one that was in the air is in his hand again", "12"],
+	["hero\\.cloaked", "not drawn for a moment of a skill: it is over with the leave", "12"],
 	["keep\\.rocket", "(불꽃놀이) the rocket that was rising stands in the ground again: it has not burst yet", "2"],
 	["mod\\.buff\\.prism_laststand\\..*", "worked out from his health with the next step", "0"],
 	["keep\\.perk_prompt\\.\\w+([.#].*)?", "(즉답) the skill that came back is ready from now on", "12"],
@@ -98,15 +100,15 @@ const ALLOW: Array[Array] = [
 ## One that stands neither here nor in ALLOW is printed as CHECK NEW, not as a FAIL: whoever adds it decides — a picture goes here,
 ## anything else into the job's Player.keep / the kind's Enemy.keep.
 const OWN: Dictionary = {
-	&"archer": "_arrow _break_t _carry _lead_id _lead_pos _lead_v _node_ref _sk_dir _snap_t _str _tip_live _tip_off _tip_v _tip_w _twang",
+	&"archer": "_arrow _break_t _carry _lead_id _lead_pos _lead_v _node_ref _sk_dir _sk_paid _snap_t _str _tip_live _tip_off _tip_v _tip_w _twang",
 	&"axe": "_bx _by _cast_paid _from _grown _hot_from _hot_key _to _was_bow _was_el _was_ha",
 	&"batter": "_fly _fly_seen _rest_from _rest_last _toss_from",
 	&"boxer": "_fill _rn_i _rn_more _rn_n _rn_t _sid",
 	&"carp": "_bx _by _guns _made _nails _was_bow _was_el _was_ha",
 	&"chain": "_acc_dur _acc_t0 _aim_a _aim_lock _ca _carry_a _carry_ab _carry_e _carry_eb _carry_live _carry_seen _cb _fly_b _fly_id _flying _hat_live _hat_o _hat_seen _hat_v _hit_a _hit_b _hs _lead _now _ph0 _raise0 _raise1 _raise_fall _reach _rh0 _ring _ring_i _slam_at _slam_d _swing _t_seen _touch _win_a0 _win_r0",
 	&"cook": "_big_seen _caught _flip _fly _head_was _hop _puff _puff_v _sway _sway_v _up _warm",
-	&"driver": "_bob _bob_v _car _car_grow _car_kx _car_spin _car_sq _car_tilt _catch _course _dir _from _gear _hits _kind _leg _mark_at _mark_n _nose _nose_v _pop _rides _riding _roll _run_over _steer _steer_v _tail_k _to _up_t _way_now",
-	&"fireman": "_dir _faced _grown _haul _jolt _shoves _slack _slack_v _step _sweep_id _swept _ticks _vx _was_bow _was_el _was_ha",
+	&"driver": "_bob _bob_v _car _car_grow _car_kx _car_spin _car_sq _car_tilt _catch _course _dir _from _gear _hits _kind _leg _mark_at _mark_n _nose _nose_v _pop _rides _riding _roll _run_over _steer _steer_v _still_t _tail_k _to _up_t _way_now",
+	&"fireman": "_dir _faced _grown _haul _jolt _shoves _slack _slack_v _slammed _step _sweep_id _swept _ticks _vx _was_bow _was_el _was_ha",
 	&"fisher": "_bend _bend_v _end _end_v _ln _ln_a _ln_at _ln_e _ln_from _ln_r _ln_t0 _ln_t1 _ln_t2 _out _saved _sway _sway_at _tip_at _up_dur _up_e _up_from _up_h _up_sid _up_t _up_to _w_was",
 	&"hacker": "_leg_act _node_ref _pre_n _swing _w_n",
 	&"mage": "_bolts _charge _form _push_at _rest_from _rest_last _sk_done _sk_to _tip_live _tip_off _tip_v _tip_w",
@@ -124,34 +126,34 @@ const OWN: Dictionary = {
 	&"sniper": "_aim_from _aim_len _beeps _blown_at _cock _drop _fleeing _hip _leg _m _mouth _saw _up",
 	&"splitter": "_seen _wob",
 	&"stalker": "_foot _from _gone _hark _is _m _prowl_t _side _tail",
-	&"band": "_dir _goal _hopping _lead _look_at _mate _slap_at _snap_at rest_until",
+	&"band": "_dir _goal _hold _hopping _l_hx _l_hy _l_lean _l_mx _l_my _l_sq _lead _look_at _low _mate _slap_at _snap_at rest_until",
 	&"bannerman": "_at_x _at_y _cloth _crowd _eyes _lead _lean _m _press_t _tie _top",
-	&"bulb": "_gone",
+	&"bulb": "_dark_at _gone _l_ax _l_ay _l_bx _l_by _l_give _l_head _l_lean _l_nod",
 	&"cactus": "_ask_at _blows _fat _grown_t _lean _next_at _tall _tip _was",
 	&"chick": "_crown _drawn_t _from _lid _lid_tip _tilt _to",
 	&"cloud": "_bit _bolts _fired _lift _next_bolt _own _rise _side _sway _sway_v _tries",
 	&"crab": "_act _big _big_v _eye _eye_v _high _lean _left _loose_at _pose _right _run_t _seen _seen_at _shell _shell_v _side _small _small_v _stop _struck",
 	&"drummer": "_arm_b _arm_f _free _ft_n _hold_t _jolt _lift_from _look_w _nod _rock _side_on _sink _stride _tramp _u0",
 	&"eye": "_gone _late_at",
-	&"frog": "_back_at _held_until _hop_t _len _next_at _shot_at _tip",
+	&"frog": "_back_at _flew _held_until _hit_seen _hop_t _hung _late_at _len _loll _next_at _shot_at _tip",
 	&"gnat": "_dir _drawn_t _from _to _turn_at _v _way",
 	&"grunt": "_dare _m _pot_a _pot_y _slip",
-	&"healer": "_air _next_heal _next_throw _rest_from _sway _tired_at _turn_at rest_until",
+	&"healer": "_air _dt _l_back _l_down _l_tilt _l_up _l_x _l_y _next_heal _next_throw _rest_from _sway _tired_at _turn_at rest_until",
 	&"hen": "_dir _drawn_t _perm _wag rest_until",
 	&"knight": "_took",
 	&"mole": "_arm _arm_to _arm_v _brow _brow_was _burst_at _crumb _gone _hat _hat_v _hit_seen _plunged",
 	&"monkey": "_side _ban _bound _feet _fist _has _late_at _len _p _touch _was",
-	&"pigeon": "_dir _drawn_t _drops _fell _from _last _mid _neck _next _pecks _rings _to",
-	&"pinwheel": "_ang _spin _teles _wait_t",
+	&"pigeon": "_way _dir _drawn_t _drops _fell _from _last _mid _neck _next _pecks _rings _to",
+	&"pinwheel": "_air _ang _hit_seen _l_face _l_turn _l_x _l_y _spin _teles _wait_t _was",
 	&"roller": "_fx_t _goal _head _head_v _hit_done _leg _mo _mx _my _n _run _seen _seen_at _spun _stop_until _walk_until _was _way_round",
 	&"roly": "_foot _hop _last_foot _rock _seen _seen_at _side _sway _twirl _was _went _yaw _yv",
 	&"shaman": "_bend _duck _grip_x _hand _look_at _swing _tall _target _wob",
 	&"shield": "_d_at _d_side _d_tip _knob _thud",
 	&"slime": "_alt _arc _at _e _ev _hf _hurt _j _jv _rise _seen _vel _w _wv",
-	&"sneezer": "_dir _from _next_at _swing _swing_v _swing_x",
+	&"sneezer": "_dir _from _hx _hy _late_at _next_at _nx _ny _swing _swing_v _swing_x",
 	&"squid": "_air _cd_until _empty_from _empty_until _fill_at _pools _px0 _round _spit_at _tries _way",
-	&"sumo": "_arm_n _even _from _ft_n _next _nod _rock _slap_n _stride _to _tramp _was _whole",
-	&"thief": "_breath _dir _due _flop_until _from _got _hang _hang_v _hang_x _head _look_at _next_at _pace _want",
+	&"sumo": "_arm_n _even _from _ft_n _near_t _next _nod _rock _slap_n _stride _to _tramp _was _whole",
+	&"thief": "_breath _brow _cap_h _dir _due _flop_until _flown _from _got _hang _hang_v _hang_x _head _heel_a _heel_b _late_at _look_at _next_at _pace _toe_a _toe_b _want",
 	&"train": "_hit_done _back _cap_t _down_i _fx_t _i _lat _late_at _line _look_t _old _run _spot _spot_from _way",
 }
 
@@ -1112,6 +1114,8 @@ var _over := RegEx.create_from_string(OVER)
 
 
 func _may(path: String, when: int) -> String:
+	if when == 2 and _p.job.id == &"tamer" and _plain(path).trim_prefix("hero.vars.").trim_prefix("keep.") in ["growth.proc", "growth.total", "foe#.hp", "foe#.hp_bar_until"]:
+		return "(tamer) a dog that was running sets out anew: a bite more or less in half a second"
 	if _re.is_empty():
 		for a in ALLOW:
 			_re.append(RegEx.create_from_string("^(?:%s)$" % a[0]))

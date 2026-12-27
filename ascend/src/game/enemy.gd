@@ -184,13 +184,13 @@ func draw_body() -> void:
 	Ink.disc(self, Vector2(0, -radius), radius, tint())
 
 
-## Called before damage is applied: guards may scale h.amount and set h.blocked.
 ## Is a red area of his on the floor right now, or is he rushing down his own? (공격 막고 치기 and whoever else asks; a kind that throws
 ## what falls on its circle, or shares one warning with its mates, says so itself.)
 func warning() -> bool:
 	return lane_on or not telegraphs.is_empty()
 
 
+## Called before damage is applied: guards may scale h.amount and set h.blocked.
 func modify_hit(_h: Hit) -> void:
 	pass
 
