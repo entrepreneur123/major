@@ -238,6 +238,12 @@ func plan(_c: Telegraph) -> bool:
 	return false
 
 
+## An attack of SEVERAL shapes at once (a cross of lanes, three circles in a row): plan() describes the first, this adds the
+## others to `also` as Telegraph.new() with the same fields. All of them together must leave the hero a way out.
+func plan_rest(_also: Array[Telegraph]) -> void:
+	pass
+
+
 ## Whose turn is it? The highest bid among those who ask gets the next wind-up: who has waited longest,
 ## plus bid_bonus() of the kind.
 func bid() -> float:
@@ -536,6 +542,16 @@ func banner_buffed() -> bool:
 	return G.t < banner_until
 
 
+## What this kind has to remember when a run is left in the middle of a round and taken up again (FightSave), as plain data:
+## a life already used, what it stole, an egg's age. Empty = nothing. take_back() gets it once the body stands again.
+func keep() -> Dictionary:
+	return {}
+
+
+func take_back(_d: Dictionary) -> void:
+	pass
+
+
 func windup_mul() -> float:
 	return 0.85 if affix == &"swift" else 1.0
 
@@ -566,12 +582,13 @@ func _make_tele(windup: float, amount: float, opts: Dictionary) -> Telegraph:
 
 
 ## Circle on the ground. opts: knock, heavy, then(landed), on_fire(tele), follow, track (sec, with
-## track_mode 1 = follow the player's position), silent.
+## track_mode 1 = follow the player's position), silent, hole (a safe middle of this radius: the way out is into it).
 func warn_circle(center: Vector2, r: float, windup: float, amount: float, opts: Dictionary = {}) -> Telegraph:
 	var t := _make_tele(windup, amount, opts)
 	t.shape = Telegraph.Shape.CIRCLE
 	t.pos = center
 	t.r = r
+	t.hole = float(opts.get("hole", 0.0))
 	return t
 
 
@@ -603,15 +620,17 @@ func cancel_telegraphs() -> void:
 	telegraphs.clear()
 
 
-## Fire an enemy projectile. opts: style, knock, on_end, col.
+## Fire an enemy projectile. opts: style, knock, on_end(at, hit_something), on_hit(player, at), col, height, draw_fn (its own picture),
+## lob ({to, dur, h}: it flies in an arc and collides with nobody; warn the circle where it lands, for as long as it flies).
 func shoot(from: Vector2, dir: Vector2, proj_speed: float, proj_radius: float, amount: float, max_range: float, opts: Dictionary = {}) -> Projectile:
 	var spec := {
 		"team": 1, "pos": from, "vel": dir.normalized() * proj_speed, "radius": proj_radius, "amount": amount,
 		"range": max_range, "style": opts.get("style", &"stone"), "col": opts.get("col", Pal.DARK),
 		"knock": opts.get("knock", 24.0), "height": opts.get("height", 40.0),
 	}
-	if opts.has("on_end"):
-		spec["on_end"] = opts.on_end
+	for key: String in ["on_end", "on_hit", "draw_fn", "lob"]:
+		if opts.has(key):
+			spec[key] = opts[key]
 	return world.shoot(spec)
 
 

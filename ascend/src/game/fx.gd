@@ -285,7 +285,7 @@ var _pop_n: int = 0
 var _corpse_frame: int = -1
 var _corpse_new: int = 0         # bodies that died in this frame: the first two are held as solid ink
 var _pop_way: Vector2 = Vector2.ZERO    # ... it was flying this way
-var _pop_made: StringName = &"soft"     # ... it was made of this (see MADE)
+var _pop_made: StringName = &"soft"     # ... it was made of this (see EnemyDB.made)
 var _pop_over: float = 0.0              # ... and was hit this much harder than it took (Actor.overkill)
 var _pop_wall: Vector2 = Vector2.ZERO   # the body corpse_end() just handed back burst against this wall (its normal)
 var _wake_frame: int = -1
@@ -1027,8 +1027,7 @@ func cut(pos: Vector2, dir: Vector2, length: float = 70.0, col: Color = Pal.DARK
 
 ## WHAT AN ENEMY IS MADE OF, which is what it leaves the picture as: &"soft" (wet: licks and drops of it) · &"hard"
 ## (plates, bone, iron: it breaks) · &"rag" (cloth and paper: torn strips) · &"big" (elites and the heavy ones: lumps).
-const MADE := {&"slime": &"soft", &"splitter": &"soft", &"mite": &"soft", &"grunt": &"hard", &"charger": &"hard", &"bomber": &"hard", &"shield": &"hard",
-	&"mortar": &"hard", &"slinger": &"rag", &"shaman": &"rag", &"sniper": &"rag", &"stalker": &"rag", &"bannerman": &"rag", &"brute": &"big"}
+## Which of them a kind is stands in its row (EnemyDB.made).
 
 
 ## The kill: the thrown body goes off IN FLIGHT and what it was made of flies ON along the blow (corpse_end says which
@@ -1132,7 +1131,7 @@ func corpse_end(e: Enemy) -> Vector2:
 	_pop_wall = Vector2.ZERO
 	_pop_way = e.hurt_dir
 	_pop_over = minf(e.overkill, 1.5)
-	_pop_made = &"big" if e.is_elite or e.is_boss else MADE.get(e.kind, &"big" if e.radius > 32.0 else &"soft")
+	_pop_made = &"big" if e.is_elite or e.is_boss else EnemyDB.made(e.kind)
 	for i in _corpses.size():
 		var c := _corpses[i]
 		if c.e != e:
@@ -1729,7 +1728,7 @@ func tick(dt: float, rdt: float) -> void:
 func _queue_layers() -> void:
 	var mark := _flash_t > 0.0 or _edge_t > 0.0 or _speed_t > 0.0
 	var live := not world.paused or mark or _imp_on
-	var gsig := world.telegraphs.size() + 31 * world.rings.size() + 977 * world.orbs.size() \
+	var gsig := world.telegraphs.size() + 31 * world.rings.size() + 977 * world.orbs.size() + 6151 * world.pools.size() \
 		+ 7919 * _ground_shapes.size() + 104729 * world.enemies.size()
 	if live or gsig != _ground_sig:
 		_ground.queue_redraw()

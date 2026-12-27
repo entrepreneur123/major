@@ -37,9 +37,8 @@ const PAGE_PAD := 24.0
 const LINE_H := 31.0               # a line of small print on a page
 ## How tall an enemy's DRAWING stands, in body heights, when what it carries rises over its head
 ## (Enemy.body_h is the body alone: what the fight measures). An enemy script can say its own with
-## `var codex_tall: float`. Without either the figure is fitted by its body, and its tile clips
+## `var codex_tall: float`, its row in EnemyDB "tall". Without either the figure is fitted by its body, and its tile clips
 ## whatever stands taller, so it never runs over its neighbours.
-const TALL := {&"bannerman": 2.2, &"sniper": 1.45}
 const ROLE := {&"front": "전열", &"ranged": "원거리", &"special": "특수"}
 const ROLE_NOTE := {
 	&"front": "진형 앞줄에서 먼저 다가온다",
@@ -151,7 +150,7 @@ func _make_fig(kind: StringName, n: int) -> Enemy:
 ## height allow within `lo` .. `hi`.
 func _place_fig(fig: Enemy, kind: StringName, r: Rect2, foot: float, room: float, lo: float, hi: float) -> void:
 	var own: Variant = fig.get(&"codex_tall")
-	var tall := float(own) if (own is float or own is int) else float(TALL.get(kind, 1.0))
+	var tall := float(own) if (own is float or own is int) else float((EnemyDB.DATA[kind] as Dictionary).get("tall", 1.0))
 	var s := clampf(room / (maxf(fig.body_h, 30.0) * maxf(tall, 1.0)), lo, hi)
 	var hold := fig.get_parent() as Control
 	var inner := r.grow(-3.0)               # inside the tile's rounded corners

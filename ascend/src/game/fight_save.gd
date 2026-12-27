@@ -20,7 +20,7 @@ class_name FightSave
 ##    "hero": {"x", "y", "face", "shield", "cd": [left, total, floor], "cd2": […]},
 ##    "foes": [{"kind", "x", "y", "hp" (0..1), "face", "o": {spawn opts that shape it}, "squad",
 ##              "px", "py" (its post), "free" (seconds since it left it)  |  "wait" (seconds until it leaves),
-##              "how", "delay" (it has not arrived yet), "plate" (강철 plating left)}]}
+##              "how", "delay" (it has not arrived yet), "plate" (강철 plating left), "own" (Enemy.keep: what its kind has to remember)}]}
 
 const READY := 1.1                      # seconds the world eases in, and nobody may start an attack
 const SHAPE: Array[String] = ["elite", "champ", "title", "hp_mul", "size", "hp", "dmg", "row", "wake", "wake_r"]
@@ -59,6 +59,9 @@ static func _pack_foe(e: Enemy) -> Dictionary:
 	}
 	if e.plating > 0:
 		d["plate"] = e.plating
+	var own := e.keep()
+	if not own.is_empty():
+		d["own"] = own
 	if e.has_post:
 		d["px"] = e.post.x
 		d["py"] = Cfg.unplace_y(e.post.y)
@@ -160,6 +163,8 @@ static func _unpack_foe(dir: Director, d: Dictionary) -> void:
 		e._arrived = true
 		e.targetable = true
 		e.set_state(&"idle")
+	if d.get("own") is Dictionary:
+		e.take_back(d.own)
 	e.no_token_until = G.t + READY
 	if e.is_champ:
 		dir.champ_ref = e

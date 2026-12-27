@@ -3,7 +3,7 @@ extends UiScreen
 ##
 ##              [ figure ]            the hero as he was: his job's hat and weapon (awakened if he was)
 ##            닌자 · 무영 · 하드        small, grey (the mode, when it is not 기본)
-##                라운드               small, grey
+##                라운드               small, grey ("시간 초과 · 라운드" when that is what ended it)
 ##                  9                 the round he reached, large          ◆ 신기록 (the one gold mark)
 ##            06:41     132
 ##             시간      처치           the run's two numbers
@@ -27,6 +27,7 @@ var _time: String = ""
 var _kills: String = ""
 var _record: bool = false
 var _record_w: float = 0.0
+var _word: String = UiKit.ROUND_WORD       # over the number; it says so when the round's time ran out
 var _word_w: float = 0.0
 var _job_id: StringName = &""
 var _awake: bool = false
@@ -77,6 +78,8 @@ func setup(res: Dictionary) -> void:
 	_time = Mx.fmt_time(float(res.get("time", 0.0)))
 	_kills = str(int(res.get("kills", 0)))
 	_record = bool(res.get("new_record", false))
+	if bool(res.get("late", false)):
+		_word = "시간 초과 · %s" % UiKit.ROUND_WORD
 	_b_title = add_button(&"title", "홈으로")
 	_b_retry = add_button(&"retry", "다시 하기", UiKit.Btn.SOLID)
 	_b_title.born = 0.2
@@ -114,7 +117,7 @@ func layout() -> void:
 	_b_retry.rect = Rect2(col.x + 208.0 + 14.0, by, col.y - 208.0 - 14.0, h)
 	_stage_w = UiKit.tw(_stage, NUM_FS, false)
 	_record_w = UiKit.tw("신기록", UiKit.T_BODY, false)
-	_word_w = UiKit.tw(UiKit.ROUND_WORD, UiKit.T_CAP, false)
+	_word_w = UiKit.tw(_word, UiKit.T_CAP, false)
 	_who_w = UiKit.tw(_who, UiKit.T_BODY, false)
 	_per_row = maxi(1, int(floorf((col.y + PICK_GAP) / (PICK + PICK_GAP))))
 	_list_w = UiKit.tw(_list_word, UiKit.T_CAP, false)
@@ -216,7 +219,7 @@ func _draw() -> void:
 	UiKit.text(self, _cx, y, _who, UiKit.T_BODY, UiKit.GREY, false, UiKit.C, _who_w)
 	y += UiKit.T_BODY + 44.0
 	# the round he reached
-	UiKit.text(self, _cx, y, UiKit.ROUND_WORD, UiKit.T_CAP, UiKit.GREY, false, UiKit.C, _word_w)
+	UiKit.text(self, _cx, y, _word, UiKit.T_CAP, UiKit.GREY, false, UiKit.C, _word_w)
 	y += UiKit.T_CAP + 2.0
 	if t >= 0.05:
 		var s := lerpf(1.18, 1.0, UiKit.pop(UiKit.prog(t, 0.05, UiKit.DUR_IN)))

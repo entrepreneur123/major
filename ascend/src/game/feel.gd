@@ -441,6 +441,13 @@ static func player_hurt(p: Player, h: Hit, big: bool) -> void:
 	buzz(55 if big else 36, true)
 
 
+## A puddle bites (Player.STING): a small number and a small sound. No freeze, no kick: he is walking out of it.
+static func player_sting(p: Player, h: Hit) -> void:
+	G.fx.text(p.position + Vector2(0.0, -p.body_h - p.z - 58.0), "-%d" % maxi(1, int(round(h.amount))), Pal.HURT, 22, 0.45)
+	Sfx.play(&"hurt", 0.45, 1.25)
+	buzz(14)
+
+
 ## Missed by a hair (World.graze): time holds its breath for an instant, what missed him leaves its strokes, and
 ## he leaves himself behind for a moment. Quiet next to a blow: no freeze, no shake.
 static var _shave_rt := -9.0
@@ -471,6 +478,16 @@ static func player_death(p: Player) -> void:
 	fx.ring(p.position, 30.0, 220.0, 0.3, Pal.HURT, 6.0, 0.6)
 	fx.shards(c, 9, Pal.DARK, 420.0, 12.0)
 	Sfx.play(&"player_death")
+	buzz(70, true)
+
+
+## The round's time ran out: nobody struck him, so no red and no splinters: everything stops, and he drops.
+static func time_up(_p: Player) -> void:
+	var fx := G.fx
+	fx.hitstop(0.22, true)
+	fx.slowmo(0.15, 1.2)
+	fx.zoom_punch(0.08)
+	Sfx.play(&"time_up")
 	buzz(70, true)
 
 

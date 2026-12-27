@@ -137,16 +137,8 @@ func on_flinch() -> void:
 #   rest     pancaked with its eyes shut, then it reinflates with a wobble
 # All of it is a function of `state` and `st`, so it is exact under hitstop, slow motion and pause.
 
-const BODY_W := 25.0             # half width at rest (outer edge of the line; the hit radius is 20)
-const BODY_H := 36.0
 const IDLE_PAUSE := 0.25         # the pause think() takes before each move (see _look_pause)
-## The outline: the crown sits a little behind the middle, the front is fuller, and the foot
-## spreads where the body meets the ground.
-static var BODY: PackedVector2Array = Kit.drawn(PackedVector2Array([
-	Vector2(0.9, -0.36), Vector2(1.0, -0.1), Vector2(0.62, 0.0), Vector2(-0.6, 0.0), Vector2(-1.0, -0.08),
-	Vector2(-0.86, -0.3), Vector2(-0.8, -0.62), Vector2(-0.5, -0.92), Vector2(-0.1, -1.0), Vector2(0.42, -0.9),
-	Vector2(0.8, -0.64),
-]))
+static var A_BODY := Brush.art(&"foes", &"slime")
 const HOP_TIME := HOP_EVERY * 0.55
 
 
@@ -190,11 +182,8 @@ func draw_body() -> void:
 	elif stagger_t > 0.0 and dying_t < 0.0:
 		# struck: the top of the body is left behind by the knock-back
 		lean = clampf(-push.x * facing / 1100.0, -0.4, 0.4)
-	Kit.blob(self, BODY, Vector2(shake, 0.0), BODY_W, BODY_H, act, lean, lean * 9.0)
-	# two marks: the shine on its back, and the crease where it sags over its foot
-	Kit.tick(self, Kit.at(-0.44, -0.8), Kit.at(-0.66, -0.66), Kit.at(-0.66, -0.44))
-	Kit.tick(self, Kit.at(-0.8, -0.2), Kit.at(-0.6, -0.1), Kit.at(-0.34, -0.13))
-	Kit.eyes(self, 0.34, -0.52, 0.46, 3.2, eye)
+	Kit.pic(self, A_BODY, 0, Kit.boil(3), Vector2(shake, 0.0), act, lean)
+	Kit.eyes_on(self, 7.0, -18.5, 12.5, 5.2, Kit.Eye.BALL, eye)
 
 
 ## Seconds think() rests between two moves: the logic's own per-slime value when it has one

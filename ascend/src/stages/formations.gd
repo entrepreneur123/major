@@ -107,12 +107,9 @@ const CHAMP_HP := 3.0            # a boss-slot champion's extra HP multiplier (o
 const CHAMP_SIZE := 1.5
 const SAFE_FROM_MARK := 230.0    # first-wave posts stay at least this far from the hero's mark
 const SAFE_CHAINED := 170.0      # ... and so does whatever drops in while the first wave still stands
-## The highest post (smallest AUTHORED y) at which a kind's whole drawing — head, rifle, flag — still
-## stands under the top line (authored −500, the lower edge of the HUD strip). problems() checks the
-## same head room on the real screen; everything not listed is fine up to −440.
-const TOP_MIN := {
-	&"grunt": -392.0, &"shaman": -398.0, &"sniper": -275.0, &"brute": -262.0, &"bannerman": -270.0,
-}
+## (The highest post — smallest AUTHORED y — at which a kind's whole drawing, head, rifle, flag, still stands under the top
+## line: "top" in its row of EnemyDB. problems() checks the same head room on the real screen.)
+const TOP_MIN := -440.0
 const LOOP_FROM := 7             # past the last designed stage the list loops from this stage on
 
 static var _table: Array = []
@@ -574,7 +571,7 @@ static func problems() -> Array[String]:
 				# (the view boxes of slinger.gd / charger.gd: 108 / 84 px under the top line, 52 / 56 px in from the sides)
 				if (kind == SLINGER and (at_p.y < line + 107.5 or absf(at_p.x) > half_w - 52.0)) or (kind == CHARGER and (at_p.y < line + 83.5 or absf(at_p.x) > half_w - 56.0)):
 					out.append("%s: this kind cannot start its attack from here (outside its view box)" % who)
-				var room := float(TOP_MIN.get(kind, -440.0)) - Cfg.COURT_TOP
+				var room := float((EnemyDB.DATA[kind] as Dictionary).get("top", TOP_MIN)) - Cfg.COURT_TOP
 				if at_p.y < line + room - 0.5:
 					out.append("%s: its head is in the HUD strip (%d px under the top line, needs %d)" % [who, int(at_p.y - line), int(room)])
 				for uj in range(ui + 1, units.size()):

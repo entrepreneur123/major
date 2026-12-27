@@ -31,6 +31,7 @@ const WALK := 250.0              # the hero's BASE walk speed (Stats.DEFAULT_BAS
 static var open_n: int = 0       # result of the last routes(): open walking directions, 0 .. NDIR
 static var open_mask: int = 0    # bit i set = direction i (TAU * i / NDIR) is open
 static var stay: bool = false    # standing still is safe
+static var also: Array[Telegraph] = []   # more warnings that do not exist yet: an attack of several shapes at once
 
 static var _dirs := PackedVector2Array()
 static var _p0: Vector2 = Vector2.ZERO
@@ -101,6 +102,12 @@ static func _clear(w: World, cand: Telegraph) -> bool:
 			return false
 	if cand != null and _tele_hits(cand):
 		return false
+	for t in also:
+		if _tele_hits(t):
+			return false
+	for pool in w.pools:
+		if _pool_hits(pool):
+			return false
 	for ring in w.rings:
 		if bool(ring.done):
 			continue
@@ -144,8 +151,10 @@ static func _tele_hits(t: Telegraph) -> bool:
 				pos += (_at(tf) - pos).limit_length(creep * tf)      # it keeps coming while it winds up
 	match t.shape:
 		Telegraph.Shape.CIRCLE:
-			if tf >= _inv and _at(tf).distance_to(pos) <= t.r + _pad:
-				return true
+			if tf >= _inv:
+				var dc := _at(tf).distance_to(pos)
+				if dc <= t.r + _pad and (t.hole <= 0.0 or dc >= t.hole - _pad):
+					return true
 			if own != null:
 				var ra := own.ring_after()
 				if ra.x > 0.0 and _ring_hits(pos, 0.0, ra.x, ra.y, tf):
@@ -189,6 +198,27 @@ static func _ring_hits(c: Vector2, r0: float, sp: float, r_max: float, t0: float
 		if ts >= _inv and _at(ts).distance_to(c) <= minf(r0 + sp * (ts - t0), r_max + sp * 0.02) + _pad:
 			return true
 		ts += STEP
+	return false
+
+
+## A red puddle that lies there (World.pools): wading through it for a moment is allowed, standing in it is not.
+const WADE := 0.3
+const WADE_STEP := 0.1
+
+static func _pool_hits(pool: Dictionary) -> bool:
+	var c: Vector2 = pool.pos
+	var rr := float(pool.r) + _pad
+	var left := float(pool.until) - G.t
+	if _p0.distance_squared_to(c) > (rr + 330.0) * (rr + 330.0):
+		return false
+	var ts := 0.0
+	var wet := 0.0
+	while ts <= minf(left, 1.1):
+		if ts >= _inv and _at(ts).distance_squared_to(c) <= rr * rr:
+			wet += WADE_STEP
+			if wet > WADE + _delay:
+				return true
+		ts += WADE_STEP
 	return false
 
 

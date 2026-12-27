@@ -1334,6 +1334,11 @@ func _pushed_dir(kind: StringName) -> Vector2:
 
 # --- damage intake --------------------------------------------------------------------------------------
 
+## The tag of a hit that only stings (a puddle he stands in): he is neither pushed nor stopped, and nothing shields him afterwards from
+## a real blow.
+const STING := &"sting"
+
+
 ## Called by the world when an enemy attack lands on the player. Returns true if damage was taken.
 func take_hit(h: Hit) -> bool:
 	if dead or G.cheat_invincible:
@@ -1353,6 +1358,13 @@ func take_hit(h: Hit) -> bool:
 		if shield <= 0.0:
 			emit1(&"shield_break", h)
 	hp -= dmg
+	if h.tag == STING:
+		hit_blink(Pal.LIGHT, Pal.HURT, 0.0, 0.05)
+		Feel.player_sting(self, h)
+		emit1(&"hurt", h)
+		if hp <= 0.0:
+			_fall(h)
+		return true
 	mercy_until = G.t + Cfg.MERCY_TIME
 	invuln_until = maxf(invuln_until, mercy_until)
 	var big := h.amount >= max_hp * 0.2
@@ -1372,12 +1384,17 @@ func take_hit(h: Hit) -> bool:
 	Feel.player_hurt(self, h, big)
 	emit1(&"hurt", h)
 	if hp <= 0.0:
-		if _emit_fatal(h):
-			hp = maxf(hp, 1.0)
-		else:
-			hp = 0.0
-			_die()
+		_fall(h)
 	return true
+
+
+## No health is left: unless something of his says no, that was it.
+func _fall(h: Hit) -> void:
+	if _emit_fatal(h):
+		hp = maxf(hp, 1.0)
+	else:
+		hp = 0.0
+		_die()
 
 
 func _die() -> void:
@@ -1385,11 +1402,23 @@ func _die() -> void:
 	trail_clear()                     # (the death scene is too slow for it to run out, and copies would stand beside the fallen man)
 	act = {}
 	vel = Vector2.ZERO
+	cloaked = false                   # (a blink is broken off: he lies there to be seen)
 	modulate.a = 1.0
 	if _mercy_tone:
 		_mercy_tone = false
 		tone_clear()
 	world.on_player_dead()
+
+
+## The round's time is up (Director.ROUND_LIMIT): he goes down as he stands, whatever health he has. No blow, so nothing that
+## answers a blow is asked (불사, a shield). A skill that is still running is broken off first: its own end puts everything back.
+func time_up() -> void:
+	if dead:
+		return
+	if acting():
+		_end_action(true)
+	push = Vector2.ZERO
+	_die()
 
 
 func heal(n: float, show: bool = true) -> float:

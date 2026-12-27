@@ -18,7 +18,8 @@ extends CanvasLayer
 ##   clear(info)   THE CLEAR BEAT. A clear mark with one sharp accent and at most two honest numbers
 ##                 (the round's time, its best combo), set beside the hero — never on him: it stands on
 ##                 the side of the screen he is not on and leaves at once if he walks into it.
-##   death(info)   The hero fell: the whole field turns flat grey and one rule is drawn under him.
+##   death(info)   The hero fell: the whole field turns flat grey and one rule is drawn under him. When it was the round's
+##                 time that ran out, the clear mark's place says so (시간 초과, and how many were left).
 ##                 reset() takes it away again.
 ##   tick(rdt)     real seconds, once per world step (Director.tick_real — not while an overlay is open)
 ##   holding()     the start beat still holds the fight
@@ -53,6 +54,7 @@ const T_OUT := 0.16            # [10] out                         → "go" 0.88 
 const T_HOLD_DEBUT := 0.26     # [16] the number's hold when a new enemy's card follows
 const T_NEW_IN := 0.16         # [10]
 const T_NEW_HOLD := 0.64       # [38]
+const T_NEW_HOLD_2 := 0.5      # ... each, when two of them are new in one round
 const T_NEW_OUT := 0.14        # [8]                              → "go" at 1.66 s (0.78 s more)
 const T_BOSS_IN := 0.22        # [13]
 const T_BOSS_HOLD := 0.72      # [43]                             → "go" at 1.20 s
@@ -104,6 +106,7 @@ var _beat: int = Beat.NONE
 var _t: float = 0.0
 var _stage: int = 1
 var _variant: int = 0
+var _late: bool = false        # the hero fell because the round's time was up
 var _num_side: int = -1        # the number's lockup is flush with this side (-1 left, 1 right): never the hero's
 var _holding: bool = false
 var _skip: bool = false
@@ -310,10 +313,9 @@ func start(info: Dictionary) -> void:
 			t = _seg(&"boss", &"", t, T_BOSS_IN, T_BOSS_HOLD if news.is_empty() else T_BOSS_HOLD_DEBUT, T_OUT)
 		else:
 			t = _seg(&"num", &"", t, T_IN, T_HOLD if news.is_empty() else T_HOLD_DEBUT, T_OUT)
-		if not news.is_empty():
-			var k: StringName = news[0]
+		for k: StringName in news.slice(0, 2):
 			if EnemyDB.DATA.has(k):
-				t = _seg(&"new", k, t, T_NEW_IN, T_NEW_HOLD, T_NEW_OUT)
+				t = _seg(&"new", k, t, T_NEW_IN, T_NEW_HOLD if news.size() == 1 else T_NEW_HOLD_2, T_NEW_OUT)
 	_go_at = t if not _segs.is_empty() else t - T_LEAD + T_WARM
 	# until a lockup draws its rule, "go" is two strokes in the middle of the type's zone (under the
 	# court's midline when that runs through the band: never on it)
@@ -347,12 +349,15 @@ func clear(info: Dictionary) -> void:
 	var hero: Vector2 = info.get("hero", Cfg.PLAYER_START)
 	var home: Vector2 = info.get("home", hero)
 	var kill: Vector2 = info.get("kill", hero)
-	_layout_clear(hero, home, kill, float(info.get("time", 0.0)), int(info.get("combo", 0)))
+	var time := float(info.get("time", 0.0))
+	var combo := int(info.get("combo", 0))
+	_lay_mark("클리어", Mx.fmt_time(time) if time >= 60.0 else "%.1f초" % time, "%d연타" % combo if combo >= 2 else "", hero, home, kill)
 	note("clear")
 	_redraw()
 
 
-## info: "hero" Vector2 (world). Stays until reset().
+## info: "hero" Vector2 (world) · "late" bool: the round's time was up · "left" enemies who still stood then (0 = not said).
+## Stays until reset().
 func death(info: Dictionary) -> void:
 	_end_beat()
 	_go_t = -1.0
@@ -362,6 +367,15 @@ func death(info: Dictionary) -> void:
 	_measure()
 	var hero: Vector2 = info.get("hero", Cfg.PLAYER_START)
 	_fall_at = hero
+	_late = bool(info.get("late", false))
+	if _late:
+		var left := int(info.get("left", 0))
+		_variant = 2                      # it is stamped, on the side he does not lie on, and stays
+		_c_enter = 2
+		_c_accent = 2
+		_c_col = Pal.DARK
+		_c_out_at = INF
+		_lay_mark("시간 초과", "남은 적 %d" % left if left > 0 else "", "", hero, hero, hero)
 	if _sheet == null and world != null:
 		_sheet = Sheet.new()
 		_sheet.z_index = World.Z_FLOOR + 1
@@ -780,12 +794,13 @@ func _pose_figure(s: Seg) -> void:
 	_figure.queue_redraw()
 
 
-func _layout_clear(hero: Vector2, home: Vector2, kill: Vector2, time: float, combo: int) -> void:
-	_big = "클리어"
+## The mark at a round's end: its word, and one or two small ones under its rule.
+func _lay_mark(word: String, stat_a: String, stat_b: String, hero: Vector2, home: Vector2, kill: Vector2) -> void:
+	_big = word
 	_big_size = CLEAR_WORD
 	_small_size = CLEAR_STAT
-	_c_stat_a = Mx.fmt_time(time) if time >= 60.0 else "%.1f초" % time
-	_c_stat_b = "%d연타" % combo if combo >= 2 else ""
+	_c_stat_a = stat_a
+	_c_stat_b = stat_b
 	_big_w = _tw(_big, _big_size, true)
 	_c_stat_aw = _tw(_c_stat_a, _small_size, false)
 	_c_stat_bw = _tw(_c_stat_b, _small_size, false) if _c_stat_b != "" else 0.0
@@ -803,10 +818,17 @@ func _layout_clear(hero: Vector2, home: Vector2, kill: Vector2, time: float, com
 	var way := (h_c + g_c) * 0.5                                    # his leap home passes here
 	var best := -1.0
 	var slot := 0
+	var foes: PackedVector2Array = []
+	if _late and world != null:                                     # they stand all over the floor then: a place clear of them too
+		for e in world.enemies:
+			if not e.dead:
+				foes.append(Cfg.to_canvas(e.position) + body * 0.6)
 	for i in 4:
 		var n := posmod(i + _variant, 4)
 		var c := Vector2(SIDE + w * 0.5 if n % 2 == 0 else _cv.x - SIDE - w * 0.5, mid if n < 2 else up)
 		var d := minf(minf(c.distance_to(h_c), c.distance_to(g_c)), minf(c.distance_to(way), c.distance_to(k_c) * 0.8))
+		for f in foes:
+			d = minf(d, Vector2(maxf(absf(f.x - c.x) - w * 0.5, 0.0), f.y - c.y).length() * 1.4)
 		if d > best + 16.0:
 			best = d
 			slot = n
@@ -849,6 +871,8 @@ static func _leave(u: float) -> float:
 
 
 func _word(ci: CanvasItem, x: float, base: float, s: String, size: int, heavy: bool, col: Color) -> void:
+	if _beat == Beat.DEATH:                   # (somebody may stand behind it all the same)
+		ci.draw_string_outline(G.font_black if heavy else G.font_bold, Vector2(x, base), s, HORIZONTAL_ALIGNMENT_LEFT, -1.0, size, 14 if heavy else 10, ground())
 	ci.draw_string(G.font_black if heavy else G.font_bold, Vector2(x, base), s, HORIZONTAL_ALIGNMENT_LEFT, -1.0, size, col)
 
 
@@ -1131,3 +1155,5 @@ func _draw_death(ci: CanvasItem) -> void:
 	var at := Cfg.to_canvas(_fall_at if world == null or world.player == null else world.player.position)
 	var half := 96.0 * _out(u)
 	_bar(ci, at.x - half, at.x + half, at.y + 16.0, RULE, Pal.DARK)
+	if _late:
+		_draw_clear(ci)

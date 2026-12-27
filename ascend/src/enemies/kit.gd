@@ -2,7 +2,20 @@ class_name Kit
 ## THE ENEMY DRAWING KIT. Every enemy is drawn by the same hand as the hero: a white shape with one
 ## even black line (Rig.LW), told apart by its SILHOUETTE, with two dot eyes for life.
 ##
-## ---- An enemy's look is a few lines --------------------------------------------------------------
+## ---- An enemy is a PICTURE ---------------------------------------------------------------------------
+## Its body is drawn in tools/fx/foes/f_<kind>.py (see foebase.py there) and put on its feet here; the code acts with it:
+##   static var A_BODY := Brush.art(&"foes", &"slime")
+##   func draw_body() -> void:
+##       Kit.begin(self)                                                  # FIRST: squash, hit flash, mood
+##       Kit.pic(self, A_BODY, pose, Kit.boil(3), Vector2.ZERO, Kit.breathe(), lean, turn)
+##       Kit.eyes_on(self, 7.0, -18.0, 12.0, 5.0)                         # eyes that follow the hero and change with its mood
+##   Kit.on(x, y)       a point of the last picture, in the px it was drawn with: where a hand, a fuse, a flag sits
+##   Kit.prop(...)      a drawn thing of its own that is held, thrown or worn, turned any way
+##   Kit.boil(n)        which of n drawings of the same pose is up, so the line lives
+##   One picture is one quad, whatever is on it: a body costs a tenth of one built from the shapes below. Those are for what
+##   has to bend from frame to frame: thin legs and arms (Kit.leg, Kit.curve, Kit.stroke), a string, a tongue.
+##
+## ---- A body from the Kit's own shapes -----------------------------------------------------------------
 ##   static var BODY := Kit.DOME                       # a unit outline, built once (or Kit.round_shape /
 ##                                                     # Kit.rounded / Kit.drop_shape for your own)
 ##   func draw_body() -> void:
@@ -468,6 +481,98 @@ static func legs(ci: CanvasItem, spread: float, leg: float, walk: float, reach: 
 		var ph := walk + (PI if i == 1 else 0.0)
 		var foot := Vector2(s * spread + sin(ph) * reach, -maxf(0.0, cos(ph)) * leg * 0.45)
 		Ink.stroke(ci, Vector2(s * spread, -leg - lw), foot, lw, line)
+
+
+# --- drawn bodies: the pictures of tools/fx/foes ----------------------------------------------------------
+
+const PIC := 50.0                  # a picture's radius (100 px of its page) is this many px of the game
+
+static var A_EYE := Brush.art(&"foes", &"eye")
+static var _po: Vector2 = Vector2.ZERO        # the last picture's mapping (for on())
+static var _pax: Vector2 = Vector2.RIGHT
+static var _pay: Vector2 = Vector2.DOWN
+
+
+## A DRAWN BODY standing on `base`: drawing `frame` (its pose) by hand `hand` of the run `a`. sq2, lean and rot act on it as on
+## blob(): squash on top of the frame's own, the top moved forward by `lean` px per px of height, turned about its feet.
+## The middle tone is Kit.shade (or `col`). Struck, its line is thrown out on the side the blow went; on a solid frame it is one
+## flat shape like everything else. on() then answers for this picture.
+static func pic(ci: CanvasItem, a: Brush.Art, frame: int = 0, hand: int = 0, base: Vector2 = Vector2.ZERO, sq2: Vector2 = Vector2.ONE,
+		lean: float = 0.0, rot: float = 0.0, col: Color = Color(0, 0, 0, 0)) -> void:
+	var s := sq * sq2
+	var ax := Vector2(PIC * s.x, 0.0)
+	var ay := Vector2(-lean * PIC * s.y, PIC * s.y)
+	if rot != 0.0:
+		ax = ax.rotated(rot)
+		ay = ay.rotated(rot)
+	_po = base
+	_pax = ax / PIC
+	_pay = ay / PIC
+	if _tear:
+		_tear = false
+		if not solid:
+			Brush.stamp(ci, a, frame, hand, base + _hdir * 2.8 + Vector2(0.0, 0.8), ax * 1.05, ay * 1.04, line, Brush.FLAT)
+	if solid:
+		Brush.stamp(ci, a, frame, hand, base, ax, ay, line, Brush.FLAT)
+	else:
+		Brush.stamp(ci, a, frame, hand, base, ax, ay, shade if col.a <= 0.0 else col)
+
+
+## The point (x, y) of the last pic(), given in the px it was drawn with (feet = 0, 0), in figure space.
+static func on(x: float, y: float) -> Vector2:
+	return _po + _pax * x + _pay * y
+
+
+## A drawn THING of its own (a weapon, a hat, an arm, what it throws): its page's middle on `at`, its right turned to `dir`,
+## `k` times its size; `flip` mirrors it across `dir`. Does not change what on() answers for.
+static func prop(ci: CanvasItem, a: Brush.Art, frame: int, hand: int, at: Vector2, dir: Vector2 = Vector2.RIGHT, k: float = 1.0,
+		flip: bool = false, col: Color = Color(0, 0, 0, 0)) -> void:
+	if solid:
+		Brush.put(ci, a, frame, hand, at, dir, PIC * k, line, Brush.FLAT, 1.0, flip)
+	else:
+		Brush.put(ci, a, frame, hand, at, dir, PIC * k, shade if col.a <= 0.0 else col, Brush.PLAIN, 1.0, flip)
+
+
+## Which of `n` hands is up: the same pose drawn anew `rate` times a second, so the line lives. Every body on its own beat.
+static func boil(n: int, rate: float = 4.0) -> int:
+	return int(t * rate + phase * 5.0) % n
+
+
+enum Eye { BALL, SLEEPY, WIDE, DOT }
+
+## Its two EYES on the last pic(), centred on its point (x, y), `gap` px apart, `r` px in radius. BALL = white with a pupil that
+## follows the hero, SLEEPY = the same under a heavy lid, WIDE = startled, DOT = two dabs. The mood does the rest: cross when it
+## is about to strike, shut when stunned, squeezed when hurt; they blink. `gap` 0 = one eye.
+static func eyes_on(ci: CanvasItem, x: float, y: float, gap: float = 11.0, r: float = 5.0, kind: int = Eye.BALL, m: int = AUTO) -> void:
+	if solid:
+		return
+	var mm := mood if m == AUTO else m
+	if kind == Eye.DOT:
+		if gap <= 0.0:
+			_eye(ci, on(x, y) + (look * minf(r * 0.5, 1.6) if mm <= ANGRY else Vector2.ZERO), r, mm, 1.0, mark)
+		else:
+			_eyes(ci, on(x - gap * 0.5, y), on(x + gap * 0.5, y), r, mm, mark)
+		return
+	if gap > 0.0:
+		_ball(ci, on(x - gap * 0.5, y), r, kind, mm, false)
+	_ball(ci, on(x + gap * 0.5, y), r, kind, mm, gap > 0.0)
+
+
+static func _ball(ci: CanvasItem, p: Vector2, r: float, kind: int, mm: int, front: bool) -> void:
+	var f := 0
+	match mm:
+		ANGRY: f = 1
+		SHUT: f = 2
+		OUCH: f = 3
+		_: f = 2 if blink else (4 if kind == Eye.SLEEPY else (5 if kind == Eye.WIDE else 0))
+	# (a drawn eye is 9.9 px in radius) the front one of two is mirrored: brows meet, squeezed lids point at each other
+	var k := PIC * r / 9.9
+	Brush.stamp(ci, A_EYE, f, 1 if front else 0, p, Vector2(-k if front else k, 0.0), Vector2(0.0, k), mark)
+	if f == 0 or f == 1 or f == 4 or f == 5:
+		var d := look * r * 0.3
+		if f == 1 or f == 4:
+			d.y = maxf(d.y, 0.0) * 0.5 + r * 0.2
+		Ink.disc(ci, p + d, r * (0.3 if f != 5 else 0.22), mark)
 
 
 # --- acting ----------------------------------------------------------------------------------------------
