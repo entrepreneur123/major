@@ -9,6 +9,7 @@ extends Node
 ##                       trait of the hero's job and every trait the other jobs hand down, the awakening
 ##   --detail-cards=ID,ID   … or just these, in this order (as --grant writes them; "awaken" too)
 ##   --detail-open=I     leave effect I open (for a picture) instead of walking
+##   --detail-quit       end with a CHECK_SUM line and quit (check_all.sh)
 ## Prints one line per run: `DETAIL_WALK … ok`, or every thing that is wrong: a tile that opens another
 ## effect or none; an effect with nothing to read; a row that was cut, leaves the sheet, runs into its
 ## neighbour or still holds a {0}; copies without a total; a sheet that does not close by 닫기, by a tap
@@ -17,6 +18,7 @@ extends Node
 var _step: int = 0
 var _at: float = 0.0
 var _bad: PackedStringArray = PackedStringArray()
+var items_n: int = 0
 
 
 func _ready() -> void:
@@ -67,9 +69,11 @@ func _process(_dt: float) -> void:
 				PickDetail.open(s, _items(s), int(G.args.get("detail-open", "0")))
 				return
 			_walk(host, s)
+			_sum(items_n)
 		3:
 			_step = 2
 			_walk_hand()
+			_sum(items_n)
 
 
 func _walk_hand() -> void:
@@ -127,8 +131,18 @@ func _walk_hand() -> void:
 		d2.back()
 	for b2 in _bad:
 		print("DETAIL_WALK FAIL host=hand: %s" % b2)
+	items_n = items.size() + all
 	print("DETAIL_WALK host=hand job=%s canvas=%s cards=%d all=%d %s" % [G.player.job.id, s.canvas(), items.size(), all,
 		"ok" if _bad.is_empty() else "FAIL (%d)" % _bad.size()])
+
+
+## With --detail-quit (check_all.sh): the line every check ends with, and the end.
+func _sum(n: int) -> void:
+	if G.args.has("detail-quit"):
+		if n == 0:
+			_bad.append("nothing was read")
+		print("CHECK_SUM detail ok=%d fail=%d" % [n, _bad.size()])
+		get_tree().quit()
 
 
 ## Every card there is, for a hero of this job, as --grant writes them.
@@ -259,6 +273,7 @@ func _walk(host: String, s: UiScreen) -> void:
 		_bad.append("%d of %d effects can be opened" % [seen.size(), items.size()])
 	for b in _bad:
 		print("DETAIL_WALK FAIL host=%s: %s" % [host, b])
+	items_n = items.size()
 	print("DETAIL_WALK host=%s job=%s canvas=%s items=%d pages=%d pill=%d %s" % [host, G.player.job.id, s.canvas(), items.size(), pages, pill,
 		"ok" if _bad.is_empty() else "FAIL (%d)" % _bad.size()])
 
