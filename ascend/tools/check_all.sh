@@ -30,6 +30,7 @@ export -f one
     echo "prisms_$j --tool=prisms_check --stage=5 --job=$j"
     echo "combo_$j --tool=jobs_check --fixed --seed=1 --stage=5 --job=$j --jc=combo --jc-jobs=$j"
   done
+  echo "skins --tool=skins_check --fixed --seed=1 --stage=5 --job=chain"
   echo "stack_ninja --tool=stack_check --stage=5 --job=ninja"
   echo "stack_chain --tool=stack_check --stage=5 --job=chain"
   echo "job_chain --tool=traits_a_check --stage=5 --job=chain"

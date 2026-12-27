@@ -26,6 +26,16 @@ static var MIC_U: PackedVector2Array = Ink.open_curve(PackedVector2Array([
 	Vector2(-2.0, -4.6), Vector2(2.6, -7.0), Vector2(7.8, -6.8), Vector2(12.4, -4.2),
 ]), 3)
 
+## With a face on (SkinLook.faced) the cup sits further back, on the rim of his head, so that both his eyes stay free;
+## the arm of the microphone runs along his jaw, below the mouth.
+const CUP_BACK := -4.6
+static var BAND_F: PackedVector2Array = Ink.open_curve(PackedVector2Array([
+	Vector2(-10.0, 6.0), Vector2(-9.8, 10.6), Vector2(-5.8, 14.8), Vector2(0.4, 16.4), Vector2(6.0, 14.4), Vector2(9.0, 10.2), Vector2(9.4, 6.8),
+]), 3)
+static var MIC_F: PackedVector2Array = Ink.open_curve(PackedVector2Array([
+	Vector2(-6.6, -5.4), Vector2(-1.6, -9.4), Vector2(6.4, -9.2), Vector2(12.4, -4.8),
+]), 3)
+
 # --- the laptop ----------------------------------------------------------------------------------------------------
 ## A panel: a flat board with soft corners, 0 .. 1 along both sides.
 static var PANEL_U: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
@@ -45,11 +55,12 @@ static func headphones(ci: CanvasItem, j: Rig.Joints, awake: float) -> void:
 	var up := ax * j.s
 	var fw := Vector2(-ax.y, ax.x) * j.s
 	var c := j.p[Rig.J_HEAD]
-	Ink.line_form(ci, BAND_U, c, fw, up, 3.4 * j.s, Pal.DARK, 2.8 * j.s)
+	var face := SkinLook.faced()
+	Ink.line_form(ci, BAND_F if face else BAND_U, c, fw, up, 3.4 * j.s, Pal.DARK, 2.8 * j.s)
 	if awake > 0.01:
-		Ink.line_form(ci, MIC_U, c + fw * (-2.0 * (1.0 - awake)), fw * awake, up * awake, 2.4 * j.s, Pal.DARK, 2.4 * j.s)
+		Ink.line_form(ci, MIC_F if face else MIC_U, c + fw * (-2.0 * (1.0 - awake)), fw * awake, up * awake, 2.4 * j.s, Pal.DARK, 2.4 * j.s)
 		Ink.disc(ci, c + (fw * 13.6 + up * -3.6) * awake, 3.0 * j.s, Pal.DARK)
-	Ink.form(ci, CUP_U, c, fw, up, Pal.HACKER, Pal.DARK, LINE * j.s, Vector2(-4.8, -0.4))
+	Ink.form(ci, CUP_U, SkinLook.brow(c, fw, CUP_BACK), fw, up, Pal.HACKER, Pal.DARK, LINE * j.s, Vector2(-4.8, -0.4))
 
 
 ## The laptop in the back hand. `second` 0..1: how far the awakened second screen has swung out. `tuck` 0..1:

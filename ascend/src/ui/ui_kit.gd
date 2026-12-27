@@ -289,23 +289,22 @@ static func tracked_w(s: String, size: int, track: float, heavy: bool = false) -
 
 ## The hero as the game draws him (Player._draw): the job's back layer, the rig, the job's front
 ## layer, a sub-job's accessory — at `at` (his feet), scaled by `s`. Nothing is restyled here.
-## The head follows the game's rig: where the rig knows the hero's open-circle head (HEAD_RING) the
-## figure gets exactly that one, otherwise the plain call.
-static var _ring_head: int = -2          # Rig.HEAD_RING if this build's rig has it, else -1
-
-static func figure(ci: CanvasItem, job: Job, j: Rig.Joints, at: Vector2, s: float = 1.0, facing: float = 1.0, sub: Job = null) -> void:
+## He wears the player's skins here too (`dress` = another look than the one he has on: the wardrobe). `time` in
+## seconds where the picture moves (he blinks), below 0 for a still one; `run` 0 .. 1 = how fast he runs.
+static func figure(ci: CanvasItem, job: Job, j: Rig.Joints, at: Vector2, s: float = 1.0, facing: float = 1.0, sub: Job = null,
+		dress: SkinLook.Dress = null, time: float = -1.0, run: float = 0.0) -> void:
 	ci.draw_set_transform(at, 0.0, Vector2(facing * s, s))
+	var d := dress if dress != null else Skins.dress()
+	SkinLook.now = d                     # (what the job hangs behind him already asks what he wears)
 	if job != null:
 		job.draw_back(ci, j)
-	var rig: Script = Rig
-	if _ring_head == -2:
-		_ring_head = int(rig.get_script_constant_map().get("HEAD_RING", -1))
-	if _ring_head >= 0:
-		rig.call(&"draw", ci, j, Pal.DARK, Pal.LIGHT, 2.0, Pal.LIGHT, -1.0, _ring_head)
-	else:
-		Rig.draw(ci, j, Pal.DARK)
+	Rig.fine = s > 1.6
+	SkinShoes.large = s > 1.8
+	SkinLook.hero(ci, job, j, d, SkinLook.NONE, SkinLook.CALM, time, run)
 	if job != null:
-		job.draw_front(ci, j)
+		job.draw_front(ci, j)            # (still `fine`: some of them draw his head again)
+	SkinShoes.large = false
+	Rig.fine = false
 	if sub != null:
 		sub.draw_accessory(ci, j)
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

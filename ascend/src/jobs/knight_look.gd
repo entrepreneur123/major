@@ -24,6 +24,20 @@ static var SLIT_U: PackedVector2Array = Ink.open_curve(PackedVector2Array([
 static var VISOR_U: PackedVector2Array = Ink.open_curve(PackedVector2Array([
 	Vector2(-1.6, 6.6), Vector2(-3.2, 1.0), Vector2(-2.2, -5.4), Vector2(1.6, -10.6),
 ]), 3)
+## With a face of his own (Skins) the visor is UP: the same helmet cut open in front, brow and cheek one edge, and the
+## visor turned up over the brow with its slit in it.
+static var OPEN_U: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
+	Vector2(-13.6, -8.6), Vector2(-13.8, 1.0), Vector2(-11.0, 9.0), Vector2(-3.6, 14.2), Vector2(5.0, 13.6),
+	Vector2(10.8, 9.9), Vector2(12.4, 7.4), Vector2(11.2, 5.8), Vector2(6.4, 5.6), Vector2(0.4, 5.3), Vector2(-4.8, 3.2), Vector2(-6.6, -2.4),
+	Vector2(-5.6, -10.6), Vector2(-9.4, -10.9),
+]), 3)
+static var RAISED_U: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
+	Vector2(-3.4, 9.0), Vector2(-2.0, 14.8), Vector2(2.6, 18.4), Vector2(8.6, 18.0), Vector2(13.6, 14.0), Vector2(16.2, 8.0),
+	Vector2(12.6, 6.2), Vector2(7.2, 8.2), Vector2(1.6, 7.8),
+]), 3)
+static var RAISED_SLIT: PackedVector2Array = Ink.open_curve(PackedVector2Array([
+	Vector2(4.0, 15.2), Vector2(8.2, 13.9), Vector2(11.6, 10.8),
+]), 3)
 ## The knob on top (before the awakening) and the crest the plume grows from (after it).
 static var KNOB_U: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
 	Vector2(-4.2, 12.6), Vector2(-4.4, 18.0), Vector2(-0.6, 21.6), Vector2(4.0, 19.0), Vector2(4.6, 12.8),
@@ -70,7 +84,7 @@ static var _clip: PackedVector2Array = PackedVector2Array()
 static var _plume: PackedVector2Array = PackedVector2Array()
 
 
-static func helmet(ci: CanvasItem, j: Rig.Joints, awake: bool, wind: float) -> void:
+static func helmet(ci: CanvasItem, j: Rig.Joints, awake: bool, wind: float, open: bool = false) -> void:
 	var ax := j.head_ax
 	if ax.length_squared() < 0.5:
 		ax = Vector2.UP
@@ -86,7 +100,13 @@ static func helmet(ci: CanvasItem, j: Rig.Joints, awake: bool, wind: float) -> v
 		Ink.form(ci, _plume, c, fw, up, Pal.KNIGHT, Pal.DARK, LINE * j.s, Vector2(-8.0, 20.0))
 	else:
 		Ink.form(ci, KNOB_U, c, fw, up, Pal.KNIGHT, Pal.DARK, LINE * j.s, Vector2(0.4, 15.0))
-	Ink.form(ci, HELM_U, c, fw, up, Pal.KNIGHT_B if awake else Pal.LIGHT, Pal.DARK, 3.2 * j.s)
+	var steel := Pal.KNIGHT_B if awake else Pal.LIGHT
+	if open:
+		Ink.form(ci, OPEN_U, c, fw, up, steel, Pal.DARK, 3.2 * j.s, Vector2(-7.6, 6.6))
+		Ink.form(ci, RAISED_U, c, fw, up, steel, Pal.DARK, LINE * j.s, Vector2(4.4, 12.6))
+		Ink.line_form(ci, RAISED_SLIT, c, fw, up, 3.2 * j.s, Pal.DARK, 3.2 * j.s)
+		return
+	Ink.form(ci, HELM_U, c, fw, up, steel, Pal.DARK, 3.2 * j.s)
 	Ink.line_form(ci, VISOR_U, c, fw, up, 2.0 * j.s, Pal.MID, 2.0 * j.s)
 	Ink.line_form(ci, SLIT_U, c, fw, up, 3.6 * j.s, Pal.DARK, 3.6 * j.s)
 

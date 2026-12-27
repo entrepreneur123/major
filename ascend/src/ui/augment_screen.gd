@@ -122,7 +122,7 @@ class FigPaint extends Control:
 		if card == null or card.job == null:
 			return
 		var s := card.side
-		UiKit.figure(self, card.job, card.j, Vector2(s * 0.5 - 5.0 * fs, s * 0.87), fs)
+		UiKit.figure(self, card.job, card.j, Vector2(s * 0.5 - 5.0 * fs, s * 0.87), fs, 1.0, null, null, G.rt)
 		# another card is chosen: this one steps back (a sheet over it — fading the figure itself would
 		# show every joint through its limbs)
 		if card.dim > 0.01:

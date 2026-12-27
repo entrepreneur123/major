@@ -353,6 +353,7 @@ var _leg_clip_base: PackedFloat32Array = PackedFloat32Array()
 
 func _init() -> void:
 	id = &"knight"
+	own_face = true                   # behind his visor, or in the open helmet (draw_front)
 	name = "기사"
 	title = "튼튼한 앞줄"
 	tags = "근접 / 방어 / 쉬움"
@@ -1010,7 +1011,11 @@ func draw_front(ci: CanvasItem, j: Rig.Joints) -> void:
 	Look.sword(ci, j, awake, hero and _bonus_until > G.t)
 	if back <= 0.5:
 		_draw_shield(ci, j, _fill() if hero else 1.0, _pop if hero else 0.0, awake, back)
-	Look.helmet(ci, j, awake, _wind + 0.07 * sin(G.t * 15.0) * absf(_wind) if hero else 0.0)
+	# a face the player has put on him: the visor is up, and his head lies over the sword like the closed helmet does
+	var open := SkinLook.now != null and SkinLook.now.face != &""
+	if open:
+		SkinFaces.again(ci, j)
+	Look.helmet(ci, j, awake, _wind + 0.07 * sin(G.t * 15.0) * absf(_wind) if hero else 0.0, open)
 
 
 ## On his forearm. The further the forearm turns toward the viewer's line, the more of its face shows:

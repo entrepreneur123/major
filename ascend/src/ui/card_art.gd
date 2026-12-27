@@ -179,7 +179,7 @@ static func figure(ci: CanvasItem, job_id: StringName, at: Vector2, s: float, t:
 		return
 	Rig.idle(f.pose, f.job.stance, t)
 	Rig.solve(f.pose, f.j)
-	UiKit.figure(ci, f.job, f.j, at, s, facing)
+	UiKit.figure(ci, f.job, f.j, at, s, facing, null, null, t if t > 0.0 else -1.0)
 
 
 ## The cached job instance (and its pose buffers) the figure of `job_id` is drawn with.

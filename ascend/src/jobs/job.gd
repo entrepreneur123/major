@@ -129,6 +129,9 @@ extends RefCounted
 ##   through Pal.* (Pal.DARK for the figure's gear, the job's accent for its effects; Pal.DANGER is
 ##   reserved for ENEMY threat).
 
+## true = the hat is drawn over the face, so the job draws the face itself, where its hat leaves it free
+## (SkinLook.face in draw_front). See the knight's visor and the ninja's wrap.
+var own_face: bool = false
 var id: StringName = &"job"
 var name: String = "직업"
 var title: String = ""

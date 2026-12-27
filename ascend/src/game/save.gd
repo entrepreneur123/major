@@ -9,6 +9,7 @@ extends Node
 ##              stage1 / time1 (하드), stage2 / time2 (챌린지)
 ##   [hints]    seen ({id: true})
 ##   [codex]    enemies ({kind: true} every enemy met), jobs ({id: true} every job played)
+##   [skins]    owned ({id: true} every skin of the account), worn ({place: id}). See Skins
 ##
 ## user://run.cfg — ONE run in progress (see `run` below). Written when a round opens (its cards on
 ## the table, or its formation about to stand), when it is left (저장하고 나가기, the app going to the
@@ -38,6 +39,8 @@ extends Node
 ##   at           unix time of the save
 
 const PATH := "user://ascend.cfg"
+const BAK := ".bak"                    # the account file as it was before the last write
+const TMP := ".tmp"                    # a file being written: it takes its real name when it is all there
 const RUN_PATH := "user://run.cfg"
 const RUN_VERSION := 2
 const RUN_OLDEST := 1
@@ -57,12 +60,22 @@ var seen_enemies: Dictionary = {}
 var seen_jobs: Dictionary = {}
 var run: Dictionary = {}
 
+var stored: bool = true                # the last write of the account is on the disk (false: no room left, no right to write)
+
 var _dirty: bool = false
+var _whole: bool = false                 # the file on the disk is known to be a good one (worth keeping as BAK)
 
 
 func _ready() -> void:
-	var cf := ConfigFile.new()
-	if cf.load(PATH) == OK:
+	var cf: ConfigFile = null
+	for name: String in [PATH, PATH + TMP, PATH + BAK]:
+		# (damaged or gone: what was about to replace it, then the one before it. The account's skins must not be lost with it)
+		cf = ConfigFile.new()
+		if _read(cf, name):
+			_whole = name == PATH
+			break
+		cf = null
+	if cf != null:
 		sound = cf.get_value("settings", "sound", true)
 		haptic = cf.get_value("settings", "haptic", true)
 		reduce_fx = cf.get_value("settings", "reduce_fx", false)
@@ -77,10 +90,21 @@ func _ready() -> void:
 		hints = _dict(cf.get_value("hints", "seen", {}))
 		seen_enemies = _dict(cf.get_value("codex", "enemies", {}))
 		seen_jobs = _dict(cf.get_value("codex", "jobs", {}))
+		if not _no_io():              # (a test run plays the plain hero whatever the player's file says)
+			Skins.unpack(cf.get_value("skins", "owned", {}), cf.get_value("skins", "worn", {}))
+	if G.args.has("skins"):
+		Skins.from_args(String(G.args.skins))
 	best_stage = best_stages[0]
 	best_time = best_times[0]
 	_load_run()
 	apply_fps()
+
+
+## Read an account file. False = there is none, or it is not all there: a file that was cut off can still be read,
+## it just ends early, so its first line says that there must be a last one (files before 0.8 have neither). An
+## empty one, what a phone that lost its power leaves behind, reads well too and says nothing.
+static func _read(cf: ConfigFile, path: String) -> bool:
+	return cf.load(path) == OK and not cf.get_sections().is_empty() and (not cf.has_section("file") or cf.has_section("end"))
 
 
 ## Frame-rate cap. A phone with a 90 / 120 Hz panel would otherwise draw this game two times more
@@ -95,16 +119,18 @@ static func _dict(v: Variant) -> Dictionary:
 	return (v as Dictionary) if v is Dictionary else {}
 
 
-## Test runs never touch the player's files (`--savetest` lets a bot run exercise them on purpose).
+## Test runs never touch the player's files, nor does a run that only pretends to own skins (`--savetest` lets them
+## on purpose).
 func _no_io() -> bool:
-	return (G.bot and not G.args.has("savetest")) or G.args.has("nosave")
+	return ((G.bot or G.args.has("skins")) and not G.args.has("savetest")) or G.args.has("nosave")
 
 
-func write() -> void:
+## Store the account. Returns whether it is on the disk; if not, flush() tries again.
+func write() -> bool:
 	if _no_io():
-		return
-	_dirty = false
+		return true
 	var cf := ConfigFile.new()
+	cf.set_value("file", "v", 2)              # (first and last: see _read)
 	cf.set_value("settings", "sound", sound)
 	cf.set_value("settings", "haptic", haptic)
 	cf.set_value("settings", "reduce_fx", reduce_fx)
@@ -119,19 +145,41 @@ func write() -> void:
 	cf.set_value("hints", "seen", hints)
 	cf.set_value("codex", "enemies", seen_enemies)
 	cf.set_value("codex", "jobs", seen_jobs)
-	_save(cf, PATH)
+	var skins := Skins.pack()
+	cf.set_value("skins", "owned", skins.owned)
+	cf.set_value("skins", "worn", skins.worn)
+	cf.set_value("end", "whole", true)
+	stored = _save(cf, PATH, _whole)
+	_whole = stored or (_whole and _read(ConfigFile.new(), PATH))
+	_dirty = not stored
+	return stored
 
 
 ## Write a file whole or not at all: to a temporary name first, then renamed over the old one, so a
 ## process killed in the middle of a write (the battery, the system clearing memory) leaves the old
-## file intact rather than half a new one.
-static func _save(cf: ConfigFile, path: String) -> void:
-	var tmp := path + ".tmp"
-	if cf.save(tmp) == OK:
-		var dir := DirAccess.open("user://")
-		if dir != null and dir.rename(tmp.get_file(), path.get_file()) == OK:
-			return
-	cf.save(path)                     # the rename is not possible here: a plain write
+## file intact rather than half a new one. `keep`: a copy of the old file stays beside it (BAK), to fall
+## back on. Returns whether it is written; if not (the disk is full), what was there is still there.
+static func _save(cf: ConfigFile, path: String, keep: bool = false) -> bool:
+	if not _put(cf, path + TMP):
+		DirAccess.remove_absolute(path + TMP)
+		return false
+	if keep:
+		DirAccess.copy_absolute(path, path + BAK)
+	if DirAccess.rename_absolute(path + TMP, path) == OK:
+		return true
+	return _put(cf, path)             # the rename is not possible here: a plain write
+
+
+## Write a file and look whether all of it is there: on a full disk the engine reports no error and leaves an empty one.
+static func _put(cf: ConfigFile, path: String) -> bool:
+	var data := cf.encode_to_text().to_utf8_buffer()
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f == null:
+		return false
+	f.store_buffer(data)
+	f.close()
+	f = FileAccess.open(path, FileAccess.READ)
+	return f != null and f.get_length() == data.size()
 
 
 ## Write only if something changed since the last write (the app is going to the background).

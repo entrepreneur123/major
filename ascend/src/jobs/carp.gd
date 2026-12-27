@@ -1277,9 +1277,7 @@ func draw_front(ci: CanvasItem, j: Rig.Joints) -> void:
 	var o := open_frac(ci)
 	if o >= 0.0 and o < OP_NOD:
 		# the thumb he measures with, against the way he looks
-		var hb := j.p[Rig.J_HA_B]
-		Ink.disc(ci, hb, 3.9 * j.s, Pal.DARK)
-		Ink.stroke(ci, hb, hb + Vector2(0.6, -9.6) * j.s, 4.2 * j.s, Pal.DARK)
+		SkinLook.fist(ci, j, false, 3.9 * j.s, Vector2(0.6, -9.6) * j.s, 4.2 * j.s)
 
 
 ## Up over him, turning over, and down into his hands.

@@ -1230,8 +1230,7 @@ func _close_fist(ci: CanvasItem, j: Rig.Joints) -> void:
 	var s := j.s
 	var h := j.hand(true)
 	var way := (j.p[Rig.J_EL_F] - h).normalized()
-	Ink.stroke(ci, h + way * (8.0 * s), h, Rig.LW * s, Pal.DARK)
-	Ink.disc(ci, h, 4.4 * s, Pal.DARK)
+	SkinLook.fist(ci, j, true, 4.4 * s, way * (8.0 * s), Rig.LW * s, true)
 
 
 ## The staff behind him: the paper edge of his own arms would cut it into a row of dashes. From fist to fist, and a

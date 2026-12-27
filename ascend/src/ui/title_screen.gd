@@ -3,7 +3,7 @@ extends UiScreen
 ## this page sets the game's name above him and, where the thumb rests, everything a player wants
 ## before a run — and nothing else:
 ##
-##                                ( 도감 ) ( 설정 )    seldom used: out of the thumb's way
+##                    ( 꾸미기 ) ( 도감 ) ( 설정 )    seldom used: out of the thumb's way
 ##                 A S C E N D
 ##            최고 기록  라운드 12
 ##
@@ -23,7 +23,7 @@ const NAME_MAX := 104            # the name's size on a phone (it is fitted to t
 const TRACK := 0.16              # letter spacing of the name, as a part of its size
 const GAP := 12.0
 const BIG := 96.0                # 이어하기 / 시작 / 새 게임
-const PILL := 64.0               # 도감, 설정 (their touch area is UiKit.TOUCH)
+const PILL := 64.0               # 꾸미기, 도감, 설정 (their touch area is UiKit.TOUCH)
 const PILL_W := 128.0
 const SEG := 68.0                # a mode's segment
 const ROW_H := 72.0              # a switch's row in 설정
@@ -48,6 +48,7 @@ var _rules: PackedFloat32Array = PackedFloat32Array()
 var _b_go: UiKit.Btn                 # 이어하기 (a saved run) or 시작
 var _b_new: UiKit.Btn
 var _b_modes: Array[UiKit.Btn] = []
+var _b_skins: UiKit.Btn
 var _b_codex: UiKit.Btn
 var _b_set: UiKit.Btn
 var _b_sound: UiKit.Btn
@@ -71,11 +72,12 @@ func setup() -> void:
 		var b := add_button(StringName("mode%d" % m), Mode.NAME[m])
 		b.fs = UiKit.T_BODY + 2
 		_b_modes.append(b)
+	_b_skins = add_button(&"skins", "꾸미기")
 	_b_codex = add_button(&"codex", "도감")
 	_b_set = add_button(&"settings", "설정")
 	for b: UiKit.Btn in [_b_sound, _b_haptic, _b_saver, _b_new]:
 		b.fs = UiKit.T_BODY + 2
-	for b: UiKit.Btn in [_b_codex, _b_set]:
+	for b: UiKit.Btn in [_b_skins, _b_codex, _b_set]:
 		b.fs = UiKit.T_BODY
 	_sync()
 
@@ -96,6 +98,7 @@ func _sync() -> void:
 	_b_go.set_label("이어하기 · %s %d" % [UiKit.ROUND_WORD, int(Save.run.get("stage", 1))] if has else "시작")
 	_b_go.shown = home
 	_b_new.shown = home and has
+	_b_skins.shown = home
 	_b_codex.shown = home
 	_b_set.shown = home
 	for m in Mode.COUNT:
@@ -139,10 +142,11 @@ func layout() -> void:
 	while _name_fs > UiKit.T_HEAD and UiKit.tracked_w(NAME, _name_fs, _name_fs * TRACK, false) > w - 72.0:
 		_name_fs -= 2
 	var bottom := cv.y - ui.inset_bottom - UiKit.MARGIN
-	# top right: the two seldom-used doors
+	# top right: the three seldom-used doors
 	var py := ui.my + 14.0
 	_b_set.rect = Rect2(x + w - PILL_W, py, PILL_W, PILL)
 	_b_codex.rect = Rect2(x + w - PILL_W * 2.0 - GAP, py, PILL_W, PILL)
+	_b_skins.rect = Rect2(x + w - PILL_W * 3.0 - GAP * 2.0, py, PILL_W, PILL)
 	# bottom: the mode's line, the modes, the way in
 	var y := bottom - UiKit.T_CAP - 4.0
 	_pitch_at = Vector2(cv.x * 0.5, y)
@@ -189,8 +193,19 @@ func opened() -> void:
 	for b: UiKit.Btn in [_b_go, _b_new, _b_modes[0], _b_modes[1], _b_modes[2]]:
 		b.born = 0.1 + 0.03 * i
 		i += 1
+	_b_skins.born = 0.17
 	_b_codex.born = 0.2
 	_b_set.born = 0.23
+
+
+## 닫기 of the wardrobe and of the 도감 lies where the modes are: the second tap of a double tap on it must not
+## change the mode.
+func touch(index: int, pos: Vector2, pressed: bool) -> void:
+	if pressed and t < 0.45:
+		for b in _b_modes:
+			if b.hit(pos):
+				return
+	super.touch(index, pos, pressed)
 
 
 func pressed_button(id: StringName) -> void:
@@ -206,6 +221,10 @@ func pressed_button(id: StringName) -> void:
 		&"codex":
 			Sfx.play(&"ui_confirm", 0.7)
 			ui.open_codex()
+			return
+		&"skins":
+			Sfx.play(&"ui_confirm", 0.7)
+			ui.open_skins()
 			return
 		&"settings":
 			_enter(&"settings")

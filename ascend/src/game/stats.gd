@@ -3,7 +3,7 @@ extends RefCounted
 ## The player's stat sheet.
 ##
 ## Stats (StringName keys):
-##   max_hp, atk, aspd, move, area      final = base * prod(1 + card) * (1 + sum(buff))
+##   max_hp, atk, aspd, move, area      final = base * prod(1 + card) * (1 + skin) * (1 + sum(buff))
 ##                                      (every card multiplies: the third copy is worth as much as the first)
 ##   crit, crit_dmg, lifesteal, haste, regen, kill_heal, kill_cdr
 ##                                      final = base + sum(card) + sum(buff)
@@ -23,8 +23,9 @@ extends RefCounted
 ## FX KEYS. Any key that starts with "fx_" is the strength of a rule-type card (src/augments/perks.gd):
 ## it starts at 0 and adds up, card by card. Its cap is in Perks.CAPS. Nothing here knows what it does.
 ##
-## A modifier is { id, stat, value, kind: "card" | "buff", until: world time or -1 }.
-## Cards are permanent for the run; buffs may expire (`until`) or be removed by id.
+## A modifier is { id, stat, value, kind: "card" | "buff" | "skin", until: world time or -1 }.
+## Cards are permanent for the run; buffs may expire (`until`) or be removed by id. "skin" is the account's own
+## spec (Skins.apply): there from the first second of a run, under every job, and never counted as a card.
 
 const MUL_STATS: Array[StringName] = [&"max_hp", &"atk", &"aspd", &"move", &"area"]
 const ADD_STATS: Array[StringName] = [&"crit", &"crit_dmg", &"lifesteal", &"haste", &"regen", &"dash_cdr", &"kill_heal", &"kill_cdr"]
@@ -180,10 +181,10 @@ func _compute(stat: StringName, capped: bool) -> float:
 		var buff := 0.0
 		for m in mods:
 			if m.stat == stat:
-				if m.kind == "card":
-					card *= 1.0 + float(m.value)
-				else:
+				if m.kind == "buff":
 					buff += float(m.value)
+				else:
+					card *= 1.0 + float(m.value)
 		v = b * card * (1.0 + buff)
 	elif stat in ADD_STATS or is_fx(stat):
 		for m in mods:

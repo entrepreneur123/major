@@ -60,7 +60,7 @@ class Item:
 	var count: int = 1
 	var rarity: int = 0
 	var accent: Color = Pal.DARK
-	var kind: String = ""              # the card's kind ("job" | "awaken" | "legacy" | "trait" | "prism" | "stat")
+	var kind: String = ""              # the card's kind ("job" | "awaken" | "legacy" | "trait" | "prism" | "stat"), or "account"
 	var recs: Array[Dictionary] = []   # the picks behind it, as the Director recorded them (a stat card: one per copy)
 	var name_w: float = 0.0
 	var name_fs: int = NAME_FS
@@ -201,6 +201,17 @@ static func describe(it: Item, p: Player) -> Dictionary:
 				out.rows = [{"grade": it.rarity, "lines": [job.tagline], "when": _when(it.recs)}]
 				out.detail = "\n".join(PackedStringArray(job.card_lines()))
 			return out
+		"account":
+			out.where = "가진 스킨 %d개" % Skins.owned_count()
+			var spec := Skins.spec()
+			var two := PackedStringArray()
+			for k in Skins.STATS:
+				if spec.has(k):
+					two.append("%s +%d%%" % [LABEL[&"hp" if k == &"max_hp" else k], int(round(float(spec[k]) * 100.0))])
+			for i in range(0, two.size(), 2):
+				(out.total as Array[String]).append(" · ".join(two.slice(i, i + 2)))
+			out.note = "어떤 직업이든 처음부터 적용"
+			return out
 		"awaken":
 			if job != null:
 				out.where = "%s의 각성" % job.name
@@ -247,9 +258,17 @@ static func _when(recs: Array[Dictionary]) -> String:
 	return "" if at.is_empty() else "%s %s" % [UiKit.ROUND_WORD, ", ".join(at)]
 
 
-## Everything picked so far, in the order it was taken; copies of one stat card are one item.
+## Everything picked so far, in the order it was taken; copies of one stat card are one item. What the account's
+## skins give (Skins.spec) was there before the first pick, so it stands first.
 static func owned(picks: Array, p: Player) -> Array[Item]:
 	var out: Array[Item] = []
+	if not Skins.spec().is_empty():
+		var own := Item.new()
+		own.key = "account"
+		own.kind = "account"
+		own.name = "내 스펙"
+		own.recs.append({})
+		out.append(own)
 	var by_key: Dictionary = {}
 	var job_accent := CardArt.accent_of(p.job.id) if p != null and p.job != null else Pal.DARK
 	for raw: Variant in picks:
@@ -350,7 +369,9 @@ static func draw_tile(ci: CanvasItem, r: Rect2, it: Item) -> void:
 
 ## The picture of an owned thing, centred in `r`.
 static func draw_art(ci: CanvasItem, r: Rect2, it: Item) -> void:
-	if it.art != &"":
+	if it.kind == "account":
+		SkinFaces.icon(ci, Skins.worn(Skins.FACE), r.grow(-r.size.x * 0.12), -1.0)      # his own head
+	elif it.art != &"":
 		CardArt.paint(ci, it.art, r.get_center(), r.size.x * 0.8, it.accent)
 	elif it.icon != &"":
 		SkillIcons.draw(ci, it.icon, r.grow(-r.size.x * 0.08), Pal.DARK, it.accent)

@@ -100,6 +100,29 @@ const TAMER := Color("5e7d6a")          # 조련사: sage, lines and outlines on
 const TAMER_B := Color("b4d2bf")
 const AWAKEN := Color("e012c6")         # awakening accents (on top of the job colours)
 
+# The hero's own body, when a skin colours it (Skins, SkinLook.BODY). The same rule as for the jobs: no hue between
+# 317 and 37 (the enemy's red), none of the reward's gold, and at least 3 : 1 on white, he is a thin line.
+const BODY_NAVY := Color("2742a6")
+const BODY_GREEN := Color("0b8a45")
+const BODY_SKY := Color("0f8fd4")
+const BODY_VIOLET := Color("8a35e0")
+const BODY_RAINBOW: Array[Color] = [Color("00a3d4"), Color("2b6cf0"), Color("8a3df0"), Color("c42bd0"), Color("0f9d6e")]
+# His shoes (SkinShoes): flat fills inside an ink contour, so they may be lighter than 3 : 1. Same hue rule.
+const SHOE_BLUE := Color("2563eb")      # the sneaker's flash
+const SHOE_RUBBER := Color("0fa08c")    # the rain boot, and its turned-down rim
+const SHOE_RUBBER_B := Color("8fe3d3")
+const SHOE_LILAC := Color("bfaaf5")     # inside a rabbit's ear; the bathroom slipper
+const SHOE_SKATE := Color("7b4be0")     # the roller skate's boot
+const SHOE_CYAN := Color("22bfe6")      # its wheels; the winged shoe and the roots of its feathers
+# The marks on his face that are not ink (SkinFaces): the light on a pair of glasses, the eyes that burn on a dark head.
+const FACE_GLINT := Color("9ed2ff")
+const FACE_GLOW := Color("25e4ff")
+# What he leaves behind as he walks (WalkTrail): small drawings that lie on the bare floor for a moment. Same hue rule.
+const TRAIL_PAW := Color("3b3d45")      # a cat's print: ink that has dried
+const TRAIL_LEAF := Color("189646")
+const TRAIL_WATER := Color("2f96f0")
+const TRAIL_BOLT := Color("4a32f0")     # MAGE_BOLT's blue, brighter: it stands on white without an ink contour
+
 const PRISM: Array[Color] = [Color("00b8e6"), Color("f02bd0"), Color("ffc400")]
 
 const ENEMY := DARK                     # enemy line / silhouette: the same ink as the hero

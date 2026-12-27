@@ -262,7 +262,7 @@ func tick(dt: float) -> void:
 		redraw = true
 	var p := G.player
 	if p != null:
-		var hp_now := maxi(0, int(ceil(p.hp)))
+		var hp_now := maxi(0, mini(int(ceil(p.hp)), int(round(p.max_hp))))      # (a full bar reads as on the stat sheet)
 		var frac := clampf(p.hp / maxf(p.max_hp, 1.0), 0.0, 1.0)
 		if hp_now != _hp or absf(frac - _hp_frac) > 0.002:
 			if _hp >= 0 and frac < _hp_frac - 0.002:

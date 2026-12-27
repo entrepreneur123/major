@@ -24,6 +24,7 @@ const TITLE := "res://src/ui/title_screen.gd"
 const PAUSE := "res://src/ui/pause_screen.gd"
 const RESULT := "res://src/ui/result_screen.gd"
 const CODEX := "res://src/ui/codex_screen.gd"
+const SKINS := "res://src/ui/skin_screen.gd"
 
 const RESUME_RAMP := 0.45          # leaving the pause menu: the fight eases back in
 const PICK_RAMP := 0.0             # after an augment pick: straight back to the fight, at full speed
@@ -181,7 +182,7 @@ func open_title() -> void:
 	if s == null:
 		start_game()
 		return
-	G.world.paused = false               # the codex rests the world while it is up
+	G.world.paused = false               # the codex and the wardrobe rest the world while they are up
 	# the title sits on the empty court with the bare figure idling: make sure the world is that
 	if G.dir != null and (G.dir.phase != Director.Phase.IDLE or G.player == null or G.player.job == null):
 		G.dir.to_title()
@@ -231,6 +232,16 @@ func open_codex(tab: int = 0) -> void:
 	# the codex covers the court whole: the figure idling under it rests (open_title wakes him)
 	G.world.paused = true
 	s.call("setup", tab)
+	show_screen(s)
+
+
+## 꾸미기 (from the home screen): it covers the court like the codex, so the world rests under it too.
+func open_skins() -> void:
+	var s := _open(SKINS)
+	if s == null:
+		return
+	G.world.paused = true
+	s.call("setup")
 	show_screen(s)
 
 

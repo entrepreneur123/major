@@ -128,7 +128,7 @@ static func hat(ci: CanvasItem, j: Rig.Joints, awake: bool, wind: float, flap: f
 		ax = Vector2.UP
 	var up := ax * j.s
 	var fw := Vector2(-ax.y, ax.x) * j.s
-	var c := j.p[Rig.J_HEAD]
+	var c := SkinLook.brow(j.p[Rig.J_HEAD], up, 1.2)
 	if awake:
 		_band_tail(ci, c, fw, up, j.s, wind, flap)
 	Ink.form(ci, CROWN_U, c, fw, up, Pal.TAMER_B, Pal.DARK, LINE * j.s, Vector2(0.0, 15.0))

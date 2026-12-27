@@ -69,7 +69,7 @@ static func helmet(ci: CanvasItem, j: Rig.Joints, tall: float) -> void:
 		ax = Vector2.UP
 	var up := ax * j.s
 	var fw := Vector2(-ax.y, ax.x) * j.s
-	var c := j.p[Rig.J_HEAD]
+	var c := SkinLook.brow(j.p[Rig.J_HEAD], up, 2.4)
 	var lw := LINE * j.s
 	Ink.form(ci, DOME_U, c, fw, up, Pal.FIREMAN, Pal.DARK, lw, Vector2(0.0, 10.0))
 	Ink.form(ci, BRIM_U, c, fw, up, Pal.FIREMAN, Pal.DARK, lw, Vector2(-4.0, 5.0))

@@ -362,6 +362,7 @@ func _reset() -> void:
 	p.wide = 1.0
 	p.body_h = Rig.BODY_H
 	p.stats = Stats.new()
+	Skins.apply(p.stats)              # the account's own spec: on him before he has a job, whichever he takes
 	p.sub_job = null
 	p.legacy = {}
 	p.sub_skill = {}
@@ -385,6 +386,7 @@ func _reset() -> void:
 	p.cd_sub.reset()
 	p.cd_dash.reset()
 	p.position = Cfg.PLAYER_START
+	p.trail_clear()
 	p.set_job(JobDB.create(&"novice"))
 	Brush.warm([&"toys", &"prisms", &"cards"])
 	p.input_locked = false

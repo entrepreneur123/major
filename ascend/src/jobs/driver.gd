@@ -1355,9 +1355,7 @@ func _draw_thumb(ci: CanvasItem, j: Rig.Joints) -> void:
 	var k := smoothstep(0.32, W_THUMB, f) * (1.0 - smoothstep(0.84, 0.92, f))
 	if k <= 0.0:
 		return
-	var h := j.hand(true)
-	Ink.disc(ci, h, 3.4 * j.s, Pal.DARK)
-	Ink.stroke(ci, h, h + Vector2(-1.5, -9.0 * k) * j.s, 3.8 * j.s, Pal.DARK)
+	SkinLook.fist(ci, j, true, 3.4 * j.s, Vector2(-1.5, -9.0 * k) * j.s, 3.8 * j.s)
 
 
 ## The key of the opening: a short stem ahead of his fist, and its bow that goes round with the turn.

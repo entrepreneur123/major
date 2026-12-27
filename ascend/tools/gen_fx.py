@@ -4,6 +4,7 @@
     tools/fx/base.py          the drawings every job shares                -> assets/fx/base.png + src/fx/base.gd
     tools/fx/toys.py          the playthings of the augments               -> assets/fx/toys.png + src/fx/toys.gd
     tools/fx/cards.py         the scenes on the ordinary cards             -> assets/fx/cards.png + src/fx/cards.gd
+    tools/fx/skins.py         what the hero leaves behind as he walks     -> assets/fx/skins.png + src/fx/skins.gd
     tools/fx/jobs/<job>.py    what only this job draws (its hit, its blade) -> assets/fx/<job>.png + src/fx/<job>.gd
 
 A book is a python file with BOOK = {"name": (drawing(frame, hand) -> Page, frames, hands, strip?)}.
@@ -20,7 +21,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path[:0] = [os.path.join(HERE, "fx"), os.path.join(HERE, "fx", "jobs")]
 K = 0.75                                           # kept at this share of the size it is drawn at (the shader pulls the edge tight again)
-SHARED = ("base", "toys", "prisms", "cards")
+SHARED = ("base", "toys", "prisms", "cards", "skins")
 GAP = 6                                            # empty px round every drawing: the small mip levels must not mix neighbours
 IMPORT = """[remap]
 

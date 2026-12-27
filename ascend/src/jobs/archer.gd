@@ -1316,7 +1316,7 @@ func _draw_cap(ci: CanvasItem, j: Rig.Joints) -> void:
 	var hd := j.p[Rig.J_HEAD]
 	var up := (hd - j.p[Rig.J_NECK]).normalized()
 	var fw := Vector2(-up.y, up.x)
-	var base := hd + up * (j.head_r * 0.5)
+	var base := SkinLook.brow(hd + up * (j.head_r * 0.5), up * s, 2.4)
 	var big := _dressed()
 	# the feather is stuck in the band behind the ear: it goes first, the cap closes over its foot
 	var foot := base + (fw * -5.0 + up * 6.0) * s

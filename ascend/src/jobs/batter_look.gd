@@ -59,7 +59,7 @@ static func cap(ci: CanvasItem, j: Rig.Joints, awake: bool) -> void:
 		ax = Vector2.UP
 	var up := ax * j.s
 	var fw := Vector2(-ax.y, ax.x) * j.s
-	var c := j.p[Rig.J_HEAD]
+	var c := SkinLook.brow(j.p[Rig.J_HEAD], up, 1.4)
 	Ink.form(ci, CROWN_U, c, fw, up, Pal.BATTER_B if awake else Pal.LIGHT, Pal.DARK, 0.0, Vector2(0.0, 9.0))
 	Ink.form(ci, FRONT_U, c, fw, up, Pal.BATTER, Pal.DARK, 0.0, Vector2(5.0, 9.0))
 	Ink.line_form(ci, SEAM_U, c, fw, up, 2.0 * j.s, Pal.DARK, 2.0 * j.s)

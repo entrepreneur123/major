@@ -373,6 +373,7 @@ var _cine_i: int = 0
 
 func _init() -> void:
 	id = &"ninja"
+	own_face = true                   # under the wrap (draw_front)
 	name = "닌자"
 	title = "날쌘 칼잡이"
 	tags = "근접 / 빠름 / 치명타"
@@ -1461,7 +1462,8 @@ func _look_tick(p: Player, dt: float) -> void:
 		_tail_b.update(neck + Vector2(0.0, 3.0), dt, wind * 0.8 + Vector2(0.0, 70.0), 170.0)
 	var up := _head_up(j)
 	var fw := Vector2(-up.y, up.x)
-	var knot := p.to_world(_knot_at(j, up, fw))            # the wrap's tails hang from the knot that is drawn
+	var faced := Skins.worn(Skins.FACE) != &""
+	var knot := p.to_world(_knot_at(j, up, fw, faced))     # the wrap's tails hang from the knot that is drawn
 	_band_a.update(knot, dt, wind * 1.2 + Vector2(0.0, -60.0), 120.0)
 	_band_b.update(knot, dt, wind + Vector2(0.0, 40.0), 200.0)
 	# a puff of dust on every footfall while running
@@ -1471,7 +1473,7 @@ func _look_tick(p: Player, dt: float) -> void:
 		if not p.acting() and not p.cloaked and p.vel.length() > 140.0:
 			_fx_step(p)
 	if _look_awake:
-		_eye[_eye_n % EYE_TRAIL] = p.to_world(j.p[Rig.J_HEAD] + fw * (j.head_r * 0.45))
+		_eye[_eye_n % EYE_TRAIL] = p.to_world(j.p[Rig.J_HEAD] + fw * (j.head_r * 0.45) + up * (j.head_r * BAND_Y if faced else 0.0))
 		_eye_n += 1
 	if awakened and not is_instance_valid(_shade):
 		var sh := Shade.new()
@@ -1534,9 +1536,19 @@ func _draw_blade_at(ci: CanvasItem, h: Vector2, d: Vector2, length: float, hot: 
 		Brush.put(ci, A_GLINT, int(G.t * 11.0) % 2, 0, h + d * (length * (0.55 + 0.35 * sin(G.t * 14.0))), d, 15.0, Pal.NINJA_B)
 
 
-## Where the head wrap's knot sits: at the back of the head, on the band.
-static func _knot_at(j: Rig.Joints, up: Vector2, fw: Vector2) -> Vector2:
-	return j.p[Rig.J_HEAD] + up * (j.head_r * 0.2) - fw * (j.head_r * 0.96)
+## Where the head wrap's knot sits: at the back of the head, on the band. `faced`: he wears a face (Skins), so the wrap
+## is a band round his forehead and its knot sits higher.
+static func _knot_at(j: Rig.Joints, up: Vector2, fw: Vector2, faced: bool = false) -> Vector2:
+	return j.p[Rig.J_HEAD] + up * (j.head_r * (0.36 if faced else 0.2)) - fw * (j.head_r * 0.96)
+
+
+## The headband of a ninja with a face: x forward, y up, px of a head of radius 11. A little lower at the back, where
+## it is tied. BAND_Y = the height of its middle in front, in head radii: the light of the awakening runs along it.
+const BAND_Y := 0.48
+static var BAND_U: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
+	Vector2(-10.6, 5.6), Vector2(-5.4, 7.3), Vector2(0.2, 7.9), Vector2(5.6, 7.7), Vector2(9.8, 6.6), Vector2(10.6, 3.6),
+	Vector2(5.6, 4.0), Vector2(0.0, 3.7), Vector2(-5.4, 2.9), Vector2(-10.8, 1.9),
+]), 3)
 
 
 func draw_back(ci: CanvasItem, j: Rig.Joints) -> void:
@@ -1544,12 +1556,14 @@ func draw_back(ci: CanvasItem, j: Rig.Joints) -> void:
 	var up := _head_up(j)
 	var fw := Vector2(-up.y, up.x)
 	var neck := j.p[Rig.J_NECK] + Vector2(-4.0, 3.0)
-	var knot := _knot_at(j, up, fw)
+	var knot := _knot_at(j, up, fw, _faced(p))
 	# the wrap's two tails fly behind the head (the job's one colour); awakened, two long ones from the neck too
 	if p != null:
 		if _look_awake:
 			_draw_chain(ci, p, _tail_a, neck, Pal.NINJA, 7.0, 1.6)
 			_draw_chain(ci, p, _tail_b, neck + Vector2(0.0, 3.0), Pal.NINJA_B, 6.0, 1.4)
+			if _faced(p):
+				_eye_light(ci, p, Vector2(float(p.facing), 1.0) / p.big)
 		_draw_chain(ci, p, _band_a, knot, Pal.NINJA, 5.6, 1.6)
 		_draw_chain(ci, p, _band_b, knot, Pal.NINJA, 5.0, 1.4)
 		# 그림자 난무: the body is an ink silhouette with a bright rim
@@ -1573,6 +1587,13 @@ func draw_back(ci: CanvasItem, j: Rig.Joints) -> void:
 		_draw_blade(ci, j, false, BLADE_B, false)
 
 
+## Does the figure being drawn wear a face of its own (Skins)?
+static func _faced(p: Player) -> bool:
+	if p != null or SkinLook.now == null:
+		return Skins.worn(Skins.FACE) != &""
+	return SkinLook.now.face != &""
+
+
 func draw_front(ci: CanvasItem, j: Rig.Joints) -> void:
 	var p: Player = _p if (_p != null and ci == _p) else null
 	var up := _head_up(j)
@@ -1581,10 +1602,16 @@ func draw_front(ci: CanvasItem, j: Rig.Joints) -> void:
 	var hr := j.head_r
 	var armed := p != null and G.t < _ambush_until
 	var wf := win_frac(ci)
+	if SkinLook.now != null and SkinLook.now.face != &"":
+		_front_faced(ci, j, p, up, fw, wf, armed)
+		return
 	if _win_passes(wf):
 		_draw_sword(ci, j, p, wf, armed)
-		Ink.disc(ci, hc, hr, Pal.DARK)
-		Ink.disc(ci, hc, hr - Rig.LW, Pal.LIGHT)
+		if SkinLook.now != null and not SkinLook.now.plain:
+			SkinFaces.again(ci, j)                             # (in the colour of his body)
+		else:
+			Ink.disc(ci, hc, hr, Pal.DARK)
+			Ink.disc(ci, hc, hr - Rig.LW, Pal.LIGHT)
 	# THE HEAD WRAP — what says "ninja": one ink band round the head, a slit to see through, a knot behind
 	var mid := hc + up * (hr * 0.2)
 	Ink.seg(ci, mid - fw * (hr * 0.9), mid + fw * (hr * 0.9), hr * 0.56, Pal.DARK)
@@ -1597,6 +1624,27 @@ func draw_front(ci: CanvasItem, j: Rig.Joints) -> void:
 	elif armed:
 		ec = Pal.NINJA_B
 	Ink.stroke(ci, eye - fw * el, eye + fw * el, 1.9 if not armed else 2.6, ec)
+	if not _win_passes(wf):
+		_draw_sword(ci, j, p, wf, armed)
+
+
+## With a face the player has put on him: the wrap is a band round his forehead in the colour of its tails, the face is
+## free under it. What the slit of the eyes says without one (awakened, 기습 armed) is a line of light on the band.
+func _front_faced(ci: CanvasItem, j: Rig.Joints, p: Player, up: Vector2, fw: Vector2, wf: float, armed: bool) -> void:
+	var hc := j.p[Rig.J_HEAD]
+	var hr := j.head_r
+	var k := hr / 11.0
+	if _win_passes(wf):
+		_draw_sword(ci, j, p, wf, armed)
+		SkinFaces.again(ci, j)
+	else:
+		SkinLook.face(ci, j)
+	Ink.disc(ci, _knot_at(j, up, fw, true), 3.1, Pal.DARK)
+	Ink.form(ci, BAND_U, hc, fw * k, up * k, Pal.DARK if _look_awake or armed else Pal.NINJA, Pal.DARK, 1.8, Vector2(0.0, 5.4))
+	if _look_awake or armed:
+		var at := hc + up * (hr * BAND_Y) + fw * (hr * 0.4)
+		var el := hr * 0.4 if not armed else hr * (0.46 + 0.1 * sin(G.t * 20.0))
+		Ink.stroke(ci, at - fw * el, at + fw * el, 2.2, Pal.AWAKEN if _look_awake else Pal.NINJA_B)
 	if not _win_passes(wf):
 		_draw_sword(ci, j, p, wf, armed)
 
@@ -1634,14 +1682,20 @@ func _draw_homing(ci: CanvasItem, j: Rig.Joints, length: float, f: float) -> voi
 
 
 func draw_world(ci: CanvasItem, p: Player) -> void:
-	if not _look_awake or ci != p or _eye_n < 2:
+	if _look_awake and ci == p and not _faced(p):
+		_eye_light(ci, p, Vector2.ONE)
+
+
+## The red eye leaves a short trail of light. `way` = from the court's px to those of the canvas it is drawn on. Over
+## him; but behind him when he wears a face (draw_back), or it would run across the face whenever he goes up.
+func _eye_light(ci: CanvasItem, p: Player, way: Vector2) -> void:
+	if _eye_n < 2:
 		return
-	# the red eye leaves a short trail of light
 	var o := p.position + Vector2(0.0, -p.z)
 	var n := mini(_eye_n, EYE_TRAIL)
-	var prev := _eye[(_eye_n - 1) % EYE_TRAIL] - o
+	var prev := (_eye[(_eye_n - 1) % EYE_TRAIL] - o) * way
 	for k in range(1, n):
-		var q := _eye[(_eye_n - 1 - k) % EYE_TRAIL] - o
+		var q := (_eye[(_eye_n - 1 - k) % EYE_TRAIL] - o) * way
 		var f := 1.0 - float(k) / float(n)
 		if prev.distance_squared_to(q) < 2500.0:           # (never a straight line across a blink)
 			Ink.taper(ci, prev, q, 3.2 * f, 2.4 * f, Pal.AWAKEN)

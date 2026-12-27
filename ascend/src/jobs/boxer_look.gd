@@ -51,7 +51,7 @@ static func headgear(ci: CanvasItem, j: Rig.Joints, awake: bool) -> void:
 	var k := j.s * (1.1 if awake else 1.0)
 	var up := ax * k
 	var fw := Vector2(-ax.y, ax.x) * k
-	var c := j.p[Rig.J_HEAD]
+	var c := SkinLook.brow(j.p[Rig.J_HEAD], up * 0.4 - fw * 1.6, 1.0)
 	var w := (3.2 if awake else LINE) * j.s
 	Ink.form(ci, SHELL_U, c, fw, up, Pal.LIGHT, Pal.DARK, 0.0, Vector2(-4.0, 6.0))
 	Ink.form(ci, PAD_U, c, fw, up, Pal.BOXER, Pal.DARK, w * 0.9, Vector2(-5.6, 5.6))

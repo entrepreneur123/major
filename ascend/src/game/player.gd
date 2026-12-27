@@ -414,6 +414,7 @@ func tick(dt: float) -> void:
 		tick_body(dt)
 		Rig.blend(pose, pose, DOWN_POSE, clampf(dt * 9.0, 0.0, 1.0))
 		Rig.solve(pose, j)
+		_trail_tick(dt, 0.0)          # what he left behind him still runs out
 		queue_redraw()
 		return
 	stats.tick(G.t)
@@ -673,6 +674,7 @@ func _tick_pose(dt: float) -> void:
 		held = bool(entry[1].call(_out)) or held
 	_plant_feet(_out, dt, plant and not legs_run and not held, stun_t > 0.0 or acting())
 	Rig.solve(_out, j, 1.0, dt)
+	_trail_tick(dt, sp)
 
 
 ## Edge detection for the body animation: a new hit, starting / stopping, a turn, a respawn.
@@ -1506,14 +1508,16 @@ func _draw() -> void:
 	var face := draw_face()
 	var jx := sin(G.rt * 90.0) * 3.0 if jitter > 0.0 else 0.0
 	var size := 1.0 if dead else big
+	var dress := Skins.dress()
+	SkinLook.now = dress
 	draw_set_transform(Vector2(jx, -z), 0.0, Vector2(face * size, size))      # squash lives in the pose (see _tick_pose)
-	var col := flash_col if flash > 0.0 else Pal.DARK
 	if job != null:
 		job.draw_back(self, fig)
 	var list: Array = _hooks.get(&"draw_back", [])
 	for entry in list:
 		entry[1].call(self, fig)
-	Rig.draw(self, fig, col, Pal.LIGHT, 2.0, Pal.LIGHT, -1.0, Rig.HEAD_RING)
+	var mood := SkinLook.FALLEN if dead else (SkinLook.HURT if stun_t > 0.0 or flash > 0.0 else SkinLook.CALM)
+	SkinLook.hero(self, job, fig, dress, flash_col if flash > 0.0 else SkinLook.NONE, mood, anim_time, clampf(vel.length() / 250.0, 0.0, 1.0))
 	if job != null:
 		job.draw_front(self, fig)
 	if sub_job != null:
@@ -1546,6 +1550,51 @@ func _dead_figure() -> Rig.Joints:
 	Rig.solve(_dead_pose, _dead_j, 1.0, maxf(t - _dead_seen, 0.0))
 	_dead_seen = t
 	return _dead_j
+
+
+# --- what he leaves behind as he walks (drawing only) -------------------------------------------------
+# The skin of that place (Skins.TRAIL, WalkTrail). It lies UNDER everything that matters: over the bare floor, under
+# the red warnings and under every body, like the reach mark. Without such a skin none of this exists.
+
+class TrailMark extends Node2D:
+	var host: Player
+	var trail: WalkTrail
+	var drew := false
+
+	func _draw() -> void:
+		drew = trail != null and trail.alive()
+		if drew:
+			transform = host.transform.affine_inverse()      # the floor's own space: it neither moves nor leans with him
+			trail.paint(self, Vector2.ZERO)
+
+
+var _trail: TrailMark = null
+
+
+func _trail_tick(dt: float, sp: float) -> void:
+	var id := Skins.worn(Skins.TRAIL)
+	if _trail == null:
+		if id == &"" or DisplayServer.get_name() == "headless" and not G.args.has("skins"):
+			return
+		_trail = TrailMark.new()
+		_trail.host = self
+		_trail.z_as_relative = false
+		_trail.z_index = REACH_Z
+		_trail.material = Ink.mat()
+		add_child(_trail)
+	if _trail.trail == null or _trail.trail.id != id:
+		_trail.trail = WalkTrail.new(id) if id != &"" else null
+	if _trail.trail != null:
+		_trail.trail.tick(dt, position, j, z, float(facing), big, vel, not cloaked and not dead)
+	if _trail.drew or (_trail.trail != null and _trail.trail.alive()):
+		_trail.queue_redraw()
+
+
+## A new run stands on a clean floor.
+func trail_clear() -> void:
+	if _trail != null and _trail.trail != null:
+		_trail.trail.clear()
+		_trail.queue_redraw()
 
 
 # --- the reach mark (drawing only) -----------------------------------------------------------------

@@ -1331,9 +1331,9 @@ func draw_front(ci: CanvasItem, j: Rig.Joints) -> void:
 	if not Look.behind(j.w_f):
 		_draw_rod(ci, j)
 	# the fists close round it
-	Ink.disc(ci, j.hand(true), 3.1 * s, Pal.DARK)
+	SkinLook.fist(ci, j, true, 3.1 * s)
 	if absf(wrapf(j.w_b, -PI, PI)) < 0.8:
-		Ink.disc(ci, j.hand(false), 3.1 * s, Pal.DARK)
+		SkinLook.fist(ci, j, false, 3.1 * s)
 	Look.hat(ci, j, _awake())
 	var w := win_frac(ci)
 	if w >= 0.0:

@@ -1077,9 +1077,9 @@ func draw_front(ci: CanvasItem, j: Rig.Joints) -> void:
 		ks *= 1.0 + 0.5 * _grow * _grow + 0.34 * _swell(G.player)
 	Look.bat(ci, h, d, ks, awake, 2.6 * s, Look.short(d))
 	# the fists close round it
-	Ink.disc(ci, h, 3.1 * s, Pal.DARK)
+	SkinLook.fist(ci, j, true, 3.1 * s)
 	if absf(wrapf(j.w_b, -PI, PI)) < 0.8:
-		Ink.disc(ci, j.hand(false), 3.1 * s, Pal.DARK)
+		SkinLook.fist(ci, j, false, 3.1 * s)
 	if hero:
 		_draw_toss(ci, j)
 	Look.cap(ci, j, awake)
