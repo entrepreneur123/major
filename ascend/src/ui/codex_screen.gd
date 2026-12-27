@@ -365,7 +365,7 @@ func _lay_page(x: float, top: float, w: float, bottom: float) -> void:
 		y += 38.0
 		_add("bar", y, {"label": "이동 속도", "v": float(d.speed), "max": _max.z})
 		y += 38.0 + 6.0
-		y = _add_lines(y, "처음 나올 때의 수치. 스테이지가 오르면 더 강해진다", inner, UiKit.GREY)
+		y = _add_lines(y, "처음 나올 때의 수치. 스테이지가 오르거나 보스로 나오면 더 강하다", inner, UiKit.GREY)
 		y += 16.0
 		_add("head", y, {"s": "상대하는 법"})
 		y += LINE_H + 2.0

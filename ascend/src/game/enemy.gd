@@ -54,6 +54,7 @@ const LEASH_HOLD := 6.0              # a leash starts to lengthen this long afte
 const LEASH_GROW := 30.0             # ... by this many px per second ...
 const LEASH_MAX := 3.0               # ... up to this many times its length: it keeps to its part of the court
 const SAFE_R := 120.0                # nothing arrives closer to the hero than this
+const FIRM_FROM := 12                # the STAGE from which nobody who winds up can be pushed any more (the cards' limits name it)
 const SMART_FROM := 4                # (these are World.heat, not stages) below it the land teaches: no kind shows any of its cleverness
 const SMART_FULL := 14               # ... and all of it from this one (smart() grows evenly in between)
 const FLINCH_LOCK := 0.6             # rounds 1-3: a hit buys this many seconds without an attack from that body
@@ -609,7 +610,7 @@ func _make_tele(windup: float, amount: float, opts: Dictionary) -> Telegraph:
 	telegraphs.append(t)
 	world.add_telegraph(t)
 	last_atk_at = G.t
-	if is_elite or poise or world.heat >= 12 or banner_buffed() or committed():
+	if is_elite or poise or world.stage >= FIRM_FROM or banner_buffed() or committed():
 		armor_until = maxf(armor_until, G.t + t.dur)
 	grit_until = 0.0
 	flash = 0.08

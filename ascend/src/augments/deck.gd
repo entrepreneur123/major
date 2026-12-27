@@ -168,6 +168,8 @@ func can_reroll(round_kind: int, _stage: int, p: Player, shown: Array) -> bool:
 			for t: Dictionary in _trait_cards(p):
 				if not _has_id(shown, String(t.id)):
 					left += 1
+			if left == 0:
+				return false              # it would take his last job-only cards off the table and deal ordinary ones
 			for t2: Dictionary in shown:
 				if t2.get("kind", "") == "stat":
 					left += 1

@@ -107,7 +107,9 @@ func _sync() -> void:
 	var home := _mode == &"home"
 	var has := _has_run()
 	var done := Save.land_done(Save.land)
-	_b_go.set_label("이어하기 · %s %d" % [UiKit.ROUND_WORD, _saved_stage()] if has else "%s 1부터" % UiKit.ROUND_WORD if done else "시작")
+	var away := has and int(Save.run.get("land", 1)) != Save.land       # the saved run is not in the land that is chosen
+	var on := ("%s · " % Land.label(int(Save.run.get("land", 1))) if away else "") + "%s %d" % [UiKit.ROUND_WORD, _saved_stage()] if has else ""
+	_b_go.set_label("이어하기 · %s" % on if has else "%s 1부터" % UiKit.ROUND_WORD if done else "시작")
 	_b_go.look = UiKit.Btn.OUTLINE if done and not has else UiKit.Btn.SOLID
 	_b_go.shown = home
 	_b_skip.shown = home and done and not has
@@ -135,7 +137,7 @@ func _sync() -> void:
 	if has:
 		var d := Save.run
 		_saved = "%s · %s %d" % [JobDB.name_of(StringName(String(d.get("job", "")))), UiKit.ROUND_WORD, _saved_stage()]
-		if int(d.get("land", 1)) != Save.land:
+		if away:
 			_saved = "%s · %s" % [Land.label(int(d.get("land", 1))), _saved]
 	_land = "%s · %s" % [Land.label(Save.land), Land.name_of(Save.land)]
 	_done = done
@@ -164,7 +166,7 @@ func _goal_line() -> String:
 			who.append(JobDB.name_of(id))
 		return "%s 열기 · %s %d / %d%s" % [Land.label(n + 1), count, jobs.size(), Land.GATE_JOBS, "" if who.is_empty() else " (%s)" % ", ".join(who)]
 	if not Save.land_done(n):
-		return "%s %d까지 깨면 완료" % [UiKit.ROUND_WORD, Land.STAGES]
+		return "%s %d까지 깨면 %s %d부터 시작할 수 있다" % [UiKit.ROUND_WORD, Land.STAGES, UiKit.ROUND_WORD, Land.SKIP]
 	return "%s %d / %d" % [count, jobs.size(), JobDB.playable().size()]
 
 
@@ -383,7 +385,7 @@ func _draw() -> void:
 		for i in _rules.size() - 1:
 			UiKit.rule(self, hx, r.end.x - PAD, _rules[i], UiKit.FAINT, 2.0)
 	else:
-		UiKit.text(self, hx, hy, "새 게임을 시작할까요?", UiKit.T_NAME, UiKit.INK, false)
+		UiKit.text(self, hx, hy, "%s에서 새 게임을 시작할까요?" % Land.label(Save.land), UiKit.T_NAME, UiKit.INK, false)
 		UiKit.text(self, hx, hy + UiKit.T_NAME + 14.0, "저장된 진행(%s)은 사라집니다" % _saved, UiKit.T_BODY, UiKit.GREY, false)
 	draw_buttons()
 

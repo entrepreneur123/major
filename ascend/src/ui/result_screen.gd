@@ -32,6 +32,7 @@ var _record_w: float = 0.0
 var _word: String = ""                 # over the number: "랜드 1 · 스테이지" (it says so when the round's time ran out)
 var _word_w: float = 0.0
 var _news: String = ""                 # what this run did for the land ("" = nothing new)
+var _news_fs: int = UiKit.T_BODY
 var _news_w: float = 0.0
 var _won: bool = false
 var _job_id: StringName = &""
@@ -83,13 +84,13 @@ func setup(res: Dictionary) -> void:
 	_time = Mx.fmt_time(float(res.get("time", 0.0)))
 	_kills = str(int(res.get("kills", 0)))
 	_won = bool(res.get("won", false))
-	_read_land()
-	if bool(res.get("late", false)):
-		_word = "시간 초과 · " + _word
 	_b_title = add_button(&"title", "홈으로")
 	_b_retry = add_button(&"retry", "다시 하기", UiKit.Btn.SOLID)
 	_b_title.born = 0.2
 	_b_retry.born = 0.2
+	_read_land()
+	if bool(res.get("late", false)):
+		_word = "시간 초과 · " + _word
 	_read_build()
 
 
@@ -102,12 +103,16 @@ func _read_land() -> void:
 	_record = int(_res.get("stage", 1)) > maxi(int(began.get("best", 0)), 1)
 	var had := int(began.get("gate", 0))
 	var now := Save.gate_jobs(n).size()
+	var parts := PackedStringArray()
 	if _won:
-		_news = "%s 완료" % Land.label(n)
+		parts.append("%s 완료" % Land.label(n))
 		if not bool(began.get("done", false)):
-			_news += " · 이제 %s %d부터 시작할 수 있다" % [UiKit.ROUND_WORD, Land.SKIP]
-	elif now > had and had < Land.GATE_JOBS and Land.made(n + 1):
-		_news = "%s 열림" % Land.label(n + 1) if now >= Land.GATE_JOBS else "%s까지 %d / %d" % [Land.label(n + 1), now, Land.GATE_JOBS]
+			parts.append("%s %d부터 시작 가능" % [UiKit.ROUND_WORD, Land.SKIP])
+	if now > had and had < Land.GATE_JOBS and Land.made(n + 1):
+		parts.append(Land.gate_line(n + 1, now))
+	_news = " · ".join(parts)
+	if _won and not bool(began.get("done", false)) and int(_res.get("from", 1)) == 1:
+		_b_retry.set_label("%s 1부터 다시" % UiKit.ROUND_WORD)       # (the line above has just named the new start: that one is on the home screen)
 
 
 ## Who he was and what he picked, from the picks the Director recorded.
@@ -138,7 +143,8 @@ func layout() -> void:
 	_stage_w = UiKit.tw(_stage, NUM_FS, false)
 	_record_w = UiKit.tw("신기록", UiKit.T_BODY, false)
 	_word_w = UiKit.tw(_word, UiKit.T_CAP, false)
-	_news_w = UiKit.tw(_news, UiKit.T_BODY, false)
+	_news_fs = UiKit.fit(_news, UiKit.T_BODY, col.y - 40.0, false)
+	_news_w = UiKit.tw(_news, _news_fs, false)
 	_who_w = UiKit.tw(_who, UiKit.T_BODY, false)
 	_per_row = maxi(1, int(floorf((col.y + PICK_GAP) / (PICK + PICK_GAP))))
 	_list_w = UiKit.tw(_list_word, UiKit.T_CAP, false)
@@ -261,9 +267,9 @@ func _draw() -> void:
 		return
 	var e := UiKit.out(UiKit.prog(t, 0.12, 0.12))
 	if _news != "":
-		UiKit.text(self, _cx + (18.0 if _won else 0.0), y - 6.0, _news, UiKit.T_BODY, UiKit.a(UiKit.INK, e), false, UiKit.C, _news_w)
+		UiKit.text(self, _cx + (18.0 if _won else 0.0), y - 6.0, _news, _news_fs, UiKit.a(UiKit.INK, e), false, UiKit.C, _news_w)
 		if _won:
-			UiKit.check(self, Vector2(_cx - _news_w * 0.5 - 4.0, y - 6.0 + UiKit.T_BODY * 0.5), 13.0, UiKit.DONE, UiKit.pop(UiKit.prog(t, 0.2, UiKit.DUR_IN)))
+			UiKit.check(self, Vector2(_cx - _news_w * 0.5 - 4.0, y - 6.0 + _news_fs * 0.5), 13.0, UiKit.DONE, UiKit.pop(UiKit.prog(t, 0.2, UiKit.DUR_IN)))
 		y += UiKit.T_BODY + 26.0
 	# the run's two numbers
 	_stat(_cx - 104.0, y, _time, "시간", e)

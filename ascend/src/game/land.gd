@@ -26,19 +26,19 @@ const STAGES := 50                  # every land's length: winning this stage fi
 const GATE := 30                    # a job that got this far counts for the next land ...
 const GATE_JOBS := 3                # ... and this many of them open it
 const SKIP := 13                    # where a finished land may be started: the awakening
-const FRENZY_AT := 55.0             # seconds into a fight after which the crowd turns frantic
+const FRENZY_AT := 75.0             # seconds into a fight after which the crowd turns frantic
 
 const LIST: Array[Dictionary] = [
 	{
 		"name": "골목 패거리", "book": "res://src/stages/land1.gd", "first": &"slime",
-		"hp": [[1, 1.0], [18, 3.2], [30, 5.2], [50, 9.0]],
+		"hp": [[1, 1.0], [18, 3.2], [30, 5.2], [50, 8.0]],
 		"dmg": [[1, 0.70], [18, 1.9], [30, 2.5], [50, 3.6]],
 		"heat": [[1, 1], [14, 14], [30, 20], [50, 26]],
 		"tempo": 1.0, "speed": 1.0, "slots": 0,
 	},
 	{
 		"name": "동물 대탈출", "book": "res://src/stages/land2.gd", "first": &"gnat",
-		"hp": [[1, 1.25], [18, 4.2], [30, 7.0], [50, 12.5]],
+		"hp": [[1, 1.25], [18, 3.8], [30, 6.2], [50, 9.5]],
 		"dmg": [[1, 0.9], [18, 2.3], [30, 3.1], [50, 4.5]],
 		"heat": [[1, 3], [12, 14], [30, 22], [50, 28]],
 		"tempo": 1.0, "speed": 1.0, "slots": 0,
@@ -77,6 +77,11 @@ static func set_cur(n: int) -> void:
 ## "랜드 1"
 static func label(n: int) -> String:
 	return "랜드 %d" % n
+
+
+## What a run did for land `n`, now that `jobs` jobs count for it: "랜드 2 열림", "랜드 2까지 직업 2 / 3".
+static func gate_line(n: int, jobs: int) -> String:
+	return "%s 열림" % label(n) if jobs >= GATE_JOBS else "%s까지 직업 %d / %d" % [label(n), jobs, GATE_JOBS]
 
 
 static func name_of(n: int) -> String:

@@ -255,6 +255,15 @@ static func debuts(land: int = Land.cur) -> Dictionary:
 	return _debuts[land]
 
 
+## The stage from which a land has an enemy that attacks from a distance ("ranged" in its row of EnemyDB).
+static func first_far(land: int = Land.cur) -> int:
+	var d := debuts(land)
+	for kind: StringName in d:            # (they stand in the order they come)
+		if EnemyDB.DATA[kind].get("ranged", false):
+			return int(d[kind])
+	return Land.STAGES + 1
+
+
 ## Before the first job pick — the founder's sketch: the bare figure at the bottom, four blobs in the
 ## top half, one on top and three in a row. Weak on purpose: this is the "you start weak" beat.
 static func warmup(land: int = Land.cur) -> Dictionary:

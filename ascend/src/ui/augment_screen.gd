@@ -468,8 +468,12 @@ func key(code: int) -> void:
 		_reroll()
 
 
+## A pick cannot be skipped. The cards before a run that starts further on are no fight yet, and there is no pause button
+## to leave them by: there the back key goes home (the run is kept, and comes back with this very hand).
 func back() -> bool:
-	return true                           # a pick cannot be skipped
+	if _state == IDLE and t >= lock_until and G.dir != null and G.dir.before_first_fight():
+		ui.save_and_quit()
+	return true
 
 
 func _select(i: int) -> void:

@@ -96,6 +96,7 @@ func _win_round() -> void:
 # --- the table ------------------------------------------------------------------------------------------------------
 
 func _table() -> void:
+	_cards_of_the_land()
 	_yes("table", "eight rows, the first two made", Land.LIST.size() == Land.COUNT and Land.COUNT == 8 and Land.last_made() == 2)
 	_yes("table", "50 stages, 30 by 3 jobs, start at the awakening", Land.STAGES == 50 and Land.GATE == 30 and Land.GATE_JOBS == 3 and Cfg.round_for(Land.SKIP) == Cfg.Round.AWAKEN)
 	var casts: Array[Dictionary] = []
@@ -253,8 +254,14 @@ func _from13() -> void:
 		await _phase(Director.Phase.AUGMENT)
 		if _p.job != null and _p.job.id != &"novice":
 			var before := [_d.stage, _d.picks.size(), _d.rerolls_left, _ids(_d._hand)]
-			G.ui.save_and_quit()
-			await get_tree().process_frame
+			var cards_up: bool = G.ui.screen != null and G.ui.screen.has_method("_reroll")
+			for i in 60:                        # the back key: there is no pause button on a card screen
+				await get_tree().process_frame
+				if _d.phase == Director.Phase.AUGMENT and cards_up:
+					G.ui.on_back()
+			if not cards_up:
+				G.ui.save_and_quit()            # (the awakening's own page: there the back key goes on, and the fight has a pause button)
+			_yes("from13", "the back key leaves card screen %d for the home screen" % (k + 1), _d.phase == Director.Phase.IDLE and G.ui.screen != null and Save.has_run())
 			var s := _again()
 			_yes("from13", "left at screen %d of %d: the run is on the disk" % [k + 1, cards], s.has_run() and int(s.run.from) == Land.SKIP and int(s.run.stage) == before[0])
 			Save.run = s.run
@@ -275,6 +282,36 @@ func _from13() -> void:
 
 func _ids(hand: Array) -> Array:
 	return hand.map(func(c: Dictionary) -> String: return String(c.get("id", "")))
+
+
+## The cards about enemies that attack from a distance wait for the first of them; a reroll never takes the last job-only
+## cards off the table.
+func _cards_of_the_land() -> void:
+	var was := [Land.cur, _d.stage, _p.job]
+	for n in range(1, Land.last_made() + 1):
+		Land.set_cur(n)
+		var first := Formations.first_far()
+		var there := 0
+		for w: Dictionary in Formations.stage(first).waves:
+			for u: Dictionary in w.units:
+				there += 1 if EnemyDB.DATA[u.kind].get("ranged", false) else 0
+		_yes("table/%d" % n, "stage %d has the first one who attacks from a distance" % first, there > 0)
+		for c: Dictionary in Perks.CARDS:
+			if String(c.get("needs", "")) != "far":
+				continue
+			_d.stage = first - 1
+			var early := Perks.allowed(c, _p)
+			_d.stage = first
+			_yes("table/%d" % n, "%s is dealt from there on, not before" % c.name, not early and Perks.allowed(c, _p))
+	Land.set_cur(int(was[0]))
+	_d.stage = int(was[1])
+	var deck := _d.deck
+	var own: Array = deck._trait_cards(_p)
+	var all := own.size()
+	_yes("table", "a job has a card of its own for every job-only round of a land (%d)" % all, all >= range(1, Land.STAGES + 1).filter(func(st: int) -> bool: return Cfg.round_for(st) == Cfg.Round.TRAIT).size())
+	var stats: Array = [{"kind": "stat", "id": "a"}, {"kind": "stat", "id": "b"}]
+	_yes("table", "his last job-only cards stay on the table", not deck.can_reroll(Cfg.Round.TRAIT, 47, _p, own + stats))
+	_yes("table", "with others left the hand may be dealt anew", deck.can_reroll(Cfg.Round.TRAIT, 7, _p, own.slice(0, all - 2) + stats))
 
 
 # --- the gate -------------------------------------------------------------------------------------------------------------
@@ -303,6 +340,7 @@ func _gate() -> void:
 		await get_tree().process_frame
 	_yes("gate", "he falls: the result knows that a land was opened", int(G.last_result.get("land", 0)) == 1 and int((G.last_result.began as Dictionary).gate) == 2 and Save.gate_jobs(1).size() == 3 and not G.last_result.won)
 	_yes("gate", "and land 2 stays open", Save.land_open(2) and not Save.has_run())
+	_yes("gate", "the page says so (%s)" % G.ui.screen.get("_news"), String(G.ui.screen.get("_news")) == "랜드 2 열림")
 
 
 # --- the end of a land -----------------------------------------------------------------------------------------------------------
@@ -328,6 +366,7 @@ func _end() -> void:
 		var r := G.last_result
 		_yes(id, "the page says won, stage 50, and that it is the first time", bool(r.won) and int(r.stage) == Land.STAGES and int(r.land) == n and not bool((r.began as Dictionary).done) and not bool(r.late))
 		_yes(id, "it is on the screen, the hero stands", G.ui.screen != null and not _p.dead)
+		_yes(id, "what it was worth (%s)" % G.ui.screen.get("_news"), String(G.ui.screen.get("_news")) == ("랜드 1 완료 · 스테이지 13부터 시작 가능 · 랜드 2까지 직업 1 / 3" if n == 1 else "랜드 2 완료 · 스테이지 13부터 시작 가능"))
 		G.ui.restart()
 		await _fight()
 		_yes(id, "again: the same land", Land.cur == n and _d.from_stage == 1 and not _d.won)

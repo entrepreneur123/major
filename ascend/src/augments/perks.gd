@@ -13,6 +13,7 @@ class_name Perks
 ##   "perk"   the id of the rule in start() that reads those keys ("" / missing = the stat sheet does it all)
 ##   "needs"  "skill" = only dealt while the hero has a skill button
 ##            "proc"  = only dealt while his trait / prisms really do damage (Growth's meter)
+##            "far"   = only dealt once the land has enemies that attack from a distance (land 2 has none for long)
 ##
 ## HOW A RULE IS WRITTEN. start(id, p) runs once per run, when the first copy is taken. It registers hooks
 ## with owner &"perk" and reads its strength from the sheet EVERY time (p.stats.get_stat(&"fx_…")): then a
@@ -83,7 +84,7 @@ const CARDS: Array[Dictionary] = [
 		"mods": [[&"fx_windup", 0.28, 0.40, 0.60]], "lines": ["공격하려는 적에게 피해 +{0}%"], "perk": &"windup"},
 	{"id": &"lone", "name": "외톨이 잡기", "group": "공", "build": "강적", "weight": 5.0, "glyph": "혼",
 		"mods": [[&"fx_lone", 0.09, 0.13, 0.18]], "lines": ["옆에 다른 적이 없는 적에게 피해 +{0}%"], "perk": &"lone"},
-	{"id": &"ranged", "name": "원거리 적 잡기", "group": "공", "build": "", "weight": 4.0, "glyph": "원",
+	{"id": &"ranged", "name": "원거리 적 잡기", "group": "공", "build": "", "weight": 4.0, "glyph": "원", "needs": "far",
 		"mods": [[&"fx_ranged", 0.28, 0.40, 0.56]], "lines": ["멀리서 공격하는 적에게 피해 +{0}%"], "perk": &"ranged"},
 	{"id": &"wall", "name": "벽에 몰아 치기", "group": "공", "build": "", "weight": 8.0, "glyph": "벽",
 		"mods": [[&"fx_wall", 0.13, 0.19, 0.27]], "lines": ["벽 가까이 있는 적에게 피해 +{0}%"], "perk": &"wall"},
@@ -117,7 +118,7 @@ const CARDS: Array[Dictionary] = [
 	# --- what hits him ---
 	{"id": &"shell", "name": "시작 보호막", "group": "방", "build": "생존", "weight": 8.0, "glyph": "막",
 		"mods": [[&"fx_shell", 0.04, 0.06, 0.09]], "lines": ["라운드 시작 때 체력의 {0}%만큼 보호막"], "perk": &"shell"},
-	{"id": &"shots", "name": "원거리 방어", "group": "방", "build": "생존", "weight": 7.0, "glyph": "화",
+	{"id": &"shots", "name": "원거리 방어", "group": "방", "build": "생존", "weight": 7.0, "glyph": "화", "needs": "far",
 		"mods": [[&"fx_shots", 0.20, 0.30, 0.42]], "lines": ["멀리서 온 공격에 받는 피해 -{0}%"], "perk": &"shots"},
 	{"id": &"heavy", "name": "큰 공격 방어", "group": "방", "build": "생존", "weight": 8.0, "glyph": "대",
 		"mods": [[&"fx_heavy", 0.08, 0.12, 0.17]], "lines": ["체력을 10% 넘게 깎는 공격의 피해 -{0}%"], "perk": &"heavy"},
@@ -233,6 +234,8 @@ static func allowed(c: Dictionary, p: Player) -> bool:
 		"proc":
 			var st := Growth.attach(p)
 			return st.total <= 0.0 or st.proc >= st.total * PROC_SHARE
+		"far":
+			return G.dir == null or G.dir.stage >= Formations.first_far(Land.cur)
 	return true
 
 

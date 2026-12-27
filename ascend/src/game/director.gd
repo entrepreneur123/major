@@ -619,6 +619,11 @@ func _draft_step() -> Array:
 	return [at, all]
 
 
+## Is this one of the card screens in front of a run that starts further on?
+func before_first_fight() -> bool:
+	return from_stage > 1 and stage <= from_stage and phase == Phase.AUGMENT
+
+
 ## The stage the player is told he is in: while the cards before the first fight are dealt, that fight's.
 func shown_stage() -> int:
 	return maxi(stage, from_stage)
@@ -1338,8 +1343,7 @@ func _note_progress() -> void:
 		won = true
 		Save.clear_run()                  # there is no stage after this one to come back to
 	elif now > had and now <= Land.GATE_JOBS and Land.made(Land.cur + 1) and G.ui != null and G.ui.has_method("toast"):
-		var next := Land.label(Land.cur + 1)
-		G.ui.toast("%s 열림" % next if now == Land.GATE_JOBS else "%s까지 %d / %d" % [next, now, Land.GATE_JOBS])
+		G.ui.toast(Land.gate_line(Land.cur + 1, now))
 
 
 ## A touch during the clear beat: the mark leaves, the hero leaps home now (if he has to) and the next
