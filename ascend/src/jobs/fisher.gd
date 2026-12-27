@@ -23,6 +23,16 @@ extends Job
 const Look := preload("res://src/jobs/fisher_look.gd")
 const Catch := preload("res://src/jobs/fisher_catch.gd")
 
+# his drawings (tools/fx/jobs/fisher.py)
+static var A_BITE := Brush.art(&"fisher", &"bite")
+static var A_SWEEP := Brush.art(&"fisher", &"sweep")
+static var A_SINK := Brush.art(&"fisher", &"sink")
+static var A_PLOP := Brush.art(&"fisher", &"plop")
+static var A_SPOUT := Brush.art(&"fisher", &"spout")
+static var A_SLAP := Brush.art(&"fisher", &"slap")
+static var A_SPLAT := Brush.art(&"fisher", &"splat")
+static var A_WAVE := Brush.art(&"fisher", &"wave")
+
 # --- trait: 큰 물고기 ---
 const FISH_EVERY := 6
 const FISH_MULT := 2.6
@@ -119,8 +129,80 @@ const ON: Array[float] = [-60.0, 40.0, 0.0]      # the back hand is on the rod (
 static var STANCE_F: PackedFloat32Array = Rig.pose(Keys.arms(FS, ON, {
 	"torso": 1, "spine": 4, "head": -1, "legF": 21, "kneeF": 13, "legB": -19, "kneeB": 11, "twist": 2,
 }))
-static var RUN_F: Dictionary = Rig.run_style({"lean": 13.0, "arm_swing": 42.0, "elbow": 60.0, "knee": 62.0, "bob": 3.2, "sink": 2.0,
-	"sq": 0.03, "cycle_px": TAU / Player.RUN_PHASE_PER_PX})
+## His run: he is in no hurry. Few long steps, upright, a soft drop into every one of them.
+const STEP_K := 0.80
+static var RUN_F: Dictionary = Rig.run_style({"lean": 5.0, "arm_swing": 34.0, "arm_b": -6.0, "elbow": 34.0, "knee": 56.0, "bob": 5.4, "sink": 2.4, "spine": 9.0,
+	"sq": 0.045, "twist": 5.0, "cycle_px": TAU / (Player.RUN_PHASE_PER_PX * STEP_K)})
+
+# --- setting off, pulling up, turning, being struck ---------------------------------------------------------------
+# The rod is posed by run_pose() / idle_pose(): the first three are only his body.
+
+static var M_START: Array = Rig.clip(Player.ZERO, [
+	{"t": 0.0, "p": {"torso": -9, "spine": -7, "head": 8, "rootY": 5, "squash": -0.10}},
+	{"t": 0.38, "p": {"torso": 17, "spine": 9, "head": -11, "rootY": 3, "squash": -0.05}, "e": "in_out_quad"},
+	{"t": 1.0, "p": {}, "e": "in_out_sine"},
+])
+## He leans back on his heels and lets it run out; then the rod, coming over, takes him forward with it.
+static var M_STOP: Array = Rig.clip(Player.ZERO, [
+	{"t": 0.0, "p": {"torso": -21, "spine": -11, "head": 13, "rootX": -11, "rootY": 5, "squash": -0.08}},
+	{"t": 0.20, "p": {"torso": -23, "spine": -12, "head": 15, "rootX": -10, "rootY": 5, "squash": -0.06}, "e": "out_quad"},
+	{"t": 0.46, "p": {"torso": 15, "spine": 12, "head": -7, "rootX": 6, "rootY": 5, "squash": -0.10}, "e": "in_out_sine"},
+	{"t": 0.62, "p": {"torso": 13, "spine": 10, "head": -9, "rootX": 5, "rootY": 3, "squash": -0.06}, "e": "linear"},
+	{"t": 0.82, "p": {"torso": -4, "spine": -4, "head": 4, "rootX": -2, "squash": 0.02}, "e": "in_out_sine"},
+	{"t": 1.0, "p": {}, "e": "in_out_sine"},
+])
+static var M_TURN: Array = Rig.clip(Player.ZERO, [
+	{"t": 0.0, "p": {"torso": -15, "spine": -9, "head": 11, "rootY": 6, "squash": -0.10}},
+	{"t": 0.42, "p": {"torso": 14, "spine": 8, "head": -9, "rootY": 4, "squash": -0.07}, "e": "in_out_quad"},
+	{"t": 1.0, "p": {}, "e": "in_out_sine"},
+])
+## Struck: he goes slack from the knees up, the rod whips over his head, and he fishes it back.
+static var M_HURT_B: Array = Rig.clip(STANCE_F, [
+	Keys.k(0.0, [96, 34, 206], [54, 26, 90], {"torso": -24, "spine": -18, "head": -20, "rootX": -10, "legF": 46, "kneeF": 14, "legB": -18, "kneeB": 34, "squash": -0.02, "headSq": 0.08, "twist": -7}),
+	Keys.k(0.26, [112, 40, 236], [66, 34, 90], {"torso": -29, "spine": -22, "head": -26, "rootX": -13, "legF": 52, "kneeF": 14, "legB": -14, "kneeB": 44, "squash": -0.06, "headSq": 0.05, "twist": -8}, "out_quad"),
+	Keys.k(0.62, [44, 40, 98], [-8, 40, 60], {"torso": 22, "spine": 15, "head": -6, "rootX": 3, "legF": 42, "kneeF": 52, "legB": -32, "kneeB": 18, "squash": -0.14}, "in_out_quad"),
+	Keys.k(1.0, FS, ON, {}, "in_out_sine"),
+], {"lag": {"head": 0.05}})
+static var M_HURT_F: Array = Rig.clip(STANCE_F, [
+	Keys.k(0.0, [66, 18, 74], [-88, 30, 90], {"torso": 24, "spine": 16, "head": 16, "rootX": 9, "legF": 48, "kneeF": 36, "legB": -40, "kneeB": 16, "squash": 0.0, "headSq": 0.08, "twist": 7}),
+	Keys.k(0.26, [58, 14, 50], [-104, 36, 90], {"torso": 34, "spine": 24, "head": 18, "rootX": 12, "legF": 54, "kneeF": 52, "legB": -44, "kneeB": 14, "squash": -0.07, "headSq": 0.05, "twist": 8}, "out_quad"),
+	Keys.k(0.62, [44, 66, 152], [-40, 44, 50], {"torso": -5, "spine": -4, "head": 7, "rootX": -2, "legF": 30, "kneeF": 14, "legB": -20, "kneeB": 24, "squash": 0.03}, "in_out_quad"),
+	Keys.k(1.0, FS, ON, {}, "in_out_sine"),
+], {"lag": {"head": 0.05}})
+
+## The opening: he has dozed off on his feet, the chin on his chest, the rod sunk down in front of him. Something
+## nibbles, twice. He wakes with a start, tears the rod up over his head: nothing on it.
+const OP_NIB := 0.27
+const OP_UP := 0.55
+static var C_OPEN: Array = Rig.clip(STANCE_F, [
+	Keys.k(0.0, [22, 44, 92], ON, {"torso": 9, "spine": 24, "head": 30, "rootX": 1, "legF": 17, "kneeF": 6, "legB": -16, "kneeB": 4, "squash": -0.05}),
+	Keys.k(0.20, [21, 45, 94], ON, {"torso": 10, "spine": 26, "head": 33, "rootX": 1, "legF": 17, "kneeF": 8, "legB": -16, "kneeB": 6, "squash": -0.07}, "in_out_sine"),
+	Keys.k(OP_NIB, [26, 38, 78], ON, {"torso": 12, "spine": 26, "head": 30, "rootX": 2, "legF": 19, "kneeF": 12, "legB": -18, "kneeB": 7, "squash": -0.08}, "out_quad"),
+	Keys.k(0.33, [22, 45, 94], ON, {"torso": 9, "spine": 20, "head": 20, "rootX": 1, "legF": 17, "kneeF": 8, "legB": -16, "kneeB": 6, "squash": -0.04}, "in_out_quad"),
+	Keys.k(0.41, [34, 30, 70], ON, {"torso": 22, "spine": 17, "head": -10, "rootX": 5, "legF": 34, "kneeF": 40, "legB": -26, "kneeB": 20, "squash": -0.16}, "in_out_quad"),
+	Keys.k(OP_UP, [146, 40, 206], ON, {"torso": -15, "spine": -16, "head": 6, "rootX": -7, "legF": 26, "kneeF": 4, "legB": -14, "kneeB": 12, "squash": 0.13, "strAF": 0.08}, "in_cubic"),
+	Keys.k(0.66, [152, 42, 216], ON, {"torso": -17, "spine": -17, "head": 4, "rootX": -8, "legF": 29, "kneeF": 4, "legB": -13, "kneeB": 16, "squash": 0.09}, "out_quad"),
+	Keys.k(0.83, [44, 52, 114], ON, {"torso": 7, "spine": 9, "head": -5, "rootX": 2, "legF": 26, "kneeF": 26, "legB": -22, "kneeB": 16, "squash": -0.09}, "in_out_quad"),
+	Keys.k(1.0, FS, ON, {}, "in_out_sine"),
+], {"lag": {"head": 0.03}})
+
+## The win gesture: a fish came up. It is a very small one. He holds it up by the tail and looks at it, it wriggles,
+## he throws it back. The rod waits low at his hip, clear of his face.
+const W_UP := 0.24
+const W_TOSS := 0.80
+const W_PLOP := 0.95
+static var C_WIN: Array = Rig.clip(STANCE_F, [
+	Keys.k(0.0, [28, 62, 134], [-20, 34, 90], {"torso": 8, "spine": 9, "head": -4, "legF": 27, "kneeF": 22, "legB": -21, "kneeB": 18, "squash": -0.08}),
+	Keys.k(0.12, [6, 54, 116], [26, 8, 90], {"torso": 19, "spine": 14, "head": 6, "legF": 36, "kneeF": 40, "legB": -26, "kneeB": 26, "squash": -0.17}, "in_out_quad"),
+	Keys.k(W_UP, [-15, 56, 109], [120, 14, 90], {"torso": -10, "spine": -8, "head": -4, "rootX": -3, "legF": 20, "kneeF": 4, "legB": -17, "kneeB": 12, "squash": 0.10}, "in_out_quad"),
+	Keys.k(0.34, [-13, 56, 105], [106, 12, 90], {"torso": -5, "spine": 3, "head": -2, "rootX": -2, "legF": 20, "kneeF": 3, "legB": -19, "kneeB": 13, "squash": -0.02, "twist": 3}, "in_out_sine"),
+	Keys.k(0.52, [-12, 56, 103], [103, 14, 90], {"torso": 3, "spine": 8, "head": 3, "rootX": 1, "legF": 21, "kneeF": 5, "legB": -21, "kneeB": 11, "squash": -0.03, "twist": 3}, "in_out_sine"),
+	Keys.k(0.66, [-13, 56, 104], [104, 13, 90], {"torso": -3, "spine": 4, "head": 0, "rootX": -1, "legF": 20, "kneeF": 3, "legB": -20, "kneeB": 13, "squash": -0.02, "twist": 3}, "in_out_sine"),
+	Keys.k(0.73, [-9, 54, 100], [44, 52, 90], {"torso": 5, "spine": 5, "head": 2, "rootX": -2, "legF": 25, "kneeF": 16, "legB": -20, "kneeB": 20, "squash": -0.08}, "in_out_quad"),
+	Keys.k(W_TOSS, [2, 56, 108], [116, 12, 90], {"torso": 2, "spine": 0, "head": -4, "rootX": 3, "legF": 26, "kneeF": 12, "legB": -26, "kneeB": 5, "squash": 0.06, "strAB": 0.06}, "in_quad"),
+	Keys.k(0.90, [24, 60, 136], [60, 30, 60], {"torso": 2, "spine": 3, "head": -2, "rootX": 1, "legF": 23, "kneeF": 14, "legB": -21, "kneeB": 10}, "in_out_quad"),
+	Keys.k(1.0, FS, ON, {}, "in_out_sine"),
+], {"lag": {"head": 0.03}})
 
 ## 1. The flick: back over the shoulder in one hand, a snap forward, and the yank.
 static var C_FLICK: Array = Rig.clip(STANCE_F, [
@@ -280,6 +362,8 @@ func _init() -> void:
 	engage_range = 210.0
 	stance = STANCE_F
 	run_style = RUN_F
+	moves = {&"start": [M_START, 0.30], &"stop": [M_STOP, 0.60], &"turn": [M_TURN, 0.38], &"hurt_b": M_HURT_B, &"hurt_f": M_HURT_F}
+	handling = {"kick": 0.55, "accel": 0.9, "stop": 0.85}
 	awaken_name = "낚시왕"
 	awaken_title = "낚시꾼 각성"
 	awaken_tagline = "낚싯대가 길어지고, 훨씬 큰 물고기가 올라온다."
@@ -325,6 +409,22 @@ func equip(p: Player) -> void:
 	p.keep(&"fisher_fish", func() -> int: return _n, func(v: Variant) -> void: _n = clampi(int(v), 0, FISH_EVERY - 1))
 
 
+func win_clip() -> Dictionary:
+	return win(&"fisher_win", C_WIN, 0.80, [0.34, 0.68], {"events": [{"t": W_TOSS, "fn": _win_toss}, {"t": W_PLOP, "fn": _win_plop}]})
+
+
+func open_clip() -> Dictionary:
+	return open_move(&"fisher_open", C_OPEN, 1.0, {"events": [{"t": OP_NIB, "fn": _open_nib}, {"t": OP_UP - 0.06, "fn": _win_toss}]})
+
+
+func _win_toss(_p: Player) -> void:
+	Sfx.play(&"dash", 0.2, 1.1)
+
+
+func _open_nib(_p: Player) -> void:
+	Sfx.play(&"ui_tap", 0.35, 1.2)
+
+
 func basic(_p: Player, step: int) -> Dictionary:
 	return _act_fish if _n >= fish_every() - 1 else _acts[clampi(step, 0, 2)]
 
@@ -353,27 +453,56 @@ func _let_go() -> void:
 	_net_until = -1.0
 
 
+# pulling up: the rod comes over his shoulder, down in front of him, too far, and back up
+static var STOP_U := PackedFloat32Array([0.0, 0.16, 0.44, 0.58, 0.82, 1.0])
+static var STOP_W := PackedFloat32Array([236.0, 232.0, 92.0, 88.0, 134.0, 127.0])
+static var STOP_A := PackedFloat32Array([26.0, 34.0, 78.0, 68.0, 32.0, 36.0])
+static var STOP_E := PackedFloat32Array([114.0, 104.0, 14.0, 22.0, 66.0, 60.0])
+
+
 ## Now and then he gives the rod two small lifts, and looks after the float.
-func idle_pose(_p: Player, out: PackedFloat32Array, time: float) -> void:
+func idle_pose(p: Player, out: PackedFloat32Array, time: float) -> void:
 	Rig.idle(out, stance, time, 1.0)
+	var st := p.stop_frac() if p != null else -1.0
+	if st >= 0.0:
+		out[Rig.ARM_F] = Rig.keyed(STOP_U, STOP_A, st)
+		out[Rig.ELBOW_F] = Rig.keyed(STOP_U, STOP_E, st)
+		out[Rig.WEAPON_F] = Rig.keyed(STOP_U, STOP_W, st) - out[Rig.ARM_F] - out[Rig.ELBOW_F]
+		# the free hand comes to the grip while it swings down
+		var g := smoothstep(0.2, 0.44, st)
+		out[Rig.ARM_B] = lerpf(-30.0, out[Rig.ARM_B], g)
+		out[Rig.WEAPON_B] = 90.0 * (1.0 - g) - out[Rig.ARM_B] - out[Rig.ELBOW_B]
+		return
 	var u := fposmod(time + 0.8, 3.4) / 1.0
 	if u < 1.0:
 		var k := sin(u * PI) * absf(sin(u * TAU))
-		out[Rig.WEAPON_F] += 11.0 * k
-		out[Rig.ELBOW_F] += 7.0 * k
-		out[Rig.TORSO] -= 2.0 * k
-		out[Rig.HEAD] += 3.0 * k
+		out[Rig.WEAPON_F] += 15.0 * k
+		out[Rig.ELBOW_F] += 9.0 * k
+		out[Rig.TORSO] -= 3.0 * k
+		out[Rig.HEAD] += 5.0 * sin(u * PI)
 	_on(out)
 
 
-func run_pose(_p: Player, out: PackedFloat32Array, phase: float) -> void:
-	Rig.run(out, stance, phase, run_style)
-	# one hand carries the rod out in front and only rides the steps, the other arm swings with the legs
-	var s1 := sin(phase)
-	var s2 := sin(phase * 2.0)
-	out[Rig.ARM_F] = 22.0 + s1 * 7.0
-	out[Rig.ELBOW_F] = 72.0 + s2 * 5.0
-	out[Rig.WEAPON_F] = 136.0 + s2 * 3.5 - out[Rig.ARM_F] - out[Rig.ELBOW_F]
+## The rod lies over his shoulder and nods behind him, half a step late; the other arm hangs and swings.
+func run_pose(p: Player, out: PackedFloat32Array, phase: float) -> void:
+	var ph := phase * STEP_K
+	Rig.run(out, stance, ph, run_style)
+	var s1 := sin(ph - 0.5)
+	var s2 := sin(ph * 2.0 - 1.9)
+	var arm := 26.0 + s1 * 4.0
+	var elbow := 114.0 + s2 * 5.0
+	var rod := 238.0 + s2 * 9.0
+	if p != null:
+		# setting off, turning: it is still out in front of him, and goes up over his head after him
+		var u := maxf(p.start_frac(), p.turn_frac())
+		if u >= 0.0:
+			var late := 1.0 - smoothstep(0.12, 0.92, u)
+			arm = lerpf(arm, 48.0, late)
+			elbow = lerpf(elbow, 54.0, late)
+			rod = lerpf(rod, 120.0, late)
+	out[Rig.ARM_F] = arm
+	out[Rig.ELBOW_F] = elbow
+	out[Rig.WEAPON_F] = rod - arm - elbow
 	out[Rig.WEAPON_B] = 90.0 - out[Rig.ARM_B] - out[Rig.ELBOW_B]
 
 
@@ -1206,6 +1335,9 @@ func draw_front(ci: CanvasItem, j: Rig.Joints) -> void:
 	if absf(wrapf(j.w_b, -PI, PI)) < 0.8:
 		Ink.disc(ci, j.hand(false), 3.1 * s, Pal.DARK)
 	Look.hat(ci, j, _awake())
+	var w := win_frac(ci)
+	if w >= 0.0:
+		_draw_tiny(ci, j, w)
 	if _is_hero(ci, j) and not G.player.dead:
 		_draw_line(ci, G.player, _tip_at, s)
 		_draw_bundle(ci, G.player, j)
@@ -1267,71 +1399,58 @@ func draw_accessory(ci: CanvasItem, j: Rig.Joints) -> void:
 
 # --- effects (every G.fx call lives here) ---------------------------------------------------------------------------
 
-## Two flat rings run out where something goes into the floor or comes out of it.
+## The floor is water where something goes into it or comes out of it: it spits.
 func _fx_ripple(at: Vector2, k: float) -> void:
 	Sfx.play(&"ui_tap", 0.7, 0.7)
-	G.fx.ring(at, 5.0, 34.0 * k, 0.26, Pal.FISHER, 5.0, 0.42)
-	G.fx.ring(at, 3.0, 18.0 * k, 0.2, Pal.DARK, 3.0, 0.42)
+	_plop(at, 31.0 * k)
 
 
-## The hook bites: a short stroke along the pull.
+func _plop(at: Vector2, r: float) -> void:
+	G.fx.play(A_PLOP, at, Vector2.RIGHT, r, 0.28, {"col": Pal.FISHER, "under": true})
+
+
+## The hook bites: there it stands, and jerks along the pull.
 func _fx_bite(e: Enemy, toward: Vector2) -> void:
-	G.fx.trail(e.chest() - toward * 8.0, e.chest() + toward * 52.0, Pal.FISHER, 9.0, 0.12)
+	G.fx.play(A_BITE, e.chest() - toward * 24.0, toward, 31.0, 0.2, {"col": Pal.FISHER, "flip": toward.x < 0.0})
 	G.fx.kick(toward, 3.0)
 
 
+## What the wet line throws off on its way round.
 func _fx_sweep(p: Player, r: float) -> void:
 	G.fx.slash(p.position + Vector2(0.0, -14.0), p.aim.angle() + 0.2 * float(p.facing), r, 150.0,
-		{"col": Pal.FISHER, "thick": 15.0, "life": 0.16, "sweep": -float(p.facing), "squash": 0.86, "follow": p})
+		{"col": Pal.FISHER, "thick": 46.0, "life": 0.18, "sweep": -float(p.facing), "squash": 0.86, "follow": p, "art": A_SWEEP})
 
 
 func _fx_heave(p: Player, e: Enemy) -> void:
 	Sfx.play(&"swing_heavy", 0.7, 1.3)
-	G.fx.dust(p.position, 3, 90.0)
-	G.fx.dust(e.position, 3, 110.0)
+	G.fx.foot(&"start", p.position, -p.aim)
+	_plop(e.position, 44.0)
 
 
-## It comes down: a flat ring as wide as it hurts.
+## It comes down like a wet sack: water as wide as it hurts.
 func _fx_drop(at: Vector2, r: float) -> void:
 	Sfx.play(&"jump_land", 0.8, 0.9)
-	G.fx.ring(at, r * 0.35, r, 0.18, Pal.FISHER, 9.0, 0.8)
-	G.fx.dust(at, 4, 130.0)
+	G.fx.play(A_SPLAT, at, Vector2.RIGHT, r * 0.68, 0.26, {"col": Pal.FISHER, "under": true, "squash": 0.9})
 	G.fx.kick(Vector2.DOWN, 5.0)
 
 
 func _fx_fish_out(p: Player, at: Vector2) -> void:
 	Sfx.play(&"enemy_leap", 0.9, 0.7)
-	_fx_ripple(at, 1.7)
-	_fx_drops(at, 6, 1.0)
+	G.fx.play(A_SPOUT, at, Vector2(-float(p.facing), 0.0), 66.0, 0.38, {"col": Pal.FISHER, "under": true, "flip": p.facing > 0})
 	G.fx.kick(-p.aim, 4.0)
 
 
 func _fx_dive(at: Vector2) -> void:
-	_fx_ripple(at, 1.3)
-	_fx_drops(at, 4, 0.7)
+	Sfx.play(&"ui_tap", 0.7, 0.7)
+	_plop(at, 52.0)
 
 
-## Drops that jump up on both sides of it and fall back into the floor.
-func _fx_drops(at: Vector2, n: int, k: float) -> void:
-	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
-		for i in n:
-			var way := 1.0 if i % 2 == 0 else -1.0
-			var row := float(i / 2)
-			var high := (86.0 - 24.0 * row) * k
-			var far := (26.0 + 24.0 * row) * way * k
-			var c := at + Vector2(way * (22.0 + 15.0 * row) * k + far * t, -high * 4.0 * t * (1.0 - t))
-			var d := Vector2(far, -high * 4.0 * (1.0 - 2.0 * t)).normalized()
-			Ink.taper(ci, c - d * 11.0 * k, c + d * 4.0 * k, 1.0, (9.0 - row) * k * (1.0 - 0.6 * t), Pal.FISHER), 0.34)
-
-
-## The slap of the big fish: a ring as wide as it hurts, dust to both sides.
+## The slap of the big fish: the water is squeezed out from under it, to both ends, as wide as it hurts.
 func _fx_fish_down(f: Node2D) -> void:
 	var at: Vector2 = f.position
 	var fx := G.fx
-	fx.ring(at, f.r * 0.45, f.r, 0.22, Pal.FISHER, 13.0, 0.86)
-	fx.ring(at, f.r * 0.3, f.r * 0.8, 0.18, Pal.DARK, 5.0, 0.86)
-	fx.dust(at + Vector2(-78.0 * f.k, 8.0), 3, 150.0)
-	fx.dust(at + Vector2(78.0 * f.k, 8.0), 3, 150.0)
+	var left := G.rng_fx.randf() < 0.5      # (turned round and mirrored: the water still stands up)
+	fx.play(A_SLAP, at + Vector2(0.0, 8.0), Vector2.LEFT if left else Vector2.RIGHT, f.r * 0.68, 0.36, {"col": Pal.FISHER, "under": true, "flip": left})
 	fx.kick(Vector2.DOWN, 10.0)
 	fx.shake(0.3)
 	Sfx.play(&"hit_heavy", 1.0, 0.8)
@@ -1339,20 +1458,8 @@ func _fx_fish_down(f: Node2D) -> void:
 	G.haptic(2)
 
 
-## Short strokes that run out from a point and are gone.
-func _fx_rays(at: Vector2, r0: float, r1: float, n: int, w: float, life: float) -> void:
-	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
-		if t > 0.85:
-			return                  # the last of them would only be dots
-		var u := 1.0 - (1.0 - t) * (1.0 - t)
-		for i in n:
-			var d := Vector2.from_angle(0.3 + TAU * float(i) / float(n))
-			var far := r1 * (1.0 if i % 2 == 0 else 0.8)
-			Ink.taper(ci, at + d * lerpf(r0, far, u * u), at + d * lerpf(r0 + 6.0, far, u), w * 0.4 * (1.0 - t), w * (1.0 - t * 0.7), Pal.FISHER), life)
-
-
 func _fx_net_wind(p: Player) -> void:
-	G.fx.dust(p.position, 3, 90.0)
+	G.fx.foot(&"start", p.position, -p.aim)
 
 
 func _fx_net_out(p: Player) -> void:
@@ -1360,12 +1467,13 @@ func _fx_net_out(p: Player) -> void:
 	G.fx.kick(p.aim, 4.0)
 
 
-## Open over them, and closing.
+## Down over them, and closing: the leads hit the floor and are drawn in.
 func _fx_net_down(at: Vector2, r: float) -> void:
 	Sfx.play(&"sheathe", 1.0, 0.6)
 	Sfx.play(&"hit_medium", 0.8, 0.8)
-	G.fx.ring(at, r, r * 0.45, 0.2, Pal.FISHER, 9.0, 0.9)
-	G.fx.dust(at, 4, 120.0)
+	# (at its near rim, where the net touches the floor; turned round and mirrored it still stands up)
+	var left := G.rng_fx.randf() < 0.5
+	G.fx.play(A_SINK, at + Vector2(0.0, r * 0.52), Vector2.LEFT if left else Vector2.RIGHT, r * 0.78, 0.26, {"col": Pal.FISHER, "under": true, "flip": left})
 	G.fx.shake(0.2)
 
 
@@ -1375,28 +1483,59 @@ func _fx_cine_begin() -> void:
 	G.fx.base_zoom = 1.25
 
 
+## The rod grows with what pulls at it: the hook at the end of it, and the floor bulges.
 func _fx_cine_grow(p: Player, at: Vector2) -> void:
+	Sfx.play(&"ui_tap", 0.7, 0.7)
 	var tip := _tip(p)
-	_fx_rays(tip, 16.0, 62.0, 9, 8.0, 0.24)
-	_fx_ripple(at, 3.0)
+	G.fx.play(A_BITE, tip, tip.direction_to(at), 48.0, 0.3, {"col": Pal.FISHER, "flip": at.x < tip.x})
+	_plop(at, 104.0)
 	G.fx.shake(0.4)
 
 
 func _fx_cine_out(at: Vector2) -> void:
 	Sfx.play(&"enemy_leap", 1.0, 0.5)
-	_fx_ripple(at, 4.0)
-	_fx_drops(at, 8, 2.0)
+	Sfx.play(&"ui_tap", 0.7, 0.7)
+	G.fx.play(A_SPOUT, at, Vector2(-float(G.player.facing), 0.0), 136.0, 0.5, {"col": Pal.FISHER, "under": true, "flip": G.player.facing > 0})
 	G.fx.shake(0.5)
 
 
+## The whole floor jumps: a breaker runs away from it to either side, one long and low, one short and high.
 func _fx_cine_slap(f: Node2D) -> void:
 	var at: Vector2 = f.position
+	var way := float(G.player.facing)
 	G.fx.base_zoom = 1.0
 	Sfx.play(&"boss_slam", 0.9, 1.0)
-	G.fx.ring(at, 60.0, 560.0, 0.34, Pal.FISHER, 14.0, 0.9)
-	G.fx.ring(at, 40.0, 380.0, 0.4, Pal.DARK, 6.0, 0.9)
-	G.fx.dust(at + Vector2(-190.0, 10.0), 5, 220.0)
-	G.fx.dust(at + Vector2(190.0, 10.0), 5, 220.0)
+	G.fx.play_line(A_WAVE, at + Vector2(90.0 * way, 0.0), at + Vector2(560.0 * way, 16.0), 190.0 * way, 0.4, {"col": Pal.FISHER, "under": true})
+	G.fx.play_line(A_WAVE, at + Vector2(-80.0 * way, 4.0), at + Vector2(-440.0 * way, -10.0), -132.0 * way, 0.34, {"col": Pal.FISHER, "under": true})
+	G.fx.play(A_SLAP, at + Vector2(0.0, 24.0), Vector2(way, 0.0), 150.0, 0.42, {"col": Pal.FISHER, "under": true, "flip": way < 0.0})
 	G.fx.shake(0.9)
 	G.fx.flash(Pal.LIGHT, 0.4, 0.2)
 	G.fx.dim(0.0)
+
+
+## His win gesture: the very small fish. By the tail in his fingers it wriggles, in front of his eyes; thrown, it turns
+## over once in the air and is back in the water.
+func _draw_tiny(ci: CanvasItem, j: Rig.Joints, f: float) -> void:
+	if f < 0.13 or f >= W_PLOP:
+		return
+	var s := j.s
+	var k := Vector2(0.19, 0.20) * s
+	if f < W_TOSS:
+		# it comes up out of nowhere behind his leg, wet, and hangs head down
+		var grown := smoothstep(0.13, 0.2, f)
+		var hand := j.hand(false)
+		var wag := sin((f - W_UP) * 62.0) * (0.75 if f < 0.5 else 0.35) * smoothstep(W_UP, 0.34, f)
+		var down := Vector2.DOWN.rotated(0.3 * wag + 0.12)
+		Look.fish(ci, hand + down * (10.0 * s), down, Vector2(-down.y, down.x), k * grown, wag, INF, 2.1 * s)
+		return
+	var u := (f - W_TOSS) / (W_PLOP - W_TOSS)
+	var a := j.p[Rig.J_SH] + Vector2(34.0, -14.0) * s
+	var b := Vector2(74.0 * s, -4.0 * s)
+	var c := a.lerp(b, u) + Vector2(0.0, -30.0 * s * 4.0 * u * (1.0 - u) * 0.6)
+	var way := Vector2.from_angle(-1.2 + 3.0 * u)
+	Look.fish(ci, c, way, Vector2(way.y, -way.x), k, 0.5 * sin(u * 9.0), 0.0, 2.2 * s)
+
+
+func _win_plop(p: Player) -> void:
+	Sfx.play(&"ui_tap", 0.4, 0.9)
+	_plop(p.position + Vector2(74.0 * float(p.facing), 0.0), 25.0)
