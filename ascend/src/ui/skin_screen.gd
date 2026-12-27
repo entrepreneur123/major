@@ -146,6 +146,7 @@ var _b_next: UiKit.Btn
 
 
 func setup() -> void:
+	stirs = true
 	_hero = JobDB.create(&"novice")
 	for s in Skins.SLOTS:
 		_on.append(Skins.worn(s))

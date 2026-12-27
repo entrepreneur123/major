@@ -147,10 +147,14 @@ static func known(kind: StringName) -> bool:
 	return DATA.has(kind) and _cache.has(DATA[kind].script)
 
 
-## Reads one that is not known yet, those of the chosen land first, in the order they come. False = there is none left.
-static func warm(land: int) -> bool:
-	for list: Array in [Formations.debuts(land).keys(), DATA.keys()]:
+## Reads one that is not known yet, those of the chosen land first, in the order they come: of its stages up to `upto`, or of
+## the whole game. False = there is none left.
+static func warm(land: int, upto: int = Land.STAGES) -> bool:
+	var first := Formations.debuts(land)
+	for list: Dictionary in [first, DATA]:
 		for kind: StringName in list:
+			if upto < Land.STAGES and int(first.get(kind, Land.STAGES)) > upto:
+				continue
 			if not known(kind) and exists(kind):
 				_script(kind)
 				return true

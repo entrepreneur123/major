@@ -151,7 +151,6 @@ var _dive_to := Vector2(360.0, 900.0)
 var _hand_t0: float = 0.0            # screen time at which the current hand started to enter
 var _done: bool = false
 var _hero_accent: Color = UiKit.INK
-var _any_fig: bool = false
 var _sheet: StatSheet.Block = null       # the hero's numbers and picks, above the hand
 var _sheet_on: bool = false
 var _books: Dictionary = {}              # the books of drawings the hand needs (keys)
@@ -200,7 +199,7 @@ func _take_hand(hand: Array) -> void:
 			old.cell.queue_free()
 	_cards.clear()
 	_sel = -1
-	_any_fig = false
+	stirs = false
 	# the job round shows the real jobs only: a job card without a job (방랑) is filler there
 	var real_jobs := false
 	if int(_info.get("round", Cfg.Round.NONE)) == Cfg.Round.JOB:
@@ -261,7 +260,7 @@ func _take_hand(hand: Array) -> void:
 			(c.cell as FigCell).paint.card = c
 			c.cell.visible = false
 			add_child(c.cell)
-			_any_fig = true
+			stirs = true
 		_cards.append(c)
 
 

@@ -78,6 +78,7 @@ class FigPaint extends Control:
 
 func setup(res: Dictionary) -> void:
 	_res = res
+	stirs = true
 	_fig = FigPaint.new()
 	_fig.page = self
 	add_child(_fig)

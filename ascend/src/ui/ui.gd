@@ -420,10 +420,11 @@ var _lazy_ok: bool = DisplayServer.get_name() != "headless" and G.fast <= 1
 
 
 ## The script of a job or an enemy takes long enough to read to be seen: one of them at a time, a few times a second. On the home
-## page the figure moves under the buttons, so he rests meanwhile, and only the jobs are read there (the first cards show five).
+## page the figure moves under the buttons, so he rests meanwhile, and only what comes at once is read there: the jobs (the first
+## cards show five) and the enemies of the first stages. The others come while the later cards lie on the table.
 func _warm() -> void:
 	if _at_home:
-		_rests = JobDB.warm()
+		_rests = JobDB.warm() or EnemyDB.warm(Save.land, 4)
 		G.world.paused = _rests
 		_warm_at = G.rt + (0.04 if _rests else 0.5)
 		return
@@ -462,7 +463,7 @@ func _process(delta: float) -> void:
 	if OS.low_processor_usage_mode != still:
 		OS.low_processor_usage_mode = still
 	# ... and while it stands still nobody sees a frame that takes long
-	if screen != null and not screen.live and screen.over == null and screen.t > screen.anim_until + 0.4 and G.rt >= _warm_at:
+	if screen != null and not screen.live and not screen.stirs and screen.over == null and screen.t > screen.anim_until + 0.4 and G.rt >= _warm_at:
 		_warm()
 	if Pad.take(&"pause", 0.3):
 		on_back()
