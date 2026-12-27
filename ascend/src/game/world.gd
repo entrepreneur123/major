@@ -734,6 +734,8 @@ func on_player_dead() -> void:
 
 
 func add_telegraph(t: Telegraph) -> void:
+	if t.by == &"" and t.owner != null:
+		t.by = t.owner.kind
 	telegraphs.append(t)
 	if not t.silent:
 		Sfx.play(&"telegraph_tick", 0.5, 0.8)
@@ -742,7 +744,7 @@ func add_telegraph(t: Telegraph) -> void:
 ## A ground hazard that belongs to no enemy (death blasts, falling shells, traps): a warning circle
 ## that fires after `windup` seconds and hurts the player if they are still inside. By default it
 ## goes off as an explosion; pass opts.on_fire / opts.then to replace or extend that.
-##   opts: knock, heavy, then(landed), on_fire(tele), silent, quiet (true = no default explosion)
+##   opts: knock, heavy, then(landed), on_fire(tele), silent, quiet (true = no default explosion), by (whose it is: a kind)
 func hazard_circle(center: Vector2, r: float, windup: float, amount: float, opts: Dictionary = {}) -> Telegraph:
 	var t := Telegraph.new()
 	t.shape = Telegraph.Shape.CIRCLE
@@ -754,6 +756,7 @@ func hazard_circle(center: Vector2, r: float, windup: float, amount: float, opts
 	t.heavy = opts.get("heavy", false)
 	t.on_fire = opts.get("on_fire", Callable())
 	t.silent = opts.get("silent", false)
+	t.by = opts.get("by", &"")
 	var user_then: Callable = opts.get("then", Callable())
 	var quiet: bool = opts.get("quiet", false)
 	t.then = func(landed: bool) -> void:

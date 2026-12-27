@@ -8,6 +8,8 @@ extends Node
 ##   --film-hero  still: he stands and does not strike · walk: he walks slowly round the court's middle, does not strike ·
 ##                bot: he fights (add --bot)      --film-tough: it does not die (its health is kept full)
 ##   --film-alone the others of the round are taken away first
+##   --film-zoom=3  close up in a small window (RES=400x400: many times faster than cutting it out of a big one): the picture IS the window
+##   --film-grid  thin marks on the floor every 20 px (does a foot slide over them?)
 ##   --film-keep  the picture stays where the enemy was first seen (to see how it moves); without it it follows the enemy
 ## Under every picture: the second of the fight and its state.
 
@@ -26,6 +28,7 @@ var _tags: PackedStringArray = []
 var _foe: Enemy
 var _at: Vector2
 var _busy: bool = false
+var _zoom: float = 0.0
 
 
 func _ready() -> void:
@@ -36,8 +39,25 @@ func _ready() -> void:
 	_r = float(G.args.get("film-r", "190"))
 	_hero = String(G.args.get("film-hero", "still"))
 	_tough = G.args.has("film-tough")
+	_zoom = float(G.args.get("film-zoom", "0"))
+	process_priority = 1000              # after the camera
 	_keep = G.args.has("film-keep")
 	G.cheat_invincible = _hero != "bot"
+	if G.args.has("film-grid"):
+		_grid.call_deferred()
+
+
+func _grid() -> void:
+	while G.world == null:
+		await get_tree().process_frame
+	var g := Node2D.new()
+	g.z_index = -50
+	g.draw.connect(func() -> void:
+		for x in range(-360, 361, 20):
+			for y in range(-520, 521, 20):
+				g.draw_line(Vector2(x - 2.0, y), Vector2(x + 2.0, y), Color(0.55, 0.65, 0.95), 1.0)
+				g.draw_line(Vector2(x, y - 2.0), Vector2(x, y + 2.0), Color(0.55, 0.65, 0.95), 1.0))
+	G.world.add_child(g)
 
 
 func _process(_d: float) -> void:
@@ -66,6 +86,11 @@ func _process(_d: float) -> void:
 			w.enemies.assign([_foe])
 	if _foe == null:
 		return
+	if _zoom > 0.0:
+		if not _keep:
+			_at = _foe.position
+		var k := get_viewport().get_visible_rect().size.x / 200.0 * _zoom
+		get_viewport().canvas_transform = Transform2D(0.0, Vector2(k, k), 0.0, get_viewport().get_visible_rect().size * 0.5 - (_at + Vector2(0.0, -26.0)) * k)
 	if _tough:
 		_foe.hp = maxf(_foe.hp, _foe.max_hp * 0.9)
 	if _t0 < 0.0:
@@ -84,6 +109,10 @@ func _take() -> void:
 	if _foe != null and is_instance_valid(_foe) and not _keep:
 		_at = _foe.position
 	var img := get_viewport().get_texture().get_image()
+	if _zoom > 0.0:
+		img.convert(Image.FORMAT_RGB8)
+		_keep_shot(img)
+		return
 	var full := get_viewport().get_visible_rect().size
 	var k := float(img.get_width()) / full.x
 	var c := Cfg.to_canvas(_at + Vector2(0.0, -20.0)) * k
@@ -92,6 +121,10 @@ func _take() -> void:
 	cut.fill(Color(0.8, 0.8, 0.8))
 	cut.blit_rect(img, Rect2i(int(c.x - r), int(c.y - r), int(r * 2.0), int(r * 2.0)), Vector2i(maxi(0, int(r - c.x)), maxi(0, int(r - c.y))))
 	cut.convert(Image.FORMAT_RGB8)
+	_keep_shot(cut)
+
+
+func _keep_shot(cut: Image) -> void:
 	_shots.append(cut)
 	_tags.append("%.2f %s" % [G.t - _t0, String(_foe.state) if _foe != null and is_instance_valid(_foe) else "-"])
 	if _shots.size() >= _n:

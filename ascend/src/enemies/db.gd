@@ -42,14 +42,14 @@ const DATA := {
 	&"hen": {"name": "꼬꼬댁", "hint": "알을 낳는다. 깨기 전에 알부터 부숴라", "script": "res://src/enemies/hen.gd", "hp": 58.0, "dmg": 7.0, "speed": 85.0, "min_stage": 10, "weight": 1.5, "cap": 2, "role": &"front", "made": &"rag"},
 	&"chick": {"name": "삐약이", "hint": "", "script": "res://src/enemies/chick.gd", "hp": 7.0, "dmg": 3.0, "speed": 190.0, "min_stage": 99, "weight": 0.0, "cap": 99, "role": &"front", "made": &"rag"},
 	&"shaman": {"name": "중얼중얼", "hint": "발밑에 원이 뜨면 멈추지 마라. 먼저 잡아라", "script": "res://src/enemies/shaman.gd", "hp": 32.0, "dmg": 8.0, "speed": 80.0, "min_stage": 11, "weight": 1.5, "cap": 2, "role": &"ranged", "made": &"rag", "ranged": true, "leash": 70.0, "top": -398.0, "marks": {&"circle": &"curse"}},
-	&"crab": {"name": "옆집꽃게", "hint": "양옆이 위험하다. 위나 아래에서 쳐라", "script": "res://src/enemies/crab.gd", "hp": 52.0, "dmg": 10.0, "speed": 120.0, "min_stage": 11, "weight": 1.5, "cap": 3, "role": &"front", "made": &"hard"},
+	&"crab": {"name": "옆집꽃게", "hint": "양옆이 위험하다. 위나 아래에서 쳐라", "script": "res://src/enemies/crab.gd", "hp": 52.0, "dmg": 10.0, "speed": 120.0, "min_stage": 11, "weight": 1.5, "cap": 3, "role": &"front", "made": &"hard", "top": -408.0, "tall": 1.35, "marks": {&"lane": &"dashes"}},
 	&"drummer": {"name": "윗집쿵쾅이", "hint": "한 번 울리면 나갔다가, 바로 안으로 들어와라", "script": "res://src/enemies/drummer.gd", "hp": 62.0, "dmg": 9.0, "speed": 75.0, "min_stage": 12, "weight": 1.2, "cap": 2, "role": &"front", "made": &"big", "marks": {&"circle": &"rim"}},
 	# --- rounds 13-18 ---
 	&"sniper": {"name": "꺽다리", "hint": "붉은 선이 멈추면 선 밖으로 비켜라", "script": "res://src/enemies/sniper.gd", "hp": 24.0, "dmg": 15.0, "speed": 95.0, "min_stage": 13, "weight": 1.2, "cap": 2, "role": &"ranged", "made": &"rag", "ranged": true, "leash": 90.0, "top": -275.0, "tall": 1.45, "marks": {&"lane": &"sight"}},
 	&"thief": {"name": "좀도둑", "hint": "스킬을 훔쳐 달아난다. 잡으면 돌려받는다", "script": "res://src/enemies/thief.gd", "hp": 34.0, "dmg": 3.0, "speed": 185.0, "min_stage": 13, "weight": 1.2, "cap": 2, "role": &"special", "made": &"rag"},
 	&"stalker": {"name": "뒤통수", "hint": "사라지면 등 뒤다. 멈추지 말고 달려라", "script": "res://src/enemies/stalker.gd", "hp": 36.0, "dmg": 9.0, "speed": 150.0, "min_stage": 14, "weight": 1.2, "cap": 2, "role": &"special", "made": &"rag", "marks": {&"fan": &"cut"}},
 	&"cactus": {"name": "건들지마", "hint": "때리면 부풀었다가 가시를 쏜다. 부풀면 물러나라", "script": "res://src/enemies/cactus.gd", "hp": 60.0, "dmg": 8.0, "speed": 65.0, "min_stage": 14, "weight": 1.2, "cap": 3, "role": &"front", "made": &"hard", "marks": {&"circle": &"ticks"}},
-	&"roly": {"name": "칠전팔기", "hint": "쓰러져도 다시 일어난다. 누웠을 때 끝내라", "script": "res://src/enemies/roly.gd", "hp": 48.0, "dmg": 10.0, "speed": 95.0, "min_stage": 15, "weight": 1.2, "cap": 3, "role": &"front", "made": &"hard"},
+	&"roly": {"name": "칠전팔기", "hint": "쓰러져도 다시 일어난다. 누웠을 때 끝내라", "script": "res://src/enemies/roly.gd", "hp": 48.0, "dmg": 10.0, "speed": 95.0, "min_stage": 15, "weight": 1.2, "cap": 3, "role": &"front", "made": &"hard", "top": -412.0, "tall": 1.16, "marks": {&"circle": &"splash"}},
 	&"mortar": {"name": "대포거북", "hint": "떨어지는 원 밖으로. 대포부터 부숴라", "script": "res://src/enemies/mortar.gd", "hp": 46.0, "dmg": 11.0, "speed": 60.0, "min_stage": 16, "weight": 1.0, "cap": 2, "role": &"ranged", "made": &"hard", "ranged": true, "leash": 50.0},
 	&"mole": {"name": "땅굴김씨", "hint": "땅속으로 오면 계속 걸어라. 나온 뒤에 친다", "script": "res://src/enemies/mole.gd", "hp": 40.0, "dmg": 10.0, "speed": 130.0, "min_stage": 16, "weight": 1.2, "cap": 3, "role": &"special", "made": &"rag"},
 	&"bannerman": {"name": "응원단장", "hint": "깃발 곁의 적은 빨라지고 버틴다. 단장부터", "script": "res://src/enemies/bannerman.gd", "hp": 58.0, "dmg": 8.0, "speed": 95.0, "min_stage": 17, "weight": 0.8, "cap": 1, "role": &"front", "made": &"rag", "top": -270.0, "tall": 2.20, "marks": {&"fan": &"spine"}},
@@ -79,10 +79,10 @@ const AFFIXES: Array[StringName] = [&"swift", &"steel", &"split", &"volatile"]
 static var _cache: Dictionary = {}
 
 
-## Stage scaling. Through the 18 designed stages HP grows slower than the hero's build does, so later
-## stages are fought against MORE enemies rather than spongier ones (the formations ramp the
-## head-count from 4 to ~27 at once). Past 18 the formation list loops and both curves steepen: that
-## is where a run is meant to end. Health is not given back between rounds, so dmg_scale is the dial
+## Stage scaling. Up to round 18 HP grows slower than the hero's build does, so later rounds are fought
+## against MORE enemies rather than spongier ones (the formations ramp the head-count from 4 to ~27 at
+## once). Past 18 both curves steepen, and past 30 the formation list loops: that is where a run is meant
+## to end. Health is not given back between rounds, so dmg_scale is the dial
 ## that decides how long a run lasts.
 static func hp_scale(stage: int) -> float:
 	return pow(1.07, mini(stage, 18) - 1) * pow(1.06, maxi(0, stage - 18)) * Tune.hp

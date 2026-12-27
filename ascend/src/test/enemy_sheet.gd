@@ -154,7 +154,7 @@ func _build_enemies() -> void:
 
 func _build_states() -> void:
 	var vs := _size()
-	_label(Vector2(PAD, 54.0), "상태 — 슬라임 · 졸개", 22, Pal.DARK, false)
+	_label(Vector2(PAD, 54.0), "상태 — 꿀렁이 · 냄비머리", 22, Pal.DARK, false)
 	var names := ["대기", "예고 깜빡", "공격 준비", "피격", "기절", "정예 · 체력"]
 	var cols := 3
 	var cw := (vs.x - PAD * 2.0) / float(cols)

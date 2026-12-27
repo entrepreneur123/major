@@ -1,5 +1,5 @@
 extends Enemy
-## 자폭병 (bomber) — a running bomb. Skill tested: kill priority and kiting; its blast also hurts
+## 조마조마 (bomber) — a running bomb, and scared to death of its own fuse. Skill tested: kill priority and kiting; its blast also hurts
 ## every other enemy, so a clever player walks it into its friends.
 ## Loop: run at the hero (180 px/s) → at ≤ 70 px (and with an attack token) plant itself and light
 ## the fuse: 0.9 s, circle r 85 that follows the bomb, the blink and the beeps accelerate → blast:
@@ -161,16 +161,18 @@ func on_death(_h: Hit) -> void:
 
 
 # ======== LOOK ========
-# Line art from the Kit: a heavy round shell on two quick little legs with a fuse on top. Small,
-# fast, bouncy. While the fuse burns it swells and blinks solid red, faster and faster.
+# A bomb who cannot bear being one (tools/fx/foes/f_bomber.py): black iron, two thin legs, eyes like saucers.
+#   waiting  bites its nails, knees knocking, and keeps glancing up at its own fuse; it sweats
+#   running  arms in the air
+#   fuse     hands over its ears, first staring up at the spark, then with its eyes screwed shut; it swells and blinks red, faster
+#            and faster
+# Struck, the iron rings white for a moment: a black body would swallow the flash of a hit.
 
-## The outline: a cast shell — not a compass circle: it sits a little flat and carries its weight low
-## at the front.
-static var SHELL: PackedVector2Array = Kit.drawn(PackedVector2Array([
-	Vector2(1.0, -0.46), Vector2(0.9, -0.18), Vector2(0.5, -0.02), Vector2(-0.4, 0.0), Vector2(-0.86, -0.14),
-	Vector2(-1.0, -0.48), Vector2(-0.84, -0.8), Vector2(-0.42, -0.98), Vector2(0.1, -1.0), Vector2(0.6, -0.9),
-	Vector2(0.9, -0.72),
-]))
+static var A_BODY := Brush.art(&"foes", &"bomber")          # 0 iron, 1 in one tone (red while it burns, white when struck)
+static var A_LIP := Brush.art(&"foes", &"bomber_lip")
+static var A_HAND := Brush.art(&"foes", &"bomber_hand")
+static var A_SWEAT := Brush.art(&"foes", &"bomber_sweat")
+const EYE_R := 5.6
 
 
 func _look_init() -> void:
@@ -193,32 +195,121 @@ func draw_body() -> void:
 	var live := dying_t < 0.0 and not preview
 	var lit := live and state == &"fuse" and _tele != null
 	var f := _tele.frac() if lit else 0.0
-	var swing := sin(G.t * 22.0 + float(seed_id % 7)) if _moving and live else 0.0
-	var hop := absf(swing) * 4.0
-	var r := 20.0 * (1.0 + 0.16 * f)
-	var shake := sin(G.t * 70.0) * 1.5 * f
-	var under := 7.0 + hop
-	# stub legs
-	Kit.leg(self, Vector2(-8.0 + shake, -under - 5.0), Vector2(-9.0 + swing * 6.0, 0.0), 4.0, 1.0)
-	Kit.leg(self, Vector2(8.0 + shake, -under - 5.0), Vector2(9.0 - swing * 6.0, 0.0), 4.0, 1.0)
-	# the shell: a round outline that swells and blinks solid red, faster and faster, while the fuse burns
-	if lit and _blink() > 0.5:
-		Kit.paint(Pal.DANGER, Pal.LIGHT)
-	var act := Kit.breathe(0.03, 4.0)
-	if _moving and live:
+	var run := _moving and live
+	var swing := sin(G.t * 22.0 + float(seed_id % 7)) if run else 0.0
+	var shiver := sin(Kit.t * 38.0 + Kit.phase)
+	var shake := sin(G.t * 70.0) * 1.8 * f if lit else 0.35 * shiver
+	var at := Vector2(shake, -absf(swing) * 4.0)
+	# two thin legs: they run, or their knees knock
+	var knock := 0.0 if run else 1.0 + shiver
+	Kit.leg(self, at + Vector2(-7.0, -14.0), Vector2(-8.0 + swing * 7.0, -maxf(0.0, -swing) * 3.0), 4.0, 1.0 + knock)
+	Kit.leg(self, at + Vector2(7.0, -14.0), Vector2(8.0 - swing * 7.0, -maxf(0.0, swing) * 3.0), 4.0, 1.0 - knock)
+	var act := Kit.breathe(0.03, 4.0) * (1.0 + 0.16 * f)
+	if run:
 		act *= Kit.stretch(0.08 * absf(swing) - 0.04)
-	Kit.blob(self, SHELL, Vector2(shake, -under), r, r * 2.0, act, Kit.recoil(self, 0.25) + (0.08 if _moving and live else 0.0))
-	# the shine of cast iron on its back
-	Kit.tick(self, Kit.at(-0.36, -0.84), Kit.at(-0.66, -0.72), Kit.at(-0.72, -0.5))
-	Kit.eyes(self, 0.36, -0.54, 0.42, 2.8)
-	Kit.paint()
-	# cap + fuse (it burns down); the spark is the only other red on it
-	var cap := Kit.at(-0.12, -1.0) + Vector2(0.0, 1.0)
-	Kit.stroke(self, cap + Vector2(-4.5, 0.4), cap + Vector2(4.5, -0.4), 6.4)
-	var tip := cap + Vector2(-5.0, -15.0 * (1.0 - 0.7 * f))
-	Kit.curve(self, cap, cap + Vector2(3.0, -9.0 * (1.0 - 0.7 * f)), tip, 3.0)
+	var lean := Kit.recoil(self, 0.25) + (0.1 if run else 0.0)
+	var white := Kit.hurt and not Kit.solid
+	if white:
+		Kit.pic(self, A_BODY, 1, 0, at, act, lean, 0.0, Pal.LIGHT)
+	elif lit and _blink() > 0.5:
+		Kit.pic(self, A_BODY, 1, 0, at, act, lean, 0.0, Pal.DANGER)
+	else:
+		Kit.pic(self, A_BODY, 0, 0, at, act, lean)
+	_fuse(lit, f)
+	if not Kit.solid:
+		_face(lit, f, run, white)
+	_arms(lit, run, swing, shiver)
+	# sweat: a drop flies off its brow, now and then - all the time once it burns
+	if (live or preview) and not Kit.hurt:
+		var every := 0.3 if lit else 1.15
+		var u := fposmod(Kit.t + Kit.phase, every) / every
+		if u < (1.0 if lit else 0.5):
+			var v := u if lit else u * 2.0
+			var side := -1.0 if lit and int((Kit.t + Kit.phase) / every) % 2 == 0 else 1.0
+			Kit.prop(self, A_SWEAT, 0, 0, Kit.on(side * (15.0 + 12.0 * v), -45.0 - 12.0 * v + 20.0 * v * v), Vector2(1.0, side * (0.9 - 0.7 * v)).normalized(), 0.8)
+
+
+## The fuse burns down to its cap.
+func _fuse(lit: bool, f: float) -> void:
+	var k := 1.0 - 0.7 * f
+	var root := Kit.on(0.0, -53.0)
+	var tip := Kit.on(-7.0 * k, -53.0 - 14.0 * k)
+	Kit.curve(self, root, Kit.on(4.0 * k, -53.0 - 11.0 * k), tip, 2.8)
+	if not lit:
+		return
+	# the spark: other rays every few frames
+	var hot := Kit.line if Kit.solid else Pal.DANGER
+	var a := float(int(G.t * 30.0) % 7) * 0.9
+	for i in 3:
+		var d := Mx.dir(a + float(i) * 1.05) * (6.5 + 2.5 * float((int(G.t * 30.0) + i) % 3))
+		Ink.stroke(self, tip - d, tip + d, 2.4, hot)
+	Ink.disc(self, tip, 3.4, hot)
+
+
+func _face(lit: bool, f: float, run: bool, white: bool) -> void:
+	var pen := Pal.DARK if white else Pal.LIGHT
+	var a := Kit.on(-2.5, -32.0)
+	var b := Kit.on(10.5, -32.0)
+	if Kit.hurt or (lit and f > 0.62):
+		_lids(a, b, 3, pen)
+	elif stun_t > 0.0 or Kit.blink:
+		_lids(a, b, 2, pen)
+	else:
+		# it looks at the hero, but it cannot help looking up at its fuse
+		var up := lit or (not run and fposmod(Kit.t * 0.55 + Kit.phase, 1.0) > 0.62)
+		var look := Vector2(-0.55, -0.85) if up else Kit.look
+		_eye(a, false, look)
+		_eye(b, true, look)
+	# the lip goes as fast as its heart
+	var h := int(Kit.t * (18.0 if lit else 7.0) + Kit.phase)
+	Kit.prop(self, A_LIP, 0, h, Kit.on(4.5, -21.5), Kit.on(5.5, -21.5) - Kit.on(4.5, -21.5), 1.0)
+	if white:
+		Brush.put(self, A_LIP, 0, h, Kit.on(4.5, -21.5), Vector2.RIGHT, Kit.PIC, pen, Brush.FLAT)
+
+
+func _eye(p: Vector2, front: bool, look: Vector2) -> void:
+	var k := Kit.PIC * EYE_R / 9.9
+	Brush.stamp(self, Kit.A_EYE, 5, 1 if front else 0, p, Vector2(-k if front else k, 0.0), Vector2(0.0, k), Kit.mark)
+	Ink.disc(self, p + look * EYE_R * 0.42, EYE_R * 0.27, Pal.DARK)
+
+
+## Shut (2) or screwed shut (3), in white on the iron.
+func _lids(a: Vector2, b: Vector2, frame: int, pen: Color) -> void:
+	var k := Kit.PIC * EYE_R / 9.9
+	Brush.stamp(self, Kit.A_EYE, frame, 0, a, Vector2(k, 0.0), Vector2(0.0, k), pen, Brush.FLAT)
+	Brush.stamp(self, Kit.A_EYE, frame, 1, b, Vector2(-k, 0.0), Vector2(0.0, k), pen, Brush.FLAT)
+
+
+func _arms(lit: bool, run: bool, swing: float, shiver: float) -> void:
+	var sh_b := Kit.on(-19.0, -25.0)
+	var sh_f := Kit.on(19.5, -25.0)
+	var ha_b: Vector2
+	var ha_f: Vector2
+	var el_b: Vector2
+	var el_f: Vector2
 	if lit:
-		Ink.disc(self, tip, 3.6 + 2.4 * absf(sin(G.t * 40.0)), Kit.line if Kit.solid else Pal.DANGER)
+		# over its ears
+		ha_b = Kit.on(-20.0, -37.0)
+		ha_f = Kit.on(22.0, -37.0)
+		el_b = Kit.on(-32.0, -26.0)
+		el_f = Kit.on(34.0, -26.0)
+	elif run:
+		# up in the air
+		ha_b = Kit.on(-27.0 + swing * 3.0, -48.0 - swing * 5.0)
+		ha_f = Kit.on(27.0 + swing * 3.0, -48.0 + swing * 5.0)
+		el_b = Kit.on(-30.0, -30.0)
+		el_f = Kit.on(31.0, -30.0)
+	else:
+		# at its teeth
+		ha_b = Kit.on(-2.5, -14.0 + 0.8 * shiver)
+		ha_f = Kit.on(10.5, -14.0 - 0.8 * shiver)
+		el_b = Kit.on(-22.0, -12.0)
+		el_f = Kit.on(25.0, -12.0)
+		sh_b = Kit.on(-15.0, -20.0)
+	Kit.curve(self, sh_b, el_b, ha_b, 3.2)
+	Kit.curve(self, sh_f, el_f, ha_f, 3.2)
+	Kit.prop(self, A_HAND, 0, 0, ha_b, Vector2(-0.3, -1.0).normalized() if lit or run else Vector2.RIGHT, 0.92)
+	Kit.prop(self, A_HAND, 0, 0, ha_f, Vector2(0.3, -1.0).normalized() if lit or run else Vector2.LEFT, 0.92, not (lit or run))
 
 
 func draw_glow(ci: CanvasItem) -> void:

@@ -480,7 +480,7 @@ static func alone(p: Player, e: Enemy) -> bool:
 	return true
 
 
-## 투석꾼 · 주술사 · 저격수 · 포격수, near or far.
+## Whoever attacks from a distance ("ranged" in his row of EnemyDB), near or far.
 static func _ranged(p: Player) -> void:
 	p.on(&"pre_hit", func(h: Hit, e: Enemy) -> void:
 		if EnemyDB.DATA[e.kind].get("ranged", false):
@@ -691,24 +691,16 @@ static func _shots(p: Player) -> void:
 			h.amount *= 1.0 - p.stats.get_stat(&"fx_shots"), OWNER)
 
 
-## Did this blow come from one of the enemies that attack from a distance (투석꾼 · 주술사 · 저격수 · 포격수)?
-## A stone brings its own direction (Projectile.tick). The others are warnings going off at this very step:
-## the shooter's own line or circle, or a circle with a mortar's shell in the air above it.
+## Did this blow come from one of the enemies that attack from a distance ("ranged" in their row of EnemyDB)?
+## What was thrown brings its own direction (Projectile.tick). The others are warnings going off at this very step.
 static func from_afar(p: Player, h: Hit) -> bool:
 	if h.dir != Vector2.ZERO:
 		return true
 	for t: Telegraph in p.world.telegraphs:
 		if not t.fired or t.after_t > 0.0 or not t.contains(p.position, Cfg.PLAYER_RADIUS):
 			continue
-		if t.owner != null and is_instance_valid(t.owner):
-			if EnemyDB.DATA[t.owner.kind].get("ranged", false):
-				return true
-			continue
-		for e: Enemy in p.world.enemies:
-			if e.kind == &"mortar":
-				for shell: Array in (e.get(&"_air") as Array):         # [its circle, the shell's picture]
-					if shell[0] == t:
-						return true
+		if t.by != &"" and EnemyDB.DATA[t.by].get("ranged", false):
+			return true
 	return false
 
 

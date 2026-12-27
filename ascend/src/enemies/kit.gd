@@ -12,6 +12,8 @@ class_name Kit
 ##   Kit.on(x, y)       a point of the last picture, in the px it was drawn with: where a hand, a fuse, a flag sits
 ##   Kit.prop(...)      a drawn thing of its own that is held, thrown or worn, turned any way
 ##   Kit.boil(n)        which of n drawings of the same pose is up, so the line lives
+##   Kit.walk(...)      legs whose feet stand on the floor while the body passes; then Kit.gait(...) = what the steps do to the body
+##   How it turns round, starts, stops and goes from one pose into the next is NOT the kind's business: Gait does it for all.
 ##   One picture is one quad, whatever is on it: a body costs a tenth of one built from the shapes below. Those are for what
 ##   has to bend from frame to frame: thin legs and arms (Kit.leg, Kit.curve, Kit.stroke), a string, a tongue.
 ##
@@ -36,6 +38,7 @@ class_name Kit
 ##              that carries the mark is Actor.hit_blink: it paints over everything here.)
 ##   Kit.mood   CALM · ANGRY (a telegraph of its own is running) · SHUT (stunned) · OUCH (struck, dying)
 ##   Kit.look   unit-ish vector toward the hero in figure space (the eyes drift that way)
+##   Kit.side   which way it is drawn facing (+1 / -1): e.facing, but half a turn later while it turns round (Gait)
 ##   Kit.t / Kit.phase   the clock to animate with and this enemy's own phase, so a crowd never
 ##              breathes in step.
 ##
@@ -104,6 +107,11 @@ static var mood: int = CALM
 static var blink: bool = false
 static var look: Vector2 = Vector2.ZERO
 static var phase: float = 0.0
+static var side: float = 1.0
+static var who: Enemy = null           # whose body this is ...
+static var mo: Gait = null           # ... and what makes it move (null for a picture in a card)
+static var tilt: float = 0.0           # the lean its walk gives it, in figure space (pic adds it by itself)
+static var free: bool = false          # true = the next pictures are shown exactly as asked: a wheel whose drawings turn it on by themselves
 static var t: float = 0.0
 
 static var _buf: PackedVector2Array = PackedVector2Array()
@@ -132,9 +140,10 @@ static var _ms: float = 0.0
 static func begin(e: Enemy, in_transform: bool = false) -> Vector2:
 	# with the squash left in the transform the shapes themselves must not be squashed again
 	sq = Vector2.ONE if in_transform else e.draw_sq
+	side = 1.0 if e.face_w() >= 0.0 else -1.0
 	lw = Rig.LW / maxf(e.draw_scale, 0.01)
 	if not in_transform:
-		e.draw_set_transform(e.draw_at, 0.0, Vector2(e.facing * e.draw_scale, e.draw_scale))
+		e.draw_set_transform(e.draw_at, 0.0, Vector2(e.face_w() * e.draw_scale, e.draw_scale))
 	t = G.t
 	phase = float(e.seed_id % 997) * 0.0063
 	var dying := e.dying_t >= 0.0
@@ -149,7 +158,7 @@ static func begin(e: Enemy, in_transform: bool = false) -> Vector2:
 	_tear = hurt
 	if hurt:
 		lw *= 1.25
-		_hdir = Vector2(e.hurt_dir.x * e.facing, e.hurt_dir.y).rotated(-e.rotation * e.facing) if e.hurt_dir != Vector2.ZERO else Vector2.RIGHT
+		_hdir = Vector2(e.hurt_dir.x * side, e.hurt_dir.y).rotated(-e.rotation * side) if e.hurt_dir != Vector2.ZERO else Vector2.RIGHT
 		_hseed = (e.seed_id + int(G.rt * 16.0) * 5) & 0xffff
 	line = Pal.ENEMY
 	fill = Pal.LIGHT
@@ -177,7 +186,15 @@ static func begin(e: Enemy, in_transform: bool = false) -> Vector2:
 		var v := (e.world.player.position if fool == null else fool.position) - e.position
 		if v.length_squared() > 1.0:
 			v = v.normalized()
-			look = Vector2(v.x * e.facing, v.y)
+			look = Vector2(v.x * side, v.y)
+	who = e
+	free = false
+	mo = null
+	tilt = 0.0
+	if not e.preview:
+		mo = e.mo
+		tilt = mo.lean * side
+		mo.begin(t, 2 if dying or e.just_struck() else (1 if e.pop_frame == G.frame or e.state == &"spawn" else 0))
 	return e.draw_sq
 
 
@@ -500,6 +517,16 @@ static var _pay: Vector2 = Vector2.DOWN
 static func pic(ci: CanvasItem, a: Brush.Art, frame: int = 0, hand: int = 0, base: Vector2 = Vector2.ZERO, sq2: Vector2 = Vector2.ONE,
 		lean: float = 0.0, rot: float = 0.0, col: Color = Color(0, 0, 0, 0)) -> void:
 	var s := sq * sq2
+	if mo != null and ci == who and not free:
+		var sl := mo.settle(a, frame, s.x, s.y, lean, rot, base.x, base.y)
+		if sl != null and sl.live:
+			var o := sl.off
+			s += Vector2(o[0], o[1])
+			lean += o[2]
+			rot += o[3]
+			base += Vector2(o[4], o[5])
+	if mo != null and ci == who:
+		lean += tilt
 	var ax := Vector2(PIC * s.x, 0.0)
 	var ay := Vector2(-lean * PIC * s.y, PIC * s.y)
 	if rot != 0.0:
@@ -527,6 +554,13 @@ static func on(x: float, y: float) -> Vector2:
 ## `k` times its size; `flip` mirrors it across `dir`. Does not change what on() answers for.
 static func prop(ci: CanvasItem, a: Brush.Art, frame: int, hand: int, at: Vector2, dir: Vector2 = Vector2.RIGHT, k: float = 1.0,
 		flip: bool = false, col: Color = Color(0, 0, 0, 0)) -> void:
+	if mo != null and ci == who and not free:
+		var sl := mo.settle(a, frame, k, 1.0, 0.0, dir.angle(), at.x, at.y)
+		if sl != null and sl.live:
+			var o := sl.off
+			k += o[0]
+			dir = dir.rotated(o[3])
+			at += Vector2(o[4], o[5])
 	if solid:
 		Brush.put(ci, a, frame, hand, at, dir, PIC * k, line, Brush.FLAT, 1.0, flip)
 	else:
@@ -611,6 +645,60 @@ static func recoil(e: Enemy, most: float = 0.4) -> float:
 ## A decaying wobble: 1 at time 0, swinging through 0 and dying away.
 static func spring(time: float, hz: float = 4.0, damping: float = 7.0) -> float:
 	return exp(-damping * maxf(time, 0.0)) * cos(TAU * hz * maxf(time, 0.0))
+
+
+# --- walking -----------------------------------------------------------------------------------------------
+
+## `n` legs that WALK: a foot stands still on the floor while the body passes over it and is then lifted and set down ahead, any way
+## it goes (Gait.walk). The legs come out of the body `hip` px above the floor, the feet stand `spread` px apart from the first to the
+## last, a step is `stride` px long (about 0.8 x hip for short legs) and `lift` px high. `toe` = length of the shoe, `bow` = how far the knee
+## is out even when the leg is straight (- = backwards, a bird's). Before the body, in its line; every frame, also while it stands.
+static func walk(ci: CanvasItem, n: int, hip: float, spread: float, stride: float, lift: float, toe: float = 4.5, bow: float = 1.5) -> void:
+	for i in n:
+		var at := foot(i, n, spread, stride, lift)
+		var top := Vector2((float(i) / float(n - 1) - 0.5) * spread * 0.75 if n > 1 else 0.0, -hip)
+		leg(ci, top, at, toe, bow + knee(top, at, hip) * (1.0 if bow >= 0.0 else -1.0))
+
+
+## How far a knee sticks out for a leg from `top` to `at` that is `long` px when straight.
+static func knee(top: Vector2, at: Vector2, long: float) -> float:
+	return 0.32 * sqrt(maxf(0.0, long * long - top.distance_squared_to(at)))
+
+
+## Where foot `i` of `n` is, in figure space (for legs, claws or boots of another make: Kit.leg, Kit.prop …).
+static func foot(i: int, n: int, spread: float, stride: float, lift: float) -> Vector2:
+	if mo == null:
+		return Vector2(((float(i) / float(n - 1) - 0.5) if n > 1 else 0.0) * spread, 0.0)
+	var k := who.draw_scale
+	mo.walk(who.position, n, spread, stride, k, who.z > 1.0)
+	var v := mo._feet[i] - who.position
+	var w := mo.face
+	return Vector2(v.x / (w * k), v.y / k - mo.air[i] * lift)
+
+
+## What the steps do to the body over those feet (call it after walk() / foot()): x = px it rises in the middle of a step, y = radians
+## it rolls over the foot that stands. Give them to pic(): base.y - x, rot + y.
+static func gait(rise: float = 2.5, roll: float = 0.05) -> Vector2:
+	if mo == null or mo.air.is_empty():
+		return Vector2.ZERO
+	var a := mo.air
+	var n := a.size()
+	var up := 0.0
+	var over := 0.0
+	for i in n:
+		up += a[i]
+		over += a[i] if i % 2 == 0 else -a[i]
+	var few := 1.0 if n < 3 else 2.0 / float(n)
+	return Vector2(up * few * rise, over * few * roll)
+
+
+## How far the step that is being taken is, 0 … 1; 1 while all feet stand (a pigeon's head goes forward with the step and then waits).
+static func beat() -> float:
+	if mo != null:
+		for s in mo._step:
+			if s >= 0.0:
+				return s
+	return 1.0
 
 
 # --- building outlines (call ONCE, keep the result in a static var) -----------------------------------------

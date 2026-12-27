@@ -87,7 +87,7 @@ var armor: bool = false              # true = ignores flinch and knockback
 var armor_until: float = 0.0         # timed super armor (elites during their own windups)
 var no_flinch: bool = false          # permanent (bosses)
 var preview: bool = false            # true = drawn in the HUD / a card, not in the world (no bars, no rings)
-var banner_until: float = 0.0        # a 기수's aura: faster, wind-up armor, takes less damage while G.t < this
+var banner_until: float = 0.0        # a bannerman's aura: faster, wind-up armor, takes less damage while G.t < this
 var poise: bool = false              # true = its own wind-ups cannot be flinched away (set in setup() by
                                      # every specialist; fodder leaves it false so crowds stay juggle-able)
 var state: StringName = &"spawn"
@@ -120,6 +120,7 @@ var seed_id: int = 0
 var last_hit: Hit = null
 var hurt_until: float = -9.0          # looks only: until then it wears its struck face — squeezed eyes, a thick torn line (Kit.begin)
 var hurt_dir: Vector2 = Vector2.ZERO  # ... and the way of the last blow: its line is thrown out on the far side
+var mo := Gait.new()                # how it moves: turning, weight, steps, no jump between two poses (looks only)
 var telegraphs: Array[Telegraph] = []
 var spawn_delay: float = 0.0
 var off_screen_t: float = 0.0
@@ -271,6 +272,11 @@ func to_player() -> Vector2:
 	return world.player.position - position
 
 
+## The signed width it is drawn with: its facing, narrow for a few frames while it turns round.
+func face_w() -> float:
+	return float(facing) if preview else mo.face
+
+
 func dist_to_player() -> float:
 	return position.distance_to(world.player.position)
 
@@ -278,7 +284,19 @@ func dist_to_player() -> float:
 func face_player() -> void:
 	var dx := world.player.position.x - position.x
 	if absf(dx) > 4.0:
-		facing = 1 if dx > 0.0 else -1
+		face_to(dx)
+
+
+const FACE_HOLD := 0.24          # seconds it keeps its side when the hero stands (nearly) above or below it
+var _faced_at: float = -9.0
+
+
+## Look to the side `dx` points to. Close to the middle line it does not flick to and fro.
+func face_to(dx: float) -> void:
+	var f := 1 if dx > 0.0 else -1
+	if f != facing and (absf(dx) > 26.0 or G.t - _faced_at > FACE_HOLD):
+		facing = f
+		_faced_at = G.t
 
 
 func move_speed() -> float:
@@ -294,14 +312,29 @@ func move_speed() -> float:
 	return m
 
 
+const WALK_ACC := 1000.0         # px/s²: how fast a body gets under way and takes a new direction: a walk of 100 px/s is there in .1 s
+const WALK_EASE := 11.0          # ... and it slows down over the last tenth of a second before the point it walks to
+var _own_v: Vector2 = Vector2.ZERO    # its own pace, eased
+var _own_n: int = -9                # the tick it last walked (a body that stood starts from nothing)
+
+
+## EVERY step a body takes on its own feet: `want` = px/s. It gathers speed and turns in a curve instead of jumping to both.
+func go(want: Vector2, dt: float) -> void:
+	if G.frame - _own_n > 1 or G.frame < _own_n:
+		_own_v = Vector2.ZERO
+	_own_n = G.frame
+	_own_v += (want - _own_v).limit_length(WALK_ACC * dt)
+	position += _own_v * dt
+
+
 ## Walk toward a point (with separation from other enemies). Returns the distance left.
 func walk_to(target: Vector2, dt: float, speed_mult: float = 1.0) -> float:
 	var v := target - position
 	var d := v.length()
 	if d > 1.0:
-		position += v / d * minf(d, move_speed() * speed_mult * dt)
+		go(v / d * minf(minf(move_speed() * speed_mult, 16.0 + d * WALK_EASE), d / dt), dt)
 		if absf(v.x) > 6.0:
-			facing = 1 if v.x > 0.0 else -1
+			face_to(v.x)
 	separate(dt)
 	return d
 
@@ -338,7 +371,7 @@ func circle_player(ring: float, dt: float, speed_mult: float = 0.6) -> void:
 	var n := v / d
 	var side := n.orthogonal() * (1.0 if seed_id % 2 == 0 else -1.0)
 	var radial := clampf((d - ring) / 60.0, -1.0, 1.0)
-	position += (n * radial + side * 0.55).limit_length(1.0) * move_speed() * speed_mult * dt
+	go((n * radial + side * 0.55).limit_length(1.0) * move_speed() * speed_mult, dt)
 	face_player()
 	separate(dt)
 
@@ -367,7 +400,8 @@ func keep_range(dt: float, d_min: float, d_max: float, speed_mult: float = 1.0, 
 	var off := goal - position
 	var inside := d >= d_min and d <= d_max and absf(v.x) <= max_dx + 30.0
 	if off.length() > 8.0:
-		position += off.limit_length(move_speed() * speed_mult * dt)
+		var left := off.length()
+		go(off / left * minf(move_speed() * speed_mult, 16.0 + left * WALK_EASE), dt)
 		separate(dt)
 	face_player()
 	return inside
@@ -436,7 +470,7 @@ func surround(dt: float, ring: float, speed_mult: float = 0.8, back: float = 0.0
 		separate(dt)
 		return 0.0
 	var from := position
-	position += mv * move_speed() * speed_mult * dt
+	go(mv * move_speed() * speed_mult, dt)
 	separate(dt)
 	return position.distance_to(from)
 
@@ -450,9 +484,10 @@ func feint_step(dt: float) -> bool:
 		_feint_t = 0.0
 	var v := to_player()
 	var d := v.length()
-	var go := 1.0 if _feint_t < FEINT_TIME * 0.5 else -1.0
-	if d > 1.0 and (go < 0.0 or d > radius + Cfg.PLAYER_RADIUS + 10.0):
-		position += v / d * go * (FEINT_REACH / (FEINT_TIME * 0.5)) * dt
+	# (out and back in one swing: slow at both ends)
+	var way := sin(_feint_t / FEINT_TIME * TAU)
+	if d > 1.0 and (way < 0.0 or d > radius + Cfg.PLAYER_RADIUS + 10.0):
+		position += v / d * way * (FEINT_REACH * PI / FEINT_TIME) * dt
 	_feint_t += dt
 	if _feint_t >= FEINT_TIME:
 		_feint_t = -1.0
@@ -486,10 +521,11 @@ func spread_lane(dt: float, min_deg: float = 28.0, speed_mult: float = 0.7) -> b
 			slide -= signf(side)
 	if slide == 0.0:
 		return false
-	var to := leashed(Mx.clamp_to_rect(position + Vector2(-n.y, n.x) * signf(slide) * move_speed() * speed_mult * dt, Cfg.ARENA, Cfg.ARENA_PAD + 20.0))
-	if to.distance_squared_to(position) < 0.01:
+	var from := position
+	go(Vector2(-n.y, n.x) * signf(slide) * move_speed() * speed_mult, dt)
+	position = leashed(Mx.clamp_to_rect(position, Cfg.ARENA, Cfg.ARENA_PAD + 20.0))
+	if position.distance_squared_to(from) < 0.0001:
 		return false
-	position = to
 	face_player()
 	return true
 
@@ -537,7 +573,7 @@ func armored() -> bool:
 	return armor or G.t < armor_until
 
 
-## Inside a 기수's banner aura (the bannerman refreshes `banner_until` every tick).
+## Inside a banner's aura (the bannerman refreshes `banner_until` every tick).
 func banner_buffed() -> bool:
 	return G.t < banner_until
 
@@ -989,6 +1025,7 @@ func tick(dt: float) -> void:
 		queue_redraw()
 		return
 	st += dt
+	var stood := position
 	if state == &"spawn":
 		if spawn_delay > 0.0:
 			spawn_delay -= dt
@@ -1021,6 +1058,7 @@ func tick(dt: float) -> void:
 		else:
 			world.think_of(self, fool.position, dt)
 		_stay_under_top(y0)
+	mo.tick(position - stood, facing, z <= 0.5, draw_scale, dt)
 	off_screen_t = 0.0 if world.on_screen(position, 20.0) else off_screen_t + dt
 	var outside := posted and arrival == &"walk" and not targetable
 	var keep := position
@@ -1118,11 +1156,13 @@ func _fx_land() -> void:
 func _march(dt: float) -> void:
 	var v := post - position
 	var d := v.length()
-	var px := minf(d, march_speed() * dt)
+	var px := 0.0
 	if d > 0.5:
-		position += v / d * px
+		var from := position
+		go(v / d * minf(minf(march_speed(), 26.0 + d * WALK_EASE), d / dt), dt)
+		px = position.distance_to(from)
 		if absf(v.x) > 6.0:
-			facing = 1 if v.x > 0.0 else -1
+			face_to(v.x)
 	on_march(dt, px)
 	if not targetable and Cfg.ARENA.grow(-Cfg.ARENA_PAD).has_point(position) and position.y >= minf(head_line(), post.y) - 0.5:
 		targetable = true            # its whole body has stepped into the court: now it can be fought
@@ -1256,7 +1296,7 @@ func _draw() -> void:
 		if jitter > 0.0:
 			draw_at += shiver(shake_kind, jitter, G.rt)
 		draw_sq = squash
-	draw_set_transform(draw_at, 0.0, Vector2(facing * draw_sq.x * draw_scale, draw_sq.y * draw_scale))
+	draw_set_transform(draw_at, 0.0, Vector2(face_w() * draw_sq.x * draw_scale, draw_sq.y * draw_scale))
 	draw_body()
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if dying_t >= 0.0 or state == &"spawn":

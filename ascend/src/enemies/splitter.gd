@@ -1,6 +1,6 @@
 extends Enemy
-## 분열체 (S8) — the biggest common enemy: a slow gel that visibly holds three cores. Kill it and it
-## bursts into three 분열 조각 (mite.gd). Tests crowd control: where you kill it matters.
+## 세쌍둥이 (S8) — the biggest common enemy: three brothers grown together, slow and at odds. Kill it and it
+## bursts into three 막내 (mite.gd). Tests crowd control: where you kill it matters.
 ##
 ## Loop: creeps at the hero → hero within SWELL_RANGE: swells for SWELL_TIME (circle SLAM_R around
 ## ITSELF, super armor, still oozing forward slowly so a hero who stands still IS inside) → slams
@@ -120,15 +120,20 @@ func on_death(h: Hit) -> void:
 
 # ======== LOOK ========
 # Everything below is presentation. Figure space: origin at the feet, +x = facing, y down.
-# Line art from the Kit: a big heap of gel in three lobes — it is already coming apart — with the
-# three cores it will burst into drifting inside.
+# Three brothers in one body (tools/fx/foes/f_splitter.py) who have never once looked the same way:
+#   creeping   each pulls his own way, so it sways; the tall one looks back and sulks, the little one worries about the sky,
+#              the fat one grins at the hero
+#   swell      for once they agree: puffed up, three mouths wide open and red, all three glaring at the hero
+#   flat       one pancake, three tongues, all eyes shut - until they gather themselves up again
 
-## The outline: three lumps and the two notches between them.
-static var BODY: PackedVector2Array = Kit.drawn(PackedVector2Array([
-	Vector2(1.0, -0.3), Vector2(0.92, -0.06), Vector2(0.5, 0.0), Vector2(-0.5, 0.0), Vector2(-0.94, -0.06),
-	Vector2(-1.0, -0.32), Vector2(-0.86, -0.6), Vector2(-0.6, -0.66), Vector2(-0.5, -0.88), Vector2(-0.1, -1.0),
-	Vector2(0.3, -0.9), Vector2(0.44, -0.68), Vector2(0.74, -0.66), Vector2(0.96, -0.5),
-]), 30)
+static var A_BODY := Brush.art(&"foes", &"splitter")
+static var A_SWELL := Brush.art(&"foes", &"splitter_swell")
+static var A_FLAT := Brush.art(&"foes", &"splitter_flat")
+const UP_AGAIN := 0.68            # this share of FLAT_TIME it lies there as a pancake; then it gathers itself up
+# their eyes (px on the drawing): x, y, gap, radius
+static var EYES := PackedFloat32Array([-27.5, -49.0, 9.6, 4.4, 3.6, -26.5, 9.0, 4.0, 31.5, -33.0, 11.4, 5.2])
+static var EYES_SWELL := PackedFloat32Array([-28.5, -48.0, 11.0, 5.0, 3.4, -34.0, 9.0, 4.2, 32.0, -38.5, 12.0, 5.4])
+static var EYES_FLAT := PackedFloat32Array([-41.4, -16.0, 9.0, 4.0, 0.9, -13.4, 8.4, 3.6, 40.5, -15.2, 9.0, 4.0])
 
 ## Per-frame squash & stretch for the attack states (idle wobble is drawn in draw_body so hit pops
 ## stay visible).
@@ -139,9 +144,13 @@ func _anim(_dt: float) -> void:
 			var shiver := sin(G.t * (18.0 + 30.0 * f)) * 0.04 * f
 			squash = Vector2(1.0 + 0.22 * f + shiver, 1.0 + 0.34 * f - shiver)
 		&"flat":
-			# splat across the whole circle, then slowly gather itself up again
-			var u := Mx.ease(Mx.E.IN_QUAD, clampf(st / FLAT_TIME, 0.0, 1.0))
-			squash = Vector2(lerpf(1.95, 1.15, u), lerpf(0.3, 0.85, u))
+			# splat across the whole circle (the pancake is a drawing), then slowly gather itself up again
+			var u := clampf(st / FLAT_TIME, 0.0, 1.0)
+			if u < UP_AGAIN:
+				squash = Kit.stretch(-0.28 * Kit.spring(st, 4.0, 8.0))
+			else:
+				var k := Mx.ease(Mx.E.OUT_QUAD, (u - UP_AGAIN) / (1.0 - UP_AGAIN))
+				squash = Vector2(lerpf(1.42, 1.02, k), lerpf(0.52, 0.96, k))
 
 
 ## The swell starts: the gel pulls its mass in before the slam.
@@ -152,7 +161,7 @@ func _fx_swell() -> void:
 
 ## The strike frame: the body splats flat across the warned circle.
 func _fx_slam(landed: bool) -> void:
-	squash = Vector2(1.95, 0.3)       # the impact pose must already show on the (hit-stopped) strike frame
+	squash = Vector2(1.18, 0.72)      # the impact pose must already show on the (hit-stopped) strike frame
 	G.fx.ring(position, 24.0, SLAM_R + 6.0, 0.2, Pal.DARK, 7.0, 1.0)
 	G.fx.ink_burst(position + Vector2(0.0, -10.0), 8, Pal.ENEMY, 300.0, 6.0, 0.4)
 	G.fx.dust(position, 8, 170.0)
@@ -171,36 +180,35 @@ func _fx_split(n: int) -> void:
 
 func draw_body() -> void:
 	Kit.begin(self)
-	var live := dying_t < 0.0
-	var acting := live and not preview
-	var hot := acting and state == &"swell"
-	var flat := acting and state == &"flat"
-	var wob := sin(G.t * 3.1 + _wob) * 2.5 if not flat else 0.0
+	var live := dying_t < 0.0 and not preview
 	var lean := Kit.recoil(self, 0.22)
-	# one big outlined heap of gel
-	Kit.blob(self, BODY, Vector2.ZERO, 37.0 + wob, 50.0 - wob, Vector2.ONE, lean, lean * 10.0)
-	if not live:
+	if live and state == &"flat" and st < FLAT_TIME * UP_AGAIN:
+		Kit.pic(self, A_FLAT, 0, 0, Vector2.ZERO, Vector2.ONE, lean)
+		for i in 3:
+			_eyes(EYES_FLAT, i, Kit.Eye.BALL, Vector2.ZERO, Kit.SHUT if Kit.mood != Kit.OUCH else Kit.OUCH)
 		return
-	# the seams it will tear along: a short crease running in from each notch
-	Kit.tick(self, Kit.at(-0.6, -0.66), Kit.at(-0.56, -0.56), Kit.at(-0.66, -0.46))
-	Kit.tick(self, Kit.at(0.44, -0.68), Kit.at(0.46, -0.58), Kit.at(0.6, -0.5))
-	# three cores drifting round inside it: the mites it will burst into. They are placed in the
-	# dome's own coords, so they squash with it. While it swells they race and turn red (the tell).
-	var spin := G.t * 1.1 + _wob + (2.4 * st * st / SWELL_TIME if hot else 0.0)
-	var core := 7.5 * minf(1.0, Kit.sq.y * 1.25)
-	if hot:
-		Kit.paint(Pal.DANGER, Pal.LIGHT)
-	for i in 3:
-		var a := spin + TAU * float(i) / 3.0
-		var p := Kit.at(cos(a) * 0.4, -0.43 + sin(a) * 0.17)
-		if flat:
-			# knocked flat: three shut eyes until it gathers itself up
-			Ink.stroke(self, p + Vector2(-4.0, 0.0), p + Vector2(4.0, 0.0), 2.6, Kit.mark)
-		else:
-			Ink.disc(self, p, core, Kit.line)
-			Ink.disc(self, p, core - 2.6, Kit.fill if hot else Kit.shade)
-			Kit.dot(self, p + Kit.look * 1.4 + Vector2(0.6, 0.0), core * 0.3)
-	Kit.paint()
+	if live and state == &"swell":
+		Kit.pic(self, A_SWELL, 0, 0, Vector2.ZERO, Vector2.ONE, lean, 0.0, Pal.DANGER)
+		for i in 3:
+			_eyes(EYES_SWELL, i, Kit.Eye.BALL, Kit.look, Kit.AUTO)
+		return
+	# each pulls his own way: it sways, and sags towards the one who is winning
+	var tug := sin(Kit.t * 2.1 + _wob) + 0.6 * sin(Kit.t * 3.7 + _wob * 2.0)
+	var wob := 0.045 * sin(G.t * 3.1 + _wob) if dying_t < 0.0 else 0.0
+	Kit.pic(self, A_BODY, 0, Kit.boil(2, 3.0), Vector2(tug * 1.4, 0.0), Vector2(1.0 + wob, 1.0 - wob), lean + tug * 0.05)
+	# the tall one looks back (and only steals a glance), the little one at the sky, the fat one at the hero
+	var glance := live and fposmod(Kit.t * 0.31 + Kit.phase, 1.0) > 0.84
+	_eyes(EYES, 0, Kit.Eye.SLEEPY, Kit.look if glance else Vector2(-1.0, 0.1), Kit.AUTO)
+	_eyes(EYES, 1, Kit.Eye.WIDE, Vector2(0.35, -0.9).rotated(0.5 * sin(Kit.t * 1.3 + _wob)), Kit.AUTO)
+	_eyes(EYES, 2, Kit.Eye.BALL, Kit.look, Kit.AUTO)
+
+
+## The eyes of brother `i`, looking along `dir`. (Kit.eyes_on has one look for a whole body: it is lent out and put back.)
+func _eyes(tab: PackedFloat32Array, i: int, kind: int, dir: Vector2, m: int) -> void:
+	var was := Kit.look
+	Kit.look = dir
+	Kit.eyes_on(self, tab[i * 4], tab[i * 4 + 1], tab[i * 4 + 2], tab[i * 4 + 3], kind, m)
+	Kit.look = was
 
 
 func draw_glow(ci: CanvasItem) -> void:

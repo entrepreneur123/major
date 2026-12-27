@@ -101,9 +101,12 @@ const T_PROJ := 2
 const PRIO := {
 	&"bannerman": -700.0, &"mortar": -330.0, &"sniper": -300.0, &"shaman": -280.0, &"slinger": -180.0,
 	&"stalker": -60.0, &"mite": 20.0, &"brute": 120.0, &"shield": 220.0,
+	&"healer": -500.0, &"chick": -160.0, &"cloud": -260.0, &"squid": -240.0, &"eye": -200.0, &"monkey": -200.0, &"thief": -140.0,
+	&"hen": -80.0, &"cactus": 160.0, &"sumo": 120.0,
 }
 ## Kinds worth a skill even when alone.
-const TOUGH: Array[StringName] = [&"shield", &"brute", &"splitter", &"charger", &"bannerman", &"mortar"]
+const TOUGH: Array[StringName] = [&"shield", &"brute", &"splitter", &"charger", &"bannerman", &"mortar",
+	&"hen", &"crab", &"drummer", &"cactus", &"roly", &"sumo", &"eye", &"pinwheel"]
 
 
 ## One thing on screen that can hurt, and what the bot knows about it.
@@ -690,6 +693,8 @@ func _tele_visible(w: World, t: Telegraph) -> bool:
 func _tele_src(w: World, t: Telegraph) -> StringName:
 	if t.owner != null and is_instance_valid(t.owner):
 		return t.owner.kind
+	if t.by != &"":
+		return t.by
 	for i in _vol_pos.size():
 		if _vol_pos[i].distance_to(t.pos) < 40.0:
 			return &"volatile"
@@ -788,7 +793,7 @@ func _target_ok() -> bool:
 	return _target != null and is_instance_valid(_target) and not _target.dead and _target.targetable
 
 
-## Winding up to blow itself up (자폭병): a circle that follows its own body.
+## Winding up to blow itself up (bomber): a circle that follows its own body.
 func _fusing(e: Enemy) -> bool:
 	for t in e.telegraphs:
 		if not t.fired and not t.cancelled and t.shape == Telegraph.Shape.CIRCLE and (t.follow == e or e.kind == &"bomber"):

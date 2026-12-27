@@ -16,6 +16,7 @@ var width: float = 44.0              # strip full width
 var dur: float = 0.7
 var t: float = 0.0
 var owner: Enemy = null
+var by: StringName = &""            # the kind it came from; stays when `owner` is gone or was let go (World.add_telegraph)
 var amount: float = 0.0              # damage if the player is inside when it fires
 var knock: float = 36.0              # knockback slide px
 var heavy: bool = false

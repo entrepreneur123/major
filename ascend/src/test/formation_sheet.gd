@@ -20,9 +20,12 @@ extends Node
 
 const WAVE_TINT := [1.0, 0.55, 0.3]      # how dark each wave's marks are drawn (wave 1 = solid)
 const SHORT := {
-	&"slime": "슬", &"grunt": "졸", &"slinger": "투", &"charger": "들", &"bomber": "자", &"shield": "방",
-	&"splitter": "분", &"mite": "조", &"shaman": "주", &"sniper": "저", &"stalker": "암", &"mortar": "포",
-	&"bannerman": "기", &"brute": "거",
+	&"slime": "꿀", &"grunt": "냄", &"slinger": "돌", &"charger": "소", &"bomber": "조", &"shield": "문",
+	&"splitter": "셋", &"mite": "막", &"shaman": "중", &"sniper": "꺽", &"stalker": "뒤", &"mortar": "포",
+	&"bannerman": "응", &"brute": "형",
+	&"gnat": "앵", &"pigeon": "닭", &"sneezer": "코", &"frog": "메", &"roller": "콩", &"hen": "꼬", &"chick": "삐", &"crab": "게",
+	&"drummer": "쿵", &"thief": "도", &"cactus": "건", &"roly": "칠", &"mole": "땅", &"cloud": "구", &"squid": "먹", &"healer": "약",
+	&"pinwheel": "바", &"bulb": "전", &"sumo": "씨", &"train": "기", &"eye": "뭘", &"monkey": "원", &"band": "고",
 }
 
 var _stage: int = -1
@@ -180,7 +183,7 @@ func _draw_board() -> void:
 
 static func _radius(kind: StringName) -> float:
 	match kind:
-		&"brute":
+		&"brute", &"sumo":
 			return 40.0
 		&"splitter":
 			return 30.0
