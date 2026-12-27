@@ -7,13 +7,22 @@ def zig(p, pts, w=2.4):
 
 
 def chick(f, v):
-    p = pg(52, 44, 31 + v, 7)
+    """0 its wing hangs · 1 its wing is up: it runs, it hops, it falls. Its hat is a drawing of its own: it does not sit fast."""
+    p = pg(52, 36, 31 + v + 7 * f, 7)
     j = [0, .7][v]
     form(p, [(12, -17), (13.5, -9 + j), (7, -4), (-4, -3.6), (-12, -8), (-13.5, -17 - j), (-9, -25), (0, -28), (8.5, -25)], lw=3.4)
-    form(p, [(-5, -14), (-10, -15), (-17, -10), (-10, -6.5), (-5, -8)], GRY, 2.6, (2,))
+    if f == 0:
+        form(p, [(-5, -14), (-10, -15), (-17, -10), (-10, -6.5), (-5, -8)], GRY, 2.6, (2,))
+    else:
+        form(p, [(-4, -11), (-6, -16), (-13, -22), (-20, -21.5), (-17, -14), (-10, -8.5)], GRY, 2.6, (3,))
     form(p, [(12, -17), (19, -13.5), (12.5, -10.5)], GRY, 2.4, (0, 1, 2))
-    # the lid
-    form(p, [(-12, -26), (-8, -23.5), (-4.5, -27), (0, -24), (4, -27.5), (8, -24.5), (11.5, -27.5), (7.5, -34.5), (0, -37), (-8, -34.5)], lw=3.0, sharp=(0, 1, 2, 3, 4, 5, 6))
+    return p
+
+
+def hat(f, v):
+    """The lid of its shell. (0, 0) = the middle of its rim, on top of its head."""
+    p = pg(34, 16, 35, 8)
+    form(p, [(-12, 0), (-8, 2.5), (-4.5, -1), (0, 2), (4, -1.5), (8, 1.5), (11.5, -1.5), (7.5, -8.5), (0, -11), (-8, -8.5)], lw=3.0, sharp=(0, 1, 2, 3, 4, 5, 6))
     return p
 
 
@@ -34,4 +43,4 @@ def egg(f, v):
     return p
 
 
-BOOK = {"chick": (chick, 1, 2, False), "chick_egg": (egg, 3, 1, False)}
+BOOK = {"chick": (chick, 2, 2, False), "chick_hat": (hat, 1, 1, False), "chick_egg": (egg, 3, 1, False)}

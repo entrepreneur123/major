@@ -179,71 +179,153 @@ func stun(sec: float) -> void:
 
 
 # ======== LOOK ========
-# All belly, two goggle eyes, a striped straw that folds.
-#   idle    hangs under its wings and leans into its loops, the straw dangling
-#   aim     the straw snaps straight, the belly draws in and back, and it trembles
+# All belly, two goggle eyes, a striped straw that folds. Its wings hold up the belly, and the belly does what it likes: it swings after
+# every curl, and the straw swings after the belly (_belly, _straw).
+#   idle    reels round him; every few seconds a hiccup lifts all of it
+#   aim     stops: the belly swings on, the straw springs straight; then it is drawn back like an arrow, further and further, trembling
 #   dart    one long drop with a straw in front
-#   stuck   head down on its folded straw, legs in the air; it tugs, twice, three times
-#   free    out with a plop, wringing its nose
+#   stuck   runs up on its own straw, bounces, hangs there limp. A tug. A better one. Two quick ones. And then with all it has
+#   free    head over heels out of the hole, its nose whipping after it
+#   struck  spins away with the blow · stunned it lies on its back, legs in the air, and has the hiccups
 
 static var A_BODY := Brush.art(&"foes", &"gnat")
+static var A_NOSE := Brush.art(&"foes", &"gnat_nose")
 static var A_STUCK := Brush.art(&"foes", &"gnat_stuck")
 static var A_WING := Brush.art(&"foes", &"gnat_wing")
 const HANG := Vector2(0.0, -28.0)           # the middle of the body when its legs touch the floor
+const FACE := Vector2(8.6, -7.4)            # where the straw goes in (px of the body)
+const LAIN := Vector2(0.0, -13.0)           # its middle when it lies on its back
+# its tugs at the straw: from, to (s of `stuck`), how hard; the last one is the one that does it
+const TUGS: Array[Vector3] = [Vector3(0.25, 0.34, 0.35), Vector3(0.44, 0.56, 0.6), Vector3(0.61, 0.66, 0.5), Vector3(0.7, 1.2, 1.0)]
+
+var _belly: Vector2 = Vector2.ZERO          # how far it has swung, and how fast
+var _straw: Vector2 = Vector2.ZERO          # the same of its straw
+var _over: float = 0.0                      # 0 upright … 1 on its back
+var _drawn_t: float = -9.0
 
 
 func draw_body() -> void:
 	Kit.begin(self)
+	var gap := Kit.t - _drawn_t
+	_drawn_t = Kit.t
+	var fresh := preview or gap > 0.25 or gap < 0.0
+	var dt := 0.0 if fresh else minf(gap, 0.034)
 	var acting := not preview and dying_t < 0.0 and stagger_t <= 0.0 and stun_t <= 0.0
 	var base := HANG
 	if preview:
 		base.y -= 10.0 + 3.0 * sin(Kit.t * 3.7)
 	if acting and state == &"stuck":
-		# three tugs, each a little stronger; between them it hangs
-		var u := st / STUCK_TIME
-		var tug := maxf(0.0, sin(u * TAU * 3.0)) * (0.4 + 0.6 * u)
-		var sway := sin(st * 13.0) * 0.1
-		var beat := int(Kit.t * 20.0) if tug > 0.05 else 0
-		_wing(Vector2(1.0 + 45.0 * sway, -44.0), 0.7 + 0.12 * sway, beat, -1.0)
-		Kit.pic(self, A_STUCK, int(st * 9.0) % 2, 0, Vector2.ZERO, Kit.stretch(0.16 * tug - 0.05), sway, 0.0)
-		_wing(Kit.on(-9.0, -45.0), -0.7 + 0.12 * sway, beat, 1.0)
-		Kit.eyes_on(self, -4.0, -24.4, 7.4, 4.2, Kit.Eye.WIDE, Kit.OUCH if tug > 0.05 else Kit.SHUT)
+		_draw_stuck()
 		return
 	var rot := 0.0
 	var pose := 0
-	var act := Kit.breathe(0.05, 7.0)
+	var act := Vector2.ONE
 	var dance := Vector2.ZERO
+	var beat := int(Kit.t * 21.0 + Kit.phase * 3.0)
+	var fold := 0.0                          # how far its wings are laid back
+	var hic := _hiccup()
+	if not preview and dying_t < 0.0:
+		_over = move_toward(_over, 1.0 if stun_t > 0.0 and z < 8.0 else 0.0, dt * 6.0)
 	if acting:
 		match state:
 			&"idle":
-				rot = clampf(_v.x * face_w() / 420.0, -0.35, 0.5)
+				_belly = _swing(_belly, clampf(_v.x * face_w() / 330.0, -0.42, 0.55), 120.0, 4.6, dt)
+				rot = clampf(_belly.x, -0.7, 0.8)
+				base.y -= 7.0 * hic
+				act = Kit.stretch(0.2 * hic) * Kit.breathe(0.03, 7.0)
 			&"aim":
-				var w := clampf(st / WINDUP, 0.0, 1.0)
+				var u := clampf(st / (WINDUP - DART_EARLY), 0.0, 1.0)
+				var pull := smoothstep(0.12, 0.95, u)
 				pose = 1
-				rot = _nose() * smoothstep(0.0, 0.1, st)
-				base = HANG.lerp(Vector2(0.0, -13.0), smoothstep(0.0, 0.12, st))
-				act = Kit.stretch(-0.16 * smoothstep(0.1, 0.8, w))
-				# drawn back like an arrow, and trembling
-				dance = Vector2(-7.0 * smoothstep(0.05, 0.6, w) + sin(st * 80.0) * 1.3 * smoothstep(0.4, 1.0, w), 0.0).rotated(rot)
+				rot = _nose() + 0.42 * Kit.spring(st, 4.6, 10.0) * smoothstep(0.0, 0.05, st)
+				base = HANG.lerp(Vector2(0.0, -13.0), smoothstep(0.0, 0.14, st))
+				act = Vector2(1.0 - 0.17 * pull, 1.0 + 0.13 * pull)
+				dance = Vector2(-13.0 * pull, 1.7 * sin(st * 85.0) * pull * pull).rotated(_nose())
+				fold = -0.55 * pull
+				_belly = Vector2.ZERO
 			&"dart":
 				pose = 2
 				rot = _nose()
 				base = Vector2(0.0, -12.0)
-				act = Vector2(1.12, 0.9)
+				var u := clampf(st / DART_TIME, 0.0, 1.0)
+				act = Vector2(1.28 - 0.16 * u, 0.8 + 0.1 * u)
+				fold = 0.2
 			&"free":
-				rot = -0.5 * Kit.spring(st, 5.0, 7.0)
-	elif stagger_t > 0.0 and dying_t < 0.0:
-		rot = Kit.recoil(self, 0.5) * -1.4
-	var beat := int(Kit.t * 21.0 + Kit.phase * 3.0)
-	if stun_t > 0.0 and not preview:
-		beat = 0
+				# (it stood on its head)
+				rot = -2.1 * exp(-st * 9.0) + 0.45 * sin(minf(st * 16.0, TAU)) * exp(-st * 5.0)
+				base.y += 9.0 * exp(-st * 12.0)
+				act = Kit.stretch(0.26 * Kit.spring(st, 4.0, 9.0))
+				_belly = Vector2(rot, 0.0)
+	elif not preview and dying_t < 0.0:
+		var s := G.t - _flinch_at
+		if stagger_t > 0.0:
+			var way := 1.0 if hurt_dir.x * Kit.side >= 0.0 else -1.0
+			rot = way * 1.7 * exp(-s * 4.0) * cos(s * 8.0)
+			_belly = Vector2(rot, 0.0)
+			beat = 0
+			fold = 0.5
+		else:
+			_belly = _swing(_belly, 0.0, 120.0, 6.0, dt)
+			rot = _belly.x * (1.0 - _over)
+			beat = 0 if fposmod(Kit.t * 1.1 + Kit.phase, 1.0) < 0.72 else int(Kit.t * 24.0)
+	if _over > 0.0 and pose == 0:
+		# on its back, rocking a little; the wings under it buzz in vain
+		var o := smoothstep(0.0, 1.0, _over)
+		rot = lerpf(rot, 2.75 + 0.12 * sin(Kit.t * 2.9 + Kit.phase) + 0.3 * hic, o)
+		base = base.lerp(LAIN - Vector2(0.0, 6.0 * hic), o)
+		act = act.lerp(Kit.breathe(0.05, 3.4) * Kit.stretch(-0.1 + 0.2 * hic), o)
 	var root := Vector2(-4.5, -9.0) if pose == 0 else Vector2(-4.0, -7.5)
-	var lift := 0.15 if pose == 0 else (0.0 if pose == 1 else -0.25)
-	# the far wing, the body, the near wing
+	var lift := fold + (0.15 if pose == 0 else (0.0 if pose == 1 else -0.25))
+	# the far wing, the straw, the body, the near wing
 	_wing(base + dance + (root + Vector2(3.0, 0.0)).rotated(rot), rot + 0.75 + lift, beat + 1, 1.0)
+	if pose == 0:
+		# it hangs, whichever way the face is turned; only on its back it lies across it
+		var hang := rot * 0.35 + 0.9 * hic if _over < 0.5 else rot - 0.5
+		_straw = Vector2(rot, 0.0) if fresh else _swing(_straw, hang, 170.0, 5.0, dt)
+		var s := Kit.sq * act
+		Kit.free = true
+		Kit.prop(self, A_NOSE, 0, 0, base + dance + Vector2(FACE.x * s.x, FACE.y * s.y).rotated(rot), Vector2.from_angle(clampf(_straw.x, rot - 1.1, rot + 1.1)))
+		Kit.free = false
+	else:
+		_straw = Vector2(rot, 0.0)
 	Kit.pic(self, A_BODY, pose, Kit.boil(2, 6.0), base + dance, act, 0.0, rot)
 	_wing(Kit.on(root.x, root.y), rot + lift, beat, 1.0)
-	Kit.eyes_on(self, 8.0, -9.2 if pose == 0 else -3.6, 7.6, 4.4, Kit.Eye.BALL)
+	Kit.eyes_on(self, 8.0, -9.2 if pose == 0 else -3.6, 7.6, 4.4, Kit.Eye.WIDE if hic > 0.0 else Kit.Eye.BALL)
+
+
+## Head down on its folded straw. Its nose is fast, the rest of it goes on.
+func _draw_stuck() -> void:
+	var tug := 0.0
+	for t in TUGS:
+		if st >= t.x and st < t.y:
+			tug = t.z * smoothstep(t.x, t.x + 0.05, st) * (1.0 - smoothstep(t.y - 0.03, t.y, st))
+			tug *= 1.0 + 0.16 * sin(st * 90.0)
+	var over := 0.55 * exp(-st * 5.5) * sin(minf(st * 15.0, 5.0 * PI))
+	var limp := 0.12 * sin(st * 7.0 + Kit.phase) * smoothstep(0.1, 0.25, st) * (1.0 - minf(tug, 1.0))
+	var rot := over + limp - 0.12 * tug
+	var act := Kit.stretch(0.3 * tug - 0.3 * Kit.spring(st, 4.4, 9.0) - 0.05)
+	var beat := int(Kit.t * 24.0) if tug > 0.05 else 0
+	_wing(Vector2(1.0, -44.0 * act.y).rotated(rot), 0.7 + rot, beat, -1.0)
+	Kit.pic(self, A_STUCK, int(st * 24.0) % 2 if tug > 0.05 else int(st * 5.0) % 2, 0, Vector2.ZERO, act, 0.0, rot)
+	_wing(Kit.on(-9.0, -45.0), -0.7 + rot, beat, 1.0)
+	Kit.eyes_on(self, -4.0, -24.4, 7.4, 4.2, Kit.Eye.WIDE, Kit.OUCH if tug > 0.05 or st < 0.12 else (Kit.SHUT if st < 0.24 else Kit.CALM))
+	_belly = Vector2.ZERO
+	_straw = Vector2.ZERO
+
+
+## 0 … 1 … 0: it has the hiccups. Each of them has its own clock.
+func _hiccup() -> float:
+	if preview:
+		return 0.0
+	var every := 2.6 + 0.35 * float(seed_id % 7)
+	var u := fposmod(Kit.t + Kit.phase * every, every)
+	return sin(u / 0.17 * PI) if u < 0.17 else 0.0
+
+
+## A thing on a spring: x where it is, y how fast; pulled to `to`.
+static func _swing(s: Vector2, to: float, k: float, c: float, dt: float) -> Vector2:
+	var v := s.y + ((to - s.x) * k - s.y * c) * dt
+	return Vector2(s.x + v * dt, v)
 
 
 ## side -1: it grows to the right.
