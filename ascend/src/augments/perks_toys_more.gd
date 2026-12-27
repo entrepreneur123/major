@@ -242,6 +242,7 @@ static func _edge(p: Player, way: Vector2) -> Vector2:
 static func _spring(p: Player) -> void:
 	# t: seconds since the edge (-1 = on his feet) · was: how he ran a step ago · on: the edge · way: where he is flung
 	var s := {"t": -1.0, "was": Vector2.ZERO, "on": Vector2.ZERO, "way": Vector2.ZERO, "from": Vector2.ZERO, "until": -1.0, "next": 0.0, "puff": 0.0}
+	p.keep_vars(&"spring", s, [], ["until", "next"])
 	p.on(&"stage_start", func(_stage: int) -> void: s.t = -1.0, OWNER)
 	p.on(&"update", func(dt: float) -> void:
 		var was: Vector2 = s.was
@@ -433,6 +434,7 @@ static func _star(p: Player) -> void:
 		s.done = int(v)
 		if s.done == 1:
 			on.call())
+	p.keep_vars(&"star_at", s, ["u"])
 	p.on(&"stage_start", func(_stage: int) -> void:
 		off.call()
 		s.u = 0.0
@@ -447,16 +449,20 @@ static func _star(p: Player) -> void:
 		on.call()
 		G.fx.play(PerksToys.A_GLINT, at, Vector2.UP, 44.0, 0.26, {"mode": Brush.GOLD})
 		PerksToys._sfx(&"ui_ready", 0.8, 1.35)
+	var star := func(_at: Vector2) -> Fallen:
+		var t := Fallen.new()
+		t.got = got
+		t.lost = func() -> void: s.done = 2
+		return t
+	PerksToys._keep_out(p, &"star_out", Fallen, star)
 	p.on(&"update", func(dt: float) -> void:
 		if s.done != 0 or not PerksToys._playing(p):
 			return
 		s.u = float(s.u) + dt
 		if float(s.u) < STAR_AT or p.world.nearest_enemy(p.position) == null or not PerksToys._out(p, Fallen).is_empty():
 			return
-		var t := Fallen.new()
-		t.got = got
-		t.lost = func() -> void: s.done = 2
-		PerksToys._put(p, t, _star_spot(p))
+		var at := _star_spot(p)
+		PerksToys._put(p, star.call(at), at)
 		PerksToys._sfx(&"swing_3", 0.4, 1.9), OWNER)
 	# he keeps it: it runs after him at his shoulder
 	p.on(&"draw_world", func(ci: CanvasItem) -> void:
@@ -471,7 +477,7 @@ static func _star(p: Player) -> void:
 		Brush.put(ci, A_STAR, 2 if fposmod(t, 2.4) < 0.1 else int(t * 4.0) % 2, 0, at, Vector2.RIGHT, 10.5 + 7.0 * (1.0 - k), Pal.LIGHT, Brush.GOLD), OWNER)
 
 
-# --- 딱밤: somebody big does not like the front one ------------------------------------------------------------------------
+# --- 딱밤: somebody big does not like the nearest one ------------------------------------------------------------------------
 
 static func _brow(e: Enemy) -> Vector2:
 	return Vector2(0.0, -e.body_h * e.draw_scale * 0.84 - e.z)
@@ -580,6 +586,7 @@ class Dizzy extends PerksToys.Toy:
 static func _flick(p: Player) -> void:
 	var s := {"due": false, "u": 0.0}
 	p.keep(&"flick", func() -> float: return float(s.due), func(v: float) -> void: s.due = v > 0.5)
+	p.keep_vars(&"flick_at", s, ["u"])
 	p.on(&"stage_start", func(_stage: int) -> void:
 		s.due = true
 		s.u = 0.0, OWNER)
@@ -820,6 +827,7 @@ static func _giftbox(p: Player) -> void:
 		if s.spent:
 			for t in PerksToys._out(p, Parcel):
 				t.dead = true)
+	p.keep_vars(&"giftbox_in", s, ["kind"], ["until"])
 	var opened := func(at: Vector2) -> void:
 		s.spent = true
 		s.kind = gift_of(int(s.stage))
@@ -900,6 +908,7 @@ static func _giftbox(p: Player) -> void:
 static func _ouch(p: Player) -> void:
 	# t: how long he has been hopping (-1 = he does not) · dur · next: not again before
 	var s := {"t": -1.0, "dur": 0.0, "next": 0.0, "z": false}
+	p.keep_vars(&"ouch", s, ["t", "dur", "z"], ["next"])
 	p.on(&"stage_start", func(_stage: int) -> void: s.t = -1.0, OWNER)
 	p.on(&"hurt", func(_h: Hit) -> void:
 		if G.t < float(s.next) or p.dead or p.hp <= 0.0:
@@ -964,6 +973,7 @@ static func _three(p: Player) -> void:
 	# n: counted so far (0..2) · seen: the last cast that was counted · big: the cast that is a third one · at: when
 	var s := {"n": 0, "seen": 0, "big": -1, "at": -9.0, "mark": 0}
 	p.keep(&"three", func() -> float: return float(s.n), func(v: float) -> void: s.n = clampi(int(v), 0, 2))
+	p.keep_vars(&"three_big", s, ["seen", "big", "mark"])
 	p.on(&"skill", func(_kind: StringName) -> void:
 		s.n = int(s.n) + 1
 		s.seen = p.cast_id

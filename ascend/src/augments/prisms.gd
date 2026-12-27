@@ -192,7 +192,7 @@ const LIST: Array[Dictionary] = [
 		"detail": "유산 스킬의 쿨타임과 피해에도 똑같이 적용된다."},
 	{"id": &"swordwave", "name": "칼바람", "group": "공", "glyph": "바", "build": "평타", "chip": "평타 3번째",
 		"text": "평타 3번마다 칼바람이 날아간다\n범위가 넓으면 여러 갈래로 난다",
-		"detail": "빗나간 평타도 센다. 거의 화면 폭만큼 날아가며 닿는 적을 모두 뚫고 공격력 130% 피해를 준다. 공격 범위 ×1.25부터 2갈래, ×1.55부터 3갈래가 되고, 더해진 갈래는 50% 피해다."},
+		"detail": "빗나간 평타도 센다. 거의 화면 폭만큼 날아가며 닿는 적을 모두 뚫고 공격력 130% 피해를 준다. 공격 범위 ×1.25부터 2갈래, ×1.55부터 3갈래가 되고, 더해진 갈래는 공격력 50%다."},
 	{"id": &"thunder", "name": "벼락", "group": "공", "glyph": "뇌", "build": "스킬", "chip": "스킬 적중",
 		"text": "스킬에 맞은 적에게 벼락이 친다\n주변 적 3명에게 튄다",
 		"detail": "유산 스킬에도 친다. 공격력 260% 피해와 0.5초 기절을 주고, 화면 폭의 3/10 안의 다른 적에게 기절 없이 공격력 60% 피해로 튄다. 특성 강화 카드 1장마다 튀는 수가 1 늘어난다."},
@@ -201,7 +201,7 @@ const LIST: Array[Dictionary] = [
 		"detail": "3번 맞히면 다음에 맞는 평타가 결정타가 되고, 빗나가면 맞을 때까지 남아 있다. 그 평타에 맞은 적 모두에게 붙고 반드시 치명타다. 치명타 피해는 2.5배 위에 따로 곱해진다."},
 	{"id": &"focus", "name": "집중 공격", "group": "공", "glyph": "집", "build": "치명", "chip": "치명타",
 		"text": "치명타로 찍은 적 하나에게 피해 +35%\n치명타 확률 +15%",
-		"detail": "찍힌 적은 쓰러질 때까지 내가 주는 모든 피해를 더 받는다. 평타나 스킬로 계속 때리는 동안에는 옮겨 가지 않는다. 적이 더 받는 피해에는 마무리, 그대로 멈춰라도 함께 들어간다."},
+		"detail": "찍힌 적은 내가 주는 모든 피해를 더 받는다. 평타나 스킬로 계속 때리는 동안에는 다른 적으로 옮겨 가지 않는다. 적이 더 받는 피해에는 마무리, 그대로 멈춰라도 함께 들어간다."},
 	{"id": &"flash", "name": "달리며 베기", "group": "공", "glyph": "베", "build": "기동", "chip": "달리기",
 		"text": "달리면 가는 길의 적을 벤다",
 		"detail": "화면 폭의 1/5을 달리면 베기가 준비되고, 멈춰도 거리는 남는다. 길에 적이 있으면 지나온 1/5과 앞쪽 1/7쯤의 적을 모두 베어 공격력 220% 피해를 준다. 특성 강화가 이 피해도 올린다."},
@@ -452,7 +452,8 @@ static func _alive(enemy_id: int) -> Enemy:
 class TwinState:
 	var left: int = 0            # draws left in the shuffle bag
 	var wins: int = 0            # winning draws left in it
-	var win_swing: int = -1
+	var won := PackedInt32Array([-1, -1, -1, -1])      # the last swings that drew a repeat (their arrows may still fly)
+	var won_at: int = 0
 	var batch: Array = []        # the winning swing's hits that land on the same tick (Array of Hit)
 	var batch_swing: int = -1
 	var batch_at: float = -1.0
@@ -460,6 +461,7 @@ class TwinState:
 
 static func _twin(p: Player) -> void:
 	var st := TwinState.new()
+	p.keep_vars(&"twin", st, [&"left", &"wins"])
 	var on_connect := func(h: Hit, _e: Enemy) -> void:
 		# one draw per swing, on its first hit
 		if st.left <= 0:
@@ -469,9 +471,10 @@ static func _twin(p: Player) -> void:
 		st.left -= 1
 		if win:
 			st.wins -= 1
-			st.win_swing = h.swing_id
+			st.won[st.won_at] = h.swing_id
+			st.won_at = (st.won_at + 1) % st.won.size()
 	var on_basic := func(h: Hit, e: Enemy) -> void:
-		if h.echo or h.swing_id != st.win_swing or e.dead:
+		if h.echo or not st.won.has(h.swing_id) or e.dead:
 			return
 		if st.batch_swing != h.swing_id or st.batch_at != G.t:
 			var list: Array = []
@@ -609,6 +612,7 @@ class SwingCount:
 
 static func _swordwave(p: Player) -> void:
 	var st := SwingCount.new()
+	p.keep_vars(&"swordwave", st, [&"n"])
 	var g := glyph_of(&"swordwave")
 	p.set_buff(&"prism_swordwave", g, HOLD, 0)
 	var on_swing := func(_swing_id: int, _tag: StringName) -> void:
@@ -732,6 +736,7 @@ class FinState:
 
 static func _finisher(p: Player) -> void:
 	var st := FinState.new()
+	p.keep_vars(&"finisher", st, [&"hits", &"armed", &"arm_swing", &"fin_swing"])
 	var g := glyph_of(&"finisher")
 	p.set_buff(&"prism_finisher", g, HOLD, 0)
 	var on_pre := func(h: Hit, e: Enemy) -> void:
@@ -809,6 +814,11 @@ class FocusMark extends Node2D:
 static func _focus(p: Player) -> void:
 	p.stats.add(&"prism_focus", &"crit", FOCUS_CRIT, "card")
 	var st := FocusState.new()
+	p.keep(&"focus", func() -> Array: return [FightSave.foe_num(st.id), G.t - st.hit_at if FightSave.foe_num(st.id) >= 0 else 0.0], func(a: Array) -> void:
+		var e := FightSave.foe(int(a[0]))
+		if e != null:
+			_focus_on(p, st, e)
+			st.hit_at = G.t - float(a[1]))
 	var on_pre := func(h: Hit, e: Enemy) -> void:
 		# whatever the hero deals to the marked one (the shared "받는 피해 증가" bucket, cap +50 %)
 		if e.get_instance_id() == st.id:
@@ -821,21 +831,25 @@ static func _focus(p: Player) -> void:
 		# it stays where it is while it is being hit: an area skill never makes it jump about
 		if _alive(st.id) != null and G.t - st.hit_at < FOCUS_HOLD:
 			return
-		st.id = e.get_instance_id()
-		st.hit_at = G.t
-		# the world frees its extras between stages: make the pointer again when it is gone
-		if not is_instance_valid(st.mark) or st.mark.dead:
-			st.mark = FocusMark.new()
-			st.mark.p = p
-			st.mark.st = st
-			st.mark.z_index = 1
-			p.world.add_extra(st.mark)
-		st.mark.since = G.t
-		st.mark.tick(0.0)
+		_focus_on(p, st, e)
 		_sfx(p, &"mark_pop", 0.5, 1.5)
 		_pulse(p, &"focus")
 	p.on(&"pre_hit", on_pre, &"prism")
 	p.on(&"crit", on_crit, &"prism")
+
+
+static func _focus_on(p: Player, st: FocusState, e: Enemy) -> void:
+	st.id = e.get_instance_id()
+	st.hit_at = G.t
+	# the world frees its extras when a run begins or goes on: make the pointer again when it is gone
+	if not is_instance_valid(st.mark) or st.mark.dead:
+		st.mark = FocusMark.new()
+		st.mark.p = p
+		st.mark.st = st
+		st.mark.z_index = 1
+		p.world.add_extra(st.mark)
+	st.mark.since = G.t
+	st.mark.tick(0.0)
 
 
 # --- 달리며 베기: the path the hero RAN is cut ---------------------------------------------------------------------
@@ -853,6 +867,7 @@ static func _on_line(w: World, a: Vector2, b: Vector2, r: float) -> bool:
 
 static func _flash(p: Player) -> void:
 	var st := {"px": 0.0, "ready_at": 0.0}
+	p.keep_vars(&"flash", st, ["px"], ["ready_at"])
 	var on_update := func(dt: float) -> void:
 		if p.dead:
 			return
@@ -957,6 +972,7 @@ static func _orbit(p: Player) -> void:
 	var blades: Array = []
 	var cds: Dictionary = {}
 	var spin := OrbitSpin.new()
+	p.keep_vars(&"orbit", spin, [&"ang"])
 	var on_update := func(dt: float) -> void:
 		var fast := clampf(sqrt(p.stats.get_stat(&"aspd")), 1.0, 1.5)
 		spin.ang = fmod(spin.ang + dt * TAU / ORBIT_PERIOD * fast, TAU)
@@ -970,7 +986,7 @@ static func _orbit(p: Player) -> void:
 				(gone as OrbitBlade).dead = true
 		while blades.size() < want:
 			blades.append(null)
-		# the world frees extras on clear_all(): bring the blades back whenever they are gone
+		# the world frees its extras when a run begins or goes on: bring the blades back whenever they are gone
 		for i in want:
 			var cur: Variant = blades[i]
 			if is_instance_valid(cur) and not (cur as OrbitBlade).dead:
@@ -1118,6 +1134,7 @@ class StackState:
 static func _frenzy(p: Player) -> void:
 	Growth.attach(p)                 # &"takedown" comes from there: kills, and bosses by HP steps
 	var st := StackState.new()
+	p.keep_vars(&"frenzy", st, [&"n"], [&"until"])
 	var g := glyph_of(&"frenzy")
 	var on_take := func(_e: Enemy) -> void:
 		var had := st.n if G.t < st.until else 0
@@ -1191,6 +1208,7 @@ static func set_barrier_calm(p: Player, calm: float) -> void:
 static func _barrier(p: Player) -> void:
 	var st := BarrierState.new()
 	p.vars[&"barrier_state"] = st
+	p.keep_vars(&"barrier", st, [&"mine"])
 	var g := glyph_of(&"barrier")
 	var raise_it := func() -> void:
 		if p.dead:
@@ -1278,6 +1296,7 @@ class IcdState:
 static func _retaliate(p: Player) -> void:
 	p.stats.add(&"prism_retaliate", &"taken_mul", RETAL_TAKEN, "card")
 	var st := IcdState.new()
+	p.keep_vars(&"retaliate", st, [], [&"ready_at"])
 	var g := glyph_of(&"retaliate")
 	var on_hurt := func(_h: Hit) -> void:
 		if G.t < st.ready_at:

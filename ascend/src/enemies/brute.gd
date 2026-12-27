@@ -183,7 +183,7 @@ func _swept(landed: bool) -> void:
 
 ## Stuns land, for half as long. The base cancels the wind-up and drops the token.
 func stun(sec: float) -> void:
-	super.stun(sec * STUN_MUL)
+	super.stun(sec if leads() else sec * STUN_MUL)      # (a leader is hard enough to stun as it is)
 	if sec > 0.0:
 		_wait_t = 0.0
 		_next_at = maxf(_next_at, G.t + sec * STUN_MUL + 0.5)
@@ -700,3 +700,20 @@ func _fx_death() -> void:
 	G.fx.crack(position, 100.0, 7, 4.0)
 	G.fx.dust(position, 8, 170.0)
 	G.fx.shake(0.5)
+
+
+# ---- a run left and taken up again (Enemy.keep) ----
+
+const KEPT: Array[StringName] = [&"_pattern", &"_last", &"_wait_t", &"_hover_t"]
+const KEPT_T: Array[StringName] = [&"_next_at"]            # (moments)
+
+
+func keep() -> Dictionary:
+	var d := FightSave.take(self, KEPT, KEPT_T)
+	keep_after(d, [&"recover"])
+	return d
+
+
+func take_back(d: Dictionary) -> void:
+	FightSave.give(d, self, KEPT, KEPT_T)
+	back_after(d)

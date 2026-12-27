@@ -92,6 +92,14 @@ func remove(id: StringName, stat: StringName = &"") -> void:
 			_dirty = true
 
 
+## Every buff that runs out by itself, now (a run taken up again: FightSave lays the ones he really had over them).
+func end_timed() -> void:
+	for i in range(mods.size() - 1, -1, -1):
+		if float(mods[i].until) >= 0.0:
+			mods.remove_at(i)
+	_dirty = true
+
+
 static func is_fx(stat: StringName) -> bool:
 	return String(stat).begins_with("fx_")
 

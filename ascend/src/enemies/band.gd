@@ -63,15 +63,6 @@ func setup() -> void:
 				_girl = not _girl    # brother, sister, brother, sister ...
 
 
-func keep() -> Dictionary:
-	return {"widow": _widow, "girl": _girl}
-
-
-func take_back(d: Dictionary) -> void:
-	_widow = d.get("widow", false)
-	_girl = d.get("girl", _girl)
-
-
 func tick(dt: float) -> void:
 	super.tick(dt)
 	if dead or state == &"spawn":
@@ -230,6 +221,11 @@ func _pull() -> void:
 	_mate.call(&"_brace")
 	_mate.armor_until = maxf(_mate.armor_until, G.t + _tele.dur)      # (what the warning gives its owner, for both ends)
 	Sfx.play(&"fuse", 0.35, 0.7)
+
+
+## The band between them is the area of both.
+func warning() -> bool:
+	return super() or (state == &"heels" and is_instance_valid(_mate) and _mate.get(&"_tele") != null)
 
 
 func _brace() -> void:
@@ -510,3 +506,20 @@ func _draw_sling() -> void:
 	Kit.stroke(self, Kit.on(19.4, -28.6), back, 2.4)
 	Kit.stroke(self, Kit.on(20.6, -22.0), back, 2.4)
 	Ink.disc(self, back, 4.2, Pal.DANGER if not Kit.solid else Kit.line)
+
+
+# ---- a run left and taken up again (Enemy.keep) ----
+
+const KEPT: Array[StringName] = [&"_widow", &"_girl"]
+const KEPT_T: Array[StringName] = [&"rest_until", &"_next_at"]            # (moments)
+
+
+func keep() -> Dictionary:
+	var d := FightSave.take(self, KEPT, KEPT_T)
+	if state == &"snap":
+		d["rest_until"] = [SNAP - st + SAT]      # it is about to sit down
+	return d
+
+
+func take_back(d: Dictionary) -> void:
+	FightSave.give(d, self, KEPT, KEPT_T)

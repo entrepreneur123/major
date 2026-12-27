@@ -361,7 +361,7 @@ func on_flinch() -> void:
 
 
 func stun(sec: float) -> void:
-	super.stun(sec * STUN_MUL)
+	super.stun(sec if leads() else sec * STUN_MUL)      # (a leader is hard enough to stun as it is)
 	if stun_t > 0.0:
 		_broken()
 
@@ -834,3 +834,27 @@ func _draw_spent(t: float, left: float, face: int) -> void:
 	var head := 0.66 - 0.2 * puff - 0.45 * rise + 0.35 * Kit.spring(t, 2.0, 6.0) + hit
 	Kit.pic(self, A_HEAD, Face.PUFF if face != Face.OUCH else Face.OUCH, 0, Kit.on(29.1, -29.7) + Vector2(0.0, -2.5 * puff), Vector2.ONE, 0.0, head)
 	Kit.free = false
+
+
+# ---- a run left and taken up again (Enemy.keep) ----
+
+const KEPT: Array[StringName] = [&"_rest_of", &"_threw", &"_near_t", &"armor"]
+const KEPT_T: Array[StringName] = [&"rest_until", &"_next_at"]            # (moments)
+
+
+func keep() -> Dictionary:
+	var d := FightSave.take(self, KEPT, KEPT_T)
+	keep_after(d, [&"rest"])
+	if mid_attack():
+		d["armor"] = true
+	return d
+
+
+func take_back(d: Dictionary) -> void:
+	FightSave.give(d, self, KEPT, KEPT_T)
+	back_after(d)
+
+
+## The hero in his arms is let go with the run: he takes hold of him again.
+func mid_attack() -> bool:
+	return super.mid_attack() or state == &"hold" or state == &"throw"

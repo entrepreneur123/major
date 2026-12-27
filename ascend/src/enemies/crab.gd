@@ -564,3 +564,20 @@ func _stalks(base: Vector2, act: Vector2, lean: float, e: Vector2, gap: float) -
 func _line(from: Vector2, to: Vector2, f: int, side: float) -> void:
 	var d := to - from
 	Brush.stamp(self, A_ARM, f, 0, from + d * 0.5, d * (Kit.PIC / 30.0), d.orthogonal().normalized() * (-Kit.PIC * side), Kit.line, Brush.FLAT)
+
+
+# ---- a run left and taken up again (Enemy.keep) ----
+
+const KEPT: Array[StringName] = [&"_hand", &"_side", &"_stop", &"_tug", &"no_flinch"]
+const KEPT_T: Array[StringName] = [&"_cd_until"]            # (moments)
+
+
+func keep() -> Dictionary:
+	var d := FightSave.take(self, KEPT, KEPT_T)
+	keep_after(d, [&"stuck"])
+	return d
+
+
+func take_back(d: Dictionary) -> void:
+	FightSave.give(d, self, KEPT, KEPT_T)
+	back_after(d)

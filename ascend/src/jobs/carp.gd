@@ -501,6 +501,7 @@ func _build_skill(clip: Array) -> Dictionary:
 	return {
 		"id": &"carp_gun", "kind": &"skill", "dur": SK_DUR, "aspd": false, "clip": clip, "move": 0.0, "legs": false, "aim": "keep",
 		"aim_pose": 0.0, "armor": [0.0, 0.84], "cancel": 0.86, "blend": 0.034, "strike_t": 0.77, "on_start": _build_start, "on_end": _build_end, "events": [],
+		"strikes": [],                       # (what he builds is kept itself, finished: _gun_read)
 	}
 
 
@@ -1012,15 +1013,25 @@ func on_trait(_p: Player, trait_id: StringName) -> void:
 
 # --- a run left and taken up again: the launchers stand where they stood -------------------------------------------
 
+const GUN_KEPT: Array[StringName] = [&"full", &"shots", &"side", &"face", &"want", &"_b", &"_blow", &"_cool"]
+
+
 func _keep_guns(p: Player) -> void:
 	for i in 2:
 		for what in 4:
 			p.keep(StringName("carp_gun%d_%d" % [i, what]), _gun_read.bind(i, what), _gun_write.bind(i, what))
+	# (after them, for those that stand by now: one that was still being put together goes on with that)
+	p.keep(&"carp_guns", func() -> Array:
+		_prune()
+		return _guns.map(func(g: Node2D) -> Dictionary: return FightSave.take(g, GUN_KEPT, [&"hurry_until"])), func(list: Array) -> void:
+		for i in mini(list.size(), _guns.size()):
+			FightSave.give(list[i], _guns[i], GUN_KEPT, [&"hurry_until"]))
+	p.keep_vars(&"carp", self, [], [&"_guard_until"])
 
 
 func _gun_read(i: int, what: int) -> float:
 	var g := gun(i)
-	if g == null or not g.alive():         # (one that is still being put together is kept too: it comes back finished)
+	if g == null or not g.alive():
 		return 0.0
 	match what:
 		0: return g.position.x
@@ -1080,11 +1091,13 @@ func _legacy_on(p: Player, which: StringName) -> void:
 			_leg_n = 0
 			_leg_sid = -1
 			p.off_owner(&"legacy_carp_nail")
+			p.keep_vars(&"carp_nail", self, [&"_leg_n", &"_leg_sid"])
 			p.on(&"basic_swing", _leg_swing, &"legacy_carp_nail")
 			p.on(&"basic_hit", _leg_hit, &"legacy_carp_nail")
 		&"fan":
 			_leg_fan_n = 0
 			p.off_owner(&"legacy_carp_fan")
+			p.keep_vars(&"carp_fan", self, [&"_leg_fan_n"])
 			p.on(&"basic_swing", _leg_fan_swing, &"legacy_carp_fan")
 		&"gun":
 			p.off_owner(&"legacy_carp_gun")
@@ -1143,7 +1156,7 @@ func _leg_cast(p: Player) -> Dictionary:
 		_leg_clip = Rig.clip(base, _leg_keys())
 	return {
 		"id": &"carp_sub_gun", "kind": &"sub", "dur": SK_DUR, "aspd": false, "clip": _leg_clip, "move": 0.0, "legs": false, "aim": "keep",
-		"aim_pose": 0.0, "armor": [0.0, 0.84], "cancel": 0.86, "blend": 0.05, "strike_t": 0.77, "on_start": _build_start, "events": [],
+		"aim_pose": 0.0, "armor": [0.0, 0.84], "cancel": 0.86, "blend": 0.05, "strike_t": 0.77, "on_start": _build_start, "events": [], "strikes": [],
 	}
 
 

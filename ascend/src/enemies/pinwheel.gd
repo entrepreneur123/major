@@ -340,3 +340,23 @@ func _draw_wheel(hub: Vector2, up: float, loose: bool) -> void:
 	var q := int(a / (PI * 0.125)) % 4
 	var rest := fposmod(a, PI * 0.5) - float(q) * PI * 0.125
 	Kit.prop(self, A_WHEEL, q, 0, at, Mx.dir(rest), SIZE)
+
+
+# ---- a run left and taken up again (Enemy.keep) ----
+
+const KEPT: Array[StringName] = [&"_wait_t", &"_ang", &"_spin"]
+const KEPT_T: Array[StringName] = [&"rest_until", &"_next_at"]            # (moments)
+
+
+func keep() -> Dictionary:
+	var d := FightSave.take(self, KEPT, KEPT_T)
+	return d
+
+
+func take_back(d: Dictionary) -> void:
+	FightSave.give(d, self, KEPT, KEPT_T)
+
+
+## Between its two crosses it owes the second one.
+func mid_attack() -> bool:
+	return super.mid_attack() or state == &"blow" or state == &"ask"

@@ -466,3 +466,18 @@ func _draw_hole(t: float) -> void:
 		m = Kit.OUCH if pull > 0.3 else (Kit.SHUT if fposmod(t, 0.42) < 0.22 else Kit.CALM)
 	Kit.eyes_on(self, 14.0, -27.5, 11.0, 4.6, Kit.Eye.SLEEPY, m)
 	_helmet(-9.0, -36.0, -0.42 - 0.15 * smoothstep(0.5, 0.6, t))
+
+
+# ---- a run left and taken up again (Enemy.keep) ----
+
+const KEPT: Array[StringName] = [&"_due"]
+const KEPT_T: Array[StringName] = [&"_next_at", &"_stuck_until"]            # (moments)
+
+
+func keep() -> Dictionary:
+	var d := FightSave.take(self, KEPT, KEPT_T)
+	return d
+
+
+func take_back(d: Dictionary) -> void:
+	FightSave.give(d, self, KEPT, KEPT_T)

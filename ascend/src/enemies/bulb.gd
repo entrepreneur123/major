@@ -293,3 +293,18 @@ func _fx_leave() -> void:
 func _fx_come() -> void:
 	pop_squash(0.7, 1.3)
 	G.fx.ring(position + Vector2(0.0, -42.0), 5.0, 34.0, 0.16, Pal.DARK, 3.0, 1.0)
+
+
+# ---- a run left and taken up again (Enemy.keep) ----
+
+const KEPT: Array[StringName] = [&"_born", &"_way"]
+const KEPT_T: Array[StringName] = [&"rest_until", &"_next_at"]            # (moments)
+
+
+func keep() -> Dictionary:
+	var d := FightSave.take(self, KEPT, KEPT_T)
+	return d
+
+
+func take_back(d: Dictionary) -> void:
+	FightSave.give(d, self, KEPT, KEPT_T)

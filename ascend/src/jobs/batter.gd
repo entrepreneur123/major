@@ -363,6 +363,7 @@ func _build_actions() -> void:
 		"armor": [0.0, 0.56], "cancel": 0.74, "blend": 0.034, "lunge": {"from": 0.39, "to": HR_T - 0.005, "dist": 40.0, "stop": 44.0},
 		"on_start": _hr_start, "on_end": _move_end,
 		"events": [{"t": 0.33, "fn": _fx_hr_set}, {"t": HR_T - 0.03, "fn": _snd_big}, {"t": HR_T, "fn": _hr_hit}],
+		"strikes": [HR_T],
 	}
 
 
@@ -373,6 +374,7 @@ func equip(p: Player) -> void:
 	_fly.clear()
 	p.on(&"pre_hurt", _on_pre_hurt, &"job")
 	p.on(&"stage_start", _on_stage, &"job")
+	p.keep_vars(&"batter", self, [&"_landed", &"_back_r", &"_back_half", &"_back_mult"], [&"_back_until"])
 
 
 func basic(_p: Player, step: int) -> Dictionary:
@@ -572,6 +574,11 @@ func _watch_shots(p: Player) -> void:
 
 
 # --- basics ---------------------------------------------------------------------------------------------------
+
+## He starts to swing from as far as he now reaches.
+func engage() -> float:
+	return engage_range * _reach(0) / REACH[0]
+
 
 func _reach(step: int) -> float:
 	return REACH[step] * (AW_REACH if awakened else 1.0)
@@ -961,10 +968,12 @@ func _legacy_on(p: Player, which: StringName) -> void:
 		&"back":
 			p.off_owner(&"legacy_batter_back")
 			p.on(&"basic_swing", _leg_back, &"legacy_batter_back")
+			p.keep_vars(&"batter_back", self, [&"_back_r", &"_back_half", &"_back_mult"], [&"_back_until"])
 		&"ball":
 			_leg_n = 0
 			p.off_owner(&"legacy_batter_ball")
 			p.on(&"basic_swing", _leg_ball, &"legacy_batter_ball")
+			p.keep_vars(&"batter_ball", self, [&"_leg_n"])
 		&"homer":
 			p.set_sub_skill("홈런", LEG_HR_CD, _leg_homer_cast, &"sub_homer")
 
@@ -1022,6 +1031,7 @@ func _leg_homer_cast(p: Player) -> Dictionary:
 		"id": &"batter_sub_homer", "kind": &"sub", "dur": LEG_HR_DUR, "aspd": false, "clip": _leg_clip, "move": 0.3, "legs": false,
 		"aim_range": 220.0, "aim_pose": 0.3, "cancel": 0.72, "lunge": {"from": 0.39, "to": LEG_HR_T, "dist": 40.0, "stop": 44.0},
 		"events": [{"t": LEG_HR_T - 0.04, "fn": _snd_big}, {"t": LEG_HR_T, "fn": _leg_homer_hit}],
+		"strikes": [LEG_HR_T],
 	}
 
 

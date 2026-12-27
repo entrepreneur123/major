@@ -433,3 +433,25 @@ func _fx_look(i: int) -> void:
 	var a := _dir_of(i).angle()
 	var h := deg_to_rad(SLICE_HALF) * _turn
 	G.fx.play_arc(A_STREAK, position, FAN_R * 0.72, a - h * 0.95, a + h * 0.95, 54.0, 0.11, {"col": Pal.DANGER, "mode": Brush.FLAT})
+
+
+# ---- a run left and taken up again (Enemy.keep) ----
+
+const KEPT: Array[StringName] = [&"_turn", &"_side"]
+const KEPT_T: Array[StringName] = [&"_ready_at"]            # (moments)
+
+
+func keep() -> Dictionary:
+	var d := FightSave.take(self, KEPT, KEPT_T)
+	keep_after(d, [&"wet"])
+	return d
+
+
+func take_back(d: Dictionary) -> void:
+	FightSave.give(d, self, KEPT, KEPT_T)
+	back_after(d)
+
+
+## Slices of its look that have not gone off yet are looked again.
+func mid_attack() -> bool:
+	return super.mid_attack() or state == &"glare"

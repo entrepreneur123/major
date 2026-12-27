@@ -139,10 +139,14 @@ func on_death(h: Hit) -> void:
 # Everything below is presentation. Figure space: origin at the feet, +x = facing, y down.
 # A blanket with a bent old body in it: one drawing (blanket, hump and bald head), two feet that shuffle under its hem, a hand with a
 # crooked staff and a gourd that rattles from its hook. Where the mouth must be, scribbles come out of the blanket: he never stops.
-#   move     short shuffling steps, the staff dragged after him with every other one, the gourd swinging after it
-#   cast     ducks, then shoots up out of himself, the staff over his head: the gourd turns red and rattles faster and faster, and so
-#            does the muttering (big and red now)
-#   spent    the staff is slammed on the floor in the very frame the blast comes down; he has sunk into the blanket, eyes shut, silent
+#   move     he limps: he sinks onto his bad leg, bends over it, and hauls himself up again on the staff he drags after him
+#   stand    now and then he raps on the floor with the staff
+#   cast     ducks, then grows out of himself, the staff over his head: he shakes the rattle, slowly at first, then faster and faster,
+#            his whole body with it, and so does the muttering (big and red now); at the end he draws himself up and leans back ...
+#   spent    ... and comes down with all he has: the staff strikes the floor in the very frame the blast does. He is a heap in his
+#            blanket then, eyes shut, silent, gets his breath back, and pulls himself up on the staff
+#   stunned  sunk down, hanging on to his staff, going round with it
+# He is ONE height that never jumps (`_tall`, px): it chooses the drawing (heap, bent, risen) and stretches it to fit.
 
 static var A_BODY := Brush.art(&"foes", &"shaman")
 static var A_STAFF := Brush.art(&"foes", &"shaman_staff")
@@ -150,6 +154,7 @@ static var A_GOURD := Brush.art(&"foes", &"shaman_gourd")
 static var A_SAY := Brush.art(&"foes", &"shaman_say")
 
 const HEM := 7.0                 # px the blanket hangs over the floor (his feet show)
+const TALL: Array[float] = [72.0, 87.0, 56.0]      # how high he is in each drawing: bent, risen, a heap
 const STEP := 13.0               # px of one step: he shuffles (longer ones would pull his legs out from under the hem)
 const GRIP := 40.0               # px of the staff's foot to the hand on it
 const HOOK := Vector2(-17.0, -53.0)  # from the grip to where the gourd hangs (behind him: in front is where he mutters)
@@ -158,7 +163,8 @@ const MOUTH: Array[Vector2] = [Vector2(29.0, -50.0), Vector2(23.0, -66.0), Vecto
 
 var _swing := Man.Lag.new(1.9, 0.12)      # the gourd on its string (radians)
 var _hand := Man.Lag.new(5.0, 0.6)        # 0 = the staff walks with him, 1 = over his head
-var _duck := Man.Lag.new(3.6, 0.3)        # what is left of a sudden change of his height
+var _tall := Man.Lag.new(2.8, 0.42)       # his height (px), and how far he is bent forward (px per px)
+var _bend := Man.Lag.new(2.6, 0.36)
 var _look_at: float = -1.0
 var _grip_x: float = 0.0
 
@@ -195,78 +201,128 @@ func _fx_cast_cancel() -> void:
 	G.fx.ring(_target, BLAST_R, BLAST_R * 0.6, 0.2, Pal.MID, 3.0, 1.0)
 
 
+# The cast (share of it) and what comes after (seconds): his height, how far he leans forward, and the staff (0 = it stands on the
+# floor beside him, 1 = over his head).
+static var C_U := PackedFloat32Array([0.0, 0.1, 0.27, 0.38, 0.79, 0.885, 0.925, 0.97])
+static var C_TALL := PackedFloat32Array([72.0, 56.0, 95.0, 87.0, 91.0, 99.0, 92.0, 70.0])
+static var C_LEAN := PackedFloat32Array([0.0, 0.16, -0.12, -0.02, -0.05, -0.19, -0.1, 0.14])
+static var C_HAND := PackedFloat32Array([0.0, -0.1, 1.12, 0.96, 1.0, 1.22, 1.0, 0.22])
+static var S_T := PackedFloat32Array([0.0, 0.035, 0.11, 0.19, 0.3, 0.5])
+static var S_TALL := PackedFloat32Array([58.0, 46.0, 60.0, 53.0, 56.0, 72.0])
+static var S_LEAN := PackedFloat32Array([0.2, 0.24, 0.06, 0.12, 0.1, 0.0])
+
+
 func draw_body() -> void:
 	Kit.begin(self)
 	var live := dying_t < 0.0 and not preview
 	var casting := state == &"cast" and live
 	var spent := state == &"spent" and live
+	var dizzy := live and stun_t > 0.0
 	var now := G.rt if preview else G.t
 	var dt := clampf(now - _look_at, 0.0, 0.05) if _look_at >= 0.0 else 0.0
 	_look_at = now
-	var u := clampf(st / CAST_TIME, 0.0, 1.0)
-	# --- the pose ---
-	var f := 0
-	var act := Kit.breathe(0.02, 2.6)
-	var lean := Kit.recoil(self, 0.3)
+	var u := clampf(st / maxf(CAST_TIME * windup_mul(), 0.45), 0.0, 1.0)
+	# --- the pose: how tall, how far bent, where the staff is ---
+	var step := Kit.gait(2.0, 0.05)
 	var eye := Kit.AUTO
+	var tall := TALL[0]
+	var lean := 0.0
 	var up := 0.0
-	var squat := 0.0
+	var shake := 0.0             # the rattle: -1 ... 1
 	if casting:
-		if st < 0.1:
-			squat = 1.0                                     # down first ...
-		else:
-			f = 1                                           # ... and up out of himself
-			act *= Kit.stretch(0.16 * Kit.spring(st - 0.1, 3.2, 7.0) + 0.05 * u)
-			lean += 0.02 * sin(G.t * 34.0) * u
-			up = 1.0
+		# (he starts from however he stood)
+		var from := 1.0 - smoothstep(0.0, 0.1, u)
+		tall = lerpf(Rig.keyed(C_U, C_TALL, u), _tall.x, from)
+		lean = lerpf(Rig.keyed(C_U, C_LEAN, u), _bend.x, from)
+		up = lerpf(Rig.keyed(C_U, C_HAND, u), _hand.x, from)
+		var beat := TAU * (3.0 * st + 3.0 * st * st)
+		var hard := smoothstep(0.32, 0.45, u) * (1.0 - smoothstep(0.78, 0.87, u)) * (0.5 + 0.5 * u)
+		shake = sin(beat) * hard
+		tall -= 3.4 * sin(beat - 0.9) * hard
+		lean += 0.035 * sin(beat - 0.5) * hard
 	elif spent:
-		var back := smoothstep(SPENT_TIME - 0.22, SPENT_TIME, st)
-		f = 2 if back < 0.5 else 0
-		act *= Kit.stretch(-0.17 * Kit.spring(st, 3.6, 8.0) - 0.05 * (1.0 - back))
+		var w := st * 0.5 / SPENT_TIME
+		tall = Rig.keyed(S_T, S_TALL, w)
+		lean = Rig.keyed(S_T, S_LEAN, w)
+		up = 0.22 * (1.0 - smoothstep(0.0, 0.03, st))
 		eye = Kit.SHUT
-	elif not live or stun_t <= 0.0:
-		lean += 0.03 * sin(now * 3.3 + _wob)                # he rocks to what he says
 	else:
+		if dizzy:
+			tall = 57.0 + 2.0 * sin(G.t * 8.4)
+			lean = -0.02 + 0.17 * sin(G.t * 4.2)
+		elif live and stagger_t > 0.0:
+			tall = 60.0
+			lean = Kit.recoil(self, 0.3)
+		else:
+			# the limp: down and forward over the one foot, up and back on the other and the staff
+			var g := 0.0 if Kit.mo == null else Kit.mo.gait
+			if g > 0.02 and Kit.mo.air.size() > 1:
+				tall += (3.0 * Kit.mo.air[0] - 8.0 * Kit.mo.air[1]) * g
+				lean += (0.17 * Kit.mo.air[1] - 0.05 * Kit.mo.air[0]) * g
+			tall += 1.5 * sin(now * 2.6 + Kit.phase)
+			lean += 0.03 * sin(now * 3.3 + _wob) * (1.0 - g)       # he rocks to what he says
+			if live and g < 0.1:
+				# two raps with the staff
+				var c := fposmod(now + Kit.phase * 5.0, 4.4 + float(seed_id % 7) * 0.5)
+				if c < 0.6:
+					up = 0.16 * absf(sin(c / 0.6 * TAU))
+					lean -= 0.05 * sin(PI * c / 0.6)
+		tall = _tall.to(tall, dt)
+		lean = _bend.to(lean, dt)
+		up = _hand.to(up, dt)
+	if casting or spent:
+		_hold(_tall, tall)
+		_hold(_bend, lean)
+		_hold(_hand, up)
+	var f := 0
+	if tall < 63.0:
 		f = 2
-		lean += 0.05 * sin(G.t * 4.2)
-	act *= Kit.stretch(-0.2 * clampf(_duck.to(squat, dt), -0.4, 1.2))
+	elif tall > 80.0:
+		f = 1
 	# --- feet, then the staff behind the hand, then the blanket over all that ---
-	var step := Kit.gait(2.0, 0.07)
 	for i in 2:
 		var ft := Kit.foot(i, 2, 22.0, STEP, 5.0)
 		# (each leg starts well up under the blanket: however far the foot stays behind, it is his)
 		Ink.stroke(self, Vector2(-1.0 - 9.0 + 18.0 * float(i), -27.0), ft + Vector2(-1.0, -2.4), Kit.lw, Kit.line)
 		Ink.stroke(self, ft + Vector2(-1.0, -2.4), ft + Vector2(5.0, -2.4), Kit.lw, Kit.line)
 	# the staff: its foot is put down behind him with the back foot, and it leans as he walks away from it
-	var k := _hand.to(up, dt)
 	var foot := Kit.foot(0, 2, 22.0, STEP, 5.0) + Vector2(-27.0, -3.0)
 	var slam := 0.0
 	if spent:
 		slam = Kit.spring(st, 4.0, 9.0)
-		k = 0.0
-		foot.x -= 4.0
-	var low := Vector2(-35.0, -GRIP + 4.0 * float(f == 2))
-	var hand := low.lerp(Vector2(-19.0, -80.0), k)
-	var dir := (hand - foot).normalized().lerp(Vector2(-0.1, -1.0).normalized(), clampf(k * 2.0, 0.0, 1.0)).normalized()
-	if k < 0.5 and not preview:
-		hand = foot + dir * GRIP
+	var low := Vector2(-35.0, -GRIP) + Vector2(lean * 20.0, (TALL[0] - minf(tall, TALL[0])) * 0.2)
+	var dir := (low - foot).normalized()
+	var hand := (foot + dir * GRIP).lerp(Vector2(-19.0, -80.0), up) + Vector2(-9.0 * sin(PI * clampf(up, 0.0, 1.0)), 0.0)
+	dir = dir.lerp(Vector2(-0.1, -1.0).normalized(), clampf(up, 0.0, 1.0))
 	if casting:
-		hand += Vector2(sin(G.t * 46.0), cos(G.t * 39.0)) * (0.8 + 2.4 * u) * clampf(k, 0.0, 1.0)
-		hand.y -= 7.0 * smoothstep(0.86, 1.0, u)            # one last pull before it comes down
+		# (his arm goes back with him, and the wrist gives)
+		hand += Vector2(lean * 45.0 * clampf(up, 0.0, 1.0), -7.0 * shake)
+		dir = dir.rotated(lean * 0.8 * clampf(up, 0.0, 1.0) + 0.1 * shake)
+		hand += Vector2(sin(G.t * 46.0), cos(G.t * 39.0)) * 1.6 * smoothstep(0.78, 0.88, u)
+	dir = dir.normalized()
 	Kit.free = true
-	Ink.stroke(self, Vector2(-12.0, -42.0 - 14.0 * float(f == 1)), hand, Kit.lw, Kit.line)
-	_staff(hand, dir, dt, u if casting else 0.0, casting, slam)
+	Ink.stroke(self, Vector2(-12.0, -42.0 - 14.0 * smoothstep(TALL[0], 90.0, tall)), hand, Kit.lw, Kit.line)
+	_staff(hand, dir, dt, u if casting else 0.0, casting, slam, shake)
 	Ink.disc(self, hand, Kit.lw * 0.95, Kit.line)
+	# (the layer would take the change from one drawing to the next for a jump and smooth it: his height is smooth as it is)
+	Kit.free = casting or spent or dizzy or f != 0
+	Kit.pic(self, A_BODY, f, 0, Vector2(0.0, -HEM - step.x), Kit.stretch(tall / TALL[f] - 1.0), lean, step.y)
 	Kit.free = false
-	Kit.pic(self, A_BODY, f, 0, Vector2(0.0, -HEM - step.x), act, lean, step.y)
 	var ey := FACE[f]
 	Kit.eyes_on(self, ey.x, ey.y, 10.4, 2.6, Kit.Eye.DOT, eye)
-	if live and not Kit.solid and stun_t <= 0.0 and not spent and not Kit.hurt:
+	if live and not Kit.solid and not dizzy and not spent and not Kit.hurt:
 		_mutter(Kit.on(MOUTH[f].x, MOUTH[f].y), casting, u)
 
 
-## The staff in his hand, and the gourd on its string: it swings after the hook, and rattles by itself while he casts.
-func _staff(hand: Vector2, dir: Vector2, dt: float, u: float, hot: bool, slam: float) -> void:
+## The spring stands at `x`: the pose is authored just now, and it goes on from there when it is not.
+static func _hold(l: Man.Lag, x: float) -> void:
+	l.to(x, 0.0)
+	l.x = x
+	l.v = 0.0
+
+
+## The staff in his hand, and the gourd on its string: it swings after the hook; while he casts it is thrown about by his shaking.
+func _staff(hand: Vector2, dir: Vector2, dt: float, u: float, hot: bool, slam: float, shake: float) -> void:
 	var side := Vector2(-dir.y, dir.x)
 	Kit.prop(self, A_STAFF, 0, 0, hand, -side, 1.0, true)
 	var hook := hand + side * HOOK.x - dir * HOOK.y
@@ -274,7 +330,7 @@ func _staff(hand: Vector2, dir: Vector2, dt: float, u: float, hot: bool, slam: f
 	_grip_x = hook.x + position.x * Kit.side / draw_scale
 	var a := _swing.to(clampf(v * 0.004, -0.8, 0.8) if dt > 0.0 else 0.0, dt)
 	if hot:
-		a += sin(st * (22.0 + 24.0 * u)) * (0.35 + 0.35 * u)
+		a += 0.75 * shake + sin(st * 58.0) * (0.12 + 0.3 * smoothstep(0.75, 0.95, u))
 	a += 0.8 * slam
 	Kit.prop(self, A_GOURD, 0, 0, hook, Vector2.from_angle(a), 1.0 + 0.2 * u, false, Pal.DANGER if hot and not Kit.solid else Kit.shade)
 
@@ -298,3 +354,20 @@ func draw_glow(ci: CanvasItem) -> void:
 	if state == &"cast" and dying_t < 0.0:
 		var f := clampf(st / CAST_TIME, 0.0, 1.0)
 		Ink.glow(ci, Vector2(-36.0 * float(facing), -112.0) * draw_scale, 26.0 + 30.0 * f, Pal.a(Pal.DANGER, 0.35 + 0.4 * f))
+
+
+# ---- a run left and taken up again (Enemy.keep) ----
+
+const KEPT: Array[StringName] = []
+const KEPT_T: Array[StringName] = [&"_cd_until"]            # (moments)
+
+
+func keep() -> Dictionary:
+	var d := FightSave.take(self, KEPT, KEPT_T)
+	keep_after(d, [&"spent"])
+	return d
+
+
+func take_back(d: Dictionary) -> void:
+	FightSave.give(d, self, KEPT, KEPT_T)
+	back_after(d)

@@ -50,7 +50,7 @@ var _pending_at: float = -1.0
 var _last_rt: float = 0.0
 var _safe_seen := Rect2i()          # the display's safe area at the last measure() (mobile)
 var _safe_poll: float = 0.0
-var _run_best: int = -1             # Save.best_stage when this run started (the result page's 신기록)
+var _run_best: int = -1             # the mode's best round when this run started (the result page's 신기록)
 
 
 func _ready() -> void:
@@ -168,6 +168,8 @@ func show_screen(s: UiScreen) -> void:
 	s.opened()
 	s.queue_redraw()
 	_release()
+	if _resume_t >= 0.0:
+		G.world.time_scale = 1.0         # a world still easing in is stopped by the screen now, not left at half its speed
 	_resume_t = -1.0
 
 
@@ -364,7 +366,7 @@ func toast(text: String) -> void:
 
 
 func on_run_start() -> void:
-	_run_best = Save.best_stage
+	_run_best = G.dir.run_best
 	close_screen()
 	_show_play_ui(true)
 	if hud != null:

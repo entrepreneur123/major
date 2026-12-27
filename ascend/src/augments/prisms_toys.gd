@@ -111,6 +111,7 @@ const TOP_WHIP_R := 42.0            # he is this near to it: he whips it
 const TOP_WHIP_GAP := 0.55
 const TOP_LEAN := 3.0               # rad/s: it leans towards the nearest one
 const TOP_NEXT := 280.0             # off an enemy it jumps to another one this near
+const TOP_KEPT: Array[StringName] = [&"position", &"vel", &"left", &"level", &"turn", &"t", &"since"]     # (a run taken up again)
 
 # 피아노
 const PIANO_EVERY := 3              # every so many skills
@@ -175,6 +176,11 @@ static func apply(id: StringName, p: Player) -> bool:
 		_:
 			return false
 	return true
+
+
+## How many things of one kind are out that `on` holds for: what is on its way when a run is left.
+static func _flying(p: Player, kind: Variant, on: Callable) -> int:
+	return p.world.extras.filter(func(n: Node2D) -> bool: return is_instance_of(n, kind) and not n.dead and on.call(n)).size()
 
 
 ## Swept away with the round, or done (a node lives on to the end of the frame it was freed in).
@@ -625,17 +631,28 @@ class CopyInk extends Node2D:
 
 static func _copycat(p: Player) -> void:
 	var st := CopyState.new()
+	var come := func() -> void:
+		st.copy = Copy.new()
+		st.copy.p = p
+		st.copy.st = st
+		st.copy.inks[0].material = Actor.flat_mat(p.job_accent())
+		st.copy.inks[1].material = Actor.flat_mat(Pal.LIGHT)
+		st.copy.inks[2].material = Ink.mat()
+		st.copy.position = p.position
+		p.world.add_extra(st.copy)
+		st.due.clear()
+	# (the blows he still has to copy; he does it from where the hero stands now)
+	p.keep(&"copycat", func() -> Array:
+		return st.due.map(func(d: Array) -> Array: return [float(d[0]) - G.t, FightSave.foe_num(int(d[1])), d[2], d[3], d[4], d[5]]), func(due: Array) -> void:
+		if _gone(st.copy):
+			come.call()
+		st.due.clear()
+		for d: Array in due:
+			var e := FightSave.foe(int(d[1]))
+			st.due.append([G.t + float(d[0]), e.get_instance_id() if e != null else 0, float(d[2]), d[3], bool(d[4]), int(d[5])]))
 	p.on(&"update", func(_dt: float) -> void:
 		if _gone(st.copy):
-			st.copy = Copy.new()
-			st.copy.p = p
-			st.copy.st = st
-			st.copy.inks[0].material = Actor.flat_mat(p.job_accent())
-			st.copy.inks[1].material = Actor.flat_mat(Pal.LIGHT)
-			st.copy.inks[2].material = Ink.mat()
-			st.copy.position = p.position
-			p.world.add_extra(st.copy)
-			st.due.clear()
+			come.call()
 		if not st.due.is_empty() and G.t >= float(st.due[0][0]):
 			_copy_blow(p, st), PRISM)
 	p.on(&"basic_hit", func(h: Hit, e: Enemy) -> void:
@@ -717,6 +734,13 @@ class GiantState:
 static func _giant(p: Player) -> void:
 	var st := GiantState.new()
 	var g := Prisms.glyph_of(&"giant")
+	p.keep(&"giant", FightSave.take.bind(st, [&"on", &"landed", &"gone", &"foot"], [&"from", &"until"]), func(d: Dictionary) -> void:
+		if p.world.director.phase != Director.Phase.FIGHT:
+			return                       # (a round that begins makes him small again anyway)
+		FightSave.give(d, st, [&"on", &"landed", &"gone", &"foot"], [&"from", &"until"])
+		st.at = p.position
+		if st.on:
+			p.wide = GIANT_WIDE)
 	p.on(&"skill", func(_kind: StringName) -> void:
 		if not st.on:
 			st.from = G.t
@@ -757,7 +781,7 @@ static func _giant(p: Player) -> void:
 		if st.on:
 			_giant_off(p, st), PRISM)
 	p.on(&"pre_hit", func(h: Hit, _e: Enemy) -> void:
-		if st.on and h.src == &"basic":
+		if st.on and h.src == &"basic" and not h.echo:          # (the repeat of a blow carries it already)
 			h.mult *= GIANT_HARD
 			h.flat *= GIANT_HARD
 			Tally.more(h, &"prism:giant", GIANT_HARD), PRISM)
@@ -1267,18 +1291,34 @@ class Rock extends Node2D:
 
 static func _stones(p: Player) -> void:
 	var st := StoneState.new()
+	var lay := func(at: PackedVector2Array) -> void:
+		var s := Steps.new()
+		s.p = p
+		s.st = st
+		s.at = at
+		st.path = s
+		p.world.add_extra(s)
+	p.keep(&"stones", func() -> Array:
+		var on := not _gone(st.path)
+		return [maxf(st.next - G.t, 0.0), Array(st.path.at) if on else [], Array(st.path.on) if on else []], func(a: Array) -> void:
+		st.next = G.t + float(a[0])
+		if not _gone(st.path):
+			st.path.dead = true
+		if (a[1] as Array).is_empty():
+			return
+		# the same four, and he has stood on those he has stood on
+		lay.call(PackedVector2Array(a[1]))
+		for i in STONE_N:
+			if float(a[2][i]) >= 0.0:
+				st.path.on[i] = 0.0
+				st.path.n_on += 1)
 	p.on(&"update", func(_dt: float) -> void:
 		if not _gone(st.path) or G.t < st.next:
 			return
 		var e := p.world.nearest_enemy(p.position)
 		if e == null:
 			return
-		var s := Steps.new()
-		s.p = p
-		s.st = st
-		s.at = _stone_path(p.position, e.position)
-		st.path = s
-		p.world.add_extra(s), PRISM)
+		lay.call(_stone_path(p.position, e.position)), PRISM)
 	p.on(&"stage_start", func(_stage: int) -> void: st.next = G.t + 0.4, PRISM)
 
 
@@ -1444,6 +1484,17 @@ static func _top_wants(k: Top, at: Vector2, reach: float) -> Enemy:
 
 static func _top(p: Player) -> void:
 	var own: Array = [null]
+	p.keep(&"top", func() -> Dictionary:
+		return FightSave.take(own[0], TOP_KEPT) if not _gone(own[0]) and (own[0] as Top).fall < 0.0 else {}, func(d: Dictionary) -> void:
+		if not _gone(own[0]):
+			own[0].dead = true
+		if d.is_empty():
+			return
+		var k := Top.new()
+		k.p = p
+		FightSave.give(d, k, TOP_KEPT)
+		own[0] = k
+		p.world.add_extra(k))
 	p.on(&"skill", func(_kind: StringName) -> void:
 		Prisms._pulse(p, &"top")
 		if not _gone(own[0]) and (own[0] as Top).fall < 0.0:
@@ -1617,7 +1668,8 @@ static func _piano(p: Player) -> void:
 		k.position = k.goal
 		p.world.add_extra(k)
 		Prisms._pulse(p, &"piano"), PRISM)
-	p.keep(&"piano", func() -> float: return st.n, func(v: float) -> void:
+	# (one that is still falling when the run is left: the next one falls at once)
+	p.keep(&"piano", func() -> float: return float(PIANO_EVERY) if _flying(p, Piano, func(k: Piano) -> bool: return not k.down) > 0 else float(st.n), func(v: float) -> void:
 		st.n = clampi(roundi(v), 0, PIANO_EVERY)
 		p.set_buff(&"prism_piano", g, Prisms.HOLD, st.n))
 
@@ -1729,6 +1781,7 @@ static func _rocket(p: Player) -> void:
 		if n > 0:
 			add.call(mini(n, 3)), PRISM)
 	p.on(&"stage_start", func(_stage: int) -> void: st.bite.clear(), PRISM)
+	p.keep(&"rocket_bite", func() -> Dictionary: return FightSave.nums(st.bite), func(d: Dictionary) -> void: st.bite = FightSave.ids(d))
 	p.on(&"update", func(_dt: float) -> void:
 		for i in range(st.out.size() - 1, -1, -1):
 			if _gone(st.out[i]):
@@ -1743,7 +1796,8 @@ static func _rocket(p: Player) -> void:
 			p.world.add_extra(k)
 			ToysLook.fx_rocket_in(p, k.position)
 			Prisms._sfx(p, &"fuse", 0.4, 1.3), PRISM)
-	p.keep(&"rocket", func() -> float: return st.owed * 100.0 + st.kills, func(v: float) -> void:
+	# (one that is in the air when the run is left stands there again)
+	p.keep(&"rocket", func() -> float: return (st.owed + _flying(p, Firework, func(k: Firework) -> bool: return k.up >= 0.0)) * 100.0 + st.kills, func(v: float) -> void:
 		for q: Variant in st.out:
 			if not _gone(q):
 				q.dead = true
@@ -1881,6 +1935,24 @@ static func _rope_trips(e: Enemy, d: Vector2) -> void:
 
 static func _rope(p: Player) -> void:
 	var own: Array = [null]
+	p.keep(&"rope", func() -> Array:
+		if _gone(own[0]):
+			return []
+		var k: Tie = own[0]
+		return [k.ids.map(func(id: int) -> int: return FightSave.foe_num(id)), k.t, k.tug, k.goal], func(a: Array) -> void:
+		var on: Array[Enemy] = []
+		for n: int in (a[0] if a.size() == 4 else []):
+			if FightSave.foe(n) != null:
+				on.append(FightSave.foe(n))
+		if on.is_empty():
+			return
+		var k := _tie(p, on)
+		k.t = float(a[1])
+		k.tug = float(a[2])
+		k.goal = a[3]
+		for i in on.size():
+			k.trip[i] = maxf(k.trip[i], k.t + 0.15)
+		own[0] = k)
 	p.on(&"skill", func(_kind: StringName) -> void:
 		if not _gone(own[0]):
 			# the old one is pulled tight first
@@ -1892,8 +1964,6 @@ static func _rope(p: Player) -> void:
 		var first := p.world.nearest_enemy(p.position)
 		if first == null:
 			return
-		var k := Tie.new()
-		k.p = p
 		var got: Array[Enemy] = [first]
 		while got.size() < ROPE_MANY:
 			# always the one nearest to the last, but none far from the first
@@ -1901,14 +1971,7 @@ static func _rope(p: Player) -> void:
 			if e == null or e.position.distance_to(first.position) > ROPE_REACH:
 				break
 			got.append(e)
-		for i in got.size():
-			k.ids.append(got[i].get_instance_id())
-			k.at.append(got[i].position)
-			k.wide.append(got[i].radius)
-			k.high.append(got[i].body_h * 0.46)
-			k.trip.append(ROPE_THROW + 0.15 + 0.2 * i)
-		own[0] = k
-		p.world.add_extra(k)
+		own[0] = _tie(p, got)
 		Prisms._pulse(p, &"rope")
 		Prisms._sfx(p, &"swing_2", 0.6, 1.3, true), PRISM)
 	p.on(&"hit", func(h: Hit, e: Enemy) -> void:
@@ -1937,6 +2000,20 @@ static func _rope(p: Player) -> void:
 				s.melee = false
 				s.origin = from
 				p.world.hit_one(q, s)), PRISM)
+
+
+## The rope round these, thrown just now.
+static func _tie(p: Player, got: Array[Enemy]) -> Tie:
+	var k := Tie.new()
+	k.p = p
+	for i in got.size():
+		k.ids.append(got[i].get_instance_id())
+		k.at.append(got[i].position)
+		k.wide.append(got[i].radius)
+		k.high.append(got[i].body_h * 0.46)
+		k.trip.append(ROPE_THROW + 0.15 + 0.2 * i)
+	p.world.add_extra(k)
+	return k
 
 
 static func _rope_bonk(p: Player, k: Tie) -> void:

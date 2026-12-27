@@ -59,7 +59,7 @@ const FORMS: Array[Dictionary] = [
 	{
 		"id": &"bolt", "name": "번개의 마법사", "title": "번개", "script": "res://src/jobs/mage_bolt.gd",
 		"tagline": "빠르게 쏘고, 번개가 옆의 적으로 튄다.",
-		"lines": ["평타가 빨라지고 가까운 적 셋에게 튄다. 튈 때마다 약해진다", "메아리는 하늘에서 벼락으로 떨어진다", "스킬 · 번개 폭풍: 잠시 동안 주변 적에게 벼락이 쏟아진다"],
+		"lines": ["평타가 빨라지고 적 서너 명에게 튄다. 튈 때마다 약해진다", "메아리는 하늘에서 벼락으로 떨어진다", "스킬 · 번개 폭풍: 잠시 동안 주변 적에게 벼락이 쏟아진다"],
 		"icon": &"mage_bolt", "accent": Pal.MAGE_BOLT, "tags": "속사 / 연쇄",
 	},
 ]
@@ -379,6 +379,10 @@ func equip(p: Player) -> void:
 	_tip_live = false
 	_charge = 0.0
 	p.on(&"basic_connect", _on_connect, &"job")
+	p.keep_vars(&"mage", self, [&"_echo_n", &"_echo_side", &"_landed", &"_landed_i"])
+	p.keep(&"mage_form", func() -> Dictionary: return _form.keep() if _form != null else {}, func(d: Variant) -> void:
+		if _form != null:
+			_form.take_back(d))
 
 
 func basic(_p: Player, idx: int) -> Dictionary:
@@ -869,10 +873,12 @@ func _legacy(p: Player, which: StringName) -> void:
 			echo_mult = 0.6
 			_echo_n = 0
 			p.on(&"basic_connect", _on_connect, &"legacy")
+			p.keep_vars(&"mage_leg_echo", self, [&"_echo_n", &"_echo_side"])
 		&"fan":
 			echo_mult = LEG_FAN_MULT
 			_leg_n = 0
 			p.on(&"basic_swing", _leg_swing, &"legacy")
+			p.keep_vars(&"mage_leg_fan", self, [&"_leg_n"])
 		&"blast":
 			_leg_build(p)
 			p.on(&"draw_front", _leg_draw_orb, &"legacy")
@@ -962,6 +968,7 @@ func _sk_land(p: Player) -> void:
 	var cast := p.cast_id
 	_sk_fall(p, _sk_to, 1.0, cast)
 	if _tr_again > 0.0:
+		p.aloft(&"skill", Form.AGAIN_WAIT + SK_T_LAND, _tr_again / (1.0 + _tr_again))
 		G.world.defer(Form.AGAIN_WAIT, func() -> void: _sk_second(p, cast))
 
 
@@ -1034,7 +1041,7 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"echo_cd", "name": "메아리 충전", "group": "유", "build": "스킬", "rarity": Rarity.EPIC,
 			"desc": "메아리마다 스킬 쿨타임 -1초",
-			"detail": "메아리가 나가는 순간 줄어든다. 아무리 줄여도 마력 폭발과 얼음 기둥은 3.6초, 불덩이와 번개 폭풍은 3.2초가 걸린다.",
+			"detail": "메아리가 나가는 순간 줄어든다. 마력 폭발과 얼음 기둥은 9초, 불덩이와 번개 폭풍은 8초가 기본이다.",
 		},
 	]
 

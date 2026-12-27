@@ -676,3 +676,20 @@ func _fx_bounce() -> void:
 	G.fx.dust(position + before * 14.0, 5, 140.0, _dir[_leg])
 	G.fx.shake(0.12)
 	Sfx.play(&"jump_land", 0.8, 1.3)
+
+
+# ---- a run left and taken up again (Enemy.keep) ----
+
+const KEPT: Array[StringName] = [&"_way_round", &"no_flinch"]
+const KEPT_T: Array[StringName] = [&"_cd_until", &"_stop_until"]            # (moments)
+
+
+func keep() -> Dictionary:
+	var d := FightSave.take(self, KEPT, KEPT_T)
+	keep_after(d, [&"belly", &"flip"])
+	return d
+
+
+func take_back(d: Dictionary) -> void:
+	FightSave.give(d, self, KEPT, KEPT_T)
+	back_after(d)

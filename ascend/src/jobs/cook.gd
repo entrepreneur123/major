@@ -429,11 +429,13 @@ func _build_actions() -> void:
 		"iframes": [0.0, SK_T2], "armor": [0.0, 0.86], "cancel": 0.86, "blend": 0.034, "lunge": {"from": SK_T1 * 0.84, "to": SK_T1, "dist": 26.0, "stop": 44.0},
 		"on_start": _toss_start,
 		"events": [{"t": 0.05, "fn": _toss_drag}, {"t": SK_T1 - 0.03, "fn": _snd_shove}, {"t": SK_T1, "fn": _toss_up}, {"t": SK_T2, "fn": _toss_down}],
+		"strikes": [SK_T1, SK_T2],
 	}
 	_act_toss2 = {
 		"id": &"cook_toss", "kind": &"skill", "dur": SK2_DUR, "aspd": false, "clip": C_TOSS2, "move": 0.0, "aim_range": 250.0, "aim_pose": 0.15, "aim_back": 1.0,
 		"iframes": [0.0, SK2_T3], "armor": [0.0, 0.9], "cancel": 0.9, "blend": 0.034, "lunge": {"from": SK2_T1 * 0.84, "to": SK2_T1, "dist": 26.0, "stop": 44.0},
 		"on_start": _toss_start,
+		"strikes": [SK2_T1, SK2_T2, SK2_T3],
 		"events": [{"t": 0.036, "fn": _toss_drag}, {"t": SK2_T1 - 0.022, "fn": _snd_shove}, {"t": SK2_T1, "fn": _toss_up}, {"t": SK2_T2, "fn": _toss_again},
 			{"t": SK2_T3, "fn": _toss_down}],
 	}
@@ -453,6 +455,8 @@ func equip(p: Player) -> void:
 	p.on(&"pre_hurt", _on_pre_hurt, &"job")
 	p.on(&"stage_start", _on_stage_start, &"job")
 	p.keep(&"cook_pan", _pack_heat, _set_heat)
+	p.keep_vars(&"cook_guard", self, [], [&"_guard_until"])
+	p.keep(&"cook_burns", _pack_burns, _set_burns)
 
 
 func basic(_p: Player, step: int) -> Dictionary:
@@ -587,6 +591,24 @@ func _pack_heat() -> float:
 func _set_heat(v: float) -> void:
 	_heat = 0 if v >= 100.0 else int(v)
 	_hot_until = G.t + v - 100.0 if v > 100.0 else -1.0
+
+
+## ... and whom his fire is on.
+func _pack_burns() -> Array:
+	var out: Array = []
+	for b in _burns:
+		if is_instance_valid(b.e):
+			out.append([FightSave.foe_num(b.e.get_instance_id()), b.left, b.next - FightSave.now])
+	return out
+
+
+func _set_burns(list: Array) -> void:
+	for a: Array in list:
+		var e := FightSave.foe(int(a[0]))
+		if e != null:
+			_ignite(e)
+			_burns[-1].left = int(a[1])
+			_burns[-1].next = G.t + float(a[2])
 
 
 func _on_stage_start(_stage: int) -> void:
@@ -1066,10 +1088,12 @@ func _legacy_on(p: Player, which: StringName) -> void:
 			p.off_owner(&"legacy_cook_heat")
 			p.on(&"basic_hit", _on_basic_hit, &"legacy_cook_heat")
 			p.keep(&"cook_pan", _pack_heat, _set_heat)
+			p.keep(&"cook_burns", _pack_burns, _set_burns)
 		&"smack":
 			_leg_n = 0
 			p.off_owner(&"legacy_cook_smack")
 			p.on(&"basic_swing", _leg_swing, &"legacy_cook_smack")
+			p.keep_vars(&"cook_smack", self, [&"_leg_n"])
 		&"toss":
 			p.set_sub_skill("볶기", LEG_TOSS_CD, _leg_toss_cast, &"sub_toss")
 
@@ -1126,6 +1150,7 @@ func _leg_toss_cast(p: Player) -> Dictionary:
 		"aim_range": 220.0, "aim_pose": 0.1, "cancel": 0.88, "armor": [0.0, 0.88], "lunge": {"from": 0.16, "to": LEG_TOSS_T1, "dist": 26.0, "stop": 44.0},
 		"on_start": _leg_toss_start,
 		"events": [{"t": LEG_TOSS_T1 - 0.03, "fn": _snd_shove}, {"t": LEG_TOSS_T1, "fn": _leg_toss_up}, {"t": LEG_TOSS_T2, "fn": _leg_toss_down}],
+		"strikes": [LEG_TOSS_T1, LEG_TOSS_T2],
 	}
 
 

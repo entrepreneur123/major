@@ -21,6 +21,8 @@ var lift: float                     # px a foot is lifted
 var loose: float = 1.0              # how much head and arms trail behind and swing on
 var chin: float = 0.0               # px from his neck to the middle of the drawn head (0 = where the hero's own head would be)
 var frog: bool = false              # the back knee points backwards: he squats between his knees
+var foot_f := Vector2.ZERO          # px each foot is held off its place on the floor (one leg drawn up, a stamp, a hop): from open() to close()
+var foot_b := Vector2.ZERO
 var sw: float = 0.0                 # -1 … 1: the front leg is behind … ahead (arms go the other way)
 var up := Vector2.UP                # the head: which way is up, which way it looks, and where its middle is
 var fw := Vector2.RIGHT
@@ -39,6 +41,8 @@ static var HIT_BACK: PackedFloat32Array = _delta({
 
 var _mo := Rig.Motion.new()
 var _from := Rig.new_pose()
+var _jolt := Lag.new(4.5, 0.3)
+var _hurt_to: float = -9.0
 var _key: StringName = &"-"
 var _key_at: float = 0.0
 var _at: float = -1.0
@@ -73,6 +77,8 @@ func open(e: Enemy, key: StringName) -> void:
 		_key = key
 	since = now - _key_at
 	sw = 0.0
+	foot_f = Vector2.ZERO
+	foot_b = Vector2.ZERO
 	if Kit.mo != null:
 		var d := Kit.foot(1, 2, spread, stride, lift) - Kit.foot(0, 2, spread, stride, lift) - Vector2(spread, 0.0)
 		sw = clampf(d.dot(Vector2(Kit.mo.dir.x * Kit.side, Kit.mo.dir.y)) / stride, -1.0, 1.0) * Kit.mo.gait
@@ -94,10 +100,24 @@ func suffer(e: Enemy) -> float:
 	if e.stagger_t <= 0.0 or e.state != &"idle":
 		return 0.0
 	var k := Mx.ease(Mx.E.OUT_QUAD, minf(e.stagger_t / Enemy.FLINCH_TIME, 1.0))
-	var d := HIT_BACK if e.push.x * e.facing > 40.0 else HIT
+	var d := HIT_BACK if e.hurt_dir.x * e.facing > 0.2 else HIT      # (where the blow came from: the push is over before he is)
 	for i in Rig.N:
 		want[i] += d[i] * k
 	return k
+
+
+## A blow that cannot stop what he is doing (he is aiming, he is winding up) still goes through him: his back gives way to it, the head
+## comes after, and both swing back once. After suffer(), which has the flinch and the stun. `most` = degrees.
+func jolt(e: Enemy, most: float = 16.0) -> void:
+	if e.preview or e.dying_t >= 0.0:
+		return
+	if e.hurt_until > _hurt_to + 0.001:
+		_hurt_to = e.hurt_until
+		if e.stagger_t <= 0.0:
+			_jolt.v = 42.0 if e.hurt_dir.x * e.facing > 0.2 else -42.0
+	var x := _jolt.to(0.0, dt)
+	want[Rig.TORSO] += x * most
+	want[Rig.HEAD] -= x * most * 1.2
 
 
 ## `hip` px of the floor to his hip (0 = the pose's own legs), `rise` px the walk lifts it in the middle of a step, `fade` seconds a new
@@ -118,6 +138,7 @@ func close(hip: float, rise: float = 3.0, fade: float = 0.08, lean: float = 1.5)
 		shown[Rig.ROOT_Y] = Rig.STAND_H - h
 		for i in 2:
 			var f := Kit.foot(1 - i, 2, spread, stride, lift) / size
+			f += (foot_f if i == 0 else foot_b) / size
 			var hx := shown[Rig.ROOT_X] + (shown[Rig.HIPS] if i == 0 else -shown[Rig.HIPS])
 			var turn := -1.0 if frog and i == 1 else 1.0
 			Rig.leg_ik(shown, i == 0, (f.x - hx) / legs * turn, (h + f.y) / legs, 0.2)

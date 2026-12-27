@@ -254,6 +254,10 @@ static func _broke(_landed: bool, at: Vector2) -> void:
 	G.fx.ring(at, 8.0, THROW_R, 0.16, Pal.DARK, 4.0)
 
 
+func warning() -> bool:
+	return super() or _air.any(func(row: Array) -> bool: return row[1] != null)
+
+
 ## A gourd flies after the one it is for; it is gone when that one is, and a circle and its gourd are one thing.
 func _watch_air() -> void:
 	var k := _air.size() - 1
@@ -301,6 +305,7 @@ static func _drink(w: World, e: Enemy) -> void:
 func _sit() -> void:
 	_rest_from = G.t
 	rest_until = G.t + REST
+	_tired_at = rest_until + TIRE_EVERY      # (a stun that outlasts the rest does not make him sit twice)
 	set_state(&"rest")
 	Sfx.play(&"jump_land", 0.3, 0.7)
 	G.fx.dust(position, 3)
@@ -329,7 +334,7 @@ func _fumble() -> void:
 ## it is the one thing his round teaches. (A burn or a poison does not: that would be luck.)
 func apply_hit(h: Hit) -> void:
 	super.apply_hit(h)
-	if state == &"aim" and not dead and h.src != &"dot":
+	if state == &"aim" and not dead and not h.quiet():
 		_fumble()
 		set_state(&"idle")
 
@@ -450,3 +455,18 @@ static func _fx_plus(e: Enemy, i: int) -> void:
 		var side := -1.0 if (i + k) % 2 == 0 else 1.0
 		G.fx.play(A_PLUS, c + Vector2(side * r * (0.7 + 0.25 * float(k)), -10.0 - 13.0 * float(i % 3) - 9.0 * float(k)), Vector2.RIGHT, Kit.PIC * (1.0 - 0.18 * float(k)), 0.42,
 				{"follow": e, "hand": (i + k) % 3, "col": Pal.DARK})
+
+
+# ---- a run left and taken up again (Enemy.keep) ----
+
+const KEPT: Array[StringName] = [&"_born", &"_alone"]
+const KEPT_T: Array[StringName] = [&"rest_until", &"_rest_from", &"_next_heal", &"_next_throw", &"_tired_at"]            # (moments)
+
+
+func keep() -> Dictionary:
+	var d := FightSave.take(self, KEPT, KEPT_T)
+	return d
+
+
+func take_back(d: Dictionary) -> void:
+	FightSave.give(d, self, KEPT, KEPT_T)

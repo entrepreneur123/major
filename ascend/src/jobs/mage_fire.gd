@@ -122,6 +122,14 @@ static func burn(e: Enemy, n: int) -> void:
 		e.add_stack(BURN, n, BURN_MAX, BURN_DUR)
 
 
+func keep() -> Dictionary:
+	return FightSave.take(self, [&"_burn_t"])
+
+
+func take_back(d: Variant) -> void:
+	FightSave.give(d, self, [&"_burn_t"])
+
+
 func tick(_p: Player, dt: float) -> void:
 	_burn_t -= dt
 	if _burn_t > 0.0:
@@ -275,6 +283,7 @@ func _sk_land(p: Player) -> void:
 	var cast := p.cast_id
 	_sk_fall(_sk_to, 1.0, cast)
 	if again > 0.0:
+		p.aloft(&"skill", AGAIN_WAIT + SK_T_LAND, again / (1.0 + again))
 		G.world.defer(AGAIN_WAIT, func() -> void: _sk_second(p, cast))
 
 

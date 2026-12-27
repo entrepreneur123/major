@@ -319,130 +319,452 @@ func on_death(_h: Hit) -> void:
 	Sfx.play(&"ui_ready", 0.7)
 
 
-func keep() -> Dictionary:
-	if not _loot:
-		return {}
-	return {"dare": _dare_at - G.t, "since": _since_theft(), "breath": _breath, "pant": maxf(_pant_until - G.t, 0.0)}
-
-
-func take_back(d: Dictionary) -> void:
-	_loot = true
-	_due = -1.0                              # (his cooldown is put back by the save itself)
-	_dare_at = G.t + float(d.get("dare", 0.0))
-	_last_theft = G.t - float(d.get("since", 0.0))
-	_breath = float(d.get("breath", RUN))
-	_pant_until = G.t + float(d.get("pant", 0.0))
-	_head = (position - world.player.position).angle()
-	_want = _head
-
-
 # ======== LOOK ========
-# A bean bent over thin legs. The body is a drawing per mood of his (on tiptoe, running, pouncing, out of breath, on his face), the
-# legs are drawn by code from the way he really goes, the sack hangs from his shoulder and swings after him. Full of somebody's
-# skill it is fat, and the skill twinkles on it.
+# A bean bent over thin legs. Drawn are his body (three faces), his cap, his hands, his sack; legs and arms are lines the game bends,
+# and everything he has on him hangs on springs (_ease_in): the body goes first, then the hands, then the sack, and the cap when it likes.
+#   sneaks    on bent knees, each foot lifted high and set down on its toes; the paws in front of him tread the air along with them
+#   waits     rubs his hands; goes up on his toes and looks from under his hand what there is to get
+#   wind-up   down with his hands to his chest, then up and back over his heels, ten fingers over his head; sinks, tips ...
+#   pounce    ... and flies at him flat, arms first
+#   missed    on his belly: one leg comes down, then the other, and last of all his cap. He looks up: nobody. Up again, seat first
+#   runs      with his knees up to his chin, one hand on the sack, which hops after him; out of breath his tongue hangs out
+#   spent     brakes on his heels, and doubles up over his knees
+# Full of somebody's skill the sack is fat, and the skill twinkles on it.
 
-static var A_SNEAK := Brush.art(&"foes", &"thief")
-static var A_RUN := Brush.art(&"foes", &"thief_run")
-static var A_GRAB := Brush.art(&"foes", &"thief_grab")
-static var A_PANT := Brush.art(&"foes", &"thief_pant")
-static var A_FLOP := Brush.art(&"foes", &"thief_flop")
+static var A_BODY := Brush.art(&"foes", &"thief")          # 0 grins, 1 with all his teeth, 2 the tongue out; it stands on his hip
+static var A_CAP := Brush.art(&"foes", &"thief_cap")
+static var A_HAND := Brush.art(&"foes", &"thief_hand")     # 0 a paw, 1 wants something
+static var A_FLOP := Brush.art(&"foes", &"thief_flop")     # 0 flat on his face, 1 looks up
 static var A_SACK := Brush.art(&"foes", &"thief_sack")
 static var A_STAR := Brush.art(&"foes", &"thief_star")
-const PEEK_EVERY := 3.4          # seconds: standing about, he goes right up on his toes and looks what there is to get
+const HABIT_EVERY := 3.4         # seconds: standing about, he rubs his hands, or goes up on his toes and looks what there is to get
+const SHOULDER := Vector2(3.0, -17.0)
+const NECK := Vector2(-9.0, -28.0)       # where the sack lies on his back
+const CAP_AT := Vector2(2.0, -36.4)
+const EYES_AT := Vector2(10.6, -32.0)
+const BONE := 13.0               # thigh and shin, each
+const CAP_G := 430.0             # px/s²: slow enough to be seen
+const RISE_T := 0.17             # the last of lying there: he gets his knees under him
+
+enum { HIP_X, HIP_Y, TURN, GIVE, NEAR_X, NEAR_Y, FAR_X, FAR_Y, SACK_X, SACK_Y, SPRINGS }
+static var _pt := PackedVector2Array()
+static var _elbow := PackedVector2Array()
+var _late := PackedFloat32Array()        # what comes late: where each is, and how fast it goes
+var _late_at: float = -9.0
+var _late_dt: float = -1.0
+var _toe_a: Vector2                      # his two feet for this drawing: the toes, and how far the heel is up
+var _toe_b: Vector2
+var _heel_a: float = 0.0
+var _heel_b: float = 0.0
+var _cap_h: float = 0.0                  # how high his cap is over the floor, how fast it rises, and how high his head was under it
+var _cap_v: float = 0.0
+var _brow: float = 0.0
+var _hit_seen: float = -9.0
+var _flown: bool = false                 # the cap has left his head for this fall
+
+
+## He goes round on his heel: a bean is as deep as it is wide, so it never gets thin as a card.
+func face_w() -> float:
+	var w := super.face_w()
+	return signf(w) * lerpf(0.55, 1.0, absf(w))
 
 
 func draw_body() -> void:
 	Kit.begin(self)
 	var live := dying_t < 0.0 and not preview
-	var free := live and stagger_t <= 0.0 and stun_t <= 0.0
+	_late_dt = G.t - _late_at if not preview else -1.0
+	if _late_dt > 0.25 or _late.is_empty():
+		_late.resize(SPRINGS * 2)
+		_late_dt = -1.0
+		_cap_h = 0.0
+		_cap_v = 0.0
+	_late_at = G.t
+	if live and hurt_until > _hit_seen + 0.02:
+		_hit_seen = hurt_until
+		if hurt_until > G.t:
+			# a blow goes through him: the bean bends over it, the hands fly up, the cap hops
+			_late[TURN * 2 + 1] += 11.0 * hurt_dir.x * Kit.side
+			_late[NEAR_Y * 2 + 1] -= 420.0
+			_late[FAR_Y * 2 + 1] -= 520.0
+			_cap_v = maxf(_cap_v, 105.0)
 	if live and G.t < _flop_until:
-		# the sack has flown on ahead of him, he has not let go of it
-		var lay := FLOP - (_flop_until - G.t)
-		var over := smoothstep(0.0, 0.16, lay)
-		_sack(Vector2(lerpf(2.0, 43.0, over), lerpf(-34.0, -18.0 if _loot else -9.0, over)), _hang)
-		# he bounces once, lies there, and near the end he gathers himself
-		var up := smoothstep(FLOP - 0.22, FLOP, lay)
-		Kit.pic(self, A_FLOP, 0, 0, Vector2(4.0, -7.0 * maxf(0.0, sin(clampf(lay / 0.2, 0.0, 1.0) * PI))), Kit.stretch(-0.14 * Kit.spring(lay, 3.6, 6.0) + 0.16 * up), Kit.recoil(self), -0.06 * up)
+		_draw_flop(FLOP - (_flop_until - G.t))
 		return
-	if free and state == &"windup" and _tele != null:
+	_flown = false
+	var hip := Vector2(-3.0, -20.0)
+	var turn := 0.16
+	var give := 0.0
+	var face := 0
+	var near := Vector2(16.0, 8.0)           # his hands, from the shoulder
+	var far := Vector2(25.0, 0.0)
+	var open := false
+	var quick := 420.0
+	var back := 380.0                        # how fast his back follows
+	var blind := false
+	if live and stun_t > 0.0:
+		# a bean in the wind, and everything that hangs on it hangs
+		var w := G.t * 4.4 + Kit.phase
+		_stand(9.0, 34.0, 10.0, 0.0)
+		hip = Vector2(-3.0 + 2.5 * sin(w), -17.0)
+		turn = 0.28 + 0.26 * sin(w)
+		near = Vector2(5.0 - 6.0 * sin(w - 0.8), 15.0)
+		far = Vector2(12.0 - 6.0 * sin(w - 1.1), 13.0)
+		face = 2
+	elif live and stagger_t > 0.0:
+		_stand(9.0, 34.0, 10.0, 0.4)
+		turn = 0.16 + 0.34 * signf(hurt_dir.x * Kit.side)
+		near = Vector2(22.0, -13.0)
+		far = Vector2(29.0, -20.0)
+		open = true
+	elif live and state == &"windup" and _tele != null:
 		var w := _tele.frac()
-		var up := Mx.ease(Mx.E.OUT_BACK, clampf(w / 0.35, 0.0, 1.0))
-		# up and back, further and further, the fingers itch; at the very end he sinks into his knees
-		var load := smoothstep(0.3, 1.0, w)
-		var sink := smoothstep(0.72, 1.0, w)
-		var itch := sin(G.t * 74.0) * 1.1 * smoothstep(0.35, 0.7, w)
-		_sack(Vector2(-24.0 - 3.0 * load, -36.0 + 4.0 * sink), _hang)
-		_legs(-5.0, 9.0, -14.0 + 4.0 * sink, 16.0, 8.0, 0.0)
-		Kit.pic(self, A_GRAB, 0, 0, Vector2(itch - 4.0 * up - 2.0 * load, 1.0 + 3.0 * sink), Kit.stretch(0.1 * up - 0.13 * sink), 0.0, -0.46 * up - 0.15 * load)
-		_eyes(13.0, -30.0)
-		return
-	if free and state == &"grab":
-		_sack(Vector2(-22.0, -30.0), _hang)
-		_leg(Vector2(-10.0, -13.0), Vector2(-25.0, -4.0), 0.5)
-		_leg(Vector2(-2.0, -13.0), Vector2(-12.0, 0.0), 0.3)
-		Kit.pic(self, A_GRAB, 0, 0, Vector2(6.0, 1.0), Kit.stretch(-0.16 + 0.1 * clampf(st / LUNGE_T, 0.0, 1.0)), 0.0, 0.1)
-		_eyes(13.0, -30.0)
-		return
-	if live and G.t < _pant_until and stagger_t <= 0.0:
+		var itch := sin(G.t * 66.0)
+		face = 1
+		open = w > 0.12
+		if w < 0.15:
+			# down, and his hands to his chest
+			_stand(11.0, 34.0, 8.0, 0.2)
+			hip = Vector2(-5.0, -12.0)
+			turn = 0.6
+			near = Vector2(14.0, 5.0)
+			far = Vector2(19.0, 3.0)
+			back = 900.0
+			quick = 900.0
+		elif w < 0.8:
+			# up over him, further and further back, the fingers itch
+			var u := smoothstep(0.15, 0.8, w)
+			_stand(13.0, 34.0, 8.0, 0.55 * u)
+			hip = Vector2(-7.0 - 4.0 * u, -21.0 - 2.0 * u)
+			turn = -0.3 - 0.24 * u
+			near = Vector2(27.0 - 2.0 * u, -7.0 - 7.0 * u - 1.6 * itch * u)
+			far = Vector2(29.0 - 4.0 * u, -19.0 - 8.0 * u + 1.6 * itch * u)
+			give = 0.05 + 0.04 * u
+		else:
+			# into his knees; the head tips first
+			var u := smoothstep(0.8, 1.0, w)
+			_stand(13.0, 34.0, 8.0, 0.8)
+			hip = Vector2(-9.0 + 4.0 * u, -12.0)
+			turn = -0.34 + 0.75 * u * u
+			near = Vector2(23.0 - 5.0 * u, -19.0 - 1.6 * itch)
+			far = Vector2(23.0 - 3.0 * u, -31.0 + 1.6 * itch)
+			give = -0.12
+			back = 1100.0
+	elif live and state == &"grab":
+		# flat through the air, hands first, the legs did the pushing
+		var u := clampf(st / LUNGE_T, 0.0, 1.0)
+		hip = Vector2(-9.0, -17.0 - 9.0 * sin(u * PI))
+		turn = 1.02 + 0.3 * u
+		give = 0.17 - 0.12 * u
+		near = Vector2(35.0, 9.0)
+		far = Vector2(38.0, 0.0)
+		face = 1
+		open = true
+		quick = 5000.0
+		back = 5000.0
+		_toe_a = hip + Vector2(-26.0, 4.0 - 8.0 * u)
+		_toe_b = hip + Vector2(-20.0, 11.0 - 6.0 * u)
+		_heel_a = -0.6
+		_heel_b = -0.6
+	elif live and G.t < _pant_until:
 		var s := PANT - (_pant_until - G.t)
-		# hands on his knees; the gasps get slower and smaller
+		# the gasps get slower and smaller
 		var gasp := sin(s * (16.5 - 3.4 * s)) * (1.0 - 0.45 * s / PANT)
-		_sack(Vector2(-30.0, -34.0 if _loot else -26.0), _hang)
-		_legs(-10.0, 8.0, -14.0, 14.0, 6.0, 0.0, 8.0 * smoothstep(0.0, 0.16, s))
-		Kit.pic(self, A_PANT, 0, 0, Vector2.ZERO, Kit.stretch(0.07 * gasp), Kit.recoil(self), -0.05 + 0.05 * gasp)
-		_eyes(14.4, -19.0, Kit.SHUT if Kit.mood == Kit.CALM else Kit.AUTO)
-		if not Kit.solid:
-			for i in 2:
-				# sweat, thrown off with every gasp
-				var u := fposmod(s * 2.4 + 0.5 * float(i), 1.0)
-				var o := Kit.on(4.0, -40.0) + Vector2.from_angle(-1.9 + 0.9 * float(i)) * (6.0 + 15.0 * u)
-				Ink.stroke(self, o, o + Vector2.from_angle(-1.9 + 0.9 * float(i)) * 6.0 * (1.0 - u), 3.4 * (1.0 - 0.6 * u), Kit.line)
-		return
-	if free and state == &"flee":
-		_legs(-10.0, 8.0, -19.0, 30.0, 12.0, 0.4)
-		var r := Kit.gait(5.0, 0.07)
-		_sack(Vector2(-19.0, -39.0 - r.x), _hang)
-		Kit.pic(self, A_RUN, 0, Kit.boil(2, 7.0), Vector2(0.0, -5.0 - r.x), Kit.stretch(0.016 * (r.x - 2.0)), Kit.recoil(self), r.y)
-		_eyes(10.0, -39.0)
-		return
-	# on tiptoe: long careful steps, the body dips into every one of them. Standing, he now and then goes up to see over things
-	var peek := 0.0
-	if free and mo.gait < 0.5:
-		var q := fposmod(Kit.t + Kit.phase * 2.0, PEEK_EVERY)
-		peek = smoothstep(0.0, 0.22, q) * (1.0 - smoothstep(0.75, 0.95, q)) * (1.0 - mo.gait * 2.0)
-	_legs(-5.0, 8.0, -14.0 - 6.0 * peek, 18.0, 9.0, 0.75 + 0.25 * peek)
-	var g := Kit.gait(3.4, 0.06)
-	_sack(Vector2(-17.0, -35.0 - g.x - 6.0 * peek), _hang)
-	Kit.pic(self, A_SNEAK, 0, Kit.boil(2), Vector2(0.0, -g.x - 6.0 * peek), Kit.breathe(0.03, 3.0) * Kit.stretch(0.09 * peek), Kit.recoil(self), g.y + 0.09 * peek)
-	_eyes(8.0, -45.0)
+		if s < 0.15:
+			# he brakes on his heels
+			_stand(12.0, 34.0, 8.0, 0.0, 10.0)
+			hip = Vector2(-8.0, -16.0)
+			turn = -0.28
+			near = Vector2(24.0, -10.0)
+			far = Vector2(28.0, -18.0)
+			open = true
+			back = 900.0
+		else:
+			# hands on his knees; at the end he straightens up, one vertebra after the other
+			var up := smoothstep(PANT - 0.26, PANT, s)
+			_stand(13.0, 34.0, 8.0, 0.0, 3.0)
+			hip = Vector2(-12.0 + 5.0 * up, -19.0 - 2.0 * gasp - 1.0 * up)
+			turn = 0.84 - 0.13 * gasp - 0.36 * up
+			give = 0.05 * gasp
+			near = Vector2(4.0, -11.0) - (hip + SHOULDER.rotated(turn))
+			far = Vector2(11.0, -12.0) - (hip + SHOULDER.rotated(turn))
+			face = 2
+			blind = gasp > -0.3
+	elif live and state == &"flee":
+		var tired := smoothstep(0.75, 0.15, _breath)
+		_stand(10.0, 50.0, 15.0, 0.5)
+		var r := Kit.gait(6.5, 0.05)
+		var s := _stride(50.0)
+		hip = Vector2(-7.0, -19.0 - r.x + 2.0 * tired)
+		turn = 0.46 + r.y + 0.2 * tired
+		give = 0.012 * (r.x - 3.0)
+		near = Vector2(15.0 * s + 11.0, 11.0 - 9.0 * absf(s)).lerp(Vector2(8.0, 14.0), tired * 0.7)
+		far = NECK.rotated(turn) - SHOULDER.rotated(turn)
+		quick = 900.0
+		face = 2 if tired > 0.3 else 0
+	else:
+		var g := mo.gait if live else 0.0
+		var habit := -1
+		var q := 0.0
+		if live and g < 0.35 and intent != &"prowl":
+			q = Kit.t + Kit.phase * 2.0
+			habit = (int(q / HABIT_EVERY) + seed_id) & 1
+			q = fposmod(q, HABIT_EVERY)
+			if q > 1.05:
+				habit = -1
+		_stand(9.0, 40.0, 13.0, 0.95 if habit == 0 else 0.3 + 0.5 * g)
+		var r := Kit.gait(1.0, 0.05)
+		var a := 0.0                      # how far each foot is off the floor
+		var b := 0.0
+		if live and mo.air.size() == 2:
+			a = mo.air[0]
+			b = mo.air[1]
+		hip = Vector2(-3.0 - 3.0 * g, lerpf(-20.0, -15.5, g) - 5.5 * r.x)
+		turn = lerpf(0.16, 0.42, g) - 0.12 * r.x + r.y
+		give = 0.035 * (r.x * 2.0 - 1.0) * g + 0.02 * sin(Kit.t * 3.0 + Kit.phase) * (1.0 - g)
+		near = Vector2(18.0 + 3.0 * a, 9.0 - 10.0 * b * g + 2.0 * a)
+		far = Vector2(27.0 + 3.0 * b, 0.0 - 10.0 * a * g + 2.0 * b)
+		quick = 520.0
+		if live and intent == &"prowl" and _feint_t >= 0.0:
+			near = Vector2(29.0, -2.0)
+			far = Vector2(33.0, -11.0)
+			open = true
+			turn += 0.22
+			quick = 1500.0
+		elif habit == 0:
+			# up on his toes, a hand over his eyes: what have we here?
+			if q < 0.85:
+				hip.y -= 6.5
+				turn = 0.02
+				far = Vector2(20.0, -19.0)
+				near = Vector2(5.0, 11.0)
+				give = 0.06
+		elif habit == 1:
+			# he rubs his hands
+			var w := q * 25.0
+			hip.y += 2.5 + 1.2 * sin(w * 0.5)
+			turn = 0.32
+			near = Vector2(19.0 + 3.2 * sin(w), 5.0 + 1.6 * cos(w))
+			far = Vector2(20.0 - 3.2 * sin(w), 1.0 - 1.6 * cos(w))
+			quick = 1600.0
+		else:
+			turn += 0.045 * sin(Kit.t * 1.3 + Kit.phase * 3.0) * (1.0 - g)
+	_figure(hip, turn, give, face, near, far, open, quick, back, blind)
 
 
-## His two legs, from hips `gap` px apart round `x`, `hip` px up, to feet that stand on the floor until he has passed over them
-## (Kit.foot). `heel` = how far he is up on his toes, `back` = px his feet are behind the spot he stands on.
-func _legs(x: float, gap: float, hip: float, stride: float, lift: float, heel: float, back: float = 0.0) -> void:
+## His feet, `apart` px, stay on the floor until he has passed over them (Kit.foot); `heel` = how far he is up on his toes, `ahead` = px
+## they are in front of the spot he stands on.
+func _stand(apart: float, stride: float, lift: float, heel: float, ahead: float = 0.0) -> void:
 	for i in 2:
 		# (thrown forward faster than he can step, the foot is dragged along: a leg has an end)
-		var home := Vector2((gap + 3.0) * (float(i) - 0.5), 0.0)
-		var at := home + (Kit.foot(i, 2, gap + 3.0, stride, lift) - home).limit_length(stride * 0.62)
-		var up := clampf(-at.y / lift, 0.0, 1.0)
-		_leg(Vector2(x + gap * (float(i) - 0.5), hip), at - Vector2(back, 0.0), maxf(heel, 0.9 * up), up)
+		var home := Vector2(apart * (float(i) - 0.5), 0.0)
+		var at := home + (Kit.foot(i, 2, apart, stride, lift) - home).limit_length(stride * 0.62) + Vector2(ahead, 0.0)
+		var up := maxf(heel, 0.9 * clampf(-at.y / lift, 0.0, 1.0))
+		if i == 0:
+			_toe_a = at
+			_heel_a = up
+		else:
+			_toe_b = at
+			_heel_b = up
 
 
-## A thin leg to the toes at `toe`; `heel` 0..1 = how far the heel is off the ground.
-func _leg(hip: Vector2, toe: Vector2, heel: float, bent: float = 0.0) -> void:
-	var ankle := toe + Vector2(-6.0, -5.5 * heel)
-	Kit.leg(self, hip, ankle, 0.0, 2.5 + 3.5 * bent)
-	Ink.stroke(self, ankle, toe, Kit.lw, Kit.line)
+## Which foot is ahead, -1 … 1 (the arms go the other way).
+func _stride(stride: float) -> float:
+	var v := _toe_a - _toe_b
+	return clampf(v.dot(Vector2(mo.dir.x * Kit.side, mo.dir.y)) / stride * 1.5, -1.0, 1.0) * mo.gait
 
 
-## The sack on his back, held at its neck `at`, thrown `a` rad behind him.
-func _sack(at: Vector2, a: float) -> void:
+## All of him, from the back to the front, on the pose asked for: `hip` and how his back is turned about it, the hands from the shoulder.
+func _figure(hip: Vector2, turn: float, give: float, face: int, near: Vector2, far: Vector2, open: bool, quick: float, back: float, blind: bool) -> void:
+	hip = Vector2(_ease_in(HIP_X, hip.x, back * 1.6, 1.3), _ease_in(HIP_Y, hip.y, back * 2.0, 1.25))
+	turn = _ease_in(TURN, turn, back, 1.15)
+	if Kit.mo != null:
+		# (going round he straightens up: it is his heel that he turns on)
+		var w := absf(mo.face)
+		turn *= lerpf(0.15, 1.0, w)
+		hip.x *= w
+	var act := Kit.stretch(_ease_in(GIVE, give, 900.0, 1.0))
+	near = Vector2(_ease_in(NEAR_X, near.x, quick, 1.15), _ease_in(NEAR_Y, near.y, quick, 1.15))
+	far = Vector2(_ease_in(FAR_X, far.x, quick * 0.85, 1.1), _ease_in(FAR_Y, far.y, quick * 0.85, 1.1))
+	# (where the picture is going to be: the sack hangs on it and is behind it)
+	var q := Kit.sq * act
+	var map := Transform2D(Vector2(q.x, 0.0).rotated(turn), Vector2(-Kit.tilt * q.y, q.y).rotated(turn), hip)
+	_sack(map * NECK)
+	_leg(map * Vector2(-2.0, -3.0), _toe_a, _heel_a)
+	_leg(map * Vector2(2.0, -3.0), _toe_b, _heel_b)
+	Kit.free = _flown and _flop_until - G.t > RISE_T - 0.04      # (getting up he starts from how he lay: nothing to ease)
+	Kit.pic(self, A_BODY, face, Kit.boil(2, 4.0), hip, act, 0.0, turn)
+	Kit.free = false
+	var sh := Kit.on(SHOULDER.x, SHOULDER.y)
+	_arm(sh + Vector2(3.0, 0.0), far, open)
+	_arm(sh, near, open)
+	_eyes(EYES_AT.x, EYES_AT.y, Kit.SHUT if blind and Kit.mood == Kit.CALM else Kit.AUTO)
+	_cap(Kit.on(CAP_AT.x, CAP_AT.y), turn)
+
+
+## Flat on his face. `t` = seconds since he hit the floor.
+func _draw_flop(t: float) -> void:
+	if not _flown:
+		_flown = true
+		_cap_v = 128.0
+	if t > FLOP - RISE_T:
+		# seat first: the knees come under him, the hands push
+		var u := (t - FLOP + RISE_T) / RISE_T
+		var hip := Vector2(-15.0 + 6.0 * u, -16.0 - 3.0 * u)
+		var turn := 1.22 - 0.1 * u
+		_toe_a = Vector2(-17.0 + 6.0 * u, -1.0)
+		_toe_b = Vector2(-8.0 + 6.0 * u, 0.0)
+		_heel_a = 0.9
+		_heel_b = 0.9
+		var sh := hip + SHOULDER.rotated(turn)
+		_figure(hip, turn, 0.04, 0, Vector2(17.0, -2.0) - sh, Vector2(24.0, -3.0) - sh, false, 2600.0, 2600.0, false)
+		return
+	# he bounces once, and gives a little when his cap comes down on him
+	var up := -7.0 * maxf(0.0, sin(clampf(t / 0.2, 0.0, 1.0) * PI)) - 1.6 * maxf(0.0, sin(clampf((t - 0.2) / 0.12, 0.0, 1.0) * PI))
+	var act := Kit.stretch(-0.16 * Kit.spring(t, 3.6, 6.0) + _ease_in(GIVE, 0.0, 900.0, 0.7))
+	var looks := t > 0.68
+	_sack(Vector2(43.0 if t > 0.03 else 8.0, -18.0 if _loot else -9.0))
+	for i in 2:
+		# his legs have not noticed yet: one comes down, then the other
+		var s := t - 0.2 - 0.17 * float(i)
+		var down := clampf(s / 0.1, 0.0, 1.0)
+		down = down * down - (0.16 * maxf(0.0, sin(clampf((s - 0.1) / 0.12, 0.0, 1.0) * PI)))
+		var way := lerpf(-2.0 - 0.25 * float(i), -PI - 0.06, down) + (0.12 * sin(t * 34.0 + 2.0 * float(i)) * (1.0 - down) if t < 0.4 else 0.0)
+		var root := Vector2(-19.0 + 3.0 * float(i), -8.0 + 3.0 * float(i) + up)
+		var knee := root + Vector2(-11.0, -1.0 + 2.0 * down)
+		var foot := knee + Vector2.from_angle(way) * 13.0
+		foot.y = minf(foot.y, -1.0)
+		var toe := foot + Vector2.from_angle(way + 1.3 - 0.9 * down) * 5.5
+		if down < 1.0 or s < 0.22:
+			_line(root, knee, foot, toe)
+		else:
+			Ink.seg(self, root, toe, Kit.lw, Kit.line)
+		Ink.disc(self, toe, Kit.lw * 0.5, Kit.line)
+	Kit.free = t < 0.06                      # (from the air to the floor: at once)
+	Kit.pic(self, A_FLOP, 1 if looks else 0, 0, Vector2(4.0, up), act, Kit.recoil(self), -0.05 * smoothstep(0.66, 0.74, t))
+	Kit.free = false
+	if looks:
+		if Kit.mood == Kit.CALM and t < 0.78:
+			Kit.look = Vector2(-0.9, -0.2)       # not here ...
+		_eyes(26.0, -28.0)
+	var seat := Kit.on(18.0, -34.0) if looks else Kit.on(18.0, -23.0)
+	_cap(seat, 0.1 if looks else 0.42)
+	# (where he gets up from)
+	_put(HIP_X, -16.0)
+	_put(HIP_Y, -14.0)
+	_put(TURN, 1.24)
+	_put(NEAR_X, 12.0)
+	_put(NEAR_Y, 4.0)
+	_put(FAR_X, 16.0)
+	_put(FAR_Y, 4.0)
+
+
+## A leg from `hip` to the toes at `toe`, its knee forward; `heel` 0..1 = how far the heel is off the ground (< 0: the foot is stretched out).
+func _leg(hip: Vector2, toe: Vector2, heel: float) -> void:
+	var foot := Vector2(-5.6, -5.4 * heel)
+	var v := toe + foot - hip
+	var l := maxf(v.length(), 0.1)
+	var d := minf(l, BONE * 2.0 - 0.3)
+	v /= l
+	var ankle := hip + v * d
+	var out := sqrt(BONE * BONE - d * d * 0.25)
+	var knee := hip + v * d * 0.5 + Vector2(v.y, -v.x) * out
+	_line(hip, knee, ankle, ankle - foot)
+	Ink.disc(self, ankle - foot, Kit.lw * 0.5, Kit.line)
+
+
+## A leg in one line: hip, knee, heel, toes.
+func _line(a: Vector2, b: Vector2, c: Vector2, d: Vector2) -> void:
+	var u := (b - a).normalized()
+	var v := (c - b).normalized()
+	if u.dot(v) < -0.35 or v.dot((d - c).normalized()) < -0.35:
+		# (folded together: with a round joint, a mitre would be a thorn)
+		Ink.seg(self, a, b, Kit.lw, Kit.line)
+		Ink.disc(self, b, Kit.lw * 0.5, Kit.line)
+		Ink.seg(self, b, c, Kit.lw, Kit.line)
+		Ink.disc(self, c, Kit.lw * 0.5, Kit.line)
+		Ink.seg(self, c, d, Kit.lw, Kit.line)
+		return
+	if _pt.size() != 4:
+		_pt.resize(4)
+	_pt[0] = a
+	_pt[1] = b
+	_pt[2] = c
+	_pt[3] = d
+	Ink.path(self, _pt, Kit.lw, Kit.line, -1.0, 4, false)
+
+
+## An arm from the shoulder `a` to its hand `v` px away: the elbow hangs.
+func _arm(a: Vector2, v: Vector2, open: bool) -> void:
+	v = v.limit_length(38.0)
+	var l := v.length()
+	var sag := sqrt(maxf(0.0, 1000.0 - l * l)) * 0.36
+	var b := a + v
+	var c := a + v * 0.45 + Vector2(-0.35 * sag, sag)
+	if _elbow.size() != 3:
+		_elbow.resize(3)
+	_elbow[0] = a
+	_elbow[1] = a.lerp(b, 0.5).lerp(c, 0.6)
+	_elbow[2] = b
+	Ink.path(self, _elbow, Kit.lw, Kit.line, -1.0, 3, false)
+	Kit.free = true
+	Kit.prop(self, A_HAND, 1 if open else 0, 0, b, (b - c).normalized())
+	Kit.free = false
+
+
+## The sack, held at its neck: it comes after him, and hangs the way tick() swings it.
+func _sack(at: Vector2) -> void:
+	at = Vector2(_ease_in(SACK_X, at.x, 420.0, 1.0), _ease_in(SACK_Y, at.y, 330.0, 0.75))
 	var full := _loot and dying_t < 0.0
-	var down := Vector2(-sin(a), cos(a))
+	var down := Vector2(-sin(_hang), cos(_hang))
+	Kit.free = true
 	Kit.prop(self, A_SACK, 1 if full else 0, 0, at, down.orthogonal(), 0.86 if full else 0.98)
+	Kit.free = false
 	if full and not Kit.solid:
 		var beat := 1.0 + 0.14 * sin(Kit.t * 9.0)
 		Brush.put(self, A_STAR, int(Kit.t * 5.0) % 2, 0, at + down * 21.0, Vector2.from_angle(0.25 * sin(Kit.t * 4.0)), Kit.PIC * 0.86 * beat, Pal.LIGHT)
+
+
+## His cap over the place where it belongs. It is lifted with his head, goes on when the head stops, and comes down when it is ready.
+func _cap(seat: Vector2, turn: float) -> void:
+	var brow := -seat.y + z / draw_scale
+	if _late_dt > 0.0:
+		_cap_v -= CAP_G * _late_dt
+		_cap_h += _cap_v * _late_dt
+	if _late_dt < 0.0 or _cap_h <= brow:
+		if _cap_v < -70.0 and _late_dt > 0.0:
+			_late[GIVE * 2 + 1] -= 3.0           # (it lands on him: he feels it)
+		_cap_v = clampf((brow - _brow) / _late_dt, 0.0, 46.0) if _late_dt > 0.0 else 0.0
+		_cap_h = brow
+	_brow = brow
+	var gap := _cap_h - brow
+	Kit.free = true
+	Kit.prop(self, A_CAP, 0, 0, seat - Vector2(gap * 0.1, gap), Vector2.from_angle(turn - minf(gap * 0.03, 0.7)))
+	Kit.free = false
+
+
+## Part `i` of what comes late, pulled to `to` by a spring: `k` stiff, `damp` (2 = it just gets there, 1 = it swings on once). The world's clock.
+func _ease_in(i: int, to: float, k: float, damp: float) -> float:
+	var a := i * 2
+	if _late_dt < 0.0:
+		_late[a] = to
+		_late[a + 1] = 0.0
+		return to
+	var x := _late[a]
+	var v := _late[a + 1]
+	var w := sqrt(k)
+	var n := maxi(1, ceili(_late_dt * maxf(55.0, w * 1.6)))
+	var h := _late_dt / float(n)
+	for q in n:
+		v += ((to - x) * k - v * w * damp) * h
+		x += v * h
+	_late[a] = x
+	_late[a + 1] = v
+	return x
+
+
+func _put(i: int, x: float) -> void:
+	_late[i * 2] = x
+	_late[i * 2 + 1] = 0.0
 
 
 ## Eyes in a black mask: open they are two white balls, shut they are two white lines (a black one would not show).
@@ -462,3 +784,30 @@ func _eyes(x: float, y: float, m: int = Kit.AUTO) -> void:
 		else:
 			Ink.stroke(self, Kit.on(ex - 3.6, y - 0.8), Kit.on(ex, y + 1.4), 2.0, Pal.LIGHT)
 			Ink.stroke(self, Kit.on(ex, y + 1.4), Kit.on(ex + 3.6, y - 0.8), 2.0, Pal.LIGHT)
+
+
+# ---- a run left and taken up again (Enemy.keep) ----
+
+const KEPT: Array[StringName] = [&"_dir", &"_breath", &"_loot"]
+const KEPT_T: Array[StringName] = [&"_next_at", &"_flop_until", &"_dare_at", &"_pant_until"]            # (moments)
+
+
+func keep() -> Dictionary:
+	var d := FightSave.take(self, KEPT, KEPT_T)
+	if mid_attack():
+		d["_next_at"] = 0.0               # (its wait began with the warning that is gone: it asks at once)
+	if state == &"grab" and not _got:
+		d["_flop_until"] = [LUNGE_T - st + FLOP]      # he is about to fall on his face
+	if _loot:
+		d["since"] = _since_theft()
+	return d
+
+
+func take_back(d: Dictionary) -> void:
+	FightSave.give(d, self, KEPT, KEPT_T)
+	if not _loot:
+		return
+	_due = -1.0                              # (his cooldown is put back by the save itself)
+	_last_theft = G.t - float(d.get("since", 0.0))
+	_head = (position - world.player.position).angle()
+	_want = _head

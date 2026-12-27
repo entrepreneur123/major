@@ -757,3 +757,20 @@ func _fx_skid(into_wall: bool) -> void:
 	else:
 		pop_squash(1.3, 0.72)
 		G.fx.dust(position + _dir * 22.0, 7, 150.0, _dir)
+
+
+# ---- a run left and taken up again (Enemy.keep) ----
+
+const KEPT: Array[StringName] = [&"_close_t", &"_pace_dir"]
+const KEPT_T: Array[StringName] = [&"_cd_until"]            # (moments)
+
+
+func keep() -> Dictionary:
+	var d := FightSave.take(self, KEPT, KEPT_T)
+	keep_after(d, [&"skid"])
+	return d
+
+
+func take_back(d: Dictionary) -> void:
+	FightSave.give(d, self, KEPT, KEPT_T)
+	back_after(d)

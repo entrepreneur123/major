@@ -299,6 +299,7 @@ func _sk_land(p: Player) -> void:
 	var cast := p.cast_id
 	_sk_rise(_sk_to, 1.0, cast)
 	if again > 0.0:
+		p.aloft(&"skill", AGAIN_WAIT + SK_T_LAND, again / (1.0 + again))
 		G.world.defer(AGAIN_WAIT, func() -> void: _sk_second(p, cast))
 
 

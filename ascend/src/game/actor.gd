@@ -185,6 +185,23 @@ func reel_clear() -> void:
 	skew = 0.0
 
 
+## It stands: nothing of the last blow or hop is left on it (a run begins, or is taken up again).
+func body_clear() -> void:
+	reel_clear()
+	vz = 0.0
+	jitter = 0.0
+	flash = 0.0
+	squash = Vector2.ONE
+	_launched = false
+	_kb_throw = 0.0
+	_kb_skid = false
+	_kb_hop = false
+	_grav_k = 1.0
+	if _blink_on:
+		_blink_on = false
+		_tone_refresh()
+
+
 func _tick_reel(dt: float) -> void:
 	if _reel == 0.0 and _reel_vel == 0.0:
 		return

@@ -200,7 +200,7 @@ func apply_hit(h: Hit) -> void:
 		super.apply_hit(h)
 		return
 	var k := 1.0
-	if h.src != &"dot":
+	if h.src != &"dot" and not h.settled:
 		if plating > 0:
 			k *= 0.6
 		if banner_buffed():
@@ -256,21 +256,6 @@ func stun(sec: float) -> void:
 func stare(sec: float) -> void:
 	if not _off_its_feet():
 		super.stare(sec)
-
-
-func keep() -> Dictionary:
-	if not _used:
-		return {}
-	return {"used": true, "down": maxf(DOWN_T - st, 0.0) if state == &"down" else (0.0 if state == &"up" else -1.0)}
-
-
-func take_back(d: Dictionary) -> void:
-	_used = bool(d.get("used", false))
-	var left := float(d.get("down", -1.0))
-	if _used and left >= 0.0:
-		no_flinch = true
-		set_state(&"down")
-		st = DOWN_T - minf(left, DOWN_T)
 
 
 func on_march(_dt: float, px: float) -> void:
@@ -506,3 +491,22 @@ func _down_angle() -> float:
 func _roll(rot: float) -> Vector2:
 	var c := Vector2(ROUND * 0.8 * tanh(rot * 1.25), -ROUND)
 	return c + Vector2(0.0, ROUND).rotated(rot)
+
+
+# ---- a run left and taken up again (Enemy.keep) ----
+
+const KEPT: Array[StringName] = [&"_side", &"_used", &"_lie", &"_rot", &"_rot0", &"_aim"]
+const KEPT_T: Array[StringName] = [&"_cd_until"]            # (moments)
+
+
+func keep() -> Dictionary:
+	var d := FightSave.take(self, KEPT, KEPT_T)
+	keep_after(d, [&"flat", &"swing", &"down", &"up"])
+	return d
+
+
+func take_back(d: Dictionary) -> void:
+	FightSave.give(d, self, KEPT, KEPT_T)
+	back_after(d)
+	if _off_its_feet():
+		no_flinch = true

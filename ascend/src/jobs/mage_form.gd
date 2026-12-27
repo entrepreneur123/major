@@ -57,6 +57,15 @@ func tick(_p: Player, _dt: float) -> void:
 	pass
 
 
+## What a run that is left and taken up again has to go on with (plain data, FightSave.take / give).
+func keep() -> Dictionary:
+	return {}
+
+
+func take_back(_d: Variant) -> void:
+	pass
+
+
 ## A bolt of `kind` touched `e` at ground point `at`. Deal its damage (`mult` × ATK; `src` is &"basic"
 ## for a throw, &"proc" for the echo; `sid` the throw's swing id, 0 for the echo) and whatever the
 ## element adds. Return 1 when the bolt is spent, 0 to let it fly on through that body, -1 when the

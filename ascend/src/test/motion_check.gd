@@ -8,6 +8,8 @@ extends Node
 
 const POP := 9.0
 const BAD := 26.0
+## A blade that comes down is meant to be faster than the eye: so many frames of it are let off for each time it does.
+const CUT := {&"grunt": 5}
 
 var _w: World
 var _p: Player
@@ -71,6 +73,8 @@ func _one(kind: StringName, sec: float) -> void:
 	var turned := -9
 	var up := false
 	var f := 0
+	var cuts := 0
+	var was := &""
 	while G.t - t0 < sec and is_instance_valid(e) and not e.dead:
 		var a := G.t * 0.5
 		_p.position = Vector2(cos(a) * 130.0, 170.0 + sin(a) * 120.0)
@@ -79,6 +83,8 @@ func _one(kind: StringName, sec: float) -> void:
 		if not is_instance_valid(e) or e.dead:
 			break
 		f += 1
+		cuts += 1 if e.state == &"slash" and was != &"slash" else 0
+		was = e.state
 		if absf(e.mo.face) < 0.99:
 			turned = f
 		if e.facing != face:
@@ -109,7 +115,7 @@ func _one(kind: StringName, sec: float) -> void:
 		_then = _why(e)
 		before = last
 		last = now
-	var good: bool = pops[0] <= int(sec * 0.5) and worst <= BAD and drawn > 60
+	var good: bool = pops[0] <= int(sec * 0.5) + int(CUT.get(kind, 0)) * cuts and worst <= BAD and drawn > 60
 	_ok += 1 if good else 0
 	_fail += 0 if good else 1
 	print("MOTION%s %s pops=%d asked=%d worst=%.0f state=%s turns=%d walked=%.0f drawn=%d" % [

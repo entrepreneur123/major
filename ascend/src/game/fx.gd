@@ -1709,7 +1709,8 @@ func tick(dt: float, rdt: float) -> void:
 		_speed_t -= rdt
 	if world.frozen:
 		_freeze_bank = minf(_freeze_bank + rdt, FREEZE_BANK * 2.2)
-	_freeze_bank = maxf(0.0, _freeze_bank - FREEZE_PER_SEC * rdt)
+	if not world.paused:
+		_freeze_bank = maxf(0.0, _freeze_bank - FREEZE_PER_SEC * rdt)
 	_tick_impact_frame(rdt)
 	_queue_layers()
 

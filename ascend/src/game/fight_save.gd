@@ -4,10 +4,17 @@ class_name FightSave
 ## Without it a run comes back at the start of its round and every enemy already beaten stands again.
 ##
 ## Kept: every enemy still standing (kind, place, health, what makes it an elite or a champion, whether it
-## still waits at its post), which wave is next and when, the round's clocks, the hero's place, shield and
-## cooldowns. NOT kept: attacks in the air (warnings, stones, craters), half-finished swings, and what wears off
-## a foe by itself within seconds (a poison, a slow, a virus, the weaker blows that go with it). Everybody
-## comes back standing, and nobody may attack for READY seconds while the world eases in.
+## still waits at its post or is on its way there), what lies on it (stacks, slows, stuns, marks) and whose turn it
+## is, which wave is next and when, the round's clocks, the red puddles, the hero's place, shield, cooldowns, buffs
+## and counters. What the hero's job and cards have to remember goes with Player.keep, a kind's own with Enemy.keep.
+##
+## NOT kept: attacks in the air (warnings, stones, craters, his own arrows) and half-finished swings. An enemy that was in
+## the middle of an attack comes back standing and asks for its turn before everybody else, so leaving is no way out
+## of a blow; a skill of his that had not struck yet is cast again, and of one that was still in the air he gets back
+## the share of the wait that came to nothing (Player.owed). Nobody may attack for READY seconds while the world eases in.
+##
+## TIMES are stored as seconds from the moment of leaving, never as moments (take / give): the world's clock
+## itself goes on where it was (Save.run "now"), but nothing here depends on it.
 ##
 ## Places are stored in authored court coordinates (Cfg.unplace_y), so a run saved on one screen fits
 ## another. The formation itself is not stored: it is the same for the same stage (Formations.stage), and
@@ -17,13 +24,98 @@ class_name FightSave
 ## had, from its first stance.
 ##
 ##   {"wave", "age" (seconds since it arrived), "squad", "t" (stage_time), "combo", "frenzy", "mid",
-##    "hero": {"x", "y", "face", "shield", "cd": [left, total, floor], "cd2": […]},
+##    "hero": {"x", "y", "face", "act" (the skill to cast again), + pack_hero(): "shield", "cd": [left, total, floor], "cd2": […], "calm",
+##             "leech", "self": take(), "mods": [[id, stat, value, left]], "chips": [[id, glyph, left, length, stacks]]},
+##    "pools": [take() + "x", "y"], "bite" (seconds until a puddle may bite again),
 ##    "foes": [{"kind", "x", "y", "hp" (0..1), "face", "o": {spawn opts that shape it}, "squad",
 ##              "px", "py" (its post), "free" (seconds since it left it)  |  "wait" (seconds until it leaves),
-##              "how", "delay" (it has not arrived yet), "plate" (강철 plating left), "own" (Enemy.keep: what its kind has to remember)}]}
+##              "how", "delay" (it has not arrived yet), "in" (how far its arrival is), "plate" (강철 plating left),
+##              "s" (what lies on it: take() + "stacks", "vuln", "meta"), "asks" (it was in the middle of an attack),
+##              "own" (Enemy.keep: what its kind has to remember)}]}
 
 const READY := 1.1                      # seconds the world eases in, and nobody may start an attack
 const SHAPE: Array[String] = ["elite", "champ", "title", "hp_mul", "size", "hp", "dmg", "row", "wake", "wake_r"]
+const ASKED := 6.0                      # it had its turn when he left: it has waited this long (the most Enemy.bid counts)
+const FOE: Array[StringName] = [&"stun_t", &"slow_mul", &"stagger_t", &"push", &"z", &"vz", &"seed_id", &"_flinches",
+	&"_launched", &"_kb_throw", &"_kb_skid", &"_kb_hop", &"_grav_k"]
+const FOE_T: Array[StringName] = [&"slow_until", &"no_token_until", &"last_atk_at", &"grit_until", &"_flinch_at", &"armor_until",
+	&"stare_until", &"_feint_next", &"hp_bar_until"]
+const HERO: Array[StringName] = [&"stun_t", &"slow_mul", &"push", &"aim", &"combo_hits", &"combo_step", &"swing_id", &"cast_id",
+	&"connected_swing", &"_connected", &"_ls_t", &"_ls_healed", &"_regen_acc"]
+const SUMO_FREE := &"sumo_free"         # (씨름꾼 has just thrown him: nobody grabs him again until then)
+const HERO_T: Array[StringName] = [&"slow_until", &"armor_until", &"mercy_until", &"invuln_until", &"combo_until", &"combo_reset_at"]
+
+static var now: float = 0.0             # the moment packed times count from (begin)
+static var _num: Dictionary = {}        # instance id of a packed foe -> its place in "foes" ...
+static var _back: Array[Enemy] = []     # ... and who stands for that place again
+
+
+# --- plain data -------------------------------------------------------------------------------------------
+
+## Something is about to be packed: its times count from `at`.
+static func begin(at: float) -> void:
+	now = at
+	_num.clear()
+	_back.clear()
+
+
+## `o`'s variables by name (an object, a dictionary, an array): `as_is` as they are, `clocks` (moments of the world's clock)
+## as [seconds from now]. A negative moment stands for "never" and stays what it is.
+static func take(o: Variant, as_is: Array, clocks: Array = []) -> Dictionary:
+	var d := {}
+	for k: Variant in as_is:
+		var v: Variant = o[k]
+		d[str(k)] = v.duplicate(true) if v is Array or v is Dictionary else v
+	for k: Variant in clocks:
+		var at := float(o[k])
+		d[str(k)] = at if at < 0.0 else [at - now]
+	return d
+
+
+## ... and back. A name `d` does not have is left as it is (an older save).
+static func give(d: Variant, o: Variant, as_is: Array, clocks: Array = []) -> void:
+	if not (d is Dictionary):
+		return
+	for k: Variant in as_is:
+		if (d as Dictionary).has(str(k)):
+			var v: Variant = d[str(k)]
+			o[k] = v.duplicate(true) if v is Array or v is Dictionary else v
+	for k: Variant in clocks:
+		if (d as Dictionary).has(str(k)):
+			var at: Variant = d[str(k)]
+			o[k] = G.t + float(at[0]) if at is Array else float(at)
+
+
+## The place of a foe in the list being packed (-1 = it is not in it), for a card that remembers one ...
+static func foe_num(instance_id: int) -> int:
+	return int(_num.get(instance_id, -1))
+
+
+## ... and the foe that stands for it after the run is taken up again (null = none).
+static func foe(n: int) -> Enemy:
+	return _back[n] if n >= 0 and n < _back.size() and is_instance_valid(_back[n]) else null
+
+
+## The same for a list a card keeps by enemy (instance id -> what it remembers) ...
+static func nums(by_id: Dictionary) -> Dictionary:
+	var out := {}
+	for id: int in by_id:
+		if _num.has(id):
+			out[_num[id]] = by_id[id]
+	return out
+
+
+## ... and back.
+static func ids(by_num: Dictionary) -> Dictionary:
+	var out := {}
+	for n: int in by_num:
+		var e := foe(n)
+		if e != null:
+			out[e.get_instance_id()] = by_num[n]
+	return out
+
+
+# --- the fight --------------------------------------------------------------------------------------------
 
 
 ## {} = there is no fight worth keeping (the round has not begun, or is won): resume at the round's start.
@@ -32,20 +124,64 @@ static func pack(dir: Director) -> Dictionary:
 		return {}
 	var w := dir.world
 	var p := w.player
+	begin(G.t)
 	var foes: Array = []
 	for e in w.enemies:
 		if not e.dead and e.hp > 0.0:
+			_num[e.get_instance_id()] = foes.size()
 			var d := _pack_foe(e)
 			if e == dir.boss_ref:
 				d["boss"] = true
 			foes.append(d)
+	for e in w.enemies:
+		if e.dead and e.affix == &"split":
+			for at in World.split_places(e):     # it is falling apart right now
+				foes.append({"kind": "slime", "x": at.x, "y": Cfg.unplace_y(at.y), "hp": 1.0, "face": 1, "o": {"instant": true}})
+	var pools: Array = []
+	for pool in w.pools:
+		var q := take(pool, ["r", "amount", "seed"], ["from", "until"])
+		q["x"] = pool.pos.x
+		q["y"] = Cfg.unplace_y(pool.pos.y)
+		pools.append(q)
+	var hero := pack_hero(p, _unstruck(p))
+	hero.merge({"x": p.position.x, "y": Cfg.unplace_y(p.position.y), "face": p.facing, "act": _unstruck(p)})
 	return {
 		"wave": dir.wave, "age": G.t - dir._wave_at, "squad": dir._squad, "t": dir.stage_time, "combo": dir._round_combo,
-		"frenzy": w.frenzy, "mid": dir._midline_armed, "foes": foes,
-		"hero": {"x": p.position.x, "y": Cfg.unplace_y(p.position.y), "face": p.facing, "shield": p.shield,
-			"cd": _pack_cd(p.cd_skill), "cd2": _pack_cd(p.cd_sub), "calm": Prisms.barrier_calm(p),
-			"leech": p.leeched()},
+		"frenzy": w.frenzy, "mid": dir._midline_armed, "foes": foes, "hero": hero,
+		"pools": pools, "bite": w._pool_next - now,
 	}
+
+
+## What the hero has on him, in a fight or between two (a card screen, the face-off, the clear beat): his job's and his cards'
+## own things are in Player.pack_keeps. `again`: the skill that is cast again (its wait goes on; any other is worth what it did).
+static func pack_hero(p: Player, again: StringName = &"") -> Dictionary:
+	var me := take(p, HERO, HERO_T)
+	if p.acting() and p.act.get("kind", &"") == &"basic" and p.act_frac() < p._hit_f and p.job != null and p.job.combo_len > 0:
+		me["combo_step"] = posmod(p.combo_step - 1, p.job.combo_len)     # this swing never came down: it is still the next one
+	if float(p.vars.get(SUMO_FREE, now)) > now:
+		me["sumo_free"] = float(p.vars[SUMO_FREE]) - now
+	var mods: Array = []
+	for m in p.stats.mods:
+		if m.kind == "buff" and float(m.until) > now:
+			mods.append([String(m.id), String(m.stat), float(m.value), float(m.until) - now])
+	var chips: Array = []
+	for b in p.buffs:
+		if float(b.until) > now:
+			chips.append([String(b.id), String(b.glyph), float(b.until) - now, float(b.dur), int(b.stacks)])
+	return {
+		"shield": p.shield, "cd": _pack_cd(p.cd_skill, 0.0 if again == &"skill" else p.owed(&"skill")),
+		"cd2": _pack_cd(p.cd_sub, 0.0 if again == &"sub" else p.owed(&"sub")),
+		"calm": Prisms.barrier_calm(p), "leech": p.leeched(), "self": me, "mods": mods, "chips": chips,
+	}
+
+
+## The skill he is in the middle of and that has not struck yet: &"skill", &"sub" or &"".
+static func _unstruck(p: Player) -> StringName:
+	var kind: StringName = p.act.get("kind", &"")
+	var strikes: Array = p.act.get("strikes", [p._hit_f])
+	if (kind != &"skill" and kind != &"sub") or p.act.has("share") or strikes.is_empty() or p.act_frac() >= float(strikes[0]):
+		return &""
+	return kind
 
 
 static func _pack_foe(e: Enemy) -> Dictionary:
@@ -62,6 +198,9 @@ static func _pack_foe(e: Enemy) -> Dictionary:
 	var own := e.keep()
 	if not own.is_empty():
 		d["own"] = own
+	d["s"] = _pack_state(e)
+	if e.mid_attack():
+		d["asks"] = true
 	if e.has_post:
 		d["px"] = e.post.x
 		d["py"] = Cfg.unplace_y(e.post.y)
@@ -70,13 +209,57 @@ static func _pack_foe(e: Enemy) -> Dictionary:
 			if e.arrival != &"" or e.state == &"spawn":
 				d["how"] = e.born.get("arrive", &"stand")
 				d["delay"] = maxf(0.0, e.spawn_delay)
+				if e._arrived:
+					d["in"] = [e.st, e._drop_t, e.targetable]
 		else:
 			d["free"] = maxf(0.0, G.t - e._leash_t0)
 	return d
 
 
-static func _pack_cd(cd: Cooldown) -> Array:
-	return [cd.left(), cd.total, maxf(0.0, cd.min_ready_at - G.t)]
+## What the hero and his cards have laid on it, and where it stands in the queue for a turn. A mark that is a float is the moment it
+## wears off (or was made). The hacker's "weak" is worked out anew from the virus every tick, and it changes the foe's blows: not kept.
+static func _pack_state(e: Enemy) -> Dictionary:
+	var s := take(e, FOE, FOE_T)
+	var stacks := {}
+	for id: StringName in e._stacks:
+		if e.stack_n(id) > 0:
+			stacks[String(id)] = take(e._stacks[id], ["n", "max"], ["until"])
+	var vuln := {}
+	for id: StringName in e._vuln:
+		if float(e._vuln[id].until) > now:
+			vuln[String(id)] = take(e._vuln[id], ["add"], ["until"])
+	var meta := {}
+	for id in e.get_meta_list():
+		var v: Variant = e.get_meta(id)
+		if id != &"hacker_weak" and (v is float or v is int or v is bool):
+			meta[String(id)] = [v - now] if v is float else v
+		elif v is StringName:
+			meta[String(id)] = String(v)               # whose it is (Tally)
+	s["stacks"] = stacks
+	s["vuln"] = vuln
+	s["meta"] = meta
+	return s
+
+
+static func _unpack_state(e: Enemy, s: Dictionary) -> void:
+	give(s, e, FOE, FOE_T)
+	for id: String in s.get("stacks", {}):
+		var k := {"n": 0, "until": 0.0, "max": 1}
+		give(s.stacks[id], k, ["n", "max"], ["until"])
+		e._stacks[StringName(id)] = k
+	for id: String in s.get("vuln", {}):
+		var k := {"add": 0.0, "until": 0.0}
+		give(s.vuln[id], k, ["add"], ["until"])
+		e._vuln[StringName(id)] = k
+	for id: String in s.get("meta", {}):
+		var v: Variant = s.meta[id]
+		e.set_meta(StringName(id), G.t + float(v[0]) if v is Array else StringName(v) if v is String else v)
+
+
+## `owed`: the share of the running wait he gets back (Player.owed).
+static func _pack_cd(cd: Cooldown, owed: float = 0.0) -> Array:
+	var back := cd.total * clampf(owed, 0.0, 1.0)
+	return [maxf(0.0, cd.ready_at - now - back), cd.total, maxf(0.0, cd.min_ready_at - now - back)]
 
 
 ## Put the fight back on the floor. The Director has opened the stage (stage, world.set_stage) and the
@@ -117,22 +300,68 @@ static func unpack(dir: Director, f: Dictionary) -> bool:
 	p.position = Mx.clamp_to_rect(Vector2(float(hero.get("x", 0.0)), Cfg.place_y(float(hero.get("y", 0.0)))), Cfg.ARENA, Cfg.ARENA_PAD)
 	p.facing = 1 if int(hero.get("face", 1)) >= 0 else -1
 	w.snap_camera()
+	if f.get("pools") is Array:
+		for q: Dictionary in f.pools:
+			var pool := w.hazard_pool(Vector2(float(q.x), Cfg.place_y(float(q.y))), 0.0, 0.0, 0.0)
+			give(q, pool, ["r", "amount", "seed"], ["from", "until"])
+	_back.clear()
 	for d: Dictionary in f.foes:
-		_unpack_foe(dir, d)
-	# what opens with a round (a prism's shield, a build's stacks) opens here too; the shield and the
-	# cooldowns he really had are laid over it
+		_back.append(_unpack_foe(dir, d))
+	w._pool_next = G.t + float(f.get("bite", 0.0))
+	# what opens with a round (a prism's shield, a build's stacks) opens here too, also what comes a tick later; the shield, the
+	# cooldowns and the rest of what he really had are laid over it
 	p.emit1(&"stage_start", dir.stage)
-	p.shield = maxf(0.0, float(hero.get("shield", 0.0)))
-	_unpack_cd(p.cd_skill, hero.get("cd", []))
-	_unpack_cd(p.cd_sub, hero.get("cd2", []))
-	Prisms.set_barrier_calm(p, float(hero.get("calm", 0.0)))
-	p.set_leeched(float(hero.get("leech", 0.0)))
+	w._run_timers()
+	unpack_hero(p, hero)
 	p.set_invuln(READY)
 	p.input_locked = false
 	return true
 
 
-static func _unpack_foe(dir: Director, d: Dictionary) -> void:
+## Over whatever building the hero again (and opening a round) has given him.
+static func unpack_hero(p: Player, hero: Dictionary) -> void:
+	p.shield = maxf(0.0, float(hero.get("shield", 0.0)))
+	_unpack_cd(p.cd_skill, hero.get("cd", []))
+	_unpack_cd(p.cd_sub, hero.get("cd2", []))
+	Prisms.set_barrier_calm(p, float(hero.get("calm", 0.0)))
+	p.set_leeched(float(hero.get("leech", 0.0)))
+	give(hero.get("self"), p, HERO, HERO_T)
+	var free := float((hero.get("self", {}) as Dictionary).get("sumo_free", 0.0))
+	if free > 0.0:
+		p.vars[SUMO_FREE] = G.t + free
+	if hero.get("mods") is Array:
+		p.stats.end_timed()
+		for m: Array in hero.mods:
+			p.stats.add(StringName(String(m[0])), StringName(String(m[1])), float(m[2]), "buff", G.t + float(m[3]))
+	if hero.get("chips") is Array:
+		p.buffs.clear()
+		for b: Array in hero.chips:
+			p.set_buff(StringName(String(b[0])), String(b[1]), float(b[2]), int(b[4]))
+			p.buffs[-1].dur = float(b[3])
+
+
+## The skill he had begun when he left, and that had not struck: he casts it now. It is the same cast (its wait is running, and what
+## a cast sets off has been set off).
+static func cast_again(p: Player, f: Dictionary) -> void:
+	var hero: Dictionary = f.get("hero", {})
+	var a: Dictionary = {}
+	var cd := p.cd_skill
+	match StringName(String(hero.get("act", ""))):
+		&"skill":
+			a = p.job.skill(p)
+		&"sub":
+			cd = p.cd_sub
+			if p.sub_skill.has("cast"):
+				a = (p.sub_skill.cast as Callable).call(p)
+		_:
+			return
+	if a.is_empty():
+		cd.reset()                       # it finds nothing to do now: the wait is not his to pay
+	else:
+		p.start_action(a)
+
+
+static func _unpack_foe(dir: Director, d: Dictionary) -> Enemy:
 	var w := dir.world
 	var opts: Dictionary = (d.get("o", {}) as Dictionary).duplicate()
 	var waits := d.has("wait")
@@ -143,11 +372,11 @@ static func _unpack_foe(dir: Director, d: Dictionary) -> void:
 		opts["post"] = true
 		opts["arrive"] = d.get("how", &"stand")
 		opts["delay"] = float(d.get("delay", 0.0))
-		opts["release_in"] = float(d.wait) + READY * 0.5
+		opts["release_in"] = float(d.wait)
 		opts["squad"] = int(d.get("squad", 0))
 	var e := w.spawn_enemy(StringName(String(d.kind)), post if waits else at, opts)
 	if e == null:
-		return
+		return null
 	e.hp = maxf(0.01, e.max_hp * clampf(float(d.get("hp", 1.0)), 0.0, 1.0))
 	e._post_hp = e.hp
 	e.plating = int(d.get("plate", 0))
@@ -162,15 +391,34 @@ static func _unpack_foe(dir: Director, d: Dictionary) -> void:
 		e.facing = 1 if int(d.get("face", 1)) >= 0 else -1
 		e._arrived = true
 		e.targetable = true
+		e.position = at                     # (others may have shouldered it off its post)
 		e.set_state(&"idle")
+	elif d.get("in") is Array:
+		# it was already coming in: it goes on from there
+		var a: Array = d["in"]
+		e._arrived = true
+		e.position = at
+		e.targetable = bool(a[2])
+		if e.arrival != &"":
+			e.set_state(&"idle")
+			e._drop_t = float(a[1])
+			if e.arrival == &"drop":
+				e._drop_h = e.post.y - Cfg.VIEW.position.y + Enemy.DROP_ABOVE
+				e.z = e._drop_h
+		e.st = float(a[0])
+	if d.get("s") is Dictionary:
+		_unpack_state(e, d.s)
 	if d.get("own") is Dictionary:
 		e.take_back(d.own)
-	e.no_token_until = G.t + READY
+	if d.has("asks"):
+		e.last_atk_at = G.t - ASKED
+	e.no_token_until = maxf(e.no_token_until, G.t + READY)
 	if e.is_champ:
 		dir.champ_ref = e
 	if d.has("boss"):
 		dir.boss_ref = e
 		e.title = Director._boss_name(e.kind, EnemyDB.boss_cycle(dir.stage))
+	return e
 
 
 static func _unpack_cd(cd: Cooldown, a: Array) -> void:

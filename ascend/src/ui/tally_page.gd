@@ -22,7 +22,6 @@ const TILE := 64.0
 const ROW := 92.0
 const TAB_H := 64.0
 const PCT_W := 84.0
-const DRAG := 12.0                    # a finger that went further than this scrolls, it does not tap
 const GROW := 0.24                    # the bars run out in this long
 
 var _host: UiScreen = null
@@ -32,32 +31,12 @@ var _sum: String = ""
 var _more := PackedStringArray()      # the names no number is given for, in lines
 var _list := Rect2()
 var _col := Vector2(32.0, 656.0)
-var _x: float = 0.0                   # the list's scroll, px
-var _x_max: float = 0.0
-var _v: float = 0.0                   # ... and how fast it still runs
-var _touch: int = 0                   # the finger that is touching just now ...
-var _finger: int = -1                 # ... and the one that holds the list
-var _from := Vector2.ZERO
-var _last: float = 0.0
-var _far: bool = false
+var _touch: int = 0                   # the finger that is touching just now
 var _t_rows: float = 0.0              # when these rows came
-var _clip: Control = null
-var _face: Face = null
+var _sheet: DragSheet = null          # the rows
 var _b_round: UiKit.Btn
 var _b_run: UiKit.Btn
 var _b_close: UiKit.Btn
-
-
-## The rows, on a sheet of their own that is moved, not drawn again, when the list is dragged.
-class Face extends Control:
-	var page: TallyPage = null
-
-	func _init() -> void:
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		material = Ink.mat()
-
-	func _draw() -> void:
-		page._draw_rows(self)
 
 
 ## Is there anything to show?
@@ -89,13 +68,7 @@ func setup() -> void:
 	_b_close = add_button(&"close", "닫기", UiKit.Btn.SOLID)
 	_b_round.fs = UiKit.T_BODY
 	_b_run.fs = UiKit.T_BODY
-	_clip = Control.new()
-	_clip.clip_contents = true
-	_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_clip)
-	_face = Face.new()
-	_face.page = self
-	_clip.add_child(_face)
+	_sheet = DragSheet.make(self, _draw_rows)
 	_read()
 
 
@@ -105,8 +78,7 @@ func _read() -> void:
 	_sum = TallyRows.num(Tally.total(rows))
 	_b_round.look = UiKit.Btn.OUTLINE if _run else UiKit.Btn.SOLID
 	_b_run.look = UiKit.Btn.SOLID if _run else UiKit.Btn.OUTLINE
-	_x = 0.0
-	_v = 0.0
+	_sheet.to_top()
 	_t_rows = t
 
 
@@ -129,8 +101,6 @@ func layout() -> void:
 	_b_close.rect = Rect2(_col.x, by, _col.y, UiKit.BTN_H)
 	y += TAB_H + 22.0
 	_list = Rect2(_col.x, y, _col.y, by - 16.0 - y)
-	_clip.position = _list.position
-	_clip.size = _list.size
 	_fill_list()
 
 
@@ -143,22 +113,15 @@ func _fill_list() -> void:
 	var h := ROW * float(_rows.size())
 	if not _more.is_empty():
 		h += 26.0 + 34.0 + 32.0 * float(_more.size())
-	_face.size = Vector2(_list.size.x, h)
-	_x_max = maxf(0.0, h - _list.size.y)
-	_x = clampf(_x, 0.0, _x_max)
-	_face.position.y = -_x
-	_face.queue_redraw()
+	_sheet.lay(_list, h)
 
 
 func tick(dt: float) -> void:
 	var miss := Brush.missed
 	super.tick(dt)
 	if miss or t < _t_rows + GROW + 0.4:
-		_face.queue_redraw()
-	if _finger < 0 and absf(_v) > 4.0:
-		_x = clampf(_x + _v * dt, 0.0, _x_max)
-		_v = 0.0 if _x <= 0.0 or _x >= _x_max else _v * exp(-4.2 * dt)
-		_face.position.y = -_x
+		_sheet.again()
+	if _sheet.run(dt):
 		touch_anim(0.05)
 
 
@@ -176,39 +139,24 @@ func close() -> void:
 
 func touch(index: int, pos: Vector2, pressed: bool) -> void:
 	_touch = index
-	if index == _finger and not pressed:
-		_finger = -1
-		if not _far:
-			_v = 0.0
-			_tap_row(int((pos.y - _list.position.y + _x) / ROW))
+	if _sheet.holds(index) and not pressed:
+		var at := _sheet.let_go(pos)
+		if at >= 0.0:
+			_tap_row(int(at / ROW))
 		return
 	super.touch(index, pos, pressed)
 
 
 ## A finger that hit no button: it is the list's, if it is on it.
 func tapped(pos: Vector2) -> void:
-	if _finger >= 0 or not _list.has_point(pos):
-		return
-	_v = 0.0
-	_far = false
-	_from = pos
-	_last = pos.y
-	_finger = _touch
+	_sheet.grab(_touch, pos)
 
 
 func drag(index: int, pos: Vector2) -> void:
-	if index != _finger:
+	if _sheet.drag(index, pos):
+		touch_anim(0.05)
+	else:
 		super.drag(index, pos)
-		return
-	if not _far and pos.distance_to(_from) < DRAG:
-		return
-	_far = true
-	var by := _last - pos.y
-	_last = pos.y
-	_x = clampf(_x + by, 0.0, _x_max)
-	_v = lerpf(_v, by * 60.0, 0.5)
-	_face.position.y = -_x
-	touch_anim(0.05)
 
 
 func _tap_row(i: int) -> void:
@@ -237,7 +185,7 @@ func pressed_button(id: StringName) -> void:
 
 func release_all() -> void:
 	super.release_all()
-	_finger = -1
+	_sheet.drop()
 
 
 func key(code: int) -> void:
@@ -259,10 +207,7 @@ func _draw() -> void:
 	UiKit.text(self, _col.x, ui.my + 18.0, "딜량", UiKit.T_TITLE, UiKit.INK, false)
 	UiKit.text(self, _col.x + _col.y, _b_round.rect.position.y + (TAB_H - UiKit.T_NAME) * 0.5, _sum, UiKit.T_NAME, UiKit.INK, false, UiKit.R)
 	draw_buttons()
-	if _x_max > 0.0:
-		# (where he is in a list that goes on)
-		var h := _list.size.y * _list.size.y / (_list.size.y + _x_max)
-		Ink.rrect(self, Rect2(_list.end.x + 10.0, _list.position.y + (_list.size.y - h) * _x / _x_max, 5.0, h), 2.5, UiKit.FAINT)
+	_sheet.draw_bar(self)
 
 
 func _draw_rows(ci: CanvasItem) -> void:

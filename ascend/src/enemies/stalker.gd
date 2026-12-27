@@ -255,12 +255,15 @@ func on_death(_h: Hit) -> void:
 # A small stick man (Man) bent low, who shows you the back of his head: cropped hair with its crown, two ears, the knot of a black scarf
 # with its long ends flying. He creeps on tiptoe, both hands up before him like a burglar, and turns round once in his loop: that, and
 # the two blades he has then, is the warning:
-#   prowl    low long steps on bent knees, the head still while the rest of him moves
-#   vanish   nothing of him is drawn but the mark on the ground
-#   windup   the head whips round: the eyes. He sinks and both blades go up over it, crossed
-#   slash    both come down and apart in the frame the warning fires, he goes after them
-#   exposed  THE OPENING: hangs there with his face to you, arms down, the blades on the floor, giddy; then they are gone in his belt
-#   hop      the back of the head again, and off, knees drawn up
+#   prowl    low steps on bent knees, his paws feel their way, the head floats still over it all. Standing he cannot stand: from one foot
+#            to the other, listens, and now and then turns half round, as if somebody had called him
+#   vanish   he runs into the floor like water into a drain, the scarf last; then nothing of him is drawn but the mark on the ground
+#   windup   up out of the floor, the head whips round: the eyes. Both blades go up over it, crossed; he leans back, one foot leaves the
+#            floor
+#   slash    ... and comes down with both blades in the frame the warning fires, all of him behind it
+#   exposed  THE OPENING: hangs there with his face to you, arms down, the blades on the floor, giddy, a step to catch himself; shakes his
+#            head, and they are gone in his belt
+#   hop      the back of the head again, and off, knees drawn up; he lands deep
 
 static var A_HEAD := Brush.art(&"foes", &"stalker_head")
 static var A_SCARF := Brush.art(&"foes", &"stalker_scarf")
@@ -269,7 +272,7 @@ static var A_DAGGER := Brush.art(&"foes", &"stalker_dagger")
 const HIP := 19.0
 
 static var S_PROWL: PackedFloat32Array = Rig.pose({
-	"torso": 40, "spine": 16, "head": -44, "armF": 64, "elbowF": 60, "weaponF": -60, "armB": 40, "elbowB": 76, "weaponB": -60,
+	"torso": 40, "spine": 16, "head": -44, "armF": 54, "elbowF": 40, "weaponF": -60, "armB": 16, "elbowB": 66, "weaponB": -60,
 })
 static var S_COIL: PackedFloat32Array = Rig.pose({
 	"torso": -10, "spine": -10, "head": 12, "armF": 196, "elbowF": 30, "weaponF": -76, "armB": 150, "elbowB": 36, "weaponB": 30, "rootX": -6,
@@ -284,8 +287,17 @@ static var S_HOP: PackedFloat32Array = Rig.pose({
 	"torso": 22, "spine": 30, "head": -40, "armF": 70, "elbowF": 20, "weaponF": -60, "armB": 96, "elbowB": 16, "weaponB": -60,
 })
 
-var _m := Man.new(0.66, 1.0, 20.0, 46.0, 8.0)
-var _tail := Man.Lag.new(2.6, 0.3)       # which way the scarf's ends fly (radians)
+static var FLY := PackedInt32Array([0, 1, 0, 2])      # the scarf's three drawings in the order in which cloth beats
+## What he listens to while he stands (degrees he holds his head at).
+static var HARK := PackedFloat32Array([0.0, 11.0, -7.0, 2.0, -12.0, 6.0])
+
+var _m := Man.new(0.66, 1.0, 20.0, 42.0, 11.0)
+var _tail := Man.Lag.new(2.2, 0.28)      # which way the scarf's ends fly (radians)
+var _foot := Man.Lag.new(1.7, 0.62)      # which foot he stands on: -1 the back one … 1 the front one
+var _hark := Man.Lag.new(4.6, 0.5)
+var _beat: float = 0.0                   # how far the scarf is in its beating
+var _was: StringName = &""               # the pose before this one ...
+var _is: StringName = &""
 
 
 ## While it is vanished NOTHING of it is drawn but the ground mark: no health bar, no elite ring or
@@ -304,69 +316,124 @@ func draw_body() -> void:
 	var dazed := live and exposed() and state != &"hop"
 	var m := _m
 	m.chin = 13.5
-	m.open(self, &"exposed" if dazed else state)
+	var key := &"exposed" if dazed else state
+	if key != _is:
+		_was = _is
+		_is = key
+	m.open(self, key)
 	var hip := HIP
 	var face := 0
 	var eye := Kit.AUTO
 	var fly := 0.0
-	var armed := live and (state == &"windup" or state == &"slash")
+	var steel := 1.0 if live and (state == &"windup" or state == &"slash") else 0.0     # how much of the blades is seen
 	if dazed:
-		# slumped over his knees; the last quarter of a second he gathers himself
+		# slumped over his knees, all of him going round; the last quarter of a second he shakes his head and gathers himself
 		var up := smoothstep(0.0, 0.22, 0.24 - (_exposed_until - G.t))
+		var since := G.t - _exposed_from
 		Rig.blend(m.want, S_DOWN, S_PROWL, up)
-		var sway := sin(G.t * 5.0) * (1.0 - up)
-		m.want[Rig.TORSO] += 5.0 * sway
-		m.want[Rig.HEAD] += 12.0 * cos(G.t * 5.0) * (1.0 - up)
-		hip = lerpf(15.0, HIP, up)
-		face = 2 if up < 0.4 else 1
-		armed = up < 0.4
+		var a := since * 5.4
+		var w := (1.0 - up) * smoothstep(0.0, 0.25, since)
+		m.want[Rig.TORSO] += 8.0 * sin(a) * w + 12.0 * Kit.spring(since, 3.2, 9.0)
+		m.want[Rig.HEAD] += 17.0 * sin(a - 1.1) * w + 34.0 * sin(up * TAU * 1.5) * (1.0 - up)
+		m.want[Rig.ROOT_X] += 6.0 * sin(a + 0.4) * w
+		m.want[Rig.ARM_F] += 9.0 * sin(a - 0.8) * w
+		m.want[Rig.ARM_B] += 9.0 * sin(a - 1.0) * w
+		# (every time he would fall over he puts a foot down)
+		m.foot_f.y = -8.0 * maxf(0.0, sin(a - 0.5) * 3.0 - 2.0) * w
+		m.foot_b.y = -8.0 * maxf(0.0, -sin(a - 0.5) * 3.0 - 2.0) * w
+		hip = lerpf(14.5 + 1.5 * cos(a * 2.0) * w, HIP + 1.0, up)
+		face = 2 if up < 0.7 else 1
+		steel = 1.0 - smoothstep(0.15, 0.6, up)
+		fly = 0.32 * (1.0 - up)
 		eye = Kit.SHUT
 	elif live and state == &"windup":
 		var w := clampf(st / WINDUP, 0.0, 1.0)
+		var back := smoothstep(0.3, 0.75, w) + 0.7 * smoothstep(0.78, 1.0, w)
 		Rig.blend(m.want, S_PROWL, S_COIL, Mx.ease(Mx.E.OUT_BACK, clampf(st / 0.16, 0.0, 1.0)))
-		m.want[Rig.TORSO] -= 8.0 * smoothstep(0.3, 0.9, w)
-		m.want[Rig.ARM_F] += sin(G.t * 52.0) * 3.0 * w
-		m.want[Rig.ARM_B] -= sin(G.t * 52.0) * 3.0 * w
-		hip = HIP - 4.0 * w
+		m.want[Rig.TORSO] -= 9.0 * back
+		m.want[Rig.HEAD] += 7.0 * back
+		m.want[Rig.ROOT_X] -= 4.0 * back
+		m.want[Rig.ARM_F] += 8.0 * back + sin(G.t * 52.0) * 4.0 * w * w
+		m.want[Rig.ARM_B] += 8.0 * back - sin(G.t * 52.0) * 4.0 * w * w
+		m.foot_f = Vector2(3.0, -9.0) * smoothstep(0.45, 0.8, w)
+		hip = lerpf(6.0, HIP + 1.0, Mx.ease(Mx.E.OUT_BACK, clampf(st / 0.12, 0.0, 1.0))) - 3.0 * back
 		face = 1 if st < 0.05 else 2
+		fly = 0.5 * (1.0 - smoothstep(0.0, 0.2, st))
 	elif live and state == &"slash":
-		Rig.blend(m.want, S_CUT, S_DOWN, 0.4 * smoothstep(0.06, SLASH_T, st))
+		var over := smoothstep(0.05, SLASH_T, st)
+		Rig.blend(m.want, S_CUT, S_DOWN, 0.45 * over)
 		m.want[Rig.ARM_F] -= 22.0 * (1.0 - Kit.spring(st, 4.0, 8.0))
-		hip = 16.0
+		m.want[Rig.TORSO] += 14.0 * sin(PI * minf(st / SLASH_T, 1.0))
+		m.foot_f.x = 15.0 * (1.0 - over)
+		hip = 15.0
 		face = 2
 		eye = Kit.ANGRY
+		fly = 0.5
 	elif live and state == &"hop":
 		var u := clampf(st / HOP_TIME, 0.0, 1.0)
 		Rig.blend(m.want, S_HOP, S_PROWL, smoothstep(0.7, 1.0, u))
-		hip = HIP - 5.0 * sin(u * PI)
+		var tuck := sin(minf(u * 1.15, 1.0) * PI)
+		hip = HIP - 3.0 * tuck
+		m.foot_f = Vector2(5.0, -10.0) * tuck
+		m.foot_b = Vector2(-3.0, -6.0) * tuck
 		face = 1 if st < 0.06 else 0
 		fly = -0.7 * cos(u * PI)
 	else:
-		var g := 0.0 if Kit.mo == null else Kit.mo.gait
+		var g := mo.gait if live else 0.0
+		var s := 1.0 - g
 		Rig.copy(m.want, S_PROWL)
-		m.want[Rig.TORSO] += 2.5 * sin(m.now * 2.9 + Kit.phase) * (1.0 - g) + 4.0 * g
-		m.want[Rig.HEAD] -= 2.5 * sin(m.now * 2.9 + Kit.phase - 0.7) * (1.0 - g) + 4.0 * g
-		m.want[Rig.ARM_F] -= m.sw * 26.0
-		m.want[Rig.ARM_B] += m.sw * 26.0
+		# creeping: he sinks into every step, his paws feel the way ahead, the head stays where it is
+		m.want[Rig.TORSO] += 6.0 * g
+		m.want[Rig.HEAD] -= 6.0 * g
+		m.want[Rig.ARM_F] -= m.sw * 30.0
+		m.want[Rig.ARM_B] += m.sw * 30.0
+		m.want[Rig.ELBOW_F] += 12.0 * g * m.sw
+		# standing: from one foot to the other, the heel of the free one is up already
+		var on := _foot.to(signf(sin(m.now * 2.1 + Kit.phase)), m.dt) * s
+		m.want[Rig.ROOT_X] += 4.5 * on
+		m.want[Rig.TORSO] += 3.0 * on + 1.6 * sin(m.now * 3.1 + Kit.phase) * s
+		m.want[Rig.ARM_F] += 9.0 * on
+		m.want[Rig.ARM_B] -= 9.0 * on
+		m.foot_b.y -= 5.0 * maxf(on - 0.4, 0.0) / 0.6
+		m.foot_f.y -= 5.0 * maxf(-on - 0.4, 0.0) / 0.6
+		m.want[Rig.HEAD] += _hark.to(HARK[int(m.now * 1.1 + Kit.phase * 7.0) % HARK.size()] * s, m.dt)
+		# did somebody call? he comes up and turns half round, and thinks better of it
+		var call := fposmod(m.now + Kit.phase * 6.0, 4.7)
+		if live and call < 0.42 and g < 0.5:
+			face = 1
+			m.want[Rig.TORSO] -= 15.0
+			m.want[Rig.ROOT_X] -= 3.0
+			hip += 3.0
+		hip -= 2.0 * g
+		if _was == &"hop":
+			hip -= 9.0 * sin(PI * clampf(m.since / 0.22, 0.0, 1.0))
+			m.want[Rig.TORSO] += 14.0 * sin(PI * clampf(m.since / 0.26, 0.0, 1.0))
 		if live and (stagger_t > 0.0 or stun_t > 0.0):
 			face = 2                         # (struck, he forgets himself)
+			if stun_t > 0.0:
+				hip -= 4.0
+				m.want[Rig.HEAD] += 14.0 * sin(m.now * 5.4)
+				m.want[Rig.ROOT_X] += 4.0 * sin(m.now * 5.4 + 1.2)
 	m.suffer(self)
-	m.close(hip, 2.0, 0.0 if state == &"slash" else 0.08)
+	m.jolt(self, 18.0)
+	m.close(hip, 4.0, 0.0 if state == &"slash" else 0.08)
 	var j2 := m.j
-	if armed:
-		Kit.prop(self, A_DAGGER, 0, 0, j2.hand(false), j2.weapon_dir(false))
+	if steel > 0.02:
+		Kit.prop(self, A_DAGGER, 0, 0, j2.hand(false), j2.weapon_dir(false), steel)
 	m.draw(self)
-	# the scarf's ends stream away from where he goes, and beat the faster the faster he is
+	# the scarf's ends stream away from where he goes, and beat the faster the faster he is; when he stands they hang down his back
 	var v := Vector2.ZERO if Kit.mo == null else Vector2(Kit.mo.dir.x * Kit.side, Kit.mo.dir.y) * Kit.mo.gait
-	var to := clampf(0.42 * v.y + fly, -1.0, 1.0) + 0.14
-	var a := _tail.to(to, m.dt) + 0.09 * sin(m.now * 7.0 + Kit.phase)
-	Kit.prop(self, A_SCARF, int(m.now * (6.0 + 5.0 * v.length()) + Kit.phase) % 3, 0, m.hd - m.up * 11.0 - m.fw * 7.0, Vector2.from_angle(a), 0.95)
+	var run := v.length()
+	var to := clampf(lerpf(-0.62, 0.1, maxf(run, minf(absf(fly) * 2.0, 1.0))) + 0.42 * v.y + 0.5 * minf(v.x, 0.0) + fly, -1.2, 1.0)
+	var a := _tail.to(to, m.dt) + 0.08 * sin(m.now * 6.0 + Kit.phase) * maxf(run, 0.3)
+	_beat += m.dt * (3.0 + 9.0 * maxf(run, absf(fly)))
+	Kit.prop(self, A_SCARF, FLY[int(_beat + Kit.phase) & 3], 0, m.hd - m.up * 11.0 - m.fw * 7.0, Vector2.from_angle(a), 0.95)
 	m.head(self, A_HEAD, face)
 	if face == 2:
 		Kit.eyes_on(self, 0.4, -.6, 10.6, 5.2, Kit.Eye.WIDE, eye)
-	if armed:
-		Kit.prop(self, A_DAGGER, 0, 0, j2.hand(), j2.weapon_dir())
-	if dazed:
+	if steel > 0.02:
+		Kit.prop(self, A_DAGGER, 0, 0, j2.hand(), j2.weapon_dir(), steel)
+	if dazed and steel > 0.5:
 		Brush.put(self, A_DAZE, int(G.t * 12.0) % 3, 0, m.hd + Vector2(0.0, -24.0), Vector2.RIGHT, 18.0, Kit.line)
 
 
@@ -375,11 +442,26 @@ func _draw_mark() -> void:
 	Brush.put(self, A_DAZE, int(G.t * 11.0) % 3, 0, Vector2.ZERO, Vector2.RIGHT, 24.0, Pal.COURT_MID, Brush.FLAT)
 
 
-## The body breaks into a few drifting shards.
+## He runs into the floor; a few shards of him drift.
 func _fx_vanish() -> void:
-	G.fx.shards(chest(), 7, Pal.MID, 170.0, 8.0)
+	G.fx.custom(_sink_look(position, float(facing), draw_scale), 0.2)
+	G.fx.shards(chest(), 4, Pal.MID, 170.0, 8.0)
 	G.fx.ring(position, 34.0, 8.0, 0.2, Pal.DARK, 3.0)
 	G.fx.dust(position, 3)
+
+
+## How he goes: pulled up long and thin, down into the floor, and the scarf after him. (Plain values only: he is somewhere else already.)
+static func _sink_look(at: Vector2, f: float, s: float) -> Callable:
+	return func(ci: CanvasItem, u: float) -> void:
+		var k := Kit.PIC * s
+		var down := u * u
+		var top := at + Vector2(12.0 * f * (1.0 - u), lerpf(-56.0, -3.0, down)) * s
+		if u < 0.8:
+			Ink.stroke(ci, at, top, Rig.LW * s, Pal.ENEMY)
+			Brush.stamp(ci, A_HEAD, 0, 0, top, Vector2(k * f * lerpf(0.9, 0.22, u), 0.0), Vector2(0.0, k * lerpf(1.15, 1.7, u)), Kit.GREY_L)
+		# (its ends lie to the left of the knot: turned a quarter they stand up)
+		var knot := at + Vector2(3.0 * f, lerpf(-40.0, 4.0, down)) * s
+		Brush.stamp(ci, A_SCARF, FLY[int(u * 5.0) & 3], 0, knot, Vector2(0.0, k * lerpf(0.9, 0.6, u)), Vector2(k * f * lerpf(0.8, 0.35, u), 0.0), Kit.GREY_L)
 
 
 ## It is behind you: a hard pop at the spot it comes out of.
@@ -405,3 +487,22 @@ func _fx_slash(landed: bool) -> void:
 func _fx_hop() -> void:
 	G.fx.dust(position, 4)
 	pop_squash(0.8, 1.2)
+
+
+# ---- a run left and taken up again (Enemy.keep) ----
+
+const KEPT: Array[StringName] = [&"_ring", &"_prowl_t", &"_prowl_need", &"_rolled", &"_hop_due"]
+const KEPT_T: Array[StringName] = [&"_next_at", &"_exposed_from", &"_exposed_until"]            # (moments)
+
+
+func keep() -> Dictionary:
+	var d := FightSave.take(self, KEPT, KEPT_T)
+	keep_after(d, [&"slash", &"exposed"])
+	if state == &"vanish":
+		d["_next_at"] = 0.0              # it had vanished and not struck yet: it stands there again and may go at once
+	return d
+
+
+func take_back(d: Dictionary) -> void:
+	FightSave.give(d, self, KEPT, KEPT_T)
+	back_after(d)

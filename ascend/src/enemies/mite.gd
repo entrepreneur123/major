@@ -345,3 +345,20 @@ func draw_body() -> void:
 		if u < 0.6:
 			var p := Vector2(-17.0 - 14.0 * u, -24.0 - 8.0 * u + 26.0 * u * u)
 			Ink.taper(self, p, p + Vector2(4.5, -2.0), 3.6, 1.0, Kit.line)
+
+
+# ---- a run left and taken up again (Enemy.keep) ----
+
+const KEPT: Array[StringName] = []
+const KEPT_T: Array[StringName] = []            # (moments)
+
+
+func keep() -> Dictionary:
+	var d := FightSave.take(self, KEPT, KEPT_T)
+	keep_after(d, [&"rest"])
+	return d
+
+
+func take_back(d: Dictionary) -> void:
+	FightSave.give(d, self, KEPT, KEPT_T)
+	back_after(d)

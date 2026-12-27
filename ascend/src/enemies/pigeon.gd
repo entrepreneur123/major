@@ -27,6 +27,9 @@ const LEAD_MAX := 56.0
 const STRIDE := 11.0             # one step of its short legs; the head goes forward with every second one
 
 var rest_until: float = 0.0      # it does not ask for its turn before this
+var _rings: Array[Telegraph] = []  # the three circles ...
+var _drops: Array = []           # ... and what falls on each: one thing. Struck away, its circle goes too
+var _away := false              # (it was the last circle that went like that: the bird flies on)
 var _last: Telegraph = null      # the last circle of the row that is running
 var _dir: Vector2 = Vector2.RIGHT
 var _mid: Vector2 = Vector2.ZERO
@@ -64,7 +67,7 @@ func think(dt: float) -> void:
 				return
 			_stroll(dt, d)
 		&"squat", &"fly":
-			if _last == null or _last.cancelled:
+			if _last == null or (_last.cancelled and not _away):
 				_stand_down()
 				return
 			if state == &"squat":
@@ -130,8 +133,12 @@ func _spot(i: int) -> Vector2:
 
 
 func _start() -> void:
+	_rings.clear()
+	_drops.clear()
+	_away = false
 	for i in 3:
 		_last = warn_circle(_spot(i), HIT_R, FIRST + GAP * float(i), dmg, {"then": _splat.bind(i), "knock": 26.0, "silent": i > 0})
+		_rings.append(_last)
 	_slow = _last.dur / (FIRST + GAP * 2.0)
 	_fell = 0
 	_to = Mx.clamp_to_rect(_spot(2) + _dir * LAND_AT, Cfg.ARENA, Cfg.ARENA_PAD)
@@ -141,7 +148,8 @@ func _start() -> void:
 
 ## Everything by the clock of the warnings: over circle i just FALL seconds before it goes off.
 func _fly() -> void:
-	var t := _last.t / _slow if not _last.fired else st / _slow + TAKE_OFF
+	_watch_drops()
+	var t := _last.t / _slow if not _last.fired and not _away else st / _slow + TAKE_OFF
 	var over0 := FIRST - FALL
 	var over2 := over0 + GAP * 2.0
 	if t < over0:
@@ -177,7 +185,19 @@ func _let_go(i: int) -> void:
 	var pr := world.shoot({"team": 1, "pos": position, "radius": 7.0, "amount": 0.0,
 		"lob": {"to": _spot(i), "dur": FALL * _slow, "h": 1.0}, "draw_fn": _drop_look})
 	pr.z_index = 29
+	_drops.append(pr)
 	Sfx.play(&"mark_pop", 0.22, 0.8 - 0.06 * float(i))
+
+
+func _watch_drops() -> void:
+	for i in range(_drops.size() - 1, -1, -1):
+		var c := _rings[i]
+		if c.fired or c.cancelled or c.dur - c.t <= 0.1:
+			continue
+		var pr: Variant = _drops[i]
+		if not is_instance_valid(pr) or (pr as Projectile).dead or (pr as Projectile).team != 1:
+			c.cancel()
+			_away = _away or c == _last
 
 
 func _splat(_landed: bool, i: int) -> void:
@@ -395,7 +415,7 @@ func _draw_squat() -> void:
 
 
 func _draw_flight() -> void:
-	var t := (_last.t / _slow) if _last != null and not _last.fired else st / _slow + TAKE_OFF
+	var t := (_last.t / _slow) if _last != null and not _last.fired and not _away else st / _slow + TAKE_OFF
 	var over0 := FIRST - FALL
 	var over2 := over0 + GAP * 2.0
 	var climb := 1.0 - clampf((t - TAKE_OFF) / (over0 - TAKE_OFF), 0.0, 1.0)
@@ -494,3 +514,25 @@ func _legs() -> void:
 static func _drop_draw(pr: Projectile) -> void:
 	var u := clampf(pr.age / maxf(pr.lob_dur, 0.01), 0.0, 1.0)
 	Brush.put(pr, A_MESS, 0, 0, Vector2(0.0, -(HIGH + 4.0) * (1.0 - u * u) - 6.0), Vector2.RIGHT, 50.0, Kit.shade, Brush.PLAIN)
+
+
+# ---- a run left and taken up again (Enemy.keep) ----
+
+const KEPT: Array[StringName] = [&"_way", &"_pecks"]
+const KEPT_T: Array[StringName] = [&"rest_until", &"_next"]            # (moments)
+
+
+func keep() -> Dictionary:
+	var d := FightSave.take(self, KEPT, KEPT_T)
+	keep_after(d, [&"pant"])
+	return d
+
+
+func take_back(d: Dictionary) -> void:
+	FightSave.give(d, self, KEPT, KEPT_T)
+	back_after(d)
+
+
+## Its three circles are one attack.
+func mid_attack() -> bool:
+	return super.mid_attack() or state == &"squat" or state == &"fly"

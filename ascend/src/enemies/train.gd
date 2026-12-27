@@ -218,7 +218,8 @@ func _get_on(fresh: bool) -> void:
 			_line.lay(position, _way)
 			_line.ready_at = _ready_at + float(seed_id % 7) * 0.15
 			_i = 0
-			_call_kin()
+			if _old.is_empty():
+				_call_kin()
 		return
 	if _line != null:
 		_line.leave(self)
@@ -251,16 +252,6 @@ func _call_kin() -> void:
 		if best == null:
 			return
 		best.release_at = G.t + 0.15 * float(k + 1)
-
-
-func keep() -> Dictionary:
-	if _line == null:
-		return {}
-	return {"row": _line.id, "at": _line.cars.find(self)}
-
-
-func take_back(d: Dictionary) -> void:
-	_old = d
 
 
 ## The first one: a snaking walk round the hero, and the whistle when he is within reach.
@@ -387,6 +378,11 @@ func _whistle() -> void:
 		var c := l.cars[i]
 		if c.state == &"idle" and c.stun_t <= 0.0 and c.stagger_t <= 0.0:
 			c.set_state(&"brace")
+
+
+## The whole row is what is announced and what comes: every one of them, not only the one in front.
+func warning() -> bool:
+	return super() or state == &"brace" or state == &"rush"
 
 
 ## The row behind him swings into line with the track.
@@ -1021,3 +1017,29 @@ func _toot() -> void:
 func _toot_again() -> void:
 	if state == &"whistle":
 		Sfx.play(&"bomber_beep", 0.35, 1.5)
+
+
+# ---- a run left and taken up again (Enemy.keep) ----
+
+const KEPT: Array[StringName] = [&"_side"]
+const KEPT_T: Array[StringName] = [&"_ready_at", &"_down_until"]            # (moments)
+
+
+func keep() -> Dictionary:
+	var d := FightSave.take(self, KEPT, KEPT_T)
+	keep_after(d, [&"flat"])
+	if _line != null:
+		d.merge({"row": _line.id, "at": _line.cars.find(self)})
+		if _i == 0 and _line.ready_at > _ready_at:
+			d["_ready_at"] = [_line.ready_at - FightSave.now]
+	if state == &"heap":
+		d["_ready_at"] = [maxf(_ready_at, _down_until) - FightSave.now]
+	return d
+
+
+func take_back(d: Dictionary) -> void:
+	FightSave.give(d, self, KEPT, KEPT_T)
+	back_after(d)
+	if d.has("row"):
+		_old = d
+		_look_t = 0.5                        # the others of his row stand here too: he waits for them before he looks for a new one

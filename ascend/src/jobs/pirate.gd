@@ -438,6 +438,7 @@ func _build_actions() -> void:
 			{"t": KEG_T_LAND / KEG_DUR, "fn": _keg_land},
 			{"t": KEG_T_SHOT / KEG_DUR, "fn": _keg_shot},
 		],
+		"strikes": [KEG_T_SHOT / KEG_DUR],
 	}
 
 
@@ -453,6 +454,7 @@ func equip(p: Player) -> void:
 	p.on(&"pre_hit", _on_pre_hit, &"job")
 	p.on(&"hit", _on_hit, &"job")
 	p.on(&"kill", _on_kill, &"job")
+	p.keep_vars(&"pirate", self, [&"_refund_left", &"_rum_left"], [&"_rush_until"])
 
 
 func basic(_p: Player, idx: int) -> Dictionary:
@@ -578,7 +580,7 @@ func legacies() -> Array[Dictionary]:
 	return [
 		{
 			"id": &"yupok", "kind": "trait", "name": "터지는 적", "desc": "쓰러진 적이 터진다. 공격력 50%",
-			"detail": "0.15초 뒤 화면 폭의 1/9쯤 안에 피해를 준다. 거기에 쓰러진 적도 터진다. 정예와 보스는 공격력 100%로 터진다.",
+			"detail": "0.15초 뒤 화면 폭의 1/9쯤 안에 피해를 준다. 거기에 쓰러진 적도 터진다. 정예와 보스는 체력이 깎여 터질 때 공격력 100%다.",
 			"apply": func(p: Player) -> void: _legacy_trait(p),
 		},
 		{
@@ -1112,6 +1114,7 @@ func _keg_shot(p: Player) -> void:
 		G.world.add_slowmo(KEG_SLOW, KEG_STOP + KEG_SLOW_SEC)
 	G.haptic(3)
 	if _keg2 != null:
+		p.aloft(&"skill", TR_KEG2_GAP, TR_KEG2 / (1.0 + TR_KEG2))
 		var cast := p.cast_id
 		var at := _keg2_to
 		G.world.defer(TR_KEG2_GAP, func() -> void: _keg2_shot(p, at, cast))
@@ -1182,6 +1185,8 @@ func _drop_keg2() -> void:
 func _barrage(p: Player, c: Vector2, cast: int) -> void:
 	var sweep := 1.0 if c.x >= p.position.x else -1.0
 	var n := SHELL_OFFSETS.size()
+	for i in n:
+		p.aloft(&"skill", SHELL_FIRST + SHELL_GAP * i + SHELL_LEAD, SHELL_MULT / (KEG_MULT_AWAKE + SHELL_MULT * n))
 	G.world.defer(SHELL_FIRST, func() -> void:
 		Sfx.play(&"cannon_far", 1.0)
 		_fx_ship(c, sweep))
@@ -1241,7 +1246,7 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"wide_pop", "name": "더 큰 폭발", "group": "공", "build": "특성", "rarity": Rarity.RARE,
 			"desc": "쓰러진 적이 40% 더 넓고 세게 터진다",
-			"detail": "공격력 70%가 98%로, 각성 뒤에는 100%가 140%로 는다. 정예와 보스는 150%가 210%로 는다.",
+			"detail": "공격력 70%가 98%로, 각성 뒤에는 100%가 140%로 는다. 정예와 보스가 체력이 깎여 터질 때는 150%가 210%로 는다.",
 		},
 		{
 			"id": &"steady", "name": "버티며 쏘기", "group": "방", "build": "생존", "rarity": Rarity.RARE,
@@ -1483,6 +1488,7 @@ func _sub_release(p: Player) -> void:
 	keg.set(&"on_boom", func(at: Vector2) -> void: _sub_boom(at, r, cast))
 	G.world.add_extra(keg)
 	keg.call(&"lob", _sub_to, SUB_FLY, SUB_APEX)
+	p.aloft(&"sub", SUB_FLY + SUB_FUSE)
 	Sfx.play(&"swing", 0.8, 0.8)
 	_fx_sub_throw(p, keg.position, _sub_to)
 

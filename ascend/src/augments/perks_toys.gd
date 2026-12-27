@@ -6,7 +6,7 @@ class_name PerksToys
 ##
 ## HOW ONE IS MADE. A rule is a static function _<id>(p) that hooks the hero (owner &"perk") and puts a Toy into
 ## the world (World.add_extra): a node on its ground point, sorted among the bodies, ticked by the world, cleared
-## with the round. A toy that has to be there is made again by &"update" when it is gone. Its strength is read
+## when a run begins or goes on. A toy that has to be there is made again by &"update" when it is gone. Its strength is read
 ## from the sheet every time. What a toy hits for is &"proc" damage and is dealt from its own tick, never from
 ## inside a hook.
 
@@ -156,6 +156,20 @@ static func _out(p: Player, kind: Variant) -> Array[Toy]:
 		if is_instance_of(n, kind) and not (n as Toy).dead:
 			out.append(n)
 	return out
+
+
+## What of one kind lies about when a run is left lies there again when it is taken up: `lay` makes one for a spot.
+static func _keep_out(p: Player, id: StringName, kind: Variant, lay: Callable) -> void:
+	p.keep(id, func() -> Array:
+		return _out(p, kind).map(func(t: Toy) -> Array: return [t.position.x, Cfg.unplace_y(t.position.y), t.age]),
+	func(list: Array) -> void:
+		for t in _out(p, kind):
+			t.dead = true
+		for a: Array in list:
+			var at := Vector2(float(a[0]), Cfg.place_y(float(a[1])))
+			var t: Toy = lay.call(at)
+			t.age = float(a[2])
+			_put(p, t, at))
 
 
 ## Too big to be thrown about.
@@ -308,7 +322,7 @@ static func _fall(p: Player, e: Enemy, at: Vector2, more: int = SLIP_MORE) -> vo
 	f.who = e.get_instance_id()
 	f.big = big
 	f.more = 0 if big else more
-	f.dur = 0.42 if big else SLIP_DOWN
+	f.dur = 0.42 if big else clampf(e.stun_t, Fall.DROP + Fall.UP, SLIP_DOWN)      # (some are up again sooner)
 	_put(p, f, e.position)
 	if more == 0:
 		return
@@ -326,6 +340,12 @@ static func _peel_off(ci: CanvasItem, u: float, at: Vector2, d: Vector2, col: Co
 ## a bite shorter every time.
 static func _slip(p: Player) -> void:
 	var s := {"u": 0.0, "bite": -1}
+	p.keep_vars(&"slip", s, ["u", "bite"])
+	_keep_out(p, &"slip_out", Peel, func(at: Vector2) -> Toy:
+		var t := Peel.new()
+		t.from = at
+		t.to = at
+		return t)
 	p.on(&"update", func(dt: float) -> void:
 		if not _playing(p) or p.vel.length_squared() < Perks.RUN_SPEED * Perks.RUN_SPEED:
 			return
@@ -448,6 +468,8 @@ static func _thick(p: Player, see: float, near: float) -> Enemy:
 ## Nobody there yet: he keeps it in his hand a moment.
 static func _splash(p: Player) -> void:
 	var s := {"wait": INF}
+	# (one in the air when the run is left: it is in his hand again)
+	p.keep(&"splash", func() -> float: return float(s.wait) if _out(p, Balloon).is_empty() else 0.0, func(v: float) -> void: s.wait = v)
 	p.on(&"skill", func(_kind: StringName) -> void: s.wait = 0.12, OWNER)
 	p.on(&"update", func(dt: float) -> void:
 		if is_inf(s.wait):
@@ -525,6 +547,20 @@ class Ball extends Toy:
 
 static func _snow(p: Player) -> void:
 	var s := {"b": null, "g": 0.0, "still": 0.0}
+	p.keep(&"snow", func() -> Array:
+		return [float(s.g), (s.b as Ball).way] if is_instance_valid(s.b) and not (s.b as Ball).dead else [], func(a: Array) -> void:
+		if is_instance_valid(s.b):
+			(s.b as Ball).dead = true
+		s.b = null
+		s.g = 0.0
+		if a.is_empty():
+			return
+		var b := Ball.new()                # (he stands there: it rolls off by itself)
+		b.way = a[1]
+		b.g = float(a[0])
+		s.b = b
+		s.g = b.g
+		_put(p, b, p.position + b.way * 18.0))
 	p.on(&"update", func(dt: float) -> void:
 		var b: Ball = s.b if is_instance_valid(s.b) and not (s.b as Ball).dead else null
 		if b == null and s.b != null:
@@ -651,6 +687,12 @@ static func _coins(p: Player) -> void:
 		else:
 			s.n = minf(float(s.n), 1.0)
 			Sfx.play(&"orb_pickup", 0.45, 0.95 + 0.09 * float(s.run))
+	_keep_out(p, &"coins_out", Coin, func(at: Vector2) -> Toy:
+		var c := Coin.new()
+		c.from = at
+		c.to = at
+		c.got = got
+		return c)
 	p.on(&"kill", func(_h: Hit, e: Enemy) -> void:
 		var at := e.position
 		p.world.defer(0.0, func() -> void:
@@ -666,18 +708,21 @@ static func _coins(p: Player) -> void:
 	p.on(&"pre_hit", func(h: Hit, _e: Enemy) -> void:
 		if h.src != &"basic" or h.echo:
 			return
-		if s.armed:
-			s.armed = false
+		if h.swing_id != 0 and h.swing_id == int(s.swing):
+			h.force_crit = true                # (all of one swing; the glint is on the first)
+			Tally.forced(h, &"stat:coins")
+			h.extra[&"coin"] = false
+			Perks._boost(h, COIN_MORE, &"stat:coins")
+		elif s.armed:
 			s.swing = h.swing_id
 			h.force_crit = true
 			Tally.forced(h, &"stat:coins")
 			h.extra[&"coin"] = true
 			Perks._boost(h, COIN_MORE, &"stat:coins")
-		elif h.swing_id != 0 and h.swing_id == int(s.swing):
-			h.force_crit = true                # (all of one swing; the glint is on the first)
-			Tally.forced(h, &"stat:coins")
-			h.extra[&"coin"] = false
-			Perks._boost(h, COIN_MORE, &"stat:coins"), OWNER)
+			s.armed = float(s.n) >= 0.999      # (the full set that waited behind it is next)
+			if s.armed:
+				s.n = maxf(float(s.n) - 1.0, 0.0)
+				s.at = G.t, OWNER)
 	p.on(&"crit", func(h: Hit, e: Enemy) -> void:
 		if h.extra.get(&"coin", false):
 			G.fx.play(A_GLINT, e.chest(), Vector2.UP, 34.0, 0.22, {"mode": Brush.GOLD}), OWNER)
@@ -754,19 +799,24 @@ static func _rps(p: Player) -> void:
 	var off := func() -> void:
 		s.kind = -1
 		p.stats.remove(&"perk_rps")
+	var play := func(kind: int) -> void:
+		var v := p.stats.get_stat(&"fx_rps")
+		s.kind = kind
+		match kind:
+			1: p.stats.add(&"perk_rps", &"aspd", v, "buff")
+			2: p.stats.add(&"perk_rps", &"haste", v, "buff")
+	p.keep(&"rps", func() -> int: return s.kind, func(kind: int) -> void:
+		off.call()
+		play.call(kind))
 	p.on(&"stage_start", func(stage: int) -> void:
 		off.call()
 		p.world.defer(0.12, func() -> void:
-			if p.dead or not _out(p, Hand).is_empty():
+			if p.dead or int(s.kind) >= 0 or not _out(p, Hand).is_empty():      # (a run that goes on: he has played already)
 				return
 			var h := Hand.new()
 			h.kind = rps_of(p, stage)
 			h.opened = func() -> void:
-				var v := p.stats.get_stat(&"fx_rps")
-				s.kind = h.kind
-				match h.kind:
-					1: p.stats.add(&"perk_rps", &"aspd", v, "buff")
-					2: p.stats.add(&"perk_rps", &"haste", v, "buff")
+				play.call(h.kind)
 				G.fx.text(p.position + Vector2(0.0, -234.0), RPS_WORD[h.kind], Pal.DARK, 24, 0.9)
 			_put(p, h, p.position)), OWNER)
 	p.on(&"stage_clear", func(_stage: int) -> void: off.call(), OWNER)
@@ -882,6 +932,13 @@ class Crow extends Toy:
 
 
 static func _scare(p: Player) -> void:
+	var crow := func(_at: Vector2) -> Toy:
+		var c := Crow.new()
+		c.life = p.stats.get_stat(&"fx_scare")
+		c.fig = CardArt.fig_of(p.job.id, p.awakened) if p.job != null else null
+		p.world.lure = c
+		return c
+	_keep_out(p, &"scare", Crow, crow)
 	p.on(&"skill", func(_kind: StringName) -> void:
 		# beside him and a little behind: it wears his hat and his face, and must not hide him while he stands and fights
 		var at := Mx.clamp_to_rect(p.position + Vector2(-SCARE_ASIDE * float(p.facing), -8.0), Cfg.ARENA, Cfg.ARENA_PAD)
@@ -890,11 +947,7 @@ static func _scare(p: Player) -> void:
 				return
 			for o in _out(p, Crow):
 				(o as Crow).fall()
-			var c := Crow.new()
-			c.life = p.stats.get_stat(&"fx_scare")
-			c.fig = CardArt.fig_of(p.job.id, p.awakened) if p.job != null else null
-			_put(p, c, at)
-			p.world.lure = c
+			_put(p, crow.call(at), at)
 			G.fx.dust(at, 4, 110.0)
 			_sfx(&"jump_land", 0.5, 1.5)), OWNER)
 
@@ -956,6 +1009,8 @@ class Dart extends Toy:
 static func _plane(p: Player) -> void:
 	const FOLD := 0.5
 	var s := {"u": 0.0, "fold": -1.0}
+	# (one in the air when the run is left: the next one is folded already)
+	p.keep(&"plane", func() -> float: return float(s.u) if _out(p, Dart).is_empty() else 1.0, func(v: float) -> void: s.u = v)
 	p.on(&"update", func(dt: float) -> void:
 		if not _playing(p):
 			return

@@ -170,7 +170,7 @@ func _guarding() -> bool:
 ## Called by the world before every hit: decide front / back, block, count, break.
 ## `armor` is set per hit here (blocked = no flinch, no knockback; open = both).
 func modify_hit(h: Hit) -> void:
-	if h.src == &"dot":
+	if h.quiet():
 		return                      # burns and poisons creep under the shield and never flinch anyway
 	if not _guarding():
 		armor = false
@@ -757,3 +757,20 @@ func draw_glow(ci: CanvasItem) -> void:
 		Ink.glow(ci, _guard * 12.0 + Vector2(0.0, -40.0), 50.0, Pal.a(Pal.DANGER, 0.4 * f))
 	elif G.t < _block_until:
 		Ink.glow(ci, _guard * 24.0 + Vector2(0.0, -40.0), 44.0, Pal.a(Pal.LIGHT, 0.5))
+
+
+# ---- a run left and taken up again (Enemy.keep) ----
+
+const KEPT: Array[StringName] = [&"_guard", &"_front_hits", &"_shield_up"]
+const KEPT_T: Array[StringName] = [&"_front_hit_at", &"_down_until", &"_broken_until", &"_block_until"]            # (moments)
+
+
+func keep() -> Dictionary:
+	var d := FightSave.take(self, KEPT, KEPT_T)
+	keep_after(d, [&"bash"])
+	return d
+
+
+func take_back(d: Dictionary) -> void:
+	FightSave.give(d, self, KEPT, KEPT_T)
+	back_after(d)

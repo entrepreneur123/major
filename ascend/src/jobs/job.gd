@@ -25,6 +25,10 @@ extends RefCounted
 ##                               (an auto-attack never drags the hero against the thumb).
 ##   "events": Array             [{"t": 0.3, "fn": func(p: Player) -> void}]  fired once when time passes t (0..1), in order of t
 ##   "strike_t": float           fraction of the first strike (default: first event)
+##   "strikes": Array            SKILLS: the fractions of all its blows (default: only "strike_t"). A run that is left before the
+##                               first of them casts the skill again when it is taken up; after that the blows that did not
+##                               fall are given back as their share of the wait (Player.owed). [] = it never comes to nothing.
+##   "share": float              SKILLS: this action is only the end of a cast and this much of it (default 1.0). It is not cast again.
 ##   "cancel": float             from this fraction on, the next basic / skill may cancel (default 0.7)
 ##   "dash_cancel": bool         IGNORED (the dash is gone); old action tables may still carry it
 ##   "iframes": Array            [from, to] fractions: invulnerable (a skill's own cast, never a dodge)
@@ -148,6 +152,12 @@ var aim_range: float = 230.0
 ## AUTO-ATTACK: the basic combo starts by itself while an enemy's edge is within this many px of
 ## the hero (no attack button). Set it to about the reach of the first swing plus its lunge.
 var engage_range: float = 110.0
+
+
+## How near an enemy has to be for his basic to start (px, before his area). A job whose blows reach further for a while says so here.
+func engage() -> float:
+	return engage_range
+
 var stance: PackedFloat32Array = Rig.STANCE
 var run_style: Dictionary = Rig.RUN_DEFAULT
 var moves: Dictionary = {}       # HOW HE MOVES (see the header): start, stop, turn, hurt_b, hurt_f

@@ -330,6 +330,7 @@ var _act_hold: Dictionary = {}
 var _look_awake: bool = false
 
 var _shoves: Array[Shove] = []
+var _slammed: Dictionary = {}          # instance id -> the push (Shove.key) that has slammed it: one slam each
 # the skill
 var _ticks: int = 0
 var _saved: float = 0.0           # seconds this use has had back
@@ -405,6 +406,7 @@ func _build_actions() -> void:
 		"aim": "keep", "aim_pose": 1.0, "aim_back": 0.0, "armor": [0.0, SK_OFF], "cancel": 0.90, "blend": 0.05,
 		"on_start": _hold_start, "on_update": _hold_update,
 		"events": [{"t": SK_ON, "fn": _hold_on}, {"t": SK_OFF, "fn": _hold_off}],
+		"strikes": range(SK_TICKS).map(func(i: int) -> float: return SK_ON + (SK_OFF - SK_ON) * (float(i) + 0.3) / float(SK_TICKS)),
 	}
 
 
@@ -412,11 +414,14 @@ func _build_actions() -> void:
 
 func equip(p: Player) -> void:
 	_shoves.clear()
+	_slammed.clear()
 	Enemy.STACK_STYLE[WET] = {"shape": "dot", "col": Pal.FIREMAN_B}
 	p.on(&"pre_hurt", _on_pre_hurt, &"job")
 	p.on(&"pre_hit", _on_pre_hit, &"job")
 	p.on(&"hit", _on_hit, &"job")
-	p.on(&"stage_start", func(_stage: int) -> void: _shoves.clear(), &"job")
+	p.on(&"stage_start", func(_stage: int) -> void:
+		_shoves.clear()
+		_slammed.clear(), &"job")
 
 
 func basic(_p: Player, step: int) -> Dictionary:
@@ -591,7 +596,7 @@ func _shoved(e: Enemy, key: int) -> void:
 		free = Shove.new()
 		_shoves.append(free)
 	if free.e != e or free.key != key:
-		free.done = false
+		free.done = _slammed.get(e.get_instance_id(), 0) == key
 	free.e = e
 	free.key = key
 	free.dir = e.push.normalized()
@@ -609,11 +614,13 @@ func _look_after(p: Player) -> void:
 			continue
 		if _at_wall(s.e, s.dir):
 			s.done = true
+			_slammed[s.e.get_instance_id()] = s.key
 			_slam(p, s.e, s.dir, true)
 			continue
 		var o := _against(p, s.e, s.dir)
 		if o != null:
 			s.done = true
+			_slammed[s.e.get_instance_id()] = s.key
 			_slam(p, s.e, s.dir, false)
 			if is_instance_valid(o) and not o.dead and not (o.big() or o.armored()):
 				o.knockback(s.dir, 16.0)
@@ -1057,6 +1064,7 @@ func _legacy_on(p: Player, which: StringName) -> void:
 			_leg_n = 0
 			p.off_owner(&"legacy_fireman_spurt")
 			p.on(&"basic_swing", _leg_swing, &"legacy_fireman_spurt")
+			p.keep_vars(&"fireman_spurt", self, [&"_leg_n"])
 		&"jet":
 			p.set_sub_skill("물대포", LEG_CD, _leg_cast, &"sub_fireman")
 
@@ -1114,6 +1122,7 @@ func _leg_cast(p: Player) -> Dictionary:
 		"id": &"fireman_sub_jet", "kind": &"sub", "dur": LEG_DUR, "aspd": false, "clip": _leg_clip, "move": 0.0, "legs": false,
 		"aim": "keep", "aim_pose": 1.0, "aim_back": 1.0, "armor": [0.0, LEG_OFF], "cancel": 0.88, "blend": 0.05,
 		"on_start": _leg_start, "on_update": _leg_update, "events": [{"t": LEG_ON, "fn": _leg_on}],
+		"strikes": range(LEG_TICKS).map(func(i: int) -> float: return LEG_ON + (LEG_OFF - LEG_ON) * (float(i) + 0.3) / float(LEG_TICKS)),
 	}
 
 

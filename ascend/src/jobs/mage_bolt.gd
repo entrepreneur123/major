@@ -298,6 +298,18 @@ func _sk_begin(p: Player) -> void:
 	G.haptic(2)
 
 
+## The storm goes on where it was.
+const KEPT: Array[StringName] = [&"_storm_t", &"_storm_next", &"_storm_i", &"_storm_cast", &"_storm_dry"]
+
+
+func keep() -> Dictionary:
+	return FightSave.take(self, KEPT)
+
+
+func take_back(d: Variant) -> void:
+	FightSave.give(d, self, KEPT)
+
+
 func tick(p: Player, dt: float) -> void:
 	if _storm_t <= 0.0:
 		return

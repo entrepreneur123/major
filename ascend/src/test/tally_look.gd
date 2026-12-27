@@ -142,7 +142,7 @@ func _main() -> void:
 		await _wait(0.7)
 		await _pic("page_run")
 		var page: TallyPage = G.ui.screen
-		if page._x_max > 0.0:
+		if page._sheet.x_max > 0.0:
 			page.touch(0, page._list.get_center(), true)
 			for i in 30:
 				page.drag(0, page._list.get_center() - Vector2(0.0, 30.0 * float(i)))
@@ -150,7 +150,7 @@ func _main() -> void:
 			page.touch(0, Vector2.ZERO, false)
 			await _wait(0.5)
 			await _pic("page_run_end")
-		page._x = 0.0
+		page._sheet.to_top()
 		for i in page._rows.size():
 			if page._rows[i].owned:
 				page._tap_row(i)

@@ -12,6 +12,7 @@ var _bad: int = 0
 var _by_phase: Dictionary = {}
 var _worst_us: int = 0
 var _sum_us: int = 0
+var _pack_us: int = 0
 var _bytes: int = 0
 
 
@@ -31,7 +32,7 @@ func _process(_dt: float) -> void:
 	_leave_and_resume()
 	_next = G.dir.run_time + float(G.args.get("resume-every", "3"))
 	if _n >= int(G.args.get("resume-n", "40")):
-		print("RESUME_DONE n=%d bad=%d phases=%s save_us_avg=%d max=%d file_bytes=%d" % [_n, _bad, str(_by_phase), _sum_us / _n, _worst_us, _bytes])
+		print("RESUME_DONE n=%d bad=%d phases=%s save_us_avg=%d max=%d of_it_packing=%d file_bytes=%d" % [_n, _bad, str(_by_phase), _sum_us / _n, _worst_us, _pack_us / _n, _bytes])
 		get_tree().quit()
 
 
@@ -44,7 +45,7 @@ func _look() -> Dictionary:
 			continue
 		# a foe on its way in is compared by its post: it comes in again
 		var at := e.post if e.posted else e.position
-		foes.append("%s %.0f,%.0f hp%.2f/%.0f dmg%.2f %s%s%s pl%d r%.1f sq%d %s" % [e.kind, at.x, at.y, e.hp, e.max_hp, _own_dmg(e),
+		foes.append("%s %.0f,%.0f hp%.2f/%.0f dmg%.2f %s%s%s pl%d r%.1f sq%d %s" % [e.kind, at.x, at.y, e.hp, e.max_hp, e.dmg,
 			"E" if e.is_elite else "-", "C" if e.is_champ else "-", String(e.affix), e.plating, e.radius, e.squad, "post" if e.posted else "free"])
 	foes.sort()
 	return {
@@ -55,24 +56,13 @@ func _look() -> Dictionary:
 	}
 
 
-## What it hits for by itself: a job's own passing weakness (medic, tamer, hacker) wears off within seconds and is
-## not saved (FightSave), so it is taken out of the comparison.
-func _own_dmg(e: Enemy) -> float:
-	var j: Object = G.player.job
-	if j == null:
-		return e.dmg
-	var weak: Variant = j.get("_weak")
-	if e.has_meta(&"hacker_weak") or (weak is Array and e in (weak as Array)):
-		var c: Dictionary = (j.get_script() as GDScript).get_script_constant_map()
-		return e.dmg / (1.0 - float(c.get("TR_WEAK", 0.0)))
-	return e.dmg
-
-
+## The plain numbers among what his job and his cards keep (--tool=resume_check looks at all of it, with what may differ and why).
 func _keeps(p: Player) -> String:
 	var out := PackedStringArray()
 	var d := p.pack_keeps()
 	for k: String in d:
-		out.append("%s=%.3f" % [k, d[k]])
+		if d[k] is float:
+			out.append("%s=%.3f" % [k, d[k]])
 	return " ".join(out)
 
 
@@ -96,6 +86,10 @@ func _leave_and_resume() -> void:
 	var fighting := dir.phase == Director.Phase.FIGHT
 	var won := dir.phase == Director.Phase.CLEAR
 	var t0 := Time.get_ticks_usec()
+	FightSave.pack(dir)
+	G.player.pack_keeps()
+	_pack_us += Time.get_ticks_usec() - t0
+	t0 = Time.get_ticks_usec()
 	dir.save_on_leave()
 	var took := Time.get_ticks_usec() - t0
 	_worst_us = maxi(_worst_us, took)
@@ -113,6 +107,8 @@ func _leave_and_resume() -> void:
 		var b := _look()
 		if fighting:
 			for k: String in a:
+				if k.begins_with("cd") and float(b[k]) < float(a[k]):
+					continue                 # (the share of a skill that came to nothing: --tool=resume_check looks at how much)
 				if str(a[k]) != str(b[k]):
 					bad.append("%s: %s -> %s" % [k, str(a[k]), str(b[k])])
 		elif won:

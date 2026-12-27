@@ -4,7 +4,7 @@ from foebase import *
 
 def body(f, v):
     """0 as it always is, 1 its claws are stuck. Its legs, its arms and what its eyes stand on are the game's, the claws are drawings of their own"""
-    p = pg(84, 50, 30 + f * 5 + v * 17)
+    p = pg(90, 50, 30 + f * 5 + v * 17)
     form(p, [(37, -30), (31.5, -24), (27, -14), (15, -7), (0, -5.4), (-15, -7), (-27, -14), (-31.5, -24), (-37, -30), (-28, -36.5), (-14, -42.4), (0, -41), (14, -42.4), (28, -36.5)], sharp=(0, 8))
     wet(p, [(24, -17), (14, -10.4), (0, -8.6), (-14, -10.4), (-24, -17), (-12, -16.4), (0, -15.4), (12, -16.4)])
     if f == 1:

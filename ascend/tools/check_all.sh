@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Every automatic check of the rules, four at a time (about six minutes on four cores).
-#   [GODOT=/path/to/godot] ascend/tools/check_all.sh
-# One line per check; the last line says how many failed. (gfx_*: looks at the drawn screen, needs xvfb-run.)
+#   [GODOT=/path/to/godot] [ONLY=regex of names] [PAR=4] ascend/tools/check_all.sh
+# One line per check; the last line says how many failed. (gfx_*: looks at the drawn screen, needs xvfb-run.
+# save_*: leaves a run and takes it up again.)
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 OUT="$(mktemp -d)"
@@ -10,12 +11,18 @@ OLD="chain ninja pirate mage archer knight"
 NEW="axe medic hacker driver batter cook boxer fireman fisher carp magic tamer"     # a new job goes here; it brings src/test/<id>_check.gd
 one() {
   local name="$1"; shift
-  local log="$OUT/$name.log" mode=--headless
+  local log="$OUT/$name.log" mode=--headless how="--play --nosave"
   if [ "${name#gfx_}" != "$name" ]; then
     mode=--gfx
     command -v xvfb-run > /dev/null || { echo "skip  $name   (no xvfb-run on this machine)"; return; }
   fi
-  "$HERE/run.sh" 400 "$mode" -- --play --nosave "$@" > "$log" 2>&1
+  if [ "${name#save_}" != "$name" ]; then             # these write a save: into a home of their own, never into the player's
+    how="--bot --savetest"
+    export HOME="$OUT/home_$name"
+    unset XDG_DATA_HOME
+    mkdir -p "$HOME"
+  fi
+  "$HERE/run.sh" 400 "$mode" -- $how "$@" > "$log" 2>&1
   local sum err
   sum="$(grep -E '^(CHECK_SUM|JOBS_SUM|PARSE_ALL [0-9]|HAND_SUM runs)' "$log" | tail -1)"
   err="$(grep -c 'SCRIPT ERROR\|Parse Error' "$log")"
@@ -45,6 +52,12 @@ export -f one
   echo "motion_c --tool=motion_check --fixed --seed=1 --stage=12 --job=chain --mc-sec=7 --mc=thief,stalker,cactus,roly,mortar,mole,bannerman,cloud,brute"
   echo "motion_d --tool=motion_check --fixed --seed=1 --stage=12 --job=chain --mc-sec=7 --mc=squid,healer,pinwheel,bulb,sumo,train,eye,monkey,band"
   echo "pets --tool=pets_check --fixed --seed=1 --stage=5 --job=tamer"
+  for part in between pause old twice; do echo "save_$part --tool=resume_check --fixed --seed=1 --stage=8 --job=knight --rc=$part"; done
+  for js in $(echo $OLD $NEW | tr ' ' '\n' | paste -d, - - -); do echo "save_${js%%,*} --tool=resume_check --fixed --seed=1 --stage=8 --job=knight --rc=jobs --rc-jobs=$js"; done
+  for n in 0 10 20 30; do echo "save_foes_$n --tool=resume_check --fixed --seed=1 --stage=8 --job=knight --rc=foes --rc-from=$n --rc-n=10"; done
+  T="--tool=tally_check --play --fixed --invincible --autopick=0.05 --seed=1 --stage=14 --job=knight"
+  echo "save_tally $T --tc-only=names,hand,resume,strip"
+  for n in 0 9 18 27 36 45; do echo "save_tally_$n $T --tc-only=runs --tc-from=$n --tc-n=9"; done
   echo "skins --tool=skins_check --fixed --seed=1 --stage=5 --job=chain"
   echo "stack_ninja --tool=stack_check --stage=5 --job=ninja"
   echo "stack_chain --tool=stack_check --stage=5 --job=chain"
@@ -53,7 +66,7 @@ export -f one
   echo "job_pirate --tool=traits_b_check --fixed --stage=5 --job=pirate"
   for f in fire ice bolt; do echo "job_mage_$f --tool=traits_b_check --fixed --stage=5 --job=mage --form=$f"; done
   for j in archer knight $NEW; do echo "job_$j --tool=${j}_check --fixed --seed=1 --stage=5 --job=$j"; done
-} | xargs -P 4 -L 1 bash -c 'one "$@"' _ | tee "$OUT/all.txt"
+} | grep -E "^(${ONLY:-.*}) " | xargs -P "${PAR:-4}" -L 1 bash -c 'one "$@"' _ | tee "$OUT/all.txt"
 bad="$(grep -c '^FAIL' "$OUT/all.txt")"
 echo "$(wc -l < "$OUT/all.txt") checks, $bad failed"
 [ "$bad" = 0 ]

@@ -121,7 +121,7 @@ func _think_idle(dt: float) -> void:
 			if not _view(VIEW_MARGIN).has_point(to) or to.distance_to(position) < move_speed() * SIDESTEP * dt * 0.5:
 				_side = -_side           # the wall, or out of the player's sight: the other way
 			else:
-				position = to
+				go((to - position) / dt, dt)
 				_moving = true
 		if _moving:
 			intent = &"lane"
@@ -244,10 +244,12 @@ func plan(c: Telegraph) -> bool:
 #   move     empty: it hangs, nearly to the floor, and pulls him along; loaded: the stone rests at his cheek like a shot-putter's
 #            and when he stands he weighs it, a little toss now and then
 #   aim      the arm goes round like a windmill, faster and faster, the red stone at its end, while his other hand points down the lane;
-#            when the lane locks it STOPS behind his head and the stone is half as big again (the cue to step aside)
-#   throw    over the top in two frames, the whole man after it, the hand flung open down the lane
-#   reload   he hangs on his fist like a gorilla and pants (the opening); half a second before he can throw again he fishes a
-#            new stone out from behind his back
+#            when the lane locks it STOPS behind his head and the stone is half as big again (the cue to step aside); he leans back
+#            under it and his front foot comes up
+#   throw    the foot stamps down ahead and the arm comes over the top in two frames, the whole man after it, the hand flung open
+#            down the lane; the arm is so heavy that it pulls his back foot off the floor
+#   reload   he hangs on his fist like a gorilla and pants (the opening), then hauls himself up, back first and the arm last; half a
+#            second before he can throw again he fishes a new stone out from behind his back
 # Everything is a function of `state`, `st` and the telegraph's clock: exact under hit-stop.
 
 static var A_HEAD := Brush.art(&"foes", &"slinger_head")
@@ -263,6 +265,7 @@ const PALM := 34.0              # ... and elbow to the stone in its fist
 const TURNS := 561.0            # degrees the arm goes round before the lock: from the cheek, one and a half times, to behind the head
 const FISH := 0.5               # seconds before he may throw again that he goes for a stone
 const TOSS := 2.3               # seconds from one toss of the stone to the next
+const LUNGE := 12.0             # px his front foot goes ahead in the throw
 
 static var S_EMPTY: PackedFloat32Array = Rig.pose({
 	"torso": 15, "spine": 10, "head": -14, "armF": 14, "elbowF": 34, "armB": -14, "elbowB": 34, "strAF": 0.44, "twist": 3,
@@ -309,29 +312,40 @@ func draw_body() -> void:
 	var toss := 0.0              # px it is over his hand
 	var trail := 0.0             # radians of the arm's way that are still to be seen
 	var up := _load.to(1.0 if has or aiming else 0.0, m.dt)
+	var front := Vector2.ZERO    # px his feet are away from where the walk has put them
+	var back := Vector2.ZERO
 	if aiming:
 		var u := clampf(_tele.t / maxf(_tele.track_until, 0.01), 0.0, 1.0)
 		Rig.blend(m.want, S_LOADED, S_AIM, Mx.ease(Mx.E.OUT_CUBIC, minf(u * 2.4, 1.0)))
 		var w := u * (0.35 + 0.65 * u)
 		m.want[Rig.ARM_F] = S_AIM[Rig.ARM_F] + TURNS * (1.0 - w)
-		m.want[Rig.ELBOW_F] = lerpf(lerpf(92.0, 16.0, minf(u * 5.0, 1.0)), S_AIM[Rig.ELBOW_F], smoothstep(0.72, 1.0, u))
+		m.want[Rig.ELBOW_F] = lerpf(lerpf(92.0, 16.0, minf(u * 5.0, 1.0)), S_AIM[Rig.ELBOW_F], smoothstep(0.5, 0.9, u))
 		m.want[Rig.ARM_B] = lerpf(m.want[Rig.ARM_B], _along(), minf(u * 4.0, 1.0))
 		m.want[Rig.ROOT_X] += sin(deg_to_rad(m.want[Rig.ARM_F])) * 3.0 * (1.0 - u)       # (its weight pulls him about)
 		trail = 1.7 * smoothstep(0.1, 0.8, u) if u < 1.0 else 0.0
-		if _locked:
+		var hold := _tele.t - _tele.track_until
+		if hold > -0.002:
 			# the stop: it swings past the mark and settles, then he leans back into the throw
-			var hold := _tele.t - _tele.track_until
-			m.want[Rig.ARM_F] -= 30.0 * exp(-10.0 * hold) * sin(hold * 30.0)
-			m.want[Rig.TORSO] -= 9.0 * smoothstep(0.04, 0.2, hold)
-			m.want[Rig.ROOT_X] -= 3.0 * smoothstep(0.04, 0.2, hold)
-			stone = 1.0 + 0.45 * smoothstep(0.0, 0.05, hold)
-			face = 1
+			hold = maxf(hold, 0.0)
+			# (it runs into the stop with the speed it has)
+			m.want[Rig.ARM_F] -= 40.0 * exp(-13.0 * hold) * sin(hold * 46.0)
+			var lean := smoothstep(0.02, 0.2, hold)
+			m.want[Rig.TORSO] -= 13.0 * lean
+			m.want[Rig.HEAD] += 6.0 * lean
+			m.want[Rig.ROOT_X] -= 6.0 * lean
+			m.want[Rig.ARM_F] += 9.0 * lean + 2.5 * sin(hold * 75.0) * lean
+			front = Vector2(3.0, -9.0) * lean
+			if _locked:
+				stone = 1.0 + 0.45 * smoothstep(0.0, 0.05, hold)
+				face = 1
 	elif throwing:
 		var k := clampf(st / 0.04, 0.0, 1.0)
 		Rig.blend(m.want, S_AIM, S_THROWN, Mx.ease(Mx.E.OUT_QUAD, k))
 		m.want[Rig.ARM_F] = lerpf(150.0, _along() - 16.0 * Kit.spring(maxf(st - 0.04, 0.0), 4.0, 9.0), k)
 		m.want[Rig.ELBOW_F] = 24.0 * (1.0 - k)
 		hip = HIP - 4.0 * k
+		front = Vector2(3.0, -9.0).lerp(Vector2(LUNGE, 0.0), k)
+		back = Vector2(4.0, -7.0) * sin(PI * clampf((st - 0.04) / 0.24, 0.0, 1.0))
 		trail = 1.9 * (1.0 - smoothstep(0.03, 0.1, st))
 		stone = 0.0
 		face = 1
@@ -340,9 +354,13 @@ func draw_body() -> void:
 		var rise := Mx.ease(Mx.E.IN_OUT_QUAD, clampf((st - ROOT_TIME + 0.26) / 0.26, 0.0, 1.0))
 		Rig.blend(m.want, S_THROWN, S_SPENT, down)
 		m.want[Rig.ARM_F] = lerpf(_along(), S_SPENT[Rig.ARM_F], down)
-		m.want[Rig.TORSO] += 6.0 * sin(st * 15.0) * (1.0 - rise)                         # he pants
+		m.want[Rig.TORSO] += 6.0 * sin(st * 15.0) * down * (1.0 - rise)                  # he pants
+		var arm := m.want[Rig.ARM_F]
 		Rig.blend(m.want, m.want, S_EMPTY, rise)
-		hip = lerpf(HIP - 4.0, HIP, rise)
+		# (the arm is hauled up last: he is nearly upright before it leaves the floor, and it swings on past his knee)
+		m.want[Rig.ARM_F] = lerpf(arm, S_EMPTY[Rig.ARM_F], rise * rise) - 16.0 * sin(PI * smoothstep(0.55, 1.0, rise))
+		hip = lerpf(HIP - 4.0 - 1.5 * sin(st * 15.0) * down, HIP, rise)
+		front = Vector2(LUNGE * (1.0 - rise), -6.0 * sin(PI * rise))
 		stone = 0.0
 		face = 2
 		if st < 0.45:
@@ -367,11 +385,26 @@ func draw_body() -> void:
 		else:
 			stone = 0.0
 	m.suffer(self)
+	if front != Vector2.ZERO or back != Vector2.ZERO:
+		hip = _plant(m, hip, front, back)
 	m.close(hip, 2.5, 0.0 if throwing or aiming else 0.09)
 	m.draw(self)
 	m.head(self, A_HEAD, 2 if Kit.mood == Kit.OUCH else face)
 	Kit.eyes_on(self, 4.4, 0.8, 8.4, 3.0, Kit.Eye.SLEEPY, eye)
 	_arm(m, stone, toss, aiming, trail)
+
+
+## Legs to the feet he stands on, each `front` / `back` px away from where the walk has put it, under a hip `hip` px high. Returns the hip
+## close() wants: none, the legs are in the pose now.
+func _plant(m: Man, hip: float, front: Vector2, back: Vector2) -> float:
+	var w := m.want
+	var h := hip / m.size
+	for i in 2:
+		var f := (Kit.foot(1 - i, 2, m.spread, m.stride, m.lift) + (front if i == 0 else back)) / m.size
+		Rig.leg_ik(w, i == 0, f.x - w[Rig.ROOT_X] - (w[Rig.HIPS] if i == 0 else -w[Rig.HIPS]), h + f.y, 0.2)
+	w[Rig.AIR] = 1.0
+	w[Rig.ROOT_Y] = Rig.STAND_H - h
+	return 0.0
 
 
 ## The big arm over all of him: the way it has come, the stone, the upper arm, the forearm with the fist round the stone.
@@ -411,3 +444,20 @@ static func _fx_stone_end(at: Vector2, hit_something: bool) -> void:
 	G.fx.ink_burst(at + Vector2(0.0, -STONE_H), 4, Pal.DARK, 170.0, 4.0, 0.25)
 	if not hit_something:
 		G.fx.dust(at, 3, 70.0)
+
+
+# ---- a run left and taken up again (Enemy.keep) ----
+
+const KEPT: Array[StringName] = [&"_flee_left", &"_side"]
+const KEPT_T: Array[StringName] = [&"_ready_at"]            # (moments)
+
+
+func keep() -> Dictionary:
+	var d := FightSave.take(self, KEPT, KEPT_T)
+	if state == &"throw" or state == &"reload":
+		d["_ready_at"] = 0.0             # its stone was in the air, and is gone with the fight he left: it throws again
+	return d
+
+
+func take_back(d: Dictionary) -> void:
+	FightSave.give(d, self, KEPT, KEPT_T)

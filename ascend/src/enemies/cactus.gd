@@ -142,7 +142,7 @@ func _tele_end() -> float:
 
 func apply_hit(h: Hit) -> void:
 	super.apply_hit(h)
-	if dead or h.src == &"dot" or state == &"swell" or G.t < rest_until:
+	if dead or h.quiet() or state == &"swell" or G.t < rest_until:
 		return
 	_blows += 1
 	_stack += h.amount
@@ -203,15 +203,6 @@ func _let_out() -> void:
 func on_march(_dt: float, px: float) -> void:
 	# it hops into the court like everywhere else
 	z = absf(sin((post - position).length() / 40.0 * PI)) * 15.0 if px > 0.0 else 0.0
-
-
-func keep() -> Dictionary:
-	return {"blows": _blows, "stack": _stack}
-
-
-func take_back(d: Dictionary) -> void:
-	_blows = int(d.get("blows", 0))
-	_stack = float(d.get("stack", 0.0))
 
 
 # ======== LOOK ========
@@ -412,3 +403,20 @@ func draw_body() -> void:
 	Kit.free = true
 	Kit.prop(self, A_POT, 0, 0, at, Vector2.RIGHT.rotated(r))
 	Kit.free = false
+
+
+# ---- a run left and taken up again (Enemy.keep) ----
+
+const KEPT: Array[StringName] = [&"_blows", &"_stack"]
+const KEPT_T: Array[StringName] = [&"rest_until", &"_next_at"]            # (moments)
+
+
+func keep() -> Dictionary:
+	var d := FightSave.take(self, KEPT, KEPT_T)
+	if state == &"swell":
+		d.merge({"_blows": _need(), "_next_at": 0.0}, true)      # it was about to burst: it still is
+	return d
+
+
+func take_back(d: Dictionary) -> void:
+	FightSave.give(d, self, KEPT, KEPT_T)

@@ -190,8 +190,9 @@ func _walk(s: Node, tab: int) -> String:
 			return "entry %d did not open as a page" % at
 		if (s.get(&"_rows") as Array).is_empty():
 			return "entry %d opened an empty page" % at
-		if int(s.get(&"_cut")) > 0:
-			return "entry %d's page had no room for its last %d rows" % [at, int(s.get(&"_cut"))]
+		var bad := _drags(s)
+		if bad != "":
+			return "entry %d's page %s" % [at, bad]
 		for row: Dictionary in s.get(&"_rows"):
 			if String(row.get("s", "")).ends_with("…"):
 				return "entry %d's page cuts a line short: %s" % [at, String(row.s)]
@@ -216,4 +217,27 @@ func _walk(s: Node, tab: int) -> String:
 		s.call(&"_open_page", -1)
 	lpage[tab] = 0
 	s.call(&"layout")
+	return ""
+
+
+## The words of the open page can all be read: a finger pulls the sheet up as far as its last row, and down again.
+func _drags(s: Node) -> String:
+	var sheet: DragSheet = s.get(&"_sheet")
+	var rows: Array = s.get(&"_rows")
+	var last := float(rows[rows.size() - 1].y) + 12.0 + 31.0
+	if not sheet.visible or sheet.size.y < 200.0:
+		return "has only %d px for its words" % int(sheet.size.y)
+	if last > sheet.x_max + sheet.size.y + 0.5:
+		return "ends %d px below what the finger can reach" % int(last - sheet.x_max - sheet.size.y)
+	if sheet.x_max <= 0.0:
+		return ""
+	s.set(&"lock_until", 0.0)                # (a screen that has just opened takes no touch yet)
+	var c := sheet.position + sheet.size * 0.5
+	for up: bool in [true, false]:
+		s.call(&"touch", 3, c, true)
+		for i in 60:
+			s.call(&"drag", 3, c + Vector2(0.0, (-40.0 if up else 40.0) * float(i + 1)))
+		s.call(&"touch", 3, c, false)
+		if absf(sheet.x - (sheet.x_max if up else 0.0)) > 0.5:
+			return "stops at %d of %d px when it is dragged %s" % [int(sheet.x), int(sheet.x_max), "up" if up else "down"]
 	return ""

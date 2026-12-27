@@ -412,6 +412,7 @@ func _build_actions() -> void:
 		"id": &"hacker_quit", "kind": &"skill", "dur": SK_LEN * F, "aspd": false, "clip": C_QUIT, "move": 0.0,
 		"aim_range": 700.0, "aim_pose": 0.0, "cancel": 0.72, "blend": 0.034, "armor": [0.0, 0.5], "plant": true,
 		"events": [{"t": SK_OPEN / SK_LEN, "fn": _quit_open}, {"t": SK_T / SK_LEN, "fn": _quit_shut}],
+		"strikes": [SK_T / SK_LEN],
 	}
 
 
@@ -424,6 +425,7 @@ func equip(p: Player) -> void:
 	p.on(&"pre_hit", _on_pre_hit, &"job")
 	p.on(&"kill", _on_kill, &"job")
 	p.on(&"stage_start", _on_stage, &"job")
+	p.keep(&"hacker_windows", _pack_wins, _set_wins)
 
 
 func basic(_p: Player, step: int) -> Dictionary:
@@ -787,16 +789,20 @@ func _quit_open(p: Player) -> void:
 
 ## ... and shut with its lid.
 func _quit_shut(p: Player) -> void:
-	var list := _quit_list(p)
+	var list: Array[Enemy] = []
 	for i in WINS:                         # whoever has a window round him is in, whatever became of his viruses
 		if _w_live[i] != 0 and _w_snap[i] == INF:
 			var e := instance_from_id(_w_id[i]) as Enemy if is_instance_id_valid(_w_id[i]) else null
-			if e != null and not e.dead and e.targetable and not list.has(e):
+			if e != null and not e.dead and e.targetable:
 				list.append(e)
+	var few := LEG_SK_N if _legacy_mode else SK_FEW
+	for e in _quit_list(p):                # (and who has caught one since; without any, no more than the few it is good for)
+		if not list.has(e) and (list.size() < few or (not _legacy_mode and e.stack_n(VIRUS) > 0)):
+			list.append(e)
 	var sec := stop_time()
 	for e in list:
-		_win_shut(e, sec)
 		e.stun(sec)
+		_win_shut(e, clampf(e.stun_t, sec * 0.3, sec))      # (the big ones are free again sooner: so is the window)
 	_snd_shut()
 	_fx_quit_shut(p, list.size())
 	if not list.is_empty():
@@ -867,7 +873,7 @@ func _win_shut(e: Enemy, sec: float) -> void:
 		if i < 0:
 			return
 	_w_snap[i] = G.t
-	_w_end[i] = G.t + sec * (0.3 if e.leads() else 1.0)
+	_w_end[i] = G.t + sec
 	_w_hold[i] = 1
 
 
@@ -898,6 +904,25 @@ func _tick_wins(_p: Player) -> void:
 
 func _on_stage(_stage: int) -> void:
 	_wins_clear()
+
+
+## For a run that is left and taken up again: who stands still in a window, and how long it stays.
+func _pack_wins() -> Array:
+	var out: Array = []
+	for i in WINS:
+		if _w_live[i] != 0 and _w_hold[i] == 1 and _w_end[i] > G.t and FightSave.foe_num(_w_id[i]) >= 0:
+			out.append([FightSave.foe_num(_w_id[i]), _w_end[i] - FightSave.now])
+	return out
+
+
+func _set_wins(list: Array) -> void:
+	for a: Array in list:
+		var e := FightSave.foe(int(a[0]))
+		var i := _win_open(e) if e != null else -1
+		if i >= 0:
+			_w_snap[i] = G.t
+			_w_end[i] = G.t + float(a[1])
+			_w_hold[i] = 1
 
 
 # --- awakening ------------------------------------------------------------------------------------------------------------------------
@@ -1079,9 +1104,11 @@ func _legacy_on(p: Player, which: StringName) -> void:
 		&"cursor":
 			_leg_n = 0
 			p.on(&"basic_swing", _leg_swing, own)
+			p.keep_vars(own, self, [&"_leg_n"])
 		&"quit":
 			p.on(&"update", _leg_update, own)
 			p.on(&"stage_start", _on_stage, own)
+			p.keep(own, _pack_wins, _set_wins)
 			p.set_sub_skill("강제 종료", LEG_SK_CD, _leg_cast, &"sub_quit")
 
 
@@ -1137,6 +1164,7 @@ func _leg_cast(p: Player) -> Dictionary:
 			"id": &"hacker_sub_quit", "kind": &"sub", "dur": LEG_SK_LEN * F, "aspd": false, "clip": _leg_clip(base), "move": 0.3, "legs": false,
 			"aim_range": 700.0, "aim_pose": 0.0, "cancel": 0.72, "plant": true,
 			"events": [{"t": 4.0 / LEG_SK_LEN, "fn": _quit_open}, {"t": LEG_SK_T / LEG_SK_LEN, "fn": _quit_shut}],
+			"strikes": [LEG_SK_T / LEG_SK_LEN],
 		}
 	return _leg_act
 
