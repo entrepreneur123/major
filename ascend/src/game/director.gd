@@ -386,7 +386,7 @@ func _reset() -> void:
 	p.cd_dash.reset()
 	p.position = Cfg.PLAYER_START
 	p.set_job(JobDB.create(&"novice"))
-	Brush.warm([&"toys", &"prisms"])
+	Brush.warm([&"toys", &"prisms", &"cards"])
 	p.input_locked = false
 	world.snap_camera()
 	stage = 0

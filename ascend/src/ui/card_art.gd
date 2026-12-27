@@ -10,6 +10,7 @@ class_name CardArt
 ## HOW. A picture is authored once in a 100 x 100 box (x, y in -50 .. 50, y down) from control points:
 ## a contour is a closed Catmull-Rom curve through them (corners listed in `sharp` stay hard), and is
 ## triangulated once. paint() then only walks cached arrays — nothing is allocated per frame.
+## The ordinary cards are small scenes by brush instead (see _build_scenes): one quad each.
 ##
 ## API
 ##   CardArt.draw(ci, rect, card, selected, t, accent)   the picture of a card dictionary (see Deck), centred in rect
@@ -25,6 +26,8 @@ class_name CardArt
 enum { NO = -1, INK, WHT, PAL, MID, ACC, ACP, GLD }
 
 const PER := 6                       # samples per control segment
+const SCENE_PRISMS: Array[StringName] = [&"finisher", &"frenzy", &"flash", &"charge"]      # (all other scenes are stat cards)
+const SCENE_R := 44.5                # a scene's radius in the picture's box (its page is 1.15 radii wide each way)
 const ACCENTS: Dictionary = {&"chain": Pal.CHAIN, &"ninja": Pal.NINJA, &"pirate": Pal.PIRATE, &"mage": Pal.MAGE,
 	&"knight": Pal.KNIGHT, &"archer": Pal.ARCHER, &"axe": Pal.AXE, &"medic": Pal.MEDIC, &"hacker": Pal.HACKER,
 	&"driver": Pal.DRIVER, &"batter": Pal.BATTER, &"cook": Pal.COOK,
@@ -236,7 +239,7 @@ static func _ensure() -> void:
 	if _built:
 		return
 	_built = true
-	_build_stats()
+	_build_scenes()
 	_build_toys()
 	_build_prisms()
 	_build_legacies()
@@ -558,19 +561,6 @@ static func _shield(sc: float, x: float, y: float, dot: bool = true) -> void:
 	_t()
 
 
-## The scroll that stands for the skill (stat:skill), small: two rolled ends and the seal.
-static func _scroll(x: float, y: float, sc: float, deg: float = -9.0, seal: bool = true) -> void:
-	_t(deg, sc, x, y)
-	_s([-23, -27, 0, -29, 23, -27, 24, 0, 23, 27, 0, 29, -23, 27, -24, 0], WHT, [0, 2, 4, 6])
-	_s([-29, -36, 0, -38, 29, -36, 32.5, -31, 29, -26, 0, -27.5, -29, -26, -32.5, -31], PAL)
-	_s([-29, 26, 0, 27.5, 29, 26, 32.5, 31, 29, 36, 0, 38, -29, 36, -32.5, 31], PAL)
-	_l([-12, -13, 0, -14, 12, -13], [], INK, 0.6)
-	_l([-12, -2, -4, -3, 5, -2], [], INK, 0.6)
-	if seal:
-		_oval(6, 13, 7.5, 7.5, ACC)
-	_t()
-
-
 static func _drop(x: float, y: float, sc: float, role: int = ACC) -> void:
 	_t(0.0, sc, x, y)
 	_s(DROP, role, [0])
@@ -594,14 +584,6 @@ static func _star(x: float, y: float, r: float, deg: float, role: int) -> void:
 	_t()
 
 
-## A five-pointed star.
-static func _five(x: float, y: float, r: float, deg: float) -> void:
-	_t(deg, r / 10.0, x, y)
-	_s([0, -10, 2.9, -3.8, 9.5, -3.1, 4.6, 1.5, 5.9, 8.1, 0, 4.8, -5.9, 8.1, -4.6, 1.5, -9.5, -3.1, -2.9, -3.8],
-		ACC, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], INK, 0.85)
-	_t()
-
-
 ## A short straight blade with a wrapped grip (the ninja's), its middle at (x, y), pointing up at 0.
 static func _blade(x: float, y: float, deg: float, sc: float, role: int) -> void:
 	_t(deg, sc, x, y)
@@ -611,467 +593,18 @@ static func _blade(x: float, y: float, deg: float, sc: float, role: int) -> void
 	_t()
 
 
-# --- stats ---------------------------------------------------------------------------------------------
+# --- the ordinary cards ---------------------------------------------------------------------------------
 
-static func _build_stats() -> void:
-	# 강격 — attack: a sword, and the sparks of its blow
-	_begin(&"stat:atk")
-	_sword(38.0, 1.0, -8.0, 8.0)
-	_l([26, -35, 31, -43], [], ACC, 1.15)
-	_l([30, -25, 40, -27], [], ACC, 1.15)
-	_l([17, -37, 15, -46], [], ACC, 1.15)
-
-	# 신속 — attack speed: a wing
-	_begin(&"stat:aspd")
-	_leaf(-30, 18, 36, -34, 17, -9, ACC)
-	_leaf(-28, 22, 40, -10, 16, -7, WHT)
-	_leaf(-24, 26, 32, 12, 14, -5, WHT)
-	_s([-36, 14, -26, 10, -18, 20, -22, 32, -34, 30], PAL)
-
-	# 예리 — crit: a glint
-	_begin(&"stat:crit")
-	_glint(-6, 4, 40, WHT)
-	_glint(27, -26, 15, ACC)
-	_oval(-30, -30, 3.2, 3.2, INK, NO)
-
-	# 비전 — skill damage: the scroll of the secret art
-	_begin(&"stat:skill")
-	_t(-9.0)
-	_s([-23, -27, 0, -29, 23, -27, 24, 0, 23, 27, 0, 29, -23, 27, -24, 0], WHT, [0, 2, 4, 6])
-	_s([-29, -36, 0, -38, 29, -36, 32.5, -31, 29, -26, 0, -27.5, -29, -26, -32.5, -31], PAL)
-	_s([-29, 26, 0, 27.5, 29, 26, 32.5, 31, 29, 36, 0, 38, -29, 36, -32.5, 31], PAL)
-	_l([-13, -15, 0, -16, 13, -15], [], INK, 0.6)
-	_l([-13, -6, -2, -7, 8, -6], [], INK, 0.6)
-	_l([-13, 3, -5, 2.4, 2, 3], [], INK, 0.6)
-	_oval(10, 14, 6.4, 6.4, ACC)
-	_t()
-
-	# 여파 — trait / prism damage: the echo of a hit
-	_begin(&"stat:proc")
-	_burst(0, 0, 15, 7, 6, ACC, 4)
-	_arc(0, 0, 25, 24, 205, 325)
-	_arc(0, 0, 25, 24, 25, 150)
-	_arc(0, 0, 40, 38, -55, 35)
-	_arc(0, 0, 40, 38, 125, 225)
-
-	# 사냥 — against elites and bosses: the crown
-	_begin(&"stat:hunt")
-	_t(-8.0, 1.0, 0.0, 2.0)
-	_s([-30, 24, -35, -14, -17, 5, 0, -28, 17, 5, 35, -14, 30, 24, 0, 27], WHT, [0, 1, 3, 5, 6])
-	_l([-31, 13, 0, 16.5, 31, 13], [], INK, 0.7)
-	_oval(-35, -18, 4.6, 4.6, WHT)
-	_oval(35, -18, 4.6, 4.6, WHT)
-	_oval(0, -33, 5.4, 5.4, ACC)
-	_t()
-
-	# 파동 — area: the swing reaches further
-	_begin(&"stat:wave")
-	_cres(-36, 36, 24, -96, 6, 10, WHT)
-	_cres(-36, 36, 45, -93, 3, 11, WHT)
-	_cres(-36, 36, 67, -89, -1, 12, ACC)
-
-	# 강골 — max HP: a heart
-	_begin(&"stat:hp")
-	_heart(0.0, 1.0, -3.0, 3.0, WHT)
-	_l([-25, -13, -21, -21, -13, -23], [], INK, 0.6)
-	_l([22, -31, 38, -31], [], ACC, 1.6)
-	_l([30, -39, 30, -23], [], ACC, 1.6)
-
-	# 철갑 — defence: a shield
-	_begin(&"stat:def")
-	_s(SHIELD, WHT, [0, 2, 5], NO)
-	_s([-30, -30, 0, -36, 0, 40, -21, 23, -31, -2], PAL, [0, 1, 2], NO)
-	_s(SHIELD, NO, [0, 2, 5])
-	_l([0, -36, 0.6, 0, 0, 40], [], INK, 0.6)
-	_oval(0, -4, 6, 6, ACC)
-
-	# 흡혈 — heal on kill: a drop, and what it gives back
-	_begin(&"stat:ls")
-	_t(0.0, 1.0, -7.0, 0.0)
-	_s(DROP, WHT, [0])
-	_l([-13, 8, -12, 18, -6, 25], [], INK, 0.6)
-	_t()
-	_heart(0.0, 0.4, 26.0, 20.0, ACC)
-
-	# 질풍 — move speed: the wind
-	_begin(&"stat:move")
-	_l([-40, -16, -14, -17, 10, -16, 24, -20, 27, -30, 19, -36, 11, -31, 14, -24], [], INK, 1.15)
-	_l([-32, 3, -4, 2, 22, 3, 36, 9, 37, 20, 28, 25, 21, 19, 25, 12], [], INK, 1.15)
-	_l([-40, 21, -22, 20, -6, 21, 2, 26, 0, 33, -6, 33], [], ACC, 1.15)
-
-	# 순환 — a kill winds the skill back
-	_begin(&"stat:chain")
-	_turn(0, 0, 29, 198, 318, INK)
-	_turn(0, 0, 29, 18, 138, INK)
-	_bolt(6.0, 0.36, 0.0, 0.0, ACC)
-
-	_build_rules()
-
-
-## The rule cards (Perks.CARDS): each shows WHEN it helps.
-static func _build_rules() -> void:
-	# 흡혈 — part of the damage comes back: a bite, and what it draws
-	_begin(&"stat:leech")
-	_s([-34, -30, -12, -35, 0, -31, 12, -35, 34, -30, 30, -14, 12, -12, 0, -10, -12, -12, -30, -14], PAL, [0, 4])
-	_s([-25, -14, -8, -12.5, -11, 3, -17.5, 17, -23, 3], WHT, [0, 1, 3])
-	_s([25, -14, 8, -12.5, 11, 3, 17.5, 17, 23, 3], WHT, [0, 1, 3])
-	_t(0.0, 0.5, 0.0, 23.0)
-	_s(DROP, ACC, [0])
-	_t()
-
-	# 첫 타격 — against an enemy whose health is still full: a full bar, struck
-	_begin(&"stat:opener")
-	_s([-41, 4, 0, 3, 41, 4, 41, 29, 0, 30, -41, 29], WHT, [0, 2, 3, 5])
-	_s([-34, 11, 0, 10.4, 34, 11, 34, 22, 0, 22.6, -34, 22], ACC, [0, 2, 3, 5], NO)
-	_burst(14, -12, 25, 11, 7, WHT, 3)
-
-	# 버티기 — standing still: a boot planted on the ground
-	_begin(&"stat:stand")
-	_s([-20, -40, -2, -41.5, 12, -40, 12, -14, 15, -3, 30, 3, 36, 12, 36, 21, 8, 22, -21, 21, -20, -4], WHT, [0, 2, 7, 9])
-	_s([-22, 21, 8, 22, 37, 21, 37, 28, 8, 29, -22, 28], INK, [0, 2, 3, 5])
-	_l([-19.5, -30, -4, -31, 12, -30], [], INK, 0.6)
-	_l([14, -5, 5, -1.5], [], INK, 0.6)
-	_l([17, -0.5, 9, 4.5], [], INK, 0.6)
-	_l([-42, 38, -10, 37.5, 42, 38], [], ACC, 1.25)
-
-	# 되갚기 — the blow that came in goes back out
-	_begin(&"stat:revenge")
-	_l([38, -22, 8, -23, -18, -20, -31, -4, -20, 13, 2, 17, 20, 16], [], INK, 1.5)
-	_s([42, 16, 20, 29, 20, 3], ACC, [0, 1, 2])
-	_burst(-27, -5, 15, 7, 6, ACC, 4)
-
-	# 스킬 흡혈 — the skill gives health back
-	_begin(&"stat:leech_skill")
-	_scroll(-9, -5, 0.86, -9.0, false)
-	_drop(20, 19, 0.52)
-
-	# 위급할 때 흡혈 — a heart that has run low
-	_begin(&"stat:leech_low")
-	_t(0.0, 0.9, -5.0, 6.0)
-	_s(HEART, WHT, [0, 5], NO)
-	_s([-22, 13, -10, 10, 3, 13, 22, 11, 13, 23, 0, 36, -14, 23], ACC, [0, 3, 5], NO)
-	_l([-22, 13, -10, 10, 3, 13, 22, 11], [], INK, 0.6)
-	_s(HEART, NO, [0, 5])
-	_t()
-	_drop(30, -27, 0.36)
-
-	# 보스 흡혈 — what the big ones lose
-	_begin(&"stat:leech_big")
-	_t(-6.0, 0.86, -3.0, -11.0)
-	_s([-30, 24, -35, -14, -17, 5, 0, -28, 17, 5, 35, -14, 30, 24, 0, 27], WHT, [0, 1, 3, 5, 6])
-	_l([-31, 13, 0, 16.5, 31, 13], [], INK, 0.7)
-	_oval(-35, -18, 4.6, 4.6, WHT)
-	_oval(35, -18, 4.6, 4.6, WHT)
-	_oval(0, -33, 5.4, 5.4, WHT)
-	_t()
-	_drop(0, 28, 0.42)
-
-	# 바짝 붙기 — toe to toe
-	_begin(&"stat:near")
-	_man(-22, 9, 1.12)
-	_foe(20, 18, 1.08)
-	_l([-3, -14, 3, -24], [], ACC, 1.15)
-	_l([5, -8, 15, -16], [], ACC, 1.15)
-	_l([-9, -20, -9, -31], [], ACC, 1.15)
-
-	# 거리 두기 — the gap between them
-	_begin(&"stat:far")
-	_man(-36, 2, 0.95)
-	_foe(35, 14, 0.74)
-	_l([-10, 10, 8, 10], [], ACC, 1.2)
-	_tip(10, 10, 0.0, 0.8, ACC, ACC)
-	_tip(-12, 10, 180.0, 0.8, ACC, ACC)
-
-	# 달리며 치기 — on the move
-	_begin(&"stat:run")
-	_boot(9, 0, 0.92, 16.0)
-	_l([-44, -18, -22, -18], [], ACC, 1.2)
-	_l([-38, 0, -18, 0], [], ACC, 1.2)
-	_l([-44, 18, -24, 18], [], ACC, 1.2)
-
-	# 제자리 공격 — planted, and swinging faster
-	_begin(&"stat:still")
-	_man(-19, 5, 1.12)
-	_l([-42, 38, -20, 37.5, 4, 38], [], INK, 1.25)
-	_cres(-16, 4, 26, -58, 48, 9, WHT)
-	_cres(-16, 4, 40, -52, 44, 9, WHT)
-	_cres(-16, 4, 54, -46, 40, 10, ACC)
-
-	# 약해진 적 — half its health is gone
-	_begin(&"stat:weak")
-	_foe(-3, 13, 1.35)
-	_s([-36, -33, 0, -34, 28, -33, 28, -18, 0, -17.5, -36, -18], WHT, [0, 2, 3, 5])
-	_s([-31.5, -29, -17, -29.4, -7, -29, -7, -22, -17, -21.6, -31.5, -22], ACC, [0, 2, 3, 5], NO)
-	_glint(33, 0, 13, ACC)
-
-	# 몰아 잡기 — a crowd
-	_begin(&"stat:bunch")
-	_foe(-17, -11, 0.72, PAL)
-	_foe(17, -11, 0.72, PAL)
-	_foe(-1, 9, 0.9)
-	_arc(0, 3, 43, 40, 198, 252, ACC, 1.3)
-	_arc(0, 3, 43, 40, 288, 342, ACC, 1.3)
-	_arc(0, 3, 43, 40, 20, 70, ACC, 1.3)
-	_arc(0, 3, 43, 40, 110, 160, ACC, 1.3)
-
-	# 마무리 — the last ones standing
-	_begin(&"stat:last")
-	_foe(-31, 21, 0.56, PAL, true)
-	_foe(31, 21, 0.56, PAL, true)
-	_foe(0, 9, 1.15)
-	_l([0, -44, 0, -30], [], ACC, 2.0)
-	_tip(0, -26, 90.0, 1.05, ACC, ACC)
-
-	# 먼저 때리기 — it is about to strike
-	_begin(&"stat:windup")
-	_foe(-9, 12, 1.32)
-	_s([19, -44, 28, -45, 37, -44, 32.5, -17, 28, -15, 23.5, -17], ACC, [0, 2])
-	_oval(28, -4, 5.4, 5.4, ACC)
-
-	# 특성 이어 치기 — hit by the trait, open to the next blow
-	_begin(&"stat:mark")
-	_foe(-1, 2, 0.98)
-	_arc(0, 4, 36, 35, 0, 360, ACC, 1.1)
-	_l([0, -44, 0, -25], [], ACC, 1.3)
-	_l([0, 33, 0, 47], [], ACC, 1.3)
-	_l([-45, 4, -28, 4], [], ACC, 1.3)
-	_l([28, 4, 45, 4], [], ACC, 1.3)
-
-	# 숨 고르기 — two seconds of rest, then the blow
-	_begin(&"stat:rest")
-	_t(0.0, 0.96, -2.0, 0.0)
-	_s([-22, -34, 22, -34, 19, -17, 4, 0, 19, 17, 22, 34, -22, 34, -19, 17, -4, 0, -19, -17], WHT, [0, 1, 5, 6])
-	_s([-13, -16, 0, -14, 13, -16, 2.5, -3, -2.5, -3], ACC, [0, 2], NO)
-	_s([-17, 32, -10, 22, 0, 18, 10, 22, 17, 32], ACC, [0, 4], NO)
-	_s([-28, -42, 0, -43, 28, -42, 28, -34, 0, -33, -28, -34], PAL, [0, 2, 3, 5])
-	_s([-28, 34, 0, 33, 28, 34, 28, 42, 0, 43, -28, 42], PAL, [0, 2, 3, 5])
-	_t()
-
-	# 다섯 번째 평타 — four, and the fifth
-	_begin(&"stat:fifth")
-	for i in 4:
-		var tx := -25.0 + 16.0 * float(i)
-		_l([tx + 1.5, -30, tx - 0.5, 0, tx + 0.5, 31], [], INK, 1.7)
-	_l([-41, 22, 0, 1, 41, -23], [], ACC, 2.4)
-
-	# 안 맞고 때리기 — hit after hit, higher and higher
-	_begin(&"stat:streak")
-	_burst(-29, 25, 12, 6, 6, WHT, 4)
-	_burst(-5, 7, 16, 8, 6, WHT, 2)
-	_burst(24, -18, 22, 11, 7, ACC, 6)
-
-	# 스킬 뒤 평타 — the swing that follows the skill
-	_begin(&"stat:after")
-	_scroll(-16, -3, 0.72, -9.0, false)
-	_cres(-14, 4, 42, -56, 58, 15, ACC)
-
-	# 오래 싸우기 — the round's clock
-	_begin(&"stat:long")
-	_oval(-2, 5, 33, 33, WHT)
-	_s([-2, 5, -2, -23, 13, -18, 23, -6, 26, 8], ACC, [0, 1, 4], NO)
-	_l([-2, -23, -2, 5, 26, 8], [1], INK, 0.9)
-	_oval(-2, 5, 33, 33, NO)
-	_s([-8, -42, 4, -42, 4, -33, -8, -33], PAL, [0, 1, 2, 3])
-	_l([27, -26, 33, -32], [], INK, 1.3)
-
-	# 치명타 덤 — the crit, and a little on top
-	_begin(&"stat:extra")
-	_glint(-9, -2, 39, WHT)
-	_burst(24, 23, 18, 9, 6, ACC, 5)
-
-	# 시작 보호막 — covered from the first moment
-	_begin(&"stat:shell")
-	_oval(0, 0, 40, 40, ACP, NO)
-	_man(0, 0, 1.0)
-	_arc(0, 0, 40, 40, 0, 360, ACC, 1.3)
-	_arc(0, 0, 32, 32, 200, 245, INK, 0.7)
-
-	# 원거리 방어 — it sticks in the shield
-	_begin(&"stat:shots")
-	_shield(0.92, 9, 2, false)
-	_shaft(-13, -4, 14.0, 46, 0.92)
-
-	# 큰 공격 방어 — the heavy blow
-	_begin(&"stat:heavy")
-	_shield(0.76, 0, 17, false)
-	_burst(0, -20, 26, 16, 9, MID, 3)
-	_l([-6, -27, -9, -21, -7, -16], [], WHT, 0.7)
-	_l([-39, -12, -31, -3], [], ACC, 1.3)
-	_l([39, -14, 31, -4], [], ACC, 1.3)
-	_l([-42, 8, -32, 10], [], ACC, 1.3)
-	_l([42, 6, 32, 9], [], ACC, 1.3)
-
-	# 스킬 방어 — behind the skill
-	_begin(&"stat:cover")
-	_scroll(-13, -8, 0.8, -9.0, false)
-	_shield(0.6, 17, 14)
-
-	# 밀어내기 — further away
-	_begin(&"stat:push")
-	_foe(22, 4, 1.05)
-	_arc(24, 6, 34, 32, 142, 218, INK, 0.9)
-	_l([-45, 7, -26, 7], [], ACC, 2.2)
-	_tip(-22, 7, 0.0, 1.05, ACC, ACC)
-
-	# 적중 충전 — every hit winds the skill back
-	_begin(&"stat:recast")
-	_scroll(0, 0, 0.5, -9.0)
-	_turn(0, 0, 37, 285, 510, ACC)
-	_oval(-27, -29, 4.6, 4.6, INK, NO)
-	_oval(-38, -14, 4.6, 4.6, INK, NO)
-	_oval(-13, -39, 4.6, 4.6, INK, NO)
-
-	# 잡고 달리기 — one down, and off
-	_begin(&"stat:killrun")
-	_foe(-21, 15, 0.98, PAL, true)
-	_boot(20, -8, 0.68, 14.0)
-	_l([-16, -20, -2, -20], [], ACC, 1.2)
-	_l([-22, -32, -2, -32], [], ACC, 1.2)
-
-	# 발목 잡기 — slow as a snail
-	_begin(&"stat:slow")
-	_s([-40, 28, -30, 22, -8, 23, 14, 18, 22, 2, 24, -12, 32, -17, 40, -10, 38, 6, 32, 20, 20, 30, -10, 31], WHT, [0])
-	_l([29, -16, 26, -30], [], INK, 0.9)
-	_l([36, -15, 39, -28], [], INK, 0.9)
-	_oval(26, -31, 2.8, 2.8, INK, NO)
-	_oval(39.5, -30, 2.8, 2.8, INK, NO)
-	_oval(-7, 1, 24, 23, ACC)
-	_l([-6, 12, -16, 6, -16, -6, -5, -11, 6, -4, 4, 6, -5, 4], [], WHT, 1.3)
-
-	# 덜 밀리기 — held by an anchor
-	_begin(&"stat:steady")
-	_l([0, -20, 0, 34], [], INK, 2.3)
-	_l([-17, -12, 17, -12], [], INK, 2.0)
-	_l([-31, 8, -26, 25, -12, 35, 0, 38, 12, 35, 26, 25, 31, 8], [], INK, 2.3)
-	_tip(-32, 7, -100.0, 0.82, INK)
-	_tip(32, 7, -80.0, 0.82, INK)
-	_oval(0, -30, 9.5, 9.5, ACC)
-	_oval(0, -30, 3.6, 3.6, WHT, INK, 0.7)
-
-	# 외톨이 잡기 — nobody else in the light
-	_begin(&"stat:lone")
-	_s([-9, -31, 9, -31, 37, 32, 0, 38, -37, 32], ACP, [0, 1, 2, 4], NO)
-	_l([-9, -30, -37, 32], [], INK, 0.7)
-	_l([9, -30, 37, 32], [], INK, 0.7)
-	_s([-13, -43, 13, -43, 12, -30, 0, -28, -12, -30], ACC, [0, 1, 2, 4])
-	_foe(-1, 14, 0.98)
-
-	# 원거리 적 잡기 — the sling is cut through
-	_begin(&"stat:ranged")
-	_t(-7.0, 1.0, -3.0, 2.0)
-	_s([-29, -37, -21, -39, -12, -13, 0, -4, 12, -13, 21, -39, 29, -37, 21, -7, 6, 8, 6, 40, -6, 40, -6, 8, -21, -7], PAL, [0, 1, 5, 6, 9, 10])
-	_l([-25, -33, -8, -22, 0, -20, 8, -22, 25, -33], [], INK, 0.7)
-	_oval(0, -23, 7.5, 7.0, WHT)
-	_t()
-	_leaf(-43, 28, 43, -10, 13, 5, ACC)
-
-	# 벽에 몰아 치기 — its back to the bricks
-	_begin(&"stat:wall")
-	_s([20, -42, 42, -42, 42, 40, 20, 40], PAL, [0, 1, 2, 3])
-	for i in 4:
-		var wy := -26.0 + 16.5 * float(i)
-		_l([20, wy, 42, wy], [], INK, 0.65)
-		var wx := 34.0 if (i & 1) == 0 else 27.0
-		_l([wx, wy - 15.0, wx, wy], [], INK, 0.65)
-	_foe(0, 18, 0.98)
-	_l([-44, 14, -31, 14], [], ACC, 2.0)
-	_tip(-28, 14, 0.0, 0.95, ACC, ACC)
-
-	# 평타 뒤 스킬 — the swing first, then the skill
-	_begin(&"stat:combo")
-	_cres(-56, 10, 34, -58, 50, 13, ACC)
-	_scroll(15, 1, 0.8, 8.0)
-	_l([-12, -28, -5, -34], [], INK, 1.0)
-	_l([-14, 34, -8, 41], [], INK, 1.0)
-
-	# 스킬 뒤 특성 — what follows from the skill rings louder
-	_begin(&"stat:follow")
-	_scroll(-21, 7, 0.62, -9.0)
-	_arc(-21, 7, 40, 40, -62, 34, INK, 1.0)
-	_arc(-21, 7, 52, 52, -58, 30, ACC, 1.5)
-	_arc(-21, 7, 64, 64, -54, 26, ACC, 2.0)
-
-	# 새 적에게 특성 — it has only just come out of its egg
-	_begin(&"stat:fresh")
-	_foe(-4, 0, 1.02)
-	_s([-31, 6, -21, 13, -12, 5, -3, 13, 7, 5, 15, 13, 25, 6, 23, 26, 11, 38, -3, 41, -17, 38, -29, 26], WHT, [0, 1, 2, 3, 4, 5, 6])
-	_burst(26, -27, 15, 7, 6, ACC, 4)
-	_arc(26, -27, 23, 22, 110, 190, INK, 0.9)
-
-	# 피하고 때리기 — out of the marked spot, and at them
-	_begin(&"stat:dodge")
-	_oval(-18, 31, 25, 10, PAL)
-	_l([-20, 28, -27, 6, -21, -18, -4, -28], [], ACC, 1.7)
-	_tip(-1, -29, -8.0, 0.9, ACC, ACC)
-	_man(15, 9, 0.95)
-	_burst(36, -12, 12, 6, 6, ACC, 4)
-
-	# 달리다 멈추기 — stop
-	_begin(&"stat:halt")
-	_l([13, 14, 13, 43], [], INK, 1.9)
-	_s([1.5, -38, 24.5, -38, 41, -21.5, 41, 1.5, 24.5, 18, 1.5, 18, -15, 1.5, -15, -21.5], ACC, [0, 1, 2, 3, 4, 5, 6, 7])
-	_s([-5, -15, 31, -15, 31, -5, -5, -5], WHT, [0, 1, 2, 3], INK, 0.7)
-	_l([-44, -21, -25, -21], [], INK, 1.2)
-	_l([-38, -3, -25, -3], [], INK, 1.2)
-	_l([-44, 15, -17, 15], [], INK, 1.2)
-
-	# 스킬 아껴 두기 — rolled up, and kept behind the shield's rim
-	_begin(&"stat:hold")
-	_shield(1.02, 0, -1, false)
-	_t(-12.0, 1.0, 0.0, -2.0)
-	_s([-37, -9, 0, -10, 37, -9, 39, 0, 37, 9, 0, 10, -37, 9, -39, 0], WHT, [0, 2, 4, 6])
-	_oval(37, 0, 4.6, 9.2, PAL)
-	_s([-6.5, -11, 6.5, -11, 6.5, 11, -6.5, 11], ACC, [0, 1, 2, 3])
-	_t()
-
-	# 둘러싸여 버티기 — one of him, three of them
-	_begin(&"stat:crowd")
-	_foe(-29, 7, 0.68)
-	_foe(24, 7, 0.68)
-	_shield(0.68, -1, -10)
-	_foe(-3, 28, 0.72)
-
-	# 맞은 뒤 막기 — a plaster on the shield
-	_begin(&"stat:brace")
-	_shield(1.0, 0, 0, false)
-	_t(-38.0, 1.0, 0.0, -2.0)
-	_s([-27, -9, 0, -9.4, 27, -9, 32, 0, 27, 9, 0, 9.4, -27, 9, -32, 0], ACC)
-	_s([-9, -9.2, 9, -9.2, 9, 9.2, -9, 9.2], WHT, [0, 1, 2, 3], INK, 0.7)
-	for q: Vector2 in [Vector2(-3.5, -3.5), Vector2(3.5, -3.5), Vector2(-3.5, 3.5), Vector2(3.5, 3.5)]:
-		_oval(q.x, q.y, 1.3, 1.3, INK, NO)
-	_t()
-
-	# 한 대 덜 아프게 — into a cushion
-	_begin(&"stat:rare")
-	_s([-40, 0, -34, -6, -14, 1, 0, 10, 14, 1, 34, -6, 40, 0, 36, 19, 41, 37, 34, 41, 0, 37, -34, 41, -41, 37, -36, 19], WHT)
-	_l([-29, 28, -20, 24, -13, 25], [], INK, 0.6)
-	_l([29, 28, 20, 24, 13, 25], [], INK, 0.6)
-	_burst(0, -15, 24, 13, 8, ACC, 3)
-
-	# 급히 피하기 — a hare, out of the marked spot in one leap
-	_begin(&"stat:escape")
-	_oval(-12, 32, 30, 9.5, PAL)
-	_t(-20.0, 1.0, 2.0, -4.0)
-	_leaf(17, -14, -10, -35, 10, 3, WHT)
-	_leaf(20, -14, 1, -42, 10, 3, ACC)
-	_s([-31, 6, -23, -9, -4, -13, 12, -8, 15, 4, 4, 13, -16, 15, -29, 14], WHT)
-	_l([-26, 13, -39, 23, -45, 22], [], INK, 1.5)
-	_l([10, 9, 24, 19, 31, 17], [], INK, 1.5)
-	_oval(-33, 3, 5.6, 5.6, WHT)
-	_oval(23, -9, 11.5, 9.5, WHT)
-	_oval(27, -11, 2.0, 2.3, INK, NO)
-	_t()
-
-	# 스킬 바로 쓰기 — a finger on the button
-	_begin(&"stat:prompt")
-	_s([-31, 25, 0, 21, 31, 25, 34, 40, 0, 42, -34, 40], PAL, [0, 2, 3, 5])
-	_s([-20, 25, -17, 13, 0, 9, 17, 13, 20, 25, 0, 29], ACC, [0, 4])
-	_s([-13, -39, 14, -43, 27, -33, 28, -19, 19, -11, 6, -11, 4.5, 8, -2, 13, -8.5, 8, -9, -11, -17, -20, -20, -31], WHT, [5, 9])
-	_l([6, -11, 5.5, -21], [], INK, 0.65)
-	_l([15, -11.5, 14.5, -20], [], INK, 0.65)
-	_l([-9, -11, -10, -19, -3, -25], [], INK, 0.65)
-	_l([-31, 8, -38, 1], [], ACC, 1.3)
-	_l([31, 8, 38, 1], [], ACC, 1.3)
+## Each is a small scene by brush that shows what the card does (book "cards", tools/fx/cards_*.py); a drawing is named
+## after its card.
+static func _build_scenes() -> void:
+	var b := Brush.book(&"cards")
+	if b == null:
+		return
+	for name: StringName in b.arts:
+		_begin(StringName(("prism:%s" if name in SCENE_PRISMS else "stat:%s") % name))
+		# (coins are gold on a card of any grade)
+		_cur.toys.append([b.arts[name], 0, 0, Vector2.ZERO, Vector2(SCENE_R, 0.0), Vector2(0.0, SCENE_R), Brush.PLAIN, Pal.GOLD if name == &"coins" else Color(0, 0, 0, 0)])
 
 
 ## The playthings (PerksToys): the very drawings one meets in the round.
@@ -1080,23 +613,6 @@ static func _build_toys() -> void:
 	_begin(&"stat:slip")
 	_l([-40, 34, -12, 39, 18, 38, 42, 33], [], PAL, 1.8)
 	_toy(&"peel", 2, 0, 0, 16, 28, 0.0, Brush.PLAIN, false, PerksToys.BANANA)
-
-	# 물풍선
-	_begin(&"stat:splash")
-	_toy(&"drip", 1, 0, -26, 6, 15, 58)
-	_toy(&"bal", 0, 0, 7, -2, 37, -32)
-
-	# 눈덩이
-	_begin(&"stat:snow")
-	_l([-43, 36, -20, 39, 20, 38, 43, 35], [], PAL, 1.8)
-	_l([-44, 6, -34, 5], [], INK, 1.1)
-	_l([-47, 20, -33, 19], [], INK, 1.1)
-	_toy(&"ball", 0, 0, 6, 2, 35)
-
-	# 동전 줍기
-	_begin(&"stat:coins")
-	_toy(&"coin", 1, 0, -21, 21, 18, -14, Brush.GOLD)
-	_toy(&"coin", 0, 0, 12, -7, 29, 8, Brush.GOLD)
 
 	# 가위바위보
 	_begin(&"stat:rps")
@@ -1172,14 +688,6 @@ static func _build_toys() -> void:
 	_s([-5, -13, -1, -18, 3, -13, -1, -10], INK, [], INK, 0.6)
 	_toy(&"tears", 0, 0, -2, -20, 22)
 
-	# 하나 둘 셋
-	_begin(&"stat:three")
-	_toy(&"tally", 0, 0, -30, 11, 21)
-	_toy(&"tally", 1, 0, -14, 10, 23, 4)
-	_toy(&"tally", 2, 1, 15, -3, 42, 6)
-	_l([33, -30, 41, -39], [], INK, 1.5)
-	_l([36, -10, 46, -13], [], INK, 1.5)
-	_l([35, 12, 45, 17], [], INK, 1.5)
 
 
 ## A round arrow: part of a ring with a head at its end.
@@ -1215,19 +723,10 @@ static func _build_prisms() -> void:
 	_begin(&"prism:thunder")
 	_b(&"prisms", &"a_bolt", 1, 0, 0, 43, 30)
 
-	# 결정타 — the fourth blow is the big one: one stroke of a great brush
-	_begin(&"prism:finisher")
-	_bl(&"prisms", &"a_sweep", 1, 0, [-44, 26, -30, 8, -8, 2, 14, 12], 26)
-	_b(&"prisms", &"a_brush", 0, 0, 15, 14, 31, 0.0)
-
 	# 집중 공격 — a toy dart sticks to the head of the one under fire
 	_begin(&"prism:focus")
 	_foe(-8, 28, 0.86)
 	_b(&"prisms", &"a_dart", 2, 0, -8, 10, 29)
-
-	# 달리며 베기 — the way he ran is torn open like a zipper
-	_begin(&"prism:flash")
-	_bl(&"prisms", &"a_zip", 1, 0, [-45, 26, 0, 1, 45, -24], 68)
 
 	# 마무리 — snip
 	_begin(&"prism:execute")
@@ -1249,19 +748,6 @@ static func _build_prisms() -> void:
 	# 터지는 치명타 — popcorn
 	_begin(&"prism:burst")
 	_b(&"prisms", &"a_pop", 1, 0, -1, 3, 35)
-
-	# 몰아치기 — kill after kill: a paper kite, one bow more on its tail for each
-	_begin(&"prism:frenzy")
-	_bl(&"prisms", &"a_twine", 0, 0, [34, 42, 24, 14, 6, -14], 6)
-	_bl(&"prisms", &"a_ktail", 0, 0, [-1, 7, -14, 17, -10, 29, -24, 43], 10)
-	_b(&"prisms", &"a_bow", 1, 0, -11, 16, 15, 24.0)
-	_b(&"prisms", &"a_bow", 2, 0, -12, 29, 14, -14.0)
-	_b(&"prisms", &"a_bow", 1, 0, -23, 41, 13, 20.0)
-	_b(&"prisms", &"a_kite", 0, 0, 5, -16, 28, 13.0)
-
-	# 스킬 충전 — basic hits wind him up
-	_begin(&"prism:charge")
-	_b(&"prisms", &"a_key", 0, 0, 32, 0, 44, -8.0)
 
 	# 보호막 — a soap bubble
 	_begin(&"prism:barrier")
