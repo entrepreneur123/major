@@ -124,7 +124,8 @@ func _blast(landed: bool) -> void:
 		e.apply_hit(h)
 		h.killed = e.dead
 		if h.killed:
-			world.player.kills += 1          # luring a bomb into a pack is the player's kill
+			world.player.kills += 1          # luring a bomb into a pack is the player's kill, for the cards that count them too
+			world.player.emit2(&"kill", h, e)
 		_fx_blast_hit(e, h)
 	Sfx.play(&"explosion_s", 0.9)
 	_fx_blast(c, landed)

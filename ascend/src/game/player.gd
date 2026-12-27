@@ -271,6 +271,18 @@ func on(ev: StringName, fn: Callable, owner_id: StringName = &"") -> void:
 	_hooks[ev].append([owner_id, fn])
 
 
+## The same, but before everything that is not the job's own, whenever the card was taken: what an umbrella stops was never a
+## blow for the cards that count blows, break on them or put them on the slate.
+func on_early(ev: StringName, fn: Callable, owner_id: StringName) -> void:
+	if not _hooks.has(ev):
+		_hooks[ev] = []
+	var list: Array = _hooks[ev]
+	var i := 0
+	while i < list.size() and list[i][0] == &"job":
+		i += 1
+	list.insert(i, [owner_id, fn])
+
+
 ## What a card has used up or still owes and a resumed run must not get back (Save.run "keep"): `read`
 ## returns it as a plain number, `write` puts that number back on the freshly rebuilt hero.
 func keep(id: StringName, read: Callable, write: Callable) -> void:

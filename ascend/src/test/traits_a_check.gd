@@ -113,7 +113,7 @@ func _texts(all: Array[Dictionary]) -> void:
 	_id = "texts"
 	_check("eight cards", 8.0, float(all.size()), 0.0)
 	for t: Dictionary in all:
-		if String(t.desc).length() > 30 or String(t.detail).length() > 60:
+		if String(t.desc).length() > 30 or String(t.detail).length() > 170:
 			_check("%s fits (%d / %d)" % [t.id, String(t.desc).length(), String(t.detail).length()], 1.0, 0.0, 0.0)
 		if not (String(t.group) in ["공", "방", "유"]):
 			_check("%s group" % t.id, 1.0, 0.0, 0.0)

@@ -408,7 +408,7 @@ func card_lines() -> Array[String]:
 
 
 func awaken_lines() -> Array[String]:
-	return ["평타마다 그림자가 한 번 더 벤다. 30%", "스킬이 아홉 번 베고, 끝나면 2초간 이동 +25%", "표식이 터질 때마다 스킬 쿨 -0.15초"]
+	return ["평타마다 그림자가 한 번 더 벤다. 30%", "스킬이 아홉 번 베고, 끝나면 2초간 이동 +25%", "표식이 터질 때마다 스킬 쿨 -0.15초(최대 -2.5초)"]
 
 
 func win_clip() -> Dictionary:
@@ -1039,42 +1039,42 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"left", "name": "왼손 칼", "group": "공", "build": "평타", "rarity": Rarity.EPIC,
 			"desc": "첫째, 둘째 평타를 왼손으로 또 벤다",
-			"detail": "왼손에도 칼을 든다. 첫째와 둘째 평타마다 공격력 45%로 또 베고 표식도 새긴다.",
+			"detail": "한 번에 공격력 45%다. 따로 휘두른 평타로 쳐서 표식을 새기고(치명타면 2개), 각성하면 그림자도 따라 벤다. 닿는 거리는 화면 폭의 1/8쯤이다.",
 		},
 		{
 			"id": &"quick", "name": "빠른 표식", "group": "공", "build": "특성", "rarity": Rarity.EPIC,
 			"desc": "표식이 2개만 쌓여도 터진다",
-			"detail": "표식이 3개가 아니라 2개면 터진다. 치명타 한 번이면 바로 터진다.",
+			"detail": "치명타는 표식을 2개 새기니 한 번에 터진다. 터지는 피해는 그대로 공격력 50%, 둘레의 적 30%다. 5초 동안 새로 못 새기면 표식이 사라진다.",
 		},
 		{
 			"id": &"more", "name": "세 번 더 베기", "group": "공", "build": "스킬", "rarity": Rarity.EPIC,
 			"desc": "그림자 베기가 3번 더 벤다",
-			"detail": "6번에서 9번, 각성하면 9번에서 12번 벤다. 마지막 폭발도 벤 만큼 세진다.",
+			"detail": "6번이 9번, 각성 뒤에는 9번이 12번이 된다. 한 번에 공격력 60%이고, 마지막 폭발은 그 적을 벤 횟수마다 40%다. 여럿이면 나눠 벤다. 걸리는 시간은 같다.",
 		},
 		{
 			"id": &"relay", "name": "뚫고 또 뚫기", "group": "유", "build": "평타", "rarity": Rarity.EPIC,
 			"desc": "뚫어서 쓰러뜨리면 바로 또 뚫는다",
-			"detail": "네 번째 평타로 적을 쓰러뜨리면, 가까이에 적이 있을 때 다음 평타도 뚫고 지나간다.",
+			"detail": "네 번째 평타에 바로 쓰러져야 한다. 0.9초 안에 화면 폭의 1/3 안에 적이 있으면 또 뚫고, 또 쓰러뜨리면 계속 이어진다. 표식이나 그림자가 쓰러뜨린 것은 안 센다.",
 		},
 		{
 			"id": &"star", "name": "표창", "group": "공", "build": "기동", "rarity": Rarity.RARE,
 			"desc": "칼이 안 닿는 적에게 표창을 던진다",
-			"detail": "칼이 안 닿을 때 0.5초마다 근처의 적에게 공격력 50%. 표식도 1개 새긴다.",
+			"detail": "화면 폭의 1/5쯤 안에 적이 없을 때 0.5초마다, 화면 폭의 2/3쯤 안의 가장 가까운 적에게 던진다. 공격력 50%, 표식은 늘 1개다. 특성·프리즘 피해로 친다.",
 		},
 		{
 			"id": &"recharge", "name": "베고 바로 채우기", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
 			"desc": "스킬로 쓰러뜨릴 때마다 스킬 쿨 -3초",
-			"detail": "그림자 베기로 적을 쓰러뜨릴 때마다 쿨 -3초. 원래의 40% 밑으로는 줄지 않는다.",
+			"detail": "베기와 마지막 폭발로 쓰러뜨린 적만 센다. 뒤따라 터진 표식에 쓰러진 적은 안 센다. 스킬을 쓰고 3.2초(기본 쿨타임의 40%)보다 빨리 돌아오지는 않는다.",
 		},
 		{
 			"id": &"smoke", "name": "연막", "group": "방", "build": "생존", "rarity": Rarity.RARE,
 			"desc": "맞으면 연막으로 적을 1초 멈춘다",
-			"detail": "가까운 적이 1초(보스 0.3초) 기절, 1.5초 안의 다음 평타는 치명타. 5초에 한 번.",
+			"detail": "화면 폭의 1/5 안의 적이 1초(보스 0.3초) 기절한다. 1.5초 안에 맞힌 다음 평타는 맞은 적 모두에게 치명타다. 보호막으로 막아도 터진다. 5초에 한 번이다.",
 		},
 		{
 			"id": &"mend", "name": "표식 회복", "group": "방", "build": "특성", "rarity": Rarity.RARE,
 			"desc": "표식이 터질 때마다 체력 0.2% 회복",
-			"detail": "터진 표식이 적을 맞히면 최대 체력의 0.2%를 회복한다. 1초에 0.6%까지.",
+			"detail": "터진 표식이 적을 맞혀야 한다. 1초에 0.6%까지다. 흡혈과 한도를 함께 쓴다. 모두 합쳐 1초에 최대 체력의 4%, 한 라운드에 24%까지만 찬다.",
 		},
 	]
 
@@ -1224,11 +1224,11 @@ func _cine_beat(p: Player, i: int) -> void:
 func legacies() -> Array[Dictionary]:
 	var out: Array[Dictionary] = [
 		{"id": &"mark", "kind": "trait", "name": "표식", "desc": "평타로 새긴 표식 3개면 터진다. 40%",
-			"detail": "평타로 맞힐 때마다 표식 1개, 치명타면 2개. 3개가 되면 터져서 공격력 40%, 둘레의 적은 24%.", "apply": func(p: Player) -> void: _legacy_mark(p)},
+			"detail": "치명타면 2개를 새긴다. 한 번 휘두를 때 적마다 한 번만 새긴다. 터지면 공격력 40%, 화면 폭의 1/10쯤 안의 적은 24%다. 5초 동안 못 새기면 사라진다. 특성·프리즘 피해로 친다.", "apply": func(p: Player) -> void: _legacy_mark(p)},
 		{"id": &"ambush", "kind": "basic", "name": "기습", "desc": "2.5초마다 다음 평타가 치명타. +30%",
-			"detail": "2.5초마다 다음 평타가 반드시 치명타이고 피해 +30%. 평타가 치명타면 0.4초 빨리 찬다.", "apply": func(p: Player) -> void: _legacy_ambush(p)},
+			"detail": "쓰고 2.5초 뒤 준비되고, 평타가 맞을 때까지 남는다. 그 평타에 맞은 적 모두에게 붙는다. 평타가 치명타면 0.4초 빨리 찬다(0.5초에 한 번, 기습의 치명타는 빼고).", "apply": func(p: Player) -> void: _legacy_ambush(p)},
 		{"id": &"slash", "kind": "skill", "name": "그림자 베기", "desc": "세 번 베고 터뜨린다. 쿨 12초",
-			"detail": "순식간에 세 번 베고 터뜨린다. 그동안 무적이고 제자리로 돌아온다. 쿨 12초.", "apply": func(p: Player) -> void: _legacy_slash(p)},
+			"detail": "화면 폭의 절반쯤 안의 적을 60%씩 세 번 베고, 벤 횟수마다 50%로 터뜨린다. 여럿이면 나눠 벤다. 0.6초 동안 무적이고 제자리로 돌아온다. 적이 멀면 안 나간다.", "apply": func(p: Player) -> void: _legacy_slash(p)},
 	]
 	return out
 
@@ -1313,6 +1313,8 @@ func _leg_pre_hit(h: Hit, e: Enemy) -> void:
 func _leg_on_crit(h: Hit, _e: Enemy) -> void:
 	if h.src != &"basic" or G.t < _leg_icd or _leg_arm_at < 0.0:
 		return
+	if h.swing_id != 0 and h.swing_id == _ambush_swing:
+		return                                # the ambush's own sure crit does not pay for the next one: 2.5 s is 2.5 s
 	_leg_icd = G.t + LEG_AMBUSH_ICD
 	_leg_arm_at -= LEG_AMBUSH_REFUND
 	_fx_refund(_p)

@@ -458,7 +458,7 @@ func _texts() -> void:
 	for t in rows:
 		var a := String(t.desc).length()
 		var b := String(t.detail).length()
-		check("texts", "%s: line %d of 30, detail %d of 60 letters" % [t.name, a, b], 1.0, 1.0 if a <= 30 and b <= 60 else 0.0)
+		check("texts", "%s: line %d of 30, detail %d of 170 letters" % [t.name, a, b], 1.0, 1.0 if a <= 30 and b <= 170 else 0.0)
 
 
 # ---- strips of the real screen ------------------------------------------------------------------------------------------------

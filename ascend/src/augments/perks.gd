@@ -573,9 +573,9 @@ static func _combo(p: Player) -> void:
 			_boost(h, p.stats.get_stat(&"fx_combo")), OWNER)
 
 
-## What 특성 강화 raises as well: everything that is not his own blow. (치명타 덤 is a share of such a blow.)
+## What 특성 강화 raises as well: everything that is not his own blow, and 달리며 베기. (치명타 덤 is a share of such a blow.)
 static func _from_trait(h: Hit) -> bool:
-	return not h.is_direct() and h.tag != TAG and (h.mult != 0.0 or h.flat != 0.0)
+	return (not h.is_direct() or h.src == &"dash") and h.tag != TAG and (h.mult != 0.0 or h.flat != 0.0)
 
 
 ## Damage +k on such a hit, as 특성 강화 gives it. 주사위, 돼지 저금통, 튕기는 평타 and 터지는 치명타 carry what an own
@@ -683,7 +683,8 @@ static func _shell(p: Player) -> void:
 			if p.dead:
 				return
 			var n := p.max_hp * p.stats.get_stat(&"fx_shell")
-			p.shield = maxf(p.shield - float(mine[0]), 0.0) + n
+			# (the prism only filled up to its own mark, last round's rest of this card included: that rest goes, the mark stays)
+			p.shield = maxf(p.shield - float(mine[0]), Prisms.barrier_up(p)) + n
 			mine[0] = n), OWNER)
 	p.on(&"hurt", func(_h: Hit) -> void: mine[0] = minf(float(mine[0]), p.shield), OWNER)
 

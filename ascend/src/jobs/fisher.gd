@@ -9,7 +9,7 @@ extends Job
 ## Awakening 낚시왕: a longer, thicker rod, a much bigger fish that slides on through the line, and two nets.
 ##
 ## fisher_look.gd = hat, rod, line, fish, net.   fisher_catch.gd = the fish, the net and a handed-down hook on
-## their own way.
+## their own way.   tools/fx/jobs/_sea.py = the drawings of the fish and the net.
 ##
 ## HOW THE MOVES ARE KEYED. Keys.k(): the arms as [upper arm, elbow, held item], the rod's angle ABSOLUTE
 ## (0 = down, 90 = forward, 180 = up, -90 = back). The front arm carries the rod; THE BACK HAND IS ON THE GRIP
@@ -338,6 +338,8 @@ var _bend_v: float = 0.0
 var _w_was: float = INF
 var _tip_at: Vector2 = Vector2.ZERO    # figure space, of the figure drawn last
 var _grow: float = 0.0            # 1 -> 0 while the rod pops to its new size
+var _sway: float = 0.0            # radians the net in his hand hangs back, and where that hand was
+var _sway_at: Vector2 = Vector2.INF
 
 # as a sub job: one instance keeps every legacy of the run (p.vars), the others only draw
 var _leg_fish_n: int = 0
@@ -437,6 +439,7 @@ func update(p: Player, dt: float) -> void:
 	_grow = maxf(0.0, _grow - dt / 0.3)
 	_tick_lift(p, dt)
 	_tick_line(p, dt)
+	_tick_bundle(p, dt)
 
 
 func _on_stage(_stage: int) -> void:
@@ -1068,6 +1071,7 @@ func _cine_grow(p: Player) -> void:
 func _cine_out(p: Player) -> void:
 	var f := Catch.new()
 	f.fish(_ln_at, _ln_at, (CINE_T_SLAP - CINE_T_OUT) * CINE_DUR, 2.5, 0.0, -float(p.facing))
+	f.be(Look.CATFISH)
 	f.on_land = _cine_slap
 	f.on_dive = _fx_dive
 	p.world.add_extra(f)
@@ -1109,42 +1113,42 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"often", "name": "자주 무는 물고기", "group": "공", "build": "특성", "rarity": Rarity.RARE,
 			"desc": "큰 물고기가 평타 5번째마다 나온다",
-			"detail": "큰 물고기를 평타 여섯 번째가 아니라 다섯 번째마다 끌어 올려 내리친다.",
+			"detail": "큰 물고기가 여섯 번째가 아니라 다섯 번째 평타마다 나온다. 헛친 평타도 세고, 센 수는 다음 라운드로 이어진다.",
 		},
 		{
 			"id": &"hold", "name": "안 풀리는 그물", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
 			"desc": "그물이 적을 0.6초 더 묶는다",
-			"detail": "그물에 잡힌 적이 1.5초가 아니라 2.1초 동안 묶여 있다.",
+			"detail": "그물에 잡힌 적이 1.5초가 아니라 2.1초 동안 묶인다. 정예도 똑같이 묶이지만, 보스는 피해만 받고 묶이지 않는다.",
 		},
 		{
 			"id": &"sharp", "name": "뾰족한 바늘", "group": "공", "build": "평타", "rarity": Rarity.RARE,
 			"desc": "바늘에 걸린 적은 2초간 피해 +15%",
-			"detail": "첫 번째와 세 번째 평타의 바늘에 걸린 적은 2초 동안 모든 피해를 15% 더 받는다.",
+			"detail": "첫 번째와 세 번째 평타의 바늘에 걸린 적은 그 뒤 2초 동안 모든 피해를 15% 더 받는다. 보스도 같다. 피해를 더 받는 효과는 다 합쳐 50%까지다.",
 		},
 		{
 			"id": &"second", "name": "바늘 두 개", "group": "공", "build": "평타", "rarity": Rarity.RARE,
 			"desc": "바늘이 옆의 적도 걸어 당긴다. 70%",
-			"detail": "첫 번째 평타의 바늘이 가까운 적 한 명에게 더 걸려 피해 70%를 주고 끌어온다.",
+			"detail": "걸린 적에게서 화면 폭의 1/4쯤 안의 가장 가까운 적 한 명도 걸어 공격력 70% 피해를 주고 끌어온다. 정예는 1/3만 끌려오고, 보스와 갑옷 적은 안 끌려온다.",
 		},
 		{
 			"id": &"inside", "name": "그물 속 때리기", "group": "공", "build": "스킬", "rarity": Rarity.RARE,
 			"desc": "그물에 묶인 적은 피해 +20%",
-			"detail": "그물에 묶여 있는 동안 적이 모든 피해를 20% 더 받는다.",
+			"detail": "그물에 묶인 뒤 풀릴 때까지 모든 피해를 20% 더 받는다. 보스는 묶이지 않아 그대로다. 피해를 더 받는 효과는 다 합쳐 50%까지다.",
 		},
 		{
 			"id": &"many", "name": "한 번에 많이", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
 			"desc": "그물에 든 적 한 명당 스킬 쿨 -0.4초",
-			"detail": "그물에 든 적 한 명마다 다음 그물이 0.4초 빨리 찬다. 한 번 던질 때마다 3초까지.",
+			"detail": "그물에 든 적 한 명마다 쿨타임이 0.4초 준다. 한 번 던질 때(두 개를 던져도 합쳐서) 3초까지고, 던진 뒤 3.6초보다 빨리 차지는 않는다.",
 		},
 		{
 			"id": &"hide", "name": "그물 치고 버티기", "group": "방", "build": "스킬", "rarity": Rarity.RARE,
 			"desc": "그물이 펴져 있으면 받는 피해 -40%",
-			"detail": "그물을 던질 때부터 그물이 풀릴 때까지 받는 피해가 40% 줄어든다.",
+			"detail": "그물을 던지기 시작할 때부터 그물이 풀릴 때까지 2초쯤(안 풀리는 그물이 있으면 2.7초쯤) 받는 피해가 40% 줄어든다. 아무도 안 걸려도 같다.",
 		},
 		{
 			"id": &"flop", "name": "힘센 물고기", "group": "유", "build": "특성", "rarity": Rarity.RARE,
 			"desc": "큰 물고기가 적을 밀치고 0.9초 기절",
-			"detail": "큰 물고기에 맞은 적이 밀려나고, 0.4초가 아니라 0.9초 동안 기절한다. 보스는 더 짧다.",
+			"detail": "큰 물고기에 깔린 적이 화면 폭의 1/7쯤 밀려나고 0.4초 대신 0.9초 기절한다. 정예는 절반만 밀리고, 보스는 0.27초만 기절한다.",
 		},
 	]
 
@@ -1155,17 +1159,17 @@ func legacies() -> Array[Dictionary]:
 	return [
 		{
 			"id": &"fish", "kind": "trait", "name": "큰 물고기", "desc": "평타 10번마다 물고기가 덮친다. 130%",
-			"detail": "열 번째 평타마다 큰 물고기가 적을 덮쳐 피해 130%를 주고 0.4초 기절시킨다. 보스는 더 짧다.",
+			"detail": "가장 가까운 적 쪽에 떨어져 화면 폭의 1/6쯤 안의 적 모두를 0.4초(보스 0.12초) 기절시킨다. 헛친 평타도 센다. 적이 화면 폭의 절반쯤 안에 올 때까지 기다린다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"fish"),
 		},
 		{
 			"id": &"hook", "kind": "basic", "name": "바늘 던지기", "desc": "평타 4번마다 먼 적을 끌어온다. 70%",
-			"detail": "네 번째 평타마다 바늘로 가장 먼 적을 걸어 피해 70%를 주고 끌어온다.",
+			"detail": "화면 폭의 절반 안에서 가장 먼 적을 화면 폭의 1/6쯤 끌어온다. 정예는 그 1/3만 끌려오고, 보스와 갑옷 적은 피해만 받는다. 헛친 평타도 세고, 그 안에 적이 없으면 기다린다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"hook"),
 		},
 		{
 			"id": &"net", "kind": "skill", "name": "그물 던지기", "desc": "그물로 모아 묶는다. 180%, 쿨 12초",
-			"detail": "그물에 든 적에게 피해 180%를 주고, 한데 모아 1초 동안 묶는다.",
+			"detail": "적이 가장 많이 모인 곳에 던져, 화면 폭의 1/5쯤 안의 적을 한데 모아 1초 묶는다. 정예도 묶이지만 보스는 피해만 받는다. 화면 폭의 절반 남짓 안에 적이 있어야 쓴다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"net"),
 		},
 	]
@@ -1370,6 +1374,18 @@ func _draw_line(ci: CanvasItem, p: Player, tip: Vector2, s: float) -> void:
 	Look.line(ci, tip, at, Vector2(0.0, slack), off, turn, float(_n) / float(full), s, 1.0 if _n < full else 1.22)
 
 
+## The net in his hand hangs behind the way the hand goes.
+func _tick_bundle(p: Player, dt: float) -> void:
+	if p.act.get("id", &"") != &"fisher_net":
+		_sway = 0.0
+		_sway_at = Vector2.INF
+		return
+	var at := p.j.p[Rig.J_HA_B]
+	if _sway_at != Vector2.INF and dt > 0.0:
+		_sway = lerpf(_sway, clampf((at.x - _sway_at.x) / dt * 0.0024, -1.3, 1.3), 1.0 - exp(-15.0 * dt))
+	_sway_at = at
+
+
 ## The net in his free hand until he lets go of it.
 func _draw_bundle(ci: CanvasItem, p: Player, j: Rig.Joints) -> void:
 	if p.act.get("id", &"") != &"fisher_net":
@@ -1377,7 +1393,7 @@ func _draw_bundle(ci: CanvasItem, p: Player, j: Rig.Joints) -> void:
 	var f := p.act_frac()
 	if f < NET_T:
 		var g := smoothstep(0.0, 0.1, f)
-		Look.net(ci, j.p[Rig.J_HA_B] + Vector2(-4.0, 5.0) * j.s, 21.0 * g * j.s, 17.0 * g * j.s, -f * 5.0, 2.0)
+		Look.bunch(ci, 0, j.p[Rig.J_HA_B], Vector2.DOWN.rotated(_sway), lerpf(0.3, 0.86, g) * j.s)
 
 
 ## The end of the small rod on another job's back.
@@ -1440,9 +1456,9 @@ func _fx_fish_out(p: Player, at: Vector2) -> void:
 	G.fx.kick(-p.aim, 4.0)
 
 
-func _fx_dive(at: Vector2) -> void:
+func _fx_dive(at: Vector2, k: float) -> void:
 	Sfx.play(&"ui_tap", 0.7, 0.7)
-	_plop(at, 52.0)
+	_plop(at, 52.0 * lerpf(1.0, k, 0.8))
 
 
 ## The slap of the big fish: the water is squeezed out from under it, to both ends, as wide as it hurts.
@@ -1519,21 +1535,22 @@ func _draw_tiny(ci: CanvasItem, j: Rig.Joints, f: float) -> void:
 	if f < 0.13 or f >= W_PLOP:
 		return
 	var s := j.s
-	var k := Vector2(0.19, 0.20) * s
 	if f < W_TOSS:
 		# it comes up out of nowhere behind his leg, wet, and hangs head down
 		var grown := smoothstep(0.13, 0.2, f)
 		var hand := j.hand(false)
 		var wag := sin((f - W_UP) * 62.0) * (0.75 if f < 0.5 else 0.35) * smoothstep(W_UP, 0.34, f)
-		var down := Vector2.DOWN.rotated(0.3 * wag + 0.12)
-		Look.fish(ci, hand + down * (10.0 * s), down, Vector2(-down.y, down.x), k * grown, wag, INF, 2.1 * s)
+		# (it hangs by its tail: the head swings the furthest)
+		var nose := -PI * 0.5 + 0.12 + 0.3 * wag
+		Look.fish(ci, Look.A_MINNOW, 0, hand + Vector2(cos(nose), -sin(nose)) * (11.0 * s * grown), 1.0, nose, nose + 0.25 * wag, nose + 0.9 * wag, Vector2.ONE * s * grown, Pal.SHOE_RUBBER)
 		return
 	var u := (f - W_TOSS) / (W_PLOP - W_TOSS)
 	var a := j.p[Rig.J_SH] + Vector2(34.0, -14.0) * s
 	var b := Vector2(74.0 * s, -4.0 * s)
 	var c := a.lerp(b, u) + Vector2(0.0, -30.0 * s * 4.0 * u * (1.0 - u) * 0.6)
-	var way := Vector2.from_angle(-1.2 + 3.0 * u)
-	Look.fish(ci, c, way, Vector2(way.y, -way.x), k, 0.5 * sin(u * 9.0), 0.0, 2.2 * s)
+	var nose := 1.2 - 3.0 * u
+	var beat := 0.7 * sin(u * 9.0)
+	Look.fish(ci, Look.A_MINNOW, 0, c, 1.0, nose + 0.5 - beat, nose, nose + beat * 0.6, Vector2.ONE * s, Pal.SHOE_RUBBER, 0.0)
 
 
 func _win_plop(p: Player) -> void:

@@ -234,7 +234,7 @@ func _texts() -> void:
 		nth += 1
 		var a := String(t.desc).length()
 		var b := String(t.detail).length()
-		yes("texts", "%s: line %d of 30, detail %d of 60 letters" % [t.name, a, b], a <= 30 and b <= 60 and String(t.name).length() <= 9)
+		yes("texts", "%s: line %d of 30, detail %d of 170 letters" % [t.name, a, b], a <= 30 and b <= 170 and String(t.name).length() <= 9)
 		yes("texts", "%s: own id, plain Korean" % t.name, not seen.has(own) and latin.search(String(t.name) + String(t.desc) + String(t.detail)) == null)
 		seen[own] = true
 	for l: String in j.card_lines() + j.awaken_lines():

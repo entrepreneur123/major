@@ -291,6 +291,9 @@ func _rule(c: Dictionary) -> void:
 			_say(id, "on", x, _shell(1, 1))
 			_say(id, "x2", x2, _shell(2, 1))
 			_say(id, "second round, first shield unused", x, _shell(1, 2))
+			_say(id, "on top of the prism's shield", 0.08 + x, _shell(1, 1, 1.0))
+			_say(id, "... next round, part of it left", 0.08 + x, _shell(1, 2, 0.6))
+			_say(id, "... next round, all of it left", 0.08 + x, _shell(1, 2, 1.0))
 			return
 		&"rest", &"fifth", &"after":
 			_real_swings(id, x, x2)
@@ -343,8 +346,8 @@ func _scenes(id: StringName) -> Array[String]:
 		&"ranged": return ["on slinger", "on shaman", "on sniper", "on mortar", "off grunt"]
 		&"wall": return ["on 80 px from the left", "on 80 px from the top", "off 100 px from the left"]
 		&"combo": return ["on just struck", "on after 2.9 s", "off never struck", "off after 3.1 s", "off another basic"]
-		&"follow": return ["on after 0.5 s", "on after 4.9 s", "on a coin of the pig after 0.5 s", "off before any cast", "off after 5.1 s", "off own blow after 0.5 s"]
-		&"fresh": return ["on first", "on first of the next enemy", "on first, a coin of the pig", "off second", "off own blow"]
+		&"follow": return ["on after 0.5 s", "on after 4.9 s", "on a coin of the pig after 0.5 s", "on a dash after 0.5 s", "off before any cast", "off after 5.1 s", "off own blow after 0.5 s"]
+		&"fresh": return ["on first", "on first of the next enemy", "on first, a coin of the pig", "on first, a dash", "off second", "off own blow"]
 		&"dodge": return ["on just out", "on after 2.9 s", "off after 3.1 s", "off never in one", "off it went off over him", "off its enemy fell"]
 		&"halt": return ["on just stopped", "on after 1.9 s", "off after 2.1 s", "off after a run of 0.8 s", "off still running"]
 		&"hold": return ["on ready", "off running"]
@@ -504,7 +507,7 @@ func _scene(id: StringName, n: int, scene: String) -> float:
 					_w._step(DT)
 			if scene.contains("coin"):
 				return _coin(e)
-			return _hit(e, &"basic" if scene.contains("own") else &"proc")
+			return _hit(e, &"basic" if scene.contains("own") else (&"dash" if scene.contains("dash") else &"proc"))
 		&"fresh":
 			var e := _dummy(here + step * 150.0)
 			if scene.contains("next") or scene.contains("second"):
@@ -513,7 +516,7 @@ func _scene(id: StringName, n: int, scene: String) -> float:
 				e = _dummy(here + step * 150.0 + Vector2(60, 0))
 			if scene.contains("coin"):
 				return _coin(e)
-			return _hit(e, &"basic" if scene.contains("own") else &"proc")
+			return _hit(e, &"basic" if scene.contains("own") else (&"dash" if scene.contains("dash") else &"proc"))
 		&"dodge", &"escape":
 			var e := _dummy(here + step * 400.0)
 			var foe := _dummy(here + Vector2(200, 0))
@@ -653,9 +656,15 @@ func _leech_caps(id: StringName) -> void:
 	_say(id, "the next round pays again", Player.LS_SEC, (_p.hp - was) / _p.max_hp)
 
 
-func _shell(n: int, rounds: int) -> float:
+## `rest` >= 0: with the prism 보호막 as well, and this share of the whole shield is left when the next round opens.
+func _shell(n: int, rounds: int, rest: float = -1.0) -> float:
 	_fresh(&"shell", n)
+	if rest >= 0.0:
+		(G.dir.deck.debug_card("prism:barrier", _p).apply as Callable).call(_p)
 	for i in rounds:
+		if i > 0 and rest >= 0.0 and rest < 1.0:
+			_hurt(_p.shield * (1.0 - rest) / _p.max_hp)
+			_run(0.4)                        # (the blow's freeze stops the court, and the card gives one step late)
 		_p.emit1(&"stage_start", 5 + i)
 		_run(0.05)
 	return _p.shield / _p.max_hp
