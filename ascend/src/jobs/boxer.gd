@@ -357,11 +357,13 @@ func _build_actions() -> void:
 		"id": &"boxer_rain", "kind": &"skill", "dur": RAIN_DUR, "aspd": false, "pose_fn": _rain_pose, "move": 0.0, "plant": true,
 		"aim_range": 200.0, "aim_pose": 0.75, "aim_back": 1.0, "armor": [0.0, 1.0], "cancel": 2.0, "blend": 0.034,
 		"lunge": {"from": 0.02, "to": RAIN_T0 / RAIN_DUR, "dist": 46.0, "stop": 52.0}, "on_start": _rain_start, "on_update": _rain_tick,
+		"strikes": range(RAIN_N).map(func(i: int) -> float: return (RAIN_T0 + RAIN_GAP * float(i)) / RAIN_DUR) + [1.0, 1.0, 1.0, 1.0, 1.0],      # (the straight that ends it is worth five)
 	}
 	_act_str = {
 		"id": &"boxer_straight", "kind": &"skill", "dur": STR_DUR, "aspd": false, "clip": C_STRAIGHT, "move": 0.0, "plant": true, "aim": "keep",
 		"aim_pose": 0.75, "aim_back": 1.0, "armor": [0.0, 0.5], "cancel": 0.72, "blend": 0.034,
 		"events": [{"t": STR_T - 0.05, "fn": _snd_straight}, {"t": STR_T, "fn": _straight_hit}],
+		"strikes": [STR_T], "share": STR_MULT / (STR_MULT + RAIN_MULT * RAIN_N),
 	}
 
 
@@ -380,6 +382,14 @@ func equip(p: Player) -> void:
 	p.on(&"pre_hurt", _on_pre_hurt, &"job")
 	p.on(&"hurt", _on_hurt, &"job")
 	p.on(&"stage_start", _on_stage, &"job")
+	_keep_count(p, &"boxer")
+	p.keep_vars(&"boxer_counter", self, [&"_counter_key"], [&"_counter_until"])
+	p.keep(&"boxer_third", func() -> Array:
+		return _third.keys().map(func(e: int) -> Array: return [FightSave.foe_num(e), _third[e]]), func(list: Array) -> void:
+		for a: Array in list:
+			var e := FightSave.foe(int(a[0]))
+			if e != null:
+				_third[e.get_instance_id()] = int(a[1]))
 
 
 func basic(_p: Player, step: int) -> Dictionary:
@@ -559,6 +569,16 @@ func _set_count(p: Player, n: int) -> void:
 		_fx_full(p)
 
 
+## For a run that is left and taken up again: how many in a row, and until when they hold.
+func _keep_count(p: Player, key: StringName) -> void:
+	p.keep(key, func() -> Dictionary: return FightSave.take(self, [&"_n"], [&"_hit_at", &"_drop_at", &"_full_at"]), func(d: Dictionary) -> void:
+		FightSave.give(d, self, [], [&"_hit_at", &"_drop_at", &"_full_at"])
+		var pop := _full_at
+		_full_at = G.t                       # (it has been full before: no fanfare)
+		_set_count(p, int(d.get("_n", 0)))
+		_full_at = pop)
+
+
 ## A blow of his has landed.
 func _landed(p: Player) -> void:
 	_hit_at = G.t
@@ -571,7 +591,7 @@ func _tick_count(p: Player, _dt: float) -> void:
 	if not has_trait(&"slow"):
 		_set_count(p, 0)
 		return
-	if _drop_at <= _hit_at:
+	if _drop_at < _hit_at + COUNT_KEEP:
 		_drop_at = G.t                   # the first one goes when the time is up, the next ones follow
 	if G.t >= _drop_at:
 		_drop_at += TR_SLOW_STEP
@@ -600,19 +620,20 @@ func _on_pre_hit(h: Hit, e: Enemy) -> void:
 		var k := int(_third.get(eid, 0)) + 1
 		_third[eid] = k
 		if k % 3 == 0:
-			_harder(h, TR_THIRD)
+			_harder(h, TR_THIRD, &"trait:boxer:third")
 	if has_trait(&"air") and e.airborne():
-		_harder(h, TR_AIR)
+		_harder(h, TR_AIR, &"trait:boxer:air")
 	if h.src != &"basic":
 		return
 	if _counter_until > G.t:
 		_counter_until = -1.0
 		_counter_key = h.swing_id
 	if _counter_key != 0 and _counter_key == h.swing_id:
-		_harder(h, TR_COUNTER)
+		_harder(h, TR_COUNTER, &"trait:boxer:counter")
 
 
-## The big ones neither leave the ground nor stand still for him.
+## The big ones do not leave the ground when he strikes upwards, and the shower does not stun them (an elite that prepares nothing is
+## staggered by its blows like by any other).
 static func _no_hold(h: Hit, e: Enemy) -> void:
 	if not e.big():
 		return
@@ -623,9 +644,10 @@ static func _no_hold(h: Hit, e: Enemy) -> void:
 		h.stun = 0.0
 
 
-static func _harder(h: Hit, by: float) -> void:
+static func _harder(h: Hit, by: float, card: StringName) -> void:
 	h.mult *= 1.0 + by
 	h.flat *= 1.0 + by
+	Tally.more(h, card, 1.0 + by)
 	h.accent = Pal.BOXER
 
 
@@ -646,12 +668,17 @@ func _on_hurt(_h: Hit) -> void:
 
 
 func _on_kill(h: Hit, _e: Enemy) -> void:
-	if h.tag == &"boxer_rain" and has_trait(&"extra") and _rn_more < TR_EXTRA_MAX:
+	if h.tag == &"boxer_rain" and not h.echo and has_trait(&"extra") and _rn_more < TR_EXTRA_MAX:
 		_rn_more += TR_EXTRA
 		_rn_n += TR_EXTRA
 
 
 # --- basics ---------------------------------------------------------------------------------------------------
+
+## He starts to swing from as far as he now reaches.
+func engage() -> float:
+	return engage_range * _reach(0) / REACH[0]
+
 
 func _reach(step: int) -> float:
 	return REACH[step] * (1.0 + (WIDE_AWAKE if awakened else 0.0)) * (1.0 + (TR_REACH if has_trait(&"reach") and _n >= count_max() else 0.0))
@@ -715,7 +742,10 @@ func _rain_blow(p: Player, i: int) -> void:
 	_turn(p, 0.9)
 	_fx_rain_blow(p, i, RAIN_REACH * p.area())
 	# (the feel of a proc: no freeze, or ten blows would take two seconds)
-	if p.melee(Hit.make(&"skill", RAIN_MULT, &"proc").with_tag(&"boxer_rain").with_knock(2.0).with_stun(RAIN_STUN), RAIN_REACH, RAIN_HALF) > 0:
+	var h := Hit.make(&"skill", RAIN_MULT, &"proc").with_tag(&"boxer_rain").with_knock(2.0).with_stun(RAIN_STUN)
+	if i >= _rn_n - _rn_more:
+		h.by = &"trait:boxer:extra"
+	if p.melee(h, RAIN_REACH, RAIN_HALF) > 0:
 		Sfx.play(&"hit_light", 0.8, 0.95 + 0.03 * float(i))
 
 
@@ -922,7 +952,7 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"more", "name": "더 이어 치기", "group": "공", "build": "특성", "rarity": Rarity.RARE,
 			"desc": "연속 주먹이 10번 대신 14번까지 쌓인다",
-			"detail": "하나에 3%씩, 모두 42%까지 빨라진다. 두 번 치는 첫 평타는 두 번 쌓인다. 천천히 식기가 있으면 한 번에 사라지지 않는다.",
+			"detail": "하나에 3%씩, 모두 42%까지 빨라진다. 두 번 치는 첫 평타는 두 번 쌓인다.",
 		},
 		{
 			"id": &"slow", "name": "천천히 식기", "group": "유", "build": "특성", "rarity": Rarity.RARE,
@@ -1004,10 +1034,12 @@ func _legacy_on(p: Player, which: StringName) -> void:
 			_n = 0
 			p.off_owner(&"legacy_boxer_count")
 			p.on(&"basic_connect", _leg_connect, &"legacy_boxer_count")
+			_keep_count(p, &"boxer_leg_count")
 		&"fly":
 			_leg_n = 0
 			p.off_owner(&"legacy_boxer_fly")
 			p.on(&"basic_swing", _leg_swing, &"legacy_boxer_fly")
+			p.keep_vars(&"boxer_fly", self, [&"_leg_n"])
 		&"rain":
 			p.off_owner(&"legacy_boxer_rain")
 			p.on(&"pre_hit", _no_hold, &"legacy_boxer_rain")
@@ -1071,6 +1103,7 @@ func _leg_rain_cast(p: Player) -> Dictionary:
 	return {
 		"id": &"boxer_sub_rain", "kind": &"sub", "dur": LEG_RAIN_DUR, "aspd": false, "clip": _leg_clip, "move": 0.15, "legs": false, "plant": true,
 		"aim_range": 200.0, "aim_pose": 0.2, "armor": [0.0, LEG_RAIN_T], "cancel": 0.9, "lunge": {"from": 0.03, "to": 0.12, "dist": 40.0, "stop": 52.0}, "events": evs,
+		"strikes": evs.filter(func(e: Dictionary) -> bool: return e.fn != _snd_straight).map(func(e: Dictionary) -> float: return e.t),
 	}
 
 

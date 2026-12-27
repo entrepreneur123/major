@@ -169,7 +169,8 @@ func _back_away(dt: float) -> void:
 		if side.dot(Cfg.ARENA.get_center() - position) < 0.0:
 			side = -side
 		c = Mx.clamp_to_rect(position + side * stride, Cfg.ARENA, Cfg.ARENA_PAD)
-	position = c
+	go((c - position) / maxf(dt, 0.0001), dt)
+	position = Mx.clamp_to_rect(position, Cfg.ARENA, Cfg.ARENA_PAD)
 	separate(dt)
 	face_player()
 
@@ -201,7 +202,8 @@ func _reposition(dt: float, mult: float) -> void:
 		if absf(nx) > MAX_DX - 20.0 and absf(nx) > absf(v.x):
 			_drift = -_drift             # stay inside the hero's column
 			tang = -tang
-		position = Mx.clamp_to_rect(position + tang * move_speed() * mult * dt, Cfg.ARENA, Cfg.ARENA_PAD)
+		go(tang * move_speed() * mult, dt)
+		position = Mx.clamp_to_rect(position, Cfg.ARENA, Cfg.ARENA_PAD)
 
 
 func aim_lead() -> float:
@@ -250,12 +252,13 @@ static func _edge_len(from: Vector2, dir: Vector2) -> float:
 
 # ======== LOOK ========
 # A stick man (Man) with legs two and a half times as long as they ought to be, a neck to go with them, and on top of it all a head
-# like a pea. He goes like a stork, the straw over his shoulder. To shoot he folds up like a cricket, knees by his ears, the straw in
-# his mouth, and his cheeks are the clock of the shot:
-#   aim      drops down between his knees, brings the straw round to his mouth; his cheeks fill while the line follows the hero
-#   lock     full to bursting: he shakes, the end of the straw is red
-#   recoil   it is out: cheeks sucked in, head thrown back, he is shot up off his heels
-#   reload   stands there with his head hanging and gasps for a second (the opening), then stalks off to another spot
+# like a pea. He is a STORK: high slow steps, the head goes ahead and waits for him, and when he stands for a while he draws one foot up
+# and looks about in jerks. To shoot he folds up like a cricket, knees by his ears, the straw in his mouth, and his cheeks are the clock:
+#   aim      up on his toes, the straw comes over his head and down to the mouth, he drops between his knees; two deep breaths
+#            while the line follows the hero: his chest goes up, his cheeks fill
+#   lock     he holds his breath: nothing moves but him leaning back, a shiver that grows, the end of the straw red
+#   recoil   he throws himself after the shot, and the straw throws him back: off his heels, head in his neck, down on both feet
+#   reload   stands there with his head hanging and gasps for a second (the opening), drags his feet, straightens up, stalks off
 
 static var A_HEAD := Brush.art(&"foes", &"sniper_head")
 static var A_STRAW := Brush.art(&"foes", &"sniper_straw")
@@ -264,7 +267,11 @@ const HIP := 76.0
 const FOLDED := 22.0                     # px of his hip over the floor when he is folded up
 const STRAW := 94.0                      # from the mouth to its end
 const LIPS := Vector2(9.0, 2.6)          # his mouth, from the middle of the head (forward, down)
-const RAISE := 0.16                      # seconds the straw takes from the shoulder to the mouth
+const RAISE := 0.17                      # seconds the straw takes from the shoulder to the mouth
+const BREATH: Array[float] = [0.34, 0.62]    # when he breathes in while the line follows (share of that time) ...
+const BREATH_T := 0.24                   # ... and how long that takes
+const SPIT := 0.045                      # seconds he goes after the shot, before it throws him back
+const HOP := 0.15                        # ... and seconds he is off his feet then
 const GASP := 1.15                       # seconds he stands there after the shot
 
 static var S_WALK: PackedFloat32Array = Rig.pose({
@@ -277,9 +284,17 @@ static var S_GASP: PackedFloat32Array = Rig.pose({
 	"torso": 34, "spine": 34, "head": 44, "armF": 30, "elbowF": 60, "armB": 12, "elbowB": 12,
 })
 
-var _m := Man.new(0.72, 2.5, 15.0, 62.0, 15.0)
+## How he holds his head while he stands: he has a bird's neck, it jumps from one to the next (degrees).
+static var COCK := PackedFloat32Array([0.0, -10.0, 9.0, 0.0, 15.0, -6.0, 4.0])
+
+var _m := Man.new(0.72, 2.5, 15.0, 62.0, 22.0)
 var _hip := Man.Lag.new(3.6, 0.42)
 var _up := Man.Lag.new(4.4, 0.75)        # 0 = the straw is on his shoulder, 1 = in his mouth
+var _saw := Man.Lag.new(1.8, 0.2)        # on his shoulder it goes on tipping after every step (radians)
+var _leg := Man.Lag.new(2.2, 0.6)        # 0 … 1: one foot drawn up
+var _cock := Man.Lag.new(5.5, 0.55)
+var _drop := Man.Lag.new(2.4, 0.5)       # stunned he lets the end of it hang (radians)
+var _still: float = 0.0                  # seconds he has been standing
 var _blown_at: float = -9.0              # when he last shot
 var _mouth := Vector2(10.0, -118.0)      # figure space: where his mouth was drawn
 
@@ -298,57 +313,135 @@ func draw_body() -> void:
 	var live := dying_t < 0.0 and not preview
 	var aiming := live and state == &"aim"
 	var shot := live and state == &"recoil"
+	var down := live and not aiming and not shot and stun_t > 0.0
 	var ad := _aim_dir()
-	var tired := clampf(1.0 - (G.t - _blown_at - GASP) / 0.25, 0.0, 1.0) if live and not aiming and not shot else 0.0
+	var tired := 0.0
+	if live and not aiming and not shot:
+		tired = 1.0 - Mx.ease(Mx.E.OUT_BACK, clampf((G.t - _blown_at - GASP) / 0.34, 0.0, 1.0))      # (he comes up past upright)
 	var m := _m
 	m.chin = 25.0
+	# up and down the sheet his steps are shorter (legs like these would have to fold under him); out of breath he drags his feet
+	var weak := clampf(tired, 0.0, 1.0)
+	m.stride = lerpf(62.0, 40.0, maxf(absf(mo.dir.y), weak))
+	m.lift = lerpf(7.0, 22.0, mo.gait * (1.0 - weak))
 	m.open(self, state)
 	var hip := HIP
 	var face := 0
 	var puff := 1.0
+	var hop := 0.0                           # px he is off the floor
+	var push := 0.0                          # px the straw goes along its own way
+	var tip := 0.0                           # how the straw lies on his shoulder (radians, + = its end up)
 	m.spread = 15.0
 	if aiming:
+		var left := _tele.dur - _tele.t if _tele != null else 0.0
+		var hold := clampf(1.0 - left / LOCK, 0.0, 1.0)
+		var seek := _tele.track_until if _tele != null else TRACK
 		Rig.copy(m.want, S_AIM)
-		hip = FOLDED if st > 0.05 else HIP + 5.0             # (he stretches before he drops)
-		m.spread = lerpf(15.0, 40.0, smoothstep(0.05, 0.22, st))
+		hip = FOLDED if st > 0.07 else HIP + 5.0             # (he stretches before he drops)
+		m.spread = lerpf(15.0, 40.0, smoothstep(0.07, 0.22, st))
 		# he looks down the straw: the head turns with it, half of the way
 		m.want[Rig.HEAD] = clampf(rad_to_deg(atan2(ad.y, maxf(absf(ad.x), 0.25))) * 0.5, -40.0, 46.0) - 36.0
 		m.want[Rig.TORSO] -= 16.0 * clampf(-ad.y, 0.0, 1.0)
-		var left := _tele.dur - _tele.t if _tele != null else 0.0
-		face = 2 if left <= LOCK else (1 if _tele != null and _tele.t > _tele.track_until * 0.42 else 0)
-		puff = 1.12 + 0.04 * sin(G.t * 64.0) + 0.14 * (1.0 - left / LOCK) if left <= LOCK else 1.0 + 0.06 * float(face) + 0.03 * sin(st * 9.0)
+		if hold <= 0.0:
+			# two deep breaths: the chest goes up, then the cheeks are bigger than before
+			var full := 0.0
+			for b in BREATH:
+				var u := clampf((_tele.t - seek * b) / BREATH_T, 0.0, 1.0) if _tele != null else 0.0
+				var chest := sin(u * PI)
+				hip += 8.0 * chest
+				m.want[Rig.TORSO] -= 15.0 * chest
+				m.want[Rig.HEAD] -= 8.0 * chest
+				full += smoothstep(0.35, 0.8, u)
+			face = 0 if full < 0.5 else 1
+			puff = 1.0 + 0.05 * full
+		else:
+			# he holds it: leans back from what is coming, further and further, and shivers more and more
+			var k0 := hold * hold
+			var pull := smoothstep(0.0, 0.8, hold) + 0.8 * smoothstep(0.84, 1.0, hold)
+			m.want[Rig.TORSO] -= 9.0 * pull
+			m.want[Rig.HEAD] += 3.0 * pull
+			m.want[Rig.ROOT_X] = -4.0 * pull + sin(G.t * 74.0) * (0.3 + 1.5 * k0)
+			hip -= 3.0 * pull
+			face = 2
+			puff = 1.07 + 0.13 * hold + 0.05 * sin(G.t * 63.0) * k0
 	elif shot:
 		var k := st / RECOIL
+		var after := maxf(st - SPIT, 0.0)
+		var up := ad.y > -0.4                    # (shot upward, it presses him down instead)
 		Rig.blend(m.want, S_AIM, S_GASP, k * k)
-		m.want[Rig.HEAD] -= 46.0 * Kit.spring(st, 3.0, 6.0) * (1.0 if ad.y > -0.4 else -0.6)
-		m.want[Rig.TORSO] -= 26.0 * Kit.spring(st, 3.0, 7.0)
-		hip = lerpf(48.0, HIP - 7.0, k)
-		m.spread = lerpf(40.0, 15.0, k)
+		if st < SPIT:
+			m.want[Rig.TORSO] += 12.0
+			m.want[Rig.ROOT_X] = 6.0
+			push = 9.0
+			hip = FOLDED + 6.0
+		else:
+			var kick := Kit.spring(after, 2.8, 6.0)
+			m.want[Rig.HEAD] -= 50.0 * kick * (1.0 if up else -0.6)
+			m.want[Rig.TORSO] -= 34.0 * kick
+			m.want[Rig.ROOT_X] = -7.0 * kick
+			push = -13.0 * Kit.spring(after, 2.2, 9.0)
+			hip = lerpf(52.0, HIP - 9.0, k) if up else lerpf(26.0, HIP - 9.0, k * k)
+			hop = 22.0 * sin(PI * clampf(after / HOP, 0.0, 1.0)) if up else 0.0
+		m.spread = lerpf(40.0, 17.0, k)
 		face = 3
 	else:
-		var g := 0.0 if Kit.mo == null else Kit.mo.gait
+		var g := mo.gait if live else 0.0
+		_still = 0.0 if g > 0.15 or weak > 0.0 or down else _still + m.dt
 		var slow := sin(m.now * 1.9 + Kit.phase) * (1.0 - g)
 		Rig.blend(m.want, S_WALK, S_GASP, tired)
-		m.want[Rig.TORSO] += slow * 2.0 + tired * 7.0 * sin(m.now * 13.0) + 5.0 * g
-		# the head goes forward with the step and waits for the body, as a stork's does
-		m.want[Rig.HEAD] += slow * 3.0 + 13.0 * g * (1.0 - 2.0 * Kit.beat())
-		m.want[Rig.ARM_B] -= m.sw * 26.0
-		hip = HIP - 7.0 * tired
-		face = 4 if tired > 0.1 else 0
+		# out of breath: all of him heaves, slower and slower
+		var heave := weak * sin(m.now * 12.0) * lerpf(1.0, 0.6, clampf((G.t - _blown_at) / GASP, 0.0, 1.0))
+		m.want[Rig.TORSO] += slow * 2.0 + heave * 8.0 + 5.0 * g
+		m.want[Rig.ARM_B] += heave * 14.0
+		# the head goes forward with the step and waits for the body, as a stork's does; standing, it looks here and there
+		m.want[Rig.HEAD] += slow * 2.0 + 16.0 * g * (1.0 - 2.0 * Kit.beat())
+		m.want[Rig.HEAD] += _cock.to(COCK[int(m.now * 0.85 + Kit.phase * 7.0) % COCK.size()] * (1.0 - g) * (1.0 - weak), m.dt)
+		m.want[Rig.ARM_B] -= m.sw * 34.0
+		m.want[Rig.ELBOW_B] += 16.0 * g
+		# one foot up: the standing leg takes all of him, and he keeps his balance with the free arm
+		var turn := fposmod(m.now + Kit.phase * 5.0, 6.6)
+		var one := _leg.to(1.0 if _still > 0.5 and turn > 1.4 and turn < 5.0 else 0.0, m.dt)
+		m.foot_b = Vector2(10.0, -33.0) * one
+		m.want[Rig.ROOT_X] += 6.0 * one
+		m.want[Rig.TORSO] += one * (3.0 + 2.6 * sin(m.now * 2.7))
+		m.want[Rig.ARM_B] -= one * (30.0 + 9.0 * sin(m.now * 2.7 + 0.8))
+		hip = HIP + 1.5 * one - 7.0 * weak + 2.0 * heave
+		face = 4 if weak > 0.1 else 0
+		tip = _saw.to(0.13 * m.sw - 1.1 * Kit.tilt + 0.02 * one, m.dt) + 0.12 * weak + 0.05 * heave
+		tip += _drop.to(-0.95 if down else 0.0, m.dt)
+		if down:
+			# his knees are not his own any more, the end of the straw hangs down behind him
+			hip = HIP - 18.0 + 5.0 * sin(m.now * 5.0)
+			m.spread = 30.0
+			m.want[Rig.TORSO] += 12.0 + 6.0 * sin(m.now * 2.5)
+			m.want[Rig.SPINE] += 26.0
+			m.want[Rig.HEAD] += 22.0 + 12.0 * sin(m.now * 5.0 - 0.8)
+			m.want[Rig.ROOT_X] += 6.0 * sin(m.now * 2.5 + 0.6)
+		# (turning round with the head hanging he comes up a little on the way)
+		var thin := lerpf(0.3, 1.0, absf(mo.face)) if live else 1.0
+		m.want[Rig.TORSO] *= thin
+		m.want[Rig.SPINE] *= thin
 	m.suffer(self)
-	hip = clampf(_hip.to(hip, m.dt), 16.0, 82.0)
-	m.frog = hip < HIP - 14.0                # (from here the knees go to both sides; standing they are straight, so nothing jumps)
-	m.close(hip, 2.0, 0.0, 1.0)
+	m.jolt(self, 14.0)
+	hip = clampf(_hip.to(hip, m.dt), 16.0, 84.0)
+	m.frog = hip < HIP - 14.0 and not down   # (from here the knees go to both sides; standing they are straight, so nothing jumps)
+	m.foot_f.y -= hop
+	m.foot_b.y -= hop
+	m.close(hip + hop, 3.0, 0.0, 1.0)
 	_mouth = m.hd + m.fw * LIPS.x - m.up * LIPS.y
-	# the straw: from the shoulder round to the mouth, both hands on it
-	var k := clampf(_up.to(1.0 if aiming or (shot and st < 0.16) else 0.0, m.dt), -0.05, 1.0)
+	# the straw: from the shoulder over his head to the mouth, both hands on it (up it flies, back it is as heavy as he feels)
+	_up.hz = 4.4 if aiming else 2.7
+	var k := clampf(_up.to(1.0 if aiming or (shot and st < 0.18) else 0.0, m.dt), -0.05, 1.0)
 	if aiming and st > RAISE:
 		k = maxf(k, smoothstep(RAISE, RAISE + 0.08, st))
 	var sh := m.j.p[Rig.J_SH]
-	var rest := Vector2(-0.95, -0.31).rotated(0.05 * m.sw + 0.12 * tired)
-	var dir := Vector2.from_angle(lerp_angle(rest.angle(), ad.angle(), k))
-	var at := (sh + Vector2(25.0, 6.0)).lerp(_mouth, k)
-	m.reach(true, at + dir * lerpf(5.0, 38.0, k))
+	var a0 := -2.72 + tip
+	var a1 := ad.angle()
+	if a1 < a0:
+		a1 += TAU
+	var dir := Vector2.from_angle(lerpf(a0, a1, k))
+	var at := (sh + Vector2(17.0, 5.0)).lerp(_mouth, k) + ad * push * k
+	m.reach(true, at + dir * lerpf(4.0, 38.0, k))
 	if k > 0.4:
 		m.reach(false, at + dir * 24.0, -1.0)
 	m.draw(self)
@@ -398,3 +491,20 @@ static func _beam_look(from: Vector2, to: Vector2) -> Callable:
 		# one stroke of a full brush over the whole strip; it dries, tears and is gone: four drawings
 		var f := 0 if u < 0.24 else (1 if u < 0.5 else (2 if u < 0.76 else 3))
 		Brush.line(ci, art, f, 0, from, to, 46.0 if f == 0 else 38.0, Pal.DANGER)
+
+
+# ---- a run left and taken up again (Enemy.keep) ----
+
+const KEPT: Array[StringName] = [&"_drift", &"_cross"]
+const KEPT_T: Array[StringName] = [&"_ready_at"]            # (moments)
+
+
+func keep() -> Dictionary:
+	var d := FightSave.take(self, KEPT, KEPT_T)
+	keep_after(d, [&"recoil"])
+	return d
+
+
+func take_back(d: Dictionary) -> void:
+	FightSave.give(d, self, KEPT, KEPT_T)
+	back_after(d)

@@ -13,6 +13,8 @@ const ENCORE_SHARE := 1.5
 const ENCORE_REACH := 150.0         # a repeated hit whose enemy is gone goes to one this close
 const ENCORE_KNOCK := 6.0
 const ENCORE_FRAMES := 150          # poses the shade remembers
+const ENCORE_KEPT: Array[StringName] = [&"src", &"mult", &"flat", &"feel", &"dir", &"origin", &"explosion", &"melee", &"swing_id", &"cast_id",
+	&"no_flinch", &"tag", &"accent", &"crit"]     # of a hit that is still to be repeated when the run is left
 # 튕기는 평타
 const BOUNCE_HOPS := 2
 const BOUNCE_SHARE := 0.5
@@ -122,6 +124,7 @@ static func _worth(p: Player, h: Hit) -> float:
 class EncoreState:
 	var batch: Array[Hit] = []       # the skill hits of one tick
 	var batch_at: float = -1.0
+	var due: Array[Array] = []       # what is still to be repeated: [when, the hits of one tick]
 	var shade: Shade = null
 
 
@@ -184,10 +187,13 @@ static func _encore(p: Player) -> void:
 			var list: Array[Hit] = []
 			st.batch = list
 			st.batch_at = G.t
+			while not st.due.is_empty() and float(st.due[0][0]) < G.t:
+				st.due.pop_front()
+			st.due.append([G.t + ENCORE_DELAY, list])
 			p.world.defer(ENCORE_DELAY, func() -> void: _encore_again(p, list))
 		st.batch.append(h)
 	var on_update := func(_dt: float) -> void:
-		var busy: bool = p.acting() and p.act.get("kind", &"") == &"skill"
+		var busy: bool = p.acting() and (p.act.get("kind", &"") == &"skill" or p.act.get("kind", &"") == &"sub")
 		if busy and not p.dead:
 			if not is_instance_valid(st.shade) or st.shade.dead:
 				st.shade = Shade.new()
@@ -197,6 +203,23 @@ static func _encore(p: Player) -> void:
 			st.shade.note()
 	p.on(&"hit", on_hit, PRISM)
 	p.on(&"update", on_update, PRISM)
+	p.keep(&"encore", func() -> Array:
+		var out := []
+		for d in st.due:
+			if float(d[0]) > G.t:
+				out.append([float(d[0]) - G.t, (d[1] as Array).map(func(h: Hit) -> Array:
+					return [FightSave.foe_num(h.target.get_instance_id()) if is_instance_valid(h.target) else -1, FightSave.take(h, ENCORE_KEPT)])])
+		return out, func(due: Array) -> void:
+		for d: Array in due:
+			var list: Array[Hit] = []
+			for a: Array in d[1]:
+				var h := Hit.new()
+				FightSave.give(a[1], h, ENCORE_KEPT)
+				h.target = FightSave.foe(int(a[0]))
+				list.append(h)
+			if p.world.alive_count() > 0:
+				st.due.append([G.t + float(d[0]), list])
+				p.world.defer(float(d[0]), func() -> void: _encore_again(p, list)))
 
 
 ## Every hit of that tick again: same enemies, same crits, ENCORE_SHARE of the damage, no stun and hardly a push.
@@ -382,14 +405,20 @@ class Bird extends Node2D:
 
 static func _bird(p: Player) -> void:
 	var own: Array[Bird] = [null]
+	var first: Array[float] = [0.5]      # it pecks no sooner than this after it has come
+	p.keep(&"bird", func() -> float: return own[0].next_at - G.t if is_instance_valid(own[0]) else first[0], func(v: float) -> void:
+		first[0] = maxf(v, 0.0)
+		if is_instance_valid(own[0]):
+			own[0].next_at = G.t + first[0])
 	var on_update := func(_dt: float) -> void:
-		# the world frees its extras between stages: the bird comes back by itself
+		# the world frees its extras when a run begins or goes on: the bird comes back by itself
 		if is_instance_valid(own[0]) and not own[0].dead:
 			return
 		var b := Bird.new()
 		b.p = p
 		b.position = p.position + Vector2(-62.0 * p.facing, -4.0)
-		b.next_at = G.t + 0.5
+		b.next_at = G.t + first[0]
+		first[0] = 0.5
 		p.world.add_extra(b)
 		own[0] = b
 	p.on(&"update", on_update, PRISM)
@@ -445,6 +474,9 @@ static func _roots(p: Player) -> void:
 	p.on(&"update", on_update, PRISM)
 	p.on(&"draw_back", on_draw, PRISM)
 	set_n.call(0)
+	p.keep(&"roots", FightSave.take.bind(st, [&"stood", &"walked", &"n"]), func(d: Dictionary) -> void:
+		FightSave.give(d, st, [&"stood", &"walked", &"n"])
+		set_n.call(st.n))
 
 
 # --- 볼링: who he strikes down rolls on into the others ----------------------------------------------------------------------
@@ -489,6 +521,7 @@ static func _bowl(p: Player, at: Vector2, dir: Vector2) -> void:
 static func _hammer(p: Player) -> void:
 	var g := Prisms.glyph_of(&"hammer")
 	var next: Array[float] = [0.0]
+	p.keep_vars(&"hammer", next, [], [0])
 	var on_connect := func(_h: Hit, e: Enemy) -> void:
 		if G.t < next[0]:
 			return
@@ -548,8 +581,12 @@ static func _headstart(p: Player) -> void:
 	p.keep(&"headstart", func() -> float: return -1.0 if until[0] < 0.0 else maxf(until[0] - G.t, 0.0), func(left: float) -> void:
 		if left >= 0.0:
 			until[0] = G.t + left
-			p.stats.add(&"prism_headstart", &"dmg_mul", HEAD_DMG, "buff", until[0])
-			p.set_buff(&"prism_headstart", g, left, 1))
+			p.stats.remove(&"prism_headstart")
+			p.clear_buff(&"prism_headstart")
+			if left > 0.0:
+				p.stats.add(&"prism_headstart", &"dmg_mul", HEAD_DMG, "buff", until[0])
+				p.set_buff(&"prism_headstart", g, HEAD_TIME, 1)
+				p.buffs[-1].until = until[0])
 	begin.call()
 
 
@@ -557,6 +594,7 @@ static func _headstart(p: Player) -> void:
 
 static func _fists(p: Player) -> void:
 	var next: Array[float] = [0.0]
+	p.keep_vars(&"fists", next, [], [0])
 	var on_update := func(_dt: float) -> void:
 		if G.t < next[0] or p.dead or p.input_locked:
 			return
@@ -592,12 +630,14 @@ static func _fists_go(p: Player) -> void:
 
 class RunState:
 	var px: float = 0.0
-	var swing: int = -1              # the swing the run went into
-	var k: float = 0.0
+	var swings := PackedInt32Array([-1, -1, -1, -1])      # the last swings and the run that went into each (one arrow may
+	var ks := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])    # still fly through bodies when the next one strikes)
+	var at: int = 0
 
 
 static func _runup(p: Player) -> void:
 	var st := RunState.new()
+	p.keep_vars(&"runup", st, [&"px"])
 	var g := Prisms.glyph_of(&"runup")
 	var shown: Array[int] = [-1]
 	var on_update := func(dt: float) -> void:
@@ -610,18 +650,22 @@ static func _runup(p: Player) -> void:
 	var on_pre := func(h: Hit, e: Enemy) -> void:
 		if h.src != &"basic" or h.echo:
 			return
-		if h.swing_id != st.swing:
-			st.swing = h.swing_id
-			st.k = st.px / RUN_FULL
+		var i := st.swings.find(h.swing_id)
+		if i < 0:
+			i = st.at
+			st.at = (st.at + 1) % st.swings.size()
+			st.swings[i] = h.swing_id
+			st.ks[i] = st.px / RUN_FULL
 			st.px = 0.0
-			if st.k >= RUN_SHOW:
+			if st.ks[i] >= RUN_SHOW:
 				var dir := (e.position - p.position).normalized()
-				PrismLook.fx_runup_hit(p, e, dir if dir != Vector2.ZERO else Vector2(p.facing, 0.0), st.k)
-				Prisms._sfx(p, &"hit_heavy", 0.4 + 0.4 * st.k, 1.1)
+				PrismLook.fx_runup_hit(p, e, dir if dir != Vector2.ZERO else Vector2(p.facing, 0.0), st.ks[i])
+				Prisms._sfx(p, &"hit_heavy", 0.4 + 0.4 * st.ks[i], 1.1)
 				Prisms._pulse(p, &"runup")
-		var m := 1.0 + RUN_BONUS * st.k
+		var m := 1.0 + RUN_BONUS * st.ks[i]
 		h.mult *= m
 		h.flat *= m
+		Tally.more(h, &"prism:runup", m)
 	var on_draw := func(ci: CanvasItem, _j: Rig.Joints) -> void:
 		if not p.dead:
 			PrismLook.draw_runup(ci, st.px / RUN_FULL, clampf(p.vel.length() / 200.0, 0.0, 1.0))
@@ -641,6 +685,7 @@ class StarState:
 static func _stars(p: Player) -> void:
 	p.stats.add(&"prism_stars", &"crit", STARS_CRIT, "card")
 	var st := StarState.new()
+	p.keep_vars(&"stars", st, [&"n", &"swing"], [&"at"])
 	var g := Prisms.glyph_of(&"stars")
 	p.set_buff(&"prism_stars", g, HOLD, 0)
 	var on_crit := func(h: Hit, _e: Enemy) -> void:
@@ -692,22 +737,12 @@ class MeatState:
 
 static func _feast(p: Player) -> void:
 	var st := MeatState.new()
-	var on_hit := func(h: Hit, e: Enemy) -> void:
-		if h.src != &"skill" and h.src != &"sub":
-			return
-		var pieces := 1 if h.killed else 0
-		if e.leads() and not h.killed:
-			# a boss does not fall: every 8 % of its health a skill takes counts as one
-			if e.get_instance_id() != st.who:
-				st.who = e.get_instance_id()
-				st.acc = 0.0
-			st.acc += h.amount
-			var step := maxf(e.max_hp * Growth.BOSS_STEP, 1.0)
-			while st.acc >= step:
-				st.acc -= step
-				pieces += 1
-		if pieces <= 0:
-			return
+	p.keep(&"feast", func() -> Array: return [FightSave.foe_num(st.who), st.acc if FightSave.foe_num(st.who) >= 0 else 0.0], func(a: Array) -> void:
+		var e := FightSave.foe(int(a[0]))
+		if e != null:
+			st.who = e.get_instance_id()
+			st.acc = float(a[1]))
+	var drop := func(h: Hit, e: Enemy, pieces: int) -> void:
 		var had := st.casts.of(h, p)
 		for i in pieces:
 			var n := int(had.get(&"n", 0)) + 1
@@ -721,7 +756,24 @@ static func _feast(p: Player) -> void:
 				p.heal(p.max_hp * MEAT_HEAL)
 				Prisms._sfx(p, &"heal", 0.6, 1.1)
 				Prisms._pulse(p, &"feast"))
+	var on_hit := func(h: Hit, e: Enemy) -> void:
+		if h.killed or not e.leads() or (h.src != &"skill" and h.src != &"sub"):
+			return
+		# a boss does not fall: every 8 % of its health a skill takes counts as one
+		if e.get_instance_id() != st.who:
+			st.who = e.get_instance_id()
+			st.acc = 0.0
+		st.acc += h.amount
+		var step := maxf(e.max_hp * Growth.BOSS_STEP, 1.0)
+		var pieces := int(st.acc / step)
+		st.acc -= step * float(pieces)
+		if pieces > 0:
+			drop.call(h, e, pieces)
+	var on_kill := func(h: Hit, e: Enemy) -> void:      # (also one that 마무리 finished: that is decided after the blow)
+		if h.src == &"skill" or h.src == &"sub":
+			drop.call(h, e, 1)
 	p.on(&"hit", on_hit, PRISM)
+	p.on(&"kill", on_kill, PRISM)
 
 
 # --- 빨대: what he deals comes back; what is too much becomes a shield ---------------------------------------------------------------------------
@@ -733,6 +785,7 @@ class DrainState:
 
 static func _drain(p: Player) -> void:
 	var st := DrainState.new()
+	p.keep_vars(&"drain", st, [&"room"], [&"drop_at"])
 	var on_update := func(dt: float) -> void:
 		var most := p.max_hp * DRAIN_PER_SEC
 		st.room = minf(most, st.room + most * dt)
@@ -815,6 +868,7 @@ static func _tab(p: Player) -> void:
 		st.rate = st.owed / TAB_TIME
 		if st.owed > 0.0:
 			p.set_buff(&"prism_tab", g, TAB_TIME, 1))
+	p.keep_vars(&"tab_rate", st, [&"rate"])      # (after it: he pays as fast as he did)
 
 
 # --- 방패 세 개: three blows are simply stopped, and every round gives one back --------------------------------------------------------------------------------------------------

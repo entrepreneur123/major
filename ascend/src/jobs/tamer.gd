@@ -374,6 +374,22 @@ func equip(p: Player) -> void:
 	p.on(&"hurt", _on_hurt, &"job")
 	p.on(&"kill", _on_kill, &"job")
 	p.on(&"stage_start", _on_stage, &"job")
+	p.keep_vars(&"tamer", self, [&"_joy_t", &"_bites", &"_paid"], [&"_guard_at"])
+	p.keep(&"tamer_joy", func() -> bool: return _joy_t > 0.0, func(on: bool) -> void:
+		if on:
+			p.stats.add(&"tamer_joy", &"move", TR_JOY, "buff"))
+	_keep_dogs(p, &"tamer_dogs")
+	p.keep(&"tamer_weak", func() -> Array:
+		var out: Array = []
+		for i in _weak.size():
+			if is_instance_valid(_weak[i]) and not _weak[i].dead:
+				out.append([FightSave.foe_num(_weak[i].get_instance_id()), _weak_t[i] - FightSave.now])
+		return out, func(list: Array) -> void:
+		for a: Array in list:
+			var e := FightSave.foe(int(a[0]))
+			if e != null:
+				_weaken(e)
+				_weak_t[-1] = G.t + float(a[1]))
 
 
 func basic(_p: Player, step: int) -> Dictionary:
@@ -700,7 +716,7 @@ func _dog_n() -> int:
 	return 2 if _two and not _legacy_mode else 1
 
 
-## The dogs are nodes of the court and go with it (a new round, a court swept clean): they are simply there again.
+## The dogs are nodes of the court and go with it (a run that begins or goes on): they are simply there again.
 func _tick_dogs(p: Player) -> void:
 	for i in range(_dogs.size() - 1, -1, -1):
 		var gone: Variant = _dogs[i]
@@ -727,6 +743,18 @@ func _add_dog(p: Player, idx: int) -> Dog:
 	else:
 		_dogs.append(n)
 	return n
+
+
+## For a run that is left and taken up again: the dogs stand where they were, and one that has just bitten does not bite again at once.
+func _keep_dogs(p: Player, key: StringName) -> void:
+	p.keep(key, func() -> Array:
+		return _dogs.filter(is_instance_valid).map(func(n: Dog) -> Array: return [n.idx, n.wait, n.position.x, Cfg.unplace_y(n.position.y)]), func(list: Array) -> void:
+		_tick_dogs(p)
+		for a: Array in list:
+			for n in _dogs:
+				if n.idx == int(a[0]):
+					n.wait = float(a[1])
+					n.position = Vector2(float(a[2]), Cfg.place_y(float(a[3]))))
 
 
 static func _alive(e: Variant) -> bool:
@@ -767,6 +795,8 @@ func _dog_bite(e: Enemy, hard: bool, me: Node2D) -> void:
 	var h := Hit.make(&"summon", m, &"medium" if hard else &"proc").with_tag(&"tamer_guard" if hard else &"tamer_bite")
 	h = h.with_knock(20.0 if hard else 0.0).with_origin(n.position).with_dir(Vector2(n.face, 0.0)).with_accent(Pal.TAMER)
 	h.no_flinch = not hard
+	if not hard and not _legacy_mode:
+		Tally.made(h, &"trait:tamer:same", m / BITE)
 	if not _legacy_mode:
 		e.add_slow(1.0 - BITE_SLOW, BITE_SLOW_T)
 		if has_trait(&"weak"):
@@ -911,6 +941,12 @@ func _call_whistle(p: Player) -> void:
 	_paid = 0.0
 	p.world.add_extra(n)
 	n.start(p.position, _way, float(p.facing))
+	# (they are through the thick of it when they have passed the middle of the court beyond him)
+	var kind := &"sub" if _legacy_mode else &"skill"
+	var there := (0.5 * n._end - n._begin) / Pack.SPEED
+	p.aloft(kind, there, 0.5 if n.again else 1.0)
+	if n.again:
+		p.aloft(kind, (n._end - n._begin) / Pack.SPEED + there, 0.5)
 
 
 func _call_go(_p: Player) -> void:
@@ -931,6 +967,8 @@ func _pack_hit(e: Enemy, _leg: int, me: Node2D) -> void:
 	h.origin = e.position - n.dir * 20.0
 	h.cast_id = n.cast_id
 	h.melee = false
+	if has_trait(&"more") and n.off(e) > SK_WIDE * p.area() * 0.5 + e.radius:
+		h.by = &"trait:tamer:more"           # the pack without the three more dogs would have passed it
 	_fx_run_over(e, n.dir)
 	p.world.hit_one(e, h)
 	if has_trait(&"refund") and _paid < TR_REFUND_MAX:
@@ -1051,7 +1089,7 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"guard", "name": "주인 지키기", "group": "방", "build": "생존", "rarity": Rarity.RARE,
 			"desc": "맞으면 강아지가 바로 달려든다. 100%",
-			"detail": "때린 적에게, 탄에 맞았으면 가장 가까운 적에게 뛰어든다. 보호막으로 막아도, 웅덩이에 닿아도 된다.",
+			"detail": "때린 적에게, 탄이나 마법, 벼락에 맞았으면 가장 가까운 적에게 뛰어든다. 보호막으로 막아도, 웅덩이에 닿아도 된다.",
 		},
 		{
 			"id": &"more", "name": "세 마리 더", "group": "공", "build": "스킬", "rarity": Rarity.RARE,
@@ -1113,10 +1151,12 @@ func _legacy_on(p: Player, which: StringName) -> void:
 		&"dog":
 			p.off_owner(&"legacy_tamer_dog")
 			p.on(&"update", _leg_update, &"legacy_tamer_dog")
+			_keep_dogs(p, &"tamer_leg_dog")
 		&"disc":
 			_leg_n = 0
 			p.off_owner(&"legacy_tamer_disc")
 			p.on(&"basic_swing", _leg_swing, &"legacy_tamer_disc")
+			p.keep_vars(&"tamer_leg_disc", self, [&"_leg_n"])
 		&"pack":
 			p.set_sub_skill("모두 달려", LEG_SK_CD, _leg_call, &"sub_pack")
 

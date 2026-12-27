@@ -51,7 +51,7 @@ def body(f, v):
 
 def act(f, v):
     """0 the wind-up, 1 thrown, 2 a bound: off the floor, 3 a bound: feet first to the floor, 4 down on his haunches"""
-    p = pg(108, 86, 141 + f * 5)
+    p = pg(112, 86, 141 + f * 5, 12)
     if f == 0:                                    # all of him on the back leg, the other knee under his chin
         limb(p, [(-10, -20), (-15, -11), (-11, -3)], 4.8)
         foot(p, -12, 0)

@@ -32,10 +32,12 @@ var melee: bool = true
 var swing_id: int = 0            # same for every target of one basic swing
 var cast_id: int = 0             # same for every hit of one skill cast
 var no_flinch: bool = false
-var silent: bool = false         # no feel at all (ticks)
+var silent: bool = false         # no feel at all (ticks: see quiet())
+var settled: bool = false        # a share of a blow this very enemy has just taken: what he takes off a blow is off already
 var tag: StringName = &""        # free-form id (which move), for hooks that care
 var accent: Color = Color(0, 0, 0, 0)  # colour of the impact drawing (alpha 0 = the default dark)
 var extra: Dictionary = {}       # free-form payload for job code
+var by: StringName = &""         # the card this blow is due to, where src and tag cannot say it (Tally)
 
 # --- results (filled by the world) ---
 var target: Node2D = null
@@ -50,6 +52,7 @@ static func make(source: StringName, multiplier: float, feel_id: StringName = &"
 	h.src = source
 	h.mult = multiplier
 	h.feel = feel_id
+	h.by = Tally.scope
 	return h
 
 
@@ -74,10 +77,17 @@ func clone() -> Hit:
 	h.cast_id = cast_id
 	h.no_flinch = no_flinch
 	h.silent = silent
+	h.settled = settled
 	h.tag = tag
 	h.accent = accent
 	h.extra = extra
+	h.by = by
 	return h
+
+
+## A tick of something that goes on by itself (a burn, a poison): the body does not answer it, no guard is spent on it.
+func quiet() -> bool:
+	return src == &"dot" or silent
 
 
 ## Direct player damage: these lifesteal and trigger "on hit" augments.
@@ -110,6 +120,10 @@ func with_tag(t: StringName) -> Hit:
 
 func with_stun(s: float) -> Hit:
 	stun = s
+	return self
+
+func with_by(card: StringName) -> Hit:
+	by = card
 	return self
 
 ## Draw this hit's impact in a job accent (Pal.NINJA ...) instead of the default dark.

@@ -58,6 +58,7 @@ var base: Dictionary = DEFAULT_BASE.duplicate()
 var mods: Array[Dictionary] = []
 var _cache: Dictionary = {}
 var _dirty := true
+var rev: int = 0                 # goes up whenever a number may have changed (Tally keeps what it read until then)
 var _next_expiry := INF
 
 
@@ -89,6 +90,14 @@ func remove(id: StringName, stat: StringName = &"") -> void:
 		if mods[i].id == id and (stat == &"" or mods[i].stat == stat):
 			mods.remove_at(i)
 			_dirty = true
+
+
+## Every buff that runs out by itself, now (a run taken up again: FightSave lays the ones he really had over them).
+func end_timed() -> void:
+	for i in range(mods.size() - 1, -1, -1):
+		if float(mods[i].until) >= 0.0:
+			mods.remove_at(i)
+	_dirty = true
 
 
 static func is_fx(stat: StringName) -> bool:
@@ -163,6 +172,7 @@ func headroom(stat: StringName) -> float:
 
 func _recompute() -> void:
 	_dirty = false
+	rev += 1
 	for k in base:
 		_cache[k] = _compute(k, true)
 

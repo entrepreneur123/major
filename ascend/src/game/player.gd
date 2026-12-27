@@ -38,13 +38,15 @@ var combo_reset_at: float = 0.0
 var swing_id: int = 0
 var cast_id: int = 0
 var connected_swing: int = -1
+var _connected: PackedInt32Array = [-1, -1, -1, -1, -1, -1, -1, -1]      # the last swings that did
 var kills: int = 0
 var combo_hits: int = 0            # HUD 연타 counter
 var best_combo: int = 0
 var combo_until: float = 0.0
 
 var auto_tgt: Enemy = null         # the enemy the auto-attack is locked on (kept until another is clearly closer)
-var _strike_f: float = 0.0         # fraction of the running action at which its first strike lands
+var _strike_f: float = 0.0         # fraction of the running action until which it follows its target
+var _hit_f: float = 0.0            # ... and at which its first strike lands ("hit_t" where that is later)
 var _track: bool = false           # the running basic still re-aims at its target (until the strike)
 var _lunge_memo := PackedFloat32Array()   # per combo step: how far that swing lunges when the stick is idle
 var _move_k: float = 1.0           # movement multiplier in use (eased between a free run and a swing on the run)
@@ -283,16 +285,57 @@ func on_early(ev: StringName, fn: Callable, owner_id: StringName) -> void:
 	list.insert(i, [owner_id, fn])
 
 
-## What a card has used up or still owes and a resumed run must not get back (Save.run "keep"): `read`
-## returns it as a plain number, `write` puts that number back on the freshly rebuilt hero.
+## What a card or a job has used up, built up or still owes, and a run taken up again has to go on with (Save.run "keep"): `read`
+## returns it as plain data, `write` puts it back on the freshly rebuilt hero.
 func keep(id: StringName, read: Callable, write: Callable) -> void:
 	_keeps[id] = [read, write]
+
+
+## The same for plain variables of `o` (an object, a dictionary, an array), by name: `as_is` stay what they are, `clocks` are
+## moments of the world's clock and are kept as the seconds from now to them.
+func keep_vars(id: StringName, o: Variant, as_is: Array, clocks: Array = []) -> void:
+	keep(id, FightSave.take.bind(o, as_is, clocks), FightSave.give.bind(o, as_is, clocks))
+
+
+## What this cast has just thrown is on its way for `sec` seconds and is `share` of what the skill does (`kind`: &"skill" or &"sub").
+func aloft(kind: StringName, sec: float, share: float = 1.0) -> void:
+	var list: Array = vars.get(&"aloft", []).filter(func(a: Array) -> bool: return a[1] > G.t)
+	list.append([kind, G.t + sec, share])
+	vars[&"aloft"] = list
+
+
+## A run is left while a cast is still going on: the share of it (0..1) that has come to nothing, for what he threw does not come back
+## with him and what he had not finished he does not finish. That much of the wait is his again (FightSave).
+func owed(kind: StringName) -> float:
+	var out := 0.0
+	for a: Array in vars.get(&"aloft", []):
+		if a[0] == kind and a[1] > G.t:
+			out += float(a[2])
+	if acting() and act.get("kind", &"") == kind:
+		out += _unstruck_share()
+	return minf(out, 1.0)
+
+
+## Is this the first body that swing meets? (An arrow or a bolt still flies through bodies when the next one has struck.)
+func connects(swing: int) -> bool:
+	if connected_swing == swing or _connected.has(swing):
+		return false
+	connected_swing = swing
+	_connected[posmod(swing, _connected.size())] = swing
+	return true
+
+
+## The share (0..1) of the running cast that has not struck yet.
+func _unstruck_share() -> float:
+	var strikes: Array = act.get("strikes", [_hit_f])
+	var left := strikes.filter(func(t: float) -> bool: return act_frac() < t).size()
+	return float(act.get("share", 1.0)) * float(left) / float(strikes.size()) if left > 0 else 0.0
 
 
 func pack_keeps() -> Dictionary:
 	var out := {}
 	for id: StringName in _keeps:
-		out[String(id)] = float((_keeps[id][0] as Callable).call())
+		out[String(id)] = (_keeps[id][0] as Callable).call()
 	return out
 
 
@@ -301,7 +344,7 @@ func unpack_keeps(d: Variant) -> void:
 		return
 	for id: StringName in _keeps:
 		if (d as Dictionary).has(String(id)):
-			(_keeps[id][1] as Callable).call(float((d as Dictionary)[String(id)]))
+			(_keeps[id][1] as Callable).call((d as Dictionary)[String(id)])
 
 
 func off_owner(owner_id: StringName) -> void:
@@ -1045,7 +1088,7 @@ func _try_start() -> void:
 	# within the next few frames: then the hit lands first (never felt, and never a lost hit).
 	var cast_ok: bool = chain_ok
 	if auto and not cast_ok:
-		cast_ok = f >= _strike_f or (_strike_f - f) * act_dur > Cfg.STRIKE_GRACE
+		cast_ok = f >= _hit_f or (_hit_f - f) * act_dur > Cfg.STRIKE_GRACE
 	if cast_ok and job.skill_label != "" and cd_skill.ready() and Pad.take(&"skill", Cfg.SKILL_BUFFER, Cfg.HOLD_BUFFER):
 		var a := job.skill(self)
 		if not a.is_empty():
@@ -1093,7 +1136,7 @@ func _try_start() -> void:
 
 ## How close (edge distance, px) an enemy must be for the auto-attack to start.
 func engage_reach() -> float:
-	return job.engage_range * maxf(1.0, area())
+	return job.engage() * maxf(1.0, area())
 
 
 ## AUTO-ATTACK target: the nearest live enemy whose edge is within `reach` px (default: the job's
@@ -1141,6 +1184,7 @@ func start_action(a: Dictionary) -> void:
 	var evs: Array = a.get("events", [])
 	_in_time_order(evs)
 	_strike_f = float(a.get("strike_t", float(evs[0].t) if not evs.is_empty() else 0.0))
+	_hit_f = float(a.get("hit_t", _strike_f))
 	_choose_aim(a)
 	# A basic keeps re-aiming at its target until the strike, so a swing started on the move still
 	# lands on the enemy it was meant for ("aim_track": false turns that off for one action).
@@ -1390,7 +1434,13 @@ func take_hit(h: Hit) -> bool:
 	hit_reel(d, 0.34 if big else 0.24)
 	if not is_armored():
 		if acting() and act.get("kind", &"") != &"skill":
+			# a legacy skill that is knocked out of his hands costs him only what of it had struck
+			var lost := _unstruck_share() if act.get("kind", &"") == &"sub" else 0.0
 			_end_action(true)
+			if lost >= 1.0:
+				cd_sub.reset()
+			elif lost > 0.0:
+				cd_sub.refund(cd_sub.total * lost)
 		stun_t = 0.3 if big else 0.2
 		knockback(d, maxf(h.knock, 60.0 if big else 36.0), 12.0 if big else 6.0)
 	Feel.player_hurt(self, h, big)

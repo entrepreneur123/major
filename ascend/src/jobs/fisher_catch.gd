@@ -220,7 +220,8 @@ func _tick_hook() -> void:
 			_to = _e.chest()
 		position = _to
 	elif _t < PULL_T + BACK_T:
-		position = _to.lerp(_root.call(), (_t - PULL_T) / BACK_T)
+		if _root.is_valid():
+			position = _to.lerp(_root.call(), (_t - PULL_T) / BACK_T)
 	else:
 		dead = true
 
@@ -407,6 +408,8 @@ func _draw_net() -> void:
 
 
 func _draw_hook() -> void:
+	if not _root.is_valid():
+		return                           # whoever threw it is gone (the run was left): it is drawn once more before it is freed
 	var a: Vector2 = _root.call() - position
 	var sag := 0.0 if landed and _t < PULL_T else 16.0
 	Look.line(self, a, Vector2.ZERO, Vector2(0.0, sag), 34.0, 0.0, 1.0, 1.0)

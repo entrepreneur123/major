@@ -153,21 +153,12 @@ static func _bomb(p: Player) -> void:
 		var key := e.get_instance_id()
 		var at := e.position
 		p.world.defer(0.0, func() -> void:
-			var b := Bomb.new()
-			b.p = p
-			b.bearer = key
-			b.position = at
-			b.from = p.position
-			b.from_lift = 60.0
-			b.lift = 60.0
-			b.fly = BOMB_FLY
-			p.world.add_extra(b)
-			own[0] = b
+			own[0] = _bomb_new(p, key, at)
 			out[0] = 2
 			p.set_buff(&"prism_bomb", g, BOMB_FUSE, 1)
 			Prisms._sfx(p, &"fuse", 0.6, 1.2, true))
 	var on_update := func(_dt: float) -> void:
-		# it went off, or the world cleared its extras between two rounds
+		# it went off, or the world cleared its extras (a run that begins or goes on)
 		if out[0] == 2 and (not is_instance_valid(own[0]) or own[0].dead):
 			out[0] = 0
 			own[0] = null
@@ -180,6 +171,31 @@ static func _bomb(p: Player) -> void:
 	p.on(&"basic_connect", on_connect, PRISM)
 	p.on(&"update", on_update, PRISM)
 	p.on(&"stage_start", on_stage, PRISM)
+	p.keep_vars(&"bomb", next, [], [0])
+	p.keep(&"bomb_out", func() -> Array:
+		var b := own[0] if out[0] == 2 and is_instance_valid(own[0]) and not own[0].dead else null
+		return [FightSave.foe_num(b.bearer), b.fuse, b.hands] if b != null else [], func(a: Array) -> void:
+		var e := FightSave.foe(int(a[0])) if a.size() == 3 else null
+		if e == null:
+			return
+		own[0] = _bomb_new(p, e.get_instance_id(), e.position)
+		own[0].fuse = float(a[1])
+		own[0].hands = int(a[2])
+		own[0].fly = 0.0
+		out[0] = 2)
+
+
+static func _bomb_new(p: Player, bearer: int, at: Vector2) -> Bomb:
+	var b := Bomb.new()
+	b.p = p
+	b.bearer = bearer
+	b.position = at
+	b.from = p.position
+	b.from_lift = 60.0
+	b.lift = 60.0
+	b.fly = BOMB_FLY
+	p.world.add_extra(b)
+	return b
 
 
 static func _bomb_passed(p: Player, hands: int) -> void:
@@ -278,19 +294,33 @@ class Boomer extends Node2D:
 
 static func _boomerang(p: Player) -> void:
 	var own: Array[Boomer] = [null]
+	var next := [0, 0.4]                 # the one he takes out next: catches in a row, seconds until he throws it
 	p.set_buff(&"prism_boomerang", Prisms.glyph_of(&"boomerang"), HOLD, 0)
+	# (one in the air when the run is left counts as caught)
+	p.keep(&"boomerang", func() -> Array:
+		var b := own[0]
+		if not is_instance_valid(b):
+			return next.duplicate()
+		return [b.row, b.next_at - G.t if b.t < 0.0 else BOOM_FLY - b.t + BOOM_AGAIN], func(a: Array) -> void:
+		if is_instance_valid(own[0]):
+			own[0].dead = true
+		next[0] = int(a[0])
+		next[1] = maxf(float(a[1]), 0.0))
 	var on_update := func(_dt: float) -> void:
-		# the world frees its extras between stages: he takes out another one
+		# the world frees its extras when a run begins or goes on: he takes out another one
 		if is_instance_valid(own[0]) and not own[0].dead:
 			return
 		var b := Boomer.new()
 		b.p = p
 		b.t = -1.0
-		b.next_at = G.t + 0.4
+		b.row = next[0]
+		b.next_at = G.t + float(next[1])
 		b.visible = false
 		p.world.add_extra(b)
 		own[0] = b
-		p.set_buff(&"prism_boomerang", Prisms.glyph_of(&"boomerang"), HOLD, 0)
+		p.set_buff(&"prism_boomerang", Prisms.glyph_of(&"boomerang"), HOLD, b.row)
+		next[0] = 0
+		next[1] = 0.4
 	p.on(&"update", on_update, PRISM)
 
 
@@ -316,6 +346,7 @@ static func _boom_strike(b: Boomer) -> void:
 
 static func _dice(p: Player) -> void:
 	var st := Prisms.SwingCount.new()
+	p.keep_vars(&"dice", st, [&"n"])
 	var g := Prisms.glyph_of(&"dice")
 	p.set_buff(&"prism_dice", g, HOLD, 0)
 	var on_connect := func(h: Hit, e: Enemy) -> void:
@@ -511,10 +542,26 @@ static func _coin_lands(p: Player, key: int, worth: float, from: Vector2) -> voi
 
 # --- 그대로 멈춰라: the skill, and everybody stands still -------------------------------------------------------------------------
 
+## Those who still wear one of the two marks below, for a run that is left (how long it lasts stands on the enemy itself) ...
+static func _marked(p: Player, meta: StringName) -> Array:
+	return p.world.enemies.filter(func(e: Enemy) -> bool: return not e.dead and float(e.get_meta(meta, -1.0)) > G.t).map(func(e: Enemy) -> int:
+		return FightSave.foe_num(e.get_instance_id()))
+
+
+## ... and back into the list that draws them.
+static func _mark_again(on: Array[Enemy], list: Array) -> void:
+	on.clear()
+	for n: int in list:
+		if FightSave.foe(n) != null:
+			on.append(FightSave.foe(n))
+
+
 static func _statues(p: Player) -> void:
 	var marked: Array[Enemy] = []
 	var g := Prisms.glyph_of(&"statues")
 	var next: Array[float] = [0.0]
+	p.keep_vars(&"statues", next, [], [0])
+	p.keep(&"statues_on", _marked.bind(p, M_STATUE), func(list: Array) -> void: _mark_again(marked, list))
 	var on_skill := func(_kind: StringName) -> void:
 		if G.t < next[0]:
 			return
@@ -557,6 +604,8 @@ static func _bonk(p: Player) -> void:
 	var g := Prisms.glyph_of(&"bonk")
 	var next: Array[float] = [0.0]
 	var dizzy: Array[Enemy] = []
+	p.keep_vars(&"bonk", next, [], [0])
+	p.keep(&"bonk_on", _marked.bind(p, M_DIZZY), func(list: Array) -> void: _mark_again(dizzy, list))
 	var on_connect := func(_h: Hit, e: Enemy) -> void:
 		if G.t < next[0]:
 			return

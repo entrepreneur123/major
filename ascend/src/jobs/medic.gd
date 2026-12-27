@@ -362,6 +362,7 @@ func _build_actions() -> void:
 		"id": &"medic_throw", "kind": &"skill", "dur": SK_DUR, "aspd": false, "clip": C_THROW, "move": 0.5, "legs": false, "plant": true,
 		"aim": "keep", "aim_pose": 0.0, "cancel": 0.58, "blend": 0.034, "on_start": _throw_start, "on_end": _throw_end,
 		"events": [{"t": SK_T - 0.04, "fn": _snd_throw}, {"t": SK_T, "fn": _throw_go}],
+		"strikes": [SK_T],
 	}
 
 
@@ -378,6 +379,14 @@ func equip(p: Player) -> void:
 	p.on(&"kill", _on_kill, &"job")
 	p.on(&"stage_start", _on_stage, &"job")
 	_keep_care(p)
+	p.keep_vars(&"medic_tick", self, [&"_poison_t"])
+	p.keep(&"medic_weak", func() -> Array:
+		return _weak.filter(func(e: Variant) -> bool: return is_instance_valid(e) and not e.dead).map(func(e: Enemy) -> int: return FightSave.foe_num(e.get_instance_id())), func(list: Array) -> void:
+		for i: Variant in list:
+			var e := FightSave.foe(int(i))
+			if e != null:
+				_weak.append(e)
+				_scale_dmg(e, 1.0 - TR_WEAK))
 
 
 func basic(_p: Player, step: int) -> Dictionary:
@@ -517,7 +526,7 @@ func run_pose(p: Player, out: PackedFloat32Array, phase: float) -> void:
 
 
 func card_lines() -> Array[String]:
-	return ["평타: 두 번 찌르고, 깊게 찔러 독을 넣는다", "특성 · 응급 치료: 4초 안 맞으면 받은 피해 50% 회복", "스킬 · 약병 던지기: 터져서 240%, 맞은 적은 약해진다"]
+	return ["평타: 두 번 찌르고, 깊게 찔러 독을 넣는다", "특성 · 응급 치료: 4초 안 맞으면 받은 피해 50% 회복", "스킬 · 약병 던지기: 240%, 맞은 적은 피해를 더 받는다"]
 
 
 func awaken_lines() -> Array[String]:
@@ -620,12 +629,14 @@ func poison_dur() -> float:
 	return POISON_DUR + (TR_LAST if has_trait(&"last") else 0.0)
 
 
-func _poison(e: Enemy) -> void:
+func _poison(e: Enemy, who: StringName = &"") -> void:
 	if e == null or e.dead or not e.targetable:
 		return
 	var dur := poison_dur()
 	e.add_stack(POISON, 1, 1, dur)
 	e.add_slow(1.0 - POISON_SLOW, dur)
+	e.set_meta(&"medic_poison_by", who)
+	e.set_meta(&"medic_poison_at", G.t + POISON_DUR)       # (what it does after that is 오래가는 독)
 	_fx_poison(e)
 
 
@@ -650,6 +661,7 @@ func _tick_poison(p: Player, dt: float) -> void:
 		h.no_flinch = true
 		h.can_crit = false
 		h.melee = false
+		h.by = &"trait:medic:last" if G.t >= float(e.get_meta(&"medic_poison_at", INF)) else e.get_meta(&"medic_poison_by", &"")
 		_fx_poison_tick(e)
 		p.world.hit_one(e, h)
 	_scratch.clear()
@@ -670,7 +682,7 @@ func _on_kill(_h: Hit, e: Enemy) -> void:
 			best = o
 	if best != null:
 		_fx_spread(e, best)
-		_poison(best)
+		_poison(best, &"trait:medic:spread")
 
 
 # --- basics ---------------------------------------------------------------------------------------------------
@@ -824,6 +836,7 @@ func _lob(p: Player, to: Vector2, follow: Enemy, sec: float, apex: float, mult: 
 	b.set(&"on_land", _burst.bind(p, mult, src, cast))
 	p.world.add_extra(b)
 	b.call(&"lob", to, follow, sec, apex)
+	p.aloft(src, sec, 1.0 / 3.0 if awakened and src == &"skill" else 1.0)
 
 
 func _burst(at: Vector2, p: Player, mult: float, src: StringName, cast: int) -> void:
@@ -849,7 +862,7 @@ func _dose(e: Enemy) -> void:
 	e.add_slow(1.0 - DOSE_SLOW, DOSE_DUR)
 	e.add_stack(DOSE, 1, 1, DOSE_DUR)
 	if has_trait(&"taint"):
-		_poison(e)
+		_poison(e, &"trait:medic:taint")
 	if has_trait(&"weak") and not e in _weak:
 		_weak.append(e)
 		_scale_dmg(e, 1.0 - TR_WEAK)
@@ -1061,6 +1074,7 @@ func _legacy_on(p: Player, which: StringName) -> void:
 			p.on(&"basic_swing", _leg_swing, &"legacy_medic_poison")
 			p.on(&"basic_hit", _leg_hit, &"legacy_medic_poison")
 			p.on(&"update", _leg_poison_update, &"legacy_medic_poison")
+			p.keep_vars(&"medic_leg_poison", self, [&"_leg_n", &"_leg_swing_id", &"_poison_t"])
 		&"bottle":
 			p.set_sub_skill("약병 던지기", LEG_SK_CD, _leg_cast, &"sub_medic_bottle")
 
@@ -1108,6 +1122,7 @@ func _leg_cast(p: Player) -> Dictionary:
 		"id": &"medic_sub_bottle", "kind": &"sub", "dur": LEG_SK_DUR, "aspd": false, "clip": _leg_clip, "move": 0.35, "legs": false, "plant": true,
 		"aim": "keep", "aim_pose": 0.0, "cancel": 0.68, "on_start": _throw_start, "on_end": _throw_end,
 		"events": [{"t": LEG_SK_T - 0.04, "fn": _snd_throw}, {"t": LEG_SK_T, "fn": _leg_go}],
+		"strikes": [LEG_SK_T],
 	}
 
 

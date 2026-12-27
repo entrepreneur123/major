@@ -363,6 +363,7 @@ func _build_actions() -> void:
 		"armor": [0.0, 0.56], "cancel": 0.74, "blend": 0.034, "lunge": {"from": 0.39, "to": HR_T - 0.005, "dist": 40.0, "stop": 44.0},
 		"on_start": _hr_start, "on_end": _move_end,
 		"events": [{"t": 0.33, "fn": _fx_hr_set}, {"t": HR_T - 0.03, "fn": _snd_big}, {"t": HR_T, "fn": _hr_hit}],
+		"strikes": [HR_T],
 	}
 
 
@@ -373,6 +374,7 @@ func equip(p: Player) -> void:
 	_fly.clear()
 	p.on(&"pre_hurt", _on_pre_hurt, &"job")
 	p.on(&"stage_start", _on_stage, &"job")
+	p.keep_vars(&"batter", self, [&"_landed", &"_back_r", &"_back_half", &"_back_mult"], [&"_back_until"])
 
 
 func basic(_p: Player, step: int) -> Dictionary:
@@ -536,6 +538,7 @@ func _send_back(p: Player, pr: Projectile) -> void:
 	var dir := (to.position - at).normalized() if to != null and to.position.distance_squared_to(at) > 1.0 else p.aim
 	var h := Hit.make(&"proc", _back_mult, &"shot").with_tag(&"batter_back").with_knock(26.0).with_accent(Pal.BATTER)
 	h.melee = false
+	Tally.made(h, &"trait:batter:harder", _back_mult / BACK_MULT)
 	p.world.shoot({"team": 0, "pos": at, "vel": dir * BACK_SPEED, "radius": 11.0, "range": BACK_RANGE, "hit": h,
 		"height": up, "draw_fn": _draw_shot_back})
 	_fx_back(p, at + Vector2(0.0, -up), dir)
@@ -572,6 +575,11 @@ func _watch_shots(p: Player) -> void:
 
 # --- basics ---------------------------------------------------------------------------------------------------
 
+## He starts to swing from as far as he now reaches.
+func engage() -> float:
+	return engage_range * _reach(0) / REACH[0]
+
+
 func _reach(step: int) -> float:
 	return REACH[step] * (AW_REACH if awakened else 1.0)
 
@@ -585,6 +593,7 @@ func _swing_hit(p: Player, step: int, feel: StringName, hop: float) -> Hit:
 	_open_back(p, r, HALF[step])
 	var h := Hit.make(&"basic", MULT[step] * _bat_mult(), feel).with_tag(_acts[step].id).with_knock(KNOCK[step], hop)
 	h.swing_id = p.begin_swing(h.tag)
+	Tally.made(h, Tally.AWAKEN, _bat_mult())
 	return _strike(p, h, r, HALF[step], step)
 
 
@@ -636,6 +645,7 @@ func _ball_hit_tmpl(src: StringName, mult: float, sid: int = 0) -> Hit:
 	var h := Hit.make(src, mult * (1.0 + (TR_FAR_DMG if has_trait(&"far") else 0.0)), &"shot").with_tag(&"batter_ball").with_knock(22.0).with_accent(Pal.BATTER)
 	h.melee = false
 	h.swing_id = sid
+	Tally.made(h, &"trait:batter:far", h.mult / mult)
 	if has_trait(&"stun"):
 		h.stun = TR_STUN
 	return h
@@ -679,6 +689,9 @@ func _ball_jumps(p: Player, at: Vector2, r: float, h: Hit, jumps: int, seen: Dic
 		_fx_ball_off(at, Vector2(float(p.facing), 0.0))
 		return
 	var v := best.position - at
+	if jumps == 0 and has_trait(&"bounce"):
+		h = h.clone()
+		h.by = &"trait:batter:bounce"        # the last body is the one the card adds
 	_shoot_ball(p, at, v.normalized() if v.length_squared() > 1.0 else p.aim, 34.0, h, jumps, seen, v.length() + r + 40.0)
 
 
@@ -704,7 +717,9 @@ func _hr_hit(p: Player) -> void:
 	var r := HR_REACH * (AW_REACH if awakened else 1.0)
 	_open_back(p, r, HR_HALF)
 	_fx_hr(p, r * p.area())
-	_homer(p, Hit.make(&"skill", HR_MULT * _bat_mult(), &"heavy").with_tag(&"batter_hr"), r, FLY_MULT * (1.0 + (TR_CRASH if has_trait(&"crash") else 0.0)))
+	var bat := Hit.make(&"skill", HR_MULT * _bat_mult(), &"heavy").with_tag(&"batter_hr")
+	Tally.made(bat, Tally.AWAKEN, _bat_mult())
+	_homer(p, bat, r, FLY_MULT * (1.0 + (TR_CRASH if has_trait(&"crash") else 0.0)))
 	if awakened:
 		for a in FAN:
 			var d := p.aim.rotated(deg_to_rad(a))
@@ -762,7 +777,9 @@ func _tick_fly(p: Player, dt: float) -> void:
 				continue
 			_fly_seen[x.get_instance_id()] = true
 			_fx_crash(b.lerp(x.position, 0.5), f.dir)
-			p.world.hit_one(x, Hit.make(&"proc", _fly_mult, &"medium").with_tag(&"batter_crash").with_dir(f.dir).with_origin(b).with_knock(46.0).with_accent(Pal.BATTER))
+			var h := Hit.make(&"proc", _fly_mult, &"medium").with_tag(&"batter_crash").with_dir(f.dir).with_origin(b).with_knock(46.0).with_accent(Pal.BATTER)
+			Tally.made(h, &"trait:batter:crash", _fly_mult / FLY_MULT)
+			p.world.hit_one(x, h)
 		if not on:
 			_fly.remove_at(i)
 
@@ -907,6 +924,7 @@ func _tip_hit(h: Hit, e: Enemy) -> void:
 	if e.position.distance_to(G.player.position) >= float(h.extra["tip"]):
 		h.mult *= 1.0 + TR_TIP
 		h.flat *= 1.0 + TR_TIP
+		Tally.more(h, &"trait:batter:tip", 1.0 + TR_TIP)
 		h.accent = Pal.BATTER
 
 
@@ -950,10 +968,12 @@ func _legacy_on(p: Player, which: StringName) -> void:
 		&"back":
 			p.off_owner(&"legacy_batter_back")
 			p.on(&"basic_swing", _leg_back, &"legacy_batter_back")
+			p.keep_vars(&"batter_back", self, [&"_back_r", &"_back_half", &"_back_mult"], [&"_back_until"])
 		&"ball":
 			_leg_n = 0
 			p.off_owner(&"legacy_batter_ball")
 			p.on(&"basic_swing", _leg_ball, &"legacy_batter_ball")
+			p.keep_vars(&"batter_ball", self, [&"_leg_n"])
 		&"homer":
 			p.set_sub_skill("홈런", LEG_HR_CD, _leg_homer_cast, &"sub_homer")
 
@@ -1011,6 +1031,7 @@ func _leg_homer_cast(p: Player) -> Dictionary:
 		"id": &"batter_sub_homer", "kind": &"sub", "dur": LEG_HR_DUR, "aspd": false, "clip": _leg_clip, "move": 0.3, "legs": false,
 		"aim_range": 220.0, "aim_pose": 0.3, "cancel": 0.72, "lunge": {"from": 0.39, "to": LEG_HR_T, "dist": 40.0, "stop": 44.0},
 		"events": [{"t": LEG_HR_T - 0.04, "fn": _snd_big}, {"t": LEG_HR_T, "fn": _leg_homer_hit}],
+		"strikes": [LEG_HR_T],
 	}
 
 

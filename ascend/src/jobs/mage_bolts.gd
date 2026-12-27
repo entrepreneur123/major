@@ -12,6 +12,7 @@ extends Node2D
 ##   draw_fn   func(ci: CanvasItem, kind: int, at: Vector2, dir: Vector2, age: float, id: int)
 ##             draw one bolt (`at` is already lifted to its flying height)
 ##   hit_k     while on_hit runs: the share of its throw's damage this bolt carries (shoot()'s `share`)
+##   who       the card a bolt is due to (shoot()'s last): what it hits while it lands is booked there (Tally.scope)
 ##   hop_r     > 0: a bolt that brings its body down flies on at the nearest one within that many px
 ##             (on_hop(at, dir) says so), however often; one that was not meant to be spent does it too
 ##   marks_fn  func(ci: CanvasItem)                           drawn first, every frame: whatever the
@@ -50,6 +51,7 @@ var _share := PackedFloat32Array()   # of its throw's damage
 var _kind := PackedInt32Array()
 var _sid := PackedInt32Array()
 var _id := PackedInt32Array()
+var _who: Array[StringName] = []
 var _tgt := PackedInt64Array()       # instance id of the enemy it was thrown at (0 = none)
 var _skip := PackedInt64Array()      # ... of the bodies it has already gone through (SKIPS a bolt)
 var _skips := PackedInt32Array()     # how many of them
@@ -66,6 +68,7 @@ func _init() -> void:
 	_r.resize(CAP)
 	_turn.resize(CAP)
 	_share.resize(CAP)
+	_who.resize(CAP)
 	_kind.resize(CAP)
 	_sid.resize(CAP)
 	_id.resize(CAP)
@@ -81,7 +84,7 @@ func count() -> int:
 
 ## Launch a bolt from the ground point `from`, drawn `lift` px above it. False when the pool is full.
 func shoot(from: Vector2, lift: float, dir: Vector2, kind: int, sid: int, target: Enemy, speed: float, reach: float,
-		r: float, turn: float, share: float = 1.0) -> bool:
+		r: float, turn: float, share: float = 1.0, who: StringName = &"") -> bool:
 	for i in CAP:
 		if _live[i] != 0:
 			continue
@@ -95,6 +98,7 @@ func shoot(from: Vector2, lift: float, dir: Vector2, kind: int, sid: int, target
 		_r[i] = r
 		_turn[i] = turn
 		_share[i] = share
+		_who[i] = who
 		_kind[i] = kind
 		_sid[i] = sid
 		_serial += 1
@@ -171,7 +175,9 @@ func tick(dt: float) -> void:
 			var spent := true
 			if on_hit.is_valid():
 				hit_k = _share[i]
+				Tally.scope = _who[i]
 				spent = bool(on_hit.call(_kind[i], hit, pos, dir, _sid[i]))
+				Tally.scope = &""
 				hit_k = 1.0
 			if hop_r > 0.0 and hit.dead and _hop(i, hit):
 				continue
@@ -222,6 +228,7 @@ func _hop(i: int, down: Enemy) -> bool:
 	_left[i] = hop_r + 120.0
 	_turn[i] = maxf(_turn[i], 9.0)
 	_age[i] = 0.0
+	_who[i] = &"trait:mage:hop"
 	if on_hop.is_valid():
 		on_hop.call(pos + Vector2(0.0, -_lift[i]), _dir[i])
 	return true

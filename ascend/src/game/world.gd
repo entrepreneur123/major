@@ -138,12 +138,14 @@ func _process(delta: float) -> void:
 func _step(rdt: float) -> void:
 	G.rt += rdt
 	G.frame += 1
-	_stop_pool = minf(STOP_BUDGET, _stop_pool + rdt * STOP_REFILL)
+	if not paused:
+		_stop_pool = minf(STOP_BUDGET, _stop_pool + rdt * STOP_REFILL)
 	var dt := 0.0
 	var fx_dt := 0.0
 	frozen = false
 	if paused:
-		pass
+		for s in _slow:
+			s.until += rdt                 # (a slow motion runs on real time: a menu does not eat it)
 	elif hitstop > rdt * 0.5:
 		# whole frames only: 0.034 s is two frozen frames at 60 fps, never three
 		hitstop -= rdt
@@ -159,6 +161,7 @@ func _step(rdt: float) -> void:
 	director.tick_real(rdt)
 	if dt > 0.0:
 		G.t += dt
+		G.ticks += 1
 		director.tick(dt)
 		_run_timers()
 		player.tick(dt)
@@ -435,12 +438,20 @@ func _tick_enemies(dt: float) -> void:
 		if e.dying_t >= 0.15:
 			Feel.enemy_burst(e)
 			if e.affix == &"split":
-				for k in 3:
-					spawn_enemy(Land.LIST[Land.cur - 1].first, e.position + Vector2(40, 0).rotated(k * TAU / 3.0), {"instant": true})
+				for at in split_places(e):
+					spawn_enemy(Land.LIST[Land.cur - 1].first, at, {"instant": true})
 			elif e.affix == &"volatile" and director.phase != Director.Phase.CLEAR:      # (the stage is won: nobody left to blow up)
 				hazard_circle(e.position, 90.0, 0.8, e.dmg, {"heavy": true, "knock": 90.0})
 			enemies.remove_at(i)
 			e.queue_free()
+
+
+## Where the three pieces of a 분열 elite come to stand.
+static func split_places(e: Enemy) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	for k in 3:
+		out.append(e.position + Vector2(40, 0).rotated(k * TAU / 3.0))
+	return out
 
 
 func _tick_projectiles(dt: float) -> void:
@@ -692,7 +703,8 @@ func _resolve(e: Enemy, h: Hit, index: int) -> void:
 		amt *= minf(p.stats.get_stat(&"crit_dmg") + h.crit_dmg_add, 4.0)
 	amt *= p.stats.get_stat(&"dmg_mul") * e.vuln_mul()
 	h.amount = amt
-	e.modify_hit(h)
+	if not h.settled:
+		e.modify_hit(h)
 	e.apply_hit(h)
 	h.killed = e.dead
 	Feel.hit(e, h, index)
@@ -700,8 +712,7 @@ func _resolve(e: Enemy, h: Hit, index: int) -> void:
 		p.lifesteal(h.amount)
 		p.note_hit()
 	if h.src == &"basic":
-		if not h.echo and p.connected_swing != h.swing_id:
-			p.connected_swing = h.swing_id
+		if not h.echo and p.connects(h.swing_id):
 			p.emit2(&"basic_connect", h, e)
 		p.emit2(&"basic_hit", h, e)
 	p.emit2(&"hit", h, e)

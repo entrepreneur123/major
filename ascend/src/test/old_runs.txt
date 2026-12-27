@@ -1,0 +1,508 @@
+[["fight, knight 8", {
+"at": 1798372965,
+"combo": 6,
+"fight": {
+"age": 4.033333333333321,
+"combo": 6,
+"foes": [{
+"face": 1,
+"free": 2.5499999999999923,
+"hp": 0.8612157718085768,
+"kind": "shield",
+"o": {
+"row": 0,
+"wake": &"auto",
+"wake_r": 120.0
+},
+"px": -170.0,
+"py": -130.0,
+"squad": 1,
+"x": -89.50133,
+"y": -102.72042
+}, {
+"face": -1,
+"free": 2.4499999999999926,
+"hp": 0.03918611252091679,
+"kind": "shield",
+"o": {
+"row": 0,
+"wake": &"auto",
+"wake_r": 120.0
+},
+"px": 170.0,
+"py": -130.0,
+"squad": 1,
+"x": 250.44495,
+"y": -221.12094
+}, {
+"face": 1,
+"free": 2.049999999999994,
+"hp": 1.0,
+"kind": "slinger",
+"o": {
+"row": 1,
+"wake": &"auto",
+"wake_r": 120.0
+},
+"px": -175.0,
+"py": -300.0,
+"squad": 1,
+"x": -195.91978,
+"y": -342.81827
+}, {
+"face": -1,
+"free": 2.383333333333326,
+"hp": 0.15306035103695642,
+"kind": "slinger",
+"o": {
+"row": 1,
+"wake": &"auto",
+"wake_r": 120.0
+},
+"px": 0.0,
+"py": -300.0,
+"squad": 1,
+"x": -49.440144,
+"y": -416.0
+}, {
+"face": -1,
+"free": 2.049999999999994,
+"hp": 1.0,
+"kind": "slinger",
+"o": {
+"row": 1,
+"wake": &"auto",
+"wake_r": 120.0
+},
+"px": 175.0,
+"py": -300.0,
+"squad": 1,
+"x": 191.49046,
+"y": -351.23206
+}],
+"frenzy": false,
+"hero": {
+"calm": 7.0,
+"cd": [6.6500000000000075, 9.0, 1.250000000000007],
+"cd2": [0.0, 1.0, 0.0],
+"face": 1,
+"leech": 0.0,
+"shield": 20.4,
+"x": 115.62167,
+"y": -263.70844
+},
+"mid": false,
+"squad": 1,
+"t": 4.016666666666659,
+"wave": 1
+},
+"hand": [],
+"hp": 1.0,
+"job": "knight",
+"keep": {
+"headstart": 7.400000000000008,
+"knight_shield": 4.100000000000005
+},
+"kills": 1,
+"mode": 0,
+"pick_stage": [1, 3, 5, 7, 8, 8, 8, 8],
+"picked": true,
+"picks": ["job:knight", "legacy:batter:back", "stat:weak:0", "trait:knight:single", "prism:barrier", "prism:orbit", "stat:shell:2", "prism:headstart"],
+"rerolls": 1,
+"seed": 1,
+"spent": [],
+"stage": 8,
+"time": 4.033333333333325,
+"v": 2
+}], ["fight, mage 15", {
+"at": 1798372966,
+"combo": 12,
+"fight": {
+"age": 4.033333333333321,
+"combo": 12,
+"foes": [{
+"face": -1,
+"free": 2.7499999999999916,
+"hp": 0.8598838715422776,
+"kind": "stalker",
+"o": {
+"champ": true,
+"elite": &"steel",
+"hp_mul": 1.5,
+"row": 1,
+"size": 1.5,
+"title": "그림자 대장",
+"wake": &"auto",
+"wake_r": 120.0
+},
+"plate": 4,
+"px": 0.0,
+"py": -265.0,
+"squad": 1,
+"x": 176.83394,
+"y": -129.8975
+}, {
+"face": 1,
+"free": 2.949999999999991,
+"hp": 0.7005496874716228,
+"kind": "shield",
+"o": {
+"row": 0,
+"wake": &"auto",
+"wake_r": 120.0
+},
+"px": -170.0,
+"py": -125.0,
+"squad": 1,
+"x": -65.85672,
+"y": 29.342966
+}, {
+"face": 1,
+"free": 3.416666666666656,
+"hp": 0.47865700588809534,
+"kind": "shield",
+"o": {
+"row": 0,
+"wake": &"auto",
+"wake_r": 120.0
+},
+"px": 0.0,
+"py": -125.0,
+"squad": 1,
+"x": -17.017761,
+"y": -21.75468
+}, {
+"face": -1,
+"free": 2.949999999999991,
+"hp": 0.3289318496239068,
+"kind": "shield",
+"o": {
+"row": 0,
+"wake": &"auto",
+"wake_r": 120.0
+},
+"px": 170.0,
+"py": -125.0,
+"squad": 1,
+"x": 207.5784,
+"y": 10.138929
+}, {
+"face": 1,
+"free": 2.26666666666666,
+"hp": 1.0,
+"kind": "slinger",
+"o": {
+"row": 2,
+"wake": &"auto",
+"wake_r": 120.0
+},
+"px": -240.0,
+"py": -300.0,
+"squad": 1,
+"x": -183.41873,
+"y": -201.7631
+}, {
+"face": -1,
+"free": 2.1999999999999935,
+"hp": 0.6813848674698066,
+"kind": "slinger",
+"o": {
+"row": 2,
+"wake": &"auto",
+"wake_r": 120.0
+},
+"px": 240.0,
+"py": -300.0,
+"squad": 1,
+"x": 214.62683,
+"y": -223.99005
+}, {
+"face": 1,
+"free": 2.1499999999999937,
+"hp": 1.0,
+"kind": "grunt",
+"o": {
+"row": 2,
+"wake": &"auto",
+"wake_r": 120.0
+},
+"px": -180.0,
+"py": -388.0,
+"squad": 1,
+"x": -71.57596,
+"y": -142.24178
+}, {
+"face": 1,
+"free": 2.3666666666666596,
+"hp": 0.7724177624784333,
+"kind": "grunt",
+"o": {
+"row": 2,
+"wake": &"auto",
+"wake_r": 120.0
+},
+"px": -60.0,
+"py": -388.0,
+"squad": 1,
+"x": -17.170897,
+"y": -197.05515
+}, {
+"face": -1,
+"free": 2.2499999999999933,
+"hp": 0.40109937494324577,
+"kind": "grunt",
+"o": {
+"row": 2,
+"wake": &"auto",
+"wake_r": 120.0
+},
+"px": 60.0,
+"py": -388.0,
+"squad": 1,
+"x": 82.040955,
+"y": -231.16534
+}, {
+"face": -1,
+"free": 2.1499999999999937,
+"hp": 1.0,
+"kind": "grunt",
+"o": {
+"row": 2,
+"wake": &"auto",
+"wake_r": 120.0
+},
+"px": 180.0,
+"py": -388.0,
+"squad": 1,
+"x": 129.71419,
+"y": -140.88489
+}],
+"frenzy": false,
+"hero": {
+"calm": 0.0,
+"cd": [0.0, 9.0, 0.0],
+"cd2": [0.0, 1.0, 0.0],
+"face": 1,
+"leech": 0.0,
+"shield": 0.0,
+"x": 75.98772,
+"y": 133.09155
+},
+"mid": false,
+"squad": 1,
+"t": 4.016666666666659,
+"wave": 1
+},
+"hand": [],
+"hp": 1.0,
+"job": "mage",
+"keep": {
+"mage_push": 0.0,
+"star": 0.0
+},
+"kills": 0,
+"mode": 0,
+"pick_stage": [1, 3, 5, 7, 9, 11, 13, 15, 15, 15],
+"picked": true,
+"picks": ["job:mage", "legacy:batter:back", "stat:weak:0", "trait:mage:echo_cd", "stat:star:1", "prism:roots", "awaken:ice", "legacy:ninja:ambush", "prism:bomb", "trait:mage:push"],
+"rerolls": 1,
+"seed": 1,
+"spent": [],
+"stage": 15,
+"time": 4.033333333333325,
+"v": 2
+}], ["fight, hacker 13", {
+"at": 1798372966,
+"combo": 48,
+"fight": {
+"age": 4.033333333333319,
+"combo": 48,
+"foes": [{
+"face": 1,
+"free": 2.2333333333333254,
+"hp": 1.0,
+"kind": "sniper",
+"o": {
+"row": 2,
+"wake": &"auto",
+"wake_r": 120.0
+},
+"px": -240.0,
+"py": -272.0,
+"squad": 1,
+"x": -216.09729,
+"y": -326.15036
+}, {
+"face": -1,
+"free": 2.3666666666666583,
+"hp": 1.0,
+"kind": "sniper",
+"o": {
+"row": 2,
+"wake": &"auto",
+"wake_r": 120.0
+},
+"px": 240.0,
+"py": -272.0,
+"squad": 1,
+"x": 222.3692,
+"y": -259.58313
+}, {
+"face": 1,
+"free": 1.9833333333333265,
+"hp": 1.0,
+"kind": "slime",
+"o": {
+"row": 3,
+"wake": &"auto",
+"wake_r": 120.0
+},
+"px": -150.0,
+"py": -352.0,
+"squad": 1,
+"x": -26.03712,
+"y": -151.5357
+}, {
+"face": 1,
+"free": 2.0499999999999927,
+"hp": 1.0,
+"kind": "slime",
+"o": {
+"row": 3,
+"wake": &"auto",
+"wake_r": 120.0
+},
+"px": -50.0,
+"py": -352.0,
+"squad": 1,
+"x": 33.32617,
+"y": -150.86427
+}, {
+"face": 1,
+"free": 2.0499999999999927,
+"hp": 1.0,
+"kind": "slime",
+"o": {
+"row": 3,
+"wake": &"auto",
+"wake_r": 120.0
+},
+"px": 50.0,
+"py": -352.0,
+"squad": 1,
+"x": 106.40496,
+"y": -67.171455
+}, {
+"face": -1,
+"free": 2.033333333333326,
+"hp": 1.0,
+"kind": "slime",
+"o": {
+"row": 3,
+"wake": &"auto",
+"wake_r": 120.0
+},
+"px": 150.0,
+"py": -352.0,
+"squad": 1,
+"x": 143.703,
+"y": -122.13881
+}, {
+"face": 1,
+"free": 2.3666666666666583,
+"hp": 1.0,
+"kind": "slime",
+"o": {
+"row": 2,
+"wake": &"auto",
+"wake_r": 120.0
+},
+"px": -150.0,
+"py": -270.0,
+"squad": 1,
+"x": 36.394947,
+"y": -41.906384
+}, {
+"face": 1,
+"free": 2.4499999999999913,
+"hp": 0.00030707376948497,
+"kind": "slime",
+"o": {
+"row": 2,
+"wake": &"auto",
+"wake_r": 120.0
+},
+"px": -50.0,
+"py": -270.0,
+"squad": 1,
+"x": 61.649605,
+"y": -72.41436
+}, {
+"face": 1,
+"free": 2.633333333333324,
+"hp": 0.5044921703567464,
+"kind": "grunt",
+"o": {
+"row": 1,
+"wake": &"auto",
+"wake_r": 120.0
+},
+"px": -224.0,
+"py": -85.0,
+"squad": 1,
+"x": 14.414642,
+"y": 38.61899
+}],
+"frenzy": false,
+"hero": {
+"calm": 0.0,
+"cd": [8.683333333333334, 9.0, 3.283333333333334],
+"cd2": [0.0, 1.0, 0.0],
+"face": -1,
+"leech": 0.0,
+"shield": 0.0,
+"x": 127.00575,
+"y": 186.79845
+},
+"mid": false,
+"squad": 1,
+"t": 4.016666666666658,
+"wave": 1
+},
+"hand": [],
+"hp": 1.0,
+"job": "hacker",
+"keep": {
+"star": 0.0
+},
+"kills": 10,
+"mode": 0,
+"pick_stage": [1, 3, 5, 7, 9, 11, 13, 13],
+"picked": true,
+"picks": ["job:hacker", "legacy:batter:back", "stat:weak:0", "trait:hacker:run", "stat:star:1", "prism:roots", "prism:twin", "awaken"],
+"rerolls": 1,
+"seed": 1,
+"spent": [],
+"stage": 13,
+"time": 5.799999999999985,
+"v": 2
+}], ["cards, chain 9", {
+"at": 1798372967,
+"combo": 0,
+"fight": {},
+"hand": ["stat:scare:2", "stat:lone:0", "stat:weak:1", "stat:aspd:0", "stat:star:1"],
+"hp": 1.0,
+"job": "chain",
+"keep": {},
+"kills": 0,
+"mode": 0,
+"pick_stage": [1, 3, 5, 7],
+"picked": false,
+"picks": ["job:chain", "legacy:batter:back", "stat:weak:0", "trait:chain:roam"],
+"rerolls": 1,
+"seed": 1,
+"spent": [],
+"stage": 9,
+"time": 0.0,
+"v": 2
+}]]

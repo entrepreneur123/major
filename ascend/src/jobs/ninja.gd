@@ -332,6 +332,7 @@ static var LOOM: PackedFloat32Array = Rig.pose({"torso": 8, "head": -10, "armF":
 # --- state ---------------------------------------------------------------------------------------------
 var _p: Player = null                 # the player this instance is equipped on (main job or legacy)
 var _ambush_until: float = 0.0
+var _ambush_by: StringName = Tally.BASIC   # whose crits they are (Tally): his own blows', or 연막's
 var _ambush_swing: int = -1           # the swing that spent 기습: all of its targets crit
 var _refund_left: float = REFUND_CAP  # awakened: skill-cooldown refund left for this cast
 
@@ -396,11 +397,22 @@ func _init() -> void:
 	_look_init()
 
 
+# what a run that is left and taken up again has to go on with
+const KEPT: Array[StringName] = [&"_ambush_swing", &"_refund_left", &"_mend_n", &"_mend_sec"]
+const KEPT_T: Array[StringName] = [&"_ambush_until", &"_relay_until", &"_star_at", &"_smoke_at"]
+
+
 func equip(p: Player) -> void:
 	_p = p
 	_look_setup()
 	p.on(&"pre_hit", _on_pre_hit, &"job")
 	p.on(&"basic_hit", _on_basic_hit, &"job")
+	p.keep(&"ninja", func() -> Dictionary: return FightSave.take(self, KEPT, KEPT_T), func(d: Dictionary) -> void:
+		var relay := _relay_until
+		FightSave.give(d, self, KEPT, KEPT_T)
+		if relay < 0.0 and _relay_until >= 0.0:      # 뚫고 또 뚫기 was on: he looks as far for it again
+			_engage0 = engage_range
+			engage_range = maxf(_engage0, TR_RELAY_REACH))
 
 
 func card_lines() -> Array[String]:
@@ -485,8 +497,11 @@ func update(p: Player, dt: float) -> void:
 		_cine_tick(p)
 	if p.acting() and _act_id(p) == &"ninja_skill":
 		p.cloaked = _blink_hidden(p)
-	if _relay_until >= 0.0 and G.t > _relay_until:
-		_relay_off()
+	if _relay_until >= 0.0:
+		if G.t > _relay_until:
+			_relay_off()
+		else:
+			p.combo_reset_at = maxf(p.combo_reset_at, _relay_until)      # (the string would start over before that)
 	if has_trait(&"star"):
 		_star_tick(p)
 	_look_tick(p, dt)
@@ -575,7 +590,8 @@ func _mend(p: Player) -> void:
 
 # --- 기습 ------------------------------------------------------------------------------------------------
 
-func _grant_ambush(p: Player) -> void:
+func _grant_ambush(p: Player, by: StringName = Tally.BASIC) -> void:
+	_ambush_by = by
 	_ambush_until = G.t + AMBUSH_DUR
 	p.set_buff(&"ambush", "습", AMBUSH_DUR)
 	_fx_ambush_ready(p)
@@ -593,6 +609,7 @@ func _on_pre_hit(h: Hit, e: Enemy) -> void:
 		_fx_ambush_hit(e.chest())
 	if h.swing_id == _ambush_swing:
 		h.force_crit = true
+		Tally.forced(h, _ambush_by)
 
 
 # --- 평타 ------------------------------------------------------------------------------------------------
@@ -787,10 +804,10 @@ func skill(p: Player) -> Dictionary:
 	_sk_origin = p.position
 	_sk_pool = SK_POOL
 	_sk_gap = SK_GAP_AWAKE if awakened else SK_GAP
+	_refund_left = REFUND_CAP
 	_sk_miss = _blink_pick(p) == null
 	if _sk_miss:
 		return _dash_cut()
-	_refund_left = REFUND_CAP
 	var n := SK_BLINKS_AWAKE if awakened else SK_BLINKS
 	if has_trait(&"more"):
 		n += TR_MORE
@@ -798,11 +815,12 @@ func skill(p: Player) -> Dictionary:
 	var evs: Array = []
 	for i in n:
 		evs.append({"t": (SK_FIRST + _sk_gap * i) / SK_DUR, "fn": _sk_blink.bind(i, n)})
+	var strikes := evs.map(func(e: Dictionary) -> float: return e.t) + [SK_BOOM / SK_DUR]
 	evs.append({"t": SK_SHEATHE / SK_DUR, "fn": _sk_sheathe})
 	evs.append({"t": SK_BOOM / SK_DUR, "fn": _sk_detonate})
 	return {
 		"id": &"ninja_skill", "kind": &"skill", "dur": SK_DUR, "aspd": false, "move": 0.0, "aim": "keep", "aim_pose": 0.0,
-		"cancel": 1.0 / SK_DUR, "iframes": [0.0, 1.0], "pose_fn": _sk_pose, "events": evs,
+		"cancel": 1.0 / SK_DUR, "iframes": [0.0, 1.0], "pose_fn": _sk_pose, "events": evs, "strikes": strikes,
 		"on_start": _sk_start, "on_update": _sk_update, "on_end": _sk_end,
 	}
 
@@ -923,6 +941,10 @@ func _sk_blink(p: Player, i: int, n: int) -> void:
 	# The cut pins the enemy in place until the detonation.
 	var h := Hit.make(&"skill", SK_CUT, &"proc").with_knock(0.0).with_origin(p.position).with_tag(&"ninja_cut")
 	h.cast_id = p.cast_id
+	if i >= (SK_BLINKS_AWAKE if awakened else SK_BLINKS):
+		h.by = &"trait:ninja:more"
+		var ent := _blink_entry(e)
+		ent["more"] = int(ent.get("more", 0)) + 1
 	h.stun = maxf(0.2, SK_BOOM - p.act_t + 0.06)
 	p.world.hit_one(e, h)
 
@@ -977,16 +999,22 @@ func _blink_boom(p: Player, src: StringName, per_cut: float, feel: StringName, k
 		most = maxi(most, int(ent.n))
 	for n in range(1, most + 1):
 		var list: Array[Enemy] = []
+		var more := 0
 		for ent: Dictionary in _sk_ents:
 			if int(ent.n) != n:
 				continue
 			var e := _enemy(int(ent.id))
 			if e != null and not e.dead:
 				list.append(e)
+				more += int(ent.get("more", 0))
 		if list.is_empty():
 			continue
 		var h := Hit.make(src, per_cut * n, feel).with_knock(knock, launch).with_origin(p.position).with_tag(tag)
 		h.cast_id = p.cast_id
+		if more >= n * list.size():
+			h.by = &"trait:ninja:more"
+		else:
+			Tally.made(h, &"trait:ninja:more", float(n * list.size()) / float(n * list.size() - more))
 		p.world.strike_list(list, h)
 
 
@@ -1108,7 +1136,7 @@ func _on_hurt_smoke(_h: Hit) -> void:
 	_fx_smoke(p.position, r)
 	for e: Enemy in p.world.enemies_in_circle(p.position, r):
 		e.stun(TR_SMOKE_STUN)
-	_grant_ambush(p)
+	_grant_ambush(p, &"trait:ninja:smoke")
 
 
 ## 표창: while no blade can reach anybody, a star flies at the nearest one every half second. It marks.
@@ -1256,6 +1284,7 @@ func _leg_tick(dt: float) -> void:
 func _legacy_mark(p: Player) -> void:
 	_legacy_common(p)
 	p.on(&"basic_hit", _leg_mark_hit, &"legacy_ninja")
+	p.keep_vars(&"ninja_leg_mark", self, [&"_leg_swing"])
 
 
 func _leg_mark_hit(h: Hit, e: Enemy) -> void:
@@ -1281,6 +1310,7 @@ func _legacy_ambush(p: Player) -> void:
 	p.on(&"pre_hit", _leg_pre_hit, &"legacy_ninja")
 	p.on(&"crit", _leg_on_crit, &"legacy_ninja")
 	p.on(&"draw_front", _leg_draw_glint, &"legacy_ninja_look")
+	p.keep_vars(&"ninja_leg_ambush", self, [&"_ambush_swing"], [&"_ambush_until", &"_leg_icd", &"_leg_arm_at"])
 
 
 func _leg_arm_tick(_dt: float) -> void:
@@ -1308,6 +1338,8 @@ func _leg_pre_hit(h: Hit, e: Enemy) -> void:
 	if use:
 		h.force_crit = true
 		h.mult *= LEG_AMBUSH_BONUS
+		Tally.forced(h, &"legacy:ninja:ambush")
+		Tally.more(h, &"legacy:ninja:ambush", LEG_AMBUSH_BONUS)
 
 
 func _leg_on_crit(h: Hit, _e: Enemy) -> void:
@@ -1338,11 +1370,12 @@ func _sub_cast(p: Player) -> Dictionary:
 	var evs: Array = []
 	for i in SUB_BLINKS.size():
 		evs.append({"t": SUB_BLINKS[i] / SUB_DUR, "fn": _sub_blink.bind(i)})
+	var strikes := evs.map(func(e: Dictionary) -> float: return e.t) + [SUB_BOOM / SUB_DUR]
 	evs.append({"t": SUB_RETURN / SUB_DUR, "fn": _sub_return})
 	evs.append({"t": SUB_BOOM / SUB_DUR, "fn": _sub_boom})
 	return {
 		"id": &"ninja_sub", "kind": &"sub", "dur": SUB_DUR, "aspd": false, "move": 0.0, "aim": "keep", "aim_pose": 0.0,
-		"cancel": 0.92, "iframes": [0.0, 1.0], "pose_fn": _sub_pose, "events": evs,
+		"cancel": 0.92, "iframes": [0.0, 1.0], "pose_fn": _sub_pose, "events": evs, "strikes": strikes,
 		"on_start": _sub_start, "on_end": _sub_end,
 	}
 

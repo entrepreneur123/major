@@ -14,7 +14,7 @@ def _thigh(p, x, y, k=1.0, deg=0.0, fill=GRY):
 
 
 def frog(f, v):
-    """0 sits, 1 in the air, 2 the mouth as wide as it goes, 3 hangs on to its own tongue"""
+    """0 sits, 4 1 5 a leap (off, in the air, down again), 2 the mouth as wide as it goes, 3 hangs on to its own tongue"""
     j, i = J[v]
     if f == 0:
         # seen from the front, a little turned: knees out, belly on the floor, a mouth from one side to the other
@@ -26,26 +26,45 @@ def frog(f, v):
         form(p, [(33, -11.5), (30.5, -6), (20, -3), (0, -2.6), (-20, -3), (-29.5, -6.5), (-32 + j, -13), (-28, -20 + i), (-19.5, -23.5), (-19.5, -30.5), (-12, -36.5 + i), (-4, -32), (-1, -26.6),
                  (4, -25.6), (8.5, -26.6), (11, -32.5), (19, -37.5 - i), (27, -32), (27.6, -23), (32, -18.5 + j)])
         ln(p, [(-26.5, -17.5 + i), (-22.5, -14.4), (-8, -10.6), (8, -10), (22, -12.4), (28.5, -17)], 3.4, head=.06, tail=.08, n=70)
-        # 메롱: the end of it hangs out, always
-        form(p, [(9.5, -10.4), (19.5, -11.4), (21.4, -4), (19.6, 1.8 + i * .5), (14, 3.4 + i * .5), (9.8, .6), (8.6, -5)], GRY, 3.2)
-        ln(p, [(14.6, -8.6), (15.2, -3)], 2.0)
         for x in (-19, -2):
             _paw(p, x)
-    elif f == 1:
-        p = pg(130, 66, 41, 10)
-        # stretched out flat, the hind legs come along later
-        for a, b in (((-24, -21), 0), ((-20, -15), 7)):
-            limb(p, [a, (-36, -20 + b), (-42, -11 + b * .8), (-51 + b, -7 + b * .5)], 5.0)
-            for d in ((-7, -4), (-8.5, 1), (-4, 5)):
-                ln(p, [(-50 + b, -7 + b * .5), (-50 + b + d[0], -7 + b * .5 + d[1])], 3.4, head=.05, tail=.12)
-        for x, y in ((17, -12), (24, -15)):
-            limb(p, [(x, y - 3), (x + 3, y + 3), (x + 9, y + 5)], 4.4)
-            ln(p, [(x + 9, y + 5), (x + 15, y + 2.5)], 3.2, head=.05, tail=.12)
-            ln(p, [(x + 9, y + 5), (x + 14, y + 7.5)], 3.2, head=.05, tail=.12)
-        form(p, [(42, -31), (39, -21), (24, -13.6), (2, -11.6), (-18, -12), (-29, -18), (-26, -27), (-12, -33), (2, -36), (2.6, -44), (10, -49.5), (17.6, -45), (20.6, -40.5), (25, -45.5), (33, -48.6), (39.6, -43), (39, -36.5)])
-        ln(p, [(42, -29.6), (30, -24.6), (16, -25), (5, -30)], 3.4, head=.06, tail=.12)
-        form(p, [(17, -24.6), (26, -24.6), (24, -14), (15, -8.6), (9, -11.4), (13, -17)], GRY, 3.2)
-        form(p, [(-5, -13.4), (-15, -8.6), (-28, -11.4), (-32, -19), (-22, -25), (-9, -22)], GRY)
+    elif f in (1, 4, 5):
+        p = pg(142, 66, 41 + f, 14)
+        if f == 4:
+            # off: all of it one line, from the toes of the hind legs to the nose
+            hind = [([(-24, -20), (-38, -17), (-50, -13), (-60, -9)], (-1, .1)), ([(-20, -14), (-33, -9), (-45, -5), (-54, 0)], (-1, .3))]
+            fore = [[(20, -15), (13, -9), (5, -8)], [(13, -13), (6, -7), (-2, -6)]]
+            toe = (-1, .2)
+            top = [(47, -27), (45, -18), (30, -12.6), (6, -11.4), (-16, -12), (-29, -16.4), (-27, -24), (-12, -29.4), (6, -33), (8.6, -40.6), (16.6, -45.4), (23.6, -41), (26, -37), (31, -42), (39, -44.4), (45, -39), (44.6, -32.6)]
+            thigh = [(-5, -13), (-16, -10), (-28, -12), (-33, -17.4), (-24, -23), (-9, -21.4)]
+        elif f == 1:
+            # up there: the hind legs come along later, the feet do not know yet where to
+            hind = [([(-24, -21), (-36, -20), (-42, -11), (-51, -7)], (-1, 0)), ([(-20, -15), (-36, -13), (-42, -5.4), (-44, -3.5)], (-1, .1))]
+            fore = [[(24, -18), (27, -12), (33, -10)], [(17, -15), (20, -9), (26, -7)]]
+            toe = (1, 0)
+            top = [(42, -31), (39, -21), (24, -13.6), (2, -11.6), (-18, -12), (-29, -18), (-26, -27), (-12, -33), (2, -36), (2.6, -44), (10, -49.5), (17.6, -45), (20.6, -40.5), (25, -45.5), (33, -48.6), (39.6, -43), (39, -36.5)]
+            thigh = [(-5, -13.4), (-15, -8.6), (-28, -11.4), (-32, -19), (-22, -25), (-9, -22)]
+        else:
+            # down: both arms out for the floor, the knees drawn up behind
+            hind = [([(-22, -24), (-31, -33), (-39, -26), (-47, -29)], (-1, -.5)), ([(-20, -18), (-33, -24), (-38, -15), (-46, -16)], (-1, -.2))]
+            fore = [[(29, -17), (38, -9), (45, 1)], [(20, -14), (28, -5), (34, 5)]]
+            toe = (.8, .6)
+            top = [(43, -30), (39, -20), (25, -13), (6, -11.4), (-12, -13.6), (-24, -20), (-24, -30), (-12, -36), (2, -37), (3, -44.6), (10.6, -50), (18, -45.4), (20.8, -40.6), (25.4, -45.6), (33.6, -48.4), (40, -42.6), (39.6, -36)]
+            thigh = [(-3, -17), (-12, -12), (-25, -15), (-31, -24), (-23, -31), (-8, -28)]
+        for a, d in hind:
+            limb(p, a, 5.0)
+            for w in (-.55, 0, .5):
+                q = math.atan2(d[1], d[0]) + w
+                ln(p, [a[-1], (a[-1][0] + 9 * math.cos(q), a[-1][1] + 9 * math.sin(q))], 3.4, head=.05, tail=.12)
+        for a in fore:
+            limb(p, a, 4.4)
+            for w in (-.4, .4):
+                q = math.atan2(toe[1], toe[0]) + w
+                ln(p, [a[-1], (a[-1][0] + 6.6 * math.cos(q), a[-1][1] + 6.6 * math.sin(q))], 3.2, head=.05, tail=.12)
+        form(p, top)
+        x, y = (4, 3.4) if f == 4 else (0, 0)
+        ln(p, [(42 + x, -29.6 + y), (30 + x, -24.6 + y), (16 + x, -25 + y), (5 + x, -30 + y)], 3.4, head=.06, tail=.12)
+        form(p, thigh, GRY)
     elif f == 2:
         p = pg(110, 78, 51, 10)
         _thigh(p, -30, -11.6)
@@ -72,8 +91,16 @@ def frog(f, v):
     return p
 
 
+def lick(f, v):
+    """메롱: the end of it hangs out, always (the page's middle = the corner of its mouth, the end hangs down)"""
+    p = Page(52, 60, 91, (26, 16), 100)
+    form(p, [(-4.6, -.4), (4.6, -.8), (6.6, 6), (5, 12), (-.4, 13.8), (-5, 11.4), (-6, 5.4)], GRY, 3.2)
+    ln(p, [(0, 1.6), (.4, 7)], 2.0)
+    return p
+
+
 def tongue(f, v):
-    """the tongue itself, laid along its way: 0 full of spit, 1 limp"""
+    """the tongue itself, laid along its way"""
     p = Page(300, 34, 71 + f)
     n = 90
     x = np.linspace(0, 300, n)
@@ -95,5 +122,5 @@ def tip(f, v):
     return p
 
 
-BOOK = {"frog": (frog, 1, 3, False), "frog_leap": (lambda f, v: frog(1, v), 1, 1, False), "frog_maw": (lambda f, v: frog(2, v), 1, 1, False),
-        "frog_tug": (lambda f, v: frog(3, v), 1, 1, False), "frog_tongue": (tongue, 2, 1, True), "frog_tip": (tip, 2, 1, False)}
+BOOK = {"frog": (frog, 1, 2, False), "frog_lick": (lick, 1, 1, False), "frog_leap": (lambda f, v: frog((4, 1, 5)[f], v), 3, 1, False), "frog_maw": (lambda f, v: frog(2, v), 1, 1, False),
+        "frog_tug": (lambda f, v: frog(3, v), 1, 1, False), "frog_tongue": (tongue, 1, 1, True), "frog_tip": (tip, 2, 1, False)}

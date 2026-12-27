@@ -438,6 +438,7 @@ func _build_actions() -> void:
 			{"t": KEG_T_LAND / KEG_DUR, "fn": _keg_land},
 			{"t": KEG_T_SHOT / KEG_DUR, "fn": _keg_shot},
 		],
+		"strikes": [KEG_T_SHOT / KEG_DUR],
 	}
 
 
@@ -453,6 +454,7 @@ func equip(p: Player) -> void:
 	p.on(&"pre_hit", _on_pre_hit, &"job")
 	p.on(&"hit", _on_hit, &"job")
 	p.on(&"kill", _on_kill, &"job")
+	p.keep_vars(&"pirate", self, [&"_refund_left", &"_rum_left"], [&"_rush_until"])
 
 
 func basic(_p: Player, idx: int) -> Dictionary:
@@ -578,7 +580,7 @@ func legacies() -> Array[Dictionary]:
 	return [
 		{
 			"id": &"yupok", "kind": "trait", "name": "터지는 적", "desc": "쓰러진 적이 터진다. 공격력 50%",
-			"detail": "0.15초 뒤 화면 폭의 1/9쯤 안에 피해를 준다. 거기에 쓰러진 적도 터진다. 정예와 보스는 공격력 100%로 터진다.",
+			"detail": "0.15초 뒤 화면 폭의 1/9쯤 안에 피해를 준다. 거기에 쓰러진 적도 터진다. 정예와 보스는 체력이 깎여 터질 때 공격력 100%다.",
 			"apply": func(p: Player) -> void: _legacy_trait(p),
 		},
 		{
@@ -634,6 +636,7 @@ func _ignite(eid: int, stacks: int) -> void:
 	if _pl == null or e == null or e.dead:
 		return
 	var h := Hit.make(&"proc", pw_per_stack * stacks * pw_k, &"proc").with_tag(TAG_IGNITE).with_knock(0.0)
+	Tally.made(h, &"trait:pirate:strong_powder", pw_k)
 	h.no_flinch = true
 	h.origin = e.position
 	_fx_ignite(e, stacks)
@@ -660,6 +663,7 @@ func _big_blast(c: Vector2, seq: int) -> void:
 		return
 	var r := (BIG_R_AWAKE if awakened else pw_big_r) * pw_rk * p.area()
 	var h := Hit.make(&"proc", pw_big_mult * pw_k, &"proc").with_tag(TAG_BIG).with_knock(BIG_KNOCK, pw_big_launch).as_explosion()
+	Tally.made(h, &"trait:pirate:strong_powder", pw_k)
 	h.origin = c
 	_fx_big_blast(c, r, seq)
 	Sfx.play(&"explosion_l", 0.9, 1.0 + 0.05 * mini(seq, 6))
@@ -713,6 +717,7 @@ func _yupok(c: Vector2, victim_max_hp: float, link: int) -> void:
 	if tr_hp_bonus:
 		h.flat = minf(victim_max_hp * YUPOK_HP_FRAC, p.atk() * YUPOK_BONUS_CAP)
 	h.extra = {"link": link}
+	Tally.made(h, &"trait:pirate:wide_pop", (h.mult * p.atk() + h.flat) / (h.mult / _pop_k * p.atk() + h.flat))
 	h.origin = c
 	_fx_yupok(c, r, link)
 	G.world.strike_circle(c, r, h)
@@ -754,6 +759,7 @@ func _pop(eid: int) -> void:
 	var c := e.position
 	var r := (YUPOK_R_AWAKE if (awakened and not _legacy_mode) else tr_r) * _pop_k * p.area()
 	var h := Hit.make(&"proc", tr_pop_mult * _pop_k, &"proc").with_tag(TAG_POP).with_knock(tr_knock).as_explosion()
+	Tally.made(h, &"trait:pirate:wide_pop", _pop_k)
 	h.origin = c
 	_fx_yupok(c, r, 0)
 	G.world.strike_circle(c, r, h)
@@ -892,7 +898,9 @@ func _s4_again(p: Player) -> void:
 	_s4_track(p, 0.0, 0.0)
 	Sfx.play(&"gun_shot", 0.9, 1.0 if awakened else 1.12)
 	p.knockback(-p.aim, 10.0)
+	Tally.scope = &"trait:pirate:double_shot"
 	_s4_fire(p, _s4_sid, TR_SHOT2)
+	Tally.scope = &""
 
 
 ## The bullets and the blast of one shot; `k` = its share of the damage.
@@ -1106,6 +1114,7 @@ func _keg_shot(p: Player) -> void:
 		G.world.add_slowmo(KEG_SLOW, KEG_STOP + KEG_SLOW_SEC)
 	G.haptic(3)
 	if _keg2 != null:
+		p.aloft(&"skill", TR_KEG2_GAP, TR_KEG2 / (1.0 + TR_KEG2))
 		var cast := p.cast_id
 		var at := _keg2_to
 		G.world.defer(TR_KEG2_GAP, func() -> void: _keg2_shot(p, at, cast))
@@ -1176,6 +1185,8 @@ func _drop_keg2() -> void:
 func _barrage(p: Player, c: Vector2, cast: int) -> void:
 	var sweep := 1.0 if c.x >= p.position.x else -1.0
 	var n := SHELL_OFFSETS.size()
+	for i in n:
+		p.aloft(&"skill", SHELL_FIRST + SHELL_GAP * i + SHELL_LEAD, SHELL_MULT / (KEG_MULT_AWAKE + SHELL_MULT * n))
 	G.world.defer(SHELL_FIRST, func() -> void:
 		Sfx.play(&"cannon_far", 1.0)
 		_fx_ship(c, sweep))
@@ -1235,7 +1246,7 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"wide_pop", "name": "더 큰 폭발", "group": "공", "build": "특성", "rarity": Rarity.RARE,
 			"desc": "쓰러진 적이 40% 더 넓고 세게 터진다",
-			"detail": "공격력 70%가 98%로, 각성 뒤에는 100%가 140%로 는다. 정예와 보스는 150%가 210%로 는다.",
+			"detail": "공격력 70%가 98%로, 각성 뒤에는 100%가 140%로 는다. 정예와 보스가 체력이 깎여 터질 때는 150%가 210%로 는다.",
 		},
 		{
 			"id": &"steady", "name": "버티며 쏘기", "group": "방", "build": "생존", "rarity": Rarity.RARE,
@@ -1477,6 +1488,7 @@ func _sub_release(p: Player) -> void:
 	keg.set(&"on_boom", func(at: Vector2) -> void: _sub_boom(at, r, cast))
 	G.world.add_extra(keg)
 	keg.call(&"lob", _sub_to, SUB_FLY, SUB_APEX)
+	p.aloft(&"sub", SUB_FLY + SUB_FUSE)
 	Sfx.play(&"swing", 0.8, 0.8)
 	_fx_sub_throw(p, keg.position, _sub_to)
 

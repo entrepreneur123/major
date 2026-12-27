@@ -41,6 +41,7 @@ const K_SUB := 5                     # the legacy's skill
 # Arrows.flags
 const F_STEADY := 1                  # loosed while standing still (look only)
 const F_SIDE := 2                    # one of the awakened extra arrows
+const F_TWIN := 4                    # 한 대 더: the second arrow of the third shot
 
 # ---- numbers (the balance pass tunes these) ----------------------------------------------------------------
 const RANGE := 400.0
@@ -69,6 +70,7 @@ const SK_GRAB := 5.0 / 60.0
 const SK_MULT := 4.2
 const SK_R := 24.0
 const SK_SPEED := 2600.0
+const SK_AWAY := 0.12                # s until it has gone through those it was meant for (300 px)
 const SK_LEN := 900.0                # how far along a line bodies are counted
 const SK_KNOCK := 46.0
 # ---- awakened -------------------------------------------------------------------------------------------------
@@ -442,6 +444,7 @@ func _build_actions() -> void:
 		"id": &"archer_pierce3", "kind": &"skill", "dur": AW_SK_DUR, "aspd": false, "clip": CLIP_SKILL_AW, "move": 0.0,
 		"aim": "keep", "aim_pose": 0.86, "aim_back": 1.0, "plant": true, "cancel": 0.86,
 		"on_start": _sk_start, "on_update": _sk_update, "on_end": _sk_end, "events": evs,
+		"strikes": evs.map(func(e: Dictionary) -> float: return e.t),
 	}
 
 
@@ -454,6 +457,15 @@ func equip(p: Player) -> void:
 	_steady = false
 	_tip_live = false
 	p.stats.remove(&"archer_steady")
+	_keep_steady(p, &"archer")
+
+
+## For a run that is left and taken up again: how firmly he stands.
+func _keep_steady(p: Player, key: StringName) -> void:
+	p.keep(key, func() -> Dictionary: return FightSave.take(self, [&"_stand_t", &"_steady", &"_walk_t"]), func(d: Variant) -> void:
+		FightSave.give(d, self, [&"_stand_t", &"_steady", &"_walk_t"])
+		if _steady:
+			_steady_stats(p))
 
 
 func basic(_p: Player, step: int) -> Dictionary:
@@ -735,7 +747,7 @@ func _twin_shot() -> void:
 	if p == null or not is_instance_valid(p) or p.dead:
 		return
 	var grip := p.to_world(p.j.hand(true))
-	_node().shoot(p.position, grip - p.position, _twin_dir, K_B3, _twin_swing, B_MULT[2] * TR_TWIN, SPEED, ARROW_R, (F_STEADY if _steady else 0) | F_SIDE)
+	_node().shoot(p.position, grip - p.position, _twin_dir, K_B3, _twin_swing, B_MULT[2] * TR_TWIN, SPEED, ARROW_R, (F_STEADY if _steady else 0) | F_SIDE | F_TWIN)
 	_twang = 0.3
 	Sfx.play(&"thrust", 0.4, 1.7)
 	_fx_loose(grip, _twin_dir, false)
@@ -774,6 +786,10 @@ func _arrow_hit(i: int, e: Enemy, at: Vector2) -> void:
 	h.melee = false
 	h.dir = d
 	h.origin = at - d * 30.0
+	if node.flags[i] & F_TWIN != 0:
+		h.by = &"trait:archer:twin"
+	if n > 0 and has_trait(&"thread"):
+		Tally.made(h, &"trait:archer:thread", _pierce_mul(n) / (1.0 + PIERCE_UP * float(mini(n, PIERCE_MAX))))
 	if k <= K_SKILL:
 		_trait_hit(p, e, h, k)
 	G.world.hit_one(e, h)
@@ -794,6 +810,7 @@ func _trait_hit(p: Player, e: Enemy, h: Hit, k: int) -> void:
 	var reach := p.engage_reach()
 	if has_trait(&"far") and gap >= reach * TR_FAR_FROM:
 		h.mult *= 1.0 + TR_FAR
+		Tally.made(h, &"trait:archer:far", 1.0 + TR_FAR)
 	if k == K_B3 and has_trait(&"pin"):
 		e.add_slow(TR_PIN_SLOW, TR_PIN_T)
 		G.fx.play(A_LAND, e.position, Vector2(-1.0 if h.dir.x < 0.0 else 1.0, 0.0), e.radius + 10.0, 0.2, {"under": true, "col": Pal.ARCHER, "flip": h.dir.x < 0.0})
@@ -879,6 +896,7 @@ func _sk_loose(p: Player, i: int) -> void:
 	p.aim = _sk_dir
 	var grip := p.to_world(p.j.hand(true))
 	_node().shoot(p.position, grip - p.position, _sk_dir, K_SKILL, 0, AW_SK_MULT if awakened else SK_MULT, SK_SPEED, SK_R * p.area(), F_STEADY)
+	p.aloft(&"skill", SK_AWAY, 1.0 / 3.0 if awakened else 1.0)
 	_sk_next = 0.0
 	Sfx.play(&"swing_heavy", 1.0, 1.1 + 0.1 * float(i))
 	Sfx.play(&"cannon_far", 0.6, 1.8)
@@ -953,9 +971,11 @@ func _legacy(p: Player, which: StringName) -> void:
 	match which:
 		&"still":
 			p.on(&"update", _leg_still, &"legacy")
+			_keep_steady(p, &"archer_still")
 			p.on(&"draw_world", _draw_steady, &"legacy")
 		&"shot":
 			p.on(&"basic_swing", _leg_swing, &"legacy")
+			p.keep_vars(&"archer_shot", self, [&"_leg_n"])
 		&"pierce":
 			_leg_build(p)
 			p.on(&"draw_front", _leg_draw_bow, &"legacy")
@@ -1022,6 +1042,7 @@ func _leg_loose(p: Player) -> void:
 	p.aim = _sk_dir
 	var grip := p.to_world(p.j.hand(true))
 	_node().shoot(p.position, grip - p.position, _sk_dir, K_SUB, 0, LEG_SUB_MULT, SK_SPEED, SK_R * p.area(), F_STEADY)
+	p.aloft(&"sub", SK_AWAY)
 	Sfx.play(&"swing_heavy", 1.0, 1.1)
 	Sfx.play(&"cannon_far", 0.6, 1.8)
 	G.haptic(2)

@@ -1,89 +1,71 @@
-"""좀도둑: a bent little burglar on thin legs (the game draws the legs and swings the sack), a cap, a mask, somebody else's things."""
+"""좀도둑: a bent little burglar in a mask; his thin arms and legs, his cap and his sack hang on him by the game's springs."""
 from foebase import *
 
 J = [(0, 0), (.8, -.7), (-.7, .7)]
 
 
-def _guy(p, x, y, deg, v=0, grin=1, cap=0.0):
-    """him from the hip (x, y) up: one bent bean, a cloth over the eyes, a cap pulled down on it"""
+def _guy(p, v=0, face=0):
+    """him from the hip (0, 0) up, standing straight: one bent bean with a cloth over the eyes (cap, arms and legs are the game's)"""
     j, i = J[v]
-    q = dict(x=x, y=y, deg=deg)
     # the two ends of the knot fly behind his head
     for a in ([(-7, -33), (-13, -37 + i), (-19, -34.6)], [(-7, -32), (-13, -31), (-17.4, -26.6 + i)]):
-        ln(p, a, 4.4, head=.1, tail=.3, **q)
-    form(p, [(7, -1), (0, 1.2), (-7, -2), (-10.4 + j, -10), (-10.6, -20), (-10, -31), (-5, -40), (5, -44 + i), (15.6, -41.4), (21, -34), (20.6, -25.4), (15, -20), (9.4, -16.4), (9.4, -8)], **q)
-    form(p, [(-9.4, -35.4), (4, -38), (20.4, -36), (21.6, -30), (16.4, -26.6), (10.4, -28.6), (5, -26.4), (-1.6, -27.8), (-10, -30.4)], INK, 1.0, **q)
-    form(p, [(-10.6, -37 - cap), (-9, -45 - cap), (1, -50.6 - cap), (12.6, -49.4 - cap), (18.6, -43.6 - cap), (31, -40.4 - cap), (30.6, -36.6 - cap), (18, -37 - cap), (2, -39.4 - cap)], GRY, 3.2, (6,), **q)
-    ln(p, [(18, -43 - cap), (10, -42 - cap), (3, -43.4 - cap)], 2.4, head=.1, tail=.4, **q)
-    if grin == 1:
-        ln(p, [(7, -23), (12.4, -20.8 if deg < 20 else -21.4), (17.6, -24.4)], 2.7, head=.1, tail=.2, **q)
-    elif grin == 2:
-        form(p, [(5.6, -24), (12, -22.6), (18.6, -25.4), (17.6, -19), (12.4, -16.4), (7, -18)], WHT, 2.4, **q)
-        ln(p, [(7, -20.6), (12.4, -19.4), (17.6, -21.8)], 1.9, head=.05, tail=.05, **q)
-
-
-def _at(q, x, y):
-    a = math.radians(q["deg"])
-    return q["x"] + x * math.cos(a) - y * math.sin(a), q["y"] + x * math.sin(a) + y * math.cos(a)
-
-
-def _hand(p, x, y, r=3.7):
-    disc(p, x, y, r, WHT, 2.8)
-
-
-def _open(p, x, y):
-    """a hand that wants something"""
-    for a in (-.7, 0, .7):
-        ln(p, [(x, y), (x + 7 * math.cos(a), y + 7 * math.sin(a))], 3.2, head=.05, tail=.1)
-    _hand(p, x, y)
+        ln(p, a, 4.4, head=.1, tail=.3)
+    form(p, [(7, -1), (0, 1.2), (-7, -2), (-10.4 + j, -10), (-10.6, -20), (-10, -31), (-5, -40), (5, -44 + i), (15.6, -41.4), (21, -34), (20.6, -25.4), (15, -20), (9.4, -16.4), (9.4, -8)])
+    form(p, [(-9.4, -35.4), (4, -38), (20.4, -36), (21.6, -30), (16.4, -26.6), (10.4, -28.6), (5, -26.4), (-1.6, -27.8), (-10, -30.4)], INK, 1.0)
+    if face == 0:
+        ln(p, [(7, -23), (12.4, -20.8), (17.6, -24.4)], 2.7, head=.1, tail=.2)
+    elif face == 1:
+        form(p, [(5.6, -24), (12, -22.6), (18.6, -25.4), (17.6, -19), (12.4, -16.4), (7, -18)], WHT, 2.4)
+        ln(p, [(7, -20.6), (12.4, -19.4), (17.6, -21.8)], 1.9, head=.05, tail=.05)
+    else:
+        # his tongue hangs out of the front of him: he is bent double then, so that way is down
+        form(p, [(9.4, -22.8), (15, -24.4), (23.6, -21.6), (26.4, -17), (22, -13.6), (14.6, -16.6)], GRY, 2.8)
 
 
 def guy(f, v):
-    """0 on tiptoe, 1 runs, 2 snatches, 3 out of breath, 4 flat on his face"""
+    """0 he grins, 1 with all his teeth, 2 the tongue out"""
+    p = pg(74, 56, 221 + v * 5 + f * 11, 10)
+    _guy(p, v, f)
+    return p
+
+
+def cap(f, v):
+    """his cap: it lies on his head and no more than that (the page's middle = where it sits)"""
+    p = Page(132, 84, 236, (56, 58), 100)
+    form(p, [(-12.6, 1), (-11, -7), (-1, -12.6), (10.6, -11.4), (16.6, -5.6), (29, -2.4), (28.6, 1.4), (16, 1), (0, -1.4)], GRY, 3.2, (6,))
+    ln(p, [(16, -5), (8, -4), (1, -5.4)], 2.4, head=.1, tail=.4)
+    return p
+
+
+def hand(f, v):
+    """0 a paw, 1 a hand that wants something; the arm comes from the left"""
+    p = Page(48, 44, 246 + f, None, 100)
+    if f == 1:
+        for a in (-.75, 0, .75):
+            ln(p, [(0, 0), (7.6 * math.cos(a), 7.6 * math.sin(a))], 3.3, head=.05, tail=.1)
+    disc(p, 0, 0, 3.7, WHT, 2.8)
+    return p
+
+
+def flop(f, v):
+    """0 flat on his face, 1 where is he? (his legs are the game's)"""
     if f == 0:
-        p = pg(92, 80, 221 + v * 5)
-        _guy(p, -6, -13, 7, v)
-        # two paws held up in front of him: nobody hears a thing
-        d = J[v][1]
-        for pts, h in (([(-1, -22), (7, -12.6), (17, -17 + d)], (20.4, -13.6 + d)), ([(5, -24), (17, -21), (27, -31 - d)], (30.8, -28 - d))):
-            limb(p, pts, 4.2)
-            _hand(p, *h)
-    elif f == 1:
-        p = pg(100, 78, 241 + v * 5)
-        _guy(p, -13, -14, 24, v)
-        # one arm rows, the other one keeps the sack on his shoulder
-        limb(p, [(-2, -25), (6, -15), (17, -16)], 4.2)
-        _hand(p, 20, -16.6)
-    elif f == 2:
-        p = pg(124, 72, 251)
-        for pts, h in (([(4, -30), (24, -27), (40, -31)], (44, -31)), ):
-            limb(p, pts, 4.2)
-            _open(p, *h)
-        _guy(p, -17, -13, 42, 0, 2)
-        limb(p, [(-10, -17), (4, -6.6), (20, -7), (35, -13)], 4.2)
-        _open(p, 39, -13)
-    elif f == 3:
-        p = pg(100, 62, 261)
-        # hands on his knees, the tongue out, the cap about to fall
-        limb(p, [(2, -23), (8, -15), (3, -8)], 4.2)
-        _guy(p, -19, -15, 66, 0, 0, 1.6)
-        form(p, [(13, -13), (19, -13.6), (21, -6), (17, -2.6), (13, -5.4)], GRY, 2.8)
-        limb(p, [(-6, -20), (-1, -11), (-9, -6.4)], 4.2)
-        _hand(p, -9.6, -5.6)
-    else:
-        p = pg(116, 50, 271)
-        # face down, arms out, the feet have not landed yet
-        for a in ([(-22, -9), (-33, -10), (-37, -22)], [(-20, -7), (-31, -4), (-41, -13)]):
-            limb(p, a, 4.4)
-            ln(p, [a[-1], (a[-1][0] - 5, a[-1][1] - 3)], 4.2, head=.05, tail=.12)
-        form(p, [(28, -1.6), (4, -1), (-18, -1.4), (-25, -6), (-22, -13), (-8, -16.6), (6, -18), (14, -24), (25, -23.4), (32, -15), (32.6, -6)])
-        form(p, [(12, -20.6), (24, -20), (32.6, -13), (33, -5.6), (24, -8), (13, -14)], INK, 1.2)
-        form(p, [(6.6, -18.6), (9, -29), (20, -34), (30, -29), (33.6, -21), (43.6, -14), (41, -11), (30, -16.6), (18, -20)], GRY, 3.4, (6,))
-        ln(p, [(33, -21), (25, -21.6), (17, -24)], 2.5, head=.1, tail=.4)
+        p = pg(96, 34, 271)
+        form(p, [(28, -1.6), (4, -1), (-18, -1.4), (-25, -6), (-22, -13), (-8, -16.6), (6, -18), (12, -24.6), (22, -27.4), (31, -23.4), (34.6, -14), (33.6, -6)])
+        form(p, [(9.6, -22), (22, -21.4), (34.6, -13.6), (34.8, -5.6), (24, -8), (12, -14.6)], INK, 1.2)
         limb(p, [(12, -7), (24, -3.4), (36, -1.8)], 4.2)
         for a in (-.5, 0, .5):
             ln(p, [(39, -2.4), (39 + 6.4 * math.cos(a), -2.4 + 6 * math.sin(a) * .7)], 3.2, head=.05, tail=.1)
-        _hand(p, 38, -2.4)
+        disc(p, 38, -2.4, 3.7, WHT, 2.8)
+    else:
+        p = pg(92, 46, 276)
+        ln(p, [(4, -29), (-2, -33), (-8, -31)], 4.4, head=.1, tail=.3)
+        form(p, [(24, -4), (8, -1.4), (-18, -1.4), (-25, -6), (-22, -13), (-8, -16), (2, -19), (4.6, -28), (11, -36), (21, -39), (31, -35.4), (36, -27), (35, -18), (29, -12)])
+        form(p, [(4.4, -30.6), (18, -33), (34.6, -31), (36.6, -25), (31, -21.6), (25, -23.6), (19.6, -21.4), (12, -22.8), (4, -25)], INK, 1.0)
+        ln(p, [(20, -15.6), (25, -18), (30.4, -16)], 2.7, head=.1, tail=.2)
+        for x, y in ((12, -8), (3, -7)):
+            limb(p, [(x, y), (x + 12, -4), (x + 24, -1.8)], 4.2)
+            disc(p, x + 26, -2.6, 3.7, WHT, 2.8)
     return p
 
 
@@ -116,6 +98,5 @@ def star(f, v):
     return p
 
 
-BOOK = {"thief": (guy, 1, 2, False), "thief_run": (lambda f, v: guy(1, v), 1, 2, False), "thief_grab": (lambda f, v: guy(2, v), 1, 1, False),
-        "thief_pant": (lambda f, v: guy(3, v), 1, 1, False), "thief_flop": (lambda f, v: guy(4, v), 1, 1, False),
+BOOK = {"thief": (guy, 3, 2, False), "thief_cap": (cap, 1, 1, False), "thief_hand": (hand, 2, 1, False), "thief_flop": (flop, 2, 1, False),
         "thief_sack": (sack, 2, 1, False), "thief_star": (star, 2, 1, False)}

@@ -186,6 +186,12 @@ func draw_body() -> void:
 
 
 ## Called before damage is applied: guards may scale h.amount and set h.blocked.
+## Is a red area of his on the floor right now, or is he rushing down his own? (공격 막고 치기 and whoever else asks; a kind that throws
+## what falls on its circle, or shares one warning with its mates, says so itself.)
+func warning() -> bool:
+	return lane_on or not telegraphs.is_empty()
+
+
 func modify_hit(_h: Hit) -> void:
 	pass
 
@@ -321,9 +327,9 @@ var _own_n: int = -9                # the tick it last walked (a body that stood
 
 ## EVERY step a body takes on its own feet: `want` = px/s. It gathers speed and turns in a curve instead of jumping to both.
 func go(want: Vector2, dt: float) -> void:
-	if G.frame - _own_n > 1 or G.frame < _own_n:
+	if G.ticks - _own_n > 1 or G.ticks < _own_n:
 		_own_v = Vector2.ZERO
-	_own_n = G.frame
+	_own_n = G.ticks
 	_own_v += (want - _own_v).limit_length(WALK_ACC * dt)
 	position += _own_v * dt
 
@@ -436,8 +442,8 @@ func ring_move(ring: float, back: float = 0.0) -> Vector2:
 	var n := v / d
 	# who stands on its side of the hero is looked up every RING_EVERY-th step only (each body on a step of
 	# its own), so a waiting crowd costs a fraction of one separate() pass
-	if (G.frame + seed_id) % RING_EVERY == 0 or G.frame - _slide_frame > RING_EVERY:
-		_slide_frame = G.frame
+	if (G.ticks + seed_id) % RING_EVERY == 0 or G.ticks - _slide_frame > RING_EVERY:
+		_slide_frame = G.ticks
 		_slide = 0.0
 		for o: Enemy in world.enemies:
 			if o == self or o.dead or o.posted:
@@ -587,6 +593,31 @@ func keep() -> Dictionary:
 
 func take_back(_d: Dictionary) -> void:
 	pass
+
+
+## For keep() and take_back(): what comes AFTER a blow — a recovery, an open moment — goes on where it was, with the turn it still
+## holds. (A state that leads up to a blow is never kept: a warning begun anew must be seen from its start.)
+func keep_after(d: Dictionary, states: Array[StringName]) -> void:
+	if state in states:
+		d["after"] = [state, st, token, token_ranged, token_charge]
+
+
+func back_after(d: Dictionary) -> void:
+	if not (d.get("after") is Array):
+		return
+	var a: Array = d["after"]
+	set_state(StringName(String(a[0])))
+	st = float(a[1])
+	token = bool(a[2])
+	token_ranged = bool(a[3])
+	token_charge = bool(a[4])
+	token_spent = token
+
+
+## It has begun an attack that has not come down yet: it holds the turn and its warning has not fired, or its body is on the way.
+## A run left now and taken up again has it stand there and ask first (FightSave).
+func mid_attack() -> bool:
+	return lane_on or (token and not token_spent)
 
 
 func windup_mul() -> float:
@@ -858,14 +889,15 @@ func flinch(dur: float = FLINCH_TIME) -> void:
 ## fade), it is squashed along the hit and springs back, and it is knocked away with a snap —
 ## bigger bodies slide less, elites half, bosses and armoured ones not at all.
 func apply_hit(h: Hit) -> void:
-	if plating > 0 and h.src != &"dot":
+	if plating > 0 and h.src != &"dot" and not h.settled:
 		h.amount *= 0.6
 		plating -= 1
 		if plating == 0:
 			G.fx.shards(chest(), 6, Pal.DARK)
 			G.fx.text(chest() + Vector2(0, -30), "강철 파괴", Pal.DARK, 20)
-	if banner_buffed() and h.src != &"dot":
+	if banner_buffed() and h.src != &"dot" and not h.settled:
 		h.amount *= 0.8
+	Tally.hit(h, self, minf(h.amount, hp))
 	hp -= h.amount
 	last_hit = h
 	hp_bar_until = G.t + 2.5
@@ -931,7 +963,7 @@ func apply_hit(h: Hit) -> void:
 			lh = 0.0
 		else:
 			k *= clampf(20.0 / maxf(radius, 1.0), 0.6, 1.2)
-			if is_elite:
+			if big():
 				k *= 0.5
 			if lh <= 0.0 and k >= 30.0 and hp > 0.0:
 				lh = minf(k * 0.22, 22.0)     # a real blow takes the feet off the floor for a moment

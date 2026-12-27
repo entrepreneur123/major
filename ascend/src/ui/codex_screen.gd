@@ -66,7 +66,8 @@ var _tile_names := PackedStringArray() # ... and the name itself (cut with … w
 var _extra: Array[Dictionary] = []     # job tab: the closed tiles after the jobs
 var _max: Vector3 = Vector3.ONE        # the roster's highest hp / dmg / speed (the bars' scale)
 var _rows: Array[Dictionary] = []      # the open page, laid out
-var _cut: int = 0                      # rows the open page had no room for (a probe reads it)
+var _sheet: DragSheet = null           # ... on a sheet the finger drags when it is longer than the room for it
+var _touch: int = 0                    # the finger that is touching just now
 var _stage_r := Rect2()                # the page's picture
 var _big: Enemy = null                 # the page's enemy figure
 var _legend_at := Vector2.ZERO
@@ -128,6 +129,7 @@ func setup(tab: int = ENEMY) -> void:
 	_b_prev = add_button(&"prev", "‹")
 	_b_list = add_button(&"list", "목록")
 	_b_next = add_button(&"next", "›")
+	_sheet = DragSheet.make(self, _draw_words)
 	_sync()
 
 
@@ -225,6 +227,7 @@ func layout() -> void:
 	_tile_fs.clear()
 	_tile_names.clear()
 	_pages = 1
+	_sheet.visible = _page >= 0
 	if _page >= 0:
 		_lay_page(x, _head_at.y + UiKit.T_TITLE + 22.0, w, grid_bottom)
 	elif _tab == ENEMY:
@@ -334,11 +337,11 @@ func _add_lines(y: float, s: String, width: float, col: Color, x_off: float = 0.
 
 
 ## 한도: where a card or a job ends, one line each behind a dot.
-func _add_limits(y: float, limits: Array[String], width: float) -> float:
+func _add_limits(y: float, limits: Array[String], width: float, head: String = "한도") -> float:
 	if limits.is_empty():
 		return y
 	y += 8.0
-	_add("head", y, {"s": "한도"})
+	_add("head", y, {"s": head})
 	y += LINE_H + 2.0
 	for s: String in limits:
 		_add("dot", y, {})
@@ -435,6 +438,8 @@ func _lay_page(x: float, top: float, w: float, bottom: float) -> void:
 			for s2: String in job.awaken_lines():
 				y = _add_lines(y, s2, inner, UiKit.TEXT2)
 			y = _add_limits(y, CardLimits.of("awaken:%s" % jid), inner)
+			for form: Dictionary in job.awaken_forms():
+				y = _add_limits(y, CardLimits.of("awaken:%s:%s" % [jid, form.id]), inner, "%s의 한도" % form.title)
 			y += 14.0
 		var left: Array[Dictionary] = job.legacies()
 		if not left.is_empty():
@@ -442,16 +447,15 @@ func _lay_page(x: float, top: float, w: float, bottom: float) -> void:
 			y += LINE_H + 2.0
 			for e: Dictionary in left:
 				y = _add_lines(y, "%s: %s" % [String(e.get("name", "")), String(e.get("desc", ""))], inner, UiKit.TEXT2)
-	# the picture takes what the words leave (and the words lose their last blocks on a short screen)
-	var words := y
-	var pic := clampf(bottom - top - words - 26.0, 150.0, 300.0 if _tab == AUG else 400.0)
-	_cut = 0
-	while not _rows.is_empty() and top + pic + 26.0 + float(_rows[_rows.size() - 1].y) + LINE_H > bottom:
-		_rows.pop_back()
-		_cut += 1
+	# the picture takes what the words leave; words that are too long for that are dragged up under it
+	var room := bottom - top - 14.0
+	var words := y + 12.0
+	var pic := clampf(room - words, 210.0, 300.0 if _tab == AUG else 400.0)
+	if room - words < 210.0 and room - words >= 150.0:
+		pic = room - words
 	_stage_r = Rect2(x, top, w, pic)
-	for row in _rows:
-		row.y = float(row.y) + top + pic + 26.0
+	_sheet.to_top()
+	_sheet.lay(Rect2(x, top + pic + 14.0, w, room - pic), words + (24.0 if words > room - pic else 0.0))
 	if _tab == ENEMY:
 		_big = _make_fig(_kinds[_page], _page)
 		if _big != null:
@@ -474,8 +478,38 @@ func _open_page(i: int) -> void:
 	touch_anim(0.3)
 
 
+func tick(dt: float) -> void:
+	var miss := Brush.missed
+	super.tick(dt)
+	if miss:
+		_sheet.again()
+	if _sheet.run(dt):
+		touch_anim(0.05)
+
+
+func touch(index: int, pos: Vector2, pressed: bool) -> void:
+	_touch = index
+	if _sheet.holds(index) and not pressed:
+		_sheet.let_go(pos)
+		return
+	super.touch(index, pos, pressed)
+
+
+func drag(index: int, pos: Vector2) -> void:
+	if _sheet.drag(index, pos):
+		touch_anim(0.05)
+	else:
+		super.drag(index, pos)
+
+
+func release_all() -> void:
+	super.release_all()
+	_sheet.drop()
+
+
 func tapped(pos: Vector2) -> void:
 	if _page >= 0:
+		_sheet.grab(_touch, pos)
 		return
 	for i in _tiles.size():
 		if not _tiles[i].has_point(pos):
@@ -625,8 +659,6 @@ func _draw_jobs() -> void:
 
 
 func _draw_page() -> void:
-	var x := _col.x + PAGE_PAD
-	var right := _col.x + _col.y - PAGE_PAD
 	var grade := Rarity.COMMON
 	var card: Dictionary = {}
 	if _tab == JOB:
@@ -658,40 +690,49 @@ func _draw_page() -> void:
 			UiKit.text(self, feet.x + dx, _stage_r.end.y - 32.0, "각성", UiKit.T_CAP, UiKit.GREY, false, UiKit.C)
 		else:
 			CardArt.figure(self, jid, feet, s, t)
+	_sheet.draw_bar(self)
+
+
+## The words of the open page, on their sheet.
+func _draw_words(ci: CanvasItem) -> void:
+	if _page < 0:
+		return
+	var x := PAGE_PAD
+	var right := _col.y - PAGE_PAD
 	for row in _rows:
-		var y := float(row.y)
+		var y := float(row.y) + 12.0
 		match String(row.k):
 			"name":
 				var s2 := String(row.s)
 				var nfs := int(row.get("fs", UiKit.T_NAME))
-				UiKit.text(self, x, y, s2, nfs, UiKit.INK, false)
+				UiKit.text(ci, x, y, s2, nfs, UiKit.INK, false)
 				var nx := x + UiKit.tw(s2, nfs, false) + 14.0
 				if row.has("rarity"):
-					Rarity.chip(self, nx, y + 6.0, int(row.rarity), 22)
+					Rarity.chip(ci, nx, y + 6.0, int(row.rarity), 22)
 				elif row.has("chip"):
 					var cs := String(row.chip)
 					var cw := UiKit.tw(cs, 22, false) + 24.0
-					Ink.rrect(self, Rect2(nx, y + 6.0, cw, 34.0), 17.0, UiKit.FAINT)
-					UiKit.text(self, nx + cw * 0.5, y + 11.0, cs, 22, UiKit.TEXT2, false, UiKit.C)
+					Ink.rrect(ci, Rect2(nx, y + 6.0, cw, 34.0), 17.0, UiKit.FAINT)
+					UiKit.text(ci, nx + cw * 0.5, y + 11.0, cs, 22, UiKit.TEXT2, false, UiKit.C)
 			"text":
-				UiKit.text(self, x + float(row.x), y, String(row.s), UiKit.T_CAP, row.col, false)
+				UiKit.text(ci, x + float(row.x), y, String(row.s), UiKit.T_CAP, row.col, false)
 			"dot":
-				Ink.disc(self, Vector2(x + 6.0, y + float(UiKit.T_CAP) * 0.62), 3.5, UiKit.INK)
+				Ink.disc(ci, Vector2(x + 6.0, y + float(UiKit.T_CAP) * 0.62), 3.5, UiKit.INK)
 			"body":
-				UiKit.text(self, x + float(row.get("x", 0.0)), y, String(row.s), UiKit.T_BODY, UiKit.INK, false)
+				UiKit.text(ci, x + float(row.get("x", 0.0)), y, String(row.s), UiKit.T_BODY, UiKit.INK, false)
 			"grade":
-				Rarity.chip(self, x, y + 3.0, int(row.g), 20)
+				Rarity.chip(ci, x, y + 3.0, int(row.g), 20)
 			"head":
-				UiKit.text(self, x, y, String(row.s), UiKit.T_CAP, UiKit.INK, true)
+				UiKit.text(ci, x, y, String(row.s), UiKit.T_CAP, UiKit.INK, true)
 				if row.has("icon") and StringName(row.icon) != &"":
-					SkillIcons.draw(self, StringName(row.icon), Rect2(right - 44.0, y - 12.0, 44.0, 44.0), row.accent)
+					SkillIcons.draw(ci, StringName(row.icon), Rect2(right - 44.0, y - 12.0, 44.0, 44.0), row.accent)
 			"bar":
-				UiKit.text(self, x, y + 2.0, String(row.label), UiKit.T_CAP, UiKit.GREY, false)
+				UiKit.text(ci, x, y + 2.0, String(row.label), UiKit.T_CAP, UiKit.GREY, false)
 				var bx := x + 130.0
 				var bw := right - bx - 76.0
-				Ink.rrect(self, Rect2(bx, y + 8.0, bw, 12.0), 6.0, UiKit.FAINT)
-				Ink.rrect(self, Rect2(bx, y + 8.0, maxf(12.0, bw * clampf(float(row.v) / maxf(float(row.max), 1.0), 0.0, 1.0)), 12.0), 6.0, UiKit.INK)
-				UiKit.text(self, right, y + 2.0, str(int(round(float(row.v)))), UiKit.T_CAP, UiKit.INK, false, UiKit.R)
+				Ink.rrect(ci, Rect2(bx, y + 8.0, bw, 12.0), 6.0, UiKit.FAINT)
+				Ink.rrect(ci, Rect2(bx, y + 8.0, maxf(12.0, bw * clampf(float(row.v) / maxf(float(row.max), 1.0), 0.0, 1.0)), 12.0), 6.0, UiKit.INK)
+				UiKit.text(ci, right, y + 2.0, str(int(round(float(row.v)))), UiKit.T_CAP, UiKit.INK, false, UiKit.R)
 			"kv":
 				var cells: Array = row.cells
 				var cw2 := (right - x) / 3.0
@@ -699,5 +740,5 @@ func _draw_page() -> void:
 					var cx := x + cw2 * float(i % 3)
 					var cy := y + 34.0 * float(i / 3)
 					var cr := cx + cw2 - (0.0 if i % 3 == 2 else 22.0)
-					UiKit.text(self, cx, cy, String(cells[i][0]), UiKit.T_CAP, UiKit.GREY, false)
-					UiKit.text(self, cr, cy, String(cells[i][1]), UiKit.T_CAP, UiKit.INK, false, UiKit.R)
+					UiKit.text(ci, cx, cy, String(cells[i][0]), UiKit.T_CAP, UiKit.GREY, false)
+					UiKit.text(ci, cr, cy, String(cells[i][1]), UiKit.T_CAP, UiKit.INK, false, UiKit.R)

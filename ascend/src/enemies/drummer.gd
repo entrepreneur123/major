@@ -516,3 +516,23 @@ func _feet(walks: bool, flies: bool, dt: float) -> void:
 			_ft[i] = home + off * exp(-24.0 * dt)
 			if off.length_squared() < 0.6 * k:
 				_free = -1
+
+
+# ---- a run left and taken up again (Enemy.keep) ----
+
+const KEPT: Array[StringName] = [&"_pace"]
+const KEPT_T: Array[StringName] = [&"rest_until", &"_next_at"]            # (moments)
+
+
+func keep() -> Dictionary:
+	var d := FightSave.take(self, KEPT, KEPT_T)
+	return d
+
+
+func take_back(d: Dictionary) -> void:
+	FightSave.give(d, self, KEPT, KEPT_T)
+
+
+## Between his two stamps he owes the second one.
+func mid_attack() -> bool:
+	return super.mid_attack() or state == &"lift" or state == &"second"

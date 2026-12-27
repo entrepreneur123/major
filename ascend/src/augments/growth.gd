@@ -28,6 +28,8 @@ const BOSS_STEPS_PER_HIT := 3       # one hit never counts as more than this man
 const HEAL_PER_SEC := 0.01          # kill_heal budget: fraction of max HP per second
 const DECAY := 0.5                  # the meter keeps this much of itself at every stage start
 const METER_MIN := 30.0             # damage (in ATK) the meter needs before it says anything
+const KEPT: Array[StringName] = [&"basic", &"skill", &"proc", &"dash", &"crit", &"big", &"total", &"hurt", &"takedowns", &"swings",
+	&"heal_sec", &"heal_used"]          # (a run taken up again: Player.keep)
 const FIT_UNKNOWN := 0.3
 const FIT_MARK := 0.6               # a card whose fit is at least this fits the build
 
@@ -144,6 +146,12 @@ static func attach(p: Player) -> State:
 	p.on(&"update", on_run, OWNER)
 	p.on(&"hurt", on_hurt, OWNER)
 	p.on(&"stage_start", on_stage, OWNER)
+	p.keep(&"growth", func() -> Dictionary:
+		var d := FightSave.take(st, KEPT)
+		d["boss"] = FightSave.nums(st.boss_acc)
+		return d, func(d: Dictionary) -> void:
+		FightSave.give(d, st, KEPT)
+		st.boss_acc = FightSave.ids(d.get("boss", {})))
 	return st
 
 

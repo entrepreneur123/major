@@ -167,6 +167,10 @@ func _fire_shell(i: int) -> void:
 	_air.append([tele, _fx_launch(at)])
 
 
+func warning() -> bool:
+	return super() or not _air.is_empty()
+
+
 ## Dug in, it cannot do anything else while it waits: among the shooters its salvo goes first.
 func bid_bonus() -> float:
 	return 2.0
@@ -604,3 +608,22 @@ static func _shell_look() -> Callable:
 		var g := (pr.lob_to - pr.lob_from) / maxf(pr.lob_dur, 0.01)
 		var nose := Vector2(g.x, g.y - 4.0 * pr.lob_h * (1.0 - 2.0 * u) / maxf(pr.lob_dur, 0.01)).normalized()
 		Projectile.clot(pr, c, nose, 11.0, 34.0)
+
+
+# ---- a run left and taken up again (Enemy.keep) ----
+
+const KEPT: Array[StringName] = [&"_deployed", &"_packing", &"_dep", &"_settle", &"_still", &"_lost"]
+const KEPT_T: Array[StringName] = [&"_next_salvo"]            # (moments)
+
+
+func keep() -> Dictionary:
+	var d := FightSave.take(self, KEPT, KEPT_T)
+	keep_after(d, [&"deploy"])
+	if state == &"salvo" or not _air.is_empty():
+		d["_next_salvo"] = 0.0           # shells still in the tube or in the air: it fires them again
+	return d
+
+
+func take_back(d: Dictionary) -> void:
+	FightSave.give(d, self, KEPT, KEPT_T)
+	back_after(d)

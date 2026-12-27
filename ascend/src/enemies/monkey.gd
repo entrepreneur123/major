@@ -807,3 +807,26 @@ func _fx_lane(ci: CanvasItem, _u: float) -> void:
 		Ink.seg(ci, a, b, LANE_W - 5.0, Pal.tint(Pal.DANGER, 0.14))
 		Ink.disc(ci, a, LANE_W * 0.5 - 2.5, Pal.tint(Pal.DANGER, 0.14))
 	Telegraph.paint_run(ci, _ban.position, a if _ban.back else b, LANE_W)
+
+
+# ---- a run left and taken up again (Enemy.keep) ----
+
+const KEPT: Array[StringName] = [&"_side", &"_has"]
+const KEPT_T: Array[StringName] = [&"_ready_at"]            # (moments)
+
+
+func keep() -> Dictionary:
+	var d := FightSave.take(self, KEPT, KEPT_T)
+	keep_after(d, [&"catch", &"pull"])
+	if _out():
+		d["_has"] = true                     # it was in the air: it is in his hand again, and he throws it again
+	return d
+
+
+func take_back(d: Dictionary) -> void:
+	FightSave.give(d, self, KEPT, KEPT_T)
+	back_after(d)
+
+
+func mid_attack() -> bool:
+	return super.mid_attack() or _out()

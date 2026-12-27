@@ -460,8 +460,11 @@ func _build_actions() -> void:
 func _car_action(act_id: StringName, legs: int) -> Dictionary:
 	var stop := T_GO + T_RIDE * float(legs) + T_TURN * float(legs - 1)
 	var dur := stop + T_OUT
+	var strikes: Array = []
+	for i in legs * 4:                     # he runs them over all along the way: four parts of every stretch
+		strikes.append((T_GO + T_RIDE * (float(i) + 0.8) / 4.0 + T_TURN * float(i / 4)) / dur)
 	return {
-		"id": act_id, "kind": &"skill", "dur": dur, "aspd": false, "pose_fn": _car_pose, "move": 0.0, "legs": false, "plant": false,
+		"id": act_id, "kind": &"skill", "dur": dur, "aspd": false, "strikes": strikes, "pose_fn": _car_pose, "move": 0.0, "legs": false, "plant": false,
 		"aim": "keep", "aim_pose": 0.0, "blend": 0.034, "cancel": 0.9, "legs_n": legs,
 		"iframes": [T_CAR / dur, (stop + T_OUT * 0.5) / dur], "armor": [0.0, 1.0],
 		"on_start": _car_start, "on_update": _car_update, "on_end": _car_end,
@@ -485,6 +488,7 @@ func equip(p: Player) -> void:
 	p.on(&"hurt", _on_hurt, &"job")
 	p.on(&"stage_start", _on_stage, &"job")
 	p.keep(&"driver_gear", _gear_left, _set_gear_back)
+	p.keep_vars(&"driver_roll", self, [&"_up_t", &"_still_t", &"_down_t"])
 
 
 func basic(_p: Player, step: int) -> Dictionary:
@@ -635,7 +639,7 @@ func card_lines() -> Array[String]:
 
 
 func awaken_lines() -> Array[String]:
-	return ["타이어가 커져서 더 넓게 맞힌다", "굴린 타이어가 돌아올 때도 똑같이 세다", "차가 갔다가 돌아온다. 갈 때마다 260%"]
+	return ["타이어가 커져서 더 넓게 맞힌다", "굴린 타이어가 돌아올 때도 똑같이 세다", "차가 갔다가 돌아온다. 오갈 때 260%씩"]
 
 
 # --- 속도 붙이기 ------------------------------------------------------------------------------------------------
@@ -716,6 +720,11 @@ func _on_stage(_stage: int) -> void:
 
 
 # --- basics ---------------------------------------------------------------------------------------------------
+
+## He starts to swing from as far as he now reaches.
+func engage() -> float:
+	return engage_range * _reach(0) / REACH[0]
+
 
 func _reach(step: int) -> float:
 	return REACH[step] * (1.0 + (TR_WIDE if has_trait(&"wide") and _gear >= _top() else 0.0)) * (AWAKE_REACH if awakened else 1.0)
@@ -1232,7 +1241,7 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"refund", "name": "여럿 치면 충전", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
 			"desc": "차로 4명을 칠 때마다 스킬 쿨 -1초",
-			"detail": "3명만 쳤으면 다음 돌진에 이어서 센다. 각성 뒤에는 갈 때와 올 때를 따로 센다.",
+			"detail": "3명만 쳤으면 다음 돌진에 이어서 센다. 각성 뒤에는 갈 때와 올 때 친 수를 합쳐서 센다.",
 		},
 	]
 
@@ -1278,10 +1287,12 @@ func _legacy_on(p: Player, which: StringName) -> void:
 			p.on(&"hurt", _on_hurt, &"legacy_driver_gear")
 			p.on(&"draw_back", _draw_speed, &"legacy_driver_gear")
 			p.keep(&"driver_gear", _gear_left, _set_gear_back)
+			p.keep_vars(&"driver_roll", self, [&"_up_t", &"_still_t", &"_down_t"])
 		&"tyre":
 			_leg_n = 0
 			p.off_owner(&"legacy_driver_roll")
 			p.on(&"basic_swing", _leg_swing, &"legacy_driver_roll")
+			p.keep_vars(&"driver_tyre", self, [&"_leg_n"])
 		&"car":
 			p.off_owner(&"legacy_driver_car")
 			p.on(&"draw_back", _leg_car_back, &"legacy_driver_car")

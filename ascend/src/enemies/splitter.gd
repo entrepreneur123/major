@@ -360,3 +360,20 @@ func draw_glow(ci: CanvasItem) -> void:
 	if state == &"swell" and dying_t < 0.0:
 		var f := clampf(st / SWELL_TIME, 0.0, 1.0)
 		Ink.glow(ci, Vector2(0.0, -24.0), 60.0, Pal.a(Pal.DANGER, 0.45 * f))
+
+
+# ---- a run left and taken up again (Enemy.keep) ----
+
+const KEPT: Array[StringName] = []
+const KEPT_T: Array[StringName] = []            # (moments)
+
+
+func keep() -> Dictionary:
+	var d := FightSave.take(self, KEPT, KEPT_T)
+	keep_after(d, [&"flat"])
+	return d
+
+
+func take_back(d: Dictionary) -> void:
+	FightSave.give(d, self, KEPT, KEPT_T)
+	back_after(d)

@@ -399,12 +399,14 @@ func _build_actions() -> void:
 		"armor": [0.0, 0.62], "cancel": 0.72, "blend": 0.034, "lunge": {"from": 0.45, "to": SK_T - 0.005, "dist": 46.0, "stop": 42.0},
 		"on_start": _big_start,
 		"events": [{"t": SK_T - 0.03, "fn": _snd_big}, {"t": SK_T, "fn": _big_hit}],
+		"strikes": [SK_T],
 	}
 	_act_big2 = {
 		"id": &"knight_big", "kind": &"skill", "dur": SK2_DUR, "aspd": false, "clip": C_BIG2, "move": 0.0, "aim_range": 250.0, "aim_pose": 0.35, "aim_back": 0.0,
 		"armor": [0.0, 0.78], "cancel": 0.84, "blend": 0.034, "lunge": {"from": 0.35, "to": SK2_T1, "dist": 46.0, "stop": 42.0},
 		"on_start": _big_start,
 		"events": [{"t": SK2_T1 - 0.025, "fn": _snd_big}, {"t": SK2_T1, "fn": _big_hit}, {"t": SK2_T2 - 0.03, "fn": _snd_big}, {"t": SK2_T2, "fn": _big_hit2}],
+		"strikes": [SK2_T1, SK2_T2],
 	}
 
 
@@ -416,6 +418,7 @@ func equip(p: Player) -> void:
 	p.on(&"pre_hurt", _on_pre_hurt, &"job")
 	p.on(&"pre_hit", _on_pre_hit, &"job")
 	p.keep(&"knight_shield", _wait_left, _set_wait)
+	p.keep_vars(&"knight_bonus", self, [&"_bonus_key"], [&"_bonus_until"])
 
 
 func basic(_p: Player, step: int) -> Dictionary:
@@ -638,7 +641,7 @@ func _shock(p: Player) -> void:
 ## The first blow after a stopped hit is harder: the whole swing (or the whole cast), not only its first
 ## target.
 func _on_pre_hit(h: Hit, _e: Enemy) -> void:
-	if h.echo or not h.is_direct():
+	if h.echo or not h.is_direct() or h.src == &"dash":      # (달리며 베기 comes by itself: it does not use the blow up)
 		return
 	var key := h.swing_id * 2 if h.src == &"basic" else h.cast_id * 2 + 1
 	if _bonus_until > 0.0:
@@ -649,6 +652,8 @@ func _on_pre_hit(h: Hit, _e: Enemy) -> void:
 	var k := 1.0 + (TR_BONUS if has_trait(&"counter") else BONUS)
 	h.mult *= k
 	h.flat *= k
+	Tally.more(h, Tally.OWN, 1.0 + BONUS)
+	Tally.more(h, &"trait:knight:counter", k / (1.0 + BONUS))
 	h.accent = Pal.KNIGHT
 
 
@@ -674,6 +679,7 @@ func _bash_hit(p: Player) -> void:
 	var stun := BASH_STUN + (TR_BASH_STUN if up else 0.0)
 	_fx_bash(p, _reach(2) * p.area())
 	var h := Hit.make(&"basic", mult, &"heavy").with_tag(&"knight_3").with_knock(BASH_KNOCK).with_stun(stun)
+	Tally.made(h, &"trait:knight:bash", mult / MULT[2])
 	p.melee(h, _reach(2), HALF[2])
 	if awakened:
 		p.world.defer(0.06, _wave.bind(p, p.position, p.aim, h.swing_id))
@@ -688,6 +694,7 @@ func _wave(p: Player, from: Vector2, dir: Vector2, sid: int) -> void:
 	_fx_wave(a, b, dir)
 	Sfx.play(&"thrust", 0.7, 0.7)
 	var h := Hit.make(&"basic", WAVE_MULT * (1.0 + (TR_BASH if has_trait(&"bash") else 0.0)), &"medium").with_tag(&"knight_wave").with_knock(40.0).with_origin(from).with_dir(dir)
+	Tally.made(h, &"trait:knight:bash", h.mult / WAVE_MULT)
 	h.swing_id = sid
 	h.melee = false
 	p.world.strike_capsule(a, b, WAVE_HALF * p.area(), h)
@@ -717,10 +724,13 @@ func _big_hit2(p: Player) -> void:
 
 func _big_strike(p: Player, reach: float, mult: float, way: float, knock: float) -> void:
 	var r := reach * p.area()
-	if has_trait(&"single") and p.world.enemies_in_sector(p.position, r, p.aim, deg_to_rad(SK_HALF)).size() == 1:
+	var alone := has_trait(&"single") and p.world.enemies_in_sector(p.position, r, p.aim, deg_to_rad(SK_HALF)).size() == 1
+	if alone:
 		mult *= 1.0 + TR_SINGLE
 	_fx_big(p, r, way)
-	p.melee(Hit.make(&"skill", mult, &"skill").with_tag(&"knight_big").with_knock(knock, minf(knock * 0.4, 30.0)).with_accent(Pal.KNIGHT), reach, SK_HALF)
+	var h := Hit.make(&"skill", mult, &"skill").with_tag(&"knight_big").with_knock(knock, minf(knock * 0.4, 30.0)).with_accent(Pal.KNIGHT)
+	Tally.made(h, &"trait:knight:single", 1.0 + TR_SINGLE if alone else 1.0)
+	p.melee(h, reach, SK_HALF)
 
 
 # --- awakening -------------------------------------------------------------------------------------------------
@@ -902,6 +912,7 @@ func _legacy_on(p: Player, which: StringName) -> void:
 			_leg_n = 0
 			p.off_owner(&"legacy_knight_bash")
 			p.on(&"basic_swing", _leg_swing, &"legacy_knight_bash")
+			p.keep_vars(&"knight_bash", self, [&"_leg_n"])
 		&"cut":
 			p.set_sub_skill("크게 베기", LEG_CUT_CD, _leg_cut_cast, &"sub_cut")
 
@@ -956,6 +967,7 @@ func _leg_cut_cast(p: Player) -> Dictionary:
 		"id": &"knight_sub_cut", "kind": &"sub", "dur": LEG_CUT_DUR, "aspd": false, "clip": _leg_clip, "move": 0.3, "legs": false,
 		"aim_range": 220.0, "aim_pose": 0.3, "cancel": 0.72, "lunge": {"from": 0.36, "to": LEG_CUT_T, "dist": 40.0, "stop": 42.0},
 		"events": [{"t": LEG_CUT_T - 0.04, "fn": _snd_big}, {"t": LEG_CUT_T, "fn": _leg_cut_hit}],
+		"strikes": [LEG_CUT_T],
 	}
 
 

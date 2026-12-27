@@ -1,0 +1,124 @@
+class_name DragSheet
+extends Control
+## A window onto a sheet that may be taller than it is: the finger drags the sheet, let go it runs on, a tap that moved
+## nothing is a tap. The sheet is moved, not drawn again. It takes no input of its own: its screen hands the touches on.
+##
+##   var sheet := DragSheet.make(self, _draw_rows)      _draw_rows(ci: CanvasItem), from (0, 0)
+##   sheet.lay(rect, height)                            where the window is, how tall the sheet
+##   UiScreen.touch / tapped / drag / tick              → let_go / grab / drag / run
+
+const DRAG := 12.0                    # a finger that went further than this drags, it does not tap
+const SLOW := 4.2                     # how soon a sheet that was let go comes to rest
+
+var x: float = 0.0                    # how far down he is, px
+var x_max: float = 0.0
+var _v: float = 0.0                   # ... and how fast it still runs
+var _finger: int = -1
+var _from := Vector2.ZERO
+var _last: float = 0.0
+var _far: bool = false
+var _face: Face = null
+
+
+class Face extends Control:
+	var words := Callable()
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		material = Ink.mat()
+
+	func _draw() -> void:
+		words.call(self)
+
+
+static func make(on: Control, words: Callable) -> DragSheet:
+	var s := DragSheet.new()
+	s.clip_contents = true
+	s.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	s._face = Face.new()
+	s._face.words = words
+	s.add_child(s._face)
+	on.add_child(s)
+	return s
+
+
+func lay(r: Rect2, tall: float) -> void:
+	position = r.position
+	size = r.size
+	_face.size = Vector2(r.size.x, tall)
+	x_max = maxf(0.0, tall - r.size.y)
+	_put(clampf(x, 0.0, x_max))
+	_face.queue_redraw()
+
+
+func again() -> void:
+	_face.queue_redraw()
+
+
+func to_top() -> void:
+	_v = 0.0
+	_finger = -1
+	_put(0.0)
+
+
+func _put(to: float) -> void:
+	x = to
+	_face.position.y = -x
+
+
+## A finger that hit no button. True: it is on the sheet, and holds it from now on.
+func grab(index: int, pos: Vector2) -> bool:
+	if _finger >= 0 or not Rect2(position, size).has_point(pos):
+		return false
+	_v = 0.0
+	_far = false
+	_from = pos
+	_last = pos.y
+	_finger = index
+	return true
+
+
+## True: this is the finger that holds it.
+func drag(index: int, pos: Vector2) -> bool:
+	if index != _finger:
+		return false
+	if _far or pos.distance_to(_from) >= DRAG:
+		_far = true
+		var by := _last - pos.y
+		_last = pos.y
+		_v = lerpf(_v, by * 60.0, 0.5)
+		_put(clampf(x + by, 0.0, x_max))
+	return true
+
+
+func holds(index: int) -> bool:
+	return index >= 0 and index == _finger
+
+
+## The finger is gone. ≥ 0: it was a tap, that far down the sheet.
+func let_go(pos: Vector2) -> float:
+	_finger = -1
+	if _far:
+		return -1.0
+	_v = 0.0
+	return pos.y - position.y + x
+
+
+func drop() -> void:
+	_finger = -1
+
+
+## Let go it runs on. True while it does.
+func run(dt: float) -> bool:
+	if _finger >= 0 or absf(_v) <= 4.0:
+		return false
+	_put(clampf(x + _v * dt, 0.0, x_max))
+	_v = 0.0 if x <= 0.0 or x >= x_max else _v * exp(-SLOW * dt)
+	return true
+
+
+## Beside a sheet that goes on: where he is in it.
+func draw_bar(ci: CanvasItem) -> void:
+	if x_max > 0.0:
+		var h := size.y * size.y / (size.y + x_max)
+		Ink.rrect(ci, Rect2(position.x + size.x + 10.0, position.y + (size.y - h) * x / x_max, 5.0, h), 2.5, UiKit.FAINT)

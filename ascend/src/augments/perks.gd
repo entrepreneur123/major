@@ -172,7 +172,7 @@ const CARDS: Array[Dictionary] = [
 		"mods": [[&"fx_star", 0.07, 0.10, 0.15]], "lines": ["스테이지마다 별이 하나 떨어진다. 8초 안에 주우면 스테이지 끝까지 피해 +{0}%"], "perk": &"star"},
 	{"id": &"flick", "name": "딱밤", "group": "방", "build": "생존", "weight": 12.0, "glyph": "딱",
 		"mods": [[&"fx_flick", 2.0, 2.5, 3.0], [&"fx_flick_dmg", 2.5, 3.5, 5.0]], "units": ["n", ""],
-		"lines": ["스테이지가 시작되면 맨 앞 적에게 딱밤! {0}초 동안 어질어질, 피해 {1}%"], "perk": &"flick"},
+		"lines": ["스테이지가 시작되면 가장 가까운 적에게 딱밤! {0}초 동안 어질어질, 피해 {1}%"], "perk": &"flick"},
 	{"id": &"pebble", "name": "돌멩이 줍기", "group": "공", "build": "평타", "weight": 12.0, "glyph": "돌",
 		"mods": [[&"fx_pebble", 0.40, 0.55, 0.80]], "lines": ["평타와 함께 돌멩이를 던져 두 번 맞힌다. 피해 {0}%씩. 주우면 바로 또 던진다"], "perk": &"pebble"},
 	{"id": &"giftbox", "name": "깜짝 상자", "group": "유", "build": "", "weight": 12.0, "glyph": "깜",
@@ -325,11 +325,12 @@ class Casts:
 
 ## Damage +k. A hit with mult 0 carries what another hit was worth as flat damage (두 번 치기, 스킬 한 번 더,
 ## 튕기는 평타, 터지는 치명타, 치명타 덤): the bonus is already in it and must not be counted a second time.
-static func _boost(h: Hit, k: float) -> void:
+static func _boost(h: Hit, k: float, card: StringName) -> void:
 	if h.mult == 0.0:
 		return
 	h.mult *= 1.0 + k
 	h.flat *= 1.0 + k
+	Tally.more(h, card, 1.0 + k)
 
 
 ## px from the hero to the edge of an enemy's body.
@@ -390,19 +391,19 @@ static func _leech_big(p: Player) -> void:
 static func _near(p: Player) -> void:
 	p.on(&"pre_hit", func(h: Hit, e: Enemy) -> void:
 		if gap(p, e) <= NEAR:
-			_boost(h, p.stats.get_stat(&"fx_near")), OWNER)
+			_boost(h, p.stats.get_stat(&"fx_near"), &"stat:near"), OWNER)
 
 
 static func _far(p: Player) -> void:
 	p.on(&"pre_hit", func(h: Hit, e: Enemy) -> void:
 		if gap(p, e) > far_from(p):
-			_boost(h, p.stats.get_stat(&"fx_far")), OWNER)
+			_boost(h, p.stats.get_stat(&"fx_far"), &"stat:far"), OWNER)
 
 
 static func _run(p: Player) -> void:
 	p.on(&"pre_hit", func(h: Hit, _e: Enemy) -> void:
 		if p.vel.length_squared() > RUN_SPEED * RUN_SPEED:
-			_boost(h, p.stats.get_stat(&"fx_run")), OWNER)
+			_boost(h, p.stats.get_stat(&"fx_run"), &"stat:run"), OWNER)
 
 
 ## A buff on the stat sheet, touched only when he stops, starts, or takes another copy.
@@ -430,7 +431,7 @@ static func _stand(p: Player) -> void:
 static func _opener(p: Player) -> void:
 	p.on(&"pre_hit", func(h: Hit, e: Enemy) -> void:
 		if h.is_direct() and e.hp >= e.max_hp - 0.01:
-			_boost(h, p.stats.get_stat(&"fx_opener")), OWNER)
+			_boost(h, p.stats.get_stat(&"fx_opener"), &"stat:opener"), OWNER)
 
 
 ## The crit roll itself is the world's: this one comes before it and is sized so that both together give
@@ -441,13 +442,14 @@ static func _weak(p: Player) -> void:
 			return
 		var rest := 1.0 - p.stats.get_stat(&"crit")
 		if rest <= 0.0 or G.rng.randf() < p.stats.get_stat(&"fx_weak") / rest:
-			h.force_crit = true, OWNER)
+			h.force_crit = true
+			Tally.forced(h, &"stat:weak"), OWNER)
 
 
 static func _bunch(p: Player) -> void:
 	p.on(&"pre_hit", func(h: Hit, e: Enemy) -> void:
 		if bunched(p, e):
-			_boost(h, p.stats.get_stat(&"fx_bunch")), OWNER)
+			_boost(h, p.stats.get_stat(&"fx_bunch"), &"stat:bunch"), OWNER)
 
 
 static func bunched(p: Player, e: Enemy) -> bool:
@@ -463,20 +465,20 @@ static func bunched(p: Player, e: Enemy) -> bool:
 static func _last(p: Player) -> void:
 	p.on(&"pre_hit", func(h: Hit, _e: Enemy) -> void:
 		if p.world.alive_count() <= LAST_N:
-			_boost(h, p.stats.get_stat(&"fx_last")), OWNER)
+			_boost(h, p.stats.get_stat(&"fx_last"), &"stat:last"), OWNER)
 
 
 ## "공격하려는 적": its red warning is on the ground right now.
 static func _windup(p: Player) -> void:
 	p.on(&"pre_hit", func(h: Hit, e: Enemy) -> void:
-		if not e.telegraphs.is_empty():
-			_boost(h, p.stats.get_stat(&"fx_windup")), OWNER)
+		if e.warning():
+			_boost(h, p.stats.get_stat(&"fx_windup"), &"stat:windup"), OWNER)
 
 
 static func _lone(p: Player) -> void:
 	p.on(&"pre_hit", func(h: Hit, e: Enemy) -> void:
 		if alone(p, e):
-			_boost(h, p.stats.get_stat(&"fx_lone")), OWNER)
+			_boost(h, p.stats.get_stat(&"fx_lone"), &"stat:lone"), OWNER)
 
 
 static func alone(p: Player, e: Enemy) -> bool:
@@ -490,13 +492,13 @@ static func alone(p: Player, e: Enemy) -> bool:
 static func _ranged(p: Player) -> void:
 	p.on(&"pre_hit", func(h: Hit, e: Enemy) -> void:
 		if EnemyDB.DATA[e.kind].get("ranged", false):
-			_boost(h, p.stats.get_stat(&"fx_ranged")), OWNER)
+			_boost(h, p.stats.get_stat(&"fx_ranged"), &"stat:ranged"), OWNER)
 
 
 static func _wall(p: Player) -> void:
 	p.on(&"pre_hit", func(h: Hit, e: Enemy) -> void:
 		if at_wall(e):
-			_boost(h, p.stats.get_stat(&"fx_wall")), OWNER)
+			_boost(h, p.stats.get_stat(&"fx_wall"), &"stat:wall"), OWNER)
 
 
 static func at_wall(e: Enemy) -> bool:
@@ -509,7 +511,7 @@ static func _mark(p: Player) -> void:
 			e.set_meta(M_MARK, G.t + MARK_TIME), OWNER)
 	p.on(&"pre_hit", func(h: Hit, e: Enemy) -> void:
 		if h.is_direct() and G.t < float(e.get_meta(M_MARK, -1.0)):
-			_boost(h, p.stats.get_stat(&"fx_mark")), OWNER)
+			_boost(h, p.stats.get_stat(&"fx_mark"), &"stat:mark"), OWNER)
 
 
 # --- when he hits ----------------------------------------------------------------------------------------
@@ -517,6 +519,7 @@ static func _mark(p: Player) -> void:
 ## The whole swing counts, whoever it hits. The ring shows once that the next swing is the strong one.
 static func _rest(p: Player) -> void:
 	var st := [-REST_TIME, -1, false]              # last swing at, the charged swing's id, ring shown
+	p.keep_vars(&"perk_rest", st, [1, 2], [0])
 	p.on(&"basic_swing", func(swing: int, _tag: StringName) -> void:
 		if G.t - float(st[0]) >= REST_TIME:
 			st[1] = swing
@@ -524,7 +527,7 @@ static func _rest(p: Player) -> void:
 		st[2] = false, OWNER)
 	p.on(&"pre_hit", func(h: Hit, _e: Enemy) -> void:
 		if h.src == &"basic" and h.swing_id == st[1]:
-			_boost(h, p.stats.get_stat(&"fx_rest")), OWNER)
+			_boost(h, p.stats.get_stat(&"fx_rest"), &"stat:rest"), OWNER)
 	p.on(&"update", func(_dt: float) -> void:
 		if not st[2] and G.t - float(st[0]) >= REST_TIME and p.world.alive_count() > 0:
 			st[2] = true
@@ -533,17 +536,19 @@ static func _rest(p: Player) -> void:
 
 static func _fifth(p: Player) -> void:
 	var st := [0, -1]                              # swings, the strong swing's id
+	p.keep_vars(&"perk_fifth", st, [0, 1])
 	p.on(&"basic_swing", func(swing: int, _tag: StringName) -> void:
 		st[0] += 1
 		if st[0] % FIFTH == 0:
 			st[1] = swing, OWNER)
 	p.on(&"pre_hit", func(h: Hit, _e: Enemy) -> void:
 		if h.src == &"basic" and h.swing_id == st[1]:
-			_boost(h, p.stats.get_stat(&"fx_fifth")), OWNER)
+			_boost(h, p.stats.get_stat(&"fx_fifth"), &"stat:fifth"), OWNER)
 
 
 static func _streak(p: Player) -> void:
 	var n := [0]
+	p.keep_vars(&"perk_streak", n, [0])
 	p.on(&"hit", func(h: Hit, _e: Enemy) -> void:
 		if h.is_direct():
 			n[0] += 1
@@ -552,11 +557,12 @@ static func _streak(p: Player) -> void:
 	p.on(&"hurt", func(_h: Hit) -> void: n[0] = 0, OWNER)
 	p.on(&"pre_hit", func(h: Hit, _e: Enemy) -> void:
 		if n[0] >= STREAK_HITS:
-			_boost(h, p.stats.get_stat(&"fx_streak")), OWNER)
+			_boost(h, p.stats.get_stat(&"fx_streak"), &"stat:streak"), OWNER)
 
 
 static func _after(p: Player) -> void:
 	var st := [-1.0, false]                        # until, was casting
+	p.keep_vars(&"perk_after", st, [1], [0])
 	p.on(&"update", func(_dt: float) -> void:
 		var now := _casting(p)
 		if st[1] and not now:
@@ -564,7 +570,7 @@ static func _after(p: Player) -> void:
 		st[1] = now, OWNER)
 	p.on(&"pre_hit", func(h: Hit, _e: Enemy) -> void:
 		if h.src == &"basic" and G.t < float(st[0]):
-			_boost(h, p.stats.get_stat(&"fx_after")), OWNER)
+			_boost(h, p.stats.get_stat(&"fx_after"), &"stat:after"), OWNER)
 
 
 static func _combo(p: Player) -> void:
@@ -573,7 +579,7 @@ static func _combo(p: Player) -> void:
 			e.set_meta(M_TAP, G.t + TAP_TIME), OWNER)
 	p.on(&"pre_hit", func(h: Hit, e: Enemy) -> void:
 		if (h.src == &"skill" or h.src == &"sub") and G.t < float(e.get_meta(M_TAP, -1.0)):
-			_boost(h, p.stats.get_stat(&"fx_combo")), OWNER)
+			_boost(h, p.stats.get_stat(&"fx_combo"), &"stat:combo"), OWNER)
 
 
 ## What 특성 강화 raises as well: everything that is not his own blow, and 달리며 베기. (치명타 덤 is a share of such a blow.)
@@ -583,30 +589,33 @@ static func _from_trait(h: Hit) -> bool:
 
 ## Damage +k on such a hit, as 특성 강화 gives it. 주사위, 돼지 저금통, 튕기는 평타 and 터지는 치명타 carry what an own
 ## blow was worth (mult 0), and no bonus of this kind was ever in an own blow: nothing is counted twice.
-static func _boost_trait(h: Hit, k: float) -> void:
+static func _boost_trait(h: Hit, k: float, card: StringName) -> void:
 	h.mult *= 1.0 + k
 	h.flat *= 1.0 + k
+	Tally.more(h, card, 1.0 + k)
 
 
 static func _follow(p: Player) -> void:
 	var until := [-1.0]
+	p.keep_vars(&"perk_follow", until, [], [0])
 	p.on(&"skill", func(_kind: StringName) -> void: until[0] = G.t + FOLLOW_TIME, OWNER)
 	p.on(&"pre_hit", func(h: Hit, _e: Enemy) -> void:
 		if G.t < float(until[0]) and _from_trait(h):
-			_boost_trait(h, p.stats.get_stat(&"fx_follow")), OWNER)
+			_boost_trait(h, p.stats.get_stat(&"fx_follow"), &"stat:follow"), OWNER)
 
 
 static func _fresh(p: Player) -> void:
 	p.on(&"pre_hit", func(h: Hit, e: Enemy) -> void:
 		if _from_trait(h) and not e.has_meta(M_FRESH):
 			e.set_meta(M_FRESH, true)
-			_boost_trait(h, p.stats.get_stat(&"fx_fresh")), OWNER)
+			_boost_trait(h, p.stats.get_stat(&"fx_fresh"), &"stat:fresh"), OWNER)
 
 
 ## Out of a warning while it is still filling, on his own feet: one that went off over him, or whose enemy fell,
 ## does not count.
 static func _dodge(p: Player) -> void:
 	var until := [-1.0]
+	p.keep_vars(&"perk_dodge", until, [], [0])
 	var was: Array[Telegraph] = []
 	var now: Array[Telegraph] = []
 	p.on(&"update", func(_dt: float) -> void:
@@ -619,11 +628,12 @@ static func _dodge(p: Player) -> void:
 		was.assign(now), OWNER)
 	p.on(&"pre_hit", func(h: Hit, _e: Enemy) -> void:
 		if G.t < float(until[0]):
-			_boost(h, p.stats.get_stat(&"fx_dodge")), OWNER)
+			_boost(h, p.stats.get_stat(&"fx_dodge"), &"stat:dodge"), OWNER)
 
 
 static func _halt(p: Player) -> void:
 	var st := [0.0, -1.0]                          # seconds he has been running, until
+	p.keep_vars(&"perk_halt", st, [0], [1])
 	p.on(&"update", func(dt: float) -> void:
 		var v := p.vel.length_squared()
 		if v > RUN_SPEED * RUN_SPEED:
@@ -634,14 +644,14 @@ static func _halt(p: Player) -> void:
 			st[0] = 0.0, OWNER)
 	p.on(&"pre_hit", func(h: Hit, _e: Enemy) -> void:
 		if G.t < float(st[1]):
-			_boost(h, p.stats.get_stat(&"fx_halt")), OWNER)
+			_boost(h, p.stats.get_stat(&"fx_halt"), &"stat:halt"), OWNER)
 
 
 static func _long(p: Player) -> void:
 	p.on(&"pre_hit", func(h: Hit, _e: Enemy) -> void:
 		var n := mini(int(p.world.director.stage_time / LONG_STEP), LONG_MAX)
 		if n > 0:
-			_boost(h, p.stats.get_stat(&"fx_long") * n), OWNER)
+			_boost(h, p.stats.get_stat(&"fx_long") * n, &"stat:long"), OWNER)
 
 
 ## The share is of the damage that was dealt. The small hit goes through the damage buckets again, so
@@ -664,15 +674,17 @@ static func _extra_hit(p: Player, enemy_id: int, amount: float) -> void:
 	t.echo = true
 	t.can_crit = false
 	t.no_flinch = true
+	t.settled = true
 	p.world.hit_one(e, t)
 
 
 static func _revenge(p: Player) -> void:
 	var until := [-1.0]
+	p.keep_vars(&"perk_revenge", until, [], [0])
 	p.on(&"hurt", func(_h: Hit) -> void: until[0] = G.t + REVENGE_TIME, OWNER)
 	p.on(&"pre_hit", func(h: Hit, _e: Enemy) -> void:
 		if G.t < float(until[0]):
-			_boost(h, p.stats.get_stat(&"fx_revenge")), OWNER)
+			_boost(h, p.stats.get_stat(&"fx_revenge"), &"stat:revenge"), OWNER)
 
 
 # --- what hits him ---------------------------------------------------------------------------------------
@@ -681,6 +693,7 @@ static func _revenge(p: Player) -> void:
 ## raises its own shield at the round start does it first, and this one goes on top.
 static func _shell(p: Player) -> void:
 	var mine := [0.0]
+	p.keep_vars(&"perk_shell", mine, [0])
 	p.on(&"stage_start", func(_stage: int) -> void:
 		p.world.defer(0.0, func() -> void:
 			if p.dead:
@@ -719,6 +732,7 @@ static func _heavy(p: Player) -> void:
 
 static func _cover(p: Player) -> void:
 	var until := [-1.0]
+	p.keep_vars(&"perk_cover", until, [], [0])
 	p.on(&"skill", func(_kind: StringName) -> void: until[0] = G.t + COVER_TIME, OWNER)
 	p.on(&"pre_hurt", func(h: Hit) -> void:
 		if G.t < float(until[0]):
@@ -743,6 +757,7 @@ static func _crowd(p: Player) -> void:
 
 static func _brace(p: Player) -> void:
 	var until := [-1.0]
+	p.keep_vars(&"perk_brace", until, [], [0])
 	p.on(&"hurt", func(_h: Hit) -> void: until[0] = G.t + BRACE_TIME, OWNER)
 	p.on(&"pre_hurt", func(h: Hit) -> void:
 		if G.t < float(until[0]):
@@ -752,6 +767,7 @@ static func _brace(p: Player) -> void:
 ## Ready when the card is taken. The ring shows once that the next blow is the soft one.
 static func _rare(p: Player) -> void:
 	var st := [-RARE_TIME, true]                   # last blow at, ring shown
+	p.keep_vars(&"perk_rare", st, [1], [0])
 	p.on(&"hurt", func(_h: Hit) -> void:
 		st[0] = G.t
 		st[1] = false, OWNER)
@@ -837,6 +853,7 @@ static func _escape(p: Player) -> void:
 ## Each button by itself. A press that was waiting for the very step it came back is the quickest there is.
 static func _prompt(p: Player) -> void:
 	var since := {&"skill": -1.0, &"sub": -1.0}    # when it came back; -1 = it is still running
+	p.keep_vars(&"perk_prompt", since, [], [&"skill", &"sub"])
 	p.on(&"update", func(_dt: float) -> void:
 		since[&"skill"] = _since(p.cd_skill, since[&"skill"])
 		since[&"sub"] = _since(p.cd_sub, since[&"sub"]), OWNER)

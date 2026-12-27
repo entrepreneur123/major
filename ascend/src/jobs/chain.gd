@@ -828,7 +828,7 @@ func basic(_p: Player, idx: int) -> Dictionary:
 	var i := clampi(idx, 0, 3)
 	var a := {
 		"id": [&"chain_sweep", &"chain_back", &"chain_whirl", &"chain_slam"][i], "kind": &"basic", "dur": S_DUR[i], "aspd": true,
-		"move": 0.86, "aim_pose": 0.0, "aim_range": R_BASIC * 1.5 * (TR_LONG if has_trait(&"long") else 1.0), "strike_t": S_AIM[i], "cancel": S_CANCEL[i], "blend": 0.034,
+		"move": 0.86, "aim_pose": 0.0, "aim_range": R_BASIC * 1.5 * (TR_LONG if has_trait(&"long") else 1.0), "strike_t": S_AIM[i], "hit_t": [T_SWEEP, T_BACK, T_WHIRL_A, T_SLAM][i], "cancel": S_CANCEL[i], "blend": 0.034,
 		"on_end": _release,
 	}
 	match i:
@@ -1135,6 +1135,8 @@ func _strike_arc(p: Player, reach: float, mid: float, half: float, mult: float, 
 	if not _hit_b.is_empty():
 		var ht := Hit.make(&"basic", mult * _tip_mult(), feel_tip).with_tag(tag).with_origin(org).with_knock(knock).with_accent(Pal.CHAIN)
 		ht.swing_id = _swing
+		Tally.made(ht, Tally.OWN, TIP_MULT)
+		Tally.made(ht, &"trait:chain:heavy", _tip_mult() / TIP_MULT)
 		n += p.world.strike_list(_hit_b, ht)
 		if has_trait(&"bind"):
 			_bind(p)
@@ -1301,8 +1303,11 @@ func skill(_p: Player) -> Dictionary:
 		ev.append({"t": t, "fn": _storm_tick})
 	if awakened:
 		ev.append({"t": SK_T_SLAM + 0.075, "fn": _storm_slam2})
+	var strikes := SK_TICKS + [SK_T_SLAM]
+	if awakened:
+		strikes.append(SK_T_SLAM + 0.075)
 	return {
-		"id": &"chain_storm", "kind": &"skill", "dur": SK_DUR, "aspd": false, "pose_fn": _pose_storm,
+		"id": &"chain_storm", "kind": &"skill", "strikes": strikes, "dur": SK_DUR, "aspd": false, "pose_fn": _pose_storm,
 		"move": TR_ROAM_MOVE if has_trait(&"roam") else SK_MOVE,
 		"aim_pose": 0.0, "aim_range": R_STORM * 1.4 * (TR_LONG if has_trait(&"long") else 1.0), "strike_t": 0.6, "cancel": 0.8, "dash_cancel": false, "blend": 0.05,
 		"armor": [0.0, 0.7], "on_start": _start_storm, "on_end": _release, "events": ev,
@@ -1336,6 +1341,7 @@ func _storm_tick(p: Player) -> void:
 	if list.is_empty():
 		return
 	var h := Hit.make(&"skill", SK_TICK_MULT * (1.25 if awakened else 1.0), &"light").with_tag(&"chain_storm_tick").with_knock(0.0).with_accent(Pal.CHAIN)
+	Tally.made(h, Tally.AWAKEN, h.mult / SK_TICK_MULT)
 	h.cast_id = p.cast_id
 	h.origin = p.position
 	p.world.strike_list(list, h)
@@ -1364,6 +1370,7 @@ func _storm_slam(p: Player) -> void:
 	var at := p.position + dirv * (_slam_d * _reach)
 	_fx_storm_slam(p, at, r)
 	var h := Hit.make(&"skill", SK_SLAM_MULT * _pile_mult(), &"blast").with_tag(&"chain_storm").with_knock(150.0, 96.0).with_accent(Pal.CHAIN)
+	Tally.made(h, &"trait:chain:pile", _pile_mult())
 	h.cast_id = p.cast_id
 	h.origin = p.position
 	p.world.strike_circle(p.position, r, h)
@@ -1375,6 +1382,7 @@ func _storm_slam2(p: Player) -> void:
 	var at := p.position + Vector2(cos(ang), sin(ang)) * (_slam_d * _reach)
 	_fx_slam(at, R_SLAM * 1.5 * sqrt(p.area()), true)
 	var h := Hit.make(&"skill", 1.2 * _pile_mult(), &"skill").with_tag(&"chain_storm_b").with_knock(60.0, 40.0).with_accent(Pal.CHAIN)
+	Tally.made(h, &"trait:chain:pile", _pile_mult())
 	h.cast_id = p.cast_id
 	h.origin = p.position
 	p.world.strike_circle(p.position, r, h)
@@ -1456,7 +1464,7 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"brace", "name": "회전 방어", "group": "방", "build": "생존", "rarity": Rarity.RARE,
 			"desc": "폭풍을 돌리는 동안 받는 피해 -50%",
-			"detail": "쇠사슬 폭풍을 쓴 순간부터 내려찍을 때까지 약 1.1초 동안이다. 웅덩이에서 받는 피해도 줄어든다.",
+			"detail": "쇠사슬 폭풍을 쓴 순간부터 약 1.1초 동안이다. 웅덩이에서 받는 피해도 줄어든다.",
 		},
 		{
 			"id": &"long", "name": "긴 사슬", "group": "유", "build": "평타", "rarity": Rarity.EPIC,
@@ -1548,11 +1556,13 @@ func _legacy_on(p: Player, which: StringName) -> void:
 			_leg_stack = 0
 			p.off_owner(&"legacy_chain_trait")
 			p.on(&"pre_hit", _leg_pre_hit, &"legacy_chain_trait")
+			p.keep_vars(&"chain_trait", self, [&"_leg_stack"], [&"_leg_last"])
 		&"sweep":
 			_leg_sweep = true
 			_leg_n = 0
 			p.off_owner(&"legacy_chain_sweep")
 			p.on(&"basic_swing", _leg_on_swing, &"legacy_chain_sweep")
+			p.keep_vars(&"chain_sweep", self, [&"_leg_n"])
 		&"storm":
 			p.set_sub_skill("폭풍", LEG_STORM_CD, _leg_storm_cast, &"sub_storm")
 
@@ -1566,6 +1576,7 @@ func _leg_pre_hit(h: Hit, _e: Enemy) -> void:
 	var k := 1.0 + LEG_MOM_STEP * float(_leg_stack)
 	h.mult *= k
 	h.flat *= k
+	Tally.more(h, &"legacy:chain:wonsim", k)
 	if _leg_stack >= LEG_MOM_MAX and h.accent.a <= 0.0:
 		h.accent = Pal.CHAIN
 	if _leg_stack == LEG_MOM_MAX - 1:
@@ -1576,10 +1587,10 @@ func _leg_pre_hit(h: Hit, _e: Enemy) -> void:
 
 func _leg_on_swing(_swing_id: int, _tag: StringName) -> void:
 	var p := G.player
-	if p == null or p.dead or G.t - _acc_t0 < _acc_dur:
+	if p == null or p.dead:
 		return
-	_leg_n += 1
-	if _leg_n < 4:
+	_leg_n = mini(_leg_n + 1, 4)
+	if _leg_n < 4 or G.t - _acc_t0 < _acc_dur:      # (it goes with the next one while the last chain still flies)
 		return
 	_leg_n = 0
 	_acc_fly(p, P_LEG_SWEEP, LEG_SWEEP_R * p.area(), 0.32)
@@ -1629,7 +1640,7 @@ func _leg_storm_cast(p: Player) -> Dictionary:
 			{"t": 1.0, "p": {}, "e": "in_out_quad"},
 		])
 	return {
-		"id": &"chain_sub_storm", "kind": &"sub", "dur": LEG_STORM_DUR, "aspd": false, "clip": _leg_clip, "move": 0.5,
+		"id": &"chain_sub_storm", "kind": &"sub", "strikes": [0.2, 0.34, 0.48, 0.66], "dur": LEG_STORM_DUR, "aspd": false, "clip": _leg_clip, "move": 0.5,
 		"aim": "keep", "aim_pose": 0.0, "cancel": 0.9, "on_start": _leg_storm_start,
 		"events": [{"t": 0.2, "fn": _leg_storm_tick}, {"t": 0.34, "fn": _leg_storm_tick}, {"t": 0.48, "fn": _leg_storm_tick}, {"t": 0.66, "fn": _leg_storm_slam}],
 	}

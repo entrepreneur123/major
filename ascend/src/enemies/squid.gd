@@ -198,6 +198,10 @@ func _landed_at(at: Vector2) -> void:
 	Sfx.play(&"hit_shot", 0.5, 0.6)
 
 
+func warning() -> bool:
+	return super() or not _air.is_empty()
+
+
 ## A circle and what falls on it are one thing: if something takes the ink out of the air, its circle goes too.
 func _watch_air() -> void:
 	for i in range(_air.size() - 1, -1, -1):
@@ -444,3 +448,28 @@ static func _look_of_blob() -> Callable:
 		# (it leaves the mouth, not the floor: that much higher at first, nothing more of it where it lands)
 		var nose := Vector2(g.x, g.y + (MOUTH - 4.0 * pr.lob_h * (1.0 - 2.0 * u)) / maxf(pr.lob_dur, 0.01)).normalized()
 		Brush.put(pr, A_BLOB, int(pr.age * 12.0) & 1, 0, Vector2(0.0, -pr.height - MOUTH * (1.0 - u)), nose, Kit.PIC * (0.8 + 0.5 * sin(minf(u * 1.6, 1.0) * PI * 0.5)), Pal.DANGER)
+
+
+# ---- a run left and taken up again (Enemy.keep) ----
+
+const KEPT: Array[StringName] = [&"_round"]
+const KEPT_T: Array[StringName] = [&"_cd_until", &"_empty_from", &"_empty_until"]            # (moments)
+
+
+func keep() -> Dictionary:
+	var d := FightSave.take(self, KEPT, KEPT_T)
+	if not _air.is_empty():                  # what it has spat is still in the air: it spits it again
+		d.merge({"_round": _round - 1, "_cd_until": 0.0, "_empty_from": -9.0, "_empty_until": -9.0}, true)
+	d["pools"] = _pools.map(func(q: Dictionary) -> int: return world.pools.find(q)).filter(func(i: int) -> bool: return i >= 0)
+	return d
+
+
+func take_back(d: Dictionary) -> void:
+	FightSave.give(d, self, KEPT, KEPT_T)
+	for i: int in d.get("pools", []):
+		if i < world.pools.size():
+			_pools.append(world.pools[i])
+
+
+func mid_attack() -> bool:
+	return super.mid_attack() or not _air.is_empty()

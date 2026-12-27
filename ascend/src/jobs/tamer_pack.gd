@@ -164,6 +164,11 @@ func _place() -> void:
 			b -= 1
 
 
+## How far `e` stands from the middle line of the pack.
+func off(e: Enemy) -> float:
+	return absf((e.position - _mid).dot(dir.orthogonal()))
+
+
 func _run_over() -> void:
 	var side := dir.orthogonal()
 	var all := G.world.enemies

@@ -174,7 +174,7 @@ func stun(sec: float) -> void:
 
 ## Every blow knocks a little of it loose.
 func modify_hit(h: Hit) -> void:
-	if h.src == &"dot":
+	if h.quiet():
 		return
 	_bit = (_bit + 1) % BITS
 	_bit_at[_bit] = G.t
@@ -360,3 +360,23 @@ func _fx_bolt(at: Vector2) -> void:
 	G.fx.ring(at, 12.0, HIT_R + 6.0, 0.16, Pal.DARK, 4.0)
 	G.fx.dust(at, 4, 120.0)
 	G.fx.shake(0.12)
+
+
+# ---- a run left and taken up again (Enemy.keep) ----
+
+const KEPT: Array[StringName] = []
+const KEPT_T: Array[StringName] = [&"_cd_until", &"_wrung_from", &"_wrung_until"]            # (moments)
+
+
+func keep() -> Dictionary:
+	var d := FightSave.take(self, KEPT, KEPT_T)
+	return d
+
+
+func take_back(d: Dictionary) -> void:
+	FightSave.give(d, self, KEPT, KEPT_T)
+
+
+## A storm that is not over is begun anew.
+func mid_attack() -> bool:
+	return super.mid_attack() or state == &"storm"

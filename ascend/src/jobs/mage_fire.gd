@@ -122,6 +122,14 @@ static func burn(e: Enemy, n: int) -> void:
 		e.add_stack(BURN, n, BURN_MAX, BURN_DUR)
 
 
+func keep() -> Dictionary:
+	return FightSave.take(self, [&"_burn_t"])
+
+
+func take_back(d: Variant) -> void:
+	FightSave.give(d, self, [&"_burn_t"])
+
+
 func tick(_p: Player, dt: float) -> void:
 	_burn_t -= dt
 	if _burn_t > 0.0:
@@ -275,6 +283,7 @@ func _sk_land(p: Player) -> void:
 	var cast := p.cast_id
 	_sk_fall(_sk_to, 1.0, cast)
 	if again > 0.0:
+		p.aloft(&"skill", AGAIN_WAIT + SK_T_LAND, again / (1.0 + again))
 		G.world.defer(AGAIN_WAIT, func() -> void: _sk_second(p, cast))
 
 
@@ -286,13 +295,13 @@ func _sk_second(p: Player, cast: int) -> void:
 	_fx_sk_begin(p, to, _sk_r)
 	G.world.defer(SK_T_LAND, func() -> void:
 		if not p.dead:
-			_sk_fall(to, again, cast))
+			_sk_fall(to, again, cast, &"trait:mage:again"))
 
 
 ## The ball comes down on `c` with the share `k` of its damage and of its fire.
-func _sk_fall(c: Vector2, k: float, cast: int) -> void:
+func _sk_fall(c: Vector2, k: float, cast: int, who: StringName = &"") -> void:
 	var list := G.world.enemies_in_circle(c, _sk_r)
-	var h := Hit.make(&"skill", SK_MULT * k, &"blast").with_tag(&"mage_fire").with_knock(SK_KNOCK, SK_LAUNCH).as_explosion()
+	var h := Hit.make(&"skill", SK_MULT * k, &"blast").with_tag(&"mage_fire").with_knock(SK_KNOCK, SK_LAUNCH).as_explosion().with_by(who)
 	h.cast_id = cast
 	h.melee = false
 	h.origin = c

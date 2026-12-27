@@ -194,11 +194,15 @@ func on_death(_h: Hit) -> void:
 # Everything below is presentation: silhouette, poses, the aura ring, the marks on buffed enemies
 # and every effect. The logic above only calls _look_setup / _look_tick / _look_flinch and _fx_*.
 # A stick man (Man) with his chest out: headband with long ends, whistle in his mouth, white gloves, and the flag, as tall as two of him.
-#   leading  as long as anybody stands in his aura he swings the flag in a big figure of eight over them, his whole body in it, and
-#            blows the whistle at every turn; with nobody there he holds it upright and only marches
-#   windup   the butt of the pole is drawn back, the cloth tips forward
-#   jab      the butt punches out down the fan in the frame the warning fires; the flag flies back over his shoulder
-#   recover  THE OPENING: he hangs on the pole and gasps, the whistle has fallen out of his mouth
+#   leading  as long as anybody stands in his aura he swings the flag in a big figure of eight over them: his hips go first, then the
+#            hands, then the pole, the cloth last; it hangs at the end of every swing and whips through the middle, he stamps on the
+#            foot that is free and blows the whistle
+#   parade   with nobody there he holds it upright, chest out, taps with his foot, looks along a line that is not there, and knocks the
+#            pole on the floor: twice. Under way he marches, knees high
+#   windup   the butt of the pole is drawn back, the cloth tips forward, one foot comes off the floor
+#   jab      down with the foot, and the butt punches out down the fan in the frame the warning fires; the flag flies back over his
+#            shoulder
+#   recover  THE OPENING: he hangs on the pole and gasps, the whistle has fallen out of his mouth; he pulls himself up on it
 
 static var A_HEAD := Brush.art(&"foes", &"bannerman_head")
 static var A_ENDS := Brush.art(&"foes", &"bannerman_ends")
@@ -210,7 +214,7 @@ const POLE_DOWN := 56.0           # ... and below it (the butt end, the part he 
 const HIP := 41.0
 const GRIP := 24.0                # px between his hands
 const EIGHT := 1.9                # seconds of one figure of eight ...
-const SWEEP := 0.42               # ... and how far the pole leans to either side in it (radians)
+const SWEEP := 0.44               # ... and how far the pole leans to either side in it (radians)
 const REST := 0.06                # how it leans when he just carries it
 const HOLD_AT := Vector2(19.0, -61.0)     # his upper hand, from the floor under him
 
@@ -227,6 +231,7 @@ static var S_SPENT: PackedFloat32Array = Rig.pose({
 	"torso": 34, "spine": 22, "head": -16, "rootX": 6,
 })
 
+static var FLY := PackedInt32Array([0, 1, 0, 2])      # the three drawings of the ends in the order in which cloth beats
 static var _mark_frame: int = -1  # the marks are drawn once per rendered frame, whoever draws them
 
 var _m := Man.new(0.94, 1.0, 18.0, 46.0, 13.0)
@@ -236,6 +241,8 @@ var _at_x := Man.Lag.new(4.6, 0.6)        # ... and where the upper hand holds i
 var _at_y := Man.Lag.new(4.6, 0.6)
 var _cloth := Man.Lag.new(2.1, 0.42)      # the cloth: -1 = streams back … 1 = forward; it swings through 0, seen from its edge
 var _tie := Man.Lag.new(2.4, 0.3)         # the ends of the headband (radians)
+var _eyes := Man.Lag.new(3.2, 0.6)        # where he looks while he waits (degrees he turns his head)
+var _beat: float = 0.0                    # how far the ends are in their beating
 var _top := Vector2(20.0, -200.0)         # figure space: where the top of the pole was drawn
 var _crowd: bool = false                  # somebody stands in the aura
 var _ring_frame: int = -1
@@ -269,76 +276,121 @@ func _butt_dir() -> Vector2:
 func draw_body() -> void:
 	var live := not preview and dying_t < 0.0
 	var m := _m
+	m.lift = lerpf(8.0, 21.0, mo.gait)
 	m.open(self, state)
 	var hip := HIP
 	var face := 0
 	var eye := Kit.AUTO
 	var lean := REST                 # the pole ...
 	var hold := HOLD_AT
+	var bump := 0.0                  # px it is lifted just now (his step, a knock on the floor): not on its way there, there
 	var cloth := -1.0
-	var snap := false                # this frame the pole is where it must be, not on its way there
+	var snap := false                # this frame the pole is where it must be
+	var blow := 0.0                  # how hard he blows
 	var down := live and (stun_t > 0.0 or stagger_t > 0.0)
 	var lead := _lead.to(1.0 if (_crowd or preview) and live and state == &"idle" and not down else 0.0, m.dt)
 	if live and state == &"windup":
 		var w := clampf(st / (JAB_WINDUP * windup_mul()), 0.0, 1.0)
 		var b := _butt_dir()
-		Rig.blend(m.want, S_PROUD, S_WIND, Mx.ease(Mx.E.OUT_CUBIC, minf(w * 2.4, 1.0)))
-		m.want[Rig.ROOT_X] -= 5.0 * smoothstep(0.6, 1.0, w)
-		lean = lerp_angle(REST, (-b).angle() + PI * 0.5, 0.45) + 0.03 * sin(st * 60.0) * w
-		hold += Vector2(-12.0 - 7.0 * smoothstep(0.6, 1.0, w), 8.0)
+		var back := smoothstep(0.35, 0.75, w) + 0.8 * smoothstep(0.8, 1.0, w)
+		Rig.blend(m.want, S_PROUD, S_WIND, Mx.ease(Mx.E.OUT_BACK, minf(w * 2.4, 1.0)))
+		m.want[Rig.ROOT_X] -= 5.0 * back
+		m.want[Rig.TORSO] -= 6.0 * back
+		m.want[Rig.HEAD] += 5.0 * back
+		m.foot_f = Vector2(5.0, -13.0) * smoothstep(0.4, 0.8, w)
+		hip -= 2.0 * back
+		lean = lerp_angle(REST, (-b).angle() + PI * 0.5, 0.45) + 0.045 * sin(st * 60.0) * w * w
+		hold += Vector2(-9.0, 8.0) - b * 11.0 * back         # (drawn back along its own way, further and further)
 		cloth = -0.8
 	elif live and state == &"jab":
 		var b2 := _butt_dir()
 		# (however far behind him the hero stands, the top never goes so low that the flag would hang into the floor)
 		b2 = Vector2(maxf(b2.x, 0.3), maxf(b2.y, 0.25)).normalized()
+		var over := Kit.spring(st, 5.0, 12.0)
 		Rig.copy(m.want, S_JAB)
-		m.want[Rig.ROOT_X] += 4.0 * Kit.spring(st, 5.0, 12.0)
+		m.want[Rig.ROOT_X] += 7.0 * over
+		m.want[Rig.TORSO] += 12.0 * over
+		m.foot_f.x = 17.0
 		lean = (-b2).angle() + PI * 0.5
-		hold = Vector2(24.0, -52.0) + b2 * (18.0 + 6.0 * Kit.spring(st, 5.0, 12.0))
+		hold = Vector2(24.0, -52.0) + b2 * (18.0 + 9.0 * over)
 		snap = true
 		face = 1
-		hip = 33.0
+		hip = 31.0
 	elif live and state == &"recover":
-		var up := smoothstep(JAB_RECOVER - 0.3, JAB_RECOVER, st)
+		var gone := maxf(JAB_RECOVER - st, 0.0)
+		var up := Mx.ease(Mx.E.OUT_BACK, clampf(1.0 - gone / 0.3, 0.0, 1.0))
+		var weak := 1.0 - clampf(up, 0.0, 1.0)
+		var heave := sin(st * lerpf(14.0, 11.0, st)) * weak
 		Rig.blend(m.want, S_SPENT, S_PROUD, up)
-		m.want[Rig.TORSO] += 5.0 * sin(st * 13.0) * (1.0 - up)
-		# he leans on the pole, its butt on the floor in front of him
-		lean = lerpf(-0.42, REST, up)
-		hold = Vector2(45.0, -47.0).lerp(HOLD_AT, up)
-		hip = lerpf(35.0, HIP, up)
+		m.want[Rig.TORSO] += 7.0 * heave + 9.0 * smoothstep(0.0, 0.25, st) * weak
+		m.want[Rig.HEAD] += 6.0 * sin(st * 12.0 - 1.0) * weak + 12.0 * smoothstep(0.0, 0.3, st) * weak
+		m.foot_f.x = 17.0 * (1.0 - smoothstep(0.0, 0.5, st))
+		# he leans on the pole, its butt on the floor in front of him; it gives under his weight
+		lean = lerpf(-0.42 + 0.05 * sin(st * 3.6), REST, up)
+		hold = Vector2(45.0, -47.0 + 2.5 * heave).lerp(HOLD_AT, up)
+		hip = lerpf(34.0, HIP, up) + 2.0 * heave
 		face = 2 if up < 0.7 else 0
 		if st < 0.5:
 			eye = Kit.SHUT
 	else:
-		var g := 0.0 if Kit.mo == null else Kit.mo.gait
+		var g := mo.gait if live else 0.0
+		var s0 := (1.0 - g) * (1.0 - lead)       # how much he only stands
 		Rig.copy(m.want, S_PROUD)
-		m.want[Rig.TORSO] += 1.6 * sin(m.now * 2.4 + Kit.phase) * (1.0 - g) * (1.0 - lead) + 5.0 * g
+		m.want[Rig.TORSO] += 5.0 * g
+		m.want[Rig.SPINE] -= 3.0 * sin(m.now * 2.4 + Kit.phase) * s0
 		m.want[Rig.TWIST] = m.sw * 2.0
-		# the figure of eight: once to each side while it goes down and up twice; the body goes with it, a little ahead
+		# --- on parade: his foot counts, his eyes go along the line, the pole knocks on the floor, twice
+		var turn := fposmod(m.now + Kit.phase * 4.0, 5.2)
+		m.want[Rig.HEAD] += _eyes.to((-13.0 if turn < 1.3 else (10.0 if turn < 2.6 else 0.0)) * s0, m.dt)
+		if turn > 0.6 and turn < 2.5:
+			m.foot_f.y -= 6.0 * maxf(0.0, sin((turn - 0.6) * TAU * 1.9)) * s0
+		if turn > 3.3 and turn < 4.06:
+			var q := fposmod(turn - 3.3, 0.38) / 0.38
+			var high := sin(PI * minf(q / 0.8, 1.0)) * sqrt(minf(q / 0.8, 1.0)) * s0       # (up slowly, down hard)
+			bump = 13.0 * high
+			m.want[Rig.TORSO] -= 6.0 * high
+			hip += 2.0 * high
+			cloth = -1.0 + 0.5 * high
+		bump += Kit.gait(5.0, 0.0).x * g
+		# --- the figure of eight: once to each side while it goes down and up twice; it hangs at the ends and whips through the middle
 		var a := TAU * (m.now / EIGHT) + Kit.phase
+		a += 0.34 * sin(a * 2.0)
 		var s := sin(a)
 		lean = lerpf(REST, SWEEP * s, lead)
-		hold += Vector2(7.0 * s, -7.0 * cos(a * 2.0)) * lead
-		m.want[Rig.TORSO] += 11.0 * sin(a + 0.5) * lead
-		m.want[Rig.HEAD] -= 7.0 * sin(a + 0.2) * lead
-		m.want[Rig.ROOT_X] += 4.0 * sin(a + 0.5) * lead
-		hip -= 2.5 * (1.0 + cos(a * 2.0 + 0.6)) * lead
-		cloth = lerpf(-1.0, -signf(cos(a)), clampf(lead * 1.4, 0.0, 1.0))
-		if lead > 0.5 and absf(s) > 0.78:
+		hold += Vector2(10.0 * sin(a + 0.35), -7.0 * cos(a * 2.0 + 0.3)) * lead
+		m.want[Rig.TORSO] += 14.0 * sin(a + 0.55) * lead
+		m.want[Rig.HEAD] -= 9.0 * sin(a + 0.2) * lead
+		m.want[Rig.ROOT_X] += 7.0 * sin(a + 0.7) * lead
+		hip -= 3.0 * (1.0 + cos(a * 2.0 + 0.6)) * lead
+		m.foot_b.y -= 11.0 * smoothstep(0.45, 0.95, s) * lead * (1.0 - g)
+		m.foot_f.y -= 11.0 * smoothstep(0.45, 0.95, -s) * lead * (1.0 - g)
+		cloth = lerpf(cloth, -signf(cos(a)), clampf(lead * 1.4, 0.0, 1.0))
+		blow = smoothstep(0.7, 0.92, absf(s)) * smoothstep(0.4, 0.6, lead)
+		if blow > 0.3:
 			face = 1
+			m.want[Rig.HEAD] -= 9.0 * blow
 		if down:
 			face = 2
-			lean = 0.3 + 0.1 * sin(m.now * 4.2)
+			blow = 0.0
+			lean = 0.3 + 0.16 * sin(m.now * 4.2)
 			hold = Vector2(20.0, -56.0)
+			if stun_t > 0.0:
+				# he hangs on the pole, and the pole does not stand either
+				hip -= 8.0
+				m.want[Rig.TORSO] += 12.0 + 7.0 * sin(m.now * 4.2 + 0.7)
+				m.want[Rig.HEAD] += 10.0
+				m.want[Rig.ROOT_X] += 5.0 * sin(m.now * 4.2 + 0.4)
+				cloth = -0.7
 	m.suffer(self)
-	m.close(hip, 3.0, 0.0 if state == &"jab" else 0.1)
+	m.jolt(self, 14.0)
+	m.close(hip, 4.0, 0.0 if state == &"jab" else 0.1)
 	# --- the pole ---
 	if snap:
 		_lean.x = lean
 		_at_x.x = hold.x
 		_at_y.x = hold.y
 	lean = _lean.to(lean, m.dt)
-	hold = Vector2(_at_x.to(hold.x, m.dt), _at_y.to(hold.y, m.dt))
+	hold = Vector2(_at_x.to(hold.x, m.dt), _at_y.to(hold.y, m.dt) - bump)
 	var d := Vector2.UP.rotated(lean)
 	_top = hold + d * POLE_UP
 	var butt := hold - d * POLE_DOWN
@@ -354,9 +406,10 @@ func draw_body() -> void:
 	# --- him ---
 	var v := 0.0 if Kit.mo == null else Kit.mo.gait * Kit.mo.dir.x * Kit.side
 	var tie := _tie.to(clampf(0.3 * v + 0.35 * k * lead - 0.35 * (1.0 - absf(v)), -0.9, 0.9), m.dt)
+	_beat += m.dt * (3.5 + 6.0 * maxf(absf(v), lead))
 	m.draw(self)
-	Kit.prop(self, A_ENDS, int(m.now * 7.0 + Kit.phase) % 3, 0, m.hd - m.fw * 12.0 + m.up * 5.0, m.fw.rotated(tie), 0.9)
-	m.head(self, A_HEAD, face)
+	Kit.prop(self, A_ENDS, FLY[int(_beat + Kit.phase) & 3], 0, m.hd - m.fw * 12.0 + m.up * 5.0, m.fw.rotated(tie), 0.9)
+	m.head(self, A_HEAD, face, 0, Vector2.ONE * (1.0 + 0.08 * blow))
 	Kit.eyes_on(self, 4.6, 1.4, 9.4, 3.6, Kit.Eye.BALL, eye)
 	var cross := Vector2(-d.y, d.x)
 	Kit.prop(self, A_GLOVE, 0, 0, hold - d * GRIP, cross)
@@ -460,3 +513,22 @@ func _fx_banner_fall() -> void:
 		_flag(ci, tip, d, f * lerpf(-1.0, 0.4, fall) * left, int(u * 7.0) & 3, Kit.GREY_L)
 		Ink.stroke(ci, base, tip, 5.0 * left, Pal.DARK)
 	, 0.75)
+
+
+# ---- a run left and taken up again (Enemy.keep) ----
+
+const KEPT: Array[StringName] = [&"_press_t"]
+const KEPT_T: Array[StringName] = [&"_jab_ready"]            # (moments)
+
+
+func keep() -> Dictionary:
+	var d := FightSave.take(self, KEPT, KEPT_T)
+	keep_after(d, [&"jab", &"recover"])
+	if state == &"windup":
+		d["_press_t"] = 1.0              # he stood in its face for long enough already
+	return d
+
+
+func take_back(d: Dictionary) -> void:
+	FightSave.give(d, self, KEPT, KEPT_T)
+	back_after(d)

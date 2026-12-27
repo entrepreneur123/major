@@ -65,7 +65,7 @@ const WARMUP_MAX := 20.0
 const INTRO_TIME := 0.45             # banner → the stage clock starts (the hero is free the whole time)
 const CLEAR_TIME := 0.9              # last kill → the next stage begins (world seconds)
 const BOSS_CLEAR_TIME := 1.5
-const AUTOSAVE := 8.0                # seconds of a fight between two stores of it (Save.run "fight")
+const AUTOSAVE := 3.0                # seconds of a fight between two stores of it (Save.run "fight"): what an app that is killed loses at most
 const WAVE_MIN_GAP := 1.2            # never two waves closer together than this (unless the table chains them)
 const MIDLINE_Y := -10.0             # "the hero crossed the midline"
 const WARMUP_END := 0.95             # last warm-up blob down → the job cards (world seconds)
@@ -198,6 +198,7 @@ func resume_run() -> bool:
 	Land.set_cur(int(d.get("land", 1)))
 	G.seed_base = int(d.get("seed", G.seed_base))
 	_reset()
+	G.t = maxf(0.0, float(d.get("now", 0.0)))     # the world's clock goes on where it was
 	var p := world.player
 	for i in ids.size():
 		var cid := String(ids[i])
@@ -225,12 +226,13 @@ func resume_run() -> bool:
 	var then: Variant = d.get("began")
 	began = then if then is Dictionary else _land_now()
 	run_time = maxf(0.0, float(d.get("time", 0.0)))
+	Tally.unpack(d.get("tally", {}))
 	p.kills = maxi(0, int(d.get("kills", 0)))
 	p.best_combo = maxi(0, int(d.get("combo", 0)))
-	p.hp = clampf(float(d.get("hp", 1.0)), 0.05, 1.0) * p.max_hp
-	_set_spent(d.get("spent", []))
-	p.unpack_keeps(d.get("keep", {}))
-	_resume = {"hand": d.get("hand", []), "picked": bool(d.get("picked", false)), "fight": d.get("fight", {}), "spent": d.get("spent", []), "keep": d.get("keep", {})}
+	FightSave.begin(G.t)              # (no foe is on the floor yet: nothing kept may stand for one)
+	FightSave.unpack_hero(p, d.get("hero", {}))
+	_give_back(d)
+	_resume = d.duplicate()
 	if G.args.has("savetest"):
 		print("SAVETEST resume stage=%d picked=%s %s" % [to_stage, str(_resume.picked), _digest()])
 	if G.ui != null and G.ui.has_method("on_run_start"):
@@ -238,6 +240,27 @@ func resume_run() -> bool:
 	phase = Phase.INTRO               # a run is on again: _begin_stage may store its checkpoint (can_save)
 	_begin_stage(to_stage)
 	return true
+
+
+## The rest of what he had when the run was left: health, what is used up, what his job and his cards remember, and the dice.
+func _give_back(d: Dictionary) -> void:
+	var p := world.player
+	_set_spent(d.get("spent", []))
+	if (d.get("keep", {}) as Dictionary).has("growth"):
+		Growth.attach(p)              # (a card dealt may have woken it, though none taken has)
+	p.unpack_keeps(d.get("keep", {}))
+	# (never more than he had: no lower bound that could give him health for leaving)
+	p.hp = clampf(float(d.get("hp", 1.0)), 0.0001, 1.0) * p.max_hp
+	var dice: Array = d.get("rng", [])
+	if dice.size() == 3:
+		G.rng.state = int(dice[0])
+		rng.state = int(dice[1])
+		deck.rng.state = int(dice[2])
+
+
+## The three streams of chance a run draws from: a run taken up again deals the very cards it would have dealt.
+func _dice() -> Array:
+	return [G.rng.state, rng.state, deck.rng.state]
 
 
 ## Test aid (--savetest): the hero in one line, to compare what was saved with what came back.
@@ -270,11 +293,13 @@ func _pick_ids() -> Array:
 	return [ids, at]
 
 
-## Store the run as it stands at the start of round `at_stage` (`picked`: that round's card is taken).
-func _checkpoint(at_stage: int, picked: bool, hand: Array = []) -> void:
+## Store the run as it stands at the start of round `at_stage` (`picked`: that round's card is taken). `rest`: the seconds of the
+## clear beat still to come when it is left there: his waits would have run on through them.
+func _checkpoint(at_stage: int, picked: bool, hand: Array = [], rest: float = 0.0) -> void:
 	if not can_save():
 		return
 	var p := world.player
+	FightSave.begin(G.t + rest)
 	var both := _pick_ids()
 	var hand_ids: Array = []
 	for c: Dictionary in hand:
@@ -284,6 +309,8 @@ func _checkpoint(at_stage: int, picked: bool, hand: Array = []) -> void:
 		"hand": hand_ids, "picked": picked, "rerolls": rerolls_left,
 		"hp": clampf(p.hp / maxf(p.max_hp, 1.0), 0.0, 1.0), "time": run_time, "kills": p.kills, "combo": p.best_combo,
 		"job": String(p.job.id), "fight": {}, "spent": _spent(), "keep": p.pack_keeps(),
+		"tally": Tally.pack(),
+		"hero": FightSave.pack_hero(p), "now": FightSave.now, "rng": _dice(),
 	})
 	if G.args.has("savetest"):
 		print("SAVETEST checkpoint stage=%d picked=%s %s" % [at_stage, str(picked), _digest()])
@@ -311,18 +338,20 @@ func save_on_leave() -> void:
 		return
 	var p := world.player
 	if phase == Phase.CLEAR:
-		_checkpoint(stage + 1, false)          # the round is won: come back at the next one
+		_checkpoint(stage + 1, false, [], maxf(0.0, _clear_at - _phase_t))     # the round is won: come back at the next one
 		return
 	if not Save.has_run() or int(Save.run.get("stage", 0)) != stage or bool(Save.run.get("picked", false)) != _picked:
 		_checkpoint(stage, _picked)
 	var fight := FightSave.pack(self)
 	var hp_now := clampf(p.hp / maxf(p.max_hp, 1.0), 0.0, 1.0)
-	Save.patch_run({
+	var now := {
 		"hp": minf(float(Save.run.get("hp", 1.0)), hp_now) if fight.is_empty() else hp_now, "fight": fight, "spent": _spent(),
 		"time": run_time, "kills": p.kills, "combo": p.best_combo,
-	})
+		"tally": Tally.pack(),
+	}
 	if not fight.is_empty():             # (at the face-off the round's start has given its things already: it gives them again)
-		Save.patch_run({"keep": p.pack_keeps()})
+		now.merge({"keep": p.pack_keeps(), "now": G.t, "rng": _dice()})
+	Save.patch_run(now)                  # (all in one: every store writes the file)
 	if G.args.has("savetest"):
 		print("SAVETEST leave stage=%d foes=%d %s" % [stage, (fight.get("foes", []) as Array).size(), _digest()])
 
@@ -364,6 +393,7 @@ func _reset() -> void:
 	world.time_scale = 1.0
 	world.cam_focus = null
 	run_time = 0.0
+	Tally.clear()
 	timed_out = false
 	picks.clear()
 	rerolls_left = Cfg.REROLLS_PER_RUN
@@ -396,6 +426,7 @@ func _reset() -> void:
 	p.push = Vector2.ZERO
 	p.vel = Vector2.ZERO
 	p.z = 0.0
+	p.body_clear()
 	p.modulate.a = 1.0
 	# (stamps on the run's clock, which starts over)
 	p.invuln_until = 0.0
@@ -480,13 +511,12 @@ func _begin_stage(n: int) -> void:
 		# a resumed run whose pick for this round is already among its picks: straight to the fight —
 		# into the middle of it, when that is where it was left
 		var fight: Dictionary = _resume.get("fight", {})
-		var spent: Variant = _resume.get("spent", [])
-		var kept: Variant = _resume.get("keep", {})
+		var left := _resume
 		_resume = {}
 		_picked = true
 		if not fight.is_empty() and FightSave.unpack(self, fight):
-			_set_spent(spent)
-			world.player.unpack_keeps(kept)     # after the round's start, which gives some of them anew
+			FightSave.cast_again(world.player, fight)
+			_give_back(left)                    # after the round's start, which gives some of them anew, and after the cast, which had used some up
 			if G.ui != null and G.ui.has_method("ease_in_world"):
 				G.ui.ease_in_world(FightSave.READY)
 			return
@@ -840,6 +870,7 @@ func _on_awaken_confirmed() -> void:
 ## The stage opens: its formation appears at once and the face-off holds while the start beat names
 ## the round (RoundShow). With `--noshow` the hero is in control the whole time, as before.
 func _intro() -> void:
+	Tally.begin(stage)
 	phase = Phase.INTRO
 	_phase_t = 0.0
 	wave = 0

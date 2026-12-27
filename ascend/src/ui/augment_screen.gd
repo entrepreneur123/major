@@ -6,7 +6,7 @@ extends UiScreen
 ##     │ 체력 83/105  공격력 11.6  …        │      and what he has picked so far. A number the chosen
 ##     │ [pic][pic][pic×2] …               │      card would change is shown as it WILL be.
 ##     ╰────────────────────────────────────╯
-##     직업 선택
+##     직업 선택      ( 딜량 [pic] 38% [pic] 28% )   the round that is over: a tap opens the report (TallyPage)
 ##     ╭──────────────────────────────────────╮
 ##     │ ╭──────╮                 meta [희귀] │   a card = one rounded panel, OUTLINED IN ITS GRADE'S
 ##     │ │ pic  │  이름                        │   COLOUR (Rarity: 일반 ink, 희귀 blue, 영웅 violet,
@@ -46,6 +46,9 @@ const TEXT_R := 24.0               # words → card edge
 const NAME_JOB := 48               # a job's name (a larger card)
 const RR_W := 206.0                # 새로고침 button
 const INFO_W := 150.0              # 자세히 button
+const TALLY_WORD := 98.0           # 딜량 button: its word ...
+const TALLY_CELL := 116.0          # ... and a picture with its share
+const TALLY_MOST := 3
 const T_FIRST := 0.03              # first card's entrance; the rest follow within 0.12 s
 const SWAP_OUT := 0.12             # 새로고침: the old hand is swept away in this long
 const PICK_HIT := 0.1              # the chosen card lands its hit …
@@ -152,6 +155,9 @@ var _any_fig: bool = false
 var _sheet: StatSheet.Block = null       # the hero's numbers and picks, above the hand
 var _sheet_on: bool = false
 var _books: Dictionary = {}              # the books of drawings the hand needs (keys)
+var _btn_tally: UiKit.Btn
+var _told: Array[TallyRows.Row] = []     # what did most of the last round's damage ...
+var _told_n: int = 0                     # ... and how many of them stand on the button
 
 
 func setup(info: Dictionary, on_pick: Callable) -> void:
@@ -179,6 +185,9 @@ func setup(info: Dictionary, on_pick: Callable) -> void:
 		if step.size() == 2:                  # the cards before a run that starts later: how many are still to come
 			_sheet.note += " · 준비 %d / %d" % step
 		_sheet.read(G.player, G.dir.picks)
+	_btn_tally = add_button(&"tally", "")
+	_btn_tally.shown = TallyPage.has_any()
+	_told = TallyRows.most(TallyRows.of(Tally.of_round()), TALLY_MOST)
 	_take_hand(info.get("cards", []))
 
 
@@ -369,6 +378,7 @@ func layout() -> void:
 		var free := _title_at.y - (top_y + sheet_h)
 		if free > 0.0:
 			_sheet.place(x0, top_y + free, w, _sheet._form, _sheet._rows_owned)
+	_place_tally(x0 + w, w)
 	var gap_t := minf(UiKit.STAGGER, 0.12 / maxf(1.0, n - 1.0))
 	var pad := PAD if h < 240.0 else 18.0
 	for i in _cards.size():
@@ -399,6 +409,37 @@ func layout() -> void:
 			fp.fs = c.side / (172.0 if c.kind == "awaken" else 150.0)      # (an awakened hat is taller, and it may burn)
 	_aim_dive()
 	_place_cards()
+
+
+## The button of the damage report, at the right end of the title's row: as many of its pictures as fit beside the
+## title, and as the held books of drawings have room for.
+func _place_tally(right: float, w: float) -> void:
+	if not _btn_tally.shown:
+		return
+	var room := w - UiKit.tw(_title, UiKit.T_TITLE, false) - 24.0 - TALLY_WORD
+	_told_n = clampi(int(room / TALLY_CELL), 0, _told.size())
+	while _told_n > 0:
+		var items: Array[StatSheet.Item] = []
+		if _sheet_on and _sheet._rows_owned > 0:
+			items.append_array(_sheet.items)
+		for i in _told_n:
+			items.append(_told[i].it)
+		if tiles_fit(_books, items):
+			break
+		_told_n -= 1
+	var bw := TALLY_WORD + TALLY_CELL * float(_told_n)
+	_btn_tally.rect = Rect2(right - bw, _title_at.y - 8.0, bw, 62.0)
+
+
+func _draw_tally() -> void:
+	if not _btn_tally.shown:
+		return
+	var r := _btn_tally.rect
+	UiKit.text(self, r.position.x + 24.0, r.position.y + 18.0, "딜량", UiKit.T_BODY, UiKit.INK, false)
+	for i in _told_n:
+		var x := r.position.x + TALLY_WORD - 4.0 + TALLY_CELL * float(i)
+		TallyRows.draw_pic(self, Rect2(x, r.position.y + 9.0, 44.0, 44.0), _told[i].it)
+		UiKit.text(self, x + 52.0, r.position.y + 20.0, "%d%%" % int(round(_told[i].part * 100.0)), UiKit.T_CAP, UiKit.INK, false)
 
 
 func opened() -> void:
@@ -439,6 +480,8 @@ func pressed_button(id: StringName) -> void:
 		_reroll()
 	elif id == &"info":
 		_open_info()
+	elif id == &"tally":
+		TallyPage.open(ui, self)
 
 
 ## The selected card in full (nothing selected yet: the first one, which it then is).
@@ -677,6 +720,7 @@ func _draw() -> void:
 		var te := UiKit.out(UiKit.prog(t, 0.0, 0.12))
 		UiKit.text(self, _title_at.x - 14.0 * (1.0 - te), _title_at.y, _title, UiKit.T_TITLE, UiKit.a(UiKit.INK, te), false)
 		draw_buttons()
+		_draw_tally()
 		if _sheet_on and t >= 0.06:
 			_sheet.draw(self)
 	for i in _cards.size():

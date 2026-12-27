@@ -40,15 +40,6 @@ func setup() -> void:
 	_no = seed_id
 
 
-func keep() -> Dictionary:
-	return {"laid": _laid, "no": _no}
-
-
-func take_back(d: Dictionary) -> void:
-	_laid = int(d.get("laid", 0))
-	_no = int(d.get("no", _no))
-
-
 func think(dt: float) -> void:
 	match state:
 		&"idle":
@@ -405,3 +396,20 @@ func _legs(tap: float = 0.0) -> void:
 			at.y -= 4.0 * tap
 		var top := Vector2(-6.0 + 12.0 * float(i), -15.0)
 		Kit.leg(self, top, at, 7.0, -0.5 - Kit.knee(top, at, 15.0))
+
+
+# ---- a run left and taken up again (Enemy.keep) ----
+
+const KEPT: Array[StringName] = [&"_laid", &"_no"]
+const KEPT_T: Array[StringName] = [&"rest_until", &"_lay_at"]            # (moments)
+
+
+func keep() -> Dictionary:
+	var d := FightSave.take(self, KEPT, KEPT_T)
+	keep_after(d, [&"sit", &"up"])
+	return d
+
+
+func take_back(d: Dictionary) -> void:
+	FightSave.give(d, self, KEPT, KEPT_T)
+	back_after(d)

@@ -391,12 +391,14 @@ func _build_actions() -> void:
 		"id": &"magic_hat", "kind": &"skill", "dur": SK_LEN * F, "aspd": false, "clip": C_HAT, "move": 0.0,
 		"aim_range": 700.0, "aim_pose": 0.0, "cancel": 0.77, "blend": 0.034, "armor": [0.0, 0.6], "plant": true, "on_end": _hat_end,
 		"events": [{"t": SK_GRAB / SK_LEN, "fn": _hat_grab}, {"t": SK_TAP / SK_LEN, "fn": _hat_tap}, {"t": SK_TOSS / SK_LEN, "fn": _hat_toss}],
+		"strikes": [SK_TAP / SK_LEN],
 	}
 	_act_hat2 = {
 		"id": &"magic_hat", "kind": &"skill", "dur": SK2_LEN * F, "aspd": false, "clip": C_HAT2, "move": 0.0,
 		"aim_range": 700.0, "aim_pose": 0.0, "cancel": 0.81, "blend": 0.034, "armor": [0.0, 0.7], "plant": true, "on_end": _hat_end,
 		"events": [{"t": SK_GRAB / SK2_LEN, "fn": _hat_grab}, {"t": SK_TAP / SK2_LEN, "fn": _hat_tap}, {"t": SK2_TAP / SK2_LEN, "fn": _hat_tap},
 			{"t": SK2_TOSS / SK2_LEN, "fn": _hat_toss}],
+		"strikes": [SK_TAP / SK2_LEN, SK2_TAP / SK2_LEN],
 	}
 
 
@@ -416,6 +418,7 @@ func equip(p: Player) -> void:
 	p.keep(&"magic_dealt", func() -> float: return float(_dealt), _set_dealt)
 	p.keep(&"magic_trick", func() -> float: return float(_casts * 4 + _last + 1), _set_trick)
 	p.keep(&"magic_four", func() -> float: return 1.0 if _four else 0.0, func(x: float) -> void: _four = x > 0.5)
+	p.keep_vars(&"magic_hide", self, [], [&"_hover_until"])
 
 
 func _set_dealt(x: float) -> void:
@@ -701,7 +704,7 @@ func _deal(p: Player, step: int, swing: int, t: Enemy, k: int, bend: float) -> v
 	var to := t.position if t != null else p.position + d * 260.0
 	_node().throw_card(p.position, Cards.CHEST, t, to, bend, step, f, swing, B_MULT[step], fl)
 	if again:
-		G.world.defer(0.1, _again.bind(t.get_instance_id() if t != null else 0, to, bend, step, f, swing, fl))
+		G.world.defer(0.1, _again.bind(t.get_instance_id() if t != null else 0, to, bend, step, f, swing, fl | Cards.F_SEVEN))
 
 
 ## 일곱 번째 카드: the same card once more, right behind it.
@@ -732,6 +735,13 @@ func _card_hit(i: int, e: Enemy, at: Vector2) -> void:
 	var strong := f == Look.DIAMOND or f == Look.FOUR
 	var h := Hit.make(&"proc" if k == K_LEG else &"basic", m, &"medium" if strong else &"shot").with_tag(B_TAG[k]).with_accent(Pal.MAGIC)
 	h.swing_id = node.sid[i]
+	var who := &"trait:magic:seven" if (node.flags[i] & Cards.F_SEVEN) != 0 else &""
+	h.by = who
+	if strong:
+		Tally.made(h, &"trait:magic:four" if f == Look.FOUR else Tally.OWN, 1.0 + DIA_UP)
+		Tally.made(h, &"trait:magic:twice", (1.0 + DIA_UP * times) / (1.0 + DIA_UP))
+	if n > 0 and has_trait(&"line"):
+		Tally.made(h, &"trait:magic:line", 1.0 + TR_LINE * float(n))
 	h.melee = false
 	h.dir = d
 	h.origin = at - d * 30.0
@@ -750,7 +760,7 @@ func _card_hit(i: int, e: Enemy, at: Vector2) -> void:
 				o.stun(sec)
 				_hold(o, sec)
 	if f == Look.CLUB or (f == Look.FOUR and n == 0):
-		_club(at.lerp(e.position, 0.5), CLUB_MULT * times)
+		_club(at.lerp(e.position, 0.5), CLUB_MULT * times, who if who != &"" or f == Look.CLUB else &"trait:magic:four")
 
 
 func _heart_time(e: Enemy, times: float) -> float:
@@ -759,13 +769,14 @@ func _heart_time(e: Enemy, times: float) -> float:
 
 
 ## Club: a small burst round the spot. A hook's blow (&"proc"): it sets off nothing further.
-func _club(at: Vector2, m: float) -> void:
+func _club(at: Vector2, m: float, who: StringName = &"") -> void:
 	var p := _pl
 	if p == null or not is_instance_valid(p) or p.dead:
 		return
 	var r := CLUB_R * p.area() * (TR_CLUB if has_trait(&"club") else 1.0)
 	_fx_club(at, r)
-	var h := Hit.make(&"proc", m, &"light").with_tag(&"magic_club").with_origin(at).with_knock(14.0).with_accent(Pal.MAGIC)
+	var h := Hit.make(&"proc", m, &"light").with_tag(&"magic_club").with_origin(at).with_knock(14.0).with_accent(Pal.MAGIC).with_by(who)
+	Tally.made(h, &"trait:magic:twice", m / CLUB_MULT)
 	h.melee = false
 	p.world.strike_circle(at, r, h)
 
@@ -836,7 +847,8 @@ func _birds(p: Player, from: Vector2) -> void:
 		var k := (float(i) / float(n - 1) - 0.5) * 2.0
 		if i % 2 == 1:
 			k = -k
-		_node().send_bird(from, Vector2(k * 150.0, -210.0 + absf(k) * 50.0), list[i % list.size()], BIRD_MULT, 0.045 * float(i))
+		_node().send_bird(from, Vector2(k * 150.0, -210.0 + absf(k) * 50.0), list[i % list.size()], BIRD_MULT, 0.045 * float(i), &"trait:magic:more" if i >= BIRD_N else &"")
+	p.aloft(&"skill", Cards.BIRD_T + 0.045 * float(n), 0.5 if awakened else 1.0)
 	Sfx.play(&"ui_flip", 0.8, 1.5)
 	Sfx.play(&"swing", 0.7, 1.7)
 
@@ -855,6 +867,7 @@ func _bird_hit(e: Enemy, m: float, _at: Vector2, d: Vector2) -> void:
 
 func _rabbit(from: Vector2, m: float, jumps: int) -> void:
 	_node().send_rabbit(from, _thick, m, jumps)
+	_pl.aloft(&"sub" if _legacy_mode else &"skill", Cards.R_LEN[1] + Cards.R_LEN[2], 0.5 if awakened else 1.0)      # out of the hat and down
 	Sfx.play(&"enemy_leap", 0.7, 1.5)
 
 
@@ -892,6 +905,8 @@ func _rabbit_land(at: Vector2, m: float) -> void:
 		return
 	var h := Hit.make(&"sub" if _legacy_mode else &"skill", m, &"heavy").with_tag(&"magic_sub_rabbit" if _legacy_mode else &"magic_rabbit")
 	h.with_origin(at).with_knock(46.0).with_accent(Pal.MAGIC)
+	if not _legacy_mode and m < RAB_MULT * 0.99:
+		h.by = &"trait:magic:more"           # (its second landing)
 	h.melee = false
 	h.cast_id = _cast_id
 	p.world.strike_list(list, h)
@@ -1073,7 +1088,7 @@ func traits() -> Array[Dictionary]:
 		{"id": &"heart", "name": "하트는 둘에게", "group": "방", "build": "생존", "rarity": Rarity.RARE,
 			"desc": "하트가 옆 적까지 0.6초 멈춘다", "detail": "하트에 맞은 적과, 그 적에게서 화면 폭의 1/5쯤 안의 가장 가까운 적이 0.4초 대신 0.6초 멈춘다. 네 무늬 카드도 된다."},
 		{"id": &"four", "name": "네 무늬 카드", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "스킬 뒤 첫 카드는 네 효과를 다 낸다", "detail": "꿰뚫고 지나가며, 맞은 적마다 피해가 60% 늘고 0.4초 멈춘다. 처음 맞은 적 둘레에는 공격력 45% 피해로 터진다. 다음 스테이지에도 남는다."},
+			"desc": "스킬 뒤 첫 카드는 네 효과를 다 낸다", "detail": "꿰뚫고 지나가며, 맞은 적마다 피해가 60% 늘고 0.4초 멈춘다. 둘레로 터지는 피해는 공격력 45%다. 다음 스테이지에도 남는다."},
 		{"id": &"more", "name": "가득 찬 모자", "group": "공", "build": "스킬", "rarity": Rarity.RARE,
 			"desc": "비둘기 +2마리, 토끼는 두 번 뛴다", "detail": "비둘기는 모두 8마리다. 토끼는 적이 많은 곳으로 한 번 더 뛰어, 처음과 똑같이 멈추게 한다. 폭죽은 20% 더 멀리까지 터진다."},
 		{"id": &"hide", "name": "모자 밑에 숨기", "group": "방", "build": "생존", "rarity": Rarity.RARE,
@@ -1088,7 +1103,7 @@ func traits() -> Array[Dictionary]:
 func legacies() -> Array[Dictionary]:
 	return [
 		{
-			"id": &"face", "kind": "trait", "name": "카드 뽑기", "desc": "평타 5번마다 카드 효과 하나",
+			"id": &"face", "kind": "trait", "name": "카드 뽑기", "desc": "평타를 5번 맞힐 때마다 카드 효과 하나",
 			"detail": "셋 중 하나가 나온다. 둘레 화면 폭의 1/7쯤까지 공격력 45% 피해, 그 평타 피해 +60%, 0.4초 멈춤이다. 스테이지가 바뀌어도 이어서 센다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"face"),
 		},
@@ -1125,9 +1140,11 @@ func _legacy_on(p: Player, which: StringName) -> void:
 		&"face":
 			_leg_hits = 0
 			p.on(&"pre_hit", _leg_pre_hit, own)
+			p.keep_vars(own, self, [&"_leg_hits", &"_leg_drawn", &"_leg_swing_id"])
 		&"card":
 			_leg_n = 0
 			p.on(&"basic_swing", _leg_swing, own)
+			p.keep_vars(own, self, [&"_leg_n"])
 		&"rabbit":
 			p.on(&"draw_front", _leg_draw_hat, own)
 			p.set_sub_skill("토끼 꺼내기", LEG_SK_CD, _leg_cast, &"sub_rabbit")
@@ -1148,6 +1165,7 @@ func _leg_pre_hit(h: Hit, e: Enemy) -> void:
 		Look.DIAMOND:
 			h.mult *= 1.0 + DIA_UP
 			h.flat *= 1.0 + DIA_UP
+			Tally.more(h, &"legacy:magic:face", 1.0 + DIA_UP)
 		Look.HEART:
 			var sec := _heart_time(e, 1.0)
 			h.stun = maxf(h.stun, sec)
@@ -1188,6 +1206,7 @@ func _leg_cast(p: Player) -> Dictionary:
 			"id": &"magic_sub", "kind": &"sub", "dur": LEG_SK_LEN * F, "aspd": false, "clip": _leg_clip(base), "move": 0.3, "legs": false,
 			"aim_range": 700.0, "aim_pose": 0.0, "cancel": 0.72, "plant": true,
 			"events": [{"t": 7.0 / LEG_SK_LEN, "fn": _leg_put}, {"t": LEG_SK_T / LEG_SK_LEN, "fn": _leg_pull}],
+			"strikes": [LEG_SK_T / LEG_SK_LEN],
 		}
 	return _leg_act
 

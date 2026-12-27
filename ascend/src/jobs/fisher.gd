@@ -399,6 +399,7 @@ func _build_actions() -> void:
 		"id": &"fisher_net", "kind": &"skill", "dur": NET_DUR, "aspd": false, "clip": C_NET, "move": 0.3, "legs": true, "aim_range": NET_FAR, "aim_pose": 0.35, "aim_back": 0.0,
 		"cancel": 0.72, "blend": 0.034, "on_start": _net_start,
 		"events": [{"t": NET_T - 0.05, "fn": _snd_big}, {"t": NET_T, "fn": _net_throw}],
+		"strikes": [NET_T],
 	}
 
 
@@ -409,6 +410,7 @@ func equip(p: Player) -> void:
 	p.on(&"pre_hurt", _on_pre_hurt, &"job")
 	p.on(&"stage_start", _on_stage, &"job")
 	p.keep(&"fisher_fish", func() -> int: return _n, func(v: Variant) -> void: _n = clampi(int(v), 0, FISH_EVERY - 1))
+	p.keep_vars(&"fisher_net", self, [], [&"_net_until"])
 
 
 func win_clip() -> Dictionary:
@@ -656,7 +658,7 @@ func _hook_hit(p: Player) -> void:
 		_ln_t2 = G.t
 		return
 	_ln_e = e
-	_hook_one(p, e, sid, HOOK_MULT)
+	_hook_one(p, e, sid, HOOK_MULT, &"")
 	if not has_trait(&"second"):
 		return
 	var next := _next_to(p, e)
@@ -666,10 +668,10 @@ func _hook_hit(p: Player) -> void:
 		p.world.defer(0.06, _hook_second.bind(p, next, sid))
 
 
-func _hook_one(p: Player, e: Enemy, sid: int, mult: float) -> void:
+func _hook_one(p: Player, e: Enemy, sid: int, mult: float, who: StringName) -> void:
 	var toward := (p.position - e.position).normalized()
 	_fx_bite(e, toward)
-	var h := Hit.make(&"basic", mult, &"medium").with_tag(&"fisher_1").with_knock(0.0).with_dir(toward).with_accent(Pal.FISHER)
+	var h := Hit.make(&"basic", mult, &"medium").with_tag(&"fisher_1").with_knock(0.0).with_dir(toward).with_accent(Pal.FISHER).with_by(who)
 	h.origin = p.position
 	h.swing_id = sid
 	h.melee = false
@@ -684,7 +686,7 @@ func _next_to(p: Player, e: Enemy) -> Enemy:
 
 func _hook_second(p: Player, e: Variant, sid: int) -> void:
 	if is_instance_valid(p) and not p.dead and is_instance_valid(e) and not e.dead:
-		_hook_one(p, e, sid, TR_SECOND)
+		_hook_one(p, e, sid, TR_SECOND, &"trait:fisher:second")
 
 
 func _sweep_out(p: Player) -> void:
@@ -855,6 +857,7 @@ func _throw_net(p: Player, to: Vector2, r: float, mult: float, hold: float, src:
 	c.mult = mult
 	c.on_land = _net_down
 	p.world.add_extra(c)
+	p.aloft(src, sec, 0.5 if awakened and src == &"skill" else 1.0)
 	_fx_net_out(p)
 
 
@@ -1128,7 +1131,7 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"second", "name": "바늘 두 개", "group": "공", "build": "평타", "rarity": Rarity.RARE,
 			"desc": "바늘이 옆의 적도 걸어 당긴다. 70%",
-			"detail": "첫 번째 평타에 걸린 적에게서 화면 폭의 1/4쯤 안의 가장 가까운 적도 공격력 70% 피해를 받고 끌려온다.",
+			"detail": "걸린 적에게서 화면 폭의 1/4쯤 안의 가장 가까운 적도 공격력 70% 피해를 받고 끌려온다.",
 		},
 		{
 			"id": &"inside", "name": "그물 속 때리기", "group": "공", "build": "스킬", "rarity": Rarity.RARE,
@@ -1191,10 +1194,12 @@ func _legacy_on(p: Player, which: StringName) -> void:
 			_leg_fish_n = 0
 			p.off_owner(&"legacy_fisher_fish")
 			p.on(&"basic_swing", _leg_fish, &"legacy_fisher_fish")
+			p.keep_vars(&"fisher_leg_fish", self, [&"_leg_fish_n"])
 		&"hook":
 			_leg_hook_n = 0
 			p.off_owner(&"legacy_fisher_hook")
 			p.on(&"basic_swing", _leg_hook, &"legacy_fisher_hook")
+			p.keep_vars(&"fisher_leg_hook", self, [&"_leg_hook_n"])
 		&"net":
 			p.set_sub_skill("그물 던지기", LEG_NET_CD, _leg_net_cast, &"sub_net")
 
@@ -1274,6 +1279,7 @@ func _leg_net_cast(p: Player) -> Dictionary:
 		"id": &"fisher_sub_net", "kind": &"sub", "dur": LEG_NET_DUR, "aspd": false, "clip": _leg_clip, "move": 0.3, "legs": false,
 		"aim_range": NET_FAR, "aim_pose": 0.3, "cancel": 0.72,
 		"events": [{"t": LEG_NET_T - 0.05, "fn": _snd_big}, {"t": LEG_NET_T, "fn": _leg_net_throw}],
+		"strikes": [LEG_NET_T],
 	}
 
 

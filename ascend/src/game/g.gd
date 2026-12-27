@@ -11,6 +11,7 @@ var t: float = 0.0                # world clock (seconds; frozen by hitstop / pa
 var rt: float = 0.0               # real seconds since boot
 var dt: float = 0.0               # world dt of the current frame
 var frame: int = 0
+var ticks: int = 0                  # steps the fight has taken: a paused or frozen frame is none (what a body counts its own steps by)
 
 var rng := RandomNumberGenerator.new()      # combat rolls (crit, drops)
 var rng_fx := RandomNumberGenerator.new()   # cosmetic only — never use for gameplay

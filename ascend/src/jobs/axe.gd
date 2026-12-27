@@ -472,6 +472,7 @@ func _build_actions() -> void:
 		"aim_pose": 0.0, "armor": [0.0, 0.72], "cancel": 0.78, "blend": 0.05,
 		"on_start": _leap_start, "on_update": _leap_move, "on_end": _leap_end,
 		"events": [{"t": SK_UP, "fn": _leap_off}, {"t": SK_T - 0.06, "fn": _snd_big}, {"t": SK_T, "fn": _leap_hit}],
+		"strikes": [SK_T],
 	}
 	_act_flat2 = {
 		"id": &"axe_2", "kind": &"basic", "dur": FLAT2_DUR, "aspd": true, "clip": C_FLAT2, "move": 0.85, "cancel": 0.76, "blend": 0.05,
@@ -481,7 +482,7 @@ func _build_actions() -> void:
 	_act_slam3 = {
 		"id": &"axe_slam", "kind": &"skill", "dur": SK3_DUR, "aspd": false, "clip": C_LEAP3, "move": 0.0, "legs": false, "aim_range": 260.0,
 		"aim_pose": 0.0, "armor": [0.0, 0.85], "cancel": 0.87, "blend": 0.05,
-		"on_start": _leap_start, "on_update": _walk_move, "on_end": _leap_end,
+		"on_start": _leap_start, "on_update": _walk_move, "on_end": _leap_end, "strikes": SK3_T,
 		"events": [
 			{"t": SK3_UP, "fn": _leap_off}, {"t": SK3_T[0] - 0.035, "fn": _snd_big}, {"t": SK3_T[0], "fn": _walk_hit.bind(0)},
 			{"t": SK3_T[0] + 0.07, "fn": _walk_step}, {"t": SK3_T[1] - 0.035, "fn": _snd_big}, {"t": SK3_T[1], "fn": _walk_hit.bind(1)},
@@ -625,6 +626,9 @@ func _on_hit(h: Hit, e: Enemy) -> void:
 		return
 	if not e.dead:
 		# the kill is credited to this hit: the world counts it and fires the kill hooks right after
+		# (what falls only because 빠른 처형 raised the line is that card's)
+		var early := e.hp > e.max_hp * (LINE_AWAKE if awakened else LINE_AT)
+		Tally.finish(&"trait:axe:elite" if e.is_elite else (&"trait:axe:early" if early else Tally.OWN), e)
 		e.die(h)
 		h.killed = true
 	_executed(G.player, h, e)
@@ -665,9 +669,11 @@ func _on_pre_hit(h: Hit, e: Enemy) -> void:
 			_hot_key = h.swing_id
 		if _hot_key != 0 and _hot_key == h.swing_id:
 			k *= 1.0 + HOT
+			Tally.more(h, Tally.OWN, k)
 			h.accent = Pal.AXE
 	if has_trait(&"weak") and e.hp <= e.max_hp * 0.5:
 		k *= 1.0 + TR_WEAK
+		Tally.more(h, &"trait:axe:weak", 1.0 + TR_WEAK)
 	h.mult *= k
 	h.flat *= k
 
@@ -919,12 +925,12 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"refund", "name": "다시 찍을 힘", "group": "공", "build": "스킬", "rarity": Rarity.RARE,
 			"desc": "처형할 때마다 스킬이 1초 빨리 찬다",
-			"detail": "처형한 적 1명마다 1초씩 줄어든다. 평타로 처형해도 되고, 내려찍기로 처형하면 원래 줄던 4초에 더해진다. 때려서 바로 쓰러뜨려도 처형이다. 정예도 처형이 있으면 정예도 센다.",
+			"detail": "처형한 적 1명마다 1초씩 줄어든다. 평타로 처형해도 되고, 내려찍기로 처형하면 원래 줄던 4초에 더해진다. 때려서 바로 쓰러뜨려도 처형이다.",
 		},
 		{
 			"id": &"ring", "name": "퍼지는 도끼질", "group": "공", "build": "폭발", "rarity": Rarity.RARE,
 			"desc": "처형하면 둘레의 적도 60% 피해",
-			"detail": "처형된 적에게서 화면 폭의 1/6쯤 안의 적이 모두 공격력 60% 피해를 받는다. 정예와 보스도 맞는다. 정예도 처형이 있으면 정예에게서도 퍼진다.",
+			"detail": "처형된 적에게서 화면 폭의 1/6쯤 안의 적이 모두 공격력 60% 피해를 받는다. 정예와 보스도 맞는다.",
 		},
 		{
 			"id": &"elite", "name": "정예도 처형", "group": "공", "build": "강적", "rarity": Rarity.RARE,
@@ -934,7 +940,7 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"rush", "name": "처형하고 달리기", "group": "유", "build": "속도", "rarity": Rarity.RARE,
 			"desc": "처형하면 이동 속도 +20%",
-			"detail": "1.5초 동안 빨라지고, 그 안에 또 처형하면 1.5초를 새로 센다. 때려서 바로 쓰러뜨려도 처형이다. 정예도 처형이 있으면 정예도 센다.",
+			"detail": "1.5초 동안 빨라지고, 그 안에 또 처형하면 1.5초를 새로 센다. 때려서 바로 쓰러뜨려도 처형이다.",
 		},
 		{
 			"id": &"wide", "name": "넓게 내려찍기", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
@@ -949,7 +955,7 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"weak", "name": "약해진 적 노리기", "group": "공", "build": "강적", "rarity": Rarity.RARE,
 			"desc": "체력이 절반 이하인 적에게 피해 +15%",
-			"detail": "평타, 스킬, 유산 스킬, 달리며 베기에 붙는다. 맞기 직전의 체력으로 따지고, 정예와 보스에게도 통한다.",
+			"detail": "평타, 스킬, 유산 스킬, 달리며 베기에 붙는다. 정예와 보스에게도 통한다.",
 		},
 	]
 
@@ -995,6 +1001,7 @@ func _legacy_on(p: Player, which: StringName) -> void:
 			_leg_n = 0
 			p.off_owner(&"legacy_axe_fall")
 			p.on(&"basic_swing", _leg_swing, &"legacy_axe_fall")
+			p.keep_vars(&"axe_fall", self, [&"_leg_n"])
 		&"slam":
 			p.set_sub_skill("내려찍기", LEG_CD, _leg_cast, &"sub_axe")
 
@@ -1002,6 +1009,7 @@ func _legacy_on(p: Player, which: StringName) -> void:
 func _leg_line(h: Hit, e: Enemy) -> void:
 	if h.echo or not h.is_direct() or e.dead or e.big() or e.hp > e.max_hp * LEG_LINE:
 		return
+	Tally.finish(&"legacy:axe:line", e)
 	e.die(h)
 	h.killed = true
 	_fx_execute(G.player, e)
@@ -1058,6 +1066,7 @@ func _leg_cast(p: Player) -> Dictionary:
 		"aim_range": 260.0, "aim_pose": 0.0, "armor": [0.0, 0.72], "cancel": 0.78, "blend": 0.05,
 		"on_start": _leap_start, "on_update": _leap_move, "on_end": _leap_end,
 		"events": [{"t": SK_UP, "fn": _leap_off}, {"t": SK_T - 0.13, "fn": _leg_drop}, {"t": SK_T - 0.06, "fn": _snd_big}, {"t": SK_T, "fn": _leg_hit}],
+		"strikes": [SK_T],
 	}
 
 

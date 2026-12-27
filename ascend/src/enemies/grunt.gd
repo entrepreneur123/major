@@ -122,17 +122,22 @@ func on_flinch() -> void:
 
 # ======== LOOK ========
 # A stick man (Man) whose helmet is a saucepan, its handle sticking out behind; his eyes look out from under the rim. The pot sits
-# loose: it floats when he drops, tips a moment after his head does, rattles when he is struck and slides over his eyes. What is drawn is
+# loose: it floats when he drops, tips a moment after his head does, rattles when he is struck and slides over his eyes. The knife is
+# far too big for him: he has to heave it up with his whole back, and once it comes down it takes him with it. What is drawn is
 # authored here from `state` + `st` (the poses above the banner still drive `pose` for the logic; the look does not read them), so
 # every beat is exact under hitstop and slow motion:
-#   move     a low hurried walk, the knife carried in front of him, the pot bobbing
+#   move     a low hurried walk: he drops into every step, the knife nods in front of him and the pot claps down a moment later
+#   stand    the pot creeps down over his eyes until he has had enough and knocks it back up with his free hand
 #   feint    half a step in with the knife up: will he?
-#   windup   dips, snaps the knife up and back PAST its mark, settles, rises onto his toes while he
-#            aims, and pulls back sharply once more just before he goes
-#   slash    the frame the warning fires is already the contact pose with the knife's smear behind
-#            it (that is the frame a hitstop freezes), then it overshoots and hangs on the follow-through
-#   recover  THE OPENING: the swing has thrown the pot over his eyes. He sags, gropes for the rim, shoves it back up
-#   struck   folds around the blow, away from where it came from, blind under the pot
+#   windup   dips under the knife, steps back with it and heaves it over his head; there it is heavy, he leans further and further
+#            back under it, until his front foot comes off the floor
+#   slash    the foot stamps down, the knife comes over the top (that is seen before the warning is full); the frame the warning fires
+#            is already the contact pose with the knife's smear behind it (that is the frame a hitstop freezes), then it is carried
+#            down to the floor and he hangs on it
+#   recover  THE OPENING: the swing has thrown the pot over his eyes. He pants, gropes for the rim, shoves it back up, and only
+#            then puts his feet together again
+#   struck   folds around the blow, away from where it came from, blind under the pot, and swings once past upright
+#   stunned  his knees go, he goes round and round under the pot
 
 static var A_HEAD := Brush.art(&"foes", &"grunt_head")
 static var A_POT := Brush.art(&"foes", &"grunt_pot")
@@ -144,46 +149,49 @@ const POT_UP := 7.0              # px over the middle of his head that the rim s
 const POT_SLIP := 10.0           # ... and how far it slides down over his eyes
 const SMEAR_T := 0.05            # seconds the knife's smear lives (3 frames)
 const BLADE_L := 42.0            # from the fist to the point, drawn
-const SWING_FROM := 0.93         # share of the wind-up at which the downswing starts (2 frames early)
-const SHOVE_AT := 0.62           # seconds into the recovery at which he has his pot back up
+const SWING_FROM := 0.79         # share of the wind-up at which the downswing starts (it is over the top when the warning is full)
+const SHOVE_AT := 0.70           # seconds into the recovery at which he has his pot back up
+const FIDGET := 1.5              # seconds the pot takes to creep down until he knocks it up
 
 static var L_STANCE: PackedFloat32Array = Rig.pose({
 	"torso": 13, "head": -9, "armF": 34, "elbowF": 78, "weaponF": 16, "armB": -20, "elbowB": 44, "legF": 22, "kneeF": 24, "legB": -20, "kneeB": 18,
 })
 static var L_HIT: PackedFloat32Array = Rig.pose({
-	"torso": -26, "head": 22, "armF": 118, "elbowF": 30, "weaponF": 46, "armB": 84, "elbowB": 18,
-	"legF": 36, "kneeF": 6, "legB": -4, "kneeB": 42, "rootX": -6,
+	"torso": -26, "head": 22, "armF": 118, "elbowF": 30, "weaponF": 46, "armB": 84, "elbowB": 18, "rootX": -7,
 }, L_STANCE)
 static var L_HIT_BACK: PackedFloat32Array = Rig.pose({       # struck from behind: thrown forward, head and arms left behind
-	"torso": 36, "head": -26, "armF": -46, "elbowF": 24, "weaponF": -30, "armB": -72, "elbowB": 12,
-	"legF": 34, "kneeF": 34, "legB": -22, "kneeB": 8, "rootX": 7,
+	"torso": 36, "head": -26, "armF": -46, "elbowF": 24, "weaponF": -30, "armB": -72, "elbowB": 12, "rootX": 7,
 }, L_STANCE)
-# t = share of WINDUP. Dip, snap the knife up and back PAST its mark, settle, a slow rise onto the
-# toes while he aims, and a last sharp pull into the back leg: the "and…" before the strike.
-static var L_WIND: Array = Rig.clip(L_STANCE, [
+# In the two clips below his feet stay the walk's own (_plant): legF / legB = px a foot is AHEAD of where it stood when he stopped,
+# kneeF / kneeB = px it is off the floor, rootY = px his hip has sunk.
+static var L_FIGHT: PackedFloat32Array = Rig.pose({"legF": 0, "kneeF": 0, "legB": 0, "kneeB": 0}, L_STANCE)
+# t = share of WINDUP.
+static var L_WIND: Array = Rig.clip(L_FIGHT, [
 	{"t": 0.0, "p": {}},
-	{"t": 0.09, "e": "out_quad", "p": {"torso": 26, "head": -16, "armF": 4, "elbowF": 60, "weaponF": 40, "armB": -30, "kneeF": 36, "kneeB": 30}},
-	{"t": 0.27, "e": "in_out_quad", "p": {"torso": -24, "spine": -12, "head": 16, "armF": 212, "elbowF": 40, "weaponF": -20, "armB": 80, "elbowB": 20, "legF": 34, "kneeF": 6, "legB": -30, "kneeB": 34, "rootX": -10, "rootY": -3}},
-	{"t": 0.42, "e": "in_out_quad", "p": {"torso": -15, "spine": -8, "head": 10, "armF": 196, "elbowF": 52, "weaponF": -26, "armB": 66, "elbowB": 34, "legF": 28, "kneeF": 12, "legB": -26, "kneeB": 28, "rootX": -7}},
-	{"t": 0.80, "e": "in_out_quad", "p": {"torso": -21, "spine": -12, "head": 13, "armF": 204, "elbowF": 60, "weaponF": -34, "armB": 76, "elbowB": 24, "legF": 31, "kneeF": 6, "legB": -28, "kneeB": 30, "rootX": -10, "rootY": -5}},
-	{"t": SWING_FROM, "e": "in_quad", "p": {"torso": -28, "spine": -16, "head": 19, "armF": 216, "elbowF": 70, "weaponF": -46, "armB": 86, "elbowB": 12, "legF": 35, "kneeF": 16, "legB": -33, "kneeB": 48, "rootX": -14}},
-	# the knife is already coming over the top when the warning runs out: the hit lands on the 3rd frame
-	{"t": 1.0, "e": "linear", "p": {"torso": 6, "head": -2, "armF": 152, "elbowF": 18, "weaponF": -8, "armB": 6, "elbowB": 20, "legF": 40, "kneeF": 26, "legB": -34, "kneeB": 16, "rootX": 2}},
+	{"t": 0.15, "e": "in_out_quad", "p": {"torso": 27, "spine": 6, "head": -18, "armF": 22, "elbowF": 52, "weaponF": 26, "armB": -34, "elbowB": 40, "rootX": 3, "rootY": 5}},
+	{"t": 0.30, "e": "in_quad", "p": {"torso": 4, "spine": -4, "head": 0, "armF": 92, "elbowF": 54, "weaponF": 6, "armB": 14, "elbowB": 34, "legB": -6, "kneeB": 6, "rootX": -4, "rootY": 0}},
+	{"t": 0.48, "e": "out_quad", "p": {"torso": -20, "spine": -10, "head": 13, "armF": 200, "elbowF": 38, "weaponF": -10, "armB": 78, "elbowB": 20, "legB": -11, "rootX": -9, "rootY": -2}},
+	{"t": 0.60, "e": "in_out_quad", "p": {"torso": -14, "spine": -8, "head": 9, "armF": 194, "elbowF": 52, "weaponF": -26, "armB": 64, "elbowB": 34, "legB": -11, "rootX": -7, "rootY": 1}},
+	{"t": SWING_FROM, "e": "in_out_quad", "p": {"torso": -29, "spine": -17, "head": 21, "armF": 216, "elbowF": 66, "weaponF": -44, "armB": 90, "elbowB": 8, "legF": 3, "kneeF": 8, "legB": -11, "rootX": -14, "rootY": 3}},
+	{"t": 0.94, "e": "in_quad", "p": {"torso": 8, "spine": 0, "head": 0, "armF": 128, "elbowF": 22, "weaponF": -16, "armB": 8, "elbowB": 14, "legF": 18, "kneeF": 5, "legB": -10, "rootX": 5, "rootY": 2}},
+	{"t": 1.0, "e": "linear", "p": {"torso": 21, "spine": 5, "head": -11, "armF": 98, "elbowF": 10, "weaponF": -4, "armB": -22, "elbowB": 13, "legF": 20, "legB": -10, "rootX": 10, "rootY": 3}},
 ])
-# t = seconds since the warning fired (slash 0.15 s, then the recovery). The first key IS the contact pose; it drives through, recoils,
-# then he hangs there spent with the pot on his nose, finds its rim with his free hand and shoves it back where it belongs.
-static var L_SLASH: Array = Rig.clip(L_STANCE, [
-	{"t": 0.0, "p": {"torso": 34, "spine": 10, "head": -18, "armF": 62, "elbowF": 4, "weaponF": 14, "armB": -48, "elbowB": 12, "legF": 44, "kneeF": 38, "legB": -36, "kneeB": 4, "rootX": 14}},
-	{"t": 0.034, "e": "out_quad", "p": {"torso": 46, "spine": 16, "head": -22, "armF": 34, "elbowF": 0, "weaponF": 6, "armB": -60, "elbowB": 6, "legF": 48, "kneeF": 46, "legB": -40, "kneeB": 2, "rootX": 18}},
-	{"t": 0.13, "e": "out_cubic", "p": {"torso": 38, "spine": 12, "head": -12, "armF": 42, "elbowF": 6, "weaponF": 8, "armB": -48, "elbowB": 16, "legF": 44, "kneeF": 40, "legB": -36, "kneeB": 6, "rootX": 14}},
-	{"t": 0.40, "e": "in_out_quad", "p": {"torso": 44, "spine": 20, "head": 4, "armF": 18, "elbowF": 10, "weaponF": 2, "armB": -20, "elbowB": 32, "legF": 42, "kneeF": 48, "legB": -32, "kneeB": 14, "rootX": 11}},
-	{"t": 0.58, "e": "in_out_quad", "p": {"torso": 30, "spine": 14, "head": 10, "armF": 16, "elbowF": 14, "weaponF": 6, "armB": 118, "elbowB": 74, "legF": 38, "kneeF": 42, "legB": -30, "kneeB": 14, "rootX": 8}},
-	{"t": 0.70, "e": "in_quad", "p": {"torso": 33, "spine": 16, "head": 16, "armF": 14, "elbowF": 20, "weaponF": 10, "armB": 110, "elbowB": 84, "legF": 38, "kneeF": 44, "legB": -30, "kneeB": 14, "rootX": 8}},
-	{"t": 0.78, "e": "out_quad", "p": {"torso": -9, "spine": -6, "head": -14, "armF": 20, "elbowF": 66, "weaponF": 30, "armB": 148, "elbowB": 60, "legF": 18, "kneeF": 8, "legB": -14, "kneeB": 6, "rootY": -3}},
-	{"t": 0.95, "e": "in_out_quad", "p": {}},
+# t = seconds since the warning fired (slash 0.15 s, then the recovery). The first key IS the contact pose; it is carried through to
+# the floor, recoils, then he hangs there spent with the pot on his nose, finds its rim with his free hand and shoves it back.
+static var L_SLASH: Array = Rig.clip(L_FIGHT, [
+	{"t": 0.0, "p": {"torso": 29, "spine": 8, "head": -16, "armF": 88, "elbowF": 6, "weaponF": 0, "armB": -40, "elbowB": 12, "legF": 20, "legB": -10, "rootX": 13, "rootY": 3}},
+	{"t": 0.05, "e": "out_quad", "p": {"torso": 48, "spine": 16, "head": -22, "armF": 28, "elbowF": 0, "weaponF": 2, "armB": -62, "elbowB": 6, "legF": 20, "legB": -10, "kneeB": 2, "rootX": 18, "rootY": 6}},
+	{"t": 0.15, "e": "in_out_quad", "p": {"torso": 40, "spine": 12, "head": -12, "armF": 42, "elbowF": 8, "weaponF": 6, "armB": -48, "elbowB": 16, "legF": 20, "legB": -10, "rootX": 15, "rootY": 4}},
+	{"t": 0.36, "e": "in_out_quad", "p": {"torso": 47, "spine": 22, "head": 6, "armF": 18, "elbowF": 10, "weaponF": 2, "armB": -14, "elbowB": 30, "legF": 20, "legB": -10, "rootX": 12, "rootY": 7}},
+	{"t": 0.50, "e": "in_out_quad", "p": {"torso": 40, "spine": 20, "head": 12, "armF": 16, "elbowF": 14, "weaponF": 6, "armB": 124, "elbowB": 40, "legF": 20, "legB": -10, "rootX": 11, "rootY": 6}},
+	{"t": 0.58, "e": "in_out_quad", "p": {"torso": 40, "spine": 20, "head": 12, "armF": 16, "elbowF": 14, "weaponF": 6, "armB": 94, "elbowB": 66, "legF": 20, "legB": -10, "rootX": 11, "rootY": 6}},
+	{"t": 0.68, "e": "in_out_quad", "p": {"torso": 41, "spine": 20, "head": 16, "armF": 14, "elbowF": 20, "weaponF": 10, "armB": 112, "elbowB": 82, "legF": 20, "legB": -10, "rootX": 11, "rootY": 8}},
+	{"t": 0.82, "e": "in_out_quad", "p": {"torso": -6, "spine": -6, "head": -12, "armF": 20, "elbowF": 62, "weaponF": 26, "armB": 150, "elbowB": 58, "legF": 10, "kneeF": 6, "legB": -10, "rootX": -2, "rootY": -3}},
+	{"t": 0.88, "e": "linear", "p": {"torso": 1, "spine": -3, "head": -11, "armF": 26, "elbowF": 69, "weaponF": 22, "armB": 74, "elbowB": 52, "legF": 2, "kneeF": 2, "legB": -8, "kneeB": 3, "rootX": -1, "rootY": -1}},
+	{"t": 0.96, "e": "out_quad", "p": {}},
 ])
 
-var _m := Man.new(0.86, 1.0, 17.0, 44.0, 9.0)
+var _m := Man.new(0.86, 1.0, 17.0, 40.0, 9.0)
 var _pot_y := Man.Lag.new(4.4, 0.2)
 var _pot_a := Man.Lag.new(3.4, 0.16)
 var _slip := Man.Lag.new(5.0, 0.36)
@@ -195,43 +203,82 @@ func draw_body() -> void:
 	var hit := live and stagger_t > 0.0 and state == &"idle"
 	var m := _m
 	m.open(self, &"struck" if hit else state)
+	var w := m.want
 	var hip := HIP
+	var fade := 0.07
 	var open := false                # his mouth
-	var blind := live and (stun_t > 0.0 or stagger_t > 0.0)      # the pot is over his eyes
-	var wind := WINDUP * windup_mul()
+	var dizzy := live and stun_t > 0.0
+	var slip := 1.0 if dizzy or live and stagger_t > 0.0 else 0.0      # how far the pot is over his eyes
+	var reel := 0.0                  # (stunned: which way his head is on its round)
+	var wind := maxf(WINDUP * windup_mul(), 0.45)
 	var eye := Kit.AUTO
 	if hit:
-		# snaps into the hit pose, eases out of it as the stagger ends
-		Rig.blend(m.want, L_STANCE, L_HIT_BACK if push.x * facing > 40.0 else L_HIT, Mx.ease(Mx.E.OUT_QUAD, stagger_t / FLINCH_TIME))
-		hip = 0.0
+		# snaps into the hit pose, eases out of it as the stagger ends, a little past upright (which way it came from is the blow's:
+		# the push has run out long before)
+		var u := clampf(1.0 - stagger_t / FLINCH_TIME, 0.0, 1.0)
+		Rig.blend(w, L_STANCE, L_HIT_BACK if hurt_dir.x * facing > 0.2 else L_HIT, (1.0 - u) * (1.0 + 0.6 * u) - 0.22 * sin(PI * clampf(u * 2.0 - 1.0, 0.0, 1.0)))
+		hip -= 5.0 * (1.0 - u)
+		fade = 0.02
 		open = true
 	elif live and state == &"windup":
-		Rig.sample(L_WIND, st / wind, m.want)
-		# the last of the hold: the knife shakes with the strain
-		m.want[Rig.WEAPON_F] += sin(st * 80.0) * 4.0 * smoothstep(0.55, 1.0, st / wind)
-		hip = 0.0
+		var u := st / wind
+		Rig.sample(L_WIND, u, w)
+		# the last of the hold: it shakes with the strain, arm and all
+		var hard := smoothstep(0.55, SWING_FROM, u) * (1.0 - smoothstep(SWING_FROM, SWING_FROM + 0.06, u))
+		w[Rig.WEAPON_F] += sin(st * 80.0) * 5.0 * hard
+		w[Rig.ELBOW_B] += sin(st * 71.0) * 5.0 * hard
+		hip = _plant(m)
 	elif live and (state == &"slash" or state == &"recover"):
 		var u := st if state == &"slash" else 0.15 + st
-		Rig.sample(L_SLASH, u, m.want)
-		hip = 0.0
-		open = u < 0.5
+		Rig.sample(L_SLASH, u, w)
+		# he pants on his knife
+		var puff := sin(u * 17.0) * smoothstep(0.14, 0.3, u) * (1.0 - smoothstep(0.56, 0.7, u))
+		w[Rig.SPINE] += 5.0 * puff
+		w[Rig.TORSO] += 2.5 * puff
+		w[Rig.ROOT_Y] += 1.2 * puff
+		hip = _plant(m)
+		open = u < 0.6
 		eye = Kit.ANGRY if state == &"slash" else Kit.AUTO
-		blind = u > 0.1 and u < SHOVE_AT + 0.15
+		slip = 1.0 if u > 0.1 and u < SHOVE_AT + 0.05 else 0.0
+		fade = 0.0
 	else:
 		var g := 0.0 if Kit.mo == null else Kit.mo.gait
-		Rig.idle(m.want, L_STANCE, m.now * 1.2 + float(seed_id % 7), 1.0 - 0.7 * g)
-		m.want[Rig.TORSO] += 6.0 * g
-		m.want[Rig.ARM_F] -= m.sw * 11.0
-		m.want[Rig.ARM_B] += m.sw * 30.0
-		m.want[Rig.ELBOW_B] += 16.0 * g - m.sw * 12.0
-		m.want[Rig.TWIST] -= m.sw * 2.5
-		# the feint: up with the knife, as if
 		var up := _dare.to(1.0 if live and intent == &"feint" else 0.0, m.dt)
-		m.want[Rig.ARM_F] += 66.0 * up
-		m.want[Rig.ELBOW_F] -= 14.0 * up
-		m.want[Rig.TORSO] -= 9.0 * up
+		Rig.idle(w, L_STANCE, m.now * 1.2 + float(seed_id % 7), 1.0 - 0.7 * g)
+		# the walk: he drops onto the foot that comes down and pushes himself off it; what he carries comes after
+		var drop := (0.5 - Kit.gait(1.0, 0.0).x) * g
+		w[Rig.TORSO] += 6.0 * g + 7.0 * drop
+		w[Rig.SPINE] += 8.0 * drop
+		w[Rig.HEAD] -= 8.0 * drop
+		w[Rig.ARM_F] -= m.sw * 12.0 + 6.0 * drop
+		w[Rig.ELBOW_F] -= 20.0 * drop
+		w[Rig.WEAPON_F] -= 10.0 * drop
+		w[Rig.ARM_B] += m.sw * 46.0
+		w[Rig.ELBOW_B] += 16.0 * g - m.sw * 18.0
+		w[Rig.TWIST] -= m.sw * 3.5
+		if dizzy:
+			# his knees go, and he goes round over his feet
+			var k := minf(stun_t * 5.0, 1.0)
+			m.suffer(self)
+			reel = sin(m.now * 4.2 + 0.9) * k
+			w[Rig.ROOT_X] += 5.0 * sin(m.now * 4.2 - 0.6) * k
+			w[Rig.WEAPON_F] -= 20.0 * k
+			hip -= (5.0 + 1.5 * cos(m.now * 8.4)) * k
+		elif live and up < 0.1:
+			# the pot creeps down his forehead; up with it
+			var c := fposmod(m.now + Kit.phase * 3.0, 4.6 + float(seed_id % 5) * 0.7)
+			if c < FIDGET + 0.4:
+				var a := smoothstep(FIDGET - 0.35, FIDGET - 0.05, c) * (1.0 - smoothstep(FIDGET + 0.1, FIDGET + 0.4, c))
+				w[Rig.ARM_B] = lerpf(w[Rig.ARM_B], 128.0 + 26.0 * smoothstep(FIDGET - 0.05, FIDGET + 0.05, c), a)
+				w[Rig.ELBOW_B] = lerpf(w[Rig.ELBOW_B], 66.0, a)
+				w[Rig.HEAD] -= 9.0 * smoothstep(FIDGET - 0.05, FIDGET + 0.05, c) * a
+				slip = 0.5 * smoothstep(0.0, FIDGET * 0.7, c) if c < FIDGET else 0.0
+		# the feint: up with the knife, as if
+		w[Rig.ARM_F] += 66.0 * up
+		w[Rig.ELBOW_F] -= 14.0 * up
+		w[Rig.TORSO] -= 9.0 * up
 		hip -= 3.0 * absf(up)
-	m.close(hip, 3.0, 0.0 if state == &"slash" or state == &"recover" else 0.07)
+	m.close(hip, 4.5, fade)
 	_smear(m, wind)
 	m.draw(self)
 	Kit.prop(self, A_KNIFE, 0, 0, m.j.hand(), m.j.weapon_dir())
@@ -240,11 +287,25 @@ func draw_body() -> void:
 	# the pot, a beat behind the head under it
 	var tilt := atan2(m.up.x, -m.up.y)
 	var ride := clampf(_pot_y.to(m.hd.y, m.dt) - m.hd.y, -6.0, 1.0)
-	var over := clampf(_slip.to(1.0 if blind else 0.0, m.dt), -0.25, 1.1)
-	var ang := clampf(_pot_a.to(tilt, m.dt), tilt - 0.4, tilt + 0.4) + over * 0.16
+	var over := clampf(_slip.to(slip, m.dt), -0.25, 1.1)
+	var ang := clampf(_pot_a.to(tilt, m.dt), tilt - 0.4, tilt + 0.4) + over * 0.16 + reel * 0.26
 	if live and stagger_t > 0.0:
 		ang += sin(G.t * 66.0) * 0.2 * stagger_t / FLINCH_TIME
 	Kit.prop(self, A_POT, 0, Kit.boil(2, 3.0), m.hd + m.up * (POT_UP - POT_SLIP * over) + Vector2(0.0, ride) + m.fw * over, Vector2.from_angle(ang))
+
+
+## A pose of the clips on the feet he stands on: takes legF … kneeB as the way of his feet and turns them into legs. Returns the hip
+## close() wants: none, the legs are in the pose now.
+func _plant(m: Man) -> float:
+	var w := m.want
+	var h := (HIP - w[Rig.ROOT_Y]) / m.size
+	for i in 2:
+		var f := (Kit.foot(1 - i, 2, m.spread, m.stride, m.lift) + Vector2(w[Rig.LEG_F + i * 2], -w[Rig.KNEE_F + i * 2])) / m.size
+		var hx := w[Rig.ROOT_X] + (w[Rig.HIPS] if i == 0 else -w[Rig.HIPS])
+		Rig.leg_ik(w, i == 0, f.x - hx, h + f.y, 0.2)
+	w[Rig.AIR] = 1.0
+	w[Rig.ROOT_Y] = Rig.STAND_H - h
+	return 0.0
 
 
 ## The way the knife has come, on the frames of the downswing and just after.
@@ -255,9 +316,26 @@ func _smear(m: Man, wind: float) -> void:
 	if state == &"slash" and st < SMEAR_T:
 		back = 2.7 * (1.0 - st / SMEAR_T)
 	elif state == &"windup" and st > wind * SWING_FROM:
-		back = 1.5 * (st / wind - SWING_FROM) / (1.0 - SWING_FROM)
+		back = 1.3 * smoothstep(SWING_FROM + 0.05, 1.0, st / wind)
 	if back <= 0.05:
 		return
 	var sh := m.j.p[Rig.J_SH]
 	var v := m.j.tip(BLADE_L) - sh
 	Brush.arc(self, A_SWING, 1 if state == &"slash" and st > 0.02 else 0, seed_id, sh, v.length() - 8.0, v.angle() - back, v.angle(), 26.0, Kit.shade)
+
+
+# ---- a run left and taken up again (Enemy.keep) ----
+
+const KEPT: Array[StringName] = []
+const KEPT_T: Array[StringName] = []            # (moments)
+
+
+func keep() -> Dictionary:
+	var d := FightSave.take(self, KEPT, KEPT_T)
+	keep_after(d, [&"recover"])
+	return d
+
+
+func take_back(d: Dictionary) -> void:
+	FightSave.give(d, self, KEPT, KEPT_T)
+	back_after(d)

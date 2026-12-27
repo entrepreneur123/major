@@ -50,13 +50,14 @@ func think(dt: float) -> void:
 				else:
 					_hop_from = position
 					var v := to_player()
-					var step := minf(HOP_DIST * _reach, maxf(d - 90.0, 30.0))
+					var far := _reach * speed_mul()          # (slowed, it does not get as far)
+					var step := minf(HOP_DIST * far, maxf(d - 90.0, 30.0))
 					_hop_why = &"close"
 					if d < ATTACK_RANGE:
 						# no turn yet: hop to its own place round the hero — the others take theirs, so
 						# they come at him from all sides — and be ready to leap from there
 						v = ring_move(WAIT_RING, smart())
-						step = 64.0 * _reach * v.length()
+						step = 64.0 * far * v.length()
 						_hop_why = &"flank"
 					face_player()
 					if step > 8.0:
@@ -338,3 +339,20 @@ func draw_body() -> void:
 ## How much of a ground move runs along the way it faces (-1 backward … +1 forward).
 func _ahead(v: Vector2) -> float:
 	return v.normalized().x * float(facing)
+
+
+# ---- a run left and taken up again (Enemy.keep) ----
+
+const KEPT: Array[StringName] = [&"_pause", &"_reach"]
+const KEPT_T: Array[StringName] = []            # (moments)
+
+
+func keep() -> Dictionary:
+	var d := FightSave.take(self, KEPT, KEPT_T)
+	keep_after(d, [&"rest"])
+	return d
+
+
+func take_back(d: Dictionary) -> void:
+	FightSave.give(d, self, KEPT, KEPT_T)
+	back_after(d)
