@@ -1236,8 +1236,8 @@ static func _build_prisms() -> void:
 	# 외상 — half of it is paid later: a long till receipt
 	_begin(&"prism:tab")
 	_bl(&"prisms", &"b_bill", 0, 0, [5, -48, -2, -22, 0, 6, 6, 28, -1, 48], 66)
-	_b(&"prisms", &"b_tally", 4, 0, -1, -9, 56.0, -4.0)
-	_b(&"prisms", &"b_tally", 2, 1, 4, 20, 56.0, -4.0)
+	_b(&"prisms", &"b_tally", 4, 0, -1, -9, 45.0, -4.0)
+	_b(&"prisms", &"b_tally", 2, 1, 4, 19, 45.0, -4.0)
 
 	# 방패 세 개 — each takes one blow
 	_begin(&"prism:guards")
