@@ -11,7 +11,7 @@ extends Node
 ##                five leaves in a row give nothing
 ##   --rc=between left in the clear beat, on the card screen, in the awakening, at the face-off: the next fight begins the same
 ##   --rc=pause   the button, a call that comes in and the back key at every kind of moment: nothing moves, everything goes on
-##   --rc=old     runs saved before 0.10 (no word of all this in them) and broken ones load
+##   --rc=old     runs saved before the lands (no word of all this in them) and broken ones load
 ##   --rc=foes    every kind of enemy (--rc-from, --rc-n: a part of them): left in the middle of its attack, while it recovers from
 ##                it, and when all is quiet: a wait, an open moment, a full belly, a stolen skill go on as they were
 ##   --rc=twice   the same in a second process, as the phone does it; a killed app loses AUTOSAVE seconds at most
@@ -76,10 +76,13 @@ const ALLOW: Array[Array] = [
 	["hero\\.job\\._block_len", "(knight) the wait that was running when it was last asked: his block is ready", "012"],
 	["(hero|keep)\\.(vars\\.)?(growth\\.swings|swing_id|batter\\w+\\._back_until#?|perk_after\\..*|fisher_leg_fish\\._leg_fish_n)|round\\._round_combo", "a swing was just beginning, a skill is over with the leave", "1"],
 	["foe#\\.(posted|_leash_t0|arrival|targetable)", "it was just leaving its post", "12"],
-	["keep\\.(driver_roll\\.\\w+|runup\\.px|flash\\.px|driver_gear)|(mod\\.buff|chip)\\.driver_gear\\..*", "how long and how far he has been running: he stands", "12"],
+	["keep\\.(driver_roll\\.\\w+|runup\\.px|flash\\.px|driver_gear|archer\\._stand_t)|(mod\\.buff|chip)\\.driver_gear\\..*|chip\\.prism_runup\\.stacks", "how long and how far he has been running, how long he has stood: he stands", "12"],
 	["keep\\.coins(_out(#+)?(\\.#)?)?", "a coin that rolls to him is there a step sooner or later", "12"],
 	["keep\\.tamer_\\w*dogs?#+", "a dog that was running sets out anew", "12"],
 	["keep\\.magic_trick", "his trick is drawn when it is shown: the cast that begins anew shows it later", "1"],
+	["foe#\\.(dmg|meta\\.hacker_weak)", "(바이러스) weakened anew by the first step: it is compared after that", "0"],
+	["keep\\.plane", "(종이비행기) one that had just come down: what flies is folded in his hand again", "1"],
+	["keep\\.boomerang#|chip\\.prism_boomerang\\.stacks", "(부메랑) the one that was in the air is in his hand again: he has not caught it", "12"],
 	["keep\\.splash", "(물풍선) the one that was in the air is in his hand again", "12"],
 	["hero\\.cloaked", "not drawn for a moment of a skill: it is over with the leave", "12"],
 	["keep\\.rocket", "(불꽃놀이) the rocket that was rising stands in the ground again: it has not burst yet", "2"],
@@ -89,6 +92,7 @@ const ALLOW: Array[Array] = [
 	# -- a pause (_rc_pause): only what is seen, on the clock that never stops --
 	["(hero|foe#)\\.(draw_sq|draw_at|_reach_busy|_foot_rt|_blink_frame|_blend_t|_hurt_len|_hurt_fwd|_stun_prev|_solid_until|_slide_frame|_tele|_lj|_lstate|_lsince|_lrun_seen|_lmoved_at)([.].*)?|hero\\.vars\\.(prism_pulse|prism_sfx_at)(\\..*)?|round\\.round_show\\.events.*",
 		"set when it is drawn or on the real clock", "3"],
+	["round\\.(_kill_at\\.(x|y)|round_show\\._c_\\w+)", "where the last enemy of the course before fell, and what the page of its end said: set anew when a round is won", "3"],
 	["hero\\.job\\.(_lead_id|_sk_ents.*)|keep\\.growth\\.boss\\.\\d+", "the number of an enemy or a node, not the thing", "3"],
 	# -- it goes on from the same place, not in the same stride --
 	["(hero|foe#)\\.at\\.(x|y)|foe#\\._guard\\.(x|y)|hero\\.facing|hero\\.aim\\.(x|y)", "one who was running stands, a swing carries him no further", "12"],
@@ -100,7 +104,7 @@ const ALLOW: Array[Array] = [
 ## One that stands neither here nor in ALLOW is printed as CHECK NEW, not as a FAIL: whoever adds it decides — a picture goes here,
 ## anything else into the job's Player.keep / the kind's Enemy.keep.
 const OWN: Dictionary = {
-	&"archer": "_arrow _break_t _carry _lead_id _lead_pos _lead_v _node_ref _sk_dir _sk_paid _snap_t _str _tip_live _tip_off _tip_v _tip_w _twang",
+	&"archer": "_arrow _break_t _carry _lead_id _lead_pos _lead_v _node_ref _sk_dir _sk_paid _snap_t _stand_t _str _tip_live _tip_off _tip_v _tip_w _twang",
 	&"axe": "_bx _by _cast_paid _from _grown _hot_from _hot_key _to _was_bow _was_el _was_ha",
 	&"batter": "_fly _fly_seen _rest_from _rest_last _toss_from",
 	&"boxer": "_fill _rn_i _rn_more _rn_n _rn_t _sid",
@@ -108,13 +112,13 @@ const OWN: Dictionary = {
 	&"chain": "_acc_dur _acc_t0 _aim_a _aim_lock _ca _carry_a _carry_ab _carry_e _carry_eb _carry_live _carry_seen _cb _fly_b _fly_id _flying _hat_live _hat_o _hat_seen _hat_v _hit_a _hit_b _hs _lead _now _ph0 _raise0 _raise1 _raise_fall _reach _rh0 _ring _ring_i _slam_at _slam_d _swing _t_seen _touch _win_a0 _win_r0",
 	&"cook": "_big_seen _caught _flip _fly _head_was _hop _puff _puff_v _sway _sway_v _up _warm",
 	&"driver": "_bob _bob_v _car _car_grow _car_kx _car_spin _car_sq _car_tilt _catch _course _dir _from _gear _hits _kind _leg _mark_at _mark_n _nose _nose_v _pop _rides _riding _roll _run_over _steer _steer_v _still_t _tail_k _to _up_t _way_now",
-	&"fireman": "_dir _faced _grown _haul _jolt _shoves _slack _slack_v _slammed _step _sweep_id _swept _ticks _vx _was_bow _was_el _was_ha",
+	&"fireman": "_dir _faced _grown _haul _jolt _saved _shoves _slack _slack_v _slammed _step _sweep_id _swept _ticks _vx _was_bow _was_el _was_ha",
 	&"fisher": "_bend _bend_v _end _end_v _ln _ln_a _ln_at _ln_e _ln_from _ln_r _ln_t0 _ln_t1 _ln_t2 _out _saved _sway _sway_at _tip_at _up_dur _up_e _up_from _up_h _up_sid _up_t _up_to _w_was",
 	&"hacker": "_leg_act _node_ref _pre_n _swing _w_n",
 	&"mage": "_bolts _charge _form _push_at _rest_from _rest_last _sk_done _sk_to _tip_live _tip_off _tip_v _tip_w",
 	&"magic": "_cast_id _casts _club_at _club_t _h_o _h_up _head_was _jolt_t _last _node_ref _puff _puff_v _sway _sway_v _thrown_t _toss_at _toss_t",
 	&"medic": "_hp_was _lobs _rest_from _rest_last _stream _to _to_e _weak",
-	&"ninja": "_band_a _band_b _eye_n _leg_seen _shade _sk_blink_t _sk_ents _sk_gap _sk_i _sk_last _sk_origin _sk_over _sk_pin _sk_pool _sk_sheathed _sk_side _step_i _sub_face _tail_a _tail_b",
+	&"ninja": "_band_a _band_b _eye_n _leg_seen _shade _sk_blink_t _sk_ents _sk_gap _sk_i _sk_last _sk_origin _sk_over _sk_pin _sk_pool _sk_sheathed _sk_side _star_t _step_i _sub_face _tail_a _tail_b",
 	&"pirate": "_big_last _big_seq _chain_stop_rt _keg _keg_done _keg_to _lap _last_step _plume _rest_from _rest_last _rush_fx _s4_sid _sizzle_t _tmp_j",
 	&"tamer": "_catch _disc _dogs _mark _mark_sid _steps _way",
 	&"bomber": "_beep_t _by _hb _hf _seen _turn _vb _vf",
@@ -124,7 +128,7 @@ const OWN: Dictionary = {
 	&"mortar": "_air _dep _down _flip _hit_seen _packing _settle _still _trod _way _way_head",
 	&"slinger": "_flee_left _load _m",
 	&"sniper": "_aim_from _aim_len _beeps _blown_at _cock _drop _fleeing _hip _leg _m _mouth _saw _up",
-	&"splitter": "_seen _wob",
+	&"splitter": "_hurt _seen _wob",
 	&"stalker": "_foot _from _gone _hark _is _m _prowl_t _side _tail",
 	&"band": "_dir _goal _hold _hopping _l_hx _l_hy _l_lean _l_mx _l_my _l_sq _lead _look_at _low _mate _slap_at _snap_at rest_until",
 	&"bannerman": "_at_x _at_y _cloth _crowd _eyes _lead _lean _m _press_t _tie _top",
@@ -133,7 +137,7 @@ const OWN: Dictionary = {
 	&"chick": "_crown _drawn_t _from _lid _lid_tip _tilt _to",
 	&"cloud": "_bit _bolts _fired _lift _next_bolt _own _rise _side _sway _sway_v _tries",
 	&"crab": "_act _big _big_v _eye _eye_v _high _lean _left _loose_at _pose _right _run_t _seen _seen_at _shell _shell_v _side _small _small_v _stop _struck",
-	&"drummer": "_arm_b _arm_f _free _ft_n _hold_t _jolt _lift_from _look_w _nod _rock _side_on _sink _stride _tramp _u0",
+	&"drummer": "_arm_b _arm_f _even _free _ft_n _hold_t _jolt _lift_from _look_w _nod _rock _side_on _sink _stride _tramp _u0",
 	&"eye": "_gone _late_at",
 	&"frog": "_back_at _flew _held_until _hit_seen _hop_t _hung _late_at _len _loll _next_at _shot_at _tip",
 	&"gnat": "_dir _drawn_t _from _to _turn_at _v _way",
@@ -147,13 +151,13 @@ const OWN: Dictionary = {
 	&"pinwheel": "_air _ang _hit_seen _l_face _l_turn _l_x _l_y _spin _teles _wait_t _was",
 	&"roller": "_fx_t _goal _head _head_v _hit_done _leg _mo _mx _my _n _run _seen _seen_at _spun _stop_until _walk_until _was _way_round",
 	&"roly": "_foot _hop _last_foot _rock _seen _seen_at _side _sway _twirl _was _went _yaw _yv",
-	&"shaman": "_bend _duck _grip_x _hand _look_at _swing _tall _target _wob",
+	&"shaman": "_bend _cd_until _duck _grip_x _hand _look_at _swing _tall _target _wob",
 	&"shield": "_d_at _d_side _d_tip _knob _thud",
 	&"slime": "_alt _arc _at _e _ev _hf _hurt _j _jv _rise _seen _vel _w _wv",
 	&"sneezer": "_dir _from _hx _hy _late_at _next_at _nx _ny _swing _swing_v _swing_x",
 	&"squid": "_air _cd_until _empty_from _empty_until _fill_at _pools _px0 _round _spit_at _tries _way",
-	&"sumo": "_arm_n _even _from _ft_n _near_t _next _nod _rock _slap_n _stride _to _tramp _was _whole",
-	&"thief": "_breath _brow _cap_h _dir _due _flop_until _flown _from _got _hang _hang_v _hang_x _head _heel_a _heel_b _late_at _look_at _next_at _pace _toe_a _toe_b _want",
+	&"sumo": "_arm_f _arm_n _even _from _ft_n _near_t _next _nod _rock _slap_n _stride _to _tramp _was _whole",
+	&"thief": "_breath _brow _cap_h _cap_v _dir _due _flop_until _flown _from _got _hang _hang_v _hang_x _head _heel_a _heel_b _hit_seen _late_at _late_dt _look_at _next_at _pace _toe_a _toe_b _want",
 	&"train": "_hit_done _back _cap_t _down_i _fx_t _i _lat _late_at _line _look_t _old _run _spot _spot_from _way",
 }
 
@@ -429,6 +433,8 @@ func _twins(id: String) -> void:
 	_quiet()
 	_left_at = G.t
 	_go()
+	while _w.frozen:                             # (as above: what the fight before left of a hit-stop)
+		_go()
 	if was["hero.swing_id"] == a1["hero.swing_id"]:          # (else a swing began in that very step: it is counted there and not here)
 		_same(id + " a step later", a1, _snap(), 1)
 	_go(LATER - 1)
@@ -605,7 +611,7 @@ func _course(run: Dictionary, stops: Dictionary, way: int) -> Dictionary:
 	Feel._kill_rt = -9.0
 	Feel._multi_t = -9.0
 	Feel._multi_n = 0
-	Feel._shave_rt = -9.0
+	Feel._shave_t = -9.0
 	Feel._buzz_rt = -9.0
 	_w.hitstop = 0.0
 	_w._stop_pool = World.STOP_BUDGET
@@ -754,29 +760,31 @@ func _rc_old() -> void:
 			continue
 		_yes(id, "round %d" % _d.stage, _d.stage == int(d.stage))
 		_yes(id, "his health (%.3f, was %.3f)" % [_p.hp / _p.max_hp, d.hp], absf(_p.hp / _p.max_hp - float(d.hp)) < 0.01)
-		var foes: Array = (d.fight as Dictionary).get("foes", [])
-		if not foes.is_empty():
-			_yes(id, "%d enemies, were %d" % [_w.alive_count(), foes.size()], _w.alive_count() == foes.size() and _d.phase == Director.Phase.FIGHT)
-			_yes(id, "the round's clock %.2f, was %.2f" % [_d.stage_time, d.fight.t], absf(_d.stage_time - float(d.fight.t)) < TOL)
-			_yes(id, "the skill's wait %.2f, was %.2f" % [_p.cd_skill.left(), d.fight.hero.cd[0]], absf(_p.cd_skill.left() - float(d.fight.hero.cd[0])) < TOL)
+		_yes(id, "land 1, from its first stage", Land.cur == 1 and _d.from_stage == 1)
+		if not (d.fight as Dictionary).is_empty():      # (the enemies he fought are not that stage's any more)
+			_yes(id, "the stage opens from its start", _d.phase == Director.Phase.INTRO and _d.stage_time == 0.0 and _p.cd_skill.ready())
 		if not (d.hand as Array).is_empty() and not d.picked:
 			_yes(id, "the cards on the table", str(_d._hand.map(func(c: Dictionary) -> String: return c.id)) == str(d.hand))
 		G.bot_node.set("_idle", false)
-		await _on_to(func() -> bool: return _d.phase == Director.Phase.FIGHT and _d.stage_time > float((d.fight as Dictionary).get("t", 0.0)) + 2.0)
+		await _on_to(func() -> bool: return _d.phase == Director.Phase.FIGHT and _d.stage_time > 2.0)
 		_yes(id, "and it is played on", _d.phase == Director.Phase.FIGHT or _p.dead)
 		var again := _leave()
 		_yes(id, "left again, it is taken up again", _p.dead or _reload(again))
 	var broken: Dictionary = (old[0][1] as Dictionary).duplicate(true)
-	broken.fight.foes[0].kind = "gone_kind"
-	_yes("broken fight", "the round opens from its start", _reload(broken) and _d.phase == Director.Phase.INTRO)
-	broken = (old[0][1] as Dictionary).duplicate(true)
 	broken.picks[0] = "job:gone"
 	_yes("no such job", "it says no", not _reload(broken))
 	# what 0.10 adds may be missing one by one, or be nonsense
 	_run(&"mage", 14, "prism:orbit,prism:bomb", "ice")
 	await _until(_moment.bind("calm"))
 	var good := _leave()
-	for k: String in ["hero", "keep", "now", "rng", "best"]:
+	_yes("a fight", "it is taken up", _reload(good.duplicate(true)) and _d.phase == Director.Phase.FIGHT)
+	broken = good.duplicate(true)
+	broken.fight.foes[0].kind = "gone_kind"
+	_yes("broken fight", "the round opens from its start", _reload(broken) and _d.phase == Director.Phase.INTRO)
+	broken = good.duplicate(true)
+	broken.land = Land.COUNT
+	_yes("a land that is not made", "it says no", not _reload(broken))
+	for k: String in ["hero", "keep", "now", "rng", "from", "began"]:
 		var less := good.duplicate(true)
 		less.erase(k)
 		_yes("without %s" % k, "it is taken up", _reload(less) and _d.phase == Director.Phase.FIGHT)
@@ -883,6 +891,7 @@ func _snap() -> Dictionary:
 	for b: Dictionary in _p.buffs:
 		if b.until > G.t:
 			_put(d, "chip.%s" % b.id, {"until": b.until, "stacks": b.stacks, "dur": b.dur, "glyph": b.glyph}, 0)
+	FightSave.begin(G.t)                         # (with no fight on, pack() does not set the moment the keeps count from)
 	FightSave.pack(_d)                           # (it numbers the enemies for what the cards remember of them)
 	var keeps := _p.pack_keeps()
 	for k: String in keeps:

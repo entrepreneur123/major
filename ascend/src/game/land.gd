@@ -31,8 +31,8 @@ const FRENZY_AT := 75.0             # seconds into a fight after which the crowd
 const LIST: Array[Dictionary] = [
 	{
 		"name": "골목 패거리", "book": "res://src/stages/land1.gd", "first": &"slime",
-		"hp": [[1, 1.0], [18, 3.2], [30, 5.2], [50, 8.0]],
-		"dmg": [[1, 0.70], [18, 1.9], [30, 2.5], [50, 3.6]],
+		"hp": [[1, 1.0], [18, 3.2], [30, 5.2], [40, 7.4], [50, 10.0]],
+		"dmg": [[1, 0.70], [18, 1.9], [30, 2.5], [40, 3.4], [50, 4.2]],
 		"heat": [[1, 1], [14, 14], [30, 20], [50, 26]],
 		"tempo": 1.0, "speed": 1.0, "slots": 0,
 	},

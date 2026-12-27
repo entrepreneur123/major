@@ -904,7 +904,7 @@ func _face_off(kind: StringName) -> void:
 	var p := world.player
 	var info := {"stage": stage, "kind": kind, "lead": lead}
 	if kind == &"boss":
-		info["name"] = _boss_banner().name
+		info["name"] = _boss_title()
 	# a threat the player has never met: its figure, its name and how to beat it
 	if kind != &"warm" and not _real_boss and not G.args.has("only"):
 		var news: Array[StringName] = []
@@ -1034,20 +1034,19 @@ func _only_form() -> Dictionary:
 	return Formations.only(kinds, want_elite, stage)
 
 
-func _boss_banner() -> Dictionary:
+## Who leads this stage, by name.
+func _boss_title() -> String:
 	if _real_boss:
 		var k := EnemyDB.boss_for(stage)
-		var d: Dictionary = EnemyDB.DATA[k]
-		return {"stage": stage, "name": _boss_name(k, EnemyDB.boss_cycle(stage)), "sub": d.get("sub", "")}
+		return _boss_name(k, EnemyDB.boss_cycle(stage))
 	# the elite formation's champion
 	var f_waves: Array = form.waves
 	for w: Dictionary in f_waves:
 		var units: Array = w.units
 		for u: Dictionary in units:
 			if u.get("champ", false):
-				var nm: String = u.get("title", EnemyDB.DATA[u.kind].name)
-				return {"stage": stage, "name": nm, "sub": form.idea, "kind": u.kind}
-	return {"stage": stage, "name": "정예 진형", "sub": form.idea}
+				return u.get("title", EnemyDB.DATA[u.kind].name)
+	return "정예 진형"
 
 
 static func _boss_name(kind: StringName, cycle: int) -> String:

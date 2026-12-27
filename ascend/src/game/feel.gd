@@ -450,7 +450,7 @@ static func player_sting(p: Player, h: Hit) -> void:
 
 ## Missed by a hair (World.graze): time holds its breath for an instant, what missed him leaves its strokes, and
 ## he leaves himself behind for a moment. Quiet next to a blow: no freeze, no shake.
-static var _shave_rt := -9.0
+static var _shave_t := -9.0           # world time: a pause does not bring the next one nearer
 
 
 static func graze(p: Player, along: Vector2) -> void:
@@ -458,8 +458,8 @@ static func graze(p: Player, along: Vector2) -> void:
 	var d := along.normalized() if along.length_squared() > 0.01 else Vector2(p.facing, 0.0)
 	fx.miss(p.chest(), d)
 	fx.ghost(p, 0.2, p.job_accent(), 0.5)
-	if G.rt - _shave_rt > 1.4:
-		_shave_rt = G.rt
+	if G.t - _shave_t > 1.4 or G.t < _shave_t:      # (a new run starts the clock at 0 again)
+		_shave_t = G.t
 		fx.slowmo(0.4, 0.09)
 	Sfx.play(&"graze")
 	buzz(12)

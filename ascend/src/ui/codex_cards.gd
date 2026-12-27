@@ -10,7 +10,7 @@ class_name CodexCards
 ##   "rows": Array       [{"grade": int, "lines": Array[String]}, …] — what it does, one row per grade
 ##   "most": Array[String]   what any number of copies come to at most (ordinary cards; CardNotes.most)
 ##                       it can come in (a stat card: 일반 / 희귀 / 영웅 with that grade's numbers)
-##   "where": String     one line on how it is met ("증강 라운드", "닌자의 유산 · 스킬", "사슬꾼 전용")
+##   "where": String     one line on how it is met ("증강", "닌자의 유산 · 스킬", "사슬꾼 전용")
 ##   "detail": String    the longer text ("" when the card has none)
 ##   "limits": Array[String]  where it ends, one line each (CardLimits; [] = nowhere)
 ##   "job_id": StringName   the job it belongs to (&"" for stat cards and prisms)
@@ -86,7 +86,7 @@ static func _stat(c: Dictionary) -> Dictionary:
 	var sid := String(c.get("id", ""))
 	return {
 		"id": "stat:%s" % sid, "kind": STAT, "name": String(c.get("name", "")), "rows": rows,
-		"where": "%s 스테이지" % String(Cfg.ROUND_LABEL[Cfg.Round.STAT]), "detail": CardNotes.of(StringName(sid)),
+		"where": String(Cfg.ROUND_LABEL[Cfg.Round.STAT]), "detail": CardNotes.of(StringName(sid)),
 		"limits": CardLimits.of("stat:%s" % sid) + CardNotes.caps(c), "most": CardNotes.most(c), "job_id": &"",
 		"card": {"kind": "stat", "stat_id": StringName(sid), "id": "stat:%s" % sid, "build": String(c.get("build", ""))},
 	}
@@ -97,7 +97,7 @@ static func _prism(d: Dictionary) -> Dictionary:
 	for s: String in String(d.get("text", "")).split("\n", false):
 		ls.append(s)
 	var pid := String(d.get("id", ""))
-	var where := "%s 스테이지" % String(Cfg.ROUND_LABEL[Cfg.Round.PRISM])
+	var where := String(Cfg.ROUND_LABEL[Cfg.Round.PRISM])
 	if String(d.get("chip", "")) != "":
 		where += " · 발동: %s" % String(d.chip)
 	return {

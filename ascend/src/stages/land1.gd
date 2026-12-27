@@ -174,7 +174,7 @@ static func stages() -> Array:
 		]),
 		# 17 — 윗집쿵쾅이 debut: a house of three floors, he lives on the top one. The floors below come down first, then he has the
 		#      hero to himself: out, and straight back in. Two of them later.
-		S("삼층집 맨 위 윗집쿵쾅이 — 한 번 울리면 나갔다가 바로 안으로", [
+		S("삼층집 맨 위 윗집쿵쾅이 — 울리기 전에 나갔다가, 울리면 바로 안으로", [
 			W(STAND, at(DRUMMER, 0, -360) + row(GRUNT, 5, -240, 112) + row(SLIME, 6, -120, 92), {"left": 3, "time": 18.0}),
 			W(TOP, row(BOMBER, 3, -270, 150) + row(SLIME, 5, -175, 105), {"left": 3, "time": 12.0}),
 			W(TOP, pair(DRUMMER, 140, -280) + row(SLIME, 3, -170, 130), {"left": 2, "time": 18.0}),
@@ -256,7 +256,7 @@ static func stages() -> Array:
 		]),
 		# 25 — boss: the axe you trusted. He stands right in front of the hero, alone; his friends and their flag look on from the
 		#      far end until the midline is crossed. A duel first, on this side of the line.
-		S("믿는 도끼 — 가까이 선 놈이 등을 찍는다, 중앙선은 넘지 마라", [
+		S("믿는 도끼 — 가까이 선 놈이 등을 찍는다, 뒷줄은 깨우지 마라", [
 			W(STAND, champ(STALKER, 0, -30, &"steel", "믿는 도끼", {"hp_mul": 4.8, "hold": 0.5}) + at(BANNER, 0, -268, {"wake": MIDLINE, "hold": 9.0}) + pair(SHIELD, 165, -240, {"wake": MIDLINE, "hold": 9.0})
 				+ row(GRUNT, 6, -372, 92, {"wake": MIDLINE, "hold": 9.0}), {"left": 3, "time": 26.0}),
 			W(SIDES, pair(BULB, 232, -170) + pair(BOMBER, 235, 0), {"left": 3, "time": 14.0}),
@@ -414,7 +414,7 @@ static func stages() -> Array:
 		]),
 		# 41 — the interchange: a platform with people on it and a train on either side, short ones, pointing opposite ways, a
 		#      station master at the end of each. Asks: read both tracks and stand between them. A long one leaves last.
-		S("갈아타는 곳 — 위아래로 기차가 엇갈린다, 그 사이에 서라", [
+		S("갈아타는 곳 — 기차가 위아래로 온다, 맨 뒤 칸까지 지나가면 쳐라", [
 			W(STAND, row(TRAIN, 3, -350, 86, {}, -115) + at(DRUMMER, 85, -350, {"elite": &"steel"}) + row(GRUNT, 4, -258, 135), {"time": 0.8}),
 			W(DROP, row(TRAIN, 2, -165, 86, {}, 125) + at(DRUMMER, -40, -165), {"left": 4, "time": 22.0}),
 			W(SIDES, pair(SLINGER, 240, -300) + pair(SHIELD, 225, -140) + pair(GRUNT, 235, -10) + pair(GRUNT, 235, 80), {"left": 4, "time": 14.0}),
@@ -435,7 +435,7 @@ static func stages() -> Array:
 		]),
 		# 43 — red light, green light: the one who is "it" looks over a yard of children frozen in mid-run, each on a spot of its
 		#      own; the two quick ones are in front. Asks: move with the look, not away from it.
-		S("무궁화 꽃이 피었습니다 — 술래가 딴 데 볼 때 움직여라", [
+		S("무궁화 꽃이 피었습니다 — 가만히 있으면 걸린다, 눈길이 지나간 자리로", [
 			W(STAND, at(EYE, 25, -400) + at(GRUNT, -205, -345) + at(GRUNT, -95, -290) + at(GRUNT, 115, -320) + at(GRUNT, 225, -260) + at(GRUNT, 15, -230) + at(GRUNT, -190, -200)
 				+ at(GRUNT, 135, -170) + at(GRUNT, -45, -140) + at(GRUNT, -160, -65, {"elite": &"swift"}) + at(GRUNT, 85, -60, {"elite": &"swift"}), {"left": 4, "time": 22.0}),
 			W(SIDES, at(STALKER, -235, -160) + at(STALKER, 235, -160, {"elite": &"swift"}) + pair(THIEF, 235, -30) + pair(GRUNT, 235, 70), {"left": 4, "time": 14.0}),

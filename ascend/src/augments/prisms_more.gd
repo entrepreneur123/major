@@ -866,7 +866,7 @@ static func _tab(p: Player) -> void:
 	p.keep(&"tab", func() -> float: return st.owed / maxf(p.max_hp, 1.0), func(share: float) -> void:
 		st.owed = p.max_hp * maxf(share, 0.0)
 		st.rate = st.owed / TAB_TIME
-		if st.owed > 0.0:
+		if st.owed > 0.0 and not p.has_buff(&"prism_tab"):      # (else the chip is back already, with what was left of it)
 			p.set_buff(&"prism_tab", g, TAB_TIME, 1))
 	p.keep_vars(&"tab_rate", st, [&"rate"])      # (after it: he pays as fast as he did)
 
