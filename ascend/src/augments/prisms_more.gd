@@ -622,6 +622,7 @@ static func _runup(p: Player) -> void:
 		var m := 1.0 + RUN_BONUS * st.k
 		h.mult *= m
 		h.flat *= m
+		Tally.more(h, &"prism:runup", m)
 	var on_draw := func(ci: CanvasItem, _j: Rig.Joints) -> void:
 		if not p.dead:
 			PrismLook.draw_runup(ci, st.px / RUN_FULL, clampf(p.vel.length() / 200.0, 0.0, 1.0))

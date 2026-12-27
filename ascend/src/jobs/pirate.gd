@@ -634,6 +634,7 @@ func _ignite(eid: int, stacks: int) -> void:
 	if _pl == null or e == null or e.dead:
 		return
 	var h := Hit.make(&"proc", pw_per_stack * stacks * pw_k, &"proc").with_tag(TAG_IGNITE).with_knock(0.0)
+	Tally.made(h, &"trait:pirate:strong_powder", pw_k)
 	h.no_flinch = true
 	h.origin = e.position
 	_fx_ignite(e, stacks)
@@ -660,6 +661,7 @@ func _big_blast(c: Vector2, seq: int) -> void:
 		return
 	var r := (BIG_R_AWAKE if awakened else pw_big_r) * pw_rk * p.area()
 	var h := Hit.make(&"proc", pw_big_mult * pw_k, &"proc").with_tag(TAG_BIG).with_knock(BIG_KNOCK, pw_big_launch).as_explosion()
+	Tally.made(h, &"trait:pirate:strong_powder", pw_k)
 	h.origin = c
 	_fx_big_blast(c, r, seq)
 	Sfx.play(&"explosion_l", 0.9, 1.0 + 0.05 * mini(seq, 6))
@@ -713,6 +715,7 @@ func _yupok(c: Vector2, victim_max_hp: float, link: int) -> void:
 	if tr_hp_bonus:
 		h.flat = minf(victim_max_hp * YUPOK_HP_FRAC, p.atk() * YUPOK_BONUS_CAP)
 	h.extra = {"link": link}
+	Tally.made(h, &"trait:pirate:wide_pop", (h.mult * p.atk() + h.flat) / (h.mult / _pop_k * p.atk() + h.flat))
 	h.origin = c
 	_fx_yupok(c, r, link)
 	G.world.strike_circle(c, r, h)
@@ -754,6 +757,7 @@ func _pop(eid: int) -> void:
 	var c := e.position
 	var r := (YUPOK_R_AWAKE if (awakened and not _legacy_mode) else tr_r) * _pop_k * p.area()
 	var h := Hit.make(&"proc", tr_pop_mult * _pop_k, &"proc").with_tag(TAG_POP).with_knock(tr_knock).as_explosion()
+	Tally.made(h, &"trait:pirate:wide_pop", _pop_k)
 	h.origin = c
 	_fx_yupok(c, r, 0)
 	G.world.strike_circle(c, r, h)
@@ -892,7 +896,9 @@ func _s4_again(p: Player) -> void:
 	_s4_track(p, 0.0, 0.0)
 	Sfx.play(&"gun_shot", 0.9, 1.0 if awakened else 1.12)
 	p.knockback(-p.aim, 10.0)
+	Tally.scope = &"trait:pirate:double_shot"
 	_s4_fire(p, _s4_sid, TR_SHOT2)
+	Tally.scope = &""
 
 
 ## The bullets and the blast of one shot; `k` = its share of the damage.

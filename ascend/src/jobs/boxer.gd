@@ -600,16 +600,16 @@ func _on_pre_hit(h: Hit, e: Enemy) -> void:
 		var k := int(_third.get(eid, 0)) + 1
 		_third[eid] = k
 		if k % 3 == 0:
-			_harder(h, TR_THIRD)
+			_harder(h, TR_THIRD, &"trait:boxer:third")
 	if has_trait(&"air") and e.airborne():
-		_harder(h, TR_AIR)
+		_harder(h, TR_AIR, &"trait:boxer:air")
 	if h.src != &"basic":
 		return
 	if _counter_until > G.t:
 		_counter_until = -1.0
 		_counter_key = h.swing_id
 	if _counter_key != 0 and _counter_key == h.swing_id:
-		_harder(h, TR_COUNTER)
+		_harder(h, TR_COUNTER, &"trait:boxer:counter")
 
 
 ## The big ones neither leave the ground nor stand still for him.
@@ -623,9 +623,10 @@ static func _no_hold(h: Hit, e: Enemy) -> void:
 		h.stun = 0.0
 
 
-static func _harder(h: Hit, by: float) -> void:
+static func _harder(h: Hit, by: float, card: StringName) -> void:
 	h.mult *= 1.0 + by
 	h.flat *= 1.0 + by
+	Tally.more(h, card, 1.0 + by)
 	h.accent = Pal.BOXER
 
 
@@ -715,7 +716,10 @@ func _rain_blow(p: Player, i: int) -> void:
 	_turn(p, 0.9)
 	_fx_rain_blow(p, i, RAIN_REACH * p.area())
 	# (the feel of a proc: no freeze, or ten blows would take two seconds)
-	if p.melee(Hit.make(&"skill", RAIN_MULT, &"proc").with_tag(&"boxer_rain").with_knock(2.0).with_stun(RAIN_STUN), RAIN_REACH, RAIN_HALF) > 0:
+	var h := Hit.make(&"skill", RAIN_MULT, &"proc").with_tag(&"boxer_rain").with_knock(2.0).with_stun(RAIN_STUN)
+	if i >= _rn_n - _rn_more:
+		h.by = &"trait:boxer:extra"
+	if p.melee(h, RAIN_REACH, RAIN_HALF) > 0:
 		Sfx.play(&"hit_light", 0.8, 0.95 + 0.03 * float(i))
 
 

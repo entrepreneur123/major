@@ -778,6 +778,8 @@ func _on_nail(i: int, e: Enemy, _at: Vector2) -> void:
 		1: h = _gun_hit(_nails.mult[i], &"medium", &"carp_big").with_knock(TR_BIG_KNOCK)
 		2: h = Hit.make(&"proc", _nails.mult[i], &"shot").with_tag(&"carp_fan").with_knock(8.0)
 		_: h = _gun_hit(_nails.mult[i], &"proc", &"carp_nail").with_knock(9.0)
+	if _nails.passed(i) > 1 and not _is_leg:
+		h.by = &"trait:carp:pierce"
 	h.melee = false
 	h.origin = G.player.position
 	h.dir = _nails.dir[i]

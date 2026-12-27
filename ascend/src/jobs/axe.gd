@@ -625,6 +625,9 @@ func _on_hit(h: Hit, e: Enemy) -> void:
 		return
 	if not e.dead:
 		# the kill is credited to this hit: the world counts it and fires the kill hooks right after
+		# (what falls only because 빠른 처형 raised the line is that card's)
+		var early := e.hp > e.max_hp * (LINE_AWAKE if awakened else LINE_AT)
+		Tally.finish(&"trait:axe:elite" if e.is_elite else (&"trait:axe:early" if early else Tally.OWN), e)
 		e.die(h)
 		h.killed = true
 	_executed(G.player, h, e)
@@ -665,9 +668,11 @@ func _on_pre_hit(h: Hit, e: Enemy) -> void:
 			_hot_key = h.swing_id
 		if _hot_key != 0 and _hot_key == h.swing_id:
 			k *= 1.0 + HOT
+			Tally.more(h, Tally.OWN, k)
 			h.accent = Pal.AXE
 	if has_trait(&"weak") and e.hp <= e.max_hp * 0.5:
 		k *= 1.0 + TR_WEAK
+		Tally.more(h, &"trait:axe:weak", 1.0 + TR_WEAK)
 	h.mult *= k
 	h.flat *= k
 
@@ -1002,6 +1007,7 @@ func _legacy_on(p: Player, which: StringName) -> void:
 func _leg_line(h: Hit, e: Enemy) -> void:
 	if h.echo or not h.is_direct() or e.dead or e.big() or e.hp > e.max_hp * LEG_LINE:
 		return
+	Tally.finish(&"legacy:axe:line", e)
 	e.die(h)
 	h.killed = true
 	_fx_execute(G.player, e)

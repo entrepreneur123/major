@@ -561,6 +561,7 @@ func _on_pre_hit(h: Hit, e: Enemy) -> void:
 	if has_trait(&"wetdmg") and h.is_direct() and not h.echo and e.stack_n(WET) > 0:
 		h.mult *= 1.0 + TR_WETDMG
 		h.flat *= 1.0 + TR_WETDMG
+		Tally.more(h, &"trait:fireman:wetdmg", 1.0 + TR_WETDMG)
 
 
 func _on_hit(h: Hit, e: Enemy) -> void:
@@ -644,6 +645,7 @@ func _slam(p: Player, e: Enemy, dir: Vector2, wall: bool) -> void:
 	_fx_slam(e, dir, wall)
 	var h := Hit.make(&"proc", TR_WALL if wall and has_trait(&"wall") else SLAM_MULT, &"dot").with_tag(&"fireman_slam")
 	h = h.with_knock(0.0).with_dir(dir).with_origin(e.position - dir * 20.0).with_accent(Pal.FIREMAN)
+	Tally.made(h, &"trait:fireman:wall", h.mult / SLAM_MULT)
 	if not e.big():
 		h.stun = SLAM_STUN                  # (every basic slams at a wall: the strong ones would never act again)
 	h.melee = false

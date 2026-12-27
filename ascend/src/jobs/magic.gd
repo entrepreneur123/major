@@ -701,7 +701,7 @@ func _deal(p: Player, step: int, swing: int, t: Enemy, k: int, bend: float) -> v
 	var to := t.position if t != null else p.position + d * 260.0
 	_node().throw_card(p.position, Cards.CHEST, t, to, bend, step, f, swing, B_MULT[step], fl)
 	if again:
-		G.world.defer(0.1, _again.bind(t.get_instance_id() if t != null else 0, to, bend, step, f, swing, fl))
+		G.world.defer(0.1, _again.bind(t.get_instance_id() if t != null else 0, to, bend, step, f, swing, fl | Cards.F_SEVEN))
 
 
 ## 일곱 번째 카드: the same card once more, right behind it.
@@ -732,6 +732,13 @@ func _card_hit(i: int, e: Enemy, at: Vector2) -> void:
 	var strong := f == Look.DIAMOND or f == Look.FOUR
 	var h := Hit.make(&"proc" if k == K_LEG else &"basic", m, &"medium" if strong else &"shot").with_tag(B_TAG[k]).with_accent(Pal.MAGIC)
 	h.swing_id = node.sid[i]
+	var who := &"trait:magic:seven" if (node.flags[i] & Cards.F_SEVEN) != 0 else &""
+	h.by = who
+	if strong:
+		Tally.made(h, &"trait:magic:four" if f == Look.FOUR else Tally.OWN, 1.0 + DIA_UP)
+		Tally.made(h, &"trait:magic:twice", (1.0 + DIA_UP * times) / (1.0 + DIA_UP))
+	if n > 0 and has_trait(&"line"):
+		Tally.made(h, &"trait:magic:line", 1.0 + TR_LINE * float(n))
 	h.melee = false
 	h.dir = d
 	h.origin = at - d * 30.0
@@ -750,7 +757,7 @@ func _card_hit(i: int, e: Enemy, at: Vector2) -> void:
 				o.stun(sec)
 				_hold(o, sec)
 	if f == Look.CLUB or (f == Look.FOUR and n == 0):
-		_club(at.lerp(e.position, 0.5), CLUB_MULT * times)
+		_club(at.lerp(e.position, 0.5), CLUB_MULT * times, who if who != &"" or f == Look.CLUB else &"trait:magic:four")
 
 
 func _heart_time(e: Enemy, times: float) -> float:
@@ -759,13 +766,14 @@ func _heart_time(e: Enemy, times: float) -> float:
 
 
 ## Club: a small burst round the spot. A hook's blow (&"proc"): it sets off nothing further.
-func _club(at: Vector2, m: float) -> void:
+func _club(at: Vector2, m: float, who: StringName = &"") -> void:
 	var p := _pl
 	if p == null or not is_instance_valid(p) or p.dead:
 		return
 	var r := CLUB_R * p.area() * (TR_CLUB if has_trait(&"club") else 1.0)
 	_fx_club(at, r)
-	var h := Hit.make(&"proc", m, &"light").with_tag(&"magic_club").with_origin(at).with_knock(14.0).with_accent(Pal.MAGIC)
+	var h := Hit.make(&"proc", m, &"light").with_tag(&"magic_club").with_origin(at).with_knock(14.0).with_accent(Pal.MAGIC).with_by(who)
+	Tally.made(h, &"trait:magic:twice", m / CLUB_MULT)
 	h.melee = false
 	p.world.strike_circle(at, r, h)
 
@@ -836,7 +844,7 @@ func _birds(p: Player, from: Vector2) -> void:
 		var k := (float(i) / float(n - 1) - 0.5) * 2.0
 		if i % 2 == 1:
 			k = -k
-		_node().send_bird(from, Vector2(k * 150.0, -210.0 + absf(k) * 50.0), list[i % list.size()], BIRD_MULT, 0.045 * float(i))
+		_node().send_bird(from, Vector2(k * 150.0, -210.0 + absf(k) * 50.0), list[i % list.size()], BIRD_MULT, 0.045 * float(i), &"trait:magic:more" if i >= BIRD_N else &"")
 	Sfx.play(&"ui_flip", 0.8, 1.5)
 	Sfx.play(&"swing", 0.7, 1.7)
 
@@ -892,6 +900,8 @@ func _rabbit_land(at: Vector2, m: float) -> void:
 		return
 	var h := Hit.make(&"sub" if _legacy_mode else &"skill", m, &"heavy").with_tag(&"magic_sub_rabbit" if _legacy_mode else &"magic_rabbit")
 	h.with_origin(at).with_knock(46.0).with_accent(Pal.MAGIC)
+	if not _legacy_mode and m < RAB_MULT * 0.99:
+		h.by = &"trait:magic:more"           # (its second landing)
 	h.melee = false
 	h.cast_id = _cast_id
 	p.world.strike_list(list, h)
@@ -1148,6 +1158,7 @@ func _leg_pre_hit(h: Hit, e: Enemy) -> void:
 		Look.DIAMOND:
 			h.mult *= 1.0 + DIA_UP
 			h.flat *= 1.0 + DIA_UP
+			Tally.more(h, &"legacy:magic:face", 1.0 + DIA_UP)
 		Look.HEART:
 			var sec := _heart_time(e, 1.0)
 			h.stun = maxf(h.stun, sec)

@@ -865,6 +865,7 @@ func apply_hit(h: Hit) -> void:
 			G.fx.text(chest() + Vector2(0, -30), "강철 파괴", Pal.DARK, 20)
 	if banner_buffed() and h.src != &"dot":
 		h.amount *= 0.8
+	Tally.hit(h, self, minf(h.amount, hp))
 	hp -= h.amount
 	last_hit = h
 	hp_bar_until = G.t + 2.5

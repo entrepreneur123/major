@@ -6,7 +6,7 @@ extends UiScreen
 ##                라운드               small, grey ("시간 초과 · 라운드" when that is what ended it)
 ##                  9                 the round he reached, large          ◆ 신기록 (the one gold mark)
 ##            06:41     132
-##             시간      처치           the run's two numbers
+##             시간      처치    딜량 ›  the run's numbers; 딜량 opens what did it (TallyPage)
 ##      획득 효과 9 · 눌러서 자세히     small, grey
 ##        [pic][pic×2][pic][+4]       the build, as the pause page shows it (StatSheet's tiles): a tap
 ##                                    opens the effect in full (PickDetail), "+4" turns the list's page
@@ -25,6 +25,8 @@ var _stage: String = "1"
 var _stage_w: float = 0.0
 var _time: String = ""
 var _kills: String = ""
+var _dealt: String = ""                # the run's damage ("" = none was done)
+var _dealt_at := Rect2()
 var _record: bool = false
 var _record_w: float = 0.0
 var _word: String = UiKit.ROUND_WORD       # over the number; it says so when the round's time ran out
@@ -77,6 +79,8 @@ func setup(res: Dictionary) -> void:
 	_stage = str(int(res.get("stage", 1)))
 	_time = Mx.fmt_time(float(res.get("time", 0.0)))
 	_kills = str(int(res.get("kills", 0)))
+	if TallyPage.has_any():
+		_dealt = TallyRows.num(Tally.total(Tally.of_run()))
 	_record = bool(res.get("new_record", false))
 	if bool(res.get("late", false)):
 		_word = "시간 초과 · %s" % UiKit.ROUND_WORD
@@ -128,6 +132,8 @@ func layout() -> void:
 	_top = maxf(ui.my + 24.0, (ui.my + by - 24.0 - block) * 0.5)
 	_list_y = _top + block - (rows * PICK + (rows - 1) * PICK_GAP)
 	_place_tiles()
+	var nums := _top + block - UiKit.T_NAME - 6.0 - UiKit.T_CAP - (36.0 + UiKit.T_CAP + 14.0 + _top + block - _list_y if rows > 0 else 0.0)
+	_dealt_at = Rect2(_cx + 184.0 - 88.0, nums - 14.0, 176.0, 96.0)
 
 
 ## The tiles of this page of the list. When not everything fits, the last cell is the "+N" that turns it.
@@ -186,6 +192,10 @@ func tapped(pos: Vector2) -> void:
 		Sfx.play(&"ui_tap", 0.5)
 		touch_anim(0.05)
 		return
+	if _dealt != "" and _dealt_at.has_point(pos):
+		Sfx.play(&"ui_tap", 0.5)
+		TallyPage.open(ui, self, true)
+		return
 	for i in _tiles.size():
 		if _tiles[i].grow(PICK_GAP * 0.5).has_point(pos):
 			PickDetail.open(self, _items, _first + i)
@@ -238,8 +248,13 @@ func _draw() -> void:
 		return
 	var e := UiKit.out(UiKit.prog(t, 0.12, 0.12))
 	# the run's two numbers
-	_stat(_cx - 104.0, y, _time, "시간", e)
-	_stat(_cx + 104.0, y, _kills, "처치", e)
+	if _dealt == "":
+		_stat(_cx - 104.0, y, _time, "시간", e)
+		_stat(_cx + 104.0, y, _kills, "처치", e)
+	else:
+		_stat(_cx - 184.0, y, _time, "시간", e)
+		_stat(_cx, y, _kills, "처치", e)
+		_stat(_cx + 184.0, y, _dealt, "딜량 ›", e, UiKit.INK)
 	# the build
 	if not _items.is_empty():
 		UiKit.text(self, _cx, _list_y - 14.0 - UiKit.T_CAP, _list_word, UiKit.T_CAP, UiKit.a(UiKit.GREY, e), false, UiKit.C, _list_w)
@@ -254,6 +269,6 @@ func _draw() -> void:
 	draw_buttons()
 
 
-func _stat(x: float, y: float, value: String, label: String, e: float) -> void:
+func _stat(x: float, y: float, value: String, label: String, e: float, ink: Color = UiKit.GREY) -> void:
 	UiKit.text(self, x, y + 8.0 * (1.0 - e), value, UiKit.T_NAME, UiKit.a(UiKit.INK, e), false, UiKit.C)
-	UiKit.text(self, x, y + UiKit.T_NAME + 6.0, label, UiKit.T_CAP, UiKit.a(UiKit.GREY, e), false, UiKit.C)
+	UiKit.text(self, x, y + UiKit.T_NAME + 6.0, label, UiKit.T_CAP, UiKit.a(ink, e), false, UiKit.C)

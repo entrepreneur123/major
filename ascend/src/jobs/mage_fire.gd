@@ -286,13 +286,13 @@ func _sk_second(p: Player, cast: int) -> void:
 	_fx_sk_begin(p, to, _sk_r)
 	G.world.defer(SK_T_LAND, func() -> void:
 		if not p.dead:
-			_sk_fall(to, again, cast))
+			_sk_fall(to, again, cast, &"trait:mage:again"))
 
 
 ## The ball comes down on `c` with the share `k` of its damage and of its fire.
-func _sk_fall(c: Vector2, k: float, cast: int) -> void:
+func _sk_fall(c: Vector2, k: float, cast: int, who: StringName = &"") -> void:
 	var list := G.world.enemies_in_circle(c, _sk_r)
-	var h := Hit.make(&"skill", SK_MULT * k, &"blast").with_tag(&"mage_fire").with_knock(SK_KNOCK, SK_LAUNCH).as_explosion()
+	var h := Hit.make(&"skill", SK_MULT * k, &"blast").with_tag(&"mage_fire").with_knock(SK_KNOCK, SK_LAUNCH).as_explosion().with_by(who)
 	h.cast_id = cast
 	h.melee = false
 	h.origin = c

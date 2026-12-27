@@ -42,6 +42,7 @@ const F_THROUGH := 1
 const F_TWICE := 2                   # its face counts double
 const F_BACK := 4                    # it comes back
 const F_HOME := 8                    # ... it is on its way back
+const F_SEVEN := 16                  # the second of 일곱 번째 카드
 
 var dead: bool = false
 var on_card: Callable = Callable()
@@ -81,6 +82,7 @@ var _b_lift := PackedVector2Array()
 var _b_to := PackedVector2Array()
 var _b_t := PackedFloat32Array()     # < 0 = still in the hat
 var _b_mult := PackedFloat32Array()
+var _b_who: Array[StringName] = []   # the card it is due to (Tally.scope)
 var _b_tgt := PackedInt64Array()
 var _b_kind := PackedInt32Array()
 var _b_col := PackedColorArray()
@@ -152,6 +154,7 @@ func _init() -> void:
 	_b_to.resize(BIRDS)
 	_b_t.resize(BIRDS)
 	_b_mult.resize(BIRDS)
+	_b_who.resize(BIRDS)
 	_b_tgt.resize(BIRDS)
 	_b_kind.resize(BIRDS)
 	_b_col.resize(BIRDS)
@@ -303,7 +306,7 @@ func _met(i: int, eid: int) -> bool:
 # --- birds -----------------------------------------------------------------------------------------------------------
 
 ## `from` = the mouth of the hat (where it is seen), `lift` = how it leaves it, `wait` seconds from now.
-func send_bird(from: Vector2, lift: Vector2, target: Enemy, m: float, wait: float) -> void:
+func send_bird(from: Vector2, lift: Vector2, target: Enemy, m: float, wait: float, who: StringName = &"") -> void:
 	for i in BIRDS:
 		if _b_live[i] != 0:
 			continue
@@ -318,6 +321,7 @@ func send_bird(from: Vector2, lift: Vector2, target: Enemy, m: float, wait: floa
 		_b_kind[i] = _bird_was
 		_b_col[i] = Look.BIRD_COL[_bird_was * Look.BIRD_COATS + G.rng_fx.randi() % Look.BIRD_COATS]
 		_b_roll[i] = 1.0 if target.position.x >= from.x else -1.0
+		_b_who[i] = who
 		_bn += 1
 		return
 
@@ -361,7 +365,9 @@ func _tick_birds(dt: float) -> void:
 		_bn -= 1
 		if te != null and on_bird.is_valid():
 			bird_col = _b_col[i]
+			Tally.scope = _b_who[i]
 			on_bird.call(te, _b_mult[i], _b_to[i], (_bird_at(i, 1.0) - _bird_at(i, 0.94)).normalized())
+			Tally.scope = &""
 
 
 # --- the rabbit --------------------------------------------------------------------------------------------------------

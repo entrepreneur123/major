@@ -649,6 +649,8 @@ func _on_pre_hit(h: Hit, _e: Enemy) -> void:
 	var k := 1.0 + (TR_BONUS if has_trait(&"counter") else BONUS)
 	h.mult *= k
 	h.flat *= k
+	Tally.more(h, Tally.OWN, 1.0 + BONUS)
+	Tally.more(h, &"trait:knight:counter", k / (1.0 + BONUS))
 	h.accent = Pal.KNIGHT
 
 
@@ -674,6 +676,7 @@ func _bash_hit(p: Player) -> void:
 	var stun := BASH_STUN + (TR_BASH_STUN if up else 0.0)
 	_fx_bash(p, _reach(2) * p.area())
 	var h := Hit.make(&"basic", mult, &"heavy").with_tag(&"knight_3").with_knock(BASH_KNOCK).with_stun(stun)
+	Tally.made(h, &"trait:knight:bash", mult / MULT[2])
 	p.melee(h, _reach(2), HALF[2])
 	if awakened:
 		p.world.defer(0.06, _wave.bind(p, p.position, p.aim, h.swing_id))
@@ -688,6 +691,7 @@ func _wave(p: Player, from: Vector2, dir: Vector2, sid: int) -> void:
 	_fx_wave(a, b, dir)
 	Sfx.play(&"thrust", 0.7, 0.7)
 	var h := Hit.make(&"basic", WAVE_MULT * (1.0 + (TR_BASH if has_trait(&"bash") else 0.0)), &"medium").with_tag(&"knight_wave").with_knock(40.0).with_origin(from).with_dir(dir)
+	Tally.made(h, &"trait:knight:bash", h.mult / WAVE_MULT)
 	h.swing_id = sid
 	h.melee = false
 	p.world.strike_capsule(a, b, WAVE_HALF * p.area(), h)
@@ -717,10 +721,13 @@ func _big_hit2(p: Player) -> void:
 
 func _big_strike(p: Player, reach: float, mult: float, way: float, knock: float) -> void:
 	var r := reach * p.area()
-	if has_trait(&"single") and p.world.enemies_in_sector(p.position, r, p.aim, deg_to_rad(SK_HALF)).size() == 1:
+	var alone := has_trait(&"single") and p.world.enemies_in_sector(p.position, r, p.aim, deg_to_rad(SK_HALF)).size() == 1
+	if alone:
 		mult *= 1.0 + TR_SINGLE
 	_fx_big(p, r, way)
-	p.melee(Hit.make(&"skill", mult, &"skill").with_tag(&"knight_big").with_knock(knock, minf(knock * 0.4, 30.0)).with_accent(Pal.KNIGHT), reach, SK_HALF)
+	var h := Hit.make(&"skill", mult, &"skill").with_tag(&"knight_big").with_knock(knock, minf(knock * 0.4, 30.0)).with_accent(Pal.KNIGHT)
+	Tally.made(h, &"trait:knight:single", 1.0 + TR_SINGLE if alone else 1.0)
+	p.melee(h, reach, SK_HALF)
 
 
 # --- awakening -------------------------------------------------------------------------------------------------

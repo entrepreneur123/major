@@ -322,11 +322,12 @@ class Casts:
 
 ## Damage +k. A hit with mult 0 carries what another hit was worth as flat damage (두 번 치기, 스킬 한 번 더,
 ## 튕기는 평타, 터지는 치명타, 치명타 덤): the bonus is already in it and must not be counted a second time.
-static func _boost(h: Hit, k: float) -> void:
+static func _boost(h: Hit, k: float, card: StringName) -> void:
 	if h.mult == 0.0:
 		return
 	h.mult *= 1.0 + k
 	h.flat *= 1.0 + k
+	Tally.more(h, card, 1.0 + k)
 
 
 ## px from the hero to the edge of an enemy's body.
@@ -387,19 +388,19 @@ static func _leech_big(p: Player) -> void:
 static func _near(p: Player) -> void:
 	p.on(&"pre_hit", func(h: Hit, e: Enemy) -> void:
 		if gap(p, e) <= NEAR:
-			_boost(h, p.stats.get_stat(&"fx_near")), OWNER)
+			_boost(h, p.stats.get_stat(&"fx_near"), &"stat:near"), OWNER)
 
 
 static func _far(p: Player) -> void:
 	p.on(&"pre_hit", func(h: Hit, e: Enemy) -> void:
 		if gap(p, e) > far_from(p):
-			_boost(h, p.stats.get_stat(&"fx_far")), OWNER)
+			_boost(h, p.stats.get_stat(&"fx_far"), &"stat:far"), OWNER)
 
 
 static func _run(p: Player) -> void:
 	p.on(&"pre_hit", func(h: Hit, _e: Enemy) -> void:
 		if p.vel.length_squared() > RUN_SPEED * RUN_SPEED:
-			_boost(h, p.stats.get_stat(&"fx_run")), OWNER)
+			_boost(h, p.stats.get_stat(&"fx_run"), &"stat:run"), OWNER)
 
 
 ## A buff on the stat sheet, touched only when he stops, starts, or takes another copy.
@@ -427,7 +428,7 @@ static func _stand(p: Player) -> void:
 static func _opener(p: Player) -> void:
 	p.on(&"pre_hit", func(h: Hit, e: Enemy) -> void:
 		if h.is_direct() and e.hp >= e.max_hp - 0.01:
-			_boost(h, p.stats.get_stat(&"fx_opener")), OWNER)
+			_boost(h, p.stats.get_stat(&"fx_opener"), &"stat:opener"), OWNER)
 
 
 ## The crit roll itself is the world's: this one comes before it and is sized so that both together give
@@ -438,13 +439,14 @@ static func _weak(p: Player) -> void:
 			return
 		var rest := 1.0 - p.stats.get_stat(&"crit")
 		if rest <= 0.0 or G.rng.randf() < p.stats.get_stat(&"fx_weak") / rest:
-			h.force_crit = true, OWNER)
+			h.force_crit = true
+			Tally.forced(h, &"stat:weak"), OWNER)
 
 
 static func _bunch(p: Player) -> void:
 	p.on(&"pre_hit", func(h: Hit, e: Enemy) -> void:
 		if bunched(p, e):
-			_boost(h, p.stats.get_stat(&"fx_bunch")), OWNER)
+			_boost(h, p.stats.get_stat(&"fx_bunch"), &"stat:bunch"), OWNER)
 
 
 static func bunched(p: Player, e: Enemy) -> bool:
@@ -460,20 +462,20 @@ static func bunched(p: Player, e: Enemy) -> bool:
 static func _last(p: Player) -> void:
 	p.on(&"pre_hit", func(h: Hit, _e: Enemy) -> void:
 		if p.world.alive_count() <= LAST_N:
-			_boost(h, p.stats.get_stat(&"fx_last")), OWNER)
+			_boost(h, p.stats.get_stat(&"fx_last"), &"stat:last"), OWNER)
 
 
 ## "공격하려는 적": its red warning is on the ground right now.
 static func _windup(p: Player) -> void:
 	p.on(&"pre_hit", func(h: Hit, e: Enemy) -> void:
 		if not e.telegraphs.is_empty():
-			_boost(h, p.stats.get_stat(&"fx_windup")), OWNER)
+			_boost(h, p.stats.get_stat(&"fx_windup"), &"stat:windup"), OWNER)
 
 
 static func _lone(p: Player) -> void:
 	p.on(&"pre_hit", func(h: Hit, e: Enemy) -> void:
 		if alone(p, e):
-			_boost(h, p.stats.get_stat(&"fx_lone")), OWNER)
+			_boost(h, p.stats.get_stat(&"fx_lone"), &"stat:lone"), OWNER)
 
 
 static func alone(p: Player, e: Enemy) -> bool:
@@ -487,13 +489,13 @@ static func alone(p: Player, e: Enemy) -> bool:
 static func _ranged(p: Player) -> void:
 	p.on(&"pre_hit", func(h: Hit, e: Enemy) -> void:
 		if EnemyDB.DATA[e.kind].get("ranged", false):
-			_boost(h, p.stats.get_stat(&"fx_ranged")), OWNER)
+			_boost(h, p.stats.get_stat(&"fx_ranged"), &"stat:ranged"), OWNER)
 
 
 static func _wall(p: Player) -> void:
 	p.on(&"pre_hit", func(h: Hit, e: Enemy) -> void:
 		if at_wall(e):
-			_boost(h, p.stats.get_stat(&"fx_wall")), OWNER)
+			_boost(h, p.stats.get_stat(&"fx_wall"), &"stat:wall"), OWNER)
 
 
 static func at_wall(e: Enemy) -> bool:
@@ -506,7 +508,7 @@ static func _mark(p: Player) -> void:
 			e.set_meta(M_MARK, G.t + MARK_TIME), OWNER)
 	p.on(&"pre_hit", func(h: Hit, e: Enemy) -> void:
 		if h.is_direct() and G.t < float(e.get_meta(M_MARK, -1.0)):
-			_boost(h, p.stats.get_stat(&"fx_mark")), OWNER)
+			_boost(h, p.stats.get_stat(&"fx_mark"), &"stat:mark"), OWNER)
 
 
 # --- when he hits ----------------------------------------------------------------------------------------
@@ -521,7 +523,7 @@ static func _rest(p: Player) -> void:
 		st[2] = false, OWNER)
 	p.on(&"pre_hit", func(h: Hit, _e: Enemy) -> void:
 		if h.src == &"basic" and h.swing_id == st[1]:
-			_boost(h, p.stats.get_stat(&"fx_rest")), OWNER)
+			_boost(h, p.stats.get_stat(&"fx_rest"), &"stat:rest"), OWNER)
 	p.on(&"update", func(_dt: float) -> void:
 		if not st[2] and G.t - float(st[0]) >= REST_TIME and p.world.alive_count() > 0:
 			st[2] = true
@@ -536,7 +538,7 @@ static func _fifth(p: Player) -> void:
 			st[1] = swing, OWNER)
 	p.on(&"pre_hit", func(h: Hit, _e: Enemy) -> void:
 		if h.src == &"basic" and h.swing_id == st[1]:
-			_boost(h, p.stats.get_stat(&"fx_fifth")), OWNER)
+			_boost(h, p.stats.get_stat(&"fx_fifth"), &"stat:fifth"), OWNER)
 
 
 static func _streak(p: Player) -> void:
@@ -549,7 +551,7 @@ static func _streak(p: Player) -> void:
 	p.on(&"hurt", func(_h: Hit) -> void: n[0] = 0, OWNER)
 	p.on(&"pre_hit", func(h: Hit, _e: Enemy) -> void:
 		if n[0] >= STREAK_HITS:
-			_boost(h, p.stats.get_stat(&"fx_streak")), OWNER)
+			_boost(h, p.stats.get_stat(&"fx_streak"), &"stat:streak"), OWNER)
 
 
 static func _after(p: Player) -> void:
@@ -561,7 +563,7 @@ static func _after(p: Player) -> void:
 		st[1] = now, OWNER)
 	p.on(&"pre_hit", func(h: Hit, _e: Enemy) -> void:
 		if h.src == &"basic" and G.t < float(st[0]):
-			_boost(h, p.stats.get_stat(&"fx_after")), OWNER)
+			_boost(h, p.stats.get_stat(&"fx_after"), &"stat:after"), OWNER)
 
 
 static func _combo(p: Player) -> void:
@@ -570,7 +572,7 @@ static func _combo(p: Player) -> void:
 			e.set_meta(M_TAP, G.t + TAP_TIME), OWNER)
 	p.on(&"pre_hit", func(h: Hit, e: Enemy) -> void:
 		if (h.src == &"skill" or h.src == &"sub") and G.t < float(e.get_meta(M_TAP, -1.0)):
-			_boost(h, p.stats.get_stat(&"fx_combo")), OWNER)
+			_boost(h, p.stats.get_stat(&"fx_combo"), &"stat:combo"), OWNER)
 
 
 ## What 특성 강화 raises as well: everything that is not his own blow, and 달리며 베기. (치명타 덤 is a share of such a blow.)
@@ -580,9 +582,10 @@ static func _from_trait(h: Hit) -> bool:
 
 ## Damage +k on such a hit, as 특성 강화 gives it. 주사위, 돼지 저금통, 튕기는 평타 and 터지는 치명타 carry what an own
 ## blow was worth (mult 0), and no bonus of this kind was ever in an own blow: nothing is counted twice.
-static func _boost_trait(h: Hit, k: float) -> void:
+static func _boost_trait(h: Hit, k: float, card: StringName) -> void:
 	h.mult *= 1.0 + k
 	h.flat *= 1.0 + k
+	Tally.more(h, card, 1.0 + k)
 
 
 static func _follow(p: Player) -> void:
@@ -590,14 +593,14 @@ static func _follow(p: Player) -> void:
 	p.on(&"skill", func(_kind: StringName) -> void: until[0] = G.t + FOLLOW_TIME, OWNER)
 	p.on(&"pre_hit", func(h: Hit, _e: Enemy) -> void:
 		if G.t < float(until[0]) and _from_trait(h):
-			_boost_trait(h, p.stats.get_stat(&"fx_follow")), OWNER)
+			_boost_trait(h, p.stats.get_stat(&"fx_follow"), &"stat:follow"), OWNER)
 
 
 static func _fresh(p: Player) -> void:
 	p.on(&"pre_hit", func(h: Hit, e: Enemy) -> void:
 		if _from_trait(h) and not e.has_meta(M_FRESH):
 			e.set_meta(M_FRESH, true)
-			_boost_trait(h, p.stats.get_stat(&"fx_fresh")), OWNER)
+			_boost_trait(h, p.stats.get_stat(&"fx_fresh"), &"stat:fresh"), OWNER)
 
 
 ## Out of a warning while it is still filling, on his own feet: one that went off over him, or whose enemy fell,
@@ -616,7 +619,7 @@ static func _dodge(p: Player) -> void:
 		was.assign(now), OWNER)
 	p.on(&"pre_hit", func(h: Hit, _e: Enemy) -> void:
 		if G.t < float(until[0]):
-			_boost(h, p.stats.get_stat(&"fx_dodge")), OWNER)
+			_boost(h, p.stats.get_stat(&"fx_dodge"), &"stat:dodge"), OWNER)
 
 
 static func _halt(p: Player) -> void:
@@ -631,14 +634,14 @@ static func _halt(p: Player) -> void:
 			st[0] = 0.0, OWNER)
 	p.on(&"pre_hit", func(h: Hit, _e: Enemy) -> void:
 		if G.t < float(st[1]):
-			_boost(h, p.stats.get_stat(&"fx_halt")), OWNER)
+			_boost(h, p.stats.get_stat(&"fx_halt"), &"stat:halt"), OWNER)
 
 
 static func _long(p: Player) -> void:
 	p.on(&"pre_hit", func(h: Hit, _e: Enemy) -> void:
 		var n := mini(int(p.world.director.stage_time / LONG_STEP), LONG_MAX)
 		if n > 0:
-			_boost(h, p.stats.get_stat(&"fx_long") * n), OWNER)
+			_boost(h, p.stats.get_stat(&"fx_long") * n, &"stat:long"), OWNER)
 
 
 ## The share is of the damage that was dealt. The small hit goes through the damage buckets again, so
@@ -669,7 +672,7 @@ static func _revenge(p: Player) -> void:
 	p.on(&"hurt", func(_h: Hit) -> void: until[0] = G.t + REVENGE_TIME, OWNER)
 	p.on(&"pre_hit", func(h: Hit, _e: Enemy) -> void:
 		if G.t < float(until[0]):
-			_boost(h, p.stats.get_stat(&"fx_revenge")), OWNER)
+			_boost(h, p.stats.get_stat(&"fx_revenge"), &"stat:revenge"), OWNER)
 
 
 # --- what hits him ---------------------------------------------------------------------------------------

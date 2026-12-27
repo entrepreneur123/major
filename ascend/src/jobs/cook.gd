@@ -341,6 +341,7 @@ class Burn:
 	var e: Enemy
 	var left: int = 0
 	var next: float = 0.0
+	var who: StringName = &""            # the card that set it alight (Tally)
 
 
 ## The colour of his reach ring and hits (Player.job_accent).
@@ -601,9 +602,11 @@ func _on_pre_hit(h: Hit, e: Enemy) -> void:
 	var k := 1.0
 	if h.src == &"basic" and hot():
 		k += HOT_BONUS
+		Tally.more(h, Tally.OWN, k)
 		h.accent = Pal.COOK
 	if has_trait(&"air") and (e.z > 0.5 or _up.has(e.get_instance_id())):
 		k *= 1.0 + TR_AIR
+		Tally.more(h, &"trait:cook:air", 1.0 + TR_AIR)
 	h.mult *= k
 	h.flat *= k
 
@@ -624,15 +627,17 @@ func _on_basic_hit(h: Hit, e: Enemy) -> void:
 			_fx_hot(G.player)
 
 
-func _ignite(e: Enemy) -> void:
+func _ignite(e: Enemy, who: StringName = &"") -> void:
 	if e.dead:
 		return
 	for b in _burns:
 		if b.e == e:
 			b.left = BURN_TICKS
+			b.who = who
 			return
 	var b := Burn.new()
 	b.e = e
+	b.who = who
 	b.left = BURN_TICKS
 	b.next = G.t + BURN_EVERY
 	_burns.append(b)
@@ -650,7 +655,7 @@ func _tick_pan(p: Player, dt: float) -> void:
 			continue
 		b.next += BURN_EVERY
 		b.left -= 1
-		var h := Hit.make(&"dot", BURN_MULT, &"dot").with_tag(&"cook_burn").with_origin(p.position)
+		var h := Hit.make(&"dot", BURN_MULT, &"dot").with_tag(&"cook_burn").with_origin(p.position).with_by(b.who)
 		h.can_crit = false
 		h.no_flinch = true
 		h.silent = true
@@ -673,7 +678,7 @@ func _on_kill(_h: Hit, e: Enemy) -> void:
 	for o in list:
 		if o == e or o.dead or _burning(o):
 			continue
-		_ignite(o)
+		_ignite(o, &"trait:cook:spread")
 		_fx_jump(e, o)
 		got += 1
 		if got >= TR_SPREAD:
@@ -697,22 +702,28 @@ func _mult(i: int) -> float:
 	return MULT[i] * (1.0 + WOK_DMG if awakened else 1.0)
 
 
+func _pan(i: int, feel: StringName) -> Hit:
+	var h := Hit.make(&"basic", _mult(i), feel)
+	Tally.made(h, Tally.AWAKEN, _mult(i) / MULT[i])
+	return h
+
+
 func _fore_hit(p: Player) -> void:
 	var r := REACH[0] * _reach_mul()
 	_fx_fore(p, r * p.area())
-	p.melee(Hit.make(&"basic", _mult(0), &"medium").with_tag(&"cook_1").with_knock(32.0), r, HALF[0])
+	p.melee(_pan(0, &"medium").with_tag(&"cook_1").with_knock(32.0), r, HALF[0])
 
 
 func _back_hit(p: Player) -> void:
 	var r := REACH[1] * _reach_mul()
 	_fx_back(p, r * p.area())
-	p.melee(Hit.make(&"basic", _mult(1), &"medium").with_tag(&"cook_2").with_knock(20.0, TR_AIR_H if has_trait(&"air") else 24.0), r, HALF[1])
+	p.melee(_pan(1, &"medium").with_tag(&"cook_2").with_knock(20.0, TR_AIR_H if has_trait(&"air") else 24.0), r, HALF[1])
 
 
 func _bonk_hit(p: Player) -> void:
 	var r := REACH[2] * _reach_mul()
 	_fx_bonk(p, r * p.area())
-	p.melee(Hit.make(&"basic", _mult(2), &"heavy").with_tag(&"cook_3").with_knock(24.0).with_stun(BONK_STUN + (TR_BONK if has_trait(&"bonk") else 0.0)), r, HALF[2])
+	p.melee(_pan(2, &"heavy").with_tag(&"cook_3").with_knock(24.0).with_stun(BONK_STUN + (TR_BONK if has_trait(&"bonk") else 0.0)), r, HALF[2])
 
 
 # --- 볶기 -----------------------------------------------------------------------------------------------------

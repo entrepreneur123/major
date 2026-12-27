@@ -121,6 +121,11 @@ func tick(dt: float) -> void:
 			_end(i)
 
 
+## Bodies it has met, the one it is hitting included.
+func passed(i: int) -> int:
+	return _past[i]
+
+
 func _end(i: int) -> void:
 	_live[i] = 0
 	_n -= 1

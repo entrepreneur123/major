@@ -775,8 +775,13 @@ func _echo(eid: int, nth: int = 0) -> void:
 		tgt = _beside(tgt, nth)
 	elif _tr_shield or _tr_cd:
 		_echo_gives(p)
-	if awakened and _form != null and not _legacy_mode and _form.echo(p, tgt, echo_mult):
-		return
+	var who := &"trait:mage:echo_three" if nth > 0 else &""
+	if awakened and _form != null and not _legacy_mode:
+		Tally.scope = who
+		var done := _form.echo(p, tgt, echo_mult)
+		Tally.scope = &""
+		if done:
+			return
 	var top := p.chest() if _legacy_mode else p.to_world(_shaft_top(p.j) + p.j.weapon_dir(true) * (ORB_R + 2.5))
 	var from := Vector2(top.x, p.position.y)
 	var to := tgt.position - from
@@ -784,7 +789,7 @@ func _echo(eid: int, nth: int = 0) -> void:
 	_echo_side = -_echo_side
 	var side := _echo_side
 	var dir := (to.normalized() if to.length() > 4.0 else p.aim).rotated(0.9 * side)
-	_node().shoot(from, p.position.y - top.y, dir, K_ECHO, 0, tgt, ECHO_SPEED, RANGE * 1.6, BOLT_R[K_ECHO], ECHO_TURN)
+	_node().shoot(from, p.position.y - top.y, dir, K_ECHO, 0, tgt, ECHO_SPEED, RANGE * 1.6, BOLT_R[K_ECHO], ECHO_TURN, 1.0, who)
 	Sfx.play(&"thrust", 0.3, 2.0)
 	if awakened and _form != null and not _legacy_mode and _form.fx_cast(p, K_ECHO, top, dir):
 		return
@@ -847,8 +852,8 @@ func _split(p: Player, from: Vector2, lift: float, dir: Vector2, sid: int, tgt: 
 		a = b
 		b = c
 	var reach := p.engage_reach() * 1.25 + 60.0
-	_node().shoot(from, lift, dir.rotated(-TR_SPLIT_A), K_SMALL, sid, a, sp, reach, BOLT_R[K_SMALL], maxf(turn * 2.0, 9.0), TR_SPLIT)
-	_node().shoot(from, lift, dir.rotated(TR_SPLIT_A), K_SMALL, sid, b, sp, reach, BOLT_R[K_SMALL], maxf(turn * 2.0, 9.0), TR_SPLIT)
+	_node().shoot(from, lift, dir.rotated(-TR_SPLIT_A), K_SMALL, sid, a, sp, reach, BOLT_R[K_SMALL], maxf(turn * 2.0, 9.0), TR_SPLIT, &"trait:mage:split")
+	_node().shoot(from, lift, dir.rotated(TR_SPLIT_A), K_SMALL, sid, b, sp, reach, BOLT_R[K_SMALL], maxf(turn * 2.0, 9.0), TR_SPLIT, &"trait:mage:split")
 
 
 ## The Deck applies an entry from a throw-away instance: p.vars keeps it (and its hooks) alive for the run.
@@ -968,13 +973,13 @@ func _sk_second(p: Player, cast: int) -> void:
 	_fx_sk_begin(p, to, SK_R * p.area())
 	G.world.defer(SK_T_LAND, func() -> void:
 		if not p.dead:
-			_sk_fall(p, to, _tr_again, cast))
+			_sk_fall(p, to, _tr_again, cast, &"trait:mage:again"))
 
 
 ## The blast comes down on `c` with the share `k` of its damage.
-func _sk_fall(p: Player, c: Vector2, k: float, cast: int) -> void:
+func _sk_fall(p: Player, c: Vector2, k: float, cast: int, who: StringName = &"") -> void:
 	var r := SK_R * p.area()
-	var h := Hit.make(&"sub" if _legacy_mode else &"skill", (LEG_SK_MULT if _legacy_mode else SK_MULT) * k, &"skill").with_tag(&"mage_blast").with_knock(SK_KNOCK, SK_LAUNCH).with_accent(Pal.MAGE).as_explosion()
+	var h := Hit.make(&"sub" if _legacy_mode else &"skill", (LEG_SK_MULT if _legacy_mode else SK_MULT) * k, &"skill").with_tag(&"mage_blast").with_knock(SK_KNOCK, SK_LAUNCH).with_accent(Pal.MAGE).as_explosion().with_by(who)
 	h.cast_id = cast
 	h.origin = c
 	var n := G.world.strike_circle(c, r, h)

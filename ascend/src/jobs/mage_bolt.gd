@@ -306,9 +306,11 @@ func tick(p: Player, dt: float) -> void:
 		return
 	_storm_t -= dt
 	_storm_next -= dt
+	Tally.scope = &"trait:mage:again" if _storm_t < STORM_DUR * again else &""      # (the time the card adds is the storm's end)
 	while _storm_next <= 0.0:
 		_storm_next += STORM_GAP
 		_storm_strike(p)
+	Tally.scope = &""
 
 
 ## The storm's next 벼락: on the next body inside its edge that was not struck a moment ago (the bodies

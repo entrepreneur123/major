@@ -1135,6 +1135,8 @@ func _strike_arc(p: Player, reach: float, mid: float, half: float, mult: float, 
 	if not _hit_b.is_empty():
 		var ht := Hit.make(&"basic", mult * _tip_mult(), feel_tip).with_tag(tag).with_origin(org).with_knock(knock).with_accent(Pal.CHAIN)
 		ht.swing_id = _swing
+		Tally.made(ht, Tally.OWN, TIP_MULT)
+		Tally.made(ht, &"trait:chain:heavy", _tip_mult() / TIP_MULT)
 		n += p.world.strike_list(_hit_b, ht)
 		if has_trait(&"bind"):
 			_bind(p)
@@ -1336,6 +1338,7 @@ func _storm_tick(p: Player) -> void:
 	if list.is_empty():
 		return
 	var h := Hit.make(&"skill", SK_TICK_MULT * (1.25 if awakened else 1.0), &"light").with_tag(&"chain_storm_tick").with_knock(0.0).with_accent(Pal.CHAIN)
+	Tally.made(h, Tally.AWAKEN, h.mult / SK_TICK_MULT)
 	h.cast_id = p.cast_id
 	h.origin = p.position
 	p.world.strike_list(list, h)
@@ -1364,6 +1367,7 @@ func _storm_slam(p: Player) -> void:
 	var at := p.position + dirv * (_slam_d * _reach)
 	_fx_storm_slam(p, at, r)
 	var h := Hit.make(&"skill", SK_SLAM_MULT * _pile_mult(), &"blast").with_tag(&"chain_storm").with_knock(150.0, 96.0).with_accent(Pal.CHAIN)
+	Tally.made(h, &"trait:chain:pile", _pile_mult())
 	h.cast_id = p.cast_id
 	h.origin = p.position
 	p.world.strike_circle(p.position, r, h)
@@ -1375,6 +1379,7 @@ func _storm_slam2(p: Player) -> void:
 	var at := p.position + Vector2(cos(ang), sin(ang)) * (_slam_d * _reach)
 	_fx_slam(at, R_SLAM * 1.5 * sqrt(p.area()), true)
 	var h := Hit.make(&"skill", 1.2 * _pile_mult(), &"skill").with_tag(&"chain_storm_b").with_knock(60.0, 40.0).with_accent(Pal.CHAIN)
+	Tally.made(h, &"trait:chain:pile", _pile_mult())
 	h.cast_id = p.cast_id
 	h.origin = p.position
 	p.world.strike_circle(p.position, r, h)
@@ -1566,6 +1571,7 @@ func _leg_pre_hit(h: Hit, _e: Enemy) -> void:
 	var k := 1.0 + LEG_MOM_STEP * float(_leg_stack)
 	h.mult *= k
 	h.flat *= k
+	Tally.more(h, &"legacy:chain:wonsim", k)
 	if _leg_stack >= LEG_MOM_MAX and h.accent.a <= 0.0:
 		h.accent = Pal.CHAIN
 	if _leg_stack == LEG_MOM_MAX - 1:

@@ -216,6 +216,7 @@ func resume_run() -> bool:
 	deck.rng.seed = G.seed_base + 4242 + to_stage * 7919
 	rerolls_left = clampi(int(d.get("rerolls", 0)), 0, Mode.rerolls())
 	run_time = maxf(0.0, float(d.get("time", 0.0)))
+	Tally.unpack(d.get("tally", {}))
 	p.kills = maxi(0, int(d.get("kills", 0)))
 	p.best_combo = maxi(0, int(d.get("combo", 0)))
 	p.hp = clampf(float(d.get("hp", 1.0)), 0.05, 1.0) * p.max_hp
@@ -275,6 +276,7 @@ func _checkpoint(at_stage: int, picked: bool, hand: Array = []) -> void:
 		"hand": hand_ids, "picked": picked, "rerolls": rerolls_left,
 		"hp": clampf(p.hp / maxf(p.max_hp, 1.0), 0.0, 1.0), "time": run_time, "kills": p.kills, "combo": p.best_combo,
 		"job": String(p.job.id), "fight": {}, "spent": _spent(), "keep": p.pack_keeps(),
+		"tally": Tally.pack(),
 	})
 	if G.args.has("savetest"):
 		print("SAVETEST checkpoint stage=%d picked=%s %s" % [at_stage, str(picked), _digest()])
@@ -311,6 +313,7 @@ func save_on_leave() -> void:
 	Save.patch_run({
 		"hp": minf(float(Save.run.get("hp", 1.0)), hp_now) if fight.is_empty() else hp_now, "fight": fight, "spent": _spent(),
 		"time": run_time, "kills": p.kills, "combo": p.best_combo,
+		"tally": Tally.pack(),
 	})
 	if not fight.is_empty():             # (at the face-off the round's start has given its things already: it gives them again)
 		Save.patch_run({"keep": p.pack_keeps()})
@@ -355,6 +358,7 @@ func _reset() -> void:
 	world.time_scale = 1.0
 	world.cam_focus = null
 	run_time = 0.0
+	Tally.clear()
 	timed_out = false
 	picks.clear()
 	rerolls_left = Mode.rerolls()
@@ -784,6 +788,7 @@ func _on_awaken_confirmed() -> void:
 ## The stage opens: its formation appears at once and the face-off holds while the start beat names
 ## the round (RoundShow). With `--noshow` the hero is in control the whole time, as before.
 func _intro() -> void:
+	Tally.begin(stage)
 	phase = Phase.INTRO
 	_phase_t = 0.0
 	wave = 0

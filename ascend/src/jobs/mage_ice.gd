@@ -310,18 +310,18 @@ func _sk_second(p: Player, cast: int) -> void:
 	_fx_sk_begin(p, to, _sk_r)
 	G.world.defer(SK_T_LAND, func() -> void:
 		if not p.dead:
-			_sk_rise(to, again, cast))
+			_sk_rise(to, again, cast, &"trait:mage:again"))
 
 
 ## The pillars come up at `c` with the share `k` of their damage and of their freeze.
-func _sk_rise(c: Vector2, k: float, cast: int) -> void:
+func _sk_rise(c: Vector2, k: float, cast: int, who: StringName = &"") -> void:
 	var list := G.world.enemies_in_circle(c, _sk_r)
 	# frozen first: what the pillars strike is already ice (it takes the frozen body's extra, and what
 	# dies of it shatters). A weaker freeze never cuts a longer one short.
 	for e in list:
 		if k >= 1.0 or not frozen(e) or float(e.get_meta(M_FROZEN, 0.0)) - G.t < SK_FREEZE * k * (0.3 if e.leads() else 1.0):
 			freeze(e, SK_FREEZE * k)
-	var h := Hit.make(&"skill", SK_MULT * k, &"blast").with_tag(&"mage_ice").with_knock(0.0, 0.0)
+	var h := Hit.make(&"skill", SK_MULT * k, &"blast").with_tag(&"mage_ice").with_knock(0.0, 0.0).with_by(who)
 	h.cast_id = cast
 	h.melee = false
 	h.origin = c

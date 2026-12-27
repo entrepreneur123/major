@@ -656,7 +656,7 @@ func _hook_hit(p: Player) -> void:
 		_ln_t2 = G.t
 		return
 	_ln_e = e
-	_hook_one(p, e, sid, HOOK_MULT)
+	_hook_one(p, e, sid, HOOK_MULT, &"")
 	if not has_trait(&"second"):
 		return
 	var next := _next_to(p, e)
@@ -666,10 +666,10 @@ func _hook_hit(p: Player) -> void:
 		p.world.defer(0.06, _hook_second.bind(p, next, sid))
 
 
-func _hook_one(p: Player, e: Enemy, sid: int, mult: float) -> void:
+func _hook_one(p: Player, e: Enemy, sid: int, mult: float, who: StringName) -> void:
 	var toward := (p.position - e.position).normalized()
 	_fx_bite(e, toward)
-	var h := Hit.make(&"basic", mult, &"medium").with_tag(&"fisher_1").with_knock(0.0).with_dir(toward).with_accent(Pal.FISHER)
+	var h := Hit.make(&"basic", mult, &"medium").with_tag(&"fisher_1").with_knock(0.0).with_dir(toward).with_accent(Pal.FISHER).with_by(who)
 	h.origin = p.position
 	h.swing_id = sid
 	h.melee = false
@@ -684,7 +684,7 @@ func _next_to(p: Player, e: Enemy) -> Enemy:
 
 func _hook_second(p: Player, e: Variant, sid: int) -> void:
 	if is_instance_valid(p) and not p.dead and is_instance_valid(e) and not e.dead:
-		_hook_one(p, e, sid, TR_SECOND)
+		_hook_one(p, e, sid, TR_SECOND, &"trait:fisher:second")
 
 
 func _sweep_out(p: Player) -> void:

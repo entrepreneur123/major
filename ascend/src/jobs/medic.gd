@@ -620,12 +620,14 @@ func poison_dur() -> float:
 	return POISON_DUR + (TR_LAST if has_trait(&"last") else 0.0)
 
 
-func _poison(e: Enemy) -> void:
+func _poison(e: Enemy, who: StringName = &"") -> void:
 	if e == null or e.dead or not e.targetable:
 		return
 	var dur := poison_dur()
 	e.add_stack(POISON, 1, 1, dur)
 	e.add_slow(1.0 - POISON_SLOW, dur)
+	e.set_meta(&"medic_poison_by", who)
+	e.set_meta(&"medic_poison_at", G.t + POISON_DUR)       # (what it does after that is 오래가는 독)
 	_fx_poison(e)
 
 
@@ -650,6 +652,7 @@ func _tick_poison(p: Player, dt: float) -> void:
 		h.no_flinch = true
 		h.can_crit = false
 		h.melee = false
+		h.by = &"trait:medic:last" if G.t >= float(e.get_meta(&"medic_poison_at", INF)) else e.get_meta(&"medic_poison_by", &"")
 		_fx_poison_tick(e)
 		p.world.hit_one(e, h)
 	_scratch.clear()
@@ -670,7 +673,7 @@ func _on_kill(_h: Hit, e: Enemy) -> void:
 			best = o
 	if best != null:
 		_fx_spread(e, best)
-		_poison(best)
+		_poison(best, &"trait:medic:spread")
 
 
 # --- basics ---------------------------------------------------------------------------------------------------
@@ -849,7 +852,7 @@ func _dose(e: Enemy) -> void:
 	e.add_slow(1.0 - DOSE_SLOW, DOSE_DUR)
 	e.add_stack(DOSE, 1, 1, DOSE_DUR)
 	if has_trait(&"taint"):
-		_poison(e)
+		_poison(e, &"trait:medic:taint")
 	if has_trait(&"weak") and not e in _weak:
 		_weak.append(e)
 		_scale_dmg(e, 1.0 - TR_WEAK)

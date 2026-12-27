@@ -759,7 +759,8 @@ static func _giant(p: Player) -> void:
 	p.on(&"pre_hit", func(h: Hit, _e: Enemy) -> void:
 		if st.on and h.src == &"basic":
 			h.mult *= GIANT_HARD
-			h.flat *= GIANT_HARD, PRISM)
+			h.flat *= GIANT_HARD
+			Tally.more(h, &"prism:giant", GIANT_HARD), PRISM)
 
 
 static func _giant_off(p: Player, st: GiantState) -> void:

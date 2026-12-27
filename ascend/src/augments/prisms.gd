@@ -756,6 +756,8 @@ static func _finisher(p: Player) -> void:
 			h.force_crit = true
 			h.mult *= FIN_MULT
 			h.flat *= FIN_MULT
+			Tally.forced(h, &"prism:finisher")
+			Tally.more(h, &"prism:finisher", FIN_MULT)
 	var on_connect := func(h: Hit, _e: Enemy) -> void:
 		# counts swings that hit; the finisher itself is not counted
 		if st.armed or h.swing_id == st.fin_swing:
@@ -903,6 +905,7 @@ static func _execute(p: Player) -> void:
 		if e.dead or e.big() or e.hp > e.max_hp * EXEC_AT:
 			return
 		# the kill is credited to this hit: the world counts it and fires the kill hooks right after
+		Tally.finish(&"prism:execute", e)
 		e.die(h)
 		h.killed = true
 		_sfx(p, &"sheathe", 0.8, 1.1)

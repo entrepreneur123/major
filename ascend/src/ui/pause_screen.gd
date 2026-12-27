@@ -3,7 +3,7 @@ extends UiScreen
 ## (StatSheet: every number, every effect picked so far; a tap opens an effect in full) — then the three
 ## switches, then the ways out, at the bottom where the thumb is:
 ##
-##     일시정지
+##     일시정지                          ( 딜량 )      what did the damage: TallyPage
 ##     ╭ 사슬꾼 [프리즘] ────────── 라운드 7 · 하드 ╮
 ##     │ 체력 83 / 105   공격력 11.6   공격 속도 ×1.30 │
 ##     │ …                                          │
@@ -43,6 +43,7 @@ var _b_quit: UiKit.Btn
 var _b_resume: UiKit.Btn
 var _b_no: UiKit.Btn
 var _b_yes: UiKit.Btn
+var _b_tally: UiKit.Btn
 
 
 func setup() -> void:
@@ -55,6 +56,8 @@ func setup() -> void:
 	_b_resume = add_button(&"resume", "계속", UiKit.Btn.SOLID)
 	_b_no = add_button(&"no", "취소")
 	_b_yes = add_button(&"yes", "다시 시작", UiKit.Btn.SOLID)
+	_b_tally = add_button(&"tally", "딜량")
+	_b_tally.fs = UiKit.T_BODY
 	for b: UiKit.Btn in [_b_sound, _b_haptic, _b_saver]:
 		b.fs = UiKit.T_BODY + 2
 	for b: UiKit.Btn in [_b_restart, _b_quit]:
@@ -77,6 +80,7 @@ func _sync() -> void:
 	var menu := _mode == &"menu"
 	for b: UiKit.Btn in [_b_sound, _b_haptic, _b_saver, _b_restart, _b_quit, _b_resume]:
 		b.shown = menu                # the question takes their place
+	_b_tally.shown = menu and TallyPage.has_any()
 	_b_no.shown = not menu
 	_b_yes.shown = not menu
 
@@ -101,6 +105,7 @@ func layout() -> void:
 		_rules.append(y)
 	var top := ui.my + 18.0
 	_head_at = Vector2(x, top)
+	_b_tally.rect = Rect2(x + w - 124.0, top - 7.0, 124.0, 60.0)
 	var sheet_y := top + UiKit.T_TITLE + 22.0
 	var room := y - 16.0 - sheet_y
 	_sheet_on = false
@@ -151,6 +156,8 @@ func pressed_button(id: StringName) -> void:
 	match id:
 		&"resume":
 			ui.resume()
+		&"tally":
+			TallyPage.open(ui, self)
 		&"sound":
 			Save.set_sound(not Save.sound)
 			Sfx.play(&"ui_tap", 0.6)

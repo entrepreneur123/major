@@ -670,12 +670,14 @@ static func _coins(p: Player) -> void:
 			s.armed = false
 			s.swing = h.swing_id
 			h.force_crit = true
+			Tally.forced(h, &"stat:coins")
 			h.extra[&"coin"] = true
-			Perks._boost(h, COIN_MORE)
+			Perks._boost(h, COIN_MORE, &"stat:coins")
 		elif h.swing_id != 0 and h.swing_id == int(s.swing):
 			h.force_crit = true                # (all of one swing; the glint is on the first)
+			Tally.forced(h, &"stat:coins")
 			h.extra[&"coin"] = false
-			Perks._boost(h, COIN_MORE), OWNER)
+			Perks._boost(h, COIN_MORE, &"stat:coins"), OWNER)
 	p.on(&"crit", func(h: Hit, e: Enemy) -> void:
 		if h.extra.get(&"coin", false):
 			G.fx.play(A_GLINT, e.chest(), Vector2.UP, 34.0, 0.22, {"mode": Brush.GOLD}), OWNER)

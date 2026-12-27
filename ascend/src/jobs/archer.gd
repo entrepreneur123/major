@@ -41,6 +41,7 @@ const K_SUB := 5                     # the legacy's skill
 # Arrows.flags
 const F_STEADY := 1                  # loosed while standing still (look only)
 const F_SIDE := 2                    # one of the awakened extra arrows
+const F_TWIN := 4                    # 한 대 더: the second arrow of the third shot
 
 # ---- numbers (the balance pass tunes these) ----------------------------------------------------------------
 const RANGE := 400.0
@@ -735,7 +736,7 @@ func _twin_shot() -> void:
 	if p == null or not is_instance_valid(p) or p.dead:
 		return
 	var grip := p.to_world(p.j.hand(true))
-	_node().shoot(p.position, grip - p.position, _twin_dir, K_B3, _twin_swing, B_MULT[2] * TR_TWIN, SPEED, ARROW_R, (F_STEADY if _steady else 0) | F_SIDE)
+	_node().shoot(p.position, grip - p.position, _twin_dir, K_B3, _twin_swing, B_MULT[2] * TR_TWIN, SPEED, ARROW_R, (F_STEADY if _steady else 0) | F_SIDE | F_TWIN)
 	_twang = 0.3
 	Sfx.play(&"thrust", 0.4, 1.7)
 	_fx_loose(grip, _twin_dir, false)
@@ -774,6 +775,10 @@ func _arrow_hit(i: int, e: Enemy, at: Vector2) -> void:
 	h.melee = false
 	h.dir = d
 	h.origin = at - d * 30.0
+	if node.flags[i] & F_TWIN != 0:
+		h.by = &"trait:archer:twin"
+	if n > 0 and has_trait(&"thread"):
+		Tally.made(h, &"trait:archer:thread", _pierce_mul(n) / (1.0 + PIERCE_UP * float(mini(n, PIERCE_MAX))))
 	if k <= K_SKILL:
 		_trait_hit(p, e, h, k)
 	G.world.hit_one(e, h)
@@ -794,6 +799,7 @@ func _trait_hit(p: Player, e: Enemy, h: Hit, k: int) -> void:
 	var reach := p.engage_reach()
 	if has_trait(&"far") and gap >= reach * TR_FAR_FROM:
 		h.mult *= 1.0 + TR_FAR
+		Tally.made(h, &"trait:archer:far", 1.0 + TR_FAR)
 	if k == K_B3 and has_trait(&"pin"):
 		e.add_slow(TR_PIN_SLOW, TR_PIN_T)
 		G.fx.play(A_LAND, e.position, Vector2(-1.0 if h.dir.x < 0.0 else 1.0, 0.0), e.radius + 10.0, 0.2, {"under": true, "col": Pal.ARCHER, "flip": h.dir.x < 0.0})

@@ -36,6 +36,7 @@ var silent: bool = false         # no feel at all (ticks)
 var tag: StringName = &""        # free-form id (which move), for hooks that care
 var accent: Color = Color(0, 0, 0, 0)  # colour of the impact drawing (alpha 0 = the default dark)
 var extra: Dictionary = {}       # free-form payload for job code
+var by: StringName = &""         # the card this blow is due to, where src and tag cannot say it (Tally)
 
 # --- results (filled by the world) ---
 var target: Node2D = null
@@ -50,6 +51,7 @@ static func make(source: StringName, multiplier: float, feel_id: StringName = &"
 	h.src = source
 	h.mult = multiplier
 	h.feel = feel_id
+	h.by = Tally.scope
 	return h
 
 
@@ -77,6 +79,7 @@ func clone() -> Hit:
 	h.tag = tag
 	h.accent = accent
 	h.extra = extra
+	h.by = by
 	return h
 
 
@@ -110,6 +113,10 @@ func with_tag(t: StringName) -> Hit:
 
 func with_stun(s: float) -> Hit:
 	stun = s
+	return self
+
+func with_by(card: StringName) -> Hit:
+	by = card
 	return self
 
 ## Draw this hit's impact in a job accent (Pal.NINJA ...) instead of the default dark.

@@ -41,6 +41,7 @@ var ctrl_scale: float = 1.0        # touch-control size multiplier (settings × 
 var hud: Control = null             # null until src/ui/hud.gd exists (the game runs without it)
 var pad: Control = null             # src/ui/touch_pad.gd (floating stick + skill buttons)
 var screen: UiScreen = null
+var tally := TallyStrip.new()        # the round's damage, for the seconds between two fights
 
 var _resume_t: float = -1.0
 var _resume_dur: float = RESUME_RAMP
@@ -61,6 +62,8 @@ func _ready() -> void:
 		if n != null:
 			n.set("ui", self)
 			add_child(n)
+	tally.ui = self
+	add_child(tally)
 	measure()
 	get_viewport().size_changed.connect(measure)
 	CardArt.warm()
@@ -124,17 +127,25 @@ func measure() -> void:
 	for n: Control in [hud, pad]:
 		if n != null:
 			n.set("_dirty_layout", true)
+	tally.place()
 	if screen != null:
 		screen.layout()
 		screen.queue_redraw()
 		if screen.over != null:
 			screen.over.layout()
 			screen.over.queue_redraw()
+			if screen.over.over != null:
+				screen.over.over.layout()
+				screen.over.over.queue_redraw()
 
 
-## The screen that touches, keys and back go to: the open one, or the sheet lying over it.
+## The screen that touches, keys and back go to: the open one, or the sheet lying over it (a card opened from the
+## damage report lies over the report, and that may lie over the page it was opened from).
 func _top() -> UiScreen:
-	return screen.over if screen != null and screen.over != null else screen
+	var s := screen
+	while s != null and s.over != null:
+		s = s.over
+	return s
 
 
 func playing() -> bool:
@@ -149,6 +160,8 @@ func playing() -> bool:
 func show_screen(s: UiScreen) -> void:
 	close_screen()
 	screen = s
+	if G.dir != null and G.dir.phase == Director.Phase.AUGMENT:
+		tally.drop()                     # the cards' page has the way to it
 	s.ui = self
 	add_child(s)
 	s.layout()
@@ -169,6 +182,7 @@ func _release() -> void:
 	Pad.reset()
 	if pad != null:
 		pad.call("release_all")
+	tally.let_go()
 
 
 func _show_play_ui(on: bool) -> void:
@@ -176,6 +190,8 @@ func _show_play_ui(on: bool) -> void:
 		hud.visible = on
 	if pad != null:
 		pad.visible = on
+	if not on:
+		tally.visible = false
 
 
 func open_title() -> void:
@@ -429,7 +445,12 @@ func _process(delta: float) -> void:
 	if screen != null:
 		screen.tick(dt)
 		if screen != null and screen.over != null:
-			screen.over.tick(dt)
+			var sheet := screen.over
+			sheet.tick(dt)
+			if sheet.over != null:
+				sheet.over.tick(dt)
+	elif play_ui:
+		tally.tick(dt)
 
 
 func _input(ev: InputEvent) -> void:
@@ -440,6 +461,8 @@ func _input(ev: InputEvent) -> void:
 		elif e.pressed and hud != null and hud.visible and playing() and bool(hud.call("pause_hit", e.position)):
 			Sfx.play(&"ui_tap", 0.6)
 			open_pause()
+		elif tally.touch(e.index, e.position, e.pressed):
+			pass
 		elif pad != null and pad.visible:
 			pad.call("touch", e.index, e.position, e.pressed)
 		get_viewport().set_input_as_handled()
@@ -447,6 +470,8 @@ func _input(ev: InputEvent) -> void:
 		var d := ev as InputEventScreenDrag
 		if screen != null:
 			_top().drag(d.index, d.position)
+		elif tally.drag(d.index, d.position):
+			pass
 		elif pad != null and pad.visible:
 			pad.call("drag", d.index, d.position)
 		get_viewport().set_input_as_handled()

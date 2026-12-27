@@ -767,6 +767,8 @@ func _dog_bite(e: Enemy, hard: bool, me: Node2D) -> void:
 	var h := Hit.make(&"summon", m, &"medium" if hard else &"proc").with_tag(&"tamer_guard" if hard else &"tamer_bite")
 	h = h.with_knock(20.0 if hard else 0.0).with_origin(n.position).with_dir(Vector2(n.face, 0.0)).with_accent(Pal.TAMER)
 	h.no_flinch = not hard
+	if not hard and not _legacy_mode:
+		Tally.made(h, &"trait:tamer:same", m / BITE)
 	if not _legacy_mode:
 		e.add_slow(1.0 - BITE_SLOW, BITE_SLOW_T)
 		if has_trait(&"weak"):
@@ -931,6 +933,8 @@ func _pack_hit(e: Enemy, _leg: int, me: Node2D) -> void:
 	h.origin = e.position - n.dir * 20.0
 	h.cast_id = n.cast_id
 	h.melee = false
+	if has_trait(&"more") and n.off(e) > SK_WIDE * p.area() * 0.5 + e.radius:
+		h.by = &"trait:tamer:more"           # the pack without the three more dogs would have passed it
 	_fx_run_over(e, n.dir)
 	p.world.hit_one(e, h)
 	if has_trait(&"refund") and _paid < TR_REFUND_MAX:

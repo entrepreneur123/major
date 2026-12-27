@@ -985,7 +985,7 @@ static func _three(p: Player) -> void:
 		var id := h.cast_id if h.cast_id != 0 else p.cast_id
 		if id != int(s.big) and not (int(s.n) == 2 and id > int(s.seen)):      # (a skill may land before it is counted)
 			return
-		Perks._boost(h, p.stats.get_stat(&"fx_three"))
+		Perks._boost(h, p.stats.get_stat(&"fx_three"), &"stat:three")
 		h.extra[&"three"] = p.stats.get_stat(&"fx_three")            # (for whoever counts: toys_meter)
 		if int(s.mark) < 3 and h.mult > 0.0:
 			s.mark = int(s.mark) + 1

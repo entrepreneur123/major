@@ -569,13 +569,18 @@ func _on_pre_hit(h: Hit, e: Enemy) -> void:
 	if h.mult == 0.0:
 		return
 	if h.tag == &"hacker_quit":
+		var bare := h.mult
 		h.mult += SK_PER * float(e.take_stack(VIRUS))
+		Tally.more(h, Tally.OWN, h.mult / bare)
 		return
 	var n := _pre_n if e == _pre_e else e.stack_n(VIRUS)
 	if n > 0:
 		var k := 1.0 + V_DMG * float(n)
 		h.mult *= k
 		h.flat *= k
+		var own := 1.0 + V_DMG * float(mini(n, V_MAX))
+		Tally.more(h, Tally.OWN, own)
+		Tally.more(h, &"trait:hacker:more", k / own)
 
 
 func _infect(e: Enemy, n: int) -> void:
@@ -1086,6 +1091,7 @@ func _leg_pre_hit(h: Hit, e: Enemy) -> void:
 		var k := 1.0 + LEG_DMG * float(n)
 		h.mult *= k
 		h.flat *= k
+		Tally.more(h, &"legacy:hacker:virus", k)
 	if h.src == &"basic" and not h.echo:
 		e.add_stack(VIRUS, 1, LEG_MAX, V_DUR)
 

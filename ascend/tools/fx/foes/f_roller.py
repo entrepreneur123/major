@@ -47,7 +47,7 @@ STEP = 1.78     # px the ground goes by from one beat of the feet to the next
 
 def feet(f, v):
     """seven feet in six beats: each stands for four and goes back with the ground, and is up and forward again in two. The next one is a third behind"""
-    p = pg(78, 15, 26 + f, 5)
+    p = pg(78, 17, 26 + f, 6)
     for i, x in enumerate((-27, -18.5, -10, -1.5, 7, 15.5, 23)):
         q = (f + 2 * i) % 6
         dx, up = ((2.7, 0), (.9, 0), (-.9, 0), (-2.7, 0), (-1.2, 3.4), (2.0, 3.8))[q]
@@ -67,7 +67,7 @@ def plates(p, E, dark):
 
 def curl(f, v):
     """on the way into the ball: 0 it bends, nose down; 1 nearly shut, the head goes in last. The page's middle is the ball's middle"""
-    p = pg((70, 54)[f], 31, 40 + f * 5, 28)
+    p = pg((70, 60)[f], 31, 40 + f * 5, 30)
     if f == 0:
         for x, y in ((-12, 13), (-4, 10), (4, 9.4)):
             limb(p, [(x, y - 6), (x + 2.4, y + 1.4), (x + .4, y + 6)], 3.2)
@@ -83,7 +83,7 @@ def curl(f, v):
 
 def ball(f, v):
     """rolled up. 0: its plates run round it, the head is tucked in. 1: so fast that only streaks are left (two hands)"""
-    p = pg(62, 31, 60 + f * 9 + v * 5, 31)
+    p = pg(54, 27, 60 + f * 9 + v * 5, 27)
     r = 19.5
     disc(p, 0, 0, r)
     if f == 1:
