@@ -43,8 +43,23 @@ var _used: bool = false          # it has had its second life
 var _lie: float = 1.0            # which way it fell (figure space, +1 on its back)
 var _twirl: float = -9.0         # when it last began to turn right round
 var _last_foot: float = 1.0
-var _rot: float = 0.0            # how far it is tipped in the last picture, and in the last one before this state (looks only)
+# looks only, all in the angles and px of the SCREEN (+ = to the right), whichever way it faces:
+var _rot: float = 0.0            # how far it is tipped in the last picture, how fast it is tipping, and how far it was before this state
+var _rv: float = 0.0
 var _rot0: float = 0.0
+var _w: float = 0.0              # the toy as a pendulum: what every knock, stop and landing leaves in it, swinging out
+var _wv: float = 0.0
+var _yaw: float = 0.0            # how far it is turned about itself (its face is at the sine of it), and how fast
+var _yv: float = 0.0
+var _hair: float = 0.0           # the hair on its head: -1 blown to the left ... 1 to the right
+var _hv: float = 0.0
+var _seen: float = -9.0          # when it was last drawn, where it stood then and in which state
+var _seen_at: Vector2 = Vector2.ZERO
+var _was: StringName = &""
+var _slip: Vector2 = Vector2.ZERO    # how far the picture stays behind while its bottom stands on the floor
+var _hop: float = 0.0            # how high it is just now, between one side and the other
+var _went: float = 0.0           # how much it is under way
+var _sore: float = -9.0          # when it was last struck: it takes that personally
 
 
 func setup() -> void:
@@ -117,7 +132,7 @@ func _think_rock(dt: float) -> void:
 	_sway = move_toward(_sway, 0.45 if there else 1.0, dt * 4.0)
 	var quick := 1.3 if _used else 1.0
 	_rock += ROCK * quick * dt
-	var s := sin(_rock)
+	var c := cos(_rock)
 	if there:
 		intent = &"flank"
 		if G.t > _twirl + 1.5 + float(seed_id % 5) * 0.2:
@@ -125,11 +140,11 @@ func _think_rock(dt: float) -> void:
 	else:
 		intent = &"close"
 		# it only gets anywhere while it rolls over: a push with every swing, a little to that side
-		var push_k := absf(cos(_rock))
-		var step := way / far * (0.45 + 0.85 * push_k) + Vector2(cos(_rock) * 0.4, 0.0)
+		var push_k := absf(c)
+		var step := way / far * (0.45 + 0.85 * push_k) + Vector2(c * 0.4, 0.0)
 		position += step * minf(move_speed() * quick * dt, far)
-	if signf(s) != _last_foot:
-		_last_foot = signf(s)
+	if signf(c) != _last_foot:
+		_last_foot = signf(c)            # it comes down at the end of a swing
 		if world.on_screen(position, -40.0):
 			Sfx.play(&"jump_land", 0.1, 1.5)
 	separate(dt)
@@ -208,7 +223,7 @@ func _topple(h: Hit) -> void:
 	release_token()
 	no_flinch = true                 # struck again it is done for; nothing sets it on its feet before its time
 	var d := h.dir if h.dir != Vector2.ZERO else position - h.origin
-	_lie = -signf(d.x) * float(facing) if absf(d.x) > 1.0 else 1.0        # it falls the way the blow went
+	_lie = -signf(d.x) * float(facing) if absf(d.x) > 0.1 else 1.0        # it falls the way the blow went
 	z = 0.0
 	vz = 0.0
 	_rot0 = _rot
@@ -264,79 +279,222 @@ func on_march(_dt: float, px: float) -> void:
 
 
 # ======== LOOK ========
-# The body is one drawing that turns about the middle of its round bottom (_roll: the bottom rolls, so it never slides and
-# never leaves the floor); the face is another one that slides round the head as the toy turns about itself, and is gone while
-# it looks the other way. Nothing here follows the hero with its eyes: the face is PAINTED on, only its mood changes.
-#   idle     rocks from side to side, the face swinging after; waiting, now and then it turns right round
-#   windup   back, further back, trembling there; the last FALL_T it comes down on its face
-#   flat     on its face
-#   swing    up, and over, and back, less every time
-#   down     on its side with crosses for eyes, rocking wider and wider: it is going to get up
+# The body is one drawing that turns about the middle of its round bottom (_roll: the bottom rolls, it never slides and never
+# leaves the floor). It is as round as it looks, so it is never mirrored: turned about itself (_yaw) its face and its buttons go round
+# it and are gone while it looks the other way. Nothing here follows the hero with its eyes: the face is PAINTED on.
+# It is a PENDULUM (_w): a knock, a landing, the end of a walk set it swinging, at its one own pace (ROCK), and that dies away by itself.
+#   idle     under way: like a toy walked across a table by a child, over to one side, a hop, over to the other. There: it swings out,
+#            stands still, gives itself a push now and then; now and then it turns right round
+#   windup   a nod, then back, further back, and trembling on the edge; the last FALL_T it comes down on its face
+#   flat     its head comes off the floor once more
+#   swing    up, slowly at first, and over, and back, less every time
+#   down     on its side with crosses for eyes. Nothing. Then its head comes up a little; then a lot; then it gathers itself
 #   up       thrown upright, past it, and cross for good
 
 static var A_BODY := Brush.art(&"foes", &"roly")
 static var A_FACE := Brush.art(&"foes", &"roly_face")
 
 const ROUND := 24.0              # the round of its bottom, px
+const TIP := 0.34                # radians it goes over to each side when it is under way
+const HOP := 9.0                 # px it leaves the floor in between
+const CALM := 1.25               # how fast its swinging dies away (a share per second)
+const HAIR: PackedInt32Array = [4, 3, 0, 5, 6]
+
+
+## It has no left and no right, so it is never mirrored: turning is its face going round (_yaw).
+func tick(dt: float) -> void:
+	super.tick(dt)
+	mo.face = 1.0
+
+
+## The world puts its flat mark on the floor under a hop.
+func air_h() -> float:
+	return maxf(z, _hop)
+
+
+func _fx_land() -> void:
+	super._fx_land()
+	_wv += 3.4 if seed_id % 2 == 0 else -3.4
 
 
 func draw_body() -> void:
 	Kit.begin(self)
-	var live := not preview and dying_t < 0.0
-	var rot := 0.0
-	var turn := 0.42                     # how far the face is turned off the front, radians (+ = the way it looks)
+	if preview or dying_t >= 0.0:
+		var t := sin(Kit.t * 3.0 + Kit.phase)
+		_show(t * 0.12 if preview else _rot, 0.42 + 0.2 * sin(Kit.t * 3.0 + Kit.phase - 0.7) if preview else _yaw, Vector2.ZERO, Vector2.ONE, 0.0,
+				3 if dying_t >= 0.0 else (1 if _used else 0))
+		return
+	var dt := minf(G.t - _seen, 0.05)
+	var now := G.t
+	var fresh := now - _seen > 0.25
+	_seen = now
+	var twirling := now - _twirl < 0.7
+	var way := float(facing)
 	var act := Vector2.ONE
-	var f := 1 if _used or Kit.mood == Kit.ANGRY else 0
-	if live:
-		match state:
-			&"windup":
-				var w := _windup() * windup_mul()
-				var go := clampf((st - (w - FALL_T)) / FALL_T, 0.0, 1.0)
-				var back := -0.95 * Mx.ease(Mx.E.OUT_CUBIC, st / (w - FALL_T - 0.1)) + sin(st * 64.0) * 0.035 * smoothstep(0.25, 0.5, st) + _rot0 * exp(-12.0 * st)
-				rot = lerpf(back, _down_angle(), go * go)
-			&"flat":
-				rot = _down_angle()
-				f = 3
-			&"swing":
-				rot = _down_angle() * exp(-3.6 * st) * cos(TAU * 1.75 * st)
-				turn += sin(st * 9.0) * 0.5 * exp(-3.0 * st)
-				f = 0 if st > 0.4 and not _used else 3
-			&"down":
-				var u := clampf(st / TOPPLE_T, 0.0, 1.0)
-				var wide := lerpf(0.14, 0.5, pow(clampf(st / DOWN_T, 0.0, 1.0), 2.0))
-				if stun_t > 0.0:
-					wide = 0.06
-				rot = lerpf(_rot0, _lie * DIZZY, u * u) + sin(st * 7.5) * wide * u
-				f = 2
-			&"up":
-				var q := st / UP_T
-				rot = _rot0 * exp(-9.0 * q) * cos(q * 7.0)
-				act = Kit.stretch(0.2 * sin(clampf(q * 1.6, 0.0, 1.0) * PI))
-				f = 1
-			_:
-				var sway := _sway if not posted or arrival == &"walk" else 0.3
-				var ph := _rock if not posted or arrival == &"walk" else Kit.t * 3.4 + Kit.phase
-				rot = sin(ph) * 0.34 * sway + Kit.recoil(self) * 1.4
-				turn += sin(ph - 0.7) * 0.5 * sway
-				if G.t - _twirl < 0.55:
-					turn += TAU * smoothstep(0.0, 1.0, (G.t - _twirl) / 0.55)
-	else:
-		rot = sin(Kit.t * 3.0 + Kit.phase) * 0.12
-		turn += sin(Kit.t * 3.0 + Kit.phase - 0.7) * 0.2
+	var up := 0.0                        # px off the floor
+	var yaw := 0.42 * way                # where it wants to look
+	var f := 1 if _used or Kit.mood == Kit.ANGRY or now - _sore < 1.1 else 0
+	if fresh:
+		_was = state
+		_seen_at = position
+		_yaw = yaw
+		_yv = 0.0
+	if just_struck():
+		_sore = G.t
+		if state != &"down":
+			# over with the blow, and back, and over
+			var k := hurt_dir.x if absf(hurt_dir.x) > 0.3 else (0.45 if _w >= 0.0 else -0.45)
+			_wv = clampf(_wv + k * (4.2 if state == &"idle" else 1.6), -5.0, 5.0)
+	if dt > 0.0:
+		var p := ROCK * (1.3 if _used else 1.0)
+		_wv -= (p * p * _w + 2.0 * CALM * _wv) * dt
+		_w = clampf(_w + _wv * dt, -0.7, 0.7)
+	var rot := 0.0
+	var plant := false                   # its bottom stands on the floor just now and does not slide
+	if state == &"idle" and _was != &"idle" and not fresh:
+		_w = _rot                        # what was left of the swing goes on
+		_wv = clampf(_rv, -4.0, 4.0)
+	_was = state
+	match state:
+		&"windup":
+			var w := _windup() * windup_mul()
+			var fall := w - FALL_T
+			var go := clampf((st - fall) / FALL_T, 0.0, 1.0)
+			# a nod, back in one swing and a little too far, then further, a hair at a time, all of it trembling
+			var b := maxf(st - 0.05, 0.0)
+			var a := 1.0 - exp(-8.0 * b) * (cos(12.5 * b) + 0.64 * sin(12.5 * b))
+			var over := clampf((st - 0.33) / (fall - 0.33), 0.0, 1.0)
+			var tense := over * clampf((fall - st) / 0.05, 0.0, 1.0)
+			var back := 0.1 * sin(minf(st / 0.05, 1.0) * PI * 0.5) * maxf(1.0 - a, 0.0) - 0.92 * a - 0.25 * over * over
+			back += (sin(st * 58.0) * 0.055 + sin(st * 17.0) * 0.05) * tense
+			rot = lerpf(back * way + _rot0 * exp(-12.0 * st), _down_angle() * way, go * go)
+			act = Kit.stretch(0.07 * a - 0.09 * over + 0.12 * go)
+			yaw = way * lerpf(0.5, 1.05, go)
+			Kit.free = go > 0.0          # it comes down as fast as it does: it is there when the circle goes off
+		&"flat":
+			# its head jumps off the floor once, not far
+			rot = (_down_angle() - 0.34 * exp(-7.5 * st) * absf(sin(st * 13.0))) * way
+			f = 3
+			yaw = 1.05 * way
+		&"swing":
+			# it has to get its weight going first: slow, then up and over
+			var s := st * st / (st + 0.09)
+			rot = _down_angle() * exp(-3.3 * s) * cos(TAU * 1.72 * s) * way
+			yaw = way * (0.45 + 0.6 * exp(-5.0 * st))
+			f = 0 if st > 0.45 and not _used else 3
+		&"down":
+			rot = _lying() * way
+			f = 2 if st < DOWN_T * 0.62 or stun_t > 0.0 else 3
+			yaw = 0.3 * way
+		&"up":
+			var q := clampf(st / UP_T, 0.0, 1.0)
+			rot = _rot0 * exp(-3.4 * q) * cos(q * 8.6)
+			act = Kit.stretch(0.24 * sin(clampf(q * 2.4, 0.0, 1.0) * PI) - 0.13 * sin(clampf(q * 3.4 - 1.5, 0.0, 1.0) * PI))
+			up = 13.0 * sin(clampf(q * 2.0, 0.0, 1.0) * PI)
+			f = 1
+		_:
+			var going := mo.gait if stun_t <= 0.0 else 0.0
+			if _went > 0.5 and going <= 0.5:
+				_wv += cos(_rock) * TIP * ROCK * 0.7          # it stops: the swing it had goes on in it
+			_went = going
+			var a := TIP * maxf(_sway, 0.6) * going
+			var c := cos(_rock)
+			var x := sin(_rock)
+			rot = (1.25 * x - 0.25 * x * x * x) * a       # (it stays over there for a moment)
+			up = HOP * maxf(0.0, (c * c - 0.3) / 0.7) * going
+			plant = up <= 0.0
+			var tall := 0.05 * up / HOP - 0.1 * going * maxf(0.0, 1.0 - c * c / 0.3)
+			act = Vector2(1.0 - tall * 0.8, 1.0 + tall)
+			yaw += sin(_rock - 0.7) * 0.42 * going
+			if going < 0.2 and stun_t <= 0.0 and stagger_t <= 0.0:
+				_stand()
+			if twirling:
+				# a turn right round: a little the other way first, then it goes, too far, and back
+				var q := (now - _twirl) / 0.7
+				yaw += _round(q) * TAU * way
+				up = maxf(up, 6.0 * sin(clampf((q - 0.25) / 0.45, 0.0, 1.0) * PI))
+			if stun_t > 0.0:
+				# out of its wits: its head goes round and its face after it
+				rot += 0.2 * sin(now * 7.4)
+				yaw = 0.95 * sin(now * 7.4 - 1.2)
 	if Kit.mood == Kit.SHUT:
 		f = 2
-		if state == &"idle":
-			rot = sin(G.t * 5.0) * 0.12
 	elif Kit.mood == Kit.OUCH and state != &"down":
 		f = 3
+	rot += _w * (1.0 if state == &"idle" else 0.4)
+	# its face goes where it wants to look like something heavy on a pin: late, a little too far, back
+	if twirling:
+		_yaw = yaw                       # (the turn right round has its own way of starting and stopping)
+		_yv = 0.0
+	else:
+		yaw += TAU * roundf((_yaw - yaw) / TAU)
+		_yv += ((yaw - _yaw) * 210.0 - _yv * 17.0) * dt
+		_yaw += _yv * dt
+	if dt > 0.0:
+		_rv = (rot - _rot) / dt if not fresh else 0.0
 	_rot = rot
-	Kit.pic(self, A_BODY, 0, Kit.boil(3), _roll(rot), act, 0.0, rot)
-	if not Kit.solid and cos(turn) > 0.12:
-		# the face, round the head: it moves over by the sine and grows narrow by the cosine of the turn
-		var o := Kit.on(sin(turn) * 12.0, -55.0)
-		var ax := (Kit.on(1.0, 0.0) - Kit.on(0.0, 0.0)) * Kit.PIC
-		var ay := (Kit.on(0.0, 1.0) - Kit.on(0.0, 0.0)) * Kit.PIC
-		Brush.stamp(self, A_FACE, f, 0, o, ax * lerpf(0.4, 1.0, cos(turn)), ay, Kit.shade)
+	# its bottom stands on the floor until it leaves it: what the body has gone meanwhile it makes good in the air
+	var gone := position - _seen_at
+	_seen_at = position
+	if plant and gone.length_squared() < 100.0:
+		_slip = (_slip - gone).limit_length(9.0)
+	else:
+		_slip *= exp(-14.0 * dt)
+	_hop = up
+	# the hair is dragged behind its head and whips over when that stops
+	_hv += ((clampf(-_rv * 0.32, -1.3, 1.3) - _hair) * 320.0 - _hv * 11.0) * dt
+	_hair += _hv * dt
+	_show(rot, _yaw, _slip / draw_scale - Vector2(0.0, up), act, clampf(-_rv * 0.012, -0.07, 0.07) - Kit.tilt, f)
+
+
+## Standing with nothing to do it stands still; every few seconds, each by its own clock, it gives itself a push.
+func _stand() -> void:
+	var every := 2.6 + float(seed_id % 11) * 0.23
+	if fposmod(G.t + Kit.phase * 2.0, every) < 0.05 and absf(_wv) < 0.6:
+		_wv += 1.7 if int((G.t + Kit.phase * 2.0) / every) % 2 == 0 else -2.0
+
+
+## 0 ... 1 for a turn right round: back a little, round, past it, back.
+func _round(q: float) -> float:
+	var x := clampf(q, 0.0, 1.0)
+	const S := 1.9
+	if x < 0.5:
+		return 0.5 * (4.0 * x * x * ((S + 1.0) * 2.0 * x - S))
+	x = 2.0 * x - 2.0
+	return 0.5 * (x * x * ((S * 0.5 + 1.0) * x + S * 0.5) + 2.0)
+
+
+## How it lies there (figure space): it hits the floor and jumps once, lies still, then its head comes up, a little, then a lot, and goes
+## down again to gather itself. The last one ends just as it stands up.
+func _lying() -> float:
+	var u := clampf(st / TOPPLE_T, 0.0, 1.0)
+	var lie := _lie * DIZZY
+	var r := lerpf(_rot0 * float(facing), lie, u * u)
+	if u < 1.0:
+		return r
+	var s := st - TOPPLE_T
+	r -= signf(lie) * 0.3 * exp(-7.0 * s) * absf(sin(s * 12.0))
+	if stun_t > 0.0:
+		return r
+	var left := minf(st - DOWN_T, 0.0)
+	var wide := 0.92 * pow(clampf((st - 0.3) / (DOWN_T - 0.55), 0.0, 1.0), 1.7)
+	return r - signf(lie) * wide * (0.5 - 0.5 * cos(left * TAU * 1.72)) + signf(lie) * 0.1 * smoothstep(-0.12, 0.0, left)
+
+
+## One picture: tipped by `rot`, turned about itself by `turn`, `off` from where it stands.
+func _show(rot: float, turn: float, off: Vector2, act: Vector2, lean: float, f: int) -> void:
+	var hair := clampi(roundi(_hair * 2.0), -2, 2)
+	Kit.pic(self, A_BODY, 0, HAIR[hair + 2] if hair != 0 else Kit.boil(3), _roll(rot) + off, act, lean, rot)
+	Kit.free = false
+	if Kit.solid or cos(turn) < 0.1:
+		return
+	# what is painted on it moves over by the sine and grows narrow by the cosine of the turn; its belly is rounder than its head,
+	# so the buttons go further than the face: the drawing is laid slanted
+	var s := sin(turn)
+	var o := Kit.on(0.0, 0.0)
+	var x := Kit.on(1.0, 0.0) - o
+	var y := Kit.on(0.0, 1.0) - o
+	Brush.stamp(self, A_FACE, f, 0, o + x * (s * 12.0) - y * 55.0, x * (Kit.PIC * lerpf(0.4, 1.0, cos(turn))), (y + x * (s * 0.23)) * Kit.PIC, Kit.shade)
 
 
 ## How far it is tipped when it lies on its face (figure space): level, or as much up or down as the slam points.
@@ -344,7 +502,7 @@ func _down_angle() -> float:
 	return 1.42 + asin(clampf(_aim.y, -1.0, 1.0)) * 0.9
 
 
-## Where its foot is when it is tipped by `rot`: the round bottom has rolled that way and still touches the floor.
+## Where its foot is when it is tipped by `rot`: the round bottom has rolled that way, as far as it is round, and still touches the floor.
 func _roll(rot: float) -> Vector2:
-	var c := Vector2(ROUND * rot * 0.5, -ROUND)
+	var c := Vector2(ROUND * 0.8 * tanh(rot * 1.25), -ROUND)
 	return c + Vector2(0.0, ROUND).rotated(rot)

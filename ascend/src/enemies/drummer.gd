@@ -88,6 +88,8 @@ func _thud_along(dt: float, way: Vector2) -> void:
 	var u := fposmod(_step, 1.0)
 	_step += dt / STEP_T
 	var from := position
+	_stride = way * move_speed() * STEP_T
+	_even = false
 	position = Mx.clamp_to_rect(position + way * move_speed() * sin(u * PI) * PI * 0.5 * dt, Cfg.ARENA, Cfg.ARENA_PAD)
 	if intent == &"flank" and way.length_squared() > 0.1 and position.distance_squared_to(from) < 0.0004 and u > 0.3 and u < 0.7:
 		_pace = -_pace                          # the wall: the other way round
@@ -99,14 +101,10 @@ func _thud_along(dt: float, way: Vector2) -> void:
 
 func _thud() -> void:
 	pop_squash(1.09, 0.9)
+	_jolt = 1.0
 	if world.on_screen(position, -20.0):
-		G.fx.dust(position + Vector2(_foot_x() * float(facing) * draw_scale, 2.0), 2, 60.0)
+		G.fx.dust((_ft[_free] if _free >= 0 else position) + Vector2(0.0, 2.0), 2, 60.0)
 		Sfx.play(&"jump_land", 0.16, 0.5)
-
-
-## The x of the foot that has just come down (figure space).
-func _foot_x() -> float:
-	return -11.0 if int(floorf(_step)) % 2 == 0 else 12.0
 
 
 func plan(c: Telegraph) -> bool:
@@ -187,17 +185,23 @@ func _drop() -> void:
 		_next_at = maxf(_next_at, G.t + 0.7)
 
 
-func on_march(dt: float, _px: float) -> void:
+func on_march(dt: float, px: float) -> void:
+	# in a hurry: short quick steps, as many as the ground asks for, and every second one of them is heard
 	z = 0.0
-	var was := _step
 	_step += dt / (STEP_T * 0.8)
+	var was := _tramp
+	_tramp += px / (36.0 * draw_scale)
+	_stride = (post - position).normalized() * 36.0 * draw_scale
+	_even = true
 	_moving = true
-	if floorf(_step) != floorf(was):
+	if floorf(_tramp * 0.5) != floorf(was * 0.5):
 		_thud()
 
 
 func _stamp_fx(r: float, loud: float, pitch: float, foot: float) -> void:
 	pop_squash(1.24, 0.78)
+	_jolt = 2.2
+	_knee = 0.0
 	var at := position + Vector2(foot * float(facing) * draw_scale, 0.0)
 	G.fx.dust(at, 7, 190.0)
 	G.fx.ring(position, 18.0, r, 0.2, Pal.DARK, 6.0, 1.0)
@@ -206,89 +210,309 @@ func _stamp_fx(r: float, loud: float, pitch: float, foot: float) -> void:
 
 
 # ======== LOOK ========
-# The trunk is one picture; his two legs and his two arms are pictures of their own, hung on it, so that a foot
-# really stands on the ground while the pear above it rocks over it.
-#   walk     the weight goes from foot to foot, the free one a hand's breadth up, the belly comes after
-#   stamps   the knee goes up slowly to the belly, he balances with his arms, it trembles there … and it is down
-#   scratch  one hand on the belly, up and down; the undershirt does not mind
+# Seven pictures: the trunk, a head too small for it, two legs, two arms. Nothing of it moves at the same time:
+#   walk     a foot stands on the floor until the other one is down; the weight goes over to it first, then the free leg comes, late and
+#            slow, and drops. Belly, then head, then arms arrive after the foot.
+#   stamps   he puts his weight on the foot he is going to lift, throws himself over the other one, the knee goes up at his side, and there he
+#            stands on one leg, fighting for his balance, the foot creeping higher ... and it is down in three frames. The shock of the
+#            쿵 throws up the other knee.
+#   scratch  a sigh, one hand on the belly: three strokes, a rest, three strokes. And he looks over his shoulder: who makes that noise?
+#   struck   the pear rolls over its feet, the head after it, the arms fly
 # His face never changes: he does not know that anybody lives downstairs.
 
 static var A_BODY := Brush.art(&"foes", &"drummer")
+static var A_HEAD := Brush.art(&"foes", &"drummer_head")
 static var A_LEG := Brush.art(&"foes", &"drummer_leg")
 static var A_ARM := Brush.art(&"foes", &"drummer_arm")
+
+const HOME := 11.75              # px his feet stand from his middle
+const REACH_MOST := 19.0         # ... and the longest half step these legs can do
+const SOLE: Array[Vector2] = [Vector2(2.0, 20.3), Vector2(7.5, 18.0), Vector2.ZERO, Vector2.ZERO, Vector2(15.0, 20.3), Vector2(-9.0, 19.6)]     # in the leg's drawings: under the slipper
+const OUT := 1.75                # the angle of an arm that is thrown up at his side (0 = it hangs)
+
+# (each: x = where it is, y = how fast it goes; _swing)
+var _rock := Vector2.ZERO        # the trunk over its feet, radians
+var _nod := Vector2.ZERO         # the head on the trunk, radians
+var _sink := Vector2.ZERO        # ... and how deep it sits between the shoulders, px
+var _arm_b := Vector2.ZERO       # the near arm (his back one), the far one
+var _arm_f := Vector2.ZERO
+var _knee: float = 0.0           # how far a knee is up, 0 ... 1
+var _knee_f: bool = false        # ... the front one
+var _look_w: float = 1.0         # his head: 1 = the way he stands, -1 = over his shoulder
+var _ft := PackedVector2Array([Vector2.ZERO, Vector2.ZERO])      # his feet on the floor (world): the left one of the picture, the right one
+var _lift_from := Vector2.ZERO   # where the free one was
+var _free: int = -1              # which of them is on its way
+var _u0: float = 0.0
+var _ft_n: int = -999            # the step they know
+var _stride := Vector2.ZERO      # the ground one step covers
+var _even: bool = false          # ... at one pace (he marches in), not by jerks
+var _side_on: float = 0.0        # how much he walks across the picture: then one foot passes the other
+var _hurt_seen: float = -9.0
+var _jolt: float = 0.0           # a foot has just come down, so hard
+var _tramp: float = 0.0          # his steps while he marches in
+
+
+## A thing that hangs on something and comes after it. s.x = where it is, s.y = its speed; k = how hard it is pulled to `to`, c = how soon it is still.
+static func _swing(s: Vector2, to: float, k: float, c: float, dt: float) -> Vector2:
+	var n := 1 if dt <= 0.017 else ceili(dt / 0.017)
+	var h := dt / float(n)
+	for i in n:
+		s.y += ((to - s.x) * k - s.y * c) * h
+		s.x += s.y * h
+	return s
 
 
 func draw_body() -> void:
 	Kit.begin(self)
-	var act := Kit.breathe(0.02, 2.1)
-	var rock := 0.0                  # the trunk turned over the foot that stands (radians)
-	var up_b := 0.0                  # how high the back / the front foot is, px
-	var up_f := 0.0
-	var bob := 0.0
-	var arm := 0
-	var swing := sin(G.t * 2.1 + Kit.phase) * 0.05
+	var dt := Kit.mo._dt if Kit.mo != null else 0.0
+	var act := Kit.breathe(0.018, 2.1)
 	var live := not preview and dying_t < 0.0 and stagger_t <= 0.0 and stun_t <= 0.0
-	if live:
-		match state:
-			&"first", &"second":
-				var w := _tele.frac() if _tele != null else 1.0
-				# up in the first half, held trembling, down in the last twentieth
-				var k := Mx.ease(Mx.E.OUT_CUBIC, w / 0.55) * (1.0 - smoothstep(0.94, 1.0, w))
-				var tremble := sin(st * 62.0) * 0.9 * smoothstep(0.55, 0.9, w)
-				if state == &"first":
-					up_b = 29.0 * k + tremble
-					rock = 0.17 * k
-				else:
-					up_f = 29.0 * k + tremble
-					rock = -0.17 * k
-				bob = -3.0 * k
-				act *= Kit.stretch(0.08 * k)
-				arm = 3 if k > 0.3 else 0
-				swing = 0.0
-			&"lift":
-				up_f = 16.0
-				rock = -0.08
-				arm = 3
-			&"scratch":
-				arm = 1 + int(G.t * 9.0) % 2
-				act *= Kit.stretch(0.03 * sin(G.t * 28.0))
-				rock = -0.05
-			_:
-				if _moving or (posted and arrival == &"walk"):
-					var u := fposmod(_step, 1.0)
-					var h := sin(u * PI)
-					if int(floorf(_step)) % 2 == 0:
-						up_f = 11.0 * h
-						rock = -0.11 * h
-					else:
-						up_b = 11.0 * h
-						rock = 0.11 * h
-					bob = -2.0 * h
-					swing = rock * 1.8
-	elif stagger_t > 0.0 and dying_t < 0.0:
-		rock = clampf(push.x * facing / 2600.0, -0.2, 0.2)
-		arm = 3
+	var walks := live and (arrival == &"walk" if posted else _moving)
+	var flies := z > 1.0
+	var rock := 0.0                  # what the trunk, the arms and the head want to do
+	var out_b := 0.1
+	var out_f := 0.1
+	var nod := 0.0
+	var turn := 1.0
+	var stiff := 150.0
+	var base := Vector2.ZERO
+	var knee := 0.0                  # > 0: he holds a knee up
+	var hand := 0                    # the near hand on the belly: 1 up, 2 down
+	var u := 1.0
+	if dt > 0.0:
+		_side_on = lerpf(_side_on, absf(_stride.normalized().x) if walks else 0.0, 1.0 - exp(-9.0 * dt))
+	if not preview:
+		_feet(walks, flies, dt)
+	if walks:
+		u = fposmod(_tramp if posted else _step, 1.0)
+		var on_f := _free == (0 if Kit.side > 0.0 else 1)      # he stands on the front one
+		var over := sin(clampf(u * 1.25 + 0.12, 0.0, 1.0) * PI)
+		rock = (0.13 if on_f else -0.13) * over
+		base = Vector2((3.5 if on_f else -3.5) * over, 1.6 - 3.8 * sin(clampf(u * 1.08, 0.0, 1.0) * PI))
+		var s := 1.0 if on_f else -1.0
+		out_b = 0.2 - 0.2 * s * over
+		out_f = 0.2 + 0.2 * s * over
+		nod = -rock * 0.55
+	elif live and (state == &"first" or state == &"second"):
+		var w := _tele.frac() if _tele != null else 1.0
+		var two := state == &"second"
+		_knee_f = two
+		var a := 0.17 if two else 0.13             # up to here the weight goes over ...
+		var b := 0.5                               # ... and here the knee is up
+		var f := 1.0 if two else -1.0              # (the side of the knee)
+		knee = smoothstep(a, b, w) + 0.16 * smoothstep(b, 0.9, w)
+		var held := smoothstep(b - 0.08, b + 0.1, w)
+		var down := clampf((w - 0.93) / 0.07, 0.0, 1.0)
+		if w < a:
+			rock = f * 0.09 * sin(w / a * PI)
+			act *= Kit.crouch(sin(w / a * PI), 0.09)
+			nod = f * 0.12
+		else:
+			rock = -f * (0.19 * smoothstep(a - 0.05, b, w) - 0.09 * down)
+			# on one leg: he tips, catches himself, tips, and it does not get better
+			var tip := sin((st - 0.2) * 9.0 + Kit.phase) * held * (0.6 + 0.7 * w)
+			rock += 0.028 * tip
+			nod = -rock * 0.7
+			out_b = OUT * smoothstep(a, b * 0.8, w) + 0.28 * tip
+			out_f = OUT * smoothstep(a, b * 0.8, w) - 0.28 * tip
+			base.x = -f * 5.5 * smoothstep(a, b, w) + sin(st * 58.0) * 0.6 * smoothstep(0.6, 0.92, w)
+			act *= Kit.stretch(0.05 * knee * (1.0 - down))
+		stiff = 190.0
+		knee *= 1.0 - down * down
+	elif live and state == &"lift":
+		# no room for the 쾅 yet: the foot hangs there
+		_knee_f = true
+		knee = 0.55 * smoothstep(0.08, 0.2, st)
+		rock = -0.12 + 0.02 * sin(st * 11.0)
+		out_b = 1.2
+		out_f = 1.2
+	elif live and state == &"scratch":
+		var t := SCRATCH - (rest_until - G.t)
+		act *= Kit.stretch(-0.05 * smoothstep(0.1, 0.3, t) * (1.0 - smoothstep(0.35, 0.6, t)))      # (the sigh)
+		rock = -0.045 * smoothstep(0.15, 0.5, t)
+		base.x = -2.5 * smoothstep(0.1, 0.45, t)
+		if t > 0.24:
+			var c := fposmod(t - 0.24, 0.72)
+			var stroke := fposmod(c * 6.2, 1.0)
+			var at_it := c < 0.48
+			hand = 2 if at_it and stroke < 0.45 else 1
+			if at_it:
+				act *= Kit.stretch(0.018 * sin(c * 6.2 * TAU))
+				out_b = -0.1 + 0.16 * stroke
+				nod = 0.07
+			else:
+				out_b = 0.0
+		if t > 0.46 and t < 0.92:
+			turn = -1.0
+	elif live or preview:
+		# he stands: on one foot, for a while, then on the other
+		var over := clampf(sin(Kit.t * 1.2 + Kit.phase * 3.0) * 1.9, -1.0, 1.0) if not preview else 0.0
+		rock = 0.05 * over
+		base.x = 4.0 * over
+		nod = -0.07 * over
+		if not preview:
+			var c := fposmod(Kit.t + Kit.phase * 2.0, 6.0 + float(seed_id % 5) * 0.7)
+			if c < 0.62 and c > 0.1:
+				hand = 1 + int(c * 11.0) % 2          # an itch
+				out_b = 0.0
+				nod = 0.05
+			elif c > 3.0 and c < 3.8:
+				turn = -1.0
+	elif stun_t > 0.0 and dying_t < 0.0:
+		# stars: he goes round and round on his feet, his head last
+		var a := Kit.t * 3.4 + Kit.phase
+		rock = 0.11 * sin(a)
+		base.x = 2.5 * sin(a)
+		act *= Kit.stretch(0.03 * cos(a * 2.0))
+		nod = 0.26 * sin(a - 1.1)
+		out_b = 0.34 + 0.32 * sin(a - 0.8)
+		out_f = 0.34 - 0.32 * sin(a - 0.8)
+		stiff = 60.0
+	elif stagger_t > 0.0:
+		out_b = 1.2
+		out_f = 1.2
+	if flies and arrival == &"drop":
+		out_b = 2.3
+		out_f = 2.3
+	# what hangs on him comes after him
+	if dt > 0.0:
+		if G.t < hurt_until and hurt_until != _hurt_seen and dying_t < 0.0:
+			_hurt_seen = hurt_until
+			var d := clampf(hurt_dir.x * Kit.side * 1.4, -1.0, 1.0)
+			_rock.y += 2.3 * d
+			_nod.y -= 5.0 * d
+			_arm_b.y += 11.0
+			_arm_f.y += 11.0
+			_sink.y += 40.0
+		if _jolt > 0.0:
+			_sink.y += 62.0 * _jolt
+			_arm_b.y += 2.4 * _jolt
+			_arm_f.y += 2.4 * _jolt
+			_jolt = 0.0
+		_rock = _swing(_rock, rock, stiff, 15.0, dt)
+		_nod = _swing(_nod, nod, 210.0, 13.0, dt)
+		_sink = _swing(_sink, 0.0, 420.0, 17.0, dt)
+		_arm_b = _swing(_arm_b, out_b, 95.0, 9.0, dt)
+		_arm_f = _swing(_arm_f, out_f, 95.0, 9.0, dt)
+		_look_w = move_toward(_look_w, turn, dt * 13.0)
+		if knee >= _knee or state == &"first" or state == &"second":
+			_knee = lerpf(_knee, knee, 1.0 - exp(-55.0 * dt))
+		else:
+			_knee = move_toward(_knee, knee, dt * 7.0)
+	var r := _rock.x if not preview else rock
 	var s := Kit.sq * act
-	var base := Vector2(0.0, bob)
 	# the far arm hangs behind the pear, the legs under it
-	Kit.prop(self, A_ARM, 3 if arm == 3 else 0, 0, _pt(base, s, rock, 15.0, -55.0), Vector2.LEFT.rotated(rock - swing), 1.0, true)
-	_leg(_pt(base, s, rock, -11.5, -HIP), up_b, rock)
-	_leg(_pt(base, s, rock, 12.0, -HIP), up_f, rock)
-	Kit.pic(self, A_BODY, 0, Kit.boil(3), base, act, 0.0, rock)
-	Kit.eyes_on(self, 4.4, -76.2, 8.4, 3.9, Kit.Eye.SLEEPY, Kit.CALM if Kit.mood == Kit.ANGRY else Kit.AUTO)
-	Kit.prop(self, A_ARM, arm, 0, _pt(base, s, rock, -16.0, -55.0), Vector2.RIGHT.rotated(rock + swing))
+	Kit.free = true
+	_arm(_pt(base, s, r, 15.0, -55.0), r, _arm_f.x, true, 0)
+	var hips := lerpf(11.75, 7.0, _side_on)
+	_leg(false, _pt(base, s, r, 0.25 - hips, -HIP), r, u, flies)
+	_leg(true, _pt(base, s, r, 0.25 + hips, -HIP), r, u, flies)
+	Kit.free = false
+	Kit.pic(self, A_BODY, 0, Kit.boil(3), base, act, 0.0, r)
+	Kit.free = true
+	var neck := Kit.on(1.5, -66.0) + Vector2(0.0, maxf(_sink.x, -2.0))
+	var hw := lerpf(0.5, 1.0, absf(_look_w)) * (1.0 if _look_w >= 0.0 else -1.0)
+	Kit.pic(self, A_HEAD, 0, 0, neck, Vector2(hw, 1.0), 0.0, r * 0.6 + _nod.x)
+	Kit.eyes_on(self, 2.9, -10.2, 8.4, 3.9, Kit.Eye.SLEEPY, Kit.CALM if Kit.mood == Kit.ANGRY else Kit.AUTO)
+	_arm(_pt(base, s, r, -16.0, -55.0), r, _arm_b.x, false, hand)
+	Kit.free = false
 
 
 ## A point of the trunk in figure space, before the trunk itself is drawn.
 static func _pt(base: Vector2, s: Vector2, rot: float, x: float, y: float) -> Vector2:
-	return base + Vector2(x * s.x, y * s.y).rotated(rot)
+	return base + Vector2((x - Kit.tilt * y) * s.x, y * s.y).rotated(rot)
 
 
-## A leg hung on the hip `h`. The one that stands stays upright on the ground; the free one swings a hand's breadth over
-## it, and for a stamp the knee goes out at his side with the slipper up in the air, where everybody can see it.
-func _leg(h: Vector2, up: float, rock: float) -> void:
-	if up > 13.0:
-		var side := Vector2.LEFT if h.x < 0.0 else Vector2.RIGHT
-		Kit.prop(self, A_LEG, 2, 0, Vector2(h.x, -HIP - up + 13.0), side.rotated(rock * 0.6), 1.0, h.x < 0.0)
+## An arm on its shoulder, turned out by `a` (0 hangs, OUT = up at his side). Which of its drawings is up follows from that.
+func _arm(at: Vector2, rot: float, a: float, far: bool, hand: int) -> void:
+	var f := hand
+	var turn := a
+	if hand == 0 and a > 0.95:
+		f = 3
+		turn = a - OUT
+	if far:
+		Kit.prop(self, A_ARM, f, 0, at, Vector2.LEFT.rotated(rot - turn), 1.0, true)
 	else:
-		Kit.prop(self, A_LEG, 1 if up > 5.0 else 0, 0, Vector2(h.x, -HIP - up), Vector2.RIGHT.rotated(rock * 0.5))
+		Kit.prop(self, A_ARM, f, 0, at, Vector2.RIGHT.rotated(rot + turn))
+
+
+## One leg, hung on the hip `h`. A foot on the floor is where the floor has it: the leg reaches for it. A knee held up goes out at his side.
+func _leg(front: bool, h: Vector2, rot: float, u: float, flies: bool) -> void:
+	var f := 0
+	var foot := Vector2(HOME if front else -HOME, 0.0)
+	if _knee > 0.06 and front == _knee_f and not preview:
+		var up := 25.0 * _knee
+		if _knee > 0.36:
+			# (half way it is another drawing, turned down a little)
+			var top := _knee > 0.72
+			var side := Vector2.RIGHT if front else Vector2.LEFT
+			var turn := (0.34 * (1.0 - _knee) if top else 0.5 * (0.72 - _knee)) * (1.0 if front else -1.0)
+			Kit.prop(self, A_LEG, 2 if top else 3, 0, Vector2(h.x, -HIP + (9.0 if top else 7.0) - up), side.rotated(rot * 0.6 + turn), 1.0, not front)
+			return
+		f = 1
+		foot = Vector2(foot.x + (7.0 if front else -7.0) * _knee / 0.36, -up)
+	elif flies:
+		foot = h + Vector2(0.0, HIP + 1.0)
+	elif not preview:
+		var i := (1 if front else 0) if Kit.side > 0.0 else (0 if front else 1)
+		var v := _ft[i] - position
+		# (a step up or down the sheet is drawn half as long as it is: these legs are as short as that)
+		foot = Vector2(v.x / (face_w() * draw_scale), v.y / draw_scale * (0.5 if v.y > 0.0 else 0.22))
+		if i == _free and u < 1.0:
+			# lifted late, carried, dropped
+			var up := smoothstep(0.02, 0.42, u) * (1.0 - smoothstep(0.7, 1.0, u))
+			foot.y -= 9.5 * up
+			f = 1 if up > 0.3 else 0
+		var dx := foot.x - h.x
+		if dx > 9.0:
+			f = 4
+		elif dx < -6.0:
+			f = 5
+	var p := SOLE[f]
+	var tall := clampf((foot.y - h.y) / p.y, 0.45, 1.7)
+	var lean := -(foot.x - h.x - p.x) / (p.y * tall)
+	var ax := Vector2(Kit.PIC, 0.0)
+	var ay := Vector2(-lean * Kit.PIC * tall, Kit.PIC * tall)
+	Brush.stamp(self, A_LEG, f, 0, h, ax, ay, Kit.line if Kit.solid else Kit.shade, Brush.FLAT if Kit.solid else Brush.PLAIN)
+
+
+## Where his feet are on the floor. Walking, one stands where it stands while the other is carried to the place where the body will want it
+## a step later; standing, a foot that is not under him is put right, one after the other.
+func _feet(walks: bool, flies: bool, dt: float) -> void:
+	var k := draw_scale
+	var apart := lerpf(HOME, 4.0, _side_on) * k
+	var home_l := position + Vector2(-apart, 0.0)
+	var home_r := position + Vector2(apart, 0.0)
+	if flies or _ft_n == -999 or _ft[0].distance_squared_to(home_l) > 3600.0 * k * k or _ft[1].distance_squared_to(home_r) > 3600.0 * k * k:
+		_ft[0] = home_l
+		_ft[1] = home_r
+		_free = -1
+		_ft_n = -998
+		return
+	if walks:
+		var at := _tramp if posted else _step
+		var n := int(floorf(at))
+		var u := fposmod(at, 1.0)
+		if n != _ft_n:
+			_u0 = u if _ft_n < 0 else 0.0          # (knocked out of it, he goes on in the middle)
+			_ft_n = n
+			_free = 1 if (n % 2 == 0) == (Kit.side > 0.0) else 0
+			_lift_from = _ft[_free]
+		var half := (_stride * 0.5).limit_length(REACH_MOST * k)
+		var left := _stride * ((1.0 - u) if _even else (1.0 + cos(u * PI)) * 0.5)
+		var goal := (home_r if _free == 1 else home_l) + left + half
+		_ft[_free] = _lift_from.lerp(goal, smoothstep(0.06, 0.92, (u - _u0) / maxf(1.0 - _u0, 0.2)))
+		var o := 1 - _free
+		var off := _ft[o] - (home_r if o == 1 else home_l)
+		if off.length_squared() > (REACH_MOST * k + 5.0) * (REACH_MOST * k + 5.0):
+			_ft[o] = (home_r if o == 1 else home_l) + off.limit_length(REACH_MOST * k + 5.0)
+		return
+	_ft_n = -998
+	for i in 2:
+		var home := home_r if i == 1 else home_l
+		var off := _ft[i] - home
+		if i == _free or (_free < 0 and off.length_squared() > 12.0 * k * k):
+			_free = i
+			_ft[i] = home + off * exp(-24.0 * dt)
+			if off.length_squared() < 0.6 * k:
+				_free = -1

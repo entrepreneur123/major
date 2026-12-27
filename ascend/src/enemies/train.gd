@@ -126,7 +126,6 @@ var _line: Line = null
 var _i: int = 0                         # his place in it, 0 = the first
 var _way: Vector2 = Vector2.DOWN        # where he walks
 var _side: float = 1.0
-var _walk: float = 0.0                  # px walked: the steps
 var _moving: bool = false
 var _run: float = 0.0                   # along the track, 0 = where it begins
 var _lat: Vector2 = Vector2.ZERO        # how far off its middle he got on
@@ -285,7 +284,7 @@ func _lead(dt: float) -> void:
 	for i in range(1, l.cars.size()):
 		lag = maxf(lag, l.cars[i].position.distance_to(l.place(position, GAP * float(i))))
 	_steer(dt, RING, 0.75)
-	_go(_way * move_speed() * (1.0 - clampf((lag - 24.0) / 70.0, 0.0, 0.75)), dt)
+	_stride(_way * move_speed() * (1.0 - clampf((lag - 24.0) / 70.0, 0.0, 0.75)), dt)
 	l.push(position)
 
 
@@ -312,11 +311,18 @@ func _go(vel_px: Vector2, dt: float) -> void:
 	_step(position - from_at)
 
 
+## The one who goes where he likes gets up speed first (the others are drawn along by _to, which eases by itself).
+func _stride(want: Vector2, dt: float) -> void:
+	var from_at := position
+	go(want, dt)
+	position = Mx.clamp_to_rect(position, Cfg.ARENA, Cfg.ARENA_PAD)
+	_step(position - from_at)
+
+
 func _step(moved: Vector2) -> void:
 	var px := moved.length()
 	if px < 0.02:
 		return
-	_walk += px
 	_moving = true
 	if absf(moved.x) > px * 0.25:
 		facing = 1 if moved.x > 0.0 else -1
@@ -517,7 +523,7 @@ func _alone(dt: float) -> void:
 			set_state(&"trip")
 			return
 	_steer(dt, 95.0 if G.t >= _ready_at else 170.0, 1.1)
-	_go(_way * move_speed() * 1.25, dt)
+	_stride(_way * move_speed() * 1.25, dt)
 	separate(dt)
 	l.push(position)
 
@@ -533,7 +539,6 @@ func _fall(_dt: float) -> void:
 	var from_at := position
 	position = _spot_from.lerp(_spot, u * u * 0.8 + u * 0.2)
 	_step(position - from_at)
-	_walk += 3.0
 
 
 func _on_nose(_landed: bool) -> void:
@@ -602,20 +607,50 @@ func _exit_tree() -> void:
 
 
 # ======== LOOK ========
-# Three children, drawn without arms and legs: those are the game's, so that the hands really lie on the shoulders in front.
-# The row bobs one after the other like a caterpillar. The cap sits on whoever is first; he puts it on when it falls to him.
+# Small children: a smock, and on it, loose, a head as big as all the rest. So whatever they do, the head comes after it and nods on, and the
+# cap comes after the head. Arms and legs are the game's: the hands really lie on the shoulders in front, the feet really stand on the floor.
+#   walks    they waddle, each foot in its own time; who falls behind is drawn along by his arms; one who has lost the row reaches for it
+#   posted   one goes on tiptoe to see something, one wipes his nose with his sleeve, one twists to and fro until her pigtails fly
+#   whistle  up on his toes, and down on the cord with all his weight; again; each toot jolts through the row from front to back;
+#            then they all sink back on their heels, one after the other, and tremble
+#   rush     legs like wheels, turned by the ground; the rails have joints, and every one of them is thrown up at the same place
+#   heap     each comes flying over those who lie there, plop; who lies below is squeezed; they wriggle out again
+#   alone    howls with his head thrown back, arms flailing with his steps; trips, rows with his arms, and falls round his feet on his nose;
+#            lies still for a moment; then it begins: fists and feet
 
-static var A_KID := Brush.art(&"foes", &"train_kid")
+static var A_SMOCK := Brush.art(&"foes", &"train_smock")
+static var A_HEAD := Brush.art(&"foes", &"train_head")
 static var A_CAP := Brush.art(&"foes", &"train_cap")
 
-const HAT: Array[Vector2] = [Vector2(1.0, -48.0), Vector2(1.0, -46.0), Vector2(1.0, -45.5)]
-const EYES: Array[Vector2] = [Vector2(4.0, -37.0), Vector2(4.5, -31.5), Vector2(4.5, -33.5)]
+const NECK := Vector2(0.5, -23.0)
+# (on the head: its neck is 0, 0)
+const HAT: Array[Vector2] = [Vector2(1.0, -25.0), Vector2(1.0, -23.0), Vector2(1.0, -22.5)]
+const EYES: Array[Vector2] = [Vector2(4.0, -14.0), Vector2(4.5, -8.5), Vector2(4.5, -10.5)]
 const ARM_W := 4.2
-const LEG := 7.0
+const HEM := -4.0               # how high the smock is held up over the floor
+const FEET := 10.0
+const STRIDE := 19.0            # to the side; towards us or away it is seen shorter
+const STRIDE_Y := 11.0
+const LIFT := 4.5
+const JOINT := 84.0             # px from one joint of the rails to the next
+const TOOTS := [0.05, 0.47]     # seconds into the whistle: when his weight comes on the cord
+const FALL := 0.2               # seconds until he lies
+
+enum { LEAN, GIVE, HEAD, BOB, CAP, AX, AY, BX, BY, SPRINGS }
+var _late := PackedFloat32Array()
+var _late_at: float = -9.0
+var _late_dt: float = -1.0
+var _grip: float = 0.0          # how far his hands are on the shoulders before him
+var _back: Vector2 = Vector2(0.0, -24.0)       # where his own shoulders are, for who comes behind (px of the field, from his feet)
 
 
 func draw_body() -> void:
 	Kit.begin(self)
+	_late_dt = G.t - _late_at if not preview else -1.0
+	if _late_dt > 0.25 or _late.is_empty():
+		_late.resize(SPRINGS * 2)
+		_late_dt = -1.0
+	_late_at = G.t
 	var who := seed_id % 3
 	var live := dying_t < 0.0 and not preview
 	var acting := live and stun_t <= 0.0 and stagger_t <= 0.0
@@ -624,85 +659,242 @@ func draw_body() -> void:
 		_draw_down(who, first)
 		return
 	var alone := live and _line != null and _line.cars.size() == 1
-	var ph := _walk * 0.125 - float(_i) * 0.95
-	var bob := absf(sin(ph)) * 5.0 if _moving and acting else 0.0
-	var act := Kit.breathe(0.03, 3.6)
-	if _moving and acting:
-		act *= Kit.stretch(0.1 * (absf(sin(ph)) - 0.5))
-	var lean := 0.05
-	var hand_a := Vector2(9.0, -14.0)
-	var hand_b := Vector2(-11.0, -14.0)
-	var pull := 0.0
+	var stride := lerpf(STRIDE, STRIDE_Y, absf(mo.dir.y))
+	var fa := Kit.foot(0, 2, FEET, stride, LIFT)
+	var fb := Kit.foot(1, 2, FEET, stride, LIFT)
+	if dying_t >= 0.0:
+		# (thrown off the floor: they hang from it, and kick)
+		var k := sin(G.t * 24.0) * 5.0
+		fa = Vector2(-FEET * 0.5 + k, 0.0)
+		fb = Vector2(FEET * 0.5 - k, 0.0)
+	var step := Kit.gait(3.0, 0.15)
+	var walk := mo.gait if live else 0.0
+	# what the pose asks for
+	var act := Kit.breathe(0.022, 2.6)
+	var lean := 0.04
+	var give := 0.0
+	var roll := step.y
+	var up := step.x
+	var to_side := 0.0
+	var nod := 0.0                             # the head: turned ...
+	var chin := 0.0                            # ... and lifted
+	var hand_a := Vector2(10.0, -12.0)
+	var hand_b := Vector2(-11.0, -12.0)
+	var quick := 420.0
+	var reach := false
+	var dir := _line.dir if _line != null else Vector2.DOWN
 	if acting:
 		match state:
-			&"whistle":
-				# twice: up with the arm, and down on the cord
-				var u := clampf(st / (WHISTLE * windup_mul()), 0.0, 1.0)
-				pull = absf(sin(clampf(u * 1.12, 0.0, 1.0) * TAU))
-				act *= Kit.stretch(-0.12 + 0.24 * pull)
-				hand_a = Vector2(lerpf(25.0, 20.0, pull), lerpf(-37.0, -70.0, pull))
-				hand_b = Vector2(-12.0, -18.0)
-				lean = 0.02 + 0.14 * smoothstep(0.8, 1.0, u)
+			&"whistle", &"brace":
+				# (the row does what the first one does, each a little later)
+				var t := _line.cars[0].st - 0.055 * float(_i)
+				var w := t / (WHISTLE * windup_mul())
+				var pull := maxf(_bump(t, TOOTS[0], TOOTS[0] + 0.24), _bump(t, TOOTS[1], TOOTS[1] + 0.24))
+				var tense := smoothstep(0.62, 0.9, w)
+				if first:
+					var high := maxf(1.0 - smoothstep(0.04, 0.1, t), _bump(t, 0.24, TOOTS[1] + 0.1))
+					give = 0.12 * high - 0.17 * pull
+					hand_a = Vector2(26.0, -36.0).lerp(Vector2(23.0, -66.0), high)
+					hand_b = Vector2(-13.0, -20.0 + 6.0 * high)
+					quick = 2400.0
+					nod = -0.12 * high + 0.1 * pull
+					if t > TOOTS[1] + 0.26:
+						# the rods: they turn back a little before they go
+						var a := -1.9 * tense
+						hand_a = Vector2(14.0 + cos(a) * 7.0, -19.0 + sin(a) * 7.0)
+						hand_b = Vector2(-9.0 - cos(a) * 6.0, -19.0 - sin(a) * 6.0)
+						quick = 500.0
+				else:
+					give = -0.12 * pull
+					nod = 0.16 * pull
+				give -= 0.13 * tense
+				lean -= 0.2 * tense * dir.x * Kit.side
+				chin = 3.0 * tense * dir.y
+				to_side = sin(Kit.t * 66.0) * 0.8 * smoothstep(0.75, 1.0, w)
 			&"rush":
-				lean = 0.3
-				bob = absf(sin(st * 26.0 - float(_i))) * 4.0
-				# the first one's arms are the rods of the wheels
-				hand_a = Vector2(15.0 + cos(st * 34.0) * 7.0, -19.0 + sin(st * 34.0) * 6.0)
-				hand_b = Vector2(-9.0 + cos(st * 34.0 + PI) * 6.0, -19.0 + sin(st * 34.0 + PI) * 6.0)
-			&"brace":
-				act *= Kit.crouch(1.0, 0.1)
+				var rail := _run / JOINT
+				up = absf(sin(rail * PI)) * 5.0
+				roll = sin(rail * TAU) * 0.05
+				give = 0.09 * absf(sin(rail * PI)) - 0.05
+				lean = 0.34 * dir.x * Kit.side
+				nod = -0.1
+				chin = -4.0 * dir.y
+				var a := _run * 0.085 + float(_i) * 0.9
+				fa = _wheel(a, dir, -1.0)
+				fb = _wheel(a + PI, dir, 1.0)
+				hand_a = Vector2(14.0 + cos(a) * 7.0, -18.0 + sin(a) * 6.5)
+				hand_b = Vector2(-9.0 - cos(a) * 6.0, -18.0 - sin(a) * 6.5)
+				quick = 9000.0
 			&"trip":
-				var u := clampf(st / (TRIP_TIME * windup_mul()), 0.0, 1.0)
-				lean = 0.15 + 0.75 * u * u
-				hand_a = Vector2(27.0, -34.0 + sin(st * 40.0) * 8.0)
-				hand_b = Vector2(-25.0, -38.0 - sin(st * 40.0) * 8.0)
+				# his foot has stayed behind; the rest goes on
+				var w := clampf(st / (TRIP_TIME * windup_mul()), 0.0, 1.0)
+				roll = 0.16 * smoothstep(0.0, 0.2, w) + 0.95 * w * w * w + step.y * (1.0 - w)
+				give = 0.1 * w
+				nod = -0.35 * smoothstep(0.1, 0.5, w)
+				var a := st * 25.0
+				hand_a = Vector2(5.0 + cos(a) * 21.0, -23.0 + sin(a) * 21.0)
+				hand_b = Vector2(-5.0 - cos(a) * 21.0, -23.0 - sin(a) * 21.0)
+				quick = 5000.0
 			_:
 				if alone:
-					# both arms in the air
-					hand_a = Vector2(27.0 + sin(G.t * 21.0) * 2.0, -52.0 + cos(G.t * 17.0) * 5.0)
-					hand_b = Vector2(-25.0 + sin(G.t * 19.0) * 2.0, -52.0 - cos(G.t * 17.0) * 5.0)
-					lean = 0.12
-				elif first:
-					hand_a = Vector2(14.0 + cos(ph * 2.0) * 5.0, -17.0 + sin(ph * 2.0) * 5.0)
-					hand_b = Vector2(-10.0 - cos(ph * 2.0) * 4.0, -17.0 - sin(ph * 2.0) * 4.0)
+					# he takes a breath, and another, and out it comes
+					var sob := _bump(fposmod(G.t * 1.25 + Kit.phase, 1.0), 0.0, 0.42)
+					var swing := clampf(step.y / 0.15, -1.0, 1.0)
+					nod = -0.24 + 0.2 * sob
+					chin = 2.0 - 3.0 * sob
+					give = 0.05 - 0.09 * sob
+					hand_a = Vector2(25.0, -46.0 - 13.0 * swing)
+					hand_b = Vector2(-23.0, -46.0 + 13.0 * swing)
+					quick = 300.0
+					lean = 0.06 + 0.06 * walk
+				elif first and G.t - _cap_t < 0.5:
+					# now it is his: with both hands, down over the ears
+					hand_a = Vector2(17.0, -52.0)
+					hand_b = Vector2(-15.0, -52.0)
+					give = -0.12 * _bump(G.t - _cap_t, 0.2, 0.45)
+					quick = 1500.0
+				elif walk > 0.3:
+					if first:
+						var a := mo.px * 0.19
+						hand_a = Vector2(13.0 + cos(a) * 6.0, -16.0 + sin(a) * 6.0)
+						hand_b = Vector2(-10.0 - cos(a) * 5.0, -16.0 - sin(a) * 5.0)
+						quick = 1500.0
+					elif _i > 0:
+						reach = true
+				else:
+					# his weight on one foot, then on the other; and what he does when nothing happens
+					to_side = clampf(sin(Kit.t * 0.95 + Kit.phase * 2.0) * 2.4, -1.0, 1.0) * 1.8 * (1.0 - walk)
+					roll += to_side * 0.022
+					var u := fposmod(Kit.t + Kit.phase * 1.7, 4.7 + 0.8 * float(who))
+					match who:
+						0:
+							var q := smoothstep(0.0, 0.16, u) * (1.0 - smoothstep(1.0, 1.12, u))
+							give = 0.15 * q
+							chin = 2.5 * q
+							nod = 0.17 * sin(u * 7.0) * q
+						1:
+							var q := smoothstep(0.0, 0.18, u) * (1.0 - smoothstep(0.75, 0.95, u))
+							hand_a = hand_a.lerp(Vector2(15.0, -25.0 - 10.0 * _bump(u, 0.3, 0.8)), q)
+							nod = -0.2 * q * smoothstep(0.25, 0.5, u)
+						2:
+							var q := smoothstep(0.0, 0.1, u) * (1.0 - smoothstep(1.3, 1.7, u))
+							var tw := sin(u * 8.4) * q
+							lean += 0.2 * tw
+							act.x *= 1.0 - 0.1 * absf(tw)
+							nod = 0.12 * tw
+							hand_a = Vector2(11.0 + 5.0 * q, -12.0 - 5.0 * q - 3.0 * tw)
+							hand_b = Vector2(-12.0 - 5.0 * q, -12.0 - 5.0 * q + 3.0 * tw)
 	elif stagger_t > 0.0:
-		lean = Kit.recoil(self)
-		hand_a = Vector2(18.0, -44.0)
-		hand_b = Vector2(-18.0, -42.0)
+		lean = Kit.recoil(self) * 1.2
+		nod = lean * 1.1
+		give = -0.06
+		hand_a = Vector2(21.0, -43.0)
+		hand_b = Vector2(-20.0, -41.0)
+		quick = 1500.0
 	elif live:
-		lean = sin(G.t * 6.0 + float(_i)) * 0.14
-	# on to the one before him
+		# his head is too heavy: it goes round, and he goes round under it
+		var a := Kit.t * 5.2 + Kit.phase
+		lean = cos(a) * 0.16
+		nod = -cos(a + 0.7) * 0.34
+		chin = -1.5 + sin(a) * 1.5
+		give = -0.06
+	# ---- on to the one before him
 	var held := false
-	if acting and _i > 0 and _line != null and _i < _line.cars.size():
-		var f := _line.cars[_i - 1]
+	var s := Vector2.ZERO
+	if acting and _i > 0 and _line != null and _i < _line.cars.size() and state != &"trip":
+		var f: Enemy = _line.cars[_i - 1]
 		var v := (f.position - position) / draw_scale
 		if v.length_squared() < 60.0 * 60.0:
 			held = true
-			var s := Vector2(v.x * float(facing), v.y - 23.0)
-			hand_a = s + Vector2(-3.0, 1.0)
-			hand_b = s + Vector2(-7.0, -2.0)
-	# the legs run under the smock
-	var walk := _walk * 0.24 if acting and state != &"rush" else (st * 40.0 if acting else 0.0)
-	Kit.legs(self, 5.0, LEG, walk, 6.5 if _moving and acting else 0.0)
-	var base := Vector2(0.0, -LEG + 3.0 - bob)
+			var at: Vector2 = f.get(&"_back")
+			s = (f.position + at - position - draw_at) / draw_scale
+			s.x /= face_w()
+			if state != &"rush":
+				# the arms draw him along, or push him back
+				var d := maxf(v.length(), 1.0)
+				lean += clampf((d - 32.0) / 30.0, -0.3, 0.5) * 0.4 * v.x * Kit.side / d
+	if reach and not held:
+		# wait for me!
+		hand_a = Vector2(27.0, -27.0 + 4.0 * step.y / 0.15)
+		hand_b = Vector2(24.0, -33.0 - 4.0 * step.y / 0.15)
+		lean += 0.12
+	# ---- what comes late
+	give = _hang(GIVE, give, 900.0, 34.0)
+	lean = _hang(LEAN, lean, 420.0, 26.0)
+	act *= Kit.stretch(give)
+	var base := Vector2(0.0, HEM).rotated(roll) + Vector2(to_side, -up)
 	var q := Kit.sq * act
-	var map := Transform2D(Vector2(q.x, 0.0), Vector2(-lean * q.y, q.y), base)
-	if not held:
-		_arm(map * Vector2(-5.0, -20.0), map * hand_b, -1.0)
-	elif hand_b.y < -23.0:
-		_arm(map * Vector2(-3.0, -20.0), hand_b, 1.0)
-	Kit.pic(self, A_KID, who, Kit.boil(2), base, act, lean)
-	_face(who, alone)
-	if first:
-		_cap(who)
+	var ln := lean + Kit.tilt
+	var map := Transform2D(Vector2(q.x, 0.0).rotated(roll), Vector2(-ln * q.y, q.y).rotated(roll), base)
+	var tip := roll + ln * 0.9
+	var turn := clampf(_hang(HEAD, tip * 0.4 + nod, 240.0, 12.0), tip - 0.6, tip + 0.6) if live else tip
+	var neck := map * NECK
+	neck.y += clampf(_hang(BOB, neck.y, 620.0, 22.0) - neck.y, -3.0, 2.0) - chin
+	hand_a = map * hand_a
+	hand_b = map * hand_b
 	if held:
-		if hand_b.y >= -23.0:
-			_arm(map * Vector2(-1.0, -20.0), hand_b, 1.0)
-		_arm(map * Vector2(4.0, -19.0), hand_a, 1.0)
+		_grip = minf(_grip + maxf(_late_dt, 0.0) * 8.0, 1.0)
+		var g := smoothstep(0.0, 1.0, _grip)
+		hand_a = Vector2(_late[AX * 2], _late[AY * 2]).lerp(s + Vector2(-1.0, 2.0), g)
+		hand_b = Vector2(_late[BX * 2], _late[BY * 2]).lerp(s + Vector2(-5.0, -1.0), g)
+		if _grip >= 1.0:
+			_late[AX * 2] = hand_a.x
+			_late[AY * 2] = hand_a.y
+			_late[BX * 2] = hand_b.x
+			_late[BY * 2] = hand_b.y
 	else:
-		_arm(map * Vector2(5.0, -20.0), map * hand_a, 1.0)
-	if pull > 0.0 and not Kit.solid:
-		_toots(pull)
+		_grip = 0.0
+		var c := sqrt(quick) * 1.3
+		hand_a = Vector2(_hang(AX, hand_a.x, quick, c), _hang(AY, hand_a.y, quick, c))
+		hand_b = Vector2(_hang(BX, hand_b.x, quick, c), _hang(BY, hand_b.y, quick, c))
+	var b := map * Vector2(-2.0, -21.0)
+	_back = Vector2(b.x * face_w(), b.y) * draw_scale + draw_at
+	# ---- and there he is
+	var behind := not held or hand_b.y < -23.0
+	Kit.stroke(self, map * Vector2(-4.5, -4.0), fa)
+	Kit.stroke(self, map * Vector2(4.5, -4.0), fb)
+	if behind:
+		_arm(map * Vector2(-4.0, -20.0), hand_b, 1.0 if held else -1.0)
+	Kit.pic(self, A_SMOCK, who, Kit.boil(2), base, act, lean, roll)
+	var over := hand_a.y > -34.0               # (an arm that is up goes past his big head, not across his face)
+	if not over:
+		_arm(map * Vector2(4.5, -19.5), hand_a, 2.5)
+	_draw_head(who, neck, Kit.stretch(give * 0.5), turn, first, alone and stun_t <= 0.0 and state != &"trip")
+	if not behind:
+		_arm(map * Vector2(-1.0, -20.0), hand_b, 1.0)
+	if over:
+		_arm(map * Vector2(4.5, -19.5), hand_a, 1.0)
+	if acting and state == &"whistle" and not Kit.solid:
+		_toots()
+
+
+## A foot on the run: they go round like wheels, along the track.
+static func _wheel(a: float, dir: Vector2, s: float) -> Vector2:
+	return Vector2(s * 4.0 * (1.0 - absf(dir.x)) + cos(a) * 8.5 * dir.x * Kit.side, -4.0 + sin(a) * 4.5 + cos(a) * 3.0 * dir.y)
+
+
+## Up and down again between a and b (0 outside).
+static func _bump(x: float, a: float, b: float) -> float:
+	return sin(clampf((x - a) / (b - a), 0.0, 1.0) * PI)
+
+
+## Part `i` of what comes late: pulled to `to` by a spring (`k` stiff, `c` damped). The world's clock.
+func _hang(i: int, to: float, k: float, c: float) -> float:
+	var a := i * 2
+	if _late_dt < 0.0:
+		_late[a] = to
+		_late[a + 1] = 0.0
+		return to
+	var x := _late[a]
+	var v := _late[a + 1]
+	var n := maxi(1, ceili(_late_dt * maxf(55.0, sqrt(k) * 1.1)))
+	var h := _late_dt / float(n)
+	for q in n:
+		v += ((to - x) * k - v * c) * h
+		x += v * h
+	_late[a] = x
+	_late[a + 1] = v
+	return x
 
 
 func _arm(a: Vector2, b: Vector2, bow: float) -> void:
@@ -710,59 +902,115 @@ func _arm(a: Vector2, b: Vector2, bow: float) -> void:
 	Kit.ball(self, b, 4.6)
 
 
-func _face(who: int, howl: bool) -> void:
+## The head on its neck, its face, and the cap, which is always a little late.
+func _draw_head(who: int, neck: Vector2, act: Vector2, turn: float, first: bool, howl: bool, m: int = Kit.AUTO) -> void:
+	Kit.pic(self, A_HEAD, who, Kit.boil(2), neck, act, -Kit.tilt * 0.5, turn)
 	var e := EYES[who]
-	if howl and stun_t <= 0.0 and not Kit.solid:
+	if howl and not Kit.solid:
 		# eyes shut, mouth open as wide as it goes, and it runs down on both sides
 		Kit.eyes_on(self, e.x, e.y - 1.0, 11.0, 2.9, Kit.Eye.DOT, Kit.OUCH)
-		Kit.dot(self, Kit.on(e.x + 0.5, e.y + 7.5), 4.2 + sin(G.t * 23.0) * 0.7)
+		Kit.dot(self, Kit.on(e.x + 0.5, e.y + 7.5), 4.0 + sin(G.t * 23.0) * 0.6)
 		for i in 2:
 			var u := fposmod(G.t * 2.3 + float(i) * 0.5, 1.0)
 			var s := -1.0 if i == 0 else 1.0
 			Kit.ball(self, Kit.on(e.x + s * (9.0 + u * 13.0), e.y - 2.0 - 26.0 * u * (1.0 - u) + 14.0 * u), 3.6 * (1.0 - u * 0.4))
+	else:
+		Kit.eyes_on(self, e.x, e.y, 9.5, 2.7, Kit.Eye.DOT, m)
+	if not first:
 		return
-	Kit.eyes_on(self, e.x, e.y, 9.5, 2.7, Kit.Eye.DOT)
-
-
-func _cap(who: int) -> void:
+	var h := HAT[who]
+	var on := Kit.on(h.x, h.y)
+	var ax := (Kit.on(h.x + 10.0, h.y) - on).normalized()
 	var u := clampf((G.t - _cap_t) / 0.22, 0.0, 1.0)
-	var at := HAT[who] + Vector2(0.0, -26.0 * (1.0 - u) * (1.0 - u))
-	Kit.prop(self, A_CAP, 0, 0, Kit.on(at.x, at.y), (Kit.on(at.x + 10.0, at.y) - Kit.on(at.x, at.y)).normalized().rotated(-0.06 + 0.5 * (1.0 - u)))
+	var lift := 26.0 * (1.0 - u * u) + clampf(on.y - _hang(CAP, on.y, 330.0, 15.0), 0.0, 9.0)
+	Kit.free = true                            # (it has its own way of coming late)
+	Kit.prop(self, A_CAP, 0, 0, on + Vector2(ax.y, -ax.x) * lift, ax.rotated(-0.06 + 0.5 * (1.0 - u) - lift * 0.02))
+	Kit.free = false
 
 
-## Flat on the floor, or on whoever lies there already, feet in the air.
+## On the floor, or on whoever lies there already.
 func _draw_down(who: int, first: bool) -> void:
-	var up := 0.0
+	var flat := state == &"flat"
+	var under := 0.0
+	var on_me := 9.0
 	if _line != null:
 		for c in _line.cars:
-			if c != self and G.t < float(c.get(&"_down_until")) and int(c.get(&"_down_i")) < _down_i and c.position.distance_squared_to(position) < 500.0:
-				up += 17.0
-	var s := 1.0 if (_down_i + (seed_id if state == &"flat" else 0)) % 2 == 0 else -1.0
+			if c != self and G.t < float(c.get(&"_down_until")) and c.position.distance_squared_to(position) < 500.0:
+				if int(c.get(&"_down_i")) < _down_i:
+					under += 16.0
+				else:
+					on_me = minf(on_me, c.st - FALL)
+	# the first falls on his nose, the next one on his back, and so on
+	var s := 1.0 if flat or _down_i % 2 == 0 else -1.0
 	var left := _down_until - G.t
-	var wob := sin(G.t * 8.0 + float(_down_i) * 1.7) * 0.05
-	# they roll off it at the end
-	var rise := smoothstep(0.2, 0.0, left)
-	var rot := (PI * 0.5 + wob) * s * (1.0 - rise * 0.5)
-	var base := Vector2(-20.0 * s, -14.0 - up) * (1.0 - rise * 0.6)
-	var kick := sin(G.t * 13.0 + float(_down_i) * 2.0) * 3.0
-	var q := Transform2D(rot, base)
+	var u := clampf(st / (0.07 if flat else FALL), 0.0, 1.0)
+	var after_ := st - (0.07 if flat else FALL)
+	var rise := smoothstep(0.27 + 0.04 * float(_down_i), 0.0, left)
+	var rot := s * PI * 0.5 * (lerpf(0.68, 1.0, u) if flat else u * u)
+	var lie := Vector2(-20.0 * s, -13.0 - under)
+	var base := Vector2(0.0, HEM).lerp(lie, u) + Vector2(0.0, -(under * 0.6 + 20.0) * _bump(u, 0.0, 1.0) * (0.0 if flat else 1.0))
+	var thin := 0.0                            # pressed flat on the floor
+	var kick := 0.0
+	var fists := 0.0
+	var nod := 0.0
+	if after_ > 0.0:
+		var ring := exp(-7.0 * after_)
+		thin = (0.2 if flat else 0.42) * ring * sin(after_ * 34.0) + 0.24 * _bump(on_me, 0.0, 0.24)
+		base.y -= 7.0 * _bump(after_, 0.03, 0.17)
+		rot += s * 0.12 * _bump(after_, 0.03, 0.2)
+		kick = 6.0 * exp(-5.0 * after_) * sin(after_ * 27.0)
+		if flat:
+			# nothing at all ... and then it begins
+			fists = smoothstep(0.24, 0.3, after_)
+			kick += 6.0 * sin(after_ * 25.0) * fists
+			nod = -0.3 * fists + 0.06 * sin(after_ * 25.0) * fists
+		else:
+			var w := fposmod(st + float(_down_i) * 0.29, 0.7)
+			kick += 4.0 * sin(w * 45.0) * _bump(w, 0.0, 0.2)
+			thin += 0.05 * sin(st * 6.0 - float(_down_i) * 0.9) * smoothstep(0.1, 0.4, after_)      # (they pant)
+			nod = 0.05 * sin(G.t * 5.0 + float(_down_i) * 1.7)
+	# up again, over his knees
+	rot *= 1.0 - rise
+	base = base.lerp(Vector2(0.0, HEM), rise) - Vector2(0.0, 6.0 * _bump(rise, 0.0, 1.0))
+	kick *= 1.0 - rise
+	thin *= 1.0 - rise
+	thin += 0.14 * _bump(rise, 0.0, 0.7)
+	var act := Vector2(1.0 - thin, 1.0 + thin * 0.45)
+	var q := Transform2D(Vector2(act.x, 0.0).rotated(rot), Vector2(0.0, act.y).rotated(rot), base)
 	for i in 2:
-		var x := -5.0 + 10.0 * float(i)
-		Kit.stroke(self, q * Vector2(x, -7.0), q * Vector2(x + kick * (1.0 - 2.0 * float(i)), 5.0))
-	Kit.pic(self, A_KID, who, Kit.boil(2), base, Vector2.ONE, 0.0, rot)
-	var e := EYES[who]
-	Kit.eyes_on(self, e.x, e.y, 9.5, 3.0, Kit.Eye.DOT, Kit.SHUT if state != &"flat" else Kit.OUCH)
-	if first:
-		_cap(who)
+		var x := -4.5 + 9.0 * float(i)
+		var foot := q * Vector2(x * 1.1 + kick * (1.0 - 2.0 * float(i)), 5.0)
+		Kit.stroke(self, q * Vector2(x, -5.0), foot.lerp(Vector2(x * 1.1, 0.0), rise * rise))
+	if flat:
+		_arm(q * Vector2(-4.0, -20.0), (q * Vector2(-9.0, -46.0)).lerp(Vector2(17.0, -22.0 - 13.0 * maxf(sin(after_ * 25.0), 0.0)), fists).lerp(q * Vector2(-11.0, -12.0), rise), -1.0)
+	Kit.pic(self, A_SMOCK, who, Kit.boil(2), base, act, 0.0, rot)
+	var turn := clampf(_hang(HEAD, rot + nod * s, 420.0, 30.0), rot - 0.6, rot + 0.6)
+	_draw_head(who, q * NECK, act, turn, first, flat and fists > 0.5 and rise < 0.4, Kit.SHUT if not flat else Kit.OUCH)
+	if flat:
+		_arm(q * Vector2(4.5, -19.5), (q * Vector2(15.0, -44.0)).lerp(Vector2(24.0, -4.0 - 15.0 * maxf(-sin(after_ * 25.0), 0.0)), fists).lerp(q * Vector2(10.0, -12.0), rise), 1.0)
+	# (he gets up out of this, not out of what he did before)
+	_late[BOB * 2] = (q * NECK).y
+	_late[LEAN * 2] = 0.0
+	_late[GIVE * 2] = 0.0
+	_late[AX * 2] = 10.0
+	_late[AY * 2] = -16.0
+	_late[BX * 2] = -11.0
+	_late[BY * 2] = -16.0
+	_grip = 0.0
+	_back = Vector2((q * Vector2(-2.0, -21.0)).x * face_w(), (q * Vector2(-2.0, -21.0)).y) * draw_scale + draw_at
 
 
-## What comes out of the chimney he has not got.
-func _toots(pull: float) -> void:
-	for i in 2:
-		var u := fposmod(st * 2.1 + float(i) * 0.5, 1.0)
-		var r := (3.0 + 5.0 * u) * pull
+## What comes out of the chimney he has not got: a puff for each pull.
+func _toots() -> void:
+	for at: float in TOOTS:
+		var u := (st - at - 0.02) / 0.4
+		if u <= 0.0 or u >= 1.0:
+			continue
+		var r := 14.0 * sqrt(u) * (1.0 - u * u)
+		var out := 1.0 - (1.0 - u) * (1.0 - u)
 		if r > 1.5:
-			Kit.ball(self, Vector2(-8.0 - 14.0 * u - 5.0 * float(i), -66.0 - 16.0 * u), r)
+			Kit.ball(self, Vector2(-7.0 - 17.0 * out, -64.0 - 20.0 * out), r)
+			Kit.ball(self, Vector2(-14.0 - 22.0 * out, -58.0 - 13.0 * out), r * 0.7)
 
 
 func _toot() -> void:

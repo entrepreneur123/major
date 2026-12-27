@@ -1,5 +1,5 @@
 """앵앵이: a mosquito too fat to fly that drinks through a bendy straw. Drawn round the middle of its body (it hangs in the air),
-only the drawing of it stuck in the floor stands on the tip of its straw."""
+only the drawing of it stuck in the floor stands on the tip of its straw. While it flies its straw is a drawing of its own: it dangles."""
 from foebase import *
 
 Z = .77                                            # it was sketched larger: a swarm must leave room for the hero
@@ -41,7 +41,6 @@ def body(f, v):
     p = pg(82, 30, 21 + f * 5 + v, 32)
     if f == 0:                                     # it hangs there: all of it is belly, and it pulls the rest down
         legs(p, [[(-12, 14), (-23, 20 - j), (-21, 35)], [(-3, 17), (-10, 27), (-5, 38 - j)], [(5, 10), (16, 17 + j), (13, 33)]])
-        straw(p, [(12, -9), (21, -11), (28, -9), (31, -3), (35.5, 15 + j)], (26.2, -8.4, 40), stripes=[(32.2, 1.5, 72), (34, 8, 72)])
         belly(p, [(10, -9), (13, 1 + j), (9, 12), (-2, 20), (-15, 20 + j), (-24, 11), (-23, -1 - j), (-13, -9), (0, -14)])
         fold(p, [(-20, 0), (-13.5, 8), (-15, 18)])
         fold(p, [(-8, -8), (-1.5, 5), (-4, 17)])
@@ -59,6 +58,13 @@ def body(f, v):
         belly(p, [(10, -6), (11, 3), (0, 8.5), (-14, 8), (-28, 2 + j), (-41, -4), (-27, -8.5), (-10, -10.5), (1, -10.5)])
         fold(p, [(-15, -7), (-11, 0), (-14, 6)])
         head(p, 9, -3, 7.0)
+    return p
+
+
+def nose(f, v):
+    """The straw while it dangles: it swings from its face. (0, 0) = where it goes in."""
+    p = pg(52, 13, 37, 26)
+    straw(p, [(0, 0), (9, -2), (16, 0), (19, 6), (23.5, 24)], (14.2, .6, 40), stripes=[(20.2, 10.5, 72), (22, 17, 72)])
     return p
 
 
@@ -87,4 +93,4 @@ def wing(f, v):
     return p
 
 
-BOOK = {"gnat": (body, 3, 2, False), "gnat_stuck": (stuck, 2, 1, False), "gnat_wing": (wing, 3, 1, False)}
+BOOK = {"gnat": (body, 3, 2, False), "gnat_nose": (nose, 1, 1, False), "gnat_stuck": (stuck, 2, 1, False), "gnat_wing": (wing, 3, 1, False)}

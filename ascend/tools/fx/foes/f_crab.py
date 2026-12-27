@@ -3,26 +3,31 @@ from foebase import *
 
 
 def body(f, v):
-    """0-2 the legs scuttle, 3 its claws are stuck: legs braced. The arms are the game's, the claws are drawings of their own"""
-    p = pg(124, 74, 30 + f * 5 + v * 17)
-    for s in (-1, 1):
-        for i in range(3):
-            q = (i + f + (s > 0)) % 3
-            x0, y0 = 17 + i * 6, -15 - i * 4
-            if f == 3:
-                kx, ky, fx, fy = 33 + i * 8, -17 - i * 6, 31 + i * 11.5, -1.8 - i * 1.6
-            else:
-                kx, ky = 32 + i * 8, -16 - i * 6.4 - (q == 1) * 3
-                fx, fy = 28 + i * 11.4 + (q - 1) * 2.8, -1.8 - i * 1.8 - (q == 1) * 4
-            limb(p, [(s * x0, y0), (s * (x0 + kx) / 2, (y0 + ky) / 2 - 1.4), (s * kx, ky), (s * (kx * .45 + fx * .55), (ky + fy) / 2 + 1), (s * fx, fy)], 3.7)
-    for s, h in ((-1, -56), (1, -58)):
-        limb(p, [(s * 9, -36), (s * 11, -46), (s * 10, h + 4)], 3.8)
+    """0 as it always is, 1 its claws are stuck. Its legs, its arms and what its eyes stand on are the game's, the claws are drawings of their own"""
+    p = pg(84, 50, 30 + f * 5 + v * 17)
     form(p, [(37, -30), (31.5, -24), (27, -14), (15, -7), (0, -5.4), (-15, -7), (-27, -14), (-31.5, -24), (-37, -30), (-28, -36.5), (-14, -42.4), (0, -41), (14, -42.4), (28, -36.5)], sharp=(0, 8))
     wet(p, [(24, -17), (14, -10.4), (0, -8.6), (-14, -10.4), (-24, -17), (-12, -16.4), (0, -15.4), (12, -16.4)])
-    if f == 3:
+    if f == 1:
         ln(p, [(-6.6, -22.6), (-2, -25.4), (2, -22.6), (6.6, -25.4)], 3.0, head=.15, tail=.2)
     else:
         ln(p, [(-8, -25), (-1, -22.8), (8, -26.6)], 3.2, head=.2, tail=.25)
+    return p
+
+
+def leg(f, v):
+    """one leg: hip (0, 0), knee (16, -5), foot (12, 15). The game lays it between a hip and a foot that stands on the floor"""
+    p = pg(46, 14, 60 + v * 9, 24)
+    limb(p, [(0, 0), (8, -3.6), (13.4, -5.2), (16.2, -4.2), (15.6, 1.6), (13.6, 8.4), (12, 15)], 3.7)
+    return p
+
+
+def arm(f, v):
+    """what a claw (0: it sags) and an eye (1: straight) hang on: from (-15, 0) to (15, 0). The game lays it between two points; pulled long it stays as thick"""
+    p = pg(42, 7, 90 + f * 7, 9)
+    if f == 0:
+        limb(p, [(-15, 0), (-8, 3.6), (0, 5), (8, 3.6), (15, 0)], 4.2)
+    else:
+        limb(p, [(-15, 0), (0, .5), (15, 0)], 3.8)
     return p
 
 
@@ -49,4 +54,4 @@ def pinch(f, v):
     return p
 
 
-BOOK = {"crab": (body, 4, 1, False), "crab_claw": (claw, 2, 1, False), "crab_pinch": (pinch, 2, 1, False)}
+BOOK = {"crab": (body, 2, 1, False), "crab_leg": (leg, 1, 3, False), "crab_arm": (arm, 2, 1, False), "crab_claw": (claw, 2, 1, False), "crab_pinch": (pinch, 2, 1, False)}

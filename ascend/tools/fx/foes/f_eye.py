@@ -13,12 +13,17 @@ def ang(d, r=R, k=1.0):
 
 
 def ball(f, v):
-    p = pg(120, 104, 41 + v)
+    p = pg(84, 104, 41 + v)
     j = [0, .9][v]
-    # the cord it has torn itself loose with: a little tail
-    limb(p, [(-24, -50), (-33, -40 + j), (-41, -42), (-42, -50 - j), (-50, -53), (-54, -47 + j)], 4.2)
     form(p, [ang(-90, R - .4), ang(-52, R + j), ang(-15, R + .6), ang(20, R + .4), ang(55, R + 1.6), ang(90, R - 1.0 + j), ang(128, R + 1.8), ang(165, R + 1.0 - j), ang(-160, R - .6), ang(-125, R - 1.2)])
     ln(p, [ang(150, R - 8), ang(124, R - 6.6), ang(98, R - 8.2)], 3.2)                      # it is round and wet
+    return p
+
+
+def cord(f, v):
+    """The cord it has torn itself loose with: a little tail. It hangs on the ball at (0, 0) and swings after it."""
+    p = pg(72, 14, 47, 14)
+    limb(p, [(1, 0), (-4, 6.4), (-12, 4), (-13, -4), (-21, -7), (-25, -1)], 4.2)
     return p
 
 
@@ -35,10 +40,10 @@ def iris(f, v):
 
 
 def lid(f, v):
-    """0 heavy, 1 flung open, 2 nearly shut, 3 shut, 4 squeezed"""
+    """0 heavy, 1 flung open, 2 nearly shut, 3 shut, 4 squeezed, 5 on its way up (between 0 and 1)"""
     p = pg(112, 116, 61 + f)
     # where its edge meets the ball (degrees), and how far it hangs through in the middle
-    a, b, sag = [(-168, -22, 9), (-140, -62, 0), (176, 0, 14), (160, 22, 17), (166, 12, 5)][f]
+    a, b, sag = [(-168, -22, 9), (-140, -62, 0), (176, 0, 14), (160, 22, 17), (166, 12, 5), (-155, -41, 5)][f]
     l, r = ang(a, R + 1), ang(b, R + 1)
     turn = [ang(t, R + 1.6) for t in np.linspace(a if a < 0 else a - 360, b, 9)[1:-1]]
     m = ((l[0] + r[0]) / 2 + 2, (l[1] + r[1]) / 2 + sag)
@@ -53,7 +58,8 @@ def lid(f, v):
          1: [(.02, (-9, -1), (-14, -10)), (.26, (-5, -7), (-10, -17)), (.54, (1, -9), (2, -20)), (.8, (6, -6), (13, -15)), (.98, (9, 0), (17, -7))],
          2: [(.03, (-8, 3), (-15, 0)), (.15, (-7, 6), (-15, 8)), (.74, (7, 8), (15, 12)), (.87, (9, 6), (18, 6)), (.98, (9, 3), (16, -2))],
          3: [(.03, (-7, 4), (-14, 3)), (.2, (-6, 7), (-13, 11)), (.5, (1, 7), (2, 14)), (.78, (7, 7), (14, 11)), (.97, (8, 3), (16, 2))],
-         4: [(.02, (-8, -2), (-14, -8)), (.15, (-7, 4), (-16, 5)), (.76, (7, 6), (15, 9)), (.88, (9, 3), (18, 2)), (.98, (8, -2), (15, -10))]}[f]
+         4: [(.02, (-8, -2), (-14, -8)), (.15, (-7, 4), (-16, 5)), (.76, (7, 6), (15, 9)), (.88, (9, 3), (18, 2)), (.98, (8, -2), (15, -10))],
+         5: [(.02, (-9, 0), (-15, -10)), (.2, (-8, -2), (-15, -10)), (.8, (8, -2), (14, -11)), (.98, (9, 0), (17, -9))]}[f]
     e = sm([l, w, m, q, r], 12, (0, 4))[:48]
     for t, b1, b2 in L:
         c = e[min(47, int(t * 47))]
@@ -87,8 +93,9 @@ def tear(f, v):
 
 BOOK = {
     "eye_ball": (ball, 1, 2, False),
+    "eye_cord": (cord, 1, 1, False),
     "eye_iris": (iris, 3, 1, False),
-    "eye_lid": (lid, 5, 1, False),
+    "eye_lid": (lid, 6, 1, False),
     "eye_shoe": (shoe, 2, 1, False),
     "eye_tear": (tear, 2, 1, False),
 }

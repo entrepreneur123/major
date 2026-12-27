@@ -164,67 +164,233 @@ func stun(sec: float) -> void:
 
 
 # ======== LOOK ========
-# A bowling pin with a perm. Her body says it:
-#   idle     waddles, all of her tips from leg to leg; waiting she taps her foot
-#   sit      flat and wide on the floor, eyes screwed up, she trembles more and more ... and is suddenly lighter
-#   up       chest out, beak up: look what I did
-#   rear     the same, further back, and it shakes: this one is meant for him
-#   peck     all of her behind her beak; it stays on the floor a while, then she gets up in rings
+# A bowling pin with a perm. She is heavy, and she knows what she thinks of him. Her perm and her tail hang on her loosely (_loose): whatever
+# she does, they are the last to hear of it.
+#   idle     waddles: her whole weight goes over to the foot that stands, and lands there. Waiting she taps her foot, then heaves a sigh.
+#            Turning round she looks you in the face for a moment
+#   sit      lowers herself, shuffles on it until it is comfortable, and bears down three times, each harder, tail up, trembling
+#   up       out with it: up like a cork, her tail goes, and there she stands: look what I did
+#   rear     ducks, then rears up over him, further and further, up on her toes, and shakes
+#   peck     all of her behind her beak; it sticks: two tugs, out it comes and she staggers back in rings, and shakes her head
+#   struck   gives way from her feet up and catches herself · stunned she rolls round on her ankles, tail down
 
 static var A_BODY := Brush.art(&"foes", &"hen")
+static var A_FRONT := Brush.art(&"foes", &"hen_front")
 static var A_SIT := Brush.art(&"foes", &"hen_sit")
 static var A_BACK := Brush.art(&"foes", &"hen_back")
 static var A_PECK := Brush.art(&"foes", &"hen_peck")
+static var A_PERM := Brush.art(&"foes", &"hen_perm")
+static var A_TAIL := Brush.art(&"foes", &"hen_tail")
 const LIFT := Vector2(0.0, -4.0)
 const STRIDE := 13.0
+enum { STAND, SAT, BACK, DOWN }
+# where the middle of her perm and the root of her tail are on each drawing (px of it), and how they are turned
+const PERM_AT: Array[Vector2] = [Vector2(2.7, -72.0), Vector2(4.5, -59.4), Vector2(-12.6, -72.0), Vector2(34.2, -42.3)]
+const PERM_TURN: Array[float] = [0.0, -0.07, -0.24, 0.7]
+const TAIL_AT: Array[Vector2] = [Vector2(-10.8, -23.4), Vector2(-6.5, -19.0), Vector2(-13.0, -21.7), Vector2(-5.8, -20.3)]
+const TAIL_TURN: Array[float] = [0.0, 0.1, -0.14, 0.35]
+const PERM_LAG := 4.0            # px it is behind her head at the most
+
+var _perm: Vector2 = Vector2.ZERO        # where her perm is (figure space) ...
+var _perm_v: Vector2 = Vector2.ZERO      # ... and how fast
+var _wag: Vector2 = Vector2.ZERO         # the turn of her tail, and how fast
+var _drawn_t: float = -9.0
 
 
 func draw_body() -> void:
 	Kit.begin(self)
+	var act := Vector2.ONE
+	var rot := 0.0
+	var lean := 0.0
+	var base := LIFT
 	if not preview and dying_t < 0.0 and stagger_t <= 0.0 and stun_t <= 0.0:
 		match state:
 			&"sit":
-				var u := clampf(st / SIT, 0.0, 1.0)
-				var push_ := maxf(0.0, sin(u * TAU * 2.5)) * (0.4 + 0.6 * u)
-				var down := Kit.stretch(0.3 * (1.0 - smoothstep(0.0, 0.16, u)) - 0.12 * push_)
-				Kit.pic(self, A_SIT, 0, 0, Vector2(sin(st * 74.0) * 1.5 * push_, -1.0), down)
-				_eye(15.5, -44.5, Kit.OUCH if push_ > 0.05 else Kit.SHUT)
+				_draw_sit()
 				return
 			&"up":
-				var s := Kit.spring(st, 3.6, 7.0)
+				var s := Kit.spring(st, 3.2, 6.5)
 				_legs()
-				Kit.pic(self, A_BACK, 0, 0, LIFT, Kit.stretch(0.12 * s), 0.08 * s)
+				_whole(A_BACK, BACK, 0, LIFT, Kit.stretch(0.14 * s), 0.05 * s, 0.05 * s, 0.4 * sin(st * 36.0) * exp(-st * 4.0))
 				_eye(1.0, -62.0, Kit.SHUT)
 				return
 			&"rear":
-				var u := clampf(st / PECK_UP, 0.0, 1.0)
-				_legs()
-				Kit.pic(self, A_BACK, 0, 0, LIFT + Vector2(sin(st * 70.0) * 1.2 * smoothstep(0.5, 1.0, u), 0.0),
-					Kit.stretch(0.1 * smoothstep(0.0, 0.4, u)), 0.0, -0.16 * smoothstep(0.0, 0.7, u))
-				_eye(1.0, -62.0, Kit.ANGRY)
+				_draw_rear()
 				return
 			&"peck":
-				var on_floor := st < PECK_LEAD + REST * 0.5
-				if on_floor:
-					_legs()
-					var hit := Kit.spring(maxf(st - PECK_LEAD, 0.0), 6.0, 9.0)
-					Kit.pic(self, A_PECK, 0, 0, LIFT + Vector2(3.0, 0.0), Vector2(1.0 + 0.1 * hit, 1.0 - 0.1 * hit), 0.0, 0.08 + 0.03 * hit)
-					_eye(43.0, -31.0, Kit.OUCH)
-				else:
-					# up again, and her head goes round
-					var w := st - PECK_LEAD - REST * 0.5
-					_legs()
-					Kit.pic(self, A_BODY, 0, 0, LIFT + Vector2(2.5 * sin(w * 15.0), 0.0), Kit.stretch(0.05 * Kit.spring(w, 4.0, 5.0)), 0.13 * sin(w * 15.0))
-					_eye(15.5, -60.0, Kit.SHUT)
+				_draw_peck()
 				return
-	# she waddles; when she stands one foot taps
-	var tap := 0.0
-	if mo.gait < 0.1 and state == &"idle" and fposmod(Kit.t * 0.6 + Kit.phase, 1.0) < 0.6:
-		tap = maxf(0.0, sin(Kit.t * 11.0 + Kit.phase))
-	_legs(tap)
-	var g := Kit.gait(2.0, 0.08)
-	Kit.pic(self, A_BODY, 0, Kit.boil(2), LIFT + Vector2(0.0, -g.x), Kit.breathe(0.03), Kit.recoil(self, 0.4), g.y)
-	_eye(15.5, -60.0, Kit.ANGRY if stun_t <= 0.0 and stagger_t <= 0.0 and dying_t < 0.0 else Kit.AUTO)
+			_:
+				var g := Kit.gait(2.6, 1.0)          # (y: +1 her hind foot is up, -1 the front one)
+				var run := mo.gait
+				if run > 0.08 or absf(g.y) > 0.01:
+					# all of her goes over to the foot that stands ... and comes down on the next one
+					base += Vector2(2.4 * g.y, -g.x)
+					rot = 0.075 * g.y
+					act = Kit.stretch(0.03 * g.x - 0.035 * run)
+				else:
+					act = _wait()
+				var s := G.t - _flinch_at
+				if s < 0.8:
+					# she catches herself: one swing back, and it is over
+					rot += _blow() * 0.2 * exp(-s * 5.0) * cos(s * 10.0)
+	elif not preview and dying_t < 0.0:
+		var w := Kit.t * 3.7 + Kit.phase
+		if stagger_t > 0.0:
+			var s := G.t - _flinch_at
+			rot = _blow() * 0.3 * exp(-s * 5.0) * cos(s * 10.0)
+			base.x += _blow() * 5.0 * exp(-s * 9.0)
+			act = Kit.stretch(-0.12 * exp(-s * 12.0))
+		else:
+			# round and round over her ankles
+			rot = 0.17 * sin(w)
+			base += Vector2(5.0 * sin(w), 2.5 + 1.5 * cos(w * 2.0))
+			lean = 0.11 * cos(w)
+	else:
+		act = Kit.breathe(0.03)
+	var angry := stun_t <= 0.0 and stagger_t <= 0.0 and dying_t < 0.0
+	_legs(_tap() if angry and not preview else 0.0)
+	if angry and not preview and absf(mo.face) < 0.62:
+		_draw_front(base, act)
+		return
+	_whole(A_BODY, STAND, Kit.boil(2), base, act, lean, rot, 0.0 if angry else -0.35)
+	_eye(15.5, -60.0, Kit.ANGRY if angry else Kit.AUTO)
+
+
+## Waiting: arms akimbo she breathes, and once in a while all of it goes in, stays there, and comes out as a sigh.
+func _wait() -> Vector2:
+	var u := fposmod(Kit.t * 0.21 + Kit.phase, 1.0)
+	if u < 0.62:
+		return Kit.breathe(0.022, 2.6)
+	var w := (u - 0.62) / 0.21
+	return Kit.stretch(0.075 * smoothstep(0.0, 0.45, w) - 0.125 * smoothstep(0.75, 0.9, w) + 0.05 * smoothstep(1.0, 1.7, w))
+
+
+## 0..1: how high her front foot is. Four taps, and she waits for the answer.
+func _tap() -> float:
+	if mo.gait > 0.1:
+		return 0.0
+	var u := fposmod(Kit.t * 0.21 + Kit.phase, 1.0) / 0.21
+	return maxf(0.0, sin(u * TAU * 2.6)) if u < 1.54 else 0.0
+
+
+## The way she was struck, in figure space: +1 she goes over forward.
+func _blow() -> float:
+	return 1.0 if hurt_dir.x * Kit.side >= 0.0 else -1.0
+
+
+func _draw_sit() -> void:
+	var u := clampf(st / SIT, 0.0, 1.0)
+	if st < 0.09:
+		# down: her knees go first
+		_legs()
+		_whole(A_BODY, STAND, 0, LIFT + Vector2(0.0, 7.0 * st / 0.09), Kit.stretch(-0.1 * st / 0.09), 0.0, 0.03, 0.0)
+		_eye(15.5, -60.0, Kit.SHUT)
+		return
+	# that is where the egg will be: left a bit, right a bit
+	var w := st - 0.09
+	var nest := sin(w * 27.0) * exp(-w * 6.0)
+	# three times, and the last one does not end
+	var push_ := maxf(maxf(0.45 * _heave(u, 0.36, 0.5), 0.7 * _heave(u, 0.55, 0.7)), _heave(u, 0.75, 1.2))
+	var shake := sin(st * 74.0) * push_
+	var act := Kit.stretch(0.2 * Kit.spring(w, 5.0, 11.0) * (1.0 - smoothstep(0.2, 0.3, w)) - 0.15 * push_ + 0.03 * (1.0 - push_))
+	_whole(A_SIT, SAT, 0, Vector2(5.0 * nest + 1.7 * shake, -1.0), act, -0.05 * push_, 0.05 * nest, 0.55 * push_ + 0.05 * shake)
+	_eye(15.5, -44.5, Kit.OUCH if push_ > 0.1 else Kit.SHUT)
+
+
+static func _heave(u: float, from: float, to: float) -> float:
+	return smoothstep(from, from + 0.05, u) * (1.0 - smoothstep(to - 0.05, to, u))
+
+
+func _draw_rear() -> void:
+	var u := clampf(_tele.t / maxf(_tele.dur - PECK_LEAD, 0.05), 0.0, 1.0) if _tele != null else 1.0
+	_legs()
+	if u < 0.16:
+		# down, forward: she takes her run at it
+		var d := sin(u / 0.16 * PI * 0.5)
+		_whole(A_BODY, STAND, 0, LIFT + Vector2(3.0 * d, 3.0 * d), Kit.stretch(-0.13 * d), 0.0, 0.13 * d, -0.2 * d)
+		_eye(15.5, -60.0, Kit.ANGRY)
+		return
+	var w := (u - 0.16) / 0.84
+	var late := smoothstep(0.45, 1.0, w)
+	var shake := sin(st * 72.0) * 1.7 * late
+	_whole(A_BACK, BACK, 0, LIFT + Vector2(shake, -3.0 * late), Kit.stretch(0.13 * (1.0 - Kit.spring(w * 0.46, 2.6, 7.0)) + 0.05 * late), 0.0,
+		-0.1 * smoothstep(0.0, 0.25, w) - 0.15 * late, 0.5 * smoothstep(0.1, 0.8, w) + 0.04 * shake)
+	_eye(1.0, -62.0, Kit.ANGRY)
+
+
+func _draw_peck() -> void:
+	var w := st - PECK_LEAD
+	if w < 0.5 * REST:
+		if w < 0.0:
+			# three drawings on the way down; the fan goes off with the last
+			_legs()
+			var u := smoothstep(0.0, 0.05, st)       # (down with the blow, not after it)
+			_whole(A_PECK, DOWN, 0, LIFT + Vector2(-3.0 + 6.0 * u, -1.0 * (1.0 - u)), Kit.stretch(0.12 * (1.0 - u)), 0.0, lerpf(-0.5, 0.1, u), 0.0, true)
+			_eye(43.0, -31.0, Kit.ANGRY)
+			return
+		_legs()
+		var hit := Kit.spring(w, 5.5, 8.5)
+		# it sticks. A tug; another one, with all she has
+		var tug := 0.5 * _heave(w, 0.2, 0.31) + _heave(w, 0.35, 0.6)
+		_whole(A_PECK, DOWN, 0, LIFT + Vector2(3.0 - 6.5 * tug + sin(st * 70.0) * tug, 0.0), Vector2(1.0 + 0.16 * hit - 0.05 * tug, 1.0 - 0.18 * hit + 0.05 * tug), 0.0,
+			0.08 + 0.05 * hit - 0.14 * tug, 0.45 * hit - 0.25 * tug)
+		_eye(43.0, -31.0, Kit.OUCH)
+		return
+	# out: back on her heels, round it goes in her head, and she shakes it off
+	var b := w - 0.5 * REST
+	var ring := sin(b * 13.0) * (1.0 - smoothstep(0.24, 0.36, b))
+	var off := _heave(b, 0.26, 0.42)
+	_legs()
+	_whole(A_BODY, STAND, 0, LIFT + Vector2(-5.0 * exp(-b * 9.0) + 3.0 * ring + 3.0 * off * sin(b * 58.0), -5.0 * exp(-b * 13.0)), Kit.stretch(0.16 * Kit.spring(b, 4.0, 9.0)), 0.0,
+		-0.3 * exp(-b * 9.0) + 0.12 * ring + 0.03 * off * sin(b * 58.0), 0.0)
+	_eye(15.5, -60.0, Kit.SHUT)
+
+
+## Half way round: for these few frames she is not a narrow picture of her side but her front, in its full width.
+func _draw_front(base: Vector2, act: Vector2) -> void:
+	draw_set_transform(draw_at, 0.0, Vector2(draw_scale if mo.face >= 0.0 else -draw_scale, draw_scale))
+	_drawn_t = -9.0                      # (her perm starts from here again)
+	Kit.free = true
+	Kit.prop(self, A_PERM, 0, 0, base + Vector2(0.0, PERM_AT[STAND].y - 1.0))
+	Kit.pic(self, A_FRONT, 0, 0, base, act)
+	Kit.free = false
+	Kit.eyes_on(self, 0.0, -61.0, 17.0, 4.4, Kit.Eye.BALL, Kit.ANGRY)
+
+
+## Her tail, her perm and her body, `how` = which drawing it is. `up` = how far she lifts her tail, `sharp` = exactly so,
+## at once: nothing of the pose before is left.
+func _whole(art: Brush.Art, how: int, hand: int, base: Vector2, act: Vector2, lean: float, rot: float, up: float, sharp: bool = false) -> void:
+	var s := Kit.sq * act
+	var tilt := lean + Kit.tilt
+	var p := PERM_AT[how]
+	var q := TAIL_AT[how]
+	_loose(base + Vector2(p.x * s.x - tilt * p.y * s.y, p.y * s.y).rotated(rot), TAIL_TURN[how] + rot + up)
+	Kit.free = true                      # (they have their own way of moving)
+	Kit.prop(self, A_TAIL, 0, 0, base + Vector2(q.x * s.x - tilt * q.y * s.y, q.y * s.y).rotated(rot), Vector2.from_angle(_wag.x))
+	Kit.prop(self, A_PERM, 0, 0, _perm, Vector2.from_angle(PERM_TURN[how] + rot + (_perm.x - base.x - (p.x * s.x - tilt * p.y * s.y)) * 0.012))
+	Kit.free = sharp
+	Kit.pic(self, art, 0, hand, base, act, lean, rot)
+	Kit.free = false
+
+
+## Her perm wants to be at `at`, her tail turned by `turn`: both get there late, and too far.
+func _loose(at: Vector2, turn: float) -> void:
+	var gap := Kit.t - _drawn_t
+	_drawn_t = Kit.t
+	if preview or gap > 0.25 or gap < 0.0:
+		_perm = at
+		_perm_v = Vector2.ZERO
+		_wag = Vector2(turn, 0.0)
+		return
+	if gap == 0.0:
+		return
+	var dt := minf(gap, 0.034)
+	_perm_v += ((at - _perm) * 780.0 - _perm_v * 21.0) * dt
+	_perm += _perm_v * dt
+	_perm = at + (_perm - at).limit_length(PERM_LAG)
+	var v := _wag.y + ((turn - _wag.x) * 420.0 - _wag.y * 15.0) * dt
+	_wag = Vector2(_wag.x + v * dt, v)
 
 
 func _eye(x: float, y: float, mood: int) -> void:

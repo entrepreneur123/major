@@ -219,84 +219,268 @@ func stun(sec: float) -> void:
 
 
 # ======== LOOK ========
-# A ball of a chest with a pea of a head on it, and half shut eyes: it has seen everything.
-#   idle     the head is thrown forward, stays where it is while the body walks up to it, is thrown forward again;
-#            or it pecks: down, down, up, chews
-#   squat    flat on the floor, wings up, it gathers itself
-#   fly      wings beat fast for how little they do, the body bobs under them; it lands with its tail down
-#   pant     head back, beak open, the chest pumps, both wings on the floor
+# A ball of a chest with a pea of a head on it, and half shut eyes: it has seen everything. The head has a will of its own (_neck).
+#   idle     the head is thrown forward and stays there, over one spot of the floor, while the body walks up to it; and again.
+#            Or it pecks: takes aim, down, down, up, chews, swallows. Standing it looks here and there, in jerks
+#   squat    lower and lower, its wings come up, its rump wiggles; and up on its toes
+#   fly      two fast wings and a heavy body: every stroke lifts it, and it drops back. Before each dropping it squeezes, after it it is lighter.
+#            It comes down with its tail first, braking with all it has
+#   pant     in, slowly, chest out, head back; and all of it out at once. Slower each time; at last it shakes itself
+#   struck   rolls back like the ball it is · stunned its head goes round
 
 static var A_WALK := Brush.art(&"foes", &"pigeon")
+static var A_HEAD := Brush.art(&"foes", &"pigeon_head")
+static var A_FRONT := Brush.art(&"foes", &"pigeon_front")
 static var A_PECK := Brush.art(&"foes", &"pigeon_peck")
 static var A_FLY := Brush.art(&"foes", &"pigeon_fly")
+static var A_WING := Brush.art(&"foes", &"pigeon_wing")
 static var A_PANT := Brush.art(&"foes", &"pigeon_pant")
 static var A_MESS := Brush.art(&"foes", &"pigeon_mess")
 static var _drop_look: Callable = Callable()
+const NOD := 30.0                # px of floor from one throw of its head to the next ...
+const THROW := 0.24              # ... and this part of it is the throw; for the rest the head stands still over the floor
+const REACH := 12.5              # px between the head drawn in and thrown out (the four drawings)
+const SQUEEZE := 0.08            # s before a dropping it draws itself together
+
+var _neck: float = 0.0           # 0 head drawn in … 1 thrown forward
+var _drawn_t: float = -9.0
 
 
 func draw_body() -> void:
 	Kit.begin(self)
-	var acting := not preview and dying_t < 0.0 and stagger_t <= 0.0 and stun_t <= 0.0
-	if acting:
+	var dt := clampf(Kit.t - _drawn_t, 0.0, 0.1)
+	_drawn_t = Kit.t
+	if not preview and dying_t < 0.0 and stagger_t <= 0.0 and stun_t <= 0.0:
 		match state:
 			&"squat":
-				var u := clampf(st / (TAKE_OFF * _slow), 0.0, 1.0)
-				# down, down ... and up on its toes at the very end
-				var act := Kit.crouch(u / 0.7, 0.2) if u < 0.8 else Kit.stretch(0.22 * (u - 0.8) / 0.2)
-				Kit.pic(self, A_FLY, 0, 0, Vector2(sin(st * 60.0) * 1.2 * u, 0.0), act)
-				_eye(17.0, -40.0)
+				_draw_squat()
 				return
 			&"fly":
 				_draw_flight()
 				return
 			&"pant":
-				var puff := sin(st * 11.5)
-				var k := 1.0 - 0.35 * clampf(st / PANT, 0.0, 1.0)
-				_legs()
-				Kit.pic(self, A_PANT, 0, 0, Vector2(0.0, -1.0), Vector2(1.0 + 0.12 * puff * k, 1.0 + 0.06 * puff * k), -0.06 * puff * k)
-				_eye(0.0, -52.0, Kit.SHUT if st < PANT * 0.75 else Kit.AUTO)
+				_draw_pant()
 				return
 			&"idle":
 				if z > 6.0:
-					Kit.pic(self, A_FLY, 1, 0, Vector2.ZERO, Kit.stretch(0.1), 0.0, 0.5)
-					_eye(24.5, -40.0, Kit.OUCH)
+					_draw_tumble()
 					return
 				if _pecks and intent == &"peck":
-					_draw_peck(fposmod(_next - G.t, 0.75))
+					_draw_peck(0.75 - fposmod(_next - G.t, 0.75), dt)
 					return
-	# standing or walking
-	_legs()
-	# (walking: the head goes forward with one foot and waits for the body with the other)
-	var nod := fposmod(Kit.t * 1.1 + Kit.phase, 2.0) - 0.8
-	var fwd := mo.air[1] > 0.0 if mo.gait > 0.12 and mo.air.size() > 1 else nod > 0.0 and nod < 0.45
-	var g := Kit.gait(1.8, 0.05)
-	Kit.pic(self, A_WALK, 1 if fwd else 0, Kit.boil(2), Vector2(0.0, -g.x), Kit.breathe(0.025), Kit.recoil(self, 0.35), g.y)
-	if fwd:
-		_eye(16.0, -51.0)
+	elif z > 6.0 and dying_t < 0.0 and not preview:
+		_draw_tumble()
+		return
+	var base := Vector2.ZERO
+	var act := Vector2.ONE
+	var rot := 0.0
+	var mood := Kit.AUTO
+	var to := 0.35
+	var quick := 14.0
+	if preview:
+		act = Kit.breathe(0.025)
+	elif dying_t >= 0.0:
+		pass
+	elif stagger_t > 0.0:
+		rot = _roll(0.5)
+		base.x = 4.0 * signf(rot) * exp(-(G.t - _flinch_at) * 9.0)
+		act = Kit.stretch(-0.14 * exp(-(G.t - _flinch_at) * 12.0))
+		to = 0.0
+		quick = 40.0
+	elif stun_t > 0.0:
+		# the head goes round on a body that has sat down
+		var w := Kit.t * 3.9 + Kit.phase
+		to = 0.5 + 0.6 * sin(w)
+		base = Vector2(1.5 * cos(w), 3.0)
+		rot = 0.12 * cos(w)
+		act = Kit.stretch(-0.07 + 0.03 * sin(w * 2.0))
+		quick = 30.0
 	else:
-		_eye(3.5, -52.5)
+		var g := Kit.gait(2.2, 0.06)
+		base.y = -g.x
+		rot = g.y + _roll(0.3)
+		if mo.gait > 0.12:
+			var u := fposmod(mo.px / NOD + Kit.phase, 1.0)
+			to = -0.1 + 1.2 * (smoothstep(0.0, THROW, u) if u < THROW else 1.0 - (u - THROW) / (1.0 - THROW))
+			# (walking up or down the picture there is less to see of it)
+			to = lerpf(0.45, to, clampf(absf(mo.dir.x) * 1.4, 0.7, 1.0))
+			rot += 0.05 * (to - 0.5)
+			quick = 110.0
+		else:
+			# one jerk, and it stares; now and then it puffs itself up and lets it settle
+			var n := int(Kit.t * 1.5 + Kit.phase * 5.0)
+			to = float((n * 29 + seed_id * 7) % 4) * 0.33
+			var puff := fposmod(Kit.t * 0.19 + Kit.phase, 1.0) / 0.19
+			act = Kit.breathe(0.025)
+			if puff < 0.5:
+				act *= 1.0 + 0.09 * sin(puff / 0.5 * PI)
+				rot += 0.07 * sin(puff * 70.0) * sin(puff / 0.5 * PI)
+				to = 0.0
+	_neck = lerpf(_neck, to, 1.0 - exp(-quick * dt)) if not preview else 0.3
+	_legs()
+	if not preview and dying_t < 0.0 and absf(mo.face) < 0.6 and stagger_t <= 0.0:
+		_draw_front(base, act)
+		return
+	_stand(base, act, rot, mood)
 
 
-## Two quick ones into the floor, then the head comes up and it chews.
-func _draw_peck(left: float) -> void:
-	var u := 0.75 - left
+## Body and head: the four drawings of the head and a bit of a push between them, so that it glides.
+func _stand(base: Vector2, act: Vector2, rot: float, mood: int = Kit.AUTO) -> void:
+	Kit.pic(self, A_WALK, 0, Kit.boil(2), base, act, 0.0, rot)
+	var f := clampf(_neck, -0.1, 1.1) * 3.0
+	var i := clampi(roundi(f), 0, 3)
+	Kit.free = true
+	Kit.pic(self, A_HEAD, i, 0, base + Vector2((f - float(i)) * REACH / 3.0, 0.0), act, 0.0, rot)
+	Kit.free = false
+	_eye(3.5 + REACH / 3.0 * float(i), -52.5 + 0.5 * float(i), mood)
+
+
+## Half way round: its front in full width, for the few frames that it is that.
+func _draw_front(base: Vector2, act: Vector2) -> void:
+	draw_set_transform(draw_at, 0.0, Vector2(draw_scale if mo.face >= 0.0 else -draw_scale, draw_scale))
+	Kit.free = true
+	Kit.pic(self, A_FRONT, 0, 0, base, act)
+	Kit.free = false
+	Kit.eyes_on(self, 0.0, -53.0, 11.5, 3.9, Kit.Eye.SLEEPY)
+
+
+## The way it rolls when it was struck.
+func _roll(most: float) -> float:
+	var s := G.t - _flinch_at
+	if s > 0.9 or s < 0.0:
+		return 0.0
+	return most * (1.0 if hurt_dir.x * Kit.side >= 0.0 else -1.0) * exp(-s * 5.0) * cos(s * 10.5)
+
+
+## It draws its head back, twice into the floor with all of its body behind it, comes up, chews, and swallows.
+func _draw_peck(u: float, dt: float) -> void:
 	_legs()
-	if (u > 0.08 and u < 0.2) or (u > 0.3 and u < 0.42):
-		Kit.pic(self, A_PECK, 0, 0, Vector2(0.0, -4.0))
-		_eye(33.0, -19.5)
+	var hit := u - (0.08 if u < 0.25 else 0.3)
+	if hit >= 0.0 and hit < 0.12:
+		var way := smoothstep(-0.01, 0.045, hit)
+		var dent := 0.1 * smoothstep(0.02, 0.07, hit) * exp(-maxf(hit - 0.06, 0.0) * 18.0)
+		Kit.pic(self, A_PECK, 0, 0, Vector2(0.0, -4.0), Vector2(1.0 + dent * 0.6, 1.0 - dent), 0.0, 0.05 * way)
+		_eye(33.0, -19.5, Kit.SHUT if way > 0.9 else Kit.AUTO)
+		_neck = 1.0
+		return
+	var act := Vector2.ONE
+	var rot := 0.0
+	var to := 0.1
+	if u < 0.08:
+		act = Kit.crouch(u / 0.08, 0.08)
+		rot = -0.1 * u / 0.08
+	elif u < 0.3:
+		rot = 0.13
+		to = 0.8
+	elif u < 0.62:
+		# (chews)
+		rot = -0.08 * Kit.spring(u - 0.42, 4.0, 9.0)
+		to = 0.62 + 0.3 * sin(u * 62.0)
 	else:
-		Kit.pic(self, A_WALK, 1, 0, Vector2.ZERO, Kit.stretch(0.04 * sin(u * 50.0) if u > 0.42 else -0.05))
-		_eye(16.0, -51.0)
+		# ... and down it goes
+		act = Kit.stretch(0.09 * sin((u - 0.62) / 0.13 * PI))
+		to = 0.0
+	_neck = lerpf(_neck, to, 1.0 - exp(-48.0 * dt))
+	_stand(Vector2.ZERO, act, rot, Kit.SHUT if u > 0.62 else Kit.AUTO)
+
+
+func _draw_squat() -> void:
+	var u := clampf(st / (TAKE_OFF * _slow), 0.0, 1.0)
+	var down := Mx.ease(Mx.E.OUT_QUAD, clampf(u / 0.72, 0.0, 1.0))
+	var up := smoothstep(0.72, 1.0, u)
+	var wag := sin(pow(u, 1.5) * 15.0) * smoothstep(0.15, 0.4, u) * (1.0 - up)
+	var act := Kit.stretch(-0.24 * down * (1.0 - up) + 0.26 * up)
+	_bird(0, Vector2(2.4 * wag - 2.0 * down * (1.0 - up), 0.0), act, 0.06 * wag - 0.3 * up, lerpf(0.25, 0.85, down) + 0.3 * up, lerpf(0.2, 0.7, smoothstep(0.1, 0.8, u)) + 0.4 * up, Kit.ANGRY if u > 0.75 else Kit.AUTO)
+	_neck = 0.6
 
 
 func _draw_flight() -> void:
-	var up := int(st * 17.0) % 2 == 0
-	var rot := -0.3 * clampf(1.0 - st / 0.3, 0.0, 1.0)
-	var landing := z < HIGH - 5.0 and st > (FIRST - FALL - TAKE_OFF) * _slow
-	if landing:
-		rot = -0.45 * (1.0 - z / HIGH)
-	Kit.pic(self, A_FLY, 1 if up else 2, 0, Vector2(0.0, 2.5 if up else -2.5), Kit.stretch(-0.05 if up else 0.06), 0.0, rot)
-	_eye(24.5, -40.5, Kit.OUCH if landing else Kit.AUTO)
+	var t := (_last.t / _slow) if _last != null and not _last.fired else st / _slow + TAKE_OFF
+	var over0 := FIRST - FALL
+	var over2 := over0 + GAP * 2.0
+	var climb := 1.0 - clampf((t - TAKE_OFF) / (over0 - TAKE_OFF), 0.0, 1.0)
+	var land := clampf((t - over2) / LAND_IN, 0.0, 1.0)
+	# hard at first, harder when it brakes
+	var beats := st * 7.8 + 1.4 * (1.0 - exp(-st * 7.0)) + 2.0 * land * land
+	var near := _beat(beats)
+	var rot := -0.42 * climb * climb - 0.66 * smoothstep(0.05, 0.6, land) + 0.5 * smoothstep(0.75, 1.0, land) + 0.05
+	# (the stroke lifts it, and it hangs there until it sinks again)
+	var base := Vector2(0.0, 2.3 * sin((fposmod(beats, 1.0) - 0.12) * TAU) * smoothstep(0.0, 0.12, st))
+	var k := 0.04 * near + 0.18 * exp(-st * 16.0)
+	for i in 3:
+		var s := t - (over0 + GAP * float(i))
+		if s > -SQUEEZE and s <= 0.0:
+			k = -0.15 * smoothstep(-SQUEEZE, 0.0, s)
+		elif s > 0.0 and s < 0.13:
+			k = lerpf(-0.15, 0.17, smoothstep(0.0, 0.055, s)) * (1.0 - smoothstep(0.055, 0.13, s))
+			base.y -= 4.0 * sin(s / 0.13 * PI)
+	var mood := Kit.AUTO
+	if land > 0.0:
+		mood = Kit.OUCH
+	elif k < -0.08:
+		mood = Kit.SHUT
+	_bird(1, base, Kit.stretch(k), rot, near, _beat(beats - 0.08), mood)
+
+
+## 1 the wing is up … -0.85 down. Down is quick, up takes its time.
+static func _beat(x: float) -> float:
+	var u := fposmod(x, 1.0)
+	return lerpf(1.0, -0.85, smoothstep(0.0, 0.36, u)) if u < 0.36 else lerpf(-0.85, 1.0, smoothstep(0.36, 1.0, u))
+
+
+## Hit in the air: over and over, all of it loose.
+func _draw_tumble() -> void:
+	var s := maxf(G.t - _flinch_at, 0.0)
+	var way := 1.0 if hurt_dir.x * Kit.side >= 0.0 else -1.0
+	_bird(1, Vector2.ZERO, Kit.stretch(0.08), way * (0.4 + 2.2 * minf(s, 0.4)), 0.75 + 0.25 * sin(Kit.t * 40.0), 0.7 - 0.25 * sin(Kit.t * 40.0), Kit.OUCH)
+
+
+## Its body in one of the two drawings without wings (0 squat, 1 flight) with both of its wings on it; `near`, `far`: 1 up … -1 down.
+func _bird(f: int, base: Vector2, act: Vector2, rot: float, near: float, far: float, mood: int) -> void:
+	var s := Kit.sq * act
+	var a := Vector2(-3.5, -23.0) if f == 1 else Vector2(-8.0, -18.5)
+	var b := Vector2(7.0, -30.0) if f == 1 else Vector2(5.5, -30.0)
+	var k := 0.92 if f == 1 else 0.8
+	Kit.free = true                      # (they beat; nothing is to smooth that)
+	_wing(base + Vector2(b.x * s.x, b.y * s.y).rotated(rot), rot + 0.6, k * 0.9, far, Pal.LIGHT)
+	Kit.free = false
+	Kit.pic(self, A_FLY, f, 0, base, act, 0.0, rot)
+	var at := Kit.on(a.x, a.y)
+	if f == 1:
+		_eye(24.5, -40.5, mood)
+	else:
+		_eye(17.0, -40.0, mood)
+	Kit.free = true
+	_wing(at, rot + (0.1 if f == 1 else -0.5), k, near)
+	Kit.free = false
+
+
+func _wing(at: Vector2, rot: float, k: float, beat: float, col: Color = Color(0, 0, 0, 0)) -> void:
+	# seen from the edge it is never nothing
+	var y := beat if absf(beat) > 0.16 else (0.16 if beat >= 0.0 else -0.16)
+	Kit.pic(self, A_WING, 0, 0, at, Vector2(k * (1.12 - 0.12 * absf(beat)), k * y), 0.0, rot, col)
+
+
+func _draw_pant() -> void:
+	_legs()
+	var left := PANT - st
+	if left < 0.2:
+		# enough: it shakes itself from the rump up
+		var w := sin(st * 52.0) * sin(clampf(left / 0.2, 0.0, 1.0) * PI)
+		_neck = 0.0
+		_stand(Vector2(1.5 * w, 0.0), Vector2(1.06, 1.03), 0.13 * w, Kit.SHUT)
+		return
+	var breath := 4.9 * st - 1.25 * st * st + 0.62
+	var u := fposmod(breath, 1.0)
+	var k := 1.0 - 0.45 * clampf(st / PANT, 0.0, 1.0)
+	if u < 0.6:
+		var fill := smoothstep(0.0, 0.6, u)
+		Kit.pic(self, A_PANT, 0, 0, Vector2(0.0, -1.0), Vector2(0.95 + 0.13 * fill * k, 0.93 + 0.12 * fill * k), 0.0, -0.09 * fill * k)
+		_eye(0.0, -52.0, Kit.SHUT if st < PANT * 0.7 else Kit.AUTO)
+	else:
+		var out := (u - 0.6) / 0.4
+		Kit.pic(self, A_PANT, 1, 0, Vector2(0.0, -1.0), Kit.stretch(0.07 * k - 0.17 * k * smoothstep(0.0, 0.5, out) + 0.04 * out), 0.0, 0.05 * k * smoothstep(0.0, 0.5, out))
+		_eye(6.5, -44.0, Kit.OUCH if st < PANT * 0.7 else Kit.AUTO)
 
 
 func _eye(x: float, y: float, mood: int = Kit.AUTO) -> void:

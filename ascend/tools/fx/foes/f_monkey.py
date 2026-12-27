@@ -1,7 +1,7 @@
-"""바나나투수: a monkey who has watched too much baseball. Cap, big ears, bandy legs, a tail with a will of its own.
+"""바나나투수: a monkey who has watched too much baseball. Cap, big ears, bandy legs.
 
-His arms are not in the drawing: they are as long as he is and the game bends them (juggling, scratching, the wind-up, the
-throw, the catch). SHOULDER in monkey.gd says where they hang on, for each pose."""
+His arms and his tail are not in the drawing: the game bends them (juggling, scratching, the wind-up, the throw, the catch; the
+tail comes after whatever he does). SHOULDER and SEAT in monkey.gd say where they hang on, for each pose."""
 from foebase import *
 
 
@@ -36,33 +36,57 @@ def torso(p, pts):
 
 
 def body(f, v):
-    p = pg(108, 86, 131 + f * 5 + v)
+    """He stands about on bandy legs."""
+    p = pg(80, 86, 131 + v)
     j = [0, 1.2][v]
-    if f == 0:                                    # he stands about on bandy legs
-        limb(p, [(-8, -19), (-19, -14), (-30, -18), (-36, -29 - j), (-31, -38 - j), (-24, -35), (-27, -29)], 3.8)
-        limb(p, [(-6, -19), (-15, -12), (-9, -3)], 4.8)
-        limb(p, [(4, -19), (14, -12), (8, -3)], 4.8)
-        foot(p, -9, 0)
-        foot(p, 9, 0)
-        torso(p, [(-8, -40), (3, -41), (8.5, -32), (10 + j * .5, -22), (5, -15), (-5, -15), (-11, -21), (-11.5, -31)])
-        ln(p, [(-2, -20.5), (2.4, -19), (6, -21.5)], 2.4)
-        head(p, 0, -52, 0, v)
-    elif f == 1:                                  # the wind-up: all of him on the back leg, the other knee under his chin
-        limb(p, [(-15, -20), (-28, -16), (-38, -22), (-41, -34 - j), (-34, -41), (-29, -35), (-34, -31)], 3.8)
+    limb(p, [(-6, -19), (-15, -12), (-9, -3)], 4.8)
+    limb(p, [(4, -19), (14, -12), (8, -3)], 4.8)
+    foot(p, -9, 0)
+    foot(p, 9, 0)
+    torso(p, [(-8, -40), (3, -41), (8.5, -32), (10 + j * .5, -22), (5, -15), (-5, -15), (-11, -21), (-11.5, -31)])
+    ln(p, [(-2, -20.5), (2.4, -19), (6, -21.5)], 2.4)
+    head(p, 0, -52, 0, v)
+    return p
+
+
+def act(f, v):
+    """0 the wind-up, 1 thrown, 2 a bound: off the floor, 3 a bound: feet first to the floor, 4 down on his haunches"""
+    p = pg(108, 86, 141 + f * 5)
+    if f == 0:                                    # all of him on the back leg, the other knee under his chin
         limb(p, [(-10, -20), (-15, -11), (-11, -3)], 4.8)
         foot(p, -12, 0)
         torso(p, [(-16, -42), (-5, -43.5), (1, -35), (1, -24), (-5, -17), (-14, -17.5), (-19, -25), (-20, -35)])
-        limb(p, [(-3, -23), (13, -36 - j), (19, -19)], 4.8)
-        foot(p, 20, -15 - j, 20)
-        head(p, -9, -55, -10, v)
-    else:                                         # thrown: he hangs over the front leg, the other flies up behind
-        limb(p, [(-15, -27), (-26, -27), (-32, -36), (-28, -46 - j), (-20, -45), (-22, -38)], 3.8)
-        limb(p, [(-11, -23), (-21, -14), (-35, -16 - j)], 4.8)
-        foot(p, -38, -16 - j, 112)
+        limb(p, [(-3, -23), (13, -36), (19, -19)], 4.8)
+        foot(p, 20, -15, 20)
+        head(p, -9, -55, -10)
+    elif f == 1:                                  # he hangs over the front leg, the other flies up behind
+        limb(p, [(-11, -23), (-21, -14), (-35, -16)], 4.8)
+        foot(p, -38, -16, 112)
         limb(p, [(2, -20), (16, -17), (13, -3)], 4.8)
         foot(p, 14, 0)
         torso(p, [(0, -42), (9, -38), (11, -29), (4, -21), (-6, -17), (-15, -20), (-17, -28), (-10, -37)])
-        head(p, 12, -46, 16, v)
+        head(p, 12, -46, 16)
+    elif f == 2:                                  # stretched out, his legs are left behind
+        limb(p, [(-9, -25), (-20, -19), (-31, -17)], 4.8)
+        foot(p, -34, -18, 74)
+        limb(p, [(-5, -22), (-13, -13), (-22, -7)], 4.8)
+        foot(p, -25, -6, 62)
+        torso(p, [(1, -43), (9.5, -38), (10, -29), (3, -21), (-7, -18), (-15, -22), (-15.5, -30), (-8, -38)])
+        head(p, 14, -48, 9)
+    elif f == 3:                                  # he leans back, both feet reach for the floor
+        limb(p, [(-6, -19), (5, -20), (8, -5)], 4.8)
+        foot(p, 8, -1, -8)
+        torso(p, [(-12, -40), (-1, -41.5), (5, -33), (6, -23), (1, -15.5), (-9, -15), (-15, -21), (-16, -31)])
+        limb(p, [(-1, -19), (14, -25), (19, -9)], 4.8)
+        foot(p, 20, -4, -14)
+        head(p, -4, -52, -7)
+    else:                                         # his knees by his ears, his seat nearly on the floor
+        limb(p, [(-6, -10), (-19, -17), (-13, -3)], 4.8)
+        foot(p, -13, 0)
+        torso(p, [(-7, -31), (4, -32), (10, -23), (11.5, -12), (6, -5), (-6, -5), (-12, -12), (-11.5, -22)])
+        limb(p, [(5, -10), (19, -17), (12, -3)], 4.8)
+        foot(p, 12, 0)
+        head(p, 2, -42, 3)
     return p
 
 
@@ -80,6 +104,7 @@ def banana(f, v):
 
 
 BOOK = {
-    "monkey": (body, 3, 2, False),
+    "monkey": (body, 1, 2, False),
+    "monkey_act": (act, 5, 1, False),
     "monkey_banana": (banana, 2, 1, False),
 }
