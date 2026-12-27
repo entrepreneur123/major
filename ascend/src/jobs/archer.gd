@@ -402,7 +402,7 @@ func _init() -> void:
 	tags = "원거리 / 꿰뚫기 / 약한 몸"
 	tagline = "줄 세워 꿰뚫는다. 멈춰 서야 빨라진다."
 	glyph = "궁"
-	base_stats = {"max_hp": 84.0, "atk": 10.5, "aspd": 1.0, "move": 255.0, "def": 0.0, "crit": 0.10, "crit_dmg": 1.5}
+	base_stats = {"max_hp": 90.0, "atk": 11.0, "aspd": 1.0, "move": 255.0, "def": 0.0, "crit": 0.10, "crit_dmg": 1.5}
 	skill_label = "꿰뚫는 화살"
 	skill_icon = &"archer_pierce"
 	skill_cd = 9.0

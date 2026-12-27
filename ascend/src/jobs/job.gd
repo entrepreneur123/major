@@ -62,7 +62,7 @@ extends RefCounted
 ##   Look at it:   motion_sheet --ms=win (every frame of it) and --ms=winreal (on the real screen);
 ##                 again with --ms-awake: the awakened weapon is longer, or there are two of it.
 ##   Check it:     --tool=win_check --play --nosave --fixed --seed=1 --stage=5 --autopick=0.05 --job=<id>
-##   (None yet for: boxer, fireman, fisher, carp, magic, tamer. Without one the hero just stands there.)
+##   (Without one the hero just stands there. Every job of JobDB.PLAYABLE has one.)
 ##
 ## ---- HOW HE MOVES -----------------------------------------------------------------------------------
 ##   Nobody walks like anybody else. idle_pose() and run_pose() are the job's own, and so is everything

@@ -432,7 +432,7 @@ func _init() -> void:
 	tags = "근접 / 광역 / 느림"
 	tagline = "느리지만 넓게 찍고, 약해진 적은 바로 끝낸다."
 	glyph = "집"
-	base_stats = {"max_hp": 132.0, "atk": 10.0, "aspd": 0.92, "move": 240.0, "def": 0.16, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
+	base_stats = {"max_hp": 140.0, "atk": 10.0, "aspd": 0.92, "move": 240.0, "def": 0.20, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
 	skill_label = "내려찍기"
 	skill_icon = &"axe_slam"
 	skill_cd = SK_CD

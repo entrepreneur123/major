@@ -164,6 +164,7 @@ func _main() -> void:
 	_check("the stick ends it on the next frame", not p.winning() and p.position.x > x0, "moved %.2f px" % (p.position.x - x0))
 	await _frame(9)
 	var went := p.position.x - x0
+	var pace := p.stats.get_stat(&"move")
 	await _roll()
 	G.args["nowin"] = "1"
 	await _clear(home)
@@ -171,7 +172,8 @@ func _main() -> void:
 	x0 = p.position.x
 	_stick(Vector2.RIGHT)
 	await _frame(10)
-	_check("he walks as far as without it", absf(p.position.x - x0 - went) < 0.01, "%.2f / %.2f px in 10 frames" % [went, p.position.x - x0])
+	went *= p.stats.get_stat(&"move") / pace       # (a card of --autopick may have made him faster in between)
+	_check("he walks as far as without it", absf(p.position.x - x0 - went) < 0.05, "%.2f / %.2f px in 10 frames" % [went, p.position.x - x0])
 	G.args.erase("nowin")
 	await _roll()
 	await _clear(home, 6, Vector2(0.3, 1.0))

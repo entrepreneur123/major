@@ -19,7 +19,7 @@ const BURN := &"mage_burn"
 const BURN_MAX := 5
 const BURN_DUR := 4.0
 const BURN_TICK := 0.5
-const BURN_MULT := 0.055             # × ATK per stack per tick (5 stacks = 55 % ATK a second)
+const BURN_MULT := 0.045             # × ATK per stack per tick (5 stacks = 45 % ATK a second)
 const BURST_R := 46.0                # the burst of a small flame (× area)
 const BURST_R_BIG := 66.0
 const SPLASH := 0.5                  # the bodies around take this share of the bolt
@@ -31,7 +31,7 @@ const SK_RANGE := 440.0
 const SK_CLUSTER := 150.0
 const SK_AHEAD := 260.0
 const SK_R := 150.0
-const SK_MULT := 4.4
+const SK_MULT := 4.0
 const SK_BURN := 3
 const SK_KNOCK := 110.0
 const SK_LAUNCH := 36.0

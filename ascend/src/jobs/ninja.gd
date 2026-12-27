@@ -98,8 +98,8 @@ const TR_RECHARGE := 3.0          # 베고 바로 채우기: seconds per kill
 const TR_SMOKE_R := 120.0         # 연막
 const TR_SMOKE_STUN := 1.0
 const TR_SMOKE_CD := 5.0
-const TR_MEND := 0.003            # 표식 회복: share of max HP per pop ...
-const TR_MEND_SEC := 0.01         # ... and at most this much in one second (and out of the life-steal budget of the round)
+const TR_MEND := 0.002            # 표식 회복: share of max HP per pop ...
+const TR_MEND_SEC := 0.006        # ... and at most this much in one second (and out of the life-steal budget of the round)
 const STAR_POSE := 0.16           # the off hand's throw
 
 const CINE_DUR := 1.8
@@ -378,7 +378,7 @@ func _init() -> void:
 	tags = "근접 / 빠름 / 치명타"
 	tagline = "빠르게 베고, 표식을 터뜨린다."
 	glyph = "닌"
-	base_stats = {"max_hp": 88.0, "atk": 8.5, "aspd": 1.15, "move": 280.0, "def": 0.0, "crit": 0.15, "crit_dmg": 1.5}
+	base_stats = {"max_hp": 82.0, "atk": 8.5, "aspd": 1.15, "move": 280.0, "def": 0.0, "crit": 0.15, "crit_dmg": 1.5}
 	skill_label = "그림자 베기"
 	skill_icon = &"ninja_flurry"
 	skill_cd = 8.0
@@ -1072,8 +1072,8 @@ func traits() -> Array[Dictionary]:
 		},
 		{
 			"id": &"mend", "name": "표식 회복", "group": "방", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "표식이 터질 때마다 체력 0.3% 회복",
-			"detail": "터진 표식이 적을 맞히면 최대 체력의 0.3%를 회복한다. 1초에 1%까지.",
+			"desc": "표식이 터질 때마다 체력 0.2% 회복",
+			"detail": "터진 표식이 적을 맞히면 최대 체력의 0.2%를 회복한다. 1초에 0.6%까지.",
 		},
 	]
 
@@ -1158,9 +1158,9 @@ func awaken(p: Player) -> void:
 	s.add_base(&"aspd", 0.10)
 	s.add_base(&"crit", 0.10)
 	s.add_base(&"move", float(s.base[&"move"]) * 0.08)
-	s.add_base(&"max_hp", 20.0)
+	s.add_base(&"max_hp", 14.0)
 	p.refresh_stats()
-	p.heal(p.max_hp * 0.5, false)
+	p.heal(p.max_hp * 0.4, false)
 	_refund_left = REFUND_CAP
 	_fx_awaken_on(p)
 
