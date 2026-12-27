@@ -121,6 +121,14 @@ static func fetch(ids: Array) -> void:
 			b.asked = ResourceLoader.load_threaded_request(b.path) == OK
 
 
+static func _spare() -> bool:
+	for i in range(1, SLOTS):
+		var h: Book = _held[i]
+		if h == null or h.used == 0:
+			return true
+	return false
+
+
 static func _reading(b: Book) -> bool:
 	return b.asked and ResourceLoader.load_threaded_get_status(b.path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS
 
@@ -153,11 +161,13 @@ static func keep(ids: Array[StringName]) -> void:
 			_due.append(b)
 
 
-## Once a frame: a book that has been read gets its place, one a frame.
+## Once a frame: a book that has been read gets its place, one a frame. Only an empty place or one that keep() took
+## away: any other may be on the screen, on a page that is not drawn again. (Without a place it waits, read, for its
+## first drawing.)
 static func settle() -> void:
 	if not _due.is_empty() and not _reading(_due[-1]):
 		var b: Book = _due.pop_back()
-		if b.slot < 0:
+		if b.slot < 0 and _spare():
 			_tick += 1
 			_hold(b)
 	if not _idle.is_empty() and not _reading(_idle[-1]):

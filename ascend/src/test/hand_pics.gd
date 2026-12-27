@@ -78,6 +78,12 @@ func _look(hand: Array, n: int, tiles: bool) -> void:
 	s.queue_redraw()
 	await RenderingServer.frame_post_draw
 	_yes("hand %d: books are thrown out and loaded again in every frame: %s, %s" % [n, before, _held()], before == _held())
+	# books that were read ahead and come late (Brush.settle) must not take the place of what the page shows
+	var shown: Array = Brush._held.filter(func(b: Brush.Book) -> bool: return b != null and b.used > 0)
+	Brush._due.assign(Brush._books.values().filter(func(b: Brush.Book) -> bool: return b != null and b.slot < 0))
+	while not Brush._due.is_empty():
+		Brush.settle()
+	_yes("hand %d: a late book took the place of one that is on the screen" % n, shown.all(func(b: Brush.Book) -> bool: return b.slot >= 0))
 	var im := get_viewport().get_texture().get_image()
 	if G.args.has("hand-save"):
 		im.save_png("%s/hand_%02d.png" % [G.args["hand-save"], n])
