@@ -184,7 +184,6 @@ func think(dt: float) -> void:
 			_fall(dt)
 		&"flat":
 			if G.t >= _down_until:
-				_ready_at = G.t + tempo(TRIP_COOLDOWN)
 				set_state(&"idle")
 
 
@@ -543,6 +542,7 @@ func _on_nose(_landed: bool) -> void:
 	release_token()
 	_down_i = 0
 	_down_until = G.t + FLAT_TIME
+	_ready_at = _down_until + tempo(TRIP_COOLDOWN)      # (now: a blow may put him on his feet early)
 	add_vuln(&"heap", HEAP_VULN, FLAT_TIME)
 	pop_squash(1.35, 0.6)
 	Sfx.play(&"jump_land", 0.6, 1.25)

@@ -327,7 +327,8 @@ func _set_spent(ids: Variant) -> void:
 ## fight itself is kept (FightSave) and the run goes on from there. Where there is none to keep (the
 ## face-off, cards on the table) the round opens again from its start, and the hero comes back with the
 ## LOWER of the HP he had when it opened and now, so leaving can win nothing back.
-func save_on_leave() -> void:
+## `aside`: the fight goes on, so the file is written beside it (Save.store_run).
+func save_on_leave(aside: bool = false) -> void:
 	if not can_save():
 		return
 	var p := world.player
@@ -345,7 +346,7 @@ func save_on_leave() -> void:
 	}
 	if not fight.is_empty():             # (at the face-off the round's start has given its things already: it gives them again)
 		now.merge({"keep": p.pack_keeps(), "now": G.t, "rng": _dice()})
-	Save.patch_run(now)                  # (all in one: every store writes the file)
+	Save.patch_run(now, aside)           # (all in one: every store writes the file)
 	if G.args.has("savetest"):
 		print("SAVETEST leave stage=%d foes=%d %s" % [stage, (fight.get("foes", []) as Array).size(), _digest()])
 
@@ -826,6 +827,8 @@ func _intro() -> void:
 	_real_boss = is_boss_stage and EnemyDB.exists(EnemyDB.boss_for(stage))
 	form = _load_form()
 	waves = 1 if _real_boss else (form.waves as Array).size()
+	for w: Dictionary in form.waves:
+		EnemyDB.ready((w.units as Array).map(func(u: Dictionary) -> StringName: return u.kind))
 	_round_combo = 0
 	_fin_stage = -1
 	Sfx.play(&"boss_intro" if is_boss_stage else &"stage_start")
@@ -1066,7 +1069,7 @@ func tick(dt: float) -> void:
 			_round_combo = maxi(_round_combo, world.player.combo_hits)
 			if stage_time >= _save_t:
 				_save_t = stage_time + AUTOSAVE
-				save_on_leave()
+				save_on_leave(true)
 			_tick_fight()
 			if phase == Phase.FIGHT:
 				_tick_limit(dt)
@@ -1182,7 +1185,7 @@ func _tick_limit(dt: float) -> void:
 			Sfx.play(&"clock_tick", 0.6 if left > 3.0 else 0.9, 1.0 if left > 3.0 else 1.12)
 		return
 	var p := world.player
-	if p.dead or (left > -LIMIT_SKILL and p.act.get("kind", &"") == &"skill"):
+	if p.dead or (left > -LIMIT_SKILL and p.act.get("kind", &"") in [&"skill", &"sub"]):
 		return
 	timed_out = true
 	p.time_up()
@@ -1291,6 +1294,7 @@ func _stage_clear() -> void:
 	world.collect_orbs()
 	world.clear_enemy_projectiles()
 	world.pools.clear()                 # (nothing on the floor outlives them)
+	world.rings.clear()
 	var heal := p.max_hp * Mode.clear_heal(was_boss)
 	var got := p.heal(heal, false)
 	p.emit1(&"stage_clear", stage)

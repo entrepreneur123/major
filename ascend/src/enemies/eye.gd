@@ -49,7 +49,6 @@ func think(dt: float) -> void:
 				_stop()
 		&"wet":
 			if st >= WET_TIME:
-				_ready_at = G.t + tempo(COOLDOWN) * (0.7 if affix == &"swift" else 1.0)
 				set_state(&"idle")
 
 
@@ -146,6 +145,7 @@ func _gone_off(_landed: bool, i: int) -> void:
 	release_token()
 	_turn = -_turn
 	add_vuln(&"wet", WET_VULN, WET_TIME)
+	_ready_at = G.t + WET_TIME + tempo(COOLDOWN) * (0.7 if affix == &"swift" else 1.0)      # (now: a blow may end the wet moment early)
 	pop_squash(1.16, 0.84)
 	set_state(&"wet")
 

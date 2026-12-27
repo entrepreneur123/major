@@ -1152,7 +1152,7 @@ func _legacy_on(p: Player, which: StringName) -> void:
 
 ## The first body of a swing counts; every fifth time it gets a face.
 func _leg_pre_hit(h: Hit, e: Enemy) -> void:
-	if h.src != &"basic" or h.echo or h.swing_id == _leg_swing_id:
+	if h.src != &"basic" or h.echo or h.swing_id == _leg_swing_id or _pl.has_connected(h.swing_id):
 		return
 	_leg_swing_id = h.swing_id
 	_leg_hits += 1

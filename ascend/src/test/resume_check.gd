@@ -50,6 +50,8 @@ const ALLOW: Array[Array] = [
 	["foe\\d+\\((sniper|slinger)\\)\\._(cross|side)", "the way it walks is chosen anew as it begins to walk", "12"],
 	["foe\\d+\\(stalker\\)\\._next_at", "one that had vanished and not struck stands there again and may go at once", "012"],
 	["foe#\\.no_flinch", "(crab, roller, roly) it gets up a step sooner or later", "1"],
+	["foe#\\.(far_t|refused|_no_t)", "a step more or less out of its reach; it asks again as soon as the world has eased in", "12"],
+	["foe#\\.long_wind", "the attack it belonged to is gone", "012"],
 	["foe#\\._arrived", "one that split off another never arrived: it stands there now as then", "012"],
 	# -- looks --
 	["foe#\\.(squash|_sq_vel|_sq_seen|draw_sq|draw_at|jitter|flash|_blink_t|_blink_b|_blink_frame|_reel|_reel_vel|hurt_dir|hurt_until|last_hit|_slide_frame|_slide|_moving|shake_kind|facing|_tone_on|_tone_key|_blink_on|_force_on|_solid_until|_kb_\\w+|_run_phase|_step_len|_ring_frame|_fx_ring_at|_fx_mark_at|_lj|_lstate|_lsince|_lrun_seen|_lmoved_at|_faced_at|_own_v|_own_n)([.].*)?",
@@ -101,13 +103,13 @@ const ALLOW: Array[Array] = [
 ## anything else into the job's Player.keep / the kind's Enemy.keep.
 const OWN: Dictionary = {
 	&"archer": "_arrow _break_t _carry _lead_id _lead_pos _lead_v _node_ref _sk_dir _sk_paid _snap_t _str _tip_live _tip_off _tip_v _tip_w _twang",
-	&"axe": "_bx _by _cast_paid _from _grown _hot_from _hot_key _to _was_bow _was_el _was_ha",
+	&"axe": "_act_slam _bx _by _cast_paid _from _grown _hot_from _hot_key _to _was_bow _was_el _was_ha",
 	&"batter": "_fly _fly_seen _rest_from _rest_last _toss_from",
 	&"boxer": "_fill _rn_i _rn_more _rn_n _rn_t _sid",
 	&"carp": "_bx _by _guns _made _nails _was_bow _was_el _was_ha",
 	&"chain": "_acc_dur _acc_t0 _aim_a _aim_lock _ca _carry_a _carry_ab _carry_e _carry_eb _carry_live _carry_seen _cb _fly_b _fly_id _flying _hat_live _hat_o _hat_seen _hat_v _hit_a _hit_b _hs _lead _now _ph0 _raise0 _raise1 _raise_fall _reach _rh0 _ring _ring_i _slam_at _slam_d _swing _t_seen _touch _win_a0 _win_r0",
 	&"cook": "_big_seen _caught _flip _fly _head_was _hop _puff _puff_v _sway _sway_v _up _warm",
-	&"driver": "_bob _bob_v _car _car_grow _car_kx _car_spin _car_sq _car_tilt _catch _course _dir _from _gear _hits _kind _leg _mark_at _mark_n _nose _nose_v _pop _rides _riding _roll _run_over _steer _steer_v _still_t _tail_k _to _up_t _way_now",
+	&"driver": "_bob _bob_v _car _car_grow _car_kx _car_spin _car_sq _car_tilt _catch _course _dir _from _gear _hits _kind _leg _mark_at _mark_n _nose _nose_v _pop _rides _riding _roll _run_over _set_spin _steer _steer_v _still_t _tail_k _to _up_t _way_now",
 	&"fireman": "_dir _faced _grown _haul _jolt _shoves _slack _slack_v _slammed _step _sweep_id _swept _ticks _vx _was_bow _was_el _was_ha",
 	&"fisher": "_bend _bend_v _end _end_v _ln _ln_a _ln_at _ln_e _ln_from _ln_r _ln_t0 _ln_t1 _ln_t2 _out _saved _sway _sway_at _tip_at _up_dur _up_e _up_from _up_h _up_sid _up_t _up_to _w_was",
 	&"hacker": "_leg_act _node_ref _pre_n _swing _w_n",
@@ -119,14 +121,14 @@ const OWN: Dictionary = {
 	&"tamer": "_catch _disc _dogs _mark _mark_sid _steps _way",
 	&"bomber": "_beep_t _by _hb _hf _seen _turn _vb _vf",
 	&"brute": "_drift _fist_b _fist_f _flip _hit_seen _hover_t _plan_turn _side_now _stride _trod _walked _way _way_head _wide",
-	&"charger": "_at _close_t _cs _dir _down_at _from _fw _fx_t _glow _hd_v _hf _hit_done _hurt _len _ln _mid _pawed _plan_dir _plan_len _rot _run _seen _sn _sz _ta_v _tilt _wall",
+	&"charger": "_at _close_t _cs _dir _down_at _from _fw _fx_t _glow _hd _hd_v _hf _hit_done _hurt _len _ln _mid _pawed _plan_dir _plan_len _rot _run _seen _sn _sz _ta _ta_v _tilt _wall",
 	&"mite": "_from _seen _to _wob",
 	&"mortar": "_air _dep _down _flip _hit_seen _packing _settle _still _trod _way _way_head",
 	&"slinger": "_flee_left _load _m",
 	&"sniper": "_aim_from _aim_len _beeps _blown_at _cock _drop _fleeing _hip _leg _m _mouth _saw _up",
 	&"splitter": "_seen _wob",
 	&"stalker": "_foot _from _gone _hark _is _m _prowl_t _side _tail",
-	&"band": "_dir _goal _hold _hopping _l_hx _l_hy _l_lean _l_mx _l_my _l_sq _lead _look_at _low _mate _slap_at _snap_at rest_until",
+	&"band": "_dir _goal _hold _hopping _l_hx _l_hy _l_lean _l_mx _l_my _l_sq _lead _look_at _low _mate _slap_at _snap_at _tight rest_until",
 	&"bannerman": "_at_x _at_y _cloth _crowd _eyes _lead _lean _m _press_t _tie _top",
 	&"bulb": "_dark_at _gone _l_ax _l_ay _l_bx _l_by _l_give _l_head _l_lean _l_nod",
 	&"cactus": "_ask_at _blows _fat _grown_t _lean _next_at _tall _tip _was",
@@ -140,8 +142,8 @@ const OWN: Dictionary = {
 	&"grunt": "_dare _m _pot_a _pot_y _slip",
 	&"healer": "_air _dt _l_back _l_down _l_tilt _l_up _l_x _l_y _next_heal _next_throw _rest_from _sway _tired_at _turn_at rest_until",
 	&"hen": "_dir _drawn_t _perm _wag rest_until",
-	&"knight": "_took",
-	&"mole": "_arm _arm_to _arm_v _brow _brow_was _burst_at _crumb _gone _hat _hat_v _hit_seen _plunged",
+	&"knight": "_act_big2 _took",
+	&"mole": "_arm _arm_to _arm_v _brow _brow_was _burst_at _crumb _gone _hat _hat_v _heave _hit_seen _plunged",
 	&"monkey": "_side _ban _bound _feet _fist _has _late_at _len _p _touch _was",
 	&"pigeon": "_way _dir _drawn_t _drops _fell _from _last _mid _neck _next _pecks _rings _to",
 	&"pinwheel": "_air _ang _hit_seen _l_face _l_turn _l_x _l_y _spin _teles _wait_t _was",
@@ -153,7 +155,7 @@ const OWN: Dictionary = {
 	&"sneezer": "_dir _from _hx _hy _late_at _next_at _nx _ny _swing _swing_v _swing_x",
 	&"squid": "_air _cd_until _empty_from _empty_until _fill_at _pools _px0 _round _spit_at _tries _way",
 	&"sumo": "_arm_n _even _from _ft_n _near_t _next _nod _rock _slap_n _stride _to _tramp _was _whole",
-	&"thief": "_breath _brow _cap_h _dir _due _flop_until _flown _from _got _hang _hang_v _hang_x _head _heel_a _heel_b _late_at _look_at _next_at _pace _toe_a _toe_b _want",
+	&"thief": "_breath _brow _cap_h _cap_v _dir _due _flop_until _flown _from _got _hang _hang_v _hang_x _head _heel_a _heel_b _hit_seen _late_at _late_dt _look_at _next_at _pace _toe_a _toe_b _want",
 	&"train": "_hit_done _back _cap_t _down_i _fx_t _i _lat _late_at _line _look_t _old _run _spot _spot_from _way",
 }
 
@@ -455,6 +457,7 @@ func _five(id: String) -> void:
 	_seen_again()
 	_p.shield = maxf(_p.shield, 7.5)
 	_p.cd_skill.start(9.0)
+	_w.pools.clear()                  # (he may stand in one, and nothing hurts him in the moment after a return)
 	var run := _leave()
 	_pass(101)
 	var stay := _worth()
@@ -572,7 +575,8 @@ func _rc_pause() -> void:
 		G.bot_node.process_mode = Node.PROCESS_MODE_INHERIT
 		_run(StringName(at[0]), at[1], at[2])
 		var run := _leave()                      # (both courses begin with this one: the cards are dealt anew for every run)
-		await _course(run, {}, 0)                # (once for nothing: what a run leaves behind is then the same for both)
+		for i in 2:
+			await _course(run, {}, 0)            # (for nothing: what a run leaves behind is then the same for both)
 		var on := await _course(run, {}, 0)
 		var cut := await _course(run, on, way)
 		way += 1
@@ -719,6 +723,12 @@ func _stand(way: int) -> String:
 	Pad.stick = down[0]                          # (the thumb comes back to where it was)
 	Pad._down = down[1]
 	Pad._pressed_at = down[2]
+	# how often a white frame, or a slow moment for a near miss, may come goes by the real clock: one more after a rest is no harm,
+	# but here the two courses are to be the same
+	Feel._frame_rt += 40 * STEP
+	Feel._kill_rt += 40 * STEP
+	Feel._shave_rt += 40 * STEP
+	Feel._buzz_rt += 40 * STEP
 	return said
 
 
@@ -755,17 +765,24 @@ func _rc_old() -> void:
 		_yes(id, "round %d" % _d.stage, _d.stage == int(d.stage))
 		_yes(id, "his health (%.3f, was %.3f)" % [_p.hp / _p.max_hp, d.hp], absf(_p.hp / _p.max_hp - float(d.hp)) < 0.01)
 		var foes: Array = (d.fight as Dictionary).get("foes", [])
-		if not foes.is_empty():
+		if not foes.is_empty() and Save.RUN_VERSION > 2:          # (since the lands: that fight is not one of theirs)
+			_yes(id, "the stage opens from its start", _d.phase == Director.Phase.INTRO and _d.stage_time == 0.0)
+		elif not foes.is_empty():
 			_yes(id, "%d enemies, were %d" % [_w.alive_count(), foes.size()], _w.alive_count() == foes.size() and _d.phase == Director.Phase.FIGHT)
-			_yes(id, "the round's clock %.2f, was %.2f" % [_d.stage_time, d.fight.t], absf(_d.stage_time - float(d.fight.t)) < TOL)
+			_yes(id, "the round's clock %.2f: the two minutes of now begin here" % _d.stage_time, _d.stage_time == 0.0)
 			_yes(id, "the skill's wait %.2f, was %.2f" % [_p.cd_skill.left(), d.fight.hero.cd[0]], absf(_p.cd_skill.left() - float(d.fight.hero.cd[0])) < TOL)
 		if not (d.hand as Array).is_empty() and not d.picked:
 			_yes(id, "the cards on the table", str(_d._hand.map(func(c: Dictionary) -> String: return c.id)) == str(d.hand))
 		G.bot_node.set("_idle", false)
-		await _on_to(func() -> bool: return _d.phase == Director.Phase.FIGHT and _d.stage_time > float((d.fight as Dictionary).get("t", 0.0)) + 2.0)
+		await _on_to(func() -> bool: return _d.phase == Director.Phase.FIGHT and _d.stage_time > 2.0)
 		_yes(id, "and it is played on", _d.phase == Director.Phase.FIGHT or _p.dead)
 		var again := _leave()
 		_yes(id, "left again, it is taken up again", _p.dead or _reload(again))
+	var late: Dictionary = (old[0][1] as Dictionary).duplicate(true)
+	late.fight.t = 130.0
+	_yes("a round of 130 s, from before the limit", "it is taken up", _reload(late))
+	_go(60)
+	_yes("a round of 130 s, from before the limit", "and is not over at once (%s, %.0f s left)" % [Director.Phase.keys()[_d.phase], _d.time_left()], not _p.dead and _d.time_left() > 115.0)
 	var broken: Dictionary = (old[0][1] as Dictionary).duplicate(true)
 	broken.fight.foes[0].kind = "gone_kind"
 	_yes("broken fight", "the round opens from its start", _reload(broken) and _d.phase == Director.Phase.INTRO)
@@ -861,7 +878,8 @@ func _rc_second() -> void:
 			if k.begins_with("round._hand") or k.begins_with("round.start_") or k.begins_with("hero._go.") or k in ["hero._foot_rt", "hero._mo.ready"]:
 				d.was.erase(k)
 				now.erase(k)
-		_same(d.id, d.was, now, 0)
+		# (the world eases in on the real clock: on a busy machine a step or two of it are over before this looks)
+		_same(d.id, d.was, now, 0 if is_equal_approx(_d.stage_time, float(d.was.get("round.stage_time", -1.0))) else 1)
 	else:
 		_yes(d.id, "the clock was at %.2f, now %.2f" % [d.t, _d.stage_time], _d.stage_time <= d.t and d.t - _d.stage_time <= Director.AUTOSAVE + STEP)
 	G.ui._resume_t = -1.0
@@ -883,6 +901,7 @@ func _snap() -> Dictionary:
 	for b: Dictionary in _p.buffs:
 		if b.until > G.t:
 			_put(d, "chip.%s" % b.id, {"until": b.until, "stacks": b.stacks, "dur": b.dur, "glyph": b.glyph}, 0)
+	FightSave.begin(G.t)                         # (where there is no fight to pack, what is left of a time still counts from now)
 	FightSave.pack(_d)                           # (it numbers the enemies for what the cards remember of them)
 	var keeps := _p.pack_keeps()
 	for k: String in keeps:

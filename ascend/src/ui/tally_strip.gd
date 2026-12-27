@@ -130,6 +130,10 @@ func touch(index: int, pos: Vector2, pressed: bool) -> bool:
 	return true
 
 
+func holds(index: int) -> bool:
+	return index >= 0 and index == _finger
+
+
 func drag(index: int, pos: Vector2) -> bool:
 	if index != _finger:
 		return false

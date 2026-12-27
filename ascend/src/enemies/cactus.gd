@@ -181,7 +181,7 @@ func on_flinch() -> void:
 
 func stun(sec: float) -> void:
 	super.stun(sec)
-	if stun_t > 0.0:
+	if stun_t > 0.0 and telegraphs.is_empty():
 		_let_out()
 
 

@@ -221,7 +221,7 @@ func draw_body() -> void:
 	var now := G.rt if preview else G.t
 	var dt := clampf(now - _look_at, 0.0, 0.05) if _look_at >= 0.0 else 0.0
 	_look_at = now
-	var u := clampf(st / maxf(CAST_TIME * windup_mul(), 0.45), 0.0, 1.0)
+	var u := clampf(st / wind_of(CAST_TIME), 0.0, 1.0)
 	# --- the pose: how tall, how far bent, where the staff is ---
 	var step := Kit.gait(2.0, 0.05)
 	var eye := Kit.AUTO
@@ -352,7 +352,7 @@ func _mutter(at: Vector2, hot: bool, u: float) -> void:
 
 func draw_glow(ci: CanvasItem) -> void:
 	if state == &"cast" and dying_t < 0.0:
-		var f := clampf(st / CAST_TIME, 0.0, 1.0)
+		var f := clampf(st / wind_of(CAST_TIME), 0.0, 1.0)
 		Ink.glow(ci, Vector2(-36.0 * float(facing), -112.0) * draw_scale, 26.0 + 30.0 * f, Pal.a(Pal.DANGER, 0.35 + 0.4 * f))
 
 

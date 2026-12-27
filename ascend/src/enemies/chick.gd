@@ -89,12 +89,11 @@ func think(dt: float) -> void:
 			vz = 0.0
 			if u >= 1.0 and _tele == null:
 				z = 0.0
-				rest_until = G.t + REST
+				rest_until = G.t + REST + tempo(COOLDOWN) + float(seed_id % 7) * 0.08      # (now: a blow may end the rest early)
 				set_state(&"rest")
 		&"rest":
 			go(Vector2(cos(st * 9.0) * facing, sin(st * 9.0) * 0.6) * 30.0, dt)
 			if st >= REST:
-				rest_until = G.t + tempo(COOLDOWN) + float(seed_id % 7) * 0.08
 				set_state(&"idle")
 		&"egg":
 			set_state(&"idle")
@@ -141,7 +140,8 @@ func on_flinch() -> void:
 
 func stun(sec: float) -> void:
 	super.stun(sec)
-	on_flinch()
+	if state == &"idle":
+		on_flinch()
 
 
 func on_death(_h: Hit) -> void:

@@ -318,11 +318,16 @@ func owed(kind: StringName) -> float:
 
 ## Is this the first body that swing meets? (An arrow or a bolt still flies through bodies when the next one has struck.)
 func connects(swing: int) -> bool:
-	if connected_swing == swing or _connected.has(swing):
+	if has_connected(swing):
 		return false
 	connected_swing = swing
 	_connected[posmod(swing, _connected.size())] = swing
 	return true
+
+
+## Has that swing met a body already?
+func has_connected(swing: int) -> bool:
+	return connected_swing == swing or _connected.has(swing)
 
 
 ## The share (0..1) of the running cast that has not struck yet.

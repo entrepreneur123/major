@@ -44,7 +44,7 @@ const DATA := {
 	&"chick": {"name": "삐약이", "hint": "", "script": "res://src/enemies/chick.gd", "hp": 7.0, "dmg": 3.0, "speed": 190.0, "min_stage": 99, "weight": 0.0, "cap": 99, "role": &"front", "made": &"rag"},
 	&"shaman": {"name": "중얼중얼", "hint": "발밑에 원이 뜨면 멈추지 마라. 먼저 잡아라", "script": "res://src/enemies/shaman.gd", "hp": 32.0, "dmg": 8.0, "speed": 80.0, "min_stage": 11, "weight": 1.5, "cap": 2, "role": &"ranged", "made": &"rag", "ranged": true, "leash": 70.0, "top": -398.0, "marks": {&"circle": &"curse"}},
 	&"crab": {"name": "옆집꽃게", "hint": "양옆이 위험하다. 위나 아래에서 쳐라", "script": "res://src/enemies/crab.gd", "hp": 52.0, "dmg": 10.0, "speed": 120.0, "min_stage": 11, "weight": 1.5, "cap": 3, "role": &"front", "made": &"hard", "top": -408.0, "tall": 1.35, "marks": {&"lane": &"dashes"}},
-	&"drummer": {"name": "윗집쿵쾅이", "hint": "한 번 울리면 나갔다가, 바로 안으로 들어와라", "script": "res://src/enemies/drummer.gd", "hp": 62.0, "dmg": 9.0, "speed": 75.0, "min_stage": 12, "weight": 1.2, "cap": 2, "role": &"front", "made": &"big", "marks": {&"circle": &"rim"}},
+	&"drummer": {"name": "윗집쿵쾅이", "hint": "원에서 나갔다가, 쿵 하면 바로 안으로 들어와라", "script": "res://src/enemies/drummer.gd", "hp": 62.0, "dmg": 9.0, "speed": 75.0, "min_stage": 12, "weight": 1.2, "cap": 2, "role": &"front", "made": &"big", "marks": {&"circle": &"rim"}},
 	# --- rounds 13-18 ---
 	&"sniper": {"name": "꺽다리", "hint": "붉은 선이 멈추면 선 밖으로 비켜라", "script": "res://src/enemies/sniper.gd", "hp": 24.0, "dmg": 15.0, "speed": 95.0, "min_stage": 13, "weight": 1.2, "cap": 2, "role": &"ranged", "made": &"rag", "ranged": true, "leash": 90.0, "top": -275.0, "tall": 1.45, "marks": {&"lane": &"sight"}},
 	&"thief": {"name": "좀도둑", "hint": "스킬을 훔쳐 달아난다. 잡으면 돌려받는다", "script": "res://src/enemies/thief.gd", "hp": 34.0, "dmg": 3.0, "speed": 185.0, "min_stage": 13, "weight": 1.2, "cap": 2, "role": &"special", "made": &"rag"},
@@ -55,13 +55,13 @@ const DATA := {
 	&"mole": {"name": "땅굴김씨", "hint": "땅속으로 오면 계속 걸어라. 나온 뒤에 친다", "script": "res://src/enemies/mole.gd", "hp": 40.0, "dmg": 10.0, "speed": 130.0, "min_stage": 16, "weight": 1.2, "cap": 3, "role": &"special", "made": &"rag", "marks": {&"circle": &"ticks"}},
 	&"bannerman": {"name": "응원단장", "hint": "깃발 곁의 적은 빨라지고 버틴다. 단장부터", "script": "res://src/enemies/bannerman.gd", "hp": 58.0, "dmg": 8.0, "speed": 95.0, "min_stage": 17, "weight": 0.8, "cap": 1, "role": &"front", "made": &"rag", "top": -270.0, "tall": 2.20, "marks": {&"fan": &"spine"}},
 	&"cloud": {"name": "심술구름", "hint": "벼락은 서 있던 자리에 친다. 한쪽으로 쭉 걸어라", "script": "res://src/enemies/cloud.gd", "hp": 34.0, "dmg": 8.0, "speed": 70.0, "min_stage": 17, "weight": 1.2, "cap": 2, "role": &"ranged", "made": &"soft", "ranged": true, "leash": 160.0, "marks": {&"circle": &"target"}},
-	&"brute": {"name": "큰형님", "hint": "내려찍으면 멀리 달아나라. 충격파가 퍼진다", "more": "밀리지 않고 버틴다. 기절도 절반만 한다", "script": "res://src/enemies/brute.gd", "hp": 150.0, "dmg": 16.0, "speed": 70.0, "min_stage": 18, "weight": 0.6, "cap": 1, "role": &"front", "made": &"big", "top": -262.0, "marks": {&"circle": &"rim", &"fan": &"twin"}},
+	&"brute": {"name": "큰형님", "hint": "내려찍으면 멀리 달아나라. 충격파가 퍼진다", "more": "밀리지 않고 버틴다. 기절도 절반만 한다. 공격 준비는 6초에 한 번만 끊긴다", "script": "res://src/enemies/brute.gd", "hp": 150.0, "dmg": 16.0, "speed": 70.0, "min_stage": 18, "weight": 0.6, "cap": 1, "role": &"front", "made": &"big", "top": -262.0, "marks": {&"circle": &"rim", &"fan": &"twin"}},
 	# --- rounds 19-24 ---
 	&"squid": {"name": "먹통문어", "hint": "먹물이 고인 곳은 밟지 마라", "script": "res://src/enemies/squid.gd", "hp": 40.0, "dmg": 8.0, "speed": 75.0, "min_stage": 19, "weight": 1.2, "cap": 2, "role": &"ranged", "made": &"soft", "ranged": true, "leash": 110.0, "marks": {&"circle": &"splash"}},
 	&"healer": {"name": "약장수", "hint": "다친 적을 고쳐 준다. 제일 먼저 잡아라", "script": "res://src/enemies/healer.gd", "hp": 36.0, "dmg": 5.0, "speed": 120.0, "min_stage": 19, "weight": 1.0, "cap": 1, "role": &"ranged", "made": &"rag", "ranged": true, "leash": 200.0, "top": -402.0, "tall": 1.32},
 	&"pinwheel": {"name": "바람개비", "hint": "십자가 돌아간다. 빈칸에서 빈칸으로", "script": "res://src/enemies/pinwheel.gd", "hp": 54.0, "dmg": 10.0, "speed": 80.0, "min_stage": 20, "weight": 1.2, "cap": 2, "role": &"front", "made": &"rag"},
 	&"bulb": {"name": "깜빡전구", "hint": "불이 켜지면 떨어져라. 꺼지면 친다", "script": "res://src/enemies/bulb.gd", "hp": 36.0, "dmg": 10.0, "speed": 110.0, "min_stage": 20, "weight": 1.2, "cap": 3, "role": &"special", "made": &"hard"},
-	&"sumo": {"name": "씨름꾼", "hint": "코앞에 서지 마라. 잡히면 내던져진다", "more": "밀리지 않고 버틴다. 기절도 절반쯤만 한다", "script": "res://src/enemies/sumo.gd", "hp": 135.0, "dmg": 12.0, "speed": 80.0, "min_stage": 21, "weight": 0.8, "cap": 1, "role": &"front", "made": &"big"},
+	&"sumo": {"name": "씨름꾼", "hint": "코앞에 서지 마라. 잡히면 내던져진다", "more": "밀리지 않고 버틴다. 기절도 절반쯤만 한다. 공격 준비는 6초에 한 번만 끊긴다", "script": "res://src/enemies/sumo.gd", "hp": 135.0, "dmg": 12.0, "speed": 80.0, "min_stage": 21, "weight": 0.8, "cap": 1, "role": &"front", "made": &"big"},
 	&"train": {"name": "기차놀이", "hint": "줄지어 달린다. 맨 앞이 가는 길에서 비켜라", "script": "res://src/enemies/train.gd", "hp": 22.0, "dmg": 8.0, "speed": 115.0, "min_stage": 22, "weight": 1.2, "cap": 5, "role": &"special", "made": &"rag", "charge": true, "marks": {&"lane": &"chevrons"}},
 	&"eye": {"name": "뭘봐", "hint": "눈길이 훑고 지나간다. 지나간 자리로 들어가라", "script": "res://src/enemies/eye.gd", "hp": 58.0, "dmg": 10.0, "speed": 60.0, "min_stage": 23, "weight": 1.0, "cap": 2, "role": &"ranged", "made": &"soft", "ranged": true, "leash": 150.0},
 	&"monkey": {"name": "바나나투수", "hint": "던진 바나나는 돌아온다. 돌아올 때까지 비켜 있어라", "script": "res://src/enemies/monkey.gd", "hp": 34.0, "dmg": 9.0, "speed": 120.0, "min_stage": 23, "weight": 1.2, "cap": 2, "role": &"ranged", "made": &"rag", "ranged": true, "leash": 130.0, "marks": {&"lane": &"dashes"}},
@@ -117,6 +117,36 @@ static func mark(kind: StringName, shape: StringName) -> StringName:
 	return (DATA[kind].get("marks", {}) as Dictionary).get(shape, &"") if DATA.has(kind) else &""
 
 
+## AHEAD OF THE FIGHT: a kind that comes for the first time has its script read and compiled, and that is a hitch. So the UI asks for
+## one while a page stands still (warm), and what a round needs is there before it begins (ready).
+const BROOD := {&"splitter": &"mite", &"hen": &"chick"}      # these bring others with them
+
+
+## Loads one that is not loaded yet, those of the first `round` rounds before the others. False: there is none left.
+static func warm(round: int = 1) -> bool:
+	var other := &""
+	for kind: StringName in DATA:
+		var d: Dictionary = DATA[kind]
+		if _cache.has(d.script) or d.get("boss", false):
+			continue
+		if int(d.min_stage) <= round:
+			_script(kind)
+			return true
+		if other == &"":
+			other = kind
+	if other != &"":
+		_script(other)
+	return other != &""
+
+
+static func ready(kinds: Array) -> void:
+	for kind: StringName in kinds:
+		if DATA.has(kind):
+			_script(kind)
+			if BROOD.has(kind):
+				_script(BROOD[kind])
+
+
 static func exists(kind: StringName) -> bool:
 	return DATA.has(kind) and ResourceLoader.exists(DATA[kind].script)
 
@@ -126,18 +156,23 @@ static func create(kind: StringName) -> Enemy:
 	if not DATA.has(kind):
 		push_error("EnemyDB: unknown enemy '%s'" % kind)
 		return null
+	var scr := _script(kind)
+	return scr.new() as Enemy if scr != null else null
+
+
+static func _script(kind: StringName) -> GDScript:
 	var path: String = DATA[kind].script
 	if not _cache.has(path):
+		var loaded: GDScript = null
 		if not ResourceLoader.exists(path):
 			push_warning("EnemyDB: script missing for '%s' (%s)" % [kind, path])
-			return null
-		var loaded := load(path) as GDScript
-		if loaded == null or not loaded.can_instantiate():
-			push_error("EnemyDB: script for '%s' failed to load" % kind)
-			return null
+		else:
+			loaded = load(path) as GDScript
+			if loaded == null or not loaded.can_instantiate():
+				push_error("EnemyDB: script for '%s' failed to load" % kind)
+				loaded = null
 		_cache[path] = loaded
-	var scr: GDScript = _cache[path]
-	return scr.new() as Enemy
+	return _cache[path]
 
 
 ## A detached enemy node for UI previews ("새로운 적" banner, bestiary): it draws its body in an

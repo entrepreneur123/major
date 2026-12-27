@@ -48,6 +48,7 @@ var _resume_dur: float = RESUME_RAMP
 var _pending_banner: Dictionary = {}
 var _pending_at: float = -1.0
 var _last_rt: float = 0.0
+const RUN_LOST := "저장된 진행을 불러오지 못했습니다"
 var _safe_seen := Rect2i()          # the display's safe area at the last measure() (mobile)
 var _safe_poll: float = 0.0
 var _run_best: int = -1             # the mode's best round when this run started (the result page's 신기록)
@@ -208,6 +209,9 @@ func open_title() -> void:
 	_show_play_ui(false)
 	s.call("setup")
 	show_screen(s)
+	if Save.run_lost:
+		Save.run_lost = false
+		s.call("say", RUN_LOST)
 
 
 ## A NEW run, in the mode chosen on the home screen (a saved run is replaced).
@@ -234,7 +238,7 @@ func resume_game() -> void:
 	G.dir.to_title()
 	open_title()
 	if screen != null:
-		screen.call("say", "저장된 진행을 불러오지 못했습니다")
+		screen.call("say", RUN_LOST)
 
 
 ## 저장하고 나가기 (pause): keep the run, back to the home screen.
@@ -242,6 +246,8 @@ func save_and_quit() -> void:
 	if G.dir != null:
 		G.dir.save_on_leave()
 	go_title()
+	if not Save.run_stored and Save.has_run() and screen != null:
+		screen.call("say", "저장 공간이 부족해 진행을 저장하지 못했습니다")
 
 
 func open_codex(tab: int = 0) -> void:
@@ -396,6 +402,7 @@ func on_focus_gained() -> void:
 func on_focus_lost() -> void:
 	_release()
 	if screen != null:
+		_top().release_all()
 		screen.release_all()
 	if playing() and not G.bot:
 		open_pause()
@@ -404,6 +411,8 @@ func on_focus_lost() -> void:
 # --- frame ------------------------------------------------------------------------------------------------------
 
 ## False in test runs that must not be slowed (headless, --fast): see _process.
+var _kinds_left: bool = true
+var _kind_at: float = 0.0
 var _lazy_ok: bool = DisplayServer.get_name() != "headless" and G.fast <= 1
 
 
@@ -435,6 +444,10 @@ func _process(delta: float) -> void:
 	var still := screen != null and _lazy_ok
 	if OS.low_processor_usage_mode != still:
 		OS.low_processor_usage_mode = still
+	# ... and nobody sees a frame that takes long then: the enemies to come are loaded, one of them a few times a second
+	if _kinds_left and screen != null and not screen.live and screen.t > screen.anim_until + 0.4 and G.rt >= _kind_at:
+		_kind_at = G.rt + 0.2
+		_kinds_left = EnemyDB.warm(G.dir.stage + 3 if G.dir != null else 3)
 	if Pad.take(&"pause", 0.3):
 		on_back()
 	var play_ui := hud != null and hud.visible
@@ -458,7 +471,12 @@ func _process(delta: float) -> void:
 func _input(ev: InputEvent) -> void:
 	if ev is InputEventScreenTouch:
 		var e := ev as InputEventScreenTouch
-		if screen != null:
+		if e.canceled and not e.pressed and (screen != null or tally.holds(e.index)):
+			# the phone has taken the finger (a swipe home, a window of its own): nothing was meant by it
+			if screen != null:
+				_top().release_all()
+			tally.let_go()
+		elif screen != null:
 			_top().touch(e.index, e.position, e.pressed)
 		elif e.pressed and hud != null and hud.visible and playing() and bool(hud.call("pause_hit", e.position)):
 			Sfx.play(&"ui_tap", 0.6)

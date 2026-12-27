@@ -85,7 +85,8 @@ func _think_idle(dt: float) -> void:
 		# a hero who hugs it denies the run-up: after a while it rams from wherever it stands
 		_close_t = _close_t + dt if d < RUN_MIN else maxf(0.0, _close_t - dt)
 		var near := RUN_MIN if _close_t < IMPATIENT else 0.0
-		if d >= near and d <= RUN_MAX and _view(VIEW_MARGIN).has_point(position):
+		# (then also from below him, where there is no more room in the picture)
+		if d >= near and d <= RUN_MAX and (near == 0.0 or _view(VIEW_MARGIN).has_point(position)):
 			# the lane crosses where he is going
 			var ahead := pl.position + (pl.vel * (PAW_TIME * LEAD * smart())).limit_length(LEAD_MAX)
 			var av := ahead - position

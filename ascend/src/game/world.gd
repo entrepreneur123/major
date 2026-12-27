@@ -1058,8 +1058,11 @@ func request_token(e: Enemy, ranged: bool, charge: bool) -> bool:
 		e.no_token_until = maxf(e.no_token_until, G.t + GATE_RETRY)
 		_bid_at = -99.0              # its bid is void: the next one that asks sets the mark
 		ask_stats[7] += 1
+		e.refused += 1
 		return false
 	ask_stats[8] += 1
+	e.long_wind = e.refused >= Enemy.REFUSED_MAX
+	e.refused = 0
 	e.token = true
 	e.token_ranged = ranged
 	e.token_charge = charge
@@ -1481,7 +1484,7 @@ func _air_mark(ci: CanvasItem, at: Vector2, body_r: float, h: float) -> void:
 ## A shockwave: the leading edge is the line that hurts; the band behind it is where it has been.
 func _draw_ring(ci: CanvasItem, ring: Dictionary) -> void:
 	var r: float = ring.r
-	var fade := clampf((float(ring.r_max) - r) / 70.0, 0.0, 1.0)
+	var fade := clampf((float(ring.r_max) - r) / 22.0, 0.0, 1.0)      # (it hurts to its very end: it has to be seen that far)
 	if fade <= 0.0 or r <= 1.0:
 		return
 	Telegraph.paint_ring(ci, ring.pos, r, float(ring.width), fade)

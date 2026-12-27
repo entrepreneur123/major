@@ -289,10 +289,25 @@ func has_run() -> bool:
 	return not run.is_empty()
 
 
+## There was a run on the disk and nothing can be made of it (cut off by a power loss, written by a newer game): the home screen says so.
+var run_lost: bool = false
+
+
 func _load_run() -> void:
+	_wait_run()
+	run_lost = false
+	for name: String in [RUN_PATH, RUN_PATH + TMP]:      # (the second: whole, but the power went before it took its name)
+		_take_run(name)
+		if not run.is_empty():
+			run_lost = false
+			return
+		run_lost = run_lost or FileAccess.file_exists(name)
+
+
+func _take_run(name: String) -> void:
 	run = {}
 	var cf := ConfigFile.new()
-	if cf.load(RUN_PATH) != OK:
+	if cf.load(name) != OK:
 		return
 	var d := _dict(cf.get_value("run", "data", {}))
 	var v := int(d.get("v", 0))
@@ -305,21 +320,48 @@ func _load_run() -> void:
 	run = d
 
 
+var run_stored: bool = true            # the last write of the run is on the disk
+
+
+## Writing the file takes a few ms, and in the middle of a fight that is a lost frame: every few seconds, on a slow phone. So the
+## autosave (`aside`) hands a copy of the run to another thread. Never two at once, and whoever stores, clears or reads waits for it.
+var _writing: int = -1                 # its task
+var _written: bool = true              # what came of it (read after the wait only)
+
+
+func _wait_run() -> void:
+	if _writing >= 0:
+		WorkerThreadPool.wait_for_task_completion(_writing)
+		_writing = -1
+		run_stored = _written
+
+
+func _exit_tree() -> void:
+	_wait_run()
+
+
 ## Store the run's checkpoint (the Director builds `data`).
-func store_run(data: Dictionary) -> void:
+func store_run(data: Dictionary, aside: bool = false) -> void:
 	if _no_io():
 		return
+	if aside and _writing >= 0 and not WorkerThreadPool.is_task_completed(_writing):
+		run = data                             # (a slow disk: the next one, in a few seconds, has it all)
+		return
+	_wait_run()
 	data["v"] = RUN_VERSION
 	data["at"] = int(Time.get_unix_time_from_system())
 	run = data
 	var cf := ConfigFile.new()
-	cf.set_value("run", "data", data)
-	_save(cf, RUN_PATH)
+	cf.set_value("run", "data", data.duplicate(true) if aside else data)
+	if aside:
+		_writing = WorkerThreadPool.add_task(func() -> void: _written = _save(cf, RUN_PATH))
+		return
+	run_stored = _save(cf, RUN_PATH)
 	flush()
 
 
 ## Change a few fields of the stored run (the hero's HP when the app is left mid-fight).
-func patch_run(fields: Dictionary) -> void:
+func patch_run(fields: Dictionary, aside: bool = false) -> void:
 	if run.is_empty():
 		return
 	var changed := false
@@ -328,14 +370,17 @@ func patch_run(fields: Dictionary) -> void:
 			run[k] = fields[k]
 			changed = true
 	if changed:
-		store_run(run)
+		store_run(run, aside)
 
 
 func clear_run() -> void:
-	if run.is_empty() and not FileAccess.file_exists(RUN_PATH):
+	_wait_run()
+	if run.is_empty() and not FileAccess.file_exists(RUN_PATH) and not FileAccess.file_exists(RUN_PATH + TMP):
 		return
 	run = {}
+	run_lost = false
 	if _no_io():
 		return
-	if FileAccess.file_exists(RUN_PATH):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(RUN_PATH))
+	for name: String in [RUN_PATH, RUN_PATH + TMP]:
+		if FileAccess.file_exists(name):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(name))

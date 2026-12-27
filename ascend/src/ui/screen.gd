@@ -92,6 +92,15 @@ func wash(k: float = 1.0) -> void:
 
 # --- input ------------------------------------------------------------------------------------------------
 
+## THE SECOND TAP OF A DOUBLE TAP is not meant for what the first one uncovered (닫기 of a sheet lies over 선택, 계속, 다시 하기):
+## so soon and so near, only the very button that has just fired takes it. Shared by all pages, for the first tap may have opened one.
+const TWICE := 0.35
+const TWICE_NEAR := 70.0
+static var _fired: int = 0
+static var _fired_rt: float = 0.0
+static var _fired_at: Vector2 = Vector2.ZERO
+
+
 ## Buttons: press on touch-down, fire on release over the same button. A touch-down on nothing goes
 ## to tapped(). While a button is held, or before `lock_until`, new touches are ignored whole — and a
 ## finger that was already down when the screen opened never reaches it (its release has no press).
@@ -99,9 +108,12 @@ func touch(index: int, pos: Vector2, pressed: bool) -> void:
 	if pressed:
 		if _down_btn != null or t < lock_until:
 			return
+		var second := _fired != 0 and G.rt - _fired_rt < TWICE and pos.distance_to(_fired_at) < TWICE_NEAR
 		for b in buttons:
 			if not b.hit(pos):
 				continue
+			if second and b.get_instance_id() != _fired:
+				return
 			if not b.enabled:
 				b.deny()
 				Sfx.play(&"ui_deny", 0.6)
@@ -114,7 +126,8 @@ func touch(index: int, pos: Vector2, pressed: bool) -> void:
 			Sfx.play(&"ui_tap", 0.6)
 			queue_redraw()
 			return
-		tapped(pos)
+		if not second:
+			tapped(pos)
 	elif index == _down_index and _down_btn != null:
 		var b2 := _down_btn
 		_down_btn = null
@@ -123,6 +136,9 @@ func touch(index: int, pos: Vector2, pressed: bool) -> void:
 		b2.release(fire)
 		queue_redraw()
 		if fire:
+			_fired = b2.get_instance_id()
+			_fired_rt = G.rt
+			_fired_at = pos
 			pressed_button(b2.id)
 
 

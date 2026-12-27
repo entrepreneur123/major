@@ -518,7 +518,7 @@ static func _drop_draw(pr: Projectile) -> void:
 
 # ---- a run left and taken up again (Enemy.keep) ----
 
-const KEPT: Array[StringName] = [&"_way", &"_pecks"]
+const KEPT: Array[StringName] = [&"_way", &"_pecks", &"_away"]
 const KEPT_T: Array[StringName] = [&"rest_until", &"_next"]            # (moments)
 
 

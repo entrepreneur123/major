@@ -145,23 +145,27 @@ func _end() -> void:
 func _jobs() -> void:
 	for job in JobDB.playable():
 		for button: StringName in [&"skill", &"sub"]:
+			# (the second button is a legacy's: one that goes off with somebody on the screen)
+			G.args["grant"] = "" if button == &"skill" else ("legacy:magic:rabbit" if job != &"magic" else "legacy:tamer:pack")
 			await _run(job)
+			G.args.erase("grant")
 			_p.cancel_action()
 			_p.cd_skill.reset()
 			_p.cd_sub.reset()
 			await _frames(2)
 			Pad.press(button)
 			var tries := 0
-			while _p.act.get("kind", &"") != &"skill" and tries < 90:
+			while _p.act.get("kind", &"") != button and tries < 90:
 				await get_tree().process_frame
 				tries += 1
 			Pad.release(button)
-			var acting: bool = _p.act.get("kind", &"") == &"skill"
+			var acting: bool = _p.act.get("kind", &"") == button
+			_yes("%s/%s" % [job, button], "a cast is under way", acting)
 			await _frames(6)
 			var id := "%s/%s" % [job, button]
 			_d.stage_time = Director.ROUND_LIMIT - 0.01
 			var sec := await _until_over(6.0)
-			_yes(id, "over in time (%.2f s, skill %s)" % [sec, acting], _d.phase == Director.Phase.DEAD and _p.dead and sec <= Director.LIMIT_SKILL + 0.1)
+			_yes(id, "over in time (%.2f s, skill of %.2f s)" % [sec, float(_p.act.get("dur", 0.0))], _d.phase == Director.Phase.DEAD and _p.dead and sec <= Director.LIMIT_SKILL + 0.1)
 			_yes(id, "no action goes on", not _p.acting())
 			var at := _p.position
 			var rt := G.rt

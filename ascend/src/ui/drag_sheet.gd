@@ -8,6 +8,7 @@ extends Control
 ##   UiScreen.touch / tapped / drag / tick              → let_go / grab / drag / run
 
 const DRAG := 12.0                    # a finger that went further than this drags, it does not tap
+const HELD := 0.06                    # s: a finger that stood still for this long before it left lets go of it where it is
 const SLOW := 4.2                     # how soon a sheet that was let go comes to rest
 
 var x: float = 0.0                    # how far down he is, px
@@ -17,6 +18,8 @@ var _finger: int = -1
 var _from := Vector2.ZERO
 var _last: float = 0.0
 var _far: bool = false
+var _ran: bool = false                # it was running when the finger came down: that finger stops it, it taps nothing
+var _rest: float = 0.0                # s the finger that holds it has not moved
 var _face: Face = null
 
 
@@ -70,7 +73,9 @@ func _put(to: float) -> void:
 func grab(index: int, pos: Vector2) -> bool:
 	if _finger >= 0 or not Rect2(position, size).has_point(pos):
 		return false
+	_ran = absf(_v) > 40.0
 	_v = 0.0
+	_rest = 0.0
 	_far = false
 	_from = pos
 	_last = pos.y
@@ -84,6 +89,7 @@ func drag(index: int, pos: Vector2) -> bool:
 		return false
 	if _far or pos.distance_to(_from) >= DRAG:
 		_far = true
+		_rest = 0.0
 		var by := _last - pos.y
 		_last = pos.y
 		_v = lerpf(_v, by * 60.0, 0.5)
@@ -99,8 +105,12 @@ func holds(index: int) -> bool:
 func let_go(pos: Vector2) -> float:
 	_finger = -1
 	if _far:
+		if _rest > HELD:
+			_v = 0.0
 		return -1.0
 	_v = 0.0
+	if _ran:
+		return -1.0
 	return pos.y - position.y + x
 
 
@@ -110,7 +120,10 @@ func drop() -> void:
 
 ## Let go it runs on. True while it does.
 func run(dt: float) -> bool:
-	if _finger >= 0 or absf(_v) <= 4.0:
+	if _finger >= 0:
+		_rest += dt
+		return false
+	if absf(_v) <= 4.0:
 		return false
 	_put(clampf(x + _v * dt, 0.0, x_max))
 	_v = 0.0 if x <= 0.0 or x >= x_max else _v * exp(-SLOW * dt)

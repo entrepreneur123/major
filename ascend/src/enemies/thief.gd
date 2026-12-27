@@ -80,8 +80,6 @@ func think(dt: float) -> void:
 				if _got:
 					set_state(&"idle")
 				else:
-					_flop_until = G.t + FLOP
-					add_vuln(&"flop", FLOP_VULN, FLOP)
 					pop_squash(1.25, 0.7)
 					G.fx.dust(position, 3, 70.0)
 					Sfx.play(&"jump_land", 0.4, 1.3)
@@ -141,7 +139,7 @@ func tick(dt: float) -> void:
 		return
 	var to := 0.42
 	var pull := 120.0
-	if G.t < _flop_until:
+	if _flat():
 		to = TAU - 1.42                      # it flies on over his head and comes down in front of him
 		pull = 520.0
 	else:
@@ -191,6 +189,14 @@ func _snatch(t: Telegraph) -> void:
 	Sfx.play(&"swing", 0.5, 1.3)
 	if _got:
 		_steal()
+	else:
+		_flop_until = G.t + LUNGE_T + FLOP      # he is going to fall on his face, also if he is struck on the way there
+		add_vuln(&"flop", FLOP_VULN, LUNGE_T + FLOP)
+
+
+## He lies on his face (or a blow has just thrown him there).
+func _flat() -> bool:
+	return G.t < _flop_until and state != &"grab"
 
 
 func _has_skill() -> bool:
@@ -387,8 +393,8 @@ func draw_body() -> void:
 			_late[NEAR_Y * 2 + 1] -= 420.0
 			_late[FAR_Y * 2 + 1] -= 520.0
 			_cap_v = maxf(_cap_v, 105.0)
-	if live and G.t < _flop_until:
-		_draw_flop(FLOP - (_flop_until - G.t))
+	if live and _flat():
+		_draw_flop(maxf(FLOP - (_flop_until - G.t), 0.0))
 		return
 	_flown = false
 	var hip := Vector2(-3.0, -20.0)
@@ -796,8 +802,6 @@ func keep() -> Dictionary:
 	var d := FightSave.take(self, KEPT, KEPT_T)
 	if mid_attack():
 		d["_next_at"] = 0.0               # (its wait began with the warning that is gone: it asks at once)
-	if state == &"grab" and not _got:
-		d["_flop_until"] = [LUNGE_T - st + FLOP]      # he is about to fall on his face
 	if _loot:
 		d["since"] = _since_theft()
 	return d

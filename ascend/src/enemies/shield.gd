@@ -753,7 +753,7 @@ func draw_glow(ci: CanvasItem) -> void:
 	if dying_t >= 0.0:
 		return
 	if state == &"windup":
-		var f := clampf(st / BASH_WINDUP, 0.0, 1.0)
+		var f := clampf(st / wind_of(BASH_WINDUP), 0.0, 1.0)
 		Ink.glow(ci, _guard * 12.0 + Vector2(0.0, -40.0), 50.0, Pal.a(Pal.DANGER, 0.4 * f))
 	elif G.t < _block_until:
 		Ink.glow(ci, _guard * 24.0 + Vector2(0.0, -40.0), 44.0, Pal.a(Pal.LIGHT, 0.5))

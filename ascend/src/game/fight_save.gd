@@ -24,7 +24,7 @@ class_name FightSave
 ## had, from its first stance.
 ##
 ##   {"wave", "age" (seconds since it arrived), "squad", "t" (stage_time), "combo", "frenzy", "mid",
-##    "hero": {"x", "y", "face", "act" (the skill to cast again), + pack_hero(): "shield", "cd": [left, total, floor], "cd2": […], "calm",
+##    "hero": {"x", "y", "face", "act" (the skill to cast again), "tgt" (at whom, by number), + pack_hero(): "shield", "cd": [left, total, floor], "cd2": […], "calm",
 ##             "leech", "self": take(), "mods": [[id, stat, value, left]], "chips": [[id, glyph, left, length, stacks]]},
 ##    "pools": [take() + "x", "y"], "bite" (seconds until a puddle may bite again),
 ##    "foes": [{"kind", "x", "y", "hp" (0..1), "face", "o": {spawn opts that shape it}, "squad",
@@ -37,9 +37,9 @@ const READY := 1.1                      # seconds the world eases in, and nobody
 const SHAPE: Array[String] = ["elite", "champ", "title", "hp_mul", "size", "hp", "dmg", "row", "wake", "wake_r"]
 const ASKED := 6.0                      # it had its turn when he left: it has waited this long (the most Enemy.bid counts)
 const FOE: Array[StringName] = [&"stun_t", &"slow_mul", &"stagger_t", &"push", &"z", &"vz", &"seed_id", &"_flinches",
-	&"_launched", &"_kb_throw", &"_kb_skid", &"_kb_hop", &"_grav_k"]
+	&"_launched", &"_kb_throw", &"_kb_skid", &"_kb_hop", &"_grav_k", &"far_t", &"refused"]
 const FOE_T: Array[StringName] = [&"slow_until", &"no_token_until", &"last_atk_at", &"grit_until", &"_flinch_at", &"armor_until",
-	&"stare_until", &"_feint_next", &"hp_bar_until"]
+	&"stare_until", &"_feint_next", &"hp_bar_until", &"firm_until"]
 const HERO: Array[StringName] = [&"stun_t", &"slow_mul", &"push", &"aim", &"combo_hits", &"combo_step", &"swing_id", &"cast_id",
 	&"connected_swing", &"_connected", &"_ls_t", &"_ls_healed", &"_regen_acc"]
 const SUMO_FREE := &"sumo_free"         # (씨름꾼 has just thrown him: nobody grabs him again until then)
@@ -144,7 +144,8 @@ static func pack(dir: Director) -> Dictionary:
 		q["y"] = Cfg.unplace_y(pool.pos.y)
 		pools.append(q)
 	var hero := pack_hero(p, _unstruck(p))
-	hero.merge({"x": p.position.x, "y": Cfg.unplace_y(p.position.y), "face": p.facing, "act": _unstruck(p)})
+	hero.merge({"x": p.position.x, "y": Cfg.unplace_y(p.position.y), "face": p.facing, "act": _unstruck(p),
+		"tgt": foe_num(p.aim_target.get_instance_id()) if is_instance_valid(p.aim_target) else -1})
 	return {
 		"wave": dir.wave, "age": G.t - dir._wave_at, "squad": dir._squad, "t": dir.stage_time, "combo": dir._round_combo,
 		"frenzy": w.frenzy, "mid": dir._midline_armed, "foes": foes, "hero": hero,
@@ -291,7 +292,8 @@ static func unpack(dir: Director, f: Dictionary) -> bool:
 	dir._fin_stage = -1
 	dir._wave_at = G.t - float(f.get("age", 0.0))
 	dir._squad = int(f.get("squad", wave))
-	dir.stage_time = maxf(0.0, float(f.get("t", 0.0)))
+	# (a round left before there was a limit, 0.9 and older: it knows no puddles either. Its two minutes begin here)
+	dir.stage_time = maxf(0.0, float(f.get("t", 0.0))) if f.has("pools") else 0.0
 	dir._save_t = dir.stage_time + Director.AUTOSAVE
 	dir._round_combo = int(f.get("combo", 0))
 	dir._midline_armed = bool(f.get("mid", false))
@@ -358,6 +360,10 @@ static func cast_again(p: Player, f: Dictionary) -> void:
 	if a.is_empty():
 		cd.reset()                       # it finds nothing to do now: the wait is not his to pay
 	else:
+		if hero.has("tgt"):              # (it goes where he was aiming it, not at whoever is nearest by now)
+			a["aim"] = "keep"
+			p.aim_target = foe(int(hero.tgt))
+			p.face_dir(p.aim)
 		p.start_action(a)
 
 

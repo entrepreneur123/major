@@ -775,7 +775,7 @@ static func _build() -> Array:
 		]),
 		# 12 — boss slot, 윗집쿵쾅이 debut: the one who lives above the one above. Two mutterers behind him, a wide arc
 		#      of blobs before him. The bulls only come from the sides once the floor has thinned.
-		S("윗집의 윗집 — 한 번 울리면 나갔다가, 바로 안으로", [
+		S("윗집의 윗집 — 나갔다가, 쿵 하면 바로 안으로", [
 			W(STAND, champ(DRUMMER, 0, -290, &"steel", "윗집의 윗집", {"hp_mul": 1.1}) + pair(SHAMAN, 200, -395) + pair(SPLITTER, 130, -190) + arc(SLIME, 7, 0, -310, 270, 20, 160), {"left": 4, "time": 24.0}),
 			W(TOP, row(SHIELD, 2, -330, 240), {"time": 0.6}),
 			W(SIDES, pair(CHARGER, 232, -40) + pair(SLINGER, 238, 140), {"left": 3, "time": 14.0}),
