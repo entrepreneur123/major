@@ -309,7 +309,7 @@ static var _run := PackedVector2Array()
 
 
 ## A lane that is BEING RUN right now (a charge after its warning fired): what is still ahead of
-## the body, from `a` (left open: the body is there) to `b` (the round far end), `w` px wide, in the
+## the body, from `a` (where the body is: it lies over this end) to `b`, both ends round, `w` px wide, in the
 ## look of a warning's last moment, flat and opaque like everything else in this file. For an
 ## enemy script whose attack goes on after its warning: one call, so it stays in the one red hand.
 static func paint_run(ci: CanvasItem, a: Vector2, b: Vector2, w: float) -> void:
@@ -323,7 +323,9 @@ static func paint_run(ci: CanvasItem, a: Vector2, b: Vector2, w: float) -> void:
 	var f := int(G.rt * BOIL * 1.6) % 3
 	var fill := Pal.tint(red, HOT)
 	Ink.seg(ci, a, b, w, fill)
+	Ink.disc(ci, a, hw, fill)
 	Ink.disc(ci, b, hw, fill)
+	Ink.disc(ci, a, hw - UNDER, Pal.tint(red, HOT_WET))
 	var wet := minf(w * GUST_L, l + hw)
 	if l + hw > wet:
 		Ink.seg(ci, a, b + d * (hw - wet + 2.0), w - UNDER * 2.0, Pal.tint(red, HOT_WET))      # (as in _wet: behind the drawing it is all paint)
@@ -332,10 +334,12 @@ static func paint_run(ci: CanvasItem, a: Vector2, b: Vector2, w: float) -> void:
 	var h := maxf(hw - sw * 0.5, 0.5)
 	var ang := d.angle()
 	_run.clear()
-	_run.append(a + Mx.dir(ang - PI * 0.5) * h)
+	for i in 5:
+		_run.append(a + Mx.dir(ang - PI + PI * float(i) / 8.0) * h)
 	for i in 9:
 		_run.append(b + Mx.dir(ang - PI * 0.5 + PI * float(i) / 8.0) * h)
-	_run.append(a + Mx.dir(ang + PI * 0.5) * h)
+	for i in 5:
+		_run.append(a + Mx.dir(ang + PI * 0.5 + PI * float(i) / 8.0) * h)
 	Brush.lay(ci, A_RIM, f, 0, _run, sw, red, Brush.FLAT)
 
 
