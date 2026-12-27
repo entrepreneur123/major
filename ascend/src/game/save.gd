@@ -3,10 +3,12 @@ extends Node
 ##
 ## user://ascend.cfg — settings and records (small, rewritten whole when one of them changes)
 ##   [settings] sound (bool), haptic (bool), reduce_fx (bool), btn_scale (0.85 .. 1.15),
-##              mode (0 기본 | 1 하드 | 2 챌린지: the mode a new run starts in),
+##              land (1 …: the land chosen on the home screen, where a new run starts),
 ##              saver (bool: 절전 — the game runs at 30 fps instead of 60)
-##   [best]     stage (highest round cleared in 기본), time (run seconds when it was cleared),
-##              stage1 / time1 (하드), stage2 / time2 (챌린지)
+##   [land1], [land2] …   what was done in that land (see Land for what it is good for):
+##              jobs ({job id: the highest stage it got to}), done (bool: its last stage was won once)
+##   (Files before 0.11 have a [best] of the three difficulty modes instead. Those rounds were fought against
+##   other enemies and nobody wrote down by which job, so they count for no land and are left behind.)
 ##   [hints]    seen ({id: true})
 ##   [codex]    enemies ({kind: true} every enemy met), jobs ({id: true} every job played)
 ##   [skins]    owned ({id: true} every skin of the account), worn ({place: id}). See Skins
@@ -20,7 +22,9 @@ extends Node
 ## `run` (Dictionary, {} = no run saved):
 ##   v            format version (RUN_VERSION). Older ones back to RUN_OLDEST are still read: fields they
 ##                lack have defaults and cards the game no longer has are left out. A newer one is not.
-##   mode         Mode the run was started in
+##   land         the land it is played in (a run from before the lands goes on in land 1, from the start of its stage)
+##   from         the stage it began at: 1, or Land.SKIP (then the stages before it only deal their cards)
+##   began        {"best", "gate", "done"}: how far the land was when the run began (Director._land_now)
 ##   seed         G.seed_base of the run (the deck and the formations continue the same sequence)
 ##   stage        the round to resume at
 ##   picks        Array[String] card ids in the order they were taken ("job:chain", "stat:atk:1",
@@ -42,19 +46,16 @@ const PATH := "user://ascend.cfg"
 const BAK := ".bak"                    # the account file as it was before the last write
 const TMP := ".tmp"                    # a file being written: it takes its real name when it is all there
 const RUN_PATH := "user://run.cfg"
-const RUN_VERSION := 2
+const RUN_VERSION := 3
 const RUN_OLDEST := 1
 
 var sound: bool = true
 var haptic: bool = true
 var reduce_fx: bool = false
 var btn_scale: float = 1.0
-var mode: int = 0
+var land: int = 1                     # the land a new run starts in
 var saver: bool = false
-var best_stage: int = 0               # 기본 (kept under its old name: older code reads it)
-var best_time: float = 0.0
-var best_stages: Array[int] = [0, 0, 0]
-var best_times: Array[float] = [0.0, 0.0, 0.0]
+var lands: Array[Dictionary] = []      # one for every land (Land.COUNT): {"jobs": {id: stage}, "done": bool}
 var hints: Dictionary = {}
 var seen_enemies: Dictionary = {}
 var seen_jobs: Dictionary = {}
@@ -67,6 +68,8 @@ var _whole: bool = false                 # the file on the disk is known to be a
 
 
 func _ready() -> void:
+	for n in Land.COUNT:
+		lands.append({"jobs": {}, "done": false})
 	var cf: ConfigFile = null
 	for name: String in [PATH, PATH + TMP, PATH + BAK]:
 		# (damaged or gone: what was about to replace it, then the one before it. The account's skins must not be lost with it)
@@ -80,13 +83,13 @@ func _ready() -> void:
 		haptic = cf.get_value("settings", "haptic", true)
 		reduce_fx = cf.get_value("settings", "reduce_fx", false)
 		btn_scale = clampf(float(cf.get_value("settings", "btn_scale", 1.0)), 0.85, 1.15)
-		mode = clampi(int(cf.get_value("settings", "mode", 0)), 0, 2)
 		saver = cf.get_value("settings", "saver", false)
-		best_stages[0] = int(cf.get_value("best", "stage", 0))
-		best_times[0] = float(cf.get_value("best", "time", 0.0))
-		for m: int in [1, 2]:
-			best_stages[m] = int(cf.get_value("best", "stage%d" % m, 0))
-			best_times[m] = float(cf.get_value("best", "time%d" % m, 0.0))
+		for n in range(1, Land.COUNT + 1):
+			var jobs := _dict(cf.get_value("land%d" % n, "jobs", {}))
+			for id: Variant in jobs:
+				(lands[n - 1].jobs as Dictionary)[String(id)] = clampi(int(jobs[id]), 0, Land.STAGES)
+			lands[n - 1].done = bool(cf.get_value("land%d" % n, "done", false))
+		land = int(cf.get_value("settings", "land", 1))
 		hints = _dict(cf.get_value("hints", "seen", {}))
 		seen_enemies = _dict(cf.get_value("codex", "enemies", {}))
 		seen_jobs = _dict(cf.get_value("codex", "jobs", {}))
@@ -94,8 +97,8 @@ func _ready() -> void:
 			Skins.unpack(cf.get_value("skins", "owned", {}), cf.get_value("skins", "worn", {}))
 	if G.args.has("skins"):
 		Skins.from_args(String(G.args.skins))
-	best_stage = best_stages[0]
-	best_time = best_times[0]
+	if not land_open(land):
+		land = 1
 	_load_run()
 	apply_fps()
 
@@ -135,13 +138,12 @@ func write() -> bool:
 	cf.set_value("settings", "haptic", haptic)
 	cf.set_value("settings", "reduce_fx", reduce_fx)
 	cf.set_value("settings", "btn_scale", btn_scale)
-	cf.set_value("settings", "mode", mode)
+	cf.set_value("settings", "land", land)
 	cf.set_value("settings", "saver", saver)
-	cf.set_value("best", "stage", best_stages[0])
-	cf.set_value("best", "time", best_times[0])
-	for m: int in [1, 2]:
-		cf.set_value("best", "stage%d" % m, best_stages[m])
-		cf.set_value("best", "time%d" % m, best_times[m])
+	for n in range(1, Land.COUNT + 1):
+		if not (lands[n - 1].jobs as Dictionary).is_empty():
+			cf.set_value("land%d" % n, "jobs", lands[n - 1].jobs)
+			cf.set_value("land%d" % n, "done", lands[n - 1].done)
 	cf.set_value("hints", "seen", hints)
 	cf.set_value("codex", "enemies", seen_enemies)
 	cf.set_value("codex", "jobs", seen_jobs)
@@ -203,10 +205,9 @@ func set_haptic(on: bool) -> void:
 	write()
 
 
-func set_mode(m: int) -> void:
-	m = clampi(m, 0, 2)
-	if m != mode:
-		mode = m
+func set_land(n: int) -> void:
+	if n != land and land_open(n):
+		land = n
 		write()
 
 
@@ -216,26 +217,52 @@ func set_saver(on: bool) -> void:
 	write()
 
 
-# --- records ----------------------------------------------------------------------------------------------
+# --- the lands -------------------------------------------------------------------------------------------------
 
-func best_of(m: int) -> int:
-	return best_stages[clampi(m, 0, 2)]
-
-
-func best_time_of(m: int) -> float:
-	return best_times[clampi(m, 0, 2)]
+## The highest stage `job` got to in land `n` (0 = never played there past the first one).
+func job_reached(n: int, job: StringName) -> int:
+	return int((lands[n - 1].jobs as Dictionary).get(String(job), 0)) if n >= 1 and n <= Land.COUNT else 0
 
 
-## Record a cleared round (in the mode being played). Returns true if it is a new best.
-func note_progress(stage: int, time: float) -> bool:
-	var m := clampi(Mode.cur, 0, 2)
-	if stage <= best_stages[m]:
+## ... and the highest any job got to.
+func reached(n: int) -> int:
+	var far := 0
+	if n >= 1 and n <= Land.COUNT:
+		for id: String in lands[n - 1].jobs:
+			far = maxi(far, int(lands[n - 1].jobs[id]))
+	return far
+
+
+## The jobs that got to stage Land.GATE in land `n`, in the order the game lists its jobs. Land.GATE_JOBS of them open the next land.
+func gate_jobs(n: int) -> Array[StringName]:
+	var out: Array[StringName] = []
+	for id in JobDB.playable():
+		if job_reached(n, id) >= Land.GATE:
+			out.append(id)
+	return out
+
+
+## May a run start in land `n`?
+func land_open(n: int) -> bool:
+	return Land.made(n) and (n == 1 or gate_jobs(n - 1).size() >= Land.GATE_JOBS)
+
+
+## Was the last stage of land `n` won once? (Then it may be started at Land.SKIP.)
+func land_done(n: int) -> bool:
+	return n >= 1 and n <= Land.COUNT and bool(lands[n - 1].done)
+
+
+## `job` won `stage` of land `n`: he has got to the next one. Returns true when that is further than he ever was.
+func note_stage(n: int, job: StringName, stage: int) -> bool:
+	if n < 1 or n > Land.COUNT or job == &"" or job == &"novice":
 		return false
-	best_stages[m] = stage
-	best_times[m] = time
-	if m == 0:
-		best_stage = stage
-		best_time = time
+	var row := lands[n - 1]
+	var won := stage >= Land.STAGES
+	var to := mini(stage + 1, Land.STAGES)
+	if to <= job_reached(n, job) and (not won or bool(row.done)):
+		return false
+	row.jobs[String(job)] = maxi(to, job_reached(n, job))
+	row.done = bool(row.done) or won
 	write()
 	return true
 
@@ -262,14 +289,7 @@ func meet_enemy(kind: StringName) -> void:
 
 
 func enemy_seen(kind: StringName) -> bool:
-	if seen_enemies.get(String(kind), false):
-		return true
-	# a save from before the codex existed: whatever debuts up to the best round was met
-	var d: Dictionary = EnemyDB.DATA.get(kind, {})
-	if d.is_empty() or d.get("boss", false):
-		return false
-	var far := maxi(best_stages[0], maxi(best_stages[1], best_stages[2]))
-	return int(d.get("min_stage", 99)) <= far
+	return seen_enemies.get(String(kind), false)
 
 
 func play_job(id: StringName) -> void:
@@ -301,6 +321,16 @@ func _load_run() -> void:
 	if not (d.get("picks") is Array) or not (d.get("pick_stage") is Array) or not (d.get("hand") is Array):
 		return
 	if (d.picks as Array).size() != (d.pick_stage as Array).size():
+		return
+	if v < 3:
+		# from before the lands: the same hero goes on in land 1. The fight he was in is not one of land 1's, so
+		# the stage opens from its start.
+		d.erase("mode")
+		d["land"] = 1
+		d["from"] = 1
+		d["fight"] = {}
+		d["stage"] = mini(int(d.stage), Land.STAGES)
+	if not Land.made(int(d.get("land", 0))) or int(d.stage) > Land.STAGES:
 		return
 	run = d
 

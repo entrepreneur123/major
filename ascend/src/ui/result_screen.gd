@@ -1,10 +1,12 @@
 extends UiScreen
-## Result (death). One quiet page on white — no HUD, nothing of the fight behind it:
+## Result (death, or a land's last stage won). One quiet page on white — no HUD, nothing of the fight behind it:
 ##
 ##              [ figure ]            the hero as he was: his job's hat and weapon (awakened if he was)
-##            닌자 · 무영 · 하드        small, grey (the mode, when it is not 기본)
-##                라운드               small, grey
-##                  9                 the round he reached, large          ◆ 신기록 (the one gold mark)
+##               닌자 · 무영             small, grey
+##            랜드 1 · 스테이지           small, grey
+##                  9                 the stage he reached, large          ◆ 신기록 (the one gold mark)
+##             랜드 2까지 2 / 3          what this run did for the land, when it did something: a job more for the
+##                                    next one, the next one open, the land finished (then with a green tick)
 ##            06:41     132
 ##             시간      처치           the run's two numbers
 ##      획득 효과 9 · 눌러서 자세히     small, grey
@@ -27,7 +29,11 @@ var _time: String = ""
 var _kills: String = ""
 var _record: bool = false
 var _record_w: float = 0.0
+var _word: String = ""                 # "랜드 1 · 스테이지"
 var _word_w: float = 0.0
+var _news: String = ""                 # what this run did for the land ("" = nothing new)
+var _news_w: float = 0.0
+var _won: bool = false
 var _job_id: StringName = &""
 var _awake: bool = false
 var _accent: Color = UiKit.INK
@@ -76,12 +82,30 @@ func setup(res: Dictionary) -> void:
 	_stage = str(int(res.get("stage", 1)))
 	_time = Mx.fmt_time(float(res.get("time", 0.0)))
 	_kills = str(int(res.get("kills", 0)))
-	_record = bool(res.get("new_record", false))
+	_won = bool(res.get("won", false))
+	_read_land()
 	_b_title = add_button(&"title", "홈으로")
 	_b_retry = add_button(&"retry", "다시 하기", UiKit.Btn.SOLID)
 	_b_title.born = 0.2
 	_b_retry.born = 0.2
 	_read_build()
+
+
+## What the run was worth: the land's record, and what it opened. (The Director stores every stage as it is won, so
+## the page compares with how far the land was when the run began.)
+func _read_land() -> void:
+	var n := int(_res.get("land", 1))
+	var began: Dictionary = _res.get("began", {})
+	_word = "%s · %s" % [Land.label(n), UiKit.ROUND_WORD]
+	_record = int(_res.get("stage", 1)) > maxi(int(began.get("best", 0)), 1)
+	var had := int(began.get("gate", 0))
+	var now := Save.gate_jobs(n).size()
+	if _won:
+		_news = "%s 완료" % Land.label(n)
+		if not bool(began.get("done", false)):
+			_news += " · 이제 %s %d부터 시작할 수 있다" % [UiKit.ROUND_WORD, Land.SKIP]
+	elif now > had and had < Land.GATE_JOBS and Land.made(n + 1):
+		_news = "%s 열림" % Land.label(n + 1) if now >= Land.GATE_JOBS else "%s까지 %d / %d" % [Land.label(n + 1), now, Land.GATE_JOBS]
 
 
 ## Who he was and what he picked, from the picks the Director recorded.
@@ -99,9 +123,6 @@ func _read_build() -> void:
 			if it.name != "":
 				_who = "%s · %s" % [_who, it.name] if _who != "" else it.name
 	_list_word = "획득 효과 %d · 눌러서 자세히" % _items.size()
-	if int(_res.get("mode", Mode.NORMAL)) != Mode.NORMAL:
-		var mode_name := Mode.name_of(int(_res.get("mode", Mode.NORMAL)))
-		_who = "%s · %s" % [_who, mode_name] if _who != "" else mode_name
 
 
 func layout() -> void:
@@ -114,7 +135,8 @@ func layout() -> void:
 	_b_retry.rect = Rect2(col.x + 208.0 + 14.0, by, col.y - 208.0 - 14.0, h)
 	_stage_w = UiKit.tw(_stage, NUM_FS, false)
 	_record_w = UiKit.tw("신기록", UiKit.T_BODY, false)
-	_word_w = UiKit.tw(UiKit.ROUND_WORD, UiKit.T_CAP, false)
+	_word_w = UiKit.tw(_word, UiKit.T_CAP, false)
+	_news_w = UiKit.tw(_news, UiKit.T_BODY, false)
 	_who_w = UiKit.tw(_who, UiKit.T_BODY, false)
 	_per_row = maxi(1, int(floorf((col.y + PICK_GAP) / (PICK + PICK_GAP))))
 	_list_w = UiKit.tw(_list_word, UiKit.T_CAP, false)
@@ -152,6 +174,8 @@ func _place_tiles() -> void:
 
 func _block_h(rows: int) -> float:
 	var hh := 112.0 * _fig_s + FIG_GAP * _fig_s + UiKit.T_BODY + 44.0 + UiKit.T_CAP + 2.0 + NUM_FS + 26.0 + UiKit.T_NAME + 6.0 + UiKit.T_CAP
+	if _news != "":
+		hh += UiKit.T_BODY + 26.0
 	if rows > 0:
 		hh += 36.0 + UiKit.T_CAP + 14.0 + rows * PICK + (rows - 1) * PICK_GAP
 	return hh
@@ -216,7 +240,7 @@ func _draw() -> void:
 	UiKit.text(self, _cx, y, _who, UiKit.T_BODY, UiKit.GREY, false, UiKit.C, _who_w)
 	y += UiKit.T_BODY + 44.0
 	# the round he reached
-	UiKit.text(self, _cx, y, UiKit.ROUND_WORD, UiKit.T_CAP, UiKit.GREY, false, UiKit.C, _word_w)
+	UiKit.text(self, _cx, y, _word, UiKit.T_CAP, UiKit.GREY, false, UiKit.C, _word_w)
 	y += UiKit.T_CAP + 2.0
 	if t >= 0.05:
 		var s := lerpf(1.18, 1.0, UiKit.pop(UiKit.prog(t, 0.05, UiKit.DUR_IN)))
@@ -234,6 +258,11 @@ func _draw() -> void:
 	if t < 0.12:
 		return
 	var e := UiKit.out(UiKit.prog(t, 0.12, 0.12))
+	if _news != "":
+		UiKit.text(self, _cx + (18.0 if _won else 0.0), y - 6.0, _news, UiKit.T_BODY, UiKit.a(UiKit.INK, e), false, UiKit.C, _news_w)
+		if _won:
+			UiKit.check(self, Vector2(_cx - _news_w * 0.5 - 4.0, y - 6.0 + UiKit.T_BODY * 0.5), 13.0, UiKit.DONE, UiKit.pop(UiKit.prog(t, 0.2, UiKit.DUR_IN)))
+		y += UiKit.T_BODY + 26.0
 	# the run's two numbers
 	_stat(_cx - 104.0, y, _time, "시간", e)
 	_stat(_cx + 104.0, y, _kills, "처치", e)

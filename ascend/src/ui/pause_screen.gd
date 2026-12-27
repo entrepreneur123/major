@@ -63,9 +63,7 @@ func setup() -> void:
 		_sheet = StatSheet.Block.new()
 		_sheet.named = true
 		_sheet.roomy()
-		_sheet.note = "%s %d" % [UiKit.ROUND_WORD, maxi(G.dir.stage, 1)]
-		if Mode.cur != Mode.NORMAL:
-			_sheet.note += " · " + Mode.name_of(Mode.cur)
+		_sheet.note = "%s · %s %d" % [Land.label(Land.cur), UiKit.ROUND_WORD, G.dir.shown_stage()]
 		_sheet.read(G.player, G.dir.picks)
 	_sync()
 

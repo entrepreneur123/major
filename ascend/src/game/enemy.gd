@@ -54,7 +54,7 @@ const LEASH_HOLD := 6.0              # a leash starts to lengthen this long afte
 const LEASH_GROW := 30.0             # ... by this many px per second ...
 const LEASH_MAX := 3.0               # ... up to this many times its length: it keeps to its part of the court
 const SAFE_R := 120.0                # nothing arrives closer to the hero than this
-const SMART_FROM := 4                # rounds 1-3 teach: no kind shows any of its cleverness before this round
+const SMART_FROM := 4                # (these are World.heat, not stages) below it the land teaches: no kind shows any of its cleverness
 const SMART_FULL := 14               # ... and all of it from this one (smart() grows evenly in between)
 const FLINCH_LOCK := 0.6             # rounds 1-3: a hit buys this many seconds without an attack from that body
 const FLINCH_LOCK_LATE := 0.45       # ... SMART_FROM: this, shrinking by 0.02 a round ...
@@ -367,9 +367,9 @@ func keep_range(dt: float, d_min: float, d_max: float, speed_mult: float = 1.0, 
 	return inside
 
 
-## How much of its cleverness a kind shows: 0 in rounds 1-3 (they teach), growing to 1 at round SMART_FULL.
+## How much of its cleverness a kind shows: 0 below heat SMART_FROM (the first stages teach), growing to 1 at SMART_FULL.
 func smart() -> float:
-	return clampf(float(world.stage - SMART_FROM + 1) / float(SMART_FULL - SMART_FROM + 1), 0.0, 1.0)
+	return clampf((world.heat - SMART_FROM + 1.0) / float(SMART_FULL - SMART_FROM + 1), 0.0, 1.0)
 
 
 ## One of the kind's own cooldowns, on the difficulty's tempo dial (Tune.tempo; wind-ups never shrink).
@@ -490,9 +490,9 @@ func spread_lane(dt: float, min_deg: float = 28.0, speed_mult: float = 0.7) -> b
 
 ## Seconds after a flinch before it may ask for a turn again.
 func flinch_lock() -> float:
-	if world.stage < SMART_FROM:
+	if world.heat < SMART_FROM:
 		return FLINCH_LOCK
-	return maxf(FLINCH_LOCK_MIN, (FLINCH_LOCK_LATE - 0.02 * float(world.stage - SMART_FROM)) * Tune.tempo)
+	return maxf(FLINCH_LOCK_MIN, (FLINCH_LOCK_LATE - 0.02 * (world.heat - SMART_FROM)) * Tune.tempo)
 
 
 ## Will the wind-up it starts now be carried through, whatever hits it? In rounds 1-3 never (a hit always
@@ -501,9 +501,9 @@ func flinch_lock() -> float:
 func committed() -> bool:
 	if G.t < grit_until:
 		return true
-	if world.stage < SMART_FROM:
+	if world.heat < SMART_FROM:
 		return G.t - _flinch_at > BUSY_AFTER_EARLY
-	return G.t - _flinch_at > maxf(0.35, BUSY_AFTER - 0.08 * float(world.stage - SMART_FROM))
+	return G.t - _flinch_at > maxf(0.35, BUSY_AFTER - 0.08 * (world.heat - SMART_FROM))
 
 
 ## Ask the attack director for a token. Bosses always get one.
@@ -557,7 +557,7 @@ func _make_tele(windup: float, amount: float, opts: Dictionary) -> Telegraph:
 	telegraphs.append(t)
 	world.add_telegraph(t)
 	last_atk_at = G.t
-	if is_elite or poise or world.stage >= 12 or banner_buffed() or committed():
+	if is_elite or poise or world.heat >= 12 or banner_buffed() or committed():
 		armor_until = maxf(armor_until, G.t + t.dur)
 	grit_until = 0.0
 	flash = 0.08
@@ -785,7 +785,7 @@ func flinch(dur: float = FLINCH_TIME) -> void:
 	stagger_t = maxf(stagger_t, dur)
 	var lock := flinch_lock()
 	_flinches = _flinches + 1 if G.t - _flinch_at <= GRIT_WINDOW else 1
-	if _flinches >= (GRIT_HITS if world.stage < 9 else GRIT_HITS_LATE):
+	if _flinches >= (GRIT_HITS if world.heat < 9 else GRIT_HITS_LATE):
 		_flinches = 0
 		grit_until = G.t + GRIT_TIME
 	if G.t < grit_until:

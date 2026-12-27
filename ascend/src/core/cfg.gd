@@ -235,8 +235,11 @@ static func next_round_stage(stage: int) -> int:
 	return s
 
 
+const BOSS_EVERY := 5               # 5, 10, ... 30 (the way to the next land) ... 50 (the land's end)
+
+
 static func is_boss_stage(stage: int) -> bool:
-	return stage % 3 == 0
+	return stage > 0 and stage % BOSS_EVERY == 0
 
 
 ## Index of an ordinary round (stage 5 = 0, 9 = 1, 11 = 2, 17 = 3, ...), used for tier odds.

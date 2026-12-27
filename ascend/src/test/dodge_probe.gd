@@ -19,7 +19,7 @@ func _main() -> void:
 	G.bot = true                         # the pad reads bot_stick (no autopilot is running: this tool moves it)
 	var shots := int(G.args.get("shots", "12"))
 	for rs in String(G.args.get("react", "0.30,0.40")).split(",", false):
-		var line := "DODGE mode=%d stage=%d react=%.2f" % [Mode.cur, int(G.args.get("stage", "13")), float(rs)]
+		var line := "DODGE land=%d stage=%d react=%.2f" % [Land.cur, int(G.args.get("stage", "13")), float(rs)]
 		for how in HOWS:
 			line += "  %s=%d/%d" % [how, await _shoot(how, float(rs), shots), shots]
 		print(line)

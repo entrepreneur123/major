@@ -76,7 +76,7 @@ func _resume_check(all: Array[Dictionary]) -> void:
 		var was := _state(p)
 		dir.to_title()
 		_check("%s: clean title in between" % ids[1], 0.0, float(p.job.traits_on.size()) if p.job != null else 0.0, 0.0)
-		Save.run = {"mode": Mode.cur, "seed": G.seed_base, "stage": 24, "picks": ids, "pick_stage": at, "hand": [], "picked": true,
+		Save.run = {"land": Land.cur, "seed": G.seed_base, "stage": 24, "picks": ids, "pick_stage": at, "hand": [], "picked": true,
 			"rerolls": 0, "hp": 1.0, "time": 100.0, "kills": 5, "combo": 9, "job": String(_job)}
 		var back := dir.resume_run()
 		_check("%s: the run comes back" % ids[1], 1.0, 1.0 if back else 0.0, 0.0)

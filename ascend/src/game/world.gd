@@ -38,6 +38,7 @@ var arena: Node2D                  # static layer: the ground (draw_floor)
 var director: Director
 
 var stage: int = 1
+var heat: float = 1.0                  # how clever and how eager the crowd is on this stage of this land (Land.heat_at)
 var frenzy: bool = false
 var paused: bool = false              # overlays (augment cards, pause menu)
 var time_scale: float = 1.0           # external ramp (UI closes → 0..1)
@@ -909,7 +910,7 @@ var _cand: Telegraph = Telegraph.new()
 
 
 func token_gap() -> float:
-	var s := float(stage)
+	var s := heat
 	var g: float
 	if s <= 3.0:
 		g = 1.45 - 0.15 * (s - 1.0)
@@ -920,34 +921,34 @@ func token_gap() -> float:
 	elif s <= 18.0:
 		g = 0.36 - 0.025 * (s - 10.0)
 	else:
-		g = maxf(0.12, 0.16 - 0.005 * (s - 18.0))       # past the designed stages the loop turns the screw
+		g = maxf(0.12, 0.16 - 0.005 * (s - 18.0))       # the last third of a land turns the screw
 	g *= Tune.tempo
 	return g * 0.67 if frenzy else g
 
 
 func token_limit() -> int:
 	var n := 1
-	if stage >= 21:
+	if heat >= 21:
 		n = 6
-	elif stage >= 15:
+	elif heat >= 15:
 		n = 5
-	elif stage >= 10:
+	elif heat >= 10:
 		n = 4
-	elif stage >= 5:
+	elif heat >= 5:
 		n = 3
-	elif stage >= 3:
+	elif heat >= 3:
 		n = 2
 	return maxi(1, n + Tune.slots)
 
 
 ## How many of the wind-ups may come from range at once (aim lines, cast circles).
 func ranged_limit() -> int:
-	return maxi(1, (1 if stage < 6 else (2 if stage < 13 else 3)) + Tune.slots / 2)
+	return maxi(1, (1 if heat < 6 else (2 if heat < 13 else 3)) + Tune.slots / 2)
 
 
 ## ... and how many may be a rush down a lane (a charge, an ambush).
 func charge_limit() -> int:
-	return maxi(1, (1 if stage < 12 else 2) + Tune.slots / 2)
+	return maxi(1, (1 if heat < 12 else 2) + Tune.slots / 2)
 
 
 ## Regular enemies winding up right now (as counted at the last request of this step).
@@ -958,7 +959,7 @@ func winding() -> int:
 ## Open walking directions (of Escape.NDIR) a new wind-up must leave the hero. The first rounds teach:
 ## there the way out is wide.
 func gate_need() -> int:
-	return 4 if stage <= 3 else 2
+	return 4 if heat <= 3.0 else 2
 
 
 func request_token(e: Enemy, ranged: bool, charge: bool) -> bool:
@@ -1365,6 +1366,7 @@ func draw_floor(ci: CanvasItem, rect: Rect2) -> void:
 
 func set_stage(n: int) -> void:
 	stage = n
+	heat = Land.heat_at(n)
 	backdrop.queue_redraw()
 	arena.queue_redraw()
 

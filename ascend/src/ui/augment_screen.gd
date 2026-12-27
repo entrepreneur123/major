@@ -168,9 +168,10 @@ func setup(info: Dictionary, on_pick: Callable) -> void:
 		_hero_accent = CardArt.accent_of(G.player.job.id)
 	if G.player != null and G.dir != null:
 		_sheet = StatSheet.Block.new()
-		_sheet.note = "%s %d" % [UiKit.ROUND_WORD, int(info.get("stage", 1))]
-		if Mode.cur != Mode.NORMAL:
-			_sheet.note += " · " + Mode.name_of(Mode.cur)
+		_sheet.note = "%s · %s %d" % [Land.label(Land.cur), UiKit.ROUND_WORD, G.dir.shown_stage()]
+		var step: Array = info.get("step", [])
+		if step.size() == 2:                  # the cards before a run that starts later: how many are still to come
+			_sheet.note += " · 준비 %d / %d" % step
 		_sheet.read(G.player, G.dir.picks)
 	_take_hand(info.get("cards", []))
 

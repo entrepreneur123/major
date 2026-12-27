@@ -12,9 +12,10 @@ class_name Formations
 ## AUTHORED picture, so the design plays the same everywhere; only a walk-in's way is measured on the
 ## real screen (it starts beyond the SCREEN edge).
 ##
-## ---- THE TABLE (_build(), at the bottom of this file) -------------------------------------------------
-## One S(...) per stage, in order. To add stage 19, append one more S(...).
-##   S("the idea in one line", [wave, wave, ...], {"boss": true})      boss = a boss-slot stage (3, 6, 9 ...)
+## ---- THE BOOKS (src/stages/land1.gd, land2.gd ...) -----------------------------------------------------
+## Every land has a book of its own: a script whose stages() returns Land.STAGES S(...) in order, written with
+## the helpers of this file (const F := Formations).
+##   S("the idea in one line", [wave, wave, ...])      every fifth stage (Cfg.is_boss_stage) has one champ() in it
 ##   W(arrive, units, {options})                                        one wave
 ##     arrive    STAND    already standing at its posts when the wave opens (a quick pop-in, then it holds)
 ##               DROP     drops in from above onto its posts
@@ -38,9 +39,9 @@ class_name Formations
 ##               "hp": / "dmg":       stage-1 base overrides (the warm-up's weak slimes)
 ##
 ## ---- API ------------------------------------------------------------------------------------------------
-##   Formations.count()            number of designed stages (18)
-##   Formations.stage(n)           the RESOLVED formation of stage n: see _resolve(). n > count loops over
-##                                 stages LOOP_FROM … count with elites (index_for(n), loop_of(n))
+##   Formations.stage(n, land)     the RESOLVED formation of stage n (1 … Land.STAGES): see _resolve()
+##   Formations.debuts(land)       {kind: the stage of that land it is met on first}, read off the book
+##   (`land` is the land being played when it is left out, here and below)
 ##   Formations.warmup()           the four blobs of the founder's sketch (before the job pick)
 ##   Formations.only(kinds, elite, n)   test formation made of just these kinds (--only=...)
 ##   Formations.entry(post, edge)  where a unit that walks in across `edge` starts: beyond the SCREEN edge
@@ -113,9 +114,9 @@ const SAFE_CHAINED := 170.0      # ... and so does whatever drops in while the f
 const TOP_MIN := {
 	&"grunt": -392.0, &"shaman": -398.0, &"sniper": -275.0, &"brute": -262.0, &"bannerman": -270.0,
 }
-const LOOP_FROM := 7             # past the last designed stage the list loops from this stage on
 
-static var _table: Array = []
+static var _tables: Dictionary = {}        # land -> its stages
+static var _debuts: Dictionary = {}        # land -> {kind: first stage}
 
 
 # --- layout helpers: each returns an Array of units ----------------------------------------------------------
@@ -206,40 +207,33 @@ static func S(idea: String, waves: Array, o: Dictionary = {}) -> Dictionary:
 
 # --- API ---------------------------------------------------------------------------------------------------------
 
-static func table() -> Array:
-	if _table.is_empty():
-		_table = _build()
-	return _table
+## The stages of a land as its book writes them (src/stages/land1.gd ...), stage 1 first.
+static func table(land: int = Land.cur) -> Array:
+	if not _tables.has(land):
+		var book: GDScript = load(Land.book(land))
+		_tables[land] = book.call(&"stages")
+	return _tables[land]
 
 
-static func count() -> int:
-	return table().size()
+## The resolved formation of stage `n` (1 .. Land.STAGES) of a land.
+static func stage(n: int, land: int = Land.cur) -> Dictionary:
+	var tbl := table(land)
+	return _resolve(tbl[clampi(n, 1, tbl.size()) - 1], maxi(n, 1))
 
 
-## The resolved formation of stage `n` (1-based). Past the last designed stage the list loops over
-## its second part (LOOP_FROM … the end: the early teaching stages are not replayed), with more and
-## more of the members turned into elites; HP and damage keep scaling through EnemyDB.hp_scale /
-## dmg_scale. Boss slots stay on 3, 6, 9 … because the looped part is a multiple of three long.
-static func stage(n: int) -> Dictionary:
-	var tbl := table()
-	return _resolve(tbl[index_for(n) - 1], maxi(n, 1), loop_of(n))
-
-
-## Which designed stage (1-based) is fought as stage `n`.
-static func index_for(n: int) -> int:
-	var cnt := count()
-	if n <= cnt:
-		return maxi(n, 1)
-	var from := mini(LOOP_FROM, cnt)
-	return from + (n - cnt - 1) % (cnt - from + 1)
-
-
-## 0 for the designed stages, 1 for the first loop after them, 2 for the second ...
-static func loop_of(n: int) -> int:
-	var cnt := count()
-	if n <= cnt:
-		return 0
-	return 1 + (n - cnt - 1) / (cnt - mini(LOOP_FROM, cnt) + 1)
+## {kind: the stage of `land` it is met on for the first time}, in the order they come. Read off the land's own
+## table, so there is no second list to keep in step with it.
+static func debuts(land: int = Land.cur) -> Dictionary:
+	if not _debuts.has(land):
+		var out := {}
+		var tbl := table(land)
+		for i in tbl.size():
+			for w: Dictionary in tbl[i].waves:
+				for u: Dictionary in w.units:
+					if not out.has(u.kind):
+						out[u.kind] = i + 1
+		_debuts[land] = out
+	return _debuts[land]
 
 
 ## Before the first job pick — the founder's sketch: the bare figure at the bottom, four blobs in the
@@ -248,7 +242,7 @@ static func warmup() -> Dictionary:
 	var weak := {"hp": 12.0, "dmg": 3.0}
 	return _resolve(S("맨몸 몸풀기 — 위에 하나, 앞줄에 셋", [
 		W(STAND, at(SLIME, 0, -360, weak) + row(SLIME, 3, -160, 170, weak), {"beat": 1.1}),
-	]), 0, 0)
+	]), 0)
 
 
 ## Test formation for `--only=kind,kind[,elite]`: three waves made of just these kinds (rows standing
@@ -285,7 +279,7 @@ static func only(kinds: Array[StringName], want_elite: bool, n: int) -> Dictiona
 		label += ("" if label == "" else ", ") + String(k)
 	return _resolve(S("시험: %s" % label, [
 		W(STAND, a, {"left": 2, "time": 12.0}), W(SIDES, b, {"left": 2, "time": 12.0}), W(DROP, c),
-	]), n, 0)
+	]), n)
 
 
 ## Where a unit that walks in across `edge` starts: straight beyond the SCREEN edge from its post
@@ -331,9 +325,8 @@ static func total(form: Dictionary) -> int:
 
 # --- resolving a stage -----------------------------------------------------------------------------------------
 
-static func _resolve(src: Dictionary, n: int, loop: int) -> Dictionary:
-	var out := {"stage": n, "idea": src.idea, "boss": bool(src.get("boss", false)), "waves": []}
-	var serial := 0
+static func _resolve(src: Dictionary, n: int) -> Dictionary:
+	var out := {"stage": n, "idea": src.idea, "boss": Cfg.is_boss_stage(n), "waves": []}
 	var src_waves: Array = src.waves
 	for w: Dictionary in src_waves:
 		var w_arrive: StringName = w.arrive
@@ -348,8 +341,6 @@ static func _resolve(src: Dictionary, n: int, loop: int) -> Dictionary:
 			d["wake"] = u.get("wake", w.get("wake", AUTO))
 			if u.has("hold") or w.has("hold"):
 				d["hold"] = float(u.get("hold", w.get("hold", 0.0)))
-			_loop_elite(d, n, loop, serial)
-			serial += 1
 			units.append(d)
 		_order(units, w)
 		for d: Dictionary in units:
@@ -362,20 +353,6 @@ static func _resolve(src: Dictionary, n: int, loop: int) -> Dictionary:
 			"arrive": w_arrive, "left": int(w.get("left", 0)), "time": float(w.get("time", 14.0)), "units": units,
 		})
 	return out
-
-
-## Loop 1 (stages 19–30) turns every 4th eligible unit into an elite, loop 2 every 3rd, then every 2nd.
-## Which affix is fixed by the unit's place in the stage — still no dice.
-static func _loop_elite(d: Dictionary, n: int, loop: int, serial: int) -> void:
-	if loop <= 0:
-		return
-	if d.get("champ", false):
-		d["hp_mul"] = float(d.get("hp_mul", 1.0)) * (1.0 + 0.5 * float(loop))
-		return
-	var every := maxi(2, 5 - loop)
-	var kind: StringName = d.kind
-	if not d.has("elite") and kind in EnemyDB.ELITE_KINDS and (serial + n) % every == 0:
-		d["elite"] = EnemyDB.AFFIXES[(serial + n) % EnemyDB.AFFIXES.size()]
 
 
 ## Rows, the order the wave appears in, and when each unit leaves its post ("rel", seconds after the
@@ -495,27 +472,33 @@ static func _dist(u: Dictionary, to: Vector2) -> float:
 # --- lint + export -----------------------------------------------------------------------------------------------
 
 ## Design lint ON THE CURRENT SCREEN (Cfg.layout). Returns human-readable problems ([] = clean): unknown
-## kinds, kinds used before their debut, posts outside the walls, under the HUD strip or the buttons,
+## kinds, a boss stage without its champion, posts outside the walls, under the HUD strip or the buttons,
 ## or on top of each other, first waves too close to the hero's mark, ranged kinds on posts they cannot
 ## fire from, waves that would be skipped at once. Distances are measured where the units really stand
 ## (world px); a unit is named by its authored spot.
-static func problems() -> Array[String]:
+static func problems(land: int = Land.cur) -> Array[String]:
 	var out: Array[String] = []
 	var court := Cfg.ARENA.grow(-Cfg.ARENA_PAD + 0.5)
 	var line := Cfg.FIELD.position.y
 	var mark := Cfg.PLAYER_START
 	var half_w := Cfg.FIELD.size.x * 0.5
 	var forms: Array = [warmup()]
-	for n in range(1, count() + 1):
-		forms.append(stage(n))
+	if table(land).size() != Land.STAGES:
+		out.append("the book has %d stages, a land has %d" % [table(land).size(), Land.STAGES])
+	for n in range(1, Land.STAGES + 1):
+		forms.append(stage(n, land))
 	for f: Dictionary in forms:
 		var n: int = f.stage
 		var tag := "warm-up" if n == 0 else "stage %d" % n
 		var waves: Array = f.waves
 		if waves.is_empty():
 			out.append("%s: no waves" % tag)
-		if n > 0 and bool(f.boss) != Cfg.is_boss_stage(n):
-			out.append("%s: boss flag does not match Cfg.is_boss_stage" % tag)
+		var champs := 0
+		for w0: Dictionary in waves:
+			for u0: Dictionary in w0.units:
+				champs += 1 if u0.get("champ", false) else 0
+		if champs != (1 if bool(f.boss) else 0):
+			out.append("%s: %d champions (a boss stage has one, no other stage has any)" % [tag, champs])
 		var group := 0               # head-count of this wave and the waves chained in front of it
 		var opening := true          # still part of the stage's opening picture (chained onto wave 1)
 		var standing: Array = []     # posts of the waves this one is chained onto
@@ -559,8 +542,6 @@ static func problems() -> Array[String]:
 					out.append("%s: script missing" % who)
 				if d.get("boss", false):
 					out.append("%s: a boss cannot stand in a formation" % who)
-				if n > 0 and int(d.min_stage) > n:
-					out.append("%s: used before its debut (stage %d)" % [who, int(d.min_stage)])
 				if not court.has_point(at_p):
 					out.append("%s: post outside the walls" % who)
 				elif at_p.y > Cfg.FIELD.end.y + 0.5:
@@ -586,16 +567,16 @@ static func problems() -> Array[String]:
 
 
 ## Everything as plain data (for tools/formation_sheet.py and for anyone who wants to read the run).
-static func export_data() -> Dictionary:
+static func export_data(land: int = Land.cur) -> Dictionary:
 	var kinds := {}
 	for k: StringName in EnemyDB.DATA:
 		var d: Dictionary = EnemyDB.DATA[k]
 		if d.get("boss", false):
 			continue
-		kinds[String(k)] = {"name": d.name, "hint": d.get("hint", ""), "role": String(EnemyDB.role(k)), "debut": int(d.min_stage), "hp": float(d.hp), "dmg": float(d.dmg), "speed": float(d.speed)}
+		kinds[String(k)] = {"name": d.name, "hint": d.get("hint", ""), "role": String(EnemyDB.role(k)), "debut": int(debuts(land).get(k, 0)), "hp": float(d.hp), "dmg": float(d.dmg), "speed": float(d.speed)}
 	var stages: Array = []
-	for n in range(0, count() + 1):
-		var f := warmup() if n == 0 else stage(n)
+	for n in range(0, Land.STAGES + 1):
+		var f := warmup() if n == 0 else stage(n, land)
 		var debut: Array = []
 		if n > 0:
 			for k: StringName in EnemyDB.introduced(n):
@@ -623,180 +604,5 @@ static func export_data() -> Dictionary:
 		"court": [Cfg.VIEW.position.x, Cfg.VIEW.position.y, Cfg.VIEW.size.x, Cfg.VIEW.size.y],
 		"arena": [Cfg.ARENA.position.x, Cfg.ARENA.position.y, Cfg.ARENA.size.x, Cfg.ARENA.size.y],
 		"field": [Cfg.FIELD.position.x, Cfg.FIELD.position.y, Cfg.FIELD.size.x, Cfg.FIELD.size.y],
-		"hero": [Cfg.PLAYER_START.x, Cfg.PLAYER_START.y], "kinds": kinds, "stages": stages, "problems": problems(),
+		"hero": [Cfg.PLAYER_START.x, Cfg.PLAYER_START.y], "kinds": kinds, "stages": stages, "problems": problems(land),
 	}
-
-
-# =================================================================================================================
-# THE TABLE. Stage 1 is index 0. Boss-slot stages (3, 6, 9 ...) carry {"boss": true}: while the boss
-# scripts do not exist they are fought as the elite formation written here (one champion of the newest
-# kind + its escort); once EnemyDB.exists(boss) the Director spawns the real boss instead.
-#
-# Reading aid — the AUTHORED court (Cfg.place() lays it onto the real screen):
-#                                     x −300 ........ 0 ........ +300
-#     y −500  top line (HUD above)    ┌───────────────────────────┐
-#     y −400  back row                │                           │
-#     y −300                          │        formation          │
-#     y −150  front row               │                           │
-#     y    0  midline                 ├───────────────────────────┤
-#     y +270  the hero's mark         │            옷             │
-#     y +500  the buttons' zone       └───────────────────────────┘
-# =================================================================================================================
-
-static func _build() -> Array:
-	return [
-		# 1 — first stage with a job: a bowling-pin wedge of blobs to try the new weapon on, and two
-		#     more ranks marching down once the floor is clear.
-		S("슬라임 쐐기 — 새 무기로 쓸어 버려라", [
-			W(STAND, wedge(SLIME, 4, 0, -110, 100, 95), {"left": 2, "time": 16.0}),
-			W(SIDES, col(SLIME, 3, -235, -70, 130) + col(SLIME, 3, 235, -70, 130), {"left": 2, "time": 14.0}),
-			W(DROP, ring(SLIME, 6, 0, -150, 175), {"left": 2, "time": 14.0}),
-			W(TOP, row(SLIME, 4, -310, 120) + row(SLIME, 5, -200, 110)),
-		]),
-		# 2 — 졸개 debut: three blades in front, blobs behind, then a pincer from both sides, a ring of
-		#     blobs and a second pincer.
-		S("졸개 셋이 앞줄 — 칼을 치켜들면 한 걸음 물러나라", [
-			W(STAND, row(GRUNT, 3, -150, 150) + row(SLIME, 4, -290, 120), {"left": 2, "time": 16.0}),
-			W(SIDES, pair(GRUNT, 235, -50) + pair(GRUNT, 235, 130), {"left": 1, "time": 14.0}),
-			W(TOP, row(GRUNT, 2, -300, 170) + row(SLIME, 3, -200, 130), {"left": 2, "time": 14.0}),
-			W(DROP, ring(SLIME, 6, 0, -140, 180), {"left": 2, "time": 12.0}),
-			W(SIDES, pair(GRUNT, 235, -180) + pair(GRUNT, 235, 20)),
-		]),
-		# 3 — boss slot: the captain behind an arc of four guards; his rear guard comes down last.
-		S("졸개 대장과 호위 — 큰 칼만 피하면 나머지는 쓸린다", [
-			W(STAND, champ(GRUNT, 0, -310, &"steel", "졸개 대장") + arc(GRUNT, 4, 0, -330, 200, 24, 156) + row(SLIME, 3, -95, 140), {"left": 3, "time": 18.0}),
-			W(DROP, ring(SLIME, 6, 0, -90, 190), {"left": 3, "time": 12.0}),
-			W(SIDES, pair(GRUNT, 235, -160) + pair(GRUNT, 235, 40), {"left": 2, "time": 14.0}),
-			W(TOP, row(GRUNT, 3, -310, 150) + row(SLIME, 4, -210, 120), {"left": 2, "time": 14.0}),
-			W(DROP, ring(SLIME, 6, 0, -120, 185)),
-		], {"boss": true}),
-		# 4 — 투석꾼 debut: a wall of blades with throwers behind it; a second pair of throwers closes
-		#     the round from the corners.
-		S("졸개 벽 뒤의 투석꾼 — 조준선이 굳으면 옆으로 한 걸음", [
-			W(STAND, row(GRUNT, 4, -140, 125) + pair(SLINGER, 130, -300), {"left": 2, "time": 16.0}),
-			W(SIDES, pair(SLINGER, 235, -230), {"time": 0.6}),
-			W(DROP, row(SLIME, 5, -70, 115), {"left": 2, "time": 14.0}),
-			W(TOP, row(GRUNT, 4, -260, 130), {"left": 2, "time": 14.0}),
-			W(SIDES, pair(SLINGER, 240, -330) + pair(GRUNT, 235, -40) + pair(SLIME, 235, 110), {"left": 2, "time": 14.0}),
-			W(DROP, ring(SLIME, 6, 0, -130, 185)),
-		]),
-		# 5 — 들이받이 debut: a blob block as bait, a ram on each wing. The wings close when the hero
-		#     crosses the midline (or after 5 s). A last ram comes with its own escort.
-		S("양 날개의 들이받이 — 중앙선을 넘으면 양쪽에서 온다", [
-			W(STAND, block(SLIME, 3, 2, 0, -215, 100, 95) + pair(CHARGER, 225, -240, {"wake": MIDLINE, "hold": 5.0}), {"left": 2, "time": 18.0}),
-			W(TOP, row(GRUNT, 4, -330, 125), {"time": 0.6}),
-			W(RIGHT, at(CHARGER, 225, 60), {"left": 2, "time": 14.0}),
-			W(DROP, ring(SLIME, 6, 0, -120, 180), {"left": 2, "time": 12.0}),
-			W(SIDES, pair(GRUNT, 235, -200) + pair(SLINGER, 240, -60) + at(CHARGER, -225, 120)),
-		]),
-		# 6 — boss slot: the horned captain inside a horseshoe of blobs, two throwers in the corners.
-		S("뿔 대장 — 돌진이 벽에 박히면 그때 몰아쳐라", [
-			W(STAND, champ(CHARGER, 0, -310, &"swift", "뿔 대장") + arc(SLIME, 6, 0, -320, 195, 18, 162) + pair(SLINGER, 225, -385), {"left": 3, "time": 20.0}),
-			W(SIDES, pair(CHARGER, 230, -90) + pair(GRUNT, 235, 110), {"left": 2, "time": 16.0}),
-			W(TOP, row(GRUNT, 4, -300, 130) + row(SLIME, 5, -200, 110)),
-		], {"boss": true}),
-		# 7 — 자폭병 debut: a ring of six bombs around a knot of blades. Lure a bomb into the knot.
-		S("자폭병 고리 — 심지가 타면 물러나라, 폭발은 적도 삼킨다", [
-			W(STAND, ring(BOMBER, 6, 0, -250, 165) + block(GRUNT, 2, 2, 0, -250, 116, 96), {"left": 3, "time": 18.0}),
-			W(SIDES, pair(BOMBER, 235, -60), {"time": 0.6}),
-			W(TOP, pair(SLINGER, 130, -330) + row(SLIME, 4, -240, 120), {"left": 3, "time": 14.0}),
-			W(SIDES, pair(GRUNT, 235, -190) + pair(GRUNT, 235, 60), {"time": 0.6}),
-			W(DROP, row(BOMBER, 2, -330, 240), {"left": 3, "time": 14.0}),
-			W(TOP, row(GRUNT, 4, -300, 130) + row(SLIME, 4, -190, 120) + at(CHARGER, 0, -400), {"left": 3, "time": 14.0}),
-			W(SIDES, pair(GRUNT, 235, -100) + pair(SLIME, 235, 60)),
-		]),
-		# 8 — 방패병 debut: a shield wall, throwers behind it, and then blades from BEHIND the hero.
-		S("방패 벽 뒤의 투석꾼 — 등 뒤로 돌거나 스킬로 깨라", [
-			W(STAND, row(SHIELD, 3, -130, 170) + row(SLINGER, 3, -300, 175), {"left": 3, "time": 10.0}),
-			W(BOTTOM, row(GRUNT, 4, 420, 135), {"left": 3, "time": 14.0}),
-			W(SIDES, pair(BOMBER, 235, -250) + pair(SLIME, 235, -60) + pair(SLIME, 235, 90), {"left": 3, "time": 14.0}),
-			W(TOP, row(GRUNT, 4, -300, 130) + pair(SLINGER, 240, -190)),
-		]),
-		# 9 — boss slot: the shield captain between two shields; four bombs wait behind them.
-		S("방패 대장 — 정면은 철벽, 자폭병을 끌어다 터뜨려라", [
-			W(STAND, champ(SHIELD, 0, -230, &"volatile", "방패 대장", {"hp_mul": 1.5}) + pair(SHIELD, 150, -280) + row(BOMBER, 4, -400, 115) + pair(SLINGER, 240, -170), {"left": 3, "time": 22.0}),
-			W(DROP, ring(SLIME, 8, 0, -110, 205), {"left": 3, "time": 12.0}),
-			W(SIDES, pair(CHARGER, 230, 70), {"left": 1, "time": 14.0}),
-			W(TOP, row(GRUNT, 4, -310, 130) + pair(BOMBER, 200, -200)),
-		], {"boss": true}),
-		# 10 — 분열체 debut: three big gels in a triangle; every kill makes three more bodies.
-		S("분열체 삼각 — 터뜨릴 자리를 골라라", [
-			W(STAND, at(SPLITTER, 0, -150) + pair(SPLITTER, 185, -285) + row(SLIME, 2, -280, 130) + row(GRUNT, 4, -388, 125), {"left": 4, "time": 22.0}),
-			W(SIDES, pair(SPLITTER, 228, 30), {"time": 0.6}),
-			W(TOP, row(BOMBER, 3, -350, 150), {"left": 3, "time": 14.0}),
-			W(SIDES, pair(SLINGER, 240, -250) + pair(GRUNT, 235, -60) + pair(GRUNT, 235, 110), {"left": 3, "time": 14.0}),
-			W(DROP, ring(SLIME, 6, 0, -120, 185)),
-		]),
-		# 11 — 주술사 debut: two casters in the back corners, each behind a shield; a wedge of blades
-		#      comes down the middle, and a third caster walks in BEHIND the hero.
-		S("주술사는 맨 뒤 — 발밑 원이 뜨면 멈추지 말고 먼저 잡아라", [
-			W(STAND, pair(SHAMAN, 205, -395) + pair(SHIELD, 205, -275) + wedge(GRUNT, 3, 0, -125, 124, 88), {"left": 4, "time": 22.0}),
-			W(SIDES, pair(BOMBER, 235, -70) + pair(BOMBER, 235, 110), {"time": 0.6}),
-			W(BOTTOM, at(SHAMAN, 0, 432) + pair(SLIME, 120, 425), {"left": 3, "time": 14.0}),
-			W(TOP, row(GRUNT, 4, -300, 130) + pair(SLINGER, 240, -180), {"left": 3, "time": 14.0}),
-			W(SIDES, pair(CHARGER, 230, -20) + pair(SLIME, 235, 140)),
-		]),
-		# 12 — boss slot: the great caster at the back, two gels as bodyguards, a wide arc of blobs.
-		#      The rams only come from the sides once the floor has thinned.
-		S("대주술사 — 원이 쉬지 않는다, 호위를 뚫고 끊어라", [
-			W(STAND, champ(SHAMAN, 0, -305, &"split", "대주술사", {"hp_mul": 1.45}) + pair(SPLITTER, 125, -210) + arc(SLIME, 7, 0, -310, 270, 20, 160) + pair(GRUNT, 240, -388), {"left": 4, "time": 24.0}),
-			W(TOP, row(SHIELD, 2, -330, 240), {"time": 0.6}),
-			W(SIDES, pair(CHARGER, 232, -40) + pair(SLINGER, 238, 140), {"left": 3, "time": 14.0}),
-			W(DROP, ring(SLIME, 8, 0, -100, 200), {"left": 3, "time": 12.0}),
-			W(SIDES, pair(GRUNT, 235, -180) + pair(GRUNT, 235, 0) + pair(BOMBER, 235, 150)),
-		], {"boss": true}),
-		# 13 — awakening stage, 저격수 debut: a real crowd for the new power, two red lines over it.
-		S("저격수 둘과 대군 — 붉은 선이 멈추면 옆으로", [
-			W(STAND, pair(SNIPER, 240, -272) + block(SLIME, 4, 3, 0, -270, 100, 82) + row(GRUNT, 5, -85, 112), {"left": 5, "time": 22.0}),
-			W(SIDES, col(GRUNT, 3, -238, -150, 150) + col(GRUNT, 3, 238, -150, 150), {"time": 0.6}),
-			W(BOTTOM, at(SNIPER, 0, 425) + pair(BOMBER, 160, 420), {"left": 4, "time": 14.0}),
-			W(TOP, row(GRUNT, 5, -310, 115) + row(SHIELD, 2, -200, 240), {"left": 3, "time": 14.0}),
-			W(DROP, ring(SLIME, 8, 0, -110, 205)),
-		]),
-		# 14 — 암살자 debut: two shadows in front of two ranks of blades and a row of throwers. Never
-		#      more than two shadows at once — only one of them may be "behind you" at a time.
-		S("암살자 둘 — 사라지면 등 뒤다, 멈추지 마라", [
-			W(STAND, pair(STALKER, 220, -150) + block(GRUNT, 4, 2, 0, -280, 116, 84) + row(SLINGER, 3, -388, 190), {"left": 4, "time": 24.0}),
-			W(SIDES, pair(BOMBER, 235, -90) + pair(SLIME, 235, 60), {"time": 0.6}),
-			W(TOP, row(SHIELD, 2, -340, 240) + at(STALKER, 0, -300), {"left": 3, "time": 14.0}),
-			W(SIDES, pair(CHARGER, 232, -40) + pair(GRUNT, 235, 120), {"left": 3, "time": 14.0}),
-			W(TOP, row(GRUNT, 5, -300, 115) + pair(SPLITTER, 150, -190)),
-		]),
-		# 15 — boss slot: the shadow captain alone behind a shield line; the two snipers only come
-		#      once the floor has thinned (a 0.45 s blade from behind and two red lines are not one test).
-		S("그림자 대장 — 등 뒤의 큰 칼, 드러난 틈에 몰아쳐라", [
-			W(STAND, champ(STALKER, 0, -265, &"steel", "그림자 대장", {"hp_mul": 1.5}) + row(SHIELD, 3, -125, 170) + pair(SLINGER, 240, -300) + row(GRUNT, 4, -388, 120), {"left": 3, "time": 22.0}),
-			W(DROP, ring(SLIME, 8, 0, -40, 225), {"time": 0.8}),
-			W(SIDES, pair(SNIPER, 238, -200), {"left": 3, "time": 14.0}),
-			W(TOP, row(GRUNT, 5, -310, 115) + pair(BOMBER, 180, -200), {"left": 3, "time": 14.0}),
-			W(SIDES, pair(SPLITTER, 228, -60) + pair(SLIME, 235, 110)),
-		], {"boss": true}),
-		# 16 — 포격수 debut: two tubes in the back corners behind a shield wall and a rank of blades.
-		S("포대 둘 — 떨어지는 원 밖으로, 벽을 넘어 포대부터", [
-			W(STAND, pair(MORTAR, 175, -405) + row(SHIELD, 3, -285, 170) + row(GRUNT, 6, -185, 96) + block(SLIME, 4, 1, 0, -95, 120, 0) + pair(BOMBER, 250, -100), {"left": 5, "time": 24.0}),
-			W(SIDES, pair(CHARGER, 232, -40) + pair(SPLITTER, 228, 150), {"time": 0.7}),
-			W(DROP, block(SLIME, 4, 2, 0, -90, 112, 100), {"left": 4, "time": 14.0}),
-			W(SIDES, at(STALKER, -235, -100) + at(GRUNT, 235, -100) + pair(GRUNT, 235, 80), {"left": 3, "time": 14.0}),
-			W(TOP, row(GRUNT, 5, -300, 115) + pair(SLINGER, 240, -190)),
-		]),
-		# 17 — 기수 debut: the banner in the middle of its army (flag and ring inside the court), two
-		#      blocks of blades either side of it; then a second banner comes up from behind.
-		S("깃발 아래 군세 — 기수부터 베어라", [
-			W(STAND, at(BANNER, 0, -255) + pair(SLINGER, 205, -380) + block(GRUNT, 2, 2, -155, -262, 100, 86) + block(GRUNT, 2, 2, 155, -262, 100, 86) + pair(GRUNT, 60, -388)
-				+ row(SHIELD, 3, -120, 170) + row(SLIME, 4, -35, 140)
-				+ pair(CHARGER, 243, -135, {"wake": MIDLINE, "hold": 6.0}), {"left": 6, "time": 24.0}),
-			W(BOTTOM, at(BANNER, 0, 440) + row(GRUNT, 4, 405, 130), {"time": 0.7}),
-			W(SIDES, pair(STALKER, 235, -70) + pair(BOMBER, 235, 110), {"left": 4, "time": 14.0}),
-			W(DROP, ring(SLIME, 8, 0, -100, 205), {"left": 4, "time": 12.0}),
-			W(TOP, row(GRUNT, 5, -300, 115) + pair(SPLITTER, 150, -190)),
-		]),
-		# 18 — boss slot, 거한 debut: the wall in the middle of everything the run has shown. The one
-		#      mortar and the banner come last, from the top, when there is room to go and get them.
-		S("거한과 온 군세 — 내려찍기 전에 멀리 달아나라", [
-			W(STAND, champ(BRUTE, 0, -258, &"", "거한", {"hp_mul": 1.7, "size": 1.12}) + pair(SLINGER, 105, -388) + pair(SHIELD, 100, -150)
-				+ block(GRUNT, 2, 3, -215, -270, 90, 84) + block(GRUNT, 2, 3, 215, -270, 90, 84) + row(BOMBER, 4, -55, 150) + row(SLIME, 5, 10, 120), {"left": 7, "time": 26.0}),
-			W(SIDES, pair(CHARGER, 232, 30) + at(STALKER, -235, 170) + at(GRUNT, 235, 170), {"time": 0.8}),
-			W(TOP, at(MORTAR, 0, -400) + at(BANNER, 0, -270) + pair(SPLITTER, 130, -330) + row(SLIME, 4, -230, 150), {"left": 5, "time": 16.0}),
-			W(SIDES, pair(GRUNT, 235, -200) + pair(GRUNT, 235, -40) + pair(SHIELD, 235, 120)),
-		], {"boss": true}),
-	]

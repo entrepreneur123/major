@@ -25,7 +25,9 @@ const LOCK := 0.65
 const STRIP_W := 20.0
 const SHOT_KNOCK := 90.0
 const RELOAD := 2.8              # x Tune.tempo
-const LEAD: Array[float] = [0.0, 0.08, 0.14]   # by Mode: seconds the line is thrown ahead of a walking hero (x smart())
+const LEAD := 0.10             # seconds the line is thrown ahead of a walking hero, late in a land ...
+const LEAD_FROM := 16.0        # ... from this World.heat on (all of it LEAD_FULL later)
+const LEAD_FULL := 8.0
 const RELOAD_WALK := 0.55        # speed multiplier while reloading ("repositions slowly")
 const RECOIL := 0.3              # rooted after the shot
 const BEEPS := 3
@@ -203,7 +205,7 @@ func _reposition(dt: float, mult: float) -> void:
 
 
 func aim_lead() -> float:
-	return LEAD[Mode.cur] * smart()
+	return LEAD * clampf((world.heat - LEAD_FROM) / LEAD_FULL, 0.0, 1.0)
 
 
 func plan(c: Telegraph) -> bool:

@@ -43,7 +43,7 @@ const R := 2
 const BASE := 0.855
 
 ## The word for a round of the game, everywhere the UI says it (HUD, title, result).
-const ROUND_WORD := "라운드"
+const ROUND_WORD := "스테이지"
 
 # --- colour: ink, paper and the greys made from them ------------------------------------------------------
 const INK := Pal.DARK
@@ -51,6 +51,7 @@ const PAPER := Pal.LIGHT
 static var TEXT2: Color = Pal.LIGHT.lerp(Pal.DARK, 0.74)     # body copy next to an ink name
 static var GREY: Color = Pal.LIGHT.lerp(Pal.DARK, 0.56)      # secondary text
 static var FAINT: Color = Pal.LIGHT.lerp(Pal.DARK, 0.18)     # disabled, hairlines, the empty part of a bar
+const DONE := Color("2fa66a")      # the tick of a finished land
 static var SOFT: Color = Pal.LIGHT.lerp(Pal.DARK, 0.045)     # the flat tile a picture sits on
 
 # --- motion (seconds): quick, with a little overshoot on entrances; never a slow fade -------------------------
@@ -255,6 +256,19 @@ static func check(ci: CanvasItem, c: Vector2, radius: float, col: Color, k: floa
 	var d := c + Vector2(0.46, -0.3) * rr
 	Ink.stroke(ci, a, b, w, PAPER)
 	Ink.stroke(ci, b, d, w, PAPER)
+
+
+## A padlock, 26 px tall at scale 1, centred on `c`: "not open yet".
+static func lock(ci: CanvasItem, c: Vector2, s: float, col: Color) -> void:
+	var w := 3.0 * s
+	var top := c + Vector2(0.0, -5.0) * s
+	var pts := PackedVector2Array([c + Vector2(-6.5, 0.0) * s])
+	for i in 9:
+		pts.append(top + Vector2.LEFT.rotated(PI * float(i) / 8.0) * 6.5 * s)
+	pts.append(c + Vector2(6.5, 0.0) * s)
+	for i in pts.size() - 1:
+		Ink.stroke(ci, pts[i], pts[i + 1], w, col)
+	Ink.rrect(ci, Rect2(c + Vector2(-11.0, -1.0) * s, Vector2(22.0, 16.0) * s), 4.0 * s, col)
 
 
 ## The centred content column of a canvas `canvas_w` wide: x and width (never wider than COL_MAX,

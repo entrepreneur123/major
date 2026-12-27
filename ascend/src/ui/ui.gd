@@ -49,7 +49,6 @@ var _pending_at: float = -1.0
 var _last_rt: float = 0.0
 var _safe_seen := Rect2i()          # the display's safe area at the last measure() (mobile)
 var _safe_poll: float = 0.0
-var _run_best: int = -1             # Save.best_stage when this run started (the result page's 신기록)
 
 
 func _ready() -> void:
@@ -191,17 +190,19 @@ func open_title() -> void:
 	show_screen(s)
 
 
-## A NEW run, in the mode chosen on the home screen (a saved run is replaced).
-func start_game() -> void:
+## A NEW run (a saved run is replaced), in the land chosen on the home screen unless `land` says another. `from`: 1,
+## or Land.SKIP in a land that was finished before.
+func start_game(from: int = 1, land: int = 0) -> void:
 	close_screen()
 	_show_play_ui(true)
-	if not G.args.has("mode"):
-		Mode.set_cur(Save.mode)
+	if not G.args.has("land"):
+		Land.set_cur(land if land > 0 else Save.land)
+	from = from if Save.land_done(Land.cur) or G.args.has("from") else 1
 	var main := get_parent()
 	if main != null and main.has_method("start_run"):
-		main.call("start_run")
+		main.call("start_run", from)
 	else:
-		G.dir.start_run()
+		G.dir.start_run(from)
 
 
 ## 이어하기: the saved run, where it was left. A run that cannot be rebuilt is never replaced by a new one
@@ -256,7 +257,7 @@ func restart() -> void:
 	close_screen()
 	G.world.paused = false
 	G.world.time_scale = 1.0
-	start_game()
+	start_game(G.dir.from_stage, Land.cur)      # the same land from the same stage, whatever the home screen shows by now
 
 
 ## Director contract. If the screen script is missing the round resolves itself (first open card).
@@ -287,11 +288,6 @@ func open_result(res: Dictionary) -> void:
 	var s := _open(RESULT)
 	if s == null:
 		return
-	# The Director stores the record at every round's CLEAR, so its own "new_record" at the hero's
-	# death always finds the record already there. What the page wants to know is whether this run
-	# got further than the best one before it: compare with the record the run started from.
-	if _run_best >= 0 and int(res.get("stage", 1)) - 1 > _run_best:
-		res["new_record"] = true
 	s.call("setup", res)
 	# the result is a page of its own: no HUD and no buttons over it. Its white sheet covers the field
 	# whole, so the fight under it rests: enemies nobody sees must not keep the phone working.
@@ -347,7 +343,6 @@ func toast(text: String) -> void:
 
 
 func on_run_start() -> void:
-	_run_best = Save.best_stage
 	close_screen()
 	_show_play_ui(true)
 	if hud != null:

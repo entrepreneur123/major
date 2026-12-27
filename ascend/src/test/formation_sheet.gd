@@ -47,7 +47,7 @@ func _ready() -> void:
 		else:
 			f.store_string(JSON.stringify(Formations.export_data(), "\t"))
 			f.close()
-			print("formation_sheet: wrote %s (%d stages)" % [path, Formations.count()])
+			print("formation_sheet: wrote %s (%d stages)" % [path, Land.STAGES])
 		quit = true
 	if G.args.has("sheet-lint") or quit:
 		_print_lint()
@@ -102,7 +102,7 @@ func _process(_delta: float) -> void:
 
 
 func _print_lint() -> void:
-	for n in range(0, Formations.count() + 1):
+	for n in range(0, Land.STAGES + 1):
 		var f := Formations.warmup() if n == 0 else Formations.stage(n)
 		var parts: Array[String] = []
 		var f_waves: Array = f.waves

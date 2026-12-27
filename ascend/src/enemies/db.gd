@@ -48,17 +48,13 @@ const AFFIXES: Array[StringName] = [&"swift", &"steel", &"split", &"volatile"]
 static var _cache: Dictionary = {}
 
 
-## Stage scaling. Through the 18 designed stages HP grows slower than the hero's build does, so later
-## stages are fought against MORE enemies rather than spongier ones (the formations ramp the
-## head-count from 4 to ~27 at once). Past 18 the formation list loops and both curves steepen: that
-## is where a run is meant to end. Health is not given back between rounds, so dmg_scale is the dial
-## that decides how long a run lasts.
+## Stage scaling: the curves of the land being played (Land.LIST), times the global dial.
 static func hp_scale(stage: int) -> float:
-	return pow(1.07, mini(stage, 18) - 1) * pow(1.06, maxi(0, stage - 18)) * Tune.hp
+	return Land.hp_at(stage) * Tune.hp
 
 
 static func dmg_scale(stage: int) -> float:
-	return (0.70 + 0.07 * (mini(stage, 18) - 1) + 0.12 * maxi(0, stage - 18)) * Tune.dmg
+	return Land.dmg_at(stage) * Tune.dmg
 
 
 ## Formation role of a kind (see the header): &"front" | &"ranged" | &"special".
@@ -121,30 +117,20 @@ static func make_preview(kind: StringName) -> Enemy:
 	return e
 
 
-## Boss for a boss stage (3, 6, 9, 12 ...) and its cycle (1 = first loop).
+## Boss for a boss stage (Cfg.is_boss_stage) and its cycle (1 = the first time round).
 static func boss_for(stage: int) -> StringName:
-	return BOSS_ORDER[((stage / 3) - 1) % BOSS_ORDER.size()]
+	return BOSS_ORDER[maxi(stage / Cfg.BOSS_EVERY - 1, 0) % BOSS_ORDER.size()]
 
 
 static func boss_cycle(stage: int) -> int:
-	return (stage - 3) / 9 + 1
+	return maxi(stage / Cfg.BOSS_EVERY - 1, 0) / BOSS_ORDER.size() + 1
 
 
-## Kinds whose first possible appearance is exactly this stage (for the "새로운 적" banner).
+## Kinds that are met for the first time in this land on exactly this stage (its opening shows them by name).
 static func introduced(stage: int) -> Array[StringName]:
 	var out: Array[StringName] = []
-	for k: StringName in DATA:
-		var d: Dictionary = DATA[k]
-		if not d.get("boss", false) and int(d.min_stage) == stage and float(d.weight) > 0.0 and exists(k):
-			out.append(k)
-	return out
-
-
-## Enemy kinds that can appear on a normal stage.
-static func unlocked(stage: int) -> Array[StringName]:
-	var out: Array[StringName] = []
-	for k: StringName in DATA:
-		var d: Dictionary = DATA[k]
-		if not d.get("boss", false) and int(d.min_stage) <= stage and exists(k):
+	var first := Formations.debuts()
+	for k: StringName in first:
+		if int(first[k]) == stage:
 			out.append(k)
 	return out
