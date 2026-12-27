@@ -1077,6 +1077,8 @@ func _same(id: String, a: Dictionary, b: Dictionary, when: int) -> void:
 			continue                                 # (an enemy that chooses its way threw the world's die: the round's and the cards' lie as they lay)
 		elif str(x) == str(y) or x == null and y is float and y == 0.0 or y == null and x is float and x == 0.0:
 			continue
+		if k == "hero.combo_step" and minf(float(a.get("hero.combo_reset_at", ta + 9.0)) - ta, float(b.get("hero.combo_reset_at", tb + 9.0)) - tb) <= STEP:
+			continue                                 # (the clock of the combo has run out: his next swing is the first, whichever stands here)
 		var why := _may(k, when)
 		if why != "":
 			_seen[why] = int(_seen.get(why, 0)) + 1
