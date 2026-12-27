@@ -356,9 +356,12 @@ func _lay_page(x: float, top: float, w: float, bottom: float) -> void:
 		y += 16.0
 		_add("head", y, {"s": "상대하는 법"})
 		y += LINE_H + 2.0
-		for ln: String in UiKit.lines_of(String(d.get("hint", "")), UiKit.T_BODY, inner, false, 3):
-			_add("body", y, {"s": ln})
-			y += 36.0
+		for said: String in [String(d.get("hint", "")), String(d.get("more", ""))]:      # (more = what only this page says)
+			if said == "":
+				continue
+			for ln: String in UiKit.lines_of(said, UiKit.T_BODY, inner, false, 3):
+				_add("body", y, {"s": ln})
+				y += 36.0
 	elif _tab == AUG:
 		var e: Dictionary = _cards[_shown[_page]]
 		var rows: Array = e.rows

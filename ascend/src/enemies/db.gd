@@ -4,6 +4,7 @@ class_name EnemyDB
 ##   min_stage          the stage it DEBUTS on (src/stages/formations.gd never uses it earlier; the
 ##                      "새로운 적" banner fires on exactly this stage)
 ##   hint               one short line: how to beat it (shown once, on its debut)
+##   more               one more line, on its codex page only
 ##   role               how it behaves in a FORMATION once the wave's opening beat is over:
 ##                        &"front"    advances row by row, the row nearest the hero first
 ##                        &"ranged"   holds its post and fires (see `leash`)
@@ -54,13 +55,13 @@ const DATA := {
 	&"mole": {"name": "땅굴김씨", "hint": "땅속으로 오면 계속 걸어라. 나온 뒤에 친다", "script": "res://src/enemies/mole.gd", "hp": 40.0, "dmg": 10.0, "speed": 130.0, "min_stage": 16, "weight": 1.2, "cap": 3, "role": &"special", "made": &"rag", "marks": {&"circle": &"ticks"}},
 	&"bannerman": {"name": "응원단장", "hint": "깃발 곁의 적은 빨라지고 버틴다. 단장부터", "script": "res://src/enemies/bannerman.gd", "hp": 58.0, "dmg": 8.0, "speed": 95.0, "min_stage": 17, "weight": 0.8, "cap": 1, "role": &"front", "made": &"rag", "top": -270.0, "tall": 2.20, "marks": {&"fan": &"spine"}},
 	&"cloud": {"name": "심술구름", "hint": "벼락은 서 있던 자리에 친다. 한쪽으로 쭉 걸어라", "script": "res://src/enemies/cloud.gd", "hp": 34.0, "dmg": 8.0, "speed": 70.0, "min_stage": 17, "weight": 1.2, "cap": 2, "role": &"ranged", "made": &"soft", "ranged": true, "leash": 160.0, "marks": {&"circle": &"target"}},
-	&"brute": {"name": "큰형님", "hint": "내려찍으면 멀리 달아나라. 충격파가 퍼진다", "script": "res://src/enemies/brute.gd", "hp": 150.0, "dmg": 16.0, "speed": 70.0, "min_stage": 18, "weight": 0.6, "cap": 1, "role": &"front", "made": &"big", "top": -262.0, "marks": {&"circle": &"rim", &"fan": &"twin"}},
+	&"brute": {"name": "큰형님", "hint": "내려찍으면 멀리 달아나라. 충격파가 퍼진다", "more": "밀리지 않고 버틴다. 기절도 절반만 한다", "script": "res://src/enemies/brute.gd", "hp": 150.0, "dmg": 16.0, "speed": 70.0, "min_stage": 18, "weight": 0.6, "cap": 1, "role": &"front", "made": &"big", "top": -262.0, "marks": {&"circle": &"rim", &"fan": &"twin"}},
 	# --- rounds 19-24 ---
 	&"squid": {"name": "먹통문어", "hint": "먹물이 고인 곳은 밟지 마라", "script": "res://src/enemies/squid.gd", "hp": 40.0, "dmg": 8.0, "speed": 75.0, "min_stage": 19, "weight": 1.2, "cap": 2, "role": &"ranged", "made": &"soft", "ranged": true, "leash": 110.0, "marks": {&"circle": &"splash"}},
 	&"healer": {"name": "약장수", "hint": "다친 적을 고쳐 준다. 제일 먼저 잡아라", "script": "res://src/enemies/healer.gd", "hp": 36.0, "dmg": 5.0, "speed": 120.0, "min_stage": 19, "weight": 1.0, "cap": 1, "role": &"ranged", "made": &"rag", "ranged": true, "leash": 200.0, "top": -402.0, "tall": 1.32},
 	&"pinwheel": {"name": "바람개비", "hint": "십자가 돌아간다. 빈칸에서 빈칸으로", "script": "res://src/enemies/pinwheel.gd", "hp": 54.0, "dmg": 10.0, "speed": 80.0, "min_stage": 20, "weight": 1.2, "cap": 2, "role": &"front", "made": &"rag"},
 	&"bulb": {"name": "깜빡전구", "hint": "불이 켜지면 떨어져라. 꺼지면 친다", "script": "res://src/enemies/bulb.gd", "hp": 36.0, "dmg": 10.0, "speed": 110.0, "min_stage": 20, "weight": 1.2, "cap": 3, "role": &"special", "made": &"hard"},
-	&"sumo": {"name": "씨름꾼", "hint": "코앞에 서지 마라. 잡히면 내던져진다", "script": "res://src/enemies/sumo.gd", "hp": 135.0, "dmg": 12.0, "speed": 80.0, "min_stage": 21, "weight": 0.8, "cap": 1, "role": &"front", "made": &"big"},
+	&"sumo": {"name": "씨름꾼", "hint": "코앞에 서지 마라. 잡히면 내던져진다", "more": "밀리지 않고 버틴다. 기절도 절반쯤만 한다", "script": "res://src/enemies/sumo.gd", "hp": 135.0, "dmg": 12.0, "speed": 80.0, "min_stage": 21, "weight": 0.8, "cap": 1, "role": &"front", "made": &"big"},
 	&"train": {"name": "기차놀이", "hint": "줄지어 달린다. 맨 앞이 가는 길에서 비켜라", "script": "res://src/enemies/train.gd", "hp": 22.0, "dmg": 8.0, "speed": 115.0, "min_stage": 22, "weight": 1.2, "cap": 5, "role": &"special", "made": &"rag", "charge": true, "marks": {&"lane": &"chevrons"}},
 	&"eye": {"name": "뭘봐", "hint": "눈길이 훑고 지나간다. 지나간 자리로 들어가라", "script": "res://src/enemies/eye.gd", "hp": 58.0, "dmg": 10.0, "speed": 60.0, "min_stage": 23, "weight": 1.0, "cap": 2, "role": &"ranged", "made": &"soft", "ranged": true, "leash": 150.0},
 	&"monkey": {"name": "바나나투수", "hint": "던진 바나나는 돌아온다. 돌아올 때까지 비켜 있어라", "script": "res://src/enemies/monkey.gd", "hp": 34.0, "dmg": 9.0, "speed": 120.0, "min_stage": 23, "weight": 1.2, "cap": 2, "role": &"ranged", "made": &"rag", "ranged": true, "leash": 130.0, "marks": {&"lane": &"dashes"}},

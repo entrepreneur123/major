@@ -408,7 +408,7 @@ func card_lines() -> Array[String]:
 
 
 func awaken_lines() -> Array[String]:
-	return ["평타마다 그림자가 한 번 더 벤다. 30%", "스킬이 아홉 번 베고, 끝나면 2초간 이동 +25%", "표식이 터질 때마다 스킬 쿨 -0.15초(최대 -2.5초)"]
+	return ["평타마다 그림자가 한 번 더 벤다. 30%", "스킬이 아홉 번 베고, 끝나면 2초간 이동 +25%", "평타로 터진 표식마다 스킬 쿨 -0.15초(최대 -2.5초)"]
 
 
 func win_clip() -> Dictionary:

@@ -942,7 +942,7 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"air", "name": "높이 올려치기", "group": "공", "build": "평타", "rarity": Rarity.RARE,
 			"desc": "더 높이 띄우고, 뜬 적에게 피해 +20%",
-			"detail": "세 번째 평타가 적을 두 배 높이 띄운다. 정예와 보스, 갑옷 적은 뜨지 않는다. 뜬 적에게는 평타·스킬·유산 스킬의 피해가 20% 늘어난다.",
+			"detail": "세 번째 평타가 적을 두 배 높이 띄운다. 정예와 보스, 버티는 적은 뜨지 않는다. 뜬 적에게는 평타·스킬·유산 스킬의 피해가 20% 늘어난다.",
 		},
 		{
 			"id": &"counter", "name": "맞받아치기", "group": "공", "build": "생존", "rarity": Rarity.RARE,

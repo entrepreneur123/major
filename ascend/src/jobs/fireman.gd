@@ -988,7 +988,7 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"far", "name": "더 센 물줄기", "group": "공", "build": "특성", "rarity": Rarity.RARE,
 			"desc": "세 번째 평타가 1.5배 멀리 민다",
-			"detail": "굵은 물줄기가 적을 화면 폭의 1/4쯤 대신 1/3쯤 밀어낸다. 정예는 그 절반만 밀리고, 갑옷 적은 밀리지 않는다.",
+			"detail": "굵은 물줄기가 적을 화면 폭의 1/4쯤 대신 1/3쯤 밀어낸다. 정예는 그 절반만 밀리고, 버티는 적은 밀리지 않는다.",
 		},
 		{
 			"id": &"refund", "name": "부딪칠수록 빨리", "group": "공", "build": "스킬", "rarity": Rarity.RARE,
@@ -1003,7 +1003,7 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"wipe", "name": "물로 씻어내기", "group": "방", "build": "생존", "rarity": Rarity.RARE,
 			"desc": "두 번째 평타가 적의 탄도 지운다",
-			"detail": "넓게 뿌리는 두 번째 평타가 화면 폭의 1/3쯤 안에 있는 적의 탄을 지운다. 높이 던진 포탄은 거의 떨어졌을 때만 지운다.",
+			"detail": "넓게 뿌리는 두 번째 평타가 화면 폭의 1/3쯤 안에 있는 적의 탄을 지운다. 높이 던진 포탄은 내려올 때만 지운다.",
 		},
 		{
 			"id": &"wetdmg", "name": "젖은 적 노리기", "group": "공", "build": "강적", "rarity": Rarity.RARE,
@@ -1024,7 +1024,7 @@ func legacies() -> Array[Dictionary]:
 		},
 		{
 			"id": &"spurt", "kind": "basic", "name": "물벼락", "desc": "평타 4번마다 물을 쏜다. 70%, 밀어냄",
-			"detail": "헛친 평타도 센다. 앞으로 화면 폭의 1/3까지 물줄기를 쏴, 닿은 적 모두에게 공격력 70% 피해를 주고 민다. 벽에 부딪쳐도 피해는 더 없다.",
+			"detail": "헛친 평타도 센다. 앞으로 화면 폭의 1/3까지 물줄기를 쏴, 닿은 적 모두에게 공격력 70% 피해를 주고 민다. 버티는 적은 안 밀린다. 벽에 부딪쳐도 피해는 더 없다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"spurt"),
 		},
 		{
