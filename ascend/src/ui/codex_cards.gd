@@ -73,7 +73,7 @@ static func _stat(c: Dictionary) -> Dictionary:
 	var sid := String(c.get("id", ""))
 	return {
 		"id": "stat:%s" % sid, "kind": STAT, "name": String(c.get("name", "")), "rows": rows,
-		"where": "%s 라운드" % String(Cfg.ROUND_LABEL[Cfg.Round.STAT]), "detail": CardNotes.of(StringName(sid)),
+		"where": "%s 스테이지" % String(Cfg.ROUND_LABEL[Cfg.Round.STAT]), "detail": CardNotes.of(StringName(sid)),
 		"limits": CardLimits.of("stat:%s" % sid) + CardNotes.caps(c), "most": CardNotes.most(c), "job_id": &"",
 		"card": {"kind": "stat", "stat_id": StringName(sid), "id": "stat:%s" % sid, "build": String(c.get("build", ""))},
 	}
@@ -84,7 +84,7 @@ static func _prism(d: Dictionary) -> Dictionary:
 	for s: String in String(d.get("text", "")).split("\n", false):
 		ls.append(s)
 	var pid := String(d.get("id", ""))
-	var where := "%s 라운드" % String(Cfg.ROUND_LABEL[Cfg.Round.PRISM])
+	var where := "%s 스테이지" % String(Cfg.ROUND_LABEL[Cfg.Round.PRISM])
 	if String(d.get("chip", "")) != "":
 		where += " · 발동: %s" % String(d.chip)
 	return {

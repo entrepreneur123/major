@@ -275,7 +275,7 @@ static func describe(it: Item, p: Player) -> Dictionary:
 					if _capped(def, p):
 						out.note = "이 능력치는 상한에 닿았다. 더 골라도 오르지 않는다"
 					elif String(def.id).begins_with("leech") and not it.offer and p.world != null:
-						out.note = "이번 라운드에 흡혈한 양 %s%% / %s%%" % [CardNotes.num(floorf(p.leeched() * 100.0 + 0.001)), CardNotes.num(Player.LS_ROUND * 100.0)]
+						out.note = "이번 스테이지에 흡혈한 양 %s%% / %s%%" % [CardNotes.num(floorf(p.leeched() * 100.0 + 0.001)), CardNotes.num(Player.LS_ROUND * 100.0)]
 			return out
 		"prism":
 			var chip := head.get_slice(" · ", 1) if head.contains(" · ") else ""

@@ -1196,7 +1196,7 @@ func traits() -> Array[Dictionary]:
 	return [
 		{
 			"id": &"start", "name": "3단 출발", "group": "유", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "라운드를 기어 3단으로 시작한다",
+			"desc": "스테이지를 기어 3단으로 시작한다",
 			"detail": "3단이면 이동 속도 +9%, 모든 피해 +15%다. 시작한 뒤에는 평소처럼 오르내린다.",
 		},
 		{
@@ -1243,12 +1243,12 @@ func legacies() -> Array[Dictionary]:
 	return [
 		{
 			"id": &"gear", "kind": "trait", "name": "속도 붙이기", "desc": "달릴수록 빠르고 세진다. 3단까지",
-			"detail": "0.6초 달릴 때마다 1단 오르고, 1단마다 이동 속도 +3%, 모든 피해 +5%다. 라운드가 바뀌어도 이어진다.",
+			"detail": "0.6초 달릴 때마다 1단 오르고, 1단마다 이동 속도 +3%, 모든 피해 +5%다. 스테이지가 바뀌어도 이어진다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"gear"),
 		},
 		{
 			"id": &"tyre", "kind": "basic", "name": "타이어 굴리기", "desc": "평타 5번마다 타이어를 굴린다. 90%",
-			"detail": "빗나간 평타도 세고, 라운드가 바뀌어도 이어 센다. 겨눈 쪽으로 화면 폭의 2/5쯤 굴러가며 지나는 적을 모두 친다.",
+			"detail": "빗나간 평타도 세고, 스테이지가 바뀌어도 이어 센다. 겨눈 쪽으로 화면 폭의 2/5쯤 굴러가며 지나는 적을 모두 친다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"tyre"),
 		},
 		{

@@ -930,7 +930,7 @@ func legacies() -> Array[Dictionary]:
 		},
 		{
 			"id": &"shot", "kind": "basic", "name": "화살 한 대", "desc": "평타 4번마다 꿰뚫는 화살. 70%",
-			"detail": "빗나간 평타도 세고, 센 수는 다음 라운드로 이어진다. 가장 가까운 적 쪽으로 화면 끝까지 날아간다. 특성·프리즘 피해로 친다.",
+			"detail": "빗나간 평타도 세고, 센 수는 다음 스테이지로 이어진다. 가장 가까운 적 쪽으로 화면 끝까지 날아간다. 특성·프리즘 피해로 친다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"shot"),
 		},
 		{

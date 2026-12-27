@@ -672,7 +672,7 @@ func _caption() -> String:
 			var word := String(v).rstrip("0123456789").strip_edges()
 			if word != "":
 				return word
-	return "라운드"
+	return "스테이지"
 
 
 ## Where the hero stands, canvas px across (the middle of the screen when there is no hero to ask).

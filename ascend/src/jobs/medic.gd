@@ -963,7 +963,7 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"more", "name": "꼼꼼한 치료", "group": "방", "build": "생존", "rarity": Rarity.RARE,
 			"desc": "받은 피해를 50% 대신 70% 되찾는다",
-			"detail": "마지막으로 치료된 뒤에 잃은 체력을 모두 더해 그 70%를 되찾는다. 라운드가 바뀌어도 이어진다.",
+			"detail": "마지막으로 치료된 뒤에 잃은 체력을 모두 더해 그 70%를 되찾는다. 스테이지가 바뀌어도 이어진다.",
 		},
 		{
 			"id": &"fast", "name": "빠른 치료", "group": "방", "build": "특성", "rarity": Rarity.RARE,
@@ -1016,7 +1016,7 @@ func legacies() -> Array[Dictionary]:
 	return [
 		{
 			"id": &"care", "kind": "trait", "name": "응급 치료", "desc": "5초 안 맞으면 받은 피해 25% 회복",
-			"detail": "마지막으로 치료된 뒤에 잃은 체력을 모두 더해 그 25%를 되찾는다. 라운드가 바뀌어도 이어진다.",
+			"detail": "마지막으로 치료된 뒤에 잃은 체력을 모두 더해 그 25%를 되찾는다. 스테이지가 바뀌어도 이어진다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"care"),
 		},
 		{

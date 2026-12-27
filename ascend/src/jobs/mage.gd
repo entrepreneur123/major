@@ -527,7 +527,7 @@ func legacies() -> Array[Dictionary]:
 	return [
 		{
 			"id": &"echo", "kind": "trait", "name": "메아리", "desc": "평타가 5번 맞을 때마다 마력탄 한 발. 60%",
-			"detail": "다섯 번째에 맞은 적을 쫓아가고, 그 적이 쓰러졌으면 가장 가까운 적에게 간다. 특성·프리즘 피해로 친다. 라운드가 바뀌어도 이어서 센다.",
+			"detail": "다섯 번째에 맞은 적을 쫓아가고, 그 적이 쓰러졌으면 가장 가까운 적에게 간다. 특성·프리즘 피해로 친다. 스테이지가 바뀌어도 이어서 센다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"echo"),
 		},
 		{
@@ -1014,7 +1014,7 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"echo_shield", "name": "메아리 보호막", "group": "방", "build": "생존", "rarity": Rarity.RARE,
 			"desc": "메아리마다 최대 체력 4%의 보호막",
-			"detail": "메아리가 나가는 순간 남은 보호막에 4%를 더한다. 다 깎일 때까지 없어지지 않고, 다음 라운드에도 남는다.",
+			"detail": "메아리가 나가는 순간 남은 보호막에 4%를 더한다. 다 깎일 때까지 없어지지 않고, 다음 스테이지에도 남는다.",
 		},
 		{
 			"id": &"push", "name": "가까운 적 밀치기", "group": "방", "build": "생존", "rarity": Rarity.EPIC,

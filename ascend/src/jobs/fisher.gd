@@ -1113,7 +1113,7 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"often", "name": "자주 무는 물고기", "group": "공", "build": "특성", "rarity": Rarity.RARE,
 			"desc": "큰 물고기가 평타 5번째마다 나온다",
-			"detail": "원래는 여섯 번째마다 나온다. 헛친 평타도 세고, 센 수는 다음 라운드로 이어진다.",
+			"detail": "원래는 여섯 번째마다 나온다. 헛친 평타도 세고, 센 수는 다음 스테이지로 이어진다.",
 		},
 		{
 			"id": &"hold", "name": "안 풀리는 그물", "group": "유", "build": "스킬", "rarity": Rarity.RARE,

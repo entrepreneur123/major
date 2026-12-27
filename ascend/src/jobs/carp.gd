@@ -1045,12 +1045,12 @@ func legacies() -> Array[Dictionary]:
 	return [
 		{
 			"id": &"nail", "kind": "trait", "name": "못 박기", "desc": "평타 4번마다 못을 박아 0.3초 기절",
-			"detail": "빗나간 평타도 세고, 라운드가 바뀌어도 이어 센다.",
+			"detail": "빗나간 평타도 세고, 스테이지가 바뀌어도 이어 센다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"nail"),
 		},
 		{
 			"id": &"fan", "kind": "basic", "name": "못 뿌리기", "desc": "평타 5번마다 못 세 개를 뿌린다. 30%",
-			"detail": "가장 가까운 적 쪽으로 퍼져 화면 폭의 절반 남짓 날아간다. 바로 앞의 적은 여러 개를 맞는다. 헛친 평타도 세고, 라운드가 바뀌어도 이어 센다.",
+			"detail": "가장 가까운 적 쪽으로 퍼져 화면 폭의 절반 남짓 날아간다. 바로 앞의 적은 여러 개를 맞는다. 헛친 평타도 세고, 스테이지가 바뀌어도 이어 센다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"fan"),
 		},
 		{
