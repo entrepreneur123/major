@@ -11,6 +11,7 @@ var _streams: Dictionary = {}     # id -> Array[AudioStream] (variants)
 var _voices: Array[AudioStreamPlayer] = []
 var _next: int = 0
 var _last: Dictionary = {}        # id -> real time
+var _rng := RandomNumberGenerator.new()      # its own: whether a sound is played goes by the real clock, and no other die may hang on that
 var _bgm: AudioStreamPlayer
 var _missing: Dictionary = {}
 
@@ -85,8 +86,8 @@ func play(id: StringName, volume: float = 1.0, pitch: float = 1.0) -> void:
 	var list: Array = _streams[key]
 	var v := _voices[_next]
 	_next = (_next + 1) % VOICES
-	v.stream = list[G.rng_fx.randi() % list.size()]
-	v.pitch_scale = clampf(pitch * G.rng_fx.randf_range(0.97, 1.03), 0.3, 3.0)
+	v.stream = list[_rng.randi() % list.size()]
+	v.pitch_scale = clampf(pitch * _rng.randf_range(0.97, 1.03), 0.3, 3.0)
 	v.volume_db = linear_to_db(clampf(volume, 0.0, 1.5))
 	v.play()
 

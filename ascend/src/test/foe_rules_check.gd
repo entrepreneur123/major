@@ -9,6 +9,7 @@ extends Node
 ##   warn    who throws what falls on his circle is "attacking" until it is down (Enemy.warning)
 ##   share   a share of a blow already dealt is not weighed again by plates and guards (Hit.settled)
 ##   again   a blow into the open moment after an attack does not bring the next one nearer (--fc-again=kinds: these alone, with times)
+##   later   what an enemy put off (Enemy.after) is done if it lives, and by nobody else once it is dead or freed
 ##   db      every kind on the list has its script, its name (its own, in Korean), its hint and its picture
 
 var _w: World
@@ -72,6 +73,7 @@ func _main() -> void:
 	await _reach()
 	await _seeds()
 	await _last_ring()
+	await _later()
 	_db()
 	print("CHECK_SUM foe_rules ok=%d fail=%d" % [_ok, _fail])
 	get_tree().quit()
@@ -382,3 +384,32 @@ func _db() -> void:
 		_yes("db", "%s: a name of its own in Korean (%s%s)" % [kind, n, ", also " + String(names[n]) if names.has(n) else ""], not names.has(n) and latin.search(n) == null and n.length() in range(2, 9))
 		_yes("db", "%s: a hint that fits (%s)" % [kind, d.hint], int(d.min_stage) >= 99 or String(d.hint).length() in range(6, 40) and latin.search(String(d.hint)) == null)
 		names[n] = String(kind)
+
+
+## The memory of a freed enemy is the next one's: what the dead one had put off is not to be done by it, or by whatever lies there.
+func _later() -> void:
+	_w.clear_all()
+	var gone: Array[Enemy] = []
+	for i in 40:
+		gone.append(_w.spawn_enemy(&"roly", Vector2(100.0 + i * 12.0, 400.0), {"instant": true}))
+	for e in gone:
+		e.after(0.1, e._fx_topple)
+	var put_off := _w._timers.slice(-gone.size())
+	for e in gone:
+		_w.enemies.erase(e)
+		e.free()
+	for i in 40:
+		_w.spawn_enemy(&"roly", Vector2(100.0 + i * 12.0, 500.0), {"instant": true})
+	var left := put_off.filter(func(t: Dictionary) -> bool: return (t.fn as Callable).is_valid()).size()
+	_yes("later", "%d of 40 freed enemies still had something to do" % left, left == 0)
+	var a: Enemy = _w.enemies[0]
+	var b: Enemy = _w.enemies[1]
+	var did: Array = []
+	a.after(0.1, did.append.bind("a"))
+	b.after(0.1, did.append.bind("b"))
+	b.dead = true
+	var t := G.t
+	while G.t - t < 0.3:
+		await get_tree().process_frame
+	_yes("later", "the living one does it once, the dead one not (%s)" % [did], did == ["a"])
+	_w.clear_all()

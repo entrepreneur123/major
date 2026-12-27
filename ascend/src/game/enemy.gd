@@ -574,9 +574,12 @@ func release_token() -> void:
 
 ## Run `fn` after `sec` seconds of world time, unless this enemy died first.
 func after(sec: float, fn: Callable) -> void:
-	world.defer(sec, func() -> void:
-		if is_instance_valid(self) and not dead:
-			fn.call())
+	world.defer(sec, _after.bind(fn))      # (no lambda: one that belongs to a freed enemy passes for valid once its memory is somebody else's)
+
+
+func _after(fn: Callable) -> void:
+	if not dead:
+		fn.call()
 
 
 func armored() -> bool:

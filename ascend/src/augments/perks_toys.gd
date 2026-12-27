@@ -700,7 +700,7 @@ static func _coins(p: Player) -> void:
 				return
 			var c := Coin.new()
 			c.from = at
-			var off := Vector2(30.0, 0.0).rotated(G.rng_fx.randf() * TAU) * Vector2(1.0, 0.6)
+			var off := Vector2(30.0, 0.0).rotated(G.rng.randf() * TAU) * Vector2(1.0, 0.6)
 			c.to = Mx.clamp_to_rect(at.move_toward(p.position, minf(COIN_TOSS, at.distance_to(p.position) * 0.4)) + off, Cfg.ARENA, Cfg.ARENA_PAD)
 			c.seed_t = G.rng_fx.randf()
 			c.got = got
@@ -1036,7 +1036,7 @@ static func _plane(p: Player) -> void:
 		t.to = e.position
 		t.high = 78.0
 		var d := e.position - p.position
-		t.bend = d.normalized().orthogonal() * PLANE_BEND * (1.0 if G.rng_fx.randf() < 0.5 else -1.0) * clampf(d.length() / 320.0, 0.4, 1.0)
+		t.bend = d.normalized().orthogonal() * PLANE_BEND * (1.0 if G.rng.randf() < 0.5 else -1.0) * clampf(d.length() / 320.0, 0.4, 1.0)
 		# round by the side where there is more room
 		if not Cfg.ARENA.has_point(p.position + d * 0.5 + t.bend):
 			t.bend = -t.bend

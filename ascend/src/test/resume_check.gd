@@ -39,7 +39,7 @@ const ALLOW: Array[Array] = [
 	["hero\\.job\\.engage_range", "(cook) worked out with the next step", "0"],
 	["hero\\.(big|body_h)", "(거인화) he grows, or is small again, with the next step", "01"],
 	# -- what an enemy was in the middle of --
-	["foe#\\.(state|intent|st|token|token_ranged|token_charge|token_at|_feint_t|_feint_next|lane_\\w+|telegraphs|_tele|_locked|lane_on|armor|_aim|last_atk_at|token_spent|_hop_why|_hop_from|_hop_to|_leap_to|_pause|_reach|z|vz|_shot|_spread|_step|_kick_at)([.#].*)?|n\\.warnings",
+	["foe#\\.(state|intent|st|token|token_ranged|token_charge|token_at|_feint_t|_feint_next|lane_\\w+|telegraphs|_tele|_locked|lane_on|armor|armor_until|_aim|last_atk_at|token_spent|_hop_why|_hop_from|_hop_to|_leap_to|_pause|_reach|z|vz|_shot|_spread|_step|_kick_at)([.#].*)?|n\\.warnings",
 		"an attack or a hop begins anew: it stands there and asks for its turn first", "012"],
 	["foe#\\.(_ready_at|_next_salvo)", "(slinger, mortar) what it had thrown is gone with the fight: it throws again", "012"],
 	["foe#\\.no_token_until|world\\._last_token_at", "nobody attacks while the world eases in (READY)", "012"],
@@ -66,6 +66,7 @@ const ALLOW: Array[Array] = [
 	["hero\\.vars\\.growth\\.(mods_n|fx_frame|fx_n)", "what its levels were worked out for, its last spark", "012"],
 	["hero\\.vars\\.aloft([.#].*)?", "(Player.aloft) what was in the air was given back", "012"],
 	["hero\\.vars\\.ls_stage|hero\\._ls_round", "life steal counts for this round alone: 0 healed is 0 healed", "012"],
+	["hero\\._ls_t", "the second his life steal is counted by begins anew a step sooner or later", "12"],
 	["hero\\._ls_show", "the +N over his head pops up a step sooner or later: he has the health already", "012"],
 	["hero\\.stats\\._dirty", "worked out when it is next asked for", "012"],
 	["round\\._clear_at", "of the round before: set anew when this one is won", "012"],
@@ -78,10 +79,13 @@ const ALLOW: Array[Array] = [
 	["hero\\.job\\._block_len", "(knight) the wait that was running when it was last asked: his block is ready", "012"],
 	["(hero|keep)\\.(vars\\.)?(growth\\.swings|swing_id|batter\\w+\\._back_until#?|perk_after\\..*|fisher_leg_fish\\._leg_fish_n)|round\\._round_combo", "a swing was just beginning, a skill is over with the leave", "1"],
 	["foe#\\.(posted|_leash_t0|arrival|targetable)", "it was just leaving its post", "12"],
-	["keep\\.(driver_roll\\.\\w+|runup\\.px|flash\\.px|driver_gear)|(mod\\.buff|chip)\\.driver_gear\\..*", "how long and how far he has been running: he stands", "12"],
+	["keep\\.(driver_roll\\.\\w+|runup\\.px|flash\\.px|driver_gear|archer\\._stand_t)|(mod\\.buff|chip)\\.driver_gear\\..*|chip\\.prism_runup\\.stacks", "how long and how far he has been running, how long he has stood: he stands", "12"],
 	["keep\\.coins(_out(#+)?(\\.#)?)?", "a coin that rolls to him is there a step sooner or later", "12"],
 	["keep\\.tamer_\\w*dogs?#+", "a dog that was running sets out anew", "12"],
 	["keep\\.magic_trick", "his trick is drawn when it is shown: the cast that begins anew shows it later", "1"],
+	["foe#\\.(dmg|meta\\.hacker_weak)", "(바이러스) weakened anew by the first step: it is compared after that", "0"],
+	["keep\\.plane", "(종이비행기) one that had just come down: what flies is folded in his hand again, and waits there for somebody to throw it at", "12"],
+	["keep\\.boomerang#|chip\\.prism_boomerang\\.stacks", "(부메랑) the one that was in the air is in his hand again: he has not caught it", "12"],
 	["keep\\.splash", "(물풍선) the one that was in the air is in his hand again", "12"],
 	["hero\\.cloaked", "not drawn for a moment of a skill: it is over with the leave", "12"],
 	["keep\\.(carp_guns#\\._(cool|blow)|snow#\\.x)", "a step more or less of what goes on by itself (half a second later it is the same again)", "1"],
@@ -92,6 +96,7 @@ const ALLOW: Array[Array] = [
 	# -- a pause (_rc_pause): only what is seen, on the clock that never stops --
 	["(hero|foe#)\\.(draw_sq|draw_at|_reach_busy|_foot_rt|_blink_frame|_blend_t|_hurt_len|_hurt_fwd|_stun_prev|_solid_until|_slide_frame|_tele|_lj|_lstate|_lsince|_lrun_seen|_lmoved_at)([.].*)?|hero\\.vars\\.(prism_pulse|prism_sfx_at)(\\..*)?|round\\.round_show\\.events.*",
 		"set when it is drawn or on the real clock", "3"],
+	["round\\.(_kill_at\\.(x|y)|round_show\\._c_\\w+)", "where the last enemy of the course before fell, and what the page of its end said: set anew when a round is won", "3"],
 	["hero\\.job\\.(_lead_id|_sk_ents.*)|keep\\.growth\\.boss\\.\\d+", "the number of an enemy or a node, not the thing", "3"],
 	# -- it goes on from the same place, not in the same stride --
 	["(hero|foe#)\\.at\\.(x|y)|foe#\\._guard\\.(x|y)|hero\\.facing|hero\\.aim\\.(x|y)", "one who was running stands, a swing carries him no further", "12"],
@@ -103,21 +108,21 @@ const ALLOW: Array[Array] = [
 ## One that stands neither here nor in ALLOW is printed as CHECK NEW, not as a FAIL: whoever adds it decides — a picture goes here,
 ## anything else into the job's Player.keep / the kind's Enemy.keep.
 const OWN: Dictionary = {
-	&"archer": "_arrow _break_t _carry _lead_id _lead_pos _lead_v _node_ref _sk_dir _sk_paid _snap_t _str _tip_live _tip_off _tip_v _tip_w _twang",
-	&"axe": "_act_slam _bx _by _cast_paid _from _grown _hot_from _hot_key _to _was_bow _was_el _was_ha",
+	&"archer": "_arrow _break_t _carry _lead_id _lead_pos _lead_v _node_ref _sk_dir _sk_paid _snap_t _stand_t _str _tip_live _tip_off _tip_v _tip_w _twang",
+	&"axe": "_bx _by _cast_paid _from _grown _hot_from _hot_key _to _was_bow _was_el _was_ha",
 	&"batter": "_fly _fly_seen _rest_from _rest_last _toss_from",
 	&"boxer": "_fill _rn_i _rn_more _rn_n _rn_t _sid",
 	&"carp": "_bx _by _guns _made _nails _was_bow _was_el _was_ha",
 	&"chain": "_acc_dur _acc_t0 _aim_a _aim_lock _ca _carry_a _carry_ab _carry_e _carry_eb _carry_live _carry_seen _cb _fly_b _fly_id _flying _hat_live _hat_o _hat_seen _hat_v _hit_a _hit_b _hs _lead _now _ph0 _raise0 _raise1 _raise_fall _reach _rh0 _ring _ring_i _slam_at _slam_d _swing _t_seen _touch _win_a0 _win_r0",
 	&"cook": "_big_seen _caught _flip _fly _head_was _hop _puff _puff_v _sway _sway_v _up _warm",
 	&"driver": "_bob _bob_v _car _car_grow _car_kx _car_spin _car_sq _car_tilt _catch _course _dir _from _gear _hits _kind _leg _mark_at _mark_n _nose _nose_v _pop _rides _riding _roll _run_over _set_spin _steer _steer_v _still_t _tail_k _to _up_t _way_now",
-	&"fireman": "_dir _faced _grown _haul _jolt _shoves _slack _slack_v _slammed _step _sweep_id _swept _ticks _vx _was_bow _was_el _was_ha",
+	&"fireman": "_dir _faced _grown _haul _jolt _saved _shoves _slack _slack_v _slammed _step _sweep_id _swept _ticks _vx _was_bow _was_el _was_ha",
 	&"fisher": "_bend _bend_v _end _end_v _ln _ln_a _ln_at _ln_e _ln_from _ln_r _ln_t0 _ln_t1 _ln_t2 _out _saved _sway _sway_at _tip_at _up_dur _up_e _up_from _up_h _up_sid _up_t _up_to _w_was",
 	&"hacker": "_leg_act _node_ref _pre_n _swing _w_n",
 	&"mage": "_bolts _charge _form _push_at _rest_from _rest_last _sk_done _sk_to _tip_live _tip_off _tip_v _tip_w",
 	&"magic": "_cast_id _casts _club_at _club_t _h_o _h_up _head_was _jolt_t _last _node_ref _puff _puff_v _sway _sway_v _thrown_t _toss_at _toss_t",
 	&"medic": "_hp_was _lobs _rest_from _rest_last _stream _to _to_e _weak",
-	&"ninja": "_band_a _band_b _eye_n _leg_seen _shade _sk_blink_t _sk_ents _sk_gap _sk_i _sk_last _sk_origin _sk_over _sk_pin _sk_pool _sk_sheathed _sk_side _step_i _sub_face _tail_a _tail_b",
+	&"ninja": "_band_a _band_b _eye_n _leg_seen _shade _sk_blink_t _sk_ents _sk_gap _sk_i _sk_last _sk_origin _sk_over _sk_pin _sk_pool _sk_sheathed _sk_side _star_t _step_i _sub_face _tail_a _tail_b",
 	&"pirate": "_big_last _big_seq _chain_stop_rt _keg _keg_done _keg_to _lap _last_step _plume _rest_from _rest_last _rush_fx _s4_sid _sizzle_t _tmp_j",
 	&"tamer": "_catch _disc _dogs _mark _mark_sid _steps _way",
 	&"bomber": "_beep_t _by _hb _hf _seen _turn _vb _vf",
@@ -127,7 +132,7 @@ const OWN: Dictionary = {
 	&"mortar": "_air _dep _down _flip _hit_seen _packing _settle _still _trod _way _way_head",
 	&"slinger": "_flee_left _load _m",
 	&"sniper": "_aim_from _aim_len _beeps _blown_at _cock _drop _fleeing _hip _leg _m _mouth _saw _up",
-	&"splitter": "_seen _wob",
+	&"splitter": "_hurt _seen _wob",
 	&"stalker": "_foot _from _gone _hark _is _m _prowl_t _side _tail",
 	&"band": "_dir _goal _hold _hopping _l_hx _l_hy _l_lean _l_mx _l_my _l_sq _lead _look_at _low _mate _slap_at _snap_at _tight rest_until",
 	&"bannerman": "_at_x _at_y _cloth _crowd _eyes _lead _lean _m _press_t _tie _top",
@@ -136,31 +141,31 @@ const OWN: Dictionary = {
 	&"chick": "_crown _drawn_t _from _lid _lid_tip _tilt _to",
 	&"cloud": "_bit _bolts _fired _lift _next_bolt _own _rise _side _sway _sway_v _tries",
 	&"crab": "_act _big _big_v _eye _eye_v _high _lean _left _loose_at _pose _right _run_t _seen _seen_at _shell _shell_v _side _small _small_v _stop _struck",
-	&"drummer": "_arm_b _arm_f _free _ft_n _hold_t _jolt _lift_from _look_w _nod _rock _side_on _sink _stride _tramp _u0",
+	&"drummer": "_arm_b _arm_f _even _free _ft_n _hold_t _jolt _lift_from _look_w _nod _rock _side_on _sink _stride _tramp _u0",
 	&"eye": "_gone _late_at",
 	&"frog": "_back_at _flew _held_until _hit_seen _hop_t _hung _late_at _len _loll _next_at _shot_at _tip",
 	&"gnat": "_dir _drawn_t _from _to _turn_at _v _way",
 	&"grunt": "_dare _m _pot_a _pot_y _slip",
 	&"healer": "_air _dt _l_back _l_down _l_tilt _l_up _l_x _l_y _next_heal _next_throw _rest_from _sway _tired_at _turn_at rest_until",
 	&"hen": "_dir _drawn_t _perm _wag rest_until",
-	&"knight": "_act_big2 _took",
+	&"knight": "_took",
 	&"mole": "_arm _arm_to _arm_v _brow _brow_was _burst_at _crumb _gone _hat _hat_v _heave _hit_seen _plunged",
 	&"monkey": "_side _ban _bound _feet _fist _has _late_at _len _p _touch _was",
 	&"pigeon": "_way _dir _drawn_t _drops _fell _from _last _mid _neck _next _pecks _rings _to",
 	&"pinwheel": "_air _ang _hit_seen _l_face _l_turn _l_x _l_y _spin _teles _wait_t _was",
 	&"roller": "_fx_t _goal _head _head_v _hit_done _leg _mo _mx _my _n _run _seen _seen_at _spun _stop_until _walk_until _was _way_round",
 	&"roly": "_foot _hop _last_foot _rock _seen _seen_at _side _sway _twirl _was _went _yaw _yv",
-	&"shaman": "_bend _duck _grip_x _hand _look_at _swing _tall _target _wob",
+	&"shaman": "_bend _cd_until _duck _grip_x _hand _look_at _swing _tall _target _wob",
 	&"shield": "_d_at _d_side _d_tip _knob _thud",
 	&"slime": "_alt _arc _at _e _ev _hf _hurt _j _jv _rise _seen _vel _w _wv",
-	&"sneezer": "_dir _from _hx _hy _late_at _next_at _nx _ny _swing _swing_v _swing_x",
+	&"sneezer": "_dir _from _hit_seen _hx _hy _late_at _next_at _nx _ny _swing _swing_v _swing_x",
 	&"squid": "_air _cd_until _empty_from _empty_until _fill_at _pools _px0 _round _spit_at _tries _way",
-	&"sumo": "_arm_n _even _from _ft_n _near_t _next _nod _rock _slap_n _stride _to _tramp _was _whole",
+	&"sumo": "_arm_f _arm_n _even _from _ft_n _near_t _next _nod _rock _slap_n _stride _to _tramp _was _whole",
 	&"thief": "_breath _brow _cap_h _cap_v _dir _due _flop_until _flown _from _got _hang _hang_v _hang_x _head _heel_a _heel_b _hit_seen _late_at _late_dt _look_at _next_at _pace _toe_a _toe_b _want",
 	&"train": "_hit_done _back _cap_t _down_i _fx_t _i _lat _late_at _line _look_t _old _run _spot _spot_from _way",
 }
 
-const OVER := "(ready_at|until|_until|next|_block_at)$"
+const OVER := "(ready_at|until|_until|next|_block_at|sumo_free)$"
 
 ## Pictures, joints, what is worked out anew every step, and what only points at something else.
 ## (mo: what makes it move, Gait; pop_frame: when it was last squashed; rev: the numbers may have changed)
@@ -207,7 +212,7 @@ func _main() -> void:
 		for k: String in _seen:
 			print("CHECK may  | %s (%d)" % [k, _seen[k]])
 	if _later > 0:
-		_yes("resume", "the same half a second later in %d of %d (else he struck a step sooner or later)" % [_later - _border, _later], _border <= maxi(1, _later / 12))
+		_yes("resume", "the same half a second later in %d of %d (else an edge: see _twins)" % [_later - _border, _later], _border <= maxi(1, _later / 12))
 	print("CHECK_SUM resume ok=%d fail=%d new=%d" % [_ok, _fail, _new.size()])
 	get_tree().quit()
 
@@ -291,6 +296,18 @@ func _quiet() -> void:
 			e.set_meta(&"rc_seen", true)
 			e.targetable = false
 		e.no_token_until = 1.0e9
+
+
+## What decides how long a blow holds the picture is not saved, and part of it goes by the real clock: a frame of hit-stop more or
+## less after a return is no harm, but here the two courses are to be the same.
+func _even() -> void:
+	Feel._frame_rt = -9.0
+	Feel._kill_rt = -9.0
+	Feel._buzz_rt = -9.0
+	Feel._multi_t = -9.0
+	Feel._multi_n = 0
+	Feel._shave_t = -9.0
+	_w._stop_pool = World.STOP_BUDGET
 
 
 func _seen_again() -> void:
@@ -414,6 +431,7 @@ func _twins(id: String) -> void:
 		maxf(0.0, _p.cd_sub.left() - (0.0 if again == &"sub" else _p.owed(&"sub") * _p.cd_sub.total))]
 	var run := _leave()
 	_quiet()
+	_even()
 	_left_at = G.t                               # (a pool that spreads after this fell from what was in the air: that is gone)
 	_go()
 	while _w.frozen:                             # (a run left in the middle of a hit-stop goes on after it)
@@ -430,19 +448,26 @@ func _twins(id: String) -> void:
 	var now := _snap()
 	_same(id + " at once", was, now, 0)
 	_quiet()
+	_even()
 	_left_at = G.t
 	_go()
+	while _w.frozen:                             # (as above: what the fight before left of a hit-stop)
+		_go()
 	if was["hero.swing_id"] == a1["hero.swing_id"]:          # (else a swing began in that very step: it is counted there and not here)
 		_same(id + " a step later", a1, _snap(), 1)
 	_go(LATER - 1)
 	if on and settled and not _w.pools.any(func(q: Dictionary) -> bool: return _p.position.distance_to(q.pos) < float(q.r) + 40.0):   # (it does not bite him at first)
 		var b2 := _snap()
 		_later += 1
-		if a2["hero.swing_id"] == b2["hero.swing_id"]:
+		# not the same fight any more, and all that follows differs: he struck a step sooner or later (somebody stood right at the edge
+		# of his reach); time held its breath in one of them (missed by a hair); a boomerang that was in the air had been caught in one
+		var edge := "a swing" if a2["hero.swing_id"] != b2["hero.swing_id"] else "a slow moment" if absf(float(a2._t) - float(b2._t)) > 1.5 * STEP \
+			else "a boomerang" if str(a2.get("chip.prism_boomerang.stacks")) != str(b2.get("chip.prism_boomerang.stacks")) else ""
+		if edge == "":
 			_same(id + " half a second later", a2, b2, 2)
 		else:
-			_border += 1                         # he struck a step sooner or later (somebody stood right at the edge of his reach): all that follows from it differs
-			print("   edge ", id)
+			_border += 1
+			print("   edge ", id, ": ", edge)
 	_left_at = INF
 	_seen_again()
 	for e in _w.enemies:
@@ -606,14 +631,8 @@ func _course(run: Dictionary, stops: Dictionary, way: int) -> Dictionary:
 	G.frame = 0
 	G.ticks = 0
 	# what the last run left: nothing of it matters to a run, but it would make the two courses differ
-	Feel._frame_rt = -9.0
-	Feel._kill_rt = -9.0
-	Feel._multi_t = -9.0
-	Feel._multi_n = 0
-	Feel._shave_rt = -9.0
-	Feel._buzz_rt = -9.0
+	_even()
 	_w.hitstop = 0.0
-	_w._stop_pool = World.STOP_BUDGET
 	_p._foot_rt = -9.0
 	for k in ["swing_id", "cast_id", "_act_serial", "combo_until", "_ls_t", "_ls_show", "_ls_healed", "_ls_round", "_regen_acc", "combo_hits"]:
 		_p.set(k, 0)
@@ -728,7 +747,6 @@ func _stand(way: int) -> String:
 	# but here the two courses are to be the same
 	Feel._frame_rt += 40 * STEP
 	Feel._kill_rt += 40 * STEP
-	Feel._shave_rt += 40 * STEP
 	Feel._buzz_rt += 40 * STEP
 	return said
 
@@ -891,6 +909,7 @@ func _rc_second() -> void:
 # --- what one can see ---------------------------------------------------------------------------------------
 
 func _snap() -> Dictionary:
+	_p.pack_keeps()                              # (first of all: a bomb that went off in this very step takes its chip along there)
 	var d := {"_t": G.t, "_asks": {}}
 	_objs = {}
 	_vars(d, "hero", _p, 0)
@@ -902,7 +921,7 @@ func _snap() -> Dictionary:
 	for b: Dictionary in _p.buffs:
 		if b.until > G.t:
 			_put(d, "chip.%s" % b.id, {"until": b.until, "stacks": b.stacks, "dur": b.dur, "glyph": b.glyph}, 0)
-	FightSave.begin(G.t)                         # (where there is no fight to pack, what is left of a time still counts from now)
+	FightSave.begin(G.t)                         # (with no fight on, pack() does not set the moment the keeps count from)
 	FightSave.pack(_d)                           # (it numbers the enemies for what the cards remember of them)
 	var keeps := _p.pack_keeps()
 	for k: String in keeps:
@@ -1071,6 +1090,10 @@ func _same(id: String, a: Dictionary, b: Dictionary, when: int) -> void:
 			continue                                 # (an enemy that chooses its way threw the world's die: the round's and the cards' lie as they lay)
 		elif str(x) == str(y) or x == null and y is float and y == 0.0 or y == null and x is float and x == 0.0:
 			continue
+		if (x == null and y is float and y <= tb + TOL or y == null and x is float and x <= ta + TOL) and _over.search(k) != null:
+			continue                                 # (a time that is over is not kept)
+		if k == "hero.combo_step" and minf(float(a.get("hero.combo_reset_at", ta + 9.0)) - ta, float(b.get("hero.combo_reset_at", tb + 9.0)) - tb) <= STEP:
+			continue                                 # (the clock of the combo has run out: his next swing is the first, whichever stands here)
 		var why := _may(k, when)
 		if why != "":
 			_seen[why] = int(_seen.get(why, 0)) + 1

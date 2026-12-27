@@ -157,13 +157,15 @@ static func _bomb(p: Player) -> void:
 			out[0] = 2
 			p.set_buff(&"prism_bomb", g, BOMB_FUSE, 1)
 			Prisms._sfx(p, &"fuse", 0.6, 1.2, true))
-	var on_update := func(_dt: float) -> void:
+	var over := func() -> void:
 		# it went off, or the world cleared its extras (a run that begins or goes on)
 		if out[0] == 2 and (not is_instance_valid(own[0]) or own[0].dead):
 			out[0] = 0
 			own[0] = null
 			next[0] = G.t + BOMB_REST
 			p.clear_buff(&"prism_bomb")
+	var on_update := func(_dt: float) -> void:
+		over.call()
 	var on_stage := func(_stage: int) -> void:
 		# (a blow that ended the round: what it was to throw went with the round)
 		out[0] = 0
@@ -171,18 +173,20 @@ static func _bomb(p: Player) -> void:
 	p.on(&"basic_connect", on_connect, PRISM)
 	p.on(&"update", on_update, PRISM)
 	p.on(&"stage_start", on_stage, PRISM)
-	p.keep_vars(&"bomb", next, [], [0])
 	p.keep(&"bomb_out", func() -> Array:
+		over.call()                    # (left in the very step it went off in: its rest has begun, see "bomb" below)
 		var b := own[0] if out[0] == 2 and is_instance_valid(own[0]) and not own[0].dead else null
 		return [FightSave.foe_num(b.bearer), b.fuse, b.hands] if b != null else [], func(a: Array) -> void:
 		var e := FightSave.foe(int(a[0])) if a.size() == 3 else null
 		if e == null:
+			p.clear_buff(&"prism_bomb")
 			return
 		own[0] = _bomb_new(p, e.get_instance_id(), e.position)
 		own[0].fuse = float(a[1])
 		own[0].hands = int(a[2])
 		own[0].fly = 0.0
 		out[0] = 2)
+	p.keep_vars(&"bomb", next, [], [0])
 
 
 static func _bomb_new(p: Player, bearer: int, at: Vector2) -> Bomb:
