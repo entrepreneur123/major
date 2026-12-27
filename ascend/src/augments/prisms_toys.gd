@@ -661,7 +661,7 @@ static func _copy_blow(p: Player, st: CopyState) -> void:
 	while not st.due.is_empty() and G.t >= float(st.due[0][0]) and int(st.due[0][5]) == swing:
 		var d: Array = st.due.pop_front()
 		var was: Vector2 = d[3]
-		var reach := was.length() + COPY_ARM
+		var reach := was.length() + COPY_ARM + st.copy.off.length()      # (what he stepped aside costs him nobody)
 		var e := Prisms._alive(int(d[1]))
 		if e == null or e in struck or e.position.distance_to(from) > reach:
 			e = Prisms._nearest(p, from, struck, reach)
