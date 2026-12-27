@@ -112,7 +112,7 @@ static func fx_pick(p: Player) -> void:
 			var out := (1.0 - exp(-7.0 * t)) * (60.0 + 330.0 * (far - 0.5))
 			var q := at + Vector2(side * 24.0, 0.0) + Vector2(cos(a) * 0.86, sin(a)) * out + Vector2(sin(t * 15.0 + i * 2.0) * 7.0, 300.0 * t * t * (1.6 - far))
 			var k := minf(1.0, (1.0 - u) * 5.0) * (0.8 + 0.5 * RAY_K[(i * 5) % 12])
-			Brush.put(ci, A_CONF, int(t * 15.0 + i) % 2, i / 2, q, Vector2.from_angle(i + t * (7.0 if i % 4 < 2 else -6.0)), 31.0 * k, acc), 0.6)
+			Brush.put(ci, A_CONF, int(t * 15.0 + i) % 2, i / 2, q, Vector2.from_angle(i + t * (7.0 if i % 4 < 2 else -6.0)), 26.0 * k, acc), 0.6)
 
 
 # --- 두 번 치기: 파리채 ---
@@ -168,7 +168,7 @@ static func _draw_wave(pr: Projectile, acc: Color) -> void:
 ## A bolt comes down on ground point `at` (first = the first of the cast).
 static func fx_bolt(p: Player, at: Vector2, first: bool) -> void:
 	var left := G.rng_fx.randf() < 0.5
-	G.fx.play(A_BOLT, at, Vector2.LEFT if left else Vector2.RIGHT, 85.0 if first else 70.0, 0.2, {"col": p.job_accent(), "flip": left})
+	G.fx.play(A_BOLT, at, Vector2.LEFT if left else Vector2.RIGHT, 78.0 if first else 58.0, 0.2, {"col": p.job_accent(), "flip": left})
 	G.fx.shake(0.4 if first else 0.2)
 	if first:
 		G.fx.impact_frame(2)
@@ -548,8 +548,8 @@ const HAMMER_AT := 0.24             # seconds from its first drawing to the blow
 ## The mallet comes up beside ground point `at`, swings over and lands on it. `side` = the side it swings from.
 static func fx_hammer(p: Player, at: Vector2, side: float, r: float) -> void:
 	var acc := p.job_accent()
-	var k := r / 78.0
-	var life := 0.46
+	var k := r / 78.0 * 0.86                            # (not as broad as the blow: he may stand right beside it)
+	var life := 0.43
 	G.fx.custom(func(ci: CanvasItem, u: float) -> void:
 		var t := u * life
 		var th: float
@@ -564,7 +564,7 @@ static func fx_hammer(p: Player, at: Vector2, side: float, r: float) -> void:
 		else:
 			th = PI * 0.5 - 0.12 * sin(clampf((t - HAMMER_AT) / 0.1, 0.0, 1.0) * PI)
 			no = 3 if t < HAMMER_AT + 0.09 else 0
-			s *= 1.0 - 0.9 * Mx.ease(Mx.E.IN_CUBIC, clampf((t - 0.36) / 0.1, 0.0, 1.0))
+			s *= 1.0 - 0.9 * Mx.ease(Mx.E.IN_CUBIC, clampf((t - 0.32) / 0.1, 0.0, 1.0))
 		if s < 0.08 * k:
 			return
 		# (its page: the grip at the anchor, the head up, it strikes to +x)
