@@ -39,7 +39,7 @@ const ALLOW: Array[Array] = [
 	["hero\\.job\\.engage_range", "(cook) worked out with the next step", "0"],
 	["hero\\.(big|body_h)", "(거인화) he grows, or is small again, with the next step", "01"],
 	# -- what an enemy was in the middle of --
-	["foe#\\.(state|intent|st|token|token_ranged|token_charge|token_at|_feint_t|_feint_next|lane_\\w+|telegraphs|_tele|_locked|lane_on|armor|_aim|last_atk_at|token_spent|_hop_why|_hop_from|_hop_to|_leap_to|_pause|_reach|z|vz|_shot|_spread|_step|_kick_at)([.#].*)?|n\\.warnings",
+	["foe#\\.(state|intent|st|token|token_ranged|token_charge|token_at|_feint_t|_feint_next|lane_\\w+|telegraphs|_tele|_locked|lane_on|armor|armor_until|_aim|last_atk_at|token_spent|_hop_why|_hop_from|_hop_to|_leap_to|_pause|_reach|z|vz|_shot|_spread|_step|_kick_at)([.#].*)?|n\\.warnings",
 		"an attack or a hop begins anew: it stands there and asks for its turn first", "012"],
 	["foe#\\.(_ready_at|_next_salvo)", "(slinger, mortar) what it had thrown is gone with the fight: it throws again", "012"],
 	["foe#\\.no_token_until|world\\._last_token_at", "nobody attacks while the world eases in (READY)", "012"],
@@ -165,7 +165,7 @@ const OWN: Dictionary = {
 	&"train": "_hit_done _back _cap_t _down_i _fx_t _i _lat _late_at _line _look_t _old _run _spot _spot_from _way",
 }
 
-const OVER := "(ready_at|until|_until|next|_block_at)$"
+const OVER := "(ready_at|until|_until|next|_block_at|sumo_free)$"
 
 ## Pictures, joints, what is worked out anew every step, and what only points at something else.
 ## (mo: what makes it move, Gait; pop_frame: when it was last squashed; rev: the numbers may have changed)
@@ -298,6 +298,18 @@ func _quiet() -> void:
 		e.no_token_until = 1.0e9
 
 
+## What decides how long a blow holds the picture is not saved, and part of it goes by the real clock: a frame of hit-stop more or
+## less after a return is no harm, but here the two courses are to be the same.
+func _even() -> void:
+	Feel._frame_rt = -9.0
+	Feel._kill_rt = -9.0
+	Feel._buzz_rt = -9.0
+	Feel._multi_t = -9.0
+	Feel._multi_n = 0
+	Feel._shave_t = -9.0
+	_w._stop_pool = World.STOP_BUDGET
+
+
 func _seen_again() -> void:
 	for e in _w.enemies:
 		if e.has_meta(&"rc_seen"):
@@ -419,6 +431,7 @@ func _twins(id: String) -> void:
 		maxf(0.0, _p.cd_sub.left() - (0.0 if again == &"sub" else _p.owed(&"sub") * _p.cd_sub.total))]
 	var run := _leave()
 	_quiet()
+	_even()
 	_left_at = G.t                               # (a pool that spreads after this fell from what was in the air: that is gone)
 	_go()
 	while _w.frozen:                             # (a run left in the middle of a hit-stop goes on after it)
@@ -435,6 +448,7 @@ func _twins(id: String) -> void:
 	var now := _snap()
 	_same(id + " at once", was, now, 0)
 	_quiet()
+	_even()
 	_left_at = G.t
 	_go()
 	while _w.frozen:                             # (as above: what the fight before left of a hit-stop)
@@ -613,14 +627,8 @@ func _course(run: Dictionary, stops: Dictionary, way: int) -> Dictionary:
 	G.frame = 0
 	G.ticks = 0
 	# what the last run left: nothing of it matters to a run, but it would make the two courses differ
-	Feel._frame_rt = -9.0
-	Feel._kill_rt = -9.0
-	Feel._multi_t = -9.0
-	Feel._multi_n = 0
-	Feel._shave_t = -9.0
-	Feel._buzz_rt = -9.0
+	_even()
 	_w.hitstop = 0.0
-	_w._stop_pool = World.STOP_BUDGET
 	_p._foot_rt = -9.0
 	for k in ["swing_id", "cast_id", "_act_serial", "combo_until", "_ls_t", "_ls_show", "_ls_healed", "_ls_round", "_regen_acc", "combo_hits"]:
 		_p.set(k, 0)
@@ -1077,6 +1085,8 @@ func _same(id: String, a: Dictionary, b: Dictionary, when: int) -> void:
 			continue                                 # (an enemy that chooses its way threw the world's die: the round's and the cards' lie as they lay)
 		elif str(x) == str(y) or x == null and y is float and y == 0.0 or y == null and x is float and x == 0.0:
 			continue
+		if (x == null and y is float and y <= tb + TOL or y == null and x is float and x <= ta + TOL) and _over.search(k) != null:
+			continue                                 # (a time that is over is not kept)
 		if k == "hero.combo_step" and minf(float(a.get("hero.combo_reset_at", ta + 9.0)) - ta, float(b.get("hero.combo_reset_at", tb + 9.0)) - tb) <= STEP:
 			continue                                 # (the clock of the combo has run out: his next swing is the first, whichever stands here)
 		var why := _may(k, when)

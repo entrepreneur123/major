@@ -208,7 +208,7 @@ func _tick_back(dt: float) -> void:
 	var a := position
 	left = a.distance_to(to)
 	if _via:
-		_via = is_instance_valid(mark) and mark.position.distance_to(to) < left and mark.position.distance_to(a) > 26.0
+		_via = is_instance_valid(mark) and not mark.dead and mark.position.distance_to(to) < left and mark.position.distance_to(a) > 26.0
 	if left > 1.0:
 		var w := (to - a) / left if not _via else (mark.position - a).normalized()
 		if bend == 0.0 or left < 70.0 or age > 1.4:

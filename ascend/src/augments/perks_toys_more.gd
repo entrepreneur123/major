@@ -670,7 +670,7 @@ class Stone extends PerksToys.Toy:
 			return
 		leg = 2
 		h1 = 0.0
-		var side_ := Vector2(0.0, (G.rng_fx.randf() - 0.5) * 70.0)
+		var side_ := Vector2(0.0, (G.rng.randf() - 0.5) * 70.0)      # (he walks there for it: no die of the looks)
 		to = Mx.clamp_to_rect(position.lerp(p.position, PerksToysMore.STONE_BACK) + side_, Cfg.ARENA, Cfg.ARENA_PAD)
 
 	func _knock(e: Enemy) -> void:
