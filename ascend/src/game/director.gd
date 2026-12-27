@@ -696,6 +696,9 @@ func _set_form(p: Player, fid: String) -> void:
 	if pick.is_empty():
 		pick = _form_choice(cards)
 	p.job.set_awaken_form(pick.form)
+	for c: Dictionary in cards:       # the pictures of the forms he did not take were loaded for the cards
+		if c != pick:
+			Brush.rest([StringName("%s_%s" % [p.job.id, String(c.form)])])
 
 
 ## What an awakening leaves in the run's picks: id "awaken", or "awaken:<form>" for a job with forms.
