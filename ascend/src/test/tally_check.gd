@@ -88,6 +88,7 @@ func _names() -> void:
 		keys.append("stat:%s" % c.id)
 	keys.append("account")
 	keys.append("bomber")
+	keys.append("awaken")
 	var n := {}
 	for k in keys:
 		var it := TallyRows.item(StringName(k))

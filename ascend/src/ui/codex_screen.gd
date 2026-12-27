@@ -389,6 +389,10 @@ func _add_limits(y: float, limits: Array[String], width: float, head: String = "
 	return y
 
 
+## How a leader takes a stun (Enemy.stun, FIRM_TIME); 큰형님 and 씨름꾼 say it of themselves.
+const AS_BOSS := "보스로 나오면 기절이 짧고, 공격 준비는 6초에 한 번만 끊긴다"
+
+
 func _lay_page(x: float, top: float, w: float, bottom: float) -> void:
 	_rows.clear()
 	var inner := w - PAGE_PAD * 2.0
@@ -418,6 +422,8 @@ func _lay_page(x: float, top: float, w: float, bottom: float) -> void:
 			for ln: String in UiKit.lines_of(said, UiKit.T_BODY, inner, false, 3):
 				_add("body", y, {"s": ln})
 				y += 36.0
+		if not d.has("more"):
+			y = _add_lines(y, AS_BOSS, inner, UiKit.GREY)
 	elif _tab == AUG:
 		var e: Dictionary = _cards[_shown[_page]]
 		var rows: Array = e.rows

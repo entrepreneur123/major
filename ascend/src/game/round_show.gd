@@ -638,7 +638,8 @@ func _enter(s: Seg) -> void:
 			_small_w = _tw(_small, _small_size, false)
 			_big_size = NAME_MAX
 			var lead := HANG_GAP - 2.0 if _hung else 6.0
-			while _big_size > 40 and (_tw(_big, _big_size, true) > _cv.x - SIDE * 2.0 or lead + float(_small_size) + 12.0 + (HAN_UP + HAN_DOWN) * float(_big_size) + 16.0 + RULE_BOSS > room):
+			var per := _tw(_big, NAME_MAX, true) / float(NAME_MAX)      # (measured once: every size it is measured at makes its glyphs)
+			while _big_size > 40 and (per * float(_big_size) > _cv.x - SIDE * 2.0 or lead + float(_small_size) + 12.0 + (HAN_UP + HAN_DOWN) * float(_big_size) + 16.0 + RULE_BOSS > room):
 				_big_size -= 4
 			_big_w = _tw(_big, _big_size, true)
 			var hb := float(_small_size) + 12.0 + HAN_UP * float(_big_size)

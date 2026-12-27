@@ -43,6 +43,7 @@ var _mate: Enemy = null
 var _lead: bool = false
 var _widow: bool = false         # it had one, and goes on alone
 var _goal: Vector2 = Vector2.INF # its place (the lead sets both)
+var _tight: bool = false         # there is no room for the two of them on either side of him
 var _look_at: float = 0.0
 var _next_at: float = 0.0
 var _tele: Telegraph = null
@@ -140,6 +141,9 @@ func _think_idle(dt: float) -> void:
 		if G.t >= _look_at or _goal == Vector2.INF:
 			_look_at = G.t + LOOK_EVERY
 			_places()
+		if _tight and ready and G.t >= _next_at:
+			_think_alone(dt)         # he stands in a corner, where they cannot get him between them: the slingshot, then
+			return
 		if ready and G.t >= _next_at and _caught() and want_token():
 			_pull()
 			return
@@ -181,7 +185,9 @@ func _places() -> void:
 			_goal = a
 			_mate.set(&"_goal", b)
 	_goal = Mx.clamp_to_rect(_goal, Cfg.ARENA, Cfg.ARENA_PAD + 6.0)
-	_mate.set(&"_goal", Mx.clamp_to_rect(_mate.get(&"_goal"), Cfg.ARENA, Cfg.ARENA_PAD + 6.0))
+	var there := Mx.clamp_to_rect(_mate.get(&"_goal"), Cfg.ARENA, Cfg.ARENA_PAD + 6.0)
+	_mate.set(&"_goal", there)
+	_tight = _goal.distance_squared_to(there) < MIN_L * MIN_L
 
 
 ## Two pairs do not queue for one place: each takes a line of its own through him.
@@ -343,7 +349,7 @@ func _shot(t: Telegraph) -> void:
 func plan(c: Telegraph) -> bool:
 	c.shape = Telegraph.Shape.STRIP
 	c.pos = position
-	if _mate != null:
+	if _mate != null and not _tight:
 		var v := _mate.position - position
 		c.dir = v.normalized() if v.length() > 1.0 else Vector2.RIGHT
 		c.length = v.length()
@@ -407,7 +413,7 @@ static func _bump(x: float, a: float, b: float) -> float:
 
 
 func _draw() -> void:
-	if _lead and not preview and dying_t < 0.0 and state != &"spawn" and _mate != null and is_instance_valid(_mate) and not _mate.dead \
+	if _lead and not preview and dying_t < 0.0 and state != &"spawn" and state != &"sling" and _mate != null and is_instance_valid(_mate) and not _mate.dead \
 			and _mate.state != &"spawn":
 		var b: Vector2 = _mate.get(&"_hold")
 		_draw_band(_hold, _mate.position - position + b)

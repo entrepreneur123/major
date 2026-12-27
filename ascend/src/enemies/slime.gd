@@ -80,7 +80,7 @@ func think(dt: float) -> void:
 		&"windup":
 			# draws back and down while the circle fills, then springs
 			face_player()
-			if st >= WINDUP - LEAP_TIME * 0.5:
+			if st >= wind_of(WINDUP) - LEAP_TIME * 0.5:
 				_hop_from = position
 				set_state(&"leap")
 		&"leap":
@@ -106,7 +106,7 @@ func _leap_point() -> Vector2:
 func plan(c: Telegraph) -> bool:
 	c.pos = _leap_to
 	c.r = HIT_R
-	c.dur = WINDUP
+	c.dur = WINDUP * windup_mul()
 	return true
 
 
@@ -260,7 +260,7 @@ func draw_body() -> void:
 					gap = 12.0
 					lean += lerpf(0.2, -0.24, smoothstep(0.3, 0.95, u)) * way
 			&"windup":
-				var w := clampf(st / (WINDUP - LEAP_TIME * 0.5), 0.0, 1.0)
+				var w := clampf(st / (wind_of(WINDUP) - LEAP_TIME * 0.5), 0.0, 1.0)
 				var way := _ahead(_leap_to - position)
 				var back := Mx.ease(Mx.E.OUT_BACK, w / 0.6)
 				own = true

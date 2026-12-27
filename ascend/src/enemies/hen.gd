@@ -67,7 +67,7 @@ func think(dt: float) -> void:
 				release_token()
 				set_state(&"idle")
 			elif _tele.dur - _tele.t <= PECK_LEAD:
-				rest_until = G.t + PECK_LEAD + REST
+				rest_until = G.t + PECK_LEAD + REST + tempo(PECK_CD)      # (now: a blow may end the rest early)
 				set_state(&"peck")
 		&"peck":
 			if _tele != null and _tele.cancelled:
@@ -75,7 +75,6 @@ func think(dt: float) -> void:
 				release_token()
 				set_state(&"idle")
 			elif st >= PECK_LEAD + REST:
-				rest_until = G.t + tempo(PECK_CD)
 				pop_squash(0.94, 1.08)
 				set_state(&"idle")
 		&"sit":

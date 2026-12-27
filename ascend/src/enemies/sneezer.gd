@@ -66,8 +66,6 @@ func think(dt: float) -> void:
 			var u := clampf(st / RECOIL_T, 0.0, 1.0)
 			position = Mx.clamp_to_rect(_from - _dir * RECOIL * Mx.ease(Mx.E.OUT_QUAD, u), Cfg.ARENA, Cfg.ARENA_PAD)
 			if st >= CHOO:
-				_weak_until = G.t + WIPE
-				add_vuln(&"wipe", WIPE_VULN, WIPE)
 				set_state(&"wipe")
 		&"wipe":
 			if G.t >= _weak_until:
@@ -137,6 +135,8 @@ func _choo(_landed: bool) -> void:
 	_tele = null
 	release_token()
 	_from = position
+	_weak_until = G.t + CHOO + WIPE      # (now: whoever strikes at once gets his opening too)
+	add_vuln(&"wipe", WIPE_VULN, CHOO + WIPE)
 	set_state(&"choo")
 	# the wet part: thrown out over the fan, gone before anybody can take it for something that still hurts
 	G.fx.play(A_SPRAY, position + _dir * 14.0, _dir, R * 0.9, 0.24, {"col": Pal.LIGHT, "mode": Brush.PLAIN, "flip": _dir.x < 0.0, "under": true})
@@ -210,7 +210,7 @@ func draw_body() -> void:
 			_ny.v -= 160.0
 			_hy.v -= 520.0
 	var free := live and stagger_t <= 0.0 and stun_t <= 0.0
-	if live and (state == &"wipe" or G.t < _weak_until):
+	if live and state != &"choo" and (state == &"wipe" or G.t < _weak_until):
 		_draw_wipe()
 	elif free and state == &"inhale" and _tele != null:
 		_draw_in()
@@ -389,7 +389,7 @@ func _draw_out() -> void:
 
 ## On its bottom; the mitten goes to and fro under the nose and takes it along, and he sees two of everything.
 func _draw_wipe() -> void:
-	var s := WIPE - (_weak_until - G.t)
+	var s := maxf(WIPE - (_weak_until - G.t), 0.0)
 	var down := clampf(s / 0.09, 0.0, 1.0)
 	var y := -6.0 * (1.0 - down * down) - 4.0 * maxf(0.0, sin(clampf((s - 0.09) / 0.15, 0.0, 1.0) * PI))
 	var act := Kit.stretch(-0.24 * Kit.spring(maxf(s - 0.09, 0.0), 3.6, 6.5) * down)

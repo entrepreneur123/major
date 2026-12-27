@@ -1327,8 +1327,6 @@ func _num_place(pos: Vector2, w: float, h: float, crit: bool) -> Vector2:
 ## again — told from a plain hit by its size alone, before its gold.
 func _num_size(amount: float, crit: bool, base: int) -> int:
 	var k := 0.86 + 0.2 * log(maxf(amount, 1.0)) / log(10.0)
-	# sizes come in steps of four: every size is its own set of glyphs to rasterise, and a fight
-	# that asks for thirty of them hitches on each first use
 	return int(round(float(base) * clampf(k, 1.0, 1.6) * (1.68 if crit else 1.0) / 4.0)) * 4
 
 
@@ -2071,27 +2069,29 @@ func _draw_cloud(ci: CanvasItem, s: Shape, u: float) -> void:
 		Brush.stamp(ci, A_DUST, f, s.seed % 5 + 1, s.a - ax * r * 0.3, ax * -q, Vector2(0.0, q), Pal.LIGHT)
 
 
-## Numbers and labels are rasterised at TXT_K times their size and drawn back down: the camera
-## shows the field enlarged, and a glyph rasterised at its nominal size came out soft.
-const TXT_K := 2
+## Numbers and labels are rasterised about twice as big as they are and drawn back down: the camera shows the field enlarged, and a
+## glyph rasterised at its nominal size came out soft. Only at these three sizes: every size is a set of glyph pages of its own
+## (1-2 MB, and a hitch when it is first used). [up to this size, rasterised at, its edge]
+const TXT_SETS: Array[Vector3i] = [Vector3i(22, 40, 10), Vector3i(34, 64, 12), Vector3i(999, 112, 15)]
 
 
 func _draw_texts(ci: CanvasItem) -> void:
 	var font := G.font_black
 	var f := Cfg.FIELD
-	var inv := 1.0 / float(TXT_K)
 	for t in _texts:
+		var g := TXT_SETS[0] if t.size <= TXT_SETS[0].x else (TXT_SETS[1] if t.size <= TXT_SETS[1].x else TXT_SETS[2])
+		var fs := g.y
+		var inv := float(t.size) / float(fs)
 		var pop := 0.55 + 0.75 * Mx.ease(Mx.E.OUT_CUBIC, minf(1.0, t.t / 0.05))
 		if t.t > 0.05:
 			pop = 1.3 - 0.3 * Mx.ease(Mx.E.OUT_CUBIC, minf(1.0, (t.t - 0.05) / 0.08))
 		var shut := clampf((t.life - t.t) / 0.07, 0.0, 1.0)
-		var fs := t.size * TXT_K
 		var w := font.get_string_size(t.txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		var half := w * inv * 0.5 + 8.0
 		# numbers and labels stay inside the keep-clear field: under the HUD strip, off the edges
 		var at := Vector2(clampf(t.pos.x, f.position.x + half, maxf(f.end.x - half, f.position.x + half)), maxf(t.pos.y, f.position.y + float(t.size) * 1.3 + 6.0))
 		ci.draw_set_transform(at, t.tilt, Vector2(pop * (0.6 + 0.4 * shut), pop * shut) * inv)
-		ci.draw_string_outline(font, Vector2(-w * 0.5, 0.0), t.txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, (7 if t.crit else 5) * TXT_K, t.out)
+		ci.draw_string_outline(font, Vector2(-w * 0.5, 0.0), t.txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, g.z, t.out)
 		ci.draw_string(font, Vector2(-w * 0.5, 0.0), t.txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, t.col)
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 

@@ -101,7 +101,7 @@ func think(dt: float) -> void:
 func plan(c: Telegraph) -> bool:
 	c.pos = world.player.position
 	c.r = BITE_R
-	c.dur = BITE_WINDUP + minf(dist_to_player() / maxf(move_speed(), 1.0), DART_MAX)
+	c.dur = BITE_WINDUP * windup_mul() + minf(dist_to_player() / maxf(move_speed(), 1.0), DART_MAX)
 	return true
 
 
@@ -241,7 +241,7 @@ func draw_body() -> void:
 				kind = Kit.Eye.BALL
 				wind += 0.35
 			&"windup":
-				var f := clampf(st / BITE_WINDUP, 0.0, 1.0)
+				var f := clampf(st / wind_of(BITE_WINDUP), 0.0, 1.0)
 				var stop := Kit.spring(f, 1.6, 9.0) * smoothstep(0.0, 0.08, f)          # he runs up against his own feet ...
 				var up := Mx.ease(Mx.E.OUT_BACK, (f - 0.12) / 0.5)                      # ... goes back, and opens ...
 				var full := smoothstep(0.55, 1.0, f)                                    # ... and opens

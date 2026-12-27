@@ -237,6 +237,7 @@ func _tiles(s: UiScreen) -> Array:
 
 func _tap(s: UiScreen, at: Vector2) -> void:
 	s.t = maxf(s.t, 5.0)
+	UiScreen._fired = 0              # (all in one frame: no finger's second tap)
 	s.touch(0, at, true)
 	s.touch(0, at, false)
 

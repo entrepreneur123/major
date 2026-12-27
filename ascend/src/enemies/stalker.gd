@@ -23,6 +23,7 @@ const VANISH := 0.5
 const SIDE_LOCK := 0.15          # for the last part of the vanish the side it comes out on is fixed
 const BEHIND := 70.0
 const WINDUP := 0.45
+const WINDUP_LONG := 0.65        # ... beside a wall, where he has only half the ways out
 const REACH := 95.0
 const HALF_DEG := 55.0
 const SLASH_KNOCK := 48.0
@@ -42,6 +43,7 @@ var _rolled: bool = false
 var _next_at: float = 0.0            # world time: earliest next vanish
 var _gone: bool = false              # vanished: untargetable, body not drawn
 var _from: Vector2 = Vector2.ZERO
+var _wind: float = WINDUP        # how long this blow is warned of
 var _side: float = 1.0               # x side of the hero it will come out on
 var _aim: Vector2 = Vector2.RIGHT
 var _tele: Telegraph = null
@@ -150,13 +152,14 @@ func _think_vanish() -> void:
 	position = _from.lerp(dest, Mx.ease(Mx.E.IN_OUT_QUAD, clampf(st / VANISH, 0.0, 1.0)))
 	if st >= VANISH:
 		var aim := p.position - dest
-		if world.fair_sector(dest, REACH, aim, HALF_DEG, WINDUP, self):
-			_appear(dest)
-			return
+		for wind: float in [WINDUP, WINDUP_LONG]:
+			if world.fair_sector(dest, REACH, aim, HALF_DEG, wind, self):
+				_appear(dest, wind)
+				return
 		_side = -_side
 		var other := _behind(p)
 		if other.distance_to(dest) > 20.0 and world.fair_sector(other, REACH, p.position - other, HALF_DEG, WINDUP, self):
-			_appear(other)
+			_appear(other, WINDUP)
 			return
 		# no fair place to strike from: it comes out where it is, without the blow, and prowls on
 		position = dest
@@ -182,13 +185,14 @@ func _show() -> void:
 	targetable = true
 
 
-func _appear(at: Vector2) -> void:
+func _appear(at: Vector2, wind: float) -> void:
 	position = at
+	_wind = wind
 	_show()
 	var v := to_player()
 	_aim = v.normalized() if v.length() > 2.0 else Vector2(-_side, 0.0)
 	facing = 1 if _aim.x >= 0.0 else -1
-	_tele = warn_sector(position, REACH, _aim, HALF_DEG, WINDUP, dmg, {"then": _slashed, "knock": SLASH_KNOCK})
+	_tele = warn_sector(position, REACH, _aim, HALF_DEG, wind, dmg, {"then": _slashed, "knock": SLASH_KNOCK})
 	set_state(&"windup")
 	Sfx.play(&"blink", 1.0, 1.15)    # the sharp cue: it is behind you NOW
 	_fx_appear()
@@ -347,7 +351,7 @@ func draw_body() -> void:
 		fly = 0.32 * (1.0 - up)
 		eye = Kit.SHUT
 	elif live and state == &"windup":
-		var w := clampf(st / WINDUP, 0.0, 1.0)
+		var w := clampf(st / wind_of(_wind), 0.0, 1.0)
 		var back := smoothstep(0.3, 0.75, w) + 0.7 * smoothstep(0.78, 1.0, w)
 		Rig.blend(m.want, S_PROWL, S_COIL, Mx.ease(Mx.E.OUT_BACK, clampf(st / 0.16, 0.0, 1.0)))
 		m.want[Rig.TORSO] -= 9.0 * back

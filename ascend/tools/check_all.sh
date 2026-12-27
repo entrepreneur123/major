@@ -18,6 +18,7 @@ one() {
   fi
   if [ "${name#save_}" != "$name" ]; then             # these write a save: into a home of their own, never into the player's
     how="--bot --savetest"
+    [ "$name" = save_lost ] && how=""                 # (it plays by itself)
     export HOME="$OUT/home_$name"
     unset XDG_DATA_HOME
     mkdir -p "$HOME"
@@ -63,6 +64,7 @@ export -f one
   T="--tool=tally_check --play --fixed --invincible --autopick=0.05 --seed=1 --stage=14 --job=knight"
   echo "save_tally $T --tc-only=names,hand,resume,strip"
   for n in 0 9 18 27 36 45; do echo "save_tally_$n $T --tc-only=runs --tc-from=$n --tc-n=9"; done
+  echo "save_lost --tool=lost_check --play --seed=1 --stage=9 --job=knight"
   echo "skins --tool=skins_check --fixed --seed=1 --stage=5 --job=chain"
   echo "stack_ninja --tool=stack_check --stage=5 --job=ninja"
   echo "stack_chain --tool=stack_check --stage=5 --job=chain"

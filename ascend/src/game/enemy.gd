@@ -53,6 +53,7 @@ const RELEASE_GRACE := 0.35          # no attack token for this long after it le
 const LEASH_HOLD := 6.0              # a leash starts to lengthen this long after the release ...
 const LEASH_GROW := 30.0             # ... by this many px per second ...
 const LEASH_MAX := 3.0               # ... up to this many times its length: it keeps to its part of the court
+const LEASH_HOLD_FAR := 3.0          # ... but as far as it takes for a hero who has been out of its reach for this long
 const SAFE_R := 120.0                # nothing arrives closer to the hero than this
 const FIRM_FROM := 12                # the STAGE from which nobody who winds up can be pushed any more (the cards' limits name it)
 const SMART_FROM := 4                # (these are World.heat, not stages) below it the land teaches: no kind shows any of its cleverness
@@ -143,6 +144,7 @@ var is_champ: bool = false           # the big one of a boss-slot formation
 var _post_hp: float = 0.0
 var _post_face: int = 0              # != 0: fixed facing while it holds the post
 var _leash_t0: float = 0.0
+var far_t: float = 0.0               # seconds the hero has been further away than it can reach (keep_range)
 var _march_from: Vector2 = Vector2.ZERO
 var _march_phase: float = 0.0
 var _drop_h: float = 0.0             # DROP arrival: the height it falls from, and the seconds since it began
@@ -406,6 +408,8 @@ func keep_range(dt: float, d_min: float, d_max: float, speed_mult: float = 1.0, 
 	goal = leashed(Mx.clamp_to_rect(goal, Cfg.ARENA, Cfg.ARENA_PAD + 20.0))
 	var off := goal - position
 	var inside := d >= d_min and d <= d_max and absf(v.x) <= max_dx + 30.0
+	if d > d_max:
+		far_t += dt
 	if off.length() > 8.0:
 		var left := off.length()
 		go(off / left * minf(move_speed() * speed_mult, 16.0 + left * WALK_EASE), dt)
@@ -620,8 +624,21 @@ func mid_attack() -> bool:
 	return lane_on or (token and not token_spent)
 
 
+## The law of the way out (World._fair) refuses an attack while the hero stands in a corner, where half of his ways out are walls: he
+## would be safe there for good. Refused REFUSED_MAX times in a row it takes a longer run at it, so long that he can walk out of it.
+const REFUSED_MAX := 10              # (it asks again every World.GATE_RETRY)
+const WIND_LONG := 1.45
+var refused: int = 0
+var long_wind: bool = false          # the attack it is at now is such a one
+
+
 func windup_mul() -> float:
-	return 0.85 if affix == &"swift" else 1.0
+	return (0.85 if affix == &"swift" else 1.0) * (WIND_LONG if long_wind or refused >= REFUSED_MAX else 1.0)
+
+
+## How long a warning of `sec` takes this one (as _make_tele counts it).
+func wind_of(sec: float) -> float:
+	return maxf(sec * windup_mul(), 0.45)
 
 
 func _make_tele(windup: float, amount: float, opts: Dictionary) -> Telegraph:
@@ -755,11 +772,12 @@ func release(alert: bool = false) -> void:
 ## than its leash. LEASH_HOLD seconds after the release the leash starts to lengthen (so a kind whose
 ## range band does not fit round its post can still find a firing spot), but never past LEASH_MAX
 ## times its length: a caster holds its part of the court, it does not kite round the whole of it.
+## Only a hero who stays out of its reach (far_t: down at the lower wall) draws it on, further and further.
 func leashed(goal: Vector2) -> Vector2:
 	if leash <= 0.0 or not has_post:
 		return goal
 	var grown := minf(maxf(0.0, G.t - _leash_t0 - LEASH_HOLD) * LEASH_GROW, leash * (LEASH_MAX - 1.0))
-	return post + (goal - post).limit_length(leash + grown)
+	return post + (goal - post).limit_length(leash + grown + maxf(0.0, far_t - LEASH_HOLD_FAR) * LEASH_GROW)
 
 
 func march_speed() -> float:
@@ -831,12 +849,27 @@ func big() -> bool:
 	return is_boss or is_champ or is_elite
 
 
+## THE BIG ONES CANNOT BE HELD BY STUNS ALONE. Some jobs stun with every third plain blow, sooner than a warning fills: a leader
+## (큰형님 and 씨름꾼 also when they do not lead) would never finish one. So a stun that has broken one of its warnings makes the next
+## ones firm: for FIRM_TIME nothing stuns it out of a warning. Between warnings it is stunned as ever.
+const FIRM_TIME := 6.0
+var firm_until: float = 0.0
+
+
+func firm() -> bool:
+	return leads()
+
+
 ## A leader is stunned for 0.3 of the time everybody else is.
 func stun(sec: float) -> void:
 	if leads():
 		sec *= 0.3
 	if sec <= 0.0:
 		return
+	if firm() and not is_boss and not telegraphs.is_empty():
+		if G.t < firm_until:
+			return
+		firm_until = G.t + FIRM_TIME
 	stun_t = maxf(stun_t, sec)
 	if not is_boss:
 		cancel_telegraphs()

@@ -102,7 +102,7 @@ func _think_idle(dt: float) -> void:
 		_flee_left = minf(FLEE_MAX, _flee_left + dt * 0.5)
 	# 2) a stone is loaded, the player can see the thrower, and it is this one's turn
 	var loaded := G.t >= _ready_at and not pl.dead
-	if loaded and d <= SHOOT_MAX and _view(VIEW_MARGIN).has_point(position) and want_token(true):
+	if loaded and d <= SHOOT_MAX and (crowded or _view(VIEW_MARGIN).has_point(position)) and want_token(true):
 		_start_aim()
 		return
 	# 3) keep the range (cornered: no more running) and a line of fire of its own
@@ -192,7 +192,7 @@ func _release(t: Telegraph) -> void:
 		return
 	_aim = t.dir
 	_face(_aim)
-	var from := position + _aim * MUZZLE
+	var from := t.pos + _aim * MUZZLE      # (out of the red lane, also if something has pulled him aside)
 	var stone := shoot(from, _aim, STONE_SPEED, STONE_R, dmg, maxf(t.length - MUZZLE, 30.0), {
 		"style": &"stone", "knock": STONE_KNOCK, "height": STONE_H, "on_end": _fx_stone_end,
 	})

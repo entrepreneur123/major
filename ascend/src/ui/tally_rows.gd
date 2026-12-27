@@ -20,6 +20,7 @@ class Row:
 
 ## What his cards do that no number can tell: they strike sooner, wider or more often (see the head of Tally).
 const UNTOLD: Array[String] = [
+	"awaken",                            # (of the jobs whose awakening makes the blows they have wider or more)
 	"stat:aspd", "stat:still", "stat:rps", "stat:recast", "stat:prompt", "stat:close", "stat:chain", "stat:wave",
 	"prism:frenzy", "prism:charge",
 	"legacy:archer:still", "legacy:boxer:count",

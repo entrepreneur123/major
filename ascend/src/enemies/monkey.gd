@@ -55,6 +55,7 @@ func think(dt: float) -> void:
 			if _out():
 				set_state(&"wait")         # a blow made him look away for a moment
 			elif not _has:
+				_lost()                    # (it was knocked out of the air while he was stunned)
 				set_state(&"pull")
 			else:
 				_think_idle(dt)
@@ -71,7 +72,6 @@ func think(dt: float) -> void:
 			intent = &"lane"
 		&"catch":
 			if st >= CATCH_TIME:
-				_ready_at = G.t + tempo(COOLDOWN) * (0.7 if affix == &"swift" else 1.0)
 				set_state(&"idle")
 		&"pull":
 			if st >= PULL_TIME:
@@ -200,6 +200,7 @@ func _caught() -> void:
 	_ban = null
 	_has = true
 	lane_on = false
+	_ready_at = G.t + CATCH_TIME + tempo(COOLDOWN) * (0.7 if affix == &"swift" else 1.0)      # (now: a blow may end the catch early)
 	release_token()
 	if stun_t <= 0.0 and stagger_t <= 0.0:
 		pop_squash(0.88, 1.12)

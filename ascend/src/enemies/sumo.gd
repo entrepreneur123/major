@@ -362,8 +362,12 @@ func on_flinch() -> void:
 
 func stun(sec: float) -> void:
 	super.stun(sec if leads() else sec * STUN_MUL)      # (a leader is hard enough to stun as it is)
-	if stun_t > 0.0:
+	if stun_t > 0.0 and telegraphs.is_empty():      # (else it did not break him: Enemy.firm)
 		_broken()
+
+
+func firm() -> bool:
+	return true
 
 
 func stare(sec: float) -> void:

@@ -76,7 +76,7 @@ func think(dt: float) -> void:
 				_start_jab()
 		&"windup":
 			# the warning was cancelled from outside (the hero died): do not stay frozen
-			if st > JAB_WINDUP + 0.4 and telegraphs.is_empty():
+			if st > wind_of(JAB_WINDUP) + 0.4 and telegraphs.is_empty():
 				release_token()
 				set_state(&"idle")
 		&"jab":
@@ -85,7 +85,6 @@ func think(dt: float) -> void:
 		&"recover":
 			if st >= JAB_RECOVER:
 				release_token()
-				_jab_ready = G.t + tempo(JAB_CD)
 				set_state(&"idle")
 
 
@@ -170,6 +169,7 @@ func _start_jab() -> void:
 
 ## Called by the telegraph when it fires (hit or miss).
 func _jabbed(landed: bool) -> void:
+	_jab_ready = G.t + JAB_STRIKE + JAB_RECOVER + tempo(JAB_CD)      # (now: a blow may end the recovery early)
 	set_state(&"jab")
 	Sfx.play(&"thrust", 0.6, 0.9)
 	_fx_jab(landed)

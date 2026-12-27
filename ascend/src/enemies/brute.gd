@@ -3,17 +3,16 @@ extends Enemy
 ##
 ## Two patterns, alternating:
 ##   1. 지면 강타  0.9 s warning (circle r 120 at its feet) → slam → a SHOCKWAVE RING leaves the slam
-##      point at 420 px/s and runs out to r 520. The ring hurts once, at the moment it crosses the
-##      hero, unless the hero is in dash i-frames right then: WALK out of the circle (the dash will
-##      not be back in time), then dash THROUGH the ring — toward the brute, not away from it.
+##      point at 420 px/s and runs out to r 280. The ring hurts once, at the moment it reaches the
+##      hero: walk away as soon as the warning shows, and go on walking.
 ##   2. 휩쓸기    0.75 s warning (fan r 170, ±70°) → a sweep that throws the hero 180 px.
 ## After each one it is stuck for 1.4 s (punish window), then walks for at least 1.6 s before the next
-## warning — long enough for a dash spent on one attack to be back for the next (dash cooldown 2.5 s).
+## warning.
 ## Always armored: no flinch, no knockback, but full damage. Stuns work for half their duration and
-## break a wind-up.
+## break a wind-up, once in FIRM_TIME seconds (Enemy.stun).
 ## It walks straight at the hero and does not step aside for anyone. It starts a slam with the hero
 ## inside the circle; a hero who hovers just out of reach for 1.2 s gets the slam anyway (the ring
-## reaches), and one who stays away for 4 s gets it from up to 400 px.
+## reaches), and one who stays away for a while gets it from as far as the ring still reaches him.
 
 const SLAM := 0
 const SWEEP := 1
@@ -23,7 +22,8 @@ const SLAM_WINDUP := 0.9
 const SLAM_NEAR := 104.0          # starts a slam when the hero is this close: inside the circle
 const SLAM_RANGE := 190.0         # ... or has hovered this close for HOVER seconds (the ring does the rest)
 const HOVER := 1.2
-const SLAM_FAR := 400.0           # ... or is this close FAR_AFTER seconds after the last recovery
+const SLAM_FAR := 250.0           # ... or is this close FAR_AFTER seconds after the last recovery (the ring has to get there)
+const GIVE_WAY := 0.6             # an attack it has asked for in vain this long gives way to the other one
 const FAR_AFTER := 3.0
 const SLAM_KNOCK := 110.0
 const RING_SPEED := 420.0
@@ -47,6 +47,7 @@ var _pattern: int = SLAM          # whose turn it is
 var _last: int = SLAM             # which attack the current recovery belongs to
 var _next_at: float = 0.0
 var _wait_t: float = 0.0          # seconds in idle since the last recovery ended
+var _no_t: float = 0.0            # seconds it has asked for its attack in vain
 var _hover_t: float = 0.0         # seconds ready to attack with the hero close but out of reach
 var _aim: Vector2 = Vector2.RIGHT
 var _moving: bool = false
@@ -96,7 +97,13 @@ func think(dt: float) -> void:
 			_plan_turn = turn
 			if _moving:
 				intent = &"close"
-			if in_reach and want_token():
+			var go_on := in_reach and want_token()
+			_no_t = _no_t + dt if in_reach and not go_on else 0.0
+			if _no_t > GIVE_WAY and d <= SWEEP_RANGE:
+				# not this one, not here (with a wall at his back the hero cannot walk out of a slam and its ring): the other
+				_no_t = 0.0
+				_pattern = SWEEP if turn == SLAM else SLAM
+			if go_on:
 				_hover_t = 0.0
 				if turn == SLAM:
 					_start_slam()
@@ -104,7 +111,7 @@ func think(dt: float) -> void:
 					_start_sweep()
 		&"slam_wind", &"sweep_wind":
 			# the warning was cancelled from outside (the hero died): do not stay frozen
-			if st > SLAM_WINDUP + 0.6 and telegraphs.is_empty():
+			if st > wind_of(SLAM_WINDUP) + 0.6 and telegraphs.is_empty():
 				release_token()
 				_wait_t = 0.0
 				set_state(&"idle")
@@ -120,14 +127,14 @@ func plan(c: Telegraph) -> bool:
 	c.pos = position
 	if _plan_turn == SLAM:
 		c.r = SLAM_R
-		c.dur = SLAM_WINDUP
+		c.dur = SLAM_WINDUP * windup_mul()
 	else:
 		var v := to_player()
 		c.shape = Telegraph.Shape.SECTOR
 		c.r = SWEEP_R
 		c.dir = v.normalized() if v.length() > 2.0 else Vector2(facing, 0.0)
 		c.half = deg_to_rad(SWEEP_HALF)
-		c.dur = SWEEP_WINDUP
+		c.dur = SWEEP_WINDUP * windup_mul()
 	return true
 
 
@@ -184,9 +191,13 @@ func _swept(landed: bool) -> void:
 ## Stuns land, for half as long. The base cancels the wind-up and drops the token.
 func stun(sec: float) -> void:
 	super.stun(sec if leads() else sec * STUN_MUL)      # (a leader is hard enough to stun as it is)
-	if sec > 0.0:
+	if sec > 0.0 and state == &"idle":
 		_wait_t = 0.0
 		_next_at = maxf(_next_at, G.t + sec * STUN_MUL + 0.5)
+
+
+func firm() -> bool:
+	return true
 
 
 func on_death(_h: Hit) -> void:
@@ -280,9 +291,9 @@ func _aim_at(row: PackedFloat32Array) -> void:
 func _charge() -> float:
 	match state:
 		&"slam_wind":
-			return clampf(st / SLAM_WINDUP, 0.0, 1.0)
+			return clampf(st / wind_of(SLAM_WINDUP), 0.0, 1.0)
 		&"sweep_wind":
-			return clampf(st / SWEEP_WINDUP, 0.0, 1.0)
+			return clampf(st / wind_of(SWEEP_WINDUP), 0.0, 1.0)
 	return 0.0
 
 
@@ -326,7 +337,7 @@ func _act(dt: float) -> void:
 					_aim_at(P_LOW)
 					body = 1.9
 					arms = 1.5
-				elif st < SLAM_WINDUP - BLOW:
+				elif st < wind_of(SLAM_WINDUP) - BLOW:
 					_aim_at(P_UP)
 					# they are heavy: he gives a little under them, and then goes up on his toes with all he has
 					var under := smoothstep(0.4, 0.5, st) * (1.0 - smoothstep(0.52, 0.62, st))
@@ -339,7 +350,7 @@ func _act(dt: float) -> void:
 					body = 1.4
 					arms = 1.7
 				else:
-					blow = clampf((st - SLAM_WINDUP + BLOW + dt) / BLOW, 0.0, 1.0)
+					blow = clampf((st - wind_of(SLAM_WINDUP) + BLOW + dt) / BLOW, 0.0, 1.0)
 					_drive(P_DOWN, blow * blow)
 			&"sweep_wind":
 				wide = 1.0
@@ -347,7 +358,7 @@ func _act(dt: float) -> void:
 					_aim_at(P_FORE)
 					body = 1.9
 					arms = 1.8
-				elif st < SWEEP_WINDUP - BLOW:
+				elif st < wind_of(SWEEP_WINDUP) - BLOW:
 					_aim_at(P_BACK)
 					var more := smoothstep(0.36, 0.66, st)
 					_to[LEAN] -= 5.0 * more
@@ -355,7 +366,7 @@ func _act(dt: float) -> void:
 					_to[SWAY] -= 4.0 * more
 					arms = 1.3
 				else:
-					blow = clampf((st - SWEEP_WINDUP + BLOW + dt) / BLOW, 0.0, 1.0)
+					blow = clampf((st - wind_of(SWEEP_WINDUP) + BLOW + dt) / BLOW, 0.0, 1.0)
 					_drive(P_HIT, blow * blow * 0.75)
 			&"recover":
 				wide = 1.0 if st < RECOVER - 0.3 else 0.0
@@ -616,7 +627,7 @@ func _legs(hip: Vector2, live: bool) -> void:
 			foot.y -= sin(trip * PI) * 8.0
 		if live and i == 1 and state == &"sweep_wind":
 			# all of him on the other foot
-			foot.y -= 11.0 * smoothstep(0.3, 0.55, st) * (1.0 - smoothstep(SWEEP_WINDUP - 0.07, SWEEP_WINDUP, st))
+			foot.y -= 11.0 * smoothstep(0.3, 0.55, st) * (1.0 - smoothstep(wind_of(SWEEP_WINDUP) - 0.07, wind_of(SWEEP_WINDUP), st))
 		foot.y = clampf(foot.y, -16.0, 16.0)
 		var d := foot - (hip + Vector2(17.0 * s, 21.0))
 		var k := clampf(d.length() / 40.0, 0.82, 1.22)
@@ -704,7 +715,7 @@ func _fx_death() -> void:
 
 # ---- a run left and taken up again (Enemy.keep) ----
 
-const KEPT: Array[StringName] = [&"_pattern", &"_last", &"_wait_t", &"_hover_t"]
+const KEPT: Array[StringName] = [&"_pattern", &"_last", &"_wait_t", &"_hover_t", &"_no_t"]
 const KEPT_T: Array[StringName] = [&"_next_at"]            # (moments)
 
 

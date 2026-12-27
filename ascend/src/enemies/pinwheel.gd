@@ -116,7 +116,7 @@ func _think_idle(dt: float) -> void:
 		return
 	var to := _place()
 	var way := to - position
-	if way.length() < 20.0:
+	if way.length() < (20.0 if near else 3.0):      # (a place a step further out is only just in reach: all the way, then)
 		# on its place: it rocks on its stick there and asks again
 		intent = &"lane"
 		squash = Vector2(1.0 + 0.05 * sin(G.t * 8.0), 1.0 - 0.05 * sin(G.t * 8.0))
@@ -134,7 +134,9 @@ func _place() -> Vector2:
 	var cost := INF
 	for i in 8:
 		var at := pp + Mx.dir(float(i % 4) * PI * 0.5) * (RING if i < 4 else RING + 62.0)
-		if not world.in_court(at, Cfg.ARENA_PAD + 6.0) or at.y < minf(head_line(), pp.y):
+		var asked := at
+		at = Mx.clamp_to_rect(at, Cfg.ARENA, Cfg.ARENA_PAD + 6.0)      # (a hero in a corner stands nearer to the walls than it may)
+		if at.distance_squared_to(asked) > 12.0 * 12.0 or at.y < minf(head_line(), pp.y):
 			continue
 		var c := at.distance_to(position) + (30.0 if i >= 4 else 0.0)
 		for o: Enemy in world.enemies:

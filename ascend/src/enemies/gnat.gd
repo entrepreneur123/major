@@ -95,11 +95,10 @@ func think(dt: float) -> void:
 				z = 0.0
 				G.fx.dust(position, 2, 60.0)
 				pop_squash(1.3, 0.7)
-				rest_until = G.t + STUCK_TIME + FREE_TIME
+				rest_until = G.t + STUCK_TIME + tempo(COOLDOWN) + float(seed_id % 7) * 0.1      # (now: a blow may free it early)
 				set_state(&"stuck")
 		&"stuck":
 			if st >= STUCK_TIME:
-				rest_until = G.t + tempo(COOLDOWN) + float(seed_id % 7) * 0.1
 				Sfx.play(&"mark_pop", 0.22, 1.5)
 				pop_squash(0.72, 1.4)
 				set_state(&"free")

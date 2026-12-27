@@ -290,7 +290,7 @@ func _stand(live: bool) -> void:
 
 ## Heads in; and then they fill up, gulp by gulp, until there is no more room, and rise to come down.
 func _swell() -> void:
-	var f := clampf(st / SWELL_TIME, 0.0, 1.0)
+	var f := clampf(st / wind_of(SWELL_TIME), 0.0, 1.0)
 	# (they are still being pulled along while they do it)
 	var base := Vector2(mo.dir.x * float(facing), mo.dir.y) * (_heave() * 0.55 * smoothstep(0.1, 0.6, mo.gait))
 	var lean := _ln
@@ -358,7 +358,7 @@ func _eyes(tab: PackedFloat32Array, i: int, kind: int, dir: Vector2, m: int) -> 
 
 func draw_glow(ci: CanvasItem) -> void:
 	if state == &"swell" and dying_t < 0.0:
-		var f := clampf(st / SWELL_TIME, 0.0, 1.0)
+		var f := clampf(st / wind_of(SWELL_TIME), 0.0, 1.0)
 		Ink.glow(ci, Vector2(0.0, -24.0), 60.0, Pal.a(Pal.DANGER, 0.45 * f))
 
 

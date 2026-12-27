@@ -15,7 +15,7 @@ const WINDUP := 0.55
 const RECOVER := 0.8
 const BLADE := 30.0
 const WAIT_RING := 80.0          # its place in the ring round the hero (+ up to 12 px by seed): one step outside its reach
-const ASK_R := 96.0              # it asks for its turn only from this close: a turn is never spent on walking up
+const ASK_R := 104.0             # it asks for its turn only from this close: a turn is never spent on walking up (every place in the ring is closer)
 const BACK_BID := 1.5            # seconds of waiting a place behind the hero is worth (x smart())
 const CLOSE_IN := 150.0          # outside this it walks straight at the hero, turn or not
 
@@ -93,7 +93,7 @@ func plan(c: Telegraph) -> bool:
 	c.r = REACH
 	c.dir = n
 	c.half = deg_to_rad(HALF_DEG)
-	c.dur = WINDUP + walk / maxf(move_speed(), 1.0)
+	c.dur = WINDUP * windup_mul() + walk / maxf(move_speed(), 1.0)
 	return true
 
 
