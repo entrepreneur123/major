@@ -1939,7 +1939,7 @@ static func _rope(p: Player) -> void:
 		if _gone(own[0]):
 			return []
 		var k: Tie = own[0]
-		return [k.ids.map(func(id: int) -> int: return FightSave.foe_num(id)), k.t, k.tug, k.goal], func(a: Array) -> void:
+		return [k.ids.map(func(id: int) -> int: return FightSave.foe_num(id)).filter(func(n: int) -> bool: return n >= 0), k.t, k.tug, k.goal], func(a: Array) -> void:
 		var on: Array[Enemy] = []
 		for n: int in (a[0] if a.size() == 4 else []):
 			if FightSave.foe(n) != null:

@@ -37,7 +37,7 @@ def ring(r, a0, a1, n=7):
 
 
 def face(f, v):
-    """0 whistling to itself, 1 its cheeks full of wind, 2 giddy"""
+    """0 whistling to itself, 1 its cheeks full of wind, 2 giddy, 3 it blows: all mouth"""
     p = pg(38, 18, 70 + f * 3 + v, 18)
     j = [0, .5][v]
     if f == 1:
@@ -45,6 +45,9 @@ def face(f, v):
         dab(p, 1, 3.8, 2.2)
         ln(p, [(-8.4, 1.6), (-6.4, 4), (-7.4, 6.4)], 1.7, head=.2, tail=.3)
         ln(p, [(9.6, 1.4), (7.8, 4), (8.8, 6.2)], 1.7, head=.2, tail=.3)
+    elif f == 3:
+        form(p, [(-8.6, -2), (-6.6, -8.6), (.4, -11 + j), (7.4, -8.4), (9.4, -1), (7.8, 7.6), (1, 11.4 - j), (-6.6, 8)], WHT, 3.2)
+        form(p, [(-3.4, 3.4), (1, .2), (5.6, 3.2), (5, 7), (1.2, 8.8), (-2.8, 7)], INK, .8)
     else:
         form(p, [(-10, 0), (-7.4, -7.2), (0, -10 + j), (7.6, -7), (10, .4), (7, 7.2), (0, 9.6 - j), (-7.2, 7)], WHT, 3.2)
         if f == 0:
@@ -72,4 +75,4 @@ def gust(f, v):
     return p
 
 
-BOOK = {"pinwheel": (wheel, 6, 1, False), "pinwheel_face": (face, 3, 2, False), "pinwheel_gust": (gust, 3, 1, True)}
+BOOK = {"pinwheel": (wheel, 6, 1, False), "pinwheel_face": (face, 4, 2, False), "pinwheel_gust": (gust, 3, 1, True)}

@@ -320,7 +320,7 @@ func _think_alone(dt: float) -> void:
 	if d > SLING_FAR:
 		walk_to(world.player.position, dt, 0.9)
 	elif d < SLING_NEAR:
-		position -= v / maxf(d, 1.0) * move_speed() * 0.5 * dt
+		go(-v / maxf(d, 1.0) * move_speed() * 0.5, dt)
 		separate(dt)
 	else:
 		intent = &"flank"
@@ -367,145 +367,337 @@ func on_death(_h: Hit) -> void:
 
 
 # ======== LOOK ========
-# Two sets of pictures (tools/fx/foes/f_band.py), the same child with a cap and with a pigtail. Their legs are the game's while
-# they skip. The band is a loop of two lines, drawn once, by the one that leads: slack and swinging while they walk, straight and
-# shivering while they pull, and when it lets fly it swings across the whole lane.
+# Two sets of pictures (tools/fx/foes/f_band.py), the same child with a cap and with a pigtail. While it stands its legs are the game's, and
+# so is the arm that holds the band. The band is a loop of two lines, drawn once, by the one that leads.
+#   skips     long bouncing steps, up with every one of them; the band is a weight of its own that comes after them and swings (Man.Lag)
+#   waits     jumps on the spot, one up when the other is down, its arm turning the band; then a face: its tongue out, wagging
+#   heels     takes hold, throws itself back, and pulls: three tugs, further back with each, its heels slip; before it lets fly it is still
+#   snap      off its feet, over backwards and on its bottom, a bounce
+#   sat       sees stars, shakes its head, rocks back for a swing, and is up with a hop
+#   alone     the rest of the band trails from its hand; the sling is drawn in two pulls, right behind its ear
 
-const HAND := [Vector2(11.0, -19.0), Vector2(9.0, -19.0), Vector2(6.0, -7.0), Vector2(18.5, -25.5)]
+static var A_BOY_ACT := Brush.art(&"foes", &"band_act")        # 0 heels, 1 sat, 2 the sling, 3 flung over, 4 its tongue out
+static var A_GIRL_ACT := Brush.art(&"foes", &"band_sis_act")
 static var _pts := PackedVector2Array()
+const SPREAD := 9.0
+const STRIDE := 20.0
+const LIFT := 9.0
+const HIP := 11.0
+const JUMP := 0.44               # seconds of one jump on the spot, ...
+const JUMPS := 5                 # ... so many, ...
+const FACE := 0.95               # ... then a face for so long
+const SHY := -7.0                # px: it sits so far behind where it stood
+const UP_T := 0.24               # seconds it takes to be on its feet again
+
+var _l_lean := Man.Lag.new(3.4, 0.28)
+var _l_sq := Man.Lag.new(5.0, 0.3)
+var _l_hx := Man.Lag.new(6.5, 0.5)       # the hand with the band
+var _l_hy := Man.Lag.new(6.5, 0.5)
+var _l_mx := Man.Lag.new(1.7, 0.2)       # the middle of the band, in the world (alone: its loose end)
+var _l_my := Man.Lag.new(2.2, 0.2)
+var _hold := Vector2(11.0, -19.0)        # where its hand is, world px from its feet
+var _hit_seen: float = -9.0
+var _low: bool = false           # it sat, the last time it was drawn
+var _up_at: float = -9.0
 
 
-func _pose() -> int:
-	if dying_t >= 0.0 or preview:
-		return 0
-	if stagger_t > 0.0:
-		return 2 if G.t < rest_until else 0
-	if stun_t > 0.0:
-		return 2 if G.t - _slap_at < SLAPPED + 0.1 else 0
-	match state:
-		&"heels":
-			return 1
-		&"snap":
-			return 1 if st < 0.06 and _mate != null else 2
-		&"sat":
-			return 2
-		&"sling":
-			return 3
-	return 0
-
-
-## Where its end of the band is, in the world, from its feet.
-func _end() -> Vector2:
-	var h: Vector2 = HAND[_pose()]
-	return Vector2(h.x * facing, h.y) * draw_scale - Vector2(0.0, z)
+## Up and down again between a and b (0 outside).
+static func _bump(x: float, a: float, b: float) -> float:
+	return sin(clampf((x - a) / (b - a), 0.0, 1.0) * PI)
 
 
 func _draw() -> void:
 	if _lead and not preview and dying_t < 0.0 and state != &"spawn" and _mate != null and is_instance_valid(_mate) and not _mate.dead \
 			and _mate.state != &"spawn":
-		var b: Vector2 = _mate.call(&"_end")
-		_draw_band(_end(), _mate.position - position + b)
+		var b: Vector2 = _mate.get(&"_hold")
+		_draw_band(_hold, _mate.position - position + b)
 	super._draw()
 
 
 func _draw_band(a: Vector2, b: Vector2) -> void:
+	var dt := mo._dt
 	var v := b - a
 	var l := maxf(v.length(), 1.0)
 	var n := Vector2(-v.y, v.x) / l
+	var mid := position + (a + b) * 0.5
 	var since := G.t - _snap_at
-	if since < 0.34:
-		# it lets fly: it swings from one edge of the lane to the other, dying away
-		var amp := 26.0 * exp(-since * 6.0) * cos(since * 52.0)
-		for k in 2:
-			_wave(a, b, n * (amp + (3.0 if k == 0 else -3.0)), 0.0)
+	if since < 0.34 or state == &"heels":
+		var off := 0.0
+		var gap := 3.0
+		if since < 0.34:
+			# it lets fly: it swings from one edge of the lane to the other, dying away
+			off = 26.0 * exp(-since * 6.0) * cos(since * 52.0)
+		else:
+			# straight, and it hums; louder after every tug
+			var w := clampf(st / maxf(HEELS * windup_mul(), 0.45), 0.0, 1.0)
+			off = sin(G.t * 80.0) * (0.5 + 2.6 * w * (1.0 - 0.75 * _tug(w).y))
+			gap = lerpf(3.0, 1.9, w)
+		_wave(a, b, n * (off + gap))
+		_wave(a, b, n * (off - gap))
+		_l_mx.x = mid.x + n.x * off
+		_l_my.x = mid.y + n.y * off
+		_l_mx.v = 0.0
+		_l_my.v = 0.0
 		return
-	if state == &"heels":
-		var w := clampf(st / maxf(HEELS * windup_mul(), 0.45), 0.0, 1.0)
-		var shiver := sin(G.t * 80.0) * 2.4 * w
-		_wave(a, b, n * (2.6 + shiver), 0.0)
-		_wave(a, b, n * (-2.6 + shiver), 0.0)
-		return
-	# slack: it hangs as far as there is too much of it, and swings
-	var slack := clampf((430.0 - l) * 0.16, 6.0, 46.0) * (1.0 if _pose() != 2 else 0.35)
-	var swing := sin(G.t * 3.3 + float(seed_id % 7)) * 5.0
-	_wave(a, b, n * (swing + 2.2), slack)
-	_wave(a, b, n * (swing - 2.2), slack + 5.0)
+	# slack: it hangs as far as there is too much of it, and what they do reaches it late
+	var slack := clampf((430.0 - l) * 0.16, 6.0, 46.0) * (0.35 if state == &"sat" or state == &"snap" else 1.0)
+	var m := Vector2(_l_mx.to(mid.x, dt), _l_my.to(mid.y + slack, dt)) - mid
+	m = m.limit_length(slack + 34.0)
+	_wave(a, b, m + n * 2.2)
+	_wave(a, b, m - n * 2.2 + Vector2(0.0, 4.0))
 
 
-## One line of the loop from `a` to `b`: thrown out by `side` in its middle, sagging by `sag`.
-func _wave(a: Vector2, b: Vector2, side: Vector2, sag: float) -> void:
+## One line of the loop from `a` to `b`, its middle `off` from the straight way.
+func _wave(a: Vector2, b: Vector2, off: Vector2) -> void:
 	var m := 13
 	if _pts.size() < m:
 		_pts.resize(m)
 	for i in m:
 		var u := float(i) / float(m - 1)
-		var k := sin(u * PI)
-		_pts[i] = a.lerp(b, u) + side * k + Vector2(0.0, sag * k)
+		_pts[i] = a.lerp(b, u) + off * sin(u * PI)
 	Ink.path(self, _pts, 2.6, Pal.ENEMY, -1.0, m)
+
+
+## Pulling at `w` of the time: x = how far back it hangs (0 … 1), three tugs, and a little lost after each; y = how much it is holding on between them (1 = it is still).
+static func _tug(w: float) -> Vector2:
+	var u := clampf((w - 0.2) / 0.62, 0.0, 1.0) * 3.0
+	var n := minf(floorf(u), 2.0)
+	var part := u - n
+	return Vector2((n + smoothstep(0.0, 0.3, part) - 0.3 * _bump(part, 0.3, 1.0) * float(n < 2.0)) / 3.0, smoothstep(0.93, 0.97, w))
 
 
 func draw_body() -> void:
 	Kit.begin(self)
 	if preview:
-		_child(A_GIRL, 0, Vector2(20.0, -3.0), 0.0, true, false)
-		_child(A_BOY, 0, Vector2(-17.0, 0.0), 0.0, true, false)
-		Kit.curve(self, Vector2(-6.0, -19.0), Vector2(2.0, -4.0), Vector2(11.0, -15.0), 2.6)
+		_child(A_GIRL, 0, 0, Vector2(20.0, -3.0), 0.0, 0.0, Vector2(-9.0, -16.0))
+		_child(A_BOY, 0, 0, Vector2(-17.0, 0.0), 0.0, 0.0, Vector2(12.0, -18.0))
+		Kit.curve(self, Vector2(-5.0, -18.0), Vector2(2.0, -4.0), Vector2(11.0, -19.0), 2.6)
 		return
-	var f := _pose()
-	var acting := dying_t < 0.0 and stagger_t <= 0.0 and stun_t <= 0.0
+	var dt := Kit.mo._dt if Kit.mo != null else 0.0
+	var live := dying_t < 0.0
+	var acting := live and stagger_t <= 0.0 and stun_t <= 0.0
+	if hurt_until != _hit_seen:
+		_hit_seen = hurt_until
+		_l_lean.v += 4.5 * hurt_dir.x * float(facing)
+		_l_hy.v -= 260.0
+	var slapped := live and G.t - _slap_at < SLAPPED
+	var low := live and (G.t < rest_until and (state == &"sat" or stagger_t > 0.0) or slapped and stun_t > 0.0)
+	if _low and not low and acting:
+		_up_at = G.t
+	_low = low
+	var pose := 0                            # 0 on its feet, 1 … 5: the act pictures
 	var base := Vector2.ZERO
 	var lean := Kit.recoil(self, 0.35)
-	if acting and state == &"heels":
+	var rot := 0.0
+	var give := 0.0
+	var rise := 0.0                          # px off the ground, its feet with it
+	var tuck := 0.0
+	var hand := Vector2(11.0, -19.0)
+	var loose := false                       # its hand goes where it is told at once
+	if _mate != null and is_instance_valid(_mate) and (_mate.position.x - position.x) * float(facing) < -20.0:
+		hand.x = -11.0                       # the band goes off behind it
+	if slapped and stun_t > 0.0:
+		var s := G.t - _slap_at
+		pose = 4 if s < 0.17 else 2
+		_over(s, 0.17)
+		base = Vector2(SHY * smoothstep(0.0, 0.17, s), -15.0 * _bump(s, 0.0, 0.17) - 5.0 * _bump(s, 0.2, 0.33))
+		if pose == 2:
+			var w := s * 6.0
+			rot = -0.1 + 0.13 * sin(w)
+			lean += 0.06 * cos(w)
+	elif live and stun_t > 0.0:
+		# round and round, its arms hanging
+		var w := G.t * 5.0 + Kit.phase
+		lean += 0.17 * cos(w)
+		give = -0.07 + 0.05 * sin(w)
+		hand = Vector2(9.0 + 4.0 * cos(w - 1.1), -11.0)
+	elif acting and state == &"heels":
 		var w := clampf(st / maxf(HEELS * windup_mul(), 0.45), 0.0, 1.0)
-		base.x = -4.0 * w + sin(st * 74.0 + float(seed_id % 3)) * 1.3 * w
-		lean -= 0.12 * w
+		if w < 0.11:
+			# takes a good hold, forward
+			lean += 0.24
+			give = -0.13
+			hand = Vector2(16.0, -21.0)
+		else:
+			var t := _tug(w)
+			pose = 1
+			rot = lerpf(0.45, 0.22, smoothstep(0.11, 0.22, w)) - 0.45 * t.x
+			base.x = 3.5 * smoothstep(0.38, 0.44, w) + 3.0 * smoothstep(0.6, 0.66, w)      # (its heels slip)
+			base.x += sin(st * 74.0 + float(seed_id % 3)) * 1.5 * w * (1.0 - t.y)
+			give = -0.06 * t.x
+	elif acting and state == &"snap":
+		if _mate == null and st < 0.05:
+			pose = 3
+			lean += 0.2
+		else:
+			pose = 4
+			rot = lerpf(0.25, -0.12, smoothstep(0.0, SNAP, st))
+			base = Vector2(SHY * smoothstep(0.0, SNAP, st), -17.0 * _bump(st, -0.03, SNAP + 0.01))
+	elif low:
+		var s := SAT - (rest_until - G.t)
+		pose = 2
+		base = Vector2(SHY, -6.0 * _bump(s, 0.02, 0.15) - 2.0 * _bump(s, 0.15, 0.24))
+		rot = -0.2 * Kit.spring(s, 2.6, 6.0)
+		if s > 0.25 and s < 0.6:
+			var w := (s - 0.25) * TAU * 2.2          # stars
+			rot += 0.09 * sin(w)
+			give = 0.04 * cos(w)
+		elif s >= 0.6 and s < 0.8:
+			lean += 0.13 * sin((s - 0.6) * TAU * 9.0) * (1.0 - (s - 0.6) / 0.2)      # no
+		elif s >= 0.84:
+			rot -= 0.3 * _bump(s, 0.84, 1.1) * float(s < 0.97)
+			if s >= 0.97:
+				rot += lerpf(-0.3, 0.22, smoothstep(0.97, SAT, s))
+				give = -0.14 * smoothstep(1.0, SAT, s)
 	elif acting and state == &"sling":
-		var w := clampf(st / maxf(SLING_T * windup_mul(), 0.45), 0.0, 1.0)
-		base.x = sin(st * 70.0) * 1.1 * w
-		lean -= 0.1 * w
-	elif acting and state == &"sat":
-		lean += 0.09 * sin(G.t * 5.0 + Kit.phase)
-	elif acting:
-		lean += 0.07 * sin(_step)
-	_child(A_GIRL if _girl else A_BOY, f, base, lean, f == 0 or f == 3, acting)
-	if state == &"sling" and acting:
-		_draw_sling()
-	if G.t - _slap_at < SLAPPED and dying_t < 0.0:
+		pose = 3
+	elif acting and G.t - _up_at < UP_T:
+		var u := (G.t - _up_at) / UP_T
+		base.x = SHY * (1.0 - smoothstep(0.0, 0.7, u))
+		rise = 13.0 * _bump(u, -0.1, 0.8)
+		tuck = 5.0 * _bump(u, -0.2, 0.7)
+		give = 0.1 * cos(u * TAU)
+		hand = Vector2(hand.x, -30.0 + 12.0 * u)
+	elif acting and _hopping:
+		var round := JUMP * float(JUMPS) + FACE
+		var h := fposmod(G.t + (0.0 if _lead else JUMP * 0.5) + float(seed_id % 4) * 0.02, round)
+		if h < JUMP * float(JUMPS):
+			# knees, up, and down on its toes
+			var u := fposmod(h, JUMP) / JUMP
+			var fly := clampf((u - 0.26) / 0.6, 0.0, 1.0)
+			rise = 15.0 * 4.0 * fly * (1.0 - fly)
+			tuck = rise * 0.28
+			give = -0.15 * _bump(u, 0.0, 0.27) + 0.09 * _bump(u, 0.24, 0.5) - 0.13 * _bump(u, 0.86, 1.13)
+			hand += Vector2((3.0 + 3.0 * sin(u * TAU)) * signf(hand.x), 1.0 - 5.0 * cos(u * TAU))
+		else:
+			var u := (h - JUMP * float(JUMPS)) / FACE
+			pose = 5
+			var s := smoothstep(0.0, 0.12, u) * (1.0 - smoothstep(0.9, 1.0, u))
+			lean += (0.12 + 0.1 * sin(u * TAU * 3.0)) * s
+			give = -0.05 * s * (0.5 + 0.5 * sin(u * TAU * 6.0))
+			hand.y = -15.0
+	elif live and stagger_t > 0.0:
+		hand = Vector2(12.0, -31.0)
+	var a := Vector2.ZERO
+	var b := Vector2.ZERO
+	var on_feet := pose == 0 or pose == 3 or pose == 5
+	if on_feet:
+		a = Kit.foot(0, 2, SPREAD, STRIDE, LIFT)
+		b = Kit.foot(1, 2, SPREAD, STRIDE, LIFT)
+		a.y *= 0.6                           # (short legs: up and down the court they are seen shorter still)
+		b.y *= 0.6
+		var step := Kit.gait(5.5, 0.07)
+		var g := mo.gait if live else 0.0
+		base.y -= step.x
+		rot += step.y
+		if acting and pose == 0 and rise <= 0.0:
+			give += (0.09 * step.x / 5.5 - 0.035) * g
+			lean += 0.07 * g
+			hand += Vector2(2.0 * signf(hand.x), -2.0 + step.x * 0.9) * g
+		if pose == 3:
+			a.x -= 4.0
+			b.x += 3.0
+		a += Vector2(base.x, -rise - (tuck if a.x < b.x else tuck * 0.4))
+		b += Vector2(base.x, -rise - (tuck if a.x >= b.x else tuck * 0.4))
+		base.y -= rise
+	# ---- what comes late
+	var jump := absf(rise) > 0.0
+	lean = _l_lean.to(lean, dt) if on_feet else lean + _l_lean.to(0.0, dt) * 0.5
+	give = _l_sq.to(give, dt) if not jump else give
+	if jump:
+		_l_sq.x = give
+	hand = Vector2(_l_hx.to(hand.x, dt), _l_hy.to(hand.y, dt))
+	var art := (A_GIRL if _girl else A_BOY) if pose == 0 else (A_GIRL_ACT if _girl else A_BOY_ACT)
+	if pose == 3:
+		_sling(art, base, lean, a, b, acting)
+	else:
+		if on_feet:
+			var hip := base + Vector2(-0.5 + lean * HIP, -HIP)
+			Kit.leg(self, hip, a, 4.0, 1.4 + Kit.knee(hip, a, HIP + 1.5))
+			Kit.leg(self, hip, b, 4.0, 1.4 + Kit.knee(hip, b, HIP + 1.5))
+		_child(art, pose, Kit.boil(2) if pose == 0 else 0, base, lean, rot, hand, Kit.stretch(give) * Kit.breathe(0.025, 4.0), slapped)
+	if slapped:
 		# what is left of the band sits round its head
-		var c := Kit.on(-9.4, -27.0)
+		var c := Kit.on(-9.4, -27.0) if pose == 2 else Kit.on(-18.0, -28.0)
 		Kit.curve(self, c + Vector2(-13.0, 2.0), c + Vector2(-2.0, 11.0), c + Vector2(14.0, -3.0), 2.6)
 		Kit.curve(self, c + Vector2(-13.0, 2.0), c + Vector2(-19.0, 10.0), c + Vector2(-23.0, 4.0), 2.6, 1.2)
+	elif live and _mate == null and _widow and on_feet and pose != 3:
+		# ... or trails from its hand
+		var grip := Kit.on(hand.x, hand.y)
+		var end := position + Vector2(grip.x * mo.face, grip.y) * draw_scale + Vector2(-6.0 * float(facing), 17.0)
+		var e := (Vector2(_l_mx.to(end.x, dt), _l_my.to(end.y, dt)) - position) / draw_scale
+		e.x = clampf(e.x / (mo.face if absf(mo.face) > 0.3 else 0.3), -34.0, 34.0)
+		e.y = minf(e.y, 1.0)
+		Kit.curve(self, grip, grip + Vector2(3.0, 12.0), e, 2.4)
 
 
-## One child: legs if the picture has none, the body, two dabs for eyes.
-func _child(art: Brush.Art, f: int, base: Vector2, lean: float, legs: bool, live: bool) -> void:
-	var up := 0.0
-	if legs:
-		var sw := sin(_step) * 6.0 if live and not _hopping else 0.0
-		up = absf(cos(_step)) * (3.0 if not _hopping else 9.0) if live and f == 0 else 0.0
-		var feet := base.y - (up * 0.8 if _hopping else 0.0)
-		var hip := base + Vector2(-0.5, -11.0 - up)
-		Kit.leg(self, hip, Vector2(base.x - 4.2 - sw, feet), 4.0, 2.0)
-		Kit.leg(self, hip, Vector2(base.x + 4.2 + sw, feet), 4.0, 2.0)
-	Kit.pic(self, art, f, Kit.boil(2), base - Vector2(0.0, up), Kit.breathe(0.03, 4.4), lean)
-	match f:
+## (thrown over: nothing of its stand is left in the springs)
+func _over(s: float, till: float) -> void:
+	if s < till:
+		_l_lean.x = 0.0
+		_l_lean.v = 0.0
+
+
+## One child, its feet at `base` (the picture that stands gets its arm: the hand at `hand`, in the picture's own px).
+func _child(art: Brush.Art, pose: int, wob: int, base: Vector2, lean: float, rot: float, hand: Vector2, sq2: Vector2 = Vector2.ONE,
+		dizzy: bool = false) -> void:
+	if preview:
+		for i in 2:
+			Kit.leg(self, base + Vector2(-0.5, -HIP), base + Vector2(-4.5 + 9.0 * float(i), 0.0), 4.0, 2.0)
+	Kit.pic(self, art, maxi(pose - 1, 0), wob, base, sq2, lean, rot)
+	var at := Vector2.ZERO
+	match pose:
 		1:
 			Kit.eyes_on(self, -16.0, -31.2, 8.4, 1.9, Kit.Eye.DOT, Kit.ANGRY)
+			at = Kit.on(9.0, -19.0)
 		2:
-			Kit.eyes_on(self, -7.4, -26.4, 8.4, 1.9, Kit.Eye.DOT, Kit.AUTO if stun_t > 0.0 or Kit.hurt else Kit.CALM)
-		3:
-			Kit.eyes_on(self, -2.0, -34.4, 8.4, 1.9, Kit.Eye.DOT)
+			Kit.eyes_on(self, -7.4, -26.4, 8.4, 1.9, Kit.Eye.DOT, Kit.AUTO if stun_t > 0.0 or Kit.hurt or dizzy else Kit.CALM)
+			at = Kit.on(6.0, -7.0)
+		4:
+			Kit.eyes_on(self, -17.6, -29.4, 8.0, 1.9, Kit.Eye.DOT, Kit.OUCH)
+			at = Kit.on(5.0, -32.0)
+		5:
+			Kit.eyes_on(self, -0.4, -34.6, 8.4, 1.9, Kit.Eye.DOT, Kit.OUCH)
 		_:
 			Kit.eyes_on(self, 2.4, -34.2, 8.4, 1.9, Kit.Eye.DOT)
+	if pose == 0 or pose == 5:
+		var sh := Kit.on(1.0, -20.0)
+		at = Kit.on(hand.x, hand.y)
+		Ink.bow(self, sh, (sh + at) * 0.5 + Vector2(0.0, 5.0), at, 3.0, Kit.line, -1.0, 5)
+	_note(at)
 
 
-## The band round two fingers, pulled back behind its ear.
-func _draw_sling() -> void:
-	var w := Mx.ease(Mx.E.OUT_QUAD, clampf(st / maxf(SLING_T * windup_mul(), 0.45), 0.0, 1.0))
-	var back := Kit.on(-14.0, -25.0).lerp(Kit.on(8.0, -25.0), 0.6 * (1.0 - w))
+## Its hand is there (figure px): the band hangs on it.
+func _note(at: Vector2) -> void:
+	if not preview:
+		_hold = Vector2(at.x * mo.face, at.y) * draw_scale - Vector2(0.0, z)
+
+
+## Alone: the band round two fingers. A hand to it, a first pull, a second one up to its ear, and it trembles; at the last moment it does not.
+func _sling(art: Brush.Art, base: Vector2, lean: float, a: Vector2, b: Vector2, acting: bool) -> void:
+	var shot := state == &"snap"
+	var w := clampf(st / maxf(SLING_T * windup_mul(), 0.45), 0.0, 1.0) if acting and not shot else 1.0
+	var pull := 0.55 * smoothstep(0.14, 0.36, w) + 0.45 * smoothstep(0.5, 0.72, w)
+	var fear := w * w * (1.0 - smoothstep(0.92, 0.96, w)) if not shot else 0.0
+	var up := clampf(-_dir.y, -1.0, 1.0)
+	if not shot:
+		lean += -0.17 * pull + 0.1 * _bump(w, 0.0, 0.2) + 0.05 * _bump(w, 0.36, 0.52)
+		base.x += sin(st * 70.0) * 1.3 * fear
+		b.y -= 3.0 * pull * float(w < 0.9)       # (its front foot comes up with it)
+	var hip := base + Vector2(-1.5 + lean * HIP, -HIP)
+	Kit.leg(self, hip, a, 4.0, 1.4 + Kit.knee(hip, a, HIP + 1.5))
+	Kit.leg(self, hip, b, 4.0, 1.4 + Kit.knee(hip, b, HIP + 1.5))
+	Kit.pic(self, art, 2, 0, base, Kit.stretch(-0.07 * pull if not shot else 0.06), lean, -0.12 * up)
+	Kit.eyes_on(self, -2.0, -34.4, 8.4, 1.9, Kit.Eye.DOT, Kit.AUTO if not shot else Kit.CALM)
+	var sh := Kit.on(-3.0, -20.0)
+	var back := Kit.on(16.0, -24.0).lerp(Kit.on(-16.0, -27.0), pull) if not shot else Kit.on(27.0, -25.0)
+	var hand := back if not shot else Kit.on(-17.0, -31.0)
+	Ink.bow(self, sh, (sh + hand) * 0.5 + Vector2(-5.0 * pull, 7.0), hand, 3.0, Kit.line, -1.0, 5)
 	Kit.stroke(self, Kit.on(19.4, -28.6), back, 2.4)
 	Kit.stroke(self, Kit.on(20.6, -22.0), back, 2.4)
-	Ink.disc(self, back, 4.2, Pal.DANGER if not Kit.solid else Kit.line)
+	if not shot:
+		Ink.disc(self, back, 4.2, Pal.DANGER if not Kit.solid else Kit.line)
+	_note(back)
 
 
 # ---- a run left and taken up again (Enemy.keep) ----

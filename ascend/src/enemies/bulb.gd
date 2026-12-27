@@ -93,7 +93,8 @@ func _think_idle(dt: float) -> void:
 		# on its place it goes to and fro there: it cannot stand still for worry
 		var v := to_player()
 		var side := Vector2(-v.y, v.x).normalized() * (1.0 if fposmod(G.t * 0.62 + float(seed_id % 10) * 0.1, 1.0) < 0.5 else -1.0)
-		position = Mx.clamp_to_rect(position + side * move_speed() * 0.4 * dt, Cfg.ARENA, Cfg.ARENA_PAD)
+		go(side * move_speed() * 0.4, dt)
+		position = Mx.clamp_to_rect(position, Cfg.ARENA, Cfg.ARENA_PAD)
 		_step += move_speed() * 0.4 * dt * 0.13
 	if G.t >= _next_at and not world.player.dead and want_token(false, true):
 		set_state(&"flicker")
@@ -214,75 +215,278 @@ func on_death(_h: Hit) -> void:
 
 
 # ======== LOOK ========
-# The body is a picture (tools/fx/foes/f_bulb.py); its thin legs are the game's. The glass tells everything:
-#   idle / flicker   grey, the worried face; flickering it is lit, grey and not there in turns
-#   glow             white, stiff as a poker, the rays grow and it trembles harder
-#   burnt            black, a curl of smoke, hands out in front
+# Only its heads are pictures (tools/fx/foes/f_bulb.py). A head of glass on a neck like a wire: it is always a moment late, nods with every
+# step and swings on when the rest of it has stopped (Man.Lag). Neck, arms and legs are the game's.
+#   waits     small quick steps, wringing its hands; now and then it looks over its shoulder, or knocks on its own glass: is it still good?
+#   flicker   every stutter of the light goes through it like a cramp, and then it is sucked in and out it goes
+#   glow      it lands in a huddle and tries to hold it in; it cannot: up it comes, out go the arms, on tiptoe, swelling, shaking harder,
+#             and just before the end it stands quite still
+#   flash     it is thrown open like a star
+#   burnt     its knees give, its head falls on its chest; then hands out in front, a foot that feels before it treads
 
 static var A_BODY := Brush.art(&"foes", &"bulb")
 static var A_LIT := Brush.art(&"foes", &"bulb_lit")
 static var A_DARK := Brush.art(&"foes", &"bulb_dark")
+static var A_HAND := Brush.art(&"foes", &"bulb_hand")
 static var A_FLASH := Brush.art(&"foes", &"bulb_flash")
-const FEET := 5.0                # the drawing stands on legs this much shorter than its page says
+static var _pl := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
+const NECK := 26.5               # px from the floor to the end of its screw
+const HIP := 12.0
+const SPREAD := 11.0             # its feet: how far apart, step, how high it lifts them
+const STRIDE := 12.0
+const LIFT := 6.0
+const LIMB := 3.0
+
+var _l_head := Man.Lag.new(2.3, 0.2)
+var _l_nod := Man.Lag.new(4.2, 0.3)
+var _l_give := Man.Lag.new(6.5, 0.6)
+var _l_lean := Man.Lag.new(5.0, 0.6)
+var _l_ax := Man.Lag.new(7.5, 0.55)      # its hands
+var _l_ay := Man.Lag.new(7.5, 0.55)
+var _l_bx := Man.Lag.new(6.4, 0.5)
+var _l_by := Man.Lag.new(6.4, 0.5)
+var _hit_seen: float = -9.0
+var _dark_at: float = -9.0       # when it was last seen burnt out
 
 
 func _draw() -> void:
 	if _gone and not preview and dying_t < 0.0:
-		return                       # nothing of it: no bar, no crown, no mark
+		Kit.begin(self)              # nothing of it: no bar, no crown, no mark. (And where it comes out nothing is remembered: ...
+		mo.still(facing)
+		_l_give.x = 7.0              # ... it lands in a huddle)
+		_l_give.v = 0.0
+		_l_nod.x = 7.0
+		_l_head.x = 0.0
+		return
 	super._draw()
+
+
+## Up and down again between a and b (0 outside).
+static func _bump(x: float, a: float, b: float) -> float:
+	return sin(clampf((x - a) / (b - a), 0.0, 1.0) * PI)
 
 
 func draw_body() -> void:
 	if _gone and not preview and dying_t < 0.0:
 		return
 	Kit.begin(self)
-	var acting := not preview and dying_t < 0.0 and stagger_t <= 0.0 and stun_t <= 0.0
-	var act := Kit.breathe(0.03, 5.2)
-	var lean := Kit.recoil(self, 0.35)
-	var base := Vector2(0.0, FEET)
+	var dt := Kit.mo._dt if Kit.mo != null else 0.0
+	var live := not preview and dying_t < 0.0
+	var acting := live and stagger_t <= 0.0 and stun_t <= 0.0
+	var g := mo.gait if live else 0.0
+	if hurt_until != _hit_seen:
+		_hit_seen = hurt_until
+		_l_head.v += 6.5 * hurt_dir.x * float(facing)        # a blow: the head goes on
+		_l_nod.v -= 60.0
 	var art := A_BODY
 	var f := 0
-	var sw := sin(_step) * 6.5
-	var knees := 2.5
+	var give := 0.0                          # how far its knees give (- it rises)
+	var lean := Kit.recoil(self, 0.35)
+	var head := 0.0                          # the way its head wants to hang
+	var grow := 1.0
+	var shake := 0.0
+	var up := 0.0
+	var tip := 0.0                           # 1 = on tiptoe
+	var hands := false
+	var a := Kit.foot(0, 2, SPREAD, STRIDE, LIFT)
+	var b := Kit.foot(1, 2, SPREAD, STRIDE, LIFT)
+	a.y *= 0.7                               # (short legs: up and down the court they are seen shorter still)
+	b.y *= 0.7
+	var step := Kit.gait(2.2, 0.03)
+	# wringing its hands: they go round each other, in fits
+	var wr := Kit.t * 8.5 + 1.6 * sin(Kit.t * 1.7 + Kit.phase)
+	var ha := Vector2(5.0 + 3.2 * cos(wr), -18.6 + 2.2 * sin(wr))
+	var hb := Vector2(6.0 - 3.2 * cos(wr), -17.4 - 2.2 * sin(wr))
 	var dark := acting and (state == &"burnt" or (state == &"idle" and G.t < rest_until))
 	if acting and state == &"flicker":
-		# lit, dull, nothing, lit, dull — five beats, the last one long and thin: it is off
-		var b := int(st / FLICKER * 5.0)
-		if b == 2:
+		# lit, dull, nothing, lit, dull: five beats, the last one long and thin: it is off
+		var n := int(st / FLICKER * 5.0)
+		if n == 2:
 			return
-		if b == 0 or b == 3:
+		if n == 0 or n == 3:
 			art = A_LIT
-		act = Kit.stretch(0.1 * float(b) / 4.0)
+			give = -2.4 - 0.8 * float(n)
+			tip = 0.6
+			ha = Vector2(-13.0, -27.0)
+			hb = Vector2(14.0, -29.0)
+			_l_ax.v -= 200.0 * dt * 60.0
+			shake = 1.2
+			head = 0.1 if n == 0 else -0.12
+		else:
+			# it takes its head in its hands
+			ha = Vector2(-13.0, -40.0)
+			hb = Vector2(18.0, -40.0)
+			give = 3.0
+			head = 0.12
+			shake = 0.6
+		if n >= 4:
+			var u := clampf((st / FLICKER * 5.0 - 4.0) * 1.1, 0.0, 1.0)
+			u *= u
+			Kit.sq *= Vector2(1.0 - 0.7 * u, 1.0 + 0.16 * u)
+			ha = Vector2(-3.0, -14.0)
+			hb = Vector2(4.0, -14.0)
 	elif acting and state == &"glow":
 		var w := clampf(st / maxf(GLOW * windup_mul(), 0.45), 0.0, 1.0)
+		var out := smoothstep(0.26, 0.82, w)
+		var hush := smoothstep(0.88, 0.95, w)
 		art = A_LIT
-		f = 1 if w > 0.55 or int(st * 12.0) % 3 == 0 else 0
-		base.x += sin(st * 70.0) * lerpf(0.5, 2.2, w)
-		act = Kit.stretch(0.03 + 0.09 * w)
-		sw = 0.0
-		knees = 0.0
+		f = 1 if w > 0.52 or (w > 0.2 and w < 0.27) or (w > 0.36 and w < 0.44) else 0
+		give = lerpf(5.2, -2.6, out) * smoothstep(0.0, 0.12, w) + 1.8 * hush
+		grow = lerpf(0.93, 1.13, out) - 0.06 * hush
+		tip = out
+		shake = lerpf(0.5, 2.4, w * w) * (1.0 - hush)
+		# hugging itself, then the arms are pushed out and up
+		ha = Vector2(8.0, -20.0).lerp(Vector2(-19.0, -30.0), out)
+		hb = Vector2(-7.0, -19.0).lerp(Vector2(20.0, -30.0), out)
+		head = 0.1 * (1.0 - out)
+		if f == 1 and w < 0.5:
+			give -= 1.6
 	elif acting and state == &"flash":
+		var u := clampf(st / FLASH, 0.0, 1.0)
 		art = A_LIT
 		f = 1
-		act = Kit.stretch(0.16)
-		sw = 0.0
-	elif dark or (stagger_t > 0.0 and G.t < rest_until and dying_t < 0.0) or (stun_t > 0.0 and dying_t < 0.0):
+		grow = 1.2 - 0.06 * u
+		give = -4.0
+		up = 8.0 * sqrt(u)
+		tip = 1.0
+		ha = Vector2(-22.0, -39.0)
+		hb = Vector2(23.0, -39.0)
+		a = Vector2(-13.0, 0.0)
+		b = Vector2(13.0, 0.0)
+	elif dark or (stagger_t > 0.0 and G.t < rest_until and live) or (stun_t > 0.0 and live):
 		art = A_DARK
 		f = int(G.t * 3.4 + Kit.phase) % 2
-		lean += 0.1 + 0.05 * sin(G.t * 3.1 + Kit.phase)
+		_dark_at = G.t
+		var s := BURNT - (rest_until - G.t)              # since it went out
+		if stun_t > 0.0:
+			# its head rolls round on its neck
+			var w := G.t * 5.0 + Kit.phase
+			head = 0.3 * cos(w)
+			give = 1.6 + 1.2 * sin(w)
+			lean += 0.07 * cos(w - 1.0)
+			Kit.look = Vector2(cos(w * 1.7), sin(w * 1.7))
+			ha = Vector2(-6.0 + 2.0 * cos(w - 1.6), -9.0)
+			hb = Vector2(8.0 + 2.0 * cos(w - 1.6), -9.0)
+		elif s < 0.3 and acting:
+			# down it comes: all the strings are cut
+			give = 7.5
+			head = 0.36
+			up = 8.0 * (1.0 - smoothstep(0.0, 0.09, s))
+			grow = lerpf(1.14, 1.0, smoothstep(0.0, 0.09, s))
+			ha = Vector2(-4.0, -12.0)
+			hb = Vector2(12.0, -12.0)
+		else:
+			# where is everybody? one hand feels ahead, holds, pats; then the other
+			var w := fposmod((G.t + Kit.phase) * 1.15, 2.0)
+			var far := _bump(w, 0.0, 1.05)
+			var fbr := _bump(w, 1.0, 2.05)
+			ha = Vector2(15.0 + 11.0 * far, -26.0 - 5.0 * far + 2.6 * sin(G.t * 21.0) * smoothstep(0.5, 0.8, far))
+			hb = Vector2(15.0 + 11.0 * fbr, -17.0 - 6.0 * fbr + 2.6 * sin(G.t * 21.0) * smoothstep(0.5, 0.8, fbr))
+			hands = maxf(far, fbr) > 0.8            # (it spreads its fingers where it feels for something)
+			head = -0.1 + 0.2 * smoothstep(0.2, 0.8, far) - 0.06 * fbr      # (it listens to one side and the other)
+			lean += 0.1
+			give = 1.2
+	elif live and stagger_t > 0.0:
+		ha = Vector2(17.0, -33.0)
+		hb = Vector2(-13.0, -30.0)
+		give = 1.0
 	elif acting:
-		lean += 0.05 * sin(G.t * 2.3 + Kit.phase)
-	var hip := Vector2(base.x, base.y - 16.6)
-	Kit.leg(self, hip, Vector2(-5.5 - sw, 0.0), 4.5, knees)
-	Kit.leg(self, hip, Vector2(5.5 + sw, 0.0), 4.5, knees)
-	Kit.pic(self, art, f, Kit.boil(3) if art == A_BODY else 0, base, act, lean)
+		var woke := G.t - _dark_at
+		if woke < 0.42:
+			# it has light again: it shakes the soot off
+			var s := 1.0 - smoothstep(0.2, 0.42, woke)
+			head = sin(woke * TAU * 7.5) * 0.3 * s
+			ha = Vector2(-12.0, -21.0)
+			hb = Vector2(13.0, -21.0)
+			give = 2.0 * s
+		else:
+			var every := 2.3 + 0.27 * float(seed_id % 6)
+			var h := G.t + Kit.phase * 4.0
+			var what := (int(h / every) + seed_id) & 1
+			h = fposmod(h, every)
+			if what == 0 and h < 0.7:
+				# knock, knock
+				var k := _bump(h, 0.16, 0.3) + _bump(h, 0.32, 0.46)
+				hb = Vector2(21.0 - 4.5 * k, -43.0)
+				ha = Vector2(4.0, -17.0)
+				head = 0.12 - 0.13 * k
+				Kit.look = Vector2(0.8, -0.8)
+			elif what == 1 and h < 0.6:
+				# was there somebody?
+				var u := smoothstep(0.0, 0.08, h) * (1.0 - smoothstep(0.5, 0.6, h))
+				Kit.look = Vector2(-1.0, 0.1)
+				head = -0.17 * u
+				give = -1.5 * u
+				ha = Vector2(2.0, -21.0)
+				hb = Vector2(6.0, -20.0)
+	# ---- what comes late
+	if live:
+		head -= clampf(mo.vel.x * Kit.side * 0.0016, -0.2, 0.2)
+	give = _l_give.to(give, dt)
+	lean = _l_lean.to(lean + 0.05 * g, dt)
+	var h2 := _l_head.to(head, dt)
+	var nod := _l_nod.to(give - step.x, dt)
+	ha = Vector2(_l_ax.to(ha.x, dt), _l_ay.to(ha.y, dt))
+	hb = Vector2(_l_bx.to(hb.x, dt), _l_by.to(hb.y, dt))
+	# ---- the body: feet, hip, neck, one over the other
+	var s := Kit.sq
+	var ln_ := lean + Kit.tilt
+	var bx := sin(st * 74.0) * shake + (a.x + b.x) * 0.12
+	var lift := step.x - give + up + 2.0 * tip
+	var hip := Vector2(bx + ln_ * HIP, -(HIP + lift) * s.y)
+	var top := Vector2(bx * 1.2 + ln_ * NECK, -NECK * s.y + nod * 1.15 - up - 2.0 * tip)
+	var ga := a - Vector2(0.0, up * 0.7)
+	var gb := b - Vector2(0.0, up * 0.7)
+	_leg(top + Vector2(0.0, -2.0), hip, ga, tip)
+	_leg(hip, hip, gb, tip)
+	ha = Vector2(ha.x * s.x + hip.x, ha.y * s.y - lift)
+	hb = Vector2(hb.x * s.x + hip.x, hb.y * s.y - lift)
+	var over := art == A_BODY and minf(ha.y, hb.y) < top.y - 6.0          # (a hand on its glass is in front of it)
+	if not over and Kit.sq.x > 0.45:         # (drawn out thin, they lie on it)
+		_arms(top + Vector2(0.0, 1.0), ha, hb)
+	if hands:
+		# the hand that reaches spreads its fingers
+		var h := ha if ha.x > hb.x else hb
+		Kit.free = true
+		Kit.prop(self, A_HAND, 0, 0, h, Mx.dir(clampf((h.y - top.y) * 0.03, -0.5, 0.5)))
+		Kit.free = false
+	Kit.pic(self, art, f, Kit.boil(3) if art == A_BODY else 0, top, Vector2(grow, grow), 0.0, h2 + step.y)
+	if over:
+		_arms(top + Vector2(0.0, 1.0), ha, hb)
 	if art == A_DARK:
-		Kit.eyes_on(self, 4.6, -53.4, 11.0, 4.5, Kit.Eye.WIDE, Kit.AUTO if stun_t > 0.0 or Kit.hurt else Kit.CALM)
+		Kit.eyes_on(self, 4.6, -22.4, 11.0, 4.5, Kit.Eye.WIDE, Kit.CALM)      # (shut, they would be black on black)
 	elif art == A_LIT:
-		var y := -54.0 - 2.6 * float(f)
-		Kit.eyes_on(self, 4.8, y, 11.2, 4.7, Kit.Eye.WIDE, Kit.OUCH if f == 1 else Kit.CALM)
+		Kit.eyes_on(self, 4.8, -23.0 - 2.6 * float(f), 11.2, 4.7, Kit.Eye.WIDE, Kit.OUCH if f == 1 else Kit.CALM)
 	else:
-		Kit.eyes_on(self, 4.6, -53.4, 11.0, 4.5, Kit.Eye.BALL)
+		Kit.eyes_on(self, 4.6, -22.4, 11.0, 4.5, Kit.Eye.BALL)
+
+
+## A leg, in one line with what is above the hip.
+func _leg(from: Vector2, hip: Vector2, foot: Vector2, tip: float) -> void:
+	var n := 0
+	if from != hip:
+		_pl[0] = from
+		n = 1
+	_pl[n] = hip
+	_pl[n + 1] = (hip + foot) * 0.5 + Vector2(1.0 + Kit.knee(hip, foot, HIP + 2.0), 0.0)
+	_pl[n + 2] = foot
+	Ink.path(self, _pl, Kit.lw, Kit.line, -1.0, n + 3, false)
+	var toe := foot + Vector2(4.5 * (1.0 - 0.5 * tip), 0.0)
+	Ink.disc(self, foot, Kit.lw * 0.5, Kit.line)
+	Ink.seg(self, foot, toe, Kit.lw, Kit.line)
+	Ink.disc(self, toe, Kit.lw * 0.5, Kit.line)
+
+
+## Both arms in one line, from hand to hand behind the screw; an elbow hangs out as far as its arm is too long.
+func _arms(sh: Vector2, ha: Vector2, hb: Vector2) -> void:
+	for i in 2:
+		var h := ha if i == 0 else hb
+		var way := -1.0 if (i == 0 and h.x < sh.x + 8.0) or h.x < sh.x - 2.0 else 1.0
+		var slack := maxf(0.0, 25.0 - sh.distance_to(h))
+		_pl[i * 5] = h
+		_pl[1 + i * 3] = (sh + h) * 0.5 + Vector2(way * slack * 0.2, slack * 0.1)
+		_pl[2 + i] = sh + Vector2(-1.2 if i == 0 else 1.2, 0.0)
+	Ink.path(self, _pl, LIMB, Kit.line, -1.0, 6)
 
 
 func _fx_leave() -> void:

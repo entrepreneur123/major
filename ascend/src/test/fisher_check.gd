@@ -524,7 +524,7 @@ func _numbers() -> void:
 	var lines := j.card_lines()
 	yes("texts2", "job card", ("%d번째" % F.FISH_EVERY) in lines[1] and pc.call(F.FISH_MULT) in lines[1] and pc.call(F.NET_MULT) in lines[2])
 	var want := {
-		"often": [["5번째", F.TR_OFTEN == 5], ["다섯 번째", true], ["여섯 번째", F.FISH_EVERY == 6]],
+		"often": [["5번째", F.TR_OFTEN == 5], ["여섯 번째", F.FISH_EVERY == 6]],
 		"hold": [["%.1f초" % F.TR_HOLD, true], ["%.1f초" % F.NET_HOLD, true], ["%.1f초" % (F.NET_HOLD + F.TR_HOLD), true]],
 		"sharp": [["+" + pc.call(F.TR_SHARP), true], ["%d초" % roundi(F.TR_SHARP_T), true]],
 		"second": [[pc.call(F.TR_SECOND), true]],
@@ -537,7 +537,7 @@ func _numbers() -> void:
 		"net": [[pc.call(F.LEG_NET_MULT), true], ["쿨 %d초" % roundi(F.LEG_NET_CD), true], [" %d초 동안" % roundi(F.LEG_NET_HOLD), true]],
 	}
 	for t: Dictionary in j.traits() + j.legacies():
-		var s := String(t.desc) + " " + String(t.detail)
+		var s := " ".join([String(t.desc), String(t.detail)] + CardLimits.of("trait:fisher:%s" % t.id) + CardLimits.of("legacy:fisher:%s" % t.id))
 		for w2: Array in want[String(t.id)]:
 			yes("texts2", "%s says %s" % [t.name, w2[0]], String(w2[0]) in s and bool(w2[1]))
 

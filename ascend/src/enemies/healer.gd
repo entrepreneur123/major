@@ -154,7 +154,7 @@ func _walk(dt: float, friend: Enemy) -> void:
 		goal = leashed(Mx.clamp_to_rect(goal, Cfg.ARENA, Cfg.ARENA_PAD + 14.0))
 		var off := goal - position
 		if off.length() > 12.0:
-			position += off.limit_length(move_speed() * (1.0 if d < NEAR else 0.8) * dt)
+			go(off.normalized() * move_speed() * (1.0 if d < NEAR else 0.8), dt)
 		separate(dt)
 	var moved := position - before
 	_step += moved.length() * 0.14
@@ -371,71 +371,313 @@ static func _dud(pr: Projectile) -> void:
 
 
 # ======== LOOK ========
-# Two pictures (tools/fx/foes/f_healer.py): the man, and the chest he carries, which swings after him and stands on the floor
-# when he sits. His legs are the game's while he walks. The gourd is drawn in his hand while he aims: a white one is medicine,
-# a red one is for the hero.
+# His drawings: tools/fx/foes/f_healer.py. The chest weighs more than he does, and everything he does is done round it: he walks bent, with
+# short flat steps, and it comes after him, swings on when he stops and pushes him in the back; every so often he hitches it up.
+#   medicine   he digs in a drawer, has the gourd up, and SHAKES it well before use; back with it, and over the hat
+#   the other  a red one: no shaking, he leans right back on one leg with it and trembles
+#   thrown     he goes with it, and the chest falls on his back a moment later
+#   worn out   down on his knees with it, thud; on his bottom; the hat comes off and fans him, slower and slower; hat on, and up with a heave
+# His arm, his legs and what hangs on him are the game's; the chest, the arm and his back are each on a spring of their own (Man.Lag).
 
+static var A_ACT := Brush.art(&"foes", &"healer_act")       # 0 aims, 1 thrown, 2 half way down, 3 sits (bald)
+static var A_HAT := Brush.art(&"foes", &"healer_hat")
+static var A_DROP := Brush.art(&"foes", &"healer_drop")
 const FEET := 4.0
+const LEG := 15.5                # his legs: length, how far apart, step, how high he lifts a foot
+const SPREAD := 10.0
+const STRIDE := 15.0
+const LIFT := 4.5
 const CHEST := 0.86
 const ON_BACK := Vector2(-15.0, -13.0)
 const ON_FLOOR := Vector2(-28.0, 1.0)
+const TILT := -0.11              # how it sits on his back
+const THUD := 0.1                # resting: the chest is down after so long, ...
+const FLOP := 0.19               # ... and he is
+const HAT_OFF := 0.34            # ... the hat leaves his head, ...
+const HAT_ON := 1.0              # ... is on its way back, ...
+const HEAVE := 1.13              # ... and he gets his knees under him
+
+var _l_tilt := Man.Lag.new(1.9, 0.27)
+var _l_up := Man.Lag.new(2.9, 0.3)
+var _l_down := Man.Lag.new(2.7, 0.52)    # 0 the chest is on his back … 1 on the floor
+var _l_back := Man.Lag.new(4.6, 0.55)
+var _l_x := Man.Lag.new(8.5, 0.66)       # his busy hand
+var _l_y := Man.Lag.new(8.5, 0.66)
+var _hit_seen: float = -9.0
+var _dt: float = 0.0
 
 
 func draw_body() -> void:
 	Kit.begin(self)
-	var live := not preview and dying_t < 0.0
+	_dt = Kit.mo._dt if Kit.mo != null else 0.0
+	if hurt_until != _hit_seen:
+		_hit_seen = hurt_until
+		var way := hurt_dir.x * float(facing)
+		_l_tilt.v += 3.4 * way               # a blow: what hangs on him goes on
+		_l_x.v += 260.0 * way
+		_l_y.v -= 160.0
+	if not preview and dying_t < 0.0 and G.t < rest_until and stun_t <= 0.0:
+		_draw_rest(G.t - _rest_from)
+	else:
+		_draw_up(not preview and dying_t < 0.0)
+
+
+## Up and down again between a and b (0 outside).
+static func _bump(x: float, a: float, b: float) -> float:
+	return sin(clampf((x - a) / (b - a), 0.0, 1.0) * PI)
+
+
+func _draw_up(live: bool) -> void:
 	var acting := live and stagger_t <= 0.0 and stun_t <= 0.0
-	var down := live and G.t < rest_until and stun_t <= 0.0
-	var act := Kit.breathe(0.025, 3.0)
-	var lean := Kit.recoil(self, 0.35)
-	var hand := Kit.boil(2)
-	if down:
-		var u := Mx.ease(Mx.E.OUT_CUBIC, clampf((G.t - _rest_from) / 0.16, 0.0, 1.0))
-		_chest(ON_BACK.lerp(ON_FLOOR, u), lerpf(-0.12, -0.05, u), hand)
-		var fan := int(G.t * 5.5) % 2
-		Kit.pic(self, A_BODY, 3 + fan, hand, Vector2(-1.0, 0.0), Kit.breathe(0.05, 9.0), lean)
-		Kit.eyes_on(self, -5.4, -38.0, 0.0, 3.8, Kit.Eye.SLEEPY, Kit.AUTO if Kit.hurt else Kit.SHUT)
-		return
+	var g := mo.gait if live else 0.0
+	var art := A_BODY
 	var f := 0
-	var sw := sin(_step) * 7.5
-	var bob := absf(cos(_step)) * 1.6
-	var tilt := -0.12 - _sway + 0.05 * sin(_step * 2.0)
+	var give := 0.0
+	var lean := Kit.recoil(self, 0.35)
+	var back := 0.05 + 0.07 * g              # how far he is bent forward
+	var rot := 0.0
+	var tilt := TILT - clampf(mo.vel.x * Kit.side * 0.0011, -0.12, 0.12) if live else TILT
+	var heave := 0.0                         # the chest is thrown up so far
+	var a := Kit.foot(0, 2, SPREAD, STRIDE, LIFT)
+	var b := Kit.foot(1, 2, SPREAD, STRIDE, LIFT)
+	a.y *= 0.8                               # (short legs: up and down the court they are seen shorter still)
+	b.y *= 0.8
+	var step := Kit.gait(2.6, 0.045)
+	var lift := step.x
+	rot += step.y
+	var hand := Vector2(13.0, -23.0)
+	var bend := Vector2(-3.0, 6.0)
+	var snap := false                        # the hand is exactly there: it throws
+	var behind := false                      # ... and goes round behind his hat
 	var jug := -1
-	if acting and (state == &"aim" or state == &"draw"):
-		var w := clampf(st / (AIM if state == &"aim" else THROW_AIM), 0.0, 1.0)
-		f = 1
-		jug = 0 if state == &"aim" else 1
-		sw = -4.0
-		bob = 0.0
-		lean -= 0.08 * w
-		act = Kit.stretch(0.05 * w)
-		tilt = -0.06
+	var jug_way := -0.35
+	var eye := Kit.Eye.SLEEPY
+	var m := Kit.AUTO
+	if g > 0.05:
+		# the free arm goes against the leg on its side, the chest rolls over the foot that stands
+		var sw := clampf((b - a - Vector2(SPREAD, 0.0)).dot(Vector2(mo.dir.x * Kit.side, mo.dir.y)) / STRIDE, -1.0, 1.0) * g
+		hand += Vector2(-7.0 * sw, -1.5 * absf(sw))
+		tilt += step.y * 1.5
+	if stun_t > 0.0 and live:
+		# it takes him round and round
+		var w := G.t * 4.4 + Kit.phase
+		back = 0.14 * cos(w)
+		rot += 0.08 * sin(w)
+		tilt = TILT - 0.24 * cos(w - 0.9)
+		hand = Vector2(15.0 + 5.0 * cos(w - 1.2), -13.0)
+	elif acting and state == &"aim":
+		# digs for it, up with it, shakes it, back, and over
+		art = A_ACT
+		eye = Kit.Eye.BALL
+		m = Kit.CALM
+		jug = 0 if st > 0.07 else -1
+		bend = Vector2(-6.0, 5.0)
+		if st < 0.09:
+			hand = Vector2(-13.0, -26.0)
+			give = -0.1
+			Kit.look = Vector2(-1.0, 0.3)
+		elif st < 0.17:
+			hand = Vector2(-25.0, -64.0)
+			give = 0.06
+		elif st < 0.42:
+			var c := sin((st - 0.17) * TAU * 6.4)
+			hand = Vector2(-25.0 + 1.5 * c, -58.0 - 8.0 * c)
+			jug_way = -0.35 + 0.35 * c
+			give = 0.035 * c
+			tilt += 0.05 * c
+		elif st < 0.545:
+			var u := smoothstep(0.42, 0.52, st)
+			hand = Vector2(-36.0, -50.0)
+			jug_way = -0.35 - 0.6 * u
+			back = -0.16 * u
+			give = -0.04 * u
+			b += Vector2(4.0, -5.0) * u
+		else:
+			var u := (st - 0.545) / (AIM - 0.545)
+			hand = Vector2(-36.0, -50.0).lerp(Vector2(-27.0, -63.0), u * u)
+			snap = true
+			jug_way = -0.95 + 0.6 * u
+			back = 0.0
+			b += Vector2(5.0, -4.0 * (1.0 - u))
+	elif acting and state == &"draw":
+		# this one is not for drinking: right back with it, on one leg, and he trembles
+		var w := clampf(st / THROW_AIM, 0.0, 1.0)
+		art = A_ACT
+		eye = Kit.Eye.BALL
+		jug = 1 if st > 0.05 else -1
+		bend = Vector2(-7.0, 2.0)
+		if w < 0.16:
+			hand = Vector2(-13.0, -26.0)
+			give = -0.1
+		elif w < 0.34:
+			hand = Vector2(-27.0, -66.0)
+			give = 0.07
+		elif w < 0.87:
+			var u := smoothstep(0.34, 0.8, w)
+			var fear := sin(st * 71.0) * u
+			hand = Vector2(-31.0 - 5.0 * u, -57.0 + 7.0 * u + 1.4 * fear)
+			jug_way = -0.35 - 0.75 * u + 0.1 * fear
+			back = -0.13 - 0.1 * u
+			rot -= 0.05 * u
+			give = 0.05 * u
+			b += Vector2(4.0, -9.5) * u
+		else:
+			var u := (w - 0.87) / 0.13
+			hand = Vector2(-36.0, -50.0).lerp(Vector2(-27.0, -63.0), u * u)
+			snap = true
+			jug_way = -1.1 + 0.75 * u
+			back = -0.23 + 0.17 * u
+			rot -= 0.05 * (1.0 - u)
+			b += Vector2(4.0 + 3.0 * u, -9.5 * (1.0 - u))
 	elif acting and state == &"toss":
+		# the arm goes on over the hat and down past his knee, he goes with it, and then the chest falls on his back
+		eye = Kit.Eye.BALL
+		art = A_ACT
+		if st < 0.06:
+			var way := lerpf(-2.2, 0.15, st / 0.06)
+			hand = Vector2(0.0, -46.0) + Vector2(cos(way) * 32.0, sin(way) * 31.0)
+			snap = true
+			behind = true
+			bend = Vector2(0.0, -3.0)
+		else:
+			hand = Vector2(33.0, -31.0).lerp(Vector2(25.0, -18.0), smoothstep(0.09, 0.2, st))
+			bend = Vector2(0.0, 5.0)
+		f = 1 if st > 0.03 else 0
+		var u := 1.0 - smoothstep(0.13, TOSS, st)
+		back = 0.17 * u
+		tilt = TILT + 0.4 * smoothstep(0.04, 0.09, st) * u
+		heave = 5.0 * _bump(st, 0.0, 0.12)
+		give = -0.09 * _bump(st, 0.07, 0.24)     # (there it is)
+		a += Vector2(-5.0, -6.0 * _bump(st, 0.02, 0.24)) * u
+		b += Vector2(6.0, 0.0) * u
+	elif acting and g < 0.15:
+		# waiting: he hitches the chest up, or wipes his brow
+		var every := 2.1 + 0.3 * float(seed_id % 5)
+		var h := G.t + Kit.phase * 4.0
+		var what := (int(h / every) + seed_id) & 1
+		h = fposmod(h, every)
+		if what == 0:
+			give = -0.09 * smoothstep(0.0, 0.14, h) * (1.0 - smoothstep(0.16, 0.22, h)) + 0.06 * _bump(h, 0.18, 0.4)
+			heave = 9.0 * _bump(h, 0.17, 0.32)
+			back += 0.08 * _bump(h, 0.0, 0.5)
+		elif h < 0.62:
+			hand = Vector2(3.0, -53.0).lerp(Vector2(21.0, -54.0), smoothstep(0.2, 0.42, h)) if h < 0.46 else Vector2(24.0, -14.0)
+			bend = Vector2(9.0, 6.0)
+			back -= 0.06 * _bump(h, 0.0, 0.6)
+			if h > 0.12 and h < 0.45:
+				m = Kit.SHUT
+	elif live and stagger_t > 0.0:
+		hand = Vector2(24.0, -47.0)
+		a += Vector2(-3.0, 0.0)
+	# ---- what comes late
+	var d := _l_down.to(0.0, _dt)
+	var t := _l_tilt.to(tilt + 0.05 * d, _dt)
+	var y := _l_up.to(-lift - heave, _dt)
+	back = _l_back.to(back + clampf((t - tilt) * 0.3, -0.05, 0.12), _dt)      # (it pushes him, it pulls him)
+	if snap:
+		_l_x.v = 0.0
+		_l_y.v = 0.0
+		_l_x.x = hand.x
+		_l_y.x = hand.y
+	hand = Vector2(_l_x.to(hand.x, _dt), _l_y.to(hand.y, _dt))
+	if d > 0.45:
+		# on his way up from the floor, the chest first in his arms and then on his back
+		art = A_ACT
 		f = 2
-		sw = 5.0
-		bob = 0.0
-		lean += 0.1 * Kit.spring(st, 3.0, 7.0)
-		tilt = 0.14 * Kit.spring(st, 2.6, 6.0) - 0.05
-	var base := Vector2(0.0, FEET - bob)
-	var hip := base + Vector2(-3.0, -18.0)
-	_chest(ON_BACK + Vector2(0.0, -bob), tilt, hand)
-	Kit.leg(self, hip, Vector2(-7.0 - sw, 0.0), 4.5, 3.0)
-	Kit.leg(self, hip, Vector2(4.0 + sw, 0.0), 4.5, 3.0)
-	Kit.pic(self, A_BODY, f, hand, base, act, lean)
-	match f:
-		1:
-			Kit.eyes_on(self, 0.0, -51.0, 0.0, 3.8, Kit.Eye.BALL, Kit.AUTO if state == &"draw" else Kit.CALM)
-		2:
-			Kit.eyes_on(self, 15.8, -45.4, 0.0, 3.8, Kit.Eye.BALL)
-		_:
-			Kit.eyes_on(self, 9.6, -50.0, 0.0, 3.8, Kit.Eye.SLEEPY)
+	var base := Vector2(0.0, FEET - lift)
+	_chest(ON_BACK.lerp(ON_FLOOR, d) + Vector2(0.0, y), t)
+	if f == 2:
+		_squat(d, back, rot, eye, m)
+		return
+	var hip := base + Vector2(-3.0 - rot * 18.0, -18.0)
+	Kit.leg(self, hip, a, 4.5, 1.5 + Kit.knee(hip, a, LEG))
+	Kit.leg(self, hip, b, 4.5, 1.5 + Kit.knee(hip, b, LEG))
+	if behind:
+		var from := base + Vector2(4.0, -29.0)
+		Ink.bow(self, from, (from + base + hand) * 0.5 + bend * 1.6, base + hand, 3.1, Kit.line, -1.0, 5)
+	Kit.pic(self, art, f, Kit.boil(2) if art == A_BODY else 0, base, Kit.breathe(0.022 * (1.0 - g), 2.1) * Kit.stretch(give), lean + back, rot)
+	if art == A_BODY:
+		Kit.eyes_on(self, 9.6, -50.0, 0.0, 3.8, eye, m)
+	elif f == 0:
+		Kit.eyes_on(self, 0.0, -51.0, 0.0, 3.8, eye, m)
+	else:
+		Kit.eyes_on(self, 15.8, -45.4, 0.0, 3.8, eye, m)
+	var sh := Kit.on(1.0, -33.0) if art == A_BODY else (Kit.on(-5.0, -34.0) if f == 0 else Kit.on(4.0, -29.5))
+	hand = Kit.on(hand.x, hand.y)
+	if not behind:
+		Ink.bow(self, sh, (sh + hand) * 0.5 + bend * 1.6, hand, 3.1, Kit.line, -1.0, 5)
 	if jug >= 0:
-		Kit.prop(self, A_JUG, jug, 0, Kit.on(-28.0, -68.0), Mx.dir(-0.35 + 0.12 * sin(st * 26.0)), 1.0, false,
+		Kit.free = true
+		Kit.prop(self, A_JUG, jug, 0, hand + Vector2(0.0, -9.0).rotated(jug_way * 0.7), Mx.dir(jug_way), 1.0, false,
 				Pal.DANGER if jug == 1 else Color(0, 0, 0, 0))
+		Kit.free = false
 
 
-func _chest(at: Vector2, tilt: float, hand: int) -> void:
-	Kit.prop(self, A_PACK, 0, hand, at, Mx.dir(tilt), CHEST)
+## On his haunches beside the chest, `d` = how far it is down: on the way there and on the way up.
+func _squat(d: float, back: float, rot: float, eye: int, m: int) -> void:
+	Kit.pic(self, A_ACT, 2, 0, Vector2(-1.0, 0.0), Kit.stretch(0.22 * (1.0 - d)), Kit.recoil(self, 0.3) + back, rot)
+	Kit.eyes_on(self, 7.2, -40.4, 0.0, 3.8, eye, m)
+
+
+## Worn out.
+func _draw_rest(t: float) -> void:
+	var d := minf(t / THUD, 1.0)
+	d *= d
+	d -= 0.12 * _bump(t, THUD, THUD + 0.11)                         # (it is set down, and stands)
+	var up := smoothstep(HEAVE, REST, t)
+	_l_down.x = d
+	_l_down.v = 0.0
+	_l_up.to(0.0, _dt)
+	var tug := sin(t * 60.0) * 0.012 * up
+	_chest(ON_BACK.lerp(ON_FLOOR, d), _l_tilt.to(-0.05 + tug + 0.1 * _bump(t, THUD, 0.2), _dt))
+	if t < FLOP or t >= HEAVE:
+		_l_back.to(0.12 if t < FLOP else 0.2 - 0.3 * up, _dt)
+		_squat(d if t < FLOP else 1.0 - 0.3 * up, _l_back.x, 0.0, Kit.Eye.SLEEPY, Kit.AUTO if t < FLOP or Kit.hurt else Kit.OUCH)
+		_l_x.to(13.0, _dt)
+		_l_y.to(-23.0, _dt)
+		return
+	# on his bottom. The fan: quick at first, then his arm gets heavy
+	var s := t - FLOP
+	var x := maxf(t - HAT_OFF - 0.07, 0.0)
+	var on := smoothstep(HAT_ON, HAT_ON + 0.09, t)                  # the hat is on its way back on
+	var off := smoothstep(HAT_OFF, HAT_OFF + 0.07, t) - on
+	var w := x * TAU * (3.7 - 1.1 * x)
+	var wave := cos(w)
+	var pant := sin(t * TAU * 2.6) * 0.03
+	Kit.pic(self, A_ACT, 3, 0, Vector2(-1.0, 0.0), Kit.stretch(-0.22 * smoothstep(-0.02, 0.05, s) * Kit.spring(s, 3.2, 8.0) + pant), Kit.recoil(self, 0.35) + _l_back.to(-0.05 - 0.05 * wave * off, _dt))
+	if Kit.hurt or t > HAT_ON or t < FLOP + 0.06:
+		Kit.eyes_on(self, -5.4, -38.0, 0.0, 3.8, Kit.Eye.WIDE if Kit.hurt else Kit.Eye.SLEEPY, Kit.CALM)       # (else it is shut, in the picture)
+	var brow := Vector2(-10.6, -47.5)
+	var want := Vector2(12.0, -9.0)                                 # first his hand lies on his knee, ...
+	if t > HAT_OFF - 0.12:
+		want = (brow + Vector2(13.0, 4.0)).lerp(Vector2(12.0 + 2.0 * wave, -21.0 + 6.5 * wave), off)      # ... then it goes for the hat
+	var hand := Vector2(_l_x.to(want.x, _dt), _l_y.to(want.y, _dt))
+	var late := cos(w - 0.75)
+	var at := Kit.on(brow.x, brow.y).lerp(Kit.on(hand.x + 8.0, hand.y - 1.5 + 5.0 * late), off)
+	_hat(at, lerpf(-0.24, deg_to_rad(52.0 + 24.0 * late), off))
+	var sh := Kit.on(-9.6, -20.0)
+	hand = Kit.on(hand.x, hand.y)
+	Ink.bow(self, sh, (sh + hand) * 0.5 + Vector2(1.0, 6.0), hand, 3.1, Kit.line, -1.0, 5)
+	# (and a drop of sweat)
+	var q := (t - HAT_OFF - 0.16) / 0.26
+	if q > 0.0 and q < 1.0:
+		Kit.free = true
+		Kit.prop(self, A_DROP, 0, 0, Kit.on(-1.0 + 15.0 * q, -47.0 - 26.0 * q + 44.0 * q * q), Mx.dir(0.3 + 0.9 * q))
+		Kit.free = false
+
+
+func _hat(at: Vector2, way: float) -> void:
+	Kit.free = true
+	Kit.prop(self, A_HAT, 0, 0, at, Mx.dir(way))
+	Kit.free = false
+
+
+## The chest, its foot on `at`. Its flag hangs while it is still, and flies when it is carried or thrown about.
+func _chest(at: Vector2, tilt: float) -> void:
+	var wind := absf(_l_tilt.v) * 34.0 + (mo.vel.length() if not preview else 60.0)
+	Kit.free = true
+	Kit.prop(self, A_PACK, int(Kit.t * 5.0 + Kit.phase) % 2 if wind > 30.0 else 2, 0, at, Mx.dir(tilt), CHEST)
+	Kit.free = false
 
 
 ## How a gourd in the air is drawn: one callable for all of them, built once. (A lob starts on the floor: the first part of its
