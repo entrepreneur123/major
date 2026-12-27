@@ -110,7 +110,7 @@ const ALLOW: Array[Array] = [
 const OWN: Dictionary = {
 	&"archer": "_arrow _break_t _carry _lead_id _lead_pos _lead_v _node_ref _sk_dir _sk_paid _snap_t _stand_t _str _tip_live _tip_off _tip_v _tip_w _twang",
 	&"axe": "_act_slam _bx _by _cast_paid _from _grown _hot_from _hot_key _to _was_bow _was_el _was_ha",
-	&"batter": "_fly _fly_seen _rest_from _rest_last _toss_from",
+	&"batter": "_act_hr _fly _fly_seen _rest_from _rest_last _toss_from",
 	&"boxer": "_fill _rn_i _rn_more _rn_n _rn_t _sid",
 	&"carp": "_bx _by _guns _made _nails _was_bow _was_el _was_ha",
 	&"chain": "_acc_dur _acc_t0 _aim_a _aim_lock _ca _carry_a _carry_ab _carry_e _carry_eb _carry_live _carry_seen _cb _fly_b _fly_id _flying _hat_live _hat_o _hat_seen _hat_v _hit_a _hit_b _hs _lead _now _ph0 _raise0 _raise1 _raise_fall _reach _rh0 _ring _ring_i _slam_at _slam_d _swing _t_seen _touch _win_a0 _win_r0",
