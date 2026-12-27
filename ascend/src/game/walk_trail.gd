@@ -117,6 +117,11 @@ func _init(skin: StringName) -> void:
 	_way.resize(WAY)
 
 
+## Does it use drawings of the brush book "skins"? (The shadow is copies of him alone: the Rig draws them.)
+static func brushed(skin: StringName) -> bool:
+	return KIND.has(skin) and KIND[skin] != SHADOW
+
+
 static func _art() -> void:
 	if _paw == null:
 		_paw = Brush.art(&"skins", &"paw")

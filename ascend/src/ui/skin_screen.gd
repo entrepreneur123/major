@@ -35,6 +35,7 @@ const STAGE_HI := 560.0
 const FS_NUM := 34                 # the spec's numbers
 const SPEC_H := 134.0              # header 22, numbers 34, their names 22, the line of the other stats 22
 
+const SHOE_UP := 32.0              # px over his ankle nothing of a shoe reaches (the wings: 26)
 const RUN_V := 250.0               # px/s he runs at (a jobless hero's own speed)
 const BLEND := 0.2                 # seconds from a stand to a full run, and back
 const RUN_S: Array[float] = [1.6, 4.0, 4.2, 6.0]     # how long he runs / stands, by the open tab (Skins.FACE ...)
@@ -526,7 +527,11 @@ func _paint_stage(ci: CanvasItem) -> void:
 	if _trail != null:
 		Rig.fine = s > 1.6             # (figure() sets it for him: the men in his trail are drawn as large)
 		_trail.paint(ci, at - Vector2(_x, 0.0) * s, s)
+	var shod := _dress.shod
+	# a face is looked at so closely that his feet are below the picture: what is not seen is not drawn
+	_dress.shod = shod and at.y + (minf(_j.p[Rig.J_FT_F].y, _j.p[Rig.J_FT_B].y) - SHOE_UP) * s < sz.y
 	UiKit.figure(ci, _hero, _j, at, s, 1.0, null, _dress, _clock, _k)
+	_dress.shod = shod
 
 
 func _draw() -> void:

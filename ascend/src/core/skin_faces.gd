@@ -4,15 +4,15 @@ class_name SkinFaces
 ##
 ## THE SPACE. Everything is authored in px of a head of radius 11: x = the way he looks, y = up, 0 = the middle of
 ## the head. The free white inside his line reaches to about 7 on every side, a little further at the jaw. He is seen
-## three quarters from the front: the eyes sit at x 0 and 5, the mouth at x 2.5. The hats come down to y 3, so what
-## makes a face stays below that.
+## three quarters from the front: the eyes sit at x 0 and 5, the mouth at x 2.5. What makes a face stays
+## below y 3; a hat that would come lower than that sits higher on a man with a face (SkinLook.brow).
 ##
 ## THE MOODS. CALM moves a little (blinks, a nod, the flicker of an eye, all from `t` alone). HURT = the eyes are
 ## squeezed shut, FALLEN = crosses. The marks of a face that is hit take the flash's colour like the rest of him.
 
 const EYE_W := 1.5                # half width / half height of an open eye
 const EYE_H := 2.1
-const SINK := 0.6                 # every face sits this much lower than it is authored: the hats come down to y 3
+const SINK := 0.6                 # every face sits this much lower than it is authored: room under the brims
 const PEN := 1.7                  # the thin lines of a face: 2.5 pixels in the fight
 
 # --- the smile -------------------------------------------------------------------------------------------------

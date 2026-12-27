@@ -591,7 +591,11 @@ func _place_cards() -> void:
 				c.cell.position = c.mid + (tl * c.sc).rotated(c.rot)
 				c.cell.rotation = c.rot
 				c.cell.scale = Vector2(c.sc, c.sc)
-				(c.cell as FigCell).paint.queue_redraw()
+				# At rest they only breathe, and slowly: every other frame is enough for each, in turn. Five men in
+				# their skins would cost as much as a fight for as long as the player reads. (Not at 30 frames.)
+				var still := _state == IDLE and i != _sel and t > c.born + 0.4 and (_sel < 0 or t > _cards[_sel].sel_t + 0.3)
+				if not still or Save.saver or (i + Engine.get_process_frames()) & 1 == 0:
+					(c.cell as FigCell).paint.queue_redraw()
 
 
 func _draw() -> void:

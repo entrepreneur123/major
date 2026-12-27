@@ -42,7 +42,7 @@ func _main() -> void:
 	_p = _w.player
 	_d = _w.director
 	var only := String(G.args.get("sc-only", "")).split(",", false)
-	var rows: Array = [["list", _list], ["spec", _spec], ["live", _live], ["door", _door], ["save", _save], ["sheet", _own_item], ["trail", _trail], ["draw", _draw_all]]
+	var rows: Array = [["list", _list], ["spec", _spec], ["live", _live], ["door", _door], ["save", _save], ["sheet", _own_item], ["trail", _trail], ["draw", _draw_all], ["death", _death]]
 	for r: Array in rows:
 		if only.is_empty() or String(r[0]) in only:
 			await (r[1] as Callable).call()
@@ -350,6 +350,27 @@ func _trail() -> void:
 			tr.tick(dt, Vector2(x, 0.0), j, 0.0, 1.0, 1.0, Vector2(250.0, 0.0), true)
 		tr.clear()
 		_yes("trail", "%s: cleared" % id, not tr.alive())
+
+
+## The run ends: nothing he left behind stands beside the fallen man. (Last of all: he is dead after it.)
+func _death() -> void:
+	_account(_all_ids())
+	Skins.wear(Skins.TRAIL, &"trail_paw")
+	G.args["skins"] = "trail_paw"            # (a run without a screen leaves no trail unless it is asked to)
+	_d.phase = Director.Phase.IDLE
+	_p.input_locked = true
+	for i in 60:
+		_p.position.x += 4.0
+		_p.vel = Vector2(250.0, 0.0)
+		_p.job.run_pose(_p, _p.pose, _p.position.x * Player.RUN_PHASE_PER_PX)
+		Rig.solve(_p.pose, _p.j)
+		_p._trail_tick(1.0 / 60.0, 250.0)
+	_yes("death", "a trail lies behind him", _p._trail != null and _p._trail.trail.alive())
+	_p.invuln_until = 0.0
+	_p.mercy_until = 0.0
+	_w.hurt_player(1.0e6, _p.position + Vector2(60.0, 0.0))
+	_yes("death", "he is dead", _p.dead)
+	_yes("death", "and the floor is clean", not _p._trail.trail.alive())
 
 
 # --- the pictures ------------------------------------------------------------------------------------------------------

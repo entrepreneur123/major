@@ -389,6 +389,8 @@ func _reset() -> void:
 	p.trail_clear()
 	p.set_job(JobDB.create(&"novice"))
 	Brush.warm([&"toys", &"prisms", &"cards"])
+	if WalkTrail.brushed(Skins.worn(Skins.TRAIL)):
+		Brush.warm([&"skins"])
 	p.input_locked = false
 	world.snap_camera()
 	stage = 0

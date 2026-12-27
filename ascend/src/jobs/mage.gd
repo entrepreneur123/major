@@ -601,6 +601,9 @@ func awaken(p: Player) -> void:
 	if _form == null:
 		return
 	_form.lit = 1.0
+	for f in FORMS:                   # the pictures of the forms he did not take were loaded for the choice
+		if f.id != awaken_form:
+			Brush.rest([StringName("mage_%s" % f.id)])
 	_form.awaken_stats(p)
 	p.refresh_stats()
 	p.heal(p.max_hp * _form.heal, false)

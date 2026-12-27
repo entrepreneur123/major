@@ -102,6 +102,14 @@ static func warm(ids: Array[StringName]) -> void:
 			b.used = _tick
 
 
+## These books are not needed any more: they are the first to give up their places.
+static func rest(ids: Array[StringName]) -> void:
+	for id in ids:
+		var b := book(id)
+		if b != null and b.slot > 0:
+			b.used = 0
+
+
 ## The drawings `name` of a book. null = it has none of that name.
 static func art(id: StringName, name: StringName) -> Art:
 	var b := book(id)

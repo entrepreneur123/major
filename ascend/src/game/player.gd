@@ -414,7 +414,6 @@ func tick(dt: float) -> void:
 		tick_body(dt)
 		Rig.blend(pose, pose, DOWN_POSE, clampf(dt * 9.0, 0.0, 1.0))
 		Rig.solve(pose, j)
-		_trail_tick(dt, 0.0)          # what he left behind him still runs out
 		queue_redraw()
 		return
 	stats.tick(G.t)
@@ -1383,6 +1382,7 @@ func take_hit(h: Hit) -> bool:
 
 func _die() -> void:
 	dead = true
+	trail_clear()                     # (the death scene is too slow for it to run out, and copies would stand beside the fallen man)
 	act = {}
 	vel = Vector2.ZERO
 	modulate.a = 1.0
@@ -1557,14 +1557,12 @@ func _dead_figure() -> Rig.Joints:
 # the red warnings and under every body, like the reach mark. Without such a skin none of this exists.
 
 class TrailMark extends Node2D:
-	var host: Player
 	var trail: WalkTrail
 	var drew := false
 
 	func _draw() -> void:
 		drew = trail != null and trail.alive()
 		if drew:
-			transform = host.transform.affine_inverse()      # the floor's own space: it neither moves nor leans with him
 			trail.paint(self, Vector2.ZERO)
 
 
@@ -1577,7 +1575,7 @@ func _trail_tick(dt: float, sp: float) -> void:
 		if id == &"" or DisplayServer.get_name() == "headless" and not G.args.has("skins"):
 			return
 		_trail = TrailMark.new()
-		_trail.host = self
+		_trail.top_level = true            # it lies on the floor: a blow holds the picture and lets his feet go on, it stays put
 		_trail.z_as_relative = false
 		_trail.z_index = REACH_Z
 		_trail.material = Ink.mat()
