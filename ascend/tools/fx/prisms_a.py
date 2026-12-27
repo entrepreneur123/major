@@ -195,10 +195,10 @@ def gale(f, v):
         w = 22 + 104 * (1 - t) ** 1.15
         c = (x + sway(t), y - 122 + 248 * t)
         h = 7 + w * .15
-        k = 25 - 11 * t
+        k = 34 - 16 * t
         q = [(c[0] - w * math.cos(u), c[1] + h * math.sin(u) + 9 * (u / math.pi - .5)) for u in np.linspace(-.25, 2.75, 12)]
         p.stroke(q, k + 9, INK, press=[(0, .08), (.16, .6), (.45, 1), (.8, .7), (1, .06)], rough=.05)
-        p.stroke(q[1:-1], k - 1, (COL, WHT)[i % 2], press=[(0, .1), (.16, .6), (.45, 1), (.8, .6), (1, .06)], rough=.06, dry=.25 if i % 2 == 0 else 0)
+        p.stroke(q[1:-1], k - 1, (COL, WHT)[i % 2], press=[(0, .1), (.16, .6), (.45, 1), (.8, .6), (1, .06)], rough=.06, dry=.08 if i % 2 == 0 else 0)
     # what it carries along, and its point that drags on the floor
     for (dx, dy, a, l, c) in (((-118, -58, 2.6, 26, INK), (112, 12, .2, 22, COL), (-64, 74, 2.9, 20, COL)),
                               ((124, -76, -.5, 26, INK), (-104, 6, 3.0, 22, COL), (60, 70, .3, 20, INK)),

@@ -154,13 +154,13 @@ static func fx_wave_hit(p: Player, target: Actor, dir: Vector2) -> void:
 		G.fx.play(A_WHIFF, target.chest(), dir, 27.0, 0.15, {"col": p.job_accent(), "flip": dir.x < 0.0})
 
 
-## A whirlwind as wide as the circle that hits; it stands upright whichever way it goes, and leans into it.
+## A whirlwind, taller than he is, whose foot stands on the floor whichever way it goes; it leans into it.
 static func _draw_wave(pr: Projectile, acc: Color) -> void:
 	var d := pr.vel.normalized()
-	var k := pr.radius / 44.0 * 1.15 * minf(1.0, 0.45 + pr.age / 0.07)
+	var k := pr.radius / 30.0 * minf(1.0, 0.45 + pr.age / 0.07)
 	var gone := clampf((pr.travelled - pr.max_range + 60.0) / 60.0, 0.0, 1.0)
 	k *= 1.0 - gone * 0.7
-	Brush.put(pr, A_GALE, int(pr.age * 20.0) % 3, 0, Vector2(0.0, -pr.height - 6.0), Vector2.from_angle(d.x * 0.22), 37.0 * k, acc)
+	Brush.put(pr, A_GALE, int(pr.age * 20.0) % 3, 0, Vector2(d.x * 10.0, -45.0 * k), Vector2.from_angle(d.x * 0.2), 58.0 * k, acc)
 
 
 # --- 벼락: 번개 ---
@@ -459,13 +459,13 @@ static func fx_bounce(p: Player, from: Vector2, to: Vector2, sec: float) -> void
 		for i in 9:
 			var v := lerpf(t, h, float(i) / 8.0)
 			way[i] = from.lerp(ctrl, v).lerp(ctrl.lerp(to, v), v)
-		Brush.lay(ci, B_HOP, 0 if u < 0.66 else 1, 0, way, 10.0, acc)
+		Brush.lay(ci, B_HOP, 0 if u < 0.66 else 1, 0, way, 14.0, acc)
 		if u < 0.09:
-			Brush.put(ci, B_BALL, 2, 0, from, (ctrl - from).normalized(), 13.5, acc)
+			Brush.put(ci, B_BALL, 2, 0, from, (ctrl - from).normalized(), 19.0, acc)
 		elif h < 1.0:
-			Brush.put(ci, B_BALL, int(u * 14.0) % 2, 0, way[8], (ctrl - from).lerp(to - ctrl, h).normalized(), 13.5, acc)
+			Brush.put(ci, B_BALL, int(u * 14.0) % 2, 0, way[8], (ctrl - from).lerp(to - ctrl, h).normalized(), 19.0, acc)
 		elif u < 0.84:
-			Brush.put(ci, B_BALL, 2, 0, to, (to - ctrl).normalized(), 13.5, acc), sec / 0.62)
+			Brush.put(ci, B_BALL, 2, 0, to, (to - ctrl).normalized(), 19.0, acc), sec / 0.62)
 
 
 # --- 작은 새: 새 ---

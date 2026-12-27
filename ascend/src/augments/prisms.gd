@@ -106,7 +106,7 @@ const WAVE_FAN := 0.26              # radians between the waves of a fan
 const WAVE_AREA_2 := 1.25           # 범위 at which a second / third wave appears
 const WAVE_AREA_3 := 1.55
 const WAVE_RANGE := 520.0
-const WAVE_SPEED := 900.0
+const WAVE_SPEED := 720.0           # (slow enough to be seen as what it is)
 const WAVE_RADIUS := 30.0           # × area
 # 벼락
 const BOLT_MULT := 2.6
@@ -649,7 +649,7 @@ static func _wave_fan(p: Player, dir: Vector2) -> void:
 
 
 static func _wave_fire(p: Player, dir: Vector2, mult: float) -> void:
-	var h := Hit.make(&"proc", mult, &"proc").with_knock(12.0).with_tag(&"prism_swordwave")
+	var h := Hit.make(&"proc", mult, &"proc").with_knock(20.0, 26.0).with_tag(&"prism_swordwave")      # (it lifts them a little)
 	h.melee = false
 	var on_cut := func(target: Actor, _at: Vector2) -> void:
 		_sfx(p, &"hit_blade", 0.6, 1.25)

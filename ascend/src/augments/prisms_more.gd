@@ -17,7 +17,7 @@ const ENCORE_FRAMES := 150          # poses the shade remembers
 const BOUNCE_HOPS := 2
 const BOUNCE_SHARE := 0.5
 const BOUNCE_RANGE := 230.0         # × area
-const BOUNCE_TIME := 0.09
+const BOUNCE_TIME := 0.13
 # 작은 새
 const BIRD_EVERY := 1.0
 const BIRD_MULT := 1.0
