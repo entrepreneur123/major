@@ -333,6 +333,19 @@ func _add_lines(y: float, s: String, width: float, col: Color, x_off: float = 0.
 	return y
 
 
+## 한도: where a card or a job ends, one line each behind a dot.
+func _add_limits(y: float, limits: Array[String], width: float) -> float:
+	if limits.is_empty():
+		return y
+	y += 8.0
+	_add("head", y, {"s": "한도"})
+	y += LINE_H + 2.0
+	for s: String in limits:
+		_add("dot", y, {})
+		y = _add_lines(y, s, width, UiKit.TEXT2, 20.0)
+	return y
+
+
 func _lay_page(x: float, top: float, w: float, bottom: float) -> void:
 	_rows.clear()
 	var inner := w - PAGE_PAD * 2.0
@@ -384,6 +397,7 @@ func _lay_page(x: float, top: float, w: float, bottom: float) -> void:
 			for cut2: String in UiKit.lines_of(String(e.detail), UiKit.T_CAP, inner, false, 8):
 				_add("text", y, {"s": cut2, "col": UiKit.TEXT2, "x": 0.0})
 				y += LINE_H
+		y = _add_limits(y, e.limits, inner)
 		var most: Array = e.get("most", [])
 		if not most.is_empty():
 			y += 8.0
@@ -413,12 +427,14 @@ func _lay_page(x: float, top: float, w: float, bottom: float) -> void:
 		y += LINE_H + 2.0
 		for s: String in job.card_lines():
 			y = _add_lines(y, s, inner, UiKit.TEXT2)
+		y = _add_limits(y, CardLimits.of("job:%s" % jid), inner)
 		y += 14.0
 		if job.awaken_name != "":
 			_add("head", y, {"s": "각성 · %s" % job.awaken_name, "icon": SkillIcons.awake_of(job.skill_icon), "accent": CardArt.accent_of(jid)})
 			y += LINE_H + 2.0
 			for s2: String in job.awaken_lines():
 				y = _add_lines(y, s2, inner, UiKit.TEXT2)
+			y = _add_limits(y, CardLimits.of("awaken:%s" % jid), inner)
 			y += 14.0
 		var left: Array[Dictionary] = job.legacies()
 		if not left.is_empty():
@@ -659,6 +675,8 @@ func _draw_page() -> void:
 					UiKit.text(self, nx + cw * 0.5, y + 11.0, cs, 22, UiKit.TEXT2, false, UiKit.C)
 			"text":
 				UiKit.text(self, x + float(row.x), y, String(row.s), UiKit.T_CAP, row.col, false)
+			"dot":
+				Ink.disc(self, Vector2(x + 6.0, y + float(UiKit.T_CAP) * 0.62), 3.5, UiKit.INK)
 			"body":
 				UiKit.text(self, x + float(row.get("x", 0.0)), y, String(row.s), UiKit.T_BODY, UiKit.INK, false)
 			"grade":

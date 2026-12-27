@@ -12,6 +12,7 @@ class_name CodexCards
 ##                       it can come in (a stat card: 일반 / 희귀 / 영웅 with that grade's numbers)
 ##   "where": String     one line on how it is met ("증강 라운드", "닌자의 유산 · 스킬", "사슬꾼 전용")
 ##   "detail": String    the longer text ("" when the card has none)
+##   "limits": Array[String]  where it ends, one line each (CardLimits; [] = nowhere)
 ##   "job_id": StringName   the job it belongs to (&"" for stat cards and prisms)
 ##   "card": Dictionary  the least a card needs for CardArt.draw (kind, ids, build)
 ## Nothing here is saved and nothing here deals a hand: a card added to a table shows up by itself.
@@ -72,7 +73,8 @@ static func _stat(c: Dictionary) -> Dictionary:
 	var sid := String(c.get("id", ""))
 	return {
 		"id": "stat:%s" % sid, "kind": STAT, "name": String(c.get("name", "")), "rows": rows,
-		"where": "%s 라운드" % String(Cfg.ROUND_LABEL[Cfg.Round.STAT]), "detail": CardNotes.of(StringName(sid)), "most": CardNotes.most(c), "job_id": &"",
+		"where": "%s 라운드" % String(Cfg.ROUND_LABEL[Cfg.Round.STAT]), "detail": CardNotes.of(StringName(sid)),
+		"limits": CardLimits.of("stat:%s" % sid) + CardNotes.caps(c), "most": CardNotes.most(c), "job_id": &"",
 		"card": {"kind": "stat", "stat_id": StringName(sid), "id": "stat:%s" % sid, "build": String(c.get("build", ""))},
 	}
 
@@ -87,7 +89,8 @@ static func _prism(d: Dictionary) -> Dictionary:
 		where += " · 발동: %s" % String(d.chip)
 	return {
 		"id": "prism:%s" % pid, "kind": PRISM, "name": String(d.get("name", "")),
-		"rows": [{"grade": Rarity.PRISM, "lines": ls}], "where": where, "detail": String(d.get("detail", "")), "job_id": &"",
+		"rows": [{"grade": Rarity.PRISM, "lines": ls}], "where": where, "detail": String(d.get("detail", "")),
+		"limits": CardLimits.of("prism:%s" % pid), "job_id": &"",
 		"card": {"kind": "prism", "prism_id": StringName(pid), "id": "prism:%s" % pid, "build": String(d.get("build", ""))},
 	}
 
@@ -101,7 +104,7 @@ static func _legacy(jid: StringName, job: Job, l: Dictionary) -> Dictionary:
 		"id": id, "kind": LEGACY, "name": String(l.get("name", "")),
 		"rows": [{"grade": Rarity.EPIC if kind == "skill" else Rarity.RARE, "lines": ls}],
 		"where": "%s의 유산 · %s · 다른 직업이 부 직업으로 잇는다" % [job.name, String(LEGACY_KIND.get(kind, "특성"))],
-		"detail": String(l.get("detail", "")), "job_id": jid,
+		"detail": String(l.get("detail", "")), "limits": CardLimits.of(id), "job_id": jid,
 		"card": {"kind": "legacy", "id": id, "job_id": jid, "build": String(l.get("build", ""))},
 	}
 
@@ -117,6 +120,6 @@ static func _trait(jid: StringName, job: Job, t: Dictionary) -> Dictionary:
 	return {
 		"id": id, "kind": TRAIT, "name": String(t.get("name", "")),
 		"rows": [{"grade": Rarity.clampr(int(t.get("rarity", Rarity.RARE))), "lines": ls}],
-		"where": "%s 전용" % job.name, "detail": String(t.get("detail", "")), "job_id": jid,
+		"where": "%s 전용" % job.name, "detail": String(t.get("detail", "")), "limits": CardLimits.of(id), "job_id": jid,
 		"card": {"kind": "trait", "id": id, "job_id": jid, "build": String(t.get("build", ""))},
 	}
