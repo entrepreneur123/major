@@ -4,6 +4,8 @@ extends Node
 ## Prints CHECK ok|FAIL <row> | <what>   and at the end   CHECK_SUM limit ok=.. fail=..
 ##   clock   it runs in the fight alone: not at the face-off, not while the game is paused; it is kept and given back with the run
 ##   win     the last enemy's death on the last tick wins the round
+##   said    the two warnings of the clock are read at once, also while a leader's bar stands there, and never after the round
+##   waves   the slowest fight of all, with nobody dying: its last wave stands on the floor before the clock says to hurry
 ##   end     time up with somebody standing: the run is over, whatever health is left; the saved run is gone; the result says so
 ##   jobs    every job, awakened, in the middle of its skill and of its second skill: carried through (LIMIT_SKILL at most), then he
 ##           lies on the floor and nothing of him keeps on fighting; the next run starts clean
@@ -33,7 +35,7 @@ func _main() -> void:
 		_d.stage_time = Director.ROUND_LIMIT - float(G.args["lc-show"])
 		return
 	var only := String(G.args.get("lc-only", "")).split(",", false)
-	for r: Array in [["clock", _clock], ["win", _win], ["end", _end], ["jobs", _jobs]]:
+	for r: Array in [["clock", _clock], ["win", _win], ["said", _said], ["waves", _waves], ["end", _end], ["jobs", _jobs]]:
 		if only.is_empty() or String(r[0]) in only:
 			await (r[1] as Callable).call()
 	print("CHECK_SUM limit ok=%d fail=%d" % [_ok, _fail])
@@ -116,6 +118,79 @@ func _win() -> void:
 			e.die(null)
 	await _frames(20)
 	_yes("win", "all dead on the last tick: won (phase %d)" % _d.phase, not _p.dead and not _d.timed_out and _d.phase != Director.Phase.DEAD)
+
+
+## A leader's name and bar stand in the row the warnings are said in, for as long as he lives.
+func _said() -> void:
+	for stage: int in [15, 14]:
+		var id := "said/%d" % stage
+		await _run(&"chain", stage)
+		var hud: Control = G.ui.hud
+		var t := G.t
+		while stage == 15 and hud._boss_frac < 0.0 and G.t - t < 12.0:
+			await get_tree().process_frame
+		_yes(id, "a leader is named" if stage == 15 else "nobody leads", (hud._boss_frac >= 0.0) == (stage == 15))
+		for r: Array in [[Land.FRENZY_AT, "광란"], [Director.ROUND_LIMIT - Director.LIMIT_NOTE, "30초 남음"]]:
+			_w.frenzy = r[1] != "광란"
+			_d.stage_time = float(r[0]) - 0.1
+			t = G.t
+			while not (hud._note_on and hud._note_name == r[1]) and G.t - t < 8.0:
+				await get_tree().process_frame
+			_yes(id, "'%s' is said at once (%.1f s), and it has the row" % [r[1], G.t - t], G.t - t < 1.0 and hud._row2() == &"note")
+			if stage == 14:
+				G.ui.open_pause()
+				var rt := G.rt
+				while G.rt - rt < 3.0:
+					await get_tree().process_frame
+				_yes(id, "... it waits while a page lies over it", G.ui.screen != null and hud._note_on)
+				G.ui.resume()
+			_d.stage_time = 20.0
+			t = G.t
+			while hud._note_on and G.t - t < 8.0:
+				await get_tree().process_frame
+		_w.frenzy = false
+		_d.stage_time = Land.FRENZY_AT - 0.1
+		t = G.t
+		while not hud._note_on and G.t - t < 1.0:
+			await get_tree().process_frame
+		_yes(id, "it is being said", hud._note_on and hud._note_danger)
+		_d.wave = _d.waves
+		for i in 2:
+			for e in _w.enemies.duplicate():
+				if not e.dead:
+					e.affix = &""
+					e.die(null)
+		t = G.t
+		while _d.phase == Director.Phase.FIGHT and G.t - t < 5.0:
+			await get_tree().process_frame
+		await _frames(2)
+		_yes(id, "and not any more once the round is won", _d.phase == Director.Phase.CLEAR and not (hud._note_on and hud._note_danger) and not hud._notes.any(func(n: Dictionary) -> bool: return bool(n.danger)))
+
+
+func _waves() -> void:
+	var at := Vector2i.ZERO
+	var most := 0.0
+	for n in range(1, Land.last_made() + 1):
+		for s in range(1, Land.STAGES + 1):
+			var sum := 0.0
+			for w: Dictionary in Formations.stage(s, n).waves.slice(0, -1):
+				sum += float(w.time)
+			if sum > most:
+				most = sum
+				at = Vector2i(n, s)
+	var was := Save.land
+	Save.land = at.x
+	Land.set_cur(at.x)
+	await _run(&"chain", at.y)
+	var none := func() -> bool: return _d.wave == _d.waves and not _w.enemies.any(func(e: Enemy) -> bool: return not e.dead and not e.targetable)
+	while _d.phase == Director.Phase.FIGHT and not none.call() and _d.time_left() > 1.0:
+		for e in _w.enemies:
+			e.max_hp = 1.0e9
+			e.hp = 1.0e9
+		await get_tree().process_frame
+	_yes("waves", "land %d, stage %d (%.0f s in the book): all %d waves stand there after %.0f s" % [at.x, at.y, most, _d.waves, _d.stage_time], Land.cur == at.x and _d.stage == at.y and none.call() and _d.stage_time > 60.0 and _d.stage_time < Director.ROUND_LIMIT - Director.LIMIT_NOTE)
+	Save.land = was
+	Land.set_cur(was)
 
 
 func _end() -> void:

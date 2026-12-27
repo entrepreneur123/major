@@ -219,17 +219,29 @@ func banner(kind: StringName, data: Dictionary) -> void:
 			_seek_champ = false
 			_champ = null
 			_big(kind, "클리어", BIG_WORD, 0.6)
+		&"over":
+			_drop_warnings()
 		&"new_enemy":
 			_notes.append({"name": String(data.get("name", "")), "hint": String(data.get("hint", "")), "danger": false})
 		&"late":
-			_notes.append({"name": "%d초 남음" % int(Director.LIMIT_NOTE), "hint": "다 못 잡으면 끝난다", "danger": true})
+			_notes.push_front({"name": "%d초 남음" % int(Director.LIMIT_NOTE), "hint": "다 못 잡으면 끝난다", "danger": true})
 		&"land":
 			if bool(data.get("open", false)):
 				_big(kind, "%s %s" % [data.name, data.hint], BIG_WORD, 1.2)      # (gone before the next leader's hair is there)
 			else:
-				_notes.append({"name": String(data.name), "hint": String(data.hint), "danger": false})
+				_notes.append({"name": "%s까지" % data.name, "hint": String(data.hint), "danger": false})
 		&"frenzy":
-			_notes.append({"name": "광란", "hint": "적이 사나워진다", "danger": true})
+			_notes.push_front({"name": "광란", "hint": "적이 사나워진다", "danger": true})
+
+
+## The round is over: what was still to be said about its clock is not true any more.
+func _drop_warnings() -> void:
+	for i in range(_notes.size() - 1, -1, -1):
+		if _notes[i].danger:
+			_notes.remove_at(i)
+	if _note_on and _note_danger:
+		_end_note()
+		queue_redraw()
 
 
 func toast(text: String) -> void:
@@ -349,12 +361,14 @@ func tick(dt: float) -> void:
 		if _big_t >= 0.12 + _big_hold + 0.18:
 			_big_kind = &""
 		redraw = true
-	if _note_on:
+	if ui != null and ui.screen != null:
+		pass                            # (a page lies over the fight: what is said there waits until it can be read)
+	elif _note_on:
 		_note_t += dt
 		if _note_t > NOTE_TIME:
 			_end_note()
 		redraw = true
-	elif not _notes.is_empty() and _boss_frac < 0.0 and (_big_kind == &"" or _big_kind == &"stage"):
+	elif not _notes.is_empty() and (_boss_frac < 0.0 or bool(_notes[0].danger)) and (_big_kind == &"" or _big_kind == &"stage"):
 		_start_note(_notes.pop_front())
 		redraw = true
 	if _toast_t >= 0.0:
@@ -374,15 +388,23 @@ func _draw() -> void:
 	_draw_stage()
 	_draw_clock()
 	_draw_pause()
-	if _boss_frac >= 0.0:
-		if _big_kind != &"boss":
-			_draw_boss()                # the row appears when the big name has flown into it
-	elif _note_on:
-		_draw_note()
+	match _row2():
+		&"boss":
+			if _big_kind != &"boss":
+				_draw_boss()            # the row appears when the big name has flown into it
+		&"note":
+			_draw_note()
 	if _toast_t >= 0.0:
 		_draw_toast()
 	if _big_kind != &"" and _big_kind != &"stage":
 		_draw_big()
+
+
+## Who has the second row: a leader, for as long as he lives, or a note. A warning takes it from him while it is said.
+func _row2() -> StringName:
+	if _boss_frac >= 0.0 and not (_note_on and _note_danger):
+		return &"boss"
+	return &"note" if _note_on else &""
 
 
 ## The strip's own ground. The playfield keeps formations and standing heads out of the strip, but a

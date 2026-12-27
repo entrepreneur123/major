@@ -40,7 +40,8 @@ extends RefCounted
 ##   G.ui.open_awaken(job: Job, on_done: Callable)             hold-to-awaken panel → on_done.call()
 ##   G.ui.banner(kind: StringName, data: Dictionary)
 ##        &"wave"      {wave, waves}                 wave `wave` of `waves` arrives
-##        &"frenzy"    {}
+##        &"frenzy", &"late"   {}             the two warnings of the round's clock
+##        &"over"      {}                         the round is won: neither of them holds any more
 ##        &"land"      {name, hint, open}         what the next land still asks for, or that it is open
 ##        (&"stage", &"boss", &"new_enemy" and &"clear" are no longer sent: RoundShow stages those.
 ##         boss_ref / champ_ref is still the body to hang a boss bar on.)
@@ -84,6 +85,7 @@ const RESULT_AT := 1.8               # death → the result screen (real seconds
 ## Somebody still standing when it is over, and the run is over, whatever health is left.
 const ROUND_LIMIT := 120.0
 const LIMIT_NOTE := 30.0             # with this much left the rule is said once, in the line under the clock
+const LAST_WAVE_BY := 85.0           # ... and by then the last wave of the slowest fight has walked in (see wave_wait)
 const LIMIT_TICKS := 10              # ... and the last seconds are heard
 const LIMIT_SKILL := 1.5             # a skill already under way at the end is still carried through, this long at most
 const DEAD_SLOW := 0.15              # the world's speed while the death beat holds (the death blow's own slow motion)
@@ -1191,6 +1193,15 @@ func _start_wave(i: int) -> void:
 		Sfx.play(&"wave_start", 0.7)      # the first wave arrives under the stage's own sting
 
 
+## Seconds until the wave after wave `i` of a round comes whatever is left of this one: the book's time, a little less in a round
+## whose times add up to so much that the last wave would come when the clock already says to hurry.
+static func wave_wait(f_waves: Array, i: int) -> float:
+	var sum := 0.0
+	for k in f_waves.size() - 1:
+		sum += float(f_waves[k].time)
+	return float(f_waves[i].time) * minf(1.0, LAST_WAVE_BY / maxf(sum, 1.0))
+
+
 ## Formation upkeep shared by the warm-up, the intro beat and the fight: the next wave, and the
 ## "pincer closes when you cross the midline" cue.
 func _tick_formation() -> void:
@@ -1204,7 +1215,7 @@ func _tick_formation() -> void:
 		var w: Dictionary = f_waves[wave - 1]
 		var since := G.t - _wave_at
 		var chained := float(w.time) < WAVE_MIN_GAP          # the table asks for "right after"
-		if since >= float(w.time) or (not chained and since >= WAVE_MIN_GAP and world.alive_count() <= int(w.left)):
+		if since >= wave_wait(f_waves, wave - 1) or (not chained and since >= WAVE_MIN_GAP and world.alive_count() <= int(w.left)):
 			_start_wave(wave)
 
 
@@ -1363,6 +1374,8 @@ func _stage_clear() -> void:
 			"hero": p.position, "home": home, "kill": _kill_at if _fin_stage == stage else p.position, "life": CLEAR_MARK,
 		})
 	Sfx.play(&"stage_clear")
+	if G.ui != null and G.ui.has_method("banner"):
+		G.ui.banner(&"over", {})
 	_note_progress()
 
 

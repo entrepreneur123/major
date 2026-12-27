@@ -163,12 +163,23 @@ static func warm(land: int, upto: int = Land.STAGES) -> bool:
 
 ## Everybody a stage brings, and whom they bring along: nothing is read in the middle of the fight.
 static func read_all(form: Dictionary) -> void:
-	_script(Land.LIST[Land.cur - 1].first)               # (what a splitting elite falls apart into)
+	while read_next(form, Land.cur):
+		pass
+
+
+## Reads one of them that is not known yet. False = there is none left.
+static func read_next(form: Dictionary, land: int) -> bool:
+	var first: StringName = Land.LIST[land - 1].first    # (what a splitting elite falls apart into)
+	if not known(first):
+		_script(first)
+		return true
 	for w: Dictionary in form.get("waves", []):
 		for u: Dictionary in w.units:
 			for kind: StringName in [u.kind, BRINGS.get(u.kind, &"")]:
 				if kind != &"" and not known(kind) and exists(kind):
 					_script(kind)
+					return true
+	return false
 
 
 ## A detached enemy node for UI previews ("새로운 적" banner, bestiary): it draws its body in an

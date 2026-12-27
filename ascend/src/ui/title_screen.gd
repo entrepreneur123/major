@@ -30,7 +30,7 @@ const PILL := 64.0               # 꾸미기, 도감, 설정 (their touch area i
 const PILL_W := 128.0
 const SEG := 68.0                # a land's tile
 const SEG_GAP := 10.0
-const ROW_H := 72.0              # a switch's row in 설정
+const ROW_H := UiKit.TOUCH       # a switch's row in 설정 (no lower: the one above would take its touches)
 const PAD := 28.0
 const LINE_H := 38.0              # from one line under the name to the next
 
@@ -260,13 +260,15 @@ func touch(index: int, pos: Vector2, pressed: bool) -> void:
 func pressed_button(id: StringName) -> void:
 	match id:
 		&"go":
-			_start(_has_run())
-		&"skip", &"yes_skip":
-			_start(false, Land.SKIP)
+			_start(_b_go, _has_run())
+		&"skip":
+			_start(_b_skip, false, Land.SKIP)
+		&"yes_skip":
+			_start(_b_yes_skip, false, Land.SKIP)
 		&"new":
 			_enter(&"new")
 		&"yes":
-			_start(false)
+			_start(_b_yes, false)
 		&"no", &"close":
 			_enter(&"home")
 		&"codex":
@@ -318,11 +320,13 @@ func _enter(mode: StringName) -> void:
 
 func key(code: int) -> void:
 	if (code == KEY_ENTER or code == KEY_SPACE) and _mode == &"home":
-		_start(_has_run())
+		_start(_b_go, _has_run())
 
 
 ## Android back: a sheet closes; on the page itself it leaves the app.
 func back() -> bool:
+	if _started:
+		return true                       # (it reads "불러오는 중", and the run comes in a moment: a page that went back would look like a no)
 	if _mode != &"home":
 		_enter(&"home")
 		return true
@@ -331,16 +335,17 @@ func back() -> bool:
 	return true
 
 
-func _start(resume: bool, from: int = 1) -> void:
+## (a tap in the first second or two finds the jobs still being read: the button says so, and the run starts by itself)
+func _start(b: UiKit.Btn, resume: bool, from: int = 1) -> void:
 	if _started:
 		return
 	_started = true
 	Sfx.play(&"ui_confirm")
 	G.haptic(1)
-	if resume:
-		ui.resume_game()
-	else:
-		ui.start_game(from)
+	if not ui.when_read(ui.resume_game if resume else ui.start_game.bind(from)):
+		lock_until = INF
+		b.set_label("불러오는 중")
+		queue_redraw()
 
 
 func _draw() -> void:

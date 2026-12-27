@@ -109,8 +109,8 @@ const ALLOW: Array[Array] = [
 ## anything else into the job's Player.keep / the kind's Enemy.keep.
 const OWN: Dictionary = {
 	&"archer": "_arrow _break_t _carry _lead_id _lead_pos _lead_v _node_ref _sk_dir _sk_paid _snap_t _stand_t _str _tip_live _tip_off _tip_v _tip_w _twang",
-	&"axe": "_act_slam _bx _by _cast_paid _from _grown _hot_from _hot_key _to _was_bow _was_el _was_ha",
-	&"batter": "_act_hr _fly _fly_seen _rest_from _rest_last _toss_from",
+	&"axe": "_bx _by _cast_paid _from _grown _hot_from _hot_key _to _was_bow _was_el _was_ha",
+	&"batter": "_fly _fly_seen _rest_from _rest_last _toss_from",
 	&"boxer": "_fill _rn_i _rn_more _rn_n _rn_t _sid",
 	&"carp": "_bx _by _guns _made _nails _was_bow _was_el _was_ha",
 	&"chain": "_acc_dur _acc_t0 _aim_a _aim_lock _ca _carry_a _carry_ab _carry_e _carry_eb _carry_live _carry_seen _cb _fly_b _fly_id _flying _hat_live _hat_o _hat_seen _hat_v _hit_a _hit_b _hs _lead _now _ph0 _raise0 _raise1 _raise_fall _reach _rh0 _ring _ring_i _slam_at _slam_d _swing _t_seen _touch _win_a0 _win_r0",
@@ -148,7 +148,7 @@ const OWN: Dictionary = {
 	&"grunt": "_dare _m _pot_a _pot_y _slip",
 	&"healer": "_air _dt _l_back _l_down _l_tilt _l_up _l_x _l_y _next_heal _next_throw _rest_from _sway _tired_at _turn_at rest_until",
 	&"hen": "_dir _drawn_t _perm _wag rest_until",
-	&"knight": "_act_big2 _took",
+	&"knight": "_took",
 	&"mole": "_arm _arm_to _arm_v _brow _brow_was _burst_at _crumb _gone _hat _hat_v _heave _hit_seen _plunged",
 	&"monkey": "_side _ban _bound _feet _fist _has _late_at _len _p _touch _was",
 	&"pigeon": "_way _dir _drawn_t _drops _fell _from _last _mid _neck _next _pecks _rings _to",
@@ -158,7 +158,7 @@ const OWN: Dictionary = {
 	&"shaman": "_bend _cd_until _duck _grip_x _hand _look_at _swing _tall _target _wob",
 	&"shield": "_d_at _d_side _d_tip _knob _thud",
 	&"slime": "_alt _arc _at _e _ev _hf _hurt _j _jv _rise _seen _vel _w _wv",
-	&"sneezer": "_dir _from _hx _hy _late_at _next_at _nx _ny _swing _swing_v _swing_x",
+	&"sneezer": "_dir _from _hit_seen _hx _hy _late_at _next_at _nx _ny _swing _swing_v _swing_x",
 	&"squid": "_air _cd_until _empty_from _empty_until _fill_at _pools _px0 _round _spit_at _tries _way",
 	&"sumo": "_arm_f _arm_n _even _from _ft_n _near_t _next _nod _rock _slap_n _stride _to _tramp _was _whole",
 	&"thief": "_breath _brow _cap_h _cap_v _dir _due _flop_until _flown _from _got _hang _hang_v _hang_x _head _heel_a _heel_b _hit_seen _late_at _late_dt _look_at _next_at _pace _toe_a _toe_b _want",

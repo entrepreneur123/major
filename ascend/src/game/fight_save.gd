@@ -361,11 +361,17 @@ static func cast_again(p: Player, f: Dictionary) -> void:
 	if a.is_empty():
 		cd.reset()                       # it finds nothing to do now: the wait is not his to pay
 	else:
+		var own: Variant = a.get("aim")
 		if hero.has("tgt"):              # (it goes where he was aiming it, not at whoever is nearest by now)
 			a["aim"] = "keep"
 			p.aim_target = foe(int(hero.tgt))
 			p.face_dir(p.aim)
 		p.start_action(a)
+		# (a job has one such table for all its casts: the next one looks for its aim again)
+		if own == null:
+			a.erase("aim")
+		else:
+			a["aim"] = own
 
 
 static func _unpack_foe(dir: Director, d: Dictionary) -> Enemy:

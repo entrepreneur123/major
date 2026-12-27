@@ -21,7 +21,7 @@ extends UiScreen
 ## Android back / Esc = 계속.
 
 const GAP := 12.0
-const ROW_H := 68.0                # a switch's row
+const ROW_H := UiKit.TOUCH         # a switch's row (no lower: the one above would take its touches)
 const BTN := 88.0
 const PAD := 28.0                  # the confirm panel's inner margin
 

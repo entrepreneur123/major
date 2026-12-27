@@ -92,6 +92,11 @@ func _ready() -> void:
 					(lands[n - 1].jobs as Dictionary)[String(id)] = clampi(int(_num(jobs[id], 0.0)), 0, Land.STAGES)
 			lands[n - 1].done = _flag(cf.get_value("land%d" % n, "done", false), false)
 		land = int(_num(cf.get_value("settings", "land", 1), 1.0))
+		if cf.has_section("best"):
+			for key in cf.get_section_keys("best"):
+				if key.begins_with("stage") and _num(cf.get_value("best", key), 0.0) > 0.0:
+					news.append(BEST_GONE)
+					break
 		hints = _dict(cf.get_value("hints", "seen", {}))
 		seen_enemies = _dict(cf.get_value("codex", "enemies", {}))
 		seen_jobs = _dict(cf.get_value("codex", "jobs", {}))
@@ -157,6 +162,8 @@ func write() -> bool:
 	cf.set_value("hints", "seen", hints)
 	cf.set_value("codex", "enemies", seen_enemies)
 	cf.set_value("codex", "jobs", seen_jobs)
+	if BEST_GONE in news:
+		cf.set_value("best", "stage", 1)      # (not said yet: the next start still has to know)
 	var skins := Skins.pack()
 	cf.set_value("skins", "owned", skins.owned)
 	cf.set_value("skins", "worn", skins.worn)
@@ -319,6 +326,16 @@ func has_run() -> bool:
 	return not run.is_empty()
 
 
+## What the home screen has to say once: what an update could not take along.
+var news: Array[String] = []
+const BEST_GONE := "랜드가 새로 생겨 예전 최고 기록은 이어지지 않습니다"
+
+
+func next_news() -> String:
+	_dirty = true                         # (said: the next write leaves it out)
+	return news.pop_front()
+
+
 ## There was a run on the disk and nothing can be made of it (cut off by a power loss, written by a newer game): the home screen says so.
 var run_lost: bool = false
 
@@ -350,11 +367,15 @@ func _take_run(name: String) -> void:
 	if v < 3:
 		# from before the lands: the same hero goes on in land 1. The fight he was in is not one of land 1's, so
 		# the stage opens from its start.
+		if not _dict(d.get("fight", {})).is_empty():
+			news.push_front("새 버전이라 스테이지 처음부터 이어집니다")
 		d.erase("mode")
 		d["land"] = 1
 		d["from"] = 1
 		d["fight"] = {}
 		d["stage"] = mini(int(d.stage), Land.STAGES)
+		# (the stage he stands in counts as reached: falling there is no record)
+		d["began"] = {"best": maxi(int(d.stage), reached(1)), "gate": gate_jobs(1).size(), "done": land_done(1)}
 	if not Land.made(int(d.get("land", 0))) or int(d.stage) > Land.STAGES:
 		return
 	if not (d.get("fight", {}) is Dictionary):

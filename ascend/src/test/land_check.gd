@@ -119,9 +119,15 @@ func _table() -> void:
 		var cast: Dictionary = {}
 		var ideas: Dictionary = {}
 		var names: Dictionary = {}
+		var late := 0.0
 		for s in range(1, Land.STAGES + 1):
 			var f := Formations.stage(s, n)
 			_yes(id, "stage %d has a line of its own" % s, String(f.idea) != "" and not ideas.has(f.idea))
+			var by := 0.0
+			for i in (f.waves as Array).size() - 1:
+				by += Director.wave_wait(f.waves, i)
+			for u: Dictionary in f.waves[-1].units:
+				late = maxf(late, by + float(u.delay))
 			ideas[f.idea] = true
 			for w: Dictionary in f.waves:
 				for u: Dictionary in w.units:
@@ -129,6 +135,7 @@ func _table() -> void:
 					if u.get("champ", false):
 						_yes(id, "stage %d: its leader has a name of his own (%s)" % [s, u.get("title", "")], String(u.get("title", "")) != "" and not names.has(u.title))
 						names[u.title] = true
+		_yes(id, "the last wave of a stage comes before the clock says to hurry (%.0f s; the fight itself: limit_check)" % late, late < Director.ROUND_LIMIT - Director.LIMIT_NOTE)
 		casts.append(cast)
 		for k: StringName in cast:
 			var at := EnemyDB.first_met(k)

@@ -179,6 +179,7 @@ func close_screen() -> void:
 		G.world.paused = false
 	_rests = false
 	_at_home = false
+	_then = Callable()
 	if screen != null:
 		screen.queue_free()
 		screen = null
@@ -214,9 +215,15 @@ func open_title() -> void:
 	s.call("setup")
 	show_screen(s)
 	_at_home = true
+	_home_form = {}
+	if Save.has_run():
+		_home_land = int(Save.run.get("land", 1))
+		_home_form = Formations.stage(maxi(int(Save.run.get("stage", 1)), int(Save.run.get("from", 1))), _home_land)
 	if Save.run_lost:
 		Save.run_lost = false
 		s.call("say", RUN_LOST)
+	elif not Save.news.is_empty():
+		s.call("say", Save.next_news())
 
 
 ## A NEW run (a saved run is replaced), in the land chosen on the home screen unless `land` says another. `from`: 1,
@@ -242,10 +249,9 @@ func resume_game() -> void:
 	if G.dir.resume_run():
 		return
 	Save.clear_run()
+	Save.run_lost = true                 # (the home screen says so)
 	G.dir.to_title()
 	open_title()
-	if screen != null:
-		screen.call("say", RUN_LOST)
 
 
 ## 저장하고 나가기 (pause): keep the run, back to the home screen.
@@ -396,11 +402,13 @@ func on_back() -> void:
 ## Back from the background: the screen that was standing still is drawn again for a moment (its
 ## surface may have been thrown away while the app was hidden).
 func on_focus_gained() -> void:
+	_away = false
 	if screen != null:
 		screen.touch_anim(0.6)
 
 
 func on_focus_lost() -> void:
+	_away = true
 	_release()
 	if screen != null:
 		_top().release_all()
@@ -419,19 +427,44 @@ var _rests: bool = false               # the figure on the home page stands stil
 var _lazy_ok: bool = DisplayServer.get_name() != "headless" and G.fast <= 1
 
 
+const LIT := 60.0                      # seconds a page is read before the phone may put its display out
+var _lit: bool = true
+var _home_form: Dictionary = {}        # the stage of the saved run: whoever stands in it is met the moment it goes on
+var _home_land: int = 1
+var _then: Callable = Callable()       # what a tap on the home page asked for: it waits for the last of the reading
+var _away: bool = false                # the app is not in front (a call, the notification shade)
+
+
 ## The script of a job or an enemy takes long enough to read to be seen: one of them at a time, a few times a second. On the home
-## page the figure moves under the buttons, so he rests meanwhile, and only what comes at once is read there: the jobs (the first
-## cards show five) and the enemies of the first stages. The others come while the later cards lie on the table.
+## page the figure moves under the buttons, so he rests meanwhile, and only what comes at once is read there (_read_home). The
+## others come while the later cards lie on the table.
 func _warm() -> void:
 	if _at_home:
-		_rests = JobDB.warm() or EnemyDB.warm(Save.land, 4)
-		G.world.paused = _rests
-		_warm_at = G.rt + (0.04 if _rests else 0.5)
+		_warm_at = G.rt + (0.04 if _read_home() else 0.5)
 		return
 	_warm_job = not _warm_job
 	var land := Save.land if G.dir == null or G.dir.phase == Director.Phase.IDLE else Land.cur
 	var more := JobDB.warm() or EnemyDB.warm(land) if _warm_job else EnemyDB.warm(land) or JobDB.warm()
 	_warm_at = G.rt + (0.2 if more else 1e9)
+
+
+## Reads one of what a run needs at once: the enemies of the saved stage, the jobs (the first cards show five of them) and the
+## enemies of the first stages. False = it is all there.
+func _read_home() -> bool:
+	_rests = EnemyDB.read_next(_home_form, _home_land) if not _home_form.is_empty() else false
+	_rests = _rests or JobDB.warm() or EnemyDB.warm(Save.land, 4)
+	G.world.paused = _rests
+	return _rests
+
+
+## Does `then` once that is all there: now, or (false) in a moment, one script a frame. A run that began without it would stand
+## still for as long as all of it takes, in the middle of the first fight.
+func when_read(then: Callable) -> bool:
+	if not _at_home or not _read_home():
+		then.call()
+		return true
+	_then = then
+	return false
 
 
 func _process(delta: float) -> void:
@@ -462,8 +495,20 @@ func _process(delta: float) -> void:
 	var still := screen != null and _lazy_ok
 	if OS.low_processor_usage_mode != still:
 		OS.low_processor_usage_mode = still
+	# ... and one that was left lying does not keep the display lit for ever: the phone's own time-out counts again
+	var lit := not still or screen.t < LIT
+	if lit != _lit:
+		_lit = lit
+		DisplayServer.screen_set_keep_on(lit)
 	# ... and while it stands still nobody sees a frame that takes long
-	if screen != null and not screen.live and not screen.stirs and screen.over == null and screen.t > screen.anim_until + 0.4 and G.rt >= _warm_at:
+	if _then.is_valid():
+		if not _read_home():
+			var then := _then
+			_then = Callable()
+			then.call()
+			if _away and playing():       # (put away while it was read: nobody is there to steer)
+				open_pause()
+	elif screen != null and not screen.live and not screen.stirs and screen.over == null and screen.t > screen.anim_until + 0.4 and G.rt >= _warm_at:
 		_warm()
 	if Pad.take(&"pause", 0.3):
 		on_back()
