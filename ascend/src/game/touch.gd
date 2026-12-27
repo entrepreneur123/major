@@ -73,10 +73,10 @@ const TABLE := {
 	&"cook": {"mark": [&"cook", &"hit"], "under": true, "size": 0.8, "plus": 0.0, "stop": 1.1, "kick": 1.2, "knock": 1.0, "squash": 1.2,
 		"way": &"down", "zoom": true, "shake": &"ring", "sfx": &"hit_cook", "heavy": &"heavy_cook", "buzz": [12, 20, 8]},
 	# a padded fist: short, soft, and there is already the next one
-	&"boxer": {"mark": [&"boxer", &"hit"], "under": true, "size": 1.0, "plus": 0.0, "stop": 0.55, "kick": 0.8, "knock": 0.9, "squash": 1.35,
+	&"boxer": {"mark": [&"boxer", &"hit"], "under": true, "size": 0.85, "plus": 0.0, "stop": 0.55, "kick": 0.8, "knock": 0.9, "squash": 1.35,
 		"way": &"along", "zoom": true, "shake": &"", "sfx": &"hit_boxer", "heavy": &"heavy_boxer", "buzz": [9, 40, 9]},
 	# a slap of water: no stop at all, a steady push
-	&"fireman": {"mark": [&"fireman", &"hit"], "under": true, "size": 1.0, "plus": 0.0, "stop": 0.4, "kick": 0.9, "knock": 1.15, "squash": 0.8,
+	&"fireman": {"mark": [&"fireman", &"hit"], "under": true, "size": 0.85, "plus": 0.0, "stop": 0.4, "kick": 0.9, "knock": 1.15, "squash": 0.8,
 		"way": &"along", "zoom": false, "shake": &"none", "sfx": &"hit_fireman", "heavy": &"heavy_fireman", "buzz": [12]},
 	# a wet fish: it slaps sideways and everything wobbles
 	&"fisher": {"mark": [&"fisher", &"hit"], "under": true, "size": 1.0, "plus": 0.0, "stop": 1.0, "kick": 1.1, "knock": 1.0, "squash": 1.5,

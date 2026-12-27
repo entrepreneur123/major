@@ -100,8 +100,39 @@ const B0: Array[float] = [-14.0, 106.0, 92.0]
 static var STANCE_K: PackedFloat32Array = Rig.pose(Keys.arms(F0, B0, {
 	"torso": 13, "spine": 13, "head": -11, "twist": 2, "squash": -0.03, "legF": 38, "kneeF": 36, "legB": -20, "kneeB": 22,
 }))
-static var RUN_K: Dictionary = Rig.run_style({"lean": 17.0, "arm_swing": 10.0, "elbow": 60.0, "knee": 64.0, "bob": 3.6, "sink": 3.0,
-	"sq": 0.03, "cycle_px": TAU / Player.RUN_PHASE_PER_PX})
+
+# ---- how he moves -------------------------------------------------------------------------------------------------------
+## He never walks and never crosses his feet: the front one stays the front one. He gets about in hops, both feet off the
+## floor between two of them, the back one a beat late, and the gloves stay up. (HOP_K = hops per plain run cycle, so a
+## foot on the floor goes back exactly as fast as the floor does.) Every eighth hop he ducks under something.
+const HOP_K := 2.15
+const HOP_PX := TAU / (Player.RUN_PHASE_PER_PX * HOP_K)
+const FOOT_ON := 0.48                # share of a hop a foot is on the floor
+const BACK_LATE := 0.13              # ... and how much later the back one comes down
+const WIDE := 15.5                   # px each foot is from under his hip, on the average
+static var RUN_K: Dictionary = Rig.run_style({"lean": 15.0, "cycle_px": HOP_PX})
+
+## Setting off: he drops onto the springs of his knees and is shot out of them, the gloves tight.
+static var M_START: Array = Rig.clip(Player.ZERO, [
+	{"t": 0.0, "p": {"torso": 17, "spine": 12, "head": -13, "rootY": 7, "squash": -0.15, "armF": -26, "elbowF": 34, "armB": 20, "elbowB": 12}},
+	{"t": 0.34, "p": {"torso": 13, "spine": -6, "head": -6, "rootY": -2, "squash": 0.09, "armF": 12, "elbowF": -14, "armB": -10}, "e": "out_quad"},
+	{"t": 1.0, "p": {}, "e": "in_out_sine"},
+], {"lag": {"head": 0.06}})
+## Stopping: down on both feet at once, wide and low, chin behind the gloves; up on his toes; down again.
+static var M_STOP: Array = Rig.clip(Player.ZERO, [
+	{"t": 0.0, "p": {"torso": -9, "spine": 12, "head": -4, "rootX": -7, "rootY": 7, "squash": -0.15, "armF": 6, "elbowF": 6, "armB": 6, "elbowB": -8, "twist": 3}},
+	{"t": 0.16, "p": {"torso": -5, "spine": 15, "head": -6, "rootX": -5, "rootY": 9, "squash": -0.18, "armF": 2, "elbowF": 10, "armB": 8, "elbowB": -6, "twist": 3}, "e": "out_quad"},
+	{"t": 0.42, "p": {"torso": 3, "spine": -9, "head": 6, "rootX": 3, "rootY": -4, "squash": 0.13, "armF": -12, "elbowF": -10, "armB": -12, "elbowB": -10, "twist": -4}, "e": "in_out_quad"},
+	{"t": 0.68, "p": {"torso": 4, "spine": 7, "head": -5, "rootX": 1, "rootY": 5, "squash": -0.08, "armF": 9, "armB": 6, "twist": 2}, "e": "in_quad"},
+	{"t": 1.0, "p": {}, "e": "out_back"},
+], {"lag": {"head": 0.05, "armB": 0.04}})
+## Turning: he rolls under a blow that is not there, low from one side to the other, and comes up behind his gloves.
+static var M_TURN: Array = Rig.clip(Player.ZERO, [
+	{"t": 0.0, "p": {"torso": 24, "spine": 20, "head": 2, "rootY": 12, "squash": -0.18, "armF": -8, "elbowF": 4, "armB": 10, "elbowB": -8, "twist": -6}},
+	{"t": 0.36, "p": {"torso": 27, "spine": 14, "head": -10, "rootY": 11, "squash": -0.15, "armF": -4, "elbowF": 0, "armB": 8, "elbowB": -6, "twist": -2}, "e": "in_out_sine"},
+	{"t": 0.7, "p": {"torso": -9, "spine": -8, "head": 6, "rootY": -2, "squash": 0.09, "armF": 9, "elbowF": -8, "armB": -9, "twist": 4}, "e": "in_out_quad"},
+	{"t": 1.0, "p": {}, "e": "out_quad"},
+], {"lag": {"head": 0.05}})
 
 ## 1. One-two: the front glove shot out and back, the back glove right behind it with the whole body.
 static var C_ONETWO: Array = Rig.clip(STANCE_K, [
@@ -185,6 +216,63 @@ static var C_CINE: Array = Rig.clip(STANCE_K, [
 	Keys.k(1.0, F0, B0, {}, "in_out_quad"),
 ])
 
+## Struck from the front: the chin goes up and both gloves are blown apart. He shuts them in front of his face, sinks
+## behind them and looks out over the top: is that all?
+static var M_HURT_B: Array = Rig.clip(STANCE_K, [
+	Keys.k(0.0, [104, 44, 158], [-64, -18, -92], {"torso": -26, "spine": -34, "head": -26, "twist": -7, "strAF": 0.1, "strAB": 0.12, "legF": 50, "kneeF": 72, "legB": -14, "kneeB": 6, "rootX": -7, "squash": 0.08, "headSq": 0.1}),
+	Keys.k(0.22, [118, 46, 172], [-80, -20, -108], {"torso": -31, "spine": -38, "head": -34, "twist": -8, "strAB": 0.08, "legF": 57, "kneeF": 76, "legB": -13, "kneeB": 8, "rootX": -9, "squash": 0.05, "headSq": 0.05}, "out_quad"),
+	Keys.k(0.5, [40, 122, 168], [12, 142, 160], {"torso": 20, "spine": 27, "head": 13, "twist": 0, "legF": 46, "kneeF": 64, "legB": -18, "kneeB": 46, "rootX": -4, "squash": -0.22, "headSq": -0.08}, "in_quad"),
+	Keys.k(0.68, [40, 118, 164], [12, 138, 156], {"torso": 16, "spine": 23, "head": -14, "legF": 44, "kneeF": 58, "legB": -18, "kneeB": 42, "rootX": -3, "squash": -0.16}, "out_quad"),
+	Keys.k(0.86, [66, 50, 116], [-26, 98, 84], {"torso": 9, "spine": 5, "head": -12, "twist": 5, "legF": 36, "kneeF": 30, "legB": -21, "kneeB": 18, "rootX": 1, "squash": 0.05}, "out_back"),
+	{"t": 1.0, "p": {}, "e": "in_out_sine"},
+], {"lag": {"head": 0.04}})
+## Struck from behind: he is pitched over his front foot, one glove down to the floor; he rolls on under it and comes
+## up again with the guard shut.
+static var M_HURT_F: Array = Rig.clip(STANCE_K, [
+	Keys.k(0.0, [-40, 30, -18], [-108, -14, -128], {"torso": 25, "spine": -36, "head": -34, "twist": 6, "strAB": 0.12, "legF": 26, "kneeF": 22, "legB": -36, "kneeB": 78, "rootX": 7, "squash": 0.08, "headSq": 0.1}),
+	Keys.k(0.22, [-34, 40, -4], [-122, -14, -142], {"torso": 33, "spine": -38, "head": -40, "twist": 7, "strAB": 0.06, "legF": 34, "kneeF": 34, "legB": -42, "kneeB": 66, "rootX": 10, "squash": 0.04}, "out_quad"),
+	Keys.k(0.5, [66, 10, 62], [6, 116, 130], {"torso": 62, "spine": 24, "head": -14, "twist": 4, "legF": 66, "kneeF": 84, "legB": -46, "kneeB": 8, "rootX": 10, "squash": -0.24, "headSq": -0.07}, "in_quad"),
+	Keys.k(0.74, [58, 74, 132], [2, 108, 120], {"torso": 32, "spine": 26, "head": -14, "legF": 52, "kneeF": 66, "legB": -26, "kneeB": 34, "rootX": 3, "squash": -0.17}, "in_out_quad"),
+	Keys.k(0.9, [62, 54, 116], [-22, 100, 86], {"torso": 9, "spine": 6, "head": -12, "legF": 36, "kneeF": 32, "legB": -20, "kneeB": 20, "squash": 0.05}, "out_back"),
+	{"t": 1.0, "p": {}, "e": "in_out_sine"},
+], {"lag": {"head": 0.04}})
+
+## The opening: he hangs his arms and shakes them loose, up comes the guard, two quick ones into the air, the second
+## higher, and the gloves are knocked together: ready.
+const OP_JAB1 := 0.36
+const OP_JAB2 := 0.52
+const OP_KNOCK := 0.79
+static var C_OPEN: Array = Rig.clip(STANCE_K, [
+	Keys.k(0.0, [10, 10, 18], [-16, 8, -6], {"torso": 2, "spine": 14, "head": 16, "twist": -4, "squash": -0.02, "legF": 20, "kneeF": 16, "legB": -16, "kneeB": 14}),
+	Keys.k(0.09, [22, 4, 30], [-20, 26, 12], {"torso": 5, "spine": 8, "head": -10, "twist": 6, "squash": 0.04, "rootX": 1, "legF": 20, "kneeF": 10, "legB": -18, "kneeB": 6}, "in_out_sine"),
+	Keys.k(0.18, [4, 24, 24], [-4, 2, -6], {"torso": 1, "spine": 12, "head": 12, "twist": -6, "squash": -0.03, "rootX": -1, "legF": 20, "kneeF": 20, "legB": -15, "kneeB": 18}, "in_out_sine"),
+	Keys.k(0.28, [-50, 150, 96], [-2, 124, 122], {"torso": -8, "spine": -4, "head": 4, "twist": -8, "squash": -0.12, "rootX": -6, "legF": 41, "kneeF": 52, "legB": -8, "kneeB": 46}, "in_quad"),
+	Keys.k(OP_JAB1, [93, -4, 90], [-40, 134, 98], {"torso": 20, "spine": 9, "head": -14, "twist": 9, "squash": -0.04, "rootX": 8, "legF": 44, "kneeF": 46, "legB": -34, "kneeB": 0, "strAF": 0.34}, "in_cubic", 1),
+	Keys.k(0.39, [93, -4, 90], [-42, 136, 98], {"torso": 20, "spine": 9, "head": -14, "twist": 9, "squash": -0.04, "rootX": 8, "legF": 44, "kneeF": 46, "legB": -34, "kneeB": 0, "strAF": 0.26}, "linear", 1),
+	Keys.k(0.455, [-34, 146, 104], [-10, 126, 116], {"torso": 0, "spine": -2, "head": 2, "twist": -5, "squash": -0.09, "rootX": -1, "legF": 40, "kneeF": 48, "legB": -14, "kneeB": 36}, "in_out_quad"),
+	Keys.k(OP_JAB2, [112, -4, 108], [-46, 136, 94], {"torso": 12, "spine": 0, "head": -8, "twist": 11, "squash": 0.06, "rootX": 11, "legF": 40, "kneeF": 32, "legB": -36, "kneeB": 0, "strAF": 0.36, "strLB": 0.06}, "in_cubic", 1),
+	Keys.k(0.555, [112, -4, 108], [-48, 136, 94], {"torso": 12, "spine": 0, "head": -8, "twist": 11, "squash": 0.05, "rootX": 11, "legF": 40, "kneeF": 32, "legB": -36, "kneeB": 0, "strAF": 0.26, "strLB": 0.06}, "linear", 1),
+	Keys.k(0.69, [104, 34, 118], [-88, 74, -8], {"torso": -7, "spine": -14, "head": 6, "twist": 2, "squash": 0.07, "rootX": -1, "legF": 32, "kneeF": 20, "legB": -20, "kneeB": 12}, "in_out_quad"),
+	Keys.k(OP_KNOCK, [38, 70, 128], [20, 92, 92], {"torso": 19, "spine": 18, "head": -5, "twist": 0, "squash": -0.14, "rootX": 2, "legF": 42, "kneeF": 48, "legB": -20, "kneeB": 32}, "in_cubic"),
+	Keys.k(0.86, [44, 72, 134], [14, 92, 86], {"torso": 17, "spine": 16, "head": -8, "squash": -0.1, "rootX": 2, "legF": 41, "kneeF": 44, "legB": -20, "kneeB": 28}, "out_back"),
+	{"t": 1.0, "p": {}, "e": "in_out_quad"},
+], {"lag": {"head": 0.03}})
+
+## The win gesture: he folds up over his gloves and goes off like a spring, chest out, both of them over his head and wide
+## apart; he sinks once on his knees and throws them up again.
+const W_UP := 0.33
+static var C_WIN: Array = Rig.clip(STANCE_K, [
+	{"t": 0.0, "p": {}},
+	Keys.k(0.17, [44, 74, 112], [6, 92, 90], {"torso": 30, "spine": 28, "head": -4, "squash": -0.22, "rootX": 1, "legF": 52, "kneeF": 78, "legB": -10, "kneeB": 62}, "out_quad"),
+	Keys.k(0.26, [104, 34, 130], [-62, 10, -60], {"torso": 6, "spine": 4, "head": -2, "squash": 0.04, "rootX": 4, "legF": 24, "kneeF": 26, "legB": -20, "kneeB": 16}, "in_quad"),
+	Keys.k(W_UP, [150, 6, 160], [-122, -26, -150], {"torso": -11, "spine": -24, "head": 4, "squash": 0.13, "rootX": 6, "strAF": 0.16, "strAB": 0.16, "legF": 20, "kneeF": 9, "legB": -18, "kneeB": 6}, "out_quad"),
+	Keys.k(0.43, [118, 54, 160], [-86, -78, -152], {"torso": -5, "spine": -16, "head": 6, "squash": -0.05, "rootX": 5, "legF": 34, "kneeF": 37, "legB": -15, "kneeB": 24}, "in_out_sine"),
+	Keys.k(0.55, [150, 8, 160], [-120, -28, -150], {"torso": -12, "spine": -25, "head": 2, "squash": 0.1, "rootX": 6, "strAF": 0.1, "strAB": 0.1, "legF": 21, "kneeF": 11, "legB": -18, "kneeB": 7}, "out_quad"),
+	Keys.k(0.74, [142, 18, 158], [-112, -38, -150], {"torso": -10, "spine": -21, "head": 5, "squash": 0.04, "rootX": 6, "legF": 24, "kneeF": 17, "legB": -18, "kneeB": 9}, "in_out_sine"),
+	Keys.k(0.88, [66, 66, 128], [-18, 96, 84], {"torso": 12, "spine": 14, "head": -8, "squash": -0.09, "rootX": 1, "legF": 38, "kneeF": 42, "legB": -18, "kneeB": 30}, "in_out_quad"),
+	{"t": 1.0, "p": {}, "e": "out_quad"},
+], {"lag": {"armB": 0.02}})
+
 ## The colour of his reach ring and hits (Player.job_accent).
 var accent: Color = Pal.BOXER
 
@@ -239,6 +327,8 @@ func _init() -> void:
 	engage_range = 96.0
 	stance = STANCE_K
 	run_style = RUN_K
+	moves = {&"start": [M_START, 0.17], &"stop": [M_STOP, 0.42], &"turn": [M_TURN, 0.27], &"hurt_b": M_HURT_B, &"hurt_f": M_HURT_F}
+	handling = {"kick": 0.9, "accel": 1.4, "stop": 1.5}
 	awaken_name = "챔피언"
 	awaken_title = "권투선수 각성"
 	awaken_tagline = "글러브가 커지고, 주먹 소나기가 훨씬 길어진다."
@@ -305,34 +395,136 @@ func update(p: Player, dt: float) -> void:
 	_tick_look(dt)
 
 
-## On his toes: a light bounce that never stops, and now and then he knocks his gloves together twice.
-func idle_pose(_p: Player, out: PackedFloat32Array, time: float) -> void:
-	Rig.idle(out, stance, time, 0.8)
-	var b := sin(time * 9.4)
-	var late := sin(time * 9.4 - 0.9)
-	Rig.plant(out, stance, sin(time * 4.7) * 2.4, 2.2 + b * 2.2)
-	out[Rig.SQUASH] -= 0.014 * b
-	out[Rig.HEAD] -= late * 1.6
-	out[Rig.ARM_F] += late * 3.4
-	out[Rig.ARM_B] -= late * 3.0
-	var u := fposmod(time + 1.2, 4.4) / 0.62
-	if u < 1.0:
-		var k := absf(sin(u * TAU)) * (1.0 - 0.3 * u)
-		out[Rig.ARM_F] -= 26.0 * k
-		out[Rig.ELBOW_F] += 26.0 * k
-		out[Rig.ARM_B] += 24.0 * k
-		out[Rig.ELBOW_B] -= 14.0 * k
+## The feet, `x` px from under the hip and `up` px off the floor, the hip `hip` px over it. (The lower one of the two
+## stands on the floor by itself: when both are up, the whole of him is.)
+static func _feet(out: PackedFloat32Array, fx: float, fup: float, bx: float, bup: float, hip: float) -> void:
+	Rig.leg_ik(out, true, fx - out[Rig.HIPS], hip - fup)
+	Rig.leg_ik(out, false, bx + out[Rig.HIPS], hip - bup)
+
+
+const BOUNCE := 2.7                   # hops a second when nothing happens
+const HABIT := 4.4                    # s: he knocks the gloves together, and half a round later his feet change places
+const IDLE_FX := 14.5
+const IDLE_BX := -21.0
+
+
+## He cannot stand still: a small hop, always, the weight on the one foot and on the other. Now and then the gloves are
+## knocked together twice, now and then both feet change places twice, too fast to see how.
+func idle_pose(p: Player, out: PackedFloat32Array, time: float) -> void:
+	Rig.copy(out, stance)
+	var n := time * BOUNCE
+	var u := n - floorf(n)
+	var side := sin(n * PI)                                      # one hop on the front foot, one on the back one
+	var up := maxf(0.0, sin((u - 0.30) / 0.70 * PI)) if u > 0.3 else 0.0
+	var low := sin(u / 0.3 * PI) if u < 0.3 else 0.0             # the knees take it when he comes down
+	var late := sin(n * TAU - 2.6)
+	var hop := 4.6 * up
+	var fx := IDLE_FX
+	var bx := IDLE_BX
+	var fup := hop + 1.6 * maxf(0.0, side) * up
+	var bup := hop + 1.6 * maxf(0.0, -side) * up
+	var s := fposmod(time + 3.0, HABIT * 2.0) / 0.66
+	if s < 1.0:
+		# both feet change places, and back
+		var k := 0.5 - 0.5 * cos(s * TAU * 2.0)
+		fx = lerpf(IDLE_FX, IDLE_BX + 4.0, k)
+		bx = lerpf(IDLE_BX, IDLE_FX - 2.0, k)
+		var air := absf(sin(s * TAU * 2.0))
+		fup = 5.0 * air
+		bup = 2.0 + 6.0 * air
+		out[Rig.ARM_F] -= 10.0 * k
+		out[Rig.TORSO] -= 5.0 * sin(s * PI)
+		out[Rig.HEAD] += 4.0 * sin(s * PI)
+	var hip := 38.0 + 3.4 * up - 4.6 * low
+	_feet(out, fx - side * 2.6, fup, bx - side * 2.6, bup, hip)
+	out[Rig.ROOT_X] = side * 2.6
+	out[Rig.ROOT_Y] = -minf(fup, bup)
+	out[Rig.SQUASH] += 0.045 * up - 0.06 * low
+	out[Rig.TORSO] += 2.6 * side - 2.0 * up + 3.0 * low
+	out[Rig.SPINE] += 3.0 * low - 4.0 * up
+	out[Rig.HEAD] += -late * 2.0 - 2.0 * side
+	out[Rig.TWIST] += 3.0 * side
+	out[Rig.ARM_F] += late * 4.6 + 3.0 * side
+	out[Rig.ELBOW_F] -= late * 3.0
+	out[Rig.ARM_B] -= late * 4.4 + 3.0 * side
+	out[Rig.ELBOW_B] += late * 3.4
+	var g := fposmod(time + 1.2, HABIT) / 0.62
+	if g < 1.0 and s >= 1.0 and (p == null or p.stop_frac() < 0.0):
+		# apart, and together, twice
+		var q := sin(g * TAU * 2.0 - 0.6)
+		var env := sin(g * PI)
+		var apart := maxf(q, 0.0) * env
+		var shut := maxf(-q, 0.0) * env
+		out[Rig.ARM_F] += 26.0 * apart - 20.0 * shut
+		out[Rig.ELBOW_F] += -22.0 * apart + 10.0 * shut
+		out[Rig.ARM_B] += -30.0 * apart + 30.0 * shut
+		out[Rig.ELBOW_B] += -6.0 * apart - 12.0 * shut
+		out[Rig.SPINE] += 6.0 * shut - 6.0 * apart
+
+
+## One foot of a hop: `u` = 0 it comes down, FOOT_ON it leaves the floor again. x in shares of the way it goes back.
+static func _hop_x(u: float) -> float:
+	if u < FOOT_ON:
+		return 0.5 - u / FOOT_ON
+	var q := (u - FOOT_ON) / (1.0 - FOOT_ON)
+	return -0.5 + q * q * (3.0 - 2.0 * q)
+
+
+static func _hop_up(u: float) -> float:
+	return sin((u - FOOT_ON) / (1.0 - FOOT_ON) * PI) if u > FOOT_ON else 0.0
 
 
 func run_pose(_p: Player, out: PackedFloat32Array, phase: float) -> void:
-	Rig.run(out, stance, phase, run_style)
-	# the gloves stay up: they only ride the steps
-	var s1 := sin(phase)
-	var s2 := sin(phase * 2.0)
-	out[Rig.ARM_F] = 54.0 + s1 * 7.0
-	out[Rig.ELBOW_F] = 66.0 + s2 * 4.0
-	out[Rig.ARM_B] = -14.0 - s1 * 7.0
-	out[Rig.ELBOW_B] = 104.0 - s2 * 4.0
+	Rig.copy(out, stance)
+	var c := phase * HOP_K / TAU
+	var u := c - floorf(c)
+	var ub := u - BACK_LATE + (1.0 if u < BACK_LATE else 0.0)
+	var way := HOP_PX * FOOT_ON
+	var high := -cos((u - 0.28) * TAU)                           # +1 in the air, -1 when the knees take it
+	# every eighth hop he goes in under something, the hop after it he is up tall again
+	var six := c / 8.0
+	six = (six - floorf(six)) * 8.0
+	var duck := smoothstep(2.6, 3.2, six) * (1.0 - smoothstep(3.7, 4.3, six))
+	var tall := smoothstep(3.9, 4.4, six) * (1.0 - smoothstep(4.7, 5.4, six))
+	var hip := 36.2 + 4.2 * high - 7.0 * duck + 1.5 * tall
+	_feet(out, WIDE + way * _hop_x(u), 6.5 * _hop_up(u), -WIDE - 1.0 + way * _hop_x(ub), 3.0 + 7.0 * _hop_up(ub), hip)      # (the back one never puts its heel down)
+	out[Rig.ROOT_Y] = Rig.STAND_H - hip
+	out[Rig.AIR] = 1.0
+	var late := -cos((u - 0.42) * TAU)
+	var turn := sin(c * PI)                                      # the shoulders change over with every hop
+	out[Rig.TORSO] = 14.0 - 4.0 * high + 21.0 * duck - 8.0 * tall
+	out[Rig.SPINE] = 12.0 - 6.0 * high + 14.0 * duck - 10.0 * tall
+	out[Rig.HEAD] = -13.0 + 3.0 * late - 12.0 * duck + 4.0 * tall
+	out[Rig.SQUASH] = -0.02 + 0.07 * high - 0.05 * duck
+	out[Rig.TWIST] = 2.0 + 5.0 * turn
+	# the gloves paddle round each other and ride the hop a beat late; the front one keeps feeling its way out
+	var feel := pow(maxf(0.0, sin(c * PI * 0.5 + 0.4)), 6.0) * (1.0 - duck)
+	out[Rig.ARM_F] = 56.0 + 9.0 * turn - 5.0 * late - 4.0 * duck + 20.0 * feel
+	out[Rig.ELBOW_F] = 68.0 - 8.0 * turn + 5.0 * late - 4.0 * duck - 38.0 * feel
+	out[Rig.ARM_B] = -10.0 - 9.0 * turn - 5.0 * late + 24.0 * duck
+	out[Rig.ELBOW_B] = 104.0 + 7.0 * turn + 6.0 * late - 6.0 * duck
+
+
+func open_clip() -> Dictionary:
+	return open_move(&"boxer_open", C_OPEN, 0.95, {"events": [{"t": OP_JAB1, "fn": _open_jab}, {"t": OP_KNOCK, "fn": _open_knock}]})
+
+
+func _open_jab(_p: Player) -> void:
+	Sfx.play(&"swing", 0.3, 1.2)
+
+
+func _open_knock(p: Player) -> void:
+	Sfx.play(&"hit_boxer", 0.32, 1.1)
+	_fx_knock(p, 0.9)
+
+
+func win_clip() -> Dictionary:
+	return win(&"boxer_win", C_WIN, 0.72, [W_UP, 0.74], {"events": [{"t": W_UP, "fn": _win_up}]})
+
+
+func _win_up(p: Player) -> void:
+	Sfx.play(&"swing", 0.35, 0.8)
+	_fx_win(p)
 
 
 func card_lines() -> Array[String]:
@@ -978,15 +1170,26 @@ func draw_accessory(ci: CanvasItem, j: Rig.Joints) -> void:
 	Look.glove(ci, at, Vector2(-0.24, 0.97), 0.62 * j.s * (1.0 + 0.3 * pop), 1.0, fill, 2.3 * j.s)
 
 
-# --- effects (every G.fx call lives here) ---------------------------------------------------------------------------
+# --- effects (every G.fx call lives here; the drawings: tools/fx/jobs/boxer.py) ---------------------------------------------------------------------------
+
+static var A_JAB := Brush.art(&"boxer", &"jab")
+static var A_SWING := Brush.art(&"boxer", &"swing")
+static var A_STRAIGHT := Brush.art(&"boxer", &"straight")
+static var A_FIST := Brush.art(&"boxer", &"fist")
+static var A_FLY := Brush.art(&"boxer", &"fly")
+static var A_FULL := Brush.art(&"boxer", &"full")
+static var A_BURST := Brush.art(&"boxer", &"burst")
+static var A_ROPE := Brush.art(&"boxer", &"rope")
+static var A_START := Brush.art(&"boxer", &"start")
 
 func _fx_jab(p: Player, front: bool, pitch: float) -> void:
 	Sfx.play(&"swing", 0.75, pitch)
 	_fx_punch(p, front, true)
 
 
-## His glove once more, over the bodies it goes into (they may stand in front of him), with the dart it came on.
+## His glove once more, over the bodies it goes into (they may stand in front of him), with the pull of the brush it came on.
 func _fx_punch(p: Player, front: bool, dart: bool, great: float = 1.0) -> void:
+	var hand := G.rng_fx.randi() % 2
 	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
 		if not is_instance_valid(p) or p.dead:
 			return
@@ -997,21 +1200,24 @@ func _fx_punch(p: Player, front: bool, dart: bool, great: float = 1.0) -> void:
 		var ks := _size() * j.s * great * (1.12 - 0.12 * t)
 		if dart:
 			var sh := p.to_world(j.p[Rig.J_SH_F if front else Rig.J_SH_B])
-			var a := sh.lerp(h, 0.1 + 0.75 * t * t)
-			var w := 17.0 * ks * (1.0 - 0.6 * t)
-			Ink.taper(ci, a, h + d * 5.0 * ks, 3.0, w + 4.6, Pal.DARK)
-			Ink.taper(ci, a + d * 3.0, h + d * 5.0 * ks, 0.6, w, Pal.BOXER_B)
+			Brush.line(ci, A_JAB, 0 if t < 0.36 else (1 if t < 0.7 else 2), hand, sh.lerp(h, 0.04), h + d * 8.0 * ks, 34.0 * ks, Pal.BOXER)
 		var long := clampf(h.distance_to(el) / (Rig.L_FORE * j.s) - 1.0, 0.0, 0.5)
 		Look.glove(ci, h, d, ks, 1.0 + 0.5 * long, _fill, Look.LINE, float(p.facing)), PUNCH_T)
+
+
+## What his soles do when he throws his weight: the scuff of his start, behind him.
+func _fx_feet(p: Player, back: float, r: float) -> void:
+	var way := 1.0 if p.aim.x >= 0.0 else -1.0
+	G.fx.play(A_START, p.position - Vector2(way * back, 1.0), Vector2(way, 0.0), r, 0.17, {"col": Pal.BOXER, "under": true, "flip": way < 0.0})
 
 
 ## Low and flat round the front of him.
 func _fx_hook(p: Player, reach: float) -> void:
 	var sw := float(p.facing)
 	G.fx.slash(p.position + Vector2(0.0, -32.0), p.aim.angle() + 1.0 * sw, reach * 0.94, 128.0,
-		{"col": Pal.BOXER, "thick": 20.0, "life": 0.16, "sweep": -sw, "squash": 0.5, "follow": p})
+		{"col": Pal.BOXER, "thick": 33.0, "life": 0.17, "sweep": -sw, "squash": 0.5, "follow": p, "art": A_SWING})
 	_fx_punch(p, true, false)
-	G.fx.dust(p.position - p.aim * 16.0, 3, 110.0)
+	_fx_feet(p, 14.0, 26.0)
 
 
 ## Straight up in front of him.
@@ -1019,40 +1225,50 @@ func _fx_upper(p: Player, reach: float) -> void:
 	var sw := float(p.facing)
 	var c := p.position + p.aim * 5.0 + Vector2(0.0, -50.0)
 	G.fx.slash(c, (0.0 if p.facing > 0 else PI) - 0.05 * sw, reach * 0.86, 100.0,
-		{"col": Pal.BOXER, "thick": 22.0, "life": 0.17, "sweep": -sw, "squash": 1.0, "follow": p})
+		{"col": Pal.BOXER, "thick": 38.0, "life": 0.18, "sweep": -sw, "squash": 1.0, "follow": p, "art": A_SWING})
 	_fx_punch(p, false, false)
-	G.fx.dust(p.position, 4, 130.0)
+	_fx_feet(p, 6.0, 30.0)
+
+
+## Three fat dabs jump off the glove: it is warm. `up` = the way they go, in the figure's own space.
+func _fx_dabs(p: Player, front: bool, up: Vector2, r: float, life: float) -> void:
+	var c := p.to_world(p.j.hand(front) + p.j.weapon_dir(front) * 10.0)
+	G.fx.play(A_FULL, c, Vector2(up.x * float(p.facing), up.y), r, life, {"col": Pal.BOXER, "follow": p})
+
+
+## The gloves are knocked together.
+func _fx_knock(p: Player, k: float) -> void:
+	_fx_dabs(p, true, Vector2(0.35, -1.0).normalized(), 26.0 * k, 0.17)
+
+
+func _fx_win(p: Player) -> void:
+	_fx_dabs(p, true, Vector2(0.55, -0.85), 27.0, 0.2)
 
 
 func _fx_full(p: Player) -> void:
 	Sfx.play(&"ui_ready", 0.5, 1.35)
-	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
-		if not is_instance_valid(p) or p.dead:
-			return
-		var c := p.to_world(p.j.hand(true) + p.j.weapon_dir(true) * 10.0)
-		var k := minf(1.0, t / 0.4)
-		for i in 3:
-			var d := Vector2.from_angle(-PI * 0.5 + (float(i) - 1.0) * 0.8)
-			Ink.stroke(ci, c + d * lerpf(17.0, 23.0, t), c + d * lerpf(20.0, 31.0, k), 3.4, Pal.BOXER), 0.16)
+	_fx_dabs(p, true, Vector2(0.5, -0.86), 27.0 * _size(), 0.18)
 
 
 func _fx_rain_start(p: Player) -> void:
 	Sfx.play(&"thrust", 0.7, 0.8)
-	G.fx.dust(p.position, 5, 120.0)
+	_fx_feet(p, 12.0, 34.0)
 
 
-## One blow of the shower: the arm itself out at its place in the fan, and a second one a little behind it.
+## One blow of the shower: the arm itself out at its place in the fan, and two more gloves that are on their way already.
 func _fx_rain_blow(p: Player, i: int, reach: float) -> void:
 	Sfx.play(&"swing", 0.6, 1.0 + 0.045 * float(i))
 	var ang := p.aim.angle() if p.facing > 0 else PI - p.aim.angle()        # in the figure's own space
 	var ks := _size() if G.player.job == self else GLOVE
 	var far := reach - 30.0 - 10.0 * ks
-	_fx_arm(p, ang - deg_to_rad(FAN[(i * 3 + 5) % FAN.size()] * 1.25), far * 0.8, ks * 0.84, false, 0.03)
-	_fx_arm(p, ang - deg_to_rad(FAN[i % FAN.size()]), far, ks * 1.12, true, 0.0)
+	_fx_arm(p, ang - deg_to_rad(FAN[(i * 3 + 5) % FAN.size()] * 1.35), far * 0.86, ks * 1.05, i, 0.03)
+	_fx_arm(p, ang - deg_to_rad(FAN[(i * 7 + 2) % FAN.size()] * 1.5), far * 0.6, ks * 0.86, i + 1, 0.0)
+	_fx_arm(p, ang - deg_to_rad(FAN[i % FAN.size()]), far, ks * 1.12, -1, 0.0)
 	G.fx.kick(p.aim, 1.6)
 
 
-func _fx_arm(p: Player, ang: float, far: float, ks: float, dart: bool, late: float) -> void:
+## `n` < 0: his own arm, with the glove he wears; else one of the drawn ones (they turn as they come).
+func _fx_arm(p: Player, ang: float, far: float, ks: float, n: int, late: float) -> void:
 	var life := FAN_T + late
 	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
 		if not is_instance_valid(p) or p.dead or t * life < late:
@@ -1063,43 +1279,37 @@ func _fx_arm(p: Player, ang: float, far: float, ks: float, dart: bool, late: flo
 		var d := Vector2.from_angle(ang)
 		d.x *= float(p.facing)
 		var h := o + d * far * lerpf(0.72, 1.0, k)
-		var a := o + d * far * lerpf(0.6, 0.12, k)
-		if dart:
-			var w := 16.0 * ks * (0.35 + 0.65 * k)
-			Ink.taper(ci, a, h + d * 5.0 * ks, 3.0, w + 4.6, Pal.DARK)
-			Ink.taper(ci, a + d * 3.0, h + d * 5.0 * ks, 0.6, w, Pal.BOXER_B)
-		else:
-			Ink.taper(ci, a, h + d * 4.0, 2.0, 5.0 * ks, Pal.DARK)
+		if n >= 0:
+			Brush.put(ci, A_FIST, (n + int(u * 2.0)) % 3, 0, h + d * 10.0 * ks, d, 12.5 * ks * lerpf(0.7, 1.0, k), Pal.BOXER, Brush.PLAIN, 1.0, p.facing < 0)
+			return
+		Brush.line(ci, A_JAB, 0 if u < 0.34 else (1 if u < 0.7 else 2), int(far) % 2, o + d * far * lerpf(0.5, 0.1, k), h + d * 8.0 * ks, 32.0 * ks * (0.5 + 0.5 * k), Pal.BOXER)
 		Look.glove(ci, h, d, ks * lerpf(0.55, 1.0, k), 1.0 + 0.24 * k, _fill, Look.LINE, float(p.facing)), life)
 
 
-func _fx_straight(p: Player, _r: float) -> void:
-	_fx_punch(p, false, true, 1.8)
-	G.fx.dust(p.position - p.aim * 18.0, 6, 170.0)
+func _fx_straight(p: Player, r: float) -> void:
+	var c := p.position + Vector2(0.0, -40.0)
+	G.fx.play_line(A_STRAIGHT, c - p.aim * 14.0, c + p.aim * minf(r * 0.86, 120.0), 74.0, 0.2, {"col": Pal.BOXER, "under": true})
+	_fx_punch(p, false, false, 1.8)
+	_fx_feet(p, 18.0, 40.0)
 	G.fx.kick(p.aim, 8.0)
 	G.fx.shake(0.35)
 
 
-## A great glove on its way, three strokes behind it.
+## A great glove on its way by itself.
 func _fx_fly(from: Vector2, dir: Vector2, near: float, far: float, ks: float, sec: float) -> void:
 	var c := from + Vector2(0.0, -38.0)
-	var n := dir.orthogonal()
-	var way := 1.0 if dir.x >= 0.0 else -1.0
+	var life := sec / 0.78
 	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
 		var u := minf(1.0, t / 0.78)
 		var gone := clampf((t - 0.78) / 0.22, 0.0, 1.0)
 		var tip := c + dir * lerpf(near, far, _flight(u))
 		var k := ks * minf(1.0, 0.7 + u * 1.6) * (1.0 - 0.45 * gone)
-		var h := tip - dir * 20.0 * k
-		for i in 3:
-			var tail := h + n * (float(i) - 1.0) * 8.0 * k - dir * (6.0 + 3.0 * float(i % 2)) * k
-			Ink.taper(ci, tail - dir * (26.0 * k * (1.0 - u) + 6.0), tail, 1.6, 5.4, Pal.BOXER)
-		Look.glove(ci, h, dir, k, 1.0 + 0.25 * (1.0 - u), 1.0, 3.4, way), sec / 0.78)
+		Brush.put(ci, A_FLY, int(t * life * 13.0) % 3, 0, tip - dir * 11.0 * k, dir, 12.4 * k, Pal.BOXER, Brush.PLAIN, 1.0, dir.x < 0.0), life)
 
 
 func _fx_leg_last(p: Player, reach: float) -> void:
 	_fx_fly(p.position, p.aim, 24.0, reach + 8.0, 1.9, 0.09)
-	G.fx.dust(p.position - p.aim * 14.0, 5, 150.0)
+	_fx_feet(p, 14.0, 34.0)
 	G.fx.kick(p.aim, 7.0)
 	G.fx.shake(0.3)
 
@@ -1108,24 +1318,52 @@ func _fx_cine_begin(p: Player) -> void:
 	G.fx.dim(0.6)
 	G.fx.letterbox(true)
 	G.fx.base_zoom = 1.25
-	# (drawn here: the brush ring of G.fx breaks into splinters when it closes to a small one)
-	var at := p.position
+	_fx_rope(p.position, 164.0, 70.0, 0.24)
+
+
+## The ropes of the ring, two of them one above the other, square round him: they close in on him (r1 < r0), or he
+## throws them off and they burst.
+func _fx_rope(at: Vector2, r0: float, r1: float, sec: float) -> void:
 	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
-		Ink.ring(ci, at, lerpf(110.0, 26.0, 1.0 - (1.0 - t) * (1.0 - t)), 6.0 * (1.0 - t * t), Pal.BOXER, 0.62), 0.25, true)
+		var out := r1 > r0
+		var r := lerpf(r0, r1, 1.0 - (1.0 - t) * (1.0 - t))
+		var f := (0 if t < 0.2 else (1 if t < 0.55 else (2 if t < 0.8 else 3))) if out else (1 if t < 0.5 else 0)
+		var w := lerpf(11.0, 21.0, clampf(r / 420.0, 0.0, 1.0))
+		for row in 2:
+			var up := Vector2(0.0, -8.0 - (9.0 + r * 0.07) * float(row))
+			for side in 4:
+				_draw_rope(ci, f, at + _corner(side) * r + up, at + _corner(side + 1) * r + up, w, r * 0.05), sec, true)
+
+
+static func _corner(i: int) -> Vector2:
+	match i & 3:
+		0: return Vector2(-1.05, 0.52)
+		1: return Vector2(0.94, 0.6)
+		2: return Vector2(1.0, -0.5)
+	return Vector2(-0.96, -0.56)
+
+
+## One rope from post to post, as many lengths of it as fit; it hangs through a little.
+static func _draw_rope(ci: CanvasItem, f: int, a: Vector2, b: Vector2, w: float, sag: float) -> void:
+	var n := clampi(roundi(a.distance_to(b) / (w * 7.8)), 1, 6)
+	var last := a
+	for i in n:
+		var u := float(i + 1) / float(n)
+		var q := a.lerp(b, u) + Vector2(0.0, sag * 4.0 * u * (1.0 - u))
+		Brush.line(ci, A_ROPE, f, 0, last, q, w, Pal.BOXER)
+		last = q
 
 
 func _fx_cine_grow(p: Player) -> void:
 	var at := p.to_world(p.j.hand(true) + p.j.weapon_dir(true) * 8.0)
-	G.fx.burst(at, 60.0, Pal.BOXER, Pal.LIGHT, 0.16)
-	G.fx.ring(p.position, 14.0, 130.0, 0.26, Pal.BOXER, 7.0)
+	G.fx.play(A_BURST, at, Vector2.RIGHT, 58.0, 0.3, {"col": Pal.BOXER, "under": true})
 	G.fx.shake(0.4)
 
 
 func _fx_cine_raise(p: Player) -> void:
 	G.fx.base_zoom = 1.0
-	G.fx.ring(p.position, 30.0, 560.0, 0.34, Pal.BOXER, 12.0, 1.0)
-	G.fx.ring(p.position, 20.0, 380.0, 0.4, Pal.DARK, 6.0, 1.0)
-	G.fx.dust(p.position, 8, 200.0)
+	_fx_rope(p.position, 40.0, 520.0, 0.42)
+	_fx_feet(p, 16.0, 40.0)
 	G.fx.shake(0.9)
 	G.fx.flash(Pal.LIGHT, 0.4, 0.2)
 	G.fx.dim(0.0)

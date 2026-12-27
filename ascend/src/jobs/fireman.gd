@@ -17,6 +17,10 @@ extends Job
 ## from the base of the neck (x forward, y down), and where the mouth points, absolute (0 = down, 90 = forward,
 ## 180 = up). The other fist sits GRIP px further back. _hands() works both arms out for every key, for the
 ## idle and the run, and _hold() puts the back fist exactly on the nozzle on the frame that is drawn.
+##
+## HOW HE MOVES. He is heavy: boots that are lifted and set down flat, the hose over his shoulder tugging behind,
+## and he stops with his heels dug in as if the water were already pushing. The hose is never still: it hangs on a
+## loose spring (_slack) that every step, start, stop and turn pulls at.
 
 const Look := preload("res://src/jobs/fireman_look.gd")
 
@@ -146,8 +150,87 @@ static func _stance() -> PackedFloat32Array:
 
 
 static var STANCE_F: PackedFloat32Array = _stance()
-static var RUN_F: Dictionary = Rig.run_style({"lean": 15.0, "arm_swing": 10.0, "elbow": 40.0, "knee": 60.0, "bob": 4.4, "sink": 4.0,
-	"sq": 0.045, "cycle_px": TAU / Player.RUN_PHASE_PER_PX})
+const RUN_PX := TAU / Player.RUN_PHASE_PER_PX
+const BOOT_ON := 0.42                # share of two steps one boot is on the floor
+static var RUN_F: Dictionary = Rig.run_style({"lean": 19.0, "cycle_px": RUN_PX})
+## The nozzle on the run: hugged to the chest, its mouth down, so that the hose can go up over the shoulder.
+const N_RUN: Array[float] = [15.0, 20.0, 62.0]
+
+## Starting: he throws his weight into the hose, it comes tight and jerks him back once, and then it follows.
+static var M_START: Array = Rig.clip(Player.ZERO, [
+	{"t": 0.0, "p": {"torso": 19, "spine": 9, "head": -15, "twist": 5, "rootY": 8, "squash": -0.13, "armF": -10, "elbowF": 6}},
+	{"t": 0.38, "p": {"torso": 12, "spine": 4, "head": -10, "twist": 3, "rootY": 5, "squash": -0.06, "armF": -6}, "e": "out_quad"},
+	{"t": 0.64, "p": {"torso": -9, "spine": -8, "head": 5, "twist": -4, "rootY": -1, "squash": 0.05, "armF": 12, "elbowF": -6}, "e": "in_quad"},
+	{"t": 1.0, "p": {}, "e": "out_quad"},
+], {"lag": {"head": 0.07}})
+## Stopping: both heels in, all of him leaned back against a push that is not there, the nozzle up in front; it gives,
+## he comes down over his front boot, and stands.
+static var M_STOP: Array = Rig.clip(Player.ZERO, [
+	{"t": 0.0, "p": {"torso": -24, "spine": -8, "head": 14, "twist": 2, "hips": 3, "rootX": -11, "rootY": 9, "squash": -0.08, "armF": 14, "elbowF": -4, "weaponF": 6}},
+	{"t": 0.18, "p": {"torso": -29, "spine": -13, "head": 20, "twist": 3, "hips": 4, "rootX": -14, "rootY": 12, "squash": -0.12, "armF": 22, "elbowF": -8, "weaponF": 10}, "e": "out_quad"},
+	{"t": 0.34, "p": {"torso": -25, "spine": -10, "head": 16, "twist": 2, "hips": 4, "rootX": -12, "rootY": 11, "squash": -0.1, "armF": 18, "elbowF": -6, "weaponF": 6}, "e": "in_out_sine"},
+	{"t": 0.62, "p": {"torso": 11, "spine": 8, "head": -9, "twist": -2, "rootX": 5, "rootY": 7, "squash": -0.09, "armF": -7, "elbowF": 5, "weaponF": -6}, "e": "in_out_quad"},
+	{"t": 1.0, "p": {}, "e": "in_out_sine"},
+], {"lag": {"head": 0.06}})
+## Turning: the nozzle is swung round low with both arms and the weight of it takes him along; the hose comes after.
+static var M_TURN: Array = Rig.clip(Player.ZERO, [
+	{"t": 0.0, "p": {"torso": 14, "spine": 14, "head": -12, "twist": -10, "hips": -3, "rootY": 9, "squash": -0.13, "armF": -26, "elbowF": 10, "weaponF": -22}},
+	{"t": 0.34, "p": {"torso": 17, "spine": 6, "head": -14, "twist": 2, "rootY": 8, "squash": -0.09, "armF": 6, "elbowF": -6, "weaponF": 4}, "e": "in_out_quad"},
+	{"t": 0.66, "p": {"torso": -10, "spine": -8, "head": 8, "twist": 7, "hips": 2, "rootY": 1, "squash": 0.05, "armF": 15, "elbowF": -8, "weaponF": 14}, "e": "out_quad"},
+	{"t": 1.0, "p": {}, "e": "in_out_sine"},
+], {"lag": {"head": 0.07}})
+
+## Struck from the front: the nozzle flies up and takes his arms along, one boot leaves the floor; he goes down hard on
+## the back leg, the nozzle slams down across his knees, and he gets up behind it.
+static var M_HURT_B: Array = _clip([
+	_k(0.0, [15, -4, 152], {"torso": -27, "spine": -30, "head": -20, "twist": -6, "legF": 48, "kneeF": 60, "legB": -12, "kneeB": 6, "rootX": -7, "squash": 0.07, "headSq": 0.09}),
+	_k(0.2, [13, -9, 164], {"torso": -33, "spine": -34, "head": -28, "twist": -7, "legF": 57, "kneeF": 58, "legB": -10, "kneeB": 12, "rootX": -10, "squash": 0.04, "headSq": 0.04}, "out_quad"),
+	_k(0.48, [21, 26, 62], {"torso": 15, "spine": 20, "head": -4, "twist": 4, "legF": 58, "kneeF": 40, "legB": -18, "kneeB": 74, "rootX": -7, "squash": -0.22, "headSq": -0.08}, "in_quad"),
+	_k(0.66, [20, 26, 66], {"torso": 13, "spine": 18, "head": -14, "twist": 3, "legF": 54, "kneeF": 38, "legB": -18, "kneeB": 66, "rootX": -6, "squash": -0.16}, "out_quad"),
+	_k(0.86, [20, 21, 84], {"torso": 3, "spine": 1, "head": -6, "twist": 1, "legF": 34, "kneeF": 20, "legB": -23, "kneeB": 18, "rootX": 0, "squash": 0.03}, "in_out_quad"),
+	_k(1.0, N0, {}, "in_out_sine"),
+], {"lag": {"head": 0.05}})
+## Struck from behind: he is folded over the nozzle, its mouth hits the floor and holds him up like a crutch; he pushes
+## himself off it.
+static var M_HURT_F: Array = _clip([
+	_k(0.0, [22, 8, 116], {"torso": 22, "spine": -34, "head": -34, "twist": 6, "legF": 26, "kneeF": 20, "legB": -34, "kneeB": 66, "rootX": 6, "squash": 0.07, "headSq": 0.09}),
+	_k(0.2, [24, 14, 96], {"torso": 32, "spine": -30, "head": -38, "twist": 6, "legF": 36, "kneeF": 34, "legB": -40, "kneeB": 58, "rootX": 10, "squash": 0.03}, "out_quad"),
+	_k(0.46, [20, 27, 18], {"torso": 52, "spine": 24, "head": -16, "twist": 4, "legF": 56, "kneeF": 58, "legB": -44, "kneeB": 6, "rootX": 9, "squash": -0.18, "headSq": -0.07}, "in_quad"),
+	_k(0.68, [19, 27, 14], {"torso": 47, "spine": 21, "head": -22, "twist": 4, "legF": 53, "kneeF": 54, "legB": -42, "kneeB": 6, "rootX": 8, "squash": -0.13}, "out_quad"),
+	_k(0.86, [20, 23, 62], {"torso": 12, "spine": 7, "head": -10, "twist": 1, "legF": 32, "kneeF": 24, "legB": -26, "kneeB": 8, "rootX": 2, "squash": 0.03}, "in_out_quad"),
+	_k(1.0, N0, {}, "in_out_sine"),
+], {"lag": {"head": 0.05}})
+
+## The opening: the last heavy step into his place, the hose hauled off the shoulder; he opens it, it coughs once up
+## into the air and kicks, he leans on it, and shuts it.
+const OP_BOOT := 0.15
+const OP_COUGH := 0.52
+static var C_OPEN: Array = _clip([
+	_k(0.0, [13, 17, 50], {"torso": 12, "spine": 6, "head": -9, "twist": 5, "squash": 0.02, "legF": 62, "kneeF": 62, "legB": -20, "kneeB": 4}),
+	_k(OP_BOOT, [15, 23, 44], {"torso": 15, "spine": 13, "head": 4, "twist": 3, "squash": -0.15, "rootX": 2, "legF": 44, "kneeF": 40, "legB": -30, "kneeB": 20}, "in_quad"),
+	_k(0.27, [15, 17, 56], {"torso": 3, "spine": 1, "head": -5, "twist": 0, "squash": 0.03, "legF": 31, "kneeF": 14, "legB": -25, "kneeB": 5}, "out_quad"),
+	_k(0.42, [6, 26, 74], {"torso": 17, "spine": 13, "head": -7, "twist": 6, "squash": -0.15, "rootX": 3, "legF": 45, "kneeF": 52, "legB": -30, "kneeB": 20}, "in_out_quad"),
+	_k(OP_COUGH, [27, 4, 128], {"torso": -11, "spine": -9, "head": 0, "twist": -2, "hips": 3, "squash": 0.03, "rootX": -5, "legF": 43, "kneeF": 8, "legB": -18, "kneeB": 26}, "in_cubic"),
+	_k(0.59, [21, 1, 140], {"torso": -20, "spine": -14, "head": 6, "twist": -4, "hips": 4, "squash": -0.05, "rootX": -12, "legF": 45, "kneeF": 2, "legB": -9, "kneeB": 50}, "out_quad"),
+	_k(0.74, [25, 14, 104], {"torso": 12, "spine": 7, "head": -8, "twist": 2, "squash": -0.09, "rootX": 3, "legF": 42, "kneeF": 38, "legB": -30, "kneeB": 8}, "in_out_quad"),
+	_k(1.0, N0, {}, "in_out_sine"),
+], {"lag": {"head": 0.03}})
+
+## The win: the free fist on the hip, the nozzle held out and turned over; he knocks it once, and one last drop falls.
+const W_UP := 0.31
+const W_KNOCK := 0.45
+const W_LAND := 0.68
+static var C_WIN: Array = _clip([
+	_k(0.0, N0, {}),
+	_k(0.15, [7, 28, 96], {"torso": 15, "spine": 13, "head": -5, "twist": 6, "squash": -0.14, "rootX": 1, "legF": 37, "kneeF": 42, "legB": -27, "kneeB": 24}, "out_quad"),
+	_k(W_UP, [36, 4, 6], {"torso": -11, "spine": -8, "head": 14, "twist": -4, "hips": 4, "squash": 0.06, "rootX": 3, "legF": 24, "kneeF": 0, "legB": -17, "kneeB": 2}, "in_out_cubic"),
+	_k(0.39, [36, -3, -9], {"torso": -14, "spine": -10, "head": 16, "twist": -5, "hips": 4, "squash": 0.08, "rootX": 2, "legF": 24, "kneeF": 0, "legB": -16, "kneeB": 0}, "in_out_sine"),
+	_k(W_KNOCK, [36, 9, 9], {"torso": -7, "spine": -5, "head": 15, "twist": -3, "hips": 4, "squash": -0.03, "rootX": 4, "legF": 26, "kneeF": 9, "legB": -18, "kneeB": 8}, "in_cubic"),
+	_k(0.55, [36, 4, 4], {"torso": -10, "spine": -8, "head": 19, "twist": -4, "hips": 4, "squash": 0.03, "rootX": 3, "legF": 24, "kneeF": 2, "legB": -17, "kneeB": 2}, "out_back"),
+	_k(0.73, [36, 4, 5], {"torso": -11, "spine": -8, "head": 22, "twist": -4, "hips": 4, "squash": 0.04, "rootX": 3, "legF": 24, "kneeF": 1, "legB": -17, "kneeB": 2}, "in_out_sine"),
+	_k(0.88, [20, 25, 56], {"torso": 9, "spine": 7, "head": -4, "twist": 2, "squash": -0.07, "rootX": 1, "legF": 31, "kneeF": 26, "legB": -25, "kneeB": 13}, "in_out_quad"),
+	_k(1.0, N0, {}, "out_quad"),
+], {"lag": {"head": 0.03}})
 
 ## 1. The short burst: the nozzle drawn back to the hip, thrown forward with the whole body behind it, and the
 ## kick of the water lifts its mouth.
@@ -257,6 +340,11 @@ var _grown: float = 0.0
 # the hose hangs on a loose spring behind his steps
 var _slack: Vector2 = Vector2.ZERO
 var _slack_v: Vector2 = Vector2.ZERO
+var _vx: float = 0.0                 # his speed forward and the way he faced on the tick before
+var _faced: int = 1
+var _haul: float = 0.0               # 1 = the hose lies over his shoulder (the run), 0 = it runs past his hip
+var _step: float = 0.0               # the bounce his steps give the hose, px
+var _jolt: float = 0.0               # 1 = a bump of water comes through the hose while he stands
 # the arm the drawing borrows for a moment (_hold)
 var _was_el: Vector2 = Vector2.ZERO
 var _was_ha: Vector2 = Vector2.ZERO
@@ -285,6 +373,8 @@ func _init() -> void:
 	engage_range = 205.0
 	stance = STANCE_F
 	run_style = RUN_F
+	moves = {&"start": [M_START, 0.27], &"stop": [M_STOP, 0.5], &"turn": [M_TURN, 0.33], &"hurt_b": M_HURT_B, &"hurt_f": M_HURT_F}
+	handling = {"kick": 0.5, "accel": 0.8, "stop": 1.1}
 	awaken_name = "소방대장"
 	awaken_title = "소방관 각성"
 	awaken_tagline = "두 줄로 쏴서 물줄기가 굵어지고, 물대포 끝에 둘레로 물이 터진다."
@@ -343,32 +433,118 @@ func update(p: Player, dt: float) -> void:
 	if _awake() and _grown < 1.0:
 		_grown = minf(1.0, _grown + dt / 0.26)
 	_look_after(p)
-	var pull := Vector2(-p.vel.x * float(p.facing), -absf(p.vel.y) * 0.5) * 0.045
-	_slack_v += ((pull - _slack) * 120.0 - _slack_v * 11.0) * dt
-	_slack = (_slack + _slack_v * dt).limit_length(18.0)
+	# the hose: every change of speed throws it, and it is dragged along behind
+	var vx := p.vel.x * float(p.facing)
+	if p.facing != _faced:
+		_faced = p.facing
+		_slack = Vector2(9.0, -6.0)           # he has turned: it is still on the other side, and swings round
+		_vx = vx
+	_slack_v += Vector2(clampf(_vx - vx, -260.0, 260.0) * 0.62, 0.0)
+	_vx = vx
+	var going := p.vel.length() > 90.0 and not p.acting()
+	_haul = move_toward(_haul, 1.0 if going else 0.0, dt / (0.16 if going else 0.12))
+	var pull := Vector2(-vx, -absf(p.vel.y) * 0.5) * 0.03 + Vector2(-0.4, 1.0) * (_step if going else 0.0) - Vector2(7.0, 3.0) * _jolt
+	_slack_v += ((pull - _slack) * 150.0 - _slack_v * 12.0) * dt
+	_slack = (_slack + _slack_v * dt).limit_length(19.0)
+	_jolt = 0.0
 
 
-## The nozzle breathes with him; now and then he shakes the last drops out of it.
-func idle_pose(_p: Player, out: PackedFloat32Array, time: float) -> void:
+const JOLT := 4.4                     # s between two bumps in the hose
+
+
+## Wide and heavy on both boots, the weight going slowly from one to the other. Every few seconds a bump of water comes
+## through the hose: the nozzle kicks, he is pushed back, leans on it and has it again.
+func idle_pose(p: Player, out: PackedFloat32Array, time: float) -> void:
 	Rig.idle(out, stance, time, 1.0)
-	var y := N0[1] + 0.6 * sin(time * 2.1 + 0.6)
-	var deg := N0[2] + 1.6 * sin(time * 2.1)
-	var x := N0[0]
-	var u := fposmod(time + 2.0, 5.2) / 0.7
-	if u < 1.0:
-		var k := sin(u * PI)
-		deg -= 16.0 * k - 7.0 * sin(u * TAU * 2.0) * (1.0 - u)
-		x += 2.5 * k
-		out[Rig.TORSO] += 3.0 * k
-		out[Rig.HEAD] += 3.0 * k
+	var sway := sin(time * 1.15)
+	var x := N0[0] + 0.5 * sway
+	var y := N0[1] + 0.8 * sin(time * 2.1 + 0.6)
+	var deg := N0[2] + 1.8 * sin(time * 2.1)
+	var dx := 2.6 * sway
+	var dy := 1.8 + 0.8 * sin(time * 2.1 - 0.5)
+	out[Rig.TORSO] += 1.6 * sway
+	out[Rig.HEAD] -= 1.8 * sin(time * 1.15 - 0.7)
+	var u := fposmod(time + 2.4, JOLT) / 0.95
+	if u < 1.0 and (p == null or p.stop_frac() < 0.0):
+		var hit := smoothstep(0.0, 0.10, u) * (1.0 - smoothstep(0.16, 0.42, u))         # it kicks
+		var push := smoothstep(0.22, 0.46, u) * (1.0 - smoothstep(0.58, 1.0, u))        # he leans on it
+		var shiver := sin(u * 46.0) * hit
+		x += -8.0 * hit + 6.0 * push
+		y += -5.0 * hit + 2.0 * push
+		deg += 24.0 * hit - 11.0 * push + 5.0 * shiver
+		dx += -8.0 * hit + 5.0 * push
+		dy += 2.0 * hit + 4.4 * push
+		out[Rig.TORSO] += -13.0 * hit + 11.0 * push
+		out[Rig.SPINE] += -7.0 * hit + 5.0 * push
+		out[Rig.HEAD] += 7.0 * hit - 9.0 * push
+		out[Rig.SQUASH] -= 0.05 * push
+		_jolt = smoothstep(0.0, 0.05, u) * (1.0 - smoothstep(0.08, 0.2, u))
+	Rig.plant(out, STANCE_F, dx, dy)
 	_hands(out, x, y, deg)
 
 
-## Held close and a little lower on the run, riding the steps a beat late.
+## One boot over two steps: 0 it comes down flat, BOOT_ON it leaves the floor. In the air it hangs behind for a moment,
+## is lifted high with the knee, goes out too far and is set down hard.
+static func _boot(out: PackedFloat32Array, front: bool, u: float, mid: float, hip: float) -> void:
+	var way := RUN_PX * BOOT_ON
+	var x := 0.5 - u / BOOT_ON
+	var up := 0.0
+	if u > BOOT_ON:
+		var q := (u - BOOT_ON) / (1.0 - BOOT_ON)
+		x = -0.5 + smoothstep(0.0, 0.86, q) * 1.13 - 0.13 * smoothstep(0.84, 1.0, q)
+		up = 22.0 * sin(pow(q, 1.15) * PI) + 3.0 * sin(q * TAU)
+	else:
+		up = 2.6 * smoothstep(BOOT_ON * 0.72, BOOT_ON, u) * (1.0 - smoothstep(BOOT_ON * 0.98, BOOT_ON, u))
+	Rig.leg_ik(out, front, mid + way * x + (-out[Rig.HIPS] if front else out[Rig.HIPS]), hip - maxf(up, 0.0))
+
+
+## A heavy trot: he falls from one boot onto the other, the knees take it, the shoulders roll, and the hose over his
+## shoulder tugs at him once every step.
 func run_pose(_p: Player, out: PackedFloat32Array, phase: float) -> void:
-	Rig.run(out, stance, phase, run_style)
-	var s2 := sin(phase * 2.0 - 0.7)
-	_hands(out, N0[0] - 1.0, N0[1] - 3.0 + s2 * 1.7, 74.0 + s2 * 4.0)
+	Rig.copy(out, stance)
+	var c := phase / TAU
+	var u := c - floorf(c)
+	var w := u * 2.0 - floorf(u * 2.0)                            # one step: 0 = a boot comes down
+	var high := -cos((w - 0.30) * TAU)                            # -1 the knees take him, +1 he is off the floor
+	var roll := sin((u - 0.05) * TAU)                             # over the one side, over the other
+	var tug := sin((w - 0.12) * TAU)
+	var hip := 34.4 + 5.6 * high
+	out[Rig.HIPS] = 4.0 * roll
+	_boot(out, true, u, 2.5, hip)
+	_boot(out, false, fposmod(c + 0.5, 1.0), 2.5, hip)
+	out[Rig.ROOT_Y] = Rig.STAND_H - hip
+	out[Rig.AIR] = 1.0
+	out[Rig.TORSO] = 27.0 - 7.0 * high + 4.4 * roll
+	out[Rig.SPINE] = 11.0 - 6.4 * tug
+	out[Rig.HEAD] = -24.0 + 7.0 * sin((w - 0.42) * TAU) - 3.0 * roll
+	out[Rig.TWIST] = 8.0 * roll
+	out[Rig.SQUASH] = 0.045 * high - 0.025
+	_step = 4.5 * high
+	_hands(out, N_RUN[0] - 1.6 * tug + 1.6 * roll, N_RUN[1] + 2.4 * sin((w - 0.46) * TAU), N_RUN[2] + 7.0 * sin((w - 0.55) * TAU) + 4.0 * roll)
+
+
+func open_clip() -> Dictionary:
+	return open_move(&"fireman_open", C_OPEN, 0.98, {"events": [{"t": OP_BOOT, "fn": _open_boot}, {"t": OP_COUGH, "fn": _open_cough}]})
+
+
+func _open_boot(p: Player) -> void:
+	Sfx.play(&"jump_land", 0.35, 0.8)
+	_fx_feet(p, -12.0, 30.0, true)
+
+
+func _open_cough(p: Player) -> void:
+	Sfx.play(&"thrust", 0.35, 1.2)
+	_slack_v += Vector2(-150.0, -90.0)
+	_fx_cough(p)
+
+
+func win_clip() -> Dictionary:
+	return win(&"fireman_win", C_WIN, 0.76, [W_UP, 0.74], {"events": [{"t": W_KNOCK, "fn": _win_knock}]})
+
+
+func _win_knock(_p: Player) -> void:
+	Sfx.play(&"hit_light", 0.3, 1.5)
+	_slack_v += Vector2(0.0, 120.0)
 
 
 func card_lines() -> Array[String]:
@@ -664,6 +840,7 @@ func _hold_tick(p: Player, src: StringName, mult: float, far: float, r: float, l
 		Sfx.play(&"hit_light", 0.45, 0.8)
 	if _ticks % 3 == 1:
 		Sfx.play(&"thrust", 0.4, 0.6)
+		_fx_wet(p.position + p.aim * far, 58.0)
 
 
 ## The stick turns the jet. With the thumb off it, it drifts after whoever is closest to its line.
@@ -988,8 +1165,8 @@ func _nozzle_dir(j: Rig.Joints) -> Vector2:
 
 
 ## The back hand on the nozzle, on the very frame that is drawn (unless the skill of a sub job has it). Given
-## back in draw_front: the pose itself is not touched.
-func _hold(j: Rig.Joints) -> void:
+## back in draw_front: the pose itself is not touched. `off` 0..1 = that hand lets go and is put on the hip.
+func _hold(j: Rig.Joints, off: float = 0.0) -> void:
 	_was_el = j.p[Rig.J_EL_B]
 	_was_ha = j.p[Rig.J_HA_B]
 	_was_bow = j.bow[1]
@@ -1007,15 +1184,29 @@ func _hold(j: Rig.Joints) -> void:
 	var dist := maxf(v.length(), 1.0)
 	l = maxf(l, dist * 0.5)
 	var al := acos(clampf(dist / (2.0 * l), -1.0, 1.0))
-	j.p[Rig.J_EL_B] = sh + (v / dist).rotated(al) * l
+	var el := sh + (v / dist).rotated(al) * l
+	if off > 0.0:
+		var hip := j.p[Rig.J_HIP] + Vector2(-5.0, -5.0) * j.s
+		var q := hip - sh
+		var far := maxf(q.length(), 1.0)
+		var l2 := maxf(17.0 * j.s, far * 0.5)
+		el = el.lerp(sh + (q / far).rotated(acos(clampf(far / (2.0 * l2), -1.0, 1.0))) * l2, off)
+		to = to.lerp(hip, off)
+	j.p[Rig.J_EL_B] = el
 	j.p[Rig.J_HA_B] = to
 	j.bow[1] = 0.0
 
 
 func draw_back(ci: CanvasItem, j: Rig.Joints) -> void:
-	_hold(j)
+	var f := win_frac(ci)
+	_hold(j, smoothstep(0.13, W_UP, f) * (1.0 - smoothstep(0.76, 0.93, f)) if f > 0.0 else 0.0)
 	var h := j.hand(true)
-	Look.hose(ci, h + _dir * Look.REAR * j.s, _dir, j.p[Rig.J_HIP] + Vector2(-3.0, -3.0) * j.s, _slack if _is_hero(j) else Vector2.ZERO, j.s)
+	var hero := _is_hero(j)
+	var haul := smoothstep(0.0, 1.0, _haul) if hero else 0.0
+	var o := open_frac(ci)
+	if o >= 0.0:
+		haul = 1.0 - smoothstep(0.17, 0.36, o)
+	Look.hose(ci, h + _dir * Look.REAR * j.s, _dir, j.p[Rig.J_HIP] + Vector2(-3.0, -3.0) * j.s, j.p[Rig.J_SH], _slack if hero else Vector2.ZERO, haul, j.s)
 
 
 func draw_front(ci: CanvasItem, j: Rig.Joints) -> void:
@@ -1025,6 +1216,21 @@ func draw_front(ci: CanvasItem, j: Rig.Joints) -> void:
 	j.p[Rig.J_HA_B] = _was_ha
 	j.bow[1] = _was_bow
 	Look.helmet(ci, j, g)
+	var f := win_frac(ci)
+	if f > W_KNOCK:
+		_draw_last_drop(ci, j, f)
+
+
+## The last drop lets go of the mouth, falls and is a tiny crown on the floor.
+func _draw_last_drop(ci: CanvasItem, j: Rig.Joints, f: float) -> void:
+	if f > W_LAND + 0.12:
+		return
+	var from := j.hand(true) + _dir * (Look.MOUTH + 3.0) * j.s
+	if f < W_LAND:
+		var u := (f - W_KNOCK) / (W_LAND - W_KNOCK)
+		Brush.put(ci, A_DROP, 0, 0, Vector2(from.x, lerpf(from.y, -6.0 * j.s, u * u)), Vector2.RIGHT, 13.0 * j.s * (0.7 + 0.3 * minf(1.0, u * 4.0)), Pal.FIREMAN)
+	else:
+		Brush.put(ci, A_DROP, 1, 0, Vector2(from.x, -9.0 * j.s), Vector2.RIGHT, 13.0 * j.s, Pal.FIREMAN)
 
 
 ## 0 = the plain gear, 1 = the chief's; a spring past 1 while it grows.
@@ -1050,8 +1256,23 @@ func draw_accessory(ci: CanvasItem, j: Rig.Joints) -> void:
 
 const FLY := 44.0                 # px above the ground at which water that flies along it is drawn
 
+# the drawings (tools/fx/jobs/fireman.py)
+static var A_START := Brush.art(&"fireman", &"start")
+static var A_STOP := Brush.art(&"fireman", &"stop")
+static var A_JET := Brush.art(&"fireman", &"jet")
+static var A_END := Brush.art(&"fireman", &"end")
+static var A_SPURT := Brush.art(&"fireman", &"spurt")
+static var A_SWEEP := Brush.art(&"fireman", &"sweep")
+static var A_SLAM := Brush.art(&"fireman", &"slam")
+static var A_PART := Brush.art(&"fireman", &"part")
+static var A_WAVE := Brush.art(&"fireman", &"wave")
+static var A_DROPS := Brush.art(&"fireman", &"drops")
+static var A_DROP := Brush.art(&"fireman", &"drop")
+static var A_WET := Brush.art(&"fireman", &"wet")
+
 static var _w := PackedVector2Array()
-static var _w2 := PackedVector2Array()
+static var _len := PackedFloat32Array()
+static var _in := PackedFloat32Array()
 
 
 ## The mouth of the nozzle in the world, as it is drawn on this frame.
@@ -1069,53 +1290,33 @@ static func _end_of(p: Player, far: float) -> Vector2:
 	return p.position + p.aim * far + Vector2(0.0, -FLY)
 
 
-## A drop: a short smooth stroke along its flight, gone before it lands.
-static func _drop(ci: CanvasItem, at: Vector2, way: Vector2, r: float, col: Color) -> void:
-	if r > 0.8:
-		Ink.taper(ci, at - way * r * 2.2, at, r * 0.7, r * 2.0, col)
+## His boots in the wet: it is kicked out behind them, or (`dug`) pushed up in front of them. `ahead` = px in front of him.
+func _fx_feet(p: Player, ahead: float, r: float, dug: bool = false) -> void:
+	var way := float(p.facing)
+	G.fx.play(A_STOP if dug else A_START, p.position + Vector2(way * ahead, 1.0), Vector2(way, 0.0), r, 0.2, {"col": Pal.FIREMAN, "under": true, "flip": way < 0.0})
 
 
-## One spurt: the front runs out, the tail leaves the nozzle and follows it. `thick` = the big one.
+## One spurt. It is all there on its first drawing (whoever it reaches is hit on that very frame); then its tail leaves
+## the nozzle, it breaks up and what is left of it flies on. `thick` = the big one.
 func _fx_spurt(p: Player, far: float, w: float, life: float, thick: bool = false) -> void:
 	var st := PackedVector2Array([_mouth(p), _end_of(p, far)])
 	var aim := p.aim
-	var n := Vector2(-aim.y, aim.x)
 	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
-		if t < 0.45 and is_instance_valid(p) and p.acting():
+		if t < 0.4 and is_instance_valid(p) and p.acting():
 			st[0] = _mouth(p)
-		_draw_spurt(ci, st[0], st[1], n, w, t, thick), life)
+		_draw_spurt(ci, st[0], st[1], w, t, thick), life, true)
+	_fx_wet(p.position + aim * far * 0.86, 40.0 if thick else 30.0)
 	if thick:
 		G.fx.kick(-aim, 5.0)
-		G.fx.dust(p.position - Vector2(30.0 * signf(aim.x), 0.0), 2, 80.0)
+		_fx_feet(p, -26.0, 32.0)
 
 
-static func _draw_spurt(ci: CanvasItem, from: Vector2, to: Vector2, n: Vector2, w: float, t: float, thick: bool) -> void:
-	var front := 1.0 - pow(1.0 - minf(1.0, (t + 0.12) / 0.36), 2.0)
-	var back := pow(clampf((t - (0.5 if thick else 0.38)) / (0.5 if thick else 0.58), 0.0, 1.0), 1.5)
-	var d := (to - from).normalized()
-	if back < 0.98:
-		var a := from.lerp(to, back)
-		var b := from.lerp(to, front)
-		var k := 1.0 - 0.55 * back
-		Ink.bow(ci, a, (a + b) * 0.5 + n * w * 0.10, b, w * 0.42 * k, Pal.FIREMAN_B, w * k)
-		# two strokes of the deeper blue run along inside it
-		var c := from.lerp(to, minf(1.0, back + 0.10 * front))
-		var e := from.lerp(to, front * 0.94)
-		if (e - c).dot(d) > 6.0:
-			Ink.bow(ci, c - n * w * 0.12, (c + e) * 0.5 - n * w * 0.20, e - n * w * 0.24, w * 0.10 * k, Pal.FIREMAN, w * 0.26 * k)
-			c = from.lerp(to, minf(1.0, back + 0.34 * front))
-			e = from.lerp(to, front)
-			Ink.bow(ci, c + n * w * 0.14, (c + e) * 0.5 + n * w * 0.24, e + n * w * 0.24, w * 0.08 * k, Pal.FIREMAN, w * 0.20 * k)
-	# the end of it bursts into a few drops
-	var u := clampf((t - 0.22) / 0.78, 0.0, 1.0)
-	if u > 0.0:
-		var many := 7 if thick else 5
-		for i in many:
-			var side := (float(i) - float(many - 1) * 0.5) / float(many - 1) * 2.0
-			var way := (d + n * side * 0.9).normalized()
-			var gone := 1.0 - (1.0 - u) * (1.0 - u)
-			var at := to + way * w * (0.3 + (1.7 + 0.5 * cos(float(i) * 2.3)) * gone) + Vector2(0.0, 16.0 * u * u)
-			_drop(ci, at, way, w * 0.17 * (1.0 - u) * (1.0 + 0.4 * sin(float(i) * 4.1)), Pal.FIREMAN if i % 2 == 0 else Pal.FIREMAN_B)
+static func _draw_spurt(ci: CanvasItem, from: Vector2, to: Vector2, w: float, t: float, thick: bool) -> void:
+	var d := to - from
+	var f := 0 if t < 0.24 else (1 if t < 0.5 else (2 if t < 0.78 else 3))
+	var front := minf(1.0, 0.8 + t * 1.6)
+	var gone := clampf((t - 0.24) / 0.76, 0.0, 1.0)
+	Brush.line(ci, A_SPURT, f, 1 if thick else 0, from + d * 0.16 * gone, from + d * (front + 0.10 * gone), w * (2.15 if thick else 2.35), Pal.FIREMAN)
 
 
 ## The sweep: the stream swings round with the nozzle and the water it has left behind trails after it.
@@ -1127,7 +1328,7 @@ func _fx_sweep(p: Player, far: float) -> void:
 	var wide := _wide()
 	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
 		if is_instance_valid(p):
-			_draw_sweep(ci, p.position + Vector2(0.0, -FLY), _mouth(p), base, side, far, wide, t, minf(run, 0.55)), life)
+			_draw_sweep(ci, p.position + Vector2(0.0, -FLY), _mouth(p), base, side, far, wide, t, minf(run, 0.55)), life, true)
 
 
 # how long the water of the sweep flies and how long it hangs at the end of its way (shares of the drawing)
@@ -1144,213 +1345,202 @@ static func _sweep_at(c: Vector2, mouth: Vector2, base: float, turn: float, far:
 	return mouth.lerp(c + Vector2(cos(a), sin(a)) * far, q)
 
 
+## The page is laid along that stream: its smooth edge outward, the torn one toward him. It bends hard in one place
+## and hardly at all in another, so a rough walk along it first measures its OUTER edge: the points of the real one lie
+## evenly on that (evenly in time they would leave long straight facets just where it bends).
 static func _draw_sweep(ci: CanvasItem, c: Vector2, mouth: Vector2, base: float, side: float, far: float, wide: float, t: float, run: float) -> void:
-	const N := 12
-	if _w.size() < N:
+	const N := 40
+	const ROUGH := 14
+	if _w.size() != N:
 		_w.resize(N)
+	if _len.size() != ROUGH:
+		_len.resize(ROUGH)
 	var turn := side * deg_to_rad(B2_HALF)
-	var now := t + 0.10                       # on its first frame it is out of the nozzle already
+	var now := t + 0.14                       # on its first frame it is out of the nozzle already
 	var young := maxf(0.0, now - run)
 	var old := minf(now, SWEEP_FLY + SWEEP_HANG)
-	# the broad stream, and the two deeper ones inside and outside it
-	for line in 3:
-		var out := far * (0.90 if line == 0 else (0.78 if line == 1 else 1.03))
-		var w := (30.0 if line == 0 else (8.0 if line == 1 else 9.0)) * wide
-		var from := maxf(young, 0.03 if line == 1 else 0.0) if line < 2 else maxf(young, SWEEP_FLY * 0.8)
-		var last := old - (0.0 if line == 0 else 0.05)
-		var bend := clampf(SWEEP_FLY, from, maxf(from, last))
-		if bend - from > 0.01:
-			for i in N:
-				_w[i] = _sweep_at(c, mouth, base, turn, out, now, run, lerpf(from, bend, float(i) / float(N - 1)))
-			var w0 := w * lerpf(0.34, 1.0, clampf(from / SWEEP_FLY, 0.0, 1.0)) if line < 2 else w * 0.2
-			Ink.path(ci, _w, w0, Pal.FIREMAN_B if line == 0 else Pal.FIREMAN, w * lerpf(0.34, 1.0, clampf(bend / SWEEP_FLY, 0.0, 1.0)), N)
-		if last - bend > 0.01:
-			for i in N:
-				_w[i] = _sweep_at(c, mouth, base, turn, out, now, run, lerpf(bend, last, float(i) / float(N - 1)))
-			var k := 1.0 - clampf((bend - SWEEP_FLY) / SWEEP_HANG, 0.0, 1.0)
-			Ink.path(ci, _w, w * k, Pal.FIREMAN_B if line == 0 else Pal.FIREMAN, w * maxf(0.04, k - (last - bend) / SWEEP_HANG), N)
-	# drops fly on from the end of its reach, one after the other
-	for i in 7:
-		var at := (float(i) + 0.4) / 7.0
-		var v := (now - run * at - SWEEP_FLY * 0.8) / 0.34
-		if v <= 0.0 or v >= 1.0:
-			continue
-		var a := base - turn * cos(PI * at)
-		var way := Vector2(cos(a), sin(a))
-		_drop(ci, c + way * (far * 1.06 + (30.0 + 12.0 * sin(float(i) * 2.2)) * v) + Vector2(0.0, 14.0 * v * v), way, 4.8 * wide * (1.0 - v), Pal.FIREMAN if i % 2 == 0 else Pal.FIREMAN_B)
+	if old - young < 0.02:
+		return
+	var a := Vector2.ZERO
+	var way := Vector2.ZERO
+	var all := 0.0
+	for i in ROUGH:
+		var b := _sweep_at(c, mouth, base, turn, far * 0.96, now, run, lerpf(old, young, float(i) / float(ROUGH - 1)))
+		if i > 0:
+			var d := b - a
+			all += d.length() + (absf(way.angle_to(d)) * 60.0 * wide if i > 1 else 0.0)
+			way = d
+		_len[i] = all
+		a = b
+	var k := 0
+	for i in N:
+		var l := all * float(i) / float(N - 1)
+		while k < ROUGH - 2 and _len[k + 1] < l:
+			k += 1
+		var u := (float(k) + clampf((l - _len[k]) / maxf(_len[k + 1] - _len[k], 0.01), 0.0, 1.0)) / float(ROUGH - 1)
+		_w[i] = _sweep_at(c, mouth, base, turn, far * 0.96, now, run, lerpf(old, young, u))
+	var f := 0 if t < 0.34 else (1 if t < 0.6 else (2 if t < 0.82 else 3))
+	# laid by hand: where it bends tighter than it is wide, its inner edge would run backwards and tear into teeth. Water in a
+	# bend is thin on the inside: there the inner edge comes in close, and it opens again slowly on both sides of it.
+	var half := 43.0 * wide
+	if _in.size() != N:
+		_in.resize(N)
+	for i in N:
+		_in[i] = half
+		if i > 0 and i < N - 1:
+			var d0 := _w[i] - _w[i - 1]
+			var d1 := _w[i + 1] - _w[i]
+			var bend := d0.angle_to(d1) * side
+			if bend > 0.02:
+				_in[i] = minf(half, 0.42 * (d0.length() + d1.length()) * 0.5 / bend)
+	for i in range(1, N):
+		_in[i] = minf(_in[i], _in[i - 1] + 0.42 * _w[i].distance_to(_w[i - 1]))
+	for i in range(N - 2, -1, -1):
+		_in[i] = minf(_in[i], _in[i + 1] + 0.42 * _w[i].distance_to(_w[i + 1]))
+	Brush._open(A_SWEEP, f, 0, Pal.FIREMAN, Brush.PLAIN)
+	for i in N:
+		var tg := (_w[mini(i + 1, N - 1)] - _w[maxi(i - 1, 0)]).normalized()
+		var nr := Vector2(tg.y, -tg.x) * side
+		Brush._to(ci, _w[i] + nr * half, _w[i] - nr * _in[i], float(i) / float(N - 1), i == 0)
 
 
-## The held jet. It asks the hero on every drawing whether it still runs, so it cannot outlive him.
+## The held jet. It asks the hero on every drawing whether it still runs, so it cannot outlive him. Three drawings of the
+## same water take turns, its far end lags behind the nozzle when he turns, and where it ends it bursts.
 func _fx_hold(p: Player, far: float, w: float) -> void:
-	var st := PackedFloat32Array([G.t, -1.0])      # when it began, when it stopped
-	var at := PackedVector2Array([_mouth(p), _end_of(p, far)])
-	var aim := PackedVector2Array([p.aim])
+	var st := PackedFloat32Array([G.t, -1.0, G.t])      # when it began, when it stopped, when the end of it was last moved
+	var at := PackedVector2Array([_mouth(p), _end_of(p, far), _end_of(p, far)])
 	G.fx.custom(func(ci: CanvasItem, _t: float) -> void:
 		if st[1] < 0.0:
 			if is_instance_valid(p) and _jet_runs(p):
-				aim[0] = p.aim
 				at[0] = _mouth(p)
 				at[1] = _end_of(p, far)
+				at[2] = at[2].lerp(at[1], 1.0 - exp(-(G.t - st[2]) * 15.0))
+				st[2] = G.t
 			else:
 				st[1] = G.t
-		var back := 0.0 if st[1] < 0.0 else (G.t - st[1]) / 0.13
+		var back := 0.0 if st[1] < 0.0 else (G.t - st[1]) / 0.17
 		if back < 1.0:
-			_draw_hold(ci, at[0], at[1], w, minf(1.0, (G.t - st[0] + 0.02) / 0.11), back, G.t), 2.4, true)
+			_draw_hold(ci, at[0], at[1], at[2], w, minf(1.0, (G.t - st[0] + 0.03) / 0.10), back, G.t), 2.4, true)
 	G.fx.kick(-p.aim, 6.0)
-	G.fx.dust(p.position - Vector2(34.0 * float(p.facing), 0.0), 2, 90.0)
+	_fx_feet(p, -30.0, 36.0)
+	_fx_feet(p, 30.0, 32.0, true)
 
 
-static func _draw_hold(ci: CanvasItem, from: Vector2, to: Vector2, w: float, front: float, back: float, time: float) -> void:
-	const N := 30
-	if _w.size() < N:
+## `end` is where it is meant to go, `lag` where the far end of it still is.
+static func _draw_hold(ci: CanvasItem, from: Vector2, end: Vector2, lag: Vector2, w: float, front: float, back: float, time: float) -> void:
+	const N := 9
+	if _w.size() != N:
 		_w.resize(N)
-	if _w2.size() < N:
-		_w2.resize(N)
-	var d := (to - from).normalized()
-	var n := Vector2(-d.y, d.x)
-	var far := from.distance_to(to)
+	var d := end - from
+	var n := Vector2(-d.y, d.x).normalized()
+	var f := int(time * 12.0)
+	if back > 0.0:
+		# he has shut it: what is still in the air flies on and breaks up
+		Brush.line(ci, A_SPURT, clampi(1 + int(back * 3.0), 1, 3), 1, from + d * 0.25 * back, end + d * 0.08 * back, w * 2.1, Pal.FIREMAN)
+		return
 	for i in N:
-		var u := lerpf(back, front, float(i) / float(N - 1))
-		var half := w * 0.5 * lerpf(0.34, 1.0, minf(1.0, u * 2.6)) * (1.0 - 0.4 * back)
-		if back > 0.0:
-			half *= sqrt(clampf((u - back) / 0.22, 0.0, 1.0))      # once it is off the nozzle it runs out round and thin
-		var o := from + d * far * u
-		_w[i] = o + n * half * (1.0 + 0.07 * sin(u * 17.0 - time * 46.0))
-		_w2[i] = o - n * half * (1.0 + 0.07 * sin(u * 14.0 - time * 41.0 + 2.0))
-	for i in N - 1:
-		Ink.quad(ci, _w[i], _w[i + 1], _w2[i + 1], _w2[i], Pal.FIREMAN_B)
-	Ink.path(ci, _w, 2.4, Pal.FIREMAN_B, -1.0, N)
-	Ink.path(ci, _w2, 2.4, Pal.FIREMAN_B, -1.0, N)
-	# deeper strokes run along inside it
-	for i in 6:
-		var u0 := fposmod(time * 2.7 + float(i) * 0.377, 1.0)
-		var a := maxf(u0 - 0.13, back)
-		var b := minf(u0 + 0.07, front)
-		if b - a < 0.05:
-			continue
-		var lat := n * w * 0.62 * (float((i * 5) % 6) / 5.0 - 0.5) * minf(1.0, 0.3 + b * 2.2)
-		Ink.taper(ci, from + d * far * a + lat, from + d * far * b + lat, w * 0.05, w * 0.17, Pal.FIREMAN)
-	# its end: tongues and drops
-	var end := from + d * far * front
-	for i in 3:
-		var side := float(i - 1)
-		var way := (d + n * side * (0.55 + 0.12 * sin(time * 33.0 + float(i)))).normalized()
-		var l := w * (0.75 + 0.22 * sin(time * 39.0 + float(i) * 2.1)) * (1.0 - back)
-		Ink.taper(ci, end + n * side * w * 0.26, end + n * side * w * 0.26 + way * l, w * 0.44, w * 0.12, Pal.FIREMAN_B)
-	for i in 6:
-		var v := fposmod(time * 4.2 + float(i) * 0.41, 1.0)
-		var way := (d + n * (float(i) - 2.5) * 0.42).normalized()
-		_drop(ci, end + way * w * (0.5 + 1.5 * v) + Vector2(0.0, 18.0 * v * v), way, w * 0.12 * (1.0 - v) * (1.0 - back), Pal.FIREMAN if i % 2 == 0 else Pal.FIREMAN_B)
+		var u := float(i) / float(N - 1)
+		_w[i] = from + d * u * front + (lag - end) * u * u * front + n * 3.2 * u * sin(u * 5.5 - time * 27.0)
+	Brush.lay(ci, A_JET, f % 3, 0, _w, w * 1.7, Pal.FIREMAN)
+	Brush.put(ci, A_END, (f + 1) % 3, 0, _w[N - 1], (_w[N - 1] - _w[N - 2]).normalized(), w * (1.12 + 0.05 * sin(time * 31.0)), Pal.FIREMAN)
 
 
-## A ring of water thrown out round `at`, lying on the ground.
+## Where it comes down the floor is wet: an outline, gone again in a moment.
+func _fx_wet(at: Vector2, r: float) -> void:
+	G.fx.play(A_WET, at, Vector2.RIGHT, r, 0.5, {"col": Pal.FIREMAN, "ground": true})
+
+
+## A wall of water thrown out round `at`, along the floor.
 func _fx_ring(at: Vector2, r: float, life: float = 0.34) -> void:
-	G.fx.custom(func(ci: CanvasItem, t: float) -> void: _draw_ring(ci, at, r, t), life, true)
+	_fx_wave(at, r * 0.35, r * 1.04, life)
+	for i in 3:
+		_fx_wet(at + Vector2(r * (0.5 + 0.08 * float(i)), 0.0).rotated(0.7 + 2.3 * float(i)) * Vector2(1.0, 0.7), 34.0 + 7.0 * float(i))
 	G.fx.shake(0.3)
 
 
-static func _draw_ring(ci: CanvasItem, c: Vector2, r: float, t: float) -> void:
-	const N := 14
-	const PARTS := 6
-	if _w.size() < N:
-		_w.resize(N)
-	var k := 1.0 - pow(1.0 - minf(1.0, (t + 0.12) / 0.8), 2.4)
-	var torn := clampf((t - 0.30) / 0.70, 0.0, 1.0)      # it tears into six pieces that shrink
-	for line in 2:
-		var rr := r * k * (0.90 if line == 0 else 1.0) + 10.0 * line
-		var w := (minf(r * 0.20, 46.0) if line == 0 else minf(r * 0.055, 12.0)) * (1.0 - 0.45 * t)
-		for s in PARTS:
-			var mid := TAU * (float(s) + 0.35 * line + 0.16 * sin(float(s) * 2.3)) / float(PARTS)
-			var half := TAU / float(PARTS) * lerpf(0.66, 0.06, torn)
-			for i in N:
-				var a := mid + half * (2.0 * float(i) / float(N - 1) - 1.0)
-				_w[i] = c + Vector2(cos(a), sin(a) * 0.74) * rr * (1.0 + 0.018 * sin(a * 5.0 + 1.0))
-			Ink.path(ci, _w, w * (1.0 - 0.75 * torn), Pal.FIREMAN_B if line == 0 else Pal.FIREMAN, w, N)
-	if t < 0.06:
-		return
-	for i in 12:
-		var a := TAU * (float(i) + 0.3 * sin(float(i) * 2.7)) / 12.0
-		var way := Vector2(cos(a), sin(a) * 0.74)
-		_drop(ci, c + way * (r * (k + 0.24 * t) + 36.0) + Vector2(0.0, -12.0 * sin(minf(1.0, t * 1.2) * PI)), way, minf(r * 0.045, 11.0) * (1.0 - t), Pal.FIREMAN if i % 3 != 0 else Pal.FIREMAN_B)
+func _fx_wave(at: Vector2, r0: float, r1: float, life: float) -> void:
+	G.fx.custom(func(ci: CanvasItem, t: float) -> void: _draw_ring(ci, at, r0, r1, t), life, true)
 
 
-## Water breaking on a body: tongues that bend round it on both sides and run out behind it.
+static func _draw_ring(ci: CanvasItem, c: Vector2, r0: float, r1: float, t: float) -> void:
+	var out := r1 > r0
+	var r := lerpf(r0, r1, 1.0 - pow(1.0 - minf(1.0, t / 0.85), 2.2))
+	var f := (0 if t < 0.32 else (1 if t < 0.6 else (2 if t < 0.82 else 3))) if out else (3 if t < 0.4 else 2)
+	var w := clampf(maxf(r0, r1) * 0.42, 40.0, 104.0) * (0.72 + 0.28 * minf(1.0, r / maxf(r1, 1.0)))
+	var n := clampi(roundi(TAU * r * 0.85 / (w * 3.4)), 3, 8)           # as many lengths of it as go round
+	for i in n:
+		# not all of them alike: their ends do not meet at even steps
+		var a0 := TAU * (float(i) + 0.12 * sin(float(i) * 2.9)) / float(n) + 0.5
+		var a1 := TAU * (float(i + 1) + (0.12 * sin(float(i + 1) * 2.9) if i + 1 < n else 0.0)) / float(n) + 0.5
+		Brush.arc(ci, A_WAVE, f, 0, c, r * (1.0 + 0.035 * sin(float(i) * 4.3)), a0, a1, w, Pal.FIREMAN, 0.7)
+
+
+## Water breaking on a body: it parts, bends round it on both sides and does not meet again behind it.
 func _fx_splash(e: Enemy, dir: Vector2, size: float) -> void:
 	var d := dir.normalized()
-	var at := e.chest() - d * e.radius * 0.5
-	var n := Vector2(-d.y, d.x)
-	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
-		var head := 0.55 + 0.75 * (1.0 - (1.0 - t) * (1.0 - t))
-		var tail := 1.25 * pow(t, 1.4)
-		for i in 6:
-			var side := 1.0 if i % 2 == 0 else -1.0
-			var row := float(i >> 1)
-			var way := (n * side * (1.0 - 0.18 * row) + d * (row * 0.75 - 0.55)).normalized() * size * (0.85 + 0.25 * row)
-			var push := d * size * 0.32
-			Ink.bow(ci, at + way * tail + push * tail * tail, at + way * lerpf(tail, head, 0.55) + push * 0.1, at + way * head + push * head * head,
-				size * 0.10, Pal.FIREMAN_B if i < 4 else Pal.FIREMAN, size * (0.34 - 0.07 * row) * (1.0 - 0.6 * t)), 0.17)
+	G.fx.play(A_PART, e.chest(), d, maxf(size * 1.5, e.radius * 1.7), 0.17, {"col": Pal.FIREMAN, "flip": e.position.x < G.player.position.x})
 
 
-## Somebody is driven into a wall or into somebody else: the water splashes back off him.
+## Somebody is driven into a wall or into somebody else: the water bursts against it and climbs both ways.
 func _fx_slam(e: Enemy, dir: Vector2, wall: bool) -> void:
-	var at := e.position + dir * e.radius * 0.7 + Vector2(0.0, -e.body_h * 0.42)
-	var size := 46.0 if wall else 34.0
-	var spread := 0.66 if wall else 0.52      # off a wall it goes out along the wall as well
+	var at := e.position + dir * e.radius * 0.9 + Vector2(0.0, -e.body_h * 0.42)
 	Sfx.play(&"hit_medium", 0.55, 0.8)
 	G.fx.kick(dir, 3.5 if wall else 2.0)
-	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
-		var k := 1.0 - (1.0 - t) * (1.0 - t)
-		for i in 5:
-			var side := float(i) - 2.0
-			var way := (-dir).rotated(side * spread)
-			var far := size * (0.60 + 0.75 * k) * (1.0 if i % 2 == 0 else 0.8)
-			var from := at + way * size * (0.12 + 1.0 * k * k)
-			var to := at + way * far + dir * size * 0.14 * absf(side) * k
-			if (to - from).dot(way) > 2.0:
-				Ink.bow(ci, from, (from + to) * 0.5 + way * 2.0, to, 2.0, Pal.FIREMAN if i % 2 == 1 else Pal.FIREMAN_B, size * 0.30 * (1.0 - 0.7 * t)), 0.2)
+	G.fx.play(A_SLAM, at, dir, 58.0 if wall else 42.0, 0.24, {"col": Pal.FIREMAN, "under": true, "flip": dir.x < 0.0})
+	_fx_wet(e.position, 44.0 if wall else 32.0)
 
 
 func _fx_wipe(at: Vector2) -> void:
 	Sfx.play(&"hit_light", 0.4, 1.4)
-	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
-		for i in 5:
-			var way := Vector2.from_angle(TAU * float(i) / 5.0 + 0.4)
-			_drop(ci, at + way * (8.0 + 22.0 * t), way, 4.6 * (1.0 - t), Pal.FIREMAN if i % 2 == 0 else Pal.FIREMAN_B), 0.2)
+	G.fx.play(A_DROPS, at, Vector2.RIGHT.rotated(G.rng_fx.randf() * TAU), 25.0, 0.22, {"col": Pal.FIREMAN})
+
+
+## The opening: it coughs a little water up into the air.
+func _fx_cough(p: Player) -> void:
+	var a := _mouth(p)
+	var d := _nozzle_dir(p.j) * Vector2(float(p.facing), 1.0)
+	G.fx.play_line(A_SPURT, a - d * 4.0, a + d * 74.0, 44.0 if p.facing > 0 else -44.0, 0.26, {"col": Pal.FIREMAN, "hand": 0, "under": true})
 
 
 func _fx_cine_begin(p: Player) -> void:
 	G.fx.dim(0.6)
 	G.fx.letterbox(true)
 	G.fx.base_zoom = 1.25
-	G.fx.ring(p.position, 160.0, 24.0, 0.25, Pal.FIREMAN, 5.0)
+	_fx_wave(p.position, 176.0, 78.0, 0.28)                    # what there is of it comes running to him
 
 
 func _fx_cine_plant(p: Player) -> void:
-	G.fx.dust(p.position - Vector2(34.0 * float(p.facing), 0.0), 2, 90.0)
+	_fx_feet(p, 24.0, 40.0, true)
+	_fx_feet(p, -22.0, 34.0)
 	G.fx.shake(0.3)
 
 
 func _fx_cine_grow(p: Player) -> void:
-	G.fx.sparks(_mouth(p), Vector2(float(p.facing), 0.0), 7, Pal.FIREMAN, 320.0, 1.1, 0.24, 4.0)
-	G.fx.sparks(p.to_world(p.j.p[Rig.J_HEAD]) + Vector2(0.0, -26.0), Vector2.UP, 7, Pal.FIREMAN, 380.0, 1.4, 0.24, 4.0)
+	var a := _mouth(p)
+	var d := Vector2(float(p.facing), 0.0)
+	G.fx.play_line(A_SPURT, a - d * 4.0, a + d * 96.0, 46.0 if p.facing > 0 else -46.0, 0.30, {"col": Pal.FIREMAN, "hand": 0, "under": true})
+	G.fx.play(A_DROPS, p.to_world(p.j.p[Rig.J_HEAD]) + Vector2(0.0, -46.0), Vector2.UP, 22.0, 0.26, {"col": Pal.FIREMAN, "under": true})
 
 
-## Both nozzles straight up: a column of water that thins out at its top.
+## Both nozzles straight up: a column of water that stands, opens at its top and lets go.
 func _fx_cine_up(p: Player) -> void:
 	G.fx.custom(func(ci: CanvasItem, t: float) -> void:
 		if not is_instance_valid(p):
 			return
 		var a := _mouth(p)
+		var end := a + Vector2(0.0, -330.0)
 		var back := clampf((t - 0.72) / 0.28, 0.0, 1.0)
 		if back < 1.0:
-			_draw_hold(ci, a, a + Vector2(0.0, -330.0), 50.0, minf(1.0, (t + 0.05) / 0.3), back, G.t), 0.40)
+			_draw_hold(ci, a, end, end + Vector2(9.0 * sin(G.t * 13.0), 0.0), 50.0, minf(1.0, (t + 0.08) / 0.24), back, G.t), 0.44, true)
 	G.fx.kick(Vector2.DOWN, 7.0)
+	_fx_feet(p, 22.0, 40.0, true)
 
 
 func _fx_cine_ring(p: Player) -> void:
 	G.fx.base_zoom = 1.0
 	_fx_ring(p.position, 460.0, 0.5)
-	_fx_ring(p.position, 230.0, 0.36)
+	_fx_feet(p, 26.0, 44.0, true)
+	_fx_feet(p, -24.0, 40.0)
 	G.fx.kick(Vector2.DOWN, 12.0)
 	G.fx.shake(0.9)
 	G.fx.flash(Pal.LIGHT, 0.4, 0.2)

@@ -105,20 +105,22 @@ static func _one(ci: CanvasItem, h: Vector2, bx: Vector2, by: Vector2, lw: float
 
 
 ## The hose: from the back of the nozzle past his side into one round loop behind him, and up to his belt.
-## `slack` moves the loop.
+## `slack` moves the loop. `haul` 0..1: it is thrown over the shoulder instead (`sh` = the base of the neck) and the
+## loop drags further back.
 const LOOP: Array[Vector2] = [Vector2(-14.0, -12.0), Vector2(-27.0, -3.0), Vector2(-26.0, 13.0), Vector2(-12.0, 14.0)]
+const OVER: Array[Vector2] = [Vector2(-6.0, -8.5), Vector2(-31.0, -10.0), Vector2(-39.0, 14.0), Vector2(-17.0, 19.0)]     # (the first one from the shoulder)
 const HOSE_N := 25
 
 
-static func hose(ci: CanvasItem, from: Vector2, d: Vector2, hip: Vector2, slack: Vector2, s: float) -> void:
+static func hose(ci: CanvasItem, from: Vector2, d: Vector2, hip: Vector2, sh: Vector2, slack: Vector2, haul: float, s: float) -> void:
 	if _pts.size() < HOSE_N:
 		_pts.resize(HOSE_N)
 	var before := from + d * 20.0 * s
 	var p0 := from
-	var p1 := hip + LOOP[0] * s
-	var p2 := hip + (LOOP[1] + slack) * s
-	var p3 := hip + (LOOP[2] + slack * 1.4) * s
-	var p4 := hip + (LOOP[3] + slack * 0.6) * s
+	var p1 := (hip + LOOP[0] * s).lerp(sh + OVER[0] * s, haul)
+	var p2 := hip + (LOOP[1].lerp(OVER[1], haul) + slack) * s
+	var p3 := hip + (LOOP[2].lerp(OVER[2], haul) + slack * 1.4) * s
+	var p4 := hip + (LOOP[3].lerp(OVER[3], haul) + slack * 0.6) * s
 	var n := 0
 	for k in 5:
 		for i in 5:
