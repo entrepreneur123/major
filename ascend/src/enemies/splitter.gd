@@ -62,7 +62,6 @@ func think(dt: float) -> void:
 		&"flat":
 			if st >= FLAT_TIME:
 				set_state(&"idle")
-	_anim(dt)
 
 
 ## The circle fired (hit or miss): the body is now flat on the ground.
@@ -120,37 +119,39 @@ func on_death(h: Hit) -> void:
 
 # ======== LOOK ========
 # Everything below is presentation. Figure space: origin at the feet, +x = facing, y down.
-# Three brothers in one body (tools/fx/foes/f_splitter.py) who have never once looked the same way:
-#   creeping   each pulls his own way, so it sways; the tall one looks back and sulks, the little one worries about the sky,
-#              the fat one grins at the hero
-#   swell      for once they agree: puffed up, three mouths wide open and red, all three glaring at the hero
-#   flat       one pancake, three tongues, all eyes shut - until they gather themselves up again
+# Three brothers in one body (tools/fx/foes/f_splitter.py) who have never once wanted the same thing. No legs: what they are on they
+# have to pull after them.
+#   creeping   the fat one throws himself ahead and lands on his belly, then the other two are dragged up behind him: at every moment
+#              one end of them lies still on the floor. One pull for every PULL px of it (up and down the page they heave the lot)
+#   standing   one of them has an idea and tugs, the others look at him, he is hauled back; the tall one sulks, the little one jumps up to
+#              see something, the fat one wants to get at the hero
+#   turning    heads together, up in one heap, and down on the other side
+#   swell      for once they agree: heads in, and then a gulp, and another, and another; three mouths wide open and red
+#   flat       one pancake, three tongues. The fat one is up first, then the tall one, and the little one pops up last
 
 static var A_BODY := Brush.art(&"foes", &"splitter")
+static var A_CREEP := Brush.art(&"foes", &"splitter_creep")      # 0 the fat one has thrown himself ahead, 1 all in a heap
 static var A_SWELL := Brush.art(&"foes", &"splitter_swell")
 static var A_FLAT := Brush.art(&"foes", &"splitter_flat")
-const UP_AGAIN := 0.68            # this share of FLAT_TIME it lies there as a pancake; then it gathers itself up
+static var A_UP := Brush.art(&"foes", &"splitter_up")
+const PULL := 36.0
+const LIE := 0.6                 # this share of FLAT_TIME they lie there as a pancake ...
+const HALF := 0.79               # ... and until here only the fat one is up
+# how far the drawings go to the back and to the front, px: in a heap, as they stand, at full stretch
+static var REACH := PackedFloat32Array([-35.0, 42.0, -39.0, 46.0, -42.0, 54.0])
 # their eyes (px on the drawing): x, y, gap, radius
 static var EYES := PackedFloat32Array([-27.5, -49.0, 9.6, 4.4, 3.6, -26.5, 9.0, 4.0, 31.5, -33.0, 11.4, 5.2])
+static var EYES_REACH := PackedFloat32Array([-33.3, -47.2, 9.6, 4.4, 4.5, -22.4, 9.0, 4.0, 37.8, -29.6, 11.4, 5.2])
+static var EYES_HEAP := PackedFloat32Array([-20.0, -50.6, 9.6, 4.4, 5.2, -32.6, 8.6, 4.0, 28.8, -34.8, 11.0, 5.2])
 static var EYES_SWELL := PackedFloat32Array([-28.5, -48.0, 11.0, 5.0, 3.4, -34.0, 9.0, 4.2, 32.0, -38.5, 12.0, 5.4])
 static var EYES_FLAT := PackedFloat32Array([-41.4, -16.0, 9.0, 4.0, 0.9, -13.4, 8.4, 3.6, 40.5, -15.2, 9.0, 4.0])
+static var EYES_UP := PackedFloat32Array([-34.2, -17.8, 9.0, 4.0, 0.0, -15.6, 8.4, 3.6, 35.6, -24.0, 11.0, 4.8])
+static var HEADS := PackedVector2Array([Vector2(-1.0, -0.35), Vector2(0.0, -0.2), Vector2(1.0, 0.1)])      # roughly where each of them is, for the others
 
-## Per-frame squash & stretch for the attack states (idle wobble is drawn in draw_body so hit pops
-## stay visible).
-func _anim(_dt: float) -> void:
-	match state:
-		&"swell":
-			var f := clampf(st / SWELL_TIME, 0.0, 1.0)
-			var shiver := sin(G.t * (18.0 + 30.0 * f)) * 0.04 * f
-			squash = Vector2(1.0 + 0.22 * f + shiver, 1.0 + 0.34 * f - shiver)
-		&"flat":
-			# splat across the whole circle (the pancake is a drawing), then slowly gather itself up again
-			var u := clampf(st / FLAT_TIME, 0.0, 1.0)
-			if u < UP_AGAIN:
-				squash = Kit.stretch(-0.28 * Kit.spring(st, 4.0, 8.0))
-			else:
-				var k := Mx.ease(Mx.E.OUT_QUAD, (u - UP_AGAIN) / (1.0 - UP_AGAIN))
-				squash = Vector2(lerpf(1.42, 1.02, k), lerpf(0.52, 0.96, k))
+var _seen: float = -1.0
+var _ln: float = 0.0             # their heads, blown over by a blow (a lean on a spring)
+var _lv: float = 0.0
+var _hurt: bool = false
 
 
 ## The swell starts: the gel pulls its mass in before the slam.
@@ -161,7 +162,7 @@ func _fx_swell() -> void:
 
 ## The strike frame: the body splats flat across the warned circle.
 func _fx_slam(landed: bool) -> void:
-	squash = Vector2(1.18, 0.72)      # the impact pose must already show on the (hit-stopped) strike frame
+	pop_squash(1.18, 0.72)            # the impact pose must already show on the (hit-stopped) strike frame
 	G.fx.ring(position, 24.0, SLAM_R + 6.0, 0.2, Pal.DARK, 7.0, 1.0)
 	G.fx.ink_burst(position + Vector2(0.0, -10.0), 8, Pal.ENEMY, 300.0, 6.0, 0.4)
 	G.fx.dust(position, 8, 170.0)
@@ -181,26 +182,170 @@ func _fx_split(n: int) -> void:
 func draw_body() -> void:
 	Kit.begin(self)
 	var live := dying_t < 0.0 and not preview
-	var lean := Kit.recoil(self, 0.22)
-	if live and state == &"flat" and st < FLAT_TIME * UP_AGAIN:
-		Kit.pic(self, A_FLAT, 0, 0, Vector2.ZERO, Vector2.ONE, lean)
-		for i in 3:
-			_eyes(EYES_FLAT, i, Kit.Eye.BALL, Vector2.ZERO, Kit.SHUT if Kit.mood != Kit.OUCH else Kit.OUCH)
-		return
-	if live and state == &"swell":
-		Kit.pic(self, A_SWELL, 0, 0, Vector2.ZERO, Vector2.ONE, lean, 0.0, Pal.DANGER)
-		for i in 3:
-			_eyes(EYES_SWELL, i, Kit.Eye.BALL, Kit.look, Kit.AUTO)
-		return
-	# each pulls his own way: it sways, and sags towards the one who is winning
-	var tug := sin(Kit.t * 2.1 + _wob) + 0.6 * sin(Kit.t * 3.7 + _wob * 2.0)
-	var wob := 0.045 * sin(G.t * 3.1 + _wob) if dying_t < 0.0 else 0.0
-	Kit.pic(self, A_BODY, 0, Kit.boil(2, 3.0), Vector2(tug * 1.4, 0.0), Vector2(1.0 + wob, 1.0 - wob), lean + tug * 0.05)
-	# the tall one looks back (and only steals a glance), the little one at the sky, the fat one at the hero
+	var dt := clampf(G.t - _seen, 0.0, 0.05)
+	_seen = G.t
+	if Kit.hurt and not _hurt and live:
+		_lv += clampf(hurt_dir.x, -1.0, 1.0) * float(facing) * 3.4
+	_hurt = Kit.hurt
+	for i in 2:
+		_lv += (_ln * -240.0 - _lv * 7.5) * dt * 0.5
+		_ln = clampf(_ln + _lv * dt * 0.5, -0.3, 0.3)
+	if live and stun_t > 0.0 and state != &"swell":
+		_dizzy()
+	elif live and state == &"swell":
+		_swell()
+	elif live and state == &"flat":
+		_flat()
+	else:
+		_stand(live)
+
+
+## 0 … 1 … 0 once in a pull, and how far they are along in it.
+func _pull() -> float:
+	var p := fposmod(mo.px / PULL, 1.0)
+	return p if mo.dir.x * float(facing) >= 0.0 else 1.0 - p
+
+
+## How far ahead of (+) or behind the spot they stand on they are, in px: they move by heaves, and lie still between two.
+func _heave() -> float:
+	var p := fposmod(mo.px / PULL, 1.0)
+	return PULL * (smoothstep(0.05, 0.6, p) - p)
+
+
+func _stand(live: bool) -> void:
+	var go := smoothstep(0.1, 0.7, mo.gait) if live else 0.0
+	var clock := Kit.t + _wob
+	var act := Kit.breathe(0.02, 2.6)
+	var base := Vector2.ZERO
+	var lean := _ln
+	var rot := 0.0
+	var pose := 1                     # 0 in a heap, 1 as they stand, 2 stretched
+	# an idea: one of them tugs
+	var len := 2.5 + 0.9 * fposmod(Kit.phase, 1.0)
+	var q := fposmod(clock, len)
+	var one := (int(clock / len) * 7 + seed_id) % 3
+	var k := 0.0
+	if live and go < 1.0 and stagger_t <= 0.0:
+		k = Mx.ease(Mx.E.OUT_BACK, (q - 0.4) / 0.2) * (1.0 - smoothstep(1.5, 1.62, q)) * (1.0 - go)
+		var back := Kit.spring(q - 1.62, 2.5, 5.5) * (1.0 - go) if q > 1.62 else 0.0      # (and is hauled back)
+		match one:
+			0:
+				lean += -0.12 * k - 0.05 * back
+				base.x -= 9.0 * k
+				rot -= 0.03 * k
+				if k > 0.5:
+					pose = 2
+			1:
+				act *= Kit.stretch(0.07 * k - 0.05 * back)
+				if k > 0.5:
+					pose = 0
+			2:
+				lean += 0.07 * k + 0.05 * back
+				base.x += 4.0 * k
+				if k > 0.5:
+					pose = 2
+	if go > 0.0:
+		var side := go * absf(mo.dir.x)
+		var p := _pull()
+		var tri := 1.0 - absf(2.0 * p - 1.0)
+		if side > 0.35:
+			pose = 0 if tri < 0.33 else (1 if tri < 0.67 else 2)
+		var s := lerpf(1.0, lerpf(0.94, 1.12, tri), side)
+		# the end that lies on the floor stays where it is while the other one goes
+		var edge := (-36.0 - 18.0 * tri - REACH[pose * 2] * s) if p < 0.5 else (36.0 + 18.0 * tri - REACH[pose * 2 + 1] * s)
+		base.x += edge * side
+		act *= Vector2(s, 1.0 + (1.0 - s) * 0.7)
+		rot -= 0.05 * sin(p * TAU) * side
+		lean += 0.085 * sin(p * TAU - 0.5) * side
+		# up and down the page: all of them in one heave, long and then flat
+		var tall := go * absf(mo.dir.y)
+		base.y += _heave() * mo.dir.y * 0.75 * tall
+		act *= Kit.stretch(0.13 * sin((fposmod(mo.px / PULL, 1.0) - 0.04) * TAU) * tall * tall)
+	# turning round: heads together, up they rear in one heap, and down on the other side (three heads are never as thin as a sheet)
+	var fw := absf(face_w())
+	if live and fw < 0.99:
+		var up := 1.0 - fw
+		pose = 0
+		act.x *= maxf(0.7 / fw, 1.0)
+		act.y *= 1.0 + 0.16 * up
+		base.x *= fw
+		lean -= 0.1 * up
+		Kit.free = true
+	var tab := EYES
+	if pose == 1:
+		Kit.pic(self, A_BODY, 0, Kit.boil(2, 3.0), base, act, lean, rot)
+	else:
+		Kit.pic(self, A_CREEP, 1 if pose == 0 else 0, 0, base, act, lean, rot)
+		tab = EYES_HEAP if pose == 0 else EYES_REACH
+	Kit.free = false
+	var shut := Kit.SHUT if live and fw < 0.6 and Kit.mood != Kit.OUCH else Kit.AUTO      # (they blink on the way round)
+	# the tall one looks back (and only steals a glance), the little one at the sky, the fat one at the hero; and when one of them
+	# is about to do something, the other two have seen it coming
 	var glance := live and fposmod(Kit.t * 0.31 + Kit.phase, 1.0) > 0.84
-	_eyes(EYES, 0, Kit.Eye.SLEEPY, Kit.look if glance else Vector2(-1.0, 0.1), Kit.AUTO)
-	_eyes(EYES, 1, Kit.Eye.WIDE, Vector2(0.35, -0.9).rotated(0.5 * sin(Kit.t * 1.3 + _wob)), Kit.AUTO)
-	_eyes(EYES, 2, Kit.Eye.BALL, Kit.look, Kit.AUTO)
+	var stare := live and go < 0.4 and q > 0.2 and q < 1.75
+	_eyes(tab, 0, Kit.Eye.SLEEPY, HEADS[one] - HEADS[0] if stare and one != 0 else (Kit.look if glance else Vector2(-1.0, 0.1)), shut)
+	_eyes(tab, 1, Kit.Eye.WIDE, HEADS[one] - HEADS[1] if stare and one != 1 else Vector2(0.35, -0.9).rotated(0.5 * sin(Kit.t * 1.3 + _wob)), shut)
+	_eyes(tab, 2, Kit.Eye.BALL, (HEADS[one] - HEADS[2]) * 0.8 if stare and one != 2 else Kit.look, shut)
+
+
+## Heads in; and then they fill up, gulp by gulp, until there is no more room, and rise to come down.
+func _swell() -> void:
+	var f := clampf(st / SWELL_TIME, 0.0, 1.0)
+	# (they are still being pulled along while they do it)
+	var base := Vector2(mo.dir.x * float(facing), mo.dir.y) * (_heave() * 0.55 * smoothstep(0.1, 0.6, mo.gait))
+	var lean := _ln
+	if f < 0.2:
+		var u := f / 0.2
+		Kit.pic(self, A_CREEP, 1, 0, base, Kit.crouch(u, 0.24), lean)
+		for i in 3:
+			_eyes(EYES_HEAP, i, Kit.Eye.BALL, Kit.look, Kit.AUTO)
+		return
+	var g := (f - 0.2) / 0.8 * 3.0
+	var n := minf(floorf(g), 2.0)
+	var k := (n + Mx.ease(Mx.E.OUT_BACK, (g - n) * 1.5)) / 3.0
+	var full := smoothstep(0.55, 1.0, f)
+	var tremble := sin(st * 78.0) * 0.022 * full
+	var rise := smoothstep(0.88, 1.0, f)
+	lean += 0.05 * (1.0 - clampf((g - n) * 2.0, 0.0, 1.0)) * (1.0 if int(n) % 2 == 0 else -1.0)
+	base.y -= 6.0 * rise
+	base.x += tremble * 40.0
+	Kit.pic(self, A_SWELL, 0, 0, base, Vector2(0.92 + 0.3 * k + tremble - 0.05 * rise, 0.86 + 0.44 * k - tremble + 0.1 * rise), lean, 0.0, Pal.DANGER)
+	for i in 3:
+		_eyes(EYES_SWELL, i, Kit.Eye.BALL, Kit.look, Kit.AUTO)
+
+
+## Splat. Then up again, one brother after the other.
+func _flat() -> void:
+	var u := clampf(st / FLAT_TIME, 0.0, 1.0)
+	var shut := Kit.SHUT if Kit.mood != Kit.OUCH else Kit.OUCH
+	if u < LIE:
+		# (wider than it can be, back, and once more; somebody tries whether it still hurts)
+		var twitch := maxf(0.0, sin(clampf((u - 0.4) / 0.16, 0.0, 1.0) * PI))
+		Kit.pic(self, A_FLAT, 0, 0, Vector2.ZERO, Kit.stretch(-0.09 * Kit.spring(st, 3.4, 6.0) + 0.1 * twitch), _ln)
+		for i in 3:
+			_eyes(EYES_FLAT, i, Kit.Eye.BALL, Vector2.ZERO, shut)
+	elif u < HALF:
+		var t := st - LIE * FLAT_TIME
+		Kit.pic(self, A_UP, 0, 0, Vector2.ZERO, Kit.stretch(-0.2 * Kit.spring(t, 3.6, 9.0)), _ln - 0.06 * Kit.spring(t, 3.0, 8.0))
+		_eyes(EYES_UP, 0, Kit.Eye.BALL, Vector2.ZERO, shut)
+		_eyes(EYES_UP, 1, Kit.Eye.BALL, Vector2.ZERO, shut)
+		_eyes(EYES_UP, 2, Kit.Eye.SLEEPY, Kit.look, Kit.AUTO)
+	else:
+		var t := st - HALF * FLAT_TIME
+		var last := u > 0.9
+		Kit.pic(self, A_CREEP if last else A_BODY, 1 if last else 0, 0, Vector2.ZERO, Kit.stretch(-0.2 * Kit.spring(t, 3.2, 8.0)), _ln + 0.07 * Kit.spring(t, 2.6, 7.0))
+		var tab := EYES_HEAP if last else EYES
+		_eyes(tab, 0, Kit.Eye.SLEEPY, Vector2(-1.0, 0.1), Kit.AUTO)
+		_eyes(tab, 1, Kit.Eye.WIDE, Vector2(0.3, -0.9), Kit.AUTO if last else shut)
+		_eyes(tab, 2, Kit.Eye.BALL, Kit.look, Kit.AUTO)
+
+
+## Stunned: each of them sinks a different way, and there is only one body to do it with.
+func _dizzy() -> void:
+	var a := Kit.t * 3.4 + _wob
+	Kit.pic(self, A_BODY, 0, Kit.boil(2, 3.0), Vector2(3.0 * sin(a), 0.0), Kit.crouch(1.0, 0.17) * Kit.stretch(0.03 * sin(a * 2.0)), _ln + 0.13 * sin(a), 0.03 * cos(a))
+	for i in 3:
+		_eyes(EYES, i, Kit.Eye.BALL, Vector2.ZERO, Kit.AUTO)
 
 
 ## The eyes of brother `i`, looking along `dir`. (Kit.eyes_on has one look for a whole body: it is lent out and put back.)

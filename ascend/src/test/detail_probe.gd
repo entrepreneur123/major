@@ -117,6 +117,7 @@ func _walk_hand() -> void:
 			_bad.append("reading a card took it")
 	var all := 0
 	if G.args.has("detail-all"):
+		_check_limits()
 		var every: Array = []
 		for id in _all_ids(G.player):
 			if not id.begins_with("awaken"):
@@ -134,6 +135,38 @@ func _walk_hand() -> void:
 	items_n = items.size() + all
 	print("DETAIL_WALK host=hand job=%s canvas=%s cards=%d all=%d %s" % [G.player.job.id, s.canvas(), items.size(), all,
 		"ok" if _bad.is_empty() else "FAIL (%d)" % _bad.size()])
+
+
+## Every card of the game, of every job, has a row of limits (an empty one = looked at, has none), no row is left of a card
+## that is gone, and every line is a finished one.
+func _check_limits() -> void:
+	var want := {}
+	for c: Dictionary in Deck.cards():
+		want["stat:%s" % c.id] = true
+	for pr: Dictionary in Prisms.LIST:
+		want["prism:%s" % pr.id] = true
+	for jid: StringName in JobDB.playable():
+		var job := JobDB.create(jid)
+		want["job:%s" % jid] = true
+		for tr: Dictionary in job.traits():
+			want["trait:%s:%s" % [jid, tr.id]] = true
+		for lg: Dictionary in job.legacies():
+			want["legacy:%s:%s" % [jid, lg.id]] = true
+		var forms := job.awaken_forms()
+		for f: Dictionary in forms:
+			want["awaken:%s:%s" % [jid, f.id]] = true
+		if forms.is_empty():
+			want["awaken:%s" % jid] = true
+	for key: String in want:
+		if not CardLimits.known(key):
+			_bad.append("no row of limits for %s" % key)
+		for s: String in CardLimits.of(key):
+			if s.strip_edges() == "" or s.contains("{") or s.ends_with("."):
+				_bad.append("limit of %s: '%s' is not a finished line" % [key, s])
+	for key2: String in CardLimits.TEXT:
+		if not want.has(key2):
+			_bad.append("limits of a card that does not exist: %s" % key2)
+	print("DETAIL_LIMITS cards=%d lines=%d" % [want.size(), CardLimits.TEXT.values().reduce(func(a: int, b: Array) -> int: return a + b.size(), 0)])
 
 
 ## With --detail-quit (check_all.sh): the line every check ends with, and the end.

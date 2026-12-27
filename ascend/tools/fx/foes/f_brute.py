@@ -1,6 +1,7 @@
 """큰형님: the big brother. A white shirt over a mountain, a tie that gave up half way down, trousers, two tiny legs, a flat-top one could
-land on, black glasses, a toothpick. Body, head, sleeve, forearm and leg are drawings of their own: the game swings them. The middle
-tone is his trousers - and his fist, which the game paints white, and red when he means it."""
+land on, black glasses, a toothpick. Body, tie, head, sleeve, forearm and leg are drawings of their own: the game swings them (and the
+tie goes across his chest when he turns). The middle tone is his trousers - and his fist, which the game paints white, and red when he
+means it."""
 from foebase import *
 
 
@@ -11,16 +12,21 @@ def torso(f, v):
     # trousers, high over the belly
     form(p, [(-42, -8), (-20, -3), (4, -1.6), (30, -4), (49.4, -11), (46, 10), (36, 25), (8, 27), (1, 18), (-6, 27), (-31, 25), (-39, 10)], GRY, LINE, (0, 4, 6, 7, 8, 9, 10))
     ln(p, [(-42, -9), (-20, -3.6), (4, -2.2), (30, -4.6), (49.6, -11.4)], 6.4, head=.02, tail=.02)
-    form(p, [(9, -8.4), (19.6, -9.4), (20.4, .6), (9.8, 1.6)], WHT, 2.6, (0, 1, 2, 3))
-    # collar and the short tie
-    form(p, [(12, -92), (21, -93), (22.4, -85), (27, -58), (19.6, -49), (12.4, -57), (15, -84)], INK, .8, (0, 1, 4))
-    ln(p, [(-3, -99), (5, -86), (15, -91)], 3.2, head=.05, tail=.1)
-    ln(p, [(32, -97), (27, -86), (19, -91)], 3.2, head=.05, tail=.1)
-    # the shirt is too small: folds at the armpit, buttons that have had enough
+    form(p, [(-.4, -7), (10, -7.6), (10.8, 2.2), (.2, 3)], WHT, 2.6, (0, 1, 2, 3))
+    # the shirt is too small: folds at the armpit
     ln(p, [(-46, -44), (-36, -40), (-29, -43)], 2.8)
     ln(p, [(52, -42), (44, -38), (38, -40)], 2.8)
-    dab(p, 20, -36, 2.0)
-    dab(p, 18.6, -22, 2.0)
+    return p
+
+
+def tie(f, v):
+    """Collar, short tie, and two buttons that have had enough. (0, 0) is the knot, 92 px above his hip."""
+    p = pg(48, 16, 11, 72)
+    form(p, [(-5, 0), (4, -1), (5.4, 7), (10, 34), (2.6, 43), (-4.6, 35), (-2, 8)], INK, .8, (0, 1, 4))
+    ln(p, [(-19, -7), (-12, 6), (-2, 1)], 3.2, head=.05, tail=.1)
+    ln(p, [(15, -5), (10, 6), (2, 1)], 3.2, head=.05, tail=.1)
+    dab(p, 2.6, 51, 2.0)
+    dab(p, 1.6, 62, 2.0)
     return p
 
 
@@ -88,5 +94,5 @@ def leg(f, v):
     return p
 
 
-BOOK = {"brute": (torso, 1, 1, False), "brute_head": (head, 3, 1, False), "brute_sleeve": (sleeve, 1, 1, False), "brute_fist": (fore, 1, 1, False),
+BOOK = {"brute": (torso, 1, 1, False), "brute_tie": (tie, 1, 1, False), "brute_head": (head, 3, 1, False), "brute_sleeve": (sleeve, 1, 1, False), "brute_fist": (fore, 1, 1, False),
         "brute_leg": (leg, 1, 1, False)}

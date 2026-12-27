@@ -13,6 +13,8 @@ extends UiScreen
 ##     │ 공격력 +26%                            │
 ##     │ 자세히                                 │   the exact rule, when the card has one
 ##     │ …                                     │
+##     │ 한도                                   │   where it ends, one line each, when it does
+##     │ • 라운드당 한 번                          │
 ##     │ 여러 장을 모아도 여기까지                  │   what any number of copies come to at most
 ##     │ ( ‹ ) (          닫기          ) ( › ) │
 ##     ╰──────────────────────────────────────╯
@@ -31,6 +33,7 @@ const BTN := 84.0
 const GAP := 10.0
 const LINE_H := 31.0
 const BODY_H := 36.0
+const DOT := 20.0                    # a limit stands this far in, behind its dot
 const IN := 0.14                     # the sheet slides up in this long
 
 var _host: UiScreen = null
@@ -126,6 +129,14 @@ func layout() -> void:
 		for cut4: String in UiKit.lines_of(String(d.detail), UiKit.T_CAP, inner, false, 12):
 			_rows.append({"k": "text", "y": y, "s": cut4, "x": 0.0})
 			y += LINE_H
+	if not (d.limits as Array).is_empty():
+		y = _head(y + 8.0, "한도")
+		for lim: String in d.limits:
+			var row1 := true
+			for cut6: String in UiKit.lines_of(lim, UiKit.T_CAP, inner - DOT, false, 3):
+				_rows.append({"k": "limit" if row1 else "text", "y": y, "s": cut6, "x": DOT})
+				y += LINE_H
+				row1 = false
 	if not (d.most as Array).is_empty():
 		y = _head(y + 8.0, "여러 장을 모아도 여기까지")
 		for ln5: String in d.most:
@@ -224,6 +235,9 @@ func _draw() -> void:
 			"body":
 				UiKit.text(self, left + float(row.x), y, String(row.s), UiKit.T_BODY, UiKit.INK, false)
 			"text":
+				UiKit.text(self, left + float(row.x), y, String(row.s), UiKit.T_CAP, UiKit.TEXT2, false)
+			"limit":
+				Ink.disc(self, Vector2(left + 6.0, y + float(UiKit.T_CAP) * 0.62), 3.5, UiKit.INK)
 				UiKit.text(self, left + float(row.x), y, String(row.s), UiKit.T_CAP, UiKit.TEXT2, false)
 	if e >= 0.7:
 		draw_buttons()

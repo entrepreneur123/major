@@ -16,6 +16,27 @@ def shell(f, v):
     return p
 
 
+def shell_front(f, v):
+    """The same shell coming straight at you: half way round when he turns."""
+    p = pg(92, 58, 21)
+    form(p, [(-12, -42), (-10, -50), (-1, -52), (8, -50), (11, -42)], WHT, LINE, (0, 4))
+    form(p, [(28, -18), (26, -11.6), (15, -9.4), (0, -9), (-15, -9.4), (-26, -11.6), (-28, -18), (-25.4, -29), (-18, -39.4), (-6, -45), (7, -45), (18.6, -39.6), (25.6, -29)])
+    ln(p, [(-27, -19), (-14, -16.8), (0, -16.2), (14, -16.8), (27, -19)], 3.2, head=.06, tail=.08)
+    ln(p, [(-12, -44), (-15, -33), (-13, -24)], 2.8, head=.05)
+    ln(p, [(13, -43.6), (15.4, -33), (13.4, -24)], 2.8, head=.05)
+    return p
+
+
+def head_front(f, v):
+    """... and his head, from the front. (0, 0) = the middle of the neck."""
+    p = pg(40, 32, 33, 26)
+    form(p, [(-7.4, 5), (-12.6, -2.4), (-13, -11), (-7, -18.4), (1, -19.6), (8.6, -17.6), (13.2, -10), (12, -1.6), (6.8, 5), (0, 6.2)])
+    ln(p, [(-6.6, .2), (0, .8), (6.6, -.6)], 2.8, head=.05, tail=.05)
+    dab(p, -2.4, -5.4, 1.1)
+    dab(p, 2.6, -5.6, 1.1)
+    return p
+
+
 def head(f, v):
     """Sticks out of the front of the shell: its page's (0, 0) is where the neck goes in."""
     p = pg(84, 26, 31, 14)
@@ -53,4 +74,4 @@ def hot(f, v):
 
 
 BOOK = {"mortar": (shell, 1, 2, False), "mortar_head": (head, 1, 1, False), "mortar_leg": (leg, 1, 1, False), "mortar_tube": (tube, 1, 1, False),
-        "mortar_hot": (hot, 1, 1, False)}
+        "mortar_hot": (hot, 1, 1, False), "mortar_front": (shell_front, 1, 1, False), "mortar_face": (head_front, 1, 1, False)}

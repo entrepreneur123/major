@@ -191,15 +191,30 @@ static func _capped(c: Dictionary, p: Player) -> bool:
 	return false
 
 
+## The row of CardLimits an effect's limits stand in. A stat card's id carries its grade, a job and an awakening are
+## known by the hero (what he owns) or by the card (what is offered).
+static func limits_key(it: Item, p: Player) -> String:
+	var rec: Dictionary = it.recs[0]
+	match it.kind:
+		"stat":
+			return "stat:%s" % String(rec.get("stat_id", ""))
+		"job", "awaken":
+			var jid := String(rec.get("job_id", "")) if it.offer else String(p.job.id) if p != null and p.job != null else ""
+			var form := "" if it.kind == "job" else String(rec.get("form", "")) if it.offer else String(p.job.awaken_form) if p != null and p.job != null else ""
+			return "%s:%s" % [it.kind, jid] if form == "" else "%s:%s:%s" % [it.kind, jid, form]
+	return String(rec.get("id", it.key))
+
+
 ## An owned thing in full, for PickDetail:
 ##   "where": String   what kind of card it is ("증강", "프리즘 · 발동: 평타", "사슬꾼 전용")
 ##   "rows": Array     [{"grade": int, "lines": Array[String], "when": "라운드 5, 9"}] one per grade taken
 ##   "total": Array[String]  the copies together ([] for a single one; an offered card: those he has already)
 ##   "note": String    "" or a remark (a stat at its cap; what is left of the life-steal budget)
 ##   "detail": String  the exact rule ("" when the lines already say it all)
-##   "most": Array[String]   what any number of copies come to at most ([] = no such cap)
+##   "limits": Array[String]  where the card ends, one line each (CardLimits; [] = nowhere)
+##   "most": Array[String]   what any number of copies of a rule card come to at most ([] = no such cap)
 static func describe(it: Item, p: Player) -> Dictionary:
-	var out := {"where": "", "rows": [], "total": [] as Array[String], "note": "", "detail": "", "most": [] as Array[String]}
+	var out := {"where": "", "rows": [], "total": [] as Array[String], "note": "", "detail": "", "limits": CardLimits.of(limits_key(it, p)), "most": [] as Array[String]}
 	var rec: Dictionary = it.recs[0]
 	var job: Job = p.job if p != null else null
 	var head := String(rec.get("head", ""))
@@ -252,6 +267,7 @@ static func describe(it: Item, p: Player) -> Dictionary:
 			var def := _stat_def(String(rec.get("stat_id", "")))
 			if not def.is_empty():
 				out.detail = CardNotes.of(def.id)
+				(out.limits as Array[String]).append_array(CardNotes.caps(def))
 				out.most = CardNotes.most(def)
 				if p != null:
 					if it.count > 1 or have > 0:

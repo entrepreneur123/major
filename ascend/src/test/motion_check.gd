@@ -121,6 +121,9 @@ var _then: String = ""
 
 ## What the body is made of just now, in one line (--mc-why).
 func _why(e: Enemy) -> String:
+	var m: Variant = e.get(&"_m")
+	if m is Man:
+		return "hip=%.0v head=%.0v hand=%.0v" % [m.j.p[Rig.J_HIP], m.hd, m.j.p[Rig.J_HA_F]]
 	var s := _body(e)
 	if s != null:
 		return "at=%.0f,%.0f lift=%.0f face=%.2f lean=%.2f raw=%s off=%s" % [e.position.x, e.position.y, -e.draw_at.y, e.mo.face, e.mo.lean, _nums(s.raw), _nums(s.off)]
@@ -152,6 +155,11 @@ func _body(e: Enemy) -> Gait.Slot:
 ## Feet, head and front of the body on the screen.
 func _points(e: Enemy, shown: bool) -> PackedVector2Array:
 	var out := PackedVector2Array()
+	var m: Variant = e.get(&"_m")
+	if m is Man:                       # a stick man (src/enemies/man.gd): his joints, not a picture
+		for v: Vector2 in [m.j.p[Rig.J_HIP], m.hd, m.j.p[Rig.J_HA_F]]:
+			out.append(e.draw_at + Vector2(v.x * e.face_w(), v.y) * e.draw_scale)
+		return out
 	var s := _body(e)
 	if s == null:
 		return out

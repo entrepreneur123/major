@@ -1,5 +1,5 @@
 extends Enemy
-## 암살자 (stalker) — "behind you". Low, hunched, twin short blades. Tests: REACTION DODGE.
+## 뒤통수 (stalker) — "behind you". All you ever see of him is the back of his head, until he strikes. Tests: REACTION DODGE.
 ##
 ## Loop: prowls round the hero at 260-340 px for 1.2-2.0 s
 ##   VANISH   0.5 s: the body dissolves and cannot be hit; only a faint mark slides over the ground
@@ -252,8 +252,41 @@ func on_death(_h: Hit) -> void:
 
 
 # ======== LOOK ========
-# Line art from the Kit: a low hunched outlined back, head pushed forward, a scarf tail and two
-# short blades (one forward, one back). Vanished: only a thin ring on the ground.
+# A small stick man (Man) bent low, who shows you the back of his head: cropped hair with its crown, two ears, the knot of a black scarf
+# with its long ends flying. He creeps on tiptoe, both hands up before him like a burglar, and turns round once in his loop: that, and
+# the two blades he has then, is the warning:
+#   prowl    low long steps on bent knees, the head still while the rest of him moves
+#   vanish   nothing of him is drawn but the mark on the ground
+#   windup   the head whips round: the eyes. He sinks and both blades go up over it, crossed
+#   slash    both come down and apart in the frame the warning fires, he goes after them
+#   exposed  THE OPENING: hangs there with his face to you, arms down, the blades on the floor, giddy; then they are gone in his belt
+#   hop      the back of the head again, and off, knees drawn up
+
+static var A_HEAD := Brush.art(&"foes", &"stalker_head")
+static var A_SCARF := Brush.art(&"foes", &"stalker_scarf")
+static var A_DAGGER := Brush.art(&"foes", &"stalker_dagger")
+
+const HIP := 19.0
+
+static var S_PROWL: PackedFloat32Array = Rig.pose({
+	"torso": 40, "spine": 16, "head": -44, "armF": 64, "elbowF": 60, "weaponF": -60, "armB": 40, "elbowB": 76, "weaponB": -60,
+})
+static var S_COIL: PackedFloat32Array = Rig.pose({
+	"torso": -10, "spine": -10, "head": 12, "armF": 196, "elbowF": 30, "weaponF": -76, "armB": 150, "elbowB": 36, "weaponB": 30, "rootX": -6,
+})
+static var S_CUT: PackedFloat32Array = Rig.pose({
+	"torso": 40, "spine": 18, "head": -30, "armF": 62, "elbowF": 0, "weaponF": 22, "armB": 34, "elbowB": -4, "weaponB": 6, "rootX": 13,
+})
+static var S_DOWN: PackedFloat32Array = Rig.pose({
+	"torso": 50, "spine": 34, "head": -26, "armF": 14, "elbowF": 6, "weaponF": 62, "armB": -12, "elbowB": -4, "weaponB": -66, "rootX": 1,
+})
+static var S_HOP: PackedFloat32Array = Rig.pose({
+	"torso": 22, "spine": 30, "head": -40, "armF": 70, "elbowF": 20, "weaponF": -60, "armB": 96, "elbowB": 16, "weaponB": -60,
+})
+
+var _m := Man.new(0.66, 1.0, 20.0, 46.0, 8.0)
+var _tail := Man.Lag.new(2.6, 0.3)       # which way the scarf's ends fly (radians)
+
 
 ## While it is vanished NOTHING of it is drawn but the ground mark: no health bar, no elite ring or
 ## name tag floating over an enemy that is not there.
@@ -264,111 +297,80 @@ func _draw() -> void:
 	super._draw()
 
 
-## The outline: a high hunched back, a dip at the nape and a hooded head pushed out in front, in
-## ONE line (unit coords; +x is the way it faces).
-static var HUNCH: PackedVector2Array = Kit.drawn(PackedVector2Array([
-	Vector2(1.0, -0.66), Vector2(0.9, -0.42), Vector2(0.52, -0.3), Vector2(0.4, -0.06), Vector2(-0.2, 0.0),
-	Vector2(-0.8, -0.08), Vector2(-1.0, -0.36), Vector2(-0.78, -0.74), Vector2(-0.3, -1.0), Vector2(0.24, -0.82),
-	Vector2(0.68, -0.92),
-]))
-const BODY_HW := 28.0           # the drawn body: half width and height (the hit radius is not read here)
-const BODY_TALL := 40.0
-## At rest the front blade is HELD: low, out in front of the chest and pointing up and away — clear of
-## the chin, so it cannot be read as a beak.
-const REST_HAND_F := Vector2(33.0, -17.0)
-const REST_DIR_F := Vector2(0.92, -0.39)
-
-
 func draw_body() -> void:
 	if _gone:
 		return
-	Kit.begin(self)
 	var live := dying_t < 0.0 and not preview
 	var dazed := live and exposed() and state != &"hop"
-	# pose: [sink, lean, reach, front hand, front blade dir, back hand, back blade dir]
-	var sink := 0.0
-	var lean := Kit.recoil(self, 0.3)
-	var reach := 0.0
-	var act := Kit.breathe(0.03, 3.4)
-	var hand_f := REST_HAND_F
-	var dir_f := REST_DIR_F
-	var hand_b := Vector2(-4.0, -36.0)
-	var dir_b := Vector2(-0.85, -0.52)
+	var m := _m
+	m.chin = 13.5
+	m.open(self, &"exposed" if dazed else state)
+	var hip := HIP
+	var face := 0
 	var eye := Kit.AUTO
+	var fly := 0.0
+	var armed := live and (state == &"windup" or state == &"slash")
 	if dazed:
-		# slumped over its own knees, the blades on the ground
-		sink = 9.0
-		lean = 0.14
-		act *= Kit.stretch(-0.2)
-		hand_f = Vector2(24.0, -5.0)
-		dir_f = Vector2(1.0, 0.04)
-		hand_b = Vector2(-14.0, -5.0)
-		dir_b = Vector2(-1.0, 0.04)
-		eye = Kit.OUCH
-	elif live:
-		match state:
-			&"windup":
-				# coils: sinks back onto its heels, the front blade goes up and back over the shoulder, and it shivers
-				var w := Mx.ease(Mx.E.OUT_CUBIC, clampf(st / WINDUP, 0.0, 1.0))
-				var shiver := sin(G.t * 52.0) * 1.2 * w
-				sink = 7.0 * w
-				lean = -0.14 * w
-				act *= Kit.crouch(w, 0.12)
-				hand_f = REST_HAND_F.lerp(Vector2(2.0 + shiver, -54.0), w)
-				dir_f = REST_DIR_F.lerp(Vector2(-0.62, -0.78), w).normalized()
-				hand_b = Vector2(-4.0, -36.0).lerp(Vector2(-13.0 - shiver, -44.0), w)
-			&"slash":
-				# both blades through and out in front, the body thrown after them, then it settles
-				var o := Kit.spring(st, 4.0, 8.0)
-				lean = 0.2 + 0.08 * o
-				reach = 6.0 + 5.0 * o
-				act *= Kit.stretch(-0.06)
-				hand_f = Vector2(36.0 + 8.0 * o, -30.0)
-				dir_f = Vector2(1.0, 0.1)
-				hand_b = Vector2(32.0 + 6.0 * o, -40.0)
-				dir_b = Vector2(0.95, -0.3)
-	var hip := Vector2(-8.0, -26.0 + sink)
-	var sh := Vector2(13.0 + reach, -40.0 + sink)
-	var sw := sin(_step) * 8.0
-	# bent legs
-	var foot_b := Vector2(-9.0 + sw, 0.0)
-	var foot_f := Vector2(9.0 - sw, 0.0)
-	Ink.bow(self, hip, Vector2(-21.0 + sw * 0.5, -17.0), foot_b, Kit.lw, Kit.line, -1.0, 6)
-	Ink.seg(self, foot_b, foot_b + Vector2(4.5, 0.0), Kit.lw, Kit.line)
-	Ink.bow(self, hip + Vector2(10.0, 2.0), Vector2(17.0 - sw * 0.5, -20.0), foot_f, Kit.lw, Kit.line, -1.0, 6)
-	Ink.seg(self, foot_f, foot_f + Vector2(4.5, 0.0), Kit.lw, Kit.line)
-	# scarf tail streaming off the nape: the grey of the look inside the same line
-	var tail := sh + Vector2(-34.0, -9.0 + sin(G.t * 7.0) * 4.0)
-	var s0 := sh + Vector2(-3.0, -5.0)
-	var sc := sh + Vector2(-18.0, -14.0 + sin(G.t * 7.0 + 1.0) * 3.0)
-	Ink.bow(self, s0, sc, tail, 8.6, Kit.line, 2.4, 7)
-	Ink.bow(self, s0, sc, tail.lerp(sc, 0.12), 3.4, Kit.dim, 0.4, 7)
-	# back arm + blade (behind the body)
-	Kit.stroke(self, sh, hand_b)
-	_draw_dagger(hand_b, dir_b)
-	# the body: hunched back, nape, hooded head — one drawn outline
-	Kit.blob(self, HUNCH, Vector2(6.0 + reach, -15.0 + sink), BODY_HW, BODY_TALL, act, lean)
-	# two marks: the edge of the hood, and a fold on the back
-	Kit.tick(self, Kit.at(0.3, -0.8), Kit.at(0.52, -0.6), Kit.at(0.5, -0.34))
-	Kit.tick(self, Kit.at(-0.62, -0.66), Kit.at(-0.42, -0.44), Kit.at(-0.52, -0.22))
-	Kit.eye_px(self, Kit.at(0.76, -0.66), 2.3, eye)
-	# front arm + blade
-	Kit.stroke(self, Kit.at(0.26, -0.56), hand_f)
-	_draw_dagger(hand_f, dir_f)
+		# slumped over his knees; the last quarter of a second he gathers himself
+		var up := smoothstep(0.0, 0.22, 0.24 - (_exposed_until - G.t))
+		Rig.blend(m.want, S_DOWN, S_PROWL, up)
+		var sway := sin(G.t * 5.0) * (1.0 - up)
+		m.want[Rig.TORSO] += 5.0 * sway
+		m.want[Rig.HEAD] += 12.0 * cos(G.t * 5.0) * (1.0 - up)
+		hip = lerpf(15.0, HIP, up)
+		face = 2 if up < 0.4 else 1
+		armed = up < 0.4
+		eye = Kit.SHUT
+	elif live and state == &"windup":
+		var w := clampf(st / WINDUP, 0.0, 1.0)
+		Rig.blend(m.want, S_PROWL, S_COIL, Mx.ease(Mx.E.OUT_BACK, clampf(st / 0.16, 0.0, 1.0)))
+		m.want[Rig.TORSO] -= 8.0 * smoothstep(0.3, 0.9, w)
+		m.want[Rig.ARM_F] += sin(G.t * 52.0) * 3.0 * w
+		m.want[Rig.ARM_B] -= sin(G.t * 52.0) * 3.0 * w
+		hip = HIP - 4.0 * w
+		face = 1 if st < 0.05 else 2
+	elif live and state == &"slash":
+		Rig.blend(m.want, S_CUT, S_DOWN, 0.4 * smoothstep(0.06, SLASH_T, st))
+		m.want[Rig.ARM_F] -= 22.0 * (1.0 - Kit.spring(st, 4.0, 8.0))
+		hip = 16.0
+		face = 2
+		eye = Kit.ANGRY
+	elif live and state == &"hop":
+		var u := clampf(st / HOP_TIME, 0.0, 1.0)
+		Rig.blend(m.want, S_HOP, S_PROWL, smoothstep(0.7, 1.0, u))
+		hip = HIP - 5.0 * sin(u * PI)
+		face = 1 if st < 0.06 else 0
+		fly = -0.7 * cos(u * PI)
+	else:
+		var g := 0.0 if Kit.mo == null else Kit.mo.gait
+		Rig.copy(m.want, S_PROWL)
+		m.want[Rig.TORSO] += 2.5 * sin(m.now * 2.9 + Kit.phase) * (1.0 - g) + 4.0 * g
+		m.want[Rig.HEAD] -= 2.5 * sin(m.now * 2.9 + Kit.phase - 0.7) * (1.0 - g) + 4.0 * g
+		m.want[Rig.ARM_F] -= m.sw * 26.0
+		m.want[Rig.ARM_B] += m.sw * 26.0
+		if live and (stagger_t > 0.0 or stun_t > 0.0):
+			face = 2                         # (struck, he forgets himself)
+	m.suffer(self)
+	m.close(hip, 2.0, 0.0 if state == &"slash" else 0.08)
+	var j2 := m.j
+	if armed:
+		Kit.prop(self, A_DAGGER, 0, 0, j2.hand(false), j2.weapon_dir(false))
+	m.draw(self)
+	# the scarf's ends stream away from where he goes, and beat the faster the faster he is
+	var v := Vector2.ZERO if Kit.mo == null else Vector2(Kit.mo.dir.x * Kit.side, Kit.mo.dir.y) * Kit.mo.gait
+	var to := clampf(0.42 * v.y + fly, -1.0, 1.0) + 0.14
+	var a := _tail.to(to, m.dt) + 0.09 * sin(m.now * 7.0 + Kit.phase)
+	Kit.prop(self, A_SCARF, int(m.now * (6.0 + 5.0 * v.length()) + Kit.phase) % 3, 0, m.hd - m.up * 11.0 - m.fw * 7.0, Vector2.from_angle(a), 0.95)
+	m.head(self, A_HEAD, face)
+	if face == 2:
+		Kit.eyes_on(self, 0.4, -.6, 10.6, 5.2, Kit.Eye.WIDE, eye)
+	if armed:
+		Kit.prop(self, A_DAGGER, 0, 0, j2.hand(), j2.weapon_dir())
 	if dazed:
-		# three dots circling the head
-		var top := Kit.at(0.66, -0.94)
-		Brush.put(self, A_DAZE, int(G.t * 12.0) % 3, 0, top + Vector2(0.0, -10.0), Vector2.RIGHT, 18.0, Kit.line)
+		Brush.put(self, A_DAZE, int(G.t * 12.0) % 3, 0, m.hd + Vector2(0.0, -24.0), Vector2.RIGHT, 18.0, Kit.line)
 
 
 ## What is left of it while vanished: one thin ring on the ground, breathing.
-## A dagger from the fist along `d`: a paper-white edge inside one ink contour.
-func _draw_dagger(h: Vector2, d: Vector2) -> void:
-	Ink.taper(self, h, h + d * 26.0, 8.4, 2.6, Kit.line)
-	if not Kit.solid:
-		Ink.taper(self, h + d * 5.0, h + d * 21.5, 3.6, 0.6, Kit.fill)
-
-
 func _draw_mark() -> void:
 	Brush.put(self, A_DAZE, int(G.t * 11.0) % 3, 0, Vector2.ZERO, Vector2.RIGHT, 24.0, Pal.COURT_MID, Brush.FLAT)
 

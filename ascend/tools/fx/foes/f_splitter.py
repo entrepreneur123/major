@@ -1,6 +1,8 @@
 """세쌍둥이: three brothers who never got apart: one body, three heads, and not once have they looked the same way. The tall one sulks,
 the little one worries, the fat one grins. splitter_swell: for once they agree - three mouths wide open (the middle tone in them: red).
-splitter_flat: and splat, one pancake, three tongues. The game puts on their eyes, each pair looking its own way."""
+splitter_flat: and splat, one pancake, three tongues. splitter_creep: how they get on - 0 the fat one has thrown himself ahead and pulls,
+the tall one hangs back, 1 the tall one has been pulled along and they are all in a heap. splitter_up: the fat one is up again first.
+The game puts on their eyes, each pair looking its own way."""
 from foebase import *
 
 K = .9
@@ -18,6 +20,50 @@ def body(f, v):
     ln(p, [(-2.6, -15.4), (0, -18.4), (3, -15.4), (6, -18.4), (8.8, -15.4)], 2.8, head=.1, tail=.1, k=K)          # worries
     form(p, [(23, -25.6), (35, -23.4), (47, -26.6), (44, -16), (35, -11.8), (26.6, -16)], INK, 1.2, (0, 2), k=K)  # grins
     wet(p, [(29, -23.4), (35, -22.4), (35, -18.2), (29.6, -18.8)], WHT, (0, 1, 2, 3), k=K)
+    return p
+
+
+def faces(p, tall, small, fat):
+    """The same three mouths, moved to where their heads are (px of the drawing)."""
+    x, y = tall
+    ln(p, [(x - 6.4, y + 2.2), (x - .4, y - 2.4), (x + 6.6, y - .2)], 3.0, head=.1, tail=.1, k=K)
+    x, y = small
+    ln(p, [(x - 5.7, y + 1.5), (x - 3, y - 1.5), (x, y + 1.5), (x + 3, y - 1.5), (x + 5.8, y + 1.5)], 2.8, head=.1, tail=.1, k=K)
+    x, y = fat
+    form(p, [(x - 12, y - 6.6), (x, y - 4.4), (x + 12, y - 7.6), (x + 9, y + 3), (x, y + 7.2), (x - 8.4, y + 3)], INK, 1.2, (0, 2), k=K)
+    wet(p, [(x - 6, y - 4.4), (x, y - 3.4), (x, y + .8), (x - 5.4, y + .2)], WHT, (0, 1, 2, 3), k=K)
+
+
+def creep(f, v):
+    p = pg(124, 72, 71 + f * 5)
+    if f == 0:
+        ln(p, [(4, -36), (0, -44), (3, -51), (9.6, -49.6), (8, -44.6)], 3.0, head=.04, tail=.3, k=K)
+        form(p, [(-34, -.5), (-44, -6), (-47, -18), (-46, -31), (-54, -44), (-53.6, -57), (-43, -64), (-30.6, -60), (-23, -48), (-13, -34), (-4, -37), (5, -38.4), (13, -36), (19.4, -30), (26, -41), (38, -47.6), (51, -43.6), (60, -31),
+                 (60.6, -16), (54, -4.6), (41, -.5), (26, -3), (14, .2), (0, 1), (-16, -3)], WHT, LINE, (9, 14, 21, 24), k=K)
+        ln(p, [(-14, -34), (-18, -26), (-17, -17)], 2.8, head=.03, k=K)
+        ln(p, [(19.6, -31), (23, -23), (21.6, -14)], 2.8, head=.03, k=K)
+        faces(p, (-39, -39), (4, -12), (42, -15))
+    else:
+        ln(p, [(5, -51), (6, -60), (12.6, -64), (17, -59.4), (13, -56)], 3.0, head=.04, tail=.3, k=K)
+        form(p, [(-28, -.5), (-36, -6.6), (-38.6, -19), (-35.6, -33), (-38, -48), (-33.6, -62), (-22, -68), (-11, -62), (-7.6, -50), (-5, -45), (0, -51), (7, -53), (13.4, -50), (16.6, -42), (20, -51), (30, -58), (41, -53), (47, -37),
+                 (46.4, -17), (41, -4.4), (30, -.5), (18.4, -3.6), (10, .2), (-1, .8), (-11, -3.6)], WHT, LINE, (9, 13, 21, 24), k=K)
+        ln(p, [(-5.4, -46), (-9, -34), (-8, -22)], 2.8, head=.03, k=K)
+        ln(p, [(16.8, -43), (19, -32), (17, -20)], 2.8, head=.03, k=K)
+        faces(p, (-24, -43), (5, -23), (32, -21))
+    return p
+
+
+def up(f, v):
+    """Half way up again: first of all the fat one."""
+    p = pg(128, 52, 91)
+    ln(p, [(-2, -27), (-1, -34), (5, -37), (7, -32)], 2.8, head=.05, k=K)
+    form(p, [(-55, -1), (-61, -7), (-57, -16), (-49, -26), (-37, -31), (-25, -28), (-16, -19), (-8, -26), (2, -28.4), (11, -25), (17, -19), (22, -34), (34, -43), (47, -39), (56, -25), (58, -9), (52, -1.4), (35, .8), (19, -1.6), (0, 1.6), (-19, -1),
+             (-38, 1.2)], WHT, LINE, (6, 10, 18, 20), k=K)
+    ln(p, [(17.2, -20), (19.6, -13), (18.6, -7)], 2.8, head=.03, k=K)
+    for x, y in ((-38, -11.4), (0, -9.6)):
+        ln(p, [(x - 7.6, y - .6), (x, y), (x + 7.6, y - .8)], 2.8, head=.04, tail=.04, k=K)
+        form(p, [(x - 1, y), (x - 1.6, y + 5.4), (x + 2, y + 8), (x + 5.8, y + 5.4), (x + 5, y - .2)], GRY, 2.4, (0, 4), k=K)
+    ln(p, [(32, -13.6), (39, -11), (47, -14.4)], 3.0, head=.06, tail=.06, k=K)
     return p
 
 
@@ -43,4 +89,5 @@ def flat(f, v):
     return p
 
 
-BOOK = {"splitter": (body, 1, 2, False), "splitter_swell": (swell, 1, 1, False), "splitter_flat": (flat, 1, 1, False)}
+BOOK = {"splitter": (body, 1, 2, False), "splitter_swell": (swell, 1, 1, False), "splitter_flat": (flat, 1, 1, False),
+        "splitter_creep": (creep, 2, 1, False), "splitter_up": (up, 1, 1, False)}

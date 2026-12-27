@@ -42,7 +42,6 @@ const BETWEEN := 1.6              # end of a recovery → earliest next wind-up 
 const BID := 2.0                  # the wall goes first: seconds of waiting its size is worth to the director
 const STUN_MUL := 0.5
 const STOP_DIST := 76.0           # how close it walks (centre to centre)
-const STEP_LEN := 54.0            # px per footfall
 
 var _pattern: int = SLAM          # whose turn it is
 var _last: int = SLAM             # which attack the current recovery belongs to
@@ -51,8 +50,6 @@ var _wait_t: float = 0.0          # seconds in idle since the last recovery ende
 var _hover_t: float = 0.0         # seconds ready to attack with the hero close but out of reach
 var _aim: Vector2 = Vector2.RIGHT
 var _moving: bool = false
-var _walked: float = 0.0          # px walked in total (drives the walk cycle)
-var _stride: float = 0.0
 var _plan_turn: int = SLAM        # the attack it is asking the director for
 
 
@@ -143,16 +140,9 @@ func _approach(dt: float) -> float:
 	var v := to_player()
 	var d := v.length()
 	if d > STOP_DIST:
-		var step_px := minf(d - STOP_DIST, move_speed() * dt)
-		position += v / d * step_px
-		_moving = step_px > 0.2
-		_walked += step_px
-		_stride += step_px
-		if _stride >= STEP_LEN:
-			_stride -= STEP_LEN
-			if world.on_screen(position, -60.0):
-				Sfx.play(&"jump_land", 0.22, 0.55)
-				_fx_step()
+		var to_go := d - STOP_DIST
+		go(v / d * minf(minf(move_speed(), 16.0 + to_go * WALK_EASE), to_go / maxf(dt, 0.001)), dt)
+		_moving = minf(to_go, move_speed() * dt) > 0.2
 	face_player()
 	return d
 
@@ -210,43 +200,80 @@ func ring_after() -> Vector2:
 
 # ======== LOOK ========
 # The big brother (tools/fx/foes/f_brute.py): a white shirt over a mountain, a short tie, two tiny legs, a flat-top, black glasses and
-# a toothpick; fists like hams. He is bored - until he strikes. Body, head, sleeve, forearm and leg are drawings hung on the pose.
-#   idle/walk   bored, the toothpick wanders from side to side, he looks away now and then
-#   wind-up     the fists go red (both for the slam, the front one for the sweep); in the last moment he roars
-#   recover     he hangs in his follow-through, glasses down on his nose, panting: his weak moment
-# Everything below is presentation: silhouette, poses and every effect. The logic above only calls
-# _look_setup and _fx_*; the poses are read straight from `state` / `st`, nothing is stored.
+# a toothpick; fists like hams. He is bored - until he strikes. Body, tie, head, sleeve, forearm and leg are drawings hung on the pose.
+#   walk      two tiny feet hurry under a mountain: it rolls over the one that stands and comes down on the other; the arms swing after it
+#   stands    breathes, shifts his weight, looks who else is there, looks at his fist
+#   turns     the head first; then the chest comes round (the tie goes across it) and the arms fly out a little
+#   slam      gathers himself down, heaves both fists over his head on tiptoe, strains and roars - and down on the floor with all he has;
+#             they stick: he hangs on them and puffs, pulls once in vain, and gets up at last, the arms last
+#   sweep     the fist forward first, then far back behind him, he winds up tighter - and goes round with it, too far, trips, hangs
+#   struck    it goes through him like through a mattress; he hardly notices
+#   stunned   a tower in the wind
+# Every joint is a spring (_j, _jv): the states say where it should be and how hard he tries, so nothing stops dead and the arms and the
+# head come after the body. Only the blow itself is driven, so that the fists are there ON the frame that hurts. Presentation, all of it.
 
 # figure metrics (px, figure space: origin at the feet, +x = facing, y down)
 const HIP_H := 60.0
 const TORSO_L := 90.0
 const UPPER := 58.0
 const FORE := 62.0
-const FIST_R := 24.0
+const TURN := 0.3                # seconds he takes to come round
 
-# pose rows: [lean°, hip drop px, front arm°, front elbow°, back arm°, back elbow°]
-# arm angles as in the Rig: 0 = hanging down, 90 = forward, 180 = up; the elbow adds to the arm.
-static var P_IDLE := PackedFloat32Array([4.0, 0.0, -12.0, 14.0, 14.0, 10.0])
-static var P_SLAM_UP := PackedFloat32Array([-8.0, -6.0, 158.0, -6.0, 202.0, 8.0])
-static var P_SLAM_DOWN := PackedFloat32Array([20.0, 12.0, 24.0, 4.0, 32.0, 6.0])
-static var P_SWEEP_BACK := PackedFloat32Array([-8.0, 2.0, -70.0, -34.0, 30.0, 44.0])
-static var P_SWEEP_HIT := PackedFloat32Array([18.0, 6.0, 100.0, -6.0, -34.0, 20.0])
-static var P_SWEEP_REC := PackedFloat32Array([24.0, 12.0, 52.0, 6.0, -20.0, 16.0])
-static var P_STUN := PackedFloat32Array([18.0, 10.0, 4.0, 10.0, 16.0, 6.0])
+enum { LEAN, DROP, FA, FE, BA, BE, FX, BX, SWAY, NOD }
+# lean of the back (deg) · px the hip sinks · front arm, its elbow · back arm, its elbow (deg: 0 = hanging down, 90 = forward, 180 = up; the
+# elbow adds to the arm) · where on the chest the two shoulders sit · px the hip goes forward · nod of the head (deg)
+static var P_IDLE := PackedFloat32Array([4.0, 0.0, -12.0, 14.0, 14.0, 10.0, -44.0, 43.0, 0.0, 2.0])
+static var P_LOW := PackedFloat32Array([18.0, 16.0, -42.0, 34.0, -18.0, 30.0, -46.0, 36.0, 2.0, 12.0])
+static var P_UP := PackedFloat32Array([-13.0, -7.0, 166.0, -16.0, 196.0, 12.0, -40.0, 26.0, -4.0, -14.0])
+static var P_DOWN := PackedFloat32Array([36.0, 20.0, 38.0, -14.0, 64.0, -52.0, -34.0, 10.0, 6.0, 12.0])
+static var P_FORE := PackedFloat32Array([11.0, 8.0, 24.0, 34.0, 2.0, 26.0, -34.0, 40.0, 5.0, 8.0])
+static var P_BACK := PackedFloat32Array([-13.0, 5.0, -84.0, -38.0, 42.0, 48.0, -54.0, 45.0, -8.0, 4.0])
+static var P_HIT := PackedFloat32Array([19.0, 8.0, 70.0, 2.0, -26.0, 18.0, 16.0, -12.0, 8.0, -6.0])
+static var P_OVER := PackedFloat32Array([27.0, 13.0, 84.0, 30.0, -56.0, 20.0, 28.0, -26.0, 16.0, 8.0])
+static var P_SPENT := PackedFloat32Array([27.0, 15.0, 34.0, 6.0, -12.0, 12.0, 0.0, -4.0, 9.0, 18.0])
+static var P_STUN := PackedFloat32Array([13.0, 9.0, 0.0, 8.0, 10.0, 6.0, -42.0, 40.0, 0.0, 22.0])
+static var J_K := PackedFloat32Array([90.0, 170.0, 72.0, 58.0, 72.0, 58.0, 90.0, 90.0, 60.0, 120.0])     # how stiff each joint is ...
+static var J_C := PackedFloat32Array([12.0, 17.0, 9.0, 7.0, 9.0, 7.0, 14.0, 14.0, 10.0, 13.0])            # ... and how soon it is still
+const STUCK_F := Vector2(76.0, -29.0)        # where the fists are in the floor after the slam
+const STUCK_B := Vector2(123.0, -22.0)
+const STUCK_T := 0.86                        # ... and for how long
+const BLOW := 0.09                           # the last of a wind-up is the blow
 
-var _p := PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0])   # the pose being drawn (scratch)
-var _fist_f: Vector2 = Vector2(70.0, -22.0)                     # last drawn fists (figure space)
-var _fist_b: Vector2 = Vector2(0.0, -20.0)
+var _j := PackedFloat32Array([4.0, 0.0, -12.0, 14.0, 14.0, 10.0, -44.0, 43.0, 0.0, 2.0])
+var _jv := PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+var _to := PackedFloat32Array([4.0, 0.0, -12.0, 14.0, 14.0, 10.0, -44.0, 43.0, 0.0, 2.0])
+var _from := PackedFloat32Array([4.0, 0.0, -12.0, 14.0, 14.0, 10.0, -44.0, 43.0, 0.0, 2.0])     # the pose the blow started from
+var _blow: bool = false
+var _way: float = -1.0           # which way he looks, seen from above: 0 = to the right, PI = to the left; between them, at us ...
+var _way_head: float = 0.0       # ... and his head
+var _side_now: float = 0.0       # the way his body is drawn
+var _flip: bool = false          # it has just changed
+var _drift: float = 0.0          # the lean his walk gives him (rad, figure space)
+var _wide: float = 0.0           # 0 = feet under him … 1 = planted apart, for a blow
+var _hit_seen: float = -9.0
+var _trod: int = 0
+var _fist_f: Vector2 = Vector2(-60.0, -34.0)                    # last drawn fists (figure space)
+var _fist_b: Vector2 = Vector2(60.0, -34.0)
 
 
 func _look_setup() -> void:
 	body_col = Pal.ENEMY
 
 
-func _mix(a: PackedFloat32Array, b: PackedFloat32Array, t: float) -> void:
-	t = clampf(t, 0.0, 1.0)
-	for i in 6:
-		_p[i] = a[i] + (b[i] - a[i]) * t
+func tick(dt: float) -> void:
+	super.tick(dt)
+	if dying_t < 0.0 and dt > 0.0:
+		_act(dt)
+
+
+## The walk to his post: on his feet.
+func on_march(_dt: float, _px: float) -> void:
+	pass
+
+
+func _aim_at(row: PackedFloat32Array) -> void:
+	for i in 10:
+		_to[i] = row[i]
 
 
 ## 0..1 through a wind-up (0 outside one): fist heat, glow.
@@ -259,56 +286,239 @@ func _charge() -> float:
 	return 0.0
 
 
-## Fill `_p` for this instant. Anticipation → the swing starts in the last 10 % of the warning so
-## the fists arrive ON the strike frame → the follow-through is held through the punish window.
-func _pose() -> void:
+## A little habit of his own: 0..1 through it, or -1.
+func _habit(every: float, sec: float, shift: float) -> float:
+	var u := fposmod(G.t + float(seed_id % 613) * 0.29 + shift, every) / sec
+	return u if u < 1.0 else -1.0
+
+
+## A breath of somebody who has worked: in fast, out slowly. 0 … 1
+static func _puff(t: float) -> float:
+	var u := fposmod(t, 1.0)
+	return sin(u / 0.35 * PI * 0.5) if u < 0.35 else 1.0 - smoothstep(0.35, 1.0, u)
+
+
+## Where every joint wants to be now, how hard he tries, and one step of the springs.
+func _act(dt: float) -> void:
+	_come_round(dt)
+	var body := 1.0              # how hard he tries with his back and legs ...
+	var arms := 1.0              # ... and with his arms
+	var loose := 1.0             # (less = it swings longer)
+	var wide := 0.0
+	var stuck := false
+	var blow := 0.0
+	_aim_at(P_IDLE)
 	if stun_t > 0.0:
-		_mix(P_STUN, P_STUN, 0.0)
-		return
-	var back := RECOVER - 0.45              # when it starts getting up again
-	match state:
-		&"slam_wind":
-			var u := st / SLAM_WINDUP
-			if u < 0.9:
-				_mix(P_IDLE, P_SLAM_UP, Mx.ease(Mx.E.OUT_CUBIC, u / 0.5))
-				var shiver := sin(st * 46.0) * 2.2 * clampf((u - 0.4) / 0.3, 0.0, 1.0)
-				_p[2] += shiver
-				_p[4] -= shiver
-			else:
-				_mix(P_SLAM_UP, P_SLAM_DOWN, Mx.ease(Mx.E.IN_QUAD, (u - 0.9) / 0.1))
-		&"sweep_wind":
-			var u2 := st / SWEEP_WINDUP
-			if u2 < 0.9:
-				_mix(P_IDLE, P_SWEEP_BACK, Mx.ease(Mx.E.OUT_CUBIC, u2 / 0.55))
-				_p[2] += sin(st * 46.0) * 2.0 * clampf((u2 - 0.45) / 0.3, 0.0, 1.0)
-			else:
-				_mix(P_SWEEP_BACK, P_SWEEP_HIT, 0.7 * (u2 - 0.9) / 0.1)
-		&"recover":
-			if _last == SLAM:
-				if st < back:
-					_mix(P_SLAM_DOWN, P_SLAM_DOWN, 0.0)
+		_aim_at(P_STUN)
+		var w := G.t * 4.6 + float(seed_id % 50)
+		_to[LEAN] += 9.0 * sin(w)
+		_to[SWAY] += 13.0 * sin(w + 0.5)
+		_to[NOD] += 12.0 * sin(w - 0.9)
+		body = 0.7
+		arms = 0.5
+		loose = 0.45
+		wide = 1.0
+	else:
+		match state:
+			&"slam_wind":
+				wide = 1.0
+				if st < 0.17:
+					_aim_at(P_LOW)
+					body = 1.9
+					arms = 1.5
+				elif st < SLAM_WINDUP - BLOW:
+					_aim_at(P_UP)
+					# they are heavy: he gives a little under them, and then goes up on his toes with all he has
+					var under := smoothstep(0.4, 0.5, st) * (1.0 - smoothstep(0.52, 0.62, st))
+					var more := smoothstep(0.52, 0.76, st)
+					_to[DROP] += 15.0 * under - 9.0 * more
+					_to[LEAN] += 6.0 * under - 9.0 * more
+					_to[FA] += 18.0 * more - 8.0 * under
+					_to[BA] += 18.0 * more - 8.0 * under
+					_to[NOD] += 8.0 * under - 8.0 * more
+					body = 1.4
+					arms = 1.7
 				else:
-					_mix(P_SLAM_DOWN, P_IDLE, Mx.ease(Mx.E.IN_OUT_QUAD, (st - back) / 0.45))
-			elif st < 0.06:
-				_mix(P_SWEEP_BACK, P_SWEEP_HIT, 0.7 + 0.3 * st / 0.06)
-			elif st < 0.4:
-				_mix(P_SWEEP_HIT, P_SWEEP_REC, Mx.ease(Mx.E.OUT_CUBIC, (st - 0.06) / 0.34))
-			elif st < back:
-				_mix(P_SWEEP_REC, P_SWEEP_REC, 0.0)
-			else:
-				_mix(P_SWEEP_REC, P_IDLE, Mx.ease(Mx.E.IN_OUT_QUAD, (st - back) / 0.45))
-		_:
-			_mix(P_IDLE, P_IDLE, 0.0)
-			var tt := G.rt if preview else G.t
-			if _moving:
-				var s := sin(_walked * 0.058)
-				_p[0] += 4.0
-				_p[1] += absf(cos(_walked * 0.058)) * 4.0
-				_p[2] += s * 16.0
-				_p[4] -= s * 16.0
-			else:
-				_p[1] += (sin(tt * 2.2) + 1.0) * 1.6
-				_p[2] += sin(tt * 2.2 + 0.8) * 2.5
+					blow = clampf((st - SLAM_WINDUP + BLOW + dt) / BLOW, 0.0, 1.0)
+					_drive(P_DOWN, blow * blow)
+			&"sweep_wind":
+				wide = 1.0
+				if st < 0.13:
+					_aim_at(P_FORE)
+					body = 1.9
+					arms = 1.8
+				elif st < SWEEP_WINDUP - BLOW:
+					_aim_at(P_BACK)
+					var more := smoothstep(0.36, 0.66, st)
+					_to[LEAN] -= 5.0 * more
+					_to[FA] -= 12.0 * more
+					_to[SWAY] -= 4.0 * more
+					arms = 1.3
+				else:
+					blow = clampf((st - SWEEP_WINDUP + BLOW + dt) / BLOW, 0.0, 1.0)
+					_drive(P_HIT, blow * blow * 0.75)
+			&"recover":
+				wide = 1.0 if st < RECOVER - 0.3 else 0.0
+				var puff := _puff(st * 1.9)
+				if _last == SLAM:
+					stuck = st < STUCK_T
+					if stuck:
+						_aim_at(P_DOWN)
+						_to[NOD] = 26.0 - 9.0 * puff
+						_to[LEAN] -= 2.5 * puff
+						_to[DROP] += 3.0 - 4.0 * puff
+						if st > 0.56 and st < 0.7:
+							# they do not come out
+							_to[LEAN] = 29.0
+							_to[DROP] = 13.0
+							_to[NOD] = -6.0
+							body = 2.4
+					elif st < STUCK_T + 0.16:
+						# out with them
+						_to[LEAN] = -4.0
+						_to[DROP] = -2.0
+						arms = 0.55
+						body = 1.2
+				elif st < 0.24:
+					_aim_at(P_OVER)
+					loose = 0.8
+				elif st < RECOVER - 0.45:
+					_aim_at(P_SPENT)
+					_to[LEAN] -= 3.0 * puff
+					_to[DROP] -= 3.0 * puff
+					_to[NOD] -= 8.0 * puff
+					arms = 0.7
+					loose = 0.6
+				else:
+					arms = 0.7
+			_:
+				_stroll()
+	if _blow and blow <= 0.0:
+		_blow = false
+	_wide = move_toward(_wide, wide, dt / 0.17)
+	if hurt_until > _hit_seen + 0.02 and hurt_until > G.t:
+		# a blow goes into him like into a mattress
+		_hit_seen = hurt_until
+		var push_x := hurt_dir.x * mo.face
+		_jv[LEAN] = clampf(_jv[LEAN] + 95.0 * push_x, -120.0, 120.0)
+		_jv[SWAY] = clampf(_jv[SWAY] + 90.0 * push_x, -110.0, 110.0)
+		_jv[NOD] = clampf(_jv[NOD] + 240.0 * push_x, -300.0, 300.0)
+		_jv[FA] = clampf(_jv[FA] - 110.0 * push_x, -200.0, 200.0)
+		_jv[BA] = clampf(_jv[BA] - 140.0 * push_x, -200.0, 200.0)
+	if blow > 0.0:
+		return
+	for i in 10:
+		var try_ := arms if i >= FA and i <= BX else body
+		_jv[i] += ((_to[i] - _j[i]) * J_K[i] * try_ - _jv[i] * J_C[i] * sqrt(try_) * loose) * dt
+		_j[i] += _jv[i] * dt
+	if stuck:
+		_hold(FA, _shoulder(_j[FX]), STUCK_F)
+		_hold(BA, _shoulder(_j[BX]), STUCK_B)
+
+
+## Walking and waiting.
+func _stroll() -> void:
+	var g := mo.gait
+	var side := mo.face
+	if mo.air.size() == 2 and g > 0.02:
+		var a0 := mo.air[0]
+		var a1 := mo.air[1]
+		# over the foot that stands (0 is the one behind), and down when the other one lands
+		_to[LEAN] += (4.0 + 3.5 * (a0 - a1)) * g
+		_to[SWAY] = 10.0 * (a0 - a1) * g
+		_to[DROP] = -4.0 * maxf(a0, a1) * g + 2.0 * g
+		# the arms go the other way than the legs
+		var far := (mo._feet[1] - mo._feet[0] - Vector2(39.0 * side * draw_scale, 0.0)).dot(mo.dir) / 60.0
+		if absf(mo.dir.x) > 0.3 and signf(mo.dir.x) != side:
+			far = -far
+		_to[FA] += (24.0 * far - 4.0) * g
+		_to[BA] -= (24.0 * far) * g
+		_to[FE] += 10.0 * g
+		_to[BE] += 14.0 * g * maxf(-far, 0.0)
+		var trod := (1 if a0 > 0.0 else 0) | (2 if a1 > 0.0 else 0)
+		var down := _trod & ~trod
+		_trod = trod
+		if down != 0 and g > 0.3:
+			_jv[DROP] += 165.0
+			_jv[NOD] += 95.0
+			_jv[FE] += 70.0
+			_jv[BE] += 70.0
+			# (the floor feels every other one)
+			if down & 2 != 0 and world.on_screen(position, -60.0):
+				Sfx.play(&"jump_land", 0.22, 0.55)
+				_fx_step(mo._feet[1])
+	if g > 0.15:
+		return
+	_to[DROP] += 2.0 + 2.0 * sin(G.t * 2.0 + float(seed_id % 40))
+	_to[FA] += 2.5 * sin(G.t * 2.0 + float(seed_id % 40) + 0.9)
+	# he rests on one leg, then on the other
+	var leg := clampf(sin(G.t * 0.8 + float(seed_id % 30)) * 5.0, -1.0, 1.0)
+	_to[SWAY] += 6.0 * leg
+	_to[LEAN] -= 1.5 * leg
+	var u := _habit(8.3, 1.7, 0.0)
+	if u >= 0.0 and telegraphs.is_empty():
+		# still a good fist
+		var there := smoothstep(0.0, 0.2, u) * (1.0 - smoothstep(0.78, 0.9, u))
+		_to[FA] = lerpf(_to[FA], 6.0 + 4.0 * sin(u * 26.0), there)
+		_to[FE] = lerpf(_to[FE], 108.0, there)
+		_to[NOD] += 11.0 * there
+	else:
+		_to[NOD] += 1.2 * sin(G.t * 7.0) * maxf(sin(G.t * 0.9 + float(seed_id % 20)), 0.0)      # he chews
+
+
+## The turn: the head, then the chest. When he is seen from the front his near arm becomes the far one: same place, same swing.
+func _come_round(dt: float) -> void:
+	var to := 0.0 if facing > 0 else PI
+	if _way < 0.0:
+		_way = to
+		_way_head = to
+	var see := to
+	var u := _habit(6.1, 1.25, 2.4)
+	if u >= 0.0 and state == &"idle" and mo.gait < 0.15 and stun_t <= 0.0 and _way == to:
+		see = PI - to            # who else is there?
+	_way_head = move_toward(_way_head, see, dt * PI / TURN * 1.5)
+	if absf(_way - to) < 3.0 or absf(_way_head - to) < 1.7:
+		if _way == to - PI or _way == to + PI:
+			# the arms stay behind
+			_jv[FA] -= 60.0
+			_jv[BA] -= 60.0
+		_way = move_toward(_way, to, dt * PI / TURN)
+	var side := 1.0 if cos(_way) >= 0.0 else -1.0
+	if side != _side_now:
+		if _side_now != 0.0:
+			_swap(_j)
+			_swap(_jv)
+		_side_now = side
+		_flip = true
+	mo.face = side
+
+
+static func _swap(a: PackedFloat32Array) -> void:
+	for i: int in [LEAN, SWAY, NOD]:
+		a[i] = -a[i]
+	for i: int in [FA, FE, FX]:
+		var o := i + 2 if i < FX else BX
+		var keep := a[i]
+		a[i] = -a[o]
+		a[o] = -keep
+
+
+## The blow itself: `f` of the way from the pose it started in to `row`, no springs.
+func _drive(row: PackedFloat32Array, f: float) -> void:
+	if not _blow:
+		_blow = true
+		for i in 10:
+			_from[i] = _j[i]
+	for i in 10:
+		_j[i] = lerpf(_from[i], row[i], f)
+		_jv[i] = 0.0
+
+
+func _strike(row: PackedFloat32Array) -> void:
+	for i in 10:
+		_j[i] = row[i]
+		_jv[i] = 0.0
+	_blow = false
 
 
 static func _arm_dir(deg: float) -> Vector2:
@@ -316,7 +526,29 @@ static func _arm_dir(deg: float) -> Vector2:
 	return Vector2(sin(a), cos(a))
 
 
+## A shoulder, `x` px across the chest, for the back and the hip as they are now.
+func _shoulder(x: float) -> Vector2:
+	var lean := deg_to_rad(_j[LEAN]) + _drift
+	var up := Vector2(sin(lean), -cos(lean))
+	return Vector2(_j[SWAY], _j[DROP] - HIP_H) + up * (TORSO_L - 6.0) + Vector2(cos(lean), sin(lean)) * x
+
+
+## Bend the arm whose first joint is `arm` so that its fist is at `at`.
+func _hold(arm: int, sh: Vector2, at: Vector2) -> void:
+	var v := at - sh
+	var d := clampf(v.length(), 30.0, UPPER + FORE - 0.5)
+	var open := rad_to_deg(acos(clampf((UPPER * UPPER + d * d - FORE * FORE) / (2.0 * UPPER * d), -1.0, 1.0)))
+	var way := rad_to_deg(atan2(v.x, v.y))
+	var el := _arm_dir(way + open) * UPPER
+	var fo := v.normalized() * d - el
+	_j[arm] = way + open
+	_j[arm + 1] = wrapf(rad_to_deg(atan2(fo.x, fo.y)) - _j[arm], -180.0, 180.0)
+	_jv[arm] = 0.0
+	_jv[arm + 1] = 0.0
+
+
 static var A_BODY := Brush.art(&"foes", &"brute")
+static var A_TIE := Brush.art(&"foes", &"brute_tie")
 static var A_HEAD := Brush.art(&"foes", &"brute_head")         # 0 bored, 1 roaring, 2 his glasses have slipped
 static var A_SLEEVE := Brush.art(&"foes", &"brute_sleeve")
 static var A_FIST := Brush.art(&"foes", &"brute_fist")         # the forearm with its ham; the fist is the middle tone
@@ -324,36 +556,40 @@ static var A_LEG := Brush.art(&"foes", &"brute_leg")
 
 
 func draw_body() -> void:
-	_pose()
 	Kit.begin(self)
 	var live := dying_t < 0.0 and not preview
-	var lean := deg_to_rad(_p[0])
-	var up := Vector2(sin(lean), -cos(lean))        # along the spine
-	var fw := Vector2(cos(lean), sin(lean))         # out of the chest
-	var hip := Vector2(0.0, -HIP_H + _p[1])
-	var sh := hip + up * TORSO_L
-	# an arm on each side of the chest; the shoulder comes round with the arm that swings across
-	var over := smoothstep(30.0, 80.0, _p[2]) * (1.0 - smoothstep(110.0, 150.0, _p[2]))
-	var sh_f := sh + fw * lerpf(-44.0, 22.0, over) - up * 6.0
-	var sh_b := sh + fw * lerpf(-30.0, 43.0, smoothstep(-40.0, -10.0, _p[4])) - up * 6.0
-	var el_f := sh_f + _arm_dir(_p[2]) * UPPER
-	var ha_f := el_f + _arm_dir(_p[2] + _p[3]) * FORE
-	var el_b := sh_b + _arm_dir(_p[4]) * UPPER
-	var ha_b := el_b + _arm_dir(_p[4] + _p[5]) * FORE
+	Kit.free = live                                 # (his springs do the easing)
+	_drift = Kit.tilt * 0.8
+	var ch := _charge() if live else 0.0
+	var way := cos(_way) if live else Kit.side
+	var turn := absf(way)
+	# straining he trembles, more and more
+	var strain := smoothstep(0.42, 0.85, ch) * (1.0 - smoothstep(0.88, 0.92, ch))
+	var shake := sin(G.t * 74.0) * strain
+	var lean := deg_to_rad(_j[LEAN] + 0.5 * shake) + _drift
+	var hip := Vector2(_j[SWAY] + 0.8 * shake, -HIP_H + _j[DROP])
+	var arm_f := _j[FA] + 1.8 * shake
+	var arm_b := _j[BA] - 1.8 * shake
+	var sh_f := _shoulder(_j[FX])
+	var sh_b := _shoulder(_j[BX])
+	var el_f := sh_f + _arm_dir(arm_f) * UPPER
+	var ha_f := el_f + _arm_dir(arm_f + _j[FE]) * FORE
+	var el_b := sh_b + _arm_dir(arm_b) * UPPER
+	var ha_b := el_b + _arm_dir(arm_b + _j[BE]) * FORE
 	_fist_f = ha_f
 	_fist_b = ha_b
-	var ch := _charge() if live else 0.0
-	var spent := live and state == &"recover" and st > 0.12 and st < RECOVER - 0.45
-	var pant := sin(G.t * 11.0) if spent else 0.0
+	var spent := live and state == &"recover" and st > 0.14 and st < RECOVER - 0.4
 	# the arm behind him, and two tiny legs that do their best
-	_arm(sh_b, el_b, ha_b, 0.9, ch > 0.0 and state == &"slam_wind")
-	var sw := sin(_walked * 0.058) if _moving and live else 0.0
-	var lift := cos(_walked * 0.058) if _moving and live else 0.0
-	_foot(hip + Vector2(-17.0, 21.0), Vector2(-20.0 - sw * 12.0, -maxf(-lift, 0.0) * 8.0))
-	_foot(hip + Vector2(17.0, 21.0), Vector2(19.0 + sw * 12.0, -maxf(lift, 0.0) * 8.0))
-	Kit.pic(self, A_BODY, 0, 0, hip, Kit.breathe(0.012, 2.2) * Kit.stretch(0.02 * pant), 0.0, lean + Kit.recoil(self, 0.05) + 0.02 * sw)
-	_head(ch, spent, pant, live)
-	_arm(sh_f, el_f, ha_f, 1.04, ch > 0.0)
+	_arm(sh_b, el_b, ha_b, lerpf(0.97, 0.9, turn), ch > 0.0 and state == &"slam_wind")
+	_legs(hip, live)
+	# (the turn goes over on one picture, and a blow is as hard as it is)
+	Kit.free = live and (_flip or _blow or (state == &"recover" and st < 0.08))
+	_flip = false
+	Kit.pic(self, A_BODY, 0, 0, hip, Kit.breathe(0.012, 2.0), -Kit.tilt, lean)
+	Kit.free = live
+	Kit.prop(self, A_TIE, 0, 0, Kit.on(17.0 * way * Kit.side, -92.0), Vector2.from_angle(lean * 0.8 - 0.006 * _j[SWAY]), 1.0)
+	_head(ch, spent, live)
+	_arm(sh_f, el_f, ha_f, lerpf(0.97, 1.04, turn), ch > 0.0)
 
 
 ## Shoulder - elbow - fist, the sleeve over the forearm.
@@ -362,28 +598,43 @@ func _arm(sh: Vector2, el: Vector2, ha: Vector2, k: float, red: bool) -> void:
 	Kit.prop(self, A_SLEEVE, 0, 0, sh, (el - sh).normalized(), k)
 
 
-func _foot(top: Vector2, foot: Vector2) -> void:
-	var d := foot - top
-	Kit.prop(self, A_LEG, 0, 0, top, Vector2(d.y, -d.x).normalized() if d.y > 1.0 else Vector2.RIGHT, clampf(d.length() / 40.0, 0.8, 1.15))
+## The feet stand on the floor; the legs go up from there into his trousers.
+func _legs(hip: Vector2, live: bool) -> void:
+	var stride := 60.0 + clampf((mo.vel.length() - 80.0) * 0.12, 0.0, 16.0) if live else 60.0
+	var round_ := sin(_way) if live else 0.0                  # half way round he steps from one foot to the other
+	for i in 2:
+		var s := -1.0 if i == 0 else 1.0
+		var foot := Kit.foot(i, 2, 39.0, stride, 9.0)
+		# planted apart for a blow: one foot, then the other
+		var out := smoothstep(0.0, 0.6, _wide) if i == 0 else smoothstep(0.4, 1.0, _wide)
+		foot.x += s * 11.0 * out
+		foot.y -= sin(out * PI) * 7.0 + (5.0 * maxf(sin(_way * 2.0) * s, 0.0) if round_ > 0.01 else 0.0)
+		if live and state == &"recover" and _last == SWEEP and st > 0.06 and i == 1:
+			# his own swing takes him along: a step to catch it
+			var trip := smoothstep(0.06, 0.22, st) * (1.0 - smoothstep(RECOVER - 0.4, RECOVER - 0.22, st))
+			foot.x += 15.0 * trip
+			foot.y -= sin(trip * PI) * 8.0
+		if live and i == 1 and state == &"sweep_wind":
+			# all of him on the other foot
+			foot.y -= 11.0 * smoothstep(0.3, 0.55, st) * (1.0 - smoothstep(SWEEP_WINDUP - 0.07, SWEEP_WINDUP, st))
+		foot.y = clampf(foot.y, -16.0, 16.0)
+		var d := foot - (hip + Vector2(17.0 * s, 21.0))
+		var k := clampf(d.length() / 40.0, 0.82, 1.22)
+		var down := Vector2(d.x * 0.62, maxf(d.y, 12.0)).normalized()
+		Kit.prop(self, A_LEG, 0, 0, foot - down * 40.0 * k, Vector2(down.y, -down.x), k)
 
 
-func _head(ch: float, spent: bool, pant: float, live: bool) -> void:
+func _head(ch: float, spent: bool, live: bool) -> void:
 	var f := 0
-	var tilt := deg_to_rad(_p[0]) * 0.5
-	var side := 1.0
+	var tilt := _j[NOD]
 	if Kit.hurt or stun_t > 0.0 or spent:
 		f = 2
-		tilt += 0.12 + 0.05 * pant
-	elif ch > 0.62 or (live and state == &"recover" and st <= 0.12):
+	elif ch > 0.5 or (live and state == &"recover" and st <= 0.14):
 		f = 1
-		tilt += 0.03 * sin(G.t * 60.0)
-	else:
-		# bored: he chews, and looks who else is there
-		tilt += 0.035 * sin(Kit.t * 1.7 + Kit.phase)
-		if ch <= 0.0 and not _moving and fposmod(Kit.t * 0.21 + Kit.phase, 1.0) > 0.8:
-			side = -1.0
-	var at := Kit.on(14.0, -102.0 - 1.5 * pant)
-	Kit.prop(self, A_HEAD, f, 0, at, Vector2.from_angle(tilt) * side, 1.0, side < 0.0)
+		tilt += 1.6 * sin(G.t * 60.0)
+	var way := (cos(_way_head) if live else Kit.side) * Kit.side
+	var w := (1.0 if way >= 0.0 else -1.0) * lerpf(0.62, 1.0, minf(absf(way) * 1.3, 1.0))
+	Kit.pic(self, A_HEAD, f, 0, Kit.on(14.0 * way, -102.0), Vector2(w, 1.0) / Kit.sq, -Kit.tilt, deg_to_rad(tilt) + _drift)
 
 
 ## Heat around the fists while it winds up (additive layer; origin = the ground point, not mirrored).
@@ -391,14 +642,14 @@ func draw_glow(ci: CanvasItem) -> void:
 	var ch := _charge()
 	if ch <= 0.0 or dead:
 		return
-	var f := float(facing)
+	var f := mo.face
 	Ink.glow(ci, Vector2(_fist_f.x * f, _fist_f.y - z), 36.0 + 54.0 * ch, Pal.a(Pal.DANGER, 0.55 * ch))
 	if state == &"slam_wind":
 		Ink.glow(ci, Vector2(_fist_b.x * f, _fist_b.y - z), 36.0 + 54.0 * ch, Pal.a(Pal.DANGER, 0.55 * ch))
 
 
-func _fx_step() -> void:
-	G.fx.dust(position + Vector2(float(facing) * 12.0, 0.0), 3, 70.0)
+func _fx_step(at: Vector2) -> void:
+	G.fx.dust(at, 3, 70.0)
 	G.fx.shake(0.07, 0.25)
 
 
@@ -408,7 +659,12 @@ func _fx_windup() -> void:
 
 ## The slam lands: the whole circle flashes, the floor cracks, the screen takes it.
 func _fx_slam(landed: bool) -> void:
-	pop_squash(1.22, 0.82)
+	pop_squash(1.12, 0.9)
+	# the fists are in the floor; what is behind them comes after
+	_strike(P_DOWN)
+	_jv[DROP] = 170.0
+	_jv[LEAN] = 60.0
+	_jv[NOD] = 260.0
 	# the floor of the circle it just hit is slapped to pieces: red over ink, no further than the circle was
 	G.fx.burst(position, SLAM_R * 0.66, Pal.DANGER, Pal.LIGHT, 0.24, 1.0)
 	G.fx.crack(position, SLAM_R * 0.95, 8, 4.5)
@@ -426,7 +682,14 @@ func _fx_slam(landed: bool) -> void:
 
 ## The sweep: one fat crescent over the fan it just hit.
 func _fx_sweep(_landed: bool) -> void:
-	pop_squash(1.15, 0.9)
+	pop_squash(1.08, 0.95)
+	_strike(P_HIT)
+	_jv[FA] = 300.0
+	_jv[FE] = 420.0
+	_jv[LEAN] = 90.0
+	_jv[SWAY] = 60.0
+	_jv[BA] = -260.0
+	_jv[NOD] = -120.0
 	G.fx.slash(position, _aim.angle(), SWEEP_R * 0.94, SWEEP_HALF * 2.0, {"thick": 40.0, "col": Pal.DARK, "life": 0.2, "sweep": float(facing), "squash": 1.0})
 	G.fx.dust(position + _aim * 100.0, 5, 170.0, _aim)
 	if world.on_screen(position, -160.0):

@@ -45,15 +45,43 @@ def hole(p, w, back=True):
 
 
 def walk(f, v):
-    p = pg(92, 74, 31 + v * 3)
+    """him on his feet, without what swings by itself: the helmet and the near arm are drawings of their own"""
+    p = pg(92, 66, 31 + v * 3)
     j = (0, .9)[v]
     limb(p, [(10, -24), (17, -25), (22, -20.6)], 3.6)
     hand(p, 21.5, -20.6 - j * .8, 42, .84)                                      # (the far one)
     form(p, [(-14, -48), (-17, -37), (-22, -25 + j), (-22.5, -13), (-14, -6.5), (0, -5.2), (11, -7), (16, -14), (15.6, -23 - j), (12, -29), (19, -31), (30, -32.6), (34, -36), (29, -40.5), (18, -43.4), (10, -48), (0, -54)])
     snout(p, 34.2, -36.4, 10)
-    helmet(p, -3.4, -46.6, -12)
-    limb(p, [(-6, -36), (-11.5, -33), (-11, -27)], 3.6)
-    hand(p, -10.4, -27 + j, 47, .98)
+    return p
+
+
+def arm(f, v):
+    """the near arm, his shoulder in the middle of the page: it hangs, and turns round the shoulder"""
+    p = pg(74, 37, 81 + v, 37)
+    limb(p, [(0, 0), (-5.4, 3), (-5, 9)], 3.6)
+    hand(p, -4.4, 9.4, 47, .98)
+    return p
+
+
+def hat(f, v):
+    """his helmet, the middle of its brim in the middle of the page"""
+    p = pg(60, 26, 85 + v, 12)
+    helmet(p, 0, 0, 0)
+    return p
+
+
+def leap(f, v):
+    """in the air over the spot, bent double: shovels and nose first, his boots behind him"""
+    p = pg(88, 86, 91, 10)
+    hand(p, 15, -21, 74, .84)
+    for x, y, d in ((-15, -50, -142), (-3, -59, -112)):
+        a = math.radians(d)
+        limb(p, [(x, y), (x + 11 * math.cos(a), y + 11 * math.sin(a))], 4.2)
+        form(p, [(-2, -4.4), (5, -5.4), (10.5, -3), (11, 2.6), (5, 5), (-2, 4)], GRY, 3.2, x=x + 10 * math.cos(a), y=y + 10 * math.sin(a), deg=d)
+    form(p, [(-19, -42), (-17.6, -54), (-7, -62), (7, -60.6), (18, -51), (24, -37), (23.4, -24), (18, -11.6), (12.6, -4.4), (8, -7), (7, -15), (3, -24), (-7, -29), (-15, -34)])
+    snout(p, 11.6, -4.4, 98, .94)
+    limb(p, [(9, -36), (2, -33), (-2, -26)], 3.6)
+    hand(p, -2.6, -25.4, 82, .98)
     return p
 
 
@@ -79,7 +107,6 @@ def burst(f, v):
     hand(p, 33, -25, -46, 1.12)
     form(p, [(-16, 3), (-19, -10), (-17, -26), (-12, -40), (-3, -48), (8, -48.6), (17, -51), (28, -59.6), (33, -58.4), (31.4, -52.4), (22, -43), (15.4, -35), (16, -22), (18, -8), (16, 3)])
     snout(p, 32, -58, -34)
-    helmet(p, -4, -45.6, -32)
     limb(p, [(-12, -24), (-24, -24), (-30, -32)], 3.9)
     hand(p, -30, -32, -128, 1.2, -1)
     ln(p, [(10, -15), (5, -11), (-2, -10.6)], 2.4)
@@ -88,11 +115,10 @@ def burst(f, v):
 
 
 def stuck(f, v):
-    """he does not come out any further: arms over the edge, the helmet slipped back off his eyes"""
+    """he does not come out any further: arms over the edge"""
     p = pg(112, 64, 61 + v, 13)
     j = (0, -1)[v]
     hole(p, 25)
-    helmet(p, -14, -36 + j, -36)
     form(p, [(-18, 3), (-21, -8), (-19, -22), (-11, -34 + j), (0, -37.6 + j), (11, -35 + j), (21, -29.6 + j), (34, -27.6 + j), (37.6, -23.4 + j), (32, -19 + j), (21, -17.4 + j), (17.4, -10), (16, 3)])
     snout(p, 37.4, -24.4 + j, 14, .94)
     limb(p, [(-12, -20), (-21, -20), (-27, -11)], 3.8)
@@ -116,4 +142,4 @@ def heap(f, v):
     return p
 
 
-BOOK = {"mole": (walk, 1, 2, False), "mole_dive": (dive, 1, 1, False), "mole_burst": (burst, 1, 1, False), "mole_stuck": (stuck, 1, 2, False), "mole_heap": (heap, 3, 1, False)}
+BOOK = {"mole": (walk, 1, 2, False), "mole_arm": (arm, 1, 1, False), "mole_hat": (hat, 1, 1, False), "mole_leap": (leap, 1, 1, False), "mole_dive": (dive, 1, 1, False), "mole_burst": (burst, 1, 1, False), "mole_stuck": (stuck, 1, 2, False), "mole_heap": (heap, 3, 1, False)}

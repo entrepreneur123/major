@@ -32,10 +32,23 @@ def body(f, v):
     lumps(p, [(-21, -20 + i, 12.5), (-3, -30 + j, 16), (19, -24 - i, 14.5), (29, -10, 9.6), (-31, -8, 8.4), (-15, -5.6, 9), (3, -5, 10.4), (18, -5.4, 9.6)],
           core=[(-28, -9), (-20, -22), (0, -34), (20, -26), (30, -9), (18, -1), (4, 1), (-14, -1)])
     wet(p, [(-37, -8), (-32, -12), (-24, -9.4 + j), (-17, -13), (-9, -8 + i), (-3, -4), (8, -.6), (19, -3), (25, -10 + j), (33, -12.4), (37, -8), (32, -3), (22, 0), (12, 1.6), (0, 2.6), (-10, .6), (-19, 1), (-27, -2.8)], GRY)
-    pout(p, 11.6, -11)
-    brow(p, 1, -29.4, 17)
-    brow(p, 21, -28, -17, .96)
     ln(p, [(-27.6, -21), (-24.6, -26), (-19, -27.6)], 2.8)
+    return p
+
+
+def face(f, v):
+    """its face, which slides over the cloud as it looks round: 0 sulking · 1 "hmph": brows up, lips pressed out to blow"""
+    p = pg(70, 48, 25 + f, 6)
+    if f == 0:
+        pout(p, 11.6, -11)
+        brow(p, 1, -29.4, 17)
+        brow(p, 21, -28, -17, .96)
+    else:
+        form(p, [(8, -11.6), (12.6, -14.6), (17, -11.4), (15.6, -7.4), (10, -7.2)], INK, 1.0)
+        ln(p, [(2.4, -14.6), (4.2, -10.4), (2, -6.4)], 2.8)
+        ln(p, [(22.6, -14.6), (20.8, -10.4), (23, -6.4)], 2.8)
+        brow(p, .6, -31.6, -4)
+        brow(p, 21.4, -31, 3, .96)
     return p
 
 
@@ -94,4 +107,4 @@ def bit(f, v):
     return p
 
 
-BOOK = {"cloud": (body, 1, 3, False), "cloud_puffed": (puffed, 1, 1, False), "cloud_wrung": (wrung, 1, 2, False), "cloud_bolt": (bolt, 2, 1, False), "cloud_bit": (bit, 3, 1, False)}
+BOOK = {"cloud": (body, 1, 3, False), "cloud_face": (face, 2, 1, False), "cloud_puffed": (puffed, 1, 1, False), "cloud_wrung": (wrung, 1, 2, False), "cloud_bolt": (bolt, 2, 1, False), "cloud_bit": (bit, 3, 1, False)}
