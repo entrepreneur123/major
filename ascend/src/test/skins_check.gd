@@ -272,7 +272,8 @@ func _save() -> void:
 	_yes("save", "worn comes back", Skins.worn(Skins.FACE) == &"face_shades" and Skins.worn(Skins.SHOES) == &"shoes_slide" and Skins.worn(Skins.BODY) == &"")
 	# a skin of a newer version of the game is kept, not worn and not counted
 	Skins.unpack({"face_smile": true, "face_future": true}, {"face": "face_future"})
-	_yes("save", "an unknown skin stays in the file", Skins.pack().owned.has("face_future") and Skins.pack().owned.size() == 1 and Skins.worn(Skins.FACE) == &"")
+	_yes("save", "an unknown skin stays in the file", Skins.pack().owned.has("face_future") and Skins.pack().owned.size() == 2)
+	_yes("save", "... and is not worn and not counted", Skins.worn(Skins.FACE) == &"" and Skins.owned_of(Skins.FACE) == 1 and Skins.spec().is_empty())
 	# damaged files
 	var bad: Array = [[null, null], [3, "x"], [[], []], [{1: true, "face_smile": "yes", &"face_angry": 1}, {"face": 7, "shoes": [], "body": null}],
 		[{"face_smile": false}, {"face": "face_smile"}], [{"face_smile": true}, {"shoes": "face_smile"}], [{}, {"trail": "trail_bolt"}]]
