@@ -117,7 +117,7 @@ func _gun() -> void:
 	await run(4.0)
 	check("gun", "a nail every 0.5 s", 8.0, float(count(&"carp_nail")), 1.01)
 	check("gun", "35 % each", NAIL, dealt(&"carp_nail"), 0.01)
-	yes("gun", "as a summon's", not hits.is_empty() and hits[0].src == &"summon")
+	yes("gun", "as the skill's blows", not hits.is_empty() and hits[0].src == &"skill")
 	while _guns() > 0 and G.t < t0 + 20.0:
 		await run(0.03)
 	check("gun", "it stands 9 s", 9.0, G.t - t0 - 0.5, 0.12)

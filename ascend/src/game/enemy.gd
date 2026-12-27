@@ -762,10 +762,10 @@ var stare_until: float = -1.0
 
 
 func stare(sec: float) -> void:
-	if is_boss:
-		sec *= 0.3
-	elif lane_on:
+	if lane_on and not is_boss:
 		return                           # already rushing: it cannot stop to look
+	if leads():
+		sec *= 0.3
 	stare_until = maxf(stare_until, G.t + sec)
 	if not is_boss:
 		cancel_telegraphs()
@@ -1013,7 +1013,7 @@ func tick(dt: float) -> void:
 		if posted and arrival == &"" and state != &"spawn" and absf(squash.y - 1.0) < 0.07:
 			# standing at the post: breathe, each on its own beat (eased in, so a pop settles into it)
 			var b := sin(G.t * (2.3 + float(seed_id % 7) * 0.12) + float(seed_id % 628) * 0.01) * 0.05
-			squash = squash.lerp(Vector2(1.0 - b, 1.0 + b), 0.25)
+			squash = squash.lerp(Vector2(1.0 - b, 1.0 + b), 1.0 - exp(-17.0 * dt))
 	if use_rig:
 		Rig.solve(pose, j, rig_scale)
 	# THE DRAW BUDGET (see the note at draw_reach), written out here: it runs for every body, every tick.

@@ -363,7 +363,7 @@ static func kill(e: Enemy, h: Hit) -> void:
 		boss_kill(e)
 		return
 	var fx := G.fx
-	if G.t - _multi_t > MULTI_WINDOW:
+	if G.t < _multi_t or G.t - _multi_t > MULTI_WINDOW:      # (a new run starts its clock over)
 		_multi_n = 0
 	_multi_t = G.t
 	_multi_n += 1

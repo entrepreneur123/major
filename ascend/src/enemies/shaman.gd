@@ -194,7 +194,7 @@ func _fx_blast(center: Vector2, landed: bool) -> void:
 
 ## The caster was killed or stunned mid-cast: the circle is gone.
 func _fx_cast_cancel() -> void:
-	G.fx.text(chest() + Vector2(0.0, -56.0), "시전 차단", Pal.DARK, 22, 0.9)
+	G.fx.text(chest() + Vector2(0.0, -104.0), "시전 차단", Pal.DARK, 22, 0.9)
 	G.fx.shards(chest() + Vector2(0.0, -40.0), 5, Pal.LIGHT, 320.0, 7.0)
 	G.fx.ring(_target, BLAST_R, BLAST_R * 0.6, 0.2, Pal.MID, 3.0, 1.0)
 

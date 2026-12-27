@@ -77,6 +77,21 @@ static var MOUTH_U: PackedVector2Array = Ink.open_curve(PackedVector2Array([
 static var GILL_U: PackedVector2Array = Ink.open_curve(PackedVector2Array([
 	Vector2(23.0, 13.0), Vector2(18.4, 4.0), Vector2(18.8, -5.0), Vector2(23.6, -13.4),
 ]), 3)
+## What a brush puts on it: the pale belly (broad at the chin, thin at the tail), bars down its back, rays in the tail and
+## a heavier line under it.
+static var BELLY_U: PackedVector2Array = Ink.open_curve(PackedVector2Array([
+	Vector2(41.0, -12.6), Vector2(28.0, -18.6), Vector2(9.0, -19.8), Vector2(-9.0, -13.6), Vector2(-22.0, -5.6),
+]), 3)
+static var BARS_U: Array[PackedVector2Array] = [
+	PackedVector2Array([Vector2(35.0, 22.8), Vector2(32.4, 17.6), Vector2(31.6, 13.0)]),
+	PackedVector2Array([Vector2(14.6, 29.4), Vector2(9.6, 19.0), Vector2(8.4, 7.0)]),
+	PackedVector2Array([Vector2(2.6, 31.0), Vector2(-2.6, 21.0), Vector2(-3.6, 11.6)]),
+	PackedVector2Array([Vector2(-10.6, 20.4), Vector2(-14.0, 13.6), Vector2(-14.4, 5.0)]),
+	PackedVector2Array([Vector2(-52.6, 19.0), Vector2(-46.0, 12.0), Vector2(-39.0, 6.6)]),
+	PackedVector2Array([Vector2(-53.6, -16.4), Vector2(-46.4, -9.4), Vector2(-40.0, -5.2)]),
+]
+const BARS_W: Array[float] = [4.6, 7.4, 6.0, 4.4, 3.2, 2.8]
+static var UNDER_U: PackedVector2Array = FISH_U.slice(49, 65)
 static var _fish: PackedVector2Array = PackedVector2Array()
 static var _run: PackedVector2Array = PackedVector2Array()
 static var _part: PackedVector2Array = PackedVector2Array()
@@ -273,14 +288,19 @@ static func fish(ci: CanvasItem, c: Vector2, fw: Vector2, up: Vector2, k: Vector
 			elif m > 0:
 				Ink.path(ci, _run, lw, Pal.DARK, lw, m)
 				m = 0
-	_line_on(ci, GILL_U, c, bx, by, bend, floor_y, lw * 0.72)
-	_line_on(ci, MOUTH_U, c, bx, by, bend, floor_y, lw * 0.8)
-	var eye := _at(Vector2(38.0, 7.6), c, bx, by, bend)
-	var r := 7.4 * minf(k.x, k.y)
+	var fat := minf(k.x, k.y)
+	_line_on(ci, BELLY_U, c, bx, by, bend, floor_y, 12.0 * fat, 3.0 * fat, Pal.LIGHT)
+	for i in BARS_U.size():
+		_line_on(ci, BARS_U[i], c, bx, by, bend, floor_y, BARS_W[i] * fat, 1.4 * fat)
+	_line_on(ci, UNDER_U, c, bx, by, bend, floor_y, lw * 1.1, lw * 1.9)
+	_line_on(ci, GILL_U, c, bx, by, bend, floor_y, lw * 1.25, lw * 0.5)
+	_line_on(ci, MOUTH_U, c, bx, by, bend, floor_y, lw * 1.1, lw * 0.6)
+	var eye := _at(Vector2(39.0, 7.0), c, bx, by, bend)
+	var r := 4.2 * minf(k.x, k.y)
 	if eye.y + r < floor_y:
-		Ink.disc(ci, eye, r + lw * 0.36, Pal.DARK)
-		Ink.disc(ci, eye, r - lw * 0.36, Pal.LIGHT)
-		Ink.disc(ci, eye + fw * r * 0.24 + up * r * 0.1, r * 0.42, Pal.DARK)
+		# a small dark one under a heavy lid: it is not pleased
+		Ink.disc(ci, eye, r, Pal.DARK)
+		Ink.path(ci, PackedVector2Array([eye - fw * r * 1.7 + up * r * 1.7, eye + fw * r * 0.3 + up * r * 1.5, eye + fw * r * 1.8 + up * r * 0.5]), lw * 0.7, Pal.DARK, lw * 1.0)
 
 
 ## A piece of the fish, `m` points of its outline from `from` on, filled from its own middle: from one middle
@@ -296,7 +316,7 @@ static func _at(u: Vector2, c: Vector2, bx: Vector2, by: Vector2, bend: float) -
 	return c + bx * u.x + by * (u.y + bend * u.x * u.x / 58.0)
 
 
-static func _line_on(ci: CanvasItem, pts: PackedVector2Array, c: Vector2, bx: Vector2, by: Vector2, bend: float, floor_y: float, w: float) -> void:
+static func _line_on(ci: CanvasItem, pts: PackedVector2Array, c: Vector2, bx: Vector2, by: Vector2, bend: float, floor_y: float, w: float, w1: float = -1.0, col: Color = Pal.DARK) -> void:
 	var n := pts.size()
 	if _mark.size() < n:
 		_mark.resize(n)
@@ -304,7 +324,7 @@ static func _line_on(ci: CanvasItem, pts: PackedVector2Array, c: Vector2, bx: Ve
 		_mark[i] = _at(pts[i], c, bx, by, bend)
 		if _mark[i].y >= floor_y - 1.0:
 			return
-	Ink.path(ci, _mark, w, Pal.DARK, w, n)
+	Ink.path(ci, _mark, w, col, w1 if w1 >= 0.0 else w, n)
 
 
 ## The net spread out: `rx`, `ry` px, turned by `turn`.

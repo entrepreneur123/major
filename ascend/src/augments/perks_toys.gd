@@ -56,6 +56,7 @@ const COIN_MORE := 1.0              # the blow they buy: a sure crit, and + this
 const RPS_SHOW := 1.75              # seconds the hand is up
 const RPS_OPEN := 0.72              # ... and when it opens
 # 허수아비
+const SCARE_ASIDE := 42.0            # px behind the hero it is put
 const SCARE_R := 300.0              # px round it: these take it for the hero
 const SCARE_TALL := 76.0            # px of its page's radius
 const SCARE_HEAD := Vector2(0.0, -1.09)     # its head and its hands, in radii
@@ -880,7 +881,8 @@ class Crow extends Toy:
 
 static func _scare(p: Player) -> void:
 	p.on(&"skill", func(_kind: StringName) -> void:
-		var at := p.position
+		# beside him and a little behind: it wears his hat and his face, and must not hide him while he stands and fights
+		var at := Mx.clamp_to_rect(p.position + Vector2(-SCARE_ASIDE * float(p.facing), -8.0), Cfg.ARENA, Cfg.ARENA_PAD)
 		p.world.defer(0.06, func() -> void:
 			if p.dead:
 				return
@@ -912,11 +914,11 @@ class Dart extends Toy:
 		_tail.resize(N)
 		_pts.resize(N)
 
-	func run(_dt: float) -> void:
+	func run(dt: float) -> void:
 		var e := instance_from_id(who) as Enemy
 		if e != null and not e.dead and e.targetable:
 			to = e.position
-			high = lerpf(high, e.body_h * 0.55 * e.draw_scale + e.z, 0.08)
+			high = lerpf(high, e.body_h * 0.55 * e.draw_scale + e.z, 1.0 - exp(-5.0 * dt))
 		var u := minf(age / PerksToys.PLANE_FLY, 1.0)
 		u = lerpf(u, u * u, 0.35)
 		var was := position + Vector2(0.0, -lift)
@@ -931,7 +933,7 @@ class Dart extends Toy:
 				_tail[i] = _tail[i + 1]
 		_tail[N - 1] = now
 		if now.distance_squared_to(was) > 0.3:
-			_way = _way.slerp((now - was).normalized(), 0.35) if _way.dot(now - was) > -0.9 * now.distance_to(was) else (now - was).normalized()
+			_way = _way.slerp((now - was).normalized(), 1.0 - exp(-26.0 * dt)) if _way.dot(now - was) > -0.9 * now.distance_to(was) else (now - was).normalized()
 		if u >= 1.0:
 			dead = true
 			G.fx.play(PerksToys.A_CRUMP, now, _way, 19.0, 0.24, {"flip": _way.x < 0.0})
@@ -1007,7 +1009,10 @@ static func _farthest(p: Player) -> Enemy:
 
 static func _close(p: Player) -> void:
 	p.on(&"graze", func(_along: Vector2) -> void:
-		p.cd_skill.refund(p.stats.get_stat(&"fx_close"))
+		var give := p.stats.get_stat(&"fx_close")
+		p.cd_skill.refund(give)
+		if not p.sub_skill.is_empty():
+			p.cd_sub.refund(give)
 		var hd := p.j.p[Rig.J_HEAD]
 		var at := p.position + Vector2(hd.x * float(p.facing), hd.y - p.z)
 		G.fx.play(A_SWEAT, at, Vector2.RIGHT, 29.0, 0.52, {"follow": p})

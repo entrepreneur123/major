@@ -375,8 +375,12 @@ func _reset() -> void:
 	p.vel = Vector2.ZERO
 	p.z = 0.0
 	p.modulate.a = 1.0
+	# (stamps on the run's clock, which starts over)
 	p.invuln_until = 0.0
 	p.mercy_until = 0.0
+	p.armor_until = 0.0
+	p.slow_until = 0.0
+	p.combo_reset_at = 0.0
 	p.cd_skill.reset()
 	p.cd_sub.reset()
 	p.cd_dash.reset()

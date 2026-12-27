@@ -933,7 +933,7 @@ func _m_hop(late: bool) -> void:
 
 func _m_again(late: bool) -> void:
 	var tag: StringName = M_TAGS[form]
-	var full: float = {"": 4.2, "fire": 4.4, "ice": 2.2, "bolt": 0.8}[form]
+	var full: float = {"": 4.2, "fire": 4.0, "ice": 2.2, "bolt": 0.8}[form]
 	for on in [true, false]:
 		fresh(["again"] if on else [], late)
 		var a := dummy(p.position + Vector2(0.0, -220.0))

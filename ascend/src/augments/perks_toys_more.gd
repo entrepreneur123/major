@@ -20,7 +20,7 @@ const SPRING_HOLD := 0.075          # s it is pressed together
 const SPRING_FLY := 0.40
 const SPRING_FAR := 205.0
 const SPRING_HIGH := 74.0
-const SPRING_GAP := 0.35            # s on his feet before the next one
+const SPRING_GAP := 2.5             # s on his feet before the next one: he cannot stay quick and tough by leaning on a wall
 const SPRING_TIME := 1.0            # quicker and tougher so long after he landed (and in the air)
 const SPRING_WORD := "띠용!"
 const FEET: Array[int] = [Rig.J_FT_B, Rig.J_FT_F]
@@ -603,7 +603,7 @@ static func _flick(p: Player) -> void:
 		t.sec = p.stats.get_stat(&"fx_flick")
 		t.mult = p.stats.get_stat(&"fx_flick_dmg")
 		t.struck = func() -> void: s.due = false
-		if not e.is_boss:
+		if not e.leads():
 			e.stare(Finger.IN + Finger.HOLD)            # he wonders what that is
 		PerksToys._put(p, t, e.position)
 		PerksToys._sfx(&"swing_2", 0.4, 0.7), OWNER)

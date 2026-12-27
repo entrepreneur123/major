@@ -345,11 +345,11 @@ def coin(f, v):
     if side:
         p.shape(sm(at(p, o, side, 0, 0, 1, kx), 8), WHT, lw)
     p.shape(sm(at(p, o, -side * .35, 0, 0, 1, kx), 8), WHT, lw)
-    # a face that is pleased about it
+    # what is stamped on it: one fat stroke down the middle with a nick on top, and light along the edge
     d = -side * .35
-    for x in (-13, 12):
-        p.stroke(at(p, [(x, -17), (x + 1, -3)], d, 0, 0, 1, kx), 11 * max(kx, .7), INK, .2, .3, .03, n=20)
-    p.stroke(at(p, [(-22, 9), (-10, 20), (6, 21), (21, 8)], d, 0, 0, 1, kx), 9.5, INK, .2, .25, .04, n=40)
+    p.stroke(at(p, [(-9, -13), (2, -21), (3, 0), (1, 21)], d, 0, 0, 1, kx), 11 * max(kx, .7), INK, .3, .2, .05, n=40)
+    p.stroke(at(p, [(-27, 8), (-29, -5), (-22, -19)], d, 0, 0, 1, kx), 7, COL, .3, .5, .05, n=30)
+    p.stroke(at(p, [(15, 26), (24, 17)], d, 0, 0, 1, kx), 5.5, INK, .3, .5, .05, n=20)
     return p
 
 
@@ -752,9 +752,11 @@ def star(f, v):
     deg, kx = ((-10, 1), (9, 1), (-3, .52))[f]
     o = []
     for i in range(5):
-        a = -math.pi / 2 + TAU * i / 5 + (.03, -.03, .02, -.02, .03)[i]
-        r = (57, 53, 56, 53, 55)[i]
-        o += [polar((0, 0), a - .26, r * .74), polar((0, 0), a - .05, r * .985), polar((0, 0), a + .05, r), polar((0, 0), a + .26, r * .75), polar((0, 0), a + TAU / 10, 32)]
+        # (a star somebody drew in one go: no two arms alike, one of them lazy)
+        a = -math.pi / 2 + TAU * i / 5 + (.16, -.10, .14, -.16, .02)[i]
+        r = (63, 49, 58, 60, 43)[i]
+        b = (.24, .32, .24, .22, .36)[i]
+        o += [polar((0, 0), a - b, r * .72), polar((0, 0), a - .05, r * .985), polar((0, 0), a + .05, r), polar((0, 0), a + b, r * .73), polar((0, 0), a + TAU / 10, (30, 35, 27, 34, 31)[i])]
     p.shape(sm(at(p, o, 0, 0, deg, 1, kx), 7), WHT, lw)
     p.stroke(at(p, [(-27, -10), (-12, -15), (-5, -31)], 0, 0, deg, 1, kx), 9.5, COL, .3, .5, .05, n=30)
     p.blot(at(p, [(4, -36)], 0, 0, deg, 1, kx)[0], 3.6, COL)

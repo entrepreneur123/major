@@ -145,7 +145,7 @@ func _tick_fish(dt: float) -> void:
 			_slide = 0.0
 			_t = 0.0
 		return
-	var dive := FLAP_T + AWAY_T * 0.72
+	var dive := FLAP_T + AWAY_T * (0.59 if k > 1.2 else 0.65)      # its nose goes under: the bigger it is, the sooner
 	if _t >= dive and _t - dt < dive and on_dive.is_valid():
 		on_dive.call(Mx.clamp_to_rect(position + Vector2(side * 88.0 * k, 0.0), Cfg.ARENA, 10.0))
 	if _t >= FLAP_T + AWAY_T:

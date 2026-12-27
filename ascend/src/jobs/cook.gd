@@ -1214,7 +1214,7 @@ func draw_front(ci: CanvasItem, j: Rig.Joints) -> void:
 			var hop := O_HIGH * 4.0 * u * (1.0 - u) if of >= 0.0 else _hop
 			Look.egg(ci, h, d, rad_to_deg(j.w_b), j.s, wok, longer, hop, 2.0 * u if of >= 0.0 else _flip)
 		if warm >= 1.0:
-			Look.steam(ci, Look.centre(h, d, j.s, wok, longer), 26.0 if not wok else 32.0, j.s, G.t, 0.0)
+			Look.steam(ci, Look.centre(h, d, j.s, wok, longer), 17.0 if not wok else 21.0, j.s, G.t, 0.0)
 	Look.hat(ci, j, awake, _sway if hero else 0.0, _puff - 0.45 * _pull if hero else 0.0)
 
 

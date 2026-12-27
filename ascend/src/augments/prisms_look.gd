@@ -120,7 +120,7 @@ static func fx_pick(p: Player) -> void:
 ## The second blow lands on `e` (index = which target of this repeat, 0 first): a fly swatter comes down on it,
 ## its handle on the side the blow came from.
 static func fx_twin(p: Player, e: Enemy, dir: Vector2, index: int) -> void:
-	if index >= 4:
+	if index >= 2:                       # (more of them on one heap and no single blow can be read)
 		return
 	var d := dir if dir != Vector2.ZERO else Vector2.RIGHT
 	d = d.rotated((-0.3 if index % 2 == 0 else 0.22) * (1.0 if d.x >= 0.0 else -1.0))

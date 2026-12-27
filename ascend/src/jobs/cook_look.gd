@@ -173,11 +173,22 @@ static func plate(ci: CanvasItem, butt: Vector2, c: Vector2, d: Vector2, r: floa
 		if heat > 0.02:
 			var g := 0.2 + 0.56 * minf(heat, 1.0)
 			Ink.form(ci, INSIDE_U, at + along * 0.03 - across * 0.03, along * g, across * g, Pal.COOK, Pal.COOK, r * 0.07)
+		else:
+			# cold iron: a worn shine up on the left as the page sees it, and a scratch across from it
+			var v := Vector2(-0.64, -0.77)
+			var on := Vector2(v.dot(d), v.dot(u))
+			var by := Vector2(-on.y, on.x)
+			Ink.bow(ci, _in(at, along, across, on * 0.46 - by * 0.44), _in(at, along, across, on * 0.80), _in(at, along, across, on * 0.52 + by * 0.36), r * 0.15, Pal.LIGHT, r * 0.05)
+			Ink.bow(ci, _in(at, along, across, on * -0.36 - by * 0.34), _in(at, along, across, on * -0.52), _in(at, along, across, on * -0.40 + by * 0.12), r * 0.05, Pal.DARK, r * 0.03)
+
+
+static func _in(at: Vector2, along: Vector2, across: Vector2, q: Vector2) -> Vector2:
+	return at + along * q.x + across * q.y
 
 
 ## Steam over something hot at `at`, about 2 * `r` high: his book's page, on and on. `beat` = another start for each.
 static func steam(ci: CanvasItem, at: Vector2, r: float, s: float, t: float, beat: float) -> void:
-	Brush.put(ci, A_STEAM, int(t * 9.0 + beat) % 4, 0, at, Vector2.RIGHT, r * s, Pal.COOK)
+	Brush.put(ci, A_STEAM, int(t * 9.0 + beat) % 4, 0, at + Vector2(r * 0.35, -r * 0.3) * s, Vector2.RIGHT, r * s, Pal.COOK)
 
 
 ## What is in the pan he holds (see pan()): an egg. `hop` px over the pan; `flip` = how often it has turned over.

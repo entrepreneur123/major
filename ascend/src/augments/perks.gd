@@ -32,17 +32,17 @@ const CAPS := {
 	&"fx_opener": 0.80, &"fx_stand": 0.30, &"fx_revenge": 0.60,
 	&"fx_near": 0.40, &"fx_far": 0.40, &"fx_rest": 3.50, &"fx_run": 0.35, &"fx_still": 0.50, &"fx_bunch": 0.60, &"fx_last": 1.20,
 	&"fx_streak": 0.45, &"fx_fifth": 2.10, &"fx_after": 0.90, &"fx_long": 0.12, &"fx_weak": 0.60, &"fx_extra": 0.90, &"fx_windup": 1.40,
-	&"fx_mark": 0.55,
-	&"fx_shell": 0.12, &"fx_shots": 0.60, &"fx_heavy": 0.40, &"fx_push": 2.00, &"fx_cover": 0.45,
+	&"fx_mark": 1.00,
+	&"fx_shell": 0.24, &"fx_shots": 0.60, &"fx_heavy": 0.40, &"fx_push": 2.00, &"fx_cover": 0.45,
 	&"fx_recast": 1.00, &"fx_killrun": 0.40, &"fx_slow": 0.50, &"fx_steady": 0.90,
 	&"fx_leech_skill": 0.09, &"fx_leech_low": 0.054, &"fx_leech_big": 0.135,
 	&"fx_crowd": 0.45, &"fx_brace": 0.50, &"fx_rare": 0.50, &"fx_hold": 0.40, &"fx_escape": 0.90,
-	&"fx_dodge": 0.35, &"fx_halt": 0.50, &"fx_combo": 1.40, &"fx_prompt": 5.00, &"fx_follow": 1.30, &"fx_fresh": 1.50,
+	&"fx_dodge": 0.35, &"fx_halt": 0.50, &"fx_combo": 3.20, &"fx_prompt": 5.00, &"fx_follow": 1.30, &"fx_fresh": 1.50,
 	&"fx_lone": 0.40, &"fx_ranged": 1.40, &"fx_wall": 0.60,
 	# the playthings (PerksToys)
 	&"fx_slip": 0.50, &"fx_splash": 3.80, &"fx_snow": 4.00, &"fx_coins": 0.50, &"fx_rps": 0.50, &"fx_scare": 4.00,
 	&"fx_plane": 0.60, &"fx_close": 3.50, &"fx_balloon": 0.90,
-	&"fx_spring": 0.80, &"fx_star": 0.60, &"fx_flick": 5.00, &"fx_pebble": 3.00, &"fx_flick_dmg": 12.00, &"fx_giftbox": 0.80, &"fx_ouch": 3.00,
+	&"fx_spring": 0.70, &"fx_star": 0.60, &"fx_flick": 5.00, &"fx_pebble": 3.00, &"fx_flick_dmg": 12.00, &"fx_giftbox": 0.80, &"fx_ouch": 3.00,
 	&"fx_three": 2.50,
 }
 
@@ -85,10 +85,10 @@ const CARDS: Array[Dictionary] = [
 	{"id": &"wall", "name": "벽에 몰아 치기", "group": "공", "build": "", "weight": 8.0, "glyph": "벽",
 		"mods": [[&"fx_wall", 0.13, 0.19, 0.27]], "lines": ["화면 끝 가까이 있는 적에게 피해 +{0}%"], "perk": &"wall"},
 	{"id": &"mark", "name": "특성 이어 치기", "group": "공", "build": "특성", "weight": 8.0, "glyph": "이", "needs": "proc",
-		"mods": [[&"fx_mark", 0.11, 0.16, 0.23]], "lines": ["특성에 맞은 적에게 3초 동안 피해 +{0}%"], "perk": &"mark"},
+		"mods": [[&"fx_mark", 0.20, 0.30, 0.42]], "lines": ["특성에 맞은 적에게 3초 동안 피해 +{0}%"], "perk": &"mark"},
 	# --- when he hits ---
 	{"id": &"rest", "name": "쉬었다 치기", "group": "공", "build": "평타", "weight": 8.0, "glyph": "숨",
-		"mods": [[&"fx_rest", 0.70, 1.00, 1.50]], "lines": ["2초 쉰 뒤 첫 평타 피해 +{0}%"], "perk": &"rest"},
+		"mods": [[&"fx_rest", 0.70, 1.00, 1.50]], "lines": ["1초 쉰 뒤 첫 평타 피해 +{0}%"], "perk": &"rest"},
 	{"id": &"fifth", "name": "다섯 번째 평타", "group": "공", "build": "평타", "weight": 8.0, "glyph": "오",
 		"mods": [[&"fx_fifth", 0.40, 0.60, 0.90]], "lines": ["평타 5번째마다 피해 +{0}%"], "perk": &"fifth"},
 	{"id": &"streak", "name": "안 맞고 때리기", "group": "공", "build": "평타", "weight": 8.0, "glyph": "연",
@@ -100,7 +100,7 @@ const CARDS: Array[Dictionary] = [
 	{"id": &"extra", "name": "치명타 덤", "group": "공", "build": "치명", "weight": 8.0, "glyph": "덤",
 		"mods": [[&"fx_extra", 0.20, 0.28, 0.40]], "lines": ["치명타가 나면 그 피해의 {0}%를 한 번 더 준다"], "perk": &"extra"},
 	{"id": &"combo", "name": "평타 뒤 스킬", "group": "공", "build": "스킬", "weight": 8.0, "glyph": "콤", "needs": "skill",
-		"mods": [[&"fx_combo", 0.28, 0.40, 0.56]], "lines": ["3초 안에 평타로 때린 적에게 스킬 피해 +{0}%"], "perk": &"combo"},
+		"mods": [[&"fx_combo", 0.55, 0.80, 1.15]], "lines": ["3초 안에 평타로 때린 적에게 스킬 피해 +{0}%"], "perk": &"combo"},
 	{"id": &"follow", "name": "스킬 뒤 특성", "group": "공", "build": "특성", "weight": 8.0, "glyph": "따", "needs": "proc",
 		"mods": [[&"fx_follow", 0.21, 0.31, 0.44]], "lines": ["스킬을 쓰면 5초 동안 특성·프리즘 피해 +{0}%"], "perk": &"follow"},
 	{"id": &"fresh", "name": "새 적에게 특성", "group": "공", "build": "특성", "weight": 8.0, "glyph": "맏", "needs": "proc",
@@ -113,7 +113,7 @@ const CARDS: Array[Dictionary] = [
 		"mods": [[&"fx_revenge", 0.12, 0.18, 0.26]], "lines": ["맞은 뒤 4초 동안 피해 +{0}%"], "perk": &"revenge"},
 	# --- what hits him ---
 	{"id": &"shell", "name": "시작 보호막", "group": "방", "build": "생존", "weight": 8.0, "glyph": "막",
-		"mods": [[&"fx_shell", 0.02, 0.03, 0.045]], "lines": ["라운드 시작 때 체력의 {0}%만큼 보호막"], "perk": &"shell"},
+		"mods": [[&"fx_shell", 0.04, 0.06, 0.09]], "lines": ["라운드 시작 때 체력의 {0}%만큼 보호막"], "perk": &"shell"},
 	{"id": &"shots", "name": "원거리 방어", "group": "방", "build": "생존", "weight": 7.0, "glyph": "화",
 		"mods": [[&"fx_shots", 0.20, 0.30, 0.42]], "lines": ["멀리서 온 공격에 받는 피해 -{0}%"], "perk": &"shots"},
 	{"id": &"heavy", "name": "큰 공격 방어", "group": "방", "build": "생존", "weight": 8.0, "glyph": "대",
@@ -163,7 +163,7 @@ const CARDS: Array[Dictionary] = [
 	{"id": &"balloon", "name": "풍선", "group": "방", "build": "생존", "weight": 12.0, "glyph": "풍",
 		"mods": [[&"fx_balloon", 0.25, 0.35, 0.50]], "lines": ["라운드마다 처음 맞을 때 풍선이 대신 터져 피해 -{0}%, 가까운 적은 밀려난다"], "perk": &"balloon"},
 	{"id": &"spring", "name": "용수철 신발", "group": "유", "build": "기동", "weight": 12.0, "glyph": "용",
-		"mods": [[&"fx_spring", 0.22, 0.32, 0.45]], "lines": ["벽으로 달려가면 튕겨 난다. 1초 동안 이동 속도 +{0}%, 받는 피해도 그만큼 감소"], "perk": &"spring"},
+		"mods": [[&"fx_spring", 0.22, 0.32, 0.45]], "lines": ["벽으로 달려가면 튕겨 난다. 내려선 뒤 1초까지 이동 속도 +{0}%, 받는 피해도 그만큼 감소"], "perk": &"spring"},
 	{"id": &"star", "name": "별 줍기", "group": "공", "build": "", "weight": 12.0, "glyph": "별",
 		"mods": [[&"fx_star", 0.07, 0.10, 0.15]], "lines": ["라운드마다 별이 하나 떨어진다. 8초 안에 주우면 라운드 끝까지 피해 +{0}%"], "perk": &"star"},
 	{"id": &"flick", "name": "딱밤", "group": "방", "build": "생존", "weight": 12.0, "glyph": "딱",
@@ -189,7 +189,7 @@ const HALF := 0.5                   # "절반 아래" (his own health, an enemy'
 const LAST_N := 3                   # "셋 이하로 남으면": bodies on the field, waiting ones included
 const BUNCH_N := 3                  # this many bodies ...
 const BUNCH_R := 95.0               # ... within this many px of the one that is hit
-const REST_TIME := 2.0              # seconds without a swing
+const REST_TIME := 1.0              # seconds without a swing
 const FIFTH := 5
 const STREAK_HITS := 30
 const AFTER_TIME := 3.0

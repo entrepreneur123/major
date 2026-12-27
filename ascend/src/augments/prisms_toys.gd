@@ -30,7 +30,7 @@ const LOOP_TAIL := 27.0             # the crayon runs this far behind him
 # 따라쟁이
 const COPY_LATE := 1.0              # seconds he runs behind
 const COPY_SHARE := 0.35            # what his copy's blows are worth of the hero's own
-const COPY_GAP := 54.0              # he never stands inside the hero: this far off at least
+const COPY_GAP := 78.0              # he never stands inside the hero: this far off at least
 const COPY_ARM := 72.0              # his blow reaches this much further than the hero's did (they have moved on)
 const COPY_THROW := 135.0           # what was hit from further away is copied with a ball of paper
 const COPY_FLY := 900.0             # px/s of it
@@ -125,7 +125,7 @@ const PIANO_KEY_FLY := 0.42
 const PIANO_STUN := 0.8
 const PIANO_STOP := 0.09
 const PIANO_WALK := 230.0           # px/s: the shadow goes after them until it falls
-const PIANO_LIES := 1.5             # seconds what is left of it lies there
+const PIANO_LIES := 0.7             # seconds what is left of it lies there
 
 # 불꽃놀이
 const ROCKET_KILLS := 6             # so many have to fall for one rocket
@@ -586,8 +586,8 @@ class Copy extends Node2D:
 		var gap := at - p.position
 		var aside := Vector2.ZERO
 		if gap.length() < COPY_GAP:
-			var d := gap.normalized() if gap.length() > 6.0 else Vector2(-float(p.facing), 0.25).normalized()
-			d = Vector2(d.x if absf(d.x) > 0.5 else 0.5 * (signf(d.x) if d.x != 0.0 else -float(p.facing)), d.y).normalized()
+			var d := gap.normalized() if gap.length() > 6.0 else Vector2(-float(p.facing), -0.25).normalized()
+			d = Vector2(d.x if absf(d.x) > 0.5 else 0.5 * (signf(d.x) if d.x != 0.0 else -float(p.facing)), -absf(d.y)).normalized()   # (up the page: behind him)
 			aside = p.position + d * COPY_GAP - at
 		off = off.lerp(aside, 1.0 - exp(-7.0 * dt))
 		if show_i < 0:
@@ -1173,7 +1173,7 @@ class Steps extends Node2D:
 	var t: float = 0.0
 
 	func _init() -> void:
-		z_index = -1
+		z_index = -6                    # (under the red warnings)
 		on.resize(STONE_N)
 		on.fill(-1.0)
 		was.resize(STONE_N)
@@ -1539,6 +1539,7 @@ class Piano extends Node2D:
 			position = position.move_toward(goal, PIANO_WALK * dt)
 		if t >= PIANO_WARN:
 			down = true
+			z_index = -6                             # (it lies under the red warnings)
 			PrismsToys._piano_lands(p, position)
 
 	func _draw() -> void:
@@ -1685,7 +1686,7 @@ class Firework extends Node2D:
 		up += dt
 		var u := minf(up / ROCKET_UP, 1.0)
 		if u < 0.6:
-			to = to.lerp(PrismsToys._thickest(p, to), 0.1)
+			to = to.lerp(PrismsToys._thickest(p, to), 1.0 - exp(-6.3 * dt))
 		var at := from.lerp(to, u * u)
 		var high := minf(ROCKET_HIGH, to.y - Cfg.VIEW.position.y - 130.0)
 		var was := Vector2(position.x, position.y - z)
@@ -1693,7 +1694,7 @@ class Firework extends Node2D:
 		z = maxf(high, 90.0) * Mx.ease(Mx.E.OUT_QUAD, u)
 		var d := Vector2(position.x, position.y - z) - was
 		if d.length_squared() > 0.5:
-			way = lerp_angle(way, d.angle() + PI * 0.5, 0.35)
+			way = lerp_angle(way, d.angle() + PI * 0.5, 1.0 - exp(-26.0 * dt))
 		if u >= 1.0:
 			dead = true
 			PrismsToys._rocket_bursts(p, position, z)

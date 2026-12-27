@@ -55,18 +55,20 @@ const NAIL := 15.0
 
 # --- the launcher: x = across, y = down, px; (0, 0) = the ground under its middle --------------------------------------
 const PIVOT := Vector2(0.0, -42.0)
-const MUZZLE := 31.0              # from the pivot to the end of the barrel
+const MUZZLE := 38.0              # from the pivot to the end of the barrel
 ## The hopper on top, that the nails are poured into: wide above, narrow below. Round its own foot.
 static var HOPPER_U: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
-	Vector2(-7.4, 0.0), Vector2(-9.6, -7.0), Vector2(-14.6, -15.4), Vector2(-15.4, -19.6), Vector2(-7.0, -20.8), Vector2(6.0, -20.4), Vector2(15.0, -19.0),
-	Vector2(14.4, -14.8), Vector2(9.4, -7.0), Vector2(7.6, 0.4), Vector2(0.0, 1.4),
+	Vector2(-8.6, 0.0), Vector2(-9.4, -6.0), Vector2(-11.6, -12.4), Vector2(-12.6, -16.0), Vector2(-6.0, -17.0), Vector2(5.0, -16.4), Vector2(11.8, -15.4),
+	Vector2(11.0, -11.6), Vector2(9.2, -6.0), Vector2(8.8, 0.4), Vector2(0.0, 1.4),
 ]), 3)
-const HOP_TOP := -20.4
+const HOP_TOP := -16.4
+## The nails that stick out of it, head up: where they stand on its edge, how far they lean and how far they look out.
+const HOP_NAILS: Array[Vector3] = [Vector3(-8.0, -0.46, 10.0), Vector3(-2.6, -0.12, 14.0), Vector3(3.2, 0.24, 11.0), Vector3(8.2, 0.52, 13.0)]
 const HOP_FOOT := 1.2
 ## The barrel, from behind its pivot to the muzzle, along x; a thick lip at the end.
 static var BARREL_U: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
-	Vector2(-13.0, -5.4), Vector2(-4.0, -6.6), Vector2(12.0, -5.2), Vector2(24.0, -4.6), Vector2(25.4, -7.0), Vector2(30.6, -6.8), Vector2(31.2, 0.0),
-	Vector2(30.6, 6.8), Vector2(25.4, 7.0), Vector2(24.0, 4.6), Vector2(12.0, 5.2), Vector2(-4.0, 6.6), Vector2(-13.0, 5.4), Vector2(-15.0, 0.0),
+	Vector2(-15.0, -6.6), Vector2(-5.0, -8.8), Vector2(12.0, -7.0), Vector2(28.0, -5.8), Vector2(29.8, -9.0), Vector2(37.0, -8.6), Vector2(38.2, 0.0),
+	Vector2(37.2, 8.8), Vector2(29.8, 9.2), Vector2(28.0, 6.0), Vector2(12.0, 7.0), Vector2(-5.0, 8.6), Vector2(-15.0, 6.8), Vector2(-17.4, 0.0),
 ]), 3)
 
 static var _clip: PackedVector2Array = PackedVector2Array()
@@ -153,7 +155,16 @@ static func nail(ci: CanvasItem, c: Vector2, d: Vector2, k: float, col: Color) -
 ## The hopper with its foot at `o`; `level` = how full it is, 0 .. 1.
 static func hopper(ci: CanvasItem, o: Vector2, bx: Vector2, by: Vector2, level: float, lw: float) -> void:
 	var none := Color(0, 0, 0, 0)
-	Ink.form(ci, HOPPER_U, o, bx, by, Pal.LIGHT, none, 0.0, Vector2(0.0, -11.0), 1)
+	if level > 0.02:
+		# (they sink with what is in it)
+		for q in HOP_NAILS:
+			var a := bx * q.x + by * (HOP_TOP + 5.0)
+			var up := bx * sin(q.y) - by * cos(q.y)
+			var tip := a + up * (5.0 + q.z * minf(1.0, level * 1.3))
+			var n := Vector2(-up.y, up.x)
+			Ink.stroke(ci, o + a, o + tip, 2.9, Pal.DARK)
+			Ink.stroke(ci, o + tip - n * 3.7, o + tip + n * 3.7, 3.2, Pal.DARK)
+	Ink.form(ci, HOPPER_U, o, bx, by, Pal.LIGHT, none, 0.0, Vector2(0.0, -9.0), 1)
 	if level > 0.02:
 		Ink.form(ci, filled(level), o, bx, by, Pal.CARP, none, 0.0, Vector2(0.0, lerpf(HOP_FOOT, HOP_TOP, level * 0.6)), 1)
 	Ink.form(ci, HOPPER_U, o, bx, by, none, Pal.DARK, lw)
@@ -165,7 +176,7 @@ static func filled(level: float) -> PackedVector2Array:
 	if _clip.size() != n:
 		_clip.resize(n)
 	var top := lerpf(HOP_FOOT, HOP_TOP, level)
-	var half := lerpf(7.5, 9.6, clampf(-top / 7.0, 0.0, 1.0)) + lerpf(0.0, 5.4, clampf((-top - 7.0) / 10.0, 0.0, 1.0))
+	var half := lerpf(8.7, 9.3, clampf(-top / 6.0, 0.0, 1.0)) + lerpf(0.0, 2.6, clampf((-top - 6.0) / 9.0, 0.0, 1.0))
 	for i in n:
 		var q := HOPPER_U[i]
 		_clip[i] = q if q.y >= top else Vector2(clampf(q.x, -half, half), top)

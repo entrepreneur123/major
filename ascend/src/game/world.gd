@@ -404,7 +404,7 @@ var fooled: bool = false           # an enemy is thinking about the lure right n
 
 
 func lure_for(e: Enemy) -> Node2D:
-	if lure == null or not is_instance_valid(lure) or player.dead or e == null or not is_instance_valid(e) or e.lane_on or e.is_boss:
+	if lure == null or not is_instance_valid(lure) or player.dead or e == null or not is_instance_valid(e) or e.lane_on or e.leads():
 		return null
 	return lure if e.position.distance_squared_to(lure.position) <= PerksToys.SCARE_R * PerksToys.SCARE_R else null
 

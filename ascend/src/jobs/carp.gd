@@ -759,14 +759,22 @@ func _shoot_nail(from: Vector2, off: Vector2, d: Vector2, kind: int, mult: float
 	_nails.shoot(from, off, d, kind, mult, through, far)
 
 
+## The launcher IS his skill: what it does counts as the skill's blows (스킬 강화, 스킬 흡혈, 벼락 ...), and all of it as
+## those of one cast, so that a card with a limit per cast keeps to it.
+func _gun_hit(mult: float, feel: StringName, tag: StringName) -> Hit:
+	var h := Hit.make(&"sub" if _is_leg else &"skill", mult, feel).with_tag(tag)
+	h.cast_id = G.player.cast_id
+	return h
+
+
 ## kind: 0 a nail of the launcher, 1 its big one, 2 the fan another job throws
 func _on_nail(i: int, e: Enemy, _at: Vector2) -> void:
 	var kind: int = _nails.kind[i]
 	var h: Hit
 	match kind:
-		1: h = Hit.make(&"summon", _nails.mult[i], &"medium").with_tag(&"carp_big").with_knock(TR_BIG_KNOCK)
+		1: h = _gun_hit(_nails.mult[i], &"medium", &"carp_big").with_knock(TR_BIG_KNOCK)
 		2: h = Hit.make(&"proc", _nails.mult[i], &"shot").with_tag(&"carp_fan").with_knock(8.0)
-		_: h = Hit.make(&"summon", _nails.mult[i], &"proc").with_tag(&"carp_nail").with_knock(9.0)
+		_: h = _gun_hit(_nails.mult[i], &"proc", &"carp_nail").with_knock(9.0)
 	h.melee = false
 	h.origin = G.player.position
 	h.dir = _nails.dir[i]
@@ -785,7 +793,7 @@ func _on_gun_end(me: Node2D) -> void:
 	me.dead = true
 	var r := TR_BURST_R * p.area()
 	_fx_burst(me.position, r)
-	p.world.strike_circle(me.position, r, Hit.make(&"summon", TR_BURST, &"heavy").with_tag(&"carp_burst").with_origin(me.position).with_knock(60.0, 24.0).with_accent(Pal.CARP))
+	p.world.strike_circle(me.position, r, _gun_hit(TR_BURST, &"heavy", &"carp_burst").with_origin(me.position).with_knock(60.0, 24.0).with_accent(Pal.CARP))
 
 
 # --- 고쳐 쓰기 ----------------------------------------------------------------------------------------------------

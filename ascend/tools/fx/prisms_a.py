@@ -855,11 +855,10 @@ def bubble(f, v):
         o, i = skin(a, b, .87, 8), skin(a, b, .70, 8)
         p.poly_ink(np.vstack([o, i[::-1]]), OFF, 6)
     # the small ones that cling to it
-    for t, r, k in ((.305, 30, 1.10), (.375, 19, 1.115), (.74, 21, 1.10)):
+    for t, r, k in ((.305, 14, 1.045), (.36, 8, 1.05), (.74, 9, 1.04)):
         q = m + (np.array(c[int((t + (0, .006, -.006)[f]) * n) % n]) - m) * k
-        p.shape(closed([polar(q, u, r * (1 + .06 * math.sin(3 * u + f))) for u in np.linspace(0, TAU, 9)[:-1]]), WHT, 8)
-        p.stroke([polar(q, u, r * .66) for u in (.2, .8, 1.5)], r * .3, COL, .3, .3)
-        p.stroke([polar(q, u, r * .60) for u in (3.0, 3.5, 4.0, 4.5)], 4.5, INK, .3, .3)
+        p.shape(closed([polar(q, u, r * (1 + .06 * math.sin(3 * u + f))) for u in np.linspace(0, TAU, 9)[:-1]]), WHT, 5)
+        p.stroke([polar(q, u, r * .5) for u in (.2, .8, 1.5)], r * .3, COL, .3, .3)
     return p
 
 

@@ -679,7 +679,7 @@ func _t_encore() -> void:
 	_ck("a basic is not repeated", _n("echo", true), 0)
 	_new(["prism:encore"] as Array[String])
 	_fight(1.0, 3, true)
-	_go(3.0)
+	_go(12.0)                          # (a launcher shoots for nine seconds)
 	var first := 0.0
 	var second := 0.0
 	for r in log_:

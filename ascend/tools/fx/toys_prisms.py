@@ -660,13 +660,13 @@ def spark(f, v):
         if v != 2:
             p.stroke([(16, 68), (70, 70), (120, 68)], 8, INK if v == 0 else COL, .6, .3)
     elif f == 1:
-        a0 = R(0, 1)
-        q = []
-        for i in range(10):
-            a = a0 + TAU * i / 10
-            r = (39 if i % 2 == 0 else 18) * R(.88, 1.08)
-            q.append((105 + math.cos(a) * r, 56 + math.sin(a) * r))
-        p.shape(closed(q, 60), c, 6 if v == 2 else 0, INK if v == 2 else None)
+        # it crackles: three or four flicks of the brush across each other, no two as long, not through one middle
+        a = R(-.3, .3)
+        for i, (turn, lo, hi, w) in enumerate(((0, -47, 40, 17), (1.02 + R(-.12, .12), -24, 45, 13), (2.05 + R(-.15, .15), -40, 22, 14), (1.55, -15, 14, 9))[:4 if v else 3]):
+            t = a + turn
+            m = (105 + R(-6, 6), 56 + R(-6, 6))
+            q = [(m[0] + math.cos(t + b) * s, m[1] + math.sin(t + b) * s) for s, b in ((lo, .0), (0, .0), (hi, R(-.08, .08)))]
+            p.stroke(q, w, c, .55, .75, .08, line=INK if v == 2 else None, lw=5)
     else:
         for i in range(3):
             p.blot((105 + R(-26, 26), 56 + R(-26, 26)), R(7, 11), INK if v == 2 else c, .2)
