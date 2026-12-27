@@ -90,6 +90,8 @@ func tick(dt: float) -> void:
 			h2.knock = knock
 			var landed := p.take_hit(h2)
 			hit_any = landed
+			if landed and on_hit.is_valid():
+				on_hit.call(p, position)
 			if landed or not p.is_invuln():
 				_end()
 				return

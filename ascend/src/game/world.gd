@@ -30,6 +30,7 @@ var telegraphs: Array[Telegraph] = []
 var extras: Array[Node2D] = []
 var orbs: Array[Dictionary] = []      # {"pos": Vector2, "t": float, "fly": bool}
 var rings: Array[Dictionary] = []     # expanding shockwaves, see hazard_ring()
+var pools: Array[Dictionary] = []     # red puddles that stay for a while, see hazard_pool()
 var fx: Fx
 var cam: Camera2D
 var ents: Node2D
@@ -166,6 +167,7 @@ func _step(rdt: float) -> void:
 		_tick_projectiles(dt)
 		_tick_telegraphs(dt)
 		_tick_rings(dt)
+		_tick_pools()
 		_tick_orbs(dt)
 		_tick_extras(dt)
 	elif not paused:
@@ -492,6 +494,7 @@ func clear_all(with_fx: bool = false) -> void:
 	lure = null
 	telegraphs.clear()
 	rings.clear()
+	pools.clear()
 	_timers.clear()
 	_last_token_at = -99.0
 	_graze_at = -9.0                # (a new run starts the clock at 0 again)
@@ -724,11 +727,16 @@ func hurt_player(amount: float, origin: Vector2, knock: float = 36.0, heavy: boo
 
 
 func on_player_dead() -> void:
-	Feel.player_death(player)
+	if director.timed_out:
+		Feel.time_up(player)
+	else:
+		Feel.player_death(player)
 	director.on_player_dead()
 
 
 func add_telegraph(t: Telegraph) -> void:
+	if t.by == &"" and t.owner != null:
+		t.by = t.owner.kind
 	telegraphs.append(t)
 	if not t.silent:
 		Sfx.play(&"telegraph_tick", 0.5, 0.8)
@@ -737,7 +745,7 @@ func add_telegraph(t: Telegraph) -> void:
 ## A ground hazard that belongs to no enemy (death blasts, falling shells, traps): a warning circle
 ## that fires after `windup` seconds and hurts the player if they are still inside. By default it
 ## goes off as an explosion; pass opts.on_fire / opts.then to replace or extend that.
-##   opts: knock, heavy, then(landed), on_fire(tele), silent, quiet (true = no default explosion)
+##   opts: knock, heavy, then(landed), on_fire(tele), silent, quiet (true = no default explosion), by (whose it is: a kind)
 func hazard_circle(center: Vector2, r: float, windup: float, amount: float, opts: Dictionary = {}) -> Telegraph:
 	var t := Telegraph.new()
 	t.shape = Telegraph.Shape.CIRCLE
@@ -749,6 +757,7 @@ func hazard_circle(center: Vector2, r: float, windup: float, amount: float, opts
 	t.heavy = opts.get("heavy", false)
 	t.on_fire = opts.get("on_fire", Callable())
 	t.silent = opts.get("silent", false)
+	t.by = opts.get("by", &"")
 	var user_then: Callable = opts.get("then", Callable())
 	var quiet: bool = opts.get("quiet", false)
 	t.then = func(landed: bool) -> void:
@@ -789,6 +798,41 @@ func _tick_rings(dt: float) -> void:
 				hurt_player(ring.amount, c, ring.knock, ring.heavy)
 		if r >= float(ring.r_max):
 			rings.remove_at(i)
+
+
+## A PUDDLE that stays: whoever stands in it is hurt again and again, a little each time and without being pushed. Only put
+## one down where a warning of the same size has just gone off (that was its warning).
+##   {"pos", "r", "from", "until" (set it to G.t to dry it up), "amount" (one bite), "seed"}
+## `r` 70 at most: from the middle of a bigger one he cannot walk out in time, and no enemy could start anything while he stands in it.
+const POOL_BITE := 0.55          # seconds between two bites, however many puddles he stands in
+const POOL_MAX := 9              # more than this never lie on the court: the oldest dries up
+
+func hazard_pool(center: Vector2, r: float, sec: float, amount: float) -> Dictionary:
+	if pools.size() >= POOL_MAX:
+		pools.pop_front()
+	var pool := {"pos": Mx.clamp_to_rect(center, Cfg.ARENA, 0.0), "r": r, "from": G.t, "until": G.t + sec, "amount": amount,
+		"seed": int(G.t * 97.0) & 1023}
+	pools.append(pool)
+	return pool
+
+
+var _pool_next: float = 0.0      # when a puddle may bite again
+
+
+func _tick_pools() -> void:
+	for i in range(pools.size() - 1, -1, -1):
+		var pool := pools[i]
+		if G.t >= float(pool.until):
+			pools.remove_at(i)
+		elif G.t >= maxf(_pool_next, float(pool.from) + POOL_BITE) and not player.dead and not fooled:
+			var c: Vector2 = pool.pos
+			if c.distance_to(player.position) <= float(pool.r) + Cfg.PLAYER_RADIUS * 0.5:
+				var h := Hit.make(&"enemy", 0.0, &"light")
+				h.amount = float(pool.amount)
+				h.origin = c
+				h.tag = Player.STING
+				if player.take_hit(h):
+					_pool_next = G.t + POOL_BITE
 
 
 ## A CLOSE SHAVE: he stood in a red area up to GRAZE_TIME before it went off and is out of it now, or a shot has
@@ -1000,7 +1044,7 @@ func request_token(e: Enemy, ranged: bool, charge: bool) -> bool:
 		_gate_tick = _tick_n
 		_gate_n = 0
 	_gate_n += 1
-	if _gate_n > GATE_PER_STEP or not _fair(e, e.plan(_cand_reset(e))):
+	if _gate_n > GATE_PER_STEP or not _fair(_planned(e)):
 		e.no_token_until = maxf(e.no_token_until, G.t + GATE_RETRY)
 		_bid_at = -99.0              # its bid is void: the next one that asks sets the mark
 		ask_stats[7] += 1
@@ -1065,6 +1109,7 @@ func _cand_reset(e: Enemy) -> Telegraph:
 	c.shape = Telegraph.Shape.CIRCLE
 	c.pos = Vector2.ZERO
 	c.r = 0.0
+	c.hole = 0.0
 	c.dir = Vector2.RIGHT
 	c.half = 0.0
 	c.length = 0.0
@@ -1081,11 +1126,21 @@ func _cand_reset(e: Enemy) -> Telegraph:
 	return c
 
 
+## The attack `e` would start now, in _cand, with the other shapes of it in Escape.also (for the START of an attack only: the later
+## parts of one ask for themselves, fair_circle ...).
+func _planned(e: Enemy) -> bool:
+	var ok := e.plan(_cand_reset(e))
+	if ok:
+		e.plan_rest(Escape.also)
+	return ok
+
+
 ## The law. `planned` = _cand describes the attack that is asking (false: only what is already on the
 ## ground is judged, i.e. no new attack while the hero is boxed in).
-func _fair(_e: Enemy, planned: bool) -> bool:
+func _fair(planned: bool) -> bool:
 	gate_asked += 1
 	var n := Escape.routes(self, _cand if planned else null, Escape.WALK, GATE_REACT, GATE_PAD)
+	Escape.also.clear()
 	_cand.owner = null
 	if n >= gate_need() or (Escape.stay and n >= 1):
 		return true
@@ -1101,7 +1156,7 @@ func fair_circle(center: Vector2, r: float, windup: float, owner: Enemy = null) 
 	c.pos = center
 	c.r = r
 	c.dur = windup
-	return _fair(owner, true)
+	return _fair(true)
 
 
 func fair_sector(center: Vector2, r: float, dir: Vector2, half_deg: float, windup: float, owner: Enemy = null) -> bool:
@@ -1112,7 +1167,7 @@ func fair_sector(center: Vector2, r: float, dir: Vector2, half_deg: float, windu
 	c.dir = dir.normalized() if dir.length() > 0.01 else Vector2.RIGHT
 	c.half = deg_to_rad(half_deg)
 	c.dur = windup
-	return _fair(owner, true)
+	return _fair(true)
 
 
 func fair_strip(from: Vector2, dir: Vector2, length: float, width: float, windup: float, owner: Enemy = null) -> bool:
@@ -1123,7 +1178,7 @@ func fair_strip(from: Vector2, dir: Vector2, length: float, width: float, windup
 	c.length = length
 	c.width = width
 	c.dur = windup
-	return _fair(owner, true)
+	return _fair(true)
 
 
 # --- projectiles / orbs ------------------------------------------------------------------------------------
@@ -1373,6 +1428,8 @@ func set_stage(n: int) -> void:
 
 ## Everything on the ground that changes: information only. Drawn by the Fx ground layer every frame.
 func draw_ground(ci: CanvasItem) -> void:
+	for pool in pools:
+		Telegraph.paint_pool(ci, pool.pos, pool.r, pool.seed, G.t - float(pool.from), float(pool.until) - G.t)
 	for t in telegraphs:
 		t.paint(ci)
 	for ring in rings:

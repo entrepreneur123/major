@@ -13,13 +13,15 @@ extends UiScreen
 ##     │ ╰──────╯  효과 한 줄                   │   프리즘 three bands): a small PICTURE on a tile tinted
 ##     ╰──────────────────────────────────────╯   the same, the name large, one or two short lines,
 ##     … five cards; the job round shows only the real jobs, as larger cards …    the grade as a chip
-##     ( 새로고침 1 ) (          선택          )
+##     ( 새로고침 1 ) ( 자세히 ) (    선택    )
 ##
 ## The picture (CardArt): a job card shows the hero in that job's hat and weapon — the game's own
 ## figure, breathing, and swinging its combo once it is selected; an inherited trait, a stat and a
 ## prism each have a drawing of their own.
 ## Tap a card = select: it lifts, its outline goes thick, its tile takes the accent and a tick appears;
 ## the others step back. A second tap on it, or 선택, confirms — there is no way to pick by accident.
+## 자세히 opens the selected card in full (PickDetail: the exact rule, every limit it has); ‹ › turn to the other cards
+## of the hand, and the one he read last is the one that is selected.
 ## 새로고침 shows what is left and is dead after its one use per run.
 ## The pick is a hit, 0.27 s in all: the chosen card kicks, speed lines shoot from its edges and the
 ## other cards are blown off the screen (PICK_HIT); then it shoots into the hero as a streak while the
@@ -42,7 +44,8 @@ const PAD := 14.0                  # card edge → picture tile
 const TEXT_GAP := 26.0             # tile → words
 const TEXT_R := 24.0               # words → card edge
 const NAME_JOB := 48               # a job's name (a larger card)
-const RR_W := 224.0                # 새로고침 button
+const RR_W := 206.0                # 새로고침 button
+const INFO_W := 150.0              # 자세히 button
 const T_FIRST := 0.03              # first card's entrance; the rest follow within 0.12 s
 const SWAP_OUT := 0.12             # 새로고침: the old hand is swept away in this long
 const PICK_HIT := 0.1              # the chosen card lands its hit …
@@ -140,6 +143,7 @@ var _title: String = ""
 var _title_at := Vector2.ZERO
 var _btn_ok: UiKit.Btn
 var _btn_rr: UiKit.Btn
+var _btn_info: UiKit.Btn
 var _dive_to := Vector2(360.0, 900.0)
 var _hand_t0: float = 0.0            # screen time at which the current hand started to enter
 var _done: bool = false
@@ -156,8 +160,10 @@ func setup(info: Dictionary, on_pick: Callable) -> void:
 	_title = String(info.get("title", ""))
 	_left = int(info.get("rerolls_left", 0))
 	_btn_rr = add_button(&"reroll", "새로고침 %d" % _left)
+	_btn_info = add_button(&"info", "자세히")
 	_btn_ok = add_button(&"ok", "선택", UiKit.Btn.SOLID)
 	_btn_rr.born = 0.12
+	_btn_info.born = 0.13
 	_btn_ok.born = 0.14
 	_btn_ok.enabled = false
 	# 새로고침 exists when it can be used here, or when it has been spent (then it is plainly dead).
@@ -322,11 +328,13 @@ func layout() -> void:
 	var x0 := col.x
 	var w := col.y
 	var btn_y := cv.y - ui.inset_bottom - UiKit.MARGIN - UiKit.BTN_H
+	var bx := x0
 	if _btn_rr.shown:
-		_btn_rr.rect = Rect2(x0, btn_y, RR_W, UiKit.BTN_H)
-		_btn_ok.rect = Rect2(x0 + RR_W + CARD_GAP, btn_y, w - RR_W - CARD_GAP, UiKit.BTN_H)
-	else:
-		_btn_ok.rect = Rect2(x0, btn_y, w, UiKit.BTN_H)
+		_btn_rr.rect = Rect2(bx, btn_y, RR_W, UiKit.BTN_H)
+		bx += RR_W + CARD_GAP
+	_btn_info.rect = Rect2(bx, btn_y, INFO_W, UiKit.BTN_H)
+	bx += INFO_W + CARD_GAP
+	_btn_ok.rect = Rect2(bx, btn_y, x0 + w - bx, UiKit.BTN_H)
 	var n := maxi(1, _cards.size())
 	var cards_bottom := btn_y - 24.0
 	var head_h := float(UiKit.T_TITLE) + 26.0
@@ -429,6 +437,20 @@ func pressed_button(id: StringName) -> void:
 		_confirm()
 	elif id == &"reroll":
 		_reroll()
+	elif id == &"info":
+		_open_info()
+
+
+## The selected card in full (nothing selected yet: the first one, which it then is).
+func _open_info() -> void:
+	if _cards.is_empty():
+		return
+	var hand: Array = []
+	for c in _cards:
+		hand.append(c.data)
+	var i := maxi(_sel, 0)
+	_select(i)
+	PickDetail.open(self, StatSheet.offered(hand), i, _select)
 
 
 func key(code: int) -> void:
@@ -440,6 +462,8 @@ func key(code: int) -> void:
 			_select(i)
 	elif code == KEY_ENTER or code == KEY_SPACE:
 		_confirm()
+	elif code == KEY_I:
+		_open_info()
 	elif code == KEY_R and _btn_rr.shown and _btn_rr.enabled:
 		_reroll()
 

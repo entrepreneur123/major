@@ -79,6 +79,13 @@ const PICK_LEAD := 0.3               # after an augment pick the start beat wait
 const CLEAR_MARK := 0.95             # real seconds the clear mark's beat may last (it is gone before the next round opens)
 const SKIP_TAIL := 0.14              # a skipped clear beat still lasts this long (the mark's way out)
 const RESULT_AT := 1.8               # death → the result screen (real seconds)
+## THE ROUND'S TIME LIMIT (the player's own rule: without one, a hero who only keeps out of the way wins in the end). The world clock
+## of the fight alone runs down (stage_time: not the face-off, not the cards, not a pause; a run taken up again goes on where it was).
+## Somebody still standing when it is over, and the run is over, whatever health is left.
+const ROUND_LIMIT := 120.0
+const LIMIT_NOTE := 30.0             # with this much left the rule is said once, in the line under the clock
+const LIMIT_TICKS := 10              # ... and the last seconds are heard
+const LIMIT_SKILL := 1.5             # a skill already under way at the end is still carried through, this long at most
 const DEAD_SLOW := 0.15              # the world's speed while the death beat holds (the death blow's own slow motion)
 const REGROUP_X := 200.0             # ... keeping his column, within ± this
 const LEAP_CROUCH := 0.07            # the leap home: anticipation ...
@@ -114,6 +121,7 @@ var is_boss_stage: bool = false       # a boss SLOT (3, 6, 9 ...), fought as a r
 var boss_ref: Enemy = null            # the real boss (a boss script exists), else null
 var champ_ref: Enemy = null           # the champion of a boss-slot elite formation, else null (check is_instance_valid)
 var stage_time: float = 0.0
+var timed_out: bool = false           # this run ended because a round's time was up
 var run_time: float = 0.0             # seconds of actual play (world clock)
 var rerolls_left: int = Cfg.REROLLS_PER_RUN
 var picks: Array[Dictionary] = []     # every card chosen this run, in order
@@ -357,6 +365,7 @@ func _reset() -> void:
 	world.time_scale = 1.0
 	world.cam_focus = null
 	run_time = 0.0
+	timed_out = false
 	picks.clear()
 	rerolls_left = Cfg.REROLLS_PER_RUN
 	from_stage = 1
@@ -692,10 +701,7 @@ func hero_books() -> Array[StringName]:
 			ids.append(StringName("%s_%s" % [p.job.id, p.job.awaken_form]))
 	if p.sub_job != null:
 		ids.append(p.sub_job.id)
-	ids.append_array([&"toys", &"prisms"] as Array[StringName])
-	if WalkTrail.brushed(Skins.worn(Skins.TRAIL)):
-		ids.append(&"skins")
-	ids.append(&"cards")
+	ids.append_array([&"foes", &"toys", &"prisms", &"cards"] as Array[StringName])       # (foes: the enemies, and what he leaves as he walks)
 	return ids
 
 
@@ -1080,6 +1086,8 @@ func tick(dt: float) -> void:
 				_save_t = stage_time + AUTOSAVE
 				save_on_leave()
 			_tick_fight()
+			if phase == Phase.FIGHT:
+				_tick_limit(dt)
 		Phase.CLEAR:
 			if _phase_t >= _clear_at and not _leaping:
 				if won:
@@ -1178,6 +1186,29 @@ func _tick_fight() -> void:
 		if G.ui != null:
 			G.ui.banner(&"frenzy", {})
 		Sfx.play(&"boss_roar", 0.7)
+
+
+## Seconds of the round that are left.
+func time_left() -> float:
+	return maxf(0.0, ROUND_LIMIT - stage_time)
+
+
+## (The round was not won on this tick: _tick_fight() is asked first, so a last blow on the last tick counts.)
+func _tick_limit(dt: float) -> void:
+	var left := ROUND_LIMIT - stage_time
+	if left > LIMIT_NOTE:
+		return
+	if left + dt > LIMIT_NOTE and G.ui != null:
+		G.ui.banner(&"late", {})
+	if left > 0.0:
+		if left <= float(LIMIT_TICKS) and ceilf(left) != ceilf(left + dt):
+			Sfx.play(&"clock_tick", 0.6 if left > 3.0 else 0.9, 1.0 if left > 3.0 else 1.12)
+		return
+	var p := world.player
+	if p.dead or (left > -LIMIT_SKILL and p.act.get("kind", &"") == &"skill"):
+		return
+	timed_out = true
+	p.time_up()
 
 
 ## Nobody left to fight — and nobody who is about to leave something behind (the 분열 elite splits
@@ -1282,6 +1313,7 @@ func _stage_clear() -> void:
 	_midline_armed = false
 	world.collect_orbs()
 	world.clear_enemy_projectiles()
+	world.pools.clear()                 # (nothing on the floor outlives them)
 	p.emit1(&"stage_clear", stage)
 	if round_show != null:
 		var home := p.position
@@ -1482,7 +1514,7 @@ func on_player_dead() -> void:
 		# the picture HOLDS until the result screen is up: the blow's own slow motion would end 0.6 s
 		# before it and let the formation walk in over the fallen hero at full speed
 		world.fx.slowmo(DEAD_SLOW, RESULT_AT + 0.3)
-		round_show.death({"hero": world.player.position})
+		round_show.death({"hero": world.player.position, "late": timed_out, "left": world.alive_count() if wave >= waves else 0})
 
 
 func _show_result() -> void:
@@ -1490,7 +1522,7 @@ func _show_result() -> void:
 	var res := {
 		"stage": stage, "time": run_time, "kills": p.kills, "best_combo": p.best_combo, "picks": picks,
 		"job": p.job.name if p.job != null else "", "job_id": p.job.id if p.job != null else &"",
-		"land": Land.cur, "from": from_stage, "began": began, "won": won,
+		"land": Land.cur, "from": from_stage, "began": began, "won": won, "late": timed_out,
 	}
 	G.last_result = res
 	if round_show != null:

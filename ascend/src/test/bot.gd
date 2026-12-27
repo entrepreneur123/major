@@ -101,9 +101,12 @@ const T_PROJ := 2
 const PRIO := {
 	&"bannerman": -700.0, &"mortar": -330.0, &"sniper": -300.0, &"shaman": -280.0, &"slinger": -180.0,
 	&"stalker": -60.0, &"mite": 20.0, &"brute": 120.0, &"shield": 220.0,
+	&"healer": -500.0, &"chick": -160.0, &"cloud": -260.0, &"squid": -240.0, &"eye": -200.0, &"monkey": -200.0, &"thief": -140.0,
+	&"hen": -80.0, &"cactus": 160.0, &"sumo": 120.0,
 }
 ## Kinds worth a skill even when alone.
-const TOUGH: Array[StringName] = [&"shield", &"brute", &"splitter", &"charger", &"bannerman", &"mortar"]
+const TOUGH: Array[StringName] = [&"shield", &"brute", &"splitter", &"charger", &"bannerman", &"mortar",
+	&"hen", &"crab", &"drummer", &"cactus", &"roly", &"sumo", &"eye", &"pinwheel"]
 
 
 ## One thing on screen that can hurt, and what the bot knows about it.
@@ -690,6 +693,8 @@ func _tele_visible(w: World, t: Telegraph) -> bool:
 func _tele_src(w: World, t: Telegraph) -> StringName:
 	if t.owner != null and is_instance_valid(t.owner):
 		return t.owner.kind
+	if t.by != &"":
+		return t.by
 	for i in _vol_pos.size():
 		if _vol_pos[i].distance_to(t.pos) < 40.0:
 			return &"volatile"
@@ -788,7 +793,7 @@ func _target_ok() -> bool:
 	return _target != null and is_instance_valid(_target) and not _target.dead and _target.targetable
 
 
-## Winding up to blow itself up (자폭병): a circle that follows its own body.
+## Winding up to blow itself up (bomber): a circle that follows its own body.
 func _fusing(e: Enemy) -> bool:
 	for t in e.telegraphs:
 		if not t.fired and not t.cancelled and t.shape == Telegraph.Shape.CIRCLE and (t.follow == e or e.kind == &"bomber"):
@@ -1087,7 +1092,7 @@ func _decide(w: World, p: Player) -> void:
 	_out_dir = _t_dir.rotated(_aim_err) * _t_mag
 	_out_skill = _t_skill
 	_out_sub = _t_sub
-	if _aware.is_empty():
+	if _aware.is_empty() and w.pools.is_empty():
 		return
 	_safety(p)
 
@@ -1250,6 +1255,8 @@ func _eval(v: Vector2, w: float) -> float:
 			cost += _cost_ring(rec)
 		else:
 			cost += _cost_proj(rec)
+	if not G.world.pools.is_empty():
+		cost += _cost_pools()
 	return cost
 
 
@@ -1286,9 +1293,10 @@ func _inv_at(ts: float) -> bool:
 
 
 ## > 0: point q is that many px INSIDE the shape (grown by `pad`); <= 0: outside.
-func _depth(shape: int, q: Vector2, pos: Vector2, dir: Vector2, r: float, half: float, length: float, width: float, pad: float) -> float:
+func _depth(shape: int, q: Vector2, pos: Vector2, dir: Vector2, r: float, half: float, length: float, width: float, pad: float, hole: float = 0.0) -> float:
 	if shape == Telegraph.Shape.CIRCLE:
-		return r + pad - q.distance_to(pos)
+		var dc := q.distance_to(pos)
+		return r + pad - dc if hole <= 0.0 else minf(r + pad - dc, dc - maxf(hole - pad, 4.0))
 	if shape == Telegraph.Shape.SECTOR:
 		var v := q - pos
 		var d := v.length()
@@ -1337,7 +1345,7 @@ func _cost_tele(rec: Threat) -> float:
 	var hit := false
 	var depth := 0.0
 	if not _inv_at(tf):
-		depth = _depth(t.shape, _traj_at(tf), pos, dir, r, t.half, t.length, wd, pad)
+		depth = _depth(t.shape, _traj_at(tf), pos, dir, r, t.half, t.length, wd, pad, t.hole)
 		hit = depth > 0.0
 	if not hit and t.on_fire.is_valid():
 		# a custom attack may live on after its warning: a charge down the lane, a shot down the line
@@ -1347,7 +1355,7 @@ func _cost_tele(rec: Threat) -> float:
 			for j in 2:
 				var ts := tf + (0.06 if j == 0 else 0.12)
 				if not _inv_at(ts):
-					depth = _depth(t.shape, _traj_at(ts), pos, dir, r, t.half, t.length, wd, pad)
+					depth = _depth(t.shape, _traj_at(ts), pos, dir, r, t.half, t.length, wd, pad, t.hole)
 					if depth > 0.0:
 						hit = true
 						break
@@ -1386,6 +1394,26 @@ func _lane_hit(rec: Threat, pos: Vector2, dir: Vector2, tf: float) -> bool:
 		_e_depth += half - absf(rel.cross(dir))
 		return true
 	return false
+
+
+## The red puddles that lie there (World.pools): what standing or wading in them would cost on this walk. They are in plain
+## sight from the moment they are there, so there is no reaction time on top.
+func _cost_pools() -> float:
+	var cost := 0.0
+	for pool: Dictionary in G.world.pools:
+		var c: Vector2 = pool.pos
+		var rr := float(pool.r) + BODY + _m_pad
+		var n := 0
+		var last := mini(TRAJ_N, int((float(pool.until) - G.t) / TRAJ_DT))
+		for k in range(0, last + 1):
+			if _traj[k].distance_squared_to(c) <= rr * rr and not _inv_at(k * TRAJ_DT):
+				if n == 0:
+					_e_first = minf(_e_first, k * TRAJ_DT)
+				n += 1
+		if n > 0:
+			_e_depth += rr - _traj[last if last >= 0 else 0].distance_to(c)
+			cost += float(pool.amount) * minf(float(n) * TRAJ_DT / World.POOL_BITE, 2.0)
+	return cost
 
 
 func _cost_ring(rec: Threat) -> float:

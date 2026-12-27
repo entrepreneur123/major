@@ -46,16 +46,19 @@ const CAPS := {
 	&"fx_three": 2.50,
 }
 
+## The second line of every life-steal card: their shared budget (Player.LS_ROUND; cards_check compares the two).
+const LEECH_LINE := "한 라운드에 체력의 24%까지"
+
 const CARDS: Array[Dictionary] = [
 	# --- 흡혈: the only ordinary cards that give health back (Player.leech holds their shared budget) ---
 	{"id": &"leech", "name": "흡혈", "group": "방", "build": "생존", "weight": 8.0, "glyph": "흡",
-		"mods": [[&"lifesteal", 0.005, 0.007, 0.010]], "lines": ["준 피해의 {0}%만큼 체력 회복"]},
+		"mods": [[&"lifesteal", 0.005, 0.007, 0.010]], "lines": ["준 피해의 {0}%만큼 체력 회복", LEECH_LINE]},
 	{"id": &"leech_skill", "name": "스킬 흡혈", "group": "방", "build": "스킬", "weight": 7.0, "glyph": "술", "needs": "skill",
-		"mods": [[&"fx_leech_skill", 0.014, 0.020, 0.030]], "lines": ["스킬로 준 피해의 {0}%만큼 체력 회복"], "perk": &"leech_skill"},
+		"mods": [[&"fx_leech_skill", 0.014, 0.020, 0.030]], "lines": ["스킬로 준 피해의 {0}%만큼 체력 회복", LEECH_LINE], "perk": &"leech_skill"},
 	{"id": &"leech_low", "name": "위급할 때 흡혈", "group": "방", "build": "생존", "weight": 7.0, "glyph": "위",
-		"mods": [[&"fx_leech_low", 0.008, 0.012, 0.018]], "lines": ["체력이 절반 아래면 준 피해의 {0}%만큼 회복"], "perk": &"leech_low"},
+		"mods": [[&"fx_leech_low", 0.008, 0.012, 0.018]], "lines": ["체력이 절반 아래면 준 피해의 {0}%만큼 회복", LEECH_LINE], "perk": &"leech_low"},
 	{"id": &"leech_big", "name": "보스 흡혈", "group": "방", "build": "강적", "weight": 7.0, "glyph": "큰",
-		"mods": [[&"fx_leech_big", 0.020, 0.030, 0.045]], "lines": ["정예·보스에게 준 피해의 {0}%만큼 체력 회복"], "perk": &"leech_big"},
+		"mods": [[&"fx_leech_big", 0.020, 0.030, 0.045]], "lines": ["정예·보스에게 준 피해의 {0}%만큼 체력 회복", LEECH_LINE], "perk": &"leech_big"},
 	# --- where the hero stands ---
 	{"id": &"near", "name": "바짝 붙기", "group": "공", "build": "", "weight": 8.0, "glyph": "붙",
 		"mods": [[&"fx_near", 0.08, 0.12, 0.17]], "lines": ["바로 앞의 적에게 피해 +{0}%"], "perk": &"near"},
@@ -480,7 +483,7 @@ static func alone(p: Player, e: Enemy) -> bool:
 	return true
 
 
-## 투석꾼 · 주술사 · 저격수 · 포격수, near or far.
+## Whoever attacks from a distance ("ranged" in his row of EnemyDB), near or far.
 static func _ranged(p: Player) -> void:
 	p.on(&"pre_hit", func(h: Hit, e: Enemy) -> void:
 		if EnemyDB.DATA[e.kind].get("ranged", false):
@@ -570,9 +573,9 @@ static func _combo(p: Player) -> void:
 			_boost(h, p.stats.get_stat(&"fx_combo")), OWNER)
 
 
-## What 특성 강화 raises as well: everything that is not his own blow. (치명타 덤 is a share of such a blow.)
+## What 특성 강화 raises as well: everything that is not his own blow, and 달리며 베기. (치명타 덤 is a share of such a blow.)
 static func _from_trait(h: Hit) -> bool:
-	return not h.is_direct() and h.tag != TAG and (h.mult != 0.0 or h.flat != 0.0)
+	return (not h.is_direct() or h.src == &"dash") and h.tag != TAG and (h.mult != 0.0 or h.flat != 0.0)
 
 
 ## Damage +k on such a hit, as 특성 강화 gives it. 주사위, 돼지 저금통, 튕기는 평타 and 터지는 치명타 carry what an own
@@ -680,7 +683,8 @@ static func _shell(p: Player) -> void:
 			if p.dead:
 				return
 			var n := p.max_hp * p.stats.get_stat(&"fx_shell")
-			p.shield = maxf(p.shield - float(mine[0]), 0.0) + n
+			# (the prism only filled up to its own mark, last round's rest of this card included: that rest goes, the mark stays)
+			p.shield = maxf(p.shield - float(mine[0]), Prisms.barrier_up(p)) + n
 			mine[0] = n), OWNER)
 	p.on(&"hurt", func(_h: Hit) -> void: mine[0] = minf(float(mine[0]), p.shield), OWNER)
 
@@ -691,24 +695,16 @@ static func _shots(p: Player) -> void:
 			h.amount *= 1.0 - p.stats.get_stat(&"fx_shots"), OWNER)
 
 
-## Did this blow come from one of the enemies that attack from a distance (투석꾼 · 주술사 · 저격수 · 포격수)?
-## A stone brings its own direction (Projectile.tick). The others are warnings going off at this very step:
-## the shooter's own line or circle, or a circle with a mortar's shell in the air above it.
+## Did this blow come from one of the enemies that attack from a distance ("ranged" in their row of EnemyDB)?
+## What was thrown brings its own direction (Projectile.tick). The others are warnings going off at this very step.
 static func from_afar(p: Player, h: Hit) -> bool:
 	if h.dir != Vector2.ZERO:
 		return true
 	for t: Telegraph in p.world.telegraphs:
 		if not t.fired or t.after_t > 0.0 or not t.contains(p.position, Cfg.PLAYER_RADIUS):
 			continue
-		if t.owner != null and is_instance_valid(t.owner):
-			if EnemyDB.DATA[t.owner.kind].get("ranged", false):
-				return true
-			continue
-		for e: Enemy in p.world.enemies:
-			if e.kind == &"mortar":
-				for shell: Array in (e.get(&"_air") as Array):         # [its circle, the shell's picture]
-					if shell[0] == t:
-						return true
+		if t.by != &"" and EnemyDB.DATA[t.by].get("ranged", false):
+			return true
 	return false
 
 

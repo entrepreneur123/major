@@ -3,7 +3,7 @@ extends UiScreen
 ##
 ##              [ figure ]            the hero as he was: his job's hat and weapon (awakened if he was)
 ##               닌자 · 무영             small, grey
-##            랜드 1 · 스테이지           small, grey
+##            랜드 1 · 스테이지           small, grey ("시간 초과 · 랜드 1 · 스테이지" when that is what ended it)
 ##                  9                 the stage he reached, large          ◆ 신기록 (the one gold mark)
 ##             랜드 2까지 2 / 3          what this run did for the land, when it did something: a job more for the
 ##                                    next one, the next one open, the land finished (then with a green tick)
@@ -29,7 +29,7 @@ var _time: String = ""
 var _kills: String = ""
 var _record: bool = false
 var _record_w: float = 0.0
-var _word: String = ""                 # "랜드 1 · 스테이지"
+var _word: String = ""                 # over the number: "랜드 1 · 스테이지" (it says so when the round's time ran out)
 var _word_w: float = 0.0
 var _news: String = ""                 # what this run did for the land ("" = nothing new)
 var _news_w: float = 0.0
@@ -84,6 +84,8 @@ func setup(res: Dictionary) -> void:
 	_kills = str(int(res.get("kills", 0)))
 	_won = bool(res.get("won", false))
 	_read_land()
+	if bool(res.get("late", false)):
+		_word = "시간 초과 · " + _word
 	_b_title = add_button(&"title", "홈으로")
 	_b_retry = add_button(&"retry", "다시 하기", UiKit.Btn.SOLID)
 	_b_title.born = 0.2

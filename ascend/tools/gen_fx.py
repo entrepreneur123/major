@@ -4,7 +4,8 @@
     tools/fx/base.py          the drawings every job shares                -> assets/fx/base.png + src/fx/base.gd
     tools/fx/toys.py          the playthings of the augments               -> assets/fx/toys.png + src/fx/toys.gd
     tools/fx/cards.py         the scenes on the ordinary cards             -> assets/fx/cards.png + src/fx/cards.gd
-    tools/fx/skins.py         what the hero leaves behind as he walks     -> assets/fx/skins.png + src/fx/skins.gd
+    tools/fx/foes/f_*.py      every enemy, and what it throws; with them tools/fx/skins.py, what the hero leaves behind
+                              as he walks                                -> assets/fx/foes.png + src/fx/foes.gd
     tools/fx/jobs/<job>.py    what only this job draws (its hit, its blade) -> assets/fx/<job>.png + src/fx/<job>.gd
     tools/fx/kit/k_<job>.py   the pictures on its buttons and its cards       -> the same book
 
@@ -20,9 +21,9 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-sys.path[:0] = [os.path.join(HERE, "fx"), os.path.join(HERE, "fx", "jobs"), os.path.join(HERE, "fx", "kit")]
-K = 0.75                                           # kept at this share of the size it is drawn at (the shader pulls the edge tight again)
-SHARED = ("base", "toys", "prisms", "cards", "skins")
+sys.path[:0] = [os.path.join(HERE, "fx"), os.path.join(HERE, "fx", "jobs"), os.path.join(HERE, "fx", "kit"), os.path.join(HERE, "fx", "foes")]
+KEEP = 0.75                                        # kept at this share of the size it is drawn at (the shader pulls the edge tight again)
+SHARED = ("base", "toys", "prisms", "cards", "foes")
 GAP = 6                                            # empty px round every drawing: the small mip levels must not mix neighbours
 IC_MAX = 1.18                                      # a button's picture: how far from its middle it may reach (the ring lies at about 1.24)
 IMPORT = """[remap]
@@ -54,6 +55,15 @@ detect_3d/compress_to=0
 
 def book_of(name):
     """All drawings of a book: a job's effects and, if it has them, the pictures of its buttons and cards."""
+    if name == "foes":
+        book = dict(importlib.import_module("skins").BOOK)
+        for f in sorted(os.listdir(os.path.join(HERE, "fx", "foes"))):
+            if f.startswith("f_") and f.endswith(".py"):
+                m = importlib.import_module(f[:-3])
+                for a, row in m.BOOK.items():
+                    assert a not in book, "two drawings of one name in foes: %s (%s)" % (a, f)
+                    book[a] = tuple(row) + (getattr(m, "K", 0.64),)
+        return book
     book = dict(importlib.import_module(name).BOOK)
     if os.path.exists(os.path.join(HERE, "fx", "kit", "k_%s.py" % name)):
         kit = importlib.import_module("k_" + name).BOOK
@@ -66,11 +76,14 @@ def book_of(name):
 def build(name):
     book = book_of(name)
     cells = []                                     # (art, index, picture, x0, y0, x1, y1 in radii)
-    for art, (fn, frames, hands, strip) in book.items():
+    for art, (fn, frames, hands, strip, *own) in book.items():
+        K = own[0] if own else KEEP                # (an enemy is drawn larger than it is ever shown)
         for v in range(hands):
             for f in range(frames):
                 p = fn(f, v)
                 im = p.done(K)
+                if own:
+                    im = im.point([v if v > 9 else 0 for v in range(256)] * 3)      # (what the shrinking leaves beside an edge)
                 if strip:
                     box = (0, 0, im.width, im.height)
                 else:
@@ -121,11 +134,11 @@ def build(name):
     imp = png + ".import"
     if not os.path.exists(imp):
         open(imp, "w").write(IMPORT % name)
-    src = " and ".join("tools/fx/%s.py" % s for s in ([name] if name in SHARED else ["jobs/" + name, "kit/k_" + name]) if os.path.exists(os.path.join(ROOT, "tools", "fx", s + ".py")))
+    src = "tools/fx/foes/f_*.py and tools/fx/skins.py" if name == "foes" else " and ".join("tools/fx/%s.py" % s for s in ([name] if name in SHARED else ["jobs/" + name, "kit/k_" + name]) if os.path.exists(os.path.join(ROOT, "tools", "fx", s + ".py")))
     L = ["# made by tools/gen_fx.py from %s: do not edit" % src,
          "# art: frames, hands, then u0 v0 u1 v1 (in the picture) x0 y0 x1 y1 (round the spot, 1 = the radius) per drawing",
          "const ART := {"]
-    for art, (fn, frames, hands, strip) in book.items():
+    for art, (fn, frames, hands, strip, *_) in book.items():
         L.append('\t&"%s": [%d, %d, [%s]],' % (art, frames, hands, ", ".join("%.5g" % v for c in arts[art] for v in c)))
     L.append("}")
     gd = os.path.join(ROOT, "src", "fx", name + ".gd")

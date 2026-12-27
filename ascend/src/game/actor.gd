@@ -52,6 +52,7 @@ var dead: bool = false
 var flash: float = 0.0            # > 0: draw code that tints itself shows `flash_col` (tells; not hits)
 var flash_col: Color = Pal.HURT
 var squash: Vector2 = Vector2.ONE # visual squash/stretch, springs back to ONE
+var pop_frame: int = -1           # the frame of the last pop_squash: a blow or a landing, drawn at once (Gait)
 var stun_t: float = 0.0
 var slow_until: float = 0.0
 var slow_mul: float = 1.0
@@ -138,6 +139,7 @@ func speed_mul() -> float:
 
 ## Set the squash; the body springs back to ONE by itself (with a little overshoot).
 func pop_squash(x: float, y: float) -> void:
+	pop_frame = G.frame
 	squash = Vector2(x, y)
 	_sq_vel = Vector2.ZERO
 	_sq_seen = squash
@@ -231,6 +233,11 @@ func blink_step(rdt: float) -> void:
 ## True while the hit blink shows its FIRST tone (the frame or two right after a hit).
 func struck() -> bool:
 	return _blink_on and _blink_t > _blink_b
+
+
+## True on the very frame a blow landed.
+func just_struck() -> bool:
+	return _blink_on and _blink_frame == G.frame
 
 
 ## Hold the whole body in one flat tone until tone_clear() (a corpse in flight).

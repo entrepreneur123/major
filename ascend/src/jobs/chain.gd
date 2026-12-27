@@ -1456,42 +1456,42 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"brace", "name": "회전 방어", "group": "방", "build": "생존", "rarity": Rarity.RARE,
 			"desc": "폭풍을 돌리는 동안 받는 피해 -50%",
-			"detail": "쇠사슬 폭풍을 쓰고 내려찍기 전까지 받는 피해가 절반이 된다.",
+			"detail": "쇠사슬 폭풍을 쓴 순간부터 내려찍을 때까지 약 1.1초 동안 모든 피해를 절반만 받는다. 내려찍은 뒤에는 원래대로 받는다.",
 		},
 		{
 			"id": &"long", "name": "긴 사슬", "group": "유", "build": "평타", "rarity": Rarity.EPIC,
 			"desc": "평타와 폭풍이 25% 더 멀리 닿는다",
-			"detail": "사슬이 길어진다. 평타와 쇠사슬 폭풍이 닿는 거리 +25%.",
+			"detail": "첫째부터 셋째 평타와 폭풍은 25% 넓게 휩쓴다. 넷째 평타는 25% 더 먼 곳까지 찍지만 터지는 넓이는 그대로다. 사슬 끝 자리와 평타를 시작하는 거리도 25% 멀어진다.",
 		},
 		{
 			"id": &"heavy", "name": "무거운 추", "group": "공", "build": "평타", "rarity": Rarity.EPIC,
 			"desc": "사슬 끝에 맞으면 피해 2배 (원래 1.5배)",
-			"detail": "평타를 사슬 끝으로 맞히면 피해가 1.5배에서 2배가 된다. 추가 커진다.",
+			"detail": "사슬이 닿는 거리의 바깥쪽 3분의 1쯤이 사슬 끝이다. 첫째부터 셋째 평타에만 붙고, 넷째 내려찍기와 쇠사슬 폭풍에는 안 붙는다.",
 		},
 		{
 			"id": &"bind", "name": "발 묶기", "group": "방", "build": "생존", "rarity": Rarity.RARE,
 			"desc": "사슬 끝에 맞은 적이 40% 느려진다",
-			"detail": "평타를 사슬 끝으로 맞히면 1.5초 동안 이동 속도 -40%. 보스는 -20%.",
+			"detail": "첫째부터 셋째 평타의 바깥쪽 3분의 1쯤에 맞으면 1.5초 동안 느려진다. 정예도 40%, 보스는 20%다. 또 맞으면 다시 1.5초가 되고, 더 느려지지는 않는다.",
 		},
 		{
 			"id": &"gather", "name": "끌어모으기", "group": "유", "build": "평타", "rarity": Rarity.RARE,
 			"desc": "회전 평타가 적을 한곳으로 모은다",
-			"detail": "세 번째 평타에 맞은 적을 노린 적 곁으로 80만큼 끌어온다. 정예는 절반, 보스는 제외.",
+			"detail": "세 번째 평타에 맞은 적이 노리는 적 곁으로 화면 폭의 1/7쯤 끌려온다. 정예는 절반이다. 보스와 버티는 적, 나를 지나와야 하는 적은 안 끌린다.",
 		},
 		{
 			"id": &"haul", "name": "추 당겨 오기", "group": "공", "build": "평타", "rarity": Rarity.RARE,
 			"desc": "내려찍은 추를 당겨 오며 또 때린다",
-			"detail": "네 번째 평타 뒤 추가 돌아오며 길 위의 적을 공격력 70%로 치고 40만큼 끌어온다.",
+			"detail": "돌아오는 길 위의 적에게 공격력 70% 피해를 주고 화면 폭의 1/15쯤 끌어온다. 정예는 절반, 보스와 버티는 적은 안 끌린다. 대신 내려찍을 때 적을 덜 밀어낸다.",
 		},
 		{
 			"id": &"pile", "name": "모아 찍기", "group": "공", "build": "스킬", "rarity": Rarity.EPIC,
 			"desc": "폭풍에 휘말린 적마다 내려찍기 +20%",
-			"detail": "폭풍을 돌리는 동안 사슬이 지나간 적 1명마다 내려찍기 피해 +20%. 최대 +100%.",
+			"detail": "적마다 한 번만 센다. 5명이면 가장 큰 +100%다. 내려찍기 전에 쓰러진 적도 센다. 각성 뒤 두 번째 내려찍기에도 붙고, 끌어당길 때의 피해에는 안 붙는다.",
 		},
 		{
 			"id": &"roam", "name": "돌면서 달리기", "group": "유", "build": "기동", "rarity": Rarity.RARE,
 			"desc": "폭풍을 돌리면서도 그대로 달린다",
-			"detail": "폭풍을 돌리는 동안 이동 속도가 줄지 않는다(원래는 40%만 남는다). 내려찍으면 끝난다.",
+			"detail": "폭풍을 돌리는 약 1.1초 동안 제 속도로 달린다(원래는 40%). 내려찍은 뒤에는 동작이 끝날 때까지 40%로 느려진다.",
 		},
 	]
 
@@ -1513,17 +1513,17 @@ func legacies() -> Array[Dictionary]:
 	return [
 		{
 			"id": &"wonsim", "kind": "trait", "name": "원심력", "desc": "연속 타격마다 피해 +2%. 최대 +20%.",
-			"detail": "적을 칠 때마다 쌓인다. 2.5초 동안 못 치면 사라진다. 평타와 스킬 모두.",
+			"detail": "적을 하나 칠 때마다 쌓이고 10번이면 최대다. 여럿을 치면 그 수만큼 쌓인다. 2.5초 동안 못 치면 모두 사라진다. 평타와 스킬, 유산 스킬만 세고 그 피해만 오른다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"wonsim"),
 		},
 		{
 			"id": &"sweep", "kind": "basic", "name": "사슬 휩쓸기", "desc": "평타 4번마다 사슬이 주변을 쓴다. 70%.",
-			"detail": "네 번째 평타마다 허리의 사슬이 한 바퀴 돈다. 사슬 끝에 맞으면 +50%.",
+			"detail": "빗나간 평타도 센다. 화면 폭의 1/5쯤 안의 적이 공격력 70% 피해를 받고, 바깥쪽 3분의 1쯤에서 맞으면 그 1.5배다. 특성·프리즘 피해로 친다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"sweep"),
 		},
 		{
 			"id": &"storm", "kind": "skill", "name": "쇠사슬 폭풍", "desc": "끌어모아 내려찍기 260% + 띄우기. 쿨 12초.",
-			"detail": "사슬이 돌며 주변 적을 세 번 끌어당긴 뒤 내려찍어 모두 띄운다.",
+			"detail": "화면 폭의 1/3 안의 적을 세 번 끌며 25%씩, 끝에 260% 피해를 준다. 정예는 절반만 끌리고 보스는 끌리지 않는다. 버티는 적은 끌리지도 뜨지도 않는다. 화면 폭의 2/5쯤 안에 적이 없으면 안 나간다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"storm"),
 		},
 	]
@@ -1652,7 +1652,7 @@ func _leg_storm_tick(p: Player) -> void:
 	h.origin = p.position
 	p.world.strike_list(list, h)
 	for e in list:
-		if not is_instance_valid(e) or e.dead or e.is_boss or e.armored():
+		if not is_instance_valid(e) or e.dead or e.leads() or e.armored():
 			continue
 		var v := p.position - e.position
 		var d := v.length()

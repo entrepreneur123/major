@@ -294,6 +294,17 @@ func _air() -> void:
 			if h.tag == &"cook_3":
 				best = maxf(best, float(h.x))
 		check("air", "%s: in a real combo the bonk catches it up there" % _word(on), 1.4 * (1.2 if on else 1.0), best)
+		# whoever comes down with the pan was in the air, whichever of the two came first in that step
+		for awake: bool in [false, true]:
+			fresh(["air"] if on else [], awake)
+			dummy(HOME + Vector2(80.0, 0.0), &"grunt", 0.0)
+			await cast()
+			while p.acting():
+				await run(0.016)
+			var k := 1.2 if on else 1.0
+			if awake:
+				check("air", "%s: caught once more" % _word(on), 2.0 * k, dealt(&"cook_toss_mid"))
+			check("air", "%s: %s comes down with the pan" % [_word(on), "awakened, it" if awake else "it"], (2.6 if awake else 1.8) * k, dealt(&"cook_toss_down"))
 
 
 func _bonk() -> void:

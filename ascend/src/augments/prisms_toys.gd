@@ -1062,7 +1062,7 @@ static func _umbrella(p: Player) -> void:
 				continue
 			s.dead = true
 			_brolly_back(p, st, v, -s.vel.normalized()), PRISM)
-	p.on(&"pre_hurt", func(h: Hit) -> void:
+	p.on_early(&"pre_hurt", func(h: Hit) -> void:
 		var v := _brolly_line(p)
 		if h.amount <= 0.0:
 			return

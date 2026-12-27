@@ -1065,21 +1065,21 @@ func _cine_end(_p: Player, _interrupted: bool) -> void:
 func traits() -> Array[Dictionary]:
 	return [
 		{"id": &"twice", "name": "똑같은 카드", "group": "공", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "같은 무늬가 이어지면 효과가 두 배", "detail": "앞 카드와 같은 무늬가 나오면 그 효과가 두 배. 스페이드는 되돌아오며 또 맞힌다."},
+			"desc": "같은 무늬가 이어지면 효과가 두 배", "detail": "앞 카드와 무늬가 같으면 다이아몬드는 피해 +120%, 하트는 0.8초 멈춤, 클로버는 공격력 90%가 된다. 스페이드는 화면 끝에서 되돌아오며 또 맞힌다."},
 		{"id": &"line", "name": "줄줄이 스페이드", "group": "공", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "스페이드가 뚫을 때마다 20% 세진다", "detail": "스페이드가 적을 하나 뚫을 때마다 다음 적에게 주는 피해가 20%씩 늘어난다."},
+			"desc": "스페이드가 뚫을 때마다 20% 세진다", "detail": "스페이드가 적을 하나 지날 때마다 다음 적에게 주는 피해가 처음 피해의 20%씩 는다. 네 무늬 카드도 같다. 한 번에 20명까지 뚫고, 되돌아올 때는 처음부터 다시 센다."},
 		{"id": &"club", "name": "커다란 클로버", "group": "공", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "클로버가 절반 더 넓게 터진다", "detail": "클로버가 터지는 넓이가 1.5배가 된다. 피해는 45% 그대로다."},
+			"desc": "클로버가 절반 더 넓게 터진다", "detail": "클로버가 맞은 적 둘레로 터지는 거리가 화면 폭의 1/7쯤에서 1/5쯤으로 늘어난다. 피해는 공격력 45% 그대로다."},
 		{"id": &"heart", "name": "하트는 둘에게", "group": "방", "build": "생존", "rarity": Rarity.RARE,
-			"desc": "하트가 옆 적까지 0.6초 멈춘다", "detail": "하트에 맞은 적과 가장 가까운 적 하나가 0.4초가 아니라 0.6초 멈춘다. 정예와 보스는 더 짧다."},
+			"desc": "하트가 옆 적까지 0.6초 멈춘다", "detail": "하트에 맞은 적과, 그 적에게서 화면 폭의 1/5쯤 안의 가장 가까운 적 하나가 0.4초 대신 0.6초 멈춘다. 정예는 0.24초, 보스는 0.18초다."},
 		{"id": &"four", "name": "네 무늬 카드", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "스킬 뒤 첫 카드는 네 효과를 다 낸다", "detail": "모자 마술 뒤 첫 카드는 모두 뚫고, 60% 세고, 멈추고, 처음 맞은 적에서 터진다."},
+			"desc": "스킬 뒤 첫 카드는 네 효과를 다 낸다", "detail": "모자 마술 뒤 첫 카드 한 장이 모두 뚫고 지나가며, 맞은 적마다 피해가 60% 늘고 0.4초 멈춘다. 처음 맞은 적 둘레에는 공격력 45% 피해로 한 번 터진다."},
 		{"id": &"more", "name": "가득 찬 모자", "group": "공", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "비둘기 +2마리, 토끼는 두 번 뛴다", "detail": "토끼가 두 번째 뛸 때 피해는 60%. 폭죽은 20% 더 넓게 터진다."},
+			"desc": "비둘기 +2마리, 토끼는 두 번 뛴다", "detail": "토끼가 적이 많은 곳으로 한 번 더 뛰어, 처음 피해의 60%를 주고 똑같이 멈추게 한다. 폭죽은 20% 더 멀리까지 터진다."},
 		{"id": &"hide", "name": "모자 밑에 숨기", "group": "방", "build": "생존", "rarity": Rarity.RARE,
-			"desc": "모자를 벗은 동안 받는 피해 -50%", "detail": "스킬을 쓰면 모자가 2초 더 머리 위에 떠 있다. 모자가 내려올 때까지 피해를 절반만 받는다."},
+			"desc": "모자를 벗은 동안 받는 피해 -50%", "detail": "스킬로 모자를 벗는 순간부터, 모자가 머리 위에 2초 더 떠 있다가 내려올 때까지 2.6초쯤(각성하면 2.9초쯤) 받는 피해가 50% 줄어든다."},
 		{"id": &"seven", "name": "일곱 번째 카드", "group": "공", "build": "평타", "rarity": Rarity.RARE,
-			"desc": "일곱 장마다 카드가 한 번 더 나간다", "detail": "일곱 번째로 던지는 카드는 0.1초 뒤에 같은 무늬로 한 장 더 나간다."},
+			"desc": "일곱 장마다 카드가 한 번 더 나간다", "detail": "던진 카드를 한 장씩 세어 일곱 장째마다 0.1초 뒤 같은 무늬, 같은 피해로 한 장 더 나간다. 덤으로 나간 카드는 세지 않는다. 라운드가 바뀌어도 이어서 센다."},
 	]
 
 
@@ -1089,17 +1089,17 @@ func legacies() -> Array[Dictionary]:
 	return [
 		{
 			"id": &"face", "kind": "trait", "name": "카드 뽑기", "desc": "평타 5번마다 카드 효과 하나",
-			"detail": "다섯 번째 평타마다 주위에 45%, 피해 +60%, 0.4초 멈춤 중 하나가 나온다.",
+			"detail": "맞힌 평타만 센다. 처음 맞은 적 한 명에게 셋 중 하나: 둘레에 공격력 45% 피해(화면 폭의 1/7쯤), 그 평타 피해 +60%, 0.4초 멈춤(정예 0.16초, 보스 0.12초).",
 			"apply": func(p: Player) -> void: _legacy(p, &"face"),
 		},
 		{
 			"id": &"card", "kind": "basic", "name": "카드 던지기", "desc": "평타 3번마다 카드가 나간다. 55%",
-			"detail": "세 번째 평타마다 카드 한 장이 가까운 적에게 날아가 피해 55%를 준다.",
+			"detail": "화면 폭의 3/4쯤 안의 가장 가까운 적에게 날아가, 처음 닿은 적 한 명에게 공격력 55% 피해를 준다. 그 안에 적이 없으면 나가지 않는다. 헛친 평타도 센다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"card"),
 		},
 		{
 			"id": &"rabbit", "kind": "skill", "name": "토끼 꺼내기", "desc": "큰 토끼가 적 위로 떨어진다. 260%, 쿨 12초",
-			"detail": "적이 가장 많은 곳에 떨어져 피해 260%를 주고 0.6초 멈춘다. 정예와 보스는 더 짧다.",
+			"detail": "적이 가장 많은 곳에 떨어져 화면 폭의 1/5쯤 안의 적을 0.6초 멈추고 밀어낸다. 정예는 0.24초, 보스는 0.18초다. 화면에 적이 있어야 쓴다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"rabbit"),
 		},
 	]
@@ -1477,19 +1477,28 @@ func draw_accessory(ci: CanvasItem, j: Rig.Joints) -> void:
 	Look.card(ci, c + ax.rotated(-0.35) * 8.0 * j.s, ax.rotated(-0.35), 0.74 * j.s, Look.HEART, false, false, 1.9 * j.s)
 
 
-## The hat of the legacy: it stands on its crown in front of his feet for as long as the move lasts.
+## The hat of the legacy: he drops it on its crown in front of his feet, something in it wants out and blows it up, it
+## is stretched when that has left, and it stands there for as long as the move lasts.
 func _leg_draw_hat(ci: CanvasItem, j: Rig.Joints) -> void:
 	var p := _pl
 	if p == null or not is_instance_valid(p) or not p.acting() or p.act.get("id", &"") != &"magic_sub":
 		return
 	var f := p.act_t / F
-	var k := clampf((f - 3.0) / 6.0, 0.0, 1.0) * clampf((LEG_SK_LEN - f) / 6.0, 0.0, 1.0)
-	if k <= 0.02:
+	var k := clampf((LEG_SK_LEN - f) / 6.0, 0.0, 1.0) * j.s
+	if f < 3.0 or k <= 0.02:
 		return
-	k = k * (1.6 - 0.6 * k)
-	var jolt := (G.t - _jolt_t) / 0.16
-	var sq := 0.4 * sin(jolt * PI * 1.6) * (1.0 - jolt) if jolt >= 0.0 and jolt < 1.0 else 0.0
-	Look.hat(ci, LEG_HAT + Vector2(0.0, -Look.HAT_TOP * k * (1.0 + sq)), Vector2.DOWN, k * j.s, false, 0.0, sq)
+	var fall := minf((f - 3.0) / 5.0, 1.0)
+	var frame := 0
+	var tall := 1.0 + 0.16 * fall if fall < 1.0 else 1.0 - 0.26 * exp(-(f - 8.0) * 0.55) * cos((f - 8.0) * 1.2)
+	var gone := (G.t - _jolt_t) / F
+	if gone >= 0.0 and gone < LEG_SK_LEN:
+		frame = 2 if gone < 9.0 else 0
+		tall = 1.0 + (0.34 if frame == 2 else 0.12) * exp(-gone * 0.16) * cos(gone * 0.75)
+	elif f > 11.0:                       # it swells, and once more, and then it ducks
+		var w := (f - 11.0) / (LEG_SK_T - 11.0)
+		frame = 1
+		tall = 0.94 + 0.13 * sin(w * PI * 2.4) - 0.16 * smoothstep(0.72, 1.0, w)
+	Brush.stamp(ci, Look.A_HAT, frame, 0, LEG_HAT + Vector2(0.0, -52.0 * (1.0 - fall * fall)), Vector2((2.0 - tall) * 100.0 * k, 0.0), Vector2(0.0, tall * 100.0 * k), Pal.MAGIC)
 
 
 # --- cards in the air -----------------------------------------------------------------------------------------------------------------------------
@@ -1632,7 +1641,7 @@ func _fx_tug(p: Player) -> void:
 
 
 func _fx_bird(e: Enemy, d: Vector2) -> void:
-	G.fx.play(A_FEATHER, e.position + Cards.CHEST, d, 50.0, 0.26, {"col": Pal.MAGIC})
+	G.fx.play(A_FEATHER, e.position + Cards.CHEST, d, 50.0, 0.26, {"col": _node_ref.bird_col})
 
 
 ## Where the rabbit is about to land: it gets dark there, in a few hasty strokes.

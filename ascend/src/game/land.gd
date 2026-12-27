@@ -10,7 +10,8 @@ class_name Land
 ## ONE table: LIST has a row for every land. A row without a "book" is a land that is not made yet: it is shown,
 ## closed, and cannot be played. To make one: write src/stages/land3.gd (see land1.gd) and fill its row in.
 ##
-## A row's numbers:
+## A row:
+##   first       the kind of the warm-up before the first job card (four weak ones)
 ##   hp, dmg     [[stage, factor], ...]  the enemies' health / damage against their stage-1 values (EnemyDB.DATA);
 ##               between two points health grows by the same FACTOR every stage, damage by the same AMOUNT
 ##   heat        [[stage, heat], ...]    how clever and how eager the crowd is: World.heat, what the enemies' tricks and
@@ -29,14 +30,14 @@ const FRENZY_AT := 55.0             # seconds into a fight after which the crowd
 
 const LIST: Array[Dictionary] = [
 	{
-		"name": "골목 패거리", "book": "res://src/stages/land1.gd",
+		"name": "골목 패거리", "book": "res://src/stages/land1.gd", "first": &"slime",
 		"hp": [[1, 1.0], [18, 3.2], [30, 5.2], [50, 9.0]],
 		"dmg": [[1, 0.70], [18, 1.9], [30, 2.5], [50, 3.6]],
 		"heat": [[1, 1], [14, 14], [30, 20], [50, 26]],
 		"tempo": 1.0, "speed": 1.0, "slots": 0,
 	},
 	{
-		"name": "동물 소동", "book": "res://src/stages/land2.gd",
+		"name": "동물 대탈출", "book": "res://src/stages/land2.gd", "first": &"gnat",
 		"hp": [[1, 1.25], [18, 4.2], [30, 7.0], [50, 12.5]],
 		"dmg": [[1, 0.9], [18, 2.3], [30, 3.1], [50, 4.5]],
 		"heat": [[1, 3], [12, 14], [30, 22], [50, 28]],

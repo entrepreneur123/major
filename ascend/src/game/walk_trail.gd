@@ -9,7 +9,7 @@ extends RefCounted
 ##   trail_bolt      cracks that jump along his way and from his heels
 ##
 ## It lies on the bare floor under every body and every warning (Player.TrailMark, z -6), so it can hide nothing.
-## The drawings are the brush book "skins" (tools/fx/skins.py). WHAT IT COSTS: a drawing is one quad of the running
+## The drawings are the brush book "foes" (tools/fx/skins.py: it shares the enemies' page). WHAT IT COSTS: a drawing is one quad of the running
 ## batch, a copy of him about 50 (80 with its edge); no draw call of its own. MARKS / COPIES are all there ever is,
 ## made once: a new one takes the place of the oldest. With "reduce effects" on there are about half as many.
 
@@ -117,20 +117,15 @@ func _init(skin: StringName) -> void:
 	_way.resize(WAY)
 
 
-## Does it use drawings of the brush book "skins"? (The shadow is copies of him alone: the Rig draws them.)
-static func brushed(skin: StringName) -> bool:
-	return KIND.has(skin) and KIND[skin] != SHADOW
-
-
 static func _art() -> void:
 	if _paw == null:
-		_paw = Brush.art(&"skins", &"paw")
-		_leaf = Brush.art(&"skins", &"leaf")
-		_leaf_end = Brush.art(&"skins", &"leafend")
-		_splash = Brush.art(&"skins", &"splash")
-		_crack = Brush.art(&"skins", &"crack")
-		_fork = Brush.art(&"skins", &"fork")
-		_fleck = Brush.art(&"skins", &"fleck")
+		_paw = Brush.art(&"foes", &"paw")
+		_leaf = Brush.art(&"foes", &"leaf")
+		_leaf_end = Brush.art(&"foes", &"leafend")
+		_splash = Brush.art(&"foes", &"splash")
+		_crack = Brush.art(&"foes", &"crack")
+		_fork = Brush.art(&"foes", &"fork")
+		_fleck = Brush.art(&"foes", &"fleck")
 
 
 func clear() -> void:

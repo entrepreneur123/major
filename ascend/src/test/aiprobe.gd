@@ -50,23 +50,44 @@ const REACH := {
 	&"slime": 150.0, &"grunt": 150.0, &"mite": 150.0, &"bomber": 170.0, &"shield": 125.0, &"splitter": 140.0,
 	&"bannerman": 96.0, &"brute": 190.0, &"slinger": 460.0, &"charger": 450.0, &"stalker": 400.0,
 	&"sniper": 660.0, &"shaman": 9999.0, &"mortar": 9999.0,
+	&"gnat": 150.0, &"pigeon": 255.0, &"hen": 150.0, &"chick": 140.0, &"frog": 246.0, &"sneezer": 168.0, &"thief": 130.0,
+	&"roller": 430.0, &"crab": 190.0, &"roly": 150.0, &"drummer": 150.0, &"sumo": 150.0, &"cactus": 150.0, &"mole": 360.0,
+	&"cloud": 460.0, &"squid": 460.0, &"bulb": 165.0, &"pinwheel": 205.0, &"healer": 460.0, &"band": 230.0,
+	&"eye": 305.0, &"monkey": 460.0, &"train": 365.0,
 }
 const ATK := {
 	&"slime": [&"windup", &"leap"], &"grunt": [&"windup", &"slash"], &"mite": [&"dart", &"windup"],
 	&"slinger": [&"aim"], &"charger": [&"paw", &"charge"], &"bomber": [&"fuse"], &"shield": [&"windup", &"bash"],
 	&"splitter": [&"swell"], &"shaman": [&"cast"], &"sniper": [&"aim"], &"stalker": [&"vanish", &"windup", &"slash"],
 	&"mortar": [&"salvo"], &"bannerman": [&"windup", &"jab"], &"brute": [&"slam_wind", &"sweep_wind"],
+	&"gnat": [&"aim", &"dart"], &"pigeon": [&"squat", &"fly"], &"hen": [&"rear", &"peck"], &"chick": [&"windup", &"dart"],
+	&"frog": [&"gape"], &"sneezer": [&"inhale", &"choo"], &"thief": [&"windup", &"grab"], &"roller": [&"curl", &"roll"],
+	&"crab": [&"windup"], &"roly": [&"windup", &"swing"], &"drummer": [&"lift", &"first", &"second"],
+	&"sumo": [&"grab_wind", &"stomp_wind", &"hold", &"throw"], &"cactus": [&"swell"], &"mole": [&"under", &"burst"],
+	&"cloud": [&"fill", &"storm"], &"squid": [&"swell", &"spit"], &"bulb": [&"glow", &"flash"], &"pinwheel": [&"blow"],
+	&"healer": [&"aim", &"toss"], &"band": [&"heels", &"snap", &"sling"], &"eye": [&"glare"],
+	&"monkey": [&"wind", &"wait", &"pull"], &"train": [&"whistle", &"rush", &"trip"],
 }
 const REC := {
 	&"slime": [&"rest"], &"grunt": [&"recover"], &"mite": [&"hop", &"rest", &"thrown"], &"slinger": [&"throw", &"reload"],
 	&"charger": [&"skid"], &"splitter": [&"flat"], &"shaman": [&"spent"], &"sniper": [&"recoil"],
 	&"stalker": [&"exposed", &"hop"], &"bannerman": [&"recover"], &"brute": [&"recover"],
 	&"mortar": [&"walk", &"deploy", &"pack"],
+	&"gnat": [&"stuck", &"free"], &"pigeon": [&"pant"], &"hen": [&"sit", &"up"], &"frog": [&"stuck", &"gulp"],
+	&"sneezer": [&"wipe"], &"thief": [&"flee", &"flop", &"pant"], &"roller": [&"belly", &"flip"], &"crab": [&"stuck"],
+	&"roly": [&"down", &"flat", &"up"], &"drummer": [&"scratch"], &"sumo": [&"rest"], &"cactus": [&"bald"],
+	&"mole": [&"stuck", &"climb"], &"cloud": [&"wrung"], &"squid": [&"empty"], &"bulb": [&"burnt", &"gone"],
+	&"pinwheel": [&"loose"], &"healer": [&"rest", &"draw"], &"band": [&"sat"], &"eye": [&"wet"], &"monkey": [&"catch"],
+	&"train": [&"heap", &"flat"],
 }
 const CD_VARS := {
 	&"slinger": [&"_ready_at"], &"charger": [&"_cd_until"], &"shaman": [&"_cd_until"], &"sniper": [&"_ready_at"],
 	&"stalker": [&"_next_at", &"_exposed_until"], &"mortar": [&"_next_salvo"], &"bannerman": [&"_jab_ready"],
 	&"brute": [&"_next_at"], &"shield": [&"_down_until", &"_broken_until"],
+	&"pigeon": [&"_next"], &"frog": [&"_next_at"], &"sneezer": [&"_next_at"], &"thief": [&"_next_at"], &"roller": [&"_cd_until"],
+	&"crab": [&"_cd_until"], &"roly": [&"_cd_until"], &"drummer": [&"_next_at"], &"sumo": [&"_next_at"], &"cactus": [&"_next_at"],
+	&"mole": [&"_next_at"], &"cloud": [&"_cd_until"], &"squid": [&"_cd_until"], &"bulb": [&"_next_at"], &"pinwheel": [&"_next_at"],
+	&"healer": [&"_next_throw"], &"band": [&"_next_at"], &"eye": [&"_ready_at"], &"monkey": [&"_ready_at"], &"train": [&"_ready_at"],
 }
 const K_N := 0
 const K_FIGHT := 1

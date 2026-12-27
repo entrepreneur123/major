@@ -2,9 +2,9 @@ extends RefCounted
 ## 낚시꾼 — his hat and his rod, and what comes out of the water: the fish and the net. All static: the job,
 ## the job that took one of his legacies, the cards and the effects draw the same things.
 ##
-## Every shape is one smooth outline authored in its own small space and laid on a basis of two axes; the rod,
-## the fish and the net are bent in shared buffers. Nothing here allocates per frame. White, the pale khaki and
-## the khaki of the job, one ink line. The face stays free.
+## Hat and rod: every shape is one smooth outline authored in its own small space and laid on a basis of two axes; the
+## fish and the net are brush drawings, bent in shared buffers. Nothing here allocates per frame. White, the pale khaki
+## and the khaki of the job, one ink line. The face stays free.
 ##
 ## THE FLOAT TELLS HIS TRAIT: it fills with khaki from below, one part for every basic. Full = the next one
 ## brings the fish.
@@ -58,84 +58,34 @@ static var HOOK_U: PackedVector2Array = Ink.open_curve(PackedVector2Array([
 ]), 3)
 static var _clip: PackedVector2Array = PackedVector2Array()
 
-# --- the fish: x = toward its mouth, y = up, px at size 1 (as long as he is tall) ------------------------------------------
-static var FISH_U: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
-	Vector2(57.0, 1.6), Vector2(55.0, 8.0), Vector2(44.0, 20.0), Vector2(28.0, 26.6), Vector2(18.0, 29.6), Vector2(7.0, 37.0), Vector2(-4.0, 30.4),
-	Vector2(-12.0, 20.6), Vector2(-27.0, 9.6), Vector2(-41.0, 14.6), Vector2(-56.4, 26.0), Vector2(-54.8, 11.0), Vector2(-49.0, 0.4),
-	Vector2(-55.8, -10.6), Vector2(-58.6, -24.6), Vector2(-42.0, -13.0), Vector2(-27.0, -8.0), Vector2(-10.0, -19.0), Vector2(10.0, -26.6), Vector2(30.0, -25.4),
-	Vector2(46.0, -16.4), Vector2(53.0, -7.6), Vector2(58.4, -5.0),
-]), 3)
-const TAIL_A := 24                        # its tail is the outline from here to
-const TAIL_B := 48                        # here
-const TAIL_C := Vector2(-40.0, 0.5)       # all of the tail is seen from here,
-const BODY_C := Vector2(8.0, 2.0)         # all of the body from here
-const FISH_LOW := 26.6                    # px from its middle to its belly
-const FISH_MOUTH := 57.0
-static var MOUTH_U: PackedVector2Array = Ink.open_curve(PackedVector2Array([
-	Vector2(57.0, -1.8), Vector2(50.0, -2.6), Vector2(44.6, -5.8), Vector2(41.8, -10.6),
-]), 3)
-static var GILL_U: PackedVector2Array = Ink.open_curve(PackedVector2Array([
-	Vector2(23.0, 13.0), Vector2(18.4, 4.0), Vector2(18.8, -5.0), Vector2(23.6, -13.4),
-]), 3)
-## What a brush puts on it: the pale belly (broad at the chin, thin at the tail), bars down its back, rays in the tail and
-## a heavier line under it.
-static var BELLY_U: PackedVector2Array = Ink.open_curve(PackedVector2Array([
-	Vector2(41.0, -12.6), Vector2(28.0, -18.6), Vector2(9.0, -19.8), Vector2(-9.0, -13.6), Vector2(-22.0, -5.6),
-]), 3)
-static var BARS_U: Array[PackedVector2Array] = [
-	PackedVector2Array([Vector2(35.0, 22.8), Vector2(32.4, 17.6), Vector2(31.6, 13.0)]),
-	PackedVector2Array([Vector2(14.6, 29.4), Vector2(9.6, 19.0), Vector2(8.4, 7.0)]),
-	PackedVector2Array([Vector2(2.6, 31.0), Vector2(-2.6, 21.0), Vector2(-3.6, 11.6)]),
-	PackedVector2Array([Vector2(-10.6, 20.4), Vector2(-14.0, 13.6), Vector2(-14.4, 5.0)]),
-	PackedVector2Array([Vector2(-52.6, 19.0), Vector2(-46.0, 12.0), Vector2(-39.0, 6.6)]),
-	PackedVector2Array([Vector2(-53.6, -16.4), Vector2(-46.4, -9.4), Vector2(-40.0, -5.2)]),
-]
-const BARS_W: Array[float] = [4.6, 7.4, 6.0, 4.4, 3.2, 2.8]
-static var UNDER_U: PackedVector2Array = FISH_U.slice(49, 65)
-static var _fish: PackedVector2Array = PackedVector2Array()
-static var _run: PackedVector2Array = PackedVector2Array()
-static var _part: PackedVector2Array = PackedVector2Array()
-static var _mark: PackedVector2Array = PackedVector2Array()
+# --- what comes out of the water (tools/fx/jobs/_sea.py) ----------------------------------------------------------------------
+## Each is one drawing, lying straight with its mouth to the right. fish() lays it along its back, so it bends as
+## softly as the pose asks: no second drawing for a bend. Frame 0 = its mouth open, 1 = shut, 2 = the slap (its face only;
+## the puffer is slim, fat and round instead).
+enum { CARP, CATFISH, PUFFER, SWORD, BOOT }
+static var A_CATCH: Array[Brush.Art] = [Brush.art(&"fisher", &"carp"), Brush.art(&"fisher", &"catfish"), Brush.art(&"fisher", &"puffer"),
+	Brush.art(&"fisher", &"sword"), Brush.art(&"fisher", &"boot")]
+static var A_MINNOW := Brush.art(&"fisher", &"minnow")
+const TONE: Array = [[Pal.FISHER, Pal.BATTER], [Pal.KNIGHT, Pal.FIREMAN], [Pal.SHOE_RUBBER, Pal.MAGE_ICE], [Pal.BODY_SKY, Pal.PIRATE], [Pal.BODY_GREEN, Pal.FISHER]]
+const LOW: Array[float] = [25.0, 21.0, 34.0, 17.0, 36.0]        # px from its middle to its belly
+const MOUTH: Array[float] = [54.0, 58.0, 39.0, 48.0, 47.0]      # and to the end of his line
+const SOFT: Array[float] = [1.0, 1.0, 0.6, 0.85, 0.5]           # how much of a bend it takes
+const R := 50.0                                                 # radius 1 of all these drawings, px
+const BONES := 13
+static var _top: PackedVector2Array = PackedVector2Array()      # its back and its belly, from the tail to the mouth
+static var _low: PackedVector2Array = PackedVector2Array()
+static var cut: Vector2 = Vector2.ZERO                          # where the one drawn last ends at the floor: from x to x (0, 0 = nowhere),
+static var cut_head: bool = false                               # and whether it is its head that is under
+static var _was: int = -1
+static var _bit_was: int = -1
 
-# --- the net, radius 1 ----------------------------------------------------------------------------------------------------
-static var RIM_U: PackedVector2Array = _rim(13)
-static var MESH_U: Array[PackedVector2Array] = _mesh()
-## Thrown over somebody: a heap of net, wide at the floor, y = up.
-static var HEAP_U: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
-	Vector2(-1.04, 0.02), Vector2(-0.93, 0.36), Vector2(-0.72, 0.74), Vector2(-0.36, 1.0), Vector2(0.06, 1.07), Vector2(0.44, 0.96), Vector2(0.76, 0.68),
-	Vector2(0.95, 0.33), Vector2(1.05, 0.05), Vector2(0.80, -0.06), Vector2(0.52, 0.0), Vector2(0.26, -0.10), Vector2(-0.02, -0.03), Vector2(-0.30, -0.11),
-	Vector2(-0.56, 0.0), Vector2(-0.82, -0.05),
-]), 3)
-static var HEAP_L: Array[PackedVector2Array] = [
-	Ink.open_curve(PackedVector2Array([Vector2(-0.30, 1.0), Vector2(-0.52, 0.52), Vector2(-0.56, 0.0)]), 4),
-	Ink.open_curve(PackedVector2Array([Vector2(0.06, 1.07), Vector2(0.0, 0.48), Vector2(-0.02, -0.03)]), 4),
-	Ink.open_curve(PackedVector2Array([Vector2(0.40, 0.97), Vector2(0.54, 0.50), Vector2(0.52, 0.0)]), 4),
-	Ink.open_curve(PackedVector2Array([Vector2(-0.80, 0.62), Vector2(-0.36, 0.50), Vector2(0.10, 0.49), Vector2(0.54, 0.53), Vector2(0.84, 0.56)]), 4),
-	Ink.open_curve(PackedVector2Array([Vector2(-0.98, 0.26), Vector2(-0.44, 0.16), Vector2(0.06, 0.15), Vector2(0.60, 0.19), Vector2(0.98, 0.25)]), 4),
-]
-
-
-static func _rim(n: int) -> PackedVector2Array:
-	var c := PackedVector2Array()
-	for i in n * 2:
-		var a := TAU * float(i) / float(n * 2)
-		c.append(Vector2.from_angle(a) * ((1.0 + 0.02 * sin(a * 3.0)) if i % 2 == 0 else 0.93))
-	return Ink.closed_curve(c, 2)
-
-
-## Its strings: three one way, three across, each bowed out a little toward the rim.
-static func _mesh() -> Array[PackedVector2Array]:
-	var out: Array[PackedVector2Array] = []
-	for w in 2:
-		for i in 3:
-			var x := (float(i) - 1.0) * 0.46 + 0.03
-			var far := sqrt(1.0 - x * x) * 0.95
-			var c := PackedVector2Array([Vector2(x * 0.86, -far), Vector2(x * 1.18, -far * 0.4), Vector2(x * 1.2, far * 0.42), Vector2(x * 0.88, far)])
-			if w == 1:
-				for k in c.size():
-					c[k] = Vector2(c[k].y, c[k].x)
-			out.append(Ink.open_curve(c, 3))
-	return out
+# --- the net: cords, and nothing between them ------------------------------------------------------------------------------------
+static var A_OPEN := Brush.art(&"fisher", &"net_open")          # thrown, seen from above: small, half, whole
+static var A_LIE := Brush.art(&"fisher", &"net_lie")            # over them: one, a heap, a row
+static var A_BUNCH := Brush.art(&"fisher", &"net_bunch")        # in his hand; drawn up
+## What else was in the water, and hangs in it.
+static var A_BIT: Array[Brush.Art] = [Brush.art(&"fisher", &"in_weed"), Brush.art(&"fisher", &"in_crab"), Brush.art(&"fisher", &"in_shoe"), Brush.art(&"fisher", &"in_patch")]
+const BIT_TONE: Array[Color] = [Pal.TRAIL_LEAF, Pal.MAGE_ICE, Pal.BATTER, Pal.FISHER_B]
 
 
 static func hat(ci: CanvasItem, j: Rig.Joints, awake: bool) -> void:
@@ -236,111 +186,148 @@ static func bobber(ci: CanvasItem, c: Vector2, along: Vector2, r: float, fill: f
 	Ink.form(ci, FLOAT_U, c, bx, by, Color(0, 0, 0, 0), Pal.DARK, 1.9 * s)
 
 
-## The fish. `c` = its middle, `fw` = the way its mouth points, `up` = its back (unit vectors), `k` its size
-## along and across, `bend` > 0 lifts head and tail. Nothing of it is drawn below `floor_y`: it is still (or
-## already) in the water there, and has no line along the cut.
-static func fish(ci: CanvasItem, c: Vector2, fw: Vector2, up: Vector2, k: Vector2, bend: float, floor_y: float = INF, lw: float = 3.4) -> void:
-	var n := FISH_U.size()
-	if _fish.size() != n:
-		_fish.resize(n)
-		_run.resize(n + 2)
-		_part.resize(n)
-	var bx := fw * k.x
-	var by := up * k.y
-	var dry := true
-	var lo := INF
-	var hi := -INF
-	for i in n:
-		_fish[i] = _at(FISH_U[i], c, bx, by, bend)
-		dry = dry and _fish[i].y <= floor_y
-	if dry:
-		_fill_part(ci, TAIL_A, TAIL_B - TAIL_A + 1, _at(TAIL_C, c, bx, by, bend))
-		_fill_part(ci, TAIL_B, n - TAIL_B + TAIL_A + 1, _at(BODY_C, c, bx, by, bend))
-		Ink.loop(ci, _fish, lw, Pal.DARK, n)
-	else:
-		# where the outline goes through the floor
-		var start := -1
-		for i in n:
-			var p := _fish[i]
-			var q := _fish[(i + 1) % n]
-			if (p.y > floor_y) != (q.y > floor_y):
-				var x := lerpf(p.x, q.x, (floor_y - p.y) / (q.y - p.y))
-				lo = minf(lo, x)
-				hi = maxf(hi, x)
-				if p.y > floor_y:
-					start = i
-		if start < 0:
-			return                       # all of it is under water
-		for i in n:
-			if _fish[i].y > floor_y:
-				_fish[i] = Vector2(clampf(_fish[i].x, lo, hi), floor_y + 0.01)
-		var tail := _at(TAIL_C, c, bx, by, bend)
-		var body := _at(BODY_C, c, bx, by, bend)
-		_fill_part(ci, TAIL_A, TAIL_B - TAIL_A + 1, tail if tail.y < floor_y else Vector2(clampf(tail.x, lo, hi), floor_y))
-		_fill_part(ci, TAIL_B, n - TAIL_B + TAIL_A + 1, body if body.y < floor_y else Vector2(clampf(body.x, lo, hi), floor_y))
-		# each piece above the floor is one open line
-		var m := 0
-		for i in n + 1:
-			var q := _fish[(start + i) % n]
-			if q.y <= floor_y:
-				_run[m] = q
-				m += 1
-			elif m > 0:
-				Ink.path(ci, _run, lw, Pal.DARK, lw, m)
-				m = 0
-	var fat := minf(k.x, k.y)
-	_line_on(ci, BELLY_U, c, bx, by, bend, floor_y, 12.0 * fat, 3.0 * fat, Pal.LIGHT)
-	for i in BARS_U.size():
-		_line_on(ci, BARS_U[i], c, bx, by, bend, floor_y, BARS_W[i] * fat, 1.4 * fat)
-	_line_on(ci, UNDER_U, c, bx, by, bend, floor_y, lw * 1.1, lw * 1.9)
-	_line_on(ci, GILL_U, c, bx, by, bend, floor_y, lw * 1.25, lw * 0.5)
-	_line_on(ci, MOUTH_U, c, bx, by, bend, floor_y, lw * 1.1, lw * 0.6)
-	var eye := _at(Vector2(39.0, 7.0), c, bx, by, bend)
-	var r := 4.2 * minf(k.x, k.y)
-	if eye.y + r < floor_y:
-		# a small dark one under a heavy lid: it is not pleased
-		Ink.disc(ci, eye, r, Pal.DARK)
-		Ink.path(ci, PackedVector2Array([eye - fw * r * 1.7 + up * r * 1.7, eye + fw * r * 0.3 + up * r * 1.5, eye + fw * r * 1.8 + up * r * 0.5]), lw * 0.7, Pal.DARK, lw * 1.0)
+## Another one than the last time.
+static func another() -> int:
+	_was = (_was + 1 + G.rng_fx.randi() % (A_CATCH.size() - 1)) % A_CATCH.size()
+	return _was
 
 
-## A piece of the fish, `m` points of its outline from `from` on, filled from its own middle: from one middle
-## alone a bent tail is not seen, and the fill would run out over the outline.
-static func _fill_part(ci: CanvasItem, from: int, m: int, mid: Vector2) -> void:
-	var n := _fish.size()
-	for i in m:
-		_part[i] = _fish[(from + i) % n]
-	Ink.poly(ci, _part, mid, Pal.FISHER_B, m, 1)
+static func another_bit() -> int:
+	_bit_was = (_bit_was + 1 + G.rng_fx.randi() % (A_BIT.size() - 1)) % A_BIT.size()
+	return _bit_was
 
 
-static func _at(u: Vector2, c: Vector2, bx: Vector2, by: Vector2, bend: float) -> Vector2:
-	return c + bx * u.x + by * (u.y + bend * u.x * u.x / 58.0)
-
-
-static func _line_on(ci: CanvasItem, pts: PackedVector2Array, c: Vector2, bx: Vector2, by: Vector2, bend: float, floor_y: float, w: float, w1: float = -1.0, col: Color = Pal.DARK) -> void:
-	var n := pts.size()
-	if _mark.size() < n:
-		_mark.resize(n)
-	for i in n:
-		_mark[i] = _at(pts[i], c, bx, by, bend)
-		if _mark[i].y >= floor_y - 1.0:
+## One of them. `c` = its middle, side = +1: its mouth points right. tail, mid, head = how far those parts of it point up
+## (radians). size = along and across. Nothing of it is drawn below `floor_y`: it is still (or already) in the water there.
+static func fish(ci: CanvasItem, a: Brush.Art, frame: int, c: Vector2, side: float, tail: float, mid: float, head: float, size: Vector2, col: Color, floor_y: float = INF) -> void:
+	cut = Vector2.ZERO
+	if a == null or Brush.away(a):
+		return
+	if _top.size() != BONES:
+		_top.resize(BONES)
+		_low.resize(BONES)
+	var k := clampi(frame, 0, a.frames - 1) * 8
+	var h := (BONES - 1) / 2
+	var up := a.at[k + 5] * R * size.y
+	var dn := a.at[k + 7] * R * size.y
+	# out from the middle, first to the mouth, then to the tail
+	for turn in 2:
+		var way := 1 - 2 * turn
+		var step := (a.at[k + 6] if way > 0 else a.at[k + 4]) * R * size.x / float(h)
+		var q := c
+		for i in h + 1:
+			var u := float(i) / float(h)
+			if i > 0:
+				var v := u - 0.5 / float(h)
+				var b := lerpf(mid, head, v) if way > 0 else lerpf(mid, tail, v * sqrt(v))
+				q += Vector2(cos(b) * side, -sin(b)) * step
+			var g := lerpf(mid, head, u) if way > 0 else lerpf(mid, tail, u * sqrt(u))
+			var n := Vector2(sin(g) * side, cos(g))
+			_top[h + i * way] = q + n * up
+			_low[h + i * way] = q + n * dn
+	var t := Vector2(0.0, float(BONES - 1))
+	var l := t
+	if floor_y != INF:
+		t = _dry(_top, floor_y)
+		l = _dry(_low, floor_y)
+		if t.y <= t.x or l.y <= l.x:
 			return
-	Ink.path(ci, _mark, w, col, w1 if w1 >= 0.0 else w, n)
+		cut_head = t.y < float(BONES - 1) or l.y < float(BONES - 1)
+		if cut_head:
+			cut = Vector2(_on(_top, t.y).x, _on(_low, l.y).x)
+		elif t.x > 0.0 or l.x > 0.0:
+			cut = Vector2(_on(_top, t.x).x, _on(_low, l.x).x)
+	Brush._open(a, frame, 0, col, Brush.PLAIN)
+	for i in BONES - 1:
+		var t0 := clampf(float(i), t.x, t.y)
+		var t1 := clampf(float(i + 1), t.x, t.y)
+		var l0 := clampf(float(i), l.x, l.y)
+		var l1 := clampf(float(i + 1), l.x, l.y)
+		if t1 > t0 or l1 > l0:
+			_corner(0, _top, t0, Brush._v0)
+			_corner(1, _top, t1, Brush._v0)
+			_corner(2, _low, l1, Brush._v1)
+			_corner(3, _low, l0, Brush._v1)
+			ci.draw_primitive(Brush._p, Brush._c, Brush._uv)
 
 
-## The net spread out: `rx`, `ry` px, turned by `turn`.
-static func net(ci: CanvasItem, c: Vector2, rx: float, ry: float, turn: float, lw: float = 2.4) -> void:
+static func _on(edge: PackedVector2Array, at: float) -> Vector2:
+	var j := mini(int(at), BONES - 2)
+	return edge[j].lerp(edge[j + 1], at - float(j))
+
+
+static func _corner(i: int, edge: PackedVector2Array, at: float, v: float) -> void:
+	Brush._p[i] = _on(edge, at)
+	Brush._uv[i] = Vector2(lerpf(Brush._u0, Brush._u1, at / float(BONES - 1)), v)
+
+
+## From where to where along it an edge is above the floor (y <= x: nowhere).
+static func _dry(edge: PackedVector2Array, floor_y: float) -> Vector2:
+	var a := -1
+	var b := -1
+	for i in BONES:
+		if edge[i].y <= floor_y:
+			if a < 0:
+				a = i
+			b = i
+	if a < 0:
+		return Vector2.ZERO
+	var out := Vector2(float(a), float(b))
+	if a > 0:
+		out.x -= (floor_y - edge[a].y) / (edge[a - 1].y - edge[a].y)
+	if b < BONES - 1:
+		out.y += (floor_y - edge[b].y) / (edge[b + 1].y - edge[b].y)
+	return out
+
+
+## The net spread out, seen from above: its leads lie on `rx`, `ry`. open = 0..1 of what it can reach.
+static func net(ci: CanvasItem, c: Vector2, rx: float, ry: float, turn: float, open: float) -> void:
 	var a := Vector2.from_angle(turn)
-	var bx := Vector2(a.x * rx, a.y * ry)
-	var by := Vector2(-a.y * rx, a.x * ry)
-	for l in MESH_U:
-		Ink.line_form(ci, l, c, bx, by, lw * 0.8, Pal.FISHER, lw * 0.8)
-	Ink.form(ci, RIM_U, c, bx, by, Color(0, 0, 0, 0), Pal.DARK, lw * 1.25)
+	Brush.stamp(ci, A_OPEN, 0 if open < 0.42 else (1 if open < 0.76 else 2), 0, c, Vector2(a.x * rx, a.y * ry), Vector2(-a.y * rx, a.x * ry), Pal.FISHER)
 
 
-## The net thrown over somebody at the floor point `c`: `w` px to each side, `h` px high.
-static func heap(ci: CanvasItem, c: Vector2, w: float, h: float, lw: float = 2.4) -> void:
-	var bx := Vector2(w, 0.0)
-	var by := Vector2(0.0, -h)
-	for l in HEAP_L:
-		Ink.line_form(ci, l, c, bx, by, lw * 0.8, Pal.FISHER, lw * 0.8)
-	Ink.form(ci, HEAP_U, c, bx, by, Color(0, 0, 0, 0), Pal.DARK, lw * 1.25)
+const LIE_W: Array[float] = [50.0, 84.0, 124.0]     # what each was drawn for
+const LIE_H: Array[float] = [128.0, 158.0, 134.0]
+const LIE_N := 9
+
+
+## Which of them lies over something `w` px to each side and `h` high: the one that is stretched the least.
+static func lie_of(w: float, h: float) -> int:
+	var best := 0
+	var least := INF
+	for i in LIE_W.size():
+		var off := absf(log(w / LIE_W[i])) + absf(log(h / LIE_H[i]))
+		if off < least:
+			least = off
+			best = i
+	return best
+
+
+## The net over them, its near rim at the floor point `c`: `w` px to each side, `h` px high. `lean` = px its top leans over, `pull` =
+## px they push it out, now here, now there, `t` = when.
+static func lie(ci: CanvasItem, which: int, c: Vector2, w: float, h: float, lean: float, pull: float, t: float) -> void:
+	var a := A_LIE
+	if a == null or Brush.away(a):
+		return
+	var k := which * 8
+	var kx := w / LIE_W[which] * 100.0
+	var ky := h / LIE_H[which] * 100.0
+	Brush._open(a, which, 0, Pal.FISHER, Brush.PLAIN)
+	var y0 := c.y + a.at[k + 5] * ky
+	var y1 := c.y + a.at[k + 7] * ky
+	for i in LIE_N:
+		var u := float(i) / float(LIE_N - 1)
+		var x := c.x + lerpf(a.at[k + 4], a.at[k + 6], u) * kx
+		var out := pull * (sin(t * 17.0 + u * 7.0) + 0.7 * sin(t * 11.0 - u * 12.0))
+		Brush._to(ci, Vector2(x + lean + out * 0.6 * (2.0 * u - 1.0), y0 + out), Vector2(x, y1), u, i == 0)
+
+
+## All of it hanging from the point `at` along `dir`.
+static func bunch(ci: CanvasItem, frame: int, at: Vector2, dir: Vector2, k: float) -> void:
+	Brush.stamp(ci, A_BUNCH, frame, 0, at, Vector2(dir.y, -dir.x) * (R * k), dir * (R * k), Pal.FISHER)
+
+
+## What hangs in it, held at `at`, swung by `swing` radians.
+static func bit(ci: CanvasItem, which: int, at: Vector2, swing: float, k: float, t: float) -> void:
+	var y := Vector2(sin(swing), cos(swing)) * (R * k)
+	Brush.stamp(ci, A_BIT[which], int(t * 6.0) % 2, 0, at, Vector2(y.y, -y.x), y, BIT_TONE[which])

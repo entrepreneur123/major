@@ -14,7 +14,7 @@ func job_id() -> StringName:
 
 
 func rows() -> Array:
-	return [["base", _base], ["faces", _faces], ["deck", _deck], ["skill", _skill], ["tricks", _tricks], ["hat", _hat], ["form", _form],
+	return [["base", _base], ["faces", _faces], ["deck", _deck], ["skill", _skill], ["tricks", _tricks], ["beasts", _beasts], ["hat", _hat], ["form", _form],
 		["twice", _twice], ["line", _line], ["club", _club], ["heart", _heart], ["four", _four], ["more", _more], ["hide", _hide], ["seven", _seven],
 		["save", _save], ["legs", _legs]]
 
@@ -285,6 +285,34 @@ func _tricks() -> void:
 	await finish()
 	await run(0.6)
 	yes("tricks", "six birds, another skill cast meanwhile: one cast (%s, cast %d)" % [str(ids.keys()), mine], ids.keys() == [mine] and p.cast_id > mine)
+
+
+## Who comes out of the hat: every cast another breed, every kind of bird in a flock, and nobody in the enemy's red or in gold.
+func _beasts() -> void:
+	fresh()
+	var n := Cards.new()
+	var was := -1
+	var twice := 0
+	var breeds := {}
+	for i in 60:
+		n.send_rabbit(HOME, func(_was: Vector2) -> Vector2: return HOME + AT, 1.0, 1)
+		twice += 1 if n._l_breed == was else 0
+		was = n._l_breed
+		breeds[was] = true
+	check("beasts", "60 rabbits: the same breed twice in a row", 0.0, float(twice))
+	check("beasts", "... breeds seen", float(Cards.Look.BREEDS), float(breeds.size()))
+	var e := post(HOME + AT)
+	var kinds := {}
+	for i in 6:
+		n.send_bird(HOME, Vector2.UP, e, 1.0, 0.0)
+		kinds[n._b_kind[i]] = true
+	check("beasts", "kinds of birds in a flock of six", float(Cards.Look.BIRDS), float(kinds.size()))
+	n.free()
+	var bad := 0
+	for c: Color in Cards.Look.BREED_COL + Cards.Look.BIRD_COL:
+		var hue := c.h * 360.0
+		bad += 1 if c == Pal.GOLD or (c.s > 0.12 and (hue > 317.0 or hue < 37.0)) else 0
+	check("beasts", "coats in the red range or in gold", 0.0, float(bad))
 
 
 ## The hat finds his head again by itself, whatever cuts the trick short.

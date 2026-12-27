@@ -13,8 +13,8 @@ class_name Formations
 ## real screen (it starts beyond the SCREEN edge).
 ##
 ## ---- THE BOOKS (src/stages/land1.gd, land2.gd ...) -----------------------------------------------------
-## Every land has a book of its own: a script whose stages() returns Land.STAGES S(...) in order, written with
-## the helpers of this file (const F := Formations).
+## Every land has a book of its own: a script that extends this one (so that every
+## helper and name below is at hand) and whose stages() returns Land.STAGES S(...) in order.
 ##   S("the idea in one line", [wave, wave, ...])      every fifth stage (Cfg.is_boss_stage) has one champ() in it
 ##   W(arrive, units, {options})                                        one wave
 ##     arrive    STAND    already standing at its posts when the wave opens (a quick pop-in, then it holds)
@@ -81,6 +81,28 @@ const STALKER := &"stalker"
 const MORTAR := &"mortar"
 const BANNER := &"bannerman"
 const BRUTE := &"brute"
+const GNAT := &"gnat"
+const PIGEON := &"pigeon"
+const SNEEZER := &"sneezer"
+const FROG := &"frog"
+const ROLLER := &"roller"
+const HEN := &"hen"
+const CRAB := &"crab"
+const DRUMMER := &"drummer"
+const THIEF := &"thief"
+const CACTUS := &"cactus"
+const ROLY := &"roly"
+const MOLE := &"mole"
+const CLOUD := &"cloud"
+const SQUID := &"squid"
+const HEALER := &"healer"
+const PINWHEEL := &"pinwheel"
+const BULB := &"bulb"
+const SUMO := &"sumo"
+const TRAIN := &"train"
+const EYE := &"eye"
+const MONKEY := &"monkey"
+const BAND := &"band"
 
 # --- timing of a wave (seconds) --------------------------------------------------------------------------
 const POP_TIME := 0.34           # a STAND unit's pop-in (Enemy.POP_TIME)
@@ -104,16 +126,13 @@ const HOLD_MIDLINE := 6.0        # default longest wait of a MIDLINE / NEAR unit
 const HOLD_NEAR := 8.0
 const WAKE_R := 120.0            # the hero this close to a posted enemy wakes it (AUTO, MIDLINE)
 const WAKE_R_NEAR := 200.0
-const CHAMP_HP := 3.0            # a boss-slot champion's extra HP multiplier (on top of the elite ×2.5)
+const CHAMP_HP := 3.0            # a boss-slot champion's HP multiplier unless its "hp_mul" says another (x 2.5 if it has an affix)
 const CHAMP_SIZE := 1.5
 const SAFE_FROM_MARK := 230.0    # first-wave posts stay at least this far from the hero's mark
 const SAFE_CHAINED := 170.0      # ... and so does whatever drops in while the first wave still stands
-## The highest post (smallest AUTHORED y) at which a kind's whole drawing — head, rifle, flag — still
-## stands under the top line (authored −500, the lower edge of the HUD strip). problems() checks the
-## same head room on the real screen; everything not listed is fine up to −440.
-const TOP_MIN := {
-	&"grunt": -392.0, &"shaman": -398.0, &"sniper": -275.0, &"brute": -262.0, &"bannerman": -270.0,
-}
+## (The highest post — smallest AUTHORED y — at which a kind's whole drawing, head, rifle, flag, still stands under the top
+## line: "top" in its row of EnemyDB. problems() checks the same head room on the real screen.)
+const TOP_MIN := -440.0
 
 static var _tables: Dictionary = {}        # land -> its stages
 static var _debuts: Dictionary = {}        # land -> {kind: first stage}
@@ -184,7 +203,7 @@ static func arc(kind: StringName, n: int, cx: float, cy: float, r: float, a0_deg
 
 
 ## The big one of a boss-slot stage: an elite with a name, a lot more HP and no flinch.
-## affix &"" = not an elite (the 거한 is big enough as it is).
+## affix &"" = not an elite (the big brother (brute) is big enough as it is).
 static func champ(kind: StringName, x: float, y: float, affix: StringName, title: String, o: Dictionary = {}) -> Array:
 	var c := {"champ": true, "title": title, "hp_mul": CHAMP_HP, "size": CHAMP_SIZE}
 	if affix != &"":
@@ -238,10 +257,11 @@ static func debuts(land: int = Land.cur) -> Dictionary:
 
 ## Before the first job pick — the founder's sketch: the bare figure at the bottom, four blobs in the
 ## top half, one on top and three in a row. Weak on purpose: this is the "you start weak" beat.
-static func warmup() -> Dictionary:
+static func warmup(land: int = Land.cur) -> Dictionary:
 	var weak := {"hp": 12.0, "dmg": 3.0}
+	var kind: StringName = Land.LIST[Land.clampl(land) - 1].first
 	return _resolve(S("맨몸 몸풀기 — 위에 하나, 앞줄에 셋", [
-		W(STAND, at(SLIME, 0, -360, weak) + row(SLIME, 3, -160, 170, weak), {"beat": 1.1}),
+		W(STAND, at(kind, 0, -360, weak) + row(kind, 3, -160, 170, weak), {"beat": 1.1}),
 	]), 0)
 
 
@@ -482,7 +502,7 @@ static func problems(land: int = Land.cur) -> Array[String]:
 	var line := Cfg.FIELD.position.y
 	var mark := Cfg.PLAYER_START
 	var half_w := Cfg.FIELD.size.x * 0.5
-	var forms: Array = [warmup()]
+	var forms: Array = [warmup(land)]
 	if table(land).size() != Land.STAGES:
 		out.append("the book has %d stages, a land has %d" % [table(land).size(), Land.STAGES])
 	for n in range(1, Land.STAGES + 1):
@@ -499,6 +519,10 @@ static func problems(land: int = Land.cur) -> Array[String]:
 				champs += 1 if u0.get("champ", false) else 0
 		if champs != (1 if bool(f.boss) else 0):
 			out.append("%s: %d champions (a boss stage has one, no other stage has any)" % [tag, champs])
+		for w2: Dictionary in waves:
+			for u2: Dictionary in w2.units:
+				if u2.has("elite") and u2.kind == BRUTE:
+					out.append("%s: a brute is never an elite (brute.gd takes the mark off again)" % tag)
 		var group := 0               # head-count of this wave and the waves chained in front of it
 		var opening := true          # still part of the stage's opening picture (chained onto wave 1)
 		var standing: Array = []     # posts of the waves this one is chained onto
@@ -555,7 +579,7 @@ static func problems(land: int = Land.cur) -> Array[String]:
 				# (the view boxes of slinger.gd / charger.gd: 108 / 84 px under the top line, 52 / 56 px in from the sides)
 				if (kind == SLINGER and (at_p.y < line + 107.5 or absf(at_p.x) > half_w - 52.0)) or (kind == CHARGER and (at_p.y < line + 83.5 or absf(at_p.x) > half_w - 56.0)):
 					out.append("%s: this kind cannot start its attack from here (outside its view box)" % who)
-				var room := float(TOP_MIN.get(kind, -440.0)) - Cfg.COURT_TOP
+				var room := float((EnemyDB.DATA[kind] as Dictionary).get("top", TOP_MIN)) - Cfg.COURT_TOP
 				if at_p.y < line + room - 0.5:
 					out.append("%s: its head is in the HUD strip (%d px under the top line, needs %d)" % [who, int(at_p.y - line), int(room)])
 				for uj in range(ui + 1, units.size()):
@@ -576,7 +600,7 @@ static func export_data(land: int = Land.cur) -> Dictionary:
 		kinds[String(k)] = {"name": d.name, "hint": d.get("hint", ""), "role": String(EnemyDB.role(k)), "debut": int(debuts(land).get(k, 0)), "hp": float(d.hp), "dmg": float(d.dmg), "speed": float(d.speed)}
 	var stages: Array = []
 	for n in range(0, Land.STAGES + 1):
-		var f := warmup() if n == 0 else stage(n, land)
+		var f := warmup(land) if n == 0 else stage(n, land)
 		var debut: Array = []
 		if n > 0:
 			for k: StringName in EnemyDB.introduced(n):

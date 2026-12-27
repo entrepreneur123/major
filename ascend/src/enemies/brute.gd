@@ -1,5 +1,5 @@
 extends Enemy
-## 거한 (brute, stage 17) — the wall. Huge, slow, never flinches; one alive at a time, never elite.
+## 큰형님 (brute, stage 17) — the big brother, the wall. Huge, slow, never flinches; one alive at a time, never elite.
 ##
 ## Two patterns, alternating:
 ##   1. 지면 강타  0.9 s warning (circle r 120 at its feet) → slam → a SHOCKWAVE RING leaves the slam
@@ -209,7 +209,11 @@ func ring_after() -> Vector2:
 
 
 # ======== LOOK ========
-# Line art from the Kit: every limb an outlined tube, welded into one figure that is all shoulders.
+# The big brother (tools/fx/foes/f_brute.py): a white shirt over a mountain, a short tie, two tiny legs, a flat-top, black glasses and
+# a toothpick; fists like hams. He is bored - until he strikes. Body, head, sleeve, forearm and leg are drawings hung on the pose.
+#   idle/walk   bored, the toothpick wanders from side to side, he looks away now and then
+#   wind-up     the fists go red (both for the slam, the front one for the sweep); in the last moment he roars
+#   recover     he hangs in his follow-through, glasses down on his nose, panting: his weak moment
 # Everything below is presentation: silhouette, poses and every effect. The logic above only calls
 # _look_setup and _fx_*; the poses are read straight from `state` / `st`, nothing is stored.
 
@@ -222,13 +226,13 @@ const FIST_R := 24.0
 
 # pose rows: [lean°, hip drop px, front arm°, front elbow°, back arm°, back elbow°]
 # arm angles as in the Rig: 0 = hanging down, 90 = forward, 180 = up; the elbow adds to the arm.
-static var P_IDLE := PackedFloat32Array([10.0, 0.0, 14.0, 16.0, -8.0, 18.0])
-static var P_SLAM_UP := PackedFloat32Array([-14.0, -6.0, 200.0, -24.0, 186.0, -18.0])
-static var P_SLAM_DOWN := PackedFloat32Array([30.0, 14.0, 14.0, 6.0, 4.0, 6.0])
-static var P_SWEEP_BACK := PackedFloat32Array([-8.0, 2.0, -74.0, -28.0, 48.0, 34.0])
-static var P_SWEEP_HIT := PackedFloat32Array([24.0, 6.0, 104.0, 6.0, -34.0, 20.0])
-static var P_SWEEP_REC := PackedFloat32Array([32.0, 12.0, 52.0, 10.0, -20.0, 16.0])
-static var P_STUN := PackedFloat32Array([28.0, 10.0, 22.0, 6.0, 8.0, 8.0])
+static var P_IDLE := PackedFloat32Array([4.0, 0.0, -12.0, 14.0, 14.0, 10.0])
+static var P_SLAM_UP := PackedFloat32Array([-8.0, -6.0, 158.0, -6.0, 202.0, 8.0])
+static var P_SLAM_DOWN := PackedFloat32Array([20.0, 12.0, 24.0, 4.0, 32.0, 6.0])
+static var P_SWEEP_BACK := PackedFloat32Array([-8.0, 2.0, -70.0, -34.0, 30.0, 44.0])
+static var P_SWEEP_HIT := PackedFloat32Array([18.0, 6.0, 100.0, -6.0, -34.0, 20.0])
+static var P_SWEEP_REC := PackedFloat32Array([24.0, 12.0, 52.0, 6.0, -20.0, 16.0])
+static var P_STUN := PackedFloat32Array([18.0, 10.0, 4.0, 10.0, 16.0, 6.0])
 
 var _p := PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0])   # the pose being drawn (scratch)
 var _fist_f: Vector2 = Vector2(70.0, -22.0)                     # last drawn fists (figure space)
@@ -312,77 +316,74 @@ static func _arm_dir(deg: float) -> Vector2:
 	return Vector2(sin(a), cos(a))
 
 
+static var A_BODY := Brush.art(&"foes", &"brute")
+static var A_HEAD := Brush.art(&"foes", &"brute_head")         # 0 bored, 1 roaring, 2 his glasses have slipped
+static var A_SLEEVE := Brush.art(&"foes", &"brute_sleeve")
+static var A_FIST := Brush.art(&"foes", &"brute_fist")         # the forearm with its ham; the fist is the middle tone
+static var A_LEG := Brush.art(&"foes", &"brute_leg")
+
+
 func draw_body() -> void:
 	_pose()
 	Kit.begin(self)
+	var live := dying_t < 0.0 and not preview
 	var lean := deg_to_rad(_p[0])
 	var up := Vector2(sin(lean), -cos(lean))        # along the spine
 	var fw := Vector2(cos(lean), sin(lean))         # out of the chest
 	var hip := Vector2(0.0, -HIP_H + _p[1])
 	var sh := hip + up * TORSO_L
-	var sh_f := sh + fw * 12.0
-	var sh_b := sh - fw * 18.0
+	# an arm on each side of the chest; the shoulder comes round with the arm that swings across
+	var over := smoothstep(30.0, 80.0, _p[2]) * (1.0 - smoothstep(110.0, 150.0, _p[2]))
+	var sh_f := sh + fw * lerpf(-44.0, 22.0, over) - up * 6.0
+	var sh_b := sh + fw * lerpf(-30.0, 43.0, smoothstep(-40.0, -10.0, _p[4])) - up * 6.0
 	var el_f := sh_f + _arm_dir(_p[2]) * UPPER
 	var ha_f := el_f + _arm_dir(_p[2] + _p[3]) * FORE
 	var el_b := sh_b + _arm_dir(_p[4]) * UPPER
 	var ha_b := el_b + _arm_dir(_p[4] + _p[5]) * FORE
 	_fist_f = ha_f
 	_fist_b = ha_b
-	# short legs; the walk cycle slides and lifts the feet
-	var sw := sin(_walked * 0.058) * 18.0 if _moving else 0.0
-	var lift := cos(_walked * 0.058) * 9.0 if _moving else 0.0
-	var foot_f := Vector2(22.0 + sw, -8.0 - maxf(lift, 0.0))
-	var foot_b := Vector2(-24.0 - sw, -8.0 - maxf(-lift, 0.0))
-	var ch := _charge()
-	var heat := Pal.DANGER if not Kit.solid else Kit.line
-	# Every limb is an outlined tube. Parts that belong together are welded into ONE outline by
-	# drawing all their lines first and all their fills after.
-	# back arm and back leg (behind everything)
-	var fd_b := (ha_b - el_b).normalized()            # the fists are ovals lying along the forearm
-	var fd_f := (ha_f - el_f).normalized()
-	Kit.tube_line(self, sh_b, el_b, 30.0, 27.0)
-	Kit.tube_line(self, el_b, ha_b, 27.0, 34.0)
-	Kit.oval_line(self, ha_b, fd_b, FIST_R - 0.5, FIST_R - 3.5)
-	Kit.tube_fill(self, sh_b, el_b, 30.0, 27.0)
-	Kit.tube_fill(self, el_b, ha_b, 27.0, 34.0)
-	Kit.oval_fill(self, ha_b, fd_b, FIST_R - 0.5, FIST_R - 3.5)
-	if ch > 0.0 and state == &"slam_wind":
-		Ink.disc(self, ha_b, (FIST_R - 2.0 - Kit.lw) * (0.3 + 0.7 * ch), heat)
-	Kit.tube_line(self, hip + Vector2(-12.0, 0.0), foot_b, 28.0, 20.0)
-	Kit.tube_line(self, foot_b, foot_b + Vector2(12.0, 0.0), 16.0)
-	Kit.tube_fill(self, hip + Vector2(-12.0, 0.0), foot_b, 28.0, 20.0)
-	Kit.tube_fill(self, foot_b, foot_b + Vector2(12.0, 0.0), 16.0)
-	# front leg
-	Kit.tube_line(self, hip + Vector2(10.0, 0.0), foot_f, 30.0, 21.0)
-	Kit.tube_line(self, foot_f, foot_f + Vector2(14.0, 0.0), 17.0)
-	Kit.tube_fill(self, hip + Vector2(10.0, 0.0), foot_f, 30.0, 21.0)
-	Kit.tube_fill(self, foot_f, foot_f + Vector2(14.0, 0.0), 17.0)
-	# torso: a wedge that is all shoulders, with a tiny head sunk into it
-	var head := sh + up * 40.0 + fw * 26.0
-	Kit.oval_line(self, head, fw, 13.6, 11.6)
-	Kit.tube_line(self, hip, sh, 61.0, 105.0)
-	Kit.oval_fill(self, head, fw, 13.6, 11.6)
-	Kit.tube_fill(self, hip, sh, 61.0, 105.0)
-	Kit.eye_px(self, head + fw * 4.0 + up * 1.0, 2.8)
-	# the sag of its belly
-	Kit.tick(self, hip + up * 30.0 - fw * 20.0, hip + up * 15.0 + fw * 2.0, hip + up * 31.0 + fw * 22.0)
-	# front arm: enormous, knuckles near the ground
-	Kit.tube_line(self, sh_f, el_f, 38.0, 34.0)
-	Kit.tube_line(self, el_f, ha_f, 34.0, 42.0)
-	Kit.oval_line(self, ha_f, fd_f, FIST_R + 3.5, FIST_R + 0.5)
-	Kit.tube_fill(self, sh_f, el_f, 38.0, 34.0)
-	Kit.tube_fill(self, el_f, ha_f, 34.0, 42.0)
-	Kit.oval_fill(self, ha_f, fd_f, FIST_R + 3.5, FIST_R + 0.5)
-	# a grey wrap round the wrist, and the knuckles
-	var wrist := el_f.lerp(ha_f, 0.52)
-	var across := fd_f.orthogonal() * 15.0
-	if not Kit.solid:
-		Ink.seg(self, wrist - across, wrist + across, 10.0, Kit.shade)
-		Kit.tick(self, wrist - across - fd_f * 5.0, wrist - fd_f * 3.0, wrist + across - fd_f * 5.0)
-		Kit.tick(self, wrist - across + fd_f * 5.0, wrist + fd_f * 7.0, wrist + across + fd_f * 5.0)
-	# the dangerous bit: the fists fill with red through a wind-up
-	if ch > 0.0:
-		Ink.disc(self, ha_f, (FIST_R + 2.0 - Kit.lw) * (0.3 + 0.7 * ch), heat)
+	var ch := _charge() if live else 0.0
+	var spent := live and state == &"recover" and st > 0.12 and st < RECOVER - 0.45
+	var pant := sin(G.t * 11.0) if spent else 0.0
+	# the arm behind him, and two tiny legs that do their best
+	_arm(sh_b, el_b, ha_b, 0.9, ch > 0.0 and state == &"slam_wind")
+	var sw := sin(_walked * 0.058) if _moving and live else 0.0
+	var lift := cos(_walked * 0.058) if _moving and live else 0.0
+	_foot(hip + Vector2(-17.0, 21.0), Vector2(-20.0 - sw * 12.0, -maxf(-lift, 0.0) * 8.0))
+	_foot(hip + Vector2(17.0, 21.0), Vector2(19.0 + sw * 12.0, -maxf(lift, 0.0) * 8.0))
+	Kit.pic(self, A_BODY, 0, 0, hip, Kit.breathe(0.012, 2.2) * Kit.stretch(0.02 * pant), 0.0, lean + Kit.recoil(self, 0.05) + 0.02 * sw)
+	_head(ch, spent, pant, live)
+	_arm(sh_f, el_f, ha_f, 1.04, ch > 0.0)
+
+
+## Shoulder - elbow - fist, the sleeve over the forearm.
+func _arm(sh: Vector2, el: Vector2, ha: Vector2, k: float, red: bool) -> void:
+	Kit.prop(self, A_FIST, 0, 0, el, (ha - el).normalized(), k, false, Pal.DANGER if red else Pal.LIGHT)
+	Kit.prop(self, A_SLEEVE, 0, 0, sh, (el - sh).normalized(), k)
+
+
+func _foot(top: Vector2, foot: Vector2) -> void:
+	var d := foot - top
+	Kit.prop(self, A_LEG, 0, 0, top, Vector2(d.y, -d.x).normalized() if d.y > 1.0 else Vector2.RIGHT, clampf(d.length() / 40.0, 0.8, 1.15))
+
+
+func _head(ch: float, spent: bool, pant: float, live: bool) -> void:
+	var f := 0
+	var tilt := deg_to_rad(_p[0]) * 0.5
+	var side := 1.0
+	if Kit.hurt or stun_t > 0.0 or spent:
+		f = 2
+		tilt += 0.12 + 0.05 * pant
+	elif ch > 0.62 or (live and state == &"recover" and st <= 0.12):
+		f = 1
+		tilt += 0.03 * sin(G.t * 60.0)
+	else:
+		# bored: he chews, and looks who else is there
+		tilt += 0.035 * sin(Kit.t * 1.7 + Kit.phase)
+		if ch <= 0.0 and not _moving and fposmod(Kit.t * 0.21 + Kit.phase, 1.0) > 0.8:
+			side = -1.0
+	var at := Kit.on(14.0, -102.0 - 1.5 * pant)
+	Kit.prop(self, A_HEAD, f, 0, at, Vector2.from_angle(tilt) * side, 1.0, side < 0.0)
 
 
 ## Heat around the fists while it winds up (additive layer; origin = the ground point, not mirrored).

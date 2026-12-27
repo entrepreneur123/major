@@ -1,5 +1,6 @@
 """해적: powder. A muzzle flash thrown forward, the smoke rolls over it, and sparks spit out of the smoke."""
 from brush import *
+import _kegs
 
 TINT = (0, 106, 112)
 
@@ -569,4 +570,5 @@ BOOK = {
     "start": (at(0.72, start), 3, 1, False),
     "stop": (at(0.7, stop), 3, 1, False),
     "ship": (at(0.5, ship), 2, 1, False),
+    **{k: (at(0.8, v[0]),) + v[1:] for k, v in _kegs.BOOK.items()},       # what he throws
 }

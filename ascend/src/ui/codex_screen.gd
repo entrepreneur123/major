@@ -37,9 +37,8 @@ const PAGE_PAD := 24.0
 const LINE_H := 31.0               # a line of small print on a page
 ## How tall an enemy's DRAWING stands, in body heights, when what it carries rises over its head
 ## (Enemy.body_h is the body alone: what the fight measures). An enemy script can say its own with
-## `var codex_tall: float`. Without either the figure is fitted by its body, and its tile clips
+## `var codex_tall: float`, its row in EnemyDB "tall". Without either the figure is fitted by its body, and its tile clips
 ## whatever stands taller, so it never runs over its neighbours.
-const TALL := {&"bannerman": 2.2, &"sniper": 1.45}
 const ROLE := {&"front": "전열", &"ranged": "원거리", &"special": "특수"}
 const ROLE_NOTE := {
 	&"front": "진형 앞줄에서 먼저 다가온다",
@@ -56,6 +55,7 @@ var _col := Vector2(32.0, 656.0)
 var _head_at := Vector2.ZERO
 var _grid_top: float = 0.0
 var _kinds: Array[StringName] = []
+var _where: Dictionary = {}            # kind -> Vector2i(land, stage) it is met on first
 var _seen: Array[bool] = []
 var _figs: Array[Enemy] = []           # a preview per kind (null while it is not met)
 var _jobs: Array[StringName] = []
@@ -91,18 +91,19 @@ var _b_list: UiKit.Btn
 func setup(tab: int = ENEMY) -> void:
 	_tab = clampi(tab, ENEMY, AUG)
 	for kind: StringName in EnemyDB.DATA:
-		var d: Dictionary = EnemyDB.DATA[kind]
-		if int(d.get("min_stage", 99)) >= 99 or not EnemyDB.exists(kind):
+		var at0 := EnemyDB.first_met(kind)
+		if at0 == Vector2i.ZERO or not EnemyDB.exists(kind):
 			continue                    # pieces another enemy leaves behind, and what is not built yet
 		_kinds.append(kind)
+		_where[kind] = at0
 	_kinds.sort_custom(func(a: StringName, b: StringName) -> bool:
-		return int(EnemyDB.DATA[a].min_stage) < int(EnemyDB.DATA[b].min_stage))
+		return _where[a] < _where[b])     # (land by land, in the order they come)
 	for kind in _kinds:
 		var d2: Dictionary = EnemyDB.DATA[kind]
 		var met := Save.enemy_seen(kind)
 		_seen.append(met)
 		_count_seen += 1 if met else 0
-		var at := _at_first(d2)
+		var at := _at_first(kind)
 		_max = Vector3(maxf(_max.x, at.x), maxf(_max.y, at.y), maxf(_max.z, float(d2.speed)))
 		_figs.append(_make_fig(kind, _figs.size()) if met else null)
 	_jobs = JobDB.playable()
@@ -151,7 +152,7 @@ func _make_fig(kind: StringName, n: int) -> Enemy:
 ## height allow within `lo` .. `hi`.
 func _place_fig(fig: Enemy, kind: StringName, r: Rect2, foot: float, room: float, lo: float, hi: float) -> void:
 	var own: Variant = fig.get(&"codex_tall")
-	var tall := float(own) if (own is float or own is int) else float(TALL.get(kind, 1.0))
+	var tall := float(own) if (own is float or own is int) else float((EnemyDB.DATA[kind] as Dictionary).get("tall", 1.0))
 	var s := clampf(room / (maxf(fig.body_h, 30.0) * maxf(tall, 1.0)), lo, hi)
 	var hold := fig.get_parent() as Control
 	var inner := r.grow(-3.0)               # inside the tile's rounded corners
@@ -317,14 +318,12 @@ func _add(kind: String, y: float, data: Dictionary = {}) -> void:
 	_rows.append(data)
 
 
-## An enemy's health (x) and damage (y) on the round it first appears, in 기본: what the fight really
-## gives it there (EnemyDB's per-round scale), with the mode's dials taken back out. The table's raw
-## numbers are not what the player meets: the damage scale alone starts above 1.
-static func _at_first(d: Dictionary) -> Vector2:
-	var st := int(d.min_stage)
-	return Vector2(
-		float(d.hp) * EnemyDB.hp_scale(st) / maxf(Tune.hp, 0.001),
-		float(d.dmg) * EnemyDB.dmg_scale(st) / maxf(Tune.dmg, 0.001))
+## An enemy's health (x) and damage (y) on the stage it first appears on: what the fight really gives it there
+## (its land's curves). The table's raw numbers are not what the player meets: the damage scale alone starts elsewhere.
+func _at_first(kind: StringName) -> Vector2:
+	var at: Vector2i = _where[kind]
+	var d: Dictionary = EnemyDB.DATA[kind]
+	return Vector2(float(d.hp) * Land.hp_at(at.y, at.x), float(d.dmg) * Land.dmg_at(at.y, at.x))
 
 
 func _add_lines(y: float, s: String, width: float, col: Color, x_off: float = 0.0) -> float:
@@ -344,16 +343,16 @@ func _lay_page(x: float, top: float, w: float, bottom: float) -> void:
 		var role: StringName = d.get("role", &"front")
 		_add("name", y, {"s": String(d.name), "chip": "보스" if d.get("boss", false) else String(ROLE.get(role, "전열"))})
 		y += UiKit.T_NAME + 12.0
-		_add("text", y, {"s": "%s %d부터 등장 · %s" % [UiKit.ROUND_WORD, int(d.min_stage), String(ROLE_NOTE.get(role, ""))], "col": UiKit.GREY, "x": 0.0})
+		_add("text", y, {"s": "%s · %s %d부터 · %s" % [Land.label(_where[kind].x), UiKit.ROUND_WORD, _where[kind].y, String(ROLE_NOTE.get(role, ""))], "col": UiKit.GREY, "x": 0.0})
 		y += LINE_H + 14.0
-		var at := _at_first(d)
+		var at := _at_first(kind)
 		_add("bar", y, {"label": "체력", "v": at.x, "max": _max.x})
 		y += 38.0
 		_add("bar", y, {"label": "공격력", "v": at.y, "max": _max.y})
 		y += 38.0
 		_add("bar", y, {"label": "이동 속도", "v": float(d.speed), "max": _max.z})
 		y += 38.0 + 6.0
-		y = _add_lines(y, "기본 모드에서 처음 나올 때의 수치. 라운드가 오르면 더 강해진다", inner, UiKit.GREY)
+		y = _add_lines(y, "처음 나올 때의 수치. 스테이지가 오르면 더 강해진다", inner, UiKit.GREY)
 		y += 16.0
 		_add("head", y, {"s": "상대하는 법"})
 		y += LINE_H + 2.0
@@ -382,6 +381,13 @@ func _lay_page(x: float, top: float, w: float, bottom: float) -> void:
 			for cut2: String in UiKit.lines_of(String(e.detail), UiKit.T_CAP, inner, false, 8):
 				_add("text", y, {"s": cut2, "col": UiKit.TEXT2, "x": 0.0})
 				y += LINE_H
+		var most: Array = e.get("most", [])
+		if not most.is_empty():
+			y += 8.0
+			_add("head", y, {"s": "여러 장을 모아도 여기까지"})
+			y += LINE_H + 2.0
+			for ln3: String in most:
+				y = _add_lines(y, ln3, inner, UiKit.TEXT2)
 	else:
 		var jid := _jobs[_page]
 		var job := JobDB.proto(jid)
@@ -533,7 +539,7 @@ func _draw() -> void:
 				UiKit.text(self, r.get_center().x, r.end.y - 34.0, String(d.name), UiKit.T_CAP, UiKit.INK, false, UiKit.C, _tile_name_w[i])
 			else:
 				UiKit.text(self, r.get_center().x, r.get_center().y - 44.0, "?", 56, UiKit.FAINT, false, UiKit.C)
-				UiKit.text(self, r.get_center().x, r.end.y - 34.0, "%s %d부터" % [UiKit.ROUND_WORD, int(d.min_stage)], UiKit.T_CAP, UiKit.GREY, false, UiKit.C)
+				UiKit.text(self, r.get_center().x, r.end.y - 34.0, "%s · %d" % [Land.label(_where[_kinds[_first + i]].x), _where[_kinds[_first + i]].y], UiKit.T_CAP, UiKit.GREY, false, UiKit.C)
 	elif _tab == JOB:
 		_draw_jobs()
 	else:

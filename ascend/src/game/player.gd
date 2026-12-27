@@ -271,6 +271,18 @@ func on(ev: StringName, fn: Callable, owner_id: StringName = &"") -> void:
 	_hooks[ev].append([owner_id, fn])
 
 
+## The same, but before everything that is not the job's own, whenever the card was taken: what an umbrella stops was never a
+## blow for the cards that count blows, break on them or put them on the slate.
+func on_early(ev: StringName, fn: Callable, owner_id: StringName) -> void:
+	if not _hooks.has(ev):
+		_hooks[ev] = []
+	var list: Array = _hooks[ev]
+	var i := 0
+	while i < list.size() and list[i][0] == &"job":
+		i += 1
+	list.insert(i, [owner_id, fn])
+
+
 ## What a card has used up or still owes and a resumed run must not get back (Save.run "keep"): `read`
 ## returns it as a plain number, `write` puts that number back on the freshly rebuilt hero.
 func keep(id: StringName, read: Callable, write: Callable) -> void:
@@ -1334,6 +1346,11 @@ func _pushed_dir(kind: StringName) -> Vector2:
 
 # --- damage intake --------------------------------------------------------------------------------------
 
+## The tag of a hit that only stings (a puddle he stands in): he is neither pushed nor stopped, and nothing shields him afterwards from
+## a real blow.
+const STING := &"sting"
+
+
 ## Called by the world when an enemy attack lands on the player. Returns true if damage was taken.
 func take_hit(h: Hit) -> bool:
 	if dead or G.cheat_invincible:
@@ -1353,6 +1370,13 @@ func take_hit(h: Hit) -> bool:
 		if shield <= 0.0:
 			emit1(&"shield_break", h)
 	hp -= dmg
+	if h.tag == STING:
+		hit_blink(Pal.LIGHT, Pal.HURT, 0.0, 0.05)
+		Feel.player_sting(self, h)
+		emit1(&"hurt", h)
+		if hp <= 0.0:
+			_fall(h)
+		return true
 	mercy_until = G.t + Cfg.MERCY_TIME
 	invuln_until = maxf(invuln_until, mercy_until)
 	var big := h.amount >= max_hp * 0.2
@@ -1372,12 +1396,17 @@ func take_hit(h: Hit) -> bool:
 	Feel.player_hurt(self, h, big)
 	emit1(&"hurt", h)
 	if hp <= 0.0:
-		if _emit_fatal(h):
-			hp = maxf(hp, 1.0)
-		else:
-			hp = 0.0
-			_die()
+		_fall(h)
 	return true
+
+
+## No health is left: unless something of his says no, that was it.
+func _fall(h: Hit) -> void:
+	if _emit_fatal(h):
+		hp = maxf(hp, 1.0)
+	else:
+		hp = 0.0
+		_die()
 
 
 func _die() -> void:
@@ -1385,11 +1414,23 @@ func _die() -> void:
 	trail_clear()                     # (the death scene is too slow for it to run out, and copies would stand beside the fallen man)
 	act = {}
 	vel = Vector2.ZERO
+	cloaked = false                   # (a blink is broken off: he lies there to be seen)
 	modulate.a = 1.0
 	if _mercy_tone:
 		_mercy_tone = false
 		tone_clear()
 	world.on_player_dead()
+
+
+## The round's time is up (Director.ROUND_LIMIT): he goes down as he stands, whatever health he has. No blow, so nothing that
+## answers a blow is asked (불사, a shield). A skill that is still running is broken off first: its own end puts everything back.
+func time_up() -> void:
+	if dead:
+		return
+	if acting():
+		_end_action(true)
+	push = Vector2.ZERO
+	_die()
 
 
 func heal(n: float, show: bool = true) -> float:
@@ -1427,6 +1468,10 @@ func leech(n: float) -> float:
 	_ls_healed += got
 	_ls_round += got
 	_ls_show += got
+	if _ls_round >= max_hp * LS_ROUND - 0.01 and int(vars.get(&"ls_told", -1)) != world.stage:
+		# spent: said once, or a hero whose health stops rising looks like a bug
+		vars[&"ls_told"] = world.stage
+		G.fx.text(chest() + Vector2(0, -62), "흡혈은 여기까지", Pal.DARK, 24, 1.2)
 	return got
 
 

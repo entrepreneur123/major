@@ -790,6 +790,8 @@ static func _tab(p: Player) -> void:
 			var s := minf(p.shield, pay)
 			p.shield -= s
 			pay -= s
+			if p.shield <= 0.0:
+				p.emit1(&"shield_break", Hit.make(&"dot", 0.0, &"prism_tab"))     # worn off or struck off: broken is broken
 		p.hp = maxf(minf(p.hp, 1.0), p.hp - pay)        # the debt itself never brings him down
 		if st.owed < 0.01:
 			st.owed = 0.0

@@ -1,5 +1,5 @@
 extends Enemy
-## 들이받이 (charger) — a horned battering ram. Skill tested: leave a lane on time.
+## 뿔났소 (charger) — a bull, and furious ("뿔났다" is both: has horns, is cross). Skill tested: leave a lane on time.
 ## Loop: take a run-up of 250–450 px from the hero, on a spot the player can SEE (any direction;
 ## the band is cut to the visible part of the portrait view) → paw the ground 0.8 s while a
 ## 480 × 44 lane toward the hero fills (locked at the start, cannot be flinched: `poise`) → charge
@@ -288,16 +288,22 @@ func lane_speed() -> float:
 
 
 # ======== LOOK ========
-# Line art from the Kit: a low, wide beast that is all shoulder, with two horns, on short legs. The body tilts to
-# point down its lane (also straight up / down the screen), the horns turn red while it means
-# business, and it hangs its head with its eye squeezed shut while it skids.
+# A bull (tools/fx/foes/f_charger.py): hump, forehead, two horns, a ring in his nose. He is cross all day; his body says how cross:
+#   idle     glares, swishes his tail, snorts every couple of seconds
+#   paw      the head goes down, the horns go red and point down the lane, one hoof scrapes, steam in puffs
+#   charge   flat out behind his horns. A lane that runs up or down the page is drawn from the front or from behind, never as a
+#            bull standing on his nose
+#   skid     sat down on his brakes, tongue out, eye squeezed shut: hit him now
+# All of it from `state`, `st` and the clock.
 
-## The outline: a heavy hump behind, the back falling away to a low, square muzzle.
-static var WEDGE: PackedVector2Array = Kit.drawn(PackedVector2Array([
-	Vector2(1.0, -0.46), Vector2(0.98, -0.2), Vector2(0.72, -0.03), Vector2(0.3, 0.0), Vector2(-0.6, 0.0),
-	Vector2(-0.96, -0.14), Vector2(-1.0, -0.56), Vector2(-0.82, -0.9), Vector2(-0.5, -1.0), Vector2(-0.1, -0.85),
-	Vector2(0.3, -0.66), Vector2(0.72, -0.6),
-]), 26)
+static var A_STAND := Brush.art(&"foes", &"charger")
+static var A_LOW := Brush.art(&"foes", &"charger_low")
+static var A_DAZED := Brush.art(&"foes", &"charger_dazed")
+static var A_FRONT := Brush.art(&"foes", &"charger_front")
+static var A_REAR := Brush.art(&"foes", &"charger_rear")
+static var A_PUFF := Brush.art(&"foes", &"charger_puff")
+const STEEP := 0.66            # a lane whose direction is this much up / down is seen end on
+const MID_Y := -30.0           # his body turns about this height
 
 var _fx_t: float = 0.0
 var _tilt: float = 0.0
@@ -320,58 +326,155 @@ func _bp(x: float, y: float) -> Vector2:
 	return _mid + Vector2(x * _cs - y * _sn, x * _sn + y * _cs)
 
 
+## A leg with a hoof on it.
+func _leg(hip: Vector2, foot: Vector2, bow: float) -> void:
+	Kit.leg(self, hip, foot + Vector2(0.0, -4.0), 0.0, bow)
+	Ink.taper(self, foot + Vector2(0.4, -5.5), foot + Vector2(1.4, -2.4), 5.0, 7.6, Kit.line)
+
+
+## Steam from the nostril at `at`, blown along `dir`: a puff that opens and is gone, `every` seconds apart. `t` = how long it has blown.
+func _steam(at: Vector2, dir: Vector2, t: float, every: float) -> void:
+	var u := fposmod(t, every) / every
+	Kit.prop(self, A_PUFF, int(u * 3.0), 0, at + dir * (5.0 + 17.0 * u) + Vector2(0.0, -4.0 * u), dir, 0.75 + 0.35 * u)
+
+
 func draw_body() -> void:
 	Kit.begin(self)
 	var live := dying_t < 0.0 and not preview
-	var hot := live and (state == &"paw" or state == &"charge")
+	var paw := live and state == &"paw"
+	var run := live and state == &"charge"
+	var hot := paw or run
 	var dizzy := live and stun_t > 0.0
-	# pose (stateless: everything comes from the state, its age and the clock)
 	_tilt = 0.0
-	if hot:
-		_tilt = _lean(_dir) * (1.0 if state == &"charge" else smoothstep(0.0, 0.18, st))
-	elif dizzy:
-		_tilt = 0.2 + sin(G.t * 11.0) * 0.07
-	var swing := sin(G.t * 9.0 + float(seed_id % 7)) if _moving and live else 0.0
-	var rear := 0.0
+	_cs = 1.0
+	_sn = 0.0
+	_mid = Vector2(0.0, MID_Y)
 	var act := Kit.breathe(0.025, 2.8)
-	if live and state == &"paw" and _tele != null:
-		# coil back on the haunches, hooves scraping, then lean in as the lane fills
-		var w := _tele.frac()
-		rear = -9.0 * sin(w * PI) + sin(G.t * 46.0) * 1.5
-		swing = sin(G.t * 26.0)
-		act *= Kit.crouch(sin(w * PI), 0.16)
-		_tilt -= 0.16 * sin(w * PI)                       # the nose lifts as it rears
+	var horns := Pal.DANGER if hot else Kit.shade
+	if hot and absf(_dir.y) >= STEEP:
+		_end_on(paw, act, horns)
+		return
+	if dizzy:
+		# sat down, swaying; the tail lies on the ground
+		var sway := sin(G.t * 11.0) * 0.045
+		_tail(Vector2(-33.0, -8.0), Vector2(-44.0, -9.0), Vector2(-50.0, -3.0 + 2.0 * sin(G.t * 11.0)))
+		Kit.pic(self, A_DAZED, 0, 0, Vector2.ZERO, act, sway, sway)
+		Kit.eyes_on(self, 28.0, -34.0, 0.0, 4.6, Kit.Eye.BALL, Kit.OUCH)
+		return
+	if not hot:
+		_stand(live, act)
+		return
+	# head down, along the lane
+	_tilt = _lean(_dir) * (1.0 if run else smoothstep(0.0, 0.18, st))
+	var scrape := 0.0
+	var rear := 0.0
+	if paw:
+		# back on the haunches, one hoof scraping, then he leans in as the lane fills
+		var w := _tele.frac() if _tele != null else 1.0
+		rear = -9.0 * sin(w * PI) + sin(G.t * 46.0) * 1.2
+		scrape = G.t * 15.0
+		act *= Kit.crouch(sin(w * PI), 0.14)
+		_tilt -= 0.14 * sin(w * PI)
 	_cs = cos(_tilt)
 	_sn = sin(_tilt)
-	_mid = Vector2(rear * _cs, -30.0 + rear * _sn)
-	# stub legs (tucked in while it flies down the lane)
-	if not (live and state == &"charge"):
-		var hind := _bp(-22.0, 12.0)
-		var fore := _bp(12.0, 12.0)
-		Kit.leg(self, hind, Vector2(hind.x - swing * 5.0, minf(0.0, -maxf(swing, 0.0) * 4.0)), 4.5, -1.5)
-		Kit.leg(self, fore, Vector2(fore.x + swing * 5.0, minf(0.0, -maxf(-swing, 0.0) * 4.0)), 4.5, 1.5)
-	# the horns are the dangerous bit: red while it means business
-	var horn := Pal.DANGER if hot and not Kit.solid else Kit.line
-	# both horns grow from behind the top edge (drawn first: the body's line covers their roots).
-	# Rooted in the body's own squashed coords so they never come loose in the charge's stretch.
-	var sx := 40.0 * Kit.sq.x * act.x
-	var sy := 46.0 * Kit.sq.y * act.y
-	var along := Vector2(_cs, _sn)
-	Ink.crescent(self, _bp(-0.08 * sx, 20.0 - 0.64 * sy) + along * 17.0, 17.0, PI + _tilt, PI * 1.62 + _tilt, 7.0, horn, 0.04, 10)
-	Ink.crescent(self, _bp(0.3 * sx, 20.0 - 0.5 * sy) + along * 22.0, 22.0, PI + _tilt, PI * 1.6 + _tilt, 10.0, horn, 0.04, 12)
-	# the body: nose down, hump behind
-	Kit.blob(self, WEDGE, _bp(0.0, 20.0), 40.0, 46.0, act, 0.0, 0.0, _tilt)
-	# the line of the haunch, the mouth, a nostril, and one eye (side view)
-	Kit.tick(self, Kit.at(-0.36, -0.74), Kit.at(-0.14, -0.46), Kit.at(-0.36, -0.2))
-	Kit.tick(self, Kit.at(0.97, -0.2), Kit.at(0.8, -0.17), Kit.at(0.66, -0.25))
-	Kit.dot(self, Kit.at(0.86, -0.4), 1.9)
-	Kit.eye_px(self, Kit.at(0.4, -0.42), 3.2, Kit.OUCH if dizzy else Kit.AUTO)
+	_mid = Vector2(rear * _cs, MID_Y + rear * _sn)
+	if paw:
+		for i in 3:
+			var hx: float = [-27.0, -18.0, 7.0][i]
+			var hip := _bp(hx, 13.0)
+			_leg(hip, Vector2(hx - (3.0 if i < 2 else -2.0), 0.0), -1.5 if i < 2 else 1.5)
+		# the near foreleg scrapes back and swings forward again
+		var hip4 := _bp(17.0, 14.0)
+		_leg(hip4, Vector2(hip4.x + 4.0 + 8.0 * cos(scrape), minf(0.0, 7.0 * sin(scrape))), 3.0)
+	else:
+		# a gallop: gathered, stretched, gathered, and off the ground in between. (The squash of his run is more than a bull can bear:
+		# half of it is taken back, or he turns into a sausage and his legs are gone.) His legs belong to the tilted body
+		act *= Vector2(0.86, 1.16)
+		var g := sin(G.t * 34.0)
+		_mid.y -= 7.0 + 3.0 * g
+		for i in 4:
+			var hx: float = [-27.0, -19.0, 6.0, 14.0][i]
+			var out := (10.0 + 13.0 * g) * (-1.0 if i < 2 else 1.0)
+			var foot := _bp(hx * 1.1 + out + 4.0 * float(i % 2), 35.0 - 9.0 * absf(g))
+			Kit.leg(self, _bp(hx, 6.0), foot, 0.0, -1.5 if i < 2 else 1.5)
+			Ink.disc(self, foot, 3.5, Kit.line)
+	var fly := 1.0 if run else 0.0
+	_tail(_bp(-36.0, -8.0), _bp(-46.0, -18.0), _bp(-54.0 - 5.0 * fly, -12.0 + 4.0 * sin(G.t * 23.0)))
+	Kit.pic(self, A_LOW, 0, 0, _bp(0.0, -MID_Y * act.y * Kit.sq.y if run else -MID_Y), act, 0.0, _tilt, horns)
+	Kit.eyes_on(self, 33.5, -31.5, 0.0, 4.6, Kit.Eye.BALL, Kit.ANGRY if Kit.mood == Kit.CALM else Kit.AUTO)
+	if paw:
+		_steam(Kit.on(45.0, -13.0), Vector2(0.94, 0.34).rotated(_tilt * 0.6), st, 0.34)
+
+
+## On his feet: he walks, glares and swishes.
+func _stand(live: bool, act: Vector2) -> void:
+	var walk := 1.0 if _moving and live else 0.0
+	var s := sin(G.t * 9.0 + float(seed_id % 7)) * walk
+	var c := cos(G.t * 9.0 + float(seed_id % 7)) * walk
+	var bob := absf(c) * -1.6
+	for i in 4:
+		var hx: float = [-26.0, -17.0, 8.0, 17.0][i]
+		var k := s if i == 0 or i == 3 else -s
+		var up := maxf(0.0, c if i == 0 or i == 3 else -c)
+		_leg(Vector2(hx, -17.0 + bob), Vector2(hx + (-1.0 if i < 2 else 1.0) + k * 6.0, -4.0 * up), -1.5 if i < 2 else 1.5)
+	# the tail: a lazy swish, then a quick one
+	var sw := sin(Kit.t * 2.3 + Kit.phase) + 0.6 * sin(Kit.t * 7.0 + Kit.phase * 2.0)
+	_tail(Vector2(-35.0, -38.0 + bob), Vector2(-47.0, -43.0), Vector2(-48.0 - 4.0 * sw, -21.0 - 3.0 * absf(sw)))
+	# every couple of seconds he snorts and tosses his head
+	var snort := fposmod(Kit.t + Kit.phase * 5.0, 2.6)
+	var toss := sin(clampf(snort / 0.3, 0.0, 1.0) * PI) if live else 0.0
+	var lean := Kit.recoil(self, 0.25)
+	Kit.pic(self, A_STAND, 0, Kit.boil(2), Vector2(0.0, bob), act, lean, -0.06 * toss)
+	# he is never NOT cross
+	Kit.eyes_on(self, 36.5, -37.0, 0.0, 4.6, Kit.Eye.BALL, Kit.ANGRY if Kit.mood == Kit.CALM else Kit.AUTO)
+	if live and snort < 0.42:
+		_steam(Kit.on(54.0, -14.0), Vector2(0.94, 0.34), snort, 0.42)
+
+
+func _tail(root: Vector2, ctrl: Vector2, tip: Vector2) -> void:
+	Kit.curve(self, root, ctrl, tip, 3.4)
+	var d := (tip - ctrl).normalized()
+	Ink.taper(self, tip, tip + d * 5.0, 5.0, 8.4, Kit.line)
+	Ink.taper(self, tip + d * 5.0, tip + d * 12.0, 8.4, 1.6, Kit.line)
+
+
+## The lane runs up or down the page: he is seen from the front or from behind.
+func _end_on(paw: bool, act: Vector2, horns: Color) -> void:
+	var down := _dir.y > 0.0
+	var off := Vector2.ZERO
+	var rot := (_dir.x * float(facing)) * (-0.5 if down else 0.5)
+	var step := 0.0
+	if paw:
+		var w := _tele.frac() if _tele != null else 1.0
+		act *= Kit.crouch(sin(w * PI), 0.16)
+		off = Vector2(sin(G.t * 46.0) * 1.2, (-7.0 if down else 5.0) * sin(w * PI))
+	else:
+		# (his launch and his run squash him along x: here his way is up and down)
+		act = Vector2(Kit.sq.y / Kit.sq.x, Kit.sq.x / Kit.sq.y).lerp(Vector2.ONE, 0.35) * act
+		step = sin(G.t * 40.0)
+		off = Vector2(2.0 * step, -4.0 * absf(step))
+		rot += 0.05 * step
+	_mid = Vector2(0.0, MID_Y) + off
+	for i in 2:
+		var sd := -1.0 if i == 0 else 1.0
+		var up := maxf(0.0, sd * step) * 8.0
+		var hoof := Vector2(sd * 19.0, -up)
+		if paw and i == 1:
+			# the scraping hoof
+			hoof += Vector2(3.0 * cos(G.t * 15.0), minf(0.0, 7.0 * sin(G.t * 15.0)))
+		_leg(Vector2(sd * 17.0, -20.0) + off, hoof, 0.0)
+	Kit.pic(self, A_FRONT if down else A_REAR, 0, 0, off, act, 0.0, rot, horns)
+	if down:
+		Kit.eyes_on(self, 0.0, -32.5, 14.0, 4.6, Kit.Eye.BALL, Kit.ANGRY if Kit.mood == Kit.CALM else Kit.AUTO)
+		if paw:
+			_steam(Kit.on(-8.0, -9.0), Vector2(-0.8, 0.6), st, 0.34)
+			_steam(Kit.on(8.0, -9.0), Vector2(0.8, 0.6), st, 0.34)
 
 
 func draw_glow(ci: CanvasItem) -> void:
 	if dying_t >= 0.0 or not (state == &"paw" or state == &"charge"):
 		return
-	var h := _bp(34.0, -22.0) * draw_scale
+	var h := (_mid + Vector2(0.0, -24.0) if absf(_dir.y) >= STEEP else _bp(38.0, -24.0)) * draw_scale
 	var f := _tele.frac() if _tele != null else 1.0
 	Ink.glow(ci, Vector2(h.x * facing, h.y), 20.0 + 16.0 * f, Pal.a(Pal.DANGER, 0.25 + 0.45 * f))
 

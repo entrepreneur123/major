@@ -358,6 +358,7 @@ var _warm: float = 0.0            # what the picture shows: 0 .. 1, a beat behin
 var _burns: Array[Burn] = []
 # the toss
 var _fly: Array[Fly] = []
+var _up := {}                   # who of them comes down with the pan (a flight ends in the very step of the catch: which of the two came first was luck)
 var _caught: Array[Enemy] = []    # everyone the first blow of the cast hit
 # the hat: its top is on a loose spring behind the head
 var _sway: float = 0.0
@@ -590,6 +591,7 @@ func _set_heat(v: float) -> void:
 func _on_stage_start(_stage: int) -> void:
 	_burns.clear()
 	_fly.clear()
+	_up.clear()
 	_caught.clear()
 
 
@@ -600,7 +602,7 @@ func _on_pre_hit(h: Hit, e: Enemy) -> void:
 	if h.src == &"basic" and hot():
 		k += HOT_BONUS
 		h.accent = Pal.COOK
-	if has_trait(&"air") and e.z > 0.5:
+	if has_trait(&"air") and (e.z > 0.5 or _up.has(e.get_instance_id())):
 		k *= 1.0 + TR_AIR
 	h.mult *= k
 	h.flat *= k
@@ -795,6 +797,7 @@ func _drop(p: Player, src: StringName, mult: float, tag: StringName, again: floa
 	if again <= 0.0:
 		h.stun = LAND_STUN
 	p.world.strike_list(list, h)
+	_up.clear()
 	_land_all()
 	if again > 0.0:
 		_throw(p, again)
@@ -807,6 +810,7 @@ func _heap(p: Player) -> Vector2:
 ## Everyone still alive of the ones he caught leaves the floor; a boss does not.
 func _throw(p: Player, air: float) -> void:
 	_fly.clear()
+	_up.clear()
 	var at := _heap(p)
 	var n := 0
 	for e in _caught:
@@ -826,6 +830,7 @@ func _throw(p: Player, air: float) -> void:
 			f.dur = air
 			f.h = AIR_H * (0.86 + 0.28 * float((e.seed_id * 37) % 100) / 100.0) * (1.0 if air > 0.72 else 0.86)
 			e.stun(air + 0.05)                 # whatever it was about to do comes to nothing
+			_up[e.get_instance_id()] = true
 			f.spin = TAU * (1.0 if e.seed_id % 2 == 0 else -1.0) * (1.0 if e.radius > 20.0 or n % 3 == 0 else 2.0)
 			n += 1
 		e.z = maxf(e.z, 1.0)
@@ -966,42 +971,42 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"quick", "name": "빨리 달구기", "group": "공", "build": "특성", "rarity": Rarity.RARE,
 			"desc": "네 번만 맞혀도 팬이 뜨거워진다",
-			"detail": "평타를 여섯 번이 아니라 네 번 맞히면 팬이 뜨거워진다. 한 번에 둘을 맞히면 두 번으로 센다.",
+			"detail": "여섯 번이 네 번으로 준다. 한 번에 두 명을 맞히면 두 번으로 센다. 팬이 뜨거운 동안 맞힌 것은 세지 않고, 식은 뒤 처음부터 센다.",
 		},
 		{
 			"id": &"long", "name": "오래 뜨거운 팬", "group": "공", "build": "특성", "rarity": Rarity.RARE,
 			"desc": "팬이 2초 더 오래 뜨겁다",
-			"detail": "한 번 달군 팬이 4초가 아니라 6초 동안 뜨겁다. 각성 뒤에는 5초가 7초가 된다.",
+			"detail": "4초가 6초로, 각성 뒤에는 5초가 7초로 늘어난다. 뜨거운 동안 더 맞혀도 시간은 늘지 않는다.",
 		},
 		{
 			"id": &"spread", "name": "옮겨붙는 불", "group": "공", "build": "특성", "rarity": Rarity.RARE,
 			"desc": "불붙은 적이 죽으면 둘에게 옮는다",
-			"detail": "몸에 불이 붙은 적이 죽으면 가장 가까운 적 둘에게 불이 옮아 3초 동안 피해 45%를 준다.",
+			"detail": "화면 폭의 1/3쯤 안에서 불이 안 붙은 가장 가까운 2명에게 옮는다. 불은 3초 동안 공격력 45% 피해를 준다. 무엇으로 쓰러뜨려도 옮는다.",
 		},
 		{
 			"id": &"air", "name": "띄워서 치기", "group": "공", "build": "평타", "rarity": Rarity.RARE,
 			"desc": "두 번째 평타가 띄운다. 뜬 적 피해 +20%",
-			"detail": "두 번째 평타에 맞은 적이 0.5초 뜬다. 공중에 있는 적에게 주는 피해가 20% 늘어난다.",
+			"detail": "0.5초쯤 뜬다. 뜬 적은 평타, 스킬, 유산 스킬에 20% 더 아프게 맞는다(떨어지며 팬에 맞는 것도). 정예도 뜨지만, 갑옷 적과 버티며 공격하는 적은 뜨지 않는다.",
 		},
 		{
 			"id": &"bonk", "name": "무거운 팬", "group": "유", "build": "평타", "rarity": Rarity.RARE,
 			"desc": "내려찍기에 맞으면 0.4초 더 기절한다",
-			"detail": "평타 세 번째 내려찍기의 기절이 0.4초에서 0.8초가 된다. 보스는 더 짧다.",
+			"detail": "세 번째 평타로 내려찍을 때의 기절이 0.4초에서 0.8초로, 보스는 0.12초에서 0.24초로 늘어난다.",
 		},
 		{
 			"id": &"guard", "name": "팬 뒤에 숨기", "group": "방", "build": "생존", "rarity": Rarity.RARE,
 			"desc": "볶고 나서 3초간 받는 피해가 절반",
-			"detail": "볶기로 던진 적이 떨어진 순간부터 3초 동안 받는 피해가 50% 줄어든다.",
+			"detail": "던진 적이 떨어지는 순간부터 3초다. 각성 뒤에는 두 번째로 떨어질 때부터다. 아무도 못 던졌어도 켜진다. 떨어지기 전에는 아예 맞지 않는다.",
 		},
 		{
 			"id": &"reach", "name": "긴 손잡이", "group": "공", "build": "평타", "rarity": Rarity.RARE,
 			"desc": "팬이 뜨거우면 15% 더 멀리 닿는다",
-			"detail": "팬이 뜨거운 동안 손잡이가 길어져 평타가 닿는 거리가 15% 늘어난다.",
+			"detail": "팬이 뜨거운 동안 세 평타가 모두 15% 멀리 닿는다. 볶기가 닿는 거리는 그대로다.",
 		},
 		{
 			"id": &"drag", "name": "끌어 담기", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
 			"desc": "볶기가 멀리 있는 적까지 끌어온다",
-			"detail": "볶기가 닿는 거리가 50% 늘어난다. 멀리 있는 적은 앞으로 끌려온 뒤 함께 올라간다.",
+			"detail": "앞쪽 화면 폭의 1/3쯤 안의 적을 화면 폭의 1/9쯤 끌어온 뒤 던져 올린다. 정예와 보스는 절반만 끌린다. 갑옷 적과 버티며 공격하는 적은 안 끌린다.",
 		},
 	]
 
@@ -1012,17 +1017,17 @@ func legacies() -> Array[Dictionary]:
 	return [
 		{
 			"id": &"heat", "kind": "trait", "name": "달군 팬", "desc": "평타 10번 맞히면 3초간 불을 붙인다",
-			"detail": "평타를 10번 맞히면 3초 동안 맞는 적에게 불이 붙는다. 불은 3초 동안 피해 45%를 준다.",
+			"detail": "한 번에 두 명을 맞히면 두 번으로 센다. 3초 안에 평타로 맞힌 적마다 불이 붙어 3초 동안 공격력 45% 피해를 받는다. 불은 겹치지 않는다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"heat"),
 		},
 		{
 			"id": &"smack", "kind": "basic", "name": "팬으로 치기", "desc": "평타 4번마다 팬으로 친다. 80%, 기절",
-			"detail": "네 번째 평타마다 팬이 앞의 적을 쳐서 피해 80%를 주고 0.4초 기절시킨다. 보스는 더 짧다.",
+			"detail": "빗나간 평타도 센다. 앞쪽으로 화면 폭의 1/7쯤 안에 있는 적이 모두 공격력 80% 피해를 받고 0.4초(보스 0.12초) 기절한다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"smack"),
 		},
 		{
 			"id": &"toss", "kind": "skill", "name": "볶기", "desc": "앞의 적을 던져 올린다. 280%, 쿨 12초",
-			"detail": "앞의 적을 팬으로 던져 올려 피해 150%, 한곳에 떨어질 때 130%를 더 준다.",
+			"detail": "화면 폭의 1/3쯤 안에 적이 있어야 쓴다. 올릴 때 공격력 150%, 떨어질 때 130% 피해를 준다. 정예, 보스, 갑옷 적은 조금만 뜨고 바로 내려온다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"toss"),
 		},
 	]

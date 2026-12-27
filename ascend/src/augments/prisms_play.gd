@@ -102,7 +102,7 @@ class Bomb extends Node2D:
 			return
 		age += dt
 		fuse -= dt
-		# (one that is only out of reach for a moment, a vanished 암살자 or a piece in the air, has not fallen)
+		# (one that is only out of reach for a moment, a vanished stalker or a piece in the air, has not fallen)
 		var e := instance_from_id(bearer) as Enemy
 		if e == null or e.dead:
 			e = p.world.nearest_enemy(position, PrismsPlay.BOMB_JUMP)

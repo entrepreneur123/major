@@ -2,6 +2,7 @@
 both sides, and what stays in the air is its scales. Water of his is a thick sheet with a torn rim and fat fingers, never a
 ring; and the hook is a hook."""
 from water import *
+from _sea import SEA
 
 TINT = (124, 111, 58)
 
@@ -556,6 +557,46 @@ def wave(f, v):
     return p
 
 
+def wake(f, v):
+    """What the great fish leaves behind it on its belly, from where it came down (left) to where it is: the water stands up to both
+    sides and falls over outward · it breaks · drops."""
+    p = Page(340, 200, 880 + f, (0, 100), 100)
+    q = lambda *a: [(x, 100 + y) for x, y in a]
+    if f == 0:
+        wet(p, q((60, -26), (150, -40), (250, -36), (332, -16), (330, -4), (240, -14), (140, -20), (70, -14)),
+            [(q((110, -30), (96, -58), (70, -70)), 17, 8), (q((196, -34), (188, -66), (160, -84)), 20, 10), (q((276, -26), (280, -58), (256, -78)), 19, 0)], WHT, 6, COL)
+        wet(p, q((44, 24), (130, 36), (240, 34), (332, 18), (330, 5), (230, 16), (130, 18), (56, 13)),
+            [(q((90, 28), (74, 48), (50, 54)), 15, 0), (q((176, 32), (166, 60), (138, 72)), 19, 9), (q((268, 26), (268, 54), (244, 70)), 18, 8)], WHT, 6, COL)
+        p.stroke(q((8, 2), (90, -2), (190, 3), (300, 0)), 8, INK, .5, .4, dry=.6)
+        for c, a, l, w, fl in (((36, -42), -2.6, 20, 11, COL), ((126, -86), -2.2, 22, 12, WHT), ((22, 34), 2.7, 18, 9, WHT)):
+            bead(p, q(c)[0], a, l, w, fl, 5)
+    elif f == 1:
+        wet(p, q((120, -28), (176, -42), (230, -38), (226, -22), (170, -24), (126, -18)), [(q((150, -34), (130, -66), (104, -70)), 16, 8)], WHT, 6, COL)
+        wet(p, q((230, 22), (280, 32), (322, 22), (318, 10), (270, 16)), [(q((262, 24), (246, 52), (220, 58)), 15, 7)], WHT, 6, COL)
+        p.stroke(q((40, 4), (120, 0), (210, 3)), 7, INK, .5, .5, dry=.7)
+        for c, a, l, w, fl in (((60, -52), -2.6, 20, 11, WHT), ((262, -62), -1.4, 22, 11, COL), ((90, 40), 2.6, 20, 10, COL), ((166, 60), 2.2, 18, 9, WHT), ((300, -34), -.8, 14, 7, INK)):
+            bead(p, q(c)[0], a, l, w, fl, 5)
+    else:
+        p.stroke(q((130, 2), (190, 4), (260, 1)), 6, INK, .5, .5, dry=.8)
+        for c, a, l, w, fl in (((84, -50), -2.6, 17, 9, WHT), ((236, -58), -1.4, 17, 9, COL), ((190, 54), 2.0, 15, 8, WHT), ((290, 30), .8, 12, 6, INK)):
+            bead(p, q(c)[0], a, l, w, fl, 5)
+    return p
+
+
+def lip(f, v):
+    """The water in front of what comes out of it or goes in: it swells over the place where the fish is cut off at the floor.
+    Radius 1 = half as wide as the fish is there."""
+    p = Page(330, 130, 890 + f, (165, 62), 110)
+    q = lambda *a: [(165 + x, 62 + y) for x, y in a]
+    if f == 0:
+        wet(p, q((-128, -2), (-84, -16), (-30, -8), (20, -19), (74, -9), (126, -5), (112, 17), (50, 27), (-20, 25), (-90, 20)),
+            [(q((-112, 2), (-138, -18), (-130, -40)), 17, 8), (q((104, 0), (134, -14), (138, -32)), 16, 9)], WHT, 6, COL)
+    else:
+        wet(p, q((-126, -4), (-74, -9), (-22, -18), (30, -8), (82, -16), (128, 0), (104, 19), (40, 25), (-34, 27), (-96, 18)),
+            [(q((-108, 0), (-140, -10), (-146, -28)), 16, 9), (q((106, 2), (140, -20), (130, -42)), 17, 8)], WHT, 6, COL)
+    return p
+
+
 BOOK = {
     "hit": (_kept(.64, hit), 5, 2, False),
     "start": (_kept(.6, start), 3, 2, False),
@@ -569,4 +610,7 @@ BOOK = {
     "slap": (_kept(.78, slap), 5, 1, False),
     "splat": (_kept(.58, splat), 4, 2, False),
     "wave": (_kept(.8, wave), 4, 1, True),
+    "wake": (_kept(.66, wake), 3, 1, True),
+    "lip": (_kept(.6, lip), 2, 1, False),
 }
+BOOK.update(SEA)

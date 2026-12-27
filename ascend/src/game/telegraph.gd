@@ -8,6 +8,7 @@ enum Shape { CIRCLE, SECTOR, STRIP }
 var shape: int = Shape.CIRCLE
 var pos: Vector2 = Vector2.ZERO      # circle / sector centre, strip start
 var r: float = 60.0                  # circle / sector radius
+var hole: float = 0.0                # a circle with a safe middle of this radius (0 = none): the way out is INTO it
 var dir: Vector2 = Vector2.RIGHT     # sector / strip direction (unit)
 var half: float = 0.6                # sector half angle (radians)
 var length: float = 300.0            # strip length
@@ -15,6 +16,7 @@ var width: float = 44.0              # strip full width
 var dur: float = 0.7
 var t: float = 0.0
 var owner: Enemy = null
+var by: StringName = &""            # the kind it came from; stays when `owner` is gone or was let go (World.add_telegraph)
 var amount: float = 0.0              # damage if the player is inside when it fires
 var knock: float = 36.0              # knockback slide px
 var heavy: bool = false
@@ -46,7 +48,8 @@ func frac() -> float:
 func contains(p: Vector2, pad: float = 0.0) -> bool:
 	match shape:
 		Shape.CIRCLE:
-			return p.distance_to(pos) <= r + pad * 0.5
+			var d := p.distance_to(pos)
+			return d <= r + pad * 0.5 and (hole <= 0.0 or d >= hole - pad * 0.5)
 		Shape.SECTOR:
 			return Mx.in_sector(p, pos, r, dir, half, pad * 0.5)
 		Shape.STRIP:
@@ -90,6 +93,7 @@ static var A_TIDE := Brush.art(&"base", &"tide")
 static var A_GUST := Brush.art(&"base", &"gust")
 static var A_PEN := Brush.art(&"base", &"pen")
 static var A_WHO := Brush.art(&"base", &"who")
+static var A_POOL := Brush.art(&"foes", &"pool")
 
 const RIM_W := 9.6             # how wide the edge's drawing is laid; its ink is about half of that
 const HEAVY_W := 3.0           # ... more for a heavy blow
@@ -120,13 +124,17 @@ var _edge := PackedVector2Array()                    # the middle of the edge's 
 var _edge_of := PackedFloat64Array([0.0, 0.0, 0.0, 0.0, -1.0])        # ... at this place, way and stroke width
 
 
-## Which mark says who this warning comes from. From the shape and the owner's kind only.
-##   circle  slime: the splash where it lands · bomber: strokes thrown at the rim · no owner (a
-##           falling shell, a death blast): a target · splitter: the swell, a ring inside ·
-##           shaman: his curse, a wide open eye · brute: a second edge (the ring that will run out from it)
-##   fan     a stroke along the swing (grunt and anything unknown) · brute: two · shield: a fat one
-##           on the front, the slab · bannerman: the spear's line · stalker: one straight cut
-##   lane    charger: hoof strokes along the run · slinger: the stone's dashes · sniper: a sight line
+const MARK_OF := {&"splash": Mark.SPLASH, &"ticks": Mark.TICKS, &"target": Mark.TARGET, &"swell": Mark.SWELL, &"curse": Mark.CURSE, &"rim": Mark.RIM,
+	&"arc": Mark.ARC, &"twin": Mark.TWIN, &"wall": Mark.WALL, &"spine": Mark.SPINE, &"cut": Mark.CUT, &"chevrons": Mark.CHEVRONS, &"dashes": Mark.DASHES,
+	&"sight": Mark.SIGHT, &"none": Mark.NONE}
+
+
+## Which mark says who this warning comes from: it stands in the kind's row (EnemyDB.mark), by shape.
+##   circle  splash (it lands there) · ticks (strokes thrown at the rim) · swell (a ring inside) · curse (a wide open eye) ·
+##           rim (a second edge) · nobody's circle (a falling shell, a death blast): a target · one with a safe middle: nothing
+##   fan     arc, a stroke along the swing (anything unknown) · twin: two · wall: a fat one on the front · spine: a spear's
+##           line · cut: one straight cut
+##   lane    chevrons (feet along the run) · dashes (something thrown) · sight (a sight line)
 func _pick_mark() -> int:
 	var k: StringName = &""
 	if owner != null and is_instance_valid(owner):
@@ -135,28 +143,10 @@ func _pick_mark() -> int:
 		Shape.CIRCLE:
 			if owner == null:
 				return Mark.TARGET
-			match k:
-				&"slime": return Mark.SPLASH
-				&"bomber": return Mark.TICKS
-				&"splitter": return Mark.SWELL
-				&"shaman": return Mark.CURSE
-				&"brute": return Mark.RIM
-			return Mark.NONE
+			return Mark.NONE if hole > 0.0 else MARK_OF.get(EnemyDB.mark(k, &"circle"), Mark.NONE)
 		Shape.SECTOR:
-			if half >= PI - 0.001:
-				return Mark.NONE
-			match k:
-				&"brute": return Mark.TWIN
-				&"shield": return Mark.WALL
-				&"bannerman": return Mark.SPINE
-				&"stalker": return Mark.CUT
-			return Mark.ARC
-		Shape.STRIP:
-			match k:
-				&"charger": return Mark.CHEVRONS
-				&"slinger": return Mark.DASHES
-				&"sniper": return Mark.SIGHT
-	return Mark.NONE
+			return Mark.NONE if half >= PI - 0.001 else MARK_OF.get(EnemyDB.mark(k, &"fan"), Mark.ARC)
+	return MARK_OF.get(EnemyDB.mark(k, &"lane"), Mark.NONE)
 
 
 ## Draw on the ground layer (world space). Called by World.draw_ground.
@@ -197,7 +187,9 @@ func _round() -> bool:
 ## The hit area as a flat fill. `under` > 0 keeps a fan's hard sides that far inside the true edge,
 ## under the stroke; 0 = the exact shape (the two frames it stands solid).
 func _area(ci: CanvasItem, col: Color, under: float) -> void:
-	if _round():
+	if hole > 0.0:
+		Ink.ring(ci, pos, (r + hole) * 0.5, r - hole, col)
+	elif _round():
 		Ink.disc(ci, pos, r, col)
 	elif shape == Shape.SECTOR:
 		var ang := dir.angle()
@@ -218,6 +210,11 @@ static func _lane(ci: CanvasItem, a: Vector2, b: Vector2, hw: float, col: Color)
 ## The paint that has run out to progress `k` from where the attack comes from (1 = up to the edge).
 func _wet(ci: CanvasItem, f: int, col: Color, k: float) -> void:
 	if k <= 0.0:
+		return
+	if hole > 0.0:
+		var wide := maxf((r - hole) * k, 4.0)      # out of the safe middle towards the edge
+		var a0 := float(_seed) * 0.6
+		Brush.arc(ci, A_TIDE, f, 0, pos, hole + wide * 0.5, a0, a0 + TAU, wide, col, 1.0, Brush.FLAT, 1.0, 26.0)
 		return
 	if _round():
 		if r * k < 9.0:
@@ -253,6 +250,9 @@ func _stroke(ci: CanvasItem, f: int, weight: float, col: Color) -> void:
 	if _round():
 		if r > 1.0:
 			Brush.arc(ci, A_RIM, f, 0, pos, r - w * 0.5, START, START + TAU + PAST, w, col, 1.0, Brush.FLAT)
+		if hole > w:
+			# the safe middle's edge: run the other way round, so its clean outer side lies on the middle
+			Brush.arc(ci, A_RIM, (f + 1) % 3, 0, pos, hole + w * 0.5, START, START - TAU - PAST, -w, col, 1.0, Brush.FLAT)
 		return
 	var ang := dir.angle()
 	if _edge_of[0] != pos.x or _edge_of[1] != pos.y or _edge_of[2] != ang or _edge_of[3] != length or _edge_of[4] != w:
@@ -341,6 +341,22 @@ static func paint_run(ci: CanvasItem, a: Vector2, b: Vector2, w: float) -> void:
 	for i in 5:
 		_run.append(a + Mx.dir(ang + PI * 0.5 + PI * float(i) / 8.0) * h)
 	Brush.lay(ci, A_RIM, f, 0, _run, sw, red, Brush.FLAT)
+
+
+## A PUDDLE that lies on the ground and burns (World.hazard_pool), `r` px. It spreads as it lands and dries up from its edge
+## in its last half second; what is seen is what hurts.
+const POOL_IN := 0.12
+const POOL_OUT := 0.5
+
+static func paint_pool(ci: CanvasItem, c: Vector2, r: float, n: int, age: float, left: float) -> void:
+	var k := Mx.ease(Mx.E.OUT_BACK, clampf(age / POOL_IN, 0.0, 1.0)) * clampf(left / POOL_OUT, 0.0, 1.0)
+	if k <= 0.03:
+		return
+	var h := n % 3
+	var ax := Vector2(r * k * (1.0 if n & 8 else -1.0), 0.0)
+	var ay := Vector2(0.0, r * k)
+	Brush.stamp(ci, A_POOL, 0, h, c, ax, ay, Pal.tint(Pal.DANGER, HOT), Brush.FLAT)
+	Brush.stamp(ci, A_POOL, 1, (h + int(G.rt * 5.0)) % 3 if age < 0.5 else h, c, ax, ay, Pal.DANGER, Brush.FLAT)
 
 
 ## A shockwave that runs out over the floor: its outer side is the line that hurts; `fade` 1..0 = how strong it still is.

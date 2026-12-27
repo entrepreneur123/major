@@ -1,5 +1,5 @@
 extends Enemy
-## 포격수 (mortar) — "rain". Squat and wide with a tube on its back. Tests: AREA DENIAL, rush the artillery.
+## 대포거북 (mortar) — "rain". A turtle with a cannon grown out of its shell. Tests: AREA DENIAL, rush the artillery.
 ##
 ## Loop: trudges (55 px/s) to a spot 380-560 px from the hero, above / below them when it can
 ##   DEPLOY  0.6 s: plants its legs and raises the tube,
@@ -164,7 +164,7 @@ func _fire_shell(i: int) -> void:
 				break
 		if not found:
 			return
-	var tele := world.hazard_circle(at, SHELL_R, SHELL_FALL, dmg, {"heavy": true, "knock": SHELL_KNOCK})
+	var tele := world.hazard_circle(at, SHELL_R, SHELL_FALL, dmg, {"by": kind, "heavy": true, "knock": SHELL_KNOCK})
 	Sfx.play(&"keg_kick", 0.9, 0.7)
 	_air.append([tele, _fx_launch(at)])
 
@@ -231,8 +231,13 @@ func _start_pack() -> void:
 
 
 # ======== LOOK ========
-# Line art from the Kit: a wide low outlined box on two stubby legs, a small head in front and a
-# thick barrel across its back. Deployed: it sinks, two outriggers go down and the barrel points up.
+# A turtle who was never quick, and then a cannon grew out of his shell (tools/fx/foes/f_mortar.py). He could not care less:
+#   walk      plods, the barrel lying back over his tail, one eye half shut
+#   deploy    lets himself down on his belly, the barrel comes up
+#   deployed  lies there and dozes
+#   salvo     head and legs pulled in; the barrel kicks at every shell and glows red at the mouth
+#   pack      the hero is on him: wide awake, up on his feet, the barrel down again - his weak moment
+# Shell, head, legs and barrel are drawings of their own, so he can pull them in.
 
 const TUBE_CARRY := Vector2(-0.82, -0.57)    # tube direction on its back while walking (figure space)
 const TUBE_UP := Vector2(0.26, -0.97)        # raised to fire
@@ -240,20 +245,11 @@ const TUBE_LEN := 46.0
 const SHELL_APEX := 250.0                    # how high the picture of the shell climbs
 
 static var _shell_draw: Callable = Callable()
-## The outline: an iron pot — bellied, with a lip at each side of the saddle the tube lies in.
-static var POT: PackedVector2Array = Kit.drawn(PackedVector2Array([
-	Vector2(1.0, -0.5), Vector2(0.94, -0.16), Vector2(0.56, 0.0), Vector2(-0.56, 0.0), Vector2(-0.94, -0.16),
-	Vector2(-1.0, -0.52), Vector2(-0.9, -0.86), Vector2(-0.6, -1.0), Vector2(0.0, -0.92), Vector2(0.6, -1.0),
-	Vector2(0.9, -0.86),
-]))
-## The tube (x: 0 the breech .. 1 the lip; y: across, -1..1): a bottle of a barrel — a round breech, a
-## slight waist, and a lip that flares. One contour, not two capsules.
-static var TUBE: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
-	Vector2(-0.02, -0.46), Vector2(0.08, -0.8), Vector2(0.3, -0.76), Vector2(0.58, -0.68), Vector2(0.84, -0.76),
-	Vector2(0.97, -1.0), Vector2(1.02, -0.5), Vector2(1.02, 0.5), Vector2(0.97, 1.0), Vector2(0.84, 0.76),
-	Vector2(0.58, 0.68), Vector2(0.3, 0.76), Vector2(0.08, 0.8), Vector2(-0.02, 0.46),
-]), 2)
-const TUBE_HW := 11.5           # half width at the lip (drawing only)
+static var A_SHELL := Brush.art(&"foes", &"mortar")
+static var A_HEAD := Brush.art(&"foes", &"mortar_head")
+static var A_LEG := Brush.art(&"foes", &"mortar_leg")
+static var A_TUBE := Brush.art(&"foes", &"mortar_tube")
+static var A_HOT := Brush.art(&"foes", &"mortar_hot")
 
 var _kick_at: float = -9.0
 
@@ -271,39 +267,42 @@ func draw_body() -> void:
 	Kit.begin(self)
 	var live := dying_t < 0.0 and not preview
 	var dep := Mx.ease(Mx.E.IN_OUT_QUAD, _dep)
-	var sink := 6.0 * dep
-	var sw := sin(_step) * 5.0 * (1.0 - dep)
-	var rock := Kit.recoil(self, 0.2)
-	# stubby legs, planted wide when deployed, and two thin outriggers
-	Kit.leg(self, Vector2(-14.0, -16.0 + sink), Vector2(-15.0 - 10.0 * dep + sw, 0.0), 5.0, -1.0)
-	Kit.leg(self, Vector2(13.0, -16.0 + sink), Vector2(15.0 + 10.0 * dep - sw, 0.0), 5.0, 1.0)
-	if dep > 0.05:
-		Kit.stroke(self, Vector2(-25.0, -24.0 + sink), Vector2(-25.0 - 22.0 * dep, 0.0), Kit.lw * 0.6)
-		Kit.stroke(self, Vector2(25.0, -24.0 + sink), Vector2(25.0 + 22.0 * dep, 0.0), Kit.lw * 0.6)
-	# a small head tucked in front of a wide outlined box
+	var salvo := live and state == &"salvo"
+	# 0 = head and legs out .. 1 = pulled in for the bang
+	var hid := smoothstep(0.0, 0.07, st) if salvo else 0.0
+	if live and state == &"deployed" and st < 0.45 and G.t - _kick_at < 1.0:
+		hid = 1.0 - smoothstep(0.15, 0.45, st)                # and out again, slowly
 	var kick := clampf(1.0 - (G.t - _kick_at) / 0.25, 0.0, 1.0)
 	var act := Kit.breathe(0.02, 2.4) * Kit.stretch(-0.12 * kick)
-	var head := Vector2(27.0, -50.0 + sink + 4.0 * kick)
-	Kit.oval(self, head, Vector2.RIGHT, 10.4, 9.0)
-	Kit.eye_px(self, head + Vector2(3.0, -1.0), 2.3)
-	Kit.blob(self, POT, Vector2(0.0, -12.0 + sink), 30.0, 35.0, act, rock)
-	# a band round the pot and its two rivets
-	Kit.tick(self, Kit.at(-0.86, -0.56), Kit.at(0.0, -0.44), Kit.at(0.86, -0.56))
-	Kit.dot(self, Kit.at(-0.5, -0.26), 1.9)
-	Kit.dot(self, Kit.at(0.5, -0.26), 1.9)
-	# the tube across its back: an outlined barrel with a flared mouth. The mouth is the dangerous
-	# bit: it shows red through a salvo.
+	var rock := Kit.recoil(self, 0.2)
+	var step := sin(_step) * (1.0 - dep)
+	var roll := step * 0.045                                  # he plods: the whole shell rolls from side to side
+	var sink := 9.0 * dep
+	var at := Vector2(0.0, sink - absf(step) * 2.0)
+	# the barrel first: its breech sits inside the shell
 	var td := _tube_dir()
-	var base := Vector2(-6.0, -44.0 + sink) - td * (9.0 * kick)
-	var mouth := base + td * TUBE_LEN
-	var tn := Vector2(-td.y, td.x)
-	Kit.thing(self, TUBE, base - td * 8.0, td * (TUBE_LEN + 8.0), tn * TUBE_HW, Kit.shade, Vector2(0.5, 0.0))   # the grey of the look
-	# the band behind the lip, and the bore seen from the side
-	Kit.tick(self, mouth - td * 10.0 - tn * 6.6, mouth - td * 8.2, mouth - td * 10.0 + tn * 6.6)
-	if live and state == &"salvo" and not Kit.solid:
-		Ink.disc(self, mouth, 5.5, Pal.DANGER)
-	else:
-		Ink.oval(self, mouth - td * 1.6, tn, 5.4, 2.7, Kit.mark)
+	var root := Vector2(-3.0, -42.0 + at.y) - td * (9.0 * kick)
+	Kit.prop(self, A_TUBE, 0, 0, root, td, 1.0)
+	if salvo and not Kit.solid:
+		Kit.prop(self, A_HOT, 0, 0, root + td * (TUBE_LEN + 1.0), td, 1.15 + 0.2 * kick, false, Pal.DANGER)
+	# four stubs of legs: they walk, spread when he lies down, and go in with a bang
+	for i in 4:
+		var near := i % 2 == 1
+		var fore := i >= 2
+		var sw := sin(_step + (0.0 if near == fore else PI))
+		var lift := maxf(0.0, cos(_step + (0.0 if near == fore else PI))) * 4.0 * (1.0 - dep)
+		var x := (17.0 if fore else -17.0) + (0.0 if near else (-7.0 if fore else 7.0))
+		var out := (5.0 if fore else -5.0) * dep * (1.0 - hid)
+		Kit.prop(self, A_LEG, 0, 0, Vector2(x + out + sw * 5.0 * (1.0 - dep), -lift - (0.0 if near else 2.0) - 4.0 * hid), Vector2.RIGHT, 1.0)
+	# the head on its neck
+	var doze := sin(Kit.t * 1.5 + Kit.phase) if dep > 0.5 or preview else 0.0
+	var alarm := live and state == &"pack" and not world.player.dead and dist_to_player() < FLEE_R * 1.4
+	var nod := 0.05 * doze - 0.12 * step - (0.2 if alarm else 0.0)
+	Kit.pic(self, A_HEAD, 0, 0, Vector2(28.0 - 36.0 * hid + step, -19.0 + at.y * 0.8 + 3.0 * hid), Vector2.ONE * (1.0 - 0.3 * hid), 0.0, nod)
+	if hid < 0.4:
+		var eye := Kit.Eye.WIDE if alarm else Kit.Eye.SLEEPY
+		Kit.eyes_on(self, 20.0, -11.4, 0.0, 5.2, eye, Kit.CALM if Kit.mood == Kit.ANGRY else Kit.AUTO)
+	Kit.pic(self, A_SHELL, 0, Kit.boil(2, 3.0), at, act, rock, roll)
 
 
 func _fx_deploy() -> void:

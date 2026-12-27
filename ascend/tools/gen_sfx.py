@@ -1108,6 +1108,22 @@ def s_level_tick(r):
                (modal(0.04, [(2960, 0.005, 0.4)]), 0, 1.0))
 
 
+@sfx("clock_tick", -25.5, perc=True, desc="the round's last seconds: a dry clock escapement, two wooden ticks 45 ms apart")
+def s_clock_tick(r):
+    return mix((click(r, 0.8, 2500, 9000), 0, 0.5), (modal(0.05, [(1180, 0.011, 1.0), (2010, 0.007, 0.5)]), 0, 1.0),
+               (modal(0.04, [(880, 0.009, 1.0), (1530, 0.005, 0.4)]), 0.045, 0.42))
+
+
+@sfx("time_up", -17.0, perc=True, max_ms=1100, fade_out=60.0,
+     desc="the round's time is over: an alarm clock's bell struck three times, the last one choked by a low thud")
+def s_time_up(r):
+    def ding(k):
+        return modal(0.34, [(1318.5, 0.085, 1.0), (1322.9, 0.080, 0.5), (2637.0, 0.045, 0.45), (3560.0, 0.028, 0.3), (5270.0, 0.015, 0.15)], a=0.0005) * k
+    thud = mix((thump(0.34, 150, 58, 0.02, 0.085), 0, 1.0), (nburst(r, 0.12, 90, 900, 0.03), 0, 0.5))
+    x = mix((ding(1.0), 0, 0.8), (click(r, 0.8, 3000, 11000), 0, 0.2), (ding(1.0), 0.12, 0.8), (ding(1.0), 0.24, 0.9), (thud, 0.36, 1.25))
+    return reverb(x, r, rt=0.25, wet=0.1)
+
+
 @sfx("heartbeat", -23.5, desc="low double thump (66 then 74 Hz) with a 170-310 Hz knock so it survives small speakers")
 def s_heartbeat(r):
     def beat(f):

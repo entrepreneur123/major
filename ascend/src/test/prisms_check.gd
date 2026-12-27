@@ -993,6 +993,11 @@ func _t_tab() -> void:
 	_hurt(0.2)
 	_uncared(5.2)
 	_ck("the debt never kills", 1.0 if not p.dead and p.hp > 0.0 else 0.0, 1.0)
+	_new(["prism:barrier", "prism:tab"] as Array[String])
+	var near := _foe(Vector2(0, -90))
+	_hurt(0.09)                              # half of it now, half on the slate: together more than the shield of 8 %
+	_uncared(5.2)
+	_ck("the debt wears a shield off: it bursts as if struck off", _n("tag", &"prism_barrier", near), 1)
 
 
 func _t_guards() -> void:
@@ -1697,6 +1702,17 @@ func _t_umbrella() -> void:
 	p.facing = 1
 	_ck("... from the front: all of it", _hurt(0.1, Vector2(50, 0)) / base, 1.0)
 	# the long straight one of a sharpshooter
+	# whichever card he took first, what the umbrella stops is no blow for the others
+	for first: String in ["guards", "tab"]:
+		_new(["prism:" + first, "prism:umbrella"] as Array[String])
+		p.facing = 1
+		_foe(Vector2(-50, 0))
+		_ck("stopped with %s in hand: nothing at once" % first, _hurt(0.1, Vector2(-50, 0)), 0.0)
+		if first == "guards":
+			_ck("   no shield is spent on it", int(p.vars.get(&"prism_guards_left", 0)), 3)
+		else:
+			_uncared(5.2)
+			_ck("   and nothing on the slate", 1.0 - p.hp / p.max_hp, 0.0)
 	for side: float in [-1.0, 1.0]:
 		_with()
 		p.facing = 1

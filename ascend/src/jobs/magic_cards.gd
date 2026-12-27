@@ -25,6 +25,7 @@ extends Node2D
 ##   send_rabbit(from, pick, mult, jumps)           pick func(near: Vector2) -> Vector2
 ##   on_land  func(at: Vector2, mult: float) -> void
 ##   on_leap  func(at: Vector2) -> void
+## Which breed it is, which colours, and how it moves is only to be seen: _act_rabbit().
 
 const Look := preload("res://src/jobs/magic_look.gd")
 
@@ -81,10 +82,14 @@ var _b_to := PackedVector2Array()
 var _b_t := PackedFloat32Array()     # < 0 = still in the hat
 var _b_mult := PackedFloat32Array()
 var _b_tgt := PackedInt64Array()
+var _b_kind := PackedInt32Array()
+var _b_col := PackedColorArray()
+var _b_roll := PackedFloat32Array()  # 1 = flies to the right, -1 = to the left, between = it is rolling over
+var bird_col: Color = Pal.MAGIC      # the one that has just struck (read it in on_bird)
+static var _bird_was: int = 0        # (static: the node goes with every round)
 
 enum { R_NONE, R_OUT, R_FALL, R_SIT, R_LEAP, R_OFF }
 const R_LEN: Array[float] = [0.0, 0.17, 0.20, 0.30, 0.34, 0.30]
-const R_SIZE := 1.0
 var _r_phase: int = R_NONE
 var _r_t: float = 0.0
 var _r_hat: Vector2 = Vector2.ZERO
@@ -94,6 +99,34 @@ var _r_side: float = 1.0
 var _r_left: int = 0
 var _r_mult: float = 1.0
 var _r_pick: Callable = Callable()
+# how it looks (_act_rabbit)
+const SEAT := 60.0                   # from the middle of its body to the floor
+const EAR_X: Array[float] = [-17.0, 17.0]
+## Where the head sits on each body (Look.B_*), and how far it is turned against it.
+const HEAD_AT: Array[Vector2] = [Vector2(0.0, -140.0), Vector2(1.0, -130.0), Vector2(0.0, -110.0), Vector2(0.0, -118.0), Vector2(0.0, -58.0),
+	Vector2(1.0, -108.0), Vector2(50.0, -82.0), Vector2(66.0, -94.0), Vector2(3.0, -116.0)]
+const HEAD_TILT: Array[float] = [0.0, -0.05, 0.0, 0.05, 0.0, 0.0, -0.06, 0.28, -0.12]
+static var _breed_was: int = -1
+var _l_breed: int = 0
+var _l_col: Color = Pal.MAGIC
+var _l_mood: int = 0                 # what it does while it sits there
+var _l_body: int = 0
+var _l_face: int = 0
+var _l_fside: float = 1.0            # where its face is turned
+var _l_from: Vector2 = Vector2.ZERO  # the middle of its body when this phase began
+var _l_c: Vector2 = Vector2.ZERO     # ... and now
+var _l_s: float = 1.0
+var _l_sx: float = 1.0
+var _l_sy: float = 1.0
+var _l_roll: float = 0.0
+var _l_tilt: float = 0.0             # of its head
+var _l_head: Vector2 = Vector2.ZERO  # where the head sits: it comes after the body
+var _l_head_v: Vector2 = Vector2.ZERO
+var _l_nod: Vector2 = Vector2.INF    # the head on the screen, the tick before, and its speed
+var _l_v: Vector2 = Vector2.ZERO
+var _l_ear := PackedFloat32Array([0.0, 0.0])      # the angle of its tips, 0 = up
+var _l_ear_v := PackedFloat32Array([0.0, 0.0])
+var _l_lift: float = 0.0             # its hat, over its head
 
 
 func _init() -> void:
@@ -120,6 +153,9 @@ func _init() -> void:
 	_b_t.resize(BIRDS)
 	_b_mult.resize(BIRDS)
 	_b_tgt.resize(BIRDS)
+	_b_kind.resize(BIRDS)
+	_b_col.resize(BIRDS)
+	_b_roll.resize(BIRDS)
 	z_index = 4                      # over the figures, under the effect kit's top layer
 
 
@@ -278,6 +314,10 @@ func send_bird(from: Vector2, lift: Vector2, target: Enemy, m: float, wait: floa
 		_b_tgt[i] = target.get_instance_id()
 		_b_t[i] = -wait
 		_b_mult[i] = m
+		_bird_was = (_bird_was + 1) % Look.BIRDS         # one after the other: a flock is always a mixed one
+		_b_kind[i] = _bird_was
+		_b_col[i] = Look.BIRD_COL[_bird_was * Look.BIRD_COATS + G.rng_fx.randi() % Look.BIRD_COATS]
+		_b_roll[i] = 1.0 if target.position.x >= from.x else -1.0
 		_bn += 1
 		return
 
@@ -289,6 +329,12 @@ func _bird_at(i: int, u: float) -> Vector2:
 	var c := d + Vector2((a.x - d.x) * 0.22, -200.0)
 	var w := 1.0 - u
 	return a * (w * w * w) + b * (3.0 * w * w * u) + c * (3.0 * w * u * u) + d * (u * u * u)
+
+
+## The way it flies there.
+func _bird_dir(i: int, u: float) -> Vector2:
+	var d := _bird_at(i, minf(u + 0.02, 1.0)) - _bird_at(i, maxf(u - 0.02, 0.0))
+	return d.normalized() if d != Vector2.ZERO else Vector2.UP
 
 
 func _tick_birds(dt: float) -> void:
@@ -307,10 +353,14 @@ func _tick_birds(dt: float) -> void:
 			if te != null:
 				_b_to[i] = _b_to[i].lerp(te.position, clampf(dt * 14.0, 0.0, 1.0)) if _b_t[i] < BIRD_T * 0.8 else te.position
 		if _b_t[i] < BIRD_T:
+			var side := _bird_dir(i, _b_t[i] / BIRD_T).x
+			if absf(side) > 0.1:         # (straight up it stays as it is)
+				_b_roll[i] = move_toward(_b_roll[i], signf(side), dt * 18.0)
 			continue
 		_b_live[i] = 0
 		_bn -= 1
 		if te != null and on_bird.is_valid():
+			bird_col = _b_col[i]
 			on_bird.call(te, _b_mult[i], _b_to[i], (_bird_at(i, 1.0) - _bird_at(i, 0.94)).normalized())
 
 
@@ -323,7 +373,19 @@ func send_rabbit(from: Vector2, pick: Callable, m: float, jumps: int) -> void:
 	_r_left = jumps
 	_r_at = pick.call(G.player.position)
 	_r_side = 1.0 if _r_at.x >= from.x else -1.0
+	# another one than last time, in one of its coats
+	_l_breed = G.rng_fx.randi() % Look.BREEDS if _breed_was < 0 else (_breed_was + 1 + G.rng_fx.randi() % (Look.BREEDS - 1)) % Look.BREEDS
+	_breed_was = _l_breed
+	_l_col = Look.BREED_COL[_l_breed * Look.COATS + G.rng_fx.randi() % Look.COATS]
+	_l_c = from + Vector2(0.0, -20.0)
+	_l_roll = 0.0
+	_l_head = HEAD_AT[Look.B_UP]
+	_l_head_v = Vector2.ZERO
+	_l_nod = Vector2.INF
+	_l_v = Vector2.ZERO
+	_l_lift = 0.0
 	_r_go(R_OUT)
+	_act_rabbit(0.0)
 
 
 ## What its next landing is worth (called from on_land).
@@ -334,6 +396,11 @@ func next_mult(m: float) -> void:
 func _r_go(phase: int) -> void:
 	_r_phase = phase
 	_r_t = 0.0
+	_l_from = _l_c
+	if phase == R_SIT:
+		_l_mood = G.rng_fx.randi() % 3
+		_l_head = HEAD_AT[Look.B_SPLAT] + Vector2(0.0, -8.0)      # (the world stands still on this one: the head is down too)
+		_l_head_v = Vector2(0.0, 500.0)
 
 
 func _tick_rabbit(dt: float) -> void:
@@ -369,27 +436,185 @@ func _tick_rabbit(dt: float) -> void:
 			_r_go(R_NONE)
 
 
-func _draw_rabbit() -> void:
+## How it moves. Every phase goes on from where the one before it left its body; a drawing changes where it is
+## fastest and as tall as the one before it; the head comes after the body, and the ears after the head.
+func _act_rabbit(dt: float) -> void:
 	var u := clampf(_r_t / R_LEN[_r_phase], 0.0, 1.0)
+	var t := _r_t
+	var roll := 0.0
+	var lop := _l_breed == Look.LOP
+	_l_fside = _r_side
 	match _r_phase:
 		R_OUT:
-			# small, out of the hat and gone over the top
-			var y := 40.0 + 430.0 * u * (1.4 - 0.4 * u)
-			Look.rabbit(self, _r_hat + Vector2(_r_side * 26.0 * u, -y + 40.0), _r_side, 0.30 + 0.10 * u, 0.30 * (1.0 - u), 0.7)
+			# one bow with the fall: small out of the hat, over the top, and it comes nearer all the way
+			var top := Vector2(lerpf(_l_from.x, _r_at.x, R_LEN[R_OUT] / (R_LEN[R_OUT] + R_LEN[R_FALL])), minf(_r_at.y - 520.0, _l_from.y - 330.0))
+			_l_c = Vector2(lerpf(_l_from.x, top.x, u), lerpf(_l_from.y, top.y, u * (2.0 - u)))
+			_l_s = lerpf(0.30, 0.86, u * sqrt(u))
+			_l_sy = 1.30 - 0.30 * u
+			_l_sx = 0.84 + 0.16 * u
+			_l_body = Look.B_UP if u < 0.55 else Look.B_OPEN
+			_l_face = Look.H_GLAD if u < 0.75 else Look.H_SCREAM
+			roll = clampf((top.x - _l_from.x) / 500.0, -0.7, 0.7) * (1.0 - u)
 		R_FALL:
-			var y2 := 640.0 * (1.0 - u * u)
-			Look.rabbit(self, _r_at + Vector2(0.0, -y2), _r_side, R_SIZE, 0.24, -0.8)
+			_l_c = Vector2(lerpf(_l_from.x, _r_at.x, u), lerpf(_l_from.y, _r_at.y - SEAT, u * u))
+			_l_s = lerpf(0.86, 1.0, u)
+			_l_sy = 1.0 + 0.20 * u
+			_l_sx = 1.0 - 0.10 * u
+			_l_body = Look.B_FALL if u < 0.6 else Look.B_DROP
+			_l_face = Look.H_SCREAM
+			_l_lift = 30.0 * u
 		R_SIT:
-			# flat, up, and low again for the leap
-			var sq := -0.42 * pow(1.0 - minf(u / 0.5, 1.0), 2.0) + 0.10 * sin(clampf((u - 0.2) / 0.4, 0.0, 1.0) * PI)
-			sq -= 0.26 * smoothstep(0.66, 1.0, u)
-			Look.rabbit(self, _r_at, _r_side, R_SIZE, sq, 0.9 * pow(1.0 - minf(u / 0.45, 1.0), 2.0) + 0.5 * smoothstep(0.7, 1.0, u))
+			_l_c = _r_at + Vector2(0.0, -SEAT)
+			_l_s = 1.0
+			_l_lift = maxf(_l_lift - dt * 340.0, 0.0)
+			if t < 0.07:             # flat (the world stands still on this one), and up out of it, faster and faster
+				var k := t / 0.07
+				_l_body = Look.B_SPLAT
+				_l_sy = 0.70 + 0.62 * k * k
+				_l_sx = 1.18 - 0.34 * k * k
+			elif t < 0.222:          # it bounces on its seat until it is itself again
+				var q := t - 0.07
+				_l_body = Look.B_SIT
+				_l_sy = 1.0 - 0.36 * exp(-q * 20.0) * cos(q * 44.0)
+				_l_sx = 1.0 + (1.0 - _l_sy) * 0.55
+				_l_sy *= 1.0 - 0.12 * smoothstep(0.19, 0.222, t)
+			else:                    # and down into its knees
+				var w := smoothstep(0.222, R_LEN[R_SIT], t)
+				_l_body = Look.B_CROUCH
+				_l_sy = 1.02 - 0.24 * w
+				_l_sx = 0.94 + 0.18 * w
+				_l_c.x -= _r_side * 10.0 * w
+			if t < 0.09:
+				_l_face = Look.H_SPLAT
+			elif t < 0.145:
+				_l_face = Look.H_GLARE
+			elif t < 0.225:
+				var late := t > 0.185
+				_l_face = Look.H_CHEW if _l_mood == 1 or (_l_mood == 2 and late) else Look.H_ASIDE
+				if _l_mood == 0 and late:
+					_l_fside = -_r_side
+			else:
+				_l_face = Look.H_ASIDE
 		R_LEAP:
-			var at := _r_from.lerp(_r_at, u) + Vector2(0.0, -230.0 * 4.0 * u * (1.0 - u))
-			Look.rabbit(self, at, _r_side, R_SIZE, 0.18, 0.9 * (1.0 - 2.0 * u), _r_side * (u - 0.5) * 0.7)
+			var to := _r_at + Vector2(0.0, -SEAT)
+			_l_c = _l_from.lerp(to, u) + Vector2(0.0, -230.0 * 4.0 * u * (1.0 - u))
+			var v := (to - _l_from) / R_LEN[R_LEAP] + Vector2(0.0, -2700.0 * (1.0 - 2.0 * u))
+			if u < 0.62:
+				_l_body = Look.B_LEAP
+				_l_face = Look.H_ASIDE
+				roll = clampf(atan2(v.y, absf(v.x) + 260.0), -1.05, 0.5) * _r_side
+				_l_sx = 1.0 + 0.16 * minf(u * 8.0, 1.0) * (1.0 - u)
+				_l_sy = 1.0 - 0.10 * (1.0 - u)
+			else:
+				_l_body = Look.B_FALL if u < 0.8 else Look.B_DROP
+				_l_face = Look.H_SCREAM
+				_l_sy = 0.96 + 0.22 * (u - 0.62) / 0.38
+				_l_sx = 1.02 - 0.12 * (u - 0.62) / 0.38
+			_l_lift = 30.0 * clampf(u * 2.0 - 1.0, 0.0, 1.0)
 		R_OFF:
-			var at2 := _r_at + Vector2(_r_side * 260.0 * u, -(1500.0 * u - 260.0 * u * u))
-			Look.rabbit(self, at2, _r_side, R_SIZE, 0.26 * minf(u * 6.0, 1.0), 0.9, _r_side * -0.18)
+			# up and out over the top of the screen
+			var far := maxf(_l_from.y - Cfg.VIEW.position.y + 190.0, 1000.0)
+			_l_c = _l_from + Vector2(_r_side * 260.0 * u, -far * u * (0.72 + 0.28 * u))
+			_l_s = 1.0 - 0.16 * u
+			_l_body = Look.B_OFF
+			_l_face = Look.H_WINK
+			_l_fside = -_r_side
+			_l_sy = 0.86 + 0.40 * smoothstep(0.0, 0.2, u) - 0.16 * smoothstep(0.2, 0.8, u)
+			_l_sx = 1.06 - 0.20 * smoothstep(0.0, 0.2, u) + 0.10 * smoothstep(0.2, 0.8, u)
+			roll = 0.16 * _r_side
+	# what comes after
+	var chase := 1.0 - exp(-dt * 46.0)
+	_l_roll = lerpf(_l_roll, roll, chase)
+	_l_tilt = lerpf(_l_tilt, HEAD_TILT[_l_body] * _r_side, chase)
+	for i in 2:
+		_l_head_v += ((HEAD_AT[_l_body] - _l_head) * 1500.0 - _l_head_v * 42.0) * dt * 0.5
+		_l_head += _l_head_v * dt * 0.5
+	if dt <= 0.0:
+		_l_ear[0] = -2.2
+		_l_ear[1] = 2.2
+		return
+	# the ears: they stream behind the way it goes, and what stops its head swings them on
+	var at := _head_at()
+	var was := _l_v
+	if _l_nod != Vector2.INF:
+		_l_v = (at - _l_nod) / dt
+	_l_nod = at
+	var jerk := was - _l_v
+	var wind := atan2(-_l_v.x, _l_v.y)
+	var pull := clampf(_l_v.length() / 2200.0, 0.0, 0.92)
+	for i in 2:
+		var out := -1.0 if i == 0 else 1.0
+		var aim := _ear_rest(i, lop)
+		aim += wrapf(wind + 0.13 * out - aim, -PI, PI) * pull
+		var a := _l_ear[i]
+		_l_ear_v[i] += clampf((jerk.x * cos(a) + jerk.y * sin(a)) / 46.0, -26.0, 26.0)
+		for k in 2:
+			_l_ear_v[i] += (wrapf(aim - a, -PI, PI) * 900.0 - _l_ear_v[i] * 21.0) * dt * 0.5
+			a += _l_ear_v[i] * dt * 0.5
+		if lop and _l_body != Look.B_LEAP and _l_body != Look.B_CROUCH:
+			var tilt := _l_roll * 0.6 + _l_tilt
+			var open := wrapf(a - tilt, -PI, PI) * out
+			if open > 2.5 or open < -0.5:   # they lie against its cheeks, never across its eyes
+				a = tilt + 2.5 * out
+				_l_ear_v[i] *= -0.3
+		_l_ear[i] = wrapf(a, -PI, PI)
+
+
+## How its ears stand when nothing pulls at them (they lie back while its whole body is turned aside).
+func _ear_rest(i: int, lop: bool) -> float:
+	var out := -1.0 if i == 0 else 1.0
+	var tilt := _l_roll * 0.6 + _l_tilt
+	if lop:
+		return tilt + 2.36 * out
+	if _l_body == Look.B_CROUCH or _l_body == Look.B_LEAP:
+		return tilt + 0.14 * out - 0.75 * _r_side
+	return tilt + 0.22 * out
+
+
+func _axis(x: float, y: float, turn: float) -> Vector2:
+	return Vector2(x, y).rotated(turn) * _l_s
+
+
+## The middle of its head on the screen.
+func _head_at() -> Vector2:
+	return _l_c + _axis(_r_side * _l_sx * _l_head.x, SEAT + _l_sy * _l_head.y, _l_roll)
+
+
+func _draw_rabbit() -> void:
+	var feet := _l_c + _axis(0.0, SEAT, _l_roll)
+	var h := _head_at()
+	var tilt := _l_roll * 0.6 + _l_tilt
+	var hy := 1.0 + (_l_sy - 1.0) * 0.35
+	var hx := _axis(1.0, 0.0, tilt) * (2.0 - hy)
+	var hd := _axis(0.0, 1.0, tilt) * hy
+	var lop := _l_breed == Look.LOP
+	var aside := _l_body == Look.B_CROUCH or _l_body == Look.B_LEAP
+	var over := aside or _l_body == Look.B_OFF       # they lie on its back
+	if not over and not lop:
+		_draw_ears(h, hx, hd, 0, 2)
+	Brush.stamp(self, Look.A_BODY, _l_body, Look.BREED_BODY[_l_breed], feet, _axis(_r_side * _l_sx * 100.0, 0.0, _l_roll), _axis(0.0, _l_sy * 100.0, _l_roll), _l_col)
+	if over and not lop:
+		_draw_ears(h, hx, hd, 0, 2)
+	elif aside:                          # the one on the far side of its head
+		_draw_ears(h, hx, hd, 1 if _r_side > 0.0 else 0, 2 if _r_side > 0.0 else 1)
+	if _l_breed == Look.VAIN and _l_body != Look.B_OFF:
+		Brush.stamp(self, Look.A_WEAR, 1, 0, h + hd * 35.0, hx * 100.0, hd * 100.0, _l_col)
+	Brush.stamp(self, Look.A_HEAD, _l_face, Look.BREED_HEAD[_l_breed], h, hx * (100.0 * _l_fside), hd * 100.0, _l_col)
+	if lop:
+		if aside:
+			_draw_ears(h, hx, hd, 0 if _r_side > 0.0 else 1, 1 if _r_side > 0.0 else 2)
+		else:
+			_draw_ears(h, hx, hd, 0, 2)
+	if _l_breed == Look.VAIN:
+		Brush.stamp(self, Look.A_WEAR, 0, 0, h - hd * (29.0 + _l_lift) + hx * (2.0 * _r_side), (hx + hd * 0.12) * 100.0, (hd - hx * 0.12) * 100.0, _l_col)
+
+
+## The ears from `a` up to `b` (0 = the left one, 1 = the right one).
+func _draw_ears(h: Vector2, hx: Vector2, hd: Vector2, a: int, b: int) -> void:
+	var lop := _l_breed == Look.LOP
+	for i in range(a, b):
+		var root := h + (hx * (EAR_X[i] * 2.0) - hd * 15.0 if lop else hx * EAR_X[i] - hd * 20.0)
+		Look.ear(self, Look.BREED_EARS[_l_breed * 2 + i], root, _ear_rest(i, lop), _l_ear[i], _l_s, _l_col)
 
 
 # --- node ----------------------------------------------------------------------------------------------------------------
@@ -409,6 +634,8 @@ func tick(dt: float) -> void:
 	if _bn > 0:
 		_tick_birds(dt)
 	_tick_rabbit(dt)
+	if _r_phase != R_NONE:
+		_act_rabbit(dt)
 
 
 func _draw() -> void:
@@ -428,7 +655,6 @@ func _draw() -> void:
 			var off := at - head
 			if off.length_squared() < FACE_R * FACE_R:      # (only the drawing: the flight itself is as it was)
 				at = head + (off.normalized() if off != Vector2.ZERO else Vector2.UP) * FACE_R
-			var d := (_bird_at(i, minf(u + 0.02, 1.0)) - _bird_at(i, maxf(u - 0.02, 0.0))).normalized()
-			# it beats its wings on the way up and folds them for the dive
-			var flap := sin(_b_t[i] * 52.0 + float(i)) if u < 0.62 else lerpf(0.2, 0.9, (u - 0.62) / 0.38)
-			Look.bird(self, at, d if d != Vector2.ZERO else Vector2.UP, 0.75 + 0.35 * minf(u * 3.0, 1.0), flap)
+			# it beats its wings on the way up, tips over on one wing and folds them for the dive
+			var tip := 1.0 - 0.45 * sin(clampf((u - 0.50) / 0.24, 0.0, 1.0) * PI)
+			Look.bird(self, _b_kind[i], _b_col[i], at, _bird_dir(i, u), 0.68 + 0.30 * minf(u * 3.0, 1.0), _b_roll[i] * tip, _b_t[i] + float(i) * 0.037, clampf((u - 0.62) / 0.30, 0.0, 1.0))

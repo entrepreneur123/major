@@ -1,5 +1,5 @@
 extends Enemy
-## 분열 조각 — what a 분열체 bursts into: tiny, fast fodder (flinches on every hit, no poise).
+## 막내 — "the youngest", what the 세쌍둥이 burst into: tiny, fast fodder (flinches on every hit, no poise).
 ## Never in a wave plan (EnemyDB min_stage 99): only splitter.gd spawns it, through launch().
 ## Gives no heal orbs (sets Enemy.no_orbs — see the spine patch; without the patch the flag is
 ## simply ignored).
@@ -149,14 +149,10 @@ func stun(sec: float) -> void:
 
 # ======== LOOK ========
 # Everything below is presentation. Figure space: origin at the feet, +x = facing, y down.
-# Line art from the Kit: a small bean with a cowlick and one eye; two red fangs come out for the bite.
+# The youngest of the triplets (tools/fx/foes/f_mite.py): late as ever, out of breath, one tooth. Two short legs go like mad under
+# him, a drop of sweat flies off behind; when he bites, his whole mouth opens, red.
 
-## The outline: the big one's shape in small, with a tuft left standing at the back of its head.
-static var BODY: PackedVector2Array = Kit.drawn(PackedVector2Array([
-	Vector2(0.94, -0.34), Vector2(0.92, -0.08), Vector2(0.5, 0.0), Vector2(-0.56, 0.0), Vector2(-0.98, -0.12),
-	Vector2(-0.9, -0.46), Vector2(-0.66, -0.74), Vector2(-0.46, -1.0), Vector2(-0.18, -0.82), Vector2(0.32, -0.86),
-	Vector2(0.78, -0.64),
-]), 20)
+static var A_BODY := Brush.art(&"foes", &"mite")          # 0 running, 1 biting
 
 ## Per-frame squash & stretch for the moves.
 func _anim(_dt: float) -> void:
@@ -190,19 +186,39 @@ func draw_body() -> void:
 	Kit.begin(self)
 	var live := dying_t < 0.0 and not preview
 	var biting := live and state == &"windup"
-	var bob := absf(sin(G.t * 9.0 + _wob)) * 2.0 if live and (state == &"idle" or state == &"dart") else 0.0
+	var air := live and (state == &"thrown" or state == &"hop")
+	var run := live and (state == &"idle" or state == &"dart") and stun_t <= 0.0
+	var beat := G.t * (30.0 if state == &"dart" else 21.0) + _wob
+	var bob := absf(sin(beat)) * 2.2 if run else 0.0
 	var lean := Kit.recoil(self, 0.35)
+	var rot := 0.0
 	if live and state == &"dart":
 		lean += 0.22                                   # nose down into the dash
 	elif biting:
 		lean -= 0.2 * clampf(st / BITE_WINDUP, 0.0, 1.0)   # rears back before the snap
-	# a small bean with one eye: reads as "a piece of the big one"
-	Kit.blob(self, BODY, Vector2(0.0, -bob), 14.5, 21.0, Kit.breathe(0.05, 6.0), lean)
-	Kit.eye_px(self, Kit.at(0.2, -0.46), 2.5)
-	if not biting or Kit.solid:
-		return
-	# the fangs are the dangerous bit: they come out red while it winds up the bite
-	var out := clampf(st / 0.08, 0.0, 1.0)
-	var root := Kit.at(0.86, -0.36)
-	Ink.taper(self, root, root + Vector2(4.0, 8.0) * out, 4.5, 0.8, Pal.DANGER)
-	Ink.taper(self, root + Vector2(-5.0, 3.0), root + Vector2(-2.0, 10.0 * out + 1.0), 4.5, 0.8, Pal.DANGER)
+	elif live and state == &"thrown":
+		rot = st * 15.0                                # head over heels
+	# legs: a blur of running, kicking in the air, planted for the bite
+	var mid := Vector2(0.0, -12.0)
+	for i in 2:
+		var ph := beat + (PI if i == 1 else 0.0)
+		var hip := Vector2(-4.0 + 8.5 * float(i), -8.0 - bob)
+		var foot := Vector2(hip.x + sin(ph) * 7.0, -maxf(0.0, cos(ph)) * 4.0) if run or air else Vector2(hip.x * 1.5, 0.0)
+		if rot != 0.0:
+			hip = mid + (hip - mid).rotated(rot)
+			foot = mid + (foot - mid).rotated(rot)
+		Kit.leg(self, hip, foot, 3.0 if rot == 0.0 else 0.0, 1.0)
+	var base := Vector2(0.0, -4.5 - bob)
+	if rot != 0.0:
+		base = mid + (base - mid).rotated(rot)
+	Kit.pic(self, A_BODY, 1 if biting else 0, 0, base, Kit.breathe(0.05, 6.0), lean, rot, Pal.DANGER if biting else Kit.shade)
+	if biting:
+		Kit.eyes_on(self, 0.9, -19.0, 7.0, 3.4)
+	else:
+		Kit.eyes_on(self, 3.2, -14.8, 7.2, 3.6, Kit.Eye.WIDE)
+	if run and not Kit.hurt:
+		# a drop of sweat, left behind
+		var u := fposmod(Kit.t * 1.9 + Kit.phase, 1.0)
+		if u < 0.6:
+			var p := Vector2(-17.0 - 14.0 * u, -24.0 - 8.0 * u + 26.0 * u * u)
+			Ink.taper(self, p, p + Vector2(4.5, -2.0), 3.6, 1.0, Kit.line)

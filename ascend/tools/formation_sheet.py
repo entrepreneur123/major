@@ -36,9 +36,12 @@ FAINT = (142, 144, 150)
 RED = (229, 57, 31)
 
 SHORT = {
-    "slime": "슬", "grunt": "졸", "slinger": "투", "charger": "들", "bomber": "자", "shield": "방",
-    "splitter": "분", "mite": "조", "shaman": "주", "sniper": "저", "stalker": "암", "mortar": "포",
-    "bannerman": "기", "brute": "거",
+    "slime": "꿀", "grunt": "냄", "slinger": "돌", "charger": "소", "bomber": "조", "shield": "문",
+    "splitter": "셋", "mite": "막", "shaman": "중", "sniper": "꺽", "stalker": "뒤", "mortar": "포",
+    "bannerman": "응", "brute": "형",
+    "gnat": "앵", "pigeon": "닭", "sneezer": "코", "frog": "메", "roller": "콩", "hen": "꼬", "chick": "삐", "crab": "게",
+    "drummer": "쿵", "thief": "도", "cactus": "건", "roly": "칠", "mole": "땅", "cloud": "구", "squid": "먹", "healer": "약",
+    "pinwheel": "바", "bulb": "전", "sumo": "씨", "train": "기", "eye": "뭘", "monkey": "원", "band": "고",
 }
 RADIUS = {"brute": 40, "splitter": 30, "charger": 26, "mortar": 26, "shield": 24, "bannerman": 24}
 ARRIVE = {"stand": "대기", "drop": "낙하", "sides": "양옆", "left": "왼쪽", "right": "오른쪽", "top": "위", "bottom": "아래"}

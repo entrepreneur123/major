@@ -4,7 +4,8 @@ extends Control
 ## strip, see Cfg.FIELD) and shows what the player needs and nothing else:
 ##   row 1 left    the hero's HP — one thin capsule and a number
 ##   row 1 centre  the round: a small grey "라운드" and its number (stage_label_pos() = where the number is)
-##   row 1 right   pause (two short bars; an 88 px touch target)
+##   row 1 right   the round's time that is left (1:52; the last half minute dark, the last ten seconds red), and
+##                 pause (two short bars; an 88 px touch target)
 ##   row 2         ONE line: a boss's name and thin bar, or — for about two seconds — a new enemy
 ##                 kind's name and how to beat it
 ## NOTHING is written over the fight. A stage start is the "스테이지 N" label itself landing big in
@@ -23,6 +24,9 @@ const HP_H := 14.0             # a thin bar
 const BAR_LINE := 2.5
 const ROUND_FS := 30           # the round's number
 const LOW_HP := 0.3
+const CLOCK_RED := 10          # seconds left from which the clock is red and jumps
+const CLOCK_POP := 0.18
+const CLOCK_GAP := 32.0        # between the clock and the middle of the pause mark
 const STAGE_POP := 1.8         # "스테이지 N" lands this big at a stage start ...
 const STAGE_HELD := 1.4        # ... is held at this size for a moment, then settles to 1
 const STAGE_GAP := 24.0        # ... and stays this far from the HP number and the pause mark while it is big
@@ -56,6 +60,10 @@ var _stage_text: String = UiKit.ROUND_WORD    # "라운드 7": the label as word
 var _num_text: String = ""                    # its number alone, as drawn
 var _stage_w: float = 0.0
 var _word_w: float = 0.0                      # width of the small "라운드" in front of the number
+var _clock: int = -1                          # seconds the round has left, as written (-1 = no fight is on: no clock)
+var _clock_text: String = ""
+var _clock_w: float = 0.0
+var _clock_pop: float = -1.0                  # the last seconds jump as they fall
 var _boss_frac: float = -1.0
 var _boss_name: String = ""
 var _boss_w: float = 0.0
@@ -111,6 +119,8 @@ func reset() -> void:
 	_label_tick = -1.0
 	_hp = -1
 	_stage = -1
+	_clock = -1
+	_clock_pop = -1.0
 	_boss_frac = -1.0
 	_seek_champ = false
 	_champ = null
@@ -211,6 +221,8 @@ func banner(kind: StringName, data: Dictionary) -> void:
 			_big(kind, "클리어", BIG_WORD, 0.6)
 		&"new_enemy":
 			_notes.append({"name": String(data.get("name", "")), "hint": String(data.get("hint", "")), "danger": false})
+		&"late":
+			_notes.append({"name": "%d초 남음" % int(Director.LIMIT_NOTE), "hint": "다 못 잡으면 끝난다", "danger": true})
 		&"frenzy":
 			_notes.append({"name": "광란", "hint": "적이 사나워진다", "danger": true})
 
@@ -287,6 +299,22 @@ func tick(dt: float) -> void:
 		_stage_w = UiKit.tw(_num_text, ROUND_FS, false)
 		_word_w = UiKit.tw(UiKit.ROUND_WORD, UiKit.T_CAP, false)
 		redraw = true
+	var left := -1
+	if G.dir != null and (G.dir.phase == Director.Phase.FIGHT or G.dir.phase == Director.Phase.DEAD and G.dir.timed_out):
+		left = int(ceilf(G.dir.time_left()))
+	if left != _clock:
+		_clock = left
+		redraw = true
+		if left >= 0:
+			_clock_text = "%d:%02d" % [left / 60, left % 60]
+			_clock_w = UiKit.tw(_clock_text, UiKit.T_BODY, false)
+			if left <= CLOCK_RED:
+				_clock_pop = 0.0
+	if _clock_pop >= 0.0:
+		_clock_pop += dt
+		if _clock_pop > CLOCK_POP:
+			_clock_pop = -1.0
+		redraw = true
 	var b := _boss_body()
 	var bf := -1.0
 	# the bar waits for the fight: while a round is opening, the boss's name is the start beat's to show
@@ -339,6 +367,7 @@ func _draw() -> void:
 	_draw_back()
 	_draw_hp()
 	_draw_stage()
+	_draw_clock()
 	_draw_pause()
 	if _boss_frac >= 0.0:
 		if _big_kind != &"boss":
@@ -416,6 +445,21 @@ func _draw_stage() -> void:
 	draw_set_transform(Vector2(cx, _y1 + (s - 1.0) * 12.0), 0.0, Vector2(s, s))
 	UiKit.text_edge(self, -total * 0.5, -UiKit.T_CAP * 0.5 + 2.0, UiKit.ROUND_WORD, UiKit.T_CAP, UiKit.GREY, EDGE, false)
 	UiKit.text_edge(self, -total * 0.5 + _word_w + 10.0, -ROUND_FS * 0.5, _num_text, ROUND_FS, UiKit.INK, EDGE, false)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## The time that is left stands beside the pause mark. It is written once a second, and nothing of it moves until the end is near.
+func _draw_clock() -> void:
+	if _clock < 0:
+		return
+	var red := _clock <= CLOCK_RED
+	var col := Pal.HURT if red else (UiKit.INK if _clock <= int(Director.LIMIT_NOTE) else UiKit.GREY)
+	var right := _x1 - 20.0 - CLOCK_GAP
+	var s := 1.0
+	if _clock_pop >= 0.0:
+		s = 1.0 + 0.3 * (1.0 - UiKit.out(_clock_pop / CLOCK_POP))
+	draw_set_transform(Vector2(right - _clock_w * 0.5, _y1), 0.0, Vector2(s, s))
+	UiKit.text_edge(self, -_clock_w * 0.5, -UiKit.T_BODY * 0.5, _clock_text, UiKit.T_BODY, col, EDGE, false)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
