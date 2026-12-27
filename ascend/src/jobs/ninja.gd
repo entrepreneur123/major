@@ -378,7 +378,7 @@ func _init() -> void:
 	tags = "근접 / 빠름 / 치명타"
 	tagline = "빠르게 베고, 표식을 터뜨린다."
 	glyph = "닌"
-	base_stats = {"max_hp": 82.0, "atk": 8.0, "aspd": 1.15, "move": 280.0, "def": 0.0, "crit": 0.15, "crit_dmg": 1.5}
+	base_stats = {"max_hp": 82.0, "atk": 7.6, "aspd": 1.15, "move": 280.0, "def": 0.0, "crit": 0.15, "crit_dmg": 1.5}
 	skill_label = "그림자 베기"
 	skill_icon = &"ninja_flurry"
 	skill_cd = 8.0

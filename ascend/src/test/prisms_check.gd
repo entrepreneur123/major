@@ -421,9 +421,9 @@ func _t_flash() -> void:
 	_with()
 	_at_wall()
 	e = _foe(Vector2(30, -60))
-	_walk(Vector2.UP, 140.0)
+	_walk(Vector2.UP, 158.0)              # (who starts heavily — the cook, the batter — runs only after the first steps)
 	_go(0.4)
-	_ck("140 px: the cut in ATK", _sum("tag", &"prism_flash", e) / p.atk(), 2.20)
+	_ck("158 px: the cut in ATK", _sum("tag", &"prism_flash", e) / p.atk(), 2.20)
 	# to and fro beside him: the next cuts come as soon as they may
 	p.input_locked = false
 	G.cheat_invincible = true
@@ -492,7 +492,7 @@ func _t_execute() -> void:
 	_ck("and takes the same as a boss", (_deal(champ) / full) if not champ.dead else 0.0, 1.50)
 	_new([])
 	a = _foe(Vector2(0, -90))
-	a.hp = a.max_hp * 0.1
+	a.hp = a.max_hp * 0.2                 # (over the 15 % at which the axe man's own trait fells)
 	_blow([a])
 	_ck("without the card", 1.0 if a.dead else 0.0, 0.0)
 
@@ -688,7 +688,9 @@ func _t_encore() -> void:
 				second += float(r.amt)
 			else:
 				first += float(r.amt)
-	_ck("the job's own skill, whole cast: share", second / maxf(first, 0.01), 1.50, 0.03)
+	# (the medic's bottle weakens whom it hits: the second one finds them so)
+	var soft := 1.0 + preload("res://src/jobs/medic.gd").DOSE_VULN if p.job.id == &"medic" else 1.0
+	_ck("the job's own skill, whole cast: share", second / maxf(first, 0.01), 1.50 * soft, 0.03)
 
 
 func _t_bounce() -> void:
@@ -716,7 +718,7 @@ func _t_bounce() -> void:
 	_ck("300 apart: too far", _n("tag", &"prism_bounce"), 0)
 	_with()
 	_fight(6.0, 5, false)
-	_go(0.5)
+	_go(0.9)                              # (a disc still in the air comes down and hops)
 	var hit := {}
 	for r in log_:
 		if r.src == &"basic":
@@ -964,24 +966,32 @@ func _t_drain() -> void:
 	_ck("without the card", p.hp / p.max_hp, 0.50, 0.002)
 
 
+## Time passes, and the medic does not mend himself in it (his own trait would hide what the card takes).
+func _uncared(sec: float) -> void:
+	for i in int(round(sec / DT)):
+		if p.job.id == &"medic":
+			p.job.set(&"_lost", 0.0)
+		_go(DT)
+
+
 func _t_tab() -> void:
 	_new([])
 	var base := _hurt(0.2)
 	_with()
 	_ck("at once", _hurt(0.2) / base, 0.50)
-	_go(2.5)
+	_uncared(2.5)
 	_ck("2.5 s later", 1.0 - p.hp / p.max_hp, base * 0.75, 0.003)
-	_go(2.6)
+	_uncared(2.6)
 	_ck("5.1 s later: all of it", 1.0 - p.hp / p.max_hp, base, 0.002)
 	_with()
 	_hurt(0.2)
 	_blow([_foe(Vector2(0, -90), 0.5)])
-	_go(5.2)
+	_uncared(5.2)
 	_ck("one fell: half of the rest is struck off", 1.0 - p.hp / p.max_hp, base * 0.75, 0.003)
 	_with()
 	p.hp = p.max_hp * 0.12
 	_hurt(0.2)
-	_go(5.2)
+	_uncared(5.2)
 	_ck("the debt never kills", 1.0 if not p.dead and p.hp > 0.0 else 0.0, 1.0)
 
 
