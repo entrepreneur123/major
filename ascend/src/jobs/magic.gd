@@ -752,13 +752,15 @@ func _card_hit(i: int, e: Enemy, at: Vector2) -> void:
 	_fx_card_hit(e, d, f, times > 1.0)
 	G.world.hit_one(e, h)
 	if h.stun > 0.0:
-		_hold(e, h.stun)
+		if e.stun_t > 0.0:                 # (a big one that will not be stopped just now has no card over it)
+			_hold(e, h.stun)
 		if has_trait(&"heart"):
 			var o := p.world.nearest_enemy(e.position, TR_HEART_R, e)
 			if o != null:
 				var sec := _heart_time(o, times)
 				o.stun(sec)
-				_hold(o, sec)
+				if o.stun_t > 0.0:
+					_hold(o, sec)
 	if f == Look.CLUB or (f == Look.FOUR and n == 0):
 		_club(at.lerp(e.position, 0.5), CLUB_MULT * times, who if who != &"" or f == Look.CLUB else &"trait:magic:four")
 

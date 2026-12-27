@@ -148,7 +148,8 @@ func freeze(e: Enemy, sec: float) -> void:
 	e.set_meta(M_FROZEN, G.t + t)
 	e.set_meta(M_THAW, G.t + t + THAW_GRACE)
 	e.add_vuln(&"mage_ice", FREEZE_VULN, t)
-	_fx_freeze(e)
+	if e.stun_t > 0.0:                   # (a big one that will not be stopped just now stands in no ice)
+		_fx_freeze(e)
 
 
 ## A body died: if it was frozen it shatters, a beat later, on the bodies round where it stood (never
