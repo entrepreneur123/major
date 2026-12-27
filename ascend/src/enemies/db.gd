@@ -74,6 +74,9 @@ const DATA := {
 const BOSS_ORDER: Array[StringName] = [&"boss_ogre", &"boss_yaksha", &"boss_shaman"]
 const AFFIXES: Array[StringName] = [&"swift", &"steel", &"split", &"volatile"]
 
+## What a kind leaves behind or hatches (its own script calls it into the world).
+const BRINGS: Dictionary = {&"splitter": &"mite", &"hen": &"chick"}
+
 static var _cache: Dictionary = {}
 
 
@@ -119,6 +122,11 @@ static func create(kind: StringName) -> Enemy:
 	if not DATA.has(kind):
 		push_error("EnemyDB: unknown enemy '%s'" % kind)
 		return null
+	var scr := _script(kind)
+	return scr.new() as Enemy if scr != null else null
+
+
+static func _script(kind: StringName) -> GDScript:
 	var path: String = DATA[kind].script
 	if not _cache.has(path):
 		if not ResourceLoader.exists(path):
@@ -129,8 +137,33 @@ static func create(kind: StringName) -> Enemy:
 			push_error("EnemyDB: script for '%s' failed to load" % kind)
 			return null
 		_cache[path] = loaded
-	var scr: GDScript = _cache[path]
-	return scr.new() as Enemy
+	return _cache[path]
+
+
+## Reading a kind's script takes long enough to be seen (some 40 ms on a computer), so it is done where nobody sees it:
+## one of them while a page stands still (Ui), and all that a stage brings before it begins (read_all).
+static func known(kind: StringName) -> bool:
+	return DATA.has(kind) and _cache.has(DATA[kind].script)
+
+
+## Reads one that is not known yet, those of the chosen land first, in the order they come. False = there is none left.
+static func warm(land: int) -> bool:
+	for list: Array in [Formations.debuts(land).keys(), DATA.keys()]:
+		for kind: StringName in list:
+			if not known(kind) and exists(kind):
+				_script(kind)
+				return true
+	return false
+
+
+## Everybody a stage brings, and whom they bring along: nothing is read in the middle of the fight.
+static func read_all(form: Dictionary) -> void:
+	_script(Land.LIST[Land.cur - 1].first)               # (what a splitting elite falls apart into)
+	for w: Dictionary in form.get("waves", []):
+		for u: Dictionary in w.units:
+			for kind: StringName in [u.kind, BRINGS.get(u.kind, &"")]:
+				if kind != &"" and not known(kind) and exists(kind):
+					_script(kind)
 
 
 ## A detached enemy node for UI previews ("새로운 적" banner, bestiary): it draws its body in an

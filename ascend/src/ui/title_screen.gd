@@ -167,7 +167,7 @@ func _goal_line() -> String:
 		return "%s 열기 · %s %d / %d%s" % [Land.label(n + 1), count, jobs.size(), Land.GATE_JOBS, "" if who.is_empty() else " (%s)" % ", ".join(who)]
 	if not Save.land_done(n):
 		return "%s %d까지 깨면 %s %d부터 시작할 수 있다" % [UiKit.ROUND_WORD, Land.STAGES, UiKit.ROUND_WORD, Land.SKIP]
-	return "%s %d / %d" % [count, jobs.size(), JobDB.playable().size()]
+	return ""                                     # (nothing left to ask for)
 
 
 func layout() -> void:
@@ -361,7 +361,7 @@ func _draw() -> void:
 		if over != "" and _saved_fits and t >= _b_go.born:
 			UiKit.text(self, _saved_at.x, _saved_at.y, over, UiKit.T_CAP, UiKit.TEXT2, false, UiKit.C)
 		if _saved != "" and not _saved_fits:       # a short screen: whose run it is stands under the name
-			UiKit.text(self, _name_at.x, ly + LINE_H * (2.0 if _best != "" else 1.0), _saved, UiKit.T_CAP, UiKit.TEXT2, false, UiKit.C)
+			UiKit.text(self, _name_at.x, ly + LINE_H * (2.0 if _best != "" else 1.0), "저장된 진행 · " + _saved, UiKit.T_CAP, UiKit.TEXT2, false, UiKit.C)
 		if _note != "" and not _saved_fits:
 			UiKit.text(self, _goal_at.x, _goal_at.y, _note, UiKit.T_CAP, UiKit.TEXT2, false, UiKit.C)
 		elif t >= _b_lands[0].born:

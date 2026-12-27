@@ -115,11 +115,12 @@ static func known(id: StringName) -> bool:
 
 
 ## Loads one that is not loaded yet. (UIRoot asks for it while a page stands still, so that nobody waits for the first cards.)
-static func warm() -> void:
+static func warm() -> bool:
 	for id in PLAYABLE:
 		if not _protos.has(id):
 			proto(id)
-			return
+			return true
+	return false
 
 
 static func name_of(id: StringName) -> String:

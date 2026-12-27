@@ -57,7 +57,8 @@ var _grid_top: float = 0.0
 var _kinds: Array[StringName] = []
 var _where: Dictionary = {}            # kind -> Vector2i(land, stage) it is met on first
 var _seen: Array[bool] = []
-var _figs: Array[Enemy] = []           # a preview per kind (null while it is not met)
+var _figs: Array[Enemy] = []           # a preview per kind (null while it is not met, or not read yet)
+var _due: Array[int] = []              # those met whose figure is still to come (indices into _kinds)
 var _jobs: Array[StringName] = []
 var _tiles: Array[Rect2] = []          # the list's tiles (enemy or job tab)
 var _tile_name_w: PackedFloat32Array = PackedFloat32Array()
@@ -107,7 +108,9 @@ func setup(tab: int = ENEMY) -> void:
 		_count_seen += 1 if met else 0
 		var at := _at_first(kind)
 		_max = Vector3(maxf(_max.x, at.x), maxf(_max.y, at.y), maxf(_max.z, float(d2.speed)))
-		_figs.append(_make_fig(kind, _figs.size()) if met else null)
+		_figs.append(_make_fig(kind, _figs.size()) if met and EnemyDB.known(kind) else null)
+		if met and _figs[-1] == null:
+			_due.append(_figs.size() - 1)
 	_jobs = JobDB.playable()
 	for u: Dictionary in JobDB.UPCOMING:
 		_extra.append({"name": String(u.name), "rarity": int(u.rarity), "note": "준비 중"})
@@ -196,8 +199,21 @@ func _count_cards() -> void:
 	_refilter()
 
 
+## The same for the enemies' figures; the page he looks at first.
+func _add_fig() -> void:
+	var n := 0
+	for i in _due.size():
+		if _due[i] >= _first and _due[i] < _first + _per:
+			n = i
+			break
+	var at: int = _due.pop_at(n)
+	_figs[at] = _make_fig(_kinds[at], at)
+
+
 ## All of them now (the test tools).
 func fill() -> void:
+	while not _due.is_empty():
+		_add_fig()
 	while not _wait.is_empty():
 		_add_job()
 	_count_cards()
@@ -495,17 +511,24 @@ func opened() -> void:
 
 
 func _open_page(i: int) -> void:
-	if i < 0 and _page >= 0:
-		_lpage[_tab] = _page / maxi(_per, 1)    # back on the list page that holds what was just read
+	var from := _page
 	_page = i
 	layout()
+	if i < 0 and from >= 0 and _lpage[_tab] != from / maxi(_per, 1):       # back on the list page that holds what was just read
+		_lpage[_tab] = from / maxi(_per, 1)
+		layout()
 	touch_anim(0.3)
 
 
 func tick(dt: float) -> void:
 	var miss := Brush.missed
 	super.tick(dt)
-	if not _wait.is_empty() and t > UiKit.DUR_IN + 0.1 and Engine.get_process_frames() % 2 == 0:
+	if not _due.is_empty() and t > 0.05 and Engine.get_process_frames() % 2 == 0 and (_tab == ENEMY or _wait.is_empty()):
+		_add_fig()
+		if _page < 0 and _tab == ENEMY:
+			layout()
+		touch_anim(0.05)
+	elif not _wait.is_empty() and t > UiKit.DUR_IN + 0.1 and Engine.get_process_frames() % 2 == 0:
 		_add_job()
 		_count_cards()
 		if _page < 0 and _tab != ENEMY:

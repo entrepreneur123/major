@@ -38,8 +38,8 @@ const LIST: Array[Dictionary] = [
 	},
 	{
 		"name": "동물 대탈출", "book": "res://src/stages/land2.gd", "first": &"gnat",
-		"hp": [[1, 1.25], [18, 3.8], [30, 6.2], [50, 9.5]],
-		"dmg": [[1, 0.9], [18, 2.3], [30, 3.1], [50, 4.5]],
+		"hp": [[1, 1.25], [18, 3.8], [30, 6.2], [40, 8.4], [50, 11.0]],
+		"dmg": [[1, 0.9], [18, 2.3], [30, 3.1], [40, 3.9], [50, 4.9]],
 		"heat": [[1, 3], [12, 14], [30, 22], [50, 28]],
 		"tempo": 1.0, "speed": 1.0, "slots": 0,
 	},
@@ -81,7 +81,11 @@ static func label(n: int) -> String:
 
 ## What a run did for land `n`, now that `jobs` jobs count for it: "랜드 2 열림", "랜드 2까지 직업 2 / 3".
 static func gate_line(n: int, jobs: int) -> String:
-	return "%s 열림" % label(n) if jobs >= GATE_JOBS else "%s까지 직업 %d / %d" % [label(n), jobs, GATE_JOBS]
+	return "%s%s %s" % [label(n), "" if jobs >= GATE_JOBS else "까지", gate_word(jobs)]
+
+
+static func gate_word(jobs: int) -> String:
+	return "열림" if jobs >= GATE_JOBS else "직업 %d / %d" % [jobs, GATE_JOBS]
 
 
 static func name_of(n: int) -> String:

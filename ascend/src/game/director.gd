@@ -41,6 +41,7 @@ extends RefCounted
 ##   G.ui.banner(kind: StringName, data: Dictionary)
 ##        &"wave"      {wave, waves}                 wave `wave` of `waves` arrives
 ##        &"frenzy"    {}
+##        &"land"      {name, hint, open}         what the next land still asks for, or that it is open
 ##        (&"stage", &"boss", &"new_enemy" and &"clear" are no longer sent: RoundShow stages those.
 ##         boss_ref / champ_ref is still the body to hang a boss bar on.)
 ##   G.ui.toast(text) / G.ui.open_result(stats: Dictionary) / G.ui.on_run_start()
@@ -878,6 +879,7 @@ func _intro() -> void:
 	champ_ref = null
 	_real_boss = is_boss_stage and EnemyDB.exists(EnemyDB.boss_for(stage))
 	form = _load_form()
+	EnemyDB.read_all(form)
 	waves = 1 if _real_boss else (form.waves as Array).size()
 	_round_combo = 0
 	_fin_stage = -1
@@ -1374,8 +1376,8 @@ func _note_progress() -> void:
 		won = true
 		Save.clear_run()                  # there is no stage after this one to come back to
 		Save.flush()                      # (the disk was full when the win was to be stored: the run's file has just made room)
-	elif now > had and now <= Land.GATE_JOBS and Land.made(Land.cur + 1) and G.ui != null and G.ui.has_method("toast"):
-		G.ui.toast(Land.gate_line(Land.cur + 1, now))
+	elif now > had and now <= Land.GATE_JOBS and Land.made(Land.cur + 1) and G.ui != null and G.ui.has_method("banner"):
+		G.ui.banner(&"land", {"name": Land.label(Land.cur + 1), "hint": Land.gate_word(now), "open": now >= Land.GATE_JOBS})
 
 
 ## A touch during the clear beat: the mark leaves, the hero leaps home now (if he has to) and the next

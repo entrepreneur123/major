@@ -281,6 +281,7 @@ static func unpack(dir: Director, f: Dictionary) -> bool:
 	if bosses != (1 if real else 0):
 		return false
 	dir.form = form
+	EnemyDB.read_all(form)
 	dir.waves = waves
 	dir.wave = wave
 	dir.phase = Director.Phase.FIGHT

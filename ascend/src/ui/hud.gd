@@ -223,6 +223,11 @@ func banner(kind: StringName, data: Dictionary) -> void:
 			_notes.append({"name": String(data.get("name", "")), "hint": String(data.get("hint", "")), "danger": false})
 		&"late":
 			_notes.append({"name": "%d초 남음" % int(Director.LIMIT_NOTE), "hint": "다 못 잡으면 끝난다", "danger": true})
+		&"land":
+			if bool(data.get("open", false)):
+				_big(kind, "%s %s" % [data.name, data.hint], BIG_WORD, 1.2)      # (gone before the next leader's hair is there)
+			else:
+				_notes.append({"name": String(data.name), "hint": String(data.hint), "danger": false})
 		&"frenzy":
 			_notes.append({"name": "광란", "hint": "적이 사나워진다", "danger": true})
 

@@ -157,6 +157,7 @@ func playing() -> bool:
 # --- screens -----------------------------------------------------------------------------------------------
 
 func show_screen(s: UiScreen) -> void:
+	_rests = false                       # (who opens a page over the home page has said already whether the world stands)
 	close_screen()
 	screen = s
 	if G.dir != null and G.dir.phase == Director.Phase.AUGMENT:
@@ -173,6 +174,10 @@ func show_screen(s: UiScreen) -> void:
 
 
 func close_screen() -> void:
+	if _rests:
+		G.world.paused = false
+	_rests = false
+	_at_home = false
 	if screen != null:
 		screen.queue_free()
 		screen = null
@@ -207,6 +212,7 @@ func open_title() -> void:
 	_show_play_ui(false)
 	s.call("setup")
 	show_screen(s)
+	_at_home = true
 
 
 ## A NEW run (a saved run is replaced), in the land chosen on the home screen unless `land` says another. `from`: 1,
@@ -398,9 +404,26 @@ func on_focus_lost() -> void:
 
 # --- frame ------------------------------------------------------------------------------------------------------
 
-## False in test runs that must not be slowed (headless, --fast): see _process.
 var _warm_at: float = 0.0
+var _warm_job: bool = false
+var _at_home: bool = false
+var _rests: bool = false               # the figure on the home page stands still while the jobs are read
+## False in test runs that must not be slowed (headless, --fast): see _process.
 var _lazy_ok: bool = DisplayServer.get_name() != "headless" and G.fast <= 1
+
+
+## The script of a job or an enemy takes long enough to read to be seen: one of them at a time, a few times a second. On the home
+## page the figure moves under the buttons, so he rests meanwhile, and only the jobs are read there (the first cards show five).
+func _warm() -> void:
+	if _at_home:
+		_rests = JobDB.warm()
+		G.world.paused = _rests
+		_warm_at = G.rt + (0.04 if _rests else 0.5)
+		return
+	_warm_job = not _warm_job
+	var land := Save.land if G.dir == null or G.dir.phase == Director.Phase.IDLE else Land.cur
+	var more := JobDB.warm() or EnemyDB.warm(land) if _warm_job else EnemyDB.warm(land) or JobDB.warm()
+	_warm_at = G.rt + (0.2 if more else 1e9)
 
 
 func _process(delta: float) -> void:
@@ -431,10 +454,9 @@ func _process(delta: float) -> void:
 	var still := screen != null and _lazy_ok
 	if OS.low_processor_usage_mode != still:
 		OS.low_processor_usage_mode = still
-	# ... and while it stands still nobody sees a frame that takes long: one of the jobs is loaded, a few times a second
-	if screen != null and not screen.live and screen.t > screen.anim_until + 0.4 and G.rt >= _warm_at:
-		JobDB.warm()
-		_warm_at = G.rt + 0.2
+	# ... and while it stands still nobody sees a frame that takes long
+	if screen != null and not screen.live and screen.over == null and screen.t > screen.anim_until + 0.4 and G.rt >= _warm_at:
+		_warm()
 	if Pad.take(&"pause", 0.3):
 		on_back()
 	var play_ui := hud != null and hud.visible

@@ -284,7 +284,7 @@ static func stages() -> Array:
 		# 30 — boss slot, the gate to the next land: a ball park. The hero stands at home plate, the old ace on the mound, three
 		#      pots for bases, three pigeons in the outfield. Then the balls roll, the bench comes in, and at the end the crowd.
 		S("왕년의 에이스 — 던진 공이 돌아올 때까지가 네 차례다", [
-			W(STAND, champ(MONKEY, 0, -200, &"swift", "왕년의 에이스", {"hp_mul": 5.4}) + pair(CACTUS, 205, -190, {"wake": NEAR, "hold": 10.0}) + at(CACTUS, 0, -325, {"wake": NEAR, "hold": 10.0})
+			W(STAND, champ(MONKEY, 0, -172, &"swift", "왕년의 에이스", {"hp_mul": 5.4}) + pair(CACTUS, 205, -190, {"wake": NEAR, "hold": 10.0}) + at(CACTUS, 0, -325, {"wake": NEAR, "hold": 10.0})
 				+ pair(PIGEON, 190, -370) + at(PIGEON, 0, -414), {"left": 3, "time": 24.0}),
 			W(SIDES, at(ROLLER, -232, -120) + at(ROLLER, 232, 60) + at(GNAT, -235, -30) + at(GNAT, 235, -120) + at(GNAT, 235, -40), {"left": 2, "time": 16.0}),
 			W(TOP, at(MONKEY, 0, -395) + at(CRAB, 0, -280) + row(GNAT, 4, -190, 100), {"left": 2, "time": 18.0}),

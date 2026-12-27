@@ -304,7 +304,7 @@ static func stages() -> Array:
 		#      down between them. Asks: far away before he slams, back in while he is stuck. Nothing that follows needs watching
 		#      for long.
 		S("형님 오셨습니까 — 내려찍기 전에 멀리, 박혀 있을 때 쳐라", [
-			W(STAND, champ(BRUTE, 0, -238, &"", "큰형님", {"hp_mul": 4.0, "size": 1.2}) + pair(GRUNT, 100, -388) + pair(GRUNT, 135, -308) + pair(GRUNT, 170, -228) + pair(GRUNT, 205, -148) + pair(GRUNT, 240, -68), {"left": 4, "time": 24.0}),
+			W(STAND, champ(BRUTE, 0, -214, &"", "큰형님", {"hp_mul": 4.0, "size": 1.2}) + pair(GRUNT, 100, -388) + pair(GRUNT, 135, -308) + pair(GRUNT, 170, -228) + pair(GRUNT, 205, -148) + pair(GRUNT, 240, -68), {"left": 4, "time": 24.0}),
 			W(SIDES, pair(SLINGER, 240, -330) + pair(ROLY, 230, -60), {"left": 3, "time": 14.0}),
 			W(TOP, at(HEALER, 0, -395) + pair(SHIELD, 110, -220) + pair(SLIME, 215, -300), {"left": 3, "time": 14.0}),
 			W(SIDES, pair(STALKER, 235, -160) + pair(BOMBER, 235, 60), {"left": 3, "time": 12.0}),
@@ -511,7 +511,7 @@ static func stages() -> Array:
 		#      under it the big brother's big brother. Then the whole street in its turn, a wrestler and a train among
 		#      them, and at the very end three of the first blades he ever met, grown up.
 		S("큰형님의 큰형님 — 온 골목이 모였다, 한 놈씩 끝까지", [
-			W(STAND, champ(BRUTE, 0, -225, &"", "큰형님의 큰형님", {"hp_mul": 4.8, "size": 1.3}) + pair(GRUNT, 235, -385) + at(ROLY, 0, -410) + pair(GRUNT, 118, -305) + pair(SLIME, 60, -358) + pair(DRUMMER, 225, -195) + row(SLIME, 5, -75, 105), {"left": 4, "time": 26.0}),
+			W(STAND, champ(BRUTE, 0, -195, &"", "큰형님의 큰형님", {"hp_mul": 4.8, "size": 1.3}) + pair(GRUNT, 235, -385) + at(ROLY, 0, -410) + pair(GRUNT, 118, -305) + pair(SLIME, 60, -358) + pair(DRUMMER, 225, -195) + row(SLIME, 5, -75, 105), {"left": 4, "time": 26.0}),
 			W(SIDES, pair(BAND, 235, -60) + pair(SLINGER, 240, -340), {"left": 3, "time": 16.0}),
 			W(TOP, at(HEALER, 0, -395) + at(BANNER, 0, -270) + row(GRUNT, 3, -180, 130), {"left": 3, "time": 16.0}),
 			W(SIDES, at(STALKER, -235, -150, {"elite": &"swift"}) + at(STALKER, 235, -150) + pair(BOMBER, 235, 30), {"left": 3, "time": 14.0}),
