@@ -368,7 +368,7 @@ func _init() -> void:
 	id = &"hacker"
 	name = "해커"
 	title = "컴퓨터 박사"
-	tags = "원거리 / 감염 / 여럿"
+	tags = "원거리 / 바이러스 / 여럿"
 	tagline = "바이러스를 옮기고, 한꺼번에 꺼 버린다."
 	glyph = "해"
 	base_stats = {"max_hp": 84.0, "atk": 9.5, "aspd": 1.0, "move": 250.0, "def": 0.0, "crit": 0.05, "crit_dmg": 1.5}

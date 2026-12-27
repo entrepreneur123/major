@@ -429,7 +429,7 @@ func _init() -> void:
 	id = &"axe"
 	name = "집행자"
 	title = "큰 도끼로 끝내기"
-	tags = "근접 / 광역 / 느림"
+	tags = "근접 / 넓게 / 느림"
 	tagline = "느리지만 넓게 찍고, 약해진 적은 바로 끝낸다."
 	glyph = "집"
 	base_stats = {"max_hp": 140.0, "atk": 10.0, "aspd": 0.92, "move": 240.0, "def": 0.20, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}

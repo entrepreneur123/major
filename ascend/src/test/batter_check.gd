@@ -129,6 +129,16 @@ func _swat() -> void:
 	shell()
 	await run(1.6)
 	check("swat", "a falling shell", 1.0, dealt(&"batter_back", true))
+	# one that is about to burst is left alone: its blast would hurt him all the same
+	for late: bool in [false, true]:
+		fresh()
+		hold_hero = true
+		post(HOME + Vector2(270.0, 0.0))
+		shell()
+		await run(1.15 - 0.46 * 0.36 - (0.06 if late else 0.24))
+		await swing(0)
+		await run(0.5)
+		check("swat", "a shell %s before it lands" % ("0.06 s" if late else "0.24 s"), 0.0 if late else 1.0, dealt(&"batter_back", true))
 
 
 func _homer() -> void:
@@ -142,16 +152,21 @@ func _homer() -> void:
 	await finish()
 	check("homer", "a blow afterwards", full, struck())
 	check("homer", "the swing", 4.0, dealt(&"batter_hr", true))
-	for what: String in ["ordinary", "elite", "boss"]:
+	for what: String in ["ordinary", "elite", "champion", "boss"]:
 		fresh()
 		p.position = Vector2(-200.0, 120.0)
 		var e := dummy(p.position + Vector2(90.0, 0.0), &"grunt", 0.0)
 		e.is_elite = what == "elite"
+		e.is_champ = what == "champion"
 		e.is_boss = what == "boss"
 		await cast()
 		var x0 := e.position.x
-		await run(1.3)
-		check("homer", "%s: px it flies" % what, {"ordinary": 260.0, "elite": 87.0, "boss": 0.0}[what], e.position.x - x0, 0.12)
+		var off := 0.0
+		for i in 80:
+			await run(0.016)
+			off = maxf(off, e.stun_t)
+		check("homer", "%s: px it flies" % what, {"ordinary": 260.0, "elite": 87.0, "champion": 87.0, "boss": 0.0}[what], e.position.x - x0, 0.12)
+		check("homer", "%s: seconds off its feet" % what, {"ordinary": 0.7, "elite": 0.233, "champion": 0.233, "boss": 0.0}[what], off, 0.08)
 	fresh()
 	p.position = Vector2(-200.0, 120.0)
 	dummy(p.position + Vector2(100.0, 0.0), &"grunt", 0.0)

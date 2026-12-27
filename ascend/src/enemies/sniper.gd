@@ -2,15 +2,16 @@ extends Enemy
 ## 저격수 (sniper) — "the red line". Thin and tall with one very long rifle. Tests: DODGE ON A CUE.
 ##
 ## Loop: stands 420-620 px from the hero, above / below them when there is room (portrait view)
-##   AIM     a thin strip (26 px) from the sniper to the arena edge TRACKS the hero for 0.9 s,
-##   LOCK    then freezes for 0.35 s (the line brightens, three rising beeps),
+##   AIM     a thin strip (20 px) from the sniper to the arena edge TRACKS the hero for 0.9 s,
+##   LOCK    then freezes for 0.65 s (the line brightens, three rising beeps),
 ##   FIRE    an instant piercing shot along the strip (heavy),
-##   RELOAD  2.2 s: it only drifts slowly to a new angle. This is the punish window.
+##   RELOAD  2.8 s: it only drifts slowly to a new angle. This is the punish window.
 ## The aim cannot be flinched away (poise); killing or stunning the sniper cancels the shot.
 ## With the hero inside 160 px it never aims: it backs away at 120 px/s, so reaching it shuts it down.
 ## Loaded and not its turn, it keeps sliding round the hero for an angle of its own (never on a friend's
-## line of fire: Enemy.spread_lane). From round 4 the line LEADS a walking hero when it locks (aim_lead,
-## at most LEAD x the 0.35 s lock): the cue means "change direction", not "keep going".
+## line of fire: Enemy.spread_lane). The line stops where he IS, and there is time to see it stop (about
+## 0.3 s) and step off it: walking on across it is always enough. Only 하드 and 챌린지 throw it a little ahead
+## of a walking hero (LEAD), still short of where walking on takes him. `--tool=dodge_probe` measures it.
 
 const R_MIN := 420.0
 const R_MAX := 620.0
@@ -20,11 +21,11 @@ const AIM_MAX := 660.0           # it never starts to aim from further away than
 const FLEE_R := 160.0
 const FLEE_SPEED := 120.0
 const TRACK := 0.9
-const LOCK := 0.35
-const STRIP_W := 26.0
+const LOCK := 0.65
+const STRIP_W := 20.0
 const SHOT_KNOCK := 90.0
-const RELOAD := 2.2              # x Tune.tempo
-const LEAD := 0.9               # share of the lock the line is thrown ahead of a walking hero (x smart())
+const RELOAD := 2.8              # x Tune.tempo
+const LEAD: Array[float] = [0.0, 0.08, 0.14]   # by Mode: seconds the line is thrown ahead of a walking hero (x smart())
 const RELOAD_WALK := 0.55        # speed multiplier while reloading ("repositions slowly")
 const RECOIL := 0.3              # rooted after the shot
 const BEEPS := 3
@@ -94,7 +95,7 @@ func _start_aim() -> void:
 	_tele = warn_strip(position, _aim, _aim_len, STRIP_W, TRACK + LOCK, dmg, {
 		"track_mode": 2, "track": TRACK, "heavy": true, "knock": SHOT_KNOCK, "then": _fired,
 	})
-	# whatever shortened the wind-up (신속 affix), the LOCK stays a full 0.35 s
+	# whatever shortened the wind-up (신속 affix), the LOCK stays whole
 	_tele.track_until = maxf(_tele.dur - LOCK, 0.0)
 	_locked = false
 	_beeps = 0
@@ -202,7 +203,7 @@ func _reposition(dt: float, mult: float) -> void:
 
 
 func aim_lead() -> float:
-	return LOCK * LEAD * smart()
+	return LEAD[Mode.cur] * smart()
 
 
 func plan(c: Telegraph) -> bool:

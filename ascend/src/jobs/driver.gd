@@ -407,7 +407,7 @@ func _init() -> void:
 	id = &"driver"
 	name = "드라이버"
 	title = "달리는 싸움꾼"
-	tags = "근접 / 기동 / 돌진"
+	tags = "근접 / 빠름 / 돌진"
 	tagline = "달릴수록 빨라지고, 빠를수록 세진다."
 	glyph = "드"
 	base_stats = {"max_hp": 120.0, "atk": 10.5, "aspd": 0.95, "move": 262.0, "def": 0.13, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
