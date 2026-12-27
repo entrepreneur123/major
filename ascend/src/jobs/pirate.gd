@@ -567,7 +567,7 @@ func run_pose(_p: Player, out: PackedFloat32Array, phase: float) -> void:
 
 
 func card_lines() -> Array[String]:
-	return ["평타: 칼로 세 번 베고 총을 쏜다. 화약이 묻는다", "특성 · 이어 터지기: 쓰러진 적이 터지고, 옆 적도 이어서 터진다", "스킬 · 화약통 폭파: 넓게 420%, 띄운다. 쿨 9초"]
+	return ["평타: 칼로 세 번 베고 총을 쏜다. 화약이 묻는다", "특성 · 이어 터지기: 쓰러진 적이 터지고, 옆으로 이어진다", "스킬 · 화약통 폭파: 넓게 420%, 띄운다. 쿨 9초"]
 
 
 func awaken_lines() -> Array[String]:

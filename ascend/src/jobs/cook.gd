@@ -552,7 +552,7 @@ static func _level(out: PackedFloat32Array, more: float) -> void:
 
 
 func card_lines() -> Array[String]:
-	return ["평타: 두 번 치고, 내려찍어 기절시킨다", "특성 · 달군 팬: 6번 맞히면 4초간 평타 +15%, 불붙인다", "스킬 · 볶기: 앞의 적을 모두 던져 올린다 380%"]
+	return ["평타: 두 번 치고, 내려찍어 기절시킨다", "특성 · 달군 팬: 6번 맞히면 4초 평타 +15%, 불붙인다", "스킬 · 볶기: 앞의 적을 모두 던져 올린다 380%"]
 
 
 func awaken_lines() -> Array[String]:

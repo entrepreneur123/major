@@ -599,7 +599,7 @@ func run_pose(p: Player, out: PackedFloat32Array, phase: float) -> void:
 
 
 func card_lines() -> Array[String]:
-	return ["평타: 찍고, 넓게 휘두르고, 땅을 내려친다", "특성 · 처형: 체력 15% 이하면 쓰러지고 다음 평타 +30%", "스킬 · 내려찍기: 둥글게 380%, 처형하면 4초 빨리 찬다"]
+	return ["평타: 찍고, 넓게 휘두르고, 땅을 내려친다", "특성 · 처형: 체력 15% 이하면 처형, 다음 평타 +30%", "스킬 · 내려찍기: 둥글게 380%, 처형하면 4초 빨리 찬다"]
 
 
 func awaken_lines() -> Array[String]:
