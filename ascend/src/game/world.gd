@@ -437,7 +437,7 @@ func _tick_enemies(dt: float) -> void:
 			if e.affix == &"split":
 				for k in 3:
 					spawn_enemy(Land.LIST[Land.cur - 1].first, e.position + Vector2(40, 0).rotated(k * TAU / 3.0), {"instant": true})
-			elif e.affix == &"volatile":
+			elif e.affix == &"volatile" and director.phase != Director.Phase.CLEAR:      # (the stage is won: nobody left to blow up)
 				hazard_circle(e.position, 90.0, 0.8, e.dmg, {"heavy": true, "knock": 90.0})
 			enemies.remove_at(i)
 			e.queue_free()
@@ -498,8 +498,17 @@ func clear_all(with_fx: bool = false) -> void:
 	_timers.clear()
 	_last_token_at = -99.0
 	_graze_at = -9.0                # (a new run starts the clock at 0 again)
+	_pool_next = 0.0
 	_bid_open = -1
 	_cand.owner = null
+
+
+## What the enemies have left on the floor goes: puddles, shockwaves on their way, warnings that have not gone off.
+func clear_floor() -> void:
+	pools.clear()
+	rings.clear()
+	for t in telegraphs:
+		t.cancel()
 
 
 func clear_enemy_projectiles() -> void:

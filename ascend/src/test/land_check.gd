@@ -198,6 +198,13 @@ func _save() -> void:
 	_yes("save", "nonsense in the file: numbers kept in their bounds, a land that is not there is not chosen", s.land == 1 and s.job_reached(1, &"chain") == 50 and s.job_reached(1, &"mage") == 0 and s.reached(2) == 0)
 	_yes("save", "a job the game does not have opens nothing", s.gate_jobs(1) == [&"chain"])
 	s.free()
+	# one value of the wrong kind costs that value and nothing else
+	for bad: String in ["[settings]\n\nsound=[1]\nbtn_scale=#1\nland=[2]\n", "[settings]\n\nsound=false\n\n[land2]\n\njobs={3: 4, \"mage\": [30]}\ndone=\"yes\"\n"]:
+		_put(Save.PATH, bad + "\n[land1]\n\njobs={\"chain\": 30, \"mage\": &\"x\"}\ndone=true\n\n[codex]\n\nenemies={\"slime\": true}\n")
+		s = _again()
+		_yes("save", "a value of the wrong kind does not cost the rest of the account", s.land == 1 and s.job_reached(1, &"chain") == 30 and s.job_reached(1, &"mage") == 0
+			and s.land_done(1) and not s.land_done(2) and s.enemy_seen(&"slime") and is_equal_approx(s.btn_scale, 1.0))
+		s.free()
 	# the account and the run of 0.9 / 0.10
 	_put(Save.PATH, "[settings]\n\nsound=false\nmode=1\n\n[best]\n\nstage={\"0\": 44, \"1\": 12}\n\n[codex]\n\nenemies={\"slime\": true}\n")
 	_put(Save.RUN_PATH, "[run]\n\ndata={\"v\": 2, \"mode\": 1, \"seed\": 5, \"stage\": 64, \"picks\": [\"job:chain\"], \"pick_stage\": [1], \"hand\": [], \"picked\": true, \"rerolls\": 0, \"hp\": 0.5, \"time\": 9.0, \"kills\": 3, \"combo\": 4, \"job\": \"chain\", \"fight\": {\"foes\": [1, 2]}}\n")
@@ -254,13 +261,11 @@ func _from13() -> void:
 		await _phase(Director.Phase.AUGMENT)
 		if _p.job != null and _p.job.id != &"novice":
 			var before := [_d.stage, _d.picks.size(), _d.rerolls_left, _ids(_d._hand)]
-			var cards_up: bool = G.ui.screen != null and G.ui.screen.has_method("_reroll")
-			for i in 60:                        # the back key: there is no pause button on a card screen
+			_yes("from13", "the bar says 13 between the cards too", G.ui.hud == null or String(G.ui.hud.get(&"_stage_text")).ends_with(str(Land.SKIP)))
+			for i in 60:                        # the back key: there is no pause button on a card screen, nor on the awakening's page
 				await get_tree().process_frame
-				if _d.phase == Director.Phase.AUGMENT and cards_up:
+				if _d.phase == Director.Phase.AUGMENT:
 					G.ui.on_back()
-			if not cards_up:
-				G.ui.save_and_quit()            # (the awakening's own page: there the back key goes on, and the fight has a pause button)
 			_yes("from13", "the back key leaves card screen %d for the home screen" % (k + 1), _d.phase == Director.Phase.IDLE and G.ui.screen != null and Save.has_run())
 			var s := _again()
 			_yes("from13", "left at screen %d of %d: the run is on the disk" % [k + 1, cards], s.has_run() and int(s.run.from) == Land.SKIP and int(s.run.stage) == before[0])
@@ -356,6 +361,14 @@ func _end() -> void:
 		await _fight()
 		_d.save_on_leave()                  # (a run begun in the middle by the test tools has stored nothing yet)
 		_yes(id, "the last stage, a run is stored", _d.stage == Land.STAGES and Save.has_run() and int(Save.run.land) == n)
+		_yes(id, "they are as clever as this land makes them", is_equal_approx(_w.heat, Land.heat_at(Land.STAGES, n)))
+		var plain: Enemy = null
+		for e: Enemy in _w.enemies:
+			if not e.dead and not e.is_elite and not e.is_champ and (plain == null or e.max_hp < plain.max_hp):
+				plain = e
+		var row: Dictionary = EnemyDB.DATA[plain.kind]
+		_yes(id, "... and as strong (%s: health %.1f, damage %.2f)" % [plain.kind, plain.max_hp, plain.dmg], absf(plain.max_hp - float(row.hp) * Land.hp_at(Land.STAGES, n) * Tune.hp) < 0.6
+			and absf(plain.dmg - float(row.dmg) * Land.dmg_at(Land.STAGES, n) * Tune.dmg) < 0.05)
 		_win_round()
 		await _phase(Director.Phase.CLEAR)
 		_yes(id, "won: the land is finished at once, also if the app is closed now", Save.land_done(n) and _d.won and not Save.has_run())
@@ -370,6 +383,7 @@ func _end() -> void:
 		G.ui.restart()
 		await _fight()
 		_yes(id, "again: the same land", Land.cur == n and _d.from_stage == 1 and not _d.won)
+	await _won_is_won()
 	Save.land = 1
 	_title()
 	_d.start_job = &"mage"
@@ -379,3 +393,56 @@ func _end() -> void:
 	G.ui.restart()
 	await _fight()
 	_yes("end", "again: from 13 again, whatever the home screen shows", Land.cur == 2 and _d.stage == Land.SKIP and _d.from_stage == Land.SKIP)
+
+
+## Once the last enemy is down nothing he left behind may take the win back: he blows up beside the hero, his shockwave is on its way, a
+## warning is about to go off, and the hero has 1 health.
+func _won_is_won() -> void:
+	for n: int in [4, Land.STAGES]:
+		var id := "end/won%d" % n
+		Land.set_cur(1)
+		_title()
+		_d.start_job = &"archer"             # (not the knight: his shield would catch the blow)
+		_d.start_stage = n
+		_d.start_run()
+		await _fight()
+		G.cheat_invincible = false
+		_p.hp = 1.0
+		_p.shield = 0.0
+		_p.invuln_until = 0.0
+		var last: Enemy = null
+		for e: Enemy in _w.enemies:
+			if not e.dead:
+				last = e
+		_win_round_but(last)
+		last.affix = &"volatile"
+		last.position = _p.position + Vector2(0.0, -50.0)
+		_w.hazard_circle(_p.position, 120.0, 0.36, 50.0)      # (both before he leaps home: in the air he cannot be hit anyway)
+		_w.hazard_ring(_p.position + Vector2(0.0, -150.0), 420.0, 600.0, 50.0)
+		_w.hazard_pool(_p.position, 90.0, 20.0, 50.0)
+		last.die(null)
+		await _phase(Director.Phase.CLEAR)
+		var t := G.rt
+		if n < Land.STAGES:
+			while _d.stage == n and not _p.dead and G.rt - t < 20.0:
+				await get_tree().process_frame
+			await _fight()
+			_yes(id, "the next stage opens on the same hero", _d.stage == n + 1 and not _p.dead and _p.hp >= 1.0)
+		else:
+			await _phase(Director.Phase.DEAD)
+			await get_tree().process_frame
+			var page: Object = G.ui.screen
+			t = G.rt
+			while G.rt - t < Director.RESULT_AT + 1.2:
+				await get_tree().process_frame
+			_yes(id, "the hero stands, and the page is opened once", _d.won and not _p.dead and page != null and G.ui.screen == page)
+		G.cheat_invincible = true
+
+
+func _win_round_but(one: Enemy) -> void:
+	_d.wave = _d.waves
+	for i in 3:
+		for e: Enemy in _w.enemies.duplicate():
+			if e != one and not e.dead:
+				e.affix = &""
+				e.die(null)

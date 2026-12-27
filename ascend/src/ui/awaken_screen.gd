@@ -83,8 +83,11 @@ func key(code: int) -> void:
 
 
 func back() -> bool:
-	if t >= lock_until:
-		_go()
+	if t >= lock_until and not _leaving:
+		if G.dir != null and G.dir.before_first_fight():
+			ui.save_and_quit()            # (as on the card screens before it: no fight has begun, and the run waits at this page)
+		else:
+			_go()
 	return true
 
 

@@ -256,7 +256,7 @@ def legend(d, ox, oy, data, width):
     y += 40 * SS
     d.text((ox, y), "적 (등장 스테이지)", font=F_LEGB, fill=INK)
     y += 26 * SS
-    order = sorted((k for k in kinds if kinds[k]["debut"] < 90), key=lambda k: kinds[k]["debut"])
+    order = sorted((k for k in kinds if 0 < kinds[k]["debut"] < 90), key=lambda k: kinds[k]["debut"])
     for k in order:
         role = kinds[k]["role"]
         shape = "square" if role == "ranged" else ("diamond" if role == "special" else "circle")

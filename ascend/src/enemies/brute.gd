@@ -62,7 +62,7 @@ func setup() -> void:
 	_look_setup()
 
 
-## The spec wants no elite brutes. The wave plans never ask for one (it is not in ELITE_KINDS); this
+## The spec wants no elite brutes. The books never ask for one; this
 ## undoes World._make_elite if something else does (`--only=brute,elite`, a future affix source).
 func _never_elite() -> void:
 	if not is_elite:

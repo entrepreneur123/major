@@ -612,8 +612,9 @@ static func export_data(land: int = Land.cur) -> Dictionary:
 		var f := warmup(land) if n == 0 else stage(n, land)
 		var debut: Array = []
 		if n > 0:
-			for k: StringName in EnemyDB.introduced(n):
-				debut.append(String(k))
+			for k: StringName in debuts(land):
+				if int(debuts(land)[k]) == n:
+					debut.append(String(k))
 		var waves: Array = []
 		var f_waves: Array = f.waves
 		for w: Dictionary in f_waves:
@@ -630,7 +631,7 @@ static func export_data(land: int = Land.cur) -> Dictionary:
 			waves.append({"arrive": String(w.arrive), "left": int(w.left), "time": float(w.time), "units": units})
 		stages.append({
 			"stage": n, "idea": f.idea, "boss": bool(f.boss), "round": Cfg.ROUND_LABEL.get(Cfg.round_for(n), "") if n > 0 else "",
-			"debut": debut, "total": total(f), "peak": peak(f), "hp_scale": EnemyDB.hp_scale(maxi(n, 1)), "dmg_scale": EnemyDB.dmg_scale(maxi(n, 1)), "waves": waves,
+			"debut": debut, "total": total(f), "peak": peak(f), "hp_scale": Land.hp_at(maxi(n, 1), land) * Tune.hp, "dmg_scale": Land.dmg_at(maxi(n, 1), land) * Tune.dmg, "waves": waves,
 		})
 	return {
 		# "court" is the whole screen now; "arena" = where feet may stand, "field" = the keep-clear rect

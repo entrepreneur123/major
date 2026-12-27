@@ -7,10 +7,9 @@ extends RefCounted
 ## Stage 1 opens with the founder's sketch: the bare figure at the bottom, four weak blobs in the top
 ## half (one on top, three in a row). Beat them bare-handed, THEN the job choice, then stage 1 proper.
 ## Every stage is the same one-screen court. What stands where is src/stages/formations.gd — the same
-## every run. Stages 3, 6, 9 ... are boss slots: the real boss when its script exists
-## (EnemyDB.boss_for), until then the elite formation the table gives for that stage.
-## Past the last designed stage (18) the table loops from stage 7 on with more elites, and
-## EnemyDB's HP / damage curves steepen: that is where a run is meant to end.
+## every run of a land (src/game/land.gd). Every fifth stage (Cfg.BOSS_EVERY) is a boss slot: the real boss
+## when its script exists (EnemyDB.boss_for), until then the leader the land's book gives for that stage.
+## Stage 50 (Land.STAGES) is the last one: clearing it wins the run and finishes the land.
 ##
 ## HOW A ROUND STARTS AND ENDS (the picture and its clock are src/game/round_show.gd; the flow is here):
 ##   THE FACE-OFF   the round opens with wave 1 standing at its posts in the top half and the hero on
@@ -46,8 +45,8 @@ extends RefCounted
 ##         boss_ref / champ_ref is still the body to hang a boss bar on.)
 ##   G.ui.toast(text) / G.ui.open_result(stats: Dictionary) / G.ui.on_run_start()
 ##
-## MODE (src/game/mode.gd): the heal after a round, the rerolls of a run and the moment a round turns
-## frantic come from Land; enemy numbers are scaled where they are made (EnemyDB, World, Enemy).
+## LAND (src/game/land.gd): the rerolls of a run and the moment a stage turns frantic come from there; enemy
+## numbers are scaled where they are made (EnemyDB, World, Enemy).
 ##
 ## SAVE / RESUME (Save.run, see src/game/save.gd): the run is checkpointed whenever a round opens — its
 ## cards on the table (_open_round), its pick made (_on_pick), or a round without cards about to stand
@@ -117,7 +116,7 @@ var stage: int = 0
 var phase: int = Phase.IDLE
 var wave: int = 0                     # 1-based index of the newest wave on the floor (0 = none yet)
 var waves: int = 0
-var is_boss_stage: bool = false       # a boss SLOT (3, 6, 9 ...), fought as a real boss or as an elite formation
+var is_boss_stage: bool = false       # a boss SLOT (every fifth), fought as a real boss or as an elite formation
 var boss_ref: Enemy = null            # the real boss (a boss script exists), else null
 var champ_ref: Enemy = null           # the champion of a boss-slot elite formation, else null (check is_instance_valid)
 var stage_time: float = 0.0
@@ -1094,10 +1093,11 @@ func tick(dt: float) -> void:
 			if phase == Phase.FIGHT:
 				_tick_limit(dt)
 		Phase.CLEAR:
+			world.player.invuln_until = maxf(world.player.invuln_until, G.t + 0.1)      # won is won: nothing takes it back
 			if _phase_t >= _clear_at and not _leaping:
 				if won:
 					phase = Phase.DEAD        # the run is over, and it was won: its page comes up at once
-					_dead_t = RESULT_AT
+					_dead_t = RESULT_AT + 1.0      # (past the moment a fall opens it)
 					_show_result()
 				else:
 					_begin_stage(stage + 1)
@@ -1318,14 +1318,15 @@ func _stage_clear() -> void:
 	_midline_armed = false
 	world.collect_orbs()
 	world.clear_enemy_projectiles()
-	world.pools.clear()                 # (nothing on the floor outlives them)
+	world.clear_floor()                 # (nothing they left on the floor outlives them)
+	p.invuln_until = maxf(p.invuln_until, G.t + 0.1)      # (and what lands in this very step: see Phase.CLEAR in tick())
 	p.emit1(&"stage_clear", stage)
 	if round_show != null:
 		var home := p.position
 		if _wants_home():
 			home = _home_spot()
 		round_show.clear({
-			"stage": stage, "boss": was_boss, "time": stage_time, "combo": _round_combo, "heal": 0,
+			"stage": stage, "boss": was_boss, "time": stage_time, "combo": _round_combo,
 			"hero": p.position, "home": home, "kill": _kill_at if _fin_stage == stage else p.position, "life": CLEAR_MARK,
 		})
 	Sfx.play(&"stage_clear")
@@ -1342,6 +1343,7 @@ func _note_progress() -> void:
 	if stage >= Land.STAGES:
 		won = true
 		Save.clear_run()                  # there is no stage after this one to come back to
+		Save.flush()                      # (the disk was full when the win was to be stored: the run's file has just made room)
 	elif now > had and now <= Land.GATE_JOBS and Land.made(Land.cur + 1) and G.ui != null and G.ui.has_method("toast"):
 		G.ui.toast(Land.gate_line(Land.cur + 1, now))
 

@@ -79,17 +79,19 @@ func _ready() -> void:
 			break
 		cf = null
 	if cf != null:
-		sound = cf.get_value("settings", "sound", true)
-		haptic = cf.get_value("settings", "haptic", true)
-		reduce_fx = cf.get_value("settings", "reduce_fx", false)
-		btn_scale = clampf(float(cf.get_value("settings", "btn_scale", 1.0)), 0.85, 1.15)
-		saver = cf.get_value("settings", "saver", false)
+		# (every value is asked for its kind first: one that is not what it should be must not cost the rest of the account)
+		sound = _flag(cf.get_value("settings", "sound", true), true)
+		haptic = _flag(cf.get_value("settings", "haptic", true), true)
+		reduce_fx = _flag(cf.get_value("settings", "reduce_fx", false), false)
+		btn_scale = clampf(_num(cf.get_value("settings", "btn_scale", 1.0), 1.0), 0.85, 1.15)
+		saver = _flag(cf.get_value("settings", "saver", false), false)
 		for n in range(1, Land.COUNT + 1):
 			var jobs := _dict(cf.get_value("land%d" % n, "jobs", {}))
 			for id: Variant in jobs:
-				(lands[n - 1].jobs as Dictionary)[String(id)] = clampi(int(jobs[id]), 0, Land.STAGES)
-			lands[n - 1].done = bool(cf.get_value("land%d" % n, "done", false))
-		land = int(cf.get_value("settings", "land", 1))
+				if id is String or id is StringName:
+					(lands[n - 1].jobs as Dictionary)[String(id)] = clampi(int(_num(jobs[id], 0.0)), 0, Land.STAGES)
+			lands[n - 1].done = _flag(cf.get_value("land%d" % n, "done", false), false)
+		land = int(_num(cf.get_value("settings", "land", 1), 1.0))
 		hints = _dict(cf.get_value("hints", "seen", {}))
 		seen_enemies = _dict(cf.get_value("codex", "enemies", {}))
 		seen_jobs = _dict(cf.get_value("codex", "jobs", {}))
@@ -120,6 +122,14 @@ func apply_fps() -> void:
 
 static func _dict(v: Variant) -> Dictionary:
 	return (v as Dictionary) if v is Dictionary else {}
+
+
+static func _num(v: Variant, other: float) -> float:
+	return float(v) if v is int or v is float else other
+
+
+static func _flag(v: Variant, other: bool) -> bool:
+	return bool(v) if v is bool else other
 
 
 ## Test runs never touch the player's files, nor does a run that only pretends to own skins (`--savetest` lets them
@@ -332,6 +342,8 @@ func _load_run() -> void:
 		d["stage"] = mini(int(d.stage), Land.STAGES)
 	if not Land.made(int(d.get("land", 0))) or int(d.stage) > Land.STAGES:
 		return
+	if not (d.get("fight", {}) is Dictionary):
+		d["fight"] = {}                   # the stage opens from its start
 	run = d
 
 

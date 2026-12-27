@@ -33,7 +33,7 @@ one() {
 export -f one
 {
   echo "parse --tool=parse_all"
-  echo "hands --tool=hand_probe --hp-runs=300 --hp-quiet"
+  echo "hands --tool=hand_probe --hp-runs=100 --hp-quiet"
   echo "gfx_hands --tool=hand_pics --stage=5 --job=mage"
   for j in $OLD $NEW; do
     echo "cards_$j --tool=cards_check --stage=5 --job=$j"

@@ -36,7 +36,7 @@ func _ready() -> void:
 	await get_tree().process_frame
 	var dir: Director = G.dir
 	var runs := int(G.args.get("hp-runs", "8"))
-	var to := int(G.args.get("hp-to", "25"))
+	var to := int(G.args.get("hp-to", str(Land.STAGES)))
 	var job := String(G.args.get("job", ""))
 	var quiet: bool = G.args.has("hp-quiet")
 	var seen := {}                    # kind -> {card id without its tier: times dealt}
@@ -64,6 +64,7 @@ func _ready() -> void:
 				p.refresh_stats()
 				line += " %d:각성" % stage
 				continue
+			dir.stage = stage             # (some cards are only dealt from a stage on)
 			var hand := dir.deck.hand(kind, stage, p)
 			var ids: Array[String] = []
 			for c: Dictionary in hand:
@@ -72,6 +73,9 @@ func _ready() -> void:
 					bad += 1
 					print("HAND_BAD twice in one hand: %s" % id)
 				ids.append(id)
+				if id.get_slice(":", 1) in ["ranged", "shots"] and stage < Formations.first_far(Land.cur):
+					bad += 1
+					print("HAND_BAD stage %d: %s before anybody shoots" % [stage, id])
 				var k := String(c.kind)
 				if not seen.has(k):
 					seen[k] = {}
@@ -105,7 +109,9 @@ func _ready() -> void:
 		var counts: Array = seen[k2].values()
 		counts.sort()
 		print("HAND_SUM %s: %d different cards dealt, each %d to %d times" % [k2, counts.size(), counts[0], counts[-1]])
-	if runs >= 200 and (seen.get("prism", {}) as Dictionary).size() != PRISMS:
+	if runs >= 60 and (seen.get("stat", {}) as Dictionary).size() != Deck.cards().size():
+		print("HAND_BAD only %d of %d ordinary cards were ever dealt" % [(seen.get("stat", {}) as Dictionary).size(), Deck.cards().size()])
+	if runs >= 60 and (seen.get("prism", {}) as Dictionary).size() != PRISMS:
 		print("HAND_BAD only %d prisms were ever dealt" % (seen.get("prism", {}) as Dictionary).size())
 	print("HAND_SUM pool: ordinary %d, prism %d" % [Deck.cards().size(), Prisms.LIST.size()])
 	get_tree().quit()

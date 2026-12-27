@@ -291,7 +291,7 @@ func tick(dt: float) -> void:
 		if absf(sh - _shield_frac) > 0.002:
 			_shield_frac = sh
 			redraw = true
-	var st := G.dir.stage if G.dir != null else 0
+	var st := G.dir.shown_stage() if G.dir != null else 0
 	if st != _stage:
 		_stage = st
 		_num_text = str(maxi(1, st))

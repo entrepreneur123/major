@@ -1,8 +1,8 @@
 class_name EnemyDB
 ## Enemy registry + the stage scaling curve. One row per enemy; the script implements its AI.
 ##   hp / dmg / speed   stage-1 values (hp × hp_scale(stage), dmg × dmg_scale(stage))
-##   min_stage          the stage it DEBUTS on (src/stages/formations.gd never uses it earlier; the
-##                      "새로운 적" banner fires on exactly this stage)
+##   min_stage          99 = never placed by hand. Else only the order they were made in: WHERE a kind stands and when it is
+##                      first met is the lands' books' (src/stages/land1.gd ..., read by Formations.debuts)
 ##   hint               one short line: how to beat it (shown once, on its debut)
 ##   more               one more line, on its codex page only
 ##   role               how it behaves in a FORMATION once the wave's opening beat is over:
@@ -14,9 +14,7 @@ class_name EnemyDB
 ##   ranged / charge    which attack-director slot its windups take
 ##   weight / cap       legacy (the old random wave generator); weight 0 = never placed by hand either
 ##
-## THE ROSTER: 1 slime · 2 grunt · 3 gnat · 4 slinger · 5 charger · 6 pigeon · 7 bomber, sneezer · 8 shield, frog · 9 roller ·
-##   10 splitter, hen · 11 shaman, crab · 12 drummer · 13 sniper, thief · 14 stalker, cactus · 15 roly · 16 mortar, mole ·
-##   17 bannerman, cloud · 18 brute · 19 squid, healer · 20 pinwheel, bulb · 21 sumo · 22 train · 23 eye, monkey · 24 band.
+## THE ROSTER, land by land, is in the books.
 ##   (mite and chick are never placed: they come out of a splitter and a hen's eggs)
 ##   made    what it leaves the picture as (Fx.pop): &"soft" wet · &"hard" it breaks · &"rag" torn strips · &"big" lumps
 ##   marks   what its warnings carry inside, by shape (Telegraph.Mark): &"circle", &"fan", &"lane"
@@ -25,14 +23,14 @@ class_name EnemyDB
 ## Names: what somebody would shout when they see it. Hints: one short line, what to DO.
 
 const DATA := {
-	# --- rounds 1-6: the first ones, one idea each ---
+	# --- the first ones, one idea each ---
 	&"slime": {"name": "꿀렁이", "hint": "뛰어오르기 전에 바닥 원에서 나가라", "script": "res://src/enemies/slime.gd", "hp": 16.0, "dmg": 4.0, "speed": 110.0, "min_stage": 1, "weight": 2.0, "cap": 99, "role": &"front", "made": &"soft", "marks": {&"circle": &"splash"}},
 	&"grunt": {"name": "냄비머리", "hint": "칼을 치켜들면 한 걸음 물러나라", "script": "res://src/enemies/grunt.gd", "hp": 28.0, "dmg": 7.0, "speed": 125.0, "min_stage": 2, "weight": 5.0, "cap": 99, "role": &"front", "made": &"hard", "top": -392.0},
 	&"gnat": {"name": "앵앵이", "hint": "침을 겨누고 멈칫할 때 옆으로 비켜라", "script": "res://src/enemies/gnat.gd", "hp": 8.0, "dmg": 3.0, "speed": 170.0, "min_stage": 3, "weight": 2.0, "cap": 99, "role": &"front", "made": &"soft", "marks": {&"lane": &"dashes"}},
 	&"slinger": {"name": "돌팔이", "hint": "조준선이 굳으면 가던 방향을 꺾어라", "script": "res://src/enemies/slinger.gd", "hp": 20.0, "dmg": 6.0, "speed": 100.0, "min_stage": 4, "weight": 3.0, "cap": 3, "role": &"ranged", "made": &"rag", "ranged": true, "leash": 120.0, "marks": {&"lane": &"dashes"}},
 	&"charger": {"name": "뿔났소", "hint": "붉은 길에서 비켜서고, 미끄러질 때 친다", "script": "res://src/enemies/charger.gd", "hp": 44.0, "dmg": 12.0, "speed": 95.0, "min_stage": 5, "weight": 2.0, "cap": 2, "role": &"special", "made": &"hard", "charge": true, "marks": {&"lane": &"chevrons"}},
 	&"pigeon": {"name": "닭둘기", "hint": "날아오면 옆으로 피하고, 내려앉아 헐떡일 때 친다", "script": "res://src/enemies/pigeon.gd", "hp": 30.0, "dmg": 6.0, "speed": 120.0, "min_stage": 6, "weight": 2.0, "cap": 3, "role": &"special", "made": &"rag"},
-	# --- rounds 7-12 ---
+	# --- made next ---
 	&"bomber": {"name": "조마조마", "hint": "심지가 타면 물러나라. 폭발은 적도 삼킨다", "script": "res://src/enemies/bomber.gd", "hp": 16.0, "dmg": 14.0, "speed": 165.0, "min_stage": 7, "weight": 2.0, "cap": 3, "role": &"front", "made": &"hard", "marks": {&"circle": &"ticks"}},
 	&"sneezer": {"name": "코찔찔이", "hint": "숨을 들이마시면 뒤로 돌아가라. 재채기에 날아간다", "script": "res://src/enemies/sneezer.gd", "hp": 38.0, "dmg": 5.0, "speed": 90.0, "min_stage": 7, "weight": 2.0, "cap": 3, "role": &"front", "made": &"soft"},
 	&"shield": {"name": "문단속", "hint": "정면은 막힌다. 등 뒤로 돌거나 스킬로 깨라", "script": "res://src/enemies/shield.gd", "hp": 56.0, "dmg": 10.0, "speed": 80.0, "min_stage": 8, "weight": 1.5, "cap": 2, "role": &"front", "made": &"hard", "marks": {&"fan": &"wall"}},
@@ -45,7 +43,7 @@ const DATA := {
 	&"shaman": {"name": "중얼중얼", "hint": "발밑에 원이 뜨면 멈추지 마라. 먼저 잡아라", "script": "res://src/enemies/shaman.gd", "hp": 32.0, "dmg": 8.0, "speed": 80.0, "min_stage": 11, "weight": 1.5, "cap": 2, "role": &"ranged", "made": &"rag", "ranged": true, "leash": 70.0, "top": -398.0, "marks": {&"circle": &"curse"}},
 	&"crab": {"name": "옆집꽃게", "hint": "양옆이 위험하다. 위나 아래에서 쳐라", "script": "res://src/enemies/crab.gd", "hp": 52.0, "dmg": 10.0, "speed": 120.0, "min_stage": 11, "weight": 1.5, "cap": 3, "role": &"front", "made": &"hard", "top": -408.0, "tall": 1.35, "marks": {&"lane": &"dashes"}},
 	&"drummer": {"name": "윗집쿵쾅이", "hint": "한 번 울리면 나갔다가, 바로 안으로 들어와라", "script": "res://src/enemies/drummer.gd", "hp": 62.0, "dmg": 9.0, "speed": 75.0, "min_stage": 12, "weight": 1.2, "cap": 2, "role": &"front", "made": &"big", "marks": {&"circle": &"rim"}},
-	# --- rounds 13-18 ---
+	# --- made third ---
 	&"sniper": {"name": "꺽다리", "hint": "붉은 선이 멈추면 선 밖으로 비켜라", "script": "res://src/enemies/sniper.gd", "hp": 24.0, "dmg": 15.0, "speed": 95.0, "min_stage": 13, "weight": 1.2, "cap": 2, "role": &"ranged", "made": &"rag", "ranged": true, "leash": 90.0, "top": -275.0, "tall": 1.45, "marks": {&"lane": &"sight"}},
 	&"thief": {"name": "좀도둑", "hint": "스킬을 훔쳐 달아난다. 잡으면 돌려받는다", "script": "res://src/enemies/thief.gd", "hp": 34.0, "dmg": 3.0, "speed": 185.0, "min_stage": 13, "weight": 1.2, "cap": 2, "role": &"special", "made": &"rag"},
 	&"stalker": {"name": "뒤통수", "hint": "사라지면 등 뒤다. 멈추지 말고 달려라", "script": "res://src/enemies/stalker.gd", "hp": 36.0, "dmg": 9.0, "speed": 150.0, "min_stage": 14, "weight": 1.2, "cap": 2, "role": &"special", "made": &"rag", "marks": {&"fan": &"cut"}},
@@ -56,7 +54,7 @@ const DATA := {
 	&"bannerman": {"name": "응원단장", "hint": "깃발 곁의 적은 빨라지고 버틴다. 단장부터", "script": "res://src/enemies/bannerman.gd", "hp": 58.0, "dmg": 8.0, "speed": 95.0, "min_stage": 17, "weight": 0.8, "cap": 1, "role": &"front", "made": &"rag", "top": -270.0, "tall": 2.20, "marks": {&"fan": &"spine"}},
 	&"cloud": {"name": "심술구름", "hint": "벼락은 서 있던 자리에 친다. 한쪽으로 쭉 걸어라", "script": "res://src/enemies/cloud.gd", "hp": 34.0, "dmg": 8.0, "speed": 70.0, "min_stage": 17, "weight": 1.2, "cap": 2, "role": &"ranged", "made": &"soft", "ranged": true, "leash": 160.0, "marks": {&"circle": &"target"}},
 	&"brute": {"name": "큰형님", "hint": "내려찍으면 멀리 달아나라. 충격파가 퍼진다", "more": "밀리지 않고 버틴다. 기절도 절반만 한다", "script": "res://src/enemies/brute.gd", "hp": 150.0, "dmg": 16.0, "speed": 70.0, "min_stage": 18, "weight": 0.6, "cap": 1, "role": &"front", "made": &"big", "top": -262.0, "marks": {&"circle": &"rim", &"fan": &"twin"}},
-	# --- rounds 19-24 ---
+	# --- made last ---
 	&"squid": {"name": "먹통문어", "hint": "먹물이 고인 곳은 밟지 마라", "script": "res://src/enemies/squid.gd", "hp": 40.0, "dmg": 8.0, "speed": 75.0, "min_stage": 19, "weight": 1.2, "cap": 2, "role": &"ranged", "made": &"soft", "ranged": true, "leash": 110.0, "marks": {&"circle": &"splash"}},
 	&"healer": {"name": "약장수", "hint": "다친 적을 고쳐 준다. 제일 먼저 잡아라", "script": "res://src/enemies/healer.gd", "hp": 36.0, "dmg": 5.0, "speed": 120.0, "min_stage": 19, "weight": 1.0, "cap": 1, "role": &"ranged", "made": &"rag", "ranged": true, "leash": 200.0, "top": -402.0, "tall": 1.32},
 	&"pinwheel": {"name": "바람개비", "hint": "십자가 돌아간다. 빈칸에서 빈칸으로", "script": "res://src/enemies/pinwheel.gd", "hp": 54.0, "dmg": 10.0, "speed": 80.0, "min_stage": 20, "weight": 1.2, "cap": 2, "role": &"front", "made": &"rag"},
@@ -74,7 +72,6 @@ const DATA := {
 }
 
 const BOSS_ORDER: Array[StringName] = [&"boss_ogre", &"boss_yaksha", &"boss_shaman"]
-const ELITE_KINDS: Array[StringName] = [&"grunt", &"slinger", &"charger", &"shield", &"shaman", &"splitter", &"stalker", &"crab", &"drummer", &"roly", &"frog", &"cactus", &"sumo"]
 const AFFIXES: Array[StringName] = [&"swift", &"steel", &"split", &"volatile"]
 
 static var _cache: Dictionary = {}
