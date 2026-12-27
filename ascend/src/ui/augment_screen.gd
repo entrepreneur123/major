@@ -147,6 +147,7 @@ var _hero_accent: Color = UiKit.INK
 var _any_fig: bool = false
 var _sheet: StatSheet.Block = null       # the hero's numbers and picks, above the hand
 var _sheet_on: bool = false
+var _books: Dictionary = {}              # the books of drawings the hand needs (keys)
 
 
 func setup(info: Dictionary, on_pick: Callable) -> void:
@@ -175,6 +176,9 @@ func setup(info: Dictionary, on_pick: Callable) -> void:
 
 
 func _take_hand(hand: Array) -> void:
+	_books = books_of(hand)
+	if int(_info.get("round", Cfg.Round.NONE)) != Cfg.Round.JOB:       # (of five jobs only the one he taps is wanted: _select)
+		Brush.fetch(_books.keys())
 	for old in _cards:
 		if old.cell != null:
 			old.cell.queue_free()
@@ -245,6 +249,37 @@ func _take_hand(hand: Array) -> void:
 		_cards.append(c)
 
 
+## The books of drawings the pictures of a hand lie in, as the keys of a dictionary.
+static func books_of(hand: Array) -> Dictionary:
+	var out := {}
+	for raw: Variant in hand:
+		if not (raw is Dictionary):
+			continue
+		var d: Dictionary = raw
+		var job_id: StringName = d.get("job_id", &"")
+		match String(d.get("kind", "")):
+			"job":
+				if job_id != &"":
+					out[job_id] = true
+			"awaken":
+				out[job_id] = true
+				var form := String(d.get("form", ""))
+				if form != "" and Brush.book(StringName("%s_%s" % [job_id, form])) != null:
+					out[StringName("%s_%s" % [job_id, form])] = true
+			_:
+				CardArt.books(CardArt.id_of(d), out)
+	return out
+
+
+## Whether the pictures of what he owns can stand on the same page as the hand: all of them together must have a place
+## among the held ones. (The mage's three forms bring three books of their own.)
+static func tiles_fit(hand_books: Dictionary, items: Array[StatSheet.Item]) -> bool:
+	var all := hand_books.duplicate()
+	for it in items:
+		it.books(all)
+	return all.size() < Brush.SLOTS
+
+
 ## The job's basic combo as plain clips, for the selected job card's figure (read the first time the
 ## card is selected). Job.basic() only describes an action, so it is asked of a job nobody has
 ## equipped; steps that are posed by a function of the live player are skipped.
@@ -306,8 +341,11 @@ func layout() -> void:
 	var sheet_h := 0.0
 	if _sheet != null:
 		var want_h := 150.0 if not jobs else 220.0
+		var rows_of: Array[int] = [1, 0]
+		if not tiles_fit(_books, _sheet.items):
+			rows_of = [0]
 		for form: int in [StatSheet.FULL, StatSheet.COMPACT]:
-			for rows: int in [1, 0]:
+			for rows in rows_of:
 				var need := _sheet.height(form, rows) + SHEET_GAP
 				var floor_h := want_h if form == StatSheet.FULL else CARD_H_TIGHT
 				if not _sheet_on and (avail - need - CARD_GAP * (n - 1)) / n >= floor_h:
@@ -349,7 +387,7 @@ func layout() -> void:
 			c.cell.size = Vector2(c.side, c.side)
 			var fp := (c.cell as FigCell).paint
 			fp.size = c.cell.size
-			fp.fs = c.side / 150.0
+			fp.fs = c.side / (172.0 if c.kind == "awaken" else 150.0)      # (an awakened hat is taller, and it may burn)
 	_aim_dive()
 	_place_cards()
 
@@ -416,6 +454,8 @@ func _select(i: int) -> void:
 	var c := _cards[i]
 	if c.fig and not c.combo_read:
 		_load_combo(c)
+	if c.kind == "job" and c.job != null:
+		Brush.fetch([c.job.id])
 	c.sel_t = t
 	c.clip_i = 0
 	c.clip_t = -0.12                      # a beat before the first swing

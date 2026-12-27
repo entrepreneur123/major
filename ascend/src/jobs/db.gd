@@ -4,8 +4,8 @@ class_name JobDB
 ## ADDING A JOB takes its own files and one line in each table below, nothing else:
 ##   src/jobs/<id>.gd       the rules (extends Job; `var accent: Color` says its colour)
 ##   src/jobs/<id>_look.gd  what the figure wears and holds
-##   src/jobs/<id>_art.gd   its pictures: static func icons() adds the skill buttons to SkillIcons,
-##                          static func cards() the pictures of its augments to CardArt
+##   tools/fx/kit/k_<id>.py its pictures (skill buttons ic_*, job-only cards t_*, legacies l_*), drawn into the
+##                          job's own book by tools/gen_fx.py; SkillIcons.JOB_OF names the skill buttons
 
 const PATHS := {
 	&"novice": "res://src/jobs/novice.gd",
@@ -71,18 +71,6 @@ const UPCOMING: Array[Dictionary] = [
 
 static func exists(id: StringName) -> bool:
 	return PATHS.has(id) and ResourceLoader.exists(PATHS[id])
-
-
-## The scripts that draw the jobs' own pictures (<id>_art.gd), for SkillIcons and CardArt.
-static func art_scripts() -> Array[GDScript]:
-	var out: Array[GDScript] = []
-	for id: StringName in PATHS:
-		var path := String(PATHS[id]).trim_suffix(".gd") + "_art.gd"
-		if ResourceLoader.exists(path):
-			var scr := load(path) as GDScript
-			if scr != null:
-				out.append(scr)
-	return out
 
 
 static func create(id: StringName) -> Job:

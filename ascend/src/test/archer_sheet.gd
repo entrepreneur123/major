@@ -154,7 +154,7 @@ class Board extends Node2D:
 				var y: float = [90.0, 200.0, 274.0][r]
 				Ink.disc(self, Vector2(x, y), rad + 3.0, Pal.DARK)
 				Ink.disc(self, Vector2(x, y), rad, Pal.LIGHT)
-				SkillIcons.draw(self, ids[i], Rect2(x - rad * 0.74, y - rad * 0.74, rad * 1.48, rad * 1.48), Pal.DARK, ac)
+				SkillIcons.draw(self, ids[i], Rect2(x - rad * 0.74, y - rad * 0.74, rad * 1.48, rad * 1.48), ac)
 		var t := G.t
 		CardArt.figure(self, &"archer", Vector2(110.0, 560.0), 1.7, t, false)
 		CardArt.figure(self, &"archer", Vector2(330.0, 560.0), 1.7, t, true)

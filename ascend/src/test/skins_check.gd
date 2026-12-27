@@ -2,8 +2,9 @@ extends Node
 ## Dev tool: the rules of the skins and of the account's own spec (Skins), on the real hero.
 ##   run.sh 200 --headless -- --play --nosave --fixed --seed=1 --stage=5 --job=chain --tool=skins_check
 ## Prints CHECK ok|FAIL <row> | <what> expected=.. got=..   and at the end   CHECK_SUM skins ok=.. fail=..
-##   list    the catalogue: ids, names, places, grades, sizes; nothing heals, nothing over a cap
-##   spec    every OWNED skin counts, worn or not; the caps hold; every job gets exactly that much more
+##   list    the catalogue: ids, names, places, grades; two skins of a grade give the same, a higher grade gives more,
+##           nothing heals
+##   spec    only WORN skins count, every outfit there is adds up; every job gets exactly that much more
 ##   live    it is on him from the first moment of a run, once, and after a second run once again; his real
 ##           swing is shorter and his real run faster by that much
 ##   door    take() and wear(): only what is owned, only in its own place
@@ -62,12 +63,15 @@ func _yes(id: String, what: String, good: bool) -> void:
 	_say(id, what, 1.0, 1.0 if good else 0.0)
 
 
-## An account that owns `ids` and wears nothing.
-func _account(ids: Array) -> void:
+## An account that owns `ids` and wears the last one of each place (`on` = false: nothing).
+func _account(ids: Array, on: bool = true) -> void:
 	var own := {}
+	var worn := {}
 	for id: StringName in ids:
 		own[String(id)] = true
-	Skins.unpack(own, {})
+		if on:
+			worn[Skins.SLOT_ID[int(Skins.row(id).slot)]] = String(id)
+	Skins.unpack(own, worn)
 
 
 func _all_ids() -> Array:
@@ -88,13 +92,19 @@ func _list() -> void:
 		_yes("list", "%s: a known place and grade" % id, slot in range(Skins.SLOTS) and int(r.grade) in range(Rarity.COUNT))
 		_yes("list", "%s: the id begins with its place" % id, String(id).begins_with(Skins.SLOT_ID[slot] + "_"))
 		var g := Skins.gives(id)
-		_yes("list", "%s: gives its place's stat" % id, float(g.get(Skins.SLOT_STAT[slot], 0.0)) > 0.0)
-		_yes("list", "%s: a second stat only on a 프리즘" % id, (g.size() > 1) == (int(r.grade) == Rarity.PRISM))
-		for k: StringName in g:
-			_yes("list", "%s: %s is listed, capped, and no healing" % [id, k], k in Skins.STATS and Skins.CAP.has(k) and not k in [&"lifesteal", &"regen", &"kill_heal"])
-			_say("list", "%s: %s is a whole percent" % [id, k], roundf(float(g[k]) * 100.0), float(g[k]) * 100.0, 0.001)
+		for r2 in Skins.LIST:
+			if int(r2.grade) == int(r.grade):
+				_yes("list", "%s and %s: one grade, the same stats" % [id, r2.id], g == Skins.gives(r2.id))
 		ids[id] = true
 		names[r.name] = true
+	_say("list", "every grade has its numbers", Rarity.COUNT, Skins.GIVES.size())
+	for i in Skins.GIVES.size():
+		var g := Skins.GIVES[i]
+		_yes("list", "grade %d: exactly the listed stats" % i, g.keys() == Array(Skins.STATS))
+		for k: StringName in g:
+			_yes("list", "grade %d: %s is no healing" % [i, k], not k in [&"lifesteal", &"regen", &"kill_heal"])
+			_say("list", "grade %d: %s is a whole percent" % [i, k], roundf(float(g[k]) * 100.0), float(g[k]) * 100.0, 0.001)
+			_yes("list", "grade %d: more %s than the one below" % [i, k], float(g[k]) > (float(Skins.GIVES[i - 1][k]) if i > 0 else 0.0))
 	for s in Skins.SLOTS:
 		var of := Skins.of(s)
 		_yes("list", "%s: plain first" % Skins.SLOT_ID[s], of[0] == &"")
@@ -109,19 +119,32 @@ func _list() -> void:
 func _spec() -> void:
 	_account([])
 	_say("spec", "nothing owned: nothing given", 0.0, float(Skins.spec().size()))
-	for r in Skins.LIST:
-		_account([r.id])
-		var g := Skins.gives(r.id)
-		for k: StringName in Skins.STATS:
-			_say("spec", "%s alone, not worn: %s" % [r.id, k], float(g.get(k, 0.0)), float(Skins.spec().get(k, 0.0)))
+	_account(_all_ids(), false)
+	_say("spec", "all owned, none worn: nothing given", 0.0, float(Skins.spec().size()))
+	# every outfit there is, put on piece by piece through the door
+	var wrong := 0
+	var outfits := 0
+	for a in Skins.of(0):
+		for b in Skins.of(1):
+			for c in Skins.of(2):
+				for e in Skins.of(3):
+					var on: Array[StringName] = [a, b, c, e]
+					for slot in Skins.SLOTS:
+						if Skins.worn(slot) != on[slot]:
+							Skins.wear(slot, on[slot])
+					outfits += 1
+					for k: StringName in Skins.STATS:
+						var sum := 0.0
+						for id in on:
+							sum += float(Skins.GIVES[Skins.grade_of(id)][k]) if id != &"" else 0.0
+						wrong += 1 if absf(float(Skins.spec().get(k, 0.0)) - sum) > 1e-6 else 0
+					wrong += 1 if Skins.worn_count() != 4 - on.count(&"") else 0
+	_say("spec", "%d outfits: what is worn, nothing else" % outfits, 0.0, float(wrong))
 	_account(_all_ids())
 	var s := Skins.spec()
 	for k: StringName in Skins.STATS:
-		var sum := 0.0
-		for r in Skins.LIST:
-			sum += float(Skins.gives(r.id).get(k, 0.0))
-		_say("spec", "all owned: %s" % k, minf(sum, float(Skins.CAP[k])), float(s.get(k, 0.0)))
-		print("SPEC all %s = %s%%" % [k, String.num(float(s.get(k, 0.0)) * 100.0, 2)])
+		_say("spec", "four 프리즘: %s" % k, 4.0 * float(Skins.GIVES[Rarity.PRISM][k]), float(s.get(k, 0.0)))
+		print("SPEC most %s = %s%%" % [k, String.num(float(s.get(k, 0.0)) * 100.0, 2)])
 	# the same plus on every job
 	var jobs: Array[StringName] = [&"novice"]
 	jobs.append_array(JobDB.playable())
@@ -140,9 +163,7 @@ func _spec() -> void:
 					continue
 				var g := float(s.get(k, 0.0))
 				var want := float(bare[k])
-				if k == &"def":
-					want = 1.0 - (1.0 - want) * (1.0 - g)
-				elif k in Stats.MUL_STATS or not k in Stats.ADD_STATS:
+				if k in Stats.MUL_STATS or not k in Stats.ADD_STATS:
 					want *= 1.0 + g
 				else:
 					want += g
@@ -220,13 +241,17 @@ func _door() -> void:
 	_yes("door", "takes a skin", Skins.take(&"face_smile"))
 	_yes("door", "... owns it and has it on", Skins.owns(&"face_smile") and Skins.worn(Skins.FACE) == &"face_smile" and Skins.dress().face == &"face_smile")
 	_yes("door", "not a second time", not Skins.take(&"face_smile"))
-	_yes("door", "no skin that does not exist", not Skins.take(&"face_nobody") and Skins.owned_count() == 1)
+	_yes("door", "no skin that does not exist", not Skins.take(&"face_nobody") and Skins.pack().owned.size() == 1)
 	Skins.wear(Skins.SHOES, &"face_smile")
 	_yes("door", "a face is no shoe", Skins.worn(Skins.SHOES) == &"")
 	var g := float(Skins.spec()[&"crit"])
 	Skins.wear(Skins.FACE, &"")
 	_yes("door", "taken off", Skins.worn(Skins.FACE) == &"" and Skins.dress().plain)
-	_say("door", "... and still counted", g, float(Skins.spec()[&"crit"]))
+	_yes("door", "... counted while it was on, and no more", g == float(Skins.GIVES[Rarity.COMMON][&"crit"]) and Skins.spec().is_empty())
+	Skins.wear(Skins.FACE, &"face_smile")
+	_say("door", "on again, counted again", g, float(Skins.spec()[&"crit"]))
+	Skins.take(&"face_glow")
+	_say("door", "a better one instead of it, not on top", float(Skins.GIVES[Rarity.PRISM][&"crit"]), float(Skins.spec()[&"crit"]))
 
 
 # --- the file --------------------------------------------------------------------------------------------------
@@ -243,11 +268,11 @@ func _save() -> void:
 	_yes("save", "the file reads", back.parse(cf.encode_to_text()) == OK)
 	_account([])
 	Skins.unpack(back.get_value("skins", "owned", {}), back.get_value("skins", "worn", {}))
-	_say("save", "owned comes back", 9.0, float(Skins.owned_count()))
+	_say("save", "owned comes back", 9.0, float(Skins.pack().owned.size()))
 	_yes("save", "worn comes back", Skins.worn(Skins.FACE) == &"face_shades" and Skins.worn(Skins.SHOES) == &"shoes_slide" and Skins.worn(Skins.BODY) == &"")
 	# a skin of a newer version of the game is kept, not worn and not counted
 	Skins.unpack({"face_smile": true, "face_future": true}, {"face": "face_future"})
-	_yes("save", "an unknown skin stays in the file", Skins.pack().owned.has("face_future") and Skins.owned_count() == 1 and Skins.worn(Skins.FACE) == &"")
+	_yes("save", "an unknown skin stays in the file", Skins.pack().owned.has("face_future") and Skins.pack().owned.size() == 1 and Skins.worn(Skins.FACE) == &"")
 	# damaged files
 	var bad: Array = [[null, null], [3, "x"], [[], []], [{1: true, "face_smile": "yes", &"face_angry": 1}, {"face": 7, "shoes": [], "body": null}],
 		[{"face_smile": false}, {"face": "face_smile"}], [{"face_smile": true}, {"shoes": "face_smile"}], [{}, {"trail": "trail_bolt"}]]
@@ -257,7 +282,7 @@ func _save() -> void:
 		for s in Skins.SLOTS:
 			worn += 1 if Skins.worn(s) != &"" else 0
 		_say("save", "damaged file %d: nothing worn" % i, 0.0, float(worn))
-		_say("save", "damaged file %d: only what is truly owned" % i, 1.0 if i == 5 else 0.0, float(Skins.owned_count()))
+		_say("save", "damaged file %d: only what is truly owned" % i, 1.0 if i == 5 else 0.0, float(Skins.pack().owned.size()))
 	_file()
 
 
@@ -305,13 +330,15 @@ func _file() -> void:
 func _own_item() -> void:
 	_account([])
 	_yes("sheet", "no skins, no item", StatSheet.owned([], G.player).is_empty())
+	_account(_all_ids(), false)
+	_yes("sheet", "none worn, no item", StatSheet.owned([], G.player).is_empty())
 	_account(_all_ids())
 	var got := StatSheet.owned([], G.player)
 	_yes("sheet", "one item", got.size() == 1 and got[0].kind == "account")
 	var d := StatSheet.describe(got[0], G.player)
 	var said := " ".join(PackedStringArray(d.total))
 	for k: StringName in Skins.spec():
-		var word: String = StatSheet.LABEL[&"hp" if k == &"max_hp" else k]
+		var word: String = StatSheet.LABEL[k]
 		_yes("sheet", "%s is on it" % k, said.contains("%s +%d%%" % [word, int(round(float(Skins.spec()[k]) * 100.0))]))
 
 

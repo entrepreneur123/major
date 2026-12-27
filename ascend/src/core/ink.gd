@@ -60,8 +60,9 @@ uniform sampler2D fx_page7 : hint_default_black, filter_linear_mipmap, repeat_di
 const vec3 FX_INK = vec3(0.0667, 0.0667, 0.0784);     // Pal.DARK
 const vec3 FX_GOLD = vec3(1.0, 0.7059, 0.0);          // Pal.CRIT
 
-// A drawing of the held pictures. UV.x = 40 + 2 x slot + u, UV.y = 2 x mode + v (mode 1: white is gold, 2: one tone).
-vec4 fx_drawing(vec2 at, vec2 dx, vec2 dy, vec3 dye) {
+// A drawing of the held pictures. UV.x = 40 + 2 x slot + u, UV.y = 2 x mode + v (mode 1: white is gold, 2: one tone,
+// 3: ink and the middle tone are two strengths of dye, 4: as it is; in 3 and 4 dye.a thins what the lines hold, never the lines).
+vec4 fx_drawing(vec2 at, vec2 dx, vec2 dy, vec4 dye) {
 	float slot = floor((at.x - 40.0) * 0.5);
 	float mode = floor(at.y * 0.5);
 	vec2 q = vec2(at.x - 40.0 - 2.0 * slot, at.y - 2.0 * mode);
@@ -82,8 +83,9 @@ vec4 fx_drawing(vec2 at, vec2 dx, vec2 dy, vec3 dye) {
 	vec3 w = t / max(c, 1e-3);
 	w = clamp((w - 0.5) / max(fwidth(w), vec3(0.08)) + 0.5, 0.0, 1.0);
 	w /= max(w.r + w.g + w.b, 1e-3);
-	vec3 col = w.r * FX_INK + w.g * dye + w.b * (mode > 0.5 ? FX_GOLD : vec3(1.0));
-	return vec4(mode > 1.5 ? dye : col, a);
+	bool own = mode > 2.5 && mode < 3.5;
+	vec3 col = w.r * (own ? dye.rgb : FX_INK) + w.g * (own ? mix(vec3(1.0), dye.rgb, 0.4) : dye.rgb) + w.b * (mode > 0.5 && mode < 1.5 ? FX_GOLD : vec3(1.0));
+	return vec4(mode > 1.5 && mode < 2.5 ? dye.rgb : col, a * mix(dye.a, 1.0, mode > 2.5 ? w.r : 0.0));
 }
 
 // Ink quads encode a signed distance in UV, shifted by +8: |UV - 8| == 1 is the shape edge.
@@ -102,8 +104,7 @@ void fragment() {
 	float soft = clamp(1.0 - d, 0.0, 1.0);
 	soft = soft * soft * (3.0 - 2.0 * soft);
 	if (UV.x > 39.0) {
-		vec4 drawn = fx_drawing(UV, dx, dy, COLOR.rgb);
-		COLOR = vec4(drawn.rgb, drawn.a * COLOR.a);
+		COLOR = fx_drawing(UV, dx, dy, COLOR);
 	} else {
 		COLOR.a *= mix(1.0, mix(aa, soft * soft, glow), step(3.0, UV.x));
 	}

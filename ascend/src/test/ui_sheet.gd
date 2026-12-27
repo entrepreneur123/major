@@ -100,13 +100,17 @@ func _open_sheet() -> void:
 		for jid in JobDB.playable():
 			var j := JobDB.create(jid)
 			_cells.append({"card": {"kind": "awaken", "job_id": jid, "name": j.awaken_name}, "name": j.awaken_name})
+	# (a sheet of trait / legacy pictures: --jobs=chain,ninja, seven at most, Brush holds no more books at once)
+	var some := JobDB.playable()
+	if G.args.has("jobs"):
+		some = some.filter(func(id: StringName) -> bool: return String(id) in String(G.args.jobs).split(","))
 	if want == "all" or want == "legacy":
-		for jid in JobDB.playable():
+		for jid in some:
 			var j2 := JobDB.create(jid)
 			for entry: Dictionary in j2.legacies():
 				_cells.append({"card": {"kind": "legacy", "id": "legacy:%s:%s" % [jid, entry.id], "job_id": jid, "name": entry.name}, "name": String(entry.name)})
 	if want == "all" or want == "trait":
-		for jid in JobDB.playable():
+		for jid in some:
 			for tr: Dictionary in JobDB.create(jid).traits():
 				_cells.append({"card": {"kind": "trait", "id": "trait:%s:%s" % [jid, tr.id], "job_id": jid, "name": tr.name, "build": tr.get("build", "")}, "name": String(tr.name)})
 	if want == "all" or want == "stat":

@@ -267,7 +267,7 @@ func _paint_all(ci: CanvasItem) -> void:
 			lus = float(Time.get_ticks_usec() - t3) / float(REPS)
 			var t4 := Time.get_ticks_usec()
 			for rep in REPS:
-				pirate.call(&"_spot", ci, at, 120.0, 3.2, 9.0)
+				pirate.call(&"_spot", ci, at, 120.0, G.t)
 			sus = float(Time.get_ticks_usec() - t4) / float(REPS)
 		if _frames >= FROM_FRAME and _us.size() < SAMPLES:
 			_us.append(us)
@@ -384,7 +384,7 @@ func _paint_hero(ci: CanvasItem) -> void:
 					chain.call(&"_link_ring", ci, Vector2.ZERO, 110.0, 4.0, Pal.CHAIN)
 			"pirate":
 				if _has(pirate, "_spot"):
-					pirate.call(&"_spot", ci, Vector2.ZERO, 120.0, 3.2, 9.0)
+					pirate.call(&"_spot", ci, Vector2.ZERO, 120.0, G.t)
 				Fx.hoop(ci, Vector2.ZERO, 120.0 * 0.55, 2.0, Pal.PIRATE, 7)
 	p.job = keep
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

@@ -65,6 +65,13 @@ class Item:
 	var name_w: float = 0.0
 	var name_fs: int = NAME_FS
 
+	## Notes in `into` the books of drawings its picture lies in.
+	func books(into: Dictionary) -> void:
+		if art != &"":
+			CardArt.books(art, into)
+		elif icon != &"":
+			SkillIcons.books(icon, into)
+
 
 static func _pct(v: float) -> String:
 	return "%d%%" % int(round(v * 100.0))
@@ -202,12 +209,12 @@ static func describe(it: Item, p: Player) -> Dictionary:
 				out.detail = "\n".join(PackedStringArray(job.card_lines()))
 			return out
 		"account":
-			out.where = "가진 스킨 %d개" % Skins.owned_count()
+			out.where = "입은 스킨 %d개" % Skins.worn_count()
 			var spec := Skins.spec()
 			var two := PackedStringArray()
 			for k in Skins.STATS:
 				if spec.has(k):
-					two.append("%s +%d%%" % [LABEL[&"hp" if k == &"max_hp" else k], int(round(float(spec[k]) * 100.0))])
+					two.append("%s +%d%%" % [LABEL[k], int(round(float(spec[k]) * 100.0))])
 			for i in range(0, two.size(), 2):
 				(out.total as Array[String]).append(" · ".join(two.slice(i, i + 2)))
 			out.note = "어떤 직업이든 처음부터 적용"
@@ -258,8 +265,8 @@ static func _when(recs: Array[Dictionary]) -> String:
 	return "" if at.is_empty() else "%s %s" % [UiKit.ROUND_WORD, ", ".join(at)]
 
 
-## Everything picked so far, in the order it was taken; copies of one stat card are one item. What the account's
-## skins give (Skins.spec) was there before the first pick, so it stands first.
+## Everything picked so far, in the order it was taken; copies of one stat card are one item. What the skins
+## he wears give (Skins.spec) was there before the first pick, so it stands first.
 static func owned(picks: Array, p: Player) -> Array[Item]:
 	var out: Array[Item] = []
 	if not Skins.spec().is_empty():
@@ -374,7 +381,7 @@ static func draw_art(ci: CanvasItem, r: Rect2, it: Item) -> void:
 	elif it.art != &"":
 		CardArt.paint(ci, it.art, r.get_center(), r.size.x * 0.8, it.accent)
 	elif it.icon != &"":
-		SkillIcons.draw(ci, it.icon, r.grow(-r.size.x * 0.08), Pal.DARK, it.accent)
+		SkillIcons.draw(ci, it.icon, r.grow(-r.size.x * 0.08), it.accent)
 
 
 class Block:

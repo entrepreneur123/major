@@ -1030,6 +1030,114 @@ def dab(f, v):
 
 KEEP = (.68, .68, .6, .5, .42)                      # a kill is over so fast that its last drawings may be small
 
+# --- an enemy's red areas (src/game/telegraph.gd): painted in ONE tone each, so only their shapes count here ------------------
+
+def rim(f, v):
+    """the line round the area, once round: set down heavy, drawn thin, dry where it comes home. Its upper side is the true edge."""
+    p = Page(620, 26, 2600 + f)
+    pr = [[(0, .1), (.03, .8), (.16, 1), (.42, .62), (.66, .8), (.88, .5), (.97, .42), (1, .05)],
+          [(0, .1), (.04, .9), (.24, .84), (.5, 1), (.72, .58), (.9, .62), (.98, .3), (1, .05)],
+          [(0, .1), (.02, .7), (.12, .9), (.34, 1), (.58, .64), (.8, .74), (.93, .46), (1, .05)]][f]
+    x = np.linspace(0, 1, 160)
+    m = 3
+    hw = np.interp(x, *zip(*pr))
+    hw = np.convolve(np.pad(hw, m, mode="edge"), np.ones(2 * m + 1) / (2 * m + 1), "valid")
+    top = 1.4 + 1.1 * (1 + noise1(p.rng, 160, 9)) * .6
+    low = top + 19 * hw * (1 + .13 * noise1(p.rng, 160, 5) + .07 * noise1(p.rng, 160, 2))
+    X = x * p.w
+    p.poly(np.vstack([np.c_[X, top], np.c_[X, low][::-1]]), INK)
+    for x0, l in ((.7, .2), (.78, .17), (.86, .1), (.3, .09), (.48, .07)):      # the hair of the brush lets paper through
+        x0 += p.rng.uniform(-.03, .03)
+        i = int(x0 * 159)
+        y = top[i] + (low[i] - top[i]) * p.rng.uniform(.4, .75)
+        p.stroke([(x0 * p.w, y), ((x0 + l) * p.w, y + p.rng.uniform(-1, 1))], 2.6, OFF, .4, .6, n=40)
+    return p
+
+
+def _gaps(p, n, x0, x1, y0, y1, l, w, col=OFF):
+    """where the brush ran dry: thin slits along the way it went"""
+    for i in range(n):
+        x = p.rng.uniform(x0, x1)
+        y = y0 + (y1 - y0) * ((i + p.rng.uniform(.1, .9)) / n)
+        ln = p.rng.uniform(.5, 1) * l
+        p.stroke([(x, y), (x + ln / 2, y + p.rng.uniform(-1.5, 1.5)), (x + ln, y)], p.rng.uniform(.5, 1) * w, col, .45, .55, n=40)
+
+
+def tide(f, v):
+    """the paint that runs outward until the blow falls: its upper side is the front, torn; below it goes to the middle."""
+    p = Page(560, 132, 2620 + f)
+    n = 220
+    x = np.linspace(0, 1, n)
+    y = 9 + 5 * noise1(p.rng, n, 11) + 3.4 * noise1(p.rng, n, 4)
+    y = np.clip(y, 1.5, None)
+    y[-12:] = np.linspace(y[-12], y[0], 12)
+    p.poly(np.vstack([np.c_[x * p.w, y], [[p.w, p.h], [0, p.h]]]), COL)
+    _gaps(p, 9, 0, p.w * .82, 13, 72, 120, 4.2)
+    for i in range(9):                                  # hairs of the brush that ran ahead
+        a = p.rng.uniform(.04, .84) * p.w
+        p.stroke([(a, p.rng.uniform(3, 7)), (a + p.rng.uniform(26, 70), p.rng.uniform(2, 6))], 3.4, COL, .3, .6, n=30)
+    return p
+
+
+def gust(f, v):
+    """the same down a lane: the whole width, its front torn into points that stay inside the lane's round end."""
+    p = Page(420, 104, 2640 + f)
+    n = 90
+    k = 9
+    h = p.h / 2
+    end = lambda y: p.w - h + math.sqrt(max(h * h - (y - h) ** 2, 0))       # how far the lane goes at this height
+    tips = [(end(p.h * (i + .5) / k) - p.rng.uniform(1, 26) * (i % 2 + .25), p.h * (i + .5) / k) for i in range(k)]
+    root = [(end(p.h * i / k) - p.rng.uniform(42, 88), p.h * i / k) for i in range(1, k)]
+    front = [(p.w * .74, 3)]
+    for i in range(k):
+        front.append(tips[i])
+        if i < k - 1:
+            front.append(root[i])
+    front.append((p.w * .74, p.h - 3))
+    x = np.linspace(0, .74, n)
+    up = np.c_[x * p.w, 2.5 + 1.6 * (1 + noise1(p.rng, n, 6))]
+    dn = np.c_[x * p.w, p.h - 2.5 - 1.6 * (1 + noise1(p.rng, n, 6))]
+    p.poly(np.vstack([up, front, dn[::-1]]), COL)
+    _gaps(p, 9, p.w * .1, p.w * .5, 12, p.h - 12, 150, 4)
+    return p
+
+
+def pen(f, v):
+    """one short stroke of the pen: set down, drawn, lifted (a mark inside an area)"""
+    p = Page(150, 26, 2660 + v)
+    b = (3, -3, 0)[v]
+    p.stroke([(4, 13 + b), (75, 13 - b), (146, 13 + b * .6)], 19, INK, press=[(0, .3), (.14, .95), (.4, 1), (.78, .55), (1, .06)], rough=.09, dry=.3 if v == 2 else .16)
+    return p
+
+
+def who(f, v):
+    """whose area it is, painted on the floor: splashed slime · a target · a curse · the way it will run"""
+    p = Page(150, 150, 2680 + v, r=66)
+    x, y = p.c
+    P = lambda *q: [(x + a, y + b) for a, b in q]
+    if v == 0:                                          # it lands here: a splash with drops
+        p.flare((x, y + 4), 52, 9, INK, .62, 0, None, rough=.2, rot=.3, sq=.8)
+        for a, r, k in ((-150, 60, 7), (-62, 58, 9), (-20, 62, 6), (38, 58, 7), (150, 60, 8)):
+            q = polar((x, y + 4), math.radians(a), r)
+            p.blot((q[0], y + 4 + (q[1] - y - 4) * .85), k, INK, .14)
+        p.stroke(P((-20, 2), (-4, -8), (14, -6)), 8, OFF, .3, .5, n=30)
+    elif v == 1:                                        # a target drawn in one go
+        p.stroke([(x + math.cos(t) * r * 1.02, y + math.sin(t) * r) for t, r in zip(np.radians(np.linspace(-120, 262, 26)), np.linspace(38, 35, 26))], 12, INK, .06, .2, .07, .2, n=140)
+        for a in (0, 90, 180, 270):
+            p.dash(math.radians(a + p.rng.uniform(-4, 4)), 22, 64, 13, INK, head=.2, tail=.6)
+        p.blot((x, y), 7.5, INK, .12)
+    elif v == 2:                                        # a crooked sun: an eye that is wide open
+        for i in range(9):
+            a = TAU * i / 9 + p.rng.uniform(-.08, .08)
+            p.dash(a, 38, 62 + (i % 2) * 6, 13, INK, head=.15, tail=.7, bend=.12)
+        p.stroke(P((-34, 3), (-18, -16), (2, -21), (22, -14), (35, 3), (18, 17), (-2, 21), (-20, 15), (-33, 2)), 9, INK, .05, .1, .06, n=120)
+        p.blot((x, y), 11, INK, .1)
+    else:                                               # a hoof's push: two strokes that meet
+        p.stroke(P((-30, -44), (0, -26), (34, 0)), 21, INK, .2, .16, .07, .2)
+        p.stroke(P((-34, 46), (-2, 26), (34, 1)), 21, INK, .2, .16, .07, .2)
+    return p
+
+
 BOOK = {                                             # name: (drawing, frames, hands, strip?)
     "burst": (burst, 5, 3, False),
     "bloom": (lambda f, v: small(bloom(f, v), .8), 5, 2, False),
@@ -1059,4 +1167,9 @@ BOOK = {                                             # name: (drawing, frames, h
     "daze": (daze, 3, 1, False),
     "rank": (rank, 3, 1, False),
     "dab": (dab, 2, 4, False),
+    "rim": (rim, 3, 1, True),
+    "tide": (tide, 3, 1, True),
+    "gust": (gust, 3, 1, True),
+    "pen": (pen, 1, 3, True),
+    "who": (who, 1, 4, False),
 }

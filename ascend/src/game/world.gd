@@ -1409,9 +1409,7 @@ func _draw_ring(ci: CanvasItem, ring: Dictionary) -> void:
 	var fade := clampf((float(ring.r_max) - r) / 70.0, 0.0, 1.0)
 	if fade <= 0.0 or r <= 1.0:
 		return
-	var band := minf(float(ring.width), r) * (0.4 + 0.6 * fade)
-	Ink.ring(ci, ring.pos, r - band * 0.5, band, Pal.a(Pal.DANGER, 0.14))
-	Ink.ring(ci, ring.pos, r - 2.0, 4.0 * fade, Pal.DANGER)
+	Telegraph.paint_ring(ci, ring.pos, r, float(ring.width), fade)
 
 
 ## Pickups: one small flat dot (heal = Pal.HEAL; an orb tagged "kind": &"gold" = Pal.GOLD with an ink

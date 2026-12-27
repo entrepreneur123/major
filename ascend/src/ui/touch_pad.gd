@@ -706,11 +706,18 @@ func _draw() -> void:
 		draw_stick(self, _draw_origin, _draw_vec, _k, _stick_a * lerpf(RING_A, RING_REST, clampf(_stick_t / RING_SETTLE, 0.0, 1.0)))
 
 
+## A circle by brush, drawn round once: `ro` = its outer edge, `w` = how wide the stroke is laid (about half of it is
+## ink), `hand` = which of its drawings, `past` = how far it runs over its own start (0 for a see-through one).
+static func _hoop(ci: CanvasItem, c: Vector2, ro: float, w: float, hand: int, col: Color, past: float = 0.22) -> void:
+	var a := -2.2 + 1.9 * float(hand)
+	Brush.arc(ci, Brush.art(&"base", &"rim"), hand % 3, 0, c, ro - w * 0.5, a, a + TAU + past, w, col, 1.0, Brush.FLAT, 1.0, 9.0)
+
+
 ## The stick's mark: a thin ring round the origin (the UI's line weight) and a nub for the value.
 static func draw_stick(ci: CanvasItem, origin: Vector2, vec: Vector2, k: float, alpha: float) -> void:
 	var lw := maxf(2.0, UiKit.LINE * k)
 	var rr := RING_R * k
-	Ink.ring(ci, origin, rr, lw, Pal.a(Pal.DARK, alpha), 1.0, 0.0, TAU, 48)
+	_hoop(ci, origin, rr + lw * 0.8, lw * 2.6, 1, Pal.a(Pal.DARK, alpha), 0.05)
 	Ink.disc(ci, origin + vec * (rr - (NUB_R + 7.0) * k), NUB_R * k, Pal.a(Pal.DARK, minf(1.0, alpha * 1.6)))
 
 
@@ -732,29 +739,26 @@ static func draw_button(ci: CanvasItem, c: Vector2, r0: float, lw: float, icon: 
 	var quiet := cooling or off
 	var body := 1.0 if pressed else lerpf(1.0, SEE_FILL, see)
 	var mark := 1.0 if pressed else lerpf(1.0, SEE_ICON, see)
+	var hand := String(icon).length()                  # (two buttons side by side: two different circles)
 	# the ring that leaves it when the skill is back
 	if pulse > 0.0 and not quiet:
 		var u := 1.0 - pulse
-		Ink.ring(ci, c, r0 * (1.04 + 0.3 * (1.0 - (1.0 - u) * (1.0 - u))), lw * (1.0 - 0.6 * u), Pal.a(tint, pulse * 0.9), 1.0, 0.0, TAU, 48)
+		_hoop(ci, c, r0 * (1.06 + 0.32 * (1.0 - (1.0 - u) * (1.0 - u))), lw * (4.4 - 2.4 * u), int(u * 6.0), Pal.a(tint, minf(1.0, pulse * 1.4)), 0.0)
 	# awakened: the job's ring, outside the outline
 	if awake:
-		Ink.ring(ci, c, r + lw * 2.2, lw, Pal.a(tint, 0.4 if quiet else 1.0), 1.0, 0.0, TAU, 56)
-	Ink.disc(ci, c, r, Pal.a(Pal.TRACK if pressed and not quiet else Pal.LIGHT, body))
+		_hoop(ci, c, r + lw * 3.2, lw * 2.9, hand + 1, Pal.tint(tint, 0.4) if quiet else tint)
+	Ink.disc(ci, c, r - 1.0, Pal.a(Pal.TRACK if pressed and not quiet else Pal.LIGHT, body))
 	if cooling and not off:
 		# what is still to wait: a flat wedge, wiped away clockwise from twelve
 		Ink.pie(ci, c, r - lw * 0.5, -PI * 0.5 + TAU * (1.0 - cd), PI * 1.5, Pal.a(Pal.TRACK, body), maxi(3, int(ceilf(40.0 * cd))))
-	Ink.ring(ci, c, r - lw * 0.5, lw, grey if quiet else Pal.DARK, 1.0, 0.0, TAU, 56)
+	_hoop(ci, c, r + lw * 0.3, lw * 3.0, hand + (3 if pressed else 0), grey if quiet else Pal.DARK)
 	var half := r * ICON_K
 	var box := Rect2(c.x - half, c.y - half, half * 2.0, half * 2.0)
 	# The picture's ink is always OPAQUE: strokes that cross (the middle of a cut, the links of a chain)
 	# would show as darker dots under a see-through ink. A quieter picture is a LIGHTER ink, and over a
 	# body only its fills thin out.
 	var num := SHOW_SECS and secs != "" and cooling and not off
-	if quiet:
-		var g := grey.lerp(Pal.LIGHT, QUIET_NUM) if num else grey
-		SkillIcons.draw(ci, icon, box, g, g, mark)
-	else:
-		SkillIcons.draw(ci, icon, box, Pal.DARK, tint, mark)
+	SkillIcons.draw(ci, icon, box, (grey.lerp(Pal.LIGHT, QUIET_NUM) if num else grey) if quiet else tint, mark, quiet)
 	if num:
 		var fs := int(round(r0 * NUM_K))
 		var font := G.font_black

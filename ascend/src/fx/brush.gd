@@ -1,7 +1,7 @@
 class_name Brush
 ## DRAWN EFFECTS: puts the brush drawings of assets/fx on the screen (tools/gen_fx.py draws them, the
-## books are tools/fx/base.py and tools/fx/jobs/<job>.py). Every effect is a short run of DIFFERENT
-## drawings, a cartoon of 3 to 6 frames, never one shape that grows and fades.
+## books are tools/fx/base.py and tools/fx/jobs/<job>.py; a job's button and card pictures are tools/fx/kit/k_<job>.py).
+## Every effect is a short run of DIFFERENT drawings, a cartoon of 3 to 6 frames, never one shape that grows and fades.
 ##
 ##   var hit := Brush.art(&"ninja", &"hit")                         # once; keep it (null = there is none)
 ##   Brush.stamp(ci, hit, frame, hand, at, ax, ay, Pal.NINJA)       # on a spot: ax / ay = where its x and y point, radius long
@@ -10,7 +10,9 @@ class_name Brush
 ##   Brush.line(ci, art, frame, hand, from, to, width, col)         # a straight one
 ##
 ## COLOUR. A picture holds three flat tones: ink, "the job's colour" and white. `col` is what the middle one
-## becomes. `mode`: PLAIN · GOLD (white turns into a crit's gold) · FLAT (everything in `col`, one tone).
+## becomes. `mode`: PLAIN · GOLD (white turns into a crit's gold) · FLAT (everything in `col`, one tone: an enemy's red
+## areas) · OWN (the ink is `col` too, the middle tone a pale one of it: a skill button that cools down) · THIN (like
+## PLAIN: a skill button that is ready). In OWN and THIN `col.a` thins only what the lines hold, never the lines.
 ##
 ## COST. The pictures are uniforms of the material every Ink node already carries, and which picture and
 ## which spot of it is said by the UVs: a stamp is one more quad of the running batch, never a draw call.
@@ -20,7 +22,7 @@ class_name Brush
 ## frame with it. And never more than eight at all: GLES3 promises 16 texture units, the engine's canvas shader keeps
 ## unit 0 and the last seven.)
 
-enum { PLAIN, GOLD, FLAT }
+enum { PLAIN, GOLD, FLAT, OWN, THIN }
 
 const UVB := 40.0                    # brush quads carry UV.x + 40 + 2 x slot, UV.y + 2 x mode (see Ink.SHADER_BODY)
 const SLOTS := 8
@@ -41,6 +43,7 @@ class Book:
 	var tex: Texture2D                   # null while the book has no place: a job nobody plays costs no memory
 	var slot: int = -1                   # -1 = not on the card just now
 	var used: int = 0
+	var asked: bool = false              # another thread is reading its picture (fetch)
 	var arts: Dictionary = {}
 
 
@@ -48,6 +51,9 @@ static var _books: Dictionary = {}       # id -> Book (null = this job has none)
 static var _held: Array = [null, null, null, null, null, null, null, null]
 static var _mats: Array[ShaderMaterial] = []
 static var _tick: int = 1
+static var _due: Array[Book] = []        # asked for by keep(), not yet in their places
+static var _idle: Array[Book] = []       # read ahead for a card, and not needed any more
+static var missed: bool = false          # a drawing was left out because its picture is still being read: draw again (UiScreen)
 static var _p := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
 static var _uv := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
 static var _c := PackedColorArray([Color.BLACK, Color.BLACK, Color.BLACK, Color.BLACK])
@@ -95,19 +101,70 @@ static func book(id: StringName) -> Book:
 static func warm(ids: Array[StringName]) -> void:
 	for id in ids:
 		var b := book(id)
-		if b != null:
+		if b != null and not _reading(b):
 			if b.slot < 0:
 				_hold(b)
 			_tick += 1
 			b.used = _tick
 
 
-## These books are not needed any more: they are the first to give up their places.
-static func rest(ids: Array[StringName]) -> void:
-	for id in ids:
+## Another thread reads the pictures of these books from now on, so that a hand of cards slides in without a hitch:
+## each gets its place when it is first drawn. One that is wanted sooner is left out of that frame, never waited for:
+## a wait for the other thread lets the engine run other nodes' _draw in the middle of the one that asks.
+static func fetch(ids: Array) -> void:
+	for id: StringName in ids:
 		var b := book(id)
-		if b != null and b.slot > 0:
-			b.used = 0
+		if b == null or b.tex != null:
+			continue
+		_idle.erase(b)
+		if not b.asked:
+			b.asked = ResourceLoader.load_threaded_request(b.path) == OK
+
+
+static func _reading(b: Book) -> bool:
+	return b.asked and ResourceLoader.load_threaded_get_status(b.path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS
+
+
+## Whether a drawing must be left out of this frame (its book has no place yet, and cannot get one).
+static func _late(a: Art) -> bool:
+	if not _reading(a.book):
+		return false
+	missed = true
+	return true
+
+
+## From here on only these are needed (the first ones the most): what a hand of cards brought in gives up its place
+## first, and what it pushed out is read again from now on, not at the first blow that asks for it: see settle().
+static func keep(ids: Array[StringName]) -> void:
+	for b: Book in _books.values():
+		if b == null or b.id in ids or b.id == &"base":
+			continue
+		b.used = 0
+		if b.asked and not b in _idle:             # (dealt, but never drawn)
+			_idle.append(b)
+	_due.clear()
+	fetch(ids)
+	for i in range(ids.size() - 1, -1, -1):
+		var b := book(ids[i])
+		if b != null and b.slot >= 0:
+			_tick += 1
+			b.used = _tick
+		elif b != null:
+			_due.append(b)
+
+
+## Once a frame: a book that has been read gets its place, one a frame.
+static func settle() -> void:
+	if not _due.is_empty() and not _reading(_due[-1]):
+		var b: Book = _due.pop_back()
+		if b.slot < 0:
+			_tick += 1
+			_hold(b)
+	if not _idle.is_empty() and not _reading(_idle[-1]):
+		var b: Book = _idle.pop_back()
+		if b.asked and not b in _due:
+			ResourceLoader.load_threaded_get(b.path)       # (nobody else lets go of it)
+			b.asked = false
 
 
 ## The drawings `name` of a book. null = it has none of that name.
@@ -139,7 +196,8 @@ static func _hold(b: Book) -> void:
 			old.slot = -1
 			old.tex = null
 	if b.tex == null:
-		b.tex = load(b.path)
+		b.tex = ResourceLoader.load_threaded_get(b.path) if b.asked else load(b.path)
+	b.asked = false
 	_held[s] = b
 	b.slot = s
 	b.used = _tick
@@ -152,9 +210,14 @@ static func let_go() -> void:
 	for m in _mats:
 		for u in PAGE_U:
 			m.set_shader_parameter(u, null)
+	_due.clear()
+	_idle.clear()
 	for b: Book in _books.values():
 		if b != null:
 			b.tex = null
+			if b.asked:
+				ResourceLoader.load_threaded_get(b.path)
+				b.asked = false
 
 
 static func _slot(a: Art) -> float:
@@ -176,7 +239,7 @@ static func _col(col: Color) -> void:
 ## A picture on the spot `pos`. ax = where its right goes, ay = where its down goes; their length is the
 ## radius (so squash = a shorter ay, a mirrored drawing = -ay).
 static func stamp(ci: CanvasItem, a: Art, frame: int, hand: int, pos: Vector2, ax: Vector2, ay: Vector2, col: Color, mode: int = PLAIN) -> void:
-	if a == null:
+	if a == null or (a.book.slot < 0 and _late(a)):
 		return
 	var k := (posmod(hand, a.hands) * a.frames + clampi(frame, 0, a.frames - 1)) * 8
 	var at := a.at
@@ -214,9 +277,6 @@ static var _u0 := 0.0
 static var _u1 := 0.0
 static var _v0 := 0.0
 static var _v1 := 0.0
-static var _a := Vector2.ZERO
-static var _b := Vector2.ZERO
-static var _k := 0.0
 
 
 static func _open(a: Art, frame: int, hand: int, col: Color, mode: int) -> void:
@@ -230,33 +290,33 @@ static func _open(a: Art, frame: int, hand: int, col: Color, mode: int) -> void:
 	_col(col)
 
 
-## One station of a stroke: `l` / `r` = its left and right edge there, `t` = how far along (0..1).
+## One station of a stroke: `l` / `r` = its left and right edge there, `t` = how far along (0..1). The side where the
+## last piece ended (1, 2) is the side where this one begins (0, 3).
 static func _to(ci: CanvasItem, l: Vector2, r: Vector2, t: float, first: bool) -> void:
+	var u := _u0 + (_u1 - _u0) * t
 	if not first:
-		_p[0] = _a
-		_p[1] = l
-		_p[2] = r
-		_p[3] = _b
-		var ua := lerpf(_u0, _u1, _k)
-		var ub := lerpf(_u0, _u1, t)
-		_uv[0] = Vector2(ua, _v0)
-		_uv[1] = Vector2(ub, _v0)
-		_uv[2] = Vector2(ub, _v1)
-		_uv[3] = Vector2(ua, _v1)
+		_p[0] = _p[1]
+		_p[3] = _p[2]
+		_uv[0] = _uv[1]
+		_uv[3] = _uv[2]
+	_p[1] = l
+	_p[2] = r
+	_uv[1] = Vector2(u, _v0)
+	_uv[2] = Vector2(u, _v1)
+	if not first:
 		ci.draw_primitive(_p, _c, _uv)
-	_a = l
-	_b = r
-	_k = t
 
 
-## A straight stroke from `p0` (its tail) to `p1` (its head), `w` wide over all.
-static func line(ci: CanvasItem, a: Art, frame: int, hand: int, p0: Vector2, p1: Vector2, w: float, col: Color, mode: int = PLAIN) -> void:
+## A straight stroke from `p0` (its tail) to `p1` (its head), `w` wide over all. `from` 0..1 = how much of the drawing's
+## tail is left away (the rest is not squeezed: what is a short way for it stays a piece of the same stroke).
+static func line(ci: CanvasItem, a: Art, frame: int, hand: int, p0: Vector2, p1: Vector2, w: float, col: Color, mode: int = PLAIN, from: float = 0.0) -> void:
 	var d := p1 - p0
 	var l := d.length()
-	if a == null or l < 0.5:
+	if a == null or l < 0.5 or (a.book.slot < 0 and _late(a)):
 		return
 	var n := Vector2(d.y, -d.x) / l * w * 0.5
 	_open(a, frame, hand, col, mode)
+	_u0 = lerpf(_u0, _u1, from)
 	_to(ci, p0 + n, p0 - n, 0.0, true)
 	_to(ci, p1 + n, p1 - n, 1.0, false)
 
@@ -264,7 +324,7 @@ static func line(ci: CanvasItem, a: Art, frame: int, hand: int, p0: Vector2, p1:
 ## A stroke along the points, oldest (tail) first. `from` 0..1 = how much of its tail is already gone.
 static func lay(ci: CanvasItem, a: Art, frame: int, hand: int, pts: PackedVector2Array, w: float, col: Color, mode: int = PLAIN, from: float = 0.0) -> void:
 	var n := pts.size()
-	if a == null or n < 2:
+	if a == null or n < 2 or (a.book.slot < 0 and _late(a)):
 		return
 	var start := clampf(from, 0.0, 0.95) * float(n - 1)
 	var i0 := int(start)
@@ -300,16 +360,20 @@ static func lay(ci: CanvasItem, a: Art, frame: int, hand: int, pts: PackedVector
 
 
 ## A stroke round `c`: its tail at a0, its head at a1 (radians), `r` = the radius of its middle line. The
-## outer edge of the drawing lies outward whichever way it runs. sq < 1 lays the circle down.
-static func arc(ci: CanvasItem, a: Art, frame: int, hand: int, c: Vector2, r: float, a0: float, a1: float, w: float, col: Color, sq: float = 1.0, mode: int = PLAIN) -> void:
+## outer edge of the drawing lies outward whichever way it runs. sq < 1 lays the circle down. `upto` 0..1 = only that
+## much of the drawing's length is used; `piece` = px of curve per quad (more for what has a torn edge anyway).
+static func arc(ci: CanvasItem, a: Art, frame: int, hand: int, c: Vector2, r: float, a0: float, a1: float, w: float, col: Color, sq: float = 1.0, mode: int = PLAIN, upto: float = 1.0, piece: float = 13.0) -> void:
 	var span := absf(a1 - a0)
-	if a == null or span < 0.03 or r < 1.0:
+	if a == null or span < 0.03 or r < 1.0 or (a.book.slot < 0 and _late(a)):
 		return
-	var segs := clampi(int(span * (r + w) / 13.0), 3, 26)
+	var segs := clampi(int(span * (r + w * 0.5) / piece), 3, 40)
 	_open(a, frame, hand, col, mode)
-	var h := w * 0.5
+	_u1 = lerpf(_u0, _u1, upto)
+	var ro := r + w * 0.5
+	var ri := maxf(r - w * 0.5, 0.0)
+	var dt := 1.0 / float(segs)
+	var ang := a0
 	for i in segs + 1:
-		var t := float(i) / float(segs)
-		var ang := lerpf(a0, a1, t)
 		var dv := Vector2(cos(ang), sin(ang) * sq)
-		_to(ci, c + dv * (r + h), c + dv * maxf(r - h, 0.0), t, i == 0)
+		_to(ci, c + dv * ro, c + dv * ri, dt * float(i), i == 0)
+		ang += (a1 - a0) * dt

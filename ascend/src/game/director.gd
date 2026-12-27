@@ -388,9 +388,7 @@ func _reset() -> void:
 	p.position = Cfg.PLAYER_START
 	p.trail_clear()
 	p.set_job(JobDB.create(&"novice"))
-	Brush.warm([&"toys", &"prisms", &"cards"])
-	if WalkTrail.brushed(Skins.worn(Skins.TRAIL)):
-		Brush.warm([&"skins"])
+	_keep_books()
 	p.input_locked = false
 	world.snap_camera()
 	stage = 0
@@ -605,6 +603,7 @@ func _on_pick(card: Dictionary) -> void:
 		_intro()
 		return
 	_apply_card(card, stage)
+	_keep_books()
 	_checkpoint(stage, true)
 	world.paused = false
 	var p := world.player
@@ -624,6 +623,23 @@ func _apply_card(card: Dictionary, at_stage: int) -> void:
 	picks.append(rec)
 	if String(card.get("kind", "")) == "job" and p.job != null:
 		Save.play_job(p.job.id)
+
+
+## The books of drawings this hero needs in a fight. (A hand can bring in more: five foreign jobs, three forms.)
+func _keep_books() -> void:
+	var p := world.player
+	var ids: Array[StringName] = []
+	if p.job != null:
+		ids.append(p.job.id)
+		if p.job.awaken_form != &"":
+			ids.append(StringName("%s_%s" % [p.job.id, p.job.awaken_form]))
+	if p.sub_job != null:
+		ids.append(p.sub_job.id)
+	ids.append_array([&"toys", &"prisms"] as Array[StringName])
+	if WalkTrail.brushed(Skins.worn(Skins.TRAIL)):
+		ids.append(&"skins")
+	ids.append(&"cards")
+	Brush.keep(ids)
 
 
 ## The growth moment: short and punchy, then straight back to play.
@@ -696,9 +712,7 @@ func _set_form(p: Player, fid: String) -> void:
 	if pick.is_empty():
 		pick = _form_choice(cards)
 	p.job.set_awaken_form(pick.form)
-	for c: Dictionary in cards:       # the pictures of the forms he did not take were loaded for the cards
-		if c != pick:
-			Brush.rest([StringName("%s_%s" % [p.job.id, String(c.form)])])
+	_keep_books()                     # the pictures of the forms he did not take were loaded for the cards
 
 
 ## What an awakening leaves in the run's picks: id "awaken", or "awaken:<form>" for a job with forms.
@@ -964,6 +978,7 @@ func _auto_resolve() -> void:
 
 
 func tick_real(rdt: float) -> void:
+	Brush.settle()
 	if _auto_at >= 0.0 and G.rt >= _auto_at:
 		_auto_resolve()
 	if round_show != null and not world.paused:

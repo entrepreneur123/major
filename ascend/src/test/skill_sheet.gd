@@ -1,7 +1,8 @@
 extends Node
 ## SKILL BUTTON SHEET — dev tool for art reviews. The game is stopped and covered by a white sheet
 ## that shows the skill buttons exactly as the touch pad draws them (TouchPad.draw_button).
-##   --tool=skill_sheet [--sheet=states|big|small|forms]
+##   --tool=skill_sheet [--sheet=states|big|small|forms] [--jobs=chain,ninja]
+##     (seven jobs at most: more books than that have no place among the held pictures. Without --jobs: the first seven.)
 ##     states  (default) every picture (rows) in every state (columns): ready, just back (the pop and
 ##             the ring that leaves), pressed, cooling early, cooling late, unavailable, see-through.
 ##             Awakened pictures carry the awakened ring. Real size: run it with RES=1920x3200 for 2x.
@@ -14,11 +15,8 @@ extends Node
 
 const Pad_ := preload("res://src/ui/touch_pad.gd")
 
-static var ROWS: Array[StringName] = [&"chain_storm", &"chain_storm_awake", &"ninja_flurry", &"ninja_flurry_awake",
-	&"pirate_keg", &"pirate_broadside", &"mage_blast", &"mage_fire", &"mage_ice", &"mage_bolt",
-	&"archer_pierce", &"archer_pierce_awake", &"knight_cut", &"knight_cut_awake", &"sub_storm", &"sub_slash", &"sub_keg", &"sub_pierce", &"sub_cut", &"generic"]
-static var AWAKE: Dictionary = {&"chain_storm_awake": true, &"ninja_flurry_awake": true, &"pirate_broadside": true, &"mage_fire": true, &"mage_ice": true,
-	&"mage_bolt": true, &"archer_pierce_awake": true, &"knight_cut_awake": true}
+static var ROWS: Array[StringName] = []
+static var AWAKE: Dictionary = {}
 const COLS: Array[String] = ["ready", "just back", "pressed", "cooling", "cooling", "unavailable", "see-through"]
 
 var _layer: CanvasLayer
@@ -36,10 +34,17 @@ class Painter extends Node2D:
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_page = String(G.args.get("sheet", "states"))
-	for id: StringName in SkillIcons.ids():          # the pictures the jobs bring themselves (<id>_art.gd)
-		if not ROWS.has(id):
+	var only := String(G.args.get("jobs", "")).split(",", false)
+	if only.is_empty():
+		for id: StringName in SkillIcons.ids():
+			var of := String(SkillIcons.JOB_OF[id])
+			if not of in only and only.size() < Brush.SLOTS - 1:
+				only.append(of)
+	only.resize(mini(only.size(), Brush.SLOTS - 1))
+	for id: StringName in SkillIcons.ids():
+		if String(SkillIcons.JOB_OF[id]) in only:
 			ROWS.append(id)
-			AWAKE[id] = String(id).ends_with("_awake")
+			AWAKE[id] = String(id).ends_with("_awake") or id == &"pirate_broadside" or SkillIcons.TINT.has(id)
 	_layer = CanvasLayer.new()
 	_layer.layer = 100
 	add_child(_layer)
@@ -87,14 +92,14 @@ func _paint_sheet(ci: CanvasItem) -> void:
 			var rr := minf(cw, ch - 34.0) * 0.5 - 14.0
 			for i in ROWS.size():
 				var c := Vector2(cw * (float(i % cols) + 0.5), 10.0 + ch * (float(i / cols) + 0.5) - 8.0)
-				Pad_.draw_button(ci, c, rr, lw * rr / r, ROWS[i], SkillIcons.accent(ROWS[i]), AWAKE.has(ROWS[i]), 0.0, "", false, false)
+				Pad_.draw_button(ci, c, rr, lw * rr / r, ROWS[i], SkillIcons.accent(ROWS[i]), AWAKE.get(ROWS[i], false), 0.0, "", false, false)
 				_text(ci, Vector2(c.x, c.y + rr + 30.0), String(ROWS[i]), 16)
 		"small":
 			var n := ROWS.size()
 			var pitch := minf(Cfg.BTN_PITCH, (sz.x - 20.0) / 5.0)
 			for i in n:
 				var c := Vector2(sz.x * 0.5 + (float(i % 5) - 2.0) * pitch, sz.y * 0.5 + (float(i / 5) - 0.5) * 170.0)
-				Pad_.draw_button(ci, c, r, lw, ROWS[i], SkillIcons.accent(ROWS[i]), AWAKE.has(ROWS[i]), 0.0, "", false, false)
+				Pad_.draw_button(ci, c, r, lw, ROWS[i], SkillIcons.accent(ROWS[i]), AWAKE.get(ROWS[i], false), 0.0, "", false, false)
 		_:
 			var left := 20.0
 			var cw := (sz.x - left * 2.0) / float(COLS.size())
@@ -105,7 +110,7 @@ func _paint_sheet(ci: CanvasItem) -> void:
 			for i in ROWS.size():
 				var id := ROWS[i]
 				var tint := SkillIcons.accent(id)
-				var awake := AWAKE.has(id)
+				var awake: bool = AWAKE.get(id, false)
 				var y := top + ch * (float(i) + 0.5)
 				for k in COLS.size():
 					var c := Vector2(left + cw * (float(k) + 0.5), y)

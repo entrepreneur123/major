@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Every automatic check of the rules, four at a time (about six minutes on four cores).
 #   [GODOT=/path/to/godot] ascend/tools/check_all.sh
-# One line per check; the last line says how many failed.
+# One line per check; the last line says how many failed. (gfx_*: looks at the drawn screen, needs xvfb-run.)
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 OUT="$(mktemp -d)"
@@ -10,8 +10,12 @@ OLD="chain ninja pirate mage archer knight"
 NEW="axe medic hacker driver batter cook boxer fireman fisher carp magic tamer"     # a new job goes here; it brings src/test/<id>_check.gd
 one() {
   local name="$1"; shift
-  local log="$OUT/$name.log"
-  "$HERE/run.sh" 400 --headless -- --play --nosave "$@" > "$log" 2>&1
+  local log="$OUT/$name.log" mode=--headless
+  if [ "${name#gfx_}" != "$name" ]; then
+    mode=--gfx
+    command -v xvfb-run > /dev/null || { echo "skip  $name   (no xvfb-run on this machine)"; return; }
+  fi
+  "$HERE/run.sh" 400 "$mode" -- --play --nosave "$@" > "$log" 2>&1
   local sum err
   sum="$(grep -E '^(CHECK_SUM|JOBS_SUM|PARSE_ALL [0-9]|HAND_SUM runs)' "$log" | tail -1)"
   err="$(grep -c 'SCRIPT ERROR\|Parse Error' "$log")"
@@ -25,6 +29,7 @@ export -f one
 {
   echo "parse --tool=parse_all"
   echo "hands --tool=hand_probe --hp-runs=300 --hp-quiet"
+  echo "gfx_hands --tool=hand_pics --stage=5 --job=mage"
   for j in $OLD $NEW; do
     echo "cards_$j --tool=cards_check --stage=5 --job=$j"
     echo "prisms_$j --tool=prisms_check --stage=5 --job=$j"

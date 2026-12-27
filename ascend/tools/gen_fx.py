@@ -6,6 +6,7 @@
     tools/fx/cards.py         the scenes on the ordinary cards             -> assets/fx/cards.png + src/fx/cards.gd
     tools/fx/skins.py         what the hero leaves behind as he walks     -> assets/fx/skins.png + src/fx/skins.gd
     tools/fx/jobs/<job>.py    what only this job draws (its hit, its blade) -> assets/fx/<job>.png + src/fx/<job>.gd
+    tools/fx/kit/k_<job>.py   the pictures on its buttons and its cards       -> the same book
 
 A book is a python file with BOOK = {"name": (drawing(frame, hand) -> Page, frames, hands, strip?)}.
   frames  the drawings of one play-through, in order        hands  how many different versions there are
@@ -19,10 +20,11 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-sys.path[:0] = [os.path.join(HERE, "fx"), os.path.join(HERE, "fx", "jobs")]
+sys.path[:0] = [os.path.join(HERE, "fx"), os.path.join(HERE, "fx", "jobs"), os.path.join(HERE, "fx", "kit")]
 K = 0.75                                           # kept at this share of the size it is drawn at (the shader pulls the edge tight again)
 SHARED = ("base", "toys", "prisms", "cards", "skins")
 GAP = 6                                            # empty px round every drawing: the small mip levels must not mix neighbours
+IC_MAX = 1.18                                      # a button's picture: how far from its middle it may reach (the ring lies at about 1.24)
 IMPORT = """[remap]
 
 importer="texture"
@@ -50,10 +52,21 @@ detect_3d/compress_to=0
 """
 
 
+def book_of(name):
+    """All drawings of a book: a job's effects and, if it has them, the pictures of its buttons and cards."""
+    book = dict(importlib.import_module(name).BOOK)
+    if os.path.exists(os.path.join(HERE, "fx", "kit", "k_%s.py" % name)):
+        kit = importlib.import_module("k_" + name).BOOK
+        both = set(book) & set(kit)
+        assert not both, "two drawings of one name in %s: %s" % (name, sorted(both))
+        book.update(kit)
+    return book
+
+
 def build(name):
-    bk = importlib.import_module(name)
+    book = book_of(name)
     cells = []                                     # (art, index, picture, x0, y0, x1, y1 in radii)
-    for art, (fn, frames, hands, strip) in bk.BOOK.items():
+    for art, (fn, frames, hands, strip) in book.items():
         for v in range(hands):
             for f in range(frames):
                 p = fn(f, v)
@@ -65,7 +78,11 @@ def build(name):
                     box = (max(0, box[0] - 1), max(0, box[1] - 1), min(im.width, box[2] + 1), min(im.height, box[3] + 1))
                     if box[0] == 0 or box[1] == 0 or box[2] == im.width or box[3] == im.height:
                         print(f"  {name}/{art} frame {f} hand {v}: the drawing touches the edge of its page ({p.w}x{p.h})")
-                cells.append((art, v * frames + f, im.crop(box), [(box[0] / K - p.c[0]) / p.r, (box[1] / K - p.c[1]) / p.r, (box[2] / K - p.c[0]) / p.r, (box[3] / K - p.c[1]) / p.r]))
+                k = K
+                if art.startswith("ic_"):          # a button's picture stays off the button's ring
+                    ys, xs = np.nonzero(np.asarray(im).max(2) > 100)
+                    k *= max(1.0, float(np.hypot(xs / K - p.c[0], ys / K - p.c[1]).max()) / p.r / IC_MAX)
+                cells.append((art, v * frames + f, im.crop(box), [(box[i] - p.c[i % 2] * K) / k / p.r for i in range(4)]))
     area = sum((c[2].width + GAP) * (c[2].height + GAP) for c in cells)
     best = None
     for W in range(192, 2049, 16):
@@ -91,7 +108,7 @@ def build(name):
         sys.exit(f"{name}: does not fit 2048 x 2048")
     W, H, at = best
     out = Image.new("RGB", (W, H))
-    arts = {a: [None] * (d[1] * d[2]) for a, d in bk.BOOK.items()}
+    arts = {a: [None] * (d[1] * d[2]) for a, d in book.items()}
     for i, (art, k, im, r) in enumerate(cells):
         x, y = at[i]
         out.paste(im, (x, y))
@@ -104,10 +121,11 @@ def build(name):
     imp = png + ".import"
     if not os.path.exists(imp):
         open(imp, "w").write(IMPORT % name)
-    L = ["# made by tools/gen_fx.py from tools/fx/%s.py: do not edit" % (name if name in SHARED else "jobs/" + name),
+    src = " and ".join("tools/fx/%s.py" % s for s in ([name] if name in SHARED else ["jobs/" + name, "kit/k_" + name]) if os.path.exists(os.path.join(ROOT, "tools", "fx", s + ".py")))
+    L = ["# made by tools/gen_fx.py from %s: do not edit" % src,
          "# art: frames, hands, then u0 v0 u1 v1 (in the picture) x0 y0 x1 y1 (round the spot, 1 = the radius) per drawing",
          "const ART := {"]
-    for art, (fn, frames, hands, strip) in bk.BOOK.items():
+    for art, (fn, frames, hands, strip) in book.items():
         L.append('\t&"%s": [%d, %d, [%s]],' % (art, frames, hands, ", ".join("%.5g" % v for c in arts[art] for v in c)))
     L.append("}")
     gd = os.path.join(ROOT, "src", "fx", name + ".gd")

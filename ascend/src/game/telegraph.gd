@@ -62,61 +62,71 @@ func tip() -> Vector2:
 # --- drawing ------------------------------------------------------------------------------------------
 # ENEMY DANGER = RED, FILLED, ON THE GROUND, WITH A CLOCK. Only this file (and an enemy's shot)
 # ever paints the danger red on the field, and nothing of the hero's is ever a filled area that
-# waits. The drawn shape IS the hit area, in flat OPAQUE tints of the one red:
-#   WHERE   the whole area in a pale red from the first frame;
-#   WHEN    a stronger red that grows from the origin and reaches the edge exactly when it fires;
-#   EDGE    ONE pen stroke round the area, drawn INSIDE the true edge (its outer side is the edge):
-#           it starts heavy where the attack comes from, runs round, and comes back a little
-#           thinner, with round ends and soft corners — a contour, not a ruled figure;
-#   HOT     the last 0.08 s: the whole area one strong red inside a heavier stroke — "now";
+# waits. It is painted with the same brush as every blow (the drawings: tools/fx/base.py, "an enemy's
+# red areas"), in flat OPAQUE tints of the one red:
+#   WHERE   the whole area in a pale red from the first frame, exactly the hit area;
+#   WHEN    wet paint that runs out from where the attack comes from, its front torn, with the slits
+#           a dry brush leaves: it reaches the edge exactly when it fires;
+#   EDGE    ONE brush stroke round the area, set down heavy, drawn thin, dry where it comes home. Its
+#           outer side IS the true edge;
+#   HOT     the last 0.08 s: the whole area strong red under a heavier stroke: "now";
 #   FIRED   solid red for two frames.
+# Edge and paint are three drawings each, another one nine times a second, so the area lives like
+# everything else that is drawn by hand.
 # What the edge says:  a HEAVY blow has a heavier stroke;  a lane that is still AIMING at the hero
-# has a THIN stroke, and the pen comes down on it (thick, then its own weight) the moment it locks.
+# has a THIN stroke, and the brush comes down on it (thick, then its own weight) the moment it locks.
 # The stroke is never broken: a closed contour round a fill is the enemy's, a broken outline with
-# nothing in it is the hero's (his reach ring, his keg's ring) — also with the colour taken away.
-# WHO it comes from is one small quiet mark inside the area, picked once from the shape and the
+# nothing in it is the hero's (his reach ring, his keg's ring), also with the colour taken away.
+# WHO it comes from is one mark painted inside the area, picked once from the shape and the
 # owner's kind (see _pick_mark): nothing that needs the enemies' own scripts.
 #
 # TRUTH. The shapes are the ones contains() tests: a circle, a fan, and a lane with ROUND ends
-# (seg_dist <= width / 2 is a capsule; the old ruled rectangle left its two ends out). Soft corners
-# only ever take a few px AWAY from the unpadded shape, and contains() pads it by half the hero's
-# radius, so nothing drawn here is ever outside what can hit. No time or area is decided here.
+# (seg_dist <= width / 2 is a capsule). Soft corners and the torn front only ever take a few px AWAY
+# from the unpadded shape, and contains() pads it by half the hero's radius, so nothing drawn here
+# is ever outside what can hit. No time or area is decided here.
 
-const LINE_W := 3.4            # stroke weight, world px (it runs from x PEN_IN to x PEN_OUT of this)
-const HEAVY_W := 1.3           # ... more for a heavy blow
-const PEN_IN := 1.26
-const PEN_OUT := 0.78
+static var A_RIM := Brush.art(&"base", &"rim")
+static var A_TIDE := Brush.art(&"base", &"tide")
+static var A_GUST := Brush.art(&"base", &"gust")
+static var A_PEN := Brush.art(&"base", &"pen")
+static var A_WHO := Brush.art(&"base", &"who")
+
+const RIM_W := 9.6             # how wide the edge's drawing is laid; its ink is about half of that
+const HEAVY_W := 3.0           # ... more for a heavy blow
+const AIM_W := 4.6             # ... of a lane that is still aiming (it locks to RIM_W)
+const STAMP_W := 7.0           # ... more in the moment it lands: draws the eye, never lies about the size
+const STAMP_T := 0.10
+const HOT_W := 4.0             # ... more in the last moment
 const WASH := 0.13             # how red the whole-area tint is (0 = white, 1 = the danger red)
-const CLOCK := 0.4             # the growing fill
-const MARK := 0.62             # the small marks inside
-const MARK_W := 2.3
-const HOT := 0.72              # the whole area in its last 0.08 s
+const CLOCK := 0.42            # the paint that runs out
+const MARK := 0.7              # the mark inside
+const HOT := 0.62              # the whole area in its last 0.08 s ...
+const HOT_WET := 0.8           # ... and the paint on it
 const HOT_T := 0.08
 const FLASH_T := 0.03          # seconds the area stays solid once it fires: 2 frames (longer under hitstop)
-const STAMP_T := 0.10          # the stroke lands thick and settles: draws the eye, never lies about the size
-const SEG := 10.0              # px of curve per stroke segment (mitred: it reads as a curve)
+const BOIL := 9.0              # drawings per second
+const START := -2.2            # where the brush starts a circle (radians; up and to the left)
+const PAST := 0.24             # ... and how far past its start it comes home
 const CORNER := 7.0            # radius of a fan's two soft outer corners
-const AIM_W := 2.0             # stroke weight of a lane that is still aiming (it locks to LINE_W)
-const PEN_START := -2.2        # where the pen starts a circle (radians; up and to the left)
-const UNDER := 1.3             # a fill's hard side lies this far inside the true edge, under the stroke
+const UNDER := 1.6             # a fill's hard side lies this far inside the true edge, under the stroke
+const GUST_L := 420.0 / 104.0  # the lane's paint: length of its drawing for a width of 1
+const STEP := 13.0             # px of curve per piece of the stroke
 
-enum Mark { UNSET = -1, NONE, DENT, TICKS, CROSS, RING, BEADS, RIM, ARC, TWIN, WALL, SPINE, CUT, CHEVRONS, DOTS, SIGHT }
-
-# one quad, reused for every piece of a stroke (no allocation per frame)
-static var _qp := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
-static var _qc := PackedColorArray([Color.BLACK, Color.BLACK, Color.BLACK, Color.BLACK])
-static var _qu := PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
+enum Mark { UNSET = -1, NONE, SPLASH, TICKS, TARGET, SWELL, CURSE, RIM, ARC, TWIN, WALL, SPINE, CUT, CHEVRONS, DASHES, SIGHT }
 
 var _mark: int = Mark.UNSET
+var _seed: int = 0                                   # which drawing it starts with, and where a circle's paint has its seam
+var _edge := PackedVector2Array()                    # the middle of the edge's stroke, for a fan and a lane ...
+var _edge_of := PackedFloat64Array([0.0, 0.0, 0.0, 0.0, -1.0])        # ... at this place, way and stroke width
 
 
-## Which small mark says who this warning comes from. From the shape and the owner's kind only.
-##   circle  slime: the dent where it lands · bomber: the blast's ticks round the rim · no owner (a
+## Which mark says who this warning comes from. From the shape and the owner's kind only.
+##   circle  slime: the splash where it lands · bomber: strokes thrown at the rim · no owner (a
 ##           falling shell, a death blast): a target · splitter: the swell, a ring inside ·
-##           shaman: a ring of beads · brute: a second rim (the ring that will run out from it)
-##   fan     an arc along the swing (grunt and anything unknown) · brute: two · shield: a second
-##           line on the front, the slab · bannerman: the spear's line · stalker: one straight cut
-##   lane    charger: chevrons along the run · slinger: the stone's dotted path · sniper: a sight line
+##           shaman: his curse, a wide open eye · brute: a second edge (the ring that will run out from it)
+##   fan     a stroke along the swing (grunt and anything unknown) · brute: two · shield: a fat one
+##           on the front, the slab · bannerman: the spear's line · stalker: one straight cut
+##   lane    charger: hoof strokes along the run · slinger: the stone's dashes · sniper: a sight line
 func _pick_mark() -> int:
 	var k: StringName = &""
 	if owner != null and is_instance_valid(owner):
@@ -124,12 +134,12 @@ func _pick_mark() -> int:
 	match shape:
 		Shape.CIRCLE:
 			if owner == null:
-				return Mark.CROSS
+				return Mark.TARGET
 			match k:
-				&"slime": return Mark.DENT
+				&"slime": return Mark.SPLASH
 				&"bomber": return Mark.TICKS
-				&"splitter": return Mark.RING
-				&"shaman": return Mark.BEADS
+				&"splitter": return Mark.SWELL
+				&"shaman": return Mark.CURSE
 				&"brute": return Mark.RIM
 			return Mark.NONE
 		Shape.SECTOR:
@@ -144,7 +154,7 @@ func _pick_mark() -> int:
 		Shape.STRIP:
 			match k:
 				&"charger": return Mark.CHEVRONS
-				&"slinger": return Mark.DOTS
+				&"slinger": return Mark.DASHES
 				&"sniper": return Mark.SIGHT
 	return Mark.NONE
 
@@ -155,143 +165,152 @@ func paint(ci: CanvasItem) -> void:
 		return
 	if _mark == Mark.UNSET:
 		_mark = _pick_mark()
+		_seed = int(get_instance_id() >> 3) & 1023
 	var red := Pal.DANGER
 	if fired:
 		if after_t <= FLASH_T:
-			_area(ci, red, 1.0, 0.0)
+			_area(ci, red, 0.0)
 		return
-	var lw := LINE_W + (HEAVY_W if heavy else 0.0)
+	var f := (int(t * BOIL) + _seed) % 3
+	var w := RIM_W + (HEAVY_W if heavy else 0.0)
 	if dur - t <= HOT_T:
-		_area(ci, Pal.tint(red, HOT), 1.0, UNDER)
-		_stroke(ci, lw + 2.0, red)
+		_area(ci, Pal.tint(red, HOT), UNDER)
+		_wet(ci, f, Pal.tint(red, HOT_WET), 1.0)
+		_stroke(ci, f, w + HOT_W, red)
 		return
-	_area(ci, Pal.tint(red, WASH), 1.0, UNDER)
-	_area(ci, Pal.tint(red, CLOCK), frac(), UNDER)
+	_area(ci, Pal.tint(red, WASH), UNDER)
+	_wet(ci, f, Pal.tint(red, CLOCK), frac())
 	if _mark > Mark.NONE:
 		_marks(ci, Pal.tint(red, MARK))
 	if track_mode != 0 and t < track_until:
-		lw = AIM_W                                 # still aiming: the pen has not come down yet
+		w = AIM_W                                  # still aiming: the brush has not come down yet
 	else:
-		# the stroke lands thick and settles — when the warning appears, or when its aim locks
-		lw += 3.0 * (1.0 - Mx.ease(Mx.E.OUT_CUBIC, (t - (track_until if track_mode != 0 else 0.0)) / STAMP_T))
-	_stroke(ci, lw, red)
+		# the stroke lands thick and settles: when the warning appears, or when its aim locks
+		w += STAMP_W * (1.0 - Mx.ease(Mx.E.OUT_CUBIC, (t - (track_until if track_mode != 0 else 0.0)) / STAMP_T))
+	_stroke(ci, f, w, red)
 
 
 func _round() -> bool:
 	return shape == Shape.CIRCLE or (shape == Shape.SECTOR and half >= PI - 0.001)
 
 
-## The hit area as a flat fill, grown to progress `f` from where the attack comes from (1 = all of
-## it: it reaches the edge exactly then). `under` > 0 keeps a fan's hard sides that far inside the
-## true edge, under the stroke; 0 = the exact shape (the two frames it stands solid).
-func _area(ci: CanvasItem, col: Color, f: float, under: float) -> void:
-	if f <= 0.0:
-		return
+## The hit area as a flat fill. `under` > 0 keeps a fan's hard sides that far inside the true edge,
+## under the stroke; 0 = the exact shape (the two frames it stands solid).
+func _area(ci: CanvasItem, col: Color, under: float) -> void:
 	if _round():
-		Ink.disc(ci, pos, r * f, col)
+		Ink.disc(ci, pos, r, col)
 	elif shape == Shape.SECTOR:
 		var ang := dir.angle()
 		# the same fan moved `e` along its axis: its sides run `under` px inside the true sides
 		var e := under / maxf(sin(half), 0.3) if half < PI * 0.5 else 0.0
-		Ink.pie(ci, pos + dir * e, maxf(r - under - e, 1.0) * f, ang - half, ang + half, col)
+		Ink.pie(ci, pos + dir * e, maxf(r - under - e, 1.0), ang - half, ang + half, col)
 	else:
-		var ln := length * f
-		var hw := width * 0.5
-		var front := pos + dir * ln
-		if ln > 0.7:
-			Ink.seg(ci, pos, front, width, col)
-		Ink.disc(ci, pos, hw, col)
-		Ink.disc(ci, front, hw, col)
+		_lane(ci, pos, pos + dir * length, width * 0.5, col)
 
 
-## A piece of stroke along an arc whose OUTER side is the circle (c, ro): its weight runs from
-## w0 to w1 on the inside. Both sides antialiased; flat ends (they butt against the next piece).
-static func _arc(ci: CanvasItem, c: Vector2, ro: float, a0: float, a1: float, w0: float, w1: float, col: Color, segs: int) -> void:
-	_qc[0] = col
-	_qc[1] = col
-	_qc[2] = col
-	_qc[3] = col
-	# one edge code for the whole piece, from its mean weight (the weight changes by a px at most:
-	# the edge it gives is right to a fifth of a px)
-	var hm := maxf((w0 + w1) * 0.25, Ink.MIN_R)
-	var k := (hm + Ink.PAD) / hm
-	_qu[0] = Vector2(Ink.UVO, Ink.UVO - k)
-	_qu[1] = _qu[0]
-	_qu[2] = Vector2(Ink.UVO, Ink.UVO + k)
-	_qu[3] = _qu[2]
-	var out := ro + Ink.PAD
-	var da := (a1 - a0) / float(segs)
-	var dw := (w1 - w0) / float(segs)
-	var a := a0
-	var w := w0
-	var dx := cos(a)
-	var dy := sin(a)
-	var ri := maxf(ro - w - Ink.PAD, 0.0)
-	_qp[0] = Vector2(c.x + dx * out, c.y + dy * out)
-	_qp[3] = Vector2(c.x + dx * ri, c.y + dy * ri)
-	for i in segs:
-		a += da
-		w += dw
-		dx = cos(a)
-		dy = sin(a)
-		ri = maxf(ro - w - Ink.PAD, 0.0)
-		_qp[1] = Vector2(c.x + dx * out, c.y + dy * out)
-		_qp[2] = Vector2(c.x + dx * ri, c.y + dy * ri)
-		ci.draw_primitive(_qp, _qc, _qu)
-		_qp[0] = _qp[1]
-		_qp[3] = _qp[2]
+static func _lane(ci: CanvasItem, a: Vector2, b: Vector2, hw: float, col: Color) -> void:
+	if a.distance_squared_to(b) > 0.5:
+		Ink.seg(ci, a, b, hw * 2.0, col)
+	Ink.disc(ci, a, hw, col)
+	Ink.disc(ci, b, hw, col)
 
 
-## THE EDGE: one pen stroke, `lw` wide on average, heavier where it starts, lighter where it ends.
-## Its outer side is the true edge everywhere, and it is always closed.
-func _stroke(ci: CanvasItem, lw: float, col: Color) -> void:
-	var w0 := lw * PEN_IN
-	var w1 := lw * PEN_OUT
+## The paint that has run out to progress `k` from where the attack comes from (1 = up to the edge).
+func _wet(ci: CanvasItem, f: int, col: Color, k: float) -> void:
+	if k <= 0.0:
+		return
 	if _round():
-		# once round and a little past the start
-		var a1 := PEN_START + TAU + 0.1
-		_arc(ci, pos, r, PEN_START, a1, w0, w1, col, clampi(int(r * TAU / SEG), 14, 76))
-		Ink.disc(ci, pos + Mx.dir(PEN_START) * maxf(r - w0 * 0.5, 0.5), w0 * 0.5, col)
-		Ink.disc(ci, pos + Mx.dir(a1) * maxf(r - w1 * 0.5, 0.5), w1 * 0.5, col)
+		if r * k < 9.0:
+			Ink.disc(ci, pos, r * k, col)          # too small to show a brush's work
+			return
+		var a := float(_seed) * 0.6
+		Brush.arc(ci, A_TIDE, f, 0, pos, r * k * 0.5, a, a + TAU, r * k, col, 1.0, Brush.FLAT, 1.0, minf(26.0, r * k * 0.4))      # (never fewer than 15 pieces: a small one is round too)
 	elif shape == Shape.SECTOR:
-		# out along one side, round a soft corner, along the arc, round the other, and home
 		var ang := dir.angle()
-		var a0 := ang - half
-		var a2 := ang + half
-		var rho := minf(CORNER, r * 0.22)
-		var phi := asin(clampf(rho / maxf(r - rho, 1.0), 0.0, 0.9))
-		if phi * 2.4 > a2 - a0:
-			rho = 0.0
-			phi = 0.0
-		var d0 := Mx.dir(a0)
-		var d2 := Mx.dir(a2)
-		var n0 := Vector2(-d0.y, d0.x)             # into the fan from its first side
-		var n2 := Vector2(d2.y, -d2.x)             # ... and from its second
-		var reach := sqrt(maxf((r - rho) * (r - rho) - rho * rho, 1.0))      # where a side meets its corner
-		var home := pos + dir * minf(lw * 0.5 / maxf(sin(minf(half, PI * 0.5)), 0.25), r * 0.5)
-		Ink.seg(ci, home, pos + d0 * reach + n0 * (w0 * 0.5), w0, col)
-		if rho > 0.0:
-			_arc(ci, pos + Mx.dir(a0 + phi) * (r - rho), rho, a0 - PI * 0.5, a0 + phi, w0, w0, col, 4)
-		_arc(ci, pos, r, a0 + phi, a2 - phi, w0, w1, col, clampi(int(r * (a2 - a0 - 2.0 * phi) / SEG), 4, 60))
-		if rho > 0.0:
-			_arc(ci, pos + Mx.dir(a2 - phi) * (r - rho), rho, a2 - phi, a2 + PI * 0.5, w1, w1, col, 4)
-		Ink.seg(ci, pos + d2 * reach + n2 * (w1 * 0.5), home, w1, col)
-		Ink.disc(ci, home, w0 * 0.5, col)
+		var e := UNDER / maxf(sin(half), 0.3) if half < PI * 0.5 else 0.0
+		var ro := maxf(r - e, 1.0) * k
+		# a fan is a piece of the circle's drawing: its slits are no shorter than theirs
+		Brush.arc(ci, A_TIDE, f, 0, pos + dir * e, ro * 0.5, ang - half, ang + half, ro, col, 1.0, Brush.FLAT, half / PI, minf(26.0, ro * 0.4))
 	else:
 		var hw := width * 0.5
-		var off := dir.orthogonal() * maxf(hw - lw * 0.5, 0.5)
-		var b := pos + dir * length
-		var ang2 := dir.angle()
-		var cap := clampi(int(hw * PI / 7.0), 5, 14)
-		_arc(ci, b, hw, ang2 - PI * 0.5, ang2 + PI * 0.5, lw, lw, col, cap)
-		Ink.seg(ci, pos + off, b + off, lw, col)
-		Ink.seg(ci, pos - off, b - off, lw, col)
-		_arc(ci, pos, hw, ang2 + PI * 0.5, ang2 + PI * 1.5, lw, lw, col, cap)
+		var run := length * k + hw                 # how far its front is ahead of `pos`
+		var l := width * GUST_L
+		var front := pos + dir * run
+		Ink.disc(ci, pos, hw - UNDER, col)
+		if run > l:
+			var back := front - dir * l
+			Ink.seg(ci, pos, back + dir * 2.0, width - UNDER * 2.0, col)
+			Brush.line(ci, A_GUST, f, 0, back, front, width, col, Brush.FLAT)
+		else:
+			Brush.line(ci, A_GUST, f, 0, pos, front, width, col, Brush.FLAT, 1.0 - run / l)
+
+
+## THE EDGE: one brush stroke, laid `w` wide (about half of it is ink), its outer side on the true
+## edge everywhere. It is always closed.
+func _stroke(ci: CanvasItem, f: int, weight: float, col: Color) -> void:
+	# never so fat that a small area is all edge
+	var w := minf(weight, width * 0.4 if shape == Shape.STRIP else r * 0.36)
+	if _round():
+		if r > 1.0:
+			Brush.arc(ci, A_RIM, f, 0, pos, r - w * 0.5, START, START + TAU + PAST, w, col, 1.0, Brush.FLAT)
+		return
+	var ang := dir.angle()
+	if _edge_of[0] != pos.x or _edge_of[1] != pos.y or _edge_of[2] != ang or _edge_of[3] != length or _edge_of[4] != w:
+		_edge_of[0] = pos.x
+		_edge_of[1] = pos.y
+		_edge_of[2] = ang
+		_edge_of[3] = length
+		_edge_of[4] = w
+		_edge.clear()
+		# (always clockwise on the screen: the drawing's outer side is on the left of its way)
+		if shape == Shape.SECTOR:
+			_fan_edge(ang, w * 0.5)
+		else:
+			_lane_edge(ang, w * 0.5)
+	Brush.lay(ci, A_RIM, f, 0, _edge, w, col, Brush.FLAT)
+
+
+func _bow(c: Vector2, ro: float, a0: float, a1: float) -> void:
+	var turn := absf(a1 - a0)
+	var n := clampi(ceili(maxf(ro * turn / STEP, turn / 0.4)), 2, 40)
+	for i in n + 1:
+		_edge.append(c + Mx.dir(lerpf(a0, a1, float(i) / float(n))) * ro)
+
+
+## A fan: out along one side, round a soft corner, along the arc, round the other, and home. `h` = how
+## far the middle of the stroke lies inside the edge.
+func _fan_edge(ang: float, h: float) -> void:
+	var a0 := ang - half
+	var a2 := ang + half
+	var rho := maxf(CORNER, h + 1.0)
+	var phi := asin(clampf(rho / maxf(r - rho, 1.0), 0.0, 0.9))
+	if phi * 2.4 > a2 - a0:
+		rho = h
+		phi = asin(clampf(h / maxf(r - h, 1.0), 0.0, 0.9))
+	var home := pos + dir * minf(h / maxf(sin(minf(half, PI * 0.5)), 0.25), r * 0.5)
+	_edge.append(home)
+	_bow(pos + Mx.dir(a0 + phi) * (r - rho), maxf(rho - h, 0.5), a0 - PI * 0.5, a0 + phi)
+	_bow(pos, r - h, a0 + phi + 0.02, a2 - phi - 0.02)
+	_bow(pos + Mx.dir(a2 - phi) * (r - rho), maxf(rho - h, 0.5), a2 - phi, a2 + PI * 0.5)
+	_edge.append(home)
+
+
+## A lane: down one side, round its far end, back, round its near end, and a little past the start.
+func _lane_edge(ang: float, h: float) -> void:
+	var hw := maxf(width * 0.5 - h, 0.5)
+	var b := pos + dir * length
+	_edge.append(pos + Mx.dir(ang - PI * 0.5) * hw)
+	_bow(b, hw, ang - PI * 0.5, ang + PI * 0.5)
+	_bow(pos, hw, ang + PI * 0.5, ang + PI * 1.5)
+	_edge.append(pos + Mx.dir(ang - PI * 0.5) * hw + dir * minf(length * 0.3, 40.0))
+
+
+static var _run := PackedVector2Array()
 
 
 ## A lane that is BEING RUN right now (a charge after its warning fired): what is still ahead of
 ## the body, from `a` (left open: the body is there) to `b` (the round far end), `w` px wide, in the
-## look of a warning's last moment — flat and opaque like everything else in this file. For an
+## look of a warning's last moment, flat and opaque like everything else in this file. For an
 ## enemy script whose attack goes on after its warning: one call, so it stays in the one red hand.
 static func paint_run(ci: CanvasItem, a: Vector2, b: Vector2, w: float) -> void:
 	var d := b - a
@@ -301,68 +320,80 @@ static func paint_run(ci: CanvasItem, a: Vector2, b: Vector2, w: float) -> void:
 	d /= l
 	var hw := w * 0.5
 	var red := Pal.DANGER
+	var f := int(G.rt * BOIL * 1.6) % 3
 	var fill := Pal.tint(red, HOT)
 	Ink.seg(ci, a, b, w, fill)
 	Ink.disc(ci, b, hw, fill)
-	var lw := LINE_W + HEAVY_W + 2.0
-	var off := d.orthogonal() * maxf(hw - lw * 0.5, 0.5)
-	Ink.seg(ci, a + off, b + off, lw, red)
-	Ink.seg(ci, a - off, b - off, lw, red)
+	var wet := minf(w * GUST_L, l + hw)
+	if l + hw > wet:
+		Ink.seg(ci, a, b + d * (hw - wet + 2.0), w - UNDER * 2.0, Pal.tint(red, HOT_WET))      # (as in _wet: behind the drawing it is all paint)
+	Brush.line(ci, A_GUST, f, 0, b + d * (hw - wet), b + d * hw, w, Pal.tint(red, HOT_WET), Brush.FLAT, 1.0 - wet / (w * GUST_L))
+	var sw := RIM_W + HEAVY_W + HOT_W
+	var h := maxf(hw - sw * 0.5, 0.5)
 	var ang := d.angle()
-	_arc(ci, b, hw, ang - PI * 0.5, ang + PI * 0.5, lw, lw, red, clampi(int(hw * PI / 7.0), 5, 14))
+	_run.clear()
+	_run.append(a + Mx.dir(ang - PI * 0.5) * h)
+	for i in 9:
+		_run.append(b + Mx.dir(ang - PI * 0.5 + PI * float(i) / 8.0) * h)
+	_run.append(a + Mx.dir(ang + PI * 0.5) * h)
+	Brush.lay(ci, A_RIM, f, 0, _run, sw, red, Brush.FLAT)
 
 
-## WHO: the small mark of the owner's kind (see _pick_mark). Thin, one tone, inside the area.
+## A shockwave that runs out over the floor: its outer side is the line that hurts; `fade` 1..0 = how strong it still is.
+static func paint_ring(ci: CanvasItem, c: Vector2, ro: float, band: float, fade: float) -> void:
+	var f := int(G.rt * BOIL * 1.6) % 3
+	var w := (RIM_W + HEAVY_W + HOT_W) * fade
+	var back := minf(band, ro * 0.6) * fade
+	if ro > w + back and w > 1.0:
+		Brush.arc(ci, A_RIM, (f + 1) % 3, 0, c, ro - back * 0.5 - w * 0.3, 0.9, 0.9 + TAU + PAST, back, Pal.tint(Pal.DANGER, 0.3), 1.0, Brush.FLAT)
+		Brush.arc(ci, A_RIM, f, 0, c, ro - w * 0.5, START, START + TAU + PAST, w, Pal.DANGER, 1.0, Brush.FLAT)
+
+
+## WHO: the mark of the owner's kind (see _pick_mark), a few strokes in one tone, inside the area.
 func _marks(ci: CanvasItem, col: Color) -> void:
-	var w := MARK_W
 	match _mark:
-		Mark.DENT:
-			Ink.ring(ci, pos, r * 0.56, w, col, 1.0, 0.55, PI - 0.55, 8)
+		Mark.SPLASH:
+			Brush.put(ci, A_WHO, 0, 0, pos, Vector2.RIGHT, r * 0.66, col, Brush.FLAT)
+		Mark.TARGET:
+			Brush.put(ci, A_WHO, 0, 1, pos, Vector2.RIGHT, r * 0.5, col, Brush.FLAT)
+		Mark.CURSE:
+			Brush.put(ci, A_WHO, 0, 2, pos, Vector2.RIGHT, r * 0.6, col, Brush.FLAT)
 		Mark.TICKS:
 			for i in 8:
-				var d := Mx.dir(TAU * (float(i) + 0.5) / 8.0)
-				Ink.seg(ci, pos + d * (r * 0.74), pos + d * (r - 9.0), w, col)
-		Mark.CROSS:
-			for i in 4:
-				var d2 := Mx.dir(PI * 0.5 * float(i))
-				Ink.seg(ci, pos + d2 * (r * 0.42), pos + d2 * (r - 9.0), w, col)
-			Ink.disc(ci, pos, 3.2, col)
-		Mark.RING:
-			Ink.ring(ci, pos, r * 0.52, w, col, 1.0, 0.0, TAU, clampi(int(r * 0.4), 14, 32))
-		Mark.BEADS:
-			for i in 10:
-				Ink.disc(ci, pos + Mx.dir(TAU * float(i) / 10.0) * (r * 0.68), 2.6, col)
+				var d := Mx.dir(TAU * (float(i) + 0.5) / 8.0 + 0.09 * float(i % 3))
+				Brush.line(ci, A_PEN, 0, i, pos + d * (r * 0.6), pos + d * (r - 8.0), 9.0, col, Brush.FLAT)
+		Mark.SWELL:
+			for i in 3:
+				var a := TAU * float(i) / 3.0 + 0.4
+				Brush.arc(ci, A_PEN, 0, i, pos, r * 0.7, a, a + 1.7, 9.0, col, 1.0, Brush.FLAT)
 		Mark.RIM:
-			Ink.ring(ci, pos, r - 11.0, w, col, 1.0, 0.0, TAU, clampi(int(r * 0.3), 12, 40))
+			Brush.arc(ci, A_RIM, 1, 0, pos, r - 19.0, 0.8, 0.8 + TAU + PAST, 8.0, col, 1.0, Brush.FLAT, 1.0, 20.0)
 		Mark.ARC, Mark.TWIN, Mark.WALL:
 			var ang := dir.angle()
 			var span := maxf(half - 0.24, 0.12)
 			if _mark == Mark.WALL:
-				Ink.ring(ci, pos, r - 10.0, w, col, 1.0, ang - span, ang + span, clampi(int(r * span / 4.0), 6, 40))
+				Brush.arc(ci, A_PEN, 0, 1, pos, r - 17.0, ang - span, ang + span, 15.0, col, 1.0, Brush.FLAT)
 			else:
-				var ra := r * (0.62 if _mark == Mark.ARC else 0.74)
-				Ink.ring(ci, pos, ra, w, col, 1.0, ang - span, ang + span, clampi(int(ra * span / 4.0), 6, 40))
+				Brush.arc(ci, A_PEN, 0, 0, pos, r * (0.66 if _mark == Mark.ARC else 0.76), ang - span, ang + span, 11.0 if _mark == Mark.ARC else 15.0, col, 1.0, Brush.FLAT)
 				if _mark == Mark.TWIN:
-					Ink.ring(ci, pos, r * 0.48, w, col, 1.0, ang - span, ang + span, clampi(int(r * span / 8.0), 6, 30))
+					Brush.arc(ci, A_PEN, 0, 2, pos, r * 0.52, ang - span, ang + span, 13.0, col, 1.0, Brush.FLAT)
 		Mark.SPINE:
-			Ink.seg(ci, pos + dir * (r * 0.3), pos + dir * (r - 10.0), w, col)
+			Brush.line(ci, A_PEN, 0, 0, pos + dir * (r * 0.3), pos + dir * (r - 9.0), 11.0, col, Brush.FLAT)
 		Mark.CUT:
 			var ang2 := dir.angle()
 			var span2 := maxf(half - 0.2, 0.1)
-			Ink.seg(ci, pos + Mx.dir(ang2 - span2) * (r * 0.82), pos + Mx.dir(ang2 + span2) * (r * 0.44), w, col)
+			Brush.line(ci, A_PEN, 0, 2, pos + Mx.dir(ang2 - span2) * (r * 0.84), pos + Mx.dir(ang2 + span2) * (r * 0.44), 12.0, col, Brush.FLAT)
 		Mark.CHEVRONS:
-			var nrm := dir.orthogonal() * (width * 0.24)
-			var back := dir * (width * 0.24)
-			var s := 46.0
-			while s < length - 12.0:
-				var tipp := pos + dir * s
-				Ink.seg(ci, tipp - back + nrm, tipp, w, col)
-				Ink.seg(ci, tipp - back - nrm, tipp, w, col)
+			var s := 42.0
+			while s < length - 6.0:
+				Brush.put(ci, A_WHO, 0, 3, pos + dir * s, dir, width * 0.4, col, Brush.FLAT)
 				s += 62.0
-		Mark.DOTS:
-			var s2 := 30.0
-			while s2 < length - 6.0:
-				Ink.disc(ci, pos + dir * s2, 2.3, col)
-				s2 += 30.0
+		Mark.DASHES:
+			var s2 := 24.0
+			var i2 := 0
+			while s2 < length - 4.0:
+				Brush.line(ci, A_PEN, 0, i2, pos + dir * s2, pos + dir * (s2 + 20.0), 7.5, col, Brush.FLAT)
+				s2 += 38.0
+				i2 += 1
 		Mark.SIGHT:
-			Ink.seg(ci, pos + dir * 12.0, pos + dir * maxf(length - 6.0, 13.0), 1.6, col)
+			Brush.line(ci, A_PEN, 0, 1, pos + dir * 10.0, pos + dir * maxf(length - 4.0, 13.0), 6.0, col, Brush.FLAT)

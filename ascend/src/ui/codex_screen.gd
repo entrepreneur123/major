@@ -273,11 +273,14 @@ func _lay_grid(cols: int, x: float, w: float, top: float, bottom: float, lo: flo
 	var room := bottom - top
 	var rows := int(ceil(float(n) / float(cols)))
 	var fit := maxi(1, int(floor((room + GAP) / (lo + GAP))))
-	if rows <= fit:
-		_per = maxi(n, 1)
-	else:
+	_per = maxi(n, 1)
+	if rows > fit or _books_at(_per) >= Brush.SLOTS:
 		room -= PAGER_H
-		rows = maxi(1, int(floor((room + GAP) / (lo + GAP))))
+		rows = mini(rows, maxi(1, int(floor((room + GAP) / (lo + GAP)))))
+		var full := rows
+		while rows > 1 and _books_at(rows * cols) >= Brush.SLOTS:
+			rows -= 1
+		hi *= float(full) / float(rows)          # (fewer rows than fit: taller ones, not a hole under them)
 		_per = rows * cols
 		_pages = int(ceil(float(n) / float(_per)))
 	_lpage[_tab] = clampi(_lpage[_tab], 0, _pages - 1)
@@ -286,6 +289,24 @@ func _lay_grid(cols: int, x: float, w: float, top: float, bottom: float, lo: flo
 	var th := clampf((room - GAP * float(rows - 1)) / float(maxi(rows, 1)), lo, hi)
 	for i in mini(_per, n - _first):
 		_tiles.append(Rect2(x + (tw + GAP) * float(i % cols), top + (th + GAP) * float(i / cols), tw, th))
+
+
+## The books of drawings the fullest list page of `per` cards needs, besides the shared one: every job has its own,
+## the other cards have three. More than Brush can hold at once must never stand on one page (a big tablet).
+func _books_at(per: int) -> int:
+	var most := 0
+	if _tab != AUG:
+		return 0
+	for from in range(0, _shown.size(), per):
+		var seen := {}
+		for i in range(from, mini(from + per, _shown.size())):
+			var jid: StringName = _cards[_shown[i]].job_id
+			seen[jid] = 1 if jid != &"" else 3
+		var k := 0
+		for v: int in seen.values():
+			k += v
+		most = maxi(most, k)
+	return most
 
 
 # --- a page ------------------------------------------------------------------------------------------------
@@ -534,8 +555,8 @@ func _draw_cards() -> void:
 		Ink.rrect(self, r, UiKit.RADIUS_S, Rarity.tint(grade, 0.08) if one else UiKit.SOFT)
 		if one:
 			Rarity.frame(self, r, grade, UiKit.LINE + 0.5, UiKit.RADIUS_S)
-		var side := minf(r.size.x - 40.0, r.size.y - 78.0)
-		CardArt.draw(self, Rect2(r.get_center().x - side * 0.5, r.position.y + 12.0, side, side), e.card)
+		var side := minf(r.size.x - 20.0, r.size.y - 78.0)
+		CardArt.draw(self, Rect2(r.get_center().x - side * 0.5, r.position.y + 12.0 + (r.size.y - 78.0 - side) * 0.5, side, side), e.card)
 		var fs := _tile_fs[i]
 		UiKit.text(self, r.get_center().x, r.end.y - 58.0 + float(UiKit.T_CAP - fs) * 0.5, _tile_names[i], fs, UiKit.INK, false, UiKit.C)
 		# the grades it comes in
@@ -636,7 +657,7 @@ func _draw_page() -> void:
 			"head":
 				UiKit.text(self, x, y, String(row.s), UiKit.T_CAP, UiKit.INK, true)
 				if row.has("icon") and StringName(row.icon) != &"":
-					SkillIcons.draw(self, StringName(row.icon), Rect2(right - 44.0, y - 12.0, 44.0, 44.0), Pal.DARK, row.accent)
+					SkillIcons.draw(self, StringName(row.icon), Rect2(right - 44.0, y - 12.0, 44.0, 44.0), row.accent)
 			"bar":
 				UiKit.text(self, x, y + 2.0, String(row.label), UiKit.T_CAP, UiKit.GREY, false)
 				var bx := x + 130.0

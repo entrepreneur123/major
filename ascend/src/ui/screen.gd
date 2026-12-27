@@ -54,7 +54,8 @@ func tick(dt: float) -> void:
 	for b in buttons:
 		if b.tick(dt):
 			moving = true
-	if moving:
+	if moving or Brush.missed:
+		Brush.missed = false
 		queue_redraw()
 
 

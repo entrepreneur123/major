@@ -2,7 +2,8 @@
 """look.py <book> <out.png> [r,g,b] [name,name]   every drawing of a book on one sheet, tinted (to look at)."""
 import importlib, sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "jobs"))
+for sub in ("jobs", "kit"):
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), sub))
 from brush import *
 bk = importlib.import_module(sys.argv[1])
 col = tuple(int(x) for x in sys.argv[3].split(",")) if len(sys.argv) > 3 else getattr(bk, "TINT", (120, 40, 230))

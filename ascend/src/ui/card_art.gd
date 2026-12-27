@@ -10,7 +10,8 @@ class_name CardArt
 ## HOW. A picture is authored once in a 100 x 100 box (x, y in -50 .. 50, y down) from control points:
 ## a contour is a closed Catmull-Rom curve through them (corners listed in `sharp` stay hard), and is
 ## triangulated once. paint() then only walks cached arrays — nothing is allocated per frame.
-## The ordinary cards are small scenes by brush instead (see _build_scenes): one quad each.
+## The ordinary cards are small scenes by brush instead (see _build_scenes), and so are the cards only one job has
+## (see _of_job): one quad each.
 ##
 ## API
 ##   CardArt.draw(ci, rect, card, selected, t, accent)   the picture of a card dictionary (see Deck), centred in rect
@@ -62,6 +63,7 @@ static var _pics: Dictionary = {}          # StringName -> Pic
 static var _built: bool = false
 static var _cur: Pic = null
 static var _m := Transform2D.IDENTITY
+static var _jobs: Dictionary = {}          # "trait:ninja:smoke" -> Brush.Art (null = there is none): see _of_job
 static var _figs: Dictionary = {}          # "ninja" / "ninja+" -> Fig
 
 
@@ -75,7 +77,36 @@ static func warm() -> void:
 
 static func has(id: StringName) -> bool:
 	_ensure()
-	return _pics.has(id)
+	return _pics.has(id) or _of_job(id) != null
+
+
+## The scene on a card that only one job has: &"trait:ninja:smoke", &"legacy:ninja:mark" -> "t_smoke", "l_mark" in the
+## job's own book (tools/fx/kit/k_ninja.py). null = `id` is no such card.
+static func _of_job(id: StringName) -> Brush.Art:
+	if not _jobs.has(id):
+		var art: Brush.Art = null
+		var part := String(id).split(":")
+		if part.size() == 3 and (part[0] == "trait" or part[0] == "legacy"):
+			art = Brush.art(StringName(part[1]), StringName(part[0].left(1) + "_" + part[2]))
+		_jobs[id] = art
+	return _jobs[id]
+
+
+## Notes in `into` the books of drawings the picture `id` lies in, besides the shared one. (A page must never need more
+## of them than Brush can hold; whoever deals a hand has them read ahead: Brush.fetch.)
+static func books(id: StringName, into: Dictionary) -> void:
+	_ensure()
+	var scene := _of_job(id)
+	if scene != null:
+		into[scene.book.id] = true
+		return
+	var pic: Pic = _pics.get(id)
+	if pic == null:
+		return
+	for row: Array in pic.brush.values() + pic.toys:
+		var art: Brush.Art = row[0]
+		if art != null and art.book.id != &"base":
+			into[art.book.id] = true
 
 
 ## Which picture a card gets. &"" for a card that shows the hero's figure (a job, an awakening).
@@ -92,12 +123,12 @@ static func id_of(card: Dictionary) -> StringName:
 			id = StringName(String(card.get("id", "")))
 		"job", "awaken":
 			return &""
-	if not _pics.has(id) and String(card.get("id", "")) != "":
+	if not has(id) and String(card.get("id", "")) != "":
 		# picks recorded by the Director keep the card's id ("stat:atk:1"): cut the tier off
 		var parts := String(card.get("id", "")).split(":")
 		if parts.size() >= 2:
 			id = StringName("%s:%s" % [parts[0], parts[1]])
-	if _pics.has(id):
+	if has(id):
 		return id
 	var by_build: StringName = BUILD_ART.get(String(card.get("build", "")), &"")
 	return by_build if _pics.has(by_build) else &"generic"
@@ -134,12 +165,18 @@ static func draw(ci: CanvasItem, r: Rect2, card: Dictionary, _selected: bool = f
 ## canvas px (default: scaled with the size, 2.5 .. 5).
 static func paint(ci: CanvasItem, id: StringName, at: Vector2, size: float, accent: Color = Pal.DARK, rot: float = 0.0, lw: float = -1.0) -> void:
 	_ensure()
-	var pic: Pic = _pics.get(id)
-	if pic == null:
-		pic = _pics[&"generic"]
 	var s := size / 100.0
 	if s <= 0.001:
 		return
+	var scene := _of_job(id)
+	if scene != null:
+		ci.draw_set_transform(at, rot, Vector2(s, s))          # (as below: a card of the hand has set one of its own)
+		Brush.stamp(ci, scene, 0, 0, Vector2.ZERO, Vector2(SCENE_R, 0.0), Vector2(0.0, SCENE_R), accent)
+		ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		return
+	var pic: Pic = _pics.get(id)
+	if pic == null:
+		pic = _pics[&"generic"]
 	var w := (lw if lw > 0.0 else clampf(size * 0.03, 2.5, 5.0)) / s
 	ci.draw_set_transform(at, rot, Vector2(s, s))
 	for i in pic.pts.size():
@@ -242,10 +279,6 @@ static func _ensure() -> void:
 	_build_scenes()
 	_build_toys()
 	_build_prisms()
-	_build_legacies()
-	_build_traits()
-	for scr in JobDB.art_scripts():          # jobs that bring their own pictures
-		scr.call(&"cards")
 	_build_marks()
 	_cur = null
 
@@ -365,84 +398,6 @@ static func _oval(cx: float, cy: float, rx: float, ry: float, fill_role: int, li
 	_add(out, fill_role, line_role, w, true)
 
 
-## Part of a round line (degrees, clockwise on screen).
-static func _arc(cx: float, cy: float, rx: float, ry: float, a0: float, a1: float, line_role: int = INK, w: float = 1.0) -> void:
-	var out := PackedVector2Array()
-	var n := maxi(5, int(absf(a1 - a0) * (rx + ry) * 0.5 / 240.0))
-	for i in n + 1:
-		var a := deg_to_rad(lerpf(a0, a1, float(i) / float(n)))
-		out.append(Vector2(cx + cos(a) * rx, cy + sin(a) * ry))
-	_add(out, NO, line_role, w, false)
-
-
-## A slash: a crescent between two angles, thickest a little past its middle, pointed at both ends.
-static func _cres(cx: float, cy: float, r: float, a0: float, a1: float, thick: float, fill_role: int, line_role: int = INK, w: float = 1.0) -> void:
-	var out := PackedVector2Array()
-	var n := maxi(8, int(absf(a1 - a0) * r / 300.0))
-	for i in n + 1:
-		var u := float(i) / float(n)
-		var a := deg_to_rad(lerpf(a0, a1, u))
-		var th := thick * pow(sin(PI * pow(u, 0.85)), 0.8)
-		out.append(Vector2(cx + cos(a) * (r + th * 0.4), cy + sin(a) * (r + th * 0.4)))
-	for i in range(n - 1, 0, -1):
-		var u2 := float(i) / float(n)
-		var a2 := deg_to_rad(lerpf(a0, a1, u2))
-		var th2 := thick * pow(sin(PI * pow(u2, 0.85)), 0.8)
-		out.append(Vector2(cx + cos(a2) * (r - th2 * 0.6), cy + sin(a2) * (r - th2 * 0.6)))
-	_add(out, fill_role, line_role, w, true)
-
-
-## A leaf: a tapered form from one point to another, `width` at its belly, its spine bowed by `bend`.
-static func _leaf(x0: float, y0: float, x1: float, y1: float, width: float, bend: float, fill_role: int, line_role: int = INK, w: float = 1.0) -> void:
-	var p0 := Vector2(x0, y0)
-	var p1 := Vector2(x1, y1)
-	var d := p1 - p0
-	var nrm := Vector2(-d.y, d.x).normalized()
-	var out := PackedVector2Array()
-	var n := maxi(8, int(d.length() / 6.0))
-	out.append(p0)
-	for i in range(1, n):
-		var u := float(i) / float(n)
-		out.append(p0 + d * u + nrm * (bend * sin(PI * u) + width * 0.5 * pow(sin(PI * u), 0.7)))
-	out.append(p1)
-	for i in range(n - 1, 0, -1):
-		var u2 := float(i) / float(n)
-		out.append(p0 + d * u2 + nrm * (bend * sin(PI * u2) - width * 0.5 * pow(sin(PI * u2), 0.7)))
-	_add(out, fill_role, line_role, w, true)
-
-
-static func _hash(i: int, seed: int) -> float:
-	return fposmod(sin(float(i) * 12.9898 + float(seed) * 78.233) * 43758.5453, 1.0)
-
-
-## A comic burst: uneven points, hard at the tips, scooped between them.
-static func _burst(cx: float, cy: float, r_out: float, r_in: float, n: int, fill_role: int, seed: int = 1, line_role: int = INK) -> void:
-	var xy: Array = []
-	var sharp: Array = []
-	for i in n * 2:
-		var a := TAU * (float(i) + (_hash(i, seed) - 0.5) * 0.45) / float(n * 2) - PI * 0.5
-		var rr := r_out * (0.8 + 0.28 * _hash(i, seed + 7)) if (i & 1) == 0 else r_in * (0.88 + 0.24 * _hash(i, seed + 3))
-		if (i & 1) == 0:
-			sharp.append(i)
-		xy.append(cx + cos(a) * rr)
-		xy.append(cy + sin(a) * rr)
-	_s(xy, fill_role, sharp, line_role)
-
-
-## A puff of smoke: round bumps of uneven size.
-static func _puff(cx: float, cy: float, r: float, n: int, fill_role: int, seed: int = 1) -> void:
-	var xy: Array = []
-	var sharp: Array = []
-	for i in n * 2:
-		var a := TAU * float(i) / float(n * 2) + 0.3
-		var rr := r * (0.98 + 0.16 * _hash(i, seed)) if (i & 1) == 0 else r * 0.76
-		if (i & 1) == 1:
-			sharp.append(i)
-		xy.append(cx + cos(a) * rr)
-		xy.append(cy + sin(a) * rr * 0.94)
-	_s(xy, fill_role, sharp)
-
-
 ## A four-point glint, taller than wide.
 static func _glint(cx: float, cy: float, r: float, fill_role: int, line_role: int = INK) -> void:
 	var k := r * 0.2
@@ -453,49 +408,13 @@ static func _glint(cx: float, cy: float, r: float, fill_role: int, line_role: in
 
 # --- parts used by more than one picture ---------------------------------------------------------------
 
-static func _sword(deg: float, sc: float, ox: float, oy: float) -> void:
-	_t(deg, sc, ox, oy)
-	_s([0, -44, 6.5, -30, 7.2, -6, 6, 12, 0, 13.5, -6, 12, -7.2, -6, -6.5, -30], WHT, [0])
-	_l([0, -31, 0.5, -12, 0, 3], [], INK, 0.55)
-	_s([-18, 10, -9, 13, 0, 12, 9, 13, 18, 10, 19.5, 16, 9, 19.5, 0, 18.5, -9, 19.5, -19.5, 16], PAL)
-	_s([-3.6, 19, 3.6, 19, 3.2, 33, -3.2, 33], MID, [0, 1, 2, 3])
-	_oval(0, 37.5, 5.4, 5.0, WHT)
-	_t()
-
-
-const HEART: Array = [0, 36, 14, 22, 31, 2, 30, -20, 15, -31, 0, -19, -14, -31, -30, -21, -32, 1, -15, 22]
-const SHIELD: Array = [-30, -30, 0, -36, 30, -30, 31, -2, 21, 23, 0, 40, -21, 23, -31, -2]
 const BOLT: Array = [10, -44, -18, 2, -3, 3, -12, 44, 19, -9, 4, -9, 20, -42]
-const DROP: Array = [0, -40, 15, -12, 24, 10, 14, 31, 0, 36, -14, 31, -24, 10, -15, -12]
 const GEM: Array = [-21, -31, 21, -31, 39, -8, 0, 38, -39, -8]
-
-
-static func _heart(deg: float, sc: float, ox: float, oy: float, fill_role: int) -> void:
-	_t(deg, sc, ox, oy)
-	_s(HEART, fill_role, [0, 5])
-	_t()
 
 
 static func _bolt(deg: float, sc: float, ox: float, oy: float, fill_role: int, line_role: int = INK) -> void:
 	_t(deg, sc, ox, oy)
 	_s(BOLT, fill_role, [0, 1, 2, 3, 4, 5, 6], line_role)
-	_t()
-
-
-## One link of the chain as the fight draws it: a drawn oval ring, its long side along the chain
-## (`deg` = the chain's direction there).
-static func _link(x: float, y: float, deg: float, sc: float = 1.0) -> void:
-	_t(deg, sc, x, y)
-	_oval(0, 0, 7.4, 5.0, WHT)
-	_t()
-
-
-## The chain's weight as the fight draws it: a small iron bell, solid, with one paper glint — narrow
-## where the chain holds it, round and heavy at the far end (`deg` = the way the chain runs into it).
-static func _weight(x: float, y: float, deg: float, sc: float = 1.0) -> void:
-	_t(deg, sc, x, y)
-	_s([-11.6, 0, -9.7, -5.3, -1, -8.6, 7.4, -9.1, 11.8, -4.8, 12.4, 1.1, 9.7, 8, 1.9, 9.3, -8, 6.3], INK)
-	_l([-1, -4.4, 4, -4.9, 7.4, -2.5], [], WHT, 0.6)
 	_t()
 
 
@@ -521,75 +440,6 @@ static func _man(x: float, y: float, sc: float = 1.0) -> void:
 	_l([-11, 8, -5, -1, 0, -5, 6, -1, 11, 7], [], INK, 1.0)
 	_l([-8, 28, -4, 18, 0, 10, 5, 18, 8, 28], [2], INK, 1.1)
 	_oval(0, -18, 8.6, 8.6, WHT)
-	_t()
-
-
-## A straight arrow head at (x, y), pointing along `deg`.
-static func _tip(x: float, y: float, deg: float, sc: float, role: int, line_role: int = INK) -> void:
-	_t(deg, sc, x, y)
-	_s([13, 0, -7, -10, -3, 0, -7, 10], role, [0, 1, 2, 3], line_role, 0.8)
-	_t()
-
-
-## The archer's arrow, `len` long, its middle at (x, y), flying along `deg`.
-static func _shaft(x: float, y: float, deg: float, len: float, sc: float = 1.0, role: int = ACC) -> void:
-	var h := len * 0.5
-	_t(deg, sc, x, y)
-	_l([-h, 0, h - 8.0, 0], [], INK, 1.25)
-	_s([-h - 4.0, -7.5, -h + 9.0, -7.0, -h + 13.0, 0, -h, 0], role, [0, 1, 2, 3], INK, 0.7)
-	_s([-h - 4.0, 7.5, -h + 9.0, 7.0, -h + 13.0, 0, -h, 0], role, [0, 1, 2, 3], INK, 0.7)
-	_s([h + 5.0, 0, h - 11.0, -8.5, -11.0 + h + 4.0, 0, h - 11.0, 8.5], WHT, [0, 1, 2, 3], INK, 0.9)
-	_t()
-
-
-## The archer's bow, drawn towards `deg`, its grip at (x, y).
-static func _bow(x: float, y: float, deg: float, sc: float = 1.0, pull: float = 0.0) -> void:
-	_t(deg, sc, x, y)
-	_l([-13, -35, -13.0 - pull, 0, -13, 35], [1], INK, 0.55)
-	_s([-15, -38, -4, -30, 5, -14, 6, 0, 5, 14, -4, 30, -15, 38, -9, 27, -1.5, 13, -1, 0, -1.5, -13, -9, -27], WHT, [0, 6], INK, 0.9)
-	_s([-2.5, -7.5, 7.5, -7.5, 7.5, 7.5, -2.5, 7.5], ACC, [0, 1, 2, 3], INK, 0.8)
-	_t()
-
-
-static func _shield(sc: float, x: float, y: float, dot: bool = true) -> void:
-	_t(0.0, sc, x, y)
-	_s(SHIELD, WHT, [0, 2, 5], NO)
-	_s([-30, -30, 0, -36, 0, 40, -21, 23, -31, -2], PAL, [0, 1, 2], NO)
-	_s(SHIELD, NO, [0, 2, 5])
-	if dot:
-		_oval(0, -4, 6.5, 6.5, ACC)
-	_t()
-
-
-static func _drop(x: float, y: float, sc: float, role: int = ACC) -> void:
-	_t(0.0, sc, x, y)
-	_s(DROP, role, [0])
-	_t()
-
-
-## A walking boot seen from the side, its sole on y = 28 at scale 1.
-static func _boot(x: float, y: float, sc: float, deg: float = 0.0) -> void:
-	_t(deg, sc, x, y)
-	_s([-20, -40, -2, -41.5, 12, -40, 12, -14, 15, -3, 30, 3, 36, 12, 36, 21, 8, 22, -21, 21, -20, -4], WHT, [0, 2, 7, 9])
-	_s([-22, 21, 8, 22, 37, 21, 37, 28, 8, 29, -22, 28], INK, [0, 2, 3, 5])
-	_l([-19.5, -30, -4, -31, 12, -30], [], INK, 0.6)
-	_t()
-
-
-## A throwing star with a hole in its middle.
-static func _star(x: float, y: float, r: float, deg: float, role: int) -> void:
-	_t(deg, r / 36.0, x, y)
-	_s([0, -36, 8, -8, 36, 0, 8, 8, 0, 36, -8, 8, -36, 0, -8, -8], role, [0, 2, 4, 6])
-	_oval(0, 0, 5.5, 5.5, PAL)
-	_t()
-
-
-## A short straight blade with a wrapped grip (the ninja's), its middle at (x, y), pointing up at 0.
-static func _blade(x: float, y: float, deg: float, sc: float, role: int) -> void:
-	_t(deg, sc, x, y)
-	_s([-4.5, 12, -5, -30, 1, -43, 5, -34, 4.5, 12], role, [0, 1, 2, 4])
-	_s([-10, 11, 10, 11, 10, 16, -10, 16], INK, [0, 1, 2, 3], INK, 0.6)
-	_s([-3.8, 16, 3.8, 16, 3.8, 38, -3.8, 38], MID, [0, 1, 2, 3])
 	_t()
 
 
@@ -687,20 +537,6 @@ static func _build_toys() -> void:
 	_l([7, -20, 1, -23], [], INK, 0.9)
 	_s([-5, -13, -1, -18, 3, -13, -1, -10], INK, [], INK, 0.6)
 	_toy(&"tears", 0, 0, -2, -20, 22)
-
-
-
-## A round arrow: part of a ring with a head at its end.
-static func _turn(cx: float, cy: float, r: float, a0: float, a1: float, role: int) -> void:
-	_arc(cx, cy, r, r * 0.96, a0, a1, role, 1.2)
-	var a := deg_to_rad(a1)
-	var at := Vector2(cx + cos(a) * r, cy + sin(a) * r * 0.96)
-	var d := Vector2(-sin(a), cos(a))
-	var nrm := Vector2(cos(a), sin(a))
-	var tip := at + d * 13.0
-	var b0 := at + nrm * 10.0 - d * 2.0
-	var b1 := at - nrm * 10.0 - d * 2.0
-	_s([tip.x, tip.y, b0.x, b0.y, b1.x, b1.y], role, [0, 1, 2], role, 0.6)
 
 
 # --- prisms --------------------------------------------------------------------------------------------
@@ -971,299 +807,6 @@ static func _build_prisms() -> void:
 	_l([-4, -14, -2, -26], [], INK, 1.3)
 	_l([-14, -20, -18, -30], [], INK, 1.1)
 	_l([8, -18, 15, -28], [], INK, 1.1)
-
-
-# --- inherited traits (sub-job) ---------------------------------------------------------------------------
-
-static func _build_legacies() -> void:
-	# (job-only) 회전 방어 — covered while the chain turns
-	_begin(&"trait:chain:brace")
-	_t(0.0, 0.62, 0.0, 1.0)
-	_s(SHIELD, WHT, [0, 2, 5], NO)
-	_s([-30, -30, 0, -36, 0, 40, -21, 23, -31, -2], PAL, [0, 1, 2], NO)
-	_s(SHIELD, NO, [0, 2, 5])
-	_t()
-	_turn(0, 0, 37, 200, 318, ACC)
-	_turn(0, 0, 37, 20, 138, ACC)
-
-	# 원심력 — the longer it spins, the harder it hits
-	_begin(&"legacy:chain:wonsim")
-	_cres(-4, 6, 37, 110, 318, 12, ACC)
-	for i in 3:
-		var a := deg_to_rad(-44.0 + 5.0 * float(i))
-		var rr := 9.0 + 10.5 * float(i)
-		_link(-4.0 + cos(a) * rr, 6.0 + sin(a) * rr, -44.0 + 5.0 * float(i) + (7.0 if (i & 1) == 0 else -7.0))
-	_weight(31.0, -19.0, -34.0, 1.12)
-	_oval(-4, 6, 4.2, 4.2, INK, NO)
-
-	# 사슬 휩쓸기 — every fourth blow sweeps all around
-	_begin(&"legacy:chain:sweep")
-	_cres(0, 2, 35, -52, 236, 13, ACC)
-	_oval(0, -4, 6.5, 6.5, WHT)
-	_l([0, 3, 0.6, 12, 0, 19], [], INK, 1.0)
-	_weight(-19.0, -29.0, -150.0, 1.0)
-
-	# 쇠사슬 폭풍 — pull them in and slam
-	_begin(&"legacy:chain:storm")
-	_burst(-6, 20, 38, 19, 8, ACC, 6)
-	for i in 4:
-		_link(9.0 + 7.5 * float(i), -3.0 - 10.5 * float(i), -54.0 + (8.0 if (i & 1) == 0 else -8.0))
-	_weight(-5.0, 16.0, 124.0, 1.35)
-
-	# 표식 — three marks, then it bursts
-	_begin(&"legacy:ninja:mark")
-	_t(22.0, 1.0, -5.0, 5.0)
-	_s([0, -36, 8, -8, 36, 0, 8, 8, 0, 36, -8, 8, -36, 0, -8, -8], WHT, [0, 2, 4, 6])
-	_oval(0, 0, 5.5, 5.5, PAL)
-	_t()
-	_oval(22, -37, 4.4, 4.4, ACC)
-	_oval(33, -28, 4.4, 4.4, ACC)
-	_oval(40, -16, 4.4, 4.4, ACC)
-
-	# 기습 — the first blow out of nowhere
-	_begin(&"legacy:ninja:ambush")
-	_t(42.0, 1.0, -4.0, 4.0)
-	_l([-13, 16, -13, 38], [], ACC, 1.1)
-	_l([13, 20, 13, 40], [], ACC, 1.1)
-	_s([0, -44, 10.5, -18, 0, -2, -10.5, -18], WHT, [0, 2])
-	_l([0, -36, 0.4, -20, 0, -8], [], INK, 0.55)
-	_s([-3.2, -2, 3.2, -2, 3.2, 17, -3.2, 17], MID, [0, 1, 2, 3])
-	_oval(0, 25, 7.5, 7.5, WHT)
-	_oval(0, 25, 3.0, 3.0, PAL, INK, 0.55)
-	_t()
-
-	# 그림자 베기 — three cuts in a blink
-	_begin(&"legacy:ninja:slash")
-	_leaf(-41, -9, 41, 9, 12, 0, WHT)
-	_leaf(-25, 34, 25, -34, 12, 0, WHT)
-	_leaf(-23, -36, 23, 36, 13, 0, ACC)
-	_glint(0, 0, 10, WHT)
-
-	# 유폭 — what he kills blows up
-	_begin(&"legacy:pirate:yupok")
-	_puff(0, 0, 38, 8, WHT, 3)
-	_burst(0, 1, 21, 10, 7, ACC, 8)
-
-	# 화약 묻히기 — powder on every blow
-	_begin(&"legacy:pirate:powder")
-	_t(-6.0, 1.0, -6.0, 2.0)
-	_s([-20, -8, -8, -15, 8, -15, 20, -8, 26, 14, 16, 31, -16, 31, -26, 14], PAL)
-	_s([-11, -17, 0, -14.5, 11, -17, 15, -30, 5, -26, -4, -27, -15, -30], WHT, [3, 6])
-	_l([-11, -16, 0, -13, 11, -16], [], INK, 1.0)
-	_l([-10, 6, -3, 13, 5, 9], [], INK, 0.6)
-	_t()
-	_oval(27, 30, 3.0, 3.0, INK, NO)
-	_oval(36, 23, 2.6, 2.6, INK, NO)
-	_oval(40, 33, 2.4, 2.4, INK, NO)
-	_burst(32, -22, 13, 6, 6, ACC, 2)
-
-	# 화약통 — throw the keg
-	_begin(&"legacy:pirate:keg")
-	_t(9.0, 1.0, -3.0, 5.0)
-	_s([-20, -26, 0, -29, 20, -26, 27, 0, 20, 28, 0, 31, -20, 28, -27, 0], PAL, [0, 2, 4, 6])
-	_l([-24.5, -12, 0, -14.5, 24.5, -12], [], INK, 0.8)
-	_l([-24.5, 14, 0, 16.5, 24.5, 14], [], INK, 0.8)
-	_l([-9, -27, -10.5, 0, -9, 29], [], INK, 0.5)
-	_l([9, -27, 10.5, 0, 9, 29], [], INK, 0.5)
-	_l([4, -29, 7, -38, 16, -42, 23, -38], [], INK, 0.9)
-	_t()
-	_burst(26, -36, 11, 5, 6, ACC, 4)
-
-
-	# 메아리 — every fifth hit sends a bolt after it
-	_begin(&"legacy:mage:echo")
-	_oval(24, -18, 15, 15, ACC)
-	_oval(19, -23, 3.6, 3.6, WHT, NO)
-	_arc(24, -18, 31, 31, 112, 190, INK, 1.0)
-	_arc(24, -18, 47, 47, 117, 184, INK, 0.85)
-	_arc(24, -18, 63, 63, 123, 176, INK, 0.7)
-
-	# 자리 잡기 — set, and shooting faster
-	_begin(&"legacy:archer:still")
-	_bow(6, -5, 0.0, 0.92, 15.0)
-	_shaft(4, -5, 0.0, 44, 0.8)
-	_l([-36, 39, 0, 38.5, 36, 39], [], ACC, 1.3)
-
-	# 화살 한 대 — one arrow among the blows
-	_begin(&"legacy:archer:shot")
-	_shaft(2, 0, -38.0, 78, 1.15)
-
-	# 꿰뚫는 화살 — through all of them
-	_begin(&"legacy:archer:pierce")
-	_foe(-20, -1, 0.86)
-	_foe(18, -1, 0.86)
-	_shaft(0, 10, 0.0, 88, 0.95)
-	_l([-34, -24, 6, -24], [], ACC, 1.1)
-	_l([-6, 30, 34, 30], [], ACC, 1.1)
-
-
-# --- job-only augments (Job.traits) ------------------------------------------------------------------------
-
-static func _build_traits() -> void:
-	# --- the chain
-	# 긴 사슬 — it reaches further
-	_begin(&"trait:chain:long")
-	for i in 6:
-		_link(-34.0 + 10.4 * float(i), 27.0 - 9.6 * float(i), -43.0 + (8.0 if (i & 1) == 0 else -8.0), 1.05)
-	_weight(26.0, -28.0, -43.0, 1.1)
-	_l([-6, 33, 14, 15], [], ACC, 1.3)
-	_tip(19, 10.5, -43.0, 0.85, ACC, ACC)
-
-	# 무거운 추 — a bigger weight
-	_begin(&"trait:chain:heavy")
-	_link(0, -38, 90.0, 1.25)
-	_link(0.6, -26, 84.0, 1.25)
-	_weight(0, 8, 90.0, 2.55)
-	_l([-38, 14, -42, 27], [], ACC, 1.3)
-	_l([38, 14, 42, 27], [], ACC, 1.3)
-	_l([-30, 41, 0, 42.5, 30, 41], [], ACC, 1.3)
-
-	# 발 묶기 — a chain round its feet
-	_begin(&"trait:chain:bind")
-	_foe(0, -9, 1.72)
-	for i in 6:
-		var bx := -30.0 + 12.0 * float(i)
-		_link(bx, 20.0 - 0.012 * bx * bx, (9.0 if (i & 1) == 0 else -9.0), 1.12)
-	_arc(0, 24, 42, 14, 25, 155, ACC, 1.3)
-
-	# 끌어모으기 — drawn to one spot
-	_begin(&"trait:chain:gather")
-	_foe(-1, -1, 0.88)
-	for i in 4:
-		var ga := deg_to_rad(45.0 + 90.0 * float(i))
-		_l([cos(ga) * 48.0, sin(ga) * 46.0, cos(ga) * 34.0, sin(ga) * 33.0], [], ACC, 1.5)
-		_tip(cos(ga) * 31.0, sin(ga) * 30.0, 225.0 + 90.0 * float(i), 0.92, ACC, ACC)
-
-	# 추 당겨 오기 — it hits again on its way back
-	_begin(&"trait:chain:haul")
-	for i in 4:
-		_link(-36.0 + 10.6 * float(i), 20.0 + (1.2 if (i & 1) == 0 else -1.2), (8.0 if (i & 1) == 0 else -8.0), 1.1)
-	_weight(22.0, 19.0, 0.0, 1.35)
-	_l([34, -4, 26, -22, 6, -29, -16, -25], [], ACC, 1.7)
-	_tip(-24, -20, 150.0, 1.1, ACC, ACC)
-
-	# 모아 찍기 — the more it caught, the harder it lands
-	_begin(&"trait:chain:pile")
-	_burst(0, 27, 34, 17, 8, ACC, 6)
-	_weight(0, 12, 90.0, 1.75)
-	_foe(-27, -34, 0.52)
-	_foe(0, -39, 0.52)
-	_foe(27, -34, 0.52)
-
-	# 돌면서 달리기 — at full speed while it whirls
-	_begin(&"trait:chain:roam")
-	_boot(-3, 2, 0.6, 10.0)
-	_cres(0, 0, 38, -40, 200, 9, ACC)
-	_weight(31.0, -25.0, -130.0, 1.0)
-
-	# --- the ninja
-	# 왼손 칼 — a second blade
-	_begin(&"trait:ninja:left")
-	_blade(3, 1, 38.0, 1.02, WHT)
-	_blade(-3, 1, -38.0, 1.02, ACC)
-
-	# 빠른 표식 — two marks are enough
-	_begin(&"trait:ninja:quick")
-	_star(-6, 6, 33, 22.0, ACC)
-	_oval(23, -35, 5.4, 5.4, ACC)
-	_oval(37, -23, 5.4, 5.4, ACC)
-
-	# 세 번 더 베기 — more cuts
-	_begin(&"trait:ninja:more")
-	for i in 3:
-		_leaf(-41.0 + 18.0 * float(i), 34, -9.0 + 18.0 * float(i), -38, 12, 3, WHT)
-	_l([19, 24, 41, 24], [], ACC, 1.9)
-	_l([30, 13, 30, 35], [], ACC, 1.9)
-
-	# 뚫고 또 뚫기 — dash after dash
-	_begin(&"trait:ninja:relay")
-	_leaf(-42, 34, 14, 16, 11, 0, WHT)
-	_leaf(24, 15, -26, -8, 11, 0, WHT)
-	_leaf(-32, -12, 42, -36, 13, 0, ACC)
-
-	# 표창 — thrown where the blade does not reach
-	_begin(&"trait:ninja:star")
-	_star(10, -5, 32, 18.0, ACC)
-	_l([-42, 6, -26, 2], [], INK, 0.95)
-	_l([-40, 23, -18, 17], [], INK, 0.95)
-	_l([-30, 38, -8, 31], [], INK, 0.95)
-
-	# 베고 바로 채우기 — every kill winds it back
-	_begin(&"trait:ninja:recharge")
-	_leaf(-17, 15, 17, -15, 9, 0, WHT)
-	_leaf(-17, -15, 17, 15, 9, 0, ACC)
-	_turn(0, 0, 34, 198, 318, INK)
-	_turn(0, 0, 34, 18, 138, INK)
-
-	# 연막 — a cloud of smoke
-	_begin(&"trait:ninja:smoke")
-	_t(0.0, 0.86, 8.0, 6.0)
-	_s([-34, -8, -31, -24, -15, -27, -7, -39, 13, -37, 20, -25, 34, -21, 37, -6, 22, 0, -20, 1], PAL)
-	_t(0.0, 1.12, -4.0, 38.0)
-	_s([-34, -8, -31, -24, -15, -27, -7, -39, 13, -37, 20, -25, 34, -21, 37, -6, 22, 0, -20, 1], WHT)
-	_t()
-	_star(-2, 16, 15, 22.0, ACC)
-
-	# 표식 회복 — the bursting mark heals
-	_begin(&"trait:ninja:mend")
-	_star(-10, -7, 32, 22.0, WHT)
-	_heart(0.0, 0.52, 23.0, 21.0, ACC)
-
-	# --- the archer
-	# 숨 고르기 — steady, and on the point
-	_begin(&"trait:archer:calm")
-	_shaft(-10, 10, -45.0, 62, 1.05)
-	_glint(24, -24, 18, ACC)
-
-	# 멀리 맞히기 — the far target
-	_begin(&"trait:archer:far")
-	_oval(17, -12, 26, 28, WHT)
-	_oval(17, -12, 16, 17.5, PAL)
-	_oval(17, -12, 6.5, 7.5, ACC)
-	_shaft(-13, 11, -37.0, 54, 0.92)
-
-	# 줄줄이 꿰기 — stronger with every one it goes through
-	_begin(&"trait:archer:thread")
-	_oval(-20, 0, 7.5, 14, WHT)
-	_oval(-1, 0, 9.5, 22, PAL)
-	_oval(20, 0, 11.5, 31, ACP)
-	_shaft(0, 0, 0.0, 86, 0.95)
-
-	# 한 대 더 — one more on the same line
-	_begin(&"trait:archer:twin")
-	_shaft(7, -13, -20.0, 68, 1.0, WHT)
-	_shaft(-6, 17, -20.0, 48, 0.86)
-
-	# 발목 맞히기 — low, at its feet
-	_begin(&"trait:archer:pin")
-	_foe(12, 6, 1.5)
-	_shaft(-15, 18, 24.0, 48, 0.92)
-	_l([-24, 42, 12, 41.5, 44, 42], [], ACC, 1.3)
-
-	# 밀어내는 화살 — it shoves
-	_begin(&"trait:archer:push")
-	_foe(23, 2, 1.0)
-	_shaft(-22, 9, 0.0, 42, 0.95)
-	_l([18, -27, 32, -27], [], ACC, 1.4)
-	_tip(36, -27, 0.0, 0.85, ACC, ACC)
-
-	# 걸으며 쏘기 — a step does not break the stance
-	_begin(&"trait:archer:walk")
-	_shaft(2, -20, -14.0, 66, 0.95)
-	_t(0.0, 1.0, -19.0, 19.0)
-	_s([-15, -3, -5, -7, 6, -8, 13, -3, 12, 4, 3, 7, -7, 4, -14, 4], INK, [], INK, 0.6)
-	_t(0.0, 1.0, 20.0, 34.0)
-	_s([-15, -3, -5, -7, 6, -8, 13, -3, 12, 4, 3, 7, -7, 4, -14, 4], ACC, [], ACC, 0.6)
-	_t()
-
-	# 한 줄에 셋 — three on one arrow
-	_begin(&"trait:archer:row")
-	_foe(-29, -7, 0.64)
-	_foe(-1, -7, 0.64)
-	_foe(27, -7, 0.64)
-	_shaft(0, 1, 0.0, 90, 0.84)
-	for i in 3:
-		_oval(-15.0 + 15.0 * float(i), 27, 4.8, 4.8, ACC)
 
 
 # --- small marks -----------------------------------------------------------------------------------------

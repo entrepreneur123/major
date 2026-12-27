@@ -5,12 +5,13 @@ extends UiScreen
 ##     ╭──────────────────────────────╮    the hero, live, in what is chosen below: he runs on the spot with
 ##     │              fig             │    his trail behind him and stops every few seconds to be looked at.
 ##     ╰──────────────────────────────╯    A tap on him makes him stop, or run on
-##     내 스펙   가진 스킨이 모두 더해져 …     every skin the account OWNS adds up, worn or not
-##      +3%      +2%      +4%      +5%       the stat of a place stands over the tab of that place ...
+##     내 스펙   입은 스킨만 더해져 …          the skins he WEARS add up
+##      +3%      +2%      +4%      +5%
 ##     [얼굴 1/6][신발 0/6][몸 색 2/6][잔상 0/6]
-##     ╭────╮╭────╮╭────╮╭────╮              ... and a tile says how much of it the skin adds
+##     ╭────╮╭────╮╭────╮╭────╮              a tile says the skin's grade: that alone decides what it gives
 ##     ╰────╯╰────╯╰────╯╰────╯              a tick = he has it on, a lock = not owned
-##     토끼 슬리퍼 (희귀)      이동 속도 +2%      the chosen skin, and exactly what it gives
+##     토끼 슬리퍼 (희귀)    같은 등급은 능력치도 같음   the chosen skin ...
+##      공격 속도 +2%   치명타 확률 +2%   …          ... and exactly what it gives
 ##     (  닫기  ) (      무료로 받기      )      a skin he owns: 사용 중, a button that is off
 ##
 ## A tile of a skin he owns puts it on at once. One he does not own is only TRIED: he wears it on this page
@@ -33,7 +34,8 @@ const STAGE_LO := 270.0            # the stage gives way to more rows of tiles d
 const STAGE_PART := 0.4            # ... and never below this part of the room the two share
 const STAGE_HI := 560.0
 const FS_NUM := 34                 # the spec's numbers
-const SPEC_H := 134.0              # header 22, numbers 34, their names 22, the line of the other stats 22
+const SPEC_H := 98.0               # header 22, a gap of 16, numbers 34, 4, their names 22
+const SHARE_H := 34.0              # the line of what the chosen skin gives, under its name
 
 const SHOE_UP := 32.0              # px over his ankle nothing of a shoe reaches (the wings: 26)
 const RUN_V := 250.0               # px/s he runs at (a jobless hero's own speed)
@@ -44,8 +46,8 @@ const GROW := 0.45                 # a number of the spec counts up in this time
 const GLOW := 1.1                  # ... and is back in ink after this long
 const POP := 0.32                  # a new skin: he gives in the knees and springs up
 
-const NOTE := "가진 스킨이 모두 더해져 어떤 직업이든 처음부터 적용"
-const NOTE_S := "가진 스킨이 모두 더해져 모든 직업에 적용"
+const NOTE := "입은 스킨만 더해져 어떤 직업이든 처음부터 적용"
+const NOTE_S := "입은 스킨만 더해져 모든 직업에 적용"
 
 ## A padlock, 20 px wide, its own centre at (0, 0): the bow, and the body under it.
 static var _LOCK_BOW := Ink.open_curve(PackedVector2Array([
@@ -75,11 +77,11 @@ class Num:
 	var text := ""
 	var vw := 0.0
 
-	func put(v: int, fs: int) -> void:
+	func put(v: int) -> void:
 		var s := "+%d%%" % v
 		if s != text:
 			text = s
-			vw = UiKit.tw(s, fs, false)
+			vw = UiKit.tw(s, FS_NUM, false)
 
 
 var _slot: int = Skins.FACE
@@ -90,8 +92,7 @@ var _tiles: Array[Rect2] = []          # the tiles of the list page that is open
 var _names := PackedStringArray()      # ... by tile: the name, its size and width
 var _name_fs := PackedInt32Array()
 var _name_w := PackedFloat32Array()
-var _gives := PackedStringArray()      # "+2%"
-var _gives_w := PackedFloat32Array()
+var _grade_w := PackedFloat32Array()   # ... and the width of its grade's name
 var _dresses: Array[SkinLook.Dress] = []   # 몸 색: a dress per tile
 var _lpage := 0                        # the open page of the list (-1 = the one with the chosen skin, see layout)
 var _most := 0                         # the tiles of the place with the most skins: no tab moves the page's parts
@@ -108,16 +109,15 @@ var _cell_w := 0.0
 var _line_y := 0.0                     # the chosen skin's line
 var _line_name := ""
 var _line_nw := 0.0
-var _line_gives := ""
-var _line_gfs := UiKit.T_BODY
-var _line_gw := 0.0
+var _line_say := ""                    # what is said beside it
+var _line_sfs := UiKit.T_BODY
+var _line_sw := 0.0
+var _share := PackedStringArray()      # "공격 속도 +2%" ... (empty: 기본)
+var _share_fs := UiKit.T_CAP
 var _pager_at := Vector2.ZERO
 var _pager := ""                       # "1 / 2"
 
-var _main: Array[Num] = []             # the four stats the places stand for, in the order of the tabs
-var _more: Array[Num] = []             # what 프리즘 skins add on top (only those above 0 are shown)
-var _more_x := PackedFloat32Array()
-var _more_k := 0.0                     # 0 = the numbers stand alone .. 1 = they have made room for that line
+var _nums: Array[Num] = []             # the four stats (Skins.STATS)
 
 var _stage: Stage
 var _hero: Job
@@ -157,13 +157,13 @@ func setup() -> void:
 	_b_take = add_button(&"take", "무료로 받기", UiKit.Btn.SOLID)
 	_b_prev = add_button(&"prev", "‹")
 	_b_next = add_button(&"next", "›")
-	for s in Skins.SLOTS:
-		_main.append(_num(Skins.SLOT_STAT[s]))
 	for stat in Skins.STATS:
-		if not Skins.SLOT_STAT.has(stat):
-			_more.append(_num(stat))
+		var n := Num.new()
+		n.stat = stat
+		n.label = String(StatSheet.LABEL.get(stat, ""))
+		n.lw = UiKit.tw(n.label, UiKit.T_CAP, false)
+		_nums.append(n)
 	_read_spec(Rarity.COMMON, false)
-	_more_k = 1.0 if _has_more() else 0.0
 	_hero.idle_pose(null, _pose, 0.0)
 	Rig.solve(_pose, _still, 1.0, 0.016)
 	_stage = Stage.new()
@@ -184,47 +184,18 @@ func opened() -> void:
 
 # --- the account's spec ------------------------------------------------------------------------------------
 
-func _num(stat: StringName) -> Num:
-	var n := Num.new()
-	n.stat = stat
-	n.label = String(StatSheet.LABEL.get(&"hp" if stat == &"max_hp" else stat, ""))
-	n.lw = UiKit.tw(n.label, UiKit.T_CAP, false)
-	return n
-
-
-## Take the spec's numbers over; with `grow` the ones that went up are shown growing, in the grade's colour.
+## Take the spec's numbers over; with `grow` the ones that changed are shown running there: up in the grade's
+## colour, down in ink.
 func _read_spec(grade: int, grow: bool) -> void:
 	var spec := Skins.spec()
-	for list: Array[Num] in [_main, _more]:
-		for n in list:
-			var v := int(round(float(spec.get(n.stat, 0.0)) * 100.0))
-			n.from = n.to if grow else v
-			if v != n.to and grow:
-				n.at = t
-				n.grade = grade
-			n.to = v
-			n.put(n.from, FS_NUM if list == _main else UiKit.T_CAP)
-
-
-func _has_more() -> bool:
-	for n in _more:
-		if n.to > 0:
-			return true
-	return false
-
-
-## Where the stats of the second line stand (it is centred; written when one of them changes its width).
-func _lay_more() -> void:
-	_more_x.resize(_more.size())
-	var total := 0.0
-	for n in _more:
-		if n.to > 0:
-			total += n.lw + 8.0 + n.vw + 28.0
-	var x := _col.x + (_col.y - total + 28.0) * 0.5
-	for i in _more.size():
-		_more_x[i] = x
-		if _more[i].to > 0:
-			x += _more[i].lw + 8.0 + _more[i].vw + 28.0
+	for n in _nums:
+		var v := int(round(float(spec.get(n.stat, 0.0)) * 100.0))
+		n.from = _shown(n) if grow else v
+		if v != n.to and grow:
+			n.at = t
+			n.grade = grade if v > n.to else -1
+		n.to = v
+		n.put(n.from)
 
 
 # --- what is chosen -----------------------------------------------------------------------------------------
@@ -257,22 +228,25 @@ func _redress() -> void:
 		_trail = WalkTrail.new(tid)
 
 
-## The line of the chosen skin: its name and what it gives. Measured here, not while drawing.
+## The chosen skin: its name, and what it gives. Measured here, not while drawing.
 func _say_pick() -> void:
 	_line_name = Skins.name_of(_pick)
 	_line_nw = UiKit.tw(_line_name, UiKit.T_BTN, false)
-	var parts := PackedStringArray()
+	_share.clear()
+	_share_fs = UiKit.T_CAP
 	var g := Skins.gives(_pick)
 	for k: StringName in g:
-		parts.append("%s +%d%%" % [String(StatSheet.LABEL.get(&"hp" if k == &"max_hp" else k, "")), int(round(float(g[k]) * 100.0))])
-	_line_gives = " · ".join(parts)
+		_share.append("%s +%d%%" % [String(StatSheet.LABEL.get(k, "")), int(round(float(g[k]) * 100.0))])
+		_share_fs = mini(_share_fs, UiKit.fit(_share[-1], UiKit.T_CAP, _cell_w + GAP - 6.0, false, 20))
 	if not Save.stored and _pick != &"" and Skins.owns(_pick):
-		_line_gives = "저장 실패. 저장 공간을 확인하세요"
+		_line_say = "저장 실패. 저장 공간을 확인하세요"
 	elif _pick == &"":
-		_line_gives = "벗어도 스펙은 그대로" if Skins.owned_of(_slot) > 0 else ""
+		_line_say = "올려 주는 능력치 없음"
+	else:
+		_line_say = "같은 등급은 능력치도 같음"
 	var room := _col.y - _line_nw - 34.0 - (Rarity.chip_w(Skins.grade_of(_pick)) if _pick != &"" else 0.0)
-	_line_gfs = UiKit.fit(_line_gives, UiKit.T_BODY, room, false)
-	_line_gw = UiKit.tw(_line_gives, _line_gfs, false)
+	_line_sfs = UiKit.fit(_line_say, UiKit.T_CAP, room, false)
+	_line_sw = UiKit.tw(_line_say, _line_sfs, false)
 
 
 func _choose(id: StringName) -> void:
@@ -282,6 +256,7 @@ func _choose(id: StringName) -> void:
 	if Skins.owns(id):
 		if id != Skins.worn(_slot):
 			Skins.wear(_slot, id)
+			_read_spec(Skins.grade_of(id), true)
 			G.haptic(1)
 		Sfx.play(&"ui_confirm" if id != had else &"ui_tap", 0.6)
 	else:
@@ -291,7 +266,7 @@ func _choose(id: StringName) -> void:
 		_calm = 0.0                       # (he goes on to the next one: that tap is meant)
 		_show_off()
 	layout()
-	touch_anim(0.35)
+	touch_anim(GLOW + 0.1)
 
 
 ## He shows the new thing off: a face is looked at standing, shoes first standing and then running, a trail needs him
@@ -336,7 +311,7 @@ func layout() -> void:
 	var top := _head_at.y + UiKit.T_TITLE + 18.0
 	# from the bottom: the bar, the chosen skin's line; from the top: the stage. Between them the spec, the tabs, the tiles
 	var bar_y := bottom - BTN
-	_line_y = bar_y - 22.0 - UiKit.T_BTN
+	_line_y = bar_y - 20.0 - SHARE_H - UiKit.T_BTN
 	var grid_bottom := _line_y - 18.0
 	var room := grid_bottom - top - (20.0 + SPEC_H + 16.0 + TAB_H + 14.0)
 	var rows := ceili(float(_most) / float(COLS))
@@ -384,7 +359,6 @@ func layout() -> void:
 	_b_next.shown = _pages > 1
 	_pager = "%d / %d" % [_lpage + 1, _pages]
 	_pager_at = Vector2(x + w * 0.5, py + (PAGER_H - 10.0 - UiKit.T_CAP) * 0.5)
-	_lay_more()
 	_say_pick()
 
 
@@ -393,8 +367,7 @@ func _lay_tiles(top: float, th: float, n: int) -> void:
 	_names.clear()
 	_name_fs.clear()
 	_name_w.clear()
-	_gives.clear()
-	_gives_w.clear()
+	_grade_w.clear()
 	for i in n:
 		_tiles.append(Rect2(_col.x + (_cell_w + GAP) * float(i % COLS), top + (th + GAP) * float(i / COLS), _cell_w, th))
 		var id := _ids[_first + i]
@@ -405,9 +378,7 @@ func _lay_tiles(top: float, th: float, n: int) -> void:
 		_names.append(nm)
 		_name_fs.append(fs)
 		_name_w.append(UiKit.tw(nm, fs, false))
-		var g := "" if id == &"" else "+%d%%" % int(round(float(Skins.gives(id)[Skins.SLOT_STAT[_slot]]) * 100.0))
-		_gives.append(g)
-		_gives_w.append(UiKit.tw(g, UiKit.T_CAP, false))
+		_grade_w.append(UiKit.tw(Rarity.name_of(Skins.grade_of(id)), UiKit.T_CAP, false))
 
 
 # --- input -------------------------------------------------------------------------------------------------
@@ -497,21 +468,13 @@ func tick(dt: float) -> void:
 		_x = 0.0                       # nothing lies on the way any more: start counting again
 	_cam = _cam.lerp(_view(), 1.0 - exp(-dt * 13.0))
 	_stage.queue_redraw()
-	_tick_spec(dt)
+	_tick_spec()
 
 
-func _tick_spec(dt: float) -> void:
-	var want := 1.0 if _has_more() else 0.0
-	if _more_k != want:
-		_more_k = move_toward(_more_k, want, dt / 0.16)
-		queue_redraw()
-	if t > anim_until:
-		return
-	for n in _main:
-		n.put(_shown(n), FS_NUM)
-	for n in _more:
-		n.put(_shown(n), UiKit.T_CAP)
-	_lay_more()
+func _tick_spec() -> void:
+	if t <= anim_until:
+		for n in _nums:
+			n.put(_shown(n))
 
 
 func _shown(n: Num) -> int:
@@ -547,8 +510,9 @@ func _draw() -> void:
 	UiKit.text(self, _col.x, _line_y, _line_name, UiKit.T_BTN, UiKit.INK, false)
 	if _pick != &"":
 		Rarity.chip(self, _col.x + _line_nw + 14.0, _line_y - 2.0, Skins.grade_of(_pick))
-	UiKit.text(self, _col.x + _col.y, _line_y + float(UiKit.T_BTN - _line_gfs) * 0.5, _line_gives, _line_gfs,
-		UiKit.INK if _pick != &"" else UiKit.GREY, false, UiKit.R, _line_gw)
+	UiKit.text(self, _col.x + _col.y, _line_y + float(UiKit.T_BTN - _line_sfs) * 0.5, _line_say, _line_sfs, UiKit.GREY, false, UiKit.R, _line_sw)
+	for i in _share.size():
+		UiKit.text(self, _col.x + (_cell_w + GAP) * float(i) + _cell_w * 0.5, _line_y + UiKit.T_BTN + 12.0, _share[i], _share_fs, UiKit.INK, false, UiKit.C)
 	draw_buttons()
 
 
@@ -556,33 +520,23 @@ func _draw_spec() -> void:
 	var y := _spec_y
 	UiKit.text(self, _col.x, y, "내 스펙", UiKit.T_CAP, UiKit.INK, true)
 	UiKit.text(self, _note_x, y, _note, UiKit.T_CAP, UiKit.GREY, false)
-	# without the second line the numbers stand in the middle of the room it would take
-	y += 22.0 + lerpf(30.0, 15.0, UiKit.out(_more_k))
-	for i in _main.size():
-		var n := _main[i]
+	y += 22.0 + 16.0
+	for i in _nums.size():
+		var n := _nums[i]
 		var cx := _col.x + (_cell_w + GAP) * float(i) + _cell_w * 0.5
-		_draw_num(n, cx - n.vw * 0.5, y, FS_NUM)
-		UiKit.text(self, cx, y + FS_NUM + 4.0, n.label, UiKit.T_CAP, UiKit.INK if i == _slot else UiKit.GREY, false, UiKit.C, n.lw)
-	if _more_k < 1.0:
-		return
-	y += FS_NUM + 4.0 + 22.0 + 13.0
-	for i in _more.size():
-		var n := _more[i]
-		if n.to > 0:
-			UiKit.text(self, _more_x[i], y, n.label, UiKit.T_CAP, UiKit.GREY, false)
-			_draw_num(n, _more_x[i] + n.lw + 8.0, y, UiKit.T_CAP)
+		_draw_num(n, cx, y)
+		UiKit.text(self, cx, y + FS_NUM + 4.0, n.label, UiKit.T_CAP, UiKit.GREY, false, UiKit.C, n.lw)
 
 
-## A number of the spec: `x` = its left edge. While it grows it is bigger and in the grade's colour.
-func _draw_num(n: Num, x: float, y: float, fs: int) -> void:
+## A number of the spec: `cx` = its middle. While it grows it is bigger and in the grade's colour.
+func _draw_num(n: Num, cx: float, y: float) -> void:
 	var u := UiKit.prog(t, n.at, GLOW)
-	if u >= 1.0:
-		UiKit.text(self, x, y, n.text, fs, UiKit.INK if n.to > 0 else UiKit.GREY, false)
+	if u >= 1.0 or n.grade < 0:
+		UiKit.text(self, cx, y, n.text, FS_NUM, UiKit.INK if n.to > 0 else UiKit.GREY, false, UiKit.C, n.vw)
 		return
 	var s := 1.0 + 0.32 * sin(minf(u * 2.6, 1.0) * PI)
-	var px := n.vw * 0.5 if fs == FS_NUM else 0.0     # (a small one grows away from the name on its left)
-	draw_set_transform(Vector2(x + px, y + float(fs) * 0.5), 0.0, Vector2(s, s))
-	UiKit.text(self, -px, -float(fs) * 0.5, n.text, fs, Rarity.ink(n.grade).lerp(UiKit.INK, smoothstep(0.7, 1.0, u)), false)
+	draw_set_transform(Vector2(cx, y + FS_NUM * 0.5), 0.0, Vector2(s, s))
+	UiKit.text(self, 0.0, -FS_NUM * 0.5, n.text, FS_NUM, Rarity.ink(n.grade).lerp(UiKit.INK, smoothstep(0.7, 1.0, u)), false, UiKit.C, n.vw)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
@@ -603,7 +557,8 @@ func _draw_tile(i: int) -> void:
 	var pc := Vector2(r.get_center().x, r.position.y + 14.0 + side * 0.5)
 	_picture(i, id, Rect2(pc - Vector2(ps, ps) * 0.5, Vector2(ps, ps)))
 	UiKit.text(self, r.get_center().x, r.end.y - 58.0 + float(UiKit.T_CAP - _name_fs[i]) * 0.5, _names[i], _name_fs[i], UiKit.INK, false, UiKit.C, _name_w[i])
-	UiKit.text(self, r.get_center().x, r.end.y - 31.0, _gives[i], UiKit.T_CAP, UiKit.GREY, false, UiKit.C, _gives_w[i])
+	if id != &"":
+		UiKit.text(self, r.get_center().x, r.end.y - 31.0, Rarity.name_of(grade), UiKit.T_CAP, Rarity.ink(grade), false, UiKit.C, _grade_w[i])
 	var mark := Vector2(r.end.x - 24.0, r.position.y + 24.0)
 	if id == Skins.worn(_slot):
 		UiKit.check(self, mark, 13.0, UiKit.INK)

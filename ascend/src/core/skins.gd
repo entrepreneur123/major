@@ -4,11 +4,11 @@ class_name Skins
 ## Four places on him, one skin each: his face, his shoes, the colour of his body, what he leaves behind as he
 ## walks. The job still brings only its hat and its weapon; everything here goes with every job.
 ##
-## THE ACCOUNT SPEC. Every skin the account OWNS adds its numbers, whether it is worn or not, so nobody has to
-## look a way they do not like to be strong. The sum is laid on the hero the moment a run begins (Director._reset),
-## before he has a job, and stays for the whole run: it is a plus on top of whatever job is chosen.
-## One place = one stat (SLOT_STAT), one grade = one size (SIZE); a 프리즘 skin brings a second stat too. No skin
-## heals. CAP holds the total down however many skins are added to LIST later.
+## THE ACCOUNT SPEC. The skins he WEARS add their numbers, the others in the wardrobe add nothing. What a skin
+## gives hangs on its grade alone (GIVES): two skins of one grade give exactly the same, a face as much as shoes, so
+## nobody has to wear a look he does not like to be strong. The sum of the four places is laid on the hero the
+## moment a run begins (Director._reset), before he has a job, and stays for the whole run: it is a plus on top of
+## whatever job is chosen. No skin heals.
 ##
 ## A NEW SKIN: one row in LIST, its drawing in the file of its place (SkinFaces, SkinShoes, SkinLook.BODY,
 ## WalkTrail). Ids are kept in the player's save: never rename one.
@@ -21,23 +21,17 @@ enum { FACE, SHOES, BODY, TRAIL }
 const SLOTS := 4
 const SLOT_ID: Array[String] = ["face", "shoes", "body", "trail"]         # (their names in the save)
 const SLOT_NAME: Array[String] = ["얼굴", "신발", "몸 색", "잔상"]
-const SLOT_STAT: Array[StringName] = [&"crit", &"move", &"crit_dmg", &"aspd"]
 const FREE := true                # no shop yet: the wardrobe gives them away
 
-## What one skin adds, by grade (일반, 희귀, 영웅, 프리즘).
-const SIZE := {
-	&"crit": [0.01, 0.02, 0.03, 0.04],
-	&"move": [0.01, 0.02, 0.03, 0.04],
-	&"aspd": [0.01, 0.02, 0.03, 0.04],
-	&"crit_dmg": [0.02, 0.04, 0.06, 0.08],
-}
-## The most the whole account can ever bring of a stat.
-const CAP := {
-	&"crit": 0.15, &"move": 0.15, &"aspd": 0.15, &"crit_dmg": 0.30,
-	&"atk": 0.05, &"max_hp": 0.08, &"skill_dmg": 0.08, &"def": 0.05,
-}
-## The order the numbers are listed in.
-const STATS: Array[StringName] = [&"aspd", &"crit", &"crit_dmg", &"move", &"atk", &"max_hp", &"skill_dmg", &"def"]
+## The stats the skins bring, in the order they are listed.
+const STATS: Array[StringName] = [&"aspd", &"crit", &"crit_dmg", &"move"]
+## What ONE worn skin adds, by its grade (일반, 희귀, 영웅, 프리즘). Four 프리즘 skins on him are the most there is.
+const GIVES: Array[Dictionary] = [
+	{&"aspd": 0.01, &"crit": 0.01, &"crit_dmg": 0.02, &"move": 0.01},
+	{&"aspd": 0.02, &"crit": 0.02, &"crit_dmg": 0.04, &"move": 0.02},
+	{&"aspd": 0.03, &"crit": 0.03, &"crit_dmg": 0.06, &"move": 0.03},
+	{&"aspd": 0.04, &"crit": 0.04, &"crit_dmg": 0.08, &"move": 0.04},
+]
 const MOD := &"account"           # the id of the spec's modifiers on the hero's stat sheet (their kind is "skin")
 
 const LIST: Array[Dictionary] = [
@@ -46,25 +40,25 @@ const LIST: Array[Dictionary] = [
 	{"id": &"face_angry", "slot": FACE, "grade": Rarity.RARE, "name": "화난 얼굴"},
 	{"id": &"face_glasses", "slot": FACE, "grade": Rarity.RARE, "name": "동그란 안경"},
 	{"id": &"face_shades", "slot": FACE, "grade": Rarity.EPIC, "name": "선글라스"},
-	{"id": &"face_glow", "slot": FACE, "grade": Rarity.PRISM, "name": "빛나는 눈", "extra": {&"skill_dmg": 0.04}},
+	{"id": &"face_glow", "slot": FACE, "grade": Rarity.PRISM, "name": "빛나는 눈"},
 	{"id": &"shoes_sneaker", "slot": SHOES, "grade": Rarity.COMMON, "name": "운동화"},
 	{"id": &"shoes_rain", "slot": SHOES, "grade": Rarity.COMMON, "name": "장화"},
 	{"id": &"shoes_slide", "slot": SHOES, "grade": Rarity.RARE, "name": "욕실 슬리퍼"},
 	{"id": &"shoes_bunny", "slot": SHOES, "grade": Rarity.RARE, "name": "토끼 슬리퍼"},
 	{"id": &"shoes_roller", "slot": SHOES, "grade": Rarity.EPIC, "name": "롤러스케이트"},
-	{"id": &"shoes_wing", "slot": SHOES, "grade": Rarity.PRISM, "name": "날개 신발", "extra": {&"def": 0.02}},
+	{"id": &"shoes_wing", "slot": SHOES, "grade": Rarity.PRISM, "name": "날개 신발"},
 	{"id": &"body_navy", "slot": BODY, "grade": Rarity.COMMON, "name": "남색"},
 	{"id": &"body_green", "slot": BODY, "grade": Rarity.COMMON, "name": "초록"},
 	{"id": &"body_sky", "slot": BODY, "grade": Rarity.RARE, "name": "하늘색"},
 	{"id": &"body_violet", "slot": BODY, "grade": Rarity.RARE, "name": "보라"},
 	{"id": &"body_white", "slot": BODY, "grade": Rarity.EPIC, "name": "하양"},
-	{"id": &"body_rainbow", "slot": BODY, "grade": Rarity.PRISM, "name": "무지개", "extra": {&"atk": 0.02}},
+	{"id": &"body_rainbow", "slot": BODY, "grade": Rarity.PRISM, "name": "무지개"},
 	{"id": &"trail_shadow", "slot": TRAIL, "grade": Rarity.COMMON, "name": "그림자"},
 	{"id": &"trail_paw", "slot": TRAIL, "grade": Rarity.COMMON, "name": "고양이 발자국"},
 	{"id": &"trail_leaf", "slot": TRAIL, "grade": Rarity.RARE, "name": "나뭇잎"},
 	{"id": &"trail_splash", "slot": TRAIL, "grade": Rarity.RARE, "name": "물방울"},
 	{"id": &"trail_bolt", "slot": TRAIL, "grade": Rarity.EPIC, "name": "번개"},
-	{"id": &"trail_rainbow", "slot": TRAIL, "grade": Rarity.PRISM, "name": "무지개 잔상", "extra": {&"max_hp": 0.04}},
+	{"id": &"trail_rainbow", "slot": TRAIL, "grade": Rarity.PRISM, "name": "무지개 잔상"},
 ]
 
 static var _row: Dictionary = {}             # id -> its row of LIST
@@ -101,27 +95,15 @@ static func grade_of(id: StringName) -> int:
 	return int(row(id).get("grade", Rarity.COMMON))
 
 
-## What the skin adds to the account: {stat: value}, its place's own stat first.
+## What the skin adds while he wears it: {stat: value}. (Do not write into it.)
 static func gives(id: StringName) -> Dictionary:
-	var r := row(id)
-	if r.is_empty():
-		return {}
-	var stat := SLOT_STAT[int(r.slot)]
-	var out := {stat: float(SIZE[stat][int(r.grade)])}
-	var extra: Dictionary = r.get("extra", {})
-	for k: StringName in extra:
-		out[k] = float(out.get(k, 0.0)) + float(extra[k])
-	return out
+	return GIVES[grade_of(id)] if not row(id).is_empty() else {}
 
 
 # --- the account ----------------------------------------------------------------------------------------
 
 static func owns(id: StringName) -> bool:
 	return id == &"" or _owned.has(id)
-
-
-static func owned_count() -> int:
-	return _owned.size()
 
 
 ## How many skins of a place the account owns.
@@ -136,15 +118,19 @@ static func worn(slot: int) -> StringName:
 	return _worn[slot]
 
 
-## The account's spec: the sum of every skin it owns, stat by stat, never above CAP. (Do not write into it.)
+static func worn_count() -> int:
+	return SLOTS - _worn.count(&"")
+
+
+## The account's spec: the sum of the skins he wears, stat by stat ({} = he wears none). (Do not write into it.)
 static func spec() -> Dictionary:
 	if not _spec_ok:
 		_spec_ok = true
 		_spec = {}
-		for id: StringName in _owned:
+		for id in _worn:
 			var g := gives(id)
 			for k: StringName in g:
-				_spec[k] = minf(float(_spec.get(k, 0.0)) + float(g[k]), float(CAP.get(k, INF)))
+				_spec[k] = float(_spec.get(k, 0.0)) + float(g[k])
 	return _spec
 
 
@@ -162,7 +148,6 @@ static func take(id: StringName) -> bool:
 	if row(id).is_empty() or _owned.has(id):
 		return false
 	_owned[id] = true
-	_spec_ok = false
 	_put(int(row(id).slot), id)
 	Save.write()
 	return true
@@ -178,6 +163,7 @@ static func wear(slot: int, id: StringName) -> void:
 
 static func _put(slot: int, id: StringName) -> void:
 	_worn[slot] = id
+	_spec_ok = false
 	_dress = null
 
 

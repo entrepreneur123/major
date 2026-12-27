@@ -15,7 +15,7 @@ extends Job
 ## The forms are the rows of FORMS; each row names one script that extends mage_form.gd.
 ## TO ADD AN ELEMENT (얼음, 번개 ...):
 ##   1. core/pal.gd      two constants in the mage block (accent + pale sibling). Rules: mage_form.gd.
-##   2. ui/skill_icons.gd  one picture for its skill (append; see &"mage_fire").
+##   2. tools/fx/kit/k_mage.py  one picture for its skill, and its line in ui/skill_icons.gd (see &"mage_fire").
 ##   3. jobs/mage_<id>.gd  `extends "res://src/jobs/mage_form.gd"`; mage_fire.gd is the worked example.
 ##   4. one row in FORMS below. Nothing else: the Director's cards, `--form=<id>`, saving ("awaken:<id>"),
 ##      the card's figure, the costume switch and the skill button all read the row and the script.
