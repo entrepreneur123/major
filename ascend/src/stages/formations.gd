@@ -16,6 +16,7 @@ class_name Formations
 ## Every land has a book of its own: a script that extends this one (so that every
 ## helper and name below is at hand) and whose stages() returns Land.STAGES S(...) in order.
 ##   S("the idea in one line", [wave, wave, ...])      every fifth stage (Cfg.is_boss_stage) has one champ() in it
+##     the idea  is for whoever works on the book: no page of the game shows it
 ##   W(arrive, units, {options})                                        one wave
 ##     arrive    STAND    already standing at its posts when the wave opens (a quick pop-in, then it holds)
 ##               DROP     drops in from above onto its posts

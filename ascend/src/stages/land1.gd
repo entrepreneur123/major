@@ -413,7 +413,7 @@ static func stages() -> Array:
 			W(TOP, at(HEALER, 0, -395) + pair(SPLITTER, 130, -290, {"elite": &"split"}) + row(SLIME, 4, -170, 120)),
 		]),
 		# 41 — the interchange: a platform with people on it and a train on either side, short ones, pointing opposite ways, a
-		#      station master at the end of each. Asks: read both tracks and stand between them. A long one leaves last.
+		#      station master at the end of each. Asks: read which way each one goes and let the last car pass. A long one leaves last.
 		S("갈아타는 곳 — 기차가 위아래로 온다, 맨 뒤 칸까지 지나가면 쳐라", [
 			W(STAND, row(TRAIN, 3, -350, 86, {}, -115) + at(DRUMMER, 85, -350, {"elite": &"steel"}) + row(GRUNT, 4, -258, 135), {"time": 0.8}),
 			W(DROP, row(TRAIN, 2, -165, 86, {}, 125) + at(DRUMMER, -40, -165), {"left": 4, "time": 22.0}),
