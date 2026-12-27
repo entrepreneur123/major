@@ -7,6 +7,7 @@ dust. No circle is closed, no ray is even, nothing glows.
 import math
 import numpy as np
 from brush import Page, INK, COL, WHT, OFF, TAU, curve, polar
+import _dogs
 
 TINT = (94, 125, 106)
 
@@ -443,4 +444,5 @@ BOOK = {
     "start": (kept(.8, start), 3, 2, False),
     "stop": (kept(.8, stop), 3, 1, False),
     "miss": (kept(.8, miss), 3, 1, False),
+    **_dogs.BOOK,
 }

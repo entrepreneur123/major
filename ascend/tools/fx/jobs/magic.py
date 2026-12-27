@@ -1,8 +1,10 @@
 """The magician's drawings: everything he does is PAPER. Cards bend, crease and tear across, ribbons roll off, tissue
 comes crumpled out of a hat, feathers are what a bird leaves. Mostly white, a little plum, ink only for the outlines:
-his blows are light, dry flicks and never a black mass. (What he throws, and his hat, are drawn in magic_look.gd.)
+his blows are light, dry flicks and never a black mass. (What he throws, and the hat on his
+head, are drawn in magic_look.gd; who lives in the hat in _magic_beasts.py.)
 """
 from brush import *
+from _magic_beasts import BEASTS
 
 TINT = (126, 75, 142)
 
@@ -630,4 +632,5 @@ BOOK = {
     "start": (kept(.85, start), 3, 2, False),
     "stop": (kept(.85, stop), 3, 1, False),
     "miss": (kept(.8, miss), 3, 1, False),
+    **BEASTS,
 }

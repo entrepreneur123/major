@@ -714,6 +714,7 @@ func _tick_dogs(p: Player) -> void:
 func _add_dog(p: Player, idx: int) -> Dog:
 	var n: Dog = Dog.new()
 	n.idx = idx
+	n.breed = Look.mine(idx == 1)
 	n.every = LEG_BITE_EVERY if _legacy_mode else BITE_EVERY
 	n.goal_fn = _dog_goal
 	n.on_bite = _dog_bite

@@ -26,7 +26,8 @@ var dead: bool = false
 var goal_fn: Callable = Callable()
 var on_bite: Callable = Callable()
 var on_jump: Callable = Callable()
-var idx: int = 0                   # 0 = his dog, 1 = the second one (dark head)
+var idx: int = 0                   # 0 = his dog, 1 = the second one
+var breed: int = 0                 # which of Look.BREED it is (his own is the same one for the whole run)
 var every: float = 0.8
 var size: float = 1.0
 
@@ -47,6 +48,12 @@ var _bitten: bool = false
 var _hang: float = 0.0
 var _ps := PackedFloat32Array()
 var _want := PackedFloat32Array()
+# what hangs on it comes after it, on loose springs: the tips of ears and tail; and its body gives when it lands (looks only)
+var _ear := Vector2.ZERO           # where the tip is (degrees), how fast it goes
+var _tail := Vector2.ZERO
+var _high: float = 0.0             # how high its head was a moment ago
+var _give := Vector2.ZERO          # how flat it is pressed, x its height; how fast that changes
+var _side: float = 0.0             # which way it is drawn: it turns round, it does not jump over (0 = not drawn yet)
 
 
 func _init() -> void:
@@ -89,6 +96,34 @@ func tick(dt: float) -> void:
 			_tick_hang(dt)
 		_:
 			_tick_feet(dt)
+	_tick_loose(minf(dt, 0.034))
+
+
+func _tick_loose(dt: float) -> void:
+	if dt <= 0.0:
+		return                             # (the world stands still)
+	var ear := _ps[Look.D_EAR]
+	var tail := _ps[Look.D_TAIL]
+	var high := _ps[Look.D_LIFT] - _ps[Look.D_SY] - _ps[Look.D_NY]
+	if _side == 0.0:
+		_side = face
+		_ear.x = ear
+		_tail.x = tail
+		_high = high
+	# falling, the air gets under the ears
+	var air := clampf((_high - high) / dt * 0.16, -14.0, 56.0)
+	_high = high
+	_ear.y += ((ear + air - _ear.x) * 300.0 - _ear.y * 15.0) * dt
+	_ear.x += _ear.y * dt
+	_tail.y += ((tail - _tail.x) * 340.0 - _tail.y * 14.0) * dt
+	_tail.x += _tail.y * dt
+	_ps[Look.D_EAR2] = clampf(_ear.x - ear, -70.0, 70.0)
+	_ps[Look.D_TAIL2] = clampf(_tail.x - tail, -60.0, 60.0)
+	_give.y += (-_give.x * 620.0 - _give.y * 24.0) * dt
+	_give.x = clampf(_give.x + _give.y * dt, -0.2, 0.24)
+	_side = move_toward(_side, face, dt * 21.0)
+	if absf(_side) < 0.3:
+		_side = 0.3 * face
 
 
 func _tick_feet(dt: float) -> void:
@@ -143,8 +178,8 @@ func _tick_feet(dt: float) -> void:
 				Look.dog_copy(_want, Look.D_STAND)
 				_want[Look.D_TAIL] += sin(G.t * 16.0) * 12.0
 	if amp >= 0.15:
-		_ph += was.distance_to(position) * 0.105
-		Look.dog_run(_want, _ph, amp)
+		_ph += was.distance_to(position) * 0.105 * Look.BREED[breed][Look.B_BEAT]
+		Look.dog_run(_want, _ph, amp, breed)
 		_mix(1.0 - exp(-dt * 40.0))
 	else:
 		_mix(1.0 - exp(-dt * 16.0))
@@ -197,6 +232,7 @@ func _tick_leap(dt: float) -> void:
 			_bitten = true
 			_t = 0.0
 			_from = position
+			_give.y -= 5.0                     # it runs into him with all it weighs
 			Look.dog_copy(_ps, Look.D_BITE)
 			if ok:
 				var e := goal
@@ -214,6 +250,7 @@ func _tick_leap(dt: float) -> void:
 	_mix(1.0 - exp(-dt * 45.0))
 	if v >= 1.0:
 		mode = M.HUNT
+		_give.y += 7.0
 
 
 ## Its teeth in the enemy: it tugs from side to side.
@@ -239,7 +276,14 @@ func _mix(k: float) -> void:
 	Look.dog_blend(_ps, _ps, _want, k)
 
 
+## What it looks like about it: grim with its teeth in somebody, else good-natured.
+func _mood() -> int:
+	if mode == M.LEAP or mode == M.HANG:
+		return Look.FIERCE
+	return Look.sit_mood(G.t + float(idx) * 1.7) if sits() else Look.CALM
+
+
 func _draw() -> void:
 	if dead:
 		return
-	Look.dog(self, _ps, Vector2.ZERO, Vector2(size * face, 0.0), Vector2(0.0, size), idx == 1)
+	Look.dog(self, _ps, Vector2.ZERO, Vector2(size * _side * (1.0 + 0.6 * _give.x), 0.0), Vector2(0.0, size * (1.0 - _give.x)), breed, Look.COAT[breed], _mood())

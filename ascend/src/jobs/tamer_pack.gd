@@ -15,6 +15,7 @@ const SPEED := 940.0
 const MAX := 9
 const RUN_IN := 420.0              # px it comes in from behind him, at most
 const LANE := 36.0                 # px a dog takes
+const BEAT := 0.070                # how far their legs go round for a px of the way
 
 static var A_RUSH := Brush.art(&"tamer", &"rush")
 
@@ -40,6 +41,8 @@ var _step: float = 0.0
 var _lane := PackedFloat32Array()
 var _late := PackedFloat32Array()
 var _ph := PackedFloat32Array()
+var _breed := PackedInt32Array()   # which of Look.BREED each one is: a mixed bunch, no two alike side by side
+var _big := PackedFloat32Array()
 var _at := PackedVector2Array()
 var _order := PackedInt32Array()
 var _seen: Array[int] = []
@@ -66,6 +69,8 @@ func _init() -> void:
 	_lane.resize(MAX)
 	_late.resize(MAX)
 	_ph.resize(MAX)
+	_breed.resize(MAX)
+	_big.resize(MAX)
 	_at.resize(MAX)
 	_order.resize(MAX)
 	_ps.resize(Look.D_N)
@@ -76,12 +81,15 @@ func start(at: Vector2, d: Vector2, look: float) -> void:
 	dir = d.normalized() if d.length_squared() > 0.0001 else Vector2.UP
 	face = signf(dir.x) if absf(dir.x) > 0.3 else look
 	n = clampi(n, 1, MAX)
+	var first := absi(hash([G.seed_base, cast_id]))
 	for i in n:
 		var u := (float(i) + 0.5) / float(n) - 0.5
 		_lane[i] = u * maxf(wide - 14.0, 1.0)
 		# the middle runs ahead, the wings hang back, and no two of them side by side
 		_late[i] = absf(u) * 62.0 + (30.0 if i % 2 == 1 else 0.0) + 9.0 * sin(float(i) * 2.4)
 		_ph[i] = float(i) * 1.9
+		_breed[i] = (first + i * 2) % Look.BREEDS
+		_big[i] = 1.0 + 0.08 * sin(float(first % 7 + i) * 2.7)
 		_order[i] = i
 	# the whole band stays on the court
 	var side := dir.orthogonal()
@@ -116,7 +124,7 @@ func tick(dt: float) -> void:
 	_age += dt
 	_s += SPEED * dt
 	for i in n:
-		_ph[i] += SPEED * dt * 0.088
+		_ph[i] += SPEED * dt * BEAT * Look.BREED[_breed[i]][Look.B_BEAT]
 	_place()
 	_run_over()
 	_step -= dt
@@ -199,5 +207,7 @@ func draw_row(ci: CanvasItem, back: bool) -> void:
 		var i := _order[q]
 		if (_at[i].y < line) != back:
 			continue
-		Look.dog_run(_ps, _ph[i], 1.0)
-		Look.dog(ci, _ps, _at[i] - position, Vector2(g * face, 0.0), Vector2(0.0, g), i % 3 == 2)
+		var b := _breed[i]
+		var s := g * _big[i]
+		Look.dog_run(_ps, _ph[i], 1.0, b)
+		Look.dog(ci, _ps, _at[i] - position, Vector2(s * face, 0.0), Vector2(0.0, s), b, Look.COAT[b] if i < Look.BREEDS else Look.COAT_2[b])

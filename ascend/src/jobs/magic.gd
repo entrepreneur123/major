@@ -1477,19 +1477,28 @@ func draw_accessory(ci: CanvasItem, j: Rig.Joints) -> void:
 	Look.card(ci, c + ax.rotated(-0.35) * 8.0 * j.s, ax.rotated(-0.35), 0.74 * j.s, Look.HEART, false, false, 1.9 * j.s)
 
 
-## The hat of the legacy: it stands on its crown in front of his feet for as long as the move lasts.
+## The hat of the legacy: he drops it on its crown in front of his feet, something in it wants out and blows it up, it
+## is stretched when that has left, and it stands there for as long as the move lasts.
 func _leg_draw_hat(ci: CanvasItem, j: Rig.Joints) -> void:
 	var p := _pl
 	if p == null or not is_instance_valid(p) or not p.acting() or p.act.get("id", &"") != &"magic_sub":
 		return
 	var f := p.act_t / F
-	var k := clampf((f - 3.0) / 6.0, 0.0, 1.0) * clampf((LEG_SK_LEN - f) / 6.0, 0.0, 1.0)
-	if k <= 0.02:
+	var k := clampf((LEG_SK_LEN - f) / 6.0, 0.0, 1.0) * j.s
+	if f < 3.0 or k <= 0.02:
 		return
-	k = k * (1.6 - 0.6 * k)
-	var jolt := (G.t - _jolt_t) / 0.16
-	var sq := 0.4 * sin(jolt * PI * 1.6) * (1.0 - jolt) if jolt >= 0.0 and jolt < 1.0 else 0.0
-	Look.hat(ci, LEG_HAT + Vector2(0.0, -Look.HAT_TOP * k * (1.0 + sq)), Vector2.DOWN, k * j.s, false, 0.0, sq)
+	var fall := minf((f - 3.0) / 5.0, 1.0)
+	var frame := 0
+	var tall := 1.0 + 0.16 * fall if fall < 1.0 else 1.0 - 0.26 * exp(-(f - 8.0) * 0.55) * cos((f - 8.0) * 1.2)
+	var gone := (G.t - _jolt_t) / F
+	if gone >= 0.0 and gone < LEG_SK_LEN:
+		frame = 2 if gone < 9.0 else 0
+		tall = 1.0 + (0.34 if frame == 2 else 0.12) * exp(-gone * 0.16) * cos(gone * 0.75)
+	elif f > 11.0:                       # it swells, and once more, and then it ducks
+		var w := (f - 11.0) / (LEG_SK_T - 11.0)
+		frame = 1
+		tall = 0.94 + 0.13 * sin(w * PI * 2.4) - 0.16 * smoothstep(0.72, 1.0, w)
+	Brush.stamp(ci, Look.A_HAT, frame, 0, LEG_HAT + Vector2(0.0, -52.0 * (1.0 - fall * fall)), Vector2((2.0 - tall) * 100.0 * k, 0.0), Vector2(0.0, tall * 100.0 * k), Pal.MAGIC)
 
 
 # --- cards in the air -----------------------------------------------------------------------------------------------------------------------------
@@ -1632,7 +1641,7 @@ func _fx_tug(p: Player) -> void:
 
 
 func _fx_bird(e: Enemy, d: Vector2) -> void:
-	G.fx.play(A_FEATHER, e.position + Cards.CHEST, d, 50.0, 0.26, {"col": Pal.MAGIC})
+	G.fx.play(A_FEATHER, e.position + Cards.CHEST, d, 50.0, 0.26, {"col": _node_ref.bird_col})
 
 
 ## Where the rabbit is about to land: it gets dark there, in a few hasty strokes.

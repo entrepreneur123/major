@@ -38,6 +38,7 @@ export -f one
   echo "formations --tool=hp_table"
   echo "limit --tool=limit_check --fixed --fast=8 --seed=1 --stage=14 --job=chain"
   echo "foe_rules --tool=foe_rules_check --fixed --fast=4 --seed=1 --stage=5 --job=chain"
+  echo "pets --tool=pets_check --fixed --seed=1 --stage=5 --job=tamer"
   echo "skins --tool=skins_check --fixed --seed=1 --stage=5 --job=chain"
   echo "stack_ninja --tool=stack_check --stage=5 --job=ninja"
   echo "stack_chain --tool=stack_check --stage=5 --job=chain"
