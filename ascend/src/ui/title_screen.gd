@@ -13,7 +13,7 @@ extends UiScreen
 ##               사슬꾼 · 스테이지 7                  a saved run, when there is one
 ##     (    이어하기 · 스테이지 7    ) ( 새 게임 )    … continues it, in the middle of the fight it was left in;
 ##     [1✓][2][🔒][🔒][🔒][🔒][🔒][🔒]                a new run asks once before it replaces a saved one
-##     스테이지 30 도달  사슬꾼, 닌자  2 / 3          the eight lands (a tap chooses one), and one line: what the
+##     랜드 2 열기 · 스테이지 30에 간 직업 2 / 3       the eight lands (a tap chooses one), and one line: what the
 ##                                                   chosen one still asks for the next — or, after a tap on a
 ##                                                   closed one, what opens it
 ##
@@ -157,12 +157,15 @@ func _goal_line() -> String:
 		return "%s에서 직업 %d개로 %s %d에 가면 열린다" % [Land.label(_asked - 1), Land.GATE_JOBS, UiKit.ROUND_WORD, Land.GATE]
 	var n := Save.land
 	var jobs := Save.gate_jobs(n)
-	if jobs.size() >= Land.GATE_JOBS:
-		return "%s %d에 간 직업 %d개" % [UiKit.ROUND_WORD, Land.GATE, jobs.size()]
-	var who := PackedStringArray()
-	for id in jobs:
-		who.append(JobDB.name_of(id))
-	return "%s %d에 간 직업 %d / %d%s" % [UiKit.ROUND_WORD, Land.GATE, jobs.size(), Land.GATE_JOBS, "" if who.is_empty() else " · " + ", ".join(who)]
+	var count := "%s %d에 간 직업" % [UiKit.ROUND_WORD, Land.GATE]
+	if jobs.size() < Land.GATE_JOBS:
+		var who := PackedStringArray()
+		for id in jobs:
+			who.append(JobDB.name_of(id))
+		return "%s 열기 · %s %d / %d%s" % [Land.label(n + 1), count, jobs.size(), Land.GATE_JOBS, "" if who.is_empty() else " (%s)" % ", ".join(who)]
+	if not Save.land_done(n):
+		return "%s %d까지 깨면 완료" % [UiKit.ROUND_WORD, Land.STAGES]
+	return "%s %d / %d" % [count, jobs.size(), JobDB.playable().size()]
 
 
 func layout() -> void:

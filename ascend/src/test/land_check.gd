@@ -1,0 +1,345 @@
+extends Node
+## Dev tool: THE LANDS (Land, Save.lands, Director from_stage / won) on the real game. It WRITES the account and the run, so
+## it wants a home of its own (check_all.sh gives it one):
+##   XDG_DATA_HOME=$(mktemp -d) run.sh 300 --headless -- --play --savetest --fixed --fast=8 --seed=1 --stage=2 --job=chain --tool=land_check
+## Prints CHECK ok|FAIL <row> | <what>   and at the end   CHECK_SUM land ok=.. fail=..    (--dc-all: the good ones too)
+##   table   the eight rows, the curves only go up, the casts of the lands share nobody, every one of them is in the codex
+##   save    what opens a land and what does not; the file written and read back; a broken file; a run and an account from before the lands
+##   from13  every job: seven card screens and no fight before stage 13, the hero as strong as one who played there; left and picked up in between
+##   gate    the third job gets to stage 30: the next land is open, also when he falls right after
+##   end     stage 50 won: the result says so, no run is left to go on with, the land may be started at 13; again = the same land from the same stage
+
+var _w: World
+var _d: Director
+var _p: Player
+var _ok := 0
+var _fail := 0
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	G.args["autopick"] = "0.02"
+	_main.call_deferred()
+
+
+func _main() -> void:
+	if not OS.has_environment("XDG_DATA_HOME") or G.args.has("nosave"):
+		print("CHECK FAIL home | it writes the account: give it an XDG_DATA_HOME of its own, and no --nosave")
+		print("CHECK_SUM land ok=0 fail=1")
+		get_tree().quit()
+		return
+	await _fight()
+	_w = G.world
+	_d = _w.director
+	_p = _w.player
+	var only := String(G.args.get("dc-only", "")).split(",", false)
+	for r: Array in [["table", _table], ["save", _save], ["from13", _from13], ["gate", _gate], ["end", _end]]:
+		if only.is_empty() or String(r[0]) in only:
+			_blank()
+			await (r[1] as Callable).call()
+	print("CHECK_SUM land ok=%d fail=%d" % [_ok, _fail])
+	get_tree().quit()
+
+
+func _yes(id: String, what: String, good: bool) -> void:
+	_ok += 1 if good else 0
+	_fail += 0 if good else 1
+	if not good or G.args.has("dc-all"):
+		print("CHECK %s %s | %s" % ["ok" if good else "FAIL", id, what])
+
+
+## An account that has done nothing yet.
+func _blank() -> void:
+	for n in Land.COUNT:
+		Save.lands[n] = {"jobs": {}, "done": false}
+	Save.land = 1
+	Save.write()
+	Save.clear_run()
+
+
+func _title() -> void:
+	G.ui.go_title()
+	_d.start_job = &""
+	_d.start_stage = 1
+	G.cheat_invincible = true
+
+
+func _fight(sec: float = 30.0) -> bool:
+	var t := G.rt
+	while G.world == null or G.world.director == null or G.world.director.phase != Director.Phase.FIGHT:
+		await get_tree().process_frame
+		if G.rt - t > sec:
+			return false
+	return true
+
+
+func _phase(ph: int, sec: float = 20.0) -> bool:
+	var t := G.rt
+	while _d.phase != ph:
+		await get_tree().process_frame
+		if G.rt - t > sec:
+			return false
+	return true
+
+
+## Everybody of the round falls, those who are still to come as well.
+func _win_round() -> void:
+	_d.wave = _d.waves
+	for i in 3:
+		for e in _w.enemies.duplicate():
+			if not e.dead:
+				e.affix = &""
+				e.die(null)
+
+
+# --- the table ------------------------------------------------------------------------------------------------------
+
+func _table() -> void:
+	_yes("table", "eight rows, the first two made", Land.LIST.size() == Land.COUNT and Land.COUNT == 8 and Land.last_made() == 2)
+	_yes("table", "50 stages, 30 by 3 jobs, start at the awakening", Land.STAGES == 50 and Land.GATE == 30 and Land.GATE_JOBS == 3 and Cfg.round_for(Land.SKIP) == Cfg.Round.AWAKEN)
+	var casts: Array[Dictionary] = []
+	for n in range(1, Land.last_made() + 1):
+		var id := "table/%d" % n
+		var up := true
+		var fair := true
+		for s in range(1, Land.STAGES + 1):
+			if s > 1:
+				up = up and Land.hp_at(s, n) > Land.hp_at(s - 1, n) and Land.dmg_at(s, n) > Land.dmg_at(s - 1, n) and Land.heat_at(s, n) > Land.heat_at(s - 1, n)
+				fair = fair and Land.hp_at(s, n) / Land.hp_at(s - 1, n) < 1.09
+			if n > 1:
+				up = up and Land.hp_at(s, n) > Land.hp_at(s, n - 1) and Land.dmg_at(s, n) > Land.dmg_at(s, n - 1)
+		_yes(id, "every stage is harder than the one before, and than the same one of the land before", up)
+		_yes(id, "and by no more than 9 % health at a time", fair)
+		_yes(id, "outside the table nothing breaks", Land.hp_at(0, n) == Land.hp_at(1, n) and Land.hp_at(99, n) == Land.hp_at(Land.STAGES, n))
+		var bad := Formations.problems(n)
+		_yes(id, "the stages keep the rules %s" % str(bad.slice(0, 3)), bad.is_empty())
+		_yes(id, "50 of them", Formations.table(n).size() == Land.STAGES)
+		var cast: Dictionary = {}
+		var ideas: Dictionary = {}
+		var names: Dictionary = {}
+		for s in range(1, Land.STAGES + 1):
+			var f := Formations.stage(s, n)
+			_yes(id, "stage %d has a line of its own" % s, String(f.idea) != "" and not ideas.has(f.idea))
+			ideas[f.idea] = true
+			for w: Dictionary in f.waves:
+				for u: Dictionary in w.units:
+					cast[u.kind] = true
+					if u.get("champ", false):
+						_yes(id, "stage %d: its leader has a name of his own (%s)" % [s, u.get("title", "")], String(u.get("title", "")) != "" and not names.has(u.title))
+						names[u.title] = true
+		casts.append(cast)
+		for k: StringName in cast:
+			var at := EnemyDB.first_met(k)
+			_yes(id, "%s stands in the codex under this land (%s)" % [k, at], at.x == n and at.y >= 1 and EnemyDB.exists(k))
+		_yes(id, "the first of them all is there from the start", int(Formations.debuts(n).get(Land.LIST[n - 1].first, 0)) == 1)
+	for k: StringName in casts[0]:
+		_yes("table", "%s lives in one land only" % k, not casts[1].has(k))
+	_yes("table", "the lands together have everybody (%d + %d)" % [casts[0].size(), casts[1].size()], casts[0].size() + casts[1].size() == _placeable())
+
+
+## The kinds a stage can ask for (all but the bosses' own and those that only come out of others).
+func _placeable() -> int:
+	var n := 0
+	for k: StringName in EnemyDB.DATA:
+		if int(EnemyDB.DATA[k].get("min_stage", 0)) < 99 and not EnemyDB.DATA[k].get("boss", false) and EnemyDB.exists(k):
+			n += 1
+	return n
+
+
+# --- the account ------------------------------------------------------------------------------------------------------
+
+## The account as the next launch of the game would read it.
+func _again() -> Node:
+	var s: Node = (load("res://src/game/save.gd") as GDScript).new()
+	add_child(s)
+	remove_child(s)
+	return s
+
+
+func _put(path: String, text: String) -> void:
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(text)
+	f.close()
+
+
+func _save() -> void:
+	_yes("save", "at first only land 1 is open", Save.land_open(1) and not Save.land_open(2) and not Save.land_done(1) and Save.reached(1) == 0)
+	Save.set_land(2)
+	_yes("save", "a closed land cannot be chosen", Save.land == 1)
+	Save.note_stage(1, &"chain", 28)
+	_yes("save", "28 won = he got to 29, which is not 30", Save.job_reached(1, &"chain") == 29 and Save.gate_jobs(1).is_empty())
+	Save.note_stage(1, &"chain", 29)
+	Save.note_stage(1, &"chain", 40)
+	Save.note_stage(1, &"chain", 3)
+	_yes("save", "one job counts once, and never loses what he had", Save.gate_jobs(1) == [&"chain"] and Save.job_reached(1, &"chain") == 41 and not Save.land_open(2))
+	Save.note_stage(1, &"novice", 45)
+	Save.note_stage(1, &"", 45)
+	_yes("save", "the bare hero counts for nothing", Save.gate_jobs(1).size() == 1)
+	Save.note_stage(1, &"mage", 29)
+	_yes("save", "two are not enough", Save.gate_jobs(1).size() == 2 and not Save.land_open(2))
+	Save.note_stage(2, &"ninja", 35)
+	_yes("save", "a job of another land does not help", not Save.land_open(2))
+	Save.note_stage(1, &"ninja", 29)
+	_yes("save", "three open land 2, and only land 2", Save.land_open(2) and not Save.land_open(3) and not Save.land_open(0) and not Save.land_open(9))
+	Save.set_land(2)
+	_yes("save", "now it can be chosen", Save.land == 2)
+	Save.note_stage(1, &"mage", 49)
+	_yes("save", "50 reached is not 50 won", Save.job_reached(1, &"mage") == 50 and not Save.land_done(1))
+	Save.note_stage(1, &"mage", 50)
+	_yes("save", "50 won finishes the land", Save.job_reached(1, &"mage") == 50 and Save.land_done(1) and not Save.land_done(2))
+	var s := _again()
+	_yes("save", "the next launch knows all of it", s.lands == Save.lands and s.land == 2 and s.land_done(1) and s.land_open(2))
+	s.free()
+	# a file somebody (or a bad disk) wrote nonsense into
+	_put(Save.PATH, "[settings]\n\nland=7\n\n[land1]\n\njobs={\"chain\": 900, \"mage\": -4, \"gone\": 44}\ndone=true\n\n[land2]\n\njobs=5\n")
+	s = _again()
+	_yes("save", "nonsense in the file: numbers kept in their bounds, a land that is not there is not chosen", s.land == 1 and s.job_reached(1, &"chain") == 50 and s.job_reached(1, &"mage") == 0 and s.reached(2) == 0)
+	_yes("save", "a job the game does not have opens nothing", s.gate_jobs(1) == [&"chain"])
+	s.free()
+	# the account and the run of 0.9 / 0.10
+	_put(Save.PATH, "[settings]\n\nsound=false\nmode=1\n\n[best]\n\nstage={\"0\": 44, \"1\": 12}\n\n[codex]\n\nenemies={\"slime\": true}\n")
+	_put(Save.RUN_PATH, "[run]\n\ndata={\"v\": 2, \"mode\": 1, \"seed\": 5, \"stage\": 64, \"picks\": [\"job:chain\"], \"pick_stage\": [1], \"hand\": [], \"picked\": true, \"rerolls\": 0, \"hp\": 0.5, \"time\": 9.0, \"kills\": 3, \"combo\": 4, \"job\": \"chain\", \"fight\": {\"foes\": [1, 2]}}\n")
+	s = _again()
+	_yes("save", "an account from before: settings and codex kept, land 1 open and nothing done", not s.sound and s.enemy_seen(&"slime") and s.reached(1) == 0 and s.land == 1)
+	_yes("save", "a run from before goes on in land 1, at a stage it has, without the old fight", s.has_run() and int(s.run.land) == 1 and int(s.run.stage) == Land.STAGES and (s.run.fight as Dictionary).is_empty())
+	Save.run = s.run
+	s.free()
+	_title()
+	_yes("save", "... and really does", _d.resume_run() and _d.stage == 50 and _p.job.id == &"chain" and Land.cur == 1 and _d.from_stage == 1)
+	await _fight()
+	# (fields of a run that make no sense)
+	for bad: Dictionary in [{"land": 5}, {"land": 0}, {"stage": 51}, {"stage": 0}, {"v": 9}]:
+		var d := {"v": 3, "land": 1, "from": 1, "seed": 5, "stage": 4, "picks": ["job:chain"], "pick_stage": [1], "hand": []}
+		d.merge(bad, true)
+		_put(Save.RUN_PATH, "[run]\n\ndata=%s\n" % var_to_str(d))
+		s = _again()
+		_yes("save", "a run with %s is not offered" % str(bad), not s.has_run())
+		s.free()
+
+
+# --- the start at 13 ------------------------------------------------------------------------------------------------
+
+func _from13() -> void:
+	var cards := 0
+	for st in range(1, Land.SKIP + 1):
+		cards += 1 if Cfg.round_for(st) != Cfg.Round.NONE else 0
+	_title()
+	G.ui.start_game(Land.SKIP, 1)
+	_yes("from13", "not in a land that is not finished: it starts at 1", _d.from_stage == 1)
+	Save.lands[0].done = true
+	for job in JobDB.playable():
+		var id := "from13/%s" % job
+		_title()
+		_d.start_job = job
+		G.ui.start_game(Land.SKIP, 1)
+		var screens := 0
+		var fought := false
+		var was: Object = null
+		var t := G.rt
+		while _d.phase != Director.Phase.FIGHT and G.rt - t < 25.0:
+			if _d.phase == Director.Phase.AUGMENT and G.ui.screen != null and G.ui.screen != was:
+				was = G.ui.screen
+				screens += 1
+			if _d.stage < Land.SKIP and (not _w.enemies.is_empty() or _d.phase == Director.Phase.INTRO):
+				fought = true
+			await get_tree().process_frame
+		_yes(id, "the first fight is stage 13's (%d)" % _d.stage, _d.phase == Director.Phase.FIGHT and _d.stage == Land.SKIP)
+		_yes(id, "after %d card screens (%d)" % [cards, screens], screens == cards and _d.picks.size() == cards)
+		_yes(id, "nobody to fight before it", not fought)
+		_yes(id, "awakened, a job (%s) and all his health" % _p.job.id, _p.job.id == job and _p.awakened and _p.hp == _p.max_hp)
+		_yes(id, "the clock of the run begins with the fight (%.1f s), the reroll is there" % _d.run_time, _d.run_time < 6.0 and _d.rerolls_left == Cfg.REROLLS_PER_RUN)
+		_yes(id, "nothing counted for the stages he skipped", Save.job_reached(1, job) == 0)
+	# left and picked up between two cards, and at the first fight
+	_title()
+	G.args["autopick"] = "9999"
+	G.ui.start_game(Land.SKIP, 1)
+	for k in cards:
+		await _phase(Director.Phase.AUGMENT)
+		if _p.job != null and _p.job.id != &"novice":
+			var before := [_d.stage, _d.picks.size(), _d.rerolls_left, _ids(_d._hand)]
+			G.ui.save_and_quit()
+			await get_tree().process_frame
+			var s := _again()
+			_yes("from13", "left at screen %d of %d: the run is on the disk" % [k + 1, cards], s.has_run() and int(s.run.from) == Land.SKIP and int(s.run.stage) == before[0])
+			Save.run = s.run
+			s.free()
+			G.ui.resume_game()
+			await _phase(Director.Phase.AUGMENT)
+			_yes("from13", "... and comes back as it was (%s)" % str(before.slice(0, 3)), [_d.stage, _d.picks.size(), _d.rerolls_left, _ids(_d._hand)] == before and _d.from_stage == Land.SKIP and _d.shown_stage() == Land.SKIP and _w.enemies.is_empty())
+		_d._auto_resolve()
+		await get_tree().process_frame
+	G.args["autopick"] = "0.02"
+	await _fight()
+	_yes("from13", "after all that the fight is stage 13's, with every card (%d)" % _d.picks.size(), _d.stage == Land.SKIP and _d.picks.size() == cards and _p.awakened)
+	G.ui.save_and_quit()
+	G.ui.resume_game()
+	await _fight()
+	_yes("from13", "left in it: back in it, health full", _d.stage == Land.SKIP and _d.from_stage == Land.SKIP and _p.hp == _p.max_hp and not _w.enemies.is_empty())
+
+
+func _ids(hand: Array) -> Array:
+	return hand.map(func(c: Dictionary) -> String: return String(c.get("id", "")))
+
+
+# --- the gate -------------------------------------------------------------------------------------------------------------
+
+func _gate() -> void:
+	Save.note_stage(1, &"chain", 29)
+	Save.note_stage(1, &"mage", 33)
+	_title()
+	_d.start_job = &"ninja"
+	_d.start_stage = 29
+	_d.start_run()
+	await _fight()
+	_yes("gate", "stage 29 with the third job: still closed", _d.stage == 29 and not Save.land_open(2))
+	_win_round()
+	await _phase(Director.Phase.CLEAR)
+	_yes("gate", "29 won, he is at 30: land 2 is open", Save.job_reached(1, &"ninja") == 30 and Save.land_open(2))
+	await _fight()
+	_yes("gate", "the run goes on", _d.stage == 30 and not _d.won)
+	_yes("gate", "stage 30 has a leader", _d.champ_ref != null and is_instance_valid(_d.champ_ref))
+	G.cheat_invincible = false
+	_p.hp = 0.0
+	_p._die()
+	await _phase(Director.Phase.DEAD)
+	var t := G.rt
+	while G.rt - t < 3.0:
+		await get_tree().process_frame
+	_yes("gate", "he falls: the result knows that a land was opened", int(G.last_result.get("land", 0)) == 1 and int((G.last_result.began as Dictionary).gate) == 2 and Save.gate_jobs(1).size() == 3 and not G.last_result.won)
+	_yes("gate", "and land 2 stays open", Save.land_open(2) and not Save.has_run())
+
+
+# --- the end of a land -----------------------------------------------------------------------------------------------------------
+
+func _end() -> void:
+	for n in range(1, Land.last_made() + 1):
+		var id := "end/%d" % n
+		Land.set_cur(n)
+		_title()
+		_d.start_job = &"knight"
+		_d.start_stage = Land.STAGES
+		_d.start_run()
+		await _fight()
+		_yes(id, "the last stage, a run is stored", _d.stage == Land.STAGES and Save.has_run() and int(Save.run.land) == n)
+		_win_round()
+		await _phase(Director.Phase.CLEAR)
+		_yes(id, "won: the land is finished at once, also if the app is closed now", Save.land_done(n) and _d.won and not Save.has_run())
+		_d.save_on_leave()
+		_yes(id, "leaving now stores no stage 51", not Save.has_run())
+		await _phase(Director.Phase.DEAD)
+		await get_tree().process_frame
+		var r := G.last_result
+		_yes(id, "the page says won, stage 50, and that it is the first time", bool(r.won) and int(r.stage) == Land.STAGES and int(r.land) == n and not bool((r.began as Dictionary).done) and not bool(r.late))
+		_yes(id, "it is on the screen, the hero stands", G.ui.screen != null and not _p.dead)
+		G.ui.restart()
+		await _fight()
+		_yes(id, "again: the same land", Land.cur == n and _d.from_stage == 1 and not _d.won)
+	Save.land = 1
+	_title()
+	_d.start_job = &"mage"
+	G.ui.start_game(Land.SKIP, 2)
+	await _fight()
+	_yes("end", "land 2 from 13", Land.cur == 2 and _d.stage == Land.SKIP)
+	G.ui.restart()
+	await _fight()
+	_yes("end", "again: from 13 again, whatever the home screen shows", Land.cur == 2 and _d.stage == Land.SKIP and _d.from_stage == Land.SKIP)

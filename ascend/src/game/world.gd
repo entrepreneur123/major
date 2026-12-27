@@ -436,7 +436,7 @@ func _tick_enemies(dt: float) -> void:
 			Feel.enemy_burst(e)
 			if e.affix == &"split":
 				for k in 3:
-					spawn_enemy(&"slime", e.position + Vector2(40, 0).rotated(k * TAU / 3.0), {"instant": true})
+					spawn_enemy(Land.LIST[Land.cur - 1].first, e.position + Vector2(40, 0).rotated(k * TAU / 3.0), {"instant": true})
 			elif e.affix == &"volatile":
 				hazard_circle(e.position, 90.0, 0.8, e.dmg, {"heavy": true, "knock": 90.0})
 			enemies.remove_at(i)
