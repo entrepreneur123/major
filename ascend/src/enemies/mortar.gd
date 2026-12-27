@@ -37,7 +37,6 @@ var _settle: float = 0.0             # seconds it has stood on a good spot
 var _still: float = 0.0              # seconds it could not move (cornered)
 var _lost: float = 0.0               # seconds the hero has been out of reach / it has been off screen
 var _air: Array = []                 # shells still falling: [Telegraph, Projectile (the picture)] pairs
-var _step: float = 0.0
 
 
 func setup() -> void:
@@ -83,7 +82,6 @@ func _think_walk(dt: float, d: float) -> void:
 	var before := position
 	var inside := keep_range(dt, R_MIN, R_MAX)
 	var moved := position.distance_to(before)
-	_step += moved * 0.1
 	_still = _still + dt if moved < move_speed() * dt * 0.3 else 0.0
 	if world.player.dead:
 		return
@@ -187,6 +185,8 @@ func tick(dt: float) -> void:
 	super.tick(dt)
 	if not _air.is_empty():
 		_watch_shells()
+	if dying_t < 0.0 and dt > 0.0:
+		_act(dt)
 
 
 ## A circle and the shell falling on it are ONE thing. If something takes the shell out of the air
@@ -232,93 +232,330 @@ func _start_pack() -> void:
 
 # ======== LOOK ========
 # A turtle who was never quick, and then a cannon grew out of his shell (tools/fx/foes/f_mortar.py). He could not care less:
-#   walk      plods, the barrel lying back over his tail, one eye half shut
-#   deploy    lets himself down on his belly, the barrel comes up
-#   deployed  lies there and dozes
-#   salvo     head and legs pulled in; the barrel kicks at every shell and glows red at the mouth
-#   pack      the hero is on him: wide awake, up on his feet, the barrel down again - his weak moment
-# Shell, head, legs and barrel are drawings of their own, so he can pull them in.
+#   walk      plods from one pair of feet to the other, his head goes ahead and waits for the rest; the barrel nods along behind
+#   turns     like something that long turns: the head first, then he comes round facing you, the barrel last
+#   deploy    gets up on his toes, drops on his belly, and only then the barrel swings up, too far, and back
+#   deployed  dozes: the head sinks and sinks, touches the floor - and he starts up. The barrel follows the hero by itself
+#   salvo     head and legs pulled in; at every shell the barrel slams down into him, he is flattened and hops
+#   pack      the hero is on him: wide awake, neck out, up on kicking feet; the barrel falls back and nearly takes him with it - his weak moment
+#   struck    into the shell, and out again when it has been quiet for a moment
+#   stunned   the barrel has fallen over his nose
+# Shell, head, legs and barrel are drawings of their own, and what swings is a spring (_s, _sv): the states say where it should be, a
+# shot or a blow gives it a push. Everything below is presentation.
 
-const TUBE_CARRY := Vector2(-0.82, -0.57)    # tube direction on its back while walking (figure space)
-const TUBE_UP := Vector2(0.26, -0.97)        # raised to fire
+enum { TUBE, KICK, NECK, NOD, LOW, ROLL, FLAT, HOP }     # the barrel from upright, + = forward (rad) · px it is driven into the shell ·
+                                                         # the head: 0 in … 1 out · its nod, + = down (rad) · px the belly is let down ·
+                                                         # the shell's tilt, + = forward (rad) · its stretch · px it is off the floor
+const CARRY := -0.96             # the barrel on his back while he walks
 const TUBE_LEN := 46.0
-const SHELL_APEX := 250.0                    # how high the picture of the shell climbs
+const TURN := 0.36               # seconds he takes to come round
+const SHELL_APEX := 250.0        # how high the picture of the shell climbs
 
 static var _shell_draw: Callable = Callable()
 static var A_SHELL := Brush.art(&"foes", &"mortar")
+static var A_FRONT := Brush.art(&"foes", &"mortar_front")
 static var A_HEAD := Brush.art(&"foes", &"mortar_head")
+static var A_FACE := Brush.art(&"foes", &"mortar_face")
 static var A_LEG := Brush.art(&"foes", &"mortar_leg")
 static var A_TUBE := Brush.art(&"foes", &"mortar_tube")
 static var A_HOT := Brush.art(&"foes", &"mortar_hot")
 
 var _kick_at: float = -9.0
+var _s := PackedFloat32Array([CARRY, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+var _sv := PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+var _way: float = -1.0           # which way he looks, as an angle seen from above: 0 = to the right, PI = to the left; between them, at us ...
+var _way_head: float = 0.0       # ... and his head, which is there first
+var _flip: bool = false          # the picture has just changed sides
+var _down: bool = false          # his belly is on the floor
+var _hit_seen: float = -9.0
+var _trod: int = 0               # which feet are in the air (a bit each)
 
 
-func _tube_dir() -> Vector2:
-	return TUBE_CARRY.lerp(TUBE_UP, Mx.ease(Mx.E.IN_OUT_QUAD, _dep)).normalized()
+## The walk to his post: he plods there too.
+func on_march(_dt: float, _px: float) -> void:
+	pass
+
+
+func _swing(i: int, to: float, k: float, c: float, dt: float) -> void:
+	_sv[i] += ((to - _s[i]) * k - _sv[i] * c) * dt
+	_s[i] += _sv[i] * dt
+
+
+## 0 awake … 1 fast asleep: it takes him some seconds, and every one his own.
+func _doze() -> float:
+	var u := fposmod(G.t * (0.21 + float(seed_id % 5) * 0.012) + float(seed_id % 97) * 0.083, 1.0)
+	return smoothstep(0.12, 0.8, u) if u < 0.84 else 0.0
+
+
+## Where everything wants to be now, and one step of the springs toward it.
+func _act(dt: float) -> void:
+	# coming round
+	var to := 0.0 if facing > 0 else PI
+	if _way < 0.0:
+		_way = to
+		_way_head = to
+	_way_head = move_toward(_way_head, to, dt * PI / TURN * 1.7)
+	if absf(_way_head - to) < 1.3 or absf(_way - to) < 2.6:
+		_way = move_toward(_way, to, dt * PI / TURN)
+	var c := cos(_way)
+	_flip = mo.face * c < 0.0
+	mo.face = (1.0 if c >= 0.0 else -1.0) * (remap(absf(c), 0.55, 1.0, 0.72, 1.0) if absf(c) > 0.55 else 1.0)
+	var tube := CARRY
+	var tk := 62.0               # (heavy, and badly fastened)
+	var tc := 6.0
+	var neck := 1.0
+	var nk := 150.0
+	var nod := 0.0
+	var low := 0.0
+	var roll := 0.0
+	var flat := 0.0
+	var kick := 0.0
+	# every footfall goes through the whole of him
+	var trod := 0
+	for i in mo.air.size():
+		if mo.air[i] > 0.0:
+			trod |= 1 << i
+	if _trod & ~trod != 0 and mo.gait > 0.3:
+		_sv[FLAT] -= 0.55
+		_sv[TUBE] -= 0.9
+		_sv[NOD] += 0.8
+	_trod = trod
+	var toward := lerpf(0.1, 0.42, clampf((dist_to_player() - FLEE_R) / 500.0, 0.0, 1.0)) if world.player != null else 0.25
+	var alarm := false
+	if stun_t > 0.0:
+		tube = 1.45
+		tk = 48.0
+		tc = 5.0
+		low = 9.0
+		neck = 0.8
+		nod = 0.3
+		roll = 0.05 * sin(G.t * 2.6 + float(seed_id % 60))
+	elif stagger_t > 0.0:
+		neck = 0.0
+		nk = 900.0
+		tube = lerpf(CARRY, toward, _dep)
+		low = lerpf(5.0, 9.0, _dep)
+	else:
+		match state:
+			&"walk", &"idle", &"spawn":
+				# the head goes ahead with the step, and waits
+				neck = 1.0 + 0.13 * mo.gait * sin(mo.px * 0.185)
+				nod = -0.06 - 0.09 * mo.gait * cos(mo.px * 0.185)
+				roll = 0.035 * mo.gait * sin(mo.px * 0.185 - 0.9)
+				if _dep > 0.0:
+					low = 9.0 * _dep
+				elif mo.gait < 0.1:
+					# waiting, he nods off on his feet; now and then he shoves the barrel up his back
+					nod += 0.36 * _doze()
+					var u := fposmod(G.t + float(seed_id % 211) * 0.37, 6.4)
+					if u < 0.5:
+						low = 4.0 if u < 0.3 else -3.0
+						if u > 0.3:
+							_sv[TUBE] += 14.0 * dt
+							tk = 0.0
+			&"deploy":
+				if _dep < 0.24:
+					# up on his toes ...
+					low = -3.5
+					nod = -0.22
+					roll = -0.03
+				else:
+					# ... and down like a sack
+					low = 9.0
+					nod = -0.05
+					if _dep > 0.42:
+						tube = toward
+						tk = 70.0
+						tc = 6.5
+			&"deployed":
+				low = 9.0
+				tube = toward
+				tk = 70.0
+				tc = 7.0
+				var sleep := _doze()
+				if G.t - _kick_at < 1.2 and st < 0.3:
+					neck = 0.0           # is it over?
+				elif _next_salvo - G.t < 0.34:
+					# he feels it coming: the neck goes in, he makes himself broad
+					neck = 0.45
+					nk = 260.0
+					nod = -0.08
+					flat = -0.07
+					kick = 4.0
+				else:
+					neck = 1.0
+					nk = 70.0
+					nod = -0.05 + 0.3 * sleep
+			&"salvo":
+				low = 9.0
+				tube = toward
+				tk = 170.0
+				tc = 13.0
+				neck = 0.0
+				nk = 1000.0
+				var next := fposmod(st, SHELL_GAP) if st < SHELL_GAP * float(SHELLS - 1) else 0.0
+				if next > SHELL_GAP - 0.13:
+					# the next one is coming up
+					flat = -0.09
+					kick = 5.0
+			&"pack":
+				alarm = true
+				nod = -0.34
+				neck = 1.3
+				nk = 420.0
+				low = -2.0 if st < 0.3 else 0.0
+				if st < 0.16:
+					tube = _s[TUBE] + 0.05       # (it is slower than he is)
+				else:
+					tk = 58.0
+					tc = 5.0
+	if _s[TUBE] < CARRY - 0.12 and _sv[TUBE] < -1.0:
+		# it bangs down on his back: he sits up on his tail
+		if _sv[TUBE] < -2.6 and state != &"walk":
+			_sv[ROLL] -= 2.5
+			_sv[FLAT] -= 1.0
+		_s[TUBE] = CARRY - 0.12
+		_sv[TUBE] *= -0.36
+	elif _s[TUBE] > 1.42 and _sv[TUBE] > 0.0:
+		# it comes down on his head
+		_s[TUBE] = 1.42
+		_sv[NOD] += 0.5 * _sv[TUBE]
+		_sv[FLAT] -= 0.12 * _sv[TUBE]
+		_sv[TUBE] *= -0.4
+	if hurt_until > _hit_seen + 0.02 and hurt_until > G.t:
+		_hit_seen = hurt_until
+		var push_x := hurt_dir.x * (1.0 if mo.face >= 0.0 else -1.0)
+		_sv[ROLL] += 2.2 * push_x
+		_sv[TUBE] -= 3.0 * push_x
+		_sv[FLAT] -= 0.6
+	if low > 8.0 and not _down and _s[LOW] > 7.0:
+		# his belly is on the floor
+		_down = true
+		_sv[FLAT] -= 2.1
+		_sv[NOD] += 3.0
+		if state == &"deploy":
+			G.fx.dust(position, 5)
+	elif _s[LOW] < 4.0:
+		_down = false
+	_swing(TUBE, tube, tk, tc, dt)
+	_swing(KICK, kick, 190.0 if state == &"salvo" else 120.0, 21.0, dt)
+	_swing(NECK, neck, nk, 2.0 * sqrt(nk) * (0.62 if alarm or nk < 200.0 else 0.95), dt)
+	_swing(NOD, nod, 34.0 if not alarm and _dep >= 1.0 and nod > _s[NOD] else 210.0, 15.0, dt)
+	_swing(LOW, low, 420.0 if low > _s[LOW] else 300.0, 30.0 if low > _s[LOW] else 21.0, dt)
+	_swing(ROLL, roll, 150.0, 9.0, dt)
+	_swing(FLAT, flat, 330.0, 15.0, dt)
+	# (off the floor he falls, he is not on a spring)
+	if _s[HOP] > 0.0 or _sv[HOP] > 0.0:
+		_sv[HOP] -= 900.0 * dt
+		_s[HOP] += _sv[HOP] * dt
+		if _s[HOP] <= 0.0:
+			_s[HOP] = 0.0
+			_sv[HOP] = 0.0
+			_sv[FLAT] -= 1.3
 
 
 func _mouth_world() -> Vector2:
-	var m := Vector2(-6.0, -44.0 + 6.0 * _dep) + _tube_dir() * TUBE_LEN
-	return position + Vector2(m.x * facing, m.y) * draw_scale
+	var a := _s[TUBE] + _s[ROLL]
+	var m := Vector2(-3.0, -42.0 + _s[LOW]) + Vector2(sin(a), -cos(a)) * (TUBE_LEN + 3.0)
+	return position + Vector2(m.x * mo.face, m.y) * draw_scale
 
 
 func draw_body() -> void:
 	Kit.begin(self)
 	var live := dying_t < 0.0 and not preview
-	var dep := Mx.ease(Mx.E.IN_OUT_QUAD, _dep)
 	var salvo := live and state == &"salvo"
-	# 0 = head and legs out .. 1 = pulled in for the bang
-	var hid := smoothstep(0.0, 0.07, st) if salvo else 0.0
-	if live and state == &"deployed" and st < 0.45 and G.t - _kick_at < 1.0:
-		hid = 1.0 - smoothstep(0.15, 0.45, st)                # and out again, slowly
-	var kick := clampf(1.0 - (G.t - _kick_at) / 0.25, 0.0, 1.0)
-	var act := Kit.breathe(0.02, 2.4) * Kit.stretch(-0.12 * kick)
-	var rock := Kit.recoil(self, 0.2)
-	var step := sin(_step) * (1.0 - dep)
-	var roll := step * 0.045                                  # he plods: the whole shell rolls from side to side
-	var sink := 9.0 * dep
-	var at := Vector2(0.0, sink - absf(step) * 2.0)
+	var hard := live and G.t - _kick_at < 0.3                 # a shot is as hard as it is
+	Kit.free = live                                           # (barrel, legs and head have springs of their own)
+	var w := absf(face_w())
+	var way := cos(_way) if live else Kit.side
+	var way_h := cos(_way_head) if live else Kit.side
+	var turn := way * Kit.side                                # 1 = seen from the side … 0 = coming at us
+	var hid := clampf(1.0 - _s[NECK], 0.0, 1.0)               # head and legs: 0 out … 1 pulled in for the bang
+	var sunk := clampf(_s[LOW] / 9.0, 0.0, 1.0)
+	# the feet stand on the floor, the rest of him is over them
+	var stride := 19.0 + clampf((mo.vel.length() - 60.0) * 0.1, 0.0, 15.0) if live else 19.0
+	var feet: Vector2 = Kit.foot(0, 4, 42.0, stride, 5.0)
+	var go := Kit.gait(2.2, 0.04)
+	var roll := _s[ROLL] + go.y
+	var act := Kit.breathe(0.022 if sunk > 0.5 else 0.014, 2.0) * Kit.stretch(_s[FLAT])
+	var surge := 1.8 * mo.gait * sin(mo.px * 0.185 - 0.5) if live else 0.0
+	var at := Vector2(surge, _s[LOW] - go.x - _s[HOP])
 	# the barrel first: its breech sits inside the shell
-	var td := _tube_dir()
-	var root := Vector2(-3.0, -42.0 + at.y) - td * (9.0 * kick)
-	Kit.prop(self, A_TUBE, 0, 0, root, td, 1.0)
+	var a := _s[TUBE] + 0.012 * sin(Kit.t * 1.7 + Kit.phase) * sunk
+	var td := Vector2(sin(a) * turn, -cos(a)).rotated(roll)   # (coming at us it is shorter: it points away)
+	var long := td.length()
+	td = td / maxf(long, 0.01)
+	var root := at + Vector2(-3.0 * turn, -42.0 * act.y).rotated(roll) - td * _s[KICK]
+	var push := Kit.stretch(clampf(-_s[KICK] * 0.02, -0.2, 0.25)) # driven in it is short and thick, on its way out long and thin
+	Kit.prop(self, A_TUBE, 0, 0, root, td, 1.0) if long > 0.97 and absf(push.y - 1.0) < 0.02 else _barrel(root, td, push.y * lerpf(0.5, 1.0, smoothstep(0.2, 1.0, long)), push.x)
 	if salvo and not Kit.solid:
-		Kit.prop(self, A_HOT, 0, 0, root + td * (TUBE_LEN + 1.0), td, 1.15 + 0.2 * kick, false, Pal.DANGER)
-	# four stubs of legs: they walk, spread when he lies down, and go in with a bang
-	for i in 4:
-		var near := i % 2 == 1
-		var fore := i >= 2
-		var sw := sin(_step + (0.0 if near == fore else PI))
-		var lift := maxf(0.0, cos(_step + (0.0 if near == fore else PI))) * 4.0 * (1.0 - dep)
-		var x := (17.0 if fore else -17.0) + (0.0 if near else (-7.0 if fore else 7.0))
-		var out := (5.0 if fore else -5.0) * dep * (1.0 - hid)
-		Kit.prop(self, A_LEG, 0, 0, Vector2(x + out + sw * 5.0 * (1.0 - dep), -lift - (0.0 if near else 2.0) - 4.0 * hid), Vector2.RIGHT, 1.0)
-	# the head on its neck
-	var doze := sin(Kit.t * 1.5 + Kit.phase) if dep > 0.5 or preview else 0.0
-	var alarm := live and state == &"pack" and not world.player.dead and dist_to_player() < FLEE_R * 1.4
-	var nod := 0.05 * doze - 0.12 * step - (0.2 if alarm else 0.0)
-	Kit.pic(self, A_HEAD, 0, 0, Vector2(28.0 - 36.0 * hid + step, -19.0 + at.y * 0.8 + 3.0 * hid), Vector2.ONE * (1.0 - 0.3 * hid), 0.0, nod)
+		var k := clampf(1.0 - (G.t - _kick_at) / 0.25, 0.0, 1.0)
+		Kit.prop(self, A_HOT, 0, 0, root + td * (TUBE_LEN * push.y + 1.0), td, 1.15 + 0.25 * k, false, Pal.DANGER)
+	# four stubs of legs: they walk, one after the other gives way when he lies down, and they go in with a bang
+	var kicking := live and state == &"pack" and st < 0.62
+	for n in 4:
+		var i := 1 + n if n < 2 else (n - 2) * 3              # the two on the far side first
+		feet = Kit.foot(i, 4, 42.0, stride, 5.0)
+		feet.x += 6.0 if i == 2 else (-6.0 if i == 1 else 0.0)      # (a fore pair, a hind pair)
+		var out := signf(float(i) - 1.5) * clampf(sunk * 1.5 - 0.15 * float(n), 0.0, 1.0) * (1.0 - hid)
+		if kicking:
+			feet.y -= maxf(0.0, sin(st * 34.0 + PI * float(i))) * 6.0
+			feet.x += cos(st * 34.0 + PI * float(i)) * 3.0
+		feet.x = lerpf(feet.x, feet.x * 0.7, hid) + 8.0 * out
+		feet.y = clampf(feet.y, -10.0, 6.0) - (0.0 if n > 1 else 2.0) - 4.0 * hid * sunk
+		Kit.prop(self, A_LEG, 0, 0, feet, Vector2.from_angle(-0.32 * out), 1.0)
+	var alarm := live and state == &"pack" and stagger_t <= 0.0
+	if absf(way_h) >= 0.5:
+		_head(at, roll, way_h, w, hid, alarm)
+	Kit.free = hard or _flip                                  # (and the mirror changes sides behind his back, on the picture from the front)
+	if absf(way) > 0.55:
+		Kit.pic(self, A_SHELL, 0, Kit.boil(2, 3.0), at, act, Kit.recoil(self, 0.12), roll)
+	else:
+		Kit.pic(self, A_FRONT, 0, 0, at, act, 0.0, roll)
+	Kit.free = live
+	if absf(way_h) < 0.5:
+		_head(at, roll, way_h, w, hid, alarm)
+
+
+## The barrel, `long` and `thick` times its size.
+func _barrel(root: Vector2, td: Vector2, long: float, thick: float) -> void:
+	Kit.pic(self, A_TUBE, 0, 0, root, Vector2(long, thick) / Kit.sq, -Kit.tilt, td.angle())
+
+
+## The head on its neck, looking `way` (1 = to the right of the screen … -1).
+func _head(at: Vector2, roll: float, way: float, w: float, hid: float, alarm: bool) -> void:
+	var over := maxf(_s[NECK] - 1.0, 0.0) * 34.0
+	var x := (28.0 + over - 36.0 * hid) * way * Kit.side / w
+	var p := at + Vector2(x, -19.0 - 0.2 * _s[LOW] + 3.0 * hid - over * 0.5).rotated(roll * 0.6)
+	var eye := Kit.Eye.WIDE if alarm else Kit.Eye.SLEEPY
+	var mood := Kit.CALM if Kit.mood == Kit.ANGRY else Kit.AUTO
+	if mood == Kit.AUTO and Kit.mood == Kit.CALM and not alarm and mo != null and mo.gait < 0.2 and _s[NOD] > 0.13:
+		mood = Kit.SHUT                                       # (gone)
+	if absf(way) < 0.5:
+		p.y += 4.0
+		Kit.pic(self, A_FACE, 0, 0, p, Vector2(1.0 / w, 1.0) * (1.0 - 0.3 * hid), 0.0, 0.0)
+		if hid < 0.4:
+			Kit.eyes_on(self, 0.0, -10.4, 11.4, 5.0, eye, mood)
+		return
+	var turned := signf(way) * Kit.side
+	Kit.pic(self, A_HEAD, 0, 0, p, Vector2(turned * remap(absf(way), 0.5, 1.0, 0.75, 1.0) / w, 1.0) * (1.0 - 0.3 * hid), 0.0, _s[NOD] * turned)
 	if hid < 0.4:
-		var eye := Kit.Eye.WIDE if alarm else Kit.Eye.SLEEPY
-		Kit.eyes_on(self, 20.0, -11.4, 0.0, 5.2, eye, Kit.CALM if Kit.mood == Kit.ANGRY else Kit.AUTO)
-	Kit.pic(self, A_SHELL, 0, Kit.boil(2, 3.0), at, act, rock, roll)
+		Kit.eyes_on(self, 20.0, -11.4, 0.0, 5.2, eye, mood)
 
 
 func _fx_deploy() -> void:
-	G.fx.dust(position, 5)
-	pop_squash(1.2, 0.8)
+	G.fx.dust(position, 2)
 
 
 func _fx_pack() -> void:
-	G.fx.dust(position, 3)
-	pop_squash(0.9, 1.12)
+	G.fx.dust(position, 4)
+	_sv[LOW] = -190.0
+	_sv[FLAT] += 1.8
 
 
 ## A salvo starts: the body braces.
 func _fx_salvo() -> void:
 	flash = 0.08
-	pop_squash(1.12, 0.88)
 
 
 ## One shell leaves the tube: recoil, smoke, and the picture of the shell arcing to its circle.
@@ -326,7 +563,13 @@ func _fx_salvo() -> void:
 ## hazard circle is the attack, this only shows where it comes from. Returns the picture.
 func _fx_launch(to: Vector2) -> Projectile:
 	_kick_at = G.t
-	pop_squash(1.18, 0.82)
+	# out it goes, and the barrel comes down into him
+	_s[KICK] = -7.0
+	_sv[KICK] = 640.0
+	_sv[TUBE] -= 2.6
+	_sv[FLAT] = -6.4
+	_sv[HOP] = 95.0
+	_sv[ROLL] -= 0.7
 	var mouth := _mouth_world()
 	G.fx.ring(mouth, 6.0, 36.0, 0.2, Pal.DARK, 4.0, 1.0)
 	G.fx.sparks(mouth, Vector2(0.0, -1.0), 6, Pal.DARK, 420.0, 0.5, 0.2, 3.0)
@@ -356,7 +599,8 @@ static func _shell_look() -> Callable:
 		var u := clampf(pr.age / maxf(pr.lob_dur, 0.01), 0.0, 1.0)
 		# the shell is an enemy hit on its way: red, nose first, a thinning tail behind it. (No
 		# shadow: the warned circle on the ground already says where and when it lands.)
-		var c := Vector2(0.0, -pr.height)
+		# (it is counted from his feet, but it comes out of the barrel: that much higher at first)
+		var c := Vector2(0.0, -pr.height - 84.0 * (1.0 - smoothstep(0.0, 0.45, u)))
 		var g := (pr.lob_to - pr.lob_from) / maxf(pr.lob_dur, 0.01)
 		var nose := Vector2(g.x, g.y - 4.0 * pr.lob_h * (1.0 - 2.0 * u) / maxf(pr.lob_dur, 0.01)).normalized()
 		Projectile.clot(pr, c, nose, 11.0, 34.0)
