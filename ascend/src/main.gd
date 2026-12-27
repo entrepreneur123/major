@@ -35,6 +35,7 @@ func _ready() -> void:
 	d.start_job = StringName(G.args.get("job", ""))
 	# the land of the next run: the one chosen on the home screen (tests: --land=N)
 	Land.set_cur(int(G.args.get("land", str(Save.land))))
+	Formations.table()                  # (its book, while the start picture is still up)
 	G.cheat_invincible = G.args.has("invincible")
 	if not G.args.has("noui") and ResourceLoader.exists("res://src/ui/ui.gd"):
 		var scr: GDScript = load("res://src/ui/ui.gd")

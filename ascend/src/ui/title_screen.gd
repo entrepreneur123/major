@@ -153,12 +153,12 @@ func _saved_stage() -> int:
 func _goal_line() -> String:
 	if _asked > 0:
 		if not Land.made(_asked):
-			return "%s는 준비 중" % Land.label(_asked) if _asked in [2, 4, 5] else "%s은 준비 중" % Land.label(_asked)
+			return "%s · 준비 중" % Land.label(_asked)
 		return "%s에서 직업 %d개로 %s %d에 가면 열린다" % [Land.label(_asked - 1), Land.GATE_JOBS, UiKit.ROUND_WORD, Land.GATE]
 	var n := Save.land
 	var jobs := Save.gate_jobs(n)
 	var count := "%s %d에 간 직업" % [UiKit.ROUND_WORD, Land.GATE]
-	if jobs.size() < Land.GATE_JOBS:
+	if jobs.size() < Land.GATE_JOBS and Land.made(n + 1):
 		var who := PackedStringArray()
 		for id in jobs:
 			who.append(JobDB.name_of(id))
@@ -299,6 +299,9 @@ func _choose(n: int) -> void:
 	G.haptic(1)
 	_asked = 0 if Save.land_open(n) else n
 	Save.set_land(n)
+	if _asked == 0:
+		# its book is opened now, once the tile has answered the finger, not when the run starts (a tenth of a second or more on a phone)
+		get_tree().create_timer(0.15).timeout.connect(Formations.table.bind(n))
 	_sync()
 	layout()                              # (a finished land has two ways in)
 

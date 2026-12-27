@@ -23,7 +23,8 @@ func _ready() -> void:
 
 
 func _main() -> void:
-	if not OS.has_environment("XDG_DATA_HOME") or G.args.has("nosave"):
+	var own := OS.get_environment("XDG_DATA_HOME")
+	if own == "" or not OS.get_user_data_dir().begins_with(own) or G.args.has("nosave"):
 		print("CHECK FAIL home | it writes the account: give it an XDG_DATA_HOME of its own, and no --nosave")
 		print("CHECK_SUM land ok=0 fail=1")
 		get_tree().quit()
@@ -220,9 +221,8 @@ func _save() -> void:
 # --- the start at 13 ------------------------------------------------------------------------------------------------
 
 func _from13() -> void:
-	var cards := 0
-	for st in range(1, Land.SKIP + 1):
-		cards += 1 if Cfg.round_for(st) != Cfg.Round.NONE else 0
+	var dealt := range(1, Land.SKIP + 1).filter(func(st: int) -> bool: return Cfg.round_for(st) != Cfg.Round.NONE)
+	var cards := dealt.size()
 	_title()
 	G.ui.start_game(Land.SKIP, 1)
 	_yes("from13", "not in a land that is not finished: it starts at 1", _d.from_stage == 1)
@@ -232,19 +232,15 @@ func _from13() -> void:
 		_title()
 		_d.start_job = job
 		G.ui.start_game(Land.SKIP, 1)
-		var screens := 0
 		var fought := false
-		var was: Object = null
 		var t := G.rt
 		while _d.phase != Director.Phase.FIGHT and G.rt - t < 25.0:
-			if _d.phase == Director.Phase.AUGMENT and G.ui.screen != null and G.ui.screen != was:
-				was = G.ui.screen
-				screens += 1
 			if _d.stage < Land.SKIP and (not _w.enemies.is_empty() or _d.phase == Director.Phase.INTRO):
 				fought = true
 			await get_tree().process_frame
 		_yes(id, "the first fight is stage 13's (%d)" % _d.stage, _d.phase == Director.Phase.FIGHT and _d.stage == Land.SKIP)
-		_yes(id, "after %d card screens (%d)" % [cards, screens], screens == cards and _d.picks.size() == cards)
+		var at := _d.picks.map(func(r: Dictionary) -> int: return int(r.get("stage", 0)))
+		_yes(id, "with a card from every screen before it (%s)" % str(at), at == dealt)
 		_yes(id, "nobody to fight before it", not fought)
 		_yes(id, "awakened, a job (%s) and all his health" % _p.job.id, _p.job.id == job and _p.awakened and _p.hp == _p.max_hp)
 		_yes(id, "the clock of the run begins with the fight (%.1f s), the reroll is there" % _d.run_time, _d.run_time < 6.0 and _d.rerolls_left == Cfg.REROLLS_PER_RUN)
@@ -320,6 +316,7 @@ func _end() -> void:
 		_d.start_stage = Land.STAGES
 		_d.start_run()
 		await _fight()
+		_d.save_on_leave()                  # (a run begun in the middle by the test tools has stored nothing yet)
 		_yes(id, "the last stage, a run is stored", _d.stage == Land.STAGES and Save.has_run() and int(Save.run.land) == n)
 		_win_round()
 		await _phase(Director.Phase.CLEAR)

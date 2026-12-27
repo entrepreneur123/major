@@ -61,7 +61,7 @@ extends RefCounted
 
 enum Phase { IDLE, WARMUP, AUGMENT, INTRO, FIGHT, CLEAR, DEAD }
 
-# (the heal after a round, and the moment a round that drags on turns frantic, is Land.FRENZY_AT)
+# (the moment a stage that drags on turns frantic is Land.FRENZY_AT)
 const WARMUP_MAX := 20.0
 const INTRO_TIME := 0.45             # banner → the stage clock starts (the hero is free the whole time)
 const CLEAR_TIME := 0.9              # last kill → the next stage begins (world seconds)
@@ -129,7 +129,7 @@ var deck: Deck
 var rng := RandomNumberGenerator.new()
 var start_stage: int = 1
 var from_stage: int = 1               # the stage this run fights first (Land.SKIP: the rounds before it only deal cards)
-var began: Dictionary = {}            # how far the land was when this run began: {"best", "gate"} (for the result page)
+var began: Dictionary = {}            # how far the land was when this run began: see _land_now (for the result page)
 var won: bool = false                 # the land's last stage is won: the run ends with its page
 var start_job: StringName = &""
 var form: Dictionary = {}             # the resolved formation being fought (Formations.stage)

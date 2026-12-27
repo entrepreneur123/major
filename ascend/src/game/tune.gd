@@ -1,9 +1,9 @@
 class_name Tune
 ## The difficulty dials the fight reads.
 ##
-## The fight (enemy scaling, the attack director, enemy movement) multiplies by these. The mode layer
-## (기본 / 하드 / 챌린지) owns the table of values and calls Tune.apply(...) when a run starts and when
-## a saved run is restored; nothing else writes them. Everything at 1 / 0 is the base mode.
+## The fight (enemy scaling, the attack director, enemy movement) multiplies by these. The land of the run
+## (Land.set_cur) sets them when a run starts and when a saved run is restored; test runs may (--tune).
+## Everything at 1 / 0 is the game as its tables say: how health and damage grow is the land's curve (Land.LIST).
 ##
 ##   hp      enemy health multiplier
 ##   dmg     enemy damage multiplier

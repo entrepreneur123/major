@@ -10,8 +10,8 @@ extends Enemy
 ## With the hero inside 160 px it never aims: it backs away at 120 px/s, so reaching it shuts it down.
 ## Loaded and not its turn, it keeps sliding round the hero for an angle of its own (never on a friend's
 ## line of fire: Enemy.spread_lane). The line stops where he IS, and there is time to see it stop (about
-## 0.3 s) and step off it: walking on across it is always enough. Only 하드 and 챌린지 throw it a little ahead
-## of a walking hero (LEAD), still short of where walking on takes him. `--tool=dodge_probe` measures it.
+## 0.3 s) and step off it: walking on across it is always enough. Late in a land he throws it a little ahead
+## of a walking hero (LEAD, by World.heat), still short of where walking on takes him. `--tool=dodge_probe` measures it.
 
 const R_MIN := 420.0
 const R_MAX := 620.0
