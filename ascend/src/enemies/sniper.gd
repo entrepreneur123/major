@@ -1,5 +1,5 @@
 extends Enemy
-## 저격수 (sniper) — "the red line". Thin and tall with one very long rifle. Tests: DODGE ON A CUE.
+## 꺽다리 (sniper) — "the red line". All legs and neck, a tiny head, and a straw longer than a man to spit with. Tests: DODGE ON A CUE.
 ##
 ## Loop: stands 420-620 px from the hero, above / below them when there is room (portrait view)
 ##   AIM     a thin strip (20 px) from the sniper to the arena edge TRACKS the hero for 0.9 s,
@@ -31,7 +31,7 @@ const RECOIL := 0.3              # rooted after the shot
 const BEEPS := 3
 
 var _tele: Telegraph = null
-var _aim: Vector2 = Vector2.RIGHT    # where the rifle points on the ground plane (unit)
+var _aim: Vector2 = Vector2.RIGHT    # where the straw points on the ground plane (unit)
 var _aim_from: Vector2 = Vector2.ZERO # where the strip starts (the sniper's feet when it began to aim)
 var _aim_len: float = 0.0            # current length of the strip (to the arena edge)
 var _locked: bool = false
@@ -247,74 +247,114 @@ static func _edge_len(from: Vector2, dir: Vector2) -> float:
 
 
 # ======== LOOK ========
-# Line art from the Kit: two long thin legs, a narrow outlined coat, a small head under a wide brim
-# and ONE very long line for the rifle (carried diagonally, levelled along the aim while it tracks).
+# A stick man (Man) with legs two and a half times as long as they ought to be, a neck to go with them, and on top of it all a head
+# like a pea. He goes like a stork, the straw over his shoulder. To shoot he folds up like a cricket, knees by his ears, the straw in
+# his mouth, and his cheeks are the clock of the shot:
+#   aim      drops down between his knees, brings the straw round to his mouth; his cheeks fill while the line follows the hero
+#   lock     full to bursting: he shakes, the end of the straw is red
+#   recoil   it is out: cheeks sucked in, head thrown back, he is shot up off his heels
+#   reload   stands there with his head hanging and gasps for a second (the opening), then stalks off to another spot
 
-const SHOULDER := Vector2(4.0, -100.0)
-const RIFLE_LEN := 92.0
-const RIFLE_BACK := 18.0
-const CARRY := Vector2(-0.42, -0.91)     # rifle on the shoulder while it is not aiming (figure space)
-const LOWERED := Vector2(0.86, 0.5)      # ... and while it backs away from the hero
-const RAISE := 0.16                      # seconds the rifle takes to swing down onto the aim
-## The outline: a long narrow coat — small shoulders, and a hem that kicks out behind.
-static var COAT: PackedVector2Array = Kit.drawn(PackedVector2Array([
-	Vector2(0.62, -0.4), Vector2(0.88, -0.06), Vector2(0.4, 0.0), Vector2(-0.3, -0.05), Vector2(-1.0, 0.0),
-	Vector2(-0.86, -0.3), Vector2(-0.62, -0.62), Vector2(-0.46, -0.9), Vector2(0.0, -1.0), Vector2(0.42, -0.9),
-	Vector2(0.48, -0.66),
-]))
-## The hat (px from the head's centre; x = forward, y = DOWN): a low crown on a wide brim, all ink.
-static var HAT: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
-	Vector2(-16.0, -7.4), Vector2(-6.0, -6.0), Vector2(4.0, -5.6), Vector2(18.0, -6.4), Vector2(8.0, -10.0),
-	Vector2(6.4, -15.4), Vector2(0.0, -17.0), Vector2(-5.6, -15.6), Vector2(-6.8, -10.4),
-]), 2)
+static var A_HEAD := Brush.art(&"foes", &"sniper_head")
+static var A_STRAW := Brush.art(&"foes", &"sniper_straw")
+
+const HIP := 76.0
+const FOLDED := 22.0                     # px of his hip over the floor when he is folded up
+const STRAW := 94.0                      # from the mouth to its end
+const LIPS := Vector2(9.0, 2.6)          # his mouth, from the middle of the head (forward, down)
+const RAISE := 0.16                      # seconds the straw takes from the shoulder to the mouth
+const GASP := 1.15                       # seconds he stands there after the shot
+
+static var S_WALK: PackedFloat32Array = Rig.pose({
+	"torso": 6, "spine": 6, "head": 4, "armF": 46, "elbowF": 66, "armB": -8, "elbowB": 22,
+})
+static var S_AIM: PackedFloat32Array = Rig.pose({
+	"torso": 24, "spine": 24, "head": 0, "armF": 60, "elbowF": 40, "armB": 50, "elbowB": 40,
+})
+static var S_GASP: PackedFloat32Array = Rig.pose({
+	"torso": 34, "spine": 34, "head": 44, "armF": 30, "elbowF": 60, "armB": 12, "elbowB": 12,
+})
+
+var _m := Man.new(0.72, 2.5, 15.0, 62.0, 15.0)
+var _hip := Man.Lag.new(3.6, 0.42)
+var _up := Man.Lag.new(4.4, 0.75)        # 0 = the straw is on his shoulder, 1 = in his mouth
+var _blown_at: float = -9.0              # when he last shot
+var _mouth := Vector2(10.0, -118.0)      # figure space: where his mouth was drawn
 
 
-## Rifle direction in figure space (+x = the way the figure faces).
-func _rifle_dir() -> Vector2:
-	if state == &"aim" or state == &"recoil":
-		var aim := Vector2(_aim.x * facing, _aim.y)
-		if state == &"aim" and st < RAISE:
-			return Vector2.from_angle(lerp_angle(CARRY.angle(), aim.angle(), st / RAISE))
-		return aim
-	return LOWERED if _fleeing else CARRY
+## The straw's way in figure space (+x = the way the figure faces) while he aims.
+func _aim_dir() -> Vector2:
+	return Vector2(_aim.x * facing, _aim.y)
 
 
 func _muzzle_world() -> Vector2:
-	var rd := _rifle_dir()
-	var m := SHOULDER + rd * RIFLE_LEN
+	var m := _mouth + _aim_dir() * STRAW
 	return position + Vector2(m.x * facing, m.y) * draw_scale
 
 
 func draw_body() -> void:
-	Kit.begin(self)
 	var live := dying_t < 0.0 and not preview
 	var aiming := live and state == &"aim"
-	var sw := sin(_step) * 9.0
-	var rd := _rifle_dir()
-	var kick := clampf(1.0 - st / RECOIL, 0.0, 1.0) if live and state == &"recoil" else 0.0
-	# the whole figure rocks back with the shot and leans into the aim
-	var lean := Kit.recoil(self, 0.2) - 0.1 * kick * signf(rd.x) + (0.05 * signf(rd.x) if aiming else 0.0)
-	# long thin legs
-	Kit.leg(self, Vector2(0.0, -62.0), Vector2(-6.0 + sw, 0.0), 5.0, 1.5)
-	Kit.leg(self, Vector2(2.0, -62.0), Vector2(8.0 - sw, 0.0), 5.0, 1.5)
-	# a narrow coat in the grey of the look, from the hem up to the collar, with one lapel line
-	Kit.part(self, COAT, Vector2(-2.0, -46.0), 16.0, 66.0, Kit.shade, Kit.breathe(0.012, 2.0), lean)
-	Kit.tick(self, Kit.at(0.2, -0.86), Kit.at(-0.14, -0.6), Kit.at(0.2, -0.3))
-	# small head under a wide brim, one eye
-	var head := Kit.at(0.0, -1.0) + Vector2(4.0, -5.0)
-	Kit.oval(self, head, Vector2.RIGHT, 9.2, 8.2)
-	Kit.thing(self, HAT, head, Vector2.RIGHT, Vector2.DOWN, Kit.line, Vector2(0.0, -10.0))
-	Kit.eye_px(self, head + Vector2(3.6, 1.0), 2.1)
-	# the rifle: ONE very long line, with a stock and a scope
-	var base := SHOULDER + Vector2(-lean * 60.0, 0.0) - rd * (12.0 * kick)
-	var up := Vector2(rd.y, -rd.x)
-	if up.y > 0.0:
-		up = -up
-	Ink.stroke(self, base - rd * 4.0, base + rd * RIFLE_LEN, Kit.lw, Kit.line)
-	Ink.taper(self, base - rd * RIFLE_BACK - up * 2.0, base + rd * 6.0, 9.0, 4.6, Kit.line)     # the stock
-	Ink.stroke(self, base + rd * 20.0 + up * 4.6, base + rd * 36.0 + up * 4.6, 3.4, Kit.line)   # the scope
-	if _locked and live and not Kit.solid:
-		Ink.disc(self, base + rd * RIFLE_LEN, 5.0, Pal.DANGER)
+	var shot := live and state == &"recoil"
+	var ad := _aim_dir()
+	var tired := clampf(1.0 - (G.t - _blown_at - GASP) / 0.25, 0.0, 1.0) if live and not aiming and not shot else 0.0
+	var m := _m
+	m.chin = 25.0
+	m.open(self, state)
+	var hip := HIP
+	var face := 0
+	var puff := 1.0
+	m.spread = 15.0
+	if aiming:
+		Rig.copy(m.want, S_AIM)
+		hip = FOLDED if st > 0.05 else HIP + 5.0             # (he stretches before he drops)
+		m.spread = lerpf(15.0, 40.0, smoothstep(0.05, 0.22, st))
+		# he looks down the straw: the head turns with it, half of the way
+		m.want[Rig.HEAD] = clampf(rad_to_deg(atan2(ad.y, maxf(absf(ad.x), 0.25))) * 0.5, -40.0, 46.0) - 36.0
+		m.want[Rig.TORSO] -= 16.0 * clampf(-ad.y, 0.0, 1.0)
+		var left := _tele.dur - _tele.t if _tele != null else 0.0
+		face = 2 if left <= LOCK else (1 if _tele != null and _tele.t > _tele.track_until * 0.42 else 0)
+		puff = 1.12 + 0.04 * sin(G.t * 64.0) + 0.14 * (1.0 - left / LOCK) if left <= LOCK else 1.0 + 0.06 * float(face) + 0.03 * sin(st * 9.0)
+	elif shot:
+		var k := st / RECOIL
+		Rig.blend(m.want, S_AIM, S_GASP, k * k)
+		m.want[Rig.HEAD] -= 46.0 * Kit.spring(st, 3.0, 6.0) * (1.0 if ad.y > -0.4 else -0.6)
+		m.want[Rig.TORSO] -= 26.0 * Kit.spring(st, 3.0, 7.0)
+		hip = lerpf(48.0, HIP - 7.0, k)
+		m.spread = lerpf(40.0, 15.0, k)
+		face = 3
+	else:
+		var g := 0.0 if Kit.mo == null else Kit.mo.gait
+		var slow := sin(m.now * 1.9 + Kit.phase) * (1.0 - g)
+		Rig.blend(m.want, S_WALK, S_GASP, tired)
+		m.want[Rig.TORSO] += slow * 2.0 + tired * 7.0 * sin(m.now * 13.0) + 5.0 * g
+		# the head goes forward with the step and waits for the body, as a stork's does
+		m.want[Rig.HEAD] += slow * 3.0 + 13.0 * g * (1.0 - 2.0 * Kit.beat())
+		m.want[Rig.ARM_B] -= m.sw * 26.0
+		hip = HIP - 7.0 * tired
+		face = 4 if tired > 0.1 else 0
+	m.suffer(self)
+	hip = clampf(_hip.to(hip, m.dt), 16.0, 82.0)
+	m.frog = hip < HIP - 14.0                # (from here the knees go to both sides; standing they are straight, so nothing jumps)
+	m.close(hip, 2.0, 0.0, 1.0)
+	_mouth = m.hd + m.fw * LIPS.x - m.up * LIPS.y
+	# the straw: from the shoulder round to the mouth, both hands on it
+	var k := clampf(_up.to(1.0 if aiming or (shot and st < 0.16) else 0.0, m.dt), -0.05, 1.0)
+	if aiming and st > RAISE:
+		k = maxf(k, smoothstep(RAISE, RAISE + 0.08, st))
+	var sh := m.j.p[Rig.J_SH]
+	var rest := Vector2(-0.95, -0.31).rotated(0.05 * m.sw + 0.12 * tired)
+	var dir := Vector2.from_angle(lerp_angle(rest.angle(), ad.angle(), k))
+	var at := (sh + Vector2(25.0, 6.0)).lerp(_mouth, k)
+	m.reach(true, at + dir * lerpf(5.0, 38.0, k))
+	if k > 0.4:
+		m.reach(false, at + dir * 24.0, -1.0)
+	m.draw(self)
+	Kit.prop(self, A_STRAW, 0, 0, at, dir)
+	m.head(self, A_HEAD, face, 0, Vector2.ONE * puff)
+	Kit.eyes_on(self, 2.6, -2.4, 6.4, 2.7, Kit.Eye.WIDE)
+	if aiming and _locked and not Kit.solid:
+		Ink.disc(self, at + dir * STRAW, 5.0, Pal.DANGER)
 	if aiming:
 		_draw_sight()
 
@@ -335,8 +375,9 @@ func _fx_lock() -> void:
 	G.fx.ring(_muzzle_world(), 30.0, 6.0, 0.2, Pal.DANGER, 4.0, 1.0)
 
 
-## The shot: a tracer along the whole strip, muzzle flash, grit where it leaves the arena, recoil.
+## The shot: a tracer along the whole strip, a splash at the end of the straw, grit where it leaves the arena, recoil.
 func _fx_shot(from: Vector2, to: Vector2, landed: bool) -> void:
+	_blown_at = G.t
 	var m := _muzzle_world()
 	G.fx.custom(_beam_look(from, to), 0.22)
 	G.fx.star(m, 36.0, 6, Pal.DANGER, 0.1)

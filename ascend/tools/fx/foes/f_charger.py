@@ -1,5 +1,6 @@
 """뿔났소: a bull who is furious before anybody has done anything. All hump and forehead, a ring in his nose, a tail that will not keep
-still. The middle tone is his horns (the game turns them red when he means it). His legs and his tail are the game's: they walk, scrape, swish."""
+still. The middle tone is his horns (the game turns them red when he means it). His legs and his tail are the game's: they walk, scrape, swish.
+His HEAD is a drawing of its own, hung on his neck at (23, -46): it nods, tosses, goes down and is thrown up while the body does something else."""
 from foebase import *
 
 
@@ -33,27 +34,33 @@ def head(p, x, y, deg, k=1.0, tongue=False):
 
 
 def bull(f, v):
-    """0 he stands and glares"""
-    p = pg(128, 80, 21 + v * 5)
+    """The body he stands, walks and paws with"""
+    p = pg(90, 72, 21 + v * 5)
     j = [0, .8, -.7][v]
-    horn(p, 17, -53, 44, .9)
     form(p, [(-38, -28), (-37, -40 + j * .4), (-26, -45), (-12, -46 - j * .5), (-2, -55), (9, -60 + j * .5), (21, -56), (29, -42), (26, -26), (16, -15), (1, -13), (-14, -17), (-27, -14), (-35, -18)])
     ln(p, [(-24, -37), (-17, -28), (-22, -19)], 3.0)
-    form(p, [(19, -46), (9, -52), (1, -48), (6, -41), (16, -39)], WHT, 3.2, (2,))      # ear
-    head(p, 23, -46, 50, 1.14)
-    horn(p, 20, -51, 50)
     return p
 
 
-def low(f, v):
-    """The head goes down and the horns come forward: the way he runs."""
-    p = pg(128, 84, 31 + v * 5)
-    horn(p, 18, -51, 64, .9)
-    form(p, [(-38, -27), (-38, -38), (-28, -44), (-13, -46), (-1, -57), (12, -62), (24, -55), (30, -41), (28, -24), (17, -14), (1, -12), (-14, -16), (-28, -13), (-36, -17)])
-    ln(p, [(-24, -36), (-17, -27), (-22, -18)], 3.0)
-    form(p, [(18, -43), (8, -48), (0, -44), (5, -37), (16, -36)], WHT, 3.2, (2,))
-    head(p, 23, -46, 67, 1.1)
-    horn(p, 21, -49, 68, 1.05)
+def gallop(f, v):
+    """0 gathered: his back is a bow and all four legs are under him, 1 stretched out long"""
+    p = pg(100, 78, 26 + f * 5)
+    if f == 0:
+        form(p, [(-33, -25), (-34, -38), (-26, -48), (-14, -54), (-2, -60), (10, -63), (21, -58), (28, -44), (25, -29), (16, -18), (3, -18), (-10, -21), (-21, -13), (-30, -15)])
+        ln(p, [(-20, -40), (-13, -31), (-18, -21)], 3.0)
+    else:
+        form(p, [(-44, -31), (-42, -42), (-30, -45), (-15, -43), (-3, -51), (9, -57), (22, -54), (31, -41), (29, -25), (19, -14), (3, -11), (-14, -15), (-30, -17), (-40, -21)])
+        ln(p, [(-29, -38), (-22, -30), (-28, -21)], 3.0)
+    return p
+
+
+def skull(f, v):
+    """His head, round the point it hangs on (0, 0)."""
+    p = pg(108, 50, 24, 46)
+    horn(p, -6, -7, 44, .9)
+    form(p, [(-4, 0), (-14, -6), (-22, -2), (-17, 5), (-7, 7)], WHT, 3.2, (2,))      # ear
+    head(p, 0, 0, 50, 1.14)
+    horn(p, -3, -5, 50)
     return p
 
 
@@ -121,5 +128,5 @@ def puff(f, v):
     return p
 
 
-BOOK = {"charger": (bull, 1, 2, False), "charger_low": (low, 1, 1, False), "charger_dazed": (dazed, 1, 1, False),
+BOOK = {"charger": (bull, 1, 2, False), "charger_run": (gallop, 2, 1, False), "charger_head": (skull, 1, 1, False), "charger_dazed": (dazed, 1, 1, False),
         "charger_front": (front, 1, 1, False), "charger_rear": (rear, 1, 1, False), "charger_puff": (puff, 3, 1, False)}

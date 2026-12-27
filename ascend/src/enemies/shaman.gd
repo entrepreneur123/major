@@ -1,6 +1,6 @@
 extends Enemy
-## 주술사 (S10) — a floating caster that stays far away and calls a blast down on the spot where the
-## hero stands. Tests "keep moving" and "hunt the caster".
+## 중얼중얼 (S10) — somebody old and bent in a blanket, who shuffles about far away, mutters without end and calls a blast down on
+## the spot where the hero stands. Tests "keep moving" and "hunt the caster".
 ##
 ## Loop: drift to RANGE_MIN–RANGE_MAX from the hero, squeezed to where the portrait view can see it
 ## (Enemy.keep_range) → cast CAST_TIME: a warning circle BLAST_R on the hero's position, locked at
@@ -137,39 +137,35 @@ func on_death(h: Hit) -> void:
 
 # ======== LOOK ========
 # Everything below is presentation. Figure space: origin at the feet, +x = facing, y down.
-# Line art from the Kit: a floating robe with a round hood and two antlers, holding a talisman card.
-# The body floats HOVER px above the ground (drawn only: `z` stays 0 so the shadow stays put).
+# A blanket with a bent old body in it: one drawing (blanket, hump and bald head), two feet that shuffle under its hem, a hand with a
+# crooked staff and a gourd that rattles from its hook. Where the mouth must be, scribbles come out of the blanket: he never stops.
+#   move     short shuffling steps, the staff dragged after him with every other one, the gourd swinging after it
+#   cast     ducks, then shoots up out of himself, the staff over his head: the gourd turns red and rattles faster and faster, and so
+#            does the muttering (big and red now)
+#   spent    the staff is slammed on the floor in the very frame the blast comes down; he has sunk into the blanket, eyes shut, silent
 
-const HOVER := 16.0
-## The outline: a floating bell of a robe — a round hood on top, the sides flare, and the
-## hem hangs in three scallops.
-static var ROBE: PackedVector2Array = Kit.drawn(PackedVector2Array([
-	Vector2(0.72, -0.3), Vector2(1.0, -0.06), Vector2(0.66, 0.0), Vector2(0.33, -0.08), Vector2(0.0, 0.0),
-	Vector2(-0.33, -0.08), Vector2(-0.66, 0.0), Vector2(-1.0, -0.06), Vector2(-0.74, -0.3), Vector2(-0.52, -0.48),
-	Vector2(-0.54, -0.62), Vector2(-0.34, -0.73), Vector2(0.06, -0.76), Vector2(0.44, -0.71), Vector2(0.58, -0.58), Vector2(0.52, -0.46),
-]), 30)
-## The talisman (x -1..1 across, y -1 top .. 1 foot): a paper tag with a swallow-tail foot.
-static var CHARM: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
-	Vector2(0.92, -0.2), Vector2(0.86, 0.9), Vector2(0.0, 0.62), Vector2(-0.86, 0.9), Vector2(-0.92, -0.2),
-	Vector2(-0.8, -0.96), Vector2(0.0, -0.86), Vector2(0.8, -0.96),
-]), 2)
+static var A_BODY := Brush.art(&"foes", &"shaman")
+static var A_STAFF := Brush.art(&"foes", &"shaman_staff")
+static var A_GOURD := Brush.art(&"foes", &"shaman_gourd")
+static var A_SAY := Brush.art(&"foes", &"shaman_say")
 
+const HEM := 7.0                 # px the blanket hangs over the floor (his feet show)
+const STEP := 13.0               # px of one step: he shuffles (longer ones would pull his legs out from under the hem)
+const GRIP := 40.0               # px of the staff's foot to the hand on it
+const HOOK := Vector2(-17.0, -53.0)  # from the grip to where the gourd hangs (behind him: in front is where he mutters)
+const FACE: Array[Vector2] = [Vector2(15.6, -60.0), Vector2(9.4, -72.6), Vector2(19.8, -42.0)]     # his eyes, by drawing ...
+const MOUTH: Array[Vector2] = [Vector2(29.0, -50.0), Vector2(23.0, -66.0), Vector2(34.0, -34.0)]   # ... and what he says
 
-## How high the robe floats right now (bob, rise while casting, sag when spent).
-func _lift() -> float:
-	var up := HOVER + sin(G.t * 2.6 + _wob) * 3.0
-	if preview:
-		return HOVER
-	if state == &"cast":
-		up += 10.0 * Mx.ease(Mx.E.OUT_CUBIC, clampf(st / 0.3, 0.0, 1.0))
-	elif state == &"spent":
-		up -= 9.0 * (1.0 - clampf(st / SPENT_TIME, 0.0, 1.0))
-	return up
+var _swing := Man.Lag.new(1.9, 0.12)      # the gourd on its string (radians)
+var _hand := Man.Lag.new(5.0, 0.6)        # 0 = the staff walks with him, 1 = over his head
+var _duck := Man.Lag.new(3.6, 0.3)        # what is left of a sudden change of his height
+var _look_at: float = -1.0
+var _grip_x: float = 0.0
 
 
-## The cast begins: the talisman goes up and a thread of light points at the chosen spot.
+## The cast begins: the staff goes up and a thread of light points at the chosen spot.
 func _fx_cast_start(target: Vector2) -> void:
-	var tal := position + Vector2(0.0, -(body_h + 30.0))
+	var tal := position + Vector2(-34.0 * facing, -(body_h + 24.0)) * draw_scale
 	G.fx.line(tal, target, Pal.DANGER, 2.5, 0.3)
 	G.fx.ring(position, 14.0, 60.0, 0.25, Pal.DARK, 3.0)
 	G.fx.ring(target, BLAST_R, BLAST_R * 0.5, 0.3, Pal.DANGER, 3.0, 1.0)
@@ -201,54 +197,104 @@ func _fx_cast_cancel() -> void:
 
 func draw_body() -> void:
 	Kit.begin(self)
-	var live := dying_t < 0.0
-	var casting := state == &"cast" and live and not preview
-	var spent := state == &"spent" and live and not preview
-	var up := _lift()
-	var sway := sin(G.t * 2.1 + _wob) * 2.5 if not preview else 0.0
-	var flare := 6.0 * Mx.ease(Mx.E.OUT_BACK, clampf(st / 0.22, 0.0, 1.0)) if casting else 0.0
-	var lean := Kit.recoil(self, 0.3) - sway * 0.012
+	var live := dying_t < 0.0 and not preview
+	var casting := state == &"cast" and live
+	var spent := state == &"spent" and live
+	var now := G.rt if preview else G.t
+	var dt := clampf(now - _look_at, 0.0, 0.05) if _look_at >= 0.0 else 0.0
+	_look_at = now
+	var u := clampf(st / CAST_TIME, 0.0, 1.0)
+	# --- the pose ---
+	var f := 0
 	var act := Kit.breathe(0.02, 2.6)
+	var lean := Kit.recoil(self, 0.3)
+	var eye := Kit.AUTO
+	var up := 0.0
+	var squat := 0.0
 	if casting:
-		act *= Kit.stretch(0.07 * clampf(st / 0.25, 0.0, 1.0))
+		if st < 0.1:
+			squat = 1.0                                     # down first ...
+		else:
+			f = 1                                           # ... and up out of himself
+			act *= Kit.stretch(0.16 * Kit.spring(st - 0.1, 3.2, 7.0) + 0.05 * u)
+			lean += 0.02 * sin(G.t * 34.0) * u
+			up = 1.0
 	elif spent:
-		act *= Kit.stretch(-0.1 * (1.0 - clampf(st / SPENT_TIME, 0.0, 1.0)))
-	# the hem's tassels trail behind the sway (drawn first: the robe covers where they hang from)
-	for i in 3:
-		var x := lerpf(-15.0 - flare, 15.0 + flare, float(i) / 2.0) + sway
-		Kit.stroke(self, Vector2(x, -up - 4.0), Vector2(x - sway * 1.5, -up + 9.0))
-	# round hood + robe: one outlined bell, wide at the hem, floating
-	Kit.blob(self, ROBE, Vector2(sway, -up), 26.0 + flare, 74.0, act, lean)
-	# the antlers it wears
+		var back := smoothstep(SPENT_TIME - 0.22, SPENT_TIME, st)
+		f = 2 if back < 0.5 else 0
+		act *= Kit.stretch(-0.17 * Kit.spring(st, 3.6, 8.0) - 0.05 * (1.0 - back))
+		eye = Kit.SHUT
+	elif not live or stun_t <= 0.0:
+		lean += 0.03 * sin(now * 3.3 + _wob)                # he rocks to what he says
+	else:
+		f = 2
+		lean += 0.05 * sin(G.t * 4.2)
+	act *= Kit.stretch(-0.2 * clampf(_duck.to(squat, dt), -0.4, 1.2))
+	# --- feet, then the staff behind the hand, then the blanket over all that ---
+	var step := Kit.gait(2.0, 0.07)
 	for i in 2:
-		var sx := -1.0 if i == 0 else 1.0
-		var root := Kit.at(0.04 + 0.26 * sx, -0.76)
-		var fork := Kit.at(0.04 + 0.56 * sx, -0.9)
-		Kit.stroke(self, root, fork)
-		Kit.stroke(self, fork, Kit.at(0.04 + 0.5 * sx, -1.06))
-		Kit.stroke(self, fork, Kit.at(0.04 + 0.94 * sx, -0.99))
-	# two folds of the robe, hanging from the shoulders
-	Kit.tick(self, Kit.at(-0.3, -0.34), Kit.at(-0.34, -0.2), Kit.at(-0.46, -0.1))
-	Kit.tick(self, Kit.at(0.36, -0.32), Kit.at(0.36, -0.2), Kit.at(0.46, -0.1))
-	Kit.eyes(self, 0.12, -0.54, 0.3, 2.5, Kit.SHUT if spent else Kit.AUTO)
-	if not live:
-		return
-	# the talisman: carried in front, thrust overhead while casting. Its face turns red for the cast.
-	var hand := Kit.at(0.66, -0.2)
-	var tp := Vector2(27.0 + sway, -34.0 - up + sin(G.t * 3.4 + _wob) * 2.0)
+		var ft := Kit.foot(i, 2, 22.0, STEP, 5.0)
+		# (each leg starts well up under the blanket: however far the foot stays behind, it is his)
+		Ink.stroke(self, Vector2(-1.0 - 9.0 + 18.0 * float(i), -27.0), ft + Vector2(-1.0, -2.4), Kit.lw, Kit.line)
+		Ink.stroke(self, ft + Vector2(-1.0, -2.4), ft + Vector2(5.0, -2.4), Kit.lw, Kit.line)
+	# the staff: its foot is put down behind him with the back foot, and it leans as he walks away from it
+	var k := _hand.to(up, dt)
+	var foot := Kit.foot(0, 2, 22.0, STEP, 5.0) + Vector2(-27.0, -3.0)
+	var slam := 0.0
+	if spent:
+		slam = Kit.spring(st, 4.0, 9.0)
+		k = 0.0
+		foot.x -= 4.0
+	var low := Vector2(-35.0, -GRIP + 4.0 * float(f == 2))
+	var hand := low.lerp(Vector2(-19.0, -80.0), k)
+	var dir := (hand - foot).normalized().lerp(Vector2(-0.1, -1.0).normalized(), clampf(k * 2.0, 0.0, 1.0)).normalized()
+	if k < 0.5 and not preview:
+		hand = foot + dir * GRIP
 	if casting:
-		tp = tp.lerp(Vector2(4.0 + sway, -100.0 - up), Mx.ease(Mx.E.OUT_BACK, clampf(st / 0.25, 0.0, 1.0)))
-		hand = Kit.at(0.16, -0.78)
-	Kit.stroke(self, hand, tp + Vector2(-2.0, 9.0))
-	var grow := 1.0 + 0.25 * sin(clampf(st / 0.25, 0.0, 1.0) * PI) if casting else 1.0
-	var cw := 8.0 * grow
-	var ch := 12.0 * grow
-	var face := Pal.DANGER if casting and not Kit.solid else Kit.shade
-	Kit.thing(self, CHARM, tp, Vector2(cw, 0.0), Vector2(0.0, ch), face)
-	Ink.stroke(self, tp + Vector2(0.0, -ch * 0.46), tp + Vector2(0.0, ch * 0.2), 2.2, Pal.LIGHT if casting else Kit.mark)
+		hand += Vector2(sin(G.t * 46.0), cos(G.t * 39.0)) * (0.8 + 2.4 * u) * clampf(k, 0.0, 1.0)
+		hand.y -= 7.0 * smoothstep(0.86, 1.0, u)            # one last pull before it comes down
+	Kit.free = true
+	Ink.stroke(self, Vector2(-12.0, -42.0 - 14.0 * float(f == 1)), hand, Kit.lw, Kit.line)
+	_staff(hand, dir, dt, u if casting else 0.0, casting, slam)
+	Ink.disc(self, hand, Kit.lw * 0.95, Kit.line)
+	Kit.free = false
+	Kit.pic(self, A_BODY, f, 0, Vector2(0.0, -HEM - step.x), act, lean, step.y)
+	var ey := FACE[f]
+	Kit.eyes_on(self, ey.x, ey.y, 10.4, 2.6, Kit.Eye.DOT, eye)
+	if live and not Kit.solid and stun_t <= 0.0 and not spent and not Kit.hurt:
+		_mutter(Kit.on(MOUTH[f].x, MOUTH[f].y), casting, u)
+
+
+## The staff in his hand, and the gourd on its string: it swings after the hook, and rattles by itself while he casts.
+func _staff(hand: Vector2, dir: Vector2, dt: float, u: float, hot: bool, slam: float) -> void:
+	var side := Vector2(-dir.y, dir.x)
+	Kit.prop(self, A_STAFF, 0, 0, hand, -side, 1.0, true)
+	var hook := hand + side * HOOK.x - dir * HOOK.y
+	var v := (hook.x + position.x * Kit.side / draw_scale - _grip_x) / maxf(dt, 0.004)
+	_grip_x = hook.x + position.x * Kit.side / draw_scale
+	var a := _swing.to(clampf(v * 0.004, -0.8, 0.8) if dt > 0.0 else 0.0, dt)
+	if hot:
+		a += sin(st * (22.0 + 24.0 * u)) * (0.35 + 0.35 * u)
+	a += 0.8 * slam
+	Kit.prop(self, A_GOURD, 0, 0, hook, Vector2.from_angle(a), 1.0 + 0.2 * u, false, Pal.DANGER if hot and not Kit.solid else Kit.shade)
+
+
+## Three scribbles on their way out of the blanket, one after the other: each grows, drifts up and forward, and is gone.
+func _mutter(at: Vector2, hot: bool, u: float) -> void:
+	var life := 0.7 if hot else 1.5
+	for i in 3:
+		var c := (st if hot else G.t + Kit.phase) / life + float(i) / 3.0
+		var a := fposmod(c, 1.0)
+		if hot and c - a < 1.0 and a > st / life:
+			continue                                        # (not said yet)
+		var k := smoothstep(0.0, 0.2, a) * (1.0 - smoothstep(0.75, 1.0, a)) * (0.9 + 0.5 * u if hot else 0.86)
+		if k < 0.12:
+			continue
+		var to := at + Vector2(6.0 + 20.0 * a + 3.0 * sin(a * 9.0), -4.0 - 34.0 * a)
+		Brush.put(self, A_SAY, posmod(int(c) + i * 3, 4), 0, to, Vector2.from_angle(0.25 * sin(a * 7.0 + float(i))), Kit.PIC * k, Pal.DANGER if hot else Kit.line, Brush.FLAT)
 
 
 func draw_glow(ci: CanvasItem) -> void:
 	if state == &"cast" and dying_t < 0.0:
 		var f := clampf(st / CAST_TIME, 0.0, 1.0)
-		Ink.glow(ci, Vector2(2.0 * float(facing), -96.0 - HOVER - 10.0), 26.0 + 30.0 * f, Pal.a(Pal.DANGER, 0.35 + 0.4 * f))
+		Ink.glow(ci, Vector2(-36.0 * float(facing), -112.0) * draw_scale, 26.0 + 30.0 * f, Pal.a(Pal.DANGER, 0.35 + 0.4 * f))

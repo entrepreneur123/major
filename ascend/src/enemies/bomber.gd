@@ -162,18 +162,34 @@ func on_death(_h: Hit) -> void:
 
 
 # ======== LOOK ========
-# A bomb who cannot bear being one (tools/fx/foes/f_bomber.py): black iron, two thin legs, eyes like saucers.
-#   waiting  bites its nails, knees knocking, and keeps glancing up at its own fuse; it sweats
-#   running  arms in the air
-#   fuse     hands over its ears, first staring up at the spark, then with its eyes screwed shut; it swells and blinks red, faster
-#            and faster
+# A bomb who cannot bear being one (tools/fx/foes/f_bomber.py): black iron on two thin legs, eyes like saucers. The iron is heavy and
+# rolls over whichever leg it stands on; the arms and the fuse are light and come after it (_follow).
+#   waiting  bites its nails; then its eyes creep up to its own fuse, the body leans away from it, and a shiver runs down to the knees
+#   running  arms going round in the air, the fuse streaming behind
+#   fuse     it catches: a jump, everything flung out - down, hands clapped over its ears, squatting, staring up at the spark. It makes
+#            itself small, it cannot look any more; and then it swells, blink by blink, up on its toes
+#   struck   it reels on one leg, arms like windmills
 # Struck, the iron rings white for a moment: a black body would swallow the flash of a hit.
 
 static var A_BODY := Brush.art(&"foes", &"bomber")          # 0 iron, 1 in one tone (red while it burns, white when struck)
 static var A_LIP := Brush.art(&"foes", &"bomber_lip")
 static var A_HAND := Brush.art(&"foes", &"bomber_hand")
 static var A_SWEAT := Brush.art(&"foes", &"bomber_sweat")
+const ROUND := 0.76             # as narrow as it gets when it turns round
 const EYE_R := 5.6
+const ARM := 30.0                # how long its arms are when they are straight
+const RAISED := -1.86            # radians: a hand held up (0 = across, at its teeth)
+const JUMP := 0.17               # of the fuse: the fright, before it is down on its feet again
+
+var _seen: float = -1.0
+var _hb: Vector2 = Vector2.ZERO  # its hands, in the px of the body ...
+var _hf: Vector2 = Vector2.ZERO
+var _vb: Vector2 = Vector2.ZERO
+var _vf: Vector2 = Vector2.ZERO
+var _turn: float = 0.0           # ... how far they are turned up ...
+var _fu: float = 0.0             # ... and its fuse: radians it is blown over
+var _fv: float = 0.0
+var _by: float = 0.0
 
 
 func _look_init() -> void:
@@ -189,44 +205,185 @@ func _blink() -> float:
 	return 1.0 if fmod(cycles, 1.0) < 0.5 else 0.0
 
 
+## Hands and fuse go after what they are asked for: `b`, `f` = where the hands want to be, `up` = how they are held, `wind` = where
+## the fuse is blown, `y` = how high the body is (each step throws the fuse).
+func _follow(dt: float, b: Vector2, f: Vector2, up: float, wind: float, y: float, quick: float) -> void:
+	if dt < 0.0:
+		_hb = b
+		_hf = f
+		_vb = Vector2.ZERO
+		_vf = Vector2.ZERO
+		_turn = up
+		_fu = 0.0
+		_fv = 0.0
+		_by = y
+		return
+	var h := dt * 0.5
+	_fv = clampf(_fv + (y - _by) * 0.8, -14.0, 14.0)
+	_by = y
+	for i in 2:
+		_vb += ((b - _hb) * quick - _vb * sqrt(quick) * 1.15) * h
+		_hb += _vb * h
+		_vf += ((f - _hf) * quick * 0.86 - _vf * sqrt(quick) * 1.05) * h
+		_hf += _vf * h
+		_fv += ((wind - _fu) * 260.0 - _fv * 8.0) * h
+		_fu = clampf(_fu + _fv * h, -1.3, 1.3)
+	_turn = Mx.damp(_turn, up, 18.0, dt)
+
+
 func draw_body() -> void:
 	if state == &"boom":
 		return                                    # nothing left: the blast effect is the body now
 	Kit.begin(self)
 	var live := dying_t < 0.0 and not preview
+	var fw := face_w()
+	var wide := 1.0
+	if live and absf(fw) < ROUND:
+		wide = absf(fw) / ROUND
+		# a ball is as wide from every side
+		draw_set_transform(draw_at, 0.0, Vector2((ROUND if fw > 0.0 else -ROUND) * draw_scale, draw_scale))
+	var dt := clampf(G.t - _seen, 0.0, 0.05)
+	if not live or G.t - _seen > 0.3 or G.t < _seen:
+		dt = -1.0
+	_seen = G.t
 	var lit := live and state == &"fuse" and _tele != null
 	var f := _tele.frac() if lit else 0.0
-	var run := _moving and live
-	var swing := sin(G.t * 22.0 + float(seed_id % 7)) if run else 0.0
-	var shiver := sin(Kit.t * 38.0 + Kit.phase)
-	var shake := sin(G.t * 70.0) * 1.8 * f if lit else 0.35 * shiver
-	var at := Vector2(shake, -absf(swing) * 4.0)
-	# two thin legs: they run, or their knees knock
-	var knock := 0.0 if run else 1.0 + shiver
-	Kit.leg(self, at + Vector2(-7.0, -14.0), Vector2(-8.0 + swing * 7.0, -maxf(0.0, -swing) * 3.0), 4.0, 1.0 + knock)
-	Kit.leg(self, at + Vector2(7.0, -14.0), Vector2(8.0 - swing * 7.0, -maxf(0.0, swing) * 3.0), 4.0, 1.0 - knock)
-	var act := Kit.breathe(0.03, 4.0) * (1.0 + 0.16 * f)
-	if run:
-		act *= Kit.stretch(0.08 * absf(swing) - 0.04)
-	var lean := Kit.recoil(self, 0.25) + (0.1 if run else 0.0)
+	var go := mo.gait if live and not lit else 0.0
+	var base := Vector2.ZERO
+	var act := Vector2.ONE
+	var rot := 0.0
+	var lean := Kit.recoil(self, 0.2)
+	var feet := 0.0                               # how high both feet are off the floor
+	var knock := 0.0                              # its knees, together (+) or apart
+	var look := Kit.look
+	var lids := 0                                 # 2 shut, 3 screwed shut
+	var wind := 0.0
+	var quick := 620.0
+	# where its hands want to be: at its teeth
+	var b := Vector2(-2.5, -14.0)
+	var h := Vector2(10.5, -14.0)
+	var up := 0.0
+	if live and stun_t > 0.0 and not lit:
+		var a := Kit.t * 4.6 + Kit.phase * 6.0
+		rot = 0.13 * sin(a)
+		base = Vector2(2.4 * sin(a), 0.0)
+		act = Kit.crouch(1.0, 0.08)
+		b = Vector2(-25.0 - 4.0 * sin(a), -9.0)
+		h = Vector2(26.0 - 4.0 * sin(a), -9.0)
+		up = -0.9
+		knock = 1.6
+		lids = 2
+		quick = 160.0
+	elif live and stagger_t > 0.0 and not lit:
+		# reels: the arms look for something to hold on to
+		var back := hurt_dir.x * float(facing)
+		var k := clampf(stagger_t / 0.2, 0.0, 1.0)
+		rot = 0.34 * back * k
+		base = Vector2(-6.0 * back * k, 0.0)
+		var a := G.t * 26.0
+		b = Vector2(-31.0, -34.0) + Mx.dir(a) * 9.0
+		h = Vector2(32.0, -34.0) + Mx.dir(a + 2.2) * 9.0
+		up = -1.2
+		quick = 1500.0
+	elif lit:
+		var shut := smoothstep(0.42, 0.56, f)
+		var puff := smoothstep(0.55, 1.0, f)
+		var beat := _blink() * puff
+		if f < JUMP:
+			# it has caught!
+			var u := f / JUMP
+			var j := sin(u * PI)
+			feet = 15.0 * j
+			base.y = -19.0 * j
+			act = Kit.stretch(0.16 * j)
+			b = Vector2(-34.0, -40.0)
+			h = Vector2(35.0, -40.0)
+			up = -1.5
+			quick = 1500.0
+			wind = 0.7 * (1.0 - u)
+		else:
+			# down, and hands over its ears
+			var t := (f - JUMP) / (1.0 - JUMP)
+			act = Kit.stretch(-0.16 * Kit.spring(t, 4.2, 9.0)) * Kit.crouch(1.0 - puff, 0.1)
+			act *= lerpf(0.96 - 0.06 * shut, 1.17, puff) + 0.05 * beat
+			base.y = 3.0 * (1.0 - puff) - 4.0 * puff
+			knock = 2.4 * (1.0 - puff)
+			b = Vector2(-20.0, -37.0)
+			h = Vector2(22.0, -37.0)
+			up = RAISED
+			quick = 1300.0
+			base.x = sin(G.t * 74.0) * (0.5 + 1.7 * f * f)
+			rot = 0.045 * sin(G.t * 74.0 + 1.0) * puff
+		look = Vector2(-0.55, -0.85)
+		if f > 0.55:
+			lids = 3
+	else:
+		if go > 0.02:
+			# arms round and round, as fast as it runs
+			var a := mo.px * 0.105 if live else 0.0
+			b = b.lerp(Vector2(-27.0, -45.0) + Vector2(cos(a) * 6.0, sin(a) * 9.0), smoothstep(0.15, 0.6, go))
+			h = h.lerp(Vector2(28.0, -45.0) + Vector2(-cos(a + 2.4) * 6.0, sin(a + 2.4) * 9.0), smoothstep(0.15, 0.6, go))
+			up = RAISED * smoothstep(0.15, 0.6, go)
+			wind = clampf(-mo.vel.x * float(facing) * 0.0042, -0.75, 0.75) if live else 0.0
+			lean += 0.07 * go
+			quick = 900.0
+		if go < 0.5:
+			# its nerves, each spell of them a little different from its neighbour's
+			var c := fposmod(Kit.t + Kit.phase * 5.0, 4.9 + Kit.phase * 0.5)
+			var still := 1.0 - go * 2.0
+			var bite := smoothstep(0.0, 0.1, c) * (1.0 - smoothstep(0.55, 0.65, c)) + smoothstep(0.95, 1.05, c) * (1.0 - smoothstep(1.6, 1.7, c))
+			var afraid := smoothstep(2.35, 2.7, c) * (1.0 - smoothstep(4.1, 4.35, c))      # ... leans away from its own fuse
+			var shiver := smoothstep(2.95, 3.05, c) * (1.0 - smoothstep(3.5, 3.75, c)) * sin(Kit.t * 58.0)
+			b.y += 1.5 * bite * sin(Kit.t * 36.0) * still
+			h.y -= 1.5 * bite * sin(Kit.t * 36.0) * still
+			b.y -= 2.0 * afraid * still
+			h.y -= 2.0 * afraid * still
+			rot += 0.1 * afraid * still
+			act *= Kit.crouch(afraid * still, 0.11) * Kit.breathe(0.018, 3.4)
+			base.x += (3.0 * afraid + 1.3 * shiver) * still
+			knock = (0.6 + 1.6 * afraid + 1.5 * shiver) * still
+			if c > 2.1 and c < 4.2:
+				look = Vector2(-0.55, -0.85)
+			elif c > 1.75 and c < 2.1:
+				look = Vector2(-0.95, 0.1)        # (something behind it?)
+	# two thin legs, the iron going from one to the other
+	if live:
+		for i in 2:
+			var sd := -1.0 if i == 0 else 1.0
+			var foot := Kit.foot(i, 2, 16.0, 31.0 - 13.0 * absf(mo.dir.y), 6.5)
+			foot += Vector2(foot.x * (wide - 1.0) - 2.0 + 3.0 * sd * minf(feet, 3.0), -feet)
+			var hip := Vector2(7.0 * sd + base.x, -14.0 + base.y)
+			foot = hip + (foot - hip).limit_length(21.0)
+			Kit.leg(self, hip, foot, 4.0, 1.0 - knock * sd + Kit.knee(hip, foot, 15.0) * 0.6)
+		var s := Kit.gait(4.5, 0.1)
+		base.y -= s.x
+		rot += s.y * (0.4 + 0.6 * go)
+	else:
+		for sd: float in [-1.0, 1.0]:
+			Kit.leg(self, Vector2(7.0 * sd, -14.0), Vector2(8.0 * sd, 0.0), 4.0, 1.0 - sd)
+	if rot != 0.0:
+		var mid := Vector2(0.0, -14.0)            # (it rolls on its hips)
+		base += mid - mid.rotated(rot)
 	var white := Kit.hurt and not Kit.solid
 	if white:
-		Kit.pic(self, A_BODY, 1, 0, at, act, lean, 0.0, Pal.LIGHT)
+		Kit.pic(self, A_BODY, 1, 0, base, act, lean, rot, Pal.LIGHT)
 	elif lit and _blink() > 0.5:
-		Kit.pic(self, A_BODY, 1, 0, at, act, lean, 0.0, Pal.DANGER)
+		Kit.pic(self, A_BODY, 1, 0, base, act, lean, rot, Pal.DANGER)
 	else:
-		Kit.pic(self, A_BODY, 0, 0, at, act, lean)
+		Kit.pic(self, A_BODY, 0, 0, base, act, lean, rot)
+	_follow(dt, b, h, up, wind, base.y, quick)
 	_fuse(lit, f)
 	if not Kit.solid:
-		_face(lit, f, run, white)
-	_arms(lit, run, swing, shiver)
+		_face(lit, lids, look, white)
+	_arm(Vector2(lerpf(-15.0, -19.0, _turn / RAISED), lerpf(-20.0, -25.0, _turn / RAISED)), _hb, -1.0)
+	_arm(Vector2(19.5, -25.0), _hf, 1.0)
 	# sweat: a drop flies off its brow, now and then - all the time once it burns
 	if (live or preview) and not Kit.hurt:
 		var every := 0.3 if lit else 1.15
 		var u := fposmod(Kit.t + Kit.phase, every) / every
 		if u < (1.0 if lit else 0.5):
 			var v := u if lit else u * 2.0
-			var side := -1.0 if lit and int((Kit.t + Kit.phase) / every) % 2 == 0 else 1.0
+			var side := -1.0 if go > 0.5 or lit and int((Kit.t + Kit.phase) / every) % 2 == 0 else 1.0
 			Kit.prop(self, A_SWEAT, 0, 0, Kit.on(side * (15.0 + 12.0 * v), -45.0 - 12.0 * v + 20.0 * v * v), Vector2(1.0, side * (0.9 - 0.7 * v)).normalized(), 0.8)
 
 
@@ -234,8 +391,10 @@ func draw_body() -> void:
 func _fuse(lit: bool, f: float) -> void:
 	var k := 1.0 - 0.7 * f
 	var root := Kit.on(0.0, -53.0)
-	var tip := Kit.on(-7.0 * k, -53.0 - 14.0 * k)
-	Kit.curve(self, root, Kit.on(4.0 * k, -53.0 - 11.0 * k), tip, 2.8)
+	var mid := Vector2(4.0, -11.0).rotated(_fu * 0.5) * k
+	var end := Vector2(-7.0, -14.0).rotated(_fu) * k
+	var tip := Kit.on(end.x, -53.0 + end.y)
+	Kit.curve(self, root, Kit.on(mid.x, -53.0 + mid.y), tip, 2.8)
 	if not lit:
 		return
 	# the spark: other rays every few frames
@@ -247,18 +406,15 @@ func _fuse(lit: bool, f: float) -> void:
 	Ink.disc(self, tip, 3.4, hot)
 
 
-func _face(lit: bool, f: float, run: bool, white: bool) -> void:
+func _face(lit: bool, lids: int, look: Vector2, white: bool) -> void:
 	var pen := Pal.DARK if white else Pal.LIGHT
 	var a := Kit.on(-2.5, -32.0)
 	var b := Kit.on(10.5, -32.0)
-	if Kit.hurt or (lit and f > 0.62):
+	if Kit.hurt or lids == 3:
 		_lids(a, b, 3, pen)
-	elif stun_t > 0.0 or Kit.blink:
+	elif lids == 2 or stun_t > 0.0 or Kit.blink or absf(face_w()) < 0.6 and not preview:      # (it blinks when it turns round)
 		_lids(a, b, 2, pen)
 	else:
-		# it looks at the hero, but it cannot help looking up at its fuse
-		var up := lit or (not run and fposmod(Kit.t * 0.55 + Kit.phase, 1.0) > 0.62)
-		var look := Vector2(-0.55, -0.85) if up else Kit.look
 		_eye(a, false, look)
 		_eye(b, true, look)
 	# the lip goes as fast as its heart
@@ -281,36 +437,17 @@ func _lids(a: Vector2, b: Vector2, frame: int, pen: Color) -> void:
 	Brush.stamp(self, Kit.A_EYE, frame, 1, b, Vector2(-k, 0.0), Vector2(0.0, k), pen, Brush.FLAT)
 
 
-func _arms(lit: bool, run: bool, swing: float, shiver: float) -> void:
-	var sh_b := Kit.on(-19.0, -25.0)
-	var sh_f := Kit.on(19.5, -25.0)
-	var ha_b: Vector2
-	var ha_f: Vector2
-	var el_b: Vector2
-	var el_f: Vector2
-	if lit:
-		# over its ears
-		ha_b = Kit.on(-20.0, -37.0)
-		ha_f = Kit.on(22.0, -37.0)
-		el_b = Kit.on(-32.0, -26.0)
-		el_f = Kit.on(34.0, -26.0)
-	elif run:
-		# up in the air
-		ha_b = Kit.on(-27.0 + swing * 3.0, -48.0 - swing * 5.0)
-		ha_f = Kit.on(27.0 + swing * 3.0, -48.0 + swing * 5.0)
-		el_b = Kit.on(-30.0, -30.0)
-		el_f = Kit.on(31.0, -30.0)
-	else:
-		# at its teeth
-		ha_b = Kit.on(-2.5, -14.0 + 0.8 * shiver)
-		ha_f = Kit.on(10.5, -14.0 - 0.8 * shiver)
-		el_b = Kit.on(-22.0, -12.0)
-		el_f = Kit.on(25.0, -12.0)
-		sh_b = Kit.on(-15.0, -20.0)
-	Kit.curve(self, sh_b, el_b, ha_b, 3.2)
-	Kit.curve(self, sh_f, el_f, ha_f, 3.2)
-	Kit.prop(self, A_HAND, 0, 0, ha_b, Vector2(-0.3, -1.0).normalized() if lit or run else Vector2.RIGHT, 0.92)
-	Kit.prop(self, A_HAND, 0, 0, ha_f, Vector2(0.3, -1.0).normalized() if lit or run else Vector2.LEFT, 0.92, not (lit or run))
+## An arm from the shoulder to where that hand is just now; what is left of its length goes into the elbow. `sd`: -1 the far one.
+func _arm(shoulder: Vector2, hand: Vector2, sd: float) -> void:
+	var out := 0.5 * sqrt(maxf(0.0, ARM * ARM - shoulder.distance_squared_to(hand)))
+	var elbow := (shoulder + hand) * 0.5 + Vector2(sd * out, out * 0.25)
+	var at := Kit.on(hand.x, hand.y)
+	Kit.curve(self, Kit.on(shoulder.x, shoulder.y), Kit.on(elbow.x, elbow.y), at, 3.2)
+	var d := Vector2(cos(_turn), sin(_turn))
+	# (one picture for both: the near hand is the far one in the mirror. Not smoothed: it stays on its arm)
+	Kit.free = true
+	Kit.prop(self, A_HAND, 0, 0, at, d if sd < 0.0 else Vector2(-d.x, d.y), 0.92, sd > 0.0)
+	Kit.free = false
 
 
 func draw_glow(ci: CanvasItem) -> void:

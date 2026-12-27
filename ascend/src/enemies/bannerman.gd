@@ -1,5 +1,6 @@
 extends Enemy
-## 기수 (bannerman, stage 16) — the banner. It never kills anyone; it makes everyone else harder to kill.
+## 응원단장 (bannerman, stage 16) — the head of the cheering squad, with a flag bigger than he is. He never kills anyone; he makes
+## everyone else harder to kill.
 ##
 ## Aura (r 230, centred on it): every OTHER enemy inside gets `banner_until` refreshed each tick, which
 ## the Enemy base turns into +30 % speed, wind-up armor and −20 % damage taken. The flag lingers
@@ -192,127 +193,191 @@ func on_death(_h: Hit) -> void:
 # ======== LOOK ========
 # Everything below is presentation: silhouette, poses, the aura ring, the marks on buffed enemies
 # and every effect. The logic above only calls _look_setup / _look_tick / _look_flinch and _fx_*.
+# A stick man (Man) with his chest out: headband with long ends, whistle in his mouth, white gloves, and the flag, as tall as two of him.
+#   leading  as long as anybody stands in his aura he swings the flag in a big figure of eight over them, his whole body in it, and
+#            blows the whistle at every turn; with nobody there he holds it upright and only marches
+#   windup   the butt of the pole is drawn back, the cloth tips forward
+#   jab      the butt punches out down the fan in the frame the warning fires; the flag flies back over his shoulder
+#   recover  THE OPENING: he hangs on the pole and gasps, the whistle has fallen out of his mouth
 
-const POLE_UP := 146.0            # pole length above the front hand (the tallest thing on the field)
-const POLE_DOWN := 76.0           # ... and below it (the butt end, the part it jabs with)
-const POLE_ANG := 178.0           # carried almost upright
-const FLAG_LEN := 68.0
-const FLAG_H := 48.0
+static var A_HEAD := Brush.art(&"foes", &"bannerman_head")
+static var A_ENDS := Brush.art(&"foes", &"bannerman_ends")
+static var A_GLOVE := Brush.art(&"foes", &"bannerman_glove")
+static var A_FLAG := Brush.art(&"foes", &"bannerman_flag")
 
-static var STANCE: PackedFloat32Array = Rig.pose({
-	"torso": 6, "head": -2, "armF": 64, "elbowF": 56, "weaponF": 58, "armB": 36, "elbowB": 84,
-	"legF": 12, "kneeF": 10, "legB": -12, "kneeB": 8,
+const POLE_UP := 146.0            # pole above his upper hand (the tallest thing on the field)
+const POLE_DOWN := 56.0           # ... and below it (the butt end, the part he jabs with)
+const HIP := 41.0
+const GRIP := 24.0                # px between his hands
+const EIGHT := 1.9                # seconds of one figure of eight ...
+const SWEEP := 0.42               # ... and how far the pole leans to either side in it (radians)
+const REST := 0.06                # how it leans when he just carries it
+const HOLD_AT := Vector2(19.0, -61.0)     # his upper hand, from the floor under him
+
+static var S_PROUD: PackedFloat32Array = Rig.pose({
+	"torso": -5, "spine": -16, "head": 15,
 })
-## Butt of the pole drawn back, the top tipping forward.
-static var WIND: PackedFloat32Array = Rig.pose({
-	"torso": -8, "head": 4, "armF": 28, "elbowF": 74, "weaponF": 54, "armB": -6, "elbowB": 96,
-	"legF": 18, "kneeF": 18, "legB": -20, "kneeB": 6, "rootX": -6,
-}, STANCE)
-## Butt end punched forward and down; the flag swings back over the shoulder.
-static var JAB: PackedFloat32Array = Rig.pose({
-	"torso": 16, "head": -8, "armF": 58, "elbowF": 30, "weaponF": 127, "armB": 44, "elbowB": 50,
-	"legF": 34, "kneeF": 28, "legB": -30, "kneeB": 4, "rootX": 8,
-}, STANCE)
-static var HURT: PackedFloat32Array = Rig.pose({
-	"torso": -14, "head": 10, "armF": 50, "elbowF": 50, "weaponF": 64, "armB": 20, "elbowB": 70,
-}, STANCE)
-static var RUN_STYLE: Dictionary = Rig.run_style({"stride": 30.0, "lean": 8.0, "arm_swing": 3.0, "arm_f": 64.0, "arm_b": 36.0, "elbow": 56.0, "knee": 46.0, "bob": 2.5})
+static var S_WIND: PackedFloat32Array = Rig.pose({
+	"torso": -16, "spine": -12, "head": 20, "rootX": -6,
+})
+static var S_JAB: PackedFloat32Array = Rig.pose({
+	"torso": 30, "spine": 10, "head": -22, "rootX": 14,
+})
+static var S_SPENT: PackedFloat32Array = Rig.pose({
+	"torso": 34, "spine": 22, "head": -16, "rootX": 6,
+})
 
 static var _mark_frame: int = -1  # the marks are drawn once per rendered frame, whoever draws them
-## The cap (px from the head's centre; x = forward, y = up): a soft hood whose tip stands up behind.
-static var CAP: PackedVector2Array = Ink.closed_curve(PackedVector2Array([
-	Vector2(11.5, -2.0), Vector2(9.0, -9.5), Vector2(0.0, -11.6), Vector2(-9.0, -9.5), Vector2(-11.6, -1.0),
-	Vector2(-12.6, 8.0), Vector2(-15.5, 16.0), Vector2(-6.0, 12.6), Vector2(3.0, 12.2), Vector2(9.6, 7.0),
-]), 2)
 
-var _target := Rig.new_pose()
-var _run_phase: float = 0.0
+var _m := Man.new(0.94, 1.0, 18.0, 46.0, 13.0)
+var _lead := Man.Lag.new(1.6, 0.8)        # 1 = somebody is in the aura: he swings the flag
+var _lean := Man.Lag.new(4.0, 0.5)        # the pole: radians it leans forward ...
+var _at_x := Man.Lag.new(4.6, 0.6)        # ... and where the upper hand holds it
+var _at_y := Man.Lag.new(4.6, 0.6)
+var _cloth := Man.Lag.new(2.1, 0.42)      # the cloth: -1 = streams back … 1 = forward; it swings through 0, seen from its edge
+var _tie := Man.Lag.new(2.4, 0.3)         # the ends of the headband (radians)
+var _top := Vector2(20.0, -200.0)         # figure space: where the top of the pole was drawn
+var _crowd: bool = false                  # somebody stands in the aura
 var _ring_frame: int = -1
 var _fx_ring_at: float = -1.0     # world time to renew the ground ring effect
 var _fx_mark_at: float = -1.0     # ... and the marks over buffed enemies
 
 
 func _look_setup() -> void:
-	use_rig = true
 	body_col = Pal.ENEMY
-	Rig.copy(pose, STANCE)
-	Rig.solve(pose, j, rig_scale)     # previews are never ticked: the joints must be valid from the start
+	_m.chin = 15.0
 
 
-func _look_tick(dt: float) -> void:
-	if stagger_t > 0.0 or stun_t > 0.0:
-		Rig.blend(pose, pose, HURT, clampf(dt * 20.0, 0.0, 1.0))
-		return
-	match state:
-		&"windup":
-			Rig.blend(pose, pose, WIND, clampf(dt * 12.0, 0.0, 1.0))
-		&"jab":
-			Rig.blend(pose, pose, JAB, clampf(dt * 45.0, 0.0, 1.0))
-		&"recover":
-			if st > JAB_RECOVER - 0.3:
-				Rig.blend(pose, pose, STANCE, clampf(dt * 10.0, 0.0, 1.0))
-		_:
-			if _moving:
-				_run_phase += _step_len * 0.06
-				Rig.run(_target, STANCE, _run_phase, RUN_STYLE)
-				_target[Rig.ELBOW_B] = 84.0
-				_target[Rig.WEAPON_F] = POLE_ANG - _target[Rig.ARM_F] - _target[Rig.ELBOW_F]
-			else:
-				Rig.idle(_target, STANCE, G.t, 0.6)
-				_target[Rig.WEAPON_F] = POLE_ANG - _target[Rig.ARM_F] - _target[Rig.ELBOW_F] + sin(G.t * 1.7) * 2.0
-			Rig.blend(pose, pose, _target, clampf(dt * 14.0, 0.0, 1.0))
+## Is there anybody to cheer for?
+func _look_tick(_dt: float) -> void:
+	_crowd = false
+	for o: Enemy in world.enemies:
+		if o != self and not o.dead and not o.is_boss and o.state != &"spawn" and position.distance_squared_to(o.position) <= AURA_R * AURA_R:
+			_crowd = true
+			return
 
 
 func _look_flinch() -> void:
-	Rig.copy(pose, HURT)
+	_lead.v = 0.0
+
+
+## The way the butt goes: down the fan, as far as a pole held in two hands can.
+func _butt_dir() -> Vector2:
+	return Vector2(maxf(_aim.x * facing, 0.5), clampf(_aim.y, -0.25, 0.8)).normalized()
 
 
 func draw_body() -> void:
-	Kit.begin(self, true)
-	var tt := G.rt if preview else G.t
-	var hand := j.hand(true)
-	var d := j.weapon_dir(true)                 # unit vector up the pole
-	var top := hand + d * POLE_UP
-	var butt := hand - d * POLE_DOWN
-	# pole (light backing so it reads over anything) + spear tip; the fist closes over it
-	Ink.stroke(self, butt, top, 8.4, Pal.LIGHT)
-	Ink.stroke(self, butt, top, 4.6, Kit.line)
-	Ink.taper(self, top, top + d * 20.0, 9.0, 0.8, Kit.line)
-	Ink.disc(self, butt, 4.2, Kit.line)
-	# body: a stick figure in the enemy line under a grey cap
-	Kit.figure(self, j, Rig.HEAD_NONE)
-	var head := j.p[Rig.J_HEAD]
-	var hup := (head - j.p[Rig.J_NECK]).normalized()
-	var hfw := Vector2(-hup.y, hup.x)
-	Ink.stroke(self, j.p[Rig.J_NECK], head - hup * 8.0, Kit.lw, Kit.line)
-	Kit.thing(self, CAP, head, hfw, hup, Kit.shade)
-	Kit.eyes_px(self, head + hfw * 3.0 - hup * 1.0, 8.0, 2.2)
-	# flag: an outlined white strip that trails behind the pole and waves (red is kept for attacks)
-	var back := Vector2(d.y, -d.x)              # away from the facing side when the pole is upright
-	var segs := 6
-	var pa := top
-	var pb := top - d * FLAG_H
-	for i in range(1, segs + 1):
-		var u := float(i) / float(segs)
-		var wave := d * (sin(tt * 6.0 - u * 5.0) * 9.0 * u) + Vector2(0.0, 16.0 * u * u)
-		var qa := top + back * (FLAG_LEN * u) + wave
-		var qb := qa - d * (FLAG_H * (1.0 - 0.3 * u))
-		Ink.quad(self, pa, qa, qb, pb, Kit.shade)
-		Ink.stroke(self, pa, qa, Kit.lw, Kit.line)
-		Ink.stroke(self, pb, qb, Kit.lw, Kit.line)
-		if i == 3:
-			Ink.disc(self, (pa + qb) * 0.5, 7.0, Kit.mark)       # the emblem
-		pa = qa
-		pb = qb
-	Ink.stroke(self, pa, pb, Kit.lw, Kit.line)
+	var live := not preview and dying_t < 0.0
+	var m := _m
+	m.open(self, state)
+	var hip := HIP
+	var face := 0
+	var eye := Kit.AUTO
+	var lean := REST                 # the pole ...
+	var hold := HOLD_AT
+	var cloth := -1.0
+	var snap := false                # this frame the pole is where it must be, not on its way there
+	var down := live and (stun_t > 0.0 or stagger_t > 0.0)
+	var lead := _lead.to(1.0 if (_crowd or preview) and live and state == &"idle" and not down else 0.0, m.dt)
+	if live and state == &"windup":
+		var w := clampf(st / (JAB_WINDUP * windup_mul()), 0.0, 1.0)
+		var b := _butt_dir()
+		Rig.blend(m.want, S_PROUD, S_WIND, Mx.ease(Mx.E.OUT_CUBIC, minf(w * 2.4, 1.0)))
+		m.want[Rig.ROOT_X] -= 5.0 * smoothstep(0.6, 1.0, w)
+		lean = lerp_angle(REST, (-b).angle() + PI * 0.5, 0.45) + 0.03 * sin(st * 60.0) * w
+		hold += Vector2(-12.0 - 7.0 * smoothstep(0.6, 1.0, w), 8.0)
+		cloth = -0.8
+	elif live and state == &"jab":
+		var b2 := _butt_dir()
+		# (however far behind him the hero stands, the top never goes so low that the flag would hang into the floor)
+		b2 = Vector2(maxf(b2.x, 0.3), maxf(b2.y, 0.25)).normalized()
+		Rig.copy(m.want, S_JAB)
+		m.want[Rig.ROOT_X] += 4.0 * Kit.spring(st, 5.0, 12.0)
+		lean = (-b2).angle() + PI * 0.5
+		hold = Vector2(24.0, -52.0) + b2 * (18.0 + 6.0 * Kit.spring(st, 5.0, 12.0))
+		snap = true
+		face = 1
+		hip = 33.0
+	elif live and state == &"recover":
+		var up := smoothstep(JAB_RECOVER - 0.3, JAB_RECOVER, st)
+		Rig.blend(m.want, S_SPENT, S_PROUD, up)
+		m.want[Rig.TORSO] += 5.0 * sin(st * 13.0) * (1.0 - up)
+		# he leans on the pole, its butt on the floor in front of him
+		lean = lerpf(-0.42, REST, up)
+		hold = Vector2(45.0, -47.0).lerp(HOLD_AT, up)
+		hip = lerpf(35.0, HIP, up)
+		face = 2 if up < 0.7 else 0
+		if st < 0.5:
+			eye = Kit.SHUT
+	else:
+		var g := 0.0 if Kit.mo == null else Kit.mo.gait
+		Rig.copy(m.want, S_PROUD)
+		m.want[Rig.TORSO] += 1.6 * sin(m.now * 2.4 + Kit.phase) * (1.0 - g) * (1.0 - lead) + 5.0 * g
+		m.want[Rig.TWIST] = m.sw * 2.0
+		# the figure of eight: once to each side while it goes down and up twice; the body goes with it, a little ahead
+		var a := TAU * (m.now / EIGHT) + Kit.phase
+		var s := sin(a)
+		lean = lerpf(REST, SWEEP * s, lead)
+		hold += Vector2(7.0 * s, -7.0 * cos(a * 2.0)) * lead
+		m.want[Rig.TORSO] += 11.0 * sin(a + 0.5) * lead
+		m.want[Rig.HEAD] -= 7.0 * sin(a + 0.2) * lead
+		m.want[Rig.ROOT_X] += 4.0 * sin(a + 0.5) * lead
+		hip -= 2.5 * (1.0 + cos(a * 2.0 + 0.6)) * lead
+		cloth = lerpf(-1.0, -signf(cos(a)), clampf(lead * 1.4, 0.0, 1.0))
+		if lead > 0.5 and absf(s) > 0.78:
+			face = 1
+		if down:
+			face = 2
+			lean = 0.3 + 0.1 * sin(m.now * 4.2)
+			hold = Vector2(20.0, -56.0)
+	m.suffer(self)
+	m.close(hip, 3.0, 0.0 if state == &"jab" else 0.1)
+	# --- the pole ---
+	if snap:
+		_lean.x = lean
+		_at_x.x = hold.x
+		_at_y.x = hold.y
+	lean = _lean.to(lean, m.dt)
+	hold = Vector2(_at_x.to(hold.x, m.dt), _at_y.to(hold.y, m.dt))
+	var d := Vector2.UP.rotated(lean)
+	_top = hold + d * POLE_UP
+	var butt := hold - d * POLE_DOWN
+	m.reach(true, hold)
+	m.reach(false, hold - d * GRIP)
+	var k := clampf(_cloth.to(cloth, m.dt), -1.0, 1.0)
+	if dying_t < 0.0:                # (dead, he has let go: _fx_banner_fall has it)
+		_flag(self, _top, d, k, int(m.now * 9.0 + Kit.phase) & 3, Kit.shade)
+		Ink.stroke(self, butt, _top + d * 4.0, Kit.lw + 4.0, Pal.LIGHT)
+		Ink.stroke(self, butt, _top + d * 4.0, Kit.lw, Kit.line)
+		Ink.disc(self, _top + d * 7.0, 5.4, Kit.line)
+		Ink.disc(self, butt, 4.6, Kit.line)
+	# --- him ---
+	var v := 0.0 if Kit.mo == null else Kit.mo.gait * Kit.mo.dir.x * Kit.side
+	var tie := _tie.to(clampf(0.3 * v + 0.35 * k * lead - 0.35 * (1.0 - absf(v)), -0.9, 0.9), m.dt)
+	m.draw(self)
+	Kit.prop(self, A_ENDS, int(m.now * 7.0 + Kit.phase) % 3, 0, m.hd - m.fw * 12.0 + m.up * 5.0, m.fw.rotated(tie), 0.9)
+	m.head(self, A_HEAD, face)
+	Kit.eyes_on(self, 4.6, 1.4, 9.4, 3.6, Kit.Eye.BALL, eye)
+	var cross := Vector2(-d.y, d.x)
+	Kit.prop(self, A_GLOVE, 0, 0, hold - d * GRIP, cross)
+	Kit.prop(self, A_GLOVE, 0, 0, hold, cross)
+
+
+## The cloth on a pole whose top is `top`, `d` = the way up it. `k` -1 … 1: it streams out behind … in front, and is narrow in between,
+## as cloth is that swings round its pole.
+static func _flag(ci: CanvasItem, top: Vector2, d: Vector2, k: float, frame: int, col: Color) -> void:
+	var w := signf(k) * maxf(absf(k), 0.1)
+	# square to the pole, but its weight pulls the far edge down
+	var out := (Vector2(-d.y, d.x) * w + Vector2(0.0, 0.12 * absf(w))) * Kit.PIC
+	Brush.stamp(ci, A_FLAG, frame, 0, top, -out, -d * Kit.PIC, col, Brush.FLAT if ci == Kit.who and Kit.solid else Brush.PLAIN)
 
 
 ## A soft light around the flag (additive layer; origin = the ground point, not mirrored).
 func draw_glow(ci: CanvasItem) -> void:
 	if dead or state == &"spawn":
 		return
-	var top := (j.hand(true) + j.weapon_dir(true) * (POLE_UP - FLAG_H * 0.5)) * draw_scale
-	Ink.glow(ci, Vector2(top.x * float(facing), top.y - z), 78.0, Pal.a(Pal.DANGER, 0.22))
+	var at := (_top + Vector2(-14.0, 22.0)) * draw_scale
+	Ink.glow(ci, Vector2(at.x * float(facing), at.y - z), 78.0, Pal.a(Pal.DANGER, 0.22))
 
 
 ## Keeps two long-lived custom effects alive: the aura ring on the ground layer (under every actor)
@@ -368,7 +433,6 @@ static func _draw_pennant(ci: CanvasItem, at: Vector2) -> void:
 
 
 func _fx_jab(_landed: bool) -> void:
-	Rig.copy(pose, JAB)                   # the pole is out ON the strike frame, not two frames later
 	var from := position + Vector2(0.0, -20.0)
 	G.fx.thrust(from, from + _aim * JAB_R, 12.0, Pal.DARK, 0.12)
 	G.fx.dust(position + _aim * (JAB_R * 0.8), 3, 90.0, _aim)
@@ -379,23 +443,20 @@ func _fx_jab(_landed: bool) -> void:
 func _fx_banner_fall() -> void:
 	var at := position
 	var f := float(facing)
-	var pole := POLE_UP + POLE_DOWN
-	var flag_h := FLAG_H
-	var flag_len := FLAG_LEN
-	var base := at + Vector2(f * 30.0, 0.0)
+	var pole := (POLE_UP + POLE_DOWN) * draw_scale
+	var base := at + Vector2(f * 24.0, 0.0)
 	G.fx.ring(at, AURA_R, AURA_R * 0.12, 0.34, Pal.ENEMY, 5.0, 1.0)       # the aura collapses
 	G.fx.text(at + Vector2(0.0, -150.0), "깃발 파괴", Pal.DARK, 22, 0.9)
 	G.fx.shards(at + Vector2(f * 30.0, -190.0), 6, Pal.DANGER, 300.0, 9.0)
 	G.fx.custom(func(ci: CanvasItem, u: float) -> void:
 		var fall := Mx.ease(Mx.E.IN_QUAD, minf(u / 0.55, 1.0))
-		var ang := deg_to_rad(88.0) * fall                    # 0 = upright, 88° = flat on the ground
+		var ang := deg_to_rad(86.0) * fall                    # 0 = upright, 86° = flat on the ground
 		var d := Vector2(-f * sin(ang), -cos(ang))            # falls away from the facing side
 		var tip := base + d * pole
-		var w := 5.0 * clampf((1.0 - u) / 0.3, 0.0, 1.0)      # shrinks away at the end
-		if w < 0.3:
+		var left := clampf((1.0 - u) / 0.3, 0.0, 1.0)         # shrinks away at the end
+		if left < 0.06:
 			return
-		Ink.stroke(ci, base, tip, w, Pal.DARK)
-		var hang := Vector2(-f * 0.25, 1.0) * (flag_len * (0.35 + 0.65 * (1.0 - fall)))
-		var q := tip - d * flag_h
-		Ink.quad(ci, tip, tip + hang, q + hang * 0.8, q, Pal.a(Pal.DARK, clampf((1.0 - u) / 0.3, 0.0, 1.0)))
+		# the cloth is thrown over to the other side of the pole as it goes down
+		_flag(ci, tip, d, f * lerpf(-1.0, 0.4, fall) * left, int(u * 7.0) & 3, Kit.GREY_L)
+		Ink.stroke(ci, base, tip, 5.0 * left, Pal.DARK)
 	, 0.75)

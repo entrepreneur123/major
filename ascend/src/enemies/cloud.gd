@@ -48,15 +48,19 @@ func setup() -> void:
 
 ## It hangs in the air by itself: whatever the base did to its height is put right after every step.
 func tick(dt: float) -> void:
+	var was := position
 	super.tick(dt)
 	if dead or state == &"spawn" or arrival == &"drop":
 		return
+	_sail(position - was, dt)
 	var want := LIFT + sin(G.t * 2.1 + float(seed_id % 63) * 0.1) * 4.0
 	if stun_t > 0.0 or _spent():
 		want = LIFT_WRUNG
 	elif state == &"storm":
 		want = LIFT_STORM
+	var high := _lift
 	_lift = lerpf(_lift, want, 1.0 - exp(-8.0 * dt))
+	_rise = lerpf(_rise, (_lift - high) / dt, 1.0 - exp(-14.0 * dt)) if dt > 0.0 else _rise
 	z = _lift
 	vz = 0.0
 
@@ -138,6 +142,7 @@ func _strike(t: Telegraph) -> void:
 		world.hurt_player(t.amount, t.pos, t.knock, t.heavy)
 	_fired += 1
 	_kick_at = G.t
+	pop_squash(1.15, 0.84)       # it is slammed down by its own bolt
 	Sfx.play(&"thunder", 0.5, 1.1)
 	_fx_bolt(t.pos)
 
@@ -178,11 +183,14 @@ func modify_hit(h: Hit) -> void:
 
 
 # ======== LOOK ========
-# Three drawings (tools/fx/foes/f_cloud.py): sulking, blown up, wrung out. The brows and the lip are part of them; the eyes under
-# the brows follow the hero. It hangs a little behind its own way, jerks at every bolt and is thinner after each; wrung out it
-# swings and drips. What a blow knocks loose flies on for a moment as a puff.
+# Its drawings (tools/fx/foes/f_cloud.py): the cloud and, on a drawing of its own, its face; blown up; wrung out. It weighs nothing: it
+# is set in motion slowly, everything that is up there stays behind the way it goes and swings on when it stops (_sail), it is long
+# when it climbs and flat when it sinks. The face slides over the cloud after the hero before the cloud itself comes round, and now
+# and then it turns away from him with a puff: hmph. Before every bolt it heaves itself up, with the bolt it is slammed down and is
+# thinner. Wrung out it spins loose like a twisted cloth, hangs, pants and drips.
 
 static var A_BODY := Brush.art(&"foes", &"cloud")
+static var A_FACE := Brush.art(&"foes", &"cloud_face")
 static var A_PUFFED := Brush.art(&"foes", &"cloud_puffed")
 static var A_WRUNG := Brush.art(&"foes", &"cloud_wrung")
 static var A_BOLT := Brush.art(&"foes", &"cloud_bolt")
@@ -191,52 +199,159 @@ const BOLT_K := 1.65             # the bolt's drawing is 104 px tall: it comes f
 const BOLT_T := 0.13
 const BITS := 3
 const BIT_T := 0.42
-const SWELL := 0.22              # it is blown up in this long
+const SWELL := 0.34              # it is blown up in this long: a duck first, then all at once
+const HEAVE := 0.2               # it heaves itself up this long before a bolt
+const SWAY_K := 58.0             # the swing of what stays behind: stiffness, damping (it is in no hurry)
+const SWAY_C := 4.6
+const HMPH := 1.5                # seconds it looks away
 
 var _bit: int = 0
 var _bit_at := PackedFloat32Array([-9.0, -9.0, -9.0])
 var _bit_way := PackedVector2Array([Vector2.UP, Vector2.UP, Vector2.UP])
+var _own: Vector2 = Vector2.ZERO # how fast it goes, smoothed
+var _sway: float = 0.0           # the lean of all that is up there, + = to the right of the screen
+var _sway_v: float = 0.0
+var _rise: float = 0.0           # px/s it climbs
+var _side: float = 0.0           # where on the cloud its face is: -1 left … 1 right
+
+
+## What its way does to it (looks only): it hangs behind while it gathers speed and swings past when it slows down.
+func _sail(step: Vector2, dt: float) -> void:
+	if dt <= 0.0:
+		return
+	var v := (step / dt).limit_length(420.0)
+	var now := _own.lerp(v, 1.0 - exp(-16.0 * dt))
+	_sway_v -= (now.x - _own.x) * 0.0125
+	_own = now
+	_sway_v += (-0.0011 * now.x - _sway) * SWAY_K * dt - _sway_v * SWAY_C * dt
+	_sway = clampf(_sway + _sway_v * dt, -0.34, 0.34)
+	var to := clampf((world.player.position.x - position.x) / 80.0, -1.0, 1.0)
+	if _hmph() > 0.0:
+		to = -signf(to)
+	_side += (to - _side) * (1.0 - exp(-8.0 * dt))
+
+
+## > 0: it is offended and looks away, for so long already.
+func _hmph() -> float:
+	if state != &"idle" or posted or stun_t > 0.0 or _spent():
+		return 0.0
+	var h := fposmod(G.t + float(seed_id % 97) * 0.07, 5.4 + float(seed_id % 5) * 0.5)
+	return h if h < HMPH else 0.0
+
+
+## A cloud has no edge to turn on: it only draws together a little while it comes round.
+func face_w() -> float:
+	var w := super.face_w()
+	return signf(w) * lerpf(0.72, 1.0, absf(w))
+
+
+## Seconds until the next of its bolts comes down.
+func _due() -> float:
+	var d := 9.0
+	for t in telegraphs:
+		if not t.fired and not t.cancelled:
+			d = minf(d, t.dur - t.t)
+	return d
+
+
+## What a blow leaves in it: it is dented the way the blow went and quivers.
+func _quiver() -> float:
+	var s := G.t - hurt_until + HURT_LOOK
+	return Kit.spring(s, 3.6, 5.0) if s >= 0.0 and s < 0.8 else 0.0
 
 
 func draw_body() -> void:
 	Kit.begin(self)
 	var live := dying_t < 0.0 and not preview
-	var sway := sin(G.t * 1.7 + Kit.phase)
-	var act := Kit.breathe(0.035, 2.2)
-	var lean := Kit.recoil(self, 0.3) + sway * 0.05
+	var lean := Kit.recoil(self, 0.3) + _sway * Kit.side
 	var m := Kit.CALM if Kit.mood == Kit.ANGRY else Kit.AUTO          # (its brows are drawn: no second pair)
-	if live and _spent():
-		var t := G.t - _wrung_from
-		act = Kit.stretch(0.26 * Kit.spring(t, 3.2, 5.0) + 0.05 * sin(t * 8.0))
-		var turn := 0.2 * Kit.spring(t, 1.8, 2.6) + sway * 0.06
-		Kit.pic(self, A_WRUNG, 0, Kit.boil(2, 5.0), Vector2.ZERO, act, lean, turn)
-		Kit.eyes_on(self, 5.0, -34.0, 14.0, 3.5, Kit.Eye.SLEEPY, m)
-		if not Kit.solid:
-			var tip := Kit.on(-6.0, 7.0)
-			for i in 2:
-				var u := fposmod(t * 1.9 + 0.5 * float(i), 1.0)
-				if tip.y + 40.0 * u * u < _lift:
-					Kit.prop(self, A_BIT, 2, 0, tip + Vector2(float(i) * 5.0 - 2.0, 40.0 * u * u), Vector2.RIGHT, 0.7)
-	elif live and state == &"storm":
-		var g := Mx.ease(Mx.E.OUT_BACK, clampf(st / SWELL, 0.0, 1.0))
-		var k := (0.74 + 0.26 * g) * (1.0 - 0.07 * float(_fired))
-		var hit := clampf(1.0 - (G.t - _kick_at) / 0.16, 0.0, 1.0)
-		act = Vector2(k, k) * Kit.stretch(-0.2 * hit)
-		var shiver := Vector2(sin(G.t * 61.0), sin(G.t * 47.0)) * 1.3
-		Kit.pic(self, A_PUFFED, 0, 0, shiver, act, lean)
-		Kit.eyes_on(self, 9.0, -28.0, 21.0, 4.8, Kit.Eye.BALL, m)
-	else:
-		if live and state == &"fill":
-			var u := clampf(st / FILL, 0.0, 1.0)
-			act *= Vector2(0.72 + 0.28 * u, 0.72 + 0.28 * u) * Kit.stretch(0.16 * sin(u * PI))
-		Kit.pic(self, A_BODY, 0, Kit.boil(3, 3.0), Vector2.ZERO, act, lean)
+	if not live:
+		Kit.pic(self, A_BODY, 0, Kit.boil(3, 3.0), Vector2.ZERO, Kit.breathe(0.035, 2.2))
+		Kit.pic(self, A_FACE, 0, 0, Vector2.ZERO, Kit.breathe(0.035, 2.2))
 		Kit.eyes_on(self, 11.0, -22.4, 17.5, 4.5, Kit.Eye.SLEEPY, m)
+	elif _spent():
+		_draw_wrung(G.t - _wrung_from, lean, m)
+	elif state == &"storm":
+		_draw_storm(lean, m)
+	else:
+		_draw_sulk(lean, m)
 	if live and not Kit.solid:
 		for i in BITS:
 			var u := (G.t - _bit_at[i]) / BIT_T
 			if u >= 0.0 and u < 1.0:
 				var w := _bit_way[i] * (22.0 + 44.0 * (1.0 - (1.0 - u) * (1.0 - u)))
 				Kit.prop(self, A_BIT, 0 if u < 0.55 else 1, 0, Vector2(w.x * float(facing), w.y - 22.0 - 10.0 * u), Vector2.RIGHT, 1.1 - 0.45 * u)
+
+
+func _draw_sulk(lean: float, m: int) -> void:
+	# climbing it is long, sinking it is flat; a sigh every now and then
+	var act := Kit.stretch(clampf(_rise * 0.0022, -0.12, 0.16) + 0.07 * _quiver() + 0.018 * sin(G.t * 1.9 + Kit.phase))
+	var h := _hmph()
+	var out := smoothstep(0.38, 0.5, h) * (1.0 - smoothstep(0.62, 0.95, h))        # it blows
+	if h > 0.0:
+		act *= Kit.stretch(0.085 * smoothstep(0.05, 0.36, h) * (1.0 - smoothstep(0.38, 0.5, h)) - 0.09 * out)
+	if stun_t > 0.0:
+		act *= Kit.stretch(-0.1 + 0.04 * sin(G.t * 5.0))
+		lean += 0.16 * sin(G.t * 2.5 + Kit.phase)
+	if state == &"fill":
+		# it draws a long breath: out of the rag it gets round again from the top
+		var u := clampf(st / FILL, 0.0, 1.0)
+		var k := 0.7 + 0.3 * Mx.ease(Mx.E.OUT_BACK, u)
+		act *= Vector2(k, k) * Kit.stretch(0.06 * sin(u * PI))
+	Kit.pic(self, A_BODY, 0, Kit.boil(3, 3.0), Vector2.ZERO, act, lean)
+	var x := clampf(13.0 * _side * Kit.side - 11.0, -14.0, 3.0)
+	var y := clampf(-_rise * 0.03, -2.0, 2.0) + Kit.look.y * 1.2 - 2.4 * smoothstep(0.05, 0.3, h) * (1.0 - smoothstep(1.2, 1.5, h))
+	Kit.pic(self, A_FACE, 1 if h > 0.3 and h < 0.95 else 0, 0, Vector2(x, y), act, lean)
+	Kit.eyes_on(self, 11.0, -22.4, 17.5, 4.5, Kit.Eye.SLEEPY, Kit.SHUT if h > 0.06 and h < 1.02 and m == Kit.AUTO and Kit.mood == Kit.CALM else m)
+	if h > 0.42 and h < 0.98 and not Kit.solid:
+		# the puff
+		var u := (h - 0.42) / 0.56
+		var go_on := 1.0 - (1.0 - u) * (1.0 - u)
+		var way := 1.0 if _side * Kit.side > 0.0 else -1.0
+		Kit.free = true
+		Kit.prop(self, A_BIT, 0 if u < 0.6 else 1, 0, Kit.on(12.0 + way * 6.0, -10.0) + Vector2(way * 30.0 * go_on, -5.0 * u), Vector2.RIGHT, 0.45 + 0.5 * go_on - 0.35 * u * u)
+		Kit.free = false
+
+
+func _draw_storm(lean: float, m: int) -> void:
+	var u := clampf(st / SWELL, 0.0, 1.0)
+	var k := 0.72 + 0.28 * Mx.ease(Mx.E.OUT_BACK, clampf((u - 0.24) / 0.76, 0.0, 1.0))
+	var duck := 1.0 - smoothstep(0.0, 0.5, u)
+	# (with every bolt it is a size thinner)
+	var since := G.t - _kick_at
+	k *= 1.0 - 0.075 * (float(_fired) - (1.0 - smoothstep(0.0, 0.2, since) if _fired > 0 else 0.0))
+	var wind := 1.0 - clampf(_due() / HEAVE, 0.0, 1.0)
+	wind *= wind
+	var slam := Kit.spring(since, 3.4, 7.5) if since < 0.7 and _fired > 0 else 0.0
+	var act := Vector2(k, k) * Kit.stretch(-0.2 * duck + 0.15 * wind - 0.2 * slam + 0.06 * _quiver() + clampf(_rise * 0.001, -0.05, 0.08))
+	var shiver := Vector2(sin(G.t * 61.0), sin(G.t * 47.0)) * (0.5 + 1.9 * wind)
+	Kit.pic(self, A_PUFFED, 0, 0, shiver + Vector2(0.0, 9.0 * maxf(slam, 0.0) - 8.0 * wind), act, lean)
+	Kit.eyes_on(self, 9.0, -28.0, 21.0, 4.8, Kit.Eye.BALL, m)
+
+
+func _draw_wrung(t: float, lean: float, m: int) -> void:
+	# it spins loose, thinner and wider with each half turn; then it hangs there, and every breath is deeper than it should be
+	var spin := exp(-4.2 * t)
+	var wide := 1.0 - 0.42 * spin * (0.5 + 0.5 * cos(t * TAU * 4.4))
+	var limp := smoothstep(0.35, 0.6, t)
+	var pant := sin((t - 0.35) * TAU * 1.5) * limp
+	var act := Vector2(wide, 1.0) * Kit.stretch(0.24 * spin + 0.055 * pant - 0.05 * limp + 0.07 * _quiver())
+	var turn := 0.22 * Kit.spring(t, 1.5, 2.2) + 0.03 * sin(t * TAU * 0.75) * limp
+	Kit.pic(self, A_WRUNG, 0, Kit.boil(2, 5.0), Vector2(0.0, -2.5 * pant), act, lean + 0.5 * _sway * Kit.side, turn)
+	Kit.eyes_on(self, 5.0, -34.0, 14.0, 3.5, Kit.Eye.SLEEPY, Kit.SHUT if t < 0.32 and Kit.mood == Kit.CALM else m)
+	if Kit.solid:
+		return
+	# the last of the rain: a gush while it is wrung, then a drop now and again
+	var tip := Kit.on(-6.0, 7.0)
+	var beat := t * 4.6 if t < 0.44 else 2.0 + (t - 0.44) * 1.7
+	Kit.free = true
+	for i in 2:
+		var u := fposmod(beat + 0.5 * float(i), 1.0)
+		var f := u if t < 0.44 else maxf(0.0, (u - 0.45) / 0.55)     # (it hangs on, then it goes)
+		var y := 54.0 * f * f
+		if tip.y + y < _lift and (t > 0.44 or beat > 0.5 * float(i)):
+			Kit.prop(self, A_BIT, 2, 0, tip + Vector2((float(i) * 5.0 - 2.0) * (1.0 + 2.0 * spin * f), y), Vector2.RIGHT, minf(0.72, 0.3 + 1.4 * u))
+	Kit.free = false
 
 
 func _fx_bolt(at: Vector2) -> void:

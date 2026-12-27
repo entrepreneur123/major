@@ -1,5 +1,5 @@
 extends Enemy
-## 투석꾼 (slinger) — the first ranged enemy. Skill tested: sidestep a slow shot, then close in.
+## 돌팔이 (slinger) — a quack with a doctor's mirror and one arm as thick as the rest of him: the first ranged enemy. Skill tested: sidestep a slow shot, then close in.
 ## Loop: hold 320–420 px from the hero where the player can SEE it (keep_range, cut to the visible
 ## part of the portrait view) → back off while the hero is closer than 180 px (1.5 s of running at
 ## most, then it stands its ground) → aim 0.7 s: a lane that TRACKS the hero for 0.5 s and LOCKS for
@@ -239,124 +239,164 @@ func plan(c: Telegraph) -> bool:
 
 
 # ======== LOOK ========
-# A tall thin kite on two stick legs with a sling: "thin, upright, something whirling over its
-# head". Line art from the Kit; the only red on it is the stone once it whirls.
-#   move     legs scissor, the body tips into the walk, the loaded sling sways under the hand
-#   aim      rocks back onto its heels and grows taller while the stone whirls faster and faster
-#            on its cord; when the lane locks the stone doubles in size (the cue to step aside)
-#   throw    snaps forward over the front leg in two frames, arm flung down the lane, cord trailing
-#   reload   hunched over the empty sling with its eyes shut, then it straightens as a stone drops in
+# A stick man (Man) in a doctor's head mirror, half of him his throwing arm: upper arm and forearm are drawings, twice as thick as
+# anything else on him, and he is moved by them. What he does with the arm says where he is in his loop:
+#   move     empty: it hangs, nearly to the floor, and pulls him along; loaded: the stone rests at his cheek like a shot-putter's
+#            and when he stands he weighs it, a little toss now and then
+#   aim      the arm goes round like a windmill, faster and faster, the red stone at its end, while his other hand points down the lane;
+#            when the lane locks it STOPS behind his head and the stone is half as big again (the cue to step aside)
+#   throw    over the top in two frames, the whole man after it, the hand flung open down the lane
+#   reload   he hangs on his fist like a gorilla and pants (the opening); half a second before he can throw again he fishes a
+#            new stone out from behind his back
 # Everything is a function of `state`, `st` and the telegraph's clock: exact under hit-stop.
 
-const SLING := 22.0
-const WHIRL_R := 24.0
-const HEM := 12.0               # the kite's lower point stands this high on the legs
-const BODY_HW := 21.0
-const BODY_TALL := 60.0         # hem to the top of the hood (hem + this = body_h)
-## The outline: a short cloak with the hood up — the hood's tip flops over backward, the cloak is
-## fullest low down and hangs to a round hem.
-static var CLOAK: PackedVector2Array = Kit.drawn(PackedVector2Array([
-	Vector2(0.96, -0.3), Vector2(0.68, -0.05), Vector2(0.0, 0.0), Vector2(-0.62, -0.05), Vector2(-0.98, -0.27),
-	Vector2(-0.84, -0.56), Vector2(-0.6, -0.78), Vector2(-0.42, -1.0), Vector2(-0.02, -0.86), Vector2(0.5, -0.74),
-	Vector2(0.84, -0.54),
-]))
+static var A_HEAD := Brush.art(&"foes", &"slinger_head")
+static var A_UPPER := Brush.art(&"foes", &"slinger_upper")
+static var A_FORE := Brush.art(&"foes", &"slinger_fore")
+static var A_STONE := Brush.art(&"foes", &"slinger_stone")
+static var A_SWING := Brush.art(&"base", &"swing")
+
+const HIP := 26.0
+const BIG := 0.9                # the arm's drawings are this much of their size
+const UPPER := 15.0             # px of the big arm, shoulder to elbow (as drawn) ...
+const PALM := 34.0              # ... and elbow to the stone in its fist
+const TURNS := 561.0            # degrees the arm goes round before the lock: from the cheek, one and a half times, to behind the head
+const FISH := 0.5               # seconds before he may throw again that he goes for a stone
+const TOSS := 2.3               # seconds from one toss of the stone to the next
+
+static var S_EMPTY: PackedFloat32Array = Rig.pose({
+	"torso": 15, "spine": 10, "head": -14, "armF": 14, "elbowF": 34, "armB": -14, "elbowB": 34, "strAF": 0.44, "twist": 3,
+})
+static var S_LOADED: PackedFloat32Array = Rig.pose({
+	"torso": 1, "head": -2, "armF": 46, "elbowF": 92, "armB": -12, "elbowB": 30,
+}, S_EMPTY)
+static var S_AIM: PackedFloat32Array = Rig.pose({
+	"torso": -13, "spine": -8, "head": 10, "armF": 205, "elbowF": 46, "armB": 90, "elbowB": 4, "rootX": -4,
+}, S_EMPTY)
+static var S_THROWN: PackedFloat32Array = Rig.pose({
+	"torso": 40, "spine": 16, "head": -26, "armF": 80, "elbowF": 0, "armB": -64, "elbowB": 24, "rootX": 10,
+}, S_EMPTY)
+static var S_SPENT: PackedFloat32Array = Rig.pose({
+	"torso": 50, "spine": 26, "head": -4, "armF": 38, "elbowF": 2, "armB": 34, "elbowB": -30, "rootX": -3,
+}, S_EMPTY)
+
+var _m := Man.new(0.62, 1.0, 18.0, 32.0, 7.0)
+var _load := Man.Lag.new(3.2, 0.62)
 
 
 func _look_init() -> void:
-	body_col = Pal.ENEMY
+	_m.chin = 14.5
 
 
-## Figure-space hub of the whirl (above the raised hand) and the stone on it while aiming.
-func _whirl_hub() -> Vector2:
-	return Vector2(4.0, -body_h - 12.0)
-
-
-func _whirl_angle() -> float:
-	if _tele == null:
-		return 0.0
-	# accelerates over the wind-up: 9 rad/s → 30 rad/s (integrated, so it needs no state)
-	var u := _tele.t
-	return 9.0 * u + 21.0 * u * u / (2.0 * maxf(_tele.dur, 0.01))
-
-
-func _stone_at() -> Vector2:
-	var a := _whirl_angle()
-	return _whirl_hub() + Vector2(cos(a) * WHIRL_R, sin(a) * WHIRL_R * 0.34)
+## The arm's angle that points down the lane (the Rig's: 0 = hanging, 90 = forward).
+func _along() -> float:
+	return clampf(rad_to_deg(atan2(maxf(_aim.x * facing, 0.12), _aim.y * 0.7 + 0.2)), 20.0, 150.0)
 
 
 func draw_body() -> void:
-	Kit.begin(self)
 	var live := not preview and dying_t < 0.0
 	var aiming := live and state == &"aim" and _tele != null
 	var throwing := live and state == &"throw"
 	var rooted := live and state == &"reload"
-	var swing := sin(G.t * 11.0 + float(seed_id % 7)) if _moving and live else 0.0
-	var act := Kit.breathe(0.025, 2.6)
-	var lean := Kit.recoil(self, 0.3)
-	var sink := 0.0
+	var fish := G.t - (_ready_at - FISH)                 # how long he has been going for the next stone
+	var has := preview or (fish > 0.18 and not rooted)
+	var m := _m
+	m.open(self, state)
+	var hip := HIP
 	var eye := Kit.AUTO
+	var face := 0
+	var stone := 1.0             # its size, 0 = none
+	var toss := 0.0              # px it is over his hand
+	var trail := 0.0             # radians of the arm's way that are still to be seen
+	var up := _load.to(1.0 if has or aiming else 0.0, m.dt)
 	if aiming:
-		var w := _tele.frac()
-		lean = -0.08 - 0.07 * w
-		act *= Kit.stretch(0.07 * w)
+		var u := clampf(_tele.t / maxf(_tele.track_until, 0.01), 0.0, 1.0)
+		Rig.blend(m.want, S_LOADED, S_AIM, Mx.ease(Mx.E.OUT_CUBIC, minf(u * 2.4, 1.0)))
+		var w := u * (0.35 + 0.65 * u)
+		m.want[Rig.ARM_F] = S_AIM[Rig.ARM_F] + TURNS * (1.0 - w)
+		m.want[Rig.ELBOW_F] = lerpf(lerpf(92.0, 16.0, minf(u * 5.0, 1.0)), S_AIM[Rig.ELBOW_F], smoothstep(0.72, 1.0, u))
+		m.want[Rig.ARM_B] = lerpf(m.want[Rig.ARM_B], _along(), minf(u * 4.0, 1.0))
+		m.want[Rig.ROOT_X] += sin(deg_to_rad(m.want[Rig.ARM_F])) * 3.0 * (1.0 - u)       # (its weight pulls him about)
+		trail = 1.7 * smoothstep(0.1, 0.8, u) if u < 1.0 else 0.0
+		if _locked:
+			# the stop: it swings past the mark and settles, then he leans back into the throw
+			var hold := _tele.t - _tele.track_until
+			m.want[Rig.ARM_F] -= 30.0 * exp(-10.0 * hold) * sin(hold * 30.0)
+			m.want[Rig.TORSO] -= 9.0 * smoothstep(0.04, 0.2, hold)
+			m.want[Rig.ROOT_X] -= 3.0 * smoothstep(0.04, 0.2, hold)
+			stone = 1.0 + 0.45 * smoothstep(0.0, 0.05, hold)
+			face = 1
 	elif throwing:
-		var k := Mx.ease(Mx.E.OUT_CUBIC, clampf(st / 0.04, 0.0, 1.0))
-		lean = lerpf(-0.15, 0.34, k) - 0.08 * smoothstep(0.1, THROW_TIME, st)
-		act *= Kit.stretch(-0.1 * k)
-		sink = 3.0 * k
+		var k := clampf(st / 0.04, 0.0, 1.0)
+		Rig.blend(m.want, S_AIM, S_THROWN, Mx.ease(Mx.E.OUT_QUAD, k))
+		m.want[Rig.ARM_F] = lerpf(150.0, _along() - 16.0 * Kit.spring(maxf(st - 0.04, 0.0), 4.0, 9.0), k)
+		m.want[Rig.ELBOW_F] = 24.0 * (1.0 - k)
+		hip = HIP - 4.0 * k
+		trail = 1.9 * (1.0 - smoothstep(0.03, 0.1, st))
+		stone = 0.0
+		face = 1
 	elif rooted:
-		var k2 := 1.0 - smoothstep(ROOT_TIME - 0.28, ROOT_TIME, st)
-		lean = 0.26 * k2
-		sink = 3.0 + 6.0 * k2
-		act *= Kit.stretch(-0.1 * k2)
-		if st < 0.4:
+		var down := Mx.ease(Mx.E.IN_OUT_QUAD, clampf(st / 0.2, 0.0, 1.0))
+		var rise := Mx.ease(Mx.E.IN_OUT_QUAD, clampf((st - ROOT_TIME + 0.26) / 0.26, 0.0, 1.0))
+		Rig.blend(m.want, S_THROWN, S_SPENT, down)
+		m.want[Rig.ARM_F] = lerpf(_along(), S_SPENT[Rig.ARM_F], down)
+		m.want[Rig.TORSO] += 6.0 * sin(st * 15.0) * (1.0 - rise)                         # he pants
+		Rig.blend(m.want, m.want, S_EMPTY, rise)
+		hip = lerpf(HIP - 4.0, HIP, rise)
+		stone = 0.0
+		face = 2
+		if st < 0.45:
 			eye = Kit.SHUT
-	elif _moving and live:
-		lean += 0.07
-	# legs (the cloak hides where they join)
-	Kit.leg(self, Vector2(-6.0, -HEM - 8.0 + sink), Vector2(-8.0 + swing * 6.0, 0.0), 4.0, 1.0)
-	Kit.leg(self, Vector2(6.0, -HEM - 8.0 + sink), Vector2(8.0 - swing * 6.0, 0.0), 4.0, 1.0)
-	# the cloak: hood up, its tip flopped back; fullest low down
-	Kit.blob(self, CLOAK, Vector2(0.0, -HEM + sink), BODY_HW, BODY_TALL, act, lean)
-	# the face is a grey hollow in the hood, and one fold hangs from the shoulder
-	Ink.oval(self, Kit.at(0.12, -0.56), Vector2.RIGHT, 10.5 * Kit.sq.x, 7.6 * Kit.sq.y, Kit.shade)
-	Kit.tick(self, Kit.at(-0.56, -0.4), Kit.at(-0.3, -0.24), Kit.at(-0.34, -0.08))
-	Kit.eyes(self, 0.12, -0.57, 0.36, 2.5, eye)
-	# arm + sling; the stone is the dangerous bit once it whirls
-	var shoulder := Kit.at(0.66, -0.34)
-	var hot := Kit.line if Kit.solid else Pal.DANGER
-	if aiming:
-		var hub := _whirl_hub()
-		var stone := _stone_at()
-		var a := _whirl_angle()
-		Kit.stroke(self, shoulder, hub + Vector2(0.0, 10.0))
-		Ink.crescent(self, hub, WHIRL_R + 4.0, a - 1.2 - 1.3 * _tele.frac(), a, 6.0, hot, 0.92, 10, 0.34)
-		Ink.stroke(self, hub + Vector2(0.0, 10.0), stone, 2.5, Kit.line)
-		Ink.disc(self, stone, 9.5 if _locked else 6.0, hot)
-	elif throwing:
-		# arm flung along the throw, the empty cord trailing after it
-		var fwd := Vector2(_aim.x * facing, _aim.y * 0.6 + 0.25).normalized()
-		var hand := shoulder + fwd * 24.0
-		Kit.stroke(self, shoulder, hand)
-		Ink.stroke(self, hand, hand + fwd.rotated(-0.5 * Kit.spring(st, 5.0, 9.0)) * SLING, 2.5, Kit.line)
 	else:
-		var hand2 := shoulder + Vector2(11.0, 13.0 + sink * 0.5)
-		var sway := sin(G.t * 3.1 + float(seed_id % 7)) * 3.0 - swing * 3.0
-		var tip := hand2 + Vector2(sway, SLING * (0.5 if rooted else 0.9))
-		Kit.stroke(self, shoulder, hand2)
-		Ink.stroke(self, hand2, tip, 2.5, Kit.line)
-		if preview or (G.t >= _ready_at - 0.5 and not rooted):
-			# a stone sits in the pouch again
-			Ink.disc(self, tip, 4.6, Kit.line)
+		var g := 0.0 if Kit.mo == null else Kit.mo.gait
+		Rig.blend(m.want, S_EMPTY, S_LOADED, up)
+		m.want[Rig.TORSO] += 2.0 * sin(m.now * 2.6 + Kit.phase) * (1.0 - g) + 5.0 * g
+		m.want[Rig.ARM_F] += m.sw * lerpf(20.0, 6.0, up)
+		m.want[Rig.ELBOW_F] += m.sw * 8.0
+		m.want[Rig.ARM_B] -= m.sw * 34.0
+		m.want[Rig.TWIST] += m.sw * 2.0
+		if fish > 0.0 and fish < FISH and live:
+			# behind his back, and out with it
+			var d := sin(PI * clampf(fish / 0.36, 0.0, 1.0))
+			m.want[Rig.ARM_F] -= 66.0 * d
+			m.want[Rig.TORSO] += 14.0 * d
+		if has:
+			var v := fposmod(m.now + Kit.phase, TOSS) if fish > 0.9 or preview else 9.0
+			m.want[Rig.ELBOW_F] -= 12.0 * sin(PI * clampf(v / 0.18, 0.0, 1.0)) - 9.0 * sin(PI * clampf((v - 0.58) / 0.2, 0.0, 1.0))
+			toss = 15.0 * sin(PI * clampf((v - 0.14) / 0.46, 0.0, 1.0)) * (1.0 - g)
+		else:
+			stone = 0.0
+	m.suffer(self)
+	m.close(hip, 2.5, 0.0 if throwing or aiming else 0.09)
+	m.draw(self)
+	m.head(self, A_HEAD, 2 if Kit.mood == Kit.OUCH else face)
+	Kit.eyes_on(self, 4.4, 0.8, 8.4, 3.0, Kit.Eye.SLEEPY, eye)
+	_arm(m, stone, toss, aiming, trail)
+
+
+## The big arm over all of him: the way it has come, the stone, the upper arm, the forearm with the fist round the stone.
+func _arm(m: Man, stone: float, toss: float, hot: bool, trail: float) -> void:
+	var sh := m.j.p[Rig.J_SH_F]
+	var el := m.j.p[Rig.J_EL_F]
+	var ua := (el - sh).normalized()
+	var fa := (m.j.p[Rig.J_HA_F] - el).normalized()
+	el = sh + ua * UPPER
+	if trail > 0.05:
+		var v := el + fa * PALM - sh
+		Brush.arc(self, A_SWING, 0 if trail > 1.0 else 1, seed_id, sh, v.length() - 4.0, v.angle() + trail, v.angle(), 26.0, Kit.shade)
+	Kit.prop(self, A_UPPER, 0, 0, sh, ua, BIG)
+	if stone > 0.0:
+		Kit.prop(self, A_STONE, 0, seed_id & 1, el + fa * PALM + Vector2(0.0, -toss), fa, stone, false, Pal.DANGER if hot and not Kit.solid else Kit.shade)
+	Kit.prop(self, A_FORE, 0 if stone > 0.0 or state != &"throw" else 1, 0, el, fa, BIG, fa.x < 0.0)
 
 
 ## The lane stopped tracking: this is the cue to step aside.
 func _fx_lock() -> void:
 	pop_squash(0.92, 1.1)
-	G.fx.ring(position + Vector2(0.0, -body_h * draw_scale), 4.0, 26.0, 0.14, Pal.DANGER, 3.0, 1.0)
+	G.fx.ring(position + Vector2(-30.0 * facing, -body_h - 4.0) * draw_scale, 4.0, 26.0, 0.14, Pal.DANGER, 3.0, 1.0)
 
 
-## The stone leaves the sling.
+## The stone leaves his hand.
 func _fx_throw(stone: Projectile, from: Vector2) -> void:
 	pop_squash(1.14, 0.9)
 	if stone != null:
