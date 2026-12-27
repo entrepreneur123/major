@@ -88,6 +88,7 @@ const ALLOW: Array[Array] = [
 	["keep\\.boomerang#|chip\\.prism_boomerang\\.stacks", "(부메랑) the one that was in the air is in his hand again: he has not caught it", "12"],
 	["keep\\.splash", "(물풍선) the one that was in the air is in his hand again", "12"],
 	["hero\\.cloaked", "not drawn for a moment of a skill: it is over with the leave", "12"],
+	["keep\\.(carp_guns#\\._(cool|blow)|snow#\\.x)", "a step more or less of what goes on by itself (half a second later it is the same again)", "1"],
 	["keep\\.rocket", "(불꽃놀이) the rocket that was rising stands in the ground again: it has not burst yet", "2"],
 	["mod\\.buff\\.prism_laststand\\..*", "worked out from his health with the next step", "0"],
 	["keep\\.perk_prompt\\.\\w+([.#].*)?", "(즉답) the skill that came back is ready from now on", "12"],
