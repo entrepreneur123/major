@@ -109,6 +109,19 @@ static func proto(id: StringName) -> Job:
 	return job
 
 
+## Is it loaded already? (The first time takes long enough to be seen: a page that shows many of them asks for one a frame.)
+static func known(id: StringName) -> bool:
+	return _protos.has(id)
+
+
+## Loads one that is not loaded yet. (UIRoot asks for it while a page stands still, so that nobody waits for the first cards.)
+static func warm() -> void:
+	for id in PLAYABLE:
+		if not _protos.has(id):
+			proto(id)
+			return
+
+
 static func name_of(id: StringName) -> String:
 	var job := proto(id)
 	return job.name if job != null else ""

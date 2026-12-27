@@ -3,7 +3,7 @@ class_name StatSheet
 ## wherever the player decides something or stops to look: above the cards of an augment round (with
 ## the chosen card's effect previewed in the numbers), and on the pause page.
 ##
-##     사슬꾼 [프리즘]                                   라운드 7 · 하드
+##     사슬꾼 [프리즘]                                   랜드 1 · 스테이지 7
 ##     체력     83 / 105    공격력        11.6    공격 속도    ×1.30
 ##     공격 범위   ×1.00    치명타 확률    23%     치명타 피해  ×1.75
 ##     …                                                  (17 numbers, three to a row)
@@ -452,7 +452,7 @@ class Block:
 	var items: Array[Item] = []
 	var title: String = ""
 	var title_rarity: int = -1
-	var note: String = ""                # right end of the header ("라운드 7 · 하드")
+	var note: String = ""                # right end of the header ("랜드 1 · 스테이지 7")
 	var named: bool = false              # effects carry their names
 	var cols: int = 3                    # numbers to a row
 	var fs: int = UiKit.T_CAP            # their size

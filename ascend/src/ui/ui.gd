@@ -399,6 +399,7 @@ func on_focus_lost() -> void:
 # --- frame ------------------------------------------------------------------------------------------------------
 
 ## False in test runs that must not be slowed (headless, --fast): see _process.
+var _warm_at: float = 0.0
 var _lazy_ok: bool = DisplayServer.get_name() != "headless" and G.fast <= 1
 
 
@@ -430,6 +431,10 @@ func _process(delta: float) -> void:
 	var still := screen != null and _lazy_ok
 	if OS.low_processor_usage_mode != still:
 		OS.low_processor_usage_mode = still
+	# ... and while it stands still nobody sees a frame that takes long: one of the jobs is loaded, a few times a second
+	if screen != null and not screen.live and screen.t > screen.anim_until + 0.4 and G.rt >= _warm_at:
+		JobDB.warm()
+		_warm_at = G.rt + 0.2
 	if Pad.take(&"pause", 0.3):
 		on_back()
 	var play_ui := hud != null and hud.visible

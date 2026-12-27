@@ -24,6 +24,14 @@ const LEGACY_KIND := {"trait": "특성", "basic": "평타", "skill": "스킬"}
 
 
 static func all() -> Array[Dictionary]:
+	var out := common()
+	for jid: StringName in JobDB.playable():
+		out.append_array(of_job(jid))
+	return out
+
+
+## Those that belong to no job ...
+static func common() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for c: Dictionary in Deck.cards():
 		var e := _stat(c)
@@ -31,14 +39,19 @@ static func all() -> Array[Dictionary]:
 			out.append(e)
 	for d: Dictionary in Prisms.LIST:
 		out.append(_prism(d))
-	for jid: StringName in JobDB.playable():
-		var job := JobDB.proto(jid)
-		if job == null:
-			continue
-		for t: Dictionary in job.traits():
-			out.append(_trait(jid, job, t))
-		for l: Dictionary in job.legacies():
-			out.append(_legacy(jid, job, l))
+	return out
+
+
+## ... and those of one job.
+static func of_job(jid: StringName) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var job := JobDB.proto(jid)
+	if job == null:
+		return out
+	for t: Dictionary in job.traits():
+		out.append(_trait(jid, job, t))
+	for l: Dictionary in job.legacies():
+		out.append(_legacy(jid, job, l))
 	return out
 
 

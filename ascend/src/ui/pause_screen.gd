@@ -4,7 +4,7 @@ extends UiScreen
 ## switches, then the ways out, at the bottom where the thumb is:
 ##
 ##     일시정지                          ( 딜량 )      what did the damage: TallyPage
-##     ╭ 사슬꾼 [프리즘] ────────── 라운드 7 · 하드 ╮
+##     ╭ 사슬꾼 [프리즘] ────────── 랜드 1 · 스테이지 7 ╮
 ##     │ 체력 83 / 105   공격력 11.6   공격 속도 ×1.30 │
 ##     │ …                                          │
 ##     │ 획득 효과 6                                 │

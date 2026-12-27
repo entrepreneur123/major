@@ -4,8 +4,8 @@ extends "res://src/test/job_kit.gd"
 ##   walk    keeps walking across the line and never reacts        turn    walks, turns back after the delay
 ##   stop    walks, lets go after the delay                         stand   stands, steps aside after the delay
 ##   PROJ=<proj> run.sh 100 headless --tool=dodge_probe --play --nosave --noui --fixed --stage=13 --job=knight
-##        [--mode=0|1|2] [--react=0.30,0.40] [--shots=12]
-## Prints "DODGE mode=.. react=.. walk=<hit>/<shots> stop=.. turn=.. stand=..".
+##        [--land=1|2] [--react=0.30,0.40] [--shots=12]
+## Prints "DODGE land=.. stage=.. react=.. walk=<hit>/<shots> stop=.. turn=.. stand=..".
 
 const HOWS: Array[String] = ["walk", "stop", "turn", "stand"]
 

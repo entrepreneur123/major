@@ -264,13 +264,10 @@ def legend(d, ox, oy, data, width):
         d.text((ox + 34 * SS, y + 1 * SS), "%s  %d" % (kinds[k]["name"], kinds[k]["debut"]), font=F_LEG, fill=INK)
         y += 27 * SS
     y += 14 * SS
-    for line in wrap(d, "증강: 1 직업 · 4 부 직업 · 7 능력치 · 10 프리즘 · 13 최종 각성 · 16+ 능력치", F_LEG, width):
+    for line in wrap(d, "카드: 1 직업 · 3 부 직업 · 13 각성 · 7부터 8스테이지마다 전용 증강 · 그 밖의 홀수 증강이나 프리즘", F_LEG, width):
         d.text((ox, y), line, font=F_LEG, fill=SOFT)
         y += 19 * SS
     y += 8 * SS
-    for line in wrap(d, "18 이후: 같은 진형이 반복되고 정예가 늘어난다.", F_LEG, width):
-        d.text((ox, y), line, font=F_LEG, fill=SOFT)
-        y += 19 * SS
     probs = data.get("problems", [])
     y += 10 * SS
     d.text((ox, y), "설계 점검: %s" % ("이상 없음" if not probs else "%d건" % len(probs)), font=F_LEGB, fill=INK if not probs else RED)

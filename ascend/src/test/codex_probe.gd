@@ -37,6 +37,7 @@ func _process(_delta: float) -> void:
 	if s == null:
 		print("CODEX_WALK FAIL: the codex did not open")
 		return
+	s.call(&"fill")
 	if G.args.has("codex-met"):
 		_meet_all(s)
 	if G.args.has("codex-traits"):

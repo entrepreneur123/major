@@ -73,6 +73,7 @@ var _big: Enemy = null                 # the page's enemy figure
 var _legend_at := Vector2.ZERO
 var _count_seen: int = 0
 var _cards: Array[Dictionary] = []     # every augment card (CodexCards.all())
+var _wait: Array[StringName] = []      # the jobs whose cards are still to come
 var _shown: Array[int] = []            # the cards the kind chip lets through (indices into _cards)
 var _card_n := PackedInt32Array()      # how many cards each kind has
 var _filter: int = CodexCards.ALL
@@ -115,10 +116,12 @@ func setup(tab: int = ENEMY) -> void:
 		_extra.append({"name": "+%d" % rest, "rarity": -1, "note": "앞으로 추가"})
 	_b_tabs.append(add_button(&"tab0", "적 %d/%d" % [_count_seen, _kinds.size()]))
 	_b_tabs.append(add_button(&"tab1", "직업 %d/%d" % [_jobs.size(), JobDB.JOB_GOAL]))
-	_cards = CodexCards.all()
-	_card_n = CodexCards.counts(_cards)
-	_refilter()
-	_b_tabs.append(add_button(&"tab2", "증강 %d" % _cards.size()))
+	_cards = CodexCards.common()
+	_wait = JobDB.playable()
+	_b_tabs.append(add_button(&"tab2", "증강"))
+	while not _wait.is_empty() and JobDB.known(_wait[0]):
+		_add_job()
+	_count_cards()
 	for b in _b_tabs:
 		b.fs = UiKit.T_BODY
 	for f in CodexCards.FILTERS.size():
@@ -178,6 +181,27 @@ func _list_n() -> int:
 		ENEMY: return _kinds.size()
 		JOB: return _jobs.size() + _extra.size()
 	return _shown.size()
+
+
+## Loading a job takes long enough to be seen, and here all of them are wanted: the page opens without them, and they come in one
+## after the other (tick). They stand behind the other cards, so nothing that is on the screen moves.
+func _add_job() -> void:
+	_cards.append_array(CodexCards.of_job(_wait.pop_front()))
+
+
+func _count_cards() -> void:
+	_card_n = CodexCards.counts(_cards)
+	if _wait.is_empty():
+		_b_tabs[AUG].set_label("증강 %d" % _cards.size())
+	_refilter()
+
+
+## All of them now (the test tools).
+func fill() -> void:
+	while not _wait.is_empty():
+		_add_job()
+	_count_cards()
+	layout()
 
 
 func _refilter() -> void:
@@ -481,6 +505,12 @@ func _open_page(i: int) -> void:
 func tick(dt: float) -> void:
 	var miss := Brush.missed
 	super.tick(dt)
+	if not _wait.is_empty() and t > UiKit.DUR_IN + 0.1 and Engine.get_process_frames() % 2 == 0:
+		_add_job()
+		_count_cards()
+		if _page < 0 and _tab != ENEMY:
+			layout()
+		touch_anim(0.05)
 	if miss:
 		_sheet.again()
 	if _sheet.run(dt):
@@ -638,6 +668,8 @@ func _draw_jobs() -> void:
 			var grade := JobDB.rarity(jid)
 			Ink.rrect(self, r, UiKit.RADIUS_S, Rarity.tint(grade, 0.08))
 			Rarity.frame(self, r, grade, UiKit.LINE + 0.5, UiKit.RADIUS_S)
+			if not JobDB.known(jid):
+				continue                    # (on its way: see _add_job)
 			# the tallest figure (the cook in his hat) is about 126 px at scale 1; the feet stand 100 px above
 			# the tile's edge
 			CardArt.figure(self, jid, Vector2(r.get_center().x, r.end.y - 100.0), clampf((r.size.y - 108.0) / 126.0, 0.7, 1.35), 0.0)
