@@ -548,7 +548,7 @@ func _win_knock(_p: Player) -> void:
 
 
 func card_lines() -> Array[String]:
-	return ["평타: 짧게 쏘고, 넓게 뿌리고, 굵게 뚫는다", "특성 밀어내기: 벽·적에 부딪치면 60%, 0.5초 기절", "스킬 물대포: 1.2초 돌려 쏴 495%, 적의 탄도 지운다"]
+	return ["평타: 짧게 쏘고, 넓게 뿌리고, 굵게 뚫는다", "특성 · 밀어내기: 벽·적에 부딪치면 60%, 0.5초 기절", "스킬 · 물대포: 1.2초 돌려 쏴 495%, 적의 탄도 지운다"]
 
 
 func awaken_lines() -> Array[String]:
@@ -973,7 +973,7 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"wall", "name": "벽에 밀어붙이기", "group": "공", "build": "특성", "rarity": Rarity.RARE,
 			"desc": "벽에 부딪친 적이 피해 120%를 받는다",
-			"detail": "물에 밀려 경기장 끝에 부딪치면 피해가 60% 대신 120%가 된다. 적끼리는 60% 그대로다.",
+			"detail": "물에 밀려 벽에 부딪치면 피해가 60% 대신 120%가 된다. 적끼리는 60% 그대로다.",
 		},
 		{
 			"id": &"turn", "name": "빠른 물대포", "group": "유", "build": "스킬", "rarity": Rarity.RARE,

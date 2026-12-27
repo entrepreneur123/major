@@ -674,7 +674,9 @@ static func _stars(p: Player) -> void:
 		Prisms._pulse(p, &"stars")
 	var on_draw := func(ci: CanvasItem) -> void:
 		if st.n > 0 and not p.dead and not p.cloaked:
+			p.draw_set_transform(Vector2(0.0, -p.z), 0.0, Vector2.ONE * p.big)      # the giant wears them over his hat too
 			PrismLook.draw_stars(ci, st.n, G.t - st.at)
+			p.draw_set_transform(Vector2(0.0, -p.z), 0.0, Vector2.ONE)
 	p.on(&"crit", on_crit, PRISM)
 	p.on(&"update", on_update, PRISM)
 	p.on(&"draw_world", on_draw, PRISM)
@@ -799,7 +801,9 @@ static func _tab(p: Player) -> void:
 		PrismLook.fx_tab_off(p)
 	var on_draw := func(ci: CanvasItem) -> void:
 		if st.owed > 0.0 and not p.dead and not p.cloaked:
+			p.draw_set_transform(Vector2(0.0, -p.z), 0.0, Vector2.ONE * p.big)
 			PrismLook.draw_tab(ci, clampi(int(ceil(st.owed / maxf(p.max_hp * 0.02, 0.01))), 1, 15))
+			p.draw_set_transform(Vector2(0.0, -p.z), 0.0, Vector2.ONE)
 	p.on(&"pre_hurt", on_pre, PRISM)
 	p.on(&"update", on_update, PRISM)
 	p.on(&"takedown", on_take, PRISM)

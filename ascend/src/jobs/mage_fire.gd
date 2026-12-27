@@ -486,7 +486,7 @@ func _fx_sk_begin(p: Player, c: Vector2, r: float) -> void:
 	var sd := absi(int(c.x * 3.0 + c.y))
 	for i in 6:
 		var k := (sd + i * 5) % 7
-		var a := TAU * (float(i) + 0.08 * float(k)) / 6.0
+		var a := TAU * (float(i) + 0.13 * float(k)) / 6.0
 		fx.play(A_FLAME, c + Vector2(cos(a), sin(a)) * r, _way(k % 2 == 0), 7.5 + 1.3 * float(k), SK_T_LAND - 0.02 * float(k),
 			{"col": Pal.MAGE_FIRE, "under": true, "from": k % 3, "flip": k % 2 == 0})
 	var from := c + Vector2(-140.0 * float(p.facing), -660.0)

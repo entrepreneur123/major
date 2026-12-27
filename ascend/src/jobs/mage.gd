@@ -47,19 +47,19 @@ const FORMS: Array[Dictionary] = [
 	{
 		"id": &"fire", "name": "불의 마법사", "title": "불", "script": "res://src/jobs/mage_fire.gd",
 		"tagline": "마법이 터지며 번지고, 맞은 적은 계속 탄다.",
-		"lines": ["평타가 터지며 주변까지 태운다", "화상: 5번까지 쌓이는 지속 피해", "스킬 불덩이: 더 넓게 떨어지고 불을 붙인다"],
+		"lines": ["평타가 터지며 주변까지 태운다", "화상: 5번까지 쌓이는 지속 피해", "스킬 · 불덩이: 더 넓게 떨어지고 불을 붙인다"],
 		"icon": &"mage_fire", "accent": Pal.MAGE_FIRE, "tags": "광역 / 지속 피해",
 	},
 	{
 		"id": &"ice", "name": "얼음의 마법사", "title": "얼음", "script": "res://src/jobs/mage_ice.gd",
 		"tagline": "맞을수록 느려지다 얼어붙고, 언 적은 깨진다.",
-		"lines": ["평타가 서리를 쌓는다. 쌓일수록 느려진다", "서리 4번이면 얼어붙는다. 언 적은 더 아프게 맞고, 죽으면 깨져 주변을 친다", "스킬 얼음 기둥: 범위 안을 전부 얼린다"],
+		"lines": ["평타가 서리를 쌓는다. 쌓일수록 느려진다", "서리 4번이면 얼어붙는다. 언 적은 더 아프게 맞고, 죽으면 깨져 주변을 친다", "스킬 · 얼음 기둥: 범위 안을 전부 얼린다"],
 		"icon": &"mage_ice", "accent": Pal.MAGE_ICE, "tags": "제어 / 안전",
 	},
 	{
 		"id": &"bolt", "name": "번개의 마법사", "title": "번개", "script": "res://src/jobs/mage_bolt.gd",
 		"tagline": "빠르게 쏘고, 번개가 옆의 적으로 튄다.",
-		"lines": ["평타가 빨라지고 가까운 적 셋에게 튄다. 튈 때마다 약해진다", "메아리는 하늘에서 벼락으로 떨어진다", "스킬 번개 폭풍: 잠시 동안 주변 적에게 벼락이 쏟아진다"],
+		"lines": ["평타가 빨라지고 가까운 적 셋에게 튄다. 튈 때마다 약해진다", "메아리는 하늘에서 벼락으로 떨어진다", "스킬 · 번개 폭풍: 잠시 동안 주변 적에게 벼락이 쏟아진다"],
 		"icon": &"mage_bolt", "accent": Pal.MAGE_BOLT, "tags": "속사 / 연쇄",
 	},
 ]
@@ -506,7 +506,7 @@ func run_pose(p: Player, out: PackedFloat32Array, phase: float) -> void:
 
 
 func card_lines() -> Array[String]:
-	return ["평타: 지팡이로 마력탄 3연사. 세 번째는 크고 꿰뚫는다", "특성 메아리: 네 번 맞힐 때마다 마력탄 한 발 더", "스킬 마력 폭발: 적이 몰린 곳에 넓게 420%. 쿨 9초"]
+	return ["평타: 지팡이로 마력탄 3연사. 세 번째는 크고 꿰뚫는다", "특성 · 메아리: 네 번 맞힐 때마다 마력탄 한 발 더", "스킬 · 마력 폭발: 적이 몰린 곳에 넓게 420%. 쿨 9초"]
 
 
 func awaken_lines() -> Array[String]:

@@ -332,7 +332,7 @@ func _lay_page(x: float, top: float, w: float, bottom: float) -> void:
 		y += 38.0
 		_add("bar", y, {"label": "이동 속도", "v": float(d.speed), "max": _max.z})
 		y += 38.0 + 6.0
-		y = _add_lines(y, "기본 모드, 처음 등장하는 라운드의 수치 · 라운드가 오를수록 오른다", inner, UiKit.GREY)
+		y = _add_lines(y, "기본 모드에서 처음 나올 때의 수치. 라운드가 오르면 더 강해진다", inner, UiKit.GREY)
 		y += 16.0
 		_add("head", y, {"s": "상대하는 법"})
 		y += LINE_H + 2.0
@@ -512,7 +512,7 @@ func _draw() -> void:
 				UiKit.text(self, r.get_center().x, r.end.y - 34.0, String(d.name), UiKit.T_CAP, UiKit.INK, false, UiKit.C, _tile_name_w[i])
 			else:
 				UiKit.text(self, r.get_center().x, r.get_center().y - 44.0, "?", 56, UiKit.FAINT, false, UiKit.C)
-				UiKit.text(self, r.get_center().x, r.end.y - 34.0, "%s %d" % [UiKit.ROUND_WORD, int(d.min_stage)], UiKit.T_CAP, UiKit.GREY, false, UiKit.C)
+				UiKit.text(self, r.get_center().x, r.end.y - 34.0, "%s %d부터" % [UiKit.ROUND_WORD, int(d.min_stage)], UiKit.T_CAP, UiKit.GREY, false, UiKit.C)
 	elif _tab == JOB:
 		_draw_jobs()
 	else:

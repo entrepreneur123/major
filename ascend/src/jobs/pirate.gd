@@ -567,7 +567,7 @@ func run_pose(_p: Player, out: PackedFloat32Array, phase: float) -> void:
 
 
 func card_lines() -> Array[String]:
-	return ["평타: 칼로 세 번 베고 총을 쏜다. 화약이 묻는다", "특성: 쓰러진 적이 터지고, 옆 적도 이어서 터진다", "스킬 화약통 폭파: 넓게 420%, 띄운다. 쿨 9초"]
+	return ["평타: 칼로 세 번 베고 총을 쏜다. 화약이 묻는다", "특성 · 이어 터지기: 쓰러진 적이 터지고, 옆 적도 이어서 터진다", "스킬 · 화약통 폭파: 넓게 420%, 띄운다. 쿨 9초"]
 
 
 func awaken_lines() -> Array[String]:
@@ -1235,7 +1235,7 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"wide_pop", "name": "더 큰 폭발", "group": "공", "build": "특성", "rarity": Rarity.RARE,
 			"desc": "쓰러진 적이 40% 더 넓고 세게 터진다",
-			"detail": "유폭의 반지름과 피해가 40% 늘어난다. 정예와 보스에게 나는 유폭도 같다.",
+			"detail": "쓰러진 적이 터질 때 넓이와 피해가 40% 늘어난다. 정예와 보스가 터질 때도 같다.",
 		},
 		{
 			"id": &"steady", "name": "버티며 쏘기", "group": "방", "build": "생존", "rarity": Rarity.RARE,
@@ -1250,7 +1250,7 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"bait_keg", "name": "끌어오는 화약통", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
 			"desc": "화약통이 떨어지며 주변 적을 끌어온다",
-			"detail": "240 거리 안의 적을 최대 120만큼 끌어온 뒤 터진다. 보스와 갑옷 적은 안 끌린다.",
+			"detail": "근처의 적을 끌어온 뒤 터진다. 보스와 갑옷 적은 안 끌린다.",
 		},
 		{
 			"id": &"blast_run", "name": "터지면 빨라지기", "group": "유", "build": "기동", "rarity": Rarity.RARE,

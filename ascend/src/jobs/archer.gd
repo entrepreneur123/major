@@ -572,12 +572,12 @@ func run_pose(_p: Player, out: PackedFloat32Array, phase: float) -> void:
 
 
 func card_lines() -> Array[String]:
-	return ["평타: 화살 3연사. 뚫을 때마다 20% 세진다", "특성 자리 잡기: 0.6초 서면 공격 속도 +35%",
-		"스킬 꿰뚫는 화살: 줄 선 적에게 420%. 쿨 9초"]
+	return ["평타: 화살 3연사. 뚫을 때마다 20% 세진다", "특성 · 자리 잡기: 0.6초 서면 공격 속도 +35%",
+		"스킬 · 꿰뚫는 화살: 줄 선 적에게 420%. 쿨 9초"]
 
 
 func awaken_lines() -> Array[String]:
-	return ["화살이 두 대씩, 세 번째는 세 대씩 나간다", "0.3초만 멈춰 서도 자리를 잡는다. 공격력 +20%", "스킬 꿰뚫는 화살 세 대: 쏠 때마다 줄을 새로 고른다"]
+	return ["화살이 두 대씩, 세 번째는 세 대씩 나간다", "0.3초만 멈춰 서도 자리를 잡는다. 공격력 +20%", "스킬 · 꿰뚫는 화살 세 대: 쏠 때마다 줄을 새로 고른다"]
 
 
 func awaken(p: Player) -> void:
@@ -910,7 +910,7 @@ func traits() -> Array[Dictionary]:
 		{"id": &"walk", "name": "걸으며 쏘기", "group": "유", "build": "기동", "rarity": Rarity.RARE,
 			"desc": "움직여도 1초는 자리가 유지된다", "detail": "자리를 잡은 뒤에는 걸음을 떼도 1초 동안 효과가 그대로다."},
 		{"id": &"row", "name": "한 줄에 셋", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "스킬 화살이 셋을 꿰뚫으면 쿨 -3초", "detail": "꿰뚫는 화살 한 대가 셋 이상을 뚫으면 남은 쿨이 3초 준다. 한 번 쓸 때 한 번."},
+			"desc": "스킬 화살이 셋을 꿰뚫으면 쿨 -3초", "detail": "꿰뚫는 화살 한 대가 셋 이상을 뚫으면 남은 쿨타임이 3초 줄어든다. 한 번 쓸 때 한 번."},
 	]
 
 
@@ -934,8 +934,8 @@ func legacies() -> Array[Dictionary]:
 			"apply": func(p: Player) -> void: _legacy(p, &"shot"),
 		},
 		{
-			"id": &"pierce", "kind": "skill", "name": "꿰뚫는 화살", "desc": "줄 선 적을 모두 꿰뚫는다. 280%",
-			"detail": "적이 가장 많이 선 줄로 쏜다. 뚫을 때마다 20% 세진다. 쿨 12초.",
+			"id": &"pierce", "kind": "skill", "name": "꿰뚫는 화살", "desc": "줄 선 적을 모두 꿰뚫는다. 280%, 쿨 12초",
+			"detail": "적이 가장 많이 선 줄로 쏜다. 뚫을 때마다 20% 세진다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"pierce"),
 		},
 	]

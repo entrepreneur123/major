@@ -686,7 +686,7 @@ static func _coins(p: Player) -> void:
 		var t := G.t - float(s.at)
 		var up := _arc(minf(t / 0.4, 1.0), 40.0)
 		var k := 1.0 + 0.5 * maxf(0.0, 1.0 - t / 0.25)
-		Brush.put(ci, A_COIN, int(G.t * (18.0 if t < 0.4 else 9.0)) % 4, 0, Vector2(0.0, -132.0 - up + 2.0 * sin(G.t * 5.0)), Vector2.RIGHT, 12.5 * k, Pal.LIGHT, Brush.GOLD), OWNER)
+		Brush.put(ci, A_COIN, int(G.t * (18.0 if t < 0.4 else 9.0)) % 4, 0, Vector2(0.0, -132.0 * p.big - up + 2.0 * sin(G.t * 5.0)), Vector2.RIGHT, 12.5 * k, Pal.LIGHT, Brush.GOLD), OWNER)
 
 
 # --- 가위바위보: a hand is thrown at the start of the round -----------------------------------------------------------------
@@ -989,7 +989,7 @@ static func _plane(p: Player) -> void:
 		var k := float(s.fold)
 		if k >= 0.0 and not p.dead:
 			var pop := 1.0 + 0.25 * maxf(0.0, 1.0 - fposmod(k * 3.0, 1.0) * 3.0)
-			Brush.put(ci, A_FOLD, mini(int(k * 3.0), 2), 0, Vector2(float(p.facing) * 15.0, -122.0), Vector2.RIGHT.rotated(0.1 * sin(k * 30.0)), 15.0 * pop, p.job_accent(), Brush.PLAIN), OWNER)
+			Brush.put(ci, A_FOLD, mini(int(k * 3.0), 2), 0, Vector2(float(p.facing) * 15.0, -122.0) * p.big, Vector2.RIGHT.rotated(0.1 * sin(k * 30.0)), 15.0 * pop, p.job_accent(), Brush.PLAIN), OWNER)
 
 
 static func _farthest(p: Player) -> Enemy:

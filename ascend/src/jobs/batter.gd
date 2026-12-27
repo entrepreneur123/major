@@ -472,7 +472,7 @@ static func _on(out: PackedFloat32Array) -> void:
 
 
 func card_lines() -> Array[String]:
-	return ["평타: 두 번 휘두르고 공을 쳐서 날린다", "특성 받아치기: 날아온 탄을 되돌려 100%", "스킬 홈런: 400%로 쳐서 멀리 날려 보낸다"]
+	return ["평타: 두 번 휘두르고 공을 쳐서 날린다", "특성 · 받아치기: 날아온 탄을 되돌려 100%", "스킬 · 홈런: 400%로 쳐서 멀리 날려 보낸다"]
 
 
 func awaken_lines() -> Array[String]:
@@ -888,7 +888,7 @@ func traits() -> Array[Dictionary]:
 		},
 		{
 			"id": &"streak", "name": "세 번 다 맞히기", "group": "유", "build": "평타", "rarity": Rarity.RARE,
-			"desc": "평타 셋을 다 맞히면 3초 공속 +10%",
+			"desc": "평타 셋을 다 맞히면 3초 공격 속도 +10%",
 			"detail": "평타 세 번을 이어서 모두 맞히면 3초 동안 공격 속도가 10% 빨라진다.",
 		},
 	]

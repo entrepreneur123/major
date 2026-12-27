@@ -63,6 +63,8 @@ static func paint(ci: CanvasItem, job: StringName, r: float, k: float, col: Colo
 	var fit := TAU * r / float(n) / float(row.gap)            # so that the last one ends where the first begins
 	var marks: Array = row.marks
 	for i in n:
+		if posmod(i * 5 + 2, 7) < 2:
+			continue                                  # uneven holes: it must never read as a ring (rings are enemy warnings)
 		var a := TAU * float(i) / float(n)
 		var side := -1.0 if i % 2 == 1 and row.has("lot") else 1.0
 		for j in marks.size():

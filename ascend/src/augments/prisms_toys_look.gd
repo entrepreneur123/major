@@ -427,7 +427,7 @@ static func draw_steps(s: PrismsToys.Steps, acc: Color) -> void:
 
 
 static func _stone(ci: CanvasItem, no: int, f: int, at: Vector2, ax: Vector2, ay: Vector2, acc: Color) -> void:
-	Brush.stamp(ci, A_STONE, f, no % 2, at, -ax if no >= 2 else ax, ay, acc)
+	Brush.stamp(ci, A_STONE, f, no % 2, at, -ax if no >= 2 else ax, ay, Pal.MID if f == 1 else acc)     # (stepped on: grey, nothing coloured stays on the floor)
 	Brush.stamp(ci, A_TALLY, no, 0, at + ay * (0.12 if f == 1 else 0.0), ax * 1.0, ay * 0.86, Pal.LIGHT if f == 1 else Pal.DARK, Brush.FLAT)
 
 

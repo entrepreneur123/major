@@ -70,7 +70,7 @@ const STAT_CARDS: Array[Dictionary] = [
 	{"id": &"def", "name": "방어 강화", "group": "방", "build": "생존", "weight": 10.0, "glyph": "철",
 		"mods": [[&"def", 0.05, 0.08, 0.11]], "lines": ["받는 피해 -{0}%"]},
 	{"id": &"ls", "name": "처치 회복", "group": "방", "build": "생존", "weight": 10.0, "glyph": "흡",
-		"mods": [[&"kill_heal", 0.001, 0.0015, 0.0022]], "lines": ["처치할 때마다 체력 {0}% 회복"]},
+		"mods": [[&"kill_heal", 0.001, 0.0015, 0.0022]], "units": ["hundred"], "lines": ["적 100명을 쓰러뜨릴 때마다 체력 {0}% 회복"]},
 	{"id": &"move", "name": "이동 속도 강화", "group": "유", "build": "기동", "weight": 7.0, "glyph": "풍",
 		"mods": [[&"move", 0.05, 0.07, 0.10]], "lines": ["이동 속도 +{0}%"]},
 	{"id": &"chain", "name": "처치 충전", "group": "유", "build": "스킬", "weight": 8.0, "glyph": "순",
@@ -574,13 +574,13 @@ static func _num(stat: StringName, v: float, unit: String = "") -> String:
 		return ("%.1f" % (1.0 / maxf(v, 0.001))).trim_suffix(".0")
 	if stat == &"kill_cdr" or unit == "n":
 		return ("%.2f" % v).rstrip("0").rstrip(".")
-	return pct(v)
+	return pct(v * 100.0 if unit == "hundred" else v)
 
 
 ## Line `i` of a stat card at a tier, with its numbers filled in.
 static func _line(c: Dictionary, i: int, tier: int) -> String:
 	var mods: Array = c.mods
-	var units: Array = c.get("units", [])      # "n" = a plain number (seconds, hits), "every" = 1 / it; default a percentage
+	var units: Array = c.get("units", [])      # "n" = a plain number (seconds, hits), "every" = 1 / it, "hundred" = the percentage of a hundred of them; default a percentage
 	var s := String(c.lines[i])
 	for k in mods.size():
 		s = s.replace("{%d}" % k, _num(mods[k][0], float(mods[k][1 + tier]), String(units[k]) if k < units.size() else ""))

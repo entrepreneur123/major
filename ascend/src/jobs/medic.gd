@@ -516,7 +516,7 @@ func run_pose(p: Player, out: PackedFloat32Array, phase: float) -> void:
 
 
 func card_lines() -> Array[String]:
-	return ["평타: 두 번 찌르고, 깊게 찔러 독을 넣는다", "특성 응급 치료: 4초 안 맞으면 받은 피해 50% 회복", "스킬 약병 던지기: 터져서 240%, 맞은 적은 약해진다"]
+	return ["평타: 두 번 찌르고, 깊게 찔러 독을 넣는다", "특성 · 응급 치료: 4초 안 맞으면 받은 피해 50% 회복", "스킬 · 약병 던지기: 터져서 240%, 맞은 적은 약해진다"]
 
 
 func awaken_lines() -> Array[String]:
@@ -970,7 +970,7 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"shove", "name": "치료하고 밀치기", "group": "유", "build": "특성", "rarity": Rarity.RARE,
 			"desc": "치료가 되는 순간 주변 적을 밀어낸다",
-			"detail": "응급 치료가 될 때 130 거리 안의 적을 120만큼 민다. 정예는 절반, 보스는 안 밀린다.",
+			"detail": "응급 치료가 될 때 가까운 적을 밀어낸다. 정예는 절반만 밀리고, 보스는 안 밀린다.",
 		},
 		{
 			"id": &"hurry", "name": "급한 손", "group": "공", "build": "특성", "rarity": Rarity.RARE,
@@ -980,7 +980,7 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"spread", "name": "옮는 독", "group": "공", "build": "평타", "rarity": Rarity.RARE,
 			"desc": "중독된 적이 죽으면 독이 옮겨 간다",
-			"detail": "독에 걸린 적이 쓰러지면 260 거리 안의 가장 가까운 적이 4초 동안 독에 걸린다.",
+			"detail": "독에 걸린 적이 쓰러지면 근처의 가장 가까운 적이 4초 동안 독에 걸린다.",
 		},
 		{
 			"id": &"last", "name": "오래가는 독", "group": "공", "build": "평타", "rarity": Rarity.RARE,

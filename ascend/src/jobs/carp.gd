@@ -612,7 +612,7 @@ func run_pose(p: Player, out: PackedFloat32Array, phase: float) -> void:
 
 
 func card_lines() -> Array[String]:
-	return ["평타: 세 번째에 못을 박아 0.4초 기절시킨다", "특성 고쳐 쓰기: 발사대 곁에서 치면 오래 버틴다", "스킬 못 발사대: 9초 동안 못을 쏜다. 한 발 35%"]
+	return ["평타: 세 번째에 못을 박아 0.4초 기절시킨다", "특성 · 고쳐 쓰기: 발사대 곁에서 치면 오래 버틴다", "스킬 · 못 발사대: 9초 동안 못을 쏜다. 한 발 35%"]
 
 
 func awaken_lines() -> Array[String]:
@@ -963,7 +963,7 @@ func traits() -> Array[Dictionary]:
 			"detail": "발사대가 쏜 못이 적을 뚫고 나가 뒤에 있는 적 하나를 더 맞힌다.",
 		},
 		{
-			"id": &"burst", "name": "와르르", "group": "공", "build": "스킬", "rarity": Rarity.RARE,
+			"id": &"burst", "name": "무너지며 터지기", "group": "공", "build": "스킬", "rarity": Rarity.RARE,
 			"desc": "시간이 다 된 발사대가 터진다. 150%",
 			"detail": "발사대가 시간이 다 되어 무너질 때 판자가 튀어 주변 적에게 피해 150%를 준다.",
 		},
@@ -1051,8 +1051,8 @@ func legacies() -> Array[Dictionary]:
 			"apply": func(p: Player) -> void: _legacy(p, &"fan"),
 		},
 		{
-			"id": &"gun", "kind": "skill", "name": "못 발사대", "desc": "6초 동안 못을 쏜다. 한 발 35%",
-			"detail": "못 발사대를 세워 0.5초마다 가까운 적에게 못을 쏜다. 한 발 35%, 쿨 14초.",
+			"id": &"gun", "kind": "skill", "name": "못 발사대", "desc": "6초 동안 못을 쏜다. 한 발 35%, 쿨 14초",
+			"detail": "못 발사대를 세워 0.5초마다 가까운 적에게 못을 쏜다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"gun"),
 		},
 	]

@@ -463,9 +463,9 @@ static func _star(p: Player) -> void:
 		if s.done != 1 or p.dead:
 			return
 		var t := G.t - float(s.at)
-		var to := Vector2(-float(p.facing) * 27.0, -92.0)
+		var to := Vector2(-float(p.facing) * 27.0, -92.0) * p.big
 		var k := minf(t / 0.3, 1.0)
-		var at := Vector2(-float(p.facing) * 27.0 * k, -92.0 - PerksToys._arc(k, 46.0) + 3.0 * sin(t * 4.0))
+		var at := Vector2(to.x * k, to.y - PerksToys._arc(k, 46.0) + 3.0 * sin(t * 4.0))
 		if k >= 1.0:
 			at = to + Vector2(2.0 * sin(t * 2.3), 3.0 * sin(t * 4.0))
 		Brush.put(ci, A_STAR, 2 if fposmod(t, 2.4) < 0.1 else int(t * 4.0) % 2, 0, at, Vector2.RIGHT, 10.5 + 7.0 * (1.0 - k), Pal.LIGHT, Brush.GOLD), OWNER)
@@ -872,7 +872,7 @@ static func _giftbox(p: Player) -> void:
 			return
 		var t := G.t - float(s.at)
 		var col := tone(p)
-		var home := Vector2(0.0, -138.0 + 2.5 * sin(t * 3.6))
+		var home := Vector2(0.0, -138.0 * p.big + 2.5 * sin(t * 3.6))
 		var r := 18.0
 		var at := home
 		var sq := Vector2.ONE
@@ -955,7 +955,7 @@ static func _ouch(p: Player) -> void:
 		if float(s.t) < 0.0 or p.dead:
 			return
 		var h := p.j.p[Rig.J_HEAD]
-		Brush.put(ci, A_TEARS, int(G.t * 13.0) % 3, 0, Vector2(h.x * float(p.facing), h.y), Vector2.RIGHT, 27.0, tone(p)), OWNER)
+		Brush.put(ci, A_TEARS, int(G.t * 13.0) % 3, 0, Vector2(h.x * float(p.facing), h.y) * p.big, Vector2.RIGHT, 27.0 * p.big, tone(p)), OWNER)
 
 
 # --- 하나 둘 셋: he counts his skills ------------------------------------------------------------------------------------------
@@ -999,7 +999,7 @@ static func _three(p: Player) -> void:
 			var k := 1.0
 			if i == n - 1 and t < 0.16:
 				k = 1.0 + 1.1 * (1.0 - t / 0.16)
-			var at := Vector2(26.0 + 11.0 * float(i), -122.0)
+			var at := Vector2(26.0 + 11.0 * float(i), -122.0) * p.big
 			if n == 2:
 				at += Vector2(sin(G.t * 31.0 + float(i) * 2.0), cos(G.t * 27.0)) * 0.7      # the next one is it
 			Brush.put(ci, A_TALLY, i, int(G.t * 4.0) % 2, at, Vector2.RIGHT, 16.0 * k, tone(p)), OWNER)

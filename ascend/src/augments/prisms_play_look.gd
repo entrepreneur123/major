@@ -88,7 +88,7 @@ static func fx_die(p: Player, n: int) -> void:
 	G.fx.custom(func(ci: CanvasItem, u: float) -> void:
 		var t := u * life
 		var v := minf(1.0, t / PrismsPlay.DICE_ROLL)
-		var c := p.position + Vector2(-26.0 * turn * (1.0 - v), -128.0 - p.z - 46.0 * sin(v * PI))
+		var c := p.position + Vector2(-26.0 * turn * (1.0 - v), -166.0 * p.big - p.z - 40.0 * sin(v * PI))
 		var k := 28.0 * minf(1.0, 0.4 + t / 0.08)
 		if v < 1.0:
 			Brush.put(ci, B_DIE, 6 + int(t * 22.0 + n) % 4, 0, c, Vector2.from_angle(turn * (1.0 - v) * 5.0), k, acc)

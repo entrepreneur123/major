@@ -356,7 +356,7 @@ func _init() -> void:
 	name = "마술사"
 	title = "카드와 모자"
 	tags = "원거리 / 그때그때 다름"
-	tagline = "무슨 카드가 나올지 모른다. 모자 속도 모른다."
+	tagline = "카드를 던진다. 모자에서 무엇이 나올지는 모른다."
 	glyph = "마"
 	base_stats = {"max_hp": 88.0, "atk": 9.5, "aspd": 1.0, "move": 252.0, "def": 0.0, "crit": 0.05, "crit_dmg": 1.5}
 	skill_label = "모자 마술"
@@ -554,7 +554,7 @@ static func _toe_leg(out: PackedFloat32Array, front: bool, ph: float, hip: float
 
 
 func card_lines() -> Array[String]:
-	return ["평타: 카드를 던진다. 세 번째는 세 장", "특성 카드 뽑기: 카드 무늬마다 효과가 다르다", "스킬 모자 마술: 비둘기, 토끼, 폭죽 중 하나"]
+	return ["평타: 카드를 던진다. 세 번째는 세 장", "특성 · 카드 뽑기: 카드 무늬마다 효과가 다르다", "스킬 · 모자 마술: 비둘기, 토끼, 폭죽 중 하나"]
 
 
 func awaken_lines() -> Array[String]:
@@ -1098,8 +1098,8 @@ func legacies() -> Array[Dictionary]:
 			"apply": func(p: Player) -> void: _legacy(p, &"card"),
 		},
 		{
-			"id": &"rabbit", "kind": "skill", "name": "토끼 꺼내기", "desc": "큰 토끼가 적 위로 떨어진다. 260%",
-			"detail": "적이 가장 많은 곳에 떨어져 피해 260%를 주고 0.6초 멈춘다. 정예와 보스는 더 짧다. 쿨 12초.",
+			"id": &"rabbit", "kind": "skill", "name": "토끼 꺼내기", "desc": "큰 토끼가 적 위로 떨어진다. 260%, 쿨 12초",
+			"detail": "적이 가장 많은 곳에 떨어져 피해 260%를 주고 0.6초 멈춘다. 정예와 보스는 더 짧다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"rabbit"),
 		},
 	]

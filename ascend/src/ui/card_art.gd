@@ -119,7 +119,7 @@ static func draw(ci: CanvasItem, r: Rect2, card: Dictionary, _selected: bool = f
 	var job_id: StringName = card.get("job_id", &"")
 	var side := minf(r.size.x, r.size.y)
 	if (kind == "job" or kind == "awaken") and job_id != &"" and JobDB.exists(job_id):
-		var s := side / 150.0
+		var s := side / (165.0 if kind == "awaken" else 150.0)       # (an awakened hat is taller)
 		figure(ci, job_id, Vector2(r.get_center().x - 4.0 * s, r.end.y - side * 0.12), s, t, kind == "awaken")
 		return
 	if (kind == "legacy" or kind == "trait") and job_id != &"":

@@ -275,6 +275,8 @@ func _draw() -> void:
 		var over := _note if _note != "" else _saved
 		if over != "" and _saved_fits and t >= _b_go.born:
 			UiKit.text(self, _saved_at.x, _saved_at.y, over, UiKit.T_CAP, UiKit.TEXT2, false, UiKit.C)
+		if _saved != "" and not _saved_fits:       # a short screen: whose run it is stands under the name
+			UiKit.text(self, _name_at.x, _name_at.y + _name_fs + 20.0 + (UiKit.T_CAP * 1.5 if _best != "" else 0.0), _saved, UiKit.T_CAP, UiKit.TEXT2, false, UiKit.C)
 		if _note != "" and not _saved_fits:
 			UiKit.text(self, _pitch_at.x, _pitch_at.y, _note, UiKit.T_CAP, UiKit.TEXT2, false, UiKit.C)
 		elif t >= _b_modes[0].born:

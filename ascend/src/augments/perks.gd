@@ -83,7 +83,7 @@ const CARDS: Array[Dictionary] = [
 	{"id": &"ranged", "name": "원거리 적 잡기", "group": "공", "build": "", "weight": 4.0, "glyph": "원",
 		"mods": [[&"fx_ranged", 0.28, 0.40, 0.56]], "lines": ["멀리서 공격하는 적에게 피해 +{0}%"], "perk": &"ranged"},
 	{"id": &"wall", "name": "벽에 몰아 치기", "group": "공", "build": "", "weight": 8.0, "glyph": "벽",
-		"mods": [[&"fx_wall", 0.13, 0.19, 0.27]], "lines": ["화면 끝 가까이 있는 적에게 피해 +{0}%"], "perk": &"wall"},
+		"mods": [[&"fx_wall", 0.13, 0.19, 0.27]], "lines": ["벽 가까이 있는 적에게 피해 +{0}%"], "perk": &"wall"},
 	{"id": &"mark", "name": "특성 이어 치기", "group": "공", "build": "특성", "weight": 8.0, "glyph": "이", "needs": "proc",
 		"mods": [[&"fx_mark", 0.20, 0.30, 0.42]], "lines": ["특성에 맞은 적에게 3초 동안 피해 +{0}%"], "perk": &"mark"},
 	# --- when he hits ---
@@ -172,7 +172,7 @@ const CARDS: Array[Dictionary] = [
 	{"id": &"pebble", "name": "돌멩이 줍기", "group": "공", "build": "평타", "weight": 12.0, "glyph": "돌",
 		"mods": [[&"fx_pebble", 0.40, 0.55, 0.80]], "lines": ["평타와 함께 돌멩이를 던져 두 번 맞힌다. 피해 {0}%씩. 주우면 바로 또 던진다"], "perk": &"pebble"},
 	{"id": &"giftbox", "name": "깜짝 상자", "group": "유", "build": "", "weight": 12.0, "glyph": "깜",
-		"mods": [[&"fx_giftbox", 0.16, 0.24, 0.34]], "lines": ["라운드마다 깜짝 상자! 10초 동안 이동, 공격 속도, 피해, 방어 중 하나 +{0}%"], "perk": &"giftbox"},
+		"mods": [[&"fx_giftbox", 0.16, 0.24, 0.34]], "lines": ["라운드마다 깜짝 상자! 10초 동안 이동 속도, 공격 속도, 피해, 방어 중 하나 +{0}%"], "perk": &"giftbox"},
 	{"id": &"ouch", "name": "엄살", "group": "방", "build": "생존", "weight": 12.0, "glyph": "엄",
 		"mods": [[&"fx_ouch", 1.0, 1.4, 1.8]], "units": ["n"], "lines": ["맞으면 엄살을 부린다. 가까운 적이 {0}초 동안 멍하니 쳐다본다 (5초마다)"], "perk": &"ouch"},
 	{"id": &"three", "name": "하나 둘 셋", "group": "공", "build": "스킬", "weight": 6.0, "glyph": "셋", "needs": "skill",

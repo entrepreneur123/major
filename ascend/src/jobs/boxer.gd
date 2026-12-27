@@ -528,7 +528,7 @@ func _win_up(p: Player) -> void:
 
 
 func card_lines() -> Array[String]:
-	return ["평타: 두 번 치고, 낮게 치고, 올려친다", "특성 연속 주먹: 맞힐 때마다 공속 +3%", "스킬 주먹 소나기: 10번 치고 크게 한 방"]
+	return ["평타: 두 번 치고, 낮게 치고, 올려친다", "특성 · 연속 주먹: 맞힐 때마다 공격 속도 +3%", "스킬 · 주먹 소나기: 10번 치고 크게 한 방"]
 
 
 func awaken_lines() -> Array[String]:
@@ -967,7 +967,7 @@ func traits() -> Array[Dictionary]:
 func legacies() -> Array[Dictionary]:
 	return [
 		{
-			"id": &"count", "kind": "trait", "name": "연속 주먹", "desc": "평타를 맞힐 때마다 공속 +2%, 6번까지",
+			"id": &"count", "kind": "trait", "name": "연속 주먹", "desc": "평타를 맞힐 때마다 공격 속도 +2%, 6번까지",
 			"detail": "평타가 맞을 때마다 공격 속도가 2% 빨라진다. 2.5초 동안 못 맞히면 처음으로 돌아간다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"count"),
 		},

@@ -561,7 +561,7 @@ func _free_hand(out: PackedFloat32Array) -> void:
 
 
 func card_lines() -> Array[String]:
-	return ["평타: 원반이 나갔다가 손으로 돌아온다", "특성 강아지: 0.8초마다 35%, 물린 적 15% 느려짐", "스킬 모두 달려: 강아지 여섯이 지나간다 280%"]
+	return ["평타: 원반이 나갔다가 손으로 돌아온다", "특성 · 강아지: 0.8초마다 35%, 물린 적 15% 느려짐", "스킬 · 모두 달려: 강아지 여섯이 지나간다 280%"]
 
 
 func awaken_lines() -> Array[String]:
@@ -1060,7 +1060,7 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"refund", "name": "많이 넘어뜨리기", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
 			"desc": "넘어뜨린 적마다 스킬 쿨 -0.5초",
-			"detail": "모두 달려로 적을 넘어뜨릴 때마다 남은 쿨이 0.5초 준다. 한 번에 3초까지.",
+			"detail": "모두 달려로 적을 넘어뜨릴 때마다 남은 쿨타임이 0.5초 줄어든다. 한 번에 3초까지.",
 		},
 		{
 			"id": &"weak", "name": "겁먹은 적", "group": "방", "build": "생존", "rarity": Rarity.RARE,

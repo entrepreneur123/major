@@ -523,7 +523,7 @@ static func _level(out: PackedFloat32Array) -> void:
 
 
 func card_lines() -> Array[String]:
-	return ["평타: 두 번 베고 방패로 쳐서 기절시킨다", "특성 방패 막기: 6초마다 공격 한 번을 막는다", "스킬 크게 베기: 방패를 들었다가 넓게 360%"]
+	return ["평타: 두 번 베고 방패로 쳐서 기절시킨다", "특성 · 방패 막기: 6초마다 공격 한 번을 막는다", "스킬 · 크게 베기: 방패를 들었다가 넓게 360%"]
 
 
 func awaken_lines() -> Array[String]:

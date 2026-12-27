@@ -403,7 +403,7 @@ func equip(p: Player) -> void:
 
 
 func card_lines() -> Array[String]:
-	return ["표식 3개면 터진다. 치명타는 2개씩 새긴다", "네 번째 평타는 뚫고 지나가고 다음은 치명타", "스킬 그림자 베기: 여섯 번 베고 모두 터뜨린다"]
+	return ["표식 3개면 터진다. 치명타는 2개씩 새긴다", "네 번째 평타는 뚫고 지나가고 다음은 치명타", "스킬 · 그림자 베기: 여섯 번 베고 모두 터뜨린다"]
 
 
 func awaken_lines() -> Array[String]:
@@ -1053,12 +1053,12 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"relay", "name": "뚫고 또 뚫기", "group": "유", "build": "평타", "rarity": Rarity.EPIC,
 			"desc": "뚫어서 쓰러뜨리면 바로 또 뚫는다",
-			"detail": "네 번째 평타로 적을 쓰러뜨리면 다음 평타도 뚫고 지나간다. 200 거리 안의 적까지.",
+			"detail": "네 번째 평타로 적을 쓰러뜨리면, 가까이에 적이 있을 때 다음 평타도 뚫고 지나간다.",
 		},
 		{
 			"id": &"star", "name": "표창", "group": "공", "build": "기동", "rarity": Rarity.RARE,
 			"desc": "칼이 안 닿는 적에게 표창을 던진다",
-			"detail": "칼이 안 닿을 때 0.5초마다 380 거리 안의 적에게 공격력 50%. 표식도 1개 새긴다.",
+			"detail": "칼이 안 닿을 때 0.5초마다 근처의 적에게 공격력 50%. 표식도 1개 새긴다.",
 		},
 		{
 			"id": &"recharge", "name": "베고 바로 채우기", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
@@ -1068,7 +1068,7 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"smoke", "name": "연막", "group": "방", "build": "생존", "rarity": Rarity.RARE,
 			"desc": "맞으면 연막으로 적을 1초 멈춘다",
-			"detail": "120 거리 안의 적이 1초(보스 0.3초) 기절, 1.5초 안의 다음 평타는 치명타. 5초에 한 번.",
+			"detail": "가까운 적이 1초(보스 0.3초) 기절, 1.5초 안의 다음 평타는 치명타. 5초에 한 번.",
 		},
 		{
 			"id": &"mend", "name": "표식 회복", "group": "방", "build": "특성", "rarity": Rarity.RARE,

@@ -624,7 +624,7 @@ func _take(out: PackedFloat32Array) -> void:
 
 
 func card_lines() -> Array[String]:
-	return ["평타: 타이어로 두 번 치고 한 번 굴린다", "특성 속도 붙이기: 달릴수록 빠르고 세진다", "스킬 자동차 돌진: 차로 들이받아 300%"]
+	return ["평타: 타이어로 두 번 치고 한 번 굴린다", "특성 · 속도 붙이기: 달릴수록 빠르고 세진다", "스킬 · 자동차 돌진: 차로 들이받아 300%"]
 
 
 func awaken_lines() -> Array[String]:
@@ -1197,7 +1197,7 @@ func traits() -> Array[Dictionary]:
 			"detail": "가장 높은 기어일 때 타이어를 휘두르는 평타 두 번이 15% 더 멀리 닿는다.",
 		},
 		{
-			"id": &"refund", "name": "많이 치기", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
+			"id": &"refund", "name": "여럿 치면 충전", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
 			"desc": "차로 4명을 칠 때마다 스킬 쿨 -1초",
 			"detail": "자동차 돌진으로 적을 4명 칠 때마다 남은 쿨타임이 1초 줄어든다.",
 		},

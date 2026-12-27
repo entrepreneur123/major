@@ -599,7 +599,7 @@ func run_pose(p: Player, out: PackedFloat32Array, phase: float) -> void:
 
 
 func card_lines() -> Array[String]:
-	return ["평타: 찍고, 넓게 휘두르고, 땅을 내려친다", "특성 처형: 체력 15% 이하면 쓰러지고 다음 평타 +30%", "스킬 내려찍기: 둥글게 380%, 처형하면 4초 빨리 찬다"]
+	return ["평타: 찍고, 넓게 휘두르고, 땅을 내려친다", "특성 · 처형: 체력 15% 이하면 쓰러지고 다음 평타 +30%", "스킬 · 내려찍기: 둥글게 380%, 처형하면 4초 빨리 찬다"]
 
 
 func awaken_lines() -> Array[String]:
@@ -924,7 +924,7 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"ring", "name": "퍼지는 도끼질", "group": "공", "build": "폭발", "rarity": Rarity.RARE,
 			"desc": "처형하면 둘레의 적도 60% 피해",
-			"detail": "처형당한 적의 둘레 95 안에 있는 적이 모두 피해 60%를 받는다.",
+			"detail": "처형당한 적 바로 옆의 적이 모두 피해 60%를 받는다.",
 		},
 		{
 			"id": &"elite", "name": "정예도 처형", "group": "공", "build": "강적", "rarity": Rarity.RARE,
@@ -932,7 +932,7 @@ func traits() -> Array[Dictionary]:
 			"detail": "평타나 스킬에 맞고 체력이 8% 이하로 남은 정예도 처형한다. 보스는 안 된다.",
 		},
 		{
-			"id": &"rush", "name": "다음 적에게", "group": "유", "build": "속도", "rarity": Rarity.RARE,
+			"id": &"rush", "name": "처형하고 달리기", "group": "유", "build": "속도", "rarity": Rarity.RARE,
 			"desc": "처형하면 이동 속도 +20%",
 			"detail": "적을 처형하면 1.5초 동안 이동 속도가 20% 빨라진다. 다시 처형하면 이어진다.",
 		},
@@ -965,12 +965,12 @@ func legacies() -> Array[Dictionary]:
 		},
 		{
 			"id": &"fall", "kind": "basic", "name": "떨어지는 도끼", "desc": "평타 4번마다 도끼가 찍는다. 90%",
-			"detail": "네 번째 평타마다 앞에 큰 도끼가 떨어져 둘레 66 안의 적에게 피해 90%를 준다.",
+			"detail": "네 번째 평타마다 앞에 큰 도끼가 떨어져 그 둘레의 적에게 피해 90%를 준다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"fall"),
 		},
 		{
 			"id": &"slam", "kind": "skill", "name": "내려찍기", "desc": "뛰어올라 둥글게 찍는다. 280%, 쿨 12초",
-			"detail": "가까운 무리에게 뛰어가 큰 도끼로 찍어 둘레 115 안에 피해 280%를 준다.",
+			"detail": "가까운 무리에게 뛰어가 큰 도끼로 찍어 둘레에 피해 280%를 준다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"slam"),
 		},
 	]

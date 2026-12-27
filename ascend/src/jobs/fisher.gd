@@ -350,7 +350,7 @@ func _init() -> void:
 	id = &"fisher"
 	name = "낚시꾼"
 	title = "뭐든 낚는 사람"
-	tags = "중간 거리 / 끌어오기 / 쉬움"
+	tags = "중거리 / 끌어오기 / 쉬움"
 	tagline = "적을 낚아서 끌어오고, 큰 물고기로 내리친다."
 	glyph = "낚"
 	base_stats = {"max_hp": 138.0, "atk": 10.5, "aspd": 0.95, "move": 252.0, "def": 0.20, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
@@ -511,7 +511,7 @@ static func _on(out: PackedFloat32Array) -> void:
 
 
 func card_lines() -> Array[String]:
-	return ["평타: 바늘로 걸어 끌어오고, 들었다 놓는다", "특성 큰 물고기: 평타 6번째마다 260%", "스킬 그물: 280%를 주고 한데 모아 묶는다"]
+	return ["평타: 바늘로 걸어 끌어오고, 들었다 놓는다", "특성 · 큰 물고기: 평타 6번째마다 260%", "스킬 · 그물: 280%를 주고 한데 모아 묶는다"]
 
 
 func awaken_lines() -> Array[String]:

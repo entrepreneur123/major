@@ -548,7 +548,7 @@ static func _level(out: PackedFloat32Array) -> void:
 
 
 func card_lines() -> Array[String]:
-	return ["평타: 커서를 쏜다. 세 번째는 두 번 누르기", "특성 바이러스: 하나당 피해 +4%, 죽으면 옮는다", "스킬 강제 종료: 감염된 적을 모두 멈춘다"]
+	return ["평타: 커서를 쏜다. 세 번째는 두 번 누르기", "특성 · 바이러스: 하나당 피해 +4%, 죽으면 옮는다", "스킬 · 강제 종료: 감염된 적을 모두 멈춘다"]
 
 
 func awaken_lines() -> Array[String]:
@@ -1002,8 +1002,8 @@ func traits() -> Array[Dictionary]:
 			"desc": "두 번 누르기가 바이러스를 2개씩 심는다", "detail": "세 번째 평타의 커서 둘과 창이 바이러스를 하나가 아니라 2개씩 심는다."},
 		{"id": &"weak", "name": "힘 빠진 적", "group": "방", "build": "생존", "rarity": Rarity.RARE,
 			"desc": "감염된 적이 주는 피해가 12% 준다", "detail": "바이러스가 하나라도 있는 적은 공격할 때 피해를 12% 덜 준다."},
-		{"id": &"haste", "name": "옮을 때마다", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "바이러스가 옮을 때마다 스킬 쿨 -0.3초", "detail": "쓰러진 적의 바이러스가 한 명에게 옮을 때마다 남은 쿨이 0.3초 준다."},
+		{"id": &"haste", "name": "옮으면 충전", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
+			"desc": "바이러스가 옮을 때마다 스킬 쿨 -0.3초", "detail": "쓰러진 적의 바이러스가 한 명에게 옮을 때마다 남은 쿨타임이 0.3초 줄어든다."},
 		{"id": &"bounce", "name": "튕기는 커서", "group": "공", "build": "평타", "rarity": Rarity.RARE,
 			"desc": "첫 번째 커서가 옆 적에게 튕긴다", "detail": "첫 번째 평타의 커서가 가까운 적에게 한 번 더 간다. 피해는 절반이다."},
 		{"id": &"run", "name": "끄고 달리기", "group": "유", "build": "기동", "rarity": Rarity.RARE,
@@ -1289,6 +1289,8 @@ func _draw_wins(ci: CanvasItem) -> void:
 			var n := int((G.t - _w_snap[i]) * 28.0)
 			k = 0.84 if n <= 0 else (1.07 if n == 1 else 1.0)
 			turn = 0.16 if n <= 0 else (-0.08 if n == 1 else 0.0)
+			if n > 4:
+				r *= 0.68                                  # shut: they get small, so that a crowd does not turn into a heap of corners
 		var out := (G.t - _w_end[i]) / WIN_OUT
 		if out > 0.0:
 			var n := mini(int(out * 3.0), 2)

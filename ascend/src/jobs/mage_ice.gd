@@ -491,7 +491,7 @@ func _fx_shatter(at: Vector2, r: float) -> void:
 		_sh_n = 0
 	_sh_n += 1
 	fx.play(A_SHATTER, at + Vector2(0.0, -26.0), _way(_sh_n % 2 == 0), r * (0.92 if _sh_n <= 3 else 0.55), 0.22 if _sh_n <= 3 else 0.14,
-		{"col": Pal.MAGE_ICE, "flip": _sh_n % 2 == 0, "from": 0 if _sh_n <= 3 else 1})
+		{"col": Pal.MAGE_ICE, "flip": _sh_n % 2 == 0, "from": 1})
 	if _sh_n > 3:
 		return
 	fx.shake(0.16)

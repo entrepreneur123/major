@@ -77,8 +77,8 @@ func setup(res: Dictionary) -> void:
 	_time = Mx.fmt_time(float(res.get("time", 0.0)))
 	_kills = str(int(res.get("kills", 0)))
 	_record = bool(res.get("new_record", false))
-	_b_title = add_button(&"title", "타이틀")
-	_b_retry = add_button(&"retry", "다시", UiKit.Btn.SOLID)
+	_b_title = add_button(&"title", "홈으로")
+	_b_retry = add_button(&"retry", "다시 하기", UiKit.Btn.SOLID)
 	_b_title.born = 0.2
 	_b_retry.born = 0.2
 	_read_build()

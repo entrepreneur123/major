@@ -85,7 +85,8 @@ static func snapshot(p: Player, stats: Stats = null, job: Job = null, hp: float 
 	if hp < 0.0:
 		hp = p.hp
 	var d := {}
-	d[&"hp"] = "%d / %d" % [int(ceil(clampf(hp, 0.0, mx))), int(round(mx))]
+	var top := int(round(mx))
+	d[&"hp"] = "%d / %d" % [mini(int(ceil(clampf(hp, 0.0, mx))), top), top]
 	d[&"atk"] = "%.1f" % stats.get_stat(&"atk")
 	d[&"aspd"] = "×%.2f" % stats.get_stat(&"aspd")
 	d[&"area"] = "×%.2f" % stats.get_stat(&"area")
@@ -166,6 +167,8 @@ static func _total_lines(c: Dictionary, p: Player) -> Array[String]:
 				s = s.replace("{%d}" % k, _num(1.0 / maxf(g, 0.001)))
 				continue
 			var plain := stat == &"kill_cdr" or (k < units.size() and String(units[k]) == "n")
+			if k < units.size() and String(units[k]) == "hundred":
+				g *= 100.0
 			s = s.replace("{%d}" % k, _num(g if plain else g * 100.0))
 		out.append(s)
 	return out
@@ -568,7 +571,7 @@ class Block:
 		if _rows_owned <= 0:
 			return 0 if _pill.size.x > 0.0 and _pill.grow(16.0).has_point(pos) else -1
 		for i in _tiles.size():
-			var r := _tiles[i].grow(TILE_GAP * 0.5)
+			var r := _tiles[i].grow_individual(TILE_GAP * 0.5, 14.0, TILE_GAP * 0.5, 14.0)
 			if named:
 				r = Rect2(r.get_center().x - CELL_W * 0.5, r.position.y, CELL_W, r.size.y + NAME_H)
 			if r.has_point(pos):
