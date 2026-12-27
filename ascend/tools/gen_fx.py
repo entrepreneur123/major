@@ -19,7 +19,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path[:0] = [os.path.join(HERE, "fx"), os.path.join(HERE, "fx", "jobs")]
 K = 0.75                                           # kept at this share of the size it is drawn at (the shader pulls the edge tight again)
-SHARED = ("base", "toys")
+SHARED = ("base", "toys", "prisms")
 GAP = 6                                            # empty px round every drawing: the small mip levels must not mix neighbours
 IMPORT = """[remap]
 

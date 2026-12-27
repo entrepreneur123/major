@@ -414,7 +414,7 @@ static func _nova(p: Player, radius: float, mult: float, stun: float, knock: flo
 		var w := p.world
 		var c := p.position
 		var r := radius * p.area()
-		PrismLook.fx_nova(p, c, r)
+		PrismLook.fx_nova(p, c, r, tag)
 		var near := w.enemies_in_circle(c, r)
 		if near.is_empty():
 			return

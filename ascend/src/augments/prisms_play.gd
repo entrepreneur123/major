@@ -308,7 +308,7 @@ static func _boom_strike(b: Boomer) -> void:
 		h.melee = false
 		h.origin = b.position
 		h.with_dir((b.dir if not b.back else -b.dir))
-		PrismLook.fx_peck(p, e, h.dir)
+		PlayLook.fx_boom_hit(p, e, h.dir)
 		p.world.hit_one(e, h)
 
 
