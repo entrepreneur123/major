@@ -1441,7 +1441,7 @@ func draw_ground(ci: CanvasItem) -> void:
 			var born := e.spawn_mark()
 			if born > 0.0:
 				var mr := e.radius * e.draw_scale * 1.15 * born
-				Ink.ellipse(ci, e.position, mr, mr * 0.38, Pal.COURT_MID)
+				Brush.shade(ci, e.position, mr, mr * 0.38, Pal.COURT_MID)
 	for o in orbs:
 		_draw_orb(ci, o)
 
@@ -1464,7 +1464,7 @@ func _air_mark(ci: CanvasItem, at: Vector2, body_r: float, h: float) -> void:
 		return
 	var k := clampf(1.0 - h / 240.0, 0.4, 1.0) * clampf(h / 8.0, 0.0, 1.0)
 	var r := body_r * 1.05 * k
-	Ink.ellipse(ci, at, r, r * 0.38, Pal.TRACK)
+	Brush.shade(ci, at, r, r * 0.38, Pal.TRACK)
 
 
 ## A shockwave: the leading edge is the line that hurts; the band behind it is where it has been.
@@ -1476,7 +1476,9 @@ func _draw_ring(ci: CanvasItem, ring: Dictionary) -> void:
 	Telegraph.paint_ring(ci, ring.pos, r, float(ring.width), fade)
 
 
-## Pickups: one small flat dot (heal = Pal.HEAL; an orb tagged "kind": &"gold" = Pal.GOLD with an ink
+static var A_HEAL := Brush.art(&"base", &"heal")
+
+## Pickups: a small green heart that will not keep still (heal = Pal.HEAL; an orb tagged "kind": &"gold" = Pal.GOLD with an ink
 ## edge). It blinks in its last seconds on the ground.
 func _draw_orb(ci: CanvasItem, o: Dictionary) -> void:
 	var age: float = o.t
@@ -1489,4 +1491,5 @@ func _draw_orb(ci: CanvasItem, o: Dictionary) -> void:
 		Ink.disc(ci, p, r + 2.0, Pal.DARK)
 		Ink.disc(ci, p, r, Pal.GOLD)
 	else:
-		Ink.disc(ci, p, r, Pal.HEAL)
+		var d := Vector2.from_angle(sin(age * 2.6) * 0.16) * r * 0.95
+		Brush.stamp(ci, A_HEAL, int(age * 7.0) % 3, 0, p, d, Vector2(-d.y, d.x), Pal.HEAL)

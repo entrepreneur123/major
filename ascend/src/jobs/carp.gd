@@ -427,6 +427,7 @@ var _look_awake: bool = false
 
 # his launchers, oldest first (freed by the world with the rest of a stage: see _prune), and the nails in the air
 var _guns: Array = []
+var _made: int = 0                         # how many he has built: each is made of something else
 var _nails: Node2D = null
 var _guard_until: float = -1.0
 var _put := PackedFloat32Array([0, 0, 0, 0, 0, 0, 0, 0])      # a resumed run: x, y, seconds given, seconds left of each
@@ -684,6 +685,8 @@ func _place(p: Player, at: Vector2, side: float) -> Node2D:
 	g.every = GUN_EVERY
 	g.hurry = HURRY
 	g.by_itself = _is_leg
+	g.make = _made % 3
+	_made += 1
 	g.on_blow = _on_blow
 	g.on_shoot = _on_shoot
 	g.on_end = _on_gun_end
@@ -1335,7 +1338,7 @@ func _fx_nailed(who: Enemy, sec: float) -> void:
 
 
 func _fx_blow(me: Node2D, i: int) -> void:
-	var at := me.position + Vector2(0.0, [-34.0, -66.0, -66.0][i])
+	var at := me.position + Vector2(0.0, [-34.0, -56.0, -68.0][i])
 	Sfx.play(&"keg_kick", 0.8, [1.0, 1.15, 0.85][i])
 	Sfx.play(&"hit_medium", 0.45, [1.2, 1.35, 1.0][i])
 	G.haptic(1)

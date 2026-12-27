@@ -1283,6 +1283,8 @@ func draw_accessory(ci: CanvasItem, j: Rig.Joints) -> void:
 static var A_SWING := Brush.art(&"cook", &"swing")
 static var A_CLANG := Brush.art(&"cook", &"clang")
 static var A_SPLASH := Brush.art(&"cook", &"splash")
+static var A_BIG := Brush.art(&"cook", &"bigpan")
+static var A_HANDLE := Brush.art(&"cook", &"bighandle")
 static var A_HISS := Brush.art(&"cook", &"hiss")
 static var A_LIFT := Brush.art(&"cook", &"lift")
 
@@ -1385,9 +1387,16 @@ func _paint_big(ci: CanvasItem, p: Player, u: float, i: int, toss: bool) -> void
 	var small := Look.centre(h, d, 1.0, awake)
 	var big := _big_at(p) - Vector2(0.0, lift)
 	var r := lerpf(Look.R_WOK if awake else Look.R_PAN, (BIG_R_AWAKE if awake else BIG_R) * minf(p.area(), 1.4), k)
-	var level := Vector2(float(p.facing), 0.0)
-	Look.plate(ci, h - d * 6.0, small.lerp(big, k), level, r * (1.0 + (0.07 if u >= 0.0 and u < 2.0 else 0.0)), 63.0 * float(p.facing), 1.0 if _warm >= 1.0 else 0.0, awake,
-		lerpf(4.4, 9.0, k), 2.0)
+	# the blow goes through the iron: it is pressed flat, springs back and rocks itself out
+	var ring := exp(-maxf(u, 0.0) * 0.34) if u >= 0.0 else 0.0
+	r *= 1.0 + 0.09 * ring * cos(u * 1.5)
+	var c := small.lerp(big, k)
+	var ax := Vector2.from_angle(0.09 * ring * sin(u * 1.5)) * r
+	var ay := Vector2(-ax.y, ax.x) * (1.0 - 0.16 * ring * cos(u * 1.5))
+	ax *= float(p.facing)
+	var col := Pal.COOK_B if _warm >= 1.0 else Pal.MID
+	Brush.line(ci, A_HANDLE, 0, 0, h - d * 6.0, c - ax * 0.93, lerpf(8.0, 15.0, k), col)
+	Brush.stamp(ci, A_BIG, 1 if u >= 0.0 and u < 3.0 else 0, 1 if awake else 0, c, ax, ay, col)
 
 
 ## The shove: the great pan is the picture and they are what flies out of it; the air goes up under each body.

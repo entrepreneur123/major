@@ -55,7 +55,7 @@ static func fx_blast(p: Player, at: Vector2, r: float) -> void:
 ## The wood whirls as it flies; on the floor the prints of his shoes keep the spot it comes back to.
 static func draw_boomerang(b: PrismsPlay.Boomer, acc: Color) -> void:
 	var k := (0.92 + 0.06 * b.row) * b.p.area()
-	Ink.ellipse(b, Vector2.ZERO, 20.0 * k, 6.0 * k, Pal.a(Pal.DARK, 0.14))
+	Brush.shade(b, Vector2.ZERO, 20.0 * k, 6.0 * k, Pal.a(Pal.DARK, 0.14))
 	var u := b.t / PrismsPlay.BOOM_FLY
 	var r := PrismsPlay.BOOM_CATCH * 0.6 * (1.25 - 0.25 * minf(1.0, u * 4.0))
 	Brush.stamp(b, B_BACK, int(b.t * 5.0) % 2, 0, b.home - b.position, Vector2(r * 0.72, 0.0), Vector2(0.0, r * 0.72), acc)
@@ -122,7 +122,7 @@ static func draw_pig(g: PrismsPlay.Pig, share: float, acc: Color) -> void:
 	if not full:
 		no = (0 if share < 0.45 else 3) + (WALK[int(g.step / (PI * 0.5)) % 4] if g.walk > 0.2 else 1)
 	var k := lerpf(18.0, 25.0, share)
-	Ink.ellipse(g, Vector2.ZERO, 0.85 * k, 0.22 * k, Pal.a(Pal.DARK, 0.14))
+	Brush.shade(g, Vector2.ZERO, 0.85 * k, 0.22 * k, Pal.a(Pal.DARK, 0.14))
 	Brush.stamp(g, B_PIG, no, 0, Vector2(0.0, 1.0 - 6.0 * hop), Vector2(float(g.facing) * k * (1.0 + 0.12 * fed), 0.0), Vector2(0.0, k * (1.0 - 0.13 * fed)), acc)
 
 

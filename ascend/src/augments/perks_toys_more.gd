@@ -384,7 +384,7 @@ class Fallen extends PerksToys.Toy:
 		if age < DROP:
 			# it comes down slanting; where it will land one sees its shadow
 			var at := Vector2(lift * 0.34, -lift - r)
-			Ink.ellipse(self, Vector2.ZERO, 20.0 * age / DROP, 6.4 * age / DROP, Pal.a(Pal.DARK, 0.14))
+			Brush.shade(self, Vector2.ZERO, 20.0 * age / DROP, 6.4 * age / DROP, Pal.a(Pal.DARK, 0.14))
 			var way := Vector2(-0.34, 1.0).normalized()
 			Brush.line(self, PerksToysMore.A_STAIL, int(age * 14.0) % 2, 0, at - way * 150.0, at - way * 4.0, 38.0, Pal.LIGHT, Brush.GOLD)
 			pic(PerksToysMore.A_STAR, 0, at, r, Vector2.ONE, age * 13.0, Pal.LIGHT, Brush.GOLD)

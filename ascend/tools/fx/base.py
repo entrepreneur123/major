@@ -1138,6 +1138,29 @@ def who(f, v):
     return p
 
 
+def heal(f, v):
+    """What mends him, on the floor, 1 = its radius: a fat heart, green, that will not keep quite still."""
+    p = Page(76, 76, 900 + f, None, 27)
+    x, y = p.c
+    a, b = ((1, 1), (1.05, .95), (.96, 1.04))[f]
+    o = [(x + u * 27 * a, y + w * 27 * b) for u, w in ((0, -.46), (.3, -.86), (.74, -.84), (1, -.42), (.9, .08), (.5, .54), (0, 1), (-.5, .54), (-.9, .08), (-1, -.42), (-.74, -.84), (-.3, -.86))]
+    c = np.concatenate([curve(o[0:7], 40), curve(o[6:] + o[:1], 40)])
+    p.poly_ink([tuple(q) for q in c], COL, 6)
+    p.stroke([(x - 17 * a, y - 6 * b), (x - 15 * a, y - 14 * b), (x - 8 * a, y - 16 * b)], 6, WHT, .3, .4, n=20)
+    return p
+
+
+def shade(f, v):
+    """The shadow of whatever is off the floor, 1 = half its width: a brush that was nearly dry, laid down flat a few times. One tone
+    (Brush.shade gives it its colour and says how thin it is)."""
+    p = Page(250, 110, 930, None, 108)
+    x, y = p.c
+    for dy, l, w, bow in ((-23, 70, 19, -3), (23, 74, 18, 3), (-11, 95, 25, -2), (12, 96, 24, 2), (0, 106, 27, 0)):
+        s = 1 if dy >= 0 else -1
+        p.stroke([(x - l * s, y + dy + bow * .4), (x - l * .3 * s, y + dy + bow), (x + l * .4 * s, y + dy + bow), (x + l * s, y + dy)], w, INK, press=[(0, .1), (.06, .62), (.16, .94), (.6, 1), (.88, .84), (.96, .5), (1, .1)], rough=.08, dry=.2, tail=.6, n=90)
+    return p
+
+
 BOOK = {                                             # name: (drawing, frames, hands, strip?)
     "burst": (burst, 5, 3, False),
     "bloom": (lambda f, v: small(bloom(f, v), .8), 5, 2, False),
@@ -1172,4 +1195,6 @@ BOOK = {                                             # name: (drawing, frames, h
     "gust": (gust, 3, 1, True),
     "pen": (pen, 1, 3, True),
     "who": (who, 1, 4, False),
+    "heal": (heal, 3, 1, False),
+    "shade": (shade, 1, 1, False),
 }

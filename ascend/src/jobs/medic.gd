@@ -294,6 +294,7 @@ var _scratch: Array[Enemy] = []   # reused every tick, never held across a step
 var _weak: Array[Enemy] = []      # 전용 힘 빠지는 약: whose damage is taken down right now
 # the bottle
 var _in_hand: bool = false
+var _lobs: int = 0                    # how many he has thrown: each is another bottle (looks only)
 var _to: Vector2 = Vector2.ZERO
 var _to_e: Enemy = null
 # the flap: 0 = hanging .. 1 = blown back, on a loose spring behind the speed of his head
@@ -815,6 +816,8 @@ func _throw_go(p: Player) -> void:
 
 func _lob(p: Player, to: Vector2, follow: Enemy, sec: float, apex: float, mult: float, src: StringName, cast: int) -> void:
 	var b: Node2D = Bottle.new()
+	b.set(&"kind", _lobs % 3)
+	_lobs += 1
 	var hand := p.j.p[Rig.J_HA_B]
 	b.position = Mx.clamp_to_rect(p.position + Vector2(hand.x * p.facing, 0.0), Cfg.ARENA, 4.0)
 	b.set(&"start_h", -hand.y)
@@ -1150,7 +1153,7 @@ func draw_front(ci: CanvasItem, j: Rig.Joints) -> void:
 		_draw_tail(ci, j)
 	Look.syringe(ci, j, _awake(), f > 0.1 and f < 0.92)
 	if hero and _in_hand:
-		_draw_in_hand(ci, j)
+		_draw_in_hand(ci, j, _lobs)
 	var fill := _care_fill() if hero else 1.0
 	Look.cap(ci, j, _awake(), fill, _wind + 0.06 * sin(G.t * 14.0) * absf(_wind) if hero else 0.0)
 	if f > W_FLICK:
@@ -1192,10 +1195,10 @@ func draw_world(ci: CanvasItem, _p: Player) -> void:
 
 
 ## The bottle in the hand that throws it: it lies along the forearm.
-func _draw_in_hand(ci: CanvasItem, j: Rig.Joints) -> void:
+func _draw_in_hand(ci: CanvasItem, j: Rig.Joints, kind: int) -> void:
 	var h := j.p[Rig.J_HA_B]
 	var d := (h - j.p[Rig.J_EL_B]).normalized()
-	Look.bottle(ci, h + d * 9.0 * j.s, d, 0.92 * j.s, 2.6 * j.s)
+	Look.bottle(ci, h + d * 9.0 * j.s, d, 0.92 * j.s, kind)
 
 
 ## While he waits for the treatment: a small plus over his head, an outline that fills from below.
@@ -1215,7 +1218,7 @@ func draw_accessory(ci: CanvasItem, j: Rig.Joints) -> void:
 	if _is_hero(ci, j):
 		var host: Object = G.player.vars.get(&"medic_legacy", null)
 		if host != null and is_instance_valid(host) and bool(host.get(&"_in_hand")):
-			_draw_in_hand(ci, j)
+			_draw_in_hand(ci, j, int(host.get(&"_lobs")))
 
 
 # --- effects (every G.fx call lives here) ---------------------------------------------------------------------------
