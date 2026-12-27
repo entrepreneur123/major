@@ -1,8 +1,10 @@
 extends Node
 ## Dev tool (--tool=detail_probe): takes a lot of cards, opens a screen that lists them and taps every
 ## tile of the list, the way a finger does, to check that each one opens its own detail (PickDetail).
-##   --detail-host=pause|pick|result   where (default pause; pick needs --stage=N on an augment round,
-##                       pause and result one that is not). Screen sizes need a rendered run.
+##   --detail-host=pause|pick|result|hand   where (default pause; pick and hand need --stage=N on an augment
+##                       round, pause and result one that is not). Screen sizes need a rendered run.
+##                       hand = the cards that are dealt, before one is taken: 자세히 opens the selected one, ‹ › turn
+##                       to the others and select them; with --detail-all every card there is, as an offered one
 ##   --detail-all        take every card there is: the ordinary cards at each grade, every prism, every
 ##                       trait of the hero's job and every trait the other jobs hand down, the awakening
 ##   --detail-cards=ID,ID   … or just these, in this order (as --grant writes them; "awaken" too)
@@ -27,7 +29,11 @@ func _process(_dt: float) -> void:
 	var host := String(G.args.get("detail-host", "pause"))
 	match _step:
 		0:
-			if G.rt < 0.6 or G.player.job == null or G.player.job.id == &"novice":
+			if G.rt < 0.6 or G.player.job == null or (G.player.job.id == &"novice" and host != "hand"):
+				return
+			if host == "hand":
+				_step = 3
+				_at = G.rt + 1.0
 				return
 			_take()
 			if host == "pause":
@@ -61,25 +67,94 @@ func _process(_dt: float) -> void:
 				PickDetail.open(s, _items(s), int(G.args.get("detail-open", "0")))
 				return
 			_walk(host, s)
+		3:
+			_step = 2
+			_walk_hand()
+
+
+func _walk_hand() -> void:
+	var s: UiScreen = G.ui.screen
+	if s == null or s.get(&"_btn_info") == null:
+		print("DETAIL_WALK FAIL host=hand: no hand is open")
+		return
+	var cards: Array = s.get(&"_cards")
+	var hand: Array = []
+	for c: Object in cards:
+		hand.append(c.get(&"data"))
+	var items := StatSheet.offered(hand)
+	var info: UiKit.Btn = s.get(&"_btn_info")
+	var others: Array[Rect2] = [(s.get(&"_btn_ok") as UiKit.Btn).rect]
+	if (s.get(&"_btn_rr") as UiKit.Btn).shown:
+		others.append((s.get(&"_btn_rr") as UiKit.Btn).rect)
+	for r in others:
+		if r.intersects(info.rect):
+			_bad.append("자세히 lies on another button")
+	for b: UiKit.Btn in s.buttons:
+		if b.shown and b.label != "" and UiKit.tw(b.label, b.fs, false) > b.rect.size.x - 20.0:
+			_bad.append("'%s' does not fit its button" % b.label)
+	_tap(s, info.rect.get_center())
+	var d := s.over as PickDetail
+	if d == null:
+		_bad.append("자세히 opens nothing")
+	else:
+		for i in items.size():
+			if int(s.get(&"_sel")) != i:
+				_bad.append("card %d is read, card %d is selected" % [i, int(s.get(&"_sel"))])
+			_check(d, items, i, s)
+			_tap(d, d._b_next.rect.get_center())
+		if G.args.has("detail-open"):
+			for i2 in int(G.args.get("detail-open", "0")):
+				_tap(d, d._b_next.rect.get_center())
+			return
+		_tap(d, d._b_close.rect.get_center())
+		if s.over != null:
+			_bad.append("자세히 does not close")
+		if int(s.get(&"_state")) != 0 or G.ui.screen != s:
+			_bad.append("reading a card took it")
+	var all := 0
+	if G.args.has("detail-all"):
+		var every: Array = []
+		for id in _all_ids(G.player):
+			if not id.begins_with("awaken"):
+				every.append(G.dir.deck.debug_card(id, G.player))
+		all = every.size()
+		var many := StatSheet.offered(every)
+		PickDetail.open(s, many, 0)
+		var d2 := s.over as PickDetail
+		for i3 in many.size():
+			_check(d2, many, i3, s)
+			_tap(d2, d2._b_next.rect.get_center())
+		d2.back()
+	for b2 in _bad:
+		print("DETAIL_WALK FAIL host=hand: %s" % b2)
+	print("DETAIL_WALK host=hand job=%s canvas=%s cards=%d all=%d %s" % [G.player.job.id, s.canvas(), items.size(), all,
+		"ok" if _bad.is_empty() else "FAIL (%d)" % _bad.size()])
+
+
+## Every card there is, for a hero of this job, as --grant writes them.
+func _all_ids(p: Player) -> PackedStringArray:
+	var ids := PackedStringArray()
+	for c: Dictionary in Deck.cards():
+		for tier in 3:
+			ids.append("stat:%s:%d" % [c.id, tier])
+	for pr: Dictionary in Prisms.LIST:
+		ids.append("prism:%s" % pr.id)
+	for tr: Dictionary in p.job.traits():
+		ids.append("trait:%s:%s" % [p.job.id, tr.id])
+	for jid: StringName in JobDB.playable():
+		if jid == p.job.id or jid == &"novice":
+			continue
+		for lg: Dictionary in JobDB.create(jid).legacies():
+			ids.append("legacy:%s:%s" % [jid, lg.id])
+	ids.append("awaken")
+	return ids
 
 
 func _take() -> void:
 	var p: Player = G.player
 	var ids := PackedStringArray()
 	if G.args.has("detail-all"):
-		for c: Dictionary in Deck.cards():
-			for tier in 3:
-				ids.append("stat:%s:%d" % [c.id, tier])
-		for pr: Dictionary in Prisms.LIST:
-			ids.append("prism:%s" % pr.id)
-		for tr: Dictionary in p.job.traits():
-			ids.append("trait:%s:%s" % [p.job.id, tr.id])
-		for jid: StringName in JobDB.playable():
-			if jid == p.job.id or jid == &"novice":
-				continue
-			for lg: Dictionary in JobDB.create(jid).legacies():
-				ids.append("legacy:%s:%s" % [jid, lg.id])
-		ids.append("awaken")
+		ids = _all_ids(p)
 	else:
 		ids = String(G.args.get("detail-cards", "")).split(",", false)
 	var n := 0
@@ -237,5 +312,7 @@ func _check(d: PickDetail, items: Array[StatSheet.Item], i: int, s: UiScreen) ->
 	var count_w := UiKit.tw("%d / %d" % [i + 1, items.size()], UiKit.T_CAP, false)
 	if UiKit.tw(d._name, d._name_fs, false) > inner - PickDetail.ART - 20.0 - count_w - 6.0:
 		_bad.append("%s: the name runs into the counter" % who)
+	if it.kind == "stat" and it.name.is_empty():
+		_bad.append("%s: no name" % who)
 	if it.kind == "stat" and it.count > 1 and (StatSheet.describe(it, G.player).total as Array).is_empty():
 		_bad.append("%s: %d copies without a total" % [who, it.count])

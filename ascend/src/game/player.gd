@@ -1456,6 +1456,10 @@ func leech(n: float) -> float:
 	_ls_healed += got
 	_ls_round += got
 	_ls_show += got
+	if _ls_round >= max_hp * LS_ROUND - 0.01 and int(vars.get(&"ls_told", -1)) != world.stage:
+		# spent: said once, or a hero whose health stops rising looks like a bug
+		vars[&"ls_told"] = world.stage
+		G.fx.text(chest() + Vector2(0, -62), "흡혈은 여기까지", Pal.DARK, 24, 1.2)
 	return got
 
 

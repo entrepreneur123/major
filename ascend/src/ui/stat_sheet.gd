@@ -62,6 +62,7 @@ class Item:
 	var accent: Color = Pal.DARK
 	var kind: String = ""              # the card's kind ("job" | "awaken" | "legacy" | "trait" | "prism" | "stat"), or "account"
 	var recs: Array[Dictionary] = []   # the picks behind it, as the Director recorded them (a stat card: one per copy)
+	var offer: bool = false            # a card of a hand, not taken yet (offered())
 	var name_w: float = 0.0
 	var name_fs: int = NAME_FS
 
@@ -193,14 +194,25 @@ static func _capped(c: Dictionary, p: Player) -> bool:
 ## An owned thing in full, for PickDetail:
 ##   "where": String   what kind of card it is ("증강", "프리즘 · 발동: 평타", "사슬꾼 전용")
 ##   "rows": Array     [{"grade": int, "lines": Array[String], "when": "라운드 5, 9"}] one per grade taken
-##   "total": Array[String]  the copies together ([] for a single one)
-##   "note": String    "" or a remark (a stat at its cap)
+##   "total": Array[String]  the copies together ([] for a single one; an offered card: those he has already)
+##   "note": String    "" or a remark (a stat at its cap; what is left of the life-steal budget)
 ##   "detail": String  the exact rule ("" when the lines already say it all)
+##   "most": Array[String]   what any number of copies come to at most ([] = no such cap)
 static func describe(it: Item, p: Player) -> Dictionary:
-	var out := {"where": "", "rows": [], "total": [] as Array[String], "note": "", "detail": ""}
+	var out := {"where": "", "rows": [], "total": [] as Array[String], "note": "", "detail": "", "most": [] as Array[String]}
 	var rec: Dictionary = it.recs[0]
 	var job: Job = p.job if p != null else null
 	var head := String(rec.get("head", ""))
+	if it.offer and (it.kind == "job" or it.kind == "awaken"):
+		# a job of the first hand, or one of the forms an awakening offers: not the hero's own yet
+		job = JobDB.create(rec.get("job_id", &"")) if JobDB.exists(rec.get("job_id", &"")) else null
+		if job == null:
+			out.where = head
+			out.rows = [{"grade": it.rarity, "lines": rec.get("lines", []), "when": ""}]
+			out.detail = String(rec.get("detail", ""))
+			return out
+		if it.kind == "awaken":
+			job.set_awaken_form(StringName(String(rec.get("form", ""))))
 	match it.kind:
 		"job":
 			if job != null:
@@ -226,7 +238,10 @@ static func describe(it: Item, p: Player) -> Dictionary:
 				out.detail = "\n".join(PackedStringArray(job.awaken_lines()))
 			return out
 		"stat":
-			out.where = "증강" if it.count <= 1 else "증강 · %d번 고름" % it.count
+			var have := 0
+			if it.offer and p != null and G.dir != null and G.dir.deck != null:
+				have = int(G.dir.deck.stat_counts.get(StringName(String(rec.get("stat_id", ""))), 0))
+			out.where = ("증강" if have == 0 else "증강 · 지금까지 %d번 고름" % have) if it.offer else "증강" if it.count <= 1 else "증강 · %d번 고름" % it.count
 			for g in Rarity.COUNT:
 				var same: Array[Dictionary] = []
 				for r in it.recs:
@@ -235,11 +250,16 @@ static func describe(it: Item, p: Player) -> Dictionary:
 				if not same.is_empty():
 					(out.rows as Array).append({"grade": g, "lines": same[0].get("lines", []), "when": _when(same)})
 			var def := _stat_def(String(rec.get("stat_id", "")))
-			if not def.is_empty() and p != null:
-				if it.count > 1:
-					out.total = _total_lines(def, p)
-				if _capped(def, p):
-					out.note = "이 능력치는 상한에 닿았다. 더 골라도 오르지 않는다"
+			if not def.is_empty():
+				out.detail = CardNotes.of(def.id)
+				out.most = CardNotes.most(def)
+				if p != null:
+					if it.count > 1 or have > 0:
+						out.total = _total_lines(def, p)
+					if _capped(def, p):
+						out.note = "이 능력치는 상한에 닿았다. 더 골라도 오르지 않는다"
+					elif String(def.id).begins_with("leech") and not it.offer and p.world != null:
+						out.note = "이번 라운드에 흡혈한 양 %s%% / %s%%" % [CardNotes.num(floorf(p.leeched() * 100.0 + 0.001)), CardNotes.num(Player.LS_ROUND * 100.0)]
 			return out
 		"prism":
 			var chip := head.get_slice(" · ", 1) if head.contains(" · ") else ""
@@ -263,6 +283,31 @@ static func _when(recs: Array[Dictionary]) -> String:
 		if int(r.get("stage", 0)) > 0:
 			at.append(str(int(r.stage)))
 	return "" if at.is_empty() else "%s %s" % [UiKit.ROUND_WORD, ", ".join(at)]
+
+
+## The cards of a hand as things that can be opened in full (PickDetail), in the hand's order.
+static func offered(hand: Array) -> Array[Item]:
+	var out: Array[Item] = []
+	for raw: Variant in hand:
+		var d: Dictionary = raw
+		var it := Item.new()
+		it.offer = true
+		it.key = String(d.get("id", d.get("name", "")))
+		it.name = String(d.get("name", ""))
+		it.kind = String(d.get("kind", ""))
+		it.rarity = Rarity.of_card(d)
+		it.recs.append(d)
+		var jid: StringName = d.get("job_id", &"")
+		var known := jid != &"" and JobDB.exists(jid)
+		it.accent = d.get("accent", CardArt.accent_of(jid)) if known else Rarity.col(it.rarity) if it.rarity > Rarity.COMMON else Pal.MID
+		if it.kind == "job" and known:
+			it.icon = JobDB.proto(jid).skill_icon
+		elif it.kind == "awaken" and known:
+			it.icon = d.get("icon", &"") if d.get("icon", &"") != &"" else SkillIcons.awake_of(JobDB.proto(jid).skill_icon)
+		else:
+			it.art = CardArt.id_of(d)
+		out.append(it)
+	return out
 
 
 ## Everything picked so far, in the order it was taken; copies of one stat card are one item. What the skins

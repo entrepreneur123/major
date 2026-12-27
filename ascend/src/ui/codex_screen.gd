@@ -381,6 +381,13 @@ func _lay_page(x: float, top: float, w: float, bottom: float) -> void:
 			for cut2: String in UiKit.lines_of(String(e.detail), UiKit.T_CAP, inner, false, 8):
 				_add("text", y, {"s": cut2, "col": UiKit.TEXT2, "x": 0.0})
 				y += LINE_H
+		var most: Array = e.get("most", [])
+		if not most.is_empty():
+			y += 8.0
+			_add("head", y, {"s": "여러 장을 모아도 여기까지"})
+			y += LINE_H + 2.0
+			for ln3: String in most:
+				y = _add_lines(y, ln3, inner, UiKit.TEXT2)
 	else:
 		var jid := _jobs[_page]
 		var job := JobDB.proto(jid)

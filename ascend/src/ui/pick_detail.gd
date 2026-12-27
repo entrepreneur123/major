@@ -13,11 +13,15 @@ extends UiScreen
 ##     │ 공격력 +26%                            │
 ##     │ 자세히                                 │   the exact rule, when the card has one
 ##     │ …                                     │
+##     │ 여러 장을 모아도 여기까지                  │   what any number of copies come to at most
 ##     │ ( ‹ ) (          닫기          ) ( › ) │
 ##     ╰──────────────────────────────────────╯
 ##
 ## ‹ › step through everything picked, in the order it was taken. 닫기, a tap beside the sheet and
 ## Android back close it. The words are StatSheet.describe()'s; nothing is measured while drawing.
+##
+## The cards of a hand open the same way before one of them is taken (StatSheet.offered, 자세히 in an augment round);
+## `on_step` then tells the hand which of them he is reading.
 ##
 ##   PickDetail.open(screen, items, index)     items = StatSheet.owned(picks, player)
 
@@ -32,6 +36,7 @@ const IN := 0.14                     # the sheet slides up in this long
 var _host: UiScreen = null
 var _items: Array[StatSheet.Item] = []
 var _i: int = 0
+var on_step := Callable()             # func(i: int): another item was turned to
 var _panel := Rect2()
 var _art := Rect2()
 var _rows: Array[Dictionary] = []    # {"k": "head" | "text" | "body" | "grade", "y": from the panel's top, …}
@@ -44,10 +49,11 @@ var _b_close: UiKit.Btn
 var _b_next: UiKit.Btn
 
 
-static func open(host: UiScreen, items: Array[StatSheet.Item], i: int) -> void:
+static func open(host: UiScreen, items: Array[StatSheet.Item], i: int, step: Callable = Callable()) -> void:
 	if items.is_empty() or host.over != null:
 		return
 	var d := PickDetail.new()
+	d.on_step = step
 	d._host = host
 	d.ui = host.ui
 	d._items = items
@@ -106,7 +112,7 @@ func layout() -> void:
 			y += BODY_H
 		y += 6.0
 	if not (d.total as Array).is_empty():
-		y = _head(y + 8.0, "모두 합쳐서")
+		y = _head(y + 8.0, "지금까지 합쳐서" if it.offer else "모두 합쳐서")
 		for ln2: String in d.total:
 			for cut2: String in UiKit.lines_of(ln2, UiKit.T_BODY, inner, false, 2):
 				_rows.append({"k": "body", "y": y, "s": cut2, "x": 0.0})
@@ -117,9 +123,15 @@ func layout() -> void:
 			y += LINE_H
 	if String(d.detail) != "":
 		y = _head(y + 8.0, "자세히")
-		for cut4: String in UiKit.lines_of(String(d.detail), UiKit.T_CAP, inner, false, 10):
+		for cut4: String in UiKit.lines_of(String(d.detail), UiKit.T_CAP, inner, false, 12):
 			_rows.append({"k": "text", "y": y, "s": cut4, "x": 0.0})
 			y += LINE_H
+	if not (d.most as Array).is_empty():
+		y = _head(y + 8.0, "여러 장을 모아도 여기까지")
+		for ln5: String in d.most:
+			for cut5: String in UiKit.lines_of(ln5, UiKit.T_CAP, inner, false, 3):
+				_rows.append({"k": "text", "y": y, "s": cut5, "x": 0.0})
+				y += LINE_H
 	# the sheet is as tall as its words, but never taller than the screen
 	var bottom := cv.y - ui.inset_bottom - UiKit.MARGIN + 8.0
 	var h := minf(y + 22.0 + BTN + PAD, bottom - ui.my - 12.0)
@@ -148,6 +160,8 @@ func _step(dir: int) -> void:
 	if _items.size() < 2:
 		return
 	_i = posmod(_i + dir, _items.size())
+	if on_step.is_valid():
+		on_step.call(_i)
 	layout()
 	touch_anim(0.2)
 

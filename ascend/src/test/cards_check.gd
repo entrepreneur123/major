@@ -639,6 +639,12 @@ func _leech_caps(id: StringName) -> void:
 		_run(1.02)
 		_hit(e, &"skill", 400.0)
 	_say(id, "a whole round of them", Player.LS_ROUND, (_p.hp - was) / _p.max_hp)
+	_say(id, "the end of it is told", float(_w.stage), float(_p.vars.get(&"ls_told", -1)))
+	var said := false
+	for c in Perks.CARDS:
+		if c.id == id:
+			said = String((c.lines as Array)[-1]).contains("%s%%" % CardNotes.num(Player.LS_ROUND * 100.0))
+	_say(id, "the card says the limit", 1.0, float(said))
 	_w.set_stage(6)
 	_hit(e, &"skill", 400.0)
 	_run(1.25)                               # (more than a second: the hit's freeze stops his clock too)

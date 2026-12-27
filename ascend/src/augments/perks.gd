@@ -46,16 +46,19 @@ const CAPS := {
 	&"fx_three": 2.50,
 }
 
+## The second line of every life-steal card: their shared budget (Player.LS_ROUND; cards_check compares the two).
+const LEECH_LINE := "한 라운드에 체력의 24%까지"
+
 const CARDS: Array[Dictionary] = [
 	# --- 흡혈: the only ordinary cards that give health back (Player.leech holds their shared budget) ---
 	{"id": &"leech", "name": "흡혈", "group": "방", "build": "생존", "weight": 8.0, "glyph": "흡",
-		"mods": [[&"lifesteal", 0.005, 0.007, 0.010]], "lines": ["준 피해의 {0}%만큼 체력 회복"]},
+		"mods": [[&"lifesteal", 0.005, 0.007, 0.010]], "lines": ["준 피해의 {0}%만큼 체력 회복", LEECH_LINE]},
 	{"id": &"leech_skill", "name": "스킬 흡혈", "group": "방", "build": "스킬", "weight": 7.0, "glyph": "술", "needs": "skill",
-		"mods": [[&"fx_leech_skill", 0.014, 0.020, 0.030]], "lines": ["스킬로 준 피해의 {0}%만큼 체력 회복"], "perk": &"leech_skill"},
+		"mods": [[&"fx_leech_skill", 0.014, 0.020, 0.030]], "lines": ["스킬로 준 피해의 {0}%만큼 체력 회복", LEECH_LINE], "perk": &"leech_skill"},
 	{"id": &"leech_low", "name": "위급할 때 흡혈", "group": "방", "build": "생존", "weight": 7.0, "glyph": "위",
-		"mods": [[&"fx_leech_low", 0.008, 0.012, 0.018]], "lines": ["체력이 절반 아래면 준 피해의 {0}%만큼 회복"], "perk": &"leech_low"},
+		"mods": [[&"fx_leech_low", 0.008, 0.012, 0.018]], "lines": ["체력이 절반 아래면 준 피해의 {0}%만큼 회복", LEECH_LINE], "perk": &"leech_low"},
 	{"id": &"leech_big", "name": "보스 흡혈", "group": "방", "build": "강적", "weight": 7.0, "glyph": "큰",
-		"mods": [[&"fx_leech_big", 0.020, 0.030, 0.045]], "lines": ["정예·보스에게 준 피해의 {0}%만큼 체력 회복"], "perk": &"leech_big"},
+		"mods": [[&"fx_leech_big", 0.020, 0.030, 0.045]], "lines": ["정예·보스에게 준 피해의 {0}%만큼 체력 회복", LEECH_LINE], "perk": &"leech_big"},
 	# --- where the hero stands ---
 	{"id": &"near", "name": "바짝 붙기", "group": "공", "build": "", "weight": 8.0, "glyph": "붙",
 		"mods": [[&"fx_near", 0.08, 0.12, 0.17]], "lines": ["바로 앞의 적에게 피해 +{0}%"], "perk": &"near"},
