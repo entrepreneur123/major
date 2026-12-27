@@ -292,7 +292,7 @@ static func owned(picks: Array, p: Player) -> Array[Item]:
 				if p == null or p.job == null:
 					continue
 				it.key = "job"
-				it.icon = p.job.skill_icon
+				it.icon = JobDB.proto(p.job.id).skill_icon      # (three jobs change theirs as they awaken)
 				it.name = p.job.name
 				it.rarity = JobDB.rarity(p.job.id)
 				it.accent = job_accent

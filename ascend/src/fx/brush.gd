@@ -133,9 +133,10 @@ static func _reading(b: Book) -> bool:
 	return b.asked and ResourceLoader.load_threaded_get_status(b.path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS
 
 
-## Whether a drawing must be left out of this frame (its book has no place yet, and cannot get one).
-static func _late(a: Art) -> bool:
-	if not _reading(a.book):
+## Whether a drawing must be left out of this frame (its book has no place yet, and cannot get one). Everything here
+## that draws asks it; who lays a stroke himself (_open, _to) asks it first.
+static func away(a: Art) -> bool:
+	if a.book.slot >= 0 or not _reading(a.book):
 		return false
 	missed = true
 	return true
@@ -249,7 +250,7 @@ static func _col(col: Color) -> void:
 ## A picture on the spot `pos`. ax = where its right goes, ay = where its down goes; their length is the
 ## radius (so squash = a shorter ay, a mirrored drawing = -ay).
 static func stamp(ci: CanvasItem, a: Art, frame: int, hand: int, pos: Vector2, ax: Vector2, ay: Vector2, col: Color, mode: int = PLAIN) -> void:
-	if a == null or (a.book.slot < 0 and _late(a)):
+	if a == null or (a.book.slot < 0 and away(a)):
 		return
 	var k := (posmod(hand, a.hands) * a.frames + clampi(frame, 0, a.frames - 1)) * 8
 	var at := a.at
@@ -322,7 +323,7 @@ static func _to(ci: CanvasItem, l: Vector2, r: Vector2, t: float, first: bool) -
 static func line(ci: CanvasItem, a: Art, frame: int, hand: int, p0: Vector2, p1: Vector2, w: float, col: Color, mode: int = PLAIN, from: float = 0.0) -> void:
 	var d := p1 - p0
 	var l := d.length()
-	if a == null or l < 0.5 or (a.book.slot < 0 and _late(a)):
+	if a == null or l < 0.5 or (a.book.slot < 0 and away(a)):
 		return
 	var n := Vector2(d.y, -d.x) / l * w * 0.5
 	_open(a, frame, hand, col, mode)
@@ -334,7 +335,7 @@ static func line(ci: CanvasItem, a: Art, frame: int, hand: int, p0: Vector2, p1:
 ## A stroke along the points, oldest (tail) first. `from` 0..1 = how much of its tail is already gone.
 static func lay(ci: CanvasItem, a: Art, frame: int, hand: int, pts: PackedVector2Array, w: float, col: Color, mode: int = PLAIN, from: float = 0.0) -> void:
 	var n := pts.size()
-	if a == null or n < 2 or (a.book.slot < 0 and _late(a)):
+	if a == null or n < 2 or (a.book.slot < 0 and away(a)):
 		return
 	var start := clampf(from, 0.0, 0.95) * float(n - 1)
 	var i0 := int(start)
@@ -374,7 +375,7 @@ static func lay(ci: CanvasItem, a: Art, frame: int, hand: int, pts: PackedVector
 ## much of the drawing's length is used; `piece` = px of curve per quad (more for what has a torn edge anyway).
 static func arc(ci: CanvasItem, a: Art, frame: int, hand: int, c: Vector2, r: float, a0: float, a1: float, w: float, col: Color, sq: float = 1.0, mode: int = PLAIN, upto: float = 1.0, piece: float = 13.0) -> void:
 	var span := absf(a1 - a0)
-	if a == null or span < 0.03 or r < 1.0 or (a.book.slot < 0 and _late(a)):
+	if a == null or span < 0.03 or r < 1.0 or (a.book.slot < 0 and away(a)):
 		return
 	var segs := clampi(int(span * (r + w * 0.5) / piece), 3, 40)
 	_open(a, frame, hand, col, mode)

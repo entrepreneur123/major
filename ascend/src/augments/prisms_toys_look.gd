@@ -45,7 +45,7 @@ static var A_BURST := Brush.art(&"base", &"burst")
 ## The line, laid piece by piece. A piece belongs to a stretch of the way he ran, so it lies still on the floor
 ## while he runs on; as it grows old it wears off: whole, worn, crumbs, gone.
 static func draw_chalk(c: PrismsToys.Chalk, acc: Color) -> void:
-	if A_CHALK == null or c.n < 2:
+	if A_CHALK == null or c.n < 2 or Brush.away(A_CHALK):
 		return
 	var beat := int(G.t * 5.0)
 	var max_n := PrismsToys.LOOP_MAX
@@ -752,7 +752,7 @@ const ROPE_W := 15.0
 ## A length of rope from a to b that hangs through by `sag` and shakes by `wave`.
 static func _rope_line(ci: CanvasItem, a: Vector2, b: Vector2, sag: float, wave: float, w: float, acc: Color) -> void:
 	var l := a.distance_to(b)
-	if l < 4.0:
+	if l < 4.0 or Brush.away(A_ROPE):
 		return
 	var n := clampi(int(l / 14.0), 3, 22)
 	var tile := w * 4.0

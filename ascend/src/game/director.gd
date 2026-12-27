@@ -625,8 +625,13 @@ func _apply_card(card: Dictionary, at_stage: int) -> void:
 		Save.play_job(p.job.id)
 
 
-## The books of drawings this hero needs in a fight. (A hand can bring in more: five foreign jobs, three forms.)
+## A hand of cards is over: the books it brought in (five foreign jobs, three forms) make room again.
 func _keep_books() -> void:
+	Brush.keep(hero_books())
+
+
+## The books of drawings this hero and his field need in a fight, the most needed first.
+func hero_books() -> Array[StringName]:
 	var p := world.player
 	var ids: Array[StringName] = []
 	if p.job != null:
@@ -639,7 +644,7 @@ func _keep_books() -> void:
 	if WalkTrail.brushed(Skins.worn(Skins.TRAIL)):
 		ids.append(&"skins")
 	ids.append(&"cards")
-	Brush.keep(ids)
+	return ids
 
 
 ## The growth moment: short and punchy, then straight back to play.

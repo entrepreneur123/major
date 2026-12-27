@@ -475,6 +475,7 @@ func _confirm() -> void:
 	lock_until = INF
 	release_all()
 	_aim_dive()
+	Brush.fetch(G.dir.hero_books())        # (browsing what he owns may have pushed out what lies on the field)
 	Sfx.play(&"ui_confirm")
 	G.haptic(2)
 	touch_anim(PICK_HIT + PICK_DIVE + 0.1)
@@ -549,6 +550,8 @@ func tick(dt: float) -> void:
 			_state_t += dt
 			# the wash is gone before the card shoots, so it visibly lands in the hero
 			veil = 1.0 - UiKit.prog(_state_t, PICK_HIT, PICK_DIVE * 0.6)
+			if _state_t >= PICK_HIT and G.world != null:
+				G.world.propagate_call(&"queue_redraw")      # it stands still, drawn before the hand's books came
 			if _state_t >= PICK_HIT + PICK_DIVE:
 				_finish(_cards[_sel].data)
 				return

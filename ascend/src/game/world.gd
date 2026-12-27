@@ -21,6 +21,7 @@ extends Node2D
 
 const STOP_POOL := 0.3
 const HEAL_DROPS := false           # dead enemies drop no heal: health comes back only through a chosen augment or trait
+const CAM_ROOM := Vector2(90.0, 130.0)   # what a frame that has moved in keeps between him and its edge
 
 var player: Player
 var enemies: Array[Enemy] = []
@@ -1271,11 +1272,17 @@ func fit_zoom() -> float:
 
 
 ## Fixed camera: it shows Cfg.VIEW — the whole screen is the field, the screen edge is the wall.
-## Only hit punches (fx.zoom) and shake move the frame.
+## Only hit punches (fx.zoom) and shake move the frame. A frame that moves in while he stands at a side of the field leans
+## over to him, just enough to keep him in it, and never past the field: an awakening is not played beside the screen.
 func _tick_camera(_rdt: float) -> void:
 	var zoom := fit_zoom() * fx.zoom
 	view_half = Cfg.VIEW.size * 0.5 / fx.zoom
 	cam_pos = Cfg.VIEW.get_center()
+	if fx.zoom > 1.0 and player != null:
+		var room := (view_half - CAM_ROOM).max(Vector2.ZERO)
+		var lean := Cfg.VIEW.size * 0.5 - view_half
+		var off := player.position - cam_pos
+		cam_pos += (off - off.clamp(-room, room)).clamp(-lean, lean)
 	# The camera is written only when a value changed: every write is a command to the renderer,
 	# and one command is enough to make the engine draw a whole new frame.
 	if cam.position != cam_pos:

@@ -55,7 +55,8 @@ func tick(dt: float) -> void:
 		if b.tick(dt):
 			moving = true
 	if moving or Brush.missed:
-		Brush.missed = false
+		if over == null:
+			Brush.missed = false             # (else the sheet over it, whose turn is next, has to hear of it too)
 		queue_redraw()
 
 

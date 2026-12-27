@@ -531,8 +531,9 @@ func tick(dt: float) -> void:
 		_draw_vec = _draw_vec.move_toward(Vector2.ZERO, dt * 14.0)
 		_redraw = true
 	_tick_hint(dt)
-	if _redraw:
+	if _redraw or Brush.missed:                # (it only ticks while no page is open: it takes the word from none)
 		_redraw = false
+		Brush.missed = false
 		queue_redraw()
 
 

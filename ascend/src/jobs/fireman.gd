@@ -1351,6 +1351,8 @@ static func _sweep_at(c: Vector2, mouth: Vector2, base: float, turn: float, far:
 static func _draw_sweep(ci: CanvasItem, c: Vector2, mouth: Vector2, base: float, side: float, far: float, wide: float, t: float, run: float) -> void:
 	const N := 40
 	const ROUGH := 14
+	if Brush.away(A_SWEEP):
+		return
 	if _w.size() != N:
 		_w.resize(N)
 	if _len.size() != ROUGH:
