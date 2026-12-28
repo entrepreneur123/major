@@ -77,7 +77,7 @@ func _hero_at() -> Vector2:
 
 
 func pressed_button(id: StringName) -> void:
-	if _ad:
+	if _ad or not _done.is_valid():        # (two thumbs: the first answer counts)
 		return
 	if id == &"end":
 		_answer(false)

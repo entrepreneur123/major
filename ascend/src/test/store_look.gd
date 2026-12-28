@@ -186,6 +186,9 @@ class Silent extends RefCounted:
 	func price(_id: String) -> String:
 		return ""
 
+	func look() -> void:
+		pass
+
 
 ## A run at stage 12 that ends: the question, what a broken-off ad leaves of it, what no-ads makes of it, and the result page.
 func _fall() -> void:
@@ -201,8 +204,10 @@ func _fall() -> void:
 	await _wait(3.0)
 	G.dir.coins = 412
 	G.cheat_invincible = false
-	G.player.hp = 0.0
-	G.dir.on_player_dead()
+	while not G.player.dead:                # (a blow as an enemy gives it; again if something of his stood in between)
+		G.player.invuln_until = 0.0
+		G.world.hurt_player(99999.0, G.player.position + Vector2(20.0, 0.0))
+		await get_tree().process_frame
 	while G.ui.screen == null:
 		await get_tree().process_frame
 	await _wait(0.7)

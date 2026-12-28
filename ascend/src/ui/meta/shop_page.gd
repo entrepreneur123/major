@@ -443,5 +443,6 @@ func _draw_offer(ci: CanvasItem, r: Rect2, id: StringName) -> void:
 func _draw_char(ci: CanvasItem, r: Rect2, id: StringName) -> void:
 	UiKit.tile(ci, r, Rarity.tint(Rarity.PRISM, 0.07), UiKit.RADIUS)
 	Rarity.frame(ci, r, Rarity.PRISM, UiKit.LINE, UiKit.RADIUS)
-	CardArt.figure(ci, id, Vector2(134.0, r.end.y - 48.0), minf((r.size.y - 88.0) / (Rig.BODY_H * 1.18), 2.2))
+	var s := minf((r.size.y - 66.0) / (Rig.BODY_H * 1.38), 2.2)
+	CardArt.figure(ci, id, Vector2(134.0, r.end.y - 20.0 - 18.0 * s), s)       # (the 사슬꾼's ball hangs so far below his feet)
 	Rarity.chip(ci, r.end.x - 22.0 - Rarity.chip_w(Rarity.PRISM), r.position.y + 28.0, Rarity.PRISM)

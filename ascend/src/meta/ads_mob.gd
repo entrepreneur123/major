@@ -46,6 +46,7 @@ var _next := INF                       # when to load again
 var _earned := false
 var _done := Callable()
 var _closed_at := INF
+var _front := true                     # the game is what he sees (while an ad is up it is not)
 
 
 static func make() -> AdsMob:
@@ -166,8 +167,17 @@ func _later() -> void:
 	_tries += 1
 
 
+## The answer waits until the game is in front again: a hero who stood up behind the ad would stand on the pause page.
+func _notification(what: int) -> void:
+	match what:
+		NOTIFICATION_APPLICATION_PAUSED:
+			_front = false
+		NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_APPLICATION_FOCUS_IN:
+			_front = true
+
+
 func _process(_dt: float) -> void:
-	if _closed_at < INF and (_earned or G.rt > _closed_at + LATE):
+	if _closed_at < INF and _front and (_earned or G.rt > _closed_at + LATE):
 		_over(_earned)
 	elif _next < INF and G.rt >= _next:
 		_next = INF

@@ -7,7 +7,9 @@ extends Node
 ##                 text wider than its line; what fingers do on them (a tap buys only after the question, a drag buys nothing)
 ##   --sc=billing  IapPlay against a store that pays, waits, refuses, is owned, falls silent, loses the net, and is killed in between
 ##   --sc=ads      AdsMob against ads that come, do not come, are broken off, and the consent form
-##   --sc=revive   the revive page in a real fight, every way it can go
+##   --sc=revive   the revive page in a real fight: he stands up, he does not want to, the ad is broken off
+##   --sc=revive2  ... the app is killed while the ad plays, the time was up, no ads, no ad to be had, a bot; the coins twice on the result
+##                 (both with --fast=4: four steps of the fight a frame)
 ##   --sc=econ     THE SUMS: how long a player who comes every day needs for everything, printed as a table, and held to what is wanted
 ## Prints CHECK FAIL <what> for what is wrong (CHECK ok too with --sc-all), at the end CHECK_SUM store_<part> ok=N fail=N.
 
@@ -62,6 +64,7 @@ func _main() -> void:
 			"billing": await _billing()
 			"ads": await _ads()
 			"revive": await _revive()
+			"revive2": await _revive2()
 			"econ": _econ()
 		print("CHECK_SUM store_%s ok=%d fail=%d" % [p, _ok, _bad])
 	get_tree().quit()
@@ -139,6 +142,21 @@ func _rules() -> void:
 	_is(_read_back().hash(), Acct._clean(Acct.d).hash(), "the disk knows all of it")
 	Cal.offset += DAY
 	_say(Shop.offers() != today and not id in Shop.offers(), "tomorrow there are others, and none he has")
+	var seen := {}
+	var same := 0
+	var last: Array[StringName] = []
+	var of := 0
+	for r in Skins.LIST:
+		of += 1 if Skins.from_of(r.id) == &"shop" and not Skins.owns(r.id) else 0
+	for d in 60:
+		Cal.offset += DAY
+		var now := Shop.offers()
+		for x in now:
+			seen[x] = true
+			same += 1 if x in last else 0
+		last = now.duplicate()
+	_is(seen.size(), of, "in sixty days every skin that is for sale has been on offer")
+	_say(float(same) / 240.0 < 1.6 * float(Shop.OFFERS) / of, "and a day is not like the one before (%d of 240 stayed)" % same)
 	for r in Skins.LIST:
 		if Skins.from_of(r.id) == &"shop":
 			Skins.take(r.id, false)
@@ -193,6 +211,9 @@ class Silent extends RefCounted:
 
 	func price(_id: String) -> String:
 		return ""
+
+	func look() -> void:
+		pass
 
 
 func _season() -> void:
@@ -637,6 +658,11 @@ func _ads() -> void:
 	_is(await _see("seen"), [true], "seen to its end")
 	_say(ph.ads[0].dead and ph.ads.size() == 2 and Ads.ready(Ads.DOUBLE), "it is thrown away and the next one is loaded")
 	_is(await _see("late"), [true], "the reward that comes after the closing counts")
+	_mob.notification(NOTIFICATION_APPLICATION_PAUSED)
+	_is(await _see("seen"), [], "closed, but the game is not in front yet: it waits")
+	_mob.notification(NOTIFICATION_APPLICATION_RESUMED)
+	await _frames(2)
+	_say(not Ads.showing and Ads.ready(Ads.DOUBLE), "... until it is")
 	_is(await _see("broken"), [false], "broken off")
 	_is(await _see("fail"), [false], "it could not be shown")
 	_say(Ads.ready(Ads.DOUBLE) and not Ads.showing, "and it goes on")
@@ -686,23 +712,37 @@ func _ads() -> void:
 
 ## A fight at stage 5, with everything that is waiting on its way.
 func _fight(to: int = Director.Phase.FIGHT) -> void:
+	G.args["autopick"] = "0.05"
 	G.cheat_invincible = true
 	G.ui.close_screen()
 	G.world.paused = false
 	G.dir.start_stage = 5
 	G.dir.start_job = &"knight"
 	G.dir.start_run()
-	while G.dir.phase != to:
-		await get_tree().process_frame
+	await _until_phase(to)
 	if to == Director.Phase.FIGHT:
 		await _wait(2.0)
 	G.cheat_invincible = false
 
 
-## A blow he cannot live through, as an enemy gives it.
+func _until_phase(to: int) -> void:
+	var end := G.rt + 40.0
+	while G.dir.phase != to and G.rt < end:
+		await get_tree().process_frame
+	if G.dir.phase != to:
+		_say(false, "the fight comes to phase %d (it stays in %d, page %s)" % [to, G.dir.phase, G.ui.screen])
+
+
+## A blow he cannot live through, as an enemy gives it. (Again, if a card or a straw man stood in between.)
 func _kill() -> void:
-	G.player.invuln_until = 0.0
-	G.world.hurt_player(99999.0, G.player.position + Vector2(20.0, 0.0))
+	for i in 60:
+		if G.player.dead:
+			return
+		G.player.invuln_until = 0.0
+		G.world.hurt_player(99999.0, G.player.position + Vector2(20.0, 0.0))
+		if not G.player.dead:
+			await get_tree().process_frame
+	_say(false, "he can be killed")
 
 
 ## Waits for the question (or the result). Returns which page is up.
@@ -766,7 +806,7 @@ func _revive() -> void:
 		if ph == Director.Phase.FIGHT:
 			G.dir.stage_time = Director.ROUND_LIMIT - 5.0
 		var runs := _runs()
-		_kill()
+		await _kill()
 		_is(await _page_up(), "revive_screen", where + ": he is asked")
 		_say(not Save.has_run(), where + ": while he is asked nothing is saved")
 		var before := G.t
@@ -776,14 +816,14 @@ func _revive() -> void:
 		await _stands(where)
 		_is(_runs(), runs, where + ": the run is not over")
 		# the second time there is no question
-		_kill()
+		await _kill()
 		_is(await _page_up(), "result_screen", where + ": no second time")
 		_is(_runs(), runs + 1, where + ": the result comes once")
 		_say(bool(G.last_result.revived) and not Save.has_run(), where + ": the run is over for good")
 	# declined
 	await _fight()
 	var runs2 := _runs()
-	_kill()
+	await _kill()
 	await _page_up()
 	var asked: UiScreen = G.ui.screen
 	asked.pressed_button(&"end")
@@ -793,15 +833,19 @@ func _revive() -> void:
 	_is([_runs(), Save.has_run(), FileAccess.file_exists(Save.run_path(Save.slot))], [runs2 + 1, false, false], "declined: once, and no run is left")
 	# broken off, then seen
 	await _fight()
-	_kill()
+	await _kill()
 	await _page_up()
 	await _see_ad(false)
 	_say(G.ui.screen != null and G.player.dead and not Save.has_run() and String(G.ui.screen.get("_note")) != "", "broken off: he lies there, nothing is saved, he is told")
 	await _see_ad(true)
 	await _stands("tried again")
+
+
+func _revive2() -> void:
+	_fresh()
 	# killed while the ad plays
 	await _fight()
-	_kill()
+	await _kill()
 	await _page_up()
 	G.ui.screen.pressed_button(&"up")
 	await _wait(1.0)
@@ -809,6 +853,7 @@ func _revive() -> void:
 	Save._wait_run()
 	var file := FileAccess.get_file_as_string(Save.run_path(Save.slot))
 	_say(file.length() > 100, "the ad plays: the run is on the disk")
+	get_parent().notification(NOTIFICATION_APPLICATION_RESUMED)
 	G.ui.screen.over.back()
 	await _frames(2)
 	_say(not Save.has_run(), "(this one was broken off)")
@@ -825,10 +870,9 @@ func _revive() -> void:
 	await _frames(3)
 	_say(not G.player.dead and absf(G.player.hp / G.player.max_hp - Director.REVIVE_HP) < 0.01 and G.dir.stage == 5,
 		"이어하기: he stands in stage %d with %.2f of his health" % [G.dir.stage, G.player.hp / G.player.max_hp])
-	while G.dir.phase != Director.Phase.FIGHT:
-		await get_tree().process_frame
+	await _until_phase(Director.Phase.FIGHT)
 	await _wait(1.5)
-	_kill()
+	await _kill()
 	_is(await _page_up(), "result_screen", "이어하기: no second revive")
 	# the time is up
 	await _fight()
@@ -838,7 +882,7 @@ func _revive() -> void:
 	# no ads
 	await _fight()
 	Acct.d.noads = true
-	_kill()
+	await _kill()
 	await _page_up()
 	_is((G.ui.screen.get("_b_up") as UiKit.Btn).label, "부활", "who bought the ads away reads just that")
 	G.ui.screen.pressed_button(&"up")
@@ -852,7 +896,7 @@ func _revive() -> void:
 	G.bot = false
 	_say(G.dir.can_revive(), "(a person is)")
 	Ads.use(Silent.new())
-	_kill()
+	await _kill()
 	_is(await _page_up(), "result_screen", "no ad to be had: the result, no promise")
 	Ads.use(null)
 	# the coins once more, on the result page

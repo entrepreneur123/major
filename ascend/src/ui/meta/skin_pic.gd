@@ -66,8 +66,8 @@ func _draw() -> void:
 			s = h / 66.0
 			at.y = h * 0.47 + 84.0 * s
 		Skins.SHOES:
-			s = h / 37.0
-			at.y = h * 0.86
+			s = h / 41.0
+			at = Vector2(size.x * 0.53, h * 0.87)
 		Skins.TRAIL:
 			s = h * 0.66 / Rig.BODY_H
 			at = Vector2(size.x * 0.76, h * 0.86)
