@@ -1267,6 +1267,15 @@ func fair_strip(from: Vector2, dir: Vector2, length: float, width: float, windup
 	return _fair(true)
 
 
+## If somebody put him THERE this moment, could he walk out of everything that is on the ground?
+func fair_at(at: Vector2) -> bool:
+	var was := player.position
+	player.position = at
+	var ok := _fair(false)
+	player.position = was
+	return ok
+
+
 ## Would something laid across his way NOW (`d` = the values Snag.put gets) still leave him a way out of what is on the ground already?
 ## (What is asked for later knows that it is there.)
 func fair_snag(d: Dictionary) -> bool:

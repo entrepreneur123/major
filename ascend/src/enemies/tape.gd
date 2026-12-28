@@ -329,12 +329,13 @@ static func _tape(ci: CanvasItem, a: Vector2, b: Vector2, k: float) -> void:
 
 # ---- a run left and taken up again (Enemy.keep) ----
 
-const KEPT: Array[StringName] = [&"_aim", &"_c", &"_turn"]
+const KEPT: Array[StringName] = [&"_aim", &"_turn"]
 const KEPT_T: Array[StringName] = [&"_lay_at", &"_hit_at"]            # (moments)
 
 
 func keep() -> Dictionary:
 	var d := FightSave.take(self, KEPT, KEPT_T)
+	d["c"] = [_c.x, Cfg.unplace_y(_c.y)]
 	d["wall"] = world.snags.filter(func(s: Snag) -> bool: return s.gone_at < 0.0).find(_wall)
 	keep_wind(d, [&"wind"])
 	keep_after(d, [&"rest"])
@@ -343,6 +344,8 @@ func keep() -> Dictionary:
 
 func take_back(d: Dictionary) -> void:
 	FightSave.give(d, self, KEPT, KEPT_T)
+	if d.get("c") is Array:
+		_c = Vector2(float(d["c"][0]), Cfg.place_y(float(d["c"][1])))
 	var i := int(d.get("wall", -1))
 	if i >= 0 and i < world.snags.size():
 		_wall = world.snags[i]              # (half a ring stays half a ring)

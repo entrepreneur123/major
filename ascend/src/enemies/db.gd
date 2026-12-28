@@ -72,6 +72,7 @@ const DATA := {
 	&"porcupine": {"name": "빠꾸도치", "hint": "가시를 세우고 엉덩이부터 달려든다", "script": "res://src/enemies/porcupine.gd", "hp": 46.0, "dmg": 8.0, "speed": 100.0, "min_stage": 25, "weight": 1.2, "cap": 2, "role": &"front", "made": &"soft"},
 	&"beaver": {"name": "뚝딱비버", "hint": "통나무를 던져 가는 길에 둑을 쌓는다", "script": "res://src/enemies/beaver.gd", "hp": 56.0, "dmg": 9.0, "speed": 90.0, "min_stage": 25, "weight": 1.0, "cap": 2, "role": &"special", "made": &"soft", "top": -400.0},
 	&"spider": {"name": "으악거미", "hint": "바닥에 털실을 깔고 걸리면 달려온다", "script": "res://src/enemies/spider.gd", "hp": 44.0, "dmg": 7.0, "speed": 115.0, "min_stage": 25, "weight": 1.0, "cap": 2, "role": &"special", "made": &"rag"},
+	&"fox": {"name": "바꿔치기", "hint": "폭탄 상자를 놓고 주인공과 자리를 바꾼다", "script": "res://src/enemies/fox.gd", "hp": 40.0, "dmg": 11.0, "speed": 120.0, "min_stage": 26, "weight": 1.0, "cap": 1, "role": &"special", "made": &"soft", "top": -396.0},
 	# bosses (hp = base × hp_scale; base 320 before stage 13, 385 from 13 — applied by the Director).
 	# Their scripts do not exist yet: until they do, a boss stage is a designed elite formation.
 	&"boss_ogre":   {"name": "두억시니", "sub": "철퇴 괴수", "script": "res://src/enemies/boss_ogre.gd", "hp": 320.0, "dmg": 12.0, "speed": 85.0, "boss": true, "min_stage": 3, "weight": 0.0, "cap": 1},
@@ -245,6 +246,22 @@ const HOW := {
 	&"tape": {
 		"attack": "호루라기를 불고는 주인공을 빙 돌며 출입금지 테이프를 친다. 그러고는 터놓은 틈에 서서, 가까이 온 주인공에게 빨간 부채꼴을 그리고 봉을 휘두른다.",
 		"trait": "테이프는 4.5초 뒤에 저절로 걷힌다. 0.55초쯤 밀거나 두 번 때리면 통째로 넘어간다. 봉을 휘두르고 나면 0.9초 동안 숨을 고른다.",
+	},
+	&"porcupine": {
+		"attack": "등을 돌리고 가시를 빨갛게 세운다. 빨간 원이 다 차면 삑삑 소리를 내며 엉덩이부터 곧장 달려든다. 세 번 잇달아 온다. 선 가시에 닿으면 찔리고, 닿아 있으면 0.7초마다 또 찔린다.",
+		"trait": "달리는 동안에는 방향을 못 바꾼다. 세 번을 다 달리면 가시가 눕고, 1.3초 동안 배를 깔고 혀를 내민 채 헐떡인다.",
+	},
+	&"beaver": {
+		"attack": "가까이 가면 등을 돌리고 꼬리를 든다. 빨간 줄이 다 차면 넓적한 꼬리로 바닥을 내리친다.",
+		"trait": "통나무 다섯 개를 던져 주인공이 가려는 길을 가로질러 둑을 쌓는다. 통나무에 맞아도 안 다친다. 둑은 6초쯤 서 있고, 0.8초쯤 밀거나 세 번 때리면 무너진다.",
+	},
+	&"spider": {
+		"attack": "주인공이 털실에 걸리면 제일 가까운 거미가 쏜살같이 달려와 빨간 부채꼴을 그리고 문다. 물고 나면 1초 동안 다리를 쭉 뻗고 엎드려 있다.",
+		"trait": "엉덩이에서 털실 뭉치를 쏘아 바닥에 길게 깐다. 털실 위에서는 걸음이 절반보다 느려지고, 0.6초쯤 헤치고 걸으면 끊어진다. 놔두면 8초 뒤에 사라진다.",
+	},
+	&"fox": {
+		"attack": "발밑에 폭탄 상자를 놓고 두 손을 모은다. 빨간 원이 반쯤 차면 주인공 머리에도 나뭇잎이 올라앉고, 곧 펑 하고 둘의 자리가 바뀐다. 그러고 1초쯤 뒤에 상자가 터진다.",
+		"trait": "주인공이 너무 멀거나 기술을 쓰는 중이면 자리를 못 바꾼다. 그러면 제 상자에 제가 당해 체력을 4분의 1 잃고 1.6초 동안 비틀거린다. 먼저 쓰러지면 상자는 터지지 않는다.",
 	},
 }
 
