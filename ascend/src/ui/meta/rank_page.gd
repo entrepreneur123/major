@@ -13,7 +13,9 @@ extends UiScreen
 ##     ╰──────────────────────────────────────────╯    nickname, to where he chooses one)
 ##     (                 닫기                     )
 ##
-## "오프라인": the server did not see the time of that run pass (Net: the ticket). "부활": he was stood up again in it.
+## "오프라인": the server did not see the time of that run pass (Net: the ticket). "부활": he was stood up again in it. "13부터": it began
+## there (it stands behind a run from the first stage that came as far). Who has no nickname is in nobody's list: his own row says how
+## he gets into it. A run the server does not believe is not shown to anybody, and he is told so, once.
 ## Only the rows near the window are drawn: a hundred figures at once would be felt on every phone.
 
 const GAP := 10.0
@@ -25,15 +27,17 @@ const OWN_H := 100.0
 const DOTS := 44.0                    # the gap between the hundredth and his own neighbourhood
 const AHEAD := 260.0                  # px of rows that are drawn beyond the window
 const FS := UiKit.T_BODY + 2
-const FAR := 10_000                   # the server counts no further
+const FAR := 1_000                    # the server counts no further
 
 const TEXT := {
 	&"load": ["불러오는 중"],
 	&"empty": ["아직 기록이 없습니다", "랜드 %d에서 판을 끝내면 여기에 올라갑니다."],
 	&"empty_week": ["이번 주 기록이 아직 없습니다", "월요일마다 새로 시작합니다."],
-	&"offline": ["서버에 연결하지 못했습니다", "게임은 그대로 할 수 있습니다. 끝낸 판은 연결되면 올라갑니다."],
+	&"nameless": ["아직 기록이 없습니다", "닉네임을 정하면 내 기록이 여기에 올라갑니다."],
+	&"offline": ["서버에 연결하지 못했습니다", "게임은 그대로 할 수 있습니다. 끝낸 판은 연결되면 보냅니다. 서버에 처음 연결하기 전에 한 판은 랭킹에 올라가지 않습니다."],
 	&"off": ["이 빌드는 서버에 연결하지 않습니다"],
 }
+const UNSHOWN := "확인할 수 없는 판은 랭킹에 올리지 않았습니다."
 
 var _land: int = 1
 var _week: bool = false
@@ -52,6 +56,8 @@ var _own_r := Rect2()
 var _name: String = ""
 var _name_fs: int = UiKit.T_BODY
 var _left: String = ""
+var _note: String = ""                # said once: a run of his is not in the ranking
+var _note_y: float = 0.0
 var _head := PackedStringArray()
 var _more := PackedStringArray()
 var _touch: int = 0
@@ -112,10 +118,13 @@ func _ask() -> void:
 func _answer(res: Dictionary, which: int) -> void:
 	if which != _asked:
 		return                          # (he looks at another list by now)
+	if Net.unshown:
+		Net.unshown = false
+		_note = UNSHOWN
 	if not res.ok:
 		_state = &"offline"
 	elif (res.rows as Array).is_empty():
-		_state = &"empty_week" if _week else &"empty"
+		_state = &"nameless" if not res.me.is_empty() and res.me.name == "" else &"empty_week" if _week else &"empty"
 	else:
 		_state = &"rows"
 		_own = (res.me as Dictionary).duplicate()
@@ -153,6 +162,9 @@ func layout() -> void:
 	_b_week.rect = Rect2(x + 150.0 + GAP, y, 170.0, TAB_H)
 	_left = Cal.left_word(Cal.left_week(Cal.today())) if _week else ""
 	y += TAB_H + 18.0
+	if _note != "":
+		_note_y = y
+		y += UiKit.T_CAP + 18.0
 	var low := cv.y - ui.inset_bottom - UiKit.MARGIN - BTN
 	_b_close.rect = Rect2(x, low, w, BTN)
 	var with_own := _state == &"rows"
@@ -179,18 +191,21 @@ func layout() -> void:
 	_drawn = Vector2(0.0, -1.0)
 	_sheet.visible = with_own
 	_sheet.lay(_list, _tall)
-	_b_again.shown = _state == &"offline"
+	_b_again.shown = _state in [&"offline", &"nameless"]
+	_b_again.set_label("다시 시도" if _state == &"offline" else "닉네임 정하기")
 	_head = PackedStringArray()
 	_more = PackedStringArray()
 	if not with_own:
 		_head = UiKit.lines_of(TEXT[_state][0], 34, w, false)
 		if TEXT[_state].size() > 1:
 			var line: String = TEXT[_state][1]
-			_more = UiKit.lines_of(line % _land if "%d" in line else line, UiKit.T_BODY, w - 40.0, false, 3)
+			_more = UiKit.lines_of(line % _land if "%d" in line else line, UiKit.T_BODY, w - 40.0, false, 4)
 		_b_again.rect = Rect2(x + (w - 260.0) * 0.5, _list.get_center().y + 60.0, 260.0, BTN)
 
 
 static func _place(r: Dictionary) -> String:
+	if not r.listed:
+		return "–"
 	return "%s+" % _num(FAR) if r.far else _num(r.place)
 
 
@@ -208,6 +223,8 @@ func _measure(r: Dictionary, w: float) -> void:
 	r["far_word"] = "%s %d%s" % [UiKit.ROUND_WORD, r.stage, " 완료" if r.won else ""]
 	r["time_word"] = _time(r.secs)
 	var marks := PackedStringArray()
+	if r.from > 1:
+		marks.append("%d부터" % r.from)
 	if r.revived:
 		marks.append("부활")
 	if not r.timed:
@@ -215,7 +232,7 @@ func _measure(r: Dictionary, w: float) -> void:
 	marks.append(r.time_word)
 	r["low"] = " · ".join(marks)
 	r["job_word"] = JobDB.name_of(r.job) if r.job != &"" else ""
-	r["who"] = r.name if r.name != "" else ("닉네임 정하기 ›" if r == _own else "이름 없음")
+	r["who"] = r.name if r.name != "" else ("닉네임을 정하면 올라갑니다 ›" if r == _own else "이름 없음")
 	var x := _place_w + PIC + 30.0
 	r["fs"] = UiKit.fit(r.who, FS, w - x - UiKit.tw(r.far_word, FS, false) - 20.0, false, 20)
 
@@ -270,14 +287,17 @@ func pressed_button(id: StringName) -> void:
 		&"close":
 			ui.open_title()
 		&"again":
-			_ask()
+			if _state == &"nameless":
+				_name_him()
+			else:
+				_ask()
 		&"all", &"week":
 			if _week != (id == &"week"):
 				_week = id == &"week"
 				_ask()
 		&"own":
 			if _own.name == "":
-				ui.open_page(&"account", {"view": &"name", "back": &"rank", "land": _land})
+				_name_him()
 			elif _own_at >= 0.0:
 				_sheet.at(_own_at + ROW * 0.5 - _list.size.y * 0.5)
 				_moved()
@@ -286,6 +306,11 @@ func pressed_button(id: StringName) -> void:
 			if n != _land:
 				_land = n
 				_ask()
+
+
+## To where he chooses a nickname, and back.
+func _name_him() -> void:
+	ui.open_page(&"account", {"view": &"name", "back": &"rank", "land": _land})
 
 
 func key(code: int) -> void:
@@ -308,6 +333,8 @@ func _draw() -> void:
 	UiKit.text(self, _col.x + _col.y, y + 24.0, _name, _name_fs, UiKit.TEXT2, false, UiKit.R)
 	if _left != "":
 		UiKit.text(self, _col.x + _col.y, _b_week.rect.position.y + (TAB_H - UiKit.T_CAP) * 0.5, _left, UiKit.T_CAP, UiKit.GREY, false, UiKit.R)
+	if _note != "":
+		UiKit.text(self, _col.x, _note_y, _note, UiKit.T_CAP, UiKit.TEXT2, false)
 	draw_buttons()
 	if _state == &"rows":
 		if _own.is_empty():

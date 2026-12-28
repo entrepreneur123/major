@@ -13,6 +13,7 @@ var before_put := Callable()                 # called once, just before a save i
 var board: Array = []                        # the rows of the ranking (rank)
 var around: Array = []
 var own: Dictionary = {}                     # ... and his own
+var doubts: bool = false                     # it does not believe the runs that are sent: kept, and not shown
 var _n: int = 0
 
 
@@ -86,6 +87,8 @@ func _answer(method: String, path: String, body: String, token: String) -> Array
 				return [409, {"error": "linked"}]
 			if a.login != "" and a.pw != b.password:
 				return [403, {"error": "wrong"}]
+			if a.login == "" and b.get("of14") != true:
+				return [400, {"error": "age"}]
 			for id: String in accts:
 				if id != a.id and accts[id].login.to_lower() == String(b.login).to_lower():
 					return [409, {"error": "taken"}]
@@ -104,6 +107,8 @@ func _answer(method: String, path: String, body: String, token: String) -> Array
 			for id: String in accts:
 				if id != a.id and accts[id].name == b.name:
 					return [409, {"error": "name_taken"}]
+			if a.login == "" and a.name == "" and b.get("of14") != true:
+				return [400, {"error": "age"}]
 			a.name = b.name
 			return [200, {"login": a.login, "name": a.name, "name_next": _now() + 604800.0}]
 		"GET /v1/save":
@@ -125,5 +130,5 @@ func _answer(method: String, path: String, body: String, token: String) -> Array
 			return [200, {"ok": true}]
 		"POST /v1/score":
 			a.scores[b.rid] = b
-			return [200, {"ok": true, "shown": true, "timed": a.runs.has(b.rid)}]
+			return [200, {"ok": true, "shown": not doubts, "timed": a.runs.has(b.rid)}]
 	return [404, {"error": "no_such_place"}]
