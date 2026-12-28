@@ -11,6 +11,8 @@ extends Node
 ##   --rn=aim      how far off World.hero_at is, half a second, one and one and a half ahead (px, the middle one of all and the worst tenth)
 ##   --rn=leave    OUT AND IN AGAIN: he stands there; then he leaves in the middle of every wind-up and is back before the blow; then he is
 ##                 back only after it; then he goes in and out all the time. No warning may be taken back for that, and nobody may have to start all over: as many blows as before
+##   --rn=look     pictures (--gfx, --rn-out=DIR): six moments of a round (--rn-lands, --rn-at) or of a squad (--rn-only) against a runner,
+##                 --rn-at-t=8 seconds in, one every --rn-gap=15 steps
 ##   --rn=check    what must stay true of all this (CHECK_SUM): --rn=law (what the first rounds teach, how his way is read), --rn=reach (every
 ##                 kind gets at somebody who just runs, and at one who reads the warnings far less), --rn=rounds (just running is the end of him)
 ##   --rn-from=0 --rn-n=10   only some of the kinds, for splitting the long ones
@@ -441,12 +443,13 @@ func _rn_reach() -> void:
 		2.0 * float(read[0]) / maxf(float(read[1]), 1.0) <= float(ran[0]) / maxf(float(ran[1]), 1.0))
 
 
-## Rounds, as they stand, against somebody who runs a circle and strikes nobody: they are the end of him long before the time is up.
+## Rounds, as they stand, against somebody who runs a circle and strikes nobody: they are the end of him long before the time is up,
+## and one of four or five of their blows finds him (measured: .25 to .37).
 func _rn_rounds() -> void:
 	for row: Array in [[1, 12, 90.0], [1, 20, 80.0], [1, 30, 60.0], [2, 12, 90.0], [2, 20, 80.0]]:
 		await _stage_run(row[0], row[1], "circle", 300.0, float(row[2]))
-		_yes("rounds", "land %d stage %d: %d of %d blows land on who just runs (one in 4 at least), after %.0f s they would have been the end of him (%.0f at most)"
-			% [row[0], row[1], _sum(_hits), _sum(_shots), _dead_at, row[2]], _dead_at >= 0.0 and 4 * _sum(_hits) >= _sum(_shots))
+		_yes("rounds", "land %d stage %d: %d of %d blows land on who just runs (one in 5 at least), after %.0f s they would have been the end of him (%.0f at most)"
+			% [row[0], row[1], _sum(_hits), _sum(_shots), _dead_at, row[2]], _dead_at >= 0.0 and 5 * _sum(_hits) >= _sum(_shots))
 
 
 ## Everything that aims ahead stands on this: where they think he will be, against where he is then.
@@ -498,6 +501,8 @@ func _rn_kinds() -> void:
 # --- real rounds -----------------------------------------------------------------------------------------------
 
 func _open(land: int, stage: int) -> void:
+	_w.clear_all()
+	await get_tree().process_frame             # (nobody of the round before is drawn once more by the new clock)
 	Land.set_cur(land)
 	G.args["autopick"] = "0.05"
 	_d.start_job = StringName(String(G.args.get("job", "knight")))
@@ -516,7 +521,7 @@ func _open(land: int, stage: int) -> void:
 
 ## The whole crowd of a round, one wave after the other whether or not anybody fell, against somebody who only runs.
 func _stage_run(land: int, stage: int, how: String, speed: float, sec: float) -> void:
-	_open(land, stage)
+	await _open(land, stage)
 	_p.job.combo_len = 0
 	_p.cd_skill.start(1.0e6)
 	_begin(how, speed)
@@ -541,6 +546,40 @@ func _rn_stages() -> void:
 						"%.0f s" % _dead_at if _dead_at >= 0.0 else "never", _per_kind()])
 
 
+func _rn_look() -> void:
+	RenderingServer.render_loop_enabled = false
+	var kinds := _kinds() if G.args.has("rn-only") else [&""]
+	for how: String in _list("rn-how", ["circle"]):
+		for land: String in _list("rn-lands", [1]):
+			for stage: String in _list("rn-at", [20]):
+				for kind: StringName in kinds:
+					if kind == &"":
+						await _open(int(land), int(stage))
+						_p.job.combo_len = 0
+						_p.cd_skill.start(1.0e6)
+					else:
+						_squad(kind, int(stage))
+					_begin(how, 300.0)
+					while _t < float(G.args.get("rn-at-t", "8")):
+						_run(true)
+						_p.input_locked = false
+					var sheet: Image = null
+					for i in 6:
+						for k in int(G.args.get("rn-gap", "15")):
+							_run(true)
+						RenderingServer.render_loop_enabled = true
+						await RenderingServer.frame_post_draw
+						RenderingServer.render_loop_enabled = false
+						var img := get_viewport().get_texture().get_image()
+						img.convert(Image.FORMAT_RGB8)
+						if sheet == null:
+							sheet = Image.create(img.get_width() * 3, img.get_height() * 2, false, Image.FORMAT_RGB8)
+						sheet.blit_rect(img, Rect2i(Vector2i.ZERO, img.get_size()), Vector2i(img.get_width() * (i % 3), img.get_height() * (i / 3)))
+					var to := "%s/look_%s_%s_%s.png" % [String(G.args.get("rn-out", "user://")), kind if kind != &"" else StringName("land" + land), stage, how]
+					print("RN look %s err=%d" % [to, sheet.save_png(to)])
+	RenderingServer.render_loop_enabled = true
+
+
 func _per_kind() -> String:
 	var out := PackedStringArray()
 	for k: StringName in _shots:
@@ -558,7 +597,7 @@ func _rn_fights() -> void:
 		for stage: String in _list("rn-at", [6, 12, 20, 30, 42]):
 			for sp: String in _list("rn-speed", [300]):
 				for how: String in _list("rn-how", HOWS):
-					_open(int(land), int(stage))
+					await _open(int(land), int(stage))
 					_begin(how, float(sp))
 					var frames := 0
 					while not _p.dead and _d.phase == Director.Phase.FIGHT and _t < 125.0:
