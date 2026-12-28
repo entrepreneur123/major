@@ -58,20 +58,25 @@ func think(dt: float) -> void:
 		&"idle":
 			if world.player.dead:
 				return
-			var d := dist_to_player()
-			if d < SLAP - 4.0 and G.t >= _slap_at and want_token():
-				_aim = to_player().normalized() if d > 2.0 else Vector2(-facing, 0.0)
+			var at := mark(wind_of(WIND)) - position
+			if at.length() < SLAP - 4.0 and G.t >= _slap_at and want_token():
+				_aim = at.normalized() if at.length() > 2.0 else Vector2(-facing, 0.0)
 				face_to(-_aim.x * 100.0)
 				_warn()
 				set_state(&"wind")
 				Sfx.play(&"enemy_leap", 0.35, 0.7)
 				return
-			if G.t >= _toss_at and d < START_R and _dams() < DAMS:
+			var can := G.t >= _toss_at and _dams() < DAMS
+			if can and dist_to_player() < START_R:
 				face_player()
 				set_state(&"heave")
 				Sfx.play(&"enemy_leap", 0.4, 0.9)
 				return
-			intent = &"flank" if surround(dt, 72.0 if G.t < _toss_at else RING, 0.9) > 0.0 else &"wait"
+			if can or G.t < _slap_at:
+				intent = &"flank" if surround(dt, RING, 0.9) > 0.0 else &"wait"
+			else:
+				intent = &"close"
+				walk_to(way_in(SLAP * 0.6), dt)
 		&"heave":
 			face_player()
 			if st >= HEAVE:
@@ -108,11 +113,10 @@ func _dams() -> int:
 
 ## Where it comes to stand: across the way he walks now.
 func _place() -> void:
-	var p := world.player
-	var way := p.vel.normalized() if p.vel.length() > 60.0 else to_player().normalized()
-	if way == Vector2.ZERO:
-		way = Vector2.DOWN
-	var mid := world.hero_at(FLY) + way * AHEAD
+	var at := world.hero_at(FLY)
+	var way := world.hero_at(FLY + 0.3) - at if on_the_run() else to_player()
+	way = way.normalized() if way.length() > 2.0 else Vector2.DOWN
+	var mid := at + way * AHEAD
 	_mid = mid
 	_side = way.orthogonal().angle()
 	_first = true
@@ -175,7 +179,8 @@ static func _landed(at: Vector2, _hit_any: bool, side: float, first: bool) -> vo
 func plan(c: Telegraph) -> bool:
 	c.shape = Telegraph.Shape.STRIP
 	c.pos = position
-	c.dir = to_player().normalized() if dist_to_player() > 2.0 else Vector2(-facing, 0.0)
+	var v := mark(wind_of(WIND)) - position
+	c.dir = v.normalized() if v.length() > 2.0 else Vector2(-facing, 0.0)
 	c.length = SLAP - SLAP_W * 0.5
 	c.width = SLAP_W
 	c.dur = WIND * windup_mul()

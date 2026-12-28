@@ -4,11 +4,12 @@ extends Enemy
 ## Loop: trots about, some way off the hero, its quills combed flat
 ##   BRISTLE 0.7 s: it turns its back on him; the quills stand up and go red, a circle round it fills. When it is full they are stiff (and
 ##           whoever still stands there has them in him),
-##   AIM     0.45 s: with small steps it turns its rump to where the hero will be; beep, beep,
+##   AIM     0.45 s, and LURK more when he is not going to come within SPAN: with small steps it turns its rump to where the hero will be;
+##           beep, and beep again when it does not turn any more,
 ##   BACK    0.62 s: straight back, 235 px/s, no steering. AIM and BACK BURSTS times in a row. As long as the quills stand, whoever touches
 ##           them is hurt, once every World.THORN_GAP seconds,
 ##   FLAT    1.3 s: the quills fall, it lies on its belly with its tongue out. The moment to hit it.
-## So it does not follow him like the drum does: it cuts straight across his way, stops, and does it again from there.
+## Before all that it trots to where he has to come by. So it does not follow him like the drum does: it cuts straight across his way, stops, and does it again from there.
 ##
 ## Tests: src/test/snag_check.gd (what touching costs), motion_check, resume_check.
 
@@ -24,12 +25,14 @@ const FLAT := 1.3
 const COOLDOWN := 2.4            # x Tune.tempo
 const QUILL_R := 32.0            # what pricks: a circle round its rump
 const WARN_R := 42.0             # ... and the circle in which it is seen coming
-const LEAD_MAX := 0.95           # s: so far ahead of the hero it aims at most
+const SPAN := 150.0              # px: so far a burst reaches, quills and all
+const LURK := 0.8                # s it goes on turning after the aim when he will not be within SPAN, before it goes all the same
 const WAIT_MAX := 0.5            # s it goes on aiming when its way would shut the hero in, before it lets this burst go
 
 var _cd_until: float = 0.0
 var _dir: Vector2 = Vector2.LEFT     # where its rump points
 var _n: int = 0                      # bursts done
+var _lock: float = -1.0              # when (of this aim) it stopped turning (-1: it turns)
 
 
 func setup() -> void:
@@ -74,17 +77,24 @@ func think(dt: float) -> void:
 				set_state(&"bristle")
 				Sfx.play(&"sheathe", 0.55, 1.5)
 				return
-			intent = &"flank" if surround(dt, RING + float(seed_id % 4) * 8.0, 0.9) > 0.0 else &"wait"
+			if G.t >= _cd_until - 0.8 and on_the_run():
+				intent = &"close"                      # (who runs is waited for where he comes by)
+				walk_to(way_in(SPAN * 0.6), dt)
+			else:
+				intent = &"flank" if surround(dt, RING + float(seed_id % 4) * 8.0, 0.9) > 0.0 else &"wait"
 		&"aim":
-			if st < AIM - LOCK:
-				var v := world.hero_at(minf(AIM - st + dist_to_player() / PACE, LEAD_MAX)) - position
+			if _lock < 0.0:
+				var v := world.hero_met(position, maxf(AIM - st, LOCK), PACE) - position
 				if v.length() > 4.0:
 					_dir = Mx.dir(rotate_toward(_dir.angle(), v.angle(), 11.0 * dt))
 				face_to(-_dir.x * 100.0)
-			elif st >= AIM:
+				if st >= AIM - LOCK and (v.length() < SPAN or st >= AIM - LOCK + LURK):
+					_lock = st
+					Sfx.play(&"bomber_beep", 0.4, 0.8)
+			elif st >= _lock + LOCK:
 				if world.fair_strip(position, _dir, PACE * BACK, (QUILL_R + Cfg.PLAYER_RADIUS) * 2.0 * draw_scale, 0.2, self):
 					_go()
-				elif st >= AIM + WAIT_MAX:
+				elif st >= _lock + LOCK + WAIT_MAX:
 					_next()
 		&"back":
 			var before := position
@@ -114,19 +124,14 @@ func _warn() -> void:
 ## The quills stand: they stay red until it lies down.
 func _stiff(_landed: bool) -> void:
 	release_token()
-	armor_until = maxf(armor_until, G.t + (AIM + BACK) * float(BURSTS) + WAIT_MAX)
+	armor_until = maxf(armor_until, G.t + (AIM + LURK + BACK) * float(BURSTS) + WAIT_MAX)
 	_aim()
 
 
 func _aim() -> void:
 	set_state(&"aim")
+	_lock = -1.0
 	Sfx.play(&"bomber_beep", 0.4, 0.8)
-	after(0.2, _beep)
-
-
-func _beep() -> void:
-	if state == &"aim":
-		Sfx.play(&"bomber_beep", 0.4, 0.8)
 
 
 func _go() -> void:
@@ -235,7 +240,7 @@ func draw_body() -> void:
 
 # ---- a run left and taken up again (Enemy.go_on) ----
 
-const KEPT: Array[StringName] = [&"_dir", &"_n"]
+const KEPT: Array[StringName] = [&"_dir", &"_n", &"_lock"]
 const KEPT_T: Array[StringName] = [&"_cd_until", &"armor_until"]            # (moments)
 
 

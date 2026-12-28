@@ -55,7 +55,7 @@ def sawn(p, x, y, r):
 
 def log(f, v):
     """One log, gnawed to a point at the far end, its middle on (0, 0)"""
-    p = pg(66, 13, 841 + v, 13)
+    p = pg(76, 18, 841 + v, 18)
     form(p, [(-22, -6.6), (0, -7), (17, -6.4), (27.6, -.6), (17, 6.2), (0, 6.6), (-22, 6.6)], WHT, 3.2, (3,))
     sawn(p, -21.6, 0, 6.4)
     ln(p, [(-10, -2), (-2, -2.6), (6, -2)], 1.9, head=.3, tail=.5)

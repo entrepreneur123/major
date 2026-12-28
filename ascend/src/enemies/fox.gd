@@ -4,7 +4,8 @@ extends Enemy
 ## Loop: keeps well away from the hero
 ##   TRICK   it puts a parcel with a fuse down where it stands. A red circle of R px round it fills in FUSE seconds. The fox puts its paws
 ##           together; LEAF seconds before the trick the same leaf lies on the hero's head, too. When LEFT seconds are left on the fuse, puff:
-##           the fox stands where he was, and he stands on the parcel,
+##           the fox stands where he was, and he stands on the parcel. When it goes off, NUTS acorns fly out of it and come down across
+##           the way he runs (a small red circle for each, NUT_FLY seconds): just to run on is not enough,
 ##   GLOAT   1.0 s: it holds its belly. The moment to hit it.
 ## The trick fails (OOPS: it stays where it is, its own parcel goes off under it and costs it a quarter of its life, and it sees stars for
 ## 1.6 s) when he is more than FAR px away by then, or in the air, or in the middle of a skill, or when he could not walk out of where he
@@ -25,6 +26,12 @@ const WALL := 70.0               # px from the border at least: from there he ca
 const GLOAT := 1.0
 const OOPS := 1.6
 const SELF := 0.25               # of its life
+const NUTS := 3                  # acorns that fly out of the box when it bursts ...
+const NUT_FLY := 0.75
+const NUT_R := 40.0
+const NUT_GAP := 84.0            # px from one to the next
+const NUT_BITE := 0.6            # x its damage
+const NUT_APEX := 90.0
 const COOLDOWN := 4.2            # x Tune.tempo
 
 var _cd_until: float = 0.0
@@ -121,10 +128,33 @@ func _warn() -> void:
 	G.fx.custom(_parcel(tele, get_instance_id()), tele.dur)
 
 
+## It was full of acorns: they come down where he is running to, in a row across his way. (None where it would shut him in.)
+func _nuts() -> void:
+	var to := world.hero_at(NUT_FLY)
+	var way := to - world.hero_at(NUT_FLY - 0.2) if on_the_run() else to - _at
+	var side := (way.normalized() if way.length() > 1.0 else Vector2.DOWN).orthogonal() * NUT_GAP
+	for i in NUTS:
+		var at := to + side * float(i - NUTS / 2)
+		if not Cfg.ARENA.has_point(at) or not world.fair_circle(at, NUT_R, NUT_FLY, self):
+			continue
+		world.hazard_circle(at, NUT_R, NUT_FLY, dmg * NUT_BITE, {"by": kind, "knock": 30.0, "quiet": true, "then": _cracked.bind(at)})
+		world.shoot({"team": 1, "pos": _at, "radius": 8.0, "amount": 0.0, "lob": {"to": at, "dur": NUT_FLY, "h": NUT_APEX}, "draw_fn": _nut_look})
+
+
+static func _cracked(_landed: bool, at: Vector2) -> void:
+	G.fx.foe_dust(at, 3, 100.0)
+	Sfx.play(&"hit_shot", 0.4, 1.3)
+
+
+static func _nut_look(p: Projectile) -> void:
+	Brush.put(p, A_NUT, 0, 0, Vector2(0.0, -p.height), Vector2.from_angle(p.age * 11.0), Kit.PIC, Kit.GREY_L, Brush.FOE)
+
+
 func _boom(_landed: bool) -> void:
 	release_token()
 	G.fx.explosion(_at, R, false, Pal.ENEMY)
 	Sfx.play(&"explosion_s", 0.85)
+	_nuts()
 	if not _oops:
 		return
 	_cd_until = G.t + OOPS + tempo(COOLDOWN)
@@ -146,6 +176,7 @@ static var A_TAIL := Brush.art(&"foes", &"fox_tail")
 static var A_LEAF := Brush.art(&"foes", &"fox_leaf")
 static var A_PARCEL := Brush.art(&"foes", &"fox_parcel")
 static var A_PUFF := Brush.art(&"foes", &"fox_puff")
+static var A_NUT := Brush.art(&"foes", &"fox_nut")
 const LEG := 14.0
 const BROW: PackedVector2Array = [Vector2(15.0, -57.0), Vector2(8.6, -63.0), Vector2(-0.4, -65.0)]      # where the leaf sits, ...
 const EYE: PackedVector2Array = [Vector2(15.0, -52.6), Vector2(10.4, -58.4), Vector2(3.4, -61.0)]     # ... and the eyes, in the three drawings

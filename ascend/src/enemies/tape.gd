@@ -55,9 +55,10 @@ func think(dt: float) -> void:
 			if world.player.dead:
 				return
 			var d := dist_to_player()
-			if d < BATON + 6.0 and G.t >= _hit_at and want_token():
-				_aim = to_player().normalized() if d > 2.0 else Vector2(facing, 0.0)
-				face_player()
+			var at := mark(wind_of(WIND)) - position
+			if at.length() < BATON - 6.0 and G.t >= _hit_at and want_token():
+				_aim = at.normalized() if at.length() > 2.0 else Vector2(facing, 0.0)
+				face_to(at.x)
 				_warn()
 				set_state(&"wind")
 				return
@@ -67,7 +68,7 @@ func think(dt: float) -> void:
 				pop_squash(0.9, 1.1)
 				Sfx.play(&"ui_ready", 0.5, 1.6)
 				return
-			if _wall != null and is_instance_valid(_wall) and _wall.up():
+			if _wall != null and is_instance_valid(_wall) and _wall.up() and world.player.position.distance_to(_c) < R + 30.0:
 				# in the gap, where the hero has to come out
 				var gap := _c + Mx.dir(_wall.a0 + _wall.sweep + (TAU - _wall.sweep) * 0.5) * (R + 12.0)
 				if st > COMES and world.player.position.distance_to(_c) < R:
@@ -78,8 +79,11 @@ func think(dt: float) -> void:
 					intent = &"guard"
 					if walk_to(gap, dt, 0.9) < 12.0:
 						face_player()
+			elif G.t >= _hit_at and (G.t < _lay_at or _taped()):
+				intent = &"close"                      # (he is out of it, or was never in it: then the man heads him off on foot)
+				walk_to(way_in(BATON * 0.6), dt)
 			else:
-				intent = &"flank" if surround(dt, 74.0 if G.t < _lay_at else RING, 0.9) > 0.0 else &"wait"
+				intent = &"flank" if surround(dt, RING, 0.9) > 0.0 else &"wait"
 		&"whistle":
 			face_player()
 			if st >= WHISTLE:
@@ -167,7 +171,7 @@ func _done() -> void:
 
 
 func plan(c: Telegraph) -> bool:
-	var v := to_player()
+	var v := mark(wind_of(WIND)) - position
 	c.shape = Telegraph.Shape.SECTOR
 	c.pos = position
 	c.r = BATON

@@ -24,7 +24,7 @@ def head(f, v):
 
 def flap(f, v):
     """An ear flap of the hat, it hangs from (0, 0) and swings: fur, and a string"""
-    p = pg(30, 6, 321 + v, 30)
+    p = pg(38, 10, 321 + v, 34)
     form(p, [(-5.6, -1), (-7, 6), (-5.4, 12), (-1.6, 16.6), (3, 14.4), (5.8, 9), (6.2, 2), (4, -2)], GRY, 3.1)
     ln(p, [(-1, 16.4), (.4, 20), (-1.8, 23)], 2.0, head=.1, tail=.4)
     return p
@@ -66,7 +66,7 @@ def wheel(f, v):
 
 def fan(f, v):
     """A paper fan on a stick, his fist on (0, 0)"""
-    p = pg(64, 23, 351 + v, 18)
+    p = pg(72, 28, 351 + v, 22)
     limb(p, [(-3, 0), (8, 0)], 3.4)
     form(p, [(6, -1.6), (9, -10), (16, -14.6), (23, -11.6), (25, -1), (22, 10), (15, 13.6), (8.6, 9), (6, 1.6)], WHT, 3.1)
     for y in (-7.6, 0, 7):

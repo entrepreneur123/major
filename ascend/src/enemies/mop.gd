@@ -53,16 +53,21 @@ func think(dt: float) -> void:
 			if world.player.dead:
 				return
 			var d := dist_to_player()
-			if d < SHOVE_R and G.t >= _shove_at and want_token():
-				_aim = to_player().normalized() if d > 2.0 else Vector2(facing, 0.0)
-				face_player()
+			var at := mark(wind_of(WIND)) - position
+			if at.length() < SHOVE_R and G.t >= _shove_at and want_token():
+				_aim = at.normalized() if at.length() > 2.0 else Vector2(facing, 0.0)
+				face_to(at.x)
 				_warn()
 				set_state(&"wind")
 				return
 			if G.t >= _mop_at and d < START_R and d > SHOVE_R and _dry():
 				_begin()
 				return
-			intent = &"flank" if surround(dt, RING, 0.9) > 0.0 else &"wait"
+			if G.t >= _shove_at and (G.t < _mop_at or not _dry()):
+				intent = &"close"                      # (while the bucket fills she goes where he has to come by)
+				walk_to(way_in(SHOVE_R * 0.6), dt)
+			else:
+				intent = &"flank" if surround(dt, RING, 0.9) > 0.0 else &"wait"
 		&"mop":
 			_mop(dt)
 		&"wring":
@@ -117,7 +122,7 @@ func _stop() -> void:
 
 
 func plan(c: Telegraph) -> bool:
-	var v := to_player()
+	var v := mark(wind_of(WIND)) - position
 	c.shape = Telegraph.Shape.STRIP
 	c.pos = position
 	c.dir = v.normalized() if v.length() > 2.0 else Vector2(facing, 0.0)

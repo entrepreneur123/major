@@ -340,23 +340,28 @@ func _copycat() -> void:
 
 func _tape() -> void:
 	var e := _one(&"tape", Vector2(0.0, -120.0))
+	e.set("_hit_at", INF)                      # (his baton hurts: only the ring now)
 	_stick(Vector2.ZERO)
 	var mark := _w.snags
-	var t := await _until(func() -> bool: return not mark.is_empty() and mark[0].grow == 0.0, 9.0)
+	var laid := func() -> bool: return not mark.is_empty() and mark[0].grow == 0.0
+	var t := await _until(laid, 9.0)
 	_yes("tape", "the ring is laid (%.1f s)" % t, t < 9.0)
 	if mark.is_empty():
 		return
 	var s := mark[0]
 	_yes("tape", "%.0f degrees of a circle round him, a gap in it" % rad_to_deg(s.sweep), s.sweep > 4.5 and s.sweep < TAU - 1.0 and _p.position.distance_to(s.c) < s.r)
 	_yes("tape", "it hurts nobody", _p.hp >= _p.max_hp - 0.01)
-	t = await _until(func() -> bool: return e.state == &"wind", 4.0)
-	_yes("tape", "who stays in it is fetched (%.1f s)" % t, t < 3.6 and _stands(s))
-	e.no_token_until = INF
 	var mid := s.a0 + s.sweep * 0.5
 	_stick(Mx.dir(mid))
 	t = await _until(func() -> bool: return _p.position.distance_to(s.c) > s.r - s.half - Snag.BODY - 1.0 or not _stands(s), 3.0)
 	t = await _until(func() -> bool: return not _stands(s), 3.0)
 	_yes("tape", "he pushes it over in %.2f s" % t, t < 0.75 and t > 0.4)
+	_stick(Vector2.ZERO)
+	await _until(func() -> bool: return mark.is_empty(), 3.0)
+	await _until(laid, 14.0)
+	e.set("_hit_at", 0.0)
+	t = await _until(func() -> bool: return e.state == &"wind", 4.4)
+	_yes("tape", "who stays in the next one is fetched while it stands (%.1f s)" % t, t < 4.4 and not mark.is_empty() and _stands(mark[0]))
 
 
 func _porcupine() -> void:

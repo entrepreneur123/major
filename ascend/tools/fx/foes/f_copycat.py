@@ -5,7 +5,7 @@ from foebase import *
 
 def plate(f, v):
     """The mask: a plate with a wavy rim, a mouth done with a crayon. 0 a line · 1 a big O: he is caught, or it has gone out"""
-    p = pg(56, 27, 411 + f * 3 + v, 22)
+    p = pg(64, 31, 411 + f * 3 + v, 26)
     # his own hair stands up behind it
     for a, b in (((-7, -13), (-10.6, -21.6)), ((-1, -15), (-1.8, -24.4)), ((5, -14), (8, -22))):
         ln(p, [a, ((a[0] + b[0]) / 2 - 1.6, (a[1] + b[1]) / 2), b], 3.2, head=.1, tail=.55)

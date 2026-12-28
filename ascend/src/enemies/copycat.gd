@@ -4,7 +4,8 @@ extends Enemy
 ## Loop: stands about at some distance and faces the way the hero faces
 ##   LIGHT   0.6 s: he strikes the sparkler, a small circle round him fills; from then on its star burns whoever touches it,
 ##   COPY    5.0 s: he walks the way the hero has WALKED, step for step, LATE seconds behind him at first and SOON at the end: whoever
-##           stops, turns on his heel or runs in a small circle meets him. After he has burnt the hero he stands still and laughs,
+##           stops, turns on his heel or runs in a small circle meets him; who runs the same big round again and again has him in front
+##           (_go_round). After he has burnt the hero he stands still and laughs,
 ##   BURNT   1.3 s: the sparkler is out. He looks at it, and shakes it. The moment to hit him.
 ## Two of them do not walk in one place: the second one is GAP later.
 ##
@@ -24,14 +25,19 @@ const STAR_R := 24.0
 const STAR_X := 15.0
 const WARN_R := 38.0
 const LAUGH := 0.6               # s he stands after he has burnt him
-const STEP := 0.05               # his memory of the hero's way: one place every STEP seconds ...
-const TRAIL := 48                # ... and so many of them
+const STEP := 0.1                # his memory of the hero's way: one place every STEP seconds ...
+const TRAIL := 100               # ... and so many of them
+const LAP := 2.4                 # s: a round takes the hero longer than this
+const SAME := 55.0               # px: so near he comes by the same place again
+const FRONT := 3.0               # s he is ahead of him on his round at most
 
 var _cd_until: float = 0.0
 var _trail := PackedVector2Array()
 var _at: int = 0                 # where in it the newest one is
 var _next: float = 0.0           # when the next one is taken
-var _gap: float = 0.0
+var _seen: int = 0               # how many he has taken
+var _late: float = LATE          # how late he comes at first ...
+var _soon: float = SOON          # ... and at the end
 var _laugh_until: float = -9.0
 
 
@@ -54,6 +60,7 @@ func tick(dt: float) -> void:
 			_trail.fill(world.player.position)
 		_at = (_at + 1) % TRAIL
 		_trail[_at] = world.player.position
+		_seen += 1
 	super.tick(dt)
 	_heat()
 
@@ -116,16 +123,46 @@ func _warn() -> void:
 
 func _lit(_landed: bool) -> void:
 	release_token()
-	_gap = 0.0
+	_late = LATE
+	_soon = SOON
 	for o in world.enemies:
 		if o != self and o.kind == kind and o.state == &"copy" and not o.dead:
-			_gap = GAP
+			_late += GAP
+			_soon += GAP
+	if on_the_run() and ahead():
+		_go_round()
 	armor_until = maxf(armor_until, G.t + 0.4)
 	set_state(&"copy")
 
 
+## The hero is on a round that he has run before. Then nobody follows him: whoever walks where he was nearly a whole lap ago walks in FRONT
+## of him, and lets him come. (He falls back a lap in all: at the end he is where the hero is.)
+func _go_round() -> void:
+	var n := mini(_seen, TRAIL - 2)
+	var here := world.player.position
+	var lap := 0
+	var near := SAME * SAME
+	for i in range(int(LAP / STEP), n):
+		var q := _trail[posmod(_at - i, TRAIL)]
+		var d := q.distance_squared_to(here)
+		if d < near and (_trail[posmod(_at - i + 1, TRAIL)] - q).dot(world.hero_v) > 0.0:
+			near = d
+			lap = i
+		elif lap > 0:
+			break
+	if lap == 0:
+		return
+	var best := INF
+	for i in range(6, mini(int(FRONT / STEP), lap - 6)):
+		var d := _trail[posmod(_at - lap + i, TRAIL)].distance_squared_to(position)
+		if d < best:
+			best = d
+			_late = float(lap - i) * STEP
+	_soon = float(lap) * STEP + 0.2
+
+
 func _walk_his_way(dt: float) -> void:
-	var to := was(lerpf(LATE, SOON, clampf(st / COPY, 0.0, 1.0)) + _gap) - position
+	var to := was(lerpf(_late, _soon, clampf(st / COPY, 0.0, 1.0))) - position
 	var d := to.length()
 	var v := to / d * minf(d * 9.0, minf(move_speed() * 1.6, PACE_MAX)) if d > 2.0 else Vector2.ZERO
 	thorn_v = v
@@ -247,7 +284,7 @@ func draw_body() -> void:
 
 # ---- a run left and taken up again (Enemy.go_on) ----
 
-const KEPT: Array[StringName] = [&"_gap"]
+const KEPT: Array[StringName] = [&"_late", &"_soon"]
 const KEPT_T: Array[StringName] = [&"_cd_until", &"_laugh_until", &"armor_until"]            # (moments)
 
 
@@ -266,6 +303,7 @@ func keep() -> Dictionary:
 func take_back(d: Dictionary) -> void:
 	go_back(d, KEPT, KEPT_T)
 	if d.get("trail") is Array and (d["trail"] as Array).size() == TRAIL:
+		_seen = TRAIL
 		_trail.resize(TRAIL)
 		_at = TRAIL - 1
 		_next = G.t + STEP

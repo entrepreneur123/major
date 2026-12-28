@@ -53,7 +53,7 @@ func think(dt: float) -> void:
 				return
 			var d := dist_to_player()
 			if G.t >= _bite_at:
-				if d < BITE_R - 8.0 and _bite():
+				if (mark(wind_of(WIND)) - position).length() < BITE_R - 8.0 and _bite():
 					return
 				if d >= BITE_R - 8.0 and _caught() and _nearest():
 					set_state(&"rush")
@@ -105,11 +105,7 @@ func _room() -> bool:
 
 ## Over the spot he is walking to.
 func _aim_thread() -> void:
-	var p := world.player
-	var at := world.hero_at(SPIN - minf(st, SPIN) + 0.35 if state == &"spin" else SPIN + 0.35)
-	if p.vel.length() > 60.0:
-		at += p.vel.normalized() * 40.0
-	var v := at - position
+	var v := world.hero_at((SPIN - minf(st, SPIN) if state == &"spin" else SPIN) + 0.48) - position
 	_aim = v.normalized() if v.length() > 4.0 else Vector2(-facing, 0.0)
 	var box := Cfg.ARENA.grow(-6.0)
 	var l := LEN
@@ -190,16 +186,16 @@ func _nearest() -> bool:
 func _bite() -> bool:
 	if not want_token():
 		return false
-	var v := to_player()
+	var v := mark(wind_of(WIND)) - position
 	_aim = v.normalized() if v.length() > 2.0 else Vector2(facing, 0.0)
-	face_player()
+	face_to(v.x)
 	_warn()
 	set_state(&"wind")
 	return true
 
 
 func plan(c: Telegraph) -> bool:
-	var v := to_player()
+	var v := mark(wind_of(WIND)) - position
 	c.shape = Telegraph.Shape.SECTOR
 	c.pos = position
 	c.r = BITE_R

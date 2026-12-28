@@ -94,4 +94,13 @@ def puff(f, v):
     return p
 
 
-BOOK = {"fox": (body, 3, 1, False), "fox_tail": (tail, 2, 1, False), "fox_leaf": (leaf, 1, 1, False), "fox_parcel": (parcel, 1, 1, False), "fox_puff": (puff, 3, 1, False)}
+def nut(f, v):
+    """An acorn out of the parcel, its middle on (0, 0)"""
+    p = pg(44, 24, 1021, 22)
+    form(p, [(-6.6, -2), (0, -3), (6.8, -2), (6, 6), (.6, 12.6), (-5.6, 6)], WHT, 3, (4,))
+    form(p, [(-9.4, -1.6), (-8.4, -7.6), (0, -10.4), (8.6, -7.4), (9.6, -1.4), (0, -.2)], GRY, 3, (0, 4))
+    ln(p, [(0, -10), (1.4, -14.4)], 2.8, head=.05, tail=.05)
+    return p
+
+
+BOOK = {"fox": (body, 3, 1, False), "fox_tail": (tail, 2, 1, False), "fox_leaf": (leaf, 1, 1, False), "fox_parcel": (parcel, 1, 1, False), "fox_puff": (puff, 3, 1, False), "fox_nut": (nut, 1, 1, False)}
