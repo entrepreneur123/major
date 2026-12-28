@@ -560,7 +560,7 @@ func _init() -> void:
 	tags = "중거리 / 넓게 / 끌어오기"
 	tagline = "멀리서 크게 휘둘러 쓸어버린다."
 	glyph = "사"
-	base_stats = {"max_hp": 96.0, "atk": 9.5, "aspd": 1.0, "move": 250.0, "def": 0.04, "crit": 0.08, "crit_dmg": 1.5}
+	base_stats = {"max_hp": 104.0, "atk": 9.5, "aspd": 1.0, "move": 250.0, "def": 0.04, "crit": 0.08, "crit_dmg": 1.5}
 	skill_label = "쇠사슬 폭풍"
 	skill_icon = &"chain_storm"
 	skill_cd = 9.0
