@@ -4,8 +4,8 @@ extends RefCounted
 ##
 ## Stage N: [augment round if Deck.round_kind(N)] → the formation stands in the top half (stage banner)
 ##          → it comes alive row by row → later waves of the same design walk / drop in → clear → N+1.
-## Stage 1 opens with the founder's sketch: the bare figure at the bottom, four weak blobs in the top
-## half (one on top, three in a row). Beat them bare-handed, THEN the job choice, then stage 1 proper.
+## The job is chosen BEFORE the run, on the home screen (Chars.chosen): stage 1 opens on a hero who has it already, its round of
+## cards (Cfg.Round.JOB) is never on the table (_take_job).
 ## Every stage is the same one-screen court. What stands where is src/stages/formations.gd — the same
 ## every run of a land (src/game/land.gd). Every fifth stage (Cfg.BOSS_EVERY) is a boss slot: the real boss
 ## when its script exists (EnemyDB.boss_for), until then the leader the land's book gives for that stage.
@@ -55,22 +55,28 @@ extends RefCounted
 ## (_begin_stage) — and the fight in progress is stored with it when the run is left and every AUTOSAVE
 ## seconds (save_on_leave, FightSave). resume_run() rebuilds the hero by taking the saved picks again, in
 ## order, and goes on where the run was left: in the middle of the fight, or at the same hand of cards.
-## The run's save is deleted when the hero falls.
+## The run's save is deleted when the hero falls. There are several places for runs (Save.slot): a run keeps to the one it began in.
+##
+## WHAT A RUN EARNS: every stage won pays coins at once (_note_progress; Quests has the amounts) and counts for the quests. `coins`
+## is this run's sum, for the result page.
+##
+## REVIVE (once a run): a hero whose health is gone may be stood up again where he fell, for a rewarded ad (Ads). The death beat
+## holds, the page asks (Ui.open_revive), and he goes on with REVIVE_HP of his health and REVIVE_SAFE seconds nobody can hurt him
+## (_revive). Not when the round's TIME is up: that is the rule that ends a run which only keeps away. While the ad plays, the run is
+## on the disk as already revived: a phone that clears the game out of memory for the ad costs nobody a run.
 ##
 ## Test hooks (user args): --stage=N (earlier rounds are auto-picked), --only=kind,kind[,elite],
 ## --grant=..., --autopick=SEC, --stop-stage=N (bot), --noregroup, --noshow, --nowin (no win gestures).
 
-enum Phase { IDLE, WARMUP, AUGMENT, INTRO, FIGHT, CLEAR, DEAD }
+enum Phase { IDLE, AUGMENT, INTRO, FIGHT, CLEAR, DEAD }
 
 # (the moment a stage that drags on turns frantic is Land.FRENZY_AT)
-const WARMUP_MAX := 20.0
 const INTRO_TIME := 0.45             # banner → the stage clock starts (the hero is free the whole time)
 const CLEAR_TIME := 0.9              # last kill → the next stage begins (world seconds)
 const BOSS_CLEAR_TIME := 1.5
 const AUTOSAVE := 3.0                # seconds of a fight between two stores of it (Save.run "fight"): what an app that is killed loses at most
 const WAVE_MIN_GAP := 1.2            # never two waves closer together than this (unless the table chains them)
 const MIDLINE_Y := -10.0             # "the hero crossed the midline"
-const WARMUP_END := 0.95             # last warm-up blob down → the job cards (world seconds)
 const HOME_BEFORE := 0.55            # the hero leaps home this long before a clear beat ends
 const REGROUP_Y := 70.0              # (the old rule: only a hero above this line leapt home — see HOME_SLACK)
 const HOME_SLACK := 40.0             # "on his mark": no more than this far above it. Higher up, he leaps home
@@ -81,6 +87,11 @@ const PICK_LEAD := 0.3               # after an augment pick the start beat wait
 const CLEAR_MARK := 0.95             # real seconds the clear mark's beat may last (it is gone before the next round opens)
 const SKIP_TAIL := 0.14              # a skipped clear beat still lasts this long (the mark's way out)
 const RESULT_AT := 1.8               # death → the result screen (real seconds)
+const REVIVE_AT := 1.2               # ... or, before it, the question whether he shall stand up again
+const REVIVE_HP := 0.5               # with this share of his health
+const REVIVE_SAFE := 3.0             # ... and nobody can hurt him for so long (seconds)
+const REVIVE_STUN := 1.2             # whoever stands around him reels back for a moment
+const REVIVE_TIME := 30.0            # the round's clock leaves him at least this long
 ## THE ROUND'S TIME LIMIT (the player's own rule: without one, a hero who only keeps out of the way wins in the end). The world clock
 ## of the fight alone runs down (stage_time: not the face-off, not the cards, not a pause; a run taken up again goes on where it was).
 ## Somebody still standing when it is over, and the run is over, whatever health is left.
@@ -134,6 +145,13 @@ var start_stage: int = 1
 var from_stage: int = 1               # the stage this run fights first (Land.SKIP: the rounds before it only deal cards)
 var began: Dictionary = {}            # how far the land was when this run began: see _land_now (for the result page)
 var won: bool = false                 # the land's last stage is won: the run ends with its page
+var coins: int = 0                    # what this run has earned so far
+var revived: bool = false             # he has been stood up again once: there is no second time
+var rid: String = ""                  # the run's own name (the ranking and the cloud tell runs apart by it)
+var hurt_n: int = 0                   # blows he took in this stage (quests)
+var _offer: bool = false              # the revive page is still to come, or up
+var _fallen: Dictionary = {}          # the run as it was stored last, kept while he lies there
+var _kills_then: int = 0              # p.kills when the stage began
 var start_job: StringName = &""
 var form: Dictionary = {}             # the resolved formation being fought (Formations.stage)
 var round_show: RoundShow = null      # the staging layer (null with --noshow): start / clear / death beats
@@ -145,7 +163,6 @@ var _phase_t: float = 0.0
 var _midline_armed: bool = false
 var _home_at: float = -1.0            # >= 0: the phase time at which the hero leaps home
 var _leaping: bool = false            # the leap home is running
-var _warm_end_at: float = -1.0        # >= 0: the warm-up is won, the job cards open at this phase time
 var _ghost_t: float = 0.0
 var _hand: Array = []
 var _round: int = Cfg.Round.NONE
@@ -171,11 +188,12 @@ var _picked: bool = false             # this round's pick is made (what a checkp
 ## `from`: 1, or Land.SKIP in a land that was finished before — then the card screens of the stages before it
 ## come one after the other and the first fight is that stage's.
 func start_run(from: int = 1) -> void:
-	Save.clear_run()                  # a new run replaces the saved one
+	Save.clear_run()                  # a new run takes the place (Save.slot) of what was there
 	G.new_seed()                      # every run deals its own cards, also the second one of a session
 	_reset()
 	from_stage = clampi(from, 1, Land.STAGES)
 	began = _land_now()
+	rid = Acct.new_id()
 	if G.ui != null and G.ui.has_method("on_run_start"):
 		G.ui.on_run_start()
 	if start_stage > 1 or G.args.has("grant"):
@@ -229,6 +247,11 @@ func resume_run() -> bool:
 	from_stage = clampi(int(d.get("from", 1)), 1, Land.STAGES)
 	var then: Variant = d.get("began")
 	began = then if then is Dictionary else _land_now()
+	coins = maxi(0, int(d.get("coins", 0)))
+	revived = bool(d.get("revived", false))
+	rid = String(d.get("rid", ""))
+	if rid == "":
+		rid = Acct.new_id()           # (a run from before 0.14)
 	run_time = maxf(0.0, float(d.get("time", 0.0)))
 	Tally.unpack(d.get("tally", {}))
 	p.kills = maxi(0, int(d.get("kills", 0)))
@@ -315,6 +338,7 @@ func _checkpoint(at_stage: int, picked: bool, hand: Array = [], rest: float = 0.
 		"job": String(p.job.id), "fight": {}, "spent": _spent(), "keep": p.pack_keeps(),
 		"tally": Tally.pack(),
 		"hero": FightSave.pack_hero(p), "now": FightSave.now, "rng": _dice(),
+		"coins": coins, "revived": revived, "rid": rid,
 	})
 	if G.args.has("savetest"):
 		print("SAVETEST checkpoint stage=%d picked=%s %s" % [at_stage, str(picked), _digest()])
@@ -352,7 +376,7 @@ func save_on_leave(aside: bool = false) -> void:
 	var now := {
 		"hp": minf(float(Save.run.get("hp", 1.0)), hp_now) if fight.is_empty() else hp_now, "fight": fight, "spent": _spent(),
 		"time": run_time, "kills": p.kills, "combo": p.best_combo,
-		"tally": Tally.pack(),
+		"tally": Tally.pack(), "coins": coins, "revived": revived,
 	}
 	if not fight.is_empty():             # (at the face-off the round's start has given its things already: it gives them again)
 		now.merge({"keep": p.pack_keeps(), "now": G.t, "rng": _dice()})
@@ -405,6 +429,13 @@ func _reset() -> void:
 	from_stage = 1
 	began = {}
 	won = false
+	coins = 0
+	revived = false
+	rid = ""
+	hurt_n = 0
+	_offer = false
+	_fallen = {}
+	_kills_then = 0
 	_resume = {}
 	_picked = false
 	deck = Deck.new()
@@ -459,7 +490,6 @@ func _reset() -> void:
 	_midline_armed = false
 	_home_at = -1.0
 	_leaping = false
-	_warm_end_at = -1.0
 	_squad = 0
 
 
@@ -478,7 +508,7 @@ func _fast_forward(to_stage: int, _job_id: StringName) -> void:
 			p.refresh_stats()
 			picks.append(_awaken_pick(p, s))
 			continue
-		var card := _bot_choice(deck.hand(r, s, p))
+		var card := _job_card() if r == Cfg.Round.JOB else _bot_choice(deck.hand(r, s, p))
 		if not card.is_empty():
 			_apply_card(card, s)
 	for cid: String in String(G.args.get("grant", "")).split(",", false):
@@ -505,8 +535,10 @@ func _begin_stage(n: int) -> void:
 	_real_boss = false
 	_round = deck.round_kind(n)
 	_picked = false
-	if n == 1 and from_stage == 1 and world.player.job != null and world.player.job.id == &"novice":
-		_begin_warmup()
+	hurt_n = 0
+	_kills_then = world.player.kills
+	if _round == Cfg.Round.JOB and not _resume.get("picked", false):
+		_take_job()
 		return
 	if n < from_stage and (_round == Cfg.Round.NONE or _resume.get("picked", false)):
 		_resume = {}
@@ -536,20 +568,30 @@ func _begin_stage(n: int) -> void:
 		_intro()
 
 
-## The founder's sketch: the bare figure at the bottom, four blobs in the top half. The job choice
-## opens when they are down.
-func _begin_warmup() -> void:
-	phase = Phase.WARMUP
-	_phase_t = 0.0
-	_warm_end_at = -1.0
-	form = Formations.warmup()
-	waves = (form.waves as Array).size()
-	wave = 0
-	_round_combo = 0
-	_fin_stage = -1
-	_leap_home()
-	_start_wave(0)
-	_face_off(&"warm")
+## The run's first round: the job he was given on the home screen, at once and without a card. The books of the job are read by
+## then (Ui.when_read).
+func _take_job() -> void:
+	_resume = {}
+	var card := _job_card()
+	if not card.is_empty():
+		_apply_card(card, stage)
+		_keep_books()
+	_picked = true
+	_checkpoint(stage, true)
+	_after_cards()
+
+
+## ... and its card. Tests say which (--job=ID; --job=novice: none, the bare figure stays), a bot without one takes any.
+func _job_card() -> Dictionary:
+	var id := start_job
+	if id == &"novice":
+		return {}
+	if id == &"" and G.bot:
+		var all := JobDB.playable()
+		id = all[rng.randi() % all.size()]
+	if id == &"" or not JobDB.exists(id):
+		id = Chars.chosen()
+	return deck.debug_card("job:" + String(id), world.player)
 
 
 # --- augment rounds -------------------------------------------------------------------------------------
@@ -680,15 +722,9 @@ func _bot_choice(hand: Array) -> Dictionary:
 	for c: Dictionary in hand:
 		if c.get("locked", false):
 			continue
-		if start_job == &"novice" and c.get("kind", "") == "job":
-			return {}                   # test hook: --job=novice turns every job card down (the bare figure stays)
-		if start_job != &"" and c.get("job_id", &"") == start_job and c.get("kind", "") == "job":
-			return c
 		open.append(c)
 	if open.is_empty():
 		return {}
-	if start_job != &"" and open[0].get("kind", "") == "job" and JobDB.exists(start_job):
-		return deck.debug_card("job:" + String(start_job), world.player)      # --job=ID: also when the hand did not deal it
 	return open[rng.randi() % open.size()]
 
 
@@ -721,8 +757,11 @@ func _apply_card(card: Dictionary, at_stage: int) -> void:
 	rec.erase("apply")
 	rec["stage"] = at_stage
 	picks.append(rec)
-	if String(card.get("kind", "")) == "job" and p.job != null:
+	var kind := String(card.get("kind", ""))
+	if kind == "job" and p.job != null:
 		Save.play_job(p.job.id)
+	elif kind == "prism" and phase == Phase.AUGMENT:
+		Quests.note(&"prism", 1)          # (chosen now, not dealt again to a run that is taken up)
 
 
 ## A hand of cards is over: the books it brought in (five foreign jobs, three forms) make room again.
@@ -910,7 +949,7 @@ func _intro() -> void:
 # --- the face-off ------------------------------------------------------------------------------------------
 
 ## The round's first picture: formation above, hero below, and nobody moves until the start beat is
-## over. `kind`: &"stage" | &"boss" | &"warm" (the warm-up: no number, the face-off and "go" alone).
+## over. `kind`: &"stage" | &"boss".
 func _face_off(kind: StringName) -> void:
 	var lead := PICK_LEAD if _after_pick else RoundShow.T_LEAD
 	_after_pick = false
@@ -922,7 +961,7 @@ func _face_off(kind: StringName) -> void:
 	if kind == &"boss":
 		info["name"] = _boss_title()
 	# a threat the player has never met: its figure, its name and how to beat it
-	if kind != &"warm" and not _real_boss and not G.args.has("only"):
+	if not _real_boss and not G.args.has("only"):
 		var news: Array[StringName] = []
 		for k: StringName in EnemyDB.introduced(stage):
 			if not _met.has(k):
@@ -1105,8 +1144,12 @@ func tick_real(rdt: float) -> void:
 			_skip_clear()
 	if phase == Phase.DEAD:
 		_dead_t += rdt
-		if _dead_t >= RESULT_AT and _dead_t - rdt < RESULT_AT:
-			_show_result()
+		var at := REVIVE_AT if _offer else RESULT_AT
+		if _dead_t >= at and _dead_t - rdt < at:
+			if _offer:
+				_ask_revive()
+			else:
+				_show_result()
 
 
 func tick(dt: float) -> void:
@@ -1123,9 +1166,6 @@ func tick(dt: float) -> void:
 		_lock_landing = round_show != null
 		_leap_home()
 	match phase:
-		Phase.WARMUP:
-			_tick_formation()
-			_tick_warmup()
 		Phase.INTRO:
 			if not form.is_empty():
 				_tick_formation()
@@ -1154,28 +1194,6 @@ func tick(dt: float) -> void:
 					_begin_stage(stage + 1)
 			else:
 				_tick_win(dt)
-
-
-## The warm-up is won when the last blob is down. It gets the same beat a stage clear gets (the kill
-## lands, the hero flips home) and only then do the job cards open — on a hero standing at his mark.
-func _tick_warmup() -> void:
-	if _warm_end_at >= 0.0:
-		if _phase_t >= _warm_end_at:
-			_warm_end_at = -1.0
-			world.orbs.clear()
-			_open_round()
-		return
-	if (wave >= waves and _floor_empty()) or _phase_t >= WARMUP_MAX:
-		var soft := _fin_stage != stage
-		_fin_stage = stage                 # blobs swept away by the time limit get no finisher
-		for e in world.enemies:
-			if not e.dead:
-				e.die(null)
-		_warm_end_at = _phase_t + WARMUP_END
-		_home_at = _warm_end_at - HOME_BEFORE
-		if soft:
-			world.fx.slowmo(0.3, 0.3)
-			world.fx.zoom_punch(0.06)
 
 
 ## Put wave `i` (0-based) of the current formation on the floor: every unit gets its post, the way it
@@ -1221,7 +1239,7 @@ static func wave_wait(f_waves: Array, i: int) -> float:
 	return float(f_waves[i].time) * minf(1.0, LAST_WAVE_BY / maxf(sum, 1.0))
 
 
-## Formation upkeep shared by the warm-up, the intro beat and the fight: the next wave, and the
+## Formation upkeep shared by the intro beat and the fight: the next wave, and the
 ## "pincer closes when you cross the midline" cue.
 func _tick_formation() -> void:
 	if _real_boss or form.is_empty():
@@ -1323,13 +1341,11 @@ func on_enemy_dead(e: Enemy) -> void:
 
 
 ## Is `e`, who just died, the round's last enemy? (Nobody else stands, no wave is still to come, and
-## nothing is about to split.) True for the warm-up's last blob too.
+## nothing is about to split.)
 func _is_last_kill(e: Enemy) -> bool:
-	if (phase != Phase.FIGHT and phase != Phase.WARMUP and phase != Phase.INTRO) or _real_boss or form.is_empty():
+	if (phase != Phase.FIGHT and phase != Phase.INTRO) or _real_boss or form.is_empty():
 		return false
 	if wave < waves or _fin_stage == stage or e.kind == &"splitter" or e.affix == &"split":
-		return false
-	if phase == Phase.WARMUP and _warm_end_at >= 0.0:
 		return false
 	for o in world.enemies:
 		if o != e and (not o.dead or o.affix == &"split"):
@@ -1403,6 +1419,10 @@ func _note_progress() -> void:
 	var p := world.player
 	var id: StringName = p.job.id if p.job != null else &""
 	var had := Save.gate_jobs(Land.cur).size()
+	coins += Quests.stage_won({
+		"land": Land.cur, "stage": stage, "job": id, "boss": Cfg.is_boss_stage(stage), "time": stage_time, "hurt": hurt_n,
+		"hp": p.hp / maxf(p.max_hp, 1.0), "kills": p.kills - _kills_then, "combo": _round_combo, "best": int(began.get("best", 0)),
+	})
 	Save.note_stage(Land.cur, id, stage)
 	var now := Save.gate_jobs(Land.cur).size()
 	if stage >= Land.STAGES:
@@ -1573,12 +1593,13 @@ func _leap_home() -> bool:
 # --- death / result ---------------------------------------------------------------------------------------------
 
 func on_player_dead() -> void:
-	Save.clear_run()                  # the run is over: nothing to come back to
+	_offer = can_revive()
+	_fallen = Save.run.duplicate(true) if _offer else {}
+	Save.clear_run()                  # the run is over: nothing to come back to (unless he stands up again: _revive_paid)
 	_end_hold()
 	phase = Phase.DEAD
 	_dead_t = 0.0
 	_home_at = -1.0
-	_warm_end_at = -1.0
 	for e in world.enemies:
 		e.cancel_telegraphs()
 	if round_show != null:
@@ -1588,13 +1609,77 @@ func on_player_dead() -> void:
 		round_show.death({"hero": world.player.position, "late": timed_out, "left": world.alive_count() if wave >= waves else 0})
 
 
+## May he be stood up again? His health is gone (not the round's time), it is the first time, and there is a way to pay for it.
+func can_revive() -> bool:
+	return not timed_out and not revived and (phase == Phase.FIGHT or phase == Phase.INTRO) and not form.is_empty() \
+		and (not G.bot or G.args.has("revive")) and G.ui != null and G.ui.has_method("open_revive") and Ads.ready(Ads.REVIVE)
+
+
+## The page that asks is up: the world rests under it.
+func _ask_revive() -> void:
+	world.paused = true
+	G.ui.open_revive({"stage": stage, "land": Land.cur, "left": world.alive_count(), "hp": REVIVE_HP, "safe": REVIVE_SAFE}, _on_revive)
+
+
+## The ad is about to play (true) or came to nothing (false): see REVIVE in the header.
+func revive_paid(on: bool) -> void:
+	if not _offer or _fallen.is_empty():
+		return
+	if on:
+		var d := _fallen.duplicate(true)
+		d["hp"] = REVIVE_HP
+		d["revived"] = true
+		Save.store_run(d)
+	else:
+		Save.clear_run()
+
+
+## The answer. False: it is over, the result comes as it would have come.
+func _on_revive(yes: bool) -> void:
+	if not _offer:
+		return
+	_offer = false
+	world.paused = false
+	if not yes:
+		_fallen = {}
+		_show_result()
+		return
+	_revive()
+
+
+func _revive() -> void:
+	_fallen = {}
+	revived = true
+	var p := world.player
+	world.end_slowmo()
+	world.clear_enemy_projectiles()
+	world.clear_floor()
+	p.revive(REVIVE_HP)
+	p.set_invuln(REVIVE_SAFE)
+	p.input_locked = false
+	for e in world.enemies:
+		if not e.dead:
+			e.stun(REVIVE_STUN)
+	if round_show != null:
+		round_show.death_done()
+	phase = Phase.FIGHT
+	_phase_t = 0.0
+	stage_time = minf(stage_time, ROUND_LIMIT - REVIVE_TIME)
+	_save_t = stage_time              # (stored at once: he is up, and that is no longer to be had twice)
+	Feel.player_revive(p)
+
+
 func _show_result() -> void:
 	var p := world.player
 	var res := {
 		"stage": stage, "time": run_time, "kills": p.kills, "best_combo": p.best_combo, "picks": picks,
 		"job": p.job.name if p.job != null else "", "job_id": p.job.id if p.job != null else &"",
 		"land": Land.cur, "from": from_stage, "began": began, "won": won, "late": timed_out,
+		"coins": coins, "revived": revived, "rid": rid,
 	}
+	Quests.run_over(res)
+	Save.flush()
+	Net.run_over(res)
 	G.last_result = res
 	if round_show != null:
 		round_show.death_done()
@@ -1606,13 +1691,10 @@ func _show_result() -> void:
 
 ## Test tool (pause menu, dev only): finish the current stage immediately.
 func skip_stage() -> void:
-	if phase == Phase.FIGHT or phase == Phase.INTRO or phase == Phase.WARMUP:
+	if phase == Phase.FIGHT or phase == Phase.INTRO:
 		for e in world.enemies:
 			if not e.dead:
 				e.die(null)
-		if phase == Phase.WARMUP:
-			wave = waves
-			return
 		if form.is_empty():
 			return                    # an awakening cinematic is still running
 		wave = waves

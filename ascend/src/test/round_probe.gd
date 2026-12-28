@@ -23,7 +23,7 @@ extends Node
 ##                        tick and of one redraw of each of its two canvases (RP cost ..., microseconds)
 ## Use with --fixed: one frame = 1/60 s.
 
-const PHASE := ["idle", "warmup", "augment", "intro", "fight", "clear", "dead"]
+const PHASE := ["idle", "augment", "intro", "fight", "clear", "dead"]
 const COST_ON := ["in:num", "in:boss", "in:new", "clear"]
 const COST_N := 200
 
@@ -152,8 +152,6 @@ func _process(_delta: float) -> void:
 		match _phase:
 			Director.Phase.INTRO:
 				_fire("start", _stage)
-			Director.Phase.WARMUP:
-				_fire("warm", _stage)
 			Director.Phase.CLEAR:
 				_fire("clear", _stage)
 			Director.Phase.DEAD:

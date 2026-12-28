@@ -21,6 +21,8 @@ G="*res://src/game/g.gd"
 Save="*res://src/game/save.gd"
 Sfx="*res://src/game/sfx.gd"
 Pad="*res://src/game/pad.gd"
+Acct="*res://src/meta/acct.gd"
+Net="*res://src/meta/net.gd"
 
 [debug]
 

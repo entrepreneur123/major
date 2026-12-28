@@ -231,8 +231,8 @@ func _tick(dt: float) -> void:
 		p.off_owner(&"aiprobe")
 		p.on(&"hurt", _on_hurt, &"aiprobe")
 	_settle_hits()
-	var key := 0 if d.phase == Director.Phase.WARMUP else d.stage
-	var fighting := d.phase == Director.Phase.WARMUP or d.phase == Director.Phase.INTRO or d.phase == Director.Phase.FIGHT
+	var key := d.stage
+	var fighting := d.phase == Director.Phase.INTRO or d.phase == Director.Phase.FIGHT
 	if not fighting:
 		return
 	if key != _stage:

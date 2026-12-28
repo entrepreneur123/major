@@ -12,12 +12,16 @@ extends Node
 ##   [hints]    seen ({id: true})
 ##   [codex]    enemies ({kind: true} every enemy met), jobs ({id: true} every job played)
 ##   [skins]    owned ({id: true} every skin of the account), worn ({place: id}). See Skins
+##   [acct]     dev, doc: what the account has earned, bought and unlocked. See Acct
 ##
-## user://run.cfg — ONE run in progress (see `run` below). Written when a round opens (its cards on
+## THE RUNS IN PROGRESS: SLOTS places, one run in each: user://run.cfg, run_2.cfg, run_3.cfg. `slot` is the place the run that is
+## played keeps to (use_slot, before Director.start_run / resume_run), and `run`, store_run, clear_run … all mean that one. A run
+## that is left stays in its place until it is taken up again, ends, or the player gives its place to a new one.
+## A run's file (see `run` below) is written when a round opens (its cards on
 ## the table, or its formation about to stand), when it is left (저장하고 나가기, the app going to the
 ## background) and every few seconds of a fight, so it is picked up where it was left: in the middle of
 ## the fight, or at the cards that were on the table.
-## It is deleted when the run ends (the hero falls) or a new run replaces it.
+## It is deleted when the run ends (the hero falls) or a new run takes its place.
 ##
 ## `run` (Dictionary, {} = no run saved):
 ##   v            format version (RUN_VERSION). Older ones back to RUN_OLDEST are still read: fields they
@@ -41,11 +45,15 @@ extends Node
 ##   spent        Array[String] one-time things of the build that are used up ("undying")
 ##   keep         {card id: number} what a card has used up or still owes (Player.keep)
 ##   at           unix time of the save
+##   coins        what the run has earned so far (paid already: for its result page)
+##   revived      he was stood up again once (Director)
+##   rid          the run's own name: Acct.d.ended says which are over, so no copy of it is taken up anywhere
 
 const PATH := "user://ascend.cfg"
 const BAK := ".bak"                    # the account file as it was before the last write
 const TMP := ".tmp"                    # a file being written: it takes its real name when it is all there
-const RUN_PATH := "user://run.cfg"
+const RUN_PATH := "user://run.cfg"      # slot 1 (where the one run of the builds before 0.14 lies)
+const SLOTS := 3
 const RUN_VERSION := 3
 const RUN_OLDEST := 1
 
@@ -60,7 +68,15 @@ var lands: Array[Dictionary] = []      # one for every land (Land.COUNT): {"jobs
 var hints: Dictionary = {}
 var seen_enemies: Dictionary = {}
 var seen_jobs: Dictionary = {}
-var run: Dictionary = {}
+var acct_raw: Dictionary = {}          # the account's page of the file as it was read (Acct takes it over at the start)
+
+var slot: int = 1
+var run: Dictionary:                   # the run in the current slot ({} = none)
+	get:
+		return _runs[slot - 1]
+	set(v):
+		_runs[slot - 1] = v
+var _runs: Array[Dictionary] = [{}, {}, {}]
 
 var stored: bool = true                # the last write of the account is on the disk (false: no room left, no right to write)
 
@@ -104,11 +120,12 @@ func _ready() -> void:
 		seen_jobs = _dict(cf.get_value("codex", "jobs", {}))
 		if not _no_io():              # (a test run plays the plain hero whatever the player's file says)
 			Skins.unpack(cf.get_value("skins", "owned", {}), cf.get_value("skins", "worn", {}))
+		acct_raw = _dict(cf.get_value("acct", "a", {}))
 	if G.args.has("skins"):
 		Skins.from_args(String(G.args.skins))
 	if not land_open(land):
 		land = 1
-	_load_run()
+	_load_runs()
 	apply_fps()
 	apply_sound()
 
@@ -171,6 +188,7 @@ func write() -> bool:
 	var skins := Skins.pack()
 	cf.set_value("skins", "owned", skins.owned)
 	cf.set_value("skins", "worn", skins.worn)
+	cf.set_value("acct", "a", Acct.pack() if Acct.is_node_ready() else acct_raw)
 	cf.set_value("end", "whole", true)
 	stored = _save(cf, PATH, _whole)
 	_whole = stored or (_whole and _read(ConfigFile.new(), PATH))
@@ -203,6 +221,11 @@ static func _put(cf: ConfigFile, path: String) -> bool:
 	f.close()
 	f = FileAccess.open(path, FileAccess.READ)
 	return f != null and f.get_length() == data.size()
+
+
+## Something of the account changed that need not be on the disk this very moment (the next write takes it along).
+func soil() -> void:
+	_dirty = true
 
 
 ## Write only if something changed since the last write (the app is going to the background).
@@ -351,6 +374,56 @@ func has_run() -> bool:
 	return not run.is_empty()
 
 
+static func run_path(n: int) -> String:
+	return RUN_PATH if n == 1 else "user://run_%d.cfg" % n
+
+
+## What lies in slot `n` ({} = nothing).
+func slot_run(n: int) -> Dictionary:
+	return _runs[n - 1] if n >= 1 and n <= SLOTS else {}
+
+
+## The slots that hold a run, the one left last first.
+func saved() -> Array[int]:
+	var out: Array[int] = []
+	for n in range(1, SLOTS + 1):
+		if not _runs[n - 1].is_empty():
+			out.append(n)
+	out.sort_custom(func(a: int, b: int) -> bool:
+		var at := int(_runs[a - 1].get("at", 0))
+		var bt := int(_runs[b - 1].get("at", 0))
+		return at > bt or (at == bt and a < b))
+	return out
+
+
+## A slot with nothing in it (0 = all are taken).
+func free_slot() -> int:
+	for n in range(1, SLOTS + 1):
+		if _runs[n - 1].is_empty():
+			return n
+	return 0
+
+
+## From now on `run` is the one in slot `n`.
+func use_slot(n: int) -> void:
+	if n < 1 or n > SLOTS or n == slot:
+		return
+	_wait_run()
+	slot = n
+	run_stored = true
+
+
+## Give a slot free (the player throws a run away).
+func drop_slot(n: int) -> void:
+	var was := slot
+	use_slot(n)
+	if has_run():
+		Acct.end_run(String(run.get("rid", "")))
+	clear_run()
+	use_slot(was)
+	flush()
+
+
 ## What the home screen has to say once: what an update could not take along.
 var news: Array[String] = []
 const BEST_GONE := "랜드가 새로 생겨 예전 최고 기록은 이어지지 않습니다"
@@ -365,10 +438,22 @@ func next_news() -> String:
 var run_lost: bool = false
 
 
+func _load_runs() -> void:
+	var lost := false
+	for n in range(1, SLOTS + 1):
+		use_slot(n)
+		_load_run()
+		lost = lost or run_lost
+	run_lost = lost
+	var all := saved()
+	use_slot(all[0] if not all.is_empty() else 1)
+
+
+## Reads the run of the current slot.
 func _load_run() -> void:
 	_wait_run()
 	run_lost = false
-	for name: String in [RUN_PATH, RUN_PATH + TMP]:      # (the second: whole, but the power went before it took its name)
+	for name: String in [run_path(slot), run_path(slot) + TMP]:      # (the second: whole, but the power went before it took its name)
 		_take_run(name)
 		if not run.is_empty():
 			run_lost = false
@@ -451,10 +536,11 @@ func store_run(data: Dictionary, aside: bool = false) -> void:
 	run = data
 	var cf := ConfigFile.new()
 	cf.set_value("run", "data", data.duplicate(true) if aside else data)
+	var path := run_path(slot)
 	if aside:
-		_writing = WorkerThreadPool.add_task(func() -> void: _written = _save(cf, RUN_PATH))
+		_writing = WorkerThreadPool.add_task(func() -> void: _written = _save(cf, path))
 		return
-	run_stored = _save(cf, RUN_PATH)
+	run_stored = _save(cf, path)
 	flush()
 
 
@@ -473,12 +559,13 @@ func patch_run(fields: Dictionary, aside: bool = false) -> void:
 
 func clear_run() -> void:
 	_wait_run()
-	if run.is_empty() and not FileAccess.file_exists(RUN_PATH) and not FileAccess.file_exists(RUN_PATH + TMP):
+	var path := run_path(slot)
+	if run.is_empty() and not FileAccess.file_exists(path) and not FileAccess.file_exists(path + TMP):
 		return
 	run = {}
 	run_lost = false
 	if _no_io():
 		return
-	for name: String in [RUN_PATH, RUN_PATH + TMP]:
+	for name: String in [path, path + TMP]:
 		if FileAccess.file_exists(name):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(name))

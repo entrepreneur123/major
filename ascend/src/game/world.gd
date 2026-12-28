@@ -257,6 +257,11 @@ func add_slowmo(scale: float, real_sec: float) -> void:
 	_slow.append({"scale": scale, "until": G.rt + real_sec})
 
 
+## Back to full speed now (the hero stands up out of the death beat's slow motion).
+func end_slowmo() -> void:
+	_slow.clear()
+
+
 func defer(sec: float, fn: Callable) -> void:
 	_timers.append({"at": G.t + maxf(sec, 0.0), "fn": fn})
 

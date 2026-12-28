@@ -1,0 +1,218 @@
+class_name Quests
+## WHAT PLAYING EARNS: coins for every stage, the quests of the day and the week, and the feats that are done once.
+## (A character's own quest is Chars.QUEST; it counts what is counted here.)
+##
+## EVENTS (note): the Director says that a stage was won and that a run is over, everything else is worked out from that:
+##   stage     a stage was won                         kill    enemies beaten
+##   boss      ... and it was a boss stage             fast    ... within FAST seconds
+##   clean     ... without a single blow taken         low     ... with less than LOW of his health left
+##   prism     a 프리즘 augment was chosen               run     a run is over
+##   combo     (best) the longest combo                reach1, reach2 …  (best) the stage got to in that land
+##   jobs      (day / week only) different jobs a run was ended with
+## They count for good (Acct.stats / best) and for this day and week (Acct.day / week, "c").
+##
+## Three of DAILY and three of WEEKLY are asked at a time: which, the date decides, the same for everybody. A reward is TAKEN by the
+## player (claim), never given in silence; what was not taken when the day is over is gone, so the page says until when.
+## A FEAT has steps; each pays once.
+
+const FAST := 20.0
+const LOW := 0.3
+
+# --- coins -------------------------------------------------------------------------------------------------
+const COIN_BASE := 8                  # a stage pays this and its own number ...
+const COIN_LAND := 0.5                # ... half as much again for every land further on
+const COIN_NEW := 2                   # and so many times that when it is further than he had ever been there
+
+const DAILY: Array[Dictionary] = [
+	{"id": "stage", "ev": "stage", "of": 15, "text": "스테이지 15번 깨기"},
+	{"id": "kill", "ev": "kill", "of": 300, "text": "적 300마리 잡기"},
+	{"id": "boss", "ev": "boss", "of": 3, "text": "두목 스테이지 3번 깨기"},
+	{"id": "clean", "ev": "clean", "of": 2, "text": "한 대도 맞지 않고 스테이지 2번 깨기"},
+	{"id": "fast", "ev": "fast", "of": 3, "text": "스테이지를 20초 안에 3번 깨기"},
+	{"id": "prism", "ev": "prism", "of": 2, "text": "프리즘 증강 2장 고르기"},
+	{"id": "run", "ev": "run", "of": 2, "text": "판 2번 끝까지 하기"},
+]
+const WEEKLY: Array[Dictionary] = [
+	{"id": "stage", "ev": "stage", "of": 80, "text": "스테이지 80번 깨기"},
+	{"id": "kill", "ev": "kill", "of": 1500, "text": "적 1,500마리 잡기"},
+	{"id": "boss", "ev": "boss", "of": 15, "text": "두목 스테이지 15번 깨기"},
+	{"id": "clean", "ev": "clean", "of": 12, "text": "한 대도 맞지 않고 스테이지 12번 깨기"},
+	{"id": "jobs", "ev": "jobs", "of": 3, "text": "서로 다른 직업 3개로 판 끝내기"},
+	{"id": "prism", "ev": "prism", "of": 10, "text": "프리즘 증강 10장 고르기"},
+]
+const ASKED := 3
+const DAILY_PAY := {"coin": 150, "gem": 5, "xp": 40}
+const WEEKLY_PAY := {"coin": 600, "gem": 20, "xp": 150}
+const STAGE_XP := 3                   # what a won stage is worth to the season
+
+const FEATS: Array[Dictionary] = [
+	{"id": "reach1", "ev": "reach1", "best": true, "steps": [10, 20, 30, 40, 50], "gem": [20, 30, 50, 80, 150], "text": "랜드 1 스테이지 %s까지 가기"},
+	{"id": "reach2", "ev": "reach2", "best": true, "steps": [10, 20, 30, 40, 50], "gem": [30, 40, 60, 100, 200], "text": "랜드 2 스테이지 %s까지 가기"},
+	{"id": "stage", "ev": "stage", "steps": [50, 200, 600, 1500, 4000], "gem": [20, 30, 50, 80, 150], "text": "스테이지 %s번 깨기"},
+	{"id": "kill", "ev": "kill", "steps": [1000, 5000, 20000, 60000, 150000], "gem": [20, 30, 50, 80, 150], "text": "적 %s마리 잡기"},
+	{"id": "boss", "ev": "boss", "steps": [10, 50, 150, 400, 1000], "gem": [20, 30, 50, 80, 150], "text": "두목 스테이지 %s번 깨기"},
+	{"id": "clean", "ev": "clean", "steps": [10, 50, 150, 400, 1000], "gem": [20, 30, 50, 80, 150], "text": "한 대도 맞지 않고 스테이지 %s번 깨기"},
+	{"id": "prism", "ev": "prism", "steps": [10, 50, 150, 400, 1000], "gem": [20, 30, 50, 80, 150], "text": "프리즘 증강 %s장 고르기"},
+	{"id": "chars", "ev": "", "steps": [6, 9, 12, 15, 18], "gem": [20, 40, 60, 100, 200], "text": "직업 %s개 모으기"},
+]
+
+
+# --- what happens ------------------------------------------------------------------------------------------
+
+## The Director: a stage is won. Returns the coins it paid. info: land, stage, job, boss, time, hurt (blows taken), hp (0..1), kills,
+## combo, best (how far the land was before this run).
+static func stage_won(info: Dictionary) -> int:
+	note(&"stage", 1)
+	note(&"kill", int(info.kills))
+	if bool(info.boss):
+		note(&"boss", 1)
+	if int(info.hurt) == 0:
+		note(&"clean", 1)
+	if float(info.hp) < LOW:
+		note(&"low", 1)
+	if float(info.time) <= FAST:
+		note(&"fast", 1)
+	Acct.raise_best("combo", int(info.combo))
+	Acct.raise_best("reach%d" % int(info.land), mini(int(info.stage) + 1, Land.STAGES))
+	Season.gain(STAGE_XP)
+	var n := coins_for(int(info.land), int(info.stage), int(info.stage) >= maxi(int(info.best), 1))
+	Acct.give(Acct.COIN, n)
+	return n
+
+
+static func coins_for(land: int, stage: int, fresh: bool) -> int:
+	return roundi(float(COIN_BASE + stage) * (1.0 + COIN_LAND * float(land - 1))) * (COIN_NEW if fresh else 1)
+
+
+static func run_over(res: Dictionary) -> void:
+	note(&"run", 1)
+	# (different jobs of this week: each counts once)
+	var w := week()
+	var mark := "j_%s" % res.get("job_id", "")
+	if res.get("job_id", &"") != &"" and not w.got.has(mark):
+		w.got[mark] = 1
+		w.c["jobs"] = int(w.c.get("jobs", 0)) + 1
+	Acct.end_run(String(res.get("rid", "")))
+	Acct.touch()
+
+
+static func note(ev: StringName, n: int) -> void:
+	if n <= 0:
+		return
+	var k := String(ev)
+	Acct.add_stat(k, n)
+	for span: Dictionary in [day(), week()]:
+		span.c[k] = int(span.c.get(k, 0)) + n
+	Save.soil()
+
+
+## This day's and this week's page of the account (a new one when the day is new).
+static func day() -> Dictionary:
+	return _span("day", Cal.today(int(Acct.d.day.n)))
+
+
+static func week() -> Dictionary:
+	return _span("week", Cal.week_of(Cal.today(int(Acct.d.day.n))))
+
+
+static func _span(key: String, n: int) -> Dictionary:
+	var s: Dictionary = Acct.d[key]
+	if int(s.n) != n:
+		s = {"n": n, "c": {}, "got": {}}
+		Acct.d[key] = s
+	return s
+
+
+# --- the day's and the week's quests -------------------------------------------------------------------------
+
+## The three that are asked now: [{"id", "text", "at", "of", "done", "got", "pay"}]
+static func daily() -> Array[Dictionary]:
+	return _asked(DAILY, day(), DAILY_PAY)
+
+
+static func weekly() -> Array[Dictionary]:
+	return _asked(WEEKLY, week(), WEEKLY_PAY)
+
+
+static func _asked(pool: Array[Dictionary], span: Dictionary, pay: Dictionary) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for i in _pick(pool.size(), int(span.n)):
+		var q := pool[i]
+		var at := mini(int(span.c.get(q.ev, 0)), int(q.of))
+		out.append({"id": q.id, "text": q.text, "at": at, "of": int(q.of), "done": at >= int(q.of), "got": span.got.has("q_" + String(q.id)), "pay": pay})
+	return out
+
+
+## ASKED different numbers below `n`, the same for everybody on the same date; never all the same as the time before.
+static func _pick(n: int, seed_of: int) -> Array[int]:
+	var r := RandomNumberGenerator.new()
+	r.seed = hash("ascend %d" % seed_of)
+	var all: Array[int] = []
+	for i in n:
+		all.append(i)
+	for i in ASKED:
+		var k := r.randi_range(i, n - 1)
+		var t := all[i]
+		all[i] = all[k]
+		all[k] = t
+	return all.slice(0, ASKED)
+
+
+## Take a reward: `list` is &"day" or &"week". Returns what it paid ({} = nothing to take).
+static func claim(list: StringName, id: String) -> Dictionary:
+	var span := day() if list == &"day" else week()
+	for q in daily() if list == &"day" else weekly():
+		if q.id == id and q.done and not q.got:
+			span.got["q_" + id] = 1
+			_pay(q.pay)
+			return q.pay
+	return {}
+
+
+static func _pay(pay: Dictionary) -> void:
+	Acct.give(Acct.COIN, int(pay.get("coin", 0)))
+	Acct.give(Acct.GEM, int(pay.get("gem", 0)))
+	Season.gain(int(pay.get("xp", 0)))
+	Save.write()
+
+
+# --- feats --------------------------------------------------------------------------------------------------
+
+## Every feat at the step that is open now: {"id", "text", "at", "of", "done", "over" (all steps taken), "pay", "step", "steps"}
+static func feats() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for f in FEATS:
+		var steps: Array = f.steps
+		var s := 0
+		while s < steps.size() and Acct.d.done.has("%s_%d" % [f.id, s]):
+			s += 1
+		var over := s >= steps.size()
+		s = mini(s, steps.size() - 1)
+		var have := Chars.owned() if f.id == "chars" else (Acct.best(f.ev) if f.get("best", false) else Acct.stat(f.ev))
+		var of := int(steps[s])
+		out.append({"id": f.id, "text": String(f.text) % TallyRows.num(of), "at": mini(have, of), "of": of, "done": have >= of and not over, "over": over,
+			"pay": {"gem": int(f.gem[s])}, "step": s, "steps": steps.size()})
+	return out
+
+
+static func claim_feat(id: String) -> Dictionary:
+	for f in feats():
+		if f.id == id and f.done:
+			Acct.d.done["%s_%d" % [id, int(f.step)]] = 1
+			_pay(f.pay)
+			return f.pay
+	return {}
+
+
+# --- what waits ----------------------------------------------------------------------------------------------
+
+## How many rewards are there to be taken (the number on the home page's button).
+static func waiting() -> int:
+	var n := 0
+	for q in daily() + weekly():
+		n += 1 if q.done and not q.got else 0
+	for f in feats():
+		n += 1 if f.done else 0
+	for id: StringName in Chars.QUEST:
+		n += 1 if Chars.waiting(id) else 0
+	return n
