@@ -6,7 +6,7 @@ extends UiScreen
 ##     │ 랜드 1 · 스테이지 12 · 남은 적 5              │
 ##     │ 체력 50%로 다시 일어섭니다                    │    all it gives, in numbers from the Director
 ##     │ 3초 동안 피해를 받지 않습니다                │
-##     │ 한 판에 한 번만 쓸 수 있습니다                   │
+##     │ 한 게임에 한 번만 쓸 수 있습니다                   │
 ##     ╰──────────────────────────────────────╯
 ##              the fight stands still, he lies there        (the panel never covers him: it changes places when he fell up there)
 ##
@@ -43,7 +43,7 @@ func setup(info: Dictionary, on_done: Callable) -> void:
 	_lines = [
 		"체력 %d%%로 다시 일어섭니다" % roundi(float(info.hp) * 100.0),
 		"%s초 동안 피해를 받지 않습니다" % String.num(float(info.safe), 1).trim_suffix(".0"),
-		"한 판에 한 번만 쓸 수 있습니다",
+		"한 게임에 한 번만 쓸 수 있습니다",
 	]
 	_b_end = add_button(&"end", "끝내기")
 	_b_up = add_button(&"up", "부활" if Ads.none_needed() else "")

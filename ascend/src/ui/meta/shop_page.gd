@@ -229,7 +229,7 @@ func _fill_gems() -> float:
 		"바로 보석 %d개, 그리고 날마다 %d개씩 %d일. 모두 %s개. 못 들어온 날 것도 사라지지 않고 쌓입니다. 저절로 다시 결제되지 않습니다."
 		% [Iap.MOON_NOW, Iap.MOON_DAY, Iap.MOON_DAYS, MetaArt.num(all)] + (" 지금 사면 %d일이 늘어납니다." % Iap.MOON_DAYS if moon > 0 else ""), "moon")
 	y = _offer(y, &"noads", "광고 제거",
-		"광고를 보고 받던 것을 광고 없이 바로 받습니다: 부활 한 판에 한 번, 판이 끝난 뒤 코인 두 배, 하루 %d번 무료 선물. 한 번 사면 계속 갑니다." % Ads.GIFTS, "noads")
+		"광고를 보고 받던 것을 광고 없이 바로 받습니다: 부활 한 게임에 한 번, 게임이 끝난 뒤 코인 두 배, 하루 %d번 무료 선물. 한 번 사면 계속 갑니다." % Ads.GIFTS, "noads")
 	y = _offer(y, &"season", "시즌 패스",
 		"시즌 %d의 패스 보상 %d개를 엽니다. 사면 지금까지 오른 단계의 보상도 바로 받습니다. 무엇이 나오는지 먼저 볼 수 있습니다." % [Season.number(), Season.LEVELS], "")
 	var b := here_button(&"restore", "구매 복원", Rect2(0.0, y, w, 80.0))
@@ -337,7 +337,7 @@ func _skin(id: StringName) -> void:
 func _char(id: StringName) -> void:
 	if Chars.open(id):
 		Chars.choose(id)
-		_got("%s: 다음 판부터 이 직업으로 시작합니다" % JobDB.name_of(id))
+		_got("%s: 다음 게임부터 이 직업으로 시작합니다" % JobDB.name_of(id))
 		return
 	var p := Chars.price(id)
 	if not Chars.can_buy(id):
@@ -355,7 +355,7 @@ func _welcome(id: StringName) -> void:
 	Sfx.play(&"ui_confirm")
 	G.haptic(2)
 	BuySheet.open(ui, {"job": id, "title": "%s: 이제 내 직업입니다" % JobDB.name_of(id), "yes": "이 직업으로 하기", "no": "나중에",
-		"lines": ["다음 판부터 이 직업으로 시작할 수 있습니다."]}, func(yes: bool) -> void:
+		"lines": ["다음 게임부터 이 직업으로 시작할 수 있습니다."]}, func(yes: bool) -> void:
 			if yes:
 				_char(id))
 

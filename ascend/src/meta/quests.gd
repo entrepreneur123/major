@@ -34,25 +34,25 @@ const COIN_NEW := 2                   # and so many times that when it is furthe
 #                  stage   kill  boss  clean  fast  low  prism  run     a run
 #     skill 0.35     124   2970    18     31    55   16      1    12     5 min, to stage 10
 #     skill 0.7       97   3250    19     24    19    8      8     3    19 min, to stage 20 .. 50
-# All three of a day count at once while he plays, so each of them is about the same stretch of play: 20 to 30 minutes. The week's are
-# five such days, some 2 hours. What a weak and a good player do at very different rates (fast, prism, run) lies between the two: who
-# always falls at stage 10 hardly ever sees a prism, and waits long for that one.
+# All three of a day count at once while he plays, so each of them is about the same stretch of play: one run to stage 20, some ten minutes
+# (who falls at stage 10 needs two or three). The week's are five such days. What a weak and a good player do at very different rates
+# (fast, prism) lies between the two: who always falls at stage 10 hardly ever sees a prism, and waits long for that one.
 const DAILY: Array[Dictionary] = [
-	{"id": "stage", "ev": "stage", "of": 40, "text": "스테이지 40번 깨기"},
-	{"id": "kill", "ev": "kill", "of": 1000, "text": "적 1,000마리 잡기"},
-	{"id": "boss", "ev": "boss", "of": 6, "text": "보스 스테이지 6번 깨기"},
-	{"id": "clean", "ev": "clean", "of": 8, "text": "스테이지 5부터, 한 대도 맞지 않고 8번 깨기"},
-	{"id": "fast", "ev": "fast", "of": 10, "text": "스테이지 5부터, 20초 안에 10번 깨기"},
-	{"id": "prism", "ev": "prism", "of": 2, "text": "프리즘 증강 2장 고르기"},
-	{"id": "run", "ev": "run", "of": 2, "text": "스테이지 5까지 간 게임 2판 끝내기"},
+	{"id": "stage", "ev": "stage", "of": 15, "text": "스테이지 15번 깨기"},
+	{"id": "kill", "ev": "kill", "of": 400, "text": "적 400마리 잡기"},
+	{"id": "boss", "ev": "boss", "of": 3, "text": "보스 스테이지 3번 깨기"},
+	{"id": "clean", "ev": "clean", "of": 4, "text": "스테이지 5부터, 한 대도 맞지 않고 4번 깨기"},
+	{"id": "fast", "ev": "fast", "of": 3, "text": "스테이지 5부터, 20초 안에 3번 깨기"},
+	{"id": "prism", "ev": "prism", "of": 1, "text": "프리즘 증강 1장 고르기"},
+	{"id": "run", "ev": "run", "of": 1, "text": "스테이지 5 이상까지 가서 게임 끝내기"},
 ]
 const WEEKLY: Array[Dictionary] = [
-	{"id": "stage", "ev": "stage", "of": 200, "text": "스테이지 200번 깨기"},
-	{"id": "kill", "ev": "kill", "of": 6000, "text": "적 6,000마리 잡기"},
-	{"id": "boss", "ev": "boss", "of": 30, "text": "보스 스테이지 30번 깨기"},
-	{"id": "clean", "ev": "clean", "of": 45, "text": "스테이지 5부터, 한 대도 맞지 않고 45번 깨기"},
+	{"id": "stage", "ev": "stage", "of": 75, "text": "스테이지 75번 깨기"},
+	{"id": "kill", "ev": "kill", "of": 2500, "text": "적 2,500마리 잡기"},
+	{"id": "boss", "ev": "boss", "of": 15, "text": "보스 스테이지 15번 깨기"},
+	{"id": "clean", "ev": "clean", "of": 20, "text": "스테이지 5부터, 한 대도 맞지 않고 20번 깨기"},
 	{"id": "jobs", "ev": "jobs", "of": 4, "text": "서로 다른 직업 4개로 스테이지 5 이상 깨기"},      # (four are free: nobody has to own more)
-	{"id": "prism", "ev": "prism", "of": 10, "text": "프리즘 증강 10장 고르기"},
+	{"id": "prism", "ev": "prism", "of": 5, "text": "프리즘 증강 5장 고르기"},
 ]
 const ASKED := 3
 const JOB_MARK := "j_"                # among what the week has "got": a job that has won a stage from FROM on
