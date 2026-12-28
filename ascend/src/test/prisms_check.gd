@@ -281,7 +281,7 @@ func _texts() -> void:
 		&"ducks": [PrismsToys.DUCK_MULT, PrismsToys.DUCK_KILLS], &"stones": [PrismsToys.STONE_MULT], &"rope": [PrismsToys.ROPE_SHARE, PrismsToys.ROPE_BONK],
 		&"barrier": [int(PrismsSafe.BUBBLE_WAIT), int(PrismsSafe.BUBBLE_SAFE), PrismsSafe.BUBBLE_MULT],
 		&"ram": [int(PrismsSafe.RAM_EVERY), int(PrismsSafe.RAM_TIME), PrismsSafe.RAM_RUN, PrismsSafe.RAM_MULT],
-		&"possum": [int(PrismsSafe.POSSUM_EVERY), PrismsSafe.POSSUM_MULT], &"undying": [Prisms.UNDYING_HP, Prisms.UNDYING_MULT],
+		&"possum": [int(PrismsSafe.POSSUM_EVERY), PrismsSafe.POSSUM_MULT, int(PrismsSafe.POSSUM_STUN)], &"undying": [Prisms.UNDYING_HP, Prisms.UNDYING_MULT],
 		&"retaliate": [-Prisms.RETAL_TAKEN, Prisms.RETAL_MULT], &"feast": [PrismsMore.MEAT_HEAL], &"drain": [PrismsMore.DRAIN_SHARE],
 		&"guards": [PrismsMore.GUARDS], &"statues": [PrismsPlay.STATUES_DMG], &"bonk": [PrismsPlay.BONK_MULT],
 	}
@@ -699,7 +699,9 @@ func _t_possum() -> void:
 	_with()
 	var a := _foe(Vector2(0, -120))
 	var b := _foe(Vector2(0, -260))
+	var hp := p.hp
 	_hurt(0.05)
+	_ck("the blow that lays him down: share of it", (hp - p.hp) / p.max_hp / 0.05, PrismsSafe.POSSUM_HALF)
 	var from := G.t
 	Pad.stick = Vector2.RIGHT
 	_go(0.6)
@@ -714,8 +716,11 @@ func _t_possum() -> void:
 	_go(0.6)
 	Pad.stick = Vector2.ZERO
 	_ck("on his feet he can be struck", 1.0 if _open() else 0.0, 1.0)
-	_ck("not twice in 10 s", 1.0 if Untouchable.on(p) else 0.0, 0.0)
-	_go(from + 10.1 - G.t)
+	hp = p.hp
+	_hurt(0.05)
+	_ck("not twice in 8 s", 1.0 if Untouchable.on(p) else 0.0, 0.0)
+	_ck("... and that one hurts in full", (hp - p.hp) / p.max_hp / 0.05, 1.0)
+	_go(from + 8.1 - G.t)
 	_hurt(0.05)
 	from = G.t
 	log_.clear()

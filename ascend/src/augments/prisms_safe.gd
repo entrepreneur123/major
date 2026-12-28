@@ -25,13 +25,14 @@ const RAM_KNOCK := 150.0
 const RAM_GAP := 0.5                # s before the same one can be run over again
 const M_RAM := &"prism_ram"         # enemy meta: not again before
 # 죽은 척
-const POSSUM_EVERY := 10.0
+const POSSUM_EVERY := 8.0
+const POSSUM_HALF := 0.5            # what is left of the blow that made him lie down
 const POSSUM_MAX := 2.5             # s he can lie there at most ...
 const POSSUM_MIN := 0.7             # ... and at least (or the thumb that is running already would pull him up at once)
 const POSSUM_SEE := 200.0           # px: who stands so near gapes at him
 const POSSUM_R := 160.0             # × area
-const POSSUM_MULT := 4.0
-const POSSUM_STUN := 0.7
+const POSSUM_MULT := 9.0
+const POSSUM_STUN := 1.0
 const POSSUM_KNOCK := 90.0
 const POSSUM_SAFE := 0.4            # s he is still safe on his feet
 const POSSUM_FALL := 0.42           # s to the floor
@@ -175,8 +176,12 @@ static func possum(p: Player) -> void:
 	p.on(&"stage_clear", func(_stage: int) -> void:
 		if float(s.t) >= 0.0:
 			rise.call(false), PRISM)
+	var falls := func(h: Hit) -> bool: return G.t >= float(s.ready) and h.tag != Player.STING and not p.is_armored()
+	p.on(&"pre_hurt", func(h: Hit) -> void:
+		if falls.call(h):
+			h.amount *= POSSUM_HALF, PRISM)
 	p.on(&"hurt", func(h: Hit) -> void:
-		if G.t < float(s.ready) or p.dead or p.hp <= 0.0 or h.tag == Player.STING or p.is_armored():
+		if p.dead or p.hp <= 0.0 or not falls.call(h):
 			return
 		s.t = 0.0
 		s.to = G.t + POSSUM_MAX

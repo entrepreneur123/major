@@ -69,7 +69,7 @@ class_name Prisms
 ##     prism_undying    stacks 1 = ready, 0 = spent until the next boss stage is cleared
 ##     prism_barrier    stacks 1 = the bubble is up; stacks 0 with dur 7 = until the next one
 ##     prism_ram        dur 9 = until the next time (it has just begun when it is set)
-##     prism_possum     dur 10 = until he can play dead again
+##     prism_possum     dur 8 = until he can play dead again
 ##     prism_laststand  stacks = current damage bonus in percent (0 .. 50)
 ##     prism_retaliate  dur 1.5 = internal cooldown running
 ##     prism_frenzy     stacks = 몰아치기 stacks (1 .. 5), dur = time left
@@ -291,7 +291,7 @@ const LIST: Array[Dictionary] = [
 		"detail": "적이 화면 폭의 1/3 안에 있을 때 시작한다. 그동안 이동 속도가 30% 빠르고, 부딪힌 적은 공격력 300% 피해를 받으며 날아간다. 같은 적은 0.5초에 한 번만 친다. 무적은 2초를 넘지 않는다."},
 	{"id": &"possum", "name": "죽은 척", "group": "방", "glyph": "척", "build": "생존", "chip": "피격",
 		"text": "맞으면 벌렁 누워 죽은 척한다\n벌떡 일어나며 주변을 놀래킨다",
-		"detail": "10초에 한 번, 2.5초까지 누워 있고 그동안 무적이다. 가까운 적은 멍하니 쳐다본다. 움직이면 일어나며 화면 폭의 1/4쯤 안에 공격력 400% 피해와 0.7초 기절을 준다. 스킬을 쓰는 중에 맞으면 눕지 않는다."},
+		"detail": "8초에 한 번. 그 공격은 절반만 아프고, 2.5초까지 누워 있는 동안 무적이다. 가까운 적은 멍하니 쳐다본다. 움직이면 일어나며 화면 폭의 1/4쯤 안에 공격력 900% 피해와 1초 기절을 준다. 스킬을 쓰는 중에 맞으면 눕지 않는다."},
 	{"id": &"umbrella", "name": "우산", "group": "방", "glyph": "우", "build": "생존", "chip": "등 뒤 공격",
 		"text": "안 보는 쪽에서 온 공격은 우산이 막는다\n날아온 것은 쏜 적에게 되돌아간다",
 		"detail": "옆과 뒤에서 온 공격은 땅에서 터지는 것까지 몇 번이든 막는다. 튕긴 탄은 공격력 150% 피해를 준다. 직접 때린 적은 공격력 50% 피해를 입고 튕겨 나가고, 나는 0.6초 동안 맞지 않는다."},
