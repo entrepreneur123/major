@@ -22,15 +22,15 @@ const BOUNCE_RANGE := 230.0         # × area
 const BOUNCE_TIME := 0.13
 # 작은 새
 const BIRD_EVERY := 1.0
-const BIRD_MULT := 1.0
+const BIRD_MULT := 1.8
 const BIRD_RANGE := 330.0           # from the hero
 const BIRD_DIVE := 0.13
 const BIRD_BACK := 0.22
 # 뿌리내리기
 const ROOTS_STEP := 0.5             # seconds of standing per root
 const ROOTS_MAX := 5
-const ROOTS_PER := 0.10
-const ROOTS_WALK := 34.0            # px of walking that tear them out
+const ROOTS_PER := 0.14
+const ROOTS_WALK := 66.0            # px of walking that pull one of them out
 # 볼링
 const BOWL_MULT := 2.0
 const BOWL_STUN := 0.4
@@ -40,8 +40,8 @@ const BOWL_SPEED := 620.0
 const BOWL_GAP := 0.12              # one ball per this many seconds ...
 const BOWL_LOOK := 380.0            # it rolls toward an enemy this close
 # 큰 망치
-const HAMMER_EVERY := 5.0
-const HAMMER_MULT := 7.0
+const HAMMER_EVERY := 4.0
+const HAMMER_MULT := 9.0
 const HAMMER_R := 84.0              # × area
 const HAMMER_STUN := 0.6
 const HAMMER_KNOCK := 40.0
@@ -53,7 +53,7 @@ const FISTS_NEED := 3
 const FISTS_NEAR := 120.0           # px from the hero to an enemy's edge
 const FISTS_R := 150.0              # × area
 const FISTS_EVERY := 1.0
-const FISTS_MULT := 1.5
+const FISTS_MULT := 1.9
 const FISTS_KNOCK := 26.0
 # 도움닫기
 const RUN_FULL := 240.0             # px of running for the whole bonus
@@ -63,6 +63,7 @@ const RUN_SHOW := 0.35              # from this share of it the blow is drawn
 const STARS_CRIT := 0.15
 const STARS_NEED := 5
 const STARS_GAP := 0.2
+const STARS_DMG := 0.80           # the skill they brought back strikes so much harder
 # 고기 한 점
 const MEAT_HEAL := 0.03
 const MEAT_PER_CAST := 4
@@ -454,10 +455,12 @@ static func _roots(p: Player) -> void:
 		if p.vel.length_squared() > 400.0:
 			st.walked += p.vel.length() * dt
 			if st.walked >= ROOTS_WALK:
-				if st.n > 0:
-					set_n.call(0)
-					PrismLook.fx_roots_off(p)
-				st.stood = 0.0
+				st.walked = 0.0
+				st.stood = maxf(st.stood - ROOTS_STEP, 0.0)
+				if st.n > int(st.stood / ROOTS_STEP + 0.001):
+					set_n.call(st.n - 1)
+					if st.n == 0:
+						PrismLook.fx_roots_off(p)
 			return
 		st.walked = 0.0
 		if p.dead:
@@ -680,12 +683,14 @@ class StarState:
 	var n: int = 0
 	var at: float = -99.0
 	var swing: int = 0
+	var hot: bool = false            # a skill came back and has not been used yet
+	var cast: int = -1               # ... and this is the use of it
 
 
 static func _stars(p: Player) -> void:
 	p.stats.add(&"prism_stars", &"crit", STARS_CRIT, "card")
 	var st := StarState.new()
-	p.keep_vars(&"stars", st, [&"n", &"swing"], [&"at"])
+	p.keep_vars(&"stars", st, [&"n", &"swing", &"hot", &"cast"], [&"at"])
 	var g := Prisms.glyph_of(&"stars")
 	p.set_buff(&"prism_stars", g, HOLD, 0)
 	var on_crit := func(h: Hit, _e: Enemy) -> void:
@@ -712,6 +717,7 @@ static func _stars(p: Player) -> void:
 		if b:
 			p.cd_sub.reset()
 		st.n = 0
+		st.hot = true
 		p.set_buff(&"prism_stars", g, HOLD, 0)
 		PrismLook.fx_stars_spent(p)
 		Prisms._sfx(p, &"ui_ready", 0.7, 1.4, true)
@@ -722,7 +728,19 @@ static func _stars(p: Player) -> void:
 			p.draw_set_transform(Vector2(0.0, -p.z), 0.0, Vector2.ONE * p.big)      # the giant wears them over his hat too
 			PrismLook.draw_stars(ci, st.n, G.t - st.at)
 			p.draw_set_transform(Vector2(0.0, -p.z), 0.0, Vector2.ONE)
+	var on_cast := func(_kind: StringName) -> void:
+		if st.hot:
+			st.hot = false
+			st.cast = p.cast_id
+	var on_pre := func(h: Hit, _e: Enemy) -> void:
+		if h.src != &"skill" and h.src != &"sub":
+			return
+		var id := h.cast_id if h.cast_id != 0 else p.cast_id
+		if id == st.cast or (st.hot and id > st.cast and p.acting()):      # (a skill may land before it is counted)
+			Perks._boost(h, STARS_DMG, &"prism:stars")
 	p.on(&"crit", on_crit, PRISM)
+	p.on(&"skill", on_cast, PRISM)
+	p.on(&"pre_hit", on_pre, PRISM)
 	p.on(&"update", on_update, PRISM)
 	p.on(&"draw_world", on_draw, PRISM)
 

@@ -1,4 +1,4 @@
-"""Card pictures, part D: standing in the crowd, bracing, shoving, gum, the falling foot, water balloon, snowball, coins, the
+"""Card pictures, part D: standing in the crowd, gum, water balloon, snowball, coins, the
 three buttons, and the prisms finisher / frenzy / flash / charge. Every picture is one small scene (see cardbase.py)."""
 from cardbase import *
 from toys_cards import union
@@ -149,72 +149,6 @@ def crowd(f, v):
     return p
 
 
-def brace(f, v):
-    p = _page(12, -2, 1)
-    w = 13
-    R = lambda *q: [(x * .996 - y * .087 + 0, x * .087 + y * .996) for x, y in q]      # all of him leans a little
-    for s in (1, -1):
-        _limb(p, R((s * 12, 46), (s * 45, 58 + 3 * s), (s * 30, 98)), w)
-    p.stroke(at(p, R((0, 0), (0, 52))), 26, INK, .02, .02, n=40)
-    _head(p, R((-2, -40))[0], 46, w, None)
-    for x, s in ((-14, 1), (13, -1)):
-        q = R((x, -40))[0]
-        p.blot(at(p, [q])[0], 5.8, INK, .1)
-        p.stroke(at(p, R((x - 11 * s, -58), (x + 6 * s, -50))), 7, INK, .3, .3, n=16)
-    W = 18
-    for s in (-1, 1):
-        t = R((s * 48, 40), (s * -4, -4), (s * -60, -52))
-        _limb(p, R((s * 6, 18), (s * 48, 40)), w)
-        if s == 1:                                      # the arm in front: paper between it and the other
-            p.stroke(at(p, R((24, 20), (-4, -4), (-32, -28))), W + 11, WHT, .3, .3, .03, n=40)
-        _limb(p, t, W)
-        p.blot(at(p, [t[2]])[0], 13.5, INK, .07)
-    _plaster(p, 14, -73, 26, 1.0)
-    for a, b, c, t in (((107, -34), (96, -28), (82, -24), 12), ((108, 14), (92, 10), (66, 6), 15), ((98, 60), (88, 52), (76, 42), 10)):
-        p.stroke(at(p, [a, b, c]), t, COL, .5, .25, n=30)
-    return p
-
-
-def rare(f, v):
-    p = page(13)
-    w = 10.5
-    _fig(p, (-58, -72), (-56, -44), (-56, 40), None, ((-94, -26), (-84, 12)), ((-62, 68), (-84, 100)), ((-38, 70), (-34, 100)), 28, w, "calm", 1, -8)
-    # the pillow, tied on
-    o = [(-86, -50), (-52, -44), (-14, -44), (20, -62), (18, -38), (2, -20), (-6, 4), (4, 28), (22, 44), (28, 64), (-8, 52), (-48, 52), (-88, 60), (-80, 32), (-78, 4), (-80, -22)]
-    p.shape(sm(at(p, o), 9, (0, 3, 9, 12)), WHT, 8.5)
-    p.stroke(at(p, [(-58, -36), (-55, -22), (-56, -8)]), 9, COL, .1, .1, n=30)
-    p.stroke(at(p, [(-28, -36), (-27, -22), (-31, -6)]), 9, COL, .1, .1, n=30)
-    p.stroke(at(p, [(-56, 18), (-55, 32), (-58, 45)]), 9, COL, .1, .1, n=30)
-    p.stroke(at(p, [(-30, 18), (-26, 32), (-24, 45)]), 9, COL, .1, .1, n=30)
-    p.stroke(at(p, [(-79, 2), (-46, 8), (-7, 3)]), 9, INK, .05, .05, n=40)
-    p.stroke(at(p, [(-44, 6), (-54, 18), (-50, 27)]), 7, INK, .1, .4, n=26)
-    p.stroke(at(p, [(-44, 6), (-36, 18), (-38, 24)]), 7, INK, .1, .4, n=26)
-    fist(p, 42, 0, .92, 188, sleeve=COL, mirror=True)
-    for a, b, c in (((36, 50), (50, 56), (68, 54)), ((36, -50), (52, -58), (74, -54))):
-        p.stroke(at(p, [a, b, c]), 9, INK, .3, .6, n=26)
-    return p
-
-
-def push(f, v):
-    p = _page(14, 0, -1)
-    w = 9.8
-    foe(p, 62, 93, 1.04, deg=15, eyes="wide", look=(1, 0))
-    _fig(p, (-32, -50), (-46, -24), (-72, 32), ((-22, -4), (-14, 22)), None, ((-90, 64), (-104, 98)), ((-38, 52), (-54, 98)), 24, w, "angry", 1, 14)
-    # the broom, its stick held at the hip
-    p.stroke(at(p, [(-92, 2), (-44, 17), (8, 38)]), 8, WHT, .02, .02, .04, line=INK, lw=5.5)
-    T = lambda *q: at(p, q, 6, 40, 30)
-    p.shape(sm(T((8, -27), (26, -36), (36, -28), (33, -11), (38, 4), (32, 18), (35, 33), (22, 36), (8, 27)), 8, (0, 1, 2, 4, 6, 7, 8)), COL, 7)
-    for y in (-14, 1, 15):
-        p.stroke(T((15, y), (28, y * 1.12)), 5, WHT, .2, .4, n=20)
-    p.shape(sm(T((-5, -29), (9, -30), (10, 29), (-4, 30)), 7, (0, 1, 2, 3)), WHT, 6.5)
-    p.blot(at(p, [(-15, 27)])[0], 8, INK, .06)
-    _limb(p, [(-46, -24), (-74, -12), (-58, 10)], w)
-    p.blot(at(p, [(-57, 13)])[0], 8, INK, .06)
-    for a, b, c, t in (((-34, 102), (-6, 100), (26, 102), 10), ((-22, 84), (-10, 83), (4, 85), 8)):
-        p.stroke(at(p, [a, b, c]), t, INK, .6, .2, n=40)
-    return p
-
-
 def recast(f, v):
     p = _page(15, 0, -3)
     for x, y, k, e, d in ((0, 100, .86, "shut", 2),):
@@ -262,18 +196,6 @@ def slow(f, v):
     return p
 
 
-def escape(f, v):
-    p = _page(18, 0, 2)
-    p.poly(sm(at(p, [(-106, 90), (-84, 78), (-44, 74), (-12, 78), (6, 89), (-12, 101), (-44, 105), (-86, 102)]), 8), COL)
-    # the foot, toes and all
-    o = [(-82, -106), (-26, -106), (-20, -74), (-2, -54), (28, -44), (46, -46), (60, -34), (57, -20), (46, -14), (45, -2), (32, 4), (26, 14), (12, 15), (4, 22), (-10, 20), (-34, 24), (-62, 34), (-86, 26), (-98, 4), (-94, -26), (-84, -60)]
-    p.shape(sm(at(p, o, 0, -2), 9, (0, 1, 8, 10, 12)), WHT, 8.5)
-    for q, t in (([(46, -16), (36, -18), (30, -24)], 6), ([(32, 2), (22, -2), (17, -9)], 6), ([(12, 13), (3, 8), (-1, 1)], 6), ([(50, -42), (56, -34), (52, -28)], 5), ([(-82, 4), (-76, 12), (-64, 15)], 6)):
-        p.stroke(at(p, q), t, INK, .2, .45, n=26)
-    _fig(p, (66, 26), (55, 48), (38, 72), ((34, 40), (16, 46)), ((78, 56), (103, 36)), ((16, 70), (2, 92)), ((66, 74), (74, 103)), 19, 9, "yell", 1, 6)
-    return p
-
-
 def prompt(f, v):
     p = _page(19, 2, -1)
     T = lambda *q: at(p, q, -8, 90)
@@ -287,27 +209,6 @@ def prompt(f, v):
     _finger(p, 9, -17, .72, 15, 1)
     for a, b, c, t in (((-66, -8), (-76, 8), (-72, 28), 9), ((-88, 2), (-96, 14), (-93, 28), 8), ((66, 12), (72, 28), (62, 46), 9), ((86, 20), (90, 32), (84, 46), 8)):
         p.stroke(at(p, [a, b, c]), t, INK, .3, .5, n=26)
-    return p
-
-
-def steady(f, v):
-    p = _page(20, -2, -1)
-    # a little palm, all its leaves on one side
-    F = [(0, .7), (.3, 1), (.7, .8), (1, .15)]
-    leaf = lambda q, w=15: p.stroke(at(p, q), w, COL, line=INK, lw=5.5, press=F, rough=.03, n=50)
-    leaf([(44, -10), (42, -34), (58, -54), (86, -66)])
-    leaf([(48, -8), (62, 14), (64, 32), (74, 52)])
-    p.stroke(at(p, [(26, 102), (23, 66), (30, 26), (50, -8)]), 14, WHT, .02, .02, .04, line=INK, lw=6, press=[(0, 1.25), (.5, .9), (1, .75)])
-    for a, b in (((18, 76), (30, 77)), ((20, 54), (31, 57)), ((26, 32), (37, 37))):
-        p.stroke(at(p, [a, b]), 5.5, INK, .2, .3, n=16)
-    leaf([(48, -10), (64, -28), (84, -34), (107, -30)])
-    leaf([(48, -8), (74, 4), (90, 16), (99, 38)])
-    leaf([(46, -9), (72, -12), (92, -8), (109, 6)])
-    for q, t in (([(-105, -84), (-88, -87), (-66, -84)], 10), ([(-106, -8), (-88, -11), (-72, -8)], 11), ([(-106, 26), (-90, 24), (-60, 27)], 9), ([(-4, -98), (30, -102), (76, -96)], 11)):
-        p.stroke(at(p, q), t, INK, .6, .35, n=40)
-    _fig(p, (-32, -62), (-32, -32), (-32, 28), None, None, ((-56, 60), (-68, 100)), ((-12, 60), (-2, 100)), 30, 13, "calm", 1, 0)
-    _limb(p, [(-32, -30), (0, -4), (-42, 4)], 12)
-    _limb(p, [(-32, -30), (-66, -2), (-18, -12)], 12)
     return p
 
 
@@ -480,5 +381,5 @@ def _fit(g):
     return draw
 
 
-_NAMES = (crowd, brace, rare, push, recast, killrun, slow, escape, prompt, steady, splash, snow, coins, three, finisher, frenzy, flash, charge)
+_NAMES = (crowd, recast, killrun, slow, prompt, splash, snow, coins, three, finisher, frenzy, flash, charge)
 BOOK = {g.__name__: (_fit(g), 1, 1, False) for g in _NAMES}

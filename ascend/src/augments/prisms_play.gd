@@ -9,7 +9,7 @@ const HOLD := Prisms.HOLD
 # 폭탄 돌리기
 const BOMB_REST := 3.0              # seconds from one blast to the next bomb
 const BOMB_FUSE := 3.0
-const BOMB_MULT := 4.0
+const BOMB_MULT := 7.0
 const BOMB_R := 110.0               # × area
 const BOMB_GROW := 0.5              # every hand it goes through adds this share of the first blast ...
 const BOMB_HANDS := 4               # ... this many times
@@ -24,7 +24,7 @@ const BOOM_PAST := 70.0             # it turns round this far behind the one it 
 const BOOM_MIN := 200.0
 const BOOM_WIDE := 40.0            # how far from the straight line it bends: whom he throws it at is struck both ways
 const BOOM_FLY := 1.1               # seconds out and back
-const BOOM_MULT := 1.0
+const BOOM_MULT := 1.35
 const BOOM_R := 36.0                # × area
 const BOOM_CATCH := 80.0            # px from the spot it comes back to
 const BOOM_GROW := 0.15             # every catch in a row adds this much ...
@@ -33,13 +33,13 @@ const BOOM_AGAIN := 0.12
 const BOOM_MISS := 2.5
 # 주사위
 const DICE_EVERY := 5
-const DICE_SHARE := 0.6
+const DICE_SHARE := 1.0
 const DICE_ROLL := 0.3              # it tumbles this long
 const DICE_GAP := 0.07
 const DICE_REACH := 220.0           # the rest go to an enemy this close when the first one is down
 const DICE_TOP := 6
 # 돼지 저금통
-const PIGGY_SAVE := 0.25
+const PIGGY_SAVE := 0.30
 const PIGGY_FULL := 10.0            # × 공격력
 const PIGGY_BONUS := 2.0            # what a full one pays, against what is in it
 const PIGGY_COINS := 5
@@ -48,7 +48,7 @@ const PIGGY_LAND := 0.3
 const PIGGY_BACK := 0.7             # seconds until the next one trots up
 # 그대로 멈춰라
 const STATUES_TIME := 1.5
-const STATUES_DMG := 0.30
+const STATUES_DMG := 0.45
 const STATUES_GAP := 4.0            # seconds between two of them, however quick the skills are
 const M_STATUE := &"prism_statue"   # enemy meta: it stands still until this world time
 # 박치기
@@ -56,7 +56,7 @@ const BONK_EVERY := 6.0
 const BONK_REACH := 240.0           # × area
 const BONK_MAX := 6                 # heads, the struck one included
 const BONK_PULL := 0.2
-const BONK_MULT := 2.0
+const BONK_MULT := 3.0
 const BONK_STUN := 1.0
 const M_DIZZY := &"prism_dizzy"     # enemy meta: it sees stars until this world time
 

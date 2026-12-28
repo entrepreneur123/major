@@ -2,11 +2,12 @@ extends Node
 ## Dev tool (--tool=hand_probe): starts N runs in ONE app session, the way a player presses "again", and
 ## deals every augment round of each run up to --hp-to, taking a random card of every hand. It answers:
 ## does a new run deal new cards, how often is each card seen, when do prism rounds come up, and does a
-## saved and rebuilt deck deal the same. It expects FORTY-SIX prisms, every one of them dealt sooner or later (in
-## a few hundred runs), one or two 방 prisms in every prism hand, and card lines a phone can show. Usage:
+## saved and rebuilt deck deal the same. It expects FORTY-EIGHT prisms, every one of them dealt sooner or later (in
+## a few hundred runs), one or two 방 prisms in every prism hand,
+## no card that is no use to the job (Perks.allowed), and card lines a phone can show. Usage:
 ##   --headless -- --tool=hand_probe --play --nosave [--hp-runs=8] [--hp-to=25] [--job=chain] [--hp-quiet]
 
-const PRISMS := 46
+const PRISMS := 48
 const LINE_MAX := 30                  # letters in one line of a prism's card
 
 
@@ -44,6 +45,11 @@ func _ready() -> void:
 	var prisms := {}                  # number of prism rounds in a run -> runs
 	var hands := {}
 	var bad := _check_list()
+	var rows := {}                    # card -> what it needs to be of use
+	for d in Prisms.LIST:
+		rows["prism:%s" % d.id] = d.get("needs", "")
+	for d in Deck.cards():
+		rows["stat:%s" % d.id] = d.get("needs", "")
 	var pick := RandomNumberGenerator.new()
 	pick.seed = 7
 	for i in runs:
@@ -73,9 +79,10 @@ func _ready() -> void:
 					bad += 1
 					print("HAND_BAD twice in one hand: %s" % id)
 				ids.append(id)
-				if id.get_slice(":", 1) in ["ranged", "shots"] and stage < Formations.first_far(Land.cur):
+				var needs := String(rows.get(id.get_slice(":", 0) + ":" + id.get_slice(":", 1), ""))
+				if (needs == "skill" and p.job.skill_label == "") or (needs == "close" and p.job.engage() > 240.0):
 					bad += 1
-					print("HAND_BAD stage %d: %s before anybody shoots" % [stage, id])
+					print("HAND_BAD stage %d: %s is no use to a %s" % [stage, id, p.job.id])
 				var k := String(c.kind)
 				if not seen.has(k):
 					seen[k] = {}

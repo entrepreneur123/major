@@ -1,5 +1,5 @@
-"""Pictures of the ordinary cards, second part: the two leeches with a condition, and the cards that name WHICH enemy (near, far, fresh,
-hurt, bunched, last, winding up, alone, shooting, at the wall, marked) or HOW he stands when he hits. Every one is a small scene."""
+"""Pictures of the ordinary cards, second part: the leech with a condition, and the cards that name WHICH enemy (near, far, fresh,
+hurt, bunched, last, winding up, alone, at the wall, marked) or HOW he stands when he hits. Every one is a small scene."""
 from cardbase import *
 from toys_cards import union
 
@@ -175,22 +175,6 @@ def _mosquito(p, x, y, k=1.0):
     p.blot(T([(40, -24)])[0], 12 * k, INK)
     p.blot(T([(24, -18)])[0], 9 * k, INK)
     p.stroke(T([(22, -16), (-6, 8)]), 6, INK, .1, .1, n=20)
-
-
-def leech_big(f, v):
-    """a mosquito on the nose of the boss, and the boss squints at it"""
-    p = _page(202)
-    _blob(p, [(-98, 97), (-100, 40), (-88, -20), (-52, -56), (0, -63), (52, -54), (88, -20), (100, 42), (99, 97), (40, 102), (-40, 101)], sharp=(0, 8))
-    p.poly_ink(at(p, [(-32, 6), (-40, -30), (-18, -12), (-6, -40), (12, -13), (33, -31), (31, 5), (0, 11)], 22, -61, 9), WHT, 6)
-    for x, y, s in ((-46, -6, 1), (48, -11, -1)):              # both pupils go to the nose
-        q = at(p, [(x, y)])[0]
-        p.blot(q, 25, INK, .05)
-        p.blot(q, 17.5, WHT, .05)
-        p.blot((q[0] + 7 * s, q[1] + 8), 8.5, INK, .08)
-    _ink(p, [(-76, -30), (-56, -38), (-30, -28)], 9, .2, .3)
-    _ink(p, [(78, -39), (58, -43), (32, -33)], 9, .2, .3)
-    _mosquito(p, -64, 82, 1.14)
-    return p
 
 
 def near(f, v):
@@ -414,20 +398,6 @@ def _scissors(p, x, y, deg, k=1.0):
     p.blot(T([(0, 0)])[0], 4.8, INK)
 
 
-def ranged(f, v):
-    """it draws its bow, and somebody cuts the string"""
-    p = _page(214)
-    foe(p, -50, 98, 1.28, WHT, "none", -3)
-    p.stroke(at(p, [(28, -66), (6, 54), (30, 98)]), 5.8, INK, .1, .1)
-    p.stroke(at(p, [(18, -78), (34, -60), (64, -30), (74, 14), (64, 58), (36, 90), (22, 103)]), 13, INK, press=[(0, .5), (.5, 1.1), (1, .5)])
-    p.stroke(at(p, [(2, 54), (50, 38), (86, 26)]), 8, INK, .05, .05)
-    p.poly_ink(at(p, [(80, 12), (106, 19), (87, 39)]), WHT, 5)
-    _arm(p, [(-38, 74), (-14, 77), (6, 56)], 17)
-    _eyes(p, (-62, 50), (-34, 48), "wide", 1.3, (.6, -1))
-    _scissors(p, -20, -36, 28, 1.04)
-    return p
-
-
 def wall(f, v):
     """flat between a hand and a wall of bricks"""
     p = _page(215)
@@ -457,6 +427,6 @@ def mark(f, v):
     return p
 
 
-BOOK = {n: (_fit(g), 1, 1, False) for n, g in (("leech_low", leech_low), ("leech_big", leech_big), ("near", near), ("far", far), ("run", run), ("still", still),
-        ("stand", stand), ("opener", opener), ("weak", weak), ("bunch", bunch), ("last", last), ("windup", windup), ("lone", lone), ("ranged", ranged),
+BOOK = {n: (_fit(g), 1, 1, False) for n, g in (("leech_low", leech_low), ("near", near), ("far", far), ("run", run), ("still", still),
+        ("stand", stand), ("opener", opener), ("weak", weak), ("bunch", bunch), ("last", last), ("windup", windup), ("lone", lone),
         ("wall", wall), ("mark", mark))}

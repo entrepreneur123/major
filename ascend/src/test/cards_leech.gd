@@ -23,7 +23,7 @@ func _ready() -> void:
 	var n := int(G.args.get("cl-n", "1"))
 	# only the cards asked for may heal: what the run picked on the way here is taken out
 	for i in range(_p.stats.mods.size() - 1, -1, -1):
-		if String(_p.stats.mods[i].stat) in ["lifesteal", "kill_heal", "regen", "fx_leech_skill", "fx_leech_low", "fx_leech_big"]:
+		if String(_p.stats.mods[i].stat) in ["lifesteal", "kill_heal", "regen", "fx_leech_skill", "fx_leech_low"]:
 			_p.stats.mods.remove_at(i)
 	_p.stats._dirty = true
 	for i in n:

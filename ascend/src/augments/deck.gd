@@ -56,25 +56,25 @@ const STAT_CARDS: Array[Dictionary] = [
 	{"id": &"aspd", "name": "공격 속도 강화", "group": "공", "build": "평타", "weight": 10.0, "glyph": "신",
 		"mods": [[&"aspd", 0.07, 0.10, 0.15]], "lines": ["공격 속도 +{0}%"]},
 	{"id": &"crit", "name": "치명타 강화", "group": "공", "build": "치명", "weight": 10.0, "glyph": "예",
-		"mods": [[&"crit", 0.05, 0.08, 0.12], [&"crit_dmg", 0.10, 0.15, 0.22]], "lines": ["치명타 확률 +{0}%", "치명타 피해 +{1}%"]},
-	{"id": &"skill", "name": "스킬 강화", "group": "공", "build": "스킬", "weight": 10.0, "glyph": "비",
-		"mods": [[&"skill_dmg", 0.14, 0.20, 0.30]], "lines": ["스킬 피해 +{0}%"]},
-	{"id": &"proc", "name": "특성 강화", "group": "공", "build": "특성", "weight": 10.0, "glyph": "여",
-		"mods": [[&"proc_dmg", 0.14, 0.20, 0.30]], "lines": ["특성·프리즘 피해 +{0}%"]},
+		"mods": [[&"crit", 0.06, 0.09, 0.13], [&"crit_dmg", 0.12, 0.18, 0.26]], "lines": ["치명타 확률 +{0}%", "치명타 피해 +{1}%"]},
+	{"id": &"skill", "name": "스킬 강화", "group": "공", "build": "스킬", "weight": 10.0, "glyph": "비", "needs": "skill",
+		"mods": [[&"skill_dmg", 0.18, 0.26, 0.38], [&"haste", 0.07, 0.10, 0.15]], "lines": ["스킬 피해 +{0}%", "스킬이 {1}% 더 빨리 돌아온다"]},
+	{"id": &"proc", "name": "특성 강화", "group": "공", "build": "특성", "weight": 10.0, "glyph": "여", "needs": "proc",
+		"mods": [[&"proc_dmg", 0.20, 0.30, 0.44]], "lines": ["특성·프리즘 피해 +{0}%"]},
 	{"id": &"hunt", "name": "보스 사냥", "group": "공", "build": "강적", "weight": 8.0, "glyph": "사",
-		"mods": [[&"big_dmg", 0.14, 0.20, 0.30]], "lines": ["정예·보스에게 피해 +{0}%"]},
+		"mods": [[&"big_dmg", 0.25, 0.36, 0.52]], "lines": ["정예·보스에게 피해 +{0}%"]},
 	{"id": &"wave", "name": "범위 확대", "group": "공", "build": "특성", "weight": 8.0, "glyph": "파",
 		"mods": [[&"area", 0.06, 0.09, 0.13]], "lines": ["공격 범위 +{0}%"]},
 	{"id": &"hp", "name": "체력 강화", "group": "방", "build": "생존", "weight": 10.0, "glyph": "골",
-		"mods": [[&"max_hp", 0.08, 0.12, 0.18]], "lines": ["최대 체력 +{0}%", "늘어난 만큼 바로 회복"]},
+		"mods": [[&"max_hp", 0.10, 0.14, 0.20]], "lines": ["최대 체력 +{0}%", "늘어난 만큼 바로 회복"]},
 	{"id": &"def", "name": "방어 강화", "group": "방", "build": "생존", "weight": 10.0, "glyph": "철",
-		"mods": [[&"def", 0.05, 0.08, 0.11]], "lines": ["받는 피해 -{0}%"]},
+		"mods": [[&"def", 0.07, 0.10, 0.14]], "lines": ["받는 피해 -{0}%"]},
 	{"id": &"ls", "name": "처치 회복", "group": "방", "build": "생존", "weight": 10.0, "glyph": "흡",
 		"mods": [[&"kill_heal", 0.001, 0.0015, 0.0022]], "units": ["hundred"], "lines": ["적 100명을 쓰러뜨릴 때마다 체력 {0}% 회복"]},
 	{"id": &"move", "name": "이동 속도 강화", "group": "유", "build": "기동", "weight": 7.0, "glyph": "풍",
-		"mods": [[&"move", 0.05, 0.07, 0.10]], "lines": ["이동 속도 +{0}%"]},
-	{"id": &"chain", "name": "처치 충전", "group": "유", "build": "스킬", "weight": 8.0, "glyph": "순",
-		"mods": [[&"kill_cdr", 0.3, 0.4, 0.6]], "lines": ["처치할 때마다 스킬 쿨타임 -{0}초"]},
+		"mods": [[&"move", 0.06, 0.09, 0.13]], "lines": ["이동 속도 +{0}%"]},
+	{"id": &"chain", "name": "처치 충전", "group": "유", "build": "스킬", "weight": 8.0, "glyph": "순", "needs": "skill",
+		"mods": [[&"kill_cdr", 0.4, 0.6, 0.9]], "lines": ["처치할 때마다 스킬 쿨타임 -{0}초"]},
 ]
 
 ## Tiers dealt in an ordinary round, by Cfg.stat_round_index (stage 5, 9, 11, 17, 19+): how many
@@ -661,7 +661,7 @@ func _stat_card(c: Dictionary, tier: int, p: Player) -> Dictionary:
 func _prism_hand(p: Player, skip: Array[StringName]) -> Array:
 	var left: Array[Dictionary] = []
 	for d in Prisms.LIST:
-		if not (d.id in prisms_owned) and not (d.id in skip):
+		if not (d.id in prisms_owned) and not (d.id in skip) and Perks.allowed(d, p):
 			left.append(d)
 	if left.is_empty():
 		return []
@@ -740,7 +740,7 @@ func debug_card(card_id: String, p: Player) -> Dictionary:
 				if d.id == pid:
 					return _prism_card(d, p)
 		"stat":
-			var c := _stat_def(StringName(parts[1]))
+			var c := _stat_def(Perks.current(StringName(parts[1])))      # (... before a card was replaced)
 			if not c.is_empty():
 				return _stat_card(c, clampi(int(parts[2]) if parts.size() > 2 else 0, 0, 2), p)
 		"trait":

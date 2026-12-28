@@ -25,6 +25,7 @@ const LIFE: Array[float] = [1.0, 0.75, 0.55]            # the health he comes in
 const SKILL: Array[float] = [0.7, 0.35, 0.5]            # how good the player is, by seed
 const LOW := 0.22                                       # under this he is filled up to FILL: nobody dies in a measurement
 const FILL := 0.6
+const STAR_WALK := 1.5                                  # the bot does not look for the star of 별 줍기: so long after it fell he has it
 ## The prisms and plain cards a hero of the later stages already has.
 const HAS_PRISM: Array[StringName] = [&"twin", &"thunder", &"headstart", &"orbit", &"focus", &"bird", &"hammer", &"runup", &"rope"]
 const HAS_STAT: Array[StringName] = [&"atk", &"aspd", &"crit", &"skill", &"hp", &"proc", &"def", &"atk", &"wave", &"hunt"]
@@ -162,7 +163,10 @@ func _build(job: StringName, stage: int) -> void:
 		_p.refresh_stats()
 	var n_stat := {8: 1, 9: 1, 10: 2}.get(stage, 2 if stage < 17 else 3 if stage < 21 else 8) as int
 	for i in n_stat:
-		_give("stat:%s:%d" % [HAS_STAT[(i + r.randi() % 2) % HAS_STAT.size()], 1 if stage < 30 else 2 - i % 2], 5)
+		var k := i + int(r.randi() % 2)
+		while "stat:%s:1" % HAS_STAT[k % HAS_STAT.size()] in _cards:       # (his copies would be booked as the measured one)
+			k += 1
+		_give("stat:%s:%d" % [HAS_STAT[k % HAS_STAT.size()], 1 if stage < 30 else 2 - i % 2], 5)
 	var at := r.randi() % HAS_PRISM.size()
 	var n_prism := 0 if stage < 11 else 1 if stage < 25 else 3
 	for card in _cards:
@@ -235,6 +239,9 @@ func step(dt: float) -> void:
 				_add("held", dt)
 			elif G.t < e.slow_until:
 				_add("slow", dt)
+	for x: Node2D in _w.extras:
+		if x is PerksToysMore.Fallen and x.age >= STAR_WALK:
+			x.position = _p.position
 	if not _p.dead and _p.hp < _p.max_hp * LOW:
 		_p.hp = _p.max_hp * FILL
 	_hp = _p.hp

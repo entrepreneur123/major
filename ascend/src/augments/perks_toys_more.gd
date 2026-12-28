@@ -33,6 +33,7 @@ const STAR_FAR := Vector2(200.0, 340.0)     # px from him, at least and at most
 # 딱밤
 const FLICK_BIG := 48.0             # px of the hand's page radius
 const FLICK_WAIT := 0.5             # s of the round before it comes
+const FLICK_EVERY := 8.0            # s from one to the next
 const FLICK_WORD := "딱!"
 const FLICK_TAKES := 2              # so many who stand behind him he bowls over
 const FLICK_ELITE := 0.5            # × the time (a boss shakes it off quicker still, see Enemy.stun)
@@ -592,10 +593,12 @@ static func _flick(p: Player) -> void:
 		s.u = 0.0, OWNER)
 	p.on(&"stage_clear", func(_stage: int) -> void: s.due = false, OWNER)
 	p.on(&"update", func(dt: float) -> void:
-		if not s.due or not PerksToys._playing(p):
+		if not PerksToys._playing(p):
 			return
 		s.u = float(s.u) + dt
-		if float(s.u) < FLICK_WAIT or not PerksToys._out(p, Finger).is_empty():
+		if not s.due and float(s.u) >= FLICK_EVERY:
+			s.due = true
+		if not s.due or float(s.u) < FLICK_WAIT or not PerksToys._out(p, Finger).is_empty():
 			return
 		var e := p.world.nearest_enemy(p.position)
 		if e == null or not p.world.on_screen(e.position, -20.0):
@@ -609,7 +612,9 @@ static func _flick(p: Player) -> void:
 		t.way = Vector2(-x, 0.0)
 		t.sec = p.stats.get_stat(&"fx_flick")
 		t.mult = p.stats.get_stat(&"fx_flick_dmg")
-		t.struck = func() -> void: s.due = false
+		t.struck = func() -> void:
+			s.due = false
+			s.u = 0.0
 		if not e.leads():
 			e.stare(Finger.IN + Finger.HOLD)            # he wonders what that is
 		PerksToys._put(p, t, e.position)
