@@ -14,8 +14,8 @@
 		{
 			"binding": "DB",
 			"database_name": "ascend",
-			// `wrangler d1 create ascend --location apac` says the real one (it is no secret). Local work needs none.
-			"database_id": "00000000-0000-0000-0000-000000000000",
+			// (no secret: only who is logged in to the Cloudflare account can use it. `wrangler d1 create ascend --location apac` made it)
+			"database_id": "8493ead9-9b2c-46b3-aaff-ac483bfacf94",
 			"migrations_dir": "migrations"
 		}
 	],

@@ -38,21 +38,20 @@ tools/run.sh 200 --headless -- --play --savetest --fixed --tool=net_check --serv
 
 ## 올리기
 
-처음 한 번:
+2026-12-28에 처음 올렸습니다: `https://ascend-api.gridclash.workers.dev` (Worker `ascend-api`, D1 `ascend`). 고친 뒤에는:
 
 ```bash
-npx wrangler d1 create ascend --location apac      # 나온 database_id를 wrangler.jsonc에 적는다
-npx wrangler d1 migrations apply ascend --remote
+npx wrangler d1 migrations apply ascend --remote    # migrations/에 새 파일이 있을 때만
 npx wrangler deploy
 curl https://ascend-api.gridclash.workers.dev/health
 ```
 
-다음부터는 `migrations`에 새 파일이 있을 때 `migrations apply`를 먼저 하고 `deploy`를 합니다.
-비밀 값은 없습니다. 설정할 것은 `wrangler.jsonc`에 다 있습니다.
+비밀 값은 없습니다. 설정할 것은 `wrangler.jsonc`에 다 있습니다. 다른 계정에 새로 올릴 때는 `npx wrangler d1 create ascend --location apac`가
+알려 주는 database_id를 거기에 적습니다.
 
-올리기 전에 알아 둘 것:
+알아 둘 것:
 
-- **비밀번호와 무료 요금제.** 비밀번호 하나를 푸는 데 CPU 약 17 ms가 듭니다(PBKDF2-SHA256 100,000번, 이 컴퓨터의 Node로 잰 값). 무료 요금제는 요청 하나에 10 ms까지입니다. 그래서 무료 요금제에서는 ID 만들기, 로그인, 비밀번호 찾기, 웹 페이지 삭제가 실패할 수 있습니다. 올린 뒤에 이 넷을 꼭 해 보고, 안 되면 유료 요금제로 바꾸거나 `src/secret.ts`의 `ITER`를 줄입니다. 횟수는 비밀번호마다 함께 저장되므로 나중에 바꿔도 먼저 만든 계정은 그대로 됩니다. 손님 계정, 저장, 랭킹은 비밀번호를 쓰지 않아서 상관없습니다.
+- **비밀번호와 요금제.** 비밀번호 하나를 푸는 데 CPU 약 17 ms가 듭니다(PBKDF2-SHA256 100,000번, Node로 잰 값). 무료 요금제의 한도는 요청 하나에 10 ms입니다. 올린 날 실제 서버에서 ID 만들기 1번, 로그인 6번, 비밀번호 찾기 1번을 이어서 해 보니 모두 됐습니다. 사람이 많아져서 로그인이 실패하기 시작하면(오류 1102) 유료 요금제로 바꾸거나 `src/secret.ts`의 `ITER`를 줄입니다. 횟수는 비밀번호마다 함께 저장되므로 나중에 바꿔도 먼저 만든 계정은 그대로 됩니다. 손님 계정, 저장, 랭킹은 비밀번호를 쓰지 않아서 상관없습니다.
 - **100,000번인 까닭.** 실제 Workers가 한 번에 100,000번까지만 받아 준다고 알려져 있습니다. 공식 문서에서는 확인하지 못했고, 이 컴퓨터의 workerd는 600,000번도 받았습니다.
 - **`VERSION_MIN`.** 이보다 낮은 버전의 점수는 랭킹에 나오지 않습니다. 밸런스를 크게 바꿔서 옛 기록이 불공평해지면 올립니다.
 
