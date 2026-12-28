@@ -5,11 +5,11 @@ class_name Shop
 ## TODAY'S OFFERS: OFFERS skins he does not have, cheaper by OFF for this day; the same for everybody who has the same skins left.
 ## Every skin that is for sale can be bought on any day at its price (the wardrobe): an offer is never the only chance.
 ##
-## THE PRICES are worked out with store_check --sc=econ: who plays one run a day to stage 20 (ten minutes) earns about 1,000 coins a day, so
-## a plain skin is two days of play and a rare one five (less on offer); the gems for an epic one take nine days, for a 프리즘 one three weeks.
+## THE PRICES are worked out with store_check --sc=econ. Who plays one run a day to stage 20 (ten minutes) earns about 1,000 coins and 28
+## gems a day: a plain skin is four days of that and a rare one ten (three and seven on offer), an epic one nine, a 프리즘 one three weeks.
 
 const SKIN := {
-	Rarity.COMMON: [Acct.COIN, 2000], Rarity.RARE: [Acct.COIN, 5000], Rarity.EPIC: [Acct.GEM, 250], Rarity.PRISM: [Acct.GEM, 600],
+	Rarity.COMMON: [Acct.COIN, 4000], Rarity.RARE: [Acct.COIN, 10000], Rarity.EPIC: [Acct.GEM, 250], Rarity.PRISM: [Acct.GEM, 600],
 }
 const OFFERS := 4
 const OFF := 0.3

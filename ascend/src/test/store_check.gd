@@ -925,14 +925,14 @@ const RUN := {12: [5.4, 285, 6, 3, 1], 20: [10.1, 565, 8, 3, 1], 30: [18.5, 925,
 const DAYS := 168                      # six seasons
 
 
-## One player, every day the same. He takes every reward, and puts his coins into characters first and then into skins (`skins_first`: the
-## other way round), his gems into the 프리즘 characters. `with_ads`: he sees every ad there is (coins twice, the gifts). Returns {"quest": {job: day}, "coin": {job: day}, "prism": [days], "skins": n, …}.
+## One player, every day the same. He takes every reward, and saves his coins for the characters until he has them all and only then buys skins
+## (`skins_first`: he buys every skin on offer he can pay, characters only from what is left), his gems into the 프리즘 characters. `with_ads`: he sees every ad there is (coins twice, the gifts). Returns {"quest": {job: day}, "coin": {job: day}, "prism": [days], "skins": n, …}.
 func _live(runs: int, stage: int, skins_first: bool, with_ads: bool = false) -> Dictionary:
 	_fresh()
 	_dress()
 	Cal.offset = (Cal.SEASON_ONE - Cal.today()) * DAY              # (the first day of a season)
 	var r: Array = RUN[stage]
-	var out := {"quest": {}, "coin": {}, "prism": [], "skins": [], "coins": 0, "gems": 0, "top": 0, "early": 0}
+	var out := {"quest": {}, "coin": {}, "prism": [], "skins": [], "coins": 0, "gems": 0, "top": 0, "early": 0, "level": 0}
 	var owned := Skins._owned.size()
 	var best := 0
 	for day in range(1, DAYS + 1):
@@ -966,6 +966,7 @@ func _live(runs: int, stage: int, skins_first: bool, with_ads: bool = false) -> 
 		out.gems += Acct.gems() - had[1]
 		if day == 28:
 			out.early = out.gems
+			out.level = Season.level()
 		# the quests alone (as if he never bought anything)
 		for id: StringName in Chars.QUEST:
 			if not out.quest.has(id) and Chars.quest_done(id):
@@ -973,7 +974,7 @@ func _live(runs: int, stage: int, skins_first: bool, with_ads: bool = false) -> 
 		# what he buys
 		for turn in 2:
 			if (turn == 0) == skins_first:
-				var sold := true
+				var sold := skins_first or _cheapest() == &""         # (who saves for a character buys nothing else)
 				while sold:
 					sold = false
 					for id in Shop.offers():
@@ -1032,8 +1033,15 @@ func _econ() -> void:
 		print("ECON %s, %d minutes a day" % [k, roundi(float(RUN[stage][0]) * runs)])
 		print("ECON     coins %d a day (%d with every ad), gems %.1f a day, %d in the first four weeks" % [o.coins / DAYS, _live(runs, stage, false, true).coins / DAYS,
 			float(o.gems) / DAYS, o.early])
-		print("ECON     a 프리즘 character from free gems on day %s; season full on day %s" % [o.prism, o.top if o.top > 0 else "-"])
-		print("ECON     new skins every four weeks (season and coins): %s; when skins come before characters %s" % [o.skins, other.skins])
+		print("ECON     a 프리즘 character from free gems on day %s; the first season ends on level %d, one is full for the first time on day %s" % [o.prism, o.level, o.top if o.top > 0 else "-"])
+		print("ECON     new skins every four weeks (free side of the season, and coins): %s; when he buys skins before characters %s" % [o.skins, other.skins])
+	# what is wanted of it: whoever plays every day gets on without paying, and money is a short cut
+	for row: Array in [["1 x 20", 7, 35, 21, 45], ["1 x 12", 14, 60, 35, 63], ["3 x 20", 5, 21, 10, 28]]:
+		var o: Dictionary = all[row[0]]
+		for id in ids:
+			var day: int = mini(o.quest.get(id, 999), o.coin.get(id, 999))
+			_say(day <= int(row[1 if JobDB.rarity(id) == Rarity.RARE else 2]), "%s: %s is his after %d days" % [row[0], id, day])
+		_say(o.prism.size() > 0 and o.prism[0] >= int(row[3]) and o.prism[0] <= int(row[4]), "%s: the first 프리즘 character from free gems on day %s" % [row[0], o.prism])
 	# the season, for the ordinary player the founder named: 15 stages and the three quests of the day
 	var plain := float(Season.LEVELS * Season.LEVEL_XP) / float(15 * Quests.STAGE_XP + Quests.ASKED * int(Quests.DAILY_PAY.xp))
 	print("ECON season: %d points; 15 stages and %d quests a day are %d: full after %.1f of 28 days (%.0f %%), with one weekly quest a week after %.1f"

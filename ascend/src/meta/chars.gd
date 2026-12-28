@@ -10,7 +10,9 @@ class_name Chars
 ##
 ## A quest counts from the first start, whether its page was ever opened or not. What it counts is in Quests (EVENTS).
 
-const PRICE := {Rarity.RARE: [Acct.COIN, 2000], Rarity.EPIC: [Acct.COIN, 6000], Rarity.PRISM: [Acct.GEM, 900]}
+## The prices (store_check --sc=econ): one run a day to stage 20 brings about 1,000 coins and 28 gems a day. A 희귀 one is three days of coins
+## (its quest takes two to five days), an 영웅 one eight (the quests: one to three weeks), the first 프리즘 one a month of free gems.
+const PRICE := {Rarity.RARE: [Acct.COIN, 3000], Rarity.EPIC: [Acct.COIN, 8000], Rarity.PRISM: [Acct.GEM, 900]}
 const FIRST := &"knight"
 
 ## job -> its quest: what is counted, how many, and the words. "best": it is the highest value, not the sum.
