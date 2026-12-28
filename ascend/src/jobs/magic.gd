@@ -66,10 +66,12 @@ const PAPER_KNOCK := 90.0
 const AW_N := 5
 const CINE_MULT := 3.0
 # ---- job-only augments ------------------------------------------------------------------------------------------------
-const TR_LINE := 0.2
+const TR_LINE := 0.5
 const TR_CLUB := 1.5
-const TR_HEART := 0.6
+const TR_CLUB_MULT := 0.7               # ... and the burst does this instead of CLUB_MULT
+const TR_HEART := 1.0
 const TR_HEART_R := 130.0
+const TR_FOUR := 3                     # cards after a trick that have all four effects
 const TR_BIRDS := 2
 const TR_JUMP := 0.6
 const TR_PAPER := 1.2
@@ -316,7 +318,7 @@ var _dealt: int = 0                  # cards that have flown in this run
 var _seed: int = 1
 var _q := PackedInt32Array()         # the next AHEAD faces ...
 var _q_two := PackedByteArray()      # ... 1 = it is the same face as the one before it
-var _four: bool = false              # the next card has all four effects
+var _four: int = 0                   # that many of the next cards have all four effects
 var _fx_step: int = -1                # the throw whose first card has not been seen yet
 var _thrown_t: float = -9.0          # when a card last left his hand
 var _club_t: float = -9.0            # the last clover line on the floor ...
@@ -410,7 +412,7 @@ func equip(p: Player) -> void:
 	_pl = p
 	_legacy_mode = false
 	_dealt = 0
-	_four = false
+	_four = 0
 	_casts = 0
 	_last = -1
 	_seed = G.seed_base
@@ -418,7 +420,7 @@ func equip(p: Player) -> void:
 	p.on(&"stage_start", _on_stage, &"job")
 	p.keep(&"magic_dealt", func() -> float: return float(_dealt), _set_dealt)
 	p.keep(&"magic_trick", func() -> float: return float(_casts * 4 + _last + 1), _set_trick)
-	p.keep(&"magic_four", func() -> float: return 1.0 if _four else 0.0, func(x: float) -> void: _four = x > 0.5)
+	p.keep(&"magic_four", func() -> float: return float(_four), func(x: float) -> void: _four = int(x))
 	p.keep_vars(&"magic_hide", self, [], [&"_cover_until"])
 
 
@@ -604,11 +606,11 @@ func _fill() -> void:
 
 ## The face of the card `k` places from the top (0 = the next one to fly).
 func next_face(k: int = 0) -> int:
-	return Look.FOUR if k == 0 and _four else _q[mini(k, AHEAD - 1)]
+	return Look.FOUR if k < _four else _q[mini(k, AHEAD - 1)]
 
 
 func _next_two(k: int) -> bool:
-	return _q_two[mini(k, AHEAD - 1)] == 1 and not (k == 0 and _four) and has_trait(&"twice")
+	return _q_two[mini(k, AHEAD - 1)] == 1 and k >= _four and has_trait(&"twice")
 
 
 ## The seventh, the fourteenth ... card of the run.
@@ -707,7 +709,7 @@ func _deal(p: Player, step: int, swing: int, t: Enemy, k: int, bend: float) -> v
 	var f := next_face()
 	var two := _next_two(0)
 	var again := _next_seven(0)
-	_four = false
+	_four = maxi(_four - 1, 0)
 	_dealt += 1
 	_fill()
 	var fl := 0
@@ -794,8 +796,10 @@ func _club(at: Vector2, m: float, who: StringName = &"") -> void:
 		return
 	var r := CLUB_R * p.area() * (TR_CLUB if has_trait(&"club") else 1.0)
 	_fx_club(at, r)
-	var h := Hit.make(&"proc", m, &"light").with_tag(&"magic_club").with_origin(at).with_knock(14.0).with_accent(Pal.MAGIC).with_by(who)
+	var up := TR_CLUB_MULT / CLUB_MULT if has_trait(&"club") else 1.0
+	var h := Hit.make(&"proc", m * up, &"light").with_tag(&"magic_club").with_origin(at).with_knock(14.0).with_accent(Pal.MAGIC).with_by(who)
 	Tally.made(h, &"trait:magic:twice", m / CLUB_MULT)
+	Tally.made(h, &"trait:magic:club", up)
 	h.melee = false
 	p.world.strike_circle(at, r, h)
 
@@ -844,7 +848,7 @@ func _hat_tap(p: Player) -> void:
 		T_RABBIT: _rabbit(mouth, RAB_MULT, 2 if has_trait(&"more") else 1)
 		_: _paper(p, mouth)
 	if has_trait(&"four"):
-		_four = true
+		_four = TR_FOUR
 
 
 ## The mouth of the hat in his hand (world).
@@ -1083,11 +1087,11 @@ func traits() -> Array[Dictionary]:
 		{"id": &"line", "name": "줄줄이 스페이드", "group": "공", "build": "특성", "rarity": Rarity.RARE,
 			"desc": "스페이드가 뚫을 때마다 %s 세진다" % pct(TR_LINE), "detail": "늘어나는 몫은 처음 피해의 %s다. 둘째 적은 %s, 셋째 적은 %s 피해를 받고, 그 뒤로도 뚫는 만큼 계속 는다." % [pct(TR_LINE), pct(1.0 + TR_LINE), pct(1.0 + TR_LINE * 2.0)]},
 		{"id": &"club", "name": "커다란 클로버", "group": "공", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "클로버가 절반 더 넓게 터진다", "detail": "클로버가 맞은 적 둘레로 터지는 거리가 화면 폭의 1/7쯤에서 1/5쯤으로 늘어난다. 피해는 공격력 %s다. 네 무늬 카드의 폭발도 넓어진다." % pct(CLUB_MULT)},
+			"desc": "클로버가 더 넓게 터진다. %s" % pct(TR_CLUB_MULT), "detail": "클로버가 맞은 적 둘레로 터지는 거리가 화면 폭의 1/7쯤에서 1/5쯤으로 늘어나고, 피해도 공격력 %s에서 %s로 오른다. 네 무늬 카드의 폭발도 넓어진다." % [pct(CLUB_MULT), pct(TR_CLUB_MULT)]},
 		{"id": &"heart", "name": "하트는 둘에게", "group": "방", "build": "생존", "rarity": Rarity.RARE,
 			"desc": "하트가 옆 적까지 %s 멈춘다" % sec(TR_HEART), "detail": "하트에 맞은 적과, 그 적에게서 화면 폭의 1/5쯤 안의 가장 가까운 적이 %s 대신 %s 멈춘다. 네 무늬 카드도 된다." % [sec(HEART_T), sec(TR_HEART)]},
 		{"id": &"four", "name": "네 무늬 카드", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "스킬 뒤 첫 카드는 네 효과를 다 낸다", "detail": "꿰뚫고 지나가며, 맞은 적마다 피해가 %s 늘고 %s 멈춘다. 둘레로 터지는 피해는 공격력 %s다. 다음 스테이지에도 남는다." % [pct(DIA_UP), sec(HEART_T), pct(CLUB_MULT)]},
+			"desc": "스킬 뒤 카드 %s 장은 네 효과를 낸다" % cnt(TR_FOUR), "detail": "꿰뚫고 지나가며, 맞은 적마다 피해가 %s 늘고 %s 멈춘다. 둘레로 터지는 피해는 공격력 %s다. 다음 스테이지에도 남는다." % [pct(DIA_UP), sec(HEART_T), pct(CLUB_MULT)]},
 		{"id": &"more", "name": "가득 찬 모자", "group": "공", "build": "스킬", "rarity": Rarity.RARE,
 			"desc": "비둘기 +%s마리, 토끼는 두 번 뛴다" % str(TR_BIRDS), "detail": "비둘기는 모두 %s마리다. 토끼는 적이 많은 곳으로 한 번 더 뛰어, 처음과 똑같이 멈추게 한다. 폭죽은 %s 더 멀리까지 터진다." % [str(BIRD_N + TR_BIRDS), pct(TR_PAPER - 1.0)]},
 		{"id": &"hide", "name": "모자 밑에 숨기", "group": "방", "build": "생존", "rarity": Rarity.RARE,

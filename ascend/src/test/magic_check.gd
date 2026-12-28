@@ -424,8 +424,8 @@ func _line() -> void:
 		var xs: Array[float] = []
 		for h in hits:
 			xs.append(float(h.x))
-		check("line", "the second body %s" % word(on), 1.2 if on else 1.0, xs[1])
-		check("line", "the fourth body %s" % word(on), 1.6 if on else 1.0, xs[3])
+		check("line", "the second body %s" % word(on), 1.0 + Magic.TR_LINE if on else 1.0, xs[1])
+		check("line", "the fourth body %s" % word(on), 1.0 + Magic.TR_LINE * 3.0 if on else 1.0, xs[3])
 
 
 func _club() -> void:
@@ -439,7 +439,7 @@ func _club() -> void:
 		for h in hits:
 			if h.e == by:
 				got += float(h.x)
-		check("club", "one 126 px away %s" % word(on), 0.45 if on else 0.0, got)
+		check("club", "one 126 px away %s" % word(on), Magic.TR_CLUB_MULT if on else 0.0, got)
 
 
 func _heart() -> void:
@@ -455,8 +455,8 @@ func _heart() -> void:
 		p.start_action(p.job.basic(p, 0))
 		while hits.is_empty() and p.acting():
 			await run(0.01)
-		check("heart", "the body it hit %s (s)" % word(on), 0.6 if on else 0.4, stop_of(&"magic_b1"))
-		check("heart", "the one beside it %s (s)" % word(on), 0.6 if on else 0.0, b.stun_t, 0.05)
+		check("heart", "the body it hit %s (s)" % word(on), Magic.TR_HEART if on else Magic.HEART_T, stop_of(&"magic_b1"))
+		check("heart", "the one beside it %s (s)" % word(on), Magic.TR_HEART if on else 0.0, b.stun_t, 0.05)
 		await finish()
 
 
@@ -479,7 +479,10 @@ func _four() -> void:
 		check("four", "each for 160%", 4.8, dealt(&"magic_b1", true))
 		check("four", "each stops for (s)", 0.4, stop_of(&"magic_b1"))
 		yes("four", "a burst on the first", count(&"magic_club") >= 1)
-		yes("four", "only one card", me().next_face() != Look.FOUR)
+		for i in Magic.TR_FOUR - 1:
+			yes("four", "the next card too", me().next_face() == Look.FOUR)
+			await swing(0)
+		yes("four", "no more than three cards", me().next_face() != Look.FOUR)
 
 
 func _more() -> void:
@@ -557,12 +560,12 @@ func _save() -> void:
 	await finish()
 	for i in 3:
 		await swing(2)
-	me()._four = true
+	me()._four = 2
 	var pack := p.pack_keeps()
 	var next := [me()._dealt, me()._last, me()._casts, me().next_face(1)]
 	fresh(["four"])
 	p.unpack_keeps(pack)
-	yes("save", "the same deck, trick and card again", next == [me()._dealt, me()._last, me()._casts, me().next_face(1)] and me()._four)
+	yes("save", "the same deck, trick and card again", next == [me()._dealt, me()._last, me()._casts, me().next_face(1)] and me()._four == 2)
 
 
 func _legs() -> void:
@@ -663,7 +666,7 @@ func begin_strip(what: String) -> void:
 		deal(i, p.job.has_trait(&"twice"))
 		p.start_action(p.job.basic(p, 0))
 	elif what == "four":
-		me()._four = true
+		me()._four = 1
 		p.start_action(p.job.basic(p, 0))
 	elif what in ["birds", "rabbit", "paper"]:
 		trick(["birds", "rabbit", "paper"].find(what))
