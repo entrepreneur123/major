@@ -241,11 +241,12 @@ func _awake() -> void:
 	await _fresh(&"archer")
 	var atk := _p.atk()
 	_p.hp = 10.0
-	var full := _p.max_hp + 20.0
+	var gain: Dictionary = _p.job.awake_gain
+	var full: float = _p.max_hp + gain.max_hp
 	_p.job.awaken(_p)
 	_p.awakened = true
-	_ck("awaken", "attack", atk * 1.2, _p.atk())
-	_ck("awaken", "part heal", 10.0 + 20.0 + full * 0.35, _p.hp, 0.02)
+	_ck("awaken", "attack", atk * (1.0 + gain.atk), _p.atk())
+	_ck("awaken", "part heal", 10.0 + gain.max_hp + full * _p.job.awake_heal, _p.hp, 0.02)
 	_p.stats.base[&"crit"] = 0.0
 	_p.stats._dirty = true
 	await _row(1, 150.0, 60.0)
