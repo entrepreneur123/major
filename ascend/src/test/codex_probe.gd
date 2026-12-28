@@ -249,7 +249,7 @@ func _drags(s: Node) -> String:
 	var c := sheet.position + sheet.size * 0.5
 	for up: bool in [true, false]:
 		s.call(&"touch", 3, c, true)
-		for i in 60:
+		for i in 120:
 			s.call(&"drag", 3, c + Vector2(0.0, (-40.0 if up else 40.0) * float(i + 1)))
 		s.call(&"touch", 3, c, false)
 		if absf(sheet.x - (sheet.x_max if up else 0.0)) > 0.5:
