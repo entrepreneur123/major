@@ -19,7 +19,6 @@ K_HOME = 1.5            # px per canvas px: a 1080 px wide phone shows it one to
 K_GROUND = 1.25         # px per world px (a 1080 px wide phone: 1.8). Pale lines four px wide lose nothing by it
 GAP = 4                 # world px of nothing between two pieces
 OUT = os.path.join(ROOT, "assets", "arena")
-# lossy = 1: a scene of flat colours is a third of the size and one cannot tell; the ground's few grey levels stay as they are
 IMPORT = """[remap]
 
 importer="texture"
@@ -31,7 +30,7 @@ source_file="res://assets/arena/%s.png"
 
 [params]
 
-compress/mode=%d
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.9
 compress/normal_map=2
@@ -47,12 +46,12 @@ detect_3d/compress_to=0
 """
 
 
-def save(im, name, mode):
+def save(im, name):
     os.makedirs(OUT, exist_ok=True)
     png = os.path.join(OUT, name + ".png")
     im.save(png, optimize=True)
     if not os.path.exists(png + ".import"):
-        open(png + ".import", "w").write(IMPORT % (name, mode))
+        open(png + ".import", "w").write(IMPORT % name)
     print("%-10s %4d x %4d  %4d KB" % (name, im.width, im.height, os.path.getsize(png) // 1024))
 
 
@@ -79,6 +78,6 @@ def ground(land):
 if __name__ == "__main__":
     want = [int(a) for a in sys.argv[1:]] or sorted(places.HOMES)
     for n in want:
-        save(places.HOMES[n]().done(K_HOME), "home%d" % n, 1)
+        save(places.HOMES[n]().done(K_HOME), "home%d" % n)
         if n in places.GROUNDS:
-            save(ground(n), "ground%d" % n, 0)
+            save(ground(n), "ground%d" % n)

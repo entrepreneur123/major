@@ -36,6 +36,7 @@ var cam: Camera2D
 var ents: Node2D
 var backdrop: Node2D               # static layer: the full-screen backdrop (draw_backdrop)
 var arena: Node2D                  # static layer: the ground (draw_floor)
+var ground: Arena.Ground           # static layer: the rim of the land's own place, over the floor
 var director: Director
 
 var stage: int = 1
@@ -84,6 +85,9 @@ func _ready() -> void:
 	fl.material = Ink.mat()
 	add_child(fl)
 	arena = fl
+	ground = Arena.Ground.new()
+	ground.z_index = Z_FLOOR
+	add_child(ground)
 	fx = Fx.new()
 	fx.world = self
 	add_child(fx)
@@ -1328,6 +1332,7 @@ func relayout() -> void:
 		backdrop.queue_redraw()
 	if arena != null:
 		arena.queue_redraw()
+		ground.queue_redraw()
 	if player != null:
 		player.position.y = Cfg.place_y(hero_y)
 		if director != null and director.phase == Director.Phase.IDLE:
@@ -1395,6 +1400,8 @@ func snap_camera() -> void:
 #                                                        Whatever lies behind and around the ground: it must
 #                                                        cover `rect` = Cfg.VIEW grown by Cfg.VIEW_BLEED.
 #   z -19  Floor        World.draw_floor(ci, rect)      STATIC. The ground plane and its fixed marks.
+#   z -19  Arena.Ground (src/game/arena.gd)             STATIC. The land's own place: its rim at the edges of the screen,
+#                                                        over the floor, in lines of at most 8 % against the white.
 #   z  -6  Fx warm-up   (one dot: compiles the flat-tone shader before the first hit)
 #   z  -5  Fx ground    World.draw_ground(ci)           every frame: telegraphs (the true hit areas), shockwave
 #                                                        rings, the flat marks under airborne / arriving
@@ -1435,9 +1442,9 @@ func draw_backdrop(ci: CanvasItem, rect: Rect2) -> void:
 		Ink.rect(ci, Rect2(st.position.x, st.end.y, st.size.x, rect.end.y - st.end.y), Pal.TRACK)
 
 
-## The ground: nothing. The founder's word is a field with no background at all, so the line that used
-## to mark the formation's half from the hero's half (world y = 0) is no longer drawn; MIDLINE is the
-## switch, kept for the test sheets that want to see the court's halves.
+## The ground itself: nothing. What a land has of its own stands at the edges (Arena.Ground), the field between them is white, so
+## the line that used to mark the formation's half from the hero's half (world y = 0) is no longer drawn; MIDLINE is the switch, kept
+## for the test sheets that want to see the court's halves.
 const MIDLINE := false
 
 func draw_floor(ci: CanvasItem, rect: Rect2) -> void:
@@ -1457,6 +1464,7 @@ func set_stage(n: int) -> void:
 	heat = Land.heat_at(n)
 	backdrop.queue_redraw()
 	arena.queue_redraw()
+	ground.lay(Land.cur if n > 0 else 0, n > 0 and Cfg.is_boss_stage(n))
 
 
 ## Everything on the ground that changes: information only. Drawn by the Fx ground layer every frame.
