@@ -165,7 +165,7 @@ const OWN: Dictionary = {
 	&"sumo": "_arm_f _arm_n _even _from _ft_n _near_t _next _nod _rock _slap_n _stride _to _tramp _was _whole",
 	&"thief": "_breath _brow _cap_h _cap_v _dir _due _flop_until _flown _from _got _hang _hang_v _hang_x _head _heel_a _heel_b _hit_seen _late_at _late_dt _look_at _next_at _pace _toe_a _toe_b _want",
 	&"train": "_hit_done _back _cap_t _down_i _fx_t _i _lat _late_at _line _look_t _old _run _spot _spot_from _way",
-	&"beaver": "_dam _drag _hx _hy _thrown",
+	&"beaver": "_drag _first _hx _hy _mid _side _thrown",
 	&"copycat": "_at _cape _m _next _slip",
 	&"drum": "_flap _hold _l_back _m _tip",
 	&"fox": "_at _flap _sway",

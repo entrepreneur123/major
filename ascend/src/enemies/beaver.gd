@@ -23,6 +23,7 @@ const APEX := 60.0
 const OVER := 74.0               # px over the floor it lets go of them
 const AHEAD := 62.0
 const PIECE := 42.0              # px of the dam that are one stack
+const OVERHANG := PIECE * 0.42   # px it goes on past the middle of its last one
 const ORDER: PackedInt32Array = [2, 1, 3, 0, 4]
 const STAND := 6.0
 const HOLD := 0.8
@@ -40,7 +41,9 @@ var _toss_at: float = 0.0        # when it may throw the next ones ...
 var _slap_at: float = 0.0        # ... and slap again
 var _aim: Vector2 = Vector2.LEFT     # where the tail comes down
 var _thrown: int = 0
-var _dam: Dictionary = {}        # the one that is being thrown: where its pieces come down, and the wall once the first is there
+var _mid: Vector2 = Vector2.ZERO # the middle of the dam that is being thrown ...
+var _side: float = 0.0           # ... and which way it lies (radians)
+var _first: bool = false         # none of its logs is on its way yet
 
 
 func setup() -> void:
@@ -110,11 +113,13 @@ func _place() -> void:
 	if way == Vector2.ZERO:
 		way = Vector2.DOWN
 	var mid := world.hero_soon(FLY) + way * AHEAD
+	_mid = mid
+	_side = way.orthogonal().angle()
+	_first = true
 	var side := way.orthogonal() * PIECE
 	var spots := PackedVector2Array()
 	for i in LOGS:
 		spots.append(mid + side * float(i - LOGS / 2))
-	_dam = {"spots": spots, "lo": 0, "hi": 0, "wall": null, "on": false}
 	if not world.fair_snag(_line(spots, 0, LOGS - 1)):
 		_toss_at = G.t + 0.7                       # (it would shut him in with what is coming down already: it waits)
 		set_state(&"idle")
@@ -125,48 +130,44 @@ func _place() -> void:
 
 
 static func _line(spots: PackedVector2Array, lo: int, hi: int) -> Dictionary:
-	var u := (spots[1] - spots[0]).normalized() * PIECE * 0.42
+	var u := (spots[1] - spots[0]).normalized() * OVERHANG
 	return {"a": spots[lo] - u, "b": spots[hi] + u, "half": 11.0}
 
 
 func _throw(i: int) -> void:
-	var no := ORDER[i]
-	var spots: PackedVector2Array = _dam.spots
+	var at := _mid + Mx.dir(_side) * PIECE * float(ORDER[i] - LOGS / 2)
 	pop_squash(0.94, 1.07)
 	Sfx.play(&"keg_kick", 0.45, 1.1 + 0.05 * float(i))
-	if not Cfg.ARENA.has_point(spots[no]):
+	if not Cfg.ARENA.has_point(at):
 		return
-	if not _log_look.is_valid():
-		_log_look = _look_of_log()
 	world.shoot({"team": 1, "pos": position + Vector2(10.0 * float(facing), 0.0) * draw_scale, "radius": 9.0, "amount": 0.0,
-		"lob": {"to": spots[no], "dur": FLY, "h": APEX}, "draw_fn": _log_look, "on_end": _landing(world, kind, _dam, no)})
+		"lob": {"to": at, "dur": FLY, "h": APEX}, "draw_fn": _log_look, "on_end": _landed.bind(_side, _first)})
+	_first = false
 
 
-## A log is down. (Made in a static function: the logs that are in the air come down when it is dead, too.)
-static func _landing(w: World, by_kind: StringName, dam: Dictionary, no: int) -> Callable:
-	return func(at: Vector2, _hit_any: bool) -> void:
-		var spots: PackedVector2Array = dam.spots
-		G.fx.foe_dust(at, 3, 90.0)
-		Sfx.play(&"hit_heavy", 0.3, 1.3)
-		var wall: Snag = dam.wall if is_instance_valid(dam.wall) else null
-		if wall == null:
-			if bool(dam.on) or not w.fair_snag(_line(spots, 0, LOGS - 1)):
-				dam.on = true                    # (it has been knocked down already, or something red has come down meanwhile: it rolls away)
-				return
-			dam.on = true
-			dam.lo = no
-			dam.hi = no
-			wall = Snag.put(w, _line(spots, no, no).merged({"kind": Snag.WALL, "by": by_kind, "hold": HOLD}), STAND, PackedVector2Array([at]))
-			dam.wall = wall
-			return
-		if not wall.up() or no != int(dam.lo) - 1 and no != int(dam.hi) + 1:
-			return
-		dam.lo = mini(int(dam.lo), no)
-		dam.hi = maxi(int(dam.hi), no)
-		var l := _line(spots, int(dam.lo), int(dam.hi))
-		wall.a = l.a
-		wall.b = l.b
-		wall.add_piece(at)
+## A log is down: the first one is a wall as wide as itself, every other lies down at the end of the wall that is there. No wall (it
+## has been knocked over already, or something red has come down meanwhile and it would have shut him in): it rolls away.
+## (Static: the logs that are in the air come down when the beaver is dead, too.)
+static func _landed(at: Vector2, _hit_any: bool, side: float, first: bool) -> void:
+	var w := G.world
+	var u := Mx.dir(side)
+	G.fx.foe_dust(at, 3, 90.0)
+	Sfx.play(&"hit_heavy", 0.3, 1.3)
+	if first:
+		if w.fair_snag({"a": at - u * PIECE * float(LOGS / 2), "b": at + u * PIECE * float(LOGS / 2), "half": 11.0}):
+			Snag.put(w, {"a": at - u * OVERHANG, "b": at + u * OVERHANG, "half": 11.0, "kind": Snag.WALL, "by": &"beaver", "hold": HOLD}, STAND, PackedVector2Array([at]))
+		return
+	for s in w.snags:
+		if s.by != &"beaver" or not s.up() or absf((s.b - s.a).normalized().dot(u)) < 0.99:
+			continue
+		if (s.a - at).length() < PIECE:
+			s.a = at - (s.b - s.a).normalized() * OVERHANG
+		elif (s.b - at).length() < PIECE:
+			s.b = at + (s.b - s.a).normalized() * OVERHANG
+		else:
+			continue
+		s.add_piece(at)
+		return
 
 
 # --- the tail ---------------------------------------------------------------------------------------------
@@ -208,7 +209,6 @@ static var A_BODY := Brush.art(&"foes", &"beaver")
 static var A_TAIL := Brush.art(&"foes", &"beaver_tail")
 static var A_LOG := Brush.art(&"foes", &"beaver_log")
 static var A_STACK := Brush.art(&"foes", &"beaver_stack")
-static var _log_look: Callable = Callable()
 const LEG := 11.0
 
 var _drag := Man.Lag.new(3.0, 0.22)      # the tail, late behind the hips
@@ -337,12 +337,11 @@ func draw_body() -> void:
 	Kit.eyes_on(self, eye.x, eye.y, 7.4, 3.2, Kit.Eye.BALL, Kit.SHUT if act == &"proud" or sits and sin(st * 11.0) > 0.0 else Kit.AUTO)
 
 
-## A log in the air turns over and over; where it will come down lies its shadow. (Made in a static function: it outlives him who threw.)
-static func _look_of_log() -> Callable:
-	return func(p: Projectile) -> void:
-		var u := clampf(p.age / p.lob_dur, 0.0, 1.0)
-		Ink.disc(p, p.lob_to - p.position, 5.0 + 9.0 * u, Pal.TRACK)
-		Brush.put(p, A_LOG, 0, 0, Vector2(0.0, -p.height - OVER * (1.0 - u)), Vector2.from_angle(p.age * 13.0 * signf(p.lob_to.x - p.lob_from.x + 0.01)), Kit.PIC, Kit.GREY_L, Brush.FOE)
+## A log in the air turns over and over; where it will come down lies its shadow. (Static: it outlives him who threw.)
+static func _log_look(p: Projectile) -> void:
+	var u := clampf(p.age / p.lob_dur, 0.0, 1.0)
+	Ink.disc(p, p.lob_to - p.position, 5.0 + 9.0 * u, Pal.TRACK)
+	Brush.put(p, A_LOG, 0, 0, Vector2(0.0, -p.height - OVER * (1.0 - u)), Vector2.from_angle(p.age * 13.0 * signf(p.lob_to.x - p.lob_from.x + 0.01)), Kit.PIC, Kit.GREY_L, Brush.FOE)
 
 
 ## One stack of the dam. It drops the last bit and shakes, and it rolls over when it goes.

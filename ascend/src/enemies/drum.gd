@@ -144,15 +144,14 @@ func on_touched() -> void:
 func on_death(h: Hit) -> void:
 	if h == null or not world.fair_circle(position, SPILL_R, SPILL_WARN):
 		return
-	world.hazard_circle(position, SPILL_R, SPILL_WARN, dmg * 0.6, {"by": kind, "knock": 20.0, "quiet": true, "then": _spill(world, position, dmg * SPILL_BITE)})
+	world.hazard_circle(position, SPILL_R, SPILL_WARN, dmg * 0.6, {"by": kind, "knock": 20.0, "quiet": true, "then": _spill.bind(position, dmg * SPILL_BITE)})
 
 
-## (made in a static function: it outlives him, and a lambda of his own would not)
-static func _spill(w: World, at: Vector2, bite: float) -> Callable:
-	return func(_landed: bool) -> void:
-		w.hazard_pool(at, SPILL_R, SPILL_T, bite)
-		G.fx.ink_burst(at + Vector2(0.0, -6.0), 8, Pal.DANGER, 230.0, 6.0, 0.3)
-		Sfx.play(&"hit_heavy", 0.4, 0.6)
+## (static: it outlives him, and by its name it can be kept in a save)
+static func _spill(_landed: bool, at: Vector2, bite: float) -> void:
+	G.world.hazard_pool(at, SPILL_R, SPILL_T, bite)
+	G.fx.ink_burst(at + Vector2(0.0, -6.0), 8, Pal.DANGER, 230.0, 6.0, 0.3)
+	Sfx.play(&"hit_heavy", 0.4, 0.6)
 
 
 # ======== LOOK ========

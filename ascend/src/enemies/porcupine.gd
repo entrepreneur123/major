@@ -121,9 +121,12 @@ func _stiff(_landed: bool) -> void:
 func _aim() -> void:
 	set_state(&"aim")
 	Sfx.play(&"bomber_beep", 0.4, 0.8)
-	after(0.2, func() -> void:
-		if state == &"aim":
-			Sfx.play(&"bomber_beep", 0.4, 0.8))
+	after(0.2, _beep)
+
+
+func _beep() -> void:
+	if state == &"aim":
+		Sfx.play(&"bomber_beep", 0.4, 0.8)
 
 
 func _go() -> void:

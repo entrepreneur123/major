@@ -257,6 +257,16 @@ static func struck(w: World, from_at: Vector2, reaches: Callable) -> void:
 				break
 
 
+## The place of one in the list that is packed (-1: it is not in it), for an enemy that is still at work on it, and the one at that place
+## once the list stands there again.
+static func number(w: World, s: Snag) -> int:
+	return w.snags.filter(func(o: Snag) -> bool: return o.gone_at < 0.0).find(s) if is_instance_valid(s) else -1
+
+
+static func numbered(w: World, n: int) -> Snag:
+	return w.snags[n] if n >= 0 and n < w.snags.size() else null
+
+
 # --- a run that is left and taken up again (FightSave) ------------------------------------------------------
 
 static func pack(w: World) -> Array:
