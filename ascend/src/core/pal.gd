@@ -130,9 +130,25 @@ const SHOE_RUBBER_B := Color("8fe3d3")
 const SHOE_LILAC := Color("bfaaf5")     # inside a rabbit's ear; the bathroom slipper
 const SHOE_SKATE := Color("7b4be0")     # the roller skate's boot
 const SHOE_CYAN := Color("22bfe6")      # its wheels; the winged shoe and the roots of its feathers
+const SHOE_SOCK := Color("d9e2ec")      # an old white sock, and its stripes
+const SHOE_JADE := Color("a9e5cf")      # a rubber shoe the colour of jade
+const SHOE_HEEL := Color("b43ce0")
+const SHOE_FIN := Color("b6e04a")       # the diver's fins, and their ribs
+const SHOE_FIN_B := Color("6f9c12")
+const SHOE_CLEAT := Color("3bd46a")
+const SHOE_STEEL := Color("c3cbd8")     # a blade, a spring, a rocket's nozzle
+const SHOE_SHARK := Color("7f9dbd")
+const SHOE_FUR := Color("6a4fd8")       # the monster's feet
+const SHOE_FUR_B := Color("9d8bf0")
+const SHOE_CLOUD := Color("bfe0ff")     # the shaded side of a cloud
 # The marks on his face that are not ink (SkinFaces): the light on a pair of glasses, the eyes that burn on a dark head.
 const FACE_GLINT := Color("9ed2ff")
 const FACE_GLOW := Color("25e4ff")
+const FACE_TONGUE := Color("9a6cf5")    # (a red one would be the enemy's)
+const FACE_PLASTER := Color("ffe08a")
+const FACE_CAT := Color("8fd93b")
+const FACE_LOLLY := Color("12b5c9")
+const FACE_LED := Color("8dff5a")       # the lamps of a face that is a screen
 # What he leaves behind as he walks (WalkTrail): small drawings that lie on the bare floor for a moment. Same hue rule.
 const TRAIL_PAW := Color("3b3d45")      # a cat's print: ink that has dried
 const TRAIL_LEAF := Color("189646")

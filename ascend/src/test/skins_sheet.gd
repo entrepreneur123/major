@@ -2,6 +2,7 @@ extends Node
 ## Dev tool: the hero's skins on paper, drawn by the game's own calls.
 ##   --sk=face | shoes | body    every skin of that place: large, and at the size of the fight; standing, running, hurt, fallen
 ##   --sk=heads                  every face: the head alone, large, in five moments; and on the figure in every body colour
+##   --sk=hats                   every face under eight jobs' hats
 ##   --sk=trailicon              the wardrobe's pictures of the trails (WalkTrail.icon)
 ##   --sk=trail                  every trail behind a hero who runs (large at the top, at the size of the fight below)
 ##   --sk=trailways              every trail at the size of the fight, behind one who goes up, down and across the court
@@ -161,6 +162,15 @@ func _paint_sheet(ci: CanvasItem) -> void:
 					var w: Array[StringName] = [faces[i], &"", bodies[q], &""]
 					var d := SkinLook.Dress.new(w)
 					_man(ci, d, &"novice", Vector2(sz.x * (float(q) + 0.5) / float(bodies.size()), y + 210.0), 1.0, "run" if q % 2 == 1 else "idle")
+		"hats":
+			# every face under the hats that sit lowest, at the fight's size and half as large again
+			var faces := _some(Skins.FACE)
+			var jobs: Array[StringName] = [&"chain", &"mage", &"archer", &"cook", &"boxer", &"fisher", &"axe", &"medic"]
+			for i in faces.size():
+				for q in jobs.size():
+					var w: Array[StringName] = [faces[i], &"", &"", &""]
+					var c := Vector2(sz.x * (float(q) + 0.5) / float(jobs.size()), sz.y * (float(i) + 0.94) / float(faces.size()))
+					_man(ci, SkinLook.Dress.new(w), jobs[q], c + Vector2(-20.0, 0.0), 1.5 if q % 2 == 0 else 1.0, "idle")
 		"one":
 			var who := StringName(String(G.args.get("sk-job", "novice")))
 			if G.args.has("sk-awake") and not _jobs.has(who):

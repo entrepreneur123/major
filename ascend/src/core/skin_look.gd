@@ -36,7 +36,7 @@ class Dress extends Rig.Dress:
 		trail = worn[Skins.TRAIL]
 		plain = face == &"" and shoes == &"" and body == &""
 		shod = shoes != &""
-		lift = 9.0 if shoes == &"shoes_roller" else 0.0
+		lift = SkinShoes.LIFT.get(shoes, 0.0)
 		SkinBody.dress(self)
 
 	func shoe(ci: CanvasItem, o: Vector2, fw: Vector2, up: Vector2, front: bool) -> void:

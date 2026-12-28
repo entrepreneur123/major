@@ -41,7 +41,11 @@ static func dress(d: SkinLook.Dress) -> void:
 		&"body_dots": _dark(d, 1.5)
 		&"body_ink": _dark(d, 1.35)
 		&"body_volt": _dark(d, 1.4)
-		&"body_flame": _dark(d, 1.12)
+		&"body_flame":
+			_dark(d, 1.12)
+			d.marked = false
+			d.line = Pal.BODY_FLAME           # (his edge is the hot foot of the flames, not white: it would cut them off him)
+			d.ow = 2.4
 		&"body_galaxy":
 			_dark(d, 1.55)
 			c = Pal.BODY_NIGHT
@@ -389,15 +393,15 @@ static func back(ci: CanvasItem, d: SkinLook.Dress, j: Rig.Joints) -> void:
 
 ## Where a flame stands on him: from this joint toward that one, how far; how large, which way it leans.
 const FLAMES: Array[Array] = [
-	[Rig.J_HA_B, Rig.J_EL_B, 0.15, 12.0, -0.1], [Rig.J_EL_B, Rig.J_SH_B, 0.2, 15.0, -0.2], [Rig.J_KN_B, Rig.J_HP_B, 0.1, 12.0, -0.2],
-	[Rig.J_FT_B, Rig.J_KN_B, 0.35, 10.0, -0.1], [Rig.J_NECK, Rig.J_HIP, 0.0, 21.0, -0.3], [Rig.J_NECK, Rig.J_HIP, 0.5, 17.0, -0.45],
-	[Rig.J_HIP, Rig.J_NECK, 0.05, 14.0, -0.3], [Rig.J_KN_F, Rig.J_HP_F, 0.1, 12.0, -0.1], [Rig.J_FT_F, Rig.J_KN_F, 0.35, 10.0, -0.1],
-	[Rig.J_EL_F, Rig.J_SH_F, 0.1, 14.0, 0.1], [Rig.J_HA_F, Rig.J_EL_F, 0.1, 14.0, 0.05],
+	[Rig.J_HA_B, Rig.J_EL_B, 0.15, 15.0, -0.1], [Rig.J_EL_B, Rig.J_SH_B, 0.2, 18.8, -0.2], [Rig.J_KN_B, Rig.J_HP_B, 0.1, 15.0, -0.2],
+	[Rig.J_FT_B, Rig.J_KN_B, 0.35, 12.5, -0.1], [Rig.J_NECK, Rig.J_HIP, 0.0, 26.2, -0.3], [Rig.J_NECK, Rig.J_HIP, 0.5, 21.2, -0.45],
+	[Rig.J_HIP, Rig.J_NECK, 0.05, 17.5, -0.3], [Rig.J_KN_F, Rig.J_HP_F, 0.1, 15.0, -0.1], [Rig.J_FT_F, Rig.J_KN_F, 0.35, 12.5, -0.1],
+	[Rig.J_EL_F, Rig.J_SH_F, 0.1, 17.5, 0.1], [Rig.J_HA_F, Rig.J_EL_F, 0.1, 17.5, 0.05],
 ]
 
 static func _flames(ci: CanvasItem, d: SkinLook.Dress, j: Rig.Joints) -> void:
 	if A_LICK == null:
-		A_LICK = Brush.art(&"cards", &"lick")
+		A_LICK = Brush.art(&"cards", &"t_lick")
 	var s := j.s
 	var i := 0
 	for f: Array in FLAMES:
