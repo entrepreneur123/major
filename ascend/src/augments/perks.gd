@@ -141,7 +141,7 @@ const CARDS: Array[Dictionary] = [
 		"mods": [[&"fx_prompt", 2.0, 3.0, 4.0], [&"skill_dmg", 0.14, 0.20, 0.30]], "units": ["n", ""], "lines": ["스킬이 준비되고 1초 안에 쓰면 쿨타임 -{0}초", "스킬 피해 +{1}%"], "perk": &"prompt"},
 	# --- playthings: one sees them on the floor (PerksToys) ---
 	{"id": &"slip", "name": "바나나 껍질", "group": "유", "build": "기동", "weight": 12.0, "glyph": "바",
-		"mods": [[&"fx_slip", 0.333333, 0.416667, 0.555556]], "units": ["every"], "lines": ["달리면 {0}초마다 껍질을 흘린다. 밟은 적은 넘어져 피해 300%, 옆 적도 넘어진다"], "perk": &"slip"},
+		"mods": [[&"fx_slip", 0.333333, 0.416667, 0.555556]], "units": ["every"], "lines": ["달리면 {0}초마다 껍질을 흘린다. 밟은 적은 넘어져 피해 600%, 옆 적도 넘어진다"], "perk": &"slip"},
 	{"id": &"splash", "name": "물풍선", "group": "공", "build": "스킬", "weight": 12.0, "glyph": "물", "needs": "skill",
 		"mods": [[&"fx_splash", 1.3, 1.9, 2.8]], "lines": ["스킬을 쓰면 물풍선도 던진다. 피해 {0}%, 젖은 적은 2초 느려진다"], "perk": &"splash"},
 	{"id": &"snow", "name": "눈덩이", "group": "공", "build": "기동", "weight": 12.0, "glyph": "눈",
