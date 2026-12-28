@@ -32,6 +32,7 @@ const OUT := 0.14
 const STUCK := 0.8
 const SHOVE_CD := 1.0            # x Tune.tempo
 const LINGER := 3.0
+const BY := 1.0                  # so long ago he was in her way: he will be again, she does not run off
 
 var _mop_at: float = 0.0
 var _shove_at: float = 0.0
@@ -39,6 +40,7 @@ var _aim: Vector2 = Vector2.RIGHT
 var _from: Vector2 = Vector2.ZERO
 var _len: float = 0.0
 var _shoves: int = 0             # since she mopped last
+var _by_at: float = -9.0         # when he was in her way last
 var _wet: Snag = null
 
 
@@ -56,8 +58,10 @@ func think(dt: float) -> void:
 				return
 			var d := dist_to_player()
 			var at := mark(wind_of(WIND)) - position
-			# (she has shoved him once: then she waits for him to come back, for LINGER seconds. After two she mops all the same, under his feet)
-			if G.t >= _mop_at + (LINGER if _shoves == 1 else 0.0) and d < START_R and (_shoves > 1 or d > SHOVE_R) and _dry():
+			if d < SHOVE_R:
+				_by_at = G.t
+			# (she has shoved him once: from when she could do it again she waits LINGER seconds for him to come back. After two she mops all the same, under his feet)
+			if G.t >= (maxf(_mop_at, _shove_at + LINGER) if _shoves == 1 else _mop_at) and d < START_R and (_shoves > 1 or G.t > _by_at + BY) and _dry():
 				_begin()
 				return
 			if at.length() < SHOVE_R and G.t >= _shove_at and want_token():
@@ -66,7 +70,7 @@ func think(dt: float) -> void:
 				_warn()
 				set_state(&"wind")
 				return
-			if G.t >= _shove_at and (G.t < _mop_at or _shoves == 1 or not _dry()):
+			if G.t >= _shove_at and (G.t < _mop_at or _shoves == 1 or G.t < _by_at + BY or not _dry()):
 				intent = &"close"                      # (while the bucket fills she goes where he has to come by)
 				walk_to(way_in(SHOVE_R * 0.6), dt)
 			else:
@@ -310,7 +314,7 @@ static func _bend(x: float) -> float:
 # ---- a run left and taken up again (Enemy.go_on) ----
 
 const KEPT: Array[StringName] = [&"_aim", &"_len", &"_shoves"]
-const KEPT_T: Array[StringName] = [&"_mop_at", &"_shove_at"]            # (moments)
+const KEPT_T: Array[StringName] = [&"_mop_at", &"_shove_at", &"_by_at"]            # (moments)
 const KEPT_P: Array[StringName] = [&"_from"]            # (places)
 
 
