@@ -531,7 +531,8 @@ class Block:
 		for k in KEYS:
 			var s: String = nxt[k] if changed(k) else cur.get(k, "")
 			_val_w[k] = UiKit.tw(s, fs, false)
-			_lab_fs[k] = UiKit.fit(LABEL[k], fs, _cw - _gap() - float(_val_w[k]) - (18.0 if changed(k) else 10.0), false, 15) if _cw > 0.0 else fs
+			var free := 0.0 if _keys.find(k) % cols == cols - 1 else _gap()
+			_lab_fs[k] = UiKit.fit(LABEL[k], fs, _cw - free - float(_val_w[k]) - (18.0 if changed(k) else 10.0), false, 15) if _cw > 0.0 else fs
 		_note_w = UiKit.tw(note, UiKit.T_CAP, false)
 		_title_w = UiKit.tw(title, UiKit.T_BODY, false)
 		_pill = Rect2()

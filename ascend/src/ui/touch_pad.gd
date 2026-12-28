@@ -393,7 +393,9 @@ func drag(index: int, pos: Vector2) -> void:
 		return
 	if _stick_id == -1:
 		_begin_stick(index, pos)        # nobody steers: this finger does, from where it is now
-	elif not _moving:
+	elif _moving:
+		_wait_at[index] = pos           # (as above: what it slides while another finger steers does not count)
+	else:
 		# The stick finger rests, this one drags: the stick goes to the finger that moves.
 		var from: Vector2 = _wait_at.get(index, pos)
 		if pos.distance_to(from) > Cfg.STICK_DEAD * _k * 1.5:
