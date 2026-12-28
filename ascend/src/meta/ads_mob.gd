@@ -5,7 +5,8 @@ extends Node
 ##
 ## Plugin: poingstudios/godot-admob-plugin (Godot 4.5 or newer; its state of 2026-12-25), the classes MobileAds, RewardedAdLoader,
 ## RewardedAd, RequestConfiguration, UserMessagingPlatform and their listeners. Written from its documentation and its source, and
-## checked against a stand-in that answers as they say (store_check). IT HAS NOT RUN ON A PHONE.
+## checked against a stand-in that answers as they say (store_check); tried once (2026-12-28) through the plugin's own GDScript with only
+## the phone's half replaced. IT HAS NOT RUN ON A PHONE.
 ##
 ## THE ORDER, once at the start of the app:
 ##   1. how the ads must be (FOR_CHILDREN, RATING): said before anything else, it holds for every ad.

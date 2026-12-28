@@ -4,9 +4,10 @@ extends Node
 ## does nothing but what the plugin's documentation says.
 ##
 ## Plugin: godot-sdk-integrations/godot-google-play-billing, version 3.3.0 (Play Billing Library 9.1.0), its class `BillingClient`.
-## Written from its documentation and its source, and checked against a stand-in that answers as they say (store_check). IT HAS NOT RUN
-## ON A PHONE: no account, no article and no build of ours is in the store yet. Before the first sale it has to be tried once with a
-## test buyer, and what the founder has to bring for that stands at the end of this text.
+## Written from its documentation and its source, and checked against a stand-in that answers as they say (store_check); tried once
+## (2026-12-28) through the plugin's own BillingClient.gd with only the phone's half replaced. IT HAS NOT RUN ON A PHONE: no account, no
+## article and no build of ours is in the store yet. Before the first sale it has to be tried once with a test buyer, and what the
+## founder has to bring for that stands at the end of this text.
 ##
 ## A PURCHASE, from the payment to the end:
 ##   1. buy(): the store's own page opens over the game. An article can only be bought once its details were asked for.

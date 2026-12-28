@@ -4,7 +4,8 @@ extends Node
 ## IT WRITES THE ACCOUNT (--savetest): never without a home folder of its own (tools/check_all.sh gives own_* one).
 ##   --sc=rules    what is bought is paid once and given once; offers, season, monthly gems, gift, doubled coins; days are turned with Cal
 ##   --sc=pages    the shop's and the season's pages on several screens: every button in its place, large enough, none over another, no
-##                 text wider than its line; what fingers do on them (a tap buys only after the question, a drag buys nothing)
+##                 text wider than its line, nothing drawn again while nobody touches it; what fingers do on them (a tap buys only after
+##                 the question, a drag buys nothing)
 ##   --sc=billing  IapPlay against a store that pays, waits, refuses, is owned, falls silent, loses the net, and is killed in between
 ##   --sc=ads      AdsMob against ads that come, do not come, are broken off, and the consent form
 ##   --sc=revive   the revive page in a real fight: he stands up, he does not want to, the ad is broken off
@@ -309,7 +310,23 @@ func _pages() -> void:
 	get_window().size = Vector2i(720, 1280)
 	await _frames(4)
 	G.ui.measure()
+	for what: String in ["offers", "chars", "gems", "season"]:
+		G.ui.open_page(&"season" if what == "season" else &"shop", {"tab": StringName(what)})
+		await _still(what)
 	await _fingers()
+
+
+## A page nobody touches is drawn once and then rests (the phone must not get warm over a shop).
+func _still(where: String) -> void:
+	var n := [0]
+	var all: Array[Node] = [G.ui.screen]
+	all.append_array(G.ui.screen.find_children("*", "CanvasItem", true, false))
+	for c: CanvasItem in all:
+		c.draw.connect(func() -> void: n[0] += 1)
+	await _wait(1.5)
+	var opened: int = n[0]
+	await _wait(2.0)
+	_say(opened > 0 and n[0] == opened, "%s: drawn %d times while it opens, and %d times in the two seconds after" % [where, opened, n[0] - opened])
 
 
 func _fits(p: SheetPage, where: String) -> void:
