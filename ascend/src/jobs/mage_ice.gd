@@ -35,7 +35,7 @@ const SK_T_FREE := 0.66
 const SK_RANGE := 440.0
 const SK_CLUSTER := 160.0
 const SK_AHEAD := 240.0
-const SK_R := 160.0
+const SK_R := 170.0
 const SK_MULT := 2.2
 const SK_FREEZE := 2.2
 # ---- cinematic -------------------------------------------------------------------------------------------------
@@ -71,7 +71,7 @@ func _init() -> void:
 	skill_label = "얼음 기둥"
 	skill_icon = &"mage_ice"
 	skill_cd = 9.0
-	gain = {"max_hp": 20.0, "atk": 0.15, "aspd": 0.05, "area": 0.10}
+	gain = {"max_hp": 40.0, "atk": 0.15, "aspd": 0.05, "area": 0.10}
 	heal = 0.40                       # the safest form: it gives back the most
 	bolt_speed = 1.0
 	Enemy.STACK_STYLE[CHILL] = {"shape": "tick", "col": Pal.MAGE_ICE}

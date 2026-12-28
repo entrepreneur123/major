@@ -485,7 +485,7 @@ func facts() -> Array[Dictionary]:
 			[["한 적에게", pct(HR_MULT), "skill"], ["쿨타임", sec(skill_cd), "cd"], ["부딪힌 적에게", pct(FLY_MULT)], ["날아가는 거리", share(FLY)], ["준비 동안 받는 피해", "-" + pct(HR_GUARD), "t_guard"]]),
 		fact("각성", awaken_name, "방망이가 커지고, 홈런을 치면 공 다섯 개가 부채꼴로 함께 날아간다.",
 			gain_nums(awake_gain, awake_heal) + [["방망이의 힘", num(AW_BAT) + "배"], ["닿는 거리", num(AW_REACH) + "배"], ["공 %d개" % FAN.size(), "하나에 " + pct(FAN_MULT)], ["쿨타임", sec(AW_CD), "a_cd"]]),
-		fact("강점", "", "쏘는 적에게 가장 강하다. 날아온 탄을 막으면서 그대로 돌려준다."),
+		fact("강점", "", "쏘는 적에게 강하다. 날아온 탄을 막으면서 그대로 돌려준다."),
 		fact("약점", "", "탄을 쏘지 않는 적에게 둘러싸이면 되받아칠 것이 없다. 휘두르는 동안 느리다."),
 	]
 

@@ -22,7 +22,7 @@ const KegScript := preload("res://src/jobs/pirate_keg.gd")
 const POWDER := &"powder"
 const POWDER_MAX := 5
 const POWDER_DUR := 6.0
-const B_MULT: Array[float] = [0.8, 0.8, 1.1, 0.9]        # three cuts and the bullet ...
+const B_MULT: Array[float] = [0.9, 0.9, 1.2, 1.0]        # three cuts and the bullet ...
 const BLAST_MULT := 0.6              # ... and what bursts where the bullet ends
 const WAVE_MULT := 0.5               # awakened: the slam runs on along the ground
 const IGNITE_MULT := 0.2             # one 화약 that catches fire
@@ -593,8 +593,8 @@ func facts() -> Array[Dictionary]:
 		fact("각성", awaken_name, "총알이 세 갈래로 나가고, 화약통 뒤에 유령선이 대포를 쏜다. 적이 터질 때마다 스킬이 빨리 찬다.",
 			gain_nums(awake_gain, awake_heal) + [["내려찍기의 충격", "+" + pct(WAVE_MULT)], ["이어 터지는 피해", pct(YUPOK_MULT_AWAKE)], ["화약통", pct(KEG_MULT_AWAKE)], ["대포 %d발" % SHELL_OFFSETS.size(), "한 발에 " + pct(SHELL_MULT)],
 			["쿨타임", sec(AWAKE_CD), "a_cd"], ["터질 때마다", "쿨타임 -%s (최대 %s)" % [sec(AWAKE_REFUND), sec(AWAKE_REFUND_CAP)]]]),
-		fact("강점", "", "떼로 몰려온 적에게 가장 세다. 하나가 터지면 줄줄이 이어 터진다."),
-		fact("약점", "", "칼이 가장 짧다. 보스처럼 혼자 남은 적에게는 이어 터질 것이 없다."),
+		fact("강점", "", "떼로 몰려온 적에게 세다. 하나가 터지면 줄줄이 이어 터진다."),
+		fact("약점", "", "칼이 짧다. 보스처럼 혼자 남은 적에게는 이어 터질 것이 없다."),
 	]
 
 

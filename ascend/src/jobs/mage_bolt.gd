@@ -68,7 +68,7 @@ func _init() -> void:
 	skill_label = "번개 폭풍"
 	skill_icon = &"mage_bolt"
 	skill_cd = 8.0
-	gain = {"max_hp": 10.0, "atk": 0.10, "aspd": 0.15, "move": 0.05}
+	gain = {"max_hp": 30.0, "atk": 0.10, "aspd": 0.15, "move": 0.05}
 	heal = 0.30
 	bolt_speed = 2.2                  # there, not on its way
 	bolt_turn = 2.5

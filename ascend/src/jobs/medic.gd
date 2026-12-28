@@ -29,7 +29,7 @@ const DUR: Array[float] = [0.44, 0.48, 0.66]
 const STRIKE: Array[float] = [0.36, 0.38, 0.38]
 const REACH: Array[float] = [124.0, 120.0, 176.0]
 const HALF: Array[float] = [50.0, 88.0, 0.0]
-const MULT: Array[float] = [0.85, 1.0, 1.4]
+const MULT: Array[float] = [0.95, 1.1, 1.55]
 const KNOCK: Array[float] = [32.0, 24.0, 64.0]     # a long needle keeps them off him
 const PUSH_W := 38.0              # half the width of the line the deep push runs through
 
@@ -321,7 +321,7 @@ func _init() -> void:
 	tags = "근접 / 독 / 회복"
 	tagline = "큰 주사기로 찌르고, 다치면 스스로 치료한다."
 	glyph = "메"
-	base_stats = {"max_hp": 100.0, "atk": 9.5, "aspd": 1.05, "move": 260.0, "def": 0.0, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
+	base_stats = {"max_hp": 112.0, "atk": 9.5, "aspd": 1.05, "move": 260.0, "def": 0.0, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
 	skill_label = "약병 던지기"
 	skill_icon = &"medic_bottle"
 	skill_cd = 9.0

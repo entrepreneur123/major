@@ -43,7 +43,7 @@ const AWAKE_RUSH := 0.25          # awakened: move speed bonus after the skill .
 const AWAKE_RUSH_TIME := 2.0      # ... for this long (it used to hand the dash back)
 
 const ECHO_DELAY := 0.15
-const ECHO_MULT := 0.3
+const ECHO_MULT := 0.25
 const REFUND_STEP := 0.15
 const REFUND_CAP := 2.5
 

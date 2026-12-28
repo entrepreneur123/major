@@ -54,7 +54,7 @@ const B_GRAB: Array[float] = [4.0 / 36.0, 0.04, 6.0 / 48.0]
 const B_NOCK: Array[float] = [10.0 / 36.0, 4.0 / 25.0, 13.0 / 48.0]
 const B_REL: Array[float] = [21.0 / 36.0, 10.0 / 25.0, 27.0 / 48.0]
 const B_CW: Array[float] = [0.80, 0.74, 0.80]
-const B_MULT: Array[float] = [1.05, 0.9, 2.1]
+const B_MULT: Array[float] = [1.15, 1.0, 2.4]
 const B_TAG: Array[StringName] = [&"archer_b1", &"archer_b2", &"archer_b3"]
 const B3_KNOCK := 30.0
 # ---- trait: 자리 잡기 -------------------------------------------------------------------------------------------
@@ -596,7 +596,7 @@ func facts() -> Array[Dictionary]:
 			[["한 적에게", pct(SK_MULT), "skill"], ["쿨타임", sec(skill_cd), "cd"], ["당기는 시간", sec(SK_REL * SK_DUR)]]),
 		fact("각성", awaken_name, "화살이 두 대씩, 세 번째는 세 대씩 나간다. 자리를 금방 잡는다.",
 			gain_nums(awake_gain, awake_heal) + [["화살 하나하나", "원래의 " + pct(AW_ARROW)], ["자리 잡기까지", sec(AW_STEADY_T)], ["스킬 화살 %d대" % AW_SK_REL.size(), "한 대에 " + pct(AW_SK_MULT)]]),
-		fact("강점", "", "가장 멀리서, 줄 선 적을 모두 꿰뚫는다. 한 자리에서 쏠 틈만 있으면 가장 빠르다."),
+		fact("강점", "", "멀리서 줄 선 적을 모두 꿰뚫는다. 한 자리에서 쏠 틈만 있으면 손이 빨라진다."),
 		fact("약점", "", "몸이 약하다. 쫓겨서 계속 걸으면 자리를 못 잡아 느려진다."),
 	]
 

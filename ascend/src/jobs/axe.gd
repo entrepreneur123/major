@@ -58,7 +58,7 @@ const SK_STUN := 0.6
 const SK3_DUR := 1.80
 const SK3_UP := 0.12
 const SK3_T: Array[float] = [0.30, 0.52, 0.74]
-const SK3_MULT := 2.4
+const SK3_MULT := 2.7
 const SK3_STEP := 74.0
 
 const CINE_DUR := 1.7
@@ -443,7 +443,7 @@ func _init() -> void:
 	run_style = RUN_A
 	moves = {&"start": [M_START, 0.24], &"stop": [M_STOP, 0.52], &"turn": [M_TURN, 0.34], &"hurt_b": M_HURT_B, &"hurt_f": M_HURT_F}
 	handling = {"kick": 0.5, "accel": 0.75, "stop": 0.8}
-	awake_gain = {"max_hp": 42.0, "atk": 0.25, "aspd": 0.10}
+	awake_gain = {"max_hp": 58.0, "atk": 0.25, "aspd": 0.10}
 	awaken_name = "수석 집행자"
 	awaken_title = "집행자 각성"
 	awaken_tagline = "도끼날이 둘이 되고, 내려찍기를 세 번 한다."

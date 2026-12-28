@@ -28,7 +28,7 @@ const JAB_T := 0.20
 const STRIKE: Array[float] = [0.49, 0.40, 0.45]
 const REACH: Array[float] = [90.0, 94.0, 86.0]
 const HALF: Array[float] = [48.0, 86.0, 56.0]
-const MULT: Array[float] = [0.55, 1.0, 1.4]
+const MULT: Array[float] = [0.55, 0.95, 1.3]
 const UP_LAUNCH := 44.0
 const UP_STUN := 0.4              # he who comes down from it needs that long
 const UP_STUN_BIG := 0.15         # an elite, the leader of a boss round: he stays on his feet
@@ -322,7 +322,7 @@ func _init() -> void:
 	tags = "근접 / 빠름 / 튼튼함"
 	tagline = "바로 앞에 붙어서 쉬지 않고 때린다."
 	glyph = "권"
-	base_stats = {"max_hp": 155.0, "atk": 9.0, "aspd": 1.15, "move": 268.0, "def": 0.3, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
+	base_stats = {"max_hp": 144.0, "atk": 9.0, "aspd": 1.15, "move": 268.0, "def": 0.3, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
 	skill_label = "주먹 소나기"
 	skill_icon = &"boxer_rain"
 	skill_cd = 9.0
@@ -333,7 +333,7 @@ func _init() -> void:
 	run_style = RUN_K
 	moves = {&"start": [M_START, 0.17], &"stop": [M_STOP, 0.42], &"turn": [M_TURN, 0.27], &"hurt_b": M_HURT_B, &"hurt_f": M_HURT_F}
 	handling = {"kick": 0.9, "accel": 1.4, "stop": 1.5}
-	awake_gain = {"max_hp": 88.0, "atk": 0.42, "aspd": 0.10, "def": 0.11}
+	awake_gain = {"max_hp": 72.0, "atk": 0.42, "aspd": 0.10, "def": 0.11}
 	awaken_name = "챔피언"
 	awaken_title = "권투선수 각성"
 	awaken_tagline = "글러브가 커지고, 주먹 소나기가 훨씬 길어진다."
@@ -553,8 +553,8 @@ func facts() -> Array[Dictionary]:
 			[["한 적에게", "%s × %d + %s" % [pct(RAIN_MULT), RAIN_N, pct(STR_MULT)], "skill"], ["쿨타임", sec(skill_cd), "cd"], ["닿는 거리", share(RAIN_REACH)]]),
 		fact("각성", awaken_name, "글러브가 커지고 주먹이 더 많이 나간다. 마지막 한 방이 멀리까지 뻗는다.",
 			gain_nums(awake_gain, awake_heal) + [["평타의 거리", "+" + pct(WIDE_AWAKE)], ["스킬, 한 적에게", "%s × %d + %s" % [pct(RAIN_MULT), RAIN_N_AWAKE, pct(STR_MULT)], "a_skill"], ["마지막 한 방의 거리", share(SHOCK_LEN)]]),
-		fact("강점", "", "한 명을 붙잡고 때리는 힘이 가장 세다. 정예와 보스에게 강하다."),
-		fact("약점", "", "주먹이 가장 짧고 좁다. 여럿이 둘러싸면 하나씩밖에 못 친다."),
+		fact("강점", "", "때릴수록 손이 빨라진다. 한 명을 끝까지 붙잡고 때리니 정예와 보스에게 강하다."),
+		fact("약점", "", "주먹이 짧고 좁다. 여럿이 둘러싸면 하나씩밖에 못 친다."),
 	]
 
 

@@ -34,7 +34,7 @@ const DUR: Array[float] = [0.50, 0.48, 0.62]
 const STRIKE: Array[float] = [0.36, 0.34, 0.37]
 const REACH: Array[float] = [86.0, 86.0, 68.0]
 const HALF: Array[float] = [62.0, 68.0, 60.0]
-const MULT: Array[float] = [0.9, 0.9, 1.3]
+const MULT: Array[float] = [1.15, 1.15, 1.75]
 const BASH_KNOCK := 90.0
 const BASH_STUN := 0.5
 const WAVE_LEN := 165.0           # awakened: the bash runs on
@@ -46,12 +46,12 @@ const SK_DUR := 0.98
 const SK_T := 0.50                # the cut lands
 const SK_REACH := 150.0
 const SK_HALF := 100.0
-const SK_MULT := 3.6
+const SK_MULT := 4.2
 const SK2_DUR := 1.24
 const SK2_T1 := 0.40
 const SK2_T2 := 0.68
 const SK2_REACH := 175.0
-const SK2_MULT := 2.4
+const SK2_MULT := 2.7
 
 const CINE_DUR := 1.6
 const CINE_T_PLANT := 0.16
@@ -359,7 +359,7 @@ func _init() -> void:
 	tags = "근접 / 방어 / 쉬움"
 	tagline = "방패로 막고, 더 세게 되받아친다."
 	glyph = "기"
-	base_stats = {"max_hp": 120.0, "atk": 10.0, "aspd": 1.0, "move": 245.0, "def": 0.2, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
+	base_stats = {"max_hp": 130.0, "atk": 10.0, "aspd": 1.0, "move": 245.0, "def": 0.2, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
 	skill_label = "크게 베기"
 	skill_icon = &"knight_cut"
 	skill_cd = 9.0
@@ -370,7 +370,7 @@ func _init() -> void:
 	run_style = RUN_K
 	moves = {&"start": [M_START, 0.2], &"stop": [M_STOP, 0.46], &"turn": [M_TURN, 0.3], &"hurt_b": M_HURT_B, &"hurt_f": M_HURT_F}
 	handling = {"kick": 0.5, "accel": 0.75, "stop": 1.1}
-	awake_gain = {"max_hp": 35.0, "atk": 0.20, "aspd": 0.10}
+	awake_gain = {"max_hp": 45.0, "atk": 0.20, "aspd": 0.10}
 	awaken_name = "기사단장"
 	awaken_title = "기사 각성"
 	awaken_tagline = "방패가 더 자주 막고, 크게 베기가 두 번 나간다."
@@ -539,7 +539,7 @@ func facts() -> Array[Dictionary]:
 		fact("각성", awaken_name, "방패가 더 자주 막고, 막으면 둘레의 적을 친다. 크게 베기가 두 번 나간다.",
 			gain_nums(awake_gain, awake_heal) + [["다시 막기까지", sec(BLOCK_CD_AWAKE), "t_block2"], ["막으면 둘레의 적에게", pct(SHOCK_MULT)], ["방패 치기의 충격", "+" + pct(WAVE_MULT)],
 			["스킬, 한 적에게", pct(SK2_MULT) + " × 2", "a_skill"], ["무적", sec(SK2_T1 * SK2_DUR), "a_inv"]]),
-		fact("강점", "", "가장 덜 맞는다. 방패가 몇 초마다 공격 하나를 통째로 막고, 스킬로 큰 공격을 버틴다."),
+		fact("강점", "", "덜 맞는다. 방패가 몇 초마다 공격 하나를 통째로 막고, 스킬로 큰 공격을 버틴다."),
 		fact("약점", "", "발이 느리고 칼이 짧다. 멀리서 쏘는 적에게는 걸어가야 한다."),
 	]
 

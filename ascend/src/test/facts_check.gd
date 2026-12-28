@@ -14,6 +14,12 @@ const AT := {"chain": 70.0, "ninja": 60.0, "fisher": 130.0, "carp": 60.0, "tamer
 const AT_SKILL := {"chain": 100.0, "mage": 200.0, "archer": 200.0, "medic": 150.0, "hacker": 200.0, "fisher": 180.0, "tamer": 180.0, "pirate": 200.0, "axe": 90.0,
 	"cook": 80.0, "boxer": 60.0, "fireman": 120.0, "driver": 160.0}
 
+## What a strength or a weakness calls the most of all jobs: [what, +1 the most / -1 the least], one for every "가장" in the two lines.
+const MOST := {"ninja": [["move", 1.0], ["max_hp", -1.0]], "axe": [["blow", 1.0]]}
+## What a page says of a number the text of the limits repeats: the constants whose percentages must stand in that row (CardLimits).
+const LIMIT_NUMS := {"knight": ["SK_MULT", "SK2_MULT", "SHOCK_MULT", "WAVE_MULT"], "axe": ["SK_MULT", "SK3_MULT"], "archer": ["SK_MULT", "AW_SK_MULT", "AW_ARROW"],
+	"medic": ["SK_MULT", "SK2_MULT"]}
+
 var number := RegEx.create_from_string("[0-9]+(\\.[0-9]+)?")
 
 
@@ -45,6 +51,38 @@ func _facts() -> void:
 				await _claim(k, n)
 	for k in KINDS:
 		yes("facts", "says something of: " + k, seen.has(k))
+	_most(j)
+	for c: String in LIMIT_NUMS.get(job_id(), []):
+		var v := Job.pct(float(j.get_script().get_script_constant_map()[c]))
+		yes("facts", "the limits of the awakening say %s of %s" % [v, c], v in " ".join(PackedStringArray(CardLimits.TEXT["awaken:" + job_id()])))
+
+
+## "가장 ..." in the two last lines is true of all jobs that can be played.
+func _most(j: Job) -> void:
+	var said := 0
+	for row: Dictionary in j.facts():
+		if String(row.k) in ["강점", "약점"]:
+			said += String(row.text).count("가장")
+	var claims: Array = MOST.get(job_id(), [])
+	yes("facts", "calls itself the most %d times, %d of them looked up" % [said, claims.size()], said == claims.size())
+	for c: Array in claims:
+		var mine := _measure(j, String(c[0]))
+		for id in JobDB.PLAYABLE:
+			if String(id) != job_id():
+				var other := _measure(JobDB.create(id), String(c[0]))
+				yes("facts", "%s: %.3f against %.3f of %s" % [c[0], mine, other, id], (mine - other) * float(c[1]) > 0.0)
+
+
+## A job's own stat, or the seconds one of its blows takes ("blow").
+func _measure(j: Job, what: String) -> float:
+	if what != "blow":
+		return float(j.base_stats[what])
+	var c: Dictionary = j.get_script().get_script_constant_map()
+	var sum := 0.0
+	var d: Array = c.get("DUR", c.get("B_DUR", c.get("S_DUR", c.get("B_LEN", []))))
+	for x: float in d:
+		sum += x / (60.0 if c.has("B_LEN") else 1.0)
+	return sum / float(maxi(d.size(), 1)) / float(j.base_stats.aspd)
 
 
 ## One value that says it can be measured.

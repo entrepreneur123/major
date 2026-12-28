@@ -35,7 +35,7 @@ const SLAM_FOR := 0.5             # seconds after a push in which it can end in 
 # --- basics ---
 const DUR: Array[float] = [0.46, 0.54, 0.68]
 const STRIKE: Array[float] = [0.36, 0.33, 0.42]
-const MULT: Array[float] = [1.7, 1.8, 2.2]
+const MULT: Array[float] = [1.35, 1.45, 1.8]
 const KNOCK: Array[float] = [40.0, 72.0, 135.0]
 const HOLD: Array[float] = [0.05, 0.03]      # the freeze when the first two land (the third has the blast's own)
 const B1_LEN := 230.0
@@ -57,14 +57,14 @@ const SK_ON := 0.24 / SK_DUR
 const SK_OFF := 1.44 / SK_DUR
 const WALL: Array = [SK_ON, SK_OFF]   # 물의 벽: nothing hurts him while the jet runs
 const SK_TICKS := 9
-const SK_MULT := 0.55
+const SK_MULT := 0.45
 const SK_LEN := 400.0
 const SK_R := 21.0
 const SK_KNOCK := 26.0
 const SK_TURN := 60.0             # degrees a second
 const SK_DRIFT := 30.0            # ... with the thumb off the stick, after whoever is closest to its line
 const RING_R := 170.0
-const RING_MULT := 1.8
+const RING_MULT := 1.5
 
 const CINE_DUR := 1.7
 const CINE_T_PLANT := 0.12
@@ -365,7 +365,7 @@ func _init() -> void:
 	tags = "중거리 / 밀기 / 여럿"
 	tagline = "물줄기로 적을 밀어내고, 벽과 다른 적에 부딪치게 한다."
 	glyph = "소"
-	base_stats = {"max_hp": 150.0, "atk": 9.5, "aspd": 1.0, "move": 250.0, "def": 0.26, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
+	base_stats = {"max_hp": 140.0, "atk": 9.5, "aspd": 1.0, "move": 250.0, "def": 0.26, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
 	skill_label = "물대포"
 	skill_icon = &"fireman_jet"
 	skill_cd = SK_CD
@@ -565,7 +565,7 @@ func facts() -> Array[Dictionary]:
 			[["계속 맞은 적에게", "%s × %d" % [pct(SK_MULT), SK_TICKS], "skill"], ["쿨타임", sec(skill_cd), "cd"], ["쏘는 시간", sec((SK_OFF - SK_ON) * SK_DUR)], ["닿는 거리", share(SK_LEN)]]),
 		fact("각성", awaken_name, "두 줄로 쏴서 물줄기가 굵어지고, 물대포가 끝나면 둘레로 물이 터진다.",
 			gain_nums(awake_gain, awake_heal) + [["물줄기의 굵기", num(AWAKE_WIDE) + "배"], ["터지는 물", pct(RING_MULT)], ["터지는 넓이", share(RING_R)]]),
-		fact("강점", "", "적이 다가오지 못하게 한다. 밀고 적시고 탄까지 지워서 가장 안전하게 싸운다."),
+		fact("강점", "", "적이 다가오지 못하게 한다. 밀고 적시고 탄까지 지워서 안전하게 싸운다."),
 		fact("약점", "", "물이 닿는 만큼만 아프다. 밀어낸 적이 흩어져서 한꺼번에 끝내기 어렵다."),
 	]
 

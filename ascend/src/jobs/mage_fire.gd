@@ -20,9 +20,9 @@ const BURN_MAX := 5
 const BURN_DUR := 4.0
 const BURN_TICK := 0.5
 const BURN_MULT := 0.045             # × ATK per stack per tick (5 stacks = 45 % ATK a second)
-const BURST_R := 46.0                # the burst of a small flame (× area)
-const BURST_R_BIG := 66.0
-const SPLASH := 0.5                  # the bodies around take this share of the bolt
+const BURST_R := 58.0                # the burst of a small flame (× area)
+const BURST_R_BIG := 84.0
+const SPLASH := 0.6                  # the bodies around take this share of the bolt
 # ---- skill: 불덩이 ---------------------------------------------------------------------------------------------
 const SK_DUR := 0.90                 # 54 frames
 const SK_T_LAND := 30.0 / 60.0
@@ -30,8 +30,8 @@ const SK_T_FREE := 0.70
 const SK_RANGE := 440.0
 const SK_CLUSTER := 150.0
 const SK_AHEAD := 260.0
-const SK_R := 150.0
-const SK_MULT := 4.0
+const SK_R := 165.0
+const SK_MULT := 4.4
 const SK_BURN := 3
 const SK_KNOCK := 110.0
 const SK_LAUNCH := 36.0
@@ -68,7 +68,7 @@ func _init() -> void:
 	skill_label = "불덩이"
 	skill_icon = &"mage_fire"
 	skill_cd = 8.0
-	gain = {"max_hp": 10.0, "atk": 0.20, "aspd": 0.05, "area": 0.15}
+	gain = {"max_hp": 30.0, "atk": 0.20, "aspd": 0.05, "area": 0.15}
 	heal = 0.30                       # the hardest hitter of the three gives back the least
 	bolt_speed = 0.92                 # the slowest hitter of the three: heavy flames, a late blast
 	Enemy.STACK_STYLE[BURN] = {"shape": "tick", "col": SOOT}

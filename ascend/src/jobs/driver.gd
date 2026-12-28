@@ -33,7 +33,7 @@ const DUR: Array[float] = [0.52, 0.54, 0.72]
 const STRIKE: Array[float] = [0.36, 0.36, 0.42]
 const REACH: Array[float] = [102.0, 98.0]
 const HALF: Array[float] = [76.0, 82.0]
-const MULT: Array[float] = [1.4, 1.4, 1.7]
+const MULT: Array[float] = [1.25, 1.25, 1.55]
 const BACK := 0.5                 # the rolling tyre on its way back
 const AWAKE_REACH := 1.12
 const T_SET := 0.20               # third basic: it stands on the floor from here on
@@ -46,8 +46,8 @@ const ROLL_R := 28.0
 const ROLL_R_AWAKE := 36.0
 
 # --- skill (seconds) ---
-const SK_MULT := 3.0
-const SK2_MULT := 2.6             # awakened: each way
+const SK_MULT := 2.8
+const SK2_MULT := 2.3             # awakened: each way
 const SK_LEN := 430.0
 const SK_R := 46.0
 const SK_KNOCK := 150.0
@@ -429,7 +429,7 @@ func _init() -> void:
 	run_style = RUN_D
 	moves = {&"start": [M_START, 0.22], &"stop": [M_STOP, 0.46], &"turn": [M_TURN, 0.34], &"hurt_b": M_HURT_B, &"hurt_f": M_HURT_F}
 	handling = {"kick": 0.5, "accel": 0.8, "stop": 0.75}
-	awake_gain = {"max_hp": 60.0, "atk": 0.33, "aspd": 0.14}
+	awake_gain = {"max_hp": 60.0, "atk": 0.28, "aspd": 0.12}
 	awaken_name = "레이서"
 	awaken_title = "드라이버 각성"
 	awaken_tagline = "타이어가 커지고, 경주용 차로 갔다가 돌아온다."
@@ -651,7 +651,7 @@ func facts() -> Array[Dictionary]:
 			[["한 적에게", pct(SK_MULT), "skill"], ["쿨타임", sec(skill_cd), "cd"], ["달리는 거리", share(SK_LEN)]]),
 		fact("각성", awaken_name, "타이어가 커지고, 경주용 차가 갔다가 돌아온다.",
 			gain_nums(awake_gain, awake_heal) + [["굴리기, 돌아올 때", "%s × 2" % pct(MULT[2]), "a_b3"], ["차, 갈 때와 올 때", "%s × 2" % pct(SK2_MULT), "a_skill"]]),
-		fact("강점", "", "멈추지 않고 달리는 동안 가장 빠르고 세다. 피하면서 싸울수록 좋다."),
+		fact("강점", "", "멈추지 않고 달리면 점점 빠르고 세진다. 피하면서 싸울수록 좋다."),
 		fact("약점", "", "막히거나 맞으면 기어가 내려가 평범해진다. 스킬을 자주 못 쓴다."),
 	]
 
