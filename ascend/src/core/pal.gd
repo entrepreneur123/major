@@ -138,6 +138,16 @@ const TRAIL_PAW := Color("3b3d45")      # a cat's print: ink that has dried
 const TRAIL_LEAF := Color("189646")
 const TRAIL_WATER := Color("2f96f0")
 const TRAIL_BOLT := Color("4a32f0")     # MAGE_BOLT's blue, brighter: it stands on white without an ink contour
+const TRAIL_DUST := Color("b8b09e")     # (from here on: fills inside an ink contour, so they may be light)
+const TRAIL_SOAP := Color("78cdff")
+const TRAIL_HEART := Color("d63ce8")
+const TRAIL_PETAL := Color("cea0ff")
+const TRAIL_SNOW := Color("96dcff")
+const TRAIL_BRUSH := Color("4656c8")    # one wide pull of blue ink, no contour
+const TRAIL_PAPER := Color("96b0d6")    # the shaded side of a paper plane
+const TRAIL_CASH := Color("46b460")
+const TRAIL_WISP := Color("22a0ff")
+const TRAIL_DUCK := Color("ffd428")
 
 const PRISM: Array[Color] = [Color("00b8e6"), Color("f02bd0"), Color("ffc400")]
 

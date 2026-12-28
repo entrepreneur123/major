@@ -3,13 +3,18 @@ extends RefCounted
 ## What the hero leaves behind as he walks (Skins: TRAIL). A picture only: nothing of the fight reads it, and its
 ## chances come from G.rng_fx, so a run plays out the same with it and without it.
 ##
-##   trail_shadow    grey copies of himself, the older the paler           trail_rainbow   copies in a run of colours,
-##   trail_paw       a cat's paw at every footfall                                         each goes out in a spatter
-##   trail_leaf      leaves whirled up behind his heels                    trail_splash    a puddle at every footfall
-##   trail_bolt      cracks that jump along his way and from his heels
+##   copies of him       trail_shadow: grey, the older the paler · trail_rainbow: a run of colours, each goes out in a spatter
+##   at every footfall   trail_paw · trail_splash · trail_dust
+##   whirled up          trail_leaf · trail_petal · trail_cash     they fly up behind his heels, come down swinging and lie
+##   on their way up     trail_note · trail_bubble · trail_heart   until they burst
+##   down on him         trail_snow
+##   along his way       trail_bolt: cracks that jump along it and from his heels · trail_brush: one pull of a wide brush
+##   on their own        trail_plane: paper planes that glide after him · trail_firework: a rocket from his heel, it bursts
+##   behind him in a row trail_duck: five ducklings on his very path · trail_wisp: three ghost lights
 ##
 ## It lies on the bare floor under every body and every warning (Player.TrailMark, z -6), so it can hide nothing.
-## The drawings are the brush book "foes" (tools/fx/skins.py: it shares the enemies' page). WHAT IT COSTS: a drawing is one quad of the running
+## Three seconds after he stops nothing of it is left.
+## The drawings are in the brush book "cards" (tools/fx/skins.py). WHAT IT COSTS: a drawing is one quad of the running
 ## batch, a copy of him about 50 (80 with its edge); no draw call of its own. MARKS / COPIES are all there ever is,
 ## made once: a new one takes the place of the oldest. With "reduce effects" on there are about half as many.
 
@@ -21,10 +26,15 @@ const LEAP := 120.0           # px in one tick: he was put somewhere else, nothi
 const WAY := 10               # places of his way that are remembered, 18 px apart (the cracks run back along them)
 const STRIDE := 104.0         # px without a footfall after which one is made up (a job that glides, a dash)
 
-enum { SHADOW, PAW, LEAF, SPLASH, BOLT, RAINBOW }
-enum { M_PAW, M_LEAF, M_SPLASH, M_CRACK, M_FORK, M_FLECK }
+enum { SHADOW, PAW, LEAF, SPLASH, BOLT, RAINBOW, DUST, NOTE, BUBBLE, HEART, SNOW, PETAL, BRUSH, CASH, PLANE, WISP, FIREWORK, DUCK }
+enum { M_PAW, M_LEAF, M_LEAF_END, M_SPLASH, M_CRACK, M_FORK, M_FLECK, M_DUST, M_NOTE, M_BUBBLE, M_HEART, M_SNOW, M_PETAL, M_SWIPE, M_BILL, M_PLANE, M_WISP,
+	M_FIREWORK, M_DUCK }
 
-const KIND := {&"trail_shadow": SHADOW, &"trail_paw": PAW, &"trail_leaf": LEAF, &"trail_splash": SPLASH, &"trail_bolt": BOLT, &"trail_rainbow": RAINBOW}
+const KIND := {&"trail_shadow": SHADOW, &"trail_paw": PAW, &"trail_leaf": LEAF, &"trail_splash": SPLASH, &"trail_bolt": BOLT, &"trail_rainbow": RAINBOW,
+	&"trail_dust": DUST, &"trail_note": NOTE, &"trail_bubble": BUBBLE, &"trail_heart": HEART, &"trail_snow": SNOW, &"trail_petal": PETAL,
+	&"trail_brush": BRUSH, &"trail_cash": CASH, &"trail_plane": PLANE, &"trail_wisp": WISP, &"trail_firework": FIREWORK, &"trail_duck": DUCK}
+const DRAWN: Array[StringName] = [&"t_paw", &"t_leaf", &"t_leafend", &"t_splash", &"t_crack", &"t_fork", &"t_fleck", &"t_dust", &"t_note", &"t_bubble", &"t_heart",
+	&"t_snow", &"t_petal", &"t_swipe", &"t_bill", &"t_plane", &"t_wisp", &"t_firework", &"t_duck"]      # by M_...
 
 # How long each drawing of a run stands, seconds.
 const PAW_T: Array[float] = [0.05, 0.85, 0.07, 0.07]
@@ -34,6 +44,14 @@ const FORK_T: Array[float] = [0.05, 0.05]
 const FLECK_T: Array[float] = [0.04, 0.05, 0.05, 0.05]
 const LEAF_END_T: Array[float] = [0.16, 0.07, 0.07]       # after it has settled
 const LEAF_TURN := 0.062                                   # one drawing of a leaf in the air
+const DUST_T: Array[float] = [0.05, 0.13, 0.12, 0.10]
+const LIE_T := 0.22                                        # a petal, a bank note, a crystal that has come down
+const SWIPE_T: Array[float] = [0.42, 0.26, 0.12]
+const BURST_T: Array[float] = [0.05, 0.09, 0.09, 0.08]    # a rocket, from where it goes off
+const CLIMB := 0.17                                        # ... and how long it climbs before
+
+const SWIPE_LONG := 92.0      # px one pull of the brush covers before the next one begins
+const ROW := {WISP: [3, 40.0, 30.0], DUCK: [5, 46.0, 25.0]}      # how many come along behind him, the first how far, the others how far apart (px of his path)
 
 const SHADOW_GAP := 34.0      # px between two copies
 const STACK_GAP := 42.0       # ... when he goes up or down, whatever the kind: there they stand on top of each other
@@ -52,13 +70,14 @@ class Mark:
 	var p := Vector2.ZERO             # where on the floor ...
 	var h := 0.0                      # ... and how high above it
 	var q := Vector2.ZERO             # a crack: its other end
-	var v := Vector2.ZERO             # a leaf: how it drifts over the floor ...
+	var v := Vector2.ZERO             # how it drifts over the floor ...
 	var vh := 0.0                     # ... and up
 	var dir := Vector2.RIGHT          # which way it points
 	var ang := 0.0
 	var spin := 0.0
 	var t := 0.0
-	var end := -1.0                   # a leaf: when it came to lie (-1 = in the air)
+	var end := -1.0                   # when it came to lie, when it burst, when it stayed behind (-1 = not yet)
+	var life := 1.0                   # what rises: how long until it bursts
 	var hops := 0
 	var r := 10.0
 	var hand := 0
@@ -95,13 +114,7 @@ var _way := PackedVector2Array()      # the last places of his way, newest first
 var _way_n := 0
 var _way_d := 0.0
 
-static var _paw: Brush.Art = null
-static var _leaf: Brush.Art = null
-static var _leaf_end: Brush.Art = null
-static var _splash: Brush.Art = null
-static var _crack: Brush.Art = null
-static var _fork: Brush.Art = null
-static var _fleck: Brush.Art = null
+static var _arts: Array[Brush.Art] = []      # by M_...
 
 
 func _init(skin: StringName) -> void:
@@ -118,14 +131,9 @@ func _init(skin: StringName) -> void:
 
 
 static func _art() -> void:
-	if _paw == null:
-		_paw = Brush.art(&"foes", &"paw")
-		_leaf = Brush.art(&"foes", &"leaf")
-		_leaf_end = Brush.art(&"foes", &"leafend")
-		_splash = Brush.art(&"foes", &"splash")
-		_crack = Brush.art(&"foes", &"crack")
-		_fork = Brush.art(&"foes", &"fork")
-		_fleck = Brush.art(&"foes", &"fleck")
+	if _arts.is_empty():
+		for n in DRAWN:
+			_arts.append(Brush.art(&"cards", n))
 
 
 func clear() -> void:
@@ -158,6 +166,9 @@ func tick(dt: float, pos: Vector2, j: Rig.Joints, z: float, facing: float, size:
 		return
 	if _live > 0:
 		_age(dt)
+	if ROW.has(kind):
+		_row(dt, pos, vel, size, on)
+		return
 	if not on or _last.x == INF or pos.distance_squared_to(_last) > LEAP * LEAP:
 		_cut()
 		if on:
@@ -185,16 +196,34 @@ func tick(dt: float, pos: Vector2, j: Rig.Joints, z: float, facing: float, size:
 			if _gone >= lerpf(RAINBOW_GAP, STACK_GAP, absf(dir.y)) * (2.0 if few else 1.0) and low:
 				_gone = 0.0
 				_copy(pos + Vector2(0.0, -z), j, facing, size, EDGE if absf(dir.y) > 0.6 else 0.0)
-		LEAF:
-			if _gone >= (56.0 if few else 28.0) and low:
+		LEAF, PETAL, CASH:
+			if _gone >= (56.0 if few else 28.0) * (1.0 if kind != CASH else 1.4) and low:
 				_gone = 0.0
 				_blow(pos, dir, size)
+		NOTE, BUBBLE, HEART:
+			if _gone >= (68.0 if few else 34.0) and low:
+				_gone = 0.0
+				_rise(pos, dir, size)
+		SNOW:
+			if _gone >= (54.0 if few else 27.0):
+				_gone = 0.0
+				_snow(pos, dir, size)
+		PLANE:
+			if _gone >= (190.0 if few else 95.0):
+				_gone = 0.0
+				_throw(pos, dir, size)
+		FIREWORK:
+			if _gone >= (144.0 if few else 72.0) and low:
+				_gone = 0.0
+				_rocket(pos, dir, size)
+		BRUSH:
+			_pull(pos, dir, z, size)
 		BOLT:
 			_track(pos, step)
 			if _gone >= (34.0 if few else 16.0) and _way_n > 2:
 				_gone = 0.0
 				_jump(pos, dir, z)
-	if kind == PAW or kind == SPLASH or kind == BOLT:
+	if kind == PAW or kind == SPLASH or kind == DUST or kind == BOLT:
 		_feet(pos, j, z, facing, size, dir, step)
 
 
@@ -237,6 +266,12 @@ func _fall(off: Vector2, pos: Vector2, dir: Vector2, size: float) -> void:
 			m.kind = M_SPLASH
 			m.p = pos + off + Vector2(3.0 * signf(off.x), 1.5)
 			m.r = 20.0 * size * G.rng_fx.randf_range(0.9, 1.08)
+		DUST:
+			m.kind = M_DUST
+			m.p = pos + off - Vector2(dir.x * 3.0, 0.0) + Vector2(0.0, 2.0)
+			m.v = dir * -26.0
+			m.flip = dir.x < 0.0
+			m.r = 23.0 * size * G.rng_fx.randf_range(0.9, 1.1)
 		BOLT:
 			m.kind = M_FORK
 			m.p = pos + off * 0.8
@@ -250,7 +285,7 @@ func _fall(off: Vector2, pos: Vector2, dir: Vector2, size: float) -> void:
 func _blow(pos: Vector2, dir: Vector2, size: float) -> void:
 	var g := G.rng_fx
 	var m := _mark()
-	m.kind = M_LEAF
+	m.kind = M_LEAF if kind == LEAF else (M_PETAL if kind == PETAL else M_BILL)
 	m.p = pos - dir * g.randf_range(4.0, 16.0) + Vector2(-dir.y, dir.x) * g.randf_range(-9.0, 9.0)
 	m.h = g.randf_range(1.0, 9.0)
 	m.v = dir * g.randf_range(20.0, 100.0) + Vector2(-dir.y, dir.x) * g.randf_range(-46.0, 46.0)
@@ -260,9 +295,160 @@ func _blow(pos: Vector2, dir: Vector2, size: float) -> void:
 	m.end = -1.0
 	m.hops = 0
 	m.t = g.randf_range(0.0, 0.3)      # (they do not all begin with the same side up)
-	m.r = g.randf_range(9.0, 12.0) * size
+	m.r = g.randf_range(9.0, 12.0) * size * (1.0 if kind == LEAF else 1.12)
 	m.hand = g.randi() & 1
 	m.flip = g.randf() < 0.5
+	if kind == CASH:
+		m.spin *= 0.45                 # (a sheet sails, it does not whirl)
+		m.ang *= 0.3
+
+
+const NOTE_COLS: Array[Color] = [Pal.BODY_RAINBOW[1], Pal.BODY_RAINBOW[2], Pal.BODY_RAINBOW[4], Pal.BODY_RAINBOW[3]]
+
+## Something light leaves him behind his back and goes up, swaying.
+func _rise(pos: Vector2, dir: Vector2, size: float) -> void:
+	var g := G.rng_fx
+	var m := _mark()
+	_n += 1
+	m.kind = M_NOTE if kind == NOTE else (M_BUBBLE if kind == BUBBLE else M_HEART)
+	m.p = pos - dir * g.randf_range(8.0, 16.0) + Vector2(-dir.y, dir.x) * g.randf_range(-8.0, 8.0)
+	m.h = g.randf_range(12.0, 50.0) * size
+	m.v = dir * g.randf_range(10.0, 50.0)
+	m.vh = g.randf_range(34.0, 66.0)
+	m.life = g.randf_range(0.55, 0.85)
+	m.end = -1.0
+	m.ang = g.randf_range(0.0, TAU)
+	m.hand = _n
+	m.r = 14.0 * size
+	m.col = Pal.TRAIL_HEART
+	match kind:
+		NOTE:
+			m.col = NOTE_COLS[_n & 3]
+			m.r = 15.0 * size
+		BUBBLE:
+			m.col = Pal.TRAIL_SOAP
+			m.r = (g.randf_range(6.0, 9.0) if _n % 3 != 0 else 13.0) * size
+			m.life *= 1.25
+
+
+## A crystal comes down where he has just been.
+func _snow(pos: Vector2, dir: Vector2, size: float) -> void:
+	var g := G.rng_fx
+	var m := _mark()
+	m.kind = M_SNOW
+	m.p = pos - dir * g.randf_range(0.0, 26.0) + Vector2(-dir.y, dir.x) * g.randf_range(-22.0, 22.0)
+	m.h = g.randf_range(50.0, 112.0) * size
+	m.v = dir * g.randf_range(0.0, 30.0)
+	m.vh = g.randf_range(-108.0, -70.0)
+	m.ang = g.randf_range(0.0, TAU)
+	m.spin = g.randf_range(-1.6, 1.6)
+	m.end = -1.0
+	m.hand = g.randi() % 3
+	m.r = g.randf_range(8.0, 12.5) * size
+
+
+## A paper plane, thrown after him from his back: it dips, comes up once and slides to the floor.
+func _throw(pos: Vector2, dir: Vector2, size: float) -> void:
+	var g := G.rng_fx
+	var m := _mark()
+	m.kind = M_PLANE
+	m.p = pos - dir * 18.0
+	m.h = g.randf_range(44.0, 62.0) * size
+	m.v = dir.rotated(g.randf_range(0.15, 0.5) * (1.0 if g.randf() < 0.5 else -1.0)) * g.randf_range(165.0, 205.0)
+	m.vh = g.randf_range(18.0, 40.0)
+	m.end = -1.0
+	m.r = 15.0 * size
+
+
+func _rocket(pos: Vector2, dir: Vector2, size: float) -> void:
+	var g := G.rng_fx
+	var m := _mark()
+	_n += 1
+	m.kind = M_FIREWORK
+	m.p = pos - dir * g.randf_range(14.0, 26.0) + Vector2(-dir.y, dir.x) * g.randf_range(-20.0, 20.0)
+	m.h = g.randf_range(44.0, 82.0) * size      # (where it goes off)
+	m.ang = g.randf_range(-0.6, 0.6)
+	m.flip = g.randf() < 0.5
+	m.col = Pal.BODY_RAINBOW[_n % Pal.BODY_RAINBOW.size()]
+	m.r = g.randf_range(22.0, 28.0) * size
+
+
+## The brush is on the floor behind him: its stroke grows with him until it is long enough, then the next one begins on its end.
+func _pull(pos: Vector2, dir: Vector2, z: float, size: float) -> void:
+	var at := pos - dir * 8.0
+	var m := _marks[(_m - 1 + MARKS) % MARKS]
+	if m.kind == M_SWIPE and m.end < 0.0 and z < AIR and (m.q - m.p).dot(dir) >= 0.0:
+		m.q = at
+		if m.p.distance_to(at) >= SWIPE_LONG:
+			m.end = m.t
+		return
+	if z >= AIR:
+		return
+	var from := m.q - dir * 14.0 if m.kind == M_SWIPE and m.q.distance_to(at) < 40.0 else at      # (over the square end of the last one)
+	if m.kind == M_SWIPE and m.end < 0.0:
+		m.end = m.t
+	m = _mark()
+	m.kind = M_SWIPE
+	m.p = from
+	m.q = at
+	m.end = -1.0
+	m.hand = _m & 1
+	m.r = 17.0 * size
+
+
+# --- behind him in a row ------------------------------------------------------------------------------------------------
+
+var _still := 0.0                     # s he has been standing
+
+
+## Ducklings, ghost lights: each stays a fixed way behind him on the very path he took. When he stands they stop where they are,
+## and after a while they are gone; the one furthest back goes first.
+func _row(dt: float, pos: Vector2, vel: Vector2, size: float, on: bool) -> void:
+	var speed := vel.length()
+	if not on or _last.x == INF or pos.distance_squared_to(_last) > LEAP * LEAP:
+		_cut()
+	var step := pos.distance_to(_last) if _last.x != INF else 0.0
+	if on:
+		_last = pos
+	var goes := on and speed >= FAST and step >= 0.2
+	_still = 0.0 if goes else _still + dt
+	if goes:
+		_track(pos, step)
+	var row: Array = ROW[kind]
+	var n: int = row[0] if not Save.reduce_fx else int(row[0]) / 2 + 1
+	var far := 18.0 * float(maxi(_way_n - 1, 0)) + _way_d
+	for i in n:
+		var m := _marks[i]
+		var back := float(row[1]) + float(row[2]) * float(i)
+		if goes and far >= back:
+			var at := _along(pos, back * size)
+			if m.kind < 0:
+				m.kind = M_DUCK if kind == DUCK else M_WISP
+				m.t = 0.0
+				m.spin = float(i) * 0.6
+				m.p = at
+				m.flip = vel.x < 0.0
+				_live += 1
+			if absf(at.x - m.p.x) > 0.3:
+				m.flip = at.x < m.p.x
+			m.spin += at.distance_to(m.p)
+			m.p = at
+			m.end = -1.0
+			m.r = (13.0 if kind == DUCK else 15.5) * size
+		elif m.kind >= 0 and m.end < 0.0 and _still > 0.25 + 0.14 * float(n - 1 - i):
+			m.end = m.t
+
+
+## The place on his path `d` px behind him.
+func _along(pos: Vector2, d: float) -> Vector2:
+	var a := pos
+	for i in _way_n:
+		var l := a.distance_to(_way[i])
+		if l >= d:
+			return a.lerp(_way[i], d / maxf(l, 0.01))
+		d -= l
+		a = _way[i]
+	return a
 
 
 ## Remember where he went, so that a crack can run back along it.
@@ -364,11 +550,55 @@ func _age(dt: float) -> void:
 			M_CRACK: over = _frame(CRACK_T, m.t) < 0
 			M_FORK: over = _frame(FORK_T, m.t) < 0
 			M_FLECK: over = _frame(FLECK_T, m.t) < 0
+			M_DUST:
+				m.p += m.v * dt
+				over = _frame(DUST_T, m.t) < 0
 			M_LEAF:
 				if m.end >= 0.0:
 					over = _frame(LEAF_END_T, m.t - m.end) < 0
 				else:
 					_fly(m, dt)
+			M_PETAL, M_BILL:
+				if m.end >= 0.0:
+					over = m.t - m.end > LIE_T
+				else:
+					_fly(m, dt)
+			M_NOTE, M_BUBBLE, M_HEART:
+				if m.end < 0.0:
+					m.p += m.v * dt
+					m.v *= exp(-2.2 * dt)
+					m.h += m.vh * dt
+					if m.t > m.life:
+						m.end = m.t
+				over = m.end >= 0.0 and m.t - m.end > (0.12 if m.kind != M_HEART else 0.2)
+			M_SNOW:
+				if m.end < 0.0:
+					m.p += (m.v + Vector2(sin(m.t * 4.0 + m.ang) * 26.0, 0.0)) * dt
+					m.h += m.vh * dt
+					m.ang += m.spin * dt
+					if m.h <= 0.0:
+						m.h = 0.0
+						m.end = m.t
+				over = m.end >= 0.0 and m.t - m.end > LIE_T + 0.14
+			M_PLANE:
+				if m.end < 0.0:
+					# it falls, gathers way, and its wings lift it again
+					m.vh += (sin(m.t * 7.0 + 0.6) * 230.0 - 62.0) * dt
+					m.h += m.vh * dt
+					m.p += m.v * dt
+					m.v *= exp(-0.5 * dt)
+					if m.h <= 0.0:
+						m.h = 0.0
+						m.end = m.t
+				over = m.end >= 0.0 and m.t - m.end > 0.3
+			M_SWIPE:
+				# (one that is still being pulled does not dry; if he stops in the middle of it, it ends there)
+				if m.end < 0.0 and m.t > 1.0:
+					m.end = m.t
+				over = m.end >= 0.0 and _frame(SWIPE_T, m.t - m.end) < 0
+			M_FIREWORK: over = m.t > CLIMB and _frame(BURST_T, m.t - CLIMB) < 0
+			M_WISP: over = m.end >= 0.0 and m.t - m.end > 0.14
+			M_DUCK: over = m.end >= 0.0 and m.t - m.end > SIT + 0.16
 		if over:
 			m.kind = -1
 			_live -= 1
@@ -378,6 +608,9 @@ func _age(dt: float) -> void:
 			c.t += dt
 			if c.t >= life:
 				_out(c)
+
+
+const SIT := 1.1                      # s a duckling sits before it is gone
 
 
 ## A leaf in the air: it goes up fast and comes down slowly, swinging from side to side; it touches down, hops once
@@ -425,15 +658,21 @@ func paint(ci: CanvasItem, at: Vector2, s: float = 1.0) -> void:
 		if moved:
 			ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	var k := _marks.size()
+	var row_up := ROW.has(kind) and _marks[0].p.y > _marks[1].p.y      # (who stands further down stands nearer to us: over the others)
 	for i in k:
-		var m := _marks[(_m + i) % k]
+		var m := _marks[(_m + i) % k if not row_up else k - 1 - i]
 		match m.kind:
-			M_PAW: Brush.put(ci, _paw, _frame(PAW_T, m.t * (1.7 if Save.reduce_fx else 1.0)), m.hand, at + m.p * s, m.dir, m.r * s, Pal.TRAIL_PAW, Brush.PLAIN, 1.0, m.flip)
+			M_PAW: Brush.put(ci, _arts[M_PAW], _frame(PAW_T, m.t * (1.7 if Save.reduce_fx else 1.0)), m.hand, at + m.p * s, m.dir, m.r * s, Pal.TRAIL_PAW, Brush.PLAIN, 1.0, m.flip)
 			M_LEAF: _paint_leaf(ci, m, at, s)
-			M_SPLASH: _side_on(ci, _splash, _frame(SPLASH_T, m.t), m.hand, at + m.p * s, m.r * s, Pal.TRAIL_WATER, m.flip)
+			M_SPLASH: _side_on(ci, _arts[M_SPLASH], _frame(SPLASH_T, m.t), m.hand, at + m.p * s, m.r * s, Pal.TRAIL_WATER, m.flip)
 			M_CRACK: _bolt(ci, _frame(CRACK_T, m.t), m.hand, at + m.p * s, at + m.q * s, m.flip)
-			M_FORK: _side_on(ci, _fork, _frame(FORK_T, m.t), m.hand, at + m.p * s, m.r * s, Pal.TRAIL_BOLT, m.flip)
-			M_FLECK: Brush.put(ci, _fleck, _frame(FLECK_T, m.t), m.hand, at + m.p * s, Vector2(cos(m.ang), sin(m.ang)), m.r * s, m.col)
+			M_FORK: _side_on(ci, _arts[M_FORK], _frame(FORK_T, m.t), m.hand, at + m.p * s, m.r * s, Pal.TRAIL_BOLT, m.flip)
+			M_FLECK: Brush.put(ci, _arts[M_FLECK], _frame(FLECK_T, m.t), m.hand, at + m.p * s, Vector2(cos(m.ang), sin(m.ang)), m.r * s, m.col)
+			M_SWIPE:
+				var f := 0 if m.end < 0.0 else _frame(SWIPE_T, m.t - m.end)
+				Brush.line(ci, _arts[M_SWIPE], f, m.hand, at + m.p * s, at + m.q * s, m.r * 2.0 * s, Pal.TRAIL_BRUSH)
+			-1: pass
+			_: _paint_one(ci, m, at + (m.p + Vector2(0.0, -m.h)) * s, s)
 
 
 ## The i-th oldest copy that is there (null = none).
@@ -476,15 +715,65 @@ static func _side_on(ci: CanvasItem, a: Brush.Art, f: int, hand: int, at: Vector
 static func _paint_leaf(ci: CanvasItem, m: Mark, at: Vector2, s: float) -> void:
 	var p := at + (m.p + Vector2(0.0, -m.h)) * s
 	if m.end >= 0.0:
-		_side_on(ci, _leaf_end, _frame(LEAF_END_T, m.t - m.end), m.hand, p, m.r * s, Pal.TRAIL_LEAF, m.flip)
+		_side_on(ci, _arts[M_LEAF_END], _frame(LEAF_END_T, m.t - m.end), m.hand, p, m.r * s, Pal.TRAIL_LEAF, m.flip)
 	else:
-		Brush.put(ci, _leaf, int(m.t / LEAF_TURN) % 6, m.hand, p, Vector2(cos(m.ang), sin(m.ang)), m.r * s, Pal.TRAIL_LEAF, Brush.PLAIN, 1.0, m.flip)
+		Brush.put(ci, _arts[M_LEAF], int(m.t / LEAF_TURN) % 6, m.hand, p, Vector2(cos(m.ang), sin(m.ang)), m.r * s, Pal.TRAIL_LEAF, Brush.PLAIN, 1.0, m.flip)
+
+
+## What is one drawing at one place, `p` on the screen.
+static func _paint_one(ci: CanvasItem, m: Mark, p: Vector2, s: float) -> void:
+	var a := _arts[m.kind]
+	var r := m.r * s
+	var gone := m.t - m.end if m.end >= 0.0 else -1.0
+	match m.kind:
+		M_DUST: _side_on(ci, a, _frame(DUST_T, m.t), m.hand, p, r, Pal.TRAIL_DUST, m.flip)
+		M_PETAL, M_BILL:
+			var lies := gone >= 0.0
+			var turn := Vector2(cos(m.ang), sin(m.ang)) if not lies else Vector2(1.0, 0.0)
+			var f := int(m.t / (LEAF_TURN * 1.5)) % a.frames if not lies else 0
+			Brush.put(ci, a, f, m.hand, p, turn, r, Pal.TRAIL_PETAL if m.kind == M_PETAL else Pal.TRAIL_CASH, Brush.PLAIN, 1.0, m.flip)
+		M_NOTE, M_HEART, M_BUBBLE:
+			# it grows out of nothing in a moment, sways, and the last drawings are its end
+			var x := sin(m.t * 6.5 + m.ang) * 5.0 * s
+			var k := r * smoothstep(-0.05, 0.12, m.t)
+			var f := int(m.t / 0.16) % 2
+			if m.kind != M_NOTE:
+				f = [0, 1, 2, 1][int(m.t / 0.11) & 3]
+			if gone >= 0.0:
+				f = (2 if m.kind == M_NOTE else 3) if m.kind != M_BUBBLE or gone < 0.06 else 4
+			_side_on(ci, a, f, m.hand, p + Vector2(x, 0.0), k, m.col, false)
+		M_SNOW: Brush.put(ci, a, 0 if gone < 0.0 else (1 if gone < LIE_T else 2), m.hand, p, Vector2(cos(m.ang), sin(m.ang)), r, Pal.TRAIL_SNOW)
+		M_PLANE:
+			var way := Vector2(m.v.x, m.v.y - m.vh)
+			var f := 3 if gone >= 0.0 else (1 if m.vh > 26.0 else (2 if m.vh < -26.0 else 0))
+			if f == 3 or way.length_squared() < 1.0:
+				_side_on(ci, a, f, 0, p, r, Pal.TRAIL_PAPER, m.v.x < 0.0)
+			else:
+				# (the drawings already nod: only its way over the floor turns it)
+				Brush.put(ci, a, f, 0, p, m.v.normalized(), r, Pal.TRAIL_PAPER, Brush.PLAIN, 1.0, m.v.x < 0.0)
+		M_FIREWORK:
+			if m.t < CLIMB:
+				var u := m.t / CLIMB
+				_side_on(ci, a, 0, 0, p + Vector2(0.0, m.h * (1.0 - u) * (1.0 - u)) * s, r, m.col, m.flip)
+			else:
+				Brush.put(ci, a, 1 + _frame(BURST_T, m.t - CLIMB), 0, p, Vector2(cos(m.ang), sin(m.ang)), r, m.col, Brush.PLAIN, 1.0, m.flip)
+		M_WISP:
+			var y := -(20.0 + sin(m.t * 5.2 + m.r + float(m.hand)) * 4.0) * s
+			_side_on(ci, a, 4 if gone >= 0.0 else int(m.t / 0.1 + m.spin * 0.01) % 4, 0, p + Vector2(0.0, y), r * smoothstep(-0.04, 0.14, m.t), Pal.TRAIL_WISP, m.flip)
+		M_DUCK:
+			# a step every 7 px; every now and then one hops with its wings up. Standing it sits down
+			var f := int(m.spin / 7.0) & 1
+			if m.t < 0.14 or int(m.spin / 7.0) % 23 < 2:
+				f = 2
+			if gone >= 0.0:
+				f = 3 if gone < SIT else 4
+			_side_on(ci, a, f, 0, p, r, Pal.TRAIL_DUCK, m.flip)
 
 
 ## A crack from `a` to `b`, as heavy as it is long (within reason).
 static func _bolt(ci: CanvasItem, f: int, hand: int, a: Vector2, b: Vector2, flip: bool) -> void:
 	var w := a.distance_to(b) * 0.40
-	Brush.line(ci, _crack, f, hand, b if flip else a, a if flip else b, w, Pal.TRAIL_BOLT)
+	Brush.line(ci, _arts[M_CRACK], f, hand, b if flip else a, a if flip else b, w, Pal.TRAIL_BOLT)
 
 
 # --- the wardrobe's tile --------------------------------------------------------------------------------------------
@@ -519,22 +808,50 @@ static func icon(ci: CanvasItem, id_: StringName, r: Rect2, t: float) -> void:
 				_figure(ci, _js[i], at, Vector2(s, s), how, 0.60 - 0.28 * float(i), i + int(time * 2.0), 0.0)
 			ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			if how == RAINBOW:
-				Brush.put(ci, _fleck, 1 + int(time * 8.0) % 2, 1, c + Vector2(-0.35, -0.34) * u, Vector2(0.94, 0.34), u * 0.13, Pal.BODY_RAINBOW[(4 + int(time * 2.0)) % 5])
+				Brush.put(ci, _arts[M_FLECK], 1 + int(time * 8.0) % 2, 1, c + Vector2(-0.35, -0.34) * u, Vector2(0.94, 0.34), u * 0.13, Pal.BODY_RAINBOW[(4 + int(time * 2.0)) % 5])
 		PAW:
 			# up to the right: left, right, left
 			var d := Vector2(0.64, -0.77)
 			for i in 3:
 				var off := -0.07 if i % 2 == 0 else 0.07
-				Brush.put(ci, _paw, 1, i, c + (d * (float(i) - 1.0) * 0.33 + Vector2(0.77, 0.64) * off + Vector2(0.0, 0.03)) * u, d.rotated(-0.1 if i % 2 == 0 else 0.12), u * 0.21, Pal.TRAIL_PAW, Brush.PLAIN, 1.0, i % 2 == 1)
+				Brush.put(ci, _arts[M_PAW], 1, i, c + (d * (float(i) - 1.0) * 0.33 + Vector2(0.77, 0.64) * off + Vector2(0.0, 0.03)) * u, d.rotated(-0.1 if i % 2 == 0 else 0.12), u * 0.21, Pal.TRAIL_PAW, Brush.PLAIN, 1.0, i % 2 == 1)
 		LEAF:
 			var f := int(time / 0.16)
-			Brush.put(ci, _leaf, f % 6, 0, c + Vector2(0.10, -0.20) * u, Vector2(0.86, -0.5), u * 0.30, Pal.TRAIL_LEAF)
-			Brush.put(ci, _leaf, (f + 1) % 6, 1, c + Vector2(-0.23, 0.10) * u, Vector2(-0.45, -0.89), u * 0.22, Pal.TRAIL_LEAF)
-			Brush.put(ci, _leaf, (f + 5) % 6, 0, c + Vector2(0.20, 0.27) * u, Vector2(0.96, 0.28), u * 0.23, Pal.TRAIL_LEAF)
+			Brush.put(ci, _arts[M_LEAF], f % 6, 0, c + Vector2(0.10, -0.20) * u, Vector2(0.86, -0.5), u * 0.30, Pal.TRAIL_LEAF)
+			Brush.put(ci, _arts[M_LEAF], (f + 1) % 6, 1, c + Vector2(-0.23, 0.10) * u, Vector2(-0.45, -0.89), u * 0.22, Pal.TRAIL_LEAF)
+			Brush.put(ci, _arts[M_LEAF], (f + 5) % 6, 0, c + Vector2(0.20, 0.27) * u, Vector2(0.96, 0.28), u * 0.23, Pal.TRAIL_LEAF)
 		SPLASH:
 			# the crown stands longest: it is what the thing is known by
-			_side_on(ci, _splash, 1 if t < 0.0 else _frame(ICON_SPLASH_T, fposmod(time, 1.3)), 0, c + Vector2(0.0, 0.24) * u, u * 0.34, Pal.TRAIL_WATER, false)
+			_side_on(ci, _arts[M_SPLASH], 1 if t < 0.0 else _frame(ICON_SPLASH_T, fposmod(time, 1.3)), 0, c + Vector2(0.0, 0.24) * u, u * 0.34, Pal.TRAIL_WATER, false)
 		BOLT:
 			var k := int(time / 0.24)
 			_bolt(ci, k % 2, k, c + Vector2(-0.46, 0.20) * u, c + Vector2(0.42, -0.26) * u, false)
 			_bolt(ci, (k + 1) % 2, k + 1, c + Vector2(-0.30, 0.42) * u, c + Vector2(0.44, 0.16) * u, false)
+		BRUSH:
+			Brush.line(ci, _arts[M_SWIPE], int(time / 0.4) % 2, 0, c + Vector2(-0.46, 0.17) * u, c + Vector2(0.44, -0.15) * u, u * 0.34, Pal.TRAIL_BRUSH)
+		_:
+			for q: Array in ICON.get(how, []):
+				_icon_one(ci, q, c, u, time)
+
+
+## The tiles of all the others: [which drawing, how many of them take turns, hand, x, y (parts of the tile from its middle), turned by, radius
+## (part of the tile), colour].
+const ICON := {
+	DUST: [[M_DUST, 1, 0, 0.36, 0.30, 0.0, 0.62, Pal.TRAIL_DUST], [M_DUST, 1, 1, 0.0, 0.34, 0.0, 0.38, Pal.TRAIL_DUST]],
+	NOTE: [[M_NOTE, 2, 1, -0.16, 0.13, 0.0, 0.31, Pal.BODY_RAINBOW[1]], [M_NOTE, 2, 0, 0.27, -0.16, 0.0, 0.29, Pal.BODY_RAINBOW[2]]],
+	BUBBLE: [[M_BUBBLE, 3, 0, -0.13, 0.12, 0.0, 0.31, Pal.TRAIL_SOAP], [M_BUBBLE, 3, 0, 0.27, -0.10, 0.0, 0.18, Pal.TRAIL_SOAP], [M_BUBBLE, 3, 0, 0.0, -0.34, 0.0, 0.11, Pal.TRAIL_SOAP]],
+	HEART: [[M_HEART, 3, 0, -0.14, 0.13, 0.0, 0.33, Pal.TRAIL_HEART], [M_HEART, 3, 1, 0.25, -0.22, 0.0, 0.21, Pal.TRAIL_HEART]],
+	SNOW: [[M_SNOW, 1, 0, -0.12, 0.12, 0.2, 0.36, Pal.TRAIL_SNOW], [M_SNOW, 1, 1, 0.28, -0.25, 0.0, 0.22, Pal.TRAIL_SNOW]],
+	PETAL: [[M_PETAL, 5, 0, 0.12, -0.20, -0.6, 0.27, Pal.TRAIL_PETAL], [M_PETAL, 5, 0, -0.20, 0.10, 0.9, 0.24, Pal.TRAIL_PETAL], [M_PETAL, 5, 0, 0.22, 0.28, 0.1, 0.22, Pal.TRAIL_PETAL]],
+	CASH: [[M_BILL, 4, 1, 0.13, -0.21, -0.35, 0.30, Pal.TRAIL_CASH], [M_BILL, 4, 0, -0.13, 0.20, 0.25, 0.34, Pal.TRAIL_CASH]],
+	PLANE: [[M_PLANE, 3, 0, 0.02, -0.02, -0.35, 0.46, Pal.TRAIL_PAPER]],
+	WISP: [[M_WISP, 4, 0, 0.13, 0.17, 0.0, 0.38, Pal.TRAIL_WISP], [M_WISP, 4, 0, -0.32, 0.10, 0.0, 0.20, Pal.TRAIL_WISP]],
+	FIREWORK: [[M_FIREWORK, 1, 0, -0.06, -0.06, 0.0, 0.40, Pal.BODY_RAINBOW[2]], [M_FIREWORK, 1, 0, 0.30, 0.30, 0.5, 0.17, Pal.BODY_RAINBOW[0]]],
+	DUCK: [[M_DUCK, 2, 0, 0.18, 0.28, 0.0, 0.29, Pal.TRAIL_DUCK], [M_DUCK, 2, 0, -0.17, 0.31, 0.0, 0.19, Pal.TRAIL_DUCK], [M_DUCK, 2, 0, -0.39, 0.33, 0.0, 0.13, Pal.TRAIL_DUCK]],
+}
+
+static func _icon_one(ci: CanvasItem, q: Array, c: Vector2, u: float, time: float) -> void:
+	var f := int(time / 0.16) % int(q[1])
+	if q[0] == M_DUST or q[0] == M_FIREWORK:
+		f += 1 if q[0] == M_DUST else 2          # (the drawing it is known by)
+	Brush.put(ci, _arts[q[0]], f, q[2], c + Vector2(q[3], q[4]) * u, Vector2(cos(float(q[5])), sin(float(q[5]))), u * float(q[6]), q[7])

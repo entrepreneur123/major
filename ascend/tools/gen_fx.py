@@ -3,9 +3,9 @@
 
     tools/fx/base.py          the drawings every job shares                -> assets/fx/base.png + src/fx/base.gd
     tools/fx/toys.py          the playthings of the augments               -> assets/fx/toys.png + src/fx/toys.gd
-    tools/fx/cards.py         the scenes on the ordinary cards             -> assets/fx/cards.png + src/fx/cards.gd
-    tools/fx/foes/f_*.py      every enemy, and what it throws; with them tools/fx/skins.py, what the hero leaves behind
-                              as he walks                                -> assets/fx/foes.png + src/fx/foes.gd
+    tools/fx/cards.py         the scenes on the ordinary cards; with them tools/fx/skins.py, what the hero leaves behind
+                              as he walks (every hero's books have it)   -> assets/fx/cards.png + src/fx/cards.gd
+    tools/fx/foes/f_*.py      every enemy, and what it throws              -> assets/fx/foes.png + src/fx/foes.gd
     tools/fx/jobs/<job>.py    what only this job draws (its hit, its blade) -> assets/fx/<job>.png + src/fx/<job>.gd
     tools/fx/kit/k_<job>.py   the pictures on its buttons and its cards       -> the same book
 
@@ -56,7 +56,7 @@ detect_3d/compress_to=0
 def book_of(name):
     """All drawings of a book: a job's effects and, if it has them, the pictures of its buttons and cards."""
     if name == "foes":
-        book = dict(importlib.import_module("skins").BOOK)
+        book = {}
         for f in sorted(os.listdir(os.path.join(HERE, "fx", "foes"))):
             if f.startswith("f_") and f.endswith(".py"):
                 m = importlib.import_module(f[:-3])
@@ -65,6 +65,8 @@ def book_of(name):
                     book[a] = tuple(row) + (getattr(m, "K", 0.64),)
         return book
     book = dict(importlib.import_module(name).BOOK)
+    if name == "cards":
+        book.update({"t_" + a: row for a, row in importlib.import_module("skins").BOOK.items()})
     if os.path.exists(os.path.join(HERE, "fx", "kit", "k_%s.py" % name)):
         kit = importlib.import_module("k_" + name).BOOK
         both = set(book) & set(kit)
@@ -134,7 +136,7 @@ def build(name):
     imp = png + ".import"
     if not os.path.exists(imp):
         open(imp, "w").write(IMPORT % name)
-    src = "tools/fx/foes/f_*.py and tools/fx/skins.py" if name == "foes" else " and ".join("tools/fx/%s.py" % s for s in ([name] if name in SHARED else ["jobs/" + name, "kit/k_" + name]) if os.path.exists(os.path.join(ROOT, "tools", "fx", s + ".py")))
+    src = "tools/fx/foes/f_*.py" if name == "foes" else "tools/fx/cards.py and tools/fx/skins.py" if name == "cards" else " and ".join("tools/fx/%s.py" % s for s in ([name] if name in SHARED else ["jobs/" + name, "kit/k_" + name]) if os.path.exists(os.path.join(ROOT, "tools", "fx", s + ".py")))
     L = ["# made by tools/gen_fx.py from %s: do not edit" % src,
          "# art: frames, hands, then u0 v0 u1 v1 (in the picture) x0 y0 x1 y1 (round the spot, 1 = the radius) per drawing",
          "const ART := {"]

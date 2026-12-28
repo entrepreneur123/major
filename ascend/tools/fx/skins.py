@@ -1,6 +1,7 @@
 """WHAT HE LEAVES BEHIND AS HE WALKS (the skins of that place, src/game/walk_trail.gd): a cat's paw, leaves, the splash of a
-puddle, electric cracks, and the flecks a copy of him goes out in. They are seen about 20 px across, so each one is a silhouette
-first: few parts, a heavy line, one colour, and nothing that would close up when it is that small."""
+puddle, electric cracks, notes, hearts, ducklings ..., the flecks a copy of him goes out in; and the tongue of fire of the body and
+the shoes that burn (skin_body.gd, skin_shoes.gd). They are seen about 20 px across, so each one is a silhouette first: few parts, a
+heavy line, one colour, and nothing that would close up when it is that small."""
 from brush import *
 from base import small
 from water import Water, soft
@@ -351,12 +352,415 @@ def fleck(f, v):
     return p
 
 
-BOOK = {                                             # name: (drawing, frames, hands, strip?)
-    "paw": (lambda f, v: small(paw(f, v), .85), 4, 3, False),
-    "leaf": (leaf, 6, 2, False),
-    "leafend": (lambda f, v: small(leaf_end(f, v), .85), 3, 2, False),
-    "splash": (splash, 5, 2, False),
-    "crack": (crack, 3, 4, True),
-    "fork": (lambda f, v: small(fork(f, v), .85), 2, 3, False),
+# --- dust ---------------------------------------------------------------------------------------------------------
+
+def dust(f, v):
+    """Kicked up behind his heel (he goes to +x, the floor is the spot's own height): a low burst · the cloud · it lifts off, torn
+    in two · a last flat wisp of each."""
+    p = Page(260, 200, (1003, 1011)[v] + f, (170, 160))
+    x0, y0 = p.c
+    if f == 0:
+        inked(p, [soft([(x0 + x, y0 + y) for x, y in ((6, 2), (-4, -16), (-24, -20), (-34, -38), (-50, -22), (-78, -26), (-66, -8), (-88, 2), (-40, 6))])], COL, 8, tip=(x0 + 6, y0 + 2))
+    elif f == 1:
+        p.cloud((x0 - 52, y0 - 36), 50, 6, COL, 7.5, .76)
+    elif f == 2:
+        p.cloud((x0 - 96, y0 - 36 - 12 * v), 27, 5, COL, 7, .72, False)
+        p.cloud((x0 - 40, y0 - 52 + 12 * v), 37, 5, COL, 7, .72)
+    else:
+        for x, y, w, h in ((-46, -66, 25, 8), (-108, -52, 15, 6)):
+            o = soft([(x0 + x + a * w, y0 + y - 8 * v + b * h) for a, b in ((1, .1), (.66, -.7), (.16, -.62), (-.2, -1), (-.74, -.62), (-1, .16), (-.6, .8), (-.1, .42), (.5, .86))])
+            inked(p, [o], WHT, 7.5)
+    return p
+
+
+# --- notes --------------------------------------------------------------------------------------------------------
+
+def note(f, v):
+    """A note that hums its way up: leaning left · leaning right · it goes off, three ticks round nothing. Three of them: one
+    with a flag, a pair under a beam, one with two flags."""
+    p = Page(230, 230, 1040 + 10 * v + f)
+    cx, cy = p.c
+    if f == 2:
+        for a, r0, r1 in ((-2.2, 26, 62), (-.7, 30, 72), (.6, 26, 58), (2.5, 28, 66)):
+            p.dash(a + .2 * v, r0, r1, 20, INK, head=.3, tail=.7)
+            p.dash(a + .2 * v, r0 + 6, r1 - 8, 9, COL, head=.3, tail=.7)
+        return p
+    t = (-.2, .16)[f]
+    ca, sa = math.cos(t), math.sin(t)
+    at = lambda x, y: (cx + x * ca - y * sa, cy + x * sa + y * ca)
+
+    def head(x, y):
+        a = np.linspace(0, TAU, 26, endpoint=False)
+        return [at(x + math.cos(u) * 27 * .92 - math.sin(u) * 19 * -.38, y + math.cos(u) * 27 * -.38 + math.sin(u) * 19 * .92) for u in a]
+    lw = 9.5
+    if v == 1:
+        parts = [head(-50, 48), head(38, 36), [at(x, y) for x, y in ((-38, 46), (-26, 46), (-26, -46), (-38, -46))], [at(x, y) for x, y in ((50, 34), (62, 34), (62, -58), (50, -58))],
+                 [at(x, y) for x, y in ((-38, -62), (12, -68), (62, -76), (62, -46), (12, -38), (-38, -32))]]
+    else:
+        parts = [head(-26, 52), [at(x, y) for x, y in ((-14, 50), (-1, 50), (-1, -76), (-14, -76))]]
+        for q in range(1 if v == 0 else 2):
+            d = 30 * q
+            parts.append(soft([at(x, y + d) for x, y in ((-10, -78), (4, -62), (30, -46), (44, -22), (36, 2), (30, -14), (10, -34), (-10, -40))]))
+    inked(p, parts, COL, lw)
+    hx, hy = (-50, 48) if v == 1 else (-26, 52)
+    p.stroke([at(hx - 14, hy + 2), at(hx - 6, hy - 8), at(hx + 6, hy - 10)], 7, WHT, .4, .5, .03, n=30)
+    return p
+
+
+# --- soap ---------------------------------------------------------------------------------------------------------
+
+def bubble(f, v):
+    """A soap bubble: it wobbles wide · round · tall · it bursts, bits of its skin where it stood · drops."""
+    p = Page(230, 230, 1080 + 10 * v + f)
+    c = p.c
+    if f < 3:
+        sx, sy = ((1.1, .92), (1, 1), (.93, 1.08))[f]
+        o = lambda k, dx=0.0, dy=0.0: [(c[0] + dx + math.cos(a) * 84 * k * sx, c[1] + dy + math.sin(a) * 84 * k * sy) for a in np.linspace(0, TAU, 64, endpoint=False)]
+        p.poly(o(1.06, 1.5, 2.5), INK)
+        p.poly(o(1.03), INK)
+        p.poly(o(.93), COL)
+        p.poly(o(.76, 7, -8), WHT)
+        # the window that is mirrored in it, and the light that comes round from below
+        p.stroke([(c[0] - 46 * sx, c[1] - 8 * sy), (c[0] - 40 * sx, c[1] - 34 * sy), (c[0] - 16 * sx, c[1] - 50 * sy)], 17, COL, .3, .4, .02, n=40)
+        p.blot((c[0] - 50 * sx, c[1] + 14 * sy), 7, COL, .05)
+    else:
+        n = 7 if f == 3 else 5
+        for i in range(n):
+            a = TAU * (i + .3 * v) / n + p.rng.uniform(-.15, .15)
+            if f == 3:
+                p.stroke(ring_pts(c, 86, math.degrees(a) - 15, math.degrees(a) + 13, n=5), 15, INK, .4, .5, .04, n=30)
+                p.stroke(ring_pts(c, 86, math.degrees(a) - 10, math.degrees(a) + 8, n=5), 6, COL, .4, .5, .04, n=30)
+            else:
+                p.blot(polar(c, a, 96), 9 if i % 2 else 6, INK, .08)
+    return p
+
+
+# --- hearts -------------------------------------------------------------------------------------------------------
+
+HEART = ((0, 74), (-34, 44), (-74, 8), (-80, -34), (-50, -66), (-16, -56), (0, -30), (16, -56), (50, -66), (80, -34), (74, 8), (34, 44))
+
+
+def heart_pts(c, k, t=0.0, sx=1.0, sy=1.0):
+    ca, sa = math.cos(t), math.sin(t)
+    o = curve(list(HEART) + [HEART[0]], 90)
+    # the notch and the point stay sharp: each half by itself
+    L = curve([HEART[0]] + list(HEART[1:6]) + [HEART[6]], 50)
+    R = curve([HEART[6]] + list(HEART[7:]) + [HEART[0]], 50)
+    o = np.vstack([L, R[1:-1]])
+    return [(c[0] + (x * sx * ca - y * sy * sa) * k, c[1] + (x * sx * sa + y * sy * ca) * k) for x, y in o]
+
+
+def heart(f, v):
+    """A heart that beats on its way up: drawn in · blown up · between the two · it breaks in half."""
+    p = Page(230, 230, 1110 + 10 * v + f)
+    c = p.c
+    t = (-.16, .2)[v]
+    if f < 3:
+        k, sx, sy = ((.84, .94, 1.06), (1.06, 1.04, .97), (.95, 1, 1))[f]
+        inked(p, [heart_pts(c, k, t, sx, sy)], COL, 10, tip=heart_pts(c, k, t, sx, sy)[0])
+        q = [(-50, -8), (-52, -32), (-34, -46)]
+        ca, sa = math.cos(t), math.sin(t)
+        p.stroke([(c[0] + (x * ca - y * sa) * k, c[1] + (x * sa + y * ca) * k) for x, y in q], 15, WHT, .4, .5, .02, n=40)
+        return p
+    crack = [(0, -30), (-13, -10), (9, 8), (-9, 30), (3, 48), (0, 74)]
+    L = [tuple(q) for q in curve([HEART[0]] + list(HEART[1:6]) + [HEART[6]], 40)]
+    R = [tuple(q) for q in curve([HEART[6]] + list(HEART[7:]) + [HEART[0]], 40)]
+    for half, dx, a in ((L[:-1] + crack[:-1], -17, -.24), (R + crack[::-1][1:-1], 17, .24)):
+        ca, sa = math.cos(t + a), math.sin(t + a)
+        inked(p, [[(c[0] + dx + (x * ca - y * sa) * .8, c[1] + (x * sa + y * ca) * .8) for x, y in half]], COL, 9)
+    return p
+
+
+# --- petals -------------------------------------------------------------------------------------------------------
+
+def petal(f, v):
+    """One petal over and over: flat to us, a notch in its tip and a pale foot · it tips, the far half in shade · its edge, a
+    bent sliver · its pale back · its edge again, bowed the other way."""
+    p = Page(230, 200, 1140 + 10 * v + f)
+    cx, cy = p.c
+    at = lambda x, y: (cx + x, cy + y)
+    P = lambda k, bend=0.0: soft([at(x, y * k + bend * math.cos(x / 60)) for x, y in ((-86, 0), (-52, -26), (0, -52), (48, -50), (84, -24), (66, -4), (86, 20), (46, 48), (-4, 48), (-54, 24))])
+    if f in (0, 1, 3):
+        k = (1, .66, .84)[(0, 1, 3).index(f)]
+        inked(p, [P(k, (0, -10, 8)[(0, 1, 3).index(f)])], COL if f != 3 else WHT, 10)
+        if f == 1:
+            p.poly(soft([at(x, y * k - 8) for x, y in ((-70, 6), (-10, 6), (58, 4), (76, 20), (42, 42), (-4, 42), (-50, 22))]), WHT)
+        elif f == 0:
+            p.stroke([at(-76, 0), at(-46, 0), at(-8, -4)], 22, WHT, press=[(0, .5), (.4, 1), (1, .1)], rough=.04, n=40)
+            for a, b in (((-30, -10), (30, -26)), ((-26, 8), (36, 20))):
+                p.stroke([at(*a), at((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 2), at(*b)], 6, WHT, .3, .7, .03, n=30)
+        else:
+            p.stroke([at(-72, 4), at(-20, 8), at(34, 2)], 9, COL, press=[(0, 1), (1, .1)], rough=.04, n=40)
+    else:
+        s = 1 if f == 2 else -1
+        q = [at(-84, 22 * s), at(-34, -8 * s), at(20, -14 * s), at(82, 20 * s)]
+        inked(p, [ribbon(q, 30, [(0, .1), (.35, .8), (.65, 1), (1, .35)])], COL, 9, tip=q[0])
+    return p
+
+
+# --- snow ---------------------------------------------------------------------------------------------------------
+
+SNOW = (       # one arm out of the middle: strokes (from, to) in polar steps along and beside the arm, then whether its heart is closed
+    (((0, 0), (84, 0)), ((44, 0), (66, 24)), ((44, 0), (66, -24))),
+    (((0, 0), (78, 0)), ((30, 0), (48, 20)), ((30, 0), (48, -20)), ((58, 0), (76, 17)), ((58, 0), (76, -17))),
+    (((0, 0), (70, 0)), ((40, 17), (40, -17)), ((66, 9), (66, -9))),
+)
+
+
+def snow(f, v):
+    """A crystal, no two of the three alike: sharp · turned a little, its arms shorter · melting, only what is left of the arms."""
+    p = Page(220, 220, 1170 + 10 * v + f)
+    c = p.c
+    rot, k = ((.1, 1.0), (.3, .9), (.42, .8))[f]
+    L = []
+    for i in range(6):
+        a = rot + TAU * i / 6
+        ca, sa = math.cos(a), math.sin(a)
+        for (x0, y0), (x1, y1) in SNOW[v]:
+            if f == 2:
+                if (i + v) % 2 or y0 != y1 or x0:
+                    continue
+                x0, x1 = 40, 66
+            L.append([(c[0] + (x * ca - y * sa) * k, c[1] + (x * sa + y * ca) * k) for x, y in ((x0, y0), ((x0 + x1) / 2, (y0 + y1) / 2), (x1, y1))])
+    for w, col, off in ((23, INK, (2, 3)), (23, INK, (0, 0)), (10.5, COL, (0, 0))):
+        for q in L:
+            p.stroke([(x + off[0], y + off[1]) for x, y in q], w, col, press=[(0, .9), (1, .9)], rough=.02, n=24)
+            for x, y in (q[0], q[-1]):
+                p.blot((x + off[0], y + off[1]), w * .45, col, .03)
+    if f < 2:
+        p.blot(c, 12, WHT, .04)
+    return p
+
+
+# --- the brush ----------------------------------------------------------------------------------------------------
+
+def swipe(f, v):
+    """One pull of a wide brush along his way (a strip, its head is where he is): wet and full · the hairs show, the end is torn ·
+    only what soaked in: three lanes with gaps."""
+    p = Page(330, 110, 1200 + 10 * v + f, (165, 55), 50)
+    y = 55
+    s = 1 if v == 0 else -1
+    if f < 2:
+        q = [(10, y + 5 * s), (90, y - 4 * s), (200, y + 3 * s), (320, y - 2 * s)]
+        p.stroke(q, (78, 70)[f], COL, press=[(0, .42), (.14, .8), (.5, 1), (.86, .96), (1, .66)] if f == 0 else [(0, .3), (.2, .7), (.6, .95), (1, .6)], rough=.05, n=120)
+        # hairs that ran dry, from the tail on; a wet edge below
+        for i in range((5, 11)[f]):
+            z = p.rng.uniform(-28, 28)
+            a, b = p.rng.uniform(14, 90), p.rng.uniform(100, (170, 290)[f])
+            p.stroke([(a, y + z), ((a + b) / 2, y + z * 1.03 - 2 * s), (b, y + z)], p.rng.uniform(3, 6.5), OFF, .3, .7, .1, n=40)
+        p.stroke([(60, y + 27), (170, y + 32), (300, y + 26)], (9, 6)[f], INK, .3, .5, .06, n=60)
+        for x, z, r in ((22, -26, 5), (44, 34, 4)):
+            p.blot((x, y + z * s), r, COL, .1)
+    else:
+        for z, a, b, w in ((-22, 60, 180, 13), (-20, 210, 300, 11), (2, 24, 120, 9), (4, 150, 312, 15), (25, 80, 160, 9), (24, 200, 270, 11)):
+            p.stroke([(a, y + z * s), ((a + b) / 2, y + z * s - 3), (b, y + z * s)], w, COL, .3, .6, .08, n=40)
+    return p
+
+
+# --- paper --------------------------------------------------------------------------------------------------------
+
+def plane(f, v):
+    """A paper plane from the side, nose to +x: level · the nose up · the nose down · it has landed on its nose, crumpled."""
+    p = Page(260, 190, 1230 + 10 * v + f)
+    cx, cy = p.c
+    t = (0, -.26, .3, .5)[f]
+    ca, sa = math.cos(t), math.sin(t)
+    at = lambda x, y: (cx + x * ca - y * sa, cy + x * sa + y * ca)
+    lw = 9
+    nose = at(98, 6) if f < 3 else at(70, 14)
+    if f < 3:
+        # the keel hangs under the wings; the far wing first
+        inked(p, [[nose, at(-70, -52), at(-30, 2)]], WHT, lw, tip=nose)
+        inked(p, [[nose, at(-46, 8), at(-34, 46), at(-6, 26)]], COL, lw, tip=nose)
+        inked(p, [[nose, at(-92, -22), at(-44, 10)]], WHT, lw, tip=nose)
+        p.stroke([at(-40, 6), at(20, 5), at(76, 5)], 5, INK, .2, .7, .03, n=40)
+    else:
+        inked(p, [[nose, at(26, 6), at(-72, -50), at(-40, 0)]], WHT, lw, tip=at(-72, -50))
+        inked(p, [[nose, at(30, 14), at(-50, 14), at(-34, 44), at(8, 34)]], COL, lw)
+        inked(p, [[nose, at(34, -2), at(20, 12), at(-92, -14), at(-44, 16), at(20, 24)]], WHT, lw, tip=at(-92, -14))
+    return p
+
+
+def bill(f, v):
+    """A bank note in the air: flat, bent like a sail, its ring and its two corners · it tips · its edge, an S · its plain back."""
+    p = Page(250, 200, 1260 + 10 * v + f)
+    cx, cy = p.c
+    s = 1 if v == 0 else -1
+
+    def sheet(h, bow, k=1.0, x=88):
+        n = 24
+        u = np.linspace(-1, 1, n)
+        b = bow * np.sin(u * math.pi * .9) * s
+        top = np.c_[cx + u * x, cy - h + b]
+        bot = np.c_[cx + u * x * k, cy + h + b]
+        return top, bot
+    if f == 2:
+        q = [(cx - 90, cy + 20 * s), (cx - 40, cy - 16 * s), (cx + 36, cy + 14 * s), (cx + 90, cy - 20 * s)]
+        inked(p, [ribbon(q, 17, [(0, .8), (.5, 1), (1, .8)])], COL, 9)
+        return p
+    h, bow, k = ((42, 13, .96), (26, -15, .86), (36, -10, 1.04))[(0, 1, 3).index(f)]
+    a, b = sheet(h, bow, k)
+    inked(p, [np.vstack([a, b[::-1]])], COL, 9.5)
+    if f == 3:
+        return p
+    e = h * .74
+    mid = lambda u, z: (cx + u * 88, cy + z + bow * math.sin(u * math.pi * .9) * s)
+    p.poly([mid(math.cos(q) * .3, math.sin(q) * e * .84) for q in np.linspace(0, TAU, 30, endpoint=False)], WHT)
+    p.stroke([mid(0, -e * .4), mid(0, 0), mid(0, e * .4)], 10, INK, .3, .3, .02, n=20)
+    for u in (-.72, .72):
+        p.poly([mid(u - .09, -e * .5), mid(u + .09, -e * .5), mid(u + .09, e * .5), mid(u - .09, e * .5)], WHT)
+    return p
+
+
+# --- fire that is not hot --------------------------------------------------------------------------------------------
+
+LICK = (       # the edge of a tongue of fire from its foot up and down again; its foot is at (0, 0), up is up
+    ((-26, 2), (-34, -26), (-22, -50), (-30, -78), (-8, -112), (-6, -84), (14, -66), (20, -40), (34, -52), (32, -18), (20, 4)),
+    ((-24, 4), (-30, -22), (-38, -48), (-18, -62), (-14, -98), (10, -124), (4, -92), (24, -70), (18, -44), (32, -20), (22, 4)),
+    ((-22, 4), (-34, -30), (-26, -44), (-34, -66), (-10, -80), (2, -106), (14, -76), (32, -82), (24, -50), (34, -24), (22, 2)),
+    ((-24, 2), (-28, -30), (-14, -54), (-24, -74), (0, -118), (0, -88), (22, -74), (14, -50), (30, -36), (30, -16), (20, 4)),
+)
+
+
+def lick(f, v):
+    """A tongue of fire that stands on a spot (up is up): four that follow each other, the tip never where it was."""
+    p = Page(180, 200, 1290 + f, (90, 160))
+    cx, cy = p.c
+    P = LICK[f]
+    o = soft([(cx + x, cy + y) for x, y in P], 160)
+    top = min(o, key=lambda q: q[1])
+    inked(p, [o], COL, 8, tip=tuple(top))
+    p.poly(soft([(cx + x * .5 + 1, cy + y * .52 - 4) for x, y in P]), WHT)
+    return p
+
+
+def wisp(f, v):
+    """A ghost light that comes along behind him, with a face (he goes to +x): four drawings of its fire, on the third it blinks ·
+    it goes out: a ring of smoke and two sparks."""
+    p = Page(230, 250, 1300 + 10 * v + f, (115, 150))
+    cx, cy = p.c
+    if f == 4:
+        p.stroke(ring_pts((cx, cy - 10), 44, 200, 500, .8), 17, INK, .3, .6, .05, n=70)
+        p.stroke(ring_pts((cx, cy - 10), 44, 215, 480, .8), 6, COL, .3, .6, .05, n=70)
+        for x, y, r in ((-30, -70, 9), (26, -86, 7)):
+            p.blot((cx + x, cy + y), r, INK, .1)
+        return p
+    a, b = ((-22, -8), (-34, 4), (-18, 6), (-40, -6))[f]
+    o = soft([(cx + x, cy + y) for x, y in ((0, 58), (44, 44), (62, 6), (50, -34), (26, -52), (14, -78 + b), (-24 + a * .4, -112 + b), (-20 + a * .2, -82), (-46 + a * .5, -74 + b), (-48, -40), (-62, -2), (-46, 42))], 170)
+    inked(p, [o], COL, 10.5, tip=(cx - 24 + a * .4, cy - 112 + b))
+    p.poly(soft([(cx + x, cy + y) for x, y in ((2, 46), (36, 34), (48, 6), (36, -26), (4, -40), (-28, -26), (-42, 4), (-30, 34))]), WHT)
+    if f == 2:
+        for x in (8, 32):
+            p.stroke([(cx + x - 9, cy + 2), (cx + x, cy + 6), (cx + x + 9, cy + 2)], 7, INK, .3, .3, .02, n=20)
+    else:
+        for x in (8, 32):
+            p.blot((cx + x, cy), 7.5, INK, .03, 1.35)
+    p.stroke([(cx + 13, cy + 22), (cx + 21, cy + 27), (cx + 29, cy + 21)], 6, INK, .3, .3, .02, n=20)
+    return p
+
+
+# --- ducklings --------------------------------------------------------------------------------------------------------
+
+def duck(f, v):
+    """A duckling on its way (to +x, its feet on the spot): left foot, right foot, each with a wobble and the wing up or down ·
+    a little hop, the beak open · it sits down and tucks in · gone: three feathers."""
+    p = Page(280, 270, 1330 + 10 * v + f, (126, 238))
+    cx, cy = p.c
+    if f == 4:
+        for x, y, a in ((-40, -40, .5), (10, -84, -.6), (46, -34, 1.9)):
+            q = [polar((cx + x, cy + y), a + math.pi, 20), (cx + x, cy + y - 5), polar((cx + x, cy + y), a, 22)]
+            inked(p, [ribbon(q, 20, [(0, .2), (.5, 1), (1, .1)])], COL, 7)
+        return p
+    t, up, dy = ((-.08, 0, 0), (.09, 0, -4), (0, 1, -26), (.02, 0, 30))[f]
+    ca, sa = math.cos(t), math.sin(t)
+    at = lambda x, y: (cx + x * ca - (y - 14) * sa, cy + dy + x * sa + (y - 14) * ca)
+    lw = 10
+    # feet (ink: there is no orange in this game's hero)
+    if f < 3:
+        for x, fx, fy in ((-14, (-34, -2, -26)[f], (0, -12, 4)[f]), (12, (22, 4, 24)[f], (-12, 0, 8)[f])):
+            p.stroke([at(x, -34), (cx + fx - 4, cy + dy + fy - 14), (cx + fx, cy + dy + fy)], 9, INK, press=[(0, 1), (1, 1)], rough=.02, n=20)
+            p.stroke([(cx + fx - 6, cy + dy + fy), (cx + fx + 8, cy + dy + fy), (cx + fx + 22, cy + dy + fy + 1)], 10, INK, press=[(0, .8), (1, .8)], rough=.02, n=20)
+    body = soft([at(x, y) for x, y in ((-86, -86), (-66, -72), (-30, -84), (10, -86), (44, -66), (46, -38), (14, -22), (-34, -24), (-66, -46))])
+    head = soft([at(x, y) for x, y in ((44, -164), (74, -148), (80, -118), (62, -92), (32, -86), (8, -102), (4, -134), (20, -158))])
+    inked(p, [body, head], COL, lw)
+    # the beak, white
+    if f == 2:
+        inked(p, [soft([at(76, -136), at(100, -146), at(116, -138), at(98, -126), at(78, -122)])], WHT, 8)
+        inked(p, [soft([at(76, -116), at(94, -114), at(104, -106), at(88, -102), at(72, -106)])], WHT, 8)
+    else:
+        inked(p, [soft([at(76, -130), at(98, -128), at(118, -118), at(100, -108), at(74, -110)])], WHT, 8)
+    # the tuft, the eye, the wing
+    p.stroke([at(34, -160), at(26, -176), at(12, -182)], 8, INK, .2, .6, .03, n=24)
+    if f == 3:
+        p.stroke([at(44, -124), at(52, -119), at(60, -125)], 7, INK, .3, .3, .02, n=20)
+    else:
+        p.blot(at(52, -128), 8, INK, .03, 1.2)
+    w = ((-44, -62), (-16, -72), (16, -58), (-6, -42), (-34, -42)) if not up else ((-6, -58), (-40, -92), (-60, -124), (-24, -112), (12, -76))
+    inked(p, [soft([at(x, y) for x, y in w])], WHT if up else COL, 7)
+    return p
+
+
+# --- fireworks ----------------------------------------------------------------------------------------------------------
+
+def firework(f, v):
+    """It climbs, a streak with a fat head · it goes off: a small hard star · it opens: arms, no two as long, a drop at each end ·
+    only the drops, further out, falling · the last of them go out."""
+    p = Page(300, 300, 1360 + 10 * v + f)
+    c = p.c
+    n = 9
+    R = np.random.default_rng(77 + v)
+    A = [TAU * (i + R.uniform(-.2, .2)) / n - .3 for i in range(n)]
+    L = [R.uniform(.78, 1.12) for _ in range(n)]
+    if f == 0:
+        p.stroke([(c[0] - 4, c[1] + 120), (c[0] + 5, c[1] + 60), (c[0], c[1] + 6)], 27, INK, press=[(0, .1), (.7, .6), (1, 1)], rough=.05, n=60)
+        p.stroke([(c[0] - 1, c[1] + 84), (c[0] + 4, c[1] + 50), (c[0], c[1] + 7)], 13, COL, press=[(0, .1), (.7, .6), (1, 1)], rough=.05, n=60)
+        p.blot(c, 15, INK, .05)
+        p.blot(c, 8, WHT, .05)
+    elif f == 1:
+        p.flare(c, 74, n, COL, .46, 9, INK, 0, .2, .2)
+        p.blot(c, 24, WHT, .1)
+    elif f == 2:
+        for w, col, g in ((25, INK, 0), (12, COL, 6)):
+            for a, l in zip(A, L):
+                r0, r1 = 34 + g, 104 * l - g * .4
+                p.stroke([polar(c, a, r0), polar(c, a, (r0 + r1) / 2), (polar(c, a, r1)[0], polar(c, a, r1)[1] + 5)], w, col, press=[(0, .15), (.6, .55), (.9, 1), (1, .9)], rough=.03, n=36)
+        for i, a in enumerate(A):
+            if i % 2 == 0:
+                q = polar(c, a, 104 * L[i] - 9)
+                p.blot((q[0], q[1] + 4), 4.6, WHT, .04)
+        p.flare(c, 26, 5, WHT, .5, 6, INK)
+    else:
+        for i, (a, l) in enumerate(zip(A, L)):
+            if f == 4 and i % 2:
+                continue
+            # it falls: the tail points back up along the way it came
+            x, y = polar(c, a, (112, 118)[f - 3] * l)
+            y += (12, 26)[f - 3]
+            to = math.atan2(math.sin(a) + (.5, 1.1)[f - 3], math.cos(a))
+            ln, w = ((40, 17), (22, 12))[f - 3]
+            p.drop((x, y), to, ln * l, w, COL if i % 3 else WHT, INK, 6)
+    return p
+
+
+BOOK = {                                             # name: (drawing, frames, hands, strip?). In the picture of the cards each is called t_<name>
+    "paw": (lambda f, v: small(paw(f, v), .75), 4, 3, False),
+    "leaf": (lambda f, v: small(leaf(f, v), .8), 6, 2, False),
+    "leafend": (lambda f, v: small(leaf_end(f, v), .75), 3, 2, False),
+    "splash": (lambda f, v: small(splash(f, v), .8), 5, 2, False),
+    "crack": (lambda f, v: small(crack(f, v), .8), 3, 4, True),
+    "fork": (lambda f, v: small(fork(f, v), .75), 2, 3, False),
     "fleck": (lambda f, v: small(fleck(f, v), .7), 4, 2, False),
+    "dust": (lambda f, v: small(dust(f, v), .68), 4, 2, False),
+    "note": (lambda f, v: small(note(f, v), .68), 3, 3, False),
+    "bubble": (lambda f, v: small(bubble(f, v), .68), 5, 1, False),
+    "heart": (lambda f, v: small(heart(f, v), .68), 4, 2, False),
+    "petal": (lambda f, v: small(petal(f, v), .66), 5, 1, False),
+    "snow": (lambda f, v: small(snow(f, v), .68), 3, 3, False),
+    "swipe": (lambda f, v: small(swipe(f, v), .8), 3, 2, True),
+    "plane": (lambda f, v: small(plane(f, v), .68), 4, 1, False),
+    "bill": (lambda f, v: small(bill(f, v), .66), 4, 2, False),
+    "lick": (lambda f, v: small(lick(f, v), .68), 4, 1, False),
+    "wisp": (lambda f, v: small(wisp(f, v), .68), 5, 1, False),
+    "duck": (lambda f, v: small(duck(f, v), .68), 5, 1, False),
+    "firework": (lambda f, v: small(firework(f, v), .66), 5, 1, False),
 }
