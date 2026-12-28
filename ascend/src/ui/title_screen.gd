@@ -502,6 +502,9 @@ func _choose(n: int) -> void:
 func _enter(mode: StringName) -> void:
 	_mode = mode
 	_mode_t = t
+	_hero.covered = mode != &"home"
+	if mode == &"settings":
+		AppInfo.ahead()
 	_sync()
 	layout()
 	touch_anim(0.3)

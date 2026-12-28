@@ -7,10 +7,13 @@ class_name Arena
 ##   assets/arena/ground<n>.png   the pieces of its rim
 ##
 ## MEMORY: a scene is 12 MB on the card, a rim 4. Each is read by another thread when it is wanted and let go when it is not: the
-## home screen holds one scene (two while one turns into the other), a fight one rim.
+## home screen holds one scene (two while one turns into the other), a fight one rim. The pages that are opened from the home screen
+## come back to it, so the scene waits for that (_last) until a run begins: read anew, every way back stood still for it.
 
 const HOME := "res://assets/arena/home%d.png"
 const GROUND := "res://assets/arena/ground%d.png"
+
+static var _last: Texture2D = null       # the scene of the home screen while another page is up
 
 
 ## Which scene stands for land `n`.
@@ -176,6 +179,7 @@ void fragment() {
 		material = _mat
 
 	func _exit_tree() -> void:
+		Arena._last = _pic.tex if G.world.ground.land == 0 else null      # (a run began: nobody comes back for it soon)
 		_pic.drop()
 
 	## `now`: there is nothing to see yet, so nothing has to turn into it.
@@ -195,6 +199,7 @@ void fragment() {
 			_pic.want(path, now)
 		if now:
 			_was = null
+		Arena._last = null                   # (the engine hands out a picture that is still held: it is ours by now, or not wanted)
 		queue_redraw()
 
 	func put(at: Vector2, large: float) -> void:

@@ -174,7 +174,6 @@ func playing() -> bool:
 # --- screens -----------------------------------------------------------------------------------------------
 
 func show_screen(s: UiScreen) -> void:
-	_rests = false                       # (who opens a page over the home page has said already whether the world stands)
 	close_screen()
 	screen = s
 	if G.dir != null and G.dir.phase == Director.Phase.AUGMENT:
@@ -191,8 +190,6 @@ func show_screen(s: UiScreen) -> void:
 
 
 func close_screen() -> void:
-	if _rests:
-		G.world.paused = false
 	_rests = false
 	_at_home = false
 	_then = Callable()
@@ -223,10 +220,11 @@ func open_title() -> void:
 	if s == null:
 		start_game()
 		return
-	G.world.paused = false               # the codex and the wardrobe rest the world while they are up
-	# the title sits on the empty court with the chosen character idling: make sure the world is that
+	# the world behind it is the empty court with the chosen character. It is covered whole (the hero one sees is HomeHero), so it
+	# stands: a fight nobody sees must not keep the phone working. Whoever starts a run wakes it (Director._reset)
 	if G.dir != null and (G.dir.phase != Director.Phase.IDLE or G.player == null or G.player.job == null or G.player.job.id != Chars.chosen()):
 		G.dir.to_title()
+	G.world.paused = true
 	if not Save.has_run() and not Save.saved().is_empty():
 		Save.use_slot(Save.saved()[0])   # (the run that was played is over: the page speaks of the next one that waits)
 	_show_play_ui(false)
@@ -238,10 +236,12 @@ func open_title() -> void:
 	if Save.has_run():
 		_home_land = int(Save.run.get("land", 1))
 		_home_form = Formations.stage(maxi(int(Save.run.get("stage", 1)), int(Save.run.get("from", 1))), _home_land)
+	if not Save.stored:
+		Save.flush()                     # (what a run brought found no room: he may have made some)
 	if Save.run_lost:
 		Save.run_lost = false
 		s.call("say", RUN_LOST)
-	elif not Save.run_stored and Save.has_run():
+	elif not Save.stored or (not Save.run_stored and Save.has_run()):
 		s.call("say", NO_ROOM)
 	elif not Save.news.is_empty():
 		s.call("say", Save.next_news())
@@ -302,8 +302,7 @@ func open_codex(tab: int = 0) -> void:
 	var s := _open(CODEX)
 	if s == null:
 		return
-	# the codex covers the court whole: the figure idling under it rests (open_title wakes him)
-	G.world.paused = true
+	G.world.paused = true                # (it covers the court whole)
 	s.call("setup", tab)
 	show_screen(s)
 
@@ -541,16 +540,16 @@ var _stir_at: float = 0.0              # G.rt of the last touch
 var _away: bool = false                # the app is not in front (a call, the notification shade)
 
 
-## The script of a job or an enemy takes long enough to read to be seen: one of them at a time, a few times a second. On the home
-## page the figure moves under the buttons, so he rests meanwhile, and only what comes at once is read there (_read_home). The
-## others come while the later cards lie on the table.
+## The script of a job, an enemy or a page takes long enough to read to be seen: one of them at a time, a few times a second. On the
+## home page the figure moves under the buttons, so he rests meanwhile (reading), and only what comes at once is read there
+## (_read_home). The others come while the later cards lie on the table.
 func _warm() -> void:
 	if _at_home:
 		_warm_at = G.rt + (0.04 if _read_home() or _read_pages() else 0.5)
 		return
 	_warm_job = not _warm_job
 	var land := Save.land if G.dir == null or G.dir.phase == Director.Phase.IDLE else Land.cur
-	var more := JobDB.warm() or EnemyDB.warm(land) if _warm_job else EnemyDB.warm(land) or JobDB.warm()
+	var more := _read_pages() or (JobDB.warm() or EnemyDB.warm(land) if _warm_job else EnemyDB.warm(land) or JobDB.warm())
 	_warm_at = G.rt + (0.2 if more else 1e9)
 
 
@@ -559,14 +558,25 @@ func _warm() -> void:
 func _read_home() -> bool:
 	_rests = EnemyDB.read_next(_home_form, _home_land) if not _home_form.is_empty() else false
 	_rests = _rests or JobDB.warm() or EnemyDB.warm(Save.land, 4)
-	G.world.paused = _rests
 	return _rests
 
 
-## ... and, after all that, the pages a tap opens from here and the pause page, one at a time, with the books of the other lands that
-## the codex looks into: read on the tap itself, each stood still for as long as it took. No run waits for these (when_read).
+## Seconds since the last touch.
+func untouched() -> float:
+	return G.rt - _stir_at
+
+
+## Something is being read on the home page: the figure on it stands still.
+func reading() -> bool:
+	return _rests
+
+
+## ... and, after all that, every page a tap opens from here and those a run brings, one at a time, the likeliest first, with the books
+## of the other lands that the codex looks into: read when it is wanted, each stood still for as long as that took. No run waits for
+## these (when_read): what is left then is read as soon as his first cards lie on the table (_warm).
 func _read_pages() -> bool:
-	const PAGES: Array[String] = [CODEX, SKINS, PAUSE]
+	const PAGES: Array[String] = [META[&"jobs"], META[&"shop"], META[&"quests"], AUGMENT, CODEX, SKINS, META[&"slots"], META[&"season"],
+		META[&"account"], META[&"rank"], PAUSE, RESULT, REVIVE, AWAKEN]
 	var more := _pages.size() < PAGES.size()
 	if more:
 		_pages.append(load(PAGES[_pages.size()]))
@@ -574,9 +584,7 @@ func _read_pages() -> bool:
 		_books += 1
 		Formations.debuts(_books)
 		more = true
-	if more:
-		_rests = true
-		G.world.paused = true
+	_rests = more
 	return more
 
 

@@ -3,8 +3,13 @@ extends Control
 ## The hero as he stands in his land on the home screen: large, in the hat and with the weapon of the job that is chosen, in his
 ## skins. He breathes and has his habits (Job.idle_pose), takes his place when he comes (Job.open_clip) and now and then makes the
 ## gesture he makes when a stage is won (Job.win_clip).
-## A layer of its own: only it is drawn again when he moves. While scripts are read the world rests (Ui._read_home), and so does he:
-## a figure that jerks would show every one of them.
+## A layer of its own: only it is drawn again when he moves. While scripts are read he rests (Ui.reading): a figure that jerks would
+## show every one of them.
+##
+## HOW OFTEN. Every picture of him is one of the whole screen, for as long as the phone lies there with this page on it. So he is drawn
+## as often as he is looked at: 30 times a second (Ui._process) while there was a finger on the page a moment ago and whenever he makes a
+## gesture; once he is left alone and only breathes, STEP seconds pass between two pictures (절전: from the start, and then STEP_SAVER);
+## not at all when something lies over the page.
 ##
 ## The gestures are the game's own, without what they do to a fight: no player is there, so their "events" (sounds, dust, a card
 ## thrown) and "on_start" are left out. An opening that is nothing without them is not made here (NO_OPEN).
@@ -13,6 +18,9 @@ const FIRST := 1.2                   # seconds until he takes his place: by then
 const READY := 0.3                   # ... and he does so when that is done, not in the middle of it
 const EVERY := Vector2(6.5, 10.5)    # ... and between two gestures
 const INTO := 0.12                   # from what he was doing into the gesture and out of it
+const STEP := 1.0 / 15.0             # s between two pictures of him when he only breathes and nobody has touched the page for a while ...
+const STEP_SAVER := 1.0 / 10.0       # ... in 절전
+const ALONE := 6.0                   # s after the last touch: "a while"
 const HALO := 5.0                    # the white edge that keeps him off the place he stands in, px at scale 1
 const NO_OPEN: Array[StringName] = [&"chain"]     # (his weight goes round his head by itself then, and only a real player has one that does)
 
@@ -23,6 +31,7 @@ var job: Job = null
 var feet := Vector2.ZERO
 var s := 3.0
 var act: Dictionary = {}
+var covered := false                 # a sheet of the page he stands on lies over him
 
 var _j := Rig.Joints.new()
 var _pose := Rig.new_pose()
@@ -33,6 +42,7 @@ var _act_t := 0.0
 var _blend := INTO                   # how far he is into (or out of) a gesture
 var _next := FIRST
 var _opened := false
+var _due := 0.0                      # s since his last picture
 var _rng := RandomNumberGenerator.new()
 var _dab := PackedVector2Array()
 var _dab_w := PackedFloat32Array()
@@ -82,12 +92,26 @@ func gesture(a: Dictionary) -> void:
 func _process(delta: float) -> void:
 	if job == null:
 		return
-	if G.world.paused:
+	if covered or (get_parent() as UiScreen).over != null or G.ui.reading():
 		if act.is_empty():
 			_next = maxf(_next, _t + READY)
 		return
-	step(delta)
+	_due += delta
+	if _due < _wait() - 0.01:            # (a frame comes a little early or late)
+		return
+	step(_due)
+	_due = 0.0
 	queue_redraw()
+
+
+## How long the picture of him that is on the screen will do.
+func _wait() -> float:
+	if not act.is_empty() or _blend < INTO:
+		return 0.0
+	var alone: bool = G.ui.untouched() > ALONE
+	if Save.saver:
+		return STEP_SAVER if alone else STEP
+	return STEP if alone else 0.0
 
 
 func step(dt: float) -> void:

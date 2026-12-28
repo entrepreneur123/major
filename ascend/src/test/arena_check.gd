@@ -13,7 +13,9 @@ extends Node
 ##   layout   on every screen (phones, a tablet, with a notch and a gesture bar) and in every state: every button on the screen, none on
 ##            another, every one UiKit.TOUCH large to a finger, and what is read lies on nothing
 ##   home     what a tap, a swipe and the back key do; a land that is closed cannot be started; the hero wears the job that is chosen
-##   rest     the page and the place are not drawn while only the hero moves; he rests while scripts are read; one scene is held
+##   rest     the page and the place are not drawn while only the hero moves; how often he is: every frame after a touch and in a gesture, less
+##            once he is left alone, less still with 절전, never under a sheet; he rests while scripts are read; the world behind stands;
+##            one scene is held, also over a visit to another page, and none in a fight
 ##   --ac-only=LIST
 
 const DARK := 0.08
@@ -270,6 +272,7 @@ func _pic(what: String) -> void:
 	for i in 10:                                               # (books of drawings load as they are missed)
 		G.ui.screen.queue_redraw()
 		await get_tree().process_frame
+	G.ui.screen.queue_redraw()                                 # (a page that stands still is not drawn at all: Ui)
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [_dir, what])
 	RenderingServer.render_loop_enabled = false
@@ -408,36 +411,91 @@ func _go() -> void:
 			return
 
 
+## `sec` seconds of the page: [the frames in which he makes a gesture (or comes out of one), how many of them drew him, the frames in
+## which he only breathes, how many drew him, and how often a second that is].
+func _drawn(p: UiScreen, sec: float, touched: bool) -> Array:
+	var h: HomeHero = p._hero
+	var f := [0, 0]
+	var n := [0, 0]
+	var busy := [0]
+	var count := func() -> void: n[busy[0]] += 1
+	h.draw.connect(count)
+	var calm := 0.0
+	while sec > 0.0:
+		G.ui._stir_at = G.rt if touched else -99.0
+		busy[0] = 0 if not h.act.is_empty() or h._blend < HomeHero.INTO else 1
+		await get_tree().process_frame
+		var dt := h.get_process_delta_time()
+		f[busy[0]] += 1
+		calm += dt * busy[0]
+		sec -= dt
+	h.draw.disconnect(count)
+	return [f[0], n[0], f[1], n[1], snappedf(n[1] / maxf(calm, 0.001), 0.1)]
+
+
 func _rest() -> void:
 	Chars.choose(&"knight")
 	var p := _open(&"two")
 	for i in 900:
 		await get_tree().process_frame
-		if not G.world.paused and p.t > 1.0:
+		if not G.ui.reading() and G.rt < G.ui._warm_at - 0.1 and p.t > 1.0:
 			break
-	var n := [0, 0, 0]
-	var on: Array[CanvasItem] = [p, p._scene, p._hero]
-	for i in 3:
+	var paths := (Ui.META.values() as Array) + [Ui.CODEX, Ui.SKINS, Ui.PAUSE, Ui.AUGMENT, Ui.RESULT, Ui.REVIVE, Ui.AWAKEN]
+	var left := paths.filter(func(f: String) -> bool: return not ResourceLoader.has_cached(f))
+	_yes("left alone for a moment: every page a tap opens and those of a run are read (left: %s)" % [left], paths.size() > 12 and left.is_empty())
+	var n := [0, 0]
+	var on: Array[CanvasItem] = [p, p._scene]
+	for i in 2:
 		on[i].draw.connect(func() -> void: n[i] += 1)
-	var act := false
-	for i in 900:
-		await get_tree().process_frame
-		act = act or not (p._hero.act as Dictionary).is_empty()
-	_yes("15 seconds on the page: it is drawn %d times, the place %d, the hero %d" % n, n[0] == 0 and n[1] == 0 and n[2] >= 800)
-	_yes("... and he made one of his gestures", act)
+	var at := G.t
+	var d := await _drawn(p, 5.0, true)
+	_yes("touched a moment ago: he is drawn every frame (%s)" % [d], absi(d[0] - d[1]) <= 2 and absi(d[2] - d[3]) <= 2 and d[2] > 60)
+	d = await _drawn(p, 20.0, false)
+	_yes("left alone: every frame of a gesture, some 15 times a second while he only breathes (%s)" % [d], d[0] > 20 and absi(d[0] - d[1]) <= 6 and d[4] > 12.0 and d[4] < 18.0)
+	Save.saver = true
+	d = await _drawn(p, 12.0, false)
+	Save.saver = false
+	_yes("... some 10 times with 절전 (%s)" % [d], d[2] > 60 and d[4] > 8.0 and d[4] < 11.5)
+	_yes("... in all that time the page is drawn %d times, the place %d, and the world behind stands" % n, n[0] == 0 and n[1] == 0 and G.t == at and G.world.paused)
+	p._enter(&"settings")
+	await _frames(40)
+	d = await _drawn(p, 2.0, true)
+	_yes("under 설정 he is not drawn (%s)" % [d], d[1] + d[3] == 0)
+	AppInfo.open(G.ui, p)
+	await _frames(40)
+	d = await _drawn(p, 2.0, true)
+	_yes("... nor under 앱 정보 (%s)" % [d], d[1] + d[3] == 0)
+	p.over.close()
+	p._enter(&"home")
+	await _frames(4)
+	d = await _drawn(p, 2.0, true)
+	_yes("... and goes on when they are closed (%s)" % [d], d[1] + d[3] >= d[0] + d[2] - 2)
+	# away to another page and back: the same picture, not read again; a fight has none of it
+	var tex: Texture2D = p._scene._pic.tex
+	G.ui.open_page(&"quests")
+	await _frames(3)
+	_yes("another page: the scene is kept", Arena._last == tex)
+	p = _open(&"two")
+	_yes("back again: it is that one, and nothing else is held beside it", p._scene._pic.tex == tex and Arena._last == null)
 	p = _open(&"two")
 	JobDB._protos.clear()
 	EnemyDB._cache.clear()
 	await _frames(12)                                         # (the page has come)
 	var moved := [0, 0]
-	p._hero.draw.connect(func() -> void: moved[0 if G.world.paused else 1] += 1)
+	p._hero.draw.connect(func() -> void: moved[0 if G.ui.reading() else 1] += 1)
 	var read := 0
 	for i in 600:
+		G.ui._stir_at = G.rt
 		await get_tree().process_frame
-		read += 1 if G.world.paused else 0
+		read += 1 if G.ui.reading() else 0
 	_yes("he rests while scripts are read (%d frames, moved in %d), and goes on after" % [read, moved[0]], read > 5 and moved[0] <= 1 and moved[1] > 100)
 	p.pressed_button(&"land1")
 	p.pressed_button(&"land2")
 	p.pressed_button(&"land1")
 	await _frames(120)
-	_yes("three taps on the lands: the last one counts, and one scene is held", p._scene._pic.tex != null and p._scene._pic.path == Arena.HOME % 1 and p._scene._was == null and p._scene._pic._on == "" and not p._scene.moving())
+	_yes("three taps on the lands: the last one counts, and one scene is held", p._scene._pic.tex != null and p._scene._pic.path == Arena.HOME % 1 and p._scene._was == null and p._scene._pic._on == "" and not p._scene.moving() and Arena._last == null)
+	tex = null
+	G.ui.start_game(1, 0, 1)
+	await _frames(3)
+	_yes("a fight: no scene is held", G.dir.phase != Director.Phase.IDLE and Arena._last == null and not ResourceLoader.has_cached(Arena.HOME % 1))
+	G.ui.go_title()

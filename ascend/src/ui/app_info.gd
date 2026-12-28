@@ -27,6 +27,7 @@ const TELL_PITCH := 38.0
 const FONTS := {"res://assets/fonts/OFL.txt": "Pretendard"}
 
 static var _all := PackedStringArray()     # the whole text, a line of the page each (made once)
+static var _task := -1                     # ... by another thread (ahead)
 
 var _told: Array[PackedStringArray] = []   # TELLS, broken into lines as wide as the page
 
@@ -51,12 +52,20 @@ static func open(root: Ui, host: UiScreen) -> void:
 	d._b_prev = d.add_button(&"prev", "‹")
 	d._b_close = d.add_button(&"close", "닫기", UiKit.Btn.SOLID)
 	d._b_next = d.add_button(&"next", "›")
-	if _all.is_empty():
-		_all = lines()
+	ahead()
+	if _task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
 	host.over = d
 	host.add_child(d)
 	d.layout()
 	d.opened()
+
+
+## 설정 is open, and the way here is in it: the small print takes too long to fold for it to begin with the tap.
+static func ahead() -> void:
+	if _all.is_empty() and _task < 0:
+		_task = WorkerThreadPool.add_task(func() -> void: _all = lines())
 
 
 static func version() -> String:
