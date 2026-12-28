@@ -49,6 +49,16 @@ export -f one
   done
   echo "formations --tool=hp_table"
   for r in table save from13 gate end; do echo "own_land_$r --tool=land_check --fixed --fast=8 --seed=1 --stage=2 --job=chain --dc-only=$r"; done
+  # the account: what it keeps and pays, its pages, the shop, the server's side (with a stand-in for the server)
+  for p in doc money days pages; do echo "own_meta_$p --tool=meta_check --fixed --seed=1 --mc=$p"; done
+  for p in fight paid slots; do echo "save_meta_$p --tool=meta_check --fixed --seed=1 --mc=$p"; done
+  for p in rules pages billing ads econ; do echo "own_store_$p --tool=store_check --fixed --seed=1 --sc=$p"; done
+  for p in revive revive2; do echo "own_store_$p --tool=store_check --fixed --fast=4 --seed=1 --stage=5 --job=knight --sc=$p"; done
+  echo "own_net --tool=net_check --fixed"
+  echo "net_pages --tool=net_pages --fixed"
+  echo "arena --tool=arena_check --fixed --seed=1 --stage=5 --job=knight"
+  echo "gfx_arena_1 --tool=arena_check --fixed --bot --invincible --land=1 --stage=23 --job=knight --seed=3 --ac-only=seen --ac-sec=7"
+  echo "gfx_arena_2 --tool=arena_check --fixed --bot --invincible --land=2 --stage=30 --job=pirate --seed=3 --ac-only=seen --ac-sec=8"
   echo "limit --tool=limit_check --fixed --fast=8 --seed=1 --stage=14 --job=chain"
   echo "foe_rules --tool=foe_rules_check --fixed --fast=4 --seed=1 --stage=5 --job=chain"
   echo "pad --tool=pad_check --stage=5 --job=chain --autopick=0.4 --seed=1"
@@ -65,8 +75,10 @@ export -f one
   T="--tool=tally_check --play --fixed --invincible --autopick=0.05 --seed=1 --stage=14 --job=knight"
   echo "save_tally $T --tc-only=names,hand,resume,strip"
   for n in 0 9 18 27 36 45; do echo "save_tally_$n $T --tc-only=runs --tc-from=$n --tc-n=9"; done
+  echo "save_slot --tool=resume_check --fixed --seed=1 --stage=8 --job=knight --rc=slot"
   echo "save_lost --tool=lost_check --play --seed=1 --stage=9 --job=knight"
   echo "skins --tool=skins_check --fixed --seed=1 --stage=5 --job=chain"
+  echo "gfx_skins --tool=skins_check --seed=1 --stage=5 --job=chain --sc-only=draw,look"
   echo "stack_ninja --tool=stack_check --stage=5 --job=ninja"
   echo "stack_chain --tool=stack_check --stage=5 --job=chain"
   echo "job_chain --tool=traits_a_check --stage=5 --job=chain"
@@ -77,4 +89,5 @@ export -f one
 } | grep -E "^(${ONLY:-.*}) " | xargs -P "${PAR:-4}" -L 1 bash -c 'one "$@"' _ | tee "$OUT/all.txt"
 bad="$(grep -c '^FAIL' "$OUT/all.txt")"
 echo "$(wc -l < "$OUT/all.txt") checks, $bad failed"
+[ -s "$OUT/all.txt" ] || { echo "(no check has that name: ONLY must match a whole name, as in ONLY='own_.*|save_.*')"; exit 1; }
 [ "$bad" = 0 ]
