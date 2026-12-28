@@ -80,6 +80,7 @@ func _ready() -> void:
 	add_child(tally)
 	measure()
 	get_viewport().size_changed.connect(measure)
+	Net.came.connect(_on_cloud)
 	CardArt.warm()
 	Brush.warm([&"foes"])               # the enemies: on the floor from the first moment of a run
 
@@ -243,6 +244,12 @@ func open_title() -> void:
 		s.call("say", NO_ROOM)
 	elif not Save.news.is_empty():
 		s.call("say", Save.next_news())
+
+
+## The account's cloud has brought a run or a record from another phone: the home page says so, if he is on it and does nothing yet.
+func _on_cloud() -> void:
+	if _at_home and screen.over == null and screen.get("_mode") == &"home" and not _then.is_valid():
+		open_title()
 
 
 ## A NEW run, in the land chosen on the home screen unless `land` says another. `from`: 1, or Land.SKIP in a land that was
@@ -509,6 +516,7 @@ func on_focus_lost() -> void:
 		screen.release_all()
 	if playing() and not G.bot:
 		open_pause()
+	Net.leave()
 
 
 # --- frame ------------------------------------------------------------------------------------------------------

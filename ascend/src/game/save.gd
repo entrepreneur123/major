@@ -44,7 +44,7 @@ extends Node
 ##   fight        the fight in progress ({} = none: the round opens from its start). See FightSave
 ##   spent        Array[String] one-time things of the build that are used up ("undying")
 ##   keep         {card id: number} what a card has used up or still owes (Player.keep)
-##   at           unix time of the save
+##   at           unix time of the save (Cal.now)
 ##   coins        what the run has earned so far (paid already: for its result page)
 ##   revived      he was stood up again once (Director)
 ##   rid          the run's own name: Acct.d.ended says which are over, so no copy of it is taken up anywhere
@@ -467,16 +467,19 @@ func _load_run() -> void:
 func _take_run(name: String) -> void:
 	run = {}
 	var cf := ConfigFile.new()
-	if cf.load(name) != OK:
-		return
-	var d := _dict(cf.get_value("run", "data", {}))
-	var v := int(d.get("v", 0))
-	if v < RUN_OLDEST or v > RUN_VERSION or int(d.get("stage", 0)) < 1:
-		return
+	if cf.load(name) == OK:
+		run = sound_run(_dict(cf.get_value("run", "data", {})))
+
+
+## A stored run as this build goes on with it ({} = it cannot): from a file, or from the account's cloud (Cloud).
+func sound_run(d: Dictionary) -> Dictionary:
+	var v := int(_num(d.get("v", 0), 0.0))
+	if v < RUN_OLDEST or v > RUN_VERSION or int(_num(d.get("stage", 0), 0.0)) < 1:
+		return {}
 	if not (d.get("picks") is Array) or not (d.get("pick_stage") is Array) or not (d.get("hand") is Array):
-		return
+		return {}
 	if (d.picks as Array).size() != (d.pick_stage as Array).size():
-		return
+		return {}
 	if v < 3:
 		# from before the lands: the same hero goes on in land 1. The fight he was in is not one of land 1's, so
 		# the stage opens from its start.
@@ -489,11 +492,32 @@ func _take_run(name: String) -> void:
 		d["stage"] = mini(int(d.stage), Land.STAGES)
 		# (the stage he stands in counts as reached: falling there is no record)
 		d["began"] = {"best": maxi(int(d.stage), reached(1)), "gate": gate_jobs(1).size(), "done": land_done(1)}
-	if not Land.made(int(d.get("land", 0))) or int(d.stage) > Land.STAGES:
-		return
+		d["v"] = RUN_VERSION
+	if not Land.made(int(_num(d.get("land", 0), 0.0))) or int(d.stage) > Land.STAGES:
+		return {}
 	if not (d.get("fight", {}) is Dictionary):
 		d["fight"] = {}                   # the stage opens from its start
-	run = d
+	if String(d.get("rid", "")) == "":
+		# (a run from before 0.14 has no name yet. Made from what it is, so that it gets the same one at every start until it is stored)
+		d["rid"] = ("%s %s %s" % [d.get("seed", 0), d.get("at", 0), d.picks]).sha256_text().left(16)
+	return d
+
+
+## A run of the account's cloud into slot `n` ({}: what lies there is over). It keeps its own time (`at`): the later one wins everywhere.
+func put_run(n: int, d: Dictionary) -> void:
+	_wait_run()
+	_runs[n - 1] = d
+	if _no_io():
+		return
+	var path := run_path(n)
+	if not d.is_empty():
+		var cf := ConfigFile.new()
+		cf.set_value("run", "data", d)
+		_save(cf, path)
+		return
+	for name: String in [path, path + TMP]:
+		if FileAccess.file_exists(name):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(name))
 
 
 var run_stored: bool = true            # the last write of the run is on the disk
@@ -532,7 +556,7 @@ func store_run(data: Dictionary, aside: bool = false) -> void:
 		return
 	_wait_run()
 	data["v"] = RUN_VERSION
-	data["at"] = int(Time.get_unix_time_from_system())
+	data["at"] = Cal.now()                     # (the server's time when it is known: two phones have to agree which copy is the later one)
 	run = data
 	var cf := ConfigFile.new()
 	cf.set_value("run", "data", data.duplicate(true) if aside else data)
