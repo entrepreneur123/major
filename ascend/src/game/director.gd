@@ -1619,26 +1619,19 @@ func _result() -> Dictionary:
 		"won": won, "revived": revived, "rest": 0 if won else p.kills - _kills_then}
 
 
-## The app starts: a run that ended when it was closed, before its result page was up. Is its file still there, then either he had pressed
-## for the ad that stands him up (the file says revived, the result does not) and it goes on, or the app was cut off before the file went.
+## The app starts: a run that ended when it was closed, before its result page was up. (Is it still in its place, he had pressed for the ad
+## that stands him up: it goes on. The file of one that is over has been thrown away by now: Acct._ready.)
 func hand_in() -> void:
 	var res := Save.result_due
 	if res.is_empty():
 		return
 	Save.result_due = {}
 	Save.soil()
-	for n in range(1, Save.SLOTS + 1):
-		var d := Save.slot_run(n)
-		if String(d.get("rid", "")) == String(res.rid):
-			if bool(d.get("revived", false)) and not bool(res.revived):
-				Acct.d.ended.erase(res.rid)
-				Save.flush()
-				return
-			Save.put_run(n, {})
-	Quests.run_over(res)
-	Net.run_over(res)
-	Save.news.append("지난 판은 %s %s. 기록은 남아 있습니다" % [Land.label(int(res.land)),
-		"마지막 스테이지까지 깼습니다" if bool(res.won) else "스테이지 %d에서 끝났습니다" % int(res.stage)])
+	if not Save.saved().any(func(n: int) -> bool: return String(Save.slot_run(n).get("rid", "")) == String(res.rid)):
+		Quests.run_over(res)
+		Net.run_over(res)
+		Save.news.append("지난 판은 %s %s. 기록은 남아 있습니다" % [Land.label(int(res.land)),
+			"마지막 스테이지까지 깼습니다" if bool(res.won) else "스테이지 %d에서 끝났습니다" % int(res.stage)])
 	Save.flush()
 
 

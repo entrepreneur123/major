@@ -139,7 +139,27 @@ func _ready() -> void:
 ## it just ends early, so its first line says that there must be a last one (files before 0.8 have neither). An
 ## empty one, what a phone that lost its power leaves behind, reads well too and says nothing.
 static func _read(cf: ConfigFile, path: String) -> bool:
-	return cf.load(path) == OK and not cf.get_sections().is_empty() and (not cf.has_section("file") or cf.has_section("end"))
+	return _load(cf, path) and not cf.get_sections().is_empty() \
+		and (not cf.has_section("file") or cf.has_section("end") and (cf.has_section("sum") or _num(cf.get_value("file", "v"), 0.0) < 3.0))
+
+
+## ... any file of ours. The power can also take a piece out of the middle (a block of nothing), and what is left may still read well, as
+## an account that owns nothing: the last lines say what all before them adds up to (files before 0.14 have no such lines).
+const SUM := "[sum]\n\nall=\"%s\"\n"
+
+static func _load(cf: ConfigFile, path: String) -> bool:
+	var data := FileAccess.get_file_as_bytes(path)
+	var at := data.size() - (SUM % "".rpad(64)).length()
+	if at > 0 and data.slice(at, at + 5).get_string_from_ascii() == SUM.left(5) and data.slice(at) != _sum(data.slice(0, at)):
+		return false
+	return cf.load(path) == OK
+
+
+static func _sum(data: PackedByteArray) -> PackedByteArray:
+	var h := HashingContext.new()
+	h.start(HashingContext.HASH_SHA256)
+	h.update(data)
+	return (SUM % h.finish().hex_encode()).to_ascii_buffer()
 
 
 ## Frame-rate cap. A phone with a 90 / 120 Hz panel would otherwise draw this game two times more
@@ -185,7 +205,7 @@ func write() -> bool:
 	if _no_io():
 		return true
 	var cf := ConfigFile.new()
-	cf.set_value("file", "v", 2)              # (first and last: see _read)
+	cf.set_value("file", "v", 3)              # (first and last: see _read)
 	cf.set_value("settings", "sound", sound)
 	cf.set_value("settings", "quiet", quiet)
 	cf.set_value("settings", "haptic", haptic)
@@ -233,6 +253,7 @@ static func _save(cf: ConfigFile, path: String, keep: bool = false) -> bool:
 ## Write a file and look whether all of it is there: on a full disk the engine reports no error and leaves an empty one.
 static func _put(cf: ConfigFile, path: String) -> bool:
 	var data := cf.encode_to_text().to_utf8_buffer()
+	data.append_array(_sum(data))
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f == null:
 		return false
@@ -486,7 +507,7 @@ func _load_run() -> void:
 func _take_run(name: String) -> void:
 	run = {}
 	var cf := ConfigFile.new()
-	if cf.load(name) == OK:
+	if _load(cf, name):
 		run = sound_run(_dict(cf.get_value("run", "data", {})))
 
 
