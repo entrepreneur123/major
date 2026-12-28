@@ -66,10 +66,11 @@ const TR_SAME_T := 2.0
 const TR_HOLD_N := 4
 const TR_HOLD := 0.5
 const TR_FAR := 0.25
-const TR_JOY := 0.15
-const TR_JOY_T := 2.0
-const TR_GUARD := 1.0
-const TR_GUARD_CD := 5.0
+const TR_JOY := 0.2
+const TR_JOY_ASPD := 0.12
+const TR_JOY_T := 3.0
+const TR_GUARD := 1.5
+const TR_GUARD_CD := 4.0
 const TR_MORE := 3
 const TR_MORE_WIDE := 320.0
 const TR_REFUND := 0.5
@@ -379,7 +380,7 @@ func equip(p: Player) -> void:
 	p.keep_vars(&"tamer", self, [&"_joy_t", &"_bites", &"_paid"], [&"_guard_at"])
 	p.keep(&"tamer_joy", func() -> bool: return _joy_t > 0.0, func(on: bool) -> void:
 		if on:
-			p.stats.add(&"tamer_joy", &"move", TR_JOY, "buff"))
+			_joy(p))
 	_keep_dogs(p, &"tamer_dogs")
 	p.keep(&"tamer_weak", func() -> Array:
 		var out: Array = []
@@ -850,9 +851,14 @@ func _on_kill(h: Hit, _e: Enemy) -> void:
 	if not has_trait(&"joy") or not (h.tag == &"tamer_bite" or h.tag == &"tamer_guard"):
 		return
 	var p := G.player
-	p.stats.add(&"tamer_joy", &"move", TR_JOY, "buff")
+	_joy(p)
 	p.set_buff(&"tamer_joy", "신", TR_JOY_T)
 	_joy_t = TR_JOY_T
+
+
+func _joy(p: Player) -> void:
+	p.stats.add(&"tamer_joy", &"move", TR_JOY, "buff")
+	p.stats.add(&"tamer_joy", &"aspd", TR_JOY_ASPD, "buff")
 
 
 ## (전용) A bitten one hits softer, the blow it is already winding up included.
@@ -1100,8 +1106,8 @@ func traits() -> Array[Dictionary]:
 		},
 		{
 			"id": &"joy", "name": "신나서 달리기", "group": "유", "build": "기동", "rarity": Rarity.RARE,
-			"desc": "강아지가 적을 쓰러뜨리면 빨라진다",
-			"detail": "물거나 주인 지키기로 뛰어들어 쓰러뜨리면, 내가 %s 동안 %s 빨리 달린다." % [sec(TR_JOY_T), pct(TR_JOY)],
+			"desc": "강아지가 쓰러뜨리면 %s간 나도 빨라진다" % sec(TR_JOY_T),
+			"detail": "물거나 주인 지키기로 뛰어들어 쓰러뜨리면, 내가 %s 동안 이동 속도 +%s, 공격 속도 +%s가 된다." % [sec(TR_JOY_T), pct(TR_JOY), pct(TR_JOY_ASPD)],
 		},
 		{
 			"id": &"guard", "name": "주인 지키기", "group": "방", "build": "생존", "rarity": Rarity.RARE,

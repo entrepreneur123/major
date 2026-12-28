@@ -78,14 +78,14 @@ const CINE_T_SLAM := 0.72
 
 # --- job-only augments ---
 const TR_STAY := 4.0
-const TR_BURST := 1.5
-const TR_BURST_R := 110.0
-const TR_NEAR := 0.15
+const TR_BURST := 3.0
+const TR_BURST_R := 140.0
+const TR_NEAR := 0.25
 const TR_STUN := 0.3
 const TR_STUN_BIG := 0.15
 const TR_GUARD := 0.5
 const TR_GUARD_T := 1.5           # ... and this long after the last blow
-const TR_REFUND := 0.7
+const TR_REFUND := 1.0
 const TR_BIG_EVERY := 5
 const TR_BIG := 1.0
 const TR_BIG_KNOCK := 60.0
@@ -983,7 +983,7 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"burst", "name": "무너지며 터지기", "group": "공", "build": "스킬", "rarity": Rarity.RARE,
 			"desc": "시간이 다 된 발사대가 터진다. %s" % pct(TR_BURST),
-			"detail": "화면 폭의 1/5쯤 안의 적이 모두 맞고 밀려난다.",
+			"detail": "%s쯤 안의 적이 모두 맞고 밀려난다." % wide(TR_BURST_R),
 		},
 		{
 			"id": &"near", "name": "발사대 곁에서", "group": "방", "build": "생존", "rarity": Rarity.RARE,

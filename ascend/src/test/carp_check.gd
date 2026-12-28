@@ -243,7 +243,7 @@ func _burst() -> void:
 		g.left = 0.1
 		await run(0.3)
 		var tag := "with it" if on else "without"
-		check("burst", "150 %% to the one 100 px away, %s" % tag, 1.5 if on else 0.0, dealt(&"carp_burst", true), 0.02)
+		check("burst", "to the one 100 px away, %s" % tag, C.TR_BURST if on else 0.0, dealt(&"carp_burst", true), 0.02)
 		yes("burst", "only to him, %s" % tag, count(&"carp_burst") == (1 if on else 0) and is_instance_valid(near))
 	fresh(["burst"])
 	post(HOME + Vector2(60.0, 0.0))
@@ -257,7 +257,7 @@ func _near() -> void:
 		fresh(["near"] if on else [])
 		var plain := struck()
 		_ready_gun(Vector2(-150.0, 0.0))
-		check("near", "150 px from it, %s" % ("with it" if on else "without"), 0.85 if on else 1.0, struck() / plain, 0.03)
+		check("near", "150 px from it, %s" % ("with it" if on else "without"), 1.0 - C.TR_NEAR if on else 1.0, struck() / plain, 0.03)
 	fresh(["near"])
 	var plain2 := struck()
 	_ready_gun(Vector2(-175.0, 0.0))
@@ -293,7 +293,7 @@ func _refund() -> void:
 		e.hp = 0.5
 		_ready_gun()
 		await run(0.6)
-		check("refund", "one of them felled, %s" % ("with it" if on else "without"), 0.7 if on else 0.0, 10.0 - (G.t - t) - p.cd_skill.left(), 0.06)
+		check("refund", "one of them felled, %s" % ("with it" if on else "without"), C.TR_REFUND if on else 0.0, 10.0 - (G.t - t) - p.cd_skill.left(), 0.06)
 	fresh(["refund"])
 	p.cd_skill.start(10.0)
 	var t2 := G.t
@@ -424,7 +424,7 @@ func _leg_fan() -> void:
 	p.begin_swing(&"x")
 	await run(0.4)
 	check("leg_fan", "the fifth: three nails", 3.0, float(count(&"carp_fan")))
-	check("leg_fan", "30 % each", 0.9, dealt(&"carp_fan", true), 0.02)
+	check("leg_fan", "each", 3.0 * C.LEG_FAN, dealt(&"carp_fan", true), 0.02)
 
 
 func _leg_gun() -> void:

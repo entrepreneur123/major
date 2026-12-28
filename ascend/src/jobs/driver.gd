@@ -62,15 +62,18 @@ const CINE_T_GROW := 0.42
 const CINE_T_UP := 0.62
 
 # --- job-only augments ---
-const TR_START := 3
+const TR_START := 5
+const TR_START_T := 10.0           # ... and for so long into a round his arms are quicker
+const TR_START_ASPD := 0.15
+const TR_FIRM := 0.15              # what top gear takes off a blow
 const TR_SIX := 2                 # gears on top
 const TR_ROLL := 0.3
-const TR_SLOW := 0.4
-const TR_SLOW_BOSS := 0.2
-const TR_SLOW_T := 2.0
+const TR_SLOW := 0.6
+const TR_SLOW_BOSS := 0.3
+const TR_SLOW_T := 4.0
 const TR_WIDE := 0.15
-const TR_EVERY := 4
-const TR_REFUND := 1.0
+const TR_EVERY := 3
+const TR_REFUND := 1.5
 
 # --- handed down to another job ---
 const LEG_TOP := 3
@@ -363,6 +366,7 @@ var _gear: int = 0
 var _up_t: float = 0.0
 var _still_t: float = 0.0
 var _down_t: float = 0.0
+var _off: bool = false              # 전용 5단 출발: he has not moved yet in this round
 
 # the tyre
 var _roll: Roll = null
@@ -489,9 +493,10 @@ func equip(p: Player) -> void:
 	_car = false
 	_riding = false
 	p.on(&"hurt", _on_hurt, &"job")
+	p.on(&"pre_hurt", _on_pre_hurt, &"job")
 	p.on(&"stage_start", _on_stage, &"job")
 	p.keep(&"driver_gear", _gear_left, _set_gear_back)
-	p.keep_vars(&"driver_roll", self, [&"_up_t", &"_still_t", &"_down_t"])
+	p.keep_vars(&"driver_roll", self, [&"_up_t", &"_still_t", &"_down_t", &"_off"])
 
 
 func basic(_p: Player, step: int) -> Dictionary:
@@ -688,6 +693,10 @@ func _tick_gear(p: Player, dt: float) -> void:
 		_still_t = 0.0
 		_down_t = 0.0
 		return
+	if _off:
+		_off = false
+		p.stats.add(&"driver_start", &"aspd", TR_START_ASPD, "buff", G.t + TR_START_T)
+		p.set_buff(&"driver_start", "출", TR_START_T)
 	if _riding or p.vel.length() > GEAR_V:
 		_still_t = 0.0
 		_down_t = 0.0
@@ -699,12 +708,11 @@ func _tick_gear(p: Player, dt: float) -> void:
 		return
 	_up_t = 0.0
 	_still_t += dt
-	if _gear <= 0 or _still_t < GEAR_HOLD:
+	if _gear <= 0 or _still_t < GEAR_HOLD or has_trait(&"keep"):
 		return
 	_down_t += dt
-	var wait := GEAR_DOWN * (2.0 if has_trait(&"keep") else 1.0)
-	if _down_t >= wait:
-		_down_t -= wait
+	if _down_t >= GEAR_DOWN:
+		_down_t -= GEAR_DOWN
 		_shift(p, _gear - 1)
 
 
@@ -737,9 +745,16 @@ func _on_hurt(_h: Hit) -> void:
 		_shift(G.player, _gear - 1)
 
 
+## 전용 맞아도 달리기: at full speed a blow slides off him in part.
+func _on_pre_hurt(h: Hit) -> void:
+	if has_trait(&"firm") and _gear >= GEAR_TOP:
+		h.amount *= 1.0 - TR_FIRM
+
+
 func _on_stage(_stage: int) -> void:
 	if G.player != null and has_trait(&"start"):
 		_shift(G.player, maxi(_gear, TR_START), true)
+		_off = true
 
 
 # --- basics ---------------------------------------------------------------------------------------------------
@@ -1222,19 +1237,19 @@ func _cine_end(_p: Player, _interrupted: bool) -> void:
 func traits() -> Array[Dictionary]:
 	return [
 		{
-			"id": &"start", "name": "3단 출발", "group": "유", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "스테이지를 기어 %s단으로 시작한다" % str(TR_START),
-			"detail": "%s단이면 이동 속도 +%s, 모든 피해 +%s다. 시작한 뒤에는 평소처럼 오르내린다." % [str(TR_START), pct(GEAR_MOVE * TR_START), pct(GEAR_DMG * TR_START)],
+			"id": &"start", "name": "%s단 출발" % str(TR_START), "group": "유", "build": "특성", "rarity": Rarity.RARE,
+			"desc": "%s단으로 시작, %s간 공격 속도 +%s" % [str(TR_START), sec(TR_START_T), pct(TR_START_ASPD)],
+			"detail": "스테이지마다 다시 된다. %s단이면 이동 속도 +%s, 모든 피해 +%s다. 기어는 시작한 뒤에 평소처럼 오르내린다." % [str(TR_START), pct(GEAR_MOVE * TR_START), pct(GEAR_DMG * TR_START)],
 		},
 		{
-			"id": &"keep", "name": "천천히 멈추기", "group": "유", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "멈춰도 기어가 절반 속도로 내려간다",
-			"detail": "멈추고 %s까지는 그대로고, 그 뒤에는 %s가 아니라 %s마다 1단씩 내려간다." % [sec(GEAR_HOLD), sec(GEAR_DOWN), sec(GEAR_DOWN * 2.0)],
+			"id": &"keep", "name": "시동 켜 두기", "group": "유", "build": "특성", "rarity": Rarity.RARE,
+			"desc": "멈춰도 기어가 내려가지 않는다",
+			"detail": "원래는 멈추고 %s 뒤부터 %s마다 1단씩 내려간다. 이제 서서 싸워도 그대로고, 다음 스테이지에도 이어진다." % [sec(GEAR_HOLD), sec(GEAR_DOWN)],
 		},
 		{
 			"id": &"firm", "name": "맞아도 달리기", "group": "방", "build": "생존", "rarity": Rarity.RARE,
-			"desc": "적에게 맞아도 기어가 내려가지 않는다",
-			"detail": "원래는 맞을 때마다 1단씩 내려간다. 보호막이 막아도, 붉은 웅덩이를 밟아도 내려간다. 그것이 모두 없어진다.",
+			"desc": "맞아도 기어 그대로, %s단이면 피해 -%s" % [str(GEAR_TOP), pct(TR_FIRM)],
+			"detail": "원래는 맞을 때마다 1단씩 내려간다. 보호막이 막아도, 붉은 웅덩이를 밟아도 내려간다. 그것이 모두 없어지고, 기어가 %s단 이상일 때는 받는 피해도 %s 줄어든다." % [str(GEAR_TOP), pct(TR_FIRM)],
 		},
 		{
 			"id": &"six", "name": "%s단 기어" % str(GEAR_TOP + TR_SIX), "group": "공", "build": "특성", "rarity": Rarity.RARE,

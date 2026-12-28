@@ -452,11 +452,12 @@ func _joy() -> void:
 		while not e.dead:
 			await run(0.016)
 		await run(0.03)
-		check("joy", "the dog felled one%s: his speed, x" % ("" if with else ", without the card"), 1.15 if with else 1.0, p.stats.get_stat(&"move") / m0)
-		await run(1.8)
-		check("joy", "1.8 s later", 1.15 if with else 1.0, p.stats.get_stat(&"move") / m0)
+		check("joy", "the dog felled one%s: his speed, x" % ("" if with else ", without the card"), 1.0 + D.TR_JOY if with else 1.0, p.stats.get_stat(&"move") / m0)
+		check("joy", "... and his arms, x", 1.0 + D.TR_JOY_ASPD if with else 1.0, p.stats.get_stat(&"aspd") / p.stats.base[&"aspd"])
+		await run(D.TR_JOY_T - 0.2)
+		check("joy", "shortly before its end", 1.0 + D.TR_JOY if with else 1.0, p.stats.get_stat(&"move") / m0)
 		await run(0.3)
-		check("joy", "2.1 s later", 1.0, p.stats.get_stat(&"move") / m0)
+		check("joy", "shortly after it", 1.0, p.stats.get_stat(&"move") / m0)
 	fresh(["joy"])
 	leash()
 	var m1 := p.stats.get_stat(&"move")
@@ -475,17 +476,17 @@ func _guard() -> void:
 		var t0 := G.t
 		while count(&"tamer_guard") == 0 and G.t - t0 < 1.0:
 			await run(0.016)
-		check("guard", "struck%s: x attack" % ("" if with else ", without the card"), 1.0 if with else 0.0, dealt(&"tamer_guard"))
+		check("guard", "struck%s: x attack" % ("" if with else ", without the card"), D.TR_GUARD if with else 0.0, dealt(&"tamer_guard"))
 		if with:
 			yes("guard", "at once (%.2f s), at him who struck" % (G.t - t0), G.t - t0 < 0.3 and at(&"tamer_guard")[0].e == e)
-			await run(3.0)
+			await run(D.TR_GUARD_CD - 2.0)
 			struck(5.0)
 			await run(0.5)
-			check("guard", "struck again 3.5 s later: leaps in all", 1.0, float(count(&"tamer_guard")))
+			check("guard", "struck again before its time: leaps in all", 1.0, float(count(&"tamer_guard")))
 			await run(1.8)
 			struck(5.0)
 			await run(0.5)
-			check("guard", "after 5 s: leaps in all", 2.0, float(count(&"tamer_guard")))
+			check("guard", "after its time: leaps in all", 2.0, float(count(&"tamer_guard")))
 
 
 func _more() -> void:
@@ -545,7 +546,7 @@ func _leg_dog() -> void:
 	await run(7.0)
 	var b := at(&"tamer_bite")
 	yes("leg_dog", "it bites", b.size() > 4)
-	check("leg_dog", "x attack", 0.2, dealt(&"tamer_bite"))
+	check("leg_dog", "x attack", D.LEG_BITE, dealt(&"tamer_bite"))
 	check("leg_dog", "seconds between two bites", 1.2, (float(b[4].t) - float(b[0].t)) / 4.0, 0.03)
 	check("leg_dog", "it slows nobody", 1.0, e.speed_mul())
 
@@ -596,7 +597,7 @@ func _numbers() -> void:
 		all += l + "\n"
 	for say: String in ["%s초마다 %d%%" % [String.num(D.BITE_EVERY), roundi(D.BITE * 100.0)], "물린 적 %d%% 느려짐" % roundi(D.BITE_SLOW * 100.0), "%d%%" % roundi(D.SK_MULT * 100.0),
 			"지나갈 때마다 %d%%" % roundi(D.SK2_MULT * 100.0), "%d%% 세게" % roundi(D.TR_SAME * 100.0), "원반이 %d%% 더" % roundi(D.TR_FAR * 100.0),
-			"%d%% 빨리" % roundi(D.TR_JOY * 100.0), "바로 달려든다. %d%%" % roundi(D.TR_GUARD * 100.0), "5초에 한 번",
+			"이동 속도 +%d%%, 공격 속도 +%d%%" % [roundi(D.TR_JOY * 100.0), roundi(D.TR_JOY_ASPD * 100.0)], "바로 달려든다. %d%%" % roundi(D.TR_GUARD * 100.0), "4초에 한 번",
 			"주는 피해가 %d%% 준다" % roundi(D.TR_WEAK * 100.0), "적을 문다. %d%%" % roundi(D.LEG_BITE * 100.0), "원반을 던진다. %d%%" % roundi(D.LEG_DISC * 100.0), "올 때는 공격력 %d%%" % roundi(D.LEG_DISC_BACK * 100.0),
 			"지나간다. %d%%" % roundi(D.LEG_SK_MULT * 100.0), "0.6초 기절", "쿨타임 %d초" % int(D.LEG_SK_CD)]:
 		yes("texts2", "the texts say '%s'" % say, say in all)

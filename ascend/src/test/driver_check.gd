@@ -322,7 +322,7 @@ func _start() -> void:
 	for with: bool in [false, true]:
 		fresh(["start"] if with else [])
 		p.emit1(&"stage_start", 6)
-		check("start", "gear when the round starts%s" % ("" if with else ", without the card"), 3.0 if with else 0.0, float(gear()))
+		check("start", "gear when the round starts%s" % ("" if with else ", without the card"), float(D.TR_START) if with else 0.0, float(gear()))
 	geared(5)
 	p.emit1(&"stage_start", 7)
 	check("start", "already in fifth: he keeps it", 5.0, float(gear()))
@@ -333,17 +333,19 @@ func _start() -> void:
 	await run(2.5)
 	p.input_locked = false
 	await run(0.05)
-	check("start", "gear when he may move, 2.5 s later", 3.0, float(gear()))
+	check("start", "gear when he may move, 2.5 s later", float(D.TR_START), float(gear()))
+	check("start", "his arms are quicker, x", 1.0 + D.TR_START_ASPD, p.stats.get_stat(&"aspd") / p.stats.base[&"aspd"])
 	check("start", "standing on: seconds to the first one lost", D.GEAR_HOLD + D.GEAR_DOWN, 0.05 + await until_shift(4.0), 0.12)
+	await run(D.TR_START_T - 1.0)
+	check("start", "... and no longer when that time is over, x", 1.0, p.stats.get_stat(&"aspd") / p.stats.base[&"aspd"])
 
 
 func _keep() -> void:
 	for with: bool in [false, true]:
 		fresh(["keep"] if with else [])
 		geared(5)
-		await until_shift(4.0)
-		var t := await until_shift(4.0)
-		check("keep", "standing: seconds for one gear%s" % ("" if with else ", without the card"), 1.0 if with else 0.5, t, 0.05)
+		await run(D.GEAR_HOLD + D.GEAR_DOWN * 2.0 + 0.1)
+		check("keep", "gear after standing for a while%s" % ("" if with else ", without the card"), 5.0 if with else 3.0, float(gear()))
 
 
 func _firm() -> void:
@@ -352,7 +354,8 @@ func _firm() -> void:
 		geared(5)
 		var lost := struck(10.0)
 		check("firm", "gear after a hit%s" % ("" if with else ", without the card"), 5.0 if with else 4.0, float(gear()))
-		yes("firm", "the hit itself still hurts", lost > 0.0)
+		geared(4)
+		check("firm", "what a blow does at full speed%s, x" % ("" if with else ", without the card"), 1.0 - D.TR_FIRM if with else 1.0, lost / struck(10.0))
 
 
 func _six() -> void:
@@ -381,19 +384,19 @@ func _slow() -> void:
 		await cast()
 		while count(&"driver_car") == 0 and p.acting():
 			await run(0.016)
-		check("slow", "speed of the one run over%s, x" % ("" if with else ", without the card"), 0.6 if with else 1.0, e.speed_mul())
+		check("slow", "speed of the one run over%s, x" % ("" if with else ", without the card"), 1.0 - D.TR_SLOW if with else 1.0, e.speed_mul())
 		if with:
-			await run(1.85)
-			check("slow", "1.85 s later", 0.6, e.speed_mul())
+			await run(D.TR_SLOW_T - 0.15)
+			check("slow", "shortly before its end", 1.0 - D.TR_SLOW, e.speed_mul())
 			await run(0.3)
-			check("slow", "2.15 s later", 1.0, e.speed_mul())
+			check("slow", "shortly after it", 1.0, e.speed_mul())
 	fresh(["slow"])
 	var boss := post(HOME + Vector2(110.0, 0.0))
 	boss.is_boss = true
 	await cast()
 	while count(&"driver_car") == 0 and p.acting():
 		await run(0.016)
-	check("slow", "speed of a boss run over, x", 0.8, boss.speed_mul())
+	check("slow", "speed of a boss run over, x", 1.0 - D.TR_SLOW_BOSS, boss.speed_mul())
 	fresh(["slow"])
 	var f := post(HOME + Vector2(80.0, 0.0))
 	await swing(0)
@@ -419,7 +422,7 @@ func _wide() -> void:
 
 func _refund() -> void:
 	for with: bool in [false, true]:
-		for n: int in [3, 4]:
+		for n: int in [D.TR_EVERY - 1, D.TR_EVERY]:
 			fresh(["refund"] if with else [])
 			for i in n:
 				post(HOME + Vector2(70.0 + 80.0 * float(i), 0.0))
@@ -427,9 +430,9 @@ func _refund() -> void:
 			var t0 := G.t
 			var left0 := p.cd_skill.left()
 			await finish()
-			check("refund", "%d run over%s: seconds taken off" % [n, "" if with else ", without the card"], 1.0 if with and n == 4 else 0.0,
+			check("refund", "%d run over%s: seconds taken off" % [n, "" if with else ", without the card"], D.TR_REFUND if with and n == D.TR_EVERY else 0.0,
 				left0 - (G.t - t0) - p.cd_skill.left(), 0.03)
-			if with and n == 3:
+			if with and n < D.TR_EVERY:
 				# the count goes on in the next drive
 				p.position = HOME
 				p.cd_skill.reset()
@@ -437,7 +440,7 @@ func _refund() -> void:
 				t0 = G.t
 				left0 = p.cd_skill.left()
 				await finish()
-				check("refund", "three more in the next drive: seconds taken off", 1.0, left0 - (G.t - t0) - p.cd_skill.left(), 0.03)
+				check("refund", "as many more in the next drive: seconds taken off", D.TR_REFUND, left0 - (G.t - t0) - p.cd_skill.left(), 0.03)
 
 
 # --- handed down -------------------------------------------------------------------------------------------------------------
