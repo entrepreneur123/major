@@ -1,10 +1,10 @@
 extends Enemy
-## 심술구름 (cloud) — round 17, "keep going the way you go". A small cloud in a sulk that hangs low over the floor.
+## 심술구름 (cloud) — round 17, "one, two, three, and never where you think". A small cloud in a sulk that hangs low over the floor.
 ##
 ## Loop: drifts to its distance from the hero, slowly, and off its ranged friends' lines
-##   STORM   it blows itself up and throws three thunderbolts, GAP 0.45 s apart. Each has a warning circle (r 46) put down where
-##           the hero stands AT THAT MOMENT, WARN 0.7 s before the bolt: who walks on in one way is never hit, who turns
-##           back walks into the one before,
+##   STORM   it blows itself up and throws three thunderbolts, GAP 0.45 s apart. Each has a warning circle (r 46), WARN 0.7 s
+##           before the bolt, put down where the hero stands AT THAT MOMENT; more and more often from heat 4 on (Enemy.ahead)
+##           the first and the third where he will be as they come down: running on is as wrong as turning back,
 ##   WRUNG   1.1 s: twisted out like a floor cloth, dripping, a hand's breadth over the floor. The moment to hit it,
 ##   then it fills again and drifts on.
 ## The first circle passes the director's law with the turn, the other two ask it themselves (World.fair_circle) and are left
@@ -77,8 +77,8 @@ func think(dt: float) -> void:
 				return
 			if world.player.dead:
 				return
+			_bolts = 0
 			if G.t >= _cd_until and world.on_screen(position, 24.0) and dist_to_player() <= R_MAX + 60.0 and want_token(true):
-				_bolts = 0
 				_fired = 0
 				_tries = 0
 				_next_bolt = G.t
@@ -110,7 +110,7 @@ func plan(c: Telegraph) -> bool:
 
 
 func _aim() -> Vector2:
-	return Mx.clamp_to_rect(world.player.position, Cfg.ARENA, Cfg.ARENA_PAD)
+	return Mx.clamp_to_rect(mark(wind_of(WARN)) if _bolts % 2 == 0 else world.player.position, Cfg.ARENA, Cfg.ARENA_PAD)
 
 
 func _think_storm() -> void:
@@ -362,19 +362,18 @@ func _fx_bolt(at: Vector2) -> void:
 	G.fx.shake(0.12)
 
 
-# ---- a run left and taken up again (Enemy.keep) ----
+# ---- a run left and taken up again (Enemy.go_on) ----
 
-const KEPT: Array[StringName] = []
-const KEPT_T: Array[StringName] = [&"_cd_until", &"_wrung_from", &"_wrung_until"]            # (moments)
+const KEPT: Array[StringName] = [&"_bolts", &"_tries", &"_fired", &"_lift"]
+const KEPT_T: Array[StringName] = [&"_cd_until", &"_next_bolt", &"_kick_at", &"_wrung_from", &"_wrung_until"]          # moments
 
 
 func keep() -> Dictionary:
-	var d := FightSave.take(self, KEPT, KEPT_T)
-	return d
+	return go_on(KEPT, KEPT_T)
 
 
 func take_back(d: Dictionary) -> void:
-	FightSave.give(d, self, KEPT, KEPT_T)
+	go_back(d, KEPT, KEPT_T)
 
 
 ## A storm that is not over is begun anew.

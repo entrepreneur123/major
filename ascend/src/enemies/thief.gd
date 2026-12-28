@@ -10,6 +10,7 @@ extends Enemy
 ##     he MISSES     flat on his face for FLOP s.
 ## Nobody is robbed twice within APART s, by however many of them; and what is in the sack is worth nothing any more once the
 ## cooldown has run out by itself: then he sneaks up again.
+## A hero who runs is not sneaked up on: he cuts his way off, waits there and snatches at where he will be (Enemy.way_in, mark).
 ## To beat it: a step back when he rears up, then hit him where he lies. Robbed: run after him, he tires before the hero does.
 
 const R := 92.0
@@ -115,14 +116,18 @@ func _think_idle(dt: float) -> void:
 		set_state(&"flee")
 		_think_flee(dt)
 		return
-	var v := to_player()
-	var d := v.length()
+	var v := mark(wind_of(WINDUP)) - position
+	var near := v.length()
+	var d := dist_to_player()
 	var loaded := G.t >= _next_at and not world.player.dead and (_since_theft() >= APART or not _has_skill())
 	intent = &"close" if d > RING + 24.0 else &"flank"
-	surround(dt, LURK if loaded else RING, TIPTOE, 1.0)
+	if loaded and on_the_run():
+		walk_to(way_in(START_R * 0.6), dt)      # (no time for tiptoes: he waits for him round the corner)
+	else:
+		surround(dt, LURK if loaded else RING, TIPTOE, 1.0)
 	face_player()
-	if loaded and d <= START_R:
-		_dir = v / d if d > 1.0 else Vector2(facing, 0.0)
+	if loaded and near <= START_R:
+		_dir = v / near if near > 1.0 else Vector2(facing, 0.0)
 		if want_token():
 			_rear_up()
 			return
@@ -792,26 +797,23 @@ func _eyes(x: float, y: float, m: int = Kit.AUTO) -> void:
 			Ink.stroke(self, Kit.on(ex, y + 1.4), Kit.on(ex + 3.6, y - 0.8), 2.0, Pal.LIGHT)
 
 
-# ---- a run left and taken up again (Enemy.keep) ----
+# ---- a run left and taken up again (Enemy.go_on) ----
 
-const KEPT: Array[StringName] = [&"_dir", &"_breath", &"_loot"]
-const KEPT_T: Array[StringName] = [&"_next_at", &"_flop_until", &"_dare_at", &"_pant_until"]            # (moments)
+const KEPT: Array[StringName] = [&"_dir", &"_got", &"_loot", &"_breath", &"_head", &"_want", &"_pace"]
+const KEPT_T: Array[StringName] = [&"_next_at", &"_flop_until", &"_dare_at", &"_pant_until", &"_look_at"]          # moments
+const KEPT_P: Array[StringName] = [&"_from"]          # places
+const KEPT_W: Array[StringName] = [&"_tele"]          # warnings, shots, other bodies
 
 
 func keep() -> Dictionary:
-	var d := FightSave.take(self, KEPT, KEPT_T)
-	if mid_attack():
-		d["_next_at"] = 0.0               # (its wait began with the warning that is gone: it asks at once)
+	var d := go_on(KEPT, KEPT_T, KEPT_P, KEPT_W)
 	if _loot:
 		d["since"] = _since_theft()
 	return d
 
 
 func take_back(d: Dictionary) -> void:
-	FightSave.give(d, self, KEPT, KEPT_T)
-	if not _loot:
-		return
-	_due = -1.0                              # (his cooldown is put back by the save itself)
-	_last_theft = G.t - float(d.get("since", 0.0))
-	_head = (position - world.player.position).angle()
-	_want = _head
+	go_back(d, KEPT, KEPT_T, KEPT_P, KEPT_W)
+	if _loot:
+		_due = -1.0                          # (his cooldown is put back by the save itself)
+		_last_theft = G.t - float(d.get("since", 0.0))

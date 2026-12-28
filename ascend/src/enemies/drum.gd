@@ -72,7 +72,7 @@ func think(dt: float) -> void:
 				return
 			if G.t >= _cd_until and dist_to_player() < START_R and world.room_for_thorn() and want_token():
 				face_player()
-				warn_again()
+				_warn()
 				set_state(&"stoke")
 				Sfx.play(&"fuse", 0.5, 0.8)
 				return
@@ -95,7 +95,7 @@ func plan(c: Telegraph) -> bool:
 	return true
 
 
-func warn_again() -> void:
+func _warn() -> void:
 	warn_circle(position, WARN_R * draw_scale, STOKE, dmg, {"knock": World.THORN_KNOCK, "then": _lit})
 
 
@@ -114,7 +114,7 @@ func _pace() -> float:
 
 
 func _ahead() -> Vector2:
-	return world.hero_soon(clampf(dist_to_player() / _pace(), 0.0, LEAD_MAX))
+	return world.hero_at(clampf(dist_to_player() / _pace(), 0.0, LEAD_MAX))
 
 
 func _run(dt: float) -> void:
@@ -287,23 +287,16 @@ func _steam(at: Vector2, heat: float) -> void:
 	Kit.prop(self, A_STEAM, mini(int(u * 3.0), 2), 0, at + Vector2(19.0 - 7.0 * u, -76.0 - 18.0 * u), Vector2.from_angle(-0.25 * u), 0.8 + 0.3 * u)
 
 
-# ---- a run left and taken up again (Enemy.keep) ----
+# ---- a run left and taken up again (Enemy.go_on) ----
 
 const KEPT: Array[StringName] = [&"_way"]
-const KEPT_T: Array[StringName] = [&"_cd_until", &"_halt_until"]            # (moments)
+const KEPT_T: Array[StringName] = [&"_cd_until", &"_halt_until", &"armor_until"]            # (moments)
 
 
 func keep() -> Dictionary:
-	var d := FightSave.take(self, KEPT, KEPT_T)
-	keep_wind(d, [&"stoke"])
-	keep_after(d, [&"hot", &"cool"])
-	return d
+	return go_on(KEPT, KEPT_T)
 
 
 func take_back(d: Dictionary) -> void:
-	FightSave.give(d, self, KEPT, KEPT_T)
-	wind_back(d)
-	back_after(d)
-	if state == &"hot":
-		armor_until = maxf(armor_until, G.t + HOT - st)
-		_heat()
+	go_back(d, KEPT, KEPT_T)
+	_heat()

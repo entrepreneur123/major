@@ -58,7 +58,7 @@ func think(dt: float) -> void:
 			if d < BATON + 6.0 and G.t >= _hit_at and want_token():
 				_aim = to_player().normalized() if d > 2.0 else Vector2(facing, 0.0)
 				face_player()
-				warn_again()
+				_warn()
 				set_state(&"wind")
 				return
 			if G.t >= _lay_at and d < START_R and not _taped():
@@ -87,7 +87,7 @@ func think(dt: float) -> void:
 		&"to":
 			# to the place on the ring that lies on the hero's way; a hero who stands is taped in from where he himself stands
 			var p := world.player
-			_c = world.hero_soon(LEAD)
+			_c = world.hero_at(LEAD)
 			var a := p.vel.angle() if p.vel.length() > 60.0 else (position - _c).angle()
 			var goal := Mx.clamp_to_rect(_c + Mx.dir(a) * R, Cfg.ARENA, Cfg.ARENA_PAD)
 			go((goal - position).limit_length(1.0) * LAY, dt)
@@ -177,7 +177,7 @@ func plan(c: Telegraph) -> bool:
 	return true
 
 
-func warn_again() -> void:
+func _warn() -> void:
 	warn_sector(position, BATON, _aim, HALF_DEG, WIND, dmg, {"then": _swung})
 
 
@@ -334,25 +334,21 @@ static func _tape(ci: CanvasItem, a: Vector2, b: Vector2, k: float) -> void:
 	Brush.stamp(ci, A_BAND, 0, 0, a + half, half, n if n.y > 0.0 else -n, Kit.GREY_L, Brush.FOE)
 
 
-# ---- a run left and taken up again (Enemy.keep) ----
+# ---- a run left and taken up again (Enemy.go_on) ----
 
 const KEPT: Array[StringName] = [&"_aim", &"_turn"]
 const KEPT_T: Array[StringName] = [&"_lay_at", &"_hit_at"]            # (moments)
+const KEPT_P: Array[StringName] = [&"_c"]            # (places)
 
 
 func keep() -> Dictionary:
-	var d := FightSave.take(self, KEPT, KEPT_T)
-	d["c"] = [_c.x, Cfg.unplace_y(_c.y)]
-	d["wall"] = Snag.number(world, _wall)
-	keep_wind(d, [&"wind"])
-	keep_after(d, [&"rest"])
+	var d := go_on(KEPT, KEPT_T, KEPT_P)
+	d["snag"] = Snag.number(world, _wall)
 	return d
 
 
 func take_back(d: Dictionary) -> void:
-	FightSave.give(d, self, KEPT, KEPT_T)
-	if d.get("c") is Array:
-		_c = Vector2(float(d["c"][0]), Cfg.place_y(float(d["c"][1])))
-	_wall = Snag.numbered(world, int(d.get("wall", -1)))              # (half a ring stays half a ring)
-	wind_back(d)
-	back_after(d)
+	go_back(d, KEPT, KEPT_T, KEPT_P)
+	_wall = Snag.numbered(world, int(d.get("snag", -1)))
+	if _wall != null and state == &"lay":
+		_wall.grow = _turn                  # (he is not round yet)

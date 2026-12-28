@@ -5,7 +5,8 @@ extends Enemy
 ##   SWELL   0.5 s: its head fills with ink, red at the last,
 ##   SPIT    a mouthful in a high arc at the hero. The circle where it lands (r 62) is on the floor for as long as it flies;
 ##           where it lands a red puddle stays for 4 s and bites a little whoever stands in it (World.hazard_pool).
-##           Every second time two mouthfuls: one on him and one a step ahead of the way he walks,
+##           Every second time two mouthfuls: one on him and one a step ahead of the way he walks. A hero who runs gets the first
+##           where he will be as it lands (from heat 4 on more and more often, Enemy.ahead) and the second where he was,
 ##   EMPTY   1.2 s: the head hangs down like a wet sock. The moment to hit it,
 ##   then it draws itself up again.
 ## Never more ink than COVER of the court lies about (all of them together): then it spits one, or waits. Every mouthful asks
@@ -103,7 +104,7 @@ func think(dt: float) -> void:
 
 ## The first mouthful as it will be, if he stays where he is.
 func plan(c: Telegraph) -> bool:
-	c.pos = _spot(0)
+	c.pos = _spot(0, SWELL * windup_mul() + FLIGHT)
 	c.r = POOL_R
 	c.dur = SWELL * windup_mul() + FLIGHT
 	c.owner = null
@@ -113,7 +114,7 @@ func plan(c: Telegraph) -> bool:
 func plan_rest(also: Array[Telegraph]) -> void:
 	if _two():
 		var t := Telegraph.new()
-		t.pos = _spot(1)
+		t.pos = _spot(1, SWELL * windup_mul() + FLIGHT)
 		t.r = POOL_R
 		t.dur = SWELL * windup_mul() + FLIGHT
 		also.append(t)
@@ -123,11 +124,14 @@ func _two() -> bool:
 	return _round % 2 == 1 and _room() >= 2
 
 
-## Where mouthful `i` is meant to land: on the hero, and a step ahead of him (beside him if he stands).
-func _spot(i: int) -> Vector2:
+## Where mouthful `i` is meant to land `sec` seconds from now: on the hero, and a step ahead of him (beside him if he stands). One who
+## runs: where he will be, and where he is now.
+func _spot(i: int, sec: float) -> Vector2:
 	var p := world.player
 	var at := p.position
-	if i > 0:
+	if on_the_run() and ahead():
+		at = world.hero_at(sec if i == 0 else 0.0)
+	elif i > 0:
 		var way := p.vel.normalized() if p.vel.length() > 40.0 else Vector2(1.0 if seed_id % 2 == 0 else -1.0, 0.0)
 		at += way * AHEAD
 		if not Cfg.ARENA.grow(-Cfg.ARENA_PAD).has_point(at):
@@ -147,7 +151,7 @@ func _room() -> int:
 
 
 func _spit() -> void:
-	var at := _spot(0)
+	var at := _spot(0, FLIGHT)
 	if _room() < 1 or not world.fair_circle(at, POOL_R, FLIGHT):
 		# it would shut him in, or his friends have used up the floor: hold it a moment, and swallow it if it gets no better
 		_tries += 1
@@ -158,7 +162,7 @@ func _spit() -> void:
 		return
 	_throw(at, FLIGHT)
 	if _two():
-		var next := _spot(1)
+		var next := _spot(1, FLIGHT)
 		if world.fair_circle(next, POOL_R, FLIGHT + 0.12):
 			_throw(next, FLIGHT + 0.12)
 	_round += 1
@@ -175,18 +179,16 @@ func _spit() -> void:
 
 ## One mouthful: the circle on the floor is the attack, the picture in the air only shows where it comes from.
 func _throw(at: Vector2, sec: float) -> void:
-	var tele := world.hazard_circle(at, POOL_R, sec, dmg, {"by": kind, "knock": KNOCK, "quiet": true, "then": func(_landed: bool) -> void: _landed_at(at)})
+	var tele := world.hazard_circle(at, POOL_R, sec, dmg, {"by": kind, "knock": KNOCK, "quiet": true, "then": _landed_at.bind(at)})
 	tele.owner = self                # its mark, and who the blow came from; a flinch does not take it back (it is not in `telegraphs`)
 	var from := position + Vector2(44.0 * float(facing), 0.0) * draw_scale
-	if not _blob_look.is_valid():
-		_blob_look = _look_of_blob()
-	var pr := world.shoot({"team": 1, "pos": from, "radius": 11.0, "amount": 0.0, "lob": {"to": at, "dur": sec, "h": APEX}, "draw_fn": _blob_look})
+	var pr := world.shoot({"team": 1, "pos": from, "radius": 11.0, "amount": 0.0, "lob": {"to": at, "dur": sec, "h": APEX}, "draw_fn": _draw_blob})
 	_air.append([tele, pr])
 	G.fx.sparks(from + Vector2(0.0, -MOUTH * draw_scale), Vector2(0.4 * float(facing), -1.0), 5, Pal.DANGER, 330.0, 0.6, 0.2, 4.0)
 
 
 ## It lands: the puddle lies where the circle was.
-func _landed_at(at: Vector2) -> void:
+func _landed_at(_landed: bool, at: Vector2) -> void:
 	if dead:
 		return
 	for i in range(_pools.size() - 1, -1, -1):
@@ -261,7 +263,6 @@ const MOUTH := 46.0              # how high the mouth is when it spits
 const PULL := 30.0               # px it gets on with one pull of its arms ...
 const HOLD := 0.85               # ... and how still it lies between two (1 = quite still)
 enum Arms { STAND, REACH, HAUL, DRAWN, LIMP }
-static var _blob_look: Callable = Callable()
 
 var _way: float = 1.0            # the side of the screen it creeps to: the arms point there, wherever it looks
 var _px0: float = 0.0            # Gait.px where this creep began
@@ -439,32 +440,31 @@ func _draw_empty(t: float) -> void:
 	Kit.eyes_on(self, 2.0, -25.0, 26.0, 5.2, Kit.Eye.SLEEPY)
 
 
-## One callable for every mouthful of every octopus (built in a static function, so it does not hold on to the first one).
-static func _look_of_blob() -> Callable:
-	return func(pr: Projectile) -> void:
-		var u := clampf(pr.age / maxf(pr.lob_dur, 0.01), 0.0, 1.0)
-		var g := (pr.lob_to - pr.lob_from) / maxf(pr.lob_dur, 0.01)
-		# (it leaves the mouth, not the floor: that much higher at first, nothing more of it where it lands)
-		var nose := Vector2(g.x, g.y + (MOUTH - 4.0 * pr.lob_h * (1.0 - 2.0 * u)) / maxf(pr.lob_dur, 0.01)).normalized()
-		Brush.put(pr, A_BLOB, int(pr.age * 12.0) & 1, 0, Vector2(0.0, -pr.height - MOUTH * (1.0 - u)), nose, Kit.PIC * (0.8 + 0.5 * sin(minf(u * 1.6, 1.0) * PI * 0.5)), Pal.DANGER, Brush.FOE)
+## A mouthful in the air.
+static func _draw_blob(pr: Projectile) -> void:
+	var u := clampf(pr.age / maxf(pr.lob_dur, 0.01), 0.0, 1.0)
+	var g := (pr.lob_to - pr.lob_from) / maxf(pr.lob_dur, 0.01)
+	# (it leaves the mouth, not the floor: that much higher at first, nothing more of it where it lands)
+	var nose := Vector2(g.x, g.y + (MOUTH - 4.0 * pr.lob_h * (1.0 - 2.0 * u)) / maxf(pr.lob_dur, 0.01)).normalized()
+	Brush.put(pr, A_BLOB, int(pr.age * 12.0) & 1, 0, Vector2(0.0, -pr.height - MOUTH * (1.0 - u)), nose, Kit.PIC * (0.8 + 0.5 * sin(minf(u * 1.6, 1.0) * PI * 0.5)), Pal.DANGER, Brush.FOE)
 
 
-# ---- a run left and taken up again (Enemy.keep) ----
+# ---- a run left and taken up again (Enemy.go_on) ----
 
-const KEPT: Array[StringName] = [&"_round"]
-const KEPT_T: Array[StringName] = [&"_cd_until", &"_empty_from", &"_empty_until"]            # (moments)
+const KEPT: Array[StringName] = [&"_round", &"_tries"]
+const KEPT_T: Array[StringName] = [&"_cd_until", &"_spit_at", &"_empty_from", &"_empty_until"]          # moments
+const KEPT_P: Array[StringName] = []          # places
+const KEPT_W: Array[StringName] = [&"_air"]          # warnings, shots, other bodies
 
 
 func keep() -> Dictionary:
-	var d := FightSave.take(self, KEPT, KEPT_T)
-	if not _air.is_empty():                  # what it has spat is still in the air: it spits it again
-		d.merge({"_round": _round - 1, "_cd_until": 0.0, "_empty_from": -9.0, "_empty_until": -9.0}, true)
+	var d := go_on(KEPT, KEPT_T, KEPT_P, KEPT_W)
 	d["pools"] = _pools.map(func(q: Dictionary) -> int: return world.pools.find(q)).filter(func(i: int) -> bool: return i >= 0)
 	return d
 
 
 func take_back(d: Dictionary) -> void:
-	FightSave.give(d, self, KEPT, KEPT_T)
+	go_back(d, KEPT, KEPT_T, KEPT_P, KEPT_W)
 	for i: int in d.get("pools", []):
 		if i < world.pools.size():
 			_pools.append(world.pools[i])

@@ -70,14 +70,14 @@ func think(dt: float) -> void:
 				_dir = to_player().normalized() if dist_to_player() > 2.0 else Vector2(facing, 0.0)
 				face_to(-_dir.x * 100.0)
 				_n = 0
-				warn_again()
+				_warn()
 				set_state(&"bristle")
 				Sfx.play(&"sheathe", 0.55, 1.5)
 				return
 			intent = &"flank" if surround(dt, RING + float(seed_id % 4) * 8.0, 0.9) > 0.0 else &"wait"
 		&"aim":
 			if st < AIM - LOCK:
-				var v := world.hero_soon(minf(AIM - st + dist_to_player() / PACE, LEAD_MAX)) - position
+				var v := world.hero_at(minf(AIM - st + dist_to_player() / PACE, LEAD_MAX)) - position
 				if v.length() > 4.0:
 					_dir = Mx.dir(rotate_toward(_dir.angle(), v.angle(), 11.0 * dt))
 				face_to(-_dir.x * 100.0)
@@ -107,7 +107,7 @@ func plan(c: Telegraph) -> bool:
 	return true
 
 
-func warn_again() -> void:
+func _warn() -> void:
 	warn_circle(position, WARN_R * draw_scale, BRISTLE, dmg, {"knock": World.THORN_KNOCK, "then": _stiff})
 
 
@@ -233,23 +233,16 @@ func draw_body() -> void:
 	Kit.eyes_on(self, at.x, at.y, 6.6 if pose == 1 else 0.0, 3.0, Kit.Eye.BALL, Kit.SHUT if pose == 2 and sin(st * 13.0) > -0.2 else Kit.AUTO)
 
 
-# ---- a run left and taken up again (Enemy.keep) ----
+# ---- a run left and taken up again (Enemy.go_on) ----
 
 const KEPT: Array[StringName] = [&"_dir", &"_n"]
-const KEPT_T: Array[StringName] = [&"_cd_until"]            # (moments)
+const KEPT_T: Array[StringName] = [&"_cd_until", &"armor_until"]            # (moments)
 
 
 func keep() -> Dictionary:
-	var d := FightSave.take(self, KEPT, KEPT_T)
-	keep_wind(d, [&"bristle"])
-	keep_after(d, [&"aim", &"back", &"flat"])
-	return d
+	return go_on(KEPT, KEPT_T)
 
 
 func take_back(d: Dictionary) -> void:
-	FightSave.give(d, self, KEPT, KEPT_T)
-	wind_back(d)
-	back_after(d)
-	if state == &"aim" or state == &"back":
-		armor_until = maxf(armor_until, G.t + (AIM + BACK) * float(BURSTS - _n) + WAIT_MAX)
+	go_back(d, KEPT, KEPT_T)
 	_heat()

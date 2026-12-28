@@ -10,8 +10,8 @@ extends Enemy
 ## warning.
 ## Always armored: no flinch, no knockback, but full damage. Stuns work for half their duration and
 ## break a wind-up, once in FIRM_TIME seconds (Enemy.stun).
-## It walks straight at the hero and does not step aside for anyone. It starts a slam with the hero
-## inside the circle; a hero who hovers just out of reach for 1.2 s gets the slam anyway (the ring
+## It walks at the hero, or to where it can head him off when he runs (Enemy.way_in), and does not step aside for anyone. It starts
+## a slam or a sweep when that will find him: where he is, or where he will be by then (Enemy.mark); a hero who hovers just out of reach for 1.2 s gets the slam anyway (the ring
 ## reaches), and one who stays away for a while gets it from as far as the ring still reaches him.
 
 const SLAM := 0
@@ -87,7 +87,7 @@ func think(dt: float) -> void:
 			if G.t < _next_at:
 				return
 			var turn := _pattern
-			var in_reach := d <= (SLAM_NEAR if turn == SLAM else SWEEP_RANGE)
+			var in_reach := position.distance_to(_for(turn)) <= (SLAM_NEAR if turn == SLAM else SWEEP_RANGE)
 			if not in_reach:
 				# out of arm's reach: the slam's ring is the answer, whoever's turn it is
 				_hover_t = _hover_t + dt if d <= SLAM_RANGE else maxf(_hover_t - dt, 0.0)
@@ -129,7 +129,7 @@ func plan(c: Telegraph) -> bool:
 		c.r = SLAM_R
 		c.dur = SLAM_WINDUP * windup_mul()
 	else:
-		var v := to_player()
+		var v := _for(SWEEP) - position
 		c.shape = Telegraph.Shape.SECTOR
 		c.r = SWEEP_R
 		c.dir = v.normalized() if v.length() > 2.0 else Vector2(facing, 0.0)
@@ -142,13 +142,18 @@ func bid_bonus() -> float:
 	return BID
 
 
-## Walk straight at the hero. No separate(): the wall does not step aside, the others do.
+## Where the hero is, or will be when that attack comes down.
+func _for(turn: int) -> Vector2:
+	return mark(wind_of(SLAM_WINDUP if turn == SLAM else SWEEP_WINDUP))
+
+
+## Walk at the hero. No separate(): the wall does not step aside, the others do.
 func _approach(dt: float) -> float:
-	var v := to_player()
-	var d := v.length()
+	var d := dist_to_player()
 	if d > STOP_DIST:
-		var to_go := d - STOP_DIST
-		go(v / d * minf(minf(move_speed(), 16.0 + to_go * WALK_EASE), to_go / maxf(dt, 0.001)), dt)
+		var v := way_in(STOP_DIST) - position
+		var to_go := maxf(d, v.length()) - STOP_DIST
+		go(v.normalized() * minf(minf(move_speed(), 16.0 + to_go * WALK_EASE), to_go / maxf(dt, 0.001)), dt)
 		_moving = minf(to_go, move_speed() * dt) > 0.2
 	face_player()
 	return d
@@ -172,9 +177,9 @@ func _slammed(landed: bool) -> void:
 
 
 func _start_sweep() -> void:
-	var v := to_player()
+	var v := _for(SWEEP) - position
 	_aim = v.normalized() if v.length() > 2.0 else Vector2(facing, 0.0)
-	face_player()
+	face_to(v.x)
 	warn_sector(position, SWEEP_R, _aim, SWEEP_HALF, SWEEP_WINDUP, dmg * SWEEP_DMG, {"heavy": true, "knock": SWEEP_KNOCK, "then": _swept})
 	set_state(&"sweep_wind")
 	_fx_windup()
@@ -716,18 +721,15 @@ func _fx_death() -> void:
 	G.fx.shake(0.5)
 
 
-# ---- a run left and taken up again (Enemy.keep) ----
+# ---- a run left and taken up again (Enemy.go_on) ----
 
-const KEPT: Array[StringName] = [&"_pattern", &"_last", &"_wait_t", &"_hover_t", &"_no_t"]
-const KEPT_T: Array[StringName] = [&"_next_at"]            # (moments)
+const KEPT: Array[StringName] = [&"_pattern", &"_last", &"_plan_turn", &"_wait_t", &"_hover_t", &"_no_t", &"_aim"]
+const KEPT_T: Array[StringName] = [&"_next_at"]          # moments
 
 
 func keep() -> Dictionary:
-	var d := FightSave.take(self, KEPT, KEPT_T)
-	keep_after(d, [&"recover"])
-	return d
+	return go_on(KEPT, KEPT_T)
 
 
 func take_back(d: Dictionary) -> void:
-	FightSave.give(d, self, KEPT, KEPT_T)
-	back_after(d)
+	go_back(d, KEPT, KEPT_T)

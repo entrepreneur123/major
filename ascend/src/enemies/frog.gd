@@ -9,6 +9,7 @@ extends Enemy
 ##     it MISSES the tongue lies on the floor for STUCK s. The frog holds on to it with all four feet and cannot do anything else:
 ##               it takes a quarter more damage now, and a blow does not end that moment (the tongue only stretches).
 ## To beat it: one step out of the lane, then go and hit it while it tugs.
+## A hero who runs finds the lane across his way: it points to where he will be when the tongue comes (Enemy.mark).
 ## In a crowd it hangs back behind the others: its lane is longer than their reach.
 
 const LANE_LEN := 280.0
@@ -16,8 +17,6 @@ const LANE_W := 34.0
 const LANE_END := 12.0           # the lane stops this far inside the court's edge
 const START_R := 246.0           # it opens its mouth at a hero this near
 const WINDUP := 0.64
-const LEAD := 0.5                # share of the wind-up the lane is laid ahead of a walking hero (x smart())
-const LEAD_MAX := 60.0
 const OUT_T := 0.06              # the tongue is on its way for this long and arrives with the lane's end
 const PULL_TO := 66.0            # so near he is fetched (centre to centre) ...
 const PULL_MIN := 36.0           # ... a shorter way than this is a plain bump, away from it
@@ -99,8 +98,9 @@ func _think_idle(_dt: float) -> void:
 	var d := v.length()
 	if st > 0.12:
 		face_player()
-	if G.t >= _next_at and d <= START_R and not world.player.dead and st >= 0.2:
-		_line_up(v)
+	var at_him := mark(wind_of(WINDUP)) - position
+	if G.t >= _next_at and at_him.length() <= START_R and not world.player.dead and st >= 0.2:
+		_line_up(at_him)
 		if want_token():
 			_open()
 			return
@@ -108,7 +108,7 @@ func _think_idle(_dt: float) -> void:
 	if st < _pause:
 		return
 	# not its turn: a hop to its own place in the ring, or a stroll along it. It never sits for long.
-	var to := v
+	var to := way_in(RING) - position
 	var far := minf(HOP_FAR, d - RING)
 	_hop_why = &"close"
 	if far < 40.0:
@@ -131,10 +131,9 @@ func _think_idle(_dt: float) -> void:
 	set_state(&"hop")
 
 
-## Which way its mouth will point: at the hero, a little ahead of one who walks, and no further than the court goes.
+## Which way its mouth will point, and no further than the court goes.
 func _line_up(v: Vector2) -> void:
-	var a := v + (world.player.vel * (WINDUP * LEAD * smart())).limit_length(LEAD_MAX)
-	_aim = a.normalized() if a.length() > 30.0 else (v.normalized() if v.length() > 1.0 else Vector2(facing, 0.0))
+	_aim = v.normalized() if v.length() > 1.0 else Vector2(facing, 0.0)
 	_len = LANE_LEN
 	var lo := Cfg.ARENA.position + Vector2(LANE_END, LANE_END)
 	var hi := Cfg.ARENA.end - Vector2(LANE_END, LANE_END)
@@ -525,20 +524,17 @@ func _draw_tongue(m: Vector2, to: Vector2, hot: float, home: float = -1.0, slack
 			Kit.line if Kit.solid else col, mode)
 
 
-# ---- a run left and taken up again (Enemy.keep) ----
+# ---- a run left and taken up again (Enemy.go_on) ----
 
-const KEPT: Array[StringName] = [&"_side", &"_pause"]
-const KEPT_T: Array[StringName] = [&"_next_at", &"_stuck_until"]            # (moments)
+const KEPT: Array[StringName] = [&"_hop_t", &"_hop_why", &"_pause", &"_side", &"_aim", &"_len"]
+const KEPT_T: Array[StringName] = [&"_next_at", &"_shot_at", &"_held_until", &"_stuck_until", &"_back_at"]          # moments
+const KEPT_P: Array[StringName] = [&"_hop_from", &"_hop_to", &"_tip"]          # places
+const KEPT_W: Array[StringName] = [&"_tele"]          # warnings, shots, other bodies
 
 
 func keep() -> Dictionary:
-	var d := FightSave.take(self, KEPT, KEPT_T)
-	if mid_attack():
-		d["_next_at"] = 0.0               # (its wait began with the warning that is gone: it asks at once)
-	d["tip"] = _tip - position
-	return d
+	return go_on(KEPT, KEPT_T, KEPT_P, KEPT_W)
 
 
 func take_back(d: Dictionary) -> void:
-	FightSave.give(d, self, KEPT, KEPT_T)
-	_tip = position + (d.get("tip", Vector2.ZERO) as Vector2)
+	go_back(d, KEPT, KEPT_T, KEPT_P, KEPT_W)

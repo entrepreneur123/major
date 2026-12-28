@@ -8,10 +8,16 @@ class_name FightSave
 ## is, which wave is next and when, the round's clocks, the red puddles, the hero's place, shield, cooldowns, buffs
 ## and counters. What the hero's job and cards have to remember goes with Player.keep, a kind's own with Enemy.keep.
 ##
-## NOT kept: attacks in the air (warnings, stones, craters, his own arrows) and half-finished swings. An enemy that was in
-## the middle of an attack comes back standing and asks for its turn before everybody else, so leaving is no way out
-## of a blow; a skill of his that had not struck yet is cast again, and of one that was still in the air he gets back
-## the share of the wait that came to nothing (Player.owed). Nobody may attack for READY seconds while the world eases in.
+## EVERY ATTACK OF THE ENEMY GOES ON WHERE IT WAS, not from its beginning: the warnings on the ground as full as they were, stones
+## and potions in the air, rings on their way out, a body in its wind-up, halfway down its lane or getting up again (Enemy.go_on).
+## So leaving is no way out of a blow, and coming back no reason to wait for one. What such a thing points at (whose it is, what
+## it does when it comes down) is written down by number and by name, never as an object: pack_any / pack_call. A foe whose attack
+## could not be kept (an older save, a kind that keeps itself the older way) stands there and asks for its turn before all others.
+## For the player: the world eases in over READY seconds, nobody may BEGIN an attack in that time, and nothing hurts him for the first
+## SAFE of it. No longer than that: what was about to hit him still does.
+##
+## NOT kept: his own arrows and half-finished swings. A skill of his that had not struck yet is cast again, and of one that was still in
+## the air he gets back the share of the wait that came to nothing (Player.owed). Nor anything that is only seen (Fx).
 ##
 ## TIMES are stored as seconds from the moment of leaving, never as moments (take / give): the world's clock
 ## itself goes on where it was (Save.run "now"), but nothing here depends on it.
@@ -27,13 +33,24 @@ class_name FightSave
 ##    "hero": {"x", "y", "face", "act" (the skill to cast again), "tgt" (at whom, by number), + pack_hero(): "shield", "cd": [left, total, floor], "cd2": […], "calm",
 ##             "leech", "self": take(), "mods": [[id, stat, value, left]], "chips": [[id, glyph, left, length, stacks]]},
 ##    "pools": [take() + "x", "y"], "bite" (seconds until a puddle may bite again), "snags": Snag.pack, "touch" (... until a touch may hurt again),
+##    "air": AIR, "warn": [the warnings: take() + "at", "who" (whose, by number), "follow", "then", "on_fire"], "shots": [the enemy's shots:
+##              take() + "at", "from", "to", "draw", "hit", "end"], "rings": [take() + "at"], "later": [[seconds, what]] (Enemy.after),
 ##    "foes": [{"kind", "x", "y", "hp" (0..1), "face", "o": {spawn opts that shape it}, "squad",
 ##              "px", "py" (its post), "free" (seconds since it left it)  |  "wait" (seconds until it leaves),
 ##              "how", "delay" (it has not arrived yet), "in" (how far its arrival is), "plate" (강철 plating left),
 ##              "s" (what lies on it: take() + "stacks", "vuln", "meta"), "asks" (it was in the middle of an attack),
-##              "own" (Enemy.keep: what its kind has to remember)}]}
+##              "own" (Enemy.keep: what its kind has to remember, and in "on" what it is in the middle of)}]}
 
 const READY := 1.1                      # seconds the world eases in, and nobody may start an attack
+const SAFE := 0.05                      # seconds of the WORLD in which nothing hurts him: a third of a second to him, the world has only begun to move
+## How the attacks are written down. Another number in a save: they are left out of it, and whoever was at one asks first. RAISE IT when a
+## kind's states or the methods its attacks call are renamed: a body in a state nobody knows any more would stand there for good.
+const AIR := 1
+const WARN: Array[StringName] = [&"shape", &"r", &"hole", &"dir", &"half", &"length", &"width", &"dur", &"t", &"by", &"amount", &"knock", &"heavy",
+	&"follow_offset", &"track_until", &"track_mode", &"lead", &"lead_v", &"boom", &"silent", &"ticked"]
+const SHOT: Array[StringName] = [&"vel", &"radius", &"height", &"max_range", &"travelled", &"pierce", &"amount", &"knock", &"style", &"col", &"age",
+	&"hit_any", &"_shaved", &"spin", &"lob", &"lob_dur", &"lob_h"]
+const RING: Array[String] = ["r", "r_max", "speed", "width", "amount", "knock", "heavy", "done"]
 const SHAPE: Array[String] = ["elite", "champ", "title", "hp_mul", "size", "hp", "dmg", "row", "wake", "wake_r"]
 const ASKED := 6.0                      # it had its turn when he left: it has waited this long (the most Enemy.bid counts)
 const FOE: Array[StringName] = [&"stun_t", &"slow_mul", &"stagger_t", &"push", &"z", &"vz", &"seed_id", &"_flinches",
@@ -48,6 +65,10 @@ const HERO_T: Array[StringName] = [&"slow_until", &"armor_until", &"mercy_until"
 static var now: float = 0.0             # the moment packed times count from (begin)
 static var _num: Dictionary = {}        # instance id of a packed foe -> its place in "foes" ...
 static var _back: Array[Enemy] = []     # ... and who stands for that place again
+static var _tele_num: Dictionary = {}   # the same for the warnings on the ground ...
+static var _teles: Array[Telegraph] = []
+static var _shot_num: Dictionary = {}   # ... and for the shots in the air
+static var _shots: Array[Projectile] = []
 
 
 # --- plain data -------------------------------------------------------------------------------------------
@@ -57,6 +78,10 @@ static func begin(at: float) -> void:
 	now = at
 	_num.clear()
 	_back.clear()
+	_tele_num.clear()
+	_teles.clear()
+	_shot_num.clear()
+	_shots.clear()
 
 
 ## `o`'s variables by name (an object, a dictionary, an array): `as_is` as they are, `clocks` (moments of the world's clock)
@@ -65,11 +90,18 @@ static func take(o: Variant, as_is: Array, clocks: Array = []) -> Dictionary:
 	var d := {}
 	for k: Variant in as_is:
 		var v: Variant = o[k]
-		d[str(k)] = v.duplicate(true) if v is Array or v is Dictionary else v
+		d[str(k)] = _own(v)
 	for k: Variant in clocks:
 		var at := float(o[k])
 		d[str(k)] = at if at < 0.0 else [at - now]
 	return d
+
+
+## A list or a table is written down as it is NOW, not as the one that goes on changing.
+static func _own(v: Variant) -> Variant:
+	if v is Array or v is Dictionary:
+		return v.duplicate(true)
+	return v.duplicate() if typeof(v) > TYPE_ARRAY else v
 
 
 ## ... and back. A name `d` does not have is left as it is (an older save).
@@ -78,12 +110,139 @@ static func give(d: Variant, o: Variant, as_is: Array, clocks: Array = []) -> vo
 		return
 	for k: Variant in as_is:
 		if (d as Dictionary).has(str(k)):
-			var v: Variant = d[str(k)]
-			o[k] = v.duplicate(true) if v is Array or v is Dictionary else v
+			o[k] = _own(d[str(k)])
 	for k: Variant in clocks:
 		if (d as Dictionary).has(str(k)):
 			var at: Variant = d[str(k)]
 			o[k] = G.t + float(at[0]) if at is Array else float(at)
+
+
+## More of `o`'s variables by name: `places` are points of the court (Vector2, or an array of them), `things` whatever else pack_any knows:
+## a warning, a shot, another body, nothing at all, or an array of such.
+static func take_more(o: Object, d: Dictionary, places: Array, things: Array = []) -> void:
+	for k: StringName in places:
+		var v: Variant = o.get(k)
+		d[String(k)] = _unplace(v) if v is Vector2 else Array(v).map(_unplace)
+	for k: StringName in things:
+		d[String(k)] = pack_any(o.get(k))
+
+
+## ... and back.
+static func give_more(d: Dictionary, o: Object, places: Array, things: Array = []) -> void:
+	for k: StringName in places:
+		if d.has(String(k)):
+			var v: Variant = d[String(k)]
+			_put(o, k, _place(v) if v is Vector2 else (v as Array).map(_place))
+	for k: StringName in things:
+		if d.has(String(k)):
+			_put(o, k, unpack_any(d[String(k)]))
+
+
+static func _put(o: Object, k: StringName, v: Variant) -> void:
+	if o.get(k) is PackedVector2Array:
+		o.set(k, PackedVector2Array(v))
+	elif v is Array:
+		var list: Array = (o.get(k) as Array).duplicate()      # (it keeps the type of its entries)
+		list.assign(v)
+		o.set(k, list)
+	else:
+		o.set(k, v)
+
+
+static func _unplace(at: Vector2) -> Vector2:
+	return Vector2(at.x, Cfg.unplace_y(at.y))
+
+
+static func _place(at: Vector2) -> Vector2:
+	return Vector2(at.x, Cfg.place_y(at.y))
+
+
+## Anything an attack may hang on, as [what it is, ...]. A Vector2 counts as a place of the court: a direction goes with `kept`.
+static func pack_any(v: Variant) -> Array:
+	if typeof(v) == TYPE_OBJECT and not is_instance_valid(v):
+		return ["is", null]                 # it is gone (or there was nothing)
+	if v is Array:
+		return ["list", (v as Array).map(pack_any)]
+	if v is Vector2:
+		return ["place", _unplace(v)]
+	if v is Callable:
+		return ["call", pack_call(v)]
+	if not (v is Object):
+		return ["is", v]
+	var id := (v as Object).get_instance_id()
+	if v is Player:
+		return ["hero"]
+	if v is Enemy and _num.has(id):
+		return ["foe", _num[id]]
+	if v is Projectile and _shot_num.has(id):
+		return ["shot", _shot_num[id]]
+	if v is Telegraph:
+		return ["warn", _tele_num[id]] if _tele_num.has(id) else ["over", (v as Telegraph).fired]
+	return ["is", null]                     # a dead body, a shot that has landed
+
+
+static func unpack_any(a: Array) -> Variant:
+	match String(a[0]):
+		"list":
+			return (a[1] as Array).map(unpack_any)
+		"place":
+			return _place(a[1])
+		"call":
+			return unpack_call(a[1])
+		"hero":
+			return G.world.player
+		"foe":
+			return foe(int(a[1]))
+		"warn":
+			return _teles[int(a[1])] if int(a[1]) < _teles.size() else _over(false)
+		"over":
+			return _over(bool(a[1]))
+		"shot":
+			return _shots[int(a[1])] if int(a[1]) < _shots.size() else null
+	return a[1]
+
+
+## A warning that is not there any more: whoever still looks at it sees that it has gone off, or was taken away.
+static func _over(fired: bool) -> Telegraph:
+	var t := Telegraph.new()
+	t.fired = fired
+	t.cancelled = not fired
+	t.t = t.dur
+	return t
+
+
+## What a warning or a shot calls: whose method, by name, with what is bound to it ([] = nothing). `whose` is a foe, or the file of a
+## method that belongs to nobody (static). A lambda has no name and cannot be written down.
+const KINDS := "res://src/enemies/"     # (a save is a file like any other: nothing but the kinds' own scripts is ever loaded for it)
+
+static func pack_call(c: Callable) -> Array:
+	if not c.is_valid():
+		return []
+	var o := c.get_object()
+	var whose: Variant = null
+	if o is Enemy:
+		whose = _num.get(o.get_instance_id())
+	elif o is Script:
+		whose = (o as Script).resource_path if (o as Script).resource_path.begins_with(KINDS) else null
+	if String(c.get_method()).begins_with("<") or (whose == null and not (o is Enemy)):
+		push_error("FightSave: an attack calls something that cannot be kept (%s)" % c)
+		return []
+	return [whose, String(c.get_method()), c.get_bound_arguments().map(pack_any)] if whose != null else []
+
+
+static func unpack_call(a: Array) -> Callable:
+	if a.size() < 3:
+		return Callable()
+	var o: Object = null
+	if not (a[0] is String):
+		o = foe(int(a[0]))
+	elif String(a[0]).begins_with(KINDS) and not String(a[0]).contains(".."):
+		o = load(String(a[0]))
+	if o == null or not o.has_method(String(a[1])):
+		return Callable()
+	var c := Callable(o, StringName(String(a[1])))
+	var bound: Array = (a[2] as Array).map(unpack_any)
+	return c if bound.is_empty() else c.bindv(bound)
 
 
 ## The place of a foe in the list being packed (-1 = it is not in it), for a card that remembers one ...
@@ -125,10 +284,13 @@ static func pack(dir: Director) -> Dictionary:
 	var w := dir.world
 	var p := w.player
 	begin(G.t)
+	for e in w.enemies:                          # (all of them get their number first: an attack may hang on another body)
+		if not e.dead and e.hp > 0.0:
+			_num[e.get_instance_id()] = _num.size()
+	var air := _pack_air(w)
 	var foes: Array = []
 	for e in w.enemies:
-		if not e.dead and e.hp > 0.0:
-			_num[e.get_instance_id()] = foes.size()
+		if _num.has(e.get_instance_id()):
 			var d := _pack_foe(e)
 			if e == dir.boss_ref:
 				d["boss"] = true
@@ -146,11 +308,80 @@ static func pack(dir: Director) -> Dictionary:
 	var hero := pack_hero(p, _unstruck(p))
 	hero.merge({"x": p.position.x, "y": Cfg.unplace_y(p.position.y), "face": p.facing, "act": _unstruck(p),
 		"tgt": foe_num(p.aim_target.get_instance_id()) if is_instance_valid(p.aim_target) else -1})
-	return {
+	var out := {
 		"wave": dir.wave, "age": G.t - dir._wave_at, "squad": dir._squad, "t": dir.stage_time, "combo": dir._round_combo,
 		"frenzy": w.frenzy, "mid": dir._midline_armed, "foes": foes, "hero": hero,
 		"pools": pools, "bite": w._pool_next - now, "snags": Snag.pack(w), "touch": w._thorn_next - now,
 	}
+	out.merge(air)
+	return out
+
+
+## What is under way on the ground and in the air against the hero. The warnings and the shots get their numbers first, then are written
+## down: they may hang on each other.
+static func _pack_air(w: World) -> Dictionary:
+	var warns: Array[Telegraph] = []
+	for t in w.telegraphs:
+		if not t.fired and not t.cancelled:
+			_tele_num[t.get_instance_id()] = warns.size()
+			warns.append(t)
+	var flying: Array[Projectile] = []
+	for s in w.projectiles:
+		if s.team == 1 and not s.dead and s.get_script() == Projectile:      # (a shot of its own kind is kept by whoever threw it)
+			_shot_num[s.get_instance_id()] = flying.size()
+			flying.append(s)
+	var warn: Array = []
+	for t in warns:
+		var d := take(t, WARN, [&"hero_in"])
+		d.merge({"at": _unplace(t.pos), "who": pack_any(t.owner), "his": is_instance_valid(t.owner) and t in t.owner.telegraphs, "follow": pack_any(t.follow), "then": pack_call(t.then), "on_fire": pack_call(t.on_fire)})
+		warn.append(d)
+	var shots: Array = []
+	for s in flying:
+		var d := take(s, SHOT)
+		d.merge({"at": _unplace(s.position), "from": _unplace(s.lob_from), "to": _unplace(s.lob_to),
+			"draw": pack_call(s.draw_fn), "hit": pack_call(s.on_hit), "end": pack_call(s.on_end)})
+		shots.append(d)
+	var rings: Array = []
+	for ring in w.rings:
+		var d := take(ring, RING)
+		d["at"] = _unplace(ring.pos)
+		rings.append(d)
+	var later: Array = []
+	for job in w._timers:
+		var fn: Callable = job.fn
+		if fn.is_valid() and fn.get_object() is Enemy and _num.has(fn.get_object().get_instance_id()):
+			later.append([float(job.at) - now, pack_call(fn)])
+	return {"air": AIR, "warn": warn, "shots": shots, "rings": rings, "later": later}
+
+
+## ... and there again, once every foe stands (and before any of them takes back what it was at).
+static func _unpack_air(w: World, f: Dictionary) -> void:
+	_teles.clear()
+	_shots.clear()
+	for d: Dictionary in f.get("warn", []):
+		var t := Telegraph.new()
+		give(d, t, WARN, [&"hero_in"])
+		t.pos = _place(d.at)
+		t.owner = unpack_any(d.who)
+		t.follow = unpack_any(d.follow)
+		t.then = unpack_call(d.then)
+		t.on_fire = unpack_call(d.on_fire)
+		if t.owner != null and d.his:
+			t.owner.telegraphs.append(t)
+		w.telegraphs.append(t)               # (not World.add_telegraph: its first tick has been heard)
+		_teles.append(t)
+	for d: Dictionary in f.get("shots", []):
+		var spec := {"team": 1, "pos": _place(d.at), "draw_fn": unpack_call(d.draw), "on_hit": unpack_call(d.hit), "on_end": unpack_call(d.end)}
+		var s := w.shoot(spec)
+		give(d, s, SHOT)
+		s.lob_from = _place(d.from)
+		s.lob_to = _place(d.to)
+		_shots.append(s)
+	for d: Dictionary in f.get("rings", []):
+		var ring := w.hazard_ring(_place(d.at), float(d.speed), float(d.r_max), float(d.amount))
+		give(d, ring, RING)
+	for a: Array in f.get("later", []):
+		w.defer(float(a[0]), unpack_call(a[1]))
 
 
 ## What the hero has on him, in a fight or between two (a card screen, the face-off, the clear beat): his job's and his cards'
@@ -308,9 +539,15 @@ static func unpack(dir: Director, f: Dictionary) -> bool:
 			var pool := w.hazard_pool(Vector2(float(q.x), Cfg.place_y(float(q.y))), 0.0, 0.0, 0.0)
 			give(q, pool, ["r", "amount", "seed"], ["from", "until"])
 	Snag.unpack(w, f.get("snags"))          # (before the foes: whoever has put one up looks for it)
-	_back.clear()
+	begin(G.t)
 	for d: Dictionary in f.foes:
 		_back.append(_unpack_foe(dir, d))
+	var goes_on := int(f.get("air", 0)) == AIR
+	if goes_on:
+		_unpack_air(w, f)
+	for i in _back.size():
+		if _back[i] != null:
+			_unpack_own(_back[i], f.foes[i], goes_on)
 	w._pool_next = G.t + float(f.get("bite", 0.0))
 	w._thorn_next = G.t + float(f.get("touch", 0.0))
 	# what opens with a round (a prism's shield, a build's stacks) opens here too, also what comes a tick later; the shield, the
@@ -318,7 +555,7 @@ static func unpack(dir: Director, f: Dictionary) -> bool:
 	p.emit1(&"stage_start", dir.stage)
 	w._run_timers()
 	unpack_hero(p, hero)
-	p.set_invuln(READY)
+	p.set_invuln(SAFE)
 	p.input_locked = false
 	return true
 
@@ -423,10 +660,6 @@ static func _unpack_foe(dir: Director, d: Dictionary) -> Enemy:
 		e.st = float(a[0])
 	if d.get("s") is Dictionary:
 		_unpack_state(e, d.s)
-	if d.get("own") is Dictionary:
-		e.take_back(d.own)
-	if d.has("asks"):
-		e.last_atk_at = G.t - ASKED
 	e.no_token_until = maxf(e.no_token_until, G.t + READY)
 	if e.is_champ:
 		dir.champ_ref = e
@@ -434,6 +667,17 @@ static func _unpack_foe(dir: Director, d: Dictionary) -> Enemy:
 		dir.boss_ref = e
 		e.title = Director._boss_name(e.kind, EnemyDB.boss_cycle(dir.stage))
 	return e
+
+
+## What its kind had to remember, and the attack it was at (`goes_on`: the warnings and the shots are there again).
+static func _unpack_own(e: Enemy, d: Dictionary, goes_on: bool) -> void:
+	var own: Dictionary = (d.get("own", {}) as Dictionary).duplicate()
+	if not goes_on:
+		own.erase("on")
+	if not own.is_empty():
+		e.take_back(own)
+	if d.has("asks") and not own.has("on"):
+		e.last_atk_at = G.t - ASKED
 
 
 static func _unpack_cd(cd: Cooldown, a: Array) -> void:

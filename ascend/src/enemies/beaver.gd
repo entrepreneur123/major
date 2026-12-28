@@ -62,7 +62,7 @@ func think(dt: float) -> void:
 			if d < SLAP - 4.0 and G.t >= _slap_at and want_token():
 				_aim = to_player().normalized() if d > 2.0 else Vector2(-facing, 0.0)
 				face_to(-_aim.x * 100.0)
-				warn_again()
+				_warn()
 				set_state(&"wind")
 				Sfx.play(&"enemy_leap", 0.35, 0.7)
 				return
@@ -112,7 +112,7 @@ func _place() -> void:
 	var way := p.vel.normalized() if p.vel.length() > 60.0 else to_player().normalized()
 	if way == Vector2.ZERO:
 		way = Vector2.DOWN
-	var mid := world.hero_soon(FLY) + way * AHEAD
+	var mid := world.hero_at(FLY) + way * AHEAD
 	_mid = mid
 	_side = way.orthogonal().angle()
 	_first = true
@@ -182,7 +182,7 @@ func plan(c: Telegraph) -> bool:
 	return true
 
 
-func warn_again() -> void:
+func _warn() -> void:
 	warn_strip(position, _aim, SLAP - SLAP_W * 0.5, SLAP_W, WIND, dmg, {"knock": 60.0, "then": _slapped})
 
 
@@ -352,25 +352,16 @@ static func snag_draw(ci: CanvasItem, s: Snag, no: int) -> void:
 	Brush.put(ci, A_STACK, 0, (no + s.seed_id) % 3, off + s.way * 16.0 * down + Vector2(0.0, 7.0 * down), Vector2.from_angle(turn), Kit.PIC * (1.0 - 0.45 * down * down), Kit.GREY_L, Brush.FOE)
 
 
-# ---- a run left and taken up again (Enemy.keep) ----
+# ---- a run left and taken up again (Enemy.go_on) ----
 
-const KEPT: Array[StringName] = [&"_aim"]
-const KEPT_T: Array[StringName] = [&"_toss_at", &"_slap_at"]            # (moments; what is in the air when he leaves is thrown again)
+const KEPT: Array[StringName] = [&"_aim", &"_thrown", &"_side", &"_first"]
+const KEPT_T: Array[StringName] = [&"_toss_at", &"_slap_at"]            # (moments)
+const KEPT_P: Array[StringName] = [&"_mid"]            # (places)
 
 
 func keep() -> Dictionary:
-	var d := FightSave.take(self, KEPT, KEPT_T)
-	keep_wind(d, [&"wind"])
-	keep_after(d, [&"rest", &"proud"])
-	if state == &"heave" or state == &"throw":
-		d["heave"] = minf(st, HEAVE) if state == &"heave" else HEAVE * 0.5
-	return d
+	return go_on(KEPT, KEPT_T, KEPT_P)
 
 
 func take_back(d: Dictionary) -> void:
-	FightSave.give(d, self, KEPT, KEPT_T)
-	wind_back(d)
-	back_after(d)
-	if d.has("heave"):
-		set_state(&"heave")
-		st = float(d["heave"])
+	go_back(d, KEPT, KEPT_T, KEPT_P)

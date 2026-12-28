@@ -106,7 +106,7 @@ func _room() -> bool:
 ## Over the spot he is walking to.
 func _aim_thread() -> void:
 	var p := world.player
-	var at := world.hero_soon(SPIN - minf(st, SPIN) + 0.35 if state == &"spin" else SPIN + 0.35)
+	var at := world.hero_at(SPIN - minf(st, SPIN) + 0.35 if state == &"spin" else SPIN + 0.35)
 	if p.vel.length() > 60.0:
 		at += p.vel.normalized() * 40.0
 	var v := at - position
@@ -193,7 +193,7 @@ func _bite() -> bool:
 	var v := to_player()
 	_aim = v.normalized() if v.length() > 2.0 else Vector2(facing, 0.0)
 	face_player()
-	warn_again()
+	_warn()
 	set_state(&"wind")
 	return true
 
@@ -209,7 +209,7 @@ func plan(c: Telegraph) -> bool:
 	return true
 
 
-func warn_again() -> void:
+func _warn() -> void:
 	warn_sector(position, BITE_R, _aim, HALF_DEG, WIND, dmg, {"then": _bitten})
 
 
@@ -358,25 +358,21 @@ static func snag_draw(ci: CanvasItem, s: Snag, _no: int) -> void:
 		Brush.put(ci, A_BALL, 0, 0, to, Vector2.from_angle(float(s.seed_id)), Kit.PIC * 0.8 * (1.0 - down), Kit.GREY_L, Brush.FOE)
 
 
-# ---- a run left and taken up again (Enemy.keep) ----
+# ---- a run left and taken up again (Enemy.go_on) ----
 
 const KEPT: Array[StringName] = [&"_aim"]
 const KEPT_T: Array[StringName] = [&"_spin_at", &"_bite_at"]            # (moments)
+const KEPT_P: Array[StringName] = [&"_end"]            # (places)
 
 
 func keep() -> Dictionary:
-	var d := FightSave.take(self, KEPT, KEPT_T)
-	keep_wind(d, [&"wind"])
-	keep_after(d, [&"rest"])
-	if state == &"spin":
-		d["spin"] = st
+	var d := go_on(KEPT, KEPT_T, KEPT_P)
+	d["snag"] = Snag.number(world, _web)
 	return d
 
 
 func take_back(d: Dictionary) -> void:
-	FightSave.give(d, self, KEPT, KEPT_T)
-	wind_back(d)
-	back_after(d)
-	if d.has("spin"):
-		set_state(&"spin")
-		st = float(d["spin"])
+	go_back(d, KEPT, KEPT_T, KEPT_P)
+	_web = Snag.numbered(world, int(d.get("snag", -1)))
+	if _web != null and state == &"shoot":
+		_web.grow = 1.0

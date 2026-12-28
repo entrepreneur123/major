@@ -2,7 +2,8 @@ extends Enemy
 ## 바람개비 (pinwheel) — "from gap to gap". A paper pinwheel hopping on its stick, a small face where the pin should be.
 ## Tests: STEP TWICE: out of the first cross, and not into the second.
 ##
-## Loop: hops to a place in line with the hero (his row or his column), its wheel idling
+## Loop: hops to a place in line with the hero (his row or his column; for one who runs, those of the place he is running to,
+##   Enemy.mark), its wheel idling
 ##   BLOW 1   0.8 s: the wheel runs up, a CROSS of lanes (+) through itself fills: 230 px each way, 46 wide,
 ##   BLOW 2   0.7 s: the moment the first one blows the same cross turned by 45 degrees (x) begins to fill,
 ##   LOOSE    1.1 s: the wheel has flown off its axle. A bare stick with a face looks up after it until it comes down again.
@@ -102,10 +103,9 @@ func _think_idle(dt: float) -> void:
 	face_player()
 	if world.player.dead:
 		return
-	var v := to_player()
-	var d := v.length()
-	var near := d <= RANGE
-	_wait_t = _wait_t + dt if near else 0.0
+	var v := mark(wind_of(FIRST)) - position
+	var near := v.length() <= RANGE
+	_wait_t = _wait_t + dt if near else maxf(_wait_t - dt, 0.0)
 	var line := minf(absf(v.x), absf(v.y)) <= IN_LINE
 	if near and G.t >= _next_at and (line or _wait_t >= IMPATIENT) and not _other_blows():
 		_turn = 0
@@ -129,7 +129,7 @@ func _think_idle(dt: float) -> void:
 ## The nearest place in line with the hero (left, right, above, below, near or a step further out) that is in the court and
 ## that nobody has taken.
 func _place() -> Vector2:
-	var pp := world.player.position
+	var pp := world.hero_at(RING_LEAD * cut())
 	var best := position
 	var cost := INF
 	for i in 8:
@@ -488,19 +488,20 @@ func _loose_wheel(hub: Vector2, at: Vector2, u: float) -> void:
 	Brush.stamp(self, A_WHEEL, q, 0, hub + at, ax, ay, Kit.line if Kit.solid else Kit.shade, Brush.FLAT if Kit.solid else Brush.FOE)
 
 
-# ---- a run left and taken up again (Enemy.keep) ----
+# ---- a run left and taken up again (Enemy.go_on) ----
 
-const KEPT: Array[StringName] = [&"_wait_t", &"_ang", &"_spin"]
-const KEPT_T: Array[StringName] = [&"rest_until", &"_next_at"]            # (moments)
+const KEPT: Array[StringName] = [&"_turn", &"_asked", &"_wait_t", &"_ang", &"_spin", &"_pause"]
+const KEPT_T: Array[StringName] = [&"rest_until", &"_next_at"]          # moments
+const KEPT_P: Array[StringName] = [&"_hop_from", &"_hop_to"]          # places
+const KEPT_W: Array[StringName] = [&"_teles"]          # warnings, shots, other bodies
 
 
 func keep() -> Dictionary:
-	var d := FightSave.take(self, KEPT, KEPT_T)
-	return d
+	return go_on(KEPT, KEPT_T, KEPT_P, KEPT_W)
 
 
 func take_back(d: Dictionary) -> void:
-	FightSave.give(d, self, KEPT, KEPT_T)
+	go_back(d, KEPT, KEPT_T, KEPT_P, KEPT_W)
 
 
 ## Between its two crosses it owes the second one.

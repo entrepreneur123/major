@@ -83,7 +83,7 @@ func think(dt: float) -> void:
 				return
 			if G.t >= _cd_until and dist_to_player() < START_R and world.room_for_thorn() and want_token():
 				face_player()
-				warn_again()
+				_warn()
 				set_state(&"light")
 				Sfx.play(&"fuse", 0.45, 1.5)
 				return
@@ -110,7 +110,7 @@ func plan(c: Telegraph) -> bool:
 	return true
 
 
-func warn_again() -> void:
+func _warn() -> void:
 	warn_circle(position, WARN_R * draw_scale, LIGHT, dmg, {"knock": World.THORN_KNOCK, "then": _lit})
 
 
@@ -245,17 +245,15 @@ func draw_body() -> void:
 				Ink.stroke(self, at - ax.orthogonal() * 2.6, at + ax.orthogonal() * 2.6, 3.4, Kit.mark)
 
 
-# ---- a run left and taken up again (Enemy.keep) ----
+# ---- a run left and taken up again (Enemy.go_on) ----
 
 const KEPT: Array[StringName] = [&"_gap"]
-const KEPT_T: Array[StringName] = [&"_cd_until", &"_laugh_until"]            # (moments)
+const KEPT_T: Array[StringName] = [&"_cd_until", &"_laugh_until", &"armor_until"]            # (moments)
 
 
 ## (The hero's way of the last seconds goes along: without it he would stand where the hero stands now.)
 func keep() -> Dictionary:
-	var d := FightSave.take(self, KEPT, KEPT_T)
-	keep_wind(d, [&"light"])
-	keep_after(d, [&"copy", &"burnt"])
+	var d := go_on(KEPT, KEPT_T)
 	if state == &"copy" or state == &"light":
 		var way: Array = []
 		for i in TRAIL:
@@ -266,7 +264,7 @@ func keep() -> Dictionary:
 
 
 func take_back(d: Dictionary) -> void:
-	FightSave.give(d, self, KEPT, KEPT_T)
+	go_back(d, KEPT, KEPT_T)
 	if d.get("trail") is Array and (d["trail"] as Array).size() == TRAIL:
 		_trail.resize(TRAIL)
 		_at = TRAIL - 1
@@ -274,6 +272,4 @@ func take_back(d: Dictionary) -> void:
 		for i in TRAIL:
 			var q: Array = d["trail"][i]
 			_trail[TRAIL - 1 - i] = Vector2(float(q[0]), Cfg.place_y(float(q[1])))
-	wind_back(d)
-	back_after(d)
 	_heat()

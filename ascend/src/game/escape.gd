@@ -142,10 +142,8 @@ static func _tele_hits(t: Telegraph) -> bool:
 		own = t.owner
 	if t.track_mode != 0 and t.t < t.track_until:
 		# still re-aiming at the hero: it locks onto wherever this walk has taken him by then
-		var t_lock := minf(t.track_until - t.t, tf)
-		var q_lock := _at(t_lock)
-		if own != null and t_lock > _delay:
-			q_lock += _v * own.aim_lead()        # a smart shooter throws its line ahead of the walk it sees
+		# (one that aims AHEAD of him, Telegraph.lead, is judged again as it locks, and only then may do so: World._lock)
+		var q_lock := _at(minf(t.track_until - t.t, tf))
 		if t.track_mode == 1:
 			pos = q_lock
 		else:

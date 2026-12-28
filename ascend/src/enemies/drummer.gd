@@ -7,6 +7,8 @@ extends Enemy
 ## Then he scratches his belly for 1.1 s, and whoever followed the beat stands right in front of him.
 ## The second warning comes up on the frame the first one fires. It asks the law once more on its own (others may have
 ## put something down meanwhile): no way out = he holds the foot in the air, and after HOLD seconds he just puts it down.
+## Somebody who runs he does not trudge after: he makes for where he has to come by (Enemy.way_in) and starts so that one of the two
+## stamps comes down on him (Enemy.mark).
 ## The hero who runs straight away from him gets out of both as well; the one who stands still at 150 px is hit by the 쾅.
 
 const FIRST_R := 125.0
@@ -64,22 +66,31 @@ func think(dt: float) -> void:
 
 func _think_idle(dt: float) -> void:
 	var d := dist_to_player()
-	if d <= REACH and G.t >= _next_at and not world.player.dead and want_token():
+	if G.t >= _next_at and _in_time() and not world.player.dead and want_token():
 		face_player()
 		_tele = warn_circle(position, FIRST_R, FIRST_WIND, dmg, {"heavy": true, "knock": KNOCK, "then": _first})
 		set_state(&"first")
 		return
 	# he comes on, foot by foot; near enough and not his turn he trudges round the hero, thudding
-	var v := to_player()
+	var v := way_in(FIRST_R * 0.5) - position
 	if d > WAIT_RING + 14.0:
 		intent = &"close"
 	else:
-		var n := v / d if d > 1.0 else Vector2(facing, 0.0)
+		var n := to_player() / d if d > 1.0 else Vector2(facing, 0.0)
 		var mv := ring_move(WAIT_RING)
 		v = mv if mv != Vector2.ZERO else Vector2(-n.y, n.x) * _pace * 0.6
 		intent = &"flank"
 	_thud_along(dt, v.limit_length(1.0) if intent == &"flank" else v.normalized())
 	face_player()
+
+
+## Would one of the two stamps find him if he goes on as he does?
+func _in_time() -> bool:
+	var one := position.distance_to(mark(wind_of(FIRST_WIND)))
+	if one > REACH:
+		return false
+	var two := position.distance_to(mark(wind_of(FIRST_WIND) + wind_of(BEAT)))
+	return one <= FIRST_R or (two >= HOLE and two <= RING_R)
 
 
 ## One stride of his: the ground goes by while the foot is in the air, and stands still when it comes down.
@@ -518,19 +529,20 @@ func _feet(walks: bool, flies: bool, dt: float) -> void:
 				_free = -1
 
 
-# ---- a run left and taken up again (Enemy.keep) ----
+# ---- a run left and taken up again (Enemy.go_on) ----
 
-const KEPT: Array[StringName] = [&"_pace"]
-const KEPT_T: Array[StringName] = [&"rest_until", &"_next_at"]            # (moments)
+const KEPT: Array[StringName] = [&"_hold_t", &"_step", &"_pace"]
+const KEPT_T: Array[StringName] = [&"rest_until", &"_next_at"]          # moments
+const KEPT_P: Array[StringName] = []          # places
+const KEPT_W: Array[StringName] = [&"_tele"]          # warnings, shots, other bodies
 
 
 func keep() -> Dictionary:
-	var d := FightSave.take(self, KEPT, KEPT_T)
-	return d
+	return go_on(KEPT, KEPT_T, KEPT_P, KEPT_W)
 
 
 func take_back(d: Dictionary) -> void:
-	FightSave.give(d, self, KEPT, KEPT_T)
+	go_back(d, KEPT, KEPT_T, KEPT_P, KEPT_W)
 
 
 ## Between his two stamps he owes the second one.

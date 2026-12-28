@@ -56,7 +56,7 @@ func think(dt: float) -> void:
 			if d < SHOVE_R and G.t >= _shove_at and want_token():
 				_aim = to_player().normalized() if d > 2.0 else Vector2(facing, 0.0)
 				face_player()
-				warn_again()
+				_warn()
 				set_state(&"wind")
 				return
 			if G.t >= _mop_at and d < START_R and d > SHOVE_R and _dry():
@@ -87,7 +87,7 @@ func _dry() -> bool:
 
 ## Across his way: from where she stands to the place where he will be, and on.
 func _begin() -> void:
-	var to := world.hero_soon(LEAD) - position
+	var to := world.hero_at(LEAD) - position
 	var d := to.length()
 	_from = position
 	_aim = to / d if d > 4.0 else Vector2(facing, 0.0)
@@ -127,7 +127,7 @@ func plan(c: Telegraph) -> bool:
 	return true
 
 
-func warn_again() -> void:
+func _warn() -> void:
 	warn_strip(position, _aim, SHOVE_L, SHOVE_W, WIND, dmg, {"knock": KNOCK, "then": _shoved})
 
 
@@ -297,20 +297,19 @@ static func _bend(x: float) -> float:
 	return sin(x) * 0.6 + sin(x * 2.3 + 1.0) * 0.4
 
 
-# ---- a run left and taken up again (Enemy.keep) ----
+# ---- a run left and taken up again (Enemy.go_on) ----
 
-const KEPT: Array[StringName] = [&"_aim"]
+const KEPT: Array[StringName] = [&"_aim", &"_len"]
 const KEPT_T: Array[StringName] = [&"_mop_at", &"_shove_at"]            # (moments)
+const KEPT_P: Array[StringName] = [&"_from"]            # (places)
 
 
 func keep() -> Dictionary:
-	var d := FightSave.take(self, KEPT, KEPT_T)
-	keep_wind(d, [&"wind"])
-	keep_after(d, [&"stuck", &"wring"])
+	var d := go_on(KEPT, KEPT_T, KEPT_P)
+	d["snag"] = Snag.number(world, _wet)
 	return d
 
 
 func take_back(d: Dictionary) -> void:
-	FightSave.give(d, self, KEPT, KEPT_T)
-	wind_back(d)
-	back_after(d)
+	go_back(d, KEPT, KEPT_T, KEPT_P)
+	_wet = Snag.numbered(world, int(d.get("snag", -1)))

@@ -5,7 +5,8 @@ extends Enemy
 ## from one side to the other (.22 s apart; the ones that come first are further along) → its look sweeps over them →
 ## it has looked too hard: it waters, blinks and rubs itself with its shoe for 1.2 s, taking a quarter more damage.
 ## How to beat it: be behind it, or walk TOWARDS the side that goes off first, into the slice that has just gone off.
-## The side it begins on changes every time.
+## The side it begins on changes every time. For a hero who runs the middle of the fan is where he will be as the look gets there
+## (Enemy.mark), and the look goes the way he goes: whoever runs on stays in it, whoever stops or turns back is out of it.
 ## The slices together are one attack on one "ranged" slot; plan() / plan_rest() show all four to the law.
 
 const FAN_R := 340.0
@@ -54,8 +55,12 @@ func think(dt: float) -> void:
 
 func _think_idle(dt: float) -> void:
 	var d := dist_to_player()
-	if G.t >= _ready_at and not world.player.dead and d <= REACH and _seen():
-		_aim = to_player() / d if d > 1.0 else Vector2(facing, 0.0)
+	var mid := wind_of(FIRST + GAP * 1.5)
+	var at := mark(mid) - position
+	if G.t >= _ready_at and not world.player.dead and at.length() <= REACH and _seen():
+		_aim = at.normalized() if at.length() > 1.0 else Vector2(facing, 0.0)
+		if ahead() and on_the_run():
+			_turn = 1.0 if at.cross(world.hero_at(mid + 0.1) - world.hero_at(mid)) > 0.0 else -1.0      # (its look goes along with who runs past)
 		if want_token(true):
 			_open()
 			return
@@ -437,21 +442,20 @@ func _fx_look(i: int) -> void:
 	G.fx.play_arc(A_STREAK, position, FAN_R * 0.72, a - h * 0.95, a + h * 0.95, 54.0, 0.11, {"col": Pal.DANGER, "mode": Brush.FLAT})
 
 
-# ---- a run left and taken up again (Enemy.keep) ----
+# ---- a run left and taken up again (Enemy.go_on) ----
 
-const KEPT: Array[StringName] = [&"_turn", &"_side"]
-const KEPT_T: Array[StringName] = [&"_ready_at"]            # (moments)
+const KEPT: Array[StringName] = [&"_aim", &"_turn", &"_gone", &"_side"]
+const KEPT_T: Array[StringName] = [&"_ready_at"]          # moments
+const KEPT_P: Array[StringName] = []          # places
+const KEPT_W: Array[StringName] = [&"_teles"]          # warnings, shots, other bodies
 
 
 func keep() -> Dictionary:
-	var d := FightSave.take(self, KEPT, KEPT_T)
-	keep_after(d, [&"wet"])
-	return d
+	return go_on(KEPT, KEPT_T, KEPT_P, KEPT_W)
 
 
 func take_back(d: Dictionary) -> void:
-	FightSave.give(d, self, KEPT, KEPT_T)
-	back_after(d)
+	go_back(d, KEPT, KEPT_T, KEPT_P, KEPT_W)
 
 
 ## Slices of its look that have not gone off yet are looked again.

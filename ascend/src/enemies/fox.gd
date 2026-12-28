@@ -49,7 +49,7 @@ func think(dt: float) -> void:
 				_at = position
 				_oops = false
 				face_player()
-				warn_again()
+				_warn()
 				set_state(&"trick")
 				Sfx.play(&"fuse", 0.55, 1.1)
 				return
@@ -116,7 +116,7 @@ func plan(c: Telegraph) -> bool:
 	return true
 
 
-func warn_again() -> void:
+func _warn() -> void:
 	var tele := warn_circle(_at, R, FUSE, dmg, {"heavy": true, "knock": 60.0, "then": _boom})
 	G.fx.custom(_parcel(tele, get_instance_id()), tele.dur)
 
@@ -230,23 +230,18 @@ static func _parcel(tele: Telegraph, fox_id: int) -> Callable:
 			Brush.put(ci, A_LEAF, 0, 0, p.position + Vector2(0.0, -Rig.BODY_H - 26.0 * (1.0 - k) - p.z), Vector2.from_angle(0.5 * (1.0 - k) + 0.12 * sin(tele.t * 9.0)), Kit.PIC * 1.25, Kit.GREY_L, Brush.FOE)
 
 
-# ---- a run left and taken up again (Enemy.keep) ----
+# ---- a run left and taken up again (Enemy.go_on) ----
 
 const KEPT: Array[StringName] = [&"_oops"]
 const KEPT_T: Array[StringName] = [&"_cd_until"]            # (moments)
+const KEPT_P: Array[StringName] = [&"_at"]            # (places)
 
 
 func keep() -> Dictionary:
-	var d := FightSave.take(self, KEPT, KEPT_T)
-	d["at"] = [_at.x, Cfg.unplace_y(_at.y)]
-	keep_wind(d, [&"trick"])
-	keep_after(d, [&"oops"])
-	return d
+	return go_on(KEPT, KEPT_T, KEPT_P)
 
 
 func take_back(d: Dictionary) -> void:
-	FightSave.give(d, self, KEPT, KEPT_T)
-	if d.get("at") is Array:
-		_at = Vector2(float(d["at"][0]), Cfg.place_y(float(d["at"][1])))
-	wind_back(d)
-	back_after(d)
+	go_back(d, KEPT, KEPT_T, KEPT_P)
+	for t in telegraphs:
+		G.fx.custom(_parcel(t, get_instance_id()), t.dur - t.t)      # (the box stands there again; its warning does by itself)

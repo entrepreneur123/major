@@ -5,12 +5,15 @@ extends Enemy
 ## (Enemy.surround), so a rank of them wraps round the hero, and from there it feints (a half step in
 ## and back) until its turn comes. From round 4 the places are drawn toward the hero's back, and the one
 ## that stands behind him gets its turn first (bid_bonus): it strikes while he is busy with the others.
+## A hero who runs it does not run after: it walks to where it can head him off (Enemy.way_in) and swings so that the knife comes
+## down as he comes by (Enemy.mark).
 
 ## ONE-SCREEN COURT: in a formation it holds its post (Enemy base), marches in on its own legs
 ## (on_march) and, once released, closes in; the ones without an attack token keep a ring just
 ## outside sword reach, so a rank of them wraps round the hero instead of queueing behind each other.
 const REACH := 74.0
 const HALF_DEG := 55.0
+const SWING_R := 68.0            # it swings at a place no further from it than this
 const WINDUP := 0.55
 const RECOVER := 0.8
 const BLADE := 30.0
@@ -45,21 +48,22 @@ func think(dt: float) -> void:
 	match state:
 		&"idle":
 			var d := dist_to_player()
-			if d > 64.0 and (token or d > CLOSE_IN):
-				walk_to(world.player.position, dt)
+			var at := mark(wind_of(WINDUP)) - position
+			if at.length() <= SWING_R and want_token():
+				_aim = at.normalized() if at.length() > 2.0 else Vector2(facing, 0)
+				face_to(at.x)
+				warn_sector(position, REACH, _aim, HALF_DEG, WINDUP, dmg, {"then": _slashed})
+				set_state(&"windup")
+			elif token or d > CLOSE_IN:
+				walk_to(way_in(SWING_R * 0.6), dt)
 				_run_phase += move_speed() * dt * 0.052
 				Rig.run(_target, STANCE, _run_phase)
 				intent = &"close"
-			elif d <= 76.0 and want_token():
-				_aim = to_player().normalized() if d > 2.0 else Vector2(facing, 0)
-				face_player()
-				warn_sector(position, REACH, _aim, HALF_DEG, WINDUP, dmg, {"then": _slashed})
-				set_state(&"windup")
 			else:
 				var moved := 0.0
 				var from := position
 				if d <= ASK_R and want_token():
-					walk_to(world.player.position, dt)
+					walk_to(way_in(SWING_R * 0.6), dt)
 					intent = &"close"
 				elif d <= ASK_R and feint_step(dt):
 					intent = &"feint"
@@ -84,10 +88,10 @@ func think(dt: float) -> void:
 
 ## The fan it would swing from where it stands (or from where it will have stepped in to).
 func plan(c: Telegraph) -> bool:
-	var v := to_player()
+	var v := mark(wind_of(WINDUP)) - position
 	var d := v.length()
 	var n := v / d if d > 2.0 else Vector2(facing, 0)
-	var walk := maxf(d - 66.0, 0.0)
+	var walk := maxf(d - SWING_R, 0.0)
 	c.shape = Telegraph.Shape.SECTOR
 	c.pos = position + n * walk
 	c.r = REACH
@@ -324,18 +328,14 @@ func _smear(m: Man, wind: float) -> void:
 	Brush.arc(self, A_SWING, 1 if state == &"slash" and st > 0.02 else 0, seed_id, sh, v.length() - 8.0, v.angle() - back, v.angle(), 26.0, Kit.shade, 1.0, Brush.FOE)
 
 
-# ---- a run left and taken up again (Enemy.keep) ----
+# ---- a run left and taken up again (Enemy.go_on) ----
 
-const KEPT: Array[StringName] = []
-const KEPT_T: Array[StringName] = []            # (moments)
+const KEPT: Array[StringName] = [&"_aim"]
 
 
 func keep() -> Dictionary:
-	var d := FightSave.take(self, KEPT, KEPT_T)
-	keep_after(d, [&"recover"])
-	return d
+	return go_on(KEPT)
 
 
 func take_back(d: Dictionary) -> void:
-	FightSave.give(d, self, KEPT, KEPT_T)
-	back_after(d)
+	go_back(d, KEPT)

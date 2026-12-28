@@ -7,7 +7,8 @@ extends Enemy
 ## 1.2 s, taking +50 % damage (the punish window) → flips over, 3.4 s cooldown.
 ## How to beat it: step off the first lane to the side the second one does not come back through; then go and hit it.
 ## Each piece is a warning of its own that goes off when the ball gets there (lane_speed: Escape and the bot know when
-## that is). The way is laid a little ahead of a hero who is walking. Takes a "charge" slot like a charger.
+## that is). From heat 4 on the first lane more and more often goes through the place a running hero will have reached by the time
+## the ball is there (Enemy.mark). Takes a "charge" slot like a charger.
 
 const NEAR := 70.0               # closer than this it backs off first: there is no way to lay a lane
 const FAR := 430.0
@@ -22,8 +23,6 @@ const KNOCK := 120.0
 const NOSE := 18.0               # the hit leads the ball's middle by this much
 const NARROW := 0.26             # a way this close to straight up, down or across comes back over itself: it looks for a
 const PATIENCE := 1.8            # ... slant first, for this many seconds
-const LEAD := 0.6                # share of the wind-up the way is laid ahead of a walking hero (x smart())
-const LEAD_MAX := 90.0
 const BELLY := 1.2
 const BELLY_VULN := 0.5
 const FLIP := 0.28
@@ -112,8 +111,7 @@ func _think_idle(dt: float) -> void:
 	var v := pl.position - position
 	var d := v.length()
 	if G.t >= _cd_until and not pl.dead and d >= NEAR and d <= FAR:
-		var at := pl.position + (pl.vel * (WINDUP * LEAD * smart())).limit_length(LEAD_MAX)
-		at = Mx.clamp_to_rect(at, Cfg.ARENA, Cfg.ARENA_PAD)
+		var at := Mx.clamp_to_rect(mark(wind_of(WINDUP) - NOSE / SPEED, SPEED), Cfg.ARENA, Cfg.ARENA_PAD)
 		if at.distance_to(position) < 40.0:
 			at = pl.position
 		var n := (at - position).normalized()
@@ -678,18 +676,18 @@ func _fx_bounce() -> void:
 	Sfx.play(&"jump_land", 0.8, 1.3)
 
 
-# ---- a run left and taken up again (Enemy.keep) ----
+# ---- a run left and taken up again (Enemy.go_on) ----
 
-const KEPT: Array[StringName] = [&"_way_round", &"no_flinch"]
-const KEPT_T: Array[StringName] = [&"_cd_until", &"_stop_until"]            # (moments)
+const KEPT: Array[StringName] = [&"_n", &"_dir", &"_len", &"_leg", &"_run", &"_spun", &"_hit_done", &"_way_round"]
+const KEPT_T: Array[StringName] = [&"_cd_until", &"_walk_until", &"_stop_until"]          # moments
+const KEPT_P: Array[StringName] = [&"_from", &"_goal"]          # places
 
 
 func keep() -> Dictionary:
-	var d := FightSave.take(self, KEPT, KEPT_T)
-	keep_after(d, [&"belly", &"flip"])
-	return d
+	return go_on(KEPT, KEPT_T, KEPT_P)
 
 
 func take_back(d: Dictionary) -> void:
-	FightSave.give(d, self, KEPT, KEPT_T)
-	back_after(d)
+	go_back(d, KEPT, KEPT_T, KEPT_P)
+	if state == &"roll":
+		G.fx.lane(_fx_way, 3.0)
