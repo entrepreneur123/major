@@ -1337,9 +1337,9 @@ func _mc_fight() -> void:
 		want.stage += 1
 		want.kill += _p.kills - kills
 		want.boss += 1 if stage % 5 == 0 else 0
-		want.clean += 1 if hits == 0 else 0
+		want.clean += 1 if hits == 0 and stage >= Quests.FROM else 0
 		want.low += 1 if _p.hp / _p.max_hp < Quests.LOW else 0
-		want.fast += 1 if secs <= Quests.FAST else 0
+		want.fast += 1 if secs <= Quests.FAST and stage >= Quests.FROM else 0
 		var fresh := stage >= been
 		been = maxi(been, stage + 1)
 		paid += roundi(float(Quests.COIN_BASE + stage)) * (Quests.COIN_NEW if fresh else 1)
@@ -1500,7 +1500,7 @@ func _mc_paid() -> void:
 	await _reached(Director.Phase.FIGHT)
 	_d.save_on_leave()
 	old = _copy(1)
-	Quests.run_over({"rid": _d.rid, "job_id": &"boxer"})
+	Quests.run_over({"rid": _d.rid, "job_id": &"boxer", "stage": _d.stage})
 	Save.clear_run()
 	Save.flush()
 	_put_back(1, old)
