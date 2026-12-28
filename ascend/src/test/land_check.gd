@@ -365,8 +365,10 @@ func _gate() -> void:
 	_p._die()
 	await _phase(Director.Phase.DEAD)
 	var t := G.rt
-	while G.rt - t < 3.0:
+	while G.rt - t < 4.0:
 		await get_tree().process_frame
+		if G.ui.screen != null and G.ui.screen.get("_b_up") != null and G.ui.screen.t > 0.6:
+			G.ui.screen.pressed_button(&"end")       # (부활? he does not want to)
 	_yes("gate", "he falls: the result knows that a land was opened", int(G.last_result.get("land", 0)) == 1 and int((G.last_result.began as Dictionary).gate) == 2 and Save.gate_jobs(1).size() == 3 and not G.last_result.won)
 	_yes("gate", "and land 2 stays open", Save.land_open(2) and not Save.has_run())
 	_yes("gate", "the page says so (%s)" % G.ui.screen.get("_news"), String(G.ui.screen.get("_news")) == "랜드 2 열림")

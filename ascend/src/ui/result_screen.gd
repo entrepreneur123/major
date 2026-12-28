@@ -5,6 +5,7 @@ extends UiScreen
 ##      [ figure ]      27  ◆ 신기록             the stage he reached, large (and the one gold mark)
 ##                      닌자 · 무영              the hero as he was: his job's hat and weapon (awakened if he was)
 ##                      06:41 · 132 처치
+##                      (A) 코인 +412            what the stages of this run brought (nothing = no line)
 ##      랜드 2까지 2 / 3                         what this run did for the land, when it did something: a job more for the
 ##                                             next one, the next one open, the land finished (then with a green tick)
 ##      딜량                       128,340      THE WHOLE RUN'S DAMAGE, all of it on the page: a row per source, the
@@ -17,7 +18,8 @@ extends UiScreen
 ##      획득 효과 9 · 눌러서 자세히
 ##      [pic][pic×2][pic] …
 ##
-##     ( 홈으로 ) (      다시 하기      )
+##     (   [ad] 광고 보고 코인 두 배    )           once for a run, and only while there is an ad to see; then the line above says
+##     ( 홈으로 ) (      다시 하기      )           what it has become. Ads.doubled() remembers it
 ## 다시 하기 is the obvious action: death → result → 다시 → fighting is two taps.
 
 const NUM_FS := 116                # the round (lettered, G.font_tall) ...
@@ -28,6 +30,8 @@ const GROW := 0.3                  # a bar runs out in this long
 const PICK := 72.0                 # an effect's tile
 const PICK_GAP := 10.0
 const FIG_W := 284.0               # the figure's place, left of the words (the 낚시꾼's rod is the longest thing anyone holds)
+const COIN_H := 36.0               # the line of the coins
+const DOUBLE_H := 80.0             # the button that doubles them
 const FIG_X := 94.0                # ... and where he stands in it
 
 var _res: Dictionary = {}
@@ -61,6 +65,10 @@ var _fig_s: float = 1.55
 var _fig_t: float = 0.0                # the figure's own clock
 var _b_retry: UiKit.Btn
 var _b_title: UiKit.Btn
+var _b_double: UiKit.Btn
+var _coins: int = 0                    # what the run brought
+var _coins_shown: float = 0.0          # ... as the page counts it
+var _twice: bool = false               # ... and he has it twice
 var _fig: FigPaint = null              # the breathing figure, on a layer of its own
 
 
@@ -95,12 +103,23 @@ func setup(res: Dictionary) -> void:
 	_won = bool(res.get("won", false))
 	_b_title = add_button(&"title", "홈으로")
 	_b_retry = add_button(&"retry", "다시 하기", UiKit.Btn.SOLID)
+	_coins = int(res.get("coins", 0))
+	_twice = Ads.doubled(String(res.get("rid", "")))
+	_coins_shown = float(_coins * (2 if _twice else 1))
+	_b_double = add_button(&"double", "코인 두 배로 받기" if Ads.none_needed() else "")
+	_b_double.fs = UiKit.T_BODY
+	_b_double.shown = _may_double()
+	_b_double.born = 0.2
 	_b_title.born = 0.2
 	_b_retry.born = 0.2
 	_read_land()
 	if bool(res.get("late", false)):
 		_word = "시간 초과 · " + _word
 	_read_build()
+
+
+func _may_double() -> bool:
+	return _coins > 0 and not _twice and String(_res.get("rid", "")) != "" and Ads.ready(Ads.DOUBLE)
 
 
 ## What the run was worth: the land's record, and what it opened. (The Director stores every stage as it is won, so
@@ -151,10 +170,14 @@ func layout() -> void:
 	_news_fs = UiKit.fit(_news, UiKit.T_BODY, _col.y - (34.0 if _won else 0.0), true)
 	_who_fs = UiKit.fit(_who, UiKit.T_BODY, _col.y - FIG_W, false)
 	_top = ui.my + 24.0
-	_news_y = _top + 112.0 * _fig_s + 62.0
+	_news_y = _top + 112.0 * _fig_s + 62.0 + (COIN_H if _coins > 0 else 0.0)
 	_head_y = _news_y + (UiKit.T_BODY + 24.0 if _news != "" else 0.0)
 	var y := _head_y + UiKit.T_NAME + 22.0
-	_lay_sheet(Rect2(_col.x, y, _col.y, by - 14.0 - y))
+	var end := by - 14.0
+	if _b_double.shown:
+		_b_double.rect = Rect2(_col.x, end - DOUBLE_H, _col.y, DOUBLE_H)
+		end -= DOUBLE_H + 14.0
+	_lay_sheet(Rect2(_col.x, y, _col.y, end - y))
 
 
 ## Where everything on the sheet stands: the rows, what no number is given for, the tiles of the build.
@@ -189,6 +212,15 @@ func tick(dt: float) -> void:
 	if miss or t < anim_until + 0.1:
 		_sheet.again()
 	if _sheet.run(dt):
+		touch_anim(0.05)
+	if _b_double.shown != _may_double() and not Ads.showing and _down_btn == null:
+		_b_double.shown = not _b_double.shown       # (an ad has come, or the last one has gone)
+		layout()
+		_sheet.again()
+		touch_anim(0.2)
+	var want := float(_coins * (2 if _twice else 1))
+	if _coins_shown != want:
+		_coins_shown = move_toward(_coins_shown, want, maxf(float(_coins), 1.0) * dt / GROW)
 		touch_anim(0.05)
 	if _fig != null and over == null:
 		_fig_t += dt                      # the figure breathes (and holds still under a detail sheet)
@@ -255,6 +287,16 @@ func pressed_button(id: StringName) -> void:
 		ui.restart()
 	elif id == &"title":
 		ui.go_title()
+	elif id == &"double":
+		Ads.show(Ads.DOUBLE, _seen)
+
+
+## The ad is over: seen to its end, the run's coins come in once more.
+func _seen(ok: bool) -> void:
+	if ok and Ads.take_double(String(_res.get("rid", "")), _coins) > 0:
+		_twice = true
+		Sfx.play(&"ui_confirm")
+		G.haptic(2)
 
 
 func key(code: int) -> void:
@@ -294,6 +336,10 @@ func _draw() -> void:
 	var e := UiKit.out(UiKit.prog(t, 0.12, 0.12))
 	UiKit.text(self, x, y, _who, _who_fs, UiKit.a(UiKit.INK, e), false)
 	UiKit.text(self, x, y + UiKit.T_BODY + 10.0, _line, UiKit.T_CAP, UiKit.a(UiKit.GREY, e), false)
+	if _coins > 0:
+		var cy := y + UiKit.T_BODY + 10.0 + UiKit.T_CAP + 14.0
+		MetaArt.cur(self, Acct.COIN, Vector2(x + 14.0, cy + UiKit.T_BODY * 0.5), 32.0)
+		UiKit.text(self, x + 38.0, cy, "코인 +%s%s" % [MetaArt.num(roundi(_coins_shown)), " · 두 배" if _twice else ""], UiKit.T_BODY, UiKit.a(UiKit.INK, e), true)
 	if _news != "":
 		UiKit.text(self, _col.x + (34.0 if _won else 0.0), _news_y, _news, _news_fs, UiKit.a(UiKit.INK, e), true)
 		if _won:
@@ -303,6 +349,8 @@ func _draw() -> void:
 		UiKit.text(self, _col.x + _col.y, _head_y, _dealt, UiKit.T_NAME, UiKit.a(UiKit.INK, e), false, UiKit.R)
 		UiKit.rule(self, _col.x, _col.x + _col.y * e, _head_y + UiKit.T_NAME + 12.0, UiKit.INK, UiKit.LINE)
 	draw_buttons()
+	if _b_double.shown and _b_double.label == "" and t >= _b_double.born:
+		SheetPage.ad_word(self, _b_double, "광고 보고 코인 두 배", UiKit.T_BODY)
 	_sheet.draw_bar(self)
 
 

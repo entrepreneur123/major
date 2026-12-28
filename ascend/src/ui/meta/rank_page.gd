@@ -279,7 +279,7 @@ func pressed_button(id: StringName) -> void:
 			if _own.name == "":
 				ui.open_page(&"account", {"view": &"name", "back": &"rank", "land": _land})
 			elif _own_at >= 0.0:
-				_sheet.go(_own_at + ROW * 0.5 - _list.size.y * 0.5)
+				_sheet.at(_own_at + ROW * 0.5 - _list.size.y * 0.5)
 				_moved()
 		_:
 			var n := int(String(id).trim_prefix("land"))

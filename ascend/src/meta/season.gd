@@ -9,8 +9,12 @@ class_name Season
 ## The skins are the season's own (Skins.season_skins of Cal.season_set): FREE_SKIN of them on the free side, the others on the
 ## paid one. When a season's skins come round again and he has one already, he gets SKIN_GEMS in its place.
 
+## HOW LONG IT TAKES (store_check --sc=econ prints and holds it): an ordinary day is 15 won stages and the three quests of the day,
+## 15 x 3 + 3 x 40 = 165 points. 30 levels of 100 are 3,000 points = 18.2 of the 28 days (65 %), and 16.1 (58 %) with one quest of the week
+## done every week. So whoever misses ten days still gets everything.
+
 const LEVELS := 30
-const LEVEL_XP := 120
+const LEVEL_XP := 100
 const SKIN_GEMS := 100
 const FREE_SKIN := {15: 0}                            # level -> which of the season's skins
 const PAID_SKIN := {1: 1, 8: 2, 15: 3, 22: 4, 30: 5}

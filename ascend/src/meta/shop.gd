@@ -3,10 +3,13 @@ class_name Shop
 ## (Chars.PRICE). What is sold for money is Iap's.
 ##
 ## TODAY'S OFFERS: OFFERS skins he does not have, cheaper by OFF for this day; the same for everybody who has the same skins left.
-## Every skin that is for sale can be bought on any day at its price: an offer is never the only chance.
+## Every skin that is for sale can be bought on any day at its price (the wardrobe): an offer is never the only chance.
+##
+## THE PRICES are worked out with store_check --sc=econ. Who plays one run a day to stage 20 (ten minutes) earns about 1,000 coins and 28
+## gems a day: a plain skin is four days of that and a rare one ten (three and seven on offer), an epic one nine, a 프리즘 one three weeks.
 
 const SKIN := {
-	Rarity.COMMON: [Acct.COIN, 1000], Rarity.RARE: [Acct.COIN, 2500], Rarity.EPIC: [Acct.GEM, 250], Rarity.PRISM: [Acct.GEM, 600],
+	Rarity.COMMON: [Acct.COIN, 4000], Rarity.RARE: [Acct.COIN, 10000], Rarity.EPIC: [Acct.GEM, 250], Rarity.PRISM: [Acct.GEM, 600],
 }
 const OFFERS := 4
 const OFF := 0.3
@@ -41,7 +44,7 @@ static func offers() -> Array[StringName]:
 	var pool: Array[Array] = []
 	for r in Skins.LIST:
 		if Skins.from_of(r.id) == &"shop" and (not Skins.owns(r.id) or day.got.has("o_" + String(r.id))):
-			pool.append([hash("%s %d" % [r.id, _day]), r.id])
+			pool.append([("%s %d" % [r.id, _day]).md5_text(), r.id])     # (hash() of two days in a row puts them in the same order)
 	pool.sort()
 	_offers = []
 	for i in mini(OFFERS, pool.size()):
