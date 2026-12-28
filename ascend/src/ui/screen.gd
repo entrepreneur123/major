@@ -169,6 +169,11 @@ func key(_code: int) -> void:
 	pass
 
 
+## What a page of Ui.META has to be opened with to be as it is now: one comes back to it from a page that was opened from it.
+func place() -> Dictionary:
+	return {}
+
+
 ## Android back / Esc. Return true when handled.
 func back() -> bool:
 	return true

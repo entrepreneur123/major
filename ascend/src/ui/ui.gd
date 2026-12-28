@@ -27,6 +27,7 @@ const CODEX := "res://src/ui/codex_screen.gd"
 const SKINS := "res://src/ui/skin_screen.gd"
 ## The pages of the account (open_page): each a UiScreen whose setup(args: Dictionary) is called before it is shown.
 const META := {
+	&"skins": SKINS,
 	&"jobs": "res://src/ui/meta/jobs_page.gd",           # the characters: read about them, unlock, choose. args: {"id"}
 	&"quests": "res://src/ui/meta/quests_page.gd",
 	&"shop": "res://src/ui/meta/shop_page.gd",           # args: {"tab": &"offers" | &"chars" | &"gems"}
@@ -54,6 +55,8 @@ var ctrl_scale: float = 1.0        # touch-control size multiplier (settings × 
 var hud: Control = null             # null until src/ui/hud.gd exists (the game runs without it)
 var pad: Control = null             # src/ui/touch_pad.gd (floating stick + skill buttons)
 var screen: UiScreen = null
+var _page: StringName = &""         # the open one's name, when it is a page of META ...
+var _way: Array[Array] = []         # ... and the pages one came through to it, [name, args]: 닫기 and back go there (leave_page)
 var tally := TallyStrip.new()        # the round's damage, for the seconds between two fights
 
 var _resume_t: float = -1.0
@@ -61,8 +64,8 @@ var _resume_dur: float = RESUME_RAMP
 var _pending_banner: Dictionary = {}
 var _pending_at: float = -1.0
 var _last_rt: float = 0.0
-const RUN_LOST := "저장된 진행을 불러오지 못했습니다"
-const NO_ROOM := "저장 공간이 부족해 진행을 저장하지 못했습니다"
+const RUN_LOST := "저장된 게임을 불러오지 못했습니다"
+const NO_ROOM := "저장 공간이 부족해 게임을 저장하지 못했습니다"
 var _safe_seen := Rect2i()          # the display's safe area at the last measure() (mobile)
 var _safe_poll: float = 0.0
 
@@ -195,6 +198,8 @@ func close_screen() -> void:
 		G.world.paused = false
 	_rests = false
 	_at_home = false
+	_page = &""
+	_way.clear()
 	_then = Callable()
 	if screen != null:
 		screen.queue_free()
@@ -308,24 +313,36 @@ func open_codex(tab: int = 0) -> void:
 	show_screen(s)
 
 
-## 꾸미기 (from the home screen): it covers the court like the codex, so the world rests under it too.
 func open_skins() -> void:
-	var s := _open(SKINS)
-	if s == null:
-		return
-	G.world.paused = true
-	s.call("setup")
-	show_screen(s)
+	open_page(&"skins")
 
 
-## A page of the account (META) from the home screen or from another page of it. False = there is no such page.
+## A page of the account (META) from the home screen or from another page: then 닫기 there leads back to that one. It covers the court
+## like the codex, so the world rests under it too. False = there is no such page.
 func open_page(name: StringName, args: Dictionary = {}) -> bool:
+	var way: Array[Array] = _way.filter(func(p: Array) -> bool: return p[0] != name)      # (no page twice: a way in a circle would never end)
+	if _page != &"" and _page != name:
+		way.append([_page, screen.place()])
+	return _show_page(name, args, way)
+
+
+## 닫기 and Android back on a page: to the page it was opened from, as that was left, or home.
+func leave_page() -> void:
+	var way := _way.duplicate()
+	var to: Array = way.pop_back() if not way.is_empty() else []
+	if to.is_empty() or not _show_page(to[0], to[1], way):
+		open_title()
+
+
+func _show_page(name: StringName, args: Dictionary, way: Array[Array]) -> bool:
 	var s := _open(String(META.get(name, "")))
 	if s == null:
 		return false
 	G.world.paused = true
 	s.call("setup", args)
 	show_screen(s)
+	_page = name
+	_way = way
 	return true
 
 

@@ -18,7 +18,7 @@ extends UiScreen
 ## A CLOSED LAND can be looked at too: grey, or the one gate of all the lands that are not made yet. No new run starts there.
 ## Without a saved run the two buttons are one, 시작, or, in a land that was finished once, the two places it may be started at.
 ## 설정 is a small sheet over the page (소리, 진동, 번쩍임 줄이기, 절전, the two skill buttons' order, and the way to AppInfo).
-## Android back leaves the app (or closes a sheet).
+## Android back closes a sheet; on the page itself it says so first, and a second one leaves the app.
 ##
 ## LAYERS: the place and the hero are two nodes behind this one. The place is drawn when it changes, the hero when he moves, the page
 ## itself only when something on it does. The world under it is covered whole, so it is not drawn at all meanwhile.
@@ -46,6 +46,8 @@ const SWIPE := 64.0              # a finger that goes so far to the side over th
 const ROW_H := UiKit.TOUCH       # a switch's row in 설정 (no lower: the one above would take its touches)
 const PAD := 28.0
 const MUTED := 0.66              # small print on the coloured ground: ink, but less of it
+const LEAVE := "한 번 더 누르면 게임을 끝냅니다"
+const LEAVE_T := 2.0             # s: so soon after the first back the second one is meant
 
 ## The pages at the bottom: what opens, its word, the book and the drawing of its picture, and the colour in it.
 const DOORS: Array[Array] = [
@@ -92,6 +94,7 @@ var _mode_t: float = 0.0
 var _col := Vector2(32.0, 656.0)
 var _saved: String = ""              # "사슬꾼 · 스테이지 7"
 var _note: String = ""               # one line that has to be said (say), until the next tap
+var _leave_t: float = -1.0           # until then a second back leaves the app
 var _goal: String = ""               # the line under the lands
 var _asked: int = 0                  # the closed land one looks at (its condition is shown), 0 = the chosen one
 var _land_y: float = 0.0
@@ -100,6 +103,7 @@ var _door_y: float = 0.0
 var _panel := Rect2()
 var _rules: PackedFloat32Array = PackedFloat32Array()
 var _waits: Array[int] = [0, 0, 0, 0, 0, 0]          # what lies ready behind each door (a number on its picture)
+var _new_jobs := 0                                   # characters whose quest is done and who were not taken yet
 var _swipe: int = -1                 # the finger that went down on the place itself
 var _swipe_at := Vector2.ZERO
 var _finger: int = 0                 # whose touch is being looked at
@@ -220,7 +224,7 @@ func _sync() -> void:
 		if int(Save.run.get("land", 1)) != Save.land or shut:          # (it is not in the land one looks at)
 			_saved = "%s · %s" % [Land.label(int(Save.run.get("land", 1))), _saved]
 		if all.size() > 1:
-			_saved = "저장된 진행 %d개" % all.size()
+			_saved = "저장된 게임 %d개" % all.size()
 	_b_go.set_label("이어하기" if has else "%s 1부터" % UiKit.ROUND_WORD if done else "시작")
 	(_b_go as Big).sub = _saved
 	_b_go.look = UiKit.Btn.OUTLINE if done and not has else UiKit.Btn.SOLID
@@ -253,6 +257,8 @@ func _sync() -> void:
 	_best = "" if shut else "%s %d 완료" % [UiKit.ROUND_WORD, Land.STAGES] if done else "최고 %s %d" % [UiKit.ROUND_WORD, far] if far > 0 else ""
 	_goal = _goal_line()
 	_waits[0] = Quests.waiting()
+	_new_jobs = Chars.QUEST.keys().filter(func(id: StringName) -> bool: return Chars.waiting(id)).size()
+	_waits[1] = mini(Iap.moon_due(), 1)
 	_waits[2] = Season.waiting()
 
 
@@ -516,12 +522,25 @@ func key(code: int) -> void:
 		pressed_button(StringName("land%d" % clampi(_seen() + (1 if code == KEY_RIGHT else -1), 1, Land.COUNT)))
 
 
-## Android back: a sheet closes; on the page itself it leaves the app.
+func tick(dt: float) -> void:
+	super.tick(dt)
+	if _leave_t >= 0.0 and t > _leave_t:
+		_leave_t = -1.0
+		if _note == LEAVE:
+			say("")
+
+
+## Android back: a sheet closes; on the page itself the second one within LEAVE_T leaves the app (who comes from a page with one back
+## too many is still here).
 func back() -> bool:
 	if _started:
 		return true                       # (it reads "불러오는 중", and the run comes in a moment: a page that went back would look like a no)
 	if _mode != &"home":
 		_enter(&"home")
+		return true
+	if _leave_t < 0.0:
+		_leave_t = t + LEAVE_T
+		say(LEAVE)
 		return true
 	Save.write()
 	get_tree().quit()
@@ -625,7 +644,8 @@ func _draw_top() -> void:
 func _draw_job() -> void:
 	var r := _b_job.rect
 	UiKit.text(self, r.get_center().x, r.position.y + 14.0, JobDB.name_of(_hero.job.id), UiKit.T_BODY, UiKit.INK, true, UiKit.C)
-	UiKit.text(self, r.get_center().x, r.position.y + 48.0, "직업 바꾸기", UiKit.T_CAP - 3, UiKit.a(UiKit.INK, MUTED), false, UiKit.C)
+	UiKit.text(self, r.get_center().x, r.position.y + 48.0, "직업 바꾸기", UiKit.T_CAP, UiKit.a(UiKit.INK, MUTED), false, UiKit.C)
+	_count(Vector2(r.end.x - 10.0, r.position.y + 8.0), _new_jobs)
 
 
 ## What a land's tile says besides its number: a tick on a finished one, a lock on a closed one.

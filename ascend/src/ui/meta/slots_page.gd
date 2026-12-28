@@ -58,7 +58,7 @@ func layout() -> void:
 	_top = _head_at.y + UiKit.T_TITLE + 22.0
 	_say.clear()
 	if _full:
-		for line: String in ["저장할 자리 %d곳이 모두 찼습니다." % Save.SLOTS, "새로 시작하려면 지울 진행을 고르세요."]:
+		for line: String in ["저장할 자리 %d곳이 모두 찼습니다." % Save.SLOTS, "새로 시작하려면 지울 게임을 고르세요."]:
 			_say.append_array(UiKit.lines_of(line, UiKit.T_BODY, _col.y - 8.0, false, 0))
 		_top += 36.0 * float(_say.size()) + 14.0
 	var room := _b_close.rect.position.y - 20.0 - _top
@@ -106,7 +106,7 @@ func _tap_place(n: int) -> void:
 	if d.is_empty():
 		_begin(n)
 	elif _full:
-		AskSheet.ask(ui, "%s · %s" % [who(d), where(d)], ["이 진행을 지우고 새로 시작합니다. 지운 진행은 되돌릴 수 없습니다.", "이미 받은 코인과 기록은 그대로 남습니다."], "지우고 시작", _begin.bind(n))
+		AskSheet.ask(ui, "%s · %s" % [who(d), where(d)], ["이 게임을 지우고 새로 시작합니다. 지운 게임은 되돌릴 수 없습니다.", "이미 받은 코인과 기록은 그대로 남습니다."], "지우고 시작", _begin.bind(n))
 	else:
 		Sfx.play(&"ui_confirm")
 		G.haptic(1)
@@ -158,15 +158,15 @@ func release_all() -> void:
 
 func pressed_button(id: StringName) -> void:
 	if id == &"close":
-		ui.open_title()
+		ui.leave_page()
 		return
 	var n := int(String(id).substr(3))
 	var d := Save.slot_run(n)
-	AskSheet.ask(ui, "%s · %s" % [who(d), where(d)], ["이 진행을 지웁니다. 되돌릴 수 없습니다.", "이미 받은 코인과 기록은 그대로 남습니다."], "지우기", _drop.bind(n))
+	AskSheet.ask(ui, "%s · %s" % [who(d), where(d)], ["이 게임을 지웁니다. 되돌릴 수 없습니다.", "이미 받은 코인과 기록은 그대로 남습니다."], "지우기", _drop.bind(n))
 
 
 func back() -> bool:
-	ui.open_title()
+	ui.leave_page()
 	return true
 
 

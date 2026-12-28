@@ -219,7 +219,7 @@ func release_all() -> void:
 
 
 func back() -> bool:
-	ui.open_title()
+	ui.leave_page()
 	return true
 
 
