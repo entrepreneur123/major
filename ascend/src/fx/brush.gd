@@ -17,7 +17,7 @@ class_name Brush
 ## COST. The pictures are uniforms of the material every Ink node already carries, and which picture and
 ## which spot of it is said by the UVs: a stamp is one more quad of the running batch, never a draw call.
 ## Eight pictures are held at a time: slot 0 is the shared book, the others are the main job, its awakened form,
-## the sub job, the playthings, the prisms, the scenes on the cards and the hero's skins; a place is handed over when
+## the sub job, the enemies, the playthings, the prisms, the scenes on the cards (with the hero's skins); a place is handed over when
 ## another book is asked for. (Never more than eight at once: a picture that is handed over takes the drawings of this
 ## frame with it. And never more than eight at all: GLES3 promises 16 texture units, the engine's canvas shader keeps
 ## unit 0 and the last seven.)

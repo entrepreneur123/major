@@ -3,7 +3,7 @@ extends RefCounted
 ## The player's stat sheet.
 ##
 ## Stats (StringName keys):
-##   max_hp, atk, aspd, move, area      final = base * prod(1 + card) * (1 + skin) * (1 + sum(buff))
+##   max_hp, atk, aspd, move, area      final = base * prod(1 + card) * (1 + sum(buff))
 ##                                      (every card multiplies: the third copy is worth as much as the first)
 ##   crit, crit_dmg, lifesteal, haste, regen, kill_heal, kill_cdr
 ##                                      final = base + sum(card) + sum(buff)
