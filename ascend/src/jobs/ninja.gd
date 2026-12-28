@@ -438,11 +438,11 @@ func facts() -> Array[Dictionary]:
 
 
 func card_lines() -> Array[String]:
-	return ["표식 3개면 터진다. 치명타는 2개씩 새긴다", "네 번째 평타는 뚫고 지나가고 다음은 치명타", "스킬 · 그림자 베기: 여섯 번 베고 모두 터뜨린다"]
+	return ["표식 %s개면 터진다. 치명타는 2개씩 새긴다" % str(MARK_NEED), "네 번째 평타는 뚫고 지나가고 다음은 치명타", "스킬 · 그림자 베기: 여섯 번 베고 모두 터뜨린다"]
 
 
 func awaken_lines() -> Array[String]:
-	return ["평타마다 그림자가 한 번 더 벤다. 30%", "스킬이 아홉 번 베고, 끝나면 2초간 이동 +25%", "평타로 터진 표식마다 스킬 쿨타임 -0.15초(최대 -2.5초)"]
+	return ["평타마다 그림자가 한 번 더 벤다. %s" % pct(ECHO_MULT), "스킬이 아홉 번 베고, 끝나면 %s간 이동 +%s" % [sec(AWAKE_RUSH_TIME), pct(AWAKE_RUSH)], "평타로 터진 표식마다 스킬 쿨타임 -%s(최대 -%s)" % [sec(REFUND_STEP), sec(REFUND_CAP)]]
 
 
 func win_clip() -> Dictionary:
@@ -1089,17 +1089,17 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"left", "name": "왼손 칼", "group": "공", "build": "평타", "rarity": Rarity.EPIC,
 			"desc": "첫째, 둘째 평타를 왼손으로 또 벤다",
-			"detail": "한 번에 공격력 45% 피해를 준다. 따로 휘두른 평타로 쳐서 표식을 새기고(치명타면 2개), 각성하면 그림자도 따라 벤다. 닿는 거리는 화면 폭의 1/8쯤이다.",
+			"detail": "한 번에 공격력 %s 피해를 준다. 따로 휘두른 평타로 쳐서 표식을 새기고(치명타면 2개), 각성하면 그림자도 따라 벤다. 닿는 거리는 화면 폭의 1/8쯤이다." % pct(TR_LEFT),
 		},
 		{
 			"id": &"quick", "name": "빠른 표식", "group": "공", "build": "특성", "rarity": Rarity.EPIC,
-			"desc": "표식이 2개만 쌓여도 터진다",
-			"detail": "치명타는 표식을 2개 새기니 한 번에 터진다. 터지는 피해는 그대로 공격력 50%이고, 둘레의 적은 30%다.",
+			"desc": "표식이 %s개만 쌓여도 터진다" % str(TR_QUICK),
+			"detail": "치명타는 표식을 2개 새기니 한 번에 터진다. 터지는 피해는 그대로 공격력 %s이고, 둘레의 적은 %s다." % [pct(POP_MULT), pct(POP_MULT * POP_NEAR)],
 		},
 		{
 			"id": &"more", "name": "세 번 더 베기", "group": "공", "build": "스킬", "rarity": Rarity.EPIC,
-			"desc": "그림자 베기가 3번 더 벤다",
-			"detail": "6번이 9번, 각성 뒤에는 9번이 12번이 된다. 한 번에 공격력 60%이고, 마지막 폭발은 그 적을 벤 횟수마다 40%다. 걸리는 시간은 같다.",
+			"desc": "그림자 베기가 %s번 더 벤다" % str(TR_MORE),
+			"detail": "%s번이 %s번, 각성 뒤에는 %s번이 %s번이 된다. 한 번에 공격력 %s이고, 마지막 폭발은 그 적을 벤 횟수마다 %s다. 걸리는 시간은 같다." % [str(SK_BLINKS), str(SK_BLINKS + TR_MORE), str(SK_BLINKS_AWAKE), str(SK_BLINKS_AWAKE + TR_MORE), pct(SK_CUT), pct(SK_BOOM_PER_CUT)],
 		},
 		{
 			"id": &"relay", "name": "뚫고 또 뚫기", "group": "유", "build": "평타", "rarity": Rarity.EPIC,
@@ -1109,22 +1109,22 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"star", "name": "표창", "group": "공", "build": "기동", "rarity": Rarity.RARE,
 			"desc": "칼이 안 닿는 적에게 표창을 던진다",
-			"detail": "화면 폭의 2/3쯤 안에서 가장 가까운 적에게 던진다. 공격력 50% 피해를 주고 표식을 새긴다.",
+			"detail": "화면 폭의 2/3쯤 안에서 가장 가까운 적에게 던진다. 공격력 %s 피해를 주고 표식을 새긴다." % pct(TR_STAR),
 		},
 		{
 			"id": &"recharge", "name": "베고 바로 채우기", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "스킬로 쓰러뜨릴 때마다 스킬 쿨타임 -3초",
+			"desc": "스킬로 쓰러뜨릴 때마다 스킬 쿨타임 -%s" % sec(TR_RECHARGE),
 			"detail": "그림자 베기의 베기와 마지막 폭발로 쓰러뜨린 적을 센다. 정예와 보스도 똑같이 센다.",
 		},
 		{
 			"id": &"smoke", "name": "연막", "group": "방", "build": "생존", "rarity": Rarity.RARE,
-			"desc": "맞으면 연막으로 적을 1초 멈춘다",
+			"desc": "맞으면 연막으로 적을 %s 멈춘다" % sec(TR_SMOKE_STUN),
 			"detail": "화면 폭의 1/5 안의 적이 기절하고, 다음 평타는 맞은 적 모두에게 치명타다. 보호막으로 막거나 웅덩이에 닿아도 터진다.",
 		},
 		{
 			"id": &"mend", "name": "표식 회복", "group": "방", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "표식이 터질 때마다 체력 0.2% 회복",
-			"detail": "최대 체력의 0.2%씩 찬다. 평타, 스킬, 표창으로 터진 표식을 모두 센다. 흡혈과 한도를 함께 쓴다.",
+			"desc": "표식이 터질 때마다 체력 %s 회복" % pct(TR_MEND),
+			"detail": "최대 체력의 %s씩 찬다. 평타, 스킬, 표창으로 터진 표식을 모두 센다. 흡혈과 한도를 함께 쓴다." % pct(TR_MEND),
 		},
 	]
 
@@ -1266,12 +1266,12 @@ func _cine_beat(p: Player, i: int) -> void:
 ## as long as the player keeps the entry; its hooks carry the legacy's state.
 func legacies() -> Array[Dictionary]:
 	var out: Array[Dictionary] = [
-		{"id": &"mark", "kind": "trait", "name": "표식", "desc": "평타로 새긴 표식 3개면 터진다. 40%",
-			"detail": "치명타면 2개를 새긴다. 터지면 그 적은 공격력 40%, 화면 폭의 1/10쯤 안의 다른 적은 24% 피해를 받는다.", "apply": func(p: Player) -> void: _legacy_mark(p)},
-		{"id": &"ambush", "kind": "basic", "name": "기습", "desc": "2.5초마다 다음 평타가 치명타. +30%",
-			"detail": "쓰고 2.5초 뒤에 준비되고, 평타가 맞을 때까지 남는다. 그 평타에 맞은 적 모두에게 붙는다. 평타가 치명타면 0.4초 빨리 준비된다.", "apply": func(p: Player) -> void: _legacy_ambush(p)},
-		{"id": &"slash", "kind": "skill", "name": "그림자 베기", "desc": "세 번 베고 터뜨린다. 쿨타임 12초",
-			"detail": "공격력 60%씩 베고, 그 적을 벤 횟수마다 50%로 터뜨린다. 0.6초 동안 맞지 않고, 끝나면 제자리로 돌아온다.", "apply": func(p: Player) -> void: _legacy_slash(p)},
+		{"id": &"mark", "kind": "trait", "name": "표식", "desc": "평타로 새긴 표식 %s개면 터진다. %s" % [str(MARK_NEED), pct(LEG_POP_MULT)],
+			"detail": "치명타면 2개를 새긴다. 터지면 그 적은 공격력 %s, 화면 폭의 1/10쯤 안의 다른 적은 %s 피해를 받는다." % [pct(LEG_POP_MULT), pct(LEG_POP_MULT * POP_NEAR)], "apply": func(p: Player) -> void: _legacy_mark(p)},
+		{"id": &"ambush", "kind": "basic", "name": "기습", "desc": "%s마다 다음 평타가 치명타. +%s" % [sec(LEG_AMBUSH_CD), pct(LEG_AMBUSH_BONUS - 1.0)],
+			"detail": "쓰고 %s 뒤에 준비되고, 평타가 맞을 때까지 남는다. 그 평타에 맞은 적 모두에게 붙는다. 평타가 치명타면 %s 빨리 준비된다." % [sec(LEG_AMBUSH_CD), sec(LEG_AMBUSH_REFUND)], "apply": func(p: Player) -> void: _legacy_ambush(p)},
+		{"id": &"slash", "kind": "skill", "name": "그림자 베기", "desc": "세 번 베고 터뜨린다. 쿨타임 %s" % sec(SUB_CD),
+			"detail": "공격력 60%%씩 베고, 그 적을 벤 횟수마다 %s로 터뜨린다. %s 동안 맞지 않고, 끝나면 제자리로 돌아온다." % [pct(SUB_BOOM_PER_CUT), sec(SUB_DUR)], "apply": func(p: Player) -> void: _legacy_slash(p)},
 	]
 	return out
 

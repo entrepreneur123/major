@@ -631,11 +631,11 @@ func facts() -> Array[Dictionary]:
 
 
 func card_lines() -> Array[String]:
-	return ["평타: 세 번째에 못을 박아 0.4초 기절시킨다", "특성 · 고쳐 쓰기: 발사대 곁에서 치면 오래 버틴다", "스킬 · 못 발사대: 9초 동안 못을 쏜다. 한 발 35%"]
+	return ["평타: 세 번째에 못을 박아 %s 기절시킨다" % sec(NAIL_STUN), "특성 · 고쳐 쓰기: 발사대 곁에서 치면 오래 버틴다", "스킬 · 못 발사대: %s 동안 못을 쏜다. 한 발 %s" % [sec(GUN_T), pct(GUN_MULT)]]
 
 
 func awaken_lines() -> Array[String]:
-	return ["못 발사대를 두 대까지 세운다", "발사대를 지으면 주변 적에게 160% 피해", "망치가 길어져 더 멀리 닿는다"]
+	return ["못 발사대를 두 대까지 세운다", "발사대를 지으면 주변 적에게 %s 피해" % pct(WAKE_MULT), "망치가 길어져 더 멀리 닿는다"]
 
 
 # --- the launchers ---------------------------------------------------------------------------------------------
@@ -972,8 +972,8 @@ func traits() -> Array[Dictionary]:
 	return [
 		{
 			"id": &"stay", "name": "튼튼한 발사대", "group": "공", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "못 발사대가 4초 더 버틴다",
-			"detail": "버티는 시간이 9초에서 13초가 된다.",
+			"desc": "못 발사대가 %s 더 버틴다" % sec(TR_STAY),
+			"detail": "버티는 시간이 %s에서 %s가 된다." % [sec(GUN_T), sec(GUN_T + TR_STAY)],
 		},
 		{
 			"id": &"pierce", "name": "뚫고 가는 못", "group": "공", "build": "스킬", "rarity": Rarity.RARE,
@@ -982,33 +982,33 @@ func traits() -> Array[Dictionary]:
 		},
 		{
 			"id": &"burst", "name": "무너지며 터지기", "group": "공", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "시간이 다 된 발사대가 터진다. 150%",
+			"desc": "시간이 다 된 발사대가 터진다. %s" % pct(TR_BURST),
 			"detail": "화면 폭의 1/5쯤 안의 적이 모두 맞고 밀려난다.",
 		},
 		{
 			"id": &"near", "name": "발사대 곁에서", "group": "방", "build": "생존", "rarity": Rarity.RARE,
-			"desc": "발사대 가까이에서 받는 피해 -15%",
+			"desc": "발사대 가까이에서 받는 피해 -%s" % pct(TR_NEAR),
 			"detail": "발사대에서 화면 폭의 1/4쯤 안에 있으면 된다. 짓고 있는 발사대도 된다.",
 		},
 		{
 			"id": &"stun", "name": "더 긴 못", "group": "유", "build": "평타", "rarity": Rarity.RARE,
-			"desc": "못 박힌 적이 0.3초 더 기절한다",
-			"detail": "세 번째 평타의 기절이 0.4초에서 0.7초가 된다.",
+			"desc": "못 박힌 적이 %s 더 기절한다" % sec(TR_STUN),
+			"detail": "세 번째 평타의 기절이 %s에서 %s가 된다." % [sec(NAIL_STUN), sec(NAIL_STUN + TR_STUN)],
 		},
 		{
 			"id": &"guard", "name": "짓는 동안 버티기", "group": "방", "build": "생존", "rarity": Rarity.RARE,
 			"desc": "발사대를 지으면 잠깐 받는 피해 절반",
-			"detail": "스킬을 쓴 순간부터 짓는 동안, 그리고 다 지은 뒤 1.5초까지 받는 피해가 50% 줄어든다. 모두 2초쯤이다.",
+			"detail": "스킬을 쓴 순간부터 짓는 동안, 그리고 다 지은 뒤 %s까지 받는 피해가 %s 줄어든다. 모두 2초쯤이다." % [sec(TR_GUARD_T), pct(TR_GUARD)],
 		},
 		{
 			"id": &"refund", "name": "다음 발사대", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "발사대가 잡은 적마다 쿨타임 -0.7초",
-			"detail": "발사대의 못이나 무너지며 튄 판자로 쓰러뜨려야 한다. 그때마다 남은 쿨타임이 0.7초 줄어든다.",
+			"desc": "발사대가 잡은 적마다 쿨타임 -%s" % sec(TR_REFUND),
+			"detail": "발사대의 못이나 무너지며 튄 판자로 쓰러뜨려야 한다. 그때마다 남은 쿨타임이 %s 줄어든다." % sec(TR_REFUND),
 		},
 		{
 			"id": &"big", "name": "큰 못", "group": "공", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "못 다섯 개마다 큰 못. 100%, 밀어낸다",
-			"detail": "다섯 번째로 쏘는 못마다 35% 대신 공격력 100% 피해를 주고 화면 폭의 1/10쯤 밀어낸다.",
+			"desc": "못 다섯 개마다 큰 못. %s, 밀어낸다" % pct(TR_BIG),
+			"detail": "다섯 번째로 쏘는 못마다 %s 대신 공격력 %s 피해를 주고 화면 폭의 1/10쯤 밀어낸다." % [pct(GUN_MULT), pct(TR_BIG)],
 		},
 	]
 
@@ -1069,18 +1069,18 @@ func _gun_write(v: float, i: int, what: int) -> void:
 func legacies() -> Array[Dictionary]:
 	return [
 		{
-			"id": &"nail", "kind": "trait", "name": "못 박기", "desc": "평타 4번마다 못을 박아 0.3초 기절",
+			"id": &"nail", "kind": "trait", "name": "못 박기", "desc": "평타 %s번마다 못을 박아 %s 기절" % [str(LEG_EVERY), sec(LEG_STUN)],
 			"detail": "빗나간 평타도 세고, 스테이지가 바뀌어도 이어 센다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"nail"),
 		},
 		{
-			"id": &"fan", "kind": "basic", "name": "못 뿌리기", "desc": "평타 5번마다 못 세 개를 뿌린다. 30%",
+			"id": &"fan", "kind": "basic", "name": "못 뿌리기", "desc": "평타 %s번마다 못 세 개를 뿌린다. %s" % [str(LEG_FAN_EVERY), pct(LEG_FAN)],
 			"detail": "가장 가까운 적 쪽으로 퍼져 화면 폭의 절반 남짓 날아간다. 바로 앞의 적은 여러 개를 맞는다. 헛친 평타도 세고, 스테이지가 바뀌어도 이어 센다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"fan"),
 		},
 		{
-			"id": &"gun", "kind": "skill", "name": "못 발사대", "desc": "6초 동안 못을 쏜다. 한 발 35%, 쿨타임 14초",
-			"detail": "내 옆에 서서 화면 폭의 3/5쯤 안의 가장 가까운 적에게 0.5초마다 쏜다. 맞아도 짓는 것은 끊기지 않는다.",
+			"id": &"gun", "kind": "skill", "name": "못 발사대", "desc": "%s 동안 못을 쏜다. 한 발 %s, 쿨타임 %s" % [sec(LEG_GUN_T), pct(GUN_MULT), sec(LEG_GUN_CD)],
+			"detail": "내 옆에 서서 화면 폭의 3/5쯤 안의 가장 가까운 적에게 %s마다 쏜다. 맞아도 짓는 것은 끊기지 않는다." % sec(GUN_EVERY),
 			"apply": func(p: Player) -> void: _legacy(p, &"gun"),
 		},
 	]

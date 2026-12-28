@@ -559,11 +559,11 @@ func facts() -> Array[Dictionary]:
 
 
 func card_lines() -> Array[String]:
-	return ["평타: 두 번 치고, 낮게 치고, 올려친다", "특성 · 연속 주먹: 맞힐 때마다 공격 속도 +3%", "스킬 · 주먹 소나기: 10번 치고 크게 한 방"]
+	return ["평타: 두 번 치고, 낮게 치고, 올려친다", "특성 · 연속 주먹: 맞힐 때마다 공격 속도 +%s" % pct(COUNT_ASPD), "스킬 · 주먹 소나기: %s번 치고 크게 한 방" % str(RAIN_N)]
 
 
 func awaken_lines() -> Array[String]:
-	return ["글러브가 커져 평타가 12% 더 멀리 닿는다", "주먹 소나기가 10번에서 14번이 된다", "마지막 주먹이 앞으로 길게 날아간다"]
+	return ["글러브가 커져 평타가 %s 더 멀리 닿는다" % pct(WIDE_AWAKE), "주먹 소나기가 %s번에서 %s번이 된다" % [str(RAIN_N), str(RAIN_N_AWAKE)], "마지막 주먹이 앞으로 길게 날아간다"]
 
 
 # --- 연속 주먹 --------------------------------------------------------------------------------------------------
@@ -961,17 +961,17 @@ func traits() -> Array[Dictionary]:
 	return [
 		{
 			"id": &"more", "name": "더 이어 치기", "group": "공", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "연속 주먹이 10번 대신 14번까지 쌓인다",
-			"detail": "하나에 3%씩, 모두 42%까지 빨라진다. 두 번 치는 첫 평타는 두 번 쌓인다.",
+			"desc": "연속 주먹이 %s번 대신 %s번까지 쌓인다" % [str(COUNT_MAX), str(TR_MORE)],
+			"detail": "하나에 %s씩, 모두 %s까지 빨라진다. 두 번 치는 첫 평타는 두 번 쌓인다." % [pct(COUNT_ASPD), pct(COUNT_ASPD * TR_MORE)],
 		},
 		{
 			"id": &"slow", "name": "천천히 식기", "group": "유", "build": "특성", "rarity": Rarity.RARE,
 			"desc": "못 때려도 연속 주먹이 하나씩만 준다",
-			"detail": "다시 맞히면 남은 수에서 이어서 쌓이고, 2.5초도 새로 센다.",
+			"detail": "다시 맞히면 남은 수에서 이어서 쌓이고, %s도 새로 센다." % sec(COUNT_KEEP),
 		},
 		{
 			"id": &"third", "name": "세 번째 주먹", "group": "공", "build": "평타", "rarity": Rarity.RARE,
-			"desc": "같은 적을 세 번째 칠 때마다 피해 +40%",
+			"desc": "같은 적을 세 번째 칠 때마다 피해 +%s" % pct(TR_THIRD),
 			"detail": "평타와 주먹 소나기(마지막 큰 주먹도)로 맞힌 수를 적마다 따로 센다. 시간이 지나도 이어서 세고, 정예와 보스도 같다.",
 		},
 		{
@@ -981,18 +981,18 @@ func traits() -> Array[Dictionary]:
 		},
 		{
 			"id": &"air", "name": "높이 올려치기", "group": "공", "build": "평타", "rarity": Rarity.RARE,
-			"desc": "더 높이 띄우고, 뜬 적에게 피해 +20%",
-			"detail": "세 번째 평타가 두 배 높이 띄운다. +20%는 평타, 스킬, 유산 스킬에 붙고, 앵앵이처럼 원래 떠 있는 적에게도 붙는다.",
+			"desc": "더 높이 띄우고, 뜬 적에게 피해 +%s" % pct(TR_AIR),
+			"detail": "세 번째 평타가 두 배 높이 띄운다. +%s는 평타, 스킬, 유산 스킬에 붙고, 앵앵이처럼 원래 떠 있는 적에게도 붙는다." % pct(TR_AIR),
 		},
 		{
 			"id": &"counter", "name": "맞받아치기", "group": "공", "build": "생존", "rarity": Rarity.RARE,
-			"desc": "적에게 맞은 뒤 첫 평타 피해 +60%",
-			"detail": "그 평타에 맞은 적 모두에게 붙고, 두 번 치는 첫 평타는 두 주먹 모두다. 빗나가면 남아 있고, 또 맞으면 3초를 새로 센다.",
+			"desc": "적에게 맞은 뒤 첫 평타 피해 +%s" % pct(TR_COUNTER),
+			"detail": "그 평타에 맞은 적 모두에게 붙고, 두 번 치는 첫 평타는 두 주먹 모두다. 빗나가면 남아 있고, 또 맞으면 %s를 새로 센다." % sec(TR_COUNTER_KEEP),
 		},
 		{
 			"id": &"reach", "name": "쭉 뻗기", "group": "공", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "글러브가 가득 차면 평타가 20% 더 멀리",
-			"detail": "연속 주먹이 끝까지(10번, '더 이어 치기'가 있으면 14번) 쌓여 있는 동안이다.",
+			"desc": "글러브가 가득 차면 평타가 %s 더 멀리" % pct(TR_REACH),
+			"detail": "연속 주먹이 끝까지(%s번, '더 이어 치기'가 있으면 %s번) 쌓여 있는 동안이다." % [str(COUNT_MAX), str(TR_MORE)],
 		},
 		{
 			"id": &"extra", "name": "두 대 더", "group": "공", "build": "스킬", "rarity": Rarity.RARE,
@@ -1007,18 +1007,18 @@ func traits() -> Array[Dictionary]:
 func legacies() -> Array[Dictionary]:
 	return [
 		{
-			"id": &"count", "kind": "trait", "name": "연속 주먹", "desc": "평타를 맞힐 때마다 공격 속도 +2%, 6번까지",
-			"detail": "6번 쌓이면 모두 12% 빨라진다. 빗나간 평타는 세지 않지만 쌓인 수를 없애지도 않는다.",
+			"id": &"count", "kind": "trait", "name": "연속 주먹", "desc": "평타를 맞힐 때마다 공격 속도 +%s, %s번까지" % [pct(LEG_COUNT_ASPD), str(LEG_COUNT_MAX)],
+			"detail": "%s번 쌓이면 모두 %s 빨라진다. 빗나간 평타는 세지 않지만 쌓인 수를 없애지도 않는다." % [str(LEG_COUNT_MAX), pct(LEG_COUNT_ASPD * LEG_COUNT_MAX)],
 			"apply": func(p: Player) -> void: _legacy(p, &"count"),
 		},
 		{
-			"id": &"fly", "kind": "basic", "name": "글러브 날리기", "desc": "평타 4번마다 글러브가 날아간다. 80%",
-			"detail": "헛친 평타도 세고, 센 수는 다음 스테이지로 이어진다. 화면 폭의 1/3까지 곧게 날아가며 지나는 적에게 공격력 80% 피해를 주고 밀어낸다.",
+			"id": &"fly", "kind": "basic", "name": "글러브 날리기", "desc": "평타 %s번마다 글러브가 날아간다. %s" % [str(LEG_FLY_EVERY), pct(LEG_FLY_MULT)],
+			"detail": "헛친 평타도 세고, 센 수는 다음 스테이지로 이어진다. 화면 폭의 1/3까지 곧게 날아가며 지나는 적에게 공격력 %s 피해를 주고 밀어낸다." % pct(LEG_FLY_MULT),
 			"apply": func(p: Player) -> void: _legacy(p, &"fly"),
 		},
 		{
-			"id": &"rain", "kind": "skill", "name": "주먹 소나기", "desc": "7번 치고 크게 한 방. 280%, 쿨타임 12초",
-			"detail": "공격력 25%로 7번, 105%로 한 번 친다. 치는 동안 맞아도 끊기지 않지만 피해는 받는다.",
+			"id": &"rain", "kind": "skill", "name": "주먹 소나기", "desc": "%s번 치고 크게 한 방. %s, 쿨타임 %s" % [str(LEG_RAIN_N), pct(LEG_RAIN_MULT * LEG_RAIN_N + LEG_RAIN_LAST), sec(LEG_RAIN_CD)],
+			"detail": "공격력 %s로 %s번, %s로 한 번 친다. 치는 동안 맞아도 끊기지 않지만 피해는 받는다." % [pct(LEG_RAIN_MULT), str(LEG_RAIN_N), pct(LEG_RAIN_LAST)],
 			"apply": func(p: Player) -> void: _legacy(p, &"rain"),
 		},
 	]

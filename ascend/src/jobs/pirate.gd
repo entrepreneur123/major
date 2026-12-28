@@ -108,6 +108,7 @@ const SHELL_SHAKE := 0.30
 const SHELL_SEEK := 150.0            # a shell looks this far from its slot for something to land on …
 const SHELL_NUDGE := 70.0            # … and shifts at most this far toward it (decided when its marker appears)
 # ---- legacy skill: 화약통 투척 ---------------------------------------------------------------------------
+const SUB_CD := 12.0
 const SUB_DUR := 0.30
 const SUB_T_RELEASE := 0.15
 const SUB_RANGE := 300.0
@@ -598,11 +599,11 @@ func facts() -> Array[Dictionary]:
 
 
 func card_lines() -> Array[String]:
-	return ["평타: 칼로 세 번 베고 총을 쏜다. 화약이 묻는다", "특성 · 이어 터지기: 쓰러진 적이 터지고, 옆으로 이어진다", "스킬 · 화약통 폭파: 넓게 420%, 띄운다. 쿨타임 9초"]
+	return ["평타: 칼로 세 번 베고 총을 쏜다. 화약이 묻는다", "특성 · 이어 터지기: 쓰러진 적이 터지고, 옆으로 이어진다", "스킬 · 화약통 폭파: 넓게 %s, 띄운다. 쿨타임 %s" % [pct(KEG_MULT), sec(skill_cd)]]
 
 
 func awaken_lines() -> Array[String]:
-	return ["내려찍으면 땅이 울리고, 총알이 세 갈래로 나간다", "화약통이 터진 뒤 유령선이 대포 5발을 쏜다", "더 넓고 세게 터진다. 터지면 쿨타임 -0.4초(최대 -2.4초)"]
+	return ["내려찍으면 땅이 울리고, 총알이 세 갈래로 나간다", "화약통이 터진 뒤 유령선이 대포 5발을 쏜다", "더 넓고 세게 터진다. 터지면 쿨타임 -%s(최대 -%s)" % [sec(AWAKE_REFUND), sec(AWAKE_REFUND_CAP)]]
 
 
 func legacies() -> Array[Dictionary]:
@@ -618,8 +619,8 @@ func legacies() -> Array[Dictionary]:
 			"apply": func(p: Player) -> void: _legacy_powder(p),
 		},
 		{
-			"id": &"keg", "kind": "skill", "name": "화약통", "desc": "화약통을 던진다. 넓게 300%, 쿨타임 12초",
-			"detail": "화면 폭의 절반 안의 가장 가까운 적에게 던지고, 없으면 앞으로 던진다. 떨어지고 0.4초 뒤 화면 폭의 1/5쯤 안을 터뜨려 띄우고 밀어낸다.",
+			"id": &"keg", "kind": "skill", "name": "화약통", "desc": "화약통을 던진다. 넓게 %s, 쿨타임 %s" % [pct(SUB_MULT), sec(SUB_CD)],
+			"detail": "화면 폭의 절반 안의 가장 가까운 적에게 던지고, 없으면 앞으로 던진다. 떨어지고 %s 뒤 화면 폭의 1/5쯤 안을 터뜨려 띄우고 밀어낸다." % sec(SUB_FUSE),
 			"apply": func(p: Player) -> void: _legacy_keg(p),
 		},
 	]
@@ -1259,33 +1260,33 @@ func traits() -> Array[Dictionary]:
 	return [
 		{
 			"id": &"twin_keg", "name": "화약통 두 개", "group": "공", "build": "스킬", "rarity": Rarity.EPIC,
-			"desc": "화약통을 하나 더 찬다. 피해는 70%",
-			"detail": "0.16초 뒤에 터진다. 내게서 화면 폭의 2/3쯤 안, 첫 통과 화면 폭의 1/4 넘게 떨어진 가장 큰 무리로 간다. 없으면 바로 옆에 떨어진다. 두 통에 다 맞을 수도 있다.",
+			"desc": "화약통을 하나 더 찬다. 피해는 %s" % pct(TR_KEG2),
+			"detail": "%s 뒤에 터진다. 내게서 화면 폭의 2/3쯤 안, 첫 통과 화면 폭의 1/4 넘게 떨어진 가장 큰 무리로 간다. 없으면 바로 옆에 떨어진다. 두 통에 다 맞을 수도 있다." % sec(TR_KEG2_GAP),
 		},
 		{
 			"id": &"double_shot", "name": "두 발 쏘기", "group": "공", "build": "평타", "rarity": Rarity.EPIC,
-			"desc": "총을 두 번 쏜다. 둘째 발은 피해 80%",
-			"detail": "네 번째 평타다. 총알과 폭발 모두 80%이고 화약도 묻힌다. 첫 적이 쓰러졌으면 화면 폭의 절반쯤 안의 가장 가까운 적을 쏜다.",
+			"desc": "총을 두 번 쏜다. 둘째 발은 피해 %s" % pct(TR_SHOT2),
+			"detail": "네 번째 평타다. 총알과 폭발 모두 %s이고 화약도 묻힌다. 첫 적이 쓰러졌으면 화면 폭의 절반쯤 안의 가장 가까운 적을 쏜다." % pct(TR_SHOT2),
 		},
 		{
 			"id": &"strong_powder", "name": "센 화약", "group": "공", "build": "평타", "rarity": Rarity.EPIC,
-			"desc": "적에게 묻힌 화약이 2배로 세게 터진다",
-			"detail": "작은 폭발은 화약 하나에 공격력 20%에서 40%로, 화약 5개의 대폭발은 150%에서 300%로 는다. 대폭발은 30% 더 넓다.",
+			"desc": "적에게 묻힌 화약이 %s배로 세게 터진다" % num(TR_POWDER),
+			"detail": "작은 폭발은 화약 하나에 공격력 %s에서 %s로, 화약 %s개의 대폭발은 %s에서 %s로 는다. 대폭발은 %s 더 넓다." % [pct(IGNITE_MULT), pct(IGNITE_MULT * TR_POWDER), str(POWDER_MAX), pct(BIG_MULT), pct(BIG_MULT * TR_POWDER), pct(TR_POWDER_R - 1.0)],
 		},
 		{
 			"id": &"wide_pop", "name": "더 큰 폭발", "group": "공", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "쓰러진 적이 40% 더 넓고 세게 터진다",
-			"detail": "공격력 70%가 98%로, 각성 뒤에는 100%가 140%로 는다. 정예와 보스가 체력이 깎여 터질 때는 150%가 210%로 는다.",
+			"desc": "쓰러진 적이 %s 더 넓고 세게 터진다" % [pct(TR_POP - 1.0)],
+			"detail": "공격력 %s가 %s로, 각성 뒤에는 %s가 %s로 는다. 정예와 보스가 체력이 깎여 터질 때는 %s가 %s로 는다." % [pct(YUPOK_MULT), pct(YUPOK_MULT * TR_POP), pct(YUPOK_MULT_AWAKE), pct(YUPOK_MULT_AWAKE * TR_POP), pct(POP_MULT), pct(POP_MULT * TR_POP)],
 		},
 		{
 			"id": &"steady", "name": "버티며 쏘기", "group": "방", "build": "생존", "rarity": Rarity.RARE,
-			"desc": "내려찍고 쏘는 동안 받는 피해 -40%",
+			"desc": "내려찍고 쏘는 동안 받는 피해 -%s" % pct(TR_STEADY),
 			"detail": "세 번째 내려찍기와 네 번째 사격을 시작할 때부터 끝날 때까지다.",
 		},
 		{
 			"id": &"rum", "name": "터뜨리고 회복", "group": "방", "build": "생존", "rarity": Rarity.EPIC,
-			"desc": "화약통에 맞은 적마다 체력 0.6% 회복",
-			"detail": "한 명마다 최대 체력의 0.6%가 찬다. 통이 둘이면 두 통에 맞은 적을 합쳐 센다. 흡혈과 한도를 함께 쓴다.",
+			"desc": "화약통에 맞은 적마다 체력 %s 회복" % pct(TR_RUM),
+			"detail": "한 명마다 최대 체력의 %s가 찬다. 통이 둘이면 두 통에 맞은 적을 합쳐 센다. 흡혈과 한도를 함께 쓴다." % pct(TR_RUM),
 		},
 		{
 			"id": &"bait_keg", "name": "끌어오는 화약통", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
@@ -1294,8 +1295,8 @@ func traits() -> Array[Dictionary]:
 		},
 		{
 			"id": &"blast_run", "name": "터지면 빨라지기", "group": "유", "build": "기동", "rarity": Rarity.RARE,
-			"desc": "적이나 화약통이 터지면 이동 속도 +30%",
-			"detail": "쓰러진 적, 정예와 보스, 대폭발, 화약통이 터질 때 2초 동안 빨라진다.",
+			"desc": "적이나 화약통이 터지면 이동 속도 +%s" % pct(TR_RUSH),
+			"detail": "쓰러진 적, 정예와 보스, 대폭발, 화약통이 터질 때 %s 동안 빨라진다." % sec(TR_RUSH_TIME),
 		},
 	]
 
@@ -1476,7 +1477,7 @@ func _legacy_keg(p: Player) -> void:
 		"aim": "keep", "aim_pose": 0.0, "cancel": 0.85, "on_start": _sub_start, "on_end": _sub_end,
 		"events": [{"t": rel, "fn": _sub_release}],
 	}
-	p.set_sub_skill("화약통", 12.0, _sub_cast, &"sub_keg")
+	p.set_sub_skill("화약통", SUB_CD, _sub_cast, &"sub_keg")
 
 
 func _sub_cast(_p: Player) -> Dictionary:

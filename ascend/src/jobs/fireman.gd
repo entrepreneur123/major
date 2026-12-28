@@ -571,11 +571,11 @@ func facts() -> Array[Dictionary]:
 
 
 func card_lines() -> Array[String]:
-	return ["평타: 짧게 쏘고, 넓게 뿌리고, 굵게 뚫는다", "특성 · 밀어내기: 벽·적에 부딪치면 60%, 0.5초 기절", "스킬 · 물대포: 1.2초 돌려 쏴 495%, 적 탄도 지운다"]
+	return ["평타: 짧게 쏘고, 넓게 뿌리고, 굵게 뚫는다", "특성 · 밀어내기: 벽·적에 부딪치면 %s, %s 기절" % [pct(SLAM_MULT), sec(SLAM_STUN)], "스킬 · 물대포: %s 돌려 쏴 %s, 적 탄도 지운다" % [sec((SK_OFF - SK_ON) * SK_DUR), pct(SK_MULT * SK_TICKS)]]
 
 
 func awaken_lines() -> Array[String]:
-	return ["두 줄로 쏴서 물줄기가 35% 굵어진다", "물대포가 끝나면 둘레로 물이 터진다", "그 물은 피해 180%에 멀리 밀어낸다"]
+	return ["두 줄로 쏴서 물줄기가 %s 굵어진다" % [pct(AWAKE_WIDE - 1.0)], "물대포가 끝나면 둘레로 물이 터진다", "그 물은 피해 %s에 멀리 밀어낸다" % pct(RING_MULT)]
 
 
 # --- 밀어내기 ----------------------------------------------------------------------------------------------------
@@ -990,13 +990,13 @@ func traits() -> Array[Dictionary]:
 	return [
 		{
 			"id": &"wall", "name": "벽에 밀어붙이기", "group": "공", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "벽에 부딪친 적이 피해 120%를 받는다",
-			"detail": "밀려서 화면의 위아래나 양옆 끝에 부딪친 적은 60% 대신 공격력 120% 피해를 받는다.",
+			"desc": "벽에 부딪친 적이 피해 %s를 받는다" % pct(TR_WALL),
+			"detail": "밀려서 화면의 위아래나 양옆 끝에 부딪친 적은 %s 대신 공격력 %s 피해를 받는다." % [pct(SLAM_MULT), pct(TR_WALL)],
 		},
 		{
 			"id": &"turn", "name": "빠른 물대포", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
 			"desc": "물대포를 두 배 빨리 돌린다",
-			"detail": "원래는 1초에 60도까지 돌고, 손을 떼면 스스로 적을 따라 30도씩 돈다.",
+			"detail": "원래는 1초에 %s도까지 돌고, 손을 떼면 스스로 적을 따라 %s도씩 돈다." % [str(int(SK_TURN)), str(int(SK_DRIFT))],
 		},
 		{
 			"id": &"guard", "name": "물의 벽", "group": "방", "build": "생존", "rarity": Rarity.RARE,
@@ -1005,18 +1005,18 @@ func traits() -> Array[Dictionary]:
 		},
 		{
 			"id": &"far", "name": "더 센 물줄기", "group": "공", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "세 번째 평타가 1.5배 멀리 민다",
+			"desc": "세 번째 평타가 %s배 멀리 민다" % num(TR_FAR),
 			"detail": "굵은 물줄기가 적을 화면 폭의 1/4쯤 대신 1/3쯤 밀어낸다.",
 		},
 		{
 			"id": &"refund", "name": "부딪칠수록 빨리", "group": "공", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "적이 부딪칠 때마다 스킬이 0.5초 찬다",
+			"desc": "적이 부딪칠 때마다 스킬이 %s 찬다" % sec(TR_REFUND),
 			"detail": "평타나 물대포에 밀린 적이 화면 끝이나 다른 적에 부딪치면 물대포의 쿨타임이 준다.",
 		},
 		{
 			"id": &"soak", "name": "흠뻑 젖은 적", "group": "유", "build": "둔화", "rarity": Rarity.RARE,
-			"desc": "젖은 적이 7초 동안 25% 느려진다",
-			"detail": "평타나 물대포에 맞으면 4초 대신 7초, 15% 대신 25% 느려진다. 다시 맞으면 7초가 새로 시작된다. 정예와 보스도 같다.",
+			"desc": "젖은 적이 %s 동안 %s 느려진다" % [sec(TR_SOAK_T), pct(TR_SOAK)],
+			"detail": "평타나 물대포에 맞으면 %s 대신 %s, %s 대신 %s 느려진다. 다시 맞으면 %s가 새로 시작된다. 정예와 보스도 같다." % [sec(WET_T), sec(TR_SOAK_T), pct(WET_SLOW), pct(TR_SOAK), sec(TR_SOAK_T)],
 		},
 		{
 			"id": &"wipe", "name": "물로 씻어내기", "group": "방", "build": "생존", "rarity": Rarity.RARE,
@@ -1025,8 +1025,8 @@ func traits() -> Array[Dictionary]:
 		},
 		{
 			"id": &"wetdmg", "name": "젖은 적 노리기", "group": "공", "build": "강적", "rarity": Rarity.RARE,
-			"desc": "젖은 적에게 주는 피해 +15%",
-			"detail": "이미 젖어 있는 적에게 평타·스킬·유산 스킬로 주는 피해다. 정예와 보스도 같다. 특성 '흠뻑 젖은 적'이 있으면 7초 동안 젖어 있다.",
+			"desc": "젖은 적에게 주는 피해 +%s" % pct(TR_WETDMG),
+			"detail": "이미 젖어 있는 적에게 평타·스킬·유산 스킬로 주는 피해다. 정예와 보스도 같다. 특성 '흠뻑 젖은 적'이 있으면 %s 동안 젖어 있다." % sec(TR_SOAK_T),
 		},
 	]
 
@@ -1036,18 +1036,18 @@ func traits() -> Array[Dictionary]:
 func legacies() -> Array[Dictionary]:
 	return [
 		{
-			"id": &"wet", "kind": "trait", "name": "적시기", "desc": "평타에 맞은 적이 10% 느려진다",
-			"detail": "맞은 적은 모두 4초 동안 젖어서 느리게 걷는다. 다시 맞으면 4초가 새로 시작된다. 정예와 보스도 같다.",
+			"id": &"wet", "kind": "trait", "name": "적시기", "desc": "평타에 맞은 적이 %s 느려진다" % pct(LEG_SLOW),
+			"detail": "맞은 적은 모두 %s 동안 젖어서 느리게 걷는다. 다시 맞으면 %s가 새로 시작된다. 정예와 보스도 같다." % [sec(WET_T), sec(WET_T)],
 			"apply": func(p: Player) -> void: _legacy(p, &"wet"),
 		},
 		{
-			"id": &"spurt", "kind": "basic", "name": "물벼락", "desc": "평타 4번마다 물을 쏜다. 70%, 밀어냄",
+			"id": &"spurt", "kind": "basic", "name": "물벼락", "desc": "평타 %s번마다 물을 쏜다. %s, 밀어냄" % [str(LEG_EVERY), pct(LEG_SPURT)],
 			"detail": "헛친 평타도 센다. 앞으로 화면 폭의 1/3까지 물줄기를 쏴, 닿은 적을 모두 맞히고 민다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"spurt"),
 		},
 		{
-			"id": &"jet", "kind": "skill", "name": "물대포", "desc": "0.7초 물줄기로 민다. 260%, 쿨타임 12초",
-			"detail": "화면 폭의 절반 남짓 닿는 물줄기가 공격력 52% 피해를 다섯 번 준다. 닿은 적의 탄은 사라지고, 맞아도 끊기지 않는다.",
+			"id": &"jet", "kind": "skill", "name": "물대포", "desc": "%s 물줄기로 민다. %s, 쿨타임 %s" % [sec((LEG_OFF - LEG_ON) * LEG_DUR), pct(LEG_MULT * LEG_TICKS), sec(LEG_CD)],
+			"detail": "화면 폭의 절반 남짓 닿는 물줄기가 공격력 %s 피해를 다섯 번 준다. 닿은 적의 탄은 사라지고, 맞아도 끊기지 않는다." % pct(LEG_MULT),
 			"apply": func(p: Player) -> void: _legacy(p, &"jet"),
 		},
 	]

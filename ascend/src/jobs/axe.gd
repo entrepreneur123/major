@@ -617,11 +617,11 @@ func facts() -> Array[Dictionary]:
 
 
 func card_lines() -> Array[String]:
-	return ["평타: 찍고, 넓게 휘두르고, 땅을 내려친다", "특성 · 처형: 체력 15% 이하면 처형, 다음 평타 +30%", "스킬 · 내려찍기: 둥글게 380%, 처형하면 4초 빨리 찬다"]
+	return ["평타: 찍고, 넓게 휘두르고, 땅을 내려친다", "특성 · 처형: 체력 %s 이하면 처형, 다음 평타 +%s" % [pct(LINE_AT), pct(HOT)], "스킬 · 내려찍기: 둥글게 %s, 처형하면 %s 빨리 찬다" % [pct(SK_MULT), sec(SK_BACK)]]
 
 
 func awaken_lines() -> Array[String]:
-	return ["두 번째 평타가 돌아오면서 한 번 더 벤다", "처형하는 체력이 15%에서 25%가 된다", "앞으로 걸으며 세 번 내려찍는다"]
+	return ["두 번째 평타가 돌아오면서 한 번 더 벤다", "처형하는 체력이 %s에서 %s가 된다" % [pct(LINE_AT), pct(LINE_AWAKE)], "앞으로 걸으며 세 번 내려찍는다"]
 
 
 # --- 처형 --------------------------------------------------------------------------------------------------------
@@ -931,42 +931,42 @@ func traits() -> Array[Dictionary]:
 	return [
 		{
 			"id": &"early", "name": "빠른 처형", "group": "공", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "체력 20% 이하면 바로 쓰러뜨린다",
-			"detail": "처형하는 체력이 15%에서 20%로, 각성 뒤에는 25%에서 30%로 오른다. 평타, 스킬, 유산 스킬, 달리며 베기로 때려야 한다.",
+			"desc": "체력 %s 이하면 바로 쓰러뜨린다" % [pct(LINE_AT + TR_EARLY)],
+			"detail": "처형하는 체력이 %s에서 %s로, 각성 뒤에는 %s에서 %s로 오른다. 평타, 스킬, 유산 스킬, 달리며 베기로 때려야 한다." % [pct(LINE_AT), pct(LINE_AT + TR_EARLY), pct(LINE_AWAKE), pct(LINE_AWAKE + TR_EARLY)],
 		},
 		{
 			"id": &"refund", "name": "다시 찍을 힘", "group": "공", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "처형할 때마다 스킬이 1초 빨리 찬다",
-			"detail": "처형한 적 1명마다 1초씩 줄어든다. 평타로 처형해도 되고, 내려찍기로 처형하면 원래 줄던 4초에 더해진다. 때려서 바로 쓰러뜨려도 처형이다.",
+			"desc": "처형할 때마다 스킬이 %s 빨리 찬다" % sec(TR_REFUND),
+			"detail": "처형한 적 1명마다 %s씩 줄어든다. 평타로 처형해도 되고, 내려찍기로 처형하면 원래 줄던 %s에 더해진다. 때려서 바로 쓰러뜨려도 처형이다." % [sec(TR_REFUND), sec(SK_BACK)],
 		},
 		{
 			"id": &"ring", "name": "퍼지는 도끼질", "group": "공", "build": "폭발", "rarity": Rarity.RARE,
-			"desc": "처형하면 둘레의 적도 60% 피해",
-			"detail": "처형된 적에게서 화면 폭의 1/6쯤 안의 적이 모두 공격력 60% 피해를 받는다. 정예와 보스도 맞는다.",
+			"desc": "처형하면 둘레의 적도 %s 피해" % pct(TR_RING),
+			"detail": "처형된 적에게서 화면 폭의 1/6쯤 안의 적이 모두 공격력 %s 피해를 받는다. 정예와 보스도 맞는다." % pct(TR_RING),
 		},
 		{
 			"id": &"elite", "name": "정예도 처형", "group": "공", "build": "강적", "rarity": Rarity.RARE,
-			"desc": "정예도 체력 8% 이하면 쓰러진다",
-			"detail": "평타, 스킬, 유산 스킬, 달리며 베기에 맞고 체력이 8% 이하로 남은 정예를 처형한다. 다음 평타 +30%와 스킬 4초도 똑같이 받는다.",
+			"desc": "정예도 체력 %s 이하면 쓰러진다" % pct(TR_ELITE),
+			"detail": "평타, 스킬, 유산 스킬, 달리며 베기에 맞고 체력이 %s 이하로 남은 정예를 처형한다. 다음 평타 +%s와 스킬 %s도 똑같이 받는다." % [pct(TR_ELITE), pct(HOT), sec(SK_BACK)],
 		},
 		{
 			"id": &"rush", "name": "처형하고 달리기", "group": "유", "build": "속도", "rarity": Rarity.RARE,
-			"desc": "처형하면 이동 속도 +20%",
-			"detail": "1.5초 동안 빨라지고, 그 안에 또 처형하면 1.5초를 새로 센다. 때려서 바로 쓰러뜨려도 처형이다.",
+			"desc": "처형하면 이동 속도 +%s" % pct(TR_RUSH),
+			"detail": "%s 동안 빨라지고, 그 안에 또 처형하면 %s를 새로 센다. 때려서 바로 쓰러뜨려도 처형이다." % [sec(TR_RUSH_T), sec(TR_RUSH_T)],
 		},
 		{
 			"id": &"wide", "name": "넓게 내려찍기", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "내려찍기가 20% 넓고 더 오래 기절",
-			"detail": "내려찍기가 닿는 거리가 20% 늘고, 기절이 0.6초에서 1초가 된다. 각성 뒤에는 세 번의 내려찍기가 모두 그렇다.",
+			"desc": "내려찍기가 %s 넓고 더 오래 기절" % pct(TR_WIDE),
+			"detail": "내려찍기가 닿는 거리가 %s 늘고, 기절이 %s에서 %s가 된다. 각성 뒤에는 세 번의 내려찍기가 모두 그렇다." % [pct(TR_WIDE), sec(SK_STUN), sec(SK_STUN + TR_WIDE_STUN)],
 		},
 		{
 			"id": &"guard", "name": "버티며 찍기", "group": "방", "build": "생존", "rarity": Rarity.RARE,
 			"desc": "내려찍을 때까지 받는 피해 절반",
-			"detail": "내려찍기를 시작해서 0.55초 동안이다. 각성 뒤에는 세 번째로 찍을 때까지 1.3초쯤이다.",
+			"detail": "내려찍기를 시작해서 %s 동안이다. 각성 뒤에는 세 번째로 찍을 때까지 %s쯤이다." % [sec(SK_T * SK_DUR), sec(snappedf(SK3_T[2] * SK3_DUR, 0.1))],
 		},
 		{
 			"id": &"weak", "name": "약해진 적 노리기", "group": "공", "build": "강적", "rarity": Rarity.RARE,
-			"desc": "체력이 절반 이하인 적에게 피해 +15%",
+			"desc": "체력이 절반 이하인 적에게 피해 +%s" % pct(TR_WEAK),
 			"detail": "평타, 스킬, 유산 스킬, 달리며 베기에 붙는다. 정예와 보스에게도 통한다.",
 		},
 	]
@@ -977,18 +977,18 @@ func traits() -> Array[Dictionary]:
 func legacies() -> Array[Dictionary]:
 	return [
 		{
-			"id": &"line", "kind": "trait", "name": "처형", "desc": "체력 8% 이하면 바로 쓰러뜨린다",
-			"detail": "평타, 스킬, 유산 스킬, 달리며 베기에 맞고 체력이 8% 이하로 남은 적이 쓰러진다.",
+			"id": &"line", "kind": "trait", "name": "처형", "desc": "체력 %s 이하면 바로 쓰러뜨린다" % pct(LEG_LINE),
+			"detail": "평타, 스킬, 유산 스킬, 달리며 베기에 맞고 체력이 %s 이하로 남은 적이 쓰러진다." % pct(LEG_LINE),
 			"apply": func(p: Player) -> void: _legacy(p, &"line"),
 		},
 		{
-			"id": &"fall", "kind": "basic", "name": "떨어지는 도끼", "desc": "평타 4번마다 도끼가 찍는다. 90%",
-			"detail": "빗나간 평타도 세고, 센 수는 다음 스테이지로 이어진다. 앞쪽 가까운 적에게(없으면 바로 앞에) 떨어져 화면 폭의 1/9쯤 안의 적이 모두 공격력 90% 피해를 받는다.",
+			"id": &"fall", "kind": "basic", "name": "떨어지는 도끼", "desc": "평타 %s번마다 도끼가 찍는다. %s" % [str(LEG_EVERY), pct(LEG_MULT)],
+			"detail": "빗나간 평타도 세고, 센 수는 다음 스테이지로 이어진다. 앞쪽 가까운 적에게(없으면 바로 앞에) 떨어져 화면 폭의 1/9쯤 안의 적이 모두 공격력 %s 피해를 받는다." % pct(LEG_MULT),
 			"apply": func(p: Player) -> void: _legacy(p, &"fall"),
 		},
 		{
-			"id": &"slam", "kind": "skill", "name": "내려찍기", "desc": "뛰어올라 둥글게 찍는다. 280%, 쿨타임 12초",
-			"detail": "적이 모인 곳으로 뛰어가 화면 폭의 1/5쯤 안을 찍고 0.6초 기절시킨다. 뛰는 동안 맞아도 끊기지 않지만 피해는 받는다.",
+			"id": &"slam", "kind": "skill", "name": "내려찍기", "desc": "뛰어올라 둥글게 찍는다. %s, 쿨타임 %s" % [pct(LEG_SK_MULT), sec(LEG_CD)],
+			"detail": "적이 모인 곳으로 뛰어가 화면 폭의 1/5쯤 안을 찍고 %s 기절시킨다. 뛰는 동안 맞아도 끊기지 않지만 피해는 받는다." % sec(SK_STUN),
 			"apply": func(p: Player) -> void: _legacy(p, &"slam"),
 		},
 	]

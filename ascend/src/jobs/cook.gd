@@ -576,11 +576,11 @@ func facts() -> Array[Dictionary]:
 
 
 func card_lines() -> Array[String]:
-	return ["평타: 두 번 치고, 내려찍어 기절시킨다", "특성 · 달군 팬: 6번 맞히면 4초 평타 +15%, 불붙인다", "스킬 · 볶기: 앞의 적을 모두 던져 올린다 380%"]
+	return ["평타: 두 번 치고, 내려찍어 기절시킨다", "특성 · 달군 팬: %s번 맞히면 %s 평타 +%s, 불붙인다" % [str(HEAT_NEED), sec(HOT_TIME), pct(HOT_BONUS)], "스킬 · 볶기: 앞의 적을 모두 던져 올린다 %s" % [pct(SK_MULT1 + SK_MULT2)]]
 
 
 func awaken_lines() -> Array[String]:
-	return ["볶기로 두 번 던져 올린다. 모두 660%", "큰 팬이라 평타가 30% 더 아프고, 더 멀리 닿는다", "달군 팬이 5초 동안 뜨겁다"]
+	return ["볶기로 두 번 던져 올린다. 모두 %s" % [pct(SK2_MULT1 + SK2_MULT2 + SK2_MULT3)], "큰 팬이라 평타가 %s 더 아프고, 더 멀리 닿는다" % pct(WOK_DMG), "달군 팬이 %s 동안 뜨겁다" % sec(HOT_TIME_AWAKE)]
 
 
 # --- 달군 팬 ---------------------------------------------------------------------------------------------------
@@ -1021,33 +1021,33 @@ func traits() -> Array[Dictionary]:
 		},
 		{
 			"id": &"long", "name": "오래 뜨거운 팬", "group": "공", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "팬이 2초 더 오래 뜨겁다",
-			"detail": "4초가 6초로, 각성 뒤에는 5초가 7초로 늘어난다.",
+			"desc": "팬이 %s 더 오래 뜨겁다" % sec(TR_LONG),
+			"detail": "%s가 %s로, 각성 뒤에는 %s가 %s로 늘어난다." % [sec(HOT_TIME), sec(HOT_TIME + TR_LONG), sec(HOT_TIME_AWAKE), sec(HOT_TIME_AWAKE + TR_LONG)],
 		},
 		{
 			"id": &"spread", "name": "옮겨붙는 불", "group": "공", "build": "특성", "rarity": Rarity.RARE,
 			"desc": "불붙은 적이 죽으면 둘에게 옮는다",
-			"detail": "화면 폭의 1/3쯤 안의 가장 가까운 적에게 옮는다. 불은 3초 동안 공격력 45% 피해다. 무엇으로 쓰러뜨려도 옮고, 옮은 불도 또 옮는다.",
+			"detail": "화면 폭의 1/3쯤 안의 가장 가까운 적에게 옮는다. 불은 %s 동안 공격력 %s 피해다. 무엇으로 쓰러뜨려도 옮고, 옮은 불도 또 옮는다." % [sec(BURN_TICKS * BURN_EVERY), pct(BURN_TICKS * BURN_MULT)],
 		},
 		{
 			"id": &"air", "name": "띄워서 치기", "group": "공", "build": "평타", "rarity": Rarity.RARE,
-			"desc": "두 번째 평타가 띄운다. 뜬 적 피해 +20%",
-			"detail": "0.5초쯤 뜬다. 뜬 동안 평타, 스킬, 유산 스킬에 20% 더 아프게 맞는다. 볶기로 던진 적이 떨어지며 맞을 때도 붙는다.",
+			"desc": "두 번째 평타가 띄운다. 뜬 적 피해 +%s" % pct(TR_AIR),
+			"detail": "0.5초쯤 뜬다. 뜬 동안 평타, 스킬, 유산 스킬에 %s 더 아프게 맞는다. 볶기로 던진 적이 떨어지며 맞을 때도 붙는다." % pct(TR_AIR),
 		},
 		{
 			"id": &"bonk", "name": "무거운 팬", "group": "유", "build": "평타", "rarity": Rarity.RARE,
-			"desc": "내려찍기에 맞으면 0.4초 더 기절한다",
-			"detail": "세 번째 평타로 내려찍을 때의 기절이 0.4초에서 0.8초로 늘어난다.",
+			"desc": "내려찍기에 맞으면 %s 더 기절한다" % sec(TR_BONK),
+			"detail": "세 번째 평타로 내려찍을 때의 기절이 %s에서 %s로 늘어난다." % [sec(BONK_STUN), sec(BONK_STUN + TR_BONK)],
 		},
 		{
 			"id": &"guard", "name": "팬 뒤에 숨기", "group": "방", "build": "생존", "rarity": Rarity.RARE,
-			"desc": "볶고 나서 3초간 받는 피해가 절반",
+			"desc": "볶고 나서 %s간 받는 피해가 절반" % sec(TR_GUARD_T),
 			"detail": "던진 적이 떨어지는 순간부터다. 각성 뒤에는 두 번째로 떨어질 때부터다. 아무도 못 던졌어도 켜진다. 그 전에는 아예 맞지 않는다.",
 		},
 		{
 			"id": &"reach", "name": "긴 손잡이", "group": "공", "build": "평타", "rarity": Rarity.RARE,
-			"desc": "팬이 뜨거우면 15% 더 멀리 닿는다",
-			"detail": "세 평타가 모두 멀리 닿고, 평타를 시작하는 거리도 15% 멀어진다.",
+			"desc": "팬이 뜨거우면 %s 더 멀리 닿는다" % pct(TR_REACH),
+			"detail": "세 평타가 모두 멀리 닿고, 평타를 시작하는 거리도 %s 멀어진다." % pct(TR_REACH),
 		},
 		{
 			"id": &"drag", "name": "끌어 담기", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
@@ -1062,18 +1062,18 @@ func traits() -> Array[Dictionary]:
 func legacies() -> Array[Dictionary]:
 	return [
 		{
-			"id": &"heat", "kind": "trait", "name": "달군 팬", "desc": "평타 10번 맞히면 3초간 불을 붙인다",
-			"detail": "한 번에 두 명을 맞히면 두 번으로 센다. 뜨거울 때 평타로 맞힌 적마다 불이 붙어 3초 동안 공격력 45% 피해를 받는다. 다시 맞히면 3초를 새로 센다. 스테이지가 바뀌어도 이어 센다.",
+			"id": &"heat", "kind": "trait", "name": "달군 팬", "desc": "평타 %s번 맞히면 %s간 불을 붙인다" % [str(LEG_HEAT_NEED), sec(LEG_HOT_TIME)],
+			"detail": "한 번에 두 명을 맞히면 두 번으로 센다. 뜨거울 때 평타로 맞힌 적마다 불이 붙어 %s 동안 공격력 %s 피해를 받는다. 다시 맞히면 %s를 새로 센다. 스테이지가 바뀌어도 이어 센다." % [sec(BURN_TICKS * BURN_EVERY), pct(BURN_TICKS * BURN_MULT), sec(BURN_TICKS * BURN_EVERY)],
 			"apply": func(p: Player) -> void: _legacy(p, &"heat"),
 		},
 		{
-			"id": &"smack", "kind": "basic", "name": "팬으로 치기", "desc": "평타 4번마다 팬으로 친다. 80%, 기절",
-			"detail": "빗나간 평타도 세고, 스테이지가 바뀌어도 이어 센다. 앞쪽으로 화면 폭의 1/7쯤 안에 있는 적이 모두 맞고 0.4초 기절한다.",
+			"id": &"smack", "kind": "basic", "name": "팬으로 치기", "desc": "평타 %s번마다 팬으로 친다. %s, 기절" % [str(LEG_SMACK_EVERY), pct(LEG_SMACK_MULT)],
+			"detail": "빗나간 평타도 세고, 스테이지가 바뀌어도 이어 센다. 앞쪽으로 화면 폭의 1/7쯤 안에 있는 적이 모두 맞고 %s 기절한다." % sec(LEG_SMACK_STUN),
 			"apply": func(p: Player) -> void: _legacy(p, &"smack"),
 		},
 		{
-			"id": &"toss", "kind": "skill", "name": "볶기", "desc": "앞의 적을 던져 올린다. 280%, 쿨타임 12초",
-			"detail": "팬은 화면 폭의 1/4쯤까지 닿는다. 올릴 때 공격력 150%, 떨어질 때 130% 피해를 준다. 맞아도 끊기지 않는다.",
+			"id": &"toss", "kind": "skill", "name": "볶기", "desc": "앞의 적을 던져 올린다. %s, 쿨타임 %s" % [pct(LEG_TOSS_MULT1 + LEG_TOSS_MULT2), sec(LEG_TOSS_CD)],
+			"detail": "팬은 화면 폭의 1/4쯤까지 닿는다. 올릴 때 공격력 %s, 떨어질 때 %s 피해를 준다. 맞아도 끊기지 않는다." % [pct(LEG_TOSS_MULT1), pct(LEG_TOSS_MULT2)],
 			"apply": func(p: Player) -> void: _legacy(p, &"toss"),
 		},
 	]

@@ -657,11 +657,11 @@ func facts() -> Array[Dictionary]:
 
 
 func card_lines() -> Array[String]:
-	return ["평타: 타이어로 두 번 치고 한 번 굴린다", "특성 · 속도 붙이기: 달릴수록 빠르고 세진다", "스킬 · 자동차 돌진: 차로 들이받아 300%"]
+	return ["평타: 타이어로 두 번 치고 한 번 굴린다", "특성 · 속도 붙이기: 달릴수록 빠르고 세진다", "스킬 · 자동차 돌진: 차로 들이받아 %s" % pct(SK_MULT)]
 
 
 func awaken_lines() -> Array[String]:
-	return ["타이어가 커져서 더 넓게 맞힌다", "굴린 타이어가 돌아올 때도 똑같이 세다", "차가 갔다가 돌아온다. 오갈 때 260%씩"]
+	return ["타이어가 커져서 더 넓게 맞힌다", "굴린 타이어가 돌아올 때도 똑같이 세다", "차가 갔다가 돌아온다. 오갈 때 %s씩" % pct(SK2_MULT)]
 
 
 # --- 속도 붙이기 ------------------------------------------------------------------------------------------------
@@ -1222,13 +1222,13 @@ func traits() -> Array[Dictionary]:
 	return [
 		{
 			"id": &"start", "name": "3단 출발", "group": "유", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "스테이지를 기어 3단으로 시작한다",
-			"detail": "3단이면 이동 속도 +9%, 모든 피해 +15%다. 시작한 뒤에는 평소처럼 오르내린다.",
+			"desc": "스테이지를 기어 %s단으로 시작한다" % str(TR_START),
+			"detail": "%s단이면 이동 속도 +%s, 모든 피해 +%s다. 시작한 뒤에는 평소처럼 오르내린다." % [str(TR_START), pct(GEAR_MOVE * TR_START), pct(GEAR_DMG * TR_START)],
 		},
 		{
 			"id": &"keep", "name": "천천히 멈추기", "group": "유", "build": "특성", "rarity": Rarity.RARE,
 			"desc": "멈춰도 기어가 절반 속도로 내려간다",
-			"detail": "멈추고 1초까지는 그대로고, 그 뒤에는 0.5초가 아니라 1초마다 1단씩 내려간다.",
+			"detail": "멈추고 %s까지는 그대로고, 그 뒤에는 %s가 아니라 %s마다 1단씩 내려간다." % [sec(GEAR_HOLD), sec(GEAR_DOWN), sec(GEAR_DOWN * 2.0)],
 		},
 		{
 			"id": &"firm", "name": "맞아도 달리기", "group": "방", "build": "생존", "rarity": Rarity.RARE,
@@ -1237,28 +1237,28 @@ func traits() -> Array[Dictionary]:
 		},
 		{
 			"id": &"six", "name": "6단 기어", "group": "공", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "기어가 6단까지 올라간다",
-			"detail": "5단은 이동 속도 +15%, 모든 피해 +25%다. 자동차 돌진을 마치면 바로 6단이 된다.",
+			"desc": "기어가 %s단까지 올라간다" % [str(GEAR_TOP + 1)],
+			"detail": "%s단은 이동 속도 +%s, 모든 피해 +%s다. 자동차 돌진을 마치면 바로 %s단이 된다." % [str(GEAR_TOP), pct(GEAR_MOVE * GEAR_TOP), pct(GEAR_DMG * GEAR_TOP), str(GEAR_TOP + 1)],
 		},
 		{
 			"id": &"roll", "name": "멀리 굴리기", "group": "공", "build": "평타", "rarity": Rarity.RARE,
-			"desc": "굴린 타이어가 30% 더 멀리 간다",
+			"desc": "굴린 타이어가 %s 더 멀리 간다" % pct(TR_ROLL),
 			"detail": "구르는 거리가 화면 폭의 2/5쯤에서 절반쯤으로 는다.",
 		},
 		{
 			"id": &"slow", "name": "느림보 만들기", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "차에 치인 적은 2초 동안 느려진다",
-			"detail": "걷는 속도가 40% 느려지고, 정예도 같다. 다시 치이면 2초를 새로 센다.",
+			"desc": "차에 치인 적은 %s 동안 느려진다" % sec(TR_SLOW_T),
+			"detail": "걷는 속도가 %s 느려지고, 정예도 같다. 다시 치이면 %s를 새로 센다." % [pct(TR_SLOW), sec(TR_SLOW_T)],
 		},
 		{
 			"id": &"wide", "name": "힘껏 휘두르기", "group": "공", "build": "평타", "rarity": Rarity.RARE,
-			"desc": "기어가 끝까지 차면 15% 멀리 휘두른다",
+			"desc": "기어가 끝까지 차면 %s 멀리 휘두른다" % pct(TR_WIDE),
 			"detail": "",
 		},
 		{
 			"id": &"refund", "name": "여럿 치면 충전", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "차로 4명을 칠 때마다 스킬 쿨타임 -1초",
-			"detail": "3명만 쳤으면 다음 돌진에 이어서 센다. 각성 뒤에는 갈 때와 올 때 친 수를 합쳐서 센다.",
+			"desc": "차로 %s명을 칠 때마다 스킬 쿨타임 -%s" % [str(TR_EVERY), sec(TR_REFUND)],
+			"detail": "%s명만 쳤으면 다음 돌진에 이어서 센다. 각성 뒤에는 갈 때와 올 때 친 수를 합쳐서 센다." % [str(TR_EVERY - 1)],
 		},
 	]
 
@@ -1268,17 +1268,17 @@ func traits() -> Array[Dictionary]:
 func legacies() -> Array[Dictionary]:
 	return [
 		{
-			"id": &"gear", "kind": "trait", "name": "속도 붙이기", "desc": "달릴수록 빠르고 세진다. 3단까지",
-			"detail": "0.6초 달릴 때마다 1단 오르고, 1단마다 이동 속도 +3%, 모든 피해 +5%다. 스테이지가 바뀌어도 이어진다.",
+			"id": &"gear", "kind": "trait", "name": "속도 붙이기", "desc": "달릴수록 빠르고 세진다. %s단까지" % str(LEG_TOP),
+			"detail": "%s 달릴 때마다 1단 오르고, 1단마다 이동 속도 +%s, 모든 피해 +%s다. 스테이지가 바뀌어도 이어진다." % [sec(GEAR_UP), pct(GEAR_MOVE), pct(GEAR_DMG)],
 			"apply": func(p: Player) -> void: _legacy(p, &"gear"),
 		},
 		{
-			"id": &"tyre", "kind": "basic", "name": "타이어 굴리기", "desc": "평타 5번마다 타이어를 굴린다. 90%",
+			"id": &"tyre", "kind": "basic", "name": "타이어 굴리기", "desc": "평타 %s번마다 타이어를 굴린다. %s" % [str(LEG_EVERY), pct(LEG_ROLL_MULT)],
 			"detail": "빗나간 평타도 세고, 스테이지가 바뀌어도 이어 센다. 겨눈 쪽으로 화면 폭의 2/5쯤 굴러가며 지나는 적을 모두 친다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"tyre"),
 		},
 		{
-			"id": &"car", "kind": "skill", "name": "자동차 돌진", "desc": "차를 타고 들이받는다. 220%, 쿨타임 13초",
+			"id": &"car", "kind": "skill", "name": "자동차 돌진", "desc": "차를 타고 들이받는다. %s, 쿨타임 %s" % [pct(LEG_SK_MULT), sec(LEG_SK_CD)],
 			"detail": "미는 쪽으로, 안 밀면 적이 많은 쪽으로 화면 폭의 7/10쯤까지 달린다. 차 안에서는 맞지 않고, 끊기지도 않는다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"car"),
 		},

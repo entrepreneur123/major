@@ -528,7 +528,7 @@ func facts() -> Array[Dictionary]:
 
 
 func card_lines() -> Array[String]:
-	return ["평타: 지팡이로 마력탄 3연사. 세 번째는 크고 꿰뚫는다", "특성 · 메아리: 네 번 맞힐 때마다 마력탄 한 발 더", "스킬 · 마력 폭발: 적이 몰린 곳에 넓게 420%. 쿨타임 9초"]
+	return ["평타: 지팡이로 마력탄 3연사. 세 번째는 크고 꿰뚫는다", "특성 · 메아리: 네 번 맞힐 때마다 마력탄 한 발 더", "스킬 · 마력 폭발: 적이 몰린 곳에 넓게 %s. 쿨타임 %s" % [pct(SK_MULT), sec(skill_cd)]]
 
 
 func awaken_lines() -> Array[String]:
@@ -553,12 +553,12 @@ func legacies() -> Array[Dictionary]:
 			"apply": func(p: Player) -> void: _legacy(p, &"echo"),
 		},
 		{
-			"id": &"fan", "kind": "basic", "name": "마력탄 세 발", "desc": "평타 4번마다 마력탄 세 발. 30%씩",
+			"id": &"fan", "kind": "basic", "name": "마력탄 세 발", "desc": "평타 %s번마다 마력탄 세 발. %s씩" % [str(LEG_FAN_EVERY), pct(LEG_FAN_MULT)],
 			"detail": "빗나간 평타도 센다. 세 발이 가까운 적을 하나씩 쫓아가고, 적이 모자라면 남은 발은 첫 적에게 간다. 특성·프리즘 피해로 친다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"fan"),
 		},
 		{
-			"id": &"blast", "kind": "skill", "name": "마력 폭발", "desc": "적이 몰린 곳에 떨어진다. 280%, 쿨타임 12초",
+			"id": &"blast", "kind": "skill", "name": "마력 폭발", "desc": "적이 몰린 곳에 떨어진다. %s, 쿨타임 %s" % [pct(LEG_SK_MULT), sec(LEG_SK_CD)],
 			"detail": "화면 폭의 3/4쯤 안에서 적이 가장 많은 곳에 0.45초 뒤 떨어져, 화면 폭의 1/5쯤 안의 적을 밀어낸다. 적이 없으면 앞에 떨어진다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"blast"),
 		},
@@ -1029,7 +1029,7 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"split", "name": "세 갈래 마법", "group": "공", "build": "평타", "rarity": Rarity.EPIC,
 			"desc": "세 번째 마법이 세 갈래로 나간다",
-			"detail": "작은 마법은 한 발에 공격력 50% 피해다(얼음은 40%, 번개는 31%). 가장 가까운 다른 적을 하나씩 노리고, 없으면 같은 적에게 간다. 평타로 친다.",
+			"detail": "작은 마법은 한 발에 공격력 %s 피해다(얼음은 40%%, 번개는 31%%). 가장 가까운 다른 적을 하나씩 노리고, 없으면 같은 적에게 간다. 평타로 친다." % [pct(B_MULT[0] * TR_SPLIT)],
 		},
 		{
 			"id": &"hop", "name": "이어서 맞히기", "group": "공", "build": "평타", "rarity": Rarity.RARE,
@@ -1038,27 +1038,27 @@ func traits() -> Array[Dictionary]:
 		},
 		{
 			"id": &"again", "name": "마법 한 번 더", "group": "공", "build": "스킬", "rarity": Rarity.EPIC,
-			"desc": "스킬이 60%의 힘으로 한 번 더 나간다",
-			"detail": "떨어지고 약 0.7초 뒤, 그때 적이 가장 많은 곳에 같은 넓이로 또 떨어진다. 번개 폭풍은 60% 더 오래, 약 4.2초 이어진다.",
+			"desc": "스킬이 %s의 힘으로 한 번 더 나간다" % pct(TR_AGAIN),
+			"detail": "떨어지고 약 0.7초 뒤, 그때 적이 가장 많은 곳에 같은 넓이로 또 떨어진다. 번개 폭풍은 %s 더 오래, 약 4.2초 이어진다." % pct(TR_AGAIN),
 		},
 		{
 			"id": &"echo_shield", "name": "메아리 보호막", "group": "방", "build": "생존", "rarity": Rarity.RARE,
-			"desc": "메아리마다 최대 체력 4%의 보호막",
-			"detail": "메아리가 나가는 순간 남은 보호막에 4%를 더한다. 다 깎일 때까지 없어지지 않고, 다음 스테이지에도 남는다.",
+			"desc": "메아리마다 최대 체력 %s의 보호막" % pct(TR_SHIELD),
+			"detail": "메아리가 나가는 순간 남은 보호막에 %s를 더한다. 다 깎일 때까지 없어지지 않고, 다음 스테이지에도 남는다." % pct(TR_SHIELD),
 		},
 		{
 			"id": &"push", "name": "가까운 적 밀치기", "group": "방", "build": "생존", "rarity": Rarity.EPIC,
-			"desc": "다가온 적을 6초마다 멀리 밀쳐 낸다",
-			"detail": "적이 화면 폭의 1/9쯤까지 오면 저절로 나간다. 화면 폭의 1/5쯤 안의 적이 공격력 80% 피해를 받는다. 특성 피해로 치고, 각성하면 원소도 묻는다.",
+			"desc": "다가온 적을 %s마다 멀리 밀쳐 낸다" % sec(TR_PUSH_EVERY),
+			"detail": "적이 화면 폭의 1/9쯤까지 오면 저절로 나간다. 화면 폭의 1/5쯤 안의 적이 공격력 %s 피해를 받는다. 특성 피해로 치고, 각성하면 원소도 묻는다." % pct(TR_PUSH_MULT),
 		},
 		{
 			"id": &"walk_cast", "name": "걸으면서 스킬", "group": "유", "build": "기동", "rarity": Rarity.RARE,
 			"desc": "스킬을 쓰는 동안에도 걸을 수 있다",
-			"detail": "원래는 스킬을 쓰면 멈춰 선다. 이제 이동 속도의 65%로 계속 움직인다. 각성한 뒤의 스킬도 된다.",
+			"detail": "원래는 스킬을 쓰면 멈춰 선다. 이제 이동 속도의 %s로 계속 움직인다. 각성한 뒤의 스킬도 된다." % pct(TR_WALK),
 		},
 		{
 			"id": &"echo_cd", "name": "메아리 충전", "group": "유", "build": "스킬", "rarity": Rarity.EPIC,
-			"desc": "메아리마다 스킬 쿨타임 -1초",
+			"desc": "메아리마다 스킬 쿨타임 -%s" % sec(TR_CD),
 			"detail": "메아리가 나가는 순간 줄어든다. 마력 폭발과 얼음 기둥은 9초, 불덩이와 번개 폭풍은 8초가 기본이다.",
 		},
 	]

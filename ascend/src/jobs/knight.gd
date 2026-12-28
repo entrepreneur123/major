@@ -545,11 +545,11 @@ func facts() -> Array[Dictionary]:
 
 
 func card_lines() -> Array[String]:
-	return ["평타: 두 번 베고 방패로 쳐서 기절시킨다", "특성 · 방패 막기: 6초마다 공격 한 번을 막는다", "스킬 · 크게 베기: 방패를 들었다가 넓게 360%"]
+	return ["평타: 두 번 베고 방패로 쳐서 기절시킨다", "특성 · 방패 막기: %s마다 공격 한 번을 막는다" % sec(BLOCK_CD), "스킬 · 크게 베기: 방패를 들었다가 넓게 %s" % pct(SK_MULT)]
 
 
 func awaken_lines() -> Array[String]:
-	return ["방패 치기가 앞으로 길게 뻗어 나간다", "크게 베기를 두 번 이어서 벤다", "4.5초마다 막고, 막으면 주변 적을 친다"]
+	return ["방패 치기가 앞으로 길게 뻗어 나간다", "크게 베기를 두 번 이어서 벤다", "%s마다 막고, 막으면 주변 적을 친다" % sec(BLOCK_CD_AWAKE)]
 
 
 # --- 방패 막기 --------------------------------------------------------------------------------------------------
@@ -845,27 +845,27 @@ func traits() -> Array[Dictionary]:
 	return [
 		{
 			"id": &"quick", "name": "빠른 방패", "group": "방", "build": "생존", "rarity": Rarity.RARE,
-			"desc": "방패가 1.5초 빨리 다시 막는다",
-			"detail": "막은 뒤 다시 막기까지 6초가 4.5초가 된다. 각성 뒤에는 4.5초가 3초가 된다.",
+			"desc": "방패가 %s 빨리 다시 막는다" % sec(TR_QUICK),
+			"detail": "막은 뒤 다시 막기까지 %s가 %s가 된다. 각성 뒤에는 %s가 %s가 된다." % [sec(BLOCK_CD), sec(BLOCK_CD - TR_QUICK), sec(BLOCK_CD_AWAKE), sec(BLOCK_CD_AWAKE - TR_QUICK)],
 		},
 		{
 			"id": &"counter", "name": "더 센 반격", "group": "공", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "막은 뒤 첫 공격 피해 +50%가 +90%로",
+			"desc": "막은 뒤 첫 공격 피해 +%s가 +%s로" % [pct(BONUS), pct(TR_BONUS)],
 			"detail": "유산 스킬에도 붙는다. 그 한 번에 맞은 적 모두에게 붙고, 각성한 크게 베기는 두 번 다 붙는다. 빗나간 공격은 세지 않는다.",
 		},
 		{
 			"id": &"push", "name": "방패로 밀치기", "group": "유", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "막으면 주변 적이 밀려나고 1초 기절한다",
-			"detail": "화면 폭의 1/5 안에 있는 적이 모두 화면 폭의 1/10쯤 밀려난다. 정예는 1초를 다 기절한다.",
+			"desc": "막으면 주변 적이 밀려나고 %s 기절한다" % sec(TR_PUSH_STUN),
+			"detail": "화면 폭의 1/5 안에 있는 적이 모두 화면 폭의 1/10쯤 밀려난다. 정예는 %s를 다 기절한다." % sec(TR_PUSH_STUN),
 		},
 		{
 			"id": &"bash", "name": "무거운 방패", "group": "공", "build": "평타", "rarity": Rarity.RARE,
-			"desc": "방패 치기 피해 +40%, 기절 +0.5초",
-			"detail": "세 번째 평타다. 공격력 130% 피해가 182%로, 기절이 0.5초에서 1초로 는다. 각성 뒤 앞으로 뻗는 충격의 피해도 40% 는다.",
+			"desc": "방패 치기 피해 +%s, 기절 +%s" % [pct(TR_BASH), sec(TR_BASH_STUN)],
+			"detail": "세 번째 평타다. 공격력 %s 피해가 %s로, 기절이 %s에서 %s로 는다. 각성 뒤 앞으로 뻗는 충격의 피해도 %s 는다." % [pct(MULT[2]), pct(MULT[2] * (1.0 + TR_BASH)), sec(BASH_STUN), sec(BASH_STUN + TR_BASH_STUN), pct(TR_BASH)],
 		},
 		{
 			"id": &"long", "name": "긴 칼", "group": "공", "build": "평타", "rarity": Rarity.RARE,
-			"desc": "칼로 벨 때 20% 더 멀리 닿는다",
+			"desc": "칼로 벨 때 %s 더 멀리 닿는다" % pct(TR_LONG),
 			"detail": "화면 폭의 1/7쯤이던 거리가 1/6쯤이 된다.",
 		},
 		{
@@ -875,13 +875,13 @@ func traits() -> Array[Dictionary]:
 		},
 		{
 			"id": &"refund", "name": "막고 바로 베기", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "공격을 막을 때마다 스킬 쿨타임 -2초",
-			"detail": "크게 베기의 쿨타임이 준다. 웅덩이의 작은 피해를 막아도 똑같이 2초다.",
+			"desc": "공격을 막을 때마다 스킬 쿨타임 -%s" % sec(TR_REFUND),
+			"detail": "크게 베기의 쿨타임이 준다. 웅덩이의 작은 피해를 막아도 똑같이 %s다." % sec(TR_REFUND),
 		},
 		{
 			"id": &"single", "name": "한 명만 베기", "group": "공", "build": "강적", "rarity": Rarity.RARE,
-			"desc": "크게 베기가 한 명만 맞히면 피해 +50%",
-			"detail": "공격력 360% 피해가 540%가 된다. 각성 뒤에는 벨 때마다 따로 따져 240%가 360%가 된다.",
+			"desc": "크게 베기가 한 명만 맞히면 피해 +%s" % pct(TR_SINGLE),
+			"detail": "공격력 %s 피해가 %s가 된다. 각성 뒤에는 벨 때마다 따로 따져 %s가 %s가 된다." % [pct(SK_MULT), pct(SK_MULT * (1.0 + TR_SINGLE)), pct(SK2_MULT), pct(SK2_MULT * (1.0 + TR_SINGLE))],
 		},
 	]
 
@@ -899,17 +899,17 @@ func on_trait(_p: Player, trait_id: StringName) -> void:
 func legacies() -> Array[Dictionary]:
 	return [
 		{
-			"id": &"block", "kind": "trait", "name": "방패 막기", "desc": "10초마다 공격 한 번을 막는다",
-			"detail": "막은 뒤 0.3초 동안 무적이다. 10초는 막은 순간부터 센다.",
+			"id": &"block", "kind": "trait", "name": "방패 막기", "desc": "%s마다 공격 한 번을 막는다" % sec(LEG_BLOCK_CD),
+			"detail": "막은 뒤 %s 동안 무적이다. %s는 막은 순간부터 센다." % [sec(BLOCK_GRACE), sec(LEG_BLOCK_CD)],
 			"apply": func(p: Player) -> void: _legacy(p, &"block"),
 		},
 		{
-			"id": &"bash", "kind": "basic", "name": "방패 치기", "desc": "평타 4번마다 방패로 친다. 80%, 기절",
-			"detail": "빗나간 평타도 센다. 앞쪽 화면 폭의 1/7쯤 안의 적이 모두 맞아 0.5초 기절하고 조금 밀려난다.",
+			"id": &"bash", "kind": "basic", "name": "방패 치기", "desc": "평타 %s번마다 방패로 친다. %s, 기절" % [str(LEG_BASH_EVERY), pct(LEG_BASH_MULT)],
+			"detail": "빗나간 평타도 센다. 앞쪽 화면 폭의 1/7쯤 안의 적이 모두 맞아 %s 기절하고 조금 밀려난다." % sec(LEG_BASH_STUN),
 			"apply": func(p: Player) -> void: _legacy(p, &"bash"),
 		},
 		{
-			"id": &"cut", "kind": "skill", "name": "크게 베기", "desc": "앞을 넓게 벤다. 280%, 쿨타임 12초",
+			"id": &"cut", "kind": "skill", "name": "크게 베기", "desc": "앞을 넓게 벤다. %s, 쿨타임 %s" % [pct(LEG_CUT_MULT), sec(LEG_CUT_CD)],
 			"detail": "앞과 옆으로 화면 폭의 1/4 안에 있는 적을 모두 베고 밀어낸다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"cut"),
 		},

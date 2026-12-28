@@ -491,11 +491,11 @@ func facts() -> Array[Dictionary]:
 
 
 func card_lines() -> Array[String]:
-	return ["평타: 두 번 휘두르고 공을 쳐서 날린다", "특성 · 받아치기: 날아온 탄을 되돌려 100%", "스킬 · 홈런: 400%로 쳐서 멀리 날려 보낸다"]
+	return ["평타: 두 번 휘두르고 공을 쳐서 날린다", "특성 · 받아치기: 날아온 탄을 되돌려 %s" % pct(BACK_MULT), "스킬 · 홈런: %s로 쳐서 멀리 날려 보낸다" % pct(HR_MULT)]
 
 
 func awaken_lines() -> Array[String]:
-	return ["방망이가 커져 20% 멀리, 15% 세게 친다", "홈런을 치면 공 다섯 개가 함께 날아간다", "공은 80%씩 주고, 홈런 쿨은 7초가 된다"]
+	return ["방망이가 커져 %s 멀리, %s 세게 친다" % [pct(AW_REACH - 1.0), pct(AW_BAT - 1.0)], "홈런을 치면 공 다섯 개가 함께 날아간다", "공은 %s씩 주고, 홈런 쿨은 %s가 된다" % [pct(FAN_MULT), sec(AW_CD)]]
 
 
 # --- between two moves -----------------------------------------------------------------------------------------
@@ -887,38 +887,38 @@ func traits() -> Array[Dictionary]:
 		},
 		{
 			"id": &"stun", "name": "단단한 공", "group": "유", "build": "평타", "rarity": Rarity.RARE,
-			"desc": "공에 맞은 적이 0.4초 기절한다",
-			"detail": "세 번째 평타로 친 공, 튕긴 공, 각성한 홈런의 공에 붙는다. 정예는 0.4초 그대로 기절한다.",
+			"desc": "공에 맞은 적이 %s 기절한다" % sec(TR_STUN),
+			"detail": "세 번째 평타로 친 공, 튕긴 공, 각성한 홈런의 공에 붙는다. 정예는 %s 그대로 기절한다." % sec(TR_STUN),
 		},
 		{
 			"id": &"far", "name": "쭉 뻗는 공", "group": "공", "build": "평타", "rarity": Rarity.RARE,
-			"desc": "공이 40% 더 멀리 날고 피해 +25%",
-			"detail": "화면 폭의 3/5쯤에서 9/10쯤까지 날아간다. 각성한 홈런의 공도 같다. 피해 +25%는 튕긴 공에도 붙는다.",
+			"desc": "공이 %s 더 멀리 날고 피해 +%s" % [pct(TR_FAR), pct(TR_FAR_DMG)],
+			"detail": "화면 폭의 3/5쯤에서 9/10쯤까지 날아간다. 각성한 홈런의 공도 같다. 피해 +%s는 튕긴 공에도 붙는다." % pct(TR_FAR_DMG),
 		},
 		{
 			"id": &"harder", "name": "더 센 받아치기", "group": "공", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "받아친 탄의 피해 100%가 200%로",
-			"detail": "평타와 홈런의 방망이 모두 된다. 가장 가까운 적이 공격력 200% 피해를 받는다. 곁에 적이 없으면 탄이 올 때 저절로 휘두른다.",
+			"desc": "받아친 탄의 피해 %s가 %s로" % [pct(BACK_MULT), pct(TR_BACK)],
+			"detail": "평타와 홈런의 방망이 모두 된다. 가장 가까운 적이 공격력 %s 피해를 받는다. 곁에 적이 없으면 탄이 올 때 저절로 휘두른다." % pct(TR_BACK),
 		},
 		{
 			"id": &"guard", "name": "참았다가 치기", "group": "방", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "홈런을 준비할 때 받는 피해 -70%",
-			"detail": "홈런을 시작해서 방망이가 맞을 때까지 0.45초 동안이다. 원래 40% 줄어들던 피해가 70% 줄어든다.",
+			"desc": "홈런을 준비할 때 받는 피해 -%s" % pct(TR_GUARD),
+			"detail": "홈런을 시작해서 방망이가 맞을 때까지 %s 동안이다. 원래 %s 줄어들던 피해가 %s 줄어든다." % [sec(HR_T * HR_DUR), pct(HR_GUARD), pct(TR_GUARD)],
 		},
 		{
 			"id": &"tip", "name": "방망이 끝으로", "group": "공", "build": "평타", "rarity": Rarity.RARE,
-			"desc": "방망이 끝에 맞은 적은 피해 +15%",
-			"detail": "방망이가 닿는 거리의 65%보다 멀리 있는 적이다. 평타와 홈런의 방망이 모두 되고, 정예와 보스도 같다.",
+			"desc": "방망이 끝에 맞은 적은 피해 +%s" % pct(TR_TIP),
+			"detail": "방망이가 닿는 거리의 %s보다 멀리 있는 적이다. 평타와 홈런의 방망이 모두 되고, 정예와 보스도 같다." % pct(TR_TIP_FROM),
 		},
 		{
 			"id": &"crash", "name": "더 세게 부딪히기", "group": "공", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "날아간 적이 부딪히는 피해 +50%",
-			"detail": "공격력 100%이던 피해가 150%가 된다. 홈런에 쓰러진 적도 날아가 부딪힌다.",
+			"desc": "날아간 적이 부딪히는 피해 +%s" % pct(TR_CRASH),
+			"detail": "공격력 %s이던 피해가 %s가 된다. 홈런에 쓰러진 적도 날아가 부딪힌다." % [pct(FLY_MULT), pct(FLY_MULT * (1.0 + TR_CRASH))],
 		},
 		{
 			"id": &"streak", "name": "세 번 다 맞히기", "group": "유", "build": "평타", "rarity": Rarity.RARE,
-			"desc": "평타 셋을 다 맞히면 3초 공격 속도 +10%",
-			"detail": "평타 셋을 이어서 모두 방망이로 맞혀야 한다. 3초 안에 또 해내면 3초를 새로 센다.",
+			"desc": "평타 셋을 다 맞히면 %s 공격 속도 +%s" % [sec(TR_STREAK_T), pct(TR_STREAK)],
+			"detail": "평타 셋을 이어서 모두 방망이로 맞혀야 한다. %s 안에 또 해내면 %s를 새로 센다." % [sec(TR_STREAK_T), sec(TR_STREAK_T)],
 		},
 	]
 
@@ -945,18 +945,18 @@ func _tip_hit(h: Hit, e: Enemy) -> void:
 func legacies() -> Array[Dictionary]:
 	return [
 		{
-			"id": &"back", "kind": "trait", "name": "받아치기", "desc": "평타가 날아온 탄을 되돌린다. 60%",
-			"detail": "화면 폭의 1/6쯤 안에 든 탄은 뒤에서 온 것까지 모두 받아친다. 가장 가까운 적이 공격력 60% 피해를 받는다.",
+			"id": &"back", "kind": "trait", "name": "받아치기", "desc": "평타가 날아온 탄을 되돌린다. %s" % pct(LEG_BACK_MULT),
+			"detail": "화면 폭의 1/6쯤 안에 든 탄은 뒤에서 온 것까지 모두 받아친다. 가장 가까운 적이 공격력 %s 피해를 받는다." % pct(LEG_BACK_MULT),
 			"apply": func(p: Player) -> void: _legacy(p, &"back"),
 		},
 		{
-			"id": &"ball", "kind": "basic", "name": "공 치기", "desc": "평타 4번마다 공을 쳐서 날린다. 80%",
-			"detail": "빗나간 평타도 세고, 센 수는 다음 스테이지로 이어진다. 앞으로 화면 폭의 3/5쯤 날아가 공격력 80% 피해를 준다. 특성·프리즘 피해로 친다.",
+			"id": &"ball", "kind": "basic", "name": "공 치기", "desc": "평타 %s번마다 공을 쳐서 날린다. %s" % [str(LEG_BALL_EVERY), pct(LEG_BALL_MULT)],
+			"detail": "빗나간 평타도 세고, 센 수는 다음 스테이지로 이어진다. 앞으로 화면 폭의 3/5쯤 날아가 공격력 %s 피해를 준다. 특성·프리즘 피해로 친다." % pct(LEG_BALL_MULT),
 			"apply": func(p: Player) -> void: _legacy(p, &"ball"),
 		},
 		{
-			"id": &"homer", "kind": "skill", "name": "홈런", "desc": "크게 쳐서 날려 보낸다. 280%, 쿨타임 12초",
-			"detail": "맞은 적은 날아가 0.7초 기절한다. 날아간 적에 부딪힌 다른 적은 한 번만 공격력 100% 피해를 받는다.",
+			"id": &"homer", "kind": "skill", "name": "홈런", "desc": "크게 쳐서 날려 보낸다. %s, 쿨타임 %s" % [pct(LEG_HR_MULT), sec(LEG_HR_CD)],
+			"detail": "맞은 적은 날아가 %s 기절한다. 날아간 적에 부딪힌 다른 적은 한 번만 공격력 %s 피해를 받는다." % [sec(FLY_STUN), pct(FLY_MULT)],
 			"apply": func(p: Player) -> void: _legacy(p, &"homer"),
 		},
 	]

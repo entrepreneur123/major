@@ -568,11 +568,11 @@ func facts() -> Array[Dictionary]:
 
 
 func card_lines() -> Array[String]:
-	return ["평타: 커서를 쏜다. 세 번째는 두 번 누르기", "특성 · 바이러스: 하나당 피해 +4%, 죽으면 옮는다", "스킬 · 강제 종료: 감염된 적을 모두 멈춘다"]
+	return ["평타: 커서를 쏜다. 세 번째는 두 번 누르기", "특성 · 바이러스: 하나당 피해 +%s, 죽으면 옮는다" % pct(V_DMG), "스킬 · 강제 종료: 감염된 적을 모두 멈춘다"]
 
 
 func awaken_lines() -> Array[String]:
-	return ["첫째, 둘째 평타에 커서가 하나씩 더 나간다", "강제 종료가 2.2초 동안 멈춰 세운다", "멈춘 채로 쓰러진 적은 터진다. 피해 90%"]
+	return ["첫째, 둘째 평타에 커서가 하나씩 더 나간다", "강제 종료가 %s 동안 멈춰 세운다" % sec(AW_STOP), "멈춘 채로 쓰러진 적은 터진다. 피해 %s" % pct(AW_BURST)]
 
 
 # --- 바이러스 -----------------------------------------------------------------------------------------------------------------
@@ -1036,21 +1036,21 @@ func _cine_end(_p: Player, _interrupted: bool) -> void:
 func traits() -> Array[Dictionary]:
 	return [
 		{"id": &"spread", "name": "셋에게 옮기기", "group": "공", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "바이러스가 적 3명에게 옮는다", "detail": "원래는 2명이다. 화면 폭의 절반쯤 안에서 가까운 적들이, 쓰러진 적이 가졌던 수만큼 바이러스를 받는다."},
+			"desc": "바이러스가 적 %s명에게 옮는다" % str(TR_JUMP), "detail": "원래는 %s명이다. 화면 폭의 절반쯤 안에서 가까운 적들이, 쓰러진 적이 가졌던 수만큼 바이러스를 받는다." % str(V_JUMP)},
 		{"id": &"more", "name": "바이러스 일곱", "group": "공", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "바이러스가 7개까지 쌓인다", "detail": "원래는 5개까지다. 하나마다 그 적에게 주는 피해는 4%, 강제 종료의 피해는 공격력의 40%만큼 늘어난다."},
+			"desc": "바이러스가 %s개까지 쌓인다" % str(TR_MAX), "detail": "원래는 %s개까지다. 하나마다 그 적에게 주는 피해는 %s, 강제 종료의 피해는 공격력의 %s만큼 늘어난다." % [str(V_MAX), pct(V_DMG), pct(SK_PER)]},
 		{"id": &"stop", "name": "오래 멈추기", "group": "방", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "강제 종료가 0.6초 더 멈춰 세운다", "detail": "1.5초가 2.1초로, 각성 뒤에는 2.2초가 2.8초로 늘어난다. 정예도 똑같이 멈춘다."},
+			"desc": "강제 종료가 %s 더 멈춰 세운다" % sec(TR_STOP), "detail": "%s가 %s로, 각성 뒤에는 %s가 %s로 늘어난다. 정예도 똑같이 멈춘다." % [sec(SK_STOP), sec(SK_STOP + TR_STOP), sec(AW_STOP), sec(AW_STOP + TR_STOP)]},
 		{"id": &"double", "name": "두 배로 심기", "group": "공", "build": "평타", "rarity": Rarity.RARE,
-			"desc": "두 번 누르기가 바이러스를 2개씩 심는다", "detail": "세 번째 평타의 커서 둘이 각각 2개씩, 그때 열리는 창도 둘레의 적에게 2개씩 심는다."},
+			"desc": "두 번 누르기가 바이러스를 %s개씩 심는다" % str(TR_DOUBLE), "detail": "세 번째 평타의 커서 둘이 각각 %s개씩, 그때 열리는 창도 둘레의 적에게 %s개씩 심는다." % [str(TR_DOUBLE), str(TR_DOUBLE)]},
 		{"id": &"weak", "name": "힘 빠진 적", "group": "방", "build": "생존", "rarity": Rarity.RARE,
-			"desc": "감염된 적이 주는 피해가 12% 준다", "detail": "보스도 약해지고, 이미 준비하던 공격도 약해진다."},
+			"desc": "감염된 적이 주는 피해가 %s 준다" % pct(TR_WEAK), "detail": "보스도 약해지고, 이미 준비하던 공격도 약해진다."},
 		{"id": &"haste", "name": "옮으면 충전", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "바이러스가 옮을 때마다 스킬 쿨타임 -0.3초", "detail": "바이러스를 받은 적 한 명마다 센다. 두 명이면 0.6초, 특성 '셋에게 옮기기'가 있으면 0.9초까지 준다."},
+			"desc": "바이러스가 옮을 때마다 스킬 쿨타임 -%s" % sec(TR_CD), "detail": "바이러스를 받은 적 한 명마다 센다. 두 명이면 %s, 특성 '셋에게 옮기기'가 있으면 %s까지 준다." % [sec(TR_CD * V_JUMP), sec(TR_CD * TR_JUMP)]},
 		{"id": &"bounce", "name": "튕기는 커서", "group": "공", "build": "평타", "rarity": Rarity.RARE,
 			"desc": "첫 번째 커서가 옆 적에게 튕긴다", "detail": "화면 폭의 1/3쯤 안의 가장 가까운 다른 적에게 간다. 피해는 절반이고 바이러스도 1개 심는다."},
 		{"id": &"run", "name": "끄고 달리기", "group": "유", "build": "기동", "rarity": Rarity.RARE,
-			"desc": "강제 종료 뒤 2초 동안 20% 빨라진다", "detail": "강제 종료로 창을 닫는 순간부터 센다. 그 뒤 0.2초쯤은 아직 서 있다."},
+			"desc": "강제 종료 뒤 %s 동안 %s 빨라진다" % [sec(TR_RUN_T), pct(TR_RUN)], "detail": "강제 종료로 창을 닫는 순간부터 센다. 그 뒤 0.2초쯤은 아직 서 있다."},
 	]
 
 
@@ -1078,17 +1078,17 @@ func _tick_weak(p: Player) -> void:
 func legacies() -> Array[Dictionary]:
 	return [
 		{
-			"id": &"virus", "kind": "trait", "name": "바이러스", "desc": "평타가 바이러스를 심는다. 피해 +3%씩",
+			"id": &"virus", "kind": "trait", "name": "바이러스", "desc": "평타가 바이러스를 심는다. 피해 +%s씩" % pct(LEG_DMG),
 			"detail": "내가 주는 모든 피해가 늘어난다. 쓰러지면 화면 폭의 절반쯤 안에서 가장 가까운 적에게 모두 옮는다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"virus"),
 		},
 		{
-			"id": &"cursor", "kind": "basic", "name": "커서 쏘기", "desc": "평타 3번마다 커서가 나간다. 60%",
+			"id": &"cursor", "kind": "basic", "name": "커서 쏘기", "desc": "평타 %s번마다 커서가 나간다. %s" % [str(LEG_EVERY), pct(LEG_MULT)],
 			"detail": "빗나간 평타도 센다. 화면 폭의 3/4쯤 안에서 가장 가까운 적 1명이 맞는다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"cursor"),
 		},
 		{
-			"id": &"quit", "kind": "skill", "name": "강제 종료", "desc": "가까운 다섯을 1초 멈춘다. 180%",
+			"id": &"quit", "kind": "skill", "name": "강제 종료", "desc": "가까운 다섯을 %s 멈춘다. %s" % [sec(LEG_SK_STOP), pct(LEG_SK_MULT)],
 			"detail": "화면에 보이는 적 가운데 가까운 순서로 고른다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"quit"),
 		},

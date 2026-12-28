@@ -598,7 +598,7 @@ func facts() -> Array[Dictionary]:
 
 
 func card_lines() -> Array[String]:
-	return ["평타: 휩쓸기 → 되받아치기 → 회전 → 내려찍기", "특성 · 묵직한 끝: 사슬 끝에 맞으면 피해 +50%, 강타", "스킬 · 쇠사슬 폭풍: 끌어모아 내려찍기 320%. 쿨타임 9초"]
+	return ["평타: 휩쓸기 → 되받아치기 → 회전 → 내려찍기", "특성 · 묵직한 끝: 사슬 끝에 맞으면 피해 +%s, 강타" % [pct(TIP_MULT - 1.0)], "스킬 · 쇠사슬 폭풍: 끌어모아 내려찍기 %s. 쿨타임 %s" % [pct(SK_SLAM_MULT), sec(skill_cd)]]
 
 
 func awaken_lines() -> Array[String]:
@@ -1481,23 +1481,23 @@ func traits() -> Array[Dictionary]:
 	return [
 		{
 			"id": &"brace", "name": "회전 방어", "group": "방", "build": "생존", "rarity": Rarity.RARE,
-			"desc": "폭풍을 돌리는 동안 받는 피해 -50%",
-			"detail": "쇠사슬 폭풍을 쓴 순간부터 약 1.1초 동안이다. 웅덩이에서 받는 피해도 줄어든다.",
+			"desc": "폭풍을 돌리는 동안 받는 피해 -%s" % pct(TR_BRACE),
+			"detail": "쇠사슬 폭풍을 쓴 순간부터 약 %s 동안이다. 웅덩이에서 받는 피해도 줄어든다." % [sec(snappedf(SK_T_SLAM * SK_DUR, 0.1))],
 		},
 		{
 			"id": &"long", "name": "긴 사슬", "group": "유", "build": "평타", "rarity": Rarity.EPIC,
-			"desc": "평타와 폭풍이 25% 더 멀리 닿는다",
-			"detail": "첫째부터 셋째 평타와 폭풍은 더 넓게 쓸고, 넷째는 더 먼 곳을 찍는다. 사슬 끝 자리와 평타를 시작하는 거리도 25% 멀어진다.",
+			"desc": "평타와 폭풍이 %s 더 멀리 닿는다" % [pct(TR_LONG - 1.0)],
+			"detail": "첫째부터 셋째 평타와 폭풍은 더 넓게 쓸고, 넷째는 더 먼 곳을 찍는다. 사슬 끝 자리와 평타를 시작하는 거리도 %s 멀어진다." % [pct(TR_LONG - 1.0)],
 		},
 		{
 			"id": &"heavy", "name": "무거운 추", "group": "공", "build": "평타", "rarity": Rarity.EPIC,
-			"desc": "사슬 끝에 맞으면 피해 2배 (원래 1.5배)",
+			"desc": "사슬 끝에 맞으면 피해 %s배 (원래 %s배)" % [num(TR_HEAVY), num(TIP_MULT)],
 			"detail": "사슬이 닿는 거리의 바깥쪽 3분의 1쯤이 사슬 끝이다.",
 		},
 		{
 			"id": &"bind", "name": "발 묶기", "group": "방", "build": "생존", "rarity": Rarity.RARE,
-			"desc": "사슬 끝에 맞은 적이 40% 느려진다",
-			"detail": "사슬의 바깥쪽 3분의 1쯤이 사슬 끝이다. 1.5초 동안 느려지고, 정예도 40%다. 또 맞으면 1.5초를 새로 센다.",
+			"desc": "사슬 끝에 맞은 적이 %s 느려진다" % pct(TR_BIND),
+			"detail": "사슬의 바깥쪽 3분의 1쯤이 사슬 끝이다. %s 동안 느려지고, 정예도 %s다. 또 맞으면 %s를 새로 센다." % [sec(TR_BIND_T), pct(TR_BIND), sec(TR_BIND_T)],
 		},
 		{
 			"id": &"gather", "name": "끌어모으기", "group": "유", "build": "평타", "rarity": Rarity.RARE,
@@ -1507,17 +1507,17 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"haul", "name": "추 당겨 오기", "group": "공", "build": "평타", "rarity": Rarity.RARE,
 			"desc": "내려찍은 추를 당겨 오며 또 때린다",
-			"detail": "추가 돌아오는 길 위의 적에게 공격력 70% 피해를 주고 화면 폭의 1/15쯤 끌어온다.",
+			"detail": "추가 돌아오는 길 위의 적에게 공격력 %s 피해를 주고 화면 폭의 1/15쯤 끌어온다." % pct(TR_HAUL),
 		},
 		{
 			"id": &"pile", "name": "모아 찍기", "group": "공", "build": "스킬", "rarity": Rarity.EPIC,
-			"desc": "폭풍에 휘말린 적마다 내려찍기 +20%",
+			"desc": "폭풍에 휘말린 적마다 내려찍기 +%s" % pct(TR_PILE),
 			"detail": "내려찍기 전에 쓰러진 적도 센다. 각성 뒤 두 번째 내려찍기에도 붙는다.",
 		},
 		{
 			"id": &"roam", "name": "돌면서 달리기", "group": "유", "build": "기동", "rarity": Rarity.RARE,
 			"desc": "폭풍을 돌리면서도 그대로 달린다",
-			"detail": "내려찍을 때까지 약 1.1초 동안이다. 원래는 그동안 걸음이 40%로 느려진다.",
+			"detail": "내려찍을 때까지 약 %s 동안이다. 원래는 그동안 걸음이 %s로 느려진다." % [sec(snappedf(SK_T_SLAM * SK_DUR, 0.1)), pct(SK_MOVE)],
 		},
 	]
 
@@ -1538,18 +1538,18 @@ func on_trait(p: Player, trait_id: StringName) -> void:
 func legacies() -> Array[Dictionary]:
 	return [
 		{
-			"id": &"wonsim", "kind": "trait", "name": "원심력", "desc": "연속 타격마다 피해 +2%. 최대 +20%.",
+			"id": &"wonsim", "kind": "trait", "name": "원심력", "desc": "연속 타격마다 피해 +%s. 최대 +%s." % [pct(LEG_MOM_STEP), pct(LEG_MOM_STEP * LEG_MOM_MAX)],
 			"detail": "적을 하나 칠 때마다 쌓이고, 여럿을 치면 그 수만큼 쌓인다. 평타, 스킬, 유산 스킬, 달리며 베기를 센다. 맞아도 줄지 않는다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"wonsim"),
 		},
 		{
-			"id": &"sweep", "kind": "basic", "name": "사슬 휩쓸기", "desc": "평타 4번마다 사슬이 주변을 쓴다. 70%.",
-			"detail": "빗나간 평타도 세고, 스테이지가 바뀌어도 이어 센다. 화면 폭의 1/5쯤 안의 적이 맞고, 바깥쪽 3분의 1쯤에서 맞으면 피해가 1.5배다.",
+			"id": &"sweep", "kind": "basic", "name": "사슬 휩쓸기", "desc": "평타 4번마다 사슬이 주변을 쓴다. %s." % pct(LEG_SWEEP_MULT),
+			"detail": "빗나간 평타도 세고, 스테이지가 바뀌어도 이어 센다. 화면 폭의 1/5쯤 안의 적이 맞고, 바깥쪽 3분의 1쯤에서 맞으면 피해가 %s배다." % num(TIP_MULT),
 			"apply": func(p: Player) -> void: _legacy(p, &"sweep"),
 		},
 		{
-			"id": &"storm", "kind": "skill", "name": "쇠사슬 폭풍", "desc": "끌어모아 내려찍기 260% + 띄우기. 쿨타임 12초.",
-			"detail": "화면 폭의 1/3쯤 안의 적을 끌어오며 25%씩 세 번, 끝에 내려찍어 260%를 준다.",
+			"id": &"storm", "kind": "skill", "name": "쇠사슬 폭풍", "desc": "끌어모아 내려찍기 %s + 띄우기. 쿨타임 %s." % [pct(LEG_STORM_MULT), sec(LEG_STORM_CD)],
+			"detail": "화면 폭의 1/3쯤 안의 적을 끌어오며 25%%씩 세 번, 끝에 내려찍어 %s를 준다." % pct(LEG_STORM_MULT),
 			"apply": func(p: Player) -> void: _legacy(p, &"storm"),
 		},
 	]

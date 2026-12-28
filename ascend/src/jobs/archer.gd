@@ -602,12 +602,12 @@ func facts() -> Array[Dictionary]:
 
 
 func card_lines() -> Array[String]:
-	return ["평타: 화살 3연사. 뚫을 때마다 20% 세진다", "특성 · 자리 잡기: 0.6초 서면 공격 속도 +35%",
-		"스킬 · 꿰뚫는 화살: 줄 선 적에게 420%. 쿨타임 9초"]
+	return ["평타: 화살 3연사. 뚫을 때마다 %s 세진다" % pct(PIERCE_UP), "특성 · 자리 잡기: %s 서면 공격 속도 +%s" % [sec(STEADY_T), pct(STEADY_ASPD)],
+		"스킬 · 꿰뚫는 화살: 줄 선 적에게 %s. 쿨타임 %s" % [pct(SK_MULT), sec(skill_cd)]]
 
 
 func awaken_lines() -> Array[String]:
-	return ["화살이 두 대씩, 세 번째는 세 대씩 나간다", "0.3초만 멈춰 서도 자리를 잡는다. 공격력 +20%", "스킬 · 꿰뚫는 화살 세 대: 쏠 때마다 줄을 새로 고른다"]
+	return ["화살이 두 대씩, 세 번째는 세 대씩 나간다", "%s만 멈춰 서도 자리를 잡는다. 공격력 +%s" % [sec(AW_STEADY_T), pct(awake_gain.atk)], "스킬 · 꿰뚫는 화살 세 대: 쏠 때마다 줄을 새로 고른다"]
 
 
 func awaken(p: Player) -> void:
@@ -926,21 +926,21 @@ func _sk_end(_p: Player, _interrupted: bool) -> void:
 func traits() -> Array[Dictionary]:
 	return [
 		{"id": &"calm", "name": "숨 고르기", "group": "공", "build": "치명", "rarity": Rarity.RARE,
-			"desc": "자리를 잡으면 치명타 확률 +15%", "detail": "0.6초(각성 뒤 0.3초) 멈춰 서면 켜진다. 평타와 스킬, 대부분의 특성·프리즘 피해에 붙는다. '걸으며 쏘기'가 있으면 걸어도 1초는 남는다."},
+			"desc": "자리를 잡으면 치명타 확률 +%s" % pct(TR_CALM), "detail": "%s(각성 뒤 %s) 멈춰 서면 켜진다. 평타와 스킬, 대부분의 특성·프리즘 피해에 붙는다. '걸으며 쏘기'가 있으면 걸어도 %s는 남는다." % [sec(STEADY_T), sec(AW_STEADY_T), sec(TR_WALK)]},
 		{"id": &"far", "name": "멀리 맞히기", "group": "공", "build": "평타", "rarity": Rarity.RARE,
-			"desc": "멀리 있는 적에게 화살 피해 +20%", "detail": "맞는 순간 나와 적이 화면 폭의 1/3(사거리의 절반) 이상 떨어져 있으면 붙는다. 평타와 스킬 화살 모두다."},
+			"desc": "멀리 있는 적에게 화살 피해 +%s" % pct(TR_FAR), "detail": "맞는 순간 나와 적이 화면 폭의 1/3(사거리의 절반) 이상 떨어져 있으면 붙는다. 평타와 스킬 화살 모두다."},
 		{"id": &"thread", "name": "줄줄이 꿰기", "group": "공", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "화살이 뚫을 때마다 35% 세진다", "detail": "원래는 20%씩 세진다. 평타와 스킬 화살 모두에 붙고, 화살마다 따로 센다."},
+			"desc": "화살이 뚫을 때마다 %s 세진다" % pct(TR_THREAD), "detail": "원래는 %s씩 세진다. 평타와 스킬 화살 모두에 붙고, 화살마다 따로 센다." % pct(PIERCE_UP)},
 		{"id": &"twin", "name": "한 대 더", "group": "공", "build": "평타", "rarity": Rarity.RARE,
-			"desc": "세 번째 화살 뒤에 한 대 더 쏜다", "detail": "0.1초 뒤 같은 방향으로 공격력 105% 화살이 나가 똑같이 꿰뚫는다. 세 번째 화살과 합쳐 평타 한 번으로 센다."},
+			"desc": "세 번째 화살 뒤에 한 대 더 쏜다", "detail": "%s 뒤 같은 방향으로 공격력 %s 화살이 나가 똑같이 꿰뚫는다. 세 번째 화살과 합쳐 평타 한 번으로 센다." % [sec(TR_TWIN_T), pct(B_MULT[2] * TR_TWIN)]},
 		{"id": &"pin", "name": "발목 맞히기", "group": "방", "build": "생존", "rarity": Rarity.RARE,
-			"desc": "세 번째 화살에 맞으면 느려진다", "detail": "1.5초 동안 35% 느려지고, 또 맞으면 1.5초를 새로 센다. 정예와 보스도 똑같다. 세 번째에 함께 나가는 화살은 모두 된다."},
+			"desc": "세 번째 화살에 맞으면 느려진다", "detail": "%s 동안 %s 느려지고, 또 맞으면 %s를 새로 센다. 정예와 보스도 똑같다. 세 번째에 함께 나가는 화살은 모두 된다." % [sec(TR_PIN_T), pct(1.0 - TR_PIN_SLOW), sec(TR_PIN_T)]},
 		{"id": &"push", "name": "밀어내는 화살", "group": "방", "build": "생존", "rarity": Rarity.RARE,
 			"desc": "가까운 적은 화살에 밀려난다", "detail": "화면 폭의 1/5쯤보다 가까운 적이 평타 화살에 맞을 때마다 화면 폭의 1/15쯤 밀려난다. 세 번째 화살은 더 민다."},
 		{"id": &"walk", "name": "걸으며 쏘기", "group": "유", "build": "기동", "rarity": Rarity.RARE,
-			"desc": "움직여도 1초는 자리가 유지된다", "detail": "자리를 잡은 뒤라면 걸어도 공격 속도와 숨 고르기가 그대로 이어진다. 잠깐이라도 멈추면 1초를 새로 센다."},
+			"desc": "움직여도 %s는 자리가 유지된다" % sec(TR_WALK), "detail": "자리를 잡은 뒤라면 걸어도 공격 속도와 숨 고르기가 그대로 이어진다. 잠깐이라도 멈추면 %s를 새로 센다." % sec(TR_WALK)},
 		{"id": &"row", "name": "한 줄에 셋", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "스킬 화살이 셋을 꿰뚫으면 쿨타임 -3초", "detail": "화살 한 대가 셋 이상을 꿰뚫어야 한다. 각성해서 쏘는 세 대는 뚫은 수를 한 대씩 따로 센다."},
+			"desc": "스킬 화살이 셋을 꿰뚫으면 쿨타임 -%s" % sec(TR_ROW_CD), "detail": "화살 한 대가 셋 이상을 꿰뚫어야 한다. 각성해서 쏘는 세 대는 뚫은 수를 한 대씩 따로 센다."},
 	]
 
 
@@ -954,17 +954,17 @@ func on_trait(p: Player, trait_id: StringName) -> void:
 func legacies() -> Array[Dictionary]:
 	return [
 		{
-			"id": &"still", "kind": "trait", "name": "자리 잡기", "desc": "0.6초 멈춰 서면 공격 속도 +20%",
-			"detail": "서 있는 동안 계속 이어지고, 꺼지면 다시 0.6초를 서야 켜진다. 맞아서 밀리는 것은 걸음으로 치지 않는다.",
+			"id": &"still", "kind": "trait", "name": "자리 잡기", "desc": "%s 멈춰 서면 공격 속도 +%s" % [sec(STEADY_T), pct(LEG_ASPD)],
+			"detail": "서 있는 동안 계속 이어지고, 꺼지면 다시 %s를 서야 켜진다. 맞아서 밀리는 것은 걸음으로 치지 않는다." % sec(STEADY_T),
 			"apply": func(p: Player) -> void: _legacy(p, &"still"),
 		},
 		{
-			"id": &"shot", "kind": "basic", "name": "화살 한 대", "desc": "평타 4번마다 꿰뚫는 화살. 70%",
+			"id": &"shot", "kind": "basic", "name": "화살 한 대", "desc": "평타 %s번마다 꿰뚫는 화살. %s" % [str(LEG_EVERY), pct(LEG_MULT)],
 			"detail": "빗나간 평타도 세고, 센 수는 다음 스테이지로 이어진다. 가장 가까운 적 쪽으로 화면 끝까지 날아간다. 특성·프리즘 피해로 친다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"shot"),
 		},
 		{
-			"id": &"pierce", "kind": "skill", "name": "꿰뚫는 화살", "desc": "줄 선 적을 모두 꿰뚫는다. 280%, 쿨타임 12초",
+			"id": &"pierce", "kind": "skill", "name": "꿰뚫는 화살", "desc": "줄 선 적을 모두 꿰뚫는다. %s, 쿨타임 %s" % [pct(LEG_SUB_MULT), sec(LEG_SUB_CD)],
 			"detail": "멈춰 서서 0.6초쯤 당긴 뒤 적이 가장 많이 선 줄로 화면 끝까지 쏜다. 줄을 고를 때 정예는 둘, 보스는 넷으로 친다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"pierce"),
 		},

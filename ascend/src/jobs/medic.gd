@@ -544,7 +544,7 @@ func facts() -> Array[Dictionary]:
 
 
 func card_lines() -> Array[String]:
-	return ["평타: 두 번 찌르고, 깊게 찔러 독을 넣는다", "특성 · 응급 치료: 4초 안 맞으면 받은 피해 50% 회복", "스킬 · 약병 던지기: 240%, 맞은 적은 피해를 더 받는다"]
+	return ["평타: 두 번 찌르고, 깊게 찔러 독을 넣는다", "특성 · 응급 치료: %s 안 맞으면 받은 피해 %s 회복" % [sec(CARE_WAIT), pct(CARE_SHARE)], "스킬 · 약병 던지기: %s, 맞은 적은 피해를 더 받는다" % pct(SK_MULT)]
 
 
 func awaken_lines() -> Array[String]:
@@ -988,13 +988,13 @@ func traits() -> Array[Dictionary]:
 	return [
 		{
 			"id": &"more", "name": "꼼꼼한 치료", "group": "방", "build": "생존", "rarity": Rarity.RARE,
-			"desc": "받은 피해를 50% 대신 70% 되찾는다",
-			"detail": "마지막으로 치료된 뒤에 잃은 체력을 모두 더해 그 70%를 되찾는다. 스테이지가 바뀌어도 이어진다.",
+			"desc": "받은 피해를 %s 대신 %s 되찾는다" % [pct(CARE_SHARE), pct(TR_MORE)],
+			"detail": "마지막으로 치료된 뒤에 잃은 체력을 모두 더해 그 %s를 되찾는다. 스테이지가 바뀌어도 이어진다." % pct(TR_MORE),
 		},
 		{
 			"id": &"fast", "name": "빠른 치료", "group": "방", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "3초만 안 맞아도 치료가 된다",
-			"detail": "치료까지 기다리는 시간이 4초에서 3초가 된다. 보호막이 모두 막은 공격은 맞은 것으로 치지 않는다.",
+			"desc": "%s만 안 맞아도 치료가 된다" % [sec(CARE_WAIT - TR_FAST)],
+			"detail": "치료까지 기다리는 시간이 %s에서 %s가 된다. 보호막이 모두 막은 공격은 맞은 것으로 치지 않는다." % [sec(CARE_WAIT), sec(CARE_WAIT - TR_FAST)],
 		},
 		{
 			"id": &"shove", "name": "치료하고 밀치기", "group": "유", "build": "특성", "rarity": Rarity.RARE,
@@ -1003,28 +1003,28 @@ func traits() -> Array[Dictionary]:
 		},
 		{
 			"id": &"hurry", "name": "급한 손", "group": "공", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "치료를 기다릴 때 공격 속도 +20%",
-			"detail": "체력이 줄어든 순간부터 켜진다. 보통 4초이고, 또 맞으면 치료가 늦어지는 만큼 이어진다.",
+			"desc": "치료를 기다릴 때 공격 속도 +%s" % pct(TR_HURRY),
+			"detail": "체력이 줄어든 순간부터 켜진다. 보통 %s이고, 또 맞으면 치료가 늦어지는 만큼 이어진다." % sec(CARE_WAIT),
 		},
 		{
 			"id": &"spread", "name": "옮는 독", "group": "공", "build": "평타", "rarity": Rarity.RARE,
 			"desc": "중독된 적이 죽으면 독이 옮겨 간다",
-			"detail": "화면 폭의 2/5쯤 안의 가장 가까운 적이 4초 동안 중독된다. '오래가는 독'이 있으면 6초다. 무엇으로 쓰러뜨려도 되고, 옮은 독도 또 옮는다.",
+			"detail": "화면 폭의 2/5쯤 안의 가장 가까운 적이 %s 동안 중독된다. '오래가는 독'이 있으면 %s다. 무엇으로 쓰러뜨려도 되고, 옮은 독도 또 옮는다." % [sec(POISON_DUR), sec(POISON_DUR + TR_LAST)],
 		},
 		{
 			"id": &"last", "name": "오래가는 독", "group": "공", "build": "평타", "rarity": Rarity.RARE,
-			"desc": "독이 4초 대신 6초 동안 간다",
-			"detail": "중독된 적은 0.5초마다 공격력 10% 피해를 받고 25% 느려진다. 느려지는 시간도 6초가 된다.",
+			"desc": "독이 %s 대신 %s 동안 간다" % [sec(POISON_DUR), sec(POISON_DUR + TR_LAST)],
+			"detail": "중독된 적은 %s마다 공격력 %s 피해를 받고 %s 느려진다. 느려지는 시간도 %s가 된다." % [sec(POISON_TICK), pct(POISON_MULT), pct(POISON_SLOW), sec(POISON_DUR + TR_LAST)],
 		},
 		{
 			"id": &"taint", "name": "독 탄 약병", "group": "공", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "약병에 맞은 적도 4초 동안 독에 걸린다",
-			"detail": "독은 0.5초마다 공격력 10% 피해를 준다. '오래가는 독'이 있으면 6초 동안 간다.",
+			"desc": "약병에 맞은 적도 %s 동안 독에 걸린다" % sec(POISON_DUR),
+			"detail": "독은 %s마다 공격력 %s 피해를 준다. '오래가는 독'이 있으면 %s 동안 간다." % [sec(POISON_TICK), pct(POISON_MULT), sec(POISON_DUR + TR_LAST)],
 		},
 		{
 			"id": &"weak", "name": "힘 빠지는 약", "group": "방", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "약병에 맞은 적의 공격이 15% 약해진다",
-			"detail": "4초 동안 약해지고, 또 맞으면 4초가 새로 시작된다. 이미 준비하던 공격도 약해진다. 정예와 보스도 똑같이 약해진다.",
+			"desc": "약병에 맞은 적의 공격이 %s 약해진다" % pct(TR_WEAK),
+			"detail": "%s 동안 약해지고, 또 맞으면 %s가 새로 시작된다. 이미 준비하던 공격도 약해진다. 정예와 보스도 똑같이 약해진다." % [sec(DOSE_DUR), sec(DOSE_DUR)],
 		},
 	]
 
@@ -1041,18 +1041,18 @@ func on_trait(_p: Player, trait_id: StringName) -> void:
 func legacies() -> Array[Dictionary]:
 	return [
 		{
-			"id": &"care", "kind": "trait", "name": "응급 치료", "desc": "5초 안 맞으면 받은 피해 25% 회복",
-			"detail": "마지막으로 치료된 뒤에 잃은 체력을 모두 더해 그 25%를 되찾는다. 스테이지가 바뀌어도 이어진다.",
+			"id": &"care", "kind": "trait", "name": "응급 치료", "desc": "%s 안 맞으면 받은 피해 %s 회복" % [sec(LEG_CARE_WAIT), pct(LEG_CARE_SHARE)],
+			"detail": "마지막으로 치료된 뒤에 잃은 체력을 모두 더해 그 %s를 되찾는다. 스테이지가 바뀌어도 이어진다." % pct(LEG_CARE_SHARE),
 			"apply": func(p: Player) -> void: _legacy(p, &"care"),
 		},
 		{
-			"id": &"poison", "kind": "basic", "name": "독 묻히기", "desc": "평타 4번마다 맞은 적이 독에 걸린다",
-			"detail": "빗나간 평타도 센다. 네 번째 평타에 맞은 적이 모두 4초 동안 0.5초마다 공격력 10% 피해를 받고 25% 느려진다. 특성 피해로 친다.",
+			"id": &"poison", "kind": "basic", "name": "독 묻히기", "desc": "평타 %s번마다 맞은 적이 독에 걸린다" % str(LEG_POISON_EVERY),
+			"detail": "빗나간 평타도 센다. 네 번째 평타에 맞은 적이 모두 %s 동안 %s마다 공격력 %s 피해를 받고 %s 느려진다. 특성 피해로 친다." % [sec(POISON_DUR), sec(POISON_TICK), pct(POISON_MULT), pct(POISON_SLOW)],
 			"apply": func(p: Player) -> void: _legacy(p, &"poison"),
 		},
 		{
-			"id": &"bottle", "kind": "skill", "name": "약병 던지기", "desc": "약병이 터져 160%, 쿨타임 12초",
-			"detail": "적이 가장 많은 곳에 던진다. 화면 폭의 1/5쯤 안의 적이 맞아 4초 동안 피해를 15% 더 받고 30% 느려진다. 또 맞으면 4초가 새로 시작된다.",
+			"id": &"bottle", "kind": "skill", "name": "약병 던지기", "desc": "약병이 터져 %s, 쿨타임 %s" % [pct(LEG_SK_MULT), sec(LEG_SK_CD)],
+			"detail": "적이 가장 많은 곳에 던진다. 화면 폭의 1/5쯤 안의 적이 맞아 %s 동안 피해를 %s 더 받고 %s 느려진다. 또 맞으면 %s가 새로 시작된다." % [sec(DOSE_DUR), pct(DOSE_VULN), pct(DOSE_SLOW), sec(DOSE_DUR)],
 			"apply": func(p: Player) -> void: _legacy(p, &"bottle"),
 		},
 	]
