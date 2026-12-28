@@ -43,7 +43,7 @@ const CAPS := {
 	&"fx_streak": 0.70, &"fx_fifth": 3.60, &"fx_after": 1.40, &"fx_long": 0.16, &"fx_weak": 1.00, &"fx_extra": 1.60, &"fx_windup": 2.80,
 	&"fx_mark": 1.00,
 	&"fx_shell": 0.24, &"fx_cover": 0.45,
-	&"fx_recast": 1.80, &"fx_killrun": 0.60, &"fx_killrun_dmg": 0.50, &"fx_slow": 0.60, &"fx_slow_dmg": 0.30,
+	&"fx_recast": 1.80, &"fx_killrun": 0.60, &"fx_killrun_dmg": 0.50, &"fx_slow": 0.60, &"fx_slow_dmg": 0.42,
 	&"fx_leech_skill": 0.051, &"fx_leech_low": 0.10,
 	&"fx_crowd": 0.60,
 	&"fx_dodge": 0.50, &"fx_halt": 0.80, &"fx_prompt": 6.00, &"fx_follow": 1.60,
@@ -136,7 +136,7 @@ const CARDS: Array[Dictionary] = [
 	{"id": &"killrun", "name": "잡고 달리기", "group": "유", "build": "기동", "weight": 8.0, "glyph": "잡",
 		"mods": [[&"fx_killrun", 0.15, 0.22, 0.32], [&"fx_killrun_dmg", 0.08, 0.12, 0.17]], "lines": ["처치하면 2초 동안 이동 속도 +{0}%", "그동안 피해 +{1}%"], "perk": &"killrun"},
 	{"id": &"slow", "name": "발목 잡기", "group": "유", "build": "기동", "weight": 8.0, "glyph": "발",
-		"mods": [[&"fx_slow", 0.20, 0.30, 0.42], [&"fx_slow_dmg", 0.05, 0.07, 0.10]], "lines": ["때린 적이 2초 동안 {0}% 느려진다", "느려진 적에게 피해 +{1}%"], "perk": &"slow"},
+		"mods": [[&"fx_slow", 0.20, 0.30, 0.42], [&"fx_slow_dmg", 0.07, 0.10, 0.14]], "lines": ["때린 적이 2초 동안 {0}% 느려진다", "느려진 적에게 피해 +{1}%"], "perk": &"slow"},
 	{"id": &"prompt", "name": "스킬 바로 쓰기", "group": "유", "build": "스킬", "weight": 8.0, "glyph": "바", "needs": "skill",
 		"mods": [[&"fx_prompt", 2.0, 3.0, 4.0], [&"skill_dmg", 0.14, 0.20, 0.30]], "units": ["n", ""], "lines": ["스킬이 준비되고 1초 안에 쓰면 쿨타임 -{0}초", "스킬 피해 +{1}%"], "perk": &"prompt"},
 	# --- playthings: one sees them on the floor (PerksToys) ---

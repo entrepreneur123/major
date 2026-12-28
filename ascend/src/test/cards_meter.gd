@@ -29,6 +29,7 @@ extends Node
 ## every time), so luck still moves a card by a sixth or so: its limits are that much wider.
 const BAND_STAT := [0.45, 1.70]
 const BAND_PRISM := [1.25, 4.5]
+const BAND_HELP := [0.20, 1.70]                         # a card that brings time or room as well (HELPERS): less damage will do
 const BAND_SAVE := [0.015, 0.24]                        # share of the blows' damage an ordinary guard card takes off (some 25 blows in all)
 const BAND_WALL := 0.30                                 # ... and a guarding prism at least
 const BAND_JOBS: Array[StringName] = [&"ninja", &"archer", &"axe", &"tamer"]
@@ -36,6 +37,7 @@ const BAND_STAGES: Array[int] = [9, 19, 35]
 ## Nobody books what these are worth (speed, reach, time, health, somebody who must draw a ring): the table of tools/cards_audit.py says.
 const NOT_BOOKED: Array[StringName] = [&"aspd", &"still", &"wave", &"charge", &"frenzy", &"loop"]
 const GUARDS: Array[StringName] = [&"cover", &"crowd", &"stand", &"rps", &"balloon"]
+const HELPERS: Array[StringName] = [&"chain", &"recast", &"prompt", &"close", &"killrun", &"slow"]
 const WALLS: Array[StringName] = [&"barrier", &"guards", &"umbrella", &"tab"]
 
 const LIFE: Array[float] = [1.0, 0.75, 0.55]            # the health he comes in with, by seed (nobody is healed between rounds)
@@ -161,12 +163,12 @@ func _judge() -> void:
 			v = float(_part[card][2]) / maxf(float(_part[card][2]) + float(_part[card][3]), 0.001)
 			from = BAND_WALL if id in WALLS else BAND_SAVE[0]
 			to = 1.0 if id in WALLS else BAND_SAVE[1]
-		elif id in NOT_BOOKED or String(G.dir.deck.debug_card(card, _p).group) != "공":
+		elif id in NOT_BOOKED or not id in HELPERS and String(G.dir.deck.debug_card(card, _p).group) != "공":
 			left += 1
 			continue
 		else:
 			v = worth.call(card) / yard
-			var band: Array = BAND_PRISM if card.begins_with("prism:") else BAND_STAT
+			var band: Array = BAND_PRISM if card.begins_with("prism:") else (BAND_HELP if id in HELPERS else BAND_STAT)
 			from = band[0]
 			to = band[1]
 		if v >= from and v <= to:
