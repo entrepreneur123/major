@@ -17,6 +17,7 @@ extends Node
 ##   --rc=twice   the same in a second process, as the phone does it; a killed app loses AUTOSAVE seconds at most
 ## Prints CHECK ok|FAIL <case> | <what> (only the FAILs without --rc-all) and at the end CHECK_SUM resume ok=.. fail=..
 
+const Dog := preload("res://src/jobs/tamer_dog.gd")
 const STEP := 1.0 / 60.0
 const LATER := 30                    # steps until the second look
 const TOL := 0.02                    # seconds, points, px: a step of the world more or less
@@ -340,16 +341,21 @@ func _moment(id: String) -> bool:
 		"aloft": return (_p.vars.get(&"aloft", []) as Array).any(func(a: Array) -> bool: return float(a[1]) > G.t + 0.05)
 		"still": return not _p.acting() and _w.telegraphs.is_empty() and _w._slow.is_empty() and _w._timers.is_empty() and _w.rings.is_empty() \
 			and _w.projectiles.all(func(x: Projectile) -> bool: return x.dead) and _w.enemies.all(func(e: Enemy) -> bool: return e.dead or not (e.airborne() or e.token or e.lane_on or e.mid_attack() or e.stun_t > 0.0)) \
-			and _nails_aloft() == 0
+			and _on_its_way() == 0
 		"calm": return not _in_skill() and _p.owed(&"skill") + _p.owed(&"sub") == 0.0
 		"warned": return _w.telegraphs.size() >= 2 and _w.alive_count() >= 3
 	return true
 
 
-## (목수) His launchers shoot by themselves, whatever he does: a nail that is flying when the run is left is lost, as is all that flies.
-func _nails_aloft() -> int:
+## What goes on by itself, whatever he does, and is lost when the run is left, as is all that flies: (목수) a nail of his launchers,
+## (조련사) a dog in the middle of its leap or its bite, which then sets out anew.
+func _on_its_way() -> int:
 	var nails: Variant = _p.job.get(&"_nails")
-	return (nails as Node2D).call(&"count") if is_instance_valid(nails) else 0
+	var n: int = (nails as Node2D).call(&"count") if is_instance_valid(nails) else 0
+	for dog: Variant in _p.job.get(&"_dogs") if _p.job.id == &"tamer" else []:
+		if is_instance_valid(dog) and int(dog.mode) >= Dog.M.LEAP:
+			n += 1
+	return n
 
 
 func _rc_jobs() -> void:
