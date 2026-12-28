@@ -47,12 +47,14 @@ class View:
 
 
 class Sheet:
-    def __init__(s, box, seed=1, ground=(255, 255, 255)):
-        """box = (left, top, right, bottom) in px from the hero's mark"""
+    def __init__(s, box, seed=1, ground=None):
+        """box = (left, top, right, bottom) in px from the hero's mark. Without a ground the sheet is glass: only what is drawn is there."""
         s.box = box
         s.w, s.h = box[2] - box[0], box[3] - box[1]
-        s.im = Image.new("RGB", (s.w * SS, s.h * SS), ground)
+        s.im = Image.new("RGB", (s.w * SS, s.h * SS), ground or (255, 255, 255))
         s.d = ImageDraw.Draw(s.im)
+        s.cov = None if ground else Image.new("L", s.im.size, 0)
+        s.dc = None if ground else ImageDraw.Draw(s.cov)
         s.rng = np.random.default_rng(seed)
         s.ink = BLACK
         s.lw = 5.0
@@ -81,7 +83,13 @@ class Sheet:
 
     def tint(s, pts, col, amp=1.0, by=(0.0, 0.0)):
         q = s.wob(pts, amp) if amp else pts
-        s.d.polygon(s._px([(x + by[0], y + by[1]) for x, y in q]), fill=col)
+        s.flat([(x + by[0], y + by[1]) for x, y in q], col)
+
+    def flat(s, pts, col):
+        q = s._px(pts)
+        s.d.polygon(q, fill=col)
+        if s.dc:
+            s.dc.polygon(q, fill=255)
 
     def pen(s, pts, w=None, col=None, press=EVEN, dry=0.0, rough=.07, tines=0, wob=1.0, tail=.6):
         """One stroke of the game's own brush. It is made on a scrap of its own, so what the dry hairs leave open shows what is there."""
@@ -97,7 +105,10 @@ class Sheet:
         p = Page(pw, ph, int(s.rng.integers(1 << 30)))
         long = sum(math.hypot(x[i + 1] - x[i], y[i + 1] - y[i]) for i in range(len(x) - 1))
         p.stroke([(a - x0, b - y0) for a, b in pts], w, INK, press=press, rough=rough, dry=dry, tines=tines, tail=tail, n=int(min(420, max(40, long / 3.0))))
-        s.im.paste(col or s.ink, (int((x0 - s.box[0]) * SS), int((y0 - s.box[1]) * SS)), p.im.getchannel(0))
+        at = (int((x0 - s.box[0]) * SS), int((y0 - s.box[1]) * SS))
+        s.im.paste(col or s.ink, at, p.im.getchannel(0))
+        if s.cov:
+            s.cov.paste(255, at, p.im.getchannel(0))
 
     def _bow(s, pts, amp):
         a, b = np.array(pts[0]), np.array(pts[1])
@@ -146,7 +157,7 @@ class Sheet:
         ring = c[i0:i0 + k]
         if col is not None:
             o = by if by is not None else (w * .25, w * .3)
-            s.d.polygon(s._px([(x + o[0], y + o[1]) for x, y in ring]), fill=col)
+            s.flat([(x + o[0], y + o[1]) for x, y in ring], col)
         i = int(start * k)
         m = int(k * (1.03 - gap))
         way = np.array([ring[(i + j) % k] for j in range(m)])[::max(1, k // 60)]
@@ -157,4 +168,11 @@ class Sheet:
             s.pen(way, w, ink, press, wob=0)
 
     def done(s, k):
-        return s.im.resize((round(s.w * k), round(s.h * k)), Image.LANCZOS)
+        to = (round(s.w * k), round(s.h * k))
+        im = s.im.resize(to, Image.BOX)
+        if s.cov is None:
+            return im
+        # the glass: what the white behind it added to a half covered px is taken out again
+        a = np.asarray(s.cov.resize(to, Image.BOX), float)[:, :, None] / 255
+        c = (np.asarray(im, float) - 255 * (1 - a)) / np.maximum(a, 1e-3)
+        return Image.fromarray(np.dstack([np.clip(np.where(a > 0, c, 255), 0, 255), a * 255]).round().astype(np.uint8), "RGBA")

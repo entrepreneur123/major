@@ -191,7 +191,7 @@ def awning(s, V, R):
         d = 44 / ((zs[i] + zs[i + 1]) / 2)
         m = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + d)
         lip = [a, (a[0] * .76 + m[0] * .24, a[1] * .36 + m[1] * .64), m, (b[0] * .76 + m[0] * .24, b[1] * .36 + m[1] * .64), b]
-        s.d.polygon(s._px([tuple(p) for p in curve(lip, 40)]), fill=c)
+        s.flat([tuple(p) for p in curve(lip, 40)], c)
         s.pen(lip, 5.6, press=EVEN, wob=0)
         if i:
             s.pen([top(zs[i]), a], 4.4)
@@ -370,9 +370,9 @@ def zoo(seed=23):
     clip = Image.new("L", s.im.size, 0)
     ImageDraw.Draw(clip).polygon(s._px(hole), fill=255)
     was = s.im.copy()
-    s.d.polygon(s._px(hole), fill=STONE_D)
-    s.d.polygon(s._px(back), fill=SKY2)
-    s.d.polygon(s._px([(100, -60), (100, -132), (190, -146), (250, -138), (330, -152), (420, -140), (420, -60)]), fill=GRASS)
+    s.flat(hole, STONE_D)
+    s.flat(back, SKY2)
+    s.flat([(100, -60), (100, -132), (190, -146), (250, -138), (330, -152), (420, -140), (420, -60)], GRASS)
     s.pen(back[::5], 5, press=[(0, 1), (1, 1)], wob=0)
     s.im = Image.composite(s.im, was, clip)
     s.d = ImageDraw.Draw(s.im)
@@ -576,4 +576,187 @@ def links(s, a, b):
             s.soft(r, None, 4.4, G_LOCK, press=[(0, 1), (1, 1)])
 
 
+# --- the same places under a fight -------------------------------------------------------------------------
+# Only their rim, and so pale that nothing which matters loses by it (../../src/test/arena_check.gd measures it):
+#   top    what stands at the far end, its foot on y = 0: nobody's feet get higher than that (world px, x from the middle)
+#   side   the foot of the walls left and right, x from the edge of the screen inward. Feet stay 26 px off the edge, so it is
+#          never wider than 22, and it is a kerb, not a wall: one does stand right beside it
+#   mark   a thing that lies on the floor in the two lower corners
+
+TOP = (-460, -330, 460, 8)
+SIDE = (-20, 0, 36, 1260)
+MARK = (-110, -80, 110, 80)
+
+
+def pale(line, fill, seed, box):
+    s = Sheet(box, seed)
+    s.ink, s.lw = line, 4.2
+    return s, fill, mix(fill, line, .45)
+
+
+def alley_top():
+    s, a, b = pale((243, 233, 220), (252, 247, 239), 5, TOP)
+    # the stairs in the middle, and the hill they lead to
+    for x, y, w, h in ((-96, -196, 92, 80), (2, -214, 96, 98), (98, -190, 90, 74)):
+        s.block([(x - w / 2, y + h), (x - w / 2, y), (x + w / 2, y - 2), (x + w / 2, y + h)], None, 3.2, skip=(3,))
+        s.block([(x - w / 2 - 8, y + 2), (x - w * .2, y - 24), (x + w * .22, y - 25), (x + w / 2 + 8, y + 1)], a, 3.2)
+        s.block([(x - 10, y + 44), (x - 10, y + 24), (x + 10, y + 23), (x + 10, y + 43)], a, 3.0)
+    for i in range(8):
+        y, k = -14.5 * i, 78 - 2.6 * i
+        s.tint([(-k, y), (-k, y - 7), (k, y - 7), (k, y)], a)
+        s.pen([(-k, y - 7), (k, y - 7)], 3.2, press=SIDES[i % 4])
+    s.side((-80, 0), (-59, -112), 4)
+    s.side((80, 0), (59, -112), 4)
+    # left: the garden wall and its gate
+    s.soft([(-460, -96), (-440, -140), (-404, -134), (-372, -160), (-330, -136), (-300, -146), (-268, -112), (-262, -92)], a, 4.2)
+    s.block([(-520, 0), (-520, -92), (-98, -94), (-98, 0)], a, 4.6, skip=(0,))
+    s.block([(-530, -90), (-530, -104), (-92, -106), (-90, -92)], (255, 255, 255), 4)
+    for x0, x1, y in ((-288, -252, -56), (-300, -262, -40), (-138, -108, -62), (-440, -400, -50), (-424, -384, -34)):
+        s.pen([(x0, y), (x1, y)], 3)
+        s.pen([(x0, y - 16), (x1, y - 16)], 3)
+        s.pen([(x0 + 8, y), (x0 + 8, y - 16)], 3)
+        s.pen([(x1 - 6, y), (x1 - 6, y - 16)], 3)
+    s.block([(-232, 0), (-232, -126), (-154, -126), (-154, 0)], (255, 255, 255), 4.6)
+    s.pen([(-193, 0), (-193, -124)], 4)
+    for x in (-224, -186):
+        for y in (-12, -68):
+            s.block([(x, y), (x, y - 46), (x + 24, y - 46), (x + 24, y)], b if y < -20 else a, 3.2)
+    # the pole
+    s.block([(-126, 2), (-124, -330), (-112, -330), (-110, 2)], (255, 255, 255), 4)
+    # right: the shop
+    s.block([(100, 0), (100, -340), (560, -340), (560, 0)], (255, 255, 255), 4.6, skip=(2,))
+    s.block([(134, 0), (134, -96), (322, -96), (322, 0)], a, 4.2)
+    for i, y in enumerate((-13, -26, -39, -52, -65)):
+        s.pen([(135, y), (321, y - 1)], 3.2, press=SIDES[i % 4])
+    s.block([(346, 0), (346, -92), (398, -92), (398, 0)], b, 4)
+    n = 9
+    for i in range(n):
+        x0, x1 = 118 + i * 25, 143 + i * 25
+        lip = [(x0, -78), (x0 + 5, -68), (x0 + 12.5, -65), (x1 - 5, -68), (x1, -78)]
+        q = [(x0 + (230 - x0) * .08, -116), (x1 + (230 - x1) * .08, -116)]
+        s.flat([q[0]] + [tuple(p) for p in curve(lip, 30)] + [q[1]], b if i % 2 else (255, 255, 255))
+        s.pen(lip, 3.6, wob=0)
+        s.pen([q[0], (x0, -78)], 3.2)
+    s.side((343, -78), (334, -116), 3.6)
+    s.side((126, -116), (336, -116), 4.2)
+    s.block([(120, -126), (120, -164), (342, -166), (342, -126)], a, 4.2)
+    s.pen([(-560, -1), (-80, 0)], 5, press=SIDES[2])
+    s.pen([(80, 0), (560, -1)], 5, press=SIDES[0])
+    return s
+
+
+def alley_side(right):
+    s, a, b = pale((243, 233, 220), (252, 247, 239), 8 + right, SIDE)
+    # a gutter of long stones; on the right the shop's awning hangs into the picture first
+    y0 = 300 if right else -20
+    y = y0
+    s.tint([(-30, y0), (15, y0), (15, 1300), (-30, 1300)], a)
+    s.pen([(15, y0), (14, 500), (16, 800), (15, 1290)], 4, press=[(0, 1), (.3, .8), (.7, 1.1), (1, 1)], wob=0)
+    while y < 1290:
+        y += float(s.rng.uniform(96, 150))
+        s.pen([(-24, y), (15, y + 1)], 3.6)
+    if right:
+        for i in range(9):
+            y = 12 + i * 30
+            lip = [(6, y), (15, y + 5), (19, y + 15), (15, y + 25), (6, y + 30)]
+            s.flat([(-30, y)] + [tuple(p) for p in curve(lip, 30)] + [(-30, y + 30)], b if i % 2 else (255, 255, 255))
+            s.pen(lip, 3.8, wob=0)
+            s.pen([(-30, y), (6, y)], 3.4)
+        s.pen([(-30, 282), (6, 282)], 3.4)
+    return s
+
+
+def alley_mark(right):
+    s, a, b = pale((243, 233, 220), (252, 247, 239), 14 + right, MARK)
+    if right:
+        s.pen([(-96, 20), (-40, 4), (0, 14), (70, -8)], 5, press=QUICK)
+        s.pen([(-40, 4), (-18, -14)], 3.6, press=QUICK)
+        return s
+    ring = lambda k: [(math.cos(t) * 74 * k, math.sin(t) * 33 * k) for t in np.linspace(0, TAU, 14, endpoint=False)]
+    s.soft(ring(1), a, 4.6)
+    s.soft(ring(.82), (255, 255, 255), 3.6)
+    for k in (-.45, 0, .45):
+        l = math.sqrt(.62 - k * k)
+        s.pen([(-74 * l, 33 * k * 1.4), (74 * l, 33 * k * 1.4)], 3.4)
+    s.pen([(0, -24), (1, 24)], 3.4)
+    return s
+
+
+def zoo_top():
+    s, a, b = pale((222, 240, 218), (243, 250, 240), 6, TOP)
+    # the wood, the gate in front of it
+    s.soft([(-150, -60), (-166, -190), (-120, -228), (-70, -206), (-30, -250), (40, -252), (76, -210), (130, -226), (170, -180), (150, -60)], a, 3.6, press=EVEN)
+    s.block([(-66, 0), (-66, -120), (66, -120), (66, 0)], (255, 255, 255), 0, skip=(0, 1, 2, 3))
+    for x in (-74, 74):
+        s.block([(x - 11, 0), (x - 10, -128), (x + 10, -128), (x + 11, 0)], a, 4)
+    arc = lambda r, n=9: [(math.cos(t) * r, -118 + math.sin(t) * r * .92) for t in np.linspace(math.pi * 1.04, math.pi * 1.96, n)]
+    top, low = [tuple(p) for p in curve(arc(90), 40)], [tuple(p) for p in curve(arc(56), 40)]
+    s.flat(top + low[::-1], b)
+    s.pen(top[::4] + [top[-1]], 4, press=SIDES[0], wob=0)
+    s.pen(low[::4] + [low[-1]], 4, press=SIDES[2], wob=0)
+    for x, d in ((-62, 1), (62, -1)):
+        q = [(x, -4), (x, -96), (x + d * 48, -88), (x + d * 48, -4)]
+        for i in range(4):
+            s.side(q[i], q[(i + 1) % 4], 3.6)
+        for u in (.33, .66):
+            s.pen([(x + d * 48 * u, -4), (x + d * 48 * u, -94 + 8 * u)], 3)
+    # left: the cage
+    s.tint([(-560, -14), (-560, -120), (-106, -120), (-106, -14)], a, 0)
+    for x in range(-446, -100, 24):
+        if -286 < x < -214:
+            continue
+        s.pen([(x, -14), (x, -120)], 4.6)
+    for x, bow in ((-276, -20), (-262, -26), (-226, 26), (-212, 18)):
+        s.pen([(x, -14), (x + bow * .8, -50), (x + bow, -74), (x + bow * .5, -102), (x, -120)], 4.6, wob=0)
+    s.block([(-560, 0), (-560, -15), (-100, -15), (-100, 0)], (255, 255, 255), 4)
+    s.block([(-570, -118), (-570, -138), (-94, -140), (-96, -119)], b, 4.4)
+    # right: the elephant house
+    s.soft([(300, -130), (276, -190), (320, -232), (372, -214), (410, -254), (480, -240), (520, -130)], a, 4)
+    s.block([(100, 0), (100, -126), (560, -128), (560, 0)], a, 4.6, skip=(2,))
+    s.block([(92, -124), (92, -140), (560, -142), (560, -126)], (255, 255, 255), 4, skip=(2,))
+    hole = [tuple(p) for p in curve([(228 + x * .68, 1 + y * .68) for x, y in ELEPHANT], 220)]
+    s.flat(hole, (255, 255, 255))
+    s.pen(hole[::3], 5, press=[(0, 1), (.3, .8), (.7, 1.1), (1, 1)], wob=0)
+    for x0, x1, y in ((332, 376, -70), (350, 396, -52)):
+        s.pen([(x0, y), (x1, y)], 3)
+        s.pen([(x0, y - 18), (x1, y - 18)], 3)
+        s.pen([(x0 + 9, y), (x0 + 9, y - 18)], 3)
+        s.pen([(x1 - 8, y), (x1 - 8, y - 18)], 3)
+    s.pen([(-560, -1), (-84, 0)], 5, press=SIDES[2])
+    s.pen([(84, 0), (560, -1)], 5, press=SIDES[0])
+    return s
+
+
+def zoo_side(right):
+    s, a, b = pale((222, 240, 218), (243, 250, 240), 30 + right, SIDE)
+    # a strip of grass; what is left of a fence stands in it on the right
+    edge = [(-30, -30)]
+    y = -30.0
+    while y < 1290:
+        edge.append((float(s.rng.uniform(9, 17)), y))
+        y += float(s.rng.uniform(56, 92))
+    edge += [(14, 1300), (-30, 1300)]
+    s.flat([(-30, -30)] + [tuple(p) for p in curve(edge[1:-1], 300)] + [(-30, 1300)], a)
+    s.pen(edge[1:-1], 4, press=[(0, 1), (.3, .8), (.7, 1.1), (1, 1)], wob=0)
+    for y in (120, 330, 560, 700, 960, 1130):
+        y += float(s.rng.uniform(-30, 30))
+        for dy, l in ((-9, 13), (0, 19), (9, 14)):
+            s.pen([(1, y + dy), (l, y + dy * 1.5)], 6, s.ink, [(0, 1), (.4, .8), (1, .1)], wob=.3)
+    return s
+
+
+def zoo_mark(right):
+    s, a, b = pale((222, 240, 218), (243, 250, 240), 40 + right, MARK)
+    ink = (240, 238, 222)
+    pts = ((-64, 40, -.5), (-6, 34, -.5), (28, -6, -.6), (78, -26, -.6)) if not right else ((-70, -16, .4), (-22, -26, .4), (14, 14, .5), (66, 14, .5))
+    for x, y, t in pts:
+        ca, sa = math.cos(t), math.sin(t)
+        at = lambda u, v: (x + u * ca - v * sa, y + (u * sa + v * ca) * .7)
+        s.soft([at(-13, 0), at(-9, -12), at(4, -13), at(11, -5), at(11, 5), at(4, 13), at(-9, 12)], ink, 0)
+        for u, v in ((11, -17), (20, -6), (20, 6), (11, 17)):
+            s.soft([at(u - 5, v), at(u, v - 4), at(u + 5, v), at(u, v + 4)], ink, 0)
+    return s
+
+
+GROUNDS = {1: (alley_top, alley_side, alley_mark), 2: (zoo_top, zoo_side, zoo_mark)}
 HOMES = {1: alley, 2: zoo, 0: shut}
