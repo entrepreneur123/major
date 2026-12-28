@@ -13,6 +13,7 @@ var before_put := Callable()                 # called once, just before a save i
 var board: Array = []                        # the rows of the ranking (rank)
 var around: Array = []
 var own: Dictionary = {}                     # ... and his own
+var reported: Array[String] = []             # nicknames somebody has reported
 var doubts: bool = false                     # it does not believe the runs that are sent: kept, and not shown
 var _n: int = 0
 
@@ -103,6 +104,9 @@ func _answer(method: String, path: String, body: String, token: String) -> Array
 		"DELETE /v1/account":
 			accts.erase(a.id)
 			return [200, {"ok": true}]
+		"POST /v1/report":
+			reported.append(b.name)
+			return [200, {"ok": true}]
 		"PUT /v1/name":
 			for id: String in accts:
 				if id != a.id and accts[id].name == b.name:
@@ -110,7 +114,7 @@ func _answer(method: String, path: String, body: String, token: String) -> Array
 			if a.login == "" and a.name == "" and b.get("of14") != true:
 				return [400, {"error": "age"}]
 			a.name = b.name
-			return [200, {"login": a.login, "name": a.name, "name_next": _now() + 604800.0}]
+			return [200, {"login": a.login, "name": a.name, "name_next": _now() + 604800.0, "name_hid": false}]
 		"GET /v1/save":
 			if a.rev > 0 and path.get_slice("have=", 1) == str(a.rev):
 				return [200, {"rev": a.rev, "same": true}]

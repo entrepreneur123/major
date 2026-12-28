@@ -5,7 +5,7 @@ extends UiScreen
 ##     [1][2][3][4][5][6][7][8]                       the lands there are
 ##     ( 전체 )( 이번 주 )                  4일 남음    ... of this week
 ##      1  [fig] 가나다라              스테이지 50 완료    the first hundred: place, the job as he fights, nickname and job, how far,
-##               사슬꾼                      31:20     how long. A tap on nothing: the list is dragged
+##               사슬꾼                      31:20     how long. The list is dragged; a tap on a row: report its nickname (Net.report)
 ##      2  ...
 ##               ···                                  whoever is further down sees himself and his neighbours after them
 ##     ╭──────────────────────────────────────────╮
@@ -41,6 +41,8 @@ const TEXT := {
 const UNSHOWN := "확인할 수 없는 게임은 랭킹에 올리지 않았습니다."
 const REVIVED := "부활"
 const UNSEEN := "오프라인"
+const HID := "가린 닉네임"               # one he has reported, or enough others have
+const REPORT := "닉네임을 누르면 신고할 수 있습니다."
 const MEANS := {REVIVED: "부활: 한 번 되살아난 게임", UNSEEN: "오프라인: 걸린 시간을 확인하지 못한 게임"}
 
 var _land: int = 1
@@ -218,7 +220,7 @@ func layout() -> void:
 		_b_again.rect = Rect2(x + (w - 260.0) * 0.5, _list.get_center().y + 60.0, 260.0, BTN)
 
 
-## The marks that are to be read in the list or in his own row, and what they mean.
+## The marks that are to be read in the list or in his own row, and what they mean; and what a tap on somebody else's does.
 func _meanings(w: float) -> PackedStringArray:
 	var out := PackedStringArray()
 	for r: Dictionary in _rows + [_own]:
@@ -226,7 +228,10 @@ func _meanings(w: float) -> PackedStringArray:
 			var s: String = MEANS.get(m, "%s: 스테이지 %s 시작한 게임" % [m, m])
 			if s not in out:
 				out.append(s)
-	return UiKit.lines_of(" · ".join(out), UiKit.T_CAP, w, false, 0) if not out.is_empty() else out
+	var lines := UiKit.lines_of(" · ".join(out), UiKit.T_CAP, w, false, 0) if not out.is_empty() else out
+	if _rows.any(func(r: Dictionary) -> bool: return r.has("place") and not r.me):
+		lines.append(REPORT)
+	return lines
 
 
 static func _marks_of(r: Dictionary) -> PackedStringArray:
@@ -261,7 +266,8 @@ func _measure(r: Dictionary, w: float) -> void:
 	r["time_word"] = _time(r.secs)
 	r["low"] = " · ".join(_marks_of(r) + PackedStringArray([r.time_word]))
 	r["job_word"] = JobDB.name_of(r.job) if r.job != &"" else ""
-	r["who"] = r.name if r.name != "" else ("닉네임을 정하면 올라갑니다 ›" if r == _own else "이름 없음")
+	r["hid"] = r.name == "" or (not r.me and r.name in Net.hidden)
+	r["who"] = r.name if not r.hid else HID if not r.me else "가려짐, 새로 정하기 ›" if r.listed and r == _own else HID if r.listed else "닉네임을 정하면 올라갑니다 ›"
 	var x := _place_w + PIC + 30.0
 	r["fs"] = UiKit.fit(r.who, FS, w - x - UiKit.tw(r.far_word, FS, false) - 20.0, false, 20)
 
@@ -289,7 +295,9 @@ func _moved() -> void:
 func touch(index: int, pos: Vector2, pressed: bool) -> void:
 	_touch = index
 	if _sheet.holds(index) and not pressed:
-		_sheet.let_go(pos)
+		var down := _sheet.let_go(pos)
+		if down >= 0.0:
+			_tap_row(down)
 		return
 	super.touch(index, pos, pressed)
 
@@ -297,6 +305,31 @@ func touch(index: int, pos: Vector2, pressed: bool) -> void:
 func tapped(pos: Vector2) -> void:
 	if _state == &"rows":
 		_sheet.grab(_touch, pos)
+
+
+## A tap `down` px down the list: is it somebody else's row, he can report that nickname, or see one again that he had hidden.
+func _tap_row(down: float) -> void:
+	for r in _rows:
+		if down < r.y or down >= r.y + ROW or not r.has("place") or r.me or r.name == "":
+			continue
+		var name: String = r.name
+		if r.hid:
+			BuySheet.open(ui, {"title": HID, "yes": "다시 보기", "no": "닫기", "lines": ["신고해서 이 휴대폰에서 가린 닉네임입니다. 신고는 그대로 남습니다."]}, func(yes: bool) -> void:
+				if yes:
+					Net.hide(name, false)
+					_fresh())
+		else:
+			BuySheet.open(ui, {"title": name, "yes": "신고하고 가리기", "no": "닫기", "lines": ["욕설, 음란한 말, 차별하거나 괴롭히는 말, 남을 사칭하는 닉네임인가요?",
+					"신고하면 이 휴대폰에서 바로 가려집니다. 여러 사람이 신고하면 모두에게 가려집니다."]}, func(yes: bool) -> void:
+				if yes:
+					Net.report(name, _reported)
+					_fresh())
+		return
+
+
+func _reported(res: Dictionary) -> void:
+	_note = "신고했습니다." if res.ok else "연결이 안 되어 신고하지 못했습니다. 이 휴대폰에서는 가렸습니다."
+	_fresh()
 
 
 func drag(index: int, pos: Vector2) -> void:
@@ -412,7 +445,7 @@ func _draw_row(ci: CanvasItem, r: Dictionary, at: Vector2, w: float) -> void:
 		TallyRows.strike(ci, pic, r.job, false)
 	x += _place_w + PIC + 30.0
 	var up := mid - 32.0
-	UiKit.text(ci, x, up + (FS - r.fs) * 0.5, r.who, r.fs, UiKit.INK if r.name != "" or r == _own else UiKit.GREY, false)
+	UiKit.text(ci, x, up + (FS - r.fs) * 0.5, r.who, r.fs, UiKit.INK if not r.hid or r == _own else UiKit.GREY, false)
 	UiKit.text(ci, x, up + 38.0, r.job_word, UiKit.T_CAP, UiKit.GREY, false)
 	UiKit.text(ci, at.x + w, up, r.far_word, FS, UiKit.INK, false, UiKit.R)
 	UiKit.text(ci, at.x + w, up + 38.0, r.low, UiKit.T_CAP, UiKit.GREY, false, UiKit.R)

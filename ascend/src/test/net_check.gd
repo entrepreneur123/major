@@ -73,7 +73,7 @@ func _yes(id: String, what: String, good: bool) -> void:
 
 # --- phones ----------------------------------------------------------------------------------------------------------
 
-const NET := ["id", "login", "nick", "nick_next", "out", "old", "synced_at", "_token", "erasing", "unshown", "_line", "_known", "_base", "_words", "_rev", "_fails", "_calm"]
+const NET := ["id", "login", "nick", "nick_next", "nick_hid", "out", "old", "synced_at", "_token", "erasing", "unshown", "_line", "_known", "_base", "_words", "_rev", "_fails", "_calm"]
 
 
 ## This process is phone `name` from now on (a new one, the first time).
@@ -662,6 +662,8 @@ func _erase() -> void:
 	var nick := "검사" + Acct.new_id().left(6).replace("a", "4").replace("b", "8").replace("c", "9").replace("d", "2").replace("e", "3").replace("f", "7")
 	var r := await _call(func(done: Callable) -> void: Net.rename(nick, done))
 	_yes("erase", "a nickname", r.ok and Net.nick == nick and Net.nick_next > Cal.now() + 6 * 86400)
+	r = await _call(func(done: Callable) -> void: Net.report("아무도아님", done))
+	_yes("erase", "a nickname is reported: the server takes it, and it is hidden here", r.ok and "아무도아님" in Net.hidden)
 	r = await _call(Net.erase)
 	_yes("erase", "deleted: the phone is new", r.ok and Net.id == "" and Net._token == "" and Acct.coins() == 0)
 	_say("erase", "the server knows nobody with that token", 401, int((await Net._ask("GET", "/v1/account", "", token)).code))

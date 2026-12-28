@@ -8,6 +8,7 @@ import { answer, type Env, now, preflight, Refused, text } from "./http";
 import { address, flood } from "./limits";
 import { page } from "./page";
 import { forget, rank, run, score } from "./rank";
+import { report } from "./report";
 import { weekOf } from "./rules";
 import { read, write } from "./save";
 
@@ -51,6 +52,8 @@ async function route(req: Request, env: Env, ctx: ExecutionContext): Promise<Res
 			return score(req, env, await his());
 		case "GET /v1/rank":
 			return rank(req, env, await maybe(req, env, ctx));
+		case "POST /v1/report":
+			return report(req, env, await his());
 		case "GET /health":
 			await env.DB.prepare("SELECT 1").first();
 			return answer({ ok: true });
@@ -88,6 +91,7 @@ export async function clean(env: Env, t: number): Promise<void> {
 		gone("DELETE FROM scores WHERE at < ?", t - 90 * DAY),
 		gone("DELETE FROM best WHERE span > 0 AND span < ?", weekOf(t) - 8),
 		gone("DELETE FROM hits WHERE until < ?", t),
+		gone("DELETE FROM reports WHERE at < ?", t - 180 * DAY),
 		gone("DELETE FROM salts WHERE day < ?", Math.floor(t / DAY) - 1),
 		gone("DELETE FROM tokens WHERE seen < ?", t - 400 * DAY),
 		// guests nobody can reach any more, and those that looked in once and never got anywhere

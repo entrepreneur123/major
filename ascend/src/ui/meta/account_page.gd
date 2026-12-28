@@ -33,12 +33,14 @@ const TITLE := {&"home": "계정", &"make": "ID 만들기", &"login": "로그인
 	&"choose": "기록 고르기", &"sure": "기록 고르기", &"logout": "로그아웃", &"erase": "계정 삭제", &"erase2": "정말 삭제할까요?"}
 ## The fields of a view, and the button under them.
 const FORM := {&"make": [&"id", &"pw"], &"login": [&"id", &"pw"], &"recover": [&"id", &"code", &"pw"], &"name": [&"nick"], &"renew": [&"pw"], &"repass": [&"pw", &"new"]}
-const DO := {&"make": "만들기", &"login": "로그인", &"recover": "비밀번호 바꾸고 로그인", &"name": "정하기", &"renew": "새 코드 받기", &"repass": "바꾸기"}
+const DO := {&"make": "만들기", &"login": "로그인", &"recover": "비밀번호 바꾸고 로그인", &"name": "규칙에 동의하고 정하기", &"renew": "새 코드 받기", &"repass": "바꾸기"}
 const SAY := {
 	&"make": "이메일이나 전화번호는 묻지 않습니다. 비밀번호를 잊었을 때 쓸 복구 코드를 바로 다음에 보여 드립니다.",
 	&"login": "",
 	&"recover": "ID를 만들 때 받은 복구 코드를 넣고 새 비밀번호를 정합니다. 다른 휴대폰에서는 로그아웃됩니다.",
 	&"name": "랭킹에 이 이름으로 나옵니다. 한 주에 한 번 바꿀 수 있습니다.",
+	&"name_rules": "닉네임 규칙: 욕설, 음란한 말, 차별하거나 괴롭히는 말, 남을 사칭하는 닉네임은 쓸 수 없습니다. 여러 사람이 신고한 닉네임은 랭킹에서 가려지고, 계속 어기면 랭킹에서 빠집니다.",
+	&"name_hid": "여러 사람이 신고해서 지금 닉네임이 랭킹에서 가려졌습니다. 다른 닉네임을 정하면 다시 나옵니다. 기록은 그대로입니다.",
 	&"repass": "다른 휴대폰에서는 로그아웃됩니다. 복구 코드도 새것으로 바뀌어 바로 다음에 보여 드립니다.",
 	&"renew": "지금 쓰는 비밀번호를 넣으면 새 복구 코드를 드립니다. 전에 받은 코드는 못 쓰게 됩니다.",
 	&"logout": "기록을 서버에 저장한 뒤 이 휴대폰에서는 지웁니다. 같은 ID로 로그인하면 모두 돌아옵니다.",
@@ -210,7 +212,7 @@ func _open_form() -> void:
 		_fields[id].edit.secret = true
 	_b[&"see"].set_label("보기")
 	if _view == &"name":
-		_fields[&"nick"].edit.text = Net.nick
+		_fields[&"nick"].edit.text = "" if Net.nick_hid else Net.nick
 	var first: Field = _fields[FORM[_view][0]]
 	if first.words() != "" and FORM[_view].size() > 1:
 		first = _fields[FORM[_view][1]]   # (from 로그인 to 비밀번호 찾기 the ID comes along)
@@ -330,7 +332,7 @@ func _lay_home(y: float) -> void:
 			rows.append_array([&"repass", &"renew", &"logout"])
 		if not Net.out:
 			rows.append(&"erase")
-		_b[&"name"].set_value("%s ›" % (Net.nick if Net.nick != "" else "정하지 않음"), Net.nick == "")
+		_b[&"name"].set_value("%s ›" % ("가려졌습니다" if Net.nick_hid else Net.nick if Net.nick != "" else "정하지 않음"), Net.nick == "")
 		_b[&"sync"].set_value((WAITING if _waits else _ago(Net.synced_at)) + " ›", _waits)
 		_b[&"sync"].enabled = not _waits
 		for id: StringName in [&"repass", &"renew", &"logout", &"erase"]:
@@ -368,6 +370,8 @@ func _lay_form(y: float) -> void:
 	var x := _col.x
 	var w := _col.y
 	var rest := _rest_of_name() if _view == &"name" else ""
+	if _view == &"name" and Net.nick_hid:
+		y = _say(y, SAY[&"name_hid"], UiKit.T_BODY, UiKit.INK) + 16.0
 	for id: StringName in FORM[_view]:
 		var f: Field = _fields[id]
 		f.shown = true
@@ -396,6 +400,8 @@ func _lay_form(y: float) -> void:
 		_show(&"lost", Rect2(x, y, w, 72.0)).enabled = not _waits
 	else:
 		y = _say(y, SAY[_view])
+	if _view == &"name":
+		y = _say(y + 10.0, SAY[&"name_rules"])
 	if _asks_age():
 		_say(y + 10.0, SAY[&"young"])
 
