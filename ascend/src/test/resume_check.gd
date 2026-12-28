@@ -63,7 +63,7 @@ const ALLOW: Array[Array] = [
 	["round\\.(round_show|_met|_phase_t|_save_t)([.#].*)?", "the show of the round's start; the next store", "012"],
 	["extra\\..*", "nodes that draw something: what they stand for is in the keeps, and is compared there", "012"],
 	["round\\.champ_ref", "(it is dead)", "012"],
-	["hero\\.vars\\.growth\\.(mods_n|fx_frame|fx_n)", "what its levels were worked out for, its last spark", "012"],
+	["hero\\.vars\\.growth\\.(mods_n|fx_frame|fx_n|cue_at)(\\..*)?", "what its levels were worked out for, its last sparks", "012"],
 	["hero\\.vars\\.aloft([.#].*)?", "(Player.aloft) what was in the air was given back", "012"],
 	["hero\\.vars\\.ls_stage|hero\\._ls_round", "life steal counts for this round alone: 0 healed is 0 healed", "012"],
 	["hero\\._ls_t", "the second his life steal is counted by begins anew a step sooner or later", "12"],

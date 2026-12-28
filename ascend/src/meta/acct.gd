@@ -14,6 +14,9 @@ extends Node
 ##   orders   {order: product}  purchases already handed out     |  sets that only grow. Merge: both together
 ##   done     {id: 1}        quests whose reward was taken for good  |
 ##   ended    {run: day}     runs that are over (the cloud must not bring one back)  /
+##   paid     {run: [stage, coins]}  how far a run that still goes on has been paid. The run lies in a file of its own: a phone that
+##            stops between the two writes brings it back before the stage it has just won, and that stage must not pay again (Quests.
+##            stage_won). Merge: the larger of each; gone once the run is over
 ##   stats    {what: {device: n}}  counters for good (quests)      Merge: the larger of each
 ##   best     {what: n}            the highest ever                Merge: the larger
 ##   day, week  {"n": which, "c": {what: n}, "got": {id: 1}}       this day's and this week's count. Merge: the later one, or both together
@@ -36,6 +39,7 @@ const GEM := &"gem"
 const CUR_NAME := {COIN: "코인", GEM: "보석"}
 const V := 1
 const ENDED_KEPT := 60                      # days a finished run is remembered
+const MOST := 1_000_000_000_000             # no number of the document is larger (a damaged one must not run over when they are added)
 
 var dev: String = ""
 var d: Dictionary = {}
@@ -53,6 +57,13 @@ func _ready() -> void:
 		d = _clean({})
 		give(COIN, 25000)
 		give(GEM, 3000)
+	if Save._no_io():
+		return
+	for n in range(1, Land.COUNT + 1):
+		raise_best("reach%d" % n, Save.reached(n))      # (what was reached before there was an account)
+	for n in range(1, Save.SLOTS + 1):
+		if run_ended(String(Save.slot_run(n).get("rid", ""))):
+			Save.drop_slot(n)
 
 
 ## A random name nobody else has (a run, a device).
@@ -98,6 +109,7 @@ func give(cur: StringName, n: int) -> void:
 
 
 ## Pay `n` and get what `effect` does, both on the disk in the same write. False (and nothing happens): he has not enough.
+## (No room on the phone: what he paid and what he got wait together for the next write. Neither is ever there without the other.)
 func buy(cur: StringName, n: int, effect: Callable) -> bool:
 	if n < 0 or have(cur) < n:
 		return false
@@ -145,7 +157,9 @@ static func _dict(v: Variant) -> Dictionary:
 
 
 static func _int(v: Variant) -> int:
-	return int(v) if v is int or v is float else 0
+	if v is float:
+		return int(clampf(v, -float(MOST), float(MOST))) if is_finite(v) else 0
+	return clampi(v, -MOST, MOST) if v is int else 0
 
 
 static func _flag(v: Variant) -> bool:
@@ -175,25 +189,43 @@ static func _span(v: Variant) -> Dictionary:
 	return {"n": maxi(0, _int(s.get("n", 0))), "c": _nums(s.get("c", {})), "got": _names(s.get("got", {}))}
 
 
+## {name: [a number, a number]}
+static func _pairs(v: Variant) -> Dictionary:
+	var out := {}
+	for k: Variant in _dict(v):
+		if (k is String or k is StringName) and v[k] is Array and (v[k] as Array).size() == 2:
+			out[String(k)] = [maxi(0, _int(v[k][0])), maxi(0, _int(v[k][1]))]
+	return out
+
+
+static func _larger(a: Dictionary, b: Dictionary) -> Dictionary:
+	var out := a.duplicate(true)
+	for k: String in b:
+		var q: Array = out.get(k, [0, 0])
+		out[k] = [maxi(int(b[k][0]), int(q[0])), maxi(int(b[k][1]), int(q[1]))]
+	return out
+
+
 ## Any dictionary as a whole document: what is missing or not what it should be has its first value.
 static func _clean(v: Variant) -> Dictionary:
 	var s := _dict(v)
 	var w := {}
 	for cur: String in [String(COIN), String(GEM)]:
-		w[cur] = {}
-		var by := _dict(_dict(s.get("w", {})).get(cur, {}))
-		for k: Variant in by:
-			if (k is String or k is StringName) and by[k] is Array and (by[k] as Array).size() == 2:
-				w[cur][String(k)] = [maxi(0, _int(by[k][0])), maxi(0, _int(by[k][1]))]
+		w[cur] = _pairs(_dict(s.get("w", {})).get(cur, {}))
 	var stats := {}
 	for k: Variant in _dict(s.get("stats", {})):
 		if k is String or k is StringName:
 			stats[String(k)] = _nums(s.stats[k])
 	var season := _dict(s.get("season", {}))
 	var moon := _dict(s.get("moon", {}))
+	var ended := _names(s.get("ended", {}))
+	var paid := _pairs(s.get("paid", {}))
+	for k: String in paid.keys():
+		if ended.has(k):
+			paid.erase(k)
 	return {
 		"v": V, "w": w, "chars": _names(s.get("chars", {})), "orders": _names(s.get("orders", {})), "done": _names(s.get("done", {})),
-		"ended": _names(s.get("ended", {})), "stats": stats, "best": _nums(s.get("best", {})),
+		"ended": ended, "paid": paid, "stats": stats, "best": _nums(s.get("best", {})),
 		"day": _span(s.get("day", {})), "week": _span(s.get("week", {})),
 		"season": {"n": maxi(0, _int(season.get("n", 0))), "xp": maxi(0, _int(season.get("xp", 0))), "paid": _flag(season.get("paid", false)), "got": _names(season.get("got", {}))},
 		"moon": {"until": maxi(0, _int(moon.get("until", 0))), "last": maxi(0, _int(moon.get("last", 0)))},
@@ -221,12 +253,12 @@ static func merged(x: Dictionary, y: Dictionary) -> Dictionary:
 	var b := _clean(y)
 	var out := a.duplicate(true)
 	for cur: String in b.w:
-		for k: String in b.w[cur]:
-			var p: Array = b.w[cur][k]
-			var q: Array = a.w[cur].get(k, [0, 0])
-			out.w[cur][k] = [maxi(int(p[0]), int(q[0])), maxi(int(p[1]), int(q[1]))]
+		out.w[cur] = _larger(a.w[cur], b.w[cur])
 	for key: String in ["chars", "orders", "done", "ended", "best"]:
 		out[key] = _both(a[key], b[key])
+	out.paid = _larger(a.paid, b.paid)
+	for k: String in out.ended:
+		out.paid.erase(k)
 	for k: String in b.stats:
 		out.stats[k] = _both(a.stats.get(k, {}), b.stats[k])
 	out.day = _spans(a.day, b.day)
@@ -261,6 +293,7 @@ func end_run(rid: String) -> void:
 		return
 	var day := Cal.today()
 	d.ended[rid] = day
+	d.paid.erase(rid)
 	for k: String in d.ended.keys():
 		if day - int(d.ended[k]) > ENDED_KEPT:
 			d.ended.erase(k)
@@ -269,3 +302,13 @@ func end_run(rid: String) -> void:
 
 func run_ended(rid: String) -> bool:
 	return rid != "" and d.ended.has(rid)
+
+
+## How far the run `rid` has been paid: [the last stage, the coins in all].
+func run_paid(rid: String) -> Array:
+	return d.paid.get(rid, [0, 0]) if rid != "" else [0, 0]
+
+
+func mark_paid(rid: String, stage: int, n: int) -> void:
+	if rid != "":
+		d.paid[rid] = [stage, int(run_paid(rid)[1]) + n]

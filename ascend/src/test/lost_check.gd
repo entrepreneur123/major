@@ -97,6 +97,8 @@ func _early(d: Dictionary) -> void:
 		if id == &"go":
 			_yes("... but paused, since he had put the phone away", G.world.paused and G.ui.screen != null and G.dir.phase != Director.Phase.IDLE)
 			G.ui.on_focus_gained()
+		else:
+			_yes("... beside the one that was kept: that is still there (places %s, this one is %d)" % [Save.saved(), Save.slot], Save.slot == 2 and int(Save.slot_run(1).get("stage", 0)) == 44 and FileAccess.file_exists(Save.RUN_PATH))
 
 
 ## The account is stored as if the app went to the background: does its file still know of old records?
@@ -115,6 +117,7 @@ func _before_lands(d: Dictionary) -> void:
 	d["fight"] = {"wave": 1}
 	var cf := ConfigFile.new()
 	cf.set_value("run", "data", d)
+	Save.use_slot(1)                              # (the one place the runs of those builds lie in)
 	cf.save(Save.RUN_PATH)
 	Save.news.assign([Save.BEST_GONE])
 	Save._load_run()
