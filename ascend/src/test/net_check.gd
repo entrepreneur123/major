@@ -15,7 +15,8 @@ extends Node
 ##   kicked    a token that no longer counts, for a guest and for an ID; the forgotten password
 ##   erase     everything is gone, on the server and here
 ##   bad       no connection, 500, half an answer, wrong kinds, somebody else's page: nothing is lost, and it is tried again later, ever more seldom
-##   quiet     no request while a run is on, but its ticket; none at all when `on` is false
+##   quiet     no request while a run is on, but its ticket; none at all when `on` is false; the answer to one that was on its way when the
+##             run began waits for the next page over the fight
 ##   fast      what a sync costs the phone
 
 const Fake := preload("res://src/test/net_fake.gd")
@@ -702,6 +703,16 @@ func _bad() -> void:
 		_yes("bad", "ranking, %s" % fault, (r.ok and r.rows.is_empty() and r.me.is_empty() and r.around.size() == 1) if fault == &"kinds" else not r.ok)
 		Net._ranks.clear()
 	_fake.faults.clear()
+	# no room on the disk for the token of a guest: none is asked for, or every start would leave one behind
+	_use("full")
+	var n: int = _fake.accts.size()
+	var at := Net.FILE + Save.TMP
+	DirAccess.make_dir_recursive_absolute(at)
+	FileAccess.open(at + "/x", FileAccess.WRITE).store_string("x")
+	_yes("bad", "no room for a guest's token: no guest", not await _sync() and not await _sync() and _fake.accts.size() == n and Net._token == "")
+	DirAccess.remove_absolute(at + "/x")
+	DirAccess.remove_absolute(at)
+	_yes("bad", "... room again: one", await _sync() and _fake.accts.size() == n + 1)
 
 
 func _quiet() -> void:
@@ -768,6 +779,32 @@ func _quiet() -> void:
 	while Net._clock() < until:
 		await get_tree().process_frame
 	_yes("quiet", "the home page offers another phone's run", G.ui.screen != null and "23" in String(G.ui.screen.get("_saved")))
+	# he presses 시작 while the app still asks what is new
+	_use("late")
+	G.ui.on_focus_gained()
+	Acct.give(Acct.COIN, 60)
+	await _sync()
+	var b: Dictionary = _fake.accts[Net.id]
+	b.doc.acct.orders["quiet_4"] = 1
+	b.rev += 1
+	var rev: int = Net._rev
+	_fake.log.clear()
+	_fake.frames = 30
+	Net._want(0.0, true)
+	while not Net.busy:
+		await get_tree().process_frame
+	G.ui.start_game()
+	while G.dir.phase != Director.Phase.FIGHT:
+		await get_tree().process_frame
+	for i in 90:
+		await get_tree().process_frame
+	_yes("quiet", "a sync begun before the run: its answer is there and waits (%s)" % [_fake.log], "GET /v1/save" in _fake.log and not "PUT /v1/save" in _fake.log and Net.busy and Net._rev == rev)
+	G.ui.open_pause()
+	_fake.frames = 1
+	for i in 60:
+		await get_tree().process_frame
+	_yes("quiet", "... until the fight rests", not Net.busy and Net._rev >= rev + 1 and Acct.d.orders.has("quiet_4"))
+	G.ui.go_title()
 	Net.set_process(false)
 	Save.drop_slot(1)
 
