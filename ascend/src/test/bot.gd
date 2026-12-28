@@ -1094,7 +1094,7 @@ func _decide(w: World, p: Player) -> void:
 	_out_dir = _t_dir.rotated(_aim_err) * _t_mag
 	_out_skill = _t_skill
 	_out_sub = _t_sub
-	if _aware.is_empty() and w.pools.is_empty():
+	if _aware.is_empty() and w.pools.is_empty() and not _thorns_about(w, p):
 		return
 	_safety(p)
 
@@ -1259,7 +1259,7 @@ func _eval(v: Vector2, w: float) -> float:
 			cost += _cost_proj(rec)
 	if not G.world.pools.is_empty():
 		cost += _cost_pools()
-	return cost
+	return cost + _cost_thorns()
 
 
 func _build_traj(v: Vector2, w: float) -> void:
@@ -1269,6 +1269,7 @@ func _build_traj(v: Vector2, w: float) -> void:
 	var y0 := a.position.y + Cfg.ARENA_PAD
 	var y1 := a.end.y - Cfg.ARENA_PAD
 	var root := maxf(0.0, _m_root - w)
+	var held := _held_up(v)
 	for k in TRAJ_N + 1:
 		var t := k * TRAJ_DT
 		var q := _m_p0
@@ -1276,6 +1277,8 @@ func _build_traj(v: Vector2, w: float) -> void:
 			q += _m_drift * minf(t / _m_drift_t, 1.0)
 		var tm := t - w
 		if tm > 0.0:
+			if tm > held.x:
+				tm = maxf(held.x, tm - held.y)
 			q += v * (minf(tm, root) * _m_root_mul + maxf(0.0, tm - root - ACC_LAG))
 		_traj[k] = Vector2(clampf(q.x, x0, x1), clampf(q.y, y0, y1))
 
@@ -1416,6 +1419,46 @@ func _cost_pools() -> float:
 			_e_depth += rr - _traj[last if last >= 0 else 0].distance_to(c)
 			cost += float(pool.amount) * minf(float(n) * TRAJ_DT / World.POOL_BITE, 2.0)
 	return cost
+
+
+## Bodies that hurt by touch (Enemy.thorn_r): each goes on as it goes now. Nobody needs a warning to see a glowing drum.
+const THORN_LOOK := 0.9
+
+func _thorns_about(w: World, p: Player) -> bool:
+	for e in w.enemies:
+		if e.thorny() and not e.dead and e.position.distance_to(p.position) < e.thorn_r + 300.0:
+			return true
+	return false
+
+
+func _cost_thorns() -> float:
+	var cost := 0.0
+	for e in G.world.enemies:
+		if not e.thorny() or e.dead:
+			continue
+		var c := e.thorn_spot()
+		var rr := e.thorn_r + Cfg.PLAYER_RADIUS * 0.5 + 5.0 + _m_pad
+		for k in range(0, int(THORN_LOOK / TRAJ_DT) + 1):
+			var ts := k * TRAJ_DT
+			var far := _traj[k].distance_to(c + e.thorn_v * ts)
+			if far <= rr and not _inv_at(ts):
+				_e_first = minf(_e_first, ts)
+				_e_depth += rr - far
+				cost += e.thorn_dmg if e.thorn_dmg > 0.0 else e.dmg
+				break
+	return cost
+
+
+## The first wall or web on a straight walk: after how many seconds he is at it, and how long it holds him up.
+func _held_up(v: Vector2) -> Vector2:
+	var out := Vector2(INF, 0.0)
+	for s in G.world.snags:
+		if s.kind == Snag.WET or not s.up():
+			continue
+		var t := s.meets(_m_p0, v)
+		if t < out.x:
+			out = Vector2(t, maxf(0.0, s.hold - s.leant) if s.kind == Snag.WALL else Snag.WEB_COST)
+	return out
 
 
 func _cost_ring(rec: Threat) -> float:
