@@ -76,7 +76,7 @@ static func load_of(stage: int) -> Array:
 ## Damage a second on `n` bodies that stand in front of him.
 func _stand(cards: Array, awake: bool, n: int, main: StringName) -> float:
 	fresh(cards, awake, main)
-	var r := minf(p.engage_reach() * 0.8, 150.0)
+	var r := _near()
 	for i in n:
 		post(HOME + Vector2(r, 0.0).rotated((float(i) - float(n - 1) * 0.5) * 0.42))
 	hold_hero = true
@@ -92,6 +92,14 @@ func _stand(cards: Array, awake: bool, n: int, main: StringName) -> float:
 	for h in hits:
 		sum += float(h.x)
 	return snappedf(sum * p.atk() / (G.t - t0), 0.1)
+
+
+## How far off the bodies stand: near enough for the shortest of his blows (he is held in place here and cannot step in), as far as a
+## job that throws or swings a chain stands anyway.
+func _near() -> float:
+	var c: Dictionary = p.job.get_script().get_script_constant_map()
+	var blows: Array = c.get("REACH", c.get("S_REACH", []))
+	return float(blows.min()) * 0.8 if not blows.is_empty() else minf(p.engage_reach() * 0.8, 150.0)
 
 
 func _fights(cards: Array, stage: int, main: StringName) -> Dictionary:
