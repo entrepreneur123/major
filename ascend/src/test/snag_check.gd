@@ -9,6 +9,7 @@ extends Node
 ##   law     Escape knows all of it: a wall takes ways out, a body that burns takes ways out, a ring with something coming down in it is refused
 ##   save    what stands there is there again, as far gone as it was
 ##   big     every one of them as a 두목 (1.5 times as big) and as a 강철 elite: it goes through its whole routine, and what burns of it grows with it
+##   still   who only stands there is hurt by each of them, and who sticks to one does not keep it from what it does
 ##   and each kind by its name: that it does what its text in the 도감 says, with the numbers that stand there
 
 const DT := 1.0 / 60.0
@@ -42,7 +43,7 @@ func _main() -> void:
 	var only := String(G.args.get("sc", ""))
 	for row: Array in [["wall", _wall], ["web", _web], ["wet", _wet], ["touch", _touch], ["law", _law], ["save", _save], ["drum", _drum],
 			["mop", _mop], ["copycat", _copycat], ["tape", _tape], ["porcupine", _porcupine], ["beaver", _beaver], ["spider", _spider], ["fox", _fox],
-			["big", _big]]:
+			["still", _still], ["big", _big]]:
 		if only != "" and not String(row[0]) in only.split(","):
 			continue
 		await _clean()
@@ -377,10 +378,29 @@ func _porcupine() -> void:
 			was[0] = e.state
 		_p.position = Vector2(cos(G.t) * 100.0, 120.0 + sin(G.t) * 100.0)
 	var t := await _until(func() -> bool: return e.state == &"flat", 14.0, count)
-	_yes("porcupine", "three goes (%d of them bursts), then it lies flat" % bursts[0], t < 14.0 and int(e.get("_n")) == 3 and bursts[0] >= 2)
+	_yes("porcupine", "three goes (%d of them bursts), then it lies flat" % bursts[0], t < 14.0 and int(e.get("_n")) == 3 and bursts[0] == 3)
 	_yes("porcupine", "and hurts nobody then", e.thorn_r <= 0.0)
 	t = await _until(func() -> bool: return e.state != &"flat", 4.0)
 	_yes("porcupine", "for %.2f s" % t, absf(t - 1.3) < 0.1)
+	# who stands right behind it is seen to have the time: he goes when it does not turn any more, World.GATE_REACT later, and is not touched
+	for from: float in [62.0, 75.0, 90.0, 150.0]:
+		await _clean()
+		e = _one(&"porcupine", Vector2(0.0, -20.0))
+		await _until(func() -> bool: return e.state == &"aim", 6.0)
+		_p.position = e.position + (e.get("_dir") as Vector2) * from
+		var since := [0.0, 0.0]              # (since it does not turn any more; how much of that before it went)
+		var hp := _p.hp
+		var step := func() -> void:
+			if float(e.get("_lock")) < 0.0:
+				return
+			since[0] += DT
+			since[1] += DT if e.state == &"aim" else 0.0
+			if since[0] > World.GATE_REACT:
+				_stick((e.get("_dir") as Vector2).orthogonal())
+		t = await _until(func() -> bool: return e.state == &"back", 6.0, step)
+		t += await _until(func() -> bool: return e.state != &"back", 2.0, step)
+		_yes("porcupine", "%.0f px behind it: it stands %.2f s before it goes, he steps aside and has nothing in him" % [from, since[1]], t < 6.0 and _p.hp >= hp)
+		_stick(Vector2.ZERO)
 
 
 func _beaver() -> void:
@@ -467,6 +487,34 @@ func _fox() -> void:
 				_p.position = spot
 				await _go(2.5)
 				_yes("fox", "dead before, its parcel does not go off", tele.cancelled and not tele.fired and _p.hp >= hp)
+
+
+## STANDING THERE IS NO WAY TO LIVE: whoever does not go is hurt by each of them before long; and who sticks to one (50 px beside it, wherever
+## it goes) does not keep it from doing what it does.
+const STILL_MOST := 16.0
+const CLING := 50.0
+
+func _still() -> void:
+	for kind: StringName in ROUTINE:
+		await _clean()
+		var e := _one(kind, Vector2(-60.0, -60.0))
+		var hit := [false]
+		var hp := [_p.hp]
+		var look := func() -> void:
+			hit[0] = hit[0] or _p.hp < hp[0]
+			hp[0] = _p.hp
+		var t := await _until(func() -> bool: return hit[0], STILL_MOST, look)
+		_yes("still", "%s: who stands there is hurt after %.1f s" % [kind, t], t < STILL_MOST)
+		await _clean()
+		e = _one(kind, Vector2(-60.0, -60.0))
+		var acts := [0]
+		var was := [e.state]
+		await _go(STILL_MOST, func() -> void:
+			if e.state != was[0]:
+				acts[0] += 1 if e.state in ROUTINE[kind] else 0
+				was[0] = e.state
+			_p.position = _p.position.move_toward(e.position + Vector2(CLING if e.position.x < 0.0 else -CLING, 0.0), Escape.WALK * DT))
+		_yes("still", "%s: who sticks to it does not stop it (%d times in %.0f s)" % [kind, acts[0], STILL_MOST], acts[0] >= 2)
 
 
 ## What each of them does, by its states: all of them have to come round.

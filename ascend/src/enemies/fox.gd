@@ -16,6 +16,7 @@ extends Enemy
 const RING := 250.0
 const FROM_R := 130.0            # it begins when he is no nearer than this ...
 const START_R := 370.0           # ... and no further away
+const CLOSE := 1.5               # s it waits for him to go away: then it does it under his nose, and against the wall if need be
 const FUSE := 2.2
 const LEFT := 1.0                # s he has to walk out: LATEST at least
 const LATEST := 0.92
@@ -52,7 +53,7 @@ func think(dt: float) -> void:
 			if world.player.dead:
 				return
 			var d := dist_to_player()
-			if G.t >= _cd_until and d > FROM_R and d < START_R and Cfg.ARENA.grow(-WALL).has_point(position) and not _another() and want_token():
+			if G.t >= _cd_until + (CLOSE if d <= FROM_R else 0.0) and d < START_R and (d <= FROM_R or Cfg.ARENA.grow(-WALL).has_point(position)) and not _another() and want_token():
 				_at = position
 				_oops = false
 				face_player()

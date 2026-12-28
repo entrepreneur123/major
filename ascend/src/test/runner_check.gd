@@ -341,12 +341,15 @@ func _strikes(kind: StringName, out: String, sec: float) -> Array:
 		if gone > 0.0:
 			var e := who if who != null else _w.nearest_enemy(home, 2000.0)
 			var off := -1.0 if e != null and e.position.y > home.y else 1.0
-			_p.position = Vector2(230.0 if e != null and e.position.x < 0.0 else -230.0, home.y + 330.0 * off)
+			_p.position = Mx.clamp_to_rect(Vector2(230.0 if e != null and e.position.x < 0.0 else -230.0, home.y + 330.0 * off), Cfg.ARENA, Cfg.ARENA_PAD)
 			if out == "beat":
 				_p.position = home + (_p.position - home).normalized() * STEP_OUT
 		_p.vel = Vector2.ZERO
 		_p.push = Vector2.ZERO
+		var put := _p.position
 		_run(true)
+		if _p.position.distance_to(put) > 60.0:      # (a fox has changed places with him: that is where he stands now)
+			home = _p.position
 		for t in _w.telegraphs:
 			if t.cancelled and not seen.has(t):
 				seen[t] = true
