@@ -77,20 +77,26 @@ async function deletePage(req: Request, env: Env): Promise<Response> {
 	return page("gone");
 }
 
-/** Every night: what nobody needs any more. (A run may be laid aside and gone on with for weeks, so its ticket is kept for 60 days.) */
+/**
+ * Every night: what nobody needs any more. (A run may be laid aside and gone on with for weeks, so its ticket is kept for 60 days. A
+ * guest's save can be opened on his own phone only, which has it too: he loses nothing but his place in the ranking.)
+ */
 export async function clean(env: Env, t: number): Promise<void> {
 	const gone = (sql: string, ...v: number[]) => env.DB.prepare(sql).bind(...v);
-	await env.DB.batch([
+	const r = await env.DB.batch([
 		gone("DELETE FROM runs WHERE at < ?", t - 60 * DAY),
 		gone("DELETE FROM scores WHERE at < ?", t - 90 * DAY),
 		gone("DELETE FROM best WHERE span > 0 AND span < ?", weekOf(t) - 8),
 		gone("DELETE FROM hits WHERE until < ?", t),
 		gone("DELETE FROM salts WHERE day < ?", Math.floor(t / DAY) - 1),
 		gone("DELETE FROM tokens WHERE seen < ?", t - 400 * DAY),
-		// guests nobody can reach any more, and phones that looked in once and never played
+		// guests nobody can reach any more, and those that looked in once and never got anywhere
 		gone("DELETE FROM accounts WHERE id IN (SELECT id FROM accounts WHERE login IS NULL AND seen < ? LIMIT 2000)", t - 400 * DAY),
-		gone("DELETE FROM accounts WHERE id IN (SELECT id FROM accounts a WHERE login IS NULL AND seen < ? AND NOT EXISTS (SELECT 1 FROM saves s WHERE s.acct = a.id) LIMIT 2000)", t - 30 * DAY),
+		gone("DELETE FROM accounts WHERE id IN (SELECT id FROM accounts WHERE login IS NULL AND seen < ? AND played = 0 LIMIT 2000)", t - 30 * DAY),
 	]);
+	const last = r[r.length - 1];
+	// (the one line a night that says how full it is: README, 하루에 얼마나)
+	console.log(JSON.stringify({ at: "clean", mb: Math.round((last?.meta.size_after ?? 0) / 1e5) / 10, of: Number(env.DB_MOST) / 1e6, guests: (r[r.length - 2]?.meta.changes ?? 0) + (last?.meta.changes ?? 0) }));
 }
 
 export default {

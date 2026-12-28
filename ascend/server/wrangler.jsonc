@@ -29,7 +29,11 @@
 	"triggers": { "crons": ["17 18 * * *"] },
 	"vars": {
 		// The versions of the game whose scores are shown (src/rules.ts). Raise VERSION_MIN when a balance change makes old records unfair.
-		"VERSION_MIN": "0.13.0",
-		"VERSION_MAX": "0.99.99"
+		"VERSION_MIN": "0.14.0",
+		"VERSION_MAX": "0.99.99",
+		// How many lands can be played (Land.last_made). A score from one beyond them is not shown: raise it together with the game.
+		"LANDS": "2",
+		// Bytes of the database after which nobody gets a new account any more (the free plan ends at 500 MB, the paid one at 10 GB).
+		"DB_MOST": "450000000"
 	}
 }

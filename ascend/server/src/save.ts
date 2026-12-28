@@ -1,12 +1,20 @@
 // The cloud save: one JSON document an account, which the server keeps and does not look into.
 //
+// An account without an ID costs nothing to make, so what it may lay down here is little: GUEST_MOST each, and GROWTH a day for all of
+// them at one address, or a script would have the whole database full in a week.
+//
 // Two phones may write at the same time. Who writes says which revision he has read; is that not the newest, nothing is written and he
 // gets the newest (409): the app puts both together (Acct.merged) and tries again.
 
 import { type Env, isDict, now, raw, Refused, text } from "./http";
 import type { Who } from "./account";
+import { address, take } from "./limits";
 
-export const MOST = 256 * 1024; // bytes of the document
+const DAY = 86400;
+export const MOST = 256 * 1024; //      bytes of the document
+export const GUEST_MOST = 96 * 1024; // ... of a guest's (cloud.gd sends no more than 90 KB; one with three runs in it has 16)
+const ROOM = 16 * 1024; //              what every guest has free,
+const GROWTH = 4 * 1024 * 1024; //      and what all guests of an address may grow by beyond that in a day
 
 interface Row {
 	rev: number;
@@ -35,7 +43,13 @@ export async function write(req: Request, env: Env, w: Who): Promise<Response> {
 	}
 	if (!isDict(v) || !isDict(v.doc) || typeof v.rev !== "number" || !Number.isInteger(v.rev) || v.rev < 0) throw new Refused(400, "bad_field", { field: "doc" });
 	const doc = JSON.stringify(v.doc);
-	if (new TextEncoder().encode(doc).byteLength > MOST) throw new Refused(413, "too_large");
+	const size = new TextEncoder().encode(doc).byteLength;
+	if (size > (w.login ? MOST : GUEST_MOST)) throw new Refused(413, "too_large");
+	if (!w.login && size > ROOM) {
+		const had = await env.DB.prepare("SELECT LENGTH(CAST(doc AS BLOB)) AS n FROM saves WHERE acct = ?").bind(w.id).first<number>("n");
+		const more = size - Math.max(ROOM, had ?? 0);
+		if (more > 0) await take(env, `growth ${address(req)}`, GROWTH, DAY, more);
+	}
 	const t = now();
 	const r =
 		v.rev === 0

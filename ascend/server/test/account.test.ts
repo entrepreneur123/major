@@ -55,9 +55,9 @@ describe("ID and password", () => {
 	it("an ID is taken once, whatever the size of its letters, also by two at the same moment", async () => {
 		await (await phone()).link("OnlyOne");
 		const p = await phone();
-		expect((await p.ask("POST", "/v1/link", { login: "onlyone", password: "correct horse" })).d.error).toBe("taken");
+		expect((await p.ask("POST", "/v1/link", { login: "onlyone", password: "correct horse", of14: true })).d.error).toBe("taken");
 		const many = await Promise.all(Array.from({ length: 6 }, () => phone()));
-		const got = await Promise.all(many.map((q) => q.ask("POST", "/v1/link", { login: "racing", password: "correct horse" })));
+		const got = await Promise.all(many.map((q) => q.ask("POST", "/v1/link", { login: "racing", password: "correct horse", of14: true })));
 		expect(got.filter((r) => r.status === 200).length).toBe(1);
 		expect(got.filter((r) => r.d.error === "taken").length).toBe(5);
 	});
@@ -76,9 +76,19 @@ describe("ID and password", () => {
 		expect((await q.ask("POST", "/v1/recover", { login: "lostanswer", code, password: "a new password" })).d.error).toBe("wrong");
 		expect((await q.ask("POST", "/v1/recover", { login: "lostanswer", code: r.d.recovery, password: "a new password" })).status).toBe(200);
 	});
+	it("an ID and a first nickname only for whoever says that he is 14", async () => {
+		const p = await phone();
+		for (const of14 of [undefined, false, "yes", 1, null]) {
+			expect((await p.ask("POST", "/v1/link", { login: "tooyoung", password: "correct horse", of14 })).d.error, String(of14)).toBe("age");
+			expect((await p.ask("PUT", "/v1/name", { name: "꼬마", of14 })).d.error, String(of14)).toBe("age");
+		}
+		expect((await p.ask("GET", "/v1/account")).d).toMatchObject({ login: "", name: "" });
+		await p.link("oldenough");
+		expect((await p.ask("PUT", "/v1/name", { name: "어른" })).status).toBe(200); //   (he was asked for the ID)
+	});
 	it("asks for a proper ID and password", async () => {
 		const p = await phone();
-		const fault = async (login: unknown, password: unknown) => (await p.ask("POST", "/v1/link", { login, password })).d.error;
+		const fault = async (login: unknown, password: unknown) => (await p.ask("POST", "/v1/link", { login, password, of14: true })).d.error;
 		for (const id of ["abc", "a".repeat(17), "홍길동홍길동", "has space", "a;drop", "", 1234, null, ["abcd"]]) expect(await fault(id, "correct horse"), String(id)).toBe("bad_field");
 		expect(await fault("goodid1", "1234567")).toBe("short_password");
 		expect(await fault("goodid1", "")).toBe("short_password");
@@ -172,23 +182,23 @@ describe("nickname", () => {
 	});
 	it("can be had once, is nobody else's, and stays for a week", async () => {
 		const [a, b] = [await phone(), await phone()];
-		const r = await a.ask("PUT", "/v1/name", { name: " 불꽃검사 " });
+		const r = await a.name(" 불꽃검사 ");
 		expect(r.d.name).toBe("불꽃검사");
 		expect(r.d.name_next - r.d.now).toBeGreaterThan(6.9 * 86400);
-		expect((await b.ask("PUT", "/v1/name", { name: "불꽃검사" })).d.error).toBe("name_taken");
-		expect((await b.ask("PUT", "/v1/name", { name: "불꽃검사".normalize("NFD") })).d.error).toBe("name_taken");
-		expect((await a.ask("PUT", "/v1/name", { name: "불꽃검사" })).status).toBe(200);
-		const soon = await a.ask("PUT", "/v1/name", { name: "얼음검사" });
+		expect((await b.name("불꽃검사")).d.error).toBe("name_taken");
+		expect((await b.name("불꽃검사".normalize("NFD"))).d.error).toBe("name_taken");
+		expect((await a.name("불꽃검사")).status).toBe(200);
+		const soon = await a.name("얼음검사");
 		expect([soon.status, soon.d.error]).toEqual([409, "name_soon"]);
 		await db.prepare("UPDATE accounts SET name_at = name_at - 604800 WHERE id = ?").bind(a.id).run();
-		expect((await a.ask("PUT", "/v1/name", { name: "얼음검사" })).d.name).toBe("얼음검사");
-		expect((await b.ask("PUT", "/v1/name", { name: "불꽃검사" })).status).toBe(200);
-		expect((await (await phone()).ask("PUT", "/v1/name", { name: "HERO1" })).status).toBe(200);
-		expect((await (await phone()).ask("PUT", "/v1/name", { name: "hero1" })).d.error).toBe("name_taken");
+		expect((await a.name("얼음검사")).d.name).toBe("얼음검사");
+		expect((await b.name("불꽃검사")).status).toBe(200);
+		expect((await (await phone()).name("HERO1")).status).toBe(200);
+		expect((await (await phone()).name("hero1")).d.error).toBe("name_taken");
 	});
 	it("two at the same moment: one has it", async () => {
 		const many = await Promise.all(Array.from({ length: 5 }, () => phone()));
-		const got = await Promise.all(many.map((p) => p.ask("PUT", "/v1/name", { name: "동시에" })));
+		const got = await Promise.all(many.map((p) => p.name("동시에")));
 		expect(got.filter((r) => r.status === 200).length).toBe(1);
 	});
 });

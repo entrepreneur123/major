@@ -2,13 +2,14 @@
 // one (link, login). There is no e-mail address to send a forgotten password to: the recovery code, shown once, is the way back.
 
 import { answer, type Body, body, type Env, now, Refused, word } from "./http";
-import { address, flood, take } from "./limits";
+import { address, count, flood, take } from "./limits";
 import { keyOf, nameFault } from "./names";
 import { checkPass, hashCode, hashPass, hex, newCode, newToken, type Pass, random, readCode, same, sha256, TOKEN } from "./secret";
 
 const DAY = 86400;
 const PHONES = 10; //        an account is logged in on so many at once; one more logs the one out that was silent longest
 const NAME_REST = 7 * DAY; // a nickname stays at least that long
+const NAMERS = 50; //        first nicknames an address may take in a day: with one an account stands in the ranking (rank.ts)
 const LOGIN = /^[A-Za-z0-9]{4,16}$/;
 
 export interface Who {
@@ -70,6 +71,11 @@ const card = (w: { shown: string | null; name: string | null; name_at: number })
 	name_next: w.name ? w.name_at + NAME_REST : 0,
 });
 
+/** An ID and a nickname are for whoever says that he is 14 or older: before that the law wants a parent's yes. The game is whole without. */
+function grown(b: Body): void {
+	if (b.of14 !== true) throw new Refused(400, "age");
+}
+
 function password(b: Body): string {
 	const v = b.password;
 	if (typeof v !== "string" || v.length > 200) throw new Refused(400, "bad_field", { field: "password" });
@@ -80,16 +86,21 @@ function password(b: Body): string {
 
 // --- the ways in ------------------------------------------------------------------------------------------------------------
 
+let size = 0; // bytes of the whole database, as the last new account has left it
+
 export async function guest(req: Request, env: Env): Promise<Response> {
 	await flood(env.RL_HARD, `guest ${address(req)}`);
+	// (when it is nearly full there are no new accounts: better than no save for anybody. The game goes on without one)
+	if (size > Number(env.DB_MOST)) throw new Refused(503, "full");
 	await take(env, `guest ${address(req)}`, 300, DAY); //     (a whole mobile network may stand behind one address)
 	const id = hex(random(16));
 	const token = newToken();
 	const t = now();
-	await env.DB.batch([
+	const r = await env.DB.batch([
 		env.DB.prepare("INSERT INTO accounts (id, clock, made, seen) VALUES (?, ?, ?, ?)").bind(id, t, t, t),
 		...tokenFor(env, id, await sha256(token)),
 	]);
+	size = r[0]?.meta.size_after ?? 0;
 	return answer({ id, token, login: "", name: "", name_next: 0 }, 201);
 }
 
@@ -108,6 +119,7 @@ export async function link(req: Request, env: Env, w: Who): Promise<Response> {
 		await env.DB.prepare("UPDATE accounts SET recover = ? WHERE id = ?").bind(await hashCode(code), w.id).run();
 		return answer({ login: w.shown, recovery: code });
 	}
+	grown(b);
 	if (pw.toLowerCase() === login) throw new Refused(400, "weak_password");
 	// (looked up first, so that a taken ID costs no hashing; the index has the last word)
 	if (await env.DB.prepare("SELECT 1 FROM accounts WHERE login = ?").bind(login).first()) throw new Refused(409, "taken");
@@ -135,16 +147,27 @@ interface Row extends Pass {
 	recover: string;
 }
 
-/** The account with that ID and password, or 403: which of the two was wrong is not said. */
+const TRIES = 10; //        at one ID from one address, in 15 minutes ...
+const TRIES_LATE = 3; //    ... once the ID has been tried so often in a day:
+const TRIES_ALL = 200;
+
+/**
+ * The account with that ID and password, or 403: which of the two was wrong is not said.
+ *
+ * Who guesses from many addresses is slowed down at each of them, but an ID is never shut: whoever knows it could otherwise keep its
+ * owner out of it (and from deleting it) for as long as he likes.
+ */
 export async function verify(req: Request, env: Env, login: string, pw: string): Promise<Row> {
 	await flood(env.RL_HARD, `login ${address(req)}`);
 	const known = LOGIN.test(login) && pw.length <= 200;
 	const key = known ? login.toLowerCase() : "";
-	const [here, all] = [await take(env, `login ${key} ${address(req)}`, 10, 900), await take(env, `login ${key}`, 200, DAY)];
+	const here = await take(env, `login ${key} ${address(req)}`, TRIES, 900);
+	const all = await count(env, `login ${key}`, DAY);
+	if (all.n > TRIES_ALL && here.n > TRIES_LATE) throw new Refused(429, "slow_down", { wait: here.wait });
 	const row = known ? await env.DB.prepare("SELECT id, shown, name, name_at, salt, pass, iter, recover FROM accounts WHERE login = ?").bind(key).first<Row>() : null;
 	if (!(await checkPass(pw.slice(0, 200), row)) || !row) throw new Refused(403, "wrong");
-	await here();
-	await all();
+	await here.forget();
+	await all.forget();
 	return row;
 }
 
@@ -199,12 +222,18 @@ export async function name(req: Request, env: Env, w: Who): Promise<Response> {
 	const fault = nameFault(want);
 	if (fault) throw new Refused(400, fault);
 	if (want === w.name) return answer(card(w));
+	if (!w.name) {
+		if (!w.login) grown(b); //                              (who has an ID was asked then)
+		await take(env, `name ${address(req)}`, NAMERS, DAY);
+	}
 	const t = now();
 	try {
-		const r = await env.DB.prepare("UPDATE accounts SET name = ?, name_key = ?, name_at = ? WHERE id = ? AND (name IS NULL OR name_at <= ?)")
-			.bind(want, keyOf(want), t, w.id, t - NAME_REST)
-			.run();
-		if (r.meta.changes !== 1) throw new Refused(409, "name_soon", { name_next: w.name_at + NAME_REST });
+		const r = await env.DB.batch([
+			env.DB.prepare("UPDATE accounts SET name = ?, name_key = ?, name_at = ? WHERE id = ? AND (name IS NULL OR name_at <= ?)").bind(want, keyOf(want), t, w.id, t - NAME_REST),
+			// (from now on he stands in the ranking, with what he has done so far)
+			env.DB.prepare("UPDATE best SET listed = 1 WHERE acct = ?1 AND listed = 0 AND EXISTS (SELECT 1 FROM accounts WHERE id = ?1 AND name IS NOT NULL AND barred = 0)").bind(w.id),
+		]);
+		if (r[0]?.meta.changes !== 1) throw new Refused(409, "name_soon", { name_next: w.name_at + NAME_REST });
 	} catch (e) {
 		throw taken(e) ? new Refused(409, "name_taken") : e;
 	}

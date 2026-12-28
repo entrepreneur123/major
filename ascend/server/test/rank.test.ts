@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { forget } from "../src/rank";
 import { doubt, rankKey, versionIn, weekOf } from "../src/rules";
-import { count, db, newRid, Phone, phone } from "./kit";
+import { count, db, newRid, Phone, phone, player } from "./kit";
 
 const list = async (land: number, span = "all", p: Phone = new Phone()) => (await p.ask("GET", `/v1/rank?land=${land}&span=${span}&around=me`)).d;
 
@@ -13,17 +14,24 @@ describe("the rules", () => {
 		// (the same number the app counts: Cal.week_of(20815))
 		expect(weekOf(monday)).toBe(Math.floor((20815 + 3) / 7));
 	});
-	it("the higher stage first, then the shorter time; the last stage won is more than reached", () => {
-		const order = [rankKey(50, true, 5000), rankKey(50, false, 100), rankKey(49, false, 10), rankKey(49, false, 10.1), rankKey(2, false, 1), rankKey(1, false, 9e9)];
+	it("the higher stage first, then who fought all of it, then the shorter time; the last stage won is more than reached", () => {
+		const order = [rankKey(50, true, 1, 5000), rankKey(50, true, 13, 900), rankKey(50, false, 1, 100), rankKey(49, false, 1, 10), rankKey(49, false, 1, 10.1), rankKey(49, false, 13, 1), rankKey(2, false, 1, 1), rankKey(1, false, 1, 9e9)];
 		expect([...order].sort((a, b) => a - b)).toEqual(order);
+		expect(new Set(order).size).toBe(order.length);
 	});
 	it("what is not believed", () => {
 		const c = { land: 1, start: 1, stage: 20, secs: 600, job: "knight", won: false, ver: "0.14.0" };
 		const t = { land: 1, start: 1, job: "knight", at: 1000 };
-		const say = (x: object, tk: typeof t | null = t, at = 100000) => doubt({ ...c, ...x }, tk, at, "0.13.0", "0.99.99");
+		const say = (x: object, tk: typeof t | null = t, at = 100000) => doubt({ ...c, ...x }, tk, at, { VERSION_MIN: "0.13.0", VERSION_MAX: "0.99.99", LANDS: "2" });
 		expect(say({})).toBe("");
 		expect(say({}, null)).toBe("");
 		expect(say({ secs: 10 })).toBe("fast");
+		expect(say({ secs: 19 * 12 - 1 })).toBe("fast"); //         (a bot nobody can hurt needs twice that)
+		expect(say({ secs: 19 * 12 })).toBe("");
+		expect(say({ land: 2 }, null)).toBe("");
+		expect(say({ land: 3 }, null)).toBe("land"); //             (a land that is not made yet)
+		expect(say({ job: "zzz" }, null)).toBe("job");
+		expect(say({ job: "novice" }, null)).toBe("job"); //        (nobody is that when a run ends)
 		expect(say({ secs: 90000 })).toBe("slow");
 		expect(say({ won: true })).toBe("won");
 		expect(say({ stage: 50, won: true, secs: 3000 })).toBe("");
@@ -40,9 +48,8 @@ describe("the rules", () => {
 
 describe("scores", () => {
 	it("one best run an account, in the right order, with the neighbours", async () => {
-		const ps = await Promise.all(Array.from({ length: 12 }, () => phone()));
+		const ps = await Promise.all(Array.from({ length: 12 }, (_, i) => player(`선수${i + 1}`)));
 		for (const [i, p] of ps.entries()) {
-			await p.ask("PUT", "/v1/name", { name: `선수${i + 1}` });
 			expect((await p.play({ land: 3, stage: 30 - i, secs: 900 })).d).toMatchObject({ ok: true, shown: true, timed: true });
 		}
 		await ps[5]!.play({ land: 3, stage: 10, secs: 300 }); //     a worse one: nothing changes
@@ -59,7 +66,7 @@ describe("scores", () => {
 		expect((await list(4)).rows).toEqual([]);
 	});
 	it("the same place in time: who was first", async () => {
-		const [a, b] = [await phone(), await phone()];
+		const [a, b] = [await player(), await player()];
 		await a.play({ land: 5, stage: 9, secs: 200 });
 		await db.prepare("UPDATE best SET at = at - 50 WHERE acct = ?").bind(a.id).run();
 		await b.play({ land: 5, stage: 9, secs: 200 });
@@ -68,14 +75,14 @@ describe("scores", () => {
 		expect(d.me.place).toBe(2);
 	});
 	it("last week's runs are not in this week's list, but in the one for good", async () => {
-		const p = await phone();
+		const p = await player();
 		await p.play({ land: 6, stage: 12, secs: 400 });
 		await db.prepare("UPDATE best SET span = span - 1 WHERE acct = ? AND span > 0").bind(p.id).run();
 		expect((await list(6, "week")).rows.length).toBe(0);
 		expect((await list(6, "all")).rows.length).toBe(1);
 	});
 	it("a score counts once, and says the same when it is sent again", async () => {
-		const p = await phone();
+		const p = await player();
 		const rid = newRid();
 		const x = await p.play({ land: 7, rid });
 		const y = await p.play({ land: 7, rid, stage: 40, secs: 2000 }, -1);
@@ -96,6 +103,7 @@ describe("scores", () => {
 			[{ secs: 99999 }, 200000, "slow"],
 			[{ ver: "0.1.0" }, 100000, "version"],
 			[{ ver: "7.0.0" }, 100000, "version"],
+			[{ job: "nosuchjob" }, 100000, "job"],
 		];
 		for (const [o, ago, flag] of cases) {
 			const rid = newRid();
@@ -111,12 +119,64 @@ describe("scores", () => {
 		const [a, b] = [await phone(), await phone()];
 		const rid = newRid();
 		await a.ask("POST", "/v1/run", { rid, land: 1, from: 1, job: "knight" });
-		await db.prepare("UPDATE runs SET at = at - 100000 WHERE rid = ?").bind(rid).run();
+		await db.batch([db.prepare("UPDATE runs SET at = at - 100000 WHERE rid = ?").bind(rid), db.prepare("UPDATE accounts SET clock = clock - 100000 WHERE id = ?").bind(a.id)]);
 		expect((await b.play({ rid }, -1)).d).toMatchObject({ timed: false, shown: false });
 		expect((await a.play({ rid }, -1)).d).toMatchObject({ timed: true, shown: true });
 	});
-	it("offline runs: as much as there was time for, and marked", async () => {
+	it("whoever has no nickname stands nowhere, and with one he stands there with what he has done", async () => {
+		const [a, b, c] = [await player("둘째사람"), await phone(), await player("셋째사람")];
+		await a.play({ land: 6, stage: 20 });
+		await b.play({ land: 6, stage: 30, secs: 900 });
+		await c.play({ land: 6, stage: 10 });
+		let d = await list(6, "all", b);
+		expect(d.rows.map((r: any) => r.name)).not.toContain("");
+		expect(d.me).toMatchObject({ stage: 30, name: "", listed: false });
+		expect(d.around).toEqual([]);
+		const before = (await list(6, "all", c)).me.place;
+		await b.name("첫째사람");
+		d = await list(6, "all", b);
+		expect(d.rows[0]).toMatchObject({ name: "첫째사람", stage: 30, me: true });
+		expect(d.me).toMatchObject({ place: 1, listed: true });
+		expect((await list(6, "week", b)).rows[0].name).toBe("첫째사람");
+		expect((await list(6, "all", c)).me.place).toBe(before + 1);
+		// ... and whoever was taken out is out, also with a better run and another name (the two lines of the README)
+		await db.batch([db.prepare("UPDATE accounts SET barred = 1 WHERE name = '첫째사람'"), db.prepare("UPDATE best SET listed = 0 WHERE acct IN (SELECT id FROM accounts WHERE barred = 1)")]);
+		await b.play({ land: 6, stage: 40, secs: 2000 });
+		await db.prepare("UPDATE accounts SET name_at = 0 WHERE id = ?").bind(b.id).run();
+		await b.name("다시온사람");
+		forget();
+		d = await list(6, "all", b);
+		expect(d.rows.map((r: any) => r.name)).not.toContain("다시온사람");
+		expect(d.me).toMatchObject({ stage: 40, listed: false });
+	});
+	it("a run from stage 13 stands behind one from 1 that got as far, and says so", async () => {
+		const [a, b] = [await player(), await player()];
+		await a.play({ land: 7, from: 13, stage: 45, secs: 700 });
+		await b.play({ land: 7, from: 1, stage: 45, secs: 1500 });
+		const rows = (await list(7)).rows.slice(0, 2);
+		expect(rows.map((r: any) => [r.from, r.secs])).toEqual([[1, 1500], [13, 700]]);
+		await a.play({ land: 7, from: 13, stage: 46, secs: 900 });
+		expect((await list(7)).rows[0]).toMatchObject({ from: 13, stage: 46 });
+	});
+	it("tickets taken at once are worth the same hour once", async () => {
 		const p = await phone();
+		const rids = Array.from({ length: 5 }, newRid);
+		for (const rid of rids) await p.ask("POST", "/v1/run", { rid, land: 1, from: 1, job: "knight" });
+		// (650 s later: enough for one run of 600)
+		await db.batch([db.prepare("UPDATE runs SET at = at - 650 WHERE acct = ?").bind(p.id), db.prepare("UPDATE accounts SET clock = clock - 650 WHERE id = ?").bind(p.id)]);
+		const got = [];
+		for (const rid of rids) got.push((await p.play({ rid, secs: 600 }, -1)).d.shown);
+		expect(got).toEqual([true, false, false, false, false]);
+		// (one after the other, as people play: all of them)
+		for (let i = 0; i < 4; i++) {
+			const rid = newRid();
+			await p.ask("POST", "/v1/run", { rid, land: 1, from: 1, job: "knight" });
+			await db.batch([db.prepare("UPDATE runs SET at = at - 600 WHERE acct = ?").bind(p.id), db.prepare("UPDATE accounts SET clock = clock - 600 WHERE id = ?").bind(p.id)]);
+			expect((await p.play({ rid, secs: 600 }, -1)).d.shown).toBe(true);
+		}
+	});
+	it("offline runs: as much as there was time for, and marked", async () => {
+		const p = await player();
 		expect((await p.play({ land: 2, secs: 600 }, -1)).d).toEqual(expect.objectContaining({ timed: false, shown: false })); //   the account is seconds old
 		await db.prepare("UPDATE accounts SET clock = clock - 1500 WHERE id = ?").bind(p.id).run();
 		expect((await p.play({ land: 2, secs: 600, stage: 20 }, -1)).d).toMatchObject({ timed: false, shown: true });
@@ -141,21 +201,29 @@ describe("scores", () => {
 	it("a list of 3,000 is read by the index: a hundred rows, not all of them", async () => {
 		await db.batch([
 			db.prepare("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 3000) INSERT INTO accounts (id, clock, made, seen) SELECT printf('fill%05d', i), 0, 0, 0 FROM n"),
-			db.prepare("INSERT INTO best (span, land, acct, k, at, stage, secs, job, won, revived, timed) SELECT 0, 4, id, 100 + CAST(substr(id, 5) AS INTEGER), 0, 20, 600, 'knight', 0, 0, 1 FROM accounts WHERE id LIKE 'fill%'"),
+			// (the first 700 have a nickname, the others are in nobody's way)
+			db.prepare("INSERT INTO best (span, land, acct, k, at, stage, secs, job, won, revived, timed, listed) SELECT 0, 4, id, 100 + CAST(substr(id, 5) AS INTEGER), 0, 20, 600, 'knight', 0, 0, 1, id <= 'fill00700' FROM accounts WHERE id LIKE 'fill%'"),
 		]);
 		const plan = async (sql: string, ...v: unknown[]) => JSON.stringify((await db.prepare(`EXPLAIN QUERY PLAN ${sql}`).bind(...v).all()).results);
-		const top = await plan("SELECT b.acct, a.name, b.k, b.stage FROM best b JOIN accounts a ON a.id = b.acct WHERE b.span = ?1 AND b.land = ?2 ORDER BY b.k, b.at, b.acct LIMIT 100", 0, 4);
+		const top = await plan("SELECT b.acct, a.name, b.k, b.stage FROM best b JOIN accounts a ON a.id = b.acct WHERE b.span = ?1 AND b.land = ?2 AND b.listed = 1 ORDER BY b.k, b.at, b.acct LIMIT 100", 0, 4);
 		expect(top).toContain("best_order");
 		expect(top).not.toContain("TEMP B-TREE");
-		const n = await plan("SELECT COUNT(*) FROM (SELECT 1 FROM best WHERE span = ?1 AND land = ?2 AND (k, at, acct) < (?3, ?4, ?5) LIMIT 10000)", 0, 4, 200, 0, "x");
+		const n = await plan("SELECT COUNT(*) FROM (SELECT 1 FROM best WHERE listed = 1 AND span = ?1 AND land = ?2 AND (k, at, acct) < (?3, ?4, ?5) LIMIT 1000)", 0, 4, 200, 0, "x");
 		expect(n).toContain("COVERING INDEX best_order");
-		const r = await db.prepare("SELECT b.acct, a.name FROM best b JOIN accounts a ON a.id = b.acct WHERE b.span = 0 AND b.land = 4 ORDER BY b.k, b.at, b.acct LIMIT 100").all();
+		const r = await db.prepare("SELECT b.acct, a.name FROM best b JOIN accounts a ON a.id = b.acct WHERE b.span = 0 AND b.land = 4 AND b.listed = 1 ORDER BY b.k, b.at, b.acct LIMIT 100").all();
 		expect(r.meta.rows_read).toBeLessThan(500);
-		const p = await phone();
+		const p = await player();
 		await p.play({ land: 4, stage: 5, secs: 100 });
 		const d = await list(4, "all", p);
 		expect(d.rows.length).toBe(100);
-		expect(d.me).toMatchObject({ place: 3001, far: false });
+		expect(d.me).toMatchObject({ place: 701, far: false });
 		expect(d.around.length).toBe(4);
+		// ... and his own place is counted to the thousandth and no further, and not again for a minute
+		await db.prepare("UPDATE best SET listed = 1 WHERE acct LIKE 'fill%'").run();
+		expect((await list(4, "all", p)).me.place).toBe(701);
+		forget();
+		const far = await list(4, "all", p);
+		expect(far.me).toMatchObject({ place: 1001, far: true, listed: true });
+		expect(far.around).toEqual([]);
 	});
 });
