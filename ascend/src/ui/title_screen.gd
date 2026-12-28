@@ -366,7 +366,8 @@ func opened() -> void:
 
 
 func _exit_tree() -> void:
-	G.world.visible = true
+	if ui.screen == self or ui.screen == null or ui.screen.get_script() != get_script():      # (else: this page anew, and it is there already)
+		G.world.visible = true
 
 
 ## 닫기 of the pages this one comes back from lies where the doors and the lands are: the second tap of a double tap on it must

@@ -1,7 +1,7 @@
 extends Node
 ## Dev tool: one picture of every screen of the game, in one short run (the lettering, the panels, what runs out of its room).
 ##   RES=1080x2400 run.sh 300 --gfx -- --nosave --fixed --play --bot --botui --invincible --stage=12 --job=knight --seed=3 --tool=screens --sc-dir=DIR
-##   --sc-only=LIST    title,settings,terms,crown,skins,foes,foe,jobs,job,cards,card,face,fight,clear,hand,hand_page,pause,page,awaken,result,result_end
+##   --sc-only=LIST    title,title2,title2_shut,title3,settings,terms,crown,skins,foes,foe,jobs,job,cards,card,face,fight,clear,hand,hand_page,pause,page,awaken,result,result_end
 ##   --sc-foe=KIND --sc-job=ID    whose page of the codex (default brute, knight)
 
 var _dir := ""
@@ -138,6 +138,13 @@ func _main() -> void:
 	G.ui.go_title()
 	await _wait(1.0)
 	await _pic("title")
+	for land: Array in [["title2", 2, true], ["title2_shut", 2, false], ["title3", 3, true]]:      # (the lands' places: Arena; every state of the page: arena_check)
+		if _want(land[0]):
+			Save.lands[0].jobs = {"knight": Land.GATE, "archer": Land.GATE, "mage": Land.GATE} if land[2] else {"knight": Land.GATE}
+			G.ui.go_title()
+			G.ui.screen.pressed_button(StringName("land%d" % land[1]))
+			await _wait(1.0)
+			await _pic(land[0])
 	if _want("settings") or _want("terms"):
 		G.ui.screen.call(&"_enter", &"settings")
 		await _wait(0.4)

@@ -150,13 +150,13 @@ func _seen() -> void:
 	while G.rt < to and G.dir.phase == Director.Phase.FIGHT:
 		await get_tree().process_frame
 	var g := G.world.ground
-	G.world.paused = true
+	get_tree().paused = true                                   # (the world's own pause lets the effects and the shaking run out)
 	await _frames(2)
 	var on := await _shot()
 	g.visible = false
 	var off := await _shot()
 	g.visible = true
-	G.world.paused = false
+	get_tree().paused = false
 	var name := "fight_%d_%d" % [Land.cur, G.dir.stage]
 	if _dir != "":
 		on.save_png("%s/%s.png" % [_dir, name])
@@ -354,6 +354,8 @@ func _home() -> void:
 	_yes("land 2, still closed: its own place in grey, and what opens it (%s)" % p._goal, p._scene._pic.path == Arena.HOME % 2 and p._scene._grey and str(Land.GATE) in p._goal)
 	p.pressed_button(&"land1")
 	_yes("back in the open one: in colour, and it can be started", not p._scene._grey and p._b_go.enabled and p._asked == 0)
+	await _frames(3)
+	_yes("the page opened anew over itself: the world stays hidden", not G.world.visible and G.ui.screen == p)
 	# the ways in
 	p = _open(&"first")
 	_yes("a first start: one button (%s), no goal, no record" % p._b_go.label, p._b_go.label == "시작" and not p._b_new.shown and not p._b_skip.shown and p._goal == "" and p._best == "")
