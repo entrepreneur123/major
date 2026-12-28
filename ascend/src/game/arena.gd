@@ -14,11 +14,18 @@ const HOME := "res://assets/arena/home%d.png"
 const GROUND := "res://assets/arena/ground%d.png"
 
 static var _last: Texture2D = null       # the scene of the home screen while another page is up
+static var _early := ""                  # the one another thread reads before there is a home screen
 
 
 ## Which scene stands for land `n`.
 static func home_of(n: int) -> String:
 	return HOME % (n if Land.made(n) and ResourceLoader.exists(HOME % n) else 0)
+
+
+## The app starts: the scene of land `n` is read beside everything else that has to be done until the first picture.
+static func ahead(n: int) -> void:
+	if ResourceLoader.load_threaded_request(home_of(n)) == OK:
+		_early = home_of(n)
 
 
 # --- one picture that is read by another thread --------------------------------------------------------------
@@ -37,7 +44,11 @@ class Pic:
 		if p == "" or not ResourceLoader.exists(p):
 			return
 		if now:
-			tex = load(p)
+			if Arena._early != "":           # (asked for once, it has to be fetched, or it stays in memory for good)
+				tex = ResourceLoader.load_threaded_get(Arena._early) as Texture2D
+				Arena._early = ""
+			if tex == null or tex.resource_path != p:
+				tex = load(p)
 		elif _on == "":
 			_read()
 

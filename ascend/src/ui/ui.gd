@@ -82,7 +82,7 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(measure)
 	Net.came.connect(_on_cloud)
 	CardArt.warm()
-	Brush.warm([&"foes", &"meta", &"home"])   # the enemies: on the floor from the first moment of a run; coins and pictures: on every page
+	Brush.warm([&"meta", &"home"])       # coins and pictures: on every page (the enemies' book is read by another thread: Director.hero_books)
 	Ads.begin(self)                      # the phone's own ads and shop, when it has them
 
 
