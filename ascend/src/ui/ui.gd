@@ -25,6 +25,19 @@ const PAUSE := "res://src/ui/pause_screen.gd"
 const RESULT := "res://src/ui/result_screen.gd"
 const CODEX := "res://src/ui/codex_screen.gd"
 const SKINS := "res://src/ui/skin_screen.gd"
+## The pages of the account (open_page): each a UiScreen whose setup(args: Dictionary) is called before it is shown.
+const META := {
+	&"jobs": "res://src/ui/meta/jobs_page.gd",           # the characters: read about them, unlock, choose. args: {"id"}
+	&"quests": "res://src/ui/meta/quests_page.gd",
+	&"shop": "res://src/ui/meta/shop_page.gd",           # args: {"tab": &"offers" | &"chars" | &"gems"}
+	&"season": "res://src/ui/meta/season_page.gd",
+	&"rank": "res://src/ui/meta/rank_page.gd",           # args: {"land"}
+	&"account": "res://src/ui/meta/account_page.gd",
+	&"slots": "res://src/ui/meta/slots_page.gd",         # the runs that are kept. args: {"from", "land"} = a new run looks for a place
+}
+const REVIVE := "res://src/ui/meta/revive_screen.gd"
+const TEST_AD := "res://src/ui/meta/test_ad.gd"
+const TEST_BUY := "res://src/ui/meta/test_buy.gd"
 
 const RESUME_RAMP := 0.45          # leaving the pause menu: the fight eases back in
 const PICK_RAMP := 0.0             # after an augment pick: straight back to the fight, at full speed
@@ -153,7 +166,7 @@ func playing() -> bool:
 	if screen != null or G.dir == null:
 		return false
 	var ph := G.dir.phase
-	return ph == Director.Phase.WARMUP or ph == Director.Phase.INTRO or ph == Director.Phase.FIGHT or ph == Director.Phase.CLEAR
+	return ph == Director.Phase.INTRO or ph == Director.Phase.FIGHT or ph == Director.Phase.CLEAR
 
 
 # --- screens -----------------------------------------------------------------------------------------------
@@ -212,6 +225,8 @@ func open_title() -> void:
 	# the title sits on the empty court with the bare figure idling: make sure the world is that
 	if G.dir != null and (G.dir.phase != Director.Phase.IDLE or G.player == null or G.player.job == null):
 		G.dir.to_title()
+	if not Save.has_run() and not Save.saved().is_empty():
+		Save.use_slot(Save.saved()[0])   # (the run that was played is over: the page speaks of the next one that waits)
 	_show_play_ui(false)
 	s.call("setup")
 	show_screen(s)
@@ -230,9 +245,17 @@ func open_title() -> void:
 		s.call("say", Save.next_news())
 
 
-## A NEW run (a saved run is replaced), in the land chosen on the home screen unless `land` says another. `from`: 1,
-## or Land.SKIP in a land that was finished before.
-func start_game(from: int = 1, land: int = 0) -> void:
+## A NEW run, in the land chosen on the home screen unless `land` says another. `from`: 1, or Land.SKIP in a land that was
+## finished before. It goes into slot `slot` of the saved runs (what lies there is lost), or (0) into an empty one; when there is
+## none the page of the slots asks which run is to make room.
+func start_game(from: int = 1, land: int = 0, slot: int = 0) -> void:
+	if slot == 0:
+		slot = Save.free_slot()
+		if slot == 0:
+			if open_page(&"slots", {"from": from, "land": land}):
+				return
+			slot = Save.slot
+	Save.use_slot(slot)
 	close_screen()
 	_show_play_ui(true)
 	if not G.args.has("land"):
@@ -246,8 +269,10 @@ func start_game(from: int = 1, land: int = 0) -> void:
 
 
 ## 이어하기: the saved run, where it was left. A run that cannot be rebuilt is never replaced by a new one
-## in silence: the home screen stays and says so.
-func resume_game() -> void:
+## in silence: the home screen stays and says so. `slot`: which of the saved runs (0 = the one that was left last).
+func resume_game(slot: int = 0) -> void:
+	var all := Save.saved()
+	Save.use_slot(slot if slot > 0 else all[0] if not all.is_empty() else Save.slot)
 	close_screen()
 	_show_play_ui(true)
 	if G.dir.resume_run():
@@ -285,6 +310,73 @@ func open_skins() -> void:
 	show_screen(s)
 
 
+## A page of the account (META) from the home screen or from another page of it. False = there is no such page.
+func open_page(name: StringName, args: Dictionary = {}) -> bool:
+	var s := _open(String(META.get(name, "")))
+	if s == null:
+		return false
+	G.world.paused = true
+	s.call("setup", args)
+	show_screen(s)
+	return true
+
+
+## A sheet over whatever is on the screen: it gets every touch until it calls lift().
+func lay(s: UiScreen) -> void:
+	var host := _top()
+	s.ui = self
+	s.set_meta(&"host", host)
+	if host != null:
+		host.release_all()
+		host.over = s
+		host.add_child(s)
+	else:
+		show_screen(s)
+	s.layout()
+	s.opened()
+	s.queue_redraw()
+
+
+func lift(s: UiScreen) -> void:
+	var host: UiScreen = s.get_meta(&"host")
+	if host == null:
+		if screen == s:
+			close_screen()
+		return
+	if host.over == s:
+		host.over = null
+	s.queue_free()
+	host.touch_anim(0.3)
+
+
+## Director contract: the hero has fallen, may he be stood up for an ad? on_done.call(true / false), once.
+func open_revive(info: Dictionary, on_done: Callable) -> void:
+	var s := _open(REVIVE)
+	if s == null:
+		on_done.call(false)
+		return
+	s.call("setup", info, on_done)
+	show_screen(s)
+
+
+## A test build's stand-in for an ad (Ads) and for the store's own sheet (Iap). Both say that they are one.
+func open_test_ad(kind: StringName, done: Callable) -> void:
+	_test_sheet(TEST_AD, kind, done)
+
+
+func open_test_buy(id: String, done: Callable) -> void:
+	_test_sheet(TEST_BUY, id, done)
+
+
+func _test_sheet(path: String, what: Variant, done: Callable) -> void:
+	var s := _open(path)
+	if s == null:
+		done.call(false)
+		return
+	s.call("setup", what, done)
+	lay(s)
+
+
 func go_title() -> void:
 	G.world.paused = false
 	G.world.time_scale = 1.0
@@ -296,7 +388,7 @@ func restart() -> void:
 	close_screen()
 	G.world.paused = false
 	G.world.time_scale = 1.0
-	start_game(G.dir.from_stage, Land.cur)      # the same land from the same stage, whatever the home screen shows by now
+	start_game(G.dir.from_stage, Land.cur, Save.slot)      # the same land from the same stage, whatever the home screen shows by now
 
 
 ## Director contract. If the screen script is missing the round resolves itself (first open card).

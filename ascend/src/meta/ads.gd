@@ -1,0 +1,79 @@
+class_name Ads
+## REWARDED ADS, and only those: the player presses a button that says so, sees one ad and gets what the button said. Nothing is ever
+## shown to him unasked (no banners, no ads between stages).
+##
+##   REVIVE   stands the fallen hero up, once a run (Director)
+##   DOUBLE   the coins of the run that is over once more (the result page)
+##   GIFT     the shop's free gift, GIFTS a day
+##
+## Who bought "광고 제거" (Acct.d.noads) gets all of it at once, without the ad.
+##
+## WHERE THE AD COMES FROM: `_maker` (AdsMob, when the phone has the plugin), else in a TEST BUILD a page of our own that says it is
+## a test and counts down (Ui.open_test_ad), else there is none and ready() says no: then no button offers one.
+## A test build is one exported with the feature "testshop" (export_presets.cfg), or the editor.
+
+const REVIVE := &"revive"
+const DOUBLE := &"double"
+const GIFT := &"gift"
+const GIFTS := 3
+const GIFT_COINS := 120
+
+static var _maker: Object = null             # has ready(kind) -> bool and show(kind, done: Callable(bool))
+static var showing: bool = false             # one is on the screen: the app going to the back is no leaving
+
+
+static func testing() -> bool:
+	return OS.has_feature("testshop") or OS.has_feature("editor")
+
+
+static func use(maker: Object) -> void:
+	_maker = maker
+
+
+## Can what `kind` stands for be had right now?
+static func ready(kind: StringName) -> bool:
+	if kind == GIFT and gifts_left() <= 0:
+		return false
+	if none_needed():
+		return true
+	if _maker != null:
+		return _maker.ready(kind)
+	return testing() and G.ui != null and G.ui.has_method("open_test_ad")
+
+
+## He has bought the ads away.
+static func none_needed() -> bool:
+	return bool(Acct.d.noads)
+
+
+## Show it, then `done.call(true)` when it was seen to its end (false: broken off, or none came).
+static func show(kind: StringName, done: Callable) -> void:
+	if showing or not ready(kind):
+		done.call(false)
+		return
+	if none_needed():
+		done.call(true)
+		return
+	showing = true
+	var over := func(ok: bool) -> void:
+		showing = false
+		done.call(ok)
+	if _maker != null:
+		_maker.show(kind, over)
+	else:
+		G.ui.open_test_ad(kind, over)
+
+
+static func gifts_left() -> int:
+	return maxi(0, GIFTS - int(Quests.day().c.get("gift", 0)))
+
+
+## The free gift was earned: its coins.
+static func take_gift() -> int:
+	if gifts_left() <= 0:
+		return 0
+	var c: Dictionary = Quests.day().c
+	c["gift"] = int(c.get("gift", 0)) + 1
+	Acct.give(Acct.COIN, GIFT_COINS)
+	Save.write()
+	return GIFT_COINS

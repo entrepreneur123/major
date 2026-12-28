@@ -1,0 +1,132 @@
+class_name Season
+## THE SEASON (시즌 패스): four weeks (Cal) with LEVELS levels. Playing and quests give points (gain), a level is LEVEL_XP of them.
+## Every level has a reward for everybody and another for those who bought this season's pass (Iap "season"). Bought late, the
+## pass gives everything up to the level reached at once.
+##
+## A reward is taken by the player (claim). What he had reached but not taken when the season ends is given to him then (roll): nobody
+## loses what he played for.
+##
+## The skins are the season's own (Skins.season_skins of Cal.season_set): FREE_SKIN of them on the free side, the others on the
+## paid one. When a season's skins come round again and he has one already, he gets SKIN_GEMS in its place.
+
+const LEVELS := 30
+const LEVEL_XP := 120
+const SKIN_GEMS := 100
+const FREE_SKIN := {15: 0}                            # level -> which of the season's skins
+const PAID_SKIN := {1: 1, 8: 2, 15: 3, 22: 4, 30: 5}
+
+
+static func now() -> Dictionary:
+	roll()
+	return Acct.d.season
+
+
+static func number() -> int:
+	return int(now().n)
+
+
+static func gain(xp: int) -> void:
+	if xp > 0:
+		now().xp = int(now().xp) + xp
+		Save.soil()
+
+
+static func level() -> int:
+	return mini(int(now().xp) / LEVEL_XP, LEVELS)
+
+
+## Points into the next level.
+static func into() -> int:
+	return LEVEL_XP if level() >= LEVELS else int(now().xp) % LEVEL_XP
+
+
+static func paid() -> bool:
+	return bool(now().paid)
+
+
+## The pass is bought (Iap).
+static func open_paid() -> void:
+	now().paid = true
+	Acct.touch()
+
+
+## What a level gives: {"cur", "n"} or {"skin", "cur", "n"} (the gems he gets if he has it).
+static func reward(lv: int, on_paid: bool, season: int = 0) -> Dictionary:
+	var which := PAID_SKIN if on_paid else FREE_SKIN
+	if which.has(lv):
+		var skins := Skins.season_skins(Cal.season_set(season if season > 0 else number()))
+		var i := int(which[lv])
+		if i < skins.size():
+			return {"skin": skins[i], "cur": Acct.GEM, "n": SKIN_GEMS}
+	if on_paid:
+		return {"cur": Acct.GEM, "n": 40} if lv % 3 == 0 else {"cur": Acct.COIN, "n": 500}
+	return {"cur": Acct.GEM, "n": 15} if lv % 5 == 0 else {"cur": Acct.COIN, "n": 150}
+
+
+static func _key(lv: int, on_paid: bool) -> String:
+	return ("p%d" if on_paid else "f%d") % lv
+
+
+static func got(lv: int, on_paid: bool) -> bool:
+	return (now().got as Dictionary).has(_key(lv, on_paid))
+
+
+static func ready(lv: int, on_paid: bool) -> bool:
+	return lv >= 1 and lv <= level() and (paid() or not on_paid) and not got(lv, on_paid)
+
+
+static func claim(lv: int, on_paid: bool) -> bool:
+	if not ready(lv, on_paid):
+		return false
+	_give(Acct.d.season, lv, on_paid)
+	Save.write()
+	Acct.changed.emit()
+	return true
+
+
+## Everything that is there to be taken, at once. Returns how many.
+static func claim_all() -> int:
+	var n := _rest(now())
+	if n > 0:
+		Save.write()
+		Acct.changed.emit()
+	return n
+
+
+static func waiting() -> int:
+	var n := 0
+	for lv in range(1, level() + 1):
+		n += (1 if ready(lv, false) else 0) + (1 if ready(lv, true) else 0)
+	return n
+
+
+static func _give(s: Dictionary, lv: int, on_paid: bool) -> void:
+	s.got[_key(lv, on_paid)] = 1
+	var r := reward(lv, on_paid, int(s.n))
+	if r.has("skin") and not Skins.owns(r.skin):
+		Skins.take(r.skin, false)
+		return
+	Acct.give(r.cur, int(r.n))
+
+
+static func _rest(s: Dictionary) -> int:
+	var n := 0
+	for lv in range(1, mini(int(s.xp) / LEVEL_XP, LEVELS) + 1):
+		for p: bool in [false, true]:
+			if (p and not bool(s.paid)) or s.got.has(_key(lv, p)):
+				continue
+			_give(s, lv, p)
+			n += 1
+	return n
+
+
+## A new season has begun: what was reached in the old one is given out, then the count starts anew.
+static func roll() -> void:
+	var n := Cal.season_of(Cal.today(int(Acct.d.day.n)))
+	var s: Dictionary = Acct.d.season
+	if int(s.n) == n:
+		return
+	Acct.d.season = {"n": n, "xp": 0, "paid": false, "got": {}}
+	if int(s.n) > 0 and _rest(s) > 0:
+		Save.news.append("지난 시즌에 받지 않은 보상을 모두 넣어 두었습니다")
+	Save.soil()

@@ -1420,6 +1420,7 @@ func take_hit(h: Hit) -> bool:
 		if shield <= 0.0:
 			emit1(&"shield_break", h)
 	hp -= dmg
+	world.director.hurt_n += 1
 	if h.tag == STING:
 		hit_blink(Pal.LIGHT, Pal.HURT, 0.0, 0.05)
 		Feel.player_sting(self, h)
@@ -1487,6 +1488,23 @@ func time_up() -> void:
 		_end_action(true)
 	push = Vector2.ZERO
 	_die()
+
+
+## Up again where he fell (Director._revive), with `share` of his health. The cards that answer a death had their turn then.
+func revive(share: float) -> void:
+	dead = false
+	hp = maxf(1.0, max_hp * share)
+	act = {}
+	vel = Vector2.ZERO
+	push = Vector2.ZERO
+	z = 0.0
+	stun_t = 0.0
+	slow_until = 0.0
+	combo_hits = 0
+	modulate.a = 1.0
+	tone_clear()
+	flash = 0.0
+	trail_clear()
 
 
 func heal(n: float, show: bool = true) -> float:

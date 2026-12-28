@@ -106,6 +106,25 @@ static func owns(id: StringName) -> bool:
 	return id == &"" or _owned.has(id)
 
 
+## How a skin is got: &"free", &"shop", &"quest", &"season".
+static func from_of(id: StringName) -> StringName:
+	return row(id).get("from", &"free")
+
+
+## The skins of a season (Cal.season_set), the plainest first.
+static func season_skins(n: int) -> Array[StringName]:
+	var out: Array[StringName] = []
+	for r in LIST:
+		if from_of(r.id) == &"season" and int(r.get("season", 0)) == n:
+			out.append(r.id)
+	return out
+
+
+## How many skins the account owns in all.
+static func count() -> int:
+	return _owned.size()
+
+
 ## How many skins of a place the account owns.
 static func owned_of(slot: int) -> int:
 	var n := 0
@@ -144,11 +163,12 @@ static func apply(stats: Stats) -> void:
 ## The skin becomes the account's (bought, given: every way ends here) and he puts it on. False = there is no
 ## such skin, or it was owned already. Whether it could also be stored says Save.stored: a purchase must not be
 ## closed with the store before that is true.
-static func take(id: StringName) -> bool:
+static func take(id: StringName, wear_it: bool = true) -> bool:
 	if row(id).is_empty() or _owned.has(id):
 		return false
 	_owned[id] = true
-	_put(int(row(id).slot), id)
+	if wear_it:
+		_put(int(row(id).slot), id)
 	Save.write()
 	return true
 

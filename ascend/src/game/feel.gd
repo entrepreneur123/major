@@ -486,6 +486,18 @@ static func player_death(p: Player) -> void:
 	buzz(70, true)
 
 
+## He stands up again: a ring that throws the others back, and gold, the one colour nothing in a fight has.
+static func player_revive(p: Player) -> void:
+	var fx := G.fx
+	fx.hitstop(0.08, true)
+	fx.zoom_punch(0.1)
+	fx.ring(p.position, 24.0, 300.0, 0.34, Pal.DARK, 8.0, 0.6)
+	fx.burst(p.chest(), 110.0, Pal.GOLD, Pal.LIGHT, 0.2)
+	fx.text(p.chest() + Vector2(0, -70), "부활", Pal.DARK, 34, 1.2)
+	Sfx.play(&"awaken_burst", 0.8)
+	buzz(40, true)
+
+
 ## The round's time ran out: nobody struck him, so no red and no splinters: everything stops, and he drops.
 static func time_up(_p: Player) -> void:
 	var fx := G.fx
