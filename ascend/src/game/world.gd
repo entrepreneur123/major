@@ -431,12 +431,13 @@ func think_of(e: Enemy, at: Vector2, dt: float) -> void:
 
 ## WHERE HE IS GOING. A blow that goes where he STANDS never touches somebody who just keeps running, however badly he runs: by the
 ## time it comes down he is elsewhere. So his way is read here, once a step for all of them: his pace over the last READ_V seconds
-## (a thumb that twitches to and fro comes out as standing) and how fast he is turning (one who runs round and round is waited for on
+## (two turns back within TWITCH: he is only shaking on the spot, and that counts as standing) and how fast he is turning (one who runs round and round is waited for on
 ## his circle, not on the straight line out of it; a corner is no curve). hero_at(sec) is where he will be if he goes on like this.
 ## Who stops, turns or doubles back is somewhere else: that is the way out of everything that is aimed so.
 const READ_V := 0.12
 const READ_W := 0.1                # a curve is what he turns now ...
 const READ_LONG := 0.45            # ... and has been turning for a while: the smaller of the two (after a corner he runs straight on)
+const TWITCH := 0.7
 const CURVE_MAX := 3.4             # rad/s: a turn quicker than this is a corner
 const RUNNING := 120.0             # px/s: slower than that he is standing or stepping aside
 const WAY_STEP := 0.15             # his way is laid down in WAY_N such steps, and only when somebody asks
@@ -446,6 +447,9 @@ var hero_v: Vector2 = Vector2.ZERO # his pace ...
 var hero_w: float = 0.0            # ... and his turning (rad/s), both smoothed
 var _w_now: float = 0.0
 var _w_long: float = 0.0
+var _ran: Vector2 = Vector2.ZERO   # the way he was last seen running
+var _back_at: float = -9.0         # when he last turned back ...
+var _back_was: float = -9.0        # ... and the time before
 var _way := PackedVector2Array()
 var _way_tick: int = -1
 
@@ -470,6 +474,13 @@ func _read_hero(dt: float) -> void:
 	_w_now = lerpf(_w_now, turn, 1.0 - exp(-dt / READ_W))
 	_w_long = lerpf(_w_long, turn, 1.0 - exp(-dt / READ_LONG))
 	hero_w = 0.0 if _w_now * _w_long <= 0.0 else (_w_now if absf(_w_now) < absf(_w_long) else _w_long)
+	if player.vel.length_squared() > 6400.0:
+		if player.vel.dot(_ran) < 0.0:
+			_back_was = _back_at
+			_back_at = G.t
+		_ran = player.vel
+	if G.t - _back_was < TWITCH:
+		hero_v = Vector2.ZERO
 	if G.t >= _trail_at:
 		_trail_at = G.t + TRAIL_STEP
 		if _trail.is_empty():
@@ -647,6 +658,9 @@ func clear_all(with_fx: bool = false) -> void:
 	hero_w = 0.0
 	_w_now = 0.0
 	_w_long = 0.0
+	_ran = Vector2.ZERO
+	_back_at = -9.0
+	_back_was = -9.0
 	_trail_n = 0
 	_trail_at = 0.0
 	_pool_next = 0.0

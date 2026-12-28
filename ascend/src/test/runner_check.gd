@@ -10,14 +10,20 @@ extends Node
 ##   --rn=fights   the same rounds as they are played: he strikes whatever comes into his reach, nobody is healed
 ##   --rn=aim      how far off World.hero_at is, half a second, one and one and a half ahead (px, the middle one of all and the worst tenth)
 ##   --rn=leave    OUT AND IN AGAIN: he stands there; then he leaves in the middle of every wind-up and is back before the blow; then he is
-##                 back only after it. No warning may be taken back for that, and nobody may have to start all over: as many blows as before
-##   --rn=check    what must stay true of all this (CHECK_SUM)
+##                 back only after it; then he goes in and out all the time. No warning may be taken back for that, and nobody may have to start all over: as many blows as before
+##   --rn=check    what must stay true of all this (CHECK_SUM): --rn=law (what the first rounds teach, how his way is read), --rn=reach (every
+##                 kind gets at somebody who just runs, and at one who reads the warnings far less), --rn=rounds (just running is the end of him)
+##   --rn-from=0 --rn-n=10   only some of the kinds, for splitting the long ones
 ##   --rn-speed=250,300,350   --rn-how=circle,walls,line,pack,bot   --rn-sec=40
 ## A number of attacks counts warnings that came up together as one, and only those that went off. A hit is a blow that landed
 ## (a puddle's bites are not counted). Prints RN lines: hits / attacks, and in brackets hits a minute.
 
 const STEP := 1.0 / 60.0
+const ALONE := {&"band": 2, &"train": 5}      # --rn=leave looks at one of them at a time, or as few as it takes
+const STEP_OUT := 200.0             # so far he goes who goes in and out all the time
 const LEAVE_LEAST := 0.7             # so much of its blows a kind keeps against somebody who walks out of its reach and in again
+const REACH := 5.0                  # --rn=reach: every kind lands at least one blow in so many on somebody who just runs
+const CLOSE: Array[StringName] = [&"cactus", &"bannerman", &"thief"]      # they never go out to the walls after anybody
 const HOWS: Array[String] = ["circle", "walls", "line", "pack"]
 const SQUAD := {&"slime": 4, &"grunt": 4, &"gnat": 4, &"mite": 5, &"chick": 4, &"train": 5, &"band": 4, &"brute": 1, &"sumo": 1,
 	&"charger": 2, &"roller": 2, &"splitter": 2, &"hen": 2, &"shaman": 2, &"drummer": 2, &"sniper": 2, &"thief": 2, &"stalker": 2,
@@ -118,6 +124,8 @@ func _steer() -> void:
 			if absf(at.x) > 205.0 and signf(at.x) == _way:
 				_way = -_way
 			v = Vector2(_way * 300.0, clampf(c.y - at.y, -60.0, 60.0))
+		"twitch":
+			v = Vector2(1.0 if G.ticks % 12 < 6 else -1.0, 0.0)
 		"pack":
 			var mid := Vector2.ZERO
 			var n := 0
@@ -238,11 +246,12 @@ func _kinds() -> Array:
 	if G.args.has("rn-only"):
 		var some := String(G.args["rn-only"]).split(",")
 		all = all.filter(func(k: StringName) -> bool: return String(k) in some)
-	return all
+	var from := int(G.args.get("rn-from", "0"))
+	return all.slice(from, from + int(G.args.get("rn-n", "99")))
 
 
 ## A squad of `kind` round the middle of the court, on its feet and awake.
-func _squad(kind: StringName, stage: int) -> void:
+func _squad(kind: StringName, stage: int, count: int = 0) -> void:
 	_w.clear_all()
 	_d.phase = Director.Phase.IDLE             # nobody else comes, nothing ends
 	_d.wave = 0
@@ -258,7 +267,7 @@ func _squad(kind: StringName, stage: int) -> void:
 	_p.mercy_until = 0.0
 	_p.input_locked = false
 	G.rng.seed = 5
-	for i in int(SQUAD.get(kind, 3)):
+	for i in (count if count > 0 else int(SQUAD.get(kind, 3))):
 		_one(kind, i)
 
 
@@ -298,9 +307,10 @@ func _kind_run(kind: StringName, how: String, speed: float, stage: int, sec: flo
 
 
 ## How often a kind strikes while he stands there (`out` = ""), leaves for the middle of each of its attacks ("wind") or until each blow has
-## come down ("blow"): [warnings that went off, warnings taken back].
+## come down ("blow"), or goes in and out all the time ("beat"): [warnings that went off, warnings taken back].
 func _strikes(kind: StringName, out: String, sec: float) -> Array:
-	_squad(kind, 20)
+	var many := int(ALONE.get(kind, 1))
+	_squad(kind, 20, many)
 	_begin("", 250.0)
 	var home := Cfg.ARENA.get_center() + Vector2(0.0, 40.0)
 	var t0 := G.t
@@ -316,7 +326,9 @@ func _strikes(kind: StringName, out: String, sec: float) -> Array:
 			if not e.dead and e.kind == kind and e.state != &"idle" and e.state != &"spawn" and (e.token or e.mid_attack()):
 				who = e
 		var up := _w.telegraphs.any(func(t: Telegraph) -> bool: return not t.fired and not t.cancelled)
-		if out != "" and gone == 0.0 and who != null and not at_it and (up or who.st > 0.1):
+		if out == "beat":
+			gone = G.t if fposmod(G.t - t0, 1.3) > 0.8 else 0.0
+		elif out != "" and gone == 0.0 and who != null and not at_it and (up or who.st > 0.1):
 			gone = G.t
 			at_it = true
 		elif gone > 0.0 and (G.t - gone > 0.3 if out == "wind" else not up and G.t - gone > 0.3):
@@ -328,6 +340,8 @@ func _strikes(kind: StringName, out: String, sec: float) -> Array:
 			var e := who if who != null else _w.nearest_enemy(home, 2000.0)
 			var off := -1.0 if e != null and e.position.y > home.y else 1.0
 			_p.position = Vector2(230.0 if e != null and e.position.x < 0.0 else -230.0, home.y + 330.0 * off)
+			if out == "beat":
+				_p.position = home + (_p.position - home).normalized() * STEP_OUT
 		_p.vel = Vector2.ZERO
 		_p.push = Vector2.ZERO
 		_run(true)
@@ -350,7 +364,7 @@ func _strikes(kind: StringName, out: String, sec: float) -> Array:
 		var n := 0
 		for e in _w.enemies:
 			n += 1 if not e.dead and e.kind == kind else 0
-		if n < int(SQUAD.get(kind, 3)) and frames % 60 == 0:
+		if n < many and frames % 60 == 0:
 			_one(kind, n)
 	return [_sum(_shots), lost]
 
@@ -359,11 +373,80 @@ func _rn_leave() -> void:
 	var sec := float(G.args.get("rn-sec", "24"))
 	for kind: StringName in _kinds():
 		var stays: Array = await _strikes(kind, "", sec)
-		var wind: Array = await _strikes(kind, "wind", sec)
-		var blow: Array = await _strikes(kind, "blow", sec)
-		_yes("leave %s" % kind, "no warning is taken back (%d, %d)" % [wind[1], blow[1]], wind[1] == 0 and blow[1] == 0)
-		_yes("leave %s" % kind, "nobody starts all over: %d blows in %.0f s if he stays, %d if he leaves and is back before the blow, %d if after it"
-			% [stays[0], sec, wind[0], blow[0]], float(wind[0]) >= float(stays[0]) * LEAVE_LEAST and float(blow[0]) >= float(stays[0]) * LEAVE_LEAST)
+		var long := sec
+		if int(stays[0]) < 10:                  # (too few to tell anything)
+			long = sec * 2.0
+			stays = await _strikes(kind, "", long)
+		var wind: Array = await _strikes(kind, "wind", long)
+		var blow: Array = await _strikes(kind, "blow", long)
+		var beat: Array = await _strikes(kind, "beat", long)
+		_yes("leave %s" % kind, "no warning is taken back (%d, %d, %d)" % [wind[1], blow[1], beat[1]], wind[1] + blow[1] + beat[1] == 0)
+		_yes("leave %s" % kind, "nobody starts all over: %d blows in %.0f s if he stays, %d if he leaves and is back before the blow, %d if after it, %d if he goes in and out"
+			% [stays[0], long, wind[0], blow[0], beat[0]], float(mini(wind[0], mini(blow[0], beat[0]))) >= float(stays[0]) * LEAVE_LEAST)
+
+
+func _rn_check() -> void:
+	await _rn_law()
+	await _rn_reach()
+	await _rn_rounds()
+
+
+func _rn_law() -> void:
+	# how many blows go ahead of him, by heat; and how much of the way over to him is cut off
+	_squad(&"grunt", 20)
+	var e: Enemy = _w.enemies[0]
+	var heat := _w.heat
+	for row: Array in [[1.0, 0.0, 0.0], [Enemy.SMART_FROM - 0.1, 0.0, 0.0], [Enemy.SMART_FROM, 0.28, 0.4], [7.0, 0.5, 0.7], [Enemy.AHEAD_FULL, 0.8, 0.9], [40.0, 0.8, 0.9]]:
+		_w.heat = row[0]
+		var n := 0
+		for i in 200:
+			e.turns = i
+			n += 1 if e.ahead() else 0
+		_yes("law", "at heat %.1f %d of 200 blows go ahead of him" % [row[0], n], n >= int(200.0 * float(row[1])) and n <= int(200.0 * float(row[2])))
+	_w.heat = 1.0
+	_yes("law", "in the first round only %.0f %% of the way over to him is cut off" % (100.0 * e.cut()), is_equal_approx(e.cut(), Enemy.CUT_FEW))
+	_w.heat = heat
+	_yes("law", "later all of it", is_equal_approx(e.cut(), 1.0))
+	# where they think he will be: standing or twitching he is where he is, on a round he is waited for on it
+	for row: Array in [["stand", 0.0, 2.0], ["twitch", 300.0, 40.0], ["circle", 250.0, 45.0], ["circle", 350.0, 60.0], ["walls", 300.0, 90.0]]:
+		_squad(&"slime", 20)
+		_w.clear_all()                       # (nobody is there to shove him)
+		_begin(row[0], maxf(float(row[1]), 200.0))
+		var said: Array[Vector2] = []
+		var off: Array[float] = []
+		for i in 700:
+			_run(true)
+			said.append(_w.hero_at(1.0))
+			if i >= 120:
+				off.append(said[i - 60].distance_to(_p.position))
+		off.sort()
+		_yes("law", "%s at %.0f px/s: a second ahead they are %.0f px off (at most %.0f)" % [row[0], row[1], off[off.size() / 2], row[2]], off[off.size() / 2] <= float(row[2]))
+
+
+func _rn_reach() -> void:
+	var sec := float(G.args.get("rn-sec", "24"))
+	var ran := [0, 0]
+	var read := [0, 0]
+	for kind: StringName in _kinds():
+		var a: Array = await _kind_run(kind, "circle", 300.0, 20, sec)
+		var b: Array = await _kind_run(kind, "pack" if kind in CLOSE else "walls", 300.0, 20, sec)
+		var c: Array = await _kind_run(kind, "bot", 300.0, 20, sec)
+		var hits: int = a[0] + b[0]
+		var shots: int = a[1] + b[1]
+		ran = [ran[0] + hits, ran[1] + shots]
+		read = [read[0] + int(c[0]), read[1] + int(c[1])]
+		_yes("reach %s" % kind, "it gets at somebody who just runs: %d of %d blows landed in %.0f s (one in %.0f at least)" % [hits, shots, sec * 2.0, REACH],
+			shots >= 2 and float(hits) * REACH >= float(shots))
+	_yes("reach", "who runs is hit by %d of %d, who reads the warnings by %d of %d: no more than half as often" % [ran[0], ran[1], read[0], read[1]],
+		2.0 * float(read[0]) / maxf(float(read[1]), 1.0) <= float(ran[0]) / maxf(float(ran[1]), 1.0))
+
+
+## Rounds, as they stand, against somebody who runs a circle and strikes nobody: they are the end of him long before the time is up.
+func _rn_rounds() -> void:
+	for row: Array in [[1, 12, 90.0], [1, 20, 80.0], [1, 30, 60.0], [2, 12, 90.0], [2, 20, 80.0]]:
+		await _stage_run(row[0], row[1], "circle", 300.0, float(row[2]))
+		_yes("rounds", "land %d stage %d: %d of %d blows land on who just runs (one in 4 at least), after %.0f s they would have been the end of him (%.0f at most)"
+			% [row[0], row[1], _sum(_hits), _sum(_shots), _dead_at, row[2]], _dead_at >= 0.0 and 4 * _sum(_hits) >= _sum(_shots))
 
 
 ## Everything that aims ahead stands on this: where they think he will be, against where he is then.
