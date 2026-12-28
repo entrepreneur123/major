@@ -52,9 +52,21 @@ static func pack(ci: CanvasItem, i: int, c: Vector2, s: float) -> void:
 	_put(ci, StringName("pack%d" % (clampi(i, 0, 4) + 1)), c, s, GEM_COL, 1.0)
 
 
+## A sum of money, to the last coin (12,500 · 1,234,567); only what no line has room for is shortened.
+static func num(n: int) -> String:
+	if n >= 10000000:
+		return TallyRows.num(n)
+	var s := str(n)
+	var at := s.length() - 3
+	while at > 0:
+		s = s.insert(at, ",")
+		at -= 3
+	return s
+
+
 ## How wide a price is.
 static func price_w(n: int, size: int) -> float:
-	return float(size) * PIC + UiKit.tw(TallyRows.num(n), size)
+	return float(size) * PIC + UiKit.tw(num(n), size)
 
 
 ## A price or a sum: picture and number. `x` = left / centre / right edge, `y` = top of the line box.
@@ -62,4 +74,4 @@ static func price(ci: CanvasItem, x: float, y: float, which: StringName, n: int,
 	var w := price_w(n, size)
 	x -= 0.0 if align == UiKit.L else (w * 0.5 if align == UiKit.C else w)
 	cur(ci, which, Vector2(x + float(size) * 0.55, y + float(size) * 0.5), float(size) * 1.16)
-	UiKit.text(ci, x + float(size) * PIC, y, TallyRows.num(n), size, col)
+	UiKit.text(ci, x + float(size) * PIC, y, num(n), size, col)

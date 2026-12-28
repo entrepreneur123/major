@@ -6,7 +6,7 @@ class_name Shop
 ## Every skin that is for sale can be bought on any day at its price: an offer is never the only chance.
 
 const SKIN := {
-	Rarity.COMMON: [Acct.COIN, 1000], Rarity.RARE: [Acct.COIN, 2500], Rarity.EPIC: [Acct.GEM, 250], Rarity.PRISM: [Acct.GEM, 600],
+	Rarity.COMMON: [Acct.COIN, 2000], Rarity.RARE: [Acct.COIN, 5000], Rarity.EPIC: [Acct.GEM, 250], Rarity.PRISM: [Acct.GEM, 600],
 }
 const OFFERS := 4
 const OFF := 0.3

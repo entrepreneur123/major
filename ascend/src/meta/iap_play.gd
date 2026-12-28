@@ -33,6 +33,7 @@ const NO_NET: Array[int] = [2, 12, -1, -3]          # SERVICE_UNAVAILABLE, NETWO
 const PURCHASED := 1
 const PENDING := 2
 const INAPP := 0
+const BACK := 6.0                      # the store's page has closed and it says nothing for so long: he turned round [s]
 const AGAIN := 20.0                    # after a failed connection it is tried again at most this often [s]
 
 const OFFLINE := "스토어에 연결하지 못했습니다. 인터넷을 확인해 주세요"
@@ -46,6 +47,7 @@ var _on := false                       # connected
 var _asked := -1000.0                  # when the connection was last tried
 var _prices: Dictionary = {}           # id -> the store's own words for its price
 var _want := ""                        # the article whose store page is open
+var _back := INF                       # when the game came to the front again after it
 var _done := Callable()
 var _look := Callable()                # who asked for 구매 복원
 var _given := 0                        # handed out since then
@@ -79,7 +81,14 @@ func _init(client: Object) -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_RESUMED and _c != null:
+		_back = G.rt
 		look()
+
+
+## (The store always answers a purchase. Should it not, the shop must not wait for ever: what is paid is handed out whenever it comes.)
+func _process(_dt: float) -> void:
+	if _want != "" and G.rt > _back + BACK:
+		_answer(false, "")
 
 
 # --- what Iap asks ---------------------------------------------------------------------------------------------
@@ -111,6 +120,7 @@ func buy(id: String, done: Callable) -> void:
 		done.call(false)
 		return
 	_want = id
+	_back = INF
 	_done = done
 	var r: Dictionary = _c.purchase(id)
 	if int(r.get("response_code", -1)) != OK:

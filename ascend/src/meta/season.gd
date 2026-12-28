@@ -10,7 +10,7 @@ class_name Season
 ## paid one. When a season's skins come round again and he has one already, he gets SKIN_GEMS in its place.
 
 const LEVELS := 30
-const LEVEL_XP := 120
+const LEVEL_XP := 100
 const SKIN_GEMS := 100
 const FREE_SKIN := {15: 0}                            # level -> which of the season's skins
 const PAID_SKIN := {1: 1, 8: 2, 15: 3, 22: 4, 30: 5}

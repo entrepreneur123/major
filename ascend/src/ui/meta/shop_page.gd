@@ -131,13 +131,18 @@ func _fill_today() -> float:
 	y += UiKit.T_BTN + 18.0
 	var left := Ads.gifts_left()
 	var can := Ads.ready(Ads.GIFT)
-	y = _row(y, &"gift", "무료 선물 · 코인 %s" % TallyRows.num(Ads.GIFT_COINS),
-		("오늘 %d번 가운데 %d번 남음" % [Ads.GIFTS, left] if can or left <= 0 else "지금은 볼 수 있는 광고가 없습니다") if not Ads.none_needed()
-		else "광고 없이 바로 받습니다. 오늘 %d번 남음" % left,
-		&"gift", ("받음" if left <= 0 else "받기") if Ads.none_needed() or left <= 0 else "", can)
+	var how := "오늘 %d번 가운데 %d번 남음" % [Ads.GIFTS, left]
+	if left <= 0:
+		how = "오늘 %d번을 모두 받았습니다" % Ads.GIFTS
+	elif not can:
+		how = "지금은 볼 수 있는 광고가 없습니다"
+	elif Ads.none_needed():
+		how = "광고 없이 바로 받습니다. 오늘 %d번 남음" % left
+	y = _row(y, &"gift", "무료 선물 · 코인 %s" % MetaArt.num(Ads.GIFT_COINS), how, &"gift",
+		"받음" if left <= 0 else ("받기" if Ads.none_needed() else ""), can)
 	if Iap.moon_left() > 0 or Iap.moon_due() > 0:
 		var due := Iap.moon_due()
-		y = _row(y, &"moon", "월간 보석 · 보석 %s" % TallyRows.num(maxi(due, 1) * Iap.MOON_DAY),
+		y = _row(y, &"moon", "월간 보석 · 보석 %s" % MetaArt.num(maxi(due, 1) * Iap.MOON_DAY),
 			"%s · %s" % ["오늘 것은 받았습니다" if due == 0 else ("%d일 치가 쌓여 있습니다" % due if due > 1 else "오늘 것"), "%d일 남음" % Iap.moon_left()],
 			&"take_moon", "받기" if due > 0 else "받음", due > 0)
 	return y
@@ -197,14 +202,14 @@ func _fill_gems() -> float:
 		var cw := (w - UiKit.GAP * (n - 1)) / n
 		var r := Rect2((cw + UiKit.GAP) * (i if i < 3 else i - 3), y + (0.0 if i < 3 else PACK_H + UiKit.GAP), cw, PACK_H)
 		_cards.append({"r": r, "id": &"", "pack": i})
-		_word(r.get_center().x, r.end.y - 122.0, TallyRows.num(int(packs[i].gem)), UiKit.T_BTN, UiKit.INK, true, UiKit.C)
+		_word(r.get_center().x, r.end.y - 122.0, MetaArt.num(int(packs[i].gem)), UiKit.T_BTN, UiKit.INK, true, UiKit.C)
 		_sell(String(packs[i].id), Rect2(r.position.x + 14.0, r.end.y - 82.0, cw - 28.0, 68.0))
 	y += (PACK_H + UiKit.GAP) * 2.0
 	var all := Iap.MOON_NOW + Iap.MOON_DAY * Iap.MOON_DAYS
 	var moon := Iap.moon_left()
 	y = _offer(y, &"moon", "월간 보석" + (" · %d일 남음" % moon if moon > 0 else ""),
 		"바로 보석 %d개, 그리고 날마다 %d개씩 %d일. 모두 %s개. 못 들어온 날 것도 사라지지 않고 쌓입니다. 저절로 다시 결제되지 않습니다."
-		% [Iap.MOON_NOW, Iap.MOON_DAY, Iap.MOON_DAYS, TallyRows.num(all)] + (" 지금 사면 %d일이 늘어납니다." % Iap.MOON_DAYS if moon > 0 else ""), "moon")
+		% [Iap.MOON_NOW, Iap.MOON_DAY, Iap.MOON_DAYS, MetaArt.num(all)] + (" 지금 사면 %d일이 늘어납니다." % Iap.MOON_DAYS if moon > 0 else ""), "moon")
 	y = _offer(y, &"noads", "광고 제거",
 		"광고를 보고 받던 것을 광고 없이 바로 받습니다: 부활 한 판에 한 번, 판이 끝난 뒤 코인 두 배, 하루 %d번 무료 선물. 한 번 사면 계속 갑니다." % Ads.GIFTS, "noads")
 	y = _offer(y, &"season", "시즌 패스",
@@ -261,7 +266,7 @@ func pressed_button(id: StringName) -> void:
 	elif id == &"take_moon":
 		var n := Iap.take_moon()
 		if n > 0:
-			_got("보석 %s개를 받았습니다" % TallyRows.num(n))
+			_got("보석 %s개를 받았습니다" % MetaArt.num(n))
 	elif id == &"season":
 		ui.open_page(&"season")
 	elif id == &"restore":
@@ -293,7 +298,7 @@ func _gift() -> void:
 	Ads.show(Ads.GIFT, func(ok: bool) -> void:
 		var n := Ads.take_gift() if ok else 0
 		if n > 0:
-			_got("코인 %s개를 받았습니다" % TallyRows.num(n))
+			_got("코인 %s개를 받았습니다" % MetaArt.num(n))
 		else:
 			say("광고를 끝까지 봐야 받을 수 있습니다")
 			layout())
@@ -323,7 +328,7 @@ func _char(id: StringName) -> void:
 		_short(p[0], int(p[1]) - Acct.have(p[0]))
 		return
 	AskSheet.open(ui, {"job": id, "title": JobDB.name_of(id), "chip": Rarity.PRISM, "cur": p[0], "n": p[1],
-		"lines": ["%s에 %s %s개를 씁니다." % [JobDB.name_of(id), Acct.CUR_NAME[p[0]], TallyRows.num(int(p[1]))], "한 번 사면 계속 쓸 수 있습니다."]},
+		"lines": ["%s에 %s %s개를 씁니다." % [JobDB.name_of(id), Acct.CUR_NAME[p[0]], MetaArt.num(int(p[1]))], "한 번 사면 계속 쓸 수 있습니다."]},
 		func(yes: bool) -> void:
 			if yes and Chars.buy(id):
 				_welcome(id))
@@ -343,7 +348,7 @@ func _welcome(id: StringName) -> void:
 func _short(cur: StringName, n: int) -> void:
 	Sfx.play(&"ui_deny", 0.6)
 	var coin := cur == Acct.COIN
-	AskSheet.open(ui, {"icon": &"coins" if coin else 2, "title": "%s %s개가 모자랍니다" % [Acct.CUR_NAME[cur], TallyRows.num(n)],
+	AskSheet.open(ui, {"icon": &"coins" if coin else 2, "title": "%s %s개가 모자랍니다" % [Acct.CUR_NAME[cur], MetaArt.num(n)],
 		"yes": "퀘스트 보기" if coin or _tab == &"gems" else "보석 사기", "no": "닫기",
 		"lines": ["코인은 스테이지를 깰 때마다 나옵니다.", "퀘스트를 하면 더 많이 받습니다."] if coin
 		else ["보석은 퀘스트와 시즌 보상으로 모을 수 있습니다.", "바로 필요하면 살 수도 있습니다."]}, func(yes: bool) -> void:
@@ -364,7 +369,7 @@ func _pay(article: String) -> void:
 			return                     # (he has left the page; what he paid for is his all the same)
 		if ok:
 			var row := Iap.row(article)
-			_got("보석 %s개를 넣었습니다" % TallyRows.num(int(row.gem)) if row.has("gem") else "%s: 고맙습니다. 바로 쓸 수 있습니다" % row.name)
+			_got("보석 %s개를 넣었습니다" % MetaArt.num(int(row.gem)) if row.has("gem") else "%s: 고맙습니다. 바로 쓸 수 있습니다" % row.name)
 		else:
 			say(Iap.why)
 			layout())
@@ -429,7 +434,7 @@ func _draw_offer(ci: CanvasItem, r: Rect2, id: StringName) -> void:
 	MetaArt.price(ci, x, y - 3.0, p.cur, int(p.n), UiKit.T_BTN)
 	if int(p.was) > int(p.n):
 		var ox := x + MetaArt.price_w(int(p.n), UiKit.T_BTN) + 16.0
-		var old := TallyRows.num(int(p.was))
+		var old := MetaArt.num(int(p.was))
 		var ow := UiKit.tw(old, UiKit.T_CAP, false)
 		UiKit.text(ci, ox, y + 3.0, old, UiKit.T_CAP, UiKit.GREY, false)
 		UiKit.rule(ci, ox - 4.0, ox + ow + 4.0, y + 14.0, UiKit.GREY, UiKit.LINE)

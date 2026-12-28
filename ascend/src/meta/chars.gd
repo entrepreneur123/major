@@ -10,7 +10,7 @@ class_name Chars
 ##
 ## A quest counts from the first start, whether its page was ever opened or not. What it counts is in Quests (EVENTS).
 
-const PRICE := {Rarity.RARE: [Acct.COIN, 3000], Rarity.EPIC: [Acct.COIN, 6000], Rarity.PRISM: [Acct.GEM, 900]}
+const PRICE := {Rarity.RARE: [Acct.COIN, 2000], Rarity.EPIC: [Acct.COIN, 6000], Rarity.PRISM: [Acct.GEM, 900]}
 const FIRST := &"knight"
 
 ## job -> its quest: what is counted, how many, and the words. "best": it is the highest value, not the sum.

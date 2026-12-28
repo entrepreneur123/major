@@ -339,7 +339,7 @@ func _draw() -> void:
 	if _coins > 0:
 		var cy := y + UiKit.T_BODY + 10.0 + UiKit.T_CAP + 14.0
 		MetaArt.cur(self, Acct.COIN, Vector2(x + 14.0, cy + UiKit.T_BODY * 0.5), 32.0)
-		UiKit.text(self, x + 38.0, cy, "코인 +%s%s" % [TallyRows.num(roundi(_coins_shown)), " · 두 배" if _twice else ""], UiKit.T_BODY, UiKit.a(UiKit.INK, e), true)
+		UiKit.text(self, x + 38.0, cy, "코인 +%s%s" % [MetaArt.num(roundi(_coins_shown)), " · 두 배" if _twice else ""], UiKit.T_BODY, UiKit.a(UiKit.INK, e), true)
 	if _news != "":
 		UiKit.text(self, _col.x + (34.0 if _won else 0.0), _news_y, _news, _news_fs, UiKit.a(UiKit.INK, e), true)
 		if _won:

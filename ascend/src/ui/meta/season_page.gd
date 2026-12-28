@@ -7,7 +7,7 @@ extends SheetPage
 ##     ╭────╮╭────╮╭────╮                the six skins of the season, large, on the hero (they come only here)
 ##     ╰────╯╰────╯╰────╯
 ##     [ 시즌 패스 …            ₩9,900 ]     what the pass gives; bought late it gives everything up to now at once
-##            모두에게          시즌 패스
+##             누구나           시즌 패스
 ##      1     (A) 150          [skin]      a row per step, dragged with the finger. A tap on a reward that is ready takes it
 ##      2     (A) 150          (A) 500
 ##     ( 닫기 ) (       모두 받기 3      )
@@ -80,7 +80,7 @@ func fill() -> float:
 			gems += int(r.n) if r.cur == Acct.GEM else 0
 			coins += int(r.n) if r.cur == Acct.COIN else 0
 	_pass_lines = UiKit.lines_of("꾸미기 %d벌, 보석 %s, 코인 %s. 이번 시즌 동안만 쓰는 것이고, 사면 지금까지 오른 단계의 보상도 바로 받습니다."
-		% [Season.PAID_SKIN.size(), TallyRows.num(gems), TallyRows.num(coins)] if not Season.paid()
+		% [Season.PAID_SKIN.size(), MetaArt.num(gems), MetaArt.num(coins)] if not Season.paid()
 		else "샀습니다. 오른쪽 줄의 보상을 단계마다 받습니다.", UiKit.T_CAP, inner, false, 0)
 	var h := 70.0 + 32.0 * _pass_lines.size() + (90.0 if not Season.paid() else 14.0)
 	_y_pass = Rect2(0.0, y, w, h)
@@ -145,7 +145,7 @@ func _take(lv: int, paid: bool) -> void:
 		var new_skin: bool = r.has("skin") and not Skins.owns(r.skin)
 		if Season.claim(lv, paid):
 			_got("%s: 꾸미기에서 입을 수 있습니다" % Skins.name_of(r.skin) if new_skin
-				else "%s %s개를 받았습니다" % [Acct.CUR_NAME[r.cur], TallyRows.num(int(r.n))])
+				else "%s %s개를 받았습니다" % [Acct.CUR_NAME[r.cur], MetaArt.num(int(r.n))])
 
 
 func _got(words: String) -> void:
@@ -202,7 +202,7 @@ func draw_here(ci: CanvasItem) -> void:
 	if Season.paid():
 		UiKit.check(ci, Vector2(col.y - 40.0, _y_pass.position.y + 38.0), 14.0, UiKit.DONE)
 	var half := (col.y - NO_W - UiKit.GAP) * 0.5
-	UiKit.text(ci, NO_W + half * 0.5, _y_head, "모두에게", UiKit.T_CAP, UiKit.GREY, false, UiKit.C)
+	UiKit.text(ci, NO_W + half * 0.5, _y_head, "누구나", UiKit.T_CAP, UiKit.GREY, false, UiKit.C)
 	UiKit.text(ci, NO_W + half * 1.5 + UiKit.GAP, _y_head, "시즌 패스", UiKit.T_CAP, UiKit.GREY, false, UiKit.C)
 	var lv := Season.level()
 	for i in range(1, Season.LEVELS + 1):
@@ -224,7 +224,7 @@ func _draw_skin(ci: CanvasItem, s: Dictionary) -> void:
 	var nm := Skins.name_of(s.id)
 	var y := r.position.y + PIC + 14.0
 	UiKit.text(ci, r.get_center().x, y, nm, UiKit.fit(nm, UiKit.T_BODY, r.size.x - 20.0), UiKit.INK, true, UiKit.C)
-	var from := "%s %d단계" % ["패스" if s.paid else "모두에게", int(s.lv)]
+	var from := "%s %d단계" % ["패스" if s.paid else "누구나", int(s.lv)]
 	if Skins.owns(s.id):
 		from = "가지고 있음"
 	UiKit.text(ci, r.get_center().x, y + 36.0, from, UiKit.T_CAP, UiKit.GREY, false, UiKit.C)
@@ -246,7 +246,7 @@ func _draw_cell(ci: CanvasItem, r: Rect2, lv: int, paid: bool) -> void:
 		UiKit.text(ci, x, y - fs * 0.5, nm, fs, tone)
 	else:
 		MetaArt.cur(ci, rew.cur, Vector2(r.position.x + 54.0, y), 48.0)
-		UiKit.text(ci, x, y - UiKit.T_BTN * 0.5, TallyRows.num(int(rew.n)), UiKit.T_BTN, tone)
+		UiKit.text(ci, x, y - UiKit.T_BTN * 0.5, MetaArt.num(int(rew.n)), UiKit.T_BTN, tone)
 	var mark := Vector2(r.end.x - 28.0, y)
 	if got:
 		UiKit.check(ci, mark, 13.0, UiKit.DONE)

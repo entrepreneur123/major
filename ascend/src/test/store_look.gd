@@ -189,6 +189,7 @@ class Silent extends RefCounted:
 
 ## A run at stage 12 that ends: the question, what a broken-off ad leaves of it, what no-ads makes of it, and the result page.
 func _fall() -> void:
+	Acct.d.noads = 0
 	G.args["revive"] = "1"
 	G.ui.close_screen()
 	G.dir.start_stage = 12
