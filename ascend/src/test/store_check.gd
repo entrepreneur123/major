@@ -112,6 +112,7 @@ func _read_back() -> Dictionary:
 # --- the rules ------------------------------------------------------------------------------------------------------------
 
 func _rules() -> void:
+	_promised()
 	for row: Array in [[0, "0"], [999, "999"], [1000, "1,000"], [12500, "12,500"], [1234567, "1,234,567"], [12345678, "1235만"]]:
 		_is(MetaArt.num(row[0]), row[1], "a sum in words")
 	_fresh()
@@ -280,6 +281,15 @@ func _moon() -> void:
 			var g := Acct.gems()
 			_say(Iap.grant(r.id, "o_" + String(r.id)) and Acct.gems() == g + int(r.gem), "%s gives what its name says" % r.id)
 	_say(not Iap.grant("nothing", "x") and not Iap.grant("moon", ""), "what is not in the list is not given")
+
+
+## What the store page promises is what is in the game (store/ is not in the app: read from the project's folder).
+func _promised() -> void:
+	var words := FileAccess.get_file_as_string("res://store/listing_ko.md")
+	for row: Array in [["직업 (\\d+)가지", JobDB.playable().size()], ["증강 (\\d+)가지", CodexCards.all().size()],
+			["랜드 (\\d+)곳", Land.last_made()], ["꾸미기 (\\d+)종", Skins.LIST.size()]]:
+		var m := RegEx.create_from_string(row[0]).search(words)
+		_is(m.get_string(1).to_int() if m != null else -1, row[1], "store/listing_ko.md: %s" % row[0])
 
 
 # --- the pages --------------------------------------------------------------------------------------------------------------
