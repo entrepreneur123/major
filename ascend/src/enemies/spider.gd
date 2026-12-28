@@ -7,7 +7,7 @@ extends Enemy
 ##           px long, for STAND seconds. It hurts nobody. In it he walks at 42 % of his speed, and after HOLD seconds of walking in it it is
 ##           torn. No more than WEBS of them at a time,
 ##   and whenever he stands in one (hers or a friend's), the nearest spider comes down on him at RUSH px/s and bites:
-##   BITE    a red fan of BITE_R px, 0.5 s; then she lies there with all her legs out for 1.0 s. The moment to hit her.
+##   BITE    a red fan of BITE_R px, WIND s; then she lies there with all her legs out for 1.0 s. The moment to hit her.
 ## She bites, too, when he comes close by himself.
 ##
 ## Tests: src/test/snag_check.gd (a web slows and tears, she comes when it is trodden on), motion_check, resume_check.
@@ -27,7 +27,7 @@ const RUSH_MAX := 0.9            # s she runs at most
 const NEAR := 46.0               # ... and she stops this far from him
 const BITE_R := 80.0
 const HALF_DEG := 46.0
-const WIND := 0.5
+const WIND := 0.6
 const SNAP := 0.12
 const REST := 1.0
 const BITE_CD := 1.3             # x Tune.tempo

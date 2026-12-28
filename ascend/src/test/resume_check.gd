@@ -40,16 +40,20 @@ const ALLOW: Array[Array] = [
 	["hero\\.cd_(skill|sub)\\.(ready_at|min_ready_at)", "the share of what had not landed comes back (_twins looks at the number)", "012"],
 	["(hero|keep)\\.(vars\\.)?(barrier_state\\.(last_hurt|up_at))", "(보호막) how long ago he was hurt, once that is long enough", "012"],
 	["chip\\.prism_piano\\.stacks", "(피아노) the one that was falling is not lost: it is next again", "012"],
+	["keep\\.scare(\\.#|#\\.#|##)", "(허수아비) a skill that is cast again puts up the new one again, and the old one falls: a step sooner or later", "1"],
+	["mod\\.buff\\.perk_gift\\..*|keep\\.giftbox(_in\\.(kind|until#))?", "(깜짝 상자) the box that stood there shut stands there anew: it opens later", "2"],
 	["keep\\.stones##?", "(징검다리) the same stones come up again", "012"],
 	["hero\\.job\\.engage_range", "(cook) worked out with the next step", "0"],
 	["hero\\.(big|body_h)", "(거인화) he grows, or is small again, with the next step", "01"],
 	# -- what an enemy was in the middle of --
 	["foe#\\.(intent|_feint_t|_feint_next)", "what it is about, for those who look at it: said anew with every step", "012"],
 	["foe#\\.(_cut_tick|_cut_at)([.].*)?", "where to head him off is looked up anew every few steps", "012"],
-	["foe#\\..*\\._seed", "which of its three drawings a warning begins with", "012"],
+	["foe#\\..*\\._seed", "which of its three drawings a warning begins with", "0123"],
 	["foe#\\.(z|vz)", "the end of a hop, a step sooner or later", "12"],
 	["foe#\\.telegraphs#\\.pos\\.(x|y)", "a mark that goes with him: how he runs is read anew (World._read_hero)", "12"],
 	["foe#\\.(state|st)", "what it begins next goes by what HE does, and his own swing began anew", "2"],
+	["foe\\d+\\(slime\\)\\.(state|st)", "the end of its rest between two hops, a step sooner or later", "1"],
+	["foe\\d+\\(monkey\\)\\.(state|lane_on)", "its banana is struck out of the air a step sooner or later", "1"],
 	["foe#\\.no_token_until|world\\._last_token_at", "nobody attacks while the world eases in (READY)", "012"],
 	["foe#\\.(spawn_delay|release_at|wake_r|wake_on|row|off_screen_t|_post_hp|_march_from|_march_phase|_drop_h|_drop_t)([.].*)?", "only for one that is still on its way or waits at its post", "012"],
 	["foe#\\.banner_until", "the last .3 s of a banner that is gone; one that stands is held up again with the next step", "012"],
@@ -119,7 +123,7 @@ const OWN: Dictionary = {
 	&"archer": "_arrow _break_t _carry _lead_id _lead_pos _lead_v _node_ref _sk_dir _sk_paid _snap_t _stand_t _str _tip_live _tip_off _tip_v _tip_w _twang",
 	&"axe": "_bx _by _cast_paid _from _grown _hot_from _hot_key _to _was_bow _was_el _was_ha",
 	&"batter": "_fly _fly_seen _rest_from _rest_last _toss_from",
-	&"boxer": "_fill _rn_i _rn_more _rn_n _rn_t _sid",
+	&"boxer": "_fill _leg_i _rn_i _rn_more _rn_n _rn_t _sid",
 	&"carp": "_bx _by _guns _made _nails _was_bow _was_el _was_ha",
 	&"chain": "_acc_dur _acc_t0 _aim_a _aim_lock _ca _carry_a _carry_ab _carry_e _carry_eb _carry_live _carry_seen _cb _fly_b _fly_id _flying _hat_live _hat_o _hat_seen _hat_v _hit_a _hit_b _hs _lead _now _ph0 _raise0 _raise1 _raise_fall _reach _rh0 _ring _ring_i _slam_at _slam_d _swing _t_seen _touch _win_a0 _win_r0",
 	&"cook": "_big_seen _caught _flip _fly _head_was _hop _puff _puff_v _sway _sway_v _up _warm",
@@ -436,6 +440,9 @@ func _rc_winds() -> void:
 			continue
 		G.args["only"] = String(kind)
 		_run(&"knight", 14)
+		_d.picks.assign(_d.picks.filter(func(rec: Dictionary) -> bool: return String(rec.id).begins_with("awaken") or String(rec.id).begins_with("job:")))
+		if not _back(_leave()):                   # (without a card: what one of them throws would knock an enemy out of what is looked at here)
+			_yes("wind %s" % kind, "a run without a card is taken up", false)
 		G.bot_node.set("_idle", true)
 		Pad.reset()
 		_p.job.combo_len = 0                      # (he does not strike)
@@ -1372,7 +1379,7 @@ func _same(id: String, a: Dictionary, b: Dictionary, when: int) -> void:
 				_bad[kk][0] += 1
 				continue
 			var nk := "%s %s" % [whose, what]
-			_new[nk] = "%s: %s -> %s" % [id, _fmt(x, ta), _fmt(y, tb)]
+			_new[nk] = "%s: %s %s -> %s" % [id, k, _fmt(x, ta), _fmt(y, tb)]
 			if G.args.get("rc-show", "") == nk.replace(" ", "."):
 				print("SHOW %s %s: %s -> %s" % [id, k, _fmt(x, ta), _fmt(y, tb)])
 			continue

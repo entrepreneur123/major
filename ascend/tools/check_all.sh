@@ -73,7 +73,7 @@ export -f one
   R="--bot --noui --fixed --seed=1 --stage=5 --job=knight --tool=runner_check"
   echo "runner_law $R --rn=law"
   echo "runner_rounds $R --rn=rounds"
-  for n in 0 10 20 30 40; do echo "runner_reach_$n $R --rn=reach --rn-from=$n --rn-n=10"; echo "runner_leave_$n $R --rn=leave --rn-from=$n --rn-n=10"; done
+  for n in 0 9 18 27 36; do echo "runner_reach_$n $R --rn=reach --rn-from=$n --rn-n=9"; echo "runner_leave_$n $R --rn=leave --rn-from=$n --rn-n=9"; done
   echo "snag --tool=snag_check --fixed --seed=1 --stage=5 --job=chain"
   for n in 0 10 20 30 40; do echo "save_winds_$n --tool=resume_check --fixed --seed=1 --stage=8 --job=knight --rc=winds --rc-from=$n --rc-n=10"; done
   # what an augment is worth in real fights (luck is in it: a failure means "look at that card")

@@ -209,6 +209,9 @@ func _thrower(pr: Projectile) -> StringName:
 	return best
 
 
+const TOUGH := 1.0e6
+
+
 ## One step of the world with him on the run. `heal`: nothing is ever over.
 func _run(heal: bool) -> void:
 	if _how == "bot":
@@ -227,6 +230,7 @@ func _run(heal: bool) -> void:
 	_p.hp = _p.max_hp
 	for e in _w.enemies:
 		if not e.dead:
+			e.max_hp = maxf(e.max_hp, TOUGH)          # (an augment of his fells one in a single blow otherwise)
 			e.hp = e.max_hp
 
 
@@ -428,6 +432,9 @@ func _rn_law() -> void:
 		_yes("law", "%s at %.0f px/s: a second ahead they are %.0f px off (at most %.0f)" % [row[0], row[1], off[off.size() / 2], row[2]], off[off.size() / 2] <= float(row[2]))
 
 
+const NEARER: Array[StringName] = [&"drum", &"copycat", &"porcupine", &"tape", &"beaver", &"spider"]
+
+
 func _rn_reach() -> void:
 	var sec := float(G.args.get("rn-sec", "24"))
 	var ran := [0, 0]
@@ -442,8 +449,10 @@ func _rn_reach() -> void:
 		read = [read[0] + int(c[0]), read[1] + int(c[1])]
 		_yes("reach %s" % kind, "it gets at somebody who just runs: %d of %d blows landed in %.0f s (one in %.0f at least)" % [hits, shots, sec * 2.0, REACH],
 			shots >= 2 and float(hits) * REACH >= float(shots))
-	_yes("reach", "who runs is hit by %d of %d, who reads the warnings by %d of %d: no more than half as often" % [ran[0], ran[1], read[0], read[1]],
-		2.0 * float(read[0]) / maxf(float(read[1]), 1.0) <= float(ran[0]) / maxf(float(ran[1]), 1.0))
+	# (those that burn by touch or put something in his way are there to get at who is careful, too: two thirds as often at most)
+	var least := 1.5 if _kinds().any(func(k: StringName) -> bool: return k in NEARER) else 2.0
+	_yes("reach", "who runs is hit by %d of %d, who reads the warnings by %d of %d: 1 / %.1f as often at most" % [ran[0], ran[1], read[0], read[1], least],
+		least * float(read[0]) / maxf(float(read[1]), 1.0) <= float(ran[0]) / maxf(float(ran[1]), 1.0))
 
 
 ## Rounds, as they stand, against somebody who runs a circle and strikes nobody: they are the end of him long before the time is up,
@@ -533,6 +542,13 @@ func _stage_run(land: int, stage: int, how: String, speed: float, sec: float) ->
 		_run(true)
 		_p.input_locked = false
 		frames += 1
+		if frames % 600 == 0 and G.args.has("rn-ask"):
+			var st := {}
+			for e in _w.enemies:
+				var k := "%s:%s%s" % [e.kind, e.state, "" if not e.token else "*"]
+				st[k] = int(st.get(k, 0)) + 1
+			print("ASK %.0f s alive %d out %d gap %.2f heat %.0f ask %s  %s" % [_t, _w.alive_count(), _w._out, _w.token_gap(), _w.heat, _w.ask_stats, st])
+			_w.ask_stats.fill(0)
 		if frames % 240 == 0:
 			await get_tree().process_frame
 

@@ -334,6 +334,8 @@ static func _pack_air(w: World) -> Dictionary:
 	for t in warns:
 		var d := take(t, WARN, [&"hero_in"])
 		d.merge({"at": _unplace(t.pos), "who": pack_any(t.owner), "his": is_instance_valid(t.owner) and t in t.owner.telegraphs, "follow": pack_any(t.follow), "then": pack_call(t.then), "on_fire": pack_call(t.on_fire)})
+		if is_instance_valid(t.owner):
+			d["of"] = t.owner.dmg              # (what its blows were worth then: see _unpack_air)
 		warn.append(d)
 	var shots: Array = []
 	for s in flying:
@@ -368,6 +370,10 @@ static func _unpack_air(w: World, f: Dictionary) -> void:
 		t.on_fire = unpack_call(d.on_fire)
 		if t.owner != null and d.his:
 			t.owner.telegraphs.append(t)
+			# one that had been weakened (medic, hacker, tamer) is as strong as ever until his job weakens it anew, and with it what it is
+			# winding up: not twice
+			if float(d.get("of", 0.0)) > 0.0:
+				t.amount *= t.owner.dmg / float(d.of)
 		w.telegraphs.append(t)               # (not World.add_telegraph: its first tick has been heard)
 		_teles.append(t)
 	for d: Dictionary in f.get("shots", []):
