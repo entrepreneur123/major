@@ -9,6 +9,7 @@ extends UiScreen
 ##                최고 스테이지 27
 ##
 ##                  (the hero)
+##             ───────────────────                    … on one long stroke of the brush: his ground
 ##
 ##               사슬꾼 · 스테이지 7                  a saved run, when there is one
 ##     (    이어하기 · 스테이지 7    ) ( 새 게임 )    … continues it, in the middle of the fight it was left in;
@@ -19,11 +20,12 @@ extends UiScreen
 ##
 ## Without a saved run the two buttons are one, 시작 — or, in a land that was finished once, the two places it may
 ## be started at. The stack is kept short so that it never reaches the hero's feet, also on a 9:16 screen.
-## 설정 is a small sheet over the page (소리, 진동, 절전). Android back leaves the app (or closes a sheet).
+## 설정 is a small sheet over the page (소리, 진동, 번쩍임 줄이기, 절전, the two skill buttons' order, and the way to AppInfo).
+## Android back leaves the app (or closes a sheet).
 
 const NAME := "ASCEND"
-const NAME_MAX := 104            # the name's size on a phone (it is fitted to the column)
-const TRACK := 0.16              # letter spacing of the name, as a part of its size
+const NAME_MAX := 156            # the name's size on a phone (it is fitted to the column)
+const TRACK := 0.07              # letter spacing of the name, as a part of its size
 const GAP := 12.0
 const BIG := 96.0                # 이어하기 / 시작 / 새 게임
 const PILL := 64.0               # 꾸미기, 도감, 설정 (their touch area is UiKit.TOUCH)
@@ -36,6 +38,7 @@ const LINE_H := 38.0              # from one line under the name to the next
 
 var _name_fs: int = NAME_MAX
 var _name_at := Vector2.ZERO
+var _ground_y: float = 0.0
 var _land: String = ""               # "랜드 1 · 골목 패거리"
 var _best: String = ""               # "최고 스테이지 27", "50스테이지 완료"
 var _done: bool = false
@@ -44,6 +47,7 @@ var _mode: StringName = &"home"      # &"home" | &"settings" | &"new"
 var _mode_t: float = 0.0
 var _col := Vector2(32.0, 656.0)
 var _saved: String = ""              # "사슬꾼 · 스테이지 7"
+var _gone: String = ""               # ... and what 새 게임 says about it
 var _note: String = ""               # one line that has to be said (say), until the next tap
 var _saved_at := Vector2.ZERO
 var _saved_fits: bool = true
@@ -62,6 +66,9 @@ var _b_set: UiKit.Btn
 var _b_sound: UiKit.Btn
 var _b_haptic: UiKit.Btn
 var _b_saver: UiKit.Btn
+var _b_calm: UiKit.Btn
+var _b_swap: UiKit.Btn
+var _b_terms: UiKit.Btn
 var _b_close: UiKit.Btn
 var _b_no: UiKit.Btn
 var _b_yes: UiKit.Btn
@@ -70,8 +77,13 @@ var _b_yes_skip: UiKit.Btn
 
 func setup() -> void:
 	_b_sound = add_button(&"sound", "소리", UiKit.Btn.ROW)
+	_b_sound.steps = Save.SOUND_WORD
 	_b_haptic = add_button(&"haptic", "진동", UiKit.Btn.ROW)
 	_b_saver = add_button(&"saver", "절전 (30프레임)", UiKit.Btn.ROW)
+	_b_calm = add_button(&"calm", "번쩍임·흔들림 줄이기", UiKit.Btn.ROW)
+	_b_swap = add_button(&"swap", "스킬 버튼 좌우 바꾸기", UiKit.Btn.ROW)
+	_b_terms = add_button(&"terms", "앱 정보", UiKit.Btn.ROW)
+	_b_terms.set_value("%s ›" % AppInfo.version())
 	_b_close = add_button(&"close", "닫기", UiKit.Btn.SOLID)
 	_b_no = add_button(&"no", "취소")
 	_b_yes = add_button(&"yes", "새 게임", UiKit.Btn.SOLID)
@@ -81,12 +93,12 @@ func setup() -> void:
 	_b_skip = add_button(&"skip", "%s %d부터" % [UiKit.ROUND_WORD, Land.SKIP], UiKit.Btn.SOLID)
 	for n in range(1, Land.COUNT + 1):
 		var b := add_button(StringName("land%d" % n), str(n))
-		b.fs = UiKit.T_BTN
+		b.fs = UiKit.T_BODY + 4                 # (a number alone, in the pen's hand: the brush's 1 is a mere stroke)
 		_b_lands.append(b)
 	_b_skins = add_button(&"skins", "꾸미기")
 	_b_codex = add_button(&"codex", "도감")
 	_b_set = add_button(&"settings", "설정")
-	for b: UiKit.Btn in [_b_sound, _b_haptic, _b_saver, _b_new]:
+	for b: UiKit.Btn in [_b_sound, _b_haptic, _b_calm, _b_saver, _b_swap, _b_terms, _b_new]:
 		b.fs = UiKit.T_BODY + 2
 	for b: UiKit.Btn in [_b_skins, _b_codex, _b_set]:
 		b.fs = UiKit.T_BODY
@@ -122,16 +134,18 @@ func _sync() -> void:
 		b.shown = home
 		b.look = UiKit.Btn.SOLID if i + 1 == Save.land else UiKit.Btn.OUTLINE
 		b.set_label(str(i + 1) if Save.land_open(i + 1) else "")
-	for b: UiKit.Btn in [_b_sound, _b_haptic, _b_saver, _b_close]:
+	for b: UiKit.Btn in [_b_sound, _b_haptic, _b_calm, _b_saver, _b_swap, _b_terms, _b_close]:
 		b.shown = _mode == &"settings"
 	_b_no.shown = _mode == &"new"
 	_b_yes.shown = _mode == &"new"
 	_b_yes_skip.shown = _mode == &"new" and done
 	_b_yes.set_label("%s 1" % UiKit.ROUND_WORD if done else "새 게임")
 	_b_yes.look = UiKit.Btn.OUTLINE if done else UiKit.Btn.SOLID
-	_b_sound.set_toggle(Save.sound)
+	_b_sound.step = Save.sound_step()
 	_b_haptic.set_toggle(Save.haptic)
 	_b_saver.set_toggle(Save.saver)
+	_b_calm.set_toggle(Save.reduce_fx)
+	_b_swap.set_toggle(Save.hint_seen("pad_mirror"))
 	_saved = ""
 	_note = ""
 	if has:
@@ -139,6 +153,7 @@ func _sync() -> void:
 		_saved = "%s · %s %d" % [JobDB.name_of(StringName(String(d.get("job", "")))), UiKit.ROUND_WORD, _saved_stage()]
 		if away:
 			_saved = "%s · %s" % [Land.label(int(d.get("land", 1))), _saved]
+		_gone = "저장된 진행(%s)은 사라집니다" % _saved
 	_land = "%s · %s" % [Land.label(Save.land), Land.name_of(Save.land)]
 	_done = done
 	var far := Save.reached(Save.land)
@@ -158,6 +173,8 @@ func _goal_line() -> String:
 			return "%s · 준비 중" % Land.label(_asked)
 		return "%s에서 직업 %d개로 %s %d에 가면 열린다" % [Land.label(_asked - 1), Land.GATE_JOBS, UiKit.ROUND_WORD, Land.GATE]
 	var n := Save.land
+	if n == 1 and Save.reached(1) == 0:
+		return ""                                 # (he has not fought yet: lands and stages mean nothing to him)
 	var jobs := Save.gate_jobs(n)
 	var count := "%s %d에 간 직업" % [UiKit.ROUND_WORD, Land.GATE]
 	if jobs.size() < Land.GATE_JOBS and Land.made(n + 1):
@@ -210,16 +227,17 @@ func layout() -> void:
 	# the saved run in words, when there is room between the hero's feet and the buttons
 	_saved_at = Vector2(cv.x * 0.5, y - 16.0 - UiKit.T_CAP)
 	_saved_fits = _saved_at.y >= feet + 14.0
+	_ground_y = feet + 9.0
 	# the name: on the formation's spot, clear of the pills above and of the hero below
 	var want := Cfg.to_canvas(Cfg.place(Vector2(0.0, -230.0))).y - _name_fs * 0.5
 	var name_min := py + PILL + 36.0
 	_name_at = Vector2(cv.x * 0.5, clampf(want, name_min, maxf(name_min, feet - 150.0 - _name_fs - 60.0 - LINE_H)))
 	# sheets (설정, the new-game question) rest at the bottom
-	var ph := PAD + UiKit.T_NAME + 18.0 + ROW_H * 3.0 + 18.0 + BIG + PAD
+	var ph := PAD + UiKit.T_NAME + 18.0 + ROW_H * 6.0 + 18.0 + BIG + PAD
 	_panel = Rect2(x, bottom - ph, w, ph)
 	_rules.clear()
 	var ry := _panel.position.y + PAD + UiKit.T_NAME + 18.0
-	for b: UiKit.Btn in [_b_sound, _b_haptic, _b_saver]:
+	for b: UiKit.Btn in [_b_sound, _b_haptic, _b_calm, _b_saver, _b_swap, _b_terms]:
 		b.rect = Rect2(x + PAD, ry, w - PAD * 2.0, ROW_H)
 		_rules.append(ry + ROW_H)
 		ry += ROW_H
@@ -282,7 +300,7 @@ func pressed_button(id: StringName) -> void:
 		&"settings":
 			_enter(&"settings")
 		&"sound":
-			Save.set_sound(not Save.sound)
+			Save.set_sound_step(posmod(Save.sound_step() - 1, 3))
 			Sfx.play(&"ui_tap", 0.6)
 			_sync()
 		&"haptic":
@@ -292,6 +310,15 @@ func pressed_button(id: StringName) -> void:
 		&"saver":
 			Save.set_saver(not Save.saver)
 			_sync()
+		&"calm":
+			Save.set_calm(not Save.reduce_fx)
+			_sync()
+		&"swap":
+			ui.pad.call("set_mirrored", not Save.hint_seen("pad_mirror"))
+			_sync()
+		&"terms":
+			AppInfo.open(ui, self)
+			return
 		_:
 			var s := String(id)
 			if s.begins_with("land"):
@@ -353,6 +380,9 @@ func _draw() -> void:
 	# the name settles into place: its letters close up the last little bit
 	var track := _name_fs * (TRACK + 0.05 * (1.0 - e))
 	UiKit.text_tracked(self, _name_at.x, _name_at.y, NAME, _name_fs, UiKit.a(UiKit.INK, e), track, false)
+	# the ground he stands on: one long stroke
+	var gw := 208.0 * UiKit.out(UiKit.prog(t, 0.06, 0.3))
+	UiKit.rule(self, _name_at.x - gw, _name_at.x + gw, _ground_y, UiKit.INK, 4.0)
 	var ly := _name_at.y + _name_fs + 22.0
 	if t >= 0.12:
 		UiKit.text(self, _name_at.x, ly, _land, UiKit.T_BODY, UiKit.INK, false, UiKit.C)
@@ -391,7 +421,7 @@ func _draw() -> void:
 			UiKit.rule(self, hx, r.end.x - PAD, _rules[i], UiKit.FAINT, 2.0)
 	else:
 		UiKit.text(self, hx, hy, "%s에서 새 게임을 시작할까요?" % Land.label(Save.land), UiKit.T_NAME, UiKit.INK, false)
-		UiKit.text(self, hx, hy + UiKit.T_NAME + 14.0, "저장된 진행(%s)은 사라집니다" % _saved, UiKit.T_BODY, UiKit.GREY, false)
+		UiKit.text(self, hx, hy + UiKit.T_NAME + 14.0, _gone, UiKit.fit(_gone, UiKit.T_BODY, r.size.x - PAD * 2.0, false, 18), UiKit.GREY, false)
 	draw_buttons()
 
 
@@ -402,6 +432,6 @@ func _draw_marks() -> void:
 		if t < b.born + UiKit.DUR_IN:
 			continue
 		if not Save.land_open(i + 1):
-			UiKit.lock(self, b.rect.get_center(), 1.0, UiKit.INK if _asked == i + 1 else UiKit.a(UiKit.GREY, 0.6))
+			UiKit.lock(self, b.rect.get_center(), 1.0, UiKit.INK if _asked == i + 1 else UiKit.PAPER.lerp(UiKit.GREY, 0.7))
 		elif Save.land_done(i + 1):
 			UiKit.check(self, Vector2(b.rect.end.x - 6.0, b.rect.position.y + 6.0), 13.0, UiKit.DONE)

@@ -21,7 +21,6 @@ extends UiScreen
 const TILE := 64.0
 const ROW := 92.0
 const TAB_H := 64.0
-const PCT_W := 84.0
 const GROW := 0.24                    # the bars run out in this long
 
 var _host: UiScreen = null
@@ -215,18 +214,9 @@ func _draw_rows(ci: CanvasItem) -> void:
 		return
 	var w := _list.size.x
 	var most := _rows[0].dmg
-	var x := TILE + 20.0
 	for i in _rows.size():
 		var r := _rows[i]
-		var y := ROW * float(i)
-		TallyRows.draw_pic(ci, Rect2(0.0, y + 8.0, TILE, TILE), r.it)
-		UiKit.text(ci, x, y + 13.0, r.it.name, UiKit.T_BODY, UiKit.INK, false)
-		UiKit.text(ci, w - PCT_W, y + 13.0, TallyRows.num(r.dmg), UiKit.T_BODY, UiKit.INK, false, UiKit.R)
-		UiKit.text(ci, w, y + 13.0, TallyRows.pct(r.part), UiKit.T_BODY, UiKit.GREY, false, UiKit.R)
-		var k := UiKit.out(UiKit.prog(t, _t_rows + 0.02 * float(mini(i, 8)), GROW))
-		var full := Rect2(x, y + 54.0, w - x, 12.0)
-		Ink.rrect(ci, full, 6.0, UiKit.SOFT)
-		Ink.rrect(ci, Rect2(full.position, Vector2(maxf(full.size.x * r.dmg / most * k, 12.0), 12.0)), 6.0, r.col())
+		TallyRows.draw_row(ci, r, ROW * float(i) + 8.0, w, TILE, most, UiKit.out(UiKit.prog(t, _t_rows + 0.02 * float(mini(i, 8)), GROW)))
 	if not _more.is_empty():
 		var y := ROW * float(_rows.size()) + 26.0
 		UiKit.text(ci, 0.0, y, "숫자로 재지 않는 증강", UiKit.T_CAP, UiKit.GREY, false)

@@ -97,7 +97,7 @@ func think(dt: float) -> void:
 			if n != _tug and st < STUCK - 0.1:
 				_tug = n
 				pop_squash(1.1, 0.88)
-				G.fx.dust(position + Vector2((74.0 if n % 2 == 0 else -74.0) * draw_scale, 0.0), 2, 70.0)
+				G.fx.foe_dust(position + Vector2((74.0 if n % 2 == 0 else -74.0) * draw_scale, 0.0), 2, 70.0)
 			if st >= STUCK:
 				no_flinch = is_champ
 				_cd_until = G.t + tempo(COOLDOWN) * (0.7 if affix == &"swift" else 1.0)
@@ -202,8 +202,8 @@ func _snapped() -> void:
 	G.fx.shake(0.12)
 	for d: float in [-1.0, 1.0]:
 		var at := position + Vector2(d * ((_left if d < 0.0 else _right) + 6.0), -16.0)
-		G.fx.star(at, 30.0, 6, Pal.DARK, 0.1)
-		G.fx.dust(at + Vector2(0.0, 14.0), 3, 110.0, Vector2(d, 0.0))
+		G.fx.star(at, 30.0, 6, Pal.ENEMY, 0.1)
+		G.fx.foe_dust(at + Vector2(0.0, 14.0), 3, 110.0, Vector2(d, 0.0))
 
 
 ## Stunned or made to stare while it is stuck, it is still stuck.
@@ -540,7 +540,7 @@ func _draw_all(at: Vector2, act: Vector2, lean: float, high: float, wide: float,
 	var gap := 20.5 + 21.0 * _limp
 	_stalks(base, act, lean, e, gap)
 	Kit.pic(self, A_BODY, face, 0, base, act, lean, g.y)
-	Kit.eyes_on(self, e.x, -58.0 + e.y + e.x * e.x * 0.03, gap, 7.0, Kit.Eye.SLEEPY, eyes)
+	Kit.eyes_on(self, e.x, -58.0 + e.y + e.x * e.x * 0.03, gap, 8.4, Kit.Eye.BALL, eyes)
 	Kit.free = true                          # (they stay on their arms)
 	Kit.prop(self, A_CLAW, 1 if a_shut else 0, 0, a, a_dir)
 	Kit.prop(self, A_PINCH, 1 if b_shut else 0, 0, b, b_dir, 1.0, true)

@@ -447,7 +447,7 @@ func draw_body() -> void:
 	m.draw(self)
 	Kit.prop(self, A_STRAW, 0, 0, at, dir)
 	m.head(self, A_HEAD, face, 0, Vector2.ONE * puff)
-	Kit.eyes_on(self, 2.6, -2.4, 6.4, 2.7, Kit.Eye.WIDE)
+	Kit.eyes_on(self, 2.6, -2.4, 6.4, 3.2, Kit.Eye.BALL)
 	if aiming and _locked and not Kit.solid:
 		Ink.disc(self, at + dir * STRAW, 5.0, Pal.DANGER)
 	if aiming:
@@ -476,9 +476,9 @@ func _fx_shot(from: Vector2, to: Vector2, landed: bool) -> void:
 	var m := _muzzle_world()
 	G.fx.custom(_beam_look(from, to), 0.22)
 	G.fx.star(m, 36.0, 6, Pal.DANGER, 0.1)
-	G.fx.sparks(m, _aim, 7, Pal.DARK, 520.0, 0.4, 0.18, 3.0)
+	G.fx.sparks(m, _aim, 7, Pal.ENEMY, 520.0, 0.4, 0.18, 3.0)
 	G.fx.sparks(to, -_aim, 6, Pal.MID, 300.0, 1.0, 0.25, 3.0)
-	G.fx.dust(position, 3)
+	G.fx.foe_dust(position, 3)
 	G.fx.shake(0.12 if landed else 0.22)
 	pop_squash(0.86, 1.12)
 
@@ -490,7 +490,7 @@ static func _beam_look(from: Vector2, to: Vector2) -> Callable:
 	return func(ci: CanvasItem, u: float) -> void:
 		# one stroke of a full brush over the whole strip; it dries, tears and is gone: four drawings
 		var f := 0 if u < 0.24 else (1 if u < 0.5 else (2 if u < 0.76 else 3))
-		Brush.line(ci, art, f, 0, from, to, 46.0 if f == 0 else 38.0, Pal.DANGER)
+		Brush.line(ci, art, f, 0, from, to, 46.0 if f == 0 else 38.0, Pal.DANGER, Brush.FOE)
 
 
 # ---- a run left and taken up again (Enemy.keep) ----

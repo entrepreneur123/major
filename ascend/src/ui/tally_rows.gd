@@ -183,6 +183,22 @@ static func draw_pic(ci: CanvasItem, r: Rect2, it: StatSheet.Item) -> void:
 		Brush.put(ci, A_BOOM, 1, 0, r.get_center(), Vector2.RIGHT, r.size.x * 0.2, Pal.DANGER)
 
 
+const PCT_W := 96.0
+
+## One row of a report, `w` wide from the left edge, its picture `side` big at `y`: picture, name, damage, share, and a bar as
+## long as it is big beside the biggest (`most`). `k` = how far the bar has run out (0 .. 1).
+static func draw_row(ci: CanvasItem, r: Row, y: float, w: float, side: float, most: float, k: float) -> void:
+	var x := side + 20.0
+	var room := w - PCT_W - 116.0 - x
+	draw_pic(ci, Rect2(0.0, y, side, side), r.it)
+	UiKit.text(ci, x, y + side * 0.08, r.it.name, UiKit.fit(r.it.name, UiKit.T_BODY, room, false, 20), UiKit.INK, false)
+	UiKit.text(ci, w - PCT_W, y + side * 0.08, num(r.dmg), UiKit.T_BODY, UiKit.INK, true, UiKit.R)
+	UiKit.text(ci, w, y + side * 0.08, pct(r.part), UiKit.T_BODY, UiKit.GREY, false, UiKit.R)
+	var full := Rect2(x, y + side * 0.72, w - x, 12.0)
+	UiKit.mark(ci, full, UiKit.SOFT)
+	UiKit.mark(ci, Rect2(full.position, Vector2(maxf(full.size.x * r.dmg / most * k, 12.0), 12.0)), r.col())
+
+
 ## 평타: the hero himself, in the middle of his first basic.
 static func strike(ci: CanvasItem, r: Rect2, job_id: StringName, awakened: bool) -> void:
 	var f := CardArt.fig_of(job_id, awakened)

@@ -848,7 +848,7 @@ func traits() -> Array[Dictionary]:
 		},
 		{
 			"id": &"refund", "name": "막고 바로 베기", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "공격을 막을 때마다 스킬 쿨 -2초",
+			"desc": "공격을 막을 때마다 스킬 쿨타임 -2초",
 			"detail": "크게 베기의 쿨타임이 준다. 웅덩이의 작은 피해를 막아도 똑같이 2초다.",
 		},
 		{
@@ -882,7 +882,7 @@ func legacies() -> Array[Dictionary]:
 			"apply": func(p: Player) -> void: _legacy(p, &"bash"),
 		},
 		{
-			"id": &"cut", "kind": "skill", "name": "크게 베기", "desc": "앞을 넓게 벤다. 280%, 쿨 12초",
+			"id": &"cut", "kind": "skill", "name": "크게 베기", "desc": "앞을 넓게 벤다. 280%, 쿨타임 12초",
 			"detail": "앞과 옆으로 화면 폭의 1/4 안에 있는 적을 모두 베고 밀어낸다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"cut"),
 		},

@@ -17,8 +17,9 @@ var rng := RandomNumberGenerator.new()      # combat rolls (crit, drops)
 var rng_fx := RandomNumberGenerator.new()   # cosmetic only — never use for gameplay
 var seed_base: int = 12345
 
-var font_black: Font
-var font_bold: Font
+var font_title: Font                   # the brush: big words and numbers
+var font_text: Font                    # the pen: everything that is read
+var font_head: Font                    # the pen pressed harder: small headings and small numbers
 
 # options (user args after "--")
 var args: Dictionary = {}
@@ -55,8 +56,12 @@ func _enter_tree() -> void:
 		new_seed()
 	rng.seed = seed_base + 7
 	rng_fx.seed = seed_base + 99
-	font_black = _font("res://assets/fonts/Pretendard-Black.otf")
-	font_bold = _font("res://assets/fonts/Pretendard-SemiBold.otf")
+	font_title = _font("res://assets/fonts/Hand-Title.ttf")
+	font_text = _font("res://assets/fonts/Hand-Text.ttf")
+	var pressed := FontVariation.new()
+	pressed.base_font = font_text
+	pressed.variation_embolden = 0.55
+	font_head = pressed
 
 
 ## A new run rolls its own seed (cards, formations, crits). With --seed=N every run is N: tests repeat.

@@ -1115,7 +1115,7 @@ func legacies() -> Array[Dictionary]:
 			"apply": func(p: Player) -> void: _legacy(p, &"card"),
 		},
 		{
-			"id": &"rabbit", "kind": "skill", "name": "토끼 꺼내기", "desc": "큰 토끼가 적 위로 떨어진다. 260%, 쿨 12초",
+			"id": &"rabbit", "kind": "skill", "name": "토끼 꺼내기", "desc": "큰 토끼가 적 위로 떨어진다. 260%, 쿨타임 12초",
 			"detail": "적이 가장 많은 곳(정예는 2명, 보스는 4명으로 친다)에 떨어져, 화면 폭의 1/5쯤 안의 적을 0.6초 멈추고 밀어낸다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"rabbit"),
 		},

@@ -2,7 +2,7 @@ extends Node
 ## Autoload "Save": everything the game keeps between launches.
 ##
 ## user://ascend.cfg — settings and records (small, rewritten whole when one of them changes)
-##   [settings] sound (bool), haptic (bool), reduce_fx (bool), btn_scale (0.85 .. 1.15),
+##   [settings] sound (bool), quiet (bool: heard, but softly), haptic (bool), reduce_fx (bool), btn_scale (0.85 .. 1.15),
 ##              land (1 …: the land chosen on the home screen, where a new run starts),
 ##              saver (bool: 절전 — the game runs at 30 fps instead of 60)
 ##   [land1], [land2] …   what was done in that land (see Land for what it is good for):
@@ -50,6 +50,7 @@ const RUN_VERSION := 3
 const RUN_OLDEST := 1
 
 var sound: bool = true
+var quiet: bool = false
 var haptic: bool = true
 var reduce_fx: bool = false
 var btn_scale: float = 1.0
@@ -81,6 +82,7 @@ func _ready() -> void:
 	if cf != null:
 		# (every value is asked for its kind first: one that is not what it should be must not cost the rest of the account)
 		sound = _flag(cf.get_value("settings", "sound", true), true)
+		quiet = _flag(cf.get_value("settings", "quiet", false), false)
 		haptic = _flag(cf.get_value("settings", "haptic", true), true)
 		reduce_fx = _flag(cf.get_value("settings", "reduce_fx", false), false)
 		btn_scale = clampf(_num(cf.get_value("settings", "btn_scale", 1.0), 1.0), 0.85, 1.15)
@@ -108,6 +110,7 @@ func _ready() -> void:
 		land = 1
 	_load_run()
 	apply_fps()
+	apply_sound()
 
 
 ## Read an account file. False = there is none, or it is not all there: a file that was cut off can still be read,
@@ -150,6 +153,7 @@ func write() -> bool:
 	var cf := ConfigFile.new()
 	cf.set_value("file", "v", 2)              # (first and last: see _read)
 	cf.set_value("settings", "sound", sound)
+	cf.set_value("settings", "quiet", quiet)
 	cf.set_value("settings", "haptic", haptic)
 	cf.set_value("settings", "reduce_fx", reduce_fx)
 	cf.set_value("settings", "btn_scale", btn_scale)
@@ -210,11 +214,26 @@ func flush() -> void:
 # --- settings -------------------------------------------------------------------------------------------
 
 ## Settings changed from a menu are stored at once.
-func set_sound(on: bool) -> void:
-	sound = on
-	if not on:
+const QUIET_DB := -11.0
+const SOUND_WORD: Array[String] = ["끔", "작게", "크게"]
+
+
+## How loud the game is: 0 = 끔, 1 = 작게, 2 = 크게.
+func sound_step() -> int:
+	return 0 if not sound else 1 if quiet else 2
+
+
+func set_sound_step(step: int) -> void:
+	sound = step > 0
+	quiet = step == 1
+	apply_sound()
+	if not sound:
 		Sfx.bgm(false)
 	write()
+
+
+func apply_sound() -> void:
+	AudioServer.set_bus_volume_db(0, QUIET_DB if quiet else 0.0)
 
 
 func set_haptic(on: bool) -> void:
@@ -226,6 +245,12 @@ func set_land(n: int) -> void:
 	if n != land and land_open(n):
 		land = n
 		write()
+
+
+## Fewer flashes and a steadier picture (no black frames, a third of the shaking: Fx).
+func set_calm(on: bool) -> void:
+	reduce_fx = on
+	write()
 
 
 func set_saver(on: bool) -> void:
@@ -348,7 +373,10 @@ func _load_run() -> void:
 		if not run.is_empty():
 			run_lost = false
 			return
-		run_lost = run_lost or FileAccess.file_exists(name)
+		if FileAccess.file_exists(name):
+			run_lost = true
+			if not _no_io():              # (laid aside: it is said once, not at every start from now on)
+				DirAccess.rename_absolute(name, name + ".bad")
 
 
 func _take_run(name: String) -> void:
@@ -384,6 +412,13 @@ func _take_run(name: String) -> void:
 
 
 var run_stored: bool = true            # the last write of the run is on the disk
+
+
+## The run could not be written the last time it was tried: there is no room left on the phone.
+func run_unsaved() -> bool:
+	if _writing >= 0 and WorkerThreadPool.is_task_completed(_writing):
+		_wait_run()
+	return not run_stored and has_run()
 
 
 ## Writing the file takes a few ms, and in the middle of a fight that is a lost frame: every few seconds, on a slow phone. So the

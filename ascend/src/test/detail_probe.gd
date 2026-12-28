@@ -223,7 +223,7 @@ func _take() -> void:
 
 
 func _items(s: UiScreen) -> Array[StatSheet.Item]:
-	if s.get(&"_sheet") != null:
+	if s.get(&"_sheet") is StatSheet.Block:
 		return (s.get(&"_sheet") as StatSheet.Block).items
 	var out: Array[StatSheet.Item] = []
 	out.assign(s.get(&"_items"))
@@ -231,6 +231,8 @@ func _items(s: UiScreen) -> Array[StatSheet.Item]:
 
 
 func _tiles(s: UiScreen) -> Array:
+	if s.get(&"_sheet") is DragSheet:
+		return [s.get(&"_tiles"), 0, 0, Rect2()]
 	var src: Object = s.get(&"_sheet") if s.get(&"_sheet") != null else s
 	return [src.get(&"_tiles"), src.get(&"_first"), src.get(&"_more"), src.get(&"_more_at")]
 
@@ -252,7 +254,7 @@ func _walk(host: String, s: UiScreen) -> void:
 		var tiles: Array = page[0]
 		if tiles.is_empty():
 			# a form without room for tiles: one button in the header opens the first effect
-			var sheet: StatSheet.Block = s.get(&"_sheet") if s.get(&"_sheet") != null else null
+			var sheet: StatSheet.Block = s.get(&"_sheet") as StatSheet.Block
 			if sheet == null or not bool(s.get(&"_sheet_on")):
 				_bad.append("the screen has no room for the list at all")
 				break
@@ -274,6 +276,12 @@ func _walk(host: String, s: UiScreen) -> void:
 		for k in tiles.size():
 			var i := int(page[1]) + k
 			var r: Rect2 = tiles[k]
+			var drags := s.get(&"_sheet") as DragSheet
+			if drags != null:                # (the result: the tiles are on the sheet, which is dragged)
+				drags.call(&"_put", clampf(r.position.y - 40.0, 0.0, drags.x_max))
+				r.position += drags.position - Vector2(0.0, drags.x)
+				if r.end.y > drags.position.y + drags.size.y + 0.5:
+					_bad.append("tile %d cannot be dragged into sight" % i)
 			if not Rect2(Vector2.ZERO, s.canvas()).encloses(r):
 				_bad.append("tile %d leaves the screen" % i)
 			_tap(s, r.get_center())

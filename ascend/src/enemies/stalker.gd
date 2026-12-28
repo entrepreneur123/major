@@ -256,7 +256,7 @@ func on_death(_h: Hit) -> void:
 
 
 # ======== LOOK ========
-# A small stick man (Man) bent low, who shows you the back of his head: cropped hair with its crown, two ears, the knot of a black scarf
+# A small stick man (Man) bent low, who shows you the back of his head: cropped hair with its crown, two ears, the knot of a dark scarf
 # with its long ends flying. He creeps on tiptoe, both hands up before him like a burglar, and turns round once in his loop: that, and
 # the two blades he has then, is the warning:
 #   prowl    low steps on bent knees, his paws feel their way, the head floats still over it all. Standing he cannot stand: from one foot
@@ -434,11 +434,11 @@ func draw_body() -> void:
 	Kit.prop(self, A_SCARF, FLY[int(_beat + Kit.phase) & 3], 0, m.hd - m.up * 11.0 - m.fw * 7.0, Vector2.from_angle(a), 0.95)
 	m.head(self, A_HEAD, face)
 	if face == 2:
-		Kit.eyes_on(self, 0.4, -.6, 10.6, 5.2, Kit.Eye.WIDE, eye)
+		Kit.eyes_on(self, 0.4, -.6, 10.6, 5.2, Kit.Eye.BALL, eye)
 	if steel > 0.02:
 		Kit.prop(self, A_DAGGER, 0, 0, j2.hand(), j2.weapon_dir(), steel)
 	if dazed and steel > 0.5:
-		Brush.put(self, A_DAZE, int(G.t * 12.0) % 3, 0, m.hd + Vector2(0.0, -24.0), Vector2.RIGHT, 18.0, Kit.line)
+		Brush.put(self, A_DAZE, int(G.t * 12.0) % 3, 0, m.hd + Vector2(0.0, -24.0), Vector2.RIGHT, 18.0, Kit.line, Brush.FLAT)
 
 
 ## What is left of it while vanished: one thin ring on the ground, breathing.
@@ -450,8 +450,8 @@ func _draw_mark() -> void:
 func _fx_vanish() -> void:
 	G.fx.custom(_sink_look(position, float(facing), draw_scale), 0.2)
 	G.fx.shards(chest(), 4, Pal.MID, 170.0, 8.0)
-	G.fx.ring(position, 34.0, 8.0, 0.2, Pal.DARK, 3.0)
-	G.fx.dust(position, 3)
+	G.fx.ring(position, 34.0, 8.0, 0.2, Pal.ENEMY, 3.0)
+	G.fx.foe_dust(position, 3)
 
 
 ## How he goes: pulled up long and thin, down into the floor, and the scarf after him. (Plain values only: he is somewhere else already.)
@@ -462,10 +462,10 @@ static func _sink_look(at: Vector2, f: float, s: float) -> Callable:
 		var top := at + Vector2(12.0 * f * (1.0 - u), lerpf(-56.0, -3.0, down)) * s
 		if u < 0.8:
 			Ink.stroke(ci, at, top, Rig.LW * s, Pal.ENEMY)
-			Brush.stamp(ci, A_HEAD, 0, 0, top, Vector2(k * f * lerpf(0.9, 0.22, u), 0.0), Vector2(0.0, k * lerpf(1.15, 1.7, u)), Kit.GREY_L)
+			Brush.stamp(ci, A_HEAD, 0, 0, top, Vector2(k * f * lerpf(0.9, 0.22, u), 0.0), Vector2(0.0, k * lerpf(1.15, 1.7, u)), Kit.GREY_L, Brush.FOE)
 		# (its ends lie to the left of the knot: turned a quarter they stand up)
 		var knot := at + Vector2(3.0 * f, lerpf(-40.0, 4.0, down)) * s
-		Brush.stamp(ci, A_SCARF, FLY[int(u * 5.0) & 3], 0, knot, Vector2(0.0, k * lerpf(0.9, 0.6, u)), Vector2(k * f * lerpf(0.8, 0.35, u), 0.0), Kit.GREY_L)
+		Brush.stamp(ci, A_SCARF, FLY[int(u * 5.0) & 3], 0, knot, Vector2(0.0, k * lerpf(0.9, 0.6, u)), Vector2(k * f * lerpf(0.8, 0.35, u), 0.0), Kit.GREY_L, Brush.FOE)
 
 
 ## It is behind you: a hard pop at the spot it comes out of.
@@ -481,15 +481,15 @@ func _fx_appear() -> void:
 ## The twin slash across the fan.
 func _fx_slash(landed: bool) -> void:
 	var at := position + Vector2(0.0, -30.0)
-	G.fx.slash(at, _aim.angle(), REACH * 0.86, HALF_DEG * 2.0, {"thick": 15.0, "col": Pal.DARK, "life": 0.14, "sweep": 1.0})
+	G.fx.slash(at, _aim.angle(), REACH * 0.86, HALF_DEG * 2.0, {"thick": 15.0, "col": Pal.ENEMY, "life": 0.14, "sweep": 1.0})
 	G.fx.slash(at, _aim.angle(), REACH * 0.62, HALF_DEG * 2.0, {"thick": 10.0, "col": Pal.DANGER, "life": 0.12, "sweep": -1.0, "core": false})
 	pop_squash(1.25, 0.8)
 	if not landed:
-		G.fx.dust(position + _aim * 40.0, 3, 90.0, _aim)
+		G.fx.foe_dust(position + _aim * 40.0, 3, 90.0, _aim)
 
 
 func _fx_hop() -> void:
-	G.fx.dust(position, 4)
+	G.fx.foe_dust(position, 4)
 	pop_squash(0.8, 1.2)
 
 

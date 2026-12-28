@@ -1240,7 +1240,7 @@ func traits() -> Array[Dictionary]:
 		},
 		{
 			"id": &"refund", "name": "여럿 치면 충전", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "차로 4명을 칠 때마다 스킬 쿨 -1초",
+			"desc": "차로 4명을 칠 때마다 스킬 쿨타임 -1초",
 			"detail": "3명만 쳤으면 다음 돌진에 이어서 센다. 각성 뒤에는 갈 때와 올 때 친 수를 합쳐서 센다.",
 		},
 	]
@@ -1261,7 +1261,7 @@ func legacies() -> Array[Dictionary]:
 			"apply": func(p: Player) -> void: _legacy(p, &"tyre"),
 		},
 		{
-			"id": &"car", "kind": "skill", "name": "자동차 돌진", "desc": "차를 타고 들이받는다. 220%, 쿨 13초",
+			"id": &"car", "kind": "skill", "name": "자동차 돌진", "desc": "차를 타고 들이받는다. 220%, 쿨타임 13초",
 			"detail": "미는 쪽으로, 안 밀면 적이 많은 쪽으로 화면 폭의 7/10쯤까지 달린다. 차 안에서는 맞지 않고, 끊기지도 않는다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"car"),
 		},

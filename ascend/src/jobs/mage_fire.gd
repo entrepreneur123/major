@@ -520,6 +520,6 @@ func _fx_sk_land(c: Vector2, r: float, hits: int, full: bool = true) -> void:
 	if not full:                       # the second one of 마법 한 번 더: no black frame, no flash
 		return
 	fx.zoom_punch(0.06)
-	fx.impact_frame(2)
+	Feel.auto_frame(2, c)
 	if hits > 0:
 		fx.flash(Pal.LIGHT, 0.14, 0.08)

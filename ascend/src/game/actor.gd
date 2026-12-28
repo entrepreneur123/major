@@ -358,7 +358,7 @@ func tick_body(dt: float) -> void:
 		if push == Vector2.ZERO and _kb_skid:
 			_kb_skid = false
 			if z <= 0.5 and not dead and G.fx != null:
-				G.fx.dust(position, 4, 110.0)
+				_floor_dust(4, 110.0)
 	if z > 0.0 or vz > 0.0:
 		var fall := vz
 		vz -= Cfg.GRAVITY * _grav_k * dt
@@ -376,9 +376,9 @@ func tick_body(dt: float) -> void:
 					_kb_skid = false
 					hard = maxf(hard, 0.75)
 					if not dead and G.fx != null:
-						G.fx.dust(position, 4, 110.0)
+						_floor_dust(4, 110.0)
 				elif hard > 0.45 and G.fx != null:
-					G.fx.dust(position, 2, 70.0)
+					_floor_dust(2, 70.0)
 				pop_squash(1.0 + 0.3 * hard, 1.0 - 0.28 * hard)
 			on_land()
 	if flash > 0.0:
@@ -423,6 +423,11 @@ func _tick_squash(dt: float) -> void:
 
 func on_land() -> void:
 	pass
+
+
+## What it kicks up when it skids to a stop or comes down.
+func _floor_dust(n: int, speed: float) -> void:
+	G.fx.dust(position, n, speed)
 
 
 ## Kept for old content scripts: additive light is no longer drawn (the look has no glow).

@@ -63,8 +63,8 @@ func tip() -> Vector2:
 
 
 # --- drawing ------------------------------------------------------------------------------------------
-# ENEMY DANGER = RED, FILLED, ON THE GROUND, WITH A CLOCK. Only this file (and an enemy's shot)
-# ever paints the danger red on the field, and nothing of the hero's is ever a filled area that
+# ENEMY DANGER = RED, FILLED, ON THE GROUND, WITH A CLOCK. Only this file (and an enemy's shot, and the
+# way it is about to take: Fx.lane) ever paints the danger red on the field, and nothing of the hero's is ever a filled area that
 # waits. It is painted with the same brush as every blow (the drawings: tools/fx/base.py, "an enemy's
 # red areas"), in flat OPAQUE tints of the one red:
 #   WHERE   the whole area in a pale red from the first frame, exactly the hit area;
@@ -74,14 +74,14 @@ func tip() -> Vector2:
 #           outer side IS the true edge;
 #   HOT     the last 0.08 s: the whole area strong red under a heavier stroke: "now";
 #   FIRED   solid red for two frames.
-# Edge and paint are three drawings each, another one nine times a second, so the area lives like
+# Edge and paint are three drawings each, another one five times a second, so the area lives like
 # everything else that is drawn by hand.
 # What the edge says:  a HEAVY blow has a heavier stroke;  a lane that is still AIMING at the hero
 # has a THIN stroke, and the brush comes down on it (thick, then its own weight) the moment it locks.
 # The stroke is never broken: a closed contour round a fill is the enemy's, a broken outline with
 # nothing in it is the hero's (his reach ring, his keg's ring), also with the colour taken away.
-# WHO it comes from is one mark painted inside the area, picked once from the shape and the
-# owner's kind (see _pick_mark): nothing that needs the enemies' own scripts.
+# NOTHING ELSE stands inside it. (It once carried a mark that said whose it was: with five areas on
+# the floor that was a second crowd to look at. Who strikes is seen by who winds up.)
 #
 # TRUTH. The shapes are the ones contains() tests: a circle, a fan, and a lane with ROUND ends
 # (seg_dist <= width / 2 is a capsule). Soft corners and the torn front only ever take a few px AWAY
@@ -91,8 +91,6 @@ func tip() -> Vector2:
 static var A_RIM := Brush.art(&"base", &"rim")
 static var A_TIDE := Brush.art(&"base", &"tide")
 static var A_GUST := Brush.art(&"base", &"gust")
-static var A_PEN := Brush.art(&"base", &"pen")
-static var A_WHO := Brush.art(&"base", &"who")
 static var A_POOL := Brush.art(&"foes", &"pool")
 
 const RIM_W := 9.6             # how wide the edge's drawing is laid; its ink is about half of that
@@ -103,12 +101,11 @@ const STAMP_T := 0.10
 const HOT_W := 4.0             # ... more in the last moment
 const WASH := 0.13             # how red the whole-area tint is (0 = white, 1 = the danger red)
 const CLOCK := 0.42            # the paint that runs out
-const MARK := 0.7              # the mark inside
 const HOT := 0.62              # the whole area in its last 0.08 s ...
 const HOT_WET := 0.8           # ... and the paint on it
 const HOT_T := 0.08
 const FLASH_T := 0.03          # seconds the area stays solid once it fires: 2 frames (longer under hitstop)
-const BOIL := 9.0              # drawings per second
+const BOIL := 5.0              # drawings per second: alive, never a flicker (several areas lie on the floor at once)
 const START := -2.2            # where the brush starts a circle (radians; up and to the left)
 const PAST := 0.24             # ... and how far past its start it comes home
 const CORNER := 7.0            # radius of a fan's two soft outer corners
@@ -116,45 +113,16 @@ const UNDER := 1.6             # a fill's hard side lies this far inside the tru
 const GUST_L := 420.0 / 104.0  # the lane's paint: length of its drawing for a width of 1
 const STEP := 13.0             # px of curve per piece of the stroke
 
-enum Mark { UNSET = -1, NONE, SPLASH, TICKS, TARGET, SWELL, CURSE, RIM, ARC, TWIN, WALL, SPINE, CUT, CHEVRONS, DASHES, SIGHT }
-
-var _mark: int = Mark.UNSET
-var _seed: int = 0                                   # which drawing it starts with, and where a circle's paint has its seam
+var _seed: int = -1                                  # which drawing it starts with, and where a circle's paint has its seam
 var _edge := PackedVector2Array()                    # the middle of the edge's stroke, for a fan and a lane ...
 var _edge_of := PackedFloat64Array([0.0, 0.0, 0.0, 0.0, -1.0])        # ... at this place, way and stroke width
-
-
-const MARK_OF := {&"splash": Mark.SPLASH, &"ticks": Mark.TICKS, &"target": Mark.TARGET, &"swell": Mark.SWELL, &"curse": Mark.CURSE, &"rim": Mark.RIM,
-	&"arc": Mark.ARC, &"twin": Mark.TWIN, &"wall": Mark.WALL, &"spine": Mark.SPINE, &"cut": Mark.CUT, &"chevrons": Mark.CHEVRONS, &"dashes": Mark.DASHES,
-	&"sight": Mark.SIGHT, &"none": Mark.NONE}
-
-
-## Which mark says who this warning comes from: it stands in the kind's row (EnemyDB.mark), by shape.
-##   circle  splash (it lands there) · ticks (strokes thrown at the rim) · swell (a ring inside) · curse (a wide open eye) ·
-##           rim (a second edge) · nobody's circle (a falling shell, a death blast): a target · one with a safe middle: nothing
-##   fan     arc, a stroke along the swing (anything unknown) · twin: two · wall: a fat one on the front · spine: a spear's
-##           line · cut: one straight cut
-##   lane    chevrons (feet along the run) · dashes (something thrown) · sight (a sight line)
-func _pick_mark() -> int:
-	var k: StringName = &""
-	if owner != null and is_instance_valid(owner):
-		k = owner.kind
-	match shape:
-		Shape.CIRCLE:
-			if owner == null:
-				return Mark.TARGET
-			return Mark.NONE if hole > 0.0 else MARK_OF.get(EnemyDB.mark(k, &"circle"), Mark.NONE)
-		Shape.SECTOR:
-			return Mark.NONE if half >= PI - 0.001 else MARK_OF.get(EnemyDB.mark(k, &"fan"), Mark.ARC)
-	return MARK_OF.get(EnemyDB.mark(k, &"lane"), Mark.NONE)
 
 
 ## Draw on the ground layer (world space). Called by World.draw_ground.
 func paint(ci: CanvasItem) -> void:
 	if cancelled:
 		return
-	if _mark == Mark.UNSET:
-		_mark = _pick_mark()
+	if _seed < 0:
 		_seed = int(get_instance_id() >> 3) & 1023
 	var red := Pal.DANGER
 	if fired:
@@ -170,8 +138,6 @@ func paint(ci: CanvasItem) -> void:
 		return
 	_area(ci, Pal.tint(red, WASH), UNDER)
 	_wet(ci, f, Pal.tint(red, CLOCK), frac())
-	if _mark > Mark.NONE:
-		_marks(ci, Pal.tint(red, MARK))
 	if track_mode != 0 and t < track_until:
 		w = AIM_W                                  # still aiming: the brush has not come down yet
 	else:
@@ -368,52 +334,3 @@ static func paint_ring(ci: CanvasItem, c: Vector2, ro: float, band: float, fade:
 		Brush.arc(ci, A_RIM, (f + 1) % 3, 0, c, ro - back * 0.5 - w * 0.3, 0.9, 0.9 + TAU + PAST, back, Pal.tint(Pal.DANGER, 0.3), 1.0, Brush.FLAT)
 		Brush.arc(ci, A_RIM, f, 0, c, ro - w * 0.5, START, START + TAU + PAST, w, Pal.DANGER, 1.0, Brush.FLAT)
 
-
-## WHO: the mark of the owner's kind (see _pick_mark), a few strokes in one tone, inside the area.
-func _marks(ci: CanvasItem, col: Color) -> void:
-	match _mark:
-		Mark.SPLASH:
-			Brush.put(ci, A_WHO, 0, 0, pos, Vector2.RIGHT, r * 0.66, col, Brush.FLAT)
-		Mark.TARGET:
-			Brush.put(ci, A_WHO, 0, 1, pos, Vector2.RIGHT, r * 0.5, col, Brush.FLAT)
-		Mark.CURSE:
-			Brush.put(ci, A_WHO, 0, 2, pos, Vector2.RIGHT, r * 0.6, col, Brush.FLAT)
-		Mark.TICKS:
-			for i in 8:
-				var d := Mx.dir(TAU * (float(i) + 0.5) / 8.0 + 0.09 * float(i % 3))
-				Brush.line(ci, A_PEN, 0, i, pos + d * (r * 0.6), pos + d * (r - 8.0), 9.0, col, Brush.FLAT)
-		Mark.SWELL:
-			for i in 3:
-				var a := TAU * float(i) / 3.0 + 0.4
-				Brush.arc(ci, A_PEN, 0, i, pos, r * 0.7, a, a + 1.7, 9.0, col, 1.0, Brush.FLAT)
-		Mark.RIM:
-			Brush.arc(ci, A_RIM, 1, 0, pos, r - 19.0, 0.8, 0.8 + TAU + PAST, 8.0, col, 1.0, Brush.FLAT, 1.0, 20.0)
-		Mark.ARC, Mark.TWIN, Mark.WALL:
-			var ang := dir.angle()
-			var span := maxf(half - 0.24, 0.12)
-			if _mark == Mark.WALL:
-				Brush.arc(ci, A_PEN, 0, 1, pos, r - 17.0, ang - span, ang + span, 15.0, col, 1.0, Brush.FLAT)
-			else:
-				Brush.arc(ci, A_PEN, 0, 0, pos, r * (0.66 if _mark == Mark.ARC else 0.76), ang - span, ang + span, 11.0 if _mark == Mark.ARC else 15.0, col, 1.0, Brush.FLAT)
-				if _mark == Mark.TWIN:
-					Brush.arc(ci, A_PEN, 0, 2, pos, r * 0.52, ang - span, ang + span, 13.0, col, 1.0, Brush.FLAT)
-		Mark.SPINE:
-			Brush.line(ci, A_PEN, 0, 0, pos + dir * (r * 0.3), pos + dir * (r - 9.0), 11.0, col, Brush.FLAT)
-		Mark.CUT:
-			var ang2 := dir.angle()
-			var span2 := maxf(half - 0.2, 0.1)
-			Brush.line(ci, A_PEN, 0, 2, pos + Mx.dir(ang2 - span2) * (r * 0.84), pos + Mx.dir(ang2 + span2) * (r * 0.44), 12.0, col, Brush.FLAT)
-		Mark.CHEVRONS:
-			var s := 42.0
-			while s < length - 6.0:
-				Brush.put(ci, A_WHO, 0, 3, pos + dir * s, dir, width * 0.4, col, Brush.FLAT)
-				s += 62.0
-		Mark.DASHES:
-			var s2 := 24.0
-			var i2 := 0
-			while s2 < length - 4.0:
-				Brush.line(ci, A_PEN, 0, i2, pos + dir * s2, pos + dir * (s2 + 20.0), 7.5, col, Brush.FLAT)
-				s2 += 38.0
-				i2 += 1
-		Mark.SIGHT:
-			Brush.line(ci, A_PEN, 0, 1, pos + dir * 10.0, pos + dir * maxf(length - 4.0, 13.0), 6.0, col, Brush.FLAT)

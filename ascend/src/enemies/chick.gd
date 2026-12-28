@@ -116,7 +116,7 @@ func _pecked(_landed: bool) -> void:
 	_tele = null
 	release_token()
 	Sfx.play(&"hit_light", 0.2, 1.7)
-	G.fx.dust(_to, 2, 60.0)
+	G.fx.foe_dust(_to, 2, 60.0)
 
 
 func plan(c: Telegraph) -> bool:
@@ -359,7 +359,7 @@ func _draw_egg() -> void:
 	var frame := 0 if u < 0.5 else (1 if u < 0.8 else 2)
 	Kit.pic(self, A_EGG, frame, 0, Vector2(rot * 14.0, -jump), Kit.stretch(0.02 * jump), 0.0, rot)
 	if frame == 2:
-		Kit.eyes_on(self, 1.0, -20.0, 0.0, 3.4, Kit.Eye.BALL, Kit.CALM)
+		Kit.eyes_on(self, 1.0, -20.0, 0.0, 3.6, Kit.Eye.LIGHT, Kit.CALM)      # (a dark one is lost in the hole)
 
 
 # ---- a run left and taken up again (Enemy.keep) ----

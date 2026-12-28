@@ -1102,42 +1102,6 @@ def gust(f, v):
     return p
 
 
-def pen(f, v):
-    """one short stroke of the pen: set down, drawn, lifted (a mark inside an area)"""
-    p = Page(150, 26, 2660 + v)
-    b = (3, -3, 0)[v]
-    p.stroke([(4, 13 + b), (75, 13 - b), (146, 13 + b * .6)], 19, INK, press=[(0, .3), (.14, .95), (.4, 1), (.78, .55), (1, .06)], rough=.09, dry=.3 if v == 2 else .16)
-    return p
-
-
-def who(f, v):
-    """whose area it is, painted on the floor: splashed slime · a target · a curse · the way it will run"""
-    p = Page(150, 150, 2680 + v, r=66)
-    x, y = p.c
-    P = lambda *q: [(x + a, y + b) for a, b in q]
-    if v == 0:                                          # it lands here: a splash with drops
-        p.flare((x, y + 4), 52, 9, INK, .62, 0, None, rough=.2, rot=.3, sq=.8)
-        for a, r, k in ((-150, 60, 7), (-62, 58, 9), (-20, 62, 6), (38, 58, 7), (150, 60, 8)):
-            q = polar((x, y + 4), math.radians(a), r)
-            p.blot((q[0], y + 4 + (q[1] - y - 4) * .85), k, INK, .14)
-        p.stroke(P((-20, 2), (-4, -8), (14, -6)), 8, OFF, .3, .5, n=30)
-    elif v == 1:                                        # a target drawn in one go
-        p.stroke([(x + math.cos(t) * r * 1.02, y + math.sin(t) * r) for t, r in zip(np.radians(np.linspace(-120, 262, 26)), np.linspace(38, 35, 26))], 12, INK, .06, .2, .07, .2, n=140)
-        for a in (0, 90, 180, 270):
-            p.dash(math.radians(a + p.rng.uniform(-4, 4)), 22, 64, 13, INK, head=.2, tail=.6)
-        p.blot((x, y), 7.5, INK, .12)
-    elif v == 2:                                        # a crooked sun: an eye that is wide open
-        for i in range(9):
-            a = TAU * i / 9 + p.rng.uniform(-.08, .08)
-            p.dash(a, 38, 62 + (i % 2) * 6, 13, INK, head=.15, tail=.7, bend=.12)
-        p.stroke(P((-34, 3), (-18, -16), (2, -21), (22, -14), (35, 3), (18, 17), (-2, 21), (-20, 15), (-33, 2)), 9, INK, .05, .1, .06, n=120)
-        p.blot((x, y), 11, INK, .1)
-    else:                                               # a hoof's push: two strokes that meet
-        p.stroke(P((-30, -44), (0, -26), (34, 0)), 21, INK, .2, .16, .07, .2)
-        p.stroke(P((-34, 46), (-2, 26), (34, 1)), 21, INK, .2, .16, .07, .2)
-    return p
-
-
 def heal(f, v):
     """What mends him, on the floor, 1 = its radius: a fat heart, green, that will not keep quite still."""
     p = Page(76, 76, 900 + f, None, 27)
@@ -1193,8 +1157,6 @@ BOOK = {                                             # name: (drawing, frames, h
     "rim": (rim, 3, 1, True),
     "tide": (tide, 3, 1, True),
     "gust": (gust, 3, 1, True),
-    "pen": (pen, 1, 3, True),
-    "who": (who, 1, 4, False),
     "heal": (heal, 3, 1, False),
     "shade": (shade, 1, 1, False),
 }

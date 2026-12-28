@@ -347,7 +347,9 @@ func draw_body() -> void:
 		Kit.prop(self, A_CORD, 0, 0, Kit.on(CORD.x * wide, CORD.y), ax.rotated(cord), 0.4 + 0.6 * wide)
 	var squeezed := Kit.mood == Kit.OUCH or acting and state == &"wet" and st < 0.2
 	if lid < 2.8 and not squeezed:
-		Kit.prop(self, A_IRIS, iris, 0, Kit.on(MID.x + gx, MID.y + gy), ax, pin)
+		# (dark, as the eyes of all of them are: Kit.prop would give it the softer ink of a body)
+		Brush.put(self, A_IRIS, iris, 0, Kit.on(MID.x + gx, MID.y + gy), ax, Kit.PIC * pin, Kit.line if Kit.solid else Kit.shade,
+			Brush.FLAT if Kit.solid else Brush.PLAIN)
 	_lid(lid, squeezed)
 	if acting and state == &"wet":
 		_tears()
@@ -416,7 +418,7 @@ func _lid(down: float, squeezed: bool) -> void:
 		f = LID_ART[n]
 		k = maxf(edge, 5.0) / float(LID_EDGE[n])
 	Brush.stamp(self, A_LID, f, 0, Kit.on(0.0, TOP * (1.0 - k)), Kit._pax * Kit.PIC, Kit._pay * (Kit.PIC * k), Kit.line if Kit.solid else Kit.shade,
-		Brush.FLAT if Kit.solid else Brush.PLAIN)
+		Brush.FLAT if Kit.solid else Brush.FOE)
 
 
 ## Two that run down over it and one that flies.

@@ -22,8 +22,9 @@ extends Control
 ##   AUTHORED (formation posts, the hero's mark) above their zone (Cfg.FIELD / Cfg.pad_zone()), and a
 ##   button that has a body under it (the hero, an enemy) turns SEE-THROUGH for as long as it does:
 ##   its disc thins out, the outline and the picture stay. So nothing that matters is ever hidden.
-## A press is sent on touch-DOWN (Pad buffers it); a stick finger sliding over a button presses nothing
-## and a finger that went down on a button never steers. A thumb that lands a little beside a button
+## A press is sent on touch-DOWN (Pad buffers it); a stick finger sliding over a button presses nothing.
+## A finger that went down on a button and is dragged PULL px steers from there on: the button sits where a
+## thumb rests, and a hero who stands still under a swipe reads as broken controls. A thumb that lands a little beside a button
 ## still presses it (the nearest one) instead of starting a stick. A second finger can press a button
 ## while the first keeps steering.
 ## States (draw_button() draws them, and the sheet tool src/test/skill_sheet.gd shows them all):
@@ -54,8 +55,12 @@ extends Control
 ##   set_mirrored(on)  swap the two slots and remember it
 ##   stick_latency()   frames between the last touch-down and the first frame the stick had a value
 
-const HINT := "화면을 누른 채 끌어서 이동"
+## What a new player is told, each once in an account and gone the moment he has done it.
+const HINT := "누른 채 끌어서 이동 · 공격은 저절로"
 const HINT_ID := "move"
+const HINT_SKILL := "그림을 누르면 스킬"
+const HINT_SKILL_ID := "skill"
+const PULL := 24.0                      # px a finger that came down on a button is dragged until it steers
 const SLOP := 18.0                      # px beyond its rim a touch still presses a button
 const ICON_K := 0.74                    # half the picture's box / button radius
 const NUM_K := 0.74                     # size of the seconds numeral / button radius
@@ -148,6 +153,8 @@ var _k: float = 1.0                     # control scale
 var _canvas: Vector2 = Vector2.ZERO
 var _epoch: int = 0
 var _hint_on: bool = false
+var _hint_text: String = HINT
+var _teach: bool = false                # he has not pressed a skill yet, ever
 var _hint_k: float = 0.0
 var _hint_y: float = 0.0
 var _moved: float = 0.0
@@ -175,6 +182,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_epoch = Pad.epoch
 	_hint_on = not G.bot and (G.args.has("hint") or not Save.hint_seen(HINT_ID))
+	_teach = not G.bot and not Save.hint_seen(HINT_SKILL_ID)
 	_hint_k = 1.0 if _hint_on else 0.0
 
 
@@ -331,6 +339,12 @@ func touch(index: int, pos: Vector2, pressed: bool) -> void:
 			return
 		_kind[index] = K_BTN
 		_held[index] = b
+		_wait_at[index] = pos
+		if _teach:
+			_teach = false
+			Save.mark_hint(HINT_SKILL_ID)
+			if _hint_text == HINT_SKILL:
+				_hint_on = false
 		b.finger = index
 		b.inv = INV_MIN
 		b.sc = PRESS_SC
@@ -352,6 +366,17 @@ func drag(index: int, pos: Vector2) -> void:
 	if kind == K_STICK:
 		_thumb = pos
 		_apply_stick()
+		return
+	if kind == K_BTN:
+		# The thumb rests where the button is, and it was put down to run: the skill went off on the touch, and from here on
+		# this finger steers — from where it came down, so nothing of the swipe is lost.
+		var at: Vector2 = _wait_at.get(index, pos)
+		if _stick_id == -1 and pos.distance_to(at) > PULL * _k:
+			_lift(index)
+			_born_btn.erase(index)
+			_begin_stick(index, at)
+			_thumb = pos
+			_apply_stick()
 		return
 	if kind == -1:
 		# A finger that is down but unknown — it rested on the glass through a pause, an overlay or a
@@ -665,12 +690,21 @@ func _tick_hint(dt: float) -> void:
 		if _hint_k > 0.0:
 			_hint_k = maxf(0.0, _hint_k - dt / 0.3)
 			_redraw = true
+		elif _teach and _skill.shown and _skill.ready_now() and not _off and G.dir != null and G.dir.phase == Director.Phase.FIGHT:
+			_hint_text = HINT_SKILL
+			_hint_on = true
+			_hint_k = 1.0
+			_redraw = true
 		return
 	# one quiet line just above the buttons (the same place on every screen)
 	var y := strip_rect().position.y - 34.0
 	if absf(y - _hint_y) > 0.5:
 		_hint_y = y
 		_redraw = true
+	if _hint_text == HINT_SKILL:
+		if not _skill.shown:
+			_hint_on = false             # (another round, another button: it is said again when there is one)
+		return
 	var p := G.player
 	if p != null and Pad.steering() and p.vel.length() > 40.0:
 		_moved += dt
@@ -685,7 +719,7 @@ func _tick_hint(dt: float) -> void:
 func _draw() -> void:
 	if _hint_k > 0.01:
 		var fs := int(round(22.0 * maxf(_k, 0.85)))
-		draw_string(G.font_bold, Vector2(0.0, _hint_y), HINT, HORIZONTAL_ALIGNMENT_CENTER, _canvas.x, fs, Pal.a(Pal.DARK, 0.5 * _hint_k))
+		draw_string(G.font_text, Vector2(0.0, _hint_y), _hint_text, HORIZONTAL_ALIGNMENT_CENTER, _canvas.x, fs, Pal.a(Pal.DARK, 0.5 * _hint_k))
 	var lw := maxf(2.0, UiKit.LINE * _k)
 	for b in _btns:
 		if not b.shown:
@@ -762,7 +796,7 @@ static func draw_button(ci: CanvasItem, c: Vector2, r0: float, lw: float, icon: 
 	SkillIcons.draw(ci, icon, box, (grey.lerp(Pal.LIGHT, QUIET_NUM) if num else grey) if quiet else tint, mark, quiet)
 	if num:
 		var fs := int(round(r0 * NUM_K))
-		var font := G.font_black
+		var font := G.font_title
 		var base := c.y + (font.get_ascent(fs) - font.get_descent(fs)) * 0.5
 		ci.draw_string_outline(font, Vector2(c.x - 200.0, base), secs, HORIZONTAL_ALIGNMENT_CENTER, 400.0, fs, maxi(4, int(lw * 2.0)), Pal.LIGHT)
 		ci.draw_string(font, Vector2(c.x - 200.0, base), secs, HORIZONTAL_ALIGNMENT_CENTER, 400.0, fs, Pal.DARK)

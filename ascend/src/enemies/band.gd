@@ -276,7 +276,7 @@ func _sit() -> void:
 	rest_until = G.t + SAT
 	set_state(&"sat")
 	pop_squash(1.3, 0.7)
-	G.fx.dust(position, 3)
+	G.fx.foe_dust(position, 3)
 	Sfx.play(&"jump_land", 0.3, 1.2)
 
 
@@ -304,7 +304,7 @@ func _lost() -> void:
 	_next_at = G.t + SLAPPED + 0.8
 	stun(SLAPPED)
 	pop_squash(0.76, 1.2)
-	G.fx.star(chest() + Vector2(0.0, -14.0), 24.0, 6, Pal.DARK, 0.12)
+	G.fx.star(chest() + Vector2(0.0, -14.0), 24.0, 6, Pal.ENEMY, 0.12)
 	Sfx.play(&"hit_light", 0.6, 1.4)
 
 
@@ -340,7 +340,7 @@ func _shot(t: Telegraph) -> void:
 	release_token()
 	if t.contains(world.player.position, Cfg.PLAYER_RADIUS):
 		world.hurt_player(t.amount, world.player.position - t.dir * 30.0, 44.0)
-	G.fx.line(position + Vector2(0.0, -8.0) + t.dir * 26.0, position + Vector2(0.0, -8.0) + t.dir * SLING_L, Pal.DARK, 7.0, 0.12)
+	G.fx.line(position + Vector2(0.0, -8.0) + t.dir * 26.0, position + Vector2(0.0, -8.0) + t.dir * SLING_L, Pal.ENEMY, 7.0, 0.12)
 	Sfx.play(&"enemy_shot", 0.5, 1.4)
 	_snap_at = G.t
 	_flung()

@@ -86,7 +86,7 @@ func think(dt: float) -> void:
 				_fx_t -= dt
 				if _fx_t <= 0.0:
 					_fx_t = 0.14
-					G.fx.dust(position - _dir[0] * 16.0, 2, 120.0, -_dir[0])
+					G.fx.foe_dust(position - _dir[0] * 16.0, 2, 120.0, -_dir[0])
 		&"roll":
 			_think_roll(dt)
 		&"belly":
@@ -101,7 +101,7 @@ func think(dt: float) -> void:
 			if u >= 1.0:
 				z = 0.0
 				pop_squash(1.25, 0.78)
-				G.fx.dust(position, 3)
+				G.fx.foe_dust(position, 3)
 				set_state(&"idle")
 
 
@@ -251,8 +251,8 @@ func _next_leg(_t: Telegraph) -> void:
 		set_state(&"roll")
 		Sfx.play(&"charger_rush", 0.6, 1.25)
 		pop_squash(1.3, 0.76)
-		G.fx.dust(position, 6, 170.0, -_dir[0])
-		G.fx.custom(_fx_way, 3.0, true)
+		G.fx.foe_dust(position, 6, 170.0, -_dir[0])
+		G.fx.lane(_fx_way, 3.0)
 	else:
 		_fx_bounce()
 
@@ -274,7 +274,7 @@ func _think_roll(dt: float) -> void:
 	_fx_t -= dt
 	if _fx_t <= 0.0:
 		_fx_t = 0.05
-		G.fx.dust(position - d * 14.0, 1, 80.0, -d)
+		G.fx.foe_dust(position - d * 14.0, 1, 80.0, -d)
 	if _run >= _len[_leg] and (_leg + 1 >= _n or telegraphs.is_empty()):
 		_come_to_rest(d)
 
@@ -285,7 +285,7 @@ func _ram(pl: Player, d: Vector2) -> void:
 		lat = -lat
 	# bowled over: forward and out of the lane
 	if world.hurt_player(dmg, pl.position - (d + lat * 0.7).normalized() * 30.0, KNOCK, true):
-		G.fx.star(pl.chest(), 62.0, 8, Pal.DARK, 0.14)
+		G.fx.star(pl.chest(), 62.0, 8, Pal.ENEMY, 0.14)
 		G.fx.shake(0.2)
 
 
@@ -293,7 +293,7 @@ func _come_to_rest(d: Vector2) -> void:
 	_off_the_way()
 	knockback(d, 24.0)
 	_lie_down(BELLY)
-	G.fx.dust(position + d * 14.0, 5, 130.0, d)
+	G.fx.foe_dust(position + d * 14.0, 5, 130.0, d)
 	Sfx.play(&"jump_land", 0.6, 1.15)
 
 
@@ -563,7 +563,7 @@ func _turned(a: Brush.Art, frame: int, hand: int, ang: float, c: Vector2, s2: Ve
 	var ax := Vector2(cos(ang), sin(ang)) * Kit.PIC
 	c.y *= s2.y
 	Brush.stamp(self, a, frame, hand, c, Vector2(ax.x * sx, ax.y * s2.y), Vector2(-ax.y * sx, ax.x * s2.y),
-			Kit.line if Kit.solid else Kit.shade, Brush.FLAT if Kit.solid else Brush.PLAIN)
+			Kit.line if Kit.solid else Kit.shade, Brush.FLAT if Kit.solid else Brush.FOE)
 
 
 func _draw_curl() -> void:
@@ -672,8 +672,8 @@ func _fx_bounce() -> void:
 		pop_squash(0.62, 1.3)
 	else:
 		pop_squash(1.3, 0.62)
-	G.fx.star(position + before * 16.0 + Vector2(0.0, -BALL_R), 40.0, 7, Pal.DARK, 0.12)
-	G.fx.dust(position + before * 14.0, 5, 140.0, _dir[_leg])
+	G.fx.star(position + before * 16.0 + Vector2(0.0, -BALL_R), 40.0, 7, Pal.ENEMY, 0.12)
+	G.fx.foe_dust(position + before * 14.0, 5, 140.0, _dir[_leg])
 	G.fx.shake(0.12)
 	Sfx.play(&"jump_land", 0.8, 1.3)
 

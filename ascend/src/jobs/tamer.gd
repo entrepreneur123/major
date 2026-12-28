@@ -1093,12 +1093,12 @@ func traits() -> Array[Dictionary]:
 		},
 		{
 			"id": &"more", "name": "세 마리 더", "group": "공", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "모두 달려에 강아지 셋이 더 온다",
+			"desc": "스킬에 강아지 셋이 더 온다",
 			"detail": "아홉 마리가 달리며, 지나가는 폭이 화면 폭의 1/3쯤에서 절반쯤으로 넓어진다.",
 		},
 		{
 			"id": &"refund", "name": "많이 넘어뜨리기", "group": "유", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "넘어뜨린 적마다 스킬 쿨 -0.5초",
+			"desc": "넘어뜨린 적마다 스킬 쿨타임 -0.5초",
 			"detail": "강아지 떼에 맞은 적을 모두 센다. 정예와 보스도 세고, 각성하면 돌아올 때 맞은 것도 센다.",
 		},
 		{
@@ -1130,7 +1130,7 @@ func legacies() -> Array[Dictionary]:
 			"apply": func(p: Player) -> void: _legacy(p, &"disc"),
 		},
 		{
-			"id": &"pack", "kind": "skill", "name": "모두 달려", "desc": "강아지 셋이 지나간다. 220%, 쿨 13초",
+			"id": &"pack", "kind": "skill", "name": "모두 달려", "desc": "강아지 셋이 지나간다. 220%, 쿨타임 13초",
 			"detail": "내가 미는 쪽으로, 안 밀면 적이 많은 쪽으로 화면 끝까지 달린다. 화면 폭의 1/5쯤 되는 길 안의 적을 한 번씩 치고 밀며 0.6초 기절시킨다. 맞아도 끊기지 않는다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"pack"),
 		},

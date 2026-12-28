@@ -46,7 +46,8 @@ class Tail extends Node:
 	var host: Node
 
 	func _process(_dt: float) -> void:
-		host.call_deferred(&"_frame_end")
+		# twice: what he stands on is asked for in the middle of drawing (Player.Stand) and is drawn after the first call
+		(func() -> void: host.call_deferred(&"_frame_end")).call_deferred()
 
 
 func _ready() -> void:

@@ -1,23 +1,23 @@
 class_name UiKit
-## The whole UI vocabulary. QUIET, MODERN, FLAT: Pretendard only, few words, a lot of air; a panel is a
-## white shape with ONE thin dark outline and softly rounded corners. Flat fills, no drop shadows, no
-## ornaments, no textures, no gradients. Colour is ink, white, two greys — plus the job's one accent
-## where something is chosen and gold for the rarest. A screen is text, a few panels, the game's own
-## figure and the small pictures of CardArt.
+## The whole UI vocabulary. QUIET, FLAT and INKED BY HAND: few words, a lot of air; two hands write everything (a brush for what
+## is big, a pen for what is read: G.font_title, G.font_text), a panel is a white shape with ONE thin pen line round it, the one
+## obvious button of a screen is a single stroke of a loaded brush. The hand is in the LINE and nowhere else: flat fills, no drop
+## shadows, no ornaments, no textures, no gradients. Colour is ink, white, two greys — plus the job's one accent where something
+## is chosen and gold for the rarest. A screen is text, a few panels, the game's own figure and the small pictures of CardArt.
 ##
 ## Units are logical canvas px: the canvas is 720 wide, i.e. a 360 dp phone at 2x, so 22 px is the
 ## smallest text a thumb-distance reader should ever get.
 ##
 ## Text: every helper takes the TOP of the line box as y. A line box is exactly `size` px tall and
 ## Hangul, digits and capitals sit optically centred in it, so "centre a 36 px label in a 96 px
-## button" is simply y = top + (96 - 36) / 2. The calm face (SemiBold, `heavy` = false) sets nearly
-## everything; the heavy face is for the one big number or word of a screen.
+## button" is simply y = top + (96 - 36) / 2. (The two hands were fitted to one line box: tools/gen_fonts.py.) `heavy` is for
+## the small words that head something and the small numbers that matter; from T_BTN up everything is the brush anyway.
 ## Drawing goes through Ink quads (they batch) on a CanvasItem that carries Ink.mat().
 
 # --- type scale ----------------------------------------------------------------------------------------
 const T_CAP := 22          # captions, meta, the small print
 const T_BODY := 26         # one-line descriptions, table rows
-const T_BTN := 32          # words on buttons
+const T_BTN := 36          # words on buttons
 const T_NAME := 40         # card names, row labels
 const T_TITLE := 46        # the title of a screen
 const T_HEAD := 56         # (older screens) screen titles
@@ -32,14 +32,14 @@ const LINE := 2.5          # the one thin outline
 const LINE_BOLD := 5.0     # the outline of the one chosen thing
 const RADIUS := 22.0       # corners of panels and cards
 const RADIUS_S := 16.0     # corners of the small things inside them (picture tiles)
-const TOUCH := 88.0        # smallest touch target
+const TOUCH := 96.0        # smallest touch target (48 dp on a phone 360 dp wide)
 const BTN_H := 96.0        # button height
 
 const L := 0
 const C := 1
 const R := 2
 
-## Baseline of a line box, as a fraction of the size below its top (Pretendard: Hangul / caps centred).
+## Baseline of a line box, as a fraction of the size below its top (Hangul / caps centred).
 const BASE := 0.855
 
 ## The word for a round of the game, everywhere the UI says it (HUD, title, result).
@@ -49,7 +49,7 @@ const ROUND_WORD := "스테이지"
 const INK := Pal.DARK
 const PAPER := Pal.LIGHT
 static var TEXT2: Color = Pal.LIGHT.lerp(Pal.DARK, 0.74)     # body copy next to an ink name
-static var GREY: Color = Pal.LIGHT.lerp(Pal.DARK, 0.56)      # secondary text
+static var GREY: Color = Pal.LIGHT.lerp(Pal.DARK, 0.62)      # secondary text (5.3 : 1 on white)
 static var FAINT: Color = Pal.LIGHT.lerp(Pal.DARK, 0.18)     # disabled, hairlines, the empty part of a bar
 const DONE := Color("2fa66a")      # the tick of a finished land
 static var SOFT: Color = Pal.LIGHT.lerp(Pal.DARK, 0.045)     # the flat tile a picture sits on
@@ -88,15 +88,18 @@ static func leave(u: float) -> float:
 
 # --- text --------------------------------------------------------------------------------------------
 
-static func font(heavy: bool) -> Font:
-	return G.font_black if heavy else G.font_bold
+## The brush for what is big (words on buttons and up), the pen for what is read, pressed harder where it is `heavy`.
+static func font(heavy: bool, size: int = 0) -> Font:
+	if size >= T_BTN:
+		return G.font_title
+	return G.font_head if heavy else G.font_text
 
 
 ## Width of one line. Measure in layout(), not in _draw().
 static func tw(s: String, size: int, heavy: bool = true) -> float:
 	if s == "":
 		return 0.0
-	return font(heavy).get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	return font(heavy, size).get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 
 
 ## One line. `y` = top of the line box; `x` = left / centre / right edge depending on `align`.
@@ -109,7 +112,7 @@ static func text(ci: CanvasItem, x: float, y: float, s: String, size: int, col: 
 		if w < 0.0:
 			w = tw(s, size, heavy)
 		x -= w * 0.5 if align == C else w
-	ci.draw_string(font(heavy), Vector2(x, y + float(size) * BASE), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
+	ci.draw_string(font(heavy, size), Vector2(x, y + float(size) * BASE), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
 
 
 ## text() for words that sit on top of the world: a paper-coloured edge keeps them off the line art.
@@ -122,7 +125,7 @@ static func text_edge(ci: CanvasItem, x: float, y: float, s: String, size: int, 
 			w = tw(s, size, heavy)
 		x -= w * 0.5 if align == C else w
 	var at := Vector2(x, y + float(size) * BASE)
-	var f := font(heavy)
+	var f := font(heavy, size)
 	ci.draw_string_outline(f, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, edge, Color(edge_col.r, edge_col.g, edge_col.b, edge_col.a * col.a))
 	ci.draw_string(f, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
 
@@ -211,37 +214,260 @@ static func frame(ci: CanvasItem, r: Rect2, col: Color, w: float = LINE) -> void
 	Ink.rect(ci, Rect2(r.end.x - w, r.position.y + w, w, r.size.y - w * 2.0), col)
 
 
-## THE panel: a flat fill with one thin outline and softly rounded corners. The outline is drawn
-## INSIDE `r`. A transparent `line` gives a plain flat shape (a tile, a pressed state).
-static func panel(ci: CanvasItem, r: Rect2, bg: Color = PAPER, line: Color = INK, w: float = LINE, radius: float = RADIUS) -> void:
+# The boxes, rules and bars are INKED BY HAND, like everything else in the game: an edge is a little off straight, a line swells
+# and thins and runs a bit past its own beginning, the one obvious button is a single loaded brush stroke. How a shape of a size
+# comes out is worked out once and kept: drawing it again is placing the same points (UiKit does not roll the game's dice).
+
+## A shape of the hand: the outline (fill, clockwise), the pen's way round it, and how hard the pen is pressed (parts of 1).
+class Hand:
+	var edge := PackedVector2Array()
+	var way := PackedVector2Array()
+	var press := PackedFloat32Array()
+
+
+const HANDS := 5                     # so many ways to draw the same box
+static var _hands: Dictionary = {}   # Vector4i(w, h, radius, which) -> Hand
+static var _slabs: Dictionary = {}   # Vector3i(w, h, which) -> [way, widths, way, widths, ...]
+
+
+## Which hand draws the shape at `r`: neighbours get different ones, the same place always the same.
+static func hand_at(r: Rect2) -> int:
+	return posmod(int(r.position.x * 0.031) * 2 + int(r.position.y * 0.037) * 3 + int(r.size.x), HANDS)
+
+
+static func _hand(size: Vector2, radius: float, which: int) -> Hand:
+	var key := Vector4i(roundi(size.x), roundi(size.y), roundi(radius), which)
+	var h: Hand = _hands.get(key)
+	if h != null:
+		return h
+	if _hands.size() > 600:
+		_hands.clear()                   # (a box that grew through many sizes)
+	h = Hand.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7001 + which * 97         # (by the hand alone: a fill and the line round it, a little smaller, are the same shape)
+	var w := float(key.x)
+	var t := float(key.y)
+	var low := minf(w, t)
+	var off := clampf(low * 0.016, 0.5, 1.7)
+	# the four corners, each a little off its place and rounded its own way (never outside the box)
+	var at: Array[Vector2] = []
+	var rad: Array[float] = []
+	for i in 4:
+		var c := Vector2(w if i == 1 or i == 2 else 0.0, t if i >= 2 else 0.0)
+		var inward := Vector2(1.0 if c.x == 0.0 else -1.0, 1.0 if c.y == 0.0 else -1.0)
+		at.append(c + inward * Vector2(rng.randf(), rng.randf()) * off)
+		rad.append(clampf(radius * rng.randf_range(0.86, 1.16), 1.0, low * 0.5 - off))
+	for i in 4:
+		var c := at[i]
+		var n := at[(i + 1) % 4]
+		var before := (at[(i + 3) % 4] - c).normalized()
+		var after := (n - c).normalized()
+		var from := c + before * rad[i]
+		var to := c + after * rad[i]
+		var steps := 8 if rad[i] > 5.0 else 2
+		for k in steps + 1:
+			var u := float(k) / float(steps)
+			# a corner of a pen: rounder than a parabola, squarer than a circle
+			var mid := c + (from + to - c * 2.0) * 0.085
+			h.edge.append(from.lerp(mid, u).lerp(mid.lerp(to, u), u))
+		# the long edge between two corners: it bows, once or twice
+		var end := n - after * rad[(i + 1) % 4]
+		var long := to.distance_to(end)
+		var cuts := int(long / 58.0)
+		var bow := rng.randf_range(0.35, 1.0) * off * (1.0 if rng.randf() < 0.7 else 0.5)
+		var turn := rng.randf_range(0.8, 1.7)
+		for k in cuts:
+			var u := float(k + 1) / float(cuts + 1)
+			h.edge.append(to.lerp(end, u) + Vector2(-after.y, after.x) * absf(sin(u * PI * turn)) * bow)
+	# the pen starts on the top edge, goes all the way round and a little past where it began
+	var count := h.edge.size()
+	var start := 9 + (which % 2)
+	var ph := rng.randf() * TAU
+	for i in count + 2:
+		var u := float(i) / float(count + 1)
+		h.way.append(h.edge[(start + i) % count])
+		h.press.append((1.0 + 0.24 * sin(u * TAU + ph) + 0.1 * sin(u * TAU * 3.0 + ph * 2.0)) * (0.3 if i == 0 or i == count + 1 else 1.0))
+	_hands[key] = h
+	return h
+
+
+static func _moved(pts: PackedVector2Array, by: Vector2) -> PackedVector2Array:
+	return Transform2D(0.0, by) * pts
+
+
+## A box drawn by hand, inside `r`: its fill and one pen line round it (either may be see-through = left out). `which` = the hand
+## (hand_at), `cols` = the pen's colour from left to right (a grade that runs through several).
+static func box(ci: CanvasItem, r: Rect2, bg: Color, line: Color, w: float, radius: float, which: int = -1, cols: Array[Color] = []) -> void:
+	if r.size.x < 3.0 or r.size.y < 3.0:
+		return
+	var lined := line.a > 0.004 and w > 0.05
+	var inner := r.grow(-w * 0.55) if lined else r
+	var h := _hand(inner.size, minf(radius, minf(r.size.x, r.size.y) * 0.5), which if which >= 0 else hand_at(r))
 	if bg.a > 0.004:
-		Ink.rrect(ci, r, radius, bg)
-	if line.a > 0.004 and w > 0.05:
-		Ink.rrect_line(ci, r.grow(-w * 0.5), maxf(radius - w * 0.5, 1.0), w, line)
+		var edge := _moved(h.edge, inner.position)
+		Ink.poly(ci, edge, inner.get_center(), bg)
+		if not lined and bg.a > 0.99:
+			Ink.loop(ci, edge, 1.2, bg)          # (its soft edge)
+	if not lined:
+		return
+	var way := _moved(h.way, inner.position)
+	var ws := h.press.duplicate()
+	for i in ws.size():
+		ws[i] *= w
+	if cols.is_empty():
+		Ink.pressed(ci, way, ws, line)
+		return
+	var many := PackedColorArray()
+	for p in way:
+		var u := clampf((p.x - inner.position.x) / inner.size.x, 0.0, 1.0) * float(cols.size() - 1)
+		var k := mini(int(u), cols.size() - 2)
+		var c := cols[k].lerp(cols[k + 1], u - float(k))
+		many.append(Color(c.r, c.g, c.b, c.a * line.a))
+	Ink.pressed(ci, way, ws, line, many)
 
 
-## Horizontal rule, `w` thick, centred on y.
+## A flat shape without a line: what a picture sits on, or the ground of a card whose line is drawn after it (Rarity.frame).
+static func tile(ci: CanvasItem, r: Rect2, bg: Color, radius: float = RADIUS_S, which: int = -1) -> void:
+	box(ci, r, bg, Color(0, 0, 0, 0), 0.0, radius, which)
+
+
+## THE panel: a flat fill with one thin pen line round it and softly rounded corners, drawn INSIDE `r`. A transparent `line`
+## gives a plain flat shape (a tile, a pressed state).
+static func panel(ci: CanvasItem, r: Rect2, bg: Color = PAPER, line: Color = INK, w: float = LINE, radius: float = RADIUS, which: int = -1) -> void:
+	box(ci, r, bg, line, w, radius, which)
+
+
+## One stroke of a loaded brush that fills `r` from left to right: round where it was set down, split into hairs where it was
+## lifted. The one obvious button of a screen. (Too short for that = a filled box.)
+static func slab(ci: CanvasItem, r: Rect2, col: Color, which: int = -1) -> void:
+	if which < 0:
+		which = hand_at(r)
+	if r.size.x < r.size.y * 1.9:
+		box(ci, r, col, Color(0, 0, 0, 0), 0.0, RADIUS, which)
+		return
+	var key := Vector3i(roundi(r.size.x), roundi(r.size.y), which)
+	var parts: Array = _slabs.get(key, [])
+	if parts.is_empty():
+		if _slabs.size() > 200:
+			_slabs.clear()
+		parts = _slab_of(key)
+		_slabs[key] = parts
+	var dry := parts.size() - DRY * 2      # (the last few are where no ink came)
+	for i in range(0, parts.size() if parts[-1][2] > 0.0 else dry, 2):
+		Ink.pressed(ci, _moved(parts[i], r.position), parts[i + 1], col if i < dry else PAPER)
+
+
+const DRY := 3
+
+
+static func _slab_of(key: Vector3i) -> Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(key)
+	var w := float(key.x)
+	var h := float(key.y)
+	var out: Array = []
+	var hairs := clampi(roundi(h / 13.0), 4, 8)
+	var each := h / float(hairs)
+	for i in hairs:
+		var v := (float(i) + 0.5) / float(hairs)
+		var out_of_mid := absf(v - 0.5) * 2.0
+		var y := v * h
+		var thick := each * 1.75
+		if i == 0:
+			y = thick * 0.5
+		elif i == hairs - 1:
+			y = h - thick * 0.5
+		var x0 := h * 0.2 * pow(out_of_mid, 2.2) + rng.randf_range(0.0, h * 0.02)
+		var x1 := w - h * 0.14 * pow(out_of_mid, 2.0) - h * 0.3 * pow(rng.randf(), 1.6)
+		var tail := h * rng.randf_range(0.35, 0.8)
+		var sway := rng.randf_range(-0.8, 0.8)
+		var way := PackedVector2Array()
+		var ws := PackedFloat32Array()
+		var marks: Array[Vector2] = [Vector2(x0, 0.16), Vector2(x0 + h * 0.016, 0.56), Vector2(x0 + h * 0.05, 0.86), Vector2(x0 + h * 0.12, 1.0), Vector2(w * 0.36, 1.0), Vector2(w * 0.66, 1.0),
+			Vector2(x1 - tail, 1.0), Vector2(x1 - tail * 0.5, 0.92), Vector2(x1 - tail * 0.16, 0.6), Vector2(x1, 0.1)]
+		for m in marks:
+			var dy := sway * sin(m.x / w * PI * 2.0)
+			# (never out of the box: what would stand over its edge is pushed in)
+			way.append(Vector2(m.x, clampf(y + dy, thick * m.y * 0.5, h - thick * m.y * 0.5)))
+			ws.append(thick * m.y)
+		out.append(way)
+		out.append(ws)
+	for i in DRY:
+		var y := h * (0.2 + 0.6 * (float(i) + rng.randf()) / float(DRY))
+		var a := w - h * rng.randf_range(0.75, 1.5)
+		var b := w - h * rng.randf_range(0.02, 0.2)
+		out.append(PackedVector2Array([Vector2(a, y), Vector2(lerpf(a, b, 0.6), y + rng.randf_range(-0.6, 0.6)), Vector2(b, y)]))
+		var thin := 1.0 if w > h * 5.6 else 0.0          # (a shorter button: they would run through its word)
+		out.append(PackedFloat32Array([0.4 * thin, h * rng.randf_range(0.014, 0.024) * thin, h * 0.034 * thin]))
+	return out
+
+
+## Horizontal rule: one pen stroke from x0 to x1, about `w` thick, centred on y.
 static func rule(ci: CanvasItem, x0: float, x1: float, y: float, col: Color, w: float = LINE) -> void:
-	if x1 > x0 and col.a > 0.004:
-		Ink.rect(ci, Rect2(x0, y - w * 0.5, x1 - x0, w), col)
+	if x1 <= x0 or col.a <= 0.004:
+		return
+	var long := x1 - x0
+	var n := clampi(int(long / 90.0) + 3, 4, 9)
+	var ph := x0 * 0.13 + y * 0.31
+	var way := PackedVector2Array()
+	var ws := PackedFloat32Array()
+	for i in n:
+		var u := float(i) / float(n - 1)
+		way.append(Vector2(x0 + long * u, y + sin(u * 4.4 + ph) * minf(1.1, long * 0.006)))
+		ws.append(w * (0.45 if i == 0 or i == n - 1 else 1.0 + 0.22 * sin(u * 5.0 + ph * 1.7)))
+	Ink.pressed(ci, way, ws, col)
+
+
+## A mark of a felt pen as long as `r` and about as thick: the full part of a bar, a length to compare. `r` may change every
+## frame (a bar that runs up): the mark only grows at its right end.
+static func mark(ci: CanvasItem, r: Rect2, col: Color) -> void:
+	if r.size.x < 1.0 or col.a <= 0.004:
+		return
+	var h := r.size.y
+	var y := r.position.y + h * 0.5
+	var x0 := r.position.x
+	var x1 := r.end.x
+	var way := PackedVector2Array([Vector2(x0, y)])
+	var ws := PackedFloat32Array([h * 0.5])
+	var cap := minf(h * 0.45, r.size.x * 0.3)
+	way.append(Vector2(x0 + cap, y))
+	ws.append(h)
+	var x := x0 + 70.0
+	while x < x1 - 40.0:
+		way.append(Vector2(x, y + sin(x * 0.021) * h * 0.05))
+		ws.append(h * (0.93 + 0.07 * sin(x * 0.034 + 1.0)))
+		x += 70.0
+	way.append(Vector2(x1 - cap, y))
+	ws.append(h * 0.94)
+	way.append(Vector2(x1, y - h * 0.06))
+	ws.append(h * 0.36)
+	Ink.pressed(ci, way, ws, col)
 
 
 ## The one bar: a thin capsule, filled from the left. `frac` 0..1. `track` is the empty part.
 static func bar(ci: CanvasItem, r: Rect2, frac: float, col: Color, w: float = LINE, track: Color = PAPER) -> void:
-	var rad := r.size.y * 0.5
-	Ink.rrect(ci, r, rad, col)
+	box(ci, r, track, col, w, r.size.y * 0.5, 1)
 	var inner := r.grow(-w)
-	Ink.rrect(ci, inner, rad, track)
 	var fw := inner.size.x * clampf(frac, 0.0, 1.0)
 	if fw > 0.5:
-		Ink.rrect(ci, Rect2(inner.position, Vector2(maxf(fw, inner.size.y), inner.size.y)), rad, col)
+		mark(ci, Rect2(inner.position, Vector2(maxf(fw, inner.size.y), inner.size.y)), col)
 
 
-## A small on / off switch (a capsule with a knob), centred on `c`.
+static var _KNOB := Ink.closed_curve(PackedVector2Array([
+	Vector2(-11.4, -5.6), Vector2(-4.6, -12.0), Vector2(4.4, -12.2), Vector2(11.6, -6.0), Vector2(12.4, 3.0), Vector2(6.6, 11.0),
+	Vector2(-2.4, 12.6), Vector2(-10.6, 7.4)]), 4)
+
+
+## A small on / off switch, centred on `c`, drawn like everything else: a slot of one pen line, a knob, and the ink that
+## runs in behind the knob as it goes over to "on".
 static func toggle_mark(ci: CanvasItem, c: Vector2, on: float, col: Color = INK) -> void:
-	var r := Rect2(c.x - 34.0, c.y - 19.0, 68.0, 38.0)
-	Ink.rrect(ci, r, 19.0, FAINT.lerp(col, on))
-	Ink.disc(ci, Vector2(lerpf(r.position.x + 19.0, r.end.x - 19.0, on), c.y), 14.0, PAPER)
+	var r := Rect2(c.x - 35.0, c.y - 19.0, 70.0, 38.0)
+	var pen := GREY.lerp(col, on)
+	box(ci, r, PAPER, pen, LINE, 19.0, 1)
+	var x := lerpf(r.position.x + 19.0, r.end.x - 19.0, on)
+	if on > 0.02:
+		mark(ci, Rect2(r.position + Vector2(4.5, 5.0), Vector2(x - r.position.x + 8.0, r.size.y - 10.0)), col)
+	Ink.form(ci, _KNOB, Vector2(x, c.y), Vector2.RIGHT, Vector2.DOWN, PAPER, pen, LINE, Vector2.ZERO, 1)
 
 
 ## A tick mark in a flat disc: "this one is chosen".
@@ -258,17 +484,21 @@ static func check(ci: CanvasItem, c: Vector2, radius: float, col: Color, k: floa
 	Ink.stroke(ci, b, d, w, PAPER)
 
 
-## A padlock, 26 px tall at scale 1, centred on `c`: "not open yet".
+## A padlock, 20 px wide, its own centre at (0, 0): the bow, and the body under it.
+static var _LOCK_BOW := Ink.open_curve(PackedVector2Array([
+	Vector2(-5.6, 0.0), Vector2(-5.7, -5.4), Vector2(-3.4, -9.6), Vector2(0.4, -10.8), Vector2(4.0, -9.4), Vector2(5.9, -5.2), Vector2(5.6, 0.0)]), 3)
+static var _LOCK_BODY := Ink.closed_curve(PackedVector2Array([
+	Vector2(-7.8, -1.6), Vector2(0.0, -2.2), Vector2(7.9, -1.5), Vector2(9.4, 0.6), Vector2(8.9, 8.6), Vector2(7.0, 10.6),
+	Vector2(0.0, 11.2), Vector2(-7.1, 10.5), Vector2(-9.0, 8.4), Vector2(-9.3, 0.5)]), 3)
+
+
+## "Not open yet", `s` times that size, centred on `c`. (`col` opaque: its strokes lie over each other.)
 static func lock(ci: CanvasItem, c: Vector2, s: float, col: Color) -> void:
-	var w := 3.0 * s
-	var top := c + Vector2(0.0, -5.0) * s
-	var pts := PackedVector2Array([c + Vector2(-6.5, 0.0) * s])
-	for i in 9:
-		pts.append(top + Vector2.LEFT.rotated(PI * float(i) / 8.0) * 6.5 * s)
-	pts.append(c + Vector2(6.5, 0.0) * s)
-	for i in pts.size() - 1:
-		Ink.stroke(ci, pts[i], pts[i + 1], w, col)
-	Ink.rrect(ci, Rect2(c + Vector2(-11.0, -1.0) * s, Vector2(22.0, 16.0) * s), 4.0 * s, col)
+	var bx := Vector2(s, 0.0)
+	var by := Vector2(0.0, s)
+	Ink.line_form(ci, _LOCK_BOW, c, bx, by, 2.6 * s, col)
+	Ink.form(ci, _LOCK_BODY, c, bx, by, PAPER, col, 2.4 * s, Vector2(0.0, 4.5), 1)
+	Ink.stroke(ci, c + by * 3.2, c + by * 6.2, 2.8 * s, col)
 
 
 ## The centred content column of a canvas `canvas_w` wide: x and width (never wider than COL_MAX,
@@ -282,7 +512,7 @@ static func column(canvas_w: float, side: float = MARGIN) -> Vector2:
 static func text_tracked(ci: CanvasItem, x: float, y: float, s: String, size: int, col: Color, track: float, heavy: bool = false) -> void:
 	if s == "" or col.a <= 0.004:
 		return
-	var f := font(heavy)
+	var f := font(heavy, size)
 	var total := tracked_w(s, size, track, heavy)
 	var cx := x - total * 0.5
 	for i in s.length():
@@ -292,7 +522,7 @@ static func text_tracked(ci: CanvasItem, x: float, y: float, s: String, size: in
 
 
 static func tracked_w(s: String, size: int, track: float, heavy: bool = false) -> float:
-	var f := font(heavy)
+	var f := font(heavy, size)
 	var total := 0.0
 	for i in s.length():
 		total += f.get_string_size(s[i], HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
@@ -343,6 +573,8 @@ class Btn:
 	var value: String = ""
 	var value_dim: bool = false          # draw the value in grey (an "off" state)
 	var toggle: float = -1.0             # >= 0: a switch on the right (0 off .. 1 on)
+	var steps: Array[String] = []        # ROW: more than two states: all their words stand on the right, the one that holds in ink
+	var step: int = 0
 	var look: int = OUTLINE
 	var rect: Rect2 = Rect2()
 	var fs: int = UiKit.T_BTN            # label size
@@ -358,6 +590,8 @@ class Btn:
 	var _knob: float = -1.0              # where the switch's knob is (eases to `toggle`)
 	var _lw: float = -1.0
 	var _vw: float = -1.0
+	var _lfs: int = 0                    # the size its word is written in: `fs`, or as much smaller as the box asks for ...
+	var _room: float = -1.0              # ... and the room that was measured for
 
 	func _init(btn_id: StringName, text: String, btn_look: int = OUTLINE) -> void:
 		id = btn_id
@@ -417,8 +651,13 @@ class Btn:
 	func paint(ci: CanvasItem, t: float = 99.0) -> void:
 		if not shown or t < born:
 			return
-		if _lw < 0.0:
-			_lw = UiKit.tw(label, fs, false)
+		# (the brush of a SOLID button lifts off before the right edge: its word stands in the ink, not in the box)
+		var brushed := look == SOLID and enabled and rect.size.x >= rect.size.y * 1.9
+		var room := rect.size.x - (rect.size.y * 0.7 if brushed else 20.0)
+		if _lw < 0.0 or room != _room:
+			_room = room
+			_lfs = fs if look == ROW or value != "" else UiKit.fit(label, fs, room, false, mini(fs, UiKit.T_CAP))
+			_lw = UiKit.tw(label, _lfs, false)
 		if _vw < 0.0:
 			_vw = UiKit.tw(value, fs, false)
 		var enter := UiKit.out(UiKit.prog(t, born, UiKit.DUR_IN))
@@ -428,6 +667,7 @@ class Btn:
 		ci.draw_set_transform(c + Vector2(dx, 0.0), 0.0, Vector2(sc, sc))
 		var r := Rect2(-rect.size * 0.5, rect.size)
 		var rad := minf(UiKit.RADIUS, r.size.y * 0.5)
+		var which := UiKit.hand_at(rect)      # (`r` is the same for every button: the hand goes by where it stands)
 		var word := UiKit.INK
 		var ty := -float(fs) * 0.5
 		if look == ROW:
@@ -436,20 +676,25 @@ class Btn:
 			UiKit.text(ci, r.position.x, ty, label, fs, word, false, UiKit.L)
 			if toggle >= 0.0:
 				UiKit.toggle_mark(ci, Vector2(r.end.x - 34.0, 0.0), maxf(_knob, 0.0))
+			elif not steps.is_empty():
+				var x := r.end.x
+				for i in range(steps.size() - 1, -1, -1):
+					UiKit.text(ci, x, ty, steps[i], fs, word if i == step else UiKit.FAINT, false, UiKit.R)
+					x -= UiKit.tw(steps[i], fs, false) + 18.0
 			elif value != "":
 				UiKit.text(ci, r.end.x, ty, value, fs, UiKit.GREY if value_dim else word, false, UiKit.R, _vw)
 			ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			return
 		if not enabled:
-			UiKit.panel(ci, r, UiKit.SOFT, Color(0, 0, 0, 0), 0.0, rad)
+			UiKit.panel(ci, r, UiKit.SOFT, Color(0, 0, 0, 0), 0.0, rad, which)
 			word = UiKit.FAINT.lerp(UiKit.GREY, 0.35)
 		elif look == SOLID:
-			UiKit.panel(ci, r, accent.lerp(UiKit.PAPER, 0.22 * _press), Color(0, 0, 0, 0), 0.0, rad)
+			UiKit.slab(ci, r, accent.lerp(UiKit.PAPER, 0.22 * _press), which)
 			word = UiKit.PAPER
 		else:
-			UiKit.panel(ci, r, UiKit.PAPER.lerp(UiKit.SOFT, _press), UiKit.INK, UiKit.LINE, rad)
+			UiKit.panel(ci, r, UiKit.PAPER.lerp(UiKit.SOFT, _press), UiKit.INK, UiKit.LINE, rad, which)
 		if value == "":
-			UiKit.text(ci, 0.0, ty, label, fs, word, false, UiKit.C, _lw)
+			UiKit.text(ci, -r.size.y * 0.12 if brushed else 0.0, -float(_lfs) * 0.5, label, _lfs, word, false, UiKit.C, _lw)
 		else:
 			var pad := 28.0
 			UiKit.text(ci, r.position.x + pad, ty, label, fs, word, false, UiKit.L)

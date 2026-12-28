@@ -216,6 +216,7 @@ func open_title() -> void:
 	s.call("setup")
 	show_screen(s)
 	_at_home = true
+	_warm_at = 0.0                       # (a run ends with "nothing left to read": here there is again)
 	_home_form = {}
 	if Save.has_run():
 		_home_land = int(Save.run.get("land", 1))
@@ -433,6 +434,9 @@ var _lit: bool = true
 var _home_form: Dictionary = {}        # the stage of the saved run: whoever stands in it is met the moment it goes on
 var _home_land: int = 1
 var _then: Callable = Callable()       # what a tap on the home page asked for: it waits for the last of the reading
+var _pages: Array[Resource] = []       # the page scripts that were read ahead: held, so that they stay read
+var _books: int = 0                    # ... and how many lands' stages
+var _stir_at: float = 0.0              # G.rt of the last touch
 var _away: bool = false                # the app is not in front (a call, the notification shade)
 
 
@@ -441,7 +445,7 @@ var _away: bool = false                # the app is not in front (a call, the no
 ## others come while the later cards lie on the table.
 func _warm() -> void:
 	if _at_home:
-		_warm_at = G.rt + (0.04 if _read_home() else 0.5)
+		_warm_at = G.rt + (0.04 if _read_home() or _read_pages() else 0.5)
 		return
 	_warm_job = not _warm_job
 	var land := Save.land if G.dir == null or G.dir.phase == Director.Phase.IDLE else Land.cur
@@ -456,6 +460,23 @@ func _read_home() -> bool:
 	_rests = _rests or JobDB.warm() or EnemyDB.warm(Save.land, 4)
 	G.world.paused = _rests
 	return _rests
+
+
+## ... and, after all that, the pages a tap opens from here and the pause page, one at a time, with the books of the other lands that
+## the codex looks into: read on the tap itself, each stood still for as long as it took. No run waits for these (when_read).
+func _read_pages() -> bool:
+	const PAGES: Array[String] = [CODEX, SKINS, PAUSE]
+	var more := _pages.size() < PAGES.size()
+	if more:
+		_pages.append(load(PAGES[_pages.size()]))
+	elif _books < Land.last_made():
+		_books += 1
+		Formations.debuts(_books)
+		more = true
+	if more:
+		_rests = true
+		G.world.paused = true
+	return more
 
 
 ## Does `then` once that is all there: now, or (false) in a moment, one script a frame. A run that began without it would stand
@@ -496,6 +517,12 @@ func _process(delta: float) -> void:
 	var still := screen != null and _lazy_ok
 	if OS.low_processor_usage_mode != still:
 		OS.low_processor_usage_mode = still
+	# ... and a page on which only a figure breathes is drawn 30 times a second: five of them in their skins cost as much as a fight,
+	# for as long as somebody reads. 60 again with the finger that touches it, and for whatever moves.
+	if _lazy_ok and not Save.saver:
+		var top := _top() if screen != null else null
+		var calm := top != null and not top.runs and top.t > top.anim_until + 0.4 and G.rt > _stir_at + 0.6
+		_pace(30 if calm else 60)
 	# ... and one that was left lying does not keep the display lit for ever: the phone's own time-out counts again
 	var lit := not still or screen.t < LIT
 	if lit != _lit:
@@ -507,10 +534,11 @@ func _process(delta: float) -> void:
 			var then := _then
 			_then = Callable()
 			then.call()
-			if _away and playing():       # (put away while it was read: nobody is there to steer)
-				open_pause()
 	elif screen != null and not screen.live and not screen.stirs and screen.over == null and screen.t > screen.anim_until + 0.4 and G.rt >= _warm_at:
 		_warm()
+	# Put away while a page was still closing (a card just picked, the jobs being read): the round it let go of waits as well.
+	if _away and playing() and not G.bot:
+		open_pause()
 	if Pad.take(&"pause", 0.3):
 		on_back()
 	var play_ui := hud != null and hud.visible
@@ -531,7 +559,18 @@ func _process(delta: float) -> void:
 		tally.tick(dt)
 
 
+func _pace(fps: int) -> void:
+	if Engine.max_fps != fps:
+		Engine.max_fps = fps
+
+
 func _input(ev: InputEvent) -> void:
+	if ev is InputEventScreenTouch or ev is InputEventScreenDrag:
+		_stir_at = G.rt
+		if ev is InputEventScreenTouch and (ev as InputEventScreenTouch).pressed:
+			_away = false                # (whoever puts a finger on it is there, whether the phone has said so or not)
+		if _lazy_ok and not Save.saver:
+			_pace(60)
 	if ev is InputEventScreenTouch:
 		var e := ev as InputEventScreenTouch
 		if e.canceled and not e.pressed and (screen != null or tally.holds(e.index)):

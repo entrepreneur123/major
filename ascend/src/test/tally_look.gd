@@ -175,8 +175,8 @@ func _main() -> void:
 			await get_tree().process_frame
 		await _wait(1.2)
 		await _pic("result")
-		G.ui.screen.tapped(G.ui.screen._dealt_at.get_center())
+		G.ui.screen.to_end()
 		await _wait(0.6)
-		await _pic("result_page")
+		await _pic("result_end")
 	print("TL_DONE")
 	get_tree().quit()

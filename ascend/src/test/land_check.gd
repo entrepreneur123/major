@@ -393,7 +393,7 @@ func _end() -> void:
 		var r := G.last_result
 		_yes(id, "the page says won, stage 50, and that it is the first time", bool(r.won) and int(r.stage) == Land.STAGES and int(r.land) == n and not bool((r.began as Dictionary).done) and not bool(r.late))
 		_yes(id, "it is on the screen, the hero stands", G.ui.screen != null and not _p.dead)
-		_yes(id, "what it was worth (%s)" % G.ui.screen.get("_news"), String(G.ui.screen.get("_news")) == ("랜드 1 완료 · 스테이지 13부터 시작 가능 · 랜드 2까지 직업 1 / 3" if n == 1 else "랜드 2 완료 · 스테이지 13부터 시작 가능"))
+		_yes(id, "what it was worth (%s)" % G.ui.screen.get("_news"), String(G.ui.screen.get("_news")) == ("랜드 1 완료 · 스테이지 13부터 시작 · 랜드 2까지 직업 1 / 3" if n == 1 else "랜드 2 완료 · 스테이지 13부터 시작"))
 		G.ui.restart()
 		await _fight()
 		_yes(id, "again: the same land", Land.cur == n and _d.from_stage == 1 and not _d.won)

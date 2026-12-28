@@ -55,7 +55,7 @@ const TABLE := {
 	&"knight": {"mark": [&"knight", &"hit"], "under": true, "size": 0.8, "plus": 0.0, "stop": 1.15, "kick": 1.15, "knock": 1.0, "squash": 1.55,
 		"way": &"along", "zoom": true, "shake": &"", "sfx": &"hit_knight", "heavy": &"heavy_knight", "buzz": [18]},
 	# a splitting log: the longest stop, and the whole picture drops with the head of the axe
-	&"axe": {"mark": [&"axe", &"hit"], "under": true, "size": 0.85, "plus": 1.0, "stop": 1.6, "kick": 1.6, "knock": 0.9, "squash": 1.35,
+	&"axe": {"mark": [&"axe", &"hit"], "under": true, "size": 0.5, "plus": 1.0, "stop": 1.6, "kick": 1.6, "knock": 0.9, "squash": 1.35,
 		"way": &"down", "zoom": true, "shake": &"stamp", "sfx": &"hit_axe", "heavy": &"heavy_axe", "buzz": [26]},
 	# a needle going in: hardly a stop, the body gives deep and soft
 	&"medic": {"mark": [&"medic", &"hit"], "under": true, "size": 0.86, "plus": 0.0, "stop": 0.6, "kick": 0.5, "knock": 0.9, "squash": 1.6,

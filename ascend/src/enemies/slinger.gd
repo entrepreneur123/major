@@ -416,7 +416,7 @@ func _arm(m: Man, stone: float, toss: float, hot: bool, trail: float) -> void:
 	el = sh + ua * UPPER
 	if trail > 0.05:
 		var v := el + fa * PALM - sh
-		Brush.arc(self, A_SWING, 0 if trail > 1.0 else 1, seed_id, sh, v.length() - 4.0, v.angle() + trail, v.angle(), 26.0, Kit.shade)
+		Brush.arc(self, A_SWING, 0 if trail > 1.0 else 1, seed_id, sh, v.length() - 4.0, v.angle() + trail, v.angle(), 26.0, Kit.shade, 1.0, Brush.FOE)
 	Kit.prop(self, A_UPPER, 0, 0, sh, ua, BIG)
 	if stone > 0.0:
 		Kit.prop(self, A_STONE, 0, seed_id & 1, el + fa * PALM + Vector2(0.0, -toss), fa, stone, false, Pal.DANGER if hot and not Kit.solid else Kit.shade)
@@ -435,15 +435,15 @@ func _fx_throw(stone: Projectile, from: Vector2) -> void:
 	if stone != null:
 		stone.col = Pal.DANGER
 	var at := from + Vector2(0.0, -STONE_H)
-	G.fx.line(at - _aim * 24.0, at + _aim * 30.0, Pal.DARK, 5.0, 0.1)
-	G.fx.dust(position, 2, 60.0, -_aim)
+	G.fx.line(at - _aim * 24.0, at + _aim * 30.0, Pal.ENEMY, 5.0, 0.1)
+	G.fx.foe_dust(position, 2, 60.0, -_aim)
 
 
 ## The stone hit something or ran out of lane. Static: the slinger may be gone by then.
 static func _fx_stone_end(at: Vector2, hit_something: bool) -> void:
-	G.fx.ink_burst(at + Vector2(0.0, -STONE_H), 4, Pal.DARK, 170.0, 4.0, 0.25)
+	G.fx.ink_burst(at + Vector2(0.0, -STONE_H), 4, Pal.ENEMY, 170.0, 4.0, 0.25)
 	if not hit_something:
-		G.fx.dust(at, 3, 70.0)
+		G.fx.foe_dust(at, 3, 70.0)
 
 
 # ---- a run left and taken up again (Enemy.keep) ----

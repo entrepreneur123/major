@@ -975,7 +975,7 @@ func legacies() -> Array[Dictionary]:
 			"apply": func(p: Player) -> void: _legacy(p, &"fall"),
 		},
 		{
-			"id": &"slam", "kind": "skill", "name": "내려찍기", "desc": "뛰어올라 둥글게 찍는다. 280%, 쿨 12초",
+			"id": &"slam", "kind": "skill", "name": "내려찍기", "desc": "뛰어올라 둥글게 찍는다. 280%, 쿨타임 12초",
 			"detail": "적이 모인 곳으로 뛰어가 화면 폭의 1/5쯤 안을 찍고 0.6초 기절시킨다. 뛰는 동안 맞아도 끊기지 않지만 피해는 받는다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"slam"),
 		},
@@ -1216,8 +1216,9 @@ func _fx_flat(p: Player, reach: float, way: float) -> void:
 
 
 func _fx_slam(p: Player, at: Vector2, r: float) -> void:
-	_break(at, p.aim, r * (1.08 if _hot else 1.0), 0.24)
-	G.fx.kick(Vector2.DOWN, 6.0)
+	# (twice a second in a crowd: only what is thrown up. The boards that split under it belong to his skills, or he is buried in them)
+	_heave(at, -1.0 if p.aim.x < 0.0 else 1.0, r * (1.08 if _hot else 1.0), 0.24)
+	G.fx.kick(Vector2.DOWN, 6.0 * Feel.BASIC_KICK)
 	Sfx.play(&"boss_slam", 0.5, 1.25)
 
 
@@ -1226,6 +1227,10 @@ func _fx_slam(p: Player, at: Vector2, r: float) -> void:
 func _break(at: Vector2, dir: Vector2, r: float, life: float) -> void:
 	var face := -1.0 if dir.x < 0.0 else 1.0
 	G.fx.play(A_SLAM, at, dir, r * 0.84, life, {"ground": true, "squash": 0.68, "flip": face < 0.0})
+	_heave(at, face, r, life)
+
+
+func _heave(at: Vector2, face: float, r: float, life: float) -> void:
 	G.fx.play(A_HEAVE, at + Vector2(0.0, 4.0), Vector2(face, 0.0), r * 0.62, life * 0.9, {"under": true, "flip": face < 0.0})
 
 

@@ -591,7 +591,7 @@ func _paint_sheet(ci: CanvasItem) -> void:
 	var n := _snaps.size()
 	var rows := int(ceil(float(n) / float(_cols)))
 	var head := 44.0
-	var font := G.font_bold
+	var font := G.font_text
 	ci.draw_rect(Rect2(0, 0, cell.x * _cols, head + cell.y * (rows + 1.25)), BG)
 	ci.draw_string(font, Vector2(14, 31), "%s   %d frames @60fps   scale x%.1f" % [_title, n, _k], HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Pal.DARK)
 	for i in n:
@@ -676,7 +676,7 @@ func _paint_live(ci: CanvasItem) -> void:
 	var k := minf(vs.x / 250.0, vs.y / 300.0)
 	var feet := Vector2(vs.x * 0.5, vs.y * 0.62)
 	_ground(ci, 0.0, vs.x, feet.y, feet.x, p.position.x, k)
-	ci.draw_string(G.font_bold, Vector2(18, 40), _title, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Pal.MID)
+	ci.draw_string(G.font_text, Vector2(18, 40), _title, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Pal.MID)
 	if p.cloaked:
 		return
 	var j := p._dead_figure() if p.dead else p.j

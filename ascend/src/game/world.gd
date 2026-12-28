@@ -1232,6 +1232,8 @@ func shoot(spec: Dictionary) -> Projectile:
 		p.lob_dur = float(l.get("dur", 0.4))
 		p.lob_h = float(l.get("h", 80.0))
 	p.material = Ink.mat()
+	if p.team == 1:
+		p.z_index = Player.HERO_Z + 1        # an enemy's shot is seen until it hits: never behind him or behind a body
 	ents.add_child(p)
 	projectiles.append(p)
 	return p
@@ -1394,9 +1396,11 @@ func snap_camera() -> void:
 #                                                        bodies, pickups, G.fx.custom(fn, life, true) markers
 #   z  -2  Fx back      the impact frame's black sheet (covers the view for 1-3 frames)
 #   z  -1  Fx under     burst bodies (a blast never hides who it hit)
-#   z   0  ents         the hero, enemies, projectiles, add_extra() nodes — y-sorted
+#   z   0  ents         enemies, the hero's projectiles, add_extra() nodes — y-sorted
 #   z  60  Fx top       arcs, lines, fragments, dust, after-images
-#   z  62  Fx text      damage numbers, floating labels
+#   z  61  the hero     (Player.HERO_Z; he hangs in ents)
+#   z  62  Fx text      damage numbers, floating labels; and every enemy shot, straight or lobbed (they hang in ents).
+#                       Nothing else is ever drawn over him
 #   CanvasLayer 5       Fx screen: flash, hurt teeth, speed lines
 #   CanvasLayer 10      UI: HUD strip, touch pad (stick + buttons), overlay screens — ALWAYS on top, so no
 #                       world or screen effect can hide the HP bar or the buttons
@@ -1444,6 +1448,7 @@ func draw_floor(ci: CanvasItem, rect: Rect2) -> void:
 
 func set_stage(n: int) -> void:
 	stage = n
+	player.stand_show(n > 0)                 # on the title screen he stands alone: nothing to be found there
 	heat = Land.heat_at(n)
 	backdrop.queue_redraw()
 	arena.queue_redraw()
@@ -1455,9 +1460,13 @@ func draw_ground(ci: CanvasItem) -> void:
 		Telegraph.paint_pool(ci, pool.pos, pool.r, pool.seed, G.t - float(pool.from), float(pool.until) - G.t)
 	for t in telegraphs:
 		t.paint(ci)
+	fx.draw_lanes(ci)
 	for ring in rings:
 		_draw_ring(ci, ring)
 	# a flat mark under whatever is off the ground, so the height reads
+	for p in projectiles:
+		if p.team == 1 and not p.dead:
+			p.paint_spot(ci, p.position)
 	if not player.dead and not player.cloaked:
 		_air_mark(ci, player.position, player.radius, player.z)
 	for e in enemies:

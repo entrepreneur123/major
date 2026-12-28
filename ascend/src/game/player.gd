@@ -506,12 +506,13 @@ func tick(dt: float) -> void:
 		job.update(self, dt)
 	emit1(&"update", dt)
 	_tick_pose(dt)
-	# mercy: the figure blinks flat grey (never see-through), once the red of the blow is off it
+	# mercy: the figure blinks flat in his job's colour (never see-through; grey is what enemies are drawn in), once the red of
+	# the blow is off it
 	var blink_on := G.t < mercy_until and G.t > mercy_until - Cfg.MERCY_TIME + 0.14 and int(G.t * 24.0) % 2 == 0
 	if blink_on != _mercy_tone:
 		_mercy_tone = blink_on
 		if blink_on:
-			tone_hold(Pal.MID)
+			tone_hold(job_accent())
 		else:
 			tone_clear()
 	queue_redraw()
@@ -1600,6 +1601,8 @@ func draw_face() -> float:
 
 func _draw() -> void:
 	_reach_update()
+	if _stand != null:
+		_stand.queue_redraw()
 	if cloaked:
 		return
 	if not dead and stun_t > _stun_prev + 0.0001:
@@ -1650,6 +1653,68 @@ func _dead_figure() -> Rig.Joints:
 	Rig.solve(_dead_pose, _dead_j, 1.0, maxf(t - _dead_seen, 0.0))
 	_dead_seen = t
 	return _dead_j
+
+
+# --- where he is (drawing only) ------------------------------------------------------------------------
+# WHOEVER HOLDS THE PHONE MUST FIND HIM AT A GLANCE, in the thickest crowd too. Three things say it:
+#   · he stands on the top of the pile: over every body and every blow (HERO_Z). Only the numbers are higher, and what an
+#     enemy shoots or throws: that must be seen to the last pixel before it hits him
+#   · he is cut free: a white edge round his whole figure, so that nothing dark touches his line. On the bare floor it
+#     cannot be seen, and it covers no more of a red warning than its own width
+#   · a ring of his job's colour lies under his feet, always
+# (And nobody else on the field is black: enemies and what they do are drawn in Pal.ENEMY.)
+# They are on a node of their own behind him: the blink of a blow paints HIM one tone, never his edge.
+
+const HERO_Z := 61              # over Fx top (60), under the numbers (62)
+const EDGE := 5.0               # px of white round his line (more would hide the red he stands in)
+const FOOT_R := 33.0            # the ring under his feet: half its width ...
+const FOOT_SQ := 0.38           # ... how flat it lies
+const FOOT_W := 11.0            # ... and how wide its stroke is laid
+
+static var A_FOOT := Brush.art(&"base", &"rim")
+
+
+class Stand extends Node2D:
+	var host: Player
+
+	func _draw() -> void:
+		if host != null and is_instance_valid(host):
+			host.stand_paint(self)
+
+
+var _stand: Stand = null
+
+
+## Only on the field: a hero shown in a menu stands alone and keeps the place his menu gave him.
+func _ready() -> void:
+	if world == null:
+		return
+	z_index = HERO_Z
+	_stand = Stand.new()
+	_stand.host = self
+	_stand.show_behind_parent = true
+	_stand.material = Ink.mat()
+	add_child(_stand)
+
+
+## The graphic frame of a big blow paints him white on black: there he needs none of it (Fx).
+func stand_show(on: bool) -> void:
+	if _stand != null:
+		_stand.visible = on
+
+
+func stand_paint(ci: CanvasItem) -> void:
+	if dead or world == null:
+		return
+	if not cloaked:
+		# (as wide on a giant: the edge is there to part two lines)
+		ci.draw_set_transform(Vector2(0.0, -z), 0.0, Vector2(draw_face() * big, big))
+		Rig.draw_flat(ci, j, Pal.LIGHT, Rig.LW * j.s + EDGE * 2.0 / big, Rig.HEAD_AUTO)
+		ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	# the ring last: his own white edge must not bite pieces out of it
+	var r := FOOT_R * sqrt(big)
+	Brush.arc(ci, A_FOOT, 0, 0, Vector2.ZERO, r, 0.4, 0.4 + TAU + 0.3, FOOT_W + 5.0, Pal.LIGHT, FOOT_SQ, Brush.FLAT)
+	Brush.arc(ci, A_FOOT, 0, 0, Vector2.ZERO, r, 0.4, 0.4 + TAU + 0.3, FOOT_W, job_accent(), FOOT_SQ, Brush.FLAT)
 
 
 # --- what he leaves behind as he walks (drawing only) -------------------------------------------------

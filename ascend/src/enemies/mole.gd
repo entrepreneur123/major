@@ -153,7 +153,7 @@ func _run_under(dt: float) -> void:
 	_crumb -= dt
 	if _crumb <= 0.0:
 		_crumb = 0.17
-		G.fx.dust(position, 3, 70.0, -v)
+		G.fx.foe_dust(position, 3, 70.0, -v)
 
 
 ## The circle is full (it has hurt the hero by itself if he stood in it).
@@ -183,7 +183,7 @@ func _climb() -> void:
 	_rest()
 	set_state(&"climb")
 	Sfx.play(&"enemy_leap", 0.3, 0.8)
-	G.fx.dust(position, 3)
+	G.fx.foe_dust(position, 3)
 
 
 func _rest() -> void:
@@ -224,8 +224,8 @@ func on_death(_h: Hit) -> void:
 
 
 func _fx_floor(n: int) -> void:
-	G.fx.dust(position, n, 120.0)
-	G.fx.shards(position + Vector2(0.0, -8.0), 4, Pal.DARK, 300.0, 6.0)
+	G.fx.foe_dust(position, n, 120.0)
+	G.fx.shards(position + Vector2(0.0, -8.0), 4, Pal.ENEMY, 300.0, 6.0)
 
 
 # ======== LOOK ========

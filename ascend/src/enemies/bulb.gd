@@ -7,7 +7,7 @@ extends Enemy
 ##   GLOW     it stands somewhere else beside the hero, 88-165 px from him, and its glass fills with light: a circle r 115
 ##            round itself for 0.7 s — walk out of it,
 ##   FLASH    a drawn star, two frames (never the whole screen),
-##   BURNT    1.5 s: the glass is black and it feels its way with its hands. This is when you hit it.
+##   BURNT    1.5 s: the glass is dark and it feels its way with its hands. This is when you hit it.
 ## Where it comes out is chosen at that moment: a spot from which the hero can still walk out (World.fair_circle), away from the
 ## walls and from its friends. Is there none, it comes out without a blow and tries again a little later.
 ## It is untargetable ONLY while it is gone; whatever ends that state shows it again (tick).
@@ -172,7 +172,7 @@ func _went(_landed: bool) -> void:
 	_way = Mx.dir(G.rng.randf() * TAU)
 	set_state(&"flash")
 	Sfx.play(&"shield_break", 0.45, 1.7)
-	G.fx.play(A_FLASH, position + Vector2(0.0, -8.0), Vector2.RIGHT, R * 1.1, 0.07, {"under": true, "squash": 0.92})
+	G.fx.play(A_FLASH, position + Vector2(0.0, -8.0), Vector2.RIGHT, R * 1.1, 0.07, {"under": true, "squash": 0.92, "mode": Brush.FOE})
 	G.fx.shake(0.08)
 
 
@@ -454,7 +454,7 @@ func draw_body() -> void:
 	if over:
 		_arms(top + Vector2(0.0, 1.0), ha, hb)
 	if art == A_DARK:
-		Kit.eyes_on(self, 4.6, -22.4, 11.0, 4.5, Kit.Eye.WIDE, Kit.CALM)      # (shut, they would be black on black)
+		Kit.eyes_on(self, 4.6, -22.4, 11.0, 4.5, Kit.Eye.LIGHT, Kit.CALM)     # (dark ones would not show)
 	elif art == A_LIT:
 		Kit.eyes_on(self, 4.8, -23.0 - 2.6 * float(f), 11.2, 4.7, Kit.Eye.WIDE, Kit.OUCH if f == 1 else Kit.CALM)
 	else:
@@ -490,13 +490,13 @@ func _arms(sh: Vector2, ha: Vector2, hb: Vector2) -> void:
 
 
 func _fx_leave() -> void:
-	G.fx.ring(position + Vector2(0.0, -42.0), 26.0, 3.0, 0.16, Pal.DARK, 3.0, 1.0)
-	G.fx.dust(position, 3)
+	G.fx.ring(position + Vector2(0.0, -42.0), 26.0, 3.0, 0.16, Pal.ENEMY, 3.0, 1.0)
+	G.fx.foe_dust(position, 3)
 
 
 func _fx_come() -> void:
 	pop_squash(0.7, 1.3)
-	G.fx.ring(position + Vector2(0.0, -42.0), 5.0, 34.0, 0.16, Pal.DARK, 3.0, 1.0)
+	G.fx.ring(position + Vector2(0.0, -42.0), 5.0, 34.0, 0.16, Pal.ENEMY, 3.0, 1.0)
 
 
 # ---- a run left and taken up again (Enemy.keep) ----

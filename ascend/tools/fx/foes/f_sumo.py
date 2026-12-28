@@ -28,13 +28,24 @@ def P(p, pts, **q):
 
 
 def head(f, v):
-    """a round head that sits on the trunk without a neck, hair like a cap and a bun on it; the page's middle is where it sits. The eyes are in the drawing (there is
-    not much room for them): 0 two dabs · 1 shut · 2 cross · 3 struck · 4 cross and roaring · 5 out of breath"""
+    """a round head that sits on the trunk without a neck, hair like a cap and a bun on it; the page's middle is where it sits. His eyes are a
+    drawing of their own on the same page (eyes): 0 two dabs · 1 shut · 2 cross · 3 struck · 4 cross and roaring · 5 out of breath"""
     p = pg(44, 40, 380 + f, 10)
     q = dict(x=0, y=-8.0)
     p.blot(P(p, [(0, -19.5)], **q)[0], 4.6 * U * S, INK, .07)
     form(p, [(-11.5, -2), (-10, 7.5), (0, 11), (10.5, 8), (12.5, -1), (8, -10), (0, -12.5), (-8, -10.5)], lw=3.5, **q)
     form(p, [(-12.5, 1), (-12.5, -7), (-6, -14), (3, -14.8), (10.5, -9.5), (12.5, -3.5), (6, -7), (-1.5, -7.5), (-7, -4.5), (-9.5, 2)], INK, .8, (0, 5, 9), **q)
+    if f < 3:
+        ln(p, [(0, 6.6), (4, 5.2), (8, 6.6)], 2.2, head=.2, tail=.2, **q)
+    else:
+        form(p, [(0, 5.2), (4.4, 3.4), (8.6, 5.2), (7.4, 8.2), (1.6, 8.4)], INK, .6, **q)
+    return p
+
+
+def eyes(f, v):
+    """the eyes of head() on the same page: apart from it because eyes are black and the rest of him is not"""
+    p = pg(44, 40, 390 + f, 10)
+    q = dict(x=0, y=-8.0)
     a, b, y = -.8, 9.0, .9
     if f == 0:
         for x in (a, b):
@@ -48,10 +59,6 @@ def head(f, v):
     if f == 3:
         ln(p, [(a - 2.8, y - 2.8), (a + 2.8, y), (a - 2.8, y + 2.6)], 2.2, head=.1, tail=.1, **q)
         ln(p, [(b + 2.6, y - 2.8), (b - 2.8, y), (b + 2.6, y + 2.6)], 2.2, head=.1, tail=.1, **q)
-    if f < 3:
-        ln(p, [(0, 6.6), (4, 5.2), (8, 6.6)], 2.2, head=.2, tail=.2, **q)
-    else:
-        form(p, [(0, 5.2), (4.4, 3.4), (8.6, 5.2), (7.4, 8.2), (1.6, 8.4)], INK, .6, **q)
     return p
 
 
@@ -158,5 +165,5 @@ def spent(f, v):
     return p
 
 
-BOOK = {"sumo": (trunk, 1, 1, False), "sumo_head": (head, 6, 1, False), "sumo_leg": (leg, 4, 1, False), "sumo_arm": (arm, 3, 1, False),
+BOOK = {"sumo": (trunk, 1, 1, False), "sumo_head": (head, 6, 1, False), "sumo_eyes": (eyes, 6, 1, False), "sumo_leg": (leg, 4, 1, False), "sumo_arm": (arm, 3, 1, False),
     "sumo_grab": (grab, 1, 1, False), "sumo_spent": (spent, 1, 1, False)}

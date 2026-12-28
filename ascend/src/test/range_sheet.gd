@@ -291,8 +291,8 @@ func _paint_all(ci: CanvasItem) -> void:
 		var size: int = l.size
 		var at: Vector2 = l.at
 		if not l.get("left", false):
-			at.x -= G.font_bold.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x * 0.5
-		ci.draw_string(G.font_bold, at, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Pal.MID if l.get("soft", false) else Pal.DARK)
+			at.x -= G.font_text.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x * 0.5
+		ci.draw_string(G.font_text, at, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Pal.MID if l.get("soft", false) else Pal.DARK)
 
 
 # --- the hero's side ------------------------------------------------------------------------------------

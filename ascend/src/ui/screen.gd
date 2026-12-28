@@ -24,6 +24,7 @@ var lock_until: float = 0.0             # touches that start before t reaches th
 var anim_until: float = 0.4             # keep redrawing at least until t reaches this
 var live: bool = false                  # true = redraw every frame
 var stirs: bool = false                 # a figure moves on it, on a layer of its own (a frame that takes long would be seen)
+var runs: bool = false                  # something moves fast on it: never drawn at 30 a second (Ui._process)
 var veil: float = 1.0                   # opacity of the white wash (screens animate it when they leave)
 var buttons: Array[UiKit.Btn] = []
 var over: UiScreen = null               # a sheet lying over this screen (PickDetail): it gets every touch and key

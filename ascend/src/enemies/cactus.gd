@@ -4,8 +4,8 @@ extends Enemy
 ## every blow it takes makes it a little fatter, and the NEEDLES come on the 4th (a leader's and an elite's on the 6th),
 ## or as soon as it has lost a quarter of its health in one go:
 ##   it swells up like a ball for SWELL seconds over a full circle of SWELL_R   → stop hitting, walk out
-##   the circle bursts, and eight needles fly on a little way, slowly, up to REACH from it. The eight strokes at the rim
-##   of the circle show where they will fly   → stand between two of them
+##   the circle bursts, and eight needles fly on a little way, slowly, up to REACH from it. Eight strokes standing
+##   out from the rim of the circle show where they will fly   → stand between two of them
 ##   it is bald, pale and very embarrassed for 1.5 s, and everything hurts it more   → this is the moment
 ## So the good way is: three blows, look; the fourth from its edge; back; and then all of them.
 ## A job that hits ten times a second does not turn it into a machine gun: between two bursts lie MIN_GAP seconds at least.
@@ -131,6 +131,7 @@ func _ask() -> void:
 	_blows = 0
 	_stack = 0.0
 	_tele = warn_circle(position, SWELL_R, SWELL, dmg, {"heavy": true, "knock": KNOCK, "then": _burst})
+	G.fx.lane(_fx_ways, SWELL)
 	armor_until = maxf(armor_until, _tele_end())  # nobody talks it out of it any more (a stun does)
 	set_state(&"swell")
 	Sfx.play(&"fuse", 0.4, 1.5)
@@ -165,12 +166,22 @@ func _burst(_hit: bool) -> void:
 	armor_until = G.t
 	set_state(&"bald")
 	pop_squash(0.7, 1.35)
-	G.fx.ring(position, 20.0, SWELL_R, 0.18, Pal.DARK, 5.0, 1.0)
+	G.fx.ring(position, 20.0, SWELL_R, 0.18, Pal.ENEMY, 5.0, 1.0)
 	G.fx.shake(0.12)
 	Sfx.play(&"shield_break", 0.4, 1.5)
 
 
-## Where needle `i` flies: along stroke `i` of its warning circle (Telegraph, Mark.TICKS: the same eight angles).
+## Where each needle will fly: a short stroke out from the rim. (They hurt beyond the circle: whoever walked out of it has to
+## know between which two to stand.)
+func _fx_ways(ci: CanvasItem, _u: float) -> void:
+	if dead or _tele == null or _tele.cancelled:
+		return
+	for i in NEEDLES:
+		var way := _way(i)
+		Brush.line(ci, A_WAY, i % 3, 0, _tele.pos + way * (SWELL_R + 5.0), _tele.pos + way * (SWELL_R + 35.0), 13.0, Pal.DANGER, Brush.FLAT)
+
+
+## Where needle `i` flies.
 static func _way(i: int) -> Vector2:
 	return Mx.dir(TAU * (float(i) + 0.5) / float(NEEDLES) + 0.09 * float(i % 3))
 
@@ -216,6 +227,7 @@ func on_march(_dt: float, px: float) -> void:
 #   again       it squeezes ... pop: the needles are back
 #   alone       now and then it bristles, for no reason
 
+static var A_WAY := Brush.art(&"base", &"streak")
 static var A_BODY := Brush.art(&"foes", &"cactus")
 static var A_POT := Brush.art(&"foes", &"cactus_pot")
 static var A_BALL := Brush.art(&"foes", &"cactus_ball")
@@ -224,9 +236,8 @@ static var A_NEEDLE := Brush.art(&"foes", &"cactus_needle")
 static var _needle_look: Callable = _draw_needle
 
 
-## A needle in the air: solid danger red, exactly where it points, with its small mark on the ground.
+## A needle in the air: solid danger red, exactly where it points.
 static func _draw_needle(pr: Projectile) -> void:
-	Brush.put(pr, Projectile.A_DAB, 0, 2, Vector2.ZERO, Vector2.RIGHT, pr.radius * 1.2, Pal.tint(Pal.DANGER, Projectile.SPOT), Brush.FLAT, 0.42)
 	Brush.put(pr, A_NEEDLE, int(G.rt * 12.0) % 2, 0, Vector2(0.0, -pr.height), pr.vel.normalized(), Kit.PIC * 1.15, Pal.DANGER, Brush.FLAT)
 
 

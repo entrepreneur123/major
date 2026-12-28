@@ -1185,6 +1185,9 @@ func _start_wave(i: int) -> void:
 		Save.meet_enemy(u.kind)
 		if e != null and e.is_champ:
 			champ_ref = e
+		elif e != null and e.is_elite and G.ui != null and not _met.has(e.affix):
+			_met[e.affix] = true               # (a leader has the row under the clock to himself: nothing could be said there)
+			G.ui.banner(&"new_enemy", {"name": "왕관", "hint": String(EnemyDB.CROWN[e.affix])})
 		if u.wake == Formations.MIDLINE:
 			_midline_armed = true
 	if G.ui != null and waves > 1:

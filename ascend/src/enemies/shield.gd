@@ -230,12 +230,12 @@ func stun(sec: float) -> void:
 
 # ======== LOOK ========
 # He has locked up so well that he took the door along (tools/fx/foes/f_shield.py). From the front there is only the door, a bald
-# head behind its top edge, and one eye in the peephole; from behind a bare back and underpants - which says where to hit him.
+# head behind its top edge; from behind a bare back and underpants - which says where to hit him.
 # IT IS A HEAVY DOOR, and everything he does comes from that:
 #   walks         hugs it and shuffles with many small steps; it rocks from corner to corner, and now and then it slips and he hitches it up
 #   stands        sets it down, shifts his weight, peeps over the top edge and drops behind it again; seen from behind he scratches himself
-#   blocked       the door is knocked into him and rattles, black, with a crack for every blow it took; he ducks, and comes up again slowly
-#   windup        sinks, then hauls it back against his chest and leans away from it, trembling, red, the eye cross
+#   blocked       the door is knocked into him and rattles, solid ink, with a crack for every blow it took; he ducks, and comes up again slowly
+#   windup        sinks, then hauls it back against his chest and leans away from it, trembling, red
 #   bash          the whole man goes after it, arms at full stretch
 #   lowered       it topples on its face and he nearly goes with it; he hangs there and puffs; at last he bends down and heaves it up
 #   guard broken  it is flung behind him and hangs crooked on its chain, dragged along; he covers himself with the free arm
@@ -410,7 +410,7 @@ func _act(dt: float) -> void:
 				lunge = -3.0
 		if not _thud and td > BASH_TIME + FALL_T:
 			_thud = true
-			G.fx.dust(position + _guard * 46.0 + Vector2(0.0, 8.0), 4, 90.0, _guard)
+			G.fx.foe_dust(position + _guard * 46.0 + Vector2(0.0, 8.0), 4, 90.0, _guard)
 	else:
 		_thud = false
 		if G.t < _block_until + 0.3:
@@ -445,7 +445,7 @@ func _fx_block(from: Vector2) -> void:
 	_sv[BOW] -= 1.5
 	var at := chest() + _guard * 26.0
 	G.fx.sparks(at, from, 4, Pal.MID, 380.0, 0.8, 0.16, 3.0)
-	G.fx.ring(at, 6.0, 26.0, 0.12, Pal.DARK, 3.0, 1.0)
+	G.fx.ring(at, 6.0, 26.0, 0.12, Pal.ENEMY, 3.0, 1.0)
 
 
 ## The guard shatters (4th blocked hit or a skill): the big "now hit it" moment.
@@ -458,10 +458,9 @@ func _fx_guard_break() -> void:
 	_sv[BOW] = -4.0
 	_sv[DUCK] = -170.0
 	var at := chest() + _guard * 22.0
-	G.fx.text(chest() + Vector2(0.0, -64.0), "문짝 깨짐", Pal.DARK, 24, 0.9)
-	G.fx.shards(at, 9, Pal.DARK, 460.0, 10.0)
-	G.fx.star(at, 62.0, 7, Pal.DARK, 0.14)
-	G.fx.ring(position, 16.0, 92.0, 0.22, Pal.DARK, 5.0)
+	G.fx.shards(at, 9, Pal.ENEMY, 460.0, 10.0)
+	G.fx.star(at, 62.0, 7, Pal.ENEMY, 0.14)
+	G.fx.ring(position, 16.0, 92.0, 0.22, Pal.ENEMY, 5.0)
 	G.fx.shake(0.35)
 	G.fx.zoom_punch(0.025)
 	G.fx.hitstop(0.06)
@@ -471,12 +470,12 @@ func _fx_guard_break() -> void:
 func _fx_guard_up() -> void:
 	pop_squash(0.94, 1.08)
 	_sv[LIFT] = 0.0
-	G.fx.ring(position, 52.0, 34.0, 0.16, Pal.DARK, 3.0)
+	G.fx.ring(position, 52.0, 34.0, 0.16, Pal.ENEMY, 3.0)
 
 
 ## Bash anticipation starts: it plants its feet.
 func _fx_bash_windup() -> void:
-	G.fx.dust(position - _guard * 14.0, 3, 80.0, -_guard)
+	G.fx.foe_dust(position - _guard * 14.0, 3, 80.0, -_guard)
 
 
 ## The strike frame of the bash: a short, heavy shove along `_aim`.
@@ -486,9 +485,9 @@ func _fx_bash(landed: bool) -> void:
 	_s[LUNGE] = maxf(_s[LUNGE], 9.0)
 	_sv[BOW] = 3.0
 	var from := chest() + _aim * 14.0
-	G.fx.thrust(from, from + _aim * (BASH_REACH - 8.0), 30.0, Pal.DARK, 0.12)
+	G.fx.thrust(from, from + _aim * (BASH_REACH - 8.0), 30.0, Pal.ENEMY, 0.12)
 	G.fx.slash(position + Vector2(0.0, -40.0), _aim.angle(), BASH_REACH * 0.9, BASH_HALF_DEG * 2.0, {"thick": 9.0, "col": Pal.DANGER, "life": 0.12, "core": false})
-	G.fx.dust(position + _aim * 30.0, 5, 150.0, _aim)
+	G.fx.foe_dust(position + _aim * 30.0, 5, 150.0, _aim)
 	pop_squash(1.18, 0.88)
 	if not landed:
 		G.fx.shake(0.16)
@@ -703,30 +702,11 @@ func _door_as(gd: Vector2, fall: float) -> void:
 	else:
 		var full := w > 0.72
 		Kit.pic(self, A_DOOR, 0 if full else 1, 0, at, stiff * Vector2(_d_side * (remap(w, 0.72, 1.0, 0.84, 1.0) if full else remap(w, 0.22, 0.72, 0.68, 1.15)), tall), lean, tip, col)
-		if fall < 0.4:
-			_peep(Kit.on(0.0, -69.0) if full else Kit.on(4.0, -68.6))
 	# one crack per blocked hit: the guard is giving way
 	if live and G.t - _front_hit_at <= HIT_MEMORY:
 		for i in mini(_front_hits, 3):
 			var x := CRACKS[i * 3] * (1.0 if w > 0.72 else (0.5 if w > 0.22 else 0.0))
 			Kit.prop(self, A_CRACK, 0, 0, Kit.on(x, CRACKS[i * 3 + 1]), Vector2.from_angle(CRACKS[i * 3 + 2] + tip), 1.0 if w > 0.22 else 0.55)
-
-
-## The eye behind the peephole.
-func _peep(c: Vector2) -> void:
-	if Kit.solid or stun_t > 0.0 or _s[DUCK] < -5.0 and not preview:
-		return                           # (nobody behind it: he hangs over the top, he looks over the top)
-	var look := Vector2(Kit.look.x * Kit.side, Kit.look.y)
-	if Kit.mood == Kit.CALM and not Kit.blink:
-		Ink.disc(self, c + look * 3.0, 3.6, Kit.mark)
-		return
-	if Kit.mood == Kit.ANGRY:
-		# a lid as heavy as a bolt
-		Ink.disc(self, c + Vector2(look.x * 2.4, 2.6), 3.4, Kit.mark)
-		Ink.stroke(self, c + Vector2(-8.0, -6.0), c + Vector2(8.0, -1.6), 6.4, Kit.mark)
-		return
-	var k := Kit.PIC * 7.0 / 9.9
-	Brush.stamp(self, Kit.A_EYE, 3 if Kit.mood == Kit.OUCH else 2, 0, c, Vector2(k, 0.0), Vector2(0.0, k), Kit.mark)
 
 
 ## Guard broken: the door hangs crooked behind him, by its chain. `k` = how far it has got there.

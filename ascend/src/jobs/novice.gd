@@ -1,5 +1,5 @@
 extends Job
-## 졸라맨 — the bare figure every run starts as: fists only, no skill, no trait.
+## 맨손 — the bare figure every run starts as: fists only, no skill, no trait.
 ## It is also the REFERENCE IMPLEMENTATION of the Job contract and of how a move is animated
 ## (see the how-to at the top of src/core/rig.gd): real jobs follow this shape.
 ##
@@ -106,7 +106,7 @@ static var KICK: Array = Rig.clip(STANCE_N, [
 
 func _init() -> void:
 	id = &"novice"
-	name = "졸라맨"
+	name = "맨손"
 	title = "아무것도 없는"
 	tags = "맨주먹"
 	tagline = "맨주먹 하나로 시작한다."

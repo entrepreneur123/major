@@ -5,12 +5,16 @@
 #   1. setup_godot_android.sh  (idempotent; editor settings + debug keystore)
 #   2. godot --headless --path P --import
 #   3. script check: load() every res://**/*.gd headless (catches parse errors the export ignores)
-#   4. godot --headless --path P --export-debug "Android" out.apk
+#   4. godot --headless --path P --export-release "Android" out.apk
 #   5. fail loudly on any Godot error line in the logs, then verify the APK (apksigner + aapt2).
 #
 # Environment:
 #   GODOT    Godot editor binary            PRESET   preset name in export_presets.cfg (default "Android")
-#   MODE     debug (default) | release  — release needs GODOT_ANDROID_KEYSTORE_RELEASE_{PATH,USER,PASSWORD}
+#   MODE     release (default) | debug
+#            release = the player's engine: what is tried on a phone is what will be sold. The debug engine is slower (10-14 % more
+#            CPU per frame, measured on Linux), so heat judged on it is judged wrong. Signed with
+#            GODOT_ANDROID_KEYSTORE_RELEASE_{PATH,USER,PASSWORD} when these are set, else with the debug keystore (DEBUG_KEYSTORE*
+#            of setup_godot_android.sh): an APK to try by hand, which goes over an earlier one that was signed with the same key.
 #   ANDROID_SDK_PATH / JAVA_SDK_PATH        passed to setup_godot_android.sh
 #   GODOT_SHARED_EDITOR_SETTINGS=1          use ~/.config/godot instead of a private config dir (see below)
 #   GODOT_BUILD_CONFIG_HOME                 private config dir (default ~/.cache/godot-build/config)
@@ -28,7 +32,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 GODOT="${GODOT:-godot}"   # Godot 4.7.x editor binary: set GODOT=/path/to/godot if it is not on PATH
 GODOT="$(command -v "$GODOT" 2>/dev/null || echo "$GODOT")"
 PRESET="${PRESET:-Android}"
-MODE="${MODE:-debug}"
+MODE="${MODE:-release}"
 TIMEOUT="${TIMEOUT:-900}"
 ALLOW_ERRORS_REGEX="${ALLOW_ERRORS_REGEX:-}"
 
@@ -59,6 +63,16 @@ if [ "${GODOT_SHARED_EDITOR_SETTINGS:-0}" != "1" ]; then
 	mkdir -p "$XDG_CONFIG_HOME"
 fi
 GODOT="$GODOT" QUIET=1 "$HERE/setup_godot_android.sh" || die "setup_godot_android.sh failed"
+SIGNED_BY="the debug keystore"
+if [ "$MODE" = release ]; then
+	if [ -n "${GODOT_ANDROID_KEYSTORE_RELEASE_PATH:-}" ]; then
+		SIGNED_BY="the release keystore"
+	else
+		export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="${DEBUG_KEYSTORE:-${XDG_DATA_HOME:-$HOME/.local/share}/godot/keystores/debug.keystore}"
+		export GODOT_ANDROID_KEYSTORE_RELEASE_USER="${DEBUG_KEYSTORE_USER:-androiddebugkey}"
+		export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="${DEBUG_KEYSTORE_PASS:-android}"
+	fi
+fi
 
 ANDROID_SDK_PATH="${ANDROID_SDK_PATH:-${ANDROID_HOME:-/root/android-sdk}}"
 BUILD_TOOLS="$(dirname "$(ls -1 "$ANDROID_SDK_PATH"/build-tools/*/apksigner | sort -V | tail -n 1)")"
@@ -164,4 +178,4 @@ echo "    $(printf '%s\n' "$BADGING" | grep -E '^native-code:')"
 echo "    permissions: $(printf '%s\n' "$BADGING" | grep -E '^uses-permission:' | sed -E "s/uses-permission: name='([^']*)'.*/\1/" | tr '\n' ' ')"
 echo "    debuggable:  $(printf '%s\n' "$BADGING" | grep -q '^application-debuggable' && echo yes || echo no)"
 echo "    screenOrientation: ${ORIENT:-?}  (0=landscape 6=sensorLandscape 11=userLandscape)   rendering.method: ${RENDER:-?}"
-echo "    signature:   $(printf '%s\n' "$VERIFY" | grep -E 'Verified using v[23] scheme' | sed -E 's/Verified using (v[0-9]) scheme[^:]*: /\1=/' | tr '\n' ' ')"
+echo "    signature:   $(printf '%s\n' "$VERIFY" | grep -E 'Verified using v[23] scheme' | sed -E 's/Verified using (v[0-9]) scheme[^:]*: /\1=/' | tr '\n' ' ')  ($SIGNED_BY)"

@@ -33,7 +33,7 @@
 |---|---|
 | 1 | 직업 |
 | 3 | 부직업 능력 |
-| 7, 15, 23 | 직업 전용 증강 |
+| 7, 15, 23, 31, 39, 47 | 직업 전용 증강 |
 | 13 | 각성 |
 | 그 밖의 홀수 스테이지 | 일반 증강. 가끔 무작위로 프리즘 (늦어도 11스테이지에는 첫 프리즘, 연속으로는 안 나옴) |
 
@@ -45,6 +45,13 @@
 - 적의 이름과 체력은 `ascend/src/enemies/db.gd` 한 곳에 있습니다. 처음 나오는 스테이지는 진형 표에서 저절로 정해집니다.
 - 2분 안에 다 잡지 못하면 판이 끝납니다(`Director.ROUND_LIMIT`). 피하기만 해서는 이길 수 없게 하려는 규칙입니다.
 - 적의 공격은 바닥의 빨간 그림으로 먼저 알리고, 걸어서 빠져나갈 길이 없는 공격은 시작하지 않습니다(`ascend/src/game/escape.gd`).
+
+## 화면을 읽히게 하는 규칙
+
+- 전장에서 **검은 사람은 주인공뿐**입니다. 적과 적이 만드는 것은 한 톤 옅은 먹(`Pal.ENEMY`)으로 그립니다(눈만 검정).
+- 주인공은 모든 몸과 효과 위에 그립니다. 그보다 위에 오는 것은 적이 쏘거나 던진 것과 피해 숫자뿐입니다. 흰 테두리와 발밑의 직업 색 고리를 늘 답니다(`player.gd`의 `stand_paint`). 피해 숫자는 주인공을 비켜 갑니다.
+- 빨강은 적의 공격에만 씁니다. 빨간 범위 안에는 다른 그림을 넣지 않습니다.
+- 되풀이되는 것(기본 공격, 숫자, 흔들림)은 조용하게, 직접 누른 스킬은 크게 보여 줍니다(`feel.gd`).
 
 ## 스킨과 계정 스펙
 
@@ -73,8 +80,9 @@
 | `ascend/src/enemies`, `src/stages` | 적과 스테이지별 진형 |
 | `ascend/src/ui` | 화면과 버튼 |
 | `ascend/src/test` | 자동 플레이 봇, 스크린샷 등 개발용 도구 |
-| `ascend/assets` | 글꼴(Pretendard, SIL OFL), 효과음, 붓으로 그린 그림(`fx`: 전투 효과, 적의 공격 범위, 스킬 버튼, 증강 카드) |
+| `ascend/assets` | 글꼴(East Sea Dokdo와 Gaegu를 `tools/gen_fonts.py`로 게임에 맞게 다듬은 것, 둘 다 SIL OFL 1.1), 효과음, 붓으로 그린 그림(`fx`: 전투 효과, 적의 공격 범위, 스킬 버튼, 증강 카드) |
 | `ascend/tools` | 빌드, 실행, 점검 스크립트. `gen_fx.py`가 `tools/fx`의 그림 코드로 `assets/fx`를 만듭니다 |
+| `ascend/store` | 스토어 등록 그림과 글 초안, 출시 전에 소유자가 할 일 목록(`README.md`). 앱에는 들어가지 않습니다 |
 | `ascend/shelf/bosses` | 보관: 보스 3종(두억시니, 야차, 무당)의 동작 코드. 예전 그림체라 아직 게임에 넣지 않았습니다 |
 
 ## 실행과 빌드
@@ -94,6 +102,9 @@ godot --path ascend
 ```bash
 # 안드로이드 APK (Android SDK, JDK, Godot 내보내기 템플릿 필요)
 ascend/tools/build_android.sh ascend dist/ascend.apk
+
+# 구글 플레이에 올리는 AAB (업로드 키와 Gradle 빌드용 템플릿이 필요: 스크립트 첫머리 참고)
+ascend/tools/build_aab.sh ascend dist/ascend.aab
 ```
 
 ```bash

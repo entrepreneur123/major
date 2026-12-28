@@ -1059,7 +1059,7 @@ func legacies() -> Array[Dictionary]:
 			"apply": func(p: Player) -> void: _legacy(p, &"smack"),
 		},
 		{
-			"id": &"toss", "kind": "skill", "name": "볶기", "desc": "앞의 적을 던져 올린다. 280%, 쿨 12초",
+			"id": &"toss", "kind": "skill", "name": "볶기", "desc": "앞의 적을 던져 올린다. 280%, 쿨타임 12초",
 			"detail": "팬은 화면 폭의 1/4쯤까지 닿는다. 올릴 때 공격력 150%, 떨어질 때 130% 피해를 준다. 맞아도 끊기지 않는다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"toss"),
 		},

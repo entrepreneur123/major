@@ -135,7 +135,7 @@ func _draw() -> void:
 	y += _name_fs + 22.0
 	if t >= 0.24:
 		var reach := 36.0 * UiKit.out(UiKit.prog(t, 0.24, 0.16))
-		Ink.rrect(self, Rect2(_cx - reach, y, reach * 2.0, 8.0), 4.0, _accent)
+		UiKit.mark(self, Rect2(_cx - reach, y, reach * 2.0, 9.0), _accent)
 	y += 8.0 + 26.0
 	if t >= 0.3:
 		for i in _line.size():

@@ -14,7 +14,7 @@ extends Job
 ##   Angles are measured from the aim, in the direction of the swing hand (`_hs`): the court is seen
 ##   from above, so an arc around the hero on screen is an arc around him on the ground.
 ##
-## Trait 원심력: the outer part of the reach (TIP_FROM and beyond) is the TIP — +50% damage, a
+## Trait 묵직한 끝: the outer part of the reach (TIP_FROM and beyond) is the TIP — +50% damage, a
 ## heavier hit, drawn in the job colour.
 ## Awakening 유성추: the tail end gets its own weight. Both ends fly: every sweep is answered by
 ## the other end on the far side, the whirl hits all round twice, the slam lands twice.
@@ -574,7 +574,7 @@ func _init() -> void:
 
 
 func card_lines() -> Array[String]:
-	return ["평타: 휩쓸기 → 되받아치기 → 회전 → 내려찍기", "특성 · 원심력: 사슬 끝에 맞으면 피해 +50%, 강타", "스킬 · 쇠사슬 폭풍: 끌어모아 내려찍기 320%. 쿨 9초"]
+	return ["평타: 휩쓸기 → 되받아치기 → 회전 → 내려찍기", "특성 · 묵직한 끝: 사슬 끝에 맞으면 피해 +50%, 강타", "스킬 · 쇠사슬 폭풍: 끌어모아 내려찍기 320%. 쿨타임 9초"]
 
 
 func awaken_lines() -> Array[String]:
@@ -1530,7 +1530,7 @@ func legacies() -> Array[Dictionary]:
 			"apply": func(p: Player) -> void: _legacy(p, &"sweep"),
 		},
 		{
-			"id": &"storm", "kind": "skill", "name": "쇠사슬 폭풍", "desc": "끌어모아 내려찍기 260% + 띄우기. 쿨 12초.",
+			"id": &"storm", "kind": "skill", "name": "쇠사슬 폭풍", "desc": "끌어모아 내려찍기 260% + 띄우기. 쿨타임 12초.",
 			"detail": "화면 폭의 1/3쯤 안의 적을 끌어오며 25%씩 세 번, 끝에 내려찍어 260%를 준다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"storm"),
 		},
@@ -2060,8 +2060,8 @@ class Bound extends Node2D:
 		var p0 := c + Vector2(cos(a0) * rx, sin(a0) * rx * 0.4)
 		var p1 := c + Vector2(cos(am) * rx, sin(am) * rx * 0.4)
 		var p2 := c + Vector2(cos(a1) * rx, sin(a1) * rx * 0.4)
-		Ink.stroke(self, p0, p1, w, Pal.CHAIN)
-		Ink.stroke(self, p1, p2, w, Pal.CHAIN)
+		Ink.stroke(self, p0, p1, w, Pal.DARK)          # (a ring in the job's colour at somebody's feet means the hero)
+		Ink.stroke(self, p1, p2, w, Pal.DARK)
 
 
 ## A legacy on another job: a chain at the belt. Drawn by the sub-job instance the player holds;
@@ -2193,8 +2193,8 @@ func _draw_hat(ci: CanvasItem, j: Rig.Joints) -> void:
 func _fx_slam(at: Vector2, r: float, big: bool) -> void:
 	G.fx.play(A_SLAM, at, Vector2(-1.0 if at.x < G.player.position.x else 1.0, 0.0), r * (0.92 if not big else 1.0), 0.24 if not big else 0.28, {"under": true, "col": Pal.CHAIN, "flip": at.x < G.player.position.x})
 	G.fx.dust(at, 6 if not big else 9, 150.0)
-	G.fx.shake(0.3 if not big else 0.5)
-	G.fx.kick(Vector2.DOWN, 5.0 if not big else 8.0)
+	G.fx.shake(0.15 if not big else 0.5)
+	G.fx.kick(Vector2.DOWN, 5.0 * Feel.BASIC_KICK if not big else 8.0)
 	Sfx.play(&"jump_land", 0.9, 0.72)
 
 
@@ -2231,10 +2231,10 @@ func _fx_pull(e: Enemy, dir: Vector2) -> void:
 	G.fx.play_line(A_TUG, e.chest() + dir * 66.0, e.chest() - dir * 2.0, 17.0, 0.12, {"under": true, "col": Pal.CHAIN})
 
 
-## The biggest moment on the screen: an impact frame, the ring of the whole reach, a hard shake.
+## The biggest moment on the screen: the graphic frame (when it is due), the ring of the whole reach, a hard shake.
 func _fx_storm_slam(p: Player, at: Vector2, r: float) -> void:
 	var c := p.position
-	G.fx.impact_frame(3, at, Vector2.DOWN)
+	Feel.auto_frame(3, at, Vector2.DOWN)
 	G.fx.play(A_CRASH, at, Vector2(-1.0 if at.x < c.x else 1.0, 0.0), 92.0, 0.34, {"under": true, "col": Pal.CHAIN, "flip": at.x < c.x})
 	_flung(c, r, 5, 34.0, 0.26, Pal.CHAIN)
 	G.fx.dust(at, 12, 220.0)

@@ -691,7 +691,7 @@ func draw_glow(ci: CanvasItem) -> void:
 func _fx_paw_start() -> void:
 	_fx_t = 0.0
 	_pawed = 0
-	G.fx.dust(position, 3, 90.0)
+	G.fx.foe_dust(position, 3, 90.0)
 
 
 ## Dust from under every hoof he tears back.
@@ -700,17 +700,17 @@ func _fx_paw(_dt: float) -> void:
 	var n := int((w - SCRAPE_0) / (SCRAPE_1 - SCRAPE_0) * SCRAPES + 0.5)
 	if n > _pawed and w > SCRAPE_0 and w < SCRAPE_1:
 		_pawed = n
-		G.fx.dust(position - _dir * 6.0, 4, 150.0, -_dir)
+		G.fx.foe_dust(position - _dir * 6.0, 4, 150.0, -_dir)
 
 
 ## It leaves the mark: a kick of dust, a ring, and the rest of the lane lit until it has passed.
 func _fx_launch() -> void:
 	_fx_t = 0.0
 	pop_squash(1.45, 0.68)
-	G.fx.dust(position - _dir * 24.0, 7, 170.0, -_dir)
-	G.fx.ring(position, 12.0, 70.0, 0.18, Pal.DARK, 5.0)
+	G.fx.foe_dust(position - _dir * 24.0, 7, 170.0, -_dir)
+	G.fx.ring(position, 12.0, 70.0, 0.18, Pal.ENEMY, 5.0)
 	G.fx.shake(0.12)
-	G.fx.custom(_fx_lane, _len / CHARGE_SPEED + 0.05, true)
+	G.fx.lane(_fx_lane, _len / CHARGE_SPEED + 0.05)
 
 
 ## Speed streaks behind the body.
@@ -722,7 +722,7 @@ func _fx_charge(dt: float) -> void:
 		var lat := _dir.orthogonal() * (float((G.frame * 7) % 5) - 2.0) * 7.0
 		var tail := position + Vector2(0.0, -30.0) - _dir * 36.0 + lat
 		G.fx.line(tail - _dir * 80.0, tail, Pal.MID, 5.0, 0.13)
-		G.fx.dust(position - _dir * 30.0, 1, 70.0, -_dir)
+		G.fx.foe_dust(position - _dir * 30.0, 1, 70.0, -_dir)
 
 
 ## Ground decal during the charge: the part of the lane the body has not reached yet stays lit.
@@ -739,8 +739,8 @@ func _fx_lane(ci: CanvasItem, _u: float) -> void:
 ## The ram connected.
 func _fx_ram(pl: Player) -> void:
 	var at := pl.chest()
-	G.fx.star(at, 76.0, 8, Pal.DARK, 0.14)
-	G.fx.sparks(at, _dir, 9, Pal.DARK, 680.0, 0.7, 0.26, 3.5)
+	G.fx.star(at, 76.0, 8, Pal.ENEMY, 0.14)
+	G.fx.sparks(at, _dir, 9, Pal.ENEMY, 680.0, 0.7, 0.26, 3.5)
 	G.fx.ring(pl.position, 14.0, 96.0, 0.2, Pal.DANGER, 6.0)
 	G.fx.zoom_punch(0.04)
 	G.fx.shake(0.25)
@@ -752,12 +752,12 @@ func _fx_skid(into_wall: bool) -> void:
 		var nose := position + _dir * 30.0
 		pop_squash(0.66, 1.34)
 		G.fx.shake(0.4)
-		G.fx.star(nose + Vector2(0.0, -30.0), 70.0, 8, Pal.DARK, 0.14)
+		G.fx.star(nose + Vector2(0.0, -30.0), 70.0, 8, Pal.ENEMY, 0.14)
 		G.fx.crack(nose, 50.0, 5, 3.0)
-		G.fx.dust(nose, 8, 170.0, -_dir)
+		G.fx.foe_dust(nose, 8, 170.0, -_dir)
 	else:
 		pop_squash(1.3, 0.72)
-		G.fx.dust(position + _dir * 22.0, 7, 150.0, _dir)
+		G.fx.foe_dust(position + _dir * 22.0, 7, 150.0, _dir)
 
 
 # ---- a run left and taken up again (Enemy.keep) ----

@@ -128,7 +128,7 @@ func _blast(landed: bool) -> void:
 			world.player.emit2(&"kill", h, e)
 		_fx_blast_hit(e, h)
 	Sfx.play(&"explosion_s", 0.9)
-	_fx_blast(c, landed)
+	_fx_blast(c)
 	release_token()
 	die(null)
 
@@ -162,14 +162,14 @@ func on_death(_h: Hit) -> void:
 
 
 # ======== LOOK ========
-# A bomb who cannot bear being one (tools/fx/foes/f_bomber.py): black iron on two thin legs, eyes like saucers. The iron is heavy and
+# A bomb who cannot bear being one (tools/fx/foes/f_bomber.py): dark iron on two thin legs, two wide white eyes. The iron is heavy and
 # rolls over whichever leg it stands on; the arms and the fuse are light and come after it (_follow).
 #   waiting  bites its nails; then its eyes creep up to its own fuse, the body leans away from it, and a shiver runs down to the knees
 #   running  arms going round in the air, the fuse streaming behind
 #   fuse     it catches: a jump, everything flung out - down, hands clapped over its ears, squatting, staring up at the spark. It makes
 #            itself small, it cannot look any more; and then it swells, blink by blink, up on its toes
 #   struck   it reels on one leg, arms like windmills
-# Struck, the iron rings white for a moment: a black body would swallow the flash of a hit.
+# Struck, the iron rings white for a moment: a dark body would swallow the flash of a hit.
 
 static var A_BODY := Brush.art(&"foes", &"bomber")          # 0 iron, 1 in one tone (red while it burns, white when struck)
 static var A_LIP := Brush.art(&"foes", &"bomber_lip")
@@ -415,19 +415,18 @@ func _face(lit: bool, lids: int, look: Vector2, white: bool) -> void:
 	elif lids == 2 or stun_t > 0.0 or Kit.blink or absf(face_w()) < 0.6 and not preview:      # (it blinks when it turns round)
 		_lids(a, b, 2, pen)
 	else:
-		_eye(a, false, look)
-		_eye(b, true, look)
+		_eye(a, false, look, white)
+		_eye(b, true, look, white)
 	# the lip goes as fast as its heart
 	var h := int(Kit.t * (18.0 if lit else 7.0) + Kit.phase)
 	Kit.prop(self, A_LIP, 0, h, Kit.on(4.5, -21.5), Kit.on(5.5, -21.5) - Kit.on(4.5, -21.5), 1.0)
 	if white:
-		Brush.put(self, A_LIP, 0, h, Kit.on(4.5, -21.5), Vector2.RIGHT, Kit.PIC, pen, Brush.FLAT)
+		Brush.put(self, A_LIP, 0, h, Kit.on(4.5, -21.5), Vector2.RIGHT, Kit.PIC, Kit.line, Brush.FLAT)
 
 
-func _eye(p: Vector2, front: bool, look: Vector2) -> void:
+func _eye(p: Vector2, front: bool, look: Vector2, white: bool) -> void:
 	var k := Kit.PIC * EYE_R / 9.9
-	Brush.stamp(self, Kit.A_EYE, 5, 1 if front else 0, p, Vector2(-k if front else k, 0.0), Vector2(0.0, k), Kit.mark)
-	Ink.disc(self, p + look * EYE_R * 0.42, EYE_R * 0.27, Pal.DARK)
+	Brush.stamp(self, Kit.A_EYE if white else Kit.A_EYE_LIGHT, 5, 1 if front else 0, p + look * EYE_R * 0.3, Vector2(-k if front else k, 0.0), Vector2(0.0, k), Kit.mark)
 
 
 ## Shut (2) or screwed shut (3), in white on the iron.
@@ -465,26 +464,23 @@ func _fx_light() -> void:
 
 
 ## The blast itself (the hero's own hurt feel comes from the hit).
-func _fx_blast(c: Vector2, landed: bool) -> void:
-	G.fx.explosion(c, BLAST_R, false)
+func _fx_blast(c: Vector2) -> void:
+	G.fx.explosion(c, BLAST_R, false, Pal.ENEMY)
 	G.fx.ring(c, BLAST_R * 0.5, BLAST_R, 0.16, Pal.DANGER, 7.0, 1.0)
 	G.fx.sparks(c + Vector2(0.0, -20.0), Vector2.ZERO, 10, Pal.DANGER, 560.0, 3.2, 0.3, 3.5)
 	G.fx.shake(0.2)
 	G.fx.zoom_punch(0.03)
-	if landed:
-		G.fx.flash(Pal.LIGHT, 0.3, 0.08)
 
 
 ## Another enemy was caught in the blast.
 func _fx_blast_hit(e: Enemy, h: Hit) -> void:
 	var at := e.chest()
 	var dir := (e.position - h.origin).normalized()
-	G.fx.sparks(at, dir, 6, Pal.DARK, 460.0, 0.7, 0.22, 3.0)
+	G.fx.sparks(at, dir, 6, Pal.ENEMY, 460.0, 0.7, 0.22, 3.0)
 	G.fx.number(at + Vector2(0.0, -24.0), h.amount, false, Pal.DARK, 26)
 
 
 ## Killed with the fuse burning: it fizzles out.
 func _fx_dud() -> void:
 	var top := position + Vector2(0.0, -body_h * draw_scale)
-	G.fx.text(top + Vector2(0.0, -16.0), "불발", Pal.DARK, 22)
-	G.fx.dust(top, 5, 50.0)
+	G.fx.foe_dust(top, 5, 50.0)

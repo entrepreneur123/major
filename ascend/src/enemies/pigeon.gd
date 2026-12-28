@@ -51,7 +51,7 @@ func setup() -> void:
 
 func tick(dt: float) -> void:
 	super.tick(dt)
-	var over := 30 if z > 30.0 and not dead else 0           # it flies over everybody's head
+	var over := 30 if z > 30.0 and not dead else 0           # it flies over the other enemies' heads (never over the hero)
 	if z_index != over:
 		z_index = over
 
@@ -74,7 +74,7 @@ func think(dt: float) -> void:
 				if st >= TAKE_OFF * _slow:
 					_from = position
 					Sfx.play(&"enemy_leap", 0.35, 1.25)
-					G.fx.dust(position, 5)
+					G.fx.foe_dust(position, 5)
 					set_state(&"fly")
 			else:
 				_fly()
@@ -173,7 +173,7 @@ func _fly() -> void:
 		release_token()
 		rest_until = G.t + PANT + tempo(COOLDOWN) + float(seed_id % 7) * 0.12
 		pop_squash(1.35, 0.66)
-		G.fx.dust(position, 6)
+		G.fx.foe_dust(position, 6)
 		Sfx.play(&"jump_land", 0.4)
 		set_state(&"pant")
 
@@ -184,7 +184,6 @@ func _let_go(i: int) -> void:
 		_drop_look = _drop_draw
 	var pr := world.shoot({"team": 1, "pos": position, "radius": 7.0, "amount": 0.0,
 		"lob": {"to": _spot(i), "dur": FALL * _slow, "h": 1.0}, "draw_fn": _drop_look})
-	pr.z_index = 29
 	_drops.append(pr)
 	Sfx.play(&"mark_pop", 0.22, 0.8 - 0.06 * float(i))
 
@@ -202,7 +201,7 @@ func _watch_drops() -> void:
 
 func _splat(_landed: bool, i: int) -> void:
 	Sfx.play(&"hit_light", 0.28, 0.75)
-	G.fx.play(A_MESS, _spot(i), Vector2.RIGHT if i != 1 else Vector2.LEFT, 50.0, 1.1, {"ground": true, "from": 1, "col": Kit.shade})
+	G.fx.play(A_MESS, _spot(i), Vector2.RIGHT if i != 1 else Vector2.LEFT, 50.0, 1.1, {"ground": true, "from": 1, "col": Kit.shade, "mode": Brush.FOE})
 
 
 func plan(c: Telegraph) -> bool:
@@ -513,7 +512,7 @@ func _legs() -> void:
 
 static func _drop_draw(pr: Projectile) -> void:
 	var u := clampf(pr.age / maxf(pr.lob_dur, 0.01), 0.0, 1.0)
-	Brush.put(pr, A_MESS, 0, 0, Vector2(0.0, -(HIGH + 4.0) * (1.0 - u * u) - 6.0), Vector2.RIGHT, 50.0, Kit.shade, Brush.PLAIN)
+	Brush.put(pr, A_MESS, 0, 0, Vector2(0.0, -(HIGH + 4.0) * (1.0 - u * u) - 6.0), Vector2.RIGHT, 50.0, Kit.shade, Brush.FOE)
 
 
 # ---- a run left and taken up again (Enemy.keep) ----

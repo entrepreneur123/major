@@ -139,8 +139,8 @@ func _choo(_landed: bool) -> void:
 	add_vuln(&"wipe", WIPE_VULN, CHOO + WIPE)
 	set_state(&"choo")
 	# the wet part: thrown out over the fan, gone before anybody can take it for something that still hurts
-	G.fx.play(A_SPRAY, position + _dir * 14.0, _dir, R * 0.9, 0.24, {"col": Pal.LIGHT, "mode": Brush.PLAIN, "flip": _dir.x < 0.0, "under": true})
-	G.fx.dust(position + _dir * 40.0, 5, 220.0, _dir)
+	G.fx.play(A_SPRAY, position + _dir * 14.0, _dir, R * 0.9, 0.24, {"col": Pal.LIGHT, "mode": Brush.FOE, "flip": _dir.x < 0.0, "under": true})
+	G.fx.foe_dust(position + _dir * 40.0, 5, 220.0, _dir)
 	G.fx.shake(0.16)
 	Sfx.play(&"keg_kick", 0.6, 0.8)
 	Sfx.play(&"swing_heavy", 0.55, 1.25)
@@ -278,7 +278,7 @@ func _nose(at: Vector2, a: float, k: Vector2, holes: int = 1, loose: float = 14.
 		var n := d.orthogonal()
 		ax += d * d.dot(ax) * far - n * n.dot(ax) * far * 0.5
 		ay += d * d.dot(ay) * far - n * n.dot(ay) * far * 0.5
-	Brush.stamp(self, A_NOSE, holes - 1, 0, p, ax * Kit.PIC, ay * Kit.PIC, Kit.line if Kit.solid else Kit.shade, Brush.FLAT if Kit.solid else Brush.PLAIN)
+	Brush.stamp(self, A_NOSE, holes - 1, 0, p, ax * Kit.PIC, ay * Kit.PIC, Kit.line if Kit.solid else Kit.shade, Brush.FLAT if Kit.solid else Brush.FOE)
 	return p
 
 
@@ -408,8 +408,8 @@ func _draw_wipe() -> void:
 	else:
 		for i in 2:
 			var p := Kit.on(1.6 + 14.6 * (float(i) - 0.5), -34.6)
-			Brush.stamp(self, Kit.A_EYE, 0, i, p, Vector2(Kit.PIC * 5.8 / 9.9, 0.0), Vector2(0.0, Kit.PIC * 5.8 / 9.9), Kit.mark)
-			Ink.disc(self, p + Vector2.from_angle(s * 9.0 * (1.0 if i == 0 else -1.0) + 1.5) * 2.7, 1.8, Kit.mark)
+			p += Vector2.from_angle(s * 9.0 * (1.0 if i == 0 else -1.0) + 1.5) * 2.4
+			Brush.stamp(self, Kit.A_EYE, 5, i, p, Vector2(Kit.PIC * 5.8 / 9.9, 0.0), Vector2(0.0, Kit.PIC * 5.8 / 9.9), Kit.mark)
 	var at := _nose(Kit.on(14.0, -26.0) + Vector2(5.0 * rub, -1.6 * on), 0.14 + rot + 0.24 * rub, Vector2(1.0 - 0.06 * on, 1.0 - 0.1 * on))
 	var hand := Kit.on(-21.0, -6.0)
 	if on > 0.0:

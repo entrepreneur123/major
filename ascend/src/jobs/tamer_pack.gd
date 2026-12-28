@@ -205,9 +205,11 @@ func draw_row(ci: CanvasItem, back: bool) -> void:
 		var i := _order[q]
 		if (_at[i].y < line) != back:
 			continue
+		if i % 3 != 0:
+			continue                     # every third one says how fast they are; one behind each is a hatched field
 		var o := _at[i] - position
 		var w := o - dir * 30.0 - Vector2(0.0, 13.0)
-		Brush.line(ci, A_RUSH, (int(_age * 14.0) + i) % 3, 0, w - dir * (74.0 + 26.0 * float((i * 2) % 3)), w, 20.0, Pal.TAMER)
+		Brush.line(ci, A_RUSH, (int(_age * 7.0) + i) % 3, 0, w - dir * (74.0 + 26.0 * float((i * 2) % 3)), w, 20.0, Pal.TAMER)
 	for q in n:
 		var i := _order[q]
 		if (_at[i].y < line) != back:

@@ -19,6 +19,7 @@ class_name Ink
 ##   dots, heads          disc, ellipse
 ##   straight lines       stroke (round caps), seg (flat ends), taper, limb
 ##   curved lines         path (open polyline, round caps, optional taper)   — sample a curve, pass the points
+##                        pressed (a width for every point: a pen line; the UI's boxes and rules, see UiKit.box)
 ##   outlined shapes      poly (fill) + loop (closed outline, even weight, mitred)   — see Kit for bodies
 ##   circles              ring (outline / arc), pie (filled sector with an AA arc edge), sector (hard edge)
 ##   boxes                rect, rrect, rrect_line (radius 0 = a crisp square-cornered frame), quad, tri
@@ -59,9 +60,10 @@ uniform sampler2D fx_page6 : hint_default_black, filter_linear_mipmap, repeat_di
 uniform sampler2D fx_page7 : hint_default_black, filter_linear_mipmap, repeat_disable;
 const vec3 FX_INK = vec3(0.0667, 0.0667, 0.0784);     // Pal.DARK
 const vec3 FX_GOLD = vec3(1.0, 0.7059, 0.0);          // Pal.CRIT
+const vec3 FX_FOE = vec3(0.3137, 0.3373, 0.4039);     // Pal.ENEMY
 
 // A drawing of the held pictures. UV.x = 40 + 2 x slot + u, UV.y = 2 x mode + v (mode 1: white is gold, 2: one tone,
-// 3: ink and the middle tone are two strengths of dye, 4: as it is; in 3 and 4 dye.a thins what the lines hold, never the lines).
+// 3: ink and the middle tone are two strengths of dye, 4: as it is; in 3 and 4 dye.a thins what the lines hold, never the lines; 5: the ink is an enemy's).
 vec4 fx_drawing(vec2 at, vec2 dx, vec2 dy, vec4 dye) {
 	float slot = floor((at.x - 40.0) * 0.5);
 	float mode = floor(at.y * 0.5);
@@ -84,8 +86,9 @@ vec4 fx_drawing(vec2 at, vec2 dx, vec2 dy, vec4 dye) {
 	w = clamp((w - 0.5) / max(fwidth(w), vec3(0.08)) + 0.5, 0.0, 1.0);
 	w /= max(w.r + w.g + w.b, 1e-3);
 	bool own = mode > 2.5 && mode < 3.5;
-	vec3 col = w.r * (own ? dye.rgb : FX_INK) + w.g * (own ? mix(vec3(1.0), dye.rgb, 0.4) : dye.rgb) + w.b * (mode > 0.5 && mode < 1.5 ? FX_GOLD : vec3(1.0));
-	return vec4(mode > 1.5 && mode < 2.5 ? dye.rgb : col, a * mix(dye.a, 1.0, mode > 2.5 ? w.r : 0.0));
+	bool foe = mode > 4.5;
+	vec3 col = w.r * (own ? dye.rgb : (foe ? FX_FOE : FX_INK)) + w.g * (own ? mix(vec3(1.0), dye.rgb, 0.4) : dye.rgb) + w.b * (mode > 0.5 && mode < 1.5 ? FX_GOLD : vec3(1.0));
+	return vec4(mode > 1.5 && mode < 2.5 ? dye.rgb : col, a * mix(dye.a, 1.0, mode > 2.5 && !foe ? w.r : 0.0));
 }
 
 // Ink quads encode a signed distance in UV, shifted by +8: |UV - 8| == 1 is the shape edge.
@@ -697,6 +700,53 @@ static func path(ci: CanvasItem, pts: PackedVector2Array, w0: float, col: Color,
 		disc(ci, pts[0], w0 * 0.5, col)
 	if w1 > 1.5:
 		disc(ci, pts[n - 1], w1 * 0.5, col)
+
+
+## An open stroke whose width is given point by point (`ws`), and its colour too when `cols` is given: a line drawn with a pen
+## that is pressed and let go. The two arrays are as long as `pts`. Give the ends a small width: they get no cap.
+static func pressed(ci: CanvasItem, pts: PackedVector2Array, ws: PackedFloat32Array, col: Color, cols: PackedColorArray = PackedColorArray()) -> void:
+	var n := pts.size()
+	if n < 2:
+		return
+	var many := cols.size() == n
+	if not many and col != _cc:
+		_col(col)
+	var qp := _p
+	var qc := _c
+	var qu := _uv
+	var last := n - 1
+	var prev_a := Vector2.ZERO
+	var prev_b := Vector2.ZERO
+	var prev_k := 1.0
+	for i in n:
+		var p := pts[i]
+		var d := (pts[mini(i + 1, last)] - pts[maxi(i - 1, 0)]).normalized()
+		var hw := maxf(ws[i] * 0.5, MIN_R)
+		var h := hw + PAD
+		var k := h / hw
+		var off := Vector2(-d.y, d.x) * h
+		var a := p + off
+		var b := p - off
+		if i > 0:
+			qp[0] = prev_a
+			qp[1] = a
+			qp[2] = b
+			qp[3] = prev_b
+			qu[0] = Vector2(UVO, UVO - prev_k)
+			qu[1] = Vector2(UVO, UVO - k)
+			qu[2] = Vector2(UVO, UVO + k)
+			qu[3] = Vector2(UVO, UVO + prev_k)
+			if many:
+				qc[0] = cols[i - 1]
+				qc[3] = cols[i - 1]
+				qc[1] = cols[i]
+				qc[2] = cols[i]
+			ci.draw_primitive(qp, qc, qu)
+		prev_a = a
+		prev_b = b
+		prev_k = k
+	if many:
+		_cc = Color(-1.0, -1.0, -1.0, -1.0)      # (the pen's colours were written over: the next one sets them again)
 
 
 static func _strip(ci: CanvasItem, pts: PackedVector2Array, n: int, closed: bool, w0: float, w1: float, col: Color) -> void:

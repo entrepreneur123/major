@@ -175,5 +175,5 @@ func _draw() -> void:
 		UiKit.text(self, bx, r.position.y + 17.0, "%d%%" % int(round(row.part * 100.0)), UiKit.T_BODY, UiKit.INK, false)
 		var u := UiKit.out(UiKit.prog(_t, LEAD + IN * 0.5 + 0.04 * float(i), GROW))
 		var bar := Rect2(bx, r.position.y + 54.0, bw, 10.0)
-		Ink.rrect(self, bar, 5.0, UiKit.SOFT)
-		Ink.rrect(self, Rect2(bar.position, Vector2(maxf(bw * row.dmg / most * u, 10.0), 10.0)), 5.0, row.col())
+		UiKit.mark(self, bar, UiKit.SOFT)
+		UiKit.mark(self, Rect2(bar.position, Vector2(maxf(bw * row.dmg / most * u, 10.0), 10.0)), row.col())

@@ -181,7 +181,6 @@ func _throw(at: Vector2, sec: float) -> void:
 	if not _blob_look.is_valid():
 		_blob_look = _look_of_blob()
 	var pr := world.shoot({"team": 1, "pos": from, "radius": 11.0, "amount": 0.0, "lob": {"to": at, "dur": sec, "h": APEX}, "draw_fn": _blob_look})
-	pr.z_index = 40                  # it flies over everybody's head
 	_air.append([tele, pr])
 	G.fx.sparks(from + Vector2(0.0, -MOUTH * draw_scale), Vector2(0.4 * float(facing), -1.0), 5, Pal.DANGER, 330.0, 0.6, 0.2, 4.0)
 
@@ -447,7 +446,7 @@ static func _look_of_blob() -> Callable:
 		var g := (pr.lob_to - pr.lob_from) / maxf(pr.lob_dur, 0.01)
 		# (it leaves the mouth, not the floor: that much higher at first, nothing more of it where it lands)
 		var nose := Vector2(g.x, g.y + (MOUTH - 4.0 * pr.lob_h * (1.0 - 2.0 * u)) / maxf(pr.lob_dur, 0.01)).normalized()
-		Brush.put(pr, A_BLOB, int(pr.age * 12.0) & 1, 0, Vector2(0.0, -pr.height - MOUTH * (1.0 - u)), nose, Kit.PIC * (0.8 + 0.5 * sin(minf(u * 1.6, 1.0) * PI * 0.5)), Pal.DANGER)
+		Brush.put(pr, A_BLOB, int(pr.age * 12.0) & 1, 0, Vector2(0.0, -pr.height - MOUTH * (1.0 - u)), nose, Kit.PIC * (0.8 + 0.5 * sin(minf(u * 1.6, 1.0) * PI * 0.5)), Pal.DANGER, Brush.FOE)
 
 
 # ---- a run left and taken up again (Enemy.keep) ----

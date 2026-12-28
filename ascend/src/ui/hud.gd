@@ -434,20 +434,19 @@ func _draw_hp() -> void:
 	var r := Rect2(x, _y1 - HP_H * 0.5, HP_W, HP_H)
 	var rad := HP_H * 0.5
 	Ink.rrect(self, r.grow(HALO), rad + HALO, UiKit.PAPER)
-	Ink.rrect(self, r, rad, col)
+	UiKit.box(self, r, UiKit.PAPER, col, BAR_LINE, rad, 1)
 	var inner := r.grow(-BAR_LINE)
-	Ink.rrect(self, inner, rad, UiKit.PAPER)
 	if _hit_t >= 0.0:
 		# what was just lost: red, then it drains away
 		var k := 1.0 - UiKit.leave(UiKit.prog(_hit_t, 0.14, 0.24))
 		var lost := inner.size.x * lerpf(_hp_frac, _hit_from, k)
 		if lost > inner.size.y:
-			Ink.rrect(self, Rect2(inner.position, Vector2(lost, inner.size.y)), rad, Pal.HURT)
+			UiKit.mark(self, Rect2(inner.position, Vector2(lost, inner.size.y)), Pal.HURT)
 	var fw := inner.size.x * _hp_frac
 	if fw > 0.5:
-		Ink.rrect(self, Rect2(inner.position, Vector2(maxf(fw, inner.size.y), inner.size.y)), rad, col)
+		UiKit.mark(self, Rect2(inner.position, Vector2(maxf(fw, inner.size.y), inner.size.y)), col)
 	if _shield_frac > 0.0:
-		Ink.rrect(self, Rect2(x, r.position.y - 8.0, maxf(HP_W * _shield_frac, 5.0), 5.0), 2.5, UiKit.GREY)
+		UiKit.mark(self, Rect2(x, r.position.y - 8.0, maxf(HP_W * _shield_frac, 5.0), 5.0), UiKit.GREY)
 	UiKit.text_edge(self, x + HP_W + 12.0, _y1 - UiKit.T_BODY * 0.5, _hp_text, UiKit.T_BODY, col, EDGE, false)
 
 

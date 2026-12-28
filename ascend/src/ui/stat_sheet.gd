@@ -27,15 +27,15 @@ class_name StatSheet
 
 const KEYS: Array[StringName] = [
 	&"hp", &"atk", &"aspd", &"area", &"crit", &"crit_dmg", &"move", &"def", &"cd",
-	&"skill_dmg", &"proc_dmg", &"big_dmg", &"haste", &"kill_heal", &"kill_cdr", &"lifesteal", &"regen",
+	&"skill_dmg", &"proc_dmg", &"big_dmg", &"haste", &"kill_heal", &"kill_cdr", &"lifesteal",
 ]
 ## The six a short screen shows (a number the chosen card changes takes a place among them).
 const CORE: Array[StringName] = [&"hp", &"atk", &"aspd", &"crit", &"crit_dmg", &"area"]
 const LABEL := {
 	&"hp": "체력", &"atk": "공격력", &"aspd": "공격 속도", &"area": "공격 범위", &"crit": "치명타 확률",
 	&"crit_dmg": "치명타 피해", &"move": "이동 속도", &"def": "피해 감소", &"cd": "스킬 쿨타임",
-	&"skill_dmg": "스킬 피해", &"proc_dmg": "특성 피해", &"big_dmg": "강적 피해", &"haste": "스킬 가속",
-	&"kill_heal": "처치 회복", &"kill_cdr": "처치 충전", &"lifesteal": "흡혈", &"regen": "재생",
+	&"skill_dmg": "스킬 피해", &"proc_dmg": "특성·프리즘", &"big_dmg": "정예·보스", &"haste": "스킬 가속",
+	&"kill_heal": "처치 회복", &"kill_cdr": "처치 충전", &"lifesteal": "흡혈",
 }
 const PAD := 18.0              # panel edge → content
 const HEAD := 40.0             # the header line (name, chip, round)
@@ -102,7 +102,7 @@ static func snapshot(p: Player, stats: Stats = null, job: Job = null, hp: float 
 	d[&"crit_dmg"] = "×%.2f" % stats.get_stat(&"crit_dmg")
 	d[&"move"] = str(int(round(stats.get_stat(&"move"))))
 	d[&"def"] = _pct(stats.get_stat(&"def"))
-	var base_cd := job.skill_cd if job != null else 0.0
+	var base_cd := job.skill_cd if job != null and job.skill_label != "" else 0.0
 	if base_cd > 0.0:
 		d[&"cd"] = "%.1f초" % (base_cd * stats.get_stat(&"cd_mul") / (1.0 + stats.get_stat(&"haste")))
 	else:
@@ -114,7 +114,6 @@ static func snapshot(p: Player, stats: Stats = null, job: Job = null, hp: float 
 	d[&"kill_heal"] = "%s%%" % _num(stats.get_stat(&"kill_heal") * 100.0)
 	d[&"kill_cdr"] = "%s초" % _num(stats.get_stat(&"kill_cdr"))
 	d[&"lifesteal"] = "%s%%" % _num(stats.get_stat(&"lifesteal") * 100.0)
-	d[&"regen"] = "%s%%" % _num(stats.get_stat(&"regen") * 100.0)
 	return d
 
 
@@ -424,7 +423,7 @@ static func draw_tile(ci: CanvasItem, r: Rect2, it: Item) -> void:
 	if it.rarity == Rarity.COMMON:
 		UiKit.panel(ci, r, UiKit.PAPER, Rarity.col(Rarity.COMMON), UiKit.LINE, UiKit.RADIUS_S)
 	else:
-		Ink.rrect(ci, r, UiKit.RADIUS_S, Rarity.tint(it.rarity, 0.12))
+		UiKit.tile(ci, r, Rarity.tint(it.rarity, 0.12), UiKit.RADIUS_S)
 		Rarity.frame(ci, r, it.rarity, UiKit.LINE, UiKit.RADIUS_S)
 	draw_art(ci, r, it)
 	if it.count > 1:
@@ -601,7 +600,7 @@ class Block:
 		return rect.size.y
 
 	func draw(ci: CanvasItem) -> void:
-		Ink.rrect(ci, rect, UiKit.RADIUS, UiKit.SOFT)
+		UiKit.tile(ci, rect, UiKit.SOFT, UiKit.RADIUS)
 		# header: who he is, his grade, where the run stands
 		var hx := rect.position.x + PAD
 		var hy := rect.position.y + PAD

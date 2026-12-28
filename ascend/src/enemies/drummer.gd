@@ -103,7 +103,7 @@ func _thud() -> void:
 	pop_squash(1.09, 0.9)
 	_jolt = 1.0
 	if world.on_screen(position, -20.0):
-		G.fx.dust((_ft[_free] if _free >= 0 else position) + Vector2(0.0, 2.0), 2, 60.0)
+		G.fx.foe_dust((_ft[_free] if _free >= 0 else position) + Vector2(0.0, 2.0), 2, 60.0)
 		Sfx.play(&"jump_land", 0.16, 0.5)
 
 
@@ -203,8 +203,8 @@ func _stamp_fx(r: float, loud: float, pitch: float, foot: float) -> void:
 	_jolt = 2.2
 	_knee = 0.0
 	var at := position + Vector2(foot * float(facing) * draw_scale, 0.0)
-	G.fx.dust(at, 7, 190.0)
-	G.fx.ring(position, 18.0, r, 0.2, Pal.DARK, 6.0, 1.0)
+	G.fx.foe_dust(at, 7, 190.0)
+	G.fx.ring(position, 18.0, r, 0.2, Pal.ENEMY, 6.0, 1.0)
 	G.fx.shake(0.2)
 	Sfx.play(&"boss_slam", loud, pitch)
 
@@ -473,7 +473,7 @@ func _leg(front: bool, h: Vector2, rot: float, u: float, flies: bool) -> void:
 	var lean := -(foot.x - h.x - p.x) / (p.y * tall)
 	var ax := Vector2(Kit.PIC, 0.0)
 	var ay := Vector2(-lean * Kit.PIC * tall, Kit.PIC * tall)
-	Brush.stamp(self, A_LEG, f, 0, h, ax, ay, Kit.line if Kit.solid else Kit.shade, Brush.FLAT if Kit.solid else Brush.PLAIN)
+	Brush.stamp(self, A_LEG, f, 0, h, ax, ay, Kit.line if Kit.solid else Kit.shade, Brush.FLAT if Kit.solid else Brush.FOE)
 
 
 ## Where his feet are on the floor. Walking, one stands where it stands while the other is carried to the place where the body will want it

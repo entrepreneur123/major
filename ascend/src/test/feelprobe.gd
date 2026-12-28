@@ -5,9 +5,9 @@ extends Node
 ## Scenes (each takes about 1.2 s; the first starts at real time 1.0):
 ##   light medium heavy blade blade_heavy skill shot blast proc   one hit of that class
 ##   crit        a medium hit that crits            kill      a medium hit that kills
-##   heavykill   a heavy crit that kills (impact frame)
+##   heavykill   a heavy crit that kills
 ##   wallkill    the same, two steps from the court wall: the body is thrown into it and bursts there
-##   triple      one swing kills three              explosion World.explode on a group
+##   triple      a skill kills three (impact frame) explosion World.explode on a group
 ##   dash        the hero dashes                    hurt / hurtbig   the hero is hit
 ##   frame       Fx.impact_frame on its own         kit       every job-facing effect call, in a row
 ##   load        30 enemies die in the same frame (prints frame cost)
@@ -216,7 +216,7 @@ func _scene(id: StringName, t: float) -> void:
 				_dummy(Vector2(30.0, 20.0), 3.0)
 				_dummy(Vector2(60.0, 70.0), 3.0)
 				_dummy(Vector2(20.0, 110.0), 3.0))
-			_at(t, func() -> void: _swing(&"medium"))
+			_at(t, func() -> void: _swing(&"medium", false, &"skill"))
 		&"explosion":
 			_at(t - 0.6, func() -> void:
 				_clear()

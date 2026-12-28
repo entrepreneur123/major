@@ -943,7 +943,7 @@ func legacies() -> Array[Dictionary]:
 			"apply": func(p: Player) -> void: _legacy(p, &"ball"),
 		},
 		{
-			"id": &"homer", "kind": "skill", "name": "홈런", "desc": "크게 쳐서 날려 보낸다. 280%, 쿨 12초",
+			"id": &"homer", "kind": "skill", "name": "홈런", "desc": "크게 쳐서 날려 보낸다. 280%, 쿨타임 12초",
 			"detail": "맞은 적은 날아가 0.7초 기절한다. 날아간 적에 부딪힌 다른 적은 한 번만 공격력 100% 피해를 받는다.",
 			"apply": func(p: Player) -> void: _legacy(p, &"homer"),
 		},

@@ -422,7 +422,7 @@ static func _flag(ci: CanvasItem, top: Vector2, d: Vector2, k: float, frame: int
 	var w := signf(k) * maxf(absf(k), 0.1)
 	# square to the pole, but its weight pulls the far edge down
 	var out := (Vector2(-d.y, d.x) * w + Vector2(0.0, 0.12 * absf(w))) * Kit.PIC
-	Brush.stamp(ci, A_FLAG, frame, 0, top, -out, -d * Kit.PIC, col, Brush.FLAT if ci == Kit.who and Kit.solid else Brush.PLAIN)
+	Brush.stamp(ci, A_FLAG, frame, 0, top, -out, -d * Kit.PIC, col, Brush.FLAT if ci == Kit.who and Kit.solid else Brush.FOE)
 
 
 ## A soft light around the flag (additive layer; origin = the ground point, not mirrored).
@@ -481,14 +481,14 @@ static func _draw_pennant(ci: CanvasItem, at: Vector2) -> void:
 	var top := at + Vector2(0.0, -18.0)
 	Ink.stroke(ci, at, top, 6.0, Pal.LIGHT)
 	Ink.taper(ci, top + Vector2(0.0, 5.0), top + Vector2(-15.0, 5.6), 15.0, 2.4, Pal.LIGHT)
-	Ink.stroke(ci, at, top, 2.6, Pal.DARK)
-	Ink.taper(ci, top + Vector2(-1.0, 5.0), top + Vector2(-12.5, 5.6), 10.0, 0.8, Pal.DARK)
+	Ink.stroke(ci, at, top, 2.6, Pal.ENEMY)
+	Ink.taper(ci, top + Vector2(-1.0, 5.0), top + Vector2(-12.5, 5.6), 10.0, 0.8, Pal.ENEMY)
 
 
 func _fx_jab(_landed: bool) -> void:
 	var from := position + Vector2(0.0, -20.0)
-	G.fx.thrust(from, from + _aim * JAB_R, 12.0, Pal.DARK, 0.12)
-	G.fx.dust(position + _aim * (JAB_R * 0.8), 3, 90.0, _aim)
+	G.fx.thrust(from, from + _aim * JAB_R, 12.0, Pal.ENEMY, 0.12)
+	G.fx.foe_dust(position + _aim * (JAB_R * 0.8), 3, 90.0, _aim)
 
 
 ## The banner falls. The lambda captures plain values only: this node is freed 0.15 s after death and
@@ -499,7 +499,6 @@ func _fx_banner_fall() -> void:
 	var pole := (POLE_UP + POLE_DOWN) * draw_scale
 	var base := at + Vector2(f * 24.0, 0.0)
 	G.fx.ring(at, AURA_R, AURA_R * 0.12, 0.34, Pal.ENEMY, 5.0, 1.0)       # the aura collapses
-	G.fx.text(at + Vector2(0.0, -150.0), "깃발 파괴", Pal.DARK, 22, 0.9)
 	G.fx.shards(at + Vector2(f * 30.0, -190.0), 6, Pal.DANGER, 300.0, 9.0)
 	G.fx.custom(func(ci: CanvasItem, u: float) -> void:
 		var fall := Mx.ease(Mx.E.IN_QUAD, minf(u / 0.55, 1.0))
@@ -511,7 +510,7 @@ func _fx_banner_fall() -> void:
 			return
 		# the cloth is thrown over to the other side of the pole as it goes down
 		_flag(ci, tip, d, f * lerpf(-1.0, 0.4, fall) * left, int(u * 7.0) & 3, Kit.GREY_L)
-		Ink.stroke(ci, base, tip, 5.0 * left, Pal.DARK)
+		Ink.stroke(ci, base, tip, 5.0 * left, Pal.ENEMY)
 	, 0.75)
 
 

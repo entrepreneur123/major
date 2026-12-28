@@ -92,33 +92,12 @@ static func bands(ci: CanvasItem, r: Rect2, alpha: float = 1.0) -> void:
 ## The outline of a card / panel of this grade, `w` px wide, drawn INSIDE `r` (like UiKit.panel).
 ## 일반 keeps the plain ink line of every other panel; 희귀 and 영웅 take their colour; 프리즘 runs
 ## through its three bands from the left edge to the right one.
-static func frame(ci: CanvasItem, r: Rect2, rarity: int, w: float, radius: float, alpha: float = 1.0) -> void:
+static func frame(ci: CanvasItem, r: Rect2, rarity: int, w: float, radius: float, alpha: float = 1.0, which: int = -1) -> void:
 	rarity = clampr(rarity)
-	var box := r.grow(-w * 0.5)
-	var rad := maxf(minf(radius - w * 0.5, minf(box.size.x, box.size.y) * 0.5), 1.0)
-	if rarity != PRISM:
-		var c := Pal.DARK if rarity == COMMON else COL[rarity]
-		Ink.rrect_line(ci, box, rad, w, Pal.a(c, alpha))
-		return
-	var x0 := box.position.x
-	var y0 := box.position.y
-	var x1 := box.end.x
-	var y1 := box.end.y
-	var ca := Pal.a(BANDS[0], alpha)
-	var cc := Pal.a(BANDS[2], alpha)
-	var n := clampi(int(rad * 0.5), 4, 12)
-	# the two ends, each in its own band
-	if box.size.y > rad * 2.0:
-		Ink.seg(ci, Vector2(x0, y0 + rad), Vector2(x0, y1 - rad), w, ca)
-		Ink.seg(ci, Vector2(x1, y0 + rad), Vector2(x1, y1 - rad), w, cc)
-	Ink.ring(ci, Vector2(x0 + rad, y0 + rad), rad, w, ca, 1.0, PI, PI * 1.5, n)
-	Ink.ring(ci, Vector2(x0 + rad, y1 - rad), rad, w, ca, 1.0, PI * 0.5, PI, n)
-	Ink.ring(ci, Vector2(x1 - rad, y0 + rad), rad, w, cc, 1.0, PI * 1.5, TAU, n)
-	Ink.ring(ci, Vector2(x1 - rad, y1 - rad), rad, w, cc, 1.0, 0.0, PI * 0.5, n)
-	# the long edges run through all three
-	if box.size.x > rad * 2.0:
-		bands(ci, Rect2(x0 + rad, y0 - w * 0.5, box.size.x - rad * 2.0, w), alpha)
-		bands(ci, Rect2(x0 + rad, y1 - w * 0.5, box.size.x - rad * 2.0, w), alpha)
+	if rarity == PRISM:
+		UiKit.box(ci, r, Color(0, 0, 0, 0), Color(1, 1, 1, alpha), w, radius, which, BANDS)
+	else:
+		UiKit.box(ci, r, Color(0, 0, 0, 0), Pal.a(Pal.DARK if rarity == COMMON else COL[rarity], alpha), w, radius, which)
 
 
 ## A solid capsule in the grade's colour (the body of a chip, a thin spine, a bar).
