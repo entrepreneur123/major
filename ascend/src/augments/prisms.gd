@@ -38,8 +38,8 @@ class_name Prisms
 ## to it. The ones nobody can book are measured by what they do: 스킬 충전 brings 53 % of the cooldowns back (21 % come
 ## back without it), 그대로 멈춰라 and 박치기 hold everybody as well as hurting them, 지금은 무적 keeps him safe for 6 s of a 25 s round.
 ## What a player does with it counts for more than in the plain cards: the bot of these rounds never draws a ring for 동그라미 그리기
-## (+5 %) and never runs to a stone of 징검다리 or after the 팽이. (Who does got +26 % and +32 % out of them with the smaller
-## numbers they had before.)
+## (+5 %) and never runs to a stone of 징검다리 or after the 팽이. Who does gets +25 %, +30 % and +23 % out of them
+## (test/prisms_bench.gd, the thumbs `ring` and `toy`).
 ## The ones that ADD damage (칼바람, 벼락,
 ## 회전 칼날, 터지는 치명타, 달리며 베기, 튕기는 평타, 작은 새, 볼링, 큰 망치, 주먹세례, 폭탄 돌리기, 부메랑, 박치기,
 ## 동그라미 그리기, 오리 가족, 징검다리, 팽이, 피아노, 불꽃놀이, 지금은 무적) fall

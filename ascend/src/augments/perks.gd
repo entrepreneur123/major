@@ -4,7 +4,7 @@ class_name Perks
 ##
 ## THE BAND. The yardstick is the plain card that asks for no thought: 공격력 강화 of the same tier (희귀, over 36 real rounds with
 ## four jobs: +7 % damage). An attack card adds 60 .. 140 % of that, its condition as often as it really comes true; a guard card
-## takes 6 .. 15 % off what the blows cost (방어 강화 희귀: 10 %); a life-steal card gives 3 .. 8 % of the maximum health back in a
+## takes 6 .. 15 % off what the blows cost (방어 강화 희귀: 10 %; the ones that do something else as well may take less); a life-steal card gives 3 .. 8 % of the maximum health back in a
 ## round. A new card is measured before it is dealt (test/cards_meter.gd, tools/cards_audit.py), and `--cm-band=stat` holds
 ## all of them to it. Cards for a job that fights differently can be worth more to one job than to another: only one that is
 ## worth nothing to a job is kept from it ("needs", "within").
@@ -13,7 +13,8 @@ class_name Perks
 ## plus:
 ##   "mods"   [[&"fx_<name>", 일반, 희귀, 영웅], ...]. An "fx_" key is a free number of the stat sheet
 ##            (Stats: FX KEYS): it starts at 0 and adds up with every copy of the card, up to CAPS. A normal
-##            stat may stand here too (흡혈).
+##            stat may stand here too (흡혈; the cards that bring the skill back sooner carry some 스킬 피해: a skill that comes
+##            more often keeps him from as many basic attacks, and by itself it made no fight shorter).
 ##   "units"  one per mod: "" = a percentage (default), "n" = a plain number (seconds, hits, blades),
 ##            "every" = the key is a RATE and the card says its turn-over ("6초마다" is 1/6): two copies add up right
 ##   "perk"   the id of the rule in start() that reads those keys ("" / missing = the stat sheet does it all)

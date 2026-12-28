@@ -43,6 +43,7 @@ extends RefCounted
 ##                      its cap never takes a high tier, a stat that would waste half a card is not dealt.
 ##                      Cards that feed what the run is already doing (Growth.fit) are a little more likely.
 ##   prism round        five prisms, one or two of them defensive, leaning toward the build the same way.
+##                      (No ordinary card and no prism that is no use to the hero is ever dealt: Perks.allowed.)
 ##   job-only round     five of the main job's own augments (Job.traits), then 희귀 ordinary cards.
 
 const TIER_NAME: Array[String] = ["일반", "희귀", "영웅"]
