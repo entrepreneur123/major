@@ -40,7 +40,7 @@ static func how_got(id: StringName) -> String:
 	var ways: Array[String] = []
 	for fn: StringName in [&"quest_line", &"price_word"]:
 		var said := String(chars.call(fn, id))
-		if said != "":
+		if said != "" and not ways.any(func(w: String) -> bool: return w.contains(said)):      # (shop-only: the first line names the price itself)
 			ways.append(said)
 	return " 또는 ".join(ways)
 
