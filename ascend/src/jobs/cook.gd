@@ -69,6 +69,7 @@ const CINE_T_SLAM := 0.72
 const TR_QUICK := 3
 const TR_LONG := 4.0
 const TR_SPREAD := 3
+const TR_SPREAD_K := 2.0          # the fire that jumps burns that much harder
 const TR_SPREAD_R := 190.0
 const TR_AIR := 0.3
 const TR_AIR_H := 62.0
@@ -342,6 +343,7 @@ class Burn:
 	var left: int = 0
 	var next: float = 0.0
 	var who: StringName = &""            # the card that set it alight (Tally)
+	var k: float = 1.0                   # how hard it burns
 
 
 ## The colour of his hits (Player.job_accent).
@@ -616,7 +618,7 @@ func _pack_burns() -> Array:
 	var out: Array = []
 	for b in _burns:
 		if is_instance_valid(b.e):
-			out.append([FightSave.foe_num(b.e.get_instance_id()), b.left, b.next - FightSave.now])
+			out.append([FightSave.foe_num(b.e.get_instance_id()), b.left, b.next - FightSave.now, b.k, b.who])
 	return out
 
 
@@ -624,7 +626,7 @@ func _set_burns(list: Array) -> void:
 	for a: Array in list:
 		var e := FightSave.foe(int(a[0]))
 		if e != null:
-			_ignite(e)
+			_ignite(e, StringName(a[4]) if a.size() > 4 else &"", float(a[3]) if a.size() > 4 else 1.0)
 			_burns[-1].left = int(a[1])
 			_burns[-1].next = G.t + float(a[2])
 
@@ -667,17 +669,20 @@ func _on_basic_hit(h: Hit, e: Enemy) -> void:
 			_fx_hot(G.player)
 
 
-func _ignite(e: Enemy, who: StringName = &"") -> void:
+func _ignite(e: Enemy, who: StringName = &"", k: float = 1.0) -> void:
 	if e.dead:
 		return
 	for b in _burns:
 		if b.e == e:
 			b.left = BURN_TICKS
-			b.who = who
+			if k >= b.k:                 # (a plain flame does not calm a big one)
+				b.who = who
+				b.k = k
 			return
 	var b := Burn.new()
 	b.e = e
 	b.who = who
+	b.k = k
 	b.left = BURN_TICKS
 	b.next = G.t + BURN_EVERY
 	_burns.append(b)
@@ -695,14 +700,14 @@ func _tick_pan(p: Player, dt: float) -> void:
 			continue
 		b.next += BURN_EVERY
 		b.left -= 1
-		var h := Hit.make(&"dot", BURN_MULT, &"dot").with_tag(&"cook_burn").with_origin(p.position).with_by(b.who)
+		var h := Hit.make(&"dot", BURN_MULT * b.k, &"dot").with_tag(&"cook_burn").with_origin(p.position).with_by(b.who)
 		h.can_crit = false
 		h.no_flinch = true
 		h.silent = true
 		p.world.hit_one(b.e, h)
 
 
-## 전용 옮겨붙는 불: what burns when it dies sets the two nearest on fire.
+## 전용 옮겨붙는 불: what burns when it dies sets the nearest ones on fire, twice as hard as the pan does.
 func _on_kill(_h: Hit, e: Enemy) -> void:
 	if not has_trait(&"spread"):
 		return
@@ -716,19 +721,19 @@ func _on_kill(_h: Hit, e: Enemy) -> void:
 	var list := e.world.enemies_in_circle(from, TR_SPREAD_R)
 	list.sort_custom(func(a: Enemy, b: Enemy) -> bool: return a.position.distance_squared_to(from) < b.position.distance_squared_to(from))
 	for o in list:
-		if o == e or o.dead or _burning(o):
+		if o == e or o.dead or _burns_big(o):
 			continue
-		_ignite(o, &"trait:cook:spread")
+		_ignite(o, &"trait:cook:spread", TR_SPREAD_K)
 		_fx_jump(e, o)
 		got += 1
 		if got >= TR_SPREAD:
 			return
 
 
-func _burning(e: Enemy) -> bool:
+func _burns_big(e: Enemy) -> bool:
 	for b in _burns:
 		if b.e == e:
-			return true
+			return b.k >= TR_SPREAD_K
 	return false
 
 
@@ -1026,8 +1031,8 @@ func traits() -> Array[Dictionary]:
 		},
 		{
 			"id": &"spread", "name": "옮겨붙는 불", "group": "공", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "불붙은 적이 죽으면 %s 명에게 옮는다" % cnt(TR_SPREAD),
-			"detail": "화면 폭의 1/3쯤 안의 가장 가까운 적에게 옮는다. 불은 %s 동안 공격력 %s 피해다. 무엇으로 쓰러뜨려도 옮고, 옮은 불도 또 옮는다." % [sec(BURN_TICKS * BURN_EVERY), pct(BURN_TICKS * BURN_MULT)],
+			"desc": "불붙은 적이 죽으면 %s 명에게 크게 옮는다" % cnt(TR_SPREAD),
+			"detail": "화면 폭의 1/3쯤 안의 가장 가까운 적에게 옮는다. 옮은 불은 %s 동안 공격력 %s 피해로, 팬이 붙인 불의 %s배다. 무엇으로 쓰러뜨려도 옮고, 옮은 불도 또 옮는다." % [sec(BURN_TICKS * BURN_EVERY), pct(BURN_TICKS * BURN_MULT * TR_SPREAD_K), num(TR_SPREAD_K)],
 		},
 		{
 			"id": &"air", "name": "띄워서 치기", "group": "공", "build": "평타", "rarity": Rarity.RARE,
@@ -1303,7 +1308,7 @@ func draw_world(ci: CanvasItem, p: Player) -> void:
 	for b in _burns:
 		if is_instance_valid(b.e) and not b.e.dead:
 			var at := b.e.position - p.position + Vector2(0.0, p.z - b.e.z - b.e.body_h * b.e.draw_scale + 6.0)
-			Look.steam(ci, at, 21.0, 1.0, G.t, float(b.e.seed_id % 7))
+			Look.steam(ci, at, 21.0 * (1.35 if b.k > 1.0 else 1.0), 1.0, G.t, float(b.e.seed_id % 7))
 
 
 func _leg_draw_world(ci: CanvasItem) -> void:

@@ -63,6 +63,7 @@ const CINE_T_UP := 0.62
 
 # --- job-only augments ---
 const TR_START := 3
+const TR_SIX := 2                 # gears on top
 const TR_ROLL := 0.3
 const TR_SLOW := 0.4
 const TR_SLOW_BOSS := 0.2
@@ -669,7 +670,7 @@ func awaken_lines() -> Array[String]:
 func _top() -> int:
 	if _legacy_mode:
 		return LEG_TOP
-	return GEAR_TOP + (1 if has_trait(&"six") else 0)
+	return GEAR_TOP + (TR_SIX if has_trait(&"six") else 0)
 
 
 func _gear_left() -> float:
@@ -1236,9 +1237,9 @@ func traits() -> Array[Dictionary]:
 			"detail": "원래는 맞을 때마다 1단씩 내려간다. 보호막이 막아도, 붉은 웅덩이를 밟아도 내려간다. 그것이 모두 없어진다.",
 		},
 		{
-			"id": &"six", "name": "6단 기어", "group": "공", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "기어가 %s단까지 올라간다" % [str(GEAR_TOP + 1)],
-			"detail": "%s단은 이동 속도 +%s, 모든 피해 +%s다. 자동차 돌진을 마치면 바로 %s단이 된다." % [str(GEAR_TOP), pct(GEAR_MOVE * GEAR_TOP), pct(GEAR_DMG * GEAR_TOP), str(GEAR_TOP + 1)],
+			"id": &"six", "name": "%s단 기어" % str(GEAR_TOP + TR_SIX), "group": "공", "build": "특성", "rarity": Rarity.RARE,
+			"desc": "기어가 %s단까지 올라간다" % str(GEAR_TOP + TR_SIX),
+			"detail": "%s단은 이동 속도 +%s, 모든 피해 +%s다. 자동차 돌진을 마치면 바로 %s단이 된다." % [str(GEAR_TOP), pct(GEAR_MOVE * GEAR_TOP), pct(GEAR_DMG * GEAR_TOP), str(GEAR_TOP + TR_SIX)],
 		},
 		{
 			"id": &"roll", "name": "멀리 굴리기", "group": "공", "build": "평타", "rarity": Rarity.RARE,

@@ -358,14 +358,14 @@ func _firm() -> void:
 func _six() -> void:
 	fresh(["six"])
 	var move0 := p.stats.get_stat(&"move")
-	await walk(4.4)
-	check("six", "top gear", 6.0, float(gear()))
-	check("six", "moving, x", 1.18, p.stats.get_stat(&"move") / move0)
+	await walk(D.GEAR_UP * float(D.GEAR_TOP + D.TR_SIX) + 0.2)
+	check("six", "top gear", float(D.GEAR_TOP + D.TR_SIX), float(gear()))
+	check("six", "moving, x", 1.0 + D.GEAR_MOVE * float(D.GEAR_TOP + D.TR_SIX), p.stats.get_stat(&"move") / move0)
 	post(HOME + Vector2(80.0, 0.0))
-	geared(6)
+	geared(D.GEAR_TOP + D.TR_SIX)
 	hits.clear()
 	await swing(0)
-	check("six", "first basic, x attack", D.MULT[0] * 1.3, dealt(&"driver_1"))
+	check("six", "first basic, x attack", D.MULT[0] * (1.0 + D.GEAR_DMG * float(D.GEAR_TOP + D.TR_SIX)), dealt(&"driver_1"))
 
 
 func _roll() -> void:

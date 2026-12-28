@@ -71,6 +71,8 @@ const TR_PUSH_R := 130.0
 const TR_PUSH_KNOCK := 110.0         # (comes to 120 px on the floor)
 const TR_SPREAD_R := 260.0
 const TR_LAST := 3.0
+const TR_LAST_K := 2.0             # ... and every tick is that much stronger
+const TR_TAINT := 0.4              # the bottle on somebody who is poisoned already
 const TR_WEAK := 0.15
 const TR_HURRY := 0.20
 
@@ -377,7 +379,7 @@ func equip(p: Player) -> void:
 	_weak.clear()
 	p.on(&"pre_hurt", _on_pre_hurt, &"job")
 	p.on(&"hurt", _on_hurt, &"job")
-	p.on(&"kill", _on_kill, &"job")
+	p.on(&"basic_hit", _on_basic_hit, &"job")
 	p.on(&"stage_start", _on_stage, &"job")
 	_keep_care(p)
 	p.keep_vars(&"medic_tick", self, [&"_poison_t"])
@@ -654,7 +656,7 @@ func _poison(e: Enemy, who: StringName = &"") -> void:
 	e.add_stack(POISON, 1, 1, dur)
 	e.add_slow(1.0 - POISON_SLOW, dur)
 	e.set_meta(&"medic_poison_by", who)
-	e.set_meta(&"medic_poison_at", G.t + POISON_DUR)       # (what it does after that is 오래가는 독)
+	e.set_meta(&"medic_poison_at", G.t + POISON_DUR)       # (what it does after that is 진한 독)
 	_fx_poison(e)
 
 
@@ -674,7 +676,10 @@ func _tick_poison(p: Player, dt: float) -> void:
 	for e: Enemy in _scratch:
 		if not is_instance_valid(e) or e.dead:
 			continue
-		var h := Hit.make(&"proc", POISON_MULT, &"proc").with_tag(POISON).with_knock(0.0).with_origin(p.position)
+		var strong := has_trait(&"last")
+		var h := Hit.make(&"proc", POISON_MULT * (TR_LAST_K if strong else 1.0), &"proc").with_tag(POISON).with_knock(0.0).with_origin(p.position)
+		if strong:
+			Tally.made(h, &"trait:medic:last", TR_LAST_K)
 		h.silent = true
 		h.no_flinch = true
 		h.can_crit = false
@@ -685,9 +690,9 @@ func _tick_poison(p: Player, dt: float) -> void:
 	_scratch.clear()
 
 
-## 전용 옮는 독: it goes over to the nearest one that has none yet.
-func _on_kill(_h: Hit, e: Enemy) -> void:
-	if not has_trait(&"spread") or e.stack_n(POISON) <= 0 or G.world == null:
+## 전용 옮는 독: every blow with the needle on somebody who is poisoned carries it over to the nearest one that has none yet.
+func _on_basic_hit(h: Hit, e: Enemy) -> void:
+	if not has_trait(&"spread") or h.echo or e.stack_n(POISON) <= 0 or G.world == null:
 		return
 	var best: Enemy = null
 	var bd := TR_SPREAD_R
@@ -865,9 +870,19 @@ func _burst(at: Vector2, p: Player, mult: float, src: StringName, cast: int) -> 
 	var list := p.world.enemies_in_circle(at, r)
 	if list.is_empty():
 		return
-	var h := Hit.make(src, mult, &"skill").with_tag(&"medic_bottle").with_knock(50.0).with_origin(at).with_accent(Pal.MEDIC).as_explosion()
-	h.cast_id = cast
-	p.world.strike_list(list, h)
+	var ill: Array[Enemy] = []
+	if has_trait(&"taint"):
+		for e: Enemy in list:
+			if e.stack_n(POISON) > 0:
+				ill.append(e)
+	for on_ill: bool in [false, true]:
+		var h := Hit.make(src, mult * (1.0 + TR_TAINT if on_ill else 1.0), &"skill").with_tag(&"medic_bottle").with_knock(50.0).with_origin(at).with_accent(Pal.MEDIC).as_explosion()
+		h.cast_id = cast
+		if on_ill:
+			Tally.made(h, &"trait:medic:taint", 1.0 + TR_TAINT)
+			p.world.strike_list(ill, h)
+		else:
+			p.world.strike_list(list.filter(func(e: Enemy) -> bool: return not e in ill) if not ill.is_empty() else list, h)
 	for e: Enemy in list:
 		_dose(e)
 
@@ -1008,18 +1023,18 @@ func traits() -> Array[Dictionary]:
 		},
 		{
 			"id": &"spread", "name": "옮는 독", "group": "공", "build": "평타", "rarity": Rarity.RARE,
-			"desc": "중독된 적이 죽으면 독이 옮겨 간다",
-			"detail": "화면 폭의 2/5쯤 안의 가장 가까운 적이 %s 동안 중독된다. '오래가는 독'이 있으면 %s다. 무엇으로 쓰러뜨려도 되고, 옮은 독도 또 옮는다." % [sec(POISON_DUR), sec(POISON_DUR + TR_LAST)],
+			"desc": "중독된 적을 때리면 독이 옮겨 간다",
+			"detail": "평타로 때릴 때마다 화면 폭의 2/5쯤 안에서 아직 중독되지 않은 가장 가까운 적이 %s 동안 중독된다. '진한 독'이 있으면 %s다. 옮은 독도 또 옮는다." % [sec(POISON_DUR), sec(POISON_DUR + TR_LAST)],
 		},
 		{
-			"id": &"last", "name": "오래가는 독", "group": "공", "build": "평타", "rarity": Rarity.RARE,
-			"desc": "독이 %s 대신 %s 동안 간다" % [sec(POISON_DUR), sec(POISON_DUR + TR_LAST)],
-			"detail": "중독된 적은 %s마다 공격력 %s 피해를 받고 %s 느려진다. 느려지는 시간도 %s가 된다." % [sec(POISON_TICK), pct(POISON_MULT), pct(POISON_SLOW), sec(POISON_DUR + TR_LAST)],
+			"id": &"last", "name": "진한 독", "group": "공", "build": "평타", "rarity": Rarity.RARE,
+			"desc": "독의 피해가 %s배, 시간은 %s 더 간다" % [num(TR_LAST_K), sec(TR_LAST)],
+			"detail": "중독된 적은 %s마다 공격력 %s 대신 %s 피해를 받고, %s 대신 %s 동안 간다. %s 느려지는 시간도 똑같이 길어진다." % [sec(POISON_TICK), pct(POISON_MULT), pct(POISON_MULT * TR_LAST_K), sec(POISON_DUR), sec(POISON_DUR + TR_LAST), pct(POISON_SLOW)],
 		},
 		{
 			"id": &"taint", "name": "독 탄 약병", "group": "공", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "약병에 맞은 적도 %s 동안 독에 걸린다" % sec(POISON_DUR),
-			"detail": "독은 %s마다 공격력 %s 피해를 준다. '오래가는 독'이 있으면 %s 동안 간다." % [sec(POISON_TICK), pct(POISON_MULT), sec(POISON_DUR + TR_LAST)],
+			"desc": "약병도 독을 묻히고, 중독된 적엔 +%s" % pct(TR_TAINT),
+			"detail": "약병에 맞은 적이 %s 동안 %s마다 공격력 %s 피해를 받는다. 이미 중독된 적은 약병의 피해를 %s 더 받는다. '진한 독'이 있으면 독이 %s 동안 간다." % [sec(POISON_DUR), sec(POISON_TICK), pct(POISON_MULT), pct(TR_TAINT), sec(POISON_DUR + TR_LAST)],
 		},
 		{
 			"id": &"weak", "name": "힘 빠지는 약", "group": "방", "build": "스킬", "rarity": Rarity.RARE,

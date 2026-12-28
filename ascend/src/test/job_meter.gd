@@ -12,8 +12,8 @@ extends "res://src/test/job_kit.gd"
 ##     --jm-only-v=a,b          of the single ones only these
 ##     --jm-each=legacies       this job's three legacies, carried by --kit-host (default chain; the knight for the chain)
 ##     --jm-cards=a,b           these on top of everything (ids as in job_kit.fresh)            --jm-only=dummies | fights
-## Prints one line each:  JM {"job","v","stage","one","five","sec","lives","sec_se","lives_se","late","n","hp","by"}
-## (by: % of all other damage)
+## Prints one line each:  JM {"job","v","stage","one","five","sec","lives","sec_se","lives_se","late","n","hp","by","of"}
+## (by: % of all other damage, of: % of all damage)
 ## tools/jobs_table.py turns them into tables.
 
 const LOAD: Array[String] = ["stat:atk:1", "stat:hp:1", "stat:skill:1", "stat:aspd:1", "stat:def:1", "stat:crit:1"]
@@ -113,6 +113,7 @@ func _fights(cards: Array, stage: int, main: StringName) -> Dictionary:
 	var ls: Array[float] = []
 	var late := 0
 	var by := {}                                       # what each job-only augment did of the damage, over all fights
+	var of := {}                                       # ... and what every kind of blow did (its tag; what a dying body had not left counts too)
 	for rep in int(G.args.get("jm-reps", 6)):
 		G.seed_base = int(G.args.get("seed", "1")) * 1000 + rep
 		fresh(cards, stage >= 13, main)
@@ -139,6 +140,8 @@ func _fights(cards: Array, stage: int, main: StringName) -> Dictionary:
 		ts.append(d.stage_time)
 		ls.append((float(bot.get(&"_dmg_taken")) - float(bot.get(&"_healed")) - was) / p.max_hp)      # (what he healed himself is taken off)
 		p.dead = false
+		for h in hits:
+			of[String(h.tag)] = float(of.get(String(h.tag), 0.0)) + float(h.x)
 		for k: StringName in Tally.now:
 			by[String(k)] = float(by.get(String(k), 0.0)) + float(Tally.now[k])
 	var own := {}
@@ -150,7 +153,12 @@ func _fights(cards: Array, stage: int, main: StringName) -> Dictionary:
 			rest += float(by[k])
 	for k: String in own:
 		own[k] = snappedf(100.0 * float(own[k]) / maxf(rest, 1.0), 0.1)
-	return {"by": own, "sec": snappedf(_mean(ts), 0.1), "lives": snappedf(_mean(ls), 0.0001), "sec_se": snappedf(_err(ts), 0.1), "lives_se": snappedf(_err(ls), 0.0001),
+	var all := 0.0
+	for k: String in of:
+		all += float(of[k])
+	for k: String in of:
+		of[k] = snappedf(100.0 * float(of[k]) / maxf(all, 0.01), 0.1)
+	return {"by": own, "of": of, "sec": snappedf(_mean(ts), 0.1), "lives": snappedf(_mean(ls), 0.0001), "sec_se": snappedf(_err(ts), 0.1), "lives_se": snappedf(_err(ls), 0.0001),
 		"late": late, "n": ts.size(), "hp": int(p.max_hp)}
 
 

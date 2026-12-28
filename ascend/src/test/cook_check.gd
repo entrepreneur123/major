@@ -3,6 +3,7 @@ extends "res://src/test/job_kit.gd"
 ## without it, and with its condition off. See job_kit.gd for how to run it.
 ## Own strips: hot (a combo with the hot pan), spread, air, reach, drag, smack (handed down), skill-hot.
 
+const K := preload("res://src/jobs/cook.gd")
 const NEAR := HOME + Vector2(70.0, 0.0)
 
 
@@ -106,7 +107,7 @@ func _heat() -> void:
 	await swing(2)
 	check("heat", "hot: the bonk +15%", 1.4 * 1.15, dealt(&"cook_3"))
 	var last := G.t - 0.0
-	while p.job._burning(e):
+	while p.job._burns.any(func(b: RefCounted) -> bool: return b.e == e):
 		await run(0.016)
 	var burn := 0.0
 	var after := 0.0
@@ -240,17 +241,19 @@ func _spread() -> void:
 	for mode: String in ["with it", "without it", "it did not burn"]:
 		fresh([] if mode == "without it" else ["spread"])
 		var a := dummy(HOME + Vector2(80.0, 0.0))
-		var near := [dummy(HOME + Vector2(150.0, 0.0)), dummy(HOME + Vector2(90.0, -90.0))]
+		var near := [dummy(HOME + Vector2(150.0, 0.0)), dummy(HOME + Vector2(90.0, -90.0)), dummy(HOME + Vector2(80.0, 120.0))]
 		dummy(HOME + Vector2(80.0, 170.0))
 		dummy(HOME + Vector2(-190.0, 0.0))
 		if mode != "it did not burn":
 			p.job._ignite(a)
+			p.job._ignite(near[0])           # (a plain flame on him: the big one takes its place)
 		await run(0.05)
 		w.hit_one(a, Hit.make(&"basic", 1.0e12, &"heavy").with_origin(p.position))
 		hits.clear()
 		await run(3.4)
-		var want := 0.45 if mode == "with it" else 0.0
-		var got: Array[float] = [0.0, 0.0]
+		var plain := K.BURN_MULT * K.BURN_TICKS
+		var want := plain * K.TR_SPREAD_K if mode == "with it" else 0.0
+		var got: Array[float] = [0.0, 0.0, 0.0]
 		var other := 0.0
 		for h in hits:
 			if h.tag == &"cook_burn":
@@ -259,9 +262,10 @@ func _spread() -> void:
 					got[i] += float(h.x)
 				else:
 					other += float(h.x)
-		check("spread", "%s: the nearest burns" % mode, want, got[0])
+		check("spread", "%s: the nearest burns" % mode, want if want > 0.0 or mode == "it did not burn" else plain, got[0])
 		check("spread", "%s: and the next" % mode, want, got[1])
-		check("spread", "%s: no third" % mode, 0.0, other)
+		check("spread", "%s: and the third" % mode, want, got[2])
+		check("spread", "%s: no fourth" % mode, 0.0, other)
 
 
 func _air() -> void:

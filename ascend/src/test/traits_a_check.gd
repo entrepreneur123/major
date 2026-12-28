@@ -527,7 +527,7 @@ func _ninja_star(awake: bool) -> void:
 		var n := _count(&"ninja_star", e)
 		if on:
 			_check("stars landed in 3.2 s (one per half second, 0.36 s in flight)" + _tag(awake), 5.0, float(n), 0.0)
-			_check("damage of one, x atk x proc" + _tag(awake), 0.5 * p.stats.get_stat(&"proc_dmg") if p.stats.base.has(&"proc_dmg") else 0.5, _one(&"ninja_star", e))
+			_check("damage of one, x atk x proc" + _tag(awake), Ninja.TR_STAR * (p.stats.get_stat(&"proc_dmg") if p.stats.base.has(&"proc_dmg") else 1.0), _one(&"ninja_star", e))
 			_check("their marks pop, times" + _tag(awake), floorf(float(n) / 3.0), float(_pops()), 0.0)
 		else:
 			_check("without: none" + _tag(awake), 0.0, float(n), 0.0)

@@ -358,7 +358,9 @@ func _spread() -> void:
 		await swing(2)
 		var next := post(HOME + Vector2(80.0, -150.0))
 		var third := post(HOME + Vector2(80.0, 230.0))
-		w.hit_one(e, Hit.make(&"basic", 1.0e12, &"heavy").with_origin(p.position))
+		await run(0.02)
+		yes("spread", "not before it is struck again", next.stack_n(POISON) == 0)
+		w.hit_one(e, Hit.make(&"basic", 1.0, &"light").with_origin(p.position))
 		await run(0.02)
 		yes("spread", "the nearest is %s" % ("poisoned" if on else "not poisoned without it"), (next.stack_n(POISON) > 0) == on)
 		yes("spread", "only the nearest", third.stack_n(POISON) == 0)
@@ -369,9 +371,13 @@ func _spread() -> void:
 	hold_hero = true
 	var clean := post(HOME + Vector2(80.0, 0.0))
 	var other := post(HOME + Vector2(80.0, -150.0))
-	w.hit_one(clean, Hit.make(&"basic", 1.0e12, &"heavy").with_origin(p.position))
+	w.hit_one(clean, Hit.make(&"basic", 1.0, &"light").with_origin(p.position))
 	await run(0.02)
-	yes("spread", "one that dies without poison hands nothing on", other.stack_n(POISON) == 0)
+	yes("spread", "one that has no poison hands nothing on", other.stack_n(POISON) == 0)
+	clean.add_stack(POISON, 1, 1, 4.0)
+	w.hit_one(clean, Hit.make(&"skill", 1.0, &"skill").with_origin(p.position))
+	await run(0.02)
+	yes("spread", "the skill carries nothing over", other.stack_n(POISON) == 0)
 
 
 func _last() -> void:
@@ -386,6 +392,7 @@ func _last() -> void:
 		await run(0.6)
 		check("last", "slowed for (s) %s" % ("with it" if on else "without it"), M.POISON_DUR + (M.TR_LAST if on else 0.0), r.x, 0.02)
 		check("last", "ticks %s" % ("with it" if on else "without it"), (M.POISON_DUR + (M.TR_LAST if on else 0.0)) / M.POISON_TICK, float(ticks_on(e)))
+		check("last", "a tick %s" % ("with it" if on else "without it"), M.POISON_MULT * (M.TR_LAST_K if on else 1.0), dealt(POISON))
 
 
 func _taint() -> void:
@@ -397,6 +404,15 @@ func _taint() -> void:
 		yes("taint", "poison from the bottle %s" % ("with it" if on else "without it"), (e.stack_n(POISON) > 0) == on)
 		await run(4.5)
 		check("taint", "ticks", 8.0 if on else 0.0, float(ticks_on(e)))
+		for ill: bool in [false, true]:
+			fresh(["taint"] if on else [])
+			hold_hero = true
+			var o := post(HOME + Vector2(200.0, 0.0))
+			if ill:
+				o.add_stack(POISON, 1, 1, 60.0)
+			hits.clear()
+			await throw_one()
+			check("taint", "the bottle on somebody %s, %s" % ["poisoned" if ill else "well", "with it" if on else "without it"], M.SK_MULT * (1.0 + M.TR_TAINT if on and ill else 1.0), dealt(&"medic_bottle"))
 
 
 func _weak() -> void:
