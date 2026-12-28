@@ -24,6 +24,8 @@ const LINE_H := 31.0
 const PARTY := 0.7                 # s a new character is greeted
 const SHOP := &"shop"
 const LEAN := {&"fisher": -30.0, &"medic": -12.0, &"cook": -8.0}      # on his tile: what he holds out needs room in front of him
+const LIFT := {&"chain": 12.0}           # on his tile: his ball hangs lower than his feet, and his name stands under it
+const SMALLER := {&"fisher": 0.8}        # on the stage: his rod reaches far over his head when he swings it back
 
 ## Everything a job can do, in words and numbers: laid out and drawn by the same hand as in the codex (Job.facts).
 const FACTS := "res://src/ui/job_facts.gd"
@@ -315,7 +317,7 @@ func _paint_stage(ci: CanvasItem) -> void:
 	if _hero == null:
 		return
 	var sz := _stage.size
-	var s := clampf((sz.y - 62.0) / 158.0, 1.3, 2.4)          # (a blade held up high reaches about 150 px over his feet at scale 1)
+	var s := clampf((sz.y - 62.0) / 158.0, 1.3, 2.4) * float(SMALLER.get(_ids[_page], 1.0))      # (a blade held up high reaches about 150 px over his feet at scale 1)
 	var feet := Vector2(sz.x * 0.5, sz.y - 50.0)              # (the chain man's ball hangs lower than his feet)
 	if _party_t < PARTY:
 		_paint_party(ci, feet - Vector2(0.0, 62.0 * s), s)
@@ -550,7 +552,7 @@ func _draw_tile(ci: CanvasItem, r: Rect2, id: StringName, said: PackedStringArra
 	if not JobDB.known(id):
 		return                              # (on its way: see tick)
 	var feet := r.position.y + (204.0 if st == HIS else 170.0)
-	CardArt.figure(ci, id, Vector2(cx + float(LEAN.get(id, 0.0)), feet), 1.24 if st == HIS else 1.06, 0.0)
+	CardArt.figure(ci, id, Vector2(cx + float(LEAN.get(id, 0.0)), feet - float(LIFT.get(id, 0.0))), 1.24 if st == HIS else 1.06, 0.0)
 	UiKit.text(ci, cx, feet + 20.0, JobDB.name_of(id), UiKit.T_BODY, UiKit.INK, false, UiKit.C)
 	var y := feet + 58.0
 	match st:
