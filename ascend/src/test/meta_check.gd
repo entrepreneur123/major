@@ -917,7 +917,11 @@ func _once_asked() -> void:
 	G.ui._top().call(&"_answer", true)
 	await _wait(1.4)
 	_yes("the price he was told is over: nothing is taken, nothing given", not Skins.owns(id) and Acct.have(p.cur) == (50000 if p.cur == Acct.COIN else 5000))
-	_yes("... the page says so and shows the new day's offers", String(G.ui.screen._said.words) != "" and G.ui.screen._cards.any(func(c: Dictionary) -> bool: return c.id == Shop.offers()[0]))
+	var told: bool = G.ui._top() is BuySheet and String(G.ui._top()._a.title) == "값이 바뀌었습니다"
+	if told:
+		G.ui._top().call(&"_answer", false)
+		await _wait(0.4)
+	_yes("... he is told so, and the page shows the new day's offers", told and not G.ui._top() is BuySheet and G.ui.screen._cards.any(func(c: Dictionary) -> bool: return c.id == Shop.offers()[0]))
 	# the pass, paid for in the last minute of a season
 	_fresh()
 	_at(2027, 1, 24, 23, 59, 30, 540)

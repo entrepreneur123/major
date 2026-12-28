@@ -572,7 +572,8 @@ func _rank() -> void:
 	await _frames(30)
 	_fake.frames = 3
 	_say("rank", "a hundred, dots, and his neighbourhood", [&"rows", 108], [_page().get("_state"), _page().get("_rows").size()])
-	_say("rank", "what the marks in the rows mean is said", true, " ".join(_page().get("_marks")).contains("부활:") and " ".join(_page().get("_marks")).contains("오프라인:"))
+	_say("rank", "what the marks in the rows mean is said", true, " ".join(_page().get("_marks")).contains("부활:") and " ".join(_page().get("_marks")).contains("오프라인:")
+		and " ".join(_page().get("_marks")).contains("13부터:"))
 	await _look("rank_top")
 	var sheet: DragSheet = _page().get("_sheet")
 	# dragged with a finger
@@ -603,7 +604,7 @@ func _rank() -> void:
 	_fill(4, 0)
 	await _tap(&"week")
 	await _look("rank_few")
-	_fake.board = [_row(1), _row(2)]
+	_fake.board = [_row(1, {"from": 1}), _row(2, {"from": 1})]
 	Net._ranks.clear()
 	await _tap(&"all")
 	_say("rank", "... and nothing where there are none", 0, _page().get("_marks").size())
