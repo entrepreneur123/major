@@ -25,7 +25,7 @@ const SLIP_DOWN := 1.0
 const SLIP_MORE := 2                # so many beside him he takes down with him
 const SLIP_BIG := 0.3               # elites, big ones and bosses only stumble
 const SLIP_SLIDE := 46.0
-const SLIP_MULT := 1.5              # what the fall costs him (printed on the card)
+const SLIP_MULT := 3.0              # what the fall costs him (printed on the card)
 const SLIP_GAP := 1.6               # nobody slips again sooner than this
 const BANANA := Color("ffe95c")    # a banana is yellow whoever eats it (lemon, well away from the gold of a reward)
 const M_SLIP := &"toy_slip"         # enemy meta: it does not slip again before this world time
@@ -65,7 +65,7 @@ const SCARE_HEAD := Vector2(0.0, -1.09)     # its head and its hands, in radii
 const SCARE_HAND := Vector2(0.66, -0.74)
 # 종이비행기
 const PLANE_FLY := 0.95
-const PLANE_MULT := 4.5             # (printed on the card)
+const PLANE_MULT := 6.5             # (printed on the card)
 const PLANE_BEND := 105.0
 # 아슬아슬
 const CLOSE_WORD := "휴!"

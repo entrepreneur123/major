@@ -78,7 +78,7 @@ class_name Prisms
 ##     prism_headstart  stacks 1: waiting (HOLD) or running (10)  prism_runup     stacks = bonus in percent
 ##     prism_stars      stacks = stars (0 .. 5)                   prism_guards    stacks = shields left (0 .. 3)
 ##     prism_tab        dur 5 = something is still owed           prism_bomb      stacks = hands (1 .. 5), there while it burns
-##     prism_boomerang  stacks = catches in a row (0 .. 5)        prism_dice      stacks = basics counted (0 .. 4)
+##     prism_boomerang  stacks = catches in a row (0 .. 5)        prism_dice      stacks = basics counted (0 .. 3)
 ##     prism_piggy      stacks = how full it is in percent        prism_bonk      dur 6 = until the next one
 ##     prism_statues    dur 4 = until the next one                prism_giant     dur 4 = how long he stays big
 ##     prism_ducks      stacks = ducklings in the line (0 .. 6)
@@ -100,7 +100,7 @@ const OVERLOAD_CD := -0.40
 const OVERLOAD_DMG := 0.60
 # 칼바람
 const WAVE_EVERY := 3
-const WAVE_MULT := 2.0
+const WAVE_MULT := 2.4
 const WAVE_SIDE_MULT := 0.8         # the extra waves a wide 범위 adds
 const WAVE_FAN := 0.26              # radians between the waves of a fan
 const WAVE_AREA_2 := 1.25           # 범위 at which a second / third wave appears
@@ -126,7 +126,7 @@ const FOCUS_CRIT := 0.15
 const FOCUS_VULN := 0.45
 const FOCUS_HOLD := 2.0             # seconds without a blow of the hero's before a crit may mark somebody else
 # 달리며 베기
-const FLASH_MULT := 3.4
+const FLASH_MULT := 4.4
 const FLASH_RADIUS := 34.0          # × area
 const FLASH_DELAY := 0.15
 const FLASH_RUN := 120.0            # px of running that make one cut; the cut is that long behind him ...
@@ -168,9 +168,9 @@ const UNDYING_MULT := 3.0
 const UNDYING_KNOCK := 200.0
 const UNDYING_SLOW := 0.4
 # 반격
-const RETAL_TAKEN := -0.20
+const RETAL_TAKEN := -0.30
 const RETAL_R := 130.0              # × area
-const RETAL_MULT := 6.0
+const RETAL_MULT := 8.0
 const RETAL_STUN := 0.6
 const RETAL_ICD := 1.5
 const RETAL_KNOCK := 40.0
@@ -184,7 +184,7 @@ const LIST: Array[Dictionary] = [
 		"detail": "유산 스킬의 쿨타임과 피해에도 똑같이 적용된다."},
 	{"id": &"swordwave", "name": "칼바람", "group": "공", "glyph": "바", "build": "평타", "chip": "평타 3번째",
 		"text": "평타 3번마다 칼바람이 날아간다\n범위가 넓으면 여러 갈래로 난다",
-		"detail": "빗나간 평타도 센다. 거의 화면 폭만큼 날아가며 닿는 적을 모두 뚫고 공격력 200% 피해를 준다. 공격 범위 ×1.25부터 2갈래, ×1.55부터 3갈래가 되고, 더해진 갈래는 공격력 80%다."},
+		"detail": "빗나간 평타도 센다. 거의 화면 폭만큼 날아가며 닿는 적을 모두 뚫고 공격력 240% 피해를 준다. 공격 범위 ×1.25부터 2갈래, ×1.55부터 3갈래가 되고, 더해진 갈래는 공격력 80%다."},
 	{"id": &"thunder", "name": "벼락", "group": "공", "glyph": "뇌", "build": "스킬", "chip": "스킬 적중", "needs": "skill",
 		"text": "스킬에 맞은 적에게 벼락이 친다\n주변 적 3명에게 튄다",
 		"detail": "유산 스킬에도 친다. 공격력 360% 피해와 0.5초 기절을 주고, 화면 폭의 3/10 안의 다른 적에게 기절 없이 공격력 90% 피해로 튄다. 특성 강화 카드 1장마다 튀는 수가 1 늘어난다."},
@@ -196,11 +196,11 @@ const LIST: Array[Dictionary] = [
 		"detail": "찍힌 적은 내가 주는 모든 피해를 더 받는다. 평타나 스킬로 계속 때리는 동안에는 다른 적으로 옮겨 가지 않는다. 적이 더 받는 피해에는 마무리, 그대로 멈춰라도 함께 들어간다."},
 	{"id": &"flash", "name": "달리며 베기", "group": "공", "glyph": "베", "build": "기동", "chip": "달리기",
 		"text": "달리면 가는 길의 적을 벤다",
-		"detail": "화면 폭의 1/5을 달리면 베기가 준비되고, 멈춰도 거리는 남는다. 길에 적이 있으면 지나온 1/5과 앞쪽 1/7쯤의 적을 모두 베어 공격력 340% 피해를 준다. 특성 강화가 이 피해도 올린다."},
+		"detail": "화면 폭의 1/5을 달리면 베기가 준비되고, 멈춰도 거리는 남는다. 길에 적이 있으면 지나온 1/5과 앞쪽 1/7쯤의 적을 모두 베어 공격력 440% 피해를 준다. 특성 강화가 이 피해도 올린다."},
 	{"id": &"execute", "name": "마무리", "group": "공", "glyph": "마", "build": "", "chip": "체력 30% 이하",
 		"text": "체력 30% 이하의 적은 바로 쓰러진다\n정예·보스는 50% 이하에서 피해 +50%",
 		"detail": "어떤 피해든 맞고 나서 체력이 30% 이하면 바로 쓰러지고, 내가 쓰러뜨린 것으로 친다. 적이 더 받는 피해에는 집중 공격, 그대로 멈춰라도 함께 들어간다."},
-	{"id": &"orbit", "name": "회전 칼날", "group": "공", "glyph": "칼", "build": "특성", "chip": "항상", "needs": "close",
+	{"id": &"orbit", "name": "회전 칼날", "group": "공", "glyph": "칼", "build": "특성", "chip": "항상", "within": 240.0,
 		"text": "칼날 2개가 주위를 돌며 벤다\n특성 강화 카드마다 칼날 +1",
 		"detail": "화면 폭의 1/7쯤 떨어져 1초에 한 바퀴 돌고, 닿은 적은 공격력 65% 피해를 받는다. 공격 속도가 빠르면 더 빨리, 공격 범위가 넓으면 더 멀리서 돈다."},
 	{"id": &"laststand", "name": "다칠수록 세게", "group": "공", "glyph": "다", "build": "", "chip": "체력 감소",
@@ -236,7 +236,7 @@ const LIST: Array[Dictionary] = [
 	{"id": &"headstart", "name": "시작이 반", "group": "공", "glyph": "반", "build": "", "chip": "스테이지 시작",
 		"text": "스테이지 첫 10초 동안 피해 +60%",
 		"detail": "스테이지에서 첫 피해를 준 순간부터 10초를 센다. 그 첫 타격과 그 뒤 10초 동안 주는 모든 피해에 붙고, 스테이지마다 새로 시작한다."},
-	{"id": &"fists", "name": "주먹세례", "group": "공", "glyph": "먹", "build": "특성", "chip": "적 3명", "needs": "close",
+	{"id": &"fists", "name": "주먹세례", "group": "공", "glyph": "먹", "build": "특성", "chip": "적 3명", "within": 240.0,
 		"text": "적 셋에 둘러싸이면 사방을 친다",
 		"detail": "화면 폭의 1/5 안에 적이 3명 이상 있으면(적의 몸까지 잰다) 1/4 안의 모든 적에게 공격력 190% 피해를 주고 밀어낸다. 공격 범위가 넓으면 더 멀리 친다."},
 	{"id": &"runup", "name": "도움닫기", "group": "공", "glyph": "도", "build": "기동", "chip": "달리기",
@@ -247,12 +247,12 @@ const LIST: Array[Dictionary] = [
 		"detail": "유산 스킬도 함께 돌아온다. 돌아올 스킬이 없으면 별 5개가 기다리고, 둘 중 하나만 돌아올 수 있어도 별을 모두 쓴다. 모은 별은 다음 스테이지에도 남는다."},
 	{"id": &"bomb", "name": "폭탄 돌리기", "group": "공", "glyph": "폭", "build": "특성", "chip": "평타",
 		"text": "평타에 맞은 적에게 폭탄이 붙는다\n그 적이 쓰러지면 옆으로 옮겨 간다",
-		"detail": "3초 뒤 화면 폭의 1/5쯤 안에서 터져 공격력 700% 피해를 준다. 달고 있던 적이 쓰러져 옮겨 갈 때마다 공격력 350%만큼 세진다. 해적의 화약도 함께 터뜨린다."},
+		"detail": "3초 뒤 화면 폭의 1/5쯤 안에서 터져 공격력 800% 피해를 준다. 달고 있던 적이 쓰러져 옮겨 갈 때마다 공격력 400%만큼 세진다. 해적의 화약도 함께 터뜨린다."},
 	{"id": &"boomerang", "name": "부메랑", "group": "공", "glyph": "부", "build": "특성", "chip": "항상",
 		"text": "부메랑이 던진 자리로 돌아온다\n그 자리에서 받으면 점점 세진다",
 		"detail": "저절로 던져 1.1초 동안 갔다 오며 공격력 135% 피해를 준다. 던진 자리에서 화면 폭의 1/7쯤 안이면 받아서 바로 다시 던지고, 피해가 15% 늘어난다. 늘어난 피해는 새 스테이지에도 남는다."},
-	{"id": &"dice", "name": "주사위", "group": "공", "glyph": "주", "build": "평타", "chip": "평타 5번째",
-		"text": "평타 5번마다 주사위를 굴린다\n나온 수만큼 더 때린다",
+	{"id": &"dice", "name": "주사위", "group": "공", "glyph": "주", "build": "평타", "chip": "평타 4번째",
+		"text": "평타 4번마다 주사위를 굴린다\n나온 수만큼 더 때린다",
 		"detail": "맞힌 평타만 세고, 스테이지가 바뀌어도 이어서 센다. 한 대마다 그 평타 피해의 100%이고 치명타 여부도 같다. 그 적이 쓰러지면 남은 것은 다른 적이 맞는다. 6이면 스킬과 유산 스킬도 준비된다."},
 	{"id": &"piggy", "name": "돼지 저금통", "group": "공", "glyph": "돼", "build": "스킬", "chip": "스킬 사용", "needs": "skill",
 		"text": "준 피해의 30%를 돼지가 모은다\n스킬을 쓰면 깨져서 적에게 쏟아진다",
@@ -268,10 +268,10 @@ const LIST: Array[Dictionary] = [
 		"detail": "유산 스킬도 된다. 공격 범위 +40%, 평타 피해 +40%가 붙는다. 다 커지면 쿵 하고 화면 폭의 1/5 안에 공격력 300%, 걸음마다 발밑에 120% 피해를 준다. 내가 맞는 자리는 그대로다."},
 	{"id": &"ducks", "name": "오리 가족", "group": "공", "glyph": "리", "build": "처치", "chip": "적 4명 처치",
 		"text": "새끼 오리가 졸졸 따라오며 적을 쫀다\n적 4명이 쓰러지면 한 마리 더 태어난다",
-		"detail": "한 마리로 시작한다. 오리마다 줄에서 화면 폭의 1/4 안에 있는 적에게 달려가 공격력 90% 피해를 준다. 방패나 우산이 막으면 도망가지 않는다. 오리와 센 수는 다음 스테이지로 이어진다."},
+		"detail": "한 마리로 시작한다. 오리마다 줄에서 화면 폭의 1/4 안에 있는 적에게 달려가 공격력 110% 피해를 준다. 방패나 우산이 막으면 도망가지 않는다. 오리와 센 수는 다음 스테이지로 이어진다."},
 	{"id": &"stones", "name": "징검다리", "group": "공", "glyph": "징", "build": "기동", "chip": "달리기",
 		"text": "바닥에 돌 네 개가 솟는다\n모두 밟으면 적 머리 위로 떨어진다",
-		"detail": "순서는 상관없다. 돌은 가까운 적 머리 위로 하나씩 떨어져 공격력 450% 피해와 0.5초 기절을 주고, 적이 적으면 몰아서 떨어진다. 밟지 않고 멀어진 돌은 내가 달려가는 길 앞에 다시 솟는다."},
+		"detail": "순서는 상관없다. 돌은 가까운 적 머리 위로 하나씩 떨어져 공격력 600% 피해와 0.5초 기절을 주고, 적이 적으면 몰아서 떨어진다. 밟지 않고 멀어진 돌은 내가 달려가는 길 앞에 다시 솟는다."},
 	{"id": &"top", "name": "팽이", "group": "공", "glyph": "팽", "build": "스킬", "chip": "스킬 사용", "needs": "skill",
 		"text": "스킬을 쓰면 팽이가 돌며 들이받는다\n쫓아가 채찍질하면 점점 세진다",
 		"detail": "유산 스킬도 된다. 7초 동안 적과 벽에 튕기며 부딪칠 때마다 공격력 60% 피해를 준다. 내가 팽이에 닿거나 스킬을 또 쓰면 채찍질해서 다시 7초를 돌고, 피해가 20%씩 늘어난다."},
@@ -289,7 +289,7 @@ const LIST: Array[Dictionary] = [
 		"detail": "스테이지가 시작될 때 생기고, 터진 뒤에는 7초간 안 맞으면 다시 생긴다. 한 번에 하나뿐이다. 터질 때 화면 폭의 1/4 안의 적을 밀어내고 공격력 200% 피해와 0.5초 기절을 준다."},
 	{"id": &"ram", "name": "지금은 무적", "group": "방", "glyph": "무", "build": "기동", "chip": "9초마다",
 		"text": "9초마다 2초 동안 무적이 된다\n그동안 부딪힌 적은 튕겨 나간다",
-		"detail": "적이 화면 폭의 1/3 안에 있을 때 시작한다. 그동안 이동 속도가 30% 빠르고, 부딪힌 적은 공격력 150% 피해를 받으며 날아간다. 같은 적은 0.5초에 한 번만 친다. 무적은 2초를 넘지 않는다."},
+		"detail": "적이 화면 폭의 1/3 안에 있을 때 시작한다. 그동안 이동 속도가 30% 빠르고, 부딪힌 적은 공격력 300% 피해를 받으며 날아간다. 같은 적은 0.5초에 한 번만 친다. 무적은 2초를 넘지 않는다."},
 	{"id": &"possum", "name": "죽은 척", "group": "방", "glyph": "척", "build": "생존", "chip": "피격",
 		"text": "맞으면 벌렁 누워 죽은 척한다\n벌떡 일어나며 주변을 놀래킨다",
 		"detail": "10초에 한 번, 2.5초까지 누워 있고 그동안 무적이다. 가까운 적은 멍하니 쳐다본다. 움직이면 일어나며 화면 폭의 1/4쯤 안에 공격력 400% 피해와 0.7초 기절을 준다. 스킬을 쓰는 중에 맞으면 눕지 않는다."},
@@ -300,8 +300,8 @@ const LIST: Array[Dictionary] = [
 		"text": "쓰러질 피해를 한 번 버틴다\n보스를 넘으면 다시 준비된다",
 		"detail": "최대 체력 30%로 버틴다. 그 뒤 2초 동안 맞지 않고, 화면 폭의 1/4쯤 안의 적에게 공격력 300% 피해를 주며 밀어낸다."},
 	{"id": &"retaliate", "name": "반격", "group": "방", "glyph": "격", "build": "생존", "chip": "피격",
-		"text": "받는 피해 -20%\n맞으면 주변을 되받아친다",
-		"detail": "맞으면 화면 폭의 1/5쯤 안의 적을 밀어내고 공격력 600% 피해와 0.6초 기절을 준다. 보호막이 대신 맞거나 웅덩이를 밟아도 되받아친다."},
+		"text": "받는 피해 -30%\n맞으면 주변을 되받아친다",
+		"detail": "맞으면 화면 폭의 1/5쯤 안의 적을 밀어내고 공격력 800% 피해와 0.6초 기절을 준다. 보호막이 대신 맞거나 웅덩이를 밟아도 되받아친다."},
 	{"id": &"feast", "name": "고기 한 점", "group": "방", "glyph": "고", "build": "생존", "chip": "스킬 처치", "needs": "skill",
 		"text": "스킬로 쓰러뜨리면 고기가 나온다\n하나에 체력 3% 회복",
 		"detail": "유산 스킬도 된다. 3%는 최대 체력의 3%다. 보스는 스킬로 깎은 체력 8%마다 한 점이 나온다. 스테이지 한도는 없고, 흡혈의 한도와는 따로 센다."},
@@ -315,7 +315,7 @@ const LIST: Array[Dictionary] = [
 		"text": "방패 하나가 공격 한 번을 막는다\n스테이지마다 하나씩 다시 생긴다",
 		"detail": "방패 3개를 바로 받는다. 하나가 부서지며 그 피해를 모두 막고, 그 뒤 0.6초 동안 맞지 않는다. 남은 방패는 다음 스테이지로 이어진다."},
 	{"id": &"statues", "name": "그대로 멈춰라", "group": "방", "glyph": "춰", "build": "스킬", "chip": "스킬 사용", "needs": "skill",
-		"text": "스킬을 쓰면 모든 적이 멈춘다\n멈춘 적에게 주는 피해 +45%",
+		"text": "스킬을 쓰면 모든 적이 멈춘다\n멈춘 적에게 주는 피해 +50%",
 		"detail": "유산 스킬도 된다. 1.5초 동안 멈추고, 하려던 공격도 끊긴다. 피해 증가는 멈춘 동안만 붙는다."},
 	{"id": &"bonk", "name": "박치기", "group": "방", "glyph": "박", "build": "특성", "chip": "6초마다",
 		"text": "6초마다 적들을 한데 끌어모은다\n서로 머리를 박고 기절한다",

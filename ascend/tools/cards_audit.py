@@ -5,6 +5,8 @@
   tools/run.sh 9000 --headless -- --tool=cards_meter --play --nosave --bot --botui --fixed --fast=64 --stage=5 --job=chain \\
         --cm-list=<dir>/a.txt --cm-out=<dir>/a.csv
   tools/cards_audit.py rank <dir> [ids ...]       -> one line per card, best first
+  tools/cards_audit.py lots <dir> <n> <repeats> <ids ...>   -> lists with n copies of ONE card in a round, against the round without
+  tools/cards_audit.py each <dir>                 -> what one of those copies adds to the speed of the fight
 
 A round holds seven ordinary cards or three prisms, drawn at random, so that every card is measured once in every cell
 (job x stage x repeat). What a card adds to the damage is booked by the game itself (Tally): that needs few rounds. What
@@ -92,6 +94,36 @@ def lists(where, repeats, only=()):
     for k, name in enumerate("ab"):
         (where / (name + ".txt")).write_text("\n".join(lines[k::2]) + "\n", encoding="utf-8")
     print(len(lines), "rounds")
+
+
+def lots(where, n, repeats, only):
+    """n copies of one card at a time, every round paired with the same round without it."""
+    lines = []
+    for r in range(repeats):
+        for job in JOBS:
+            for i, stage in enumerate(STAGES):
+                for c in ["none"] + ["stat:%s:1*%d" % (i, n) for i in only]:
+                    lines.append("%s %s %d %d" % (c, job, stage, i % 3 + r * 3))
+    random.Random(5).shuffle(lines)
+    where.mkdir(parents=True, exist_ok=True)
+    for k, name in enumerate("ab"):
+        (where / (name + ".txt")).write_text("\n".join(lines[k::2]) + "\n", encoding="utf-8")
+    print(len(lines), "rounds")
+
+
+def each(where):
+    """What one copy adds to damage per second (percent, standard error), and what it changes in blows and health lost."""
+    rows = read(where)
+    base = {(r["job"], r["stage"], r["seed"]): r for r in rows if r["with"] == "none"}
+    for c in sorted({r["with"] for r in rows} - {"none"}):
+        n = int(c.split("*")[1]) if "*" in c else 1
+        got = [(r, base[(r["job"], r["stage"], r["seed"])]) for r in rows if r["with"] == c and (r["job"], r["stage"], r["seed"]) in base]
+        gain = [math.log(max(a["dealt"], 1) / a["t"]) - math.log(max(b["dealt"], 1) / b["t"]) for a, b in got]
+        mean = sum(gain) / len(gain)
+        se = math.sqrt(sum((g - mean) ** 2 for g in gain) / max(len(gain) - 1, 1) / len(gain))
+        lost = 1 - sum(a["lost"] for a, b in got) / max(sum(b["lost"] for a, b in got), .01)
+        print("%-16s n=%3d  speed %+5.1f +-%3.1f %% a copy   health lost %+5.1f %% a copy" % (
+            c, len(got), 100 * mean / n, 100 * se / n, -100 * lost / n))
 
 
 def read(where):
@@ -182,9 +214,13 @@ def rank(where, only=()):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 3 or sys.argv[1] not in ("lists", "rank"):
+    if len(sys.argv) < 3 or sys.argv[1] not in ("lists", "rank", "lots", "each"):
         sys.exit(__doc__)
     if sys.argv[1] == "lists":
         lists(Path(sys.argv[2]), int(sys.argv[3]) if len(sys.argv) > 3 else 1, sys.argv[4:])
+    elif sys.argv[1] == "lots":
+        lots(Path(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4]), sys.argv[5:])
+    elif sys.argv[1] == "each":
+        each(Path(sys.argv[2]))
     else:
         rank(Path(sys.argv[2]), sys.argv[3:])

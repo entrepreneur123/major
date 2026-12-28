@@ -391,7 +391,7 @@ func _scenes(id: StringName) -> Array[String]:
 		&"mark": return ["on just marked", "on after 2.9 s", "off never marked", "off after 3.1 s"]
 		&"streak": return ["on 31st hit", "off 30th hit", "off hurt, then hits"]
 		&"long": return ["on 1 step (5.1 s)", "on 2 steps (12 s)", "on 5 steps (26 s)", "on 5 steps (90 s)", "off (4.9 s)"]
-		&"revenge": return ["on just hurt", "on after 3.9 s", "off never hurt", "off after 4.1 s"]
+		&"revenge": return ["on just hurt", "on after 5.9 s", "off never hurt", "off after 6.1 s"]
 		&"cover": return ["on after 2.9 s", "off before any cast", "off after 3.1 s"]
 		&"killrun": return ["on just killed", "on after 1.9 s", "off after 2.1 s"]
 		&"slow": return ["on just hit", "on after 1.9 s", "off after 2.1 s"]

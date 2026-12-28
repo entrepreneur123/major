@@ -8,6 +8,8 @@ extends Node
 ##   `none` = without a card. Several cards are measured in ONE round: the damage of each is booked by itself (Tally), and
 ##   so is what each takes off a blow. For what cannot be booked (speed, time won) the lists mix the cards at random, and
 ##   tools/cards_audit.py, which writes the lists, runs them and makes the table, solves for each card's own part.
+##   `stat:aspd:1*4` = four copies at once: what a card adds to speed or reach is small against the luck of a fight, four of
+##   them are not (the table divides by four again).
 ##
 ## A line of the output is key=value, comma separated. The card's own:
 ##   mine = health the enemies lost booked under it (Tally)     on = his hits that it made harder     struck = its own hits
@@ -119,7 +121,8 @@ func _deal() -> void:
 		var was := {}
 		for ev: StringName in _p._hooks:
 			was[ev] = (_p._hooks[ev] as Array).duplicate()
-		_give(card, stage)
+		for i in maxi(1, int(card.get_slice("*", 1)) if card.contains("*") else 1):
+			_give(card.get_slice("*", 0), stage)
 		_listen(was, card)
 	_p.on(&"pre_hit", func(_h: Hit, _e: Enemy) -> void: _add("asked", 1.0), &"meter")
 	_p.on(&"hit", func(h: Hit, _e: Enemy) -> void: _add("struck:" + String(h.tag), 1.0), &"meter")
@@ -164,7 +167,7 @@ func _build(job: StringName, stage: int) -> void:
 	var n_stat := {8: 1, 9: 1, 10: 2}.get(stage, 2 if stage < 17 else 3 if stage < 21 else 8) as int
 	for i in n_stat:
 		var k := i + int(r.randi() % 2)
-		while "stat:%s:1" % HAS_STAT[k % HAS_STAT.size()] in _cards:       # (his copies would be booked as the measured one)
+		while _measured("stat:%s:1" % HAS_STAT[k % HAS_STAT.size()]):       # (his copies would be booked as the measured one)
 			k += 1
 		_give("stat:%s:%d" % [HAS_STAT[k % HAS_STAT.size()], 1 if stage < 30 else 2 - i % 2], 5)
 	var at := r.randi() % HAS_PRISM.size()
@@ -176,6 +179,13 @@ func _build(job: StringName, stage: int) -> void:
 		if n_prism > 0 and not id in _cards:
 			n_prism -= 1
 			_give(id, 11)
+
+
+func _measured(id: String) -> bool:
+	for card in _cards:
+		if card.get_slice("*", 0) == id:
+			return true
+	return false
 
 
 func _give(id: String, at: int) -> void:

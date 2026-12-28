@@ -45,11 +45,11 @@ func _ready() -> void:
 	var prisms := {}                  # number of prism rounds in a run -> runs
 	var hands := {}
 	var bad := _check_list()
-	var rows := {}                    # card -> what it needs to be of use
+	var rows := {}                    # card -> its row, which says to whom it is of use
 	for d in Prisms.LIST:
-		rows["prism:%s" % d.id] = d.get("needs", "")
+		rows["prism:%s" % d.id] = d
 	for d in Deck.cards():
-		rows["stat:%s" % d.id] = d.get("needs", "")
+		rows["stat:%s" % d.id] = d
 	var pick := RandomNumberGenerator.new()
 	pick.seed = 7
 	for i in runs:
@@ -79,8 +79,8 @@ func _ready() -> void:
 					bad += 1
 					print("HAND_BAD twice in one hand: %s" % id)
 				ids.append(id)
-				var needs := String(rows.get(id.get_slice(":", 0) + ":" + id.get_slice(":", 1), ""))
-				if (needs == "skill" and p.job.skill_label == "") or (needs == "close" and p.job.engage() > 240.0):
+				var row: Dictionary = rows.get(id.get_slice(":", 0) + ":" + id.get_slice(":", 1), {})
+				if (row.get("needs", "") == "skill" and p.job.skill_label == "") or p.job.engage() > float(row.get("within", INF)):
 					bad += 1
 					print("HAND_BAD stage %d: %s is no use to a %s" % [stage, id, p.job.id])
 				var k := String(c.kind)

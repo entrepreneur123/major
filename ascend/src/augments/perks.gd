@@ -13,7 +13,8 @@ class_name Perks
 ##   "perk"   the id of the rule in start() that reads those keys ("" / missing = the stat sheet does it all)
 ##   "needs"  "skill" = only dealt while the hero has a skill button
 ##            "proc"  = only dealt while his trait / prisms really do damage (Growth's meter)
-##            "close" = only dealt to a job that fights close by (CLOSE): it asks for enemies next to him
+##   "within" px: only dealt to a job that starts its basic attack from no further away than this. The card asks for enemies
+##            next to him, and a shooter hardly ever has any (measured: 바짝 붙기 +0.2 % for the archer, +9 % for the ninja)
 ##
 ## HOW A RULE IS WRITTEN. start(id, p) runs once per run, when the first copy is taken. It registers hooks
 ## with owner &"perk" and reads its strength from the sheet EVERY time (p.stats.get_stat(&"fx_…")): then a
@@ -30,22 +31,22 @@ class_name Perks
 
 ## The most a rule can add up to, however many copies are taken (about three 영웅 copies).
 const CAPS := {
-	&"fx_opener": 1.60, &"fx_stand": 0.50, &"fx_revenge": 1.20,
+	&"fx_opener": 1.60, &"fx_stand": 0.50, &"fx_revenge": 1.40,
 	&"fx_near": 0.80, &"fx_far": 0.85, &"fx_rest": 5.50, &"fx_run": 0.60, &"fx_still": 0.80, &"fx_bunch": 1.30, &"fx_last": 2.00,
 	&"fx_streak": 0.70, &"fx_fifth": 3.60, &"fx_after": 1.40, &"fx_long": 0.16, &"fx_weak": 1.00, &"fx_extra": 1.60, &"fx_windup": 2.80,
 	&"fx_mark": 1.00,
 	&"fx_shell": 0.24, &"fx_cover": 0.45,
 	&"fx_recast": 1.80, &"fx_killrun": 0.60, &"fx_slow": 0.60,
-	&"fx_leech_skill": 0.060, &"fx_leech_low": 0.066,
+	&"fx_leech_skill": 0.051, &"fx_leech_low": 0.066,
 	&"fx_crowd": 0.50,
 	&"fx_dodge": 0.50, &"fx_halt": 0.80, &"fx_prompt": 6.00, &"fx_follow": 1.60,
 	&"fx_mercy": 0.90, &"fx_timeout": 3.50, &"fx_hush": 0.80,
 	&"fx_lone": 0.90, &"fx_wall": 1.30,
 	# the playthings (PerksToys)
-	&"fx_slip": 0.50, &"fx_splash": 6.50, &"fx_snow": 5.50, &"fx_coins": 0.50, &"fx_rps": 0.50, &"fx_scare": 4.00,
+	&"fx_slip": 0.80, &"fx_splash": 6.50, &"fx_snow": 5.50, &"fx_coins": 0.50, &"fx_rps": 0.50, &"fx_scare": 4.00,
 	&"fx_plane": 0.60, &"fx_close": 4.00, &"fx_balloon": 0.90,
 	&"fx_spring": 0.70, &"fx_star": 0.60, &"fx_flick": 3.00, &"fx_pebble": 4.20, &"fx_flick_dmg": 16.00, &"fx_giftbox": 1.10, &"fx_ouch": 4.00,
-	&"fx_three": 5.50,
+	&"fx_three": 7.90,
 }
 
 ## The second line of every life-steal card: their shared budget (Player.LS_ROUND; cards_check compares the two).
@@ -54,13 +55,13 @@ const LEECH_LINE := "한 스테이지에 체력의 24%까지"
 const CARDS: Array[Dictionary] = [
 	# --- 흡혈: the only ordinary cards that give health back (Player.leech holds their shared budget) ---
 	{"id": &"leech", "name": "흡혈", "group": "방", "build": "생존", "weight": 8.0, "glyph": "흡",
-		"mods": [[&"lifesteal", 0.003, 0.0045, 0.0065]], "lines": ["준 피해의 {0}%만큼 체력 회복", LEECH_LINE]},
+		"mods": [[&"lifesteal", 0.003, 0.004, 0.006]], "lines": ["준 피해의 {0}%만큼 체력 회복", LEECH_LINE]},
 	{"id": &"leech_skill", "name": "스킬 흡혈", "group": "방", "build": "스킬", "weight": 7.0, "glyph": "술", "needs": "skill",
-		"mods": [[&"fx_leech_skill", 0.01, 0.014, 0.02]], "lines": ["스킬로 준 피해의 {0}%만큼 체력 회복", LEECH_LINE], "perk": &"leech_skill"},
+		"mods": [[&"fx_leech_skill", 0.009, 0.012, 0.017]], "lines": ["스킬로 준 피해의 {0}%만큼 체력 회복", LEECH_LINE], "perk": &"leech_skill"},
 	{"id": &"leech_low", "name": "위급할 때 흡혈", "group": "방", "build": "생존", "weight": 7.0, "glyph": "위",
 		"mods": [[&"fx_leech_low", 0.01, 0.015, 0.022]], "lines": ["체력이 절반 아래면 준 피해의 {0}%만큼 회복", LEECH_LINE], "perk": &"leech_low"},
 	# --- where the hero stands ---
-	{"id": &"near", "name": "바짝 붙기", "group": "공", "build": "", "weight": 8.0, "glyph": "붙", "needs": "close",
+	{"id": &"near", "name": "바짝 붙기", "group": "공", "build": "", "weight": 8.0, "glyph": "붙", "within": 150.0,
 		"mods": [[&"fx_near", 0.15, 0.22, 0.32]], "lines": ["바로 앞의 적에게 피해 +{0}%"], "perk": &"near"},
 	{"id": &"far", "name": "거리 두기", "group": "공", "build": "", "weight": 8.0, "glyph": "멀",
 		"mods": [[&"fx_far", 0.16, 0.24, 0.34]], "lines": ["멀리 떨어진 적에게 피해 +{0}%"], "perk": &"far"},
@@ -107,7 +108,7 @@ const CARDS: Array[Dictionary] = [
 	{"id": &"halt", "name": "달리다 멈추기", "group": "공", "build": "기동", "weight": 8.0, "glyph": "멈",
 		"mods": [[&"fx_halt", 0.17, 0.24, 0.35]], "lines": ["1초 달리다 멈추면 2초 동안 피해 +{0}%"], "perk": &"halt"},
 	{"id": &"revenge", "name": "되갚기", "group": "공", "build": "생존", "weight": 8.0, "glyph": "갚",
-		"mods": [[&"fx_revenge", 0.24, 0.34, 0.50]], "lines": ["맞은 뒤 4초 동안 피해 +{0}%"], "perk": &"revenge"},
+		"mods": [[&"fx_revenge", 0.28, 0.40, 0.58]], "lines": ["맞은 뒤 6초 동안 피해 +{0}%"], "perk": &"revenge"},
 	# --- what hits him ---
 	{"id": &"shell", "name": "시작 보호막", "group": "방", "build": "생존", "weight": 8.0, "glyph": "막",
 		"mods": [[&"fx_shell", 0.04, 0.06, 0.09]], "lines": ["스테이지 시작 때 체력의 {0}%만큼 보호막"], "perk": &"shell"},
@@ -133,7 +134,7 @@ const CARDS: Array[Dictionary] = [
 		"mods": [[&"fx_prompt", 2.0, 3.0, 4.0]], "units": ["n"], "lines": ["스킬이 준비되고 1초 안에 쓰면 쿨타임 -{0}초"], "perk": &"prompt"},
 	# --- playthings: one sees them on the floor (PerksToys) ---
 	{"id": &"slip", "name": "바나나 껍질", "group": "유", "build": "기동", "weight": 12.0, "glyph": "바",
-		"mods": [[&"fx_slip", 0.25, 0.333333, 0.40]], "units": ["every"], "lines": ["달리면 {0}초마다 껍질을 흘린다. 밟은 적은 넘어져 피해 150%, 옆 적도 넘어진다"], "perk": &"slip"},
+		"mods": [[&"fx_slip", 0.333333, 0.416667, 0.555556]], "units": ["every"], "lines": ["달리면 {0}초마다 껍질을 흘린다. 밟은 적은 넘어져 피해 300%, 옆 적도 넘어진다"], "perk": &"slip"},
 	{"id": &"splash", "name": "물풍선", "group": "공", "build": "스킬", "weight": 12.0, "glyph": "물", "needs": "skill",
 		"mods": [[&"fx_splash", 1.3, 1.9, 2.8]], "lines": ["스킬을 쓰면 물풍선도 던진다. 피해 {0}%, 젖은 적은 2초 느려진다"], "perk": &"splash"},
 	{"id": &"snow", "name": "눈덩이", "group": "공", "build": "기동", "weight": 12.0, "glyph": "눈",
@@ -145,11 +146,11 @@ const CARDS: Array[Dictionary] = [
 	{"id": &"scare", "name": "허수아비", "group": "방", "build": "스킬", "weight": 12.0, "glyph": "허", "needs": "skill",
 		"mods": [[&"fx_scare", 1.6, 2.0, 2.5]], "units": ["n"], "lines": ["스킬을 쓴 자리에 {0}초 동안 허수아비가 서서 적을 속인다"], "perk": &"scare"},
 	{"id": &"plane", "name": "종이비행기", "group": "공", "build": "특성", "weight": 12.0, "glyph": "종",
-		"mods": [[&"fx_plane", 0.142857, 0.166667, 0.20]], "units": ["every"], "lines": ["{0}초마다 종이비행기가 가장 먼 적에게 피해 450%"], "perk": &"plane"},
+		"mods": [[&"fx_plane", 0.142857, 0.166667, 0.20]], "units": ["every"], "lines": ["{0}초마다 종이비행기가 가장 먼 적에게 피해 650%"], "perk": &"plane"},
 	{"id": &"close", "name": "아슬아슬", "group": "유", "build": "스킬", "weight": 12.0, "glyph": "아", "needs": "skill",
 		"mods": [[&"fx_close", 1.0, 1.5, 2.2]], "units": ["n"], "lines": ["공격을 아슬아슬하게 피하면 스킬 쿨타임 -{0}초"], "perk": &"close"},
 	{"id": &"balloon", "name": "풍선", "group": "방", "build": "생존", "weight": 12.0, "glyph": "풍",
-		"mods": [[&"fx_balloon", 0.25, 0.35, 0.50]], "lines": ["스테이지마다 처음 맞을 때 풍선이 대신 터져 피해 -{0}%, 가까운 적은 밀려난다"], "perk": &"balloon"},
+		"mods": [[&"fx_balloon", 0.18, 0.25, 0.36]], "lines": ["스테이지마다 처음 맞을 때 풍선이 대신 터져 피해 -{0}%, 가까운 적은 밀려난다"], "perk": &"balloon"},
 	{"id": &"spring", "name": "용수철 신발", "group": "유", "build": "기동", "weight": 12.0, "glyph": "용",
 		"mods": [[&"fx_spring", 0.26, 0.36, 0.50]], "lines": ["벽으로 달려가면 튕겨 난다. 내려선 뒤 1초까지 이동 속도 +{0}%, 받는 피해도 그만큼 감소"], "perk": &"spring"},
 	{"id": &"star", "name": "별 줍기", "group": "공", "build": "", "weight": 12.0, "glyph": "별",
@@ -164,7 +165,7 @@ const CARDS: Array[Dictionary] = [
 	{"id": &"ouch", "name": "엄살", "group": "방", "build": "생존", "weight": 12.0, "glyph": "엄",
 		"mods": [[&"fx_ouch", 1.6, 2.2, 3.0]], "units": ["n"], "lines": ["맞으면 엄살을 부린다. 가까운 적이 {0}초 동안 멍하니 쳐다본다 (5초마다)"], "perk": &"ouch"},
 	{"id": &"three", "name": "하나 둘 셋", "group": "공", "build": "스킬", "weight": 6.0, "glyph": "셋", "needs": "skill",
-		"mods": [[&"fx_three", 1.1, 1.6, 2.3]], "lines": ["세 번째 스킬마다 피해 +{0}%"], "perk": &"three"},
+		"mods": [[&"fx_three", 1.6, 2.3, 3.3]], "lines": ["세 번째 스킬마다 피해 +{0}%"], "perk": &"three"},
 ]
 
 const OWNER := &"perk"
@@ -182,7 +183,7 @@ const FIFTH := 5
 const STREAK_HITS := 30
 const AFTER_TIME := 3.0
 const COVER_TIME := 3.0
-const REVENGE_TIME := 4.0
+const REVENGE_TIME := 6.0
 const MARK_TIME := 3.0
 const LONG_STEP := 5.0              # seconds of the round per step
 const LONG_MAX := 5
@@ -202,7 +203,6 @@ const PROMPT_TIME := 1.0
 const PROC_SHARE := 0.04            # share of his damage that must come from procs for a "proc" card
 const TIMEOUT_AT := 0.30             # share of his health: a blow that leaves him less than this
 const HUSH_GAP := 4.0               # s from one to the next, however fast his skills come back
-const CLOSE := 240.0                # px: a job that starts its basic attack from further away never has them round him
 const CUE_GAP := 0.6                # seconds between two cues, whichever rules they belong to
 const M_MARK := &"perk_mark"        # enemy meta: marked by the trait until this world time
 
@@ -220,14 +220,14 @@ static func current(id: StringName) -> StringName:
 
 ## May this card be dealt to this hero now? (`c`: an ordinary card or a prism)
 static func allowed(c: Dictionary, p: Player) -> bool:
+	if p.job != null and p.job.engage() > float(c.get("within", INF)):
+		return false
 	match String(c.get("needs", "")):
 		"skill":
 			return p.job != null and p.job.skill_label != ""
 		"proc":
 			var st := Growth.attach(p)
 			return st.total <= 0.0 or st.proc >= st.total * PROC_SHARE
-		"close":
-			return p.job == null or p.job.engage() <= CLOSE
 	return true
 
 

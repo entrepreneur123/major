@@ -60,7 +60,7 @@ const DUCK_GAP := 30.0              # ... and every other one this far behind th
 const DUCK_HATCH := 0.8             # seconds an egg takes
 const DUCK_REACH := 150.0           # somebody this near to its place in the line is worth the run
 const DUCK_RUN := 440.0             # px/s
-const DUCK_MULT := 0.9
+const DUCK_MULT := 1.1
 const DUCK_EVERY := 1.2             # seconds between two pecks of one duckling
 const DUCK_FLEE := 1.1              # seconds until the one that ran away is gone
 const DUCK_TRAIL := 64              # points of his way they follow, one every 6 px
@@ -94,7 +94,7 @@ const STONE_SINK := 0.16
 const STONE_FLY := 0.52             # seconds from the floor onto a head
 const STONE_NEXT := 0.09            # ... one after the other
 const STONE_HIGH := 250.0
-const STONE_MULT := 4.5
+const STONE_MULT := 6.0
 const STONE_BLAST := 50.0           # x area
 const STONE_STUN := 0.5
 

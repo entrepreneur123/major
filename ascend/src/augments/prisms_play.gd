@@ -9,7 +9,7 @@ const HOLD := Prisms.HOLD
 # 폭탄 돌리기
 const BOMB_REST := 3.0              # seconds from one blast to the next bomb
 const BOMB_FUSE := 3.0
-const BOMB_MULT := 7.0
+const BOMB_MULT := 8.0
 const BOMB_R := 110.0               # × area
 const BOMB_GROW := 0.5              # every hand it goes through adds this share of the first blast ...
 const BOMB_HANDS := 4               # ... this many times
@@ -32,7 +32,7 @@ const BOOM_MAX := 5                 # ... this many times
 const BOOM_AGAIN := 0.12
 const BOOM_MISS := 2.5
 # 주사위
-const DICE_EVERY := 5
+const DICE_EVERY := 4
 const DICE_SHARE := 1.0
 const DICE_ROLL := 0.3              # it tumbles this long
 const DICE_GAP := 0.07
@@ -48,7 +48,7 @@ const PIGGY_LAND := 0.3
 const PIGGY_BACK := 0.7             # seconds until the next one trots up
 # 그대로 멈춰라
 const STATUES_TIME := 1.5
-const STATUES_DMG := 0.45
+const STATUES_DMG := 0.50
 const STATUES_GAP := 4.0            # seconds between two of them, however quick the skills are
 const M_STATUE := &"prism_statue"   # enemy meta: it stands still until this world time
 # 박치기

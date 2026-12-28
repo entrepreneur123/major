@@ -325,8 +325,8 @@ func _t_swordwave() -> void:
 	_ck("two swings: no wave", _n("tag", &"prism_swordwave"), 0)
 	_blow([a])
 	_go(1.2)
-	_ck("the third: wave damage in ATK", _sum("tag", &"prism_swordwave", a) / p.atk(), 2.0)
-	_ck("it goes through to 500", _sum("tag", &"prism_swordwave", far) / p.atk(), 2.0)
+	_ck("the third: wave damage in ATK", _sum("tag", &"prism_swordwave", a) / p.atk(), 2.4)
+	_ck("it goes through to 500", _sum("tag", &"prism_swordwave", far) / p.atk(), 2.4)
 	_ck("and not to 640", _n("tag", &"prism_swordwave", out), 0)
 	_new(["prism:swordwave"] as Array[String])
 	p.stats.base[&"area"] = 1.3
@@ -432,7 +432,7 @@ func _t_flash() -> void:
 	e = _foe(Vector2(30, -60))
 	_walk(Vector2.UP, 158.0)              # (who starts heavily — the cook, the batter — runs only after the first steps)
 	_go(0.4)
-	_ck("158 px: the cut in ATK", _sum("tag", &"prism_flash", e) / p.atk(), 3.4)
+	_ck("158 px: the cut in ATK", _sum("tag", &"prism_flash", e) / p.atk(), 4.4)
 	# to and fro beside him: the next cuts come as soon as they may
 	p.input_locked = false
 	G.cheat_invincible = true
@@ -646,7 +646,7 @@ func _t_ram() -> void:
 	_ck("not touched: not hurt", _n("tag", &"prism_ram"), 0)
 	_homes[far] = p.position + Vector2(20, 0)
 	_go(0.3)
-	_ck("run over: in ATK", _sum("tag", &"prism_ram", far) / p.atk(), PrismsSafe.RAM_MULT)
+	_ck("run over: in ATK", _sum("tag", &"prism_ram", far) / p.atk(), 3.0)
 	_go(0.3)
 	_ck("again after 0.5 s", _n("tag", &"prism_ram", far), 2)
 	_homes[far] = p.position + Vector2(0, -100)
@@ -729,9 +729,9 @@ func _t_retaliate() -> void:
 	_with()
 	var a := _foe(Vector2(0, -120))
 	var b := _foe(Vector2(0, -260))
-	_ck("damage taken", _hurt(0.1) / base, 0.80)
+	_ck("damage taken", _hurt(0.1) / base, 0.70)
 	_go(2 * DT)
-	_ck("blow in ATK", _sum("tag", &"prism_retaliate", a) / p.atk(), 6.0)
+	_ck("blow in ATK", _sum("tag", &"prism_retaliate", a) / p.atk(), 8.0)
 	_ck("stun", a.stun_t, 0.6, 0.05)
 	_ck("260 away: none", _n("tag", &"prism_retaliate", b), 0)
 	_go(1.0)
@@ -1147,8 +1147,8 @@ func _t_bomb() -> void:
 	_go(2.6)
 	_ck("2.7 s later: not yet, and still one", _n("tag", &"prism_bomb") + _count(&"bomb"), 1)
 	_go(0.6)
-	_ck("3 s: the blast in ATK", _sum("tag", &"prism_bomb", a) / p.atk(), 7.0)
-	_ck("and on the one beside him", _sum("tag", &"prism_bomb", b) / p.atk(), 7.0)
+	_ck("3 s: the blast in ATK", _sum("tag", &"prism_bomb", a) / p.atk(), 8.0)
+	_ck("and on the one beside him", _sum("tag", &"prism_bomb", b) / p.atk(), 8.0)
 	_ck("240 away: none", _n("tag", &"prism_bomb", c), 0)
 	_go(2.4)
 	_blow([a])
@@ -1185,7 +1185,7 @@ func _t_bomb() -> void:
 	_go(0.4)
 	_ck("its bearer falls: it goes on", _count(&"bomb"), 1)
 	_go(2.6)
-	_ck("one hand on: the blast in ATK", _sum("tag", &"prism_bomb", b) / p.atk(), 10.5)
+	_ck("one hand on: the blast in ATK", _sum("tag", &"prism_bomb", b) / p.atk(), 12.0)
 	_with()
 	var row: Array[Enemy] = []
 	for i in 7:
@@ -1197,7 +1197,7 @@ func _t_bomb() -> void:
 		_blow([row[i]], 1.0, &"skill")
 		_go(0.3)
 	_go(3.2)
-	_ck("six hands on: never more than four count", _sum("tag", &"prism_bomb", row[6]) / p.atk(), 21.0)
+	_ck("six hands on: never more than four count", _sum("tag", &"prism_bomb", row[6]) / p.atk(), 24.0)
 	_with()
 	a = _foe(Vector2(0, -120), 50.0)
 	b = _foe(Vector2(0, 60))
@@ -1221,7 +1221,7 @@ func _t_bomb() -> void:
 	_ck("its bearer vanished: it waits, and does not go over", _count(&"bomb") + _n("tag", &"prism_bomb"), 1)
 	a.targetable = true
 	_go(0.1)
-	_ck("he is back: the blast in ATK", _sum("tag", &"prism_bomb", a) / p.atk(), 7.0)
+	_ck("he is back: the blast in ATK", _sum("tag", &"prism_bomb", a) / p.atk(), 8.0)
 	_ck("   once", _n("tag", &"prism_bomb", b), 1)
 	_new([])
 	a = _foe(Vector2(0, -120))
@@ -1284,7 +1284,7 @@ func _t_dice() -> void:
 	var back := 0
 	for i in 60:
 		p.cd_skill.start(60.0, 0.0)
-		for k in 4:
+		for k in 3:
 			_blow([a])
 			_go(0.05)
 		if _n("tag", &"prism_dice") > 0:
@@ -1300,8 +1300,8 @@ func _t_dice() -> void:
 			back += 1
 		log_.clear()
 	_ck("60 throws: every face comes up", seen.size(), 6)
-	_ck("   as many blows as it shows, only after the fifth", wrong, 0)
-	_ck("   each as hard as the fifth (largest error)", worst, 0.0, 0.004)
+	_ck("   as many blows as it shows, only after the fourth", wrong, 0)
+	_ck("   each as hard as the fourth (largest error)", worst, 0.0, 0.004)
 	_ck("   a six and only a six brings the skill back", back, 0)
 	print("   faces %s" % seen)
 	for i in 5:
@@ -1315,7 +1315,7 @@ func _t_dice() -> void:
 		var c := _foe(Vector2(120, -90))
 		log_.clear()
 		p.cd_skill.start(60.0, 20.0)
-		for k in 5:
+		for k in 4:
 			_blow([b])
 			_go(0.05)
 		b.hp = 0.01
@@ -1381,13 +1381,13 @@ func _t_statues() -> void:
 	_ck("the far one too", far.stun_t, 1.5, 0.05)
 	_ck("its attack is off", 1.0 if red.cancelled else 0.0, 1.0)
 	_ck("a boss: a leader's share alone, never the brute's own on top", boss.stun_t, 0.45 - 0.05, 0.03)
-	_ck("a blow on one of them", _deal(a) / base, 1.45)
-	_ck("a trait's too", _deal(a, 1.0, &"proc") / base, 1.45)
+	_ck("a blow on one of them", _deal(a) / base, 1.50)
+	_ck("a trait's too", _deal(a, 1.0, &"proc") / base, 1.50)
 	_go(0.5)
 	_ck("0.55 s: the boss is through", _deal(boss) / base, 1.0)
 	_ck("   and his meta says so", 1.0 if float(boss.get_meta(PrismsPlay.M_STATUE, 0.0)) < G.t else 0.0, 1.0)
 	_go(0.85)
-	_ck("1.4 s: still", _deal(a) / base, 1.45)
+	_ck("1.4 s: still", _deal(a) / base, 1.50)
 	_go(0.2)
 	_ck("1.6 s: over", _deal(a) / base, 1.0)
 	_go(2.2)
@@ -1716,7 +1716,7 @@ func _t_ducks() -> void:
 	var e := _foe(_duck_at() + Vector2(0, -26) - p.position)
 	log_.clear()
 	_go(14.0)
-	_ck("a peck in ATK", _sum("tag", &"prism_ducks", e) / maxf(_n("tag", &"prism_ducks", e), 1) / p.atk(), 0.9)
+	_ck("a peck in ATK", _sum("tag", &"prism_ducks", e) / maxf(_n("tag", &"prism_ducks", e), 1) / p.atk(), 1.1)
 	_ck("pecks of one in 14 s", _n("tag", &"prism_ducks", e), 11, 1.5)
 	_with()
 	_go(0.1)
