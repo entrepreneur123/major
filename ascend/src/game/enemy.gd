@@ -21,6 +21,10 @@ extends Actor
 ##   hero can still walk out of it together with everything already on the ground (World: "the law").
 ##   WAITING IS FIGHTING: an enemy that may not attack yet takes a place (surround), steps off a
 ##   friend's line of fire (spread_lane), feints (feint_step) — and says so in `intent`.
+##   WHOEVER ONLY RUNS MUST BE HIT TOO: aim with mark(wind_of(WINDUP)), not at player.position, and walk to way_in(reach), not at him.
+##   A BEGUN ATTACK IS CARRIED THROUGH: that he walks out of its reach is no reason to take it back, and what counts up towards an
+##   attack runs back down when he leaves, it does not start again from nothing (runner_check --rn=leave).
+##   A RUN CAN BE LEFT AT ANY MOMENT: name what your think() works with in keep() / take_back() (go_on, resume_check --rc=winds).
 ##   Minimum windup 0.45 s (bosses 0.55 s). Every attack must be escapable by walking.
 ##   Sequencing: after(sec, func) runs later on the world clock and is skipped if this enemy died.
 ##   Body colours: Pal.ENEMY body (tint()), Pal.LIGHT details, Pal.DANGER only for the dangerous bit.

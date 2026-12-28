@@ -100,7 +100,7 @@ const ALLOW: Array[Array] = [
 	# -- a pause (_rc_pause): only what is seen, on the clock that never stops --
 	["(hero|foe#)\\.(draw_sq|draw_at|_reach_busy|_foot_rt|_blink_frame|_blend_t|_hurt_len|_hurt_fwd|_stun_prev|_solid_until|_slide_frame|_tele|_lj|_lstate|_lsince|_lrun_seen|_lmoved_at)([.].*)?|hero\\.vars\\.(prism_pulse|prism_sfx_at)(\\..*)?|round\\.round_show\\.events.*",
 		"set when it is drawn or on the real clock", "3"],
-	["round\\.(_kill_at\\.(x|y)|round_show\\._c_\\w+)", "where the last enemy of the course before fell, and what the page of its end said: set anew when a round is won", "3"],
+	["round\\.(_kill_at\\.(x|y)|round_show\\._c_\\w+|_ghost_t)", "where the last enemy of the course before fell, what the page of its end said, and his leap home: set anew when a round is won", "3"],
 	["hero\\.job\\.(_lead_id|_sk_ents.*)|keep\\.growth\\.boss\\.\\d+", "the number of an enemy or a node, not the thing", "3"],
 	# -- it goes on from the same place, not in the same stride --
 	["(hero|foe#)\\.at\\.(x|y)|foe#\\._guard\\.(x|y)|hero\\.facing|hero\\.aim\\.(x|y)", "one who was running stands, a swing carries him no further", "12"],
@@ -147,7 +147,7 @@ const OWN: Dictionary = {
 	&"crab": "_act _big _big_v _eye _eye_v _high _lean _pose _seen _seen_at _shell _shell_v _small _small_v",
 	&"drummer": "_arm_b _arm_f _even _free _ft_n _jolt _lift_from _look_w _nod _rock _side_on _sink _stride _tramp _u0 _knee _knee_f",
 	&"eye": "_late_at",
-	&"frog": "_flew _hit_seen _hung _late_at _loll",
+	&"frog": "_flew _hit_seen _hung _hung_side _late_at _loll",
 	&"gnat": "_belly _drawn_t _straw",
 	&"grunt": "_dare _m _pot_a _pot_y _slip",
 	&"healer": "_dt _l_back _l_down _l_tilt _l_up _l_x _l_y _sway _step",
