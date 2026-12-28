@@ -15,14 +15,14 @@ extends Control
 ##   func back() -> bool        Android back / Esc; return true when handled
 ##
 ## Redraw policy: a screen redraws only while something moves — until `anim_until`, while a button
-## animates, or while `live` is true (a screen with an idling figure). Call touch_anim(sec) /
+## animates, or while `live` is true (a screen with an idling figure: as often as Ui.stale says). Call touch_anim(sec) /
 ## queue_redraw() when state changes.
 
 var ui: Ui
 var t: float = 0.0                      # real seconds since it opened
 var lock_until: float = 0.0             # touches that start before t reaches this are ignored
 var anim_until: float = 0.4             # keep redrawing at least until t reaches this
-var live: bool = false                  # true = redraw every frame
+var live: bool = false                  # true = a figure breathes on it
 var stirs: bool = false                 # a figure moves on it, on a layer of its own (a frame that takes long would be seen)
 var runs: bool = false                  # something moves fast on it: never drawn at 30 a second (Ui._process)
 var veil: float = 1.0                   # opacity of the white wash (screens animate it when they leave)
@@ -31,6 +31,7 @@ var over: UiScreen = null               # a sheet lying over this screen (PickDe
 
 var _down_btn: UiKit.Btn = null
 var _down_index: int = -1
+var _age: float = 0.0                   # s since the last picture of a live screen
 
 
 func _init() -> void:
@@ -52,13 +53,15 @@ func opened() -> void:
 
 func tick(dt: float) -> void:
 	t += dt
-	var moving := live or t <= anim_until + dt
+	_age += dt
+	var moving := t <= anim_until + dt or (live and ui.stale(_age))
 	for b in buttons:
 		if b.tick(dt):
 			moving = true
 	if moving or Brush.missed:
 		if over == null:
 			Brush.missed = false             # (else the sheet over it, whose turn is next, has to hear of it too)
+		_age = 0.0
 		queue_redraw()
 
 

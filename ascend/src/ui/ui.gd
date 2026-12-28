@@ -537,6 +537,9 @@ var _then: Callable = Callable()       # what a tap on the home page asked for: 
 var _pages: Array[Resource] = []       # the page scripts that were read ahead: held, so that they stay read
 var _books: int = 0                    # ... and how many lands' stages
 var _stir_at: float = 0.0              # G.rt of the last touch
+const ALONE := 6.0                     # seconds after it nobody plays with the page any more ...
+const STEP := 1.0 / 15.0               # ... and between two pictures of a figure that only breathes (stale)
+const STEP_SAVER := 1.0 / 10.0
 var _away: bool = false                # the app is not in front (a call, the notification shade)
 
 
@@ -561,9 +564,13 @@ func _read_home() -> bool:
 	return _rests
 
 
-## Seconds since the last touch.
-func untouched() -> float:
-	return G.rt - _stir_at
+## Must a figure that only breathes be drawn again, `age` seconds after its last picture? Each is a picture of the whole screen, for
+## as long as the phone lies there with this page on it. So: every frame while there was a finger on it a moment ago; once it is left
+## alone, STEP seconds pass between two (절전: from the start, and then STEP_SAVER).
+func stale(age: float) -> bool:
+	var alone := G.rt - _stir_at > ALONE
+	var step := (STEP_SAVER if alone else STEP) if Save.saver else STEP if alone else 0.0
+	return age >= step - 0.01            # (a frame comes a little early or late)
 
 
 ## Something is being read on the home page: the figure on it stands still.

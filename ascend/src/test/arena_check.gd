@@ -15,7 +15,7 @@ extends Node
 ##   home     what a tap, a swipe and the back key do; a land that is closed cannot be started; the hero wears the job that is chosen
 ##   rest     the page and the place are not drawn while only the hero moves; how often he is: every frame after a touch and in a gesture, less
 ##            once he is left alone, less still with 절전, never under a sheet; he rests while scripts are read; the world behind stands;
-##            one scene is held, also over a visit to another page, and none in a fight
+##            one scene is held, also over a visit to another page, and none in a fight; the figure of the result has the same rhythm
 ##   --ac-only=LIST
 
 const DARK := 0.08
@@ -411,10 +411,9 @@ func _go() -> void:
 			return
 
 
-## `sec` seconds of the page: [the frames in which he makes a gesture (or comes out of one), how many of them drew him, the frames in
+## `sec` seconds of the figure `h`: [the frames in which he makes a gesture (or comes out of one), how many of them drew him, the frames in
 ## which he only breathes, how many drew him, and how often a second that is].
-func _drawn(p: UiScreen, sec: float, touched: bool) -> Array:
-	var h: HomeHero = p._hero
+func _drawn(h: CanvasItem, sec: float, touched: bool) -> Array:
 	var f := [0, 0]
 	var n := [0, 0]
 	var busy := [0]
@@ -423,9 +422,10 @@ func _drawn(p: UiScreen, sec: float, touched: bool) -> Array:
 	var calm := 0.0
 	while sec > 0.0:
 		G.ui._stir_at = G.rt if touched else -99.0
-		busy[0] = 0 if not h.act.is_empty() or h._blend < HomeHero.INTO else 1
+		busy[0] = 0 if h is HomeHero and (not h.act.is_empty() or h._blend < HomeHero.INTO) else 1
+		var rt := G.rt
 		await get_tree().process_frame
-		var dt := h.get_process_delta_time()
+		var dt := h.get_process_delta_time() if h is HomeHero else G.rt - rt      # (with --fixed the pages have a clock of their own)
 		f[busy[0]] += 1
 		calm += dt * busy[0]
 		sec -= dt
@@ -448,27 +448,27 @@ func _rest() -> void:
 	for i in 2:
 		on[i].draw.connect(func() -> void: n[i] += 1)
 	var at := G.t
-	var d := await _drawn(p, 5.0, true)
+	var d := await _drawn(p._hero, 5.0, true)
 	_yes("touched a moment ago: he is drawn every frame (%s)" % [d], absi(d[0] - d[1]) <= 2 and absi(d[2] - d[3]) <= 2 and d[2] > 60)
-	d = await _drawn(p, 20.0, false)
+	d = await _drawn(p._hero, 20.0, false)
 	_yes("left alone: every frame of a gesture, some 15 times a second while he only breathes (%s)" % [d], d[0] > 20 and absi(d[0] - d[1]) <= 6 and d[4] > 12.0 and d[4] < 18.0)
 	Save.saver = true
-	d = await _drawn(p, 12.0, false)
+	d = await _drawn(p._hero, 12.0, false)
 	Save.saver = false
 	_yes("... some 10 times with 절전 (%s)" % [d], d[2] > 60 and d[4] > 8.0 and d[4] < 11.5)
 	_yes("... in all that time the page is drawn %d times, the place %d, and the world behind stands" % n, n[0] == 0 and n[1] == 0 and G.t == at and G.world.paused)
 	p._enter(&"settings")
 	await _frames(40)
-	d = await _drawn(p, 2.0, true)
+	d = await _drawn(p._hero, 2.0, true)
 	_yes("under 설정 he is not drawn (%s)" % [d], d[1] + d[3] == 0)
 	AppInfo.open(G.ui, p)
 	await _frames(40)
-	d = await _drawn(p, 2.0, true)
+	d = await _drawn(p._hero, 2.0, true)
 	_yes("... nor under 앱 정보 (%s)" % [d], d[1] + d[3] == 0)
 	p.over.close()
 	p._enter(&"home")
 	await _frames(4)
-	d = await _drawn(p, 2.0, true)
+	d = await _drawn(p._hero, 2.0, true)
 	_yes("... and goes on when they are closed (%s)" % [d], d[1] + d[3] >= d[0] + d[2] - 2)
 	# away to another page and back: the same picture, not read again; a fight has none of it
 	var tex: Texture2D = p._scene._pic.tex
@@ -498,4 +498,14 @@ func _rest() -> void:
 	G.ui.start_game(1, 0, 1)
 	await _frames(3)
 	_yes("a fight: no scene is held", G.dir.phase != Director.Phase.IDLE and Arena._last == null and not ResourceLoader.has_cached(Arena.HOME % 1))
+	G.dir._show_result()
+	await _frames(60)
+	d = await _drawn(G.ui.screen._fig, 2.0, true)
+	_yes("the result of a run: his figure moves (%s)" % [d], d[2] > 20 and absi(d[2] - d[3]) <= 2)
+	d = await _drawn(G.ui.screen._fig, 6.0, false)
+	_yes("... and is drawn some 15 times a second when it is left lying there (%s)" % [d], d[2] > 60 and d[4] > 12.0 and d[4] < 18.0)
+	G.ui.open_awaken(JobDB.create(&"knight"), func() -> void: pass)
+	await _frames(90)
+	d = await _drawn(G.ui.screen, 6.0, false)
+	_yes("... so is the page that awakens him (%s)" % [d], d[2] > 60 and d[4] > 12.0 and d[4] < 18.0)
 	G.ui.go_title()

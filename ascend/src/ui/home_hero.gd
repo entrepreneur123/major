@@ -6,10 +6,7 @@ extends Control
 ## A layer of its own: only it is drawn again when he moves. While scripts are read he rests (Ui.reading): a figure that jerks would
 ## show every one of them.
 ##
-## HOW OFTEN. Every picture of him is one of the whole screen, for as long as the phone lies there with this page on it. So he is drawn
-## as often as he is looked at: 30 times a second (Ui._process) while there was a finger on the page a moment ago and whenever he makes a
-## gesture; once he is left alone and only breathes, STEP seconds pass between two pictures (절전: from the start, and then STEP_SAVER);
-## not at all when something lies over the page.
+## HOW OFTEN: in every frame of a gesture; while he only breathes as often as Ui.stale says; not at all when something lies over the page.
 ##
 ## The gestures are the game's own, without what they do to a fight: no player is there, so their "events" (sounds, dust, a card
 ## thrown) and "on_start" are left out. An opening that is nothing without them is not made here (NO_OPEN).
@@ -18,9 +15,6 @@ const FIRST := 1.2                   # seconds until he takes his place: by then
 const READY := 0.3                   # ... and he does so when that is done, not in the middle of it
 const EVERY := Vector2(6.5, 10.5)    # ... and between two gestures
 const INTO := 0.12                   # from what he was doing into the gesture and out of it
-const STEP := 1.0 / 15.0             # s between two pictures of him when he only breathes and nobody has touched the page for a while ...
-const STEP_SAVER := 1.0 / 10.0       # ... in 절전
-const ALONE := 6.0                   # s after the last touch: "a while"
 const HALO := 5.0                    # the white edge that keeps him off the place he stands in, px at scale 1
 const NO_OPEN: Array[StringName] = [&"chain"]     # (his weight goes round his head by itself then, and only a real player has one that does)
 
@@ -97,21 +91,11 @@ func _process(delta: float) -> void:
 			_next = maxf(_next, _t + READY)
 		return
 	_due += delta
-	if _due < _wait() - 0.01:            # (a frame comes a little early or late)
+	if act.is_empty() and _blend >= INTO and not G.ui.stale(_due):
 		return
 	step(_due)
 	_due = 0.0
 	queue_redraw()
-
-
-## How long the picture of him that is on the screen will do.
-func _wait() -> float:
-	if not act.is_empty() or _blend < INTO:
-		return 0.0
-	var alone: bool = G.ui.untouched() > ALONE
-	if Save.saver:
-		return STEP_SAVER if alone else STEP
-	return STEP if alone else 0.0
 
 
 func step(dt: float) -> void:
