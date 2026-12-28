@@ -64,7 +64,7 @@ curl https://ascend-api.gridclash.workers.dev/health
 | 주소 | 받는 것 | 주는 것 |
 | --- | --- | --- |
 | `POST /v1/guest` | | 201 `id, token, login, name, name_next` |
-| `POST /v1/link` · 토큰 | `login, password` | `login, recovery` (복구 코드는 이때 한 번만) |
+| `POST /v1/link` · 토큰 | `login, password` | `login, recovery` (복구 코드는 이때 한 번만). 이미 가진 ID와 그 비밀번호로 다시 보내면 새 복구 코드 |
 | `POST /v1/login` | `login, password` | `id, token, login, name, name_next` |
 | `POST /v1/recover` | `login, code, password` | 로그인과 같고 새 `recovery`. 다른 휴대폰은 모두 로그아웃된다 |
 | `POST /v1/logout` · 토큰 | | `ok` |

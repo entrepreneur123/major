@@ -12,6 +12,7 @@ var frames: int = 1                          # how long an answer takes
 var before_put := Callable()                 # called once, just before a save is written: another phone is quicker
 var board: Array = []                        # the rows of the ranking (rank)
 var around: Array = []
+var own: Dictionary = {}                     # ... and his own
 var _n: int = 0
 
 
@@ -74,16 +75,21 @@ func _answer(method: String, path: String, body: String, token: String) -> Array
 						return _enter(x, {"recovery": x.code})
 			return [403, {"error": "wrong"}]
 		"GET /v1/rank":
-			return [200, {"rows": board, "around": around, "me": around.filter(func(r: Dictionary) -> bool: return r.me).pop_front()}]
+			return [200, {"rows": board, "around": around, "me": null if own.is_empty() else own}]
 	if a.is_empty():
 		return [401, {"error": "no_account"}]
 	match what:
+		"GET /v1/account":
+			return [200, {"id": a.id, "login": a.login, "name": a.name, "name_next": 0}]
 		"POST /v1/link":
-			if a.login != "":
+			if a.login != "" and a.login.to_lower() != String(b.login).to_lower():
 				return [409, {"error": "linked"}]
+			if a.login != "" and a.pw != b.password:
+				return [403, {"error": "wrong"}]
 			for id: String in accts:
-				if accts[id].login.to_lower() == String(b.login).to_lower():
+				if id != a.id and accts[id].login.to_lower() == String(b.login).to_lower():
 					return [409, {"error": "taken"}]
+			_n += 1
 			a.login = b.login
 			a.pw = b.password
 			a.code = "ABCD-EFGH-JKMN-PQRS-%04d" % _n
@@ -95,6 +101,9 @@ func _answer(method: String, path: String, body: String, token: String) -> Array
 			accts.erase(a.id)
 			return [200, {"ok": true}]
 		"PUT /v1/name":
+			for id: String in accts:
+				if id != a.id and accts[id].name == b.name:
+					return [409, {"error": "name_taken"}]
 			a.name = b.name
 			return [200, {"login": a.login, "name": a.name, "name_next": _now() + 604800.0}]
 		"GET /v1/save":

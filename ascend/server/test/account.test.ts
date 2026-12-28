@@ -66,6 +66,16 @@ describe("ID and password", () => {
 		await p.link("firstid");
 		expect((await p.ask("POST", "/v1/link", { login: "secondid", password: "correct horse" })).d.error).toBe("linked");
 	});
+	it("with his own ID and password again he gets a new recovery code, and the old one is worth nothing", async () => {
+		const p = await phone();
+		const code = await p.link("lostanswer");
+		expect((await p.ask("POST", "/v1/link", { login: "lostanswer", password: "not that one" })).d.error).toBe("wrong");
+		const r = await p.ask("POST", "/v1/link", { login: "LostAnswer", password: "correct horse" });
+		expect([r.status, r.d.login]).toEqual([200, "lostanswer"]);
+		const q = new Phone();
+		expect((await q.ask("POST", "/v1/recover", { login: "lostanswer", code, password: "a new password" })).d.error).toBe("wrong");
+		expect((await q.ask("POST", "/v1/recover", { login: "lostanswer", code: r.d.recovery, password: "a new password" })).status).toBe(200);
+	});
 	it("asks for a proper ID and password", async () => {
 		const p = await phone();
 		const fault = async (login: unknown, password: unknown) => (await p.ask("POST", "/v1/link", { login, password })).d.error;

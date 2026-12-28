@@ -396,7 +396,8 @@ func sync_now(done: Callable) -> void:
 	_tell(done, {"ok": ok, "error": "" if ok else "out" if out else "old" if old else "server" if online else "offline"})
 
 
-## The account gets an ID and a password. → "recovery": the code, said this once and never again.
+## The account gets an ID and a password. → "recovery": the code, said this once and never again. (With the ID it has already and its
+## password: a new code. Also what helps when the first answer was lost on its way.)
 func make_id(name: String, password: String, done: Callable) -> void:
 	await _mine()
 	var r := {"code": 0, "d": {}}
@@ -406,6 +407,11 @@ func make_id(name: String, password: String, done: Callable) -> void:
 			_named(r.d)
 			_store()
 			_want(0.5)
+		elif r.d.get("error") == "linked":
+			var a := await _ask("GET", "/v1/account", "", _token)       # (it has one this phone has not heard of)
+			if int(a.code) == 200:
+				_named(a.d)
+				_store()
 		else:
 			_refused(r)
 	_free_again()
@@ -447,12 +453,19 @@ func _enter(path: String, body: Dictionary, done: Callable) -> void:
 			elif Cloud.blank(theirs):
 				res.ok = await _settle(&"phone")
 				res["error"] = "offline"
-			else:
+			elif done.is_valid():
 				asking = true
 				res["choose"] = {"phone": Cloud.summary(mine), "account": Cloud.summary(theirs)}
+			else:
+				_drop_next()                # (he has left the page: nobody is there to be asked)
 	res.erase("token")                      # (no business of a page's)
 	_free_again()
 	_tell(done, res)
+
+
+## Whose account it is that he is asked about (`asking`).
+func asked_login() -> String:
+	return String(_next.get("login", ""))
 
 
 ## Which progress stays: &"phone" (the account's is replaced), &"account" (this phone's is), &"" (he does not want to log in after all).

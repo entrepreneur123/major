@@ -551,10 +551,15 @@ func _login() -> void:
 	_say("login", "a wrong password", [false, "wrong", guest], [r.ok, r.error, Net.id])
 	r = await _call(func(done: Callable) -> void: Net.log_in(id, "a good password", done))
 	_yes("login", "he is asked which one stays", r.ok and r.has("choose") and Net.asking)
+	_say("login", "... for the account he has logged in to", id, Net.asked_login())
+	_yes("login", "the page hears no token", not r.has("token"))
 	_say("login", "... and sees both", [9000, 33, coins], [r.choose.phone.coins, r.choose.phone.stage, r.choose.account.coins] if r.has("choose") else [])
 	_say("login", "nothing has happened yet", [guest, 9000], [Net.id, Acct.coins()])
 	r = await _call(func(done: Callable) -> void: Net.choose(&"", done))
 	_yes("login", "he changes his mind: he is the guest he was", r.ok and Net.id == guest and Acct.coins() == 9000 and not Net.asking and await _sync())
+	# the page has gone before the question comes: nobody is there to be asked, so nothing happens
+	await Net.log_in(id, "a good password", Callable())
+	_yes("login", "without a page nothing is decided", not Net.asking and Net.asked_login() == "" and Net.id == guest and Acct.coins() == 9000)
 	# ... he keeps the account's
 	await _call(func(done: Callable) -> void: Net.log_in(id, "a good password", done))
 	r = await _call(func(done: Callable) -> void: Net.choose(&"account", done))
@@ -601,9 +606,20 @@ func _kicked() -> void:
 	# an ID whose password was changed elsewhere
 	var id := _name()
 	var r := await _call(func(done: Callable) -> void: Net.make_id(id, "a good password", done))
-	var code := String(r.get("recovery", ""))
+	var first := String(r.get("recovery", ""))
 	await _sync()
+	# the same ID once more: a new code, the old one no longer counts; another ID: no, and the phone learns the one it has
+	r = await _call(func(done: Callable) -> void: Net.make_id(id, "not the password", done))
+	_say("kicked", "a new code needs the password", [false, "wrong"], [r.ok, r.error])
+	r = await _call(func(done: Callable) -> void: Net.make_id(id, "a good password", done))
+	var code := String(r.get("recovery", ""))
+	_yes("kicked", "a new code for the same ID", r.ok and code.length() == 24 and code != first)
+	Net.login = ""
+	r = await _call(func(done: Callable) -> void: Net.make_id(_name(), "a good password", done))
+	_say("kicked", "a second ID there is not", [false, "linked", id], [r.ok, r.error, Net.login])
 	_use("L")
+	r = await _call(func(done: Callable) -> void: Net.recover(id, first, "another password", done))
+	_say("kicked", "the old code", [false, "wrong"], [r.ok, r.error])
 	r = await _call(func(done: Callable) -> void: Net.recover(id, "0000-0000-0000-0000-0000", "another password", done))
 	_say("kicked", "a wrong code", [false, "wrong"], [r.ok, r.error])
 	r = await _call(func(done: Callable) -> void: Net.recover(id, code, "another password", done))

@@ -98,8 +98,16 @@ export async function link(req: Request, env: Env, w: Who): Promise<Response> {
 	const b = await body(req);
 	const shown = word(b, "login", LOGIN);
 	const pw = password(b);
-	if (w.login) throw new Refused(409, "linked");
 	const login = shown.toLowerCase();
+	if (w.login) {
+		// He has that ID already and knows its password: a new recovery code (the answer with the first one was lost on its way, or
+		// he has lost it himself).
+		if (login !== w.login) throw new Refused(409, "linked");
+		await verify(req, env, login, pw);
+		const code = newCode();
+		await env.DB.prepare("UPDATE accounts SET recover = ? WHERE id = ?").bind(await hashCode(code), w.id).run();
+		return answer({ login: w.shown, recovery: code });
+	}
 	if (pw.toLowerCase() === login) throw new Refused(400, "weak_password");
 	// (looked up first, so that a taken ID costs no hashing; the index has the last word)
 	if (await env.DB.prepare("SELECT 1 FROM accounts WHERE login = ?").bind(login).first()) throw new Refused(409, "taken");
