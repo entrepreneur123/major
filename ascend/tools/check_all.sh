@@ -68,10 +68,20 @@ export -f one
   echo "motion_b --tool=motion_check --fixed --seed=1 --stage=12 --job=chain --mc-sec=7 --mc=roller,splitter,mite,hen,chick,shaman,crab,drummer,sniper"
   echo "motion_c --tool=motion_check --fixed --seed=1 --stage=12 --job=chain --mc-sec=7 --mc=thief,stalker,cactus,roly,mortar,mole,bannerman,cloud,brute"
   echo "motion_d --tool=motion_check --fixed --seed=1 --stage=12 --job=chain --mc-sec=7 --mc=squid,healer,pinwheel,bulb,sumo,train,eye,monkey,band"
+  echo "motion_e --tool=motion_check --fixed --seed=1 --stage=12 --job=chain --mc-sec=7 --mc=drum,mop,copycat,tape,porcupine,beaver,spider,fox"
+  # the enemies against somebody who only keeps moving; what stands in his way; every wind-up goes on after a break
+  R="--bot --noui --fixed --seed=1 --stage=5 --job=knight --tool=runner_check"
+  echo "runner_law $R --rn=law"
+  echo "runner_rounds $R --rn=rounds"
+  for n in 0 10 20 30 40; do echo "runner_reach_$n $R --rn=reach --rn-from=$n --rn-n=10"; echo "runner_leave_$n $R --rn=leave --rn-from=$n --rn-n=10"; done
+  echo "snag --tool=snag_check --fixed --seed=1 --stage=5 --job=chain"
+  for n in 0 10 20 30 40; do echo "save_winds_$n --tool=resume_check --fixed --seed=1 --stage=8 --job=knight --rc=winds --rc-from=$n --rc-n=10"; done
+  # what an augment is worth in real fights (luck is in it: a failure means "look at that card")
+  for b in stat prism; do echo "band_$b --tool=cards_meter --bot --botui --fixed --fast=64 --stage=5 --job=chain --cm-band=$b"; done
   echo "pets --tool=pets_check --fixed --seed=1 --stage=5 --job=tamer"
   for part in between pause old twice; do echo "save_$part --tool=resume_check --fixed --seed=1 --stage=8 --job=knight --rc=$part"; done
   for js in $(echo $OLD $NEW | tr ' ' '\n' | paste -d, - - -); do echo "save_${js%%,*} --tool=resume_check --fixed --seed=1 --stage=8 --job=knight --rc=jobs --rc-jobs=$js"; done
-  for n in 0 10 20 30; do echo "save_foes_$n --tool=resume_check --fixed --seed=1 --stage=8 --job=knight --rc=foes --rc-from=$n --rc-n=10"; done
+  for n in 0 10 20 30 40; do echo "save_foes_$n --tool=resume_check --fixed --seed=1 --stage=8 --job=knight --rc=foes --rc-from=$n --rc-n=10"; done
   T="--tool=tally_check --play --fixed --invincible --autopick=0.05 --seed=1 --stage=14 --job=knight"
   echo "save_tally $T --tc-only=names,hand,resume,strip"
   for n in 0 9 18 27 36 45; do echo "save_tally_$n $T --tc-only=runs --tc-from=$n --tc-n=9"; done
