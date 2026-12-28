@@ -1019,6 +1019,11 @@ func _sk_end(_p: Player, _interrupted: bool) -> void:
 
 # ---- 전용 증강 (job-only augments) ---------------------------------------------------------------------------------
 
+## What a small bolt carries in a form (the row in FORMS) that throws weaker ones.
+static func _share(form_row: int) -> float:
+	return float((load(String(FORMS[form_row].script)) as GDScript).get_script_constant_map()["BOLT_MULT"])
+
+
 func traits() -> Array[Dictionary]:
 	return [
 		{
@@ -1029,7 +1034,7 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"split", "name": "세 갈래 마법", "group": "공", "build": "평타", "rarity": Rarity.EPIC,
 			"desc": "세 번째 마법이 세 갈래로 나간다",
-			"detail": "작은 마법은 한 발에 공격력 %s 피해다(얼음은 40%%, 번개는 31%%). 가장 가까운 다른 적을 하나씩 노리고, 없으면 같은 적에게 간다. 평타로 친다." % [pct(B_MULT[0] * TR_SPLIT)],
+			"detail": "작은 마법은 한 발에 공격력 %s 피해다(얼음은 %s, 번개는 %s). 가장 가까운 다른 적을 하나씩 노리고, 없으면 같은 적에게 간다. 평타로 친다." % [pct(B_MULT[0] * TR_SPLIT), pct(B_MULT[0] * TR_SPLIT * _share(1)), pct(B_MULT[0] * TR_SPLIT * _share(2))],
 		},
 		{
 			"id": &"hop", "name": "이어서 맞히기", "group": "공", "build": "평타", "rarity": Rarity.RARE,

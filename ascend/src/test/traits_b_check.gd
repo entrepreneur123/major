@@ -22,6 +22,7 @@ extends Node
 const Mage := preload("res://src/jobs/mage.gd")
 const Fire := preload("res://src/jobs/mage_fire.gd")
 const Ice := preload("res://src/jobs/mage_ice.gd")
+const Bolt := preload("res://src/jobs/mage_bolt.gd")
 const Pirate := preload("res://src/jobs/pirate.gd")
 const FAR := 1.0e9
 
@@ -833,7 +834,7 @@ func _look_mage() -> void:
 # ---- 마법사 --------------------------------------------------------------------------------------------------
 
 const M_TAGS: Dictionary = {"": &"mage_blast", "fire": &"mage_fire", "ice": &"mage_ice", "bolt": &"mage_storm"}
-const M_SHARE: Dictionary = {"": 1.0, "fire": 1.0, "ice": 0.8, "bolt": 0.62}      # what a throw carries in each element
+const M_SHARE: Dictionary = {"": 1.0, "fire": 1.0, "ice": Ice.BOLT_MULT, "bolt": Bolt.BOLT_MULT}      # what a throw carries in each element
 const M_BOLTS: Array[StringName] = [&"mage_b1", &"mage_b2", &"mage_b3", &"mage_echo", &"mage_fire_bolt", &"mage_ice_bolt", &"mage_bolt"]
 
 
@@ -937,7 +938,7 @@ func _m_hop(late: bool) -> void:
 
 func _m_again(late: bool) -> void:
 	var tag: StringName = M_TAGS[form]
-	var full: float = {"": Mage.SK_MULT, "fire": Fire.SK_MULT, "ice": Ice.SK_MULT, "bolt": 0.8}[form]
+	var full: float = {"": Mage.SK_MULT, "fire": Fire.SK_MULT, "ice": Ice.SK_MULT, "bolt": Bolt.STORM_MULT}[form]
 	for on in [true, false]:
 		fresh(["again"] if on else [], late)
 		var a := dummy(p.position + Vector2(0.0, -220.0))

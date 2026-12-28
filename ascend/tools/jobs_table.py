@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""jobs_table.py BEFORE_DIR [AFTER_DIR] [--soak DIR DIR]     the jobs side by side, out of the logs of --tool=job_meter (src/test/job_meter.gd).
+"""jobs_table.py BEFORE_DIR [AFTER_DIR] [--soak DIR DIR] [--each DIR...]     the jobs side by side, out of the logs of --tool=job_meter (src/test/job_meter.gd).
 
 One line per job: for every stage the seconds a fight takes and the share of his health it costs, both also as the distance from the
 middle job (0 = like the middle, +20 = a fifth more). `power` puts the two together over all stages: half the clear time, half the
-health lost, + = better than the middle. With two directories: before -> after. --soak: the stage whole bot runs reached (BOT lines)."""
+health lost, + = better than the middle. With two directories: before -> after. --soak: the stage whole bot runs reached (BOT lines).
+--each: what every single augment of a job (or legacy) adds to the bare job, from runs with --jm-each: % damage a second on one and on
+five bodies, % shorter fights, % less health lost, all stages put together; and the middle of all of them."""
 import collections, glob, json, math, os, re, statistics as st, sys
 
 GRADE = {k: g for g, ks in {"일반": "knight batter cook boxer", "희귀": "archer axe fireman fisher tamer driver", "영웅": "ninja pirate mage medic carp",
@@ -57,8 +59,44 @@ def soak(d):
     return got
 
 
+def each(dirs):
+    """(job, variant) -> {"one": %, "five": %, "sec": %, "lives": %}: how much better than the bare job, all stages together."""
+    logs = collections.defaultdict(lambda: collections.defaultdict(dict))
+    for d in dirs:
+        for f in sorted(glob.glob(os.path.join(d, "*.log"))):
+            for m in re.finditer(r"^JM (\{.*\})$", open(f, errors="replace").read(), re.M):
+                r = json.loads(m[1])
+                for k in ("one", "five", "sec", "lives"):
+                    if r.get(k):
+                        logs[(r["job"], r["v"])][k][int(r["stage"])] = float(r[k])
+    out = {}
+    for (j, v), got in logs.items():
+        if v:
+            out[(j, v)] = {}
+            for k in got:
+                q = [math.log((x + (0.1 if k == "lives" else 0.0)) / (logs[(j, "")][k][s] + (0.1 if k == "lives" else 0.0))) for s, x in got[k].items() if s in logs[(j, "")][k]]
+                if q:
+                    out[(j, v)][k] = 100.0 * (math.exp(sum(q) / len(q) * (1.0 if k in ("one", "five") else -1.0)) - 1.0)
+    return out
+
+
+def show_each(dirs):
+    e = each(dirs)
+    for j in sorted({j for j, _ in e}):
+        print(j)
+        for (jj, v), x in e.items():
+            if jj == j:
+                print(f"  {v:14s}" + "".join(f"  {k} {x[k]:+5.0f}" if k in x else " " * (len(k) + 8) for k in ("one", "five", "sec", "lives")))
+    best = [max(x.get("one", 0.0), x.get("five", 0.0)) for (j, v), x in e.items() if v != "all"]
+    best = [b for b in best if b >= 3.0]
+    if best:
+        print(f"damage augments: {len(best)}, middle {st.median(best):+.0f} %, from {min(best):+.0f} to {max(best):+.0f}")
+
+
 a = sys.argv[1:]
 so = []
+if "--each" in a:
+    i = a.index("--each"); show_each(a[i + 1:]); a = a[:i]
 if "--soak" in a:
     i = a.index("--soak"); so = a[i + 1:]; a = a[:i]
 for d in a:

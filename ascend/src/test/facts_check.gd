@@ -16,9 +16,13 @@ const AT_SKILL := {"chain": 100.0, "mage": 200.0, "archer": 200.0, "medic": 150.
 
 ## What a strength or a weakness calls the most of all jobs: [what, +1 the most / -1 the least], one for every "가장" in the two lines.
 const MOST := {"ninja": [["move", 1.0], ["max_hp", -1.0]], "axe": [["blow", 1.0]]}
-## What a page says of a number the text of the limits repeats: the constants whose percentages must stand in that row (CardLimits).
-const LIMIT_NUMS := {"knight": ["SK_MULT", "SK2_MULT", "SHOCK_MULT", "WAVE_MULT"], "axe": ["SK_MULT", "SK3_MULT"], "archer": ["SK_MULT", "AW_SK_MULT", "AW_ARROW"],
-	"medic": ["SK_MULT", "SK2_MULT"]}
+## Numbers the lines of the limits (CardLimits, typed there) repeat: row -> [the script that holds them, the constants whose percentage
+## must stand in that row].
+const LIMIT_NUMS := {
+	"awaken:knight": ["knight", "SK_MULT", "SK2_MULT", "SHOCK_MULT", "WAVE_MULT"], "awaken:axe": ["axe", "SK_MULT", "SK3_MULT"],
+	"awaken:archer": ["archer", "SK_MULT", "AW_SK_MULT", "AW_ARROW"], "awaken:medic": ["medic", "SK_MULT", "SK2_MULT"],
+	"awaken:mage:fire": ["mage_fire", "SK_MULT", "SPLASH"], "awaken:mage:ice": ["mage_ice", "SK_MULT", "BOLT_MULT"], "awaken:mage:bolt": ["mage_bolt", "BOLT_MULT", "JUMP_FALL"],
+}
 
 var number := RegEx.create_from_string("[0-9]+(\\.[0-9]+)?")
 
@@ -52,9 +56,13 @@ func _facts() -> void:
 	for k in KINDS:
 		yes("facts", "says something of: " + k, seen.has(k))
 	_most(j)
-	for c: String in LIMIT_NUMS.get(job_id(), []):
-		var v := Job.pct(float(j.get_script().get_script_constant_map()[c]))
-		yes("facts", "the limits of the awakening say %s of %s" % [v, c], v in " ".join(PackedStringArray(CardLimits.TEXT["awaken:" + job_id()])))
+	for key: String in LIMIT_NUMS:
+		if key.begins_with("awaken:%s" % job_id()):
+			var row: Array = LIMIT_NUMS[key]
+			var nums: Dictionary = (load("res://src/jobs/%s.gd" % row[0]) as GDScript).get_script_constant_map()
+			for c: String in row.slice(1):
+				var v := Job.pct(float(nums[c]))
+				yes("facts", "the limits of %s say %s of %s" % [key, v, c], v in " ".join(PackedStringArray(CardLimits.TEXT[key])))
 
 
 ## "가장 ..." in the two last lines is true of all jobs that can be played.

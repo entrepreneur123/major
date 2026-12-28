@@ -66,7 +66,7 @@ const SK_STOP := 1.5
 const SK_FEW := 3                    # with nobody infected: this many of the nearest
 # ---- awakened ------------------------------------------------------------------------------------------------------
 const AW_STOP := 2.2
-const AW_BURST := 0.9
+const AW_BURST := 1.2
 const AW_BURST_R := 92.0
 const AW_SIDE := 0.45
 const CINE_MULT := 3.0
@@ -371,7 +371,7 @@ func _init() -> void:
 	tags = "원거리 / 바이러스 / 여럿"
 	tagline = "바이러스를 옮기고, 한꺼번에 꺼 버린다."
 	glyph = "해"
-	base_stats = {"max_hp": 84.0, "atk": 9.5, "aspd": 1.0, "move": 250.0, "def": 0.0, "crit": 0.05, "crit_dmg": 1.5}
+	base_stats = {"max_hp": 94.0, "atk": 9.5, "aspd": 1.0, "move": 250.0, "def": 0.0, "crit": 0.05, "crit_dmg": 1.5}
 	skill_label = "강제 종료"
 	skill_icon = &"hacker_quit"
 	skill_cd = 9.0
@@ -382,7 +382,7 @@ func _init() -> void:
 	run_style = RUN_H
 	moves = {&"start": [M_START, 0.22], &"stop": [M_STOP, 0.62], &"turn": [M_TURN, 0.30], &"hurt_b": M_HURT_B, &"hurt_f": M_HURT_F}
 	handling = {"kick": 0.6, "accel": 1.0, "stop": 1.0}
-	awake_gain = {"max_hp": 20.0, "atk": 0.20, "aspd": 0.10}
+	awake_gain = {"max_hp": 45.0, "atk": 0.28, "aspd": 0.10}
 	awake_heal = 0.35
 	awaken_name = "관리자"
 	awaken_title = "해커 각성"

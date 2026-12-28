@@ -333,7 +333,7 @@ func _init() -> void:
 	run_style = RUN_K
 	moves = {&"start": [M_START, 0.17], &"stop": [M_STOP, 0.42], &"turn": [M_TURN, 0.27], &"hurt_b": M_HURT_B, &"hurt_f": M_HURT_F}
 	handling = {"kick": 0.9, "accel": 1.4, "stop": 1.5}
-	awake_gain = {"max_hp": 72.0, "atk": 0.42, "aspd": 0.10, "def": 0.11}
+	awake_gain = {"max_hp": 64.0, "atk": 0.42, "aspd": 0.10, "def": 0.11}
 	awaken_name = "챔피언"
 	awaken_title = "권투선수 각성"
 	awaken_tagline = "글러브가 커지고, 주먹 소나기가 훨씬 길어진다."

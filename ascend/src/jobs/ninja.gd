@@ -383,7 +383,7 @@ func _init() -> void:
 	tags = "근접 / 빠름 / 치명타"
 	tagline = "빠르게 베고, 표식을 터뜨린다."
 	glyph = "닌"
-	base_stats = {"max_hp": 82.0, "atk": 7.6, "aspd": 1.15, "move": 280.0, "def": 0.0, "crit": 0.15, "crit_dmg": 1.5}
+	base_stats = {"max_hp": 86.0, "atk": 7.6, "aspd": 1.15, "move": 280.0, "def": 0.0, "crit": 0.15, "crit_dmg": 1.5}
 	skill_label = "그림자 베기"
 	skill_icon = &"ninja_flurry"
 	skill_cd = 8.0
@@ -394,7 +394,7 @@ func _init() -> void:
 		"knee": 34.0, "bob": 0.7, "sink": 8.0, "spine": 14.0, "twist": 1.0, "sq": 0.0})
 	moves = {&"start": [M_START, 0.19], &"stop": [M_STOP, 0.46], &"turn": [M_TURN, 0.25], &"hurt_b": M_HURT_B, &"hurt_f": M_HURT_F}
 	handling = {"kick": 0.95, "accel": 1.6, "stop": 1.6}
-	awake_gain = {"max_hp": 14.0, "atk": 0.20, "aspd": 0.10, "crit": 0.10, "move": 0.08}
+	awake_gain = {"max_hp": 28.0, "atk": 0.20, "aspd": 0.10, "crit": 0.10, "move": 0.08}
 	awaken_name = "그림자 닌자"
 	awaken_title = "닌자 각성"
 	awaken_tagline = "칼을 두 자루 든다. 그림자가 한 번 더 벤다."

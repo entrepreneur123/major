@@ -15,7 +15,7 @@ extends "res://src/jobs/mage_form.gd"
 ## Nothing here keeps a list of enemies: the storm's "struck a moment ago" is a timer on the enemy.
 
 const M_ZAP := &"mage_zap"           # meta on the enemy: the game time the storm may strike it again
-const BOLT_MULT := 0.62              # × the throw: single bolts are the weakest of the three
+const BOLT_MULT := 0.74              # × the throw: single bolts are the weakest of the three
 const TEMPO := 0.78                  # × the length of every throw
 const JUMPS := 3
 const JUMPS_BIG := 4
@@ -29,7 +29,7 @@ const SK_T_FREE := 0.42
 const STORM_R := 440.0               # the storm's edge round the hero (× area): what he can throw at, it can strike
 const STORM_DUR := 2.6
 const STORM_GAP := 0.2               # one 벼락 every ...
-const STORM_MULT := 0.8
+const STORM_MULT := 0.95
 const STORM_JUMPS := 2               # every 벼락 of the storm runs on to two more bodies
 const STORM_AGAIN := 0.62            # the same body is not struck again sooner than this
 # ---- cinematic -------------------------------------------------------------------------------------------------

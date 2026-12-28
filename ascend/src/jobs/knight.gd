@@ -34,7 +34,7 @@ const DUR: Array[float] = [0.50, 0.48, 0.62]
 const STRIKE: Array[float] = [0.36, 0.34, 0.37]
 const REACH: Array[float] = [86.0, 86.0, 68.0]
 const HALF: Array[float] = [62.0, 68.0, 60.0]
-const MULT: Array[float] = [1.15, 1.15, 1.75]
+const MULT: Array[float] = [1.2, 1.2, 1.85]
 const BASH_KNOCK := 90.0
 const BASH_STUN := 0.5
 const WAVE_LEN := 165.0           # awakened: the bash runs on
@@ -370,7 +370,7 @@ func _init() -> void:
 	run_style = RUN_K
 	moves = {&"start": [M_START, 0.2], &"stop": [M_STOP, 0.46], &"turn": [M_TURN, 0.3], &"hurt_b": M_HURT_B, &"hurt_f": M_HURT_F}
 	handling = {"kick": 0.5, "accel": 0.75, "stop": 1.1}
-	awake_gain = {"max_hp": 45.0, "atk": 0.20, "aspd": 0.10}
+	awake_gain = {"max_hp": 45.0, "atk": 0.26, "aspd": 0.10}
 	awaken_name = "기사단장"
 	awaken_title = "기사 각성"
 	awaken_tagline = "방패가 더 자주 막고, 크게 베기가 두 번 나간다."
