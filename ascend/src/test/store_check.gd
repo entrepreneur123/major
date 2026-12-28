@@ -1163,14 +1163,14 @@ func _live(runs: int, stage: int, skins_first: bool, with_ads: bool = false) -> 
 			var paid := 0
 			for st in range(1, stage):
 				var share := func(all: int) -> int: return all * st / (stage - 1) - all * (st - 1) / (stage - 1)
-				paid += Quests.stage_won({"land": 1, "stage": st, "job": &"knight", "boss": st % 5 == 0, "time": 10.0 if share.call(int(r[3])) > 0 else 40.0,
+				paid += Quests.stage_won({"land": 1, "stage": st, "job": [&"knight", &"batter", &"cook"][(day + n) % 3], "boss": st % 5 == 0, "time": 10.0 if share.call(int(r[3])) > 0 else 40.0,
 					"hurt": 0 if share.call(int(r[2])) > 0 else 3, "hp": 0.2 if st % 10 == 4 else 0.7, "kills": share.call(int(r[1])), "combo": 30, "best": best})
 				if share.call(int(r[4])) > 0:
 					Quests.note(&"prism", 1)
 			best = maxi(best, stage)
 			if with_ads:
 				Acct.give(Acct.COIN, paid)
-			Quests.run_over({"job_id": [&"knight", &"batter", &"cook"][(day + n) % 3], "rid": ""})
+			Quests.run_over({"stage": stage, "rid": ""})
 		for q in Quests.daily():
 			Quests.claim(&"day", q.id)
 		for q in Quests.weekly():

@@ -20,12 +20,12 @@ const FIRST := &"knight"
 ## them count from the first run on, side by side. Each can be done with the four free jobs. Two ask how good he is and not how long
 ## he plays: carp wants land 1 to its end once, tamer land 2, which three jobs at stage 30 open (Land.GATE).
 const QUEST := {
-	&"archer": {"ev": "clean", "of": 40, "text": "한 대도 맞지 않고 스테이지 40번 깨기"},
+	&"archer": {"ev": "clean", "of": 40, "text": "스테이지 5부터, 한 대도 맞지 않고 40번 깨기"},
 	&"pirate": {"ev": "boss", "of": 25, "text": "보스 스테이지 25번 깨기"},
 	&"medic": {"ev": "low", "of": 20, "text": "체력 30% 아래로 스테이지 20번 깨기"},
-	&"fireman": {"ev": "fast", "of": 60, "text": "스테이지를 20초 안에 60번 깨기"},
+	&"fireman": {"ev": "fast", "of": 60, "text": "스테이지 5부터, 20초 안에 60번 깨기"},
 	&"fisher": {"ev": "kill", "of": 5000, "text": "적 5,000마리 잡기"},
-	&"ninja": {"ev": "clean", "of": 200, "text": "한 대도 맞지 않고 스테이지 200번 깨기"},
+	&"ninja": {"ev": "clean", "of": 200, "text": "스테이지 5부터, 한 대도 맞지 않고 200번 깨기"},
 	&"mage": {"ev": "prism", "of": 30, "text": "프리즘 증강 30장 고르기"},
 	&"axe": {"ev": "boss", "of": 120, "text": "보스 스테이지 120번 깨기"},
 	&"driver": {"ev": "stage", "of": 800, "text": "스테이지 800번 깨기"},

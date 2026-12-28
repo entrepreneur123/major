@@ -8,7 +8,9 @@ class_name Quests
 ##   clean     ... without a single blow taken         low     ... with less than LOW of his health left
 ##   prism     a 프리즘 augment was chosen               run     a run is over
 ##   combo     (best) the longest combo                reach1, reach2 …  (best) the stage got to in that land
-##   jobs      (day / week only) different jobs a run was ended with
+##   jobs      (day / week only) different jobs a stage was won with
+## clean, fast, run and jobs count from stage FROM on (the quests say so): stage 1 nearly wins itself, and giving a run up to begin anew
+## must not be the quickest way to a character.
 ## They count for good (Acct.stats / best) and for this day and week (Acct.day / week, "c").
 ##
 ## Three of DAILY and three of WEEKLY are asked at a time: which, the date decides, the same for everybody. A reward is TAKEN by the
@@ -19,6 +21,7 @@ class_name Quests
 
 const FAST := 20.0
 const LOW := 0.3
+const FROM := 5
 
 # --- coins -------------------------------------------------------------------------------------------------
 const COIN_BASE := 8                  # a stage pays this and its own number ...
@@ -38,21 +41,21 @@ const DAILY: Array[Dictionary] = [
 	{"id": "stage", "ev": "stage", "of": 40, "text": "스테이지 40번 깨기"},
 	{"id": "kill", "ev": "kill", "of": 1000, "text": "적 1,000마리 잡기"},
 	{"id": "boss", "ev": "boss", "of": 6, "text": "보스 스테이지 6번 깨기"},
-	{"id": "clean", "ev": "clean", "of": 8, "text": "한 대도 맞지 않고 스테이지 8번 깨기"},
-	{"id": "fast", "ev": "fast", "of": 10, "text": "스테이지를 20초 안에 10번 깨기"},
+	{"id": "clean", "ev": "clean", "of": 8, "text": "스테이지 5부터, 한 대도 맞지 않고 8번 깨기"},
+	{"id": "fast", "ev": "fast", "of": 10, "text": "스테이지 5부터, 20초 안에 10번 깨기"},
 	{"id": "prism", "ev": "prism", "of": 2, "text": "프리즘 증강 2장 고르기"},
-	{"id": "run", "ev": "run", "of": 2, "text": "게임 2판 끝까지 하기"},
+	{"id": "run", "ev": "run", "of": 2, "text": "스테이지 5까지 간 게임 2판 끝내기"},
 ]
 const WEEKLY: Array[Dictionary] = [
 	{"id": "stage", "ev": "stage", "of": 200, "text": "스테이지 200번 깨기"},
 	{"id": "kill", "ev": "kill", "of": 6000, "text": "적 6,000마리 잡기"},
 	{"id": "boss", "ev": "boss", "of": 30, "text": "보스 스테이지 30번 깨기"},
-	{"id": "clean", "ev": "clean", "of": 45, "text": "한 대도 맞지 않고 스테이지 45번 깨기"},
-	{"id": "jobs", "ev": "jobs", "of": 4, "text": "서로 다른 직업 4개로 게임 끝내기"},      # (four are free: nobody has to own more)
+	{"id": "clean", "ev": "clean", "of": 45, "text": "스테이지 5부터, 한 대도 맞지 않고 45번 깨기"},
+	{"id": "jobs", "ev": "jobs", "of": 4, "text": "서로 다른 직업 4개로 스테이지 5 이상 깨기"},      # (four are free: nobody has to own more)
 	{"id": "prism", "ev": "prism", "of": 10, "text": "프리즘 증강 10장 고르기"},
 ]
 const ASKED := 3
-const JOB_MARK := "j_"                # among what the week has "got": a job a run was ended with
+const JOB_MARK := "j_"                # among what the week has "got": a job that has won a stage from FROM on
 const DAILY_PAY := {"coin": 150, "gem": 5, "xp": 40}
 const WEEKLY_PAY := {"coin": 600, "gem": 20, "xp": 150}
 const STAGE_XP := 3                   # what a won stage is worth to the season
@@ -64,7 +67,7 @@ const FEATS: Array[Dictionary] = [
 	{"id": "stage", "ev": "stage", "steps": [50, 200, 600, 1500, 4000], "gem": [20, 30, 50, 80, 150], "skin": [2, &"trail_heart"], "text": "스테이지 %s번 깨기"},
 	{"id": "kill", "ev": "kill", "steps": [1000, 5000, 20000, 60000, 150000], "gem": [20, 30, 50, 80, 150], "skin": [2, &"shoes_cleats"], "text": "적 %s마리 잡기"},
 	{"id": "boss", "ev": "boss", "steps": [10, 50, 150, 400, 1000], "gem": [20, 30, 50, 80, 150], "skin": [2, &"body_zebra"], "text": "보스 스테이지 %s번 깨기"},
-	{"id": "clean", "ev": "clean", "steps": [10, 50, 150, 400, 1000], "gem": [20, 30, 50, 80, 150], "skin": [2, &"face_patch"], "text": "한 대도 맞지 않고 스테이지 %s번 깨기"},
+	{"id": "clean", "ev": "clean", "steps": [10, 50, 150, 400, 1000], "gem": [20, 30, 50, 80, 150], "skin": [2, &"face_patch"], "text": "스테이지 5부터, 한 대도 맞지 않고 %s번 깨기"},
 	{"id": "prism", "ev": "prism", "steps": [5, 20, 60, 150, 400], "gem": [20, 30, 50, 80, 150], "skin": [3, &"shoes_shark"], "text": "프리즘 증강 %s장 고르기"},
 	{"id": "chars", "ev": "", "steps": [6, 9, 12, 15, 18], "gem": [20, 40, 60, 100, 200], "text": "직업 %s개 모으기"},
 ]
@@ -84,12 +87,15 @@ static func stage_won(info: Dictionary) -> int:
 	note(&"kill", int(info.kills))
 	if bool(info.boss):
 		note(&"boss", 1)
-	if int(info.hurt) == 0:
+	var counts := int(info.stage) >= FROM
+	if counts and int(info.hurt) == 0:
 		note(&"clean", 1)
 	if float(info.hp) < LOW:
 		note(&"low", 1)
-	if float(info.time) <= FAST:
+	if counts and float(info.time) <= FAST:
 		note(&"fast", 1)
+	if counts and String(info.get("job", "")) != "":
+		week().got[JOB_MARK + String(info.job)] = 1          # (each job once: they are counted by their marks, see _count)
 	note(&"prism", int(info.get("prism", 0)))
 	Acct.raise_best("combo", int(info.combo))
 	Acct.raise_best("reach%d" % int(info.land), mini(int(info.stage) + 1, Land.STAGES))
@@ -104,13 +110,11 @@ static func coins_for(land: int, stage: int, fresh: bool) -> int:
 	return roundi(float(COIN_BASE + stage) * (1.0 + COIN_LAND * float(land - 1))) * (COIN_NEW if fresh else 1)
 
 
-## ... a run is over. res: the Director's result ("rest": the enemies beaten in the stage he fell in).
+## ... a run is over. res: the Director's result ("stage": the one he fell in, "rest": the enemies beaten in it).
 static func run_over(res: Dictionary) -> void:
-	note(&"run", 1)
+	if int(res.get("stage", 0)) >= FROM:
+		note(&"run", 1)
 	note(&"kill", int(res.get("rest", 0)))
-	var id := String(res.get("job_id", ""))
-	if id != "":
-		week().got[JOB_MARK + id] = 1          # (each job once: they are counted by their marks, see _count)
 	Acct.end_run(String(res.get("rid", "")))
 	Acct.touch()
 

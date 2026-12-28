@@ -10,7 +10,7 @@ ap.add_argument('--seeds', default='1,2'); ap.add_argument('--land', default='1'
 a = ap.parse_args()
 HERE = os.path.dirname(os.path.abspath(__file__))
 FACE, HAND, OVER = 1.6, 6.0, 12.0          # seconds a stage, an odd stage, a run (its last page, the home page)
-FAST, LOW = 20.0, 0.3
+FAST, LOW, FROM = 20.0, 0.3, 5              # (FROM: clean, fast and run count from this stage on, as in Quests)
 os.makedirs(a.out, exist_ok=True)
 def one(c):
     job, skill, seed = c
@@ -33,8 +33,8 @@ for skill, rr in sorted(runs.items()):
     if not st: continue
     secs = sum((run[-1][5] if run else 0) + FACE * len(run) + HAND * (len(run) / 2) + OVER for run in rr)
     h = secs / 3600.0
-    ev = {'stage': len(st), 'kill': sum(r[4] for r in st), 'boss': sum(r[0] % 5 == 0 for r in st), 'clean': sum(r[2] == 0 for r in st),
-          'fast': sum(r[1] <= FAST for r in st), 'low': sum(r[3] < LOW for r in st), 'prism': sum((run[-1][6] if run else 0) for run in rr), 'run': n}
+    ev = {'stage': len(st), 'kill': sum(r[4] for r in st), 'boss': sum(r[0] % 5 == 0 for r in st), 'clean': sum(r[2] == 0 and r[0] >= FROM for r in st),
+          'fast': sum(r[1] <= FAST and r[0] >= FROM for r in st), 'low': sum(r[3] < LOW for r in st), 'prism': sum((run[-1][6] if run else 0) for run in rr), 'run': sum(len(r) + 1 >= FROM for r in rr)}
     print(f'land {a.land} skill {skill}: {n} runs, stage reached {sorted(len(r) + 1 for r in rr)}, {h * 60 / n:.1f} min a run')
     print('   ' + '  '.join(f'{k} {v / n:.1f}/run {v / h:.0f}/h' for k, v in ev.items()))
     for lo, hi in ((1, 10), (11, 20), (21, 30), (31, 50)):
