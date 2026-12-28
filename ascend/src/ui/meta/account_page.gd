@@ -126,7 +126,6 @@ var _code: String = ""
 var _pick: StringName = &""           # choose: &"phone" | &"account"
 var _two: Dictionary = {}             # ... and what there is to choose from (Net.log_in)
 var _up: float = 0.0                  # so far the page has made room for the keyboard
-var _kb: float = 0.0
 var _keys_off: bool = false           # this page has switched the game's keys off
 var _seen: String = ""                # what the home view says, to see when it is no longer true
 
@@ -468,21 +467,19 @@ func _covered() -> float:
 	return float(DisplayServer.virtual_keyboard_get_height()) * canvas().y / maxf(1.0, float(DisplayServer.window_get_size().y))
 
 
-## The field that is written in and the button under the fields stand over the keyboard; the title goes for it, if it must.
+## The field that is written in and the button under the fields stand over the keyboard; the title goes for it, if it must. (Looked at
+## every frame: he goes on to the next field, or a line about a mistake comes in between, and the keyboard is as high as before.)
 func _make_room() -> void:
 	var kb := _covered()
-	if kb == _kb:
-		return
-	_kb = kb
 	var f := _writing()
 	var up := 0.0
 	if kb > 0.0 and f != null and _view in FORM:
 		var over := canvas().y - kb - 16.0
 		up = clampf(_b[&"do"].rect.end.y + _up - over, 0.0, maxf(0.0, f.rect.position.y + _up - UiKit.T_CAP - 20.0 - ui.my))
-	if up != _up:
+	if absf(up - _up) > 0.5:
 		_up = up
 		layout()
-	touch_anim(0.1)
+		touch_anim(0.1)
 
 
 ## The game's keys are off while a field is written in. (Looked at every frame: LineEdit does not say it when it is told to begin or

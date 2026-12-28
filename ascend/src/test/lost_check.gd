@@ -188,6 +188,7 @@ func _main() -> void:
 	_yes("stored aside: it is in the file, whole", int(there.get_value("run", "data").kills) == 300 and there.get_value("run", "data") == Save.run and Save.run_stored)
 	Save.patch_run({"kills": 400}, true)
 	await _early(Save.run.duplicate(true))
+	Save.use_slot(1)                                            # (a new run took an empty slot; the run from before the lands lies in the first)
 	_before_lands(Save.run.duplicate(true))
 	Save.clear_run()
 	_yes("cleared: nothing of it is left", not FileAccess.file_exists(Save.RUN_PATH) and not FileAccess.file_exists(Save.RUN_PATH + Save.TMP) and not Save.has_run())

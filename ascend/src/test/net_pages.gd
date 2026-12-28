@@ -151,7 +151,7 @@ func _look(state: String) -> void:
 			var w := UiKit.tw(l.s, l.fs, l.heavy)
 			words.append([Rect2(l.x - (w * 0.5 if l.align == UiKit.C else w if l.align == UiKit.R else 0.0), l.y, w, l.fs), "\"%s\"" % l.s])
 	var bad := PackedStringArray()
-	var kb := G.args.has("keyboard")
+	var kb := G.args.has("keyboard")         # (the title may go for it)
 	for row: Array in things + words:
 		if not all.grow(1.0).encloses(row[0]) and not kb:
 			bad.append("%s stands over the edge: %s" % [row[1], row[0]])
@@ -412,6 +412,19 @@ func _rest() -> void:
 	await _look("recover")
 	await _tap(&"do")
 	_say("rest", "no code at all", FAULT_CODE, _page().get("_fault"))
+	# a tall keyboard: whichever field he writes in, it stands over it, and so does the button if there is room for both
+	G.args["keyboard"] = "760"
+	await _frames(4)
+	for field: StringName in [&"id", &"code", &"pw"]:
+		var box: Object = _page().get("_fields")[field]
+		await _touch(Vector2(box.rect.position.x + 200.0, box.rect.get_center().y))
+		var over: float = G.ui.size.y - 760.0
+		_say("rest", "over the keyboard: %s" % field, [true, true, true], [box.edit.is_editing(), box.rect.position.y >= G.ui.my, box.rect.end.y <= over])
+	_say("rest", "... with the last one the button too", true, _button(&"do").rect.end.y <= G.ui.size.y - 760.0)
+	await _look("recover_keyboard")
+	G.args.erase("keyboard")
+	await _frames(4)
+	_say("rest", "the keyboard is gone: everything is back in its place", 0.0, _page().get("_up"))
 	_page().get("_fields")[&"code"].edit.text = code
 	await _tap(&"do")
 	await _frames(20)
