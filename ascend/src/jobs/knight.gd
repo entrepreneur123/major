@@ -68,7 +68,7 @@ const TR_BASH := 0.4
 const TR_BASH_STUN := 0.5
 const TR_LONG := 0.3
 const TR_REFUND := 3.0
-const TR_SINGLE := 0.6
+const TR_SINGLE := 1.0
 
 # --- handed down to another job ---
 const LEG_BLOCK_CD := 10.0

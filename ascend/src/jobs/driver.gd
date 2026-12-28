@@ -419,7 +419,7 @@ func _init() -> void:
 	tags = "근접 / 빠름 / 돌진"
 	tagline = "달릴수록 빨라지고, 빠를수록 세진다."
 	glyph = "드"
-	base_stats = {"max_hp": 120.0, "atk": 10.5, "aspd": 0.95, "move": 262.0, "def": 0.13, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
+	base_stats = {"max_hp": 126.0, "atk": 10.5, "aspd": 0.95, "move": 262.0, "def": 0.13, "crit": 0.05, "crit_dmg": 1.6, "area": 1.0}
 	skill_label = "자동차 돌진"
 	skill_icon = &"driver_car"
 	skill_cd = 10.0

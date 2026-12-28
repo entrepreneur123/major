@@ -166,23 +166,20 @@ func _great() -> void:
 func _t_more() -> void:
 	fresh(["more"])
 	fill(20)
-	check("more", "attack speed at the end", 1.42, aspd())
+	check("more", "attack speed at the end", 1.0 + B.COUNT_ASPD * float(B.TR_MORE), aspd())
 
 
 func _t_slow() -> void:
 	fresh(["slow"])
 	fill(10)
-	await run(2.4)
-	check("slow", "after 2.4 s", 1.3, aspd())
-	await run(0.3)
-	check("slow", "after 2.7 s: one less", 1.27, aspd())
-	await run(0.5)
-	check("slow", "half a second later: two", 1.24, aspd())
-	fill(1)
-	await run(2.4)
-	check("slow", "a blow in between: the time starts over", 1.27, aspd())
-	await run(5.2)
-	check("slow", "all of it gone in the end", 1.0, aspd())
+	await run(B.COUNT_KEEP + 5.0)
+	check("slow", "long after the last blow", 1.0 + B.COUNT_ASPD * float(B.COUNT_MAX), aspd())
+	p.job.call(&"_on_stage", 6)
+	check("slow", "the next stage begins without it", 1.0, aspd())
+	fresh()
+	fill(10)
+	await run(B.COUNT_KEEP + 0.2)
+	check("slow", "without the card it is gone", 1.0, aspd())
 
 
 func _t_third() -> void:
@@ -251,7 +248,7 @@ func _t_air() -> void:
 		while p.acting() and hits.is_empty():
 			e.z = 60.0
 			await run(0.016)
-		check("air", "a blow at one in the air (%s)" % ("with" if on else "without"), B.MULT[0] * (1.2 if on else 1.0), dealt(&"boxer_1"))
+		check("air", "a blow at one in the air (%s)" % ("with" if on else "without"), B.MULT[0] * (1.0 + B.TR_AIR if on else 1.0), dealt(&"boxer_1"))
 
 
 func _t_counter() -> void:
@@ -261,10 +258,10 @@ func _t_counter() -> void:
 	struck()
 	await swing(1)
 	await swing(1)
-	check("counter", "the next basic after a blow, and the one after it", B.MULT[1] * 2.6, dealt(&"boxer_2", true))
+	check("counter", "the next basic after a blow, and the one after it", B.MULT[1] * (2.0 + B.TR_COUNTER), dealt(&"boxer_2", true))
 	struck()
 	await swing(0)
-	check("counter", "the one-two: both of its blows", 1.1 * 1.6, dealt(&"boxer_1", true))
+	check("counter", "the one-two: both of its blows", 1.1 * (1.0 + B.TR_COUNTER), dealt(&"boxer_1", true))
 	hits.clear()
 	struck()
 	await run(3.1)
@@ -296,7 +293,7 @@ func _t_extra() -> void:
 		var n := 0
 		for h in hits:
 			n += 1 if h.e == e and h.tag == &"boxer_rain" else 0
-		check("extra", "blows with %d kills" % kills, [10.0, 12.0, 14.0, 14.0, 16.0][kills], float(n))
+		check("extra", "blows with %d kills" % kills, [12.0, 14.0, 16.0, 16.0, 16.0][kills], float(n))
 
 
 # --- handed down ----------------------------------------------------------------------------------------------------------

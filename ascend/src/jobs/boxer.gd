@@ -65,15 +65,14 @@ const CINE_T_GROW := 0.50
 const CINE_T_RAISE := 0.68
 
 # --- job-only augments ---
-const TR_MORE := 14
-const TR_SLOW_STEP := 0.5
+const TR_MORE := 16
 const TR_THIRD := 0.4
 const TR_ROPE_AT := 0.35              # 로프에 기대기: a blow that leaves him less health than this ...
 const TR_ROPE_T := 1.5                # ... and nothing hurts him for so long,
 const TR_ROPE_CD := 12.0              # not again for so long
-const TR_AIR := 0.2
+const TR_AIR := 0.35
 const TR_AIR_H := 2.0
-const TR_COUNTER := 0.6
+const TR_COUNTER := 1.0
 const TR_COUNTER_KEEP := 3.0
 const TR_REACH := 0.2
 const TR_EXTRA := 2
@@ -287,7 +286,6 @@ var _owner: Player = null         # the hero these numbers belong to (null: a pi
 # the count (trait)
 var _n: int = 0
 var _hit_at: float = -9.0         # the last blow that landed
-var _drop_at: float = 0.0         # 전용 천천히 식기: the next one goes
 var _full_at: float = -9.0        # when it was last full
 # the harder blow after he was struck (전용 맞받아치기)
 var _counter_until: float = -1.0
@@ -592,8 +590,8 @@ func _set_count(p: Player, n: int) -> void:
 
 ## For a run that is left and taken up again: how many in a row, and until when they hold.
 func _keep_count(p: Player, key: StringName) -> void:
-	p.keep(key, func() -> Dictionary: return FightSave.take(self, [&"_n"], [&"_hit_at", &"_drop_at", &"_full_at"]), func(d: Dictionary) -> void:
-		FightSave.give(d, self, [], [&"_hit_at", &"_drop_at", &"_full_at"])
+	p.keep(key, func() -> Dictionary: return FightSave.take(self, [&"_n"], [&"_hit_at", &"_full_at"]), func(d: Dictionary) -> void:
+		FightSave.give(d, self, [], [&"_hit_at", &"_full_at"])
 		var pop := _full_at
 		_full_at = G.t                       # (it has been full before: no fanfare)
 		_set_count(p, int(d.get("_n", 0)))
@@ -607,16 +605,8 @@ func _landed(p: Player) -> void:
 
 
 func _tick_count(p: Player, _dt: float) -> void:
-	if _n <= 0 or G.t - _hit_at < COUNT_KEEP:
-		return
-	if not has_trait(&"slow"):
+	if _n > 0 and G.t - _hit_at >= COUNT_KEEP and not has_trait(&"slow"):
 		_set_count(p, 0)
-		return
-	if _drop_at < _hit_at + COUNT_KEEP:
-		_drop_at = G.t                   # the first one goes when the time is up, the next ones follow
-	if G.t >= _drop_at:
-		_drop_at += TR_SLOW_STEP
-		_set_count(p, _n - 1)
 
 
 ## The shower keeps the count alive, though only basics add to it.
@@ -627,6 +617,8 @@ func _on_hit(h: Hit, _e: Enemy) -> void:
 
 func _on_stage(_stage: int) -> void:
 	_third.clear()
+	if _n > 0 and _owner != null:
+		_set_count(_owner, 0)                # (식지 않는 주먹 holds it for one round, not for the run)
 
 
 # --- the rules that sit on every blow ------------------------------------------------------------------------------
@@ -738,8 +730,8 @@ func _gap() -> float:
 func _rain_start(p: Player) -> void:
 	_rn_t = 0.0
 	_rn_i = 0
-	_rn_n = RAIN_N_AWAKE if awakened else RAIN_N
-	_rn_more = 0
+	_rn_more = TR_EXTRA if has_trait(&"extra") else 0
+	_rn_n = (RAIN_N_AWAKE if awakened else RAIN_N) + _rn_more
 	_fx_rain_start(p)
 
 
@@ -965,9 +957,9 @@ func traits() -> Array[Dictionary]:
 			"detail": "하나에 %s씩, 모두 %s까지 빨라진다. 두 번 치는 첫 평타는 두 번 쌓인다." % [pct(COUNT_ASPD), pct(COUNT_ASPD * TR_MORE)],
 		},
 		{
-			"id": &"slow", "name": "천천히 식기", "group": "유", "build": "특성", "rarity": Rarity.RARE,
-			"desc": "못 때려도 연속 주먹이 하나씩만 준다",
-			"detail": "다시 맞히면 남은 수에서 이어서 쌓이고, %s도 새로 센다." % sec(COUNT_KEEP),
+			"id": &"slow", "name": "식지 않는 주먹", "group": "유", "build": "특성", "rarity": Rarity.RARE,
+			"desc": "못 때려도 연속 주먹이 사라지지 않는다",
+			"detail": "원래는 %s 동안 못 맞히면 모두 사라진다. 한번 쌓으면 그 스테이지가 끝날 때까지 남고, 다음 스테이지는 처음부터 쌓는다." % sec(COUNT_KEEP),
 		},
 		{
 			"id": &"third", "name": "세 번째 주먹", "group": "공", "build": "평타", "rarity": Rarity.RARE,
@@ -996,8 +988,8 @@ func traits() -> Array[Dictionary]:
 		},
 		{
 			"id": &"extra", "name": "두 대 더", "group": "공", "build": "스킬", "rarity": Rarity.RARE,
-			"desc": "소나기로 쓰러뜨리면 주먹 두 번 더",
-			"detail": "소나기의 주먹으로 쓰러뜨린 적 1명마다 두 번 늘어난다. 늘어난 주먹으로 쓰러뜨려도 또 늘어난다.",
+			"desc": "주먹 소나기가 %s번 더 친다" % str(TR_EXTRA),
+			"detail": "%s번이 %s번, 각성 뒤에는 %s번이 %s번이 된다. 소나기의 주먹으로 쓰러뜨린 적 1명마다 %s번씩 더 늘어난다." % [str(RAIN_N), str(RAIN_N + TR_EXTRA), str(RAIN_N_AWAKE), str(RAIN_N_AWAKE + TR_EXTRA), str(TR_EXTRA)],
 		},
 	]
 

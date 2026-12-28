@@ -20,7 +20,7 @@ extends Job
 const Look := preload("res://src/jobs/batter_look.gd")
 
 # --- trait: 받아치기 ---
-const BACK_MULT := 1.0
+const BACK_MULT := 2.0
 const BACK_T := 0.10              # s after the bat has landed in which it still meets a shot
 const BACK_SPEED := 900.0
 const BACK_RANGE := 640.0
@@ -56,9 +56,9 @@ const HR_MULT := 4.0
 const HR_GUARD := 0.4             # part of a hit taken away while he winds up
 const FLY := 260.0                # px an ordinary body flies
 const FLY_ELITE := 1.0 / 3.0      # the big ones: this part of the way and of the time off their feet
-const FLY_MULT := 1.0             # what a flying body does to those it flies into
+const FLY_MULT := 1.2             # what a flying body does to those it flies into
 const FLY_DEAD := 200.0           # ... one that the bat has killed flies this far
-const FLY_PAD := 6.0
+const FLY_PAD := 14.0
 const FLY_STUN := 0.7             # s until it is on its feet again
 
 # --- awakened ---
@@ -79,16 +79,17 @@ const CINE_T_HIT := 0.70
 const TR_STUN := 0.4
 const TR_FAR := 0.4
 const TR_FAR_DMG := 0.25
-const TR_BACK := 2.0
-const TR_GUARD := 0.7
+const TR_BACK := 4.0
+const TR_GUARD := 0.9
 const TR_TIP := 0.15
 const TR_TIP_FROM := 0.65         # x the reach, to the middle of the body
-const TR_CRASH := 0.5
+const TR_CRASH := 1.5
+const TR_CRASH_PAD := 26.0         # ... and a flying body is that much wider
 const TR_STREAK := 0.10
 const TR_STREAK_T := 3.0
 
 # --- handed down to another job ---
-const LEG_BACK_MULT := 0.6
+const LEG_BACK_MULT := 1.2
 const LEG_BACK_R := 95.0
 const LEG_BACK_T := 0.12
 const LEG_BALL_EVERY := 4
@@ -789,7 +790,7 @@ func _tick_fly(p: Player, dt: float) -> void:
 			_fly.remove_at(i)
 			continue
 		f.at = b
-		for x: Enemy in p.world.enemies_in_capsule(a, b, float(f.r) + FLY_PAD):
+		for x: Enemy in p.world.enemies_in_capsule(a, b, float(f.r) + FLY_PAD + (TR_CRASH_PAD if has_trait(&"crash") else 0.0)):
 			if _fly_seen.has(x.get_instance_id()):
 				continue
 			_fly_seen[x.get_instance_id()] = true
@@ -913,7 +914,7 @@ func traits() -> Array[Dictionary]:
 		{
 			"id": &"crash", "name": "더 세게 부딪히기", "group": "공", "build": "스킬", "rarity": Rarity.RARE,
 			"desc": "날아간 적이 부딪히는 피해 +%s" % pct(TR_CRASH),
-			"detail": "공격력 %s이던 피해가 %s가 된다. 홈런에 쓰러진 적도 날아가 부딪힌다." % [pct(FLY_MULT), pct(FLY_MULT * (1.0 + TR_CRASH))],
+			"detail": "공격력 %s이던 피해가 %s가 되고, 날아가며 스친 적도 부딪힌다. 홈런에 쓰러진 적도 날아가 부딪힌다." % [pct(FLY_MULT), pct(FLY_MULT * (1.0 + TR_CRASH))],
 		},
 		{
 			"id": &"streak", "name": "세 번 다 맞히기", "group": "유", "build": "평타", "rarity": Rarity.RARE,

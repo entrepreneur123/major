@@ -427,7 +427,7 @@ func _l_wet() -> void:
 	fresh(["legacy:fireman:wet"], false, StringName(host))
 	var e := post(HOME + Vector2(80.0, 0.0))
 	await swing(0)
-	check("l_wet", "10 % slower", 0.9, e.speed_mul())
+	check("l_wet", "slower by its share", 1.0 - F.LEG_SLOW, e.speed_mul())
 	check("l_wet", "for 4 s", 4.0, e.slow_until - float(hits[0].t), 0.05)
 
 
